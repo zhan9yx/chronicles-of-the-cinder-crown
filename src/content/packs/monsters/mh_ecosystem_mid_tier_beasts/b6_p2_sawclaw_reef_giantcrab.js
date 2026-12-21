@@ -489,17 +489,24 @@ export function buildVisual(ctx = {}) {
     [14, 36, 31],
     ({ point, loft, rod }) => {
       headPlug.draw(loft, PAL.shellDeep);
-      // Generous solid cranial throat housing behind & below jaw hinge (zero throat leaks)
+      // Generous solid cranial housing behind jaw hinge in deep shell + compact interior throat core
       fillEllipsoid(point, 0, 21.5, 8.5, 10.5, 8.2, 7.6, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
+        z <= jawHinge[2] ? PAL.shellDeep : null
       );
 
       loft(CRAB_SECTIONS, 10, 28, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 28) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const col = mouth.upper(x, y, z, v, u, depth);
+          if (col === mouth.meta.throat && (Math.abs(x) > 3 || y < 19 || z > 11)) {
+            return shadeCrabFace(x, y, z);
+          }
+          return col;
         }
         return shadeCrabFace(x, y, z);
       });
+      for (let x = -3; x <= 3; x++) {
+        for (let y = 19; y <= 23; y++) point(x, y, 10, mouth.meta.throat);
+      }
 
       // Twin tall stalked reef-crab eyes rising from front brow
       for (const s of [-1, 1]) {

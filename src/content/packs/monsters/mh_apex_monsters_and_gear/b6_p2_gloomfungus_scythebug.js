@@ -310,7 +310,7 @@ export function buildVisual(ctx = {}) {
   const plugAbd1 = loftSocketPlug(bugProfile, -24, 1, 0.38, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'arachnid', ctx, {
-    oral: { ...mouth.meta, back: 27, tip: 34 },
+    oral: { ...mouth.meta, back: 26, tip: 31 },
     limits: SCYTHEBUG_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -408,7 +408,14 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   // 5. HEAD (triangular mantis-beetle head, Option B glowing lime compound eyes, swept antennae, upper mandibles)
   sculptBoneWithMat(model, 'head', 'torso', [0, 24, 21], [-12, 18, 12], [12, 36, 36], (draw) => {
     plugHead.draw(draw.loft, PAL.chitinDark);
-    draw.loft(bugProfile, 21, 31, mouth.upper);
+    draw.loft(bugProfile, 21, 31, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeChitin(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition(draw, true);
 
     for (const s of [-1, 1]) {
@@ -446,45 +453,50 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         PAL.mandibleIvory,
       );
     }
-    // Sealed throat bulkhead + vaulted buccal palate
-    for (let z = 24; z <= 27; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 21; y <= 25; y++) draw.point(x, y, z, mouth.meta.throat);
+    // Interior-only sealed throat bulkhead at z = 25 wrapped in dark chitin
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 21; y <= 25; y++) draw.point(x, y, 25, mouth.meta.throat);
+      draw.point(x, 20, 25, PAL.chitinDark);
+    }
+    for (let y = 21; y <= 25; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 25, PAL.chitinDark);
+    }
+    // Interior-only vaulted buccal palate at z = 28 strictly at x = 0 beneath dorsal chitin
+    for (let x = -2; x <= 2; x++) {
+      const ax = Math.abs(x);
+      const roofY = ax <= 1 ? 25 : 23;
+      for (let y = 18; y < roofY; y++) draw.clear(x, y, 28);
+      if (ax === 0) {
+        draw.point(0, roofY, 28, PAL.palateDark);
+        draw.point(0, roofY + 1, 28, PAL.chitinDark);
+      } else {
+        for (let y = roofY; y <= 25; y++) draw.point(x, y, 28, PAL.chitinDark);
       }
     }
-    for (let z = 29; z <= 31; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = 24 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = 18; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palateDark);
-      }
-    }
-    for (let z = 32; z <= 35; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 22; y <= 23; y++) draw.clear(x, y, z);
-      }
-    }
+    draw.point(0, 25, 29, PAL.chitinDark);
+    for (let z = 28; z <= 31; z++) draw.clear(0, 23, z);
   });
 
   // 6. JAW (lower arthropod labium & secondary serrated palps)
   part('jaw', 'head', hinge, [-6, 18, 25], [6, 24, 34], (draw) => {
-    const troughAt = (x) => {
-      const ax = Math.abs(x);
-      return 22 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-    };
+    const troughAt = (x) => (Math.abs(x) <= 1 ? 20 : 22);
     const safePt = (x, y, z, col) => {
-      if (z >= 29 && z <= 31 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      if (z === 28 && Math.abs(x) <= 2 && y > troughAt(x)) return;
       draw.point(x, y, z, col);
     };
     for (let z = 25; z <= 27; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 22; y <= 24; y++) draw.point(x, y, z, mouth.meta.throat);
+        for (let y = 22; y <= 24; y++) draw.point(x, y, z, PAL.chitinDark);
       }
     }
     draw.loft(bugProfile, 25, 31, (x, y, z, v, u, depth) => {
-      if (z >= 29 && z <= 31 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
-      return mouth.lower(x, y, z, v, u, depth);
+      if (z === 28 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeChitin(x, y, z, v, u, depth);
+      }
+      return col;
     });
     mouth.dentition({ ...draw, point: safePt }, false);
     for (const s of [-1, 1]) {
@@ -496,11 +508,17 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         PAL.mandibleIvory,
       );
     }
-    for (let z = 29; z <= 31; z++) {
-      for (let x = -2; x <= 2; x++) {
-        draw.point(x, troughAt(x), z, PAL.tongueSpore);
+    for (let x = -2; x <= 2; x++) {
+      const ax = Math.abs(x);
+      draw.point(x, 18, 28, PAL.chitinDark);
+      draw.point(x, 19, 28, PAL.chitinDark);
+      if (ax === 0) {
+        draw.point(0, 20, 28, PAL.tongueSpore);
+      } else {
+        for (let y = 20; y <= troughAt(x); y++) draw.point(x, y, 28, PAL.chitinDark);
       }
     }
+    draw.point(0, 20, 29, PAL.chitinDark);
   });
 
   // 7-10. GIANT RAISED RAPTORIAL SCYTHE FORELIMBS (`arm_{L,R}_upper`, `claw_{L,R}`)

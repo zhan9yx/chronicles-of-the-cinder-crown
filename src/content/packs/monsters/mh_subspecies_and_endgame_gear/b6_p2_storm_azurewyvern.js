@@ -432,7 +432,7 @@ export function buildVisual(ctx = {}) {
   const plugT3 = loftSocketPlug(WYVERN_PROFILE, -46, 1, 0.42, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 44, tip: 51 },
     limits: WYVERN_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -469,26 +469,40 @@ export function buildVisual(ctx = {}) {
   // --- HORNED STORM-WYVERN SKULL & ORAL SCULPT (head, jaw) ---
   sculptMatBone(model, 'head', 'neck', [0, 35.0, 37], [-10, 28, 33], [10, 48, 54], (draw) => {
     plugHead.draw(draw.loft, PAL.AZURE_ABYSS);
-    draw.loft(WYVERN_PROFILE, 37, 52, mouth.upper);
+    draw.loft(WYVERN_PROFILE, 37, 52, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeAzureWyvern(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition(draw, true);
-    // Sealed vertical throat bulkhead & vaulted wyvern palate relief
-    const oralBack = mouth.meta?.back ?? 43;
+    // Interior-only sealed vertical throat bulkhead at z = 40 wrapped in abyssal wyvern scales
     const oralThroat = mouth.meta?.throat ?? PAL.PALATE;
     const oralPalate = mouth.meta?.palate ?? PAL.PALATE;
-    for (let z = 40; z <= oralBack; z++) {
-      for (let y = 31; y <= 37; y++) {
-        for (let x = -3; x <= 3; x++) draw.point(x, y, z, oralThroat);
-      }
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 31; y <= 35; y++) draw.point(x, y, 40, oralThroat);
+      draw.point(x, 30, 40, PAL.AZURE_ABYSS);
     }
-    for (let z = oralBack + 1; z <= 49; z++) {
+    for (let y = 31; y <= 35; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 40, PAL.AZURE_ABYSS);
+    }
+    for (let z = 46; z <= 48; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const arch = ax === 0 ? 37 : ax === 1 ? 36 : 34;
+        const arch = ax <= 1 ? 36 : 34;
         for (let y = 31; y < arch; y++) draw.clear(x, y, z);
-        draw.point(x, arch, z, ax <= 1 ? oralPalate : PAL.GUM);
-        draw.point(x, arch + 1, z, PAL.AZURE_DARK);
+        if (ax === 0) {
+          draw.point(0, arch, z, oralPalate);
+          draw.point(0, arch + 1, z, PAL.AZURE_DARK);
+        } else {
+          for (let y = arch; y <= 36; y++) draw.point(x, y, z, PAL.AZURE_DARK);
+          draw.point(x, 37, z, PAL.AZURE_DARK);
+        }
       }
     }
+    for (let z = 46; z <= 51; z++) draw.clear(0, 34, z);
     // Swept golden storm-horns & nasal thunder crest
     draw.rod(
       [
@@ -534,19 +548,30 @@ export function buildVisual(ctx = {}) {
   });
 
   sculptMatBone(model, 'jaw', 'head', hinge, [-6, 28, 39], [6, 36, 53], (draw) => {
-    draw.loft(WYVERN_PROFILE, 40, 52, mouth.lower);
+    draw.loft(WYVERN_PROFILE, 40, 52, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeAzureWyvern(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition(draw, false);
-    const oralBack = mouth.meta?.back ?? 43;
     const oralTongue = mouth.meta?.tongue ?? PAL.TONGUE;
-    for (let z = oralBack + 1; z <= 49; z++) {
+    for (let z = 46; z <= 48; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const floorY = ax === 0 ? 33 : ax === 1 ? 30 : 32;
+        const floorY = ax <= 1 ? 31 : 33;
         for (let y = floorY + 1; y <= 36; y++) draw.clear(x, y, z);
-        draw.point(x, floorY, z, ax === 0 ? oralTongue : PAL.GUM);
-        draw.point(x, floorY - 1, z, PAL.AZURE_ABYSS);
+        draw.point(x, 30, z, PAL.AZURE_ABYSS);
+        if (ax === 0) {
+          draw.point(0, floorY, z, oralTongue);
+        } else {
+          for (let y = 31; y <= floorY; y++) draw.point(x, y, z, PAL.AZURE_DARK);
+        }
       }
     }
+    draw.point(0, 31, 49, PAL.AZURE_ABYSS);
   });
 
   // --- 4-SEGMENT ARTICULATED FOLDING WYVERN WINGS (wing_{L,R}_{shoulder,inner,wrist,tip}) ---

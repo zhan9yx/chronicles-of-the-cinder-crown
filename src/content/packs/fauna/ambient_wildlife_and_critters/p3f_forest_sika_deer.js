@@ -61,30 +61,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.108, -0.018, 0.108]),
-      max: Object.freeze([-0.054, 0.054, 0.18]),
+      min: Object.freeze([-0.072, 0, 0.126]),
+      max: Object.freeze([-0.054, 0.036, 0.162]),
     }),
-    center: Object.freeze([-0.081, 0.018, 0.144]),
+    center: Object.freeze([-0.063, 0.018, 0.144]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.018,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x1e1714,
-    eyelidHex: 0xe8d9be,
+    irisHex: '#171210',
+    eyelidHex: '#ba7d4c',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.072, -0.018, 0.108]),
-      max: Object.freeze([0.126, 0.054, 0.18]),
+      min: Object.freeze([0.072, 0, 0.126]),
+      max: Object.freeze([0.09, 0.036, 0.162]),
     }),
-    center: Object.freeze([0.099, 0.018, 0.144]),
+    center: Object.freeze([0.081, 0.018, 0.144]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.018,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x1e1714,
-    eyelidHex: 0xe8d9be,
+    irisHex: '#171210',
+    eyelidHex: '#ba7d4c',
     nocturnal: false,
   }),
 ]);
@@ -346,7 +346,6 @@ export function buildVisual(ctx = {}) {
       if (z >= 35) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       if (z >= 45 && v >= -0.05 && Math.abs(x) <= 2) return PAL.hoofDark;
       if (z >= 42 && v < 0.2) return PAL.cream;
@@ -355,23 +354,28 @@ export function buildVisual(ctx = {}) {
 
     mouth.dentition({ point }, true);
 
-    // Gentle glossy dark deer eyes framed by soft cream eye-rings (semantic eyelid + cornea)
+    // Option B recessed glossy dark doe eyes seated 1 voxel inside the |x|=5 sika skull contour (zero cream goggle box)
     for (const s of [-1, 1]) {
-      for (let x = s * 5 - 1; x <= s * 5 + 1; x++) {
-        for (let y = 61; y <= 64; y++) {
-          for (let z = 35; z <= 38; z++) {
-            clearMat(x, y, z);
-            const isAperture = y >= 62 && y <= 63 && z >= 36 && z <= 37;
-            const isOuter = Math.abs(x) === 6;
-            if (isAperture && isOuter) continue;
-            if (isAperture) {
-              const col = (y === 63 && z === 37 && Math.abs(x) === 5) ? PAL.eyeGlint : PAL.eyeDark;
-              setMat(x, y, z, col, 'eye_cornea');
-            } else {
-              setMat(x, y, z, PAL.cream, 'eyelid_skin');
-            }
-          }
+      for (let y = 61; y <= 64; y++) {
+        for (let z = 35; z <= 38; z++) clearMat(s * 6, y, z);
+      }
+      for (let y = 62; y <= 63; y++) {
+        for (let z = 36; z <= 37; z++) {
+          clearMat(s * 5, y, z);
+          setMat(s * 3, y, z, 0x111014, 1);
+          const col = (y === 63 && z === 37) ? PAL.eyeGlint : PAL.eyeDark;
+          setMat(s * 4, y, z, col, 'eye_cornea');
         }
+      }
+      // Flush warm brown sika fur brow & lower orbital rim strictly at |x| = 4..5
+      for (let z = 36; z <= 37; z++) {
+        setMat(s * 5, 64, z, PAL.coatWarm, 'eyelid_skin');
+        setMat(s * 4, 64, z, PAL.coatDark, 'eyelid_skin');
+        setMat(s * 5, 61, z, PAL.coatWarm, 'eyelid_skin');
+      }
+      for (let y = 61; y <= 64; y++) {
+        setMat(s * 5, y, 35, shadeDeerCoat(s * 5, y, 35, 0.1), 1);
+        setMat(s * 5, y, 38, shadeDeerCoat(s * 5, y, 38, 0.1), 1);
       }
 
       // Slender branching 4-point sika antlers rising gracefully above the crown
@@ -401,30 +405,61 @@ export function buildVisual(ctx = {}) {
         PAL.spotWhite
       );
     }
-    // Sealed throat bulkhead & vaulted upper palate
-    for (let z = 35; z <= 38; z++) {
+    // Interior-only sealed throat bulkhead (z = 35..36) wrapped in cream/warm coat + vaulted upper palate (z = 42..43)
+    for (let z = 35; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) point(x, 55, z, PAL.cream);
       for (let y = 56; y <= 60; y++) {
+        for (const sx of [-3, 3]) point(sx, y, z, PAL.coatWarm);
         for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
       }
     }
-    for (let z = 40; z <= 43; z++) {
+    for (let z = 42; z <= 43; z++) {
       for (let x = -2; x <= 2; x++) {
-        const roofY = x === 0 ? 61 : Math.abs(x) === 1 ? 60 : 58;
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 60 : 58;
         for (let y = 54; y < roofY; y++) clearMat(x, y, z);
-        point(x, roofY, z, x === 0 ? PAL.palate : PAL.gum);
+        if (ax === 2) {
+          for (let y = 58; y <= 60; y++) point(x, y, z, PAL.cream);
+        } else {
+          point(x, 60, z, ax === 0 ? PAL.palate : PAL.cream);
+          point(x, 61, z, PAL.coatWarm);
+        }
       }
     }
   });
 
   // 5. JAW: Articulated slender lower cervid jaw via oralSculpt
   partEye('jaw', 'head', [0, 58, 35], [-5, 55, 36], [5, 61, 47], ({ point, rod, loft }, _setMat, clearMat) => {
-    loft(DEER_PROFILE, 36, 46, mouth.lower);
+    loft(DEER_PROFILE, 36, 46, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) return PAL.cream;
+      return col;
+    });
     mouth.dentition({ point }, false);
-    for (let z = 40; z <= 43; z++) {
+    for (let z = 37; z <= 41; z++) {
       for (let x = -2; x <= 2; x++) {
-        const topY = x === 0 ? 58 : Math.abs(x) === 1 ? 57 : 55;
+        point(x, 56, z, PAL.cream);
+        point(x, 57, z, PAL.cream);
+      }
+    }
+    for (let z = 42; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const topY = ax === 2 ? 59 : 57;
         for (let y = topY + 1; y <= 61; y++) clearMat(x, y, z);
-        point(x, topY, z, x === 0 ? PAL.tongue : Math.abs(x) === 1 ? PAL.gum : PAL.coatChestnut);
+        if (ax === 2) {
+          for (let y = 56; y <= 59; y++) point(x, y, z, PAL.cream);
+        } else {
+          point(x, 56, z, PAL.cream);
+          point(x, 57, z, ax === 0 ? PAL.tongue : PAL.cream);
+        }
+      }
+    }
+    for (let z = 44; z <= 45; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 56, z, PAL.cream);
+        point(x, 57, z, PAL.cream);
       }
     }
   });

@@ -452,15 +452,30 @@ function sculptorWithEyeMat(r) {
 
   // 4. Head: Broad Rooting Snout, Fierce Molten Eyes & Sweeping Upward Obsidian Tusks
   add('head', 'neck', [0, 28, 31], [-14, 18, 28], [14, 42, 54], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 31, 49, mouth.upper);
+    const isOral = (c) => c === mouth.meta.throat || c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE;
+    loft(BODY_PROFILE, 31, 49, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeObsidianBoar(x, y, z, v, u) : c;
+    });
     mouth.dentition({ point }, true);
-    for (let z = 39; z <= 46; z += 1) {
+    // Interior-only throat bulkhead at z = 36 strictly enclosed inside obsidian skull
+    for (let x = -2; x <= 2; x += 1) {
+      for (let y = 20; y <= 24; y += 1) point(x, y, 36, mouth.meta.throat);
+      point(x, 19, 36, OBSIDIAN_PLATE(x, 19, 36));
+    }
+    // Vaulted interior palate (z = 43..44) strictly enclosed beneath snout bridge
+    for (let z = 43; z <= 44; z += 1) {
       for (let x = -2; x <= 2; x += 1) {
         const ax = Math.abs(x);
-        const roofY = 23 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const roofY = ax === 0 ? 26 : ax === 1 ? 24 : 23;
         for (let y = 18; y < roofY; y += 1) clear(x, y, z);
-        point(x, roofY, z, ORAL_PALATE);
-        point(x, roofY + 1, z, ORAL_PALATE);
+        if (ax === 0) {
+          point(0, roofY, z, ORAL_PALATE);
+          point(0, roofY + 1, z, OBSIDIAN_PLATE(0, roofY + 1, z));
+        } else {
+          for (let y = roofY; y <= 26; y += 1) point(x, y, z, OBSIDIAN_PLATE(x, y, z));
+        }
       }
     }
     headToNeckPlug.draw(loft, OBSIDIAN_PLATE);
@@ -504,17 +519,31 @@ function sculptorWithEyeMat(r) {
 
   // 5. Jaw: Heavy Articulated Lower Boar Mandible
   add('jaw', 'head', [0, 22, 36], [-6, 17, 35], [6, 24, 48], ({ point, clear, rod, loft }) => {
+    const isOral = (c) => c === mouth.meta.throat || c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE;
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-2.134, 22.4, 36, 3.25], [2.134, 22.4, 36, 3.25]], mouth.meta.gum);
-    loft(BODY_PROFILE, 36, 47, mouth.lower);
+    rod([[-2.134, 22.4, 36, 3.25], [2.134, 22.4, 36, 3.25]], OBSIDIAN_PLATE);
+    loft(BODY_PROFILE, 36, 47, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeObsidianBoar(x, y, z, v, u) : c;
+    });
     mouth.dentition({ point }, false);
-    for (let z = 39; z <= 46; z += 1) {
+    // Interior-only cupped tongue trough (z = 43..44) strictly enclosed by obsidian chin & jaw walls
+    for (let z = 43; z <= 44; z += 1) {
       for (let x = -2; x <= 2; x += 1) {
         const ax = Math.abs(x);
-        const floorY = 22 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const floorY = ax === 0 ? 20 : ax === 1 ? 21 : 23;
         for (let y = floorY + 1; y <= 24; y += 1) clear(x, y, z);
-        point(x, floorY, z, ORAL_TONGUE);
+        point(x, 19, z, OBSIDIAN_PLATE(x, 19, z));
+        if (ax === 0) {
+          point(0, floorY, z, ORAL_TONGUE);
+        } else {
+          for (let y = 20; y <= floorY; y += 1) point(x, y, z, OBSIDIAN_PLATE(x, y, z));
+        }
       }
+    }
+    for (let z = 45; z <= 47; z += 1) {
+      point(0, 20, z, OBSIDIAN_PLATE(0, 20, z));
     }
   });
 

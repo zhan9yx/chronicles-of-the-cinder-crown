@@ -84,30 +84,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.034, 0.0068, 0.0204]),
-      max: Object.freeze([-0.0204, 0.034, 0.0476]),
+      min: Object.freeze([-0.0272, 0.0068, 0.0204]),
+      max: Object.freeze([-0.0136, 0.034, 0.0476]),
     }),
-    center: Object.freeze([-0.0272, 0.0204, 0.034]),
+    center: Object.freeze([-0.0204, 0.0204, 0.034]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.0068,
     pupilShape: 'Round',
     irisHex: 0x17181c,
-    eyelidHex: 0xdcd6c8,
+    eyelidHex: 0x1c1e22,
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.0272, 0.0068, 0.0204]),
-      max: Object.freeze([0.0408, 0.034, 0.0476]),
+      min: Object.freeze([0.0204, 0.0068, 0.0204]),
+      max: Object.freeze([0.034, 0.034, 0.0476]),
     }),
-    center: Object.freeze([0.034, 0.0204, 0.034]),
+    center: Object.freeze([0.0272, 0.0204, 0.034]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.0068,
     pupilShape: 'Round',
     irisHex: 0x17181c,
-    eyelidHex: 0xdcd6c8,
+    eyelidHex: 0x1c1e22,
     nocturnal: false,
   }),
 ]);
@@ -345,7 +345,7 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: { back: 19, tip: 26, palate: 0xd4847e, tongue: 0xe29892, throat: 0x4a1f26 },
+    oral: { back: 18, tip: 23, palate: 0xd4847e, tongue: 0xe29892, throat: 0x4a1f26 },
     limits: WOODPECKER_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? WOODPECKER_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? WOODPECKER_MOTION_PROFILE,
@@ -546,36 +546,40 @@ export function buildVisual(ctx = {}) {
         }
       }
 
-      // Alert dark eyes with subtle pale eye-ring & bright specular glint (recessed cornea behind orbital rim)
+      // Option B recessed dark woodpecker eyes seated 1v inside skull contour with flush pied plumage rim (no goggle box)
       for (const s of [-1, 1]) {
         for (let y = 36; y <= 39; y++) {
           for (let z = 18; z <= 21; z++) {
             const isCore = y >= 37 && y <= 38 && z >= 19 && z <= 20;
             clearMat(s * 5, y, z);
-            clearMat(s * 4, y, z);
             if (isCore) {
+              clearMat(s * 4, y, z);
               const col = (y === 38 && z === 19) ? PAL.eyeGlint : PAL.eyeDark;
-              setMat(s * 4, y, z, col, 'eye_cornea');
-              setMat(s * 3, y, z, 0x161414, 1);
-            } else if (y === 39 || y === 36 || z === 18 || z === 21) {
-              setMat(s * 5, y, z, PAL.eyeRing, 'eyelid_skin');
-              setMat(s * 4, y, z, PAL.eyeRing, 'eyelid_skin');
+              setMat(s * 3, y, z, col, 'eye_cornea');
+              setMat(s * 2, y, z, 0x161414, 1);
+            } else if ((y === 39 || y === 36) && z >= 19 && z <= 20) {
+              const lidCol = y === 39 ? PAL.blackJet : PAL.whiteSnow;
+              setMat(s * 4, y, z, lidCol, 'eyelid_skin');
+              setMat(s * 3, y, z, lidCol, 'eyelid_skin');
+            } else if ((z === 18 || z === 21) && y >= 37 && y <= 38) {
+              setMat(s * 4, y, z, shadeWoodpeckerHead(s * 4, y, z), 1);
             }
           }
         }
       }
 
-      // Sealed throat bulkhead + vaulted palate at beak base
-      for (let z = 16; z <= 19; z++) {
-        for (let x = -2; x <= 2; x++) {
-          for (let y = 32; y <= 36; y++) point(x, y, z, 0x4a1f26);
-        }
-      }
-      for (let z = 21; z <= 23; z++) {
-        for (let x = -2; x <= 2; x++) {
-          const roofY = 35 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-          for (let y = 30; y < roofY; y++) clearMat(x, y, z);
-          point(x, roofY, z, 0xd4847e);
+      // Interior-only throat bulkhead at z = 17 (enclosed in round skull) + vaulted interior palate at z = 20
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 32; y <= 36; y++) point(x, y, 17, 0x4a1f26);
+        point(x, 31, 17, PAL.whiteSnow);
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 36 : ax === 1 ? 34 : 33;
+        for (let y = 30; y < roofY; y++) clearMat(x, y, 20);
+        if (ax === 0) {
+          point(0, roofY, 20, 0xd4847e);
+          point(0, roofY + 1, 20, PAL.blackJet);
+        } else {
+          for (let y = roofY; y <= 36; y++) point(x, y, 20, PAL.whiteSnow);
         }
       }
     }
@@ -591,36 +595,34 @@ export function buildVisual(ctx = {}) {
     [evenLo(-3), evenLo(30), evenLo(17)],
     [3, 35, 31],
     ({ point }) => {
-      const troughAt = (x) => 33 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-      const safePt = (x, y, z, c) => {
-        if (z >= 21 && z <= 23 && Math.abs(x) <= 2 && y > troughAt(x)) return;
-        point(x, y, z, c);
-      };
       // Solid TMJ hinge anchor inside head throat bulkhead
       for (let z = 17; z <= 19; z++) {
         for (let x = -1; x <= 1; x++) {
           for (let y = 33; y <= 35; y++) point(x, y, z, PAL.whiteSnow);
         }
       }
-      for (let z = 20; z <= 29; z++) {
-        const col = z === 20 ? PAL.whiteSnow : z >= 28 ? PAL.beakTip : PAL.beakDark;
+      // Interior-only cupped tongue trough at z = 20 enclosed by white throat chin & cheek walls
+      point(0, 31, 20, PAL.whiteSnow);
+      point(0, 32, 20, 0xe29892);
+      for (const s of [-1, 1]) {
+        for (let y = 31; y <= 34; y++) point(s, y, 20, PAL.whiteSnow);
+      }
+      point(0, 32, 21, PAL.whiteSnow);
+      // Clean untouched dark-slate lower chisel beak (z = 21..29)
+      for (let z = 21; z <= 29; z++) {
+        const col = z >= 28 ? PAL.beakTip : PAL.beakDark;
         if (z <= 24) {
           for (let y = 33; y <= 34; y++) {
             for (let x = -1; x <= 1; x++) {
-              safePt(x, y, z, col);
+              point(x, y, z, col);
             }
           }
         } else if (z <= 26) {
-          safePt(-1, 34, z, col);
-          safePt(0, 34, z, col);
-          safePt(1, 34, z, col);
+          point(-1, 34, z, col);
+          point(0, 34, z, col);
+          point(1, 34, z, col);
         } else {
-          safePt(0, 34, z, col);
-        }
-      }
-      for (let z = 21; z <= 23; z++) {
-        for (let x = -2; x <= 2; x++) {
-          point(x, troughAt(x), z, 0xe29892);
+          point(0, 34, z, col);
         }
       }
     }

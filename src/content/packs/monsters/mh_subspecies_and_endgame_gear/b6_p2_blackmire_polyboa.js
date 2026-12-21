@@ -443,28 +443,43 @@ export function buildVisual(ctx = {}) {
   });
 
   // --- CENTRAL ALPHA HEAD & FANGED ORAL SCULPT (head, jaw) ---
+  const isOralCol = (c) => c === PAL.GUM_DARK || c === PAL.PALATE_DARK || c === PAL.TONGUE_VENOM || c === mouth.meta.throat;
   partMat(model.bone, 'head', 'spine_3', [0, 30.2, 44], [-10, 22, Math.min(40, plugHead.from)], [10, 42, 63], (draw) => {
     plugHead.draw(draw.loft, PAL.TAR_DEEP);
-    draw.loft(POLYBOA_PROFILE, 44, 60, mouth.upper);
+    draw.loft(POLYBOA_PROFILE, 44, 60, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? shadeTarMireScale(x, y, z, v, u) : c;
+    });
     mouth.dentition(draw, true);
-    // Sealed vertical throat bulkhead & vaulted viper palate relief
-    const oralBack = mouth.meta?.back ?? 51;
+    // Sealed interior throat bulkhead at z = 48..49 wrapped in tar scales + interior-only vaulted palate
     const oralThroat = mouth.meta?.throat ?? PAL.PALATE_DARK;
     const oralPalate = mouth.meta?.palate ?? PAL.PALATE_DARK;
-    for (let z = 48; z <= oralBack; z++) {
-      for (let y = 26; y <= 32; y++) {
-        for (let x = -3; x <= 3; x++) draw.point(x, y, z, oralThroat);
+    for (let z = 48; z <= 49; z++) {
+      for (let y = 26; y <= 30; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, oralThroat);
+        draw.point(-3, y, z, PAL.TAR_DEEP);
+        draw.point(3, y, z, PAL.TAR_DEEP);
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 25, z, PAL.TAR_DEEP);
+        draw.point(x, 31, z, PAL.TAR_BASE);
       }
     }
-    for (let z = oralBack + 1; z <= 57; z++) {
+    for (let z = 55; z <= 56; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const arch = ax === 0 ? 32 : ax === 1 ? 31 : 29;
+        const arch = ax === 0 ? 32 : ax === 1 ? 30 : 29;
         for (let y = 26; y < arch; y++) draw.clear(x, y, z);
-        draw.point(x, arch, z, ax <= 1 ? oralPalate : PAL.GUM_DARK);
-        draw.point(x, arch + 1, z, PAL.TAR_BASE);
+        if (ax === 0) {
+          draw.point(x, arch, z, oralPalate);
+          draw.point(x, arch + 1, z, PAL.TAR_BASE);
+        } else {
+          for (let y = arch; y <= 32; y++) draw.point(x, y, z, PAL.TAR_BASE);
+        }
       }
     }
+    draw.point(0, 32, 57, PAL.TAR_BASE);
     // High emerald venom crown crest on alpha skull
     draw.rod(
       [
@@ -512,34 +527,43 @@ export function buildVisual(ctx = {}) {
   });
 
   partMat(model.bone, 'jaw', 'head', hinge, [-7, 22, 46], [7, 32, 65], (draw) => {
-    draw.loft(POLYBOA_PROFILE, 48, 60, mouth.lower);
+    draw.loft(POLYBOA_PROFILE, 48, 60, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.TAR_DEEP : c;
+    });
     mouth.dentition(draw, false);
-    const oralBack = mouth.meta?.back ?? 51;
     const oralTongue = mouth.meta?.tongue ?? PAL.TONGUE_VENOM;
-    for (let z = oralBack + 1; z <= 57; z++) {
+    for (let z = 55; z <= 56; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const floorY = ax === 0 ? 28 : ax === 1 ? 25 : 27;
-        for (let y = floorY + 1; y <= 31; y++) draw.clear(x, y, z);
-        draw.point(x, floorY, z, ax === 0 ? oralTongue : PAL.GUM_DARK);
-        draw.point(x, floorY - 1, z, PAL.TAR_DEEP);
+        const yTop = ax === 2 ? 28 : 26;
+        for (let y = yTop + 1; y <= 31; y++) draw.clear(x, y, z);
+        draw.point(x, 25, z, PAL.TAR_DEEP);
+        if (ax === 2) {
+          for (let y = 26; y <= 28; y++) draw.point(x, y, z, PAL.TAR_DEEP);
+        } else if (ax === 1) {
+          draw.point(x, 26, z, PAL.TAR_DEEP);
+        } else {
+          draw.point(x, 26, z, oralTongue);
+        }
       }
     }
-    // Projecting forked venom tongue extending past alpha snout
+    // Projecting forked venom tongue extending past alpha snout (distinct miasma-violet flicker hue outside oral cavity)
     draw.rod(
       [
-        [0, 27.8, 56.0, 0.75],
+        [0, 27.8, 57.0, 0.7],
         [0, 27.6, 61.5, 0.55],
         [-1.3, 27.5, 64.0, 0.35],
       ],
-      PAL.TONGUE_VENOM
+      PAL.MIASMA_GLOW
     );
     draw.rod(
       [
         [0, 27.6, 61.5, 0.55],
         [1.3, 27.5, 64.0, 0.35],
       ],
-      PAL.TONGUE_VENOM
+      PAL.MIASMA_GLOW
     );
     draw.point(-1, 28, 64, PAL.TONGUE_TIP);
     draw.point(1, 28, 64, PAL.TONGUE_TIP);

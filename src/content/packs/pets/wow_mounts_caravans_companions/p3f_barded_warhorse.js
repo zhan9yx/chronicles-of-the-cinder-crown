@@ -298,7 +298,7 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, tip: 53 },
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -395,29 +395,44 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. Head (equine skull, riveted steel chanfron head-plate, OralSculpt upper mouth, bridle & ears)
+  const isOralCol = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
   const headPlug = loftSocketPlug(headProfile, 34, -1, 0.20, 2);
   sculptMatBone(r, 'head', 'neck_1', [0, 77, 34], [-9, 66, headPlug.from - 2], [9, 91, 56], ops => {
     const { point, clear, rod, loft } = ops;
-    loft(headProfile, 34, 54, mouth.upper);
+    loft(headProfile, 34, 54, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? headSkin(x, y, z, v, u) : c;
+    });
     headPlug.draw(loft, pal.bayDark);
     mouth.dentition(ops, true);
-    // Seal oral throat back-wall and sculpt vaulted palate roof
-    for (let z = 40; z <= mouth.meta.back; z++) {
-      for (let x = -4; x <= 4; x++) {
-        for (let y = 68; y <= 76; y++) {
-          point(x, y, z, z >= 41 ? mouth.meta.throat : pal.bayDark(x, y, z));
+    // Sealed interior throat bulkhead at z = 41..42 wrapped in dark bay coat
+    for (let z = 41; z <= 42; z++) {
+      for (let y = 70; y <= 74; y++) {
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+        point(-3, y, z, pal.bayDark(-3, y, z));
+        point(3, y, z, pal.bayDark(3, y, z));
+      }
+      for (let x = -2; x <= 2; x++) {
+        point(x, 69, z, pal.bayDark(x, 69, z));
+        point(x, 75, z, pal.bayCoat(x, 75, z));
+      }
+    }
+    // Interior-only vaulted palate at z = 48..51 shielded under armored nose bridge
+    for (let z = 48; z <= 51; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 73 : ax === 1 ? 71 : 70;
+        for (let y = 66; y < roofY; y++) clear(x, y, z);
+        if (ax === 0) {
+          point(x, roofY, z, pal.oralPalateHex);
+          point(x, roofY + 1, z, headSkin(x, roofY + 1, z, 0.4, 0));
+        } else {
+          for (let y = roofY; y <= 73; y++) point(x, y, z, pal.bayCoat(x, y, z));
         }
       }
     }
-    for (let z = mouth.meta.back + 1; z <= 53; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = 73 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = 66; y < roofY; y++) clear(x, y, z);
-        point(x, roofY, z, pal.oralPalateHex);
-        point(x, roofY + 1, z, pal.oralPalateHex);
-      }
-    }
+    point(0, 73, 52, pal.bayCoat(0, 73, 52));
     // Steel chanfron brow boss & golden forehead ridge crest
     box(point, -2, 82, 38, 2, 84, 44, pal.goldTrim);
     rod([[0, 83, 41, 1.5], [0, 86, 43, 0.9]], pal.goldTrim);
@@ -451,19 +466,35 @@ export function buildVisual(ctx = {}) {
   // 6. Jaw (OralSculpt lower jaw + steel bridle bit bar for LOD1 robustness)
   sculptMatBone(r, 'jaw', 'head', jawHinge, [-7, 64, 39], [7, 76, 55], ops => {
     const { point, clear, rod, loft } = ops;
-    loft(headProfile, jawHinge[2], 54, mouth.lower);
+    loft(headProfile, jawHinge[2], 54, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? pal.bayDark(x, y, z) : c;
+    });
     mouth.dentition(ops, false);
     // Solid lower chin & steel bridle curb-bit bar (guarantees non-empty LOD1)
     box(point, -3, 67, 42, 3, 70, 52, pal.bayDark);
     rod([[-5, 69.5, 48.5, 1.1], [5, 69.5, 48.5, 1.1]], pal.steelLight);
-    // Contoured tongue trough
-    for (let z = mouth.meta.back + 1; z <= 53; z++) {
+    // Interior-only cupped tongue trough at z = 48..51
+    for (let z = 48; z <= 51; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const floorY = 72 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = floorY + 1; y <= 76; y++) clear(x, y, z);
-        point(x, floorY, z, pal.oralTongueHex);
-        point(x, floorY - 1, z, pal.oralTongueHex);
+        const yTop = ax === 2 ? 70 : 68;
+        for (let y = yTop + 1; y <= 76; y++) clear(x, y, z);
+        point(x, 67, z, pal.bayDark(x, 67, z));
+        if (ax === 2) {
+          for (let y = 68; y <= 70; y++) point(x, y, z, pal.bayDark(x, y, z));
+        } else if (ax === 1) {
+          point(x, 68, z, pal.bayDark(x, 68, z));
+        } else {
+          point(x, 68, z, pal.oralTongueHex);
+        }
+      }
+    }
+    for (let z = 52; z <= 53; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 67, z, pal.bayDark(x, 67, z));
+        point(x, 68, z, pal.bayDark(x, 68, z));
       }
     }
   });

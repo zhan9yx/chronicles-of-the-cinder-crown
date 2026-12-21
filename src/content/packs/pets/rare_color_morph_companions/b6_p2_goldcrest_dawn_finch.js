@@ -211,9 +211,9 @@ const PAL = Object.freeze({
   EYE_GLINT: 0xffffff,
   BELL_COPPER: 0x92400e,
   BELL_GOLD: 0xfbbf24,
-  GUM: 0x92400e,
-  PALATE: 0x78350f,
-  TONGUE: 0xd97706,
+  GUM: 0x8f4048,
+  PALATE: 0x6b2c32,
+  TONGUE: 0xd46872,
 });
 
 // Plump songbird silhouette from tail tip (z = -24) through rounded chest to conical finch beak (z = 26).
@@ -389,7 +389,7 @@ function drawFinchTalon(draw, ankle, side) {
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 23, 21];
+  const hinge = [0, 24, 18];
   const mouth = oralSculpt(FINCH_PROFILE, {
     hinge,
     lip: (z) => 23.2 - Math.max(0, z - 21) * 0.14,
@@ -409,7 +409,7 @@ export function buildVisual(ctx = {}) {
   const plugT1 = loftSocketPlug(FINCH_PROFILE, -17, 1, 0.38, 2);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: { ...mouth.meta, back: 22, tip: 28 },
+    oral: { ...mouth.meta, back: 19, tip: 25 },
     limits: FINCH_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -458,20 +458,28 @@ export function buildVisual(ctx = {}) {
     );
     draw.point(0, 22, 27, PAL.BEAK_DARK);
     draw.point(0, 22, 28, PAL.BEAK_DARK);
-    // Vaulted palate roof & sealed throat bulkhead
-    for (let z = 23; z <= 25; z++) {
+    // Strictly enclosed interior throat bulkhead (z = 18..19) + interior-only vaulted palate (z = 21..22)
+    for (let z = 18; z <= 19; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 22; y <= 26; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 21, z, PAL.BREAST_CRIMSON);
+        draw.point(x, 27, z, PAL.CREST_GOLD);
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 22; y <= 26; y++) draw.point(sx, y, z, PAL.BREAST_CRIMSON);
+      }
+    }
+    for (let z = 21; z <= 22; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 23 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        const yRoof = ax <= 1 ? 25 : 23;
         for (let y = 18; y < yRoof; y++) draw.clear(x, y, z);
-        draw.point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
+        draw.point(x, yRoof, z, ax === 0 ? PAL.PALATE : (ax === 1 ? PAL.CREST_GOLD : PAL.BELLY_CREAM));
       }
+      draw.point(0, 26, z, PAL.CREST_GOLD);
     }
-    for (let z = 19; z <= 22; z++) {
-      for (let y = 20; y <= 26; y++) {
-        for (let x = -3; x <= 3; x++) draw.point(x, y, z, mouth.meta.throat);
-      }
-    }
+    draw.point(0, 25, 23, PAL.CREST_GOLD);
+    for (let z = 22; z <= 25; z++) draw.clear(0, 22, z);
     // Radiant fan-shaped sunburst golden crown feather crest
     const crestPlumes = [
       [0, 28.4, 19.5, 0, 33.2, 17.5],
@@ -523,23 +531,31 @@ export function buildVisual(ctx = {}) {
     }
   }, true);
 
-  part('jaw', 'head', hinge, [-4, 19, 19], [4, 25, 28], (draw) => {
-    // Tucked conical lower finch mandible + contoured tongue trough
+  part('jaw', 'head', hinge, [-4, 19, 18], [4, 25, 28], (draw) => {
+    // Solid TMJ hinge anchor inside head throat bulkhead (z = 18..20)
+    for (let z = 18; z <= 20; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 22; y <= 24; y++) draw.point(x, y, z, PAL.BREAST_CRIMSON);
+      }
+    }
+    // Interior-only tongue trough at skull base (z = 21..22), capped by chin & natural lateral feathers
+    for (let z = 21; z <= 22; z++) {
+      draw.point(0, 20, z, PAL.BREAST_CRIMSON);
+      draw.point(0, 21, z, PAL.TONGUE);
+      for (const sx of [-1, 1]) draw.point(sx, 21, z, PAL.BREAST_CRIMSON);
+      for (const sx of [-2, 2]) {
+        for (let y = 21; y <= 23; y++) draw.point(sx, y, z, PAL.BELLY_CREAM);
+      }
+    }
+    draw.point(0, 21, 23, PAL.LEG_AMBER);
+    // Clean tucked conical lower finch mandible (z = 23..26)
     draw.rod(
       [
-        [0, 21.0, 20.6, 1.55],
-        [0, 21.0, 23.0, 1.15],
-        [0, 21.0, 25.4, 0.7],
+        [0, 22.2, 23.0, 1.15],
+        [0, 22.3, 25.4, 0.7],
       ],
       (x, y, z) => (z >= 24.5 ? PAL.BEAK_DARK : PAL.LEG_AMBER)
     );
-    for (let z = 23; z <= 25; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 22 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
-      }
-    }
   });
 
   // --- 4-SEGMENT ARTICULATED FOLDING AVIAN WINGS (L = -X, R = +X) ---

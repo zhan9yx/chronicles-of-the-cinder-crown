@@ -347,7 +347,7 @@ export function buildLodestoneRockplateBeastRig(assetId = ASSET_ID, ctx = {}) {
   const plugTail2 = loftSocketPlug(tail, -42, 1, 0.26, 2);
 
   const kernel = rig(assetId, vs, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 27, tip: 33 },
     limits: LODESTONE_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
@@ -432,16 +432,17 @@ function sculptorWithHeadMat(r) {
   // 4. Head (broad armored skull, overhanging magnetite brow, magnetic-cyan eyes & rock-crushing upper jaw)
   part('head', 'neck_0', [0, 19, 20], [-11, 12, plugHeadNeck.from], [11, 32, 36], (draw) => {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.rockDark, 0, 19, 19));
-    draw.loft(head, 17, 34, (x, y, z, ny, nx, depth) => {
+    draw.loft(head, 17, 34, (x, y, z, ny) => {
       if (Math.abs(x) >= 6 && (z - 25) ** 2 + (y - 20) ** 2 <= 2.2) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
+      if (z >= 28 && y < 17) return null;
+      return shadeLodestoneHide(x, y, z, ny);
     });
 
-    // Seal cranial throat wall behind oral cavity
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
+    // Seal cranial neck/throat wall behind oral cavity (exterior stone-wrapped)
+    for (let z = hinge[2] - 3; z <= 22; z++) {
       for (let x = -4; x <= 4; x++) {
         for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? PAL.throat : evalColor(PAL.rockDark, x, y, z));
+          draw.point(x, y, z, evalColor(PAL.rockDark, x, y, z));
         }
       }
     }
@@ -481,42 +482,47 @@ function sculptorWithHeadMat(r) {
       // Heavy crushing upper rock-molars / tusks
       fillCapsule(draw, [s * 3.8, 16.4, 31.4], [s * 4.0, 14.4, 32.0], 0.9, 0.55, PAL.toothRock, 5);
     }
+    // Strictly enclosed interior throat bulkhead + vaulted centerline palate
     for (let z = 23; z <= 26; z++) {
       for (let x = -2; x <= 2; x++) {
         for (let y = 14; y <= 18; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 13, z, evalColor(PAL.rockDark, x, 13, z));
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 14; y <= 18; y++) draw.point(sx, y, z, evalColor(PAL.rockDark, sx, y, z));
       }
     }
-    for (let z = 28; z <= 30; z++) {
+    for (let z = 29; z <= 30; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 17 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        const yRoof = ax <= 1 ? 19 : 17;
         for (let y = 12; y < yRoof; y++) draw.clear(x, y, z);
-        draw.point(x, yRoof, z, PAL.palate);
-      }
-    }
-    for (let z = 29; z <= 33; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 15; y <= 17; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, ax === 0 ? PAL.palate : evalColor(PAL.rockDark, x, yRoof, z));
       }
     }
   });
 
-  // 5. Jaw (broad heavy crushing lower jaw via oralSculpt)
+  // 5. Jaw (broad heavy crushing lower jaw with interior-only tongue)
   part('jaw', 'head', hinge, [-7, 11, 21], [7, 18, 34], (draw) => {
-    draw.loft(head, 22, 33, mouth.lower);
+    draw.loft(head, 22, 33, (x, y, z, ny) => (y > 15 ? null : shadeLodestoneHide(x, y, z, ny)));
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.827, 16, 23, 3], [1.827, 16, 23, 3]], mouth.meta.gum);
+    draw.rod([[-1.827, 16, 23, 3], [1.827, 16, 23, 3]], evalColor(PAL.rockDark, 0, 16, 23));
     // Heavy armored stone chin block
     fillEllipsoid(draw, 0, 13.0, 29.0, 4.8, 2.0, 4.0, PAL.rockDark);
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 3.4, 15.6, 30.8], [s * 3.6, 17.2, 31.4], 0.85, 0.5, PAL.toothRock, 5);
     }
-    for (let z = 28; z <= 30; z++) {
+    for (let z = 29; z <= 30; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yTop = 16 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 12; y <= 18; y++) draw.clear(x, y, z);
-        for (let y = 11; y <= yTop; y++) draw.point(x, y, z, PAL.tongue);
+        const yTop = ax <= 1 ? 14 : 16;
+        for (let y = yTop + 1; y <= 18; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          for (let y = 11; y <= 13; y++) draw.point(0, y, z, evalColor(PAL.rockDark, 0, y, z));
+          draw.point(0, 14, z, PAL.tongue);
+        } else {
+          draw.point(x, yTop, z, evalColor(PAL.rockDark, x, yTop, z));
+        }
       }
     }
   });
@@ -630,7 +636,7 @@ function sculptorWithHeadMat(r) {
     };
   }
   return Object.assign(handle, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 27, tip: 33 },
     availableActions: AVAILABLE_ACTIONS,
     motionProfile: MOTION_PROFILE,
     motionFit: MOTION_FIT,

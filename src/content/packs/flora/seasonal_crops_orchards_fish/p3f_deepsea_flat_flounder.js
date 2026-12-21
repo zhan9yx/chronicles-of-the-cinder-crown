@@ -259,13 +259,13 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
   const shadeUpperHead = (x, y, z, v, u, depth) => {
     const c = mouth.upper(x, y, z, v, u, depth);
     if (c === null) return null;
-    if (isOralInner(c) && (Math.abs(u) > 0.42 || z >= 28 || z <= 29)) return flounderBodyShade(x, y, z, v);
+    if (isOralInner(c)) return flounderBodyShade(x, y, z, v);
     return c;
   };
   const shadeLowerJaw = (x, y, z, v, u, depth) => {
     const c = mouth.lower(x, y, z, v, u, depth);
     if (c === null) return null;
-    if (isOralInner(c) && (Math.abs(u) > 0.42 || z >= 28 || z <= 29)) return flounderBodyShade(x, y, z, v);
+    if (isOralInner(c)) return flounderBodyShade(x, y, z, v);
     return c;
   };
 
@@ -360,8 +360,8 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
-    // Sealed throat bulkhead + vaulted palate cavity
-    for (let z = 21; z <= 24; z++) {
+    // Sealed throat bulkhead + interior-only vaulted palate cavity
+    for (let z = 22; z <= 24; z++) {
       for (let x = -2; x <= 2; x++) {
         for (let y = 2; y <= 6; y++) draw.point(x, y, z, mouth.meta.throat);
       }
@@ -369,9 +369,14 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
     for (let z = 26; z <= 28; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = 5 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const roofY = ax <= 1 ? 5 : 3;
         for (let y = 0; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palate);
+        if (ax === 2) {
+          for (let y = 3; y <= 5; y++) draw.point(x, y, z, flounderBodyShade(x, y, z, 0.2));
+        } else {
+          draw.point(x, 5, z, ax === 0 ? PAL.palate : flounderBodyShade(x, 5, z, 0.2));
+          draw.point(x, 6, z, flounderBodyShade(x, 6, z, 0.7));
+        }
       }
     }
     for (let z = 29; z <= 32; z++) {
@@ -383,13 +388,10 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
 
   // 3. JAW: Articulated asymmetric lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 4, 22], [-6, 0, 22], [7, 6, 31], (draw) => {
-    const troughAt = (x) => {
-      const ax = Math.abs(x);
-      return 3 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-    };
+    const troughAt = (x) => (Math.abs(x) === 2 ? 3 : 1);
     for (let z = 22; z <= 24; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 3; y <= 5; y++) draw.point(x, y, z, mouth.meta.throat);
+        for (let y = 3; y <= 5; y++) draw.point(x, y, z, flounderBodyShade(x, y, z, -0.5));
       }
     }
     draw.loft(BODY_PROFILE, 23, 30, (x, y, z, v, u, depth) => {
@@ -398,7 +400,13 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
     });
     for (let z = 26; z <= 28; z++) {
       for (let x = -2; x <= 2; x++) {
-        draw.point(x, troughAt(x), z, PAL.tongue);
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 0; y <= 3; y++) draw.point(x, y, z, flounderBodyShade(x, y, z, -0.3));
+        } else {
+          draw.point(x, 0, z, PAL.bellyWhite);
+          draw.point(x, 1, z, ax === 0 ? PAL.tongue : PAL.bellyWhite);
+        }
       }
     }
   });

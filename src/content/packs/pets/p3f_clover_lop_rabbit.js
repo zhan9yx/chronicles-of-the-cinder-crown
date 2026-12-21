@@ -343,6 +343,26 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
+      if (boneName === 'jaw') {
+        for (let z = 25; z <= 27; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yTop = ax === 2 ? 25 : 23;
+            for (let y = yTop + 1; y <= 26; y++) clearSem(x, y, z);
+            if (ax === 2) {
+              for (let y = 21; y <= 25; y++) stampSem(x, y, z, PAL.snowBelly, 1);
+            } else {
+              stampSem(x, 21, z, PAL.snowBelly, 1);
+              stampSem(x, 22, z, PAL.snowBelly, 1);
+              stampSem(x, 23, z, ax === 0 ? PAL.tongue : PAL.snowBelly, 1);
+            }
+          }
+        }
+        for (let z = 28; z <= 29; z++) {
+          for (let x = -2; x <= 2; x++) stampSem(x, 23, z, PAL.snowBelly, 1);
+        }
+        return;
+      }
       // Option B recessed eye socket cavity + solid dark backing
       for (const _es of [-1, 1]) {
         for (let _oy = 0; _oy <= 1; _oy++) {
@@ -353,30 +373,28 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
           stampSem(_es * 6, 28 + _oy, 22, 0x111014, 1);
         }
       }
-        if (boneName === 'jaw') {
-          for (let z = 25; z <= 27; z++) {
-            for (let x = -2; x <= 2; x++) {
-              const ax = Math.abs(x);
-              const yTop = 25 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-              for (let y = 22; y <= 26; y++) clearSem(x, y, z);
-              for (let y = 21; y <= yTop; y++) stampSem(x, y, z, PAL.tongue, 1);
-            }
-          }
-          return;
+      // Interior-only throat bulkhead (z = 22..23) wrapped in snow-cream chin/cheek fur
+      for (let z = 22; z <= 23; z++) {
+        for (let x = -3; x <= 3; x++) stampSem(x, 21, z, PAL.snowBelly, 1);
+        for (let y = 22; y <= 26; y++) {
+          for (const sx of [-3, 3]) stampSem(sx, y, z, PAL.snowBelly, 1);
+          for (let x = -2; x <= 2; x++) stampSem(x, y, z, mouth.meta.throat, 1);
         }
-        for (let z = 25; z <= 27; z++) {
-          for (let x = -2; x <= 2; x++) {
-            const ax = Math.abs(x);
-            const yRoof = 25 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-            for (let y = 20; y < yRoof; y++) clearSem(x, y, z);
-            stampSem(x, yRoof, z, PAL.palate, 1);
-          }
-        }
-        for (let z = 26; z <= 30; z++) {
-          for (let x = -1; x <= 1; x++) {
-            for (let y = 23; y <= 25; y++) clearSem(x, y, z);
+      }
+      // Interior-only vaulted palate roof (z = 25..27)
+      for (let z = 25; z <= 27; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax <= 1 ? 27 : 25;
+          for (let y = 20; y < yRoof; y++) clearSem(x, y, z);
+          if (ax === 2) {
+            for (let y = 25; y <= 27; y++) stampSem(x, y, z, PAL.snowBelly, 1);
+          } else {
+            stampSem(x, 27, z, ax === 0 ? PAL.palate : PAL.snowBelly, 1);
+            stampSem(x, 28, z, PAL.honeyCream, 1);
           }
         }
+      }
         for (const s of [-1, 1]) {
           const ex = s * 6;
           for (let ox = 0; ox <= 1; ox++) {
@@ -441,7 +459,14 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD: Soft plump dome head, snowy cheeks, bright dark eyes, pink nose & oralSculpt
   part('head', 'neck_0', [0, 26, 16], [-10, 20, 14], [10, 36, 32], (draw) => {
     plugHead.draw(draw.loft, PAL.honeyCream);
-    draw.loft(HEAD_PROFILE, 16, 30, mouth.upper);
+    draw.loft(HEAD_PROFILE, 16, 30, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.palate || col === PAL.gum) {
+        return headCoatShade(x, y, z, v);
+      }
+      return col;
+    });
     mouth.dentition(draw, true);
 
     // Chubby snowy cream cheeks
@@ -474,7 +499,14 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW: Articulated lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 24, 22], [-5, 21, 20], [5, 26, 30], (draw) => {
-    draw.loft(HEAD_PROFILE, 21, 29, mouth.lower);
+    draw.loft(HEAD_PROFILE, 21, 29, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
+        return headCoatShade(x, y, z, v);
+      }
+      return col;
+    });
   });
 
   // 5. LONG VELVETY DOWNWARD-DROOPING LOP EARS framing cheeks (`ear_L`, `ear_R`)

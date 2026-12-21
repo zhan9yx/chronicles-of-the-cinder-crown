@@ -131,30 +131,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.147, 0.042, 0.168]),
-      max: Object.freeze([0, 0.147, 0.294]),
+      min: Object.freeze([-0.063, 0.042, 0.21]),
+      max: Object.freeze([-0.021, 0.084, 0.231]),
     }),
-    center: Object.freeze([-0.084, 0.105, 0.231]),
+    center: Object.freeze([-0.042, 0.063, 0.2205]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.021,
     pupilShape: 'GlowingCore',
-    irisHex: 0x38e8ff,
-    eyelidHex: 0x141824,
+    irisHex: '#5eead4',
+    eyelidHex: '#557391',
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.021, 0.042, 0.168]),
-      max: Object.freeze([0.168, 0.147, 0.294]),
+      min: Object.freeze([0.042, 0.042, 0.21]),
+      max: Object.freeze([0.084, 0.084, 0.231]),
     }),
-    center: Object.freeze([0.105, 0.105, 0.231]),
+    center: Object.freeze([0.063, 0.063, 0.2205]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.021,
     pupilShape: 'GlowingCore',
-    irisHex: 0x38e8ff,
-    eyelidHex: 0x141824,
+    irisHex: '#5eead4',
+    eyelidHex: '#557391',
     nocturnal: true,
   }),
 ]);
@@ -776,11 +776,11 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
       if (z >= 5) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === mouth.meta.throat || oral === mouth.meta.palate || oral === mouth.meta.gum) return [oral, 1];
       }
-      // Deep shadowed eye sockets & cheekbones
-      if (z >= 10 && Math.abs(x) >= 2 && Math.abs(x) <= 5 && y >= 76 && y <= 79) {
-        return [PAL.mawDark, 1];
+      // Carve deep recessed hollow wraith eye sockets flush inside HEAD_PROFILE
+      if (Math.abs(x) >= 2 && Math.abs(x) <= 3 && y >= 76 && y <= 77) {
+        if (z >= 13) return null;
+        if (z === 11) return [PAL.mawDark, 1];
       }
       if (z < 2 || v > 0.52) {
         return [paintShroudDark(x, y, z), 1];
@@ -788,39 +788,29 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
       return [Math.abs(u) > 0.65 ? paintSkullShadow(x, y, z) : paintSkullPale(x, y, z), 1];
     });
 
-    // True recessed domed spectral palate roof (z = 9..13) + solid sealed back throat wall (z = 5..8)
+    // Interior-only vaulted spectral palate roof at z = 12 strictly enclosed behind skull front
     for (let z = 9; z <= 13; z += 1) {
       for (let x = -2; x <= 2; x += 1) {
-        const archRise = Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 2 : 0;
-        const roofY = 73 + archRise;
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 75 : 73;
         for (let y = 69; y < roofY; y += 1) clearPt(x, y, z);
-        point(x, roofY, z, Math.abs(x) <= 2 ? mouth.meta.palate : mouth.meta.gum, 1);
+        if (ax === 0 && z === 12) {
+          point(0, roofY, 12, mouth.meta.palate, 1);
+          point(0, roofY + 1, 12, paintSkullShadow(0, roofY + 1, 12), 1);
+        } else {
+          for (let y = roofY; y <= 75; y += 1) point(x, y, z, paintSkullShadow(x, y, z), 1);
+        }
       }
     }
 
-    // FIERCELY GLOWING SPECTRAL WRAITH EYES (`eye_cornea`) + orbital eyelid rims (`eyelid_skin`)
+    // Option B spectral wraith eyes: flush haunted brow (`eyelid_skin`) & recessed glowing soul-fire cornea (`eye_cornea`)
     for (const sx of [-1, 1]) {
-      const exLo = Math.min(sx * 2, sx * 5);
-      const exHi = Math.max(sx * 2, sx * 5);
-      // Clear frontmost plane of eye aperture so cornea sits 1 voxel recessed behind orbital brow rim
-      for (let x = exLo; x <= exHi; x += 1) {
-        for (let y = 77; y <= 79; y += 1) clearPt(x, y, 15);
-      }
-      fillBox(point, exLo - 1, 76, 12, exHi + 1, 80, 15, (x, y, z) => {
-        const inEye = x >= exLo && x <= exHi && y >= 77 && y <= 79 && z >= 12 && z <= 15;
-        if (inEye) return null;
-        if (z < 13 && y < 79) return null;
-        return [PAL.mawDark, 'eyelid_skin'];
-      });
-      fillBox(point, exLo, 77, 12, exHi, 79, 14, (x, y, z) => {
-        const isPupil = Math.abs(x) === 3 && y === 78 && z === 14;
-        return [isPupil ? PAL.eyeBright : PAL.eyeCore, 'eye_cornea'];
-      });
-      // Trailing eye-fire wisp streaks (`eye_cornea`)
-      fillBox(point, sx * 5, 78, 10, sx * 7, 80, 13, (x, y, z) => {
-        if (Math.abs(x) === 7 && y === 78) return null;
-        return [shadeSoulFire(x, y, z), 'eye_cornea'];
-      });
+      fillBox(point, sx * 2, 78, 12, sx * 2, 78, 13, (x, y, z) => [paintSkullShadow(x, y, z), 'eyelid_skin'], 'eyelid_skin');
+      fillBox(point, sx * 3, 78, 11, sx * 3, 78, 12, (x, y, z) => [paintSkullShadow(x, y, z), 'eyelid_skin'], 'eyelid_skin');
+      fillBox(point, sx * 2, 76, 12, sx * 3, 77, 12, (x, y) => [
+        y === 77 && Math.abs(x) === 2 ? PAL.eyeBright : PAL.eyeCore,
+        'eye_cornea',
+      ], 'eye_cornea');
     }
 
     // Layered deep translucent royal hood / cowl (`translucent_crystal`)
@@ -877,19 +867,37 @@ function buildGhostEliteRig(id = ASSET_ID, ctx = {}) {
         ]);
       }
     }
-    // Re-stamp solid sealed back throat wall after cowl so zero see-through rays leak
-    fillBox(point, -4, 69, 5, 4, 76, 8, mouth.meta.throat, 1);
+    // Interior-only sealed back throat bulkhead at z = 5 wrapped in dark shroud
+    for (let x = -2; x <= 2; x += 1) {
+      for (let y = 70; y <= 74; y += 1) point(x, y, 5, mouth.meta.throat, 1);
+      point(x, 69, 5, paintShroudDark(x, 69, 5), 1);
+    }
+    for (let y = 70; y <= 74; y += 1) {
+      for (const sx of [-3, 3]) point(sx, y, 5, paintShroudDark(sx, y, 5), 1);
+    }
   });
 
   // 8. JAW: Hollow wailing lower mandible with contoured spectral tongue trough (NO condyle call)
   partMat('jaw', 'head', [0, 72, 5], [-6, 67, 4], [6, 76, 16], ({ point, clearPt, loft }) => {
-    loft(HEAD_PROFILE, 5, 15, mouth.lower);
+    loft(HEAD_PROFILE, 5, 15, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return [paintSkullShadow(x, y, z), 1];
+      }
+      return col;
+    });
     for (let z = 9; z <= 13; z += 1) {
       for (let x = -2; x <= 2; x += 1) {
-        const tongueTop = Math.abs(x) === 0 ? 72 : Math.abs(x) === 1 ? 71 : 69;
+        const ax = Math.abs(x);
+        const tongueTop = ax <= 1 ? 69 : 71;
         for (let y = tongueTop + 1; y <= 75; y += 1) clearPt(x, y, z);
-        const col = Math.abs(x) <= 1 ? mouth.meta.tongue : mouth.meta.gum;
-        for (let y = 69; y <= tongueTop; y += 1) point(x, y, z, col, 1);
+        point(x, 68, z, paintSkullShadow(x, 68, z), 1);
+        if (ax === 0 && z === 12) {
+          point(0, 69, 12, mouth.meta.tongue, 1);
+        } else {
+          for (let y = 69; y <= tongueTop; y += 1) point(x, y, z, paintSkullShadow(x, y, z), 1);
+        }
       }
     }
   });

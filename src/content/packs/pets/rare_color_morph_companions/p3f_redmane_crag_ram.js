@@ -499,16 +499,14 @@ export function buildVisual(ctx = {}) {
   partMatOptB(rigHandle.bone, 'head', 'neck_0', [0, 47, 23], [-19, 34, 12], [19, 66, 40], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeFlameMane(x, y, z, 0));
     loft(RAM_PROFILE, 23, 38, (x, y, z, v, u, depth) => {
-      if (z >= 30 && z <= 36) {
+      if (z >= 32 && z <= 33) {
         const ax = Math.abs(x);
-        const roofY = ax === 0 ? 45 : ax === 1 ? 44 : 42;
-        if (ax <= 2 && y >= 41 && y < roofY) return null;
-        if (ax <= 2 && y === roofY) return PAL.palate;
+        const roofY = ax <= 1 ? 44 : 42;
+        if (ax <= 2 && y < roofY) return null;
       }
       if (z >= 29) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       // Pale rocky muzzle & dark nostrils
       if (z >= 34) {
@@ -519,12 +517,23 @@ export function buildVisual(ctx = {}) {
       if (z <= 25) return shadeFlameMane(x, y, z, v);
       return shadeCragCoat(x, y, z, v);
     });
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 42; y <= 44; y++) point(x, y, z, PAL.muzzlePale);
+        } else {
+          point(x, 44, z, ax === 0 ? PAL.palate : PAL.muzzlePale);
+          point(x, 45, z, PAL.muzzlePale);
+        }
+      }
+    }
 
-    // Solid cranial throat housing & bulkhead behind jaw hinge (zero throat tear)
+    // Solid cranial throat housing & interior-only bulkhead behind jaw hinge (zero throat tear)
     for (let z = 24; z <= 30; z++) {
       for (let y = 37; y <= 47; y++) {
         for (let x = -5; x <= 5; x++) {
-          if (Math.abs(x) <= 3 && z >= 28 && y >= 39 && y <= 46) point(x, y, z, mouth.meta.throat);
+          if (Math.abs(x) <= 2 && z >= 29 && y >= 39 && y <= 43) point(x, y, z, mouth.meta.throat);
           else point(x, y, z, PAL.coatMid);
         }
       }
@@ -589,23 +598,32 @@ export function buildVisual(ctx = {}) {
     rod([[-2.8, 41.0, 27.5, 2.3], [2.8, 41.0, 27.5, 2.3]], PAL.coatMid);
     rod([[0, 41.0, 27.2, 2.3], [0, 40.5, 30.5, 2.0]], PAL.coatMid);
     loft(RAM_PROFILE, 29, 37, (x, y, z, v, u, depth) => {
-      if (z >= 30 && z <= 36) {
-        const ax = Math.abs(x);
-        if (ax === 0 && y >= 41) return null;
-        if (ax === 1 && y >= 38) return null;
-        if (ax === 0 && y === 40) return PAL.tongue;
-        if (ax === 1 && y === 37) return PAL.gum;
-        if (ax === 2 && y === 41) return PAL.gum;
+      if (z >= 32 && z <= 33 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 41 : 39;
+        if (y > yTop) return null;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.throat || col === PAL.tongue || col === PAL.gum) {
+        return PAL.muzzlePale;
+      }
+      return col;
     });
-    for (let z = 30; z <= 36; z++) {
+    for (let z = 32; z <= 33; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        point(x, 36, z, PAL.muzzlePale);
-        if (ax === 0) { point(x, 37, z, PAL.muzzlePale); point(x, 38, z, PAL.muzzlePale); point(x, 39, z, PAL.tongue); point(x, 40, z, PAL.tongue); }
-        else if (ax === 1) { point(x, 37, z, PAL.gum); }
-        else { point(x, 37, z, PAL.muzzlePale); point(x, 38, z, PAL.muzzlePale); point(x, 39, z, PAL.gum); point(x, 40, z, PAL.gum); point(x, 41, z, PAL.gum); }
+        if (ax === 2) {
+          for (let y = 37; y <= 41; y++) point(x, y, z, PAL.muzzlePale);
+        } else {
+          point(x, 37, z, PAL.muzzlePale);
+          point(x, 38, z, PAL.muzzlePale);
+          point(x, 39, z, ax === 0 ? PAL.tongue : PAL.muzzlePale);
+        }
+      }
+    }
+    for (let z = 34; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 37; y <= 40; y++) point(x, y, z, PAL.muzzlePale);
       }
     }
     mouth.dentition({ point }, false);

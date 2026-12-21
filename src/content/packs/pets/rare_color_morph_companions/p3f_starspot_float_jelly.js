@@ -337,34 +337,34 @@ export function buildVisual(ctx = {}) {
     rod([[0, 34, -1, 3.2], [0, 41, -1, 3.0]], PAL.bellLilac, 'translucent_gel');
     plugOral.draw(loft, () => [PAL.ribbonLight, 'translucent_gel']);
     loft(ORAL_PROFILE, -5, 6, (x, y, z, v, u, depth) => {
-      if (z >= 1 && z <= 5) {
+      if (z >= 2 && z <= 3) {
         const ax = Math.abs(x);
-        const roofY = ax === 0 ? 36 : ax === 1 ? 33 : 31;
+        const roofY = ax <= 1 ? 34 : 32;
         if (ax <= 2 && y < roofY) return null;
-        if (ax <= 2 && y === roofY) return [PAL.oralPalate, 'emissive_rune'];
       }
       if (z >= 0) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.oralInner || oral === PAL.oralPalate || oral === PAL.oralGum) {
-          return [oral, 'emissive_rune'];
-        }
       }
       return [y >= 33 ? PAL.bellLilac : PAL.ribbonLight, 'translucent_gel'];
     });
-    // Ensure vaulted palate roof & solid oral throat bulkhead behind aperture
-    for (let z = 1; z <= 5; z++) {
+    // Ensure interior-only vaulted palate roof & solid oral throat bulkhead behind aperture
+    for (let z = 2; z <= 3; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = ax === 0 ? 36 : ax === 1 ? 33 : 31;
-        point(x, roofY, z, PAL.oralPalate, 'emissive_rune');
-        point(x, roofY + 1, z, PAL.bellLilac, 'translucent_gel');
+        if (ax === 2) {
+          for (let y = 32; y <= 34; y++) point(x, y, z, PAL.bellLilac, 'translucent_gel');
+        } else {
+          point(x, 34, z, ax === 0 ? PAL.oralPalate : PAL.bellLilac, ax === 0 ? 'emissive_rune' : 'translucent_gel');
+          point(x, 35, z, PAL.bellLilac, 'translucent_gel');
+        }
       }
     }
     for (let z = -2; z <= 0; z++) {
       for (let y = 27; y <= 36; y++) {
         for (let x = -3; x <= 3; x++) {
-          point(x, y, z, z >= -1 && Math.abs(x) <= 3 ? mouth.meta.throat : PAL.ribbonLight, 'translucent_gel');
+          const isThroat = z === 0 && Math.abs(x) <= 2 && y >= 28 && y <= 32;
+          point(x, y, z, isThroat ? mouth.meta.throat : PAL.ribbonLight, 'translucent_gel');
         }
       }
     }
@@ -378,23 +378,33 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 30.2, 0], [-5, 26, -2], [5, 33, 6], ({ point, rod, loft }) => {
     rod([[-2.0, 30.2, -0.5, 1.6], [2.0, 30.2, -0.5, 1.6]], PAL.ribbonLight);
     loft(ORAL_PROFILE, 0, 5, (x, y, z, v, u, depth) => {
-      if (z >= 1 && z <= 5) {
-        const ax = Math.abs(x);
-        if (ax === 0 && y >= 31) return null;
-        if (ax === 1 && y >= 29) return null;
-        if (ax === 0 && y === 30) return PAL.oralTongue;
-        if (ax === 1 && y === 28) return PAL.oralGum;
-        if (ax === 2 && y === 31) return PAL.oralGum;
+      if (z >= 2 && z <= 3 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 31 : 29;
+        if (y > yTop) return null;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.oralTongue || col === PAL.oralGum || col === PAL.oralInner) {
+        return PAL.ribbonLight;
+      }
+      return col;
     });
-    for (let z = 1; z <= 5; z++) {
+    for (let z = 2; z <= 3; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        point(x, 27, z, PAL.ribbonLight);
-        if (ax === 0) { point(x, 28, z, PAL.ribbonLight); point(x, 29, z, PAL.oralTongue); point(x, 30, z, PAL.oralTongue); }
-        else if (ax === 1) { point(x, 28, z, PAL.oralGum); }
-        else { point(x, 28, z, PAL.ribbonLight); point(x, 29, z, PAL.oralGum); point(x, 30, z, PAL.oralGum); point(x, 31, z, PAL.oralGum); }
+        if (ax === 2) {
+          for (let y = 27; y <= 31; y++) point(x, y, z, PAL.ribbonLight);
+        } else {
+          point(x, 27, z, PAL.ribbonLight);
+          point(x, 28, z, PAL.ribbonLight);
+          point(x, 29, z, ax === 0 ? PAL.oralTongue : PAL.ribbonLight);
+        }
+      }
+    }
+    for (let z = 4; z <= 5; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 28, z, PAL.ribbonLight);
+        point(x, 29, z, PAL.ribbonLight);
       }
     }
   });

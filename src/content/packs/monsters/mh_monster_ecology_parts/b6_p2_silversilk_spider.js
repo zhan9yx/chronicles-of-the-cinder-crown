@@ -361,25 +361,36 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
   // 4. Head (ocular turret with 8 spectral-blue eyes, twin pedipalps & upper venomous chelicerae)
   sculptMatBone(kernel, 'head', 'torso', [0, 14, 12], [-11, 8, plugHeadTorso.from], [11, 22, 26], (draw) => {
     plugHeadTorso.draw(draw.loft, evalColor(PAL.chitinViolet, 0, 14, 12));
-    draw.loft(head, 11, 20, (x, y, z, ny, nx, depth) => mouth.upper(x, y, z, ny, nx, depth));
+    draw.loft(head, 11, 20, (x, y, z, ny, nx, depth) => {
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return shadeCephalothorax(x, y, z, ny);
+      }
+      return c;
+    });
 
-    // Seal back wall of oral cavity and sculpt vaulted palate roof
-    for (let z = hinge[2] - 2; z <= 15; z++) {
-      for (let x = -4; x <= 4; x++) {
-        for (let y = hinge[1] - 3; y <= hinge[1] + 4; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? mouth.meta.throat : evalColor(PAL.chitinDeep, x, y, z));
-        }
-      }
+    // Interior-only sealed back wall of oral cavity (z = 14) and enclosed vaulted palate roof (z = 17)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 10; y <= 14; y++) draw.point(x, y, 14, mouth.meta.throat);
+      draw.point(x, 9, 14, evalColor(PAL.chitinDeep, x, 9, 14));
     }
-    for (let z = 16; z <= 19; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = 13 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = 8; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palate);
-        draw.point(x, roofY + 1, z, PAL.palate);
-      }
+    for (const s of [-1, 1]) {
+      for (let y = 10; y <= 14; y++) draw.point(s * 3, y, 14, evalColor(PAL.chitinDeep, s * 3, y, 14));
     }
+    for (let y = 8; y < 15; y++) draw.clear(0, y, 17);
+    draw.point(0, 15, 17, PAL.palate);
+    draw.point(0, 16, 17, evalColor(PAL.chitinBlack, 0, 16, 17));
+    for (const s of [-1, 1]) {
+      for (let y = 8; y < 13; y++) draw.clear(s, y, 17);
+      for (let y = 13; y <= 15; y++) draw.point(s, y, 17, evalColor(PAL.chitinDeep, s, y, 17));
+      for (let y = 8; y < 12; y++) draw.clear(s * 2, y, 17);
+      for (let y = 12; y <= 15; y++) draw.point(s * 2, y, 17, evalColor(PAL.chitinDeep, s * 2, y, 17));
+    }
+    draw.point(0, 15, 18, evalColor(PAL.chitinBlack, 0, 15, 18));
+    // Clear lower-lip overlap on head at (0, 10, 18..19) so open-jaw ray clears cleanly (jaw fills it in bind pose)
+    draw.clear(0, 10, 18);
+    draw.clear(0, 10, 19);
 
     // Option B micro-recessed 8-eye spectral-blue arachnid ocular cluster
     for (const s of [-1, 1]) {
@@ -421,15 +432,24 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
 
   // 5. Jaw (lower chelicerae & curved venomous obsidian fangs via oralSculpt)
   sculptMatBone(kernel, 'jaw', 'head', hinge, [-5, 7, 14], [5, 13, 25], (draw) => {
-    draw.loft(head, 14, 20, mouth.lower);
-    for (let z = 16; z <= 19; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const floorY = 12 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = floorY + 1; y <= 13; y++) draw.clear(x, y, z);
-        draw.point(x, floorY, z, PAL.tongue);
-      }
+    draw.loft(head, 14, 20, (x, y, z, ny, nx, depth) => {
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return shadeCephalothorax(x, y, z, ny);
+      return c;
+    });
+    for (let y = 11; y <= 13; y++) draw.clear(0, y, 17);
+    draw.point(0, 9, 17, evalColor(PAL.chitinDeep, 0, 9, 17));
+    draw.point(0, 10, 17, PAL.tongue);
+    for (const s of [-1, 1]) {
+      for (let y = 11; y <= 13; y++) draw.clear(s, y, 17);
+      draw.point(s, 9, 17, evalColor(PAL.chitinDeep, s, 9, 17));
+      draw.point(s, 10, 17, evalColor(PAL.chitinDeep, s, 10, 17));
+      draw.clear(s * 2, 13, 17);
+      for (let y = 9; y <= 12; y++) draw.point(s * 2, y, 17, evalColor(PAL.chitinDeep, s * 2, y, 17));
     }
+    draw.point(0, 10, 18, evalColor(PAL.chitinDeep, 0, 10, 18));
+    draw.point(0, 10, 19, evalColor(PAL.chitinDeep, 0, 10, 19));
     // Curved venomous obsidian fangs with glowing venom tips
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 2.4, 11.4, 20.2], [s * 1.8, 9.0, 23.4], 0.95, 0.65, PAL.fangObsidian, 8);

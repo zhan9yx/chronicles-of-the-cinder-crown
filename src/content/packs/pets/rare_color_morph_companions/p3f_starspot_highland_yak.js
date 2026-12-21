@@ -442,33 +442,45 @@ export function buildStarspotHighlandYakRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD: Broad shaggy highland yak head with forehead fringe & upper jaw
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   partMatOptB(kernel.bone, 'head', 'neck_0', [0, 44, 30], [-9, 32, 27], [9, 54, 46], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.coatDark);
     draw.loft(HEAD_PROFILE, 28, 44, (x, y, z, v, u, depth) => {
-      if (z >= 37 && z <= 42) {
+      if (z >= 38 && z <= 39 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const lipY = Math.round(38.8 - (z - 35) * 0.28);
-        const roofY = ax === 0 ? lipY + 4 : ax === 1 ? lipY + 2 : lipY + 1;
-        if (ax <= 2 && y < roofY) return null;
-        if (ax <= 2 && y === roofY) return PAL.palate;
+        const roofY = ax === 0 ? 41 : ax === 1 ? 39 : 38;
+        if (y < roofY) return null;
+        if (ax === 0 && y === roofY) return PAL.palate;
+        return PAL.coatDark;
       }
-      return mouth.upper(x, y, z, v, u, depth);
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.coatDark : c;
     });
-    for (let z = 37; z <= 42; z++) {
-      const lipY = Math.round(38.8 - (z - 35) * 0.28);
+    for (let z = 38; z <= 39; z++) {
+      draw.point(0, 41, z, PAL.palate);
+      draw.point(0, 42, z, PAL.coatDark);
+      for (const sx of [-1, 1]) {
+        for (let y = 39; y <= 41; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+      for (const sx of [-2, 2]) {
+        for (let y = 38; y <= 41; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+    }
+    // Sealed interior throat bulkhead at z = 35..36 wrapped in dark yak coat
+    for (let z = 35; z <= 36; z++) {
+      for (let y = 36; y <= 40; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(-3, y, z, PAL.coatDark);
+        draw.point(3, y, z, PAL.coatDark);
+      }
       for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = ax === 0 ? lipY + 4 : ax === 1 ? lipY + 2 : lipY + 1;
-        draw.point(x, roofY, z, PAL.palate);
+        draw.point(x, 35, z, PAL.coatDark);
+        draw.point(x, 41, z, PAL.coatDark);
       }
     }
-    for (let z = 34; z <= 36; z++) {
-      for (let y = 35; y <= 41; y++) {
-        for (let x = -3; x <= 3; x++) {
-          draw.point(x, y, z, z >= 35 ? mouth.meta.throat : PAL.coatDark);
-        }
-      }
-    }
+    // Clear stray upper-loft throat remnant at z = 40 below upper lip (sealed by closed lower jaw)
+    draw.clear(0, 36, 40);
     mouth.dentition(draw, true);
 
     // Option B locked living yak eyes at exact original coordinates (s*5..6, y=44..47, z=34..35)
@@ -502,25 +514,29 @@ export function buildStarspotHighlandYakRig(id = ASSET_ID, ctx = {}) {
   // 6. JAW: Articulated bovine lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 38.5, 35], [-6, 30, 33], [6, 40, 44], (draw) => {
     draw.loft(HEAD_PROFILE, 34, 43, (x, y, z, v, u, depth) => {
-      if (z >= 36 && z <= 42) {
+      if (z >= 38 && z <= 39 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const lipY = Math.round(38.8 - (z - 35) * 0.28);
-        if (ax === 0 && y >= lipY) return null;
-        if (ax === 1 && y >= lipY - 2) return null;
-        if (ax === 0 && y === lipY - 1) return PAL.tongue;
-        if (ax === 1 && y === lipY - 3) return PAL.gum;
-        if (ax === 2 && y === lipY) return PAL.gum;
+        const yTop = ax === 2 ? 38 : 36;
+        if (y > yTop) return null;
+        if (ax === 0 && y === 36) return PAL.tongue;
+        return PAL.coatDark;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.coatDark : c;
     });
-    for (let z = 36; z <= 42; z++) {
-      const lipY = Math.round(38.8 - (z - 35) * 0.28);
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        draw.point(x, lipY - 4, z, PAL.coatDark);
-        if (ax === 0) { draw.point(x, lipY - 3, z, PAL.coatDark); draw.point(x, lipY - 2, z, PAL.tongue); draw.point(x, lipY - 1, z, PAL.tongue); }
-        else if (ax === 1) { draw.point(x, lipY - 3, z, PAL.gum); }
-        else { draw.point(x, lipY - 3, z, PAL.coatDark); draw.point(x, lipY - 2, z, PAL.gum); draw.point(x, lipY - 1, z, PAL.gum); draw.point(x, lipY, z, PAL.gum); }
+    for (let z = 38; z <= 39; z++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, 35, z, PAL.coatDark);
+      for (const sx of [-2, 2]) {
+        for (let y = 36; y <= 38; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+      for (const sx of [-1, 1]) draw.point(sx, 36, z, PAL.coatDark);
+      draw.point(0, 36, z, PAL.tongue);
+    }
+    for (let z = 40; z <= 42; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 35, z, PAL.coatDark);
+        draw.point(x, 36, z, PAL.coatDark);
       }
     }
   });

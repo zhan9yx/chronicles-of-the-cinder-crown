@@ -479,19 +479,35 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. Pointed Sniffing Head with Quill Brow Cap, Glossy Button Eyes, and Black Nose
+  const isOralCol = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
   const headPlug = loftSocketPlug(headProfile, 17, -1, 0.40, 2);
   part('head', 'neck_0', [0, 15, 17], [-11, 6, 10], [11, 26, 35], (draw) => {
     draw.loft(headProfile, 14, 33, (x, y, z, v, u, depth) => {
-      if (z >= 26 && z <= 28 && Math.abs(x) <= 2) {
-        if (Math.abs(x) <= 1 && y < 13) return null;
-        if (Math.abs(x) <= 1 && y === 13) return PALETTE.palate;
+      if (z === 28 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 13 : ax === 1 ? 11 : 10;
+        if (y < yRoof) return null;
+        if (ax === 0 && y === yRoof) return PALETTE.palate;
+        return shadeHedgehogHead(x, y, z, v, u);
       }
-      return mouth.upper(x, y, z, v, u, depth);
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? shadeHedgehogHead(x, y, z, v, u) : c;
     });
-    for (let z = 26; z <= 28; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 11, z, PALETTE.gum);
-      for (let x = -1; x <= 1; x++) draw.point(x, 13, z, PALETTE.palate);
+    // Sealed interior throat bulkhead at z = 22 wrapped in exterior face fur
+    for (let y = 9; y <= 13; y++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, y, 22, mouth.meta.throat);
+      draw.point(-3, y, 22, PALETTE.faceBeige);
+      draw.point(3, y, 22, PALETTE.faceBeige);
     }
+    for (let x = -2; x <= 2; x++) {
+      draw.point(x, 8, 22, PALETTE.faceShade);
+      draw.point(x, 14, 22, PALETTE.faceBeige);
+    }
+    for (const sx of [-2, 2]) draw.point(sx, 10, 28, PALETTE.faceBeige);
+    for (const sx of [-1, 1]) draw.point(sx, 11, 28, PALETTE.faceBeige);
+    draw.point(0, 13, 28, PALETTE.palate);
+    draw.point(0, 14, 28, PALETTE.faceBeige);
     headPlug.draw(draw.loft, PALETTE.faceBeige);
     mouth.dentition({ point: draw.point }, true);
     // Subtle overhanging brow quills on the forehead crown
@@ -513,18 +529,30 @@ export function buildVisual(ctx = {}) {
   // 6. Articulated Nibbling Lower Jaw with Condyle Plug and Tongue
   part('jaw', 'head', hinge, [-7, 6, 18], [7, 14, 32], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-2.438, 11, 21, 3], [2.438, 11, 21, 3]], mouth.meta.gum);
+    draw.rod([[-2.438, 11, 21, 3], [2.438, 11, 21, 3]], PALETTE.faceShade);
     draw.loft(headProfile, 20, 31, (x, y, z, v, u, depth) => {
-      if (z >= 26 && z <= 28 && Math.abs(x) <= 2) {
-        if (Math.abs(x) >= 2 && y > 8) return null;
-        if (Math.abs(x) <= 1 && y > 10) return null;
-        if (Math.abs(x) <= 1 && y === 10) return PALETTE.tongue;
+      if (z === 28 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yTop = ax === 2 ? 11 : 9;
+        if (y > yTop) return null;
+        if (ax === 0 && y === 9) return PALETTE.tongue;
+        return y <= 8 ? PALETTE.faceShade : PALETTE.faceBeige;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PALETTE.faceShade : c;
     });
-    for (let z = 26; z <= 28; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 8, z, PALETTE.gum);
-      for (let x = -1; x <= 1; x++) draw.point(x, 10, z, PALETTE.tongue);
+    for (let x = -2; x <= 2; x++) {
+      draw.point(x, 8, 28, PALETTE.faceShade);
+    }
+    for (const sx of [-2, 2]) {
+      for (let y = 9; y <= 11; y++) draw.point(sx, y, 28, PALETTE.faceBeige);
+    }
+    for (const sx of [-1, 1]) draw.point(sx, 9, 28, PALETTE.faceBeige);
+    draw.point(0, 9, 28, PALETTE.tongue);
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 8, 29, PALETTE.faceShade);
+      draw.point(x, 9, 29, PALETTE.faceBeige);
     }
     mouth.dentition({ point: draw.point }, false);
   });

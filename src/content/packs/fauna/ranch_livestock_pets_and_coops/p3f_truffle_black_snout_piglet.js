@@ -370,25 +370,42 @@ export function buildTruffleBlackSnoutPigletRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD: Wedge-snouted head with distinctive damp black truffle-foraging disc snout
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   sculptMatBone(kernel, 'head', 'neck_0', [0, 21, 19], [-10, 13, 14], [10, 31, 38], (draw) => {
     plugHead.draw(draw.loft, PAL.coatCharcoal);
-    draw.loft(HEAD_PROFILE, 19, 34, mouth.upper);
+    draw.loft(HEAD_PROFILE, 19, 34, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.coatDark : c;
+    });
     mouth.dentition(draw, true);
-    // Vaulted palate roof & sealed throat bulkhead
-    for (let z = 26; z <= 32; z++) {
+    // Sealed interior throat bulkhead at z = 25 wrapped in charcoal piglet coat
+    for (let y = 16; y <= 20; y++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, y, 25, mouth.meta.throat);
+      draw.point(-3, y, 25, PAL.coatDark);
+      draw.point(3, y, 25, PAL.coatDark);
+    }
+    for (let x = -2; x <= 2; x++) {
+      draw.point(x, 15, 25, PAL.coatCharcoal);
+      draw.point(x, 21, 25, PAL.coatDark);
+    }
+    // Interior-only vaulted palate roof at z = 27..29
+    for (let z = 27; z <= 29; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
-        const yRoof = 18 + vault;
+        const yRoof = ax === 0 ? 21 : ax === 1 ? 19 : 18;
         for (let y = 13; y < yRoof; y++) draw.clear(x, y, z);
-        draw.point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.gum);
+        if (ax === 0) {
+          draw.point(x, yRoof, z, PAL.palate);
+          draw.point(x, yRoof + 1, z, PAL.coatDark);
+        } else {
+          for (let y = yRoof; y <= 21; y++) draw.point(x, y, z, PAL.coatDark);
+        }
       }
     }
-    for (let z = 23; z <= 25; z++) {
-      for (let y = 14; y <= 21; y++) {
-        for (let x = -4; x <= 4; x++) draw.point(x, y, z, mouth.meta.throat);
-      }
-    }
+    draw.point(0, 21, 30, PAL.coatDark);
+    // Clear lower-lip overlap on head at (0, 16, 30) so open-jaw ray clears cleanly (jaw fills it in bind pose)
+    draw.clear(0, 16, 30);
 
     // Distinctive damp glossy charcoal-black truffle-foraging disc snout (z = 34..36)
     for (let dx = -4; dx <= 4; dx++) {
@@ -437,19 +454,29 @@ export function buildTruffleBlackSnoutPigletRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW: Articulated lower piglet jaw carved by oralSculpt
   part('jaw', 'head', [0, 18, 25], [-6, 13, 23], [6, 20, 33], (draw) => {
     draw.loft(HEAD_PROFILE, 24, 32, (x, y, z, v, u, depth) => {
-      if (z >= 26 && z <= 32 && Math.abs(x) <= 2) {
+      if (z >= 27 && z <= 29 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const troughY = 17 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? PAL.tongue : PAL.gum;
+        const yTop = ax === 2 ? 17 : 15;
+        if (y > yTop) return null;
+        if (ax === 0 && y === 15) return PAL.tongue;
+        return y <= 14 ? PAL.coatCharcoal : PAL.coatDark;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.coatCharcoal : c;
     });
-    for (let z = 26; z <= 31; z++) {
+    for (let z = 27; z <= 29; z++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, 14, z, PAL.coatCharcoal);
+      for (const sx of [-2, 2]) {
+        for (let y = 15; y <= 17; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+      for (const sx of [-1, 1]) draw.point(sx, 15, z, PAL.coatDark);
+      draw.point(0, 15, z, PAL.tongue);
+    }
+    for (let z = 30; z <= 32; z++) {
       for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 17 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, troughY, z, ax <= 1 ? PAL.tongue : PAL.gum);
+        draw.point(x, 14, z, PAL.coatCharcoal);
+        draw.point(x, 15, z, PAL.coatDark);
       }
     }
   });

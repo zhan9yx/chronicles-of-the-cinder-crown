@@ -348,24 +348,33 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
   sculptHeadWithMat(kernel, 'head', 'neck_0', [0, 20, 20], [-9, 13, 15], [9, 28, 36], (draw) => {
     plugHead.draw(draw.loft, PAL.charcoalBlack);
     fillBox(draw, -4, 15, 16, 4, 24, 20, PAL.charcoalBlack);
-    draw.loft(HEAD_PROFILE, 20, 34, mouth.upper);
+    draw.loft(HEAD_PROFILE, 20, 34, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.palate || col === PAL.gum) {
+        return badgerHeadShade(x, y, z, v);
+      }
+      return col;
+    });
     mouth.dentition(draw, true);
-    for (let z = 25; z <= 27; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 15; y <= 19; y++) draw.point(x, y, z, mouth.meta.throat);
+    for (let z = 25; z <= 26; z++) {
+      for (let x = -3; x <= 3; x++) draw.point(x, 14, z, PAL.charcoalBlack);
+      for (let y = 15; y <= 19; y++) {
+        for (const sx of [-3, 3]) draw.point(sx, y, z, PAL.charcoalBlack);
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
       }
     }
     for (let z = 29; z <= 31; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 18 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 15; y < yRoof; y++) draw.clear(x, y, z);
-        for (let y = yRoof; y <= 23; y++) draw.point(x, y, z, PAL.palate);
-      }
-    }
-    for (let z = 30; z <= 34; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 16; y <= 18; y++) draw.clear(x, y, z);
+        const yRoof = ax <= 1 ? 20 : 18;
+        for (let y = 13; y < yRoof; y++) draw.clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 18; y <= 20; y++) draw.point(x, y, z, PAL.charcoalBlack);
+        } else {
+          draw.point(x, 20, z, ax === 0 ? PAL.palate : PAL.charcoalBlack);
+          draw.point(x, 21, z, badgerHeadShade(x, 21, z, 0.7));
+        }
       }
     }
 
@@ -403,14 +412,29 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW: Powerful articulated carnivore lower jaw carved by oralSculpt
   sculptHeadWithMat(kernel, 'jaw', 'head', [0, 17, 25], [-5, 13, 23], [5, 19, 34], (draw) => {
-    draw.loft(HEAD_PROFILE, 24, 33, mouth.lower);
+    draw.loft(HEAD_PROFILE, 24, 33, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
+        return PAL.charcoalBlack;
+      }
+      return col;
+    });
     for (let z = 29; z <= 31; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yTop = 17 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 14; y <= 19; y++) draw.clear(x, y, z);
-        for (let y = 13; y <= yTop; y++) draw.point(x, y, z, PAL.tongue);
+        const yTop = ax === 2 ? 17 : 15;
+        for (let y = yTop + 1; y <= 19; y++) draw.clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 14; y <= 17; y++) draw.point(x, y, z, PAL.charcoalBlack);
+        } else {
+          draw.point(x, 14, z, PAL.charcoalBlack);
+          draw.point(x, 15, z, ax === 0 ? PAL.tongue : PAL.charcoalBlack);
+        }
       }
+    }
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -1; x <= 1; x++) draw.point(x, 15, z, PAL.charcoalBlack);
     }
   });
 

@@ -344,33 +344,36 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Dark charcoal-brown ovine face, tufted wool crown, amber eyes & dark muzzle
-  sculptMatBone(rigHandle, 'head', 'neck_0', [0, 40, 21], [-9, 33, 18], [9, 51, 37], ({ point, clear, loft }) => {
+  sculptMatBone(rigHandle, 'head', 'neck_0', [0, 40, 21], [-9, 32, 18], [9, 51, 37], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeFace(x, y, z, 0));
     loft(SHEEP_PROFILE, 21, 35, (x, y, z, v, u, depth) => {
       if (z >= 27) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === mouth.meta.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       // Dark nostrils & nose tip
       if (z >= 34 && Math.abs(x) <= 2 && v >= -0.15) return PAL.noseDark;
       return shadeFace(x, y, z, v);
     });
 
-    // Vaulted palate roof & sealed throat bulkhead
-    for (let z = 28; z <= 34; z++) {
+    // Interior-only vaulted palate roof (z = 29..31) & sealed throat bulkhead (z = 27)
+    for (let z = 29; z <= 31; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
-        const yRoof = 36 + vault;
-        for (let y = 35; y < yRoof; y++) clear(x, y, z);
-        point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.gum);
+        const yRoof = ax <= 1 ? 38 : 36;
+        for (let y = 32; y < yRoof; y++) clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 36; y <= 38; y++) point(x, y, z, shadeFace(x, y, z, 0));
+        } else {
+          point(x, 38, z, ax === 0 ? PAL.palate : shadeFace(x, 38, z, 0));
+          point(x, 39, z, shadeFace(x, 39, z, 0.5));
+        }
       }
     }
-    for (let z = 25; z <= 27; z++) {
-      for (let y = 33; y <= 40; y++) {
-        for (let x = -3; x <= 3; x++) point(x, y, z, mouth.meta.throat);
-      }
+    for (let x = -2; x <= 2; x++) point(x, 32, 27, PAL.faceDark);
+    for (let y = 33; y <= 37; y++) {
+      for (const sx of [-3, 3]) point(sx, y, 27, PAL.faceDark);
+      for (let x = -2; x <= 2; x++) point(x, y, 27, mouth.meta.throat);
     }
 
     // Iconic fluffy cream-white wool tuft perched on the sheep's crown & brow
@@ -410,19 +413,35 @@ export function buildVisual(ctx = {}) {
   // 5. JAW: Articulated lower ovine jaw via oralSculpt
   part('jaw', 'head', [0, 35.6, 27], [-5, 32, 26], [5, 38, 35], ({ point, rod, loft }) => {
     loft(SHEEP_PROFILE, 27, 34, (x, y, z, v, u, depth) => {
-      if (z >= 28 && z <= 34 && Math.abs(x) <= 2) {
-        const ax = Math.abs(x);
-        const troughY = 36 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? PAL.tongue : PAL.gum;
+      if (z >= 29 && z <= 31 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 36 : 34;
+        if (y > yTop) return null;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
+        return shadeFace(x, y, z, v);
+      }
+      return col;
     });
-    for (let z = 28; z <= 33; z++) {
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 33; y <= 35; y++) point(x, y, 28, PAL.faceDark);
+    }
+    for (let z = 29; z <= 31; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const troughY = 36 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        point(x, troughY, z, ax <= 1 ? PAL.tongue : PAL.gum);
+        if (ax === 2) {
+          for (let y = 33; y <= 36; y++) point(x, y, z, shadeFace(x, y, z, -0.5));
+        } else {
+          point(x, 33, z, PAL.faceDark);
+          point(x, 34, z, ax === 0 ? PAL.tongue : PAL.faceDark);
+        }
+      }
+    }
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 34, z, PAL.faceDark);
+        point(x, 35, z, PAL.faceDark);
       }
     }
   });

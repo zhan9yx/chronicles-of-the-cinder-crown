@@ -295,33 +295,39 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD: Broad orbital brow + oralSculpt upper cavity + tall erect closely-set fiddler eyestalks
-  partMat('head', 'torso', [0, 11, 9], [-14, 7, 6], [14, 27, 20], ({ point, rod, loft }) => {
+  partMat('head', 'torso', [0, 11, 9], [-14, 6, 6], [14, 27, 20], ({ point, rod, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeMudCarapace(x, y, z));
     loft(FIDDLER_PROFILE, 9, 16, (x, y, z, v, u, depth) => {
-      if (z >= 13 && z <= 16 && Math.abs(x) <= 2) {
-        if (Math.abs(x) <= 1 && y < 12) return null;
-        if (Math.abs(x) <= 1 && y === 12) return PAL.palate;
+      if (z === 14 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 12 : 10;
+        if (y < yRoof) return null;
+        if (y === yRoof && ax === 0) return PAL.palate;
+        return shadeMudCarapace(x, y, z);
       }
       if (z >= 12) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       if (v > 0.55) return [shadeMudCarapace(x, y, z), 'iridescent_scale'];
       return shadeMudCarapace(x, y, z);
     });
 
-    // Solid throat bulkhead sealing mouth interior + sculpted palatal vault
-    for (let z = 10; z <= 12; z++) {
-      for (let y = 7; y <= 11; y++) {
-        for (let x = -2; x <= 2; x++) {
-          point(x, y, z, mouth.meta.throat);
-        }
-      }
+    // Interior-only sealed throat bulkhead at z = 12 wrapped in mud carapace
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 7; y <= 11; y++) point(x, y, 12, mouth.meta.throat);
+      point(x, 6, 12, shadeMudCarapace(x, 6, 12));
     }
-    for (let z = 14; z <= 15; z++) {
-      for (const sx of [-2, 2]) point(sx, 10, z, PAL.gum);
-      for (let x = -1; x <= 1; x++) point(x, 12, z, PAL.palate);
+    for (let y = 7; y <= 11; y++) {
+      for (const sx of [-3, 3]) point(sx, y, 12, shadeMudCarapace(sx, y, 12));
+    }
+    // Interior-only palatal vault at z = 14 strictly enclosed beneath carapace
+    point(0, 12, 14, PAL.palate);
+    point(0, 13, 14, shadeMudCarapace(0, 13, 14));
+    point(0, 12, 15, shadeMudCarapace(0, 12, 15));
+    for (const sx of [-1, 1]) point(sx, 12, 14, shadeMudCarapace(sx, 12, 14));
+    for (const sx of [-2, 2]) {
+      for (let y = 10; y <= 12; y++) point(sx, y, 14, shadeMudCarapace(sx, y, 14));
     }
 
     mouth.dentition({ point }, true);
@@ -348,18 +354,31 @@ export function buildVisual(ctx = {}) {
   });
 
   // 3. JAW: Articulated estuarine mud-sifting mouthparts via oralSculpt
-  part('jaw', 'head', [0, 9, 12], [-8, 6, 11], [8, 12, 18], ({ point, rod, loft }) => {
+  part('jaw', 'head', [0, 9, 12], [-8, 5, 11], [8, 12, 18], ({ point, rod, loft }) => {
     loft(FIDDLER_PROFILE, 12, 15, (x, y, z, v, u, depth) => {
-      if (z >= 14 && z <= 15 && Math.abs(x) <= 2) {
-        if (Math.abs(x) >= 2 && y > 7) return null;
-        if (Math.abs(x) <= 1 && y > 9) return null;
+      if (z === 14 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yTop = ax <= 1 ? 7 : 9;
+        if (y > yTop) return null;
+        if (y === yTop && ax === 0) return PAL.tongue;
+        return shadeMudCarapace(x, y, z);
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeMudCarapace(x, y, z);
+      }
+      return col;
     });
-    for (let z = 14; z <= 15; z++) {
-      for (const sx of [-2, 2]) point(sx, 7, z, PAL.gum);
-      for (let x = -1; x <= 1; x++) point(x, 9, z, PAL.tongue);
+    for (let x = -2; x <= 2; x++) {
+      point(x, 6, 14, shadeMudCarapace(x, 6, 14));
     }
+    point(0, 7, 14, PAL.tongue);
+    for (const sx of [-1, 1]) point(sx, 7, 14, shadeMudCarapace(sx, 7, 14));
+    for (const sx of [-2, 2]) {
+      for (let y = 7; y <= 9; y++) point(sx, y, 14, shadeMudCarapace(sx, y, 14));
+    }
+    point(0, 7, 15, shadeMudCarapace(0, 7, 15));
     mouth.dentition({ point }, false);
     for (const s of [-1, 1]) {
       rod(

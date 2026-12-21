@@ -276,7 +276,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD (bronze operculum, amber eyes, paired long golden carp whiskers, upper snout)
   partMat(model.bone, 'head', 'spine_0', [0, 13, 16], [-9, 4, 10], [9, 22, 36], (draw) => {
     plugHead.draw(draw.loft, PALETTE.bronzeDeep);
-    draw.loft(carpProfile, 16, 31, mouth.upper);
+    draw.loft(carpProfile, 16, 31, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PALETTE.palate || c === PALETTE.gum) {
+        return shadeCarpBody(x, y, z, v, u);
+      }
+      return c;
+    });
 
     for (const s of [-1, 1]) {
       // Option B micro-recessed living amber carp eyes (clear static -> backing -> recessed cornea -> brow shutter)
@@ -323,31 +330,49 @@ export function buildVisual(ctx = {}) {
         PALETTE.whiskerTip,
       );
     }
-    // Sealed throat bulkhead & vaulted upper palate
-    for (let z = 22; z <= 25; z++) {
-      for (let y = 8; y <= 12; y++) {
-        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
-      }
+    // Interior-only sealed throat bulkhead (z = 22) & enclosed vaulted upper palate (z = 27..28)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 8; y <= 12; y++) draw.point(x, y, 22, mouth.meta.throat);
+      draw.point(x, 7, 22, PALETTE.bellyCream);
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 8; y <= 12; y++) draw.point(s * 3, y, 22, shadeCarpBody(s * 3, y, 22, 0, s));
     }
     for (let z = 27; z <= 28; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const roofY = x === 0 ? 14 : Math.abs(x) === 1 ? 13 : 11;
-        for (let y = 4; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, x === 0 ? mouth.meta.palate : mouth.meta.gum);
+      for (let y = 4; y < 13; y++) draw.clear(0, y, z);
+      draw.point(0, 13, z, mouth.meta.palate);
+      draw.point(0, 14, z, shadeCarpBody(0, 14, z, 0.8, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 4; y < 11; y++) draw.clear(s, y, z);
+        for (let y = 11; y <= 13; y++) draw.point(s, y, z, shadeCarpBody(s, y, z, 0.2, s * 0.3));
+        for (let y = 4; y < 10; y++) draw.clear(s * 2, y, z);
+        for (let y = 10; y <= 13; y++) draw.point(s * 2, y, z, shadeCarpBody(s * 2, y, z, 0.0, s * 0.6));
       }
     }
+    draw.point(0, 13, 29, shadeCarpBody(0, 13, 29, 0.8, 0));
   });
 
   // 3. JAW (articulated bottom-foraging lower carp lip/jaw via oralSculpt)
   partMat(model.bone, 'jaw', 'head', hinge, [-4, 6, 23], [4, 14, 32], (draw) => {
-    draw.loft(carpProfile, 23, 30, mouth.lower);
+    draw.loft(carpProfile, 23, 30, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PALETTE.tongue || c === PALETTE.gum) return shadeCarpBody(x, y, z, v, u);
+      return c;
+    });
     for (let z = 27; z <= 28; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const topY = x === 0 ? 11 : Math.abs(x) === 1 ? 10 : 8;
-        for (let y = topY + 1; y <= 14; y++) draw.clear(x, y, z);
-        draw.point(x, topY, z, x === 0 ? mouth.meta.tongue : Math.abs(x) === 1 ? mouth.meta.gum : PALETTE.bellyCream);
+      for (let y = 9; y <= 14; y++) draw.clear(0, y, z);
+      draw.point(0, 7, z, PALETTE.bellyCream);
+      draw.point(0, 8, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 9; y <= 14; y++) draw.clear(s, y, z);
+        draw.point(s, 7, z, PALETTE.bellyCream);
+        draw.point(s, 8, z, PALETTE.bellyCream);
+        for (let y = 11; y <= 14; y++) draw.clear(s * 2, y, z);
+        for (let y = 7; y <= 10; y++) draw.point(s * 2, y, z, PALETTE.bellyCream);
       }
     }
+    draw.point(0, 8, 29, PALETTE.bellyCream);
   });
 
   // 4-5. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) — broad rounded golden-vermilion fans

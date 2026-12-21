@@ -333,7 +333,7 @@ export function buildVisual(ctx = {}) {
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: { back: 13, tip: 20, palate: PALETTE.palate, tongue: PALETTE.tongue, throat: 0x4a1f26 },
+    oral: { back: 12, tip: 18, palate: PALETTE.palate, tongue: PALETTE.tongue, throat: 0x4a1f26 },
     limits: SWALLOW_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -458,43 +458,50 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
-    // Sealed interior throat bulkhead + vaulted palate
-    for (let z = 10; z <= 13; z++) {
+    // Sealed interior throat bulkhead + strictly enclosed vaulted palate inside beak base
+    for (let z = 11; z <= 12; z++) {
       for (let x = -2; x <= 2; x++) {
         for (let y = 16; y <= 20; y++) draw.point(x, y, z, 0x4a1f26);
+        draw.point(x, 15, z, PALETTE.chestnutDeep);
       }
     }
-    for (let z = 15; z <= 17; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const roofY = 19 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-        for (let y = 15; y < roofY; y++) clearMat(x, y, z);
-        draw.point(x, roofY, z, PALETTE.palate);
+    for (let z = 14; z <= 15; z++) {
+      // Centerline vaulted palate strictly enclosed beneath chestnut forehead/beak roof (y >= 21)
+      for (let y = 15; y < 20; y++) clearMat(0, y, z);
+      draw.point(0, 20, z, PALETTE.palate);
+      draw.point(0, 21, z, z === 14 ? PALETTE.chestnutRed : PALETTE.chestnutDeep);
+      // Exterior beak/face walls at |x|=1 and |x|=2 keep natural plumage/beak silhouette with relief
+      for (const s of [-1, 1]) {
+        for (let y = 15; y < 19; y++) clearMat(s, y, z);
+        draw.point(s, 19, z, z === 14 ? PALETTE.chestnutRed : PALETTE.beakBlack);
+        draw.point(s, 20, z, z === 14 ? PALETTE.chestnutRed : PALETTE.chestnutDeep);
+        for (let y = 15; y < 17; y++) clearMat(s * 2, y, z);
+        draw.point(s * 2, 17, z, PALETTE.chestnutDeep);
       }
     }
   });
 
   // 6. Articulated Nimble Short Black Lower Beak (`jaw`)
   part('jaw', 'head', hinge, [-3, 14, 11], [3, 19, 20], (draw) => {
-    const troughAt = (x) => 17 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
     // Solid TMJ hinge anchor inside head throat bulkhead (zero split in bite/LOD1)
     for (let z = 11; z <= 13; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 17; y <= 19; y++) draw.point(x, y, z, PALETTE.chestnutDeep);
+        for (let y = 16; y <= 18; y++) draw.point(x, y, z, PALETTE.chestnutDeep);
       }
     }
     for (let z = 14; z <= 19; z++) {
       const halfW = z <= 17 ? 1 : 0;
       for (let x = -halfW; x <= halfW; x++) {
         const col = z === 14 ? PALETTE.chestnutDeep : z === 19 ? PALETTE.beakBlack : PALETTE.beakEdge;
-        const capY = (z >= 15 && z <= 17 && Math.abs(x) <= 2) ? troughAt(x) : 19;
-        if (18 <= capY) draw.point(x, 18, z, col);
-        if (z <= 16 && 17 <= capY) draw.point(x, 17, z, z === 14 ? PALETTE.chestnutDeep : PALETTE.beakBlack);
-      }
-    }
-    // Recessed tongue trough inside beak base
-    for (let z = 15; z <= 17; z++) {
-      for (let x = -2; x <= 2; x++) {
-        draw.point(x, troughAt(x), z, PALETTE.tongue);
+        if (z <= 15 && x === 0) {
+          // Recessed interior tongue strictly enclosed by outer beak walls (|x|=1) and chin floor (y=15)
+          draw.point(0, 15, z, PALETTE.chestnutDeep);
+          draw.point(0, 16, z, PALETTE.tongue);
+        } else {
+          draw.point(x, 18, z, col);
+          if (z <= 16) draw.point(x, 17, z, z === 14 ? PALETTE.chestnutDeep : PALETTE.beakBlack);
+          if (z <= 16) draw.point(x, 16, z, z === 14 ? PALETTE.chestnutDeep : PALETTE.chestnutDeep);
+        }
       }
     }
   });

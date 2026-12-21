@@ -334,7 +334,7 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 33, tip: 41 },
     limits: FROSTHORN_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? FROSTHORN_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? FROSTHORN_MOTION_PROFILE,
@@ -469,20 +469,45 @@ export function buildVisual(ctx = {}) {
     [evenLo(-12), evenLo(48), evenLo(Math.min(24, headPlug.from))],
     [12, 72, 50],
     ({ point, loft, rod }, setMat) => {
+      const isOral = (c) => c === mouth.meta.throat || c === PAL.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
       headPlug.draw(loft, PAL.coatSlate);
-      // Solid cranial throat housing behind jaw hinge (zero throat leaks)
-      fillEllipsoid(point, 0, 55.5, 29.5, 8.6, 8.6, 7.2, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
-      );
 
       loft(STAG_SECTIONS, 29, 48, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 47) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const c = mouth.upper(x, y, z, v, u, depth);
+          if (c == null) return null;
+          return isOral(c) ? shadeStagHead(x, y, z) : c;
         }
         return shadeStagHead(x, y, z);
       });
 
       mouth.dentition({ point }, true);
+
+      // Interior-only throat bulkhead at z = 30 enclosed strictly inside slate skull/neck (zero maroon collar)
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 54; y <= 58; y++) point(x, y, 30, mouth.meta.throat);
+        point(x, 53, 30, PAL.coatSlate);
+      }
+      for (const s of [-1, 1]) {
+        for (let y = 53; y <= 58; y++) point(s * 3, y, 30, PAL.coatSlate);
+      }
+      // Vaulted interior palate (z = 35..38) enclosed inside thicker stag muzzle cheeks
+      for (let z = 35; z <= 38; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax === 0 ? 59 : ax === 1 ? 57 : 56;
+          for (let y = 50; y < yRoof; y++) setMat(x, y, z, 0, 0);
+          if (ax === 0) {
+            point(0, yRoof, z, PAL.palate);
+            point(0, yRoof + 1, z, shadeStagHead(0, yRoof + 1, z));
+          } else {
+            for (let y = yRoof; y <= 59; y++) point(x, y, z, shadeStagHead(x, y, z));
+          }
+        }
+      }
+      for (let z = 39; z <= 41; z++) {
+        point(0, 59, z, shadeStagHead(0, 59, z));
+      }
 
       // Alert pointed ears folded onto head (keeps drawCalls <= 24)
       for (const s of [-1, 1]) {
@@ -519,19 +544,39 @@ export function buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 3. JAW: Articulated Lower Jaw (`oralSculpt.lower` + condyle)
   // --------------------------------------------------------------------------
-  part(
+  partEye(
     'jaw',
     'head',
     jawHinge,
     [evenLo(-8), evenLo(50), evenLo(26)],
     [8, 60, 49],
-    ({ point, loft, rod }) => {
+    ({ point, loft, rod }, setMat) => {
+      const isOral = (c) => c === mouth.meta.throat || c === PAL.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
       // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-1.491, 56, 30, 2.25], [1.491, 56, 30, 2.25]], mouth.meta.gum);
-      loft(STAG_SECTIONS, jawHinge[2], 47, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
+      rod([[-1.491, 56, 30, 2.25], [1.491, 56, 30, 2.25]], PAL.coatSlate);
+      loft(STAG_SECTIONS, jawHinge[2], 47, (x, y, z, v, u, depth) => {
+        const c = mouth.lower(x, y, z, v, u, depth);
+        if (c == null) return null;
+        return isOral(c) ? shadeStagHead(x, y, z) : c;
+      });
       mouth.dentition({ point }, false);
+      // Interior-only cupped tongue trough (z = 35..38) strictly enclosed by stag chin & lower jaw walls
+      for (let z = 35; z <= 38; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yTop = ax === 0 ? 54 : ax === 1 ? 55 : 57;
+          for (let y = yTop + 1; y <= 60; y++) setMat(x, y, z, 0, 0);
+          point(x, 53, z, PAL.coatSlate);
+          if (ax === 0) {
+            point(0, yTop, z, PAL.tongue);
+          } else {
+            for (let y = 54; y <= yTop; y++) point(x, y, z, shadeStagHead(x, y, z));
+          }
+        }
+      }
+      for (let z = 39; z <= 41; z++) {
+        point(0, 54, z, PAL.coatSlate);
+      }
     }
   );
 

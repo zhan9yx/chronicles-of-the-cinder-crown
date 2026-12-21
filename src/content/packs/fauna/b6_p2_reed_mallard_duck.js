@@ -477,16 +477,16 @@ function wrapMallardHandle(handle) {
 }
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 31, 26];
+  const jawHinge = [0, 31, 23];
 
   const duckOralMeta = {
     hinge: jawHinge,
-    back: 26,
-    tip: 35,
+    back: 24,
+    tip: 30,
     throat: 0x351d29,
-    palate: PAL.billInner,
-    gum: PAL.billShadow,
-    tongue: PAL.billGold,
+    palate: 0xc9767a,
+    gum: 0x9e5258,
+    tongue: 0xe09498,
   };
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
@@ -584,10 +584,7 @@ export function buildVisual(ctx = {}) {
       fillEllipsoid(point, 0, 32.8, 19.5, 6.4, 6.4, 5.4, shadeEmeraldHead);
 
       loft(DUCK_SECTIONS, 18, 36, (x, y, z) => {
-        if (z >= 28 && z <= 32 && Math.abs(x) <= 2) {
-          if (Math.abs(x) <= 1 && y < 33) return null;
-          if (Math.abs(x) <= 1 && y === 33) return PAL.billInner;
-        }
+        if (z >= 26 && z <= 27 && Math.abs(x) <= 1 && y < 33) return null;
         if (z >= 26) {
           if (y < 31) return null;
           if (z >= 35 && Math.abs(x) <= 1) return PAL.billNail;
@@ -596,24 +593,27 @@ export function buildVisual(ctx = {}) {
         return shadeEmeraldHead(x, y, z);
       });
 
-      // Solid throat bulkhead behind bill hinge (zero see-through rays)
-      for (let z = 24; z <= 26; z++) {
-        for (let y = 29; y <= 33; y++) {
-          for (let x = -3; x <= 3; x++) point(x, y, z, duckOralMeta.throat);
+      // Strictly enclosed interior throat bulkhead (z = 23..24) + interior-only vaulted palate (z = 26..27)
+      for (let z = 23; z <= 24; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 29; y <= 33; y++) point(x, y, z, duckOralMeta.throat);
+          point(x, 28, z, shadeEmeraldHead(x, 28, z));
+        }
+        for (const sx of [-3, 3]) {
+          for (let y = 29; y <= 33; y++) point(sx, y, z, shadeEmeraldHead(sx, y, z));
         }
       }
-      // Sculpted upper bill palatal groove & lateral keratin lamellae
-      for (let z = 28; z <= 32; z++) {
-        for (const sx of [-2, 2]) point(sx, 31, z, PAL.billShadow);
-        for (let x = -1; x <= 1; x++) {
-          point(x, 33, z, PAL.billInner);
-          point(x, 34, z, PAL.billBright);
-        }
+      for (let z = 26; z <= 27; z++) {
+        point(0, 33, z, duckOralMeta.palate);
+        point(0, 34, z, PAL.billBright);
+        for (const sx of [-1, 1]) point(sx, 33, z, PAL.billBright);
+        for (const sx of [-2, 2]) point(sx, 31, z, PAL.billGold);
       }
+      point(0, 33, 28, PAL.billBright);
 
       // Subtle nostrils on upper bill
-      point(-1, 34, 29, PAL.billNail);
-      point(1, 34, 29, PAL.billNail);
+      point(-1, 33, 29, PAL.billNail);
+      point(1, 33, 29, PAL.billNail);
 
       // Recessed glossy dark mallard eyes (`eye_cornea`) with overhanging orbital lids (`eyelid_skin`)
       for (const s of [-1, 1]) {
@@ -634,28 +634,35 @@ export function buildVisual(ctx = {}) {
     }
   );
 
-  // 3. JAW: Clean hinged lower golden-yellow duck bill (keratin only, zero pink or teeth)
+  // 3. JAW: Clean hinged lower golden-yellow duck bill with interior-only tongue
   part(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-6), evenLo(28), evenLo(24)],
+    [evenLo(-6), evenLo(28), evenLo(22)],
     [6, 33, 37],
     ({ point, loft, rod }) => {
-      rod([[-1.5, 30.2, 26.5, 1.2], [1.5, 30.2, 26.5, 1.2]], PAL.billInner);
-      loft(DUCK_SECTIONS, 26, 35, (x, y, z) => {
-        if (z >= 28 && z <= 32 && Math.abs(x) <= 2) {
-          if (Math.abs(x) >= 2 && y > 28) return null;
-          if (Math.abs(x) <= 1 && y > 30) return null;
-          if (Math.abs(x) <= 1 && y === 30) return PAL.billGold;
+      rod([[-1.5, 30.2, 23.5, 1.2], [1.5, 30.2, 23.5, 1.2]], PAL.emeraldDark);
+      for (let z = 23; z <= 25; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 29; y <= 31; y++) point(x, y, z, PAL.emeraldDark);
         }
+      }
+      loft(DUCK_SECTIONS, 26, 35, (x, y, z) => {
+        if (z >= 26 && z <= 27 && Math.abs(x) <= 1 && y > 29) return null;
         if (y >= 31) return null;
         return z >= 34 ? PAL.billShadow : PAL.billGold;
       });
-      for (let z = 28; z <= 32; z++) {
-        for (const sx of [-2, 2]) point(sx, 28, z, PAL.billShadow);
-        for (let x = -1; x <= 1; x++) point(x, 30, z, PAL.billGold);
+      for (let z = 26; z <= 27; z++) {
+        point(0, 28, z, PAL.billShadow);
+        point(0, 29, z, duckOralMeta.tongue);
+        for (const sx of [-1, 1]) point(sx, 29, z, PAL.billShadow);
+        for (const sx of [-2, 2]) {
+          point(sx, 30, z, PAL.billGold);
+          point(sx, 31, z, PAL.billGold);
+        }
       }
+      point(0, 29, 28, PAL.billShadow);
     }
   );
 

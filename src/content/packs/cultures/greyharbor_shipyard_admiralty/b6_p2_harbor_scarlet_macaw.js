@@ -429,14 +429,18 @@ export function buildVisual(ctx = {}) {
     [11, 59, 34],
     ({ loft, point }, setMat) => {
       headPlug.draw(loft, PAL.underCore);
-      // Generous solid cranial throat housing behind jaw hinge (zero throat leaks/tears)
+      // Generous solid cranial throat housing behind jaw hinge (exterior scarlet-wrapped so throat never bleeds out)
       fillEllipsoid(point, 0, 45.5, 12.0, 9.2, 8.8, 7.6, (x, y, z) =>
-        z <= jawHinge[2] + 1 ? PAL.throat : null
+        z <= jawHinge[2] + 1
+          ? (y >= 43 && y <= 47 && Math.abs(x) <= 3 && z >= jawHinge[2] ? mouth.meta.throat : PAL.scarletBase)
+          : null
       );
 
-      loft(MACAW_SECTIONS, 14, 30, (x, y, z, v, u, depth) =>
-        mouth.upper(x, y, z, v, u, depth)
-      );
+      loft(MACAW_SECTIONS, 14, 30, (x, y, z, v, u, depth) => {
+        const c = mouth.upper(x, y, z, v, u, depth);
+        if (c === mouth.meta.throat && (y < 43 || Math.abs(x) > 3)) return shadeMacawHead(x, y, z);
+        return c;
+      });
 
       // Prominent strongly hooked ivory upper macaw beak curving sharply down at z = 28..33
       fillEllipsoid(point, 0, 48.2, 29.5, 3.0, 3.0, 3.2, () => PAL.beakIvory);

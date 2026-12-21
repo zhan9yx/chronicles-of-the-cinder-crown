@@ -66,30 +66,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.087, 0.0145, 0.1015]),
-      max: Object.freeze([-0.0435, 0.0725, 0.1305]),
+      min: Object.freeze([-0.058, 0.029, 0.1015]),
+      max: Object.freeze([-0.0435, 0.058, 0.1305]),
     }),
-    center: Object.freeze([-0.0725, 0.0435, 0.116]),
+    center: Object.freeze([-0.05075, 0.0435, 0.116]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.0145,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x2a221c,
-    eyelidHex: 0x7a746e,
+    irisHex: '#2a221c',
+    eyelidHex: '#7a746e',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.058, 0.0145, 0.1015]),
-      max: Object.freeze([0.1015, 0.0725, 0.1305]),
+      min: Object.freeze([0.058, 0.029, 0.1015]),
+      max: Object.freeze([0.0725, 0.058, 0.1305]),
     }),
-    center: Object.freeze([0.087, 0.0435, 0.116]),
+    center: Object.freeze([0.06525, 0.0435, 0.116]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.0145,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x2a221c,
-    eyelidHex: 0x7a746e,
+    irisHex: '#2a221c',
+    eyelidHex: '#7a746e',
     nocturnal: false,
   }),
 ]);
@@ -346,32 +346,27 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
-      // Option B recessed eye socket cavity + solid dark backing
-      for (const _es of [-1, 1]) {
-        for (let _oy = 0; _oy <= 1; _oy++) {
-          for (let _oz = 0; _oz <= 1; _oz++) {
-            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (5 + _ox), 49 + _oy, 31 + _oz);
-            stampSem(_es * 4, 49 + _oy, 31 + _oz, 0x111014, 1);
+      // Option B recessed donkey eye sockets seated 1v inside |x|=5 grey skull contour with flush natural-grey rims
+      for (const s of [-1, 1]) {
+        for (let oy = -1; oy <= 2; oy++) {
+          for (let oz = -1; oz <= 2; oz++) clearSem(s * 6, 49 + oy, 31 + oz);
+        }
+        for (let oy = 0; oy <= 1; oy++) {
+          for (let oz = 0; oz <= 1; oz++) {
+            clearSem(s * 5, 49 + oy, 31 + oz);
+            stampSem(s * 3, 49 + oy, 31 + oz, 0x111014, 1);
+            const isGlint = oy === 1 && oz === 1;
+            stampSem(s * 4, 49 + oy, 31 + oz, isGlint ? 0xf5f2ea : 0x2a221c, 'eye_cornea');
           }
-          stampSem(_es * 5, 49 + _oy, 30, 0x111014, 1);
+          stampSem(s * 4, 49 + oy, 30, 0x111014, 1);
+        }
+        for (let oz = 0; oz <= 1; oz++) {
+          stampSem(s * 4, 51, 31 + oz, PAL.coatGrey, 'eyelid_skin');
+          stampSem(s * 5, 51, 31 + oz, PAL.coatGrey, 'eyelid_skin');
+          stampSem(s * 4, 48, 31 + oz, PAL.coatMid, 'eyelid_skin');
+          stampSem(s * 5, 48, 31 + oz, PAL.coatMid, 'eyelid_skin');
         }
       }
-        for (const s of [-1, 1]) {
-          const ex = s * 5;
-          for (let oy = 0; oy <= 1; oy++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              clearSem(ex + s, 49 + oy, 31 + oz);
-              const isPupil = oy === 0 && oz === 1;
-              stampSem(ex, 49 + oy, 31 + oz, isPupil ? 0xf5f2ea : 0x2a221c, 'eye_cornea');
-            }
-          }
-          for (let ox = -1; ox <= 1; ox++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + ox, 49 + 2, 31 + oz, 0x7a746e, 'eyelid_skin');
-              stampSem(ex + ox, 49 - 1, 31 + oz, 0x7a746e, 'eyelid_skin');
-            }
-          }
-        }
     });
   };
 
@@ -474,42 +469,48 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Long gentle donkey head, pale mealy muzzle, dark nostrils, eyes & halter brow
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   part('head', 'neck_0', [0, 47, 24], [-14, 35, 21], [14, 68, 43], ({ point, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeDonkeyCoat(x, y, z, 0));
     loft(DONKEY_PROFILE, 24, 41, (x, y, z, v, u, depth) => {
-      if (z >= 33 && z <= 38 && Math.abs(x) <= 2) {
+      if (z >= 34 && z <= 37 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const yRoof = 41 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        const yRoof = ax === 0 ? 44 : ax === 1 ? 42 : 41;
         if (y < yRoof) return null;
-        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
+        if (ax === 0 && y === yRoof) return mouth.meta.palate;
+        return z >= 36 ? PAL.muzzlePale : shadeDonkeyCoat(x, y, z, v);
       }
       if (z >= 31) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === mouth.meta.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (isOralCol(oral)) return z >= 36 ? PAL.muzzlePale : shadeDonkeyCoat(x, y, z, v);
       }
       // Characteristic pale mealy donkey muzzle & nostrils
       if (z >= 36) {
         if (z >= 40 && Math.abs(x) === 2 && (y === 43 || y === 44)) return PAL.nostrilDark;
         return PAL.muzzlePale;
       }
-      // Pale eye-ring accents
-      if (z >= 29 && z <= 33 && Math.abs(x) >= 4 && y >= 47 && y <= 50) return PAL.bellyPale;
       return shadeDonkeyCoat(x, y, z, v);
     });
 
-    // Upper herbivore incisors & molar ridges + vaulted palate & sealed throat bulkhead
+    // Upper herbivore incisors & molar ridges + interior-only vaulted palate & sealed throat bulkhead
     mouth.dentition({ point }, true);
-    for (let z = 33; z <= 38; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = 41 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
-      }
+    for (let z = 34; z <= 37; z++) {
+      const coatCol = z >= 36 ? PAL.muzzlePale : PAL.coatGrey;
+      point(0, 44, z, mouth.meta.palate);
+      point(0, 45, z, coatCol);
+      for (const sx of [-1, 1]) point(sx, 42, z, coatCol);
+      for (const sx of [-2, 2]) point(sx, 41, z, coatCol);
     }
-    for (let z = 26; z <= 32; z++) {
-      for (let y = 35; y <= 44; y++) {
-        for (let x = -4; x <= 4; x++) point(x, y, z, mouth.meta.throat);
+    for (let z = 31; z <= 32; z++) {
+      for (let y = 38; y <= 42; y++) {
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+        point(-3, y, z, PAL.coatDark);
+        point(3, y, z, PAL.coatDark);
+      }
+      for (let x = -2; x <= 2; x++) {
+        point(x, 37, z, PAL.coatDark);
+        point(x, 43, z, PAL.coatGrey);
       }
     }
     point(-1, 41, 39, PAL.toothIvory);
@@ -536,33 +537,36 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
-
-    // Gentle dark donkey eyes with bright glints
-    for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 48, 30, s * 5 + 1, 50, 32, (x, y, z) => {
-        if (y === 50 && z === 32 && x === s * 5) return PAL.eyeGlint;
-        return PAL.eyeDark;
-      });
-    }
   });
 
-  // 5. JAW: Articulated lower equine jaw with TMJ hinge pin & contoured tongue trough
+  // 5. JAW: Articulated lower equine jaw with TMJ hinge pin & interior-only cupped tongue trough
   part('jaw', 'head', [0, 40, 31], [-5, 36, 28], [5, 43, 41], ({ point, rod, loft }) => {
-    rod([[-2.6, 40, 31, 2.4], [2.6, 40, 31, 2.4]], mouth.meta.gum);
+    rod([[-1.2, 40, 31, 2.0], [1.2, 40, 31, 2.0]], PAL.coatDark);
     loft(DONKEY_PROFILE, 30, 40, (x, y, z, v, u, depth) => {
-      if (z >= 33 && z <= 38 && Math.abs(x) <= 2) {
+      if (z >= 34 && z <= 37 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const troughY = 40 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        const troughY = ax === 2 ? 40 : 38;
         if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+        if (ax === 0 && y === 38) return mouth.meta.tongue;
+        return y <= 37 ? PAL.coatDark : (z >= 36 ? PAL.muzzlePale : PAL.coatGrey);
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? (z >= 36 ? PAL.muzzlePale : PAL.coatGrey) : c;
     });
-    for (let z = 33; z <= 38; z++) {
+    for (let z = 34; z <= 37; z++) {
+      const lipCol = z >= 36 ? PAL.muzzlePale : PAL.coatGrey;
+      for (let x = -2; x <= 2; x++) point(x, 37, z, PAL.coatDark);
+      for (const sx of [-2, 2]) {
+        for (let y = 38; y <= 40; y++) point(sx, y, z, lipCol);
+      }
+      for (const sx of [-1, 1]) point(sx, 38, z, lipCol);
+      point(0, 38, z, mouth.meta.tongue);
+    }
+    for (let z = 38; z <= 40; z++) {
       for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 40 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
+        point(x, 37, z, PAL.coatDark);
+        point(x, 38, z, PAL.muzzlePale);
       }
     }
     mouth.dentition({ point }, false);

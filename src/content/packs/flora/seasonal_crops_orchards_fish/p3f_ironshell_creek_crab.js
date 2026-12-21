@@ -337,9 +337,16 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD: Front epistome, oralSculpt mouthparts & raised glossy black stalked eyes
-  partMat(kernel.bone, 'head', 'torso', [0, 10, 10], [-10, 7, 7], [10, 19, 17], (draw) => {
+  partMat(kernel.bone, 'head', 'torso', [0, 10, 10], [-10, 6, 7], [10, 19, 17], (draw) => {
     plugHead.draw(draw.loft, PAL.ironShell);
-    draw.loft(HEAD_PROFILE, 10, 15, mouth.upper);
+    draw.loft(HEAD_PROFILE, 10, 15, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return headShade(x, y, z, v);
+      }
+      return c;
+    });
     mouth.dentition(draw, true);
 
     // Option B micro-recessed stalked compound crab eyes with dorsal orbital hood
@@ -363,47 +370,61 @@ export function buildIronshellCreekCrabRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
-    // Sealed throat bulkhead + vaulted buccal palate
-    for (let z = 7; z <= 10; z++) {
+    // Interior-only sealed throat bulkhead (z = 8..9) + enclosed vaulted buccal palate (z = 12..14)
+    for (let z = 8; z <= 9; z++) {
       for (let x = -2; x <= 2; x++) {
         for (let y = 7; y <= 11; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 6, z, PAL.bellyShade);
+      }
+      for (const s of [-1, 1]) {
+        for (let y = 7; y <= 11; y++) draw.point(s * 3, y, z, PAL.ironShell);
       }
     }
     for (let z = 12; z <= 14; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = 10 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = 7; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palate);
+      for (let y = 6; y < 12; y++) draw.clear(0, y, z);
+      draw.point(0, 12, z, PAL.palate);
+      draw.point(0, 13, z, headShade(0, 13, z, 0.8));
+      for (const s of [-1, 1]) {
+        for (let y = 6; y < 10; y++) draw.clear(s, y, z);
+        for (let y = 10; y <= 12; y++) draw.point(s, y, z, headShade(s, y, z, 0.2));
+        for (let y = 6; y < 9; y++) draw.clear(s * 2, y, z);
+        for (let y = 9; y <= 12; y++) draw.point(s * 2, y, z, headShade(s * 2, y, z, 0.0));
       }
     }
+    draw.point(0, 12, 15, PAL.ironShell);
     for (let z = 15; z <= 17; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 8; y <= 9; y++) draw.clear(x, y, z);
+        for (let y = 7; y <= 9; y++) draw.clear(x, y, z);
       }
     }
   });
 
   // 3. JAW: Articulated crab maxillipeds / lower mouthparts carved by oralSculpt
   part('jaw', 'head', [0, 9, 8], [-6, 5, 8], [6, 11, 17], (draw) => {
-    const troughAt = (x) => {
-      const ax = Math.abs(x);
-      return 8 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-    };
+    const troughAt = (x) => (Math.abs(x) === 2 ? 9 : 7);
     for (let z = 8; z <= 10; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 8; y <= 10; y++) draw.point(x, y, z, mouth.meta.throat);
+        for (let y = 8; y <= 10; y++) draw.point(x, y, z, PAL.bellyShade);
       }
     }
     draw.loft(HEAD_PROFILE, 11, 15, (x, y, z, v, u, depth) => {
       if (z >= 12 && z <= 14 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return headShade(x, y, z, v);
+      return c;
     });
     for (let z = 12; z <= 14; z++) {
-      for (let x = -2; x <= 2; x++) {
-        draw.point(x, troughAt(x), z, PAL.tongue);
+      draw.point(0, 6, z, PAL.bellyShade);
+      draw.point(0, 7, z, PAL.tongue);
+      for (const s of [-1, 1]) {
+        draw.point(s, 6, z, PAL.bellyShade);
+        draw.point(s, 7, z, PAL.bellyShade);
+        for (let y = 6; y <= 9; y++) draw.point(s * 2, y, z, PAL.ironShell);
       }
     }
+    draw.point(0, 7, 15, PAL.bellyShade);
+    draw.point(0, 8, 15, PAL.ironShell);
   });
 
   // 4. HEAVY VELVET-FURRED CHELIPEDS (claw_L/R_arm -> claw_L/R_pincer)

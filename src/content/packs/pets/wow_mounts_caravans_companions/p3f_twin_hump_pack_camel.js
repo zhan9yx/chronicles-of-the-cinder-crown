@@ -459,23 +459,37 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
   // 5. HEAD (noble camel head, hooded brow ridges, Option B living eyes, crimson halter, oralSculpt muzzle)
   sculptBoneWithMat(kernel, 'head', 'neck_1', [0, 68, 41], [-11, 62, 36], [11, 78, 60], (draw) => {
-    draw.loft(HEAD_PROFILE, 38, 58, mouth.upper);
+    draw.loft(HEAD_PROFILE, 38, 58, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.palate || col === PAL.gum) {
+        return PAL.coatMain;
+      }
+      return col;
+    });
     mouth.dentition(draw, true);
-    // Seal oral throat back-wall and sculpt vaulted palate roof
-    for (let z = 45; z <= mouth.meta.back; z++) {
-      for (let x = -4; x <= 4; x++) {
-        for (let y = 62; y <= 69; y++) {
+    // Seal interior-only oral throat back-wall (z = 46..47) wrapped in natural sand-camel coat
+    for (let z = 45; z <= 47; z++) {
+      for (let x = -3; x <= 3; x++) draw.point(x, 62, z, PAL.coatDark);
+      for (let y = 63; y <= 67; y++) {
+        for (const sx of [-3, 3]) draw.point(sx, y, z, PAL.coatMain);
+        for (let x = -2; x <= 2; x++) {
           draw.point(x, y, z, z >= 46 ? mouth.meta.throat : PAL.coatMain);
         }
       }
     }
-    for (let z = mouth.meta.back + 1; z <= 56; z++) {
+    // Interior-only vaulted palate roof (z = 53..54)
+    for (let z = 53; z <= 54; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = 66 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const roofY = ax <= 1 ? 68 : 66;
         for (let y = 62; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palate);
-        draw.point(x, roofY + 1, z, PAL.palate);
+        if (ax === 2) {
+          for (let y = 66; y <= 68; y++) draw.point(x, y, z, PAL.coatMain);
+        } else {
+          draw.point(x, 68, z, ax === 0 ? PAL.palate : PAL.coatMain);
+          draw.point(x, 69, z, PAL.coatMain);
+        }
       }
     }
 
@@ -513,16 +527,30 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
   // 6. JAW (articulated lower camel jaw carved by oralSculpt)
   sculptBoneWithMat(kernel, 'jaw', 'head', [0, 65, 46], [-6, 61, 44], [6, 68, 58], (draw) => {
-    draw.loft(HEAD_PROFILE, 45, 57, mouth.lower);
+    draw.loft(HEAD_PROFILE, 45, 57, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
+        return PAL.coatMain;
+      }
+      return col;
+    });
     mouth.dentition(draw, false);
-    for (let z = mouth.meta.back + 1; z <= 56; z++) {
+    for (let z = 53; z <= 54; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const floorY = 65 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const floorY = ax === 2 ? 65 : 63;
         for (let y = floorY + 1; y <= 68; y++) draw.clear(x, y, z);
-        draw.point(x, floorY, z, PAL.tongue);
-        if (floorY - 1 >= 61) draw.point(x, floorY - 1, z, PAL.tongue);
+        if (ax === 2) {
+          for (let y = 62; y <= 65; y++) draw.point(x, y, z, PAL.coatMain);
+        } else {
+          draw.point(x, 62, z, PAL.coatDark);
+          draw.point(x, 63, z, ax === 0 ? PAL.tongue : PAL.coatMain);
+        }
       }
+    }
+    for (let z = 55; z <= 57; z++) {
+      for (let x = -1; x <= 1; x++) draw.point(x, 63, z, PAL.coatMain);
     }
   });
 

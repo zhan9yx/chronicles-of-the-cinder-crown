@@ -442,22 +442,37 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   // 5. HEAD (heavy armored beaked sea-turtle head with Option B sea-gold eyes)
   sculptBoneWithMat(model, 'head', 'spine_3', [0, 13, 26], [-9, 8, 21], [9, 21, 40], (draw) => {
     plugHead.draw(draw.loft, PAL.abyssTealDark);
-    draw.loft(seaturtleProfile, 26, 37, mouth.upper);
+    draw.loft(seaturtleProfile, 26, 37, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palateDark || c === PAL.gumRose) {
+        return shadeMarineSkin(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition(draw, true);
-    for (let z = 29; z <= 31; z++) {
-      for (let x = -3; x <= 3; x++) {
+    // Interior-only sealed throat bulkhead (z = 29..30) & enclosed vaulted palate (z = 33..34)
+    for (let z = 29; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) {
         for (let y = 10; y <= 14; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 9, z, PAL.plastronShade);
+      }
+      for (const s of [-1, 1]) {
+        for (let y = 10; y <= 14; y++) draw.point(s * 3, y, z, shadeMarineSkin(s * 3, y, z, 0, s));
       }
     }
     for (let z = 33; z <= 34; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = 12 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = 8; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palateDark);
-        draw.point(x, roofY + 1, z, PAL.palateDark);
+      for (let y = 8; y < 15; y++) draw.clear(0, y, z);
+      draw.point(0, 15, z, PAL.palateDark);
+      draw.point(0, 16, z, shadeMarineSkin(0, 16, z, 0.7, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 8; y < 13; y++) draw.clear(s, y, z);
+        for (let y = 13; y <= 15; y++) draw.point(s, y, z, shadeMarineSkin(s, y, z, 0.2, s * 0.3));
+        for (let y = 8; y < 12; y++) draw.clear(s * 2, y, z);
+        for (let y = 12; y <= 15; y++) draw.point(s * 2, y, z, shadeMarineSkin(s * 2, y, z, 0.0, s * 0.5));
       }
     }
+    draw.point(0, 15, 35, shadeMarineSkin(0, 15, 35, 0.6, 0));
 
     for (const s of [-1, 1]) {
       // Heavy armored supraorbital sea-slate plates
@@ -496,17 +511,28 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
   // 6. JAW (heavy keratinous lower sea-turtle beak)
   sculptBoneWithMat(model, 'jaw', 'head', hinge, [-7, 7, 28], [7, 14, 38], (draw) => {
-    draw.loft(seaturtleProfile, 29, 37, mouth.lower);
+    draw.loft(seaturtleProfile, 29, 37, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tonguePink || c === PAL.gumRose) {
+        return shadeMarineSkin(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition(draw, false);
     for (let z = 33; z <= 34; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 12 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = troughY + 1; y <= 13; y++) draw.clear(x, y, z);
-        draw.point(x, troughY, z, PAL.tonguePink);
-        draw.point(x, troughY - 1, z, PAL.tonguePink);
+      for (let y = 10; y <= 13; y++) draw.clear(0, y, z);
+      draw.point(0, 8, z, PAL.plastronShade);
+      draw.point(0, 9, z, PAL.tonguePink);
+      for (const s of [-1, 1]) {
+        for (let y = 10; y <= 13; y++) draw.clear(s, y, z);
+        draw.point(s, 8, z, PAL.plastronShade);
+        draw.point(s, 9, z, PAL.plastronShade);
+        for (let y = 12; y <= 13; y++) draw.clear(s * 2, y, z);
+        for (let y = 8; y <= 11; y++) draw.point(s * 2, y, z, shadeMarineSkin(s * 2, y, z, -0.3, s * 0.5));
       }
     }
+    draw.point(0, 9, 35, PAL.plastronShade);
     draw.rod(
       [
         [0, 10.4, 35.8, 1.2],

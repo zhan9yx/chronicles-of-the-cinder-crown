@@ -526,7 +526,14 @@ export function buildVisual(ctx = {}) {
   // --- HEAD & FANGED ORAL SCULPT (head, jaw) ---
   sculptHeadWithMat(model, 'head', 'spine_3', [0, 28.4, 43], [-10, 20, 39], [10, 41, 64], (draw) => {
     plugHead.draw(draw.loft, PAL.SC_DARK);
-    draw.loft(DRAKE_PROFILE, 43, 62, mouth.upper);
+    draw.loft(DRAKE_PROFILE, 43, 62, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeRedSandScale(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition(draw, true);
     // Armored red-sandstone snout ridge & nasal crest
     draw.rod(
@@ -580,18 +587,25 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
-    // Sealed throat bulkhead + vaulted palate cavity
-    for (let z = 45; z <= 48; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 25; y <= 29; y++) draw.point(x, y, z, mouth.meta.throat);
-      }
+    // Interior-only sealed throat bulkhead at z = 46 wrapped in red-sandstone scales
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 25; y <= 29; y++) draw.point(x, y, 46, mouth.meta.throat);
+      draw.point(x, 24, 46, PAL.SC_DARK);
+    }
+    for (let y = 25; y <= 29; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 46, PAL.SC_DARK);
     }
     for (let z = 50; z <= 52; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
         const roofY = 28 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
         for (let y = 20; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.PALATE);
+        if (ax === 0) {
+          draw.point(0, roofY, z, PAL.PALATE);
+          draw.point(0, roofY + 1, z, PAL.SC_DARK);
+        } else {
+          draw.point(x, roofY, z, PAL.SC_DARK);
+        }
       }
     }
     for (let z = 53; z <= 62; z++) {
@@ -612,12 +626,17 @@ export function buildVisual(ctx = {}) {
     };
     for (let z = 46; z <= 48; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 26; y <= 28; y++) draw.point(x, y, z, mouth.meta.throat);
+        for (let y = 26; y <= 28; y++) draw.point(x, y, z, PAL.SC_DARK);
       }
     }
     draw.loft(DRAKE_PROFILE, 46, 62, (x, y, z, v, u, depth) => {
       if (z >= 50 && z <= 52 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeRedSandScale(x, y, z, v, u, depth);
+      }
+      return col;
     });
     mouth.dentition({ ...draw, point: safePt }, false);
     // Chin sandstone keel (kept below trough floor)
@@ -631,7 +650,10 @@ export function buildVisual(ctx = {}) {
     );
     for (let z = 50; z <= 52; z++) {
       for (let x = -2; x <= 2; x++) {
-        draw.point(x, troughAt(x), z, PAL.TONGUE);
+        const ax = Math.abs(x);
+        const yT = troughAt(x);
+        draw.point(x, yT - 1, z, PAL.SC_DARK);
+        draw.point(x, yT, z, ax === 0 ? PAL.TONGUE : PAL.SC_DARK);
       }
     }
   });

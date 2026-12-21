@@ -387,7 +387,11 @@ export function buildVisual(ctx = {}) {
 
       loft(FOX_SECTIONS, 26, 45, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 44) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const col = mouth.upper(x, y, z, v, u, depth);
+          if (col === PAL.palate && y >= 37 && z >= 36) {
+            return shadeFoxHead(x, y, z);
+          }
+          return col;
         }
         return shadeFoxHead(x, y, z);
       });

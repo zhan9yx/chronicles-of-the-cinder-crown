@@ -276,7 +276,7 @@ export function buildVisual(ctx = {}) {
   const plugT2 = loftSocketPlug(troutProfile, -31, 1, 0.44, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
-    oral: { ...mouth.meta, back: 26, tip: 33 },
+    oral: { ...mouth.meta, back: 25, tip: 31 },
     limits: TROUT_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -294,7 +294,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD (operculum gill covers, golden eyes, vermiculated crown, upper snapping jaw)
   partMat(model.bone, 'head', 'spine_0', [0, 13, 16], [-7, 5, 10], [7, 20, 35], (draw) => {
     plugHead.draw(draw.loft, PALETTE.oliveDeep);
-    draw.loft(troutProfile, 16, 33, mouth.upper);
+    draw.loft(troutProfile, 16, 33, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PALETTE.palate || c === PALETTE.gum) {
+        return shadeBrookTrout(x, y, z, v, u);
+      }
+      return c;
+    });
 
     // Option B micro-recessed golden trout eyes (cornea at |x|=3 behind protruding |x|=4 brow rim)
     for (const s of [-1, 1]) {
@@ -319,31 +326,49 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
-    // Sealed throat bulkhead & vaulted upper palate
-    for (let z = 23; z <= 26; z++) {
-      for (let y = 8; y <= 12; y++) {
-        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+    // Interior-only sealed throat bulkhead (z = 23) & enclosed vaulted upper palate (z = 27..28)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 8; y <= 12; y++) draw.point(x, y, 23, mouth.meta.throat);
+      draw.point(x, 7, 23, PALETTE.bellyCream);
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 8; y <= 12; y++) draw.point(s * 3, y, 23, shadeBrookTrout(s * 3, y, 23, 0, s));
+    }
+    for (let z = 27; z <= 28; z++) {
+      for (let y = 5; y < 13; y++) draw.clear(0, y, z);
+      draw.point(0, 13, z, mouth.meta.palate);
+      draw.point(0, 14, z, shadeBrookTrout(0, 14, z, 0.8, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 5; y < 11; y++) draw.clear(s, y, z);
+        for (let y = 11; y <= 13; y++) draw.point(s, y, z, shadeBrookTrout(s, y, z, 0.2, s * 0.4));
+        for (let y = 5; y < 10; y++) draw.clear(s * 2, y, z);
+        for (let y = 10; y <= 13; y++) draw.point(s * 2, y, z, shadeBrookTrout(s * 2, y, z, 0.0, s * 0.6));
       }
     }
-    for (let z = 28; z <= 30; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const roofY = x === 0 ? 14 : Math.abs(x) === 1 ? 13 : 11;
-        for (let y = 5; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, x === 0 ? mouth.meta.palate : mouth.meta.gum);
-      }
-    }
+    draw.point(0, 13, 29, shadeBrookTrout(0, 13, 29, 0.7, 0));
   });
 
   // 3. JAW (articulated snapping lower trout jaw via oralSculpt)
   partMat(model.bone, 'jaw', 'head', hinge, [-4, 6, 24], [4, 14, 34], (draw) => {
-    draw.loft(troutProfile, 24, 32, mouth.lower);
-    for (let z = 28; z <= 30; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const topY = x === 0 ? 11 : Math.abs(x) === 1 ? 10 : 8;
-        for (let y = topY + 1; y <= 14; y++) draw.clear(x, y, z);
-        draw.point(x, topY, z, x === 0 ? mouth.meta.tongue : Math.abs(x) === 1 ? mouth.meta.gum : PALETTE.bellyCream);
+    draw.loft(troutProfile, 24, 32, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PALETTE.tongue || c === PALETTE.gum) return shadeBrookTrout(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 27; z <= 28; z++) {
+      for (let y = 9; y <= 14; y++) draw.clear(0, y, z);
+      draw.point(0, 7, z, PALETTE.bellyCream);
+      draw.point(0, 8, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 9; y <= 14; y++) draw.clear(s, y, z);
+        draw.point(s, 7, z, PALETTE.bellyCream);
+        draw.point(s, 8, z, PALETTE.bellyCream);
+        for (let y = 11; y <= 14; y++) draw.clear(s * 2, y, z);
+        for (let y = 7; y <= 10; y++) draw.point(s * 2, y, z, PALETTE.bellyCream);
       }
     }
+    draw.point(0, 8, 29, PALETTE.bellyCream);
   });
 
   // 4-5. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) — orange-red with crisp white-black leading edge

@@ -285,24 +285,39 @@ export function buildVisual(ctx = {}) {
         }
       };
       const ops = { point, rod, loft, clear };
-      loft(profile, 20, 28, mouth.upper);
+      const isOralCol = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+      loft(profile, 20, 28, (x, y, z, v, u, depth) => {
+        const c = mouth.upper(x, y, z, v, u, depth);
+        if (c == null) return null;
+        return isOralCol(c) ? squirrelSkin(x, y, z, v) : c;
+      });
       headPlug.draw(loft, pal.russetDeep);
       mouth.dentition(ops, true);
-      // Vaulted palate roof & sealed throat bulkhead
-      for (let z = 19; z <= 27; z++) {
+      // Sealed interior throat bulkhead at z = 18..19 wrapped in exterior squirrel coat
+      for (let z = 18; z <= 19; z++) {
+        for (let y = 19; y <= 23; y++) {
+          for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+          point(-3, y, z, pal.russetMain(-3, y, z));
+          point(3, y, z, pal.russetMain(3, y, z));
+        }
         for (let x = -2; x <= 2; x++) {
-          const ax = Math.abs(x);
-          const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
-          const yRoof = 21 + vault;
-          for (let y = 20; y < yRoof; y++) clear(x, y, z);
-          point(x, yRoof, z, ax <= 1 ? pal.oralPalateHex : pal.oralGumHex);
+          point(x, 18, z, pal.creamBelly(x, 18, z));
+          point(x, 24, z, pal.russetMain(x, 24, z));
         }
       }
-      for (let z = 17; z <= 19; z++) {
-        for (let y = 18; y <= 24; y++) {
-          for (let x = -3; x <= 3; x++) point(x, y, z, mouth.meta.throat);
+      // Interior-only vaulted palate roof at z = 25
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 24 : ax === 1 ? 22 : 21;
+        for (let y = 17; y < yRoof; y++) clear(x, y, 25);
+        if (ax === 0) {
+          point(x, yRoof, 25, pal.oralPalateHex);
+          point(x, yRoof + 1, 25, pal.russetMain(x, yRoof + 1, 25));
+        } else {
+          for (let y = yRoof; y <= 24; y++) point(x, y, 25, pal.russetMain(x, y, 25));
         }
       }
+      point(0, 24, 26, pal.russetMain(0, 24, 26));
       for (const side of [-1, 1]) {
         rod([[side * 3.8, 28.0, 20.5, 1.7], [side * 4.5, 32.5, 20.0, 1.2]], pal.russetMain);
         rod([[side * 4.5, 32.0, 20.0, 1.1], [side * 4.8, 35.5, 19.5, 0.7]], pal.russetDeep);
@@ -335,17 +350,32 @@ export function buildVisual(ctx = {}) {
   // 5. Jaw (OralSculpt lower jaw + solid cream chin for LOD1 robustness)
   part('jaw', 'head', jawHinge, [-5, 16, 17], [5, 24, 29], ops => {
     const { point, loft } = ops;
+    const isOralCol = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
     loft(profile, jawHinge[2] + 1, 28, (x, y, z, v, u, depth) => {
-      if (z >= 19 && z <= 27 && Math.abs(x) <= 2) {
+      if (z === 25 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const troughY = 21 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? pal.oralTongueHex : pal.oralGumHex;
+        const yTop = ax === 2 ? 21 : 19;
+        if (y > yTop) return null;
+        if (ax === 0 && y === 19) return pal.oralTongueHex;
+        return pal.creamBelly(x, y, z);
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? pal.creamBelly(x, y, z) : c;
     });
     // Solid lower cream chin tucked below tongue trough (guarantees non-empty LOD1)
     box(point, -2, 17, 19, 2, 18, 26, pal.creamBelly);
+    for (const sx of [-2, 2]) {
+      for (let y = 19; y <= 21; y++) point(sx, y, 25, pal.creamBelly(sx, y, 25));
+    }
+    for (const sx of [-1, 1]) point(sx, 19, 25, pal.creamBelly(sx, 19, 25));
+    point(0, 19, 25, pal.oralTongueHex);
+    for (let z = 26; z <= 27; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 18, z, pal.creamBelly(x, 18, z));
+        point(x, 19, z, pal.creamBelly(x, 19, z));
+      }
+    }
   });
 
   // 6. Large Fluffy S-Curved 4-Segment Plumed Squirrel Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)

@@ -495,27 +495,45 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 6. HEAD: Armored equine cranium, chanfron, glowing amber optics, bridle & upper jaw
+  const isOralCol = (c) => c === PAL.mouthDark || c === PAL.tongueCopper || c === mouth.meta.throat || c === PAL.steelFrame;
   sculptHeadWithMat(kernel, 'neck_0', [0, 72, 33], [-7, 59, 28], [7, 81, 49], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.copperDark);
-    draw.loft(HEAD_PROFILE, 29, 47, mouth.upper);
+    draw.loft(HEAD_PROFILE, 29, 47, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? headShade(x, y, z, v) : c;
+    });
     mouth.dentition(draw, true);
-    for (let z = 36; z <= 39; z++) {
+    // Sealed interior throat bulkhead at z = 36..37 wrapped in dark copper armor
+    for (let z = 36; z <= 37; z++) {
+      for (let y = 64; y <= 68; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(-3, y, z, PAL.copperDark);
+        draw.point(3, y, z, PAL.copperDark);
+      }
       for (let x = -2; x <= 2; x++) {
-        for (let y = 64; y <= 69; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 63, z, PAL.copperDark);
+        draw.point(x, 69, z, PAL.copperMain);
       }
     }
-    for (let z = 41; z <= 43; z++) {
+    // Interior-only vaulted palate at z = 42..43 shielded under nasal armor bridge
+    for (let z = 42; z <= 43; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 67 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 64; y < yRoof; y++) draw.clear(x, y, z);
-        for (let y = yRoof; y <= 72; y++) draw.point(x, y, z, PAL.mouthDark);
+        const yRoof = ax === 0 ? 67 : ax === 1 ? 65 : 64;
+        for (let y = 60; y < yRoof; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          draw.point(x, yRoof, z, PAL.mouthDark);
+          draw.point(x, yRoof + 1, z, PAL.copperMain);
+        } else {
+          for (let y = yRoof; y <= 67; y++) draw.point(x, y, z, PAL.copperMain);
+        }
       }
     }
-    for (let z = 42; z <= 47; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 65; y <= 67; y++) draw.clear(x, y, z);
-      }
+    draw.clear(0, 64, 41);
+    for (let z = 44; z <= 47; z++) {
+      draw.clear(0, 64, z);
+      draw.point(0, 67, z, PAL.copperMain);
     }
 
     // Option B recessed living amber optics under riveted brass browplates + bridle bit rings + nostrils
@@ -559,13 +577,30 @@ export function buildCopperplateGearSteedRig(id = ASSET_ID, ctx = {}) {
 
   // 7. JAW: Articulated equine lower jaw carved by oralSculpt
   sculptHeadWithMat(kernel, 'head', [0, 66.5, 36], [-5, 59, 34], [5, 68, 47], (draw) => {
-    draw.loft(HEAD_PROFILE, 35, 46, mouth.lower);
-    for (let z = 41; z <= 43; z++) {
+    draw.loft(HEAD_PROFILE, 35, 46, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.copperDark : c;
+    });
+    for (let z = 42; z <= 43; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yTop = 66 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 63; y <= 68; y++) draw.clear(x, y, z);
-        for (let y = 61; y <= yTop; y++) draw.point(x, y, z, PAL.tongueCopper);
+        const yTop = ax === 2 ? 64 : 62;
+        for (let y = yTop + 1; y <= 68; y++) draw.clear(x, y, z);
+        draw.point(x, 61, z, PAL.copperDark);
+        if (ax === 2) {
+          for (let y = 62; y <= 64; y++) draw.point(x, y, z, PAL.copperDark);
+        } else if (ax === 1) {
+          draw.point(x, 62, z, PAL.copperDark);
+        } else {
+          draw.point(x, 62, z, PAL.tongueCopper);
+        }
+      }
+    }
+    for (let z = 44; z <= 46; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 61, z, PAL.copperDark);
+        draw.point(x, 62, z, PAL.copperDark);
       }
     }
   }, 'jaw');

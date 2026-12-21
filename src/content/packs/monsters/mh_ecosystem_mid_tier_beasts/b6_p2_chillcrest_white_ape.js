@@ -422,19 +422,22 @@ function sculptorWithHeadMat(r) {
   // 5. Head (towering cyan-ice chillcrest crown, slate face, glowing cyan eyes, roaring fangs)
   part('head', 'neck_0', [0, 42, 16], [-11, 36, 4], [11, 61, 31], (draw) => {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.furSilverWhite, 0, 42, 15));
+    const headSkin = (x, y, z, ny) => {
+      if (z >= 21 && Math.abs(x) < 5.6 && y < 45.8) {
+        return evalColor(z >= 26 ? PAL.faceShadow : PAL.faceRock, x, y, z);
+      }
+      if (ny > 0.35) return evalColor(PAL.furSilverWhite, x, y, z);
+      return shadeChillcrestFur(x, y, z, ny);
+    };
     draw.loft(head, 14, 29, (x, y, z, ny, nx, depth) => {
       if (Math.abs(x) >= 3 && (z - 23) ** 2 + (y - 44) ** 2 <= 2.2) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
-    });
-
-    // Seal cranial throat wall behind oral cavity
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -3; x <= 3; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? PAL.throat : evalColor(PAL.furFrostBlue, x, y, z));
-        }
+      const col = mouth.upper(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return headSkin(x, y, z, ny);
       }
-    }
+      return col;
+    });
 
     // Iconic towering crystalline chillcrest crown sweeping back from brow
     paintIceBlade(draw, [0, 49.0, 21.8], [0, 59.8, 12.2], 2.8);
@@ -474,43 +477,72 @@ function sculptorWithHeadMat(r) {
     }
     // Overhanging brow ridge
     fillEllipsoid(draw, 0, 46.0, 24.4, 5.2, 1.6, 2.2, PAL.faceShadow);
-    for (let z = 20; z <= 22; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 37; y <= 41; y++) draw.point(x, y, z, mouth.meta.throat);
-      }
+    // Interior-only sealed throat bulkhead at z = 20 wrapped in silver-white neck fur
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 37; y <= 41; y++) draw.point(x, y, 20, mouth.meta.throat);
+      draw.point(x, 36, 20, evalColor(PAL.furSilverWhite, x, 36, 20));
     }
+    for (let y = 37; y <= 41; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 20, evalColor(PAL.furSilverWhite, sx, y, 20));
+    }
+    // Interior-only vaulted palate roof (z = 24..26): palate strictly at x = 0 beneath dorsal face rock
     for (let z = 24; z <= 26; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 40 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        const yRoof = ax <= 1 ? 42 : 40;
         for (let y = 36; y < yRoof; y++) draw.clear(x, y, z);
-        draw.point(x, yRoof, z, PAL.palate);
+        if (ax === 0) {
+          draw.point(0, yRoof, z, PAL.palate);
+          draw.point(0, yRoof + 1, z, evalColor(PAL.faceRock, 0, yRoof + 1, z));
+        } else {
+          for (let y = yRoof; y <= 42; y++) draw.point(x, y, z, evalColor(PAL.faceShadow, x, y, z));
+        }
       }
     }
     for (let z = 25; z <= 29; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 38; y <= 40; y++) draw.clear(x, y, z);
-      }
+      draw.clear(0, 39, z);
     }
   });
 
   // 6. Jaw (articulated heavy roaring lower jaw with lower tusks & silver beard)
   part('jaw', 'head', hinge, [-6, 34, 19], [6, 41, 30], (draw) => {
-    draw.loft(head, 20, 28, mouth.lower);
+    const jawSkin = (x, y, z, ny) => {
+      if (z >= 21 && Math.abs(x) < 5.6 && y < 45.8) {
+        return evalColor(z >= 26 ? PAL.faceShadow : PAL.faceRock, x, y, z);
+      }
+      return shadeChillcrestFur(x, y, z, ny);
+    };
+    draw.loft(head, 20, 28, (x, y, z, ny, nx, depth) => {
+      const col = mouth.lower(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return jawSkin(x, y, z, ny);
+      }
+      return col;
+    });
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.997, 39, 20, 1.5], [1.997, 39, 20, 1.5]], mouth.meta.gum);
+    draw.rod([[-1.997, 39, 20, 1.5], [1.997, 39, 20, 1.5]], evalColor(PAL.faceShadow, 0, 39, 20));
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 2.3, 38.4, 26.8], [s * 2.5, 40.6, 27.8], 0.85, 0.45, PAL.fangIvory, 6);
     }
     fillEllipsoid(draw, 0, 36.2, 23.6, 3.8, 2.2, 3.4, PAL.furSilverWhite);
+    // Interior-only recessed tongue trough (z = 24..26): tongue strictly at x = 0 enclosed by fur chin & dark lips
     for (let z = 24; z <= 26; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yTop = 39 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 35; y <= 41; y++) draw.clear(x, y, z);
-        for (let y = 34; y <= yTop; y++) draw.point(x, y, z, PAL.tongue);
+        const yTop = ax <= 1 ? 36 : 38;
+        for (let y = yTop + 1; y <= 41; y++) draw.clear(x, y, z);
+        draw.point(x, 34, z, evalColor(PAL.furSilverWhite, x, 34, z));
+        draw.point(x, 35, z, evalColor(PAL.furSilverWhite, x, 35, z));
+        if (ax === 0) {
+          draw.point(0, yTop, z, PAL.tongue);
+        } else {
+          for (let y = 36; y <= yTop; y++) draw.point(x, y, z, evalColor(PAL.faceShadow, x, y, z));
+        }
       }
     }
+    draw.point(0, 36, 27, evalColor(PAL.faceShadow, 0, 36, 27));
+    draw.point(0, 35, 27, evalColor(PAL.furSilverWhite, 0, 35, 27));
   });
 
   // 7. Massive Knuckle-Walking Heavy Arms with Ice-Spiked Elbow Guards (flush at y = 0)

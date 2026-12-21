@@ -431,25 +431,32 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
     plugHead.draw(draw.loft, PAL.coatBlueGrey);
     draw.rod([[0, 48, 24, 5.8], [0, 45, 18, 5.2]], PAL.coatBlueGrey);
     draw.loft(HEAD_PROFILE, 24, 42, (x, y, z, v, u, depth) => {
-      if (z >= 34 && z <= 39 && Math.abs(x) <= 2) {
-        const ax = Math.abs(x);
-        const yRoof = 46 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+      if (z >= 35 && z <= 38 && Math.abs(x) <= 2) {
+        const yRoof = Math.abs(x) <= 1 ? 47 : 45;
         if (y < yRoof) return null;
-        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
       }
-      return mouth.upper(x, y, z, v, u, depth);
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return headCoatShade(x, y, z, v);
+      }
+      return col;
     });
     mouth.dentition(draw, true);
-    for (let z = 34; z <= 39; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = 46 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
+    for (let z = 35; z <= 38; z++) {
+      for (const sx of [-2, 2]) {
+        for (let y = 45; y <= 47; y++) draw.point(sx, y, z, headCoatShade(sx, y, z, 0));
+      }
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 47, z, x === 0 ? mouth.meta.palate : headCoatShade(x, 47, z, 0));
+        draw.point(x, 48, z, headCoatShade(x, 48, z, 0.6));
       }
     }
-    for (let z = 30; z <= 33; z++) {
-      for (let y = 42; y <= 48; y++) {
-        for (let x = -3; x <= 3; x++) draw.point(x, y, z, mouth.meta.throat);
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -3; x <= 3; x++) draw.point(x, 42, z, PAL.ruffWhite);
+      for (let y = 43; y <= 47; y++) {
+        for (const sx of [-3, 3]) draw.point(sx, y, z, headCoatShade(sx, y, z, 0));
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
       }
     }
 
@@ -471,20 +478,28 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW: Articulated lower canine jaw carved by oralSculpt
   part('jaw', 'head', [0, 45, 32], [-5, 41, 30], [5, 47, 42], (draw) => {
     draw.loft(HEAD_PROFILE, 31, 41, (x, y, z, v, u, depth) => {
-      if (z >= 34 && z <= 39 && Math.abs(x) <= 2) {
-        const ax = Math.abs(x);
-        const troughY = 45 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+      if (z >= 35 && z <= 38 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 45 : 43;
+        if (y > yTop) return null;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.tongue || col === mouth.meta.gum) {
+        return headCoatShade(x, y, z, v);
+      }
+      return col;
     });
-    for (let z = 34; z <= 39; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 45 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
+    for (let z = 35; z <= 38; z++) {
+      for (const sx of [-2, 2]) {
+        for (let y = 42; y <= 45; y++) draw.point(sx, y, z, headCoatShade(sx, y, z, -0.5));
       }
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 42, z, PAL.ruffWhite);
+        draw.point(x, 43, z, x === 0 ? mouth.meta.tongue : headCoatShade(x, 43, z, -0.5));
+      }
+    }
+    for (let z = 39; z <= 40; z++) {
+      for (let x = -1; x <= 1; x++) draw.point(x, 43, z, PAL.ruffWhite);
     }
   });
 

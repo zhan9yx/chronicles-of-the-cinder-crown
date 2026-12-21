@@ -390,7 +390,7 @@ function buildGalewingDunefishRig(assetId, options = {}) {
     'avian',
     { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 24, tip: 31 },
       limits: DUNEFISH_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -475,25 +475,35 @@ function buildGalewingDunefishRig(assetId, options = {}) {
   // 4. Cephalic wind-scoop lobes, sky-cyan eyes & upper ray maw
   const headPlug = loftSocketPlug(head, 16, -1, 0.28, 2);
   sculptMatBone(kernel, 'head', 'torso', [0, 8, 16], [-14, 4, 12], [14, 18, 44], (draw) => {
-    draw.loft(head, 15, 34, mouth.upper);
+    draw.loft(head, 15, 34, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return shadeRayHead(x, y, z, v);
+      }
+      return c;
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeRayHead(x, y, z, ny));
-    const oralBack = mouth.meta?.back ?? 23;
-    const oralThroat = mouth.meta?.throat ?? PAL.throat;
-    const oralPalate = mouth.meta?.palate ?? PAL.palate;
-    for (let z = 20; z <= oralBack; z++) {
-      for (let y = 5; y <= 10; y++) {
-        for (let x = -2; x <= 2; x++) draw.point(x, y, z, oralThroat);
+    // Interior-only sealed throat bulkhead (z = 20) & enclosed vaulted palate (z = 26..28)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 5; y <= 9; y++) draw.point(x, y, 20, mouth.meta.throat);
+      draw.point(x, 4, 20, evalColor(PAL.bellyCream, x, 4, 20));
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 5; y <= 9; y++) draw.point(s * 3, y, 20, shadeRayHead(s * 3, y, 20, 0));
+    }
+    for (let z = 26; z <= 28; z++) {
+      for (let y = 4; y < 11; y++) draw.clear(0, y, z);
+      draw.point(0, 11, z, mouth.meta.palate);
+      draw.point(0, 12, z, shadeRayHead(0, 12, z, 0.7));
+      for (const s of [-1, 1]) {
+        for (let y = 4; y < 9; y++) draw.clear(s, y, z);
+        for (let y = 9; y <= 11; y++) draw.point(s, y, z, shadeRayHead(s, y, z, 0.2));
+        for (let y = 4; y < 8; y++) draw.clear(s * 2, y, z);
+        for (let y = 8; y <= 11; y++) draw.point(s * 2, y, z, shadeRayHead(s * 2, y, z, 0.0));
       }
     }
-    for (let z = oralBack + 1; z <= 31; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const arch = ax === 0 ? 11 : ax === 1 ? 10 : 8;
-        for (let y = 5; y < arch; y++) draw.clear(x, y, z);
-        draw.point(x, arch, z, ax <= 1 ? oralPalate : PAL.gum);
-        draw.point(x, arch + 1, z, shadeRayHead(x, arch + 1, z, 0.2));
-      }
-    }
+    draw.point(0, 11, 29, shadeRayHead(0, 11, 29, 0.6));
 
     // Iconic twin forward-curving manta-ray cephalic wind-scoop lobes (+Z)
     for (const sx of [-1, 1]) {
@@ -542,20 +552,27 @@ function buildGalewingDunefishRig(assetId, options = {}) {
 
   // 5. Articulated wide lower ray jaw via oralSculpt
   sculptMatBone(kernel, 'jaw', 'head', [0, 7, 20], [-10, 2, 18], [10, 10, 35], (draw) => {
-    draw.loft(head, 20, 33, mouth.lower);
+    draw.loft(head, 20, 33, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return shadeRayHead(x, y, z, v);
+      return c;
+    });
     // Solid golden-sand lower jaw rim so LOD1 remains crisp and non-empty
     fillCapsule(draw, [0, 4.8, 21.5], [0, 5.4, 31.8], 4.2, 2.2, PAL.bellyCream, 10);
-    const oralBack = mouth.meta?.back ?? 23;
-    const oralTongue = mouth.meta?.tongue ?? PAL.tongue;
-    for (let z = oralBack + 1; z <= 31; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const floorY = ax === 0 ? 7 : ax === 1 ? 4 : 6;
-        for (let y = floorY + 1; y <= 9; y++) draw.clear(x, y, z);
-        draw.point(x, floorY, z, ax === 0 ? oralTongue : PAL.gum);
-        draw.point(x, floorY - 1, z, evalColor(PAL.bellyCream, x, floorY - 1, z));
+    for (let z = 26; z <= 28; z++) {
+      for (let y = 6; y <= 9; y++) draw.clear(0, y, z);
+      draw.point(0, 4, z, evalColor(PAL.bellyCream, 0, 4, z));
+      draw.point(0, 5, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 6; y <= 9; y++) draw.clear(s, y, z);
+        draw.point(s, 4, z, evalColor(PAL.bellyCream, s, 4, z));
+        draw.point(s, 5, z, evalColor(PAL.bellyCream, s, 5, z));
+        for (let y = 8; y <= 9; y++) draw.clear(s * 2, y, z);
+        for (let y = 4; y <= 7; y++) draw.point(s * 2, y, z, evalColor(PAL.bellyCream, s * 2, y, z));
       }
     }
+    draw.point(0, 5, 29, evalColor(PAL.bellyCream, 0, 5, 29));
   });
 
   // 6. Mandatory 4-segment foldable diamond manta-ray pectoral wings (canonical L = -X, R = +X)

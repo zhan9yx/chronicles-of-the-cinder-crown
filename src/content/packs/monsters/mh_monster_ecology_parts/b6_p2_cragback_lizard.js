@@ -365,7 +365,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 40, tip: 46 },
     limits: {
       leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
       leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
@@ -462,17 +462,38 @@ export function build(ctx = {}) {
 
   // 4. Head: Armored Basalt Cranium, Heavy Brow Plates, Amber Slit Eyes & Upper Jaw
   addEye('head', 'neck', [0, 22, 29], [-10, 15, 26], [10, 33, 50], ({ point, loft }, setMat, clearMat) => {
-    loft(BODY_PROFILE, 29, 49, mouth.upper);
+    loft(BODY_PROFILE, 29, 49, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeCragbackHide(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, true);
-    for (let z = 42; z <= 45; z++) {
+    // Interior-only sealed throat bulkhead at z = 35 wrapped in basalt crag hide
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 18; y <= 22; y++) setMat(x, y, 35, mouth.meta.throat, 1);
+      setMat(x, 17, 35, CRAG_DARK(x, 17, 35), 1);
+    }
+    for (let y = 18; y <= 22; y++) {
+      for (const sx of [-3, 3]) setMat(sx, y, 35, CRAG_DARK(sx, y, 35), 1);
+    }
+    // Interior-only vaulted palate roof (z = 42..43) strictly enclosed under basalt snout
+    for (let z = 42; z <= 43; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = 21 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const roofY = ax <= 1 ? 22 : 20;
         for (let y = 15; y < roofY; y++) clearMat(x, y, z);
-        setMat(x, roofY, z, ORAL_PALATE, 1);
-        setMat(x, roofY + 1, z, ORAL_PALATE, 1);
+        if (ax === 0) {
+          setMat(0, roofY, z, ORAL_PALATE, 1);
+          setMat(0, roofY + 1, z, CRAG_BASALT(0, roofY + 1, z), 1);
+        } else {
+          for (let y = roofY; y <= 22; y++) setMat(x, y, z, CRAG_DARK(x, y, z), 1);
+        }
       }
     }
+    for (let z = 41; z <= 46; z++) clearMat(0, 20, z);
     headToNeckPlug.draw(loft, CRAG_BASALT);
 
     // Armored brow crests, cheek horns & fierce amber reptilian eyes
@@ -504,18 +525,31 @@ export function build(ctx = {}) {
   // 5. Jaw: Heavy Articulated Lower Mandible with Forked Rock-Red Lizard Tongue
   addEye('jaw', 'head', [0, 20, 35], [-7, 15, 34], [7, 22, 52], ({ point, rod, loft }, setMat, clearMat) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-2.756, 20, 35, 2], [2.756, 20, 35, 2]], mouth.meta.gum);
-    loft(BODY_PROFILE, 35, 48, mouth.lower);
+    rod([[-2.756, 20, 35, 2], [2.756, 20, 35, 2]], CRAG_DARK(0, 20, 35));
+    loft(BODY_PROFILE, 35, 48, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeCragbackHide(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, false);
-    for (let z = 42; z <= 45; z++) {
+    // Interior-only recessed tongue trough (z = 42..43) above basalt chin underside
+    for (let z = 42; z <= 43; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const troughY = 20 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const troughY = ax <= 1 ? 17 : 19;
         for (let y = troughY + 1; y <= 22; y++) clearMat(x, y, z);
-        setMat(x, troughY, z, ORAL_TONGUE, 1);
-        setMat(x, troughY - 1, z, ORAL_TONGUE, 1);
+        setMat(x, 16, z, BELLY_SAND(x, 16, z), 1);
+        if (ax === 0) {
+          setMat(0, troughY, z, ORAL_TONGUE, 1);
+        } else {
+          for (let y = 17; y <= troughY; y++) setMat(x, y, z, CRAG_DARK(x, y, z), 1);
+        }
       }
     }
+    setMat(0, 17, 44, BELLY_SAND(0, 17, 44), 1);
 
     // Forked crimson-rock lizard tongue emerging cleanly between the jaws
     for (let z = 46; z <= 49; z += 1) {

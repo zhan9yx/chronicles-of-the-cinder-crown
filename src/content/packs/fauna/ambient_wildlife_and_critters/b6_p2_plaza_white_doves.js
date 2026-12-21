@@ -39,30 +39,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.04, 0, 0.016]),
-      max: Object.freeze([-0.024, 0.032, 0.048]),
+      min: Object.freeze([-0.032, 0, 0.016]),
+      max: Object.freeze([-0.016, 0.032, 0.048]),
     }),
-    center: Object.freeze([-0.032, 0.016, 0.032]),
+    center: Object.freeze([-0.024, 0.016, 0.032]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
     irisHex: 0x1a1816,
-    eyelidHex: 0xd4a45a,
+    eyelidHex: 0xf3efe6,
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.032, 0, 0.016]),
-      max: Object.freeze([0.048, 0.032, 0.048]),
+      min: Object.freeze([0.024, 0, 0.016]),
+      max: Object.freeze([0.04, 0.032, 0.048]),
     }),
-    center: Object.freeze([0.04, 0.016, 0.032]),
+    center: Object.freeze([0.032, 0.016, 0.032]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
     irisHex: 0x1a1816,
-    eyelidHex: 0xd4a45a,
+    eyelidHex: 0xf3efe6,
     nocturnal: false,
   }),
 ]);
@@ -379,7 +379,7 @@ export function buildVisual(ctx = {}) {
   };
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
     limits: doveLimits,
-    oral: { ...mouth.meta, back: 18, tip: 25 },
+    oral: { ...mouth.meta, back: 17, tip: 22 },
     lodStep: 2,
     motionProfile,
     motionFit,
@@ -449,62 +449,66 @@ export function buildVisual(ctx = {}) {
     draw.point(0, 26, 25, PALETTE.beakPale);
     draw.point(0, 25, 26, PALETTE.beakTip);
     draw.point(0, 25, 27, PALETTE.beakTip);
-    // Dark glossy dove eyes with subtle golden-amber iris rim (recessed cornea behind orbital rim)
+    // Option B recessed dark glossy dove eyes seated 1v inside white head contour with flush subtle ivory lid (no orange goggle)
     for (const s of [-1, 1]) {
       for (let y = 26; y <= 29; y++) {
         for (let z = 15; z <= 18; z++) {
           const isCore = y >= 27 && y <= 28 && z >= 16 && z <= 17;
           clearMat(s * 5, y, z);
-          clearMat(s * 4, y, z);
           if (isCore) {
-            setMat(s * 4, y, z, PALETTE.eyeDark, 'eye_cornea');
-            setMat(s * 3, y, z, 0x161414, 1);
-          } else if (y === 29 || y === 26 || z === 15 || z === 18) {
-            setMat(s * 5, y, z, PALETTE.eyeRim, 'eyelid_skin');
-            setMat(s * 4, y, z, PALETTE.eyeRim, 'eyelid_skin');
+            clearMat(s * 4, y, z);
+            const col = (y === 28 && z === 17) ? 0xfff8ec : PALETTE.eyeDark;
+            setMat(s * 3, y, z, col, 'eye_cornea');
+            setMat(s * 2, y, z, 0x161414, 1);
+          } else if ((y === 29 || y === 26) && z >= 16 && z <= 17) {
+            setMat(s * 4, y, z, PALETTE.ivoryWarm, 'eyelid_skin');
+            setMat(s * 3, y, z, PALETTE.ivoryWarm, 'eyelid_skin');
+          } else if ((z === 15 || z === 18) && y >= 27 && y <= 28) {
+            setMat(s * 4, y, z, PALETTE.ivoryBright, 1);
           }
         }
       }
     }
-    // Sealed throat bulkhead + vaulted palate at beak base
-    for (let z = 15; z <= 18; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 24; y <= 28; y++) draw.point(x, y, z, mouth.meta.throat);
+    // Interior-only throat bulkhead at z = 16 (enclosed in white skull) + vaulted interior palate at z = 19
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 24; y <= 28; y++) draw.point(x, y, 16, mouth.meta.throat);
+      draw.point(x, 23, 16, PALETTE.ivoryBright);
+      const ax = Math.abs(x);
+      const roofY = ax === 0 ? 27 : ax === 1 ? 25 : 24;
+      for (let y = 21; y < roofY; y++) clearMat(x, y, 19);
+      if (ax === 0) {
+        draw.point(0, roofY, 19, PALETTE.palate);
+        draw.point(0, roofY + 1, 19, PALETTE.ivoryBright);
+      } else {
+        for (let y = roofY; y <= 27; y++) draw.point(x, y, 19, PALETTE.ivoryBright);
       }
     }
-    for (let z = 20; z <= 22; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const roofY = 27 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-        for (let y = 21; y < roofY; y++) clearMat(x, y, z);
-        draw.point(x, roofY, z, PALETTE.palate);
-      }
-    }
+    draw.point(0, 27, 20, PALETTE.cerePale);
+    for (const s of [-1, 1]) draw.point(s * 3, 24, 16, PALETTE.ivoryBright);
   });
 
   // 6. Articulated Slender Lower Beak (`jaw`) with tiny tucked hinge (no oversized pink condyle)
   part('jaw', 'head', hinge, [-3, 22, 16], [3, 27, 27], (draw) => {
-    const troughAt = (x) => 25 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-    const safePt = (x, y, z, c) => {
-      if (z >= 20 && z <= 22 && Math.abs(x) <= 2 && y > troughAt(x)) return;
-      draw.point(x, y, z, c);
-    };
     // Solid TMJ hinge anchor inside head throat bulkhead
     for (let z = 16; z <= 18; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 25; y <= 27; y++) draw.point(x, y, z, PALETTE.beakShade);
+        for (let y = 25; y <= 26; y++) draw.point(x, y, z, PALETTE.ivoryWarm);
       }
     }
-    for (let z = 21; z <= 25; z++) {
+    // Interior-only cupped tongue trough at z = 19 enclosed by white dove throat feathers
+    draw.point(0, 23, 19, PALETTE.ivoryBright);
+    draw.point(0, 24, 19, PALETTE.tongue);
+    for (const s of [-1, 1]) {
+      for (let y = 23; y <= 26; y++) draw.point(s, y, 19, PALETTE.ivoryBright);
+    }
+    draw.point(0, 24, 20, PALETTE.ivoryWarm);
+    // Clean untouched slender tapered lower beak (z = 20..25)
+    for (let z = 20; z <= 25; z++) {
       const col = z >= 24 ? PALETTE.beakTip : PALETTE.beakShade;
-      safePt(0, 25, z, col);
+      draw.point(0, 25, z, col);
       if (z <= 22) {
-        safePt(-1, 25, z, PALETTE.beakPale);
-        safePt(1, 25, z, PALETTE.beakPale);
-      }
-    }
-    for (let z = 20; z <= 22; z++) {
-      for (let x = -2; x <= 2; x++) {
-        draw.point(x, troughAt(x), z, PALETTE.tongue);
+        draw.point(-1, 25, z, PALETTE.beakPale);
+        draw.point(1, 25, z, PALETTE.beakPale);
       }
     }
   });

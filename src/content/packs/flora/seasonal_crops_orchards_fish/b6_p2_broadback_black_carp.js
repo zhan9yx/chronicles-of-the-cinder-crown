@@ -377,23 +377,39 @@ export function build(ctx = {}) {
 
   // 2. Head: Blunt Deep-Lake Black Carp Head, Gill Opercula & Upper Lip
   sculptHeadWithMat(builder, 'head', 'spine_0', [0, 11, 18], [-8, 3, 15], [8, 20, 34], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 18, 33, mouth.upper);
+    loft(BODY_PROFILE, 18, 33, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === ORAL_PALATE || c === ORAL_GUM) {
+        return shadeBlackCarpScale(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition({ point }, true);
     headToS0Plug.draw(loft, BACK_SLATE);
-    // Vaulted palate roof & sealed throat bulkhead
-    for (let z = 27; z <= 33; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
-        const yRoof = 10 + vault;
-        for (let y = 3; y < yRoof; y++) clear(x, y, z);
-        point(x, yRoof, z, ax <= 1 ? ORAL_PALATE : ORAL_GUM);
+    // Interior-only vaulted palate roof (z = 28..30) & sealed throat bulkhead (z = 26)
+    for (let z = 28; z <= 30; z++) {
+      for (let y = 3; y < 13; y++) clear(0, y, z);
+      point(0, 13, z, ORAL_PALATE);
+      point(0, 14, z, BACK_SLATE(0, 14, z));
+      for (const s of [-1, 1]) {
+        for (let y = 3; y < 11; y++) clear(s, y, z);
+        for (let y = 11; y <= 13; y++) point(s, y, z, shadeBlackCarpScale(s, y, z, 0.2, s * 0.3));
+        for (let y = 3; y < 10; y++) clear(s * 2, y, z);
+        for (let y = 10; y <= 13; y++) point(s * 2, y, z, shadeBlackCarpScale(s * 2, y, z, 0.0, s * 0.5));
       }
     }
-    for (let z = 24; z <= 26; z++) {
-      for (let y = 6; y <= 13; y++) {
-        for (let x = -4; x <= 4; x++) point(x, y, z, mouth.meta.throat);
-      }
+    point(0, 13, 31, BACK_SLATE(0, 13, 31));
+    // Clear lower-lip overlap on head at (0, 7..8, 31) so open-jaw rays clear cleanly (jaw fills it in bind pose)
+    clear(0, 7, 31);
+    clear(0, 8, 31);
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 7; y <= 12; y++) point(x, y, 26, mouth.meta.throat);
+      point(x, 6, 26, BELLY_PALE(x, 6, 26));
+      point(x, 13, 26, BACK_SLATE(x, 13, 26));
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 7; y <= 12; y++) point(s * 3, y, 26, shadeBlackCarpScale(s * 3, y, 26, 0, s));
     }
 
     // Option B micro-recessed dark-amber freshwater carp eyes
@@ -429,21 +445,28 @@ export function build(ctx = {}) {
   // 3. Jaw: Articulated Blunt Strong Lower Carp Lip & Pharyngeal Cavity
   add('jaw', 'head', [0, 9.5, 26], [-4, 5, 25], [4, 11, 33], ({ point, rod, loft }) => {
     loft(BODY_PROFILE, 26, 32, (x, y, z, v, u, depth) => {
-      if (z >= 27 && z <= 32 && Math.abs(x) <= 2) {
+      if (z >= 28 && z <= 30 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const troughY = 9 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        const troughY = ax === 2 ? 9 : 7;
         if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? ORAL_TONGUE : ORAL_GUM;
+        if (ax === 0 && y === 7) return ORAL_TONGUE;
+        return shadeBlackCarpScale(x, y, z, v, u);
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === ORAL_TONGUE || c === ORAL_GUM) return shadeBlackCarpScale(x, y, z, v, u);
+      return c;
     });
-    for (let z = 27; z <= 32; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 9 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        point(x, troughY, z, ax <= 1 ? ORAL_TONGUE : ORAL_GUM);
+    for (let z = 28; z <= 30; z++) {
+      point(0, 6, z, BELLY_PALE(0, 6, z));
+      point(0, 7, z, ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        point(s, 6, z, BELLY_PALE(s, 6, z));
+        point(s, 7, z, BELLY_PALE(s, 7, z));
+        for (let y = 6; y <= 9; y++) point(s * 2, y, z, shadeBlackCarpScale(s * 2, y, z, -0.3, s * 0.5));
       }
     }
+    point(0, 7, 31, BELLY_PALE(0, 7, 31));
   });
 
   // 4. Spine 1 (Mid-Body Arched Back)

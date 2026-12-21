@@ -421,25 +421,42 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD: Round tabby feline head with forehead M-mark, amber eyes, rosy nose & upper jaw
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   partMatOptB(kernel.bone, 'head', 'neck_0', [0, 30.5, 21], [-8, 24, 18], [8, 38, 36], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.cinnamonDeep);
     draw.loft(HEAD_PROFILE, 19, 34, (x, y, z, v, u, depth) => {
-      if (z >= 28 && z <= 33) {
+      if (z >= 29 && z <= 31 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const roofY = ax === 0 ? 32 : ax === 1 ? 30 : 28;
-        if (ax <= 2 && y < roofY) return null;
-        if (ax <= 2 && y === roofY) return PAL.palate;
+        const roofY = ax === 0 ? 31 : ax === 1 ? 29 : 28;
+        if (y < roofY) return null;
+        if (ax === 0 && y === roofY) return PAL.palate;
+        return PAL.cinnamonMain;
       }
-      return mouth.upper(x, y, z, v, u, depth);
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.cinnamonMain : c;
     });
-    // Solid cranial throat bulkhead behind oral cavity (z <= back=27)
-    for (let z = 24; z <= 27; z++) {
-      for (let y = 25; y <= 33; y++) {
-        for (let x = -4; x <= 4; x++) {
-          draw.point(x, y, z, z >= 25 && Math.abs(x) <= 3 ? mouth.meta.throat : PAL.cinnamonDeep);
-        }
+    // Sealed interior throat bulkhead at z = 27 wrapped in exterior tabby coat
+    for (let y = 26; y <= 30; y++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, y, 27, mouth.meta.throat);
+      draw.point(-3, y, 27, PAL.cinnamonDeep);
+      draw.point(3, y, 27, PAL.cinnamonDeep);
+    }
+    for (let x = -2; x <= 2; x++) {
+      draw.point(x, 25, 27, PAL.creamBelly);
+      draw.point(x, 31, 27, PAL.cinnamonMain);
+    }
+    for (let z = 29; z <= 31; z++) {
+      draw.point(0, 31, z, PAL.palate);
+      draw.point(0, 32, z, PAL.cinnamonMain);
+      for (const sx of [-1, 1]) {
+        for (let y = 29; y <= 31; y++) draw.point(sx, y, z, PAL.cinnamonMain);
+      }
+      for (const sx of [-2, 2]) {
+        for (let y = 28; y <= 31; y++) draw.point(sx, y, z, PAL.cinnamonMain);
       }
     }
+    draw.point(0, 31, 32, PAL.cinnamonMain);
     mouth.dentition(draw, true);
 
     // Option B locked living feline eyes at exact original coordinates (s*3..4, y=31..33, z=30..31)
@@ -485,23 +502,29 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 28.4, 27], [-4, 23, 25], [4, 30, 34], (draw) => {
     draw.rod([[-1.8, 28.4, 26.5, 1.5], [1.8, 28.4, 26.5, 1.5]], PAL.cinnamonDeep);
     draw.loft(HEAD_PROFILE, 26, 33, (x, y, z, v, u, depth) => {
-      if (z >= 27 && z <= 32) {
+      if (z >= 29 && z <= 31 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        if (ax === 0 && y >= 28) return null;
-        if (ax === 1 && y >= 26) return null;
-        if (ax === 0 && y === 27) return PAL.tongue;
-        if (ax === 1 && y === 25) return PAL.gum;
-        if (ax === 2 && y === 28) return PAL.gum;
+        const yTop = ax === 2 ? 28 : 26;
+        if (y > yTop) return null;
+        if (ax === 0 && y === 26) return PAL.tongue;
+        return PAL.creamBelly;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.creamBelly : c;
     });
-    for (let z = 27; z <= 32; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        draw.point(x, 24, z, PAL.creamBelly);
-        if (ax === 0) { draw.point(x, 25, z, PAL.creamBelly); draw.point(x, 26, z, PAL.tongue); draw.point(x, 27, z, PAL.tongue); }
-        else if (ax === 1) { draw.point(x, 25, z, PAL.gum); }
-        else { draw.point(x, 25, z, PAL.creamBelly); draw.point(x, 26, z, PAL.gum); draw.point(x, 27, z, PAL.gum); draw.point(x, 28, z, PAL.gum); }
+    for (let z = 29; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, 25, z, PAL.creamBelly);
+      for (const sx of [-2, 2]) {
+        for (let y = 26; y <= 28; y++) draw.point(sx, y, z, PAL.creamBelly);
+      }
+      for (const sx of [-1, 1]) draw.point(sx, 26, z, PAL.creamBelly);
+      draw.point(0, 26, z, PAL.tongue);
+    }
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 25, z, PAL.creamBelly);
+        draw.point(x, 26, z, PAL.creamBelly);
       }
     }
   });

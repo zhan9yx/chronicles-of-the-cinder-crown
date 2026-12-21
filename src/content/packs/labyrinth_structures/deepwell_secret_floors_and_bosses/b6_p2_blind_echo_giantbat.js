@@ -428,7 +428,12 @@ export function build(ctx = {}) {
 
   // 4. Blind Echo Bat Head, Luminous Sonar Nose-Leaf & Vampire Fangs (`head`, z = 21..37)
   addClear('head', 'neck', [0, 46, 21], [-10, 37, 18], [10, 59, 41], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 21, 37, mouth.upper);
+    const isOral = (c) => c === mouth.meta.throat || c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE;
+    loft(BODY_PROFILE, 21, 37, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeEchoBat(x, y, z, v, u) : c;
+    });
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_DUSK);
 
@@ -453,20 +458,26 @@ export function build(ctx = {}) {
     fillTaperedTube(point, 0, 46, 37, 0, 56, 38, 1.8, 0.55, (x, y, z, t) =>
       t > 0.5 ? SONAR_BRIGHT : t > 0.2 ? SONAR_CYAN : MEMBRANE_LIGHT(x, y, z),
     );
-    for (let z = 26; z <= 29; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 41; y <= 46; y++) point(x, y, z, mouth.meta.throat);
+    // Interior-only throat bulkhead at z = 26 enclosed above dusky fur throat (y = 40)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 41; y <= 45; y++) point(x, y, 26, mouth.meta.throat);
+      point(x, 40, 26, FUR_DUSK(x, 40, 26));
+    }
+    // Vaulted interior palate at z = 33 strictly enclosed beneath snout bridge (y = 48)
+    for (let x = -2; x <= 2; x++) {
+      const ax = Math.abs(x);
+      const yRoof = ax === 0 ? 47 : ax === 1 ? 45 : 44;
+      for (let y = 37; y < yRoof; y++) clear(x, y, 33);
+      if (ax === 0) {
+        point(0, yRoof, 33, ORAL_PALATE);
+        point(0, yRoof + 1, 33, FUR_DUSK(0, yRoof + 1, 33));
+      } else {
+        point(x, yRoof, 33, FUR_DUSK(x, yRoof, 33));
+        for (let y = yRoof + 1; y <= 47; y++) point(x, y, 33, FUR_DUSK(x, y, 33));
       }
     }
-    for (let z = 31; z <= 33; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = 44 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 37; y < yRoof; y++) clear(x, y, z);
-        point(x, yRoof, z, ORAL_PALATE);
-      }
-    }
-    for (let z = 32; z <= 37; z++) {
+    for (let z = 34; z <= 37; z++) {
+      point(0, 47, z, FUR_DUSK(0, 47, z));
       for (let x = -1; x <= 1; x++) {
         for (let y = 42; y <= 44; y++) clear(x, y, z);
       }
@@ -475,19 +486,31 @@ export function build(ctx = {}) {
 
   // 5. Articulated Shrieking Lower Jaw with Lower Fangs (`jaw`)
   addClear('jaw', 'head', [0, 43, 26], [-6, 37, 25], [6, 45, 37], ({ point, clear, rod, loft }) => {
-    loft(BODY_PROFILE, 26, 36, mouth.lower);
+    const isOral = (c) => c === mouth.meta.throat || c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE;
+    loft(BODY_PROFILE, 26, 36, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeEchoBat(x, y, z, v, u) : c;
+    });
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
       point(sx * 2, 43, 35, FANG_CREAM);
       point(sx * 2, 44, 35, FANG_CREAM);
     }
-    for (let z = 31; z <= 33; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yTop = 43 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 38; y <= 45; y++) clear(x, y, z);
-        for (let y = 38; y <= yTop; y++) point(x, y, z, ORAL_TONGUE);
+    // Interior-only cupped tongue trough at z = 33 strictly enclosed by dusky fur chin & side walls
+    for (let x = -2; x <= 2; x++) {
+      const ax = Math.abs(x);
+      const yTop = ax === 0 ? 40 : ax === 1 ? 41 : 43;
+      for (let y = yTop + 1; y <= 45; y++) clear(x, y, 33);
+      point(x, 39, 33, FUR_DUSK(x, 39, 33));
+      if (ax === 0) {
+        point(0, yTop, 33, ORAL_TONGUE);
+      } else {
+        for (let y = 40; y <= yTop; y++) point(x, y, 33, FUR_DUSK(x, y, 33));
       }
+    }
+    for (let z = 34; z <= 36; z++) {
+      point(0, 40, z, FUR_DUSK(0, 40, z));
     }
   });
 

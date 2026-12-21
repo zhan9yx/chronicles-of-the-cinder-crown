@@ -430,7 +430,7 @@ export function buildVisual(ctx = {}) {
   const plugT3 = loftSocketPlug(FROST_PROFILE, -46, 1, 0.42, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 43, tip: 50 },
     limits: FROST_PANGO_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -467,7 +467,14 @@ export function buildVisual(ctx = {}) {
   // --- CONICAL FROST-PLATED SKULL & CRYO ORAL SCULPT (head, jaw) ---
   sculptMatBone(model, 'head', 'spine_3', [0, 15.6, 36], [-9, 9, 32], [9, 26, 54], (draw) => {
     plugHead.draw(draw.loft, PAL.PERMA_ABYSS);
-    draw.loft(FROST_PROFILE, 36, 52, mouth.upper);
+    draw.loft(FROST_PROFILE, 36, 52, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeFrostArmor(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     // Angular glacial cranial crest & snout ice-horn
     draw.rod(
       [
@@ -510,40 +517,64 @@ export function buildVisual(ctx = {}) {
         draw.point(side * 5, 19, ez, 0x1e3a5f, 'eyelid_skin');
       }
     }
-    for (let z = 44; z <= 48; z++) {
+    // Interior-only sealed throat bulkhead at z = 39 wrapped in permafrost armor
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 12; y <= 16; y++) draw.point(x, y, 39, mouth.meta.throat);
+      draw.point(x, 11, 39, PAL.PERMA_ABYSS);
+    }
+    for (let y = 12; y <= 16; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 39, PAL.PERMA_ABYSS);
+    }
+    // Interior-only vaulted palate roof (z = 45..47) strictly at x = 0 beneath ice snout
+    for (let z = 45; z <= 47; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 15 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        const yRoof = ax <= 1 ? 16 : 14;
         for (let y = 9; y < yRoof; y++) draw.clear(x, y, z);
-        draw.point(x, yRoof, z, PAL.PALATE);
+        if (ax === 0) {
+          draw.point(0, yRoof, z, PAL.PALATE);
+          draw.point(0, yRoof + 1, z, PAL.ICE_PALE);
+        } else {
+          for (let y = yRoof; y <= 16; y++) draw.point(x, y, z, PAL.PERMA_ABYSS);
+        }
       }
     }
-    for (let z = 46; z <= 52; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 13; y <= 15; y++) draw.clear(x, y, z);
-      }
-    }
+    for (let z = 45; z <= 50; z++) draw.clear(0, 14, z);
   });
 
   sculptMatBone(model, 'jaw', 'head', hinge, [-6, 9, 38], [6, 18, 59], (draw) => {
-    draw.loft(FROST_PROFILE, 39, 52, mouth.lower);
-    // Projecting frost-marrow cryo tongue
+    draw.loft(FROST_PROFILE, 39, 52, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeFrostArmor(x, y, z, v, u, depth);
+      }
+      return col;
+    });
+    // Projecting frost-marrow cryo tongue (strictly forward of snout tip z >= 49)
     draw.rod(
       [
-        [0, 13.6, 46.0, 0.8],
-        [0, 13.3, 52.5, 0.65],
+        [0, 13.4, 49.0, 0.75],
+        [0, 13.2, 53.0, 0.65],
         [0, 12.6, 57.0, 0.45],
       ],
       PAL.TONGUE
     );
-    for (let z = 44; z <= 48; z++) {
+    // Interior-only recessed tongue trough (z = 45..47) enclosed inside permafrost chin
+    for (let z = 45; z <= 47; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yTop = 14 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 10; y <= 18; y++) draw.clear(x, y, z);
-        for (let y = 9; y <= yTop; y++) draw.point(x, y, z, PAL.TONGUE);
+        const yTop = ax <= 1 ? 11 : 13;
+        for (let y = yTop + 1; y <= 18; y++) draw.clear(x, y, z);
+        draw.point(x, 10, z, PAL.PERMA_ABYSS);
+        if (ax === 0) {
+          draw.point(0, yTop, z, PAL.TONGUE);
+        } else {
+          for (let y = 11; y <= yTop; y++) draw.point(x, y, z, PAL.PERMA_ABYSS);
+        }
       }
     }
+    draw.point(0, 11, 48, PAL.PERMA_ABYSS);
   });
 
   // --- FOUR FROST-BURROWING LIMBS (FL, FR, BL, BR) ---

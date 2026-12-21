@@ -415,19 +415,28 @@ export function build(ctx = {}) {
       point(sx * 6, 10, 22, GILL_DARK(sx * 6, 10, 22));
       point(sx * 6, 9, 21, GILL_DARK(sx * 6, 9, 21));
     }
-    // Vaulted interior palate roof for deep ambush mouth
+    // Interior-only vaulted palate roof for deep ambush mouth (exterior scale walls at |x| >= 1)
     for (let z = 30; z <= 31; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        const roofY = x === 0 ? 13 : Math.abs(x) === 1 ? 12 : 10;
-        for (let y = 3; y < roofY; y += 1) clear(x, y, z);
-        point(x, roofY, z, x === 0 ? mouth.meta.palate : mouth.meta.gum);
+      for (let y = 3; y < 13; y += 1) clear(0, y, z);
+      point(0, 13, z, mouth.meta.palate);
+      point(0, 14, z, BACK_OLIVE(0, 14, z));
+      for (const s of [-1, 1]) {
+        for (let y = 3; y < 12; y += 1) clear(s, y, z);
+        for (let y = 12; y <= 13; y += 1) point(s, y, z, shadeBlackBassScale(s, y, z, 0.2, s * 0.3));
+        for (let y = 3; y < 10; y += 1) clear(s * 2, y, z);
+        for (let y = 10; y <= 13; y += 1) point(s * 2, y, z, shadeBlackBassScale(s * 2, y, z, 0.0, s * 0.5));
       }
     }
   });
 
   // 3. Jaw: Deeply Cleft Wide Lower Mandible with Slightly Jutting Chin Tip
   partMat(builder.bone, 'jaw', 'head', [0, 9.5, 23], [-5, 5, 22], [5, 12, 36], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 23, 34, mouth.lower);
+    loft(BODY_PROFILE, 23, 34, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.tongue || c === mouth.meta.gum) return shadeBlackBassScale(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition({ point }, false);
     // Signature slightly projecting lower bass lip at z = 35
     for (let dx = -2; dx <= 2; dx += 1) {
@@ -437,10 +446,14 @@ export function build(ctx = {}) {
       }
     }
     for (let z = 30; z <= 31; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        const topY = x === 0 ? 10 : Math.abs(x) === 1 ? 9 : 7;
-        for (let y = topY + 1; y <= 12; y += 1) clear(x, y, z);
-        point(x, topY, z, x === 0 ? mouth.meta.tongue : Math.abs(x) === 1 ? mouth.meta.gum : BELLY_SILVER(x, topY, z));
+      for (let y = 11; y <= 12; y += 1) clear(0, y, z);
+      point(0, 9, z, BELLY_SILVER(0, 9, z));
+      point(0, 10, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 10; y <= 12; y += 1) clear(s, y, z);
+        point(s, 9, z, BELLY_SILVER(s, 9, z));
+        for (let y = 8; y <= 12; y += 1) clear(s * 2, y, z);
+        point(s * 2, 7, z, BELLY_SILVER(s * 2, 7, z));
       }
     }
   });

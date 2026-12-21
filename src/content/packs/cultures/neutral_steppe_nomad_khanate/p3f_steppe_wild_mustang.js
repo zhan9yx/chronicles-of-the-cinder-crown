@@ -393,27 +393,57 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
             stampSem(s * 3, 75, 34, 0x7a5233, 'eyelid_skin');
           }
         }
-        // Throat bulkhead (z = 36..39) + vaulted equine palate roof (z = 41..43) + open airway
-        for (let x = -2; x <= 2; x++) {
-          for (let y = 66; y <= 71; y++) {
-            for (let z = 36; z <= 39; z++) stampSem(x, y, z, mouth.meta.throat, 1);
+        // Sealed interior throat bulkhead (z = 36..37) wrapped in bay coat + interior-only vaulted palate roof (z = 42..43)
+        for (let z = 36; z <= 37; z++) {
+          for (let y = 66; y <= 70; y++) {
+            for (let x = -2; x <= 2; x++) stampSem(x, y, z, mouth.meta.throat, 1);
+            stampSem(-3, y, z, PAL.bayDeep, 1);
+            stampSem(3, y, z, PAL.bayDeep, 1);
           }
-          const yRoof = 67 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-          for (let z = 41; z <= 43; z++) {
-            for (let y = 61; y < yRoof; y++) clearSem(x, y, z);
-            stampSem(x, yRoof, z, PAL.palate, 1);
+          for (let x = -2; x <= 2; x++) {
+            stampSem(x, 65, z, PAL.bayDeep, 1);
+            stampSem(x, 71, z, PAL.bayMain, 1);
           }
         }
-        for (let z = 42; z <= 47; z++) {
-          for (let x = -1; x <= 1; x++) clearSem(x, 66, z);
+        for (let z = 42; z <= 43; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yRoof = ax === 0 ? 69 : ax === 1 ? 67 : 66;
+            for (let y = 61; y < yRoof; y++) clearSem(x, y, z);
+            if (ax === 0) {
+              stampSem(x, yRoof, z, PAL.palate, 1);
+              stampSem(x, yRoof + 1, z, PAL.blazeWhite, 1);
+            } else {
+              for (let y = yRoof; y <= 69; y++) stampSem(x, y, z, PAL.bayMain, 1);
+            }
+          }
+        }
+        clearSem(0, 66, 41);
+        for (let z = 44; z <= 47; z++) {
+          clearSem(0, 66, z);
+          stampSem(0, 69, z, z >= 45 ? PAL.muzzleDark : PAL.bayMain, 1);
         }
       } else if (boneName === 'jaw') {
-        // Cupped equine lower tongue trough (z = 41..43)
-        for (let x = -2; x <= 2; x++) {
-          const yTop = 66 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-          for (let z = 41; z <= 43; z++) {
-            for (let y = 63; y <= 70; y++) clearSem(x, y, z);
-            for (let y = 62; y <= yTop; y++) stampSem(x, y, z, PAL.tongue, 1);
+        // Closed exterior bay chin/lip walls with interior-only cupped tongue trough (z = 42..43)
+        for (let z = 42; z <= 43; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yTop = ax === 2 ? 66 : 64;
+            for (let y = yTop + 1; y <= 70; y++) clearSem(x, y, z);
+            stampSem(x, 63, z, PAL.bayDeep, 1);
+            if (ax === 2) {
+              for (let y = 64; y <= 66; y++) stampSem(x, y, z, PAL.bayDeep, 1);
+            } else if (ax === 1) {
+              stampSem(x, 64, z, PAL.bayDeep, 1);
+            } else {
+              stampSem(x, 64, z, PAL.tongue, 1);
+            }
+          }
+        }
+        for (let z = 44; z <= 46; z++) {
+          for (let x = -1; x <= 1; x++) {
+            stampSem(x, 63, z, PAL.muzzleDark, 1);
+            stampSem(x, 64, z, PAL.muzzleDark, 1);
           }
         }
       }
@@ -449,9 +479,14 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD: Lean bay equine head with snowy-white forehead star, nasal blaze, eyes & upper jaw
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   part('head', 'neck_0', [0, 74, 33], [-6, 61, 28], [6, 83, 49], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.bayDeep);
-    draw.loft(HEAD_PROFILE, 29, 47, mouth.upper);
+    draw.loft(HEAD_PROFILE, 29, 47, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? bayHeadShade(x, y, z, v) : c;
+    });
     mouth.dentition(draw, true);
 
     for (const s of [-1, 1]) {
@@ -469,7 +504,11 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW: Articulated equine lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 68.5, 36], [-4, 61, 34], [4, 70, 47], (draw) => {
-    draw.loft(HEAD_PROFILE, 35, 46, mouth.lower);
+    draw.loft(HEAD_PROFILE, 35, 46, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? (z >= 45 ? PAL.muzzleDark : PAL.bayDeep) : c;
+    });
   });
 
   // 5. ALERT POINTED BAY EARS WITH BLACK RIMS (`ear_L`, `ear_R`)

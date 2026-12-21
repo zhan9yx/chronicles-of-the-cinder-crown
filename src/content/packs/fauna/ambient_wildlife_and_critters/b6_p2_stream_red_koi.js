@@ -299,11 +299,19 @@ export function buildVisual(ctx = {}) {
 
   // 2. HEAD (operculum, amber-gold eyes, Kohaku crown blaze, upturned barbels, upper snout)
   part('head', 'spine_0', [0, 13, 16], [-8, 5, 10], [8, 21, 35], (draw) => {
-    const roofAt = (x) => 12 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+    const roofAt = (x) => (x === 0 ? 14 : Math.abs(x) === 1 ? 12 : 11);
     const inRoofCut = (x, y, z) => z >= 26 && z <= 28 && Math.abs(x) <= 2 && y < roofAt(x);
     plugHead.draw(draw.loft, PALETTE.creamWhite);
     draw.rod([[0, 13, 16, 4.6], [0, 13, 11, 4.2]], PALETTE.creamWhite);
-    draw.loft(koiProfile, 16, 32, (x, y, z, v, u, d) => (inRoofCut(x, y, z) ? null : mouth.upper(x, y, z, v, u, d)));
+    draw.loft(koiProfile, 16, 32, (x, y, z, v, u, d) => {
+      if (inRoofCut(x, y, z)) return null;
+      const c = mouth.upper(x, y, z, v, u, d);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PALETTE.palate || c === PALETTE.gum) {
+        return shadeKoiBody(x, y, z, v, u);
+      }
+      return c;
+    });
 
     // Amber-gold koi eyes (`eye_cornea`) with orbital scale lids (`eyelid_skin`)
     for (const s of [-1, 1]) {
@@ -327,34 +335,54 @@ export function buildVisual(ctx = {}) {
       );
       draw.point(s * 6, 12, 34, PALETTE.barbelTip);
     }
-    // Sealed throat bulkhead + vaulted palate inside koi oral cavity
-    for (let z = 21; z <= 24; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 9; y <= 13; y++) draw.point(x, y, z, mouth.meta.throat);
-      }
+    // Interior-only sealed throat bulkhead (z = 22) + enclosed vaulted palate inside koi oral cavity
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 9; y <= 13; y++) draw.point(x, y, 22, mouth.meta.throat);
+      draw.point(x, 8, 22, PALETTE.bellySilver);
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 9; y <= 13; y++) draw.point(s * 3, y, 22, shadeKoiBody(s * 3, y, 22, 0, s));
     }
     for (let z = 26; z <= 28; z++) {
-      for (let x = -2; x <= 2; x++) {
-        draw.point(x, roofAt(x), z, PALETTE.palate);
+      draw.point(0, 14, z, PALETTE.palate);
+      draw.point(0, 15, z, shadeKoiBody(0, 15, z, 0.8, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 12; y <= 14; y++) draw.point(s, y, z, shadeKoiBody(s, y, z, 0.3, s * 0.3));
+        for (let y = 11; y <= 13; y++) draw.point(s * 2, y, z, shadeKoiBody(s * 2, y, z, 0.0, s * 0.6));
       }
     }
+    draw.point(0, 14, 29, shadeKoiBody(0, 14, 29, 0.8, 0));
   });
 
   // 3. JAW (articulated lower koi lip/jaw via oralSculpt)
   part('jaw', 'head', hinge, [-4, 6, 22], [4, 14, 33], (draw) => {
-    const troughAt = (x) => 10 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+    const troughAt = (x) => (Math.abs(x) === 2 ? 11 : 9);
     const inTroughCut = (x, y, z) => z >= 26 && z <= 28 && Math.abs(x) <= 2 && y > troughAt(x);
     for (let z = 22; z <= 24; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 10; y <= 12; y++) draw.point(x, y, z, mouth.meta.gum);
+        for (let y = 10; y <= 12; y++) draw.point(x, y, z, PALETTE.creamWhite);
       }
     }
-    draw.loft(koiProfile, 23, 31, (x, y, z, v, u, d) => (inTroughCut(x, y, z) ? null : mouth.lower(x, y, z, v, u, d)));
+    draw.loft(koiProfile, 23, 31, (x, y, z, v, u, d) => {
+      if (inTroughCut(x, y, z)) return null;
+      const c = mouth.lower(x, y, z, v, u, d);
+      if (c == null) return null;
+      if (c === PALETTE.tongue || c === PALETTE.gum) {
+        return shadeKoiBody(x, y, z, v, u);
+      }
+      return c;
+    });
     for (let z = 26; z <= 28; z++) {
-      for (let x = -2; x <= 2; x++) {
-        draw.point(x, troughAt(x), z, PALETTE.tongue);
+      draw.point(0, 8, z, PALETTE.bellySilver);
+      draw.point(0, 9, z, PALETTE.tongue);
+      for (const s of [-1, 1]) {
+        draw.point(s, 8, z, PALETTE.bellySilver);
+        draw.point(s, 9, z, PALETTE.creamWhite);
+        for (let y = 9; y <= 11; y++) draw.point(s * 2, y, z, PALETTE.creamWhite);
       }
     }
+    draw.point(0, 9, 29, PALETTE.bellySilver);
+    draw.point(0, 9, 30, PALETTE.creamWhite);
   });
 
   // 4-5. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) — broad silky fan fins

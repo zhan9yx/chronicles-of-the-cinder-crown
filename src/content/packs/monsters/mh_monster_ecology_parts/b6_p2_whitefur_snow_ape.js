@@ -317,22 +317,24 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
 
   // Roaring fanged glacier-ape jaws articulated via oralSculpt
   const hinge = [0, 38, 20];
+  const apeFaceSkin = (x, y, z, ny) => {
+    if (z >= 21 && Math.abs(x) < 5.6 && y < 44.5) {
+      return evalColor(z >= 26 ? PAL.faceDark : PAL.faceSlate, x, y, z);
+    }
+    if (ny > 0.35) return evalColor(PAL.furSnow, x, y, z);
+    return shadeApeFur(x, y, z, ny);
+  };
   const mouth = oralSculpt(head, {
     hinge,
     lip: (z) => 38.6 - 0.1 * Math.max(0, z - 20),
     tip: 28,
     baleen: false,
-    skin: (x, y, z, ny) => {
-      if (z >= 21 && Math.abs(x) < 5.6 && y < 44.5) {
-        return evalColor(z >= 26 ? PAL.faceDark : PAL.faceSlate, x, y, z);
-      }
-      if (ny > 0.35) return evalColor(PAL.furSnow, x, y, z);
-      return shadeApeFur(x, y, z, ny);
-    },
+    skin: apeFaceSkin,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
   });
+  const isOral = (c) => c === mouth.meta.throat || c === PAL.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
 
   const plugTorsoPelvis = loftSocketPlug(body, -5, -1, 0.36, 3);
   const plugNeckTorso = loftSocketPlug(body, 13, -1, 0.28, 2);
@@ -387,24 +389,37 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.furSnow, 0, 41, 15));
     draw.loft(head, 14, 29, (x, y, z, ny, nx, depth) => {
       if (Math.abs(x) >= 3 && (z - 23) ** 2 + (y - 43) ** 2 <= 2.2) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      return isOral(c) ? apeFaceSkin(x, y, z, ny) : c;
     });
 
-    // Seal cranial throat wall behind oral cavity and sculpt vaulted palate roof
-    for (let z = hinge[2] - 3; z <= 22; z++) {
+    // Seal cranial neck transition behind jaw hinge in snow-white fur
+    for (let z = hinge[2] - 3; z < hinge[2]; z++) {
       for (let x = -4; x <= 4; x++) {
-        for (let y = hinge[1] - 4; y <= hinge[1] + 5; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? mouth.meta.throat : evalColor(PAL.furIceGrey, x, y, z));
+        for (let y = hinge[1] - 3; y <= hinge[1] + 4; y++) {
+          draw.point(x, y, z, evalColor(PAL.furIceGrey, x, y, z));
         }
       }
     }
-    for (let z = 23; z <= 27; z++) {
+    // Interior-only throat bulkhead at z = 20 strictly enclosed above snow-white throat fur (y = 35)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 36; y <= 40; y++) draw.point(x, y, 20, mouth.meta.throat);
+      draw.point(x, 35, 20, evalColor(PAL.furSnow, x, 35, 20));
+    }
+    // Vaulted interior palate roof (z = 24..25) enclosed under slate face muzzle
+    for (let z = 24; z <= 25; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = 39 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const roofY = ax === 0 ? 41 : ax === 1 ? 39 : 38;
         for (let y = 35; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palate);
-        draw.point(x, roofY + 1, z, PAL.palate);
+        if (ax === 0) {
+          draw.point(0, roofY, z, PAL.palate);
+          draw.point(0, roofY + 1, z, evalColor(PAL.faceSlate, 0, roofY + 1, z));
+        } else {
+          draw.point(x, roofY, z, evalColor(PAL.faceSlate, x, roofY, z));
+          for (let y = roofY + 1; y <= 41; y++) draw.point(x, y, z, evalColor(PAL.faceSlate, x, y, z));
+        }
       }
     }
 
@@ -446,18 +461,27 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
 
   // 6. Jaw (articulated heavy roaring lower jaw with lower tusks & frost beard)
   sculptMatBone(kernel, 'jaw', 'head', hinge, [-6, 33, 19], [6, 40, 30], (draw) => {
-    draw.loft(head, 20, 28, mouth.lower);
+    draw.loft(head, 20, 28, (x, y, z, ny, nx, depth) => {
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      return isOral(c) ? apeFaceSkin(x, y, z, ny) : c;
+    });
     // Lower canine tusks & shaggy snow-white chin beard
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 2.3, 37.2, 26.8], [s * 2.5, 39.2, 27.8], 0.8, 0.45, PAL.fangIvory, 6);
     }
     fillEllipsoid(draw, 0, 35.0, 23.6, 3.8, 2.2, 3.4, PAL.furSnow);
-    for (let z = 23; z <= 27; z++) {
+    for (let z = 24; z <= 25; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const floorY = 38 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const floorY = ax === 0 ? 36 : ax === 1 ? 37 : 39;
         for (let y = floorY + 1; y <= 40; y++) draw.clear(x, y, z);
-        draw.point(x, floorY, z, PAL.tongue);
+        draw.point(x, 35, z, evalColor(PAL.furSnow, x, 35, z));
+        if (ax === 0) {
+          draw.point(0, floorY, z, PAL.tongue);
+        } else {
+          for (let y = 36; y <= floorY; y++) draw.point(x, y, z, evalColor(ax === 2 ? PAL.faceDark : PAL.furSnow, x, y, z));
+        }
       }
     }
   });

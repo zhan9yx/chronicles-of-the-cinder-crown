@@ -462,36 +462,51 @@ export function buildVisual(ctx = {}) {
             stampSem(ox, 65, 10 + oz, 0x6e5226, 'eyelid_skin');
           }
         }
-        // Throat bulkhead (z = 4..5) + vaulted vocal palate roof (z = 7..8) + open airway
+        // Interior-only throat bulkhead (z = 4) enclosed in dark bronze neck-base rim
         for (let x = -2; x <= 2; x++) {
-          for (let y = 61; y <= 65; y++) {
-            for (let z = 4; z <= 5; z++) stampSem(x, y, z, mouth.meta.throat, 1);
-          }
-          const yRoof = 63 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+          for (let y = 61; y <= 65; y++) stampSem(x, y, 4, mouth.meta.throat, 1);
+          stampSem(x, 60, 4, pal.darkBronze(x, 60, 4), 1);
+        }
+        for (const s of [-1, 1]) {
+          for (let y = 60; y <= 65; y++) stampSem(s * 3, y, 4, pal.darkBronze(s * 3, y, 4), 1);
+        }
+        // Vaulted interior vocal palate roof (z = 7..8) enclosed inside bronze helmet
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax === 0 ? 66 : ax === 1 ? 64 : 63;
           for (let z = 7; z <= 8; z++) {
             for (let y = 60; y < yRoof; y++) clearSem(x, y, z);
-            stampSem(x, yRoof, z, pal.oralPalateHex, 1);
+            if (ax === 0) {
+              stampSem(0, yRoof, z, pal.oralPalateHex, 1);
+              stampSem(0, yRoof + 1, z, pal.darkBronze(0, yRoof + 1, z), 1);
+            } else {
+              for (let y = yRoof; y <= 66; y++) stampSem(x, y, z, pal.darkBronze(x, y, z), 1);
+            }
           }
         }
-        for (let z = 8; z <= 11; z++) {
+        for (let z = 9; z <= 11; z++) {
           for (let x = -1; x <= 1; x++) {
             for (let y = 61; y <= 63; y++) clearSem(x, y, z);
           }
         }
       } else if (boneName === 'jaw') {
-        // Cupped brass vocal chamber lower tongue trough (z = 7..8) + open airway at z = 9..10
+        // Interior-only cupped brass vocal chamber tongue trough (z = 7..8) strictly enclosed by brass grille
         for (let x = -2; x <= 2; x++) {
-          const yTop = 63 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+          const ax = Math.abs(x);
+          const yTop = ax === 0 ? 61 : ax === 1 ? 62 : 64;
           for (let z = 7; z <= 8; z++) {
-            for (let y = 60; y <= 66; y++) clearSem(x, y, z);
-            for (let y = 59; y <= yTop; y++) stampSem(x, y, z, pal.oralTongueHex, 1);
+            for (let y = yTop + 1; y <= 66; y++) clearSem(x, y, z);
+            stampSem(x, 60, z, pal.darkBronze(x, 60, z), 1);
+            if (ax === 0) {
+              stampSem(0, yTop, z, pal.oralTongueHex, 1);
+            } else {
+              for (let y = 61; y <= yTop; y++) stampSem(x, y, z, pal.castBrass(x, y, z), 1);
+            }
           }
         }
-        for (let z = 9; z <= 10; z++) {
-          for (let x = -1; x <= 1; x++) {
-            clearSem(x, 63, z);
-            clearSem(x, 64, z);
-          }
+        for (let x = -1; x <= 1; x++) {
+          clearSem(x, 63, 10);
+          clearSem(x, 64, 10);
         }
       }
     });

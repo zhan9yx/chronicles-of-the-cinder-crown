@@ -375,7 +375,7 @@ function buildCrystalwingRockGeckoRig(assetId, options = {}) {
     'quadruped',
     { ...options, lodLevel },
     {
-      oral: { ...mouth.meta, back: 23, tip: 33 },
+      oral: { ...mouth.meta, back: 24, tip: 31 },
       limits: GECKO_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -476,27 +476,24 @@ function buildCrystalwingRockGeckoRig(assetId, options = {}) {
   // 5. Expressive wide-eyed gecko head (`head`, z = 18..34)
   const headPlug = loftSocketPlug(body, 19, -1, 0.3, 2);
   sculptHeadWithMat(kernel, 'neck_0', [0, 16, 19], [-12, 10, 15], [12, 26, 36], (draw) => {
-    draw.loft(body, 18, 34, (x, y, z, v, u, depth) => {
-      if (z >= 25 && z <= 31 && Math.abs(x) <= 2) {
-        const ax = Math.abs(x);
-        const yRoof = 16 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        if (y < yRoof) return null;
-        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
-      }
-      return mouth.upper(x, y, z, v, u, depth);
+    draw.loft(body, 18, 34, (x, y, z, v) => {
+      if (z >= 25 && y < 16) return null;
+      return shadeGeckoHead(x, y, z, v);
     });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeGeckoHead(x, y, z, ny));
-    for (let z = 25; z <= 31; z++) {
+    // Strictly enclosed interior throat bulkhead (z = 22..24) + interior-only vaulted palate (z = 26..28)
+    for (let z = 22; z <= 24; z++) {
       for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = 16 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        for (let y = 10; y < yRoof; y++) draw.clear(x, y, z);
-        draw.point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
+        for (let y = 13; y <= 17; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 12, z, evalColor(PAL.bellyCream, x, 12, z));
       }
     }
-    for (let z = 20; z <= 23; z++) {
-      for (let y = 12; y <= 18; y++) {
-        for (let x = -3; x <= 3; x++) draw.point(x, y, z, mouth.meta.throat);
+    for (let z = 26; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 18 : 16;
+        for (let y = 10; y < yRoof; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, ax === 0 ? mouth.meta.palate : shadeGeckoHead(x, yRoof, z, 0));
       }
     }
 
@@ -544,24 +541,19 @@ function buildCrystalwingRockGeckoRig(assetId, options = {}) {
     }
   });
 
-  // 6. Articulated lower gecko jaw (`jaw` via oralSculpt, reinforced cream chin for solid LOD1)
+  // 6. Articulated lower gecko jaw (`jaw` with interior-only tongue, reinforced cream chin for solid LOD1)
   part('jaw', 'head', [0, 15, 22], [-7, 10, 19], [7, 18, 35], (draw) => {
-    draw.loft(body, 22, 33, (x, y, z, v, u, depth) => {
-      if (z >= 25 && z <= 31 && Math.abs(x) <= 2) {
-        const ax = Math.abs(x);
-        const troughY = 14 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
-      }
-      return mouth.lower(x, y, z, v, u, depth);
+    draw.loft(body, 22, 33, (x, y, z, v) => {
+      if (y >= 16) return null;
+      if (z >= 26 && z <= 28 && Math.abs(x) <= 1 && y > 13) return null;
+      return shadeGeckoHead(x, y, z, v);
     });
-    fillCapsule(draw, [0, 11.4, 23.5], [0, 11.6, 32.0], 1.6, 1.0, PAL.bellyCream, 8);
-    for (let z = 25; z <= 31; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 14 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
-      }
+    fillCapsule(draw, [0, 11.4, 23.5], [0, 11.6, 32.0], 1.4, 1.0, PAL.bellyCream, 8);
+    for (let z = 26; z <= 28; z++) {
+      draw.point(0, 12, z, evalColor(PAL.bellyCream, 0, 12, z));
+      draw.point(0, 13, z, mouth.meta.tongue);
+      for (const sx of [-1, 1]) draw.point(sx, 13, z, evalColor(PAL.bellyCream, sx, 13, z));
+      for (const sx of [-2, 2]) draw.point(sx, 15, z, evalColor(PAL.bellyCream, sx, 15, z));
     }
   });
 

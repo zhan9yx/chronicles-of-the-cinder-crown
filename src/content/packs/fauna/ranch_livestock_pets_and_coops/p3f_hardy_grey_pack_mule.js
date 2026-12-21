@@ -394,7 +394,14 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
       };
       const draw = { point, rod, loft };
       plugHead.draw(loft, PAL.coatMain);
-      loft(BODY_PROFILE, 32, 50, mouth.upper);
+      loft(BODY_PROFILE, 32, 50, (x, y, z, v, u, depth) => {
+        const col = mouth.upper(x, y, z, v, u, depth);
+        if (col == null) return null;
+        if (col === mouth.meta.throat || col === PAL.palate || col === PAL.gum) {
+          return muleCoatShade(x, y, z, v);
+        }
+        return col;
+      });
       mouth.dentition(draw, true);
       rod([[0, 69.0, 34.0, 1.8], [0, 68.5, 37.0, 1.4]], PAL.maneDark);
 
@@ -423,18 +430,25 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
         }
       }
       rod([[-4.5, 60.0, 45.0, 0.9], [4.5, 60.0, 45.0, 0.9]], PAL.leatherDark);
-      // Sealed throat bulkhead + vaulted palate cavity
-      for (let z = 38; z <= 41; z += 1) {
-        for (let x = -2; x <= 2; x += 1) {
-          for (let y = 55; y <= 59; y += 1) g.set(x - a, y - b, z - c, mouth.meta.throat);
+      // Interior-only sealed throat bulkhead (z = 39..40) wrapped in coat fur + vaulted palate cavity
+      for (let z = 39; z <= 40; z += 1) {
+        for (let x = -2; x <= 2; x += 1) g.set(x - a, 54 - b, z - c, PAL.coatShade);
+        for (let y = 55; y <= 59; y += 1) {
+          for (const sx of [-3, 3]) g.set(sx - a, y - b, z - c, PAL.coatMain);
+          for (let x = -2; x <= 2; x += 1) g.set(x - a, y - b, z - c, mouth.meta.throat);
         }
       }
       for (let z = 43; z <= 45; z += 1) {
         for (let x = -2; x <= 2; x += 1) {
           const ax = Math.abs(x);
-          const roofY = 58 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          const roofY = ax <= 1 ? 60 : 58;
           for (let y = b; y < roofY; y += 1) g.clear(x - a, y - b, z - c);
-          g.set(x - a, roofY - b, z - c, PAL.palate);
+          if (ax === 2) {
+            for (let y = 58; y <= 60; y += 1) g.set(x - a, y - b, z - c, PAL.muzzleLight);
+          } else {
+            g.set(x - a, 60 - b, z - c, ax === 0 ? PAL.palate : PAL.muzzleLight);
+            g.set(x - a, 61 - b, z - c, PAL.muzzleLight);
+          }
         }
       }
     });
@@ -442,28 +456,39 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
 
   // 6. JAW (articulated lower equine jaw carved by oralSculpt)
   part('jaw', 'head', [0, 57, 39], [-6, 52, 39], [6, 60, 50], (draw) => {
-    const troughAt = (x) => {
-      const ax = Math.abs(x);
-      return 56 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-    };
+    const troughAt = (x) => (Math.abs(x) === 2 ? 58 : 56);
     const safePt = (x, y, z, col, mat) => {
       if (z >= 43 && z <= 45 && Math.abs(x) <= 2 && y > troughAt(x)) return;
       draw.point(x, y, z, col, mat);
     };
-    for (let z = 39; z <= 41; z += 1) {
-      for (let x = -1; x <= 1; x += 1) {
-        for (let y = 56; y <= 58; y += 1) draw.point(x, y, z, mouth.meta.throat);
+    for (let z = 39; z <= 42; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 55; y <= 58; y += 1) draw.point(x, y, z, PAL.coatShade);
       }
     }
     draw.loft(BODY_PROFILE, 39, 49, (x, y, z, v, u, depth) => {
       if (z >= 43 && z <= 45 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
+        return muleCoatShade(x, y, z, v);
+      }
+      return col;
     });
     mouth.dentition({ ...draw, point: safePt }, false);
     for (let z = 43; z <= 45; z += 1) {
       for (let x = -2; x <= 2; x += 1) {
-        draw.point(x, troughAt(x), z, PAL.tongue);
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 55; y <= 58; y += 1) draw.point(x, y, z, PAL.muzzleLight);
+        } else {
+          draw.point(x, 55, z, PAL.coatShade);
+          draw.point(x, 56, z, ax === 0 ? PAL.tongue : PAL.muzzleLight);
+        }
       }
+    }
+    for (let z = 46; z <= 48; z += 1) {
+      for (let x = -1; x <= 1; x += 1) draw.point(x, 56, z, PAL.muzzleLight);
     }
   });
 

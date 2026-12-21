@@ -353,19 +353,31 @@ export function build(ctx = {}) {
   addEye('head', 'neck', [0, 38, 21], [-9, 31, 16], [9, 47, 35], ({ point, loft }, setMat) => {
     loft(BODY_PROFILE, 21, 33, (x, y, z, v, u, depth) => {
       if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
-        if (Math.abs(x) <= 1 && y < 37) return null;
-        if (Math.abs(x) <= 1 && y === 37) return ORAL_PALATE;
+        const yRoof = Math.abs(x) <= 1 ? 37 : 35;
+        if (y < yRoof) return null;
       }
-      return mouth.upper(x, y, z, v, u, depth);
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === ORAL_PALATE || col === ORAL_GUM) {
+        return shadeHareCoat(x, y, z, v, u, depth);
+      }
+      return col;
     });
-    for (let z = 25; z <= 27; z++) {
+    for (let z = 26; z <= 27; z++) {
+      for (let x = -3; x <= 3; x++) point(x, 31, z, FUR_CREAM(x, 31, z));
       for (let y = 32; y <= 36; y++) {
+        for (const sx of [-3, 3]) point(sx, y, z, FUR_OCHRE(sx, y, z));
         for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
       }
     }
     for (let z = 29; z <= 30; z++) {
-      for (const sx of [-2, 2]) point(sx, 35, z, ORAL_GUM);
-      for (let x = -1; x <= 1; x++) point(x, 37, z, ORAL_PALATE);
+      for (const sx of [-2, 2]) {
+        for (let y = 35; y <= 37; y++) point(sx, y, z, FUR_OCHRE(sx, y, z));
+      }
+      for (let x = -1; x <= 1; x++) {
+        point(x, 37, z, x === 0 ? ORAL_PALATE : FUR_OCHRE(x, 37, z));
+        point(x, 38, z, FUR_OCHRE(x, 38, z));
+      }
     }
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_OCHRE);
@@ -400,14 +412,30 @@ export function build(ctx = {}) {
   add('jaw', 'head', [0, 34, 26], [-6, 31, 25], [6, 36, 33], ({ point, rod, loft }) => {
     loft(BODY_PROFILE, 26, 32, (x, y, z, v, u, depth) => {
       if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
-        if (Math.abs(x) >= 2 && y > 32) return null;
-        if (Math.abs(x) <= 1 && y > 34) return null;
+        const yTop = Math.abs(x) === 2 ? 34 : 32;
+        if (y > yTop) return null;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === ORAL_TONGUE || col === ORAL_GUM) {
+        return FUR_CREAM(x, y, z);
+      }
+      return col;
     });
     for (let z = 29; z <= 30; z++) {
-      for (const sx of [-2, 2]) point(sx, 32, z, ORAL_GUM);
-      for (let x = -1; x <= 1; x++) point(x, 34, z, ORAL_TONGUE);
+      for (const sx of [-2, 2]) {
+        for (let y = 31; y <= 34; y++) point(sx, y, z, FUR_CREAM(sx, y, z));
+      }
+      for (let x = -1; x <= 1; x++) {
+        point(x, 31, z, FUR_CREAM(x, 31, z));
+        point(x, 32, z, x === 0 ? ORAL_TONGUE : FUR_CREAM(x, 32, z));
+      }
+    }
+    for (let z = 31; z <= 32; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 32, z, FUR_CREAM(x, 32, z));
+        point(x, 33, z, FUR_CREAM(x, 33, z));
+      }
     }
     mouth.dentition({ point }, false);
     point(-1, 34, 31, INCISOR_WHITE);

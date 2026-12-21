@@ -102,30 +102,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.036, 0, 0.012]),
-      max: Object.freeze([-0.024, 0.03, 0.036]),
+      min: Object.freeze([-0.024, 0.006, 0.018]),
+      max: Object.freeze([-0.018, 0.018, 0.03]),
     }),
-    center: Object.freeze([-0.03, 0.012, 0.024]),
+    center: Object.freeze([-0.021, 0.012, 0.024]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.006,
     pupilShape: 'Round',
-    irisHex: 0x261a14,
-    eyelidHex: 0x9b4b24,
+    irisHex: '#141214',
+    eyelidHex: '#b04822',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.024, 0, 0.012]),
-      max: Object.freeze([0.036, 0.03, 0.036]),
+      min: Object.freeze([0.024, 0.006, 0.018]),
+      max: Object.freeze([0.03, 0.018, 0.03]),
     }),
-    center: Object.freeze([0.03, 0.012, 0.024]),
+    center: Object.freeze([0.027, 0.012, 0.024]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.006,
     pupilShape: 'Round',
-    irisHex: 0x261a14,
-    eyelidHex: 0x9b4b24,
+    irisHex: '#141214',
+    eyelidHex: '#b04822',
     nocturnal: false,
   }),
 ]);
@@ -370,42 +370,66 @@ function buildPineRedSquirrelRig(id = ASSET_ID, ctx = {}) {
     draw.loft(body, 9, 17, squirrelFurShade);
   });
 
-  // 3. HEAD (oralSculpt nibbling muzzle + glossy black round eyes with pale cream eye-rings)
-  part('head', 'neck_0', [0, 23, 15], [-8, 18, 9], [8, 31, 27], (draw) => {
+  // 3. HEAD (oralSculpt nibbling muzzle + recessed glossy black round eyes with flush russet orbital rim)
+  part('head', 'neck_0', [0, 23, 15], [-8, 17, 9], [8, 31, 27], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.russetDeep);
     draw.loft(head, 12, 25, (x, y, z, ny, nx, depth) => {
       if (z >= 19 && z <= 21 && Math.abs(x) <= 2) {
-        if (Math.abs(x) <= 1 && y < 22) return null;
-        if (Math.abs(x) <= 1 && y === 22) return PAL.palate;
+        const yRoof = Math.abs(x) <= 1 ? 23 : 21;
+        if (y < yRoof) return null;
       }
-      return mouth.upper(x, y, z, ny, nx, depth);
+      const col = mouth.upper(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.palate || col === PAL.gum) {
+        return squirrelFurShade(x, y, z, ny, nx);
+      }
+      return col;
     });
-    // Solid vertical throat bulkhead behind hinge (zero see-through rays)
-    fillBox(draw, -3, 18, 15, 3, 23, 17, mouth.meta.throat);
+    // Interior-only vertical throat bulkhead at z = 17 wrapped below/sides in cream chin/cheek fur
+    for (let x = -2; x <= 2; x++) draw.point(x, 17, 17, PAL.bellyCream);
+    for (let y = 18; y <= 22; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 17, PAL.bellyCream);
+      for (let x = -2; x <= 2; x++) draw.point(x, y, 17, mouth.meta.throat);
+    }
+    // Interior-only vaulted palate roof (z = 19..21)
     for (let z = 19; z <= 21; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 20, z, PAL.gum);
-      for (let x = -1; x <= 1; x++) draw.point(x, 22, z, PAL.palate);
+      for (const sx of [-2, 2]) {
+        for (let y = 21; y <= 23; y++) draw.point(sx, y, z, squirrelFurShade(sx, y, z, 0, sx / 4));
+      }
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 23, z, x === 0 ? PAL.palate : squirrelFurShade(x, 23, z, 0, x / 4));
+        draw.point(x, 24, z, PAL.russetMid);
+      }
     }
     mouth.dentition(draw, true);
 
     // Cute dark-pink nose button
     fillBox(draw, -1, 22, 24, 1, 23, 26, PAL.noseDark);
 
-    // Recessed glossy round jet-black eyes (`eye_cornea`) framed by overhanging pale cream orbital rim (`eyelid_skin`)
+    // Option B recessed glossy round jet-black eyes seated 1 voxel inside the |x|=5 skull contour (zero white goggle box)
     for (const s of [-1, 1]) {
+      for (let y = 23; y <= 27; y++) {
+        for (let z = 17; z <= 20; z++) eyeClear(s * 6, y, z);
+      }
       for (let y = 24; y <= 25; y++) {
         for (let z = 18; z <= 19; z++) {
-          eyeClear(s * 6, y, z);
-          draw.point(s * 4, y, z, PAL.eyeBlack);
+          eyeClear(s * 5, y, z);
+          draw.point(s * 3, y, z, PAL.eyeBlack);
         }
       }
-      eyeBox(s * 4, 26, 17, s * 6, 27, 20, PAL.eyeRing, 'eyelid_skin');
-      eyeBox(s * 4, 23, 17, s * 6, 23, 20, PAL.eyeRing, 'eyelid_skin');
-      eyeBox(s * 5, 24, 17, s * 6, 25, 17, PAL.eyeRing, 'eyelid_skin');
-      eyeBox(s * 5, 24, 20, s * 6, 25, 20, PAL.eyeRing, 'eyelid_skin');
-      eyeBox(s * 5, 24, 18, s * 5, 25, 19, (x, y, z) => (
+      eyeBox(s * 4, 24, 18, s * 4, 25, 19, (x, y, z) => (
         y === 25 && z === 19 ? PAL.eyeGlint : PAL.eyeBlack
       ), 'eye_cornea');
+      // Flush reddish-brown squirrel fur brow & lower orbital rim strictly at |x| = 4..5
+      for (let z = 18; z <= 19; z++) {
+        eyeBox(s * 5, 26, z, s * 5, 26, z, PAL.russetMid, 'eyelid_skin');
+        eyeBox(s * 4, 26, z, s * 4, 26, z, PAL.russetDeep, 'eyelid_skin');
+        eyeBox(s * 5, 23, z, s * 5, 23, z, PAL.russetMid, 'eyelid_skin');
+      }
+      for (let y = 23; y <= 26; y++) {
+        draw.point(s * 5, y, 17, squirrelFurShade(s * 5, y, 17, 0.2, s * 0.8));
+        draw.point(s * 5, y, 20, squirrelFurShade(s * 5, y, 20, 0.2, s * 0.8));
+      }
     }
   });
 
@@ -413,15 +437,35 @@ function buildPineRedSquirrelRig(id = ASSET_ID, ctx = {}) {
   part('jaw', 'head', [0, 20, 17], [-5, 17, 16], [5, 23, 25], (draw) => {
     draw.loft(head, 16, 24, (x, y, z, ny, nx, depth) => {
       if (z >= 19 && z <= 21 && Math.abs(x) <= 2) {
-        if (Math.abs(x) >= 2 && y > 18) return null;
-        if (Math.abs(x) <= 1 && y > 20) return null;
-        if (Math.abs(x) <= 1 && y === 20) return PAL.tongue;
+        const yTop = Math.abs(x) === 2 ? 20 : 18;
+        if (y > yTop) return null;
       }
-      return mouth.lower(x, y, z, ny, nx, depth);
+      const col = mouth.lower(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
+        return PAL.bellyCream;
+      }
+      return col;
     });
+    for (let z = 17; z <= 18; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 18; y <= 20; y++) draw.point(x, y, z, PAL.bellyCream);
+      }
+    }
     for (let z = 19; z <= 21; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 18, z, PAL.gum);
-      for (let x = -1; x <= 1; x++) draw.point(x, 20, z, PAL.tongue);
+      for (const sx of [-2, 2]) {
+        for (let y = 18; y <= 20; y++) draw.point(sx, y, z, PAL.bellyCream);
+      }
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 17, z, PAL.bellyCream);
+        draw.point(x, 18, z, x === 0 ? PAL.tongue : PAL.bellyCream);
+      }
+    }
+    for (let z = 22; z <= 23; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 18, z, PAL.bellyCream);
+        draw.point(x, 19, z, PAL.bellyCream);
+      }
     }
     mouth.dentition(draw, false);
   });

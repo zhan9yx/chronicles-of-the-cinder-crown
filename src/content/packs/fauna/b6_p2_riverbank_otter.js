@@ -279,19 +279,44 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (oralSculpt fish-biting muzzle + glossy black nose + whiskered cheeks + dark bead eyes)
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   partEye('head', 'neck_0', [0, 19, 25], [-11, 14, 18], [11, 27, 41], (draw, setMat) => {
     plugNeckHead.draw(draw.loft, PAL.furDeep);
     draw.loft(head, 22, 39, (x, y, z, ny, nx, depth) => {
-      if (z >= 29 && z <= 35 && Math.abs(x) <= 2) {
-        if (Math.abs(x) <= 1 && y < 20) return null;
-        if (Math.abs(x) <= 1 && y === 20) return PAL.palate;
+      if (z >= 34 && z <= 35 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 20 : ax === 1 ? 18 : 17;
+        if (y < roofY) return null;
+        if (ax === 0 && y === roofY) return PAL.palate;
+        return otterFurShade(x, y, z, ny, nx);
       }
-      return mouth.upper(x, y, z, ny, nx, depth);
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? otterFurShade(x, y, z, ny, nx) : c;
     });
-    for (let z = 29; z <= 35; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 18, z, PAL.gum);
-      for (let x = -1; x <= 1; x++) draw.point(x, 20, z, PAL.palate);
+    // Sealed interior throat bulkhead at z = 27..28 wrapped in dark otter fur
+    for (let z = 27; z <= 28; z++) {
+      for (let y = 15; y <= 19; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(-3, y, z, PAL.furDeep);
+        draw.point(3, y, z, PAL.furDeep);
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 14, z, PAL.furDeep);
+        draw.point(x, 20, z, PAL.furDeep);
+      }
     }
+    for (let z = 34; z <= 35; z++) {
+      draw.point(0, 20, z, PAL.palate);
+      draw.point(0, 21, z, PAL.furDeep);
+      for (const sx of [-1, 1]) {
+        for (let y = 18; y <= 20; y++) draw.point(sx, y, z, PAL.furDeep);
+      }
+      for (const sx of [-2, 2]) {
+        for (let y = 17; y <= 20; y++) draw.point(sx, y, z, PAL.furDeep);
+      }
+    }
+    draw.point(0, 20, 36, PAL.furDeep);
     mouth.dentition(draw, true);
 
     // Broad glossy black diamond nose
@@ -324,20 +349,34 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW (independent articulated lower jaw carved by oralSculpt)
   part('jaw', 'head', [0, 17, 27], [-6, 13, 25], [6, 19, 39], (draw) => {
     draw.loft(head, 26, 38, (x, y, z, ny, nx, depth) => {
-      if (z >= 29 && z <= 35 && Math.abs(x) <= 2) {
-        if (Math.abs(x) >= 2 && y > 16) return null;
-        if (Math.abs(x) <= 1 && y > 18) return null;
-        if (Math.abs(x) <= 1 && y === 18) return PAL.tongue;
+      if (z >= 34 && z <= 35 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yTop = ax === 2 ? 17 : 15;
+        if (y > yTop) return null;
+        if (ax === 0 && y === 15) return PAL.tongue;
+        return PAL.furDeep;
       }
-      return mouth.lower(x, y, z, ny, nx, depth);
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.furDeep : c;
     });
-    for (let z = 29; z <= 35; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 16, z, PAL.gum);
-      for (let x = -1; x <= 1; x++) draw.point(x, 18, z, PAL.tongue);
+    for (let z = 34; z <= 35; z++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, 14, z, PAL.furDeep);
+      for (const sx of [-2, 2]) {
+        for (let y = 15; y <= 17; y++) draw.point(sx, y, z, PAL.furDeep);
+      }
+      for (const sx of [-1, 1]) draw.point(sx, 15, z, PAL.furDeep);
+      draw.point(0, 15, z, PAL.tongue);
+    }
+    for (let z = 36; z <= 38; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 14, z, PAL.furDeep);
+        draw.point(x, 15, z, PAL.furDeep);
+      }
     }
     mouth.dentition(draw, false);
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-2.352, 17, 27, 1.5], [2.352, 17, 27, 1.5]], mouth.meta.gum);
+    draw.rod([[-2.352, 17, 27, 1.5], [2.352, 17, 27, 1.5]], PAL.furDeep);
   });
 
   // 5. SMALL ROUNDED WATER-SHEDDING EARS (`ear_L`, `ear_R`)

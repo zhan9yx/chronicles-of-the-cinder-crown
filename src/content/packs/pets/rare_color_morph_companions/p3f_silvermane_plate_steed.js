@@ -477,24 +477,43 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 6. HEAD: Iron-grey equine cranium, dark eyes, silver forelock & upper jaw
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   partMatOptB(kernel.bone, 'head', 'neck_0', [0, 72, 33], [-7, 59, 28], [7, 82, 49], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.coatDark);
     draw.loft(HEAD_PROFILE, 29, 47, (x, y, z, v, u, depth) => {
-      if (z >= 37 && z <= 45) {
+      if (z >= 39 && z <= 42 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
         const lipY = Math.round(67.2 - (z - 36) * 0.42);
-        const roofY = ax <= 1 ? lipY + 3 : lipY + 2;
-        if (ax <= 2 && y >= lipY && y < roofY) return null;
-        if (ax <= 2 && y === roofY) return PAL.palate;
+        const roofY = ax === 0 ? lipY + 3 : ax === 1 ? lipY + 1 : lipY;
+        if (y < roofY) return null;
+        if (ax === 0 && y === roofY) return PAL.palate;
+        return PAL.coatDark;
       }
-      return mouth.upper(x, y, z, v, u, depth);
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.coatDark : c;
     });
-    // Solid cranial throat bulkhead behind jaw hinge
-    for (let z = 34; z <= 37; z++) {
-      for (let y = 63; y <= 70; y++) {
-        for (let x = -4; x <= 4; x++) {
-          draw.point(x, y, z, z >= 35 && Math.abs(x) <= 3 ? mouth.meta.throat : PAL.coatDark);
-        }
+    // Sealed interior throat bulkhead at z = 36..37 wrapped in iron-grey coat
+    for (let z = 36; z <= 37; z++) {
+      for (let y = 64; y <= 68; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(-3, y, z, PAL.coatDark);
+        draw.point(3, y, z, PAL.coatDark);
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 63, z, PAL.coatDark);
+        draw.point(x, 69, z, PAL.coatDark);
+      }
+    }
+    for (let z = 39; z <= 42; z++) {
+      const lipY = Math.round(67.2 - (z - 36) * 0.42);
+      draw.point(0, lipY + 3, z, PAL.palate);
+      draw.point(0, lipY + 4, z, PAL.coatDark);
+      for (const sx of [-1, 1]) {
+        for (let y = lipY + 1; y <= lipY + 3; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+      for (const sx of [-2, 2]) {
+        for (let y = lipY; y <= lipY + 3; y++) draw.point(sx, y, z, PAL.coatDark);
       }
     }
     mouth.dentition(draw, true);
@@ -553,27 +572,35 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
 
   // 8. JAW: Articulated equine lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 66.5, 36], [-5, 56, 33], [5, 69, 47], (draw) => {
-    draw.rod([[-2.4, 66.5, 35.2, 2.0], [2.4, 66.5, 35.2, 2.0]], PAL.coatDark);
+    draw.rod([[-1.5, 66.5, 35.4, 1.8], [1.5, 66.5, 35.4, 1.8]], PAL.coatDark);
     draw.loft(HEAD_PROFILE, 35, 46, (x, y, z, v, u, depth) => {
-      if (z >= 37 && z <= 45) {
+      if (z >= 39 && z <= 42 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
         const lipY = Math.round(67.2 - (z - 36) * 0.42);
-        if (ax === 0 && y >= lipY) return null;
-        if (ax === 1 && y >= lipY - 2) return null;
-        if (ax === 0 && y === lipY - 1) return PAL.tongue;
-        if (ax === 1 && y === lipY - 3) return PAL.gum;
-        if (ax === 2 && y === lipY) return PAL.gum;
+        const yTop = ax === 2 ? lipY : lipY - 2;
+        if (y > yTop) return null;
+        if (ax === 0 && y === lipY - 2) return PAL.tongue;
+        return PAL.coatDark;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.coatDark : c;
     });
-    for (let z = 37; z <= 45; z++) {
+    for (let z = 39; z <= 42; z++) {
       const lipY = Math.round(67.2 - (z - 36) * 0.42);
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        draw.point(x, lipY - 4, z, PAL.coatDark);
-        if (ax === 0) { draw.point(x, lipY - 3, z, PAL.coatDark); draw.point(x, lipY - 2, z, PAL.tongue); draw.point(x, lipY - 1, z, PAL.tongue); }
-        else if (ax === 1) { draw.point(x, lipY - 3, z, PAL.gum); }
-        else { draw.point(x, lipY - 3, z, PAL.coatDark); draw.point(x, lipY - 2, z, PAL.gum); draw.point(x, lipY - 1, z, PAL.gum); draw.point(x, lipY, z, PAL.gum); }
+      for (let x = -2; x <= 2; x++) draw.point(x, lipY - 3, z, PAL.coatDark);
+      for (const sx of [-2, 2]) {
+        for (let y = lipY - 2; y <= lipY; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+      for (const sx of [-1, 1]) draw.point(sx, lipY - 2, z, PAL.coatDark);
+      draw.point(0, lipY - 2, z, PAL.tongue);
+    }
+    for (let z = 43; z <= 45; z++) {
+      const lipY = Math.round(67.2 - (z - 36) * 0.42);
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, lipY - 3, z, PAL.coatDark);
+        draw.point(x, lipY - 2, z, PAL.coatDark);
+        draw.point(x, lipY - 1, z, PAL.coatDark);
       }
     }
   });

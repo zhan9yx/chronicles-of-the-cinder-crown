@@ -346,7 +346,7 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 33, tip: 43 },
     limits: GREYWING_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? GREYWING_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? GREYWING_MOTION_PROFILE,
@@ -550,24 +550,39 @@ export function buildVisual(ctx = {}) {
     [11, 62, 49],
     ({ point, loft }, setMat) => {
       headPlug.draw(loft, PAL.graniteDark);
-      // Recessed cranial throat seal strictly inside the skull profile (no protruding collar)
-      for (let z = 26; z <= jawHinge[2]; z++) {
-        const [cy, rx, ry] = STONEBEAST_SECTIONS(z);
-        const ix = Math.max(1, rx - 2.0);
-        const iy = Math.max(1, ry - 2.0);
-        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
-          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
-            point(x, y, z, PAL.throat);
-          }
-        }
-      }
+      const isOral = (c) => c === mouth.meta.throat || c === PAL.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
 
       loft(STONEBEAST_SECTIONS, 28, 46, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 46) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const c = mouth.upper(x, y, z, v, u, depth);
+          if (c == null) return null;
+          return isOral(c) ? shadeStoneHead(x, y, z) : c;
         }
         return shadeStoneHead(x, y, z);
       });
+
+      // Compact interior-only throat bulkhead at z = 29 strictly inside granite skull
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 45; y <= 49; y++) point(x, y, 29, mouth.meta.throat);
+        point(x, 44, 29, PAL.graniteDark);
+      }
+      // Vaulted interior palate (z = 35..40) strictly enclosed beneath chiseled granite snout
+      for (let z = 35; z <= 40; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax === 0 ? 50 : ax === 1 ? 48 : 47;
+          for (let y = 40; y < yRoof; y++) setMat(x, y, z, 0, 0);
+          if (ax === 0) {
+            point(0, yRoof, z, PAL.palate);
+            point(0, yRoof + 1, z, shadeStoneHead(0, yRoof + 1, z));
+          } else {
+            for (let y = yRoof; y <= 50; y++) point(x, y, z, shadeStoneHead(x, y, z));
+          }
+        }
+      }
+      for (let z = 41; z <= 45; z++) {
+        point(0, 50, z, shadeStoneHead(0, 50, z));
+      }
 
       mouth.dentition({ point }, true);
 
@@ -595,18 +610,38 @@ export function buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 3. JAW: Independent Articulated Lower Stone Jaw (`oralSculpt.lower` + condyle)
   // --------------------------------------------------------------------------
-  part(
+  partEye(
     'jaw',
     'head',
     jawHinge,
     [evenLo(-9), evenLo(38), evenLo(24)],
     [9, 52, 48],
-    ({ point, loft, rod }) => {
+    ({ point, loft, rod }, setMat) => {
+      const isOral = (c) => c === mouth.meta.throat || c === PAL.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
       // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-2.6, 47, 29, 4], [2.6, 47, 29, 4]], mouth.meta.gum);
-      loft(STONEBEAST_SECTIONS, jawHinge[2], 46, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
+      rod([[-2.6, 47, 29, 4], [2.6, 47, 29, 4]], PAL.graniteDark);
+      loft(STONEBEAST_SECTIONS, jawHinge[2], 46, (x, y, z, v, u, depth) => {
+        const c = mouth.lower(x, y, z, v, u, depth);
+        if (c == null) return null;
+        return isOral(c) ? shadeStoneHead(x, y, z) : c;
+      });
+      // Interior-only cupped tongue trough (z = 35..40) strictly enclosed by granite chin & jaw walls
+      for (let z = 35; z <= 40; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yTop = ax === 0 ? 44 : ax === 1 ? 45 : 47;
+          for (let y = yTop + 1; y <= 52; y++) setMat(x, y, z, 0, 0);
+          point(x, 43, z, PAL.graniteDark);
+          if (ax === 0) {
+            point(0, yTop, z, PAL.tongue);
+          } else {
+            for (let y = 44; y <= yTop; y++) point(x, y, z, shadeStoneHead(x, y, z));
+          }
+        }
+      }
+      for (let z = 41; z <= 45; z++) {
+        point(0, 44, z, PAL.graniteDark);
+      }
       mouth.dentition({ point }, false);
     }
   );

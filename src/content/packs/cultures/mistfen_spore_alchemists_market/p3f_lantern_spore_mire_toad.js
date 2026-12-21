@@ -289,13 +289,13 @@ const isToadOralInner = (c) => c === PAL.gum || c === PAL.palate || c === PAL.to
 const shadeToadUpperHead = (x, y, z, v, u, depth) => {
   const c = mouth.upper(x, y, z, v, u, depth);
   if (c === null) return null;
-  if (isToadOralInner(c) && (Math.abs(u) > 0.38 || z >= 34 || z <= 30)) return toadHeadShade(x, y, z, v);
+  if (isToadOralInner(c)) return toadHeadShade(x, y, z, v);
   return c;
 };
 const shadeToadLowerJaw = (x, y, z, v, u, depth) => {
   const c = mouth.lower(x, y, z, v, u, depth);
   if (c === null) return null;
-  if (isToadOralInner(c) && (Math.abs(u) > 0.35 || z >= 32 || z <= 30 || y >= 15)) return toadHeadShade(x, y, z, v);
+  if (isToadOralInner(c)) return toadHeadShade(x, y, z, v);
   return c;
 };
 
@@ -350,7 +350,7 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
   const rigCtx = { ...ctx, lodLevel };
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 28, tip: 35 },
     limits: TOAD_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -464,17 +464,24 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
       // Broad flat nostrils on upper snout
       draw.point(s * 3, 20, 36, PAL.wartDark);
     }
-    // Throat bulkhead (z = 24..27) + vaulted palate roof (z = 29..34)
+    // Interior-only throat bulkhead (z = 24..26) + enclosed vaulted palate roof (z = 30..32)
     for (let x = -2; x <= 2; x++) {
       for (let y = 13; y <= 18; y++) {
-        for (let z = 24; z <= 27; z++) setMat(x, y, z, mouth.meta.throat, 1);
-      }
-      const yRoof = 17 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-      for (let z = 29; z <= 34; z++) {
-        for (let y = 12; y < yRoof; y++) setMat(x, y, z, 0, 0);
-        setMat(x, yRoof, z, PAL.palate, 1);
+        for (let z = 24; z <= 26; z++) setMat(x, y, z, mouth.meta.throat, 1);
       }
     }
+    for (let z = 30; z <= 32; z++) {
+      for (let y = 12; y < 19; y++) setMat(0, y, z, 0, 0);
+      setMat(0, 19, z, PAL.palate, 1);
+      setMat(0, 20, z, toadHeadShade(0, 20, z, 0.5), 1);
+      for (const s of [-1, 1]) {
+        for (let y = 12; y < 17; y++) setMat(s, y, z, 0, 0);
+        for (let y = 17; y <= 19; y++) setMat(s, y, z, toadHeadShade(s, y, z, 0.1), 1);
+        for (let y = 12; y < 16; y++) setMat(s * 2, y, z, 0, 0);
+        for (let y = 16; y <= 19; y++) setMat(s * 2, y, z, toadHeadShade(s * 2, y, z, 0.0), 1);
+      }
+    }
+    setMat(0, 19, 33, toadHeadShade(0, 19, 33, 0.4), 1);
   });
 
   // 5. JAW: Broad lower toad mandible + inflated vocal throat sac + mucus tongue tip
@@ -493,14 +500,19 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
-    // Cupped sticky mucus tongue trough on lower jaw floor (z = 29..34)
-    for (let x = -2; x <= 2; x++) {
-      const yTop = 15 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-      for (let z = 29; z <= 34; z++) {
-        for (let y = 12; y <= 18; y++) setMat(x, y, z, 0, 0);
-        for (let y = 11; y <= yTop; y++) setMat(x, y, z, PAL.tongueMucus, 1);
+    // Interior-only cupped sticky mucus tongue trough on lower jaw floor (z = 30..32)
+    for (let z = 30; z <= 32; z++) {
+      for (let y = 14; y <= 18; y++) setMat(0, y, z, 0, 0);
+      setMat(0, 12, z, PAL.sacWarm, 1);
+      setMat(0, 13, z, PAL.tongueMucus, 1);
+      for (const s of [-1, 1]) {
+        for (let y = 14; y <= 18; y++) setMat(s, y, z, 0, 0);
+        setMat(s, 13, z, PAL.mossMain, 1);
+        for (let y = 16; y <= 18; y++) setMat(s * 2, y, z, 0, 0);
+        for (let y = 13; y <= 15; y++) setMat(s * 2, y, z, PAL.mossMain, 1);
       }
     }
+    setMat(0, 13, 33, PAL.mossMain, 1);
   });
 
   // 6. SYMBIOTIC 3-SEGMENT BIOLUMINESCENT SPORE-GILL TAIL CREST (`tail_0..tail_2`, `emissive_rune`)

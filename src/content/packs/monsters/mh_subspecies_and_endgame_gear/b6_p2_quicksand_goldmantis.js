@@ -323,7 +323,7 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'arachnid', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 24, tip: 30 },
     limits: GOLDMANTIS_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
@@ -487,17 +487,38 @@ export function buildVisual(ctx = {}) {
     [17, 79, 43],
     ({ point, clear, loft, rod }) => {
       headPlug.draw(loft, PAL.bronzeMid);
-      // Sealed cranial throat housing behind jaw hinge
+      // Sealed cranial throat housing behind jaw hinge (exterior gold chitin)
       fillEllipsoid(point, 0, 56.5, 17.5, 9.2, 8.6, 7.6, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
+        z <= jawHinge[2] ? PAL.amberDeep : null
       );
 
       loft(GOLDMANTIS_SECTIONS, 19, 36, (x, y, z, v, u, depth) => {
+        if (z >= 26 && z <= 27 && Math.abs(x) <= 2) {
+          const ax = Math.abs(x);
+          const yRoof = ax <= 1 ? 59 : 57;
+          if (y < yRoof) return null;
+          if (y === yRoof && ax === 0) return PAL.palate;
+          return shadeGoldHead(x, y, z);
+        }
         if (z >= jawHinge[2] && z <= 36) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const col = mouth.upper(x, y, z, v, u, depth);
+          if (col == null) return null;
+          if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+            return shadeGoldHead(x, y, z);
+          }
+          return col;
         }
         return shadeGoldHead(x, y, z);
       });
+      // Interior-only sealed throat bulkhead at z = 19 inside wide mantis cranium
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 54; y <= 58; y++) point(x, y, 19, mouth.meta.throat);
+      }
+      for (let z = 26; z <= 27; z++) {
+        point(0, 60, z, shadeGoldHead(0, 60, z));
+      }
+      point(0, 59, 28, shadeGoldHead(0, 59, 28));
+      for (let z = 26; z <= 30; z++) clear(0, 56, z);
 
       // Crown crest on mantis forehead
       for (let z = 20; z <= 28; z++) {
@@ -573,18 +594,37 @@ export function buildVisual(ctx = {}) {
     [evenLo(-9), evenLo(48), evenLo(13)],
     [9, 61, 38],
     ({ point, loft, rod }) => {
-      loft(GOLDMANTIS_SECTIONS, jawHinge[2], 36, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      // Reinforce armored golden chin plate so LOD1 remains solid
+      loft(GOLDMANTIS_SECTIONS, jawHinge[2], 36, (x, y, z, v, u, depth) => {
+        if (z >= 26 && z <= 27 && Math.abs(x) <= 2) {
+          const ax = Math.abs(x);
+          const yTop = ax <= 1 ? 53 : 55;
+          if (y > yTop) return null;
+          if (y === yTop && ax === 0) return PAL.tongue;
+          return shadeGoldHead(x, y, z);
+        }
+        const col = mouth.lower(x, y, z, v, u, depth);
+        if (col == null) return null;
+        if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+          return shadeGoldHead(x, y, z);
+        }
+        return col;
+      });
+      for (let z = 26; z <= 27; z++) {
+        for (let x = -2; x <= 2; x++) point(x, 52, z, PAL.amberDeep);
+      }
+      point(0, 53, 28, PAL.amberDeep);
+      // Reinforce armored golden chin plate (below trough floor) so LOD1 remains solid
       rod(
         [
-          [0, 52.5, 22, 2.2],
-          [0, 53.0, 32, 1.6],
+          [0, 51.5, 22, 1.8],
+          [0, 52.0, 32, 1.4],
         ],
         PAL.amberDeep
       );
       mouth.dentition({ point }, false);
+      // Re-stamp recessed interior tongue trough after chin reinforcement rod
+      point(0, 53, 26, PAL.tongue);
+      point(0, 53, 27, PAL.tongue);
     }
   );
 

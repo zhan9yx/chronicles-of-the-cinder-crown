@@ -382,25 +382,32 @@ function sculptorWithEyeMat(r) {
   part('head', 'neck_0', [0, 20, 21], [-8, 14, 19], [8, 27, 36], (draw) => {
     plugHead.draw(draw.loft, PAL.ivoryMain);
     draw.loft(HEAD_PROFILE, 21, 34, (x, y, z, v, u, depth) => {
-      if (z >= 28 && z <= 31 && Math.abs(x) <= 2) {
-        const ax = Math.abs(x);
-        const yRoof = 18 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+      if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
+        const yRoof = Math.abs(x) <= 1 ? 20 : 18;
         if (y < yRoof) return null;
-        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
       }
-      return mouth.upper(x, y, z, v, u, depth);
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return headCoatShade(x, y, z, v);
+      }
+      return col;
     });
     mouth.dentition(draw, true);
-    for (let z = 28; z <= 31; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = 18 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
+    for (let z = 29; z <= 30; z++) {
+      for (const sx of [-2, 2]) {
+        for (let y = 18; y <= 20; y++) draw.point(sx, y, z, headCoatShade(sx, y, z, 0));
+      }
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 20, z, x === 0 ? mouth.meta.palate : headCoatShade(x, 20, z, 0));
+        draw.point(x, 21, z, headCoatShade(x, 21, z, 0.8));
       }
     }
-    for (let z = 24; z <= 27; z++) {
-      for (let y = 14; y <= 20; y++) {
-        for (let x = -3; x <= 3; x++) draw.point(x, y, z, mouth.meta.throat);
+    for (let z = 26; z <= 27; z++) {
+      for (let x = -3; x <= 3; x++) draw.point(x, 14, z, headCoatShade(x, 14, z, -0.9));
+      for (let y = 15; y <= 19; y++) {
+        for (const sx of [-3, 3]) draw.point(sx, y, z, headCoatShade(sx, y, z, 0));
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
       }
     }
 
@@ -444,20 +451,28 @@ function sculptorWithEyeMat(r) {
   // 4. JAW: Articulated lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 17, 26], [-4, 14, 24], [4, 19, 34], (draw) => {
     draw.loft(HEAD_PROFILE, 25, 33, (x, y, z, v, u, depth) => {
-      if (z >= 28 && z <= 31 && Math.abs(x) <= 2) {
-        const ax = Math.abs(x);
-        const troughY = 17 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+      if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 17 : 15;
+        if (y > yTop) return null;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.tongue || col === mouth.meta.gum) {
+        return headCoatShade(x, y, z, v);
+      }
+      return col;
     });
-    for (let z = 28; z <= 31; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 17 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
+    for (let z = 29; z <= 30; z++) {
+      for (const sx of [-2, 2]) {
+        for (let y = 14; y <= 17; y++) draw.point(sx, y, z, headCoatShade(sx, y, z, -0.5));
       }
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 14, z, headCoatShade(x, 14, z, -0.9));
+        draw.point(x, 15, z, x === 0 ? mouth.meta.tongue : headCoatShade(x, 15, z, -0.5));
+      }
+    }
+    for (let z = 31; z <= 32; z++) {
+      for (let x = -1; x <= 1; x++) draw.point(x, 15, z, headCoatShade(x, 15, z, -0.7));
     }
   });
 

@@ -432,24 +432,38 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
   // 4. HEAD: Gentle rounded turtle head, round eyes, keratinous upper beak
   sculptHeadWithMat(kernel, 'neck_0', [0, 14.2, 23], [-6, 10, 20], [6, 20, 36], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.skinDark);
-    draw.loft(HEAD_PROFILE, 21, 35, mouth.upper);
-    mouth.dentition(draw, true);
-    for (let z = 27; z <= 29; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 11; y <= 16; y++) draw.point(x, y, z, mouth.meta.throat);
+    draw.loft(HEAD_PROFILE, 21, 35, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return headShade(x, y, z, v);
       }
+      return c;
+    });
+    mouth.dentition(draw, true);
+    // Interior-only sealed throat bulkhead (z = 27) & enclosed vaulted palate (z = 31..32)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 11; y <= 16; y++) draw.point(x, y, 27, mouth.meta.throat);
+      draw.point(x, 10, 27, PAL.skinDark);
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 11; y <= 16; y++) draw.point(s * 3, y, 27, headShade(s * 3, y, 27, 0));
     }
     for (let z = 31; z <= 32; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = 14 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 11; y < yRoof; y++) draw.clear(x, y, z);
-        for (let y = yRoof; y <= 19; y++) draw.point(x, y, z, PAL.palate);
+      for (let y = 10; y < 16; y++) draw.clear(0, y, z);
+      draw.point(0, 16, z, PAL.palate);
+      draw.point(0, 17, z, headShade(0, 17, z, 0.8));
+      for (const s of [-1, 1]) {
+        for (let y = 10; y < 14; y++) draw.clear(s, y, z);
+        for (let y = 14; y <= 16; y++) draw.point(s, y, z, headShade(s, y, z, 0.2));
+        for (let y = 10; y < 13; y++) draw.clear(s * 2, y, z);
+        for (let y = 13; y <= 16; y++) draw.point(s * 2, y, z, headShade(s * 2, y, z, 0.0));
       }
     }
-    for (let z = 31; z <= 35; z++) {
+    draw.point(0, 16, 33, headShade(0, 16, 33, 0.7));
+    for (let z = 33; z <= 35; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 12; y <= 14; y++) draw.clear(x, y, z);
+        for (let y = 12; y <= 13; y++) draw.clear(x, y, z);
       }
     }
 
@@ -490,15 +504,30 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
 
   // 5. JAW: Articulated lower horny beak carved by oralSculpt
   sculptHeadWithMat(kernel, 'head', [0, 13.4, 27], [-4, 10, 25], [4, 15, 35], (draw) => {
-    draw.loft(HEAD_PROFILE, 26, 34, mouth.lower);
+    draw.loft(HEAD_PROFILE, 26, 34, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return headShade(x, y, z, v);
+      return c;
+    });
     for (let z = 31; z <= 32; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yTop = 14 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 11; y <= 15; y++) draw.clear(x, y, z);
-        for (let y = 10; y <= yTop; y++) draw.point(x, y, z, PAL.tongue);
+      for (let y = 13; y <= 15; y++) draw.clear(0, y, z);
+      draw.point(0, 11, z, PAL.skinDark);
+      draw.point(0, 12, z, PAL.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 13; y <= 15; y++) draw.clear(s, y, z);
+        draw.point(s, 11, z, PAL.skinDark);
+        draw.point(s, 12, z, PAL.skinDark);
+        draw.clear(s * 2, 15, z);
+        for (let y = 11; y <= 14; y++) draw.point(s * 2, y, z, headShade(s * 2, y, z, -0.3));
       }
     }
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 12, 33, headShade(x, 12, 33, 0));
+      draw.point(x, 13, 33, headShade(x, 13, 33, 0));
+    }
+    draw.point(0, 12, 34, headShade(0, 12, 34, 0));
+    draw.point(0, 13, 34, headShade(0, 13, 34, 0));
   }, 'jaw');
 
   // 6. SHORT TAPERED TAIL (`tail_0`, `tail_1`)

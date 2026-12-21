@@ -502,8 +502,8 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
       draw.point(ex - s, 92, 5, PAL.emeraldEye, 'eye_cornea');
     }
 
-    // Gentle voxel-sculpted serene mouth
-    fillBox(draw, -1, 86, 6, 1, 86, 7, PAL.lipRose);
+    // Gentle voxel-sculpted serene mouth seated flush inside z = 6 birch chin contour
+    fillBox(draw, -1, 86, 5, 1, 86, 6, PAL.lipRose);
 
     // Woven twig flower crown circling brow with upright botanical sprigs
     for (let deg = 0; deg < 360; deg += 15) {

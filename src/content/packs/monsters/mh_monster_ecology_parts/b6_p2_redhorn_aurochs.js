@@ -319,16 +319,17 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
 
   // Broad square bovine muzzle & jaw articulated via oralSculpt
   const hinge = [0, 23, 27];
+  const shadeAurochsHead = (x, y, z, ny) => {
+    if (z >= 34) return evalColor(PAL.muzzleSlate, x, y, z);
+    if (ny > 0.45 && z <= 29) return evalColor(PAL.maneDark, x, y, z);
+    return shadeAurochsCoat(x, y, z, ny);
+  };
   const mouth = oralSculpt(head, {
     hinge,
     lip: (z) => 22.8 - 0.1 * Math.max(0, z - 27),
     tip: 37,
     baleen: false,
-    skin: (x, y, z, ny) => {
-      if (z >= 34) return evalColor(PAL.muzzleSlate, x, y, z);
-      if (ny > 0.45 && z <= 29) return evalColor(PAL.maneDark, x, y, z);
-      return shadeAurochsCoat(x, y, z, ny);
-    },
+    skin: shadeAurochsHead,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
@@ -339,7 +340,7 @@ export function buildRedhornAurochsRig(assetId = ASSET_ID, ctx = {}) {
   const plugHeadNeck = loftSocketPlug(head, 21, -1, 0.3, 2);
 
   const kernel = rig(assetId, vs, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 31, tip: 37 },
     limits: AUROCHS_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
@@ -429,26 +430,33 @@ function sculptorWithEyeMat(r) {
   // 4. Head (broad charging skull, shaggy brow, crimson-tipped battle horns, ember eyes, broad muzzle)
   part('head', 'neck_0', [0, 28, 22], [-27, 17, plugHeadNeck.from], [27, 46, 40], (draw) => {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.maneDark, 0, 28, 21));
-    draw.loft(head, 19, 38, (x, y, z, ny, nx, depth) => {
+    draw.loft(head, 19, 38, (x, y, z, ny) => {
       if (Math.abs(x) >= 5 && (z - 27) ** 2 + (y - 29) ** 2 <= 2.4) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
+      if (z >= 32 && y < 23) return null;
+      return shadeAurochsHead(x, y, z, ny);
     });
 
-    // Seal cranial throat wall behind oral cavity and sculpt vaulted palate roof
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
+    // Strictly enclosed interior throat bulkhead (z = 27..30) + interior-only vaulted palate (z = 33..34)
+    for (let z = 24; z <= 26; z++) {
       for (let x = -4; x <= 4; x++) {
-        for (let y = hinge[1] - 4; y <= hinge[1] + 5; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? mouth.meta.throat : evalColor(PAL.coatCharcoal, x, y, z));
-        }
+        for (let y = 20; y <= 26; y++) draw.point(x, y, z, evalColor(PAL.coatCharcoal, x, y, z));
       }
     }
-    for (let z = mouth.meta.back + 1; z <= 36; z++) {
+    for (let z = 27; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 21; y <= 25; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 20, z, evalColor(PAL.coatCharcoal, x, 20, z));
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 21; y <= 25; y++) draw.point(sx, y, z, evalColor(PAL.coatCharcoal, sx, y, z));
+      }
+    }
+    for (let z = 33; z <= 34; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = 24 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const roofY = ax <= 1 ? 25 : 23;
         for (let y = 17; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palate);
-        draw.point(x, roofY + 1, z, PAL.palate);
+        draw.point(x, roofY, z, ax === 0 ? PAL.palate : evalColor(PAL.muzzleSlate, x, roofY, z));
       }
     }
 
@@ -516,19 +524,24 @@ function sculptorWithEyeMat(r) {
     }
   });
 
-  // 5. Jaw (articulated heavy lower bovine jaw via oralSculpt)
+  // 5. Jaw (articulated heavy lower bovine jaw with interior-only tongue)
   part('jaw', 'head', hinge, [-5, 18, 25], [5, 25, 37], (draw) => {
-    draw.loft(head, 26, 37, mouth.lower);
+    draw.loft(head, 26, 37, (x, y, z, ny) => (y >= 23 ? null : shadeAurochsHead(x, y, z, ny)));
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.574, 23, 27, 1.5], [1.574, 23, 27, 1.5]], mouth.meta.gum);
+    draw.rod([[-1.574, 23, 27, 1.5], [1.574, 23, 27, 1.5]], evalColor(PAL.coatCharcoal, 0, 23, 27));
     // Shaggy chin beard
     fillEllipsoid(draw, 0, 20.2, 31.0, 2.6, 1.8, 3.2, PAL.maneRusset);
-    for (let z = mouth.meta.back + 1; z <= 36; z++) {
+    for (let z = 33; z <= 34; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const floorY = 23 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const floorY = ax <= 1 ? 21 : 23;
         for (let y = floorY + 1; y <= 25; y++) draw.clear(x, y, z);
-        draw.point(x, floorY, z, PAL.tongue);
+        if (ax === 0) {
+          draw.point(0, 20, z, evalColor(PAL.coatCharcoal, 0, 20, z));
+          draw.point(0, 21, z, PAL.tongue);
+        } else {
+          draw.point(x, floorY, z, evalColor(PAL.muzzleSlate, x, floorY, z));
+        }
       }
     }
   });

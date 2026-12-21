@@ -338,20 +338,33 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 34, -1, 0.22, 2);
   sculptMatBone(r, 'head', 'neck', [0, 24, 34], [-9, 17, headPlug.from - 2], [9, 34, 49], ({ point, clear, rod, loft }) => {
     headPlug.draw(loft, pal.pearlCream);
-    loft(profile, 34, 46, mouth.upper);
-    // Vaulted palate roof & sealed throat bulkhead
-    for (let z = 36; z <= 45; z++) {
+    loft(profile, 34, 46, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === pal.oralPalateHex || col === pal.oralGumHex) {
+        return ferretSkin(x, y, z, v);
+      }
+      return col;
+    });
+    // Interior-only vaulted palate roof (z = 42..43) & sealed throat bulkhead (z = 35..36)
+    for (let z = 42; z <= 43; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
-        const yRoof = 21 + vault;
-        for (let y = 20; y < yRoof; y++) clear(x, y, z);
-        point(x, yRoof, z, ax <= 1 ? pal.oralPalateHex : pal.oralGumHex);
+        const yRoof = ax <= 1 ? 24 : 22;
+        for (let y = 17; y < yRoof; y++) clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 22; y <= 24; y++) point(x, y, z, pal.snowWhite(x, y, z));
+        } else {
+          point(x, 24, z, ax === 0 ? pal.oralPalateHex : pal.snowWhite(x, 24, z));
+          point(x, 25, z, pal.snowWhite(x, 25, z));
+        }
       }
     }
-    for (let z = 33; z <= 35; z++) {
-      for (let y = 18; y <= 25; y++) {
-        for (let x = -3; x <= 3; x++) point(x, y, z, mouth.meta.throat);
+    for (let z = 35; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) point(x, 18, z, pal.pearlCream(x, 18, z));
+      for (let y = 19; y <= 23; y++) {
+        for (const sx of [-3, 3]) point(sx, y, z, pal.snowWhite(sx, y, z));
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
       }
     }
     // Rounded mustelid ears with warm rosy inner hollows
@@ -388,23 +401,40 @@ export function buildVisual(ctx = {}) {
     box(point, -1, 22, 46, 1, 23, 47, pal.rosyNose);
   });
 
-  // 5. Articulated Jaw (OralSculpt lower jaw + chin tuft)
+  // 5. Articulated Jaw (OralSculpt lower jaw + sleek tapered chin)
   part('jaw', 'head', jawHinge, [-5, 16, 33], [5, 24, 47], ({ point, loft }) => {
     loft(profile, 35, 46, (x, y, z, v, u, depth) => {
-      if (z >= 36 && z <= 45 && Math.abs(x) <= 2) {
-        const ax = Math.abs(x);
-        const troughY = 21 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? pal.oralTongueHex : pal.oralGumHex;
+      if (z >= 42 && z <= 43 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 22 : 20;
+        if (y > yTop) return null;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === pal.oralTongueHex || col === pal.oralGumHex) {
+        return ferretSkin(x, y, z, v);
+      }
+      return col;
     });
-    box(point, -2, 17, 36, 2, 17, 44, pal.snowWhite);
-    for (let z = 36; z <= 44; z++) {
+    for (let z = 36; z <= 41; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 19; y <= 21; y++) point(x, y, z, pal.snowWhite(x, y, z));
+      }
+    }
+    for (let z = 42; z <= 43; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const troughY = 21 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        point(x, troughY, z, ax <= 1 ? pal.oralTongueHex : pal.oralGumHex);
+        if (ax === 2) {
+          for (let y = 20; y <= 22; y++) point(x, y, z, pal.snowWhite(x, y, z));
+        } else {
+          point(x, 19, z, pal.snowWhite(x, 19, z));
+          point(x, 20, z, ax === 0 ? pal.oralTongueHex : pal.snowWhite(x, 20, z));
+        }
+      }
+    }
+    for (let z = 44; z <= 45; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 20, z, pal.snowWhite(x, 20, z));
+        point(x, 21, z, pal.snowWhite(x, 21, z));
       }
     }
   });

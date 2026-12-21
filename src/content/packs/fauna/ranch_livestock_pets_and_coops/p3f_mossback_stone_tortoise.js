@@ -350,7 +350,14 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
       };
       const draw = { point, rod, loft, clear };
       plugHead.draw(draw.loft, PAL.skinOlive);
-      draw.loft(HEAD_PROFILE, 30, 42, mouth.upper);
+      draw.loft(HEAD_PROFILE, 30, 42, (x, y, z, v, u, depth) => {
+        const c = mouth.upper(x, y, z, v, u, depth);
+        if (c == null) return null;
+        if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+          return skinShade(x, y, z, v);
+        }
+        return c;
+      });
       mouth.dentition(draw, true);
       draw.rod([[0, 16.0, 41.0, 1.1], [0, 15.6, 42.2, 0.9]], PAL.beakHorn);
       // Option B Living Eyes at exact original coordinates
@@ -374,23 +381,31 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
           }
         }
       }
-      // Sealed throat bulkhead + vaulted palate cavity
-      for (let z = 31; z <= 34; z++) {
+      // Interior-only sealed throat bulkhead (z = 32..33) + enclosed vaulted palate cavity (z = 36..38)
+      for (let z = 32; z <= 33; z++) {
         for (let x = -2; x <= 2; x++) {
           for (let y = 12; y <= 16; y++) point(x, y, z, mouth.meta.throat);
+          point(x, 11, z, PAL.skinWrinkle);
+        }
+        for (const s of [-1, 1]) {
+          for (let y = 12; y <= 16; y++) point(s * 3, y, z, PAL.skinOlive);
         }
       }
       for (let z = 36; z <= 38; z++) {
-        for (let x = -2; x <= 2; x++) {
-          const ax = Math.abs(x);
-          const roofY = 15 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-          for (let y = 10; y < roofY; y++) clear(x, y, z);
-          point(x, roofY, z, PAL.palate);
+        for (let y = 10; y < 18; y++) clear(0, y, z);
+        point(0, 18, z, PAL.palate);
+        point(0, 19, z, skinShade(0, 19, z, 0.7));
+        for (const s of [-1, 1]) {
+          for (let y = 10; y < 16; y++) clear(s, y, z);
+          for (let y = 16; y <= 18; y++) point(s, y, z, skinShade(s, y, z, 0.2));
+          for (let y = 10; y < 15; y++) clear(s * 2, y, z);
+          for (let y = 15; y <= 18; y++) point(s * 2, y, z, skinShade(s * 2, y, z, 0.0));
         }
       }
+      point(0, 18, 39, skinShade(0, 18, 39, 0.7));
       for (let z = 39; z <= 43; z++) {
         for (let x = -1; x <= 1; x++) {
-          for (let y = 10; y <= 14; y++) clear(x, y, z);
+          for (let y = 12; y <= 14; y++) clear(x, y, z);
         }
       }
     });
@@ -398,23 +413,31 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW (articulated lower tortoise beak carved by oralSculpt)
   part('jaw', 'head', [0, 14, 32], [-5, 9, 32], [5, 16, 42], (draw) => {
-    const troughAt = (x) => {
-      const ax = Math.abs(x);
-      return 13 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-    };
+    const troughAt = (x) => (Math.abs(x) === 2 ? 14 : 12);
     for (let z = 32; z <= 34; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 13; y <= 15; y++) draw.point(x, y, z, mouth.meta.throat);
+        for (let y = 13; y <= 15; y++) draw.point(x, y, z, PAL.skinOlive);
       }
     }
     draw.loft(HEAD_PROFILE, 32, 41, (x, y, z, v, u, depth) => {
       if (z >= 36 && z <= 38 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return skinShade(x, y, z, v);
+      return c;
     });
     for (let z = 36; z <= 38; z++) {
-      for (let x = -2; x <= 2; x++) {
-        draw.point(x, troughAt(x), z, PAL.tongue);
+      draw.point(0, 11, z, PAL.skinWrinkle);
+      draw.point(0, 12, z, PAL.tongue);
+      for (const s of [-1, 1]) {
+        draw.point(s, 11, z, PAL.skinWrinkle);
+        draw.point(s, 12, z, PAL.skinOlive);
+        for (let y = 11; y <= 14; y++) draw.point(s * 2, y, z, PAL.skinOlive);
       }
+    }
+    for (let z = 39; z <= 41; z++) {
+      draw.point(0, 12, z, PAL.beakHorn);
+      draw.point(0, 13, z, PAL.beakHorn);
     }
   });
 

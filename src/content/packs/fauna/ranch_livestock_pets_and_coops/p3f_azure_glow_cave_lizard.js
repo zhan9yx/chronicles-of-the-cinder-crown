@@ -351,7 +351,14 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 22, -1, 0.20, 2);
   sculptMatBone(r, 'head', 'neck', [0, 15, 22], [-8, 9, headPlug.from - 2], [8, 23, 36], ops => {
     const { point, clear, loft } = ops;
-    loft(profile, 22, 34, mouth.upper);
+    loft(profile, 22, 34, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return lizardSkin(x, y, z, v, u);
+      }
+      return col;
+    });
     headPlug.draw(loft, pal.slateDark);
     mouth.dentition(ops, true);
     // Option B micro-recessed cyan-gold subterranean eyes & azure brow ridges
@@ -384,50 +391,69 @@ export function buildVisual(ctx = {}) {
     }
     // Crown azure glow jewel scale
     box(point, -1, 19, 23, 1, 20, 25, pal.azureCore);
-    // Sealed throat bulkhead + vaulted palate cavity
-    for (let z = 20; z <= 23; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 11; y <= 15; y++) point(x, y, z, mouth.meta.throat);
-      }
+    // Interior-only sealed throat bulkhead at z = 21 wrapped in slate hide
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 11; y <= 15; y++) point(x, y, 21, mouth.meta.throat);
+      point(x, 10, 21, pal.slateDark(x, 10, 21));
     }
+    for (let y = 11; y <= 15; y++) {
+      for (const sx of [-3, 3]) point(sx, y, 21, pal.slateDark(sx, y, 21));
+    }
+    // Interior-only vaulted palate cavity (z = 25..27) strictly at x = 0 beneath dorsal skull
     for (let z = 25; z <= 27; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = 14 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const roofY = ax <= 1 ? 16 : 14;
         for (let y = 9; y < roofY; y++) clear(x, y, z);
-        point(x, roofY, z, pal.oralPalateHex);
+        if (ax === 0) {
+          point(0, roofY, z, pal.oralPalateHex);
+          point(0, roofY + 1, z, pal.slateDark(0, roofY + 1, z));
+        } else {
+          for (let y = roofY; y <= 16; y++) point(x, y, z, pal.slateDark(x, y, z));
+        }
       }
     }
+    for (let z = 25; z <= 30; z++) clear(0, 13, z);
   });
 
   // 5. Jaw (OralSculpt lower lizard jaw + solid slate lower chin for LOD1 robustness)
   part('jaw', 'head', jawHinge, [-6, 8, 21], [6, 17, 35], ops => {
     const { point, loft } = ops;
-    const troughAt = (x) => {
-      const ax = Math.abs(x);
-      return 12 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-    };
+    const troughAt = (x) => (Math.abs(x) <= 1 ? 11 : 13);
     const safePt = (x, y, z, col, mat) => {
       if (z >= 25 && z <= 27 && Math.abs(x) <= 2 && y > troughAt(x)) return;
       point(x, y, z, col, mat);
     };
     for (let z = 21; z <= 23; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 12; y <= 14; y++) point(x, y, z, mouth.meta.throat);
+        for (let y = 12; y <= 14; y++) point(x, y, z, pal.slateDark(x, y, z));
       }
     }
     loft(profile, jawHinge[2], 34, (x, y, z, v, u, depth) => {
       if (z >= 25 && z <= 27 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return lizardSkin(x, y, z, v, u);
+      }
+      return col;
     });
     mouth.dentition({ ...ops, point: safePt }, false);
     // Solid lower slate chin (guarantees non-empty LOD1)
     box(safePt, -3, 10, 22, 3, 12, 32, pal.slateBelly);
     for (let z = 25; z <= 27; z++) {
       for (let x = -2; x <= 2; x++) {
-        point(x, troughAt(x), z, pal.oralTongueHex);
+        const ax = Math.abs(x);
+        point(x, 9, z, pal.slateBelly(x, 9, z));
+        point(x, 10, z, pal.slateBelly(x, 10, z));
+        if (ax === 0) {
+          point(0, 11, z, pal.oralTongueHex);
+        } else {
+          for (let y = 11; y <= troughAt(x); y++) point(x, y, z, pal.slateDark(x, y, z));
+        }
       }
     }
+    point(0, 11, 28, pal.slateBelly(0, 11, 28));
   });
 
   // 6. Flexible 4-Segment Bioluminescent Cave-Lizard Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)

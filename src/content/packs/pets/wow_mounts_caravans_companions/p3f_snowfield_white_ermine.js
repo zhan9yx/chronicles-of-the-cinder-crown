@@ -325,28 +325,45 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 }
 
   // 4. Head (OralSculpt upper mouth, rounded ears, Option B living eyes, pink nose)
+  const isOralCol = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
   const headPlug = loftSocketPlug(profile, 32, -1, 0.20, 2);
   sculptBoneWithMat(r, 'head', 'neck', [0, 25, 32], [-8, 18, headPlug.from - 2], [8, 35, 46], ops => {
     const { point, rod, loft, clear } = ops;
-    loft(profile, 32, 44, mouth.upper);
+    loft(profile, 32, 44, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? ermineSkin(x, y, z, v) : c;
+    });
     headPlug.draw(loft, pal.creamBelly);
     mouth.dentition(ops, true);
-    // Seal oral throat back-wall and sculpt vaulted palate roof
-    for (let z = 32; z <= mouth.meta.back; z++) {
-      for (let x = -4; x <= 4; x++) {
-        for (let y = 18; y <= 26; y++) {
-          point(x, y, z, z >= 33 ? mouth.meta.throat : pal.snowWhite(x, y, z));
+    // Sealed interior throat bulkhead at z = 33..34 wrapped in snow-white winter coat
+    for (let z = 33; z <= 34; z++) {
+      for (let y = 20; y <= 24; y++) {
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+        point(-3, y, z, pal.snowWhite(-3, y, z));
+        point(3, y, z, pal.snowWhite(3, y, z));
+      }
+      for (let x = -2; x <= 2; x++) {
+        point(x, 19, z, pal.creamBelly(x, 19, z));
+        point(x, 25, z, pal.snowWhite(x, 25, z));
+      }
+    }
+    // Interior-only vaulted palate at z = 40..41 shielded above, on sides, and in front by snow-white muzzle
+    for (let z = 40; z <= 41; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 25 : ax === 1 ? 23 : 22;
+        for (let y = 18; y < roofY; y++) clear(x, y, z);
+        if (ax === 0) {
+          point(x, roofY, z, pal.oralPalateHex);
+          point(x, roofY + 1, z, pal.snowWhite(x, roofY + 1, z));
+        } else {
+          for (let y = roofY; y <= 25; y++) point(x, y, z, pal.snowWhite(x, y, z));
         }
       }
     }
-    for (let z = mouth.meta.back + 1; z <= 43; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = 23 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = 18; y < roofY; y++) clear(x, y, z);
-        point(x, roofY, z, pal.oralPalateHex);
-        point(x, roofY + 1, z, pal.oralPalateHex);
-      }
+    for (let z = 42; z <= 43; z++) {
+      point(0, 25, z, pal.snowWhite(0, 25, z));
     }
     // Rounded winter-white ears with rosy pink inner hollows + dark bead eyes
     for (const side of [-1, 1]) {
@@ -372,18 +389,34 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   // 5. Jaw (OralSculpt lower jaw + solid snow-white chin for LOD1 robustness)
   sculptBoneWithMat(r, 'jaw', 'head', jawHinge, [-6, 17, 32], [6, 25, 45], ops => {
     const { point, clear, loft } = ops;
-    loft(profile, jawHinge[2], 44, mouth.lower);
+    loft(profile, jawHinge[2], 44, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? pal.snowWhite(x, y, z) : c;
+    });
     mouth.dentition(ops, false);
     // Solid snow-white lower chin (guarantees non-empty LOD1)
-    box(point, -3, 19, 34, 3, 21, 42, pal.snowWhite);
-    // Contoured tongue trough
-    for (let z = mouth.meta.back + 1; z <= 43; z++) {
+    box(point, -3, 19, 34, 3, 20, 42, pal.snowWhite);
+    // Interior-only cupped tongue trough at z = 40..41
+    for (let z = 40; z <= 41; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const floorY = 22 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = floorY + 1; y <= 25; y++) clear(x, y, z);
-        point(x, floorY, z, pal.oralTongueHex);
-        if (floorY - 1 >= 17) point(x, floorY - 1, z, pal.oralTongueHex);
+        const yTop = ax === 2 ? 22 : 20;
+        for (let y = yTop + 1; y <= 25; y++) clear(x, y, z);
+        point(x, 19, z, pal.snowWhite(x, 19, z));
+        if (ax === 2) {
+          for (let y = 20; y <= 22; y++) point(x, y, z, pal.snowWhite(x, y, z));
+        } else if (ax === 1) {
+          point(x, 20, z, pal.snowWhite(x, 20, z));
+        } else {
+          point(x, 20, z, pal.oralTongueHex);
+        }
+      }
+    }
+    for (let z = 42; z <= 43; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 19, z, pal.snowWhite(x, 19, z));
+        point(x, 20, z, pal.snowWhite(x, 20, z));
       }
     }
   });

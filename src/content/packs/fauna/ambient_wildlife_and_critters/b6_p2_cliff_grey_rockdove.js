@@ -271,7 +271,7 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
   const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
 
   // Clean articulated rockdove beak without external pink gum tint
-  const hinge = [0, 29, 22];
+  const hinge = [0, 29, 20];
   const beakLipY = (z) => 29.2 - 0.06 * Math.max(0, z - 22);
   const shadeHeadFeather = (x, y, z, ny, nx) => {
     if (z >= 22 && z <= 24 && ny > 0.28 && Math.abs(nx) < 0.72) return PAL.cereWhite;
@@ -285,7 +285,7 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
   const plugTailTorso = loftSocketPlug(tail, -17, 1, 0.32, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
-    oral: { tip: 29, back: 23, palate: 0xc28a8a, tongue: 0xd47a84, throat: 0x3b1c22 },
+    oral: { tip: 26, back: 21, palate: 0xc28a8a, tongue: 0xd47a84, throat: 0x3b1c22 },
     limits: ROCKDOVE_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -379,41 +379,50 @@ function buildRockdoveRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
-    // Throat bulkhead (z = 22..23) + vaulted oral palate roof (z = 25..26) + open airway
+    // Interior-only throat bulkhead at z = 20 (enclosed in slate skull) + vaulted interior palate at z = 23
     for (let x = -2; x <= 2; x++) {
-      for (let y = 27; y <= 31; y++) {
-        for (let z = 22; z <= 23; z++) setMat(x, y, z, 0x3b1c22, 1);
-      }
-      const yRoof = 29 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-      for (let z = 25; z <= 26; z++) {
-        for (let y = 24; y < yRoof; y++) clearMat(x, y, z);
-        setMat(x, yRoof, z, 0xc28a8a, 1);
+      for (let y = 27; y <= 31; y++) setMat(x, y, 20, 0x3b1c22, 1);
+      setMat(x, 26, 20, PAL.slateMain, 1);
+      const ax = Math.abs(x);
+      const yRoof = ax === 0 ? 31 : ax === 1 ? 29 : 28;
+      for (let y = 24; y < yRoof; y++) clearMat(x, y, 23);
+      if (ax === 0) {
+        setMat(0, yRoof, 23, 0xc28a8a, 1);
+        setMat(0, yRoof + 1, 23, PAL.cereWhite, 1);
+      } else {
+        for (let y = yRoof; y <= 31; y++) setMat(x, y, 23, PAL.slateMain, 1);
       }
     }
-    for (let z = 26; z <= 31; z++) {
-      for (let x = -1; x <= 1; x++) clearMat(x, 28, z);
-    }
+    setMat(0, 31, 24, PAL.beakDark, 1);
+    for (const s of [-1, 1]) setMat(s * 3, 27, 20, PAL.slateMain, 1);
   });
 
-  // 4. JAW (slender articulated lower beak in natural dark slate keratin + cupped oral tongue)
-  partEye('jaw', 'head', hinge, [-3, 25, hinge[2] - 2], [3, 30, 30], (draw, setMat, clearMat) => {
-    for (let z = hinge[2] - 1; z <= 29; z++) {
-      const t = (z - (hinge[2] - 1)) / 8;
-      const halfW = t < 0.55 ? 1 : 0;
-      const yTop = Math.floor(beakLipY(z));
-      const yBot = z <= hinge[2] + 2 ? yTop - 1 : yTop;
-      for (let x = -halfW; x <= halfW; x++) {
-        for (let y = yBot; y <= yTop; y++) {
-          const col = z === hinge[2] - 1 ? PAL.slateDeep : z >= 28 ? PAL.beakTip : PAL.beakDark;
-          draw.point(x, y, z, col);
-        }
+  // 4. JAW (slender articulated lower beak in natural dark slate keratin + interior-only oral tongue)
+  partEye('jaw', 'head', hinge, [-3, 25, hinge[2]], [3, 30, 30], (draw, setMat, clearMat) => {
+    // Solid TMJ anchor tucked inside slate skull (z = 20..22)
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 28; y <= 29; y++) draw.point(x, y, z, PAL.slateDeep);
       }
     }
-    for (let x = -2; x <= 2; x++) {
-      const yTop = 29 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-      for (let z = 25; z <= 26; z++) {
-        for (let y = 26; y <= 30; y++) clearMat(x, y, z);
-        for (let y = 25; y <= yTop; y++) setMat(x, y, z, 0xd47a84, 1);
+    // Interior-only cupped tongue trough at z = 23 enclosed by slate feathers
+    setMat(0, 26, 23, PAL.slateMain, 1);
+    setMat(0, 27, 23, 0xd47a84, 1);
+    for (const s of [-1, 1]) {
+      for (let y = 26; y <= 29; y++) setMat(s, y, 23, PAL.slateMain, 1);
+    }
+    setMat(0, 27, 24, PAL.beakDark, 1);
+    // Clean untouched slender tapered lower beak (z = 24..29)
+    for (let z = 24; z <= 29; z++) {
+      const t = (z - 21) / 8;
+      const halfW = t < 0.55 ? 1 : 0;
+      const yTop = Math.floor(beakLipY(z));
+      const yBot = z <= 24 ? yTop - 1 : yTop;
+      for (let x = -halfW; x <= halfW; x++) {
+        for (let y = yBot; y <= yTop; y++) {
+          const col = z >= 28 ? PAL.beakTip : PAL.beakDark;
+          draw.point(x, y, z, col);
+        }
       }
     }
   });

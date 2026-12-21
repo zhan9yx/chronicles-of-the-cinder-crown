@@ -321,7 +321,14 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(headProfile, 29, -1, 0.20, 2);
   partEye('head', 'neck', [0, 52, 29], [-18, 42, 16], [18, 67, 46], (ops, setMat, clearMat) => {
     const { point, rod, loft } = ops;
-    loft(headProfile, 29, 44, mouth.upper);
+    loft(headProfile, 29, 44, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === pal.oralPalateHex || col === pal.oralGumHex) {
+        return sheepHeadSkin(x, y, z, v);
+      }
+      return col;
+    });
     headPlug.draw(loft, pal.coatDark);
     mouth.dentition(ops, true);
 
@@ -352,13 +359,15 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
-    // Sealed throat bulkhead & exposed vaulted upper palate
-    for (let z = 32; z <= 35; z++) {
+    // Interior-only sealed throat bulkhead (z = 32..33) wrapped in cream/coat fur & vaulted upper palate
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -3; x <= 3; x++) point(x, 45, z, pal.coatCream(x, 45, z));
       for (let y = 46; y <= 50; y++) {
+        for (const sx of [-3, 3]) point(sx, y, z, pal.coatGreyBrown(sx, y, z));
         for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
       }
     }
-    for (let z = 37; z <= 41; z++) {
+    for (let z = 39; z <= 41; z++) {
       for (let y = 42; y <= 50; y++) clearMat(0, y, z);
       point(0, 51, z, pal.oralPalateHex);
     }
@@ -371,13 +380,26 @@ export function buildVisual(ctx = {}) {
     const { point, loft } = ops;
     // Solid lower chin beneath oral cavity (guarantees non-empty LOD1 without flattening tongue trough)
     box(point, -3, 44, 33, 3, 45, 42, pal.coatCream);
-    loft(headProfile, jawHinge[2] + 1, 44, mouth.lower);
+    loft(headProfile, jawHinge[2] + 1, 44, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === pal.oralTongueHex || col === pal.oralGumHex) {
+        return pal.coatCream(x, y, z);
+      }
+      return col;
+    });
     mouth.dentition(ops, false);
-    for (let z = 37; z <= 41; z++) {
+    for (let z = 39; z <= 41; z++) {
       for (let x = -2; x <= 2; x++) {
-        const topY = x === 0 ? 48 : Math.abs(x) === 1 ? 47 : 45;
+        const ax = Math.abs(x);
+        const topY = ax === 2 ? 47 : 45;
         for (let y = topY + 1; y <= 51; y++) clearMat(x, y, z);
-        point(x, topY, z, x === 0 ? pal.oralTongueHex : Math.abs(x) === 1 ? pal.oralGumHex : pal.coatCream(x, topY, z));
+        if (ax === 2) {
+          for (let y = 44; y <= 47; y++) point(x, y, z, pal.coatCream(x, y, z));
+        } else {
+          point(x, 44, z, pal.coatCream(x, 44, z));
+          point(x, 45, z, ax === 0 ? pal.oralTongueHex : pal.coatCream(x, 45, z));
+        }
       }
     }
   });

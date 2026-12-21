@@ -477,7 +477,14 @@ export function build(ctx = {}) {
 
   // 4. Noble Stag Head, Glowing Gold Eyes & Towering Branched Lightning Antlers (`head`, z = 34..50)
   sculptMatBone(builder, 'head', 'neck', [0, 56, 34], [-27, 48, 20], [27, 87, 52], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 34, 50, mouth.upper);
+    loft(BODY_PROFILE, 34, 50, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === ORAL_PALATE || col === ORAL_GUM) {
+        return shadeVioletStag(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_VIOLET);
 
@@ -511,29 +518,43 @@ export function build(ctx = {}) {
     // Subtle glowing fulgurite forehead diamond crest
     point(0, 59, 43, ARC_CYAN);
     point(0, 60, 42, ARC_WHITE_GOLD);
-    for (let z = 40; z <= 43; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 51; y <= 55; y++) point(x, y, z, mouth.meta.throat);
+    // Interior-only sealed throat bulkhead (z = 40..41) wrapped below/sides in violet-indigo coat
+    for (let z = 40; z <= 41; z++) {
+      for (let x = -3; x <= 3; x++) point(x, 50, z, FUR_DEEP_INDIGO(x, 50, z));
+      for (let y = 51; y <= 55; y++) {
+        for (const sx of [-3, 3]) point(sx, y, z, FUR_VIOLET(sx, y, z));
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
       }
     }
+    // Interior-only vaulted palate roof (z = 45..46)
     for (let z = 45; z <= 46; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 54 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        const yRoof = ax <= 1 ? 55 : 53;
         for (let y = 48; y < yRoof; y++) clear(x, y, z);
-        point(x, yRoof, z, ORAL_PALATE);
+        if (ax === 2) {
+          for (let y = 53; y <= 55; y++) point(x, y, z, FUR_VIOLET(x, y, z));
+        } else {
+          point(x, 55, z, ax === 0 ? ORAL_PALATE : FUR_VIOLET(x, 55, z));
+          point(x, 56, z, FUR_VIOLET(x, 56, z));
+        }
       }
     }
-    for (let z = 45; z <= 50; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 52; y <= 54; y++) clear(x, y, z);
-      }
+    for (let z = 47; z <= 50; z++) {
+      for (let x = -1; x <= 1; x++) clear(x, 52, z);
     }
   });
 
   // 5. Articulated Slender Lower Jaw (`jaw`)
   sculptMatBone(builder, 'jaw', 'head', [0, 53, 40], [-4, 49, 39], [4, 54, 50], ({ point, clear, rod, loft }) => {
-    loft(BODY_PROFILE, 40, 49, mouth.lower);
+    loft(BODY_PROFILE, 40, 49, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === ORAL_TONGUE || col === ORAL_GUM) {
+        return shadeVioletStag(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, false);
     fillTaperedTube(point, 0, 51, 44, 0, 49, 42, 1.3, 0.6, (x, y, z) =>
       MANE_SILVER_LAVENDER(x, y, z),
@@ -541,9 +562,14 @@ export function build(ctx = {}) {
     for (let z = 45; z <= 46; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yTop = 54 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 50; y <= 54; y++) clear(x, y, z);
-        for (let y = 49; y <= yTop; y++) point(x, y, z, ORAL_TONGUE);
+        const yTop = ax === 2 ? 53 : 51;
+        for (let y = yTop + 1; y <= 54; y++) clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 50; y <= 53; y++) point(x, y, z, FUR_VIOLET(x, y, z));
+        } else {
+          point(x, 50, z, FUR_DEEP_INDIGO(x, 50, z));
+          point(x, 51, z, ax === 0 ? ORAL_TONGUE : FUR_VIOLET(x, 51, z));
+        }
       }
     }
   });

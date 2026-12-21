@@ -238,7 +238,7 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
   const plugT0 = loftSocketPlug(profile, -25, 1, 0.46, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
-    oral: { ...mouth.meta, back: 31, tip: 36 },
+    oral: { ...mouth.meta, back: 30, tip: 35 },
     limits: LOACH_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -256,7 +256,14 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
   // 2. HEAD (blunt snout, small high-set golden eyes, 3 pairs of short sensory barbels, oralSculpt mouth)
   partMat(kernel.bone, 'head', 'spine_0', [0, 9, 20], [-7, 3, plugHead.from], [7, 15, 41], (draw) => {
     plugHead.draw(draw.loft, PAL.backOlive);
-    draw.loft(profile, 20, 36, mouth.upper);
+    draw.loft(profile, 20, 36, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return loachShade(x, y, z, v, u);
+      }
+      return c;
+    });
 
     // Option B micro-recessed high-set golden-ringed loach eyes seated flush on dorsal skull
     for (const s of [-1, 1]) {
@@ -302,27 +309,45 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
         PAL.barbelTip,
       );
     }
-    // Sealed throat bulkhead & vaulted upper palate
-    for (let z = 28; z <= 31; z++) {
-      for (let y = 5; y <= 9; y++) {
-        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
-      }
-    }
+    // Interior-only sealed throat bulkhead (z = 28) & enclosed vaulted upper palate (z = 32)
     for (let x = -2; x <= 2; x++) {
-      const roofY = x === 0 ? 11 : Math.abs(x) === 1 ? 10 : 8;
-      for (let y = 3; y < roofY; y++) draw.clear(x, y, 33);
-      draw.point(x, roofY, 33, x === 0 ? mouth.meta.palate : mouth.meta.gum);
+      for (let y = 5; y <= 9; y++) draw.point(x, y, 28, mouth.meta.throat);
+      draw.point(x, 4, 28, PAL.bellyYellow);
     }
+    for (const s of [-1, 1]) {
+      for (let y = 5; y <= 9; y++) draw.point(s * 3, y, 28, loachShade(s * 3, y, 28, 0, s));
+    }
+    for (let y = 3; y < 10; y++) draw.clear(0, y, 32);
+    draw.point(0, 10, 32, mouth.meta.palate);
+    draw.point(0, 11, 32, loachShade(0, 11, 32, 0.8, 0));
+    for (const s of [-1, 1]) {
+      for (let y = 3; y < 8; y++) draw.clear(s, y, 32);
+      for (let y = 8; y <= 10; y++) draw.point(s, y, 32, loachShade(s, y, 32, 0.2, s * 0.4));
+      for (let y = 3; y < 7; y++) draw.clear(s * 2, y, 32);
+      for (let y = 7; y <= 10; y++) draw.point(s * 2, y, 32, loachShade(s * 2, y, 32, 0.0, s * 0.8));
+    }
+    draw.point(0, 10, 33, loachShade(0, 10, 33, 0.8, 0));
   });
 
   // 3. JAW (articulated ventral mud-foraging lower jaw)
   partMat(kernel.bone, 'jaw', 'head', hinge, [-4, 4, 29], [4, 10, 37], (draw) => {
-    draw.loft(profile, 29, 35, mouth.lower);
-    for (let x = -2; x <= 2; x++) {
-      const topY = x === 0 ? 8 : Math.abs(x) === 1 ? 7 : 5;
-      for (let y = topY + 1; y <= 10; y++) draw.clear(x, y, 33);
-      draw.point(x, topY, 33, x === 0 ? PAL.tongue : Math.abs(x) === 1 ? mouth.meta.gum : PAL.bellyGold);
+    draw.loft(profile, 29, 35, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return loachShade(x, y, z, v, u);
+      return c;
+    });
+    for (let y = 7; y <= 10; y++) draw.clear(0, y, 32);
+    draw.point(0, 5, 32, PAL.bellyYellow);
+    draw.point(0, 6, 32, PAL.tongue);
+    for (const s of [-1, 1]) {
+      for (let y = 7; y <= 10; y++) draw.clear(s, y, 32);
+      draw.point(s, 5, 32, PAL.bellyYellow);
+      draw.point(s, 6, 32, PAL.bellyYellow);
+      for (let y = 9; y <= 10; y++) draw.clear(s * 2, y, 32);
+      for (let y = 5; y <= 8; y++) draw.point(s * 2, y, 32, PAL.bellyGold);
     }
+    draw.point(0, 6, 33, PAL.bellyYellow);
   });
 
   // 4-5. ROUNDED PECTORAL FINS (`fin_L`, `fin_R`)

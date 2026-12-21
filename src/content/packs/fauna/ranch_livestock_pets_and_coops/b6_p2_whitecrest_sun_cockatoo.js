@@ -428,20 +428,32 @@ export function buildVisual(ctx = {}) {
           point(s * 7, 40, ez, PAL.eyeRing, 'eyelid_skin');
         }
       }
-      // Sealed throat bulkhead + vaulted palate cavity
-      for (let z = 20; z <= 23; z++) {
+      // Sealed interior throat bulkhead at z = 21..22 wrapped in white head plumage + interior-only vaulted palate
+      for (let z = 21; z <= 22; z++) {
+        for (let y = 31; y <= 35; y++) {
+          for (let x = -2; x <= 2; x++) point(x, y, z, oralThroat);
+          point(-3, y, z, PAL.whitePure);
+          point(3, y, z, PAL.whitePure);
+        }
         for (let x = -2; x <= 2; x++) {
-          for (let y = 31; y <= 35; y++) point(x, y, z, oralThroat);
+          point(x, 30, z, PAL.whitePure);
+          point(x, 36, z, PAL.whitePure);
         }
       }
       for (let z = 25; z <= 27; z++) {
         for (let x = -2; x <= 2; x++) {
           const ax = Math.abs(x);
-          const roofY = 34 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          const roofY = ax === 0 ? 35 : ax === 1 ? 33 : 32;
           for (let y = 26; y < roofY; y++) clear(x, y, z);
-          point(x, roofY, z, oralPalate);
+          if (ax === 0) {
+            point(x, roofY, z, oralPalate);
+            point(x, roofY + 1, z, PAL.beakSlate);
+          } else {
+            for (let y = roofY; y <= 35; y++) point(x, y, z, PAL.beakDark);
+          }
         }
       }
+      point(0, 35, 28, PAL.beakDark);
     }
   );
 
@@ -453,19 +465,11 @@ export function buildVisual(ctx = {}) {
     [evenLo(-4), evenLo(28), evenLo(21)],
     [4, 34, 30],
     ({ point }) => {
-      const troughAt = (x) => {
-        const ax = Math.abs(x);
-        return 32 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-      };
-      for (let z = 21; z <= 23; z++) {
-        for (let x = -1; x <= 1; x++) {
-          for (let y = 32; y <= 34; y++) point(x, y, z, oralThroat);
-        }
-      }
+      const troughAt = (x) => (Math.abs(x) === 2 ? 32 : 30);
       for (let z = 23; z <= 28; z++) {
         const t = (z - 23) / 5;
         const halfW = t < 0.6 ? 2 : 1;
-        const yBot = z <= 25 ? 30 : 31;
+        const yBot = z <= 25 ? 29 : 30;
         const yTop = z <= 26 ? 32 : 33;
         for (let x = -halfW; x <= halfW; x++) {
           for (let y = yBot; y <= yTop; y++) {
@@ -476,9 +480,16 @@ export function buildVisual(ctx = {}) {
         }
       }
       for (let z = 25; z <= 27; z++) {
-        for (let x = -2; x <= 2; x++) {
-          point(x, troughAt(x), z, oralTongue);
+        for (let x = -2; x <= 2; x++) point(x, 29, z, PAL.beakDark);
+        for (const sx of [-2, 2]) {
+          for (let y = 30; y <= 32; y++) point(sx, y, z, PAL.beakDark);
         }
+        for (const sx of [-1, 1]) point(sx, 30, z, PAL.beakDark);
+        point(0, 30, z, oralTongue);
+      }
+      for (let x = -1; x <= 1; x++) {
+        point(x, 29, 28, PAL.beakTip);
+        point(x, 30, 28, PAL.beakTip);
       }
     }
   );

@@ -341,13 +341,14 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD: Flattened snake-like predatory skull, amber eyes & sharp upper teeth
-  partMat('head', 'torso', [0, 10, 22], [-9, 6, 19], [9, 19, 40], ({ point, clear, loft }) => {
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat || c === PAL.throat;
+  partMat('head', 'torso', [0, 10, 22], [-9, 5, 19], [9, 19, 40], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeSnakehead(x, y, z, 0));
     loft(SNAKEHEAD_PROFILE, 22, 38, (x, y, z, v, u, depth) => {
       if (z >= 27) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (isOralCol(oral)) return shadeSnakehead(x, y, z, v);
       }
       if (v > -0.3) return [shadeSnakehead(x, y, z, v), 'iridescent_scale'];
       return shadeSnakehead(x, y, z, v);
@@ -383,45 +384,52 @@ export function buildVisual(ctx = {}) {
       // Tubular anterior sensory nostrils near snout tip
       point(s * 2, 12, 36, PAL.umberDeep);
     }
-    // Sealed throat bulkhead + vaulted palate cavity
-    for (let z = 26; z <= 29; z++) {
+    // Sealed interior throat bulkhead at z = 27..28 wrapped in exterior snakehead scales
+    for (let z = 27; z <= 28; z++) {
+      for (let y = 6; y <= 10; y++) {
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+        point(-3, y, z, PAL.umberDeep);
+        point(3, y, z, PAL.umberDeep);
+      }
       for (let x = -2; x <= 2; x++) {
-        for (let y = 6; y <= 10; y++) point(x, y, z, mouth.meta.throat);
+        point(x, 5, z, PAL.bellyShade);
+        point(x, 11, z, PAL.umberMid);
       }
     }
+    // Interior-only vaulted palate cavity at z = 31..33
     for (let z = 31; z <= 33; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = 9 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = 6; y < roofY; y++) clear(x, y, z);
-        point(x, roofY, z, PAL.palate);
+        const roofY = ax === 0 ? 11 : ax === 1 ? 9 : 8;
+        for (let y = 5; y < roofY; y++) clear(x, y, z);
+        if (ax === 0) {
+          point(x, roofY, z, PAL.palate);
+          point(x, roofY + 1, z, PAL.umberMid);
+        } else {
+          for (let y = roofY; y <= 11; y++) point(x, y, z, PAL.umberDeep);
+        }
       }
     }
     for (let z = 34; z <= 39; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 6; y <= 8; y++) clear(x, y, z);
+        for (let y = 5; y <= 8; y++) clear(x, y, z);
       }
     }
+    point(0, 11, 34, PAL.umberMid);
   });
 
   // 3. JAW: Slightly protruding lower snakehead jaw with sharp fine teeth via oralSculpt
   part('jaw', 'head', [0, 8, 27], [-6, 3, 27], [6, 11, 40], ({ point, rod, loft }) => {
-    const troughAt = (x) => {
-      const ax = Math.abs(x);
-      return 7 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-    };
+    const troughAt = (x) => (Math.abs(x) === 2 ? 8 : 6);
     const safePt = (x, y, z, col) => {
       if (z >= 31 && z <= 33 && Math.abs(x) <= 2 && y > troughAt(x)) return;
       point(x, y, z, col);
     };
-    for (let z = 27; z <= 29; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 7; y <= 9; y++) point(x, y, z, mouth.meta.throat);
-      }
-    }
     loft(SNAKEHEAD_PROFILE, 27, 38, (x, y, z, v, u, depth) => {
       if (z >= 31 && z <= 33 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? (y <= 6 ? PAL.bellyShade : PAL.umberDeep) : c;
     });
     mouth.dentition({ point: safePt }, false);
     // Signature slightly jutting snakehead lower chin lip at z = 39
@@ -430,8 +438,17 @@ export function buildVisual(ctx = {}) {
       return y === 7 ? PAL.bellyShade : PAL.umberDeep;
     });
     for (let z = 31; z <= 33; z++) {
-      for (let x = -2; x <= 2; x++) {
-        point(x, troughAt(x), z, PAL.tongue);
+      for (let x = -2; x <= 2; x++) point(x, 5, z, PAL.bellyShade);
+      for (const sx of [-2, 2]) {
+        for (let y = 6; y <= 8; y++) point(sx, y, z, PAL.umberDeep);
+      }
+      for (const sx of [-1, 1]) point(sx, 6, z, PAL.bellyShade);
+      point(0, 6, z, PAL.tongue);
+    }
+    for (let z = 34; z <= 38; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 5, z, PAL.bellyShade);
+        point(x, 6, z, PAL.bellyShade);
       }
     }
   });

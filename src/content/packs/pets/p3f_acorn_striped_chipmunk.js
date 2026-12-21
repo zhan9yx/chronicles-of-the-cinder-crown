@@ -308,6 +308,30 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
+      if (boneName === 'jaw') {
+        for (let z = 22; z <= 23; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yTop = ax === 2 ? 15 : 13;
+            for (let y = yTop + 1; y <= 16; y++) clearSem(x, y, z);
+            stampSem(x, 12, z, PAL.bellyCream, 1);
+            if (ax === 2) {
+              for (let y = 13; y <= 15; y++) stampSem(x, y, z, PAL.bellyCream, 1);
+            } else if (ax === 1) {
+              stampSem(x, 13, z, PAL.bellyCream, 1);
+            } else {
+              stampSem(x, 13, z, PAL.tongue, 1);
+            }
+          }
+        }
+        for (let z = 24; z <= 25; z++) {
+          for (let x = -1; x <= 1; x++) {
+            stampSem(x, 12, z, PAL.bellyCream, 1);
+            stampSem(x, 13, z, PAL.bellyCream, 1);
+          }
+        }
+        return;
+      }
       // Option B recessed eye socket cavity + solid dark backing
       for (const _es of [-1, 1]) {
         for (let _oy = 0; _oy <= 1; _oy++) {
@@ -318,35 +342,36 @@ export function buildVisual(ctx = {}) {
           stampSem(_es * 4, 19 + _oy, 20, 0x111014, 1);
         }
       }
-        if (boneName === 'jaw') {
-          for (let z = 22; z <= 23; z++) {
-            for (let x = -2; x <= 2; x++) {
-              const ax = Math.abs(x);
-              const yTop = 16 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-              for (let y = 13; y <= 16; y++) clearSem(x, y, z);
-              for (let y = 12; y <= yTop; y++) stampSem(x, y, z, PAL.tongue, 1);
-            }
-          }
-          return;
+      // Sealed interior throat bulkhead at z = 19..20 wrapped in chipmunk fur + interior-only vaulted palate
+      for (let z = 19; z <= 20; z++) {
+        for (let y = 12; y <= 16; y++) {
+          for (let x = -2; x <= 2; x++) stampSem(x, y, z, mouth.meta.throat, 1);
+          stampSem(-3, y, z, PAL.cinnamonMid, 1);
+          stampSem(3, y, z, PAL.cinnamonMid, 1);
         }
-        for (let z = 19; z <= 20; z++) {
-          for (let x = -2; x <= 2; x++) {
-            for (let y = 12; y <= 17; y++) stampSem(x, y, z, mouth.meta.throat, 1);
-          }
+        for (let x = -2; x <= 2; x++) {
+          stampSem(x, 11, z, PAL.bellyCream, 1);
+          stampSem(x, 17, z, PAL.cinnamonMid, 1);
         }
-        for (let z = 22; z <= 23; z++) {
-          for (let x = -2; x <= 2; x++) {
-            const ax = Math.abs(x);
-            const yRoof = 16 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-            for (let y = 11; y < yRoof; y++) clearSem(x, y, z);
+      }
+      for (let z = 22; z <= 23; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax === 0 ? 18 : ax === 1 ? 16 : 15;
+          for (let y = 11; y < yRoof; y++) clearSem(x, y, z);
+          if (ax === 0) {
             stampSem(x, yRoof, z, PAL.palate, 1);
+            stampSem(x, yRoof + 1, z, PAL.cinnamonMid, 1);
+          } else {
+            for (let y = yRoof; y <= 18; y++) stampSem(x, y, z, PAL.cinnamonMid, 1);
           }
         }
-        for (let z = 23; z <= 26; z++) {
-          for (let x = -1; x <= 1; x++) {
-            for (let y = 14; y <= 16; y++) clearSem(x, y, z);
-          }
-        }
+      }
+      for (let z = 24; z <= 26; z++) {
+        clearSem(0, 15, z);
+      }
+      stampSem(0, 18, 24, PAL.cinnamonMid, 1);
+      stampSem(0, 18, 25, PAL.cinnamonMid, 1);
         for (const s of [-1, 1]) {
           const ex = s * 4;
           for (let ox = 0; ox <= 1; ox++) {
@@ -392,13 +417,14 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Expressive chipmunk skull, chubby cheek pouches, facial eye-stripes & bright eyes
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat || c === PAL.throat;
   part('head', 'neck_0', [0, 17, 14], [-9, 11, 11], [9, 25, 28], ({ point, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeChipmunkCoat(x, y, z, 0));
     loft(CHIPMUNK_PROFILE, 14, 26, (x, y, z, v, u, depth) => {
       if (z >= 19) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (isOralCol(oral)) return shadeChipmunkCoat(x, y, z, v);
       }
       // Rosy-brown button nose tip
       if (z >= 25 && Math.abs(x) <= 1 && v >= -0.1) return PAL.noseRose;
@@ -433,7 +459,11 @@ export function buildVisual(ctx = {}) {
 
   // 5. JAW: Articulated lower rodent jaw via oralSculpt
   part('jaw', 'head', [0, 14.6, 19], [-4, 12, 18], [4, 16, 26], ({ point, rod, loft }) => {
-    loft(CHIPMUNK_PROFILE, 19, 25, mouth.lower);
+    loft(CHIPMUNK_PROFILE, 19, 25, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.bellyCream : c;
+    });
   });
 
   // 6 & 7. EAR_L / EAR_R: Perky small rounded woodland chipmunk ears

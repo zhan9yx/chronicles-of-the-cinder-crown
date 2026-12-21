@@ -369,7 +369,7 @@ export function buildVisual(ctx = {}) {
   const plugT3 = loftSocketPlug(saltBeastProfile, -48, 1, 0.42, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 34, tip: 41 },
     limits: SALTBEAST_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -405,26 +405,48 @@ export function buildVisual(ctx = {}) {
           }
         };
         if (boneName === 'jaw') {
-          for (let z = 37; z <= 40; z++) {
+          for (let z = 36; z <= 38; z++) {
             for (let x = -2; x <= 2; x++) {
               const ax = Math.abs(x);
-              const troughY = 15 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+              const troughY = ax <= 1 ? 13 : 15;
               for (let y = troughY + 1; y <= 17; y++) clearSem(x, y, z);
-              stampSem(x, troughY, z, mouth.meta.tongue, 1);
-              stampSem(x, troughY - 1, z, mouth.meta.tongue, 1);
+              stampSem(x, 11, z, PAL.seaBlueDark, 1);
+              stampSem(x, 12, z, PAL.seaBlueDark, 1);
+              if (ax === 0) {
+                stampSem(0, troughY, z, mouth.meta.tongue, 1);
+              } else {
+                for (let y = 13; y <= troughY; y++) stampSem(x, y, z, PAL.seaBlueDark, 1);
+              }
             }
           }
+          stampSem(0, 13, 39, PAL.seaBlueDark, 1);
+          stampSem(0, 12, 39, PAL.seaBlueDark, 1);
           return;
         }
-        for (let z = 37; z <= 40; z++) {
+        // Interior-only throat bulkhead at z = 30 wrapped in marine hide
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 13; y <= 17; y++) stampSem(x, y, 30, mouth.meta.throat, 1);
+          stampSem(x, 12, 30, PAL.seaBlueDark, 1);
+        }
+        for (let y = 13; y <= 17; y++) {
+          for (const sx of [-3, 3]) stampSem(sx, y, 30, PAL.seaBlueDark, 1);
+        }
+        // Interior-only vaulted palate roof (z = 36..38) strictly enclosed beneath salt-crusted snout
+        for (let z = 36; z <= 38; z++) {
           for (let x = -2; x <= 2; x++) {
             const ax = Math.abs(x);
-            const roofY = 16 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            const roofY = ax <= 1 ? 17 : 15;
             for (let y = 10; y < roofY; y++) clearSem(x, y, z);
-            stampSem(x, roofY, z, mouth.meta.palate, 1);
-            stampSem(x, roofY + 1, z, mouth.meta.palate, 1);
+            if (ax === 0) {
+              stampSem(0, roofY, z, mouth.meta.palate, 1);
+              stampSem(0, roofY + 1, z, PAL.saltPale, 1);
+            } else {
+              for (let y = roofY; y <= 17; y++) stampSem(x, y, z, PAL.seaBlueDark, 1);
+              stampSem(x, 18, z, PAL.saltPale, 1);
+            }
           }
         }
+        for (let z = 36; z <= 41; z++) clearSem(0, 15, z);
         // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
@@ -519,7 +541,14 @@ export function buildVisual(ctx = {}) {
   // 6. HEAD (high-pressure hydrojet marine snout, flared salt brow crests, gold eyes)
   part('head', 'spine_3', [0, 16, 26], [-9, 10, 20], [9, 25, 45], (draw) => {
     plugHead.draw(draw.loft, PAL.seaBlueDark);
-    draw.loft(saltBeastProfile, 26, 43, mouth.upper);
+    draw.loft(saltBeastProfile, 26, 43, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeSaltBeastHide(x, y, z, v, u);
+      }
+      return col;
+    });
     mouth.dentition(draw, true);
 
     for (const s of [-1, 1]) {
@@ -562,7 +591,14 @@ export function buildVisual(ctx = {}) {
 
   // 7. JAW (articulated marine lower jaw with pressurized hydro-channel floor)
   part('jaw', 'head', hinge, [-7, 10, 28], [7, 17, 44], (draw) => {
-    draw.loft(saltBeastProfile, 30, 43, mouth.lower);
+    draw.loft(saltBeastProfile, 30, 43, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeSaltBeastHide(x, y, z, v, u);
+      }
+      return col;
+    });
     mouth.dentition(draw, false);
 
     for (const s of [-1, 1]) {

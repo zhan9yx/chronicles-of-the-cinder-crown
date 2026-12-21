@@ -339,7 +339,7 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
     'serpentine',
     { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 41, tip: 47 },
       limits: WYRM_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -505,7 +505,14 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
   // 6. Abyssal angler-wyrm skull (`head`, z = 32..52) with needle fangs & sweeping barbels
   const headPlug = loftSocketPlug(spine, 34, -1, 0.34, 2);
   sculptMatBone(kernel, 'head', 'neck_0', [0, 24, 34], [-14, 16, 28], [14, 38, 56], (draw) => {
-    draw.loft(spine, 32, 52, mouth.upper);
+    draw.loft(spine, 32, 52, (x, y, z, ny, nx, depth) => {
+      const col = mouth.upper(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeWyrmHead(x, y, z, ny);
+      }
+      return col;
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeWyrmHead(x, y, z, ny));
 
     for (const sx of [-1, 1]) {
@@ -559,24 +566,29 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
         draw.point(sx * 3.0, 21.0, tz, PAL.fangNeedle);
       }
     }
-    for (let z = 36; z <= 39; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 21; y <= 25; y++) draw.point(x, y, z, mouth.meta.throat);
-      }
+    // Interior-only sealed throat bulkhead at z = 36 wrapped in abyssal scales
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 21; y <= 25; y++) draw.point(x, y, 36, mouth.meta.throat);
+      draw.point(x, 20, 36, PAL.scaleDeep(x, 20, 36));
     }
-    for (let z = 41; z <= 48; z++) {
+    for (let y = 21; y <= 25; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 36, PAL.scaleDeep(sx, y, 36));
+    }
+    // Interior-only vaulted palate roof (z = 43..44) strictly at x = 0 beneath dorsal skull
+    for (let z = 43; z <= 44; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 24 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        const yRoof = ax <= 1 ? 26 : 24;
         for (let y = 16; y < yRoof; y++) draw.clear(x, y, z);
-        draw.point(x, yRoof, z, PAL.palate);
+        if (ax === 0) {
+          draw.point(0, yRoof, z, PAL.palate);
+          draw.point(0, yRoof + 1, z, PAL.scaleDeep(0, yRoof + 1, z));
+        } else {
+          for (let y = yRoof; y <= 26; y++) draw.point(x, y, z, PAL.scaleDeep(x, y, z));
+        }
       }
     }
-    for (let z = 44; z <= 52; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 22; y <= 24; y++) draw.clear(x, y, z);
-      }
-    }
+    for (let z = 42; z <= 48; z++) draw.clear(0, 23, z);
   });
 
   // 7. Hanging miner's-lantern angler-lure stalk & glowing crystal esca orb (`lure_esca` on `head`)
@@ -600,7 +612,14 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
 
   // 8. Articulated lower ambush jaw (`jaw` via oralSculpt, reinforced chin keel for LOD1)
   sculptMatBone(kernel, 'jaw', 'head', [0, 23, 36], [-8, 16, 32], [8, 26, 54], (draw) => {
-    draw.loft(spine, 35, 51, mouth.lower);
+    draw.loft(spine, 35, 51, (x, y, z, ny, nx, depth) => {
+      const col = mouth.lower(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return PAL.scaleDeep(x, y, z);
+      }
+      return col;
+    });
     fillCapsule(
       draw,
       [0, 20.6, 37.5],
@@ -615,14 +634,21 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
         draw.point(sx * 2.6, 22.8, tz, PAL.fangNeedle);
       }
     }
-    for (let z = 41; z <= 48; z++) {
+    for (let z = 43; z <= 44; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yTop = 23 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 18; y <= 26; y++) draw.clear(x, y, z);
-        for (let y = 17; y <= yTop; y++) draw.point(x, y, z, PAL.tongue);
+        const yTop = ax <= 1 ? 20 : 22;
+        for (let y = yTop + 1; y <= 26; y++) draw.clear(x, y, z);
+        draw.point(x, 18, z, PAL.scaleDeep(x, 18, z));
+        draw.point(x, 19, z, PAL.scaleDeep(x, 19, z));
+        if (ax === 0) {
+          draw.point(0, yTop, z, PAL.tongue);
+        } else {
+          for (let y = 20; y <= yTop; y++) draw.point(x, y, z, PAL.scaleDeep(x, y, z));
+        }
       }
     }
+    draw.point(0, 20, 45, PAL.scaleDeep(0, 20, 45));
   });
 
   return kernel.complete();

@@ -394,7 +394,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: { back: 22, tip: 29, palate: 0xd4847e, tongue: 0xe29892, throat: 0x4a1f26 },
+    oral: { back: 21, tip: 27, palate: 0xd4847e, tongue: 0xe29892, throat: 0x4a1f26 },
     limits: MALLARD_JOINT_LIMITS,
     solve(n, t, clip) {
       const isAir =
@@ -444,8 +444,8 @@ export function build(ctx = {}) {
 
   // 3. Head: Glossy Iridescent Emerald Head, Dark Eyes & Clean Flat Golden-Yellow Upper Bill
   add('head', 'neck', [0, 35, 18], [-7, 30, 13], [7, 41, 34], ({ point, loft }) => {
-    const roofAt = (x) => 34 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-    const inRoofCut = (x, y, z) => z >= 24 && z <= 26 && Math.abs(x) <= 2 && y < roofAt(x);
+    const roofAt = (x) => (Math.abs(x) <= 1 ? 36 : 34);
+    const inRoofCut = (x, y, z) => z >= 23 && z <= 24 && Math.abs(x) <= 2 && y < roofAt(x);
     loft(BODY_PROFILE, 18, 25, (x, y, z, v, u, d) => (inRoofCut(x, y, z) ? null : shadeMallardPlumage(x, y, z, v, u, d)));
     headToNeckPlug.draw(loft, HEAD_EMERALD);
 
@@ -457,7 +457,6 @@ export function build(ctx = {}) {
       for (let x = -halfW; x <= halfW; x += 1) {
         if (z === 33 && Math.abs(x) === 2) continue;
         for (let y = 34; y <= yTop; y += 1) {
-          if (inRoofCut(x, y, z)) continue;
           const isNail = z === 33 && Math.abs(x) <= 1 && y === 34;
           point(x, y, z, isNail ? BILL_NAIL(x, y, z) : BILL_YELLOW(x, y, z));
         }
@@ -470,47 +469,51 @@ export function build(ctx = {}) {
       eyeBox(sx * 4, 35, 21, sx * 5, 35, 24, HEAD_EMERALD, 'eyelid_skin');
       eyeBox(sx * 4, 36, 22, sx * 5, 37, 23, EYE_BLACK, 'eye_cornea');
     }
-    // Sealed throat bulkhead + vaulted palate at bill base
-    for (let z = 19; z <= 22; z += 1) {
+    // Strictly enclosed interior throat bulkhead + interior-only vaulted palate behind bill base
+    for (let z = 20; z <= 21; z += 1) {
       for (let x = -2; x <= 2; x += 1) {
         for (let y = 31; y <= 35; y += 1) point(x, y, z, 0x4a1f26);
+        point(x, 30, z, HEAD_EMERALD(x, 30, z));
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 31; y <= 35; y += 1) point(sx, y, z, HEAD_EMERALD(sx, y, z));
       }
     }
-    for (let z = 24; z <= 26; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        point(x, roofAt(x), z, 0xd4847e);
-      }
+    for (let z = 23; z <= 24; z += 1) {
+      point(0, 36, z, 0xd4847e);
+      point(0, 37, z, HEAD_EMERALD(0, 37, z));
+      for (const sx of [-1, 1]) point(sx, 36, z, HEAD_EMERALD(sx, 36, z));
+      for (const sx of [-2, 2]) point(sx, 34, z, HEAD_EMERALD(sx, 34, z));
     }
   });
 
   // 4. Jaw: Articulated Clean Flat Lower Duck Bill
   add('jaw', 'head', [0, 33, 20], [-3, 29, 20], [3, 34, 33], ({ point }) => {
-    const troughAt = (x) => 32 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
     // Solid TMJ hinge anchor inside head throat bulkhead
     for (let z = 20; z <= 22; z += 1) {
       for (let x = -1; x <= 1; x += 1) {
-        for (let y = 32; y <= 34; y += 1) point(x, y, z, HEAD_EMERALD(x, y, z));
+        for (let y = 32; y <= 33; y += 1) point(x, y, z, HEAD_EMERALD(x, y, z));
       }
     }
-    for (let z = 23; z <= 32; z += 1) {
+    // Interior-only tongue at bill base (z = 23..24), enclosed by emerald chin floor & outer walls
+    for (let z = 23; z <= 24; z += 1) {
+      point(0, 30, z, HEAD_EMERALD(0, 30, z));
+      point(0, 31, z, 0xe29892);
+      for (const sx of [-1, 1]) point(sx, 31, z, HEAD_EMERALD(sx, 31, z));
+      for (const sx of [-2, 2]) {
+        for (let y = 31; y <= 33; y += 1) point(sx, y, z, z === 23 ? HEAD_EMERALD(sx, y, z) : BILL_SHADOW(sx, y, z));
+      }
+    }
+    for (let x = -1; x <= 1; x += 1) point(x, 31, 25, HEAD_EMERALD(x, 31, 25));
+    for (let z = 25; z <= 32; z += 1) {
       const t = (z - 23) / 9;
       const halfW = t < 0.68 ? 2 : 1;
       const yBot = z <= 26 ? 32 : 33;
       for (let x = -halfW; x <= halfW; x += 1) {
         for (let y = yBot; y <= 33; y += 1) {
-          if (z >= 24 && z <= 26 && Math.abs(x) <= 2 && y > troughAt(x)) continue;
-          const col = z === 23
-            ? HEAD_EMERALD(x, y, z)
-            : y === yBot
-              ? BILL_SHADOW(x, y, z)
-              : BILL_YELLOW(x, y, z);
+          const col = y === yBot ? BILL_SHADOW(x, y, z) : BILL_YELLOW(x, y, z);
           point(x, y, z, col);
         }
-      }
-    }
-    for (let z = 24; z <= 26; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        point(x, troughAt(x), z, 0xe29892);
       }
     }
   });

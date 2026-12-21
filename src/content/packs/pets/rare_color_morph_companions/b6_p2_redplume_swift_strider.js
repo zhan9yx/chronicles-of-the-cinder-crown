@@ -333,7 +333,7 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
     'biped',
     { ...options, lodLevel },
     {
-      oral: { ...mouth.meta, back: 27, tip: 36 },
+      oral: { ...mouth.meta, back: 25, tip: 31 },
       limits: STRIDER_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -502,25 +502,29 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
   // 6. Crested avian strider head (`head`, z = 20..36) with golden crown crest & emerald eyes
   const headPlug = loftSocketPlug(head, 21, -1, 0.3, 2);
   partMatOptB(kernel.bone, 'head', 'neck_0', [0, 51, 21], [-8, 44, 16], [8, 64, 38], (draw) => {
-    draw.loft(head, 20, 36, mouth.upper);
+    draw.loft(head, 20, 36, (x, y, z, v) => {
+      if (z >= 26 && y < 51) return null;
+      return shadeStriderHead(x, y, z, v);
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeStriderHead(x, y, z, ny));
-    for (let z = 25; z <= 27; z++) {
+    // Strictly enclosed interior throat bulkhead (z = 23..25) + interior-only vaulted palate (z = 27..28)
+    for (let z = 23; z <= 25; z++) {
       for (let x = -2; x <= 2; x++) {
-        for (let y = 48; y <= 53; y++) draw.point(x, y, z, mouth.meta.throat);
+        for (let y = 49; y <= 53; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 48, z, shadeStriderHead(x, 48, z, -0.5));
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 49; y <= 53; y++) draw.point(sx, y, z, shadeStriderHead(sx, y, z, 0));
       }
     }
-    for (let z = 29; z <= 33; z++) {
+    for (let z = 27; z <= 28; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 51 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 48; y < yRoof; y++) draw.clear(x, y, z);
-        for (let y = yRoof; y <= 56; y++) draw.point(x, y, z, PAL.palate);
+        const yRoof = ax <= 1 ? 53 : 51;
+        for (let y = 46; y < yRoof; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, ax === 0 ? PAL.palate : shadeStriderHead(x, yRoof, z, 0.3));
       }
-    }
-    for (let z = 30; z <= 36; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 49; y <= 51; y++) draw.clear(x, y, z);
-      }
+      draw.point(0, 54, z, shadeStriderHead(0, 54, z, 0.8));
     }
 
     // Swept-back golden crown crest plumes
@@ -559,9 +563,14 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
     }
   });
 
-  // 7. Articulated lower runner beak (`jaw` via oralSculpt, reinforced amber lower beak for LOD1)
-  partMatOptB(kernel.bone, 'jaw', 'head', [0, 50, 25], [-5, 45, 22], [5, 52, 36], (draw) => {
-    draw.loft(head, 24, 35, mouth.lower);
+  // 7. Articulated lower runner beak (`jaw` with interior-only tongue, reinforced amber lower beak for LOD1)
+  partMatOptB(kernel.bone, 'jaw', 'head', [0, 51, 23], [-5, 45, 22], [5, 52, 36], (draw) => {
+    for (let z = 23; z <= 25; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 49; y <= 51; y++) draw.point(x, y, z, evalColor(PAL.plumeCrimson, x, y, z));
+      }
+    }
+    draw.loft(head, 24, 35, (x, y, z, v) => (y >= 51 ? null : shadeStriderHead(x, y, z, v)));
     fillCapsule(
       draw,
       [0, 48.2, 26.0],
@@ -571,12 +580,18 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
       (x, y, z, t) => (t > 0.7 ? PAL.beakTip : PAL.plumeAmber(x, y, z)),
       8
     );
-    for (let z = 29; z <= 33; z++) {
+    for (let z = 27; z <= 28; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yTop = 50 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 47; y <= 52; y++) draw.clear(x, y, z);
-        for (let y = 45; y <= yTop; y++) draw.point(x, y, z, PAL.tongue);
+        const yTop = ax <= 1 ? 49 : 51;
+        for (let y = yTop + 1; y <= 52; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          draw.point(0, 48, z, shadeStriderHead(0, 48, z, -0.5));
+          draw.point(0, 49, z, PAL.tongue);
+        } else {
+          draw.point(x, yTop, z, shadeStriderHead(x, yTop, z, 0));
+          if (ax === 2) draw.point(x, 50, z, shadeStriderHead(x, 50, z, 0));
+        }
       }
     }
   });

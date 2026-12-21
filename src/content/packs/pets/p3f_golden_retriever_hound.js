@@ -359,25 +359,31 @@ function sculptorWithEyeMat(r) {
     loft(profile, 32, 48, (x, y, z, v, u, depth) => {
       if (z >= 38 && z <= 44 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const yRoof = 44 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        const yRoof = ax === 0 ? 47 : ax === 1 ? 45 : 44;
         if (y < yRoof) return null;
-        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
+        if (ax === 0 && y === yRoof) return mouth.meta.palate;
+        return retrieverSkin(x, y, z, v);
       }
       const c = mouth.upper(x, y, z, v, u, depth);
       if (c == null) return null;
-      if (isOralHex(c) && (Math.abs(u) >= 0.54 || z >= 45)) return retrieverSkin(x, y, z, v);
-      return c;
+      return isOralHex(c) ? retrieverSkin(x, y, z, v) : c;
     });
     for (let z = 38; z <= 44; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = 44 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
-      }
+      point(0, 47, z, mouth.meta.palate);
+      point(0, 48, z, pal.honeyGold(0, 48, z));
+      for (const sx of [-1, 1]) point(sx, 45, z, pal.honeyGold(sx, 45, z));
+      for (const sx of [-2, 2]) point(sx, 44, z, pal.honeyGold(sx, 44, z));
     }
-    for (let z = 33; z <= 36; z++) {
-      for (let y = 40; y <= 46; y++) {
-        for (let x = -3; x <= 3; x++) point(x, y, z, mouth.meta.throat);
+    // Sealed interior throat bulkhead at z = 35..36 wrapped in exterior retriever coat
+    for (let z = 35; z <= 36; z++) {
+      for (let y = 41; y <= 45; y++) {
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+        point(-3, y, z, pal.honeyGold(-3, y, z));
+        point(3, y, z, pal.honeyGold(3, y, z));
+      }
+      for (let x = -2; x <= 2; x++) {
+        point(x, 40, z, pal.creamFeather(x, 40, z));
+        point(x, 46, z, pal.honeyGold(x, 46, z));
       }
     }
     // Solid upper muzzle bridge reinforcing seamless attachment to nose leather across LOD0 & LOD1
@@ -439,23 +445,26 @@ function sculptorWithEyeMat(r) {
     loft(profile, jawHinge[2], 47, (x, y, z, v, u, depth) => {
       if (z >= 38 && z <= 44 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const troughY = 42 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        const troughY = ax === 2 ? 42 : 40;
         if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+        if (ax === 0 && y === 40) return mouth.meta.tongue;
+        return pal.creamFeather(x, y, z);
       }
       if (y < 44.0 - (z - 35) * 0.08 && (Math.abs(u) >= 0.68 || z >= 46)) return pal.creamFeather(x, y, z);
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
-      if (isOralHex(c) && (Math.abs(u) >= 0.54 || z >= 45)) return pal.creamFeather(x, y, z);
-      return c;
+      return isOralHex(c) ? pal.creamFeather(x, y, z) : c;
     });
     box(point, -2, 38, 36, 2, 39, 46, pal.creamFeather);
     for (let z = 38; z <= 44; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 42 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
+      for (const sx of [-2, 2]) {
+        for (let y = 40; y <= 42; y++) point(sx, y, z, pal.creamFeather(sx, y, z));
       }
+      for (const sx of [-1, 1]) point(sx, 40, z, pal.creamFeather(sx, 40, z));
+      point(0, 40, z, mouth.meta.tongue);
+    }
+    for (let z = 45; z <= 46; z++) {
+      for (let x = -2; x <= 2; x++) point(x, 40, z, pal.creamFeather(x, 40, z));
     }
   });
 

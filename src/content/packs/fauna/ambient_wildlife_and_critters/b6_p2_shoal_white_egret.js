@@ -386,7 +386,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: { ...mouth.meta, back: 24, tip: 31 },
+    oral: { ...mouth.meta, back: 21, tip: 27 },
     solve(n, t, clip) {
       const isAir =
         clip === 'fly' ||
@@ -509,12 +509,15 @@ export function build(ctx = {}) {
     );
   });
 
-  // 4. Head: Sleek Crown, Delicate Trailing Occipital Aigrettes & Upper Dagger Bill
+  // 4. Head: Sleek Crown, Delicate Trailing Occipital Aigrettes & Clean Upper Dagger Bill
   add('head', 'neck_2', [0, 76, 19], [-5, 72, 6], [5, 83, 37], ({ point, loft }) => {
-    const roofAt = (x) => 76 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-    const inRoofCut = (x, y, z) => z >= 26 && z <= 28 && Math.abs(x) <= 2 && y < roofAt(x);
-    loft(BODY_PROFILE, 19, 36, (x, y, z, v, u, d) => (inRoofCut(x, y, z) ? null : mouth.upper(x, y, z, v, u, d)));
-    mouth.dentition({ point: (x, y, z, c) => { if (!inRoofCut(x, y, z)) point(x, y, z, c); } }, true);
+    const roofAt = (x) => (Math.abs(x) <= 1 ? 78 : 76);
+    const inRoofCut = (x, y, z) => z >= 23 && z <= 24 && Math.abs(x) <= 2 && y < roofAt(x);
+    loft(BODY_PROFILE, 19, 36, (x, y, z, v, u, d) => {
+      if (z >= 25 && y < 76) return null;
+      if (inRoofCut(x, y, z)) return null;
+      return shadeEgretPlumage(x, y, z, v, u, d);
+    });
     headToNeck2Plug.draw(loft, PLUME_SNOW);
 
     // Vivid yellow-green lores (`eyelid_skin`) & piercing golden eyes (`eye_cornea`)
@@ -539,35 +542,45 @@ export function build(ctx = {}) {
       }
     }
 
-    // Sealed throat bulkhead + vaulted palate at dagger bill base
-    for (let z = 21; z <= 24; z += 1) {
+    // Strictly enclosed interior throat bulkhead + interior-only vaulted palate inside egret skull
+    for (let z = 20; z <= 21; z += 1) {
       for (let x = -2; x <= 2; x += 1) {
-        for (let y = 73; y <= 78; y += 1) point(x, y, z, mouth.meta.throat);
+        for (let y = 75; y <= 79; y += 1) point(x, y, z, mouth.meta.throat);
+        point(x, 74, z, PLUME_SNOW(x, 74, z));
+        point(x, 80, z, PLUME_SNOW(x, 80, z));
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 75; y <= 79; y += 1) point(sx, y, z, PLUME_SNOW(sx, y, z));
       }
     }
-    for (let z = 26; z <= 28; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        point(x, roofAt(x), z, ORAL_PALATE);
-      }
+    for (let z = 23; z <= 24; z += 1) {
+      point(0, 78, z, ORAL_PALATE);
+      point(0, 79, z, PLUME_SNOW(0, 79, z));
+      for (const sx of [-1, 1]) point(sx, 78, z, PLUME_SNOW(sx, 78, z));
+      for (const sx of [-2, 2]) point(sx, 76, z, LORE_LIME(sx, 76, z));
     }
+    point(0, 78, 25, PLUME_SNOW(0, 78, 25));
   });
 
   // 5. Jaw: Articulated Lower Mandible of Sharp Dagger Bill
-  add('jaw', 'head', [0, 75.5, 22], [-3, 71, 22], [3, 77, 36], ({ point, loft }) => {
-    const troughAt = (x) => 74 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-    const inTroughCut = (x, y, z) => z >= 26 && z <= 28 && Math.abs(x) <= 2 && y > troughAt(x);
-    for (let z = 22; z <= 24; z += 1) {
+  add('jaw', 'head', [0, 77, 20], [-3, 73, 20], [3, 78, 36], ({ point, loft }) => {
+    for (let z = 20; z <= 22; z += 1) {
       for (let x = -1; x <= 1; x += 1) {
-        for (let y = 74; y <= 76; y += 1) point(x, y, z, PLUME_SNOW(x, y, z));
+        for (let y = 75; y <= 77; y += 1) point(x, y, z, PLUME_SNOW(x, y, z));
       }
     }
-    loft(BODY_PROFILE, 25, 35, (x, y, z, v, u, d) => (inTroughCut(x, y, z) ? null : mouth.lower(x, y, z, v, u, d)));
-    mouth.dentition({ point: (x, y, z, c) => { if (!inTroughCut(x, y, z)) point(x, y, z, c); } }, false);
-    for (let z = 26; z <= 28; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        point(x, troughAt(x), z, ORAL_TONGUE);
+    // Interior-only tongue at skull base (z = 23..24), enclosed by snow-white chin & outer walls
+    for (let z = 23; z <= 24; z += 1) {
+      point(0, 73, z, PLUME_SNOW(0, 73, z));
+      point(0, 74, z, ORAL_TONGUE);
+      for (const sx of [-1, 1]) point(sx, 74, z, PLUME_SNOW(sx, 74, z));
+      for (const sx of [-2, 2]) {
+        point(sx, 75, z, PLUME_SNOW(sx, 75, z));
+        point(sx, 76, z, PLUME_SNOW(sx, 76, z));
       }
     }
+    point(0, 74, 25, PLUME_SNOW(0, 74, 25));
+    loft(BODY_PROFILE, 25, 35, (x, y, z, v, u, d) => (y >= 76 ? null : shadeEgretPlumage(x, y, z, v, u, d)));
   });
 
   // 6. Tail: Tapered Snow-White Tail with Trailing Ornamental Aigrette Filaments

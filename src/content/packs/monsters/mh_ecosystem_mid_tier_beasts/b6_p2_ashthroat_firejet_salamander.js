@@ -467,7 +467,12 @@ function sculptorWithHeadMat(r) {
   // 6. HEAD (broad flattened volcanic salamander skull, molten-gold slit eyes, fire-fangs)
   part('head', 'spine_3', [0, 16, 26], [-10, 10, 20], [10, 25, 45], (draw) => {
     plugHead.draw(draw.loft, PAL.basaltDark);
-    draw.loft(salamanderProfile, 26, 43, mouth.upper);
+    const isOral = (c) => c === mouth.meta.throat || c === PAL.gumEmber || c === PAL.palateLava || c === PAL.tongueLava;
+    draw.loft(salamanderProfile, 26, 43, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeBasaltHide(x, y, z, v, u, depth) : c;
+    });
     mouth.dentition(draw, true);
 
     // Armored basalt supraorbital brow horns, cheek spurs, eyes, nostrils, and upper fire-fangs
@@ -534,18 +539,22 @@ function sculptorWithHeadMat(r) {
       draw.point(0, 21, z, PAL.moltenOrange);
       draw.point(0, 21, z + 1, PAL.ashCrust);
     }
-    // Sealed throat bulkhead + vaulted palate cavity
-    for (let z = 29; z <= 32; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 13; y <= 17; y++) draw.point(x, y, z, mouth.meta.throat);
-      }
+    // Sealed interior-only throat bulkhead (z = 30) + vaulted interior palate cavity (z = 34..36)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 13; y <= 17; y++) draw.point(x, y, 30, mouth.meta.throat);
+      draw.point(x, 12, 30, PAL.basaltDark);
     }
     for (let z = 34; z <= 36; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = 16 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const roofY = ax === 0 ? 18 : ax === 1 ? 16 : 15;
         for (let y = 10; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palateLava);
+        if (ax === 0) {
+          draw.point(x, roofY, z, PAL.palateLava);
+          draw.point(x, roofY + 1, z, PAL.basaltDark);
+        } else {
+          draw.point(x, roofY, z, PAL.basaltDark);
+        }
       }
     }
     for (let z = 37; z <= 44; z++) {
@@ -557,9 +566,10 @@ function sculptorWithHeadMat(r) {
 
   // 7. JAW (articulated fire-fanged lower jaw with glowing ember flame-gland floor)
   part('jaw', 'head', [0, 15, 30], [-8, 10, 30], [8, 17, 44], (draw) => {
+    const isOral = (c) => c === mouth.meta.throat || c === PAL.gumEmber || c === PAL.palateLava || c === PAL.tongueLava;
     const troughAt = (x) => {
       const ax = Math.abs(x);
-      return 14 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+      return ax === 0 ? 12 : ax === 1 ? 13 : 15;
     };
     const safePt = (x, y, z, col) => {
       if (z >= 34 && z <= 36 && Math.abs(x) <= 2 && y > troughAt(x)) return;
@@ -567,12 +577,14 @@ function sculptorWithHeadMat(r) {
     };
     for (let z = 30; z <= 32; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 14; y <= 16; y++) draw.point(x, y, z, mouth.meta.throat);
+        for (let y = 14; y <= 16; y++) draw.point(x, y, z, PAL.basaltDark);
       }
     }
     draw.loft(salamanderProfile, 30, 43, (x, y, z, v, u, depth) => {
       if (z >= 34 && z <= 36 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeBasaltHide(x, y, z, v, u, depth) : c;
     });
     mouth.dentition({ ...draw, point: safePt }, false);
 
@@ -584,11 +596,18 @@ function sculptorWithHeadMat(r) {
       }
     }
     for (let z = 32; z <= 39; z += 2) {
-      safePt(0, 13, z, PAL.emberGold);
+      safePt(0, 11, z, PAL.emberGold);
     }
     for (let z = 34; z <= 36; z++) {
       for (let x = -2; x <= 2; x++) {
-        draw.point(x, troughAt(x), z, PAL.tongueLava);
+        const ax = Math.abs(x);
+        const topY = troughAt(x);
+        draw.point(x, 11, z, PAL.basaltDark);
+        if (ax === 0) {
+          draw.point(0, topY, z, PAL.tongueLava);
+        } else {
+          for (let y = 12; y <= topY; y++) draw.point(x, y, z, PAL.basaltDark);
+        }
       }
     }
   });

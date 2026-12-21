@@ -358,13 +358,17 @@ function buildYellowbellyWeaselRig(id = ASSET_ID, ctx = {}) {
       }
       return mouth.upper(x, y, z, v, u, depth);
     });
-    for (let z = 23; z <= 25; z++) {
+    for (let z = 24; z <= 25; z++) {
       for (let y = 13; y <= 17; y++) {
         for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
       }
+      for (let x = -2; x <= 2; x++) draw.point(x, 12, z, weaselCoatShade(x, 12, z, -0.85));
+      for (const sx of [-3, 3]) {
+        for (let y = 13; y <= 16; y++) draw.point(sx, y, z, weaselCoatShade(sx, y, z, y <= 14 ? -0.6 : -0.1));
+      }
     }
     for (let z = 27; z <= 28; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 15, z, PAL.gum);
+      for (const sx of [-2, 2]) draw.point(sx, 15, z, weaselCoatShade(sx, 15, z, -0.2));
       for (let x = -1; x <= 1; x++) draw.point(x, 17, z, PAL.palate);
     }
     mouth.dentition(draw, true);
@@ -392,7 +396,7 @@ function buildYellowbellyWeaselRig(id = ASSET_ID, ctx = {}) {
       return mouth.lower(x, y, z, v, u, depth);
     });
     for (let z = 27; z <= 28; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 12, z, PAL.gum);
+      for (const sx of [-2, 2]) draw.point(sx, 12, z, weaselCoatShade(sx, 12, z, -0.85));
       for (let x = -1; x <= 1; x++) draw.point(x, 14, z, PAL.tongue);
     }
     mouth.dentition(draw, false);

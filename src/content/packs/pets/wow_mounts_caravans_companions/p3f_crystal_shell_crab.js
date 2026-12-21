@@ -409,37 +409,37 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD: Anterior rostrum + oralSculpt upper cavity + twin raised eyestalks & sensory antennules
-  partMat('head', 'torso', [0, 12, 10], [-14, 8, 7], [14, 24, 22], ({ point, clear, rod, loft }) => {
+  partMat('head', 'torso', [0, 12, 10], [-14, 7, 7], [14, 24, 22], ({ point, clear, rod, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeCarapace(x, y, z));
 
     loft(CRAB_PROFILE, 10, 18, (x, y, z, v, u, depth) => {
       if (z >= 12) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       return shadeCarapace(x, y, z);
     });
 
     mouth.dentition({ point }, true);
 
-    // Seal throat back-wall and sculpt vaulted palate roof
-    for (let z = 11; z <= 13; z++) {
-      for (let x = -4; x <= 4; x++) {
-        for (let y = 8; y <= 14; y++) {
-          point(x, y, z, z >= 12 ? mouth.meta.throat : shadeCarapace(x, y, z));
-        }
-      }
+    // Interior-only sealed throat back-wall (z = 12) and enclosed vaulted palate roof (z = 15)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 8; y <= 12; y++) point(x, y, 12, mouth.meta.throat);
+      point(x, 7, 12, shadeCarapace(x, 7, 12));
     }
-    for (let z = 14; z <= 17; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = 11 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = 8; y < roofY; y++) clear(x, y, z);
-        point(x, roofY, z, PAL.palate);
-        point(x, roofY + 1, z, PAL.palate);
-      }
+    for (const s of [-1, 1]) {
+      for (let y = 8; y <= 12; y++) point(s * 3, y, 12, shadeCarapace(s * 3, y, 12));
     }
+    for (let y = 7; y < 13; y++) clear(0, y, 15);
+    point(0, 13, 15, PAL.palate);
+    point(0, 14, 15, shadeCarapace(0, 14, 15));
+    for (const s of [-1, 1]) {
+      for (let y = 7; y < 11; y++) clear(s, y, 15);
+      for (let y = 11; y <= 13; y++) point(s, y, 15, shadeCarapace(s, y, 15));
+      for (let y = 7; y < 10; y++) clear(s * 2, y, 15);
+      for (let y = 10; y <= 13; y++) point(s * 2, y, 15, shadeCarapace(s * 2, y, 15));
+    }
+    point(0, 13, 16, shadeCarapace(0, 13, 16));
 
     // Twin protruding crab eyestalks with glossy dark eyes and emissive cyan glints
     for (const s of [-1, 1]) {
@@ -476,7 +476,12 @@ export function buildVisual(ctx = {}) {
 
   // 3. JAW: Articulated lower crustacean mouthparts & maxillipeds via oralSculpt
   partMat('jaw', 'head', [0, 10, 12], [-9, 6, 11], [9, 13, 19], ({ point, clear, rod, loft }) => {
-    loft(CRAB_PROFILE, 12, 18, mouth.lower);
+    loft(CRAB_PROFILE, 12, 18, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return shadeCarapace(x, y, z);
+      return c;
+    });
     mouth.dentition({ point }, false);
     // Paired lower maxilliped palps framing the mouth
     for (const s of [-1, 1]) {
@@ -488,16 +493,19 @@ export function buildVisual(ctx = {}) {
         PAL.coralMid
       );
     }
-    // Contoured tongue trough
-    for (let z = 14; z <= 17; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const floorY = 10 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = floorY + 1; y <= 13; y++) clear(x, y, z);
-        point(x, floorY, z, PAL.tongue);
-        if (floorY - 1 >= 6) point(x, floorY - 1, z, PAL.tongue);
-      }
+    // Interior-only recessed tongue trough (z = 15) enclosed by sternum floor and outer jaw walls
+    for (let y = 9; y <= 13; y++) clear(0, y, 15);
+    point(0, 7, 15, shadeCarapace(0, 7, 15));
+    point(0, 8, 15, PAL.tongue);
+    for (const s of [-1, 1]) {
+      for (let y = 9; y <= 13; y++) clear(s, y, 15);
+      point(s, 7, 15, shadeCarapace(s, 7, 15));
+      point(s, 8, 15, shadeCarapace(s, 8, 15));
+      for (let y = 11; y <= 13; y++) clear(s * 2, y, 15);
+      for (let y = 7; y <= 10; y++) point(s * 2, y, 15, shadeCarapace(s * 2, y, 15));
     }
+    point(0, 8, 16, shadeCarapace(0, 8, 16));
+    point(0, 8, 17, shadeCarapace(0, 8, 17));
   });
 
   // 4. TAIL_0: Folded armored rear crab telson + twin rear amethyst crystal buds

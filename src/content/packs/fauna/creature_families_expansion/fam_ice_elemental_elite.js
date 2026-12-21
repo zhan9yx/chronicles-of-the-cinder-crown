@@ -126,30 +126,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.12, 0.048, 0.144]),
-      max: Object.freeze([0.024, 0.192, 0.264]),
+      min: Object.freeze([-0.096, 0.096, 0.12]),
+      max: Object.freeze([-0.024, 0.144, 0.168]),
     }),
-    center: Object.freeze([-0.072, 0.132, 0.216]),
+    center: Object.freeze([-0.06, 0.12, 0.144]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.024,
     pupilShape: 'GlowingCore',
-    irisHex: 0x7ee8ff,
-    eyelidHex: 0x244866,
+    irisHex: '#7ee8ff',
+    eyelidHex: '#1f3a5c',
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.024, 0.048, 0.144]),
-      max: Object.freeze([0.144, 0.192, 0.264]),
+      min: Object.freeze([0.048, 0.096, 0.12]),
+      max: Object.freeze([0.12, 0.144, 0.168]),
     }),
-    center: Object.freeze([0.096, 0.132, 0.216]),
+    center: Object.freeze([0.084, 0.12, 0.144]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.024,
     pupilShape: 'GlowingCore',
-    irisHex: 0x7ee8ff,
-    eyelidHex: 0x244866,
+    irisHex: '#7ee8ff',
+    eyelidHex: '#1f3a5c',
     nocturnal: true,
   }),
 ]);
@@ -626,25 +626,29 @@ function buildIceElementalEliteRig(id = ASSET_ID, ctx = {}) {
         for (let x = -8; x <= 8; x++) {
           const d = Math.hypot(x / 7.6, (y - 76.5) / 7.2, (z - 1) / 8.2);
           if (d > 1.0) continue;
-          if (z >= 7 && Math.abs(x) <= 5 && y >= 74 && y <= 79) {
-            if (z >= 11 && Math.abs(x) >= 2 && y >= 76 && y <= 78) continue;
-            point(x, y, z, PAL.mawIce, 'eyelid_skin');
-          } else {
-            point(x, y, z, shadeCrystal(x, y, z, d > 0.72 ? 0.25 : -0.15), 'translucent_crystal');
+          const ax = Math.abs(x);
+          if (y >= 76 && y <= 77 && ax >= 2 && ax <= 4) {
+            const surfZ = ax <= 3 ? 8 : 7;
+            if (z >= surfZ) continue;
+            if (z === surfZ - 2) {
+              point(x, y, z, PAL.mawIce, 'matte_voxel');
+              continue;
+            }
           }
+          point(x, y, z, shadeCrystal(x, y, z, d > 0.72 ? 0.25 : -0.15), 'translucent_crystal');
         }
       }
     }
 
-    // Turn 24 semantic ocular separation: brow/orbital rim (`eyelid_skin`) & recessed glowing frost eyes (`eye_cornea`)
+    // Option B ocular separation: flush glacial upper brow (`eyelid_skin`) & 1-voxel recessed glowing frost eyes (`eye_cornea`)
     for (const sx of [-1, 1]) {
-      const ex = sx * 3;
-      fillBox(point, ex - 1, 75, 8, ex + 2, 75, 11, PAL.browIce, 'eyelid_skin');
-      fillBox(point, ex - 1, 79, 8, ex + 2, 79, 11, PAL.browIce, 'eyelid_skin');
-      fillBox(point, sx * 2, 76, 8, sx * 5, 78, 10, (x, y, z) => [
-        z === 10 && Math.abs(x) === 3 ? PAL.eyeWhite : PAL.eyeCore,
+      fillBox(point, sx * 2, 78, 7, sx * 3, 78, 8, PAL.browIce, 'eyelid_skin');
+      fillBox(point, sx * 4, 78, 6, sx * 4, 78, 7, PAL.browIce, 'eyelid_skin');
+      fillBox(point, sx * 2, 76, 7, sx * 3, 77, 7, (x, y) => [
+        y === 77 && Math.abs(x) === 3 ? PAL.eyeWhite : PAL.eyeCore,
         'eye_cornea',
       ], 'eye_cornea');
+      fillBox(point, sx * 4, 76, 6, sx * 4, 77, 6, PAL.eyeCore, 'eye_cornea');
     }
 
     // Sculpted crystalline chin/mandible guard integrated into sovereign helm

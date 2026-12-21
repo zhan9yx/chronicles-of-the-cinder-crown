@@ -481,24 +481,35 @@ function buildAbyssjawLanternwhaleRig(assetId, options = {}) {
   // 5. Colossal abyssal whale cranium, glowing cyan eyes, dorsal lure esca & upper jaw
   const headPlug = loftSocketPlug(head, 20, -1, 0.3, 2);
   partMat(kernel.bone, 'head', 'torso', [0, 15, 20], [-16, 4, 16], [16, 34, 56], (draw) => {
-    draw.loft(head, 18, 52, mouth.upper);
+    draw.loft(head, 18, 52, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return shadeHeadSkin(x, y, z, v);
+      }
+      return c;
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeHeadSkin(x, y, z, ny));
-    for (let z = 18; z <= mouth.meta.back; z++) {
-      for (let x = -10; x <= 10; x++) {
-        for (let y = 5; y <= 18; y++) {
-          draw.point(x, y, z, z >= 24 ? mouth.meta.throat : evalColor(PAL.abyssIndigo, x, y, z));
-        }
+    // Interior-only sealed throat bulkhead (z = 24..25, x = -4..4, y = 12..16) & centerline vaulted palate
+    for (let z = 24; z <= 25; z++) {
+      for (let x = -4; x <= 4; x++) {
+        for (let y = 12; y <= 16; y++) draw.point(x, y, z, mouth.meta.throat);
       }
     }
     for (let z = 31; z <= 48; z++) {
       for (let x = -5; x <= 5; x++) {
         const ax = Math.abs(x);
-        const roofY = 15 + (ax <= 1 ? 3 : ax <= 3 ? 1 : 0);
+        const roofY = ax <= 1 ? 18 : ax <= 3 ? 16 : 15;
         for (let y = 4; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palate);
-        draw.point(x, roofY + 1, z, PAL.palate);
+        if (x === 0) {
+          draw.point(0, 18, z, PAL.palate);
+          draw.point(0, 19, z, shadeHeadSkin(0, 19, z, 0.4));
+        } else {
+          for (let y = roofY; y <= 18; y++) draw.point(x, y, z, shadeHeadSkin(x, y, z, 0.1));
+        }
       }
     }
+    draw.point(0, 18, 49, shadeHeadSkin(0, 18, 49, 0.4));
 
     // Bioluminescent dorsal brow lantern-esca arching forward over the snout
     fillCapsule(
@@ -549,8 +560,18 @@ function buildAbyssjawLanternwhaleRig(assetId, options = {}) {
     // Reinforced pleated lower chin arch for solid LOD1
     fillCapsule(draw, [0, 8.0, 26.0], [0, 9.8, 48.0], 5.6, 3.0, PAL.abyssSlate, 12);
     // TMJ hinge pin & rear condyle seal behind jaw pivot
-    draw.rod([[-6.5, 13.6, 24, 3.2], [6.5, 13.6, 24, 3.2]], PAL.gum);
-    draw.loft(head, 23, 51, mouth.lower);
+    draw.rod([[-6.5, 13.6, 24, 3.2], [6.5, 13.6, 24, 3.2]], PAL.abyssSlate);
+    draw.loft(head, 23, 51, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.gum) return shadeHeadSkin(x, y, z, v);
+      if (c === PAL.tongue && (Math.abs(x) > 1 || z < 31 || z > 48)) return shadeHeadSkin(x, y, z, v);
+      return c;
+    });
+    // Interior-only bioluminescent tongue strip on top of oral trough (shielded on +Y, -Y, ±X, +Z)
+    for (let z = 45; z <= 47; z++) {
+      draw.point(0, 12, z, PAL.tongue);
+    }
 
     // Lower predatory whale fangs
     for (const sx of [-1, 1]) {

@@ -374,10 +374,48 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD (large iridescent compound eyes & oralSculpt upper mouth)
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   partEye('head', 'torso', [0, 18, 8], [-6, 13, 6], [6, 23, 16], (draw, setMat, clearMat) => {
     plugHead.draw(draw.loft, PAL.obsidian);
-    draw.loft(BODY_PROFILE, 8, 14, mouth.upper);
+    draw.loft(BODY_PROFILE, 8, 14, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? bodyShade(x, y, z, v) : c;
+    });
     mouth.dentition(draw, true);
+    // Sealed interior throat bulkhead at z = 10 wrapped in obsidian chitin so zero maroon bleeds
+    for (let y = 15; y <= 19; y++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, y, 10, mouth.meta.throat);
+      draw.point(-3, y, 10, PAL.obsidian);
+      draw.point(3, y, 10, PAL.obsidian);
+    }
+    // Backing throat seal at z = 9 behind eye sockets (z = 10..13) for x = ±2, y = 17..19
+    for (const s of [-1, 1]) {
+      for (let y = 17; y <= 19; y++) {
+        draw.point(s * 2, y, 9, mouth.meta.throat);
+        draw.point(s * 3, y, 9, PAL.obsidian);
+      }
+      draw.point(s * 2, 16, 9, PAL.obsidian);
+      draw.point(s * 2, 20, 9, PAL.obsidian);
+    }
+    for (let x = -2; x <= 2; x++) {
+      draw.point(x, 14, 10, PAL.obsidian);
+      draw.point(x, 20, 10, PAL.obsidian);
+    }
+    // Interior-only vaulted palate at z = 14 shielded on +Y, ±X, and +Z by exterior obsidian head contour
+    for (let x = -2; x <= 2; x++) {
+      const ax = Math.abs(x);
+      const roofY = ax === 0 ? 19 : ax === 1 ? 17 : 16;
+      for (let y = 13; y < roofY; y++) clearMat(x, y, 14);
+      if (ax === 0) {
+        draw.point(x, roofY, 14, PAL.palate);
+        draw.point(x, roofY + 1, 14, PAL.obsidian);
+      } else {
+        for (let y = roofY; y <= 19; y++) draw.point(x, y, 14, PAL.obsidian);
+      }
+    }
+    draw.point(0, 19, 15, PAL.obsidian);
+    draw.point(0, 20, 15, PAL.obsidian);
     // Large rounded compound eyes with sunlit glint (semantic eyelid rim + exposed cornea)
     for (const s of [-1, 1]) {
       for (let x = Math.min(s * 2, s * 4); x <= Math.max(s * 2, s * 4); x++) {
@@ -396,24 +434,15 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
-    // Sealed throat bulkhead & vaulted upper oral cavity
-    for (let z = 9; z <= 12; z++) {
-      for (let y = 15; y <= 19; y++) {
-        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
-      }
-    }
-    for (let x = -2; x <= 2; x++) {
-      const roofY = x === 0 ? 19 : Math.abs(x) === 1 ? 18 : 16;
-      for (let y = 13; y < roofY; y++) clearMat(x, y, 14);
-      draw.point(x, roofY, 14, x === 0 ? PAL.palate : PAL.gum);
-    }
   });
 
   // 3. JAW (articulated curled nectar-sipping proboscis carved by oralSculpt)
   partEye('jaw', 'head', [0, 17, 9], [-3, 10, 10], [3, 19, 19], (draw, _setMat, clearMat) => {
     draw.loft(BODY_PROFILE, 10, 14, (x, y, z, v, u, depth) => {
       if (y < 17.2 - 0.1 * (z - 9) && Math.abs(u) >= 0.65) return PAL.obsidian;
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.obsidian : c;
     });
     // Delicate spiral curled proboscis unfurling forward and downward
     draw.rod(
@@ -426,11 +455,21 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
       ],
       PAL.proboscis,
     );
+    // Interior-only cupped trough at z = 14 shielded underneath, on sides, and in front by obsidian/proboscis
     for (let x = -2; x <= 2; x++) {
-      const topY = x === 0 ? 17 : Math.abs(x) === 1 ? 15 : 14;
+      const ax = Math.abs(x);
+      const topY = ax === 2 ? 16 : 14;
       for (let y = topY + 1; y <= 19; y++) clearMat(x, y, 14);
-      draw.point(x, topY, 14, x === 0 ? PAL.tongue : Math.abs(x) === 1 ? PAL.gum : PAL.obsidian);
+      draw.point(x, 13, 14, PAL.obsidian);
+      if (ax === 2) {
+        for (let y = 14; y <= 16; y++) draw.point(x, y, 14, PAL.obsidian);
+      } else if (ax === 1) {
+        draw.point(x, 14, 14, PAL.obsidian);
+      } else {
+        draw.point(x, 14, 14, PAL.tongue);
+      }
     }
+    draw.point(0, 14, 15, PAL.proboscis);
   });
 
   // 4. ANTENNAE (`ear_L`, `ear_R`): Delicate sweeping club-tipped butterfly antennae

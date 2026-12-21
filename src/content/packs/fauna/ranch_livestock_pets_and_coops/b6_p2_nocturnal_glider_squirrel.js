@@ -323,20 +323,6 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const _origSqBone = kernel.bone.bind(kernel);
-  kernel.bone = (bn, pn, pv, dm, og, dfn) => (bn !== 'jaw' || typeof dfn !== 'function') ? _origSqBone(bn, pn, pv, dm, og, dfn) : _origSqBone(bn, pn, pv, dm, og, (g) => {
-    if (typeof dfn === 'function') dfn(g);
-    if (bn === 'jaw') {
-      const lx0 = pv[0] - og[0], ly0 = pv[1] - og[1], lz0 = pv[2] - og[2];
-      for (let x = -2; x <= 2; x++) {
-        const yTop = 14 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-        for (let z = 22; z <= 23; z++) {
-          for (let y = 11; y <= 16; y++) g.clear(x - lx0, y - ly0, z - lz0);
-          for (let y = 10; y <= yTop; y++) g.set(x - lx0, y - ly0, z - lz0, PAL.tongue);
-        }
-      }
-    }
-  });
   const part = sculptor(kernel);
 
   // 1. PELVIS (plush silver-grey hindquarters + rear patagium membrane anchor skirt)
@@ -473,14 +459,17 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
       plugHeadNeck.draw(draw.loft, PAL.furSilver);
       draw.loft(head, 13, 25, (x, y, z, ny, nx, depth) => {
         if (Math.abs(x) >= 4 && (z - 19) ** 2 + (y - 17) ** 2 <= 4.2) return null;
-        return mouth.upper(x, y, z, ny, nx, depth);
+        const col = mouth.upper(x, y, z, ny, nx, depth);
+        if (col == null) return null;
+        if (col === mouth.meta.throat || col === PAL.throat || col === PAL.palate || col === PAL.gum) {
+          return shadeGliderHead(x, y, z, ny, nx, depth);
+        }
+        return col;
       });
       for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
         for (let x = -3; x <= 3; x++) {
           for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-            if (Math.abs(x) <= 1 && z >= hinge[2]) {
-              draw.point(x, y, z, PAL.throat);
-            } else if (z <= hinge[2]) {
+            if (z <= hinge[2]) {
               draw.point(x, y, z, PAL.bellyCream);
             }
           }
@@ -512,18 +501,28 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
       draw.point(-1, 15, 26, PAL.nosePink);
       draw.point(1, 15, 26, PAL.nosePink);
       draw.point(0, 14, 26, PAL.nosePink);
-      // Throat bulkhead (z = 19..20) + vaulted glider palate roof (z = 22..23) + open airway
-      for (let x = -2; x <= 2; x++) {
+      // Interior-only throat bulkhead (z = 19..20) wrapped in cream chin/cheek fur + vaulted glider palate roof (z = 22..23)
+      for (let z = 19; z <= 20; z++) {
+        for (let x = -3; x <= 3; x++) point(x, 11, z, PAL.bellyCream);
         for (let y = 12; y <= 16; y++) {
-          for (let z = 19; z <= 20; z++) point(x, y, z, mouth.meta.throat);
-        }
-        const yRoof = 15 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-        for (let z = 22; z <= 23; z++) {
-          for (let y = 12; y < yRoof; y++) clear(x, y, z);
-          point(x, yRoof, z, PAL.palate);
+          for (const sx of [-3, 3]) point(sx, y, z, PAL.bellyCream);
+          for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
         }
       }
-      for (let z = 23; z <= 26; z++) {
+      for (let z = 22; z <= 23; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax <= 1 ? 16 : 14;
+          for (let y = 10; y < yRoof; y++) clear(x, y, z);
+          if (ax === 2) {
+            for (let y = 14; y <= 16; y++) point(x, y, z, PAL.furSilver);
+          } else {
+            point(x, 16, z, ax === 0 ? PAL.palate : PAL.furSilver);
+            point(x, 17, z, PAL.furSilver);
+          }
+        }
+      }
+      for (let z = 24; z <= 26; z++) {
         for (let x = -1; x <= 1; x++) clear(x, 14, z);
       }
     });
@@ -531,11 +530,35 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
 
   // 5. JAW (articulated nibbling lower jaw with incisors & cupped pink tongue)
   part('jaw', 'head', hinge, [-5, 10, hinge[2] - 2], [5, 16, 26], (draw) => {
-    draw.rod([[-1.6, hinge[1], hinge[2], 1.5], [1.6, hinge[1], hinge[2], 1.5]], PAL.gum);
+    draw.rod([[-1.6, hinge[1], hinge[2], 1.5], [1.6, hinge[1], hinge[2], 1.5]], PAL.bellyCream);
     draw.loft(head, hinge[2] + 1, 24, (x, y, z, ny, nx, depth) => {
       if (z <= mouth.meta.back && (ny < -0.42 || Math.abs(nx) > 0.85)) return null;
-      return mouth.lower(x, y, z, ny, nx, depth);
+      if (z >= 22 && z <= 23 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 14 : 12;
+        if (y > yTop) return null;
+      }
+      const col = mouth.lower(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.throat || col === PAL.tongue || col === PAL.gum) {
+        return PAL.bellyCream;
+      }
+      return col;
     });
+    for (let z = 22; z <= 23; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 11; y <= 14; y++) draw.point(x, y, z, PAL.bellyCream);
+        } else {
+          draw.point(x, 11, z, PAL.bellyCream);
+          draw.point(x, 12, z, ax === 0 ? PAL.tongue : PAL.bellyCream);
+        }
+      }
+    }
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 12, 24, PAL.bellyCream);
+      draw.point(x, 13, 24, PAL.bellyCream);
+    }
     mouth.dentition(draw, false);
   });
 

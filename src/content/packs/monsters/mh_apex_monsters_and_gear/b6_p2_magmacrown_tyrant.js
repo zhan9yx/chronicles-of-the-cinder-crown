@@ -418,7 +418,11 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
   // 5. Colossal tyrant skull, 3-pronged molten-gold horn crown & upper flame jaw
   const headPlug = loftSocketPlug(head, 24, -1, 0.32, 2);
   sculptHeadWithMat(kernel, 'head', 'neck_0', [0, 39, 25], [-16, 26, 20], [16, 62, 52], (draw) => {
-    draw.loft(head, 23, 48, mouth.upper);
+    draw.loft(head, 23, 48, (x, y, z, ny, nx, depth) => {
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c === mouth.meta.throat && y < 34) return shadeSkullHide(x, y, z, ny);
+      return c;
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeSkullHide(x, y, z, ny));
 
     // Signature 3-pronged radiant molten-gold tyrant crown

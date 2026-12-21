@@ -257,7 +257,7 @@ function buildCrabRig(id = ASSET_ID, ctx = {}) {
   const plugFront = loftSocketPlug(front, 8, -1, 0.28, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'arachnid', ctx, {
-    oral: { ...mouth.meta, back: 10, tip: 16 },
+    oral: { ...mouth.meta, back: 9, tip: 15 },
     limits: CRAB_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -291,7 +291,14 @@ function buildCrabRig(id = ASSET_ID, ctx = {}) {
   // 2. HEAD (frontal rostrum teeth, upright stalked compound eyes, antennae & upper mouthparts)
   partMat(kernel.bone, 'head', 'torso', [0, 9, 8], [-8, 5, plugFront.from], [8, 17, 17], (draw) => {
     plugFront.draw(draw.loft, PAL.shellDeep);
-    draw.loft(front, 8, 12, mouth.upper);
+    draw.loft(front, 8, 13, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return shadeCarapace(x, y, z, v, u);
+      }
+      return c;
+    });
 
     // Option B stalked compound crab eyes anchored solidly to carapace with orbital hood & lateral cheek
     for (const s of [-1, 1]) {
@@ -335,36 +342,56 @@ function buildCrabRig(id = ASSET_ID, ctx = {}) {
     draw.point(-1, 10, 13, PAL.spineTip);
     draw.point(1, 10, 13, PAL.spineTip);
     draw.point(2, 10, 12, PAL.spineTip);
-    // Sealed throat bulkhead & vaulted upper oral cavity
-    for (let z = 9; z <= 10; z++) {
-      for (let y = 6; y <= 10; y++) {
-        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+    // Interior-only sealed throat bulkhead (z = 9) & enclosed vaulted upper oral cavity (z = 11..12)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 6; y <= 10; y++) draw.point(x, y, 9, mouth.meta.throat);
+      draw.point(x, 5, 9, PAL.bellyIvory);
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 6; y <= 10; y++) draw.point(s * 3, y, 9, PAL.shellDeep);
+    }
+    for (let z = 11; z <= 12; z++) {
+      for (let y = 5; y < 10; y++) draw.clear(0, y, z);
+      draw.point(0, 10, z, mouth.meta.palate);
+      draw.point(0, 11, z, shadeCarapace(0, 11, z, 0.8, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 5; y < 8; y++) draw.clear(s, y, z);
+        for (let y = 8; y <= 10; y++) draw.point(s, y, z, shadeCarapace(s, y, z, 0.2, s * 0.3));
+        for (let y = 5; y < 7; y++) draw.clear(s * 2, y, z);
+        for (let y = 7; y <= 10; y++) draw.point(s * 2, y, z, shadeCarapace(s * 2, y, z, 0.0, s * 0.5));
       }
     }
-    for (let z = 12; z <= 13; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const roofY = x === 0 ? 12 : Math.abs(x) === 1 ? 11 : 9;
-        for (let y = 5; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, x === 0 ? mouth.meta.palate : mouth.meta.gum);
-      }
-    }
-    for (let z = 14; z <= 16; z++) {
-      for (let y = 7; y <= 9; y++) {
-        for (let x = -2; x <= 2; x++) draw.clear(x, y, z);
+    draw.point(0, 10, 13, shadeCarapace(0, 10, 13, 0.6, 0));
+    draw.point(0, 11, 13, shadeCarapace(0, 11, 13, 0.8, 0));
+    for (let z = 13; z <= 15; z++) {
+      for (let y = 6; y <= 8; y++) {
+        for (let x = -1; x <= 1; x++) draw.clear(x, y, z);
       }
     }
   });
 
   // 3. JAW (articulated lower crustacean mouthparts / maxillipeds)
   partMat(kernel.bone, 'jaw', 'head', hinge, [-5, 5, 10], [5, 10, 16], (draw) => {
-    draw.loft(front, 10, 13, mouth.lower);
-    for (let z = 12; z <= 13; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const topY = x === 0 ? 9 : Math.abs(x) === 1 ? 8 : 6;
-        for (let y = topY + 1; y <= 10; y++) draw.clear(x, y, z);
-        draw.point(x, topY, z, x === 0 ? mouth.meta.tongue : Math.abs(x) === 1 ? mouth.meta.gum : PAL.bellyIvory);
+    draw.loft(front, 10, 13, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return shadeCarapace(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 11; z <= 12; z++) {
+      for (let y = 7; y <= 10; y++) draw.clear(0, y, z);
+      draw.point(0, 5, z, PAL.bellyIvory);
+      draw.point(0, 6, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 7; y <= 10; y++) draw.clear(s, y, z);
+        draw.point(s, 5, z, PAL.bellyIvory);
+        draw.point(s, 6, z, PAL.bellyIvory);
+        for (let y = 9; y <= 10; y++) draw.clear(s * 2, y, z);
+        for (let y = 5; y <= 8; y++) draw.point(s * 2, y, z, PAL.bellyIvory);
       }
     }
+    draw.point(0, 6, 13, PAL.bellyIvory);
+    draw.point(0, 7, 13, PAL.bellyIvory);
   });
 
   // 4-9. PAIRED STRONG SERRATED CHELIPED CLAWS (arm_{L,R}_upper -> arm_{L,R}_lower -> claw_{L,R})

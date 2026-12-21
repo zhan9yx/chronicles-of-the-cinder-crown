@@ -317,7 +317,14 @@ export function build(ctx = {}) {
 
   // 2. Head: Large Glossy Nocturnal Eyes, Pink Button Nose & Upper Nibbling Jaw
   addEye('head', 'torso', [0, 31, 10], [-9, 25, 5], [9, 40, 22], ({ point, loft }, setMat, clearMat) => {
-    loft(BODY_PROFILE, 10, 20, mouth.upper);
+    loft(BODY_PROFILE, 10, 20, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === ORAL_PALATE || col === ORAL_GUM) {
+        return shadeJerboaCoat(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, true);
     headToTorsoPlug.draw(loft, FUR_SAND);
 
@@ -340,17 +347,25 @@ export function build(ctx = {}) {
       }
     }
 
-    // Sealed throat bulkhead + vaulted palate inside oral cavity
-    for (let z = 11; z <= 13; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 27; y <= 31; y++) point(x, y, z, mouth.meta.throat);
+    // Interior-only sealed throat bulkhead (z = 11..12) + vaulted palate (z = 15..17)
+    for (let z = 11; z <= 12; z++) {
+      for (let x = -3; x <= 3; x++) point(x, 26, z, FUR_WHITE(x, 26, z));
+      for (let y = 27; y <= 31; y++) {
+        for (const sx of [-3, 3]) point(sx, y, z, FUR_SAND(sx, y, z));
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
       }
     }
     for (let z = 15; z <= 17; z++) {
       for (let x = -2; x <= 2; x++) {
-        const roofY = 30 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 32 : 30;
         for (let y = 25; y < roofY; y++) clearMat(x, y, z);
-        point(x, roofY, z, ORAL_PALATE);
+        if (ax === 2) {
+          for (let y = 30; y <= 32; y++) point(x, y, z, FUR_SAND(x, y, z));
+        } else {
+          point(x, 32, z, ax === 0 ? ORAL_PALATE : FUR_SAND(x, 32, z));
+          point(x, 33, z, FUR_SAND(x, 33, z));
+        }
       }
     }
 
@@ -364,19 +379,36 @@ export function build(ctx = {}) {
 
   // 3. Jaw: Articulated Small Nibbling Rodent Lower Jaw
   add('jaw', 'head', [0, 29, 11], [-5, 25, 11], [5, 30, 20], ({ point, loft }) => {
-    const troughAt = (x) => 28 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
+    const troughAt = (x) => (Math.abs(x) === 2 ? 29 : 27);
     const inTroughCut = (x, y, z) => z >= 15 && z <= 17 && Math.abs(x) <= 2 && y > troughAt(x);
     for (let z = 11; z <= 13; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 28; y <= 30; y++) point(x, y, z, mouth.meta.gum);
+        for (let y = 28; y <= 30; y++) point(x, y, z, FUR_WHITE(x, y, z));
       }
     }
-    loft(BODY_PROFILE, 12, 19, (x, y, z, v, u, d) => (inTroughCut(x, y, z) ? null : mouth.lower(x, y, z, v, u, d)));
+    loft(BODY_PROFILE, 12, 19, (x, y, z, v, u, d) => {
+      if (inTroughCut(x, y, z)) return null;
+      const col = mouth.lower(x, y, z, v, u, d);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === ORAL_TONGUE || col === ORAL_GUM) {
+        return FUR_WHITE(x, y, z);
+      }
+      return col;
+    });
     mouth.dentition({ point: (x, y, z, c) => { if (!inTroughCut(x, y, z)) point(x, y, z, c); } }, false);
     for (let z = 15; z <= 17; z++) {
       for (let x = -2; x <= 2; x++) {
-        point(x, troughAt(x), z, ORAL_TONGUE);
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 26; y <= 29; y++) point(x, y, z, FUR_WHITE(x, y, z));
+        } else {
+          point(x, 26, z, FUR_WHITE(x, 26, z));
+          point(x, 27, z, ax === 0 ? ORAL_TONGUE : FUR_WHITE(x, 27, z));
+        }
       }
+    }
+    for (let z = 18; z <= 19; z++) {
+      for (let x = -1; x <= 1; x++) point(x, 27, z, FUR_WHITE(x, 27, z));
     }
     point(-1, 29, 18, INCISOR_WHITE);
     point(1, 29, 18, INCISOR_WHITE);

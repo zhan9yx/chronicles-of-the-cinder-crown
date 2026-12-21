@@ -260,7 +260,7 @@ function buildPrawnRig(id = ASSET_ID, ctx = {}) {
   const plugT1 = loftSocketPlug(profile, -50, 1, 0.62, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 30, tip: 37 },
     limits: PRAWN_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -293,7 +293,32 @@ function buildPrawnRig(id = ASSET_ID, ctx = {}) {
       );
     }
     plugHead.draw(draw.loft, () => PAL.shellCrimson);
-    draw.loft(profile, 16, 46, mouth.upper);
+    draw.loft(profile, 16, 46, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return prawnShade(x, y, z, v, u);
+      }
+      return c;
+    });
+    // Interior-only sealed throat bulkhead (z = 26..27) & enclosed vaulted palate (z = 32..34)
+    for (let z = 26; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 5; y <= 9; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 32; z <= 34; z++) {
+      for (let y = 0; y < 11; y++) draw.clear(0, y, z);
+      draw.point(0, 11, z, PAL.palate);
+      draw.point(0, 12, z, prawnShade(0, 12, z, 0.7, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 0; y < 9; y++) draw.clear(s, y, z);
+        for (let y = 9; y <= 11; y++) draw.point(s, y, z, prawnShade(s, y, z, 0.2, s * 0.2));
+        for (let y = 0; y < 8; y++) draw.clear(s * 2, y, z);
+        for (let y = 8; y <= 11; y++) draw.point(s * 2, y, z, prawnShade(s * 2, y, z, 0.0, s * 0.4));
+      }
+    }
+    draw.point(0, 11, 35, prawnShade(0, 11, 35, 0.7, 0));
 
     // Prominent serrated dorsal rostrum (锯齿额角) sweeping forward-upward from carapace crown
     draw.rod(
@@ -341,7 +366,28 @@ function buildPrawnRig(id = ASSET_ID, ctx = {}) {
 
   // 3. JAW (articulated ventral mouthparts & maxilliped palps)
   part('jaw', 'head', hinge, [-5, 0, hinge[2] - 2], [5, 11, 48], (draw) => {
-    draw.loft(profile, hinge[2], 45, mouth.lower);
+    draw.loft(profile, hinge[2], 45, (x, y, z, v, u, depth) => {
+      if (z >= 32 && z <= 34 && Math.abs(x) <= 2) {
+        const troughY = Math.abs(x) === 2 ? 6 : 4;
+        if (y > troughY) return null;
+        if (x === 0 && y === 4) return PAL.tongue;
+        return prawnShade(x, y, z, v, u);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return prawnShade(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 32; z <= 34; z++) {
+      draw.point(0, 3, z, PAL.bellyCream);
+      draw.point(0, 4, z, PAL.tongue);
+      for (const s of [-1, 1]) {
+        draw.point(s, 3, z, PAL.bellyCream);
+        draw.point(s, 4, z, PAL.bellyCream);
+        for (let y = 3; y <= 6; y++) draw.point(s * 2, y, z, prawnShade(s * 2, y, z, -0.3, s * 0.4));
+      }
+    }
+    draw.point(0, 4, 35, PAL.bellyCream);
     // Short sensory mouthpart palps flanking exterior rim
     for (const s of [-1, 1]) {
       draw.point(s * 2, 4, 46, PAL.legOrange);

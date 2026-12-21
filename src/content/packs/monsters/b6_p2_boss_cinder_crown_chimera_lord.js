@@ -428,7 +428,11 @@ export function buildVisual(ctx = {}) {
   partEye('head', 'neck_1', [0, 88, 63], [-22, 74, 45], [22, 122, 98], ({ loft, rod, point }, setMat) => {
     loftSocketPlug(spineProfile, 63, -1, 0.45).draw(loft, PALETTE.hideCharcoal);
     rod([[0, 88, 63, 9.0], [0, 87, 62, 8.2]], PALETTE.hideCharcoal);
-    loft(spineProfile, 63, 96, mouth.upper);
+    loft(spineProfile, 63, 96, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c === mouth.meta.throat && y < 83) return shadeChimeraBody(x, y, z, v, u, depth);
+      return c;
+    });
     mouth.dentition({ point }, true);
 
     // Radiant Cinder Crown Mane spikes framing the lion skull

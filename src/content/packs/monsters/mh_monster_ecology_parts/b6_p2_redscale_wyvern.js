@@ -472,7 +472,7 @@ export function buildVisual(ctx = {}) {
   const plugT3 = loftSocketPlug(bodyProfile, -44, 1, 0.42, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 31, tip: 37 },
     limits: WYVERN_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -564,17 +564,38 @@ function sculptorWithEyeMat(r) {
   // 5. HORNED WYVERN HEAD (`head`) + Swept Crown Horns + Fanged Upper Snout
   part('head', 'neck_1', [0, 35, 23], [-9, 29, 15], [9, 45, 40], (draw) => {
     plugHead.draw(draw.loft, PALETTE.scaleDarkRed);
-    draw.loft(headProfile, 22, 38, mouth.upper);
+    draw.loft(headProfile, 22, 38, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeWyvernHead(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition(draw, true);
-    for (let z = 34; z <= 36; z++) {
+    // Interior-only sealed throat bulkhead at z = 27 wrapped in dark red scales
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 31; y <= 35; y++) draw.point(x, y, 27, mouth.meta.throat);
+      draw.point(x, 30, 27, PALETTE.scaleDarkRed);
+    }
+    for (let y = 31; y <= 35; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 27, PALETTE.scaleDarkRed);
+    }
+    // Interior-only vaulted palate roof (z = 33..34) strictly at x = 0 beneath crimson snout
+    for (let z = 33; z <= 34; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = 34 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const roofY = ax <= 1 ? 35 : 33;
         for (let y = 29; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PALETTE.palate);
-        draw.point(x, roofY + 1, z, PALETTE.palate);
+        if (ax === 0) {
+          draw.point(0, roofY, z, PALETTE.palate);
+          draw.point(0, roofY + 1, z, PALETTE.scaleDarkRed);
+        } else {
+          for (let y = roofY; y <= 35; y++) draw.point(x, y, z, PALETTE.scaleDarkRed);
+        }
       }
     }
+    for (let z = 33; z <= 37; z++) draw.clear(0, 33, z);
 
     for (const s of [-1, 1]) {
       // Swept-back charcoal-black crown horns
@@ -625,18 +646,32 @@ function sculptorWithEyeMat(r) {
   // 6. ARTICULATED FANGED LOWER WYVERN JAW (`jaw`) + Chin Spike
   part('jaw', 'head', hinge, [-5, 28, 25], [5, 35, 39], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.817, 33, 27, 1.25], [1.817, 33, 27, 1.25]], mouth.meta.gum);
-    draw.loft(headProfile, 27, 37, mouth.lower);
+    draw.rod([[-1.817, 33, 27, 1.25], [1.817, 33, 27, 1.25]], PALETTE.scaleDarkRed);
+    draw.loft(headProfile, 27, 37, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeWyvernHead(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition(draw, false);
 
-    for (let z = 29; z <= 36; z++) {
+    // Interior-only recessed tongue trough (z = 33..34) above dark-red chin floor
+    for (let z = 33; z <= 34; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const floorY = 33 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const floorY = ax <= 1 ? 30 : 32;
         for (let y = floorY + 1; y <= 35; y++) draw.clear(x, y, z);
-        draw.point(x, floorY, z, PALETTE.tongue);
+        draw.point(x, 29, z, PALETTE.scaleDarkRed);
+        if (ax === 0) {
+          draw.point(0, floorY, z, PALETTE.tongue);
+        } else {
+          for (let y = 30; y <= floorY; y++) draw.point(x, y, z, PALETTE.scaleDarkRed);
+        }
       }
     }
+    draw.point(0, 30, 35, PALETTE.scaleDarkRed);
     // Signature draconic chin spike
     draw.point(0, 31, 35, PALETTE.hornCharcoal);
     draw.point(0, 30, 34, PALETTE.hornTip);

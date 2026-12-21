@@ -106,30 +106,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.04, -0.008, 0]),
-      max: Object.freeze([-0.024, 0.04, 0.032]),
+      min: Object.freeze([-0.032, 0, 0.008]),
+      max: Object.freeze([-0.016, 0.032, 0.024]),
     }),
-    center: Object.freeze([-0.032, 0.008, 0.016]),
+    center: Object.freeze([-0.024, 0.016, 0.016]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
     irisHex: 0xd97706,
-    eyelidHex: 0x8b5a3c,
+    eyelidHex: 0xa35028,
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.024, -0.008, 0]),
-      max: Object.freeze([0.04, 0.04, 0.032]),
+      min: Object.freeze([0.016, 0, 0.008]),
+      max: Object.freeze([0.032, 0.032, 0.024]),
     }),
-    center: Object.freeze([0.032, 0.008, 0.016]),
+    center: Object.freeze([0.024, 0.016, 0.016]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
     irisHex: 0xd97706,
-    eyelidHex: 0x8b5a3c,
+    eyelidHex: 0xa35028,
     nocturnal: false,
   }),
 ]);
@@ -313,14 +313,15 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
   const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
 
   // Pecking / clucking avian beak cavity
+  const shadeHenHead = (x, y, z, ny) => {
+    if (z >= 21) return z >= 26 ? PAL.beakTip : ny > 0.1 ? PAL.beakGold : PAL.beakShade;
+    return speckledFeatherShade(x, y, z, ny);
+  };
   const mouth = oralSculpt(head, {
-    hinge: [0, 27, 19],
+    hinge: [0, 28, 17],
     lip: (z) => 27.2 - 0.04 * (z - 19),
     tip: 26,
-    skin: (x, y, z, ny) => {
-      if (z >= 21) return z >= 26 ? PAL.beakTip : ny > 0.1 ? PAL.beakGold : PAL.beakShade;
-      return speckledFeatherShade(x, y, z, ny);
-    },
+    skin: shadeHenHead,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
@@ -330,7 +331,7 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
   const plugNeckHead = loftSocketPlug(head, 16, -1, 0.4, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
-    oral: { ...mouth.meta, back: 19, tip: 26 },
+    oral: { ...mouth.meta, back: 19, tip: 25 },
     limits: HEN_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -351,30 +352,31 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
     draw.loft(body, 10, 17, speckledFeatherShade);
   });
 
-  // 3. HEAD (oralSculpt sharp yellow beak + bright scarlet comb + amber eyes)
+  // 3. HEAD (clean sharp yellow beak + bright scarlet comb + recessed amber eyes)
   part('head', 'neck_0', [0, 29, 16], [-7, 23, 11], [7, 40, 29], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.umberDeep);
-    draw.loft(head, 13, 27, (x, y, z, ny, nx, depth) => {
-      if (z >= 21 && z <= 23 && Math.abs(x) <= 2) {
-        if (Math.abs(x) <= 1 && y < 29) return null;
-        if (Math.abs(x) <= 1 && y === 29) return PAL.palate;
-      }
-      if (z >= 21) {
-        const lipY = 27.2 - 0.04 * (z - 19);
-        if (y < lipY) return null;
-        return z >= 26 ? PAL.beakTip : ny > 0.1 ? PAL.beakGold : PAL.beakShade;
-      }
-      return mouth.upper(x, y, z, ny, nx, depth);
+    draw.loft(head, 13, 27, (x, y, z, ny) => {
+      if (z >= 20 && y < 28) return null;
+      if (z >= 21 && z <= 22 && Math.abs(x) <= 1 && y < 30) return null;
+      return shadeHenHead(x, y, z, ny);
     });
-    // Solid vertical throat bulkhead behind hinge (zero see-through rays)
-    fillBox(draw, -3, 25, 17, 3, 29, 19, mouth.meta.throat);
-    for (let z = 21; z <= 23; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 27, z, PAL.gum);
-      for (let x = -1; x <= 1; x++) {
-        draw.point(x, 29, z, PAL.palate);
-        draw.point(x, 30, z, PAL.beakGold);
+    // Strictly enclosed interior throat bulkhead (z = 17..19) + interior-only vaulted palate (z = 21..22)
+    for (let z = 17; z <= 19; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 26; y <= 30; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 25, z, speckledFeatherShade(x, 25, z, -0.5));
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 26; y <= 30; y++) draw.point(sx, y, z, speckledFeatherShade(sx, y, z, 0));
       }
     }
+    for (let z = 21; z <= 22; z++) {
+      draw.point(0, 30, z, PAL.palate);
+      draw.point(0, 31, z, PAL.beakGold);
+      for (const sx of [-1, 1]) draw.point(sx, 30, z, PAL.beakGold);
+      for (const sx of [-2, 2]) draw.point(sx, 28, z, PAL.beakShade);
+    }
+    draw.point(0, 30, 23, PAL.beakGold);
 
     // Sharp pointed keratin upper beak tip
     draw.point(0, 27, 27, PAL.beakGold);
@@ -390,44 +392,48 @@ function buildSpeckledFarmHenRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Recessed bright amber eyes (`eye_cornea`) with overhanging orbital eyelids (`eyelid_skin`)
+    // Option B recessed bright amber hen eyes seated 1v inward at |x|=3 with flush speckled plumage rim (zero protruding goggles)
     for (const side of [-1, 1]) {
-      for (let y = 29; y <= 31; y++) {
-        for (let z = 17; z <= 19; z++) {
+      for (let y = 30; y <= 31; y++) {
+        for (let z = 17; z <= 18; z++) {
           eyeClear(side * 5, y, z);
-          draw.point(side * 3, y, z, PAL.eyePupil);
+          eyeClear(side * 4, y, z);
+          draw.point(side * 2, y, z, PAL.eyePupil);
         }
       }
-      eyeBox(side * 3, 32, 16, side * 5, 33, 20, PAL.umberDeep, 'eyelid_skin');
-      eyeBox(side * 3, 28, 16, side * 5, 28, 20, PAL.umberDeep, 'eyelid_skin');
-      eyeBox(side * 4, 29, 16, side * 5, 31, 16, PAL.umberDeep, 'eyelid_skin');
-      eyeBox(side * 4, 29, 20, side * 5, 31, 20, PAL.umberDeep, 'eyelid_skin');
-      eyeBox(side * 4, 29, 17, side * 4, 31, 19, (x, y, z) => {
+      eyeBox(side * 3, 30, 17, side * 3, 31, 18, (x, y, z) => {
         if (y === 30 && z === 18) return PAL.eyePupil;
         if (y === 31 && z === 18) return PAL.eyeGlint;
         return PAL.eyeAmber;
       }, 'eye_cornea');
+      eyeBox(side * 3, 32, 17, side * 4, 32, 18, (x, y, z) => speckledFeatherShade(x, y, z, 0.35), 'eyelid_skin');
+      eyeBox(side * 4, 29, 17, side * 4, 29, 18, (x, y, z) => speckledFeatherShade(x, y, z, -0.1), 'eyelid_skin');
     }
   });
 
-  // 4. JAW (independent clucking lower beak + compact hanging scarlet twin wattles)
-  part('jaw', 'head', [0, 27, 19], [-4, 21, 18], [4, 29, 27], (draw) => {
-    draw.rod([[-1.0, 27, 19, 0.85], [1.0, 27, 19, 0.85]], PAL.gum);
-    draw.loft(head, 19, 26, (x, y, z, ny, nx, depth) => {
-      if (z >= 21 && z <= 23 && Math.abs(x) <= 2) {
-        if (Math.abs(x) >= 2 && y > 25) return null;
-        if (Math.abs(x) <= 1 && y > 27) return null;
-        if (Math.abs(x) <= 1 && y === 27) return PAL.tongue;
+  // 4. JAW (independent clucking lower beak with interior-only tongue + compact hanging scarlet twin wattles)
+  part('jaw', 'head', [0, 28, 17], [-4, 21, 17], [4, 29, 27], (draw) => {
+    draw.rod([[-1.0, 28, 17, 0.85], [1.0, 28, 17, 0.85]], PAL.umberDeep);
+    for (let z = 17; z <= 19; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 26; y <= 28; y++) draw.point(x, y, z, PAL.umberDeep);
       }
-      const lipY = 27.2 - 0.04 * (z - 19);
-      if (y >= lipY) return null;
-      if (z >= 21) return z >= 25 ? PAL.beakTip : PAL.beakShade;
-      return mouth.lower(x, y, z, ny, nx, depth);
-    });
-    for (let z = 21; z <= 23; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 25, z, PAL.gum);
-      for (let x = -1; x <= 1; x++) draw.point(x, 27, z, PAL.tongue);
     }
+    draw.loft(head, 19, 26, (x, y, z, ny) => {
+      if (y >= 28) return null;
+      if (z >= 21 && z <= 22 && Math.abs(x) <= 1 && y > 26) return null;
+      return shadeHenHead(x, y, z, ny);
+    });
+    for (let z = 21; z <= 22; z++) {
+      draw.point(0, 25, z, PAL.umberDeep);
+      draw.point(0, 26, z, PAL.tongue);
+      for (const sx of [-1, 1]) draw.point(sx, 26, z, PAL.beakShade);
+      for (const sx of [-2, 2]) {
+        draw.point(sx, 27, z, PAL.beakShade);
+        draw.point(sx, 28, z, PAL.beakShade);
+      }
+    }
+    draw.point(0, 26, 23, PAL.beakShade);
     draw.point(0, 26, 26, PAL.beakTip);
     // Compact twin hanging scarlet wattles tucked beneath lower beak
     for (const side of [-1, 1]) {

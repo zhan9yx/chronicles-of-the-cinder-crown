@@ -346,7 +346,7 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
   const plugTail = loftSocketPlug(profile, -34, 1, 0.44, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 27, tip: 34 },
     limits: FISH_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -364,7 +364,14 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
   // 2. HEAD (operculum gill covers + golden eyes + oralSculpt upper snout, z = 16..37)
   sculptMatBone(kernel, 'head', 'spine_0', [0, 14, 16], [-8, 5, 9], [8, 24, 39], (draw) => {
     plugHead.draw(draw.loft, PAL.backDeep);
-    draw.loft(profile, 16, 37, mouth.upper);
+    draw.loft(profile, 16, 37, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return troutShade(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition(draw, true);
 
     // Golden trout eyes (eye_cornea) recessed 1 voxel behind protruding orbital rim (eyelid_skin)
@@ -385,34 +392,56 @@ function buildBrookFishRig(id = ASSET_ID, ctx = {}) {
         return PAL.eyeGold;
       }, 'eye_cornea');
     }
-    // Sealed throat bulkhead & exposed vaulted upper palate
-    for (let z = 23; z <= 28; z++) {
-      for (let y = 10; y <= 14; y++) {
-        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
-      }
-    }
-    for (let z = 30; z <= 33; z++) {
+    // Interior-only sealed throat bulkhead (z = 23..24) & enclosed vaulted upper palate (z = 29..31)
+    for (let z = 23; z <= 24; z++) {
       for (let x = -2; x <= 2; x++) {
-        const roofY = x === 0 ? 16 : Math.abs(x) === 1 ? 15 : 13;
-        for (let y = 5; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, x === 0 ? PAL.palate : PAL.gum);
+        for (let y = 10; y <= 14; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 9, z, PAL.bellyCream);
+      }
+      for (const s of [-1, 1]) {
+        for (let y = 10; y <= 14; y++) draw.point(s * 3, y, z, troutShade(s * 3, y, z, 0, s));
       }
     }
+    for (let z = 29; z <= 31; z++) {
+      for (let y = 5; y < 16; y++) draw.clear(0, y, z);
+      draw.point(0, 16, z, PAL.palate);
+      draw.point(0, 17, z, troutShade(0, 17, z, 0.7, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 5; y < 14; y++) draw.clear(s, y, z);
+        for (let y = 14; y <= 16; y++) draw.point(s, y, z, troutShade(s, y, z, 0.2, s * 0.4));
+        for (let y = 5; y < 13; y++) draw.clear(s * 2, y, z);
+        for (let y = 13; y <= 16; y++) draw.point(s * 2, y, z, troutShade(s * 2, y, z, 0.0, s * 0.4));
+      }
+    }
+    draw.point(0, 16, 32, troutShade(0, 16, 32, 0.7, 0));
   });
 
   // 3. JAW (independent articulated lower trout jaw carved by oralSculpt)
   sculptMatBone(kernel, 'jaw', 'head', [0, 12, 23], [-5, 7, 22], [5, 15, 37], (draw) => {
-    draw.loft(profile, 22, 36, mouth.lower);
+    draw.loft(profile, 22, 36, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) {
+        return troutShade(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition(draw, false);
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-0.176, 12, 23, 3.5], [0.176, 12, 23, 3.5]], mouth.meta.gum);
-    for (let z = 30; z <= 33; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const topY = x === 0 ? 12 : Math.abs(x) === 1 ? 11 : 9;
-        for (let y = topY + 1; y <= 15; y++) draw.clear(x, y, z);
-        draw.point(x, topY, z, x === 0 ? PAL.tongue : Math.abs(x) === 1 ? PAL.gum : PAL.bellyCream);
+    draw.rod([[-0.176, 12, 23, 3.5], [0.176, 12, 23, 3.5]], PAL.bellyCream);
+    for (let z = 29; z <= 31; z++) {
+      for (let y = 11; y <= 15; y++) draw.clear(0, y, z);
+      draw.point(0, 9, z, PAL.bellyCream);
+      draw.point(0, 10, z, PAL.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 11; y <= 15; y++) draw.clear(s, y, z);
+        draw.point(s, 9, z, PAL.bellyCream);
+        draw.point(s, 10, z, PAL.bellyCream);
+        for (let y = 13; y <= 15; y++) draw.clear(s * 2, y, z);
+        for (let y = 10; y <= 12; y++) draw.point(s * 2, y, z, troutShade(s * 2, y, z, -0.3, s * 0.4));
       }
     }
+    draw.point(0, 10, 32, PAL.bellyCream);
   });
 
   // 4. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) with brook trout white-and-black leading edge

@@ -398,8 +398,15 @@ export function build(ctx = {}) {
   });
 
   // 3. Head: Triangular White-Cheeked Fox Skull, Golden Eyes & Sharp Upper Muzzle
-  sculptMatBone(builder, 'head', 'neck', [0, 35, 22], [-8, 30, 17], [8, 43, 39], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 22, 37, mouth.upper);
+  sculptMatBone(builder, 'head', 'neck', [0, 35, 22], [-8, 29, 17], [8, 43, 39], ({ point, clear, loft }) => {
+    loft(BODY_PROFILE, 22, 37, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === ORAL_PALATE || col === ORAL_GUM) {
+        return shadeFoxCoat(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_RUSSET);
 
@@ -432,21 +439,26 @@ export function build(ctx = {}) {
         glintHex: 0xf8fbff, eyelidHex: 0x9e4820,
       });
     }
-    // Throat bulkhead (z = 26..29) + vaulted canid palate roof (z = 31..33) + open airway
-    for (let x = -2; x <= 2; x += 1) {
-      for (let y = 30; y <= 35; y += 1) {
-        for (let z = 26; z <= 29; z += 1) point(x, y, z, mouth.meta.throat);
-      }
-      const yRoof = 33 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-      for (let z = 31; z <= 33; z += 1) {
-        for (let y = 30; y < yRoof; y += 1) clear(x, y, z);
-        point(x, yRoof, z, ORAL_PALATE);
+    // Interior-only throat bulkhead (z = 26..27) wrapped in exterior white/russet cheek & chin fur
+    for (let z = 26; z <= 27; z += 1) {
+      for (let x = -3; x <= 3; x += 1) point(x, 29, z, FUR_WHITE(x, 29, z));
+      for (let y = 30; y <= 34; y += 1) {
+        for (const sx of [-3, 3]) point(sx, y, z, FUR_WHITE(sx, y, z));
+        for (let x = -2; x <= 2; x += 1) point(x, y, z, mouth.meta.throat);
       }
     }
-    for (let z = 32; z <= 37; z += 1) {
-      for (let x = -1; x <= 1; x += 1) {
-        clear(x, 31, z);
-        clear(x, 32, z);
+    // Interior-only vaulted canid palate roof (z = 32..33) flanked by russet/white muzzle walls
+    for (let z = 32; z <= 33; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 35 : 33;
+        for (let y = 29; y < yRoof; y += 1) clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 33; y <= 35; y += 1) point(x, y, z, FUR_RUSSET(x, y, z));
+        } else {
+          point(x, 35, z, ax === 0 ? ORAL_PALATE : FUR_RUSSET(x, 35, z));
+          point(x, 36, z, FUR_RUSSET(x, 36, z));
+        }
       }
     }
   });
@@ -454,17 +466,36 @@ export function build(ctx = {}) {
   // 4. Jaw: Articulated Biting Lower Fox Jaw
   sculptMatBone(builder, 'jaw', 'head', [0, 32, 26], [-5, 28, 25], [5, 34, 36], ({ point, clear, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-1.473, 32.4, 26, 1], [1.473, 32.4, 26, 1]], mouth.meta.gum);
-    loft(BODY_PROFILE, 26, 36, mouth.lower);
+    rod([[-1.473, 32.4, 26, 1], [1.473, 32.4, 26, 1]], FUR_WHITE);
+    loft(BODY_PROFILE, 26, 36, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === ORAL_TONGUE || col === ORAL_GUM) {
+        return shadeFoxCoat(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, false);
     point(-2, 33, 33, FANG_WHITE);
     point(2, 33, 33, FANG_WHITE);
-    // Cupped lower canid tongue trough (z = 31..33)
-    for (let x = -2; x <= 2; x += 1) {
-      const yTop = 32 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-      for (let z = 31; z <= 33; z += 1) {
-        for (let y = 29; y <= 34; y += 1) clear(x, y, z);
-        for (let y = 28; y <= yTop; y += 1) point(x, y, z, ORAL_TONGUE);
+    // Interior-only cupped lower canid tongue trough (z = 32..33) with solid white chin & closed front lower lip
+    for (let z = 32; z <= 33; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const yTop = ax === 2 ? 32 : 30;
+        for (let y = yTop + 1; y <= 34; y += 1) clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 29; y <= 32; y += 1) point(x, y, z, FUR_WHITE(x, y, z));
+        } else {
+          point(x, 29, z, FUR_WHITE(x, 29, z));
+          point(x, 30, z, ax === 0 ? ORAL_TONGUE : FUR_WHITE(x, 30, z));
+        }
+      }
+    }
+    for (let z = 34; z <= 35; z += 1) {
+      for (let x = -1; x <= 1; x += 1) {
+        point(x, 30, z, FUR_WHITE(x, 30, z));
+        point(x, 31, z, FUR_WHITE(x, 31, z));
       }
     }
   });

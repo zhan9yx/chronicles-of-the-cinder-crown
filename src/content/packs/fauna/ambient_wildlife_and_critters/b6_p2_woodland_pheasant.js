@@ -516,16 +516,20 @@ export function buildVisual(ctx = {}) {
       }
       point(0, 33, 30, PAL.beakTip);
 
-      // Sealed throat bulkhead & vaulted upper beak palate
-      for (let z = 22; z <= 23; z++) {
-        for (let y = 32; y <= 36; y++) {
-          for (let x = -2; x <= 2; x++) point(x, y, z, PHEASANT_ORAL.throat);
-        }
+      // Interior-only throat bulkhead (z = 22) wrapped below/sides in emerald head plumage + vaulted upper beak palate
+      for (let x = -3; x <= 3; x++) point(x, 31, 22, PAL.headEmerald);
+      for (let y = 32; y <= 36; y++) {
+        for (const sx of [-3, 3]) point(sx, y, 22, PAL.headEmerald);
+        for (let x = -2; x <= 2; x++) point(x, y, 22, PHEASANT_ORAL.throat);
       }
       for (let z = 25; z <= 26; z++) {
+        for (const sx of [-1, 1]) {
+          for (let y = 34; y <= 36; y++) point(sx, y, z, PAL.beakHorn);
+        }
+        eyeClear(0, 34, z);
         eyeClear(0, 35, z);
-        eyeClear(0, 36, z);
-        point(0, 37, z, PHEASANT_ORAL.palate);
+        point(0, 36, z, PHEASANT_ORAL.palate);
+        point(0, 37, z, PAL.beakHorn);
       }
 
       // Twin subtle emerald-indigo crown ear-tufts swept back from nape
@@ -553,7 +557,7 @@ export function buildVisual(ctx = {}) {
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-3), evenLo(32), 23],
+    [evenLo(-3), evenLo(30), 23],
     [3, 35, 30],
     ({ point }) => {
       for (let z = 23; z <= 28; z++) {
@@ -562,15 +566,17 @@ export function buildVisual(ctx = {}) {
         for (let x = -halfW; x <= halfW; x++) {
           if (z >= 25 && z <= 26) {
             if (x === 0) {
-              point(0, 32, z, PAL.beakHorn);
-              point(0, 33, z, PAL.beakHorn);
-              point(0, 34, z, PHEASANT_ORAL.tongue);
+              point(0, 31, z, PAL.beakHorn);
+              point(0, 32, z, PHEASANT_ORAL.tongue);
             } else {
+              point(x, 31, z, PAL.beakHorn);
               point(x, 32, z, PAL.beakHorn);
+              point(x, 33, z, PAL.beakHorn);
+              point(x, 34, z, PAL.beakHorn);
             }
             continue;
           }
-          const yBot = z <= 24 ? 33 : 34;
+          const yBot = z <= 24 ? 33 : z === 27 ? 32 : 34;
           for (let y = yBot; y <= 34; y++) {
             const col = z >= 27 ? PAL.beakTip : PAL.beakHorn;
             point(x, y, z, col);

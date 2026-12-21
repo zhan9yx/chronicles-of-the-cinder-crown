@@ -284,13 +284,13 @@ export function buildVisual(ctx = {}) {
   const shadeUpperHead = (x, y, z, v, u, depth) => {
     const c = mouth.upper(x, y, z, v, u, depth);
     if (c === null) return null;
-    if (isOralInner(c) && (Math.abs(u) > 0.54 || z >= 51 || z <= 44)) return wolfCoat(x, y, z, v);
+    if (isOralInner(c)) return wolfCoat(x, y, z, v);
     return c;
   };
   const shadeLowerJaw = (x, y, z, v, u, depth) => {
     const c = mouth.lower(x, y, z, v, u, depth);
     if (c === null) return null;
-    if (isOralInner(c) && (Math.abs(u) > 0.54 || z >= 51 || z <= 44)) return pal.silverWhite(x, y, z);
+    if (isOralInner(c)) return pal.silverWhite(x, y, z);
     return c;
   };
 
@@ -437,23 +437,25 @@ export function buildVisual(ctx = {}) {
       // Swept silver-white cheek fur ruffs
       rod([[s * 6.0, 53.5, 39.5, 2.2], [s * 8.6, 52.0, 36.5, 1.8]], pal.silverWhite);
     }
-    // Sealed throat & arched palate vault for oral cavity continuity
-    for (let z = 39; z <= 42; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 49; y <= 53; y++) point(x, y, z, mouth.meta.throat);
+    // Interior-only sealed throat (z = 39..40) wrapped in silver cheek/chin fur & arched palate vault (z = 46..50)
+    for (let z = 39; z <= 40; z++) {
+      for (let x = -3; x <= 3; x++) point(x, 48, z, pal.silverWhite(x, 48, z));
+      for (let y = 49; y <= 53; y++) {
+        for (const sx of [-3, 3]) point(sx, y, z, pal.iceSilver(sx, y, z));
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
       }
     }
-    for (let z = 44; z <= 50; z++) {
+    for (let z = 46; z <= 50; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 52 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 49; y < yRoof; y++) clear(x, y, z);
-        for (let y = yRoof; y <= 57; y++) point(x, y, z, pal.oralPalateHex);
-      }
-    }
-    for (let z = 46; z <= 53; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 50; y <= 52; y++) clear(x, y, z);
+        const yRoof = ax <= 1 ? 54 : 52;
+        for (let y = 45; y < yRoof; y++) clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 52; y <= 54; y++) point(x, y, z, pal.silverWhite(x, y, z));
+        } else {
+          point(x, 54, z, ax === 0 ? pal.oralPalateHex : pal.silverWhite(x, 54, z));
+          point(x, 55, z, pal.iceSilver(x, 55, z));
+        }
       }
     }
     // Glossy black wolf nose embedded solidly into snout tip
@@ -472,12 +474,17 @@ export function buildVisual(ctx = {}) {
   // 6. Articulated Wolf Jaw (OralSculpt lower jaw lofted solidly onto profile)
   sculptHeadWithMat(r, 'head', jawHinge, [-6, 46, 38], [6, 54, 54], ({ point, clear, loft }) => {
     loft(profile, 39, 53, shadeLowerJaw);
-    for (let z = 44; z <= 50; z++) {
+    for (let z = 46; z <= 50; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yTop = 51 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 48; y <= 54; y++) clear(x, y, z);
-        for (let y = 46; y <= yTop; y++) point(x, y, z, pal.oralTongueHex);
+        const yTop = ax === 2 ? 51 : 49;
+        for (let y = yTop + 1; y <= 54; y++) clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 48; y <= 51; y++) point(x, y, z, pal.silverWhite(x, y, z));
+        } else {
+          point(x, 48, z, pal.silverWhite(x, 48, z));
+          point(x, 49, z, ax === 0 ? pal.oralTongueHex : pal.silverWhite(x, 49, z));
+        }
       }
     }
   }, 'jaw');

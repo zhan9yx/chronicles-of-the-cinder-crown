@@ -332,8 +332,8 @@ export function buildVisual(ctx = {}) {
     lodStep: 2,
     oral: {
       hinge: jawHinge,
-      back: 24,
-      tip: 37,
+      back: 26,
+      tip: 33,
       palate: PAL.palate,
       tongue: PAL.tongue,
       throat: PAL.throat,
@@ -497,20 +497,24 @@ export function buildVisual(ctx = {}) {
         return shadeTaimenHead(x, y, z);
       });
 
-      // Vaulted internal palate roof & sealed throat bulkhead
-      for (let z = 25; z <= 36; z++) {
-        for (let x = -2; x <= 2; x++) {
-          const ax = Math.abs(x);
-          const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
-          const yRoof = 14 + vault;
-          for (let y = 14; y < yRoof; y++) clear(x, y, z);
-          point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.gum);
+      // Interior-only vaulted internal palate roof (z = 28..30) & sealed throat bulkhead (z = 24)
+      for (let z = 28; z <= 30; z++) {
+        for (let y = 14; y < 17; y++) clear(0, y, z);
+        point(0, 17, z, PAL.palate);
+        point(0, 18, z, shadeTaimenHead(0, 18, z));
+        for (const s of [-1, 1]) {
+          clear(s, 14, z);
+          for (let y = 15; y <= 17; y++) point(s, y, z, shadeTaimenHead(s, y, z));
+          for (let y = 14; y <= 17; y++) point(s * 2, y, z, shadeTaimenHead(s * 2, y, z));
         }
       }
-      for (let z = 22; z <= 24; z++) {
-        for (let y = 10; y <= 17; y++) {
-          for (let x = -4; x <= 4; x++) point(x, y, z, PAL.throat);
-        }
+      point(0, 17, 31, shadeTaimenHead(0, 17, 31));
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 11; y <= 15; y++) point(x, y, 24, PAL.throat);
+        point(x, 10, 24, PAL.bellySnow);
+      }
+      for (const s of [-1, 1]) {
+        for (let y = 11; y <= 15; y++) point(s * 3, y, 24, PAL.flankSilver);
       }
 
       // Clean subtle ivory salmonid teeth tucked strictly along upper jaw inner rim
@@ -562,14 +566,24 @@ export function buildVisual(ctx = {}) {
     ({ point, loft }) => {
       loft(TAIMEN_SECTIONS, 23, 37, (x, y, z) => {
         if (y >= 14) return null;
-        if (z >= 25 && z <= 36 && Math.abs(x) <= 2) {
-          const ax = Math.abs(x);
-          const troughY = 13 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (z >= 28 && z <= 30 && Math.abs(x) <= 2) {
+          const troughY = Math.abs(x) === 2 ? 13 : 11;
           if (y > troughY) return null;
-          if (y === troughY) return ax <= 1 ? PAL.tongue : PAL.gum;
+          if (x === 0 && y === 11) return PAL.tongue;
+          return y <= 10 ? PAL.bellySnow : PAL.flankSilver;
         }
         return y <= 10 ? PAL.bellySnow : PAL.flankSilver;
       });
+      for (let z = 28; z <= 30; z++) {
+        point(0, 10, z, PAL.bellySnow);
+        point(0, 11, z, PAL.tongue);
+        for (const s of [-1, 1]) {
+          point(s, 10, z, PAL.bellySnow);
+          point(s, 11, z, PAL.flankSilver);
+          for (let y = 10; y <= 13; y++) point(s * 2, y, z, PAL.flankSilver);
+        }
+      }
+      point(0, 11, 31, PAL.flankSilver);
       for (const s of [-1, 1]) {
         for (const tz of [30, 33, 36]) {
           const tx = tz >= 36 ? 0 : s * 1;

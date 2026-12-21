@@ -510,8 +510,12 @@ export function build(ctx = {}) {
     point(0, 38, 22, BEAK_OBSIDIAN(0, 38, 22));
     // Sealed throat bulkhead & vaulted interior palate behind the hooked owl beak
     for (let z = 14; z <= 15; z += 1) {
-      for (let y = 38; y <= 42; y += 1) {
-        for (let x = -2; x <= 2; x += 1) point(x, y, z, OWL_ORAL.throat);
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 38; y <= 42; y += 1) point(x, y, z, OWL_ORAL.throat);
+        point(x, 37, z, PLUME_SNOW(x, 37, z));
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 38; y <= 42; y += 1) point(sx, y, z, PLUME_SNOW(sx, y, z));
       }
     }
     for (let z = 17; z <= 19; z += 1) {

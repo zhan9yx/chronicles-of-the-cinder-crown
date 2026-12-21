@@ -219,7 +219,7 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
   const plugNeckHead = loftSocketPlug(head, 9, -1, 0.38, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'biped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 13, tip: 19 },
     limits: {
       torso: { rx: [-0.2, 0.2], ry: [-0.26, 0.26], rz: [-0.16, 0.16] },
       arm_L_upper: { rx: [-1.1, 0.8], ry: [-0.45, 0.45], rz: [-0.35, 0.55] },
@@ -323,21 +323,37 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
   // 4. HEAD (oralSculpt resonant bell-visor cavity + monumental cast-bronze belfry bell-helm)
   partEye('head', 'neck', [0, 74, 8], [-14, 65, -4], [14, 96, 22], (draw, setMat) => {
     plugNeckHead.draw(draw.loft, PAL.ironDark);
-    draw.loft(head, 5, 20, mouth.upper);
+    draw.loft(head, 5, 20, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.oralPalate || c === PAL.oralGum) {
+        return bronzeShade(x, y, z, v);
+      }
+      return c;
+    });
     mouth.dentition(draw, true);
-    // Vaulted resonant palate roof & sealed throat bulkhead
-    for (let z = 11; z <= 18; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
-        const yRoof = 70 + vault;
-        for (let y = 65; y < yRoof; y++) setMat(x, y, z, 0);
-        draw.point(x, yRoof, z, ax <= 1 ? PAL.oralPalate : PAL.oralGum);
+    // Interior-only vaulted resonant palate roof (z = 15..16) & sealed throat bulkhead (z = 9..10)
+    for (let z = 15; z <= 16; z++) {
+      for (let y = 65; y < 73; y++) setMat(0, y, z, 0);
+      draw.point(0, 73, z, PAL.oralPalate);
+      draw.point(0, 74, z, bronzeShade(0, 74, z, 0.2));
+      for (const s of [-1, 1]) {
+        for (let y = 65; y < 71; y++) setMat(s, y, z, 0);
+        for (let y = 71; y <= 73; y++) draw.point(s, y, z, PAL.ironDark);
+        for (let y = 65; y < 70; y++) setMat(s * 2, y, z, 0);
+        for (let y = 70; y <= 73; y++) draw.point(s * 2, y, z, PAL.ironDark);
       }
     }
-    for (let z = 7; z <= 10; z++) {
-      for (let y = 66; y <= 73; y++) {
-        for (let x = -4; x <= 4; x++) draw.point(x, y, z, mouth.meta.throat);
+    for (let z = 17; z <= 18; z++) {
+      draw.point(0, 73, z, bronzeShade(0, 73, z, 0.1));
+    }
+    for (let z = 9; z <= 10; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 67; y <= 71; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 66, z, PAL.ironDark);
+      }
+      for (const s of [-1, 1]) {
+        for (let y = 67; y <= 71; y++) draw.point(s * 3, y, z, PAL.ironDark);
       }
     }
 
@@ -389,24 +405,31 @@ function buildBronzeColossusRig(id = ASSET_ID, ctx = {}) {
   // 5. JAW (independent articulated bronze visor-jaw carved by oralSculpt)
   part('jaw', 'head', [0, 69, 9], [-9, 63, 7], [9, 72, 21], (draw) => {
     draw.loft(head, 8, 19, (x, y, z, v, u, depth) => {
-      if (z >= 11 && z <= 18 && Math.abs(x) <= 2) {
+      if (z >= 15 && z <= 16 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const troughY = 69 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        const troughY = ax === 2 ? 69 : 67;
         if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? PAL.oralTongue : PAL.oralGum;
+        if (ax === 0 && y === 67) return PAL.oralTongue;
+        return bronzeShade(x, y, z, v);
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.oralTongue || c === PAL.oralGum) return bronzeShade(x, y, z, v);
+      return c;
     });
-    for (let z = 11; z <= 18; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 69 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, troughY, z, ax <= 1 ? PAL.oralTongue : PAL.oralGum);
+    for (let z = 15; z <= 16; z++) {
+      draw.point(0, 66, z, PAL.ironDark);
+      draw.point(0, 67, z, PAL.oralTongue);
+      for (const s of [-1, 1]) {
+        draw.point(s, 66, z, PAL.ironDark);
+        draw.point(s, 67, z, PAL.ironDark);
+        for (let y = 66; y <= 69; y++) draw.point(s * 2, y, z, PAL.bronzeMid);
       }
     }
+    draw.point(0, 67, 17, PAL.bronzeMid);
     mouth.dentition(draw, false);
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-2.132, 69, 9, 1.75], [2.132, 69, 9, 1.75]], mouth.meta.gum);
+    draw.rod([[-2.132, 69, 9, 1.75], [2.132, 69, 9, 1.75]], PAL.ironDark);
   });
 
   // 6. RIGHT GIANT BELL-HAMMER ARM CHAIN: arm_R_upper -> arm_R_lower -> weapon_R

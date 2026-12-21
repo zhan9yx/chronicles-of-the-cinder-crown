@@ -238,8 +238,9 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
         const iz = Math.round(z) - lo[2];
-        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.set(ix, iy, iz, c, mat);
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          if (!c) g.clear(ix, iy, iz);
+          else g.set(ix, iy, iz, c, mat);
         }
       };
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
@@ -276,17 +277,43 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
 
   // 3. HEAD (oralSculpt upper frost-jaw cavity, crystalline brow horns, glowing cyan eyes, frost fangs)
   partEye('head', 'neck_0', [0, 29, 44], [-15, 19, 34], [15, 47, 70], (draw, setMat) => {
+    const isOral = (c) => c === mouth.meta.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
     plugHead.draw(draw.loft, PAL.scaleDeep);
     draw.rod([[0, 32, 46, 5.8], [0, 29, 37, 5.2]], PAL.scaleDeep);
-    draw.loft(profile, 44, 68, mouth.upper);
-    mouth.dentition(draw, true);
-    // Guarantee explicit palate voxels along the vaulted upper roof
-    for (let z = 54; z <= 63; z++) {
-      for (let x = -2; x <= 2; x++) {
+    draw.loft(profile, 44, 68, (x, y, z, v, u, depth) => {
+      if (z >= 57 && z <= 64 && Math.abs(x) <= 3) {
         const ax = Math.abs(x);
-        const yRoof = 26 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.gum);
+        const yRoof = ax === 0 ? 29 : ax === 1 ? 28 : ax === 2 ? 27 : 26;
+        if (y < yRoof) return null;
+        if (y === yRoof && ax === 0) return PAL.palate;
+        return serpentShade(x, y, z, v, u);
       }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? serpentShade(x, y, z, v, u) : c;
+    });
+    mouth.dentition(draw, true);
+    // Interior-only throat bulkhead at z = 50 strictly enclosed above scale underside (y = 22)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 23; y <= 27; y++) draw.point(x, y, 50, mouth.meta.throat);
+      draw.point(x, 22, 50, PAL.scaleDeep);
+    }
+    // Vaulted interior palate strictly enclosed under serpent snout bridge and side walls
+    for (let z = 57; z <= 64; z++) {
+      for (let x = -3; x <= 3; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 29 : ax === 1 ? 28 : ax === 2 ? 27 : 26;
+        for (let y = 19; y < yRoof; y++) setMat(x, y, z, 0, 0);
+        if (ax === 0) {
+          draw.point(0, yRoof, z, PAL.palate);
+          draw.point(0, yRoof + 1, z, PAL.scaleDeep);
+        } else {
+          for (let y = yRoof; y <= 29; y++) draw.point(x, y, z, PAL.scaleDeep);
+        }
+      }
+    }
+    for (let z = 65; z <= 67; z++) {
+      draw.point(0, 29, z, PAL.scaleDeep);
     }
     drawDorsalFin(draw, profile, 44, 52, 6, false);
 
@@ -334,18 +361,36 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW (independent articulated lower frost jaw carved by oralSculpt + chin ice spikes)
   part('jaw', 'head', [0, 25, 50], [-10, 17, 48], [10, 29, 69], (draw) => {
-    draw.loft(profile, 49, 67, mouth.lower);
-    mouth.dentition(draw, false);
-    // Guarantee explicit tongue voxels along the lower trough
-    for (let z = 54; z <= 63; z++) {
-      for (let x = -2; x <= 2; x++) {
+    const isOral = (c) => c === mouth.meta.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
+    draw.loft(profile, 49, 67, (x, y, z, v, u, depth) => {
+      if (z >= 57 && z <= 64 && Math.abs(x) <= 3) {
         const ax = Math.abs(x);
-        const troughY = 25 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, troughY, z, ax <= 1 ? PAL.tongue : PAL.gum);
+        const troughY = ax === 0 ? 23 : ax === 1 ? 24 : ax === 2 ? 25 : 26;
+        if (y > troughY) return null;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? serpentShade(x, y, z, v, u) : c;
+    });
+    mouth.dentition(draw, false);
+    // Interior-only cupped tongue trough strictly enclosed by scale chin (y = 22) and jaw walls
+    for (let z = 57; z <= 64; z++) {
+      for (let x = -3; x <= 3; x++) {
+        const ax = Math.abs(x);
+        const troughY = ax === 0 ? 23 : ax === 1 ? 24 : ax === 2 ? 25 : 26;
+        draw.point(x, 22, z, PAL.scaleDeep);
+        if (ax === 0) {
+          draw.point(0, troughY, z, PAL.tongue);
+        } else {
+          for (let y = 23; y <= troughY; y++) draw.point(x, y, z, PAL.scaleDeep);
+        }
       }
     }
+    for (let z = 65; z <= 67; z++) {
+      draw.point(0, 23, z, PAL.scaleDeep);
+    }
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-2.305, 25, 50, 1.75], [2.305, 25, 50, 1.75]], mouth.meta.gum);
+    draw.rod([[-2.305, 25, 50, 1.75], [2.305, 25, 50, 1.75]], PAL.scaleDeep);
     // Frosted chin ice-crest barbels
     draw.rod(
       [

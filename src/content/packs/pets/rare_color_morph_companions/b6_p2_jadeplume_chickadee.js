@@ -400,7 +400,7 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     limits: CHICKADEE_LEG_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: { ...mouth.meta, back: 25, tip: 31 },
+    oral: { ...mouth.meta, back: 23, tip: 29 },
     solve(n, t, clip) {
       const isFly = clip === 'fly_flap' || clip === 'takeoff' || clip === 'attack_wing_gust';
       const isGlide = clip === 'fly_glide' || clip === 'land';
@@ -458,53 +458,32 @@ export function build(ctx = {}) {
     neckToHeadPlug.draw(loft, SNOW_BELLY);
   });
 
-  // 4. Round Chickadee Head: Charcoal Cap, Snowy Cheeks, Sparkling Eyes & Upper Beak (`head`, z = 16..31)
+  // 4. Round Chickadee Head: Charcoal Cap, Snowy Cheeks, Sparkling Eyes & Clean Upper Beak (`head`, z = 16..31)
   partMatOptB(builder.bone, 'head', 'neck', [0, 33, 16], [-10, 25, 13], [10, 43, 33], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 16, 31, mouth.upper);
-    mouth.dentition({ point }, true);
+    loft(BODY_PROFILE, 16, 31, (x, y, z, v, u) => {
+      if (z >= 24 && y < 32) return null;
+      return shadeChickadee(x, y, z, v, u);
+    });
     headToNeckPlug.draw(loft, SNOW_BELLY);
 
     // Cute soft jade-charcoal crown fluff tuft on top of head
     fillTaperedTube(point, 0, 41, 18, 0, 42, 14, 1.8, 0.7, (x, y, z, t) =>
       t > 0.65 ? JADE_MINT(x, y, z) : CAP_CHARCOAL(x, y, z),
     );
-    // Sealed throat & arched upper palate vault for oral cavity continuity
-    for (let z = 24; z <= 25; z++) {
+    // Strictly enclosed interior throat bulkhead (z = 22..23) + interior-only vaulted palate (z = 25..26)
+    for (let z = 22; z <= 23; z++) {
       for (let x = -2; x <= 2; x++) {
         for (let y = 30; y <= 34; y++) point(x, y, z, mouth.meta.throat);
       }
     }
-    for (let z = 27; z <= 28; z++) {
+    for (let z = 25; z <= 26; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 33 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 30; y < yRoof; y++) clear(x, y, z);
-        for (let y = yRoof; y <= 38; y++) point(x, y, z, ORAL_PALATE);
+        const yRoof = ax <= 1 ? 34 : 32;
+        for (let y = 26; y < yRoof; y++) clear(x, y, z);
+        point(x, yRoof, z, ax === 0 ? ORAL_PALATE : BEAK_DARK(x, yRoof, z));
       }
-    }
-    for (let z = 28; z <= 31; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 31; y <= 33; y++) clear(x, y, z);
-      }
-    }
-    // Sealed throat & arched upper palate vault for oral cavity continuity
-    for (let z = 24; z <= 25; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 30; y <= 34; y++) point(x, y, z, mouth.meta.throat);
-      }
-    }
-    for (let z = 27; z <= 28; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = 33 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 30; y < yRoof; y++) clear(x, y, z);
-        for (let y = yRoof; y <= 38; y++) point(x, y, z, ORAL_PALATE);
-      }
-    }
-    for (let z = 28; z <= 31; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 31; y <= 33; y++) clear(x, y, z);
-      }
+      point(0, 35, z, CAP_CHARCOAL(0, 35, z));
     }
 
     // Option B locked living chickadee eyes at exact original coordinates (sx*6..7, y=34..36, z=22..23)
@@ -531,15 +510,26 @@ export function build(ctx = {}) {
     }
   });
 
-  // 5. Delicate Lower Songbird Beak (`jaw`)
-  partMatOptB(builder.bone, 'jaw', 'head', [0, 32, 24], [-4, 29, 23], [4, 33, 31], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 24, 30, mouth.lower);
-    for (let z = 27; z <= 28; z++) {
+  // 5. Delicate Lower Songbird Beak (`jaw` with interior-only tongue)
+  partMatOptB(builder.bone, 'jaw', 'head', [0, 32, 22], [-4, 28, 22], [4, 33, 31], ({ point, clear, loft }) => {
+    for (let z = 22; z <= 24; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 30; y <= 32; y++) point(x, y, z, CAP_CHARCOAL(x, y, z));
+      }
+    }
+    loft(BODY_PROFILE, 24, 30, (x, y, z, v, u) => (y >= 32 ? null : shadeChickadee(x, y, z, v, u)));
+    for (let z = 25; z <= 26; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yTop = 33 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 30; y <= 33; y++) clear(x, y, z);
-        for (let y = 29; y <= yTop; y++) point(x, y, z, ORAL_TONGUE);
+        const yTop = ax <= 1 ? 30 : 32;
+        for (let y = yTop + 1; y <= 33; y++) clear(x, y, z);
+        if (ax === 0) {
+          point(0, 29, z, CAP_CHARCOAL(0, 29, z));
+          point(0, 30, z, ORAL_TONGUE);
+        } else {
+          point(x, yTop, z, CAP_CHARCOAL(x, yTop, z));
+          if (ax === 2) point(x, 31, z, CAP_CHARCOAL(x, 31, z));
+        }
       }
     }
   });

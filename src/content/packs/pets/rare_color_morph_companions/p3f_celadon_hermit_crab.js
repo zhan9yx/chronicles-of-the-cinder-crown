@@ -352,27 +352,32 @@ export function buildVisual(ctx = {}) {
       if (z >= 10) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       if (v > 0.35) return [shadeCrabBody(x, y, z, v), 'iridescent_scale'];
       return shadeCrabBody(x, y, z, v);
     });
-    for (let z = 10; z <= 11; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 6; y <= 11; y++) point(x, y, z, mouth.meta.throat);
-      }
+    // Interior-only sealed throat bulkhead at z = 10 wrapped in coral carapace
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 6; y <= 10; y++) point(x, y, 10, mouth.meta.throat);
+      point(x, 5, 10, shadeCrabBody(x, 5, 10, 0));
     }
+    for (let y = 6; y <= 10; y++) {
+      for (const sx of [-3, 3]) point(sx, y, 10, shadeCrabBody(sx, y, 10, 0));
+    }
+    // Interior-only vaulted palate at z = 13 strictly at x = 0 beneath coral carapace
     for (let x = -2; x <= 2; x++) {
       const ax = Math.abs(x);
-      const yRoof = 10 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-      for (let y = 7; y < yRoof; y++) clear(x, y, 13);
-      for (let y = yRoof; y <= 15; y++) point(x, y, 13, PAL.palate);
-    }
-    for (let z = 13; z <= 16; z++) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 8; y <= 10; y++) clear(x, y, z);
+      const yRoof = ax <= 1 ? 11 : 9;
+      for (let y = 5; y < yRoof; y++) clear(x, y, 13);
+      if (ax === 0) {
+        point(0, yRoof, 13, PAL.palate);
+        point(0, yRoof + 1, 13, shadeCrabBody(0, yRoof + 1, 13, 0.4));
+      } else {
+        for (let y = yRoof; y <= 11; y++) point(x, y, 13, shadeCrabBody(x, y, 13, 0));
       }
     }
+    point(0, 11, 14, shadeCrabBody(0, 11, 14, 0));
+    for (let z = 13; z <= 16; z++) clear(0, 8, z);
 
     // Iconic orange-and-white banded upright eyestalks & slender sweeping antennae
     for (const s of [-1, 1]) {
@@ -423,14 +428,27 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. JAW: Articulated crustacean maxilliped mouthparts via oralSculpt
-  partMat('jaw', 'head', [0, 8.2, 10], [-5, 5, 9], [5, 10, 16], ({ point, clear, loft }) => {
-    loft(CRAB_PROFILE, 10, 15, mouth.lower);
+  partMat('jaw', 'head', [0, 8.2, 10], [-5, 4, 9], [5, 10, 16], ({ point, clear, loft }) => {
+    loft(CRAB_PROFILE, 10, 15, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeCrabBody(x, y, z, 0);
+      }
+      return col;
+    });
     for (let x = -2; x <= 2; x++) {
       const ax = Math.abs(x);
-      const yTop = 9 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-      for (let y = 6; y <= 10; y++) clear(x, y, 13);
-      for (let y = 5; y <= yTop; y++) point(x, y, 13, PAL.tongue);
+      const yTop = ax <= 1 ? 6 : 8;
+      for (let y = yTop + 1; y <= 10; y++) clear(x, y, 13);
+      point(x, 5, 13, shadeCrabBody(x, 5, 13, 0));
+      if (ax === 0) {
+        point(0, yTop, 13, PAL.tongue);
+      } else {
+        for (let y = 6; y <= yTop; y++) point(x, y, 13, shadeCrabBody(x, y, 13, 0));
+      }
     }
+    point(0, 6, 14, shadeCrabBody(0, 6, 14, 0));
   });
 
   // 5. ARM_L: Heavy asymmetric coral-orange left shield claw (hermit crab door-claw)

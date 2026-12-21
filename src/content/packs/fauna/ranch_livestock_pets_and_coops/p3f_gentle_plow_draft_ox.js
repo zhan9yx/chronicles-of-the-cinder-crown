@@ -337,7 +337,12 @@ export function buildVisual(ctx = {}) {
         }
       };
       const ops = { point, rod, loft };
-      loft(headProfile, 29, 45, mouth.upper);
+      const isOralCol = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+      loft(headProfile, 29, 45, (x, y, z, v, u, depth) => {
+        const c = mouth.upper(x, y, z, v, u, depth);
+        if (c == null) return null;
+        return isOralCol(c) ? oxHeadSkin(x, y, z) : c;
+      });
       headPlug.draw(loft, pal.coatDark);
       mouth.dentition(ops, true);
 
@@ -377,18 +382,29 @@ export function buildVisual(ctx = {}) {
 
         box(point, side * 2, 41, 45, side * 3, 42, 46, pal.muzzleNostril);
       }
-      // Sealed throat bulkhead + vaulted palate cavity
-      for (let z = 31; z <= 34; z += 1) {
+      // Sealed interior throat bulkhead at z = 32..33 wrapped in bovine coat + interior-only vaulted palate
+      for (let z = 32; z <= 33; z += 1) {
+        for (let y = 39; y <= 43; y += 1) {
+          for (let x = -2; x <= 2; x += 1) point(x, y, z, mouth.meta.throat);
+          point(-3, y, z, pal.coatDark(-3, y, z));
+          point(3, y, z, pal.coatDark(3, y, z));
+        }
         for (let x = -2; x <= 2; x += 1) {
-          for (let y = 39; y <= 43; y += 1) point(x, y, z, mouth.meta.throat);
+          point(x, 38, z, pal.coatDark(x, 38, z));
+          point(x, 44, z, pal.coatRusset(x, 44, z));
         }
       }
       for (let z = 36; z <= 38; z += 1) {
         for (let x = -2; x <= 2; x += 1) {
           const ax = Math.abs(x);
-          const roofY = 42 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          const roofY = ax === 0 ? 44 : ax === 1 ? 42 : 41;
           for (let y = b; y < roofY; y += 1) g.clear(x - a, y - b, z - c);
-          point(x, roofY, z, pal.oralPalateHex);
+          if (ax === 0) {
+            point(x, roofY, z, pal.oralPalateHex);
+            point(x, roofY + 1, z, pal.coatRusset(x, roofY + 1, z));
+          } else {
+            for (let y = roofY; y <= 44; y += 1) point(x, y, z, pal.coatRusset(x, y, z));
+          }
         }
       }
     });
@@ -397,30 +413,28 @@ export function buildVisual(ctx = {}) {
   // 5. Jaw (OralSculpt lower jaw + solid broad bovine chin for LOD1 robustness)
   part('jaw', 'head', jawHinge, [-7, 34, 32], [7, 44, 46], ops => {
     const { point, loft } = ops;
-    const troughAt = (x) => {
-      const ax = Math.abs(x);
-      return 40 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-    };
+    const isOralCol = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+    const troughAt = (x) => (Math.abs(x) === 2 ? 39 : 37);
     const safePt = (x, y, z, col, mat) => {
       if (z >= 36 && z <= 38 && Math.abs(x) <= 2 && y > troughAt(x)) return;
       point(x, y, z, col, mat);
     };
-    for (let z = 32; z <= 34; z += 1) {
-      for (let x = -1; x <= 1; x += 1) {
-        for (let y = 40; y <= 42; y += 1) point(x, y, z, mouth.meta.throat);
-      }
-    }
     loft(headProfile, jawHinge[2], 45, (x, y, z, v, u, depth) => {
       if (z >= 36 && z <= 38 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? pal.muzzlePinkGrey(x, y, z) : c;
     });
     mouth.dentition({ ...ops, point: safePt }, false);
     // Solid lower chin (guarantees non-empty LOD1)
     box(safePt, -4, 36, 33, 4, 39, 43, pal.muzzlePinkGrey);
     for (let z = 36; z <= 38; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        point(x, troughAt(x), z, pal.oralTongueHex);
+      for (let x = -2; x <= 2; x += 1) point(x, 36, z, pal.muzzlePinkGrey(x, 36, z));
+      for (const sx of [-2, 2]) {
+        for (let y = 37; y <= 39; y += 1) point(sx, y, z, pal.muzzlePinkGrey(sx, y, z));
       }
+      for (const sx of [-1, 1]) point(sx, 37, z, pal.muzzlePinkGrey(sx, 37, z));
+      point(0, 37, z, pal.oralTongueHex);
     }
   });
 

@@ -244,18 +244,19 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
   const { body, head, tail } = buildProfiles();
   const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
 
-  // Strong articulated strider beak via oralSculpt
-  const hinge = [0, 80, 27];
+  // Strong articulated strider beak with interior-only oral cavity
+  const hinge = [0, 81, 27];
+  const shadeStriderHead = (x, y, z, ny) => {
+    if (z >= 39) return PAL.beakDark;
+    if (z >= 30) return ny > 0.15 ? PAL.beakBright : PAL.beakMain;
+    return shadeStriderPlumage(x, y, z, ny);
+  };
   const mouth = oralSculpt(head, {
     hinge,
     lip: (z) => 80.2 - 0.05 * (z - 27),
     tip: 41,
     baleen: false,
-    skin: (x, y, z, ny) => {
-      if (z >= 39) return PAL.beakDark;
-      if (z >= 30) return ny > 0.15 ? PAL.beakBright : PAL.beakMain;
-      return shadeStriderPlumage(x, y, z, ny);
-    },
+    skin: shadeStriderHead,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
@@ -266,7 +267,7 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
   const plugTailTorso = loftSocketPlug(tail, -23, 1, 0.32, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
-    oral: { ...mouth.meta, back: 29, tip: 38 },
+    oral: { ...mouth.meta, back: 29, tip: 35 },
     limits: STRIDER_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -450,29 +451,34 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
   sculptBoneWithMat(kernel, 'head', 'neck_1', [0, 81, 21], [-7, 74, plugHeadNeck1.from], [7, 98, 44], (draw) => {
     plugHeadNeck1.draw(draw.loft, PAL.plumageMain);
-    draw.loft(head, 20, 41, (x, y, z, ny, nx, depth) => {
+    draw.loft(head, 20, 41, (x, y, z, ny) => {
       // Recessed orbital eye sockets
       if (Math.abs(x) >= 3 && (z - 26) ** 2 + (y - 83) ** 2 <= 2.2) return null;
-      if (z >= 29 && z <= 38) {
-        const ax = Math.abs(x);
-        const roofY = ax <= 1 ? 82 : 81;
-        if (ax <= 2 && y >= 80 && y < roofY) return null;
-        if (ax <= 2 && y === roofY) return PAL.palate;
-      }
-      return mouth.upper(x, y, z, ny, nx, depth);
+      if (z >= 30 && y < 81) return null;
+      if (z >= 31 && z <= 32 && Math.abs(x) <= 1 && y < 83) return null;
+      return shadeStriderHead(x, y, z, ny);
     });
 
-    // Solid throat seal & bulkhead enclosing the jaw hinge (zero see-through)
-    for (let z = hinge[2] - 3; z <= 29; z++) {
-      for (let x = -4; x <= 4; x++) {
-        for (let y = hinge[1] - 3; y <= hinge[1] + 3; y++) {
-          if (Math.abs(x) <= 3 && z >= hinge[2]) {
-            draw.point(x, y, z, mouth.meta.throat);
-          } else if (z <= hinge[2]) {
-            draw.point(x, y, z, PAL.plumageMain);
-          }
-        }
+    // Strictly enclosed interior throat bulkhead (z = 27..29) + interior-only vaulted palate (z = 31..32)
+    for (let z = 24; z <= 26; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = 78; y <= 83; y++) draw.point(x, y, z, PAL.plumageMain);
       }
+    }
+    for (let z = 27; z <= 29; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 79; y <= 83; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 78, z, PAL.plumageMain);
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 79; y <= 83; y++) draw.point(sx, y, z, PAL.plumageMain);
+      }
+    }
+    for (let z = 31; z <= 32; z++) {
+      draw.point(0, 83, z, PAL.palate);
+      draw.point(0, 84, z, PAL.beakBright);
+      for (const sx of [-1, 1]) draw.point(sx, 83, z, PAL.beakMain);
+      for (const sx of [-2, 2]) draw.point(sx, 81, z, PAL.beakMain);
     }
 
     // Sweeping hawkstrider plumed head crest (layered golden, fiery orange & teal-tipped plumes)
@@ -542,28 +548,21 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     }
   });
 
-  // 5. JAW (articulated lower strider beak & tongue)
+  // 5. JAW (articulated lower strider beak & interior-only tongue)
   part('jaw', 'head', hinge, [-5, 75, hinge[2] - 2], [5, 83, 41], (draw) => {
-    draw.rod([[-1.6, hinge[1], hinge[2], 1.5], [1.6, hinge[1], hinge[2], 1.5]], PAL.gum);
-    draw.loft(head, hinge[2] + 1, 39, (x, y, z, ny, nx, depth) => {
-      if (z >= 29 && z <= 38) {
-        const ax = Math.abs(x);
-        if (ax === 0 && y >= 80) return null;
-        if (ax === 1 && y >= 78) return null;
-        if (ax === 0 && y === 79) return PAL.tongue;
-        if (ax === 1 && y === 77) return PAL.gum;
-        if (ax === 2 && y === 80) return PAL.gum;
-      }
-      if (z <= mouth.meta.back && (ny < -0.45 || Math.abs(nx) > 0.85)) return null;
-      return mouth.lower(x, y, z, ny, nx, depth);
+    draw.rod([[-1.6, hinge[1], hinge[2], 1.5], [1.6, hinge[1], hinge[2], 1.5]], PAL.plumageMain);
+    draw.loft(head, hinge[2] + 1, 39, (x, y, z, ny) => {
+      if (y >= 81) return null;
+      if (z >= 31 && z <= 32 && Math.abs(x) <= 1 && y > 79) return null;
+      return shadeStriderHead(x, y, z, ny);
     });
-    for (let z = 29; z <= 38; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        draw.point(x, 76, z, PAL.beakMain);
-        if (ax === 0) { draw.point(x, 77, z, PAL.beakMain); draw.point(x, 78, z, PAL.tongue); draw.point(x, 79, z, PAL.tongue); }
-        else if (ax === 1) { draw.point(x, 77, z, PAL.gum); }
-        else { draw.point(x, 77, z, PAL.beakMain); draw.point(x, 78, z, PAL.gum); draw.point(x, 79, z, PAL.gum); draw.point(x, 80, z, PAL.gum); }
+    for (let z = 31; z <= 32; z++) {
+      draw.point(0, 78, z, PAL.beakMain);
+      draw.point(0, 79, z, PAL.tongue);
+      for (const sx of [-1, 1]) draw.point(sx, 79, z, PAL.beakMain);
+      for (const sx of [-2, 2]) {
+        draw.point(sx, 80, z, PAL.beakMain);
+        draw.point(sx, 81, z, PAL.beakMain);
       }
     }
   });

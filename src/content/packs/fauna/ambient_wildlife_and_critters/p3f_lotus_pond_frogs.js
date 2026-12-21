@@ -325,7 +325,14 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD (broad frog skull, golden-rimmed bulging eyes, bronze tympanum discs, oralSculpt upper lip)
   partEye('head', 'torso', [0, 14, 6], [-12, 9, 1], [12, 25, 20], (draw, setMat, clearMat) => {
     plugHead.draw(draw.loft, PAL.emeraldMain);
-    draw.loft(FROG_PROFILE, 6, 18, mouth.upper);
+    draw.loft(FROG_PROFILE, 6, 18, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return frogSkinShade(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition(draw, true);
 
     // Prominent bulging golden-rimmed frog eyes perched atop the skull (semantic eyelid + cornea)
@@ -352,29 +359,41 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
       // Tiny dark nostrils on snout tip
       draw.point(s * 2, 15, 17, PAL.speckleDark);
     }
-    // Sealed throat bulkhead & vaulted upper palate with open oral aperture
-    for (let z = 8; z <= 11; z++) {
-      for (let y = 10; y <= 14; y++) {
-        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+    // Interior-only sealed throat bulkhead (z = 9..10) & enclosed vaulted upper palate (z = 13..14)
+    for (let z = 9; z <= 10; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 10; y <= 14; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 9, z, PAL.sacIvory);
       }
     }
     for (let z = 13; z <= 14; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const roofY = x === 0 ? 15 : Math.abs(x) === 1 ? 14 : 12;
-        for (let y = 9; y < roofY; y++) clearMat(x, y, z);
-        draw.point(x, roofY, z, x === 0 ? PAL.palate : PAL.gum);
+      for (let y = 9; y < 15; y++) clearMat(0, y, z);
+      draw.point(0, 15, z, PAL.palate);
+      draw.point(0, 16, z, frogSkinShade(0, 16, z, 0.7, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 9; y < 14; y++) clearMat(s, y, z);
+        for (let y = 14; y <= 15; y++) draw.point(s, y, z, frogSkinShade(s, y, z, 0.2, s * 0.2));
+        for (let y = 9; y < 12; y++) clearMat(s * 2, y, z);
+        for (let y = 12; y <= 15; y++) draw.point(s * 2, y, z, frogSkinShade(s * 2, y, z, 0.0, s * 0.3));
       }
     }
     for (let z = 15; z <= 17; z++) {
-      for (let y = 11; y <= 13; y++) {
-        for (let x = -2; x <= 2; x++) clearMat(x, y, z);
+      for (let y = 10; y <= 12; y++) {
+        for (let x = -1; x <= 1; x++) clearMat(x, y, z);
       }
     }
   });
 
   // 4. JAW (wide frog lower jaw + coiled rosy-pink tongue + inflatable cream vocal sac)
   partEye('jaw', 'head', [0, 12, 8], [-10, 5, 9], [10, 15, 18], (draw, _setMat, clearMat) => {
-    draw.loft(FROG_PROFILE, 9, 17, mouth.lower);
+    draw.loft(FROG_PROFILE, 9, 17, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tonguePink || c === PAL.gum) {
+        return frogSkinShade(x, y, z, v, u);
+      }
+      return c;
+    });
     // Plump inflatable cream-ivory vocal sac bulging under throat
     draw.rod(
       [
@@ -384,12 +403,16 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
       ],
       (x, y, z) => (y <= 7 || z >= 14 ? PAL.sacGlow : PAL.sacIvory),
     );
-    // Contoured rosy-pink tongue trough inside lower mouth floor
+    // Recessed interior-only tongue trough enclosed by outer frog jaw walls and closed front lip
     for (let z = 13; z <= 14; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const topY = x === 0 ? 12 : Math.abs(x) === 1 ? 11 : 9;
-        for (let y = topY + 1; y <= 15; y++) clearMat(x, y, z);
-        draw.point(x, topY, z, x === 0 ? PAL.tonguePink : Math.abs(x) === 1 ? PAL.gum : PAL.emeraldMain);
+      for (let y = 11; y <= 15; y++) clearMat(0, y, z);
+      draw.point(0, 9, z, PAL.sacIvory);
+      draw.point(0, 10, z, PAL.tonguePink);
+      for (const s of [-1, 1]) {
+        for (let y = 11; y <= 15; y++) clearMat(s, y, z);
+        draw.point(s, 10, z, PAL.emeraldMain);
+        for (let y = 13; y <= 15; y++) clearMat(s * 2, y, z);
+        for (let y = 10; y <= 12; y++) draw.point(s * 2, y, z, PAL.emeraldMain);
       }
     }
   });

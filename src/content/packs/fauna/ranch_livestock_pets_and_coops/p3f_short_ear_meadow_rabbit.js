@@ -298,22 +298,28 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
   });
 
   const isOralInner = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
-  const shadeUpperHead = (x, y, z, v, u, depth) => mouth.upper(x, y, z, v, u, depth);
+  const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const c = mouth.upper(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c)) return headCoatPaint(x, y, z, v);
+    return c;
+  };
   const shadeLowerJaw = (x, y, z, v, u, depth) => {
-    if (z >= 23 && z <= 29 && Math.abs(x) <= 2) {
-      const ax = Math.abs(x);
-      const troughY = 24 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-      if (y > troughY) return null;
-      if (y === troughY) return ax <= 1 ? PAL.tongue : PAL.gum;
+    if (z >= 24 && z <= 26 && Math.abs(x) <= 2) {
+      const yTop = Math.abs(x) === 2 ? 24 : 22;
+      if (y > yTop) return null;
     }
-    return mouth.lower(x, y, z, v, u, depth);
+    const c = mouth.lower(x, y, z, v, u, depth);
+    if (c === null) return null;
+    if (isOralInner(c)) return PAL.creamBelly;
+    return c;
   };
 
   // Seamless socket plug between neck_0 and head
   const plugHead = loftSocketPlug(HEAD_PROFILE, 16, 1, 0.36, 2);
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: { ...mouth.meta, back: 22 },
+    oral: { ...mouth.meta, back: 22, tip: 28 },
     limits: RABBIT_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -371,20 +377,24 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
       );
     }
 
-    // Sculpted vaulted palate roof & solid throat bulkhead
-    for (let z = 23; z <= 29; z++) {
+    // Interior-only vaulted palate roof (z = 24..26) & solid throat bulkhead (z = 22)
+    for (let z = 24; z <= 26; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
-        const yRoof = 25 + vault;
+        const yRoof = ax <= 1 ? 27 : 25;
         for (let y = 20; y < yRoof; y++) draw.clear(x, y, z);
-        draw.point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.gum);
+        if (ax === 2) {
+          for (let y = 25; y <= 27; y++) draw.point(x, y, z, PAL.creamBelly);
+        } else {
+          draw.point(x, 27, z, ax === 0 ? PAL.palate : PAL.creamBelly);
+          draw.point(x, 28, z, PAL.fawnCoat);
+        }
       }
     }
-    for (let z = 20; z <= 22; z++) {
-      for (let y = 21; y <= 28; y++) {
-        for (let x = -3; x <= 3; x++) draw.point(x, y, z, mouth.meta.throat);
-      }
+    for (let x = -3; x <= 3; x++) draw.point(x, 21, 22, PAL.creamBelly);
+    for (let y = 22; y <= 26; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 22, PAL.creamBelly);
+      for (let x = -2; x <= 2; x++) draw.point(x, y, 22, mouth.meta.throat);
     }
 
     // Option B micro-recessed bright rabbit eyes + upper eyelid shutter
@@ -423,12 +433,19 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
   // 4. JAW: Articulated lower lagomorph jaw carved by oralSculpt (clean cream outer rim)
   part('jaw', 'head', [0, 24, 22], [-5, 20, 20], [5, 26, 30], (draw) => {
     draw.loft(HEAD_PROFILE, 21, 29, shadeLowerJaw);
-    for (let z = 23; z <= 28; z++) {
+    for (let z = 24; z <= 26; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const troughY = 24 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, troughY, z, ax <= 1 ? PAL.tongue : PAL.gum);
+        if (ax === 2) {
+          for (let y = 21; y <= 24; y++) draw.point(x, y, z, PAL.creamBelly);
+        } else {
+          draw.point(x, 21, z, PAL.creamBelly);
+          draw.point(x, 22, z, ax === 0 ? PAL.tongue : PAL.creamBelly);
+        }
       }
+    }
+    for (let z = 27; z <= 28; z++) {
+      for (let x = -1; x <= 1; x++) draw.point(x, 22, z, PAL.creamBelly);
     }
   });
 

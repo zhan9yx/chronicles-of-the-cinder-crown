@@ -328,21 +328,23 @@ export function buildFrostfangTundraWolfRig(assetId = ASSET_ID, ctx = {}) {
 
   // Predatory fanged lupine jaws articulated via oralSculpt
   const hinge = [0, 35, 29];
+  const wolfHeadSkin = (x, y, z, ny) => {
+    if (z >= 42 && y >= 35.6) return PAL.noseDark;
+    if (ny < -0.15) return evalColor(PAL.furSnow, x, y, z);
+    if (ny > 0.45) return evalColor(PAL.furSlateBack, x, y, z);
+    return evalColor(PAL.furSilverGrey, x, y, z);
+  };
   const mouth = oralSculpt(head, {
     hinge,
     lip: (z) => 35.8 - 0.06 * Math.max(0, z - 29),
     tip: 43,
     baleen: false,
-    skin: (x, y, z, ny) => {
-      if (z >= 42 && y >= 35.6) return PAL.noseDark;
-      if (ny < -0.15) return evalColor(PAL.furSnow, x, y, z);
-      if (ny > 0.45) return evalColor(PAL.furSlateBack, x, y, z);
-      return evalColor(PAL.furSilverGrey, x, y, z);
-    },
+    skin: wolfHeadSkin,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
   });
+  const isOral = (c) => c === mouth.meta.throat || c === PAL.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
 
   const plugTorsoPelvis = loftSocketPlug(body, -6, -1, 0.24, 4);
   const plugNeckTorso = loftSocketPlug(body, 15, -1, 0.28, 2);
@@ -434,14 +436,16 @@ function sculptorWithHeadMat(r) {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.furSilverGrey, 0, 38, 22));
     draw.loft(head, 20, 44, (x, y, z, ny, nx, depth) => {
       if (Math.abs(x) >= 4 && (z - 31) ** 2 + (y - 39) ** 2 <= 2.0) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      return isOral(c) ? wolfHeadSkin(x, y, z, ny) : c;
     });
 
-    // Seal cranial throat wall behind oral cavity
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
+    // Seal cranial neck transition behind jaw hinge in natural wolf fur
+    for (let z = hinge[2] - 3; z < hinge[2]; z++) {
       for (let x = -3; x <= 3; x++) {
         for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? PAL.throat : evalColor(PAL.furSilverGrey, x, y, z));
+          draw.point(x, y, z, evalColor(PAL.furSilverGrey, x, y, z));
         }
       }
     }
@@ -488,38 +492,67 @@ function sculptorWithHeadMat(r) {
       // Secondary rear frost fang
       paintIceCrystal(draw, [s * 2.9, 35.8, 34.4], [s * 3.2, 33.2, 35.2], 0.85);
     }
-    for (let z = 29; z <= 32; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 33; y <= 37; y++) draw.point(x, y, z, mouth.meta.throat);
-      }
+    // Interior-only throat bulkhead (z = 29, enclosed beneath snow-white throat fur at y = 32 and |x| = 3)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 33; y <= 37; y++) draw.point(x, y, 29, mouth.meta.throat);
+      draw.point(x, 32, 29, evalColor(PAL.furSnow, x, 32, 29));
     }
-    for (let z = 34; z <= 40; z++) {
+    for (const s of [-1, 1]) {
+      for (let y = 33; y <= 37; y++) draw.point(s * 3, y, 29, evalColor(PAL.furSnow, s * 3, y, 29));
+    }
+    // Vaulted interior palate (z = 36..40) enclosed under slate snout bridge (y = 39..40) and cheek walls
+    for (let z = 36; z <= 40; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yRoof = 36 + (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        const yRoof = ax === 0 ? 38 : ax === 1 ? 36 : 35;
         for (let y = 30; y < yRoof; y++) draw.clear(x, y, z);
-        draw.point(x, yRoof, z, PAL.palate);
+        if (ax === 0) {
+          draw.point(0, yRoof, z, PAL.palate);
+          draw.point(0, yRoof + 1, z, evalColor(PAL.furSlateBack, 0, yRoof + 1, z));
+        } else {
+          draw.point(x, yRoof, z, evalColor(PAL.furSilverGrey, x, yRoof, z));
+          for (let y = yRoof + 1; y <= 38; y++) draw.point(x, y, z, evalColor(PAL.furSilverGrey, x, y, z));
+        }
       }
     }
-    for (let z = 37; z <= 43; z++) {
+    // Closed snout front nose bridge at z = 41..42 covers y = 38 while leaving y = 34..35 open airway
+    for (let z = 41; z <= 42; z++) {
+      draw.point(0, 38, z, evalColor(PAL.furSlateBack, 0, 38, z));
       for (let x = -1; x <= 1; x++) {
-        for (let y = 34; y <= 36; y++) draw.clear(x, y, z);
+        for (let y = 34; y <= 35; y++) draw.clear(x, y, z);
       }
     }
   });
 
   // 5. Jaw (articulated predatory lower lupine jaw with ice-blue lower canines via oralSculpt)
   part('jaw', 'head', hinge, [-4, 31, 27], [4, 37, 43], (draw) => {
-    draw.loft(head, 28, 42, mouth.lower);
+    draw.loft(head, 28, 42, (x, y, z, ny, nx, depth) => {
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      return isOral(c) ? wolfHeadSkin(x, y, z, ny) : c;
+    });
     for (const s of [-1, 1]) {
       paintIceCrystal(draw, [s * 1.9, 34.6, 37.6], [s * 2.2, 36.8, 38.6], 0.75);
     }
-    for (let z = 34; z <= 40; z++) {
+    // Interior-only cupped tongue trough (z = 36..40) strictly enclosed by snow-white chin (y = 32) and jaw walls
+    for (let z = 36; z <= 40; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const yTop = 36 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
-        for (let y = 32; y <= 37; y++) draw.clear(x, y, z);
-        for (let y = 31; y <= yTop; y++) draw.point(x, y, z, PAL.tongue);
+        const yTop = ax === 0 ? 33 : ax === 1 ? 34 : 36;
+        for (let y = yTop + 1; y <= 37; y++) draw.clear(x, y, z);
+        draw.point(x, 32, z, evalColor(PAL.furSnow, x, 32, z));
+        if (ax === 0) {
+          draw.point(0, yTop, z, PAL.tongue);
+        } else {
+          for (let y = 33; y <= yTop; y++) draw.point(x, y, z, evalColor(ax === 2 ? PAL.furSilverGrey : PAL.furSnow, x, y, z));
+        }
+      }
+    }
+    // Closed snow-white lower chin lip at z = 41..42 covers y = 33 in bind pose
+    for (let z = 41; z <= 42; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 32, z, evalColor(PAL.furSnow, x, 32, z));
+        draw.point(x, 33, z, evalColor(PAL.furSnow, x, 33, z));
       }
     }
   });

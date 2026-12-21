@@ -635,7 +635,26 @@ export function buildVisual(ctx = {}) {
     // Full ram cheek and jowl housing enclosing jaw condyle behind hinge (drawn BEFORE oralSculpt)
     draw.rod([[-6.0, 56.2, 43.8, 4.4], [6.0, 56.2, 43.8, 4.4]], PALETTE.woolDark);
     headPlug.draw(draw.loft, PALETTE.woolDark);
-    draw.loft(headProfile, 38, 68, mouth.upper);
+    draw.loft(headProfile, 38, 68, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PALETTE.palate || col === PALETTE.gum) {
+        return shadeHead(x, y, z, v, u, depth);
+      }
+      return col;
+    });
+    // Interior-only sealed throat bulkhead (z = 46..48) and deep midline palate (z = 54..56)
+    for (let z = 46; z <= 48; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 55; y <= 59; y += 1) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 54; z <= 56; z += 1) {
+      const roofY = Math.round(56.4 - Math.max(0, z - 46) * 0.43) + 2;
+      for (let y = 44; y < roofY; y += 1) draw.clear(0, y, z);
+      draw.point(0, roofY, z, PALETTE.palate);
+      draw.point(0, roofY + 1, z, PALETTE.woolDark);
+    }
 
     // Massive coiled iron-banded & bronze-sheathed battle ram horns
     sculptCoiledBattleHorns(draw);
@@ -672,8 +691,21 @@ export function buildVisual(ctx = {}) {
 
   // 7. Articulated Lower Jaw with oral cavity, gums, tongue, and condyle plug
   part('jaw', 'head', [0, 57, 46], [-9, 44, 41], [9, 61, 67], (draw) => {
-    draw.loft(headProfile, 45, 67, mouth.lower);
-    draw.rod([[-3.2, 57, 46, 2.8], [3.2, 57, 46, 2.8]], mouth.meta.gum);
+    draw.loft(headProfile, 45, 67, (x, y, z, v, u, depth) => {
+      if (z >= 54 && z <= 56 && x === 0 && y > 50) return null;
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PALETTE.tongue || col === PALETTE.gum) {
+        return shadeHead(x, y, z, v, u, depth);
+      }
+      return col;
+    });
+    for (let z = 54; z <= 56; z += 1) {
+      draw.point(0, 48, z, PALETTE.woolDark);
+      draw.point(0, 49, z, PALETTE.woolDark);
+      draw.point(0, 50, z, PALETTE.tongue);
+    }
+    draw.rod([[-3.2, 57, 46, 2.8], [3.2, 57, 46, 2.8]], PALETTE.woolDark);
   });
 
   // 8 & 9. Independent Ram Ears (`ear_L`, `ear_R`) tucked cleanly inside the horn curl

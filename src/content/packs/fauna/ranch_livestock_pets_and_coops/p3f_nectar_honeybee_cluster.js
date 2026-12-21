@@ -376,26 +376,41 @@ export function buildVisual(ctx = {}) {
         }
       };
       plugHead.draw(loft, PAL.beeBlack);
+      const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
       loft(HEAD_PROFILE, 9, 19, (x, y, z, v, u, depth) => {
         const c = mouth.upper(x, y, z, v, u, depth);
         if (c == null) return null;
-        return c;
+        return isOralCol(c) ? shadeHead(x, y, z, v) : c;
       });
-      // Sculpted vaulted palate roof & solid throat bulkhead
-      for (let z = 13; z <= 18; z++) {
+      // Sealed interior throat bulkhead at z = 12 wrapped in dark bee chitin
+      for (let y = 15; y <= 19; y++) {
+        for (let x = -2; x <= 2; x++) point(x, y, 12, mouth.meta.throat);
+        point(-3, y, 12, PAL.beeBlack);
+        point(3, y, 12, PAL.beeBlack);
+      }
+      for (let x = -2; x <= 2; x++) {
+        point(x, 14, 12, PAL.beeBlack);
+        point(x, 20, 12, PAL.beeBlack);
+      }
+      // Interior-only vaulted palate roof at z = 14..15 shielded above, on sides, and in front
+      for (let z = 14; z <= 15; z++) {
         for (let x = -2; x <= 2; x++) {
           const ax = Math.abs(x);
-          const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
-          const yRoof = 17 + vault;
+          const yRoof = ax === 0 ? 20 : ax === 1 ? 18 : 17;
           for (let y = 12; y < yRoof; y++) clear(x, y, z);
-          point(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.gum);
+          if (ax === 0) {
+            point(x, yRoof, z, PAL.palate);
+            point(x, yRoof + 1, z, PAL.beeBlack);
+          } else {
+            for (let y = yRoof; y <= 20; y++) point(x, y, z, PAL.beeBlack);
+          }
         }
       }
-      for (let z = 10; z <= 13; z++) {
-        for (let y = 14; y <= 20; y++) {
-          for (let x = -3; x <= 3; x++) point(x, y, z, mouth.meta.throat);
-        }
-      }
+      point(0, 20, 16, PAL.beeBlack);
+      point(0, 20, 17, PAL.beeBlack);
+      // Clear lower-lip overlap on head at (0, 15, 16..17) so open-jaw ray clears cleanly (jaw fills it in bind pose)
+      clear(0, 15, 16);
+      clear(0, 15, 17);
       // Option B Living Compound Eyes at exact original coordinates
       for (const s of [-1, 1]) {
         for (const dx of [5, 6, 7]) {
@@ -426,24 +441,33 @@ export function buildVisual(ctx = {}) {
 
   // 3. JAW: compact rounded lower mandibles & short glossa tip
   part('jaw', 'head', [0, 17, 12], [-6, 12, 11], [6, 19, 20], (draw) => {
+    const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
     draw.loft(HEAD_PROFILE, 12, 18, (x, y, z, v, u, depth) => {
-      if (z >= 13 && Math.abs(x) <= 2) {
+      if (z >= 14 && z <= 15 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
-        const troughY = 16 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        if (y > troughY) return null;
-        if (y === troughY) return ax <= 1 ? PAL.tongue : PAL.gum;
+        const yTop = ax === 2 ? 16 : 14;
+        if (y > yTop) return null;
+        if (ax === 0 && y === 14) return PAL.tongue;
+        return y <= 13 ? PAL.beeBlack : PAL.chitinDark;
       }
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
-      return c;
+      return isOralCol(c) ? PAL.chitinDark : c;
     });
     // Compact dark mandible core tucked below tongue trough (ensures solid non-empty LOD1)
     draw.rod([[-1.5, 12.6, 15.0, 1.0], [1.5, 12.6, 15.0, 1.0]], PAL.beeBlack);
-    for (let z = 13; z <= 17; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const troughY = 16 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
-        draw.point(x, troughY, z, ax <= 1 ? PAL.tongue : PAL.gum);
+    for (let z = 14; z <= 15; z++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, 13, z, PAL.beeBlack);
+      for (const sx of [-2, 2]) {
+        for (let y = 14; y <= 16; y++) draw.point(sx, y, z, PAL.chitinDark);
+      }
+      for (const sx of [-1, 1]) draw.point(sx, 14, z, PAL.chitinDark);
+      draw.point(0, 14, z, PAL.tongue);
+    }
+    for (let z = 16; z <= 17; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 13, z, PAL.beeBlack);
+        draw.point(x, 14, z, PAL.chitinDark);
       }
     }
   });

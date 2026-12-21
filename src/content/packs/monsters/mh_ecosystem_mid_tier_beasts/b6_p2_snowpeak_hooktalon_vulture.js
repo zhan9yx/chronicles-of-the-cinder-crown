@@ -369,7 +369,7 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
     'avian',
     { ...options, lodLevel },
     {
-      oral: { ...mouth.meta, back: 23, tip: 29 },
+      oral: { ...mouth.meta, back: 21, tip: 27 },
       limits: VULTURE_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -405,33 +405,44 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
           }
         };
         if (boneName === 'jaw') {
-          for (let z = 25; z <= 26; z++) {
+          for (let z = 23; z <= 24; z++) {
             for (let x = -2; x <= 2; x++) {
               const ax = Math.abs(x);
-              const troughY = 30 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+              const troughY = ax <= 1 ? 28 : 30;
               for (let y = troughY + 1; y <= 34; y++) clearSem(x, y, z);
-              stampSem(x, troughY, z, mouth.meta.tongue, 1);
-              stampSem(x, troughY - 1, z, mouth.meta.tongue, 1);
+              if (ax === 0) {
+                stampSem(0, 27, z, evalColor(PAL.bareFold, 0, 27, z), 1);
+                stampSem(0, 28, z, mouth.meta.tongue, 1);
+              } else {
+                stampSem(x, troughY, z, evalColor(PAL.bareFold, x, troughY, z), 1);
+                stampSem(x, troughY - 1, z, evalColor(PAL.bareFold, x, troughY - 1, z), 1);
+              }
             }
           }
           return;
         }
-        for (let z = 19; z <= 24; z++) {
-          for (let x = -3; x <= 3; x++) {
-            for (let y = 27; y <= 34; y++) stampSem(x, y, z, mouth.meta.throat, 1);
+        // Strictly enclosed interior throat bulkhead (z = 19..21, x = -2..2, y = 28..32)
+        for (let z = 19; z <= 21; z++) {
+          for (let x = -2; x <= 2; x++) {
+            for (let y = 28; y <= 32; y++) stampSem(x, y, z, mouth.meta.throat, 1);
+            stampSem(x, 27, z, evalColor(PAL.bareFold, x, 27, z), 1);
+            stampSem(x, 33, z, evalColor(PAL.bareFold, x, 33, z), 1);
+          }
+          for (const sx of [-3, 3]) {
+            for (let y = 28; y <= 32; y++) stampSem(sx, y, z, evalColor(PAL.bareFold, sx, y, z), 1);
           }
         }
-        for (let z = 25; z <= 29; z++) {
+        // Interior-only vaulted palate at skull base (z = 23..24), capped above & sides by bare skull
+        for (let z = 23; z <= 24; z++) {
           for (let x = -2; x <= 2; x++) {
             const ax = Math.abs(x);
-            const roofY = 31 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            const roofY = ax <= 1 ? 32 : 30;
             for (let y = 22; y < roofY; y++) clearSem(x, y, z);
-            if (z <= 26) {
-              stampSem(x, roofY, z, mouth.meta.palate, 1);
-              stampSem(x, roofY + 1, z, mouth.meta.palate, 1);
-            }
+            stampSem(x, roofY, z, ax === 0 ? mouth.meta.palate : evalColor(PAL.bareFold, x, roofY, z), 1);
+            if (ax === 0) stampSem(0, 33, z, evalColor(PAL.bareFold, 0, 33, z), 1);
           }
         }
+        for (let z = 24; z <= 27; z++) clearSem(0, 29, z);
         // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
@@ -541,7 +552,7 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
   // 5. Bare vulture head, brow ridges, fierce red eyes & steeply hooked golden beak
   const headPlug = loftSocketPlug(head, 15, -1, 0.32, 2);
   part('head', 'neck_0', [0, 32, 16], [-10, 22, 12], [10, 42, 34], (draw) => {
-    draw.loft(head, 15, 30, mouth.upper);
+    draw.loft(head, 15, 30, (x, y, z, ny) => (z >= 22 && y < 30 ? null : shadeBareNeck(x, y, z, ny)));
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeBareNeck(x, y, z, ny));
 
     // Steeply hooked golden-amber carrion beak tip curving downward
@@ -575,11 +586,11 @@ function buildSnowpeakHooktalonVultureRig(assetId, options = {}) {
     paintFeatherBlade(draw, [0, 36.2, 16.5], [0, 39.2, 13.5], 1.6, 0.9, PAL.inkDark, 6);
   });
 
-  // 6. Articulated lower beak mandible via oralSculpt
+  // 6. Articulated lower beak mandible
   part('jaw', 'head', [0, 30, 19], [-6, 24, 16], [6, 34, 32], (draw) => {
-    draw.loft(head, 19, 30, mouth.lower);
+    draw.loft(head, 19, 30, (x, y, z, ny) => (y >= 30 ? null : shadeBareNeck(x, y, z, ny)));
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.656, 31, 19, 1.75], [1.656, 31, 19, 1.75]], mouth.meta.gum);
+    draw.rod([[-1.656, 31, 19, 1.75], [1.656, 31, 19, 1.75]], PAL.bareFold);
     // Solid lower golden beak keel so LOD1 remains crisp and non-empty
     fillCapsule(
       draw,

@@ -77,30 +77,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.0575, 0, 0.069]),
-      max: Object.freeze([-0.0345, 0.046, 0.115]),
+      min: Object.freeze([-0.0345, 0.0115, 0.0805]),
+      max: Object.freeze([-0.023, 0.0345, 0.1035]),
     }),
-    center: Object.freeze([-0.046, 0.023, 0.092]),
+    center: Object.freeze([-0.02875, 0.023, 0.092]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.0115,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x2b1d14,
-    eyelidHex: 0xe8dcc4,
+    irisHex: '#2b1d14',
+    eyelidHex: '#b46f38',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.046, 0, 0.069]),
-      max: Object.freeze([0.069, 0.046, 0.115]),
+      min: Object.freeze([0.0345, 0.0115, 0.0805]),
+      max: Object.freeze([0.046, 0.0345, 0.1035]),
     }),
-    center: Object.freeze([0.0575, 0.023, 0.092]),
+    center: Object.freeze([0.04025, 0.023, 0.092]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.0115,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x2b1d14,
-    eyelidHex: 0xe8dcc4,
+    irisHex: '#2b1d14',
+    eyelidHex: '#b46f38',
     nocturnal: false,
   }),
 ]);
@@ -493,51 +493,88 @@ export function build(ctx = {}) {
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_FAWN_GOLD);
 
-    // Option B recessed glossy dark doe eyes with warm cream highlight & overhanging brow rim (recess >= 1.0 vox)
+    // Option B recessed glossy dark doe eyes seated 1 voxel inside the |x|=4 fawn skull contour (zero boxy goggles)
     for (const sx of [-1, 1]) {
-      for (let y = 49; y <= 52; y++) {
-        for (let z = 34; z <= 37; z++) {
-          const isCore = y >= 50 && y <= 51 && z >= 35 && z <= 36;
-          if (isCore) {
-            setMat(sx * 3, y, z, 0x111014, 1);
-            const col = (y === 51 && z === 36) ? EYE_SPARKLE : EYE_DOE;
-            setMat(sx * 4, y, z, col, 'eye_cornea');
-            setMat(sx * 5, y, z, 0, 0);
-          } else if (y === 52 || y === 49 || z === 34 || z === 37) {
-            setMat(sx * 4, y, z, BELLY_CREAM, 'eyelid_skin');
-            setMat(sx * 5, y, z, BELLY_CREAM, 'eyelid_skin');
-          }
+      for (let y = 50; y <= 51; y++) {
+        for (let z = 35; z <= 36; z++) {
+          setMat(sx * 5, y, z, 0, 0);
+          setMat(sx * 4, y, z, 0, 0);
+          setMat(sx * 2, y, z, 0x111014, 1);
+          const col = (y === 51 && z === 36) ? EYE_SPARKLE : EYE_DOE;
+          setMat(sx * 3, y, z, col, 'eye_cornea');
         }
       }
+      // Flush upper brow & lower orbital rim strictly at |x| = 3..4 in natural fawn fur (zero |x|=5 protrusion)
+      for (let z = 35; z <= 36; z++) {
+        setMat(sx * 4, 52, z, FUR_FAWN_GOLD(sx * 4, 52, z), 'eyelid_skin');
+        setMat(sx * 3, 52, z, FUR_CHESTNUT(sx * 3, 52, z), 'eyelid_skin');
+        setMat(sx * 4, 49, z, FUR_FAWN_GOLD(sx * 4, 49, z), 'eyelid_skin');
+      }
+      for (let y = 49; y <= 52; y++) {
+        setMat(sx * 4, y, 34, FUR_FAWN_GOLD(sx * 4, y, 34), 1);
+        setMat(sx * 4, y, 37, FUR_FAWN_GOLD(sx * 4, y, 37), 1);
+      }
     }
-    // Throat bulkhead (z = 34..35) + vaulted palate roof (z = 37..39) + open oral airway
+    // Sealed interior throat bulkhead (z = 34..35) + interior-only vaulted palate roof (z = 37..39)
     for (let x = -2; x <= 2; x++) {
       for (let y = 44; y <= 48; y++) {
         for (let z = 34; z <= 35; z++) setMat(x, y, z, mouth.meta.throat, 1);
       }
-      const yRoof = 47 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-      for (let z = 37; z <= 39; z++) {
-        for (let y = 42; y < yRoof; y++) setMat(x, y, z, 0, 0);
-        setMat(x, yRoof, z, ORAL_PALATE, 1);
+    }
+    for (const sx of [-1, 1]) {
+      for (let z = 34; z <= 35; z++) {
+        setMat(sx * 3, 44, z, BELLY_CREAM(sx * 3, 44, z), 1);
+        setMat(sx * 3, 45, z, BELLY_CREAM(sx * 3, 45, z), 1);
       }
     }
-    for (let z = 39; z <= 43; z++) {
-      for (let x = -1; x <= 1; x++) setMat(x, 45, z, 0, 0);
+    for (let z = 37; z <= 39; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 49 : ax === 1 ? 47 : 46;
+        for (let y = 42; y < yRoof; y++) setMat(x, y, z, 0, 0);
+        if (ax === 0) {
+          setMat(x, yRoof, z, ORAL_PALATE, 1);
+          setMat(x, yRoof + 1, z, FUR_FAWN_GOLD(x, yRoof + 1, z), 1);
+        } else {
+          setMat(x, yRoof, z, FUR_FAWN_GOLD(x, yRoof, z), 1);
+        }
+      }
     }
     // Soft cream crown tuft between ears (no antlers yet on young fawn)
     point(0, 54, 33, SPOT_CREAM);
     point(0, 54, 34, FUR_FAWN_GOLD(0, 54, 34));
   });
 
-  // 5. Delicate Lower Jaw (`jaw`)
+  // 5. Delicate Lower Jaw (`jaw`) — closed exterior fur chin/sides with interior-only cupped tongue trough
   addEye('jaw', 'head', [0, 46, 34], [-4, 43, 33], [4, 47, 43], ({ rod, loft }, setMat) => {
     loft(BODY_PROFILE, 34, 42, mouth.lower);
-    // Cupped lower fawn tongue trough (z = 37..39)
-    for (let x = -2; x <= 2; x++) {
-      const yTop = 46 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-      for (let z = 37; z <= 39; z++) {
-        for (let y = 43; y <= 47; y++) setMat(x, y, z, 0, 0);
-        for (let y = 43; y <= yTop; y++) setMat(x, y, z, ORAL_TONGUE, 1);
+    // Keep solid cream chin underside (y = 43) and outer fawn lip walls (|x| = 2) intact; carve interior tongue trough at |x| <= 1
+    for (let z = 34; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        setMat(x, 43, z, BELLY_CREAM(x, 43, z), 1);
+        if (Math.abs(x) === 2) setMat(x, 44, z, BELLY_CREAM(x, 44, z), 1);
+      }
+    }
+    for (let z = 37; z <= 39; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = ax === 2 ? 46 : 44;
+        for (let y = yTop + 1; y <= 47; y++) setMat(x, y, z, 0, 0);
+        setMat(x, 43, z, BELLY_CREAM(x, 43, z), 1);
+        if (ax === 2) {
+          for (let y = 44; y <= 46; y++) setMat(x, y, z, FUR_FAWN_GOLD(x, y, z), 1);
+        } else {
+          setMat(x, 44, z, ORAL_TONGUE, 1);
+        }
+      }
+    }
+    // Keep closed cream/fawn lower lip at z = 40..42 so zero pink protrudes at rest
+    for (let z = 40; z <= 42; z++) {
+      const hw = z <= 41 ? 2 : 1;
+      for (let x = -hw; x <= hw; x++) {
+        setMat(x, 43, z, BELLY_CREAM(x, 43, z), 1);
+        setMat(x, 44, z, BELLY_CREAM(x, 44, z), 1);
+        if (Math.abs(x) === hw || z === 42) setMat(x, 45, z, FUR_FAWN_GOLD(x, 45, z), 1);
       }
     }
   });

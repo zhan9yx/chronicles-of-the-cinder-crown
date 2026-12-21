@@ -426,7 +426,12 @@ export function build(ctx = {}) {
 
   // 5. Head (Horned Abyssal Sea-Dragon Skull, Amber Eyes & Fanged Upper Jaw)
   sculptHeadWithMat(builder, 'head', 'spine_2', [0, 32, 46], [-12, 25, 43], [12, 48, 69], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 46, 67, mouth.upper);
+    const isOral = (c) => c === mouth.meta.throat || c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE;
+    loft(BODY_PROFILE, 46, 67, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeRiptideSeawyrm(x, y, z, v, u) : c;
+    });
     mouth.dentition({ point }, true);
     headToS2Plug.draw(loft, SCALE_CERULEAN);
 
@@ -471,18 +476,24 @@ export function build(ctx = {}) {
         point(tx, 28, tz, FANG_IVORY);
       }
     }
-    // Sealed throat bulkhead + vaulted palate cavity
-    for (let z = 51; z <= 54; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 28; y <= 32; y++) point(x, y, z, mouth.meta.throat);
-      }
+    // Interior-only throat bulkhead (z = 52) strictly enclosed above seafoam throat underside (y = 27)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 28; y <= 32; y++) point(x, y, 52, mouth.meta.throat);
+      point(x, 27, 52, BELLY_SEAFOAM(x, 27, 52));
     }
+    // Vaulted interior palate (z = 56..58) strictly enclosed beneath cerulean skull bridge (y = 34)
     for (let z = 56; z <= 58; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = 31 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const roofY = ax === 0 ? 33 : ax === 1 ? 31 : 30;
         for (let y = 25; y < roofY; y++) clear(x, y, z);
-        point(x, roofY, z, ORAL_PALATE);
+        if (ax === 0) {
+          point(0, roofY, z, ORAL_PALATE);
+          point(0, roofY + 1, z, SCALE_CERULEAN(0, roofY + 1, z));
+        } else {
+          point(x, roofY, z, SCALE_CERULEAN(x, roofY, z));
+          for (let y = roofY + 1; y <= 33; y++) point(x, y, z, SCALE_CERULEAN(x, y, z));
+        }
       }
     }
     for (let z = 59; z <= 67; z++) {
@@ -513,9 +524,10 @@ export function build(ctx = {}) {
 
   // 7. Jaw (Wide Articulated Fanged Leviathan Mandible)
   add('jaw', 'head', [0, 30, 52], [-6, 25, 52], [6, 32, 67], ({ point, rod, loft }) => {
+    const isOral = (c) => c === mouth.meta.throat || c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE;
     const troughAt = (x) => {
       const ax = Math.abs(x);
-      return 29 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+      return ax === 0 ? 27 : ax === 1 ? 28 : 30;
     };
     const safePt = (x, y, z, col) => {
       if (z >= 56 && z <= 58 && Math.abs(x) <= 2 && y > troughAt(x)) return;
@@ -523,12 +535,14 @@ export function build(ctx = {}) {
     };
     for (let z = 52; z <= 54; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 29; y <= 31; y++) point(x, y, z, mouth.meta.throat);
+        for (let y = 29; y <= 31; y++) point(x, y, z, SCALE_DEEP_TEAL(x, y, z));
       }
     }
     loft(BODY_PROFILE, 52, 66, (x, y, z, v, u, depth) => {
       if (z >= 56 && z <= 58 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeRiptideSeawyrm(x, y, z, v, u) : c;
     });
     mouth.dentition({ point: safePt }, false);
     for (const sx of [-1, 1]) {
@@ -537,8 +551,18 @@ export function build(ctx = {}) {
     }
     for (let z = 56; z <= 58; z++) {
       for (let x = -2; x <= 2; x++) {
-        point(x, troughAt(x), z, ORAL_TONGUE);
+        const ax = Math.abs(x);
+        const topY = troughAt(x);
+        point(x, 26, z, BELLY_SEAFOAM(x, 26, z));
+        if (ax === 0) {
+          point(0, topY, z, ORAL_TONGUE);
+        } else {
+          for (let y = 27; y <= topY; y++) point(x, y, z, ax === 2 ? SCALE_CERULEAN(x, y, z) : BELLY_SEAFOAM(x, y, z));
+        }
       }
+    }
+    for (let z = 59; z <= 61; z++) {
+      point(0, 27, z, BELLY_SEAFOAM(0, 27, z));
     }
   });
 

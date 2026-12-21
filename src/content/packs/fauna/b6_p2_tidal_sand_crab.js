@@ -384,43 +384,70 @@ export function build(ctx = {}) {
   add('head', 'torso', [0, 13, 12], [-15, 8, 8], [15, 21, 20], ({ point, loft }) => {
     loft(CARAPACE_PROFILE, 12, 18, (x, y, z, v, u, depth) => {
       if (z >= 13 && z <= 14 && Math.abs(x) <= 2) {
-        if (Math.abs(x) <= 1 && y < 13) return null;
-        if (Math.abs(x) <= 1 && y === 13) return ORAL_PALATE;
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 14 : ax === 1 ? 12 : 11;
+        if (y < roofY) return null;
+        if (ax === 0 && y === roofY) return ORAL_PALATE;
+        return shadeCarapace(x, y, z, v, u);
       }
       if (z >= 15 && z <= 18 && Math.abs(x) <= 1 && y <= 11) return null;
-      return mouth.upper(x, y, z, v, u, depth);
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === ORAL_PALATE || c === ORAL_GUM) {
+        return shadeCarapace(x, y, z, v, u);
+      }
+      return c;
     });
     for (let z = 13; z <= 14; z++) {
-      for (const sx of [-2, 2]) point(sx, 11, z, ORAL_GUM);
-      for (let x = -1; x <= 1; x++) point(x, 13, z, ORAL_PALATE);
+      point(0, 14, z, ORAL_PALATE);
+      point(0, 15, z, shadeCarapace(0, 15, z, 0.2, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 12; y <= 14; y++) point(s, y, z, shadeCarapace(s, y, z, 0.0, s * 0.1));
+        for (let y = 11; y <= 14; y++) point(s * 2, y, z, shadeCarapace(s * 2, y, z, 0.0, s * 0.2));
+      }
     }
+    point(0, 14, 15, shadeCarapace(0, 14, 15, 0.2, 0));
     mouth.dentition({ point }, true);
     headToTorsoPlug.draw(loft, SHELL_OCHRE);
-    // Solid back throat bulkhead at z <= back (11) in exact mouth.meta.throat hex
-    for (let x = -3; x <= 3; x++) {
+    // Interior-only sealed back throat bulkhead at z = 11 covered below by sternum shell at y = 8
+    for (let x = -2; x <= 2; x++) {
       for (let y = 9; y <= 13; y++) {
         point(x, y, 11, mouth.meta.throat);
       }
+      point(x, 8, 11, STERNUM_CREAM(x, 8, 11));
     }
   });
 
   // 3. Jaw: Articulated Crab Maxilliped Mouthparts
   add('jaw', 'head', [0, 11, 11], [-11, 7, 9], [11, 14, 18], ({ point, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-5, 11, 11, 1.5], [5, 11, 11, 1.5]], mouth.meta.gum);
+    rod([[-5, 11, 11, 1.5], [5, 11, 11, 1.5]], STERNUM_CREAM(0, 11, 11));
     loft(CARAPACE_PROFILE, 11, 17, (x, y, z, v, u, depth) => {
       if (z >= 13 && z <= 14 && Math.abs(x) <= 2) {
-        if (Math.abs(x) >= 2 && y > 9) return null;
-        if (Math.abs(x) <= 1 && y > 11) return null;
-        if (Math.abs(x) <= 1 && y === 11) return ORAL_TONGUE;
+        const ax = Math.abs(x);
+        const troughY = ax === 2 ? 11 : 9;
+        if (y > troughY) return null;
+        if (ax === 0 && y === 9) return ORAL_TONGUE;
+        return shadeCarapace(x, y, z, v, u);
       }
       if (z >= 15 && z <= 17 && Math.abs(x) <= 1 && y >= 11) return null;
-      return mouth.lower(x, y, z, v, u, depth);
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === ORAL_TONGUE || c === ORAL_GUM) {
+        return shadeCarapace(x, y, z, v, u);
+      }
+      return c;
     });
     for (let z = 13; z <= 14; z++) {
-      for (const sx of [-2, 2]) point(sx, 9, z, ORAL_GUM);
-      for (let x = -1; x <= 1; x++) point(x, 11, z, ORAL_TONGUE);
+      point(0, 8, z, STERNUM_CREAM(0, 8, z));
+      point(0, 9, z, ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        point(s, 8, z, STERNUM_CREAM(s, 8, z));
+        point(s, 9, z, STERNUM_CREAM(s, 9, z));
+        for (let y = 8; y <= 11; y++) point(s * 2, y, z, shadeCarapace(s * 2, y, z, -0.3, s * 0.2));
+      }
     }
+    point(0, 9, 15, STERNUM_CREAM(0, 9, 15));
     mouth.dentition({ point }, false);
   });
 

@@ -251,10 +251,10 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
 }
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 31, 24];
+  const jawHinge = [0, 31, 22];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: { tip: 34, back: 26, palate: 0xc97b74, tongue: 0xd9847c, throat: 0x351d29 },
+    oral: { tip: 29, back: 23, palate: 0xc97b74, tongue: 0xd9847c, throat: 0x351d29 },
     lodStep: 2,
     limits: DUCK_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? DUCK_MOTION_FIT,
@@ -412,24 +412,29 @@ export function buildVisual(ctx = {}) {
           }
         }
       }
-      // Throat bulkhead (z = 24..26) + vaulted duck palate roof (z = 28..31) + open airway
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 29; y <= 33; y++) {
-          for (let z = 24; z <= 26; z++) point(x, y, z, 0x351d29);
+      // Strictly enclosed interior throat bulkhead (z = 22..23) + interior-only vaulted palate (z = 25..26)
+      for (let z = 22; z <= 23; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 29; y <= 33; y++) point(x, y, z, 0x351d29);
+          point(x, 28, z, shadeEmeraldHead(x, 28, z));
         }
-        const yRoof = 32 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-        for (let z = 28; z <= 31; z++) {
-          for (let y = 29; y < yRoof; y++) clear(x, y, z);
-          point(x, yRoof, z, 0xc97b74);
+        for (const sx of [-3, 3]) {
+          for (let y = 29; y <= 33; y++) point(sx, y, z, shadeEmeraldHead(sx, y, z));
         }
       }
-      for (let z = 30; z <= 35; z++) {
-        for (let x = -1; x <= 1; x++) clear(x, 31, z);
+      for (let z = 25; z <= 26; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax <= 1 ? 33 : 31;
+          for (let y = 27; y < yRoof; y++) clear(x, y, z);
+          point(x, yRoof, z, ax === 0 ? 0xc97b74 : (ax === 1 ? PAL.billBright : PAL.billYellow));
+        }
+        point(0, 34, z, shadeEmeraldHead(0, 34, z));
       }
     });
   }
 
-  // 3. JAW: Independent hinged flat butter-yellow lower duck bill + cupped oral tongue
+  // 3. JAW: Independent hinged flat butter-yellow lower duck bill + interior-only tongue
   {
     const jLo = [evenLo(-5), evenLo(26), evenLo(22)];
     const jHi = [5, 32, 35];
@@ -437,6 +442,11 @@ export function buildVisual(ctx = {}) {
     rigHandle.bone('jaw', 'head', jawHinge, jHi.map((v, i) => v - jLo[i] + 1), jawHinge.map((v, i) => v - jLo[i]), (g) => {
       const jp = (x, y, z, col) => g.set(Math.round(x) - ja, Math.round(y) - jb, Math.round(z) - jc, col);
       const jClr = (x, y, z) => g.clear(Math.round(x) - ja, Math.round(y) - jb, Math.round(z) - jc);
+      for (let z = 22; z <= 24; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 29; y <= 31; y++) jp(x, y, z, PAL.emeraldDark);
+        }
+      }
       for (let z = 23; z <= 34; z++) {
         const t = (z - 23) / 11;
         const halfW = t < 0.7 ? 3 : 2;
@@ -448,13 +458,23 @@ export function buildVisual(ctx = {}) {
           }
         }
       }
-      for (let x = -2; x <= 2; x++) {
-        const yTop = 30 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-        for (let z = 28; z <= 31; z++) {
-          for (let y = 27; y <= 32; y++) jClr(x, y, z);
-          for (let y = 26; y <= yTop; y++) jp(x, y, z, 0xd9847c);
+      for (let z = 25; z <= 26; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yTop = ax <= 1 ? 29 : 31;
+          for (let y = yTop + 1; y <= 32; y++) jClr(x, y, z);
+          if (ax === 0) {
+            jp(0, 28, z, PAL.billShadow);
+            jp(0, 29, z, 0xd9847c);
+          } else if (ax === 1) {
+            jp(x, 29, z, PAL.billShadow);
+          } else {
+            jp(x, 30, z, PAL.billYellow);
+            jp(x, 31, z, PAL.billYellow);
+          }
         }
       }
+      jp(0, 29, 27, PAL.billShadow);
     });
   }
 

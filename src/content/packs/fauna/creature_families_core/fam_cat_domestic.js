@@ -590,7 +590,27 @@ export function buildDomesticCatVisual(ctx = {}) {
       for (const s of [-1, 1]) {
         rod([[s * 6, 31, 21, 3.4], [s * 7, 31, 24, 3.6]], coreFur);
       }
-      loft(CAT_SECTIONS, 18, 40, mouth.upper);
+      loft(CAT_SECTIONS, 18, 40, (x, y, z, v, u, depth) => {
+        const col = mouth.upper(x, y, z, v, u, depth);
+        if (col == null) return null;
+        if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+          return coreFur(x, y, z);
+        }
+        return col;
+      });
+      // Interior-only sealed throat bulkhead (z = 25..26) & midline palate roof (z = 30..34)
+      for (let z = 25; z <= 26; z += 1) {
+        for (let x = -3; x <= 3; x += 1) point(x, 28, z, furMittenWhite(x, 28, z));
+        for (let y = 29; y <= 33; y += 1) {
+          for (const sx of [-3, 3]) point(sx, y, z, coreFur(sx, y, z));
+          for (let x = -2; x <= 2; x += 1) point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let z = 30; z <= 34; z += 1) {
+        for (let y = 24; y < 36; y += 1) clear(0, y, z);
+        point(0, 36, z, mouth.meta.palate);
+        point(0, 37, z, coreFur(0, 37, z));
+      }
       mouth.dentition({ point }, true);
 
       // Delicate rose-pink triangular feline rhinarium strictly above lip line (y >= 33)
@@ -672,18 +692,21 @@ export function buildDomesticCatVisual(ctx = {}) {
     [10, 36, 41],
     ({ loft, rod, point }) => {
       // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-2.961, 31, 22, 3], [2.961, 31, 22, 3]], mouth.meta.gum);
+      rod([[-2.961, 31, 22, 3], [2.961, 31, 22, 3]], coreFur);
       const mandible = (z) => {
         const [cy, w, h] = CAT_SECTIONS(z);
         return [cy - 1.8, w * 0.94, h + 1.6];
       };
-      // Sculpt central feline barbed-tongue basin (y <= 28 in rear trough) vs lateral gums & needle fangs
+      // Sculpt central feline barbed-tongue basin (y <= 28 in rear trough) wrapped in clean fur walls
       loft(mandible, 25, 40, (x, y, z, v, u, depth) => {
         const c = mouth.lower(x, y, z, v, u, depth);
         if (c == null) return null;
-        if (z >= 28 && z <= 34 && Math.abs(x) <= 1) {
+        if (z >= 29 && z <= 33 && Math.abs(x) <= 1) {
           if (y > 28) return null;
-          if (y === 28) return mouth.meta.tongue;
+          if (y === 28 && x === 0) return mouth.meta.tongue;
+        }
+        if (c === mouth.meta.throat || c === mouth.meta.tongue || c === mouth.meta.gum) {
+          return furMittenWhite(x, y, z);
         }
         return c;
       });
@@ -691,10 +714,10 @@ export function buildDomesticCatVisual(ctx = {}) {
       // Sharp feline needle canines and carnassials along lateral mandible rim
       for (const s of [-1, 1]) {
         for (const tz of [29, 32, 35]) {
-          point(s * 3, 31, tz, mouth.meta.gum);
+          point(s * 3, 31, tz, furMittenWhite(s * 3, 31, tz));
           point(s * 3, 32, tz, mouth.meta.teeth);
         }
-        point(s * 2, 31, 37, mouth.meta.gum);
+        point(s * 2, 31, 37, furMittenWhite(s * 2, 31, 37));
         point(s * 2, 32, 37, mouth.meta.teeth);
       }
     }

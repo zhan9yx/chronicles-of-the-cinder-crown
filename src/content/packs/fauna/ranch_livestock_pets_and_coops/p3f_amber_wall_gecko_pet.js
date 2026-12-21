@@ -389,8 +389,7 @@ export function buildVisual(ctx = {}) {
     draw.loft(headProfile, 13, 31, (x, y, z, v, u, depth) => {
       const c = mouth.upper(x, y, z, v, u, depth);
       if (c == null) return null;
-      if (isOral(c) && (Math.abs(u) >= 0.48 || z >= 27)) return shadeHead(x, y, z, v, u);
-      return c;
+      return isOral(c) ? shadeHead(x, y, z, v, u) : c;
     });
 
     // Option B glossy golden gecko eyes with vertical dark slit pupil & upper eyelid shutter
@@ -420,18 +419,23 @@ export function buildVisual(ctx = {}) {
         draw.point(s * 7, 22, ez, 0x92400e, 'eyelid_skin');
       }
     }
-    // Sealed throat bulkhead + vaulted palate cavity
-    for (let z = 18; z <= 21; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 14; y <= 18; y++) draw.point(x, y, z, mouth.meta.throat);
-      }
+    // Interior-only throat bulkhead at z = 19 enclosed strictly inside gecko skull
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 14; y <= 18; y++) draw.point(x, y, 19, mouth.meta.throat);
+      draw.point(x, 13, 19, PALETTE.bellyCream);
     }
+    // Vaulted interior palate (z = 23..25) strictly enclosed under amber snout bridge
     for (let z = 23; z <= 25; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const roofY = 17 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        const roofY = ax === 0 ? 19 : ax === 1 ? 17 : 16;
         for (let y = 11; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PALETTE.palate);
+        if (ax === 0) {
+          draw.point(0, roofY, z, PALETTE.palate);
+          draw.point(0, roofY + 1, z, PALETTE.amberMain);
+        } else {
+          for (let y = roofY; y <= 19; y++) draw.point(x, y, z, PALETTE.amberMain);
+        }
       }
     }
   });
@@ -440,11 +444,11 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 16, 19], [-8, 10, 19], [8, 18, 32], (draw) => {
     const troughAt = (x) => {
       const ax = Math.abs(x);
-      return 15 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+      return ax === 0 ? 13 : ax === 1 ? 14 : 16;
     };
     for (let z = 19; z <= 21; z++) {
       for (let x = -1; x <= 1; x++) {
-        for (let y = 15; y <= 17; y++) draw.point(x, y, z, mouth.meta.throat);
+        for (let y = 15; y <= 17; y++) draw.point(x, y, z, PALETTE.bellyCream);
       }
     }
     draw.loft(headProfile, 19, 30, (x, y, z, v, u, depth) => {
@@ -452,14 +456,23 @@ export function buildVisual(ctx = {}) {
       if (y < Math.round(15.8 - Math.max(0, z - 19) * 0.12) && (Math.abs(u) >= 0.64 || z >= 28)) return shadeHead(x, y, z, v, u);
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
-      if (isOral(c) && (Math.abs(u) >= 0.48 || z >= 27)) return shadeHead(x, y, z, v, u);
-      return c;
+      return isOral(c) ? shadeHead(x, y, z, v, u) : c;
     });
     draw.rod([[-2.0, 11.2, 23.0, 1.0], [2.0, 11.2, 23.0, 1.0]], PALETTE.bellyCream);
     for (let z = 23; z <= 25; z++) {
       for (let x = -2; x <= 2; x++) {
-        draw.point(x, troughAt(x), z, PALETTE.tongue);
+        const ax = Math.abs(x);
+        const topY = troughAt(x);
+        draw.point(x, 12, z, PALETTE.bellyCream);
+        if (ax === 0) {
+          draw.point(0, topY, z, PALETTE.tongue);
+        } else {
+          for (let y = 13; y <= topY; y++) draw.point(x, y, z, ax === 2 ? PALETTE.amberMain : PALETTE.bellyCream);
+        }
       }
+    }
+    for (let z = 26; z <= 28; z++) {
+      draw.point(0, 13, z, PALETTE.bellyCream);
     }
   });
 

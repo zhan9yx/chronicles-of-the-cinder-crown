@@ -306,7 +306,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: { ...mouth.meta, back: 12, tip: 18 },
+    oral: { ...mouth.meta, back: 11, tip: 17 },
     lodStep: 2,
   });
 
@@ -333,13 +333,12 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD: Anterior orbital brow + oralSculpt upper cavity + tall erect glossy black eyestalks
-  partMat('head', 'torso', [0, 11, 9], [-14, 7, 6], [14, 27, 20], ({ point, clear, rod, loft }) => {
+  partMat('head', 'torso', [0, 11, 9], [-14, 6, 6], [14, 27, 20], ({ point, clear, rod, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeSandShell(x, y, z));
     loft(GHOST_CRAB_PROFILE, 9, 16, (x, y, z, v, u, depth) => {
       if (z >= 12) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       if (v > 0.5) return [shadeSandShell(x, y, z), 'iridescent_scale'];
       return shadeSandShell(x, y, z);
@@ -379,24 +378,42 @@ export function buildVisual(ctx = {}) {
         PAL.sandDark
       );
     }
-    // Sealed throat bulkhead & vaulted upper oral palate
-    for (let z = 9; z <= 12; z++) {
-      for (let y = 7; y <= 11; y++) {
-        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
-      }
+    // Interior-only sealed throat bulkhead at z = 9 wrapped in sand shell
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 7; y <= 11; y++) point(x, y, 9, mouth.meta.throat);
+      point(x, 6, 9, PAL.sandDark);
     }
-    for (let z = 14; z <= 15; z++) {
+    for (let y = 7; y <= 11; y++) {
+      for (const sx of [-3, 3]) point(sx, y, 9, PAL.sandDark);
+    }
+    // Interior-only vaulted palate roof (z = 13..14) strictly at x = 0 beneath sand carapace
+    for (let z = 13; z <= 14; z++) {
       for (let x = -2; x <= 2; x++) {
-        const roofY = x === 0 ? 13 : Math.abs(x) === 1 ? 11 : 10;
-        for (let y = 7; y < roofY; y++) clear(x, y, z);
-        point(x, roofY, z, x === 0 ? PAL.palate : PAL.gum);
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 12 : 10;
+        for (let y = 6; y < roofY; y++) clear(x, y, z);
+        if (ax === 0) {
+          point(0, roofY, z, PAL.palate);
+          point(0, roofY + 1, z, PAL.sandWarm);
+        } else {
+          for (let y = roofY; y <= 12; y++) point(x, y, z, PAL.sandWarm);
+        }
       }
     }
+    point(0, 12, 15, PAL.sandWarm);
+    for (let z = 13; z <= 17; z++) clear(0, 9, z);
   });
 
   // 3. JAW: Articulated sand-sifting mouthparts & maxillipeds via oralSculpt
-  partMat('jaw', 'head', [0, 9, 9], [-8, 6, 10], [8, 12, 18], ({ point, clear, rod, loft }) => {
-    loft(GHOST_CRAB_PROFILE, 10, 15, mouth.lower);
+  partMat('jaw', 'head', [0, 9, 9], [-8, 5, 9], [8, 12, 18], ({ point, clear, rod, loft }) => {
+    loft(GHOST_CRAB_PROFILE, 10, 15, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeSandShell(x, y, z);
+      }
+      return col;
+    });
     mouth.dentition({ point }, false);
     for (const s of [-1, 1]) {
       rod(
@@ -407,13 +424,20 @@ export function buildVisual(ctx = {}) {
         PAL.clawOchre
       );
     }
-    for (let z = 14; z <= 15; z++) {
+    for (let z = 13; z <= 14; z++) {
       for (let x = -2; x <= 2; x++) {
-        const topY = x === 0 ? 10 : Math.abs(x) === 1 ? 8 : 7;
+        const ax = Math.abs(x);
+        const topY = ax <= 1 ? 7 : 9;
         for (let y = topY + 1; y <= 12; y++) clear(x, y, z);
-        point(x, topY, z, x === 0 ? PAL.tongue : Math.abs(x) === 1 ? PAL.gum : PAL.sandWarm);
+        point(x, 6, z, PAL.sandDark);
+        if (ax === 0) {
+          point(0, topY, z, PAL.tongue);
+        } else {
+          for (let y = 7; y <= topY; y++) point(x, y, z, PAL.sandWarm);
+        }
       }
     }
+    point(0, 7, 15, PAL.sandWarm);
   });
 
   // 4. TAIL_0: Folded pale sand-crab abdomen telson

@@ -266,7 +266,7 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     limits: FINCH_JOINT_LIMITS,
-    oral: { ...mouth.meta, back: 17, tip: 23 },
+    oral: { ...mouth.meta, back: 15, tip: 20 },
     solve(n, t, clip) {
       const isAir =
         clip === 'fly' ||
@@ -299,13 +299,22 @@ export function build(ctx = {}) {
     if (typeof dfn === 'function') dfn(g);
     if (bn === 'jaw') {
       const lx0 = pv[0] - og[0], ly0 = pv[1] - og[1], lz0 = pv[2] - og[2];
-      for (let x = -2; x <= 2; x++) {
-        const yTop = 28 - (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-        for (let z = 19; z <= 20; z++) {
-          for (let y = 26; y <= 30; y++) g.clear(x - lx0, y - ly0, z - lz0);
-          for (let y = 25; y <= yTop; y++) g.set(x - lx0, y - ly0, z - lz0, ORAL_TONGUE);
+      // Solid hidden TMJ anchor inside skull (z = 14..16)
+      for (let z = 14; z <= 16; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 28; y <= 29; y++) g.set(x - lx0, y - ly0, z - lz0, FEATHER_CREAM_GOLD(x, y, z));
         }
       }
+      // Interior-only cupped tongue trough at beak base z = 17
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 25; y <= 30; y++) g.clear(x - lx0, y - ly0, 17 - lz0);
+      }
+      g.set(0 - lx0, 26 - ly0, 17 - lz0, FEATHER_CREAM_GOLD(0, 26, 17));
+      g.set(0 - lx0, 27 - ly0, 17 - lz0, ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        for (let y = 26; y <= 29; y++) g.set(s - lx0, y - ly0, 17 - lz0, BEAK_IVORY(s, y, 17));
+      }
+      g.set(0 - lx0, 27 - ly0, 18 - lz0, BEAK_IVORY(0, 27, 18));
     }
   });
   const add = sculptor(builder);
@@ -380,25 +389,26 @@ export function build(ctx = {}) {
           }
         }
       }
-      // Throat bulkhead (z = 16..17) + vaulted oral palate roof (z = 19..20) + open airway
+      // Interior-only throat bulkhead at z = 14 (enclosed in plump skull) + vaulted palate at beak base z = 17
       for (let x = -2; x <= 2; x++) {
-        for (let y = 27; y <= 31; y++) {
-          for (let z = 16; z <= 17; z++) point(x, y, z, mouth.meta.throat);
-        }
-        const yRoof = 29 + (Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 1 : 0);
-        for (let z = 19; z <= 20; z++) {
-          for (let y = 27; y < yRoof; y++) clear(x, y, z);
-          point(x, yRoof, z, ORAL_PALATE);
+        for (let y = 27; y <= 31; y++) point(x, y, 14, mouth.meta.throat);
+        point(x, 26, 14, FEATHER_CREAM_GOLD(x, 26, 14));
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 30 : ax === 1 ? 28 : 27;
+        for (let y = 25; y < yRoof; y++) clear(x, y, 17);
+        if (ax === 0) {
+          point(0, yRoof, 17, ORAL_PALATE);
+          point(0, yRoof + 1, 17, BEAK_IVORY(0, yRoof + 1, 17));
+        } else {
+          for (let y = yRoof; y <= 30; y++) point(x, y, 17, FEATHER_JADE(x, y, 17));
         }
       }
-      for (let z = 20; z <= 24; z++) {
-        for (let x = -1; x <= 1; x++) clear(x, 28, z);
-      }
+      point(0, 30, 18, BEAK_IVORY(0, 30, 18));
     });
   }
 
-  // 4. Jaw: Compact Tapered Lower Seed-Cracking Beak Mandible + cupped oral tongue trough
-  add('jaw', 'head', [0, 29, 16], [-3, 25, 16], [3, 30, 23], ({ point, rod, loft }) => {
+  // 4. Jaw: Compact Tapered Lower Seed-Cracking Beak Mandible + interior-only tongue trough
+  add('jaw', 'head', [0, 29, 14], [-3, 25, 14], [3, 30, 23], ({ point, rod, loft }) => {
     rod([[-0.7, 28.8, 16, 0.6], [0.7, 28.8, 16, 0.6]], BEAK_TIP(0, 29, 16));
     loft(BODY_PROFILE, 17, 22, (x, y, z) => {
       if (y >= MOUTH_LIP(z)) return null;

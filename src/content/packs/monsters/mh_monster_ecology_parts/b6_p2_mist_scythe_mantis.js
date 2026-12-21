@@ -443,25 +443,39 @@ function sculptorWithEyeMat(r) {
   // 5. Head (triangular mantis head, bulging faceted amber compound eyes, twin swept antennae)
   part('head', 'neck_0', [0, 47, 16], [-12, 42, 6], [12, 62, 28], (draw) => {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.chitinJade, 0, 47, 15));
-    draw.loft(head, 14, 25, (x, y, z, ny, nx, depth) => mouth.upper(x, y, z, ny, nx, depth));
+    draw.loft(head, 14, 25, (x, y, z, ny, nx, depth) => {
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        if (z >= 23) return evalColor(PAL.bladeIvory, x, y, z);
+        if (ny > 0.45) return evalColor(PAL.chitinMist, x, y, z);
+        return evalColor(PAL.chitinJade, x, y, z);
+      }
+      return c;
+    });
 
-    // Seal oral back wall and sculpt vaulted palate roof
-    for (let z = hinge[2] - 2; z <= 19; z++) {
-      for (let x = -4; x <= 4; x++) {
-        for (let y = hinge[1] - 3; y <= hinge[1] + 4; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? mouth.meta.throat : evalColor(PAL.chitinDeep, x, y, z));
-        }
-      }
-    }
-    for (let z = 20; z <= 24; z++) {
+    // Interior-only sealed oral back wall (z = 18..19) and enclosed vaulted palate roof (z = 21..22)
+    for (let z = 18; z <= 19; z++) {
       for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = 46 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = 42; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palate);
-        draw.point(x, roofY + 1, z, PAL.palate);
+        for (let y = 43; y <= 47; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 42, z, evalColor(PAL.chitinDeep, x, 42, z));
+      }
+      for (const s of [-1, 1]) {
+        for (let y = 43; y <= 47; y++) draw.point(s * 3, y, z, evalColor(PAL.chitinDeep, s * 3, y, z));
       }
     }
+    for (let z = 21; z <= 22; z++) {
+      for (let y = 42; y < 48; y++) draw.clear(0, y, z);
+      draw.point(0, 48, z, PAL.palate);
+      draw.point(0, 49, z, evalColor(PAL.chitinJade, 0, 49, z));
+      for (const s of [-1, 1]) {
+        for (let y = 42; y < 46; y++) draw.clear(s, y, z);
+        for (let y = 46; y <= 48; y++) draw.point(s, y, z, evalColor(PAL.chitinJade, s, y, z));
+        for (let y = 42; y < 45; y++) draw.clear(s * 2, y, z);
+        for (let y = 45; y <= 48; y++) draw.point(s * 2, y, z, evalColor(PAL.chitinJade, s * 2, y, z));
+      }
+    }
+    draw.point(0, 48, 23, evalColor(PAL.chitinJade, 0, 48, 23));
 
     // Iconic wide-set bulging faceted compound eyes & long sweeping antennae
     for (const s of [-1, 1]) {
@@ -492,15 +506,27 @@ function sculptorWithEyeMat(r) {
 
   // 6. Jaw (articulated predatory lower mandibles via oralSculpt)
   part('jaw', 'head', hinge, [-4, 41, 17], [4, 46, 26], (draw) => {
-    draw.loft(head, 18, 25, mouth.lower);
-    for (let z = 20; z <= 24; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const floorY = 45 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = floorY + 1; y <= 46; y++) draw.clear(x, y, z);
-        draw.point(x, floorY, z, PAL.tongue);
+    draw.loft(head, 18, 25, (x, y, z, ny, nx, depth) => {
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) {
+        return z >= 23 ? evalColor(PAL.bladeIvory, x, y, z) : evalColor(PAL.chitinJade, x, y, z);
+      }
+      return c;
+    });
+    for (let z = 21; z <= 22; z++) {
+      for (let y = 44; y <= 46; y++) draw.clear(0, y, z);
+      draw.point(0, 42, z, evalColor(PAL.chitinDeep, 0, 42, z));
+      draw.point(0, 43, z, PAL.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 44; y <= 46; y++) draw.clear(s, y, z);
+        draw.point(s, 42, z, evalColor(PAL.chitinDeep, s, 42, z));
+        draw.point(s, 43, z, evalColor(PAL.chitinDeep, s, 43, z));
+        draw.clear(s * 2, 46, z);
+        for (let y = 42; y <= 45; y++) draw.point(s * 2, y, z, evalColor(PAL.chitinJade, s * 2, y, z));
       }
     }
+    draw.point(0, 43, 23, evalColor(PAL.bladeIvory, 0, 43, 23));
   });
 
   // 7. Strong Raptorial Scythe Forelimbs (multi-segment with serrated mist-ivory blade edges)

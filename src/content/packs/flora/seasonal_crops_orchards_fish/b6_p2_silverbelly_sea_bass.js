@@ -324,7 +324,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: { ...mouth.meta, back: 28, tip: 35 },
+    oral: { ...mouth.meta, back: 27, tip: 34 },
     solve(n, t, clip) {
       const isSurge = clip === 'run' || clip === 'attack' || clip === 'attack_bite' || clip === 'attack_tail_sweep' || clip === 'special';
       const isDive = clip === 'dive';
@@ -387,7 +387,14 @@ export function build(ctx = {}) {
 
   // 2. Head: Streamlined Coastal Predator Skull, Silver Eyes & Upper Snout
   partMat(builder.bone, 'head', 'spine_0', [0, 10, 19], [-7, 2, 16], [7, 19, 36], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 19, 35, mouth.upper);
+    loft(BODY_PROFILE, 19, 35, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === ORAL_PALATE || c === ORAL_GUM) {
+        return shadeSeaBassPlumage(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition({ point }, true);
     headToS0Plug.draw(loft, BACK_STEEL_BLUE);
 
@@ -412,37 +419,55 @@ export function build(ctx = {}) {
       // Subtle dark opercular spot near upper gill edge
       point(sx * 6, 11, 20, SPOT_CHARCOAL(sx * 6, 11, 20));
     }
-    // Sealed throat bulkhead & vaulted upper palate
-    for (let z = 25; z <= 28; z += 1) {
-      for (let y = 7; y <= 11; y += 1) {
-        for (let x = -2; x <= 2; x += 1) point(x, y, z, mouth.meta.throat);
+    // Interior-only sealed throat bulkhead (z = 25) & enclosed vaulted upper palate (z = 29..31)
+    for (let x = -2; x <= 2; x += 1) {
+      for (let y = 7; y <= 11; y += 1) point(x, y, 25, mouth.meta.throat);
+      point(x, 6, 25, BELLY_PEARL(x, 6, 25));
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 7; y <= 11; y += 1) point(s * 3, y, 25, shadeSeaBassPlumage(s * 3, y, 25, 0, s));
+    }
+    for (let z = 29; z <= 31; z += 1) {
+      for (let y = 2; y < 12; y += 1) clear(0, y, z);
+      point(0, 12, z, mouth.meta.palate);
+      point(0, 13, z, BACK_STEEL_BLUE(0, 13, z));
+      for (const s of [-1, 1]) {
+        for (let y = 2; y < 10; y += 1) clear(s, y, z);
+        for (let y = 10; y <= 12; y += 1) point(s, y, z, shadeSeaBassPlumage(s, y, z, 0.2, s * 0.3));
+        for (let y = 2; y < 9; y += 1) clear(s * 2, y, z);
+        for (let y = 9; y <= 12; y += 1) point(s * 2, y, z, shadeSeaBassPlumage(s * 2, y, z, 0.0, s * 0.5));
       }
     }
-    for (let z = 30; z <= 32; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        const roofY = x === 0 ? 13 : Math.abs(x) === 1 ? 12 : 10;
-        for (let y = 2; y < roofY; y += 1) clear(x, y, z);
-        point(x, roofY, z, x === 0 ? mouth.meta.palate : mouth.meta.gum);
-      }
-    }
+    point(0, 12, 32, BACK_STEEL_BLUE(0, 12, 32));
   });
 
   // 3. Jaw: Articulated Slightly Upturned Lower Mandible
   partMat(builder.bone, 'jaw', 'head', [0, 9.0, 25], [-4, 5, 26], [4, 12, 37], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 26, 35, mouth.lower);
+    loft(BODY_PROFILE, 26, 35, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === ORAL_TONGUE || c === ORAL_GUM) return shadeSeaBassPlumage(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition({ point }, false);
     // Signature subtly upturned lower sea bass chin tip at z = 36
     for (let dx = -1; dx <= 1; dx += 1) {
       point(dx, 10, 36, JAW_SILVER(dx, 10, 36));
       point(dx, 9, 36, BELLY_PEARL(dx, 9, 36));
     }
-    for (let z = 30; z <= 32; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        const topY = x === 0 ? 10 : Math.abs(x) === 1 ? 9 : 7;
-        for (let y = topY + 1; y <= 12; y += 1) clear(x, y, z);
-        point(x, topY, z, x === 0 ? mouth.meta.tongue : Math.abs(x) === 1 ? mouth.meta.gum : BELLY_PEARL(x, topY, z));
+    for (let z = 29; z <= 31; z += 1) {
+      for (let y = 9; y <= 12; y += 1) clear(0, y, z);
+      point(0, 7, z, BELLY_PEARL(0, 7, z));
+      point(0, 8, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 9; y <= 12; y += 1) clear(s, y, z);
+        point(s, 7, z, BELLY_PEARL(s, 7, z));
+        point(s, 8, z, BELLY_PEARL(s, 8, z));
+        for (let y = 11; y <= 12; y += 1) clear(s * 2, y, z);
+        for (let y = 7; y <= 10; y += 1) point(s * 2, y, z, BELLY_PEARL(s * 2, y, z));
       }
     }
+    point(0, 8, 32, BELLY_PEARL(0, 8, 32));
   });
 
   // 4. Spine 1 (Mid-Body Spotted Steel-Blue & Silver Flanks)

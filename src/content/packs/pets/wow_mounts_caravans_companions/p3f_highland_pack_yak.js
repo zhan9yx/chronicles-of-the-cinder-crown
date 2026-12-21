@@ -447,27 +447,42 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD (broad shaggy forehead, sweeping outward-and-upward crescent horns, oralSculpt upper muzzle)
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   sculptMatBone(kernel, 'head', 'neck_1', [0, 42, 35], [-29, 31, 30], [29, 65, 54], (draw) => {
     plugHead.draw(draw.loft, PAL.coatDark);
-    draw.loft(BODY_PROFILE, 35, 52, mouth.upper);
+    draw.loft(BODY_PROFILE, 35, 52, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? yakCoatShade(x, y, z, v, u) : c;
+    });
     mouth.dentition(draw, true);
-    // Seal oral throat back-wall and sculpt vaulted palate roof
-    for (let z = 40; z <= mouth.meta.back; z++) {
-      for (let x = -4; x <= 4; x++) {
-        for (let y = 32; y <= 40; y++) {
-          draw.point(x, y, z, z >= 41 ? mouth.meta.throat : PAL.coatDark);
+    // Sealed interior throat bulkhead at z = 41..42 wrapped in dark yak fur
+    for (let z = 41; z <= 42; z++) {
+      for (let y = 34; y <= 38; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(-3, y, z, PAL.coatDark);
+        draw.point(3, y, z, PAL.coatDark);
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 33, z, PAL.coatDark);
+        draw.point(x, 39, z, PAL.coatDark);
+      }
+    }
+    // Interior-only vaulted palate roof at z = 47..48 (shielded above, on sides, and in front)
+    for (let z = 47; z <= 48; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 39 : ax === 1 ? 37 : 36;
+        for (let y = 31; y < roofY; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          draw.point(x, roofY, z, PAL.palate);
+          draw.point(x, roofY + 1, z, PAL.coatMain);
+        } else {
+          for (let y = roofY; y <= 39; y++) draw.point(x, y, z, PAL.coatDark);
         }
       }
     }
-    for (let z = mouth.meta.back + 1; z <= 50; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = 37 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = 31; y < roofY; y++) draw.clear(x, y, z);
-        draw.point(x, roofY, z, PAL.palate);
-        draw.point(x, roofY + 1, z, PAL.palate);
-      }
-    }
+    draw.point(0, 39, 49, PAL.coatDark);
 
     // Shaggy overhanging highland forehead bangs
     draw.rod(
@@ -522,16 +537,32 @@ function buildHighlandPackYakRig(id = ASSET_ID, ctx = {}) {
 
   // 6. JAW (articulated lower muzzle carved by oralSculpt)
   sculptMatBone(kernel, 'jaw', 'head', [0, 36, 41], [-7, 31, 39], [7, 40, 52], (draw) => {
-    draw.loft(BODY_PROFILE, 40, 51, mouth.lower);
+    draw.loft(BODY_PROFILE, 40, 51, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.coatDark : c;
+    });
     mouth.dentition(draw, false);
-    draw.rod([[-3.0, 36.0, 41.0, 2.4], [3.0, 36.0, 41.0, 2.4]], mouth.meta.gum);
-    for (let z = mouth.meta.back + 1; z <= 50; z++) {
+    draw.rod([[-3.0, 36.0, 41.0, 2.4], [3.0, 36.0, 41.0, 2.4]], PAL.coatDark);
+    for (let z = 47; z <= 48; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
-        const floorY = 36 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = floorY + 1; y <= 40; y++) draw.clear(x, y, z);
-        draw.point(x, floorY, z, PAL.tongue);
-        if (floorY - 1 >= 31) draw.point(x, floorY - 1, z, PAL.tongue);
+        const yTop = ax === 2 ? 35 : 33;
+        for (let y = yTop + 1; y <= 40; y++) draw.clear(x, y, z);
+        draw.point(x, 32, z, PAL.coatDark);
+        if (ax === 2) {
+          for (let y = 33; y <= 35; y++) draw.point(x, y, z, PAL.coatDark);
+        } else if (ax === 1) {
+          draw.point(x, 33, z, PAL.coatDark);
+        } else {
+          draw.point(x, 33, z, PAL.tongue);
+        }
+      }
+    }
+    for (let z = 49; z <= 51; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 32, z, PAL.coatDark);
+        draw.point(x, 33, z, PAL.coatDark);
       }
     }
   });
