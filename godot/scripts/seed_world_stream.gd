@@ -57,8 +57,12 @@ var _landmarks_root: Node3D = null
 var _kit_root: Node3D = null
 var _buildings_root: Node3D = null
 var _props_root: Node3D = null
+var _borders_root: Node3D = null
+var _border_collision_body: StaticBody3D = null
 var _city_dresser: SeedCityDresser = null
 var _hydromill_composer: SeedHydromillSliceComposer = null
+var _district_streamer: SeedDistrictStreamerV2 = null
+var _owns_district_streamer: bool = false
 var _terrace_shader_mat: ShaderMaterial = null
 
 var _active_quality_tier: String = "High"
@@ -75,6 +79,8 @@ var _interactables: Array = []
 var _kinetic_parts: Array = []
 var _npc_stations: Array = []
 var _wilds_anchors: Dictionary = {}
+var _border_corridor_stats: Dictionary = {}
+var _border_placed_props: Array[Dictionary] = []
 var _stream_clock: float = 0.0
 var _last_layout: Dictionary = {}
 
@@ -84,6 +90,19 @@ func _exit_tree() -> void:
 
 
 func clear_world() -> void:
+	var ds: SeedDistrictStreamerV2 = _district_streamer
+	var ds_owned: bool = _owns_district_streamer
+	_district_streamer = null
+	_owns_district_streamer = false
+	if ds != null and is_instance_valid(ds):
+		if ds_owned:
+			ds.detach_and_clear()
+			if ds.get_parent() == self:
+				remove_child(ds)
+			ds.free()
+		else:
+			ds.detach_world_stream()
+
 	if _hlod != null and is_instance_valid(_hlod):
 		_hlod.clear_buildings()
 		_hlod.reset_cell_state()
@@ -108,6 +127,8 @@ func clear_world() -> void:
 	_terrace_shader_mat = null
 
 	var roots: Array[Node3D] = [
+		_border_collision_body,
+		_borders_root,
 		_props_root,
 		_buildings_root,
 		_kit_root,
@@ -125,6 +146,8 @@ func clear_world() -> void:
 	_kit_root = null
 	_buildings_root = null
 	_props_root = null
+	_borders_root = null
+	_border_collision_body = null
 
 	_terraces_cache.clear()
 	_connectors_cache.clear()
@@ -139,6 +162,8 @@ func clear_world() -> void:
 	_kinetic_parts.clear()
 	_npc_stations.clear()
 	_wilds_anchors.clear()
+	_border_corridor_stats.clear()
+	_border_placed_props.clear()
 	_last_layout.clear()
 
 
@@ -172,6 +197,49 @@ func get_hydromill_slice_composer() -> SeedHydromillSliceComposer:
 
 func get_terrace_shader_material() -> ShaderMaterial:
 	return _terrace_shader_mat
+
+
+func get_district_streamer() -> SeedDistrictStreamerV2:
+	return _district_streamer
+
+
+func get_border_corridor_stats() -> Dictionary:
+	return _border_corridor_stats.duplicate(true)
+
+
+func get_border_placed_props() -> Array[Dictionary]:
+	return _border_placed_props
+
+
+func get_streaming_metrics() -> Dictionary:
+	if _district_streamer != null and is_instance_valid(_district_streamer):
+		return _district_streamer.get_metrics()
+	return {}
+
+
+func bind_district_streamer(streamer: SeedDistrictStreamerV2) -> void:
+	if streamer == null or not is_instance_valid(streamer):
+		return
+	if _district_streamer != null and _district_streamer != streamer and is_instance_valid(_district_streamer):
+		if _owns_district_streamer:
+			var old_owned: SeedDistrictStreamerV2 = _district_streamer
+			_district_streamer = null
+			_owns_district_streamer = false
+			old_owned.detach_and_clear()
+			if old_owned.get_parent() == self:
+				remove_child(old_owned)
+			old_owned.free()
+		else:
+			_district_streamer.detach_world_stream()
+	_district_streamer = streamer
+	if streamer.get_parent() != self:
+		_owns_district_streamer = false
+
+
+func unbind_district_streamer(streamer: SeedDistrictStreamerV2) -> void:
+	if _district_streamer == streamer:
+		_district_streamer = null
+		_owns_district_streamer = false
 
 
 func get_district_spawn(district_id: String) -> Vector3:
@@ -285,6 +353,14 @@ func build_true_scale_world(
 	_props_root.name = "FluidAndAtomicProps"
 	add_child(_props_root)
 
+	_borders_root = Node3D.new()
+	_borders_root.name = "BorderCorridorProps"
+	add_child(_borders_root)
+
+	_border_collision_body = StaticBody3D.new()
+	_border_collision_body.name = "BorderCorridorCollisionBody"
+	add_child(_border_collision_body)
+
 	_hlod = MegacityHlod.new()
 	_hlod.name = "MegacityHlod"
 	_hlod.auto_update_active_camera = false
@@ -363,7 +439,7 @@ func build_true_scale_world(
 				"kinetic_parts": lm.get("kinetic_parts", []),
 			}
 		)
-		_record_hydrated_placement(hres, source_counts, true, true)
+		_record_hydrated_placement(hres, source_counts, true, true, str(lm.get("zone_id", "")))
 		var lnode: Node3D = hres.get("node", null) as Node3D
 		_landmarks_map[lid] = {
 			"id": lid,
@@ -410,7 +486,7 @@ func build_true_scale_world(
 				"collision": true,
 			}
 		)
-		_record_hydrated_placement(hres, source_counts, true, is_citadel_monumental)
+		_record_hydrated_placement(hres, source_counts, true, is_citadel_monumental, _resolve_zone_for_pos(pos))
 		if not kid.is_empty():
 			kit_ids_present[kid] = int(kit_ids_present.get(kid, 0)) + 1
 
@@ -451,7 +527,7 @@ func build_true_scale_world(
 				"kinetic_parts": extra_kinetics,
 			}
 		)
-		_record_hydrated_placement(hres, source_counts, true, false)
+		_record_hydrated_placement(hres, source_counts, true, false, _resolve_zone_for_pos(pos))
 		v1_hydrated_count += 1
 
 	# 7. Hydrate Dry Fluid Containers, Hydro-Mill Props & Atomic Furnishings (incl. Wooden Bucket Pickup)
@@ -492,7 +568,7 @@ func build_true_scale_world(
 				"fluid_containers": opt_fc,
 			}
 		)
-		_record_hydrated_placement(hres, source_counts, false)
+		_record_hydrated_placement(hres, source_counts, false, false, _resolve_zone_for_pos(pos))
 		props_count += 1
 
 	# 7a. Compose the tight, intimate 120m x 125m Hydro-Mill Vertical Slice (5 cohesive
@@ -514,6 +590,21 @@ func build_true_scale_world(
 		composer_occupied.append({"pos": cp["pos"], "radius": 1.45})
 	for ct: Dictionary in _hydromill_composer.get_placed_trees():
 		composer_occupied.append({"pos": ct["pos"], "radius": 1.85})
+
+	# 7a-2. Enrich walking corridors & adjacent district borders connecting
+	#       Hydro-Mill (Zone C) <-> Port Market (Zone B) <-> Harbor Quay (Zone A) <-> Outer Wilds (Zone W)
+	#       with real catalog trees, roadside stone lanterns, harbor mooring bollards/cranes & arches!
+	_border_corridor_stats = _build_border_corridor_dressing(
+		effective_hydrator,
+		plan,
+		_connectors_cache,
+		_terraces_cache,
+		composer_exclusions,
+		composer_occupied,
+		terrain_stats
+	)
+	for bp: Dictionary in _border_placed_props:
+		composer_occupied.append({"pos": bp["pos"], "radius": maxf(float(bp.get("footprint_radius", 1.35)), 1.2)})
 
 	# 7b. Deterministically dress ALL 6 Capital districts + roads + plazas + stairs + quays
 	# with 900+ real catalog street props via SeedCityDresser (MultiMesh + interactive Node3D).
@@ -557,9 +648,15 @@ func build_true_scale_world(
 		if runtime_node.has_method("get_revision"):
 			runtime_rev = int(runtime_node.call("get_revision"))
 
-	# 10. Initial HLOD pass centered on player_spawn
+	# 10. Attach hysteresis-buffered 7-zone SeedDistrictStreamerV2 & run initial pass at player_spawn
+	_district_streamer = SeedDistrictStreamerV2.new()
+	_district_streamer.name = "SeedDistrictStreamerV2"
+	_owns_district_streamer = true
+	add_child(_district_streamer)
+	_district_streamer.attach_to_world(self, self, effective_hydrator, _active_quality_tier)
 	update_streaming(player_spawn, quality_tier, 0.0)
 
+	var border_prop_total: int = int(_border_corridor_stats.get("total_placed", 0))
 	var stats: Dictionary = {
 		"tier_count": (plan.get("tiers", []) as Array).size(),
 		"district_count": _districts_map.size(),
@@ -571,15 +668,20 @@ func build_true_scale_world(
 		"v1_building_count": v1_hydrated_count,
 		"hero_prop_count": props_count,
 		"dressed_prop_count": int(dressing_stats.get("total_props", 0)),
+		"border_corridor_prop_count": border_prop_total,
 		"slice_curated_prop_count": int(slice_stats.get("curated_prop_count", 0)),
 		"hydromill_slice_total_props": int(dressing_stats.get("hydromill_slice_props", 0)) + int(slice_stats.get("curated_prop_count", 0)),
-		"prop_count": props_count + int(dressing_stats.get("total_props", 0)) + int(slice_stats.get("curated_prop_count", 0)),
+		"prop_count": props_count + int(dressing_stats.get("total_props", 0)) + int(slice_stats.get("curated_prop_count", 0)) + border_prop_total,
 		"curb_segment_count": int(terrain_stats.get("curb_segment_count", 0)),
 		"drain_grate_count": int(terrain_stats.get("drain_grate_count", 0)),
 		"stair_landing_count": int(terrain_stats.get("stair_landing_count", 0)),
+		"retaining_stair_count": int(terrain_stats.get("retaining_stair_count", 0)),
+		"border_buttress_count": int(terrain_stats.get("border_buttress_count", 0)),
 		"cobble_shader_active": bool(terrain_stats.get("cobble_shader_active", false)),
 		"city_dressing": dressing_stats.duplicate(true),
 		"hydromill_slice": slice_stats.duplicate(true),
+		"border_corridors": _border_corridor_stats.duplicate(true),
+		"district_streaming": get_streaming_metrics(),
 		"fluid_basin_count": _fluid_basins.size(),
 		"fluid_source_count": _fluid_sources.size(),
 		"waterwheel_anchor_count": _waterwheel_anchors.size(),
@@ -612,6 +714,8 @@ func build_true_scale_world(
 		"capital_mask_rects": get_capital_mask_rects(),
 		"city_dressing": dressing_stats.duplicate(true),
 		"hydromill_slice": slice_stats.duplicate(true),
+		"border_corridors": _border_corridor_stats.duplicate(true),
+		"district_streaming": get_streaming_metrics(),
 		"stats": stats,
 	}
 	return _last_layout
@@ -636,12 +740,15 @@ func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -
 			)
 			lm["active_ring"] = int(ring_state.get("active_ring", 0))
 
+	if _district_streamer != null and is_instance_valid(_district_streamer):
+		_district_streamer.update_streaming(camera_pos, _active_quality_tier, delta)
+
 	var dt: float = clampf(delta, 0.0, 0.1)
 	if dt <= 0.0:
 		return
 	_stream_clock += dt
 
-	# Animate ONLY decorative/unpowered kinetic parts (e.g. wind vanes, signs, lanterns, armillary).
+	# Animate ONLY decorative/unpowered kinetic parts inside ACTIVE districts.
 	# Physical mechanisms (hydro waterwheels, sluice gates, mill gears) NEVER fake-spin from time.
 	for kp_raw: Variant in _kinetic_parts:
 		if not (kp_raw is Dictionary):
@@ -649,6 +756,10 @@ func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -
 		var kp: Dictionary = kp_raw as Dictionary
 		if bool(kp.get("is_physical", false)):
 			continue
+		if _district_streamer != null and is_instance_valid(_district_streamer):
+			var kp_zone: String = str(kp.get("zone_id", ""))
+			if not kp_zone.is_empty() and not _district_streamer.is_zone_active(kp_zone):
+				continue
 		var kp_node_var: Variant = kp.get("node", null)
 		if kp_node_var == null or not is_instance_valid(kp_node_var) or not (kp_node_var is Node3D):
 			continue
@@ -682,23 +793,32 @@ func _apply_quality_tier(quality_tier: String) -> void:
 	_hlod.monumental_lod2_max_distance = float(QUALITY_MONUMENTAL_HORIZON_M.get(norm, 1650.0))
 	if _city_dresser != null and is_instance_valid(_city_dresser):
 		_city_dresser.apply_quality_tier(norm)
+	if _district_streamer != null and is_instance_valid(_district_streamer):
+		_district_streamer.set_quality_tier(norm)
 
 
 func _record_hydrated_placement(
 	hres: Dictionary,
 	source_counts: Dictionary,
 	register_hlod: bool,
-	is_monumental: bool = false
+	is_monumental: bool = false,
+	zone_id: String = ""
 ) -> void:
 	var src: String = str(hres.get("hydrated_from", "fallback"))
 	source_counts[src] = int(source_counts.get(src, 0)) + 1
 
 	var node_var: Variant = hres.get("node", null)
-	if register_hlod and _hlod != null and node_var is Node3D:
+	var resolved_zone: String = zone_id
+	if node_var is Node3D:
 		var bnode: Node3D = node_var as Node3D
-		if is_monumental:
-			bnode.set_meta("hlod_monumental", true)
-		_hlod.register_building(bnode, is_monumental)
+		if resolved_zone.is_empty():
+			resolved_zone = _resolve_zone_for_pos(bnode.position)
+		if not resolved_zone.is_empty():
+			bnode.set_meta("district_zone", resolved_zone)
+		if register_hlod and _hlod != null:
+			if is_monumental:
+				bnode.set_meta("hlod_monumental", true)
+			_hlod.register_building(bnode, is_monumental)
 
 	var fcs: Variant = hres.get("fluid_containers", [])
 	if fcs is Array:
@@ -723,6 +843,8 @@ func _record_hydrated_placement(
 	var kps: Variant = hres.get("kinetic_parts", [])
 	if kps is Array:
 		for kp: Variant in (kps as Array):
+			if kp is Dictionary and not resolved_zone.is_empty():
+				(kp as Dictionary)["zone_id"] = resolved_zone
 			_kinetic_parts.append(kp)
 
 
@@ -744,6 +866,8 @@ func _build_terraced_terrain(
 	var curb_segment_count: int = 0
 	var drain_grate_count: int = 0
 	var stair_landing_count: int = 0
+	var retaining_stair_count: int = 0
+	var border_buttress_count: int = 0
 
 	for t_raw: Variant in terraces:
 		if not (t_raw is Dictionary):
@@ -869,7 +993,29 @@ func _build_terraced_terrain(
 						Vector2(9.0, 0.50)
 					)
 				stair_landing_count += 1
+
+			# Crisp masonry retaining stairs, battered embankment piers & lantern corbel plinths
+			var corr_arch: Dictionary = _append_corridor_retaining_stairs_and_piers(
+				st,
+				c,
+				p_from,
+				p_to,
+				width_m,
+				flat_fwd,
+				flat_right,
+				land_basis,
+				r_col
+			)
+			retaining_stair_count += int(corr_arch.get("retaining_stairs", 0))
+			border_buttress_count += int(corr_arch.get("buttresses", 0))
 		connector_count += 1
+
+	# Enrich adjacent Port Market (Zone B), Harbor Quay (Zone A), Hydro-Mill (Zone C)
+	# and Outer Wilds (Zone W) terrace borders with masonry retaining buttresses, cornice
+	# courses and harbor quay mooring steps so zero bare grey slab seams remain!
+	var border_arch: Dictionary = _append_adjacent_border_retaining_masonry(st, terraces)
+	retaining_stair_count += int(border_arch.get("retaining_stairs", 0))
+	border_buttress_count += int(border_arch.get("buttresses", 0))
 
 	st.generate_normals()
 	var terrain_mesh: ArrayMesh = st.commit()
@@ -906,6 +1052,8 @@ func _build_terraced_terrain(
 		"curb_segment_count": curb_segment_count,
 		"drain_grate_count": drain_grate_count,
 		"stair_landing_count": stair_landing_count,
+		"retaining_stair_count": retaining_stair_count,
+		"border_buttress_count": border_buttress_count,
 		"cobble_shader_active": cobble_shader_active,
 	}
 
@@ -1308,3 +1456,1209 @@ func _vec3_from_array(raw: Variant) -> Vector3:
 		var d: Dictionary = raw as Dictionary
 		return Vector3(float(d.get("x", 0.0)), float(d.get("y", 0.0)), float(d.get("z", 0.0)))
 	return Vector3.ZERO
+
+
+# ============================================================================
+# V03-W / V04 Multi-District Border Masonry & Walking Corridor Dressing
+# ============================================================================
+
+func _resolve_zone_for_pos(pos: Vector3) -> String:
+	for t_raw: Variant in _terraces_cache:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		var tid: String = str(t.get("id", ""))
+		if tid == "seabed_harbor_basin":
+			continue
+		if (
+			pos.x >= float(t["x_min"]) - 2.0
+			and pos.x <= float(t["x_max"]) + 2.0
+			and pos.z >= float(t["z_min"]) - 2.0
+			and pos.z <= float(t["z_max"]) + 2.0
+			and absf(pos.y - float(t["top_y"])) <= 18.0
+		):
+			var tz: String = str(t.get("zone_id", ""))
+			if not tz.is_empty():
+				return tz
+
+	var best_zone: String = "Zone C"
+	var best_dist: float = INF
+	for zid_raw: Variant in _districts_map.keys():
+		var zid: String = str(zid_raw)
+		var d: Dictionary = _districts_map[zid_raw] as Dictionary
+		var bg_raw: Variant = d.get("bounds_godot", null)
+		if not (bg_raw is Dictionary):
+			continue
+		var bg: Dictionary = bg_raw as Dictionary
+		var dx: float = 0.0
+		if pos.x < float(bg["x_min"]):
+			dx = float(bg["x_min"]) - pos.x
+		elif pos.x > float(bg["x_max"]):
+			dx = pos.x - float(bg["x_max"])
+		var dz: float = 0.0
+		if pos.z < float(bg["z_min"]):
+			dz = float(bg["z_min"]) - pos.z
+		elif pos.z > float(bg["z_max"]):
+			dz = pos.z - float(bg["z_max"])
+		var dist: float = sqrt(dx * dx + dz * dz)
+		if dist < best_dist:
+			best_dist = dist
+			best_zone = zid
+	return best_zone
+
+
+func _append_corridor_retaining_stairs_and_piers(
+	st: SurfaceTool,
+	c: Dictionary,
+	p_from: Vector3,
+	p_to: Vector3,
+	width_m: float,
+	flat_fwd: Vector3,
+	flat_right: Vector3,
+	land_basis: Basis,
+	base_col: Color
+) -> Dictionary:
+	var cid: String = str(c.get("id", ""))
+	var is_priority_corridor: bool = cid in [
+		"ramp_market_to_hydromill",
+		"ramp_harbor_bridge_l05",
+		"ramp_east_quay_to_market",
+		"ramp_hydromill_to_wilds_gate",
+		"ramp_forge_to_wilds",
+		"ramp_seagate_to_wharf",
+		"ramp_hydromill_to_guild",
+		"ramp_spine_t1_to_t2",
+	]
+	if not is_priority_corridor:
+		return {"retaining_stairs": 0, "buttresses": 0}
+
+	var retaining_stairs: int = 0
+	var buttresses: int = 0
+	var span_horiz: float = Vector2(p_to.x - p_from.x, p_to.z - p_from.z).length()
+	var vert_rise: float = absf(p_to.y - p_from.y)
+	var stone_dark: Color = base_col.darkened(0.20)
+	var stone_cap: Color = base_col.lightened(0.08)
+	var tread_col: Color = base_col.lightened(0.04)
+
+	# 1. Battered masonry retaining piers + corbel lantern pedestals descending to foundation datum
+	var foundation_y: float = -6.0
+	if cid == "ramp_market_to_hydromill":
+		foundation_y = 8.0
+	elif cid == "ramp_hydromill_to_wilds_gate" or cid == "ramp_forge_to_wilds":
+		foundation_y = 14.0
+	elif cid == "ramp_hydromill_to_guild" or cid == "ramp_spine_t1_to_t2":
+		foundation_y = 10.0
+
+	var pier_count: int = clampi(int(round(span_horiz / 24.0)), 3, 9)
+	for pi: int in range(pier_count):
+		var t: float = float(pi + 1) / float(pier_count + 1)
+		var deck_pt: Vector3 = p_from.lerp(p_to, t)
+		var pier_h: float = maxf((deck_pt.y - 0.1) - foundation_y, 2.2)
+		var pier_mid_y: float = foundation_y + pier_h * 0.5
+
+		for side_sgn: float in [-1.0, 1.0]:
+			var flank_off: Vector3 = flat_right * (side_sgn * (width_m * 0.5 + 0.55))
+			# Main vertical masonry retaining pier buttress
+			var pier_ctr: Vector3 = Vector3(deck_pt.x + flank_off.x, pier_mid_y, deck_pt.z + flank_off.z)
+			_append_oriented_box(
+				st,
+				Transform3D(land_basis, pier_ctr),
+				Vector3(1.85, pier_h, 2.40),
+				stone_dark,
+				Vector2(9.0, 0.50)
+			)
+			# Stepped wider masonry plinth footing at lower buttress base
+			var foot_h: float = minf(pier_h * 0.35, 3.6)
+			var foot_ctr: Vector3 = Vector3(deck_pt.x + flank_off.x, foundation_y + foot_h * 0.5, deck_pt.z + flank_off.z)
+			_append_oriented_box(
+				st,
+				Transform3D(land_basis, foot_ctr),
+				Vector3(2.45, foot_h, 3.10),
+				stone_dark.darkened(0.08),
+				Vector2(9.0, 0.50)
+			)
+			# Corbelled stone cap & roadside lantern pedestal flush at deck elevation
+			var cap_off: Vector3 = flat_right * (side_sgn * (width_m * 0.5 + 0.92))
+			var cap_ctr: Vector3 = Vector3(deck_pt.x + cap_off.x, deck_pt.y + 0.14, deck_pt.z + cap_off.z)
+			_append_oriented_box(
+				st,
+				Transform3D(land_basis, cap_ctr),
+				Vector3(1.45, 0.58, 1.65),
+				stone_cap,
+				Vector2(9.0, 0.50)
+			)
+			buttresses += 1
+
+	# 2. Crisp stepped masonry retaining stair flights along pedestrian flanks of sloped corridors
+	if vert_rise >= 1.5 or cid == "ramp_hydromill_to_wilds_gate":
+		var step_count: int = clampi(int(round(span_horiz / 3.6)), 6, 36)
+		var step_len: float = maxf(span_horiz / float(step_count), 1.6)
+		for si: int in range(step_count):
+			var ts: float = (float(si) + 0.5) / float(step_count)
+			var sp: Vector3 = p_from.lerp(p_to, ts)
+			var is_landing: bool = (si % 6 == 3)
+			var tread_h: float = 0.34 if is_landing else 0.24
+			var tread_w: float = 1.65 if is_landing else 1.25
+			for side_sgn: float in [-1.0, 1.0]:
+				var st_off: Vector3 = flat_right * (side_sgn * (width_m * 0.5 - 0.85))
+				var st_ctr: Vector3 = Vector3(sp.x + st_off.x, sp.y + 0.04, sp.z + st_off.z)
+				_append_oriented_box(
+					st,
+					Transform3D(land_basis, st_ctr),
+					Vector3(tread_w, tread_h, step_len * 0.96),
+					stone_cap if is_landing else tread_col,
+					Vector2(9.0, 0.75)
+				)
+			retaining_stairs += 1
+
+		# Stepped masonry wing retaining walls at both ends framing the stair thresholds
+		for end_i: int in range(2):
+			var end_pt: Vector3 = p_from if end_i == 0 else p_to
+			var out_sgn: float = -1.0 if end_i == 0 else 1.0
+			for side_sgn: float in [-1.0, 1.0]:
+				var wing_ctr: Vector3 = end_pt + flat_fwd * (out_sgn * 2.2) + flat_right * (side_sgn * (width_m * 0.5 + 1.45)) + Vector3(0.0, 0.58, 0.0)
+				_append_oriented_box(
+					st,
+					Transform3D(land_basis, wing_ctr),
+					Vector3(1.40, 1.16, 3.40),
+					stone_dark,
+					Vector2(9.0, 0.50)
+				)
+				var wing_cap: Vector3 = wing_ctr + Vector3(0.0, 0.64, 0.0)
+				_append_oriented_box(
+					st,
+					Transform3D(land_basis, wing_cap),
+					Vector3(1.62, 0.16, 3.62),
+					stone_cap,
+					Vector2(9.0, 0.50)
+				)
+				buttresses += 1
+
+	return {
+		"retaining_stairs": retaining_stairs,
+		"buttresses": buttresses,
+	}
+
+
+func _append_adjacent_border_retaining_masonry(st: SurfaceTool, _terraces: Array) -> Dictionary:
+	var retaining_stairs: int = 0
+	var buttresses: int = 0
+	var warm_stone := Color(0.50, 0.47, 0.42, 1.0)
+	var quay_stone := Color(0.41, 0.43, 0.46, 1.0)
+	var moss_stone := Color(0.40, 0.43, 0.36, 1.0)
+	var cap_stone := Color(0.58, 0.55, 0.49, 1.0)
+
+	# 1. Port Market (Zone B) South Waterfront Retaining Wall Buttresses & Cornice Belt (`z = -296`, `y = 0..12m`)
+	#    Eliminates bare grey vertical slab wall overlooking Harbor Bay (Zone A)!
+	var mx: float = -208.0
+	while mx <= 448.0:
+		var near_bridge_l05: bool = absf(mx - (-148.0)) < 16.0
+		var near_east_stair: bool = absf(mx - 216.0) < 14.0
+		if not near_bridge_l05 and not near_east_stair:
+			# Battered pilaster buttress rising from seabed/quay to y=12m cornice
+			_append_terrace_box(st, Vector3(mx, 5.2, -295.4), Vector3(2.8, 13.6, 2.2), warm_stone.darkened(0.14), Vector2(9.0, 0.50))
+			_append_terrace_box(st, Vector3(mx, 1.8, -294.7), Vector3(3.4, 6.2, 1.6), warm_stone.darkened(0.22), Vector2(9.0, 0.50))
+			_append_terrace_box(st, Vector3(mx, 12.15, -295.8), Vector3(3.3, 0.42, 2.6), cap_stone, Vector2(9.0, 0.50))
+			buttresses += 1
+		mx += 24.0
+	# Horizontal cornice belt course tying Zone B waterfront seawall together
+	_append_terrace_box(st, Vector3(-190.0, 11.4, -295.5), Vector3(52.0, 0.65, 1.2), cap_stone, Vector2(9.0, 0.50))
+	_append_terrace_box(st, Vector3(34.0, 11.4, -295.5), Vector3(324.0, 0.65, 1.2), cap_stone, Vector2(9.0, 0.50))
+	_append_terrace_box(st, Vector3(340.0, 11.4, -295.5), Vector3(220.0, 0.65, 1.2), cap_stone, Vector2(9.0, 0.50))
+	buttresses += 3
+
+	# 2. Port Market (Zone B, y=12) <-> Hydro-Mill (Zone C, y=34) East Cliff Retaining Buttresses (`x = -210`, `z = -592..-456`)
+	var cz: float = -588.0
+	while cz <= -458.0:
+		# Two-tier stepped masonry cliff buttress breaking up the 22m drop seam
+		_append_terrace_box(st, Vector3(-209.2, 22.8, cz), Vector3(2.8, 22.4, 3.2), warm_stone.darkened(0.12), Vector2(9.0, 0.50))
+		_append_terrace_box(st, Vector3(-208.0, 17.5, cz), Vector3(3.4, 11.2, 4.0), warm_stone.darkened(0.20), Vector2(9.0, 0.50))
+		_append_terrace_box(st, Vector3(-209.5, 34.16, cz), Vector3(3.2, 0.36, 3.6), cap_stone, Vector2(9.0, 0.50))
+		buttresses += 1
+		cz += 22.0
+
+	# 3. Harbor Quay (Zone A) Waterfront Bullnose Coping & Stepped Tidal Mooring Stairs
+	#    West Wharf inner basin edge (`x = -140`, `z = -256..-76`, `y = 2m`) & East Quay edge (`x = 140`)
+	for side_x: float in [-140.0, 140.0]:
+		var inward: float = -1.0 if side_x < 0.0 else 1.0
+		var qz: float = -252.0
+		while qz <= -76.0:
+			# Cut-stone quay bullnose coping & mooring bollard plinth block
+			_append_terrace_box(st, Vector3(side_x + inward * 0.9, 2.08, qz), Vector3(2.1, 0.24, 16.0), quay_stone.lightened(0.08), Vector2(1.0, 0.50))
+			_append_terrace_box(st, Vector3(side_x - inward * 0.4, -1.2, qz), Vector3(1.4, 6.4, 2.6), quay_stone.darkened(0.18), Vector2(9.0, 0.50))
+			buttresses += 1
+			qz += 22.0
+		# Stepped tidal waterman landing stairs descending from quay deck (y=2.0m) down toward water (y=0.35m)
+		for stair_z: float in [-196.0, -124.0]:
+			for step_i: int in range(5):
+				var sy: float = 1.82 - float(step_i) * 0.32
+				var sx: float = side_x - inward * (0.45 + float(step_i) * 0.42)
+				_append_terrace_box(st, Vector3(sx, sy, stair_z), Vector3(0.55, 0.32, 6.4), quay_stone.lightened(0.05), Vector2(9.0, 0.75))
+				retaining_stairs += 1
+
+	# 4. Outer Wilds (Zone W) Eastern Border Stepped Fieldstone Retaining Seam (`x = -680`, `z = -748..-472`, `y = 34m`)
+	var wz: float = -744.0
+	while wz <= -476.0:
+		if absf(wz - (-600.0)) > 16.0:
+			_append_terrace_box(st, Vector3(-679.2, 26.5, wz), Vector3(2.6, 15.2, 4.2), moss_stone.darkened(0.14), Vector2(8.0, 0.50))
+			_append_terrace_box(st, Vector3(-680.4, 34.14, wz), Vector3(3.0, 0.30, 5.2), moss_stone.lightened(0.06), Vector2(7.0, 0.50))
+			buttresses += 1
+		wz += 28.0
+
+	return {
+		"retaining_stairs": retaining_stairs,
+		"buttresses": buttresses,
+	}
+
+
+func _catalog_glb_exists(entry_id: String) -> bool:
+	var res_p: String = "res://assets/catalog/%s.glb" % entry_id
+	return FileAccess.file_exists(res_p) or FileAccess.file_exists(ProjectSettings.globalize_path(res_p))
+
+
+func _build_border_corridor_dressing(
+	hydrator: SeedAssetHydrator,
+	plan: Dictionary,
+	connectors: Array,
+	terraces: Array,
+	extra_building_exclusions: Array[Dictionary],
+	extra_occupied_points: Array[Dictionary],
+	terrain_stats: Dictionary
+) -> Dictionary:
+	_border_placed_props.clear()
+
+	# Build strict exclusion table (all landmarks, kits, V1 buildings, framing cottages, NPCs, spawns, hydro focal)
+	var bld_exclusions: Array[Dictionary] = _collect_border_building_exclusions(plan, extra_building_exclusions)
+	var soft_exclusions: Array[Dictionary] = _collect_border_soft_exclusions(plan, extra_occupied_points)
+	var connector_lanes: Array[Dictionary] = _collect_border_connector_lanes(connectors)
+
+	var placed_pts: Array[Dictionary] = []
+	var queued_static: Array[Dictionary] = []
+	var queued_interactive: Array[Dictionary] = []
+
+	var tree_oak: String = "c1_flora_summer_canopy_white_oak"
+	var tree_pine: String = "c10_alp_cliff_welcome_pine"
+	var tree_cherry: String = "c5_flr_spring_blossom_cherry_tree"
+	var shrub_rose: String = "c1_flora_dawn_briar_rose_bush"
+	var shrub_hydr: String = "c10_bir_hydrangea_bloom_shrub"
+	var stone_lantern: String = "c10_rdw_night_guide_stone_lantern"
+	var harbor_lamp: String = "c10_urb_brass_windproof_lamp"
+	var bronze_bollard: String = "c9_exh_quay_bronze_bollard"
+	var wood_mooring: String = "c6_home_mooring_wood_post"
+	var rope_coil: String = "pi_item_rope_coil"
+	var anchor_stele: String = "c6_homeland_harbor_bronze_anchor_stele"
+	var harbor_crane: String = "c9_exh_dockside_jib_hoist"
+	var fourway_sign: String = "c10_rdw_fourway_wood_signpost"
+	var market_sign: String = "c9_exh_wrought_shop_signpost"
+	var lantern_arch: String = "c9_exh_twin_pillar_lantern_arch"
+	var seaview_bench: String = "c9_exh_wrought_seaview_bench"
+
+	var required_trees: Array[String] = [tree_oak, tree_pine, tree_cherry]
+
+	# ------------------------------------------------------------------
+	# 1. Elevated Roadside Stone Lanterns on Masonry Pier Corbels along ALL key corridors!
+	#    (Seated directly on the widened pier corbel pedestals emitted into CapitalTerraceMesh.)
+	# ------------------------------------------------------------------
+	var corridor_lantern_specs: Dictionary = {
+		"ramp_market_to_hydromill": {"corridor": "hydromill_to_market", "eid": stone_lantern, "pier_count": 6},
+		"ramp_harbor_bridge_l05": {"corridor": "market_to_harbor", "eid": stone_lantern, "pier_count": 4},
+		"ramp_east_quay_to_market": {"corridor": "market_to_harbor", "eid": stone_lantern, "pier_count": 4},
+		"ramp_hydromill_to_wilds_gate": {"corridor": "hydromill_to_wilds", "eid": stone_lantern, "pier_count": 8},
+		"ramp_forge_to_wilds": {"corridor": "hydromill_to_wilds", "eid": stone_lantern, "pier_count": 3},
+		"ramp_seagate_to_wharf": {"corridor": "harbor_quay_border", "eid": harbor_lamp, "pier_count": 5},
+		"ramp_hydromill_to_guild": {"corridor": "market_and_guild_border", "eid": stone_lantern, "pier_count": 4},
+	}
+
+	for c_raw: Variant in connectors:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var cid: String = str(c.get("id", ""))
+		if not corridor_lantern_specs.has(cid):
+			continue
+		var spec: Dictionary = corridor_lantern_specs[cid] as Dictionary
+		var p_from: Vector3 = _vec3_from_array(c.get("from", [0.0, 0.0, 0.0]))
+		var p_to: Vector3 = _vec3_from_array(c.get("to", [0.0, 0.0, 0.0]))
+		var width_m: float = maxf(float(c.get("width_m", 10.0)), 4.0)
+		var dvec: Vector3 = p_to - p_from
+		var flat_fwd: Vector3 = Vector3(dvec.x, 0.0, dvec.z)
+		if flat_fwd.length_squared() < 1.0:
+			continue
+		flat_fwd = flat_fwd.normalized()
+		var flat_right: Vector3 = flat_fwd.cross(Vector3.UP).normalized()
+		var base_yaw: float = atan2(flat_fwd.x, flat_fwd.z)
+		var span_horiz: float = Vector2(dvec.x, dvec.z).length()
+		var pcount: int = clampi(int(round(span_horiz / 24.0)), 3, 9)
+		var lantern_eid: String = str(spec["eid"])
+		var cor_key: String = str(spec["corridor"])
+
+		for pi: int in range(pcount):
+			var t: float = float(pi + 1) / float(pcount + 1)
+			var deck_pt: Vector3 = p_from.lerp(p_to, t)
+			var sides: Array[float] = [-1.0, 1.0]
+			if not (pcount <= 5 or pi % 2 == 0):
+				if pi % 4 == 1:
+					sides = [1.0]
+				else:
+					sides = [-1.0]
+			for side_sgn: float in sides:
+				var lpos: Vector3 = deck_pt + flat_right * (side_sgn * (width_m * 0.5 + 0.92)) + Vector3(0.0, 0.42, 0.0)
+				var zid: String = _resolve_zone_for_pos(lpos)
+				_try_queue_border_prop(
+					queued_static,
+					queued_interactive,
+					placed_pts,
+					{
+						"entry_id": lantern_eid,
+						"zone_id": zid,
+						"corridor": cor_key,
+						"role": "corridor_lantern",
+						"mode": "multimesh",
+						"pos": lpos,
+						"rot_y": base_yaw + (PI * 0.5 if side_sgn < 0.0 else -PI * 0.5),
+						"scale": 1.0,
+						"radius": 0.65,
+						"on_corbel": true,
+					},
+					terraces,
+					bld_exclusions,
+					soft_exclusions,
+					connector_lanes
+				)
+
+	# ------------------------------------------------------------------
+	# 2. Hydro-Mill (Zone C) <-> Port Market (Zone B) Border Grove & Thresholds
+	# ------------------------------------------------------------------
+	var market_west_border_trees: Array[Dictionary] = [
+		{"pos": Vector3(-208.0, 12.0, -342.0), "eid": tree_cherry, "scale": 1.04, "yaw": 0.4},
+		{"pos": Vector3(-206.0, 12.0, -366.0), "eid": tree_oak, "scale": 1.08, "yaw": 1.2},
+		{"pos": Vector3(-204.0, 12.0, -396.0), "eid": tree_pine, "scale": 1.02, "yaw": 2.1},
+		{"pos": Vector3(-206.0, 12.0, -424.0), "eid": tree_cherry, "scale": 0.98, "yaw": 0.8},
+		{"pos": Vector3(-205.0, 12.0, -454.0), "eid": tree_oak, "scale": 1.06, "yaw": 2.6},
+		{"pos": Vector3(-204.0, 12.0, -482.0), "eid": tree_pine, "scale": 1.05, "yaw": 1.7},
+		{"pos": Vector3(-164.0, 12.0, -350.0), "eid": tree_cherry, "scale": 0.96, "yaw": 0.3},
+		{"pos": Vector3(-156.0, 12.0, -386.0), "eid": tree_oak, "scale": 1.02, "yaw": 1.9},
+		# Hydro-Mill East Terrace overlooking Port Market (`x = -224..-216, y = 34`, outside slice sightlines!)
+		{"pos": Vector3(-224.0, 34.0, -462.0), "eid": tree_pine, "scale": 1.06, "yaw": 0.6},
+		{"pos": Vector3(-222.0, 34.0, -486.0), "eid": tree_oak, "scale": 1.04, "yaw": 2.3},
+		{"pos": Vector3(-224.0, 34.0, -512.0), "eid": tree_cherry, "scale": 0.98, "yaw": 1.1},
+		{"pos": Vector3(-244.0, 34.0, -464.0), "eid": tree_oak, "scale": 1.00, "yaw": 2.8},
+	]
+	for item: Dictionary in market_west_border_trees:
+		var pos: Vector3 = item["pos"] as Vector3
+		var zid: String = "Zone C" if pos.y > 24.0 else "Zone B"
+		var ok_t: bool = _try_queue_border_prop(
+			queued_static, queued_interactive, placed_pts,
+			{
+				"entry_id": str(item["eid"]),
+				"zone_id": zid,
+				"corridor": "hydromill_to_market",
+				"role": "border_tree",
+				"mode": "multimesh",
+				"pos": pos,
+				"rot_y": float(item["yaw"]),
+				"scale": float(item["scale"]),
+				"radius": 1.65,
+			},
+			terraces, bld_exclusions, soft_exclusions, connector_lanes
+		)
+		if ok_t:
+			var sh_eid: String = shrub_rose if int(absf(pos.z)) % 2 == 0 else shrub_hydr
+			_try_queue_border_prop(
+				queued_static, queued_interactive, placed_pts,
+				{
+					"entry_id": sh_eid,
+					"zone_id": zid,
+					"corridor": "hydromill_to_market",
+					"role": "border_shrub",
+					"mode": "multimesh",
+					"pos": pos + Vector3(2.4, 0.0, 1.4),
+					"rot_y": float(item["yaw"]) + 0.7,
+					"scale": 1.0,
+					"radius": 0.85,
+				},
+				terraces, bld_exclusions, soft_exclusions, connector_lanes
+			)
+
+	# Threshold signposts, lantern arch & roadside stone lanterns at Gorge Road endpoints
+	var gorge_threshold_props: Array[Dictionary] = [
+		{"eid": market_sign, "zone": "Zone B", "mode": "interactive", "kind": "signpost", "label": "港埠市集西门路牌", "hint": "按 E 查看通往水磨坊与海港方向", "pos": Vector3(-168.0, 12.0, -366.0), "yaw": -0.78, "rad": 1.15},
+		{"eid": stone_lantern, "zone": "Zone B", "mode": "multimesh", "pos": Vector3(-188.0, 12.0, -356.0), "yaw": 0.0, "rad": 0.75},
+		{"eid": stone_lantern, "zone": "Zone B", "mode": "multimesh", "pos": Vector3(-164.0, 12.0, -376.0), "yaw": 0.0, "rad": 0.75},
+		{"eid": fourway_sign, "zone": "Zone C", "mode": "interactive", "kind": "signpost", "label": "峡谷坡道指引木牌", "hint": "按 E 辨明下城集市与水磨坊方向", "pos": Vector3(-252.0, 34.0, -456.0), "yaw": 2.35, "rad": 1.15},
+		{"eid": stone_lantern, "zone": "Zone C", "mode": "multimesh", "pos": Vector3(-256.0, 34.0, -464.0), "yaw": 0.0, "rad": 0.75},
+		{"eid": stone_lantern, "zone": "Zone C", "mode": "multimesh", "pos": Vector3(-242.0, 34.0, -456.0), "yaw": 0.0, "rad": 0.75},
+	]
+	for gp: Dictionary in gorge_threshold_props:
+		_try_queue_border_prop(
+			queued_static, queued_interactive, placed_pts,
+			{
+				"entry_id": str(gp["eid"]),
+				"zone_id": str(gp["zone"]),
+				"corridor": "hydromill_to_market",
+				"role": "corridor_threshold",
+				"mode": str(gp["mode"]),
+				"interact_kind": str(gp.get("kind", "signpost")),
+				"interact_label": str(gp.get("label", str(gp["eid"]))),
+				"interact_hint": str(gp.get("hint", "按 E 交互")),
+				"pos": gp["pos"] as Vector3,
+				"rot_y": float(gp["yaw"]),
+				"scale": 1.0,
+				"radius": float(gp["rad"]),
+			},
+			terraces, bld_exclusions, soft_exclusions, connector_lanes
+		)
+
+	# ------------------------------------------------------------------
+	# 3. Port Market (Zone B) South Waterfront Promenade overlooking Harbor Quay (Zone A)
+	#    Lush cherry, white oak & cliff pine avenue + stone lanterns + seaview benches + gateway arches
+	# ------------------------------------------------------------------
+	var market_prom_x: float = -196.0
+	var prom_idx: int = 0
+	while market_prom_x <= 320.0:
+		var tree_id: String = required_trees[prom_idx % required_trees.size()]
+		var tree_pos := Vector3(market_prom_x, 12.0, -314.0 if (prom_idx % 2 == 0) else -305.0)
+		var placed_mt: bool = _try_queue_border_prop(
+			queued_static, queued_interactive, placed_pts,
+			{
+				"entry_id": tree_id,
+				"zone_id": "Zone B",
+				"corridor": "market_to_harbor",
+				"role": "border_tree",
+				"mode": "multimesh",
+				"pos": tree_pos,
+				"rot_y": float(prom_idx) * 0.85,
+				"scale": 0.96 + float(prom_idx % 3) * 0.06,
+				"radius": 1.65,
+			},
+			terraces, bld_exclusions, soft_exclusions, connector_lanes
+		)
+		if placed_mt:
+			_try_queue_border_prop(
+				queued_static, queued_interactive, placed_pts,
+				{
+					"entry_id": stone_lantern,
+					"zone_id": "Zone B",
+					"corridor": "market_to_harbor",
+					"role": "corridor_lantern",
+					"mode": "multimesh",
+					"pos": Vector3(market_prom_x + 4.8, 12.0, -301.5),
+					"rot_y": 0.0,
+					"scale": 1.0,
+					"radius": 0.75,
+				},
+				terraces, bld_exclusions, soft_exclusions, connector_lanes
+			)
+			if prom_idx % 2 == 0:
+				_try_queue_border_prop(
+					queued_static, queued_interactive, placed_pts,
+					{
+						"entry_id": seaview_bench,
+						"zone_id": "Zone B",
+						"corridor": "market_to_harbor",
+						"role": "border_bench",
+						"mode": "multimesh",
+						"pos": Vector3(market_prom_x + 9.2, 12.0, -301.5),
+						"rot_y": 0.0,
+						"scale": 1.0,
+						"radius": 1.10,
+					},
+					terraces, bld_exclusions, soft_exclusions, connector_lanes
+				)
+		market_prom_x += 28.0
+		prom_idx += 1
+
+	# Welcoming Port Market South Gate lantern arches & signposts flanking L05 Harbor Bridge & East Stair
+	var market_south_gate_props: Array[Dictionary] = [
+		{"eid": lantern_arch, "pos": Vector3(-130.0, 12.0, -326.0), "yaw": 0.0, "kind": "arch", "label": "港埠集市海门牌坊", "hint": "按 E 驻足远眺港湾", "rad": 2.0},
+		{"eid": market_sign, "pos": Vector3(-124.0, 12.0, -322.0), "yaw": 0.35, "kind": "signpost", "label": "港埠海门商区路牌", "hint": "按 E 查看市集与码头方向", "rad": 1.15},
+		{"eid": lantern_arch, "pos": Vector3(198.0, 12.0, -314.0), "yaw": 0.0, "kind": "arch", "label": "东码头集市迎客坊", "hint": "按 E 赏灯观港", "rad": 2.0},
+		{"eid": market_sign, "pos": Vector3(232.0, 12.0, -312.0), "yaw": -0.35, "kind": "signpost", "label": "东税关码头路牌", "hint": "按 E 查看税关拱廊方向", "rad": 1.15},
+	]
+	for ms: Dictionary in market_south_gate_props:
+		_try_queue_border_prop(
+			queued_static, queued_interactive, placed_pts,
+			{
+				"entry_id": str(ms["eid"]),
+				"zone_id": "Zone B",
+				"corridor": "market_to_harbor",
+				"role": "corridor_threshold",
+				"mode": "interactive",
+				"interact_kind": str(ms["kind"]),
+				"interact_label": str(ms["label"]),
+				"interact_hint": str(ms["hint"]),
+				"pos": ms["pos"] as Vector3,
+				"rot_y": float(ms["yaw"]),
+				"scale": 1.0,
+				"radius": float(ms["rad"]),
+			},
+			terraces, bld_exclusions, soft_exclusions, connector_lanes
+		)
+
+	# ------------------------------------------------------------------
+	# 4. Harbor Quay (Zone A) Mooring Bollards, Dockside Cranes, Lanterns & Coastal Trees
+	# ------------------------------------------------------------------
+	# West Wharf (`x=[-460,-140], z=[-265,-64], y=2`) & East Quay (`x=[140,460], z=[-265,-64], y=2`)
+	for quay_side: int in [-1, 1]:
+		var edge_x: float = -144.2 if quay_side < 0 else 144.2
+		var face_yaw: float = PI * 0.5 if quay_side < 0 else -PI * 0.5
+		var qz: float = -254.0
+		var b_idx: int = 0
+		while qz <= -78.0:
+			var bol_eid: String = bronze_bollard if (b_idx % 2 == 0) else wood_mooring
+			var placed_bol: bool = _try_queue_border_prop(
+				queued_static, queued_interactive, placed_pts,
+				{
+					"entry_id": bol_eid,
+					"zone_id": "Zone A",
+					"corridor": "harbor_quay_border",
+					"role": "harbor_bollard",
+					"mode": "multimesh",
+					"pos": Vector3(edge_x, 2.0, qz),
+					"rot_y": face_yaw,
+					"scale": 1.0,
+					"radius": 0.78,
+				},
+				terraces, bld_exclusions, soft_exclusions, connector_lanes
+			)
+			if placed_bol:
+				_try_queue_border_prop(
+					queued_static, queued_interactive, placed_pts,
+					{
+						"entry_id": rope_coil,
+						"zone_id": "Zone A",
+						"corridor": "harbor_quay_border",
+						"role": "harbor_rope",
+						"mode": "multimesh",
+						"pos": Vector3(edge_x + (-1.8 if quay_side < 0 else 1.8), 2.0, qz + 1.1),
+						"rot_y": float(b_idx) * 0.6,
+						"scale": 1.0,
+						"radius": 0.52,
+					},
+					terraces, bld_exclusions, soft_exclusions, connector_lanes
+				)
+				if b_idx % 2 == 0:
+					_try_queue_border_prop(
+						queued_static, queued_interactive, placed_pts,
+						{
+							"entry_id": stone_lantern if (b_idx % 4 == 0) else harbor_lamp,
+							"zone_id": "Zone A",
+							"corridor": "harbor_quay_border",
+							"role": "corridor_lantern",
+							"mode": "multimesh",
+							"pos": Vector3(edge_x + (-3.6 if quay_side < 0 else 3.6), 2.0, qz - 2.4),
+							"rot_y": face_yaw,
+							"scale": 1.0,
+							"radius": 0.75,
+						},
+						terraces, bld_exclusions, soft_exclusions, connector_lanes
+					)
+			qz += 16.0
+			b_idx += 1
+
+	# North Harbor Wharf rims (`z = -260.5`) mooring bollards + coastal pines/oaks flanking Harbor Bridge L05
+	for rim_x: float in [-390.0, -356.0, -322.0, -288.0, -254.0, -172.0, 174.0, 254.0, 290.0, 326.0, 362.0]:
+		_try_queue_border_prop(
+			queued_static, queued_interactive, placed_pts,
+			{
+				"entry_id": bronze_bollard,
+				"zone_id": "Zone A",
+				"corridor": "harbor_quay_border",
+				"role": "harbor_bollard",
+				"mode": "multimesh",
+				"pos": Vector3(rim_x, 2.0, -260.5),
+				"rot_y": PI,
+				"scale": 1.0,
+				"radius": 0.78,
+			},
+			terraces, bld_exclusions, soft_exclusions, connector_lanes
+		)
+
+	# Interactive Harbor Dockside Cranes (`c9_exh_dockside_jib_hoist`) & Bronze Anchor Steles
+	var harbor_crane_spots: Array[Dictionary] = [
+		{"pos": Vector3(-152.0, 2.0, -154.0), "yaw": PI * 0.5, "label": "西码头北段起货吊机"},
+		{"pos": Vector3(-152.0, 2.0, -220.0), "yaw": PI * 0.5, "label": "西码头海门起货吊机"},
+		{"pos": Vector3(-176.0, 2.0, -254.0), "yaw": PI, "label": "港桥西泊位重吊机"},
+		{"pos": Vector3(-318.0, 2.0, -104.0), "yaw": 0.0, "label": "船坞南岸起货吊机"},
+		{"pos": Vector3(152.0, 2.0, -148.0), "yaw": -PI * 0.5, "label": "东码头商船起货吊机"},
+		{"pos": Vector3(152.0, 2.0, -214.0), "yaw": -PI * 0.5, "label": "东码头北泊位吊机"},
+		{"pos": Vector3(260.0, 2.0, -252.0), "yaw": PI, "label": "东税关泊位起货吊机"},
+	]
+	for hc: Dictionary in harbor_crane_spots:
+		_try_queue_border_prop(
+			queued_static, queued_interactive, placed_pts,
+			{
+				"entry_id": harbor_crane,
+				"zone_id": "Zone A",
+				"corridor": "harbor_quay_border",
+				"role": "harbor_crane",
+				"mode": "interactive",
+				"interact_kind": "mechanism",
+				"interact_label": str(hc["label"]),
+				"interact_hint": "按 E 操控船坞起货绞盘",
+				"pos": hc["pos"] as Vector3,
+				"rot_y": float(hc["yaw"]),
+				"scale": 1.0,
+				"radius": 2.1,
+			},
+			terraces, bld_exclusions, soft_exclusions, connector_lanes
+		)
+
+	for st_pos: Vector3 in [Vector3(-164.0, 2.0, -184.0), Vector3(168.0, 2.0, -184.0), Vector3(-226.0, 2.0, -242.0)]:
+		_try_queue_border_prop(
+			queued_static, queued_interactive, placed_pts,
+			{
+				"entry_id": anchor_stele,
+				"zone_id": "Zone A",
+				"corridor": "harbor_quay_border",
+				"role": "harbor_stele",
+				"mode": "multimesh",
+				"pos": st_pos,
+				"rot_y": 0.0,
+				"scale": 1.0,
+				"radius": 1.15,
+			},
+			terraces, bld_exclusions, soft_exclusions, connector_lanes
+		)
+
+	# Coastal wind-sculpted cliff pines, oaks & harbor blossom trees framing Zone A promenade
+	var harbor_trees: Array[Dictionary] = [
+		{"pos": Vector3(-232.0, 2.0, -254.0), "eid": tree_pine, "scale": 1.04, "yaw": 0.5},
+		{"pos": Vector3(-164.0, 2.0, -246.0), "eid": tree_oak, "scale": 1.02, "yaw": 1.4},
+		{"pos": Vector3(-214.0, 2.0, -118.0), "eid": tree_cherry, "scale": 0.96, "yaw": 2.2},
+		{"pos": Vector3(-160.0, 2.0, -98.0), "eid": tree_pine, "scale": 1.06, "yaw": 0.9},
+		{"pos": Vector3(-344.0, 2.0, -186.0), "eid": tree_oak, "scale": 1.08, "yaw": 1.8},
+		{"pos": Vector3(186.0, 2.0, -248.0), "eid": tree_pine, "scale": 1.05, "yaw": 2.7},
+		{"pos": Vector3(244.0, 2.0, -246.0), "eid": tree_cherry, "scale": 0.98, "yaw": 0.3},
+		{"pos": Vector3(182.0, 2.0, -112.0), "eid": tree_oak, "scale": 1.04, "yaw": 1.1},
+	]
+	for ht: Dictionary in harbor_trees:
+		_try_queue_border_prop(
+			queued_static, queued_interactive, placed_pts,
+			{
+				"entry_id": str(ht["eid"]),
+				"zone_id": "Zone A",
+				"corridor": "market_to_harbor",
+				"role": "border_tree",
+				"mode": "multimesh",
+				"pos": ht["pos"] as Vector3,
+				"rot_y": float(ht["yaw"]),
+				"scale": float(ht["scale"]),
+				"radius": 1.65,
+			},
+			terraces, bld_exclusions, soft_exclusions, connector_lanes
+		)
+
+	# ------------------------------------------------------------------
+	# 5. Hydro-Mill (Zone C) <-> Outer Wilds (Zone W) West Gate Woodland Seam & Trailhead
+	# ------------------------------------------------------------------
+	# Hydro-Mill West Bank Exit (`x = -424..-392, y = 34`, outside slice x=[-380..-260]!)
+	var west_gate_trees: Array[Dictionary] = [
+		{"pos": Vector3(-416.0, 34.0, -518.0), "eid": tree_pine, "scale": 1.08, "yaw": 0.4},
+		{"pos": Vector3(-418.0, 34.0, -562.0), "eid": tree_oak, "scale": 1.05, "yaw": 1.6},
+		{"pos": Vector3(-396.0, 34.0, -522.0), "eid": tree_cherry, "scale": 0.98, "yaw": 2.4},
+		{"pos": Vector3(-398.0, 34.0, -566.0), "eid": tree_pine, "scale": 1.04, "yaw": 0.9},
+		{"pos": Vector3(-416.0, 34.0, -482.0), "eid": tree_oak, "scale": 1.06, "yaw": 2.9},
+		# Outer Wilds Eastern Woodland Border (`x = -724..-686, z = -730..-480, y = 34`)
+		{"pos": Vector3(-692.0, 34.0, -578.0), "eid": tree_oak, "scale": 1.10, "yaw": 0.7},
+		{"pos": Vector3(-692.0, 34.0, -624.0), "eid": tree_pine, "scale": 1.12, "yaw": 1.9},
+		{"pos": Vector3(-708.0, 34.0, -562.0), "eid": tree_cherry, "scale": 1.00, "yaw": 2.5},
+		{"pos": Vector3(-712.0, 34.0, -646.0), "eid": tree_oak, "scale": 1.08, "yaw": 0.2},
+		{"pos": Vector3(-696.0, 34.0, -524.0), "eid": tree_pine, "scale": 1.06, "yaw": 1.3},
+		{"pos": Vector3(-696.0, 34.0, -674.0), "eid": tree_pine, "scale": 1.10, "yaw": 2.8},
+		{"pos": Vector3(-718.0, 34.0, -496.0), "eid": tree_oak, "scale": 1.04, "yaw": 1.1},
+		{"pos": Vector3(-718.0, 34.0, -708.0), "eid": tree_cherry, "scale": 0.96, "yaw": 0.5},
+		{"pos": Vector3(-732.0, 34.0, -592.0), "eid": tree_pine, "scale": 1.05, "yaw": 2.1},
+		{"pos": Vector3(-732.0, 34.0, -650.0), "eid": tree_oak, "scale": 1.06, "yaw": 1.5},
+	]
+	for wt: Dictionary in west_gate_trees:
+		var pos: Vector3 = wt["pos"] as Vector3
+		var zid: String = "Zone W" if pos.x <= -680.0 else "Zone C"
+		var ok_w: bool = _try_queue_border_prop(
+			queued_static, queued_interactive, placed_pts,
+			{
+				"entry_id": str(wt["eid"]),
+				"zone_id": zid,
+				"corridor": "hydromill_to_wilds",
+				"role": "border_tree",
+				"mode": "multimesh",
+				"pos": pos,
+				"rot_y": float(wt["yaw"]),
+				"scale": float(wt["scale"]),
+				"radius": 1.65,
+			},
+			terraces, bld_exclusions, soft_exclusions, connector_lanes
+		)
+		if ok_w:
+			_try_queue_border_prop(
+				queued_static, queued_interactive, placed_pts,
+				{
+					"entry_id": shrub_rose if zid == "Zone W" else shrub_hydr,
+					"zone_id": zid,
+					"corridor": "hydromill_to_wilds",
+					"role": "border_shrub",
+					"mode": "multimesh",
+					"pos": pos + Vector3(-2.3 if zid == "Zone W" else 2.3, 0.0, 1.5),
+					"rot_y": float(wt["yaw"]) + 0.5,
+					"scale": 1.0,
+					"radius": 0.85,
+				},
+				terraces, bld_exclusions, soft_exclusions, connector_lanes
+			)
+
+	var wilds_trail_props: Array[Dictionary] = [
+		{"eid": fourway_sign, "zone": "Zone C", "mode": "interactive", "kind": "signpost", "label": "西城门荒野指引牌", "hint": "按 E 辨明城外荒野与水磨坊方向", "pos": Vector3(-410.0, 34.0, -528.0), "yaw": -1.57, "rad": 1.15},
+		{"eid": stone_lantern, "zone": "Zone C", "mode": "multimesh", "pos": Vector3(-412.0, 34.0, -552.0), "yaw": 0.0, "rad": 0.75},
+		{"eid": fourway_sign, "zone": "Zone W", "mode": "interactive", "kind": "signpost", "label": "荒野营地路口木牌", "hint": "按 E 查看荒野营地与西城门方向", "pos": Vector3(-702.0, 34.0, -590.0), "yaw": 1.57, "rad": 1.15},
+		{"eid": stone_lantern, "zone": "Zone W", "mode": "multimesh", "pos": Vector3(-704.0, 34.0, -612.0), "yaw": 0.0, "rad": 0.75},
+		{"eid": stone_lantern, "zone": "Zone W", "mode": "multimesh", "pos": Vector3(-724.0, 34.0, -606.0), "yaw": 0.0, "rad": 0.75},
+		{"eid": stone_lantern, "zone": "Zone W", "mode": "multimesh", "pos": Vector3(-724.0, 34.0, -630.0), "yaw": 0.0, "rad": 0.75},
+	]
+	for wp: Dictionary in wilds_trail_props:
+		_try_queue_border_prop(
+			queued_static, queued_interactive, placed_pts,
+			{
+				"entry_id": str(wp["eid"]),
+				"zone_id": str(wp["zone"]),
+				"corridor": "hydromill_to_wilds",
+				"role": "corridor_threshold",
+				"mode": str(wp["mode"]),
+				"interact_kind": str(wp.get("kind", "signpost")),
+				"interact_label": str(wp.get("label", str(wp["eid"]))),
+				"interact_hint": str(wp.get("hint", "按 E 交互")),
+				"pos": wp["pos"] as Vector3,
+				"rot_y": float(wp["yaw"]),
+				"scale": 1.0,
+				"radius": float(wp["rad"]),
+			},
+			terraces, bld_exclusions, soft_exclusions, connector_lanes
+		)
+
+	# ------------------------------------------------------------------
+	# 6. Hydro-Mill (Zone C) <-> Guild Terrace (Zone D) & Market North Border Accents
+	# ------------------------------------------------------------------
+	var guild_border_trees: Array[Dictionary] = [
+		{"pos": Vector3(-226.0, 34.0, -558.0), "eid": tree_cherry, "zone": "Zone C", "scale": 1.02, "yaw": 0.6},
+		{"pos": Vector3(-130.0, 42.0, -574.0), "eid": tree_oak, "zone": "Zone D", "scale": 1.04, "yaw": 1.8},
+		{"pos": Vector3(92.0, 12.0, -496.0), "eid": tree_cherry, "zone": "Zone B", "scale": 1.00, "yaw": 2.4},
+		{"pos": Vector3(132.0, 12.0, -496.0), "eid": tree_oak, "zone": "Zone B", "scale": 1.04, "yaw": 0.9},
+	]
+	for gt: Dictionary in guild_border_trees:
+		_try_queue_border_prop(
+			queued_static, queued_interactive, placed_pts,
+			{
+				"entry_id": str(gt["eid"]),
+				"zone_id": str(gt["zone"]),
+				"corridor": "market_and_guild_border",
+				"role": "border_tree",
+				"mode": "multimesh",
+				"pos": gt["pos"] as Vector3,
+				"rot_y": float(gt["yaw"]),
+				"scale": float(gt["scale"]),
+				"radius": 1.65,
+			},
+			terraces, bld_exclusions, soft_exclusions, connector_lanes
+		)
+
+	# ------------------------------------------------------------------
+	# 7. Realize all queued border props: zone-batched MultiMeshInstance3D + Interactive Node3Ds
+	# ------------------------------------------------------------------
+	var fallback_count: int = 0
+	var interactive_count: int = 0
+	var static_count: int = 0
+	var mm_batches: int = 0
+	var tree_count: int = 0
+	var stone_lantern_count: int = 0
+	var harbor_bollard_count: int = 0
+	var harbor_crane_count: int = 0
+	var tree_species_counts: Dictionary = {
+		tree_oak: 0,
+		tree_pine: 0,
+		tree_cherry: 0,
+	}
+	var corridor_counts: Dictionary = {
+		"hydromill_to_market": 0,
+		"market_to_harbor": 0,
+		"harbor_quay_border": 0,
+		"hydromill_to_wilds": 0,
+		"market_and_guild_border": 0,
+	}
+	var zone_counts: Dictionary = {}
+
+	# 7a. Hydrate interactive border Node3Ds (harbor cranes, gateway arches, directional signposts)
+	var proto_cache: Dictionary = {}
+	for i_idx: int in range(queued_interactive.size()):
+		var irec: Dictionary = queued_interactive[i_idx] as Dictionary
+		var eid: String = str(irec["entry_id"])
+		if not _catalog_glb_exists(eid):
+			continue
+		var pos: Vector3 = irec["pos"] as Vector3
+		var rot_y: float = float(irec["rot_y"])
+		var scale_f: float = float(irec.get("scale", 1.0))
+		var zid: String = str(irec["zone_id"])
+		var node_nm: String = "BorderInt_%02d_%s" % [i_idx, _sanitize_border_name(eid).left(22)]
+		var xf := Transform3D(Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)), pos + Vector3(0.0, 0.012, 0.0))
+
+		var hres: Dictionary = hydrator.hydrate_asset(
+			eid,
+			_borders_root,
+			xf,
+			{
+				"node_name": node_nm,
+				"collision": true,
+				"interactable_id": "border_%02d_%s" % [i_idx, _sanitize_border_name(eid).left(18)],
+				"interactable_kind": str(irec.get("interact_kind", "generic")),
+				"interactable_label": str(irec.get("interact_label", eid)),
+				"interactable_hint": str(irec.get("interact_hint", "按 E 交互")),
+			}
+		)
+		var src: String = str(hres.get("hydrated_from", "fallback"))
+		if src == "fallback":
+			fallback_count += 1
+		var hnode: Node3D = hres.get("node", null) as Node3D
+		if hnode != null:
+			hnode.set_meta("district_zone", zid)
+			hnode.set_meta("is_border_transition", true)
+			hnode.set_meta("corridor_id", str(irec["corridor"]))
+			var bounds: AABB = hres.get("bounds", AABB()) as AABB
+			if bounds.size.length_squared() > 1e-4 and absf(bounds.position.y) <= 2.0:
+				hnode.position.y = pos.y - bounds.position.y + 0.012
+		for it: Variant in (hres.get("interactables", []) as Array):
+			_interactables.append(it)
+
+		interactive_count += 1
+		if eid == harbor_crane:
+			harbor_crane_count += 1
+		var ckey: String = str(irec["corridor"])
+		corridor_counts[ckey] = int(corridor_counts.get(ckey, 0)) + 1
+		zone_counts[zid] = int(zone_counts.get(zid, 0)) + 1
+		_border_placed_props.append({
+			"id": node_nm,
+			"entry_id": eid,
+			"zone_id": zid,
+			"corridor": ckey,
+			"role": str(irec["role"]),
+			"pos": pos,
+			"footprint_radius": float(irec["radius"]),
+			"hydrated_from": src,
+		})
+
+	# 7b. Batch static border props per (zone_id, entry_id) into MultiMeshInstance3D!
+	var groups_by_zone_eid: Dictionary = {}
+	for srec: Dictionary in queued_static:
+		var eid: String = str(srec["entry_id"])
+		if not _catalog_glb_exists(eid):
+			continue
+		var zid: String = str(srec["zone_id"])
+		var gkey: String = "%s|%s" % [zid, eid]
+		if not groups_by_zone_eid.has(gkey):
+			groups_by_zone_eid[gkey] = {"zone_id": zid, "entry_id": eid, "items": []}
+		(groups_by_zone_eid[gkey]["items"] as Array).append(srec)
+
+	for gkey_raw: Variant in groups_by_zone_eid.keys():
+		var grp: Dictionary = groups_by_zone_eid[gkey_raw] as Dictionary
+		var zid: String = str(grp["zone_id"])
+		var eid: String = str(grp["entry_id"])
+		var items: Array = grp["items"] as Array
+		if items.is_empty():
+			continue
+
+		if not proto_cache.has(eid):
+			proto_cache[eid] = hydrator.extract_multimesh_parts(eid, {"node_name": "BorderProto_%s" % _sanitize_border_name(eid)})
+		var proto: Dictionary = proto_cache[eid] as Dictionary
+		var src: String = str(proto.get("hydrated_from", "fallback"))
+		if src == "fallback":
+			fallback_count += items.size()
+		var parts: Array = proto.get("parts", []) as Array
+		var bounds: AABB = proto.get("bounds", AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.0, 1.0))) as AABB
+		var ground_lift: float = (-bounds.position.y + 0.012) if (bounds.size.length_squared() > 1e-4 and absf(bounds.position.y) <= 2.0) else 0.012
+
+		for item_raw: Variant in items:
+			var srec: Dictionary = item_raw as Dictionary
+			var pos: Vector3 = srec["pos"] as Vector3
+			var rot_y: float = float(srec["rot_y"])
+			var scale_f: float = float(srec.get("scale", 1.0))
+			var ckey: String = str(srec["corridor"])
+			static_count += 1
+			corridor_counts[ckey] = int(corridor_counts.get(ckey, 0)) + 1
+			zone_counts[zid] = int(zone_counts.get(zid, 0)) + 1
+
+			if tree_species_counts.has(eid):
+				tree_count += 1
+				tree_species_counts[eid] = int(tree_species_counts[eid]) + 1
+			elif eid == stone_lantern or eid == harbor_lamp:
+				stone_lantern_count += 1
+			elif eid == bronze_bollard or eid == wood_mooring:
+				harbor_bollard_count += 1
+
+			_border_placed_props.append({
+				"id": "border_%s_%03d" % [_sanitize_border_name(zid), _border_placed_props.size()],
+				"entry_id": eid,
+				"zone_id": zid,
+				"corridor": ckey,
+				"role": str(srec["role"]),
+				"pos": pos,
+				"footprint_radius": float(srec["radius"]),
+				"hydrated_from": src,
+			})
+
+			# Add solid Jolt collider for terrace-seated trees, bollards & lanterns (skip tiny ropes/corbel lanterns)
+			if not bool(srec.get("on_corbel", false)) and eid != rope_coil and bounds.size.y >= 0.55 and _border_collision_body != null:
+				var cs := CollisionShape3D.new()
+				cs.name = "BorderCol_%03d" % static_count
+				var bs := BoxShape3D.new()
+				var col_w: float = clampf(bounds.size.x * scale_f * (0.34 if tree_species_counts.has(eid) else 0.85), 0.30, 3.0)
+				var col_d: float = clampf(bounds.size.z * scale_f * (0.34 if tree_species_counts.has(eid) else 0.85), 0.30, 3.0)
+				var col_h: float = clampf(bounds.size.y * scale_f * 0.90, 0.50, 6.0)
+				bs.size = Vector3(col_w, col_h, col_d)
+				cs.shape = bs
+				cs.transform = Transform3D(Basis(Vector3.UP, rot_y), pos + Vector3(0.0, col_h * 0.5, 0.0))
+				_border_collision_body.add_child(cs)
+
+		var vis_end_m: float = 400.0 if tree_species_counts.has(eid) else 320.0
+		for part_idx: int in range(parts.size()):
+			var part: Dictionary = parts[part_idx] as Dictionary
+			var part_mesh: Mesh = part.get("mesh", null) as Mesh
+			if part_mesh == null:
+				continue
+			var part_local_xf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = part_mesh
+			mm.instance_count = items.size()
+
+			for inst_i: int in range(items.size()):
+				var srec: Dictionary = items[inst_i] as Dictionary
+				var pos: Vector3 = srec["pos"] as Vector3
+				var rot_y: float = float(srec["rot_y"])
+				var scale_f: float = float(srec.get("scale", 1.0))
+				var inst_xf := Transform3D(
+					Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)),
+					pos + Vector3(0.0, ground_lift, 0.0)
+				)
+				mm.set_instance_transform(inst_i, inst_xf * part_local_xf)
+
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "BorderMM_%s_%s_p%d" % [_sanitize_border_name(zid), _sanitize_border_name(eid).left(20), part_idx]
+			mmi.multimesh = mm
+			mmi.visibility_range_end = vis_end_m
+			mmi.visibility_range_end_margin = 24.0
+			mmi.set_meta("district_zone", zid)
+			mmi.set_meta("is_border_transition", true)
+			mmi.set_meta("entry_id", eid)
+			mmi.set_meta("hydrated_from", src)
+			mmi.set_meta("instance_count", items.size())
+			_borders_root.add_child(mmi)
+			mm_batches += 1
+
+	return {
+		"ok": true,
+		"total_placed": static_count + interactive_count,
+		"static_multimesh_instances": static_count,
+		"multimesh_batches": mm_batches,
+		"interactive_instances": interactive_count,
+		"tree_count": tree_count,
+		"tree_species_counts": tree_species_counts,
+		"stone_lantern_count": stone_lantern_count,
+		"harbor_bollard_count": harbor_bollard_count,
+		"harbor_crane_count": harbor_crane_count,
+		"corridor_counts": corridor_counts,
+		"zone_counts": zone_counts,
+		"retaining_stair_count": int(terrain_stats.get("retaining_stair_count", 0)),
+		"border_buttress_count": int(terrain_stats.get("border_buttress_count", 0)),
+		"fallback_count": fallback_count,
+	}
+
+
+func _collect_border_building_exclusions(plan: Dictionary, extra_exclusions: Array[Dictionary]) -> Array[Dictionary]:
+	var rects: Array[Dictionary] = []
+	for lm_raw: Variant in (plan.get("landmarks", []) as Array):
+		if lm_raw is Dictionary:
+			var lm: Dictionary = lm_raw as Dictionary
+			var p: Vector3 = _vec3_from_array(lm.get("godot_pos", [0.0, 0.0, 0.0]))
+			var e: Vector3 = _vec3_from_array(lm.get("envelope_m", [24.0, 16.0, 24.0]))
+			rects.append({"x0": p.x - e.x * 0.5 - 2.4, "x1": p.x + e.x * 0.5 + 2.4, "z0": p.z - e.z * 0.5 - 2.4, "z1": p.z + e.z * 0.5 + 2.4, "y": p.y})
+	for k_raw: Variant in (plan.get("kit_placements", []) as Array):
+		if k_raw is Dictionary:
+			var k: Dictionary = k_raw as Dictionary
+			var p: Vector3 = _vec3_from_array(k.get("pos", [0.0, 0.0, 0.0]))
+			var s: Vector3 = _vec3_from_array(k.get("size_m", [16.0, 12.0, 12.0]))
+			var r: float = deg_to_rad(float(k.get("rot_y_deg", 0.0)))
+			var hx: float = s.x * 0.5 * absf(cos(r)) + s.z * 0.5 * absf(sin(r)) + 2.0
+			var hz: float = s.x * 0.5 * absf(sin(r)) + s.z * 0.5 * absf(cos(r)) + 2.0
+			rects.append({"x0": p.x - hx, "x1": p.x + hx, "z0": p.z - hz, "z1": p.z + hz, "y": p.y})
+	for b_raw: Variant in (plan.get("v1_buildings", []) as Array):
+		if b_raw is Dictionary:
+			var b: Dictionary = b_raw as Dictionary
+			var p: Vector3 = _vec3_from_array(b.get("pos", [0.0, 0.0, 0.0]))
+			var s: Vector3 = _vec3_from_array(b.get("size_m", [12.0, 9.0, 10.0]))
+			var r: float = deg_to_rad(float(b.get("rot_y_deg", 0.0)))
+			var hx: float = s.x * 0.5 * absf(cos(r)) + s.z * 0.5 * absf(sin(r)) + 2.0
+			var hz: float = s.x * 0.5 * absf(sin(r)) + s.z * 0.5 * absf(cos(r)) + 2.0
+			rects.append({"x0": p.x - hx, "x1": p.x + hx, "z0": p.z - hz, "z1": p.z + hz, "y": p.y})
+	for eb: Dictionary in extra_exclusions:
+		rects.append({"x0": float(eb["x0"]), "x1": float(eb["x1"]), "z0": float(eb["z0"]), "z1": float(eb["z1"]), "y": float(eb["y"])})
+	return rects
+
+
+func _collect_border_soft_exclusions(plan: Dictionary, extra_occupied: Array[Dictionary]) -> Array[Dictionary]:
+	var soft: Array[Dictionary] = []
+	for p_raw: Variant in (plan.get("fluid_and_furnishing_props", []) as Array):
+		if p_raw is Dictionary:
+			var p: Vector3 = _vec3_from_array((p_raw as Dictionary).get("pos", [0.0, 0.0, 0.0]))
+			soft.append({"pos": p, "radius": 3.0})
+	for n_raw: Variant in (plan.get("npc_stations", []) as Array):
+		if n_raw is Dictionary:
+			var p: Vector3 = _vec3_from_array((n_raw as Dictionary).get("pos", [0.0, 0.0, 0.0]))
+			soft.append({"pos": p, "radius": 4.2})
+	var spawns: Dictionary = plan.get("district_spawns", {}) as Dictionary
+	for sk_raw: Variant in spawns.keys():
+		if spawns[sk_raw] is Dictionary:
+			var p: Vector3 = _vec3_from_array((spawns[sk_raw] as Dictionary).get("pos", [0.0, 0.0, 0.0]))
+			soft.append({"pos": p, "radius": 5.8})
+	soft.append({"pos": _vec3_from_array(plan.get("player_spawn", [-324.0, 34.0, -468.0])), "radius": 6.0})
+	var hf: Dictionary = plan.get("hydro_mill_focal", {}) as Dictionary
+	if hf.has("anchor"):
+		soft.append({"pos": _vec3_from_array(hf["anchor"]), "radius": 8.0})
+	for op: Dictionary in extra_occupied:
+		soft.append({"pos": _vec3_from_array(op.get("pos", Vector3.ZERO)), "radius": maxf(float(op.get("radius", 1.5)), 1.4)})
+	return soft
+
+
+func _collect_border_connector_lanes(connectors: Array) -> Array[Dictionary]:
+	var lanes: Array[Dictionary] = []
+	for c_raw: Variant in connectors:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var pf: Vector3 = _vec3_from_array(c.get("from", [0.0, 0.0, 0.0]))
+		var pt: Vector3 = _vec3_from_array(c.get("to", [0.0, 0.0, 0.0]))
+		var seg := Vector2(pt.x - pf.x, pt.z - pf.z)
+		var slen: float = seg.length()
+		if slen < 0.5:
+			continue
+		var dir: Vector2 = seg / slen
+		var perp := Vector2(-dir.y, dir.x)
+		lanes.append({
+			"from_xz": Vector2(pf.x, pf.z),
+			"dir": dir,
+			"perp": perp,
+			"len": slen,
+			"half_width": maxf(float(c.get("width_m", 10.0)) * 0.5 + 1.2, 4.2),
+			"y_min": minf(pf.y, pt.y) - 6.0,
+			"y_max": maxf(pf.y, pt.y) + 6.0,
+		})
+	return lanes
+
+
+func _try_queue_border_prop(
+	queued_static: Array[Dictionary],
+	queued_interactive: Array[Dictionary],
+	placed_pts: Array[Dictionary],
+	spec: Dictionary,
+	terraces: Array,
+	bld_exclusions: Array[Dictionary],
+	soft_exclusions: Array[Dictionary],
+	connector_lanes: Array[Dictionary]
+) -> bool:
+	var eid: String = str(spec["entry_id"])
+	if not _catalog_glb_exists(eid):
+		return false
+	var pos: Vector3 = spec["pos"] as Vector3
+	var radius: float = float(spec.get("radius", 1.0))
+	var on_corbel: bool = bool(spec.get("on_corbel", false))
+
+	if not on_corbel:
+		# Terrace-seated border props must sit cleanly inside a walkable terrace
+		var host_t: Dictionary = _find_walkable_terrace_for_border(pos.x, pos.z, pos.y, terraces)
+		if host_t.is_empty():
+			return false
+		pos.y = float(host_t["top_y"])
+		spec["pos"] = pos
+		if (
+			pos.x < float(host_t["x_min"]) + radius + 0.6
+			or pos.x > float(host_t["x_max"]) - radius - 0.6
+			or pos.z < float(host_t["z_min"]) + radius + 0.6
+			or pos.z > float(host_t["z_max"]) - radius - 0.6
+		):
+			return false
+
+		# Must not block walkable connector carriageway
+		for lane: Dictionary in connector_lanes:
+			if pos.y < float(lane["y_min"]) or pos.y > float(lane["y_max"]):
+				continue
+			var rel: Vector2 = Vector2(pos.x, pos.z) - (lane["from_xz"] as Vector2)
+			var along: float = rel.dot(lane["dir"] as Vector2)
+			var across: float = absf(rel.dot(lane["perp"] as Vector2))
+			if along >= -3.0 - radius and along <= float(lane["len"]) + 3.0 + radius and across <= float(lane["half_width"]) + radius:
+				return false
+
+	# Strict zero overlap against all buildings (L01..L20, MC-01..MC-20, V1, slice framing cottages)
+	for br: Dictionary in bld_exclusions:
+		if absf(pos.y - float(br["y"])) > 18.0:
+			continue
+		if (
+			pos.x >= float(br["x0"]) - radius
+			and pos.x <= float(br["x1"]) + radius
+			and pos.z >= float(br["z0"]) - radius
+			and pos.z <= float(br["z1"]) + radius
+		):
+			return false
+
+	# Strict clearance from NPCs, spawns, hydro focal & existing curated props
+	for sr: Dictionary in soft_exclusions:
+		var sp: Vector3 = sr["pos"] as Vector3
+		if absf(pos.y - sp.y) > 8.0:
+			continue
+		var min_d: float = radius + float(sr["radius"])
+		if Vector2(pos.x - sp.x, pos.z - sp.z).length() < min_d:
+			return false
+
+	# Protect Hydro-Mill vertical-slice sightlines
+	if pos.x >= -380.0 and pos.x <= -260.0 and pos.z >= -545.0 and pos.z <= -420.0 and absf(pos.y - 34.0) <= 4.0:
+		if SeedHydromillSliceComposer.point_in_protected_sightline(pos.x, pos.z, radius * 0.6):
+			return false
+
+	# Anti-overlap against previously queued border props
+	for other: Dictionary in placed_pts:
+		var op: Vector3 = other["pos"] as Vector3
+		if absf(pos.y - op.y) > 4.0:
+			continue
+		var min_sep: float = radius + float(other["radius"]) + 0.25
+		if Vector2(pos.x - op.x, pos.z - op.z).length() < min_sep:
+			return false
+
+	placed_pts.append({"pos": pos, "radius": radius})
+	if str(spec.get("mode", "multimesh")) == "interactive":
+		queued_interactive.append(spec)
+	else:
+		queued_static.append(spec)
+	return true
+
+
+func _find_walkable_terrace_for_border(px: float, pz: float, ref_y: float, terraces: Array) -> Dictionary:
+	var best: Dictionary = {}
+	var best_dy: float = INF
+	for t_raw: Variant in terraces:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		var tid: String = str(t.get("id", ""))
+		if tid == "seabed_harbor_basin" or tid == "t2_hydro_canal_bed":
+			continue
+		if (
+			px >= float(t["x_min"])
+			and px <= float(t["x_max"])
+			and pz >= float(t["z_min"])
+			and pz <= float(t["z_max"])
+		):
+			var dy: float = absf(float(t["top_y"]) - ref_y)
+			if dy < best_dy and dy <= 6.0:
+				best_dy = dy
+				best = t
+	return best
+
+
+func _sanitize_border_name(raw: String) -> String:
+	var out: String = raw.replace("/", "_").replace(":", "_").replace(" ", "_").replace(".", "_")
+	return out if not out.is_empty() else "border"
