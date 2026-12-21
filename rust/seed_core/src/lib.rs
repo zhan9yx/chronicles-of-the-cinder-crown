@@ -34,6 +34,7 @@ pub mod seed_session;
 pub mod species_registry;
 pub mod status;
 pub mod taxonomy;
+pub mod vessel_wind_hydro;
 pub mod voxel_field;
 pub mod world_delta;
 pub mod world_gen;
