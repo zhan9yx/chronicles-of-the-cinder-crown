@@ -1,0 +1,806 @@
+{
+  "schema": "seed_fp_grip_profiles_v1",
+  "version": 1,
+  "camera_spec": {
+    "eye_height_m": 1.62,
+    "fov_deg": 72.0,
+    "near_clip_m": 0.05,
+    "far_clip_m": 4000.0,
+    "coordinate_convention": "camera_space_right_handed_neg_z_forward"
+  },
+  "hands_rig": {
+    "asset_id": "fp_first_person_arms_hands",
+    "glb_path": "res://assets/catalog/fp_first_person_arms_hands.glb",
+    "meta_path": "res://assets/catalog/fp_first_person_arms_hands.meta.json",
+    "mount_offset": [0.003, -0.324, -0.381],
+    "fallback_style": {
+      "sleeve_color": [0.165, 0.263, 0.400, 1.0],
+      "sleeve_gold_trim": [0.898, 0.733, 0.322, 1.0],
+      "linen_cuff_color": [0.894, 0.855, 0.776, 1.0],
+      "vambrace_leather_color": [0.424, 0.243, 0.137, 1.0],
+      "vambrace_strap_color": [0.216, 0.114, 0.063, 1.0],
+      "vambrace_stitch_color": [0.843, 0.765, 0.616, 1.0],
+      "brass_buckle_color": [0.831, 0.643, 0.243, 1.0],
+      "skin_color": [0.890, 0.706, 0.565, 1.0],
+      "skin_knuckle_color": [0.863, 0.604, 0.482, 1.0]
+    },
+    "sockets": {
+      "weapon_grip_R": {
+        "parent_bone": "hand.R",
+        "side": "R",
+        "anchor_pos": [0.123, -0.180, -0.556],
+        "local_in_arms": [0.1197, 0.1438, -0.1746],
+        "aperture_diameter_m": 0.036
+      },
+      "bucket_handle_R": {
+        "parent_bone": "hand.R",
+        "side": "R",
+        "anchor_pos": [0.126, -0.184, -0.560],
+        "local_in_arms": [0.1226, 0.1402, -0.1792],
+        "aperture_diameter_m": 0.028
+      },
+      "staff_grip_R": {
+        "parent_bone": "hand.R",
+        "side": "R",
+        "anchor_pos": [0.123, -0.181, -0.557],
+        "local_in_arms": [0.1200, 0.1428, -0.1756],
+        "aperture_diameter_m": 0.034
+      },
+      "torch_grip_L": {
+        "parent_bone": "hand.L",
+        "side": "L",
+        "anchor_pos": [-0.125, -0.196, -0.547],
+        "local_in_arms": [-0.1278, 0.1283, -0.1657],
+        "aperture_diameter_m": 0.034
+      },
+      "spell_palm_L": {
+        "parent_bone": "hand.L",
+        "side": "L",
+        "anchor_pos": [-0.125, -0.210, -0.531],
+        "local_in_arms": [-0.1276, 0.1145, -0.1499],
+        "aperture_diameter_m": 0.055
+      }
+    }
+  },
+  "hand_poses": {
+    "weapon_grip": {
+      "right_arm_offset": [0.0, 0.0, 0.0],
+      "right_wrist_rot_deg": [4.0, -4.0, -8.0],
+      "right_finger_curl": 0.92,
+      "right_thumb_oppose": 0.88,
+      "left_arm_offset": [-0.05, -0.09, 0.03],
+      "left_wrist_rot_deg": [-6.0, 8.0, 10.0],
+      "left_finger_curl": 0.42,
+      "left_thumb_oppose": 0.38,
+      "show_left_hand": true
+    },
+    "bucket_carry": {
+      "right_arm_offset": [0.0, 0.01, -0.02],
+      "right_wrist_rot_deg": [12.0, -6.0, 8.0],
+      "right_finger_curl": 0.96,
+      "right_thumb_oppose": 0.72,
+      "left_arm_offset": [-0.06, -0.11, 0.04],
+      "left_wrist_rot_deg": [-8.0, 6.0, 8.0],
+      "left_finger_curl": 0.35,
+      "left_thumb_oppose": 0.32,
+      "show_left_hand": true
+    },
+    "staff_channel": {
+      "right_arm_offset": [0.0, -0.01, -0.01],
+      "right_wrist_rot_deg": [2.0, -6.0, -6.0],
+      "right_finger_curl": 0.88,
+      "right_thumb_oppose": 0.85,
+      "left_arm_offset": [0.02, -0.02, -0.02],
+      "left_wrist_rot_deg": [12.0, 14.0, -14.0],
+      "left_finger_curl": 0.28,
+      "left_thumb_oppose": 0.45,
+      "show_left_hand": true
+    },
+    "lantern_hold": {
+      "right_arm_offset": [0.0, 0.03, -0.02],
+      "right_wrist_rot_deg": [10.0, -4.0, 4.0],
+      "right_finger_curl": 0.94,
+      "right_thumb_oppose": 0.78,
+      "left_arm_offset": [-0.06, -0.10, 0.04],
+      "left_wrist_rot_deg": [-6.0, 8.0, 6.0],
+      "left_finger_curl": 0.34,
+      "left_thumb_oppose": 0.30,
+      "show_left_hand": true
+    },
+    "item_hold": {
+      "right_arm_offset": [-0.01, 0.01, -0.01],
+      "right_wrist_rot_deg": [16.0, 10.0, 14.0],
+      "right_finger_curl": 0.56,
+      "right_thumb_oppose": 0.62,
+      "left_arm_offset": [-0.02, -0.06, 0.02],
+      "left_wrist_rot_deg": [8.0, -8.0, -10.0],
+      "left_finger_curl": 0.44,
+      "left_thumb_oppose": 0.48,
+      "show_left_hand": true
+    },
+    "open_idle": {
+      "right_arm_offset": [0.0, -0.02, 0.0],
+      "right_wrist_rot_deg": [0.0, 0.0, 0.0],
+      "right_finger_curl": 0.36,
+      "right_thumb_oppose": 0.35,
+      "left_arm_offset": [0.0, -0.02, 0.0],
+      "left_wrist_rot_deg": [0.0, 0.0, 0.0],
+      "left_finger_curl": 0.36,
+      "left_thumb_oppose": 0.35,
+      "show_left_hand": true
+    }
+  },
+  "slots": {
+    "sword": {
+      "slot_index": 1,
+      "name_zh": "晨曦长剑",
+      "primary_asset_id": "c9_wpn_dawn_giltridge_longsword",
+      "fallback_asset_ids": [
+        "c2_wep_morningstar_fluted_longsword",
+        "c2_wep_copperanvil_runic_warhammer"
+      ],
+      "hand_pose": "weapon_grip",
+      "grip_socket": "weapon_grip_R",
+      "rig_rest_offset": [0.09, -0.02, -0.02],
+      "local_position": [-0.0452, -0.1178, 0.0193],
+      "local_rotation_deg": [-18.0, -28.0, -14.0],
+      "local_scale": [0.58, 0.58, 0.58],
+      "primary_grip": [0.0, 0.22, 0.0],
+      "secondary_grip": [0.0, 0.10, 0.0],
+      "action_pivot": [0.0, 0.22, 0.0],
+      "tip_anchor": [0.0, 1.3625, 0.0],
+      "clearance_envelope": {
+        "min_near_clearance_m": 0.14,
+        "min_wrist_clearance_m": 0.04
+      },
+      "asset_overrides": {
+        "c2_wep_morningstar_fluted_longsword": {
+          "local_position": [-0.0430, -0.1120, 0.0184],
+          "local_rotation_deg": [-18.0, -28.0, -14.0],
+          "local_scale": [0.66, 0.66, 0.66],
+          "tip_anchor": [0.0, 1.136, 0.0]
+        },
+        "c2_wep_copperanvil_runic_warhammer": {
+          "local_position": [-0.0560, -0.1450, 0.0240],
+          "local_rotation_deg": [-16.0, -26.0, -12.0],
+          "local_scale": [0.54, 0.54, 0.54],
+          "tip_anchor": [0.0, 1.248, 0.0]
+        }
+      },
+      "swing_timeline": {
+        "default_action": "swing",
+        "actions": {
+          "swing": {
+            "total_duration_sec": 0.30,
+            "windup_sec": 0.06,
+            "strike_sec": 0.09,
+            "follow_through_sec": 0.06,
+            "recovery_sec": 0.09,
+            "frame0_pos": [-0.075, 0.042, -0.055],
+            "frame0_rot_deg": [14.0, -16.0, -26.0],
+            "windup_pos": [0.055, 0.085, 0.035],
+            "windup_rot_deg": [26.0, -22.0, -34.0],
+            "strike_pos": [-0.210, -0.075, -0.155],
+            "strike_rot_deg": [-52.0, 44.0, 56.0],
+            "follow_through_pos": [-0.245, -0.115, -0.110],
+            "follow_through_rot_deg": [-62.0, 54.0, 68.0],
+            "hand_curl_delta": 0.08
+          },
+          "guard": {
+            "total_duration_sec": 0.28,
+            "windup_sec": 0.05,
+            "strike_sec": 0.11,
+            "follow_through_sec": 0.04,
+            "recovery_sec": 0.08,
+            "frame0_pos": [-0.095, 0.055, -0.045],
+            "frame0_rot_deg": [8.0, 32.0, 42.0],
+            "windup_pos": [-0.115, 0.072, -0.055],
+            "windup_rot_deg": [12.0, 38.0, 52.0],
+            "strike_pos": [-0.135, 0.082, -0.068],
+            "strike_rot_deg": [10.0, 44.0, 58.0],
+            "follow_through_pos": [-0.120, 0.070, -0.052],
+            "follow_through_rot_deg": [8.0, 36.0, 48.0],
+            "hand_curl_delta": 0.10
+          }
+        }
+      }
+    },
+    "bucket": {
+      "slot_index": 2,
+      "name_zh": "橡木水桶",
+      "primary_asset_id": "pi_item_wooden_bucket",
+      "fallback_asset_ids": [
+        "c10_urb_tinbucket_yoke_set",
+        "pi_item_ale_cask"
+      ],
+      "hand_pose": "bucket_carry",
+      "grip_socket": "bucket_handle_R",
+      "rig_rest_offset": [0.06, -0.02, -0.04],
+      "local_position": [0.0338, -0.2014, -0.0340],
+      "local_rotation_deg": [12.0, -18.0, 6.0],
+      "local_scale": [0.92, 0.92, 0.92],
+      "primary_grip": [0.0, 0.225, 0.0],
+      "secondary_grip": [0.0, 0.17, 0.095],
+      "action_pivot": [0.0, 0.18, 0.0],
+      "tip_anchor": [0.0, 0.17, 0.095],
+      "clearance_envelope": {
+        "min_near_clearance_m": 0.16,
+        "min_wrist_clearance_m": 0.03
+      },
+      "bucket_water": {
+        "bottom_y": 0.036,
+        "top_y": 0.162,
+        "bottom_radius_m": 0.070,
+        "top_radius_m": 0.077,
+        "segments": 20,
+        "pour_lip_local": [0.0, 0.17, 0.095]
+      },
+      "asset_overrides": {
+        "c10_urb_tinbucket_yoke_set": {
+          "local_position": [0.0150, -0.1800, -0.0200],
+          "local_rotation_deg": [10.0, -18.0, 4.0],
+          "local_scale": [0.24, 0.24, 0.24]
+        },
+        "pi_item_ale_cask": {
+          "local_position": [0.0200, -0.1550, -0.0240],
+          "local_rotation_deg": [12.0, -18.0, 6.0],
+          "local_scale": [0.64, 0.64, 0.64]
+        }
+      },
+      "swing_timeline": {
+        "default_action": "scoop",
+        "actions": {
+          "scoop": {
+            "total_duration_sec": 0.34,
+            "windup_sec": 0.07,
+            "strike_sec": 0.11,
+            "follow_through_sec": 0.07,
+            "recovery_sec": 0.09,
+            "frame0_pos": [-0.042, -0.068, -0.072],
+            "frame0_rot_deg": [18.0, 6.0, -10.0],
+            "windup_pos": [-0.038, -0.115, -0.135],
+            "windup_rot_deg": [32.0, 10.0, -16.0],
+            "strike_pos": [-0.052, -0.088, -0.170],
+            "strike_rot_deg": [22.0, 12.0, -12.0],
+            "follow_through_pos": [-0.028, 0.022, -0.115],
+            "follow_through_rot_deg": [-14.0, 6.0, 6.0],
+            "hand_curl_delta": 0.04
+          },
+          "pour": {
+            "total_duration_sec": 0.38,
+            "windup_sec": 0.06,
+            "strike_sec": 0.14,
+            "follow_through_sec": 0.08,
+            "recovery_sec": 0.10,
+            "frame0_pos": [-0.068, 0.020, -0.078],
+            "frame0_rot_deg": [-22.0, 10.0, 22.0],
+            "windup_pos": [-0.082, 0.032, -0.098],
+            "windup_rot_deg": [-34.0, 14.0, 32.0],
+            "strike_pos": [-0.115, -0.036, -0.142],
+            "strike_rot_deg": [-56.0, 22.0, 48.0],
+            "follow_through_pos": [-0.105, -0.048, -0.125],
+            "follow_through_rot_deg": [-62.0, 24.0, 52.0],
+            "hand_curl_delta": 0.06
+          }
+        }
+      }
+    },
+    "water_staff": {
+      "slot_index": 3,
+      "name_zh": "涌泉水法杖",
+      "primary_asset_id": "c9_wpn_tidalshell_nautilus_staff",
+      "fallback_asset_ids": [
+        "c9_wpn_azurecluster_geode_staff",
+        "c9_wpn_dawn_giltridge_longsword",
+        "c2_wep_copperanvil_runic_warhammer"
+      ],
+      "hand_pose": "staff_channel",
+      "grip_socket": "staff_grip_R",
+      "rig_rest_offset": [0.08, -0.03, -0.03],
+      "local_position": [-0.0844, -0.3379, 0.0611],
+      "local_rotation_deg": [-14.0, -18.0, -10.0],
+      "local_scale": [0.52, 0.52, 0.52],
+      "primary_grip": [0.0, 0.68, 0.0],
+      "secondary_grip": [0.0, 0.42, 0.0],
+      "action_pivot": [0.0, 0.68, 0.0],
+      "tip_anchor": [0.0, 1.42, 0.0],
+      "clearance_envelope": {
+        "min_near_clearance_m": 0.14,
+        "min_wrist_clearance_m": 0.04
+      },
+      "focal_vfx": {
+        "kind": "water_crystal",
+        "socket_local": [0.0, 1.42, 0.0],
+        "orb_radius_m": 0.072,
+        "color": [0.22, 0.84, 1.0, 0.90],
+        "emission_color": [0.18, 0.78, 1.0, 1.0],
+        "emission_energy": 2.4,
+        "light_energy": 0.75,
+        "light_range_m": 2.8,
+        "cast_boost_energy": 2.2
+      },
+      "asset_overrides": {
+        "c9_wpn_azurecluster_geode_staff": {
+          "local_position": [-0.0850, -0.3400, 0.0615],
+          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_scale": [0.49, 0.49, 0.49],
+          "tip_anchor": [0.0, 1.48, 0.0],
+          "focal_socket_local": [0.0, 1.48, 0.0]
+        },
+        "c9_wpn_dawn_giltridge_longsword": {
+          "local_position": [-0.0452, -0.1178, 0.0193],
+          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_scale": [0.56, 0.56, 0.56],
+          "tip_anchor": [0.0, 1.26, 0.0],
+          "focal_socket_local": [0.0, 1.26, 0.0]
+        },
+        "c2_wep_copperanvil_runic_warhammer": {
+          "local_position": [-0.0540, -0.1650, 0.0280],
+          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_scale": [0.52, 0.52, 0.52],
+          "tip_anchor": [0.0, 1.18, 0.0],
+          "focal_socket_local": [0.0, 1.18, 0.0]
+        }
+      },
+      "swing_timeline": {
+        "default_action": "cast",
+        "actions": {
+          "cast": {
+            "total_duration_sec": 0.34,
+            "windup_sec": 0.06,
+            "strike_sec": 0.10,
+            "follow_through_sec": 0.08,
+            "recovery_sec": 0.10,
+            "frame0_pos": [-0.032, 0.048, -0.076],
+            "frame0_rot_deg": [-12.0, 8.0, -6.0],
+            "windup_pos": [0.015, 0.068, 0.032],
+            "windup_rot_deg": [14.0, -8.0, -14.0],
+            "strike_pos": [-0.068, 0.036, -0.178],
+            "strike_rot_deg": [-26.0, 16.0, -10.0],
+            "follow_through_pos": [-0.056, 0.018, -0.146],
+            "follow_through_rot_deg": [-20.0, 14.0, -6.0],
+            "hand_curl_delta": 0.06
+          }
+        }
+      }
+    },
+    "fire_staff": {
+      "slot_index": 4,
+      "name_zh": "烬焰火法杖",
+      "primary_asset_id": "c6_mhg_wep_magmacore_staff",
+      "fallback_asset_ids": [
+        "c9_wpn_astrolabe_brasshoop_staff",
+        "c2_wep_copperanvil_runic_warhammer",
+        "c9_wpn_dawn_giltridge_longsword"
+      ],
+      "hand_pose": "staff_channel",
+      "grip_socket": "staff_grip_R",
+      "rig_rest_offset": [0.08, -0.03, -0.03],
+      "local_position": [-0.0825, -0.3302, 0.0598],
+      "local_rotation_deg": [-14.0, -18.0, -10.0],
+      "local_scale": [0.48, 0.48, 0.48],
+      "primary_grip": [0.0, 0.72, 0.0],
+      "secondary_grip": [0.0, 0.45, 0.0],
+      "action_pivot": [0.0, 0.72, 0.0],
+      "tip_anchor": [0.0, 1.50, 0.0],
+      "clearance_envelope": {
+        "min_near_clearance_m": 0.14,
+        "min_wrist_clearance_m": 0.04
+      },
+      "focal_vfx": {
+        "kind": "fire_crystal",
+        "socket_local": [0.0, 1.50, 0.0],
+        "orb_radius_m": 0.078,
+        "color": [1.0, 0.46, 0.14, 0.92],
+        "emission_color": [1.0, 0.42, 0.12, 1.0],
+        "emission_energy": 2.8,
+        "light_energy": 0.92,
+        "light_range_m": 3.4,
+        "cast_boost_energy": 2.6
+      },
+      "asset_overrides": {
+        "c9_wpn_astrolabe_brasshoop_staff": {
+          "local_position": [-0.0830, -0.3320, 0.0600],
+          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_scale": [0.46, 0.46, 0.46],
+          "tip_anchor": [0.0, 1.58, 0.0],
+          "focal_socket_local": [0.0, 1.58, 0.0]
+        },
+        "c2_wep_copperanvil_runic_warhammer": {
+          "local_position": [-0.0540, -0.1650, 0.0280],
+          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_scale": [0.52, 0.52, 0.52],
+          "tip_anchor": [0.0, 1.18, 0.0],
+          "focal_socket_local": [0.0, 1.18, 0.0]
+        },
+        "c9_wpn_dawn_giltridge_longsword": {
+          "local_position": [-0.0452, -0.1178, 0.0193],
+          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_scale": [0.56, 0.56, 0.56],
+          "tip_anchor": [0.0, 1.26, 0.0],
+          "focal_socket_local": [0.0, 1.26, 0.0]
+        }
+      },
+      "swing_timeline": {
+        "default_action": "cast",
+        "actions": {
+          "cast": {
+            "total_duration_sec": 0.34,
+            "windup_sec": 0.06,
+            "strike_sec": 0.10,
+            "follow_through_sec": 0.08,
+            "recovery_sec": 0.10,
+            "frame0_pos": [-0.036, 0.052, -0.082],
+            "frame0_rot_deg": [-14.0, 10.0, -8.0],
+            "windup_pos": [0.022, 0.078, 0.038],
+            "windup_rot_deg": [18.0, -10.0, -16.0],
+            "strike_pos": [-0.074, 0.032, -0.190],
+            "strike_rot_deg": [-30.0, 18.0, -12.0],
+            "follow_through_pos": [-0.062, 0.014, -0.154],
+            "follow_through_rot_deg": [-22.0, 14.0, -8.0],
+            "hand_curl_delta": 0.08
+          }
+        }
+      }
+    },
+    "pickaxe": {
+      "slot_index": 5,
+      "name_zh": "精铁矿镐",
+      "primary_asset_id": "c2_wep_tool_mithril_tip_mining_pickaxe",
+      "fallback_asset_ids": [
+        "c5_wt_tool_prospector_compass_geode_pick",
+        "c2_wep_copperanvil_runic_warhammer",
+        "c9_wpn_dawn_giltridge_longsword"
+      ],
+      "hand_pose": "weapon_grip",
+      "grip_socket": "weapon_grip_R",
+      "rig_rest_offset": [0.09, -0.02, -0.02],
+      "local_position": [0.0265, -0.1712, 0.0442],
+      "local_rotation_deg": [-14.0, 68.0, -16.0],
+      "local_scale": [0.64, 0.64, 0.64],
+      "primary_grip": [0.0, 0.28, 0.0],
+      "secondary_grip": [0.0, 0.12, 0.0],
+      "action_pivot": [0.0, 0.28, 0.0],
+      "tip_anchor": [0.304, 0.86, 0.0],
+      "clearance_envelope": {
+        "min_near_clearance_m": 0.14,
+        "min_wrist_clearance_m": 0.04
+      },
+      "asset_overrides": {
+        "c5_wt_tool_prospector_compass_geode_pick": {
+          "local_position": [0.0240, -0.1350, 0.0320],
+          "local_rotation_deg": [-14.0, 68.0, -14.0],
+          "local_scale": [1.18, 1.18, 1.18],
+          "tip_anchor": [0.111, 0.39, 0.0]
+        },
+        "c2_wep_copperanvil_runic_warhammer": {
+          "local_position": [0.0280, -0.1680, 0.0420],
+          "local_rotation_deg": [-14.0, 68.0, -14.0],
+          "local_scale": [0.54, 0.54, 0.54],
+          "tip_anchor": [0.212, 1.18, 0.0]
+        },
+        "c9_wpn_dawn_giltridge_longsword": {
+          "local_position": [-0.0452, -0.1178, 0.0193],
+          "local_rotation_deg": [-16.0, -24.0, -14.0],
+          "local_scale": [0.56, 0.56, 0.56],
+          "tip_anchor": [0.0, 1.3625, 0.0]
+        }
+      },
+      "swing_timeline": {
+        "default_action": "mine",
+        "actions": {
+          "mine": {
+            "total_duration_sec": 0.36,
+            "windup_sec": 0.09,
+            "strike_sec": 0.09,
+            "follow_through_sec": 0.07,
+            "recovery_sec": 0.11,
+            "frame0_pos": [0.022, 0.076, 0.036],
+            "frame0_rot_deg": [32.0, -8.0, -12.0],
+            "windup_pos": [0.045, 0.145, 0.062],
+            "windup_rot_deg": [52.0, -12.0, -16.0],
+            "strike_pos": [-0.088, -0.115, -0.165],
+            "strike_rot_deg": [-68.0, 16.0, 20.0],
+            "follow_through_pos": [-0.098, -0.138, -0.140],
+            "follow_through_rot_deg": [-74.0, 18.0, 24.0],
+            "hand_curl_delta": 0.10
+          },
+          "swing": {
+            "total_duration_sec": 0.34,
+            "windup_sec": 0.08,
+            "strike_sec": 0.09,
+            "follow_through_sec": 0.07,
+            "recovery_sec": 0.10,
+            "frame0_pos": [-0.055, 0.058, -0.050],
+            "frame0_rot_deg": [24.0, -6.0, -10.0],
+            "windup_pos": [0.038, 0.130, 0.050],
+            "windup_rot_deg": [46.0, -10.0, -14.0],
+            "strike_pos": [-0.084, -0.108, -0.155],
+            "strike_rot_deg": [-64.0, 14.0, 18.0],
+            "follow_through_pos": [-0.092, -0.128, -0.132],
+            "follow_through_rot_deg": [-70.0, 16.0, 22.0],
+            "hand_curl_delta": 0.09
+          }
+        }
+      }
+    },
+    "ration": {
+      "slot_index": 6,
+      "name_zh": "热麦饼干粮",
+      "primary_asset_id": "c6_feast_wheat_ear_round_boule",
+      "fallback_asset_ids": [
+        "c11_snk_honey_oat_trailcake",
+        "c6_feast_cinnamon_apple_lattice_pie",
+        "pi_item_potion_bottle",
+        "pi_item_coin_pouch"
+      ],
+      "hand_pose": "item_hold",
+      "grip_socket": "weapon_grip_R",
+      "rig_rest_offset": [0.05, -0.01, -0.02],
+      "local_position": [0.0021, -0.0082, -0.0020],
+      "local_rotation_deg": [18.0, -22.0, 8.0],
+      "local_scale": [0.58, 0.58, 0.58],
+      "primary_grip": [0.0, 0.015, 0.0],
+      "secondary_grip": [0.0, 0.06, 0.0],
+      "action_pivot": [0.0, 0.04, 0.0],
+      "tip_anchor": [0.0, 0.114, 0.0],
+      "clearance_envelope": {
+        "min_near_clearance_m": 0.18,
+        "min_wrist_clearance_m": 0.02
+      },
+      "asset_overrides": {
+        "c11_snk_honey_oat_trailcake": {
+          "local_position": [0.0020, -0.0075, -0.0020],
+          "local_rotation_deg": [20.0, -20.0, 8.0],
+          "local_scale": [0.56, 0.56, 0.56]
+        },
+        "c6_feast_cinnamon_apple_lattice_pie": {
+          "local_position": [0.0020, -0.0080, -0.0020],
+          "local_rotation_deg": [20.0, -20.0, 8.0],
+          "local_scale": [0.58, 0.58, 0.58]
+        },
+        "pi_item_potion_bottle": {
+          "local_position": [0.0080, -0.0780, -0.0120],
+          "local_rotation_deg": [10.0, -18.0, 6.0],
+          "local_scale": [0.92, 0.92, 0.92]
+        },
+        "pi_item_coin_pouch": {
+          "local_position": [0.0060, -0.0640, -0.0080],
+          "local_rotation_deg": [12.0, -18.0, 6.0],
+          "local_scale": [0.92, 0.92, 0.92]
+        }
+      },
+      "swing_timeline": {
+        "default_action": "eat",
+        "actions": {
+          "eat": {
+            "total_duration_sec": 0.42,
+            "windup_sec": 0.10,
+            "strike_sec": 0.12,
+            "follow_through_sec": 0.08,
+            "recovery_sec": 0.12,
+            "frame0_pos": [-0.068, 0.048, 0.036],
+            "frame0_rot_deg": [14.0, 18.0, 8.0],
+            "windup_pos": [-0.120, 0.095, 0.072],
+            "windup_rot_deg": [24.0, 28.0, 12.0],
+            "strike_pos": [-0.148, 0.112, 0.092],
+            "strike_rot_deg": [32.0, 32.0, 14.0],
+            "follow_through_pos": [-0.115, 0.082, 0.066],
+            "follow_through_rot_deg": [18.0, 22.0, 10.0],
+            "hand_curl_delta": 0.08
+          }
+        }
+      }
+    },
+    "lantern": {
+      "slot_index": 7,
+      "name_zh": "烬火提灯",
+      "primary_asset_id": "pi_item_lantern_small",
+      "fallback_asset_ids": [
+        "c10_urb_brass_windproof_lamp",
+        "pi_item_potion_bottle"
+      ],
+      "hand_pose": "lantern_hold",
+      "grip_socket": "bucket_handle_R",
+      "rig_rest_offset": [0.06, 0.03, -0.04],
+      "local_position": [0.0212, -0.2192, -0.0179],
+      "local_rotation_deg": [6.0, -16.0, 4.0],
+      "local_scale": [0.94, 0.94, 0.94],
+      "primary_grip": [0.0, 0.235, 0.0],
+      "secondary_grip": [0.0, 0.12, 0.0],
+      "action_pivot": [0.0, 0.235, 0.0],
+      "tip_anchor": [0.0, 0.12, 0.0],
+      "clearance_envelope": {
+        "min_near_clearance_m": 0.18,
+        "min_wrist_clearance_m": 0.03
+      },
+      "focal_vfx": {
+        "kind": "lantern_flame",
+        "socket_local": [0.0, 0.12, 0.0],
+        "orb_radius_m": 0.0,
+        "color": [1.0, 0.78, 0.34, 1.0],
+        "emission_color": [1.0, 0.66, 0.20, 1.0],
+        "emission_energy": 1.6,
+        "light_energy": 1.15,
+        "light_range_m": 7.5,
+        "cast_boost_energy": 2.4
+      },
+      "asset_overrides": {
+        "c10_urb_brass_windproof_lamp": {
+          "local_position": [0.0140, -0.2100, -0.0140],
+          "local_rotation_deg": [6.0, -16.0, 4.0],
+          "local_scale": [0.16, 0.16, 0.16],
+          "focal_socket_local": [0.0, 1.15, 0.0]
+        },
+        "pi_item_potion_bottle": {
+          "local_position": [0.0120, -0.1480, -0.0140],
+          "local_rotation_deg": [6.0, -16.0, 4.0],
+          "local_scale": [0.96, 0.96, 0.96],
+          "focal_socket_local": [0.0, 0.11, 0.0]
+        }
+      },
+      "swing_timeline": {
+        "default_action": "raise",
+        "actions": {
+          "raise": {
+            "total_duration_sec": 0.44,
+            "windup_sec": 0.08,
+            "strike_sec": 0.16,
+            "follow_through_sec": 0.10,
+            "recovery_sec": 0.10,
+            "frame0_pos": [-0.032, 0.062, -0.068],
+            "frame0_rot_deg": [-6.0, 4.0, 2.0],
+            "windup_pos": [-0.048, 0.095, -0.102],
+            "windup_rot_deg": [-10.0, 6.0, 4.0],
+            "strike_pos": [-0.058, 0.128, -0.138],
+            "strike_rot_deg": [-12.0, 8.0, 4.0],
+            "follow_through_pos": [-0.046, 0.108, -0.118],
+            "follow_through_rot_deg": [-8.0, 6.0, 2.0],
+            "hand_curl_delta": 0.04
+          },
+          "swing": {
+            "total_duration_sec": 0.40,
+            "windup_sec": 0.07,
+            "strike_sec": 0.14,
+            "follow_through_sec": 0.09,
+            "recovery_sec": 0.10,
+            "frame0_pos": [-0.032, 0.062, -0.068],
+            "frame0_rot_deg": [-6.0, 4.0, 2.0],
+            "windup_pos": [-0.046, 0.092, -0.098],
+            "windup_rot_deg": [-10.0, 6.0, 4.0],
+            "strike_pos": [-0.056, 0.122, -0.132],
+            "strike_rot_deg": [-12.0, 8.0, 4.0],
+            "follow_through_pos": [-0.044, 0.102, -0.112],
+            "follow_through_rot_deg": [-8.0, 6.0, 2.0],
+            "hand_curl_delta": 0.04
+          }
+        }
+      }
+    },
+    "map": {
+      "slot_index": 8,
+      "name_zh": "王城舆图",
+      "primary_asset_id": "c11_col_parchment_map_scrollcase",
+      "fallback_asset_ids": [
+        "pi_item_parchment_sheet",
+        "pi_item_ledger_book",
+        "pi_item_coin_pouch",
+        "pi_item_rope_coil"
+      ],
+      "hand_pose": "item_hold",
+      "grip_socket": "weapon_grip_R",
+      "rig_rest_offset": [0.02, -0.01, -0.02],
+      "local_position": [-0.0179, -0.0183, -0.0246],
+      "local_rotation_deg": [26.0, -16.0, 6.0],
+      "local_scale": [0.44, 0.44, 0.44],
+      "primary_grip": [0.06, 0.05, 0.02],
+      "secondary_grip": [-0.08, 0.05, 0.02],
+      "action_pivot": [0.0, 0.08, 0.0],
+      "tip_anchor": [0.0, 0.252, 0.0],
+      "clearance_envelope": {
+        "min_near_clearance_m": 0.16,
+        "min_wrist_clearance_m": 0.02
+      },
+      "asset_overrides": {
+        "pi_item_parchment_sheet": {
+          "local_position": [-0.0140, -0.0120, -0.0160],
+          "local_rotation_deg": [32.0, -14.0, 4.0],
+          "local_scale": [0.68, 0.68, 0.68]
+        },
+        "pi_item_ledger_book": {
+          "local_position": [-0.0160, -0.0160, -0.0180],
+          "local_rotation_deg": [28.0, -16.0, 6.0],
+          "local_scale": [0.72, 0.72, 0.72]
+        },
+        "pi_item_coin_pouch": {
+          "local_position": [0.0050, -0.0520, -0.0080],
+          "local_rotation_deg": [14.0, -16.0, 4.0],
+          "local_scale": [0.90, 0.90, 0.90]
+        },
+        "pi_item_rope_coil": {
+          "local_position": [0.0040, -0.0240, -0.0080],
+          "local_rotation_deg": [24.0, -16.0, 6.0],
+          "local_scale": [0.85, 0.85, 0.85]
+        }
+      },
+      "swing_timeline": {
+        "default_action": "inspect",
+        "actions": {
+          "inspect": {
+            "total_duration_sec": 0.40,
+            "windup_sec": 0.08,
+            "strike_sec": 0.14,
+            "follow_through_sec": 0.08,
+            "recovery_sec": 0.10,
+            "frame0_pos": [-0.062, 0.044, -0.034],
+            "frame0_rot_deg": [12.0, 10.0, -4.0],
+            "windup_pos": [-0.095, 0.068, -0.048],
+            "windup_rot_deg": [18.0, 14.0, -6.0],
+            "strike_pos": [-0.112, 0.084, -0.056],
+            "strike_rot_deg": [22.0, 16.0, -6.0],
+            "follow_through_pos": [-0.092, 0.066, -0.044],
+            "follow_through_rot_deg": [16.0, 12.0, -4.0],
+            "hand_curl_delta": 0.02
+          },
+          "swing": {
+            "total_duration_sec": 0.36,
+            "windup_sec": 0.07,
+            "strike_sec": 0.12,
+            "follow_through_sec": 0.08,
+            "recovery_sec": 0.09,
+            "frame0_pos": [-0.062, 0.044, -0.034],
+            "frame0_rot_deg": [12.0, 10.0, -4.0],
+            "windup_pos": [-0.092, 0.066, -0.046],
+            "windup_rot_deg": [18.0, 14.0, -6.0],
+            "strike_pos": [-0.108, 0.080, -0.052],
+            "strike_rot_deg": [22.0, 16.0, -6.0],
+            "follow_through_pos": [-0.086, 0.062, -0.040],
+            "follow_through_rot_deg": [16.0, 12.0, -4.0],
+            "hand_curl_delta": 0.02
+          }
+        }
+      }
+    },
+    "empty": {
+      "slot_index": 0,
+      "name_zh": "空手",
+      "primary_asset_id": "fp_first_person_arms_hands",
+      "fallback_asset_ids": [],
+      "hand_pose": "open_idle",
+      "grip_socket": "weapon_grip_R",
+      "rig_rest_offset": [0.0, 0.0, 0.0],
+      "local_position": [0.0, 0.0, 0.0],
+      "local_rotation_deg": [0.0, 0.0, 0.0],
+      "local_scale": [1.0, 1.0, 1.0],
+      "primary_grip": [0.0, 0.0, 0.0],
+      "secondary_grip": [0.0, 0.0, 0.0],
+      "action_pivot": [0.0, 0.0, 0.0],
+      "tip_anchor": [0.0, 0.0, -0.12],
+      "clearance_envelope": {
+        "min_near_clearance_m": 0.11,
+        "min_wrist_clearance_m": 0.0
+      },
+      "swing_timeline": {
+        "default_action": "swing",
+        "actions": {
+          "swing": {
+            "total_duration_sec": 0.26,
+            "windup_sec": 0.05,
+            "strike_sec": 0.08,
+            "follow_through_sec": 0.05,
+            "recovery_sec": 0.08,
+            "frame0_pos": [-0.062, 0.018, -0.072],
+            "frame0_rot_deg": [-10.0, 14.0, 12.0],
+            "windup_pos": [0.028, -0.024, 0.036],
+            "windup_rot_deg": [10.0, -12.0, -10.0],
+            "strike_pos": [-0.115, 0.032, -0.165],
+            "strike_rot_deg": [-18.0, 26.0, 24.0],
+            "follow_through_pos": [-0.095, 0.014, -0.125],
+            "follow_through_rot_deg": [-14.0, 20.0, 18.0],
+            "hand_curl_delta": 0.55
+          }
+        }
+      }
+    }
+  }
+}
