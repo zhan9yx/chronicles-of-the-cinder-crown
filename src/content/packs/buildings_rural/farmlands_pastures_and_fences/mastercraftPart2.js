@@ -1709,39 +1709,6 @@ function _upgradeWthmEntry(entry, cfg) {
   return Object.freeze(out);
 }
 
-// Turn 14 3D waterLayout v2 measured from wt_01_castiron_pump_well stone catch trough
-// (interior x=63..93 -> [0.056, 0.296], z=29..67 -> [-0.152, 0.152], floorY=0.072,
-//  east overflow notch starts at y=16 -> 0.128 so levelY=0.12, waveM=0.006, rimY=0.16;
-//  spout tip ends at x=71 (0.128m), y=67..68 (0.536..0.552m), z=0).
-const _WTHM_PUMP_WELL_WATER = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'pump_catch_trough',
-      outlineXZ: Object.freeze([
-        Object.freeze([0.056, -0.152]),
-        Object.freeze([0.296, -0.152]),
-        Object.freeze([0.296, 0.152]),
-        Object.freeze([0.056, 0.152]),
-      ]),
-      bottomY: 0.072,
-      levelY: 0.12,
-      rimY: 0.16,
-      waveM: 0.006,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'pump_spout_pour',
-      kind: 'pour',
-      source: Object.freeze([0.132, 0.538, 0]),
-      receiver: 'pump_catch_trough',
-      landingXZ: Object.freeze([0.168, 0]),
-      widthM: 0.024,
-    }),
-  ]),
-});
-
 // Turn 14 3D waterLayout v2 measured from wt_01_clay_rainwater_cistern terracotta jar interior
 // (regular octagon r=0.176m centered at (0.04, -0.016), all 8 vertices clear at y=70..72;
 //  floorY=0.12, overflow notch starts at y=71 -> 0.568 so levelY=0.552, waveM=0.006, rimY=0.608;
@@ -1786,7 +1753,6 @@ const _WTHM_DELEGATES = Object.freeze({
     span: Object.freeze([104, 122, 88]),
     bounds: Object.freeze({ min: Object.freeze({ x: -0.416, y: 0, z: -0.352 }), max: Object.freeze({ x: 0.416, y: 0.976, z: 0.352 }) }),
     oneArg: true,
-    waterLayout: _WTHM_PUMP_WELL_WATER,
   }),
   c10_frm_clay_rainwater_cistern: Object.freeze({
     mod: _wthmMod1,

@@ -3201,29 +3201,6 @@ function _upgradeWthmEntry(entry, cfg) {
   return Object.freeze(out);
 }
 
-// Turn 14 3D waterLayout v2 measured from wt_02_basalt_quenching_trough hollow cavity
-// (interior x=14..74 -> [-0.712, 0.264], z=18..54 -> [-0.344, 0.248], inset 0.008m;
-//  floorY=0.256, levelY=0.64, rimY=0.736, waveM=0.006, still bath).
-const _WTHM_QUENCH_TROUGH_WATER = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'basalt_quenching_oil_basin',
-      outlineXZ: Object.freeze([
-        Object.freeze([-0.704, -0.336]),
-        Object.freeze([0.256, -0.336]),
-        Object.freeze([0.256, 0.24]),
-        Object.freeze([-0.704, 0.24]),
-      ]),
-      bottomY: 0.256,
-      levelY: 0.64,
-      rimY: 0.736,
-      waveM: 0.006,
-    }),
-  ]),
-  flows: Object.freeze([]),
-});
-
 const _WTHM_DELEGATES = Object.freeze({
   c4_ca_furn_basalt_quenching_oil_trough: Object.freeze({
     mod: _wthmMod0,
@@ -3231,7 +3208,6 @@ const _WTHM_DELEGATES = Object.freeze({
     span: Object.freeze([107, 72, 63]),
     bounds: Object.freeze({ min: Object.freeze({ x: -0.856, y: 0, z: -0.504 }), max: Object.freeze({ x: 0.856, y: 1.152, z: 0.504 }) }),
     oneArg: true,
-    waterLayout: _WTHM_QUENCH_TROUGH_WATER,
   }),
 });
 

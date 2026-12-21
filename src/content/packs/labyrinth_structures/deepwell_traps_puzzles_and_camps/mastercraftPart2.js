@@ -2454,7 +2454,7 @@ function _upgradeWtHmEntry(entry, cfg) {
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c11_trp_dual_level_sluice_lock: Object.freeze({ mod: _wtHmMod0, vs: 0.008, span: Object.freeze([128, 88, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.512, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.512, y: 0.704, z: 0.384 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "upper_intake_lock_basin", outlineXZ: Object.freeze([Object.freeze([-0.416, -0.24]), Object.freeze([-0.064, -0.24]), Object.freeze([-0.064, 0.24]), Object.freeze([-0.416, 0.24])]), bottomY: 0.232, levelY: 0.34, rimY: 0.368, waveM: 0.008 }), Object.freeze({ id: "lower_discharge_lock_basin", outlineXZ: Object.freeze([Object.freeze([0.048, -0.24]), Object.freeze([0.4, -0.24]), Object.freeze([0.4, 0.24]), Object.freeze([0.048, 0.24])]), bottomY: 0.072, levelY: 0.18, rimY: 0.208, waveM: 0.008 })]), flows: Object.freeze([Object.freeze({ id: "equalizer_culvert_cascade", kind: "cascade", source: Object.freeze([0.04, 0.288, 0]), receiver: "lower_discharge_lock_basin", landingXZ: Object.freeze([0.072, 0]), widthM: 0.208, spanXZ: Object.freeze([0, 1]) })]) }) }),
+  c11_trp_dual_level_sluice_lock: Object.freeze({ mod: _wtHmMod0, vs: 0.008, span: Object.freeze([128, 88, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.512, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.512, y: 0.704, z: 0.384 }) }) }),
   c11_trp_portable_whetstone_forge: Object.freeze({ mod: _wtHmMod1, vs: 0.008, span: Object.freeze([113, 97, 61]), bounds: Object.freeze({ min: Object.freeze({ x: -0.452, y: 0, z: -0.244 }), max: Object.freeze({ x: 0.452, y: 0.776, z: 0.244 }) }) }),
 });
 

@@ -2295,7 +2295,7 @@ function _upgradeWtHmEntry(entry, cfg) {
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c8_rnch_long_timber_water_trough: Object.freeze({ mod: _wtHmMod0, vs: 0.008, span: Object.freeze([140, 62, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.56, y: 0, z: -0.232 }), max: Object.freeze({ x: 0.56, y: 0.496, z: 0.232 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "timber_water_trough_pool", outlineXZ: Object.freeze([Object.freeze([-0.416, -0.104]), Object.freeze([0.432, -0.104]), Object.freeze([0.432, 0.104]), Object.freeze([-0.416, 0.104])]), bottomY: 0.152, levelY: 0.304, rimY: 0.352, waveM: 0.0018 })]), flows: Object.freeze([Object.freeze({ id: "inlet_gooseneck_pour", kind: "pour", source: Object.freeze([-0.41, 0.408, 0]), receiver: "timber_water_trough_pool", landingXZ: Object.freeze([-0.38, 0]), widthM: 0.024 })]) }) }),
+  c8_rnch_long_timber_water_trough: Object.freeze({ mod: _wtHmMod0, vs: 0.008, span: Object.freeze([140, 62, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.56, y: 0, z: -0.232 }), max: Object.freeze({ x: 0.56, y: 0.496, z: 0.232 }) }) }),
 });
 
 export function upgradeRanchPart1Entry(entry) {

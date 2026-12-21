@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c8_art_ancient_coin_collector_tray",
-      "inputDigest": "988cfbdd57542932b0be39c617c6f32a13c352dcb51011fd92f53d44433f301f",
+      "inputDigest": "299aa60889de054bf34e517342cfbfacb1b463f9e79adb4468ad2ac1167533f3",
       "metrics": {
         "bounds": {
           "min": {
@@ -72,7 +72,7 @@
     },
     {
       "id": "c8_art_astral_brass_compass",
-      "inputDigest": "8e697796bb3246ff34dcfe4431de40a097255f5c063cd4cb645f452cf809ae3b",
+      "inputDigest": "484087f259fd6a8f3e3d6d4326c2fe50388c914ac494049be38b630f1be0e704",
       "metrics": {
         "bounds": {
           "min": {
@@ -140,7 +140,7 @@
     },
     {
       "id": "c8_art_aurora_mending_elixir",
-      "inputDigest": "8801e8a48f857c188fb543fc0449e66a9132209cd4138ed91dac3ff79f0a881b",
+      "inputDigest": "72a3fd5a689529d17179963b14782c2135d320315c66fa496ac4920f95eaf208",
       "metrics": {
         "bounds": {
           "min": {
@@ -208,7 +208,7 @@
     },
     {
       "id": "c8_art_bellows_reed_accordion",
-      "inputDigest": "10014a747c107f22ddd83988e5975ce30878d6edabf0349e80665b6824300422",
+      "inputDigest": "bf6cf245dc1ad466683ca157423fec94f176148c4d8461144cc40e93b79f1437",
       "metrics": {
         "bounds": {
           "min": {
@@ -276,7 +276,7 @@
     },
     {
       "id": "c8_art_botanical_herbarium_tome",
-      "inputDigest": "523290f7823d6d108a7b7140b243654d2d4c5f8c413566d3f8f3ad1b489665af",
+      "inputDigest": "b1400a58df0699cedab40eb32a61e6edd40f8aa3a1a077cdd3ef67411979affc",
       "metrics": {
         "bounds": {
           "min": {
@@ -344,7 +344,7 @@
     },
     {
       "id": "c8_art_brass_bar_marimba_frame",
-      "inputDigest": "554d833752d2d568d205280c13edc0dbccadd3ebbf1af902615c1ba27ea99fc1",
+      "inputDigest": "2692a99cadc7e347bd48e07586d2b4e5d5bee789031b06b83bc7b5cbcbaf67c8",
       "metrics": {
         "bounds": {
           "min": {
@@ -412,7 +412,7 @@
     },
     {
       "id": "c8_art_brass_chime_music_box",
-      "inputDigest": "fa3ccbcf66eeacbeb0ccfc71eb88f720c44bfa937b1b3e8cd46b078f823c2185",
+      "inputDigest": "3178529caf1ed84dbb58ee644f278ae40bbcc0545e6e319dd5d98582dbac2925",
       "metrics": {
         "bounds": {
           "min": {
@@ -480,7 +480,7 @@
     },
     {
       "id": "c8_art_brass_coiled_hunt_horn",
-      "inputDigest": "0792865d5837f589f56ac3ee567e07da9beb91a635297e154bcf6c1f033e2b7a",
+      "inputDigest": "df4a18f77325712acce535b19a5c60faaa4acfd6ae7b1ddaeb3b67b4ac59e7c4",
       "metrics": {
         "bounds": {
           "min": {
@@ -548,7 +548,7 @@
     },
     {
       "id": "c8_art_carved_wood_frame_harp",
-      "inputDigest": "33b87145ac7c7f451b62c67e3fe116b30690a385a2abc311f7ab52baedc5965a",
+      "inputDigest": "40b231f91676b770fb29e55dab75c14617d656a56f6e0607f12e1dbe44b39e3f",
       "metrics": {
         "bounds": {
           "min": {
@@ -616,7 +616,7 @@
     },
     {
       "id": "c8_art_carved_wood_vanity_box",
-      "inputDigest": "700c652f3d73c9721d4b6107d631cce5c8ec0d6dd6e2b84c367b1e28fc071b21",
+      "inputDigest": "9ef6cc51605b233ac98ab6f143eb844acbc560f4dadb25243aaebfe3ea27dbb5",
       "metrics": {
         "bounds": {
           "min": {
@@ -684,7 +684,7 @@
     },
     {
       "id": "c8_art_celadon_twin_lug_vase",
-      "inputDigest": "55b846bc5c7dcae176eb3fa000f723b1cab352ff28edb5f0d3e1b75c72ba7c82",
+      "inputDigest": "f8f29f7c126487f36ec2c00092df2613dba9398621082425ef7cdaa539a11f50",
       "metrics": {
         "bounds": {
           "min": {
@@ -752,7 +752,7 @@
     },
     {
       "id": "c8_art_clarity_mana_draught",
-      "inputDigest": "29d5970cabfcebf58bc10988ebe9186466fefc3a3c27b91387784d406a307c51",
+      "inputDigest": "710e14ef6f473fc50fcf219c0c0d8635ecc69d98bf103eca5d80623edef51a35",
       "metrics": {
         "bounds": {
           "min": {
@@ -820,7 +820,7 @@
     },
     {
       "id": "c8_art_enchanted_storm_lantern",
-      "inputDigest": "5f5ac616287aa5199cbe4120cf0914904562336a9d3e59a9239ad1dafa8aabde",
+      "inputDigest": "faa8f02d5a7628ba5d7ae34b07524f978a9b63ea4a2538d1d30f6a8b481b006e",
       "metrics": {
         "bounds": {
           "min": {
@@ -888,7 +888,7 @@
     },
     {
       "id": "c8_art_filigree_enamel_platter",
-      "inputDigest": "78bfa87832290d11fc9aac11fbb924b14434766a2777ba06f60c1c0a7aa97852",
+      "inputDigest": "b146ab102800f24c7838fa0c39a07f5b5342bd4aa099cf8b82a4cd6d83334087",
       "metrics": {
         "bounds": {
           "min": {
@@ -956,7 +956,7 @@
     },
     {
       "id": "c8_art_firefly_wicker_lantern",
-      "inputDigest": "d02c08fd4e998bcfcf1c4c30cd679c9ee2c24f831818c16732558e6a197e1276",
+      "inputDigest": "48d75f1ed42de23acd15b8fb15b2adccb603abe92ef3c44f61df191bce283a99",
       "metrics": {
         "bounds": {
           "min": {
@@ -1024,7 +1024,7 @@
     },
     {
       "id": "c8_art_frostward_warming_cordial",
-      "inputDigest": "e35182c35433a589a60693fe4b2157ad5e595fad7001e1dcb994414f0a8389d9",
+      "inputDigest": "bab04fd5b6dc9cbd452b0ad4dcc2afab9d793395a99e0e12444331aaa011b48d",
       "metrics": {
         "bounds": {
           "min": {
@@ -1092,7 +1092,7 @@
     },
     {
       "id": "c8_art_goldthread_brocade_rug",
-      "inputDigest": "a237a864113b29628511c3100728c88c0da6950e236a893e41ee18dead54448a",
+      "inputDigest": "dd4f32a6f7f7acf62b9965e5ce5eafc511efd63f5c036e3e2a405d42ac83b012",
       "metrics": {
         "bounds": {
           "min": {
@@ -1160,7 +1160,7 @@
     },
     {
       "id": "c8_art_insect_amber_display_case",
-      "inputDigest": "b45f7bd1eccd0e7516646f411d38868d7f3ae74df0acb99f8643049807945bb7",
+      "inputDigest": "8b9ba796af9ec6c0b724b0998be6f08e8819d0ad7df63b2df4d425117248a82a",
       "metrics": {
         "bounds": {
           "min": {
@@ -1228,7 +1228,7 @@
     },
     {
       "id": "c8_art_muttonfat_porcelain_pot",
-      "inputDigest": "a149f6934d18c725ae4558b91d117105562c994a054eae9922930cd53f31a72f",
+      "inputDigest": "dfc6b31fc1ea61867541bfe23a883df75d6c2404ed315140a7b3c44c784c22ae",
       "metrics": {
         "bounds": {
           "min": {
@@ -1296,7 +1296,7 @@
     },
     {
       "id": "c8_art_nautical_brass_sextant",
-      "inputDigest": "bb7cadaeca2195eef61c9d1ba7f31591d7deb09c722dad4f070a5e162449930e",
+      "inputDigest": "f53cb62e40a0de4e03928bb15a7a2d013da59f51785ef03c4fc1418e687dbdf2",
       "metrics": {
         "bounds": {
           "min": {
@@ -1364,7 +1364,7 @@
     },
     {
       "id": "c8_art_nightvision_cateye_tonic",
-      "inputDigest": "eac01d9065322eded24a9d544434e30b7e9950e6cbe9a9cf75cc45313513d52f",
+      "inputDigest": "2cf03e10448eb8bc41fa452326c5918450f1bd51e3f2646df7084c046497749b",
       "metrics": {
         "bounds": {
           "min": {
@@ -1432,7 +1432,7 @@
     },
     {
       "id": "c8_art_openwork_pocket_watch",
-      "inputDigest": "b2915f2390b1554e187737e32a6204c2d3f98e3f9bb1c16218324549ea28cb8a",
+      "inputDigest": "15d24ab0a881484449cef72d14059d4d7be54b3256ace0147e02e8fc23f0ba6e",
       "metrics": {
         "bounds": {
           "min": {
@@ -1500,7 +1500,7 @@
     },
     {
       "id": "c8_art_oxhide_double_headed_drum",
-      "inputDigest": "6757329f47f7c8af27b74d007f3ad09619f42501f121310d2975b945a7aae5fd",
+      "inputDigest": "3d8bd979b7c8388df43822054f50b18f5e73c88c88e5ed81cac79771c24a1586",
       "metrics": {
         "bounds": {
           "min": {
@@ -1568,7 +1568,7 @@
     },
     {
       "id": "c8_art_pearwood_bentneck_lute",
-      "inputDigest": "18e642bd1c00ff597845580f30a3947f0edfe35f69d8174dfa7a9a007d6c7e83",
+      "inputDigest": "b5b73419a6e072115094916bfdaa897e7234567a18a010d3f7d9d6f42a507e03",
       "metrics": {
         "bounds": {
           "min": {
@@ -1636,7 +1636,7 @@
     },
     {
       "id": "c8_art_pestward_incense_casket",
-      "inputDigest": "30c674aeff6f888a54f0712a8f8b5a8d7a6850caa492f45f9393b1268ed09c29",
+      "inputDigest": "c45c401ce856ddb5c507625253a8306fa42b45c106807deed59f7c900fdc1f10",
       "metrics": {
         "bounds": {
           "min": {
@@ -1704,7 +1704,7 @@
     },
     {
       "id": "c8_art_purifying_crystal_pitcher",
-      "inputDigest": "b8932a136e46e88512884f660d846eeebd22c9201b00c804c591cc6670ffda4d",
+      "inputDigest": "17b4d4eceb357b101579c4a22f1174776f63bf03d0e97f159bb100951f996f11",
       "metrics": {
         "bounds": {
           "min": {
@@ -1772,7 +1772,7 @@
     },
     {
       "id": "c8_art_purple_bamboo_long_flute",
-      "inputDigest": "1e2bb4090bd726fafcf9e29a05ff7b782d512a70075bb10211ed319413aa7115",
+      "inputDigest": "279dcd99a77f5058deb444b74a1bb3fa61a150e4fcd2d19f8396608fd1fe331b",
       "metrics": {
         "bounds": {
           "min": {
@@ -1840,7 +1840,7 @@
     },
     {
       "id": "c8_art_quill_crystal_inkstand",
-      "inputDigest": "f3bb85e7ef94b6346d0ca0b0af2d79836f2c75d517e51ad8cbdea360fa115ea4",
+      "inputDigest": "920d13c620ab205c01bc100b76abd59fc316ea512b4f291b46dbdf3c106cdb26",
       "metrics": {
         "bounds": {
           "min": {
@@ -1908,7 +1908,7 @@
     },
     {
       "id": "c8_art_sealing_wax_stamp_kit",
-      "inputDigest": "adb4faa30800733abbbc0dd99a43b78442d82a188e9a81c18e1cc8d5d38e959a",
+      "inputDigest": "d57692b5e46ba429d123d12bd73dfb682130ac0041d19f672227a86f47a3f133",
       "metrics": {
         "bounds": {
           "min": {
@@ -1976,7 +1976,7 @@
     },
     {
       "id": "c8_art_six_chord_classical_guitar",
-      "inputDigest": "a6f8e1eed9c271962a8b73c9d60e86d490859df768303ffb747edeea5e7d553f",
+      "inputDigest": "4d007a6a75ece6cea1628cf3570716c65e1b3ad3a3cc34ad2330c652f3b178e7",
       "metrics": {
         "bounds": {
           "min": {
@@ -2044,7 +2044,7 @@
     },
     {
       "id": "c8_art_stained_glaze_goblet",
-      "inputDigest": "b5cb9c23cf2110a92981270a6dc53dc4312d31b0687ed907e2cbe73d4400fefa",
+      "inputDigest": "96714092e6af3413137ac36a0432e2c304a86e1ed9e1e4ad444452c34c2dc5c5",
       "metrics": {
         "bounds": {
           "min": {
@@ -2112,7 +2112,7 @@
     },
     {
       "id": "c8_art_vein_prospector_hammer",
-      "inputDigest": "a130a2de62a9a84302b5946033fc809cae4806717632ae7c56331522de9eeddd",
+      "inputDigest": "7385141d4a684e7ad7a8c11a431190ac64d237fd70f86d345935b88e6e03b7ae",
       "metrics": {
         "bounds": {
           "min": {
