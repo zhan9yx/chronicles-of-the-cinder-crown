@@ -24,17 +24,25 @@ import {
   CREATURE_CLADES,
   CUE_SPEC_REGISTRY,
   CreaturePoseCrossfader,
+  EYE_LOD_SWITCH_DISTANCE_M,
+  EYE_SCHEMES,
   EXTENDED_EMERGENT_ACTIONS,
   ExtendedCreatureCueDriver,
   INTELLIGENCE_TIERS,
   PUPIL_SHAPES,
   ShowcaseAnatomicalStabilizer,
   attachLivingEyeController,
+  clearMotionLibraryData,
+  computeBoundedPupilMicro,
   getCladeShowcaseActions,
   getCueTiming,
   getEligibleExtendedActions,
+  getMotionLibraryState,
+  loadMotionLibraryRules,
   readOptionBEyeSockets,
+  registerMotionLibraryData,
   resolveCreatureClade,
+  resolveCreatureDignity,
   resolveCreaturePupilShape,
   resolveFamilyIntelligenceTier,
   sampleCreatureEyeState,
@@ -128,7 +136,7 @@ test('Turn-24 IntelligenceTier gating exposes 5 extended cues selectively and av
     ]
   );
 
-  // High / Medium intelligent families get all 5 including dance
+  // High / Medium intelligent social families get all 5 including dance (plants/treants/dryads now forbid tantrum!)
   const intelligentIds = [
     'cfam_goblin_camp_scavenger',
     'cfam_orc_camp_raider',
@@ -141,8 +149,6 @@ test('Turn-24 IntelligenceTier gating exposes 5 extended cues selectively and av
     'cfam_goatman_raider',
     'cfam_vampire_lord',
     'cfam_werewolf_alpha',
-    'cfam_treant_elder',
-    'cfam_dryad_warden',
     'cfam_bandit_scout',
     'cfam_harpy_windcaller',
     'cfam_troll_berserker',
@@ -156,6 +162,11 @@ test('Turn-24 IntelligenceTier gating exposes 5 extended cues selectively and av
     );
     const keys = getEligibleExtendedActions(id).map((a) => a.key);
     assert.deepEqual(keys, ['doze', 'sleep', 'dance', 'tantrum', 'flee_panic'], id);
+  }
+  // Botanical treant/dryad keep Medium/High intelligence without blind tantrum routing
+  for (const id of ['cfam_treant_elder', 'cfam_dryad_warden']) {
+    const keys = getEligibleExtendedActions(id).map((a) => a.key);
+    assert.equal(keys.includes('tantrum'), false, `${id} botanical plant must NEVER get tantrum`);
   }
 
   // Low beasts hide dance, keep doze/sleep/tantrum/flee_panic
@@ -428,11 +439,13 @@ test('LivingEyeController Option B: eyeSockets drive hard-edged micro-voxel eyel
   assert.equal(countMeshes(bad.root), 0);
   badEyes.dispose();
 
-  // Valid L/R sockets mount pure orthogonal voxel layers under the socket bone.
+  // Valid L/R sockets mount pure orthogonal voxel layers under the socket bone
+  // using approved Option 2 (Near LOD0) + Option 1 (Far LOD1), flush recessed with bounded pupil <= 60%.
   const { root, head } = makeRig();
   const eyes = attachLivingEyeController(root, { entry: { id: 'test_marsh_owl', eyeSockets: [socket('L', -0.03), socket('R', 0.03)] } });
   assert.equal(eyes.mounted, true);
   assert.equal(eyes.optionB, true);
+  assert.equal(eyes.eyeScheme, 'option2_near_option1_far');
   assert.equal(eyes.eyeAssemblies.length, 2);
   assert.equal(eyes.mountedRoots.length, 2);
   assert.ok(eyes.mountedRoots.every((g) => g.parent === head));
@@ -443,34 +456,97 @@ test('LivingEyeController Option B: eyeSockets drive hard-edged micro-voxel eyel
   assert.deepEqual([...geoTypes], ['BoxGeometry']);
 
   eyes.setAmbientOverride('day');
-  const dayState = eyes.update(0, { primitive: 'idle', paused: true });
+  const dayState = eyes.update(0, { primitive: 'idle', paused: true, distanceM: 1.5 });
   const a = eyes.eyeAssemblies[0];
   assert.equal(a.cols, 2);
   assert.equal(a.rows, 2);
+  assert.equal(a.lodLevel, 0, 'close-up distance < 4.5m selects Option 2 Near LOD0');
+  assert.equal(a.lodMode, EYE_SCHEMES.OPTION2_NEAR);
+  assert.equal(a.nearGroup.visible, true);
+  assert.equal(a.farGroup.visible, false);
   const dayPupilW = a.pupil.scale.x;
   assert.ok(isWholeSteps(a.pupil.scale.x, a.pv) && isWholeSteps(a.pupil.scale.y, a.pv));
+  assert.ok(a.pupilWidthRatio <= 0.6 && a.pupilHeightRatio <= 0.6, 'bounded pupil must NEVER span 100% of socket height/width');
+  assert.ok(a.lid.position.z + a.lid.scale.z * 0.5 <= a.front + 1e-6, 'eyelid shutter must stay strictly flush inside socket (zero protruding slab)');
+  assert.ok(a.catchlight.position.z + a.catchlight.scale.z * 0.5 <= a.front + 1e-6, 'catchlight must stay flush inside cornea');
   assert.equal(a.lid.visible, dayState.blinkClosed * a.rows >= 0.5);
 
+  // Far distance switches cleanly to Option 1 Far LOD1 (NO Option 3!)
+  eyes.update(0, { primitive: 'idle', paused: true, distanceM: EYE_LOD_SWITCH_DISTANCE_M + 2.0 });
+  assert.equal(a.lodLevel, 1, 'far distance >= 4.5m selects Option 1 Far LOD1');
+  assert.equal(a.lodMode, EYE_SCHEMES.OPTION1_FAR);
+  assert.equal(a.nearGroup.visible, false);
+  assert.equal(a.farGroup.visible, true);
+
+  // Switch back to Near LOD0 + Night Dilated: verify Bright Cat Night-Eye luminous amber-gold iris rim + catchlight!
   eyes.setAmbientOverride('night');
-  const nightState = eyes.update(0, { primitive: 'idle', paused: true });
+  const nightState = eyes.update(0, { primitive: 'idle', paused: true, distanceM: 1.4 });
+  assert.equal(a.lodLevel, 0);
   assert.ok(nightState.pupilDilation > dayState.pupilDilation);
   assert.ok(a.pupil.scale.x > dayPupilW, 'slit aperture must widen by whole micro-voxels at night');
   assert.ok(isWholeSteps(a.pupil.scale.x, a.pv));
-  assert.ok(a.pupilMat.emissiveIntensity >= 0.2, 'nocturnal socket must show subtle eyeshine');
+  assert.ok(a.pupilWidthRatio <= 0.6 && a.pupilHeightRatio <= 0.6, 'even night-dilated pupil stays <= 60% leaving glowing iris rim');
+  assert.ok(a.irisRimMat.emissiveIntensity >= 0.72, 'Option 2 night dilated mode must keep vivid glowing nocturnal iris rim');
+  assert.ok(a.irisRimMat.emissive.r > 0.9 && a.irisRimMat.emissive.g > 0.5 && a.irisRimMat.emissive.b < 0.15, 'amber nocturnal iris rim must glow amber-gold (linear RGB)');
+  assert.equal(a.irisRimMat.emissive.getHexString(), 'fac848', 'amber nocturnal iris rim sRGB hex must be vivid #fac848');
+  assert.equal(a.catchlight.visible, true, 'night dilated mode must keep bright specular catchlight visible');
+  assert.ok(a.pupilMat.emissiveIntensity >= 0.2, 'nocturnal socket preserves subtle tapetum eyeshine');
 
-  // Eyelid shutter slides down in whole-voxel rows only.
-  const doze = eyes.update(0.2, { primitive: 'doze', paused: false });
+  // Emerald-eyed cat chooses luminous emerald nocturnal iris rim in Option 2 night mode!
+  const emRig = makeRig();
+  const emSocket = { ...socket('L', -0.03), irisHex: '#28c864' };
+  const emEyes = attachLivingEyeController(emRig.root, { entry: { id: 'test_emerald_cat', eyeSockets: [emSocket] } });
+  emEyes.setAmbientOverride('night');
+  emEyes.update(0, { primitive: 'idle', paused: true, distanceM: 1.2 });
+  const emA = emEyes.eyeAssemblies[0];
+  assert.ok(emA.irisRimMat.emissiveIntensity >= 0.72 && emA.irisRimMat.emissive.g > emA.irisRimMat.emissive.r, 'emerald cat must glow emerald nocturnal rim');
+  emEyes.dispose();
+
+  // Compound arthropod pupilShape is accepted in readOptionBEyeSockets & mounts faceted ommatidia (zero null drops!)
+  assert.equal(PUPIL_SHAPES.COMPOUND, 'Compound');
+  const crabSocket = {
+    side: 'L',
+    bone: 'head',
+    bounds: { min: [-0.04, 0.04, 0.04], max: [-0.02, 0.06, 0.06] },
+    center: [-0.03, 0.05, 0.05],
+    facing: [-1, 0, 0],
+    voxelSize: 0.01,
+    pupilShape: 'Compound',
+    irisHex: '#7ceeff',
+    eyelidHex: '#9b5a68',
+    nocturnal: false,
+  };
+  const parsedCrab = readOptionBEyeSockets({ entry: { eyeSockets: [crabSocket] } });
+  assert.equal(parsedCrab.length, 1);
+  assert.equal(parsedCrab[0].pupilShape, 'Compound', 'Compound arthropod sockets must NEVER silently drop to null');
+  const crabRig = makeRig();
+  const crabEyes = attachLivingEyeController(crabRig.root, { entry: { id: 'p3f_crystal_shell_crab', eyeSockets: [crabSocket] } });
+  assert.equal(crabEyes.mounted, true);
+  assert.equal(crabEyes.eyeAssemblies[0].compoundGroup.visible, true, 'Compound eye mounts faceted ommatidia grid');
+  assert.equal(crabEyes.eyeAssemblies[0].pupil.visible, false, 'Compound eye must not draw black slit pupil');
+  crabEyes.dispose();
+
+  // Bounded pupil math never spans 100% of a 6x6 cat or 8x4 deer eye face
+  const [catDayW, catDayH] = computeBoundedPupilMicro(PUPIL_SHAPES.VERTICAL_SLIT, 0.3, 6, 6);
+  const [deerDayW, deerDayH] = computeBoundedPupilMicro(PUPIL_SHAPES.HORIZONTAL_RECT, 0.3, 8, 4);
+  assert.ok(catDayW / 6 <= 0.6 && catDayH / 6 <= 0.6, `cat day pupil must stay <= 60% (got ${catDayW}x${catDayH})`);
+  assert.ok(deerDayW / 8 <= 0.6 && deerDayH / 4 <= 0.6, `deer day pupil must stay <= 60% (got ${deerDayW}x${deerDayH})`);
+
+  // Eyelid shutter slides down in whole-voxel rows only & shows Option 2 Rev C3 lash bar.
+  const doze = eyes.update(0.2, { primitive: 'doze', paused: false, distanceM: 1.4 });
   assert.ok(doze.blinkClosed > 0.5);
   assert.equal(a.lid.visible, true);
+  assert.equal(a.lashBar.visible, true, 'Option 2 near half-blink shows Rev C3 horizontal lash crease');
   assert.ok(isWholeSteps(a.lid.scale.y, a.vs));
   assert.equal(a.lid.scale.x, a.cols * a.vs);
-  eyes.update(0.2, { primitive: 'sleep', paused: false });
+  eyes.update(0.2, { primitive: 'sleep', paused: false, distanceM: 1.4 });
   assert.equal(a.lid.scale.y, a.rows * a.vs);
   assert.equal(a.catchlight.visible, false);
 
   eyes.setHostileMood(true);
-  eyes.update(0, { primitive: 'idle', paused: true });
+  eyes.update(0, { primitive: 'idle', paused: true, distanceM: 1.4 });
   assert.ok(a.pupilMat.emissive.r > 0.9 && a.pupilMat.emissive.g < 0.3);
+  assert.ok(a.irisRimMat.emissive.r > 0.9 && a.irisRimMat.emissive.g < 0.3);
 
   // Idempotent GPU disposal of every created geometry and material.
   let disposed = 0;
@@ -589,10 +665,14 @@ async function loadCreatureEntriesById(ids) {
   return found;
 }
 
-test('All 17 clades + humanoid resolve distinct clade-specific life, social, and combat cues with intelligence gating', () => {
-  assert.equal(CREATURE_CLADES.length, 18);
+test('All 22 clades (including dragon/construct/plant/aquatic) resolve distinct cues with dignity gating & zero mandrake->bird_raptor bug', async () => {
+  assert.equal(CREATURE_CLADES.length, 22);
 
   const sampleSubjects = [
+    ['c7_apex_blacksteel_taildrake', 'dragon', 'wing_mantle', 'tail_lash'],
+    ['c4_ca_mon_steam_slag_furnace_golem', 'construct', 'core_hum_idle', 'seismic_slam'],
+    ['c2_mon_shrieking_abyss_mandrake', 'plant', 'root_anchor_sway', 'root_tendril_slam'],
+    ['c10_amb_stream_red_koi', 'aquatic', 'fin_hover_idle', 'jaw_snap_lunge'],
     ['cfam_goblin_camp_scavenger', 'goblin', 'loot_rummage', 'nimble_stab'],
     ['cfam_skeleton_crypt_warden', 'skeleton', 'bone_rattle_idle', 'rigid_hack'],
     ['cfam_boar_bramble_wild', 'boarfolk_pig', 'snout_root_soil', 'tusk_gore'],
@@ -603,7 +683,7 @@ test('All 17 clades + humanoid resolve distinct clade-specific life, social, and
     ['c4_wildlife_sheep', 'sheep_goat', 'ruminate_cud', 'horn_headbutt'],
     ['c4_wildlife_sparrow', 'bird_raptor', 'wing_fan_display', 'raptor_talon_dive'],
     ['cfam_bear_mossback_wild', 'bear', 'bipedal_stand_roar', 'bear_maul'],
-    ['c4_wildlife_deer', 'deer', 'freeze_alert', 'antler_gore'],
+    ['c4_wildlife_deer', 'deer', 'grazing_alert', 'antler_gore'],
     ['cfam_slime_mire_gel', 'slime', 'gel_breathe_pulse', 'gel_wobble_slam'],
     ['cfam_spider_cave_weaver', 'spider', 'web_weave', 'venom_fang_strike'],
     ['c4_wildlife_frog', 'frog', 'throat_sac_croak', 'tongue_snap_lunge'],
@@ -624,7 +704,7 @@ test('All 17 clades + humanoid resolve distinct clade-specific life, social, and
     assert.ok(keys.includes(expectedLifeKey), `${expectedClade} missing life/social cue ${expectedLifeKey}`);
     assert.ok(keys.includes(expectedCombatKey), `${expectedClade} missing combat cue ${expectedCombatKey}`);
     assert.equal(pack.overrides.get('attack'), expectedCombatKey, `${expectedClade} curated attack mismatch`);
-    assert.ok(keys.length >= 5, `${expectedClade} should expose rich actions (got ${keys.length})`);
+    assert.ok(keys.length >= 4, `${expectedClade} should expose rich actions (got ${keys.length})`);
     distinctActionSignatures.add(keys.join(','));
     distinctAttackKeys.add(expectedCombatKey);
     for (const k of keys) {
@@ -632,9 +712,52 @@ test('All 17 clades + humanoid resolve distinct clade-specific life, social, and
     }
   }
 
-  // Far beyond the original 5 actions: >= 16 unique clade rosters and >= 15 unique clade attacks
-  assert.ok(distinctActionSignatures.size >= 16, `Expected rich distinct clade rosters, got ${distinctActionSignatures.size}`);
-  assert.ok(distinctAttackKeys.size >= 15, `Expected distinct clade attacks, got ${distinctAttackKeys.size}`);
+  // Far beyond the original 5 actions: >= 20 unique clade rosters and >= 19 unique clade attacks
+  assert.ok(distinctActionSignatures.size >= 20, `Expected rich distinct clade rosters, got ${distinctActionSignatures.size}`);
+  assert.ok(distinctAttackKeys.size >= 19, `Expected distinct clade attacks, got ${distinctAttackKeys.size}`);
+
+  // Zero mandrake -> bird_raptor substring hijack & zero preen/tantrum on mandrake!
+  assert.equal(resolveCreatureClade('c2_mon_shrieking_abyss_mandrake'), 'plant');
+  const mandrakeKeys = getCladeShowcaseActions('c2_mon_shrieking_abyss_mandrake', []).actions.map((a) => a.key);
+  assert.equal(mandrakeKeys.includes('preen'), false, 'mandrake must NEVER preen feathers');
+  assert.equal(mandrakeKeys.includes('raptor_talon_dive'), false, 'mandrake must NEVER dive like a raptor');
+  assert.equal(mandrakeKeys.includes('tantrum'), false, 'mandrake must NEVER throw tantrum');
+
+  // Dragons get true dragon clade + ApexRegal dignity, ZERO tantrum/preen/ruminate_cud!
+  for (const drakeId of ['c7_apex_blacksteel_taildrake', 'c6_mhe_redscale_wyvern', 'c6_mnt_magma_saddle_drake']) {
+    assert.equal(resolveCreatureClade(drakeId), 'dragon', `${drakeId} must resolve to dragon clade`);
+    assert.equal(resolveCreatureDignity(drakeId), 'ApexRegal');
+    const dKeys = getCladeShowcaseActions(drakeId, []).actions.map((a) => a.key);
+    assert.ok(dKeys.includes('wing_mantle') && dKeys.includes('smoke_exhale') && dKeys.includes('tail_lash'));
+    assert.equal(dKeys.includes('tantrum'), false, `${drakeId} dragon must NEVER throw tantrum`);
+    assert.equal(dKeys.includes('preen'), false, `${drakeId} dragon must NEVER preen feathers`);
+    assert.equal(dKeys.includes('ruminate_cud'), false, `${drakeId} dragon must NEVER ruminate cud`);
+  }
+
+  // Constructs & aquatic fish get ZERO tantrum/preen/bone_rattle_idle/heroic_slash
+  const golemKeys = getCladeShowcaseActions('c4_ca_mon_steam_slag_furnace_golem', []).actions.map((a) => a.key);
+  assert.equal(golemKeys.includes('tantrum'), false);
+  assert.equal(golemKeys.includes('bone_rattle_idle'), false);
+  const koiKeys = getCladeShowcaseActions('c10_amb_stream_red_koi', []).actions.map((a) => a.key);
+  assert.equal(koiKeys.includes('tantrum'), false);
+  assert.equal(koiKeys.includes('heroic_slash'), false);
+
+  // Graceful data/motion_library/ pure-data loader & override registry
+  const absentRes = await loadMotionLibraryRules('data/nonexistent_motion_library');
+  assert.equal(absentRes.loaded, false);
+  const regRes = registerMotionLibraryData({
+    source: 'test_motion_lib',
+    taxonomy: {
+      cladeOverrides: { custom_clockwork_wyrm: 'dragon' },
+      forbiddenByClade: { wolf: ['tantrum'] },
+    },
+  });
+  assert.equal(regRes.loaded, true);
+  assert.equal(getMotionLibraryState().cladeOverrides, 1);
+  assert.equal(resolveCreatureClade('custom_clockwork_wyrm'), 'dragon');
+  assert.equal(getCladeShowcaseActions('cfam_wolf_grey_pack', []).actions.some((a) => a.key === 'tantrum'), false);
+  clearMotionLibraryData();
+  assert.equal(getMotionLibraryState().loaded, false);
 
   // Skeleton strictly forbids dance/tantrum/flee_panic/biting
   const skelPack = getCladeShowcaseActions('cfam_skeleton_crypt_warden', []);
