@@ -292,6 +292,17 @@ function buildSegment(segName, zOffsetM, P, options) {
     g.box(CX - botHb, 0, lz, CX + botHb, 2, lz, P.keelDark, 'timber');
     g.box(CX - hb + 2, 3, lz, CX + hb - 2, 5, lz, P.hullLower, 'timber');
 
+    // Solid bow stempost & closed stern transom (zero split prow or open stern!)
+    if (zM >= 8.3 || hb <= 7) {
+      g.box(CX - hb, 4, lz, CX + hb, 33, lz, P.keelDark, 'timber');
+      continue;
+    }
+    if (zM <= -8.6) {
+      g.box(CX - hb, 4, lz, CX + hb, 33, lz, P.hullMain, 'timber');
+      g.box(CX - hb, 23, lz, CX + hb, 24, lz, P.hullStripe, 'timber');
+      continue;
+    }
+
     // Hollow dry hull sides (y = 6..DECK_Y)
     const wallT = 4;
     if (isHold) {
@@ -362,6 +373,30 @@ function buildSegment(segName, zOffsetM, P, options) {
   });
 }
 
+function buildCutterMastRig(P, options) {
+  const gx = 32;
+  const gy = 128;
+  const gz = 80;
+  const cx = Math.floor(gx / 2);
+  const cz = Math.floor(gz / 2);
+  const g = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VS, centerX: cx, centerZ: cz });
+  g.box(cx - 3, 0, cz - 3, cx + 3, 72, cz + 3, P.cabinTrim, 'timber');
+  g.box(cx - 2, 72, cz - 2, cx + 2, gy - 6, cz + 2, P.deckPlank, 'timber');
+  g.box(cx - 3, gy - 6, cz - 3, cx + 3, gy - 2, cz + 3, P.brass, 'brass');
+  g.box(cx - 10, 68, cz - 4, cx + 10, 71, cz + 4, P.cabinTrim, 'timber');
+  // Gaff-rigged cutter spar extending aft
+  for (let i = 0; i < 34; i++) {
+    const lz = cz - i;
+    const ly = 56 + Math.round(i * 0.45);
+    g.box(cx - 2, ly, lz, cx + 2, ly + 2, lz, P.cabinTrim, 'timber');
+  }
+  options?.inspectGrid?.(g, 'mainmast_rig');
+  return buildCraftAssetHandle(`${entryId}_mainmast_rig`, g, {
+    lodLevel: options?.lodLevel ?? 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
+}
+
 function computeAssembledBounds(parts) {
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
@@ -390,11 +425,18 @@ export function build(idOrCtx = {}, maybeCtx) {
     { name: 'mid', zOffsetM: 0.0 },
     { name: 'bow', zOffsetM: 6.0 },
   ];
-  const specs = segDefs.map((s) => ({
-    name: s.name,
-    localOffset: { x: 0, y: 0, z: s.zOffsetM },
-    handle: buildSegment(s.name, s.zOffsetM, P, options),
-  }));
+  const specs = [
+    ...segDefs.map((s) => ({
+      name: s.name,
+      localOffset: { x: 0, y: 0, z: s.zOffsetM },
+      handle: buildSegment(s.name, s.zOffsetM, P, options),
+    })),
+    {
+      name: 'mainmast_rig',
+      localOffset: { x: 0, y: 7.75, z: (63 - CZ) * VS },
+      handle: buildCutterMastRig(P, options),
+    },
+  ];
 
   const parts = specs.map((s) => ({
     name: s.name,

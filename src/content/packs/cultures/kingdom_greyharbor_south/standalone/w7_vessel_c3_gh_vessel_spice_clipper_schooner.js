@@ -160,6 +160,19 @@ function buildSegment(segmentName, zStartGlobal, lodLevel) {
 
     g.box(CX - 2, botY, lz, CX + 2, botY + 3, lz, darkOak);
     g.box(CX - Math.max(3, halfBeam - 4), botY + 2, lz, CX + Math.max(3, halfBeam - 4), botY + 4, lz, darkOak);
+    // Solid sealed stern transom & bow stempost (zero open ends or split prow!)
+    const isSternEnd = segmentName === 'stern' && lz <= 4;
+    const isBowStem = segmentName === 'bow' && (lz >= SEG_Z - 7 || halfBeam <= 8);
+    if (isBowStem) {
+      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, darkOak);
+      continue;
+    }
+    if (isSternEnd) {
+      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, darkOak);
+      g.box(CX - Math.max(4, halfBeam - 5), QDECK_Y + 2, lz, CX + Math.max(4, halfBeam - 5), QDECK_Y + 10, lz, brass);
+      continue;
+    }
+
     const sideCol = (lz % 14 < 2) ? darkOak : mahogany;
     g.box(CX - halfBeam, botY + 2, lz, CX - Math.max(2, halfBeam - 3), gunwaleY, lz, sideCol);
     g.box(CX + Math.max(2, halfBeam - 3), botY + 2, lz, CX + halfBeam, gunwaleY, lz, sideCol);
@@ -190,6 +203,33 @@ function buildSegment(segmentName, zStartGlobal, lodLevel) {
   return buildCraftAssetHandle(`${entryId}_${segmentName}`, g, { lodLevel });
 }
 
+function buildSchoonerMastRig(rigName, heightVox, gaffLenVox, lodLevel) {
+  const gx = 96;
+  const gy = Math.min(208, heightVox);
+  const gz = Math.max(40, gaffLenVox + 16);
+  const cx = Math.floor(gx / 2);
+  const cz = Math.floor(gz / 2);
+  const g = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VS });
+  const darkOak = paint('timber', 0x422a1b);
+  const mahogany = paint('timber', 0x7b472d);
+  const brass = paint('metal', 0xcba14a);
+  const topY = Math.round(gy * 0.56);
+  g.box(cx - 3, 0, cz - 3, cx + 3, topY + 6, cz + 3, darkOak);
+  g.box(cx - 2, topY, cz - 2, cx + 2, gy - 6, cz + 2, mahogany);
+  g.box(cx - 3, gy - 6, cz - 3, cx + 3, gy - 2, cz + 3, brass);
+  // Schooner crosstrees & angled fore-and-aft gaff boom
+  g.box(cx - 14, topY - 2, cz - 4, cx + 14, topY, cz + 4, darkOak);
+  g.box(cx - 14, topY, cz - 2, cx + 14, topY + 1, cz + 2, brass);
+  for (let i = 0; i < gaffLenVox; i++) {
+    const lz = cz - i;
+    const ly = topY - 12 + Math.round(i * 0.28);
+    if (lz >= 2 && ly < gy - 4) {
+      g.box(cx - 2, ly, lz, cx + 2, ly + 2, lz, darkOak);
+    }
+  }
+  return buildCraftAssetHandle(`${entryId}_${rigName}`, g, { lodLevel });
+}
+
 export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const segSpecs = [
@@ -203,26 +243,36 @@ export function build(id = entryId, ctx = {}) {
   const unionMax = { x: -Infinity, y: -Infinity, z: -Infinity };
   let totalVerts = 0;
 
-  for (const s of segSpecs) {
-    const h = buildSegment(s.name, s.zStartGlobal, lodLevel);
+  function appendPart(h, ox, oy, oz) {
     for (const buf of (h.object3D?.buffers || [])) {
       const pos = buf.positions || buf.position;
       if (pos) {
-        for (let i = 0; i < pos.length; i += 3) pos[i + 2] += s.zOffsetM;
+        for (let i = 0; i < pos.length; i += 3) {
+          pos[i] += ox;
+          pos[i + 1] += oy;
+          pos[i + 2] += oz;
+        }
         totalVerts += pos.length / 3;
       }
       mergedBuffers.push(buf);
     }
     const b = h.bounds;
     if (b) {
-      unionMin.x = Math.min(unionMin.x, b.min.x);
-      unionMin.y = Math.min(unionMin.y, b.min.y);
-      unionMin.z = Math.min(unionMin.z, b.min.z + s.zOffsetM);
-      unionMax.x = Math.max(unionMax.x, b.max.x);
-      unionMax.y = Math.max(unionMax.y, b.max.y);
-      unionMax.z = Math.max(unionMax.z, b.max.z + s.zOffsetM);
+      unionMin.x = Math.min(unionMin.x, b.min.x + ox);
+      unionMin.y = Math.min(unionMin.y, b.min.y + oy);
+      unionMin.z = Math.min(unionMin.z, b.min.z + oz);
+      unionMax.x = Math.max(unionMax.x, b.max.x + ox);
+      unionMax.y = Math.max(unionMax.y, b.max.y + oy);
+      unionMax.z = Math.max(unionMax.z, b.max.z + oz);
     }
   }
+
+  for (const s of segSpecs) {
+    appendPart(buildSegment(s.name, s.zStartGlobal, lodLevel), 0, 0, s.zOffsetM);
+  }
+  appendPart(buildSchoonerMastRig('mizzen_rig', 156, 36, lodLevel), 0, 7.75, -10.0 + (95 - 80) * VS);
+  appendPart(buildSchoonerMastRig('main_rig', 196, 48, lodLevel), 0, 7.75, (16 - 80) * VS);
+  appendPart(buildSchoonerMastRig('fore_rig', 184, 44, lodLevel), 0, 7.75, (126 - 80) * VS);
 
   let disposed = false;
   const bounds = { min: unionMin, max: unionMax };

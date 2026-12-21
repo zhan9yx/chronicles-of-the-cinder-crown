@@ -53,10 +53,14 @@ function buildBow(options) {
     const keelY = Math.round(14 - 12 * Math.pow(t, 0.8));
     const deckY = 50;
     const bulY = 66 + Math.round(8 * (1 - t));
-    // Keel & dry lower hull
+    // Keel & dry lower hull (sealed bow stempost at prow)
     g.box(cx - hw, keelY, z, cx + hw, keelY + 4, z, iron, 'iron');
-    g.box(cx - hw, keelY + 4, z, cx - hw + 5, bulY, z, hullTimber, 'timber');
-    g.box(cx + hw - 5, keelY + 4, z, cx + hw, bulY, z, hullTimber, 'timber');
+    if (z <= 5 || hw <= 8) {
+      g.box(cx - hw, keelY + 4, z, cx + hw, bulY, z, hullTimber, 'timber');
+    } else {
+      g.box(cx - hw, keelY + 4, z, cx - hw + 5, bulY, z, hullTimber, 'timber');
+      g.box(cx + hw - 5, keelY + 4, z, cx + hw, bulY, z, hullTimber, 'timber');
+    }
     // Main weather deck planks
     if (hw > 8) {
       g.box(cx - hw + 4, deckY - 2, z, cx + hw - 4, deckY, z, deckTimber, 'timber');
@@ -145,8 +149,12 @@ function buildStern(options) {
     const deckY = 50;
     const bulY = 66;
     g.box(cx - hw, keelY, z, cx + hw, keelY + 4, z, iron, 'iron');
-    g.box(cx - hw, keelY + 4, z, cx - hw + 5, bulY, z, hullTimber, 'timber');
-    g.box(cx + hw - 5, keelY + 4, z, cx + hw, bulY, z, hullTimber, 'timber');
+    if (z >= 139) {
+      g.box(cx - hw, keelY + 4, z, cx + hw, bulY, z, hullTimber, 'timber');
+    } else {
+      g.box(cx - hw, keelY + 4, z, cx - hw + 5, bulY, z, hullTimber, 'timber');
+      g.box(cx + hw - 5, keelY + 4, z, cx + hw, bulY, z, hullTimber, 'timber');
+    }
     g.box(cx - hw + 4, deckY - 2, z, cx + hw - 4, deckY, z, deckTimber, 'timber');
   }
   // Aft deckhouse cabin: floor y=50 (3.125m), roof y=90..94 (interior headroom = 40 vox = 2.50m >= 2.3m)

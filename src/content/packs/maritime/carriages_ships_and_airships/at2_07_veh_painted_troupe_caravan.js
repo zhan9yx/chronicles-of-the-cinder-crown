@@ -676,19 +676,19 @@ export function build(id = entryId, ctx = {}) {
       position: [toLocalX(16.5), toLocalY(47), toLocalZ(48)],
       rotation: [0, Math.PI * 0.5, 0],
       size: [Number((12 * VS).toFixed(3)), Number((12 * VS).toFixed(3))],
-      tint: 0xbae6fd,
+      tint: 0xb2dcf2,
     },
     {
       position: [toLocalX(16.5), toLocalY(47), toLocalZ(78)],
       rotation: [0, Math.PI * 0.5, 0],
       size: [Number((12 * VS).toFixed(3)), Number((12 * VS).toFixed(3))],
-      tint: 0xbae6fd,
+      tint: 0xb2dcf2,
     },
     {
       position: [toLocalX(33), toLocalY(48), toLocalZ(31.5)],
       rotation: [0, 0, 0],
       size: [Number((10 * VS).toFixed(3)), Number((10 * VS).toFixed(3))],
-      tint: 0xfef08a,
+      tint: 0xf2e284,
     },
   ];
 

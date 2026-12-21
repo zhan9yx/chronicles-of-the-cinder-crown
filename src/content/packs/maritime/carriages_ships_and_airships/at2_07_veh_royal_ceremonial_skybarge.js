@@ -29,7 +29,7 @@ const P = Object.freeze({
   goldBright: 0xfacc15,
   royalBlue: 0x1e3c78,
   silkRoyal: 0x9f1239,
-  silkGold: 0xfef3c7,
+  silkGold: 0xf0e0b2,
   ironDark: 0x1e293b,
   aetherCyan: 0x56d8f2,
   stoneBalast: 0x64748b,
@@ -58,8 +58,14 @@ function buildBow(options) {
     const keelY = Math.round(14 - 12 * Math.pow(t, 0.8));
     const gunY = Math.round(28 + 4 * t);
     g.box(cx - hw, keelY, z, cx + hw, keelY + 4, z, darkWood, 'timber');
-    g.box(cx - hw, keelY + 4, z, cx - hw + 3, gunY, z, timber, 'timber');
-    g.box(cx + hw - 3, keelY + 4, z, cx + hw, gunY, z, timber, 'timber');
+    if (z <= 5 || hw <= 7) {
+      // Solid sealed oak prow stempost (zero vertical centerline gap behind gold prow post!)
+      g.box(cx - hw, keelY + 4, z, cx + hw, gunY, z, timber, 'timber');
+      g.box(cx - 2, keelY + 4, z, cx + 2, gunY + 2, z, brass, 'brass');
+    } else {
+      g.box(cx - hw, keelY + 4, z, cx - hw + 3, gunY, z, timber, 'timber');
+      g.box(cx + hw - 3, keelY + 4, z, cx + hw, gunY, z, timber, 'timber');
+    }
     // Royal blue upper hull paneling & ivory molding rail
     if (gunY > keelY + 10) {
       g.box(cx - hw, gunY - 7, z, cx - hw + 1, gunY - 2, z, bluePanel, 'timber');
@@ -171,11 +177,13 @@ function buildMid(options) {
   // Longitudinal carved cornice beams along canopy eaves
   g.box(cx - hw + 4, 53, 16, cx - hw + 8, 57, 114, ivory, 'timber');
   g.box(cx + hw - 8, 53, 16, cx + hw - 4, 57, 114, ivory, 'timber');
-  // Central canopy ridge & gilded signal mast
+  // Central canopy ridge, gilded signal mast & full-width upper sail yardarm at z = 0.0 (y = 5.75..5.94m)
   g.box(cx - 3, 52, 16, cx + 3, 57, 112, darkWood, 'timber');
   g.box(cx - 4, 56, 60, cx + 4, 96, 68, darkWood, 'timber');
   g.box(cx - 5, 90, 59, cx + 5, 96, 69, gold, 'brass');
-  g.box(cx - 28, 76, 62, cx + 28, 79, 66, darkWood, 'timber');
+  g.box(cx - 36, 91, 62, cx + 36, 94, 66, darkWood, 'timber');
+  g.box(cx - 38, 91, 62, cx - 36, 94, 66, gold, 'brass');
+  g.box(cx + 36, 91, 62, cx + 38, 94, 66, gold, 'brass');
 
   // Helm pedestal (forward), royal throne dais (aft), port regalia pedestal & starboard decree lectern
   g.box(cx - 5, 12, 10, cx + 5, 28, 18, darkWood, 'timber');
@@ -222,8 +230,14 @@ function buildStern(options) {
     const keelY = Math.round(2 + 12 * Math.pow(1 - t, 1.05));
     const gunY = Math.round(30 + 10 * (1 - t));
     g.box(cx - hw, keelY, z, cx + hw, keelY + 4, z, darkWood, 'timber');
-    g.box(cx - hw, keelY + 4, z, cx - hw + 3, gunY, z, timber, 'timber');
-    g.box(cx + hw - 3, keelY + 4, z, cx + hw, gunY, z, timber, 'timber');
+    if (z >= 91) {
+      // Solid closed stern transom wall (zero open stern cavity!)
+      g.box(cx - hw, keelY + 4, z, cx + hw, gunY, z, timber, 'timber');
+      g.box(cx - hw + 2, gunY - 8, z, cx + hw - 2, gunY - 2, z, bluePanel, 'timber');
+    } else {
+      g.box(cx - hw, keelY + 4, z, cx - hw + 3, gunY, z, timber, 'timber');
+      g.box(cx + hw - 3, keelY + 4, z, cx + hw, gunY, z, timber, 'timber');
+    }
     g.box(cx - hw, gunY - 8, z, cx - hw + 1, gunY - 2, z, bluePanel, 'timber');
     g.box(cx + hw - 1, gunY - 8, z, cx + hw, gunY - 2, z, bluePanel, 'timber');
     g.box(cx - hw + 3, 11, z, cx + hw - 3, 12, z, deck, 'timber');
@@ -375,9 +389,9 @@ export const fluidContainers = Object.freeze([
 export const clothParts = Object.freeze([
   Object.freeze({
     id: 'royal_canopy_awning',
-    position: Object.freeze([0, 3.6, 0]),
-    size: Object.freeze([4.2, 0.14, 5.8]),
-    rotation: Object.freeze([0, 0, 0]),
+    position: Object.freeze([0, 3.58, 0]),
+    size: Object.freeze([4.6, 5.8, 0.14]),
+    rotation: Object.freeze([Math.PI * 0.5, 0, 0]),
     tint: P.silkRoyal,
     pin: 'center_spar',
     amplitude: 0.08,
@@ -385,9 +399,9 @@ export const clothParts = Object.freeze([
   }),
   Object.freeze({
     id: 'upper_ceremonial_sail',
-    position: Object.freeze([0, 5.0, -1.2]),
-    size: Object.freeze([4.4, 2.2, 0.12]),
-    rotation: Object.freeze([0, 0.06, 0]),
+    position: Object.freeze([0, 4.75, 0.0]),
+    size: Object.freeze([4.2, 2.0, 0.12]),
+    rotation: Object.freeze([0, 0, 0]),
     tint: P.silkGold,
     pin: 'top_edge',
     amplitude: 0.12,
@@ -395,9 +409,9 @@ export const clothParts = Object.freeze([
   }),
   Object.freeze({
     id: 'stern_royal_banner',
-    position: Object.freeze([0, 4.2, 9.2]),
-    size: Object.freeze([0.1, 1.4, 2.2]),
-    rotation: Object.freeze([0, 0, 0]),
+    position: Object.freeze([0, 3.85, 10.25]),
+    size: Object.freeze([1.6, 1.1, 0.1]),
+    rotation: Object.freeze([0, Math.PI * 0.5, 0]),
     tint: P.silkRoyal,
     pin: 'leading_edge',
     amplitude: 0.16,

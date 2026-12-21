@@ -230,12 +230,6 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   g.box(ax, ay, az, bx, by, bz, color, mat);
 }
 
-function coarsePaint(kind, base, step = 4) {
-  const fn = paint(kind, base);
-  return (x, y, z) =>
-    fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
-}
-
 function addOrganicLimb(g, p0, p1, r0, r1, color) {
   const [x0, y0, z0] = p0;
   const [x1, y1, z1] = p1;
@@ -262,24 +256,40 @@ function addSteppingPier(g, cx, cz, rx, rz, topY, P) {
         clampBox(g, cx + dx, 9, cz + dz, cx + dx, topY - 1, cz + dz, P.bluestoneBody);
         clampBox(g, cx + dx, topY, cz + dz, cx + dx, topY, cz + dz, P.bluestoneTop);
       }
-      // Moss rim clinging to upstream (-Z) flank of the stepping stone
-      if (dz <= -rz + 1 && n <= 0.92 && (dx + dz) % 2 === 0) {
+      // Organic moss rim clinging to upstream (-Z) flank of the stepping stone
+      if (dz <= -rz + 2 && n <= 0.96 && fbm2D(cx + dx * 1.4, cz + dz * 1.4) > 0.44) {
         clampBox(g, cx + dx, topY - 1, cz + dz, cx + dx, topY, cz + dz, P.mossBright);
+      }
+      // Subtle weathered chisel relief along pier flanks
+      if (n > 0.62 && n <= 0.88 && hash2D(cx + dx * 5, cz + dz * 7) > 0.72) {
+        clampBox(g, cx + dx, 10, cz + dz, cx + dx, topY - 2, cz + dz, P.bluestoneWet);
       }
     }
   }
 }
 
-// Mossy rounded bank boulder
+// Mossy rounded bank boulder with organic lichen/moss cap & mineral grain
 function addMossyBoulder(g, cx, baseY, cz, rx, ry, rz, P) {
   for (let dx = -rx; dx <= rx; dx += 1) {
     for (let dy = 0; dy <= ry; dy += 1) {
       for (let dz = -rz; dz <= rz; dz += 1) {
-        const d = (dx * dx) / (rx * rx) + ((dy - ry * 0.35) * (dy - ry * 0.35)) / (ry * ry * 0.65) + (dz * dz) / (rz * rz);
+        const wx = cx + dx;
+        const wz = cz + dz;
+        const warp = (fbm2D(wx * 1.2 + dy * 0.7, wz * 1.2 - dy * 0.5) - 0.5) * 0.16;
+        const d =
+          (dx * dx) / (rx * rx) +
+          ((dy - ry * 0.35) * (dy - ry * 0.35)) / (ry * ry * 0.65) +
+          (dz * dz) / (rz * rz) +
+          warp;
         if (d > 1.0) continue;
-        const isCap = dy >= ry - 2 && d > 0.55;
-        const col = isCap ? (dx + dz) % 2 === 0 ? P.mossMid : P.mossBright : dy < 4 ? P.boulderDark : P.boulderMid;
-        clampBox(g, cx + dx, baseY + dy, cz + dz, cx + dx, baseY + dy, cz + dz, col);
+        const nCap = fbm2D(wx * 1.6, wz * 1.6);
+        const isCap = dy >= ry - 3 && d > 0.48 && nCap > 0.38;
+        const col = isCap
+          ? (nCap > 0.60 ? P.mossBright : P.mossMid)
+          : dy < 4
+            ? P.boulderDark
+            : P.boulderMid;
+        clampBox(g, wx, baseY + dy, wz, wx, baseY + dy, wz, col);
       }
     }
   }
@@ -355,33 +365,111 @@ function addMarshMarigold(g, cx, baseY, cz, P) {
       cx + dx,
       baseY + dy + 1,
       cz + dz,
-      (dx + dz) % 2 === 0 ? P.marigoldBright : P.marigoldGold
+      hash2D(cx + dx * 11, cz + dz * 13) > 0.45 ? P.marigoldBright : P.marigoldGold
     );
   }
+}
+
+function hash2D(x, z) {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function valueNoise2D(x, z, scale) {
+  const sx = x / scale;
+  const sz = z / scale;
+  const x0 = Math.floor(sx);
+  const z0 = Math.floor(sz);
+  const fx = sx - x0;
+  const fz = sz - z0;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+  const n00 = hash2D(x0, z0);
+  const n10 = hash2D(x0 + 1, z0);
+  const n01 = hash2D(x0, z0 + 1);
+  const n11 = hash2D(x0 + 1, z0 + 1);
+  return (n00 * (1 - ux) + n10 * ux) * (1 - uz) + (n01 * (1 - ux) + n11 * ux) * uz;
+}
+
+function fbm2D(x, z) {
+  return (
+    valueNoise2D(x, z, 12) * 0.52 +
+    valueNoise2D(x + 31.7, z - 19.3, 5.5) * 0.32 +
+    valueNoise2D(x - 11.1, z + 47.9, 2.6) * 0.16
+  );
+}
+
+// Organic irregular jittered-Voronoi river cobble sampler (zero periodic grid!)
+function cobbleVoronoi2D(x, z, cellSize = 4.6) {
+  const gx = Math.floor(x / cellSize);
+  const gz = Math.floor(z / cellSize);
+  let bestD2 = 1e9;
+  let secondD2 = 1e9;
+  let bestId = 0;
+  for (let oz = -1; oz <= 1; oz += 1) {
+    for (let ox = -1; ox <= 1; ox += 1) {
+      const cx = gx + ox;
+      const cz = gz + oz;
+      const jx = (cx + 0.15 + hash2D(cx * 17 + 3, cz * 31 + 7) * 0.70) * cellSize;
+      const jz = (cz + 0.15 + hash2D(cx * 29 + 11, cz * 13 + 19) * 0.70) * cellSize;
+      const dx = x - jx;
+      const dz = z - jz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD2) {
+        secondD2 = bestD2;
+        bestD2 = d2;
+        bestId = hash2D(cx * 41 + 5, cz * 53 + 23);
+      } else if (d2 < secondD2) {
+        secondD2 = d2;
+      }
+    }
+  }
+  const edgeDist = Math.sqrt(secondD2) - Math.sqrt(bestD2);
+  return { id: bestId, dist: Math.sqrt(bestD2) / cellSize, edgeDist: edgeDist / cellSize };
+}
+
+function shadeHex(hex, factor) {
+  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round((hex & 255) * factor)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function organicMineralPaint(baseHex, scale = 4.2, seed = 0) {
+  const tones = Array.from({ length: 9 }, (_, i) => shadeHex(baseHex, 0.78 + i * 0.045));
+  return (x, y, z) => {
+    const n = valueNoise2D(x + seed + y * 0.6, z - seed * 0.7 + y * 0.4, scale);
+    const fine = hash2D(Math.floor(x / 2) + seed, Math.floor(z / 2) + y * 3) * 0.18;
+    const idx = Math.max(0, Math.min(8, Math.floor((n * 0.82 + fine) * 9)));
+    return tones[idx];
+  };
 }
 
 export function build(options = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
-    riverClay: coarsePaint('ashlar', 0x45413a, 4),
-    cobbleDark: coarsePaint('ashlar', 0x575a5e, 4),
-    cobbleMid: coarsePaint('ashlar', 0x767a7e, 4),
-    cobbleLight: 0x999d9e,
-    shingleWarm: coarsePaint('ashlar', 0x8f8370, 4),
-    bankLoam: coarsePaint('ashlar', 0x524234, 4),
-    bluestoneWet: 0x4a5761,
-    bluestoneBody: coarsePaint('ashlar', 0x677782, 4),
-    bluestoneTop: 0x8c9ca6,
-    boulderDark: coarsePaint('ashlar', 0x54595e, 4),
-    boulderMid: coarsePaint('ashlar', 0x73797f, 4),
-    driftwoodBark: coarsePaint('timber', 0x7a6c5d, 4),
-    driftwoodPale: coarsePaint('timber', 0xa69b8d, 4),
-    driftwoodLight: 0xc2b8aa,
+    riverClay: organicMineralPaint(0x45413a, 5.5, 11),
+    cobbleDark: organicMineralPaint(0x4c5259, 3.6, 23),
+    cobbleMid: organicMineralPaint(0x6c737a, 3.6, 37),
+    cobbleLight: organicMineralPaint(0x8e959c, 3.8, 51),
+    cobbleWet: organicMineralPaint(0x3f474f, 3.4, 67),
+    cobbleOchre: organicMineralPaint(0x7e725e, 3.6, 83),
+    shingleWarm: organicMineralPaint(0x928571, 3.8, 97),
+    bankLoam: organicMineralPaint(0x524234, 4.4, 113),
+    bluestoneWet: paint('plaster', 0x4a5761),
+    bluestoneBody: paint('ashlar', 0x677782),
+    bluestoneTop: paint('plaster', 0x8c9ca6),
+    boulderDark: organicMineralPaint(0x52575d, 3.5, 131),
+    boulderMid: organicMineralPaint(0x71787f, 3.5, 149),
+    driftwoodBark: paint('timber', 0x7a6c5d),
+    driftwoodPale: paint('timber', 0xa69b8d),
+    driftwoodLight: paint('timber', 0xc2b8aa),
     fungusCream: 0xd9cbb0,
-    mossDark: 0x35542d,
-    mossMid: 0x4d733c,
-    mossBright: 0x6e944e,
+    mossDark: paint('fur', 0x35542d),
+    mossMid: paint('fur', 0x4d733c),
+    mossBright: paint('fur', 0x6e944e),
     fernDark: 0x2d592b,
     fernMid: 0x427a39,
     fernBright: 0x5e9c49,
@@ -398,42 +486,75 @@ export function build(options = {}) {
   // Grounded riverbed slab at y = 0..2 (x = 4..143, z = 4..107)
   clampBox(g, 4, 0, 4, 143, 2, 107, P.riverClay);
 
-  // Sculpt sinuous dry brook channel & rising mossy banks column-by-column
+  // Sculpt sinuous dry brook channel & rising mossy banks using organic Voronoi river cobbles + fBM (zero periodic grid!)
   for (let z = 4; z <= 107; z += 1) {
     const channelCenter = 72 + Math.round(7 * Math.sin((z - 56) / 22));
     for (let x = 4; x <= 143; x += 1) {
       const dx = x - channelCenter;
       const dist = Math.abs(dx);
-      const isEastShingle = dx > 14 && dx < 46 && z >= 12 && z <= 62;
+      const nBed = fbm2D(x, z);
+      const cob = cobbleVoronoi2D(x, z, 4.4);
+      const shingleNoise = valueNoise2D(x + 19, z - 7, 10);
+      const isEastShingle = dx > 12 + shingleNoise * 5 && dx < 46 && z >= 12 && z <= 62;
       if (dist <= 30) {
-        // Sunken dry riverbed cobble-and-shingle gravel bed (y = 2..4, open air above!)
-        const cobbleH = 3 + ((x * 5 + z * 7) % 2);
-        const bedCol = isEastShingle ? P.shingleWarm : (x + z) % 5 === 0 ? P.cobbleLight : P.cobbleDark;
+        // Sunken dry riverbed with irregular rounded river cobbles & shingle gravel (y = 2..5, open air above!)
+        const isInterstice = cob.edgeDist < 0.14;
+        const isCobbleDome = cob.dist < 0.36 && cob.id > 0.34;
+        const cobbleH = isInterstice ? 2 : isCobbleDome ? (cob.id > 0.72 && nBed > 0.45 ? 5 : 4) : 3;
+        const bedCol = isInterstice
+          ? P.cobbleWet
+          : isEastShingle
+            ? (cob.id > 0.58 ? P.shingleWarm : cob.id > 0.28 ? P.cobbleOchre : P.cobbleMid)
+            : cob.id > 0.78
+              ? P.cobbleLight
+              : cob.id > 0.54
+                ? P.cobbleMid
+                : cob.id > 0.34
+                  ? P.cobbleOchre
+                  : cob.id > 0.16
+                    ? P.cobbleDark
+                    : P.cobbleWet;
         clampBox(g, x, 2, z, x, cobbleH, z, bedCol);
       } else if (dist <= 44) {
         // Sloping cobble & shingle bank margin rising from y = 5 to y = 14
         const t = (dist - 30) / 14;
-        const topY = Math.round(4 + t * 10);
-        const col = isEastShingle ? P.shingleWarm : t > 0.65 ? P.bankLoam : P.cobbleMid;
+        const microRelief = cob.dist < 0.34 && t < 0.65 ? 1 : 0;
+        const topY = Math.round(4 + t * 10 + (nBed - 0.5) * 1.6) + microRelief;
+        const col = isEastShingle
+          ? (cob.id > 0.45 ? P.shingleWarm : P.cobbleOchre)
+          : t > 0.65
+            ? P.bankLoam
+            : cob.id > 0.62
+              ? P.cobbleLight
+              : cob.id > 0.30
+                ? P.cobbleMid
+                : P.cobbleDark;
         clampBox(g, x, 3, z, x, topY, z, col);
-        if (t > 0.72) {
-          clampBox(g, x, topY, z, x, topY + 1, z, (x + z) % 2 === 0 ? P.mossMid : P.mossDark);
+        if (t > 0.68 + (nBed - 0.5) * 0.14) {
+          clampBox(g, x, topY, z, x, topY + 1, z, nBed > 0.54 ? P.mossBright : nBed > 0.38 ? P.mossMid : P.mossDark);
         }
       } else {
-        // Mossy woodland stream banks on West & East flanks (y = 14..17)
-        const undul = Math.round(1.5 * Math.sin(x * 0.12) + 1.5 * Math.cos(z * 0.14));
+        // Mossy woodland stream banks on West & East flanks (y = 14..18)
+        const undul = Math.round(1.5 * Math.sin(x * 0.12) + 1.5 * Math.cos(z * 0.14) + (nBed - 0.5) * 2.4);
         const topY = Math.max(14, 15 + undul);
         clampBox(g, x, 3, z, x, topY - 1, z, P.bankLoam);
-        clampBox(g, x, topY, z, x, topY + 1, z, (x + z) % 3 === 0 ? P.mossBright : P.mossMid);
+        const mossCol = nBed > 0.62 ? P.mossBright : nBed > 0.38 ? P.mossMid : P.mossDark;
+        clampBox(g, x, topY, z, x, topY + 1, z, mossCol);
       }
     }
   }
 
-  // Scattered dry river cobbles & shingle pebbles resting on the recessed streambed (y = 4..6)
-  for (let z = 10; z <= 100; z += 11) {
-    for (let x = 38; x <= 106; x += 13) {
-      const r = 1 + ((x + z) % 2);
-      clampBox(g, x - r, 4, z - r, x + r, 5, z + r, (x + z) % 2 === 0 ? P.cobbleMid : P.cobbleLight);
+  // Organic jittered larger river cobbles & stream stones resting naturally along the recessed ford bed (y = 4..6)
+  for (let gy = 0; gy < 9; gy += 1) {
+    for (let gx = 0; gx < 7; gx += 1) {
+      const h1 = hash2D(gx * 19 + 5, gy * 23 + 11);
+      const h2 = hash2D(gx * 29 + 3, gy * 17 + 41);
+      const px = Math.round(37 + gx * 11 + (h1 - 0.5) * 8.5);
+      const pz = Math.round(10 + gy * 11 + (h2 - 0.5) * 8.5);
+      const rx = h1 > 0.55 ? 2 : 1;
+      const rz = h2 > 0.50 ? 2 : 1;
+      const col = h1 > 0.72 ? P.cobbleLight : h1 > 0.44 ? P.cobbleOchre : h1 > 0.22 ? P.cobbleMid : P.cobbleDark;
+      clampBox(g, px - rx, 4, pz - rz, px + rx, 4 + (h2 > 0.55 ? 1 : 0), pz + rz, col);
     }
   }
 

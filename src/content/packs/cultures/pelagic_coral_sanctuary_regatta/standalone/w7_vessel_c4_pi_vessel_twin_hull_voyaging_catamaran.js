@@ -25,7 +25,7 @@ const P = Object.freeze({
   coralTrim: 0xbe123c,
   tealAccent: 0x0f766e,
   brassTrim: 0xd97706,
-  sailCream: 0xfef3c7,
+  sailCream: 0xf0e4bc,
   ironDark: 0x1e293b,
 });
 

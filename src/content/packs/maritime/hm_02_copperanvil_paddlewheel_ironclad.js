@@ -325,12 +325,17 @@ function buildIroncladSegment(segName, zCenterM, options = {}) {
     // Heavy flat-keel bottom (y = 0..4)
     g.box(cx - halfV, 0, z, cx + halfV, 4, z, ironDark, 'forged_metal');
 
-    // Riveted dark-iron outer hull walls & copper armor strakes (dry hollow interior y = 5..55)
+    // Riveted dark-iron outer hull walls & copper armor strakes (dry hollow interior y = 5..55; closed ends!)
+    const isClosedEnd = (segName === 'bow' && z <= 4) || (segName === 'stern' && z >= SEG_Z - 4);
     for (let y = 5; y <= 55; y++) {
       const isCopperStrake = (y >= 20 && y <= 23) || (y >= 44 && y <= 47);
       const col = isCopperStrake ? copper : y < 20 ? ironDark : ironMid;
-      g.box(cx - halfV, y, z, cx - halfV + 2, y, z, col, 'forged_metal');
-      g.box(cx + halfV - 2, y, z, cx + halfV, y, z, col, 'forged_metal');
+      if (isClosedEnd) {
+        g.box(cx - halfV, y, z, cx + halfV, y, z, col, 'forged_metal');
+      } else {
+        g.box(cx - halfV, y, z, cx - halfV + 2, y, z, col, 'forged_metal');
+        g.box(cx + halfV - 2, y, z, cx + halfV, y, z, col, 'forged_metal');
+      }
     }
 
     // Armored main work deck (y = 56..58) with brass-riveted bulwark coping (y = 59..64)

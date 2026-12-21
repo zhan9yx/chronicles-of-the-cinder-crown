@@ -255,6 +255,18 @@ function buildSegment(segName, zOffsetM, P, options) {
     g.box(CX - botHb, 0, lz, CX + botHb, 3, lz, P.iron, 'metal');
     g.box(CX - hb + 4, 4, lz, CX + hb - 4, 5, lz, P.dark, 'timber');
 
+    // Solid ironclad bow stempost & closed aft stern transom (zero open ends or split prow!)
+    if (zM >= 13.3 || hb <= 10) {
+      g.box(CX - hb, 4, lz, CX + hb, DECK_Y + 11, lz, P.iron, 'metal');
+      g.box(CX - hb, DECK_Y + 12, lz, CX + hb, DECK_Y + 13, lz, P.ironLight, 'metal');
+      continue;
+    }
+    if (zM <= -13.8) {
+      g.box(CX - hb, 4, lz, CX + hb, DECK_Y + 11, lz, P.dark, 'timber');
+      g.box(CX - hb, DECK_Y + 12, lz, CX + hb, DECK_Y + 13, lz, P.ironLight, 'metal');
+      continue;
+    }
+
     for (const side of [-1, 1]) {
       const x0 = side < 0 ? CX - hb : CX + hb - 4;
       const isIceBelt = zM > 6.5;
@@ -283,16 +295,21 @@ function buildSegment(segName, zOffsetM, P, options) {
         g.box(CX + cw - 3, DECK_Y + 1, lz, CX + cw, CABIN_CEIL_Y, lz, P.main, 'timber');
       }
       g.box(CX - cw - 2, CABIN_CEIL_Y + 1, lz, CX + cw + 2, CABIN_CEIL_Y + 3, lz, P.iron, 'metal');
-      g.box(CX - cw - 1, CABIN_CEIL_Y + 4, lz, CX + cw + 1, CABIN_CEIL_Y + 5, lz, P.brass, 'metal');
+      g.box(CX - cw, CABIN_CEIL_Y + 4, lz, CX + cw, CABIN_CEIL_Y + 4, lz, P.dark, 'timber');
+      if (lz % 8 < 2) {
+        g.box(CX - cw - 1, CABIN_CEIL_Y + 4, lz, CX + cw + 1, CABIN_CEIL_Y + 6, lz, P.ironLight, 'metal');
+      }
+      g.box(CX - cw - 1, CABIN_CEIL_Y + 4, lz, CX - cw + 1, CABIN_CEIL_Y + 7, lz, P.brass, 'metal');
+      g.box(CX + cw - 1, CABIN_CEIL_Y + 4, lz, CX + cw + 1, CABIN_CEIL_Y + 7, lz, P.brass, 'metal');
     }
   }
 
-  // Central stub mast & yard in mid segment
+  // Central mainmast lower step in mid segment
   if (segName === 'mid') {
     const mz = CZ + Math.round(0.8 / VS);
-    g.box(CX - 4, DECK_Y, mz - 4, CX + 4, SEG_Y - 10, mz + 4, P.dark, 'timber');
+    g.box(CX - 4, DECK_Y, mz - 4, CX + 4, SEG_Y - 1, mz + 4, P.dark, 'timber');
     g.box(CX - 5, DECK_Y + 20, mz - 5, CX + 5, DECK_Y + 22, mz + 5, P.ironLight, 'metal');
-    g.box(CX - 44, DECK_Y + 64, mz - 2, CX + 44, DECK_Y + 66, mz + 2, P.main, 'timber');
+    g.box(CX - 5, DECK_Y + 56, mz - 5, CX + 5, DECK_Y + 58, mz + 5, P.ironLight, 'metal');
   }
 
   // Reinforced icebreaker prow ram in bow segment
@@ -312,6 +329,31 @@ function buildSegment(segName, zOffsetM, P, options) {
 
   options?.inspectGrid?.(g, segName);
   return buildCraftAssetHandle(`${entryId}_${segName}`, g, {
+    lodLevel: options?.lodLevel ?? 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
+}
+
+function buildLongshipMastRig(P, options) {
+  const gx = 164;
+  const gy = 160;
+  const gz = 28;
+  const cx = Math.floor(gx / 2);
+  const cz = Math.floor(gz / 2);
+  const g = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VS, centerX: cx, centerZ: cz });
+  g.box(cx - 4, 0, cz - 4, cx + 4, 84, cz + 4, P.dark, 'timber');
+  g.box(cx - 3, 84, cz - 3, cx + 3, gy - 8, cz + 3, P.main, 'timber');
+  g.box(cx - 4, gy - 8, cz - 4, cx + 4, gy - 3, cz + 4, P.brass, 'metal');
+  // Iron-banded crow's nest & broad northern square-sail yardarm
+  g.box(cx - 12, 76, cz - 10, cx + 12, 79, cz + 10, P.dark, 'timber');
+  g.box(cx - 12, 80, cz - 10, cx + 12, 84, cz + 10, P.iron, 'metal');
+  g.clearBox(cx - 9, 80, cz - 7, cx + 9, 85, cz + 7);
+  g.box(cx - 4, 76, cz - 4, cx + 4, 86, cz + 4, P.dark, 'timber');
+  g.box(cx - 72, 62, cz + 3, cx + 72, 67, cz + 8, P.dark, 'timber');
+  g.box(cx - 48, 122, cz + 3, cx + 48, 126, cz + 7, P.main, 'timber');
+  g.box(cx - 5, 63, cz - 2, cx + 5, 66, cz + 6, P.ironLight, 'metal');
+  options?.inspectGrid?.(g, 'mainmast_rig');
+  return buildCraftAssetHandle(`${entryId}_mainmast_rig`, g, {
     lodLevel: options?.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -345,11 +387,18 @@ export function build(idOrCtx = {}, maybeCtx) {
     { name: 'mid', zOffsetM: 0.0 },
     { name: 'bow', zOffsetM: 9.5 },
   ];
-  const specs = segDefs.map((s) => ({
-    name: s.name,
-    localOffset: { x: 0, y: 0, z: s.zOffsetM },
-    handle: buildSegment(s.name, s.zOffsetM, P, options),
-  }));
+  const specs = [
+    ...segDefs.map((s) => ({
+      name: s.name,
+      localOffset: { x: 0, y: 0, z: s.zOffsetM },
+      handle: buildSegment(s.name, s.zOffsetM, P, options),
+    })),
+    {
+      name: 'mainmast_rig',
+      localOffset: { x: 0, y: 7.75, z: 0.8 },
+      handle: buildLongshipMastRig(P, options),
+    },
+  ];
 
   const parts = specs.map((s) => ({
     name: s.name,

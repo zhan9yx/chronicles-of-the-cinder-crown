@@ -51,8 +51,12 @@ function buildBow(options) {
     const deckY = 50;
     const bulY = 66 + Math.round(8 * (1 - t));
     g.box(cx - hw, keelY, z, cx + hw, keelY + 4, z, P.copperHull, 'iron');
-    g.box(cx - hw, keelY + 4, z, cx - hw + 5, bulY, z, hull, 'timber');
-    g.box(cx + hw - 5, keelY + 4, z, cx + hw, bulY, z, hull, 'timber');
+    if (z <= 5 || hw <= 8) {
+      g.box(cx - hw, keelY + 4, z, cx + hw, bulY, z, hull, 'timber');
+    } else {
+      g.box(cx - hw, keelY + 4, z, cx - hw + 5, bulY, z, hull, 'timber');
+      g.box(cx + hw - 5, keelY + 4, z, cx + hw, bulY, z, hull, 'timber');
+    }
     // Navy upper bulwark & gilded waist stripe
     g.box(cx - hw, deckY + 2, z, cx - hw + 3, bulY, z, P.navyBulwark, 'timber');
     g.box(cx + hw - 3, deckY + 2, z, cx + hw, bulY, z, P.navyBulwark, 'timber');
@@ -127,8 +131,13 @@ function buildStern(options) {
     const hw = Math.max(28, Math.round(28 + 30 * Math.pow(t, 0.55)));
     const keelY = Math.round(2 + 12 * Math.pow(1 - t, 1.1));
     g.box(cx - hw, keelY, z, cx + hw, keelY + 4, z, P.copperHull, 'iron');
-    g.box(cx - hw, keelY + 4, z, cx - hw + 5, 66, z, hull, 'timber');
-    g.box(cx + hw - 5, keelY + 4, z, cx + hw, 66, z, hull, 'timber');
+    if (z >= 139) {
+      g.box(cx - hw, keelY + 4, z, cx + hw, 66, z, hull, 'timber');
+      g.box(cx - hw + 4, 52, z, cx + hw - 4, 62, z, P.navyBulwark, 'timber');
+    } else {
+      g.box(cx - hw, keelY + 4, z, cx - hw + 5, 66, z, hull, 'timber');
+      g.box(cx + hw - 5, keelY + 4, z, cx + hw, 66, z, hull, 'timber');
+    }
     g.box(cx - hw + 4, 48, z, cx + hw - 4, 50, z, deck, 'timber');
   }
   // Aft captain cabin & quarterdeck (floor y=50 -> ceiling y=90 => headroom 2.50m >= 2.3m)

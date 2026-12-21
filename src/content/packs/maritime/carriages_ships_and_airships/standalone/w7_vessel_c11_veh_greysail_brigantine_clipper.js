@@ -311,12 +311,19 @@ function buildSegment(segName, zCenterM, options = {}) {
     g.box(Math.floor(cx - 2), 0, iz, Math.floor(cx + 2), 6, iz, oakDark, 'timber');
 
     // Hollow planked timber hull walls (y = 6..58 => deck at y = 56..57 = 3.56m)
+    const isBowStem = segName === 'bow' && (iz <= 6 || maxVX <= 8);
+    const isSternEnd = segName === 'stern' && iz >= SEG_Z - 5;
     for (let iy = 6; iy <= 56; iy += 1) {
       const flare = 0.62 + 0.38 * Math.min(1, (iy - 6) / 38);
       const r = Math.max(3, Math.round(maxVX * flare));
       const xL = Math.max(0, Math.floor(cx - r));
       const xR = Math.min(SEG_X - 1, Math.ceil(cx + r));
       const col = iy < 22 ? oakDark : oakHull;
+      if (isBowStem || isSternEnd) {
+        // Solid sealed bow stempost / stern transom wall (zero split prow or open stern!)
+        g.box(xL, iy, iz, xR, iy, iz, oakDark, 'timber');
+        continue;
+      }
       // Outer hull planking (2 voxels thick, hollow interior!)
       g.box(xL, iy, iz, Math.min(SEG_X - 1, xL + 2), iy, iz, col, 'timber');
       g.box(Math.max(0, xR - 2), iy, iz, xR, iy, iz, col, 'timber');
@@ -376,6 +383,32 @@ function buildSegment(segName, zCenterM, options = {}) {
   }
 
   return buildCraftAssetHandle(`${entryId}_${segName}`, g, { lodLevel: options.lodLevel ?? 0 });
+}
+
+function buildClipperMastRig(rigName, heightVox, lowerYardHW, topYardHW, options = {}) {
+  const gx = Math.min(200, lowerYardHW * 2 + 12);
+  const gy = Math.min(220, heightVox);
+  const gz = 28;
+  const cx = Math.floor(gx / 2);
+  const cz = Math.floor(gz / 2);
+  const g = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VS });
+  const oakDark = paint('timber', 0x452d1d);
+  const oakHull = paint('timber', 0x6b472b);
+  const iron = paint('metal', 0x2c3239);
+  const brass = paint('metal', 0xd1a447);
+  const nestY = Math.round(gy * 0.38);
+  const topY = Math.round(gy * 0.76);
+  g.box(cx - 3, 0, cz - 3, cx + 3, nestY + 6, cz + 3, oakDark, 'timber');
+  g.box(cx - 2, nestY, cz - 2, cx + 2, gy - 6, cz + 2, oakHull, 'timber');
+  g.box(cx - 3, gy - 6, cz - 3, cx + 3, gy - 2, cz + 3, brass, 'brass');
+  g.box(cx - 12, nestY - 2, cz - 10, cx + 12, nestY + 1, cz + 10, oakDark, 'timber');
+  g.box(cx - 12, nestY + 2, cz - 10, cx + 12, nestY + 5, cz + 10, brass, 'brass');
+  g.clearBox(cx - 9, nestY + 2, cz - 7, cx + 9, nestY + 6, cz + 7);
+  g.box(cx - 3, nestY - 2, cz - 3, cx + 3, nestY + 7, cz + 3, oakDark, 'timber');
+  g.box(cx - lowerYardHW, nestY - 10, cz - 4, cx + lowerYardHW, nestY - 6, cz - 1, oakDark, 'timber');
+  g.box(cx - topYardHW, topY - 8, cz - 4, cx + topYardHW, topY - 5, cz - 1, oakHull, 'timber');
+  g.box(cx - 4, nestY - 9, cz - 4, cx + 4, nestY - 7, cz + 2, iron, 'iron');
+  return buildCraftAssetHandle(`${entryId}_${rigName}`, g, { lodLevel: options.lodLevel ?? 0 });
 }
 
 function assembleSegments(specs) {
@@ -459,6 +492,8 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
     { name: 'bow', localOffset: [0, 0, -10.0], handle: buildSegment('bow', -10.0, options) },
     { name: 'mid', localOffset: [0, 0, 0.0], handle: buildSegment('mid', 0.0, options) },
     { name: 'stern', localOffset: [0, 0, 10.0], handle: buildSegment('stern', 10.0, options) },
+    { name: 'foremast_rig', localOffset: [0, 7.75, (41 - 80) * VS], handle: buildClipperMastRig('foremast_rig', 180, 72, 54, options) },
+    { name: 'mainmast_rig', localOffset: [0, 7.75, (131 - 80) * VS], handle: buildClipperMastRig('mainmast_rig', 204, 82, 62, options) },
   ];
   const h = assembleSegments(specs);
   h.spec = spec;

@@ -332,7 +332,11 @@ function buildKarstSeaArchAndReef(g) {
       for (let y = 0; y <= shelfH; y++) {
         let col = pickKarstStratum(x, y, z);
         if ((wPoolD <= 1.0 || ePoolD <= 1.0) && y === shelfH) {
-          col = ((x >> 2) + (z >> 2)) % 2 === 0 ? PAL.sandBed : PAL.rockWetMid;
+          const nPool =
+            Math.sin(x * 0.23 + z * 0.17) * 0.45 +
+            Math.cos(x * 0.13 - z * 0.29) * 0.35 +
+            Math.sin((x + z) * 0.41) * 0.2;
+          col = nPool > 0.05 ? PAL.sandBed : PAL.rockWetMid;
         }
         g.set(x, y, z, col, 'matte');
       }

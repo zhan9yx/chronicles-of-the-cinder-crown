@@ -116,8 +116,8 @@ export const clothParts = Object.freeze([
   Object.freeze({
     id: 'main_topsail',
     kind: 'xpbd_sail',
-    position: Object.freeze([0, 22.5, 0.0]),
-    size: Object.freeze([8.6, 6.4]),
+    position: Object.freeze([0, 20.6, 0.0]),
+    size: Object.freeze([8.6, 5.6]),
     rotation: Object.freeze([0, 0, 0]),
     tint: 0xefe2c2,
     pin: 'top',
@@ -127,8 +127,8 @@ export const clothParts = Object.freeze([
   Object.freeze({
     id: 'mizzen_lateen_sail',
     kind: 'xpbd_sail',
-    position: Object.freeze([0, 12.0, -11.5]),
-    size: Object.freeze([7.4, 6.2]),
+    position: Object.freeze([0, 13.6, -15.2]),
+    size: Object.freeze([6.8, 5.6]),
     rotation: Object.freeze([0, Math.PI * 0.5, 0]),
     tint: 0xe9dab8,
     pin: 'leading_edge',
@@ -138,8 +138,8 @@ export const clothParts = Object.freeze([
   Object.freeze({
     id: 'bowsprit_jib_sail',
     kind: 'xpbd_sail',
-    position: Object.freeze([0, 9.5, 19.5]),
-    size: Object.freeze([5.0, 5.2]),
+    position: Object.freeze([0, 9.2, 19.6]),
+    size: Object.freeze([4.8, 4.6]),
     rotation: Object.freeze([0, Math.PI * 0.5, 0]),
     tint: 0xede0c2,
     pin: 'leading_edge',
@@ -424,6 +424,19 @@ function buildSegment(segmentName, zStartGlobal, lodLevel) {
     g.box(CX - 3, botY, lz, CX + 3, botY + 4, lz, oakDark);
     g.box(CX - Math.max(4, halfBeam - 6), botY + 2, lz, CX + Math.max(4, halfBeam - 6), botY + 5, lz, oakDark);
 
+    // Solid closed bow stempost & solid closed aft stern transom (zero open holes or split prow!)
+    const isSternTransom = segmentName === 'stern' && lz <= 4;
+    const isBowStem = segmentName === 'bow' && (lz >= SEG_Z - 8 || halfBeam <= 10);
+    if (isBowStem) {
+      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, oakDark);
+      continue;
+    }
+    if (isSternTransom) {
+      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, oakDark);
+      g.box(CX - Math.max(4, halfBeam - 6), QDECK_Y + 2, lz, CX + Math.max(4, halfBeam - 6), QDECK_Y + 14, lz, brass);
+      continue;
+    }
+
     // Dry hollow hull sides (clinker/carvel planked with dark iron wales)
     const wallMat = (lz % 16 < 2) ? oakDark : oakLight;
     g.box(CX - halfBeam, botY + 2, lz, CX - Math.max(3, halfBeam - 4), gunwaleY, lz, wallMat);
@@ -458,27 +471,82 @@ function buildSegment(segmentName, zStartGlobal, lodLevel) {
 
   // Segment-specific features
   if (segmentName === 'stern') {
-    // Stern transom brass gallery & rudder
-    g.box(CX - 34, QDECK_Y + 4, 2, CX + 34, QDECK_Y + 12, 6, brass);
+    // Stern transom gilded window gallery, 3 stern lanterns & rudder
+    g.box(CX - 34, QDECK_Y + 4, 2, CX + 34, QDECK_Y + 14, 6, brass);
+    for (let wi = -2; wi <= 2; wi++) {
+      g.box(CX + wi * 12 - 4, QDECK_Y + 6, 1, CX + wi * 12 + 4, QDECK_Y + 12, 5, paint('glaze', 0xebb854));
+    }
+    for (const lx of [CX - 20, CX, CX + 20]) {
+      g.box(lx - 3, QDECK_Y + 16, 2, lx + 3, QDECK_Y + 24, 6, brass);
+    }
     g.box(CX - 2, 12, 0, CX + 2, 56, 8, oakDark);
-    // Mizzen mast lower stub & helm pedestal
+    // Mizzen mast lower step & helm pedestal
     g.box(CX - 4, DECK_Y, 36, CX + 4, SEG_Y - 1, 44, oakDark);
     g.box(CX - 4, QDECK_Y, 12, CX + 4, QDECK_Y + 18, 18, oakDark);
     g.box(CX - 8, QDECK_Y + 14, 14, CX + 8, QDECK_Y + 22, 16, brass);
   } else if (segmentName === 'mid') {
-    // Main mast lower stub
+    // Main mast lower step
     g.box(CX - 5, HOLD_Y, 108, CX + 5, SEG_Y - 1, 116, oakDark);
     // Brass waist mooring bollards
     g.box(CX - 76, DECK_Y, 150, CX - 70, DECK_Y + 8, 156, brass);
     g.box(CX + 70, DECK_Y, 150, CX + 76, DECK_Y + 8, 156, brass);
   } else if (segmentName === 'bow') {
-    // Fore mast lower stub & bowsprit beam extending to front edge (exact 42.00m span)
+    // Fore mast lower step & bowsprit heel
     g.box(CX - 4, DECK_Y, 56, CX + 4, SEG_Y - 1, 64, oakDark);
     g.box(CX - 4, DECK_Y + 26, 164, CX + 4, DECK_Y + 32, SEG_Z - 1, oakDark);
     g.box(CX - 3, DECK_Y + 24, SEG_Z - 4, CX + 3, DECK_Y + 34, SEG_Z - 1, brass);
   }
 
   return buildCraftAssetHandle(`${entryId}_${segmentName}`, g, { lodLevel });
+}
+
+function buildUpperMastRig(rigName, heightVox, lowerYardHW, topYardHW, lodLevel) {
+  const gx = Math.min(240, lowerYardHW * 2 + 12);
+  const gy = Math.min(256, heightVox);
+  const gz = 32;
+  const cx = Math.floor(gx / 2);
+  const cz = Math.floor(gz / 2);
+  const g = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VS });
+  const oakDark = paint('timber', 0x4b321d);
+  const oakLight = paint('timber', 0x8f6239);
+  const ironDark = paint('metal', 0x3b3f46);
+  const brass = paint('metal', 0xcba14a);
+  const nestY = Math.round(gy * 0.52);
+  const topY = Math.round(gy * 0.84);
+  g.box(cx - 4, 0, cz - 4, cx + 4, nestY + 6, cz + 4, oakDark);
+  g.box(cx - 3, nestY, cz - 3, cx + 3, topY + 6, cz + 3, oakLight);
+  g.box(cx - 2, topY, cz - 2, cx + 2, gy - 6, cz + 2, oakLight);
+  g.box(cx - 4, gy - 6, cz - 4, cx + 4, gy - 2, cz + 4, brass);
+  // Fighting-top crow's nest
+  g.box(cx - 15, nestY - 2, cz - 12, cx + 15, nestY + 1, cz + 12, oakDark);
+  g.box(cx - 15, nestY + 2, cz - 12, cx + 15, nestY + 6, cz + 12, brass);
+  g.clearBox(cx - 12, nestY + 2, cz - 9, cx + 12, nestY + 7, cz + 9);
+  g.box(cx - 4, nestY - 2, cz - 4, cx + 4, nestY + 8, cz + 4, oakDark);
+  // Lower course & topsail yardarms aligned directly to XPBD sail top edges
+  g.box(cx - lowerYardHW, nestY - 8, cz + 3, cx + lowerYardHW, nestY - 3, cz + 8, oakDark);
+  g.box(cx - topYardHW, topY - 4, cz + 3, cx + topYardHW, topY, cz + 7, oakDark);
+  g.box(cx - Math.round(topYardHW * 0.68), gy - 14, cz + 3, cx + Math.round(topYardHW * 0.68), gy - 11, cz + 6, oakLight);
+  g.box(cx - 5, nestY - 7, cz - 2, cx + 5, nestY - 4, cz + 5, ironDark);
+  return buildCraftAssetHandle(`${entryId}_${rigName}`, g, { lodLevel });
+}
+
+function buildGalleonBowsprit(lodLevel) {
+  const gx = 72;
+  const gy = 88;
+  const gz = 144;
+  const cx = Math.floor(gx / 2);
+  const g = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VS });
+  const oakDark = paint('timber', 0x4b321d);
+  const brass = paint('metal', 0xcba14a);
+  for (let lz = 0; lz < gz - 4; lz++) {
+    const t = lz / (gz - 5);
+    const y = Math.round(6 + t * 66);
+    const r = t < 0.55 ? 3 : 2;
+    g.box(cx - r, y - r, lz, cx + r, y + r, lz + 1, oakDark);
+  }
+  g.box(cx - 28, 40, 74, cx + 28, 43, 77, oakDark);
+  g.box(cx - 3, 68, gz - 6, cx + 3, 74, gz - 1, brass);
+  return buildCraftAssetHandle(`${entryId}_bowsprit`, g, { lodLevel });
 }
 
 export function build(id = entryId, ctx = {}) {
@@ -494,14 +562,15 @@ export function build(id = entryId, ctx = {}) {
   const unionMax = { x: -Infinity, y: -Infinity, z: -Infinity };
   let totalVerts = 0;
 
-  for (const s of segSpecs) {
-    const h = buildSegment(s.name, s.zStartGlobal, lodLevel);
+  function appendPart(h, ox, oy, oz) {
     const bufs = h.object3D?.buffers || [];
     for (const buf of bufs) {
       const pos = buf.positions || buf.position;
       if (pos) {
         for (let i = 0; i < pos.length; i += 3) {
-          pos[i + 2] += s.zOffsetM;
+          pos[i] += ox;
+          pos[i + 1] += oy;
+          pos[i + 2] += oz;
         }
         totalVerts += pos.length / 3;
       }
@@ -509,14 +578,23 @@ export function build(id = entryId, ctx = {}) {
     }
     const b = h.bounds;
     if (b) {
-      unionMin.x = Math.min(unionMin.x, b.min.x);
-      unionMin.y = Math.min(unionMin.y, b.min.y);
-      unionMin.z = Math.min(unionMin.z, b.min.z + s.zOffsetM);
-      unionMax.x = Math.max(unionMax.x, b.max.x);
-      unionMax.y = Math.max(unionMax.y, b.max.y);
-      unionMax.z = Math.max(unionMax.z, b.max.z + s.zOffsetM);
+      unionMin.x = Math.min(unionMin.x, b.min.x + ox);
+      unionMin.y = Math.min(unionMin.y, b.min.y + oy);
+      unionMin.z = Math.min(unionMin.z, b.min.z + oz);
+      unionMax.x = Math.max(unionMax.x, b.max.x + ox);
+      unionMax.y = Math.max(unionMax.y, b.max.y + oy);
+      unionMax.z = Math.max(unionMax.z, b.max.z + oz);
     }
   }
+
+  for (const s of segSpecs) {
+    appendPart(buildSegment(s.name, s.zStartGlobal, lodLevel), 0, 0, s.zOffsetM);
+  }
+  // Full-height stepped galleon masts (mizzen, main, fore) + angled bowsprit anchored cleanly to all XPBD sails
+  appendPart(buildUpperMastRig('mizzen_rig', 180, 56, 42, lodLevel), 0, 8.75, -14.0 + (40 - 112) * VS);
+  appendPart(buildUpperMastRig('main_rig', 256, 98, 76, lodLevel), 0, 8.75, (112 - 112) * VS);
+  appendPart(buildUpperMastRig('fore_rig', 228, 86, 66, lodLevel), 0, 8.75, 14.0 + (60 - 112) * VS);
+  appendPart(buildGalleonBowsprit(lodLevel), 0, 4.6, 20.5);
 
   let disposed = false;
   const bounds = { min: unionMin, max: unionMax };

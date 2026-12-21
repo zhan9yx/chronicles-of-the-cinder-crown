@@ -174,13 +174,48 @@ function coarsePaint(kind, base, step = 6) {
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
 }
 
+function hash2D(x, z) {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function valueNoise2D(x, z, scale) {
+  const sx = x / scale;
+  const sz = z / scale;
+  const x0 = Math.floor(sx);
+  const z0 = Math.floor(sz);
+  const fx = sx - x0;
+  const fz = sz - z0;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+  const n00 = hash2D(x0, z0);
+  const n10 = hash2D(x0 + 1, z0);
+  const n01 = hash2D(x0, z0 + 1);
+  const n11 = hash2D(x0 + 1, z0 + 1);
+  return (n00 * (1 - ux) + n10 * ux) * (1 - uz) + (n01 * (1 - ux) + n11 * ux) * uz;
+}
+
+function fbm2D(x, z) {
+  return (
+    valueNoise2D(x, z, 18) * 0.54 +
+    valueNoise2D(x + 29.3, z - 17.7, 7.5) * 0.30 +
+    valueNoise2D(x - 13.1, z + 41.9, 3.2) * 0.16
+  );
+}
+
+// Organic domain-warped sedimentary cliff stratification (zero rigid periodic zebra banding!)
 function strataColor(x, y, z, P) {
-  const band = (y + Math.round(Math.sin(x * 0.08 + z * 0.06) * 2)) % 14;
   if (y <= 6) return P.basaltDark;
-  if (band >= 4 && band <= 7) return P.sandstoneWarm;
-  if (band === 8 || band === 9) return P.sandstoneOchre;
-  if (band === 0 || band === 1) return P.basaltDark;
-  return P.basaltMid;
+  const warp = (fbm2D(x * 0.85, z * 0.85) - 0.5) * 14 + Math.sin(x * 0.045 - z * 0.035) * 4.5;
+  const sy = y + warp;
+  const patch = valueNoise2D(x + y * 0.4, z - y * 0.3, 11);
+  if (sy < 18) return patch > 0.58 ? P.basaltMid : P.basaltDark;
+  if (sy < 30) return patch > 0.46 ? P.sandstoneWarm : P.basaltMid;
+  if (sy < 40) return patch > 0.60 ? P.sandstoneOchre : P.sandstoneWarm;
+  if (sy < 54) return patch > 0.52 ? P.basaltMid : P.basaltDark;
+  if (sy < 66) return patch > 0.44 ? P.sandstoneWarm : P.sandstoneOchre;
+  return patch > 0.50 ? P.basaltMid : P.boulderLight;
 }
 
 function addBoulder(g, cx, cy, cz, rx, ry, rz, P, mossy = true) {
@@ -193,9 +228,15 @@ function addBoulder(g, cx, cy, cz, rx, ry, rz, P, mossy = true) {
         const y = cy + dy;
         const z = cz + dz;
         if (x < 2 || x >= DIM_X - 2 || y < 0 || y >= DIM_Y - 2 || z < 2 || z >= DIM_Z - 2) continue;
+        const nPatch = fbm2D(x * 1.4, z * 1.4);
         let col = dy > 0 ? P.boulderLight : P.basaltMid;
         if (mossy && dy >= Math.floor(ry * 0.55)) {
-          col = (x + z) % 5 === 0 ? P.leafScarlet : (x + z) % 2 === 0 ? P.mossLight : P.mossDark;
+          const leafN = hash2D(x * 5 + 3, z * 7 + 19);
+          col = nPatch > 0.68 && leafN > 0.72
+            ? P.leafScarlet
+            : nPatch > 0.48
+              ? P.mossLight
+              : P.mossDark;
         }
         g.set(x, y, z, col, 1);
       }
@@ -230,22 +271,22 @@ export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
-    basaltDark: 0x3b4046,
-    basaltMid: 0x52585f,
-    boulderLight: 0x6c7278,
-    sandstoneWarm: 0x9c724d,
-    sandstoneOchre: 0xb58858,
-    wetSlate: 0x343a40,
-    cobbleBed: 0x626669,
-    mossDark: 0x3c6338,
-    mossLight: 0x5c8549,
+    basaltDark: coarsePaint('ashlar', 0x3b4046, 4),
+    basaltMid: coarsePaint('ashlar', 0x52585f, 4),
+    boulderLight: coarsePaint('ashlar', 0x6c7278, 4),
+    sandstoneWarm: coarsePaint('ashlar', 0x9c724d, 4),
+    sandstoneOchre: coarsePaint('ashlar', 0xb58858, 4),
+    wetSlate: paint('ashlar', 0x343a40),
+    cobbleBed: paint('ashlar', 0x5f656a),
+    mossDark: coarsePaint('fur', 0x3c6338, 4),
+    mossLight: coarsePaint('fur', 0x5c8549, 4),
     barkDark: 0x453123,
     barkWarm: 0x614532,
     leafCrimson: 0xb32a22,
     leafScarlet: 0xd44628,
     leafOrange: 0xe3762c,
     leafGold: 0xeba936,
-    pebbleWarm: 0x877b6a,
+    pebbleWarm: paint('ashlar', 0x877b6a),
     soilDark: 0x4a3b2e,
   };
 
@@ -294,12 +335,13 @@ export function build(ctx = {}) {
       for (let y = 0; y <= h; y += 1) {
         let col;
         if (y === h && h >= 14) {
-          // Mossy rock ledges and scattered fallen autumn maple leaves on upper shelves
-          const leafHash = (x * 13 + z * 29) % 23;
-          if (leafHash === 0) col = P.leafCrimson;
-          else if (leafHash === 1) col = P.leafGold;
-          else if (leafHash < 11) col = P.mossDark;
-          else if (leafHash < 16) col = P.mossLight;
+          // Organic patch-clustered moss & natural wind-drifted autumn leaves (zero modulo confetti!)
+          const mossN = fbm2D(x * 1.15, z * 1.15);
+          const leafCluster = valueNoise2D(x - 19, z + 37, 8.5);
+          const leafSpot = hash2D(x * 7 + 11, z * 13 + 5);
+          if (leafCluster > 0.66 && leafSpot > 0.72) col = leafSpot > 0.86 ? P.leafGold : P.leafCrimson;
+          else if (mossN > 0.56) col = P.mossLight;
+          else if (mossN > 0.36) col = P.mossDark;
           else col = strataColor(x, y, z, P);
         } else {
           col = strataColor(x, y, z, P);
@@ -345,8 +387,15 @@ export function build(ctx = {}) {
         const bedTop = floorV + bowlLift;
         // Clear all rock above the carved pothole bed (open to sky / waterfall above)
         g.clearBox(x, bedTop + 1, z, x, rimV + 26, z);
-        // Line pothole floor with dark wet river-worn basalt & pebble cobbles
-        const cobble = (x * 7 + z * 11) % 5 === 0 ? P.pebbleWarm : (x + z) % 2 === 0 ? P.wetSlate : P.cobbleBed;
+        // Line pothole floor with organic multi-scale river-worn basalt & pebble cobbles (zero checkerboard!)
+        const bedN = fbm2D(x * 1.8, z * 1.8);
+        const pebN = hash2D(x * 11 + 7, z * 17 + 23);
+        const cobble =
+          bedN > 0.65 || (bedN > 0.54 && pebN > 0.78)
+            ? P.pebbleWarm
+            : bedN < 0.42
+              ? P.wetSlate
+              : P.cobbleBed;
         clampBox(g, x, Math.max(0, bedTop - 2), z, x, bedTop, z, cobble);
       }
     }

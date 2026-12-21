@@ -255,6 +255,18 @@ function buildSegment(segName, zOffsetM, P, options) {
     g.box(CX - botHb, 0, lz, CX + botHb, 3, lz, P.dark, 'timber');
     g.box(CX - hb + 4, 4, lz, CX + hb - 4, 5, lz, P.main, 'timber');
 
+    // Solid oak bow stempost & closed aft stern transom (zero open ends or split prow!)
+    if (zM >= 8.8 || hb <= 9) {
+      g.box(CX - hb, 4, lz, CX + hb, DECK_Y + 10, lz, P.dark, 'timber');
+      g.box(CX - hb, DECK_Y + 11, lz, CX + hb, DECK_Y + 12, lz, P.iron, 'metal');
+      continue;
+    }
+    if (zM <= -9.3) {
+      g.box(CX - hb, 4, lz, CX + hb, DECK_Y + 10, lz, P.main, 'timber');
+      g.box(CX - hb, DECK_Y + 11, lz, CX + hb, DECK_Y + 12, lz, P.brass, 'metal');
+      continue;
+    }
+
     for (const side of [-1, 1]) {
       const x0 = side < 0 ? CX - hb : CX + hb - 4;
       g.box(x0, 6, lz, x0 + 4, DECK_Y, lz, ((lz >> 2) & 1) ? P.main : P.alt, 'timber');
@@ -286,17 +298,17 @@ function buildSegment(segName, zOffsetM, P, options) {
     }
   }
 
-  // Main stub mast in mid segment
+  // Main mast lower step in mid segment
   if (segName === 'mid') {
     const mz = CZ + Math.round(1.6 / VS);
-    g.box(CX - 3, DECK_Y, mz - 3, CX + 3, SEG_Y - 10, mz + 3, P.dark, 'timber');
+    g.box(CX - 3, DECK_Y, mz - 3, CX + 3, SEG_Y - 1, mz + 3, P.dark, 'timber');
     g.box(CX - 4, DECK_Y + 18, mz - 4, CX + 4, DECK_Y + 20, mz + 4, P.iron, 'metal');
   }
 
-  // Mizzen stub mast & brass stern lantern in stern segment
+  // Mizzen mast lower step & brass stern lantern in stern segment
   if (segName === 'stern') {
     const mz = CZ + Math.round(2.4 / VS);
-    g.box(CX - 2, CABIN_CEIL_Y, mz - 2, CX + 2, SEG_Y - 22, mz + 2, P.dark, 'timber');
+    g.box(CX - 2, CABIN_CEIL_Y, mz - 2, CX + 2, SEG_Y - 1, mz + 2, P.dark, 'timber');
     const lz = CZ - Math.round(2.6 / VS);
     g.box(CX - 3, CABIN_CEIL_Y + 4, lz - 3, CX + 3, CABIN_CEIL_Y + 14, lz + 3, P.brass, 'metal');
     g.box(CX - 1, 2, lz - 4, CX + 1, DECK_Y + 12, lz, P.iron, 'metal');
@@ -311,6 +323,34 @@ function buildSegment(segName, zOffsetM, P, options) {
 
   options?.inspectGrid?.(g, segName);
   return buildCraftAssetHandle(`${entryId}_${segName}`, g, {
+    lodLevel: options?.lodLevel ?? 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
+}
+
+function buildLateenMastRig(rigName, heightVox, sparHalfLen, P, options) {
+  const gx = 32;
+  const gy = Math.min(160, heightVox);
+  const gz = Math.min(180, sparHalfLen * 2 + 12);
+  const cx = Math.floor(gx / 2);
+  const cz = Math.floor(gz / 2);
+  const g = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VS, centerX: cx, centerZ: cz });
+  const topY = Math.round(gy * 0.65);
+  g.box(cx - 3, 0, cz - 3, cx + 3, topY, cz + 3, P.dark, 'timber');
+  g.box(cx - 2, topY, cz - 2, cx + 2, gy - 6, cz + 2, P.alt, 'timber');
+  g.box(cx - 3, gy - 6, cz - 3, cx + 3, gy - 2, cz + 3, P.brass, 'metal');
+  // Crow's nest ring
+  g.box(cx - 8, topY - 4, cz - 8, cx + 8, topY, cz + 8, P.dark, 'timber');
+  g.box(cx - 8, topY, cz - 8, cx + 8, topY + 2, cz + 8, P.brass, 'metal');
+  // Angled Mediterranean lateen yard spar slung diagonally across mast
+  for (let dz = -sparHalfLen; dz <= sparHalfLen; dz++) {
+    const sy = Math.round(topY - 8 - dz * 0.42);
+    if (sy >= 4 && sy < gy - 4) {
+      g.box(cx + 3, sy - 1, cz + dz, cx + 5, sy + 1, cz + dz, P.dark, 'timber');
+    }
+  }
+  options?.inspectGrid?.(g, rigName);
+  return buildCraftAssetHandle(`${entryId}_${rigName}`, g, {
     lodLevel: options?.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -344,11 +384,23 @@ export function build(idOrCtx = {}, maybeCtx) {
     { name: 'mid', zOffsetM: 0.0 },
     { name: 'bow', zOffsetM: 6.5 },
   ];
-  const specs = segDefs.map((s) => ({
-    name: s.name,
-    localOffset: { x: 0, y: 0, z: s.zOffsetM },
-    handle: buildSegment(s.name, s.zOffsetM, P, options),
-  }));
+  const specs = [
+    ...segDefs.map((s) => ({
+      name: s.name,
+      localOffset: { x: 0, y: 0, z: s.zOffsetM },
+      handle: buildSegment(s.name, s.zOffsetM, P, options),
+    })),
+    {
+      name: 'mainmast_rig',
+      localOffset: { x: 0, y: 7.25, z: 1.6 },
+      handle: buildLateenMastRig('mainmast_rig', 140, 68, P, options),
+    },
+    {
+      name: 'mizzen_rig',
+      localOffset: { x: 0, y: 7.25, z: -4.1 },
+      handle: buildLateenMastRig('mizzen_rig', 100, 44, P, options),
+    },
+  ];
 
   const parts = specs.map((s) => ({
     name: s.name,

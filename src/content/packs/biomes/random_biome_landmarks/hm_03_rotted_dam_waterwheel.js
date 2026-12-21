@@ -290,12 +290,18 @@ export function build(options = {}) {
   // =========================================================================
   // Grounded cobble bed at y = 0..3 (x = 4..143, z = 4..107)
   clampBox(g, 4, 0, 4, 143, 3, 107, P.cobbleDark);
-  // Scattered dry river cobbles & rounded stream boulders across streambed
-  for (let x = 10; x <= 136; x += 11) {
-    for (let z = 10; z <= 100; z += 13) {
-      const h = 3 + ((x * 3 + z * 5) % 4);
-      const r = 2 + ((x + z) % 3);
-      clampBox(g, x - r, 3, z - r, x + r, h, z + r, (x + z) % 2 === 0 ? P.cobbleMid : P.cobbleLight);
+  // Scattered organic river cobbles & rounded stream boulders across streambed (zero periodic grid!)
+  for (let gx = 0; gx < 11; gx += 1) {
+    for (let gz = 0; gz < 8; gz += 1) {
+      let h1 = Math.imul(gx * 37 + 13, 374761393) ^ Math.imul(gz * 53 + 29, 668265263);
+      h1 = ((Math.imul(h1 ^ (h1 >>> 13), 1274126177) ^ (h1 >>> 16)) >>> 0) / 4294967296;
+      let h2 = Math.imul(gx * 71 + 7, 668265263) ^ Math.imul(gz * 19 + 43, 374761393);
+      h2 = ((Math.imul(h2 ^ (h2 >>> 13), 1274126177) ^ (h2 >>> 16)) >>> 0) / 4294967296;
+      const x = Math.round(12 + gx * 11.5 + (h1 - 0.5) * 8);
+      const z = Math.round(12 + gz * 11.5 + (h2 - 0.5) * 8);
+      const h = 3 + Math.floor(h1 * 3.2);
+      const r = 1 + Math.floor(h2 * 2.5);
+      clampBox(g, x - r, 3, z - r, x + r, h, z + r, h1 > 0.52 ? P.cobbleLight : P.cobbleMid);
     }
   }
   // West & East mossy cobblestone stream banks (y = 4..14)

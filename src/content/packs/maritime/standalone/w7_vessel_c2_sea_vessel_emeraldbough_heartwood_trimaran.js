@@ -255,6 +255,18 @@ function buildSegment(segName, zOffsetM, P, options) {
     g.box(CX - hb + 2, 4, lz, CX + hb - 2, 5, lz, P.main, 'timber');
     const isHold = zM >= -1.6 && zM <= 3.6;
 
+    // Solid heartwood bow stempost & closed aft stern transom (zero open ends or split prow!)
+    if (zM >= 8.2 || hb <= 7) {
+      g.box(CX - hb, 4, lz, CX + hb, DECK_Y + 6, lz, P.dark, 'timber');
+      g.box(CX - hb, DECK_Y + 7, lz, CX + hb, DECK_Y + 7, lz, P.brass, 'metal');
+      continue;
+    }
+    if (zM <= -8.5) {
+      g.box(CX - hb, 4, lz, CX + hb, DECK_Y + 6, lz, P.main, 'timber');
+      g.box(CX - hb, DECK_Y + 7, lz, CX + hb, DECK_Y + 7, lz, P.brass, 'metal');
+      continue;
+    }
+
     for (const side of [-1, 1]) {
       const x0 = side < 0 ? CX - hb : CX + hb - 3;
       g.box(x0, 6, lz, x0 + 3, DECK_Y, lz, ((lz >> 2) & 1) ? P.main : P.light, 'timber');
@@ -305,12 +317,12 @@ function buildSegment(segName, zOffsetM, P, options) {
     }
   }
 
-  // Stub mast base in mid segment
+  // Mainmast lower step in mid segment
   if (segName === 'mid') {
     const mz = CZ + Math.round(1.0 / VS);
-    g.box(CX - 3, DECK_Y, mz - 3, CX + 3, SEG_Y - 14, mz + 3, P.dark, 'timber');
+    g.box(CX - 3, DECK_Y, mz - 3, CX + 3, SEG_Y - 1, mz + 3, P.dark, 'timber');
     g.box(CX - 4, DECK_Y + 10, mz - 4, CX + 4, DECK_Y + 12, mz + 4, P.brass, 'metal');
-    g.box(CX - 28, DECK_Y + 42, mz - 1, CX + 28, DECK_Y + 44, mz + 1, P.main, 'timber');
+    g.box(CX - 4, DECK_Y + 42, mz - 4, CX + 4, DECK_Y + 44, mz + 4, P.brass, 'metal');
   }
 
   // Rudder post at stern
@@ -329,6 +341,27 @@ function buildSegment(segName, zOffsetM, P, options) {
 
   options?.inspectGrid?.(g, segName);
   return buildCraftAssetHandle(`${entryId}_${segName}`, g, {
+    lodLevel: options?.lodLevel ?? 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
+}
+
+function buildTrimaranMastRig(P, options) {
+  const gx = 128;
+  const gy = 136;
+  const gz = 24;
+  const cx = Math.floor(gx / 2);
+  const cz = Math.floor(gz / 2);
+  const g = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VS, centerX: cx, centerZ: cz });
+  g.box(cx - 3, 0, cz - 3, cx + 3, 76, cz + 3, P.dark, 'timber');
+  g.box(cx - 2, 76, cz - 2, cx + 2, gy - 6, cz + 2, P.light, 'timber');
+  g.box(cx - 3, gy - 6, cz - 3, cx + 3, gy - 2, cz + 3, P.brass, 'metal');
+  g.box(cx - 10, 70, cz - 8, cx + 10, 73, cz + 8, P.emerald, 'timber');
+  g.box(cx - 10, 73, cz - 8, cx + 10, 75, cz + 8, P.brass, 'metal');
+  g.box(cx - 56, 56, cz + 2, cx + 56, 59, cz + 5, P.main, 'timber');
+  g.box(cx - 36, 106, cz + 2, cx + 36, 109, cz + 5, P.light, 'timber');
+  options?.inspectGrid?.(g, 'mainmast_rig');
+  return buildCraftAssetHandle(`${entryId}_mainmast_rig`, g, {
     lodLevel: options?.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -362,11 +395,18 @@ export function build(idOrCtx = {}, maybeCtx) {
     { name: 'mid', zOffsetM: 0.0 },
     { name: 'bow', zOffsetM: 6.0 },
   ];
-  const specs = segDefs.map((s) => ({
-    name: s.name,
-    localOffset: { x: 0, y: 0, z: s.zOffsetM },
-    handle: buildSegment(s.name, s.zOffsetM, P, options),
-  }));
+  const specs = [
+    ...segDefs.map((s) => ({
+      name: s.name,
+      localOffset: { x: 0, y: 0, z: s.zOffsetM },
+      handle: buildSegment(s.name, s.zOffsetM, P, options),
+    })),
+    {
+      name: 'mainmast_rig',
+      localOffset: { x: 0, y: 6.75, z: 1.0 },
+      handle: buildTrimaranMastRig(P, options),
+    },
+  ];
 
   const parts = specs.map((s) => ({
     name: s.name,

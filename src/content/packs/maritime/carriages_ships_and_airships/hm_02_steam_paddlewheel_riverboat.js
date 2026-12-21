@@ -59,8 +59,12 @@ function buildBow(options) {
     const hw = Math.max(8, Math.round(8 + 48 * Math.pow(t, 0.6)));
     const keelY = Math.round(6 - 4 * t);
     g.box(cx - hw, keelY, z, cx + hw, keelY + 4, z, hullDark, 'timber');
-    g.box(cx - hw, keelY + 4, z, cx - hw + 4, 24, z, hull, 'timber');
-    g.box(cx + hw - 4, keelY + 4, z, cx + hw, 24, z, hull, 'timber');
+    if (z <= 4) {
+      g.box(cx - hw, keelY + 4, z, cx + hw, 24, z, hull, 'timber');
+    } else {
+      g.box(cx - hw, keelY + 4, z, cx - hw + 4, 24, z, hull, 'timber');
+      g.box(cx + hw - 4, keelY + 4, z, cx + hw, 24, z, hull, 'timber');
+    }
     // Double rub-rails along waterline & gunwale
     g.box(cx - hw - 1, 13, z, cx - hw, 15, z, rubRail, 'timber');
     g.box(cx + hw, 13, z, cx + hw + 1, 15, z, rubRail, 'timber');
