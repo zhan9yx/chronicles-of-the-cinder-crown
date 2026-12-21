@@ -406,7 +406,7 @@ export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
     hinge: [0, 52.8, 25],
     lip: MOUTH_LIP,
-    tip: 35,
+    tip: 36,
     skin: shadeMagmaApe,
     gum: ORAL_GUM,
     palate: ORAL_PALATE,
@@ -560,12 +560,38 @@ export function build(ctx = {}) {
       point(sx * 3, 50, 34, FANG_GOLD_IVORY);
       point(sx * 3, 49, 34, FANG_GOLD_IVORY);
     }
+    // Strictly interior throat bulkhead (z=29..30) & oral roof vault (z=31..33)
+    for (let z = 29; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 50; y <= 56; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 31; z <= 33; z++) {
+      for (let y = 52; y <= 55; y++) clear(0, y, z);
+      point(0, 56, z, ORAL_PALATE);
+      for (const sx of [-1, 1]) {
+        for (let y = 52; y <= 54; y++) clear(sx, y, z);
+        point(sx, 55, z, ORAL_PALATE);
+        clear(sx * 2, 52, z);
+        point(sx * 2, 53, z, ORAL_GUM);
+      }
+    }
   });
 
   // 5. Articulated Heavy Lower Mandible with Lower Fangs & Charred Chin Beard (`jaw`)
-  add('jaw', 'head', [0, 52, 25], [-7, 44, 24], [7, 54, 36], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 25, 35, mouth.lower);
+  sculptMatBone(builder, 'jaw', 'head', [0, 52, 25], [-7, 44, 24], [7, 55, 37], ({ point, clear, loft }) => {
+    loft(BODY_PROFILE, 25, 36, mouth.lower);
     mouth.dentition({ point }, false);
+    // Strictly interior tongue trough (z=31..33, x=-2..2) enclosed by solid ape chin & lips
+    for (let z = 31; z <= 33; z++) {
+      for (let y = 51; y <= 53; y++) clear(0, y, z);
+      point(0, 50, z, ORAL_TONGUE);
+      for (const sx of [-1, 1]) {
+        for (let y = 52; y <= 53; y++) clear(sx, y, z);
+        point(sx, 51, z, ORAL_TONGUE);
+        point(sx * 2, 53, z, ORAL_GUM);
+      }
+    }
     for (const sx of [-1, 1]) {
       point(sx * 2, 52, 34, FANG_GOLD_IVORY);
       point(sx * 2, 53, 34, FANG_GOLD_IVORY);
@@ -573,6 +599,13 @@ export function build(ctx = {}) {
     fillTaperedTube(point, 0, 48, 32, 0, 45, 29, 2.2, 0.9, (x, y, z, t) =>
       t > 0.65 ? MAGMA_ORANGE : FUR_DARK_ASH(x, y, z),
     );
+    // Resting closed front lip seal on jaw (rotates open with jaw; zero exterior pink bleed at rest)
+    for (let z = 34; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, 51, z, FUR_DARK_ASH(x, 51, z));
+        point(x, 52, z, OBSIDIAN_MID(x, 52, z));
+      }
+    }
   });
 
   // 6. Stout Ape Ears (`ear_L`, `ear_R`)

@@ -477,23 +477,51 @@ export function buildVisual(ctx = {}) {
     ({ point, clear, loft }) => {
       headPlug.draw(loft, PAL.silverMirror);
 
+      const isOralMinnow = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
       loft(MINNOW_SECTIONS, 18, 38, (x, y, z, v, u, depth) => {
+        if (z === 34 && Math.abs(x) <= 2 && Math.abs(u) < 0.70) {
+          if (Math.abs(x) <= 1) {
+            if (y < 16) return null;
+            if (y === 16) return PAL.palate;
+          } else {
+            if (y < 13) return null;
+            if (y === 13) return shadeMinnowHead(x, y, z);
+          }
+        }
         if (z >= jawHinge[2] && z <= 37) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const c = mouth.upper(x, y, z, v, u, depth);
+          if (c == null) return null;
+          if (isOralMinnow(c) && (Math.abs(u) >= 0.50 || z >= 36)) return shadeMinnowHead(x, y, z);
+          return c;
         }
         return shadeMinnowHead(x, y, z);
       });
 
-      // Internal recessed throat wall strictly inside the slender cranial profile (zero protruding collar)
-      for (let z = 25; z <= 31; z++) {
-        const [cy, rx, ry] = MINNOW_SECTIONS(z);
-        const ix = Math.max(0.8, rx - 2.0);
-        const iy = Math.max(0.8, ry - 2.0);
-        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
-          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
-            point(x, y, z, PAL.throat);
+      // Internal recessed throat bulkhead strictly inside the cranial profile using mouth.meta.throat
+      for (let z = 29; z <= 31; z++) {
+        for (let y = 10; y <= 14; y++) {
+          for (let x = -2; x <= 2; x++) {
+            point(x, y, z, mouth.meta.throat);
           }
         }
+      }
+      // Outer silver-pearl cheek/chin/crown wrap so zero dark throat or palate bleeds outside slender head
+      for (let z = 28; z <= 32; z++) {
+        for (let y = 8; y <= 14; y++) {
+          for (const s of [-3, 3]) point(s, y, z, shadeMinnowHead(s, y, z));
+        }
+        for (let x = -2; x <= 2; x++) {
+          point(x, 8, z, PAL.bellyPearl);
+          point(x, 9, z, PAL.bellyPearl);
+        }
+      }
+      point(0, 17, 29, shadeMinnowHead(0, 17, 29));
+      for (let x = -2; x <= 2; x++) {
+        point(x, 17, 34, shadeMinnowHead(x, 17, 34));
+        if (Math.abs(x) === 2) point(x, 16, 34, shadeMinnowHead(x, 16, 34));
+      }
+      for (let x = -1; x <= 1; x++) {
+        point(x, 16, 35, shadeMinnowHead(x, 16, 35));
       }
 
       // Flush curved silver-slate gill operculum line along the cheek
@@ -538,27 +566,51 @@ export function buildVisual(ctx = {}) {
     jawHinge,
     [evenLo(-6), evenLo(6), evenLo(24)],
     [6, 15, 39],
-    ({ loft, rod }) => {
-      // Compact internal hinge inside snout so nothing bulges past the cheeks
+    ({ point, loft, rod }) => {
+      const isOralJaw = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+      // Compact internal hinge & lower chin base (drawn before trough so it never fills the tongue cavity)
       rod(
         [
-          [-1.5, 11.6, 27.2, 1.2],
-          [1.5, 11.6, 27.2, 1.2],
+          [-1.5, 11.0, 27.2, 1.1],
+          [1.5, 11.0, 27.2, 1.1],
         ],
         PAL.underCore
       );
-      loft(MINNOW_SECTIONS, jawHinge[2], 37, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
-      // Sleek pearl-white lower chin reinforcement so LOD1 jaw stays crisp and non-empty
       rod(
         [
-          [0, 10.6, 28.0, 2.0],
-          [0, 11.2, 32.5, 1.5],
-          [0, 11.8, 36.2, 1.0],
+          [0, 9.8, 28.0, 1.4],
+          [0, 9.8, 32.5, 1.1],
+          [0, 11.2, 36.2, 1.0],
         ],
         PAL.bellyPearl
       );
+      loft(MINNOW_SECTIONS, jawHinge[2], 37, (x, y, z, v, u, depth) => {
+        if (y < 13 && (Math.abs(u) >= 0.60 || z >= 36)) return PAL.bellyPearl;
+        if (z === 34 && Math.abs(x) <= 2 && y < 13) {
+          if (Math.abs(x) <= 1) {
+            if (y > 10) return null;
+            if (y === 10) return PAL.tongue;
+            return PAL.bellyPearl;
+          }
+          return PAL.bellyPearl;
+        }
+        const c = mouth.lower(x, y, z, v, u, depth);
+        if (c == null) return null;
+        if (isOralJaw(c)) return PAL.bellyPearl;
+        return c;
+      });
+      for (let x = -1; x <= 1; x++) {
+        point(x, 10, 34, PAL.tongue);
+        point(x, 9, 34, PAL.bellyPearl);
+      }
+      for (const s of [-2, 2]) {
+        point(s, 12, 34, PAL.bellyPearl);
+        point(s, 11, 34, PAL.bellyPearl);
+        point(s, 10, 34, PAL.bellyPearl);
+      }
+      for (let x = -1; x <= 1; x++) {
+        point(x, 10, 35, PAL.bellyPearl);
+      }
     }
   );
 

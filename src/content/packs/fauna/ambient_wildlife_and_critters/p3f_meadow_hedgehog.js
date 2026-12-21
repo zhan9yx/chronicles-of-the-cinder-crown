@@ -47,8 +47,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.006,
     pupilShape: 'Round',
-    irisHex: 0x1a1514,
-    eyelidHex: 0x8b6b4c,
+    irisHex: '#1a1514',
+    eyelidHex: '#8b6b4c',
     nocturnal: true,
   }),
   Object.freeze({
@@ -62,8 +62,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.006,
     pupilShape: 'Round',
-    irisHex: 0x1a1514,
-    eyelidHex: 0x8b6b4c,
+    irisHex: '#1a1514',
+    eyelidHex: '#8b6b4c',
     nocturnal: true,
   }),
 ]);
@@ -307,7 +307,7 @@ function sculptHedgehogPaw(draw, cx, cz) {
 
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
-    hinge: [0, 16, 20],
+    hinge: [0, 15, 20],
     lip: (z) => Math.round(15.6 - Math.max(0, z - 20) * 0.20),
     tip: 30,
     skin: shadeHead,
@@ -405,6 +405,20 @@ export function buildVisual(ctx = {}) {
       return c;
     });
 
+    // Internal vaulted palate strictly on interior slice z = 27 (enclosed by outer fur snout)
+    {
+      const z = 27;
+      const ly = Math.round(15.6 - Math.max(0, z - 20) * 0.20);
+      for (const sx of [-2, 2]) {
+        for (let y = ly; y <= ly + 2; y++) draw.point(sx, y, z, PALETTE.furWarm);
+      }
+      for (let x = -1; x <= 1; x++) {
+        const vaultY = x === 0 ? ly + 3 : ly + 2;
+        for (let y = ly; y < vaultY; y++) clearMat(x, y, z);
+        draw.point(x, vaultY, z, PALETTE.palate);
+      }
+    }
+
     // Small forehead crown bristle fringe sweeping back
     for (let sx = -4; sx <= 4; sx += 2) {
       draw.rod([[sx, 23.6, 19.5, 0.9], [sx, 25.0, 17.2, 0.75]], PALETTE.spineDark);
@@ -431,8 +445,8 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 6. Articulated Lower Jaw with masked outer edge & compact solid chin for LOD1 safety
-  part('jaw', 'head', [0, 16, 20], [-7, 10, 18], [7, 18, 32], (draw) => {
+  // 6. Articulated Lower Jaw with masked outer edge, recessed tongue trough & compact solid chin
+  partEye('jaw', 'head', [0, 15, 20], [-7, 8, 18], [7, 18, 32], (draw, _setMat, clearMat) => {
     draw.loft(headProfile, 20, 30, (x, y, z, v, u, depth) => {
       if (y < Math.round(15.6 - Math.max(0, z - 20) * 0.20) && (Math.abs(u) >= 0.65 || z >= 29)) return shadeHead(x, y, z, v, u);
       const c = mouth.lower(x, y, z, v, u, depth);
@@ -440,7 +454,28 @@ export function buildVisual(ctx = {}) {
       if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 28)) return shadeHead(x, y, z, v, u);
       return c;
     });
-    draw.rod([[-1.8, 12.6, 23.5, 1.3], [1.8, 12.6, 23.5, 1.3]], PALETTE.furBeige);
+    draw.rod([[-1.8, 11.4, 23.5, 1.2], [1.8, 11.4, 23.5, 1.2]], PALETTE.furBeige);
+    // Recessed internal tongue trough strictly on interior slice z = 27, 100% enclosed in fur chin (zero exterior pink)
+    {
+      const z = 27;
+      const ly = Math.round(15.6 - Math.max(0, z - 20) * 0.20);
+      for (const sx of [-2, 2]) {
+        for (let y = ly - 4; y <= ly - 1; y++) draw.point(sx, y, z, PALETTE.furBeige);
+      }
+      for (let x = -1; x <= 1; x++) {
+        const floorY = x === 0 ? ly - 4 : ly - 3;
+        for (let y = floorY + 1; y <= ly; y++) clearMat(x, y, z);
+        draw.point(x, floorY, z, PALETTE.tongue);
+        draw.point(x, floorY - 1, z, PALETTE.furBeige);
+      }
+      // Solid fur chin front cap at z = 28 and rear cap at z = 26 so zero tongue shows externally
+      for (let x = -2; x <= 2; x++) {
+        for (let y = ly - 4; y <= ly - 1; y++) {
+          draw.point(x, y, 28, PALETTE.furBeige);
+          draw.point(x, y, 26, PALETTE.furBeige);
+        }
+      }
+    }
   });
 
   // 7 & 8. Small Rounded Hedgehog Ears (`ear_L`, `ear_R`)

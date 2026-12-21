@@ -203,6 +203,38 @@ function buildCavefishRig(id = ASSET_ID, ctx = {}) {
   });
 
   const part = sculptor(kernel);
+  const sculptOralBone = (name, parent, pivot, lo, hi, drawFn) => {
+    const dims = lo.map((n, i) => hi[i] - n + 1);
+    const origin = pivot.map((v, i) => v - lo[i]);
+    kernel.bone(name, parent, pivot, dims, origin, (g) => {
+      const [a, b, c] = lo;
+      const point = (x, y, z, color) => {
+        const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+        if (color != null && ix >= 0 && iy >= 0 && iz >= 0 && ix < dims[0] && iy < dims[1] && iz < dims[2]) g.set(ix, iy, iz, color);
+      };
+      const clear = (x, y, z) => {
+        const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix < dims[0] && iy < dims[1] && iz < dims[2]) g.clear(ix, iy, iz);
+      };
+      const rod = (nodes, color) => g.sculptTaperedSpine(
+        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+        { color, stepsPerSeg: 44 },
+      );
+      function loft(prof, start, end, shade) {
+        for (let z = start; z <= end; z++) {
+          const [cy, rx, ry] = prof(z);
+          for (let x = -Math.floor(rx); x <= rx; x++) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      drawFn({ point, clear, rod, loft, g });
+    });
+  };
 
   // 1. SPINE_0 (anterior shoulder trunk behind gills, z = 6..16)
   part('spine_0', 'root', [0, 14, 12], [-8, 5, 4], [8, 24, 18], (draw) => {
@@ -210,7 +242,7 @@ function buildCavefishRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD (translucent pink-blushed operculum, recessed eyeless sockets, 4 sensory barbels, oralSculpt snout)
-  part('head', 'spine_0', [0, 14, 15], [-10, 5, plugHead.from], [10, 23, 39], (draw) => {
+  sculptOralBone('head', 'spine_0', [0, 14, 15], [-10, 5, plugHead.from], [10, 23, 39], (draw) => {
     plugHead.draw(draw.loft, PAL.blushPale);
     draw.loft(profile, 15, 34, (x, y, z, ny, nx, depth) => {
       // Subtle recessed vestigial eyeless sockets (depth === 0 outer voxel omitted to form shallow dimple)
@@ -224,6 +256,37 @@ function buildCavefishRig(id = ASSET_ID, ctx = {}) {
       draw.point(s * 3, 15, 25, PAL.eyeSocketPale);
       draw.point(s * 4, 16, 26, PAL.eyeRimWhite);
       draw.point(s * 4, 14, 26, PAL.eyeRimWhite);
+    }
+
+    // Strictly enclosed internal throat bulkhead (z=23..25) behind closed mouth inside alabaster head
+    for (let z = 23; z <= 25; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 10; y <= 14; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 8, z, PAL.alabasterMain);
+        draw.point(x, 9, z, PAL.alabasterMain);
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 9; y <= 14; y++) draw.point(sx, y, z, PAL.alabasterMain);
+      }
+    }
+    // Strictly interior upper palate vault (z=30..31) within existing snout height (y <= 16)
+    for (let z = 30; z <= 31; z++) {
+      draw.point(-2, 12, z, PAL.alabasterMain);
+      draw.point(2, 12, z, PAL.alabasterMain);
+      for (let x = -1; x <= 1; x++) {
+        const roofY = x === 0 ? 15 : 14;
+        for (let y = 11; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+        draw.point(x, roofY + 1, z, PAL.alabasterMain);
+      }
+    }
+    // Seal front upper snout tip (z=32..34) in solid alabaster so zero palate peeks out
+    for (let z = 32; z <= 34; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 13; y <= 14; y++) {
+          if (Math.abs(x) <= (z >= 34 ? 0 : 1)) draw.point(x, y, z, PAL.alabasterPure);
+        }
+      }
     }
 
     // Two pairs of slender sensitive sensory barbels sweeping forward & outward from snout
@@ -249,10 +312,28 @@ function buildCavefishRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. JAW (articulated lower cavefish jaw carved by oralSculpt)
-  part('jaw', 'head', hinge, [-5, 7, hinge[2] - 2], [5, 15, 35], (draw) => {
+  sculptOralBone('jaw', 'head', hinge, [-5, 7, hinge[2] - 2], [5, 15, 35], (draw) => {
     draw.loft(profile, hinge[2], 33, mouth.lower);
-    for (let z = mouth.meta.back + 1; z <= 31; z++) {
-      draw.point(0, 11, z, PAL.tongue);
+    // Strictly interior recessed tongue trough (z=30..31) enclosed by solid alabaster lower lip & chin (y >= 9)
+    for (let z = 30; z <= 31; z++) {
+      draw.point(-2, 13, z, PAL.alabasterPure);
+      draw.point(2, 13, z, PAL.alabasterPure);
+      draw.point(-2, 12, z, PAL.alabasterPure);
+      draw.point(2, 12, z, PAL.alabasterPure);
+      draw.point(-2, 11, z, PAL.alabasterPure);
+      draw.point(2, 11, z, PAL.alabasterPure);
+      for (let x = -1; x <= 1; x++) {
+        const floorY = x === 0 ? 10 : 11;
+        for (let y = 14; y > floorY; y--) draw.clear(x, y, z);
+        draw.point(x, floorY, z, PAL.tongue);
+        draw.point(x, floorY - 1, z, PAL.alabasterPure);
+      }
+    }
+    // Seal front lower lip/chin (z=32..33) in solid alabaster
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 9; y <= 12; y++) draw.point(x, y, z, PAL.alabasterPure);
+      }
     }
   });
 

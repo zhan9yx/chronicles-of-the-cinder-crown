@@ -54,8 +54,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.011,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xc97b2e,
-    eyelidHex: 0x222024,
+    irisHex: '#c97b2e',
+    eyelidHex: '#222024',
     nocturnal: true,
   }),
   Object.freeze({
@@ -69,8 +69,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.011,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xc97b2e,
-    eyelidHex: 0x222024,
+    irisHex: '#c97b2e',
+    eyelidHex: '#222024',
     nocturnal: true,
   }),
 ]);
@@ -169,10 +169,9 @@ const COLLIE_JOINT_LIMITS = Object.freeze({
   neck_0: jointLimits('neck_0', false, { rx: [-0.34, 0.50], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.40 }),
   neck_1: jointLimits('neck_1', false, { rx: [-0.34, 0.46], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.38 }),
   head: jointLimits('head', false, { rx: [-0.38, 0.44], ry: [-0.46, 0.46], rz: [-0.24, 0.24], bend: 0.46 }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.56], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.40], ry: [-0.48, 0.48], rz: [-0.24, 0.24], bend: 0.44 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.42], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.48 }),
-  tail_2: jointLimits('tail_2', false, { rx: [-0.40, 0.44], ry: [-0.56, 0.56], rz: [-0.28, 0.28], bend: 0.50 }),
 });
 
 const PALETTE = Object.freeze({
@@ -323,7 +322,7 @@ function sculptCaninePaw(draw, cx, cz) {
 
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
-    hinge: [0, 48, 35],
+    hinge: [0, 46, 35],
     lip: (z) => Math.round(47.8 - Math.max(0, z - 35) * 0.14),
     tip: 47,
     skin: shadeHead,
@@ -420,15 +419,9 @@ function sculptorWithEyeMat(r) {
   });
 
   const tail1Plug = loftSocketPlug(tailProfile, -36, 1, 0.36, 2);
-  part('tail_1', 'tail_0', [0, 31, -36], [-5, 25, -45], [5, 36, -32], (draw) => {
-    draw.loft(tailProfile, -44, -35, shadeTail);
+  part('tail_1', 'tail_0', [0, 31, -36], [-5, 25, -52], [5, 37, -32], (draw) => {
+    draw.loft(tailProfile, -51, -35, shadeTail);
     tail1Plug.draw(draw.loft, PALETTE.coatBlack);
-  });
-
-  const tail2Plug = loftSocketPlug(tailProfile, -44, 1, 0.36, 2);
-  part('tail_2', 'tail_1', [0, 30, -44], [-5, 26, -52], [5, 37, -40], (draw) => {
-    draw.loft(tailProfile, -51, -43, shadeTail);
-    tail2Plug.draw(draw.loft, PALETTE.coatBlack);
   });
 
   // 4. Lower Neck (`neck_0`) + White Ruff, Leather Collar & Gleaming Brass Bell Medallion
@@ -460,11 +453,37 @@ function sculptorWithEyeMat(r) {
   part('head', 'neck_1', [0, 51, 32], [-9, 43, 25], [9, 60, 50], (draw) => {
     headPlug.draw(draw.loft, PALETTE.coatBlack);
     draw.loft(headProfile, 28, 48, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(47.8 - Math.max(0, z - 35) * 0.14);
+      if (z >= 42 && z <= 44 && Math.abs(x) <= 2) {
+        if (x === 0) {
+          if (y < lipZ + 3) return null;
+          if (y === lipZ + 3) return PALETTE.palate;
+        } else if (Math.abs(x) === 1) {
+          if (y < lipZ + 2) return null;
+          if (y === lipZ + 2) return PALETTE.palate;
+        } else {
+          if (y < lipZ) return null;
+          if (y === lipZ) return shadeHead(x, y, z, v, u);
+        }
+      }
       const c = mouth.upper(x, y, z, v, u, depth);
       if (c == null) return null;
       if (isOral(c) && (Math.abs(u) >= 0.52 || z >= 45)) return shadeHead(x, y, z, v, u);
       return c;
     });
+    for (let z = 37; z <= 40; z++) {
+      for (let y = 44; y <= 48; y++) {
+        for (let x = -2; x <= 2; x++) {
+          draw.point(x, y, z, mouth.meta.throat);
+        }
+        for (const s of [-3, 3]) draw.point(s, y, z, PALETTE.coatWhite);
+      }
+    }
+    for (let z = 42; z <= 44; z++) {
+      const lipZ = Math.round(47.8 - Math.max(0, z - 35) * 0.14);
+      for (const s of [-2, 2]) draw.point(s, lipZ, z, PALETTE.coatWhite);
+      draw.point(0, lipZ + 3, z, PALETTE.palate);
+    }
 
     // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
     for (const _es of [-1, 1]) {
@@ -499,15 +518,46 @@ function sculptorWithEyeMat(r) {
     }
   });
 
-  // 7. Articulated Lower Jaw (`jaw`, masked outer edge & solid white chin for LOD1 safety)
-  part('jaw', 'head', [0, 48, 35], [-7, 42, 33], [7, 50, 49], (draw) => {
+  // 7. Articulated Lower Jaw (`jaw`, recessed tongue trough + sealed white chin)
+  part('jaw', 'head', [0, 46, 35], [-7, 42, 33], [7, 50, 49], (draw) => {
     draw.loft(headProfile, 35, 47, (x, y, z, v, u, depth) => {
-      if (y < Math.round(47.8 - Math.max(0, z - 35) * 0.14) && (Math.abs(u) >= 0.66 || z >= 46)) return shadeHead(x, y, z, v, u);
+      const lipZ = Math.round(47.8 - Math.max(0, z - 35) * 0.14);
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 45)) return shadeHead(x, y, z, v, u);
+      if (z >= 42 && z <= 44 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return PALETTE.tongue;
+          return PALETTE.coatWhite;
+        }
+        return PALETTE.coatWhite;
+      }
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
       if (isOral(c) && (Math.abs(u) >= 0.52 || z >= 45)) return shadeHead(x, y, z, v, u);
       return c;
     });
+    for (let z = 42; z <= 44; z++) {
+      const lipZ = Math.round(47.8 - Math.max(0, z - 35) * 0.14);
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, lipZ - 3, z, PALETTE.tongue);
+        draw.point(x, lipZ - 4, z, PALETTE.coatWhite);
+      }
+      for (const s of [-2, 2]) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y++) {
+          draw.point(s, y, z, PALETTE.coatWhite);
+        }
+      }
+    }
+    // Solid front white chin wall at z=45..46 hiding internal tongue trough when jaw is closed
+    for (let z = 45; z <= 46; z++) {
+      const lipZ = Math.round(47.8 - Math.max(0, z - 35) * 0.14);
+      const hw = z === 45 ? 2 : 1;
+      for (let x = -hw; x <= hw; x++) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y++) {
+          draw.point(x, y, z, PALETTE.coatWhite);
+        }
+      }
+    }
     draw.rod([[-1.8, 45.2, 39.0, 1.3], [1.8, 45.2, 39.0, 1.3]], PALETTE.coatWhite);
   });
 

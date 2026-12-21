@@ -73,8 +73,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.026,
     pupilShape: 'Round',
-    irisHex: 0xd4e629,
-    eyelidHex: 0x3f5e36,
+    irisHex: '#d4e629',
+    eyelidHex: '#3f5e36',
     nocturnal: false,
   }),
   Object.freeze({
@@ -88,8 +88,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.026,
     pupilShape: 'Round',
-    irisHex: 0xd4e629,
-    eyelidHex: 0x3f5e36,
+    irisHex: '#d4e629',
+    eyelidHex: '#3f5e36',
     nocturnal: false,
   }),
 ]);
@@ -339,6 +339,28 @@ export function buildVisual(ctx = {}) {
 
     const _origBone = model.bone.bind(model);
   model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName === 'jaw' && typeof drawFn === 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        drawFn(g);
+        const lx0 = pivot[0] - origin[0], ly0 = pivot[1] - origin[1], lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0), gy = Math.round(wy - ly0), gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.clear(gx, gy, gz);
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0), gy = Math.round(wy - ly0), gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.set(gx, gy, gz, col, mat);
+        };
+        for (let z = 24; z <= 28; z += 1) {
+          for (let x = -2; x <= 2; x += 1) {
+            const ax = Math.abs(x);
+            const yTop = 15 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = yTop + 1; y <= 16; y += 1) clearSem(x, y, z);
+            stampSem(x, yTop, z, ax <= 1 && yTop >= 13 && z <= 27 ? PAL.tongueWhip : PAL.bogGreenDark);
+          }
+        }
+      });
+    }
     if (boneName !== 'head' || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
@@ -364,7 +386,16 @@ export function buildVisual(ctx = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
-        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        for (let z = 24; z <= 29; z += 1) {
+          for (let x = -2; x <= 2; x += 1) {
+            const ax = Math.abs(x);
+            const yRoof = 16 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = 15; y < yRoof; y += 1) clearSem(x, y, z);
+            stampSem(x, yRoof, z, ax <= 1 ? PAL.palateDark : PAL.bogGreenDark);
+            if (ax === 0 && z >= 28) stampSem(0, yRoof + 1, z, PAL.bogGreenDark);
+          }
+        }
+                // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
           const ex = s * 9;
@@ -481,13 +512,11 @@ export function buildVisual(ctx = {}) {
     draw.loft(toadProfile, 19, 32, mouth.lower);
     mouth.dentition(draw, false);
 
-    // Long thick sticky crimson-pink frog tongue projecting out with curled clubbed tip
+    // Coiled sticky crimson-pink frog tongue tucked cleanly inside the closed lower jaw
     draw.rod(
       [
-        [0, 14.0, 24.0, 2.0],
-        [0, 13.8, 31.0, 1.6],
-        [0, 13.4, 36.4, 1.4],
-        [0, 12.4, 38.6, 1.8],
+        [0, 13.4, 23.5, 1.5],
+        [0, 13.2, 26.5, 1.2],
       ],
       PAL.tongueWhip,
     );

@@ -390,9 +390,9 @@ function fillStoneSlabFoot(point, footX, footZ) {
 
 export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 57.0, 24],
+    hinge: [0, 57.0, 22],
     lip: MOUTH_LIP,
-    tip: 32,
+    tip: 33,
     skin: shadeRustGolem,
     gum: ORAL_GUM,
     palate: ORAL_PALATE,
@@ -502,7 +502,31 @@ export function build(ctx = {}) {
 
   // 4. Iron-Grinder Golem Head with Visor Slit & Glowing Lodestone Eyes (`head`, z = 20..33)
   sculptHeadWithMat(builder, 'head', 'neck', [0, 59, 20], [-11, 51, 17], [11, 70, 36], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 20, 33, mouth.upper);
+    const isOralGolem = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
+    loft(BODY_PROFILE, 20, 33, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      if (z >= 29 && z <= 30 && Math.abs(x) <= 2 && Math.abs(u) < 0.60) {
+        if (Math.abs(x) <= 1) {
+          if (y < lipZ + 3) return null;
+          if (y === lipZ + 3) return ORAL_PALATE;
+        } else {
+          if (y < lipZ) return null;
+          if (y === lipZ) return shadeRustGolem(x, y, z, v, u);
+        }
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralGolem(c) && (Math.abs(u) >= 0.50 || z >= 31)) return shadeRustGolem(x, y, z, v, u);
+      return c;
+    });
+    // Internal throat bulkhead strictly inside the stone skull behind the oral cavity
+    for (let z = 24; z <= 26; z++) {
+      for (let y = 54; y <= 58; y++) {
+        for (let x = -2; x <= 2; x++) {
+          point(x, y, z, mouth.meta.throat);
+        }
+      }
+    }
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, ROCK_DARK);
 
@@ -538,8 +562,34 @@ export function build(ctx = {}) {
   });
 
   // 5. Heavy Iron-Crusher Lower Jaw (`jaw`)
-  add('jaw', 'head', [0, 56, 24], [-7, 50, 23], [7, 58, 34], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 24, 32, mouth.lower);
+  add('jaw', 'head', [0, 56, 22], [-7, 50, 21], [7, 58, 34], ({ point, rod, loft }) => {
+    const isOralGolemJaw = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
+    loft(BODY_PROFILE, 22, 32, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 31)) return shadeRustGolem(x, y, z, v, u);
+      if (z >= 29 && z <= 30 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return ORAL_TONGUE;
+          return shadeRustGolem(x, y, z, v, u);
+        }
+        return shadeRustGolem(x, y, z, v, u);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralGolemJaw(c) && (Math.abs(u) >= 0.50 || z >= 31)) return shadeRustGolem(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 29; z <= 30; z++) {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      for (let x = -1; x <= 1; x++) {
+        point(x, lipZ - 3, z, ORAL_TONGUE);
+        point(x, lipZ - 4, z, ROCK_DARK(x, lipZ - 4, z));
+      }
+      for (const s of [-2, 2]) {
+        point(s, lipZ - 1, z, ROCK_DARK(s, lipZ - 1, z));
+      }
+    }
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
       point(sx * 2, 56, 32, RUST_BRIGHT(sx * 2, 56, 32));

@@ -309,7 +309,11 @@ export function build(ctx = {}) {
           g.set(ix, iy, iz, c, mat);
         }
       };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+      const clear = (x, y, z) => {
+        const ix = Math.round(x) - lo[0], iy = Math.round(y) - lo[1], iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) g.clear(ix, iy, iz);
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn({ ...ops, clear }, setMat));
     });
 
   // 1. Pelvis & Gothic Fauld / Tasset Skirt
@@ -406,7 +410,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Lofted Visored Gothic Greathelm with Oral Parasitic Soul-Core Cavity
-  addEye('head', 'neck', [0, 90, 0], [-12, 86, -12], [12, 114, 15], ({ point, rod, loft }, setMat) => {
+  addEye('head', 'neck', [0, 90, 0], [-12, 86, -12], [12, 114, 15], ({ point, clear, rod, loft }, setMat) => {
     // Neck seating plug inside helm base
     rod(
       [
@@ -417,6 +421,14 @@ export function build(ctx = {}) {
     );
     loft(HELM_PROFILE, -11, 14, mouth.upper);
     mouth.dentition({ point }, true);
+    for (let z = 7; z <= 10; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const yRoof = 94 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 93; y < yRoof; y += 1) clear(x, y, z);
+        point(x, yRoof, z, ax <= 1 ? PARASITE_PALATE : PLATE_DARK(x, yRoof, z));
+      }
+    }
 
     // Glowing parasitic ocular visor slit across brow (semantic visor rim eyelid + exposed glowing core)
     for (let x = -6; x <= 6; x++) {
@@ -447,11 +459,19 @@ export function build(ctx = {}) {
   });
 
   // 5. Jaw: Articulated Lower Visor / Bevor Hinge revealing Parasitic Core on Roar
-  add('jaw', 'head', [0, 93, 2], [-10, 86, -4], [10, 98, 15], ({ point, rod, loft }) => {
+  addEye('jaw', 'head', [0, 93, 2], [-10, 86, -4], [10, 98, 15], ({ point, clear, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-2.276, 93, 2, 3], [2.276, 93, 2, 3]], mouth.meta.gum);
     loft(HELM_PROFILE, -2, 14, mouth.lower);
     mouth.dentition({ point }, false);
+    for (let z = 7; z <= 10; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const yTop = 93 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = yTop + 1; y <= 95; y += 1) clear(x, y, z);
+        point(x, yTop, z, ax <= 1 ? PARASITE_TONGUE : PLATE_DARK(x, yTop, z));
+      }
+    }
   });
 
   // 6. Complete 3-Segment Biped Legs (L = -X, R = +X) with Flat Soles at y = 0
@@ -827,8 +847,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.016,
     pupilShape: 'GlowingCore',
-    irisHex: 0x72d6ff,
-    eyelidHex: 0x48505a,
+    irisHex: '#72d6ff',
+    eyelidHex: '#48505a',
     nocturnal: false,
   }),
   Object.freeze({
@@ -842,8 +862,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.016,
     pupilShape: 'GlowingCore',
-    irisHex: 0x72d6ff,
-    eyelidHex: 0x48505a,
+    irisHex: '#72d6ff',
+    eyelidHex: '#48505a',
     nocturnal: false,
   }),
 ]);

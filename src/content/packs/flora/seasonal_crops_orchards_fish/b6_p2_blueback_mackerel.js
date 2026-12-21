@@ -185,7 +185,7 @@ const mackerelProfile = axialProfile([
   [-31, 12.0, 1.1, 1.4],
   [-25, 12.0, 1.8, 2.3],
   [-18, 12.2, 3.0, 3.8],
-  [-10, 12.5, 4.3, 5.2],
+  [-10, 12.5, 4.3, 5.7],
   [-2, 12.8, 5.2, 6.2],
   [6, 13.0, 5.6, 6.6],
   [14, 12.8, 5.4, 6.2],
@@ -264,6 +264,22 @@ export function buildVisual(ctx = {}) {
   sculptHeadWithMat(model, 'head', 'spine_0', [0, 13, 16], [-7, 5, 10], [7, 20, 36], (draw) => {
     plugHead.draw(draw.loft, PALETTE.indigoDeep);
     draw.loft(mackerelProfile, 16, 34, mouth.upper);
+    // Strictly interior upper palate vault (z=31) sealed above by indigo snout ridge (z=30..31)
+    draw.point(-1, 11, 31, PALETTE.silverMain);
+    draw.point(1, 11, 31, PALETTE.silverMain);
+    for (let y = 10; y < 13; y++) draw.clear(0, y, 31);
+    draw.point(0, 13, 31, PALETTE.palate);
+    draw.point(0, 14, 30, PALETTE.indigoMain);
+    draw.point(0, 14, 31, PALETTE.indigoMain);
+    // Seal front snout tip (z=32..34) in solid indigo/silver
+    for (let z = 32; z <= 34; z++) {
+      for (let x = -1; x <= 1; x++) {
+        if (Math.abs(x) <= (z >= 34 ? 0 : 1)) {
+          draw.point(x, 12, z, PALETTE.indigoMain);
+          draw.point(x, 11, z, PALETTE.silverMain);
+        }
+      }
+    }
 
     // Option B micro-recessed silver-rimmed pelagic eyes
     for (const s of [-1, 1]) {
@@ -289,11 +305,45 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+    // Strictly enclosed internal throat bulkhead at z=24 (hidden inside wide head behind silver jaw & eye cornea)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 8; y <= 12; y++) draw.point(x, y, 24, mouth.meta.throat);
+    }
+    draw.point(0, 15, 26, PALETTE.indigoMain);
+    draw.point(0, 9, 26, PALETTE.silverMain);
   });
 
   // 3. JAW (articulated pointed lower jaw via oralSculpt)
-  part('jaw', 'head', hinge, [-4, 6, 22], [4, 14, 35], (draw) => {
+  sculptHeadWithMat(model, 'jaw', 'head', hinge, [-4, 6, 22], [4, 14, 35], (draw) => {
     draw.loft(mackerelProfile, 23, 33, mouth.lower);
+    // Strictly interior recessed tongue trough (z=31) enclosed by silver lower jaw walls & floor
+    draw.point(-1, 12, 31, PALETTE.silverBright);
+    draw.point(1, 12, 31, PALETTE.silverBright);
+    draw.point(-1, 11, 31, PALETTE.silverBright);
+    draw.point(1, 11, 31, PALETTE.silverBright);
+    draw.point(-1, 10, 31, PALETTE.silverBright);
+    draw.point(1, 10, 31, PALETTE.silverBright);
+    draw.point(-1, 9, 31, PALETTE.silverBright);
+    draw.point(1, 9, 31, PALETTE.silverBright);
+    for (let y = 12; y > 10; y--) draw.clear(0, y, 31);
+    draw.point(0, 10, 31, PALETTE.tongue);
+    draw.point(0, 9, 31, PALETTE.silverBright);
+    // Solid silver chin wrap at z=23..25 hiding internal throat bulkhead at rest
+    for (let z = 23; z <= 25; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = 7; y <= 9; y++) {
+          if (Math.abs(x) <= (y === 7 ? 2 : 3)) draw.point(x, y, z, PALETTE.silverMain);
+        }
+      }
+    }
+    // Seal front jaw tip (z=32..33) in solid silver
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -1; x <= 1; x++) {
+        if (Math.abs(x) <= (z >= 33 ? 0 : 1)) {
+          for (let y = 9; y <= 11; y++) draw.point(x, y, z, PALETTE.silverBright);
+        }
+      }
+    }
   });
 
   // 4-5. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) — sharp swept-back sickle fins
@@ -375,10 +425,10 @@ export function buildVisual(ctx = {}) {
     plugS3.draw(draw.loft, PALETTE.indigoDeep);
     draw.loft(mackerelProfile, -18, -10, shadeMackerelBody);
 
-    // Second smaller swept dorsal fin & symmetric ventral anal fin
-    for (let z = -17; z <= -11; z++) {
-      const t = (-11 - z) / 6;
-      const h = Math.max(1, Math.round(3.8 * (1 - t * 0.65)));
+    // Sleek low-profile second dorsal fin & symmetric ventral anal fin (smooth silhouette transition)
+    for (let z = -18; z <= -10; z++) {
+      const t = (-10 - z) / 8;
+      const h = Math.max(1, Math.round(1.6 * Math.sin(t * Math.PI) + 0.5));
       const [cy, , ry] = mackerelProfile(z);
       const topY = Math.floor(cy + ry);
       const botY = Math.ceil(cy - ry);
@@ -395,15 +445,14 @@ export function buildVisual(ctx = {}) {
     plugT0.draw(draw.loft, PALETTE.indigoDeep);
     draw.loft(mackerelProfile, -25, -18, shadeMackerelBody);
 
-    // Signature mackerel dorsal & ventral finlets (小离鳍) at z = -20, -23
-    for (const fz of [-20, -23]) {
+    // Continuous scalloped mackerel dorsal & ventral finlet ridge (z = -24..-19, clear of joint seam)
+    for (let fz = -24; fz <= -19; fz++) {
       const [cy, , ry] = mackerelProfile(fz);
       const topY = Math.floor(cy + ry);
       const botY = Math.ceil(cy - ry);
-      draw.point(0, topY + 1, fz, PALETTE.finletTip);
-      draw.point(0, topY + 2, fz - 1, PALETTE.finDarkEdge);
-      draw.point(0, botY - 1, fz, PALETTE.finSilver);
-      draw.point(0, botY - 2, fz - 1, PALETTE.finletTip);
+      const isPeak = fz === -20 || fz === -23;
+      draw.point(0, topY + 1, fz, isPeak ? PALETTE.finDarkEdge : PALETTE.finletTip);
+      draw.point(0, botY - 1, fz, isPeak ? PALETTE.finletTip : PALETTE.finSilver);
     }
   });
 
@@ -412,15 +461,14 @@ export function buildVisual(ctx = {}) {
     plugT1.draw(draw.loft, PALETTE.indigoDeep);
     draw.loft(mackerelProfile, -31, -25, shadeMackerelBody);
 
-    // Trailing finlets at z = -26, -29 + subtle lateral stability keel
-    for (const fz of [-26, -29]) {
+    // Continuous trailing finlet ridge (z = -31..-25) + subtle lateral stability keel
+    for (let fz = -31; fz <= -25; fz++) {
       const [cy, , ry] = mackerelProfile(fz);
       const topY = Math.floor(cy + ry);
       const botY = Math.ceil(cy - ry);
-      draw.point(0, topY + 1, fz, PALETTE.finletTip);
-      draw.point(0, topY + 2, fz - 1, PALETTE.finDarkEdge);
-      draw.point(0, botY - 1, fz, PALETTE.finSilver);
-      draw.point(0, botY - 2, fz - 1, PALETTE.finletTip);
+      const isPeak = fz === -26 || fz === -29;
+      draw.point(0, topY + 1, fz, isPeak ? PALETTE.finDarkEdge : PALETTE.finletTip);
+      draw.point(0, botY - 1, fz, isPeak ? PALETTE.finletTip : PALETTE.finSilver);
     }
     for (let z = -31; z <= -27; z++) {
       draw.point(-2, 12, z, PALETTE.finDarkEdge);

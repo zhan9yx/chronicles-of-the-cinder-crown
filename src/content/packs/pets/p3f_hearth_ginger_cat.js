@@ -47,8 +47,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0082,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xf0a624,
-    eyelidHex: 0xc9732e,
+    irisHex: '#f0a624',
+    eyelidHex: '#c9732e',
     nocturnal: true,
   }),
   Object.freeze({
@@ -62,8 +62,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0082,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xf0a624,
-    eyelidHex: 0xc9732e,
+    irisHex: '#f0a624',
+    eyelidHex: '#c9732e',
     nocturnal: true,
   }),
 ]);
@@ -301,6 +301,35 @@ export function buildVisual(ctx = {}) {
   );
   const _origBone = r.bone.bind(r);
   r.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName === 'jaw' && typeof drawFn === 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        drawFn(g);
+        const lx0 = pivot[0] - origin[0];
+        const ly0 = pivot[1] - origin[1];
+        const lz0 = pivot[2] - origin[2];
+        const setW = (wx, wy, wz, col) => {
+          const gx = Math.round(wx - lx0), gy = Math.round(wy - ly0), gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.set(gx, gy, gz, col);
+        };
+        const clrW = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0), gy = Math.round(wy - ly0), gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.clear(gx, gy, gz);
+        };
+        for (let tz = 32; tz <= 36; tz++) {
+          for (let tx = -1; tx <= 1; tx++) {
+            clrW(tx, 26, tz);
+            clrW(tx, 27, tz);
+            clrW(tx, 28, tz);
+            clrW(tx, 29, tz);
+          }
+          setW(0, 25, tz, pal.oralTongueHex);
+          setW(-1, 26, tz, pal.oralTongueHex);
+          setW(1, 26, tz, pal.oralTongueHex);
+          setW(-2, 28, tz, pal.oralTongueHex);
+          setW(2, 28, tz, pal.oralTongueHex);
+        }
+      });
+    }
     if (boneName !== 'head' || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
@@ -325,6 +354,16 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
+      // Interior palate ceiling voxels at z = 35..36 (strictly inside closed snout)
+      for (let pz = 35; pz <= 36; pz++) {
+        clearSem(0, 27, pz);
+        clearSem(0, 28, pz);
+        clearSem(-1, 28, pz);
+        clearSem(1, 28, pz);
+        stampSem(0, 30, pz, pal.oralPalateHex, 1);
+        stampSem(-1, 29, pz, pal.oralPalateHex, 1);
+        stampSem(1, 29, pz, pal.oralPalateHex, 1);
+      }
       // Option B recessed eye socket cavity + solid dark backing
       for (const _es of [-1, 1]) {
         for (let _oy = 0; _oy <= 1; _oy++) {
@@ -422,10 +461,19 @@ export function buildVisual(ctx = {}) {
     box(point, -1, 28, 39, 1, 29, 40, pal.pinkNose);
   });
 
-  // 5. Articulated Jaw (OralSculpt lower jaw + cream chin)
+  // 5. Articulated Jaw (OralSculpt lower jaw + cream chin + interior tongue trough)
   part('jaw', 'head', jawHinge, [-5, 22, 28], [5, 30, 40], ({ point, loft }) => {
     loft(profile, 29, 39, mouth.lower);
     box(point, -2, 24, 30, 2, 25, 37, pal.creamWhite);
+    // Concave interior tongue trough strictly inside closed cream chin & lips
+    for (let tz = 32; tz <= 36; tz++) {
+      point(0, 25, tz, pal.oralTongueHex);
+      point(0, 26, tz, pal.oralTongueHex);
+      point(-1, 27, tz, pal.oralTongueHex);
+      point(1, 27, tz, pal.oralTongueHex);
+      point(-2, 28, tz, pal.oralTongueHex);
+      point(2, 28, tz, pal.oralTongueHex);
+    }
   });
 
   // 6. Fluffy Curled 4-Segment Ringed Ginger Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)

@@ -107,30 +107,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.096, 0.128, 0.096]),
-      max: Object.freeze([0.032, 0.224, 0.144]),
+      min: Object.freeze([-0.08, 0.112, 0.08]),
+      max: Object.freeze([-0.016, 0.192, 0.128]),
     }),
-    center: Object.freeze([-0.04, 0.152, 0.112]),
+    center: Object.freeze([-0.048, 0.144, 0.096]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.016,
     pupilShape: 'GlowingCore',
-    irisHex: 0x38d8f0,
-    eyelidHex: 0xcfc4aa,
+    irisHex: '#38d8f0',
+    eyelidHex: '#cfc4aa',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.016, 0.096, 0.064]),
-      max: Object.freeze([0.128, 0.224, 0.144]),
+      min: Object.freeze([0.016, 0.112, 0.08]),
+      max: Object.freeze([0.08, 0.192, 0.128]),
     }),
-    center: Object.freeze([0.056, 0.152, 0.112]),
+    center: Object.freeze([0.048, 0.144, 0.096]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.016,
     pupilShape: 'GlowingCore',
-    irisHex: 0x38d8f0,
-    eyelidHex: 0xcfc4aa,
+    irisHex: '#38d8f0',
+    eyelidHex: '#cfc4aa',
     nocturnal: false,
   }),
 ]);
@@ -175,6 +175,10 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
     };
     const point = (x, y, z, color, matKey) => setMat(x, y, z, color, matKey);
     const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
+    const rod = (nodes, color) => g.sculptTaperedSpine(
+      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
+      { color, stepsPerSeg: 32 },
+    );
     const loft = (sections, zFrom, zTo, shadeFn, matKey) => {
       const z0 = Math.round(Math.min(zFrom, zTo));
       const z1 = Math.round(Math.max(zFrom, zTo));
@@ -199,7 +203,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
         }
       }
     };
-    drawFn({ point, loft , clear });
+    drawFn({ point, loft, clear, rod });
   });
 }
 
@@ -563,6 +567,24 @@ export function buildVisual(ctx = {}) {
       return shadeBone(x, y, z);
     });
 
+    // Strictly enclosed internal throat bulkhead (z=-1..2) inside skull cavity
+    for (let z = -1; z <= 2; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 93; y <= 97; y++) {
+          point(x, y, z, mouth.meta.throat);
+        }
+      }
+    }
+    // Strictly interior vaulted skull palate (z=6) behind front dental arch
+    for (let y = 90; y < 96; y++) { clear(-2, y, 6); clear(2, y, 6); }
+    point(-2, 96, 6, PAL.boneMid);
+    point(2, 96, 6, PAL.boneMid);
+    for (let x = -1; x <= 1; x++) {
+      const roofY = x === 0 ? 99 : 98;
+      for (let y = 90; y < roofY; y++) clear(x, y, 6);
+      point(x, roofY, 6, PAL.palate);
+    }
+
     // Crisp upper skeletal teeth row along compact maxilla arch
     for (let tx = -4; tx <= 4; tx += 2) {
       const tz = Math.abs(tx) <= 2 ? 8 : 7;
@@ -570,28 +592,35 @@ export function buildVisual(ctx = {}) {
       point(tx, 95, tz, PAL.boneLight);
     }
 
-    // Option B recessed spectral eye sockets: clear outer cavity, dark backing, 2x2x2 soul-fire cornea, 2-vox brow overhang
+    // Option B recessed spectral eye sockets: genuinely sunken inside skull contour with flush bone orbital rims
     for (const s of [-1, 1]) {
       for (const dx of [2, 3, 4]) {
         for (const dy of [100, 101, 102]) {
           clear(s * dx, dy, 7);
           clear(s * dx, dy, 8);
-          point(s * dx, dy, 5, 0x101014);
+          clear(s * dx, dy, 9);
+          point(s * dx, dy, 4, 0x101014);
+          point(s * dx, dy, 5, dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan, 'eye_cornea');
           point(s * dx, dy, 6, dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan, 'eye_cornea');
-          point(s * dx, dy, 7, dy === 102 && dx === 3 ? PAL.soulGlow : PAL.soulCyan, 'eye_cornea');
         }
       }
-    }
-
-    // Prominent brow ridge & zygomatic cheekbones framing the eye sockets
-    fillBox(point, -6, 103, 6, 6, 105, 8, PAL.boneLight, 'eyelid_skin');
-    for (const s of [-1, 1]) {
-      fillBox(point, s * 5, 98, 4, s * 7, 100, 7, PAL.boneLight, 'eyelid_skin');
+      // Flush contoured upper & lower orbital rims strictly inside the rounded skull profile
+      for (const dx of [2, 3, 4]) {
+        point(s * dx, 103, 6, shadeBone(s * dx, 103, 6), 'eyelid_skin');
+        point(s * dx, 103, 7, shadeBone(s * dx, 103, 7), 'eyelid_skin');
+        point(s * dx, 99, 6, shadeBone(s * dx, 99, 6), 'eyelid_skin');
+        point(s * dx, 99, 7, shadeBone(s * dx, 99, 7), 'eyelid_skin');
+      }
+      // Flush lateral orbital margin following the curved temple
+      for (const dy of [100, 101, 102]) {
+        point(s * 5, dy, 5, shadeBone(s * 5, dy, 5), 'eyelid_skin');
+        point(s * 5, dy, 6, shadeBone(s * 5, dy, 6), 'eyelid_skin');
+      }
     }
   });
 
   // 5. JAW: Compact independent articulated skeletal mandible + teeth + bone hinge
-  part('jaw', 'head', jawHinge, [evenLo(-9), evenLo(88), evenLo(-4)], [9, 98, 11], ({ point, loft, rod }) => {
+  sculptBoneWithMat(rigHandle, 'jaw', 'head', jawHinge, [evenLo(-9), evenLo(88), evenLo(-4)], [9, 98, 11], ({ point, loft, rod, clear }) => {
     rod([[-3.4, 95, -1, 1.8], [3.4, 95, -1, 1.8]], PAL.boneShadow);
     loft(SKULL_ORAL_PROFILE, jawHinge[2], 9, (x, y, z, v, u, depth) =>
       mouth.lower(x, y, z, v, u, depth)
@@ -600,6 +629,15 @@ export function buildVisual(ctx = {}) {
     fillBox(point, -4, 92, 6, 4, 93, 8, PAL.boneMid);
     for (let tx = -3; tx <= 3; tx += 2) {
       point(tx, 94, 8, PAL.boneLight);
+    }
+    // Strictly interior recessed mandible floor (z=6) behind solid bony chin (z=7..8) & teeth
+    point(-2, 95, 6, PAL.boneMid);
+    point(2, 95, 6, PAL.boneMid);
+    for (let x = -1; x <= 1; x++) {
+      const floorY = x === 0 ? 92 : 93;
+      for (let y = 97; y > floorY; y--) clear(x, y, 6);
+      point(x, floorY, 6, mouth.meta.tongue);
+      point(x, floorY - 1, 6, PAL.boneMid);
     }
   });
 

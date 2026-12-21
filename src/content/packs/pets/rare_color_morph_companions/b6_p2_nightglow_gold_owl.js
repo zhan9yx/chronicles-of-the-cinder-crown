@@ -323,7 +323,7 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 19, tip: 25 },
     limits: OWL_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? OWL_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? OWL_MOTION_PROFILE,
@@ -519,6 +519,21 @@ export function buildVisual(ctx = {}) {
       // Soft cream feathered chin bridging the two facial disc lobes beneath the beak
       fillEllipsoid(point, 0, 44.6, 21.8, 3.8, 2.6, 1.8, PAL.faceDiscCream);
 
+      // Internal throat seal (mouth.meta.throat) & vaulted palate strictly inside owl beak base
+      for (let z = 17; z <= 19; z++) {
+        for (let x = -3; x <= 3; x++) {
+          for (let y = 41; y <= 45; y++) point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let z = 21; z <= 22; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const roofY = 44 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = 43; y < roofY; y++) clear(x, y, z);
+          point(x, roofY, z, PAL.palate);
+        }
+      }
+
       // Compact, sharp, vertically downward-hooked dark-slate owl beak centered between the discs
       rod(
         [
@@ -537,13 +552,14 @@ export function buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 3. JAW: Compact Tucked Dark Lower Owl Beak (solid on LOD1, zero pink snout)
   // --------------------------------------------------------------------------
-  part(
+  partMatOptB(
+    rigHandle.bone,
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-4), evenLo(40), evenLo(17)],
+    [evenLo(-4), evenLo(38), evenLo(17)],
     [4, 46, 26],
-    ({ rod }) => {
+    ({ rod, point, clear }) => {
       rod(
         [
           [0, 43.2, 19.6, 1.85],
@@ -552,7 +568,18 @@ export function buildVisual(ctx = {}) {
         ],
         (x, y, z) => (z >= 23 ? PAL.beakTip : PAL.beakDark)
       );
-    }
+      // Contoured lower tongue trough strictly inside z=21..22 (hidden behind closed beak & feathered chin)
+      for (let z = 21; z <= 22; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const floorY = 43 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          point(x, 39, z, PAL.faceDiscCream);
+          for (let y = floorY + 1; y <= 45; y++) clear(x, y, z);
+          point(x, floorY, z, ax === 2 ? PAL.gum : PAL.tongue);
+        }
+      }
+    },
+    false
   );
 
   // --------------------------------------------------------------------------

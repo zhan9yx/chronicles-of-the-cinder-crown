@@ -361,7 +361,23 @@ export function buildVisual(ctx = {}) {
   // 5. Broad Pig Head with Flat Disc Snout, Twin Nostrils, and Dark Eyes
   const headPlug = loftSocketPlug(headProfile, 26, -1, 0.42, 2);
   sculptMatBone(model, 'head', 'neck_0', [0, 29, 26], [-12, 19, 19], [12, 41, 49], (draw) => {
-    draw.loft(headProfile, 23, 46, mouth.upper);
+    const isOralPig = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
+    draw.loft(headProfile, 23, 46, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(26.4 - Math.max(0, z - 33) * 0.14);
+      if (z >= 40 && z <= 41 && Math.abs(x) <= 2 && Math.abs(u) < 0.55) {
+        if (Math.abs(x) <= 1) {
+          if (y < lipZ + 3) return null;
+          if (y === lipZ + 3) return PALETTE.palate;
+        } else {
+          if (y < lipZ) return null;
+          if (y === lipZ) return shadePigHead(x, y, z, v, u);
+        }
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralPig(c) && (Math.abs(u) >= 0.50 || z >= 43)) return shadePigHead(x, y, z, v, u);
+      return c;
+    });
     headPlug.draw(draw.loft, PALETTE.skinWarm);
     mouth.dentition({ point: draw.point }, true);
     // Flat disc snout rim protruding cleanly at z = 47 with twin dark oval nostrils
@@ -407,7 +423,33 @@ export function buildVisual(ctx = {}) {
 
   // 6. Articulated Lower Rooting Jaw with Condyle Plug and Tongue
   part('jaw', 'head', hinge, [-8, 19, 30], [8, 29, 46], (draw) => {
-    draw.loft(headProfile, 32, 44, mouth.lower);
+    const isOralPigJaw = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
+    draw.loft(headProfile, 32, 44, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(26.4 - Math.max(0, z - 33) * 0.14);
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 43)) return shadePigHead(x, y, z, v, u);
+      if (z >= 40 && z <= 41 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return PALETTE.tongue;
+          return shadePigHead(x, y, z, v, u);
+        }
+        return shadePigHead(x, y, z, v, u);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralPigJaw(c) && (Math.abs(u) >= 0.50 || z >= 43)) return shadePigHead(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 40; z <= 41; z++) {
+      const lipZ = Math.round(26.4 - Math.max(0, z - 33) * 0.14);
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, lipZ - 3, z, PALETTE.tongue);
+        draw.point(x, lipZ - 4, z, PALETTE.skinWarm);
+      }
+      for (const s of [-2, 2]) {
+        draw.point(s, lipZ - 1, z, PALETTE.skinWarm);
+      }
+    }
     mouth.dentition({ point: draw.point }, false);
   });
 

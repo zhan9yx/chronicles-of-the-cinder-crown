@@ -44,8 +44,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.0155,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x3b2a1e,
-    eyelidHex: 0x736c66,
+    irisHex: '#3b2a1e',
+    eyelidHex: '#736c66',
     nocturnal: false,
   }),
   Object.freeze({
@@ -59,8 +59,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.0155,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x3b2a1e,
-    eyelidHex: 0x736c66,
+    irisHex: '#3b2a1e',
+    eyelidHex: '#736c66',
     nocturnal: false,
   }),
 ]);
@@ -270,18 +270,13 @@ export function buildVisual(ctx = {}) {
     palate: pal.oralPalateHex,
     tongue: pal.oralTongueHex,
   });
-  const isOralInner = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
   const shadeUpperHead = (x, y, z, v, u, depth) => {
     const c = mouth.upper(x, y, z, v, u, depth);
-    if (c === null) return null;
-    if (isOralInner(c) && (Math.abs(u) > 0.56 || z >= 45 || z <= 39)) return burroSkin(x, y, z, v);
-    return c;
+    return c === null ? null : burroSkin(x, y, z, v);
   };
   const shadeLowerJaw = (x, y, z, v, u, depth) => {
     const c = mouth.lower(x, y, z, v, u, depth);
-    if (c === null) return null;
-    if (isOralInner(c) && (Math.abs(u) > 0.56 || z >= 45 || z <= 39)) return burroSkin(x, y, z, v);
-    return c;
+    return c === null ? null : burroSkin(x, y, z, v);
   };
 
   const limits = makeLimits();
@@ -294,7 +289,7 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 34, tip: 45 },
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -304,7 +299,7 @@ export function buildVisual(ctx = {}) {
   );
   const _origBone = r.bone.bind(r);
   r.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -312,7 +307,7 @@ export function buildVisual(ctx = {}) {
       const lx0 = pivot[0] - origin[0];
       const ly0 = pivot[1] - origin[1];
       const lz0 = pivot[2] - origin[2];
-      const stampSem = (wx, wy, wz, col, mat) => {
+      const stampSem = (wx, wy, wz, col, mat = 1) => {
         const gx = Math.round(wx - lx0);
         const gy = Math.round(wy - ly0);
         const gz = Math.round(wz - lz0);
@@ -328,6 +323,54 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
+      if (boneName === 'jaw') {
+        for (let z = 36; z <= 42; z++) {
+          for (let x = -1; x <= 1; x++) {
+            const ax = Math.abs(x);
+            const floorY = 42 - (ax === 0 ? 3 : 1);
+            stampSem(x, 38, z, burroSkin(x, 38, z, -0.5), 1);
+            for (let y = floorY + 1; y <= 42; y++) clearSem(x, y, z);
+            stampSem(x, floorY, z, ax === 1 ? pal.oralGumHex : pal.oralTongueHex, 1);
+          }
+        }
+        for (let z = 36; z <= 46; z++) {
+          for (const s of [-1, 1]) {
+            for (const dx of [2, 3]) {
+              for (const y of [39, 40, 41, 42]) {
+                const col = z >= 40 ? pal.creamMuzzle(s * dx, y, z) : burroSkin(s * dx, y, z, 0);
+                stampSem(s * dx, y, z, col, 1);
+              }
+            }
+          }
+        }
+        for (let z = 43; z <= 47; z++) {
+          for (let x = -2; x <= 2; x++) {
+            stampSem(x, 41, z, pal.creamMuzzle(x, 41, z), 1);
+            stampSem(x, 42, z, pal.creamMuzzle(x, 42, z), 1);
+          }
+        }
+        return;
+      }
+      // Internal throat bulkhead & vaulted upper palate roof strictly inside burro muzzle (|x|<=1, zero exterior bleed)
+      for (let z = 32; z <= 34; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 40; y <= 45; y++) stampSem(x, y, z, mouth.meta.throat, 1);
+        }
+      }
+      for (let z = 36; z <= 42; z++) {
+        for (let x = -1; x <= 1; x++) {
+          const ax = Math.abs(x);
+          const roofY = 43 + (ax === 0 ? 3 : 1);
+          for (let y = 42; y < roofY; y++) clearSem(x, y, z);
+          stampSem(x, roofY, z, pal.oralPalateHex, 1);
+        }
+        for (const s of [-1, 1]) {
+          const lipCol = z >= 40 ? pal.creamMuzzle(s * 2, 43, z) : burroSkin(s * 2, 43, z, 0);
+          stampSem(s * 2, 43, z, lipCol, 1);
+          stampSem(s * 3, 43, z, lipCol, 1);
+        }
+      }
+      for (let z = 43; z <= 45; z++) clearSem(0, 42, z);
       // Option B recessed eye socket cavity + solid dark backing
       for (const _es of [-1, 1]) {
         for (let _oy = 0; _oy <= 1; _oy++) {

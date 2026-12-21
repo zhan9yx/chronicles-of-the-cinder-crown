@@ -221,7 +221,7 @@ function buildBreamRig(id = ASSET_ID, ctx = {}) {
   const mouth = oralSculpt(profile, {
     hinge,
     lip: (z) => 11.4 + 0.08 * (z - 22),
-    tip: 31,
+    tip: 32,
     baleen: false,
     skin: breamScaleShade,
     gum: PAL.gum,
@@ -261,6 +261,33 @@ function buildBreamRig(id = ASSET_ID, ctx = {}) {
       return mouth.upper(x, y, z, ny, nx, depth);
     });
     mouth.dentition(draw, true);
+    // Strictly enclosed internal throat bulkhead (z=22..23) deep inside sea bream head behind jaw
+    for (let z = 22; z <= 23; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 9; y <= 13; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 9; y <= 13; y++) draw.point(sx, y, z, PAL.flankSilverRose);
+      }
+    }
+    // Strictly interior upper palate vault (z=29) enclosed by solid bream snout & lips
+    draw.point(-2, 12, 29, PAL.flankSilverRose);
+    draw.point(2, 12, 29, PAL.flankSilverRose);
+    for (let x = -1; x <= 1; x++) {
+      const roofY = x === 0 ? 15 : 14;
+      for (let y = 11; y < roofY; y++) draw.clear(x, y, 29);
+      draw.point(x, roofY, 29, PAL.palate);
+      draw.point(x, roofY + 1, 29, PAL.flankSilverRose);
+    }
+    // Seal front snout tip (z=30..32) in solid silver-rose scales
+    for (let z = 30; z <= 32; z++) {
+      for (let x = -1; x <= 1; x++) {
+        if (Math.abs(x) <= (z >= 32 ? 0 : 1)) {
+          draw.point(x, 12, z, PAL.flankSilverRose);
+          draw.point(x, 13, z, PAL.backRose);
+        }
+      }
+    }
 
     // Option B micro-recessed golden-ringed marine eyes
     for (const s of [-1, 1]) {
@@ -288,11 +315,35 @@ function buildBreamRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. JAW (articulated lower bream jaw with crush-teeth & tongue)
-  part('jaw', 'head', hinge, [-4, 7, hinge[2] - 2], [4, 15, 32], (draw) => {
-    draw.loft(profile, hinge[2], 30, mouth.lower);
+  sculptHeadWithMat(kernel, 'jaw', 'head', hinge, [-4, 7, hinge[2] - 2], [4, 15, 33], (draw) => {
+    draw.loft(profile, hinge[2], 31, mouth.lower);
     mouth.dentition(draw, false);
-    for (let z = mouth.meta.back + 1; z <= 28; z++) {
-      draw.point(0, 10, z, PAL.tongue);
+    // Strictly interior recessed tongue trough (z=29) enclosed by solid pearlescent lower lip & chin
+    draw.point(-2, 12, 29, PAL.bellyPearl);
+    draw.point(2, 12, 29, PAL.bellyPearl);
+    draw.point(-2, 11, 29, PAL.bellyPearl);
+    draw.point(2, 11, 29, PAL.bellyPearl);
+    draw.point(-2, 10, 29, PAL.bellyPearl);
+    draw.point(2, 10, 29, PAL.bellyPearl);
+    for (let x = -1; x <= 1; x++) {
+      const floorY = x === 0 ? 9 : 10;
+      for (let y = 13; y > floorY; y--) draw.clear(x, y, 29);
+      draw.point(x, floorY, 29, PAL.tongue);
+      draw.point(x, floorY - 1, 29, PAL.bellyPearl);
+    }
+    // Solid pearlescent chin wrap at z=22..24 hiding internal throat bulkhead completely at rest
+    for (let z = 22; z <= 24; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = 8; y <= 10; y++) {
+          if (Math.abs(x) <= (y === 8 ? 2 : 3)) draw.point(x, y, z, PAL.bellyPearl);
+        }
+      }
+    }
+    // Seal front lower chin (z=30..31) in solid pearlescent silver
+    for (let z = 30; z <= 31; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 9; y <= 11; y++) draw.point(x, y, z, PAL.bellyPearl);
+      }
     }
   });
 

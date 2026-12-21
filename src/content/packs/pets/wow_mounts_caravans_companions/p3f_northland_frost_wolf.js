@@ -184,7 +184,6 @@ export const JOINT_LIMITS = Object.freeze({
   ear_R: jointLimits('ear_R', false, { rx: [-0.35, 0.3], ry: [-0.35, 0.25], rz: [-0.42, 0.2] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.55, 0.48], ry: [-0.52, 0.52], rz: [-0.35, 0.35] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.48, 0.45], ry: [-0.56, 0.56], rz: [-0.35, 0.35] }),
-  tail_2: jointLimits('tail_2', false, { rx: [-0.45, 0.45], ry: [-0.58, 0.58], rz: [-0.35, 0.35] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.68], ry: [-0.2, 0.2], rz: [-0.22, 0.22] }),
   leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.95, 0.35], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
   leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.55, 0.55], ry: [-0.15, 0.15], rz: [-0.14, 0.14] }),
@@ -260,6 +259,14 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => {
+        const ix = Math.round(x) - a;
+        const iy = Math.round(y) - b;
+        const iz = Math.round(z) - c;
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix < dims[0] && iy < dims[1] && iz < dims[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -280,7 +287,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -319,7 +326,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 33, tip: 44 },
     lodStep: 2,
   });
 
@@ -385,13 +392,12 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Sculpted wolf skull, dark snout tip, cheek ruff, oralSculpt upper palate & ice-blue eyes
-  partMat('head', 'neck_0', [0, 46, 28], [-11, 37, 22], [11, 55, 49], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 46, 28], [-11, 37, 22], [11, 55, 49], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeWolfCoat(x, y, z, 0));
     loft(WOLF_PROFILE, 28, 47, (x, y, z, v, u, depth) => {
       if (z >= 33) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       // Dark wet lupine nose leather at tip
       if (z >= 45 && v >= 0.05 && Math.abs(x) <= 2) return PAL.nose;
@@ -402,6 +408,29 @@ export function buildVisual(ctx = {}) {
     });
 
     mouth.dentition({ point }, true);
+
+    // Internal throat bulkhead & vaulted palate roof strictly inside lupine muzzle
+    for (let z = 31; z <= 33; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = 39; y <= 44; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 35; z <= 41; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 42 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 40; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, PAL.palate);
+      }
+      for (const sSide of [-1, 1]) {
+        point(sSide * 3, 41, z, PAL.frostWhite);
+        point(sSide * 3, 42, z, PAL.frostWhite);
+      }
+    }
+    for (let z = 42; z <= 44; z++) {
+      for (let x = -2; x <= 2; x++) point(x, 42, z, PAL.frostWhite);
+      clear(0, 41, z);
+    }
 
     // Option B micro-recessed ice-blue northland wolf eyes with vertical slit & eyelid shutter
     for (const s of [-1, 1]) {
@@ -418,9 +447,41 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. JAW: Articulated lower lupine jaw with fangs & tongue via oralSculpt
-  part('jaw', 'head', [0, 41, 33], [-7, 36, 32], [7, 44, 47], ({ point, rod, loft }) => {
-    loft(WOLF_PROFILE, 33, 46, mouth.lower);
+  partMat('jaw', 'head', [0, 41, 33], [-7, 36, 32], [7, 44, 47], ({ point, clear, loft }) => {
+    loft(WOLF_PROFILE, 33, 46, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if (c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === PAL.throat || c === mouth.meta.throat) {
+        return PAL.frostWhite;
+      }
+      return c;
+    });
     mouth.dentition({ point }, false);
+    for (let z = 34; z <= 42; z++) {
+      for (let x = -2; x <= 2; x++) point(x, 37, z, PAL.frostWhite);
+      for (const sSide of [-1, 1]) {
+        point(sSide * 3, 38, z, PAL.frostWhite);
+        point(sSide * 3, 39, z, PAL.frostWhite);
+        point(sSide * 3, 40, z, PAL.frostWhite);
+        point(sSide * 3, 41, z, PAL.frostWhite);
+      }
+    }
+    for (let z = 35; z <= 41; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 41 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 42; y++) clear(x, y, z);
+        point(x, floorY, z, ax === 2 ? PAL.gum : PAL.tongue);
+      }
+    }
+    for (let z = 42; z <= 44; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, 38, z, PAL.frostWhite);
+        point(x, 39, z, PAL.frostWhite);
+        point(x, 40, z, PAL.frostWhite);
+        point(x, 41, z, PAL.frostWhite);
+      }
+    }
   });
 
   // 6 & 7. EAR_L / EAR_R: Erect pointed wolf ears with slate backs and frost-white inner fur
@@ -453,25 +514,16 @@ export function buildVisual(ctx = {}) {
     );
   });
 
-  part('tail_1', 'tail_0', [0, 31, -37], [-6, 21, -50], [6, 37, -35], ({ rod }) => {
+  part('tail_1', 'tail_0', [0, 31, -37], [-6, 20, -58], [6, 37, -35], ({ rod }) => {
     rod(
       [
         [0, 31, -37, 4.6],
         [0, 29, -43, 4.8],
         [0, 27, -48, 4.0],
-      ],
-      (x, y, z) => (y >= 31 ? PAL.furDeep : y <= 26 ? PAL.frostWhite : PAL.furLight)
-    );
-  });
-
-  part('tail_2', 'tail_1', [0, 27, -48], [-5, 20, -58], [5, 33, -46], ({ rod }) => {
-    rod(
-      [
-        [0, 27, -48, 3.8],
         [0, 26, -53, 3.0],
         [0, 26.5, -56.5, 1.5],
       ],
-      (x, y, z) => (z <= -51 ? PAL.frostWhite : PAL.furLight)
+      (x, y, z) => (z <= -51 ? PAL.frostWhite : y >= 31 ? PAL.furDeep : y <= 26 ? PAL.frostWhite : PAL.furLight)
     );
   });
 

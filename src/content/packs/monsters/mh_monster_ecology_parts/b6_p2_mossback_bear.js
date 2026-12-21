@@ -119,9 +119,55 @@ function shadeLimbFur(x, y, z) {
   return PAL.furDark;
 }
 
+export const EYE_PROFILE = Object.freeze({
+  mode: 'optionB_recessed',
+  pupilShape: 'Round',
+  irisHex: '#dba028',
+  eyelidHex: '#3b2618',
+  nocturnal: false,
+});
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([-0.14, 0.02, 0.32]),
+      max: Object.freeze([-0.10, 0.06, 0.34]),
+    }),
+    center: Object.freeze([-0.12, 0.04, 0.33]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: VOXEL_SIZE_M,
+    pupilShape: 'Round',
+    irisHex: '#dba028',
+    eyelidHex: '#3b2618',
+    nocturnal: false,
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([0.12, 0.02, 0.32]),
+      max: Object.freeze([0.16, 0.06, 0.34]),
+    }),
+    center: Object.freeze([0.14, 0.04, 0.33]),
+    facing: Object.freeze([0, 0, 1]),
+    voxelSize: VOXEL_SIZE_M,
+    pupilShape: 'Round',
+    irisHex: '#dba028',
+    eyelidHex: '#3b2618',
+    nocturnal: false,
+  }),
+]);
+export const eyeSockets = EYE_SOCKETS;
+
 export const MOSSBACK_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'guard',
+  anatomicalPreset: 'plantigrade',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   strideHz: 1.38,
   sway: 0.044,
   lateral: 0.036,
@@ -209,6 +255,7 @@ export const MOSSBACK_MOTION_FIT = Object.freeze({
     }),
   ]),
 });
+export const motionFit = MOSSBACK_MOTION_FIT;
 
 // Helper to stamp a faceted basalt boulder crag plate onto the dorsal hump
 function stampRockPlate(point, cx, cy, cz, rx, ry, rz) {
@@ -278,6 +325,28 @@ export function buildVisual(ctx = {}) {
   });
 
   const part = sculptor(rigHandle);
+  const partEye = (name, parent, pivot, lo, hi, fn) =>
+    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
+      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
+      const setMat = (x, y, z, col, mat = 1) => {
+        const c = typeof col === 'function' ? col(x, y, z) : col;
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.set(ix, iy, iz, c, mat);
+        }
+      };
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn({ ...ops, setMat, clearMat }));
+    });
 
   // 1. AXIAL SPINE CHAIN: pelvis -> torso -> neck_0 + tail_0 (continuous loft + socket plugs)
   const axialSpecs = [
@@ -337,13 +406,13 @@ export function buildVisual(ctx = {}) {
 
   // 2. HEAD: Broad heavy bear skull with vaulted oral cavity (`oralSculpt.upper`), canines, amber eyes & nose pad
   const headPlug = loftSocketPlug(BEAR_SECTIONS, 34, -1, 0.52, 2);
-  part(
+  partEye(
     'head',
     'neck_0',
     [0, 47, 34],
     [evenLo(-16), evenLo(32), evenLo(Math.min(30, headPlug.from))],
     [16, 62, 62],
-    ({ point, loft, rod }) => {
+    ({ point, loft, rod, setMat, clearMat }) => {
       headPlug.draw(loft, PAL.underCore);
       // Solid cranial socket core
       rod(
@@ -357,7 +426,11 @@ export function buildVisual(ctx = {}) {
       // Loft skull + upper snout using oralSculpt.upper to carve vaulted palate & sealed throat wall
       loft(BEAR_SECTIONS, 34, 60, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 58) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const c = mouth.upper(x, y, z, v, u, depth);
+          if ((c === PAL.gum || c === PAL.palate || c === PAL.tongue) && (Math.abs(u) > 0.72 || z >= 56)) {
+            return shadeBearCoat(x, y, z, v);
+          }
+          return c;
         }
         return shadeBearCoat(x, y, z, v);
       });
@@ -365,11 +438,38 @@ export function buildVisual(ctx = {}) {
       // Upper fangs & molars via oralSculpt.dentition
       mouth.dentition({ point }, true);
 
-      // Brow ridge crag + recessed glowing amber bear eyes
+      // Option B recessed forward-facing bear eyes strictly inside skull contour (zero protruding goggles)
       for (const s of [-1, 1]) {
-        fillEllipsoid(point, s * 6, 49, 45, 2.0, 1.8, 1.8, PAL.eyeRim);
-        point(s * 6, 49, 46, PAL.eyeAmber);
-        point(s * 6, 50, 46, PAL.eyeAmber);
+        // Carve forward-angled orbital pocket strictly inside brow/cheek contour so golden eyes read clearly
+        for (let ox = 6; ox <= 7; ox++) {
+          for (let oy = 48; oy <= 49; oy++) {
+            for (let oz = 51; oz <= 54; oz++) {
+              clearMat(s * ox, oy, oz);
+            }
+          }
+        }
+        // Dark orbital socket backing behind cornea
+        for (let ox = 5; ox <= 7; ox++) {
+          for (let oy = 47; oy <= 50; oy++) {
+            for (let oz = 48; oz <= 49; oz++) {
+              setMat(s * ox, oy, oz, PAL.eyeRim, 1);
+            }
+          }
+        }
+        // Recessed glowing amber bear eye_cornea + dark pupil at z = 50 (even coords survive LOD1)
+        for (let ox = 6; ox <= 7; ox++) {
+          for (let oy = 48; oy <= 49; oy++) {
+            const isPupil = ox === 6 && oy === 48;
+            setMat(s * ox, oy, 50, isPupil ? PAL.nosePad : PAL.eyeAmber, 'eye_cornea');
+          }
+        }
+        // Flush eyelid_skin shutter strictly inside skull contour (upper brow & lower rim at z = 50..51)
+        for (let ox = 6; ox <= 7; ox++) {
+          for (let oz = 50; oz <= 51; oz++) {
+            setMat(s * ox, 50, oz, PAL.furDark, 'eyelid_skin');
+            setMat(s * ox, 47, oz, PAL.furDark, 'eyelid_skin');
+          }
+        }
       }
 
       // Broad dark wet bear nose pad at snout tip (z = 59..60)
@@ -388,9 +488,13 @@ export function buildVisual(ctx = {}) {
     [12, 48, 60],
     ({ point, loft, rod }) => {
       mouth.condyle({ rod });
-      loft(BEAR_SECTIONS, jawHinge[2], 58, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
+      loft(BEAR_SECTIONS, jawHinge[2], 58, (x, y, z, v, u, depth) => {
+        const c = mouth.lower(x, y, z, v, u, depth);
+        if ((c === PAL.gum || c === PAL.tongue) && (Math.abs(u) > 0.72 || z >= 56)) {
+          return shadeBearCoat(x, y, z, v);
+        }
+        return c;
+      });
       mouth.dentition({ point }, false);
     }
   );
@@ -586,6 +690,8 @@ export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   voxelSizeMeters: VOXEL_SIZE_M,
   tags: Object.freeze(['monster', 'mh_ecology', 'mossback_bear', 'heavy_quadruped', 'boulder_bear']),
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
   motionProfile: MOSSBACK_MOTION_PROFILE,
   availableActions: MOSSBACK_AVAILABLE_ACTIONS,
   createInstance,

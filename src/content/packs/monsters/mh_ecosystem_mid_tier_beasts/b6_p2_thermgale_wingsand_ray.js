@@ -84,8 +84,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.022,
     pupilShape: 'Round',
-    irisHex: 0x38d9f0,
-    eyelidHex: 0x7c684a,
+    irisHex: '#38d9f0',
+    eyelidHex: '#7c684a',
     nocturnal: false,
   }),
   Object.freeze({
@@ -99,8 +99,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.022,
     pupilShape: 'Round',
-    irisHex: 0x38d9f0,
-    eyelidHex: 0x7c684a,
+    irisHex: '#38d9f0',
+    eyelidHex: '#7c684a',
     nocturnal: false,
   }),
 ]);
@@ -357,6 +357,28 @@ export function build(ctx = {}) {
 
     const _origBone = builder.bone.bind(builder);
   builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
+    if (boneName === 'jaw' && typeof drawFn === 'function') {
+      return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
+        drawFn(g);
+        const lx0 = pivot[0] - origin[0], ly0 = pivot[1] - origin[1], lz0 = pivot[2] - origin[2];
+        const clearSem = (wx, wy, wz) => {
+          const gx = Math.round(wx - lx0), gy = Math.round(wy - ly0), gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.clear(gx, gy, gz);
+        };
+        const stampSem = (wx, wy, wz, col, mat) => {
+          const gx = Math.round(wx - lx0), gy = Math.round(wy - ly0), gz = Math.round(wz - lz0);
+          if (gx >= 0 && gx < dims[0] && gy >= 0 && gy < dims[1] && gz >= 0 && gz < dims[2]) g.set(gx, gy, gz, col, mat);
+        };
+        for (let z = 29; z <= 34; z += 1) {
+          for (let x = -2; x <= 2; x += 1) {
+            const ax = Math.abs(x);
+            const yTop = 5 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = yTop + 1; y <= 7; y += 1) clearSem(x, y, z);
+            stampSem(x, yTop, z, ax <= 1 && yTop >= 3 ? ORAL_TONGUE : HIDE_SAND_GOLD(x, yTop, z));
+          }
+        }
+      });
+    }
     if (boneName !== 'head' || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
@@ -382,7 +404,15 @@ export function build(ctx = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
-        // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
+        for (let z = 29; z <= 34; z += 1) {
+          for (let x = -2; x <= 2; x += 1) {
+            const ax = Math.abs(x);
+            const yRoof = 6 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = 5; y < yRoof; y += 1) clearSem(x, y, z);
+            stampSem(x, yRoof, z, ax <= 1 && yRoof <= 8 ? ORAL_PALATE : HIDE_SAND_GOLD(x, yRoof, z));
+          }
+        }
+                // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
           const ex = s * 9;

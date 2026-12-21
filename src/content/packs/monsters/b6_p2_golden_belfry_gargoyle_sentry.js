@@ -79,8 +79,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'GlowingCore',
-    irisHex: 0xf5a623,
-    eyelidHex: 0x4c4842,
+    irisHex: '#f5a623',
+    eyelidHex: '#4c4842',
     nocturnal: false,
   }),
   Object.freeze({
@@ -94,8 +94,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'GlowingCore',
-    irisHex: 0xf5a623,
-    eyelidHex: 0x4c4842,
+    irisHex: '#f5a623',
+    eyelidHex: '#4c4842',
     nocturnal: false,
   }),
 ]);
@@ -413,7 +413,7 @@ export function build(ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -569,7 +569,7 @@ function sculptorWithEyeMat(r) {
   });
 
   // 5. Jaw: Articulated Fanged Stone Lower Jaw with interior stone hinge
-  add('jaw', 'head', [0, 83, 6], [-9, 77, 1], [9, 87, 20], ({ point, rod, loft }) => {
+  add('jaw', 'head', [0, 83, 6], [-9, 77, 1], [9, 87, 20], ({ point, clear, rod, loft }) => {
     rod([[-2.8, 83, 6, 2.0], [2.8, 83, 6, 2.0]], STONE_DARK(0, 83, 6));
     loft(HEAD_PROFILE, 3, 20, (x, y, z, v, u, depth) => {
       const c = mouth.lower(x, y, z, v, u, depth);
@@ -580,6 +580,14 @@ function sculptorWithEyeMat(r) {
       return c;
     });
     mouth.dentition({ point }, false);
+    for (let z = 11; z <= 15; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const yTop = 83 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = yTop + 1; y <= 85; y += 1) clear(x, y, z);
+        point(x, yTop, z, ax <= 1 && yTop >= 81 ? ORAL_TONGUE : shadeHeadStone(x, yTop, z, -0.5));
+      }
+    }
   });
 
   // 6. Three-Segment Spiked Belfry Tail (`tail_0 -> tail_1 -> tail_2`)
@@ -650,13 +658,13 @@ function sculptorWithEyeMat(r) {
       },
     );
 
-    // Segment 3: wing_{L,R}_wrist (with gilded thumb-claw & mid-wing finger ribs)
+    // Segment 3: wing_{L,R}_wrist (with gilded thumb-claw, mid-wing finger ribs, and outer tip spar)
     add(
       `wing_${sideName}_wrist`,
       `wing_${sideName}_inner`,
       [xWr, 86, -12],
-      [minX(xWr, xTp, 4), 54, -16],
-      [maxX(xWr, xTp, 4), 94, -4],
+      [minX(xWr, xEnd, 4), 52, -16],
+      [maxX(xWr, xEnd, 4), 94, -3],
       ({ point }) => {
         // Primary leading spar
         fillTaperedLimb(point, xWr, 86, -12, xTp, 82, -10, 2.6, 2.0, (x, y, z) => GILDED_GOLD(x, y, z));
@@ -665,24 +673,14 @@ function sculptorWithEyeMat(r) {
         // Ornate gilded thumb-claw spur at wrist apex
         fillTaperedLimb(point, xWr, 86, -12, xWr + sx * 3, 92, -8, 1.8, 0.7, (x, y, z) => GILDED_BRIGHT(x, y, z));
         fillWingMembrane(point, xWr, 84, 58, -12, xTp, 80, 56, -10, 5);
-      },
-    );
-
-    // Segment 4: wing_{L,R}_tip
-    add(
-      `wing_${sideName}_tip`,
-      `wing_${sideName}_wrist`,
-      [xTp, 82, -10],
-      [minX(xTp, xEnd, 4), 52, -14],
-      [maxX(xTp, xEnd, 4), 86, -3],
-      ({ point }) => {
+        // Outer wing tip spar & membrane
         fillTaperedLimb(point, xTp, 82, -10, xEnd, 70, -6, 2.0, 0.9, (x, y, z) => GILDED_BRIGHT(x, y, z));
         fillWingMembrane(point, xTp, 80, 56, -10, xEnd, 69, 64, -6, 3);
       },
     );
   }
 
-  // 8. Clawed Sentry Arms (`arm_L/R_upper -> arm_L/R_lower`)
+  // 8. Clawed Sentry Arms (`arm_L/R_upper` carrying forearm & gilded claws)
   for (const [sideName, sx] of [
     ['L', -1],
     ['R', 1],
@@ -692,22 +690,12 @@ function sculptorWithEyeMat(r) {
       `arm_${sideName}_upper`,
       'torso',
       [ax, 68, 2],
-      [ax - 6, 48, -5],
-      [ax + 6, 75, 9],
+      [ax - 6, 32, -5],
+      [ax + 8, 75, 16],
       ({ point }) => {
         fillTaperedLimb(point, ax, 69, 2, ax + sx * 2, 51, 3, 3.8, 3.0, (x, y, z, t) =>
           t < 0.25 ? GILDED_GOLD(x, y, z) : STONE_MAIN(x, y, z),
         );
-      },
-    );
-
-    add(
-      `arm_${sideName}_lower`,
-      `arm_${sideName}_upper`,
-      [ax + sx * 2, 52, 3],
-      [ax - 5, 32, -3],
-      [ax + 8, 56, 16],
-      ({ point }) => {
         fillTaperedLimb(point, ax + sx * 2, 52, 3, ax + sx * 2, 37, 11, 3.1, 2.4, (x, y, z, t) =>
           t > 0.65 ? GILDED_GOLD(x, y, z) : STONE_LIGHT(x, y, z),
         );
@@ -821,8 +809,8 @@ const CREATURE_SOCKETS = Object.freeze({
     bone: 'head',
     offset: Object.freeze([0, Number((2 * VOXEL_SIZE).toFixed(5)), Number((14 * VOXEL_SIZE).toFixed(5))]),
   }),
-  wing_l_tip: Object.freeze({ bone: 'wing_L_tip', offset: Object.freeze([-0.36, -0.2, 0.06]) }),
-  wing_r_tip: Object.freeze({ bone: 'wing_R_tip', offset: Object.freeze([0.36, -0.2, 0.06]) }),
+  wing_l_tip: Object.freeze({ bone: 'wing_L_wrist', offset: Object.freeze([-0.36, -0.2, 0.06]) }),
+  wing_r_tip: Object.freeze({ bone: 'wing_R_wrist', offset: Object.freeze([0.36, -0.2, 0.06]) }),
 });
 
 const BUDGET = Object.freeze({

@@ -485,15 +485,23 @@ function wrapOwlHandle(handle) {
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 28, 18];
+  const hinge = [0, 27, 13];
+  const oralMeta = Object.freeze({
+    back: 16,
+    tip: 21,
+    palate: 0x5c3a3e,
+    tongue: 0x7a484e,
+    throat: 0x351d29,
+  });
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: oralMeta,
     motionProfile,
     motionFit,
     availableActions,
     limits: {
-      jaw: { rx: [0, 0.22] },
+      jaw: { rx: [0, 0.48] },
       wing_L_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
       wing_R_shoulder: { rx: [-1.8, 1.8], ry: [-1.8, 1.8], rz: [-2.8, 2.8] },
     },
@@ -565,9 +573,43 @@ export function buildVisual(ctx = {}) {
       draw.point(s * 4, 35, 16, PALETTE.discRim);
       draw.point(s * 5, 34, 15, PALETTE.discRim);
     }
-    // Sharp compact downward-hooked dark horn/amber owl beak (zero pink)
+    // Internal throat bulkhead strictly inside owl skull behind beak (z=13..16)
+    for (let z = 13; z <= 16; z++) {
+      for (let y = 25; y <= 29; y++) {
+        for (let x = -2; x <= 2; x++) {
+          draw.point(x, y, z, oralMeta.throat);
+        }
+        for (const s of [-3, 3]) draw.point(s, y, z, PALETTE.ashDark);
+      }
+      for (let x = -2; x <= 2; x++) draw.point(x, 24, z, PALETTE.ashDark);
+    }
+    // Recessed inner palate dome at z=18 strictly concealed behind dark horn beak & facial disc feathers
+    for (let y = 26; y <= 29; y++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.clear(x, y, 17);
+        draw.clear(x, y, 18);
+      }
+    }
+    for (let y = 25; y <= 29; y++) {
+      for (const s of [-2, 2]) {
+        draw.point(s, y, 17, PALETTE.discShade);
+        draw.point(s, y, 18, PALETTE.discShade);
+      }
+    }
     for (let x = -1; x <= 1; x++) {
-      draw.point(x, 29, 18, PALETTE.beakHorn);
+      draw.point(x, 25, 17, PALETTE.ashDark);
+      draw.point(x, 26, 19, PALETTE.beakHorn);
+    }
+    draw.point(0, 30, 18, oralMeta.palate);
+    draw.point(-1, 29, 18, oralMeta.palate);
+    draw.point(1, 29, 18, oralMeta.palate);
+    draw.point(-2, 27, 18, PALETTE.discRim);
+    draw.point(2, 27, 18, PALETTE.discRim);
+    draw.point(-2, 28, 18, PALETTE.discRim);
+    draw.point(2, 28, 18, PALETTE.discRim);
+
+    // Sharp compact downward-hooked dark horn/amber owl beak (zero exterior pink)
+    for (let x = -1; x <= 1; x++) {
       draw.point(x, 30, 18, x === 0 ? PALETTE.beakRidge : PALETTE.beakHorn);
       draw.point(x, 29, 19, PALETTE.beakHorn);
     }
@@ -584,17 +626,29 @@ export function buildVisual(ctx = {}) {
     draw.point(0, 26, 21, PALETTE.beakTip);
   });
 
-  // 6. Articulated Compact Lower Hooked Owl Mandible (`jaw`) with tucked interior hinge core
-  part('jaw', 'head', hinge, [-3, 25, 16], [3, 30, 22], (draw) => {
-    for (let z = 16; z <= 18; z++) {
-      for (let y = 27; y <= 28; y++) {
-        for (let x = -1; x <= 1; x++) {
-          draw.point(x, y, z, z === 16 ? PALETTE.ashDark : PALETTE.beakTip);
-        }
+  // 6. Articulated Compact Lower Hooked Owl Mandible (`jaw`) with recessed inner trough & sealed dark beak
+  part('jaw', 'head', hinge, [-3, 24, 13], [3, 30, 22], (draw) => {
+    // Tucked interior hinge core strictly inside skull (z=14..17)
+    for (let z = 14; z <= 17; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 25, z, PALETTE.ashDark);
       }
     }
-    draw.point(0, 27, 19, PALETTE.beakHorn);
-    draw.point(0, 27, 20, PALETTE.beakTip);
+    // Recessed inner tongue trough at z=18 (concealed behind front dark beak)
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 25, 18, oralMeta.tongue);
+      draw.point(x, 24, 18, PALETTE.beakTip);
+    }
+    for (const s of [-2, 2]) {
+      for (let y = 24; y <= 27; y++) draw.point(s, y, 18, PALETTE.beakHorn);
+    }
+    // Solid front dark horn lower beak cap at z=19..20
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 25, 19, PALETTE.beakTip);
+      draw.point(x, 26, 19, PALETTE.beakHorn);
+    }
+    draw.point(0, 26, 20, PALETTE.beakTip);
+    draw.point(0, 25, 20, PALETTE.beakTip);
   });
 
   // 7 & 8. Expressive Feathered Owl Ear Tufts (`ear_L`, `ear_R`)

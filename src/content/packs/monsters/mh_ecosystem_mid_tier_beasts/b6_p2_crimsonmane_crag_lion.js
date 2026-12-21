@@ -88,8 +88,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.022,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xf4a62a,
-    eyelidHex: 0x423532,
+    irisHex: '#f4a62a',
+    eyelidHex: '#423532',
     nocturnal: true,
   }),
   Object.freeze({
@@ -103,8 +103,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.022,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xf4a62a,
-    eyelidHex: 0x423532,
+    irisHex: '#f4a62a',
+    eyelidHex: '#423532',
     nocturnal: true,
   }),
 ]);
@@ -371,7 +371,7 @@ export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
     hinge: [0, 33.2, 38],
     lip: MOUTH_LIP,
-    tip: 48,
+    tip: 49,
     skin: shadeCragLion,
     gum: ORAL_GUM,
     palate: ORAL_PALATE,
@@ -420,7 +420,7 @@ export function build(ctx = {}) {
 function sculptorWithHeadMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -539,14 +539,40 @@ function sculptorWithHeadMat(r) {
       point(sx * 3, 32, 46, FANG_IVORY);
       point(sx * 3, 31, 46, FANG_IVORY);
     }
+    // Strictly interior oral roof vault (z=44..46) & throat bulkhead (z=42..43), enclosed by muzzle
+    for (let z = 42; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 31; y <= 37; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 44; z <= 46; z++) {
+      for (let y = 33; y <= 36; y++) clear(0, y, z);
+      point(0, 37, z, ORAL_PALATE);
+      for (const sx of [-1, 1]) {
+        for (let y = 33; y <= 35; y++) clear(sx, y, z);
+        point(sx, 36, z, ORAL_PALATE);
+        clear(sx * 2, 33, z);
+        point(sx * 2, 34, z, ORAL_GUM);
+      }
+    }
   });
 
   // 5. Jaw: Articulated Roaring Lower Mandible with Lower Canines & Chin Beard
-  add('jaw', 'head', [0, 33, 38], [-6, 27, 37], [6, 35, 49], ({ point, rod, loft }) => {
+  add('jaw', 'head', [0, 33, 38], [-6, 27, 37], [6, 36, 50], ({ point, rod, loft, clear }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-1.831, 33.2, 38, 3.75], [1.831, 33.2, 38, 3.75]], mouth.meta.gum);
-    loft(BODY_PROFILE, 38, 48, mouth.lower);
+    loft(BODY_PROFILE, 38, 49, mouth.lower);
     mouth.dentition({ point }, false);
+    // Strictly interior tongue trough (z=44..46, x=-2..2), enclosed by solid feline chin & lips
+    for (let z = 44; z <= 46; z++) {
+      for (let y = 32; y <= 34; y++) clear(0, y, z);
+      point(0, 31, z, ORAL_TONGUE);
+      for (const sx of [-1, 1]) {
+        for (let y = 33; y <= 34; y++) clear(sx, y, z);
+        point(sx, 32, z, ORAL_TONGUE);
+        point(sx * 2, 34, z, ORAL_GUM);
+      }
+    }
     for (const sx of [-1, 1]) {
       point(sx * 2, 34, 46, FANG_IVORY);
       point(sx * 2, 35, 46, FANG_IVORY);

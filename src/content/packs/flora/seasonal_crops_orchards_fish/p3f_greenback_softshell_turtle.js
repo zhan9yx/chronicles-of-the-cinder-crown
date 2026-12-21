@@ -386,15 +386,35 @@ export function buildVisual(ctx = {}) {
   });
   const isOralInner = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
   const shadeUpperHead = (x, y, z, v, u, depth) => {
+    const lipZ = Math.round(9.8 - (z - 34) * 0.08);
+    if (z >= 41 && z <= 42 && Math.abs(x) <= 2 && Math.abs(u) < 0.70) {
+      if (Math.abs(x) <= 1) {
+        if (y < lipZ + 2) return null;
+        if (y === lipZ + 2) return pal.oralPalateHex;
+      } else {
+        if (y < lipZ) return null;
+        if (y === lipZ) return neckHeadSkin(x, y, z, v);
+      }
+    }
     const c = mouth.upper(x, y, z, v, u, depth);
     if (c === null) return null;
     if (isOralInner(c) && (Math.abs(u) > 0.50 || z >= 43 || z <= 39)) return neckHeadSkin(x, y, z, v);
     return c;
   };
   const shadeLowerJaw = (x, y, z, v, u, depth) => {
+    const lipZ = Math.round(9.8 - (z - 34) * 0.08);
+    if (y < lipZ && (Math.abs(u) >= 0.60 || z >= 43)) return neckHeadSkin(x, y, z, v);
+    if (z >= 41 && z <= 42 && Math.abs(x) <= 2 && y < lipZ) {
+      if (Math.abs(x) <= 1) {
+        if (y > lipZ - 2) return null;
+        if (y === lipZ - 2) return pal.oralTongueHex;
+        return neckHeadSkin(x, y, z, v);
+      }
+      return neckHeadSkin(x, y, z, v);
+    }
     const c = mouth.lower(x, y, z, v, u, depth);
     if (c === null) return null;
-    if (isOralInner(c) && (Math.abs(u) > 0.50 || z >= 43 || z <= 39)) return neckHeadSkin(x, y, z, v);
+    if (isOralInner(c)) return neckHeadSkin(x, y, z, v);
     return c;
   };
 
@@ -464,8 +484,34 @@ export function buildVisual(ctx = {}) {
     rod([[-2.8, 9.8, 34.0, 2.8], [2.8, 9.8, 34.0, 2.8]], pal.skinOlive);
     headPlug.draw(loft, pal.skinOlive);
     loft(profile, 32, 45, shadeUpperHead);
+    // Internal throat bulkhead strictly inside the skull behind the oral cavity (prevents see-through leaks)
+    for (let z = 36; z <= 38; z++) {
+      for (let y = 7; y <= 11; y++) {
+        for (let x = -2; x <= 2; x++) {
+          point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let y = 7; y <= 11; y++) {
+        for (const s of [-3, 3]) point(s, y, z, pal.skinOlive(s, y, z));
+      }
+      for (let x = -2; x <= 2; x++) point(x, 6, z, pal.skinUnder(x, 6, z));
+    }
     // Signature softshell pointed tubular snorkel snout overlapped solidly into upper skull (LOD0 & LOD1)
     rod([[0, 10.0, 42.0, 2.1], [0, 10.2, 44.6, 1.8], [0, 10.4, 47.0, 1.4], [0, 10.6, 49.0, 1.15]], pal.snoutTip);
+    // Re-carve recessed inner palate vault strictly inside z=41..42 after snout rod overlap, capped with olive snout top
+    for (let z = 41; z <= 42; z++) {
+      const lipZ = Math.round(9.8 - (z - 34) * 0.08);
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 7; y < lipZ + 2; y++) clear(x, y, z);
+        point(x, lipZ + 2, z, pal.oralPalateHex);
+        point(x, lipZ + 3, z, pal.skinOlive(x, lipZ + 3, z));
+      }
+      for (const s of [-2, 2]) {
+        point(s, lipZ, z, pal.skinOlive(s, lipZ, z));
+        point(s, lipZ + 1, z, pal.skinOlive(s, lipZ + 1, z));
+        point(s, lipZ + 2, z, pal.skinOlive(s, lipZ + 2, z));
+      }
+    }
     // Option B micro-recessed gold-ringed aquatic softshell eyes
     for (const s of [-1, 1]) {
       for (const y of [12, 13]) {
@@ -488,8 +534,24 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. Articulated Jaw (OralSculpt horny beak lofted solidly onto profile)
-  part('jaw', 'head', jawHinge, [-5, 5, 33], [5, 12, 46], ({ loft }) => {
+  part('jaw', 'head', jawHinge, [-5, 5, 33], [5, 12, 46], ({ point, loft }) => {
     loft(profile, 34, 45, shadeLowerJaw);
+    for (let z = 41; z <= 42; z++) {
+      const lipZ = Math.round(9.8 - (z - 34) * 0.08);
+      for (let x = -1; x <= 1; x++) {
+        point(x, lipZ - 2, z, pal.oralTongueHex);
+        point(x, lipZ - 3, z, pal.skinUnder(x, lipZ - 3, z));
+      }
+      for (const s of [-2, 2]) {
+        point(s, lipZ, z, pal.skinOlive(s, lipZ, z));
+        point(s, lipZ - 1, z, pal.skinOlive(s, lipZ - 1, z));
+        point(s, lipZ - 2, z, pal.skinUnder(s, lipZ - 2, z));
+      }
+    }
+    // Solid front beak lip cap at z=43 so zero pink tongue is visible from front (+Z)
+    for (let x = -1; x <= 1; x++) {
+      for (let y = 6; y <= 8; y++) point(x, y, 43, pal.skinUnder(x, y, 43));
+    }
   });
 
   // 6. Small Tapered Softshell Tail (tail_0 -> tail_1)

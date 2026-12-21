@@ -46,8 +46,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.0105,
     pupilShape: 'Round',
-    irisHex: 0x1a1412,
-    eyelidHex: 0x4b3324,
+    irisHex: '#1a1412',
+    eyelidHex: '#4b3324',
     nocturnal: false,
   }),
   Object.freeze({
@@ -61,8 +61,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.0105,
     pupilShape: 'Round',
-    irisHex: 0x1a1412,
-    eyelidHex: 0x4b3324,
+    irisHex: '#1a1412',
+    eyelidHex: '#4b3324',
     nocturnal: false,
   }),
 ]);
@@ -319,7 +319,7 @@ function sculptWebbedHindFoot(draw, cx, cz) {
 
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
-    hinge: [0, 20, 22],
+    hinge: [0, 19, 22],
     lip: (z) => Math.round(19.6 - Math.max(0, z - 22) * 0.18),
     tip: 32,
     skin: shadeHead,
@@ -427,6 +427,20 @@ export function buildVisual(ctx = {}) {
       return c;
     });
 
+    // Internal vaulted palate strictly on interior slice z = 29 (enclosed by outer fur muzzle)
+    {
+      const z = 29;
+      const ly = Math.round(19.6 - Math.max(0, z - 22) * 0.18);
+      for (const sx of [-2, 2]) {
+        for (let y = ly; y <= ly + 2; y++) draw.point(sx, y, z, PALETTE.furWarm);
+      }
+      for (let x = -1; x <= 1; x++) {
+        const vaultY = x === 0 ? ly + 3 : ly + 2;
+        for (let y = ly; y < vaultY; y++) clearMat(x, y, z);
+        draw.point(x, vaultY, z, PALETTE.palate);
+      }
+    }
+
     // Prominent paired orange-enamel beaver chisel incisors tucked neatly at front upper lip (z = 32)
     for (const sx of [-1, 1]) {
       draw.point(sx, 17, 33, PALETTE.incisorOrange);
@@ -453,8 +467,8 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 8. Articulated Lower Jaw with masked outer edge & solid chin for LOD1 safety
-  part('jaw', 'head', [0, 20, 22], [-8, 13, 20], [8, 22, 34], (draw) => {
+  // 8. Articulated Lower Jaw with masked outer edge, recessed tongue trough & solid chin
+  partEye('jaw', 'head', [0, 19, 22], [-8, 12, 20], [8, 22, 34], (draw, _setMat, clearMat) => {
     draw.loft(headProfile, 22, 32, (x, y, z, v, u, depth) => {
       if (y < Math.round(19.6 - Math.max(0, z - 22) * 0.18) && (Math.abs(u) >= 0.65 || z >= 31)) return shadeHead(x, y, z, v, u);
       const c = mouth.lower(x, y, z, v, u, depth);
@@ -462,7 +476,28 @@ export function buildVisual(ctx = {}) {
       if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 30)) return shadeHead(x, y, z, v, u);
       return c;
     });
-    draw.rod([[-2.0, 16.5, 25.0, 1.4], [2.0, 16.5, 25.0, 1.4]], PALETTE.furWarm);
+    draw.rod([[-2.0, 15.0, 25.0, 1.3], [2.0, 15.0, 25.0, 1.3]], PALETTE.furWarm);
+    // Recessed internal tongue trough strictly on interior slice z = 29, 100% enclosed in fur chin (zero exterior pink)
+    {
+      const z = 29;
+      const ly = Math.round(19.6 - Math.max(0, z - 22) * 0.18);
+      for (const sx of [-2, 2]) {
+        for (let y = ly - 4; y <= ly - 1; y++) draw.point(sx, y, z, PALETTE.furWarm);
+      }
+      for (let x = -1; x <= 1; x++) {
+        const floorY = x === 0 ? ly - 4 : ly - 3;
+        for (let y = floorY + 1; y <= ly; y++) clearMat(x, y, z);
+        draw.point(x, floorY, z, PALETTE.tongue);
+        draw.point(x, floorY - 1, z, PALETTE.furWarm);
+      }
+      // Solid fur chin front cap at z = 30 and rear cap at z = 28 so zero tongue shows externally
+      for (let x = -2; x <= 2; x++) {
+        for (let y = ly - 4; y <= ly - 1; y++) {
+          draw.point(x, y, 30, PALETTE.furWarm);
+          draw.point(x, y, 28, PALETTE.furWarm);
+        }
+      }
+    }
     for (const sx of [-1, 1]) {
       draw.point(sx, 16, 32, PALETTE.incisorOrange);
     }

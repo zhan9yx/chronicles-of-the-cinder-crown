@@ -45,8 +45,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x5c422e,
-    eyelidHex: 0xd6a688,
+    irisHex: '#5c422e',
+    eyelidHex: '#d6a688',
     nocturnal: false,
   }),
   Object.freeze({
@@ -60,8 +60,8 @@ export const eyeSockets = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x5c422e,
-    eyelidHex: 0xd6a688,
+    irisHex: '#5c422e',
+    eyelidHex: '#d6a688',
     nocturnal: false,
   }),
 ]);
@@ -527,22 +527,22 @@ export function buildVisual(ctx = {}) {
       ],
       shadeTunic
     );
-    // Subtle chest contour & sculpted collarbones (living skin at neckline)
+    // Subtle chest contour & sculpted collarbones (living skin cleanly inside sleeveless neckline)
     b.lobe(0, 63, 2.4, 4.6, 2.2, 2.2, shadeTunic);
-    b.lobe(0, 68, 0.6, 3.2, 1.6, 2.4, shadeSkin, 'skin_living');
+    b.lobe(0, 68, 0.4, 3.0, 1.5, 2.4, shadeSkin, 'skin_living');
     for (const s of [-1, 1]) {
-      b.line([[s * 1, 67, 2], [s * 5, 67, 1]], shadeSkin, 1.0, 'skin_living');
+      b.line([[s * 1, 67, 2], [s * 3.5, 67, 1.2]], shadeSkin, 0.9, 'skin_living');
       b.lobe(s * 6, 66, 0, 2.4, 2.4, 2.4, shadeTunic);
     }
   }, PAL.tunicBase, 1);
 
-  // 4. NECK ([0, 68, 0]) - Slender living-skin cervical column
+  // 4. NECK ([0, 68, 0]) - Graceful balanced living-skin cervical column
   part('neck', 'chest', [0, 68, 0], [-4, 67, -4], [4, 75, 4], (b) => {
     b.spine(
       [
-        [0, 68, 0, 2.5, 2.2, 2.4],
-        [0, 71, 0.2, 2.1, 2.0, 2.1],
-        [0, 74, 0.4, 2.2, 2.0, 2.2],
+        [0, 68, 0, 2.9, 2.2, 2.7],
+        [0, 71, 0.2, 2.6, 2.0, 2.5],
+        [0, 74, 0.4, 2.6, 2.0, 2.5],
       ],
       shadeSkin,
       'skin_living'
@@ -564,8 +564,8 @@ export function buildVisual(ctx = {}) {
     }
     // Delicate sculpted nose bridge & nasal tip
     b.line([[0, 80.2, 4.6], [0, 78.4, 5.6], [0, 77.8, 5.2]], shadeSkin, 0.75, 'skin_living');
-    // Upper lip tint
-    b.box(-1, 76, 4, 1, 76, 5, PAL.lipTint, 'skin_living');
+    // Upper lip tint (flush with facial curve)
+    b.box(-1, 76, 4, 1, 76, 4, PAL.lipTint, 'skin_living');
 
     // Option B recessed orbital eye sockets: solid dark backing, 1-voxel brow overhang,
     // layered eye_cornea inside socket bounds, and hard-edge eyelid_skin rim
@@ -575,10 +575,13 @@ export function buildVisual(ctx = {}) {
       b.clear(s * 3, 79, 5);
       b.clear(s * 2, 80, 5);
       b.clear(s * 3, 80, 5);
-      // Solid dark orbital backing behind eyeball (never hollows through skull)
+      // Solid dark orbital backing behind eyeball & clean upper lid socket recess (zero z-fight with eyelid_L/R)
       b.box(s * 2, 79, 2, s * 3, 80, 2, 0x261d1a, 'skin_living');
-      // 1-voxel brow overhang above socket
-      b.box(s * 2, 81, 4, s * 3, 81, 5, PAL.skinShadow, 'skin_living');
+      b.clear(s * 2, 81, 4);
+      b.clear(s * 3, 81, 4);
+      b.clear(s * 2, 81, 5);
+      b.clear(s * 3, 81, 5);
+      b.box(s * 2, 81, 3, s * 3, 81, 3, PAL.skinShadow, 'skin_living');
 
       // Lower eyelid / orbital rim contour (`eyelid_skin`)
       b.set(s * 2, 78, 4, PAL.eyelidTone, 'eyelid_skin');
@@ -623,7 +626,7 @@ export function buildVisual(ctx = {}) {
       [x0, 80, 4],
       [x1, 81, 5],
       (b) => {
-        b.box(x0, 80, 4, x1, 81, 5, PAL.eyelidTone, 'eyelid_skin');
+        b.box(x0, 81, 4, x1, 81, 5, PAL.eyelidTone, 'eyelid_skin');
         b.set(x0, 81, 5, PAL.eyelidCrease, 'eyelid_skin');
         b.set(x1, 81, 5, PAL.eyelidCrease, 'eyelid_skin');
       },
@@ -647,7 +650,7 @@ export function buildVisual(ctx = {}) {
 
   part('jaw', 'head', [0, 76, 1], [-4, 73, 0], [4, 77, 6], (b) => {
     b.lobe(0, 75.2, 2.4, 2.8, 1.5, 2.4, shadeSkin, 'skin_living');
-    b.box(-1, 75, 4, 1, 75, 5, PAL.lipTint, 'skin_living');
+    b.box(-1, 75, 4, 1, 75, 4, PAL.lipTint, 'skin_living');
     b.set(0, 74, 4, PAL.skinWarm, 'skin_living');
   }, PAL.skinBase, 'skin_living');
 

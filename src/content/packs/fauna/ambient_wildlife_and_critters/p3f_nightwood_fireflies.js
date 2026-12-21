@@ -39,8 +39,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0055,
     pupilShape: 'Compound',
-    irisHex: 0x1a1c22,
-    eyelidHex: 0x4d3c28,
+    irisHex: '#1a1c22',
+    eyelidHex: '#4d3c28',
     nocturnal: true,
   }),
   Object.freeze({
@@ -54,8 +54,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0055,
     pupilShape: 'Compound',
-    irisHex: 0x1a1c22,
-    eyelidHex: 0x4d3c28,
+    irisHex: '#1a1c22',
+    eyelidHex: '#4d3c28',
     nocturnal: true,
   }),
 ]);
@@ -346,9 +346,28 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 12, -1, 0.20, 2);
   partEye('head', 'torso', [0, 16, 12], [-10, 10, headPlug.from - 2], [10, 29, 32], (ops, setMat, clearMat) => {
     const { point, rod, loft } = ops;
-    loft(profile, 12, 24, mouth.upper);
+    const isOralFf = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+    loft(profile, 12, 24, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralFf(c) && (Math.abs(u) >= 0.55 || z >= 22)) return headSkin(x, y, z, v);
+      return c;
+    });
     headPlug.draw(loft, pal.elytraWarm);
-    mouth.dentition(ops, true);
+    // Internal vaulted insect palate strictly inside closed head (|x| <= 1, z = 15..21)
+    for (let z = 15; z <= 21; z++) {
+      const ly = Math.round(15.2 - (z - 13) * 0.08);
+      for (const sx of [-2, 2]) {
+        point(sx, ly, z, pal.elytraWarm(sx, ly, z));
+      }
+      for (let x = -1; x <= 1; x++) {
+        const vaultY = x === 0 ? ly + 3 : ly + 2;
+        for (let y = ly; y < vaultY; y++) {
+          clearMat(x, y, z);
+        }
+        point(x, vaultY, z, pal.oralPalateHex);
+      }
+    }
     // Glossy dark compound eyes & sweeping segmented firefly antennae
     for (const side of [-1, 1]) {
       for (let x = Math.min(side * 4, side * 6); x <= Math.max(side * 4, side * 6); x++) {
@@ -370,13 +389,33 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 5. Jaw (OralSculpt lower insect labium/mandibles + solid lower keel for LOD1 robustness)
-  part('jaw', 'head', jawHinge, [-6, 9, 12], [6, 18, 25], ops => {
+  // 5. Jaw (OralSculpt lower insect labium/mandibles with recessed oral trough & solid outer chitin keel)
+  partEye('jaw', 'head', jawHinge, [-6, 8, 12], [6, 18, 25], (ops, _setMat, clearMat) => {
     const { point, loft } = ops;
-    loft(profile, jawHinge[2], 24, mouth.lower);
-    mouth.dentition(ops, false);
-    // Solid lower insect labium keel (guarantees non-empty LOD1)
-    box(point, -3, 11, 14, 3, 13, 22, pal.elytraWarm);
+    const isOralFf = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
+    loft(profile, jawHinge[2], 24, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralFf(c) && (Math.abs(u) >= 0.55 || z >= 22)) return headSkin(x, y, z, v);
+      return c;
+    });
+    // Solid lower insect labium keel (underneath recessed oral trough, guarantees non-empty LOD1)
+    box(point, -3, 9, 14, 3, 10, 22, pal.elytraWarm);
+    // Recessed internal oral trough strictly inside closed mandibles (|x| <= 1, z = 15..21)
+    for (let z = 15; z <= 21; z++) {
+      const ly = Math.round(15.2 - (z - 13) * 0.08);
+      for (const sx of [-2, 2]) {
+        point(sx, ly - 1, z, pal.elytraWarm(sx, ly - 1, z));
+      }
+      for (let x = -1; x <= 1; x++) {
+        const floorY = x === 0 ? ly - 4 : ly - 3;
+        for (let y = floorY + 1; y <= ly; y++) {
+          clearMat(x, y, z);
+        }
+        point(x, floorY, z, pal.oralTongueHex);
+        point(x, floorY - 1, z, pal.elytraWarm(x, floorY - 1, z));
+      }
+    }
   });
 
   // 6. Eight Articulated 4-Segment Wings (wing_{L,R}_{shoulder,inner,wrist,tip})

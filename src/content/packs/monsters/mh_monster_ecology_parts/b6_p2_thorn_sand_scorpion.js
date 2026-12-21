@@ -163,12 +163,9 @@ const SCORPION_JOINT_LIMITS = Object.freeze({
   jaw: jointLimits('jaw', false, { rx: [0, 0.46], ry: [0, 0], rz: [0, 0] }),
   arm_L_upper: jointLimits('arm_L_upper', false, { rx: [-0.36, 0.36], ry: [-0.45, 0.45], rz: [-0.30, 0.30] }),
   arm_R_upper: jointLimits('arm_R_upper', false, { rx: [-0.36, 0.36], ry: [-0.45, 0.45], rz: [-0.30, 0.30] }),
-  claw_L: jointLimits('claw_L', false, { rx: [-0.32, 0.32], ry: [-0.42, 0.42], rz: [-0.28, 0.28] }),
-  claw_R: jointLimits('claw_R', false, { rx: [-0.32, 0.32], ry: [-0.42, 0.42], rz: [-0.28, 0.28] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.18, 0.18], bend: 0.36 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.36, 0.36], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.40 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.40, 0.40], ry: [-0.36, 0.36], rz: [-0.20, 0.20], bend: 0.44 }),
-  tail_3: jointLimits('tail_3', false, { rx: [-0.42, 0.42], ry: [-0.38, 0.38], rz: [-0.22, 0.22], bend: 0.48 }),
   tail_4: jointLimits('tail_4', false, { rx: [-0.48, 0.48], ry: [-0.40, 0.40], rz: [-0.24, 0.24], bend: 0.54 }),
 });
 
@@ -216,7 +213,8 @@ const headProfile = axialProfile([
   [11, 12.8, 6.2, 4.4],
   [15, 12.4, 5.2, 4.0],
   [18, 12.0, 3.8, 3.4],
-  [21, 11.8, 2.4, 2.4],
+  [21, 11.8, 2.6, 2.6],
+  [22, 11.6, 2.2, 2.2],
 ]);
 
 function shadeCarapace(x, y, z, ny = 0, nx = 0) {
@@ -323,11 +321,11 @@ function sculptArachnidLegFoot(draw, fx, fz) {
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 11, 16];
+  const hinge = [0, 11, 12];
   const mouth = oralSculpt(headProfile, {
     hinge,
-    lip: (z) => 11.6 - Math.max(0, z - 16) * 0.05,
-    tip: 21,
+    lip: (z) => 11.6 - Math.max(0, z - 12) * 0.04,
+    tip: 22,
     baleen: false,
     skin: shadeHeadChitin,
     gum: PALETTE.gum,
@@ -349,8 +347,25 @@ export function buildVisual(ctx = {}) {
 
   const part = sculptor(model);
 
-  // 1. PELVIS (rear segmented mesosoma carapace + dorsal thorn spines, parented to root)
-  part('pelvis', 'root', [0, 13, -9], [-12, 6, -17], [12, 22, 0], (draw) => {
+  const drawExtraLeg = (draw, s, hipZ, kneeZ, footZ) => {
+    const hipX = s * 10;
+    const kneeX = s * 18;
+    const footX = s * 23;
+    draw.rod(
+      [
+        [hipX, 11.4, hipZ, 2.0],
+        [(hipX + kneeX) * 0.5, 14.6, (hipZ + kneeZ) * 0.5, 1.8],
+        [kneeX, 13.0, kneeZ, 1.6],
+        [(kneeX + footX) * 0.5, 7.6, (kneeZ + footZ) * 0.5, 1.4],
+        [footX, 1.5, footZ, 1.3],
+      ],
+      (x, y) => (y >= 15 ? PALETTE.thornDark : y % 3 === 0 ? PALETTE.chitinSeam : PALETTE.sandMain),
+    );
+    sculptArachnidLegFoot(draw, footX, footZ);
+  };
+
+  // 1. PELVIS (rear segmented mesosoma carapace + dorsal thorn spines + rear-mid walking legs, parented to root)
+  part('pelvis', 'root', [0, 12, -9], [-26, 0, -17], [26, 22, 0], (draw) => {
     draw.loft(carapaceProfile, -16, -2, shadeCarapace);
     // Twin rows of dark-brown armored dorsal thorns along mesosoma
     for (let z = -14; z <= -4; z += 4) {
@@ -361,10 +376,11 @@ export function buildVisual(ctx = {}) {
         draw.point(s * 7, 18, z - 1, PALETTE.thornTip);
       }
     }
+    for (const s of [-1, 1]) drawExtraLeg(draw, s, -5, -6, -7);
   });
 
-  // 2. TORSO (broad armored prosoma carapace shield + spiny dorsal ridge)
-  part('torso', 'pelvis', [0, 13, -2], [-12, 6, -8], [12, 23, 17], (draw) => {
+  // 2. TORSO (broad armored prosoma carapace shield + spiny dorsal ridge + mid walking legs)
+  part('torso', 'pelvis', [0, 12, -2], [-26, 0, -8], [26, 23, 17], (draw) => {
     plugTorso.draw(draw.loft, PALETTE.ochreDark);
     draw.loft(carapaceProfile, -3, 15, shadeCarapace);
     // Heavy dorsal thorn ridges & lateral shoulder armor spikes
@@ -376,6 +392,7 @@ export function buildVisual(ctx = {}) {
         draw.point(s * 9, 18, z - 1, PALETTE.thornTip);
       }
     }
+    for (const s of [-1, 1]) drawExtraLeg(draw, s, 2, 2, 2);
   });
 
   // 3. HEAD (anterior prosoma visor, median & lateral scorpion ocelli, upper chelicerae)
@@ -413,22 +430,62 @@ export function buildVisual(ctx = {}) {
       draw.point(s * 2, 11, 21, PALETTE.thornTip);
       draw.point(s * 2, 10, 22, PALETTE.thornTip);
     }
+    // Strictly interior throat bulkhead (z=15..17) & oral roof vault (z=18..19), enclosed by chitin
+    for (let z = 15; z <= 17; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 9; y <= 14; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 8, z, PALETTE.ochreDark);
+        draw.point(x, 15, z, PALETTE.sandMain);
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 9; y <= 14; y++) draw.point(sx, y, z, PALETTE.ochreDark);
+      }
+    }
+    for (let z = 18; z <= 19; z++) {
+      for (let y = 10; y <= 13; y++) draw.clear(0, y, z);
+      draw.point(0, 14, z, PALETTE.palate);
+      for (const sx of [-1, 1]) {
+        for (let y = 10; y <= 12; y++) draw.clear(sx, y, z);
+        draw.point(sx, 13, z, PALETTE.palate);
+        draw.clear(sx * 2, 10, z);
+        draw.point(sx * 2, 11, z, PALETTE.gum);
+      }
+    }
   });
 
   // 4. JAW (articulated lower serrated chelicerae mandibles via oralSculpt)
-  part('jaw', 'head', hinge, [-5, 7, 15], [5, 14, 23], (draw) => {
-    draw.loft(headProfile, 16, 21, mouth.lower);
+  sculptMatBone(model, 'jaw', 'head', hinge, [-6, 7, 11], [6, 14, 23], (draw) => {
+    draw.loft(headProfile, 12, 22, mouth.lower);
     mouth.dentition(draw, false);
+    // Solid ventral chin shell + strictly interior tongue trough (z=18..19, x=-2..2)
+    for (let z = 14; z <= 21; z++) {
+      for (let x = -3; x <= 3; x++) draw.point(x, 8, z, PALETTE.ochreDark);
+    }
+    for (let z = 18; z <= 19; z++) {
+      for (let y = 10; y <= 12; y++) draw.clear(0, y, z);
+      draw.point(0, 9, z, PALETTE.tongue);
+      for (const sx of [-1, 1]) {
+        for (let y = 11; y <= 12; y++) draw.clear(sx, y, z);
+        draw.point(sx, 10, z, PALETTE.tongue);
+        draw.point(sx * 2, 12, z, PALETTE.gum);
+      }
+    }
+    // Resting closed front chelicerae lip seal on jaw (rotates open with jaw; zero exterior bleed at rest)
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 9; y <= 12; y++) draw.point(x, y, z, PALETTE.thornDark);
+      }
+    }
   });
 
-  // 5-8. PAIR OF MASSIVE SPIKED PEDIPALP PINCER ARMS (`arm_{L,R}_upper` -> `claw_{L,R}`)
+  // 5-6. PAIR OF MASSIVE SPIKED PEDIPALP PINCER ARMS (`arm_{L,R}_upper` with integrated chela)
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
     const shX = s * 9;
     const elbX = s * 16;
-    const armXLo = Math.min(shX, elbX) - 5;
-    const armXHi = Math.max(shX, elbX) + 5;
+    const armXLo = Math.min(shX - 5, s < 0 ? elbX - 10 : elbX - 5);
+    const armXHi = Math.max(shX + 5, s < 0 ? elbX + 5 : elbX + 10);
 
-    part(`arm_${tag}_upper`, 'torso', [shX, 13, 12], [armXLo, 7, 8], [armXHi, 18, 24], (draw) => {
+    part(`arm_${tag}_upper`, 'torso', [shX, 13, 12], [armXLo, 7, 8], [armXHi, 19, 43], (draw) => {
       draw.rod(
         [
           [shX, 13.0, 12.0, 3.2],
@@ -440,11 +497,6 @@ export function buildVisual(ctx = {}) {
       // Outer pedipalp elbow thorns
       draw.point(elbX + s * 3, 14, 18, PALETTE.thornDark);
       draw.point(elbX + s * 4, 14, 17, PALETTE.thornTip);
-    });
-
-    const clXLo = s < 0 ? elbX - 10 : elbX - 5;
-    const clXHi = s < 0 ? elbX + 5 : elbX + 10;
-    part(`claw_${tag}`, `arm_${tag}_upper`, [elbX, 13, 20], [clXLo, 8, 17], [clXHi, 19, 43], (draw) => {
       sculptSpikedPincerClaw(draw, s, elbX, 13, 20);
     });
   }
@@ -513,39 +565,7 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  // 21-24. FOUR ADDITIONAL MID/REAR ARACHNID WALKING LEGS (`leg_ML/MR`, `leg_RL/RR`) -> True 8-legged scorpion!
-  const extraLegs = [
-    { id: 'ML', s: -1, parent: 'torso', hipZ: 2, kneeZ: 2, footZ: 2 },
-    { id: 'MR', s: 1, parent: 'torso', hipZ: 2, kneeZ: 2, footZ: 2 },
-    { id: 'RL', s: -1, parent: 'pelvis', hipZ: -5, kneeZ: -6, footZ: -7 },
-    { id: 'RR', s: 1, parent: 'pelvis', hipZ: -5, kneeZ: -6, footZ: -7 },
-  ];
 
-  for (const { id, s, parent, hipZ, kneeZ, footZ } of extraLegs) {
-    const hipX = s * 10;
-    const kneeX = s * 18;
-    const footX = s * 23;
-    part(
-      `leg_${id}`,
-      parent,
-      [hipX, 11, hipZ],
-      [Math.min(hipX, footX) - 3, 0, Math.min(hipZ, footZ) - 3],
-      [Math.max(hipX, footX) + 3, 18, Math.max(hipZ, footZ) + 3],
-      (draw) => {
-        draw.rod(
-          [
-            [hipX, 11.4, hipZ, 2.0],
-            [(hipX + kneeX) * 0.5, 14.6, (hipZ + kneeZ) * 0.5, 1.8],
-            [kneeX, 13.0, kneeZ, 1.6],
-            [(kneeX + footX) * 0.5, 7.6, (kneeZ + footZ) * 0.5, 1.4],
-            [footX, 1.5, footZ, 1.3],
-          ],
-          (x, y) => (y >= 15 ? PALETTE.thornDark : y % 3 === 0 ? PALETTE.chitinSeam : PALETTE.sandMain),
-        );
-        sculptArachnidLegFoot(draw, footX, footZ);
-      },
-    );
-  }
 
   // 25-29. FIVE-SEGMENT HIGH-ARCHING VENOMOUS SCORPION TAIL (`tail_0..tail_4`)
   // Tail_0: rear base curling upward (z = -15..-22, y = 13..20)
@@ -580,8 +600,8 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // Tail_2: high crest curving forward over back (z = -24..-17, y = 29..38)
-  part('tail_2', 'tail_1', [0, 29, -24], [-6, 27, -27], [6, 42, -14], (draw) => {
+  // Tail_2: high crest & overhead forward-thrusting metasoma arch (z = -24..-7, y = 29..42)
+  part('tail_2', 'tail_1', [0, 29, -24], [-6, 27, -27], [6, 45, -5], (draw) => {
     draw.rod(
       [
         [0, 29.0, -24.5, 2.9],
@@ -592,10 +612,6 @@ export function buildVisual(ctx = {}) {
     );
     draw.point(0, 38, -23, PALETTE.thornDark);
     draw.point(0, 40, -24, PALETTE.thornTip);
-  });
-
-  // Tail_3: overhead forward-thrusting metasoma segment (z = -17..-7, y = 38..42)
-  part('tail_3', 'tail_2', [0, 38, -17], [-6, 35, -20], [6, 45, -5], (draw) => {
     draw.rod(
       [
         [0, 38.0, -17.5, 2.6],
@@ -611,7 +627,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // Tail_4: swollen glowing amber venom telson bulb & razor-sharp hooked stinger (z = -7..6, y = 32..44)
-  part('tail_4', 'tail_3', [0, 40, -7], [-6, 30, -10], [6, 45, 7], (draw) => {
+  part('tail_4', 'tail_2', [0, 40, -7], [-6, 30, -10], [6, 45, 7], (draw) => {
     // Swollen amber-gold translucent venom gland sac (telson)
     fillEllipsoid(draw, 0, 39.2, -3.0, 3.6, 3.8, 4.4, (x, y, z) => {
       const d = Math.hypot(x, y - 39.2, z + 3.0);

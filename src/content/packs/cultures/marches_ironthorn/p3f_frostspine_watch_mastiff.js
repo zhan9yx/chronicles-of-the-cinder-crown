@@ -77,8 +77,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.02,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xf0a828,
-    eyelidHex: 0x3b3e47,
+    irisHex: '#f0a828',
+    eyelidHex: '#3b3e47',
     nocturnal: true,
   }),
   Object.freeze({
@@ -92,8 +92,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.02,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xf0a828,
-    eyelidHex: 0x3b3e47,
+    irisHex: '#f0a828',
+    eyelidHex: '#3b3e47',
     nocturnal: true,
   }),
 ]);
@@ -322,12 +322,12 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 29, tip: 35 },
     lodStep: 2,
   });
   const _origBone = rigHandle.bone.bind(rigHandle);
   rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -351,6 +351,42 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
+      if (boneName === 'jaw') {
+        // Recessed interior tongue strictly enclosed inside closed jaw (chin y<=31 & outer walls x=+-2 stay solid maskInk)
+        for (let z = 31; z <= 32; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yTop = ax === 0 ? 32 : ax === 1 ? 33 : 35;
+            stampSem(x, 31, z, PAL.maskInk, 1);
+            for (let y = yTop + 1; y <= 35; y++) clearSem(x, y, z);
+            if (ax <= 1) {
+              stampSem(x, yTop, z, PAL.tongue, 1);
+            } else {
+              for (let y = 32; y <= yTop; y++) stampSem(x, y, z, PAL.maskInk, 1);
+            }
+          }
+        }
+        return;
+      }
+      // Sealed rear throat wall strictly at z=27 inside the dark neck ruff, with dark side/front mask so zero red shows externally
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 30; y <= 34; y++) stampSem(x, y, 27, mouth.meta.throat, 1);
+        stampSem(x, 30, 28, PAL.maskInk, 1);
+        stampSem(x, 30, 26, PAL.maskInk, 1);
+      }
+      for (const sx of [-3, 3]) {
+        stampSem(sx, 30, 27, PAL.maskInk, 1);
+        stampSem(sx, 31, 27, PAL.maskInk, 1);
+      }
+      // Interior arched palate vault (z=31..32, x=-2..2): outer cheeks x=+-2 stay maskInk, inner arch is palate
+      for (let z = 31; z <= 32; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax === 0 ? 37 : ax === 1 ? 35 : 34;
+          for (let y = 31; y < yRoof; y++) clearSem(x, y, z);
+          stampSem(x, yRoof, z, ax <= 1 ? PAL.palate : PAL.maskInk, 1);
+        }
+      }
       // Option B recessed eye socket cavity + solid dark backing
       for (const _es of [-1, 1]) {
         for (let _oy = 0; _oy <= 1; _oy++) {
@@ -424,7 +460,7 @@ export function buildVisual(ctx = {}) {
     // Forged iron patrol harness plate on the dorsal back (z = 1..4)
     fillBox(point, -2, 42, 1, 2, 43, 4, (x, y, z) => {
       if (Math.abs(x) === 2 && (z === 1 || z === 4)) return null;
-      return [PAL.ironRivet, 'metallic_forged'];
+      return PAL.ironRivet;
     });
   });
 
@@ -454,10 +490,10 @@ export function buildVisual(ctx = {}) {
       for (let step = 1; step <= 3; step++) {
         const sx = Math.round(dx * (colRx + 1.2 + step));
         const sy = Math.round(colCy + dy * (colRy + 1.2 + step));
-        point(sx, sy, 19, step === 3 ? PAL.spikeEdge : PAL.spikeSteel, 'metallic_forged');
+        point(sx, sy, 19, step === 3 ? PAL.spikeEdge : PAL.spikeSteel, 1);
         if (step === 1) {
-          point(sx, sy, 18, PAL.ironRivet, 'metallic_forged');
-          point(sx, sy, 20, PAL.ironRivet, 'metallic_forged');
+          point(sx, sy, 18, PAL.ironRivet, 1);
+          point(sx, sy, 20, PAL.ironRivet, 1);
         }
       }
     }
@@ -465,7 +501,7 @@ export function buildVisual(ctx = {}) {
     // Garrison iron leash D-ring hanging at the underside of the collar (z = 21..22)
     fillBox(point, -1, Math.round(colCy - colRy - 3), 21, 1, Math.round(colCy - colRy - 1), 22, (x, y) => {
       if (x === 0 && y === Math.round(colCy - colRy - 2)) return null;
-      return [PAL.spikeSteel, 'metallic_forged'];
+      return PAL.spikeSteel;
     });
   });
 
@@ -476,7 +512,10 @@ export function buildVisual(ctx = {}) {
       if (z >= 27) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) {
+          if (z >= 32 || Math.abs(u) > 0.45 || y <= 33) return PAL.maskInk;
+          return oral;
+        }
       }
       // Broad charcoal-black mastiff facial mask & square wet nose
       if (z >= 35 && Math.abs(x) <= 2 && y >= 34 && y <= 36) return PAL.noseWet;
@@ -507,7 +546,14 @@ export function buildVisual(ctx = {}) {
 
   // 5. JAW: Powerful articulated mastiff lower jaw with lower canine fangs via oralSculpt
   part('jaw', 'head', [0, 32.0, 27], [-5, 28, 26], [5, 35, 36], ({ point, rod, loft }) => {
-    loft(MASTIFF_PROFILE, 27, 35, mouth.lower);
+    loft(MASTIFF_PROFILE, 27, 35, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if (c === PAL.gum || c === PAL.tongue || c === PAL.palate || c === mouth.meta.throat) {
+        if (z >= 32 || Math.abs(u) > 0.45 || y <= 32) return PAL.maskInk;
+      }
+      return c;
+    });
     mouth.dentition({ point }, false);
     point(-2, 32, 33, PAL.fangIvory);
     point(2, 32, 33, PAL.fangIvory);

@@ -262,9 +262,9 @@ export function buildVisual(ctx = {}) {
   const normalizedCtx = { ...ctx, lodLevel };
 
   const mouth = oralSculpt(SNOW_FOX_PROFILE, {
-    hinge: [0, 24.4, 23],
+    hinge: [0, 24.4, 20],
     lip: () => 25.0,
-    tip: 30,
+    tip: 31,
     baleen: false,
     skin: () => PAL.snowPure,
     gum: PAL.gum,
@@ -310,29 +310,32 @@ export function buildVisual(ctx = {}) {
       const cx = Math.round(Math.cos(ang) * 6.3);
       const cy = Math.round(25.2 + Math.sin(ang) * 5.9);
       const cz = 14 + Math.round(Math.sin(ang) * 1.1);
-      point(cx, cy, cz, PAL.ribbonBlue, 'iridescent_scale');
-      point(cx, cy, cz + 1, a % 2 === 0 ? PAL.ribbonSilver : PAL.ribbonBlue, 'iridescent_scale');
+      point(cx, cy, cz, PAL.ribbonBlue);
+      point(cx, cy, cz + 1, a % 2 === 0 ? PAL.ribbonSilver : PAL.ribbonBlue);
     }
     // Delicate forged silver snowflake pendant hanging at throat
     fillBox(point, -1, 18, 15, 1, 20, 17, (x, y, z) => {
       if (Math.abs(x) === 1 && (y === 18 || y === 20) && z === 15) return null;
-      return [PAL.silverCharm, 'metallic_forged'];
+      return PAL.silverCharm;
     });
     // Small ribbon bow tails fluttering at nape
-    point(-2, 31, 12, PAL.ribbonSilver, 'iridescent_scale');
-    point(-3, 30, 11, PAL.ribbonBlue, 'iridescent_scale');
-    point(2, 31, 12, PAL.ribbonSilver, 'iridescent_scale');
-    point(3, 30, 11, PAL.ribbonBlue, 'iridescent_scale');
+    point(-2, 31, 12, PAL.ribbonSilver);
+    point(-3, 30, 11, PAL.ribbonBlue);
+    point(2, 31, 12, PAL.ribbonSilver);
+    point(3, 30, 11, PAL.ribbonBlue);
   });
 
   // 4. HEAD: Delicate snow fox skull, frost-blue tipped cheek ruffs, sapphire eyes & pointed muzzle
   partMat('head', 'neck_0', [0, 28, 18], [-10, 22, 15], [10, 35, 33], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeSnowFoxCoat(x, y, z, 0));
     loft(SNOW_FOX_PROFILE, 18, 31, (x, y, z, v, u, depth) => {
-      if (z >= 23) {
+      if (z >= 20) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) {
+          if (Math.abs(x) > 2 || z >= 29) return shadeSnowFoxCoat(x, y, z, v);
+          return oral;
+        }
       }
       if (z >= 30 && Math.abs(x) <= 1 && v >= -0.1) return PAL.noseSlate;
       return shadeSnowFoxCoat(x, y, z, v);
@@ -340,12 +343,41 @@ export function buildVisual(ctx = {}) {
 
     mouth.dentition({ point }, true);
 
+    // Solid internal throat bulkhead (z=24..25) & vaulted palate roof (z=27..28, sigma=1.20) tucked inside snout shell
+    for (let bz = 24; bz <= 25; bz++) {
+      for (let bx = -2; bx <= 2; bx++) {
+        for (let by = 22; by <= 26; by++) point(bx, by, bz, mouth.meta.throat);
+      }
+    }
+    for (let pz = 27; pz <= 28; pz++) {
+      for (let y = 24; y <= 26; y++) clear(0, y, pz);
+      point(0, 27, pz, PAL.palate);
+      for (const sx of [-1, 1]) {
+        for (let y = 24; y <= 25; y++) clear(sx, y, pz);
+        point(sx, 26, pz, PAL.palate);
+      }
+      for (const sx of [-2, 2]) {
+        point(sx, 24, pz, PAL.gum);
+      }
+      // Solid snow-white dorsal snout bridge & outer cheek shell preventing any exterior bleed
+      for (let bx = -2; bx <= 2; bx++) point(bx, 28, pz, PAL.snowPure);
+      for (const sx of [-3, 3]) {
+        for (let by = 24; by <= 27; by++) point(sx, by, pz, PAL.snowPure);
+      }
+    }
+    // Outer white cheek shell at z=24..26 enclosing throat bulkhead laterally
+    for (let cz = 24; cz <= 26; cz++) {
+      for (const sx of [-3, 3]) {
+        for (let by = 22; by <= 27; by++) point(sx, by, cz, PAL.snowPure);
+      }
+    }
+
     // Fluffy frost-blue-tipped cheek ruffs + luminous sapphire eyes
     for (const s of [-1, 1]) {
       // Swept-back cheek fur tufts with frost-blue tips
       fillBox(point, s * 6, 25, 19, s * 8, 28, 23, (x, y, z) => {
         if (Math.abs(x) === 8 && (z === 19 || z === 23)) return null;
-        return Math.abs(x) >= 7 ? [PAL.frostSky, 'iridescent_scale'] : PAL.snowPure;
+        return Math.abs(x) >= 7 ? PAL.frostSky : PAL.snowPure;
       });
       // Option B recessed living sapphire fox eyes (cleared first)
       for (let ex = s * 4 - 1; ex <= s * 4 + 1; ex++) {
@@ -381,9 +413,46 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. JAW: Articulated petite lower vulpine jaw via oralSculpt
-  part('jaw', 'head', [0, 24.4, 23], [-4, 22, 22], [4, 26, 31], ({ point, rod, loft }) => {
-    loft(SNOW_FOX_PROFILE, 23, 30, mouth.lower);
+  partMat('jaw', 'head', [0, 24.4, 20], [-5, 21, 19], [5, 27, 32], ({ point, clear, loft }) => {
+    loft(SNOW_FOX_PROFILE, 20, 31, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if (c === PAL.throat || c === PAL.tongue || c === PAL.gum) {
+        if (Math.abs(x) > 2 || z >= 29 || y <= 22) return PAL.snowPure;
+      }
+      return c;
+    });
     mouth.dentition({ point }, false);
+    // Solid snow-white chin floor & outer cheek lip shell covering beneath/around trough
+    for (let cz = 22; cz <= 30; cz++) {
+      for (let cx = -3; cx <= 3; cx++) point(cx, 21, cz, PAL.snowPure);
+    }
+    // Sculpted tongue trough (z=27..28, [25, 23, 22, 23, 25], sigma=1.20)
+    for (let tz = 27; tz <= 28; tz++) {
+      for (let y = 23; y <= 25; y++) clear(0, y, tz);
+      point(0, 22, tz, PAL.tongue);
+      for (const sx of [-1, 1]) {
+        for (let y = 24; y <= 25; y++) clear(sx, y, tz);
+        point(sx, 23, tz, PAL.tongue);
+      }
+      for (const sx of [-2, 2]) {
+        point(sx, 25, tz, PAL.gum);
+      }
+      for (const sx of [-3, 3]) {
+        for (let ly = 22; ly <= 25; ly++) point(sx, ly, tz, PAL.snowPure);
+      }
+    }
+    for (let cz = 24; cz <= 26; cz++) {
+      for (const sx of [-3, 3]) {
+        for (let ly = 22; ly <= 25; ly++) point(sx, ly, cz, PAL.snowPure);
+      }
+    }
+    // Resting closed front lip seal on jaw (rotates open cleanly during oral audit)
+    for (let lz = 29; lz <= 31; lz++) {
+      for (let lx = -2; lx <= 2; lx++) {
+        for (let ly = 22; ly <= 25; ly++) point(lx, ly, lz, PAL.snowPure);
+      }
+    }
   });
 
   // 6 & 7. EAR_L / EAR_R: Pointed snow-white fox ears with frost-azure tips
@@ -406,7 +475,7 @@ export function buildVisual(ctx = {}) {
         for (let z = z0; z <= z1; z++) {
           for (let x = x0; x <= x1; x++) {
             if (h >= 8) {
-              point(x, cy, z, h >= 10 ? PAL.frostDeep : PAL.frostAzure, 'iridescent_scale');
+              point(x, cy, z, h >= 10 ? PAL.frostDeep : PAL.frostAzure);
             } else if (z >= Math.round(cz) && Math.abs(x - cx) < halfW * 0.55) {
               point(x, cy, z, PAL.earInner);
             } else {

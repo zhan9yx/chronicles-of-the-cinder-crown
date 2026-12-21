@@ -283,13 +283,13 @@ export function buildVisual(ctx = {}) {
   const shadeUpperHead = (x, y, z, v, u, depth) => {
     const c = mouth.upper(x, y, z, v, u, depth);
     if (c === null) return null;
-    if (isOralInner(c) && (Math.abs(u) > 0.52 || z >= 42 || z <= 38)) return truffleCoat(x, y, z, v);
+    if (isOralInner(c)) return truffleCoat(x, y, z, v);
     return c;
   };
   const shadeLowerJaw = (x, y, z, v, u, depth) => {
     const c = mouth.lower(x, y, z, v, u, depth);
     if (c === null) return null;
-    if (isOralInner(c) && (Math.abs(u) > 0.52 || z >= 42 || z <= 38)) return pal.creamCurl(x, y, z);
+    if (isOralInner(c)) return pal.creamCurl(x, y, z);
     return c;
   };
 
@@ -303,7 +303,7 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 33, tip: 43 },
       limits,
       motionFit,
       eyeProfile: EYE_PROFILE,
@@ -415,6 +415,25 @@ export function buildVisual(ctx = {}) {
       }
       rod([[s * 3.0, 43.0, 37.2, 1.8], [s * 5.2, 42.4, 38.0, 1.5]], pal.creamCurl);
     }
+    // Internal throat bulkhead & vaulted palate roof strictly inside hound muzzle
+    for (let z = 31; z <= 33; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = 34; y <= 39; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 35; z <= 40; z++) {
+      for (let x = -1; x <= 1; x++) {
+        const ax = Math.abs(x);
+        const roofY = 37 + (ax === 0 ? 3 : 1);
+        for (let y = 36; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, pal.oralPalateHex);
+      }
+      for (const s of [-1, 1]) {
+        point(s * 2, 36, z, pal.creamCurl(s * 2, 36, z));
+        point(s * 2, 37, z, pal.creamCurl(s * 2, 37, z));
+      }
+    }
+    for (let z = 39; z <= 43; z++) clear(0, 35, z);
     // Signature prominent glossy wet black truffle-sniffer nose embedded solidly into muzzle tip
     box(point, -2, 36, 43, 2, 39, 46, pal.wetBlackNose);
     point(-1, 39, 46, pal.noseShine(-1, 39, 46));
@@ -437,8 +456,37 @@ export function buildVisual(ctx = {}) {
   }
 
   // 6. Articulated Jaw (OralSculpt lower jaw lofted solidly onto profile)
-  part('jaw', 'head', jawHinge, [-6, 32, 32], [6, 39, 45], ({ loft }) => {
+  sculptHeadWithMat(r, 'jaw', 'head', jawHinge, [-6, 32, 32], [6, 39, 45], ({ point, clear, loft }) => {
     loft(profile, 33, 44, shadeLowerJaw);
+    for (let z = 35; z <= 44; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, 32, z, pal.creamCurl(x, 32, z));
+        point(x, 33, z, pal.creamCurl(x, 33, z));
+      }
+    }
+    for (let z = 35; z <= 40; z++) {
+      for (let x = -1; x <= 1; x++) {
+        const ax = Math.abs(x);
+        const floorY = ax === 0 ? 33 : 35;
+        for (let y = floorY + 1; y <= 36; y++) clear(x, y, z);
+        point(x, floorY, z, ax === 1 ? pal.oralGumHex : pal.oralTongueHex);
+      }
+    }
+    for (let z = 35; z <= 44; z++) {
+      for (const s of [-1, 1]) {
+        for (const dx of [2, 3]) {
+          point(s * dx, 35, z, pal.creamCurl(s * dx, 35, z));
+          point(s * dx, 36, z, pal.creamCurl(s * dx, 36, z));
+        }
+      }
+    }
+    for (let z = 41; z <= 44; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, 34, z, pal.creamCurl(x, 34, z));
+        point(x, 35, z, pal.creamCurl(x, 35, z));
+        point(x, 36, z, pal.creamCurl(x, 36, z));
+      }
+    }
   });
 
   // 7. Fluffy Cheerful 3-Segment Wagging Tail (tail_0 -> tail_1 -> tail_2)

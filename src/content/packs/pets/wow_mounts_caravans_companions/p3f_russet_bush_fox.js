@@ -181,7 +181,6 @@ const FOX_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true, { rx: [-0.28, 0.28], ry: [-0.32, 0.32], rz: [-0.24, 0.24] }),
   torso: jointLimits('torso', false, { rx: [-0.26, 0.26], ry: [-0.32, 0.32], rz: [-0.22, 0.22] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.72], ry: [-0.55, 0.55], rz: [-0.3, 0.3] }),
-  neck_1: jointLimits('neck_1', false, { rx: [-0.42, 0.68], ry: [-0.55, 0.55], rz: [-0.28, 0.28] }),
   head: jointLimits('head', false, { rx: [-0.45, 0.65], ry: [-0.62, 0.62], rz: [-0.35, 0.35] }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.52], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
   ear_L: jointLimits('ear_L', false, { rx: [-0.28, 0.28], ry: [-0.35, 0.35], rz: [-0.42, 0.42] }),
@@ -312,8 +311,8 @@ function buildRussetBushFoxRig(id = ASSET_ID, ctx = {}) {
 
   // Articulated vulpine muzzle & snapping jaw via oralSculpt
   const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 31.2, 26],
-    lip: (z) => 31.4 - 0.04 * (z - 26),
+    hinge: [0, 31.2, 25],
+    lip: (z) => 31.4 - 0.04 * (z - 25),
     tip: 35,
     skin: (x, y, z, ny, nx) => foxCoatShade(x, y, z, ny, nx),
     gum: PAL.gum,
@@ -324,7 +323,6 @@ function buildRussetBushFoxRig(id = ASSET_ID, ctx = {}) {
   // Seamless socket plugs across body, neck, head, and brush tail
   const plugTorso = loftSocketPlug(BODY_PROFILE, -5, 1, 0.36, 3);
   const plugNeck0 = loftSocketPlug(BODY_PROFILE, 12, 1, 0.38, 3);
-  const plugNeck1 = loftSocketPlug(BODY_PROFILE, 17, 1, 0.38, 3);
   const plugHead = loftSocketPlug(BODY_PROFILE, 21, 1, 0.38, 3);
   const plugTail1 = loftSocketPlug(TAIL_PROFILE, -26, -1, 0.36, 3);
   const plugTail2 = loftSocketPlug(TAIL_PROFILE, -34, -1, 0.36, 3);
@@ -338,8 +336,7 @@ function buildRussetBushFoxRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
     solve(n, t, clip) {
       if (clip === 'graze') {
-        if (n.name === 'neck_0') n.rotation.x += 0.38;
-        else if (n.name === 'neck_1') n.rotation.x += 0.34;
+        if (n.name === 'neck_0') n.rotation.x += 0.72;
         else if (n.name === 'head') n.rotation.x += 0.26 + 0.08 * Math.sin(4.2 * t);
       }
     },
@@ -367,10 +364,10 @@ function buildRussetBushFoxRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  // 3. NECK_0 (lower neck + forest-green leather collar & golden companion bell)
-  part('neck_0', 'torso', [0, 23, 12], [-8, 15, 8], [8, 35, 20], (draw) => {
+  // 3. NECK_0 (continuous arched neck + forest-green leather collar & golden companion bell)
+  part('neck_0', 'torso', [0, 23, 12], [-8, 15, 8], [8, 38, 24], (draw) => {
     plugNeck0.draw(draw.loft, PAL.furMain);
-    draw.loft(BODY_PROFILE, 12, 17, foxCoatShade);
+    draw.loft(BODY_PROFILE, 12, 21, foxCoatShade);
     // Forest-green leather companion collar ring
     const steps = 20;
     for (let i = 0; i < steps; i++) {
@@ -390,17 +387,43 @@ function buildRussetBushFoxRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  // 4. NECK_1 (slender upper neck)
-  part('neck_1', 'neck_0', [0, 28, 17], [-7, 22, 14], [7, 38, 24], (draw) => {
-    plugNeck1.draw(draw.loft, PAL.furMain);
-    draw.loft(BODY_PROFILE, 17, 21, foxCoatShade);
-  });
-
-  // 5. HEAD (pointed fox skull, white cheek ruffs, golden eyes, black nose button, oralSculpt snout)
-  sculptMatBone(kernel, 'head', 'neck_1', [0, 32, 21], [-11, 26, 18], [11, 41, 38], (draw) => {
+  // 4. HEAD (pointed fox skull, white cheek ruffs, golden eyes, black nose button, oralSculpt snout)
+  sculptMatBone(kernel, 'head', 'neck_0', [0, 32, 21], [-11, 26, 18], [11, 41, 38], (draw) => {
     plugHead.draw(draw.loft, PAL.furMain);
-    draw.loft(BODY_PROFILE, 21, 36, mouth.upper);
+    draw.loft(BODY_PROFILE, 21, 36, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((c === PAL.palate || c === PAL.gum || c === mouth.meta.throat) && (Math.abs(x) > 2 || z >= 33)) {
+        return foxCoatShade(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition(draw, true);
+
+    // Solid internal throat bulkhead (z=29..30) & vaulted palate roof (z=31..32, sigma=1.20)
+    for (let bz = 29; bz <= 30; bz++) {
+      for (let bx = -2; bx <= 2; bx++) {
+        for (let by = 29; by <= 33; by++) draw.point(bx, by, bz, mouth.meta.throat);
+      }
+    }
+    for (let pz = 31; pz <= 32; pz++) {
+      for (let y = 31; y <= 33; y++) draw.clear(0, y, pz);
+      draw.point(0, 34, pz, PAL.palate);
+      for (const sx of [-1, 1]) {
+        for (let y = 31; y <= 32; y++) draw.clear(sx, y, pz);
+        draw.point(sx, 33, pz, PAL.palate);
+      }
+      for (const sx of [-2, 2]) {
+        draw.point(sx, 31, pz, PAL.gum);
+      }
+    }
+    // Solid dorsal snout bridge & lateral cheek shell preventing any exterior oral bleed
+    for (let cz = 29; cz <= 33; cz++) {
+      for (let bx = -2; bx <= 2; bx++) draw.point(bx, 35, cz, PAL.furMain);
+      for (const sx of [-3, 3]) {
+        for (let by = 30; by <= 34; by++) draw.point(sx, by, cz, by <= 31 ? PAL.cream : PAL.furMain);
+      }
+    }
 
     // Flared snow-cream cheek ruffs framing the fox face
     for (const s of [-1, 1]) {
@@ -436,10 +459,45 @@ function buildRussetBushFoxRig(id = ASSET_ID, ctx = {}) {
     draw.rod([[0, 32.0, 35.4, 1.3], [0, 32.2, 36.4, 1.1]], PAL.nose);
   });
 
-  // 6. JAW (articulated lower vulpine jaw carved by oralSculpt)
-  part('jaw', 'head', [0, 31, 26], [-5, 27, 24], [5, 34, 36], (draw) => {
-    draw.loft(BODY_PROFILE, 25, 35, mouth.lower);
+  // 5. JAW (articulated lower vulpine jaw carved by oralSculpt)
+  sculptMatBone(kernel, 'jaw', 'head', [0, 31.2, 25], [-5, 27, 24], [5, 34, 36], (draw) => {
+    draw.loft(BODY_PROFILE, 25, 35, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if ((c === PAL.tongue || c === PAL.gum || c === mouth.meta.throat) && (Math.abs(x) > 2 || z >= 33 || y <= 28)) {
+        return PAL.cream;
+      }
+      return c;
+    });
     mouth.dentition(draw, false);
+    // Solid cream chin floor covering beneath throat/trough
+    for (let cz = 27; cz <= 34; cz++) {
+      for (let cx = -3; cx <= 3; cx++) draw.point(cx, 28, cz, PAL.cream);
+    }
+    // Sculpted tongue trough (z=31..32, [32, 30, 29, 30, 32], sigma=1.20)
+    for (let tz = 31; tz <= 32; tz++) {
+      for (let y = 30; y <= 32; y++) draw.clear(0, y, tz);
+      draw.point(0, 29, tz, PAL.tongue);
+      for (const sx of [-1, 1]) {
+        for (let y = 31; y <= 32; y++) draw.clear(sx, y, tz);
+        draw.point(sx, 30, tz, PAL.tongue);
+      }
+      for (const sx of [-2, 2]) {
+        draw.point(sx, 32, tz, PAL.gum);
+      }
+    }
+    // Lateral cream lip shell enclosing mouth sides
+    for (let cz = 29; cz <= 32; cz++) {
+      for (const sx of [-3, 3]) {
+        for (let ly = 29; ly <= 32; ly++) draw.point(sx, ly, cz, PAL.cream);
+      }
+    }
+    // Resting closed front lip seal on jaw
+    for (let lz = 33; lz <= 35; lz++) {
+      for (let lx = -2; lx <= 2; lx++) {
+        for (let ly = 29; ly <= 32; ly++) draw.point(lx, ly, lz, PAL.cream);
+      }
+    }
   });
 
   // 7. POINTED BLACK-TIPPED FOX EARS (`ear_L`, `ear_R`)

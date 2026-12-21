@@ -322,7 +322,6 @@ function buildJointLimits() {
   return {
     torso: jointLimits('torso', false, { rx: [-0.18, 0.18], ry: [-0.26, 0.26], rz: [-0.14, 0.14], bend: 0.26 }),
     neck_0: jointLimits('neck_0', false, { rx: [-0.32, 0.52], ry: [-0.38, 0.38], rz: [-0.18, 0.18], bend: 0.4 }),
-    neck_1: jointLimits('neck_1', false, { rx: [-0.3, 0.5], ry: [-0.38, 0.38], rz: [-0.18, 0.18], bend: 0.4 }),
     head: jointLimits('head', false, { rx: [-0.3, 0.48], ry: [-0.4, 0.4], rz: [-0.2, 0.2], bend: 0.38 }),
     jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
     ear_L: jointLimits('ear_L', false, { rx: [-0.22, 0.22], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
@@ -376,7 +375,6 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
 
   const torsoPlug = loftSocketPlug(TRUNK_PROFILE, -2, -1, 0.28, 3);
   const neck0Plug = loftSocketPlug(NECK_PROFILE, 16, -1, 0.36, 3);
-  const neck1Plug = loftSocketPlug(NECK_PROFILE, 24, -1, 0.36, 3);
   const headPlug = loftSocketPlug(HEAD_PROFILE, 30, -1, 0.4, 3);
   const tail0Plug = loftSocketPlug(TAIL_PROFILE, -24, 1, 0.44, 3);
   const tail1Plug = loftSocketPlug(TAIL_PROFILE, -37, 1, 0.48, 3);
@@ -427,24 +425,37 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 3. NECK_0 (sleek lower otter neck with pale silver-grey throat, z = 16..25)
-  part('neck_0', 'torso', [0, 18, 16], [-9, 10, neck0Plug.from - 1], [9, 29, 27], (draw) => {
+  // 3. NECK_0 (sleek continuous otter neck meeting the rounded skull, z = 16..32)
+  part('neck_0', 'torso', [0, 18, 16], [-9, 10, neck0Plug.from - 1], [9, 31, 34], (draw) => {
     neck0Plug.draw(draw.loft, () => PAL.furDeep);
-    draw.loft(NECK_PROFILE, 16, 25, shadeOtterCoat);
+    draw.loft(NECK_PROFILE, 16, 32, shadeOtterCoat);
   });
 
-  // 4. NECK_1 (agile upper otter neck meeting the rounded skull, z = 24..32)
-  part('neck_1', 'neck_0', [0, 20, 24], [-8, 13, neck1Plug.from - 1], [8, 31, 34], (draw) => {
-    neck1Plug.draw(draw.loft, () => PAL.furDeep);
-    draw.loft(NECK_PROFILE, 24, 32, shadeOtterCoat);
-  });
-
-  // 5. HEAD (broad rounded otter skull, dark glossy eyes, blunt whiskered muzzle, tucked oral cavity)
-  partMatOptB(model.bone, 'head', 'neck_1', [0, 23, 30], [-11, 16, headPlug.from - 1], [11, 34, 46], (draw) => {
+  // 4. HEAD (broad rounded otter skull, dark glossy eyes, blunt whiskered muzzle, tucked oral cavity)
+  partMatOptB(model.bone, 'head', 'neck_0', [0, 23, 30], [-11, 16, headPlug.from - 1], [11, 34, 46], (draw) => {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft
     draw.rod([[-6.2, 22.4, 31.5, 4.0], [6.2, 22.4, 31.5, 4.0]], () => PAL.furDark);
     headPlug.draw(draw.loft, () => PAL.furDeep);
     draw.loft(HEAD_PROFILE, 24, 44, shadeUpperHead);
+
+    // Solid internal throat bulkhead (z=36..38) & vaulted palate roof (z=39..40, sigma=1.20)
+    for (let bz = 36; bz <= 38; bz++) {
+      for (let bx = -2; bx <= 2; bx++) {
+        for (let by = 19; by <= 24; by++) draw.point(bx, by, bz, mouth.meta.throat);
+      }
+    }
+    for (let pz = 39; pz <= 40; pz++) {
+      for (let y = 21; y <= 24; y++) draw.clear(0, y, pz);
+      draw.point(0, 25, pz, PAL.palate);
+      for (const sx of [-1, 1]) {
+        for (let y = 21; y <= 23; y++) draw.clear(sx, y, pz);
+        draw.point(sx, 24, pz, PAL.palate);
+      }
+      for (const sx of [-2, 2]) {
+        draw.clear(sx, 21, pz);
+        draw.point(sx, 22, pz, PAL.gum);
+      }
+    }
 
     // Option B locked living otter eyes at exact original coordinates (s*6..7, y=25..27, z=34..36)
     for (const s of [-1, 1]) {
@@ -482,11 +493,36 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 6. JAW (articulated compact lower jaw with neatly tucked teeth)
-  part('jaw', 'head', hinge, [-8, 16, 31], [8, 24, 44], (draw) => {
+  partMatOptB(model.bone, 'jaw', 'head', hinge, [-8, 16, 31], [8, 24, 44], (draw) => {
     draw.loft(HEAD_PROFILE, 33, 43, shadeLowerJaw);
+    // Solid pale silver-grey chin floor beneath tongue trough & throat
+    for (let cz = 35; cz <= 42; cz++) {
+      for (let cx = -3; cx <= 3; cx++) {
+        draw.point(cx, 18, cz, PAL.throatPale);
+        draw.point(cx, 19, cz, PAL.throatPale);
+      }
+    }
+    // Sculpted tongue trough (z=39..40, [23, 21, 20, 21, 23], sigma=1.20)
+    for (let tz = 39; tz <= 40; tz++) {
+      for (let y = 21; y <= 23; y++) draw.clear(0, y, tz);
+      draw.point(0, 20, tz, PAL.tongue);
+      for (const sx of [-1, 1]) {
+        for (let y = 22; y <= 23; y++) draw.clear(sx, y, tz);
+        draw.point(sx, 21, tz, PAL.tongue);
+      }
+      for (const sx of [-2, 2]) {
+        draw.point(sx, 23, tz, PAL.gum);
+      }
+    }
     for (const s of [-1, 1]) {
       for (const zf of [38, 40]) {
         draw.point(s * 2, 20, zf, PAL.toothIvory);
+      }
+    }
+    // Resting closed front lip seal on jaw
+    for (let lz = 41; lz <= 43; lz++) {
+      for (let lx = -2; lx <= 2; lx++) {
+        for (let ly = 20; ly <= 21; ly++) draw.point(lx, ly, lz, PAL.throatPale);
       }
     }
   });

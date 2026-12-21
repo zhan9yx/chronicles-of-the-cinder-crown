@@ -404,6 +404,25 @@ export function buildVisual(ctx = {}) {
       return c;
     });
 
+    // Strictly interior upper palate vault (z=27) & open oral aperture enclosed by solid snout fur
+    draw.point(-2, 14, 27, PALETTE.faceOatmeal);
+    draw.point(2, 14, 27, PALETTE.faceOatmeal);
+    for (let x = -1; x <= 1; x++) {
+      const roofY = x === 0 ? 17 : 16;
+      for (let y = 12; y < roofY; y++) draw.clear(x, y, 27);
+      draw.point(x, roofY, 27, PALETTE.palate);
+      draw.point(x, roofY + 1, 27, PALETTE.faceOatmeal);
+    }
+    // Clear narrow lower lip seam (x=0, y=14, z=26..30) on head so jaw-open ray passes cleanly while jaw seals it at rest
+    for (let z = 26; z <= 30; z++) draw.clear(0, 14, z);
+    // Seal front snout fur (z=28..30, y=15) so zero palate peeks out externally
+    for (let z = 28; z <= 30; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 15, z, z >= 29 ? PALETTE.noseDark : PALETTE.faceCream);
+        if (x !== 0) draw.point(x, 14, z, PALETTE.faceOatmeal);
+      }
+    }
+
     // Forehead crown bristle fringe curving neatly backward
     sculptQuillCluster(draw, [18, 21], () => 23.8, () => 5.2);
 
@@ -434,7 +453,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 6. Articulated Lower Jaw (`jaw`, compact with masked outer edge & solid chin for LOD1 safety)
-  part('jaw', 'head', [0, 16, 20], [-7, 10, 18], [7, 18, 32], (draw) => {
+  sculptMatBone(model, 'jaw', 'head', [0, 16, 20], [-7, 9, 18], [7, 18, 32], (draw) => {
     draw.loft(headProfile, 20, 30, (x, y, z, v, u, depth) => {
       if (y < Math.round(15.6 - Math.max(0, z - 20) * 0.20) && (Math.abs(u) >= 0.65 || z >= 29)) return shadeHead(x, y, z, v, u);
       const c = mouth.lower(x, y, z, v, u, depth);
@@ -443,6 +462,32 @@ export function buildVisual(ctx = {}) {
       return c;
     });
     draw.rod([[-1.8, 12.6, 23.5, 1.3], [1.8, 12.6, 23.5, 1.3]], PALETTE.faceOatmeal);
+    // Strictly interior recessed tongue trough (z=27) enclosed by solid oatmeal outer chin & lips
+    draw.point(-2, 14, 27, PALETTE.faceOatmeal);
+    draw.point(2, 14, 27, PALETTE.faceOatmeal);
+    draw.point(-2, 13, 27, PALETTE.faceOatmeal);
+    draw.point(2, 13, 27, PALETTE.faceOatmeal);
+    draw.point(-2, 12, 27, PALETTE.faceOatmeal);
+    draw.point(2, 12, 27, PALETTE.faceOatmeal);
+    for (let x = -1; x <= 1; x++) {
+      const floorY = x === 0 ? 11 : 12;
+      for (let y = 16; y > floorY; y--) draw.clear(x, y, 27);
+      draw.point(x, floorY, 27, PALETTE.tongue);
+      draw.point(x, floorY - 1, 27, PALETTE.faceOatmeal);
+    }
+    // Cap underside & cheeks around throat bulkhead (z=21..23) in oatmeal fur
+    for (let z = 21; z <= 23; z++) {
+      for (let x = -3; x <= 3; x++) draw.point(x, 11, z, PALETTE.faceOatmeal);
+      for (const sx of [-4, 4]) {
+        for (let y = 11; y <= 14; y++) draw.point(sx, y, z, PALETTE.faceOatmeal);
+      }
+    }
+    // Seal front chin (z=28..29) in solid oatmeal fur so zero tongue shows externally
+    for (let z = 28; z <= 29; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 11; y <= 13; y++) draw.point(x, y, z, PALETTE.faceOatmeal);
+      }
+    }
   });
 
   // 7 & 8. Small Rounded Garden Hedgehog Ears (`ear_L`, `ear_R`)

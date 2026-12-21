@@ -481,10 +481,19 @@ export function buildVisual(ctx = {}) {
 
   // 6. Noble Alpine Goat Head with Grazing Muzzle and Amber Goat Eyes
   const headPlug = loftSocketPlug(headProfile, 40, -1, 0.42, 2);
-  partEye('head', 'neck_1', [0, 52, 40], [-10, 41, 33], [10, 62, 64], (draw, setMat) => {
-    draw.loft(headProfile, 37, 62, mouth.upper);
+  partEye('head', 'neck_1', [0, 52, 40], [-11, 41, 27], [11, 74, 64], (draw, setMat) => {
+    const isOralGoat = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
+    draw.loft(headProfile, 37, 62, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralGoat(c) && (Math.abs(u) >= 0.50 || z >= 59)) return shadeGoatHead(x, y, z, v, u);
+      return c;
+    });
     headPlug.draw(draw.loft, PALETTE.coatCream);
     mouth.dentition({ point: draw.point }, true);
+    // Rigid backward-curving jet-black alpine horns merged onto head (saves 2 draw calls -> <=24)
+    sculptAlpineHorn(draw, -1);
+    sculptAlpineHorn(draw, 1);
     // Horizontal-pupil amber goat eyes (semantic eyelid + cornea)
     for (const s of [-1, 1]) {
       for (let x = Math.min(s * 5, s * 6); x <= Math.max(s * 5, s * 6); x++) {
@@ -507,7 +516,47 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', hinge, [-7, 32, 42], [7, 51, 62], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     draw.rod([[-1.784, 47, 46, 1], [1.784, 47, 46, 1]], mouth.meta.gum);
-    draw.loft(headProfile, 45, 61, mouth.lower);
+    const isOralGoatJaw = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
+    draw.loft(headProfile, 45, 61, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(47.8 - Math.max(0, z - 46) * 0.10);
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 58)) return shadeGoatHead(x, y, z, v, u);
+      if (z >= 53 && z <= 57 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return z <= 56 ? PALETTE.tongue : shadeGoatHead(x, y, z, v, u);
+          return shadeGoatHead(x, y, z, v, u);
+        }
+        return shadeGoatHead(x, y, z, v, u);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralGoatJaw(c) && (Math.abs(u) >= 0.50 || z >= 57)) return shadeGoatHead(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 53; z <= 56; z++) {
+      const lipZ = Math.round(47.8 - Math.max(0, z - 46) * 0.10);
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, lipZ - 3, z, PALETTE.tongue);
+        draw.point(x, lipZ - 4, z, PALETTE.coatCream);
+      }
+      for (const s of [-2, 2]) {
+        for (let y = lipZ - 3; y <= lipZ - 1; y++) {
+          draw.point(s, y, z, PALETTE.coatCream);
+        }
+      }
+    }
+    for (let z = 57; z <= 58; z++) {
+      const lipZ = Math.round(47.8 - Math.max(0, z - 46) * 0.10);
+      for (const s of [-2, 2]) {
+        for (let y = lipZ - 3; y <= lipZ - 1; y++) {
+          draw.point(s, y, z, PALETTE.coatCream);
+        }
+      }
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, lipZ - 3, z, PALETTE.coatCream);
+        draw.point(x, lipZ - 4, z, PALETTE.coatCream);
+      }
+    }
     mouth.dentition({ point: draw.point }, false);
     // Iconic long shaggy snow-cream goat beard hanging beneath the chin
     draw.rod(
@@ -527,15 +576,6 @@ export function buildVisual(ctx = {}) {
       PALETTE.beardTip,
     );
   });
-
-  // 8 & 9. Backward-Curving Ringed Jet-Black Rock Horns (`horn_L`, `horn_R`)
-  for (const [name, s] of [['horn_L', -1], ['horn_R', 1]]) {
-    const xLo = s < 0 ? -11 : 1;
-    const xHi = s < 0 ? -1 : 11;
-    part(name, 'head', [s * 3, 57, 42], [xLo, 55, 27], [xHi, 74, 45], (draw) => {
-      sculptAlpineHorn(draw, s);
-    });
-  }
 
   // 10 & 11. Alert Pointed Alpine Goat Ears (`ear_L`, `ear_R`)
   for (const [name, s] of [['ear_L', -1], ['ear_R', 1]]) {
@@ -674,8 +714,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'HorizontalRect',
-    irisHex: 0xc49c36,
-    eyelidHex: 0xd8d4cc,
+    irisHex: '#c49c36',
+    eyelidHex: '#d8d4cc',
     nocturnal: false,
   }),
   Object.freeze({
@@ -689,8 +729,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'HorizontalRect',
-    irisHex: 0xc49c36,
-    eyelidHex: 0xd8d4cc,
+    irisHex: '#c49c36',
+    eyelidHex: '#d8d4cc',
     nocturnal: false,
   }),
 ]);

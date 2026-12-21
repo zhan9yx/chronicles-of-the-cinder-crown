@@ -337,7 +337,7 @@ export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
     hinge: [0, 33.2, 38],
     lip: MOUTH_LIP,
-    tip: 48,
+    tip: 49,
     skin: shadeThunderLion,
     gum: ORAL_GUM,
     palate: ORAL_PALATE,
@@ -445,15 +445,48 @@ export function build(ctx = {}) {
       point(sx * 3, 32, 46, FANG_IVORY);
       point(sx * 3, 31, 46, FANG_IVORY);
     }
+    // Strictly interior throat bulkhead (z=42..43) & oral roof vault (z=44..46)
+    for (let z = 42; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 31; y <= 37; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 44; z <= 46; z++) {
+      for (let y = 33; y <= 36; y++) clear(0, y, z);
+      point(0, 37, z, ORAL_PALATE);
+      for (const sx of [-1, 1]) {
+        for (let y = 33; y <= 35; y++) clear(sx, y, z);
+        point(sx, 36, z, ORAL_PALATE);
+        clear(sx * 2, 33, z);
+        point(sx * 2, 34, z, ORAL_GUM);
+      }
+    }
   });
 
   // 5. Jaw: Powerful Articulated Roaring Lower Mandible with Lower Canines
-  add('jaw', 'head', [0, 33, 38], [-6, 28, 37], [6, 35, 49], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 38, 48, mouth.lower);
+  sculptMatBone(builder, 'jaw', 'head', [0, 33, 38], [-6, 28, 37], [6, 36, 50], ({ point, clear, loft }) => {
+    loft(BODY_PROFILE, 38, 49, mouth.lower);
     mouth.dentition({ point }, false);
+    // Strictly interior tongue trough (z=44..46, x=-2..2) enclosed by solid chin & muzzle
+    for (let z = 44; z <= 46; z++) {
+      for (let y = 32; y <= 34; y++) clear(0, y, z);
+      point(0, 31, z, ORAL_TONGUE);
+      for (const sx of [-1, 1]) {
+        for (let y = 33; y <= 34; y++) clear(sx, y, z);
+        point(sx, 32, z, ORAL_TONGUE);
+        point(sx * 2, 34, z, ORAL_GUM);
+      }
+    }
     for (const sx of [-1, 1]) {
       point(sx * 2, 34, 46, FANG_IVORY);
       point(sx * 2, 35, 46, FANG_IVORY);
+    }
+    // Resting closed front lip seal on jaw (rotates open with jaw; zero exterior pink bleed at rest)
+    for (let z = 47; z <= 49; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, 32, z, BELLY_CREAM(x, 32, z));
+        point(x, 33, z, FUR_TAWNY(x, 33, z));
+      }
     }
   });
 

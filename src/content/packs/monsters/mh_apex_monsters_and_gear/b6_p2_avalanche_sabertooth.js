@@ -366,7 +366,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 38, tip: 47 },
     solve(n, t, clip) {
       const isRoar = clip === 'roar' || clip === 'special';
       const isBite = clip === 'attack' || clip === 'attack_bite' || clip === 'attack_pounce';
@@ -476,6 +476,25 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   // 4. Head: Broad Apex Sabertooth Cranium, Iconic Mega-Long Saber Fangs & Option B Glacier Eyes
   sculptBoneWithMat(builder, 'head', 'neck', [0, 36, 32], [-14, 19, 29], [14, 49, 52], ({ point, loft, clear }) => {
     loft(BODY_PROFILE, 32, 49, mouth.upper);
+    // Internal throat bulkhead (z=36..38) & vaulted palate roof strictly inside sabertooth muzzle (z=40..44)
+    for (let z = 36; z <= 38; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 31; y <= 35; y += 1) {
+          point(x, y, z, z === 38 ? mouth.meta.throat : MANE_SHADOW(x, y, z));
+        }
+      }
+    }
+    for (let z = 40; z <= 44; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = 34 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 30; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, ORAL_PALATE);
+      }
+    }
+    for (let z = 45; z <= 47; z += 1) {
+      clear(0, 33, z);
+    }
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, MANE_FROST);
 
@@ -508,9 +527,19 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     }
   });
 
-  // 5. Jaw: Deeply Articulated Wide-Gaping Lower Mandible
-  add('jaw', 'head', [0, 33, 38], [-6, 27, 37], [6, 35, 49], ({ point, rod, loft }) => {
+  // 5. Jaw: Deeply Articulated Wide-Gaping Lower Mandible + internal tongue trough
+  sculptBoneWithMat(builder, 'jaw', 'head', [0, 33, 38], [-6, 27, 37], [6, 35, 49], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 38, 48, mouth.lower);
+    // Contoured internal tongue trough strictly inside lower mandible (z=40..44, x=-2..2)
+    for (let z = 40; z <= 44; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const floorY = 33 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 35; y += 1) clear(x, y, z);
+        point(x, floorY, z, ORAL_TONGUE);
+        for (let y = 28; y < floorY; y += 1) point(x, y, z, FUR_SNOW(x, y, z));
+      }
+    }
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
       point(sx * 2, 34, 46, SABER_IVORY(sx * 2, 34, 46));

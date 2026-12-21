@@ -362,7 +362,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 35, tip: 44 },
     solve(n, t, clip) {
       const isTrumpet = clip === 'roar' || clip === 'special' || clip === 'attack_stomp';
       const isCharge = clip === 'attack_charge' || clip === 'run';
@@ -398,11 +398,18 @@ export function build(ctx = {}) {
 
   const add = sculptor(builder);
 
-  // 1. Pelvis: Sloped Heavy Woolly Hindquarters with Trailing Frost Spines
-  add('pelvis', 'root', [0, 38, -18], [-17, 22, -32], [17, 61, -3], ({ point, loft }) => {
+  // 1. Pelvis: Sloped Heavy Woolly Hindquarters with Trailing Frost Spines + integrated tufted tail (dc <= 24)
+  add('pelvis', 'root', [0, 38, -18], [-17, 15, -40], [17, 61, -3], ({ point, loft }) => {
     loft(BODY_PROFILE, -30, -6, shadeIcecrownMammoth);
     pelvisToTorsoPlug.draw(loft, WOOL_UMBER);
     addIceCrownSpire(point, 0, 52, -14, 0, 7, -3, 2.0);
+    // Shaggy tufted mammoth tail integrated into pelvis
+    fillTaperedTube(point, 0, 35, -29, 0, 20, -35, 2.1, 1.3, (x, y, z) =>
+      WOOL_UMBER(x, y, z),
+    );
+    fillTaperedTube(point, 0, 20, -35, 0, 16, -37, 2.4, 1.4, (x, y, z) =>
+      WOOL_FROST_DUST(x, y, z),
+    );
   });
 
   // 2. Torso: Massive High-Domed Shoulder Hump, Shaggy Skirt & Dorsal Glacier Ridge
@@ -429,6 +436,25 @@ export function build(ctx = {}) {
   // 4. Head: Towering Domed Cranium, Glacier Ice Crown Tiara & Colossal Curved Ivory Tusks
   sculptHeadWithMat(builder, 'head', 'neck', [0, 50, 31], [-26, 26, 28], [26, 80, 76], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 31, 47, mouth.upper);
+    // Internal throat bulkhead (z=33..35) & vaulted palate roof strictly inside mammoth skull (z=37..41)
+    for (let z = 33; z <= 35; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 36; y <= 40; y += 1) {
+          point(x, y, z, z === 35 ? mouth.meta.throat : WOOL_UMBER(x, y, z));
+        }
+      }
+    }
+    for (let z = 37; z <= 41; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = 39 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 35; y < roofY; y += 1) clear(x, y, z);
+        point(x, roofY, z, ORAL_PALATE);
+      }
+    }
+    for (let z = 42; z <= 44; z += 1) {
+      clear(0, 38, z);
+    }
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, WOOL_UMBER);
 
@@ -468,9 +494,19 @@ export function build(ctx = {}) {
     }
   });
 
-  // 5. Jaw: Heavy Articulated Lower Mammoth Mandible
-  add('jaw', 'head', [0, 38, 35], [-8, 31, 34], [8, 40, 46], ({ point, rod, loft }) => {
+  // 5. Jaw: Heavy Articulated Lower Mammoth Mandible + internal tongue trough
+  sculptHeadWithMat(builder, 'jaw', 'head', [0, 38, 35], [-8, 31, 34], [8, 40, 46], ({ point, clear, loft }) => {
     loft(BODY_PROFILE, 35, 45, mouth.lower);
+    // Contoured internal tongue trough strictly inside mammoth lower jaw (z=37..41, x=-2..2)
+    for (let z = 37; z <= 41; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const floorY = 38 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 40; y += 1) clear(x, y, z);
+        point(x, floorY, z, ORAL_TONGUE);
+        for (let y = 32; y < floorY; y += 1) point(x, y, z, WOOL_UMBER(x, y, z));
+      }
+    }
     mouth.dentition({ point }, false);
   });
 
@@ -526,15 +562,7 @@ export function build(ctx = {}) {
     );
   }
 
-  // 8. Shaggy Tufted Mammoth Tail (`tail`)
-  add('tail', 'pelvis', [0, 35, -30], [-4, 15, -40], [4, 38, -28], ({ point }) => {
-    fillTaperedTube(point, 0, 35, -29, 0, 20, -35, 2.1, 1.3, (x, y, z) =>
-      WOOL_UMBER(x, y, z),
-    );
-    fillTaperedTube(point, 0, 20, -35, 0, 16, -37, 2.4, 1.4, (x, y, z) =>
-      WOOL_FROST_DUST(x, y, z),
-    );
-  });
+  // (Tail voxels integrated into pelvis above to stay within creature draw-call budget <= 24)
 
   // 9. Four Massive Columnar Pillar Limbs (Grounded strictly at y = 0)
   const legDefs = [

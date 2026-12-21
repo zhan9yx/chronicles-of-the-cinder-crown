@@ -72,8 +72,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.028,
     pupilShape: 'Round',
-    irisHex: 0xe8a432,
-    eyelidHex: 0x3a4a52,
+    irisHex: '#e8a432',
+    eyelidHex: '#3a4a52',
     nocturnal: false,
   }),
   Object.freeze({
@@ -87,8 +87,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.028,
     pupilShape: 'Round',
-    irisHex: 0xe8a432,
-    eyelidHex: 0x3a4a52,
+    irisHex: '#e8a432',
+    eyelidHex: '#3a4a52',
     nocturnal: false,
   }),
 ]);
@@ -359,10 +359,10 @@ function sculptHeavyPillarFoot(draw, wx, wz) {
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 13.4, 26];
+  const hinge = [0, 13.4, 25];
   const mouth = oralSculpt(turtleProfile, {
     hinge,
-    lip: (z) => 13.6 - Math.max(0, z - 26) * 0.08,
+    lip: (z) => 13.6 - Math.max(0, z - 25) * 0.08,
     tip: 35,
     baleen: false,
     skin: shadeTurtleSkin,
@@ -392,7 +392,7 @@ export function buildVisual(ctx = {}) {
 function sculptorWithHeadMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -549,12 +549,43 @@ function sculptorWithHeadMat(r) {
     // Small coral barnacle ridge on crown
     draw.point(0, 19, 26, PAL.coralRed);
     draw.point(0, 20, 26, PAL.coralSalmon);
+    // Strictly interior oral roof vault (z=31..32) & throat bulkhead (z=29..30), enclosed by hooked beak
+    for (let z = 29; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 11; y <= 16; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 31; z <= 32; z++) {
+      for (let y = 12; y <= 15; y++) draw.clear(0, y, z);
+      draw.point(0, 16, z, PAL.palateDark);
+      for (const sx of [-1, 1]) {
+        for (let y = 12; y <= 14; y++) draw.clear(sx, y, z);
+        draw.point(sx, 15, z, PAL.palateDark);
+        draw.clear(sx * 2, 12, z);
+        draw.point(sx * 2, 13, z, PAL.gumPink);
+      }
+    }
   });
 
   // 6. JAW (powerful lower snapping beak jaw)
-  part('jaw', 'head', hinge, [-7, 9, 25], [7, 15, 36], (draw) => {
-    draw.loft(turtleProfile, 26, 35, mouth.lower);
+  part('jaw', 'head', hinge, [-7, 9, 24], [7, 15, 36], (draw) => {
+    draw.loft(turtleProfile, 25, 35, mouth.lower);
     mouth.dentition(draw, false);
+    // Strictly interior tongue trough (z=31..32, x=-2..2), enclosed by solid lower beak & chin
+    for (let z = 28; z <= 33; z++) {
+      for (let x = -3; x <= 3; x++) {
+        draw.point(x, 10, z, shadeTurtleSkin(x, 10, z, -0.8));
+      }
+    }
+    for (let z = 31; z <= 32; z++) {
+      for (let y = 12; y <= 14; y++) draw.clear(0, y, z);
+      draw.point(0, 11, z, PAL.tonguePink);
+      for (const sx of [-1, 1]) {
+        for (let y = 13; y <= 14; y++) draw.clear(sx, y, z);
+        draw.point(sx, 12, z, PAL.tonguePink);
+        draw.point(sx * 2, 14, z, PAL.gumPink);
+      }
+    }
     // Upward-hooked lower beak tip
     draw.rod(
       [

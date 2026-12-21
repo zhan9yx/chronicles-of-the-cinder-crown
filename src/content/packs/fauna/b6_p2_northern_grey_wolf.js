@@ -72,7 +72,7 @@ function createEyeSculptor(r) {
     return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
       const prevG = eyeG;
       const prevLo = eyeLo;
-      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
+      if (name === 'head' || name === 'jaw' || name === 'eye_L' || name === 'eye_R') {
         eyeG = g;
         eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
       }
@@ -112,7 +112,16 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0];
+    const ly = Math.round(y) - eyeLo[1];
+    const lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && ly >= 0 && lz >= 0 && lx < eyeG.dimX && ly < eyeG.dimY && lz < eyeG.dimZ) {
+      eyeG.clear(lx, ly, lz);
+    }
+  };
+  return { part, eyeSet, eyeClear, eyeBox };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -135,8 +144,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xd99b26,
-    eyelidHex: 0x545960,
+    irisHex: '#d99b26',
+    eyelidHex: '#545960',
     nocturnal: true,
   }),
   Object.freeze({
@@ -150,8 +159,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xd99b26,
-    eyelidHex: 0x545960,
+    irisHex: '#d99b26',
+    eyelidHex: '#545960',
     nocturnal: true,
   }),
 ]);
@@ -373,7 +382,7 @@ export function build(ctx = {}) {
     },
   });
 
-  const { part: add, eyeBox } = createEyeSculptor(builder);
+  const { part: add, eyeSet, eyeClear, eyeBox } = createEyeSculptor(builder);
 
   // 1. Torso: Deep Athletic Chest & Thick Winter Shoulder Ruff
   add('torso', 'root', [0, 45, 6], [-15, 30, -18], [15, 62, 28], ({ loft }) => {
@@ -397,8 +406,19 @@ export function build(ctx = {}) {
 
   // 4. Head: Wedge Wolf Skull, Amber Eyes & Upper Snarling Oral Vault
   add('head', 'neck', [0, 48, 30], [-11, 38, 22], [11, 58, 54], ({ point, loft }) => {
-    loft(BODY_PROFILE, 30, 52, mouth.upper);
+    loft(BODY_PROFILE, 30, 52, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if (c === ORAL_GUM || c === ORAL_TONGUE || c === ORAL_PALATE) {
+        if (z >= 46 || Math.abs(u) > 0.45 || y <= 44) return shadeWolfHead(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition({ point }, true);
+    for (let z = 42; z <= 45; z++) {
+      for (let y = 44; y <= 45; y++) eyeClear(0, y, z);
+      eyeSet(0, 46, z, ORAL_PALATE, 1);
+    }
     headToNeckPlug.draw(loft, FUR_RUFF);
     // Cold amber wolf eyes (`eye_cornea`) framed beneath dark brow ridges (`eyelid_skin`)
     for (const s of [-1, 1]) {
@@ -414,8 +434,29 @@ export function build(ctx = {}) {
   add('jaw', 'head', [0, 44, 35], [-8, 38, 30], [8, 48, 52], ({ point, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-2.374, 44, 35, 3], [2.374, 44, 35, 3]], mouth.meta.gum);
-    loft(BODY_PROFILE, 34, 51, mouth.lower);
+    loft(BODY_PROFILE, 34, 51, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c === null) return null;
+      if (c === ORAL_GUM || c === ORAL_TONGUE || c === ORAL_PALATE || c === mouth.meta.throat) {
+        if (z >= 46 || Math.abs(u) > 0.45 || y <= 42) return shadeWolfHead(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition({ point }, false);
+    // Recessed interior tongue strictly enclosed inside closed jaw (chin y<=42 & outer walls x=+-2 stay wolf fur)
+    for (let z = 40; z <= 45; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = ax === 0 ? 43 : ax === 1 ? 44 : 46;
+        eyeSet(x, 42, z, shadeWolfHead(x, 42, z, -0.8), 1);
+        for (let y = yTop + 1; y <= 48; y++) eyeClear(x, y, z);
+        if (ax <= 1) {
+          eyeSet(x, yTop, z, ORAL_TONGUE, 1);
+        } else {
+          for (let y = 43; y <= yTop; y++) eyeSet(x, y, z, shadeWolfHead(x, y, z, -0.2), 1);
+        }
+      }
+    }
   });
 
   // 6. Sharp Alert Pointed Wolf Ears (`ear_L`, `ear_R`)

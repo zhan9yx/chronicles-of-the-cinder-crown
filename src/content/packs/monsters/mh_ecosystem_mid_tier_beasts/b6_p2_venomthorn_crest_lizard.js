@@ -86,8 +86,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.02,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xf2a424,
-    eyelidHex: 0x3e6638,
+    irisHex: '#f2a424',
+    eyelidHex: '#3e6638',
     nocturnal: true,
   }),
   Object.freeze({
@@ -101,8 +101,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.02,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xf2a424,
-    eyelidHex: 0x3e6638,
+    irisHex: '#f2a424',
+    eyelidHex: '#3e6638',
     nocturnal: true,
   }),
 ]);
@@ -200,11 +200,11 @@ export const MOTION_FIT = Object.freeze({
     }),
     Object.freeze({
       id: 'tail_tip',
-      bone: 'tail_3',
+      bone: 'tail_2',
       at: Object.freeze([
         0,
-        Number((0.5 * VOXEL_SIZE).toFixed(5)),
-        Number((-15 * VOXEL_SIZE).toFixed(5)),
+        Number((1.0 * VOXEL_SIZE).toFixed(5)),
+        Number((-31 * VOXEL_SIZE).toFixed(5)),
       ]),
       up: UP_AXIS,
       forward: FWD_AXIS,
@@ -392,7 +392,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 35, tip: 45 },
     solve(n, t, clip) {
       const isFlare = clip === 'roar' || clip === 'special' || clip === 'attack_breath' || clip === 'attack_bite' || clip === 'attack';
       const isSweep = clip === 'attack_tail_sweep';
@@ -413,15 +413,13 @@ export function build(ctx = {}) {
         n.rotation.y += (isSweep ? 0.64 : isFast ? 0.44 : 0.28) * Math.sin(t * (isSweep ? 6.5 : 2.8) - 0.55);
       } else if (n.name === 'tail_2') {
         n.rotation.y += (isSweep ? 0.74 : isFast ? 0.54 : 0.36) * Math.sin(t * (isSweep ? 6.5 : 2.8) - 1.1);
-      } else if (n.name === 'tail_3') {
-        n.rotation.y += (isSweep ? 0.84 : isFast ? 0.62 : 0.44) * Math.sin(t * (isSweep ? 6.5 : 2.8) - 1.65);
       }
     },
   });
 
     const _origBone = builder.bone.bind(builder);
   builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -438,7 +436,7 @@ export function build(ctx = {}) {
             g.clear(gx, gy, gz);
           }
         };
-        const stampSem = (wx, wy, wz, col, mat) => {
+        const stampSem = (wx, wy, wz, col, mat = 1) => {
           const gx = Math.round(wx - lx0);
           const gy = Math.round(wy - ly0);
           const gz = Math.round(wz - lz0);
@@ -446,6 +444,43 @@ export function build(ctx = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
+        if (boneName === 'jaw') {
+          for (let z = 36; z <= 43; z++) {
+            for (let x = -2; x <= 2; x++) {
+              stampSem(x, 17, z, SCALE_DARK(x, 17, z), 1);
+              stampSem(x, 18, z, SCALE_FOREST(x, 18, z), 1);
+            }
+          }
+          for (let z = 37; z <= 42; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const floorY = ax === 0 ? 18 : ax === 1 ? 19 : 21;
+              for (let y = floorY + 1; y <= 21; y++) clearSem(x, y, z);
+              stampSem(x, floorY, z, ax === 2 ? ORAL_GUM : ORAL_TONGUE, 1);
+            }
+          }
+          return;
+        }
+        // Internal throat bulkhead & vaulted upper palate roof strictly inside snout
+        for (let z = 34; z <= 35; z++) {
+          for (let x = -3; x <= 3; x++) {
+            for (let y = 18; y <= 23; y++) {
+              stampSem(x, y, z, mouth.meta.throat, 1);
+            }
+          }
+        }
+        for (let z = 37; z <= 42; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const roofY = 21 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+            for (let y = 20; y < roofY; y++) clearSem(x, y, z);
+            stampSem(x, roofY, z, ORAL_PALATE, 1);
+          }
+        }
+        for (let z = 43; z <= 45; z++) {
+          clearSem(0, 20, z);
+          clearSem(0, 21, z);
+        }
         // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
@@ -594,18 +629,15 @@ export function build(ctx = {}) {
     addVenomThorn(point, 0, 16, -55, 0, 5, -3, 0.9);
   });
 
-  add('tail_2', 'tail_1', [0, 14, -58], [-4, 9, -76], [4, 23, -56], ({ point }) => {
+  add('tail_2', 'tail_1', [0, 14, -58], [-4, 9, -92], [4, 23, -56], ({ point }) => {
     fillTaperedTube(point, 0, 14, -57, 0, 14, -74, 2.0, 1.4, (x, y, z) =>
       SCALE_DARK(x, y, z),
     );
-    addVenomThorn(point, 0, 16, -63, 0, 4, -2, 0.85);
-    addVenomThorn(point, 0, 15, -71, 0, 4, -2, 0.8);
-  });
-
-  add('tail_3', 'tail_2', [0, 14, -74], [-3, 9, -92], [3, 21, -72], ({ point }) => {
     fillTaperedTube(point, 0, 14, -73, 0, 15, -90, 1.4, 0.6, (x, y, z, t) =>
       t > 0.7 ? VENOM_LIME : t > 0.35 ? FRILL_MAGENTA(x, y, z) : SCALE_INK(x, y, z),
     );
+    addVenomThorn(point, 0, 16, -63, 0, 4, -2, 0.85);
+    addVenomThorn(point, 0, 15, -71, 0, 4, -2, 0.8);
     addVenomThorn(point, 0, 15, -80, 0, 4, -2, 0.75);
   });
 

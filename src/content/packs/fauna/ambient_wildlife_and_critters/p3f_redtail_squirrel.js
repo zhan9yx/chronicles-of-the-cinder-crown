@@ -179,7 +179,7 @@ const SQUIRREL_JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', false, { rx: [-0.24, 0.22], ry: [-0.24, 0.24], rz: [-0.18, 0.18], bend: 0.26 }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.32, 0.36], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
   head: jointLimits('head', false, { rx: [-0.35, 0.40], ry: [-0.44, 0.44], rz: [-0.22, 0.22], bend: 0.44 }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.28], ry: [0, 0], rz: [0, 0] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.30, 0.32], ry: [-0.36, 0.36], rz: [-0.22, 0.22], bend: 0.38 }),
@@ -310,7 +310,7 @@ function sculptSquirrelPaw(draw, cx, cz, isHind) {
 export function buildVisual(ctx = {}) {
   const mouth = oralSculpt(headProfile, {
     hinge: [0, 20, 19],
-    lip: (z) => Math.round(19.6 - Math.max(0, z - 19) * 0.16),
+    lip: (z) => Math.round(19.8 - Math.max(0, z - 19) * 0.10),
     tip: 29,
     skin: shadeHead,
     gum: PALETTE.gum,
@@ -428,37 +428,95 @@ export function buildVisual(ctx = {}) {
   part('head', 'neck_0', [0, 21, 16], [-9, 14, 10], [9, 30, 32], (draw) => {
     headPlug.draw(draw.loft, PALETTE.coatMain);
     draw.loft(headProfile, 13, 30, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(19.8 - Math.max(0, z - 19) * 0.10);
+      if (z >= 24 && z <= 27 && Math.abs(x) <= 2 && Math.abs(u) < 0.55) {
+        const dome = (Math.abs(x) <= 1 && z >= 25 && z <= 26) ? 3 : 1;
+        if (y < lipZ + dome) return null;
+        if (y === lipZ + dome) return PALETTE.palate;
+      }
       const c = mouth.upper(x, y, z, v, u, depth);
       if (c == null) return null;
       if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 27)) return shadeHead(x, y, z, v, u);
       return c;
     });
+    // Internal throat bulkhead strictly inside the skull behind the oral cavity (prevents see-through leaks)
+    for (let z = 21; z <= 23; z++) {
+      for (let y = 18; y <= 22; y++) {
+        for (let x = -2; x <= 2; x++) {
+          draw.point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 16, z, PALETTE.bellyCream);
+        draw.point(x, 17, z, PALETTE.bellyCream);
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 16; y <= 21; y++) draw.point(sx, y, z, PALETTE.coatMid);
+      }
+    }
 
     // Neat tucked rodent incisors directly beneath nose button (no jagged spurs)
-    draw.point(0, 17, 29, PALETTE.incisorTip);
-    draw.point(-1, 17, 29, PALETTE.incisor);
-    draw.point(1, 17, 29, PALETTE.incisor);
+    draw.point(0, 19, 29, PALETTE.incisorTip);
+    draw.point(-1, 19, 29, PALETTE.incisor);
+    draw.point(1, 19, 29, PALETTE.incisor);
 
     for (const s of [-1, 1]) {
-      // Bright bead squirrel eyes (`eye_cornea`) ringed with soft cream eyelid fur (`eyelid_skin`)
-      eyeBox(s * 5, 24, 20, s * 6, 25, 23, PALETTE.bellyCream, 'eyelid_skin');
-      eyeBox(s * 5, 20, 20, s * 6, 21, 23, PALETTE.bellyCream, 'eyelid_skin');
-      eyeBox(s * 5, 22, 21, s * 6, 23, 22, (x, y, z) => (
-        y === 23 && z === 22 ? PALETTE.eyeGlint : PALETTE.eye
-      ), 'eye_cornea');
+      // Option B recessed bead squirrel eyes strictly inside skull contour (zero protruding goggles)
+      for (let z = 20; z <= 23; z++) {
+        const [cy, rx, ry] = headProfile(z);
+        for (let y = 21; y <= 24; y++) {
+          for (let ax = 4; ax <= 6; ax++) {
+            const x = s * ax;
+            const ell = (x / rx) ** 2 + ((y - cy) / ry) ** 2;
+            if (ell > 1.0) continue;
+            const isCore = ax >= 4 && ax <= 5 && y >= 22 && y <= 23 && z >= 21 && z <= 22;
+            if (isCore) {
+              eyeBox(x, y, z, x, y, z, (y === 23 && z === 22 && ax === 5) ? PALETTE.eyeGlint : PALETTE.eye, 'eye_cornea');
+            } else {
+              eyeBox(x, y, z, x, y, z, PALETTE.coatDark, 'eyelid_skin');
+            }
+          }
+        }
+      }
     }
   });
 
   // 8. Articulated Lower Jaw with masked outer edge & compact solid chin for LOD1 safety
   part('jaw', 'head', [0, 20, 19], [-7, 14, 17], [7, 22, 31], (draw) => {
     draw.loft(headProfile, 19, 29, (x, y, z, v, u, depth) => {
-      if (y < Math.round(19.6 - Math.max(0, z - 19) * 0.16) && (Math.abs(u) >= 0.65 || z >= 28)) return shadeHead(x, y, z, v, u);
+      const lipZ = Math.round(19.8 - Math.max(0, z - 19) * 0.10);
+      if (y < lipZ && (Math.abs(u) >= 0.60 || z >= 28)) return shadeHead(x, y, z, v, u);
+      if (z >= 24 && z <= 27 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1 && z >= 25 && z <= 26) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return PALETTE.tongue;
+          return shadeHead(x, y, z, v, u);
+        }
+        if (Math.abs(x) === 2 && z >= 25 && z <= 26) {
+          return y === lipZ - 1 ? PALETTE.gum : shadeHead(x, y, z, v, u);
+        }
+      }
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
       if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 27)) return shadeHead(x, y, z, v, u);
       return c;
     });
     draw.rod([[-1.6, 17.0, 22.5, 1.3], [1.6, 17.0, 22.5, 1.3]], PALETTE.coatMid);
+    for (let z = 25; z <= 26; z++) {
+      const lipZ = Math.round(19.8 - Math.max(0, z - 19) * 0.10);
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, lipZ - 3, z, PALETTE.tongue);
+        draw.point(x, lipZ - 4, z, PALETTE.bellyCream);
+      }
+      for (const s of [-2, 2]) {
+        draw.point(s, lipZ - 1, z, PALETTE.bellyCream);
+        draw.point(s, lipZ - 2, z, PALETTE.bellyCream);
+        draw.point(s, lipZ - 3, z, PALETTE.bellyCream);
+      }
+    }
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 16, 27, PALETTE.bellyCream);
+    }
   });
 
   // 9 & 10. Prominent Pointed Tufted Squirrel Ears (`ear_L`, `ear_R`)
@@ -619,30 +677,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.039, -0.0065, 0.026]),
-      max: Object.freeze([-0.026, 0.0325, 0.052]),
+      min: Object.freeze([-0.039, 0.0, 0.026]),
+      max: Object.freeze([-0.026, 0.026, 0.0455]),
     }),
-    center: Object.freeze([-0.0325, 0.013, 0.039]),
+    center: Object.freeze([-0.0325, 0.013, 0.03575]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0065,
     pupilShape: 'Round',
-    irisHex: 0x241812,
-    eyelidHex: 0xd9c7a8,
+    irisHex: '#241812',
+    eyelidHex: '#7d3a1a',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.0325, -0.0065, 0.026]),
-      max: Object.freeze([0.0455, 0.0325, 0.052]),
+      min: Object.freeze([0.026, 0.0, 0.026]),
+      max: Object.freeze([0.039, 0.026, 0.0455]),
     }),
-    center: Object.freeze([0.039, 0.013, 0.039]),
+    center: Object.freeze([0.0325, 0.013, 0.03575]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0065,
     pupilShape: 'Round',
-    irisHex: 0x241812,
-    eyelidHex: 0xd9c7a8,
+    irisHex: '#241812',
+    eyelidHex: '#7d3a1a',
     nocturnal: false,
   }),
 ]);

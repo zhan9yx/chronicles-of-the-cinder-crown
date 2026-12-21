@@ -370,7 +370,15 @@ export function build(ctx = {}) {
           g.set(ix, iy, iz, c, mat);
         }
       };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
     });
 
   // 1. Torso: Rounded Silver-Grey Crane Thorax & Prominent Breast
@@ -405,10 +413,45 @@ export function build(ctx = {}) {
   });
 
   // 4. Head: Crimson Crown Patch, White Cheeks, Golden-Red Eyes & Upper Dagger Beak
-  addEye('head', 'neck_2', [0, 105, 25], [-6, 100, 21], [6, 112, 45], ({ point, loft }, setMat) => {
+  addEye('head', 'neck_2', [0, 105, 25], [-6, 100, 21], [6, 112, 45], ({ point, loft }, setMat, clearMat) => {
     loft(BODY_PROFILE, 25, 44, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeck2Plug.draw(loft, FEATHER_DARK);
+
+    // Strictly enclosed internal throat bulkhead (z=29..30) behind closed mouth, wrapped by dark neck/head plumage
+    for (let z = 29; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 102; y <= 106; y++) {
+          point(x, y, z, mouth.meta.throat);
+        }
+      }
+    }
+    for (let z = 28; z <= 30; z++) {
+      for (let x = -3; x <= 3; x++) {
+        point(x, 101, z, FEATHER_DARK(x, 101, z));
+        point(x, 107, z, FEATHER_DARK(x, 107, z));
+      }
+      for (let y = 101; y <= 107; y++) {
+        point(-3, y, z, FEATHER_DARK(-3, y, z));
+        point(3, y, z, FEATHER_DARK(3, y, z));
+      }
+    }
+    // Strictly interior upper palate vault inside dagger beak (fully enclosed by olive beak shell)
+    for (let z = 36; z <= 40; z++) {
+      clearMat(0, 104, z);
+      point(0, 105, z, ORAL_PALATE);
+      point(0, 106, z, BEAK_OLIVE);
+      point(-1, 105, z, BEAK_OLIVE);
+      point(1, 105, z, BEAK_OLIVE);
+    }
+    // Seal front beak tip (z=41..44) in solid olive beak so zero palate/gum peeks out
+    for (let z = 41; z <= 44; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 104; y <= 105; y++) {
+          if (Math.abs(x) <= (z >= 43 ? 0 : 1)) point(x, y, z, BEAK_OLIVE);
+        }
+      }
+    }
 
     // Expressive crimson-gold crane eyes (semantic eyelid + cornea)
     for (const sx of [-1, 1]) {
@@ -429,9 +472,30 @@ export function build(ctx = {}) {
   });
 
   // 5. Jaw: Articulated Lower Mandible of Dagger Beak
-  add('jaw', 'head', [0, 104, 29], [-4, 101, 28], [4, 106, 44], ({ point, rod, loft }) => {
+  addEye('jaw', 'head', [0, 104, 29], [-4, 100, 28], [4, 106, 44], ({ point, loft }, _setMat, clearMat) => {
     loft(BODY_PROFILE, 29, 43, mouth.lower);
     mouth.dentition({ point }, false);
+    // Strictly interior recessed tongue groove inside lower beak, fully sealed front/sides/bottom by tapered olive beak shell
+    for (let z = 36; z <= 40; z++) {
+      point(-1, 104, z, BEAK_OLIVE);
+      point(1, 104, z, BEAK_OLIVE);
+      point(-1, 103, z, BEAK_OLIVE);
+      point(1, 103, z, BEAK_OLIVE);
+      point(-1, 102, z, BEAK_OLIVE);
+      point(1, 102, z, BEAK_OLIVE);
+      clearMat(0, 105, z);
+      clearMat(0, 104, z);
+      clearMat(0, 103, z);
+      point(0, 102, z, ORAL_TONGUE);
+      point(0, 101, z, BEAK_OLIVE);
+    }
+    // Seal front (z=41) and rear (z=35) caps of lower beak groove cleanly
+    for (const zCap of [35, 41]) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 102; y <= 104; y++) point(x, y, zCap, BEAK_OLIVE);
+      }
+      point(0, 101, zCap, BEAK_OLIVE);
+    }
   });
 
   // 6. Tail Bustle (`tail`): Cascading Black-Plumed Tertial Tail Feathers
@@ -695,8 +759,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.012,
     pupilShape: 'Round',
-    irisHex: 0xd8a824,
-    eyelidHex: 0x9c2824,
+    irisHex: '#d8a824',
+    eyelidHex: '#9c2824',
     nocturnal: false,
   }),
   Object.freeze({
@@ -710,8 +774,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.012,
     pupilShape: 'Round',
-    irisHex: 0xd8a824,
-    eyelidHex: 0x9c2824,
+    irisHex: '#d8a824',
+    eyelidHex: '#9c2824',
     nocturnal: false,
   }),
 ]);

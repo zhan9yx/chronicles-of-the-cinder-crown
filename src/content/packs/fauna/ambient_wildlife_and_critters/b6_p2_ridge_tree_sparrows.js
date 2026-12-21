@@ -49,7 +49,7 @@ function createEyeSculptor(r) {
     return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
       const prevG = eyeG;
       const prevLo = eyeLo;
-      if (name === 'head') {
+      if (name === 'head' || name === 'jaw') {
         eyeG = g;
         eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
       }
@@ -85,7 +85,16 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0];
+    const ly = Math.round(y) - eyeLo[1];
+    const lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      eyeG.clear(lx, ly, lz);
+    }
+  };
+  return { part, eyeSet, eyeBox, eyeClear };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -308,9 +317,9 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
   const { body, head, tail } = buildProfiles();
   const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
 
-  // Short conical seed-eating beak articulated via oralSculpt
-  const hinge = [0, 25, 17];
-  const lipAt = (z) => 25.2 - 0.08 * Math.max(0, z - 17);
+  // Short conical seed-eating beak articulated via oralSculpt (hinge tucked inside skull, zero exterior pink bleed)
+  const hinge = [0, 25, 13];
+  const lipAt = (z) => 25.4 - 0.05 * Math.max(0, z - 17);
   const mouth = oralSculpt(head, {
     hinge,
     lip: lipAt,
@@ -331,7 +340,7 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
   const plugTailTorso = loftSocketPlug(tail, -14, 1, 0.32, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 13, tip: 20 },
     limits: SPARROW_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -339,7 +348,7 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const { part, eyeBox } = createEyeSculptor(kernel);
+  const { part, eyeBox, eyeClear } = createEyeSculptor(kernel);
 
   // 1. TORSO (plump streaked warm-brown back & pale buff breast)
   part('torso', 'root', [0, 17, 0], [-10, 9, -16], [10, 27, 11], (draw) => {
@@ -370,16 +379,39 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
     draw.point(0, 25, 25, PAL.beakTip);
     draw.point(0, 26, 22, PAL.beakDark);
 
-    // Compact internal throat seal strictly inside the skull behind the beak hinge
-    for (let z = hinge[2] - 3; z <= hinge[2]; z++) {
+    // Compact internal throat bulkhead strictly inside the wide skull (z=12..13, zero exterior bleed)
+    for (let z = 12; z <= 13; z++) {
       for (let x = -2; x <= 2; x++) {
-        for (let y = hinge[1] - 1; y <= hinge[1] + 1; y++) {
-          if (Math.abs(x) <= 1 && z === hinge[2]) {
-            draw.point(x, y, z, PAL.throat);
-          } else if (z < hinge[2]) {
-            draw.point(x, y, z, PAL.jetBlack);
-          }
+        for (let y = 23; y <= 27; y++) {
+          draw.point(x, y, z, z === 13 ? mouth.meta.throat : PAL.jetBlack);
         }
+      }
+    }
+    // Vaulted internal palate roof strictly inside skull cavity (z=15..17, x=-2..2)
+    for (let z = 15; z <= 17; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 25 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 22; y < roofY; y++) eyeClear(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+      }
+    }
+    // Clear central lower beak slot at z=18..20 under upper beak so open-mouth ray (0, 25) is clear
+    for (let z = 18; z <= 20; z++) {
+      eyeClear(0, 25, z);
+      if (z >= 19) {
+        for (let x = -1; x <= 1; x++) {
+          eyeClear(x, 25, z);
+          eyeClear(x, 24, z);
+        }
+      }
+    }
+    // Keep solid dark upper beak arch intact above y=26
+    for (let z = 19; z <= 23; z++) {
+      draw.point(0, 26, z, z >= 22 ? PAL.beakTip : PAL.beakDark);
+      if (z <= 20) {
+        draw.point(-1, 26, z, PAL.beakDark);
+        draw.point(1, 26, z, PAL.beakDark);
       }
     }
 
@@ -393,13 +425,33 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. JAW (compact tapered conical lower seed beak, zero exposed pink gums)
-  part('jaw', 'head', hinge, [-3, 22, hinge[2]], [3, 27, 25], (draw) => {
-    draw.rod([[-0.7, hinge[1], hinge[2], 0.6], [0.7, hinge[1], hinge[2], 0.6]], PAL.beakBase);
-    for (let z = hinge[2] + 1; z <= 23; z++) {
+  // 4. JAW (compact tapered conical lower seed beak + recessed internal tongue trough, zero exposed pink)
+  part('jaw', 'head', hinge, [-3, 21, hinge[2]], [3, 27, 25], (draw) => {
+    draw.rod([[-1.2, hinge[1], hinge[2], 0.9], [1.2, hinge[1], hinge[2], 0.9]], PAL.jetBlack);
+    // Internal tongue trough strictly inside skull (z=15..17, x=-2..2), enclosed underneath by black throat bib
+    for (let z = 15; z <= 17; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 25 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 27; y++) eyeClear(x, y, z);
+        draw.point(x, floorY, z, PAL.tongue);
+        for (let y = 21; y < floorY; y++) draw.point(x, y, z, PAL.jetBlack);
+      }
+    }
+    // Solid black throat bib front seal at z=18 (zero pink exterior bleed)
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 22, 18, PAL.jetBlack);
+      draw.point(x, 23, 18, PAL.jetBlack);
+      draw.point(x, 24, 18, PAL.jetBlack);
+    }
+    // Clean solid conical lower seed beak (z=19..23, zero pink voxels)
+    for (let z = 19; z <= 23; z++) {
       const col = z >= 22 ? PAL.beakTip : z >= 20 ? PAL.beakDark : PAL.beakBase;
+      draw.point(0, 25, z, col);
       draw.point(0, 24, z, col);
       if (z <= 20) {
+        draw.point(-1, 25, z, PAL.beakBase);
+        draw.point(1, 25, z, PAL.beakBase);
         draw.point(-1, 24, z, PAL.beakBase);
         draw.point(1, 24, z, PAL.beakBase);
       }
@@ -709,8 +761,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.007,
     pupilShape: 'Round',
-    irisHex: 0x1a1412,
-    eyelidHex: 0x5c3624,
+    irisHex: '#1a1412',
+    eyelidHex: '#5c3624',
     nocturnal: false,
   }),
   Object.freeze({
@@ -724,8 +776,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.007,
     pupilShape: 'Round',
-    irisHex: 0x1a1412,
-    eyelidHex: 0x5c3624,
+    irisHex: '#1a1412',
+    eyelidHex: '#5c3624',
     nocturnal: false,
   }),
 ]);

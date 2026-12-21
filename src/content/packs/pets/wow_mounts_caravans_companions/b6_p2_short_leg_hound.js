@@ -394,7 +394,26 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   // 3. HEAD (continuous loft with oralSculpt upper cavity, tracking nose, Option B living eyes, pet_head crown)
   sculptBoneWithMat(kernel, 'head', 'neck_0', [0, 29, 22], [-10, 22, 15], [10, 38, 40], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.tanShade);
-    draw.loft(head, 19, 39, mouth.upper);
+    const isOralHnd = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+    draw.loft(head, 19, 39, (x, y, z, ny, nx, depth) => {
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if (isOralHnd(c) && (Math.abs(nx) >= 0.55 || z >= 36)) {
+        if (z >= 36 && ny > 0.1 && Math.abs(nx) < 0.65) return PAL.nose;
+        if (z >= 29 && ny < 0.15) return PAL.white;
+        return furShade(x, y, z, ny, nx);
+      }
+      return c;
+    });
+    // Sculpted recessed interior palate dome at z=29..34, x=-1..1 (sealed behind outer muzzle & lips)
+    for (let z = 29; z <= 34; z++) {
+      const lipZ = Math.round(26.2 + 0.04 * (z - 25));
+      for (let x = -1; x <= 1; x++) {
+        draw.clear(x, lipZ, z);
+        draw.clear(x, lipZ + 1, z);
+        draw.point(x, lipZ + 2, z, PAL.palate);
+      }
+    }
     mouth.dentition(draw, true);
 
     // Wet sculpted nose leather at snout tip
@@ -418,9 +437,47 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     }
   });
 
-  // 4. JAW (independent articulated lower jaw carved by oralSculpt)
+  // 4. JAW (independent articulated lower jaw with recessed tongue trough + sealed white chin)
   part('jaw', 'head', [0, 26, 25], [-7, 21, 23], [7, 29, 39], (draw) => {
-    draw.loft(head, 24, 38, mouth.lower);
+    const isOralHndJaw = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+    draw.loft(head, 24, 38, (x, y, z, ny, nx, depth) => {
+      const lipZ = Math.round(26.2 + 0.04 * (z - 25));
+      if (y < lipZ && (Math.abs(nx) >= 0.55 || z >= 36)) return PAL.white;
+      if (z >= 29 && z <= 35 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return PAL.tongue;
+          return PAL.white;
+        }
+        return PAL.white;
+      }
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      if (isOralHndJaw(c) && (Math.abs(nx) >= 0.55 || z >= 36)) return PAL.white;
+      return c;
+    });
+    for (let z = 29; z <= 35; z++) {
+      const lipZ = Math.round(26.2 + 0.04 * (z - 25));
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, lipZ - 3, z, PAL.tongue);
+        draw.point(x, lipZ - 4, z, PAL.white);
+      }
+      for (const s of [-2, 2]) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y++) {
+          draw.point(s, y, z, PAL.white);
+        }
+      }
+    }
+    // Solid front white chin wall at z=36..38 hiding internal tongue trough when jaw is closed
+    for (let z = 36; z <= 38; z++) {
+      const lipZ = Math.round(26.2 + 0.04 * (z - 25));
+      const hw = z === 36 ? 2 : 1;
+      for (let x = -hw; x <= hw; x++) {
+        for (let y = lipZ - 4; y <= lipZ - 1; y++) {
+          draw.point(x, y, z, PAL.white);
+        }
+      }
+    }
     mouth.dentition(draw, false);
   });
 

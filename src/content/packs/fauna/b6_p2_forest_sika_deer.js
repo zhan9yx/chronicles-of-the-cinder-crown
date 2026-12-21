@@ -80,7 +80,16 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0];
+    const ly = Math.round(y) - eyeLo[1];
+    const lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      eyeG.clear(lx, ly, lz);
+    }
+  };
+  return { part, eyeSet, eyeClear, eyeBox };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -103,8 +112,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.015,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x4b2e1a,
-    eyelidHex: 0xa87648,
+    irisHex: '#4b2e1a',
+    eyelidHex: '#a87648',
     nocturnal: false,
   }),
   Object.freeze({
@@ -118,8 +127,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.015,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x4b2e1a,
-    eyelidHex: 0xa87648,
+    irisHex: '#4b2e1a',
+    eyelidHex: '#a87648',
     nocturnal: false,
   }),
 ]);
@@ -615,10 +624,10 @@ export function buildVisual(ctx = {}) {
       neck_0: { rx: [-0.40, 0.76], bend: 0.80 },
       neck_1: { rx: [-0.40, 0.72], bend: 0.76 },
       head: { rx: [-0.40, 0.62], bend: 0.66 },
-      jaw: { rx: [0, 0.14] },
+      jaw: { rx: [0, 0.42] },
     },
   });
-  const { part, eyeBox } = createEyeSculptor(model);
+  const { part, eyeClear, eyeBox } = createEyeSculptor(model);
 
   // 1. Pelvis / Hindquarters with white heart-shaped rump mirror
   part('pelvis', 'root', [0, 47, -13], [-13, 36, -31], [13, 61, 4], (draw) => {
@@ -687,6 +696,8 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(headProfile, 37, -1, 0.44, 2);
   part('head', 'neck_1', [0, 79, 37], [-17, 68, 28], [17, 120, 64], (draw) => {
     draw.loft(headProfile, 34, 62, shadeUpperMouth);
+    draw.point(0, 81, 52, PALETTE.coatBase);
+    for (let z = 50; z <= 62; z++) eyeClear(0, 74, z);
     headPlug.draw(draw.loft, PALETTE.coatBase);
     draw.rod([[-6.2, 76.2, 37.5, 3.9], [6.2, 76.2, 37.5, 3.9]], PALETTE.coatBase);
 

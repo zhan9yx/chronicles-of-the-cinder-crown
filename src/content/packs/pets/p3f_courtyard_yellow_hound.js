@@ -52,8 +52,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0112,
     pupilShape: 'Round',
-    irisHex: 0x8a5628,
-    eyelidHex: 0x9b6d34,
+    irisHex: '#8a5628',
+    eyelidHex: '#9b6d34',
     nocturnal: true,
   }),
   Object.freeze({
@@ -67,8 +67,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0112,
     pupilShape: 'Round',
-    irisHex: 0x8a5628,
-    eyelidHex: 0x9b6d34,
+    irisHex: '#8a5628',
+    eyelidHex: '#9b6d34',
     nocturnal: true,
   }),
 ]);
@@ -180,7 +180,6 @@ const HOUND_JOINT_LIMITS = Object.freeze({
   jaw: jointLimits('jaw', false, { rx: [0, 0.68], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.34, 0.38], ry: [-0.48, 0.48], rz: [-0.24, 0.24], bend: 0.44 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.36, 0.40], ry: [-0.52, 0.52], rz: [-0.26, 0.26], bend: 0.48 }),
-  tail_2: jointLimits('tail_2', false, { rx: [-0.38, 0.42], ry: [-0.54, 0.54], rz: [-0.28, 0.28], bend: 0.50 }),
 });
 
 const PALETTE = Object.freeze({
@@ -473,15 +472,9 @@ export function buildVisual(ctx = {}) {
   });
 
   const tail1Plug = loftSocketPlug(tailProfile, -34, 1, 0.36, 2);
-  part('tail_1', 'tail_0', [0, 41, -34], [-5, 37, -43], [5, 51, -30], (draw) => {
-    draw.loft(tailProfile, -41, -33, shadeTail);
+  part('tail_1', 'tail_0', [0, 41, -34], [-5, 37, -47], [5, 55, -30], (draw) => {
+    draw.loft(tailProfile, -45, -33, shadeTail);
     tail1Plug.draw(draw.loft, PALETTE.ochreDeep);
-  });
-
-  const tail2Plug = loftSocketPlug(tailProfile, -41, 1, 0.36, 2);
-  part('tail_2', 'tail_1', [0, 47, -41], [-5, 44, -47], [5, 55, -37], (draw) => {
-    draw.loft(tailProfile, -45, -40, shadeTail);
-    tail2Plug.draw(draw.loft, PALETTE.creamBelly);
   });
 
   // 4. Lower Neck (`neck_0`) + Crimson-Leather Collar & Gleaming Brass Ring
@@ -530,6 +523,13 @@ export function buildVisual(ctx = {}) {
       draw.point(s * 6, 53, 37, PALETTE.eyeBrown, 'eye_cornea');
       draw.point(s * 5, 52, 38, PALETTE.eyeDark, 'eye_cornea');
     }
+    // Interior sealed throat back-wall strictly inside skull contour (z <= back)
+    for (let tx = -2; tx <= 2; tx++) {
+      for (let ty = 45; ty <= 49; ty++) {
+        draw.point(tx, ty, 35, mouth.meta.throat);
+        draw.point(tx, ty, 36, mouth.meta.throat);
+      }
+    }
     // Glossy black canine nose pad
     for (let dx = -1; dx <= 1; dx++) {
       draw.point(dx, 48, 49, PALETTE.noseBlack);
@@ -538,8 +538,32 @@ export function buildVisual(ctx = {}) {
   });
 
   // 7. Articulated Lower Jaw (`jaw`, OralSculpt)
-  part('jaw', 'head', [0, 47, 36], [-7, 43, 34], [7, 50, 49], (draw) => {
+  sculptMatBone(model, 'jaw', 'head', [0, 47, 36], [-7, 43, 34], [7, 50, 49], (draw) => {
     draw.loft(headProfile, 36, 48, shadeLowerJaw);
+    // Concave interior tongue trough strictly inside solid cream/ochre chin & lip walls
+    for (let tz = 39; tz <= 43; tz++) {
+      for (let tx = -1; tx <= 1; tx++) {
+        draw.clear(tx, 46, tz);
+        draw.clear(tx, 47, tz);
+        draw.clear(tx, 48, tz);
+      }
+      // Solid outer chin floor underneath (y = 44) & outer lip walls (|x| = 3)
+      for (let tx = -2; tx <= 2; tx++) {
+        draw.point(tx, 44, tz, PALETTE.creamSoft);
+      }
+      draw.point(-3, 45, tz, PALETTE.creamSoft);
+      draw.point(3, 45, tz, PALETTE.creamSoft);
+      draw.point(-3, 46, tz, PALETTE.creamSoft);
+      draw.point(3, 46, tz, PALETTE.creamSoft);
+      draw.point(-3, 47, tz, PALETTE.ochreMain);
+      draw.point(3, 47, tz, PALETTE.ochreMain);
+      // Interior tongue trough (y = 45 center -> y = 46 mid -> y = 48 rim)
+      draw.point(0, 45, tz, PALETTE.tongue);
+      draw.point(-1, 46, tz, PALETTE.tongue);
+      draw.point(1, 46, tz, PALETTE.tongue);
+      draw.point(-2, 48, tz, PALETTE.tongue);
+      draw.point(2, 48, tz, PALETTE.tongue);
+    }
   });
 
   // 8 & 9. Alert Semi-Folded Watch-Hound Ears (`ear_L`, `ear_R`)

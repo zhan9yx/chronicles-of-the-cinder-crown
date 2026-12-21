@@ -101,8 +101,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.02,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x382418,
-    eyelidHex: 0x2c2b2e,
+    irisHex: '#382418',
+    eyelidHex: '#2c2b2e',
     nocturnal: false,
   }),
   Object.freeze({
@@ -116,8 +116,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.02,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x382418,
-    eyelidHex: 0x2c2b2e,
+    irisHex: '#382418',
+    eyelidHex: '#2c2b2e',
     nocturnal: false,
   }),
 ]);
@@ -597,14 +597,21 @@ export function buildVisual(ctx = {}) {
 
   // 7. Broad Water-Buffalo Head with Ruminant Muzzle, Forehead Boss, and Dark Eyes
   const headPlug = loftSocketPlug(headProfile, 50, -1, 0.42, 2);
-  part('head', 'neck_1', [0, 48, 50], [-14, 34, 41], [14, 62, 78], (draw) => {
-    draw.loft(headProfile, 47, 76, mouth.upper);
+  part('head', 'neck_1', [0, 48, 50], [-36, 34, 29], [36, 68, 78], (draw) => {
+    const isOral = (c) => c === mouth.meta.gum || c === mouth.meta.palate || c === mouth.meta.tongue || c === mouth.meta.throat;
+    draw.loft(headProfile, 47, 76, (x, y, z, v, u, d) => {
+      const c = mouth.upper(x, y, z, v, u, d);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.52 || z >= 73)) return (shadeOxHead)(x, y, z, v, u);
+      return c;
+    });
     headPlug.draw(draw.loft, PALETTE.hideDeep);
     mouth.dentition({ point: draw.point }, true);
     // Broad horned frontal boss ridge across the crown
     draw.rod([[-8.5, 54.5, 51.0, 3.2], [8.5, 54.5, 51.0, 3.2]], PALETTE.hideDeep);
-    // Wide nostrils on the wet dark nose pad
+    // Wide nostrils on the wet dark nose pad + rigid sweeping crescent horns
     for (const s of [-1, 1]) {
+      sculptCrescentHorn(draw, s);
       draw.point(s * 3, 44, 75, PALETTE.hideCrease);
       draw.point(s * 3, 45, 75, PALETTE.hideCrease);
       // Calm dark bovine eyes (`eye_cornea`) with heavy brow lids (`eyelid_skin`)
@@ -621,18 +628,15 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', hinge, [-10, 34, 52], [10, 49, 76], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     draw.rod([[-3.529, 44, 56, 4], [3.529, 44, 56, 4]], mouth.meta.gum);
-    draw.loft(headProfile, 55, 75, mouth.lower);
+    const isOral = (c) => c === mouth.meta.gum || c === mouth.meta.palate || c === mouth.meta.tongue || c === mouth.meta.throat;
+    draw.loft(headProfile, 55, 75, (x, y, z, v, u, d) => {
+      const c = mouth.lower(x, y, z, v, u, d);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.52 || z >= 73)) return (shadeOxHead)(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition({ point: draw.point }, false);
   });
-
-  // 9 & 10. Wide Sweeping Ringed Crescent Horns (`horn_L`, `horn_R`)
-  for (const [name, s] of [['horn_L', -1], ['horn_R', 1]]) {
-    const xLo = s < 0 ? -36 : 5;
-    const xHi = s < 0 ? -5 : 36;
-    part(name, 'head', [s * 9, 55, 51], [xLo, 50, 29], [xHi, 68, 55], (draw) => {
-      sculptCrescentHorn(draw, s);
-    });
-  }
 
   // 11 & 12. Wide Flaring Bovine Ears (`ear_L`, `ear_R`) below the Horn Bases
   for (const [name, s] of [['ear_L', -1], ['ear_R', 1]]) {

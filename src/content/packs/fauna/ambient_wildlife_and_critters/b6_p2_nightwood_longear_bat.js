@@ -53,8 +53,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.008,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x1a1518,
-    eyelidHex: 0x3b3330,
+    irisHex: '#1a1518',
+    eyelidHex: '#3b3330',
     nocturnal: true,
   }),
   Object.freeze({
@@ -68,8 +68,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.008,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x1a1518,
-    eyelidHex: 0x3b3330,
+    irisHex: '#1a1518',
+    eyelidHex: '#3b3330',
     nocturnal: true,
   }),
 ]);
@@ -273,7 +273,7 @@ function buildBatRig(id = ASSET_ID, ctx = {}) {
   const plugTailTorso = loftSocketPlug(tail, -12, 1, 0.32, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 13, tip: 19 },
     limits: BAT_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -325,17 +325,26 @@ function buildBatRig(id = ASSET_ID, ctx = {}) {
       return mouth.upper(x, y, z, ny, nx, depth);
     });
 
-    // Solid throat seal enclosing the jaw hinge
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -3; x <= 3; x++) {
+    // Solid internal throat bulkhead enclosing the jaw hinge (zero exterior bleed)
+    for (let z = hinge[2] - 2; z <= 13; z++) {
+      for (let x = -2; x <= 2; x++) {
         for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          if (Math.abs(x) <= 1 && z >= hinge[2]) {
-            draw.point(x, y, z, PAL.throat);
-          } else if (z <= hinge[2]) {
-            draw.point(x, y, z, PAL.furDeep);
-          }
+          draw.point(x, y, z, z === 13 ? mouth.meta.throat : PAL.furDeep);
         }
       }
+    }
+    // Vaulted internal palate roof strictly inside skull cavity (z=15..16, x=-2..2)
+    for (let z = 15; z <= 16; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 22 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 18; y < roofY; y++) clearMat(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+      }
+    }
+    // Ensure central oral aperture ray (0, 22) is unobstructed at z=17..19 when jaw opens
+    for (let z = 17; z <= 19; z++) {
+      clearMat(0, 22, z);
     }
     mouth.dentition(draw, true);
 
@@ -372,15 +381,37 @@ function buildBatRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. JAW (articulated lower fanged screeching mandible & pink tongue)
-  part('jaw', 'head', hinge, [-5, 18, hinge[2] - 2], [5, 24, 20], (draw) => {
-    draw.rod([[-1.5, hinge[1], hinge[2], 1.4], [1.5, hinge[1], hinge[2], 1.4]], PAL.gum);
+  // 4. JAW (articulated lower fanged screeching mandible & recessed tongue trough)
+  partEye('jaw', 'head', hinge, [-5, 18, hinge[2] - 2], [5, 24, 20], (draw, _setMat, clearMat) => {
+    draw.rod([[-1.5, hinge[1], hinge[2], 1.4], [1.5, hinge[1], hinge[2], 1.4]], PAL.furDeep);
     draw.loft(head, hinge[2] + 1, 18, (x, y, z, ny, nx, depth) => {
-      if (z <= mouth.meta.back && (ny < -0.42 || Math.abs(nx) > 0.85)) return null;
-      return mouth.lower(x, y, z, ny, nx, depth);
+      if (z <= 14 && (ny < -0.42 || Math.abs(nx) > 0.85)) return null;
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      return Math.abs(x) >= 3 || z >= 18 ? PAL.furDeep : c;
     });
-    for (let z = mouth.meta.back + 1; z <= 17; z++) {
-      draw.point(0, 21, z, PAL.tongue);
+    // Contoured internal tongue trough strictly inside fur chin shell (z=15..16)
+    for (let z = 15; z <= 16; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 22 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 24; y++) clearMat(x, y, z);
+        draw.point(x, floorY, z, PAL.tongue);
+        for (let y = 18; y < floorY; y++) draw.point(x, y, z, PAL.furDeep);
+      }
+      // Solid outer fur chin sides enclosing tongue
+      for (let y = 19; y <= 22; y++) {
+        draw.point(-3, y, z, PAL.furDeep);
+        draw.point(3, y, z, PAL.furDeep);
+      }
+    }
+    // Solid front fur chin cap at z=17..18 (zero pink exterior bleed)
+    for (let z = 17; z <= 18; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 19, z, PAL.furDeep);
+        draw.point(x, 20, z, PAL.furDeep);
+        draw.point(x, 21, z, PAL.furMain);
+      }
     }
     mouth.dentition(draw, false);
     // Tiny lower canine tips

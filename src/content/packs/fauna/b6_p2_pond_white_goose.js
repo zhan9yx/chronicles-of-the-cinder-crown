@@ -68,6 +68,11 @@ const PAL = Object.freeze({
   footBright: 0xf57c33,
   footWeb: 0xc94814,
   billInner: 0xa83b0e,
+  // Oral cavity anatomy (strictly internal behind orange bill base)
+  throat: 0x351d29,
+  palate: 0xe39484,
+  gum: 0xd47e72,
+  tongue: 0xeb9e90,
 });
 
 function shadeGooseWhite(x, y, z, v = 0) {
@@ -356,10 +361,11 @@ function wrapGooseHandle(handle) {
 }
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 52, 28];
+  const jawHinge = [0, 52, 23];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: { back: 23, tip: 30, palate: PAL.palate, tongue: PAL.tongue, throat: PAL.throat, gum: PAL.gum },
     limits: GOOSE_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? GOOSE_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? GOOSE_MOTION_PROFILE,
@@ -379,7 +385,15 @@ export function buildVisual(ctx = {}) {
           g.set(ix, iy, iz, c, mat);
         }
       };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
     });
 
   // 1. AXIAL WATERFOWL BODY + GRACEFUL MULTI-SEGMENT S-NECK:
@@ -463,7 +477,7 @@ export function buildVisual(ctx = {}) {
     [0, 53, 21],
     [evenLo(-10), evenLo(44), evenLo(Math.min(15, headPlug.from))],
     [10, 64, 41],
-    ({ point, loft }, setMat) => {
+    ({ point, loft }, setMat, clearMat) => {
       headPlug.draw(loft, PAL.whiteWarm);
       // Rounded pure snow-white cranium & nape (zero purple cap)
       fillEllipsoid(point, 0, 53.8, 22.8, 6.0, 6.2, 5.2, (x, y, z) =>
@@ -479,6 +493,28 @@ export function buildVisual(ctx = {}) {
       fillEllipsoid(point, 0, 57.6, 28.0, 2.3, 2.1, 2.2, (x, y) =>
         y >= 59 ? PAL.knobHighlight : PAL.knobOrange
       );
+
+      // Internal throat bulkhead strictly inside white cranium (z=22..23, zero exterior bleed)
+      for (let z = 22; z <= 23; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 50; y <= 54; y++) {
+            point(x, y, z, z === 23 ? PAL.throat : PAL.whiteWarm);
+          }
+        }
+      }
+      // Vaulted internal palate roof strictly inside white cranium behind bill base (z=25..27, x=-2..2)
+      for (let z = 25; z <= 27; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const roofY = 52 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = 48; y < roofY; y++) clearMat(x, y, z);
+          point(x, roofY, z, PAL.palate);
+        }
+      }
+      // Clear central lower slot at z=28..30 under upper bill so open-mouth ray (0, 52) is clear
+      for (let z = 28; z <= 30; z++) {
+        clearMat(0, 52, z);
+      }
 
       // Alert sky-blue eyes with dark pupil & crisp glint (semantic eyelid + cornea)
       for (const s of [-1, 1]) {
@@ -500,15 +536,30 @@ export function buildVisual(ctx = {}) {
     }
   );
 
-  // 3. JAW: Clean hinged lower orange-red bill (keratin only, zero pink or teeth)
-  part(
+  // 3. JAW: Clean hinged lower orange-red bill + recessed internal tongue trough (zero exterior pink bleed)
+  partEye(
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-6), evenLo(48), evenLo(26)],
+    [evenLo(-6), evenLo(48), evenLo(22)],
     [6, 54, 40],
-    ({ loft, rod }) => {
-      rod([[-1.5, 51.0, 28.5, 1.2], [1.5, 51.0, 28.5, 1.2]], PAL.billInner);
+    ({ point, loft, rod }, _setMat, clearMat) => {
+      rod([[-1.2, 52, 23, 0.9], [1.2, 52, 23, 0.9]], PAL.whiteWarm);
+      // Internal tongue trough strictly inside white skull behind bill base (z=25..27, x=-2..2)
+      for (let z = 25; z <= 27; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const floorY = 52 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+          for (let y = floorY + 1; y <= 54; y++) clearMat(x, y, z);
+          point(x, floorY, z, PAL.tongue);
+          for (let y = 48; y < floorY; y++) point(x, y, z, PAL.whiteWarm);
+        }
+      }
+      // Seal front throat/chin under bill base at z=28 so zero pink tongue is visible from +Z
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 48; y <= 50; y++) point(x, y, 28, PAL.whiteWarm);
+      }
+      // Solid orange lower bill (z=28..38, zero pink voxels)
       loft(GOOSE_SECTIONS, 28, 38, (x, y, z) => {
         if (y >= 52) return null;
         return z >= 36 ? PAL.billShadow : PAL.billOrange;
@@ -724,8 +775,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.012,
     pupilShape: 'Round',
-    irisHex: 0x264060,
-    eyelidHex: 0xd88e32,
+    irisHex: '#264060',
+    eyelidHex: '#e3dfd3',
     nocturnal: false,
   }),
   Object.freeze({
@@ -739,8 +790,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.012,
     pupilShape: 'Round',
-    irisHex: 0x264060,
-    eyelidHex: 0xd88e32,
+    irisHex: '#264060',
+    eyelidHex: '#e3dfd3',
     nocturnal: false,
   }),
 ]);

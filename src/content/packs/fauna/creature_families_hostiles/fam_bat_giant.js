@@ -742,27 +742,27 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
     ['pelvis', 'root', -16, -1, -8],
     ['torso', 'pelvis', 0, 20, 0],
     ['neck_0', 'torso', 21, 30, 21],
-    ['tail_0', 'pelvis', tailMidZ, -17, -17],
-    ['tail_1', 'tail_0', tailEndZ, tailMidZ - 1, tailMidZ],
+    ['tail_0', 'pelvis', tailEndZ, -17, -17],
   ];
 
   for (const [name, parent, from, to, pivotZ] of axialChain) {
     const isTail = name.startsWith('tail');
     const bend = isTail ? 0.5 : name === 'torso' ? 0.28 : 0.44;
     const plug = parent === 'root' ? null : loftSocketPlug(sections, pivotZ, isTail ? 1 : -1, bend, 3);
-    const zLo = Math.min(from, plug?.from ?? from) - 2;
-    const zHi = Math.max(to, plug?.to ?? to) + 2;
+    let zLo = Math.min(from, plug?.from ?? from) - 2;
+    if (isTail && ((pivotZ - zLo) & 1)) zLo -= 1;
+    const zHi = Math.max(to, plug?.to ?? to) + (isTail ? 5 : 2);
     const [pivY] = sections(pivotZ);
 
     part(name, parent, [0, Math.round(pivY), pivotZ], [-18, 10, zLo], [18, 58, zHi], ({ loft, rod, point }) => {
       plug?.draw(loft, (x, y, z) => pal.bellyFur(x, y, z));
       if (isTail) {
         const [cy, w, h] = sections(pivotZ);
-        const rad = Math.max(2.2, Math.min(w, h) - 0.2);
+        const rad = Math.max(2.8, Math.min(w, h));
         rod(
           [
-            [0, cy, pivotZ, rad],
-            [0, cy, pivotZ + 2, rad],
+            [0, cy, pivotZ - 2, rad],
+            [0, cy, pivotZ + 4, rad],
           ],
           pal.dorsalFur
         );
@@ -786,7 +786,7 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
       if (isTail) {
         for (let z = from; z <= to; z++) {
           const [cy, rx] = sections(z);
-          const flankW = Math.max(2, Math.round(rx + (name === 'tail_0' ? 4 : 2)));
+          const flankW = Math.max(2, Math.round(rx + (z >= tailMidZ ? 4 : 2)));
           for (const s of [-1, 1]) {
             for (let dx = Math.floor(rx); dx <= flankW; dx++) {
               const px = s * dx;
@@ -811,7 +811,13 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
       ],
       pal.dorsalFur
     );
-    loft(sections, 30, tipZ, mouth.upper);
+    const isOral = (c) => c === mouth.meta.gum || c === mouth.meta.palate || c === mouth.meta.tongue || c === mouth.meta.throat;
+    loft(sections, 30, tipZ, (x, y, z, v, u, d) => {
+      const c = mouth.upper(x, y, z, v, u, d);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.52 || z >= tipZ - 2)) return shadeBody(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition({ point }, true);
 
     // Prominent curved upper vampire/chiropteran canines
@@ -881,7 +887,13 @@ export function buildGiantBatRig(id = ASSET_ID, ctx = {}) {
 
   // Articulated lower jaw: condyle + vaulted floor/tongue trough + lower canines
   part('jaw', 'head', hinge, [-12, 34 + yOff, 29], [12, 52 + yOff, tipZ + 2], ({ loft, rod, point }) => {
-    loft(sections, 35, tipZ, mouth.lower);
+    const isOral = (c) => c === mouth.meta.gum || c === mouth.meta.palate || c === mouth.meta.tongue || c === mouth.meta.throat;
+    loft(sections, 35, tipZ, (x, y, z, v, u, d) => {
+      const c = mouth.lower(x, y, z, v, u, d);
+      if (c == null) return null;
+      if (isOral(c) && (Math.abs(u) >= 0.52 || z >= tipZ - 2)) return shadeBody(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition({ point }, false);
 
     // Lower canines interlocking just behind upper fangs

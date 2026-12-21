@@ -89,8 +89,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.022,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x6effa8,
-    eyelidHex: 0x2f3b36,
+    irisHex: '#6effa8',
+    eyelidHex: '#2f3b36',
     nocturnal: true,
   }),
   Object.freeze({
@@ -104,8 +104,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.022,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x6effa8,
-    eyelidHex: 0x2f3b36,
+    irisHex: '#6effa8',
+    eyelidHex: '#2f3b36',
     nocturnal: true,
   }),
 ]);
@@ -509,7 +509,23 @@ function sculptorWithHeadMat(r) {
 
   // 4. Head: Broad Flattened Newt Skull, Bulging Venom Eyes & Upper Fang Row
   add('head', 'neck', [0, 17, 30], [-12, 11, 28], [12, 27, 51], ({ point, loft, clear}) => {
-    loft(BODY_PROFILE, 30, 49, mouth.upper);
+    const isOralNewt = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
+    loft(BODY_PROFILE, 30, 49, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      if (z >= 42 && z <= 45 && Math.abs(x) <= 2 && Math.abs(u) < 0.60) {
+        if (Math.abs(x) <= 1) {
+          if (y < lipZ + 3) return null;
+          if (y === lipZ + 3) return ORAL_PALATE;
+        } else {
+          if (y < lipZ) return null;
+          if (y === lipZ) return shadeMiasmaNewt(x, y, z, v, u);
+        }
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralNewt(c) && (Math.abs(u) >= 0.50 || z >= 47)) return shadeMiasmaNewt(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, SKIN_DARK);
 
@@ -560,7 +576,33 @@ function sculptorWithHeadMat(r) {
   add('jaw', 'head', [0, 15, 35], [-9, 10, 34], [9, 17, 49], ({ point, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     rod([[-3.099, 15.6, 35, 2.5], [3.099, 15.6, 35, 2.5]], mouth.meta.gum);
-    loft(BODY_PROFILE, 35, 48, mouth.lower);
+    const isOralNewtJaw = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
+    loft(BODY_PROFILE, 35, 48, (x, y, z, v, u, depth) => {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 47)) return shadeMiasmaNewt(x, y, z, v, u);
+      if (z >= 42 && z <= 45 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return ORAL_TONGUE;
+          return SKIN_DARK(x, y, z);
+        }
+        return SKIN_DARK(x, y, z);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralNewtJaw(c) && (Math.abs(u) >= 0.50 || z >= 47)) return shadeMiasmaNewt(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 42; z <= 45; z++) {
+      const lipZ = Math.round(MOUTH_LIP(z));
+      for (let x = -1; x <= 1; x++) {
+        point(x, lipZ - 3, z, ORAL_TONGUE);
+        point(x, lipZ - 4, z, SKIN_DARK(x, lipZ - 4, z));
+      }
+      for (const s of [-2, 2]) {
+        point(s, lipZ - 1, z, SKIN_DARK(s, lipZ - 1, z));
+      }
+    }
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
       for (const tz of [42, 46]) {

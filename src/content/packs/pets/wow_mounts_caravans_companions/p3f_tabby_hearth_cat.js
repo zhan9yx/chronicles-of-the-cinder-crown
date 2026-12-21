@@ -66,8 +66,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.045, -0.009, 0.081], max: [-0.027, 0.018, 0.09] }, center: [-0.036, 0.0045, 0.0855], facing: [0, 0, 1], voxelSize: 0.009, pupilShape: 'VerticalSlit', irisHex: '#76b82a', eyelidHex: '#d4a373', nocturnal: true },
-  { side: 'R', bone: 'head', bounds: { min: [0.036, -0.009, 0.081], max: [0.054, 0.018, 0.09] }, center: [0.045, 0.0045, 0.0855], facing: [0, 0, 1], voxelSize: 0.009, pupilShape: 'VerticalSlit', irisHex: '#76b82a', eyelidHex: '#d4a373', nocturnal: true },
+  { side: 'L', bone: 'head', bounds: { min: [-0.045, -0.009, 0.072], max: [-0.018, 0.018, 0.081] }, center: [-0.0315, 0.0045, 0.0765], facing: [0, 0, 1], voxelSize: 0.009, pupilShape: 'VerticalSlit', irisHex: '#76b82a', eyelidHex: '#d4a373', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.027, -0.009, 0.072], max: [0.054, 0.018, 0.081] }, center: [0.0405, 0.0045, 0.0765], facing: [0, 0, 1], voxelSize: 0.009, pupilShape: 'VerticalSlit', irisHex: '#76b82a', eyelidHex: '#d4a373', nocturnal: true },
 ]);
 
 export const INTELLIGENCE_TIER = 'Medium';
@@ -225,6 +225,10 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => {
+        if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+        else g.set(x - a, y - b, z - c, 0);
+      };
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -245,7 +249,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, rod, loft, clear });
     });
   };
 }
@@ -269,14 +273,15 @@ export function buildVisual(ctx = {}) {
   const normalizedCtx = { ...ctx, lodLevel };
 
   const mouth = oralSculpt(CAT_PROFILE, {
-    hinge: [0, 31, 25],
+    hinge: [0, 31, 24],
     lip: () => 31.8,
-    tip: 33,
+    tip: 34,
     baleen: false,
     skin: (x, y, z) => (z >= 29 ? PAL.cream : shadeTabbyCoat(x, y, z, 0)),
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
+    throat: PAL.throat,
   });
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', normalizedCtx, {
@@ -330,18 +335,19 @@ export function buildVisual(ctx = {}) {
     fillBox(point, -2, Math.round(cy + ry), 15, 2, Math.round(cy + ry + 2), 16, PAL.collarRed);
     fillBox(point, -2, Math.round(cy - ry - 3), 17, 2, Math.round(cy - ry), 20, (x, y, z) => {
       if (Math.abs(x) === 2 && (y === Math.round(cy - ry - 3) || z === 17)) return null;
-      return [y >= Math.round(cy - ry - 1) ? PAL.brassBright : PAL.brassMid, 'metallic_forged'];
+      return y >= Math.round(cy - ry - 1) ? PAL.brassBright : PAL.brassMid;
     });
   });
 
   // 4. HEAD: Rounded feline skull, tabby M forehead mark, pink nose, amber-green eyes & whiskers
-  partMat('head', 'neck_0', [0, 35, 21], [-11, 28, 16], [11, 43, 37], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 35, 21], [-11, 28, 16], [11, 43, 37], ({ point, loft, clear }) => {
     plugHead.draw(loft, (x, y, z) => shadeTabbyCoat(x, y, z, 0));
+    const isOral = (c) => c === mouth.meta.throat || c === PAL.throat || c === PAL.palate || c === PAL.gum;
     loft(CAT_PROFILE, 21, 34, (x, y, z, v, u, depth) => {
-      if (z >= 25) {
+      if (z >= 24) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (isOral(oral) && Math.abs(u) < 0.55 && z <= 31) return oral;
       }
       // Cute pink feline nose triangle at snout tip
       if (z >= 33 && Math.abs(x) <= 1 && v >= -0.05 && v <= 0.35) return PAL.pink;
@@ -354,16 +360,40 @@ export function buildVisual(ctx = {}) {
       return shadeTabbyCoat(x, y, z, v);
     });
 
+    // Internal throat bulkhead strictly inside feline skull (z=24..27, y=29..33, x=-2..2)
+    for (let z = 24; z <= 27; z++) {
+      for (let y = 29; y <= 33; y++) {
+        for (let x = -2; x <= 2; x++) {
+          point(x, y, z, mouth.meta.throat);
+        }
+      }
+    }
+    // Recessed interior palate dome at z=29..31, x=-1..1 concealed behind cream muzzle
+    for (let z = 29; z <= 31; z++) {
+      for (let x = -1; x <= 1; x++) {
+        clear(x, 31, z);
+        clear(x, 32, z);
+        clear(x, 33, z);
+        point(x, 34, z, PAL.palate);
+      }
+    }
+
     mouth.dentition({ point }, true);
 
-    // Option B micro-recessed amber-green feline eyes (eye_cornea) + sliding upper eyelid shutter (eyelid_skin)
+    // Option B micro-recessed amber-green feline eyes (eye_cornea) + flush upper eyelid shutter (eyelid_skin)
     for (const s of [-1, 1]) {
-      fillBox(point, s * 4 - 1, 34, 28, s * 4 + 1, 36, 30, (x, y, z) => {
-        if (z === 30 && Math.abs(x) === 4 && y >= 35) return [PAL.eyePupil, 'eye_cornea'];
-        if (z === 30 && y === 36 && x === s * 4 + s) return [PAL.eyeGlint, 'eye_cornea'];
+      for (let x = s * 4 - 1; x <= s * 4 + 1; x++) {
+        for (let y = 34; y <= 36; y++) {
+          clear(x, y, 30);
+          clear(x, y, 31);
+        }
+      }
+      fillBox(point, s * 4 - 1, 34, 28, s * 4 + 1, 36, 29, (x, y, z) => {
+        if (z === 29 && Math.abs(x) === 4 && y >= 35) return [PAL.eyePupil, 'eye_cornea'];
+        if (z === 29 && y === 36 && x === s * 4 + s) return [PAL.eyeGlint, 'eye_cornea'];
         return [PAL.eyeGreen, 'eye_cornea'];
       });
-      fillBox(point, s * 4 - 1, 37, 28, s * 4 + 1, 38, 30, () => [PAL.cream, 'eyelid_skin']);
+      fillBox(point, s * 4 - 1, 37, 28, s * 4 + 1, 37, 29, () => [PAL.furLight, 'eyelid_skin']);
       // Cheek tabby stripes & delicate cream whiskers
       point(s * 8, 33, 28, PAL.cream);
       point(s * 9, 33, 29, PAL.cream);
@@ -372,9 +402,40 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 5. JAW: Articulated dainty feline lower jaw via oralSculpt
-  part('jaw', 'head', [0, 31, 25], [-5, 28, 24], [5, 33, 34], ({ point, rod, loft }) => {
-    loft(CAT_PROFILE, 25, 33, mouth.lower);
+  // 5. JAW: Articulated dainty feline lower jaw with recessed tongue trough & sealed cream chin
+  part('jaw', 'head', [0, 31, 24], [-5, 28, 24], [5, 33, 34], ({ point, loft }) => {
+    const isOralJaw = (c) => c === PAL.gum || c === PAL.tongue || c === PAL.palate || c === mouth.meta.throat;
+    loft(CAT_PROFILE, 25, 33, (x, y, z, v, u, depth) => {
+      if (y < 32 && (Math.abs(u) >= 0.55 || z >= 32)) return PAL.cream;
+      if (z >= 29 && z <= 31 && Math.abs(x) <= 2 && y < 32) {
+        if (Math.abs(x) <= 1) {
+          if (y > 29) return null;
+          if (y === 29) return PAL.tongue;
+          return PAL.cream;
+        }
+        return PAL.cream;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralJaw(c) && (Math.abs(u) >= 0.55 || z >= 32)) return PAL.cream;
+      return c;
+    });
+    for (let z = 29; z <= 31; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 29, z, PAL.tongue);
+        point(x, 28, z, PAL.cream);
+      }
+      for (const sx of [-2, 2]) {
+        for (let y = 28; y <= 31; y++) point(sx, y, z, PAL.cream);
+      }
+    }
+    // Solid cream chin seal at z=32..33
+    for (let z = 32; z <= 33; z++) {
+      const hw = z === 32 ? 2 : 1;
+      for (let x = -hw; x <= hw; x++) {
+        for (let y = 29; y <= 31; y++) point(x, y, z, PAL.cream);
+      }
+    }
     mouth.dentition({ point }, false);
   });
 

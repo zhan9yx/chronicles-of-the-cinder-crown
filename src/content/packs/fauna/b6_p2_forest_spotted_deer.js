@@ -511,7 +511,7 @@ export function buildVisual(ctx = {}) {
       neck_0: { rx: [-0.40, 0.74], bend: 0.78 },
       neck_1: { rx: [-0.40, 0.70], bend: 0.74 },
       head: { rx: [-0.40, 0.60], bend: 0.64 },
-      jaw: { rx: [0, 0.14] },
+      jaw: { rx: [0, 0.42] },
     },
   });
   const part = sculptor(model);
@@ -527,7 +527,15 @@ export function buildVisual(ctx = {}) {
           g.set(ix, iy, iz, c, mat);
         }
       };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
+      const clearMat = (x, y, z) => {
+        const ix = Math.round(x) - lo[0];
+        const iy = Math.round(y) - lo[1];
+        const iz = Math.round(z) - lo[2];
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          g.clear(ix, iy, iz);
+        }
+      };
+      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
     });
 
   // 1. Pelvis / Hindquarters (main translating root child)
@@ -595,8 +603,9 @@ export function buildVisual(ctx = {}) {
 
   // 6. Head (cranium, dark eyes, tapered muzzle, upper oral cavity, branched antlers)
   const headPlug = loftSocketPlug(headProfile, 36, -1, 0.44, 2);
-  partEye('head', 'neck_1', [0, 77, 36], [-15, 66, 27], [15, 114, 62], (draw, setMat) => {
+  partEye('head', 'neck_1', [0, 77, 36], [-15, 66, 27], [15, 114, 62], (draw, setMat, clearMat) => {
     draw.loft(headProfile, 33, 61, shadeUpperMouth);
+    for (let z = 49; z <= 61; z++) clearMat(0, 72, z);
     headPlug.draw(draw.loft, PALETTE.coatBase);
     // Cheekbone fullness behind jaw hinge
     draw.rod([[-6.4, 74.2, 36.5, 4.0], [6.4, 74.2, 36.5, 4.0]], PALETTE.coatBase);
@@ -622,9 +631,22 @@ export function buildVisual(ctx = {}) {
   });
 
   // 7. Articulated Lower Jaw with closed fur-lined lip edge and interior hinge plug
-  part('jaw', 'head', [0, 74, 38], [-10, 65, 33], [10, 79, 61], (draw) => {
+  partEye('jaw', 'head', [0, 74, 38], [-10, 65, 33], [10, 79, 61], (draw, setMat, clearMat) => {
     draw.loft(headProfile, 37, 60, shadeLowerMouth);
     draw.rod([[-2.4, 74, 38, 1.8], [2.4, 74, 38, 1.8]], PALETTE.coatDark);
+    for (let z = 43; z <= 57; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = 73 - (ax === 0 ? 4 : ax === 1 ? 2 : 0);
+        for (let y = yTop + 1; y <= 76; y++) clearMat(x, y, z);
+        setMat(x, yTop, z, ax <= 1 ? PALETTE.tongue : PALETTE.coatBase, 1);
+        setMat(x, yTop - 1, z, PALETTE.coatLight, 1);
+        if (ax === 0) setMat(0, 68, z, PALETTE.coatLight, 1);
+      }
+      for (const sx of [-2, 2]) {
+        for (let y = 68; y <= 71; y++) setMat(sx, y, z, PALETTE.coatBase, 1);
+      }
+    }
   });
 
   // 8 & 9. Independent Leaf-Shaped Deer Ears (`ear_L`, `ear_R`) for hearing alert
@@ -791,8 +813,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x382414,
-    eyelidHex: 0x8e6844,
+    irisHex: '#382414',
+    eyelidHex: '#8e6844',
     nocturnal: false,
   }),
   Object.freeze({
@@ -806,8 +828,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.015,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x382414,
-    eyelidHex: 0x8e6844,
+    irisHex: '#382414',
+    eyelidHex: '#8e6844',
     nocturnal: false,
   }),
 ]);

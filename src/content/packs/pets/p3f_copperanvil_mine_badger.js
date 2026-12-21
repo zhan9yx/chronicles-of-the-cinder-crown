@@ -76,8 +76,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.01,
     pupilShape: 'Round',
-    irisHex: 0x241e1c,
-    eyelidHex: 0x1c1a1e,
+    irisHex: '#241e1c',
+    eyelidHex: '#1c1a1e',
     nocturnal: false,
   }),
   Object.freeze({
@@ -91,8 +91,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.01,
     pupilShape: 'Round',
-    irisHex: 0x241e1c,
-    eyelidHex: 0x1c1a1e,
+    irisHex: '#241e1c',
+    eyelidHex: '#1c1a1e',
     nocturnal: false,
   }),
 ]);
@@ -309,9 +309,9 @@ export function buildVisual(ctx = {}) {
   const normalizedCtx = { ...ctx, lodLevel };
 
   const mouth = oralSculpt(BADGER_PROFILE, {
-    hinge: [0, 11.4, 23],
+    hinge: [0, 11.4, 20],
     lip: () => 12.0,
-    tip: 30,
+    tip: 31,
     baleen: false,
     skin: () => PAL.stripeBlack,
     gum: PAL.gum,
@@ -406,15 +406,47 @@ function sculptorWithEyeMat(r) {
   part('head', 'neck_0', [0, 14, 18], [-8, 9, 15], [8, 22, 33], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeBadgerFace(x, y, z, 0));
     loft(BADGER_PROFILE, 18, 31, (x, y, z, v, u, depth) => {
-      if (z >= 23) {
+      const lipZ = 12;
+      if (z >= 27 && z <= 28 && Math.abs(x) <= 2) {
+        if (x === 0) {
+          if (y < lipZ + 3) return null;
+          if (y === lipZ + 3) return PAL.palate;
+        } else if (Math.abs(x) === 1) {
+          if (y < lipZ + 2) return null;
+          if (y === lipZ + 2) return PAL.palate;
+        } else {
+          if (y < lipZ) return null;
+          if (y === lipZ) return PAL.stripeBlack;
+        }
+      }
+      if (z >= 20) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (
+          (oral === mouth.meta.throat || oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) &&
+          Math.abs(u) < 0.55 &&
+          z < 29
+        ) {
+          return oral;
+        }
       }
       // Broad dark wet rooting nose pad at tip
       if (z >= 30 && Math.abs(x) <= 2) return PAL.noseDark;
       return shadeBadgerFace(x, y, z, v);
     });
+    // Internal throat bulkhead strictly inside skull behind oral cavity (prevents see-through leaks)
+    for (let z = 22; z <= 25; z++) {
+      for (let y = 9; y <= 14; y++) {
+        for (let x = -2; x <= 2; x++) {
+          point(x, y, z, mouth.meta.throat);
+        }
+        for (const s of [-3, 3]) point(s, y, z, PAL.stripeBlack);
+      }
+    }
+    for (let z = 27; z <= 28; z++) {
+      for (const s of [-2, 2]) point(s, 12, z, PAL.stripeBlack);
+      point(0, 15, z, PAL.palate);
+    }
 
     mouth.dentition({ point }, true);
 
@@ -449,9 +481,46 @@ function sculptorWithEyeMat(r) {
     }
   });
 
-  // 5. JAW: Articulated lower badger jaw via oralSculpt
-  part('jaw', 'head', [0, 11.4, 23], [-5, 8, 22], [5, 13, 31], ({ point, rod, loft }) => {
-    loft(BADGER_PROFILE, 23, 30, mouth.lower);
+  // 5. JAW: Articulated lower badger jaw with recessed tongue trough + sealed black chin
+  part('jaw', 'head', [0, 11.4, 20], [-5, 7, 19], [5, 13, 31], ({ point, rod, loft }) => {
+    const isOralBdg = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+    loft(BADGER_PROFILE, 20, 30, (x, y, z, v, u, depth) => {
+      const lipZ = 12;
+      if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 29)) return PAL.stripeBlack;
+      if (z >= 27 && z <= 28 && Math.abs(x) <= 2 && y < lipZ) {
+        if (Math.abs(x) <= 1) {
+          if (y > lipZ - 3) return null;
+          if (y === lipZ - 3) return PAL.tongue;
+          return PAL.stripeBlack;
+        }
+        return PAL.stripeBlack;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (isOralBdg(c) && (Math.abs(u) >= 0.55 || z >= 29)) return PAL.stripeBlack;
+      return c;
+    });
+    for (let z = 27; z <= 28; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 9, z, PAL.tongue);
+        point(x, 8, z, PAL.stripeBlack);
+      }
+      for (const s of [-2, 2]) {
+        for (let y = 8; y <= 11; y++) point(s, y, z, PAL.stripeBlack);
+      }
+    }
+    for (let z = 25; z <= 26; z++) {
+      for (const s of [-3, -2, 2, 3]) {
+        for (let y = 8; y <= 11; y++) point(s, y, z, PAL.stripeBlack);
+      }
+    }
+    // Solid front black chin wall at z=29..30 hiding internal tongue trough when jaw is closed
+    for (let z = 29; z <= 30; z++) {
+      const hw = z === 29 ? 2 : 1;
+      for (let x = -hw; x <= hw; x++) {
+        for (let y = 8; y <= 11; y++) point(x, y, z, PAL.stripeBlack);
+      }
+    }
     mouth.dentition({ point }, false);
   });
 

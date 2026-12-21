@@ -76,8 +76,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0095,
     pupilShape: 'Round',
-    irisHex: 0x241c18,
-    eyelidHex: 0x3e2f24,
+    irisHex: '#241c18',
+    eyelidHex: '#3e2f24',
     nocturnal: false,
   }),
   Object.freeze({
@@ -91,8 +91,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0095,
     pupilShape: 'Round',
-    irisHex: 0x241c18,
-    eyelidHex: 0x3e2f24,
+    irisHex: '#241c18',
+    eyelidHex: '#3e2f24',
     nocturnal: false,
   }),
 ]);
@@ -174,7 +174,6 @@ export const JOINT_LIMITS = Object.freeze({
   ear_R: jointLimits('ear_R', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.28, 0.2] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.45, 0.45], ry: [-0.55, 0.55], rz: [-0.32, 0.32] }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.48, 0.48], ry: [-0.62, 0.62], rz: [-0.36, 0.36] }),
-  tail_2: jointLimits('tail_2', false, { rx: [-0.52, 0.52], ry: [-0.68, 0.68], rz: [-0.4, 0.4] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.7, 0.68], ry: [-0.22, 0.22], rz: [-0.24, 0.24] }),
   leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.85, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
   leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.55, 0.55], ry: [-0.18, 0.18], rz: [-0.16, 0.16] }),
@@ -247,6 +246,7 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -267,7 +267,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -291,9 +291,9 @@ export function buildVisual(ctx = {}) {
   const normalizedCtx = { ...ctx, lodLevel };
 
   const mouth = oralSculpt(HARBOR_OTTER_PROFILE, {
-    hinge: [0, 14.5, 25],
-    lip: () => 15.6,
-    tip: 32,
+    hinge: [0, 16, 22],
+    lip: () => 16.4,
+    tip: 33,
     baleen: false,
     skin: (x, y, z) => (z >= 28 ? PAL.creamBelly : shadeHarborOtter(x, y, z, 0)),
     gum: PAL.gum,
@@ -320,7 +320,6 @@ export function buildVisual(ctx = {}) {
   // 1. PELVIS: Sleek streamlined harbor otter hindquarters
   partMat('pelvis', 'root', [0, 14, -13], [-10, 7, -24], [10, 23, -2], ({ loft }) => {
     loft(HARBOR_OTTER_PROFILE, -22, -4, (x, y, z, v) => {
-      if (v > 0.42) return [shadeHarborOtter(x, y, z, v), 'iridescent_scale'];
       return shadeHarborOtter(x, y, z, v);
     });
   });
@@ -329,7 +328,6 @@ export function buildVisual(ctx = {}) {
   partMat('torso', 'pelvis', [0, 14, -4], [-10, 7, -8], [10, 24, 17], ({ loft }) => {
     plugTorso.draw(loft, (x, y, z) => shadeHarborOtter(x, y, z, 0));
     loft(HARBOR_OTTER_PROFILE, -4, 14, (x, y, z, v) => {
-      if (v > 0.42) return [shadeHarborOtter(x, y, z, v), 'iridescent_scale'];
       return shadeHarborOtter(x, y, z, v);
     });
   });
@@ -338,7 +336,6 @@ export function buildVisual(ctx = {}) {
   partMat('neck_0', 'torso', [0, 16, 14], [-9, 7, 10], [9, 26, 24], ({ point, loft }) => {
     plugNeck.draw(loft, (x, y, z) => shadeHarborOtter(x, y, z, 0));
     loft(HARBOR_OTTER_PROFILE, 14, 22, (x, y, z, v) => {
-      if (v > 0.42) return [shadeHarborOtter(x, y, z, v), 'iridescent_scale'];
       return shadeHarborOtter(x, y, z, v);
     });
 
@@ -355,22 +352,22 @@ export function buildVisual(ctx = {}) {
     }
 
     // Tiny forged brass anchor charm hanging at the throat (shank, stock, and curved flukes)
-    point(0, 11, 18, PAL.brassAnchor, 'metallic_forged');
-    point(0, 10, 18, PAL.brassAnchor, 'metallic_forged');
-    point(0, 9, 18, PAL.brassAnchor, 'metallic_forged');
-    point(-1, 10, 18, PAL.brassShade, 'metallic_forged');
-    point(1, 10, 18, PAL.brassShade, 'metallic_forged');
-    point(-2, 9, 18, PAL.brassAnchor, 'metallic_forged');
-    point(2, 9, 18, PAL.brassAnchor, 'metallic_forged');
-    point(-2, 8, 18, PAL.brassAnchor, 'metallic_forged');
-    point(-1, 8, 18, PAL.brassAnchor, 'metallic_forged');
-    point(0, 8, 18, PAL.brassShade, 'metallic_forged');
-    point(1, 8, 18, PAL.brassAnchor, 'metallic_forged');
-    point(2, 8, 18, PAL.brassAnchor, 'metallic_forged');
+    point(0, 11, 18, PAL.brassAnchor);
+    point(0, 10, 18, PAL.brassAnchor);
+    point(0, 9, 18, PAL.brassAnchor);
+    point(-1, 10, 18, PAL.brassShade);
+    point(1, 10, 18, PAL.brassShade);
+    point(-2, 9, 18, PAL.brassAnchor);
+    point(2, 9, 18, PAL.brassAnchor);
+    point(-2, 8, 18, PAL.brassAnchor);
+    point(-1, 8, 18, PAL.brassAnchor);
+    point(0, 8, 18, PAL.brassShade);
+    point(1, 8, 18, PAL.brassAnchor);
+    point(2, 8, 18, PAL.brassAnchor);
   });
 
   // 4. HEAD: Playful rounded otter head, dark nose, cream cheeks, glossy eyes & crisp whiskers
-  partMat('head', 'neck_0', [0, 18, 22], [-10, 12, 18], [10, 26, 36], ({ point, loft }) => {
+  partMat('head', 'neck_0', [0, 18, 22], [-10, 12, 18], [10, 26, 36], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeHarborOtter(x, y, z, 0));
     loft(HARBOR_OTTER_PROFILE, 22, 33, (x, y, z, v, u, depth) => {
       if (z >= 25) {
@@ -382,11 +379,31 @@ export function buildVisual(ctx = {}) {
       }
       if (z >= 32 && Math.abs(x) <= 2 && v >= 0.0) return PAL.noseDark;
       if (z >= 27 && v < 0.16) return PAL.creamBelly;
-      if (v > 0.42) return [shadeHarborOtter(x, y, z, v), 'iridescent_scale'];
       return shadeHarborOtter(x, y, z, v);
     });
 
     mouth.dentition({ point }, true);
+    // Sealed interior throat back-wall strictly inside otter head contour (y = 14..18, z <= back)
+    for (let tx = -2; tx <= 2; tx++) {
+      for (let ty = 14; ty <= 18; ty++) {
+        point(tx, ty, 23, mouth.meta.throat);
+        point(tx, ty, 24, mouth.meta.throat);
+      }
+    }
+    // Vaulted interior palate arch & open airway behind closed snout (z = 27..30)
+    for (let pz = 27; pz <= 30; pz++) {
+      for (let px = -1; px <= 1; px++) {
+        clear(px, 16, pz);
+        clear(px, 17, pz);
+        clear(px, 18, pz);
+      }
+      clear(0, 19, pz);
+      point(0, 20, pz, PAL.palate);
+      point(-1, 19, pz, PAL.palate);
+      point(1, 19, pz, PAL.palate);
+      point(-2, 17, pz, PAL.palate);
+      point(2, 17, pz, PAL.palate);
+    }
 
     // Bright expressive otter eyes ('eye_cornea') & orbital lid ('eyelid_skin') + sensory whiskers
     for (const s of [-1, 1]) {
@@ -409,10 +426,10 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. JAW: Articulated lower otter jaw via oralSculpt (outer edge masked to cream fur)
-  part('jaw', 'head', [0, 14.5, 25], [-6, 11, 24], [6, 17, 33], ({ point, loft }) => {
+  partMat('jaw', 'head', [0, 16, 22], [-6, 11, 21], [6, 19, 33], ({ point, clear, loft }) => {
     const isOral = (c) => c === PAL.throat || c === PAL.palate || c === PAL.gum || c === PAL.tongue || c === mouth.meta.throat;
-    loft(HARBOR_OTTER_PROFILE, 25, 32, (x, y, z, v, u, depth) => {
-      if (y < 15.6 && (Math.abs(u) >= 0.68 || z >= 31)) return PAL.creamBelly;
+    loft(HARBOR_OTTER_PROFILE, 23, 32, (x, y, z, v, u, depth) => {
+      if (y < 16.4 && (Math.abs(u) >= 0.68 || z >= 31)) return PAL.creamBelly;
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
       if (isOral(c) && (Math.abs(u) >= 0.54 || z >= 30)) return PAL.creamBelly;
@@ -420,6 +437,22 @@ export function buildVisual(ctx = {}) {
     });
     fillBox(point, -2, 13, 26, 2, 14, 31, PAL.creamBelly);
     mouth.dentition({ point }, false);
+    // Concave interior tongue trough strictly inside closed cream chin & lips
+    for (let tz = 27; tz <= 30; tz++) {
+      for (let tx = -1; tx <= 1; tx++) {
+        clear(tx, 15, tz);
+        clear(tx, 16, tz);
+        clear(tx, 17, tz);
+        clear(tx, 18, tz);
+      }
+      point(0, 14, tz, PAL.tongue);
+      point(-1, 15, tz, PAL.tongue);
+      point(1, 15, tz, PAL.tongue);
+      point(-2, 17, tz, PAL.tongue);
+      point(2, 17, tz, PAL.tongue);
+      point(-2, 18, tz, PAL.tongue);
+      point(2, 18, tz, PAL.tongue);
+    }
   });
 
   // 6 & 7. EAR_L / EAR_R: Small rounded water-sealing otter ears
@@ -443,32 +476,20 @@ export function buildVisual(ctx = {}) {
         [0, 13, -28, 4.4],
         [0, 12, -34, 3.8],
       ],
-      (x, y) => (y <= 10 ? PAL.creamWarm : PAL.furChestnut),
-      'iridescent_scale'
+      (x, y) => (y <= 10 ? PAL.creamWarm : PAL.furChestnut)
     );
   });
 
-  partMat('tail_1', 'tail_0', [0, 12, -34], [-6, 6, -49], [6, 17, -32], ({ rod }) => {
+  partMat('tail_1', 'tail_0', [0, 12, -34], [-6, 6, -59], [6, 17, -32], ({ rod }) => {
     rod(
       [
         [0, 12, -34, 3.7],
         [0, 11, -41, 3.0],
         [0, 10, -47, 2.4],
-      ],
-      (x, y) => (y <= 9 ? PAL.furMid : PAL.furDeep),
-      'iridescent_scale'
-    );
-  });
-
-  partMat('tail_2', 'tail_1', [0, 10, -47], [-4, 6, -59], [4, 14, -45], ({ rod }) => {
-    rod(
-      [
-        [0, 10, -47, 2.3],
         [0, 9.5, -53, 1.7],
         [0, 9.2, -57, 1.0],
       ],
-      PAL.furAbyss,
-      'iridescent_scale'
+      (x, y, z) => (z <= -47 ? PAL.furAbyss : (y <= 9 ? PAL.furMid : PAL.furDeep))
     );
   });
 

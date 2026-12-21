@@ -53,8 +53,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0075,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xd8a034,
-    eyelidHex: 0x8f5526,
+    irisHex: '#d8a034',
+    eyelidHex: '#8f5526',
     nocturnal: true,
   }),
   Object.freeze({
@@ -68,8 +68,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.0075,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xd8a034,
-    eyelidHex: 0x8f5526,
+    irisHex: '#d8a034',
+    eyelidHex: '#8f5526',
     nocturnal: true,
   }),
 ]);
@@ -183,7 +183,6 @@ const TABBY_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.40], ry: [-0.46, 0.46], rz: [-0.24, 0.24], bend: 0.44 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.42], ry: [-0.50, 0.50], rz: [-0.26, 0.26], bend: 0.48 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.40, 0.44], ry: [-0.54, 0.54], rz: [-0.28, 0.28], bend: 0.50 }),
-  tail_3: jointLimits('tail_3', false, { rx: [-0.42, 0.46], ry: [-0.56, 0.56], rz: [-0.30, 0.30], bend: 0.52 }),
 });
 
 const PALETTE = Object.freeze({
@@ -426,7 +425,7 @@ export function buildVisual(ctx = {}) {
   };
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 24, tip: 32 },
     limits: TABBY_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -487,15 +486,9 @@ export function buildVisual(ctx = {}) {
   });
 
   const tail2Plug = loftSocketPlug(tailProfile, -35, 1, 0.36, 2);
-  part('tail_2', 'tail_1', [0, 43, -35], [-4, 39, -44], [4, 52, -32], (draw) => {
-    draw.loft(tailProfile, -42, -34, shadeTail);
+  part('tail_2', 'tail_1', [0, 43, -35], [-4, 39, -50], [4, 54, -32], (draw) => {
+    draw.loft(tailProfile, -48, -34, shadeTail);
     tail2Plug.draw(draw.loft, PALETTE.tabbyOrange);
-  });
-
-  const tail3Plug = loftSocketPlug(tailProfile, -42, 1, 0.36, 2);
-  part('tail_3', 'tail_2', [0, 49, -42], [-4, 45, -50], [4, 54, -39], (draw) => {
-    draw.loft(tailProfile, -48, -41, shadeTail);
-    tail3Plug.draw(draw.loft, PALETTE.tabbyStripe);
   });
 
   // 4. Cozy Feline Neck (`neck_0`) + Hearth-Red Ribbon Collar & Brass Bell
@@ -538,6 +531,25 @@ export function buildVisual(ctx = {}) {
       draw.point(s * 4, 43, 30, PALETTE.eyeAmber, 'eye_cornea');
       draw.point(s * 4, 44, 30, PALETTE.eyeGold, 'eye_cornea');
     }
+    // Internal throat bulkhead & vaulted palate roof strictly inside feline skull
+    for (let z = 22; z <= 24; z++) {
+      for (let x = -3; x <= 3; x++) {
+        for (let y = 37; y <= 42; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 36, z, PALETTE.creamBib);
+      }
+      for (const sx of [-4, 4]) {
+        for (let y = 36; y <= 41; y++) draw.point(sx, y, z, PALETTE.creamBib);
+      }
+    }
+    for (let z = 26; z <= 29; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 40 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 37; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PALETTE.palate);
+      }
+    }
+    for (let z = 30; z <= 32; z++) draw.clear(0, 39, z);
     // Crisp pink button nose tip
     draw.point(0, 40, 34, PALETTE.nosePink);
     draw.point(-1, 41, 33, PALETTE.nosePink);
@@ -546,8 +558,29 @@ export function buildVisual(ctx = {}) {
   });
 
   // 6. Articulated Lower Jaw (`jaw`, OralSculpt)
-  part('jaw', 'head', [0, 39, 24], [-7, 35, 22], [7, 42, 34], (draw) => {
+  sculptMatBone(model, 'jaw', 'head', [0, 39, 24], [-7, 35, 22], [7, 42, 34], (draw) => {
     draw.loft(headProfile, 24, 33, shadeLowerJaw);
+    for (let z = 26; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, 35, z, PALETTE.creamBib);
+    }
+    for (let z = 26; z <= 29; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = 39 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = floorY + 1; y <= 39; y++) draw.clear(x, y, z);
+        draw.point(x, floorY, z, ax === 2 ? PALETTE.creamBib : PALETTE.tongue);
+        if (ax === 2) {
+          for (let y = 36; y < floorY; y++) draw.point(x, y, z, PALETTE.creamBib);
+        }
+      }
+    }
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 36, 30, PALETTE.creamBib);
+      draw.point(x, 37, 30, PALETTE.creamBib);
+    }
+    for (let z = 31; z <= 32; z++) {
+      for (let x = -1; x <= 1; x++) draw.point(x, 38, z, PALETTE.creamBib);
+    }
   });
 
   // 7 & 8. Pointed Alert Feline Ears (`ear_L`, `ear_R`)

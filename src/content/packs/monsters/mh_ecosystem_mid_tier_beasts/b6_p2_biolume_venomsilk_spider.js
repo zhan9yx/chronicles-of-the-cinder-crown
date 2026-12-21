@@ -81,8 +81,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.02,
     pupilShape: 'Compound',
-    irisHex: 0x56f59a,
-    eyelidHex: 0x23254a,
+    irisHex: '#56f59a',
+    eyelidHex: '#23254a',
     nocturnal: true,
   }),
   Object.freeze({
@@ -96,8 +96,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.02,
     pupilShape: 'Compound',
-    irisHex: 0x56f59a,
-    eyelidHex: 0x23254a,
+    irisHex: '#56f59a',
+    eyelidHex: '#23254a',
     nocturnal: true,
   }),
 ]);
@@ -284,9 +284,9 @@ function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
 
 export function build(ctx = {}) {
   const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 17.4, 24],
+    hinge: [0, 17.4, 23],
     lip: MOUTH_LIP,
-    tip: 32,
+    tip: 33,
     skin: shadeBiolumeSpider,
     gum: ORAL_GUM,
     palate: ORAL_PALATE,
@@ -346,7 +346,7 @@ export function build(ctx = {}) {
 function sculptorWithHeadMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -463,14 +463,42 @@ function sculptorWithHeadMat(r) {
         t > 0.75 ? VENOM_EMERALD : CHITIN_SHEEN(x, y, z),
       );
     }
+    // Strictly interior oral roof vault (z=29..30) & throat bulkhead (z=27..28), enclosed by solid chitin
+    for (let z = 27; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 15; y <= 20; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 29; z <= 30; z++) {
+      for (let y = 16; y <= 20; y++) clear(0, y, z);
+      point(0, 21, z, ORAL_PALATE);
+      for (const sx of [-1, 1]) {
+        for (let y = 16; y <= 19; y++) clear(sx, y, z);
+        point(sx, 20, z, ORAL_PALATE);
+        for (let y = 16; y <= 17; y++) clear(sx * 2, y, z);
+        point(sx * 2, 18, z, ORAL_GUM);
+      }
+    }
   });
 
   // 5. Jaw: Articulated Lower Labium & Venom Atrium
-  add('jaw', 'head', [0, 17, 24], [-5, 13, 23], [5, 19, 33], ({ point, rod, loft }) => {
+  add('jaw', 'head', [0, 17, 23], [-5, 13, 22], [5, 19, 34], ({ point, rod, loft, clear }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-1.713, 17.4, 24, 3], [1.713, 17.4, 24, 3]], mouth.meta.gum);
-    loft(BODY_PROFILE, 24, 32, mouth.lower);
+    rod([[-1.713, 17.4, 23, 3], [1.713, 17.4, 23, 3]], mouth.meta.gum);
+    loft(BODY_PROFILE, 23, 33, mouth.lower);
     mouth.dentition({ point }, false);
+    // Strictly interior tongue trough (z=29..30, x=-2..2), enclosed by solid ventral chitin & z=31..33 tip
+    for (let z = 29; z <= 30; z++) {
+      for (let y = 16; y <= 18; y++) clear(0, y, z);
+      point(0, 15, z, ORAL_TONGUE);
+      point(0, 14, z, VENTRAL_SLATE(0, 14, z));
+      for (const sx of [-1, 1]) {
+        for (let y = 17; y <= 18; y++) clear(sx, y, z);
+        point(sx, 16, z, ORAL_TONGUE);
+        point(sx, 14, z, VENTRAL_SLATE(sx, 14, z));
+        point(sx * 2, 18, z, ORAL_GUM);
+      }
+    }
   });
 
   // 6. Eight Multi-Jointed Slender Obsidian Carapace Legs (All Grounded Strictly at y = 0)
