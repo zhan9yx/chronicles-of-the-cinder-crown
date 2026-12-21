@@ -73,7 +73,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	_proximity_candidates.clear()
+	clear_cached_targets()
 	_actor_origin_node = null
 
 
@@ -108,6 +108,18 @@ func clear_proximity_candidates() -> void:
 	_proximity_candidates.clear()
 
 
+func clear_cached_targets() -> void:
+	_proximity_candidates.clear()
+	_clear_target_if_needed()
+	_current_target_id = ""
+	_current_label = ""
+	_current_meta = {}
+
+
+func reset_cache() -> void:
+	clear_cached_targets()
+
+
 func get_proximity_candidate_count() -> int:
 	return _proximity_candidates.size()
 
@@ -125,14 +137,15 @@ func _physics_process(_delta: float) -> void:
 	force_raycast_update()
 	if is_colliding():
 		var collider: Object = get_collider()
-		var extracted: Dictionary = _extract_interactable_meta(collider)
-		if not extracted.is_empty():
-			var wpos: Vector3 = extracted.get("world_position", get_collision_point()) as Vector3
-			var dist_from_actor: float = actor_pos.distance_to(wpos)
-			if dist_from_actor <= max_interact_distance + 1.2:
-				extracted["distance_m"] = snappedf(dist_from_actor, 0.01)
-				extracted["selection_source"] = "center_ray"
-				ray_meta = extracted
+		if is_instance_valid(collider):
+			var extracted: Dictionary = _extract_interactable_meta(collider)
+			if not extracted.is_empty():
+				var wpos: Vector3 = extracted.get("world_position", get_collision_point()) as Vector3
+				var dist_from_actor: float = actor_pos.distance_to(wpos)
+				if dist_from_actor <= max_interact_distance + 1.2:
+					extracted["distance_m"] = snappedf(dist_from_actor, 0.01)
+					extracted["selection_source"] = "center_ray"
+					ray_meta = extracted
 
 	# 2. Combine Center Raycast + 3.8m Forward Proximity Magnet Cone
 	var candidates: Array = []
@@ -143,6 +156,9 @@ func _physics_process(_delta: float) -> void:
 		candidates.append(ray_meta)
 
 	for raw: Dictionary in _proximity_candidates:
+		var n_ref: Variant = raw.get("node", null)
+		if typeof(n_ref) == TYPE_OBJECT and not is_instance_valid(n_ref):
+			continue
 		var cid: String = str(raw.get("interactable_id", "")).strip_edges()
 		if cid.is_empty() or seen_ids.has(cid):
 			continue
@@ -434,7 +450,7 @@ func verify_muzzle_los(
 					"hit_point": hit_pt,
 				}
 
-	if world_space_state != null and world_space_state is PhysicsDirectSpaceState3D:
+	if typeof(world_space_state) == TYPE_OBJECT and is_instance_valid(world_space_state) and world_space_state is PhysicsDirectSpaceState3D:
 		var space: PhysicsDirectSpaceState3D = world_space_state as PhysicsDirectSpaceState3D
 		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(muzzle_origin, target_pos)
 		var hit: Dictionary = space.intersect_ray(query)
@@ -462,8 +478,8 @@ func _resolve_actor_origin_node() -> void:
 
 
 func _get_actor_origin() -> Vector3:
-	if _actor_origin_node != null and is_instance_valid(_actor_origin_node):
-		return _actor_origin_node.global_position
+	if is_instance_valid(_actor_origin_node):
+		return _actor_origin_node.global_position if _actor_origin_node.is_inside_tree() else _actor_origin_node.position
 	return global_position
 
 
@@ -476,8 +492,10 @@ func _get_actor_forward() -> Vector3:
 
 func _resolve_candidate_position(item: Dictionary) -> Vector3:
 	var n_var: Variant = item.get("node", null)
-	if n_var is Node3D and is_instance_valid(n_var) and (n_var as Node3D).is_inside_tree():
-		return (n_var as Node3D).global_position
+	if typeof(n_var) == TYPE_OBJECT and is_instance_valid(n_var) and n_var is Node3D:
+		var n3: Node3D = n_var as Node3D
+		if n3.is_inside_tree():
+			return n3.global_position
 	var pos_var: Variant = item.get("world_position", Vector3.ZERO)
 	return pos_var as Vector3 if (pos_var is Vector3) else Vector3.ZERO
 
@@ -492,7 +510,7 @@ func _clear_target_if_needed() -> void:
 
 
 func _extract_interactable_meta(collider: Object) -> Dictionary:
-	if collider == null or not (collider is Node):
+	if not is_instance_valid(collider) or not (collider is Node):
 		return {}
 
 	var cursor: Node = collider as Node

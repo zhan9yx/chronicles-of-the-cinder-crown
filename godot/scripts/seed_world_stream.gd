@@ -3282,20 +3282,28 @@ func _place_relief_v5_pilot_buildings(
 ) -> Dictionary:
 	_pilot_buildings_v5_records.clear()
 
-	# Index solved parcels and plinths for exact multi-tier floor elevation and orientation
-	var parcels_by_id: Dictionary = {}
+	# Index both plan parcels (id + polygonXZ) and Rust SolvedParcels (parcel_id + elevation_q + polygon_xz)
+	var plan_parcels_by_id: Dictionary = {}
+	var plan_parcels_raw: Variant = _relief_v5_plan.get("parcels", [])
+	if plan_parcels_raw is Array:
+		for pp_raw: Variant in (plan_parcels_raw as Array):
+			if pp_raw is Dictionary:
+				var ppd: Dictionary = pp_raw as Dictionary
+				var ppid: String = str(ppd.get("id", ppd.get("parcel_id", "")))
+				if not ppid.is_empty():
+					plan_parcels_by_id[ppid] = ppd
+
+	var parcels_by_id: Dictionary = plan_parcels_by_id.duplicate(false)
 	var sol_parcels: Variant = city_solution.get("parcels", null)
 	var parcels_arr: Array = []
 	if sol_parcels is Dictionary:
 		parcels_arr = (sol_parcels as Dictionary).get("parcels", []) as Array
 	elif sol_parcels is Array:
 		parcels_arr = sol_parcels as Array
-	elif _relief_v5_plan.get("parcels", null) is Array:
-		parcels_arr = _relief_v5_plan.get("parcels", []) as Array
 	for p_raw: Variant in parcels_arr:
 		if p_raw is Dictionary:
 			var pd: Dictionary = p_raw as Dictionary
-			var pid: String = str(pd.get("id", ""))
+			var pid: String = str(pd.get("parcel_id", pd.get("id", "")))
 			if not pid.is_empty():
 				parcels_by_id[pid] = pd
 
@@ -3312,6 +3320,20 @@ func _place_relief_v5_pilot_buildings(
 					plinth_by_parcel[pl_pid] = pl
 				if not pl_bid.is_empty():
 					plinth_by_placement[pl_bid] = pl
+
+	var plinth_geom_by_parcel: Dictionary = {}
+	var plinth_geom_by_placement: Dictionary = {}
+	var plinth_geoms_raw: Variant = city_solution.get("plinth_geometries", [])
+	if plinth_geoms_raw is Array:
+		for pg_raw: Variant in (plinth_geoms_raw as Array):
+			if pg_raw is Dictionary:
+				var pg: Dictionary = pg_raw as Dictionary
+				var pg_pid: String = str(pg.get("parcel_id", ""))
+				var pg_bid: String = str(pg.get("placement_id", ""))
+				if not pg_pid.is_empty():
+					plinth_geom_by_parcel[pg_pid] = pg
+				if not pg_bid.is_empty():
+					plinth_geom_by_placement[pg_bid] = pg
 
 	var bindings_raw: Variant = city_solution.get("buildingBindings", city_solution.get("building_bindings", []))
 	if not (bindings_raw is Array) or (bindings_raw as Array).is_empty():
@@ -3337,19 +3359,66 @@ func _place_relief_v5_pilot_buildings(
 		if entry_id.is_empty():
 			continue
 
-		var p_dict: Dictionary = parcels_by_id.get(parcel_id, {}) as Dictionary
+		var plan_p_dict: Dictionary = plan_parcels_by_id.get(parcel_id, {}) as Dictionary
+		var p_dict: Dictionary = parcels_by_id.get(parcel_id, plan_p_dict) as Dictionary
 		var pl_dict: Dictionary = plinth_by_placement.get(placement_id, plinth_by_parcel.get(parcel_id, {})) as Dictionary
+		var pl_geom_dict: Dictionary = plinth_geom_by_placement.get(placement_id, plinth_geom_by_parcel.get(parcel_id, {})) as Dictionary
 
-		# Authoritative solved coordinates: prefer solved plinth/parcel floor_y_m & center_xz
+		# Authoritative solved coordinates: exact plinth deck center_xz_q -> center_xz -> 2D polygon centroid -> footing average
 		var cx: float = 0.0
 		var cz: float = 0.0
-		var c_raw: Variant = p_dict.get("center_xz", p_dict.get("centerXZ", null))
-		if c_raw is Array and (c_raw as Array).size() >= 2:
-			cx = float((c_raw as Array)[0])
-			cz = float((c_raw as Array)[1])
-		elif bd.has("centerXZ") and (bd["centerXZ"] is Array) and (bd["centerXZ"] as Array).size() >= 2:
-			cx = float((bd["centerXZ"] as Array)[0])
-			cz = float((bd["centerXZ"] as Array)[1])
+		var has_xz: bool = false
+		if pl_geom_dict.has("center_xz_q") and (pl_geom_dict["center_xz_q"] is Array) and (pl_geom_dict["center_xz_q"] as Array).size() >= 2:
+			var cq: Array = pl_geom_dict["center_xz_q"] as Array
+			cx = float(cq[0]) * 0.0005
+			cz = float(cq[1]) * 0.0005
+			has_xz = true
+		if not has_xz:
+			var pl_c_raw: Variant = pl_geom_dict.get("center_xz", pl_dict.get("center_xz", pl_dict.get("footprint_center_xz", null)))
+			if pl_c_raw is Array and (pl_c_raw as Array).size() >= 2:
+				cx = float((pl_c_raw as Array)[0])
+				cz = float((pl_c_raw as Array)[1])
+				has_xz = true
+		if not has_xz:
+			var c_raw: Variant = p_dict.get("center_xz", p_dict.get("centerXZ", null))
+			if c_raw is Array and (c_raw as Array).size() >= 2:
+				cx = float((c_raw as Array)[0])
+				cz = float((c_raw as Array)[1])
+				has_xz = true
+		if not has_xz:
+			var poly_ctr: Dictionary = _v5_polygon_centroid_xz(p_dict.get("polygon_xz", p_dict.get("polygonXZ", null)))
+			if bool(poly_ctr.get("ok", false)):
+				cx = float(poly_ctr["x"])
+				cz = float(poly_ctr["z"])
+				has_xz = true
+		if not has_xz and not plan_p_dict.is_empty():
+			var plan_ctr: Dictionary = _v5_polygon_centroid_xz(plan_p_dict.get("polygonXZ", plan_p_dict.get("polygon_xz", null)))
+			if bool(plan_ctr.get("ok", false)):
+				cx = float(plan_ctr["x"])
+				cz = float(plan_ctr["z"])
+				has_xz = true
+		if not has_xz:
+			var bd_c_raw: Variant = bd.get("centerXZ", bd.get("center_xz", null))
+			if bd_c_raw is Array and (bd_c_raw as Array).size() >= 2:
+				cx = float((bd_c_raw as Array)[0])
+				cz = float((bd_c_raw as Array)[1])
+				has_xz = true
+		if not has_xz and pl_dict.has("wall_footings") and (pl_dict["wall_footings"] is Array):
+			var wf_arr: Array = pl_dict["wall_footings"] as Array
+			var sum_x: float = 0.0
+			var sum_z: float = 0.0
+			var wf_n: int = 0
+			for wf_v: Variant in wf_arr:
+				if wf_v is Dictionary:
+					var wfd: Dictionary = wf_v as Dictionary
+					if wfd.has("x_q") and wfd.has("z_q"):
+						sum_x += float(wfd["x_q"]) * 0.0005
+						sum_z += float(wfd["z_q"]) * 0.0005
+						wf_n += 1
+			if wf_n > 0:
+				cx = sum_x / float(wf_n)
+				cz = sum_z / float(wf_n)
+				has_xz = true
 
 		var floor_y: float = float(bd.get("floorElevationYM", bd.get("floor_elevation_y_m", 34.0)))
 		if not p_dict.is_empty():
@@ -3357,16 +3426,30 @@ func _place_relief_v5_pilot_buildings(
 				floor_y = float(p_dict["floor_y_m"])
 			elif p_dict.has("floor_y_q"):
 				floor_y = float(p_dict["floor_y_q"]) * 0.0005
+			elif p_dict.has("elevation_q"):
+				floor_y = float(p_dict["elevation_q"]) * 0.0005
+			elif p_dict.has("elevation_m"):
+				floor_y = float(p_dict["elevation_m"])
+		if not pl_geom_dict.is_empty():
+			if pl_geom_dict.has("floor_y_m"):
+				floor_y = float(pl_geom_dict["floor_y_m"])
+			elif pl_geom_dict.has("floor_y_q"):
+				floor_y = float(pl_geom_dict["floor_y_q"]) * 0.0005
 		if not pl_dict.is_empty():
 			if pl_dict.has("floor_y_m"):
 				floor_y = float(pl_dict["floor_y_m"])
 			elif pl_dict.has("floor_y_q"):
 				floor_y = float(pl_dict["floor_y_q"]) * 0.0005
 
-		var rot_deg: float = float(p_dict.get("rotation_deg", bd.get("rotationDeg", bd.get("rotation_deg", 0.0))))
+		var rot_deg: float = float(
+			pl_geom_dict.get(
+				"rotation_deg",
+				p_dict.get("rotation_deg", bd.get("rotationDeg", bd.get("rotation_deg", 0.0)))
+			)
+		)
 		var rot_y: float = deg_to_rad(rot_deg)
 		var env_sz: Vector3 = _vec3_from_array(bd.get("footprintSizeM", bd.get("footprint_size_m", [10.0, 8.0, 10.0])))
-		var plinth_kind: String = str(pl_dict.get("kind", "low_plinth"))
+		var plinth_kind: String = str(pl_dict.get("kind", pl_geom_dict.get("kind", "low_plinth")))
 
 		# Locked L08 Hydro-Mill core: bind directly to locked HeroLandmarks/L08 (0 duplicate, 0.000 m drift!)
 		if is_locked and (placement_id == "bld_l08_hydro_mill_core" or entry_id == "l08_lower_gorge_waterwheel_millhouse"):
@@ -3421,10 +3504,15 @@ func _place_relief_v5_pilot_buildings(
 		var bounds: AABB = hres.get("bounds", AABB()) as AABB
 		var gap_mm: float = 0.0
 		if bnode != null and is_instance_valid(bnode):
-			if bounds.size.y > 0.05 and absf(bounds.position.y) <= 2.5:
-				bnode.position.y = floor_y - bounds.position.y
-			var actual_bottom_y: float = bnode.position.y + (bounds.position.y if bounds.size.y > 0.05 else 0.0)
+			var visual_aabb: AABB = _compute_local_visual_mesh_aabb(bnode)
+			var seat_aabb: AABB = visual_aabb if visual_aabb.size.y > 0.05 else bounds
+			if seat_aabb.size.y > 0.05 and absf(seat_aabb.position.y) <= 2.5:
+				bnode.position.y = floor_y - seat_aabb.position.y
+			else:
+				bnode.position.y = floor_y
+			var actual_bottom_y: float = bnode.position.y + (seat_aabb.position.y if seat_aabb.size.y > 0.05 else 0.0)
 			gap_mm = absf(actual_bottom_y - floor_y) * 1000.0
+			bnode.set_meta("relief_category", "building")
 			bnode.set_meta("relief_v5_pilot", true)
 			bnode.set_meta("placement_id", placement_id)
 			bnode.set_meta("parcel_id", parcel_id)
@@ -3473,6 +3561,75 @@ func _place_relief_v5_pilot_buildings(
 		"p90_minus_p10_m": p90_elev - p10_elev,
 		"max_gap_mm": max_gap_mm,
 	}
+
+
+func _compute_local_visual_mesh_aabb(root_node: Node3D) -> AABB:
+	var state: Dictionary = {"has_any": false, "aabb": AABB()}
+	for child: Node in root_node.get_children():
+		_accumulate_local_visual_mesh_aabb(child, Transform3D.IDENTITY, state)
+	return state["aabb"] as AABB if bool(state["has_any"]) else AABB()
+
+
+func _accumulate_local_visual_mesh_aabb(node: Node, parent_xform: Transform3D, state: Dictionary) -> void:
+	var local_xform: Transform3D = parent_xform
+	if node is Node3D:
+		var n3: Node3D = node as Node3D
+		if not n3.visible:
+			return
+		local_xform = parent_xform * n3.transform
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			var local_box: AABB = mi.mesh.get_aabb()
+			if local_box.size.length_squared() > 1e-7:
+				var xformed_box: AABB = local_xform * local_box
+				if not bool(state["has_any"]):
+					state["aabb"] = xformed_box
+					state["has_any"] = true
+				else:
+					state["aabb"] = (state["aabb"] as AABB).merge(xformed_box)
+	for child: Node in node.get_children():
+		_accumulate_local_visual_mesh_aabb(child, local_xform, state)
+
+
+func _v5_polygon_centroid_xz(poly_raw: Variant) -> Dictionary:
+	if not (poly_raw is Array):
+		return {"ok": false, "x": 0.0, "z": 0.0}
+	var poly: Array = poly_raw as Array
+	var pts: Array[Vector2] = []
+	for pt_v: Variant in poly:
+		if pt_v is Array and (pt_v as Array).size() >= 2:
+			pts.append(Vector2(float((pt_v as Array)[0]), float((pt_v as Array)[1])))
+		elif pt_v is Vector2:
+			pts.append(pt_v as Vector2)
+	var n: int = pts.size()
+	if n == 0:
+		return {"ok": false, "x": 0.0, "z": 0.0}
+	if n < 3:
+		var sx: float = 0.0
+		var sz: float = 0.0
+		for p: Vector2 in pts:
+			sx += p.x
+			sz += p.y
+		return {"ok": true, "x": sx / float(n), "z": sz / float(n)}
+	var area2: float = 0.0
+	var cx: float = 0.0
+	var cz: float = 0.0
+	for i: int in range(n):
+		var p0: Vector2 = pts[i]
+		var p1: Vector2 = pts[(i + 1) % n]
+		var cross: float = p0.x * p1.y - p1.x * p0.y
+		area2 += cross
+		cx += (p0.x + p1.x) * cross
+		cz += (p0.y + p1.y) * cross
+	if absf(area2) > 1e-6:
+		return {"ok": true, "x": cx / (3.0 * area2), "z": cz / (3.0 * area2)}
+	var avg_x: float = 0.0
+	var avg_z: float = 0.0
+	for p: Vector2 in pts:
+		avg_x += p.x
+		avg_z += p.y
+	return {"ok": true, "x": avg_x / float(n), "z": avg_z / float(n)}
 
 
 func _percentile_sorted(vals: Array[float], q: float) -> float:

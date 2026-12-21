@@ -1451,12 +1451,30 @@ fn real_capital_relief_v05_pilot_all_33_bindings_and_retaining_walls() {
             );
         }
 
-        // Verify zero unlocked protected-volume intrusions across wall footings & buttresses.
+        // Verify zero unlocked protected-volume intrusions across wall footings & buttresses,
+        // zero back-wall cuts on locked buildings (including L08 Hydro-Mill), and strict <= 3.6 m ceiling!
         let binding = plan
             .building_bindings
             .iter()
             .find(|b| b.placement_id == sol.placement_id)
             .unwrap();
+        if binding.locked {
+            assert!(
+                geom.back_wall_cuts.is_empty(),
+                "locked building '{}' must emit 0 back_wall_cuts (got {})",
+                sol.placement_id,
+                geom.back_wall_cuts.len()
+            );
+        }
+        for bcut in &geom.back_wall_cuts {
+            let cut_h_m = (bcut.hillside_top_y_q.0 - sol.floor_y_q.0) as f64 * 0.0005;
+            assert!(
+                cut_h_m <= 3.605,
+                "back_wall_cut on '{}' exceeds 3.60 m cap above floor_y ({:.2} m)",
+                sol.placement_id,
+                cut_h_m
+            );
+        }
         if !binding.locked {
             for wf in &sol.wall_footings {
                 let x = wf.x_q.to_meters();

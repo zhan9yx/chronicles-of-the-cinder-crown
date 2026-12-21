@@ -159,6 +159,7 @@ func _phase_0_run_habitat_suite() -> void:
 	var duplicate_id_count: int = 0
 	var protected_intrusions: int = 0
 	var sightline_violations: int = 0
+	var low_alt_snow_tree_count: int = 0
 	var all_canopy_xzc: Array[Vector3] = []  # (x, z, crown_radius)
 	var sample_packets: Dictionary = {}
 	var total_sampled_instances: int = 0
@@ -198,6 +199,9 @@ func _phase_0_run_habitat_suite() -> void:
 
 				if lyr == LAYER_CANOPY_TREE:
 					all_canopy_xzc.append(Vector3(p.x, p.z, cr))
+				var sp_id_low: String = str(sp[i]).to_lower() if i < sp.size() else ""
+				if p.y < 140.0 and (sp_id_low.contains("snow") or sp_id_low.contains("rime") or sp_id_low.contains("frost") or sp_id_low.contains("winter")):
+					low_alt_snow_tree_count += 1
 
 				if _intrudes_any_protected_volume(p.x, p.z, p.y, top_y, protected_vols):
 					protected_intrusions += 1
@@ -211,6 +215,7 @@ func _phase_0_run_habitat_suite() -> void:
 	_check(duplicate_id_count == 0, "0 duplicate instance_ids across all 45 adjacent tiles (got %d)" % duplicate_id_count)
 	_check(protected_intrusions == 0, "0 protected-volume intrusions across south bluff (got %d)" % protected_intrusions)
 	_check(sightline_violations == 0, "0 sightline corridor violations across south bluff (got %d)" % sightline_violations)
+	_check(low_alt_snow_tree_count == 0, "0 snow/rime/frost winter trees below y=140m spring altitude gate (got %d)" % low_alt_snow_tree_count)
 
 	# 5. Determinism check: re-sampling tile (-14, -14) matches bit-for-bit
 	var det_a: Dictionary = sample_packets["-14_-14"] as Dictionary

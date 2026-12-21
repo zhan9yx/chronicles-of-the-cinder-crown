@@ -86,8 +86,14 @@ pub const VAULTED_PIER_TARGET_SPACING_M: f64 = 4.0;
 /// Standard vaulted masonry pier cross-section width (`1.1 m = 2200 Q`).
 pub const VAULTED_PIER_WIDTH_Q: Q = Q(2_200);
 
-/// Hillside rise behind a building wall above which a localized cut + retaining wall is emitted (`0.25 m`).
-pub const BACK_WALL_CUT_THRESHOLD_Q: Q = Q(500);
+/// Hillside rise behind a strictly uphill building wall above which a localized cut + retaining wall is emitted (`0.50 m`).
+pub const BACK_WALL_CUT_THRESHOLD_Q: Q = Q(1_000);
+
+/// Maximum retaining wall top height above `floor_y` (`3.60 m = 7200 Q`, clean waist-to-single-story stone retaining wall).
+pub const BACK_WALL_CUT_MAX_HEIGHT_Q: Q = Q(7_200);
+
+/// Coping allowance above local uphill terrain cut (`0.35 m = 700 Q`), clamped by `BACK_WALL_CUT_MAX_HEIGHT_Q`.
+pub const BACK_WALL_CUT_COPING_EXTRA_Q: Q = Q(700);
 
 /// Maximum allowable horizontal search radius for adjacent frontage street threshold alignment (`14.0 m`).
 pub const DOORSTEP_STREET_SEARCH_M: f64 = 14.0;
@@ -520,7 +526,8 @@ pub fn solve_plinth_with_geometry(
             if sup_q < min_support_y_q {
                 min_support_y_q = sup_q;
             }
-            let footing_base_q = Q(sup_q.0.saturating_sub(embed_q.0));
+            let clamped_sup_q = sup_q.min(floor_y_q);
+            let footing_base_q = Q(clamped_sup_q.0.saturating_sub(embed_q.0));
             let depth_q = Q(floor_y_q.0.saturating_sub(sup_q.0).max(0));
             let raw_cut_q = Q(sup_q.0.saturating_sub(floor_y_q.0).max(0));
 
@@ -558,7 +565,7 @@ pub fn solve_plinth_with_geometry(
             if mid_probe.support_y_q < min_support_y_q {
                 min_support_y_q = mid_probe.support_y_q;
             }
-            let req_base_q = Q(mid_probe.support_y_q.0.saturating_sub(embed_q.0));
+            let req_base_q = Q(mid_probe.support_y_q.min(floor_y_q).0.saturating_sub(embed_q.0));
             if samples[k].footing_base_q > req_base_q {
                 samples[k].footing_base_q = req_base_q;
             }
@@ -597,7 +604,7 @@ pub fn solve_plinth_with_geometry(
         min_support_y_q = floor_y_q;
     }
 
-    let base_y_q = Q(min_support_y_q.0.saturating_sub(embed_q.0));
+    let base_y_q = Q(min_support_y_q.min(floor_y_q).0.saturating_sub(embed_q.0));
     let max_depth_q = Q(floor_y_q.0.saturating_sub(min_support_y_q.0).max(0));
 
     // Verify exact exposed grounding gap across EVERY wall sample AND segment midpoint!
@@ -731,6 +738,7 @@ pub fn solve_plinth_with_geometry(
             door_threshold_q,
             door_outward,
             street_target,
+            streets,
             is_locked,
             plan,
             query,
@@ -1339,6 +1347,79 @@ fn box_intrudes_protected(
 // Concrete Architectural Masonry Spec Builder
 // ---------------------------------------------------------------------------
 
+fn wall_faces_adjacent_street(
+    frame: &RotatedFootprintFrame,
+    side: WallSide,
+    outward: [f64; 2],
+    floor_y_m: f64,
+    streets: Option<&StreetGraph>,
+    plan: &ReliefSitePlan,
+) -> bool {
+    let wc = frame.wall_center(side);
+    let check_seg = |a: [f64; 3], b: [f64; 3], half_w: f64| -> bool {
+        let vx = b[0] - a[0];
+        let vz = b[2] - a[2];
+        let l2 = vx * vx + vz * vz;
+        let t = if l2 > 1e-12 {
+            (((wc[0] - a[0]) * vx + (wc[1] - a[2]) * vz) / l2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let px = a[0] + t * vx;
+        let py = a[1] + t * (b[1] - a[1]);
+        let pz = a[2] + t * vz;
+        let hd = dist_2d(wc, [px, pz]);
+        let vd = (py - floor_y_m).abs();
+        if hd <= half_w + 4.0 && vd <= 4.5 {
+            let dot = ((px - wc[0]) * outward[0] + (pz - wc[1]) * outward[1]) / hd.max(1e-6);
+            if dot > 0.45 {
+                return true;
+            }
+        }
+        false
+    };
+
+    if let Some(graph) = streets {
+        for edge in &graph.edges {
+            let hw = (edge.width_q.to_meters() * 0.5).max(1.5);
+            for w in edge.waypoints_q.windows(2) {
+                if check_seg(
+                    [w[0][0].to_meters(), w[0][1].to_meters(), w[0][2].to_meters()],
+                    [w[1][0].to_meters(), w[1][1].to_meters(), w[1][2].to_meters()],
+                    hw,
+                ) {
+                    return true;
+                }
+            }
+        }
+    } else if !plan.road_graph.edges.is_empty() {
+        let node_map: BTreeMap<&str, [f64; 3]> = plan
+            .road_graph
+            .nodes
+            .iter()
+            .map(|n| (n.id.as_str(), n.position_xyz))
+            .collect();
+        for edge in &plan.road_graph.edges {
+            let hw = (edge.width_m * 0.5).max(1.5);
+            if let (Some(&a), Some(&b)) = (
+                node_map.get(edge.from.as_str()),
+                node_map.get(edge.to.as_str()),
+            ) {
+                let mut pts = Vec::with_capacity(edge.control_points.len() + 2);
+                pts.push(a);
+                pts.extend_from_slice(&edge.control_points);
+                pts.push(b);
+                for w in pts.windows(2) {
+                    if check_seg(w[0], w[1], hw) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_concrete_plinth_geometry(
     frame: &RotatedFootprintFrame,
@@ -1353,6 +1434,7 @@ fn build_concrete_plinth_geometry(
     door_threshold_q: [Q; 3],
     door_outward: [f64; 2],
     street_target_q: [Q; 3],
+    streets: Option<&StreetGraph>,
     is_locked: bool,
     plan: &ReliefSitePlan,
     query: &dyn SurfaceQuery,
@@ -1373,45 +1455,74 @@ fn build_concrete_plinth_geometry(
     // 1. Horizontal masonry courses (dressed stone + top cap molding).
     let courses = build_masonry_courses(kind, floor_y_q, base_y_q);
 
-    // 2. Localized back-wall / uphill hillside cuts (NEVER flatten the whole mountain).
+    // 2. Localized back-wall / strictly uphill retaining cuts (NEVER on locked buildings,
+    //    NEVER across doorway/frontage/street-facing walls, and strictly capped <= floor_y + 3.6 m!).
     let mut back_wall_cuts = Vec::new();
-    for &(side, outward, ref samples) in per_wall_samples {
-        let mut run_start: Option<usize> = None;
-        for (i, s) in samples.iter().enumerate() {
-            let needs_cut = s.cut_q >= BACK_WALL_CUT_THRESHOLD_Q;
-            if needs_cut && run_start.is_none() {
-                run_start = Some(i);
+    let floor_y_m = floor_y_q.to_meters();
+    if !is_locked {
+        for &(side, outward, ref samples) in per_wall_samples {
+            // Never emit retaining cut across doorway or adjacent street/frontage wall!
+            if side == door_side
+                || wall_faces_adjacent_street(frame, side, outward, floor_y_m, streets, plan)
+            {
+                continue;
             }
-            let flush = (!needs_cut || i + 1 == samples.len()) && run_start.is_some();
-            if flush {
-                let st = run_start.unwrap();
-                let en = if needs_cut { i } else { i.saturating_sub(1) };
-                run_start = None;
-                if en > st {
-                    let mut max_hill_q = floor_y_q;
-                    for s2 in &samples[st..=en] {
-                        if s2.support_y_q > max_hill_q {
-                            max_hill_q = s2.support_y_q;
+            // Require strictly uphill outward terrain slope at this wall (eliminates downhill/perimeter prison boxes).
+            let wc = frame.wall_center(side);
+            let out_elev = field
+                .sample_macro(wc[0] + outward[0] * 2.5, wc[1] + outward[1] * 2.5)
+                .elevation;
+            let in_elev = field
+                .sample_macro(wc[0] - outward[0] * 2.5, wc[1] - outward[1] * 2.5)
+                .elevation;
+            if out_elev <= in_elev + 0.05 {
+                continue;
+            }
+
+            let mut run_start: Option<usize> = None;
+            for (i, s) in samples.iter().enumerate() {
+                let sample_out_elev = field
+                    .sample_macro(s.x + outward[0] * 1.5, s.z + outward[1] * 1.5)
+                    .elevation;
+                let needs_cut =
+                    s.cut_q > BACK_WALL_CUT_THRESHOLD_Q && sample_out_elev > floor_y_m + 0.5;
+                if needs_cut && run_start.is_none() {
+                    run_start = Some(i);
+                }
+                let flush = (!needs_cut || i + 1 == samples.len()) && run_start.is_some();
+                if flush {
+                    let st = run_start.unwrap();
+                    let en = if needs_cut { i } else { i.saturating_sub(1) };
+                    run_start = None;
+                    if en > st {
+                        let mut max_hill_q = floor_y_q;
+                        for s2 in &samples[st..=en] {
+                            if s2.support_y_q > max_hill_q {
+                                max_hill_q = s2.support_y_q;
+                            }
                         }
-                    }
-                    let max_cut_q = Q(max_hill_q.0.saturating_sub(floor_y_q.0));
-                    if max_cut_q >= BACK_WALL_CUT_THRESHOLD_Q {
-                        let trench_w_m = 1.0_f64;
-                        let ret_thick_m = if max_cut_q.to_meters() >= 3.0 { 1.1 } else { 0.75 };
-                        let p0 = [
-                            samples[st].x + outward[0] * (trench_w_m + 0.5 * ret_thick_m),
-                            samples[st].z + outward[1] * (trench_w_m + 0.5 * ret_thick_m),
-                        ];
-                        let p1 = [
-                            samples[en].x + outward[0] * (trench_w_m + 0.5 * ret_thick_m),
-                            samples[en].z + outward[1] * (trench_w_m + 0.5 * ret_thick_m),
-                        ];
-                        let pm = [0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])];
-                        let blocked = !is_locked
-                            && box_intrudes_protected(
+                        let uphill_excess_q = Q(max_hill_q.0.saturating_sub(floor_y_q.0));
+                        if uphill_excess_q > BACK_WALL_CUT_THRESHOLD_Q {
+                            let capped_cut_q = Q(uphill_excess_q
+                                .0
+                                .saturating_add(BACK_WALL_CUT_COPING_EXTRA_Q.0)
+                                .min(BACK_WALL_CUT_MAX_HEIGHT_Q.0));
+                            let capped_top_y_q = Q(floor_y_q.0.saturating_add(capped_cut_q.0));
+                            let trench_w_m = 1.0_f64;
+                            let ret_thick_m = if capped_cut_q.to_meters() >= 3.0 { 1.0 } else { 0.75 };
+                            let p0 = [
+                                samples[st].x + outward[0] * (trench_w_m + 0.5 * ret_thick_m),
+                                samples[st].z + outward[1] * (trench_w_m + 0.5 * ret_thick_m),
+                            ];
+                            let p1 = [
+                                samples[en].x + outward[0] * (trench_w_m + 0.5 * ret_thick_m),
+                                samples[en].z + outward[1] * (trench_w_m + 0.5 * ret_thick_m),
+                            ];
+                            let pm = [0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1])];
+                            let blocked = box_intrudes_protected(
                                 &[p0, pm, p1],
-                                floor_y_q.to_meters(),
-                                max_hill_q.to_meters(),
+                                floor_y_m,
+                                capped_top_y_q.to_meters(),
                                 plan,
                                 query,
                             )
@@ -1419,20 +1530,22 @@ fn build_concrete_plinth_geometry(
                                 trimmed_for_pv.push(format!("back_wall_cut:{side:?}:{pv}"));
                             })
                             .is_some();
-                        if !blocked {
-                            back_wall_cuts.push(BackWallCutSpec {
-                                wall_side: side,
-                                start_xz_q: [samples[st].x_q, samples[st].z_q],
-                                end_xz_q: [samples[en].x_q, samples[en].z_q],
-                                outward_normal_xz: outward,
-                                cut_floor_y_q: floor_y_q,
-                                hillside_top_y_q: max_hill_q,
-                                max_cut_height_q: max_cut_q,
-                                trench_width_q: meters_to_q(trench_w_m).unwrap_or(Q(2_000)),
-                                retaining_thickness_q: meters_to_q(ret_thick_m).unwrap_or(Q(1_500)),
-                                has_dry_drain_channel: true,
-                                material: ReliefMaterialId::RETAINING_MASONRY,
-                            });
+                            if !blocked {
+                                back_wall_cuts.push(BackWallCutSpec {
+                                    wall_side: side,
+                                    start_xz_q: [samples[st].x_q, samples[st].z_q],
+                                    end_xz_q: [samples[en].x_q, samples[en].z_q],
+                                    outward_normal_xz: outward,
+                                    cut_floor_y_q: floor_y_q,
+                                    hillside_top_y_q: capped_top_y_q,
+                                    max_cut_height_q: capped_cut_q,
+                                    trench_width_q: meters_to_q(trench_w_m).unwrap_or(Q(2_000)),
+                                    retaining_thickness_q: meters_to_q(ret_thick_m)
+                                        .unwrap_or(Q(1_500)),
+                                    has_dry_drain_channel: true,
+                                    material: ReliefMaterialId::RETAINING_MASONRY,
+                                });
+                            }
                         }
                     }
                 }
@@ -1922,6 +2035,10 @@ fn build_vaulted_piers_and_arches(
             let pier_id = format!("{}_pier_{:?}_{:02}", binding.placement_id, side, p_idx)
                 .to_ascii_lowercase();
 
+            let pier_sup_q = s.support_y_q.min(floor_y_q);
+            let pier_base_q = s
+                .footing_base_q
+                .min(Q(floor_y_q.0.saturating_sub(embed_q.0)));
             let pier = VaultedPierSpec {
                 id: pier_id.clone(),
                 wall_side: side,
@@ -1929,8 +2046,8 @@ fn build_vaulted_piers_and_arches(
                 width_q: VAULTED_PIER_WIDTH_Q,
                 depth_q: VAULTED_PIER_WIDTH_Q,
                 top_y_q: floor_y_q,
-                base_y_q: s.footing_base_q,
-                support_y_q: s.support_y_q,
+                base_y_q: pier_base_q,
+                support_y_q: pier_sup_q,
                 material: ReliefMaterialId::PLINTH_MASONRY,
                 module_hint: "mc13_vaulted_stone_pier".to_string(),
             };
@@ -2151,8 +2268,11 @@ fn build_wall_segments(
         for pair in samples.windows(2) {
             let a = pair[0];
             let b = pair[1];
-            let seg_base_q = a.footing_base_q.min(b.footing_base_q);
-            let seg_sup_q = a.support_y_q.min(b.support_y_q);
+            let seg_base_q = a
+                .footing_base_q
+                .min(b.footing_base_q)
+                .min(Q(floor_y_q.0.saturating_sub(PLINTH_EMBED_Q.0)));
+            let seg_sup_q = a.support_y_q.min(b.support_y_q).min(floor_y_q);
             let mid_x = 0.5 * (a.x + b.x);
             let mid_z = 0.5 * (a.z + b.z);
 

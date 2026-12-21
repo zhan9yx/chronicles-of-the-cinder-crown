@@ -334,6 +334,21 @@ fn forest_zone_achieves_55_to_80_percent_canopy_coverage_and_multi_tier_strata()
         "Hydro-Mill south_headland_pines full-zone canopy coverage {:.2}% must be in 55%-80%",
         pilot_full_cov * 100.0
     );
+
+    // Fix 3 altitude gate: ZERO winter/snow/rime/frost trees below y = 140 m!
+    let low_alt_snow_trees: Vec<_> = pilot_instances
+        .iter()
+        .filter(|inst| {
+            inst.position_q[1].to_meters() < 140.0
+                && seed_core::relief::habitat::is_snow_laden_species(&inst.entry_id)
+        })
+        .collect();
+    assert!(
+        low_alt_snow_trees.is_empty(),
+        "0 winter snow-laden trees allowed below y=140m (found {}: {:?})",
+        low_alt_snow_trees.len(),
+        low_alt_snow_trees.first().map(|i| (&i.entry_id, i.position_q[1].to_meters()))
+    );
 }
 
 // ---------------------------------------------------------------------------

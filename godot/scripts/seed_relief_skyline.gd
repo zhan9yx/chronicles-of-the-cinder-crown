@@ -809,11 +809,11 @@ func _build_entry_spatial_grid(entry: Dictionary) -> void:
 			for cx: int in range(cx0, cx1 + 1):
 				var ck: int = _cell_key(cx, cz)
 				if not cells.has(ck):
-					cells[ck] = PackedInt32Array([t])
+					cells[ck] = [t]
 					max_y[ck] = ty1
 					min_y[ck] = ty0
 				else:
-					(cells[ck] as PackedInt32Array).append(t)
+					(cells[ck] as Array).append(t)
 					if ty1 > float(max_y[ck]):
 						max_y[ck] = ty1
 					if ty0 < float(min_y[ck]):
@@ -898,9 +898,9 @@ func _profile_azimuth_plane(cam_pos: Vector3, dir_xz: Vector2, max_t: float) -> 
 			guard += 1
 			var ck: int = _cell_key(cx, cz)
 			if cells.has(ck):
-				var bucket: PackedInt32Array = cells[ck] as PackedInt32Array
+				var bucket: Array = cells[ck] as Array
 				for bi: int in range(bucket.size()):
-					var b: int = bucket[bi] * 3
+					var b: int = int(bucket[bi]) * 3
 					var hit_res: Vector3 = _intersect_tri_vertical_plane(
 						cam_pos, ux, uz, nx, nz, max_t,
 						tris[b], tris[b + 1], tris[b + 2]
@@ -910,7 +910,7 @@ func _profile_azimuth_plane(cam_pos: Vector3, dir_xz: Vector2, max_t: float) -> 
 					var el_deg: float = hit_res.x
 					var d_m: float = hit_res.y
 
-					if cat == CAT_HORIZON or cat == CAT_TERRAIN:
+					if cat == CAT_HORIZON:
 						hz_hit = true
 						if el_deg > hz_best_el:
 							hz_best_el = el_deg
@@ -1278,9 +1278,9 @@ func _measure_backdrop_behind_landmark(lid: String, cam_pos: Vector3, far_m: flo
 				guard += 1
 				var ck: int = _cell_key(cx, cz)
 				if cells.has(ck):
-					var bucket: PackedInt32Array = cells[ck] as PackedInt32Array
+					var bucket: Array = cells[ck] as Array
 					for bi: int in range(bucket.size()):
-						var b: int = bucket[bi] * 3
+						var b: int = int(bucket[bi]) * 3
 						var hit_res: Vector3 = _intersect_tri_vertical_plane(
 							cam_pos, ux, uz, nx, nz, far_m,
 							tris[b], tris[b + 1], tris[b + 2]
@@ -1388,9 +1388,9 @@ func _raycast_tri_grid_2d(
 			var ray_min_y: float = minf(ya, yb) - 0.5
 			var ray_max_y: float = maxf(ya, yb) + 0.5
 			if ray_min_y <= float(max_y_map[ck]) and ray_max_y >= float(min_y_map[ck]):
-				var bucket: PackedInt32Array = cells[ck] as PackedInt32Array
+				var bucket: Array = cells[ck] as Array
 				for bi: int in range(bucket.size()):
-					var b: int = bucket[bi] * 3
+					var b: int = int(bucket[bi]) * 3
 					var ht: float = _moller_trumbore(orig, dir, tris[b], tris[b + 1], tris[b + 2], best_t)
 					if ht < best_t:
 						best_t = ht

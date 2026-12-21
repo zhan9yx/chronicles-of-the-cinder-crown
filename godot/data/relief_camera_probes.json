@@ -149,12 +149,12 @@
       "id": "H3",
       "group": "hydromill_pilot",
       "source": "v05_terrain_city_spec_sec_5_2",
-      "pos": [-204.0, 43.62, -548.0],
-      "look_at": [300.0, 148.0, -1150.0],
+      "pos": [-184.0, 60.12, -584.0],
+      "look_at": [250.0, 155.0, -1150.0],
       "fov_deg": 72.0,
       "far_m": 4500.0,
       "target_landmarks": ["L18", "L20", "L17", "L19", "L15", "L13"],
-      "purpose": "Mill-to-Guild climbing corner crest above Guild Terrace framing stepped roofs, inner rampart, L18 twin bell spire (192, 180, -1144), L20 east keep (544, 184, -1184), and northern alpine horizon."
+      "purpose": "Mill-to-Guild climbing ridge overlook above Guild Corner framing 5+ stepped hillside roofs/plinths, midground Guild/Rampart walls, unobstructed L18 twin bell spire (192, 180, -1144), L20 east keep (544, 184, -1184), and all 3 northern alpine horizon layers (near headland, mid hills, far peaks)."
     },
     {
       "id": "V1",

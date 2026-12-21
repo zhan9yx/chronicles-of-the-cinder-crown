@@ -873,6 +873,8 @@ func _populate_five_zone_curated_props(hydrator: SeedAssetHydrator) -> int:
 		var hnode: Node3D = hres.get("node", null) as Node3D
 		if hnode != null:
 			hnode.set_meta("slice_zone", zone_key)
+			if _relief_v5_active:
+				hnode.set_meta("relief_category", "other")
 			# Ground bottom cleanly
 			var b: AABB = hres.get("bounds", AABB()) as AABB
 			if b.size.length_squared() > 1e-4 and absf(b.position.y) <= 2.0:
@@ -903,6 +905,16 @@ func _populate_five_zone_curated_props(hydrator: SeedAssetHydrator) -> int:
 # ============================================================================
 
 func _populate_slice_trees_and_shrubs(hydrator: SeedAssetHydrator) -> Dictionary:
+	# DEF-04: In v0.5 mode, SeedHabitatRenderer renders the authoritative canopy forest & shrubs
+	# within its <= 215k triangle budget. Skip duplicate un-decimated LOD0 slice flora cleanly!
+	if _relief_v5_active:
+		return {
+			"catalog_trees_available": 0,
+			"catalog_shrubs_available": 0,
+			"catalog_hydrated": 0,
+			"v05_deferred_to_habitat": true,
+		}
+
 	var avail_trees: Array[String] = []
 	for tid: String in CATALOG_TREE_CANDIDATES:
 		if _catalog_glb_exists(tid):
@@ -1142,6 +1154,10 @@ func _populate_coastal_bluff_grove(
 ) -> Dictionary:
 	if _bluff_root == null:
 		return {"ok": false, "total_placed": 0, "fallback_count": 0}
+	if _relief_v5_active:
+		# In v0.5 mode, CoastalBluffGrove retains only non-foliage dry-stone walls & mossy boulders
+		# (all trees/shrubs/flora belong strictly to SeedHabitatRenderer within its <= 250k budget).
+		_bluff_root.set_meta("relief_category", "other")
 
 	var sampler: Node = terrain_streamer
 	var created_temp_sampler: bool = false
@@ -1254,6 +1270,9 @@ func _populate_coastal_bluff_grove(
 		if not _catalog_glb_exists(eid):
 			continue
 		var cat: String = str(spec["cat"])
+		# DEF-04: In v0.5 mode, skip duplicate un-decimated LOD0 bluff trees & shrubs (owned by SeedHabitatRenderer)
+		if _relief_v5_active and (cat == "tree" or cat == "shrub"):
+			continue
 		var wx: float = float(spec["x"])
 		var wz: float = float(spec["z"])
 		var yaw_deg: float = float(spec.get("yaw", 0.0))
@@ -1277,7 +1296,8 @@ func _populate_coastal_bluff_grove(
 			continue
 		if _relief_v5_active:
 			var bluff_pt := Vector3(wx, ground_y, wz)
-			if ground_y - min_edge_y > 1.85:
+			var max_drop_ok: float = 2.45 if (cat == "wall" or cat == "boulder") else 1.85
+			if ground_y - min_edge_y > max_drop_ok:
 				continue
 			if _v5_point_in_protected_volume(bluff_pt, fp_r + 0.5):
 				continue
@@ -1318,6 +1338,9 @@ func _populate_coastal_bluff_grove(
 		hnode.position.y = seated_y
 		hnode.set_meta("slice_zone", "coastal_bluff_grove")
 		hnode.set_meta("bluff_category", cat)
+		if _relief_v5_active:
+			hnode.set_meta("relief_category", "other")
+			_select_hydrated_lod_tier(hnode, 2)
 
 		_placed_bluff_items.append({
 			"id": hnode.name,
@@ -1688,6 +1711,28 @@ func _count_box_meshes_recursive(node: Node) -> int:
 	for child: Node in node.get_children():
 		count += _count_box_meshes_recursive(child)
 	return count
+
+
+func _select_hydrated_lod_tier(asset_root: Node3D, desired_lod: int) -> void:
+	if asset_root == null or not asset_root.has_meta("lod_nodes"):
+		return
+	var lod_map_raw: Variant = asset_root.get_meta("lod_nodes")
+	if not (lod_map_raw is Dictionary):
+		return
+	var lod_map: Dictionary = lod_map_raw as Dictionary
+	var chosen_tier: int = desired_lod
+	if not (lod_map.get(chosen_tier, []) is Array) or (lod_map.get(chosen_tier, []) as Array).is_empty():
+		for fallback_tier: int in [1, 0]:
+			if lod_map.get(fallback_tier, []) is Array and not (lod_map.get(fallback_tier, []) as Array).is_empty():
+				chosen_tier = fallback_tier
+				break
+	for tier_key: int in [0, 1, 2]:
+		var grp: Variant = lod_map.get(tier_key, [])
+		if grp is Array:
+			var vis_flag: bool = (tier_key == chosen_tier)
+			for n_raw: Variant in (grp as Array):
+				if typeof(n_raw) == TYPE_OBJECT and is_instance_valid(n_raw) and n_raw is Node3D:
+					(n_raw as Node3D).visible = vis_flag
 
 
 func _append_chamfered_stone(st: SurfaceTool, center: Vector3, size: Vector3, bevel: float, col: Color, uv_tag: Vector2) -> void:

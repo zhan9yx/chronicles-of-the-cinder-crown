@@ -1364,40 +1364,194 @@ fn violates_view_corridor_sightline(
     false
 }
 
-/// Pure physical surface albedo strictly independent of camera distance (ZERO vertex fog baking).
+#[derive(Debug, Clone, Copy)]
+struct HorizonTerraceExclusion {
+    /// Raw terrace footprint `[min_x, min_z, max_x, max_z]` (unpadded).
+    raw_bounds: [f64; 4],
+    /// Padded exclusion footprint `[min_x, min_z, max_x, max_z]` inside which no Horizon quad may overlap.
+    padded_bounds: [f64; 4],
+    /// Top elevation of the built Capital terrace wall (meters), or `None` for non-walled exclusion boxes.
+    top_y_m: Option<f64>,
+}
+
+/// Authoritative built outer Capital terraces from `capital_site_plan.json` (excluding open seabed & wilderness),
+/// ensuring Horizon Rings 1-2 NEVER poke green terrain triangles through vertical grey stone city walls.
+const CAPITAL_OUTER_TERRACE_FOOTPRINTS: &[([f64; 4], f64)] = &[
+    ([-460.0, -64.0, 460.0, 24.0], 0.0),      // t0_seawall_apron
+    ([-660.0, -260.0, -460.0, -40.0], 0.0),   // t0_west_locks_quay
+    ([-460.0, -265.0, -140.0, -64.0], 2.0),   // t0_west_wharf_deck
+    ([140.0, -265.0, 460.0, -64.0], 2.0),     // t0_east_quay_deck
+    ([300.0, -92.0, 430.0, -8.0], 4.0),       // t0_east_bastion_pad
+    ([-220.0, -520.0, 780.0, -296.0], 12.0),  // t1_port_market_terrace
+    ([-620.0, -660.0, -280.0, -600.0], 38.0), // t2_lower_aqueduct_bank
+    ([-700.0, -740.0, -570.0, -640.0], 44.0), // t2_west_cliff_forge
+    ([-610.0, -930.0, -260.0, -830.0], 50.0), // t2_upper_aqueduct_bank
+    ([-210.0, -800.0, 80.0, -520.0], 42.0),   // t2_guild_terrace_west
+    ([80.0, -800.0, 480.0, -520.0], 44.0),    // t2_spine_switchback_deck
+    ([480.0, -780.0, 780.0, -520.0], 40.0),   // t2_east_cove_terrace
+    ([60.0, -1020.0, 720.0, -800.0], 78.0),   // t3_inner_rampart_terrace
+    ([-220.0, -1060.0, 60.0, -820.0], 86.0),  // t3_merchant_crescent_deck
+    ([120.0, -1220.0, 470.0, -1030.0], 136.0), // t4_acropolis_civic_plaza
+    ([260.0, -1360.0, 440.0, -1220.0], 148.0), // t5_high_reservoir_deck
+    ([470.0, -1280.0, 660.0, -1090.0], 152.0), // t5_eastern_keep_bailey
+];
+
+fn build_horizon_exclusions(
+    plan: &ReliefSitePlan,
+    options: &HorizonRingOptions,
+    ring_idx: u8,
+) -> Vec<HorizonTerraceExclusion> {
+    let mut out = Vec::new();
+    if ring_idx == 1 {
+        let ex = options.city_exclusion_bounds.unwrap_or(plan.bounds_xz);
+        out.push(HorizonTerraceExclusion {
+            raw_bounds: ex,
+            padded_bounds: ex,
+            top_y_m: None,
+        });
+    } else if let Some(ex) = options.city_exclusion_bounds {
+        out.push(HorizonTerraceExclusion {
+            raw_bounds: ex,
+            padded_bounds: ex,
+            top_y_m: None,
+        });
+    }
+
+    let is_capital_world = plan.region_id == "hydromill_mountain_pilot"
+        || plan.base_plan.contains("capital_site_plan");
+    if ring_idx <= 2 && is_capital_world {
+        let pad_m = if ring_idx == 1 { 6.0 } else { 8.0 };
+        for &(raw, top_y) in CAPITAL_OUTER_TERRACE_FOOTPRINTS {
+            out.push(HorizonTerraceExclusion {
+                raw_bounds: raw,
+                padded_bounds: [
+                    raw[0] - pad_m,
+                    raw[1] - pad_m,
+                    raw[2] + pad_m,
+                    raw[3] + pad_m,
+                ],
+                top_y_m: Some(top_y),
+            });
+        }
+    }
+    out
+}
+
+#[inline]
+fn point_to_aabb_dist_xz(wx: f64, wz: f64, b: [f64; 4]) -> f64 {
+    let dx = if wx < b[0] {
+        b[0] - wx
+    } else if wx > b[2] {
+        wx - b[2]
+    } else {
+        0.0
+    };
+    let dz = if wz < b[1] {
+        b[1] - wz
+    } else if wz > b[3] {
+        wz - b[3]
+    } else {
+        0.0
+    };
+    (dx * dx + dz * dz).sqrt()
+}
+
+#[inline]
+fn horizon_smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
+    let t = ((x - edge0) / (edge1 - edge0).max(1e-6)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+#[inline]
+fn horizon_hash2(ix: i64, iz: i64) -> f64 {
+    let mut h = (ix as u64).wrapping_mul(0x9E37_79B1_85EB_CA87)
+        ^ (iz as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
+        ^ 0x243F_6A88_85A3_08D3;
+    h ^= h >> 30;
+    h = h.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    h ^= h >> 27;
+    h = h.wrapping_mul(0x94D0_49BB_1331_11EB);
+    h ^= h >> 31;
+    ((h >> 11) as f64) * (1.0 / ((1_u64 << 53) as f64))
+}
+
+fn horizon_vnoise(wx: f64, wz: f64, wavelength_m: f64) -> f64 {
+    let sx = wx / wavelength_m;
+    let sz = wz / wavelength_m;
+    let fx = sx.floor();
+    let fz = sz.floor();
+    let ix = fx as i64;
+    let iz = fz as i64;
+    let tx = sx - fx;
+    let tz = sz - fz;
+    let ux = tx * tx * (3.0 - 2.0 * tx);
+    let uz = tz * tz * (3.0 - 2.0 * tz);
+    let v00 = horizon_hash2(ix, iz);
+    let v10 = horizon_hash2(ix + 1, iz);
+    let v01 = horizon_hash2(ix, iz + 1);
+    let v11 = horizon_hash2(ix + 1, iz + 1);
+    let nx0 = v00 + (v10 - v00) * ux;
+    let nx1 = v01 + (v11 - v01) * ux;
+    nx0 + (nx1 - nx0) * uz
+}
+
+/// Pure physical surface albedo strictly independent of camera distance (ZERO vertex fog baking,
+/// ZERO horizontal contour striping — natural multi-scale granite/slate crags + slope-aware high snowcaps).
 fn pure_horizon_albedo(
+    wx: f64,
+    wz: f64,
+    normal: [f32; 3],
     weights: [f32; 4],
     lithology: LithologyId,
     wetness: f32,
     y_m: f32,
-) -> [f32; 4] {
+) -> ([f32; 4], f32) {
     // Channel layout from `surface.rs`:
     // [0] grass_turf, [1] rock_strata, [2] damp_earth_moss, [3] cobble_sand_snow
     let grass_rgb = if y_m > 120.0 {
-        [0.34_f32, 0.42, 0.24]
+        [0.32_f32, 0.40, 0.23]
     } else {
-        [0.29_f32, 0.46, 0.22]
+        [0.27_f32, 0.44, 0.21]
     };
     let rock_rgb = match lithology {
-        LithologyId::Granite => [0.54, 0.55, 0.58],
-        LithologyId::Basalt => [0.27, 0.28, 0.31],
-        LithologyId::Sandstone => [0.64, 0.53, 0.40],
-        LithologyId::Shale => [0.38, 0.40, 0.43],
-        LithologyId::Scree => [0.47, 0.45, 0.42],
-        LithologyId::CoastalCliff => [0.56, 0.54, 0.49],
-        LithologyId::Alluvium => [0.44, 0.40, 0.34],
-        LithologyId::Limestone => [0.58, 0.56, 0.50],
+        LithologyId::Granite => [0.51, 0.53, 0.57],
+        LithologyId::Basalt => [0.27, 0.29, 0.33],
+        LithologyId::Sandstone => [0.62, 0.52, 0.40],
+        LithologyId::Shale => [0.39, 0.41, 0.46],
+        LithologyId::Scree => [0.46, 0.45, 0.44],
+        LithologyId::CoastalCliff => [0.54, 0.52, 0.48],
+        LithologyId::Alluvium => [0.43, 0.39, 0.33],
+        LithologyId::Limestone => [0.56, 0.55, 0.51],
     };
-    let moss_earth_rgb = [0.24_f32, 0.34, 0.20];
-    let special_rgb = if y_m >= 155.0 {
-        // High-altitude alpine snow cap (pure un-fogged albedo; aerial scattering happens in shader).
-        [0.91_f32, 0.93, 0.96]
-    } else if y_m <= 5.5 {
+    let moss_earth_rgb = [0.23_f32, 0.33, 0.19];
+
+    // Multi-scale non-periodic rocky crag variation (rotated axes, strictly ZERO periodic sin(y) bands).
+    let rx = wx * 0.81915 - wz * 0.57358;
+    let rz = wx * 0.57358 + wz * 0.81915;
+    let crag_coarse = horizon_vnoise(wx + 41.0, wz - 73.0, 145.0) as f32;
+    let crag_mid = horizon_vnoise(rx + f64::from(y_m) * 0.22, rz - f64::from(y_m) * 0.18, 46.0) as f32;
+    let crag_mix = (0.58 * crag_coarse + 0.42 * crag_mid).clamp(0.0, 1.0);
+
+    // Slope-aware high-altitude alpine snowcap starting cleanly at y >= 260 m (modulated by ridge & north aspect).
+    let north_aspect = (-normal[2]).clamp(0.0, 1.0);
+    let steep_w = 1.0 - horizon_smoothstep(0.50, 0.86, f64::from(normal[1])) as f32;
+    let ridge_jitter = (crag_coarse - 0.5) * 32.0 + (crag_mid - 0.5) * 16.0;
+    let eff_snowline = 260.0 - north_aspect * 28.0 + steep_w * 72.0 + ridge_jitter;
+    let snow_w = (horizon_smoothstep(
+        f64::from(eff_snowline - 22.0),
+        f64::from(eff_snowline + 48.0),
+        f64::from(y_m),
+    ) * horizon_smoothstep(0.40, 0.72, f64::from(normal[1]))) as f32;
+
+    let special_rgb = if y_m <= 5.5 {
         // Coastal sand/shingle.
         [0.72_f32, 0.66, 0.54]
+    } else if snow_w > 0.01 {
+        // High-altitude alpine snow cap (pure un-fogged albedo; aerial scattering happens in shader).
+        [0.91_f32, 0.93, 0.96]
     } else {
-        // Dressed warm stone / scree highlight.
-        [0.57_f32, 0.54, 0.49]
+        // Granite/slate crag rock highlight (no low-altitude white banding!).
+        [0.48_f32, 0.50, 0.54]
     };
 
     let mut r = weights[0] * grass_rgb[0]
@@ -1413,12 +1567,36 @@ fn pure_horizon_albedo(
         + weights[2] * moss_earth_rgb[2]
         + weights[3] * special_rgb[2];
 
+    // Blend sloped granite/slate grey-blue crag rock on high mountain walls (y > 110 m).
+    let alpine_rock_w =
+        steep_w * (horizon_smoothstep(105.0, 220.0, f64::from(y_m)) as f32) * 0.52;
+    let slate_r = 0.40 + 0.19 * crag_mix;
+    let slate_g = 0.43 + 0.18 * crag_mix;
+    let slate_b = 0.48 + 0.17 * crag_mix;
+    r = r * (1.0 - alpine_rock_w) + slate_r * alpine_rock_w;
+    g = g * (1.0 - alpine_rock_w) + slate_g * alpine_rock_w;
+    b = b * (1.0 - alpine_rock_w) + slate_b * alpine_rock_w;
+
+    // Subtle organic surface variation across ridges & valleys.
+    let var_mul = 0.93 + 0.14 * crag_mix;
+    r *= var_mul;
+    g *= var_mul;
+    b *= var_mul;
+
+    // Blend clean raw high-altitude snowcap (un-fogged RGB > 0.85 on >= 480 m crests).
+    if snow_w > 0.005 {
+        let s_mix = (snow_w * 0.88).clamp(0.0, 1.0);
+        r = r * (1.0 - s_mix) + 0.92 * s_mix;
+        g = g * (1.0 - s_mix) + 0.94 * s_mix;
+        b = b * (1.0 - s_mix) + 0.97 * s_mix;
+    }
+
     // Subtle physical darkening on wet rock / shoreline (no blue distance haze!).
-    let wet_darken = 1.0 - 0.16 * wetness.clamp(0.0, 1.0);
+    let wet_darken = 1.0 - 0.16 * wetness.clamp(0.0, 1.0) * (1.0 - snow_w);
     r = (r * wet_darken).clamp(0.02, 0.98);
     g = (g * wet_darken).clamp(0.02, 0.98);
     b = (b * wet_darken).clamp(0.02, 0.98);
-    [r, g, b, 1.0]
+    ([r, g, b, 1.0], snow_w)
 }
 
 fn build_adaptive_horizon_ring_mesh(
@@ -1452,12 +1630,9 @@ fn build_adaptive_horizon_ring_mesh(
     let half_roots = (spec.outer_m / spec.root_step_m).ceil() as i32;
     let hole_r = (spec.inner_m - spec.overlap_m).max(0.0);
 
-    // Ring 1 city exclusion box (defaults to `plan.bounds_xz` when `None`).
-    let excl_bounds: Option<[f64; 4]> = if ring_idx == 1 {
-        Some(options.city_exclusion_bounds.unwrap_or(plan.bounds_xz))
-    } else {
-        options.city_exclusion_bounds
-    };
+    // Active city exclusion rectangles covering BOTH the pilot box AND all built outer Capital terraces
+    // on Rings 1-2 so zero green Horizon triangles ever poke through outer grey stone city walls.
+    let excl_rects = build_horizon_exclusions(plan, options, ring_idx);
 
     let screen_h = options.screen_height_px.clamp(360.0, 4320.0);
     let fov_y_rad = options.fov_y_deg.clamp(25.0, 120.0).to_radians();
@@ -1512,10 +1687,8 @@ fn build_adaptive_horizon_ring_mesh(
         if hole_r > 0.0 && max_cheb <= hole_r {
             return true;
         }
-        if let Some(ex) = excl_bounds {
-            if aabb_contained(b, ex) {
-                return true;
-            }
+        if excl_rects.iter().any(|ex| aabb_contained(b, ex.padded_bounds)) {
+            return true;
         }
         // Final center check against exact outer_m when cell is at finest resolution handled later.
         let _ = (cx, cz);
@@ -1550,7 +1723,7 @@ fn build_adaptive_horizon_ring_mesh(
             && max_cheb > hole_r
             && ((b[0] - anchor_x).abs().min((b[2] - anchor_x).abs()) < hole_r
                 && (b[1] - anchor_z).abs().min((b[3] - anchor_z).abs()) < hole_r);
-        let straddles_excl = excl_bounds.is_some_and(|ex| aabb_overlaps(b, ex));
+        let straddles_excl = excl_rects.iter().any(|ex| aabb_overlaps(b, ex.padded_bounds));
 
         let fine_span = 1_i64 << (spec.max_depth - k.depth);
         let gx0 = i64::from(k.ix) * fine_span;
@@ -1560,8 +1733,9 @@ fn build_adaptive_horizon_ring_mesh(
         let half = fine_span / 2;
 
         let mut split = false;
+        let excl_refine_step = if ring_idx == 1 { 8.0 } else { 16.0 };
         if k.depth < spec.max_depth {
-            if straddles_excl && step > 16.0 {
+            if straddles_excl && step > excl_refine_step {
                 split = true;
             } else if straddles_hole && step > spec.base_land_step_m * 4.0 {
                 split = true;
@@ -1653,10 +1827,8 @@ fn build_adaptive_horizon_ring_mesh(
             if hole_r > 0.0 && min_cheb_center < hole_r {
                 continue;
             }
-            if let Some(ex) = excl_bounds {
-                if aabb_overlaps(b, ex) {
-                    continue;
-                }
+            if excl_rects.iter().any(|ex| aabb_overlaps(b, ex.padded_bounds)) {
+                continue;
             }
             if ring_idx == 1 && options.trim_city_sightline {
                 let hc = sample_elev_grid(gx0 + half, gz0 + half);
@@ -1701,10 +1873,8 @@ fn build_adaptive_horizon_ring_mesh(
                         if c_cheb > spec.outer_m || (hole_r > 0.0 && c_cheb < hole_r) {
                             continue;
                         }
-                        if let Some(ex) = excl_bounds {
-                            if aabb_overlaps(cb, ex) {
-                                continue;
-                            }
+                        if excl_rects.iter().any(|ex| aabb_overlaps(cb, ex.padded_bounds)) {
+                            continue;
                         }
                         if ring_idx == 1 && options.trim_city_sightline {
                             let hc = field.sample_elevation_only(ccx, ccz);
@@ -1752,6 +1922,27 @@ fn build_adaptive_horizon_ring_mesh(
         let macro_s = field.sample_macro(wx, wz);
         let mut y_m = macro_s.elevation;
 
+        // Smooth outer-rim depression along Capital stone terrace walls (Rings 1-2) so neighboring
+        // terrain triangles meet the outside of vertical grey walls cleanly below coping without poking through.
+        if ring_idx <= 2 {
+            for ex in &excl_rects {
+                let Some(top_y) = ex.top_y_m else {
+                    continue;
+                };
+                if top_y < 10.0 {
+                    continue;
+                }
+                let d_wall = point_to_aabb_dist_xz(wx, wz, ex.raw_bounds);
+                if d_wall < 88.0 {
+                    let ceiling_y = top_y - 1.5;
+                    if y_m > ceiling_y {
+                        let t_blend = horizon_smoothstep(4.0, 88.0, d_wall);
+                        y_m = ceiling_y + (y_m - ceiling_y) * t_blend;
+                    }
+                }
+            }
+        }
+
         // Subtle overlap tuck strictly inside `[hole_r, inner_m)` so Ring k slides cleanly under
         // Ring k-1 without Z-fighting (never affects peaks outside the narrow seam strip).
         let cheb = (wx - anchor_x).abs().max((wz - anchor_z).abs());
@@ -1775,9 +1966,9 @@ fn build_adaptive_horizon_ring_mesh(
         let nlen = (nx * nx + 1.0 + nz * nz).sqrt();
         let normal = [nx / nlen, 1.0 / nlen, nz / nlen];
 
-        let base_mat = if y_m >= 175.0 && normal[1] > 0.62 {
+        let base_mat = if y_m >= 260.0 && normal[1] > 0.58 {
             ReliefMaterialId::SNOW
-        } else if macro_s.cliff_mask >= 0.45 || macro_s.slope_6m >= 0.78 {
+        } else if macro_s.cliff_mask >= 0.45 || macro_s.slope_6m >= 0.78 || y_m >= 185.0 {
             macro_s.lithology.default_material()
         } else if y_m <= 2.5 {
             ReliefMaterialId::SAND
@@ -1786,8 +1977,14 @@ fn build_adaptive_horizon_ring_mesh(
         };
 
         let surf = sample_surface(wx, y_m, wz, base_mat, &macro_s, macro_s.wetness, normal);
-        let (c0, c1) = pack_surface_material_channels(&surf);
-        let col = pure_horizon_albedo(c1, surf.lithology, surf.wetness, y_m as f32);
+        let (c0, mut c1) = pack_surface_material_channels(&surf);
+        let (col, snow_w) =
+            pure_horizon_albedo(wx, wz, normal, c1, surf.lithology, surf.wetness, y_m as f32);
+        if y_m >= 230.0 {
+            c1[3] = snow_w;
+        } else if y_m > 6.0 {
+            c1[3] = 0.0;
+        }
 
         let y_f32 = y_m as f32;
         let vid = positions.len() as u32;
@@ -1988,10 +2185,12 @@ fn build_adaptive_horizon_ring_mesh(
         let uvb = uvs[vb as usize];
 
         let base_idx = positions.len() as u32;
+        let skirt_bot_a = (pa[1] - spec.skirt_drop_m).min(-12.0);
+        let skirt_bot_b = (pb[1] - spec.skirt_drop_m).min(-12.0);
         positions.push(pa);
         positions.push(pb);
-        positions.push([pb[0], pb[1] - spec.skirt_drop_m, pb[2]]);
-        positions.push([pa[0], pa[1] - spec.skirt_drop_m, pa[2]]);
+        positions.push([pb[0], skirt_bot_b, pb[2]]);
+        positions.push([pa[0], skirt_bot_a, pa[2]]);
 
         for _ in 0..4 {
             normals.push(n_out);

@@ -52,11 +52,30 @@ pub const DEFAULT_MIN_ROOT_EMBED_M: f64 = 0.08;
 /// Maximum root embedment depth in meters (`0.20 m`).
 pub const DEFAULT_MAX_ROOT_EMBED_M: f64 = 0.20;
 
+/// Minimum elevation in meters for winter snow-laden alpine conifer species (`y >= 140.0 m`).
+pub const SNOW_TREE_MIN_ELEVATION_M: f64 = 140.0;
+
+/// Returns `true` if a catalog flora ID represents a winter/snow/rime/frost conifer species.
+pub fn is_snow_laden_species(entry_id: &str) -> bool {
+    let low = entry_id.to_ascii_lowercase();
+    low.contains("snow") || low.contains("rime") || low.contains("frost") || low.contains("winter")
+}
+
 // ---------------------------------------------------------------------------
 // Verified Real Catalog Species Pools (aligned with seed_terrain_streamer.gd)
 // ---------------------------------------------------------------------------
 
+/// Green coastal/montane conifers & slender highland trees for spring low/mid-altitude slopes (`y < 140 m`).
 const TREE_POOL_PINE_HIGHLAND: &[&str] = &[
+    "c10_alp_cliff_welcome_pine",
+    "c10_alp_twin_trunk_black_pine",
+    "c10_bir_towering_silver_poplar",
+    "c10_bir_twin_trunk_silverbirch",
+    "c10_bir_vine_draped_ancient_elm",
+];
+
+/// High-altitude snow-laden alpine conifers strictly gated to `y >= SNOW_TREE_MIN_ELEVATION_M` (`140 m`).
+const TREE_POOL_ALPINE_SNOW: &[&str] = &[
     "c10_alp_cliff_welcome_pine",
     "c1_flora_winter_snowladen_larch",
     "c5_flr_winter_rime_snow_spruce",
@@ -74,6 +93,7 @@ const TREE_POOL_BROADLEAF_FOREST: &[&str] = &[
 
 const TREE_POOL_COASTAL_HEADLAND: &[&str] = &[
     "c10_alp_cliff_welcome_pine",
+    "c10_alp_twin_trunk_black_pine",
     "c1_flora_summer_canopy_white_oak",
     "c10_bir_waterside_weeping_willow",
 ];
@@ -433,7 +453,11 @@ pub fn crown_radius_m(entry_id: &str, scale: f32) -> f64 {
         "c5_flr_spring_blossom_cherry_tree"
         | "c5_flr_golden_ginkgo_fan_canopy"
         | "c6_home_red_apple_tree" => 3.25,
-        "c10_alp_cliff_welcome_pine" => 3.25,
+        "c10_alp_cliff_welcome_pine" => 3.20,
+        "c10_alp_twin_trunk_black_pine"
+        | "c10_bir_towering_silver_poplar"
+        | "c10_bir_twin_trunk_silverbirch" => 3.10,
+        "c10_bir_vine_draped_ancient_elm" => 3.15,
         "c1_flora_winter_snowladen_larch"
         | "c5_flr_winter_rime_snow_spruce"
         | "c10_alp_heavy_snow_tower_fir"
@@ -451,6 +475,10 @@ pub fn instance_height_m(layer: HabitatLayer, entry_id: &str, scale: f32) -> f64
             "c10_alp_heavy_snow_tower_fir" | "c10_bir_buttress_giant_whitebirch" => 11.5,
             "c10_bir_tiered_canopy_ancient_oak" | "c1_flora_summer_canopy_white_oak" => 10.5,
             "c10_alp_cliff_welcome_pine"
+            | "c10_alp_twin_trunk_black_pine"
+            | "c10_bir_towering_silver_poplar"
+            | "c10_bir_twin_trunk_silverbirch"
+            | "c10_bir_vine_draped_ancient_elm"
             | "c5_flr_winter_rime_snow_spruce"
             | "c1_flora_winter_snowladen_larch" => 9.8,
             _ => 9.5,
@@ -1292,9 +1320,18 @@ fn sample_single_habitat_layer(
             };
             let placed_y_q = hit.y_q.saturating_sub(embed_q);
             let placed_y = placed_y_q.to_meters();
-            let inst_h = instance_height_m(layer, cand.entry_id, cand.scale);
+            // Hard altitude gate: winter snow-laden species ONLY spawn at alpine altitude y >= 140 m.
+            let final_entry_id = if hit.y_m() < SNOW_TREE_MIN_ELEVATION_M
+                && is_snow_laden_species(cand.entry_id)
+            {
+                TREE_POOL_PINE_HIGHLAND
+                    [(cand.instance_id as usize) % TREE_POOL_PINE_HIGHLAND.len()]
+            } else {
+                cand.entry_id
+            };
+            let inst_h = instance_height_m(layer, final_entry_id, cand.scale);
             let top_y = placed_y + inst_h;
-            let corridor_pad = corridor_horizontal_pad(layer, cand.entry_id, cand.scale);
+            let corridor_pad = corridor_horizontal_pad(layer, final_entry_id, cand.scale);
 
             // Final authoritative 3D exclusion gate at the exact grounded coordinates!
             if query.is_protected(cand.wx, hit.y_m(), cand.wz)
@@ -1319,7 +1356,7 @@ fn sample_single_habitat_layer(
             out.push(HabitatInstance {
                 instance_id: cand.instance_id,
                 layer,
-                entry_id: cand.entry_id.to_string(),
+                entry_id: final_entry_id.to_string(),
                 position_q: [cand.x_q, placed_y_q, cand.z_q],
                 span_id,
                 yaw_rad: cand.yaw_rad,
@@ -1879,7 +1916,12 @@ fn select_species_entry_id(
     let biome_str = zone_opt.map(|z| z.biome.as_str()).unwrap_or("");
     let pool: &[&str] = match layer {
         HabitatLayer::CanopyTree | HabitatLayer::Sapling => {
-            if macro_sample.wetness >= 0.65 || biome_str.contains("river") || biome_str.contains("marsh") {
+            if macro_sample.elevation >= SNOW_TREE_MIN_ELEVATION_M {
+                TREE_POOL_ALPINE_SNOW
+            } else if macro_sample.wetness >= 0.65
+                || biome_str.contains("river")
+                || biome_str.contains("marsh")
+            {
                 TREE_POOL_RIPARIAN
             } else if biome_str.contains("pine")
                 || biome_str.contains("alpine")

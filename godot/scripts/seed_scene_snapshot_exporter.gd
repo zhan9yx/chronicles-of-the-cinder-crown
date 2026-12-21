@@ -287,6 +287,8 @@ func capture(root_node: Node, opts: Dictionary = {}) -> Dictionary:
 			"world_tick": int(runtime_meta.get("world_tick", 0)),
 			"quality_tier": str(runtime_meta.get("quality_tier", "High")),
 			"district_id": str(runtime_meta.get("district_id", "hydro_mill")),
+			"generator_version": int(runtime_meta.get("generator_version", 4)),
+			"relief_v5_active": bool(runtime_meta.get("relief_v5_active", false)),
 			"vertical_slice": _slice_bounds.duplicate(true),
 			"scene_digest": "",
 			"asset_digest": "",
@@ -516,7 +518,15 @@ func _extract_runtime_metadata(root_node: Node, opts: Dictionary) -> Dictionary:
 		"world_tick": int(opts.get("world_tick", 0)),
 		"quality_tier": str(opts.get("quality_tier", "High")),
 		"district_id": str(opts.get("district_id", "hydro_mill")),
+		"generator_version": int(opts.get("generator_version", 4)),
+		"relief_v5_active": bool(opts.get("relief_v5_active", false)),
 	}
+	if root_node.has_method("get_v5_relief_status"):
+		var v5_raw: Variant = root_node.call("get_v5_relief_status")
+		if v5_raw is Dictionary:
+			var v5d: Dictionary = v5_raw as Dictionary
+			out["generator_version"] = int(v5d.get("generatorVersion", out["generator_version"]))
+			out["relief_v5_active"] = bool(v5d.get("v5_relief_active", out["relief_v5_active"]))
 	if root_node.has_method("get_runtime_status"):
 		var st_raw: Variant = root_node.call("get_runtime_status")
 		if st_raw is Dictionary:
@@ -816,6 +826,8 @@ func _resolve_sky_preset(
 
 func _walk_scene_node(node: Node, parent_path: String, ctx: Dictionary) -> void:
 	var node_name: String = str(node.name)
+	if node_name == "_StagingReliefTiles" or node_name.begins_with("_RetiringHorizonRing_"):
+		return
 	var node_path: String = node_name if parent_path.is_empty() else ("%s/%s" % [parent_path, node_name])
 	var name_lower: String = node_name.to_lower()
 
@@ -979,8 +991,9 @@ func _process_multimesh_node(
 		else:
 			hsrc = "procedural_array_mesh"
 
-	# Check if this is a secondary sub-mesh part (MM_<eid>_p1, _p2...) of an already-packed GLB batch
-	var dedup_key: String = "%s::%s::%d" % [parent_path, eid, active_count]
+	# Check if this is a secondary sub-mesh part (MM_<eid>_p1, _p2... or Hab_*_Near_P1, _P2...) of an already-packed GLB batch
+	var hab_lod_tag: String = str(mmi.get_meta("habitat_lod", "")).strip_edges()
+	var dedup_key: String = "%s::%s::%s::%d" % [parent_path, eid, hab_lod_tag, active_count]
 	if part_index > 0 and not glb_path.is_empty() and hsrc != "fallback" and _mm_primary_by_key.has(dedup_key):
 		var primary_idx: int = int(_mm_primary_by_key[dedup_key])
 		if primary_idx >= 0 and primary_idx < _multimesh_batches.size():
@@ -1101,6 +1114,14 @@ func _process_multimesh_node(
 	}
 	if use_colors:
 		batch_dict["instance_colors_rgb"] = colors_rgb
+	if mmi.has_meta("relief_category"):
+		batch_dict["relief_category"] = str(mmi.get_meta("relief_category", ""))
+	if mmi.has_meta("habitat_layer"):
+		batch_dict["habitat_layer"] = int(mmi.get_meta("habitat_layer", -1))
+	if mmi.has_meta("habitat_tile_key"):
+		batch_dict["habitat_tile_key"] = str(mmi.get_meta("habitat_tile_key", ""))
+	if not hab_lod_tag.is_empty():
+		batch_dict["habitat_lod"] = hab_lod_tag
 
 	var batch_idx: int = _multimesh_batches.size()
 	_multimesh_batches.append(batch_dict)
@@ -1421,6 +1442,7 @@ func _build_dynamic_surface_record(
 	var vert_count: int = 0
 	var tri_count: int = 0
 	var has_vcolor: bool = false
+	var has_semantic_channels: bool = false
 	if mesh is ArrayMesh:
 		var am: ArrayMesh = mesh as ArrayMesh
 		for s_idx: int in range(surf_count):
@@ -1428,8 +1450,11 @@ func _build_dynamic_surface_record(
 			var ilen: int = am.surface_get_array_index_len(s_idx)
 			vert_count += vlen
 			tri_count += (ilen / 3) if ilen > 0 else (vlen / 3)
-			if (am.surface_get_format(s_idx) & Mesh.ARRAY_FORMAT_COLOR) != 0:
+			var sfmt: int = am.surface_get_format(s_idx)
+			if (sfmt & Mesh.ARRAY_FORMAT_COLOR) != 0:
 				has_vcolor = true
+			if ((sfmt & Mesh.ARRAY_FORMAT_CUSTOM0) != 0) and ((sfmt & Mesh.ARRAY_FORMAT_CUSTOM1) != 0):
+				has_semantic_channels = true
 	elif mesh is PrimitiveMesh:
 		var pm: PrimitiveMesh = mesh as PrimitiveMesh
 		var arrays: Array = pm.get_mesh_arrays()
@@ -1475,7 +1500,11 @@ func _build_dynamic_surface_record(
 		shader_params["vertex_color_use_as_albedo"] = bm.vertex_color_use_as_albedo
 
 	var domain: String = _infer_surface_domain(node_path, shader_role)
-	return {
+	var parent_n: Node = mi.get_parent()
+	var relief_cat: String = str(mi.get_meta("relief_category", ""))
+	if relief_cat.is_empty() and parent_n != null and parent_n.has_meta("relief_category"):
+		relief_cat = str(parent_n.get_meta("relief_category", ""))
+	var rec: Dictionary = {
 		"node_path": node_path,
 		"node_name": str(mi.name),
 		"mesh_class": mesh.get_class(),
@@ -1485,6 +1514,7 @@ func _build_dynamic_surface_record(
 		"shader_params": shader_params,
 		"material_class": mat_class,
 		"has_vertex_colors": has_vcolor,
+		"has_semantic_channels": has_semantic_channels,
 		"has_textures": has_textures,
 		"is_translucent": is_translucent,
 		"surface_count": surf_count,
@@ -1494,6 +1524,16 @@ func _build_dynamic_surface_record(
 		"bounds": _aabb_dict(world_aabb),
 		"in_vertical_slice": in_slice,
 	}
+	if not relief_cat.is_empty():
+		rec["relief_category"] = relief_cat
+	if mi.has_meta("horizon_ring_index"):
+		rec["horizon_ring_index"] = int(mi.get_meta("horizon_ring_index", 0))
+	elif parent_n != null and parent_n.has_meta("horizon_ring_index"):
+		rec["horizon_ring_index"] = int(parent_n.get_meta("horizon_ring_index", 0))
+	if parent_n != null and parent_n.has_meta("tile_x") and parent_n.has_meta("tile_z"):
+		rec["tile_coords"] = [int(parent_n.get_meta("tile_x", 0)), int(parent_n.get_meta("tile_z", 0))]
+		rec["lod"] = int(parent_n.get_meta("lod", 0))
+	return rec
 
 
 func _classify_primitive_reason(
@@ -2202,6 +2242,8 @@ func _classify_shader_role(mat: Material, node_path: String, mesh: Mesh) -> Stri
 			role = "distance_haze"
 		elif not spath.is_empty():
 			role = spath.get_file().get_basename()
+		elif sm.shader != null and (sm.shader.code.contains("seed_horizon_aerial") or sm.shader.code.contains("seed_apply_unified_aerial_perspective")):
+			role = "seed_horizon_aerial"
 		else:
 			role = "custom_shader_inline"
 		_active_shader_paths[role] = true
@@ -2282,15 +2324,17 @@ func _mesh_has_vertex_colors(mesh: Mesh) -> bool:
 
 func _infer_surface_domain(node_path: String, shader_role: String) -> String:
 	var p: String = node_path.to_lower()
+	if p.contains("mountaincitypatch") or p.contains("/plinths/") or p.contains("/retainingwalls/") or p.contains("/climbingstreets/") or p.contains("/vaultedbridges/"):
+		return "mountain_city_masonry"
 	if shader_role == "capital_cobble_relief" or p.contains("capitalterrace"):
 		return "capital_terrace"
 	if shader_role == "seed_waterfall_volume" or p.contains("waterfall"):
 		return "waterfall"
 	if shader_role == "seed_water_surface" or p.contains("water"):
 		return "water"
-	if shader_role == "seed_flora_sprig_wind" or p.contains("vegchunk") or p.contains("foliage") or p.contains("flora"):
+	if shader_role == "seed_flora_sprig_wind" or p.contains("vegchunk") or p.contains("foliage") or p.contains("flora") or p.contains("seedhabitatrenderer"):
 		return "flora"
-	if p.contains("horizon"):
+	if shader_role == "seed_horizon_aerial" or p.contains("horizon"):
 		return "horizon"
 	if shader_role == "seed_terrain_triplanar_pbr" or p.contains("terrainchunk") or p.contains("voxelsurfacemesh"):
 		return "terrain_chunk"
@@ -2397,6 +2441,8 @@ func _aabb_overlaps_slice(bounds: AABB, fallback_pos: Vector3) -> bool:
 func _parse_multimesh_part_suffix(node_name: String) -> Dictionary:
 	var out: Dictionary = {"stem": node_name, "part_index": 0}
 	var p_pos: int = node_name.rfind("_p")
+	if p_pos <= 3:
+		p_pos = node_name.rfind("_P")
 	if p_pos > 3 and p_pos + 2 < node_name.length():
 		var tail: String = node_name.substr(p_pos + 2)
 		if tail.is_valid_int():
@@ -2405,6 +2451,125 @@ func _parse_multimesh_part_suffix(node_name: String) -> Dictionary:
 			if stem.begins_with("MM_"):
 				stem = stem.substr(3)
 			out["stem"] = stem
+	return out
+
+
+## Evaluate rich geological vertex colors from v0.5.0 CUSTOM0/CUSTOM1 semantic relief channels
+## matching `seed_terrain_triplanar_pbr.gdshader` (exposed layered rock strata on steep faces,
+## mossy pine duff/grass on gentle benches, wet dark stone near streams/tides, alpine snow).
+static func evaluate_v5_semantic_vertex_colors(
+	verts: PackedVector3Array,
+	normals: PackedVector3Array,
+	base_colors: PackedColorArray,
+	custom0: PackedFloat32Array,
+	custom1: PackedFloat32Array,
+	world_xform: Transform3D
+) -> PackedColorArray:
+	var count: int = verts.size()
+	var out := PackedColorArray()
+	out.resize(count)
+	var has_c0: bool = custom0.size() >= count * 4
+	var has_c1: bool = custom1.size() >= count * 4
+	var has_nrm: bool = normals.size() >= count
+	var has_bc: bool = base_colors.size() >= count
+	var n_basis: Basis = world_xform.basis.orthonormalized()
+
+	for i: int in range(count):
+		var wp: Vector3 = world_xform * verts[i]
+		var wn: Vector3 = (n_basis * normals[i]).normalized() if has_nrm else Vector3.UP
+		var bc: Color = base_colors[i] if has_bc else Color(0.52, 0.50, 0.46, 1.0)
+		var baked_ao: float = clampf(bc.a, 0.25, 1.0) if (has_bc and bc.a > 0.005) else 1.0
+		if not has_c0 or not has_c1:
+			out[i] = Color(bc.r, bc.g, bc.b, baked_ao)
+			continue
+
+		var c0_base: int = i * 4
+		var c1_base: int = i * 4
+		var lith_id: int = clampi(int(roundf(clampf(custom0[c0_base + 0], 0.0, 1.0) * 7.0)), 0, 7)
+		var wetness: float = clampf(custom0[c0_base + 1], 0.0, 1.0)
+		var macro_slope: float = clampf(custom0[c0_base + 2], 0.0, 1.0)
+		var soil_depth: float = clampf(custom0[c0_base + 3], 0.0, 1.0)
+
+		var w_grass: float = maxf(custom1[c1_base + 0], 0.0)
+		var w_rock: float = maxf(custom1[c1_base + 1], 0.0)
+		var w_moss: float = maxf(custom1[c1_base + 2], 0.0)
+		var w_spec: float = maxf(custom1[c1_base + 3], 0.0)
+		var w_sum: float = w_grass + w_rock + w_moss + w_spec
+		if w_sum > 0.001:
+			w_grass /= w_sum
+			w_rock /= w_sum
+			w_moss /= w_sum
+			w_spec /= w_sum
+		else:
+			w_rock = 1.0
+
+		# Steep faces >= 45 deg never render grass turf
+		var wall_t: float = 1.0 - smoothstep(0.45, 0.72, wn.y)
+		if wall_t > 0.001 and w_grass > 0.001:
+			var shifted: float = w_grass * wall_t
+			w_grass -= shifted
+			w_rock += shifted * (0.78 - 0.28 * wetness)
+			w_moss += shifted * (0.22 + 0.28 * wetness)
+
+		var lith_light := Color(0.67, 0.63, 0.55)
+		var lith_dark := Color(0.41, 0.41, 0.39)
+		var bed_thick: float = 2.5
+		match lith_id:
+			1:
+				lith_light = Color(0.32, 0.35, 0.39)
+				lith_dark = Color(0.14, 0.16, 0.20)
+				bed_thick = 4.0
+			2:
+				lith_light = Color(0.60, 0.61, 0.64)
+				lith_dark = Color(0.35, 0.37, 0.42)
+				bed_thick = 5.0
+			3:
+				lith_light = Color(0.44, 0.46, 0.49)
+				lith_dark = Color(0.22, 0.24, 0.28)
+				bed_thick = 1.5
+			4:
+				lith_light = Color(0.76, 0.59, 0.39)
+				lith_dark = Color(0.49, 0.31, 0.20)
+				bed_thick = 2.0
+			5:
+				lith_light = Color(0.56, 0.51, 0.43)
+				lith_dark = Color(0.34, 0.31, 0.26)
+				bed_thick = 1.5
+			6:
+				lith_light = Color(0.55, 0.53, 0.49)
+				lith_dark = Color(0.30, 0.30, 0.29)
+				bed_thick = 1.5
+			7:
+				lith_light = Color(0.64, 0.60, 0.53)
+				lith_dark = Color(0.28, 0.30, 0.32)
+				bed_thick = 3.0
+
+		var dip_y: float = wp.y - (wp.x * 0.024 + wp.z * 0.016)
+		var strata_t: float = 0.5 + 0.5 * sin(dip_y * (6.28318 / bed_thick))
+		var rock_col: Color = lith_dark.lerp(lith_light, strata_t)
+		var grass_col: Color = Color(0.19, 0.33, 0.15).lerp(Color(0.35, 0.46, 0.20), clampf(0.5 + 0.5 * sin(wp.x * 0.06) * cos(wp.z * 0.06), 0.0, 1.0))
+		var duff_col: Color = Color(0.24, 0.20, 0.14).lerp(Color(0.17, 0.31, 0.13), smoothstep(0.25, 0.78, wetness))
+
+		var north_aspect: float = clampf(-wn.z, 0.0, 1.0)
+		var snowline: float = 178.0 - north_aspect * 24.0 + macro_slope * 36.0
+		var snow_sel: float = smoothstep(snowline - 18.0, snowline + 26.0, wp.y)
+		var sand_sel: float = (1.0 - smoothstep(2.6, 7.2, wp.y)) * smoothstep(0.10, 0.26, soil_depth) * (1.0 - snow_sel)
+		var cobble_sel: float = clampf(1.0 - snow_sel - sand_sel, 0.0, 1.0)
+		var spec_col: Color = Color(0.92, 0.94, 0.98) * snow_sel + Color(0.70, 0.63, 0.49) * sand_sel + Color(0.50, 0.48, 0.44) * cobble_sel
+
+		var col: Color = grass_col * w_grass + rock_col * w_rock + duff_col * w_moss + spec_col * w_spec
+		var shore_wet: float = 1.0 - smoothstep(0.3, 2.2, wp.y)
+		var eff_wet: float = clampf(maxf(wetness, shore_wet) * (1.0 - snow_sel * w_spec), 0.0, 1.0)
+		if eff_wet > 0.01:
+			var wet_mul: float = lerpf(1.0, 0.58, eff_wet * 0.80)
+			col = Color(col.r * wet_mul, col.g * wet_mul, col.b * wet_mul, 1.0)
+		var ao_mul: float = lerpf(1.0, baked_ao, 0.55)
+		out[i] = Color(
+			clampf(col.r * ao_mul, 0.02, 0.98),
+			clampf(col.g * ao_mul, 0.02, 0.98),
+			clampf(col.b * ao_mul, 0.02, 0.98),
+			baked_ao
+		)
 	return out
 
 

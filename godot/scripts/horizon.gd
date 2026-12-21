@@ -1396,7 +1396,7 @@ render_mode cull_back, depth_draw_opaque, blend_mix;
 
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
 uniform vec3 night_sky_color : source_color = vec3(0.045, 0.068, 0.125);
-uniform float alpine_snowline_m : hint_range(80.0, 320.0) = 178.0;
+uniform float alpine_snowline_m : hint_range(80.0, 380.0) = 260.0;
 uniform float strata_contrast : hint_range(0.0, 1.5) = 0.85;
 
 varying vec3 v_world_pos;
@@ -1436,22 +1436,37 @@ void fragment() {
 		base_albedo = vec3(0.42, 0.46, 0.38);
 	}
 
-	// Subtle world-space geological rock bedding strata & macro forest mottling
-	float dip_y = v_world_pos.y - dot(v_world_pos.xz, vec2(0.018, 0.014));
-	float strata_w = sin(dip_y * 0.42 + h_vnoise(v_world_pos.xz * 0.012) * 3.2) * 0.5 + 0.5;
-	float macro_var = h_vnoise(v_world_pos.xz * 0.018) * 0.65 + h_vnoise(v_world_pos.xz * 0.062) * 0.35;
+	// Natural multi-scale granite/slate rocky crag variation & macro forest mottling (ZERO horizontal zebra striping!)
+	vec2 rot_p = vec2(
+		v_world_pos.x * 0.81915 - v_world_pos.z * 0.57358,
+		v_world_pos.x * 0.57358 + v_world_pos.z * 0.81915
+	);
+	float crag_coarse = h_vnoise(v_world_pos.xz * 0.0075 + vec2(3.1, 7.4));
+	float crag_mid = h_vnoise(rot_p * 0.024 + vec2(v_world_pos.y * 0.004, -v_world_pos.y * 0.003));
+	float crag_fine = h_vnoise(v_world_pos.xz * 0.068 + rot_p * 0.019);
+	float crag_mix = clamp(crag_coarse * 0.45 + crag_mid * 0.35 + crag_fine * 0.20, 0.0, 1.0);
+	float macro_var = h_vnoise(v_world_pos.xz * 0.016) * 0.60 + h_vnoise(rot_p * 0.048) * 0.40;
 	float steep_w = 1.0 - smoothstep(0.55, 0.88, wn.y);
-	vec3 strata_mod = mix(vec3(0.84, 0.85, 0.88), vec3(1.12, 1.10, 1.06), strata_w);
-	vec3 surf_col = base_albedo * mix(vec3(1.0), strata_mod, steep_w * clamp(strata_contrast * 0.65, 0.0, 0.85));
-	surf_col *= mix(0.90, 1.10, macro_var);
+	vec3 slate_dark = vec3(0.41, 0.44, 0.49);
+	vec3 granite_light = vec3(0.60, 0.62, 0.66);
+	vec3 crag_rock = mix(slate_dark, granite_light, crag_mix);
+	float rock_tint_w = steep_w * clamp(strata_contrast * 0.45, 0.0, 0.55) * smoothstep(95.0, 210.0, v_world_pos.y);
+	vec3 surf_col = mix(
+		base_albedo,
+		base_albedo * mix(vec3(0.86, 0.88, 0.92), vec3(1.10, 1.11, 1.13), crag_mix),
+		steep_w * 0.50
+	);
+	surf_col = mix(surf_col, crag_rock, rock_tint_w * 0.42);
+	surf_col *= mix(0.92, 1.08, macro_var);
 
-	// Alpine snow coverage mask (`COLOR.a` reinforced by elevation + north-aspect snowline)
+	// Slope-aware high-altitude alpine snowcaps (y >= 260 m modulated by ridge angle & north aspect)
 	float north_aspect = clamp(-wn.z, 0.0, 1.0);
-	float eff_snowline = alpine_snowline_m - north_aspect * 24.0 + steep_w * 58.0;
-	float alt_snow = smoothstep(eff_snowline - 22.0, eff_snowline + 42.0, v_world_pos.y) * smoothstep(0.42, 0.72, wn.y);
+	float ridge_mod = (crag_coarse - 0.5) * 34.0 + (crag_mid - 0.5) * 18.0;
+	float eff_snowline = alpine_snowline_m - north_aspect * 28.0 + steep_w * 72.0 + ridge_mod;
+	float alt_snow = smoothstep(eff_snowline - 24.0, eff_snowline + 48.0, v_world_pos.y) * smoothstep(0.40, 0.72, wn.y);
 	float snow_mask = clamp(max(v_vert_color.a, alt_snow), 0.0, 1.0);
 	vec3 snow_albedo = vec3(0.92, 0.94, 0.98);
-	surf_col = mix(surf_col, snow_albedo, snow_mask * 0.78);
+	surf_col = mix(surf_col, snow_albedo, snow_mask * 0.80);
 
 	// Single-pass Astra Section 6.2 unified aerial perspective (ZERO double fog!)
 	float transmittance = 1.0;
@@ -1502,7 +1517,7 @@ void fragment() {
 	mat.set_shader_parameter("aerial_sun_inscatter_color", Vector3(0.98, 0.86, 0.68))
 	mat.set_shader_parameter("daylight_factor", 1.0)
 	mat.set_shader_parameter("night_sky_color", Vector3(0.045, 0.068, 0.125))
-	mat.set_shader_parameter("alpine_snowline_m", 178.0)
+	mat.set_shader_parameter("alpine_snowline_m", 260.0)
 	mat.set_shader_parameter("strata_contrast", 0.85)
 	_v5_aerial_material = mat
 
@@ -1540,10 +1555,14 @@ func _build_v5_city_cutout_rects(plan_dict: Dictionary, options: Dictionary) -> 
 			var tid: String = str(t.get("id", ""))
 			if tid.begins_with("seabed") or tid.begins_with("w_"):
 				continue
-			var x0: float = float(t.get("x_min", 0.0)) - pad_m
-			var x1: float = float(t.get("x_max", 0.0)) + pad_m
-			var z0: float = float(t.get("z_min", 0.0)) - pad_m
-			var z1: float = float(t.get("z_max", 0.0)) + pad_m
+			var rx0: float = float(t.get("x_min", 0.0))
+			var rx1: float = float(t.get("x_max", 0.0))
+			var rz0: float = float(t.get("z_min", 0.0))
+			var rz1: float = float(t.get("z_max", 0.0))
+			var x0: float = rx0 - pad_m
+			var x1: float = rx1 + pad_m
+			var z0: float = rz0 - pad_m
+			var z1: float = rz1 + pad_m
 			if x1 > x0 and z1 > z0:
 				_v5_city_cutout_rects.append({
 					"id": tid,
@@ -1551,6 +1570,12 @@ func _build_v5_city_cutout_rects(plan_dict: Dictionary, options: Dictionary) -> 
 					"max_x": x1,
 					"min_z": z0,
 					"max_z": z1,
+					"raw_min_x": rx0,
+					"raw_max_x": rx1,
+					"raw_min_z": rz0,
+					"raw_max_z": rz1,
+					"top_y": float(t.get("top_y", 999.0)),
+					"is_terrace": true,
 				})
 
 	# 3. Also include v0.5 pilot boundsXZ so Ring 1 never intrudes into the active hillside pilot
@@ -1563,6 +1588,12 @@ func _build_v5_city_cutout_rects(plan_dict: Dictionary, options: Dictionary) -> 
 			"min_z": float(b[1]) - pad_m,
 			"max_x": float(b[2]) + pad_m,
 			"max_z": float(b[3]) + pad_m,
+			"raw_min_x": float(b[0]),
+			"raw_min_z": float(b[1]),
+			"raw_max_x": float(b[2]),
+			"raw_max_z": float(b[3]),
+			"top_y": 999.0,
+			"is_terrace": false,
 		})
 
 	# 4. Deterministic built-in fallback if site plan JSON was unavailable
@@ -1631,6 +1662,88 @@ func _box_overlaps_city_cutout(x0: float, z0: float, x1: float, z1: float) -> bo
 		):
 			return true
 	return false
+
+
+func _tri_overlaps_city_cutout(
+	ax: float,
+	az: float,
+	p0: Vector3,
+	p1: Vector3,
+	p2: Vector3,
+	elevated_only: bool = false
+) -> bool:
+	var x0: float = ax + p0.x
+	var z0: float = az + p0.z
+	var x1: float = ax + p1.x
+	var z1: float = az + p1.z
+	var x2: float = ax + p2.x
+	var z2: float = az + p2.z
+	var tri_min_x: float = minf(x0, minf(x1, x2))
+	var tri_max_x: float = maxf(x0, maxf(x1, x2))
+	var tri_min_z: float = minf(z0, minf(z1, z2))
+	var tri_max_z: float = maxf(z0, maxf(z1, z2))
+	var cx: float = (x0 + x1 + x2) * (1.0 / 3.0)
+	var cz: float = (z0 + z1 + z2) * (1.0 / 3.0)
+	var m01x: float = (x0 + x1) * 0.5
+	var m01z: float = (z0 + z1) * 0.5
+	var m12x: float = (x1 + x2) * 0.5
+	var m12z: float = (z1 + z2) * 0.5
+	var m20x: float = (x2 + x0) * 0.5
+	var m20z: float = (z2 + z0) * 0.5
+
+	for rect: Dictionary in _v5_city_cutout_rects:
+		if elevated_only and bool(rect.get("is_terrace", false)) and float(rect.get("top_y", 999.0)) < 10.0:
+			continue
+		var pad_wall: float = 0.25 if elevated_only else 2.0
+		var rx0: float = float(rect.get("raw_min_x", rect["min_x"])) - pad_wall
+		var rx1: float = float(rect.get("raw_max_x", rect["max_x"])) + pad_wall
+		var rz0: float = float(rect.get("raw_min_z", rect["min_z"])) - pad_wall
+		var rz1: float = float(rect.get("raw_max_z", rect["max_z"])) + pad_wall
+		if tri_max_x < rx0 or tri_min_x > rx1 or tri_max_z < rz0 or tri_min_z > rz1:
+			continue
+		if (
+			(cx >= rx0 and cx <= rx1 and cz >= rz0 and cz <= rz1)
+			or (x0 >= rx0 and x0 <= rx1 and z0 >= rz0 and z0 <= rz1)
+			or (x1 >= rx0 and x1 <= rx1 and z1 >= rz0 and z1 <= rz1)
+			or (x2 >= rx0 and x2 <= rx1 and z2 >= rz0 and z2 <= rz1)
+			or (m01x >= rx0 and m01x <= rx1 and m01z >= rz0 and m01z <= rz1)
+			or (m12x >= rx0 and m12x <= rx1 and m12z >= rz0 and m12z <= rz1)
+			or (m20x >= rx0 and m20x <= rx1 and m20z >= rz0 and m20z <= rz1)
+		):
+			return true
+	return false
+
+
+func _depress_v5_terrace_rim_y(wx: float, wz: float, y_in: float) -> float:
+	var y_out: float = y_in
+	for rect: Dictionary in _v5_city_cutout_rects:
+		if not bool(rect.get("is_terrace", false)):
+			continue
+		var top_y: float = float(rect.get("top_y", 999.0))
+		# Only depress elevated stone terrace walls (t1..t5 >= 10m), preserving sea-level harbor capes!
+		if top_y < 10.0 or top_y >= 500.0:
+			continue
+		var rx0: float = float(rect.get("raw_min_x", rect["min_x"]))
+		var rx1: float = float(rect.get("raw_max_x", rect["max_x"]))
+		var rz0: float = float(rect.get("raw_min_z", rect["min_z"]))
+		var rz1: float = float(rect.get("raw_max_z", rect["max_z"]))
+		var dx: float = 0.0
+		if wx < rx0:
+			dx = rx0 - wx
+		elif wx > rx1:
+			dx = wx - rx1
+		var dz: float = 0.0
+		if wz < rz0:
+			dz = rz0 - wz
+		elif wz > rz1:
+			dz = wz - rz1
+		var dist_m: float = sqrt(dx * dx + dz * dz)
+		if dist_m < 20.0:
+			var ceiling_y: float = top_y - 1.5
+			if y_out > ceiling_y:
+				var t_blend: float = _v5_smootherstep(4.0, 20.0, dist_m)
+				y_out = lerpf(ceiling_y, y_out, t_blend)
+	return y_out
 
 
 func _build_v5_sightline_corridors(plan_dict: Dictionary, options: Dictionary) -> void:
@@ -1773,8 +1886,8 @@ func _build_v5_orography_spines(plan_dict: Dictionary) -> void:
 		},
 		{
 			"id": "mid_west_flank",
-			"points": [Vector3(-960.0, 265.0, -1340.0), Vector3(-740.0, 212.0, -1040.0), Vector3(-560.0, 152.0, -800.0)],
-			"fw0": 95.0, "fw1": 200.0, "amp": 225.0, "lam": 340.0, "lith": 2, "salt": 14,
+			"points": [Vector3(-960.0, 170.0, -1340.0), Vector3(-740.0, 140.0, -1040.0), Vector3(-560.0, 108.0, -800.0)],
+			"fw0": 95.0, "fw1": 200.0, "amp": 135.0, "lam": 340.0, "lith": 2, "salt": 14,
 		},
 		{
 			"id": "mid_east_flank",
@@ -1842,6 +1955,8 @@ func _build_v5_orography_spines(plan_dict: Dictionary) -> void:
 				fw0 = maxf(8.0, float((fw_raw as Array)[0]))
 				fw1 = maxf(8.0, float((fw_raw as Array)[1]))
 			var amp: float = maxf(10.0, float(r.get("amplitudeM", 120.0)))
+			if band == "midground_alpine":
+				amp *= 0.78
 			var lam: float = maxf(32.0, float(r.get("wavelengthM", 260.0)))
 			var lith: int = _v5_lithology_code(str(r.get("lithology", "layered_limestone")))
 			_v5_plan_ridge_ids[rid] = true
@@ -1998,17 +2113,17 @@ func _try_build_rust_relief_horizon(
 	res["snapped_anchor_x"] = ax
 	res["snapped_anchor_z"] = az
 
-	# Enforce active city cutout & sightline clearance on Rust ring output if needed
-	if bool(spec.get("apply_city_cutout", false)):
+	# Enforce active city cutout (all vertices, edge midpoints & centroid) on Rust Rings 1-2
+	# so zero green Horizon triangles ever poke through outer Capital stone terrace walls!
+	var apply_cutout: bool = bool(spec.get("apply_city_cutout", false))
+	if apply_cutout:
 		var filtered_indices: PackedInt32Array = PackedInt32Array()
 		var t_i: int = 0
 		while t_i + 2 < indices.size():
 			var p0: Vector3 = positions[indices[t_i]]
 			var p1: Vector3 = positions[indices[t_i + 1]]
 			var p2: Vector3 = positions[indices[t_i + 2]]
-			var cx: float = ax + (p0.x + p1.x + p2.x) * (1.0 / 3.0)
-			var cz: float = az + (p0.z + p1.z + p2.z) * (1.0 / 3.0)
-			if _point_in_city_cutout(cx, cz, 0.0):
+			if _tri_overlaps_city_cutout(ax, az, p0, p1, p2):
 				_v5_last_cutout_quads_skipped += 1
 			else:
 				filtered_indices.append(indices[t_i])
@@ -2024,25 +2139,29 @@ func _try_build_rust_relief_horizon(
 		# Respect strict <= 120k total triangle budget by falling back to bounded adaptive quadtree
 		return {"ok": false}
 
-	# Enforce sightline corridor ceiling on Rust vertices in front of landmarks, and
-	# unpack Rust `custom1.a` alpine snow weight into `COLOR.a` for the unified aerial shader.
+	# Enforce sightline corridor ceiling & outer Capital terrace rim clearance on Rust vertices,
+	# and unpack Rust `custom1.a` slope-aware high-altitude snow weight (y >= 230 m) into `COLOR.a`.
 	var colors: PackedColorArray = res.get("colors", PackedColorArray()) as PackedColorArray
 	var custom1: PackedFloat32Array = res.get("custom1", PackedFloat32Array()) as PackedFloat32Array
 	var remap_snow_alpha: bool = is_world_space and colors.size() == positions.size()
 	for vi: int in range(positions.size()):
 		var p: Vector3 = positions[vi]
-		var safe_y: float = _enforce_v5_sightline_clearance(ax + p.x, az + p.z, p.y)
+		var wx_v: float = ax + p.x
+		var wz_v: float = az + p.z
+		var safe_y: float = _enforce_v5_sightline_clearance(wx_v, wz_v, p.y)
+		if apply_cutout:
+			safe_y = _depress_v5_terrace_rim_y(wx_v, wz_v, safe_y)
 		if safe_y < p.y:
 			p = Vector3(p.x, safe_y, p.z)
 			positions[vi] = p
 		if remap_snow_alpha:
 			var c: Color = colors[vi]
 			var snow_w: float = 0.0
-			if p.y >= 155.0:
+			if p.y >= 230.0:
 				if custom1.size() >= (vi + 1) * 4:
 					snow_w = clampf(custom1[vi * 4 + 3], 0.0, 1.0)
 				else:
-					snow_w = clampf((p.y - 155.0) / 80.0, 0.0, 1.0)
+					snow_w = clampf((p.y - 260.0) / 90.0, 0.0, 1.0)
 			colors[vi] = Color(c.r, c.g, c.b, snow_w)
 	res["positions"] = positions
 	if remap_snow_alpha:
@@ -2206,8 +2325,10 @@ func _build_v5_ring_quadtree(
 			continue
 		var lvl: int = c_lvl[cid]
 		var step_m: float = root_step / float(1 << lvl)
-		var lx_c: float = float(c_gx[cid]) * min_step + step_m * 0.5
-		var lz_c: float = float(c_gz[cid]) * min_step + step_m * 0.5
+		var lx0_c: float = float(c_gx[cid]) * min_step
+		var lz0_c: float = float(c_gz[cid]) * min_step
+		var lx_c: float = lx0_c + step_m * 0.5
+		var lz_c: float = lz0_c + step_m * 0.5
 		if hole_r > 0.0 and maxf(absf(lx_c), absf(lz_c)) < hole_r:
 			continue
 		if apply_cutout and _point_in_city_cutout(ax + lx_c, az + lz_c, 0.0):
@@ -2261,8 +2382,10 @@ func _build_v5_ring_quadtree(
 								for sub_x: int in range(2):
 									var sgx: int = agx + sub_x * cunit
 									var sgz: int = agz + sub_z * cunit
-									var slxc: float = float(sgx) * min_step + cstep * 0.5
-									var slzc: float = float(sgz) * min_step + cstep * 0.5
+									var slx0: float = float(sgx) * min_step
+									var slz0: float = float(sgz) * min_step
+									var slxc: float = slx0 + cstep * 0.5
+									var slzc: float = slz0 + cstep * 0.5
 									if hole_r > 0.0 and maxf(absf(slxc), absf(slzc)) < hole_r:
 										continue
 									if apply_cutout and _point_in_city_cutout(ax + slxc, az + slzc, 0.0):
@@ -2419,6 +2542,23 @@ func _build_v5_ring_quadtree(
 			w_indices.append(w00)
 			w_indices.append(w11)
 			w_indices.append(w01)
+
+	# Filter any emitted Ring 1-2 triangles overlapping elevated outer Capital stone terrace walls
+	if apply_cutout:
+		var clean_indices: PackedInt32Array = PackedInt32Array()
+		var fi: int = 0
+		while fi + 2 < indices.size():
+			var fp0: Vector3 = positions[indices[fi]]
+			var fp1: Vector3 = positions[indices[fi + 1]]
+			var fp2: Vector3 = positions[indices[fi + 2]]
+			if _tri_overlaps_city_cutout(ax, az, fp0, fp1, fp2, true):
+				_v5_last_cutout_quads_skipped += 1
+			else:
+				clean_indices.append(indices[fi])
+				clean_indices.append(indices[fi + 1])
+				clean_indices.append(indices[fi + 2])
+			fi += 3
+		indices = clean_indices
 
 	# 5. Compute area-weighted vertex normals & raw geological albedo (0 extra height samples, ZERO fog baking!)
 	var surf_idx_n: int = indices.size()
@@ -2692,6 +2832,8 @@ func _ensure_v5_terrain_vert(
 	var lx: float = float(gx) * min_step
 	var lz: float = float(gz) * min_step
 	var y: float = _cached_v5_height(gx, gz, ax, az, min_step, h_cache, lith_cache)
+	if ridx <= 2:
+		y = _depress_v5_terrace_rim_y(ax + lx, az + lz, y)
 	var lith: int = int(lith_cache.get(key, 0))
 
 	# Subtle tuck inside overlap margin so outer ring slides cleanly under inner ring
@@ -2750,8 +2892,8 @@ func _append_v5_skirt_quad(
 	var base: int = positions.size()
 	positions.append(pa)
 	positions.append(pb)
-	positions.append(Vector3(pb.x, pb.y - drop_m, pb.z))
-	positions.append(Vector3(pa.x, pa.y - drop_m, pa.z))
+	positions.append(Vector3(pb.x, minf(pb.y - drop_m, -12.0), pb.z))
+	positions.append(Vector3(pa.x, minf(pa.y - drop_m, -12.0), pa.z))
 	normals.append(n_dir)
 	normals.append(n_dir)
 	normals.append(n_dir)
@@ -2813,13 +2955,15 @@ func _compute_v5_geological_color(
 
 	var col: Color = forest_col.lerp(rock_col, clampf(rock_w, 0.0, 1.0))
 
-	# Alpine snowline mask (lower on -Z north-facing slopes; bare dark granite crags on sheer walls)
+	# Slope-aware high-altitude alpine snowcaps (y >= 260 m modulated by ridge angle & north aspect;
+	# bare granite/slate grey-blue crags on sheer walls, ZERO horizontal contour bands!)
 	var north_aspect: float = clampf(-nrm.z, 0.0, 1.0)
-	var snowline_m: float = 178.0 - north_aspect * 24.0 + clampf(slope_grad * 42.0, 0.0, 75.0)
-	var snow_mask: float = _v5_smootherstep(snowline_m - 18.0, snowline_m + 38.0, y) * _v5_smootherstep(0.42, 0.72, nrm.y)
+	var ridge_n: float = _v5_vnoise(wx + 41.0, wz - 73.0, 180.0, _world_seed + 619)
+	var snowline_m: float = 260.0 - north_aspect * 28.0 + clampf(slope_grad * 54.0, 0.0, 80.0) + ridge_n * 22.0
+	var snow_mask: float = _v5_smootherstep(snowline_m - 22.0, snowline_m + 46.0, y) * _v5_smootherstep(0.40, 0.72, nrm.y)
 	if snow_mask > 0.01:
 		var snow_col: Color = Color(0.92, 0.94, 0.98, snow_mask)
-		col = col.lerp(snow_col, snow_mask * 0.85)
+		col = col.lerp(snow_col, snow_mask * 0.86)
 	col.a = clampf(snow_mask, 0.0, 1.0)
 	return col
 

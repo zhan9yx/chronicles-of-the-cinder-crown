@@ -27,6 +27,7 @@ const STAIR_RISER_M: float = 0.1875
 const STAIR_TREAD_M: float = 0.375
 const STAIR_MAX_RISERS_PER_FLIGHT: int = 16
 const STAIR_MIN_LANDING_M: float = 2.0
+const MAX_BACK_WALL_CUT_HEIGHT_M: float = 3.8
 
 const MODULE_HINT_TO_CATALOG_ID: Dictionary = {
 	"mc05_bridge_abutment_wingwall": "mc05_three_arch_stone_bridge",
@@ -62,7 +63,10 @@ static func build_plinth_node(
 	var parcel_id: String = str(plinth_dict.get("parcel_id", geom_dict.get("parcel_id", "")))
 	var owner_id: int = int(plinth_dict.get("owner_id", geom_dict.get("owner_id", 0)))
 	var floor_y: float = read_q_or_m(plinth_dict, "floor_y_q", "floor_y_m", read_q_or_m(geom_dict, "floor_y_q", "floor_y_m", 0.0))
-	var base_y: float = read_q_or_m(plinth_dict, "base_y_q", "base_y_m", read_q_or_m(geom_dict, "base_y_q", "base_y_m", floor_y - 0.5))
+	var base_y: float = minf(
+		read_q_or_m(plinth_dict, "base_y_q", "base_y_m", read_q_or_m(geom_dict, "base_y_q", "base_y_m", floor_y - 0.5)),
+		floor_y - PLINTH_EMBED_M
+	)
 	var max_depth_m: float = read_q_or_m(plinth_dict, "max_depth_q", "max_depth_m", maxf(floor_y - base_y - PLINTH_EMBED_M, 0.25))
 	var max_gap_m: float = read_q_or_m(plinth_dict, "max_gap_q", "max_gap_m", 0.0)
 
@@ -252,9 +256,36 @@ static func build_plinth_node(
 		)
 
 	# 6. Localized uphill back-wall retaining cuts & dry drain channels
-	for bcut_raw: Variant in back_cuts:
-		if bcut_raw is Dictionary:
-			_build_back_wall_cut(st_stone, st_trim, body, bcut_raw as Dictionary, zone_mat_id, stats)
+	#    Defensive guard: NEVER emit on locked / L08 plinths or across doorway/frontage edge,
+	#    and strictly cap total height (including coping cap) <= floor_y + 3.8 m!
+	var is_locked_plinth: bool = bool(plinth_dict.get("locked", eff_geom.get("locked", false))) or placement_id.to_lower().contains("l08")
+	var frontage_side_str: String = str(eff_geom.get("frontage_side", plinth_dict.get("frontage_side", ""))).to_lower()
+	var door_out_n := Vector2.ZERO
+	if porch_var is Dictionary and not (porch_var as Dictionary).is_empty():
+		var pd_porch: Dictionary = porch_var as Dictionary
+		door_out_n = _parse_normal_xz(pd_porch.get("outward_dir_xz", [0.0, 0.0]))
+	elif plinth_dict.has("door_threshold_q") and not corners_xz.is_empty():
+		var dt: Vector3 = parse_xyz_point(plinth_dict["door_threshold_q"], true)
+		var ctr_xz := Vector2.ZERO
+		for c2: Vector2 in corners_xz:
+			ctr_xz += c2
+		ctr_xz /= float(corners_xz.size())
+		var to_door := Vector2(dt.x - ctr_xz.x, dt.z - ctr_xz.y)
+		if to_door.length() > 0.25:
+			door_out_n = to_door.normalized()
+	if not is_locked_plinth:
+		for bcut_raw: Variant in back_cuts:
+			if not (bcut_raw is Dictionary):
+				continue
+			var bcut_d: Dictionary = bcut_raw as Dictionary
+			var bside: String = str(bcut_d.get("wall_side", "")).to_lower()
+			if not frontage_side_str.is_empty() and bside == frontage_side_str:
+				continue
+			if door_out_n.length_squared() > 0.25:
+				var bcut_out_n: Vector2 = _parse_normal_xz(bcut_d.get("outward_normal_xz", [0.0, 0.0]))
+				if bcut_out_n.dot(door_out_n) > 0.65:
+					continue
+			_build_back_wall_cut(st_stone, st_trim, body, bcut_d, zone_mat_id, stats, floor_y)
 
 	# Commit multi-part visual meshes (distinct named sub-nodes -> zero single-box placeholder!)
 	var stone_mat: Material = create_masonry_material(zone_mat_id, 0.86)
@@ -646,23 +677,34 @@ static func build_retaining_wall_run(
 				weep_count += 1
 
 	# 4. Optional real MC-13 / MC-05 catalog accent hydration (strictly skips fallback boxes!)
-	if hydrator != null and max_wall_h >= 4.0 and total_length_m >= 8.0:
+	#    `mc13_colossal_blind_arcade_retaining_wall` is 16x24x6m: only mount on true tall cliff
+	#    retaining walls (>= 12m tall, >= 14m long) and scale Y strictly <= local_wall_h so it
+	#    never towers above street/house coping as a blank brick monolith!
+	if hydrator != null and max_wall_h >= 12.0 and total_length_m >= 14.0:
 		var mid_idx: int = pts.size() / 2
-		var dir2_m: Vector2 = _polyline_tangent_at(pts, mid_idx)
-		var accent_xf := Transform3D(
-			basis_from_dir_xz(dir2_m),
-			Vector3(pts[mid_idx].x, bases[mid_idx] + PLINTH_EMBED_M, pts[mid_idx].y)
-		)
-		var cat_id: String = resolve_mc_catalog_id(module_hint)
-		if not cat_id.is_empty():
-			var acc: Node3D = try_hydrate_real_mc_module(hydrator, cat_id, root, accent_xf, {
-				"node_name": "MCAccent_%s" % run_id,
-				"collision": false,
-			})
-			if acc != null:
-				acc.set_meta("relief_category", "retaining")
-				acc.set_meta("owner_id", owner_id)
-				mc_accents_hydrated += 1
+		var base_y_m: float = bases[mid_idx] + PLINTH_EMBED_M
+		var local_wall_h: float = tops[mid_idx] - base_y_m
+		if local_wall_h >= 12.0:
+			var dir2_m: Vector2 = _polyline_tangent_at(pts, mid_idx)
+			var acc_basis: Basis = basis_from_dir_xz(dir2_m).scaled(Vector3(
+				clampf(total_length_m / 16.0, 0.40, 1.0),
+				clampf(local_wall_h / 24.0, 0.25, 1.0),
+				clampf(thickness_m / 6.0, 0.28, 0.75)
+			))
+			var accent_xf := Transform3D(
+				acc_basis,
+				Vector3(pts[mid_idx].x, base_y_m, pts[mid_idx].y)
+			)
+			var cat_id: String = resolve_mc_catalog_id(module_hint)
+			if not cat_id.is_empty():
+				var acc: Node3D = try_hydrate_real_mc_module(hydrator, cat_id, root, accent_xf, {
+					"node_name": "MCAccent_%s" % run_id,
+					"collision": false,
+				})
+				if acc != null:
+					acc.set_meta("relief_category", "retaining")
+					acc.set_meta("owner_id", owner_id)
+					mc_accents_hydrated += 1
 
 	var stone_mat: Material = create_masonry_material(zone_mat_id, 0.88)
 	var trim_mat: Material = create_masonry_material(9.0, 0.80)
@@ -755,10 +797,10 @@ static func _build_plinth_perimeter_walls(
 				continue
 			var dir2: Vector2 = delta / seg_len
 			var out_n: Vector2 = _parse_normal_xz(seg.get("outward_normal_xz", [-dir2.y, dir2.x]))
-			var top_y: float = read_q_or_m(seg, "top_y_q", "top_y_m", floor_y)
-			var sup_y: float = read_q_or_m(seg, "support_y_q", "support_y_m", top_y - 0.5)
+			var top_y: float = minf(read_q_or_m(seg, "top_y_q", "top_y_m", floor_y), floor_y)
+			var sup_y: float = minf(read_q_or_m(seg, "support_y_q", "support_y_m", top_y - 0.5), top_y)
 			var raw_base_y: float = read_q_or_m(seg, "base_y_q", "base_y_m", sup_y - PLINTH_EMBED_M)
-			var eff_base_y: float = minf(raw_base_y, sup_y - PLINTH_EMBED_M)
+			var eff_base_y: float = minf(minf(raw_base_y, sup_y - PLINTH_EMBED_M), top_y - PLINTH_EMBED_M)
 			var thick_m: float = clampf(read_q_or_m(seg, "thickness_q", "thickness_m", 0.58), 0.35, 1.40)
 
 			min_base_y = minf(min_base_y, eff_base_y)
@@ -1004,8 +1046,8 @@ static func _build_corners_and_water_table(
 		var next_c: Vector2 = corners_xz[(ci + 1) % n]
 		var edge_a: Vector2 = (prev_c - c).normalized()
 		var edge_b: Vector2 = (next_c - c).normalized()
-		var corner_base_y: float = _find_corner_base_y(c, wall_segments, base_y)
-		var corner_h: float = maxf(floor_y - corner_base_y, 0.35)
+		var corner_base_y: float = minf(_find_corner_base_y(c, wall_segments, base_y), floor_y - PLINTH_EMBED_M)
+		var corner_h: float = maxf(floor_y - corner_base_y, PLINTH_EMBED_M)
 
 		# Orientation aligned to corner's outgoing edge_b
 		var c_basis: Basis = basis_from_dir_xz(edge_b)
@@ -1337,13 +1379,13 @@ static func _build_vaulted_piers_system(
 		var p2: Vector2 = parse_xz_point(pd.get("center_xz_q", pd.get("center_xz", [0, 0])), pd.has("center_xz_q"))
 		var pw: float = clampf(read_q_or_m(pd, "width_q", "width_m", 1.10), 0.70, 2.20)
 		var pd_m: float = clampf(read_q_or_m(pd, "depth_q", "depth_m", pw), 0.70, 2.20)
-		var ptop: float = read_q_or_m(pd, "top_y_q", "top_y_m", floor_y)
-		var psup: float = read_q_or_m(pd, "support_y_q", "support_y_m", ptop - 5.0)
-		var pbase: float = minf(read_q_or_m(pd, "base_y_q", "base_y_m", psup - PLINTH_EMBED_M), psup - PLINTH_EMBED_M)
-		var ph: float = maxf(ptop - pbase, 1.0)
+		var ptop: float = minf(read_q_or_m(pd, "top_y_q", "top_y_m", floor_y), floor_y)
+		var psup: float = minf(read_q_or_m(pd, "support_y_q", "support_y_m", ptop - 5.0), ptop)
+		var pbase: float = minf(minf(read_q_or_m(pd, "base_y_q", "base_y_m", psup - PLINTH_EMBED_M), psup - PLINTH_EMBED_M), ptop - PLINTH_EMBED_M)
+		var ph: float = maxf(ptop - pbase, PLINTH_EMBED_M)
 
-		# Stepped wide plinth footing embedded >= 0.25m below support_y
-		var foot_h: float = minf(0.85, ph * 0.22)
+		# Stepped wide plinth footing embedded >= 0.25m below support_y (never rising above ptop!)
+		var foot_h: float = minf(0.85, ph * 0.28)
 		append_oriented_box(
 			st_stone,
 			Transform3D(pier_basis, Vector3(p2.x, pbase + foot_h * 0.5, p2.y)),
@@ -1351,17 +1393,18 @@ static func _build_vaulted_piers_system(
 			dark_col,
 			Vector2(zone_mat_id, 0.0)
 		)
-		# Intermediate plinth step
-		append_oriented_box(
-			st_trim,
-			Transform3D(pier_basis, Vector3(p2.x, pbase + foot_h + 0.18, p2.y)),
-			Vector3(pw + 0.18, 0.36, pd_m + 0.18),
-			stone_col.darkened(0.08),
-			Vector2(9.0, 0.50)
-		)
-		# Coursed rusticated pier shaft bands
-		var shaft_lo: float = pbase + foot_h + 0.36
-		var shaft_hi: float = maxf(ptop - 0.55, shaft_lo + 0.40)
+		# Intermediate plinth step + coursed shaft strictly below ptop - 0.28 m
+		var step_h: float = minf(0.36, maxf((ptop - 0.28) - (pbase + foot_h), 0.0))
+		if step_h >= 0.06:
+			append_oriented_box(
+				st_trim,
+				Transform3D(pier_basis, Vector3(p2.x, pbase + foot_h + step_h * 0.5, p2.y)),
+				Vector3(pw + 0.18, step_h, pd_m + 0.18),
+				stone_col.darkened(0.08),
+				Vector2(9.0, 0.50)
+			)
+		var shaft_lo: float = pbase + foot_h + step_h
+		var shaft_hi: float = minf(ptop - 0.28, maxf(ptop - 0.55, shaft_lo))
 		var shaft_y: float = shaft_lo
 		var band_i: int = 0
 		while shaft_y < shaft_hi - 0.02 and band_i < 24:
@@ -1379,18 +1422,20 @@ static func _build_vaulted_piers_system(
 			shaft_y = next_y
 			band_i += 1
 
-		# Molded impost capital ring at springing / top
+		# Molded impost capital ring at springing / top (strictly <= ptop)
+		if shaft_hi + 0.28 <= ptop:
+			append_oriented_box(
+				st_trim,
+				Transform3D(pier_basis, Vector3(p2.x, shaft_hi + 0.14, p2.y)),
+				Vector3(pw + 0.26, 0.28, pd_m + 0.26),
+				trim_col,
+				Vector2(9.0, 0.50)
+			)
+		var cap_h_p: float = minf(0.28, ph)
 		append_oriented_box(
 			st_trim,
-			Transform3D(pier_basis, Vector3(p2.x, shaft_hi + 0.14, p2.y)),
-			Vector3(pw + 0.26, 0.28, pd_m + 0.26),
-			trim_col,
-			Vector2(9.0, 0.50)
-		)
-		append_oriented_box(
-			st_trim,
-			Transform3D(pier_basis, Vector3(p2.x, ptop - 0.14, p2.y)),
-			Vector3(pw + 0.34, 0.28, pd_m + 0.34),
+			Transform3D(pier_basis, Vector3(p2.x, ptop - cap_h_p * 0.5, p2.y)),
+			Vector3(pw + 0.34, cap_h_p, pd_m + 0.34),
 			trim_col.lightened(0.05),
 			Vector2(9.0, 0.50)
 		)
@@ -1499,9 +1544,16 @@ static func _build_vaulted_piers_system(
 		})
 		stats["arch_bay_count"] = int(stats["arch_bay_count"]) + 1
 
-		# Optional real MC-13 vault accent if catalog GLB is present
-		if hydrator != null and ai == 0:
-			var acc_xf := Transform3D(arch_basis, Vector3(mid2.x, arch_floor_y, mid2.y))
+		# Optional real MC-13 vault accent ONLY for colossal cliff undercrofts (>= 12m tall),
+		# scaled strictly <= bay height so 24m mc13 never pokes up through house floors/roofs!
+		var bay_total_h: float = floor_y - arch_floor_y
+		if hydrator != null and ai == 0 and bay_total_h >= 12.0:
+			var acc_basis_v: Basis = arch_basis.scaled(Vector3(
+				clampf(clear_w / 16.0, 0.35, 1.0),
+				clampf(bay_total_h / 24.0, 0.25, 1.0),
+				0.45
+			))
+			var acc_xf := Transform3D(acc_basis_v, Vector3(mid2.x, arch_floor_y, mid2.y))
 			var cat_id: String = resolve_mc_catalog_id(str(ad.get("module_hint", "mc13_undercroft_vault_arch")))
 			if not cat_id.is_empty():
 				var acc_n: Node3D = try_hydrate_real_mc_module(hydrator, cat_id, root, acc_xf, {
@@ -1732,7 +1784,8 @@ static func _build_back_wall_cut(
 	body: StaticBody3D,
 	bcut: Dictionary,
 	zone_mat_id: float,
-	stats: Dictionary
+	stats: Dictionary,
+	plinth_floor_y: float = INF
 ) -> void:
 	var p0: Vector2 = parse_xz_point(bcut.get("start_xz_q", bcut.get("start_xz", [0, 0])), bcut.has("start_xz_q"))
 	var p1: Vector2 = parse_xz_point(bcut.get("end_xz_q", bcut.get("end_xz", [0, 0])), bcut.has("end_xz_q"))
@@ -1743,14 +1796,20 @@ static func _build_back_wall_cut(
 	var dir2: Vector2 = delta / slen
 	var out_n: Vector2 = _parse_normal_xz(bcut.get("outward_normal_xz", [-dir2.y, dir2.x]))
 	var floor_y: float = read_q_or_m(bcut, "cut_floor_y_q", "cut_floor_y_m", 0.0)
-	var top_y: float = read_q_or_m(bcut, "hillside_top_y_q", "hillside_top_y_m", floor_y + 1.5)
+	var ref_floor_y: float = minf(floor_y, plinth_floor_y) if is_finite(plinth_floor_y) else floor_y
+	var raw_top_y: float = read_q_or_m(bcut, "hillside_top_y_q", "hillside_top_y_m", floor_y + 1.5)
+	if raw_top_y <= ref_floor_y + 0.50:
+		return
+	var capped_top_y: float = minf(raw_top_y, ref_floor_y + MAX_BACK_WALL_CUT_HEIGHT_M)
 	var trench_w: float = clampf(read_q_or_m(bcut, "trench_width_q", "trench_width_m", 1.0), 0.50, 2.0)
 	var ret_t: float = clampf(read_q_or_m(bcut, "retaining_thickness_q", "retaining_thickness_m", 0.75), 0.45, 1.5)
 
 	var mid2: Vector2 = (p0 + p1) * 0.5 + out_n * (trench_w + ret_t * 0.5)
 	var bbasis: Basis = basis_from_dir_xz(dir2)
 	var base_y: float = floor_y - PLINTH_EMBED_M
-	var wh: float = maxf((top_y + 0.25) - base_y, 0.65)
+	var coping_h: float = 0.14
+	var body_top_y: float = capped_top_y - coping_h
+	var wh: float = maxf(body_top_y - base_y, 0.55)
 	var stone_col: Color = _stone_palette_for_elevation(floor_y)
 
 	append_oriented_box(
@@ -1762,8 +1821,8 @@ static func _build_back_wall_cut(
 	)
 	append_oriented_box(
 		st_trim,
-		Transform3D(bbasis, Vector3(mid2.x, top_y + 0.30, mid2.y)),
-		Vector3(ret_t + 0.16, 0.14, slen + 0.24),
+		Transform3D(bbasis, Vector3(mid2.x, capped_top_y - coping_h * 0.5, mid2.y)),
+		Vector3(ret_t + 0.16, coping_h, slen + 0.24),
 		stone_col.lightened(0.08),
 		Vector2(9.0, 0.50)
 	)

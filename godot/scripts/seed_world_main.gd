@@ -1590,7 +1590,7 @@ func _step_combat_and_focus_fx(delta: float) -> void:
 	for door_id: Variant in _interactive_doors.keys():
 		var drec: Dictionary = _interactive_doors[door_id] as Dictionary
 		var pnode: Variant = drec.get("pivot", null)
-		if pnode is Node3D and is_instance_valid(pnode):
+		if typeof(pnode) == TYPE_OBJECT and is_instance_valid(pnode) and pnode is Node3D:
 			var cur_a: float = float(drec["current_angle_rad"])
 			var tgt_a: float = float(drec["target_angle_rad"])
 			if absf(cur_a - tgt_a) > 0.002:
@@ -3334,7 +3334,7 @@ func _refresh_interaction_magnet_pool() -> void:
 				continue
 			var npc: Dictionary = npc_raw as Dictionary
 			var nnode: Variant = npc.get("node", null)
-			if nnode is Node3D and is_instance_valid(nnode):
+			if typeof(nnode) == TYPE_OBJECT and is_instance_valid(nnode) and nnode is Node3D:
 				pool.append({
 					"interactable_id": str(npc.get("id", "")),
 					"interactable_kind": "blacksmith_npc" if str(npc.get("role", "")) == "blacksmith" else "npc",
@@ -3398,7 +3398,7 @@ func _refresh_interaction_magnet_pool() -> void:
 	for did: Variant in _interactive_doors.keys():
 		var drec: Dictionary = _interactive_doors[did] as Dictionary
 		var pnode: Variant = drec.get("pivot", null)
-		if pnode is Node3D and is_instance_valid(pnode):
+		if typeof(pnode) == TYPE_OBJECT and is_instance_valid(pnode) and pnode is Node3D:
 			pool.append({
 				"interactable_id": str(drec["id"]),
 				"interactable_kind": "door",
@@ -3484,8 +3484,9 @@ func _refresh_interaction_magnet_pool() -> void:
 				var s: Dictionary = s_raw as Dictionary
 				var stype: String = str(s.get("station_type", ""))
 				var snode: Variant = s.get("node", null)
-				var slabel: String = str((snode as Node).get_meta("interactable_label", stype)) if (snode is Node and is_instance_valid(snode)) else stype
-				var shint: String = str((snode as Node).get_meta("interactable_hint", "按 E 打开工坊")) if (snode is Node and is_instance_valid(snode)) else "按 E 打开工坊"
+				var snode_valid: bool = typeof(snode) == TYPE_OBJECT and is_instance_valid(snode) and snode is Node
+				var slabel: String = str((snode as Node).get_meta("interactable_label", stype)) if snode_valid else stype
+				var shint: String = str((snode as Node).get_meta("interactable_hint", "按 E 打开工坊")) if snode_valid else "按 E 打开工坊"
 				pool.append({
 					"interactable_id": "station_" + stype,
 					"interactable_kind": stype,
@@ -3518,7 +3519,7 @@ func _refresh_interaction_magnet_pool() -> void:
 	# 8. V04-SAIL Harbor Quay Boarding Gangplank & Brigantine Quarterdeck Helm
 	if _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl):
 		var quay_sock: Node = _vessel_helm_ctrl.find_child("HarborQuayBoardingSocket", true, false)
-		if quay_sock is Node3D and is_instance_valid(quay_sock):
+		if typeof(quay_sock) == TYPE_OBJECT and is_instance_valid(quay_sock) and quay_sock is Node3D:
 			pool.append({
 				"interactable_id": "harbor_brigantine_boarding_gangplank",
 				"interactable_kind": "vessel_boarding",
@@ -3531,7 +3532,7 @@ func _refresh_interaction_magnet_pool() -> void:
 			})
 		if _vessel_wind_rig != null and is_instance_valid(_vessel_wind_rig) and _vessel_wind_rig.has_method("get_helm_station_node"):
 			var helm_nd: Variant = _vessel_wind_rig.call("get_helm_station_node")
-			if helm_nd is Node3D and is_instance_valid(helm_nd):
+			if typeof(helm_nd) == TYPE_OBJECT and is_instance_valid(helm_nd) and helm_nd is Node3D:
 				pool.append({
 					"interactable_id": "harbor_brigantine_helm_wheel",
 					"interactable_kind": "vessel_helm",
@@ -7196,7 +7197,15 @@ func _replay_v5_relief_edits_clean(validated_edits: Array, force_reconfigure: bo
 ## Cleanly switches the live world between generatorVersion 5 (v0.5 relief) and 4 (legacy v0.4)
 ## during versioned save load with strictly 0 orphan node leaks.
 func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> void:
-	# 1. Detach telemetry temporarily so no stale subsystem refs linger during rebuild
+	# 1. Flush InteractionRay cached targets/candidates & detach telemetry BEFORE freeing old world nodes
+	if _interaction_ray != null and is_instance_valid(_interaction_ray):
+		if _interaction_ray.has_method("clear_cached_targets"):
+			_interaction_ray.call("clear_cached_targets")
+		elif _interaction_ray.has_method("clear_proximity_candidates"):
+			_interaction_ray.call("clear_proximity_candidates")
+	_world_layout_cache.clear()
+	_interactive_chests.clear()
+
 	if _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("detach_and_cleanup"):
 		_perf_telemetry_v2.call("detach_and_cleanup")
 
@@ -7275,6 +7284,7 @@ func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> v
 				_perf_telemetry_v2.call("register_water_material", _trough_water_mat)
 		if player != null and player.camera != null and _perf_telemetry_v2.has_method("bind_camera"):
 			_perf_telemetry_v2.call("bind_camera", player.camera)
+	_refresh_interaction_magnet_pool()
 	set_quality_tier(_quality_tier)
 
 

@@ -822,7 +822,7 @@
         85.0,
         195.0
       ],
-      "amplitudeM": 235.0,
+      "amplitudeM": 224.0,
       "lithology": "granite_gneiss",
       "scaleBand": "midground_alpine",
       "wavelengthM": 340.0,
@@ -861,35 +861,35 @@
       "id": "ridge_north_west_alpine_peaks",
       "pointsXYZ": [
         [
-          -1380.0,
-          560.0,
-          -2960.0
+          -1420.0,
+          750.0,
+          -3360.0
         ],
         [
           -880.0,
-          640.0,
-          -2920.0
+          870.0,
+          -3360.0
         ],
         [
           -420.0,
-          668.0,
-          -2850.0
+          835.0,
+          -3260.0
         ],
         [
           120.0,
-          615.0,
-          -2680.0
+          775.0,
+          -3060.0
         ]
       ],
       "flankWidthsM": [
-        185.0,
-        360.0
+        195.0,
+        380.0
       ],
-      "amplitudeM": 668.0,
+      "amplitudeM": 855.0,
       "lithology": "alpine_granite_snow",
       "scaleBand": "northern_peak",
       "wavelengthM": 760.0,
-      "notes": "Soaring ~668m northern alpine peaks offset WEST of the Citadel saddle (13-15 deg elevation from H3/V1) leaving sky contrast behind L18/L20."
+      "notes": "Soaring ~855m northern alpine peaks at z=-3360..-3060 offset WEST of the Citadel saddle (11.5-17.8 deg elevation across H3/V1/V4 on all seeds) leaving sky contrast behind L18/L20."
     },
     {
       "id": "ridge_citadel_low_mist_saddle",
@@ -5342,7 +5342,7 @@
         "canopyTrees": [
           "c10_alp_cliff_welcome_pine",
           "c10_alp_twin_trunk_black_pine",
-          "c10_alp_snowcap_ironthorn_cypress",
+          "c1_flora_summer_canopy_white_oak",
           "c10_bir_mossy_old_beech_tree"
         ],
         "shrubs": [
@@ -5478,10 +5478,10 @@
       "grassDensityPerM2": 2.2,
       "speciesPool": {
         "canopyTrees": [
-          "c5_flr_winter_rime_snow_spruce",
-          "c10_alp_heavy_snow_tower_fir",
+          "c10_alp_cliff_welcome_pine",
+          "c10_bir_mossy_old_beech_tree",
           "c10_alp_twin_trunk_black_pine",
-          "c1_flora_winter_snowladen_larch"
+          "c10_bir_vine_draped_ancient_elm"
         ],
         "shrubs": [
           "c10_bir_hazelnut_broadleaf_shrub",
@@ -5687,7 +5687,7 @@
       "speciesPool": {
         "canopyTrees": [
           "c10_alp_cliff_welcome_pine",
-          "c10_alp_snowcap_ironthorn_cypress",
+          "c10_alp_twin_trunk_black_pine",
           "c10_bir_waterside_weeping_willow"
         ],
         "shrubs": [

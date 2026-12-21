@@ -391,9 +391,22 @@ fn horizon_rings_adaptive_peaks_saddle_zero_fog_and_ring1_city_trim() {
         "total horizon triangle budget exceeded: {total_horizon_tris} > 120000"
     );
 
-    // 1. Ring 1 city exclusion trimming: ZERO Ring 1 triangles may have centroid inside plan.bounds_xz!
+    // 1. Ring 1 city exclusion trimming: ZERO Ring 1 triangles may poke into plan.bounds_xz
+    //    OR ANY outer built Capital stone terrace wall!
     let ex = plan.bounds_xz;
+    let outer_capital_terraces: &[[f64; 4]] = &[
+        [-220.0, -520.0, 780.0, -296.0],   // t1_port_market_terrace
+        [-210.0, -800.0, 80.0, -520.0],    // t2_guild_terrace_west
+        [80.0, -800.0, 480.0, -520.0],     // t2_spine_switchback_deck
+        [480.0, -780.0, 780.0, -520.0],    // t2_east_cove_terrace
+        [60.0, -1020.0, 720.0, -800.0],    // t3_inner_rampart_terrace
+        [-220.0, -1060.0, 60.0, -820.0],   // t3_merchant_crescent_deck
+        [120.0, -1220.0, 470.0, -1030.0],  // t4_acropolis_civic_plaza
+        [260.0, -1360.0, 440.0, -1220.0],  // t5_high_reservoir_deck
+        [470.0, -1280.0, 660.0, -1090.0],  // t5_eastern_keep_bailey
+    ];
     let mut ring1_inside_city = 0usize;
+    let mut ring1_outer_wall_pokes = 0usize;
     for tri in r1.indices.chunks_exact(3) {
         let a = r1.positions[tri[0] as usize];
         let b = r1.positions[tri[1] as usize];
@@ -403,10 +416,26 @@ fn horizon_rings_adaptive_peaks_saddle_zero_fog_and_ring1_city_trim() {
         if cx > ex[0] + 0.05 && cx < ex[2] - 0.05 && cz > ex[1] + 0.05 && cz < ex[3] - 0.05 {
             ring1_inside_city += 1;
         }
+        let pts = [
+            [f64::from(a[0]), f64::from(a[2])],
+            [f64::from(b[0]), f64::from(b[2])],
+            [f64::from(c[0]), f64::from(c[2])],
+            [cx, cz],
+        ];
+        if outer_capital_terraces.iter().any(|t| {
+            pts.iter()
+                .any(|p| p[0] > t[0] + 0.25 && p[0] < t[2] - 0.25 && p[1] > t[1] + 0.25 && p[1] < t[3] - 0.25)
+        }) {
+            ring1_outer_wall_pokes += 1;
+        }
     }
     assert_eq!(
         ring1_inside_city, 0,
         "Horizon Ring 1 must trim every triangle inside city exclusion bounds (found {ring1_inside_city})"
+    );
+    assert_eq!(
+        ring1_outer_wall_pokes, 0,
+        "Horizon Ring 1 must have 0 triangles poking into outer Capital terrace walls (found {ring1_outer_wall_pokes})"
     );
 
     // 2. Ring 1 must NEVER occlude H3 -> L18 or H3 -> L20 sightlines!

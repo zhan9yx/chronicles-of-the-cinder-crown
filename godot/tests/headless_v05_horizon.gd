@@ -188,6 +188,8 @@ func _phase_0_verify_shader_include_and_setup() -> void:
 	# Verify exact 7 aerial_* uniforms match between Horizon material and Ring 0 PBR terrain shader
 	var hz_mat: ShaderMaterial = _horizon.get_aerial_material()
 	_check(hz_mat != null and hz_mat.shader != null, "Horizon v0.5 exposes valid ShaderMaterial backed by seed_horizon_aerial.gdshaderinc")
+	if hz_mat != null and hz_mat.shader != null:
+		_check(not hz_mat.shader.code.contains("sin(dip_y"), "Horizon v0.5 shader removed periodic horizontal zebra contour striping")
 	if hz_mat != null and hz_mat.shader != null and _ring0_mat != null and _ring0_mat.shader != null:
 		var hz_u: Dictionary = {}
 		for u_v: Variant in hz_mat.shader.get_shader_uniform_list():
@@ -404,6 +406,41 @@ func _phase_2_verify_unified_aerial_sync_and_atomic_swap() -> void:
 		_check(float(rsky.get("horizon_occludes_l18_pct", 100.0)) == 0.0 and float(rsky.get("horizon_occludes_l20_pct", 100.0)) == 0.0, "Live Rust Horizon achieves 0.0%% L18/L20 occlusion")
 		var rpeak: float = float(rsky.get("real_peak_elev_deg", -90.0))
 		_check(rpeak >= 11.0 and rpeak <= 19.0 and float(rsky.get("prominence_deg", 0.0)) >= 4.0 and int(rsky.get("distinct_silhouette_layers", 0)) >= 3, "Live Rust Horizon preserves skyline prominence & >=3 layers (peak=%.2fdeg)" % rpeak)
+
+		# Verify ZERO HorizonRing1 triangles poke inside any outer Capital stone terrace footprint!
+		var r1_rust: Node = rust_hz.get_horizon_root().get_node_or_null("HorizonRing1_NearCoarse")
+		var r1_rust_mi: MeshInstance3D = r1_rust.get_node_or_null("TerrainSkirtMesh") as MeshInstance3D if r1_rust != null else null
+		if r1_rust_mi != null and r1_rust_mi.mesh != null:
+			var r1_arrs: Array = r1_rust_mi.mesh.surface_get_arrays(0)
+			var r1_verts: PackedVector3Array = r1_arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+			var r1_idx: PackedInt32Array = r1_arrs[Mesh.ARRAY_INDEX] as PackedInt32Array
+			var r1_pos_off: Vector3 = (r1_rust as Node3D).position
+			var wall_pokes: int = 0
+			var cutouts_all: Array[Dictionary] = rust_hz.get_city_cutout_rects()
+			var ti_r1: int = 0
+			while ti_r1 + 2 < r1_idx.size():
+				var a0: Vector3 = r1_verts[r1_idx[ti_r1]] + r1_pos_off
+				var a1: Vector3 = r1_verts[r1_idx[ti_r1 + 1]] + r1_pos_off
+				var a2: Vector3 = r1_verts[r1_idx[ti_r1 + 2]] + r1_pos_off
+				var ac: Vector3 = (a0 + a1 + a2) * (1.0 / 3.0)
+				for cr_d: Dictionary in cutouts_all:
+					if not bool(cr_d.get("is_terrace", false)):
+						continue
+					var rx0: float = float(cr_d.get("raw_min_x", cr_d["min_x"]))
+					var rx1: float = float(cr_d.get("raw_max_x", cr_d["max_x"]))
+					var rz0: float = float(cr_d.get("raw_min_z", cr_d["min_z"]))
+					var rz1: float = float(cr_d.get("raw_max_z", cr_d["max_z"]))
+					var hit_t: bool = false
+					for pt_c: Vector3 in [a0, a1, a2, ac]:
+						if pt_c.x > rx0 + 0.25 and pt_c.x < rx1 - 0.25 and pt_c.z > rz0 + 0.25 and pt_c.z < rz1 - 0.25:
+							hit_t = true
+							break
+					if hit_t:
+						wall_pokes += 1
+						break
+				ti_r1 += 3
+			_check(wall_pokes == 0, "Live Rust HorizonRing1 has 0 green triangles poking into outer Capital terrace walls (found %d)" % wall_pokes)
+			print("HOTFIX_HORIZON_CHECK r1_outer_wall_pokes=%d" % wall_pokes)
 
 		# Verify COLOR.a snow-mask unpacking prevented lowland white-out on Rust world-space rings
 		var r3_rust: Node = rust_hz.get_horizon_root().get_node_or_null("HorizonRing3_FarAlpineSea")

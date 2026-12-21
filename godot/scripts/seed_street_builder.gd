@@ -56,6 +56,16 @@ static func build_street_network(
 
 	var nodes_by_id: Dictionary = _index_street_nodes(street_graph_dict.get("nodes", []) as Array)
 	var passages_by_id: Dictionary = _index_passages(street_graph_dict.get("passages", []) as Array)
+	var extra_passages: Array = []
+	for alt_k: String in ["underpass_zones", "vaulted_passageways", "passageways"]:
+		var alt_v: Variant = street_graph_dict.get(alt_k, null)
+		if alt_v is Array:
+			for it: Variant in (alt_v as Array):
+				if it is Dictionary:
+					extra_passages.append(it)
+					var pid: String = str((it as Dictionary).get("id", ""))
+					if not pid.is_empty() and not passages_by_id.has(pid):
+						passages_by_id[pid] = it
 	var raw_edges: Array = street_graph_dict.get("edges", []) as Array if (street_graph_dict.get("edges", null) is Array) else []
 
 	# Precompute lower-layer crossing corridors so bridges automatically align clear arch bays over them
@@ -63,6 +73,7 @@ static func build_street_network(
 	var context: Dictionary = {
 		"nodes_by_id": nodes_by_id,
 		"passages_by_id": passages_by_id,
+		"underpass_zones": extra_passages,
 		"lower_edges": lower_edges,
 	}
 
@@ -224,6 +235,7 @@ static func build_street_edge(
 			zone_mat_id,
 			passages_by_id,
 			lower_edges,
+			context,
 			hydrator,
 			underpasses,
 			stats
@@ -965,6 +977,7 @@ static func _build_vaulted_bridge(
 	zone_mat_id: float,
 	passages_by_id: Dictionary,
 	lower_edges: Array,
+	context: Dictionary,
 	hydrator: Object,
 	underpasses_out: Array[Dictionary],
 	stats: Dictionary
@@ -977,9 +990,27 @@ static func _build_vaulted_bridge(
 	var p_end: Vector3 = waypoints[waypoints.size() - 1]
 	var deck_mid_y: float = 0.5 * (p_start.y + p_end.y)
 
-	# Resolve passageway / underpass floor & clearance requirements
+	# Build normalized list of ALL passable vault/under-bridge clearance corridors
+	var passage_corridors: Array[Dictionary] = _collect_passage_corridors(edge_dict, passages_by_id, context, lower_edges)
+
+	# Resolve passageway / underpass floor & clearance requirements (including spatial match when Rust omits passagewayRef!)
 	var pass_ref: String = str(edge_dict.get("passageway_ref", edge_dict.get("passagewayRef", "")))
 	var passage_info: Dictionary = passages_by_id.get(pass_ref, {}) as Dictionary if passages_by_id.has(pass_ref) else {}
+	if passage_info.is_empty() and not is_timber_canal and not is_harbor_nav:
+		var matched_cor: Dictionary = _match_bridge_passage_corridor(waypoints, width_m, passage_corridors)
+		if not matched_cor.is_empty():
+			if pass_ref.is_empty():
+				pass_ref = str(matched_cor.get("id", ""))
+			if passages_by_id.has(pass_ref):
+				passage_info = passages_by_id[pass_ref] as Dictionary
+			else:
+				passage_info = {
+					"id": pass_ref,
+					"walkableFloorYM": float(matched_cor.get("floor_y", deck_mid_y - 5.5)),
+					"clearWidthM": float(matched_cor.get("clear_width_m", 6.0)),
+					"clearHeightM": float(matched_cor.get("clear_height_m", 4.5)),
+				}
+
 	var under_floor_y: float = deck_mid_y - 5.5
 	var req_clear_w: float = 6.0
 	var req_clear_h: float = 4.2
@@ -1013,13 +1044,65 @@ static func _build_vaulted_bridge(
 	# Ensure soffit leaves full clear height (>= 4.0m for vaulted stone bridges, >= 8.5m harbor, >= 3.0m canal timber)
 	# across the entire clear bay even on sloped climbing viaducts (gentle arch camber when needed!).
 	var min_required_h: float = 8.5 if is_harbor_nav else (3.0 if is_timber_canal else 4.0)
-	var abut_len: float = clampf(total_len * 0.14, 1.50, 3.20)
-	var clear_span_total: float = maxf(total_len - 2.0 * abut_len, 4.5)
+	var base_abut_len: float = clampf(total_len * 0.14, 1.50, 3.20)
+	var abut_lens: Array[float] = [base_abut_len, base_abut_len]
+	var end_open_portal_cor: Array[Dictionary] = [{}, {}]
+	var foot_embed_y: float = under_floor_y - 1.20
+
+	# Check BOTH bridge ends against all passable vault/underpass clearance corridors!
+	# If an end abutment overlaps a passable vault corridor:
+	#   (a) try a compact abutment if the endpoint itself sits strictly outside the corridor;
+	#   (b) otherwise replace the blocking solid abutment with an open twin-jamb vaulted portal
+	#       arch frame whose solid piers sit strictly OUTSIDE the clearance corridor, extending
+	#       the hollow walkable bridge deck cleanly across the full vault aperture!
+	if not is_timber_canal and not passage_corridors.is_empty():
+		for end_i: int in range(2):
+			var s_a_chk: float = 0.0 if end_i == 0 else maxf(total_len - abut_lens[end_i], total_len * 0.5)
+			var s_b_chk: float = abut_lens[end_i] if end_i == 0 else total_len
+			var sm_chk: float = 0.5 * (s_a_chk + s_b_chk)
+			var ap_chk: Vector3 = _sample_polyline_3d(waypoints, sm_chk)
+			var tang_chk: Vector2 = _sample_polyline_tangent_xz(waypoints, sm_chk)
+			var hit_cor: Dictionary = _find_overlapping_passage_corridor(
+				Vector2(ap_chk.x, ap_chk.z),
+				tang_chk,
+				(width_m + 0.45) * 0.5,
+				abut_lens[end_i] * 0.5,
+				foot_embed_y,
+				ap_chk.y,
+				passage_corridors
+			)
+			if not hit_cor.is_empty():
+				# First check if a tighter 1.40m abutment at the endpoint clears the corridor cleanly
+				var compact_len: float = 1.40
+				var cs_a: float = 0.0 if end_i == 0 else maxf(total_len - compact_len, total_len * 0.5)
+				var cs_b: float = compact_len if end_i == 0 else total_len
+				var csm: float = 0.5 * (cs_a + cs_b)
+				var cap: Vector3 = _sample_polyline_3d(waypoints, csm)
+				var ctang: Vector2 = _sample_polyline_tangent_xz(waypoints, csm)
+				var still_hit: Dictionary = _find_overlapping_passage_corridor(
+					Vector2(cap.x, cap.z),
+					ctang,
+					(width_m + 0.45) * 0.5,
+					compact_len * 0.5,
+					foot_embed_y,
+					cap.y,
+					passage_corridors
+				)
+				if still_hit.is_empty():
+					abut_lens[end_i] = compact_len
+				else:
+					# Endpoint sits inside the passable vault corridor -> open twin-jamb arch frame!
+					abut_lens[end_i] = 0.0
+					end_open_portal_cor[end_i] = still_hit
+
+	var clear_s0: float = abut_lens[0]
+	var clear_s1: float = maxf(total_len - abut_lens[1], clear_s0 + 4.5)
+	var clear_span_total: float = maxf(clear_s1 - clear_s0, 4.5)
 
 	var bridge_pts: Array[Vector3] = waypoints.duplicate()
 	var low_bay_end_y: float = minf(
-		_sample_polyline_3d(bridge_pts, abut_len).y,
-		_sample_polyline_3d(bridge_pts, maxf(total_len - abut_len, abut_len)).y
+		_sample_polyline_3d(bridge_pts, clear_s0).y,
+		_sample_polyline_3d(bridge_pts, clear_s1).y
 	)
 	var available_at_low_end: float = (low_bay_end_y - deck_thick) - under_floor_y
 	if available_at_low_end < min_required_h:
@@ -1052,13 +1135,65 @@ static func _build_vaulted_bridge(
 		var cand_spans: int = clampi(int(round(clear_span_total / 14.0)), 2, 4)
 		var per_bay_w: float = (clear_span_total - float(cand_spans - 1) * pier_thick) / float(cand_spans)
 		if per_bay_w >= maxf(req_clear_w, 8.0):
-			span_count = cand_spans
+			# Verify no intermediate pier overlaps a passable vault corridor; drop to 1 span if any would!
+			var mid_pier_blocks: bool = false
+			if not passage_corridors.is_empty():
+				var s_probe: float = clear_s0 + per_bay_w
+				for mpi: int in range(cand_spans - 1):
+					var p_sm_chk: float = s_probe + pier_thick * 0.5
+					var pp_chk: Vector3 = _sample_polyline_3d(bridge_pts, p_sm_chk)
+					var pt_chk: Vector2 = _sample_polyline_tangent_xz(bridge_pts, p_sm_chk)
+					if not _find_overlapping_passage_corridor(
+						Vector2(pp_chk.x, pp_chk.z),
+						pt_chk,
+						(width_m + 0.40) * 0.5,
+						pier_thick * 0.5,
+						foot_embed_y,
+						pp_chk.y,
+						passage_corridors
+					).is_empty():
+						mid_pier_blocks = true
+						break
+					s_probe += per_bay_w + pier_thick
+			if not mid_pier_blocks:
+				span_count = cand_spans
 
 	# 1. Heavy masonry start & end abutments (strictly OUTSIDE clear underpass bays!)
-	var foot_embed_y: float = under_floor_y - 1.20
+	#    For any end that terminates over a passable vault corridor, construct an open twin-jamb
+	#    vaulted arch portal straddling the corridor strictly outside its full clearance envelope!
+	var bay_mid_ref: Vector3 = _sample_polyline_3d(bridge_pts, 0.5 * (clear_s0 + clear_s1))
+	var bay_tang_ref: Vector2 = _sample_polyline_tangent_xz(bridge_pts, 0.5 * (clear_s0 + clear_s1))
+	var bay_right_ref := Vector2(-bay_tang_ref.y, bay_tang_ref.x)
+
 	for end_i: int in range(2):
-		var s_a: float = 0.0 if end_i == 0 else maxf(total_len - abut_len, total_len * 0.5)
-		var s_b: float = abut_len if end_i == 0 else total_len
+		if abut_lens[end_i] <= 0.01:
+			var cor: Dictionary = end_open_portal_cor[end_i]
+			var end_pt: Vector3 = bridge_pts[0] if end_i == 0 else bridge_pts[bridge_pts.size() - 1]
+			_build_open_twin_jamb_portal_support(
+				st_road,
+				st_trim,
+				body,
+				end_i,
+				end_pt,
+				cor,
+				bay_mid_ref,
+				bay_tang_ref,
+				bay_right_ref,
+				clear_span_total,
+				width_m,
+				foot_embed_y,
+				deck_thick,
+				stone_col,
+				trim_col,
+				dark_col,
+				zone_mat_id,
+				stats
+			)
+			continue
+
+		var cur_abut_len: float = abut_lens[end_i]
+		var s_a: float = 0.0 if end_i == 0 else maxf(total_len - cur_abut_len, total_len * 0.5)
+		var s_b: float = cur_abut_len if end_i == 0 else total_len
 		var sm: float = 0.5 * (s_a + s_b)
 		var ap: Vector3 = _sample_polyline_3d(bridge_pts, sm)
 		var tang2: Vector2 = _sample_polyline_tangent_xz(bridge_pts, sm)
@@ -1070,21 +1205,21 @@ static func _build_vaulted_bridge(
 		SeedPlinthBuilder.append_oriented_box(
 			st_road,
 			Transform3D(abasis, Vector3(ap.x, foot_embed_y + foot_h * 0.5, ap.z)),
-			Vector3(width_m + 0.90, foot_h, abut_len + 0.40),
+			Vector3(width_m + 0.90, foot_h, cur_abut_len + 0.40),
 			dark_col,
 			Vector2(zone_mat_id, 0.0)
 		)
 		SeedPlinthBuilder.append_oriented_box(
 			st_road,
 			Transform3D(abasis, Vector3(ap.x, foot_embed_y + ah * 0.5, ap.z)),
-			Vector3(width_m + 0.40, ah, abut_len),
+			Vector3(width_m + 0.40, ah, cur_abut_len),
 			stone_col.darkened(0.08),
 			Vector2(zone_mat_id, 0.0)
 		)
 		SeedPlinthBuilder.append_oriented_box(
 			st_trim,
 			Transform3D(abasis, Vector3(ap.x, ap.y - 0.14, ap.z)),
-			Vector3(width_m + 0.62, 0.28, abut_len + 0.16),
+			Vector3(width_m + 0.62, 0.28, cur_abut_len + 0.16),
 			trim_col,
 			Vector2(9.0, 0.50)
 		)
@@ -1092,14 +1227,14 @@ static func _build_vaulted_bridge(
 			body,
 			"BridgeAbutmentCol_%d" % end_i,
 			Transform3D(abasis, Vector3(ap.x, foot_embed_y + ah * 0.5, ap.z)),
-			Vector3(width_m + 0.35, ah, abut_len)
+			Vector3(width_m + 0.35, ah, cur_abut_len)
 		)
 		stats["collider_count"] = int(stats["collider_count"]) + 1
 		stats["pier_count"] = int(stats["pier_count"]) + 1
 
 	# 2. Intermediate piers (for multi-span stone viaducts) + Multi-Voussoir Vaulted Arch Bays!
 	var bay_step: float = (clear_span_total - float(span_count - 1) * pier_thick) / float(span_count)
-	var s_bay_cur: float = abut_len
+	var s_bay_cur: float = clear_s0
 	for bi: int in range(span_count):
 		var b_s0: float = s_bay_cur
 		var b_s1: float = s_bay_cur + bay_step
@@ -1360,6 +1495,353 @@ static func _build_vaulted_bridge(
 		if acc != null:
 			acc.set_meta("relief_category", "bridge")
 			stats["mc_accents_hydrated"] = int(stats["mc_accents_hydrated"]) + 1
+
+
+static func _build_open_twin_jamb_portal_support(
+	st_road: SurfaceTool,
+	st_trim: SurfaceTool,
+	body: StaticBody3D,
+	end_i: int,
+	end_pt: Vector3,
+	cor: Dictionary,
+	bay_mid_ref: Vector3,
+	bay_tang_ref: Vector2,
+	bay_right_ref: Vector2,
+	clear_span_total: float,
+	width_m: float,
+	foot_embed_y: float,
+	deck_thick: float,
+	stone_col: Color,
+	trim_col: Color,
+	dark_col: Color,
+	zone_mat_id: float,
+	stats: Dictionary
+) -> void:
+	# Builds an open twin-jamb vaulted portal frame supporting a bridge end whose endpoint sits
+	# directly over a passable vault corridor. Both solid masonry jamb piers are placed strictly
+	# OUTSIDE the full passage clearance box AND strictly OUTSIDE the bridge bay clear OBB!
+	var p_dir: Vector2 = cor.get("dir2", Vector2(1.0, 0.0)) as Vector2
+	var p_perp: Vector2 = cor.get("perp2", Vector2(0.0, 1.0)) as Vector2
+	var cor_hw: float = maxf(float(cor.get("half_width", 4.0)), 4.0)
+	var cor_floor_y: float = float(cor.get("floor_y", foot_embed_y + 1.2))
+	var cor_clear_h: float = maxf(float(cor.get("clear_height_m", 4.5)), 4.5)
+	var proj_xz: Vector2 = _closest_point_on_polyline_xz(Vector2(end_pt.x, end_pt.z), cor.get("pts2", []) as Array)
+
+	var jamb_along: float = 1.80
+	var jamb_thick: float = 1.60
+	var jamb_off: float = cor_hw + jamb_thick * 0.5 + 0.35
+	var p_basis: Basis = SeedPlinthBuilder.basis_from_dir_xz(p_dir)
+	var ah: float = maxf(end_pt.y - foot_embed_y, 2.5)
+	var foot_h: float = minf(1.05, ah * 0.25)
+
+	# Keep both jambs strictly outside the bridge bay clear OBB probe as well as the vault corridor
+	var bay_mid_xz := Vector2(bay_mid_ref.x, bay_mid_ref.z)
+	var bay_half_l: float = clear_span_total * 0.5 + 0.40
+	var bay_half_w: float = width_m * 0.5 + 0.65
+	var jamb_diag_r: float = Vector2(jamb_along * 0.5, jamb_thick * 0.5).length() + 0.25
+
+	var jamb_centers: Array[Vector2] = []
+	for side_sgn: float in [-1.0, 1.0]:
+		var jc: Vector2 = proj_xz + p_perp * (side_sgn * jamb_off)
+		# Shift outward along corridor tangent away from bay center if candidate overlaps bay OBB
+		var rel: Vector2 = jc - bay_mid_xz
+		var al_t: float = absf(rel.dot(bay_tang_ref))
+		var al_r: float = absf(rel.dot(bay_right_ref))
+		if al_t < bay_half_l + jamb_diag_r and al_r < bay_half_w + jamb_diag_r:
+			var push_dir: Vector2 = p_dir if (p_dir.dot(bay_tang_ref) >= 0.0) else -p_dir
+			for _step: int in range(16):
+				jc += push_dir * 0.55
+				rel = jc - bay_mid_xz
+				if absf(rel.dot(bay_tang_ref)) >= bay_half_l + jamb_diag_r or absf(rel.dot(bay_right_ref)) >= bay_half_w + jamb_diag_r:
+					break
+		jamb_centers.append(jc)
+
+		SeedPlinthBuilder.append_oriented_box(
+			st_road,
+			Transform3D(p_basis, Vector3(jc.x, foot_embed_y + foot_h * 0.5, jc.y)),
+			Vector3(jamb_thick + 0.42, foot_h, jamb_along + 0.42),
+			dark_col,
+			Vector2(zone_mat_id, 0.0)
+		)
+		SeedPlinthBuilder.append_oriented_box(
+			st_road,
+			Transform3D(p_basis, Vector3(jc.x, foot_embed_y + ah * 0.5, jc.y)),
+			Vector3(jamb_thick, ah, jamb_along),
+			stone_col.darkened(0.08),
+			Vector2(zone_mat_id, 0.0)
+		)
+		SeedPlinthBuilder.append_oriented_box(
+			st_trim,
+			Transform3D(p_basis, Vector3(jc.x, end_pt.y - 0.14, jc.y)),
+			Vector3(jamb_thick + 0.24, 0.28, jamb_along + 0.24),
+			trim_col,
+			Vector2(9.0, 0.50)
+		)
+		SeedPlinthBuilder.add_box_collider(
+			body,
+			"BridgePortalJambCol_%d_%s" % [end_i, "N" if side_sgn < 0.0 else "S"],
+			Transform3D(p_basis, Vector3(jc.x, foot_embed_y + ah * 0.5, jc.y)),
+			Vector3(jamb_thick, ah, jamb_along)
+		)
+		stats["collider_count"] = int(stats["collider_count"]) + 1
+		stats["pier_count"] = int(stats["pier_count"]) + 1
+
+	# Overhead dressed-stone portal relieving beam & voussoir arch strictly ABOVE the open tunnel ceiling!
+	if jamb_centers.size() == 2:
+		var span_vec: Vector2 = jamb_centers[1] - jamb_centers[0]
+		var span_len: float = span_vec.length()
+		if span_len >= 4.0:
+			var span_dir: Vector2 = span_vec / span_len
+			var span_right := Vector2(-span_dir.y, span_dir.x)
+			var span_mid: Vector2 = 0.5 * (jamb_centers[0] + jamb_centers[1])
+			var beam_thick_y: float = clampf(deck_thick, 0.65, 1.15)
+			var lintel_soffit_y: float = maxf(end_pt.y - beam_thick_y, cor_floor_y + cor_clear_h + 0.50)
+			var lintel_h: float = maxf(end_pt.y - lintel_soffit_y, 0.55)
+			var span_basis: Basis = SeedPlinthBuilder.basis_from_dir_xz(span_dir)
+			SeedPlinthBuilder.append_oriented_box(
+				st_trim,
+				Transform3D(span_basis, Vector3(span_mid.x, end_pt.y - lintel_h * 0.5, span_mid.y)),
+				Vector3(jamb_along + 0.30, lintel_h, span_len + jamb_thick * 0.4),
+				trim_col,
+				Vector2(9.0, 0.50)
+			)
+			# Decorative multi-voussoir portal arch strictly above corridor ceiling
+			var portal_crown_y: float = lintel_soffit_y
+			var portal_spring_y: float = maxf(cor_floor_y + cor_clear_h + 0.10, portal_crown_y - 1.15)
+			if portal_crown_y > portal_spring_y + 0.15:
+				SeedPlinthBuilder.append_multi_voussoir_arch(
+					st_road,
+					st_trim,
+					span_mid,
+					span_dir,
+					span_right,
+					maxf(span_len - jamb_thick, 4.5),
+					portal_spring_y,
+					portal_crown_y,
+					0.48,
+					jamb_along,
+					9,
+					stone_col,
+					trim_col,
+					zone_mat_id
+				)
+			SeedPlinthBuilder.add_box_collider(
+				body,
+				"BridgePortalLintelCol_%d" % end_i,
+				Transform3D(span_basis, Vector3(span_mid.x, end_pt.y - lintel_h * 0.5, span_mid.y)),
+				Vector3(jamb_along, lintel_h, span_len)
+			)
+			stats["collider_count"] = int(stats["collider_count"]) + 1
+
+
+static func _collect_passage_corridors(
+	edge_dict: Dictionary,
+	passages_by_id: Dictionary,
+	context: Dictionary,
+	lower_edges: Array
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var seen: Dictionary = {}
+
+	var raw_list: Array = []
+	for pid_v: Variant in passages_by_id.keys():
+		if passages_by_id[pid_v] is Dictionary:
+			raw_list.append(passages_by_id[pid_v])
+	for alt_k: String in ["underpass_zones", "vaulted_passageways", "passageways"]:
+		var cv: Variant = context.get(alt_k, null)
+		if cv is Array:
+			for it: Variant in (cv as Array):
+				if it is Dictionary:
+					raw_list.append(it)
+		var ev: Variant = edge_dict.get(alt_k, null)
+		if ev is Array:
+			for it2: Variant in (ev as Array):
+				if it2 is Dictionary:
+					raw_list.append(it2)
+
+	for p_raw: Variant in raw_list:
+		var pd: Dictionary = p_raw as Dictionary
+		var pid: String = str(pd.get("id", ""))
+		if not pid.is_empty() and seen.has(pid):
+			continue
+		var cl_raw: Variant = pd.get("centerlineXYZ", pd.get("centerline_xyz", pd.get("waypoints", [])))
+		var pts2: Array[Vector2] = []
+		if cl_raw is Array:
+			for pt_raw: Variant in (cl_raw as Array):
+				var p3: Vector3 = SeedPlinthBuilder.parse_xyz_point(pt_raw, false)
+				pts2.append(Vector2(p3.x, p3.z))
+		if pts2.size() < 2:
+			continue
+		var d2: Vector2 = pts2[pts2.size() - 1] - pts2[0]
+		if d2.length_squared() < 1e-4:
+			continue
+		d2 = d2.normalized()
+		var perp2 := Vector2(-d2.y, d2.x)
+		var cw: float = maxf(float(pd.get("clearWidthM", pd.get("clear_width_m", 6.0))), 4.5)
+		var ch: float = maxf(float(pd.get("clearHeightM", pd.get("clear_height_m", 4.5))), 4.2)
+		var fy: float = float(pd.get("walkableFloorYM", pd.get("floor_y_m", 0.0)))
+		var uy: float = float(pd.get("upperDeckYM", pd.get("upper_deck_y_m", fy + ch + 2.5)))
+		var ceil_y: float = maxf(fy + ch + 0.5, uy - 1.5)
+		out.append({
+			"id": pid,
+			"pts2": pts2,
+			"dir2": d2,
+			"perp2": perp2,
+			"clear_width_m": cw,
+			"clear_height_m": ch,
+			"half_width": cw * 0.5 + 1.0,
+			"floor_y": fy,
+			"ceil_y": ceil_y,
+			"upper_deck_y": uy,
+		})
+		if not pid.is_empty():
+			seen[pid] = true
+
+	# Also synthesize clearance corridors for explicit lower vaulted_passage edges when plan passages weren't supplied
+	for le_raw: Variant in lower_edges:
+		if not (le_raw is Dictionary):
+			continue
+		var le: Dictionary = le_raw as Dictionary
+		var lid: String = str(le.get("id", ""))
+		var low_lid: String = lid.to_lower()
+		var lkind: String = str(le.get("kind", "")).to_lower()
+		if lkind != "vaulted_passage" and not low_lid.contains("vaulted_passage"):
+			continue
+		var wps: Array = le.get("waypoints", []) as Array
+		if wps.size() < 2:
+			continue
+		var pts2: Array[Vector2] = []
+		var fy_sum: float = 0.0
+		for wp_v: Variant in wps:
+			var p3: Vector3 = wp_v as Vector3
+			pts2.append(Vector2(p3.x, p3.z))
+			fy_sum += p3.y
+		var fy_avg: float = fy_sum / float(wps.size())
+		# Skip if already covered by an explicit passage corridor at the same centerline
+		var mid2: Vector2 = 0.5 * (pts2[0] + pts2[pts2.size() - 1])
+		var dup: bool = false
+		for existing: Dictionary in out:
+			if absf(float(existing["floor_y"]) - fy_avg) <= 2.0 and _dist_point_to_polyline_xz(mid2, existing["pts2"] as Array) <= 2.5:
+				dup = true
+				break
+		if dup:
+			continue
+		var d2: Vector2 = (pts2[pts2.size() - 1] - pts2[0])
+		if d2.length_squared() < 1e-4:
+			continue
+		d2 = d2.normalized()
+		out.append({
+			"id": lid,
+			"pts2": pts2,
+			"dir2": d2,
+			"perp2": Vector2(-d2.y, d2.x),
+			"clear_width_m": 6.0,
+			"clear_height_m": 4.5,
+			"half_width": 4.0,
+			"floor_y": fy_avg,
+			"ceil_y": fy_avg + 6.5,
+			"upper_deck_y": fy_avg + 8.0,
+		})
+	return out
+
+
+static func _match_bridge_passage_corridor(
+	waypoints: Array[Vector3],
+	width_m: float,
+	passage_corridors: Array[Dictionary]
+) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d: float = INF
+	var mid_y: float = 0.5 * (waypoints[0].y + waypoints[waypoints.size() - 1].y)
+	for cor: Dictionary in passage_corridors:
+		var fy: float = float(cor["floor_y"])
+		if mid_y - fy < 2.4 or mid_y - fy > 14.0:
+			continue
+		var pts2: Array = cor["pts2"] as Array
+		var min_d: float = INF
+		var total_l: float = _polyline_horiz_length(waypoints)
+		for k: int in range(9):
+			var sp: Vector3 = _sample_polyline_3d(waypoints, total_l * (float(k) / 8.0))
+			min_d = minf(min_d, _dist_point_to_polyline_xz(Vector2(sp.x, sp.z), pts2))
+		if min_d <= float(cor["half_width"]) + width_m * 0.5 and min_d < best_d:
+			best_d = min_d
+			best = cor
+	return best
+
+
+static func _find_overlapping_passage_corridor(
+	center_xz: Vector2,
+	tang2: Vector2,
+	half_w: float,
+	half_l: float,
+	y_min: float,
+	y_max: float,
+	passage_corridors: Array[Dictionary]
+) -> Dictionary:
+	var right2 := Vector2(-tang2.y, tang2.x)
+	var sample_pts: Array[Vector2] = [
+		center_xz,
+		center_xz + right2 * half_w + tang2 * half_l,
+		center_xz + right2 * half_w - tang2 * half_l,
+		center_xz - right2 * half_w + tang2 * half_l,
+		center_xz - right2 * half_w - tang2 * half_l,
+		center_xz + right2 * half_w,
+		center_xz - right2 * half_w,
+		center_xz + tang2 * half_l,
+		center_xz - tang2 * half_l,
+	]
+	for cor: Dictionary in passage_corridors:
+		var fy: float = float(cor["floor_y"])
+		var cy: float = float(cor["ceil_y"])
+		if y_max <= fy + 0.25 or y_min >= cy:
+			continue
+		var pts2: Array = cor["pts2"] as Array
+		var hw: float = float(cor["half_width"])
+		# Extend passage endpoints by 4.0m along dir2 so portal approaches also stay clear!
+		var ext_pts: Array[Vector2] = []
+		var d2: Vector2 = cor["dir2"] as Vector2
+		if pts2.size() >= 2:
+			ext_pts.append((pts2[0] as Vector2) - d2 * 4.0)
+			for p_v: Variant in pts2:
+				ext_pts.append(p_v as Vector2)
+			ext_pts.append((pts2[pts2.size() - 1] as Vector2) + d2 * 4.0)
+		else:
+			continue
+		for sp: Vector2 in sample_pts:
+			if _dist_point_to_polyline_xz(sp, ext_pts) < hw:
+				return cor
+	return {}
+
+
+static func _dist_point_to_polyline_xz(p: Vector2, pts: Array) -> float:
+	var best: float = INF
+	for i: int in range(pts.size() - 1):
+		var a: Vector2 = pts[i] as Vector2
+		var b: Vector2 = pts[i + 1] as Vector2
+		var ab: Vector2 = b - a
+		var lsq: float = ab.length_squared()
+		var t: float = 0.0 if lsq < 1e-8 else clampf((p - a).dot(ab) / lsq, 0.0, 1.0)
+		best = minf(best, p.distance_to(a + ab * t))
+	return best
+
+
+static func _closest_point_on_polyline_xz(p: Vector2, pts: Array) -> Vector2:
+	if pts.is_empty():
+		return p
+	var best_pt: Vector2 = pts[0] as Vector2
+	var best_d: float = INF
+	for i: int in range(pts.size() - 1):
+		var a: Vector2 = pts[i] as Vector2
+		var b: Vector2 = pts[i + 1] as Vector2
+		var ab: Vector2 = b - a
+		var lsq: float = ab.length_squared()
+		var t: float = 0.0 if lsq < 1e-8 else clampf((p - a).dot(ab) / lsq, 0.0, 1.0)
+		var q: Vector2 = a + ab * t
+		var d: float = p.distance_to(q)
+		if d < best_d:
+			best_d = d
+			best_pt = q
+	return best_pt
 
 
 # ============================================================================
@@ -1650,6 +2132,7 @@ static func _collect_lower_layer_edges(raw_edges: Array, nodes_by_id: Dictionary
 		if wps.size() >= 2:
 			out.append({
 				"id": str(ed.get("id", "")),
+				"kind": str(ed.get("kind", "")).to_lower(),
 				"waypoints": wps,
 			})
 	return out

@@ -627,10 +627,6 @@ func _classify_node(node: Node, nname: String, anc_cat: int, cur_lm_id: String) 
 	if low.contains("plinth") or low.contains("foundation") or low.contains("buttress") or low.contains("retaining") or low.contains("pedestal") or low.contains("parapet") or low.contains("balustrade") or low.contains("aqueductpier"):
 		return CAT_PLINTH
 
-	# Foliage & flora
-	if nname in ["CoastalBluffGrove", "SliceSculptedTreesAndFlora", "BiomeCatalogScatter"] or low.contains("tree") or low.contains("pine") or low.contains("oak") or low.contains("maple") or low.contains("willow") or low.contains("cherry") or low.contains("ginkgo") or low.contains("shrub") or low.contains("bush") or low.contains("flora") or low.contains("canopy") or low.contains("foliage") or low.contains("grass") or low.contains("tuft") or low.contains("wildflower") or low.contains("clover") or low.contains("reed") or low.contains("fern"):
-		return CAT_FOLIAGE
-
 	# City terrace slabs & masonry road connectors
 	if nname in ["TerracedTerrain", "CapitalTerraceMesh", "CapitalTerraceBody", "SliceMasonryArchitecture", "SculptedAqueductGorgeCore"] or nname.begins_with("TerraceCol_") or nname.begins_with("ConnectorCol_"):
 		return CAT_CITY_SLAB
@@ -639,11 +635,49 @@ func _classify_node(node: Node, nname: String, anc_cat: int, cur_lm_id: String) 
 	if nname in ["ProceduralTerrainChunks", "SeedTerrainStreamer", "VoxelSurfaceMesh", "TerrainJoltBody", "ChunkMeshBuilder"] or nname.begins_with("TerrainChunk_"):
 		return CAT_TERRAIN
 
-	# Buildings & modular megacity kits
-	if nname in ["DistrictBuildingsV1", "MegacityKitModules", "SliceFramingCottages"] or low.begins_with("v1_") or low.begins_with("v03_") or low.begins_with("kit_") or low.begins_with("mc"):
+	# Buildings & modular megacity kits (evaluated BEFORE foliage so `mc09_..._stair_spine` or
+	# `c3_eb_bld_canopy_herb_tea_house` are never misclassified as foliage!)
+	if nname in ["DistrictBuildingsV1", "MegacityKitModules", "SliceFramingCottages"] or low.begins_with("pilotv5_") or low.begins_with("v1_") or low.begins_with("v03_") or low.begins_with("kit_") or low.begins_with("mc"):
 		return CAT_BUILDING
 
+	# Foliage & flora (explicit foliage roots or strict word-token flora names; never override buildings/plinths/landmarks)
+	if nname in ["SeedHabitatRenderer", "CoastalBluffGrove", "SliceSculptedTreesAndFlora", "BiomeCatalogScatter"]:
+		return CAT_FOLIAGE
+	if anc_cat != CAT_BUILDING and anc_cat != CAT_PLINTH and anc_cat != CAT_LANDMARK and anc_cat != CAT_CITY_SLAB and _is_foliage_node_name(nname):
+		return CAT_FOLIAGE
+
 	return anc_cat
+
+
+func _is_foliage_node_name(nname: String) -> bool:
+	var low: String = nname.to_lower()
+	# Exclude non-flora architectural / street / timber furniture items whose material or word overlaps (e.g. street_well, stair_spine, oak_ale_cask, TrestleOakFrame)
+	if low.contains("street") or low.contains("spine") or low.contains("stair") or low.contains("cask") or low.contains("barrel") or low.contains("trestle") or low.contains("bench") or low.contains("bld_") or low.contains("house") or low.contains("shop") or low.contains("well"):
+		return false
+	# Tokenize on underscores, hyphens, spaces, digits, and CamelCase transitions
+	var tokens: Array[String] = []
+	var cur: String = ""
+	for i: int in range(nname.length()):
+		var ch: String = nname.substr(i, 1)
+		var code: int = nname.unicode_at(i)
+		var is_upper: bool = (code >= 65 and code <= 90)
+		var is_lower: bool = (code >= 97 and code <= 122)
+		if is_upper:
+			if not cur.is_empty():
+				tokens.append(cur)
+			cur = ch.to_lower()
+		elif is_lower:
+			cur += ch
+		else:
+			if not cur.is_empty():
+				tokens.append(cur)
+				cur = ""
+	if not cur.is_empty():
+		tokens.append(cur)
+	for tok: String in tokens:
+		if tok in ["tree", "trees", "pine", "pines", "oak", "fir", "spruce", "larch", "cypress", "cedar", "maple", "willow", "cherry", "ginkgo", "birch", "beech", "shrub", "shrubs", "bush", "bushes", "flora", "flr", "canopy", "foliage", "grass", "tuft", "tufts", "wildflower", "wildflowers", "clover", "reed", "reeds", "fern", "ferns", "hydrangea", "bracken", "ivy", "sapling", "grove"]:
+			return true
+	return false
 
 
 func _parse_landmark_id(nname: String) -> String:

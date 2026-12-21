@@ -26,6 +26,8 @@ const HYDROMILL_SLICE_X_MIN: float = -380.0
 const HYDROMILL_SLICE_X_MAX: float = -260.0
 const HYDROMILL_SLICE_Z_MIN: float = -545.0
 const HYDROMILL_SLICE_Z_MAX: float = -420.0
+const V05_ACTIVE_DISTRICT_CENTER_XZ: Vector2 = Vector2(-310.0, -500.0)
+const V05_ACTIVE_NEAR_RADIUS_M: float = 220.0
 
 # Prioritized real catalog trees & shrubs (`WP-V03-CATALOG`) auto-discovered on disk
 const CATALOG_TREE_POOL: Array[String] = [
@@ -766,8 +768,10 @@ func dress_capital(
 	else:
 		_dress_hydromill_vertical_slice_hero_zone(terraces, rng)
 
-	# 2e. Gracefully plant real catalog trees & shrubs along avenues and plazas when baked on disk
-	if not _available_catalog_trees.is_empty():
+	# 2e. Gracefully plant real catalog trees & shrubs along avenues and plazas in legacy v0.4 mode.
+	#     DEF-04: In v0.5 mode, trees/shrubs/wildflowers/grass belong strictly to SeedHabitatRenderer
+	#     (crown-proxy LOD <= 250k budget); never scatter duplicate un-decimated LOD0 flora MultiMeshes!
+	if not _relief_v5_active and not _available_catalog_trees.is_empty():
 		_dress_catalog_avenue_and_plaza_trees(terraces, rng)
 
 	# 3. Hydrate interactive Node3D instances & compile batched MultiMeshInstance3D static clutter
@@ -827,6 +831,8 @@ func dress_capital(
 			if hnode != null:
 				hnode.set_meta("district_zone", str(rec["zone_id"]))
 				hnode.set_meta("street_role", str(rec["role"]))
+				if _relief_v5_active:
+					hnode.set_meta("relief_category", "other")
 				_apply_visibility_range_recursive(hnode, 260.0, 22.0)
 				_interactive_nodes.append(hnode)
 				interactive_hydrated += 1
@@ -880,42 +886,149 @@ func dress_capital(
 				_collision_body.add_child(cs)
 				collider_count += 1
 
-		# Create one MultiMeshInstance3D per sub-mesh part of the real baked .glb
+		# Create MultiMeshInstance3D batches per sub-mesh part of the real baked .glb
 		var max_dim: float = maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
 		var vis_end_m: float = 340.0 if max_dim >= 2.2 else (240.0 if max_dim >= 1.0 else 175.0)
-		for part_idx: int in range(parts.size()):
-			var part: Dictionary = parts[part_idx] as Dictionary
-			var part_mesh: Mesh = part.get("mesh", null) as Mesh
-			if part_mesh == null:
-				continue
-			var part_local_xform: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
-			var mm: MultiMesh = MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = part_mesh
-			mm.instance_count = group_recs.size()
+		if _relief_v5_active:
+			# DEF-04 v0.5 LOD & visibility budget:
+			# - Near active district (<= V05_ACTIVE_NEAR_RADIUS_M or re-grounded hillside props):
+			#   use real baked catalog LOD1/LOD2 meshes (4x-12x leaner than raw LOD0) with tight visibility_range_end.
+			# - Distant districts (> V05_ACTIVE_NEAR_RADIUS_M):
+			#   thin redundant distant clutter and batch with lightweight sculpted low-poly silhouette proxy meshes
+			#   so DressedStaticMultiMeshes stays cleanly within Astra Section 10.3 budgets!
+			var near_recs: Array = []
+			var far_recs: Array = []
+			var far_stride_idx: int = 0
+			for rec_raw: Variant in group_recs:
+				var rec: Dictionary = rec_raw as Dictionary
+				var pos_v: Vector3 = rec["pos"] as Vector3
+				var dist_to_pilot: float = Vector2(pos_v.x, pos_v.z).distance_to(V05_ACTIVE_DISTRICT_CENTER_XZ)
+				if bool(rec.get("regrounded_v5", false)) or dist_to_pilot <= V05_ACTIVE_NEAR_RADIUS_M:
+					near_recs.append(rec)
+				else:
+					# Keep 1 in 2 distant street props as stylized silhouette proxies
+					if (far_stride_idx % 2) == 0:
+						far_recs.append(rec)
+					far_stride_idx += 1
 
-			for inst_idx: int in range(group_recs.size()):
-				var rec: Dictionary = group_recs[inst_idx] as Dictionary
-				var pos: Vector3 = rec["pos"] as Vector3
-				var rot_y: float = float(rec["rot_y"])
-				var scale_f: float = float(rec.get("scale", 1.0))
-				var inst_xform: Transform3D = Transform3D(
-					Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)),
-					pos + Vector3(0.0, ground_lift, 0.0)
-				)
-				mm.set_instance_transform(inst_idx, inst_xform * part_local_xform)
+			var near_vis_end: float = clampf(vis_end_m * 0.65, 95.0, 175.0)
+			var far_vis_end: float = clampf(vis_end_m * 0.55, 85.0, 155.0)
+			var lod0_tris: int = int(proto.get("lod0_tris", 0))
+			var near_parts: Array = proto.get("lod2_parts", []) as Array if lod0_tris > 6000 else (proto.get("lod1_parts", []) as Array)
+			if near_parts.is_empty():
+				near_parts = proto.get("lod1_parts", []) as Array
+			if near_parts.is_empty():
+				near_parts = parts
 
-			var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
-			mmi.name = "MM_%s_p%d" % [_sanitize_name(eid), part_idx]
-			mmi.multimesh = mm
-			mmi.visibility_range_end = vis_end_m
-			mmi.visibility_range_end_margin = 18.0
-			mmi.set_meta("base_vis_end_m", vis_end_m)
-			mmi.set_meta("entry_id", eid)
-			mmi.set_meta("hydrated_from", src)
-			mmi.set_meta("instance_count", group_recs.size())
-			_multimesh_root.add_child(mmi)
-			_multimesh_nodes.append(mmi)
+			if not near_recs.is_empty():
+				for part_idx: int in range(near_parts.size()):
+					var part: Dictionary = near_parts[part_idx] as Dictionary
+					var part_mesh: Mesh = part.get("mesh", null) as Mesh
+					if part_mesh == null:
+						continue
+					var part_local_xform: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+					var mm: MultiMesh = MultiMesh.new()
+					mm.transform_format = MultiMesh.TRANSFORM_3D
+					mm.mesh = part_mesh
+					mm.instance_count = near_recs.size()
+					var inst_xforms: Array = []
+					inst_xforms.resize(near_recs.size())
+
+					for inst_idx: int in range(near_recs.size()):
+						var rec: Dictionary = near_recs[inst_idx] as Dictionary
+						var pos: Vector3 = rec["pos"] as Vector3
+						var rot_y: float = float(rec["rot_y"])
+						var scale_f: float = float(rec.get("scale", 1.0))
+						var inst_xform: Transform3D = Transform3D(
+							Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)),
+							pos + Vector3(0.0, ground_lift, 0.0)
+						)
+						var final_xf: Transform3D = inst_xform * part_local_xform
+						mm.set_instance_transform(inst_idx, final_xf)
+						inst_xforms[inst_idx] = final_xf
+
+					var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+					mmi.name = "MM_%s_near_p%d" % [_sanitize_name(eid), part_idx]
+					mmi.multimesh = mm
+					mmi.visibility_range_end = near_vis_end
+					mmi.visibility_range_end_margin = 16.0
+					mmi.set_meta("base_vis_end_m", near_vis_end)
+					mmi.set_meta("entry_id", eid)
+					mmi.set_meta("hydrated_from", src)
+					mmi.set_meta("instance_count", near_recs.size())
+					mmi.set_meta("instance_transforms", inst_xforms)
+					mmi.set_meta("relief_category", "other")
+					_multimesh_root.add_child(mmi)
+					_multimesh_nodes.append(mmi)
+
+			if not far_recs.is_empty():
+				var proxy_mesh: Mesh = proto.get("proxy_mesh", null) as Mesh
+				if proxy_mesh != null:
+					var mm_far: MultiMesh = MultiMesh.new()
+					mm_far.transform_format = MultiMesh.TRANSFORM_3D
+					mm_far.mesh = proxy_mesh
+					mm_far.instance_count = far_recs.size()
+					var far_xforms: Array = []
+					far_xforms.resize(far_recs.size())
+					for inst_idx: int in range(far_recs.size()):
+						var rec: Dictionary = far_recs[inst_idx] as Dictionary
+						var pos: Vector3 = rec["pos"] as Vector3
+						var rot_y: float = float(rec["rot_y"])
+						var scale_f: float = float(rec.get("scale", 1.0))
+						var inst_xform: Transform3D = Transform3D(
+							Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)),
+							pos + Vector3(0.0, ground_lift, 0.0)
+						)
+						mm_far.set_instance_transform(inst_idx, inst_xform)
+						far_xforms[inst_idx] = inst_xform
+
+					var mmi_far: MultiMeshInstance3D = MultiMeshInstance3D.new()
+					mmi_far.name = "MM_%s_far_proxy" % _sanitize_name(eid)
+					mmi_far.multimesh = mm_far
+					mmi_far.visibility_range_end = far_vis_end
+					mmi_far.visibility_range_end_margin = 16.0
+					mmi_far.set_meta("base_vis_end_m", far_vis_end)
+					mmi_far.set_meta("entry_id", eid)
+					mmi_far.set_meta("hydrated_from", src)
+					mmi_far.set_meta("instance_count", far_recs.size())
+					mmi_far.set_meta("instance_transforms", far_xforms)
+					mmi_far.set_meta("relief_category", "other")
+					_multimesh_root.add_child(mmi_far)
+					_multimesh_nodes.append(mmi_far)
+		else:
+			for part_idx: int in range(parts.size()):
+				var part: Dictionary = parts[part_idx] as Dictionary
+				var part_mesh: Mesh = part.get("mesh", null) as Mesh
+				if part_mesh == null:
+					continue
+				var part_local_xform: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+				var mm: MultiMesh = MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = part_mesh
+				mm.instance_count = group_recs.size()
+
+				for inst_idx: int in range(group_recs.size()):
+					var rec: Dictionary = group_recs[inst_idx] as Dictionary
+					var pos: Vector3 = rec["pos"] as Vector3
+					var rot_y: float = float(rec["rot_y"])
+					var scale_f: float = float(rec.get("scale", 1.0))
+					var inst_xform: Transform3D = Transform3D(
+						Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)),
+						pos + Vector3(0.0, ground_lift, 0.0)
+					)
+					mm.set_instance_transform(inst_idx, inst_xform * part_local_xform)
+
+				var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+				mmi.name = "MM_%s_p%d" % [_sanitize_name(eid), part_idx]
+				mmi.multimesh = mm
+				mmi.visibility_range_end = vis_end_m
+				mmi.visibility_range_end_margin = 18.0
+				mmi.set_meta("base_vis_end_m", vis_end_m)
+				mmi.set_meta("entry_id", eid)
+				mmi.set_meta("hydrated_from", src)
+				mmi.set_meta("instance_count", group_recs.size())
+				_multimesh_root.add_child(mmi)
+				_multimesh_nodes.append(mmi)
 
 	# 4. Run self-audit against all building footprints
 	var overlap_audit: Dictionary = audit_building_overlaps()
@@ -1865,9 +1978,16 @@ func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String
 	var src: String = str(hres.get("hydrated_from", "fallback"))
 	var bounds: AABB = hres.get("bounds", AABB()) as AABB
 	var parts: Array = []
+	var lod1_parts: Array = []
+	var lod2_parts: Array = []
+	var lod0_tris: int = 0
 	var root_node: Node3D = hres.get("node", null) as Node3D
 	if root_node != null:
 		_collect_visible_mesh_parts(root_node, Transform3D.IDENTITY, parts)
+		if _relief_v5_active:
+			lod0_tris = _count_parts_tris(parts)
+			_extract_lod_tier_parts(root_node, 1, lod1_parts)
+			_extract_lod_tier_parts(root_node, 2, lod2_parts)
 		if bounds.size.length_squared() < 1e-5:
 			bounds = _compute_parts_aabb(parts)
 		root_node.free()
@@ -1875,14 +1995,144 @@ func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String
 	if bounds.size.length_squared() < 1e-5:
 		bounds = AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.0, 1.0))
 
+	var proxy_mesh: Mesh = _build_lowpoly_prop_proxy_mesh(entry_id, bounds) if _relief_v5_active else null
 	var proto: Dictionary = {
 		"entry_id": entry_id,
 		"hydrated_from": src,
 		"bounds": bounds,
 		"parts": parts,
+		"lod1_parts": lod1_parts,
+		"lod2_parts": lod2_parts,
+		"lod0_tris": lod0_tris,
+		"proxy_mesh": proxy_mesh,
 	}
 	_prototype_cache[entry_id] = proto
 	return proto
+
+
+func _extract_lod_tier_parts(root_node: Node3D, tier: int, out_parts: Array) -> void:
+	if root_node == null or not root_node.has_meta("lod_nodes"):
+		return
+	var lod_map_raw: Variant = root_node.get_meta("lod_nodes")
+	if not (lod_map_raw is Dictionary):
+		return
+	var lod_map: Dictionary = lod_map_raw as Dictionary
+	var target_grp: Variant = lod_map.get(tier, [])
+	if not (target_grp is Array) or (target_grp as Array).is_empty():
+		return
+	# Temporarily toggle visibility exclusively to target LOD tier to extract real baked LOD meshes
+	var saved_vis: Array = []
+	for k: int in [0, 1, 2]:
+		var g: Variant = lod_map.get(k, [])
+		if g is Array:
+			for n_raw: Variant in (g as Array):
+				if typeof(n_raw) == TYPE_OBJECT and is_instance_valid(n_raw) and n_raw is Node3D:
+					var n3: Node3D = n_raw as Node3D
+					saved_vis.append([n3, n3.visible])
+					n3.visible = (k == tier)
+	_collect_visible_mesh_parts(root_node, Transform3D.IDENTITY, out_parts)
+	for sv: Variant in saved_vis:
+		var pair: Array = sv as Array
+		(pair[0] as Node3D).visible = bool(pair[1])
+
+
+func _count_parts_tris(parts: Array) -> int:
+	var tot: int = 0
+	for p_raw: Variant in parts:
+		var m: Mesh = (p_raw as Dictionary).get("mesh", null) as Mesh
+		if m == null:
+			continue
+		for s: int in range(m.get_surface_count()):
+			if m.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var il: int = m.surface_get_array_index_len(s)
+			tot += (il / 3) if il >= 3 else (m.surface_get_array_len(s) / 3)
+	return tot
+
+
+func _build_lowpoly_prop_proxy_mesh(entry_id: String, bounds: AABB) -> ArrayMesh:
+	# Lightweight chamfered 2-tier silhouette ArrayMesh (~24-36 tris) for distant v0.5 district street props
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var low_id: String = entry_id.to_lower()
+	var base_col := Color(0.50, 0.45, 0.39, 1.0)
+	var cap_col := Color(0.60, 0.54, 0.46, 1.0)
+	if low_id.contains("lamp") or low_id.contains("lantern") or low_id.contains("brazier"):
+		base_col = Color(0.26, 0.27, 0.30, 1.0)
+		cap_col = Color(0.86, 0.68, 0.34, 1.0)
+	elif low_id.contains("planter") or low_id.contains("geranium") or low_id.contains("flower") or low_id.contains("herb"):
+		base_col = Color(0.54, 0.42, 0.32, 1.0)
+		cap_col = Color(0.32, 0.48, 0.25, 1.0)
+	elif low_id.contains("crate") or low_id.contains("barrel") or low_id.contains("cask") or low_id.contains("pallet") or low_id.contains("bench") or low_id.contains("fence") or low_id.contains("wood"):
+		base_col = Color(0.46, 0.33, 0.21, 1.0)
+		cap_col = Color(0.55, 0.41, 0.27, 1.0)
+	elif low_id.contains("banner") or low_id.contains("tapestry"):
+		base_col = Color(0.58, 0.22, 0.20, 1.0)
+		cap_col = Color(0.76, 0.62, 0.28, 1.0)
+
+	var sz: Vector3 = Vector3(
+		maxf(bounds.size.x, 0.25),
+		maxf(bounds.size.y, 0.25),
+		maxf(bounds.size.z, 0.25)
+	)
+	var ctr: Vector3 = bounds.get_center()
+	var y0: float = bounds.position.y
+	if sz.y >= 1.6 and maxf(sz.x, sz.z) <= sz.y * 0.65:
+		# Tall slender prop (lamppost / banner / stele): slender shaft + wider cap head (24 tris)
+		var post_w: float = clampf(minf(sz.x, sz.z) * 0.35, 0.14, 0.45)
+		_append_proxy_prism(st, Vector3(ctr.x, y0 + sz.y * 0.42, ctr.z), Vector3(post_w, sz.y * 0.84, post_w), base_col)
+		_append_proxy_prism(st, Vector3(ctr.x, y0 + sz.y * 0.90, ctr.z), Vector3(sz.x * 0.68, sz.y * 0.20, sz.z * 0.68), cap_col)
+	else:
+		# Ground prop (planter / bench / crate / barrel / bollard): base body + upper crown (24 tris)
+		_append_proxy_prism(st, Vector3(ctr.x, y0 + sz.y * 0.36, ctr.z), Vector3(sz.x * 0.92, sz.y * 0.72, sz.z * 0.92), base_col)
+		_append_proxy_prism(st, Vector3(ctr.x, y0 + sz.y * 0.84, ctr.z), Vector3(sz.x * 0.80, sz.y * 0.32, sz.z * 0.80), cap_col)
+
+	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.86
+	mat.metallic = 0.08
+	if mesh.get_surface_count() > 0:
+		mesh.surface_set_material(0, mat)
+	return mesh
+
+
+func _append_proxy_prism(st: SurfaceTool, ctr: Vector3, sz: Vector3, col: Color) -> void:
+	var h: Vector3 = sz * 0.5
+	var p000 := ctr + Vector3(-h.x, -h.y, -h.z)
+	var p001 := ctr + Vector3(-h.x, -h.y, h.z)
+	var p010 := ctr + Vector3(-h.x, h.y, -h.z)
+	var p011 := ctr + Vector3(-h.x, h.y, h.z)
+	var p100 := ctr + Vector3(h.x, -h.y, -h.z)
+	var p101 := ctr + Vector3(h.x, -h.y, h.z)
+	var p110 := ctr + Vector3(h.x, h.y, -h.z)
+	var p111 := ctr + Vector3(h.x, h.y, h.z)
+	var side_c: Color = col.darkened(0.14)
+	var bot_c: Color = col.darkened(0.24)
+	_emit_proxy_quad(st, p011, p111, p110, p010, col)
+	_emit_proxy_quad(st, p000, p100, p101, p001, bot_c)
+	_emit_proxy_quad(st, p001, p101, p111, p011, side_c)
+	_emit_proxy_quad(st, p100, p000, p010, p110, side_c)
+	_emit_proxy_quad(st, p101, p100, p110, p111, side_c.darkened(0.06))
+	_emit_proxy_quad(st, p000, p001, p011, p010, side_c.darkened(0.06))
+
+
+func _emit_proxy_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	st.set_smooth_group(-1)
+	st.set_color(col)
+	st.add_vertex(a)
+	st.set_color(col)
+	st.add_vertex(c)
+	st.set_color(col)
+	st.add_vertex(b)
+	st.set_smooth_group(-1)
+	st.set_color(col)
+	st.add_vertex(a)
+	st.set_color(col)
+	st.add_vertex(d)
+	st.set_color(col)
+	st.add_vertex(c)
 
 
 func _collect_visible_mesh_parts(node: Node, acc_xform: Transform3D, out_parts: Array) -> void:
