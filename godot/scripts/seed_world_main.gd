@@ -35,6 +35,11 @@ const TRACK_A3_HYDRATOR_PATH: String = "res://scripts/seed_asset_hydrator.gd"
 const TRACK_A3_STREAM_PATH: String = "res://scripts/seed_world_stream.gd"
 const TRACK_A3_ECOLOGY_PATH: String = "res://scripts/seed_npc_ecology_runtime.gd"
 const TRACK_B4_TERRAIN_STREAMER_PATH: String = "res://scripts/seed_terrain_streamer.gd"
+const TRACK_B6_AUDIO_DIRECTOR_PATH: String = "res://scripts/seed_audio_director.gd"
+const TRACK_B7_DUNGEON_DELVE_PATH: String = "res://scripts/seed_dungeon_delve_runtime.gd"
+const TRACK_B8_DESTRUCTION_FIRE_PATH: String = "res://scripts/seed_destruction_fire_runtime.gd"
+const TRACK_B8_STATION_ECONOMY_PATH: String = "res://scripts/seed_station_craft_economy.gd"
+const TRACK_B9_SOCIETY_DIRECTOR_PATH: String = "res://scripts/seed_society_dialogue_director.gd"
 
 const SLUICE_LOCAL_X: float = -1.33
 const SLUICE_LOCAL_Z: float = 0.0
@@ -193,16 +198,39 @@ var _sim_tick_fallback: int = 0
 var _last_sim_state: Dictionary = {}
 var _recent_explain_lines: Array[String] = []
 
-# Dynamic Track A3 & Track B4 subsystems
+# Dynamic Track A3 & Track B4-B9 converged subsystems
 var _hydrator: RefCounted = null
 var _world_stream: Node = null
 var _npc_ecology: Node = null
 var _terrain_streamer: Node = null
+var _audio_director: Node = null
+var _dungeon_delve: Node = null
+var _destruction_fire: Node = null
+var _station_economy: Node = null
+var _society_director: Node = null
 var _using_track_a3_world: bool = false
 var _using_track_a3_ecology: bool = false
 var _using_track_b4_terrain: bool = false
+var _using_track_b6_audio: bool = false
+var _using_track_b7_dungeon: bool = false
+var _using_track_b8_destruction: bool = false
+var _using_track_b8_economy: bool = false
+var _using_track_b9_society: bool = false
 var _world_layout_cache: Dictionary = {}
 var _ecology_pop_cache: Dictionary = {}
+var _last_terrain_stream_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
+var _last_terrain_tier: String = ""
+var _footstep_accum: float = 0.0
+var _npc_schedule_accum: float = 0.0
+var _npc_station_anchors: Dictionary = {}
+var _npc_schedule_targets: Dictionary = {}
+var _evening_rumors_day: int = -1
+var _active_station_type: String = ""
+var _last_station_payload: Dictionary = {}
+var _last_macro_summary: Dictionary = {}
+var _last_society_factions: Dictionary = {}
+var _last_society_rumors: Array = []
+var _world_day: int = 1
 
 # Clothed Playable Hero state
 var _hero_avatar_node: Node3D = null
@@ -275,8 +303,14 @@ var _cleaned_up: bool = false
 var _inventory: Dictionary = {
 	"copper": 35,
 	"flour_sacks": 2,
+	"flour": 2,
 	"water_vials": 2,
 	"iron_ingots": 2,
+	"iron_ore": 4,
+	"copper_ore": 2,
+	"timber": 4,
+	"herbs": 4,
+	"venison": 2,
 	"ember_shards": 2,
 	"frost_crystals": 2,
 	"hearth_bread": 1,
@@ -448,6 +482,16 @@ func cleanup() -> void:
 			_terrain_streamer.call("clear_terrain")
 		elif _terrain_streamer.has_method("cleanup"):
 			_terrain_streamer.call("cleanup")
+	if _audio_director != null and is_instance_valid(_audio_director) and _audio_director.has_method("clear_audio"):
+		_audio_director.call("clear_audio")
+	if _dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("clear_delve"):
+		_dungeon_delve.call("clear_delve")
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("clear_runtime"):
+		_destruction_fire.call("clear_runtime")
+	if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("clear_stations"):
+		_station_economy.call("clear_stations")
+	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("clear_director"):
+		_society_director.call("clear_director")
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("clear_actors"):
 		_npc_ecology.call("clear_actors")
 	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("clear_world"):
@@ -473,6 +517,12 @@ func cleanup() -> void:
 	_active_buffs.clear()
 	_locked_creature_ref.clear()
 	_active_dialogue_npc.clear()
+	_npc_station_anchors.clear()
+	_npc_schedule_targets.clear()
+	_last_station_payload.clear()
+	_last_macro_summary.clear()
+	_last_society_factions.clear()
+	_last_society_rumors.clear()
 
 
 func _init_authoritative_runtime() -> void:
@@ -1036,7 +1086,7 @@ func _init_world_and_ecology() -> void:
 						_merge_world_stream_districts(_world_layout_cache)
 						_align_hydro_mill_anchor_to_world(_world_layout_cache)
 
-	# 3. Dynamic binding to Track B4 SeedTerrainStreamer (snaps in automatically on merge!)
+	# 3. Dynamic binding to Track B4 SeedTerrainStreamer (procedural stepped voxel terrain)
 	_init_track_b4_terrain_streamer()
 
 	# 4. Dynamic binding to Track A3 SeedNpcEcologyRuntime
@@ -1054,10 +1104,16 @@ func _init_world_and_ecology() -> void:
 						_ecology_pop_cache = pop as Dictionary
 					_using_track_a3_ecology = true
 
-	# 5. Hydrate & CLOTHE real sculpted voxel Hero Avatar onto PlayerController
+	# 5. Dynamic binding to Track B6-B9 converged living-world runtimes
+	_init_track_b6_audio_director()
+	_init_track_b7_dungeon_delve()
+	_init_track_b8_destruction_and_economy()
+	_init_track_b9_society_director()
+
+	# 6. Hydrate & CLOTHE real sculpted voxel Hero Avatar onto PlayerController
 	_hydrate_player_voxel_avatar()
 
-	# 6. Build standalone fallback capital/NPCs only when Track A3 is absent
+	# 7. Build standalone fallback capital/NPCs only when Track A3 is absent
 	if not _using_track_a3_world:
 		_build_standalone_capital_and_districts()
 	if not _using_track_a3_ecology:
@@ -1080,18 +1136,149 @@ func _init_track_b4_terrain_streamer() -> void:
 	else:
 		add_child(_terrain_streamer)
 
-	# Pass World Seed through whichever initialization API Track B4 exposes
-	if _terrain_streamer.has_method("configure_seed"):
+	var capital_masks: Array = []
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_capital_mask_rects"):
+		var raw_masks: Variant = _world_stream.call("get_capital_mask_rects")
+		if raw_masks is Array:
+			capital_masks = raw_masks as Array
+	elif _world_layout_cache.has("capital_mask_rects") and _world_layout_cache["capital_mask_rects"] is Array:
+		capital_masks = _world_layout_cache["capital_mask_rects"] as Array
+
+	if _terrain_streamer.has_method("init_terrain"):
+		_terrain_streamer.call("init_terrain", _world_seed, capital_masks, _quality_tier)
+		var spawn_pos: Vector3 = _get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+		if _terrain_streamer.has_method("update_around"):
+			_terrain_streamer.call("update_around", spawn_pos, _quality_tier)
+			_last_terrain_stream_pos = spawn_pos
+			_last_terrain_tier = _quality_tier
+	elif _terrain_streamer.has_method("configure_seed"):
 		_terrain_streamer.call("configure_seed", _world_seed)
-	elif _terrain_streamer.has_method("init_seed"):
-		_terrain_streamer.call("init_seed", _world_seed)
-	elif _terrain_streamer.has_method("build_terrain"):
-		_terrain_streamer.call("build_terrain", _world_seed, _quality_tier)
-	elif _terrain_streamer.has_method("setup"):
-		_terrain_streamer.call("setup", _world_seed, _world_layout_cache)
 	else:
 		_terrain_streamer.set("world_seed", _world_seed)
 	_using_track_b4_terrain = true
+
+
+func _init_track_b6_audio_director() -> void:
+	if not ResourceLoader.exists(TRACK_B6_AUDIO_DIRECTOR_PATH):
+		return
+	var a_res: Resource = ResourceLoader.load(TRACK_B6_AUDIO_DIRECTOR_PATH)
+	if not (a_res is Script) or not (a_res as Script).can_instantiate():
+		return
+	var a_inst: Variant = (a_res as Script).new()
+	if not (a_inst is Node):
+		return
+	_audio_director = a_inst as Node
+	_audio_director.name = "SeedAudioDirector"
+	add_child(_audio_director)
+	if _audio_director.has_method("initialize"):
+		var stats: Dictionary = _audio_director.call("get_audio_stats") as Dictionary if _audio_director.has_method("get_audio_stats") else {}
+		if not bool(stats.get("initialized", false)):
+			_audio_director.call("initialize")
+	_using_track_b6_audio = true
+
+
+func _init_track_b7_dungeon_delve() -> void:
+	if not ResourceLoader.exists(TRACK_B7_DUNGEON_DELVE_PATH):
+		return
+	var d_res: Resource = ResourceLoader.load(TRACK_B7_DUNGEON_DELVE_PATH)
+	if not (d_res is Script) or not (d_res as Script).can_instantiate():
+		return
+	var d_inst: Variant = (d_res as Script).new()
+	if not (d_inst is Node):
+		return
+	_dungeon_delve = d_inst as Node
+	_dungeon_delve.name = "SeedDungeonDelveRuntime"
+	add_child(_dungeon_delve)
+	if _dungeon_delve.has_method("initialize_director"):
+		_dungeon_delve.call("initialize_director", _world_seed, _world_layout_cache)
+	if _dungeon_delve.has_method("get_macro_world_summary"):
+		var ms: Variant = _dungeon_delve.call("get_macro_world_summary")
+		if ms is Dictionary:
+			_last_macro_summary = ms as Dictionary
+	_using_track_b7_dungeon = true
+
+
+func _init_track_b8_destruction_and_economy() -> void:
+	if ResourceLoader.exists(TRACK_B8_DESTRUCTION_FIRE_PATH):
+		var df_res: Resource = ResourceLoader.load(TRACK_B8_DESTRUCTION_FIRE_PATH)
+		if df_res is Script and (df_res as Script).can_instantiate():
+			var df_inst: Variant = (df_res as Script).new()
+			if df_inst is Node:
+				_destruction_fire = df_inst as Node
+				_destruction_fire.name = "SeedDestructionFireRuntime"
+				add_child(_destruction_fire)
+				if vfx_pool != null and _destruction_fire.has_method("bind_vfx_pool"):
+					_destruction_fire.call("bind_vfx_pool", vfx_pool)
+				if _destruction_fire.has_method("populate_world"):
+					_destruction_fire.call("populate_world", _world_layout_cache)
+				_using_track_b8_destruction = true
+
+	if ResourceLoader.exists(TRACK_B8_STATION_ECONOMY_PATH):
+		var st_res: Resource = ResourceLoader.load(TRACK_B8_STATION_ECONOMY_PATH)
+		if st_res is Script and (st_res as Script).can_instantiate():
+			var st_inst: Variant = (st_res as Script).new()
+			if st_inst is Node:
+				_station_economy = st_inst as Node
+				_station_economy.name = "SeedStationCraftEconomy"
+				add_child(_station_economy)
+				if _station_economy.has_method("populate_stations"):
+					_station_economy.call("populate_stations", _world_layout_cache)
+				_using_track_b8_economy = true
+
+
+func _init_track_b9_society_director() -> void:
+	if not ResourceLoader.exists(TRACK_B9_SOCIETY_DIRECTOR_PATH):
+		return
+	var sc_res: Resource = ResourceLoader.load(TRACK_B9_SOCIETY_DIRECTOR_PATH)
+	if not (sc_res is Script) or not (sc_res as Script).can_instantiate():
+		return
+	var sc_inst: Variant = (sc_res as Script).new()
+	if not (sc_inst is Node):
+		return
+	_society_director = sc_inst as Node
+	_society_director.name = "SeedSocietyDialogueDirector"
+	add_child(_society_director)
+	_build_npc_station_anchors()
+	if _society_director.has_method("compute_npc_schedule_targets"):
+		var sched: Variant = _society_director.call(
+			"compute_npc_schedule_targets",
+			_world_minutes / 60.0,
+			str(WEATHER_MODES[_weather_index]["id"]),
+			_npc_station_anchors,
+			_last_sim_state
+		)
+		if sched is Dictionary:
+			_npc_schedule_targets = sched as Dictionary
+	_using_track_b9_society = true
+
+
+func _build_npc_station_anchors() -> void:
+	_npc_station_anchors.clear()
+	var spawns: Variant = _world_layout_cache.get("district_spawns", {})
+	if spawns is Dictionary:
+		var sd: Dictionary = spawns as Dictionary
+		if sd.has("market_plaza") and sd["market_plaza"] is Vector3:
+			var mp: Vector3 = sd["market_plaza"] as Vector3
+			_npc_station_anchors["market_plaza"] = mp
+			_npc_station_anchors["tavern_hearth"] = mp + Vector3(-20.0, 0.0, 16.0)
+	var raw_npcs: Variant = _world_layout_cache.get("npc_stations", [])
+	if raw_npcs is Array:
+		for item: Variant in (raw_npcs as Array):
+			if item is Dictionary:
+				var nd: Dictionary = item as Dictionary
+				var nid: String = str(nd.get("id", ""))
+				var npos: Variant = nd.get("pos", null)
+				if not nid.is_empty() and npos is Vector3:
+					_npc_station_anchors[nid] = npos as Vector3
+
+
+func _play_sfx(cue_id: String, world_pos: Vector3 = Vector3.ZERO, pitch_jitter: float = 0.08) -> void:
+	if _audio_director == null or not is_instance_valid(_audio_director) or not _audio_director.has_method("play_sfx"):
+		return
+	var pos: Vector3 = world_pos
+	if pos.length_squared() <= 1e-8 and player != null and is_instance_valid(player):
+		pos = player.global_position
+	_audio_director.call("play_sfx", cue_id, pos, pitch_jitter)
 
 
 ## Fix pre-_ready AnimatableBody3D/RigidBody3D Jolt transform desync when moving
@@ -1913,6 +2100,83 @@ func _refresh_interaction_magnet_pool() -> void:
 				"is_open": bool(drec["open"]),
 			})
 
+	# 5. Track B7 Deepwell Entrance Portal (overworld) or Return Portal / Stairs / Chests (in dungeon)
+	if _dungeon_delve != null and is_instance_valid(_dungeon_delve):
+		var in_dung: bool = bool(_dungeon_delve.call("is_in_dungeon")) if _dungeon_delve.has_method("is_in_dungeon") else false
+		if not in_dung:
+			var p_node: Node3D = _dungeon_delve.call("get_overworld_portal_node") as Node3D if _dungeon_delve.has_method("get_overworld_portal_node") else null
+			var p_pos: Vector3 = _dungeon_delve.call("get_overworld_portal_position") as Vector3 if _dungeon_delve.has_method("get_overworld_portal_position") else Vector3(-792.0, 36.0, -832.0)
+			pool.append({
+				"interactable_id": "deepwell_entrance_portal",
+				"interactable_kind": "dungeon_portal",
+				"interactable_label": "深井地下城入口 (第 1 层)",
+				"interactable_hint": "[E] 进入深井地下城 (第 1 层)",
+				"portal_action": "enter_deepwell",
+				"target_floor": 1,
+				"world_position": p_pos,
+				"node": p_node,
+				"priority": 95,
+			})
+		else:
+			var cur_fl: int = int(_dungeon_delve.call("get_current_floor")) if _dungeon_delve.has_method("get_current_floor") else 1
+			var ret_pos: Vector3 = _dungeon_delve.get("_current_return_portal_pos") as Vector3
+			pool.append({
+				"interactable_id": "dw_f%02d_return_portal" % cur_fl,
+				"interactable_kind": "dungeon_portal",
+				"interactable_label": "深井返回传送门",
+				"interactable_hint": "[E] 返回地表 (边境遗迹)",
+				"portal_action": "return_to_overworld",
+				"world_position": ret_pos,
+				"priority": 95,
+			})
+			if cur_fl < 100:
+				var nxt_pos: Vector3 = _dungeon_delve.get("_current_next_floor_pos") as Vector3
+				pool.append({
+					"interactable_id": "dw_f%02d_next_stairs" % cur_fl,
+					"interactable_kind": "dungeon_portal",
+					"interactable_label": "下行石阶 (前往第 %d 层)" % (cur_fl + 1),
+					"interactable_hint": "[E] 前往第 %d 层" % (cur_fl + 1),
+					"portal_action": "descend_next_floor",
+					"target_floor": cur_fl + 1,
+					"world_position": nxt_pos,
+					"priority": 94,
+				})
+			if _dungeon_delve.has_method("get_active_chests"):
+				var d_chests: Array = _dungeon_delve.call("get_active_chests") as Array
+				for ch_raw: Variant in d_chests:
+					if ch_raw is Dictionary:
+						var ch: Dictionary = ch_raw as Dictionary
+						if not bool(ch.get("opened", false)):
+							pool.append({
+								"interactable_id": str(ch.get("chest_id", "")),
+								"interactable_kind": "chest",
+								"interactable_label": str(ch.get("label_zh", "深井宝箱")),
+								"interactable_hint": "[E] 开启深井宝箱",
+								"chest_id": str(ch.get("chest_id", "")),
+								"world_position": ch.get("world_pos", Vector3.ZERO) as Vector3,
+								"node": ch.get("node", null),
+							})
+
+	# 6. Track B8 Four Craft & Economy Stations (Forge, Alchemy, Cooking Hearth, Market Ledger)
+	if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("get_station_nodes"):
+		var st_nodes: Array = _station_economy.call("get_station_nodes") as Array
+		for s_raw: Variant in st_nodes:
+			if s_raw is Dictionary:
+				var s: Dictionary = s_raw as Dictionary
+				var stype: String = str(s.get("station_type", ""))
+				var snode: Variant = s.get("node", null)
+				var slabel: String = str((snode as Node).get_meta("interactable_label", stype)) if (snode is Node and is_instance_valid(snode)) else stype
+				var shint: String = str((snode as Node).get_meta("interactable_hint", "按 E 打开工坊")) if (snode is Node and is_instance_valid(snode)) else "按 E 打开工坊"
+				pool.append({
+					"interactable_id": "station_" + stype,
+					"interactable_kind": stype,
+					"station_type": stype,
+					"interactable_label": slabel,
+					"interactable_hint": shint,
+					"world_position": s.get("pos", Vector3.ZERO) as Vector3,
+					"node": snode,
+				})
+
 	_interaction_ray.bind_actor_node(player)
 	_interaction_ray.set_proximity_candidates(pool)
 
@@ -1931,6 +2195,8 @@ func _wire_player_and_hud() -> void:
 			player.buffered_interact_executed.connect(_on_buffered_interact_executed)
 		if not player.dodge_cancelled_attack.is_connected(_on_dodge_cancelled_attack):
 			player.dodge_cancelled_attack.connect(_on_dodge_cancelled_attack)
+		if not player.locomotion_state_changed.is_connected(_on_player_locomotion_state_changed):
+			player.locomotion_state_changed.connect(_on_player_locomotion_state_changed)
 
 		_interaction_ray = player.interaction_ray
 		if _interaction_ray != null:
@@ -1984,6 +2250,8 @@ func _disconnect_signals() -> void:
 			player.buffered_interact_executed.disconnect(_on_buffered_interact_executed)
 		if player.dodge_cancelled_attack.is_connected(_on_dodge_cancelled_attack):
 			player.dodge_cancelled_attack.disconnect(_on_dodge_cancelled_attack)
+		if player.locomotion_state_changed.is_connected(_on_player_locomotion_state_changed):
+			player.locomotion_state_changed.disconnect(_on_player_locomotion_state_changed)
 
 	if _interaction_ray != null and is_instance_valid(_interaction_ray):
 		if _interaction_ray.target_changed.is_connected(_on_interaction_target_changed):
@@ -2222,7 +2490,14 @@ func _physics_process(delta: float) -> void:
 
 	_step_hydro_mill_physics(delta)
 
-	# 3. Regenerate mana (and Well-Fed bonus regen)
+	# 3. Step Track B8 Destruction / FireFront / Rain-Quench / Steam / 6 ClothRig Banners
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("step_runtime"):
+		var w_id: String = str(WEATHER_MODES[_weather_index]["id"])
+		var wind_v: Vector3 = _get_active_wind_vector(w_id)
+		var p_pos_phys: Vector3 = player.global_position if player != null else Vector3.ZERO
+		_destruction_fire.call("step_runtime", delta, w_id, wind_v, p_pos_phys, _runtime_node)
+
+	# 4. Regenerate mana (and Well-Fed bonus regen)
 	if _mana < _max_mana:
 		_mana = minf(_max_mana, _mana + 7.5 * delta)
 	if _active_buffs.has("well_fed") and player != null:
@@ -2309,7 +2584,10 @@ func _process(delta: float) -> void:
 	if _cleaned_up or _world_paused:
 		return
 
-	_world_minutes = fmod(_world_minutes + delta * 1.2, 24.0 * 60.0)
+	_world_minutes += delta * 1.2
+	if _world_minutes >= 24.0 * 60.0:
+		_world_day += int(_world_minutes / (24.0 * 60.0))
+		_world_minutes = fmod(_world_minutes, 24.0 * 60.0)
 	var day_phase: float = _world_minutes / (24.0 * 60.0)
 	if atmo_ctrl != null:
 		atmo_ctrl.set_time_of_day(day_phase)
@@ -2321,6 +2599,9 @@ func _process(delta: float) -> void:
 	_step_hero_animation_and_cloth(delta)
 	_step_combat_and_focus_fx(delta)
 	_step_track_a3_and_fallback_creatures(delta)
+	_step_audio_and_footsteps(delta)
+	_step_dungeon_delve(delta)
+	_step_society_schedules(delta)
 	_step_lock_on_hud()
 	_update_environment_and_buffs(delta)
 	_update_hud_live()
@@ -2401,13 +2682,23 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 		_world_stream.call("update_streaming", cam_pos, _quality_tier, delta)
 
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
-		if _terrain_streamer.has_method("update_streaming"):
-			_terrain_streamer.call("update_streaming", cam_pos, _quality_tier, delta)
-		elif _terrain_streamer.has_method("update"):
-			_terrain_streamer.call("update", cam_pos, delta)
+		var in_dung: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
+		if not in_dung:
+			var p_pos_t: Vector3 = player.global_position if player != null else cam_pos
+			if p_pos_t.distance_to(_last_terrain_stream_pos) >= 8.0 or _quality_tier != _last_terrain_tier:
+				if _terrain_streamer.has_method("update_around"):
+					_terrain_streamer.call("update_around", p_pos_t, _quality_tier)
+					_last_terrain_stream_pos = p_pos_t
+					_last_terrain_tier = _quality_tier
+				elif _terrain_streamer.has_method("update_streaming"):
+					_terrain_streamer.call("update_streaming", p_pos_t, _quality_tier, delta)
+					_last_terrain_stream_pos = p_pos_t
+					_last_terrain_tier = _quality_tier
 
 	_last_sim_state = _query_runtime_state()
 	_last_sim_state["hour"] = _world_minutes / 60.0
+	_last_sim_state["day"] = _world_day
+	_last_sim_state["weather"] = str(WEATHER_MODES[_weather_index]["id"])
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("step_visuals"):
 		_npc_ecology.call("step_visuals", delta, _last_sim_state, player.global_position if player != null else Vector3.ZERO)
 		return
@@ -2421,6 +2712,307 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 		var ph: float = float(c["phase"])
 		var chill_scale: float = 0.35 if str(c.get("status", "")) == "chilled" else 1.0
 		node.position = base_p + Vector3(sin(t_sec * 0.7 * chill_scale + ph) * 0.65, 0.0, cos(t_sec * 0.5 * chill_scale + ph) * 0.65)
+
+
+func _get_active_wind_vector(weather_id: String) -> Vector3:
+	match weather_id:
+		"ash_storm":
+			return Vector3(6.2, 0.0, -3.4)
+		"rain":
+			return Vector3(3.4, 0.0, -1.8)
+		"overcast":
+			return Vector3(2.1, 0.0, -1.2)
+		_:
+			return Vector3(1.1, 0.0, -0.7)
+
+
+func _step_audio_and_footsteps(delta: float) -> void:
+	if _audio_director == null or not is_instance_valid(_audio_director):
+		return
+	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+	var w_id: String = str(WEATHER_MODES[_weather_index]["id"])
+	var hour_f: float = _world_minutes / 60.0
+	var hydro_p: Vector3 = hydro_anchor.global_position if hydro_anchor != null else Vector3(-318.0, 34.0, -482.0)
+	var wheel_w: float = waterwheel_rig.get_angular_velocity_rad_s() if waterwheel_rig != null else 0.0
+	var is_indoors: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
+
+	if _audio_director.has_method("set_listener_orientation") and player != null:
+		var fwd: Vector3 = _get_player_forward()
+		var right_v: Vector3 = fwd.cross(Vector3.UP).normalized()
+		if right_v.length_squared() < 0.01:
+			right_v = Vector3.RIGHT
+		_audio_director.call("set_listener_orientation", fwd, right_v)
+
+	if _audio_director.has_method("update_ambience"):
+		_audio_director.call("update_ambience", p_pos, w_id, hour_f, hydro_p, wheel_w, is_indoors)
+
+	# Grounded footstep cadence SFX
+	if player != null:
+		var loc_st: int = player.get_locomotion_state()
+		var horiz_spd: float = Vector2(player.velocity.x, player.velocity.z).length()
+		if (loc_st == PlayerController.LocomotionState.GROUNDED or loc_st == PlayerController.LocomotionState.SLOPE) and horiz_spd > 0.65:
+			var interval: float = 0.28 if horiz_spd > 6.5 else 0.42
+			_footstep_accum += delta
+			if _footstep_accum >= interval:
+				_footstep_accum = 0.0
+				var step_cue: String = "footstep_stone"
+				if _active_buffs.has("wet") or p_pos.distance_to(hydro_p) < 5.0:
+					step_cue = "footstep_water"
+				elif _active_district_id == "wilds_camp":
+					step_cue = "footstep_grass"
+				_play_sfx(step_cue, p_pos, 0.10)
+		else:
+			_footstep_accum = 0.0
+
+
+func _step_dungeon_delve(delta: float) -> void:
+	if _dungeon_delve == null or not is_instance_valid(_dungeon_delve) or not _dungeon_delve.has_method("step_delve"):
+		return
+	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+	var step_res: Variant = _dungeon_delve.call("step_delve", delta, p_pos)
+	if step_res is Dictionary:
+		var haz_dmg: float = float((step_res as Dictionary).get("hazard_damage", 0.0))
+		if haz_dmg > 0.0 and player != null and player.has_method("apply_damage"):
+			player.call("apply_damage", haz_dmg)
+
+
+func _step_society_schedules(delta: float) -> void:
+	if _society_director == null or not is_instance_valid(_society_director):
+		return
+	var hour_f: float = _world_minutes / 60.0
+	var w_id: String = str(WEATHER_MODES[_weather_index]["id"])
+	_npc_schedule_accum += delta
+	if _npc_schedule_accum >= 0.45 or _npc_schedule_targets.is_empty():
+		_npc_schedule_accum = 0.0
+		if _society_director.has_method("compute_npc_schedule_targets"):
+			var sched: Variant = _society_director.call("compute_npc_schedule_targets", hour_f, w_id, _npc_station_anchors, _last_sim_state)
+			if sched is Dictionary:
+				_npc_schedule_targets = sched as Dictionary
+		if hour_f >= 19.0 and hour_f < 22.5 and _evening_rumors_day != _world_day:
+			_evening_rumors_day = _world_day
+			if _society_director.has_method("propagate_evening_rumors"):
+				_society_director.call("propagate_evening_rumors", hour_f, w_id)
+
+	if _npc_ecology == null or not is_instance_valid(_npc_ecology) or not _npc_ecology.has_method("get_npcs"):
+		return
+	var npcs: Array = _npc_ecology.call("get_npcs") as Array
+	var active_dlg_id: String = str(_active_dialogue_npc.get("npc_id", ""))
+	var dlg_open: bool = hud != null and hud.is_npc_dialogue_open()
+	for npc_raw: Variant in npcs:
+		if not (npc_raw is Dictionary):
+			continue
+		var npc: Dictionary = npc_raw as Dictionary
+		var n_node: Variant = npc.get("node", null)
+		if not (n_node is Node3D) or not is_instance_valid(n_node):
+			continue
+		var raw_id: String = str(npc.get("id", ""))
+		var cid: String = str(_society_director.call("resolve_npc_id", raw_id)) if _society_director.has_method("resolve_npc_id") else raw_id
+		if dlg_open and (cid == active_dlg_id or raw_id == active_dlg_id):
+			continue
+		if not _npc_schedule_targets.has(cid):
+			continue
+		var t_rec: Dictionary = _npc_schedule_targets[cid] as Dictionary
+		var tgt_pos: Vector3 = t_rec.get("target_pos", (n_node as Node3D).position) as Vector3
+		var speed_mps: float = maxf(0.8, float(t_rec.get("move_speed", 1.85)))
+		var cur_pos: Vector3 = (n_node as Node3D).position
+		var diff_xz := Vector3(tgt_pos.x - cur_pos.x, 0.0, tgt_pos.z - cur_pos.z)
+		var dist_xz: float = diff_xz.length()
+		if dist_xz > 0.35 and dist_xz < 240.0:
+			var step_d: float = minf(dist_xz, speed_mps * clampf(delta, 0.0, 0.1))
+			var next_p: Vector3 = cur_pos + (diff_xz / dist_xz) * step_d
+			if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_ground_height_at"):
+				var gy: float = float(_world_stream.call("get_ground_height_at", Vector2(next_p.x, next_p.z)))
+				if absf(gy - tgt_pos.y) < 12.0:
+					next_p.y = gy
+				else:
+					next_p.y = lerpf(cur_pos.y, tgt_pos.y, clampf(delta * 3.0, 0.0, 1.0))
+			(n_node as Node3D).position = next_p
+			npc["home_yaw"] = atan2(diff_xz.x, diff_xz.z)
+		else:
+			npc["home_yaw"] = float(t_rec.get("target_yaw", npc.get("home_yaw", 0.0)))
+
+
+func apply_terrain_crater_edit(world_pos: Vector3, radius_m: float = 2.6, delta_y: float = -0.45) -> Dictionary:
+	if _terrain_streamer == null or not is_instance_valid(_terrain_streamer) or not _terrain_streamer.has_method("apply_terrain_edit"):
+		return {"ok": false, "reason": "terrain_streamer_unavailable"}
+	return _terrain_streamer.call("apply_terrain_edit", world_pos, radius_m, delta_y) as Dictionary
+
+
+func enter_deepwell_dungeon(floor_index: int = 1) -> Dictionary:
+	if _dungeon_delve == null or not is_instance_valid(_dungeon_delve) or not _dungeon_delve.has_method("enter_deepwell_floor"):
+		return {"ok": false, "reason": "dungeon_delve_unavailable"}
+	var was_in_dung: bool = bool(_dungeon_delve.call("is_in_dungeon")) if _dungeon_delve.has_method("is_in_dungeon") else false
+	if not was_in_dung and player != null and _dungeon_delve.has_method("set_overworld_return_pos"):
+		var portal_p: Vector3 = _dungeon_delve.call("get_overworld_portal_position") as Vector3
+		var ret_p: Vector3 = player.global_position if player.global_position.distance_to(portal_p) <= 30.0 else (portal_p + Vector3(0.0, 0.2, 4.5))
+		_dungeon_delve.call("set_overworld_return_pos", ret_p)
+
+	var res: Dictionary = _dungeon_delve.call("enter_deepwell_floor", floor_index, _hydrator) as Dictionary
+	if not bool(res.get("ok", false)):
+		_play_sfx("ui_error")
+		return res
+
+	release_combat_lock()
+	if player != null:
+		player.velocity = Vector3.ZERO
+		player.global_position = res.get("spawn_pos", Vector3(0.0, -179.5, 2.5)) as Vector3
+		var arm_len: float = player.spring_arm.spring_length if player.spring_arm != null else 4.5
+		player.set_camera_orbit(0.0, -12.0, arm_len)
+	if atmo_ctrl != null and player != null:
+		atmo_ctrl.notify_teleport(player.global_position)
+
+	_play_sfx("door_open", player.global_position if player != null else Vector3.ZERO)
+	_refresh_interaction_magnet_pool()
+	_refresh_hud_panels()
+	if hud != null:
+		hud.show_toast("已进入深井地下城 第 %d 层 (%s | %d 只魔物 | %d 宝箱)" % [
+			floor_index,
+			str(res.get("stratum", "F01-10")),
+			int(res.get("monster_count", 0)),
+			int(res.get("chest_count", 0)),
+		], 2.6)
+		hud.push_log("深井探索: 抵达第 %d 层, 入口返回传送门位于起始室。" % floor_index)
+	return res
+
+
+func exit_deepwell_dungeon() -> Dictionary:
+	if _dungeon_delve == null or not is_instance_valid(_dungeon_delve) or not _dungeon_delve.has_method("exit_to_overworld"):
+		return {"ok": false, "reason": "dungeon_delve_unavailable"}
+	var res: Dictionary = _dungeon_delve.call("exit_to_overworld") as Dictionary
+	if not bool(res.get("ok", false)):
+		return res
+
+	release_combat_lock()
+	var surface_pos: Vector3 = res.get("overworld_pos", _get_district_pos("wilds_camp", Vector3(-740.0, 34.0, -620.0))) as Vector3
+	if player != null:
+		player.velocity = Vector3.ZERO
+		player.global_position = surface_pos
+	if atmo_ctrl != null:
+		atmo_ctrl.notify_teleport(surface_pos)
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("update_around"):
+		_terrain_streamer.call("update_around", surface_pos, _quality_tier)
+		_last_terrain_stream_pos = surface_pos
+
+	_play_sfx("door_open", surface_pos)
+	_refresh_interaction_magnet_pool()
+	_refresh_hud_panels()
+	if hud != null:
+		hud.show_toast("已从深井第 %d 层安全返回地表 (Zone W 边境遗迹)" % int(res.get("returned_from_floor", 1)), 2.4)
+		hud.push_log("深井撤离: 已返回地表边境遗迹传送门。")
+	return res
+
+
+func open_world_station(station_type: String) -> Dictionary:
+	if _station_economy == null or not is_instance_valid(_station_economy) or not _station_economy.has_method("open_station"):
+		if hud != null:
+			_refresh_hud_panels()
+			hud.open_panel("inventory")
+		return {"ok": false, "reason": "station_economy_unavailable"}
+
+	var norm_st: String = _map_station_kind(station_type)
+	var sim_ctx: Dictionary = {
+		"day": _world_day,
+		"weather": str(WEATHER_MODES[_weather_index]["id"]),
+	}
+	var st_res: Dictionary = _station_economy.call("open_station", norm_st, _inventory, int(_inventory.get("copper", 0)), sim_ctx) as Dictionary
+	if bool(st_res.get("ok", false)):
+		_active_station_type = str(st_res.get("station_type", norm_st))
+		_last_station_payload = st_res.duplicate(true)
+		_play_sfx("ui_click")
+		if hud != null:
+			hud.update_station_panel(st_res, st_res.get("estate", {}) as Dictionary)
+			_refresh_hud_panels()
+			hud.open_panel("inventory")
+			hud.show_toast("已开启工位: %s (副职 Lv.%d)" % [str(st_res.get("name_zh", _active_station_type)), int(st_res.get("profession_level", 1))], 2.0)
+	return st_res
+
+
+func execute_station_recipe(recipe_id: String) -> Dictionary:
+	if _station_economy == null or not is_instance_valid(_station_economy) or not _station_economy.has_method("execute_recipe"):
+		return {"ok": false, "reason": "station_economy_unavailable"}
+	var coins_before: int = int(_inventory.get("copper", 0))
+	var res: Dictionary = _station_economy.call("execute_recipe", recipe_id, _inventory, coins_before, _runtime_node) as Dictionary
+	if bool(res.get("ok", false)):
+		_inventory["copper"] = int(res.get("coins", coins_before))
+		var eff: Dictionary = res.get("effect", {}) as Dictionary
+		if eff.has("weapon_bonus_pct"):
+			_weapon_bonus_pct += int(eff["weapon_bonus_pct"])
+		var abuff: Dictionary = res.get("applied_buff", {}) as Dictionary
+		if not abuff.is_empty():
+			apply_player_buff(
+				str(abuff.get("buff_id", "food_buff")),
+				str(abuff.get("label_zh", abuff.get("buff_id", "餐饮增益"))),
+				float(abuff.get("duration_s", 180.0)),
+				Color(0.46, 0.88, 0.44, 1.0)
+			)
+		_play_sfx("craft_anvil")
+		if hud != null:
+			var cam: Camera3D = player.camera if player != null else null
+			var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+			hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+%d %s" % [int(res.get("output_qty", 1)), str(res.get("output_item", recipe_id))], Color(0.96, 0.88, 0.44, 1.0), 1.15, cam)
+			hud.show_toast("工位制作完成: %s (经验 +%d)" % [str(res.get("output_item", recipe_id)), int(res.get("profession_xp", 0))], 2.0)
+		_update_environment_and_buffs(0.0)
+		_refresh_hud_panels()
+	else:
+		_play_sfx("ui_error")
+		if hud != null:
+			hud.show_toast("制作未完成 (%s)" % str(res.get("reason", "材料不足")), 1.8)
+	return res
+
+
+func execute_market_trade(item_id: String, qty: int, is_buy: bool, district_id: String = "") -> Dictionary:
+	if _station_economy == null or not is_instance_valid(_station_economy) or not _station_economy.has_method("execute_trade"):
+		return {"ok": false, "reason": "station_economy_unavailable"}
+	var dist: String = district_id if not district_id.is_empty() else _active_district_id
+	var coins_before: int = int(_inventory.get("copper", 0))
+	var res: Dictionary = _station_economy.call("execute_trade", item_id, qty, is_buy, _inventory, coins_before, _runtime_node, dist) as Dictionary
+	if bool(res.get("ok", false)):
+		_inventory["copper"] = int(res.get("coins", coins_before))
+		_play_sfx("coin_clink")
+		_refresh_hud_panels()
+	else:
+		_play_sfx("ui_error")
+	return res
+
+
+func upgrade_player_estate() -> Dictionary:
+	if _station_economy == null or not is_instance_valid(_station_economy) or not _station_economy.has_method("upgrade_estate"):
+		return {"ok": false, "reason": "station_economy_unavailable"}
+	var coins_before: int = int(_inventory.get("copper", 0))
+	var res: Dictionary = _station_economy.call("upgrade_estate", _inventory, coins_before, _runtime_node) as Dictionary
+	if bool(res.get("ok", false)):
+		_inventory["copper"] = int(res.get("coins", coins_before))
+		_play_sfx("quest_chime")
+		_refresh_hud_panels()
+	else:
+		_play_sfx("ui_error")
+	return res
+
+
+func _map_station_kind(raw_kind: String) -> String:
+	var k: String = raw_kind.strip_edges().to_lower()
+	match k:
+		"forge", "forge_anvil", "forge_smithy", "copperanvil_forge", "anvil", "blacksmith":
+			return "forge_anvil"
+		"alchemy", "alchemy_bench", "workbench", "alchemical":
+			return "alchemy_bench"
+		"cooking", "cooking_hearth", "tavern", "hearth", "kitchen":
+			return "cooking_hearth"
+		_:
+			return "market_ledger"
+
+
+func _build_society_world_ctx(extra: Dictionary = {}) -> Dictionary:
+	var ctx: Dictionary = {
+		"hour": _world_minutes / 60.0,
+		"day": _world_day,
+		"weather": str(WEATHER_MODES[_weather_index]["id"]),
+		"district": _active_district_id,
+		"player_inventory": _inventory,
+	}
+	for k: Variant in extra.keys():
+		ctx[k] = extra[k]
+	return ctx
 
 
 ## ============================================================================
@@ -2471,17 +3063,24 @@ func _update_environment_and_buffs(delta: float) -> void:
 
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		var b_res: Variant = null
-		if _terrain_streamer.has_method("get_biome_at"):
+		if _terrain_streamer.has_method("sample_biome_and_height"):
+			b_res = _terrain_streamer.call("sample_biome_and_height", p_pos)
+		elif _terrain_streamer.has_method("get_biome_at"):
 			b_res = _terrain_streamer.call("get_biome_at", p_pos)
 		elif _terrain_streamer.has_method("sample_biome"):
 			b_res = _terrain_streamer.call("sample_biome", p_pos)
 		if b_res is Dictionary:
 			var bd: Dictionary = b_res as Dictionary
-			var b_str: String = str(bd.get("name_zh", bd.get("biome", bd.get("name", "")))).strip_edges()
+			var b_str: String = str(bd.get("biome_name_cn", bd.get("name_zh", bd.get("biome", bd.get("name", ""))))).strip_edges()
 			if not b_str.is_empty():
-				biome_name = b_str
+				if bool(bd.get("in_capital_bounds", false)):
+					biome_name = "%s (%s)" % [b_str, str(d_biome["name"])]
+				else:
+					biome_name = b_str
 			if bd.has("temperature_c"):
 				temp_c = float(bd["temperature_c"])
+			elif bd.has("height_m"):
+				temp_c -= clampf((float(bd["height_m"]) - 20.0) * 0.04, -3.0, 8.0)
 		elif b_res is String and not (b_res as String).strip_edges().is_empty():
 			biome_name = (b_res as String).strip_edges()
 
@@ -2490,7 +3089,7 @@ func _update_environment_and_buffs(delta: float) -> void:
 	var diurnal: float = -4.5 if (hour_f < 6.0 or hour_f > 20.0) else (2.5 if (hour_f >= 11.0 and hour_f <= 16.0) else 0.0)
 	temp_c += diurnal + float(w_info.get("temp_offset_c", 0.0))
 
-	# Auto environmental statuses (Wet, Warm Hearth, Cold, Blade Quenched)
+	# Auto environmental statuses (Wet, Warm Hearth, Burning, Cold, Blade Quenched, Cooking Hearth Food Buffs)
 	if w_id == "rain" or (hydro_anchor != null and p_pos.distance_to(hydro_anchor.global_position) < 4.5 and _sluice_open):
 		apply_player_buff("wet", "Wet", 8.0, Color(0.24, 0.64, 0.96, 1.0))
 
@@ -2499,11 +3098,30 @@ func _update_environment_and_buffs(delta: float) -> void:
 		if bool(b.get("lit", false)) and p_pos.distance_to(b["pos"] as Vector3) <= 5.5:
 			near_hearth = true
 			break
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("query_heat_state"):
+		var hs_raw: Variant = _destruction_fire.call("query_heat_state", p_pos)
+		if hs_raw is Dictionary:
+			var h_state: String = str((hs_raw as Dictionary).get("state", "Neutral"))
+			if h_state == "Burning":
+				near_hearth = true
+				temp_c += 18.0
+				apply_player_buff("burning", "Burning", 5.0, Color(1.0, 0.32, 0.12, 1.0))
+			elif h_state == "Warm Hearth":
+				near_hearth = true
 	if near_hearth:
 		temp_c += 6.5
 		apply_player_buff("warm_hearth", "Warm Hearth", 6.0, Color(0.98, 0.56, 0.20, 1.0))
 	elif temp_c <= 10.5:
 		apply_player_buff("cold", "Cold", 6.0, Color(0.52, 0.84, 0.98, 1.0))
+
+	if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("get_active_food_buffs"):
+		var fbuffs: Array = _station_economy.call("get_active_food_buffs") as Array
+		for fb_raw: Variant in fbuffs:
+			if fb_raw is Dictionary:
+				var fb: Dictionary = fb_raw as Dictionary
+				var fbid: String = str(fb.get("buff_id", ""))
+				if not fbid.is_empty() and not _active_buffs.has(fbid):
+					apply_player_buff(fbid, str(fb.get("label_zh", fbid)), float(fb.get("duration_s", 180.0)), Color(0.46, 0.88, 0.44, 1.0))
 
 	if _weapon_bonus_pct > 0:
 		apply_player_buff("blade_quenched", "Blade Quenched +%d%%" % _weapon_bonus_pct, -1.0, Color(0.96, 0.78, 0.28, 1.0))
@@ -2647,7 +3265,7 @@ func _update_hud_live() -> void:
 		return
 	var hour_val: int = int(_world_minutes / 60.0) % 24
 	var min_val: int = int(_world_minutes) % 60
-	var clock_str: String = "第1日 %02d:%02d" % [hour_val, min_val]
+	var clock_str: String = "第%d日 %02d:%02d" % [_world_day, hour_val, min_val]
 	var weather_str: String = str(WEATHER_MODES[_weather_index]["label"])
 	var turn_based: bool = player.is_turn_based_mode() if player != null else false
 	hud.update_header(_get_district_label(_active_district_id), clock_str, weather_str, turn_based)
@@ -2677,9 +3295,36 @@ func _refresh_hud_panels() -> void:
 	hud.update_journal(_quests, explain)
 	hud.update_inventory(_inventory, _weapon_bonus_pct)
 
+	if _dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("get_macro_world_summary"):
+		var ms: Variant = _dungeon_delve.call("get_macro_world_summary")
+		if ms is Dictionary:
+			_last_macro_summary = ms as Dictionary
+
+	if _society_director != null and is_instance_valid(_society_director):
+		if _society_director.has_method("get_all_factions"):
+			var facs: Variant = _society_director.call("get_all_factions")
+			if facs is Dictionary:
+				_last_society_factions = facs as Dictionary
+		if _society_director.has_method("get_active_rumors"):
+			var rums: Variant = _society_director.call("get_active_rumors", _world_minutes / 60.0, str(WEATHER_MODES[_weather_index]["id"]))
+			if rums is Array:
+				_last_society_rumors = rums as Array
+
+	if hud.has_method("update_macro_and_society_journal"):
+		hud.update_macro_and_society_journal(_last_macro_summary, _last_society_factions, _last_society_rumors)
+
+	if _station_economy != null and is_instance_valid(_station_economy) and hud.has_method("update_station_panel"):
+		var est: Dictionary = _station_economy.call("get_estate_status") as Dictionary if _station_economy.has_method("get_estate_status") else {}
+		if not _active_station_type.is_empty() and _station_economy.has_method("open_station"):
+			var st_ref: Variant = _station_economy.call("open_station", _active_station_type, _inventory, int(_inventory.get("copper", 0)), {"day": _world_day, "weather": str(WEATHER_MODES[_weather_index]["id"])})
+			if st_ref is Dictionary and bool((st_ref as Dictionary).get("ok", false)):
+				_last_station_payload = st_ref as Dictionary
+		hud.update_station_panel(_last_station_payload, est)
+
 
 func select_hotbar_slot(slot_index: int) -> int:
 	_active_hotbar_slot = clampi(slot_index, 1, 5)
+	_play_sfx("ui_click")
 	if hud != null:
 		hud.set_active_hotbar_slot(_active_hotbar_slot)
 		var slot_names: Array[String] = ["晨曦长剑", "橡木水桶", "涌泉水术", "烬焰火术", "霜晶冰术"]
@@ -2701,6 +3346,7 @@ func trigger_primary_action() -> Dictionary:
 		1:
 			# Immediate <1-frame swing arc mesh + particle burst + recovery window (dodge-cancellable!)
 			_trigger_swing_arc_fx(origin, forward)
+			_play_sfx("sword_swing", origin)
 			if player != null:
 				player.start_attack_recovery(0.20)
 				player.add_camera_shake(0.08, forward)
@@ -2710,13 +3356,15 @@ func trigger_primary_action() -> Dictionary:
 			if vfx_pool != null and not _is_headless:
 				vfx_pool.spawn_routed_effect("hit_spark", origin + forward * 1.8, -forward, forward * 2.5, 1.1, 60, -1)
 			var dealt: Dictionary = _apply_elemental_hit(origin, forward, base_dmg, "physical")
-			_submit_canonical_melee_attack(base_dmg, bool(dealt.get("hit", false)))
-			return {"ok": true, "slot": 1, "action": "sword_slash", "result": dealt, "fx_count": _combat_fx_count}
+			var dest_res: Dictionary = _apply_destruction_impact(origin + forward * 2.1, 1.9, base_dmg, "physical")
+			_submit_canonical_melee_attack(base_dmg, bool(dealt.get("hit", false)) or int(dest_res.get("hit_count", 0)) > 0)
+			return {"ok": true, "slot": 1, "action": "sword_slash", "result": dealt, "destruction": dest_res, "fx_count": _combat_fx_count}
 		2:
 			if bucket_controller != null:
 				bucket_controller.press_fill_action(0.15)
 				var b_vol: float = bucket_controller.get_volume_liters()
 				var b_pos: Vector3 = bucket_controller.global_position
+				_play_sfx("bucket_scoop", b_pos)
 				if vfx_pool != null and not _is_headless:
 					vfx_pool.spawn_routed_effect("splash", b_pos + Vector3(0.0, 0.5, 0.0), Vector3.UP, Vector3(0.0, 2.2, 0.0), 1.1, 65, -1)
 					vfx_pool.spawn_routed_effect("mist_spray", b_pos + Vector3(0.0, 0.6, 0.0), Vector3.UP, Vector3(0.0, 1.4, 0.0), 0.9, 45, -1)
@@ -2737,6 +3385,34 @@ func trigger_primary_action() -> Dictionary:
 			return _cast_ice_spell(origin, forward, hit_point)
 
 	return {"ok": false}
+
+
+func _apply_destruction_impact(world_pos: Vector3, radius: float, damage: float, element: String) -> Dictionary:
+	if _destruction_fire == null or not is_instance_valid(_destruction_fire) or not _destruction_fire.has_method("apply_impact"):
+		return {}
+	var res: Dictionary = _destruction_fire.call("apply_impact", world_pos, radius, damage, element, _runtime_node) as Dictionary
+	var hit_cnt: int = int(res.get("hit_count", 0))
+	if hit_cnt > 0:
+		_play_sfx("hit_impact", world_pos)
+	var loot: Dictionary = res.get("salvage_loot", {}) as Dictionary
+	if not loot.is_empty():
+		var parts: PackedStringArray = PackedStringArray()
+		for k_raw: Variant in loot.keys():
+			var ik: String = str(k_raw)
+			var qty: int = int(loot[k_raw])
+			if qty > 0:
+				_inventory[ik] = int(_inventory.get(ik, 0)) + qty
+				parts.append("+%d %s" % [qty, ik])
+		_play_sfx("coin_clink", world_pos)
+		if hud != null and not parts.is_empty():
+			hud.spawn_world_popup(world_pos + Vector3(0.0, 1.2, 0.0), " ".join(parts), Color(1.0, 0.88, 0.36, 1.0), 1.1, player.camera if player != null else null)
+		_refresh_hud_panels()
+	var shat: Array = res.get("shattered_ids", []) as Array
+	if not shat.is_empty() and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("sample_biome_and_height"):
+		var s_info: Dictionary = _terrain_streamer.call("sample_biome_and_height", world_pos) as Dictionary
+		if not bool(s_info.get("in_capital_bounds", true)):
+			apply_terrain_crater_edit(world_pos, 2.4, -0.35)
+	return res
 
 
 func _submit_canonical_melee_attack(base_dmg: float, did_hit: bool) -> void:
@@ -2763,6 +3439,7 @@ func trigger_alternate_action() -> Dictionary:
 	var forward: Vector3 = _get_player_forward()
 	match _active_hotbar_slot:
 		1:
+			_play_sfx("guard_clang", origin)
 			if player != null:
 				player.restore_vitals(4.0, 12.0)
 			if hud != null:
@@ -2774,9 +3451,16 @@ func trigger_alternate_action() -> Dictionary:
 				bucket_controller.press_pour_action(0.15)
 				var poured_vol: float = bucket_controller.get_volume_liters()
 				var b_pos: Vector3 = bucket_controller.global_position
+				_play_sfx("bucket_pour", b_pos)
 				if vfx_pool != null and not _is_headless:
 					vfx_pool.spawn_routed_effect("splash", b_pos + Vector3(0.0, 0.3, 0.0), Vector3.UP, forward * 2.2, 1.2, 70, -1)
-				_check_water_on_braziers(origin + forward * 2.5, 4.0)
+				var pour_pt: Vector3 = origin + forward * 2.5
+				var quenched_b: int = _check_water_on_braziers(pour_pt, 4.0)
+				if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("quench_at"):
+					var qres: Dictionary = _destruction_fire.call("quench_at", pour_pt, 4.2, 8.0, "bucket_pour") as Dictionary
+					quenched_b += int(qres.get("quenched_count", 0))
+				if quenched_b > 0:
+					_play_sfx("steam_hiss", pour_pt)
 				submit_runtime_command("bucket_pour", {
 					"from_id": "player_bucket",
 					"to_id": "quench_trough",
@@ -2795,12 +3479,14 @@ func trigger_alternate_action() -> Dictionary:
 
 func _cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
 	if _mana < 12.0:
+		_play_sfx("ui_error")
 		if hud != null:
 			hud.show_toast("魔力不足, 等待恢复...")
 		return {"ok": false, "reason": "low_mana"}
 	_mana = maxf(0.0, _mana - 12.0)
 	_spell_cast_id += 1
 	_trigger_spell_flash_fx(origin + forward * 1.4, "water")
+	_play_sfx("spell_water", origin)
 	if player != null:
 		player.start_attack_recovery(0.18)
 		player.add_fov_kick(2.4)
@@ -2822,6 +3508,13 @@ func _cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) ->
 		vfx_pool.spawn_routed_effect("mist_spray", hit_point, Vector3.UP, Vector3.UP * 1.8, 1.0, 50, -1)
 
 	var extinguished: int = _check_water_on_braziers(hit_point, 5.5)
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("quench_at"):
+		var q_res: Dictionary = _destruction_fire.call("quench_at", hit_point, 5.2, 8.0, "water_spell") as Dictionary
+		extinguished += int(q_res.get("quenched_count", 0))
+	var dest_w: Dictionary = _apply_destruction_impact(hit_point, 3.0, 20.0, "water")
+	extinguished += int(dest_w.get("quenched_cells", 0))
+	if extinguished > 0:
+		_play_sfx("steam_hiss", hit_point)
 	var hit_res: Dictionary = _apply_elemental_hit(origin, forward, 20.0, "water")
 	submit_runtime_command("cast_spell", {
 		"element": "water",
@@ -2839,11 +3532,13 @@ func _cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) ->
 
 func _cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
 	if _mana < 14.0:
+		_play_sfx("ui_error")
 		if hud != null:
 			hud.show_toast("魔力不足, 等待恢复...")
 		return {"ok": false, "reason": "low_mana"}
 	_mana = maxf(0.0, _mana - 14.0)
 	_trigger_spell_flash_fx(origin + forward * 1.4, "fire")
+	_play_sfx("spell_fire", origin)
 	if player != null:
 		player.start_attack_recovery(0.18)
 		player.add_fov_kick(3.2)
@@ -2853,6 +3548,15 @@ func _cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> 
 		vfx_pool.spawn_routed_effect("sparks", hit_point, Vector3.UP, Vector3.UP * 2.5, 1.1, 60, -1)
 
 	var ignited: int = _check_fire_on_braziers(hit_point, 5.5)
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("ignite_at"):
+		var ig_res: Dictionary = _destruction_fire.call("ignite_at", hit_point, 1.35) as Dictionary
+		if bool(ig_res.get("ok", false)):
+			ignited += 1
+	_apply_destruction_impact(hit_point, 2.8, 30.0, "fire")
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("sample_biome_and_height"):
+		var s_f: Dictionary = _terrain_streamer.call("sample_biome_and_height", hit_point) as Dictionary
+		if not bool(s_f.get("in_capital_bounds", true)):
+			apply_terrain_crater_edit(hit_point, 2.5, -0.40)
 	var hit_res: Dictionary = _apply_elemental_hit(origin, forward, 30.0, "fire")
 	submit_runtime_command("cast_spell", {
 		"element": "fire",
@@ -2864,18 +3568,20 @@ func _cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> 
 		"hit": bool(hit_res.get("hit", false)),
 	})
 	if hud != null:
-		hud.push_log("施放 [烬焰火术]: 高温灼烧%s。" % (" (点燃火盆并升起热羽流!)" if ignited > 0 else ""))
+		hud.push_log("施放 [烬焰火术]: 高温灼烧%s。" % (" (点燃火盆与3D火势并升起热羽流!)" if ignited > 0 else ""))
 	return {"ok": true, "element": "fire", "ignited": ignited}
 
 
 func _cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> Dictionary:
 	if _mana < 14.0:
+		_play_sfx("ui_error")
 		if hud != null:
 			hud.show_toast("魔力不足, 等待恢复...")
 		return {"ok": false, "reason": "low_mana"}
 	_mana = maxf(0.0, _mana - 14.0)
 	_spell_cast_id += 1
 	_trigger_spell_flash_fx(origin + forward * 1.4, "ice")
+	_play_sfx("spell_ice", origin)
 	if player != null:
 		player.start_attack_recovery(0.18)
 		player.add_fov_kick(2.8)
@@ -2888,7 +3594,13 @@ func _cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> D
 		vfx_pool.spawn_routed_effect("ice_shards", hit_point, Vector3.UP, forward * 3.5, 1.3, 75, -1)
 
 	var cooled: int = _check_water_on_braziers(hit_point, 5.0)
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("quench_at"):
+		var q_ice: Dictionary = _destruction_fire.call("quench_at", hit_point, 4.2, 6.0, "ice_spell") as Dictionary
+		cooled += int(q_ice.get("quenched_count", 0))
+	_apply_destruction_impact(hit_point, 2.6, 24.0, "ice")
 	var hit_res: Dictionary = _apply_elemental_hit(origin, forward, 24.0, "ice")
+	if cooled > 0 or bool(hit_res.get("hit", false)):
+		_play_sfx("ice_shatter", hit_point)
 	submit_runtime_command("cast_spell", {
 		"element": "ice",
 		"node_id": "hearth_brazier_01",
@@ -2952,6 +3664,37 @@ func _check_fire_on_braziers(center: Vector3, radius: float) -> int:
 func _apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, element: String) -> Dictionary:
 	var cam: Camera3D = player.camera if player != null else null
 
+	# 0. Check Track B7 Deepwell dungeon monsters when currently underground
+	if _dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")):
+		var d_mons: Array = _dungeon_delve.call("get_active_monsters") as Array if _dungeon_delve.has_method("get_active_monsters") else []
+		for m_raw: Variant in d_mons:
+			if not (m_raw is Dictionary):
+				continue
+			var m: Dictionary = m_raw as Dictionary
+			if not bool(m.get("alive", true)):
+				continue
+			var mnode: Variant = m.get("node", null)
+			if not (mnode is Node3D) or not is_instance_valid(mnode):
+				continue
+			var mpos: Vector3 = (mnode as Node3D).global_position
+			var dv: Vector3 = mpos - origin
+			if dv.length() <= 6.5 and (dv.length() < 0.2 or dv.normalized().dot(forward) > 0.25):
+				var next_hp_m: float = maxf(0.0, float(m.get("hp", 60.0)) - damage)
+				m["hp"] = next_hp_m
+				_play_sfx("hit_impact", mpos)
+				if player != null:
+					player.trigger_impact_hitstop(0.045, 0.20, 3.2, forward)
+				if hud != null:
+					hud.spawn_world_popup(mpos + Vector3(0.0, 1.4, 0.0), "-%d" % int(round(damage)), _color_for_element(element), 1.15, cam)
+				var defeated: bool = false
+				if next_hp_m <= 0.0 and _dungeon_delve.has_method("defeat_dungeon_monster"):
+					_dungeon_delve.call("defeat_dungeon_monster", str(m.get("id", "")))
+					defeated = true
+					_inventory["copper"] = int(_inventory.get("copper", 0)) + 25
+					_play_sfx("coin_clink", mpos)
+					_refresh_hud_panels()
+				return {"hit": true, "target_id": str(m.get("id", "")), "damage": damage, "element": element, "defeated": defeated}
+
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("apply_player_attack"):
 		var res: Variant = _npc_ecology.call("apply_player_attack", origin, forward, damage, element)
 		if res is Dictionary:
@@ -2962,6 +3705,11 @@ func _apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, elem
 				_complete_quest("q_wilds_hunt")
 				var reactions: Array = rdict.get("reactions", []) as Array
 				var has_reaction: bool = not reactions.is_empty()
+				_play_sfx("hit_crit" if has_reaction else "hit_impact", origin + forward * 2.5)
+				if reactions.has("vaporize_steam") or reactions.has("vaporize"):
+					_play_sfx("steam_hiss", origin + forward * 2.5)
+				elif reactions.has("shatter") or reactions.has("freeze"):
+					_play_sfx("ice_shatter", origin + forward * 2.5)
 				if player != null:
 					player.trigger_impact_hitstop(0.045, 0.30 if has_reaction else 0.18, 4.8 if has_reaction else 3.2, forward)
 				_spawn_combat_hit_popups_from_ecology(rdict, origin + forward * 2.8, cam)
@@ -3102,21 +3850,39 @@ func _present_ecology_interaction(rdict: Dictionary) -> void:
 	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
 
 	if kind == "npc":
-		_active_dialogue_npc = rdict.duplicate(true)
+		var resolved_npc_id: String = str(rdict.get("npc_id", rdict.get("id", "")))
+		var enriched: Dictionary = rdict.duplicate(true)
+		if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("open_dialogue"):
+			var soc_id: String = str(_society_director.call("resolve_npc_id", resolved_npc_id))
+			var soc_dlg: Dictionary = _society_director.call("open_dialogue", soc_id, _build_society_world_ctx()) as Dictionary
+			if bool(soc_dlg.get("ok", false)):
+				enriched["npc_id"] = str(soc_dlg.get("npc_id", soc_id))
+				enriched["name_zh"] = str(soc_dlg.get("name_zh", enriched.get("name_zh", "居民")))
+				enriched["role"] = str(soc_dlg.get("role", enriched.get("role", "npc")))
+				enriched["dialogue_line"] = str(soc_dlg.get("greeting_zh", enriched.get("dialogue_line", "")))
+				enriched["choices"] = soc_dlg.get("choices", [])
+				enriched["faction_zh"] = str(soc_dlg.get("faction_zh", ""))
+				enriched["faction_tier_zh"] = str(soc_dlg.get("faction_tier_zh", ""))
+				enriched["shift_label_zh"] = str(soc_dlg.get("shift_label_zh", ""))
+				enriched["featured_rumor"] = soc_dlg.get("featured_rumor", {})
+				enriched["society_driven"] = true
+		_active_dialogue_npc = enriched
+		_play_sfx("ui_click")
 		if hud != null:
-			hud.open_npc_dialogue(rdict)
-			var line: String = str(rdict.get("dialogue_line", "已完成对话。"))
+			hud.open_npc_dialogue(enriched)
+			var line: String = str(enriched.get("dialogue_line", "已完成对话。"))
 			hud.push_log(line)
 		submit_runtime_command("interact_object", {
 			"object_id": "door_millhouse_main",
-			"npc_id": str(rdict.get("npc_id", "")),
-			"role": str(rdict.get("role", "npc")),
+			"npc_id": str(enriched.get("npc_id", "")),
+			"role": str(enriched.get("role", "npc")),
 		})
 		return
 
 	if kind == "loot":
 		var gold_gain: int = int(rdict.get("gold_gain", 15))
 		_inventory["copper"] = int(_inventory.get("copper", 0)) + gold_gain
+		_play_sfx("coin_clink", p_pos)
 		if hud != null:
 			hud.spawn_world_popup(p_pos + Vector3(0.0, 1.6, 0.0), "+%dg" % gold_gain, Color(1.0, 0.88, 0.34, 1.0), 1.15, cam)
 			hud.show_toast("拾取战利品: +%d 铜币!" % gold_gain, 2.0)
@@ -3137,6 +3903,31 @@ func _on_interacted(meta: Dictionary) -> void:
 	var wpos: Vector3 = meta.get("world_position", player.global_position if player != null else Vector3.ZERO) as Vector3
 	var cam: Camera3D = player.camera if player != null else null
 
+	var portal_action: String = str(meta.get("portal_action", "")).strip_edges()
+	if not portal_action.is_empty() or iid == "deepwell_entrance_portal" or iid.ends_with("_return_portal") or iid.ends_with("_next_stairs"):
+		if portal_action == "return_to_overworld" or iid.ends_with("_return_portal"):
+			exit_deepwell_dungeon()
+			return
+		var target_fl: int = maxi(1, int(meta.get("target_floor", 1)))
+		enter_deepwell_dungeon(target_fl)
+		return
+
+	if _dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")):
+		if kind == "chest" or meta.has("chest_id"):
+			var d_cid: String = str(meta.get("chest_id", iid))
+			if _dungeon_delve.has_method("open_dungeon_chest"):
+				var cres: Dictionary = _dungeon_delve.call("open_dungeon_chest", d_cid, 0) as Dictionary
+				_play_sfx("chest_open", wpos)
+				if bool(cres.get("ok", false)):
+					_inventory["copper"] = int(_inventory.get("copper", 0)) + 35
+					_play_sfx("coin_clink", wpos)
+					var rname: String = str(cres.get("reward_name_zh", cres.get("reward_id", "深井秘宝")))
+					if hud != null:
+						hud.spawn_world_popup(wpos + Vector3(0.0, 1.2, 0.0), "+35g | %s" % rname, Color(1.0, 0.88, 0.36, 1.0), 1.2, cam)
+						hud.show_toast("开启深井宝箱: 获得 %s 与 +35 铜币!" % rname, 2.4)
+				_refresh_hud_panels()
+				return
+
 	match kind:
 		"sluice_lever", "mechanism":
 			set_sluice_open(not _sluice_open)
@@ -3147,6 +3938,8 @@ func _on_interacted(meta: Dictionary) -> void:
 			_toggle_interactive_door(iid, meta)
 		"chest":
 			_open_interactive_chest(iid, label, wpos, meta)
+		"forge_anvil", "alchemy_bench", "cooking_hearth", "market_ledger":
+			open_world_station(str(meta.get("station_type", kind)))
 		"water_trough":
 			if _active_hotbar_slot == 2 and bucket_controller != null and bucket_controller.get_volume_liters() > 0.05:
 				trigger_alternate_action()
@@ -3222,10 +4015,11 @@ func _toggle_interactive_door(door_id: String, meta: Dictionary) -> void:
 		"open": next_open,
 	})
 	var label: String = str(meta.get("interactable_label", "木门"))
+	var door_wpos: Vector3 = meta.get("world_position", player.global_position if player != null else Vector3.ZERO) as Vector3
+	_play_sfx("door_open", door_wpos)
 	if hud != null:
 		hud.show_toast("%s 已%s" % [label, "推开" if next_open else "合上"], 1.5)
-		var wpos: Vector3 = meta.get("world_position", player.global_position if player != null else Vector3.ZERO) as Vector3
-		hud.spawn_world_popup(wpos + Vector3(0.0, 1.8, 0.0), "OPEN" if next_open else "CLOSED", Color(0.98, 0.88, 0.56, 1.0), 1.0, player.camera if player != null else null)
+		hud.spawn_world_popup(door_wpos + Vector3(0.0, 1.8, 0.0), "OPEN" if next_open else "CLOSED", Color(0.98, 0.88, 0.56, 1.0), 1.0, player.camera if player != null else null)
 
 
 func _open_interactive_chest(chest_id: String, label: String, wpos: Vector3, meta: Dictionary) -> void:
@@ -3242,10 +4036,12 @@ func _open_interactive_chest(chest_id: String, label: String, wpos: Vector3, met
 
 	submit_runtime_command("interact_chest", {"object_id": "chest_harbor_supplies"})
 	var cam: Camera3D = player.camera if player != null else null
+	_play_sfx("chest_open", wpos)
 
 	if not already_open:
 		_inventory["copper"] = int(_inventory.get("copper", 0)) + 25
 		_inventory["ember_shards"] = int(_inventory.get("ember_shards", 0)) + 1
+		_play_sfx("coin_clink", wpos)
 		if hud != null:
 			hud.spawn_world_popup(wpos + Vector3(0.0, 1.1, 0.0), "+25g  +1 Ember Shard", Color(1.0, 0.88, 0.36, 1.0), 1.2, cam)
 			hud.show_toast("开启 %s: 获得 +25 铜币与余烬结晶 x1!" % label, 2.2)
@@ -3255,6 +4051,44 @@ func _open_interactive_chest(chest_id: String, label: String, wpos: Vector3, met
 
 
 func _open_dialogue_for_npc_meta(npc_id: String, kind: String, label: String) -> void:
+	# 1. Prefer Track B9 SeedSocietyDialogueDirector for all 7 capital NPCs (aliases supported)
+	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("open_dialogue"):
+		var lookup_id: String = npc_id
+		if lookup_id == "npc_miller_gareth":
+			lookup_id = "npc_mill_overseer_tomas"
+		elif lookup_id == "npc_harbor_vance":
+			lookup_id = "npc_harbor_merchant_selene"
+		elif lookup_id == "npc_citadel_warden":
+			lookup_id = "npc_guard_citadel_03"
+		var soc_id: String = str(_society_director.call("resolve_npc_id", lookup_id))
+		var soc_dlg: Dictionary = _society_director.call("open_dialogue", soc_id, _build_society_world_ctx()) as Dictionary
+		if bool(soc_dlg.get("ok", false)):
+			var soc_payload: Dictionary = {
+				"ok": true,
+				"kind": "npc",
+				"npc_id": str(soc_dlg.get("npc_id", soc_id)),
+				"name_zh": str(soc_dlg.get("name_zh", label)),
+				"role": str(soc_dlg.get("role", kind.replace("npc_", ""))),
+				"dialogue_line": str(soc_dlg.get("greeting_zh", "")),
+				"choices": soc_dlg.get("choices", []),
+				"faction_zh": str(soc_dlg.get("faction_zh", "")),
+				"faction_tier_zh": str(soc_dlg.get("faction_tier_zh", "")),
+				"shift_label_zh": str(soc_dlg.get("shift_label_zh", "")),
+				"featured_rumor": soc_dlg.get("featured_rumor", {}),
+				"society_driven": true,
+			}
+			_active_dialogue_npc = soc_payload.duplicate(true)
+			_play_sfx("ui_click")
+			if hud != null:
+				hud.open_npc_dialogue(soc_payload)
+				hud.push_log(str(soc_payload["dialogue_line"]))
+			submit_runtime_command("interact_object", {
+				"object_id": "door_millhouse_main",
+				"npc_id": str(soc_payload["npc_id"]),
+				"role": str(soc_payload["role"]),
+			})
+			return
+
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("interact_nearest"):
 		var res: Variant = _npc_ecology.call("interact_nearest", player.global_position if player != null else Vector3.ZERO, _get_player_forward(), 5.5)
 		if res is Dictionary and bool((res as Dictionary).get("ok", false)) and str((res as Dictionary).get("kind", "")) == "npc":
@@ -3287,10 +4121,95 @@ func _open_dialogue_for_npc_meta(npc_id: String, kind: String, label: String) ->
 	_present_ecology_interaction(payload)
 
 
+func choose_society_dialogue_option(npc_id: String, option_id: String, extra_ctx: Dictionary = {}) -> Dictionary:
+	if _society_director == null or not is_instance_valid(_society_director) or not _society_director.has_method("choose_option"):
+		return {"ok": false, "reason": "society_director_unavailable"}
+	var res: Dictionary = _society_director.call("choose_option", npc_id, option_id, _build_society_world_ctx(extra_ctx), _runtime_node) as Dictionary
+	if bool(res.get("ok", false)):
+		_handle_society_dialogue_result(res)
+	return res
+
+
+func _handle_society_dialogue_result(res: Dictionary) -> void:
+	var trigger: String = str(res.get("trigger", "none"))
+	var resp_zh: String = str(res.get("response_zh", ""))
+	var rewards: Dictionary = res.get("rewards", {}) as Dictionary
+	var cam: Camera3D = player.camera if player != null else null
+	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+
+	var gold_delta: int = int(rewards.get("gold", 0))
+	if gold_delta > 0:
+		_inventory["copper"] = int(_inventory.get("copper", 0)) + gold_delta
+		_play_sfx("coin_clink", p_pos)
+		if hud != null:
+			hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+%dg" % gold_delta, Color(1.0, 0.88, 0.34, 1.0), 1.25, cam)
+
+	if hud != null and not resp_zh.is_empty():
+		hud.push_log(resp_zh)
+
+	match trigger:
+		"open_station":
+			var st_info: Dictionary = rewards.get("station", {}) as Dictionary
+			var st_kind: String = str(st_info.get("station_kind", "market_ledger"))
+			if hud != null:
+				hud.close_npc_dialogue()
+			open_world_station(st_kind)
+		"accept_quest":
+			_play_sfx("quest_chime")
+			var qrec: Dictionary = rewards.get("quest", {}) as Dictionary
+			var qid: String = str(qrec.get("quest_id", ""))
+			if not qid.is_empty():
+				var exists: bool = false
+				for q: Dictionary in _quests:
+					if str(q.get("id", "")) == qid:
+						exists = true
+						break
+				if not exists:
+					_quests.append({
+						"id": qid,
+						"title": str(qrec.get("title_zh", qid)),
+						"detail": str(qrec.get("objective_zh", "")),
+						"completed": false,
+					})
+			if hud != null:
+				hud.show_toast("承接委托: %s" % str(qrec.get("title_zh", qid)), 2.2)
+				hud.update_npc_dialogue_response(resp_zh, res.get("next_choices", []) as Array)
+		"complete_quest":
+			_play_sfx("quest_chime")
+			var qrec_c: Dictionary = rewards.get("quest", {}) as Dictionary
+			_complete_quest(str(qrec_c.get("quest_id", "q_hydro_mill")))
+			if hud != null:
+				hud.show_toast("委托完成: %s" % str(qrec_c.get("title_zh", "")), 2.4)
+				hud.close_npc_dialogue()
+		"grant_evolution_name":
+			_play_sfx("evolution_fanfare")
+			var evo: Dictionary = rewards.get("evolution_receipt", {}) as Dictionary
+			var aname: String = str(evo.get("assigned_name", "真名演化"))
+			if hud != null:
+				hud.spawn_world_popup(p_pos + Vector3(0.0, 2.0, 0.0), "TRUE NAME: %s!" % aname, Color(1.0, 0.86, 0.28, 1.0), 1.45, cam)
+				hud.show_toast("真名授名仪式完成: 赐名「%s」!" % aname, 2.8)
+				hud.update_npc_dialogue_response(resp_zh, res.get("next_choices", []) as Array)
+		"close":
+			_play_sfx("ui_click")
+			if hud != null:
+				hud.close_npc_dialogue()
+		_:
+			_play_sfx("ui_click")
+			if hud != null:
+				hud.update_npc_dialogue_response(resp_zh, res.get("next_choices", []) as Array)
+	_refresh_hud_panels()
+
+
 func _on_hud_dialogue_choice(choice_id: String, npc_ctx: Dictionary) -> void:
 	var speaker: String = str(npc_ctx.get("name_zh", "居民"))
 	var cam: Camera3D = player.camera if player != null else null
 	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+
+	if bool(npc_ctx.get("society_driven", false)) and _society_director != null and is_instance_valid(_society_director):
+		var nid: String = str(npc_ctx.get("npc_id", ""))
+		var sres: Dictionary = choose_society_dialogue_option(nid, choice_id)
+		if bool(sres.get("ok", false)):
+			return
 
 	match choice_id:
 		"talk":
@@ -3347,6 +4266,8 @@ func _on_hud_dialogue_choice(choice_id: String, npc_ctx: Dictionary) -> void:
 
 func set_sluice_open(is_open: bool) -> void:
 	_sluice_open = is_open
+	if hydro_anchor != null:
+		_play_sfx("sluice_gate", hydro_anchor.global_position + Vector3(-1.33, 6.8, 0.0))
 	if mpm_controller != null:
 		mpm_controller.set_sluice_open(_sluice_open)
 	if waterwheel_rig != null:
@@ -3414,6 +4335,13 @@ func _place_player_at_district(district_id: String, show_feedback: bool) -> void
 
 	if atmo_ctrl != null:
 		atmo_ctrl.notify_teleport(target["pos"] as Vector3)
+
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("update_around"):
+		var in_d: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
+		if not in_d:
+			_terrain_streamer.call("update_around", target["pos"] as Vector3, _quality_tier)
+			_last_terrain_stream_pos = target["pos"] as Vector3
+			_last_terrain_tier = _quality_tier
 
 	if show_feedback and hud != null:
 		var msg: String = "已快速传送至 %s (%s)" % [str(target["name"]), str(target["subtitle"])]
@@ -3558,6 +4486,29 @@ func quick_save(custom_path: String = "") -> Dictionary:
 	for c: Dictionary in _fallback_creatures:
 		creature_states[str(c["id"])] = {"hp": float(c["hp"]), "status": str(c["status"])}
 
+	var terrain_edits_json: String = ""
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("serialize_edits_json"):
+		terrain_edits_json = str(_terrain_streamer.call("serialize_edits_json"))
+	var dungeon_director_json: String = ""
+	var saved_in_dungeon: bool = false
+	var saved_dungeon_floor: int = 0
+	if _dungeon_delve != null and is_instance_valid(_dungeon_delve):
+		if _dungeon_delve.has_method("snapshot_director_json"):
+			dungeon_director_json = str(_dungeon_delve.call("snapshot_director_json"))
+		if _dungeon_delve.has_method("is_in_dungeon"):
+			saved_in_dungeon = bool(_dungeon_delve.call("is_in_dungeon"))
+		if _dungeon_delve.has_method("get_current_floor"):
+			saved_dungeon_floor = int(_dungeon_delve.call("get_current_floor"))
+	var destruction_fire_json: String = ""
+	if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("serialize_state_json"):
+		destruction_fire_json = str(_destruction_fire.call("serialize_state_json"))
+	var station_economy_json: String = ""
+	if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("serialize_state_json"):
+		station_economy_json = str(_station_economy.call("serialize_state_json"))
+	var society_director_json: String = ""
+	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("serialize_society_json"):
+		society_director_json = str(_society_director.call("serialize_society_json"))
+
 	var state_body: Dictionary = {
 		"schema_version": 1,
 		"world_seed": _world_seed,
@@ -3565,10 +4516,18 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		"selected_character_id": _selected_character_id,
 		"sim_tick": sim_tick,
 		"cmd_seq": _cmd_seq,
+		"world_day": _world_day,
 		"world_minutes": _world_minutes,
 		"weather_index": _weather_index,
 		"runtime_snapshot_json": rt_snap,
 		"runtime_snapshot_sha256": rt_sha,
+		"terrain_edits_json": terrain_edits_json,
+		"dungeon_director_json": dungeon_director_json,
+		"in_dungeon": saved_in_dungeon,
+		"dungeon_floor": saved_dungeon_floor,
+		"destruction_fire_json": destruction_fire_json,
+		"station_economy_json": station_economy_json,
+		"society_director_json": society_director_json,
 		"player": {
 			"pos": [player_pos.x, player_pos.y, player_pos.z],
 			"yaw_deg": yaw_deg,
@@ -3670,11 +4629,38 @@ func quick_load(custom_path: String = "") -> Dictionary:
 			hud.set_active_race_highlight(_selected_character_id)
 
 	_cmd_seq = int(env.get("cmd_seq", _cmd_seq))
+	_world_day = maxi(1, int(env.get("world_day", _world_day)))
 	_world_minutes = float(env.get("world_minutes", _world_minutes))
 	_weather_index = clampi(int(env.get("weather_index", 0)), 0, WEATHER_MODES.size() - 1)
 	if atmo_ctrl != null:
 		atmo_ctrl.set_time_of_day(_world_minutes / (24.0 * 60.0))
 		atmo_ctrl.set_weather(str(WEATHER_MODES[_weather_index]["id"]))
+
+	var saved_terrain_json: String = str(env.get("terrain_edits_json", ""))
+	if not saved_terrain_json.is_empty() and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("restore_edits_json"):
+		_terrain_streamer.call("restore_edits_json", saved_terrain_json)
+
+	var saved_dungeon_json: String = str(env.get("dungeon_director_json", ""))
+	if not saved_dungeon_json.is_empty() and _dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("restore_director_json"):
+		_dungeon_delve.call("restore_director_json", saved_dungeon_json)
+		var want_in_dung: bool = bool(env.get("in_dungeon", false))
+		var cur_in_dung: bool = bool(_dungeon_delve.call("is_in_dungeon")) if _dungeon_delve.has_method("is_in_dungeon") else false
+		if want_in_dung:
+			enter_deepwell_dungeon(maxi(1, int(env.get("dungeon_floor", 1))))
+		elif cur_in_dung:
+			exit_deepwell_dungeon()
+
+	var saved_dest_json: String = str(env.get("destruction_fire_json", ""))
+	if not saved_dest_json.is_empty() and _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("restore_state_json"):
+		_destruction_fire.call("restore_state_json", saved_dest_json)
+
+	var saved_econ_json: String = str(env.get("station_economy_json", ""))
+	if not saved_econ_json.is_empty() and _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("restore_state_json"):
+		_station_economy.call("restore_state_json", saved_econ_json)
+
+	var saved_soc_json: String = str(env.get("society_director_json", ""))
+	if not saved_soc_json.is_empty() and _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("restore_society_json"):
+		_society_director.call("restore_society_json", saved_soc_json)
 
 	var p_data: Dictionary = env.get("player", {}) as Dictionary
 	if player != null and not p_data.is_empty():
@@ -3841,7 +4827,47 @@ func get_runtime_status() -> Dictionary:
 		"track_a3_world": _using_track_a3_world,
 		"track_a3_ecology": _using_track_a3_ecology,
 		"track_b4_terrain": _using_track_b4_terrain,
+		"track_b6_audio": _using_track_b6_audio,
+		"track_b7_dungeon": _using_track_b7_dungeon,
+		"track_b8_destruction": _using_track_b8_destruction,
+		"track_b8_economy": _using_track_b8_economy,
+		"track_b9_society": _using_track_b9_society,
 		"hydrator_active": _hydrator != null,
+	}
+
+
+func get_convergence_telemetry() -> Dictionary:
+	var terrain_stats: Dictionary = _terrain_streamer.call("get_stats") as Dictionary if (_terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("get_stats")) else {}
+	var audio_stats: Dictionary = _audio_director.call("get_audio_stats") as Dictionary if (_audio_director != null and is_instance_valid(_audio_director) and _audio_director.has_method("get_audio_stats")) else {}
+	var macro_sum: Dictionary = _dungeon_delve.call("get_macro_world_summary") as Dictionary if (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("get_macro_world_summary")) else {}
+	var dest_stats: Dictionary = _destruction_fire.call("get_runtime_stats") as Dictionary if (_destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("get_runtime_stats")) else {}
+	var econ_stats: Dictionary = _station_economy.call("get_economy_stats") as Dictionary if (_station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("get_economy_stats")) else {}
+	return {
+		"b4_terrain_active": _using_track_b4_terrain,
+		"b4_chunk_count": int(terrain_stats.get("chunk_count", _terrain_streamer.call("get_chunk_count") if (_terrain_streamer != null and _terrain_streamer.has_method("get_chunk_count")) else 0)),
+		"b4_edit_count": int(_terrain_streamer.call("get_edit_count")) if (_terrain_streamer != null and _terrain_streamer.has_method("get_edit_count")) else 0,
+		"b4_rust_world_gen": bool(terrain_stats.get("rust_world_gen_active", false)),
+		"b6_audio_active": _using_track_b6_audio,
+		"b6_cue_count": int(audio_stats.get("cue_count", 0)),
+		"b6_ambience_beds": int(audio_stats.get("ambience_bed_count", 0)),
+		"b6_total_sfx_played": int(audio_stats.get("total_sfx_played", 0)),
+		"b7_dungeon_active": _using_track_b7_dungeon,
+		"b7_in_dungeon": bool(_dungeon_delve.call("is_in_dungeon")) if (_dungeon_delve != null and _dungeon_delve.has_method("is_in_dungeon")) else false,
+		"b7_current_floor": int(_dungeon_delve.call("get_current_floor")) if (_dungeon_delve != null and _dungeon_delve.has_method("get_current_floor")) else 0,
+		"b7_backend": str(_dungeon_delve.call("get_backend_name")) if (_dungeon_delve != null and _dungeon_delve.has_method("get_backend_name")) else "",
+		"b7_chapter_title": str(macro_sum.get("chapter_title_zh", "")),
+		"b8_destruction_active": _using_track_b8_destruction,
+		"b8_destructible_count": int(dest_stats.get("prop_total", 0)),
+		"b8_banner_count": int(dest_stats.get("cloth_banner_count", dest_stats.get("banner_count", 0))),
+		"b8_active_fire_cells": int(dest_stats.get("active_fire_cells", 0)),
+		"b8_economy_active": _using_track_b8_economy,
+		"b8_station_count": int(econ_stats.get("station_nodes", 0)),
+		"b8_recipe_count": int(econ_stats.get("recipe_count", 0)),
+		"b8_estate_tier": int(econ_stats.get("estate_tier", 1)),
+		"b9_society_active": _using_track_b9_society,
+		"b9_schedule_npc_count": _npc_schedule_targets.size(),
+		"b9_faction_count": _last_society_factions.size(),
+		"b9_rumor_count": _last_society_rumors.size(),
 	}
 
 
@@ -3942,6 +4968,7 @@ func _complete_quest(quest_id: String) -> void:
 	for i: int in range(_quests.size()):
 		if str(_quests[i]["id"]) == quest_id and not bool(_quests[i]["completed"]):
 			_quests[i]["completed"] = true
+			_play_sfx("quest_chime")
 			if hud != null:
 				hud.show_toast("任务达成: " + str(_quests[i]["title"]), 2.8)
 				hud.push_log("任务达成: " + str(_quests[i]["title"]))
@@ -4022,8 +5049,20 @@ func _on_buffered_interact_executed() -> void:
 
 
 func _on_dodge_cancelled_attack() -> void:
+	_play_sfx("dodge_roll")
 	if hud != null and player != null:
 		hud.spawn_world_popup(player.global_position + Vector3(0.0, 1.8, 0.0), "DODGE CANCEL!", Color(0.72, 0.96, 1.0, 1.0), 1.0, player.camera)
+
+
+func _on_player_locomotion_state_changed(prev_state: int, next_state: int) -> void:
+	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+	if next_state == PlayerController.LocomotionState.ROLLING:
+		_play_sfx("dodge_roll", p_pos)
+	elif next_state == PlayerController.LocomotionState.AIRBORNE and prev_state != PlayerController.LocomotionState.AIRBORNE:
+		if player != null and player.velocity.y > 1.0:
+			_play_sfx("jump", p_pos)
+	elif prev_state == PlayerController.LocomotionState.AIRBORNE and (next_state == PlayerController.LocomotionState.GROUNDED or next_state == PlayerController.LocomotionState.SLOPE):
+		_play_sfx("land", p_pos)
 
 
 func _on_combat_mode_toggled(is_turn_based: bool) -> void:
@@ -4045,6 +5084,7 @@ func _on_player_status_changed(hp: float, max_hp: float, stamina: float, max_sta
 
 
 func _on_hud_modal_changed(is_open: bool, _panel_name: String) -> void:
+	_play_sfx("ui_click")
 	if player != null:
 		player.set_ui_focused(is_open)
 	if is_open and _cursor_locked:
@@ -4062,6 +5102,10 @@ func _on_hud_race_selected(race_id: String) -> void:
 func _on_hud_craft_requested(recipe_id: String) -> void:
 	var cam: Camera3D = player.camera if player != null else null
 	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+	if recipe_id != "hearth_bread" and recipe_id != "quenched_blade" and recipe_id != "ember_lantern":
+		if _station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("execute_recipe"):
+			execute_station_recipe(recipe_id)
+			return
 	match recipe_id:
 		"hearth_bread":
 			if int(_inventory.get("flour_sacks", 0)) >= 1 and int(_inventory.get("water_vials", 0)) >= 1:
@@ -4071,6 +5115,7 @@ func _on_hud_craft_requested(recipe_id: String) -> void:
 				if player != null:
 					player.restore_vitals(35.0, 35.0)
 				apply_player_buff("well_fed", "Well-Fed", 120.0, Color(0.42, 0.86, 0.44, 1.0))
+				_play_sfx("craft_anvil", p_pos)
 				submit_runtime_command("craft_item", {
 					"output_item": "hearth_bread",
 					"output_qty": 1,
@@ -4079,14 +5124,17 @@ func _on_hud_craft_requested(recipe_id: String) -> void:
 				if hud != null:
 					hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+1 Hearth Bread | Well-Fed!", Color(0.56, 0.96, 0.52, 1.0), 1.1, cam)
 					hud.show_toast("烘烤麦饼成功: 生命与精力 +35, 获得 Well-Fed 增益!")
-			elif hud != null:
-				hud.show_toast("材料不足: 需要精磨面粉 x1 + 净水瓶 x1")
+			else:
+				_play_sfx("ui_error", p_pos)
+				if hud != null:
+					hud.show_toast("材料不足: 需要精磨面粉 x1 + 净水瓶 x1")
 		"quenched_blade":
 			if int(_inventory.get("iron_ingots", 0)) >= 1 and int(_inventory.get("water_vials", 0)) >= 1:
 				_inventory["iron_ingots"] = int(_inventory["iron_ingots"]) - 1
 				_inventory["water_vials"] = int(_inventory["water_vials"]) - 1
 				_weapon_bonus_pct += 20
 				apply_player_buff("blade_quenched", "Blade Quenched +%d%%" % _weapon_bonus_pct, -1.0, Color(0.96, 0.78, 0.28, 1.0))
+				_play_sfx("craft_anvil", p_pos)
 				submit_runtime_command("craft_item", {
 					"output_item": "quenched_blade",
 					"output_qty": 1,
@@ -4095,13 +5143,16 @@ func _on_hud_craft_requested(recipe_id: String) -> void:
 				if hud != null:
 					hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "Blade Quenched +%d%%!" % _weapon_bonus_pct, Color(1.0, 0.86, 0.34, 1.0), 1.15, cam)
 					hud.show_toast("淬火锻刃成功: 晨曦长剑威力 +%d%%!" % _weapon_bonus_pct)
-			elif hud != null:
-				hud.show_toast("材料不足: 需要铁锭 x1 + 净水瓶 x1")
+			else:
+				_play_sfx("ui_error", p_pos)
+				if hud != null:
+					hud.show_toast("材料不足: 需要铁锭 x1 + 净水瓶 x1")
 		"ember_lantern":
 			if int(_inventory.get("ember_shards", 0)) >= 1 and int(_inventory.get("iron_ingots", 0)) >= 1:
 				_inventory["ember_shards"] = int(_inventory["ember_shards"]) - 1
 				_inventory["iron_ingots"] = int(_inventory["iron_ingots"]) - 1
 				_inventory["copper"] = int(_inventory.get("copper", 0)) + 30
+				_play_sfx("coin_clink", p_pos)
 				submit_runtime_command("craft_item", {
 					"output_item": "ember_lantern",
 					"output_qty": 1,
@@ -4110,8 +5161,10 @@ func _on_hud_craft_requested(recipe_id: String) -> void:
 				if hud != null:
 					hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+30g", Color(1.0, 0.88, 0.34, 1.0), 1.15, cam)
 					hud.show_toast("制成烬火提灯并售出: 获得 +30 铜币!")
-			elif hud != null:
-				hud.show_toast("材料不足: 需要余烬结晶 x1 + 铁锭 x1")
+			else:
+				_play_sfx("ui_error", p_pos)
+				if hud != null:
+					hud.show_toast("材料不足: 需要余烬结晶 x1 + 铁锭 x1")
 	_refresh_hud_panels()
 
 

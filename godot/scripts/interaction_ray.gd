@@ -27,10 +27,15 @@ const DEFAULT_KIND_PRIORITY: Dictionary = {
 	"bucket_pickup": 92,
 	"pickup": 92,
 	"loot": 90,
-	# Tier 3: Doors / Chests / Workbenches / Shop Counters
+	# Tier 3: Doors / Chests / Workbenches / Craft Stations / Shop Counters
 	"door": 86,
+	"dungeon_portal": 94,
 	"chest": 84,
 	"workbench": 82,
+	"forge_anvil": 82,
+	"alchemy_bench": 82,
+	"cooking_hearth": 82,
+	"market_ledger": 82,
 	"shop_counter": 80,
 	# Tier 4: Sluice Gate / Fluid Trough
 	"sluice_lever": 74,
@@ -210,6 +215,13 @@ func format_contextual_prompt(meta: Dictionary) -> String:
 	if not custom_verb.is_empty():
 		return "[E] %s %s" % [custom_verb, label]
 
+	var portal_action: String = str(meta.get("portal_action", "")).strip_edges()
+	if not portal_action.is_empty():
+		var p_hint: String = str(meta.get("interactable_hint", "")).strip_edges()
+		if not p_hint.is_empty():
+			return p_hint
+		return "[E] 进入%s" % label
+
 	match kind:
 		"blacksmith_npc", "npc", "quest_giver", "npc_miller", "npc_harbor", "npc_blacksmith", "npc_warden":
 			return "[E] 与%s对话" % label
@@ -219,11 +231,17 @@ func format_contextual_prompt(meta: Dictionary) -> String:
 			return "[E] 拾取%s战利品" % label
 		"door":
 			return "[E] %s%s" % ["关闭" if is_open else "推开", label]
+		"dungeon_portal":
+			return "[E] 进入%s" % label
 		"chest":
 			return "[E] %s%s" % ["查看" if is_open else "开启", label]
-		"workbench":
+		"workbench", "forge_anvil":
 			return "[E] 在%s锻造" % label
-		"shop_counter":
+		"alchemy_bench":
+			return "[E] 在%s炼金" % label
+		"cooking_hearth":
+			return "[E] 在%s烹饪" % label
+		"market_ledger", "shop_counter":
 			return "[E] 在%s交易" % label
 		"sluice_lever", "mechanism":
 			return "[E] 开关%s" % label
@@ -495,6 +513,14 @@ func _extract_interactable_meta(collider: Object) -> Dictionary:
 				"node_path": str(cursor.get_path()),
 				"is_open": bool(cursor.get_meta("is_open", false)),
 			}
+			if cursor.has_meta("portal_action"):
+				out["portal_action"] = str(cursor.get_meta("portal_action", ""))
+			if cursor.has_meta("target_floor"):
+				out["target_floor"] = int(cursor.get_meta("target_floor", 1))
+			if cursor.has_meta("chest_id"):
+				out["chest_id"] = str(cursor.get_meta("chest_id", id_val))
+			if cursor.has_meta("station_type"):
+				out["station_type"] = str(cursor.get_meta("station_type", kind_val))
 			if cursor is Node3D:
 				out["world_position"] = (cursor as Node3D).global_position
 				out["node"] = cursor

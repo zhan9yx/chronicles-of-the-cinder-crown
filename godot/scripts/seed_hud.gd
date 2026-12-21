@@ -113,9 +113,13 @@ var _modal_title_label: Label = null
 var _modal_body_stack: VBoxContainer = null
 var _journal_box: VBoxContainer = null
 var _journal_text: Label = null
+var _macro_journal_text: Label = null
+var _society_journal_text: Label = null
 var _explain_text: Label = null
 var _inventory_box: VBoxContainer = null
 var _inventory_text: Label = null
+var _station_info_label: Label = null
+var _station_recipes_box: VBoxContainer = null
 var _map_box: VBoxContainer = null
 var _map_buttons_box: GridContainer = null
 var _race_buttons_box: GridContainer = null
@@ -456,15 +460,30 @@ func open_npc_dialogue(npc_data: Dictionary) -> void:
 	if _dialogue_speaker_label != null:
 		var speaker: String = str(npc_data.get("name_zh", npc_data.get("label", "城镇居民")))
 		var role_str: String = str(npc_data.get("role", "npc"))
-		_dialogue_speaker_label.text = "%s (%s)  [1/2/3/4 快捷回应 | Esc 关闭]" % [speaker, role_str]
+		var fac_zh: String = str(npc_data.get("faction_zh", "")).strip_edges()
+		var fac_tier: String = str(npc_data.get("faction_tier_zh", "")).strip_edges()
+		var shift_zh: String = str(npc_data.get("shift_label_zh", "")).strip_edges()
+		var meta_parts: PackedStringArray = PackedStringArray()
+		if not fac_zh.is_empty():
+			meta_parts.append("%s/%s" % [fac_zh, fac_tier] if not fac_tier.is_empty() else fac_zh)
+		if not shift_zh.is_empty():
+			meta_parts.append(shift_zh)
+		var extra_tag: String = (" | " + " | ".join(meta_parts)) if not meta_parts.is_empty() else ""
+		_dialogue_speaker_label.text = "%s (%s)%s  [1/2/3/4 快捷回应 | Esc 关闭]" % [speaker, role_str, extra_tag]
 	if _dialogue_line_label != null:
-		_dialogue_line_label.text = str(npc_data.get("dialogue_line", "..."))
+		_dialogue_line_label.text = str(npc_data.get("dialogue_line", npc_data.get("greeting_zh", "...")))
 
-	_dialogue_choices.clear()
-	if _dialogue_choices_row != null:
-		for child: Node in _dialogue_choices_row.get_children():
-			_dialogue_choices_row.remove_child(child)
-			child.free()
+	var raw_choices: Variant = npc_data.get("choices", null)
+	if raw_choices is Array and not (raw_choices as Array).is_empty():
+		var norm_choices: Array[Dictionary] = []
+		for ch_raw: Variant in (raw_choices as Array):
+			if ch_raw is Dictionary:
+				var chd: Dictionary = ch_raw as Dictionary
+				var cid: String = str(chd.get("option_id", chd.get("id", "talk")))
+				var lbl: String = str(chd.get("label_zh", chd.get("label", cid)))
+				norm_choices.append({"id": cid, "option_id": cid, "label": lbl})
+		_rebuild_dialogue_choice_buttons(norm_choices)
+		return
 
 	var choices: Array[Dictionary] = [
 		{"id": "talk", "label": "继续交谈"},
@@ -480,9 +499,35 @@ func open_npc_dialogue(npc_data: Dictionary) -> void:
 	var crafts: Array = npc_data.get("craft_recipes", []) as Array
 	if not crafts.is_empty():
 		choices.append({"id": "craft", "label": "铁砧锻造"})
+	_rebuild_dialogue_choice_buttons(choices)
+
+
+func update_npc_dialogue_response(response_text: String, next_choices: Array = []) -> void:
+	if not _dialogue_open:
+		return
+	if _dialogue_line_label != null and not response_text.strip_edges().is_empty():
+		_dialogue_line_label.text = response_text
+	if not next_choices.is_empty():
+		var norm_choices: Array[Dictionary] = []
+		for ch_raw: Variant in next_choices:
+			if ch_raw is Dictionary:
+				var chd: Dictionary = ch_raw as Dictionary
+				var cid: String = str(chd.get("option_id", chd.get("id", "talk")))
+				var lbl: String = str(chd.get("label_zh", chd.get("label", cid)))
+				norm_choices.append({"id": cid, "option_id": cid, "label": lbl})
+		if not norm_choices.is_empty():
+			_rebuild_dialogue_choice_buttons(norm_choices)
+
+
+func _rebuild_dialogue_choice_buttons(choices: Array[Dictionary]) -> void:
+	_dialogue_choices.clear()
+	if _dialogue_choices_row != null:
+		for child: Node in _dialogue_choices_row.get_children():
+			_dialogue_choices_row.remove_child(child)
+			child.free()
 
 	for i: int in range(choices.size()):
-		var ch: Dictionary = choices[i]
+		var ch: Dictionary = choices[i].duplicate(true)
 		ch["hotkey"] = i + 1
 		_dialogue_choices.append(ch)
 		if _dialogue_choices_row != null:
@@ -614,6 +659,139 @@ func update_journal(quests: Array[Dictionary], explain_lines: Array[String]) -> 
 			_explain_text.text = "权威仿真最近轨迹: 等待动作提交..."
 		else:
 			_explain_text.text = "权威仿真最近轨迹:\n" + "\n".join(explain_lines)
+
+
+func update_macro_and_society_journal(
+	macro_summary: Dictionary,
+	factions: Dictionary,
+	rumors: Array
+) -> void:
+	if _macro_journal_text != null:
+		if macro_summary.is_empty():
+			_macro_journal_text.text = "战役与深井: 就绪"
+		else:
+			var lines: PackedStringArray = PackedStringArray()
+			var explain_var: Variant = macro_summary.get("explain_lines", [])
+			if explain_var is Array and not (explain_var as Array).is_empty():
+				for item: Variant in (explain_var as Array):
+					lines.append(str(item))
+			else:
+				var ch_title: String = str(macro_summary.get("chapter_title_zh", "第一章"))
+				var wf: Dictionary = macro_summary.get("warfront_status", {}) as Dictionary
+				var cp: Dictionary = macro_summary.get("companion_party", {}) as Dictionary
+				var dw: Dictionary = macro_summary.get("deepwell_status", {}) as Dictionary
+				lines.append("战役章节: %s (第 %d 日)" % [ch_title, int(macro_summary.get("day", 0))])
+				lines.append("前线态势: %s | 压力 %d | 补给 %d" % [
+					str(wf.get("stance", "hostile")),
+					int(wf.get("frontier_pressure_pm", 0)),
+					int(wf.get("supply_stock", 0)),
+				])
+				lines.append("同伴编队: %d 人 | 阵型 %s | 战术 %s | 深井第 %d 层" % [
+					int(cp.get("party_size", 1)),
+					str(cp.get("formation", "vanguard")),
+					str(cp.get("tactic_order", "follow")),
+					int(dw.get("current_floor", 0)),
+				])
+			_macro_journal_text.text = "战役/战线/深井:\n" + "\n".join(lines)
+
+	if _society_journal_text != null:
+		var f_parts: PackedStringArray = PackedStringArray()
+		var fkeys: Array = factions.keys()
+		fkeys.sort()
+		for fk: Variant in fkeys:
+			var fd_raw: Variant = factions.get(fk, null)
+			if fd_raw is Dictionary:
+				var fd: Dictionary = fd_raw as Dictionary
+				f_parts.append("%s:%d(%s)" % [
+					str(fd.get("name_zh", str(fk))),
+					int(fd.get("standing", 0)),
+					str(fd.get("tier_zh", "中立")),
+				])
+		var f_line: String = "城邦势力声望: " + (" | ".join(f_parts) if not f_parts.is_empty() else "初始化中")
+		var r_lines: PackedStringArray = PackedStringArray()
+		for i: int in range(mini(2, rumors.size())):
+			var r_raw: Variant = rumors[i]
+			if r_raw is Dictionary:
+				var rd: Dictionary = r_raw as Dictionary
+				r_lines.append("  - %s (可信度 %.0f%%)" % [
+					str(rd.get("headline_zh", "")),
+					clampf(float(rd.get("confidence", 1.0)) * 100.0, 0.0, 100.0),
+				])
+		var r_block: String = ("城内传闻:\n" + "\n".join(r_lines)) if not r_lines.is_empty() else "城内传闻: 暂无新动向"
+		_society_journal_text.text = f_line + "\n" + r_block
+
+
+func get_macro_journal_text() -> String:
+	return _macro_journal_text.text if _macro_journal_text != null else ""
+
+
+func get_society_journal_text() -> String:
+	return _society_journal_text.text if _society_journal_text != null else ""
+
+
+func update_station_panel(station_data: Dictionary, estate_status: Dictionary = {}) -> void:
+	if _station_info_label == null:
+		return
+	if station_data.is_empty():
+		var est_name: String = str(estate_status.get("name_zh", "学徒工棚"))
+		var est_tier: int = int(estate_status.get("tier", 1))
+		var tax_pct: float = float(estate_status.get("effective_tax_bps", 500)) / 100.0
+		_station_info_label.text = "工坊产业: T%d %s (有效税率 %.1f%%) | 靠近四类专业工位按 E 切换专属配方与行情" % [est_tier, est_name, tax_pct]
+		return
+
+	var st_name: String = str(station_data.get("name_zh", station_data.get("station_type", "工坊")))
+	var prof_lvl: int = int(station_data.get("profession_level", 1))
+	var tool_st: Dictionary = station_data.get("tool_state", {}) as Dictionary
+	var est: Dictionary = station_data.get("estate", estate_status) as Dictionary
+	var info_lines: PackedStringArray = PackedStringArray([
+		"当前工位: %s | 副职 Lv.%d | 工具耐久 %d/%d | 产业 T%d %s" % [
+			st_name,
+			prof_lvl,
+			int(tool_st.get("durability", 100)),
+			int(tool_st.get("max_durability", 100)),
+			int(est.get("tier", 1)),
+			str(est.get("name_zh", "学徒工棚")),
+		],
+	])
+
+	var m_board: Array = station_data.get("market_board", []) as Array
+	if not m_board.is_empty():
+		var m_parts: PackedStringArray = PackedStringArray()
+		for i: int in range(mini(4, m_board.size())):
+			var entry: Dictionary = m_board[i] as Dictionary
+			m_parts.append("%s 买%d/卖%d" % [
+				str(entry.get("name_zh", entry.get("item_id", ""))),
+				int(entry.get("buy_price", 0)),
+				int(entry.get("sell_price", 0)),
+			])
+		info_lines.append("四区行情: " + " | ".join(m_parts))
+
+	_station_info_label.text = "\n".join(info_lines)
+
+	if _station_recipes_box != null:
+		for child: Node in _station_recipes_box.get_children():
+			_station_recipes_box.remove_child(child)
+			child.free()
+		var recipes: Array = station_data.get("recipes", []) as Array
+		for r_raw: Variant in recipes:
+			if r_raw is Dictionary:
+				var r: Dictionary = r_raw as Dictionary
+				var rbtn := Button.new()
+				var rid: String = str(r.get("recipe_id", ""))
+				var can_c: bool = bool(r.get("can_craft", false))
+				rbtn.text = "[%s] %s -> %s x%d (费 %d铜)" % [
+					"可制" if can_c else "缺料",
+					str(r.get("name_zh", rid)),
+					str(r.get("output_item", "")),
+					int(r.get("output_qty", 1)),
+					int(r.get("coin_fee", 0)),
+				]
+				rbtn.pressed.connect(_on_craft_btn_pressed.bind(rid))
+				_station_recipes_box.add_child(rbtn)
+
+
+func get_station_info_text() -> String:
+	return _station_info_label.text if _station_info_label != null else ""
 
 
 func update_inventory(inv: Dictionary, weapon_bonus_pct: int = 0) -> void:
@@ -1057,31 +1235,43 @@ func _build_modal_panels() -> void:
 
 	# 1. Journal Panel
 	_journal_box = VBoxContainer.new()
-	_journal_box.add_theme_constant_override("separation", 8)
+	_journal_box.add_theme_constant_override("separation", 6)
 	_journal_box.visible = false
 	_modal_body_stack.add_child(_journal_box)
-	_journal_text = _make_label("暂无任务", 13, Color(0.92, 0.90, 0.84, 1.0))
+	_journal_text = _make_label("暂无任务", 12, Color(0.92, 0.90, 0.84, 1.0))
 	_journal_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_journal_box.add_child(_journal_text)
-	_explain_text = _make_label("权威仿真轨迹: 就绪", 12, Color(0.72, 0.86, 0.94, 1.0))
+	_macro_journal_text = _make_label("战役与深井: 就绪", 11, Color(0.96, 0.86, 0.62, 1.0))
+	_macro_journal_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_journal_box.add_child(_macro_journal_text)
+	_society_journal_text = _make_label("城邦势力与传闻: 就绪", 11, Color(0.76, 0.92, 0.78, 1.0))
+	_society_journal_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_journal_box.add_child(_society_journal_text)
+	_explain_text = _make_label("权威仿真轨迹: 就绪", 11, Color(0.72, 0.86, 0.94, 1.0))
 	_explain_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_journal_box.add_child(_explain_text)
 
 	# 2. Inventory / Crafting Panel
 	_inventory_box = VBoxContainer.new()
-	_inventory_box.add_theme_constant_override("separation", 8)
+	_inventory_box.add_theme_constant_override("separation", 6)
 	_inventory_box.visible = false
 	_modal_body_stack.add_child(_inventory_box)
-	_inventory_text = _make_label("铜币: 25", 13, Color(0.94, 0.90, 0.82, 1.0))
+	_inventory_text = _make_label("铜币: 25", 12, Color(0.94, 0.90, 0.82, 1.0))
 	_inventory_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_inventory_box.add_child(_inventory_text)
-	var craft_hdr := _make_label("快速合成与淬火:", 13, Color(0.96, 0.82, 0.48, 1.0))
+	_station_info_label = _make_label("工坊产业: T1 学徒工棚", 11, Color(0.78, 0.92, 0.96, 1.0))
+	_station_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_inventory_box.add_child(_station_info_label)
+	var craft_hdr := _make_label("快速合成与淬火:", 12, Color(0.96, 0.82, 0.48, 1.0))
 	_inventory_box.add_child(craft_hdr)
 	for rec: Dictionary in CRAFT_RECIPES:
 		var cbtn := Button.new()
 		cbtn.text = str(rec["label"])
 		cbtn.pressed.connect(_on_craft_btn_pressed.bind(str(rec["id"])))
 		_inventory_box.add_child(cbtn)
+	_station_recipes_box = VBoxContainer.new()
+	_station_recipes_box.add_theme_constant_override("separation", 4)
+	_inventory_box.add_child(_station_recipes_box)
 
 	# 3. District Fast-Travel Map + 6-Race Character Switcher Panel
 	_map_box = VBoxContainer.new()

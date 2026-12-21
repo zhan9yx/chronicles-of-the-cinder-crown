@@ -34,12 +34,79 @@ var _saved_district: String = ""
 var _saved_pos: Vector3 = Vector3.ZERO
 var _hydration_summary: Dictionary = {}
 var _cmd_stats: Dictionary = {}
+var _convergence_telemetry: Dictionary = {}
+var _lod_multi_vis_count: int = -1
+var _overlap_count: int = -1
+var _dungeon_entered_floor: int = 0
+var _dungeon_exited_ok: bool = false
+var _fire_ignited_ok: bool = false
+var _fire_quenched_ok: bool = false
+var _station_cooked_ok: bool = false
+var _naming_ritual_ok: bool = false
+var _saved_terrain_edits: int = 0
 
 
 func _check(cond: bool, msg: String) -> void:
 	_checks += 1
 	if not cond:
 		_failures.append(msg)
+
+
+func _count_lod_multi_vis(root_node: Node) -> int:
+	var multi_count: int = 0
+	if root_node == null:
+		return 0
+	if root_node is Node3D and root_node.has_meta("lod_nodes"):
+		var lod_map_raw: Variant = root_node.get_meta("lod_nodes")
+		if lod_map_raw is Dictionary:
+			var lod_map: Dictionary = lod_map_raw as Dictionary
+			var vis_tiers: int = 0
+			for tier_key: int in [0, 1, 2]:
+				var group_raw: Variant = lod_map.get(tier_key, [])
+				if group_raw is Array:
+					var tier_vis: bool = false
+					for n_raw: Variant in (group_raw as Array):
+						if n_raw is Node3D and is_instance_valid(n_raw) and (n_raw as Node3D).visible:
+							tier_vis = true
+							break
+					if tier_vis:
+						vis_tiers += 1
+			if vis_tiers > 1:
+				multi_count += 1
+	for child: Node in root_node.get_children():
+		multi_count += _count_lod_multi_vis(child)
+	return multi_count
+
+
+func _check_hydro_vs_l08_overlap(world_node: Node) -> int:
+	var overlaps: int = 0
+	var hydro: Node3D = world_node.get_node_or_null("HydroMillAnchor") as Node3D
+	var layout_var: Variant = world_node.get("_world_layout_cache")
+	if hydro == null or not (layout_var is Dictionary):
+		return 1
+	var layout: Dictionary = layout_var as Dictionary
+	var lms: Dictionary = layout.get("landmarks", {}) as Dictionary
+	if lms.has("L08") and lms["L08"] is Dictionary:
+		var l08: Dictionary = lms["L08"] as Dictionary
+		var l08_pos: Vector3 = l08.get("pos", Vector3(-312.0, 34.0, -520.0)) as Vector3
+		var l08_env: Vector3 = l08.get("envelope_m", Vector3(40.0, 16.0, 48.0)) as Vector3
+		var hp: Vector3 = hydro.global_position
+		if absf(hp.x - l08_pos.x) < (l08_env.x * 0.5 + 4.0) and absf(hp.z - l08_pos.z) < (l08_env.z * 0.5 + 4.0):
+			overlaps += 1
+	var dest_rt: Node = world_node.get_node_or_null("SeedDestructionFireRuntime")
+	if dest_rt != null and dest_rt.has_method("get_destructible_props"):
+		var props: Array = dest_rt.call("get_destructible_props") as Array
+		for p_raw: Variant in props:
+			if not (p_raw is Dictionary):
+				continue
+			var ppos: Vector3 = (p_raw as Dictionary).get("pos", Vector3.ZERO) as Vector3
+			for lid_raw: Variant in lms.keys():
+				var lm: Dictionary = lms[lid_raw] as Dictionary
+				var lp: Vector3 = lm.get("pos", Vector3.ZERO) as Vector3
+				var lenv: Vector3 = lm.get("envelope_m", Vector3(20.0, 12.0, 20.0)) as Vector3
+				if absf(lp.y - ppos.y) <= 8.0 and absf(ppos.x - lp.x) < (lenv.x * 0.5 + 0.5) and absf(ppos.z - lp.z) < (lenv.z * 0.5 + 0.5):
+					overlaps += 1
+	return overlaps
 
 
 func _process(_delta: float) -> bool:
@@ -154,16 +221,31 @@ func _phase_click_new_world_and_verify_mount() -> void:
 	_check(int(rt_status.get("world_seed", 0)) == 20261221, "World seed 20261221 was not forwarded to SeedWorldMain")
 	_check(bool(rt_status.get("track_a3_world", false)), "SeedWorldStream did not converge inside SeedWorldMain")
 	_check(bool(rt_status.get("track_a3_ecology", false)), "SeedNpcEcologyRuntime did not converge inside SeedWorldMain")
+	_check(bool(rt_status.get("track_b4_terrain", false)), "SeedTerrainStreamer (B4) did not converge inside SeedWorldMain")
+	_check(bool(rt_status.get("track_b6_audio", false)), "SeedAudioDirector (B6) did not converge inside SeedWorldMain")
+	_check(bool(rt_status.get("track_b7_dungeon", false)), "SeedDungeonDelveRuntime (B7) did not converge inside SeedWorldMain")
+	_check(bool(rt_status.get("track_b8_destruction", false)), "SeedDestructionFireRuntime (B8) did not converge inside SeedWorldMain")
+	_check(bool(rt_status.get("track_b8_economy", false)), "SeedStationCraftEconomy (B8) did not converge inside SeedWorldMain")
+	_check(bool(rt_status.get("track_b9_society", false)), "SeedSocietyDialogueDirector (B9) did not converge inside SeedWorldMain")
 	_check(bool(rt_status.get("hydrator_active", false)), "SeedAssetHydrator not active inside SeedWorldMain")
 	if ClassDB.class_exists("SeedRuntimeNode"):
 		_check(bool(rt_status.get("runtime_loaded", false)), "SeedRuntimeNode class exists but was not mounted")
 
-	# Track B3: Verify HydroMillAnchor alignment immediately on mount (SluiceGate & BucketController NOT near origin!)
+	# Track B1: Verify 0 LOD multi-vis & 0 HydroMillAnchor/destructible overlaps against L08 & landmarks!
+	_lod_multi_vis_count = _count_lod_multi_vis(_world)
+	_check(_lod_multi_vis_count == 0, "Expected lod_multi_vis == 0 across SeedWorldMain (got %d)" % _lod_multi_vis_count)
+	_overlap_count = _check_hydro_vs_l08_overlap(_world)
+	_check(_overlap_count == 0, "Expected 0 overlaps for HydroMillAnchor/B8 props vs L08/landmarks (got %d)" % _overlap_count)
+
+	# Track B1 + B3: Verify HydroMillAnchor alignment at relocated [-318, 34, -482] & player_spawn [-324, 34, -468]
 	var align_mount: Dictionary = _world.call("get_hydro_alignment_diagnostics")
 	_check(float(align_mount.get("sluice_dist_m", 9999.0)) <= 18.0, "SluiceGate/GateMesh desynced on mount: %s" % str(align_mount))
 	_check(float(align_mount.get("bucket_dist_m", 9999.0)) <= 18.0, "BucketController/ProceduralBucket desynced on mount: %s" % str(align_mount))
 	_check(float(align_mount.get("wheel_dist_m", 9999.0)) <= 18.0, "WaterwheelRig desynced on mount: %s" % str(align_mount))
-	_check((align_mount.get("hydro_anchor_pos", Vector3.ZERO) as Vector3).length() > 50.0, "HydroMillAnchor was not moved to true-scale site plan anchor")
+	var hydro_pos_v: Vector3 = align_mount.get("hydro_anchor_pos", Vector3.ZERO) as Vector3
+	_check(hydro_pos_v.distance_to(Vector3(-318.0, 34.0, -482.0)) <= 1.0, "HydroMillAnchor must match B1 relocated [-318,34,-482] (got %s)" % str(hydro_pos_v))
+	var p_mount: Node3D = _world.get_node_or_null("Player") as Node3D
+	_check(p_mount != null and p_mount.global_position.distance_to(Vector3(-324.0, 34.15, -468.0)) <= 2.5, "Player initial spawn must align with B1 [-324,34,-468] (got %s)" % str(p_mount.global_position if p_mount != null else Vector3.ZERO))
 
 	# Track B3: Verify clothed hero avatar on spawn (wearable_count > 0, zero naked mannequin!)
 	var initial_wearables: int = int(_world.call("get_hero_wearable_count"))
@@ -358,19 +440,91 @@ func _phase_exercise_instant_feel_and_interactions() -> void:
 	var door_prompt: String = ray.format_contextual_prompt(magnet_cands[2])
 	_check(door_prompt == "[E] 推开木门", "Unexpected Door prompt: " + door_prompt)
 
-	# 6. Exercise Interactive Door, Chest, NPC Dialogue Choice Bar, Crafting & Universal Buff Bar
+	# 6. Exercise Interactive Door, Chest, B9 Society NPC Dialogue Choice Bar, Crafting & Universal Buff Bar
 	_world.call("_on_interacted", {"interactable_id": "door_millhouse_main", "interactable_kind": "door", "interactable_label": "水磨坊木门", "world_position": player.global_position})
 	_world.call("_on_interacted", {"interactable_id": "prop_guild_camphor_chest", "interactable_kind": "chest", "interactable_label": "秘银锁扣行会物资箱", "world_position": player.global_position})
 	_world.call("_on_interacted", {"interactable_id": "npc_blacksmith_bren", "interactable_kind": "blacksmith_npc", "interactable_label": "铜砧铁匠布伦", "world_position": player.global_position})
-	_check(hud.is_npc_dialogue_open() and hud.get_dialogue_choice_count() >= 2, "NPC dialogue choice bar failed to open")
-	_check(hud.trigger_dialogue_choice_index(3), "NPC dialogue quick-reply hotkey [3] failed")
+	_check(hud.is_npc_dialogue_open() and hud.get_dialogue_choice_count() >= 3, "B9 NPC dialogue choice bar failed to open")
+	_check(hud.trigger_dialogue_choice_index(3), "B9 NPC dialogue quick-reply hotkey [3] (open_station) failed")
+	_check(hud.is_panel_open() and hud.get_active_panel() == "inventory", "B9 open_station did not open Forge station panel")
+	_check(hud.get_station_info_text().contains("铜砧锻造台"), "Forge station HUD header missing: " + hud.get_station_info_text())
+	hud.close_panels()
 	hud.close_npc_dialogue()
+
+	# 7. Exercise Track B4 (Procedural Terrain Chunks + Crater Edit)
+	var conv0: Dictionary = _world.call("get_convergence_telemetry")
+	_check(int(conv0.get("b4_chunk_count", 0)) >= 16, "B4 SeedTerrainStreamer must have >= 16 streamed chunks (got %d)" % int(conv0.get("b4_chunk_count", 0)))
+	var crater_res: Dictionary = _world.call("apply_terrain_crater_edit", Vector3(-960.0, 20.0, -760.0), 4.0, -1.2)
+	_check(bool(crater_res.get("ok", false)), "B4 apply_terrain_crater_edit failed: %s" % str(crater_res))
+	_saved_terrain_edits = int((_world.call("get_convergence_telemetry") as Dictionary).get("b4_edit_count", 0))
+	_check(_saved_terrain_edits >= 1, "B4 terrain edit count did not increment")
+
+	# 8. Exercise Track B7 (Deepwell Dungeon Portal Enter -> Chest -> Exit + Macro Journal Summary)
+	var enter_res: Dictionary = _world.call("enter_deepwell_dungeon", 1)
+	_check(bool(enter_res.get("ok", false)) and int(enter_res.get("room_count", 0)) >= 3, "B7 enter_deepwell_dungeon(1) failed: %s" % str(enter_res))
+	_dungeon_entered_floor = int(enter_res.get("floor_index", 0))
+	_check(player.global_position.y < -100.0, "B7 enter_deepwell_dungeon did not teleport player underground")
+	var exit_res: Dictionary = _world.call("exit_deepwell_dungeon")
+	_check(bool(exit_res.get("ok", false)), "B7 exit_deepwell_dungeon failed: %s" % str(exit_res))
+	_dungeon_exited_ok = bool(exit_res.get("ok", false))
+	_check(player.global_position.y > -10.0, "B7 exit_deepwell_dungeon did not return player to surface")
+	_check(hud.get_macro_journal_text().contains("战役章节") and hud.get_macro_journal_text().contains("前线态势"), "B7 Macro summary missing from SeedHud Journal (J) tab: " + hud.get_macro_journal_text())
+
+	# 9. Exercise Track B8 (Destruction/FireFront/Quench/ClothRig Banners + 4 Stations & Cooking Food Buff)
+	var dest_node: Node = _world.get_node_or_null("SeedDestructionFireRuntime")
+	_check(dest_node != null, "SeedDestructionFireRuntime missing from SeedWorldMain")
+	if dest_node != null:
+		var ig_b8: Dictionary = dest_node.call("ignite_at", Vector3(-258.0, 34.0, -498.0), 1.4)
+		_fire_ignited_ok = bool(ig_b8.get("ok", false))
+		_check(_fire_ignited_ok, "B8 ignite_at failed")
+		var q_b8: Dictionary = dest_node.call("quench_at", Vector3(-258.0, 34.0, -498.0), 4.0, 10.0, "water_spell")
+		_fire_quenched_ok = int(q_b8.get("quenched_count", 0)) >= 1 and int(q_b8.get("steam_puffs_spawned", 0)) >= 1
+		_check(_fire_quenched_ok, "B8 quench_at failed to extinguish fire and emit steam: %s" % str(q_b8))
+		var dstats: Dictionary = dest_node.call("get_runtime_stats")
+		_check(int(dstats.get("prop_total", 0)) >= 18 and int(dstats.get("cloth_banner_count", 0)) >= 6, "B8 expected >=18 destructibles and >=6 ClothRig banners: %s" % str(dstats))
+
+	var open_cook: Dictionary = _world.call("open_world_station", "cooking_hearth")
+	_check(bool(open_cook.get("ok", false)), "B8 open_world_station(cooking_hearth) failed")
+	hud.close_panels()
+	var cook_res: Dictionary = _world.call("execute_station_recipe", "venison_stew")
+	_station_cooked_ok = bool(cook_res.get("ok", false)) and not (cook_res.get("applied_buff", {}) as Dictionary).is_empty()
+	_check(_station_cooked_ok, "B8 Cooking Hearth recipe venison_stew failed: %s" % str(cook_res))
+	var open_mkt: Dictionary = _world.call("open_world_station", "market_ledger")
+	_check(bool(open_mkt.get("ok", false)) and (open_mkt.get("market_board", []) as Array).size() >= 6, "B8 Market Ledger board missing commodities")
+	hud.close_panels()
+
+	# 10. Exercise Track B9 (Society Schedules, Rumors/Factions in HUD, & 6-Gate Naming Ritual)
+	var soc_node: Node = _world.get_node_or_null("SeedSocietyDialogueDirector")
+	_check(soc_node != null, "SeedSocietyDialogueDirector missing from SeedWorldMain")
+	if soc_node != null:
+		soc_node.call("record_player_deed", "defeated_frontier_apex", {"evidence_ids": ["ev_apex_scale_01"]})
+		var name_res: Dictionary = _world.call("choose_society_dialogue_option", "npc_guild_master_aldric", "naming_ritual", {
+			"naming_request": {
+				"entity_id": "comp_cinder_e2e_01",
+				"from_species": "c7_apex_redsand_frilldrake",
+				"to_species": "c7_t4_sovereign_cinder_drake",
+				"assigned_name": "炽冠赤麟",
+				"available_qty": 1,
+				"required_evidence_ids": ["ev_apex_scale_01"],
+				"presented_evidence_ids": ["ev_apex_scale_01"],
+				"seat_key": "t4_cinder_drake_e2e",
+			}
+		})
+		_naming_ritual_ok = bool(name_res.get("ok", false)) and str(name_res.get("trigger", "")) == "grant_evolution_name"
+		_check(_naming_ritual_ok, "B9 6-gate naming ritual failed via SeedWorldMain: %s" % str(name_res))
+		_check(hud.get_society_journal_text().contains("城邦势力声望") and hud.get_society_journal_text().contains("城内传闻"), "B9 Factions & Rumors missing from SeedHud Journal (J) tab: " + hud.get_society_journal_text())
+
+	# 11. Exercise Track B6 (Audio Director SFX + Ambience Telemetry)
+	_convergence_telemetry = _world.call("get_convergence_telemetry")
+	_check(int(_convergence_telemetry.get("b6_cue_count", 0)) >= 26, "B6 AudioDirector must have 26 SFX cues (got %d)" % int(_convergence_telemetry.get("b6_cue_count", 0)))
+	_check(int(_convergence_telemetry.get("b6_ambience_beds", 0)) >= 6, "B6 AudioDirector must have 6 ambience beds (got %d)" % int(_convergence_telemetry.get("b6_ambience_beds", 0)))
+	_check(int(_convergence_telemetry.get("b6_total_sfx_played", 0)) >= 8, "B6 AudioDirector SFX cues did not fire during gameplay (got %d)" % int(_convergence_telemetry.get("b6_total_sfx_played", 0)))
 
 	_world.call("_on_hud_craft_requested", "hearth_bread")
 	_world.call("_on_hud_craft_requested", "quenched_blade")
 	_world.call("_update_environment_and_buffs", 0.0)
 	var buff_ids: Array[String] = hud.get_active_buff_ids()
-	_check(buff_ids.has("well_fed") and buff_ids.has("blade_quenched"), "Universal Buff bar missing Well-Fed / Blade Quenched: %s" % str(buff_ids))
+	_check(buff_ids.has("well_fed") and buff_ids.has("blade_quenched") and buff_ids.has("hearty_stew"), "Universal Buff bar missing Well-Fed / Blade Quenched / Hearty Stew: %s" % str(buff_ids))
 	_check(hud.get_env_status_text().contains("C"), "Environment status bar missing live temperature")
 
 	# Return to guild_terrace for F5/F9 Save/Load verification
@@ -445,6 +599,11 @@ func _phase_exercise_quick_load_and_teardown() -> void:
 	_cmd_stats = _world.call("get_runtime_command_stats")
 	_check(int(_cmd_stats.get("rejected_cmd_count", -1)) == 0, "Rust rejected commands after F9 load: %s" % str(_cmd_stats))
 
+	# Verify F5/F9 restored B4 terrain edits & B8/B9 persisted state cleanly
+	_convergence_telemetry = _world.call("get_convergence_telemetry")
+	_check(int(_convergence_telemetry.get("b4_edit_count", 0)) >= _saved_terrain_edits, "F9 load lost B4 terrain crater edits")
+	_check(_count_lod_multi_vis(_world) == 0, "lod_multi_vis became non-zero after full E2E tour")
+
 	# Verify zero fallback meshes after switching across all 6 races!
 	_hydration_summary = _world.call("get_hydration_summary")
 	if FileAccess.file_exists("res://assets/catalog/catalog_manifest.json"):
@@ -480,16 +639,24 @@ func _phase_verify_zero_leaks_and_finish() -> void:
 	_check(orphan_delta <= 0, "Orphan node leak detected: delta=%d (before=%d after=%d)" % [orphan_delta, _orphans_baseline, orphans_after])
 
 	if _failures.is_empty():
-		print("PASS live_desktop_playable_e2e checks=%d orphan_delta=%d catalog=%d fallback=%d landmarks=%d npcs=%d creatures=%d cmd_accepted=%d cmd_rejected=%d" % [
+		print("PASS live_desktop_playable_e2e checks=%d orphan_delta=%d catalog=%d fallback=%d lod_multi_vis=%d overlaps=%d landmarks=%d npcs=%d creatures=%d cmd_accepted=%d cmd_rejected=%d terrain_chunks=%d audio_sfx=%d dungeon_f=%d fire_ok=%s station_ok=%s naming_ok=%s" % [
 			_checks,
 			orphan_delta,
 			int(_hydration_summary.get("catalog", 0)),
 			int(_hydration_summary.get("fallback", 0)),
+			_lod_multi_vis_count,
+			_overlap_count,
 			int(_hydration_summary.get("landmark_count", 0)),
 			int(_hydration_summary.get("npc_count", 0)),
 			int(_hydration_summary.get("creature_count", 0)),
 			int(_cmd_stats.get("accepted", 0)),
 			int(_cmd_stats.get("rejected_cmd_count", 0)),
+			int(_convergence_telemetry.get("b4_chunk_count", 0)),
+			int(_convergence_telemetry.get("b6_total_sfx_played", 0)),
+			_dungeon_entered_floor,
+			str(_fire_ignited_ok and _fire_quenched_ok),
+			str(_station_cooked_ok),
+			str(_naming_ritual_ok),
 		])
 		quit(0)
 	else:
