@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
-[ext_resource type="Script" path="res://scripts/session_frame.gd" id="1_session_frame"]
-[ext_resource type="Script" path="res://scripts/play_controls.gd" id="2_play_controls"]
+[ext_resource type="Script" path="res://scripts/launch_menu.gd" id="1_launch_menu"]
+[ext_resource type="Script" path="res://scripts/session_frame.gd" id="2_session_frame"]
+[ext_resource type="Script" path="res://scripts/play_controls.gd" id="3_play_controls"]
 
 [node name="LaunchMenu" type="Control"]
 layout_mode = 3
@@ -10,12 +11,22 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+script = ExtResource("1_launch_menu")
 
 [node name="SessionFrame" type="Node" parent="."]
-script = ExtResource("1_session_frame")
+script = ExtResource("2_session_frame")
 
 [node name="PlayControls" type="Node" parent="."]
-script = ExtResource("2_play_controls")
+script = ExtResource("3_play_controls")
+
+[node name="BackgroundRect" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.06, 0.09, 0.96)
 
 [node name="CenterContainer" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -26,41 +37,64 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="MenuPanel" type="PanelContainer" parent="CenterContainer"]
-custom_minimum_size = Vector2(460, 520)
+custom_minimum_size = Vector2(560, 560)
 layout_mode = 2
 
 [node name="RootLayout" type="VBoxContainer" parent="CenterContainer/MenuPanel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="TitleLabel" type="Label" parent="CenterContainer/MenuPanel/RootLayout"]
 layout_mode = 2
-text = "Chronicles of the Cinder Crown"
+text = "烬冠编年史 | Chronicles of the Cinder Crown"
 horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="CenterContainer/MenuPanel/RootLayout"]
+layout_mode = 2
+text = "The Seed 桌面统一实玩入口 (Forward+ 真物理水体 / 实尺度王城 / Rust 仿真内核)"
+horizontal_alignment = 1
+
+[node name="DiagnosticsPanel" type="PanelContainer" parent="CenterContainer/MenuPanel/RootLayout"]
+layout_mode = 2
+
+[node name="DiagnosticsLabel" type="Label" parent="CenterContainer/MenuPanel/RootLayout/DiagnosticsPanel"]
+layout_mode = 2
+text = "引擎: Godot 4.7 Forward+ | 正在检测硬件与核心扩展..."
+autowrap_mode = 3
 
 [node name="MainActions" type="VBoxContainer" parent="CenterContainer/MenuPanel/RootLayout"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="NewGameButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
-text = "New Game"
+text = "开始新世界 (New World)"
 
 [node name="LoadGameButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
-text = "Load Game"
+text = "继续存档 (Continue Save)"
+
+[node name="QualityCycleButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+text = "画质档位循环: High (RTX 30)"
 
 [node name="CharacterSelectButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
-text = "Character Select"
+text = "角色预设: 烬冠旅人 (Cinder Wanderer)"
 
 [node name="SettingsButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
-text = "Settings"
+text = "高级设置 (Settings)"
 
 [node name="ExitButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-text = "Exit"
+text = "退出桌面 (Quit)"
 
 [node name="SettingsPanel" type="VBoxContainer" parent="CenterContainer/MenuPanel/RootLayout"]
 layout_mode = 2
@@ -108,5 +142,6 @@ text = "Experimental Features (Default Off)"
 
 [node name="StatusLabel" type="Label" parent="CenterContainer/MenuPanel/RootLayout"]
 layout_mode = 2
-text = "Ready"
+text = "就绪: 点击开始新世界即可进入水磨坊与烬冠王城实景"
 horizontal_alignment = 1
+autowrap_mode = 3

@@ -33,6 +33,11 @@ script = ExtResource("7_cloud_sync")
 
 [node name="CityMount" type="Node3D" parent="."]
 
+[node name="WorldMount" type="Node3D" parent="."]
+
+[node name="MenuLayer" type="CanvasLayer" parent="."]
+layer = 10
+
 [node name="DiagnosticLayer" type="CanvasLayer" parent="."]
 
 [node name="DiagnosticBanner" type="Label" parent="DiagnosticLayer"]
