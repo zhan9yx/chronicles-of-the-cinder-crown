@@ -1,0 +1,1841 @@
+class_name SeedCityDresser
+extends Node3D
+
+## Deterministic Capital street-dressing orchestrator (`WP-V02-C`).
+## Populates all 6 Capital districts (Zone A..F) plus Outer Wilds trailheads
+## with 900+ real baked catalog street props using:
+##   1. Batched MultiMeshInstance3D extracted from real baked .glb LOD0 meshes
+##      for high-density static clutter (lanterns, crates, barrels, benches,
+##      planters, bollards, moorings, storm drains, banners, barricades).
+##   2. Interactive Node3D instances hydrated via SeedAssetHydrator for stalls,
+##      merchant carts/wagons, dry plaza wells/fountains, shop signposts,
+##      bounty boards, outdoor tavern/cafe tables, jib hoists & forge stations.
+##
+## Strictly enforces:
+##   - Zero building-footprint overlaps (L01..L20, MC-01..MC-20, V1 buildings).
+##   - Zero NPC station, district spawn, hydro focal, canal, or ramp-corridor blocks.
+##   - Zero prop-to-prop overlaps via 2D spatial hash grid.
+##   - Zero orphan node leaks on clear_dressing() / _exit_tree().
+
+const SPATIAL_CELL_SIZE_M: float = 4.5
+const HEIGHT_OVERLAP_TOLERANCE_M: float = 18.0
+const PROP_SURFACE_LIFT_M: float = 0.010
+
+# Interactive catalog IDs hydrated as live Node3D props with Jolt colliders & InteractionRay tags.
+const INTERACTIVE_PROP_SPECS: Dictionary = {
+	# Market stalls & awnings
+	"c10_urb_striped_market_awning": {"kind": "market_stall", "label": "红白遮阳商棚", "hint": "按 E 浏览商摊"},
+	"c10_urb_bamboo_shade_canopy": {"kind": "market_stall", "label": "竹篾凉棚商摊", "hint": "按 E 浏览商摊"},
+	"c10_urb_slanted_veggie_stall": {"kind": "market_stall", "label": "鲜蔬木摊架", "hint": "按 E 选购鲜蔬"},
+	"c10_urb_bamboo_redfruit_stand": {"kind": "market_stall", "label": "竹筐红果摊", "hint": "按 E 选购鲜果"},
+	"c10_urb_clayjar_pickle_counter": {"kind": "market_stall", "label": "酱菜售卖台", "hint": "按 E 选购酱菜"},
+	"c10_urb_cloth_bolt_upright_rack": {"kind": "market_stall", "label": "布匹立式架", "hint": "按 E 挑选布料"},
+	"c10_urb_salted_fish_drying_rack": {"kind": "market_stall", "label": "咸鱼晾晒架", "hint": "按 E 查看海产"},
+	"c8_str_dawn_veggie_stalls": {"kind": "market_stall", "label": "早市菜摊列", "hint": "按 E 逛早市"},
+	"c8_str_used_book_curio_stall": {"kind": "market_stall", "label": "旧书杂货摊", "hint": "按 E 翻看旧书杂货"},
+	"c8_str_pottery_wicker_stall": {"kind": "market_stall", "label": "陶器草编摊", "hint": "按 E 浏览陶器"},
+	"c8_str_flatbread_soup_stall": {"kind": "market_stall", "label": "烤饼热汤摊", "hint": "按 E 购买热食"},
+	"c8_str_cobbler_tinker_rig": {"kind": "workbench", "label": "修鞋补锅担", "hint": "按 E 修补装备"},
+	"c10_rdw_peddler_awning_pack_stall": {"kind": "market_stall", "label": "行商货担摊", "hint": "按 E 与行商交易"},
+	"c8_fest_spring_tea_tasting_stall": {"kind": "market_stall", "label": "新茶品茗摊", "hint": "按 E 品茗歇脚"},
+	"c8_fest_spring_flower_basket_stall": {"kind": "market_stall", "label": "彩绘花篮摊", "hint": "按 E 挑选花篮"},
+	# Merchant carts & wagons
+	"c10_urb_twowheel_plank_handcart": {"kind": "cart", "label": "双轮手推货车", "hint": "按 E 检视货车"},
+	"c9_exh_caravan_sample_wagon": {"kind": "cart", "label": "货样陈列商车", "hint": "按 E 查看商队货样"},
+	"c9_exh_charcoal_chestnut_cart": {"kind": "market_stall", "label": "炭火烤栗车", "hint": "按 E 买一份热栗子"},
+	"c11_veh_dwarven_armored_orecart": {"kind": "cart", "label": "铁甲运矿车", "hint": "按 E 检视矿石"},
+	"c11_veh_birch_carved_outing_cart": {"kind": "cart", "label": "白桦游春马车", "hint": "按 E 检视马车"},
+	"c11_veh_single_axle_mail_gig": {"kind": "cart", "label": "轻便邮递车", "hint": "按 E 查收驿信"},
+	"c10_cst_burlap_salt_barrow": {"kind": "cart", "label": "运盐独轮车", "hint": "按 E 检视盐袋"},
+	"c11_trp_expedition_two_wheel_cart": {"kind": "cart", "label": "远征双轮补给车", "hint": "按 E 整备行囊"},
+	# Dry plaza fountains, wells & basins
+	"c10_urb_windlass_street_well": {"kind": "fluid_container", "label": "辘轳街石井", "hint": "按 E 提水打井"},
+	"c10_urb_octagonal_water_basin": {"kind": "fluid_container", "label": "八角石水池", "hint": "按 E 检视水池"},
+	"c9_exh_stone_dove_water_basin": {"kind": "fluid_container", "label": "石砌喂鸽盆", "hint": "按 E 投喂广场鸽"},
+	"c10_rdw_roadside_horse_trough": {"kind": "fluid_container", "label": "拴马饮水槽", "hint": "按 E 检视水槽"},
+	"c10_frm_castiron_lever_pump_well": {"kind": "fluid_container", "label": "杠杆压水井", "hint": "按 E 压杆汲水"},
+	"c8_str_stepped_stone_well": {"kind": "fluid_container", "label": "石阶汲水井", "hint": "按 E 汲取井水"},
+	"c9_exh_carved_compass_fountain": {"kind": "fluid_container", "label": "罗盘石喷泉", "hint": "按 E 检视喷泉"},
+	# Shop signposts, bounty boards & civic steles
+	"c10_urb_stepped_cap_notice_pillar": {"kind": "notice_board", "label": "街角告示柱", "hint": "按 E 阅读市政告示"},
+	"c9_exh_wrought_shop_signpost": {"kind": "signpost", "label": "铁艺商铺路牌", "hint": "按 E 查看街区指引"},
+	"c9_exh_tavern_tankard_signrack": {"kind": "signpost", "label": "酒馆木幌招牌", "hint": "按 E 查看酒馆招牌"},
+	"c9_exh_grand_guild_bounty_board": {"kind": "notice_board", "label": "公会大悬赏榜", "hint": "按 E 查看悬赏委托"},
+	"c9_exh_party_recruit_board": {"kind": "notice_board", "label": "冒险小队招募板", "hint": "按 E 浏览小队招募"},
+	"c9_exh_four_realms_rate_board": {"kind": "notice_board", "label": "四国汇率翻牌架", "hint": "按 E 查询当日行情"},
+	"c9_exh_carrier_dove_post_pillar": {"kind": "notice_board", "label": "信鸽投递柱", "hint": "按 E 寄送信鸽"},
+	"c8_str_guild_crest_pillar": {"kind": "signpost", "label": "行会徽章石柱", "hint": "按 E 铭览行会徽记"},
+	"c8_str_sundial_shadow_altar": {"kind": "signpost", "label": "石晷日影坛", "hint": "按 E 校准日晷时刻"},
+	"c10_rdw_fourway_wood_signpost": {"kind": "signpost", "label": "四向指路木牌", "hint": "按 E 辨明城道方向"},
+	"c10_urb_nightwatch_brass_gong": {"kind": "mechanism", "label": "守夜铜锣架", "hint": "按 E 敲响更锣"},
+	# Outdoor tables, seating, harbor hoists & forge stations
+	"c9_exh_parasol_cafe_table_set": {"kind": "seating", "label": "遮阳露天茶座", "hint": "按 E 落座小憩"},
+	"c6_home_patio_tea_table": {"kind": "seating", "label": "露台圆茶桌", "hint": "按 E 落座品茶"},
+	"c6_home_rattan_rocking_chair": {"kind": "seating", "label": "藤编摇椅", "hint": "按 E 休憩"},
+	"c3_it_furn_ironbound_pine_feast_bench_table": {"kind": "seating", "label": "铁箍松木宴桌", "hint": "按 E 围桌小酌"},
+	"c8_fest_autumn_tasting_banquet_table": {"kind": "seating", "label": "百味试吃长桌", "hint": "按 E 试吃特色菜"},
+	"c9_exh_dockside_jib_hoist": {"kind": "mechanism", "label": "船坞起货吊机", "hint": "按 E 检视起货绞盘"},
+	"c9_exh_brass_harbor_spyglass": {"kind": "signpost", "label": "黄铜港湾观景镜", "hint": "按 E 眺望海港远景"},
+	"c11_mch_twin_gear_bellows_forge": {"kind": "workbench", "label": "双齿风箱熔炉", "hint": "按 E 使用锻炉"},
+	"c9_exh_twin_pillar_lantern_arch": {"kind": "arch", "label": "彩绘灯笼牌坊", "hint": "按 E 赏灯"},
+	"c9_exh_vine_trellis_photo_arch": {"kind": "arch", "label": "藤蔓花廊拱架", "hint": "按 E 穿行花廊"},
+}
+
+# District theme palettes (every entry is a verified non-Delay-5 catalog asset in SEED_WORLD_GROUPS)
+const DISTRICT_THEMES: Dictionary = {
+	"Zone A": {
+		"lamps": [
+			"c10_urb_brass_windproof_lamp",
+			"c10_urb_bluestone_low_bollard",
+			"c10_urb_twinarm_iron_lamppost",
+		],
+		"edge_props": [
+			"c9_exh_quay_bronze_bollard",
+			"c6_home_mooring_wood_post",
+			"pi_item_rope_coil",
+			"c10_cst_bamboo_crabpot_stack",
+			"c6_home_net_drying_rack",
+			"c6_homeland_harbor_bronze_anchor_stele",
+		],
+		"clutter": [
+			"c10_urb_roped_cargo_crate_pile",
+			"c10_urb_oak_ale_cask_stack",
+			"c10_urb_burlap_grain_pallet",
+			"c8_str_backalley_crate_pile",
+			"pi_item_cargo_crate",
+			"pi_item_wine_barrel",
+			"pi_item_ale_cask",
+			"c10_urb_ironband_street_bin",
+			"c10_urb_alley_hitching_bollard",
+		],
+		"benches": [
+			"c9_exh_wrought_seaview_bench",
+			"c10_urb_stoneslab_alley_bench",
+		],
+		"planters": [
+			"c10_urb_claypot_geranium_box",
+			"c10_urb_stone_step_planter_pair",
+		],
+		"interactive_stalls": [
+			"c10_urb_salted_fish_drying_rack",
+			"c10_urb_striped_market_awning",
+			"c10_rdw_peddler_awning_pack_stall",
+			"c8_str_flatbread_soup_stall",
+		],
+		"interactive_carts": [
+			"c10_urb_twowheel_plank_handcart",
+			"c10_cst_burlap_salt_barrow",
+			"c9_exh_dockside_jib_hoist",
+		],
+		"interactive_civic": [
+			"c9_exh_brass_harbor_spyglass",
+			"c9_exh_four_realms_rate_board",
+			"c10_urb_stepped_cap_notice_pillar",
+			"c9_exh_tavern_tankard_signrack",
+			"c10_urb_windlass_street_well",
+			"c3_it_furn_ironbound_pine_feast_bench_table",
+		],
+		"portal_props": [
+			"c9_exh_wrought_shop_signpost",
+			"c10_rdw_fourway_wood_signpost",
+			"c10_urb_twinarm_iron_lamppost",
+		],
+	},
+	"Zone B": {
+		"lamps": [
+			"c10_urb_twinarm_iron_lamppost",
+			"c10_urb_beam_paper_lantern_row",
+			"c9_exh_castiron_promenade_lamp",
+			"c8_str_nightlamp_hitching_post",
+		],
+		"edge_props": [
+			"c10_urb_bluestone_low_bollard",
+			"c10_urb_claypot_geranium_box",
+			"c10_urb_wicker_flower_basket",
+			"c10_urb_archway_bunting_banner",
+			"c10_urb_stoneslab_alley_bench",
+		],
+		"clutter": [
+			"c10_urb_roped_cargo_crate_pile",
+			"c10_urb_oak_ale_cask_stack",
+			"c10_urb_burlap_grain_pallet",
+			"c10_urb_vented_bread_hamper",
+			"c10_urb_ironband_street_bin",
+			"c10_urb_bootblack_footrest",
+			"c10_urb_alley_hitching_bollard",
+			"c10_urb_tinbucket_yoke_set",
+			"c8_str_wallbase_planter_steps",
+			"c8_str_backalley_crate_pile",
+		],
+		"benches": [
+			"c10_urb_stoneslab_alley_bench",
+			"c9_exh_wrought_seaview_bench",
+			"c10_rdw_shaded_traveler_bench",
+		],
+		"planters": [
+			"c10_urb_claypot_geranium_box",
+			"c10_urb_wicker_flower_basket",
+			"c9_exh_stepped_bloom_planter",
+			"c8_str_wallbase_planter_steps",
+		],
+		"interactive_stalls": [
+			"c10_urb_striped_market_awning",
+			"c10_urb_bamboo_shade_canopy",
+			"c10_urb_slanted_veggie_stall",
+			"c10_urb_bamboo_redfruit_stand",
+			"c10_urb_clayjar_pickle_counter",
+			"c10_urb_cloth_bolt_upright_rack",
+			"c8_str_dawn_veggie_stalls",
+			"c8_str_used_book_curio_stall",
+			"c8_str_pottery_wicker_stall",
+			"c8_str_flatbread_soup_stall",
+			"c8_fest_spring_tea_tasting_stall",
+			"c8_fest_spring_flower_basket_stall",
+			"c10_rdw_peddler_awning_pack_stall",
+		],
+		"interactive_carts": [
+			"c9_exh_charcoal_chestnut_cart",
+			"c9_exh_caravan_sample_wagon",
+			"c10_urb_twowheel_plank_handcart",
+			"c11_veh_single_axle_mail_gig",
+		],
+		"interactive_civic": [
+			"c9_exh_parasol_cafe_table_set",
+			"c8_fest_autumn_tasting_banquet_table",
+			"c10_urb_windlass_street_well",
+			"c10_urb_octagonal_water_basin",
+			"c9_exh_twin_pillar_lantern_arch",
+			"c9_exh_wrought_shop_signpost",
+			"c9_exh_tavern_tankard_signrack",
+			"c10_urb_stepped_cap_notice_pillar",
+		],
+		"portal_props": [
+			"c9_exh_twin_pillar_lantern_arch",
+			"c10_rdw_fourway_wood_signpost",
+			"c9_exh_wrought_shop_signpost",
+		],
+	},
+	"Zone C": {
+		"lamps": [
+			"c10_urb_brass_windproof_lamp",
+			"c10_rdw_night_guide_stone_lantern",
+			"c3_ca_furn_geothermal_slag_brazier_lamp",
+			"c10_urb_bluestone_low_bollard",
+		],
+		"edge_props": [
+			"c10_urb_rainwater_copper_vat",
+			"c8_str_barrel_rain_gutter",
+			"c10_urb_bluestone_low_bollard",
+			"c10_rdw_shaded_traveler_bench",
+			"c6_home_herb_wood_planter",
+		],
+		"clutter": [
+			"c10_urb_burlap_grain_pallet",
+			"c8_str_firewood_stack_corner",
+			"c10_urb_tinbucket_yoke_set",
+			"c10_urb_leaning_wall_ladder",
+			"c10_urb_roped_cargo_crate_pile",
+			"c10_urb_oak_ale_cask_stack",
+			"pi_item_grain_sack",
+			"pi_item_wine_barrel",
+			"c10_urb_alley_hitching_bollard",
+		],
+		"benches": [
+			"c10_rdw_shaded_traveler_bench",
+			"c10_urb_stoneslab_alley_bench",
+		],
+		"planters": [
+			"c6_home_herb_wood_planter",
+			"c10_urb_stone_step_planter_pair",
+			"c10_urb_claypot_geranium_box",
+		],
+		"interactive_stalls": [
+			"c8_str_cobbler_tinker_rig",
+			"c11_mch_twin_gear_bellows_forge",
+			"c10_urb_bamboo_shade_canopy",
+		],
+		"interactive_carts": [
+			"c11_veh_dwarven_armored_orecart",
+			"c10_urb_twowheel_plank_handcart",
+			"c11_trp_expedition_two_wheel_cart",
+		],
+		"interactive_civic": [
+			"c10_rdw_roadside_horse_trough",
+			"c10_frm_castiron_lever_pump_well",
+			"c10_urb_windlass_street_well",
+			"c10_rdw_fourway_wood_signpost",
+			"c10_urb_stepped_cap_notice_pillar",
+			"c6_home_patio_tea_table",
+			"c6_home_rattan_rocking_chair",
+		],
+		"portal_props": [
+			"c10_rdw_night_guide_stone_lantern",
+			"c10_rdw_fourway_wood_signpost",
+			"c3_ca_furn_geothermal_slag_brazier_lamp",
+		],
+	},
+	"Zone D": {
+		"lamps": [
+			"c10_urb_twinarm_iron_lamppost",
+			"c9_exh_castiron_promenade_lamp",
+			"c8_str_nightlamp_hitching_post",
+			"c10_urb_beam_paper_lantern_row",
+		],
+		"edge_props": [
+			"c10_urb_stone_step_planter_pair",
+			"c8_str_wallbase_planter_steps",
+			"c10_urb_stoneslab_alley_bench",
+			"c10_urb_bluestone_low_bollard",
+			"c10_urb_archway_bunting_banner",
+		],
+		"clutter": [
+			"c10_urb_oak_ale_cask_stack",
+			"c10_urb_roped_cargo_crate_pile",
+			"c10_urb_cobbler_repair_kitbox",
+			"c10_urb_leaning_wall_ladder",
+			"c10_urb_ironband_street_bin",
+			"c8_str_barrel_rain_gutter",
+			"c10_urb_alley_hitching_bollard",
+			"c5_furn_heraldic_tapestry_polearm_rack",
+			"c8_str_firewood_stack_corner",
+			"c10_urb_vented_bread_hamper",
+		],
+		"benches": [
+			"c10_urb_stoneslab_alley_bench",
+			"c9_exh_wrought_seaview_bench",
+			"c10_rdw_shaded_traveler_bench",
+		],
+		"planters": [
+			"c10_urb_stone_step_planter_pair",
+			"c10_urb_claypot_geranium_box",
+			"c8_str_wallbase_planter_steps",
+			"c9_exh_stepped_bloom_planter",
+		],
+		"interactive_stalls": [
+			"c8_str_cobbler_tinker_rig",
+			"c8_str_used_book_curio_stall",
+			"c8_str_pottery_wicker_stall",
+			"c10_urb_cloth_bolt_upright_rack",
+			"c8_fest_spring_tea_tasting_stall",
+			"c11_mch_twin_gear_bellows_forge",
+		],
+		"interactive_carts": [
+			"c11_veh_single_axle_mail_gig",
+			"c10_urb_twowheel_plank_handcart",
+			"c9_exh_charcoal_chestnut_cart",
+		],
+		"interactive_civic": [
+			"c9_exh_grand_guild_bounty_board",
+			"c9_exh_party_recruit_board",
+			"c9_exh_wrought_shop_signpost",
+			"c9_exh_tavern_tankard_signrack",
+			"c9_exh_carrier_dove_post_pillar",
+			"c8_str_guild_crest_pillar",
+			"c9_exh_parasol_cafe_table_set",
+			"c6_home_patio_tea_table",
+			"c10_urb_octagonal_water_basin",
+			"c10_urb_windlass_street_well",
+			"c10_urb_nightwatch_brass_gong",
+			"c9_exh_twin_pillar_lantern_arch",
+		],
+		"portal_props": [
+			"c9_exh_twin_pillar_lantern_arch",
+			"c8_str_guild_crest_pillar",
+			"c9_exh_wrought_shop_signpost",
+		],
+	},
+	"Zone E": {
+		"lamps": [
+			"c9_exh_castiron_promenade_lamp",
+			"c10_urb_twinarm_iron_lamppost",
+			"c8_war_purifying_brazier_array",
+			"c3_ca_furn_geothermal_slag_brazier_lamp",
+		],
+		"edge_props": [
+			"c4_it_furn_halberd_shield_armory_stand",
+			"c10_frm_crossed_log_corral_fence",
+			"c10_urb_bluestone_low_bollard",
+			"c9_exh_stepped_bloom_planter",
+			"c9_exh_wrought_seaview_bench",
+		],
+		"clutter": [
+			"c8_war_ordnance_crate_stack",
+			"c10_frm_stonepost_hitching_rail",
+			"c5_furn_heraldic_tapestry_polearm_rack",
+			"c4_it_furn_halberd_shield_armory_stand",
+			"c10_urb_archway_bunting_banner",
+			"c10_urb_roped_cargo_crate_pile",
+			"c10_urb_ironband_street_bin",
+			"c10_urb_alley_hitching_bollard",
+		],
+		"benches": [
+			"c9_exh_wrought_seaview_bench",
+			"c10_urb_stoneslab_alley_bench",
+		],
+		"planters": [
+			"c9_exh_stepped_bloom_planter",
+			"c10_urb_stone_step_planter_pair",
+			"c10_urb_claypot_geranium_box",
+		],
+		"interactive_stalls": [
+			"c10_urb_striped_market_awning",
+			"c8_fest_spring_tea_tasting_stall",
+			"c8_fest_spring_flower_basket_stall",
+		],
+		"interactive_carts": [
+			"c11_veh_birch_carved_outing_cart",
+			"c9_exh_caravan_sample_wagon",
+			"c11_veh_single_axle_mail_gig",
+		],
+		"interactive_civic": [
+			"c10_urb_nightwatch_brass_gong",
+			"c9_exh_four_realms_rate_board",
+			"c9_exh_grand_guild_bounty_board",
+			"c9_exh_carrier_dove_post_pillar",
+			"c9_exh_parasol_cafe_table_set",
+			"c9_exh_stone_dove_water_basin",
+			"c10_urb_octagonal_water_basin",
+			"c8_str_guild_crest_pillar",
+			"c10_urb_stepped_cap_notice_pillar",
+			"c9_exh_vine_trellis_photo_arch",
+		],
+		"portal_props": [
+			"c8_war_purifying_brazier_array",
+			"c10_urb_nightwatch_brass_gong",
+			"c8_str_guild_crest_pillar",
+		],
+	},
+	"Zone F": {
+		"lamps": [
+			"c9_exh_castiron_promenade_lamp",
+			"c10_urb_bluestone_low_bollard",
+			"c8_war_purifying_brazier_array",
+		],
+		"edge_props": [
+			"c9_exh_stepped_bloom_planter",
+			"c10_urb_stone_step_planter_pair",
+			"c9_exh_wrought_seaview_bench",
+			"c4_ms_furn_heraldic_lance_armor_rack",
+			"c10_urb_archway_bunting_banner",
+		],
+		"clutter": [
+			"c4_ms_furn_heraldic_lance_armor_rack",
+			"c4_it_furn_halberd_shield_armory_stand",
+			"c5_furn_heraldic_tapestry_polearm_rack",
+			"c8_war_ordnance_crate_stack",
+			"c10_urb_bluestone_low_bollard",
+			"c9_exh_stepped_bloom_planter",
+		],
+		"benches": [
+			"c9_exh_wrought_seaview_bench",
+		],
+		"planters": [
+			"c9_exh_stepped_bloom_planter",
+			"c10_urb_stone_step_planter_pair",
+		],
+		"interactive_stalls": [
+			"c9_exh_vine_trellis_photo_arch",
+			"c9_exh_twin_pillar_lantern_arch",
+		],
+		"interactive_carts": [
+			"c11_veh_birch_carved_outing_cart",
+		],
+		"interactive_civic": [
+			"c8_str_sundial_shadow_altar",
+			"c9_exh_stone_dove_water_basin",
+			"c8_str_guild_crest_pillar",
+			"c9_exh_carrier_dove_post_pillar",
+			"c9_exh_brass_harbor_spyglass",
+			"c10_urb_nightwatch_brass_gong",
+			"c9_exh_carved_compass_fountain",
+			"c10_urb_octagonal_water_basin",
+		],
+		"portal_props": [
+			"c9_exh_vine_trellis_photo_arch",
+			"c8_war_purifying_brazier_array",
+			"c8_str_guild_crest_pillar",
+		],
+	},
+	"Zone W": {
+		"lamps": [
+			"c10_rdw_night_guide_stone_lantern",
+		],
+		"edge_props": [
+			"c10_frm_crossed_log_corral_fence",
+			"c10_frm_stonepost_hitching_rail",
+			"c8_str_firewood_stack_corner",
+		],
+		"clutter": [
+			"c8_str_firewood_stack_corner",
+			"c10_urb_roped_cargo_crate_pile",
+			"c10_frm_crossed_log_corral_fence",
+		],
+		"benches": [
+			"c10_rdw_shaded_traveler_bench",
+		],
+		"planters": [
+			"c6_home_herb_wood_planter",
+		],
+		"interactive_stalls": [
+			"c10_rdw_peddler_awning_pack_stall",
+		],
+		"interactive_carts": [
+			"c11_trp_expedition_two_wheel_cart",
+		],
+		"interactive_civic": [
+			"c10_rdw_fourway_wood_signpost",
+			"c10_rdw_roadside_horse_trough",
+		],
+		"portal_props": [
+			"c10_rdw_fourway_wood_signpost",
+			"c10_rdw_night_guide_stone_lantern",
+		],
+	},
+}
+
+var _multimesh_root: Node3D = null
+var _interactive_root: Node3D = null
+var _collision_body: StaticBody3D = null
+
+var _building_exclusions: Array[Dictionary] = []
+var _soft_exclusions: Array[Dictionary] = []
+var _connector_corridors: Array[Dictionary] = []
+var _terraces_ref: Array = []
+
+var _spatial_grid: Dictionary = {}
+var _placed_props: Array[Dictionary] = []
+var _pending_static_batches: Dictionary = {}
+var _prototype_cache: Dictionary = {}
+var _multimesh_nodes: Array[MultiMeshInstance3D] = []
+var _interactive_nodes: Array[Node3D] = []
+var _interactables_out: Array = []
+var _fluid_basins_out: Array = []
+var _district_counts: Dictionary = {}
+var _unique_entry_ids: Dictionary = {}
+var _stats: Dictionary = {}
+
+
+func _exit_tree() -> void:
+	clear_dressing()
+
+
+func clear_dressing() -> void:
+	for root_child: Node in [_multimesh_root, _interactive_root, _collision_body]:
+		if root_child != null and is_instance_valid(root_child):
+			if root_child.get_parent() == self:
+				remove_child(root_child)
+			root_child.free()
+
+	_multimesh_root = null
+	_interactive_root = null
+	_collision_body = null
+
+	_building_exclusions.clear()
+	_soft_exclusions.clear()
+	_connector_corridors.clear()
+	_terraces_ref.clear()
+	_spatial_grid.clear()
+	_placed_props.clear()
+	_pending_static_batches.clear()
+	_prototype_cache.clear()
+	_multimesh_nodes.clear()
+	_interactive_nodes.clear()
+	_interactables_out.clear()
+	_fluid_basins_out.clear()
+	_district_counts.clear()
+	_unique_entry_ids.clear()
+	_stats.clear()
+
+
+func get_stats() -> Dictionary:
+	return _stats.duplicate(true)
+
+
+func get_placed_props() -> Array[Dictionary]:
+	return _placed_props
+
+
+func get_building_exclusion_rects() -> Array[Dictionary]:
+	return _building_exclusions
+
+
+func get_interactables() -> Array:
+	return _interactables_out
+
+
+func get_fluid_basins() -> Array:
+	return _fluid_basins_out
+
+
+func get_multimesh_count() -> int:
+	return _multimesh_nodes.size()
+
+
+func get_interactive_count() -> int:
+	return _interactive_nodes.size()
+
+
+func apply_quality_tier(quality_tier: String) -> void:
+	var scale_mult: float = 1.0
+	match quality_tier.strip_edges():
+		"Low":
+			scale_mult = 0.58
+		"Medium":
+			scale_mult = 0.80
+		"Ultra":
+			scale_mult = 1.35
+		_:
+			scale_mult = 1.0
+	for mmi: MultiMeshInstance3D in _multimesh_nodes:
+		if mmi != null and is_instance_valid(mmi):
+			var base_vis: float = float(mmi.get_meta("base_vis_end_m", 240.0))
+			mmi.visibility_range_end = base_vis * scale_mult
+	for inode: Node3D in _interactive_nodes:
+		if inode != null and is_instance_valid(inode):
+			_apply_visibility_range_recursive(inode, 260.0 * scale_mult, 22.0)
+
+
+func _apply_visibility_range_recursive(node: Node, end_m: float, margin_m: float) -> void:
+	if node is GeometryInstance3D:
+		var gi: GeometryInstance3D = node as GeometryInstance3D
+		gi.visibility_range_end = end_m
+		gi.visibility_range_end_margin = margin_m
+	for child: Node in node.get_children():
+		_apply_visibility_range_recursive(child, end_m, margin_m)
+
+
+func dress_capital(
+	hydrator: SeedAssetHydrator,
+	plan: Dictionary,
+	landmarks_map: Dictionary,
+	terraces: Array,
+	connectors: Array
+) -> Dictionary:
+	clear_dressing()
+
+	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
+	_terraces_ref = terraces
+
+	_multimesh_root = Node3D.new()
+	_multimesh_root.name = "DressedStaticMultiMeshes"
+	add_child(_multimesh_root)
+
+	_interactive_root = Node3D.new()
+	_interactive_root.name = "DressedInteractiveProps"
+	add_child(_interactive_root)
+
+	_collision_body = StaticBody3D.new()
+	_collision_body.name = "DressedPropCollisionBody"
+	add_child(_collision_body)
+
+	# 1. Build strict exclusion geometry from ALL buildings, spawns, NPCs, props, hydro & connectors
+	_build_exclusion_volumes(plan, landmarks_map, connectors)
+
+	# 2. Seeded deterministic street-dressing pass across all walkable terraces
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 20261221
+
+	# 2a. Dress connector / staircase portal flanks with welcoming lanterns, arches & signposts
+	_plan_connector_portals(connectors, terraces, rng)
+
+	# 2b. Dress building-perimeter vignettes right outside V1 & Kit entrances (zero overlap!)
+	_plan_building_perimeter_vignettes(plan, terraces, rng)
+
+	# 2c. Dress every walkable Capital terrace (edge overlooks/quays, avenues, plazas, district rows)
+	for t_raw: Variant in terraces:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		var tid: String = str(t.get("id", ""))
+		if tid == "seabed_harbor_basin" or tid == "t2_hydro_canal_bed":
+			continue
+		_dress_single_terrace(t, terraces, rng)
+
+	# 3. Hydrate interactive Node3D instances & compile batched MultiMeshInstance3D static clutter
+	var source_counts: Dictionary = {"catalog": 0, "m1_samples": 0, "spike": 0, "fallback": 0}
+	var interactive_hydrated: int = 0
+	var static_instanced: int = 0
+	var collider_count: int = 0
+
+	# Collect static placements grouped by entry_id; hydrate interactive placements directly
+	var static_records_by_id: Dictionary = {}
+	for rec: Dictionary in _placed_props:
+		var eid: String = str(rec["entry_id"])
+		var mode: String = str(rec["mode"])
+		var pos: Vector3 = rec["pos"] as Vector3
+		var rot_y: float = float(rec["rot_y"])
+		var scale_f: float = float(rec.get("scale", 1.0))
+
+		if mode == "interactive":
+			var proto_bounds: AABB = _peek_entry_bounds(effective_hydrator, eid)
+			var ground_lift: float = _compute_ground_lift_y(proto_bounds)
+			var xform: Transform3D = Transform3D(
+				Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)),
+				pos + Vector3(0.0, ground_lift, 0.0)
+			)
+			var ispec: Dictionary = INTERACTIVE_PROP_SPECS.get(eid, {}) as Dictionary
+			var ikind: String = str(ispec.get("kind", "generic"))
+			var ilabel: String = str(ispec.get("label", eid))
+			var ihint: String = str(ispec.get("hint", "按 E 交互"))
+			var opt_fc: Array = []
+			if ikind == "fluid_container":
+				var sz_v: Vector3 = proto_bounds.size if proto_bounds.size.length_squared() > 0.01 else Vector3(1.4, 1.0, 1.4)
+				opt_fc.append({
+					"id": str(rec["id"]),
+					"fluidKind": "water",
+					"initialVolumeLiters": 0.0,
+					"closedShell": true,
+					"sizeMeters": [maxf(sz_v.x * 0.72, 0.4), maxf(sz_v.y * 0.55, 0.35), maxf(sz_v.z * 0.72, 0.4)],
+				})
+			var hres: Dictionary = effective_hydrator.hydrate_asset(
+				eid,
+				_interactive_root,
+				xform,
+				{
+					"node_name": str(rec["id"]),
+					"collision": true,
+					"interactable_id": str(rec["id"]),
+					"interactable_kind": ikind,
+					"interactable_label": ilabel,
+					"interactable_hint": ihint,
+					"fluid_containers": opt_fc,
+				}
+			)
+			var src: String = str(hres.get("hydrated_from", "fallback"))
+			source_counts[src] = int(source_counts.get(src, 0)) + 1
+			rec["hydrated_from"] = src
+			var hnode: Node3D = hres.get("node", null) as Node3D
+			if hnode != null:
+				hnode.set_meta("district_zone", str(rec["zone_id"]))
+				hnode.set_meta("street_role", str(rec["role"]))
+				_apply_visibility_range_recursive(hnode, 260.0, 22.0)
+				_interactive_nodes.append(hnode)
+				interactive_hydrated += 1
+			for it: Variant in (hres.get("interactables", []) as Array):
+				_interactables_out.append(it)
+			for fc: Variant in (hres.get("fluid_containers", []) as Array):
+				_fluid_basins_out.append(fc)
+		else:
+			if not static_records_by_id.has(eid):
+				static_records_by_id[eid] = []
+			(static_records_by_id[eid] as Array).append(rec)
+
+	# Build MultiMeshInstance3D batches from real baked .glb LOD0 meshes
+	for eid_raw: Variant in static_records_by_id.keys():
+		var eid: String = str(eid_raw)
+		var group_recs: Array = static_records_by_id[eid_raw] as Array
+		if group_recs.is_empty():
+			continue
+		var proto: Dictionary = _get_or_extract_glb_prototype(effective_hydrator, eid)
+		var src: String = str(proto.get("hydrated_from", "fallback"))
+		var parts: Array = proto.get("parts", []) as Array
+		var bounds: AABB = proto.get("bounds", AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.0, 1.0))) as AABB
+		var ground_lift: float = _compute_ground_lift_y(bounds)
+		var is_flush_ground: bool = eid == "c10_urb_irongrate_storm_drain"
+		if is_flush_ground:
+			ground_lift = -bounds.position.y + 0.004
+
+		for rec_raw: Variant in group_recs:
+			var rec: Dictionary = rec_raw as Dictionary
+			rec["hydrated_from"] = src
+			source_counts[src] = int(source_counts.get(src, 0)) + 1
+			static_instanced += 1
+
+			# Add solid Jolt collider for medium/large static street clutter (skip flush drains/tiny items)
+			if not is_flush_ground and bounds.size.y >= 0.45 and maxf(bounds.size.x, bounds.size.z) >= 0.35:
+				var col_pos: Vector3 = (rec["pos"] as Vector3) + Vector3(0.0, ground_lift, 0.0)
+				var rot_y: float = float(rec["rot_y"])
+				var scale_f: float = float(rec.get("scale", 1.0))
+				var cs: CollisionShape3D = CollisionShape3D.new()
+				cs.name = "Col_%s" % str(rec["id"])
+				var bs: BoxShape3D = BoxShape3D.new()
+				bs.size = Vector3(
+					clampf(bounds.size.x * scale_f * 0.88, 0.25, 6.0),
+					clampf(bounds.size.y * scale_f * 0.92, 0.35, 6.0),
+					clampf(bounds.size.z * scale_f * 0.88, 0.25, 6.0)
+				)
+				cs.shape = bs
+				var center_local: Vector3 = bounds.get_center() * scale_f
+				var rot_basis: Basis = Basis(Vector3.UP, rot_y)
+				cs.transform = Transform3D(rot_basis, col_pos + rot_basis * center_local)
+				_collision_body.add_child(cs)
+				collider_count += 1
+
+		# Create one MultiMeshInstance3D per sub-mesh part of the real baked .glb
+		var max_dim: float = maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
+		var vis_end_m: float = 340.0 if max_dim >= 2.2 else (240.0 if max_dim >= 1.0 else 175.0)
+		for part_idx: int in range(parts.size()):
+			var part: Dictionary = parts[part_idx] as Dictionary
+			var part_mesh: Mesh = part.get("mesh", null) as Mesh
+			if part_mesh == null:
+				continue
+			var part_local_xform: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+			var mm: MultiMesh = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = part_mesh
+			mm.instance_count = group_recs.size()
+
+			for inst_idx: int in range(group_recs.size()):
+				var rec: Dictionary = group_recs[inst_idx] as Dictionary
+				var pos: Vector3 = rec["pos"] as Vector3
+				var rot_y: float = float(rec["rot_y"])
+				var scale_f: float = float(rec.get("scale", 1.0))
+				var inst_xform: Transform3D = Transform3D(
+					Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)),
+					pos + Vector3(0.0, ground_lift, 0.0)
+				)
+				mm.set_instance_transform(inst_idx, inst_xform * part_local_xform)
+
+			var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+			mmi.name = "MM_%s_p%d" % [_sanitize_name(eid), part_idx]
+			mmi.multimesh = mm
+			mmi.visibility_range_end = vis_end_m
+			mmi.visibility_range_end_margin = 18.0
+			mmi.set_meta("base_vis_end_m", vis_end_m)
+			mmi.set_meta("entry_id", eid)
+			mmi.set_meta("hydrated_from", src)
+			mmi.set_meta("instance_count", group_recs.size())
+			_multimesh_root.add_child(mmi)
+			_multimesh_nodes.append(mmi)
+
+	# 4. Run self-audit against all building footprints
+	var overlap_audit: Dictionary = audit_building_overlaps()
+
+	_stats = {
+		"ok": true,
+		"total_props": _placed_props.size(),
+		"multimesh_instances": static_instanced,
+		"multimesh_batches": _multimesh_nodes.size(),
+		"interactive_instances": interactive_hydrated,
+		"static_colliders": collider_count,
+		"unique_catalog_entries": _unique_entry_ids.size(),
+		"district_counts": _district_counts.duplicate(true),
+		"hydrated_sources": source_counts.duplicate(true),
+		"fallback_count": int(source_counts.get("fallback", 0)),
+		"building_overlap_count": int(overlap_audit.get("overlap_count", 0)),
+		"interactables_added": _interactables_out.size(),
+		"fluid_basins_added": _fluid_basins_out.size(),
+	}
+	return _stats
+
+
+func audit_building_overlaps() -> Dictionary:
+	var overlaps: Array[Dictionary] = []
+	for rec: Dictionary in _placed_props:
+		var pos: Vector3 = rec["pos"] as Vector3
+		var radius: float = float(rec.get("footprint_radius", 0.6))
+		for br: Dictionary in _building_exclusions:
+			if absf(pos.y - float(br["y"])) > HEIGHT_OVERLAP_TOLERANCE_M:
+				continue
+			if (
+				pos.x >= float(br["raw_x0"]) - radius
+				and pos.x <= float(br["raw_x1"]) + radius
+				and pos.z >= float(br["raw_z0"]) - radius
+				and pos.z <= float(br["raw_z1"]) + radius
+			):
+				overlaps.append({
+					"prop_id": str(rec["id"]),
+					"entry_id": str(rec["entry_id"]),
+					"building_id": str(br["id"]),
+					"pos": pos,
+				})
+				break
+	return {
+		"overlap_count": overlaps.size(),
+		"overlaps": overlaps,
+	}
+
+
+# ============================================================================
+# Exclusion Volume Construction (Zero Overlap Guarantee)
+# ============================================================================
+
+func _build_exclusion_volumes(
+	plan: Dictionary,
+	landmarks_map: Dictionary,
+	connectors: Array
+) -> void:
+	# 1. L01..L20 Hero Landmarks (union of envelope_m and hydrated bounds)
+	for lm_raw: Variant in (plan.get("landmarks", []) as Array):
+		if not (lm_raw is Dictionary):
+			continue
+		var lm: Dictionary = lm_raw as Dictionary
+		var lid: String = str(lm.get("id", ""))
+		var pos: Vector3 = _vec3(lm.get("godot_pos", [0.0, 0.0, 0.0]))
+		var env: Vector3 = _vec3(lm.get("envelope_m", [24.0, 16.0, 24.0]))
+		var hx: float = env.x * 0.5
+		var hz: float = env.z * 0.5
+		if landmarks_map.has(lid):
+			var lm_rec: Dictionary = landmarks_map[lid] as Dictionary
+			var b_raw: Variant = lm_rec.get("bounds", AABB())
+			if b_raw is AABB:
+				var ab: AABB = b_raw as AABB
+				if ab.size.length_squared() > 1.0:
+					hx = maxf(hx, maxf(absf(ab.position.x), absf(ab.position.x + ab.size.x)))
+					hz = maxf(hz, maxf(absf(ab.position.z), absf(ab.position.z + ab.size.z)))
+		var pad: float = 2.6
+		_building_exclusions.append({
+			"id": lid,
+			"kind": "landmark",
+			"raw_x0": pos.x - hx,
+			"raw_x1": pos.x + hx,
+			"raw_z0": pos.z - hz,
+			"raw_z1": pos.z + hz,
+			"x0": pos.x - hx - pad,
+			"x1": pos.x + hx + pad,
+			"z0": pos.z - hz - pad,
+			"z1": pos.z + hz + pad,
+			"y": pos.y,
+		})
+
+	# 2. MC-01..MC-20 Megacity Kit Placements (exact rotated XZ AABB)
+	for k_raw: Variant in (plan.get("kit_placements", []) as Array):
+		if not (k_raw is Dictionary):
+			continue
+		var k: Dictionary = k_raw as Dictionary
+		var pos: Vector3 = _vec3(k.get("pos", [0.0, 0.0, 0.0]))
+		var sz: Vector3 = _vec3(k.get("size_m", [16.0, 12.0, 12.0]))
+		var rot_y: float = deg_to_rad(float(k.get("rot_y_deg", 0.0)))
+		var ext: Vector2 = _rotated_xz_half_extents(sz.x * 0.5, sz.z * 0.5, rot_y)
+		var pad: float = 2.2
+		_building_exclusions.append({
+			"id": str(k.get("id", "")),
+			"kind": "kit",
+			"raw_x0": pos.x - ext.x,
+			"raw_x1": pos.x + ext.x,
+			"raw_z0": pos.z - ext.y,
+			"raw_z1": pos.z + ext.y,
+			"x0": pos.x - ext.x - pad,
+			"x1": pos.x + ext.x + pad,
+			"z0": pos.z - ext.y - pad,
+			"z1": pos.z + ext.y + pad,
+			"y": pos.y,
+		})
+
+	# 3. V1 District Buildings (exact rotated XZ AABB)
+	for b_raw: Variant in (plan.get("v1_buildings", []) as Array):
+		if not (b_raw is Dictionary):
+			continue
+		var b: Dictionary = b_raw as Dictionary
+		var pos: Vector3 = _vec3(b.get("pos", [0.0, 0.0, 0.0]))
+		var sz: Vector3 = _vec3(b.get("size_m", [12.0, 9.0, 10.0]))
+		var rot_y: float = deg_to_rad(float(b.get("rot_y_deg", 0.0)))
+		var ext: Vector2 = _rotated_xz_half_extents(sz.x * 0.5, sz.z * 0.5, rot_y)
+		var pad: float = 2.0
+		_building_exclusions.append({
+			"id": str(b.get("id", "")),
+			"kind": "v1_building",
+			"raw_x0": pos.x - ext.x,
+			"raw_x1": pos.x + ext.x,
+			"raw_z0": pos.z - ext.y,
+			"raw_z1": pos.z + ext.y,
+			"x0": pos.x - ext.x - pad,
+			"x1": pos.x + ext.x + pad,
+			"z0": pos.z - ext.y - pad,
+			"z1": pos.z + ext.y + pad,
+			"y": pos.y,
+		})
+
+	# 4. Soft exclusions: existing hero props, NPC stations, district spawns, player spawn, hydro focal
+	for p_raw: Variant in (plan.get("fluid_and_furnishing_props", []) as Array):
+		if p_raw is Dictionary:
+			var p: Dictionary = p_raw as Dictionary
+			var pos: Vector3 = _vec3(p.get("pos", [0.0, 0.0, 0.0]))
+			var sz: Vector3 = _vec3(p.get("size_m", [2.0, 1.5, 2.0]))
+			var r: float = maxf(sz.x, sz.z) * 0.5 + 2.2
+			_soft_exclusions.append({"x0": pos.x - r, "x1": pos.x + r, "z0": pos.z - r, "z1": pos.z + r, "y": pos.y})
+
+	for n_raw: Variant in (plan.get("npc_stations", []) as Array):
+		if n_raw is Dictionary:
+			var pos: Vector3 = _vec3((n_raw as Dictionary).get("pos", [0.0, 0.0, 0.0]))
+			_soft_exclusions.append({"x0": pos.x - 4.0, "x1": pos.x + 4.0, "z0": pos.z - 4.0, "z1": pos.z + 4.0, "y": pos.y})
+
+	var spawns: Dictionary = plan.get("district_spawns", {}) as Dictionary
+	for sk_raw: Variant in spawns.keys():
+		var sd: Variant = spawns[sk_raw]
+		if sd is Dictionary:
+			var pos: Vector3 = _vec3((sd as Dictionary).get("pos", [0.0, 0.0, 0.0]))
+			_soft_exclusions.append({"x0": pos.x - 5.5, "x1": pos.x + 5.5, "z0": pos.z - 5.5, "z1": pos.z + 5.5, "y": pos.y})
+
+	var p_spawn: Vector3 = _vec3(plan.get("player_spawn", [-324.0, 34.0, -468.0]))
+	_soft_exclusions.append({"x0": p_spawn.x - 5.5, "x1": p_spawn.x + 5.5, "z0": p_spawn.z - 5.5, "z1": p_spawn.z + 5.5, "y": p_spawn.y})
+
+	var hf: Dictionary = plan.get("hydro_mill_focal", {}) as Dictionary
+	if hf.has("anchor"):
+		var ha: Vector3 = _vec3(hf["anchor"])
+		_soft_exclusions.append({"x0": ha.x - 7.5, "x1": ha.x + 7.5, "z0": ha.z - 7.5, "z1": ha.z + 7.5, "y": ha.y})
+	if hf.has("waterfall_source_pos"):
+		var wf: Vector3 = _vec3(hf["waterfall_source_pos"])
+		_soft_exclusions.append({"x0": wf.x - 6.0, "x1": wf.x + 6.0, "z0": wf.z - 6.0, "z1": wf.z + 6.0, "y": wf.y})
+	if hf.has("canal_basin_bounds") and (hf["canal_basin_bounds"] is Dictionary):
+		var cb: Dictionary = hf["canal_basin_bounds"] as Dictionary
+		var cpos: Vector3 = _vec3(cb.get("position", [-336.0, 30.5, -544.0]))
+		var csz: Vector3 = _vec3(cb.get("size", [18.0, 4.5, 48.0]))
+		_soft_exclusions.append({
+			"x0": cpos.x - 2.5,
+			"x1": cpos.x + csz.x + 2.5,
+			"z0": cpos.z - 2.5,
+			"z1": cpos.z + csz.z + 2.5,
+			"y": cpos.y + 3.5,
+		})
+	for ww_raw: Variant in (hf.get("waterwheel_anchors", []) as Array):
+		if ww_raw is Dictionary:
+			var wp: Vector3 = _vec3((ww_raw as Dictionary).get("pos", [0.0, 0.0, 0.0]))
+			_soft_exclusions.append({"x0": wp.x - 6.0, "x1": wp.x + 6.0, "z0": wp.z - 6.0, "z1": wp.z + 6.0, "y": wp.y})
+
+	# 5. Connector corridors (keep walkable ramp lanes & landing aprons clear!)
+	for c_raw: Variant in connectors:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var p_from: Vector3 = _vec3(c.get("from", [0.0, 0.0, 0.0]))
+		var p_to: Vector3 = _vec3(c.get("to", [0.0, 0.0, -10.0]))
+		var seg_xz: Vector2 = Vector2(p_to.x - p_from.x, p_to.z - p_from.z)
+		var seg_len: float = seg_xz.length()
+		if seg_len < 0.5:
+			continue
+		var dir: Vector2 = seg_xz / seg_len
+		var perp: Vector2 = Vector2(-dir.y, dir.x)
+		var hw: float = maxf(float(c.get("width_m", 10.0)) * 0.5 + 1.6, 4.5)
+		_connector_corridors.append({
+			"from_xz": Vector2(p_from.x, p_from.z),
+			"dir": dir,
+			"perp": perp,
+			"len": seg_len,
+			"half_width": hw,
+			"y_min": minf(p_from.y, p_to.y) - 6.0,
+			"y_max": maxf(p_from.y, p_to.y) + 6.0,
+		})
+
+
+# ============================================================================
+# Urban Composition & Placement Layers
+# ============================================================================
+
+func _plan_connector_portals(
+	connectors: Array,
+	terraces: Array,
+	rng: RandomNumberGenerator
+) -> void:
+	for c_raw: Variant in connectors:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var p_from: Vector3 = _vec3(c.get("from", [0.0, 0.0, 0.0]))
+		var p_to: Vector3 = _vec3(c.get("to", [0.0, 0.0, -10.0]))
+		var width_m: float = maxf(float(c.get("width_m", 10.0)), 4.0)
+		var seg_xz: Vector2 = Vector2(p_to.x - p_from.x, p_to.z - p_from.z)
+		if seg_xz.length() < 1.0:
+			continue
+		var dir: Vector2 = seg_xz.normalized()
+		var right: Vector2 = Vector2(-dir.y, dir.x)
+		var yaw: float = atan2(dir.x, dir.y)
+
+		for end_idx: int in range(2):
+			var anchor: Vector3 = p_from if end_idx == 0 else p_to
+			var inward_sgn: float = -1.0 if end_idx == 0 else 1.0
+			var host_t: Dictionary = _find_terrace_at(anchor.x, anchor.z, anchor.y, terraces)
+			if host_t.is_empty():
+				continue
+			var zone_id: String = str(host_t.get("zone_id", "Zone B"))
+			var tid: String = str(host_t.get("id", ""))
+			var top_y: float = float(host_t.get("top_y", anchor.y))
+			var theme: Dictionary = _get_theme(zone_id)
+			var lamps: Array = theme["lamps"] as Array
+			var portals: Array = theme["portal_props"] as Array
+
+			# Place paired portal lanterns & signposts just outside connector apron flanks
+			var flank_off: float = width_m * 0.5 + 2.8
+			var back_off: float = 3.2 * inward_sgn
+			for side: float in [-1.0, 1.0]:
+				var px: float = anchor.x + dir.x * back_off + right.x * (side * flank_off)
+				var pz: float = anchor.z + dir.y * back_off + right.y * (side * flank_off)
+				var eid: String = str(lamps[rng.randi() % lamps.size()])
+				if side > 0.0 and end_idx == 0 and not portals.is_empty():
+					eid = str(portals[rng.randi() % portals.size()])
+				var mode: String = "interactive" if INTERACTIVE_PROP_SPECS.has(eid) else "multimesh"
+				_try_place_prop(
+					eid,
+					zone_id,
+					tid,
+					"stair_portal",
+					mode,
+					Vector3(px, top_y, pz),
+					yaw + (PI * 0.5 if side > 0.0 else -PI * 0.5),
+					host_t,
+					terraces,
+					1.0
+				)
+
+
+func _plan_building_perimeter_vignettes(
+	plan: Dictionary,
+	terraces: Array,
+	rng: RandomNumberGenerator
+) -> void:
+	# Place curated doorstep life around V1 district buildings (crates, casks, lanterns, tables, signposts)
+	var bld_list: Array = plan.get("v1_buildings", []) as Array
+	for b_raw: Variant in bld_list:
+		if not (b_raw is Dictionary):
+			continue
+		var b: Dictionary = b_raw as Dictionary
+		var pos: Vector3 = _vec3(b.get("pos", [0.0, 0.0, 0.0]))
+		var sz: Vector3 = _vec3(b.get("size_m", [12.0, 9.0, 10.0]))
+		var rot_y: float = deg_to_rad(float(b.get("rot_y_deg", 0.0)))
+		var role: String = str(b.get("role", ""))
+		var host_t: Dictionary = _find_terrace_at(pos.x, pos.z, pos.y, terraces)
+		if host_t.is_empty():
+			continue
+		var zone_id: String = str(host_t.get("zone_id", "Zone B"))
+		var tid: String = str(host_t.get("id", ""))
+		var top_y: float = float(host_t.get("top_y", pos.y))
+		var theme: Dictionary = _get_theme(zone_id)
+		var ext: Vector2 = _rotated_xz_half_extents(sz.x * 0.5, sz.z * 0.5, rot_y)
+
+		var ring_x: float = ext.x + 3.8
+		var ring_z: float = ext.y + 3.8
+		var vignette_ids: Array[String] = _choose_building_vignette_ids(role, theme, rng)
+		var offsets: Array[Vector2] = [
+			Vector2(-ring_x * 0.55, ring_z),
+			Vector2(ring_x * 0.55, ring_z),
+			Vector2(ring_x, -ring_z * 0.35),
+			Vector2(-ring_x, -ring_z * 0.35),
+			Vector2(0.0, -ring_z),
+		]
+		for idx: int in range(mini(vignette_ids.size(), offsets.size())):
+			var off: Vector2 = offsets[idx]
+			var eid: String = vignette_ids[idx]
+			var mode: String = "interactive" if INTERACTIVE_PROP_SPECS.has(eid) else "multimesh"
+			_try_place_prop(
+				eid,
+				zone_id,
+				tid,
+				"building_vignette",
+				mode,
+				Vector3(pos.x + off.x, top_y, pos.z + off.y),
+				rot_y + float(idx) * (PI * 0.5),
+				host_t,
+				terraces,
+				1.0
+			)
+
+
+func _choose_building_vignette_ids(role: String, theme: Dictionary, rng: RandomNumberGenerator) -> Array[String]:
+	var lamps: Array = theme["lamps"] as Array
+	var clutter: Array = theme["clutter"] as Array
+	var lamp_id: String = str(lamps[rng.randi() % lamps.size()])
+	var clut_id: String = str(clutter[rng.randi() % clutter.size()])
+	match role:
+		"tavern":
+			return [
+				"c9_exh_tavern_tankard_signrack",
+				"c10_urb_oak_ale_cask_stack",
+				"c3_it_furn_ironbound_pine_feast_bench_table",
+				lamp_id,
+				"c10_urb_stoneslab_alley_bench",
+			]
+		"smithy":
+			return [
+				"c11_mch_twin_gear_bellows_forge",
+				"c11_veh_dwarven_armored_orecart",
+				"c8_str_firewood_stack_corner",
+				"c10_urb_tinbucket_yoke_set",
+				lamp_id,
+			]
+		"bakery":
+			return [
+				"c10_urb_vented_bread_hamper",
+				"c10_urb_striped_market_awning",
+				"c9_exh_wrought_shop_signpost",
+				"c10_urb_burlap_grain_pallet",
+				lamp_id,
+			]
+		"guild_hall", "civic":
+			return [
+				"c9_exh_grand_guild_bounty_board",
+				"c8_str_guild_crest_pillar",
+				"c9_exh_stepped_bloom_planter",
+				"c9_exh_wrought_seaview_bench",
+				lamp_id,
+			]
+		_:
+			return [
+				lamp_id,
+				clut_id,
+				"c10_urb_claypot_geranium_box",
+				"c8_str_barrel_rain_gutter",
+				"c10_urb_stoneslab_alley_bench",
+			]
+
+
+func _dress_single_terrace(
+	t: Dictionary,
+	all_terraces: Array,
+	rng: RandomNumberGenerator
+) -> void:
+	var tid: String = str(t.get("id", ""))
+	var zone_id: String = str(t.get("zone_id", "Zone B"))
+	var x_min: float = float(t["x_min"])
+	var x_max: float = float(t["x_max"])
+	var z_min: float = float(t["z_min"])
+	var z_max: float = float(t["z_max"])
+	var top_y: float = float(t["top_y"])
+	var span_x: float = x_max - x_min
+	var span_z: float = z_max - z_min
+	if span_x < 14.0 or span_z < 14.0:
+		return
+
+	var theme: Dictionary = _get_theme(zone_id)
+	var mid_x: float = (x_min + x_max) * 0.5
+	var mid_z: float = (z_min + z_max) * 0.5
+
+	# Layer A: Waterfront Quays & Exposed Terrace Overlook Edges
+	_dress_terrace_edges(t, all_terraces, theme, rng)
+
+	# Layer B: Main Cross-Terrace Boulevards (replacing old 4-box fake lanterns & 2-box planters!)
+	if zone_id != "Zone W":
+		_dress_terrace_avenues(t, all_terraces, theme, rng)
+
+	# Layer C: Central Plaza Framing, Fountains/Wells, Cafe Vignettes & Civic Anchors
+	if span_x >= 60.0 and span_z >= 50.0 and zone_id != "Zone W":
+		_dress_terrace_plaza_ring(t, all_terraces, theme, mid_x, mid_z, rng)
+
+	# Layer D: District-Specific Urban Streets (Market Stalls, Harbor Cargo Yards, Guild Courtyards, Rampart Barricades, Citadel Colonades, Wilds Camp)
+	_dress_district_blocks(t, all_terraces, theme, rng)
+
+
+func _dress_terrace_edges(
+	t: Dictionary,
+	all_terraces: Array,
+	theme: Dictionary,
+	rng: RandomNumberGenerator
+) -> void:
+	var tid: String = str(t.get("id", ""))
+	var zone_id: String = str(t.get("zone_id", ""))
+	var x_min: float = float(t["x_min"])
+	var x_max: float = float(t["x_max"])
+	var z_min: float = float(t["z_min"])
+	var z_max: float = float(t["z_max"])
+	var top_y: float = float(t["top_y"])
+	var mid_x: float = (x_min + x_max) * 0.5
+	var mid_z: float = (z_min + z_max) * 0.5
+
+	var lamps: Array = theme["lamps"] as Array
+	var edge_props: Array = theme["edge_props"] as Array
+	var benches: Array = theme["benches"] as Array
+
+	var step_x: float = 22.0 if zone_id == "Zone A" else (26.0 if zone_id != "Zone W" else 44.0)
+	# South & North edges
+	for edge_sgn: float in [-1.0, 1.0]:
+		var edge_z: float = (z_max - 2.8) if edge_sgn > 0.0 else (z_min + 2.8)
+		var probe_z: float = (z_max + 2.5) if edge_sgn > 0.0 else (z_min - 2.5)
+		var yaw: float = 0.0 if edge_sgn > 0.0 else PI
+		var x_cur: float = x_min + 12.0
+		var idx: int = 0
+		while x_cur <= x_max - 12.0:
+			if not _has_higher_or_equal_terrace_at(x_cur, probe_z, top_y, all_terraces):
+				var eid: String = ""
+				if idx % 3 == 0:
+					eid = str(lamps[idx % lamps.size()])
+				elif idx % 3 == 1:
+					eid = str(edge_props[rng.randi() % edge_props.size()])
+				else:
+					eid = str(benches[idx % benches.size()])
+				var mode: String = "interactive" if INTERACTIVE_PROP_SPECS.has(eid) else "multimesh"
+				_try_place_prop(eid, zone_id, tid, "terrace_edge", mode, Vector3(x_cur, top_y, edge_z), yaw, t, all_terraces, 1.0)
+				# Pair harbor bollards with coiled ropes or spyglass on quays
+				if zone_id == "Zone A" and idx % 4 == 1:
+					var side_eid: String = "pi_item_rope_coil" if idx % 8 == 1 else "c9_exh_brass_harbor_spyglass"
+					var side_mode: String = "interactive" if INTERACTIVE_PROP_SPECS.has(side_eid) else "multimesh"
+					_try_place_prop(side_eid, zone_id, tid, "quay_detail", side_mode, Vector3(x_cur + 2.2, top_y, edge_z), yaw, t, all_terraces, 1.0)
+			x_cur += step_x
+			idx += 1
+
+	# West & East edges (especially Harbor wharves, Hydro-Mill canal overlooks, Acropolis cliffs)
+	var step_z: float = 24.0 if zone_id in ["Zone A", "Zone C", "Zone F"] else 32.0
+	if zone_id == "Zone W":
+		step_z = 54.0
+	for side_sgn: float in [-1.0, 1.0]:
+		var edge_x: float = (x_max - 2.8) if side_sgn > 0.0 else (x_min + 2.8)
+		var probe_x: float = (x_max + 2.5) if side_sgn > 0.0 else (x_min - 2.5)
+		var yaw: float = (PI * 0.5) if side_sgn > 0.0 else (-PI * 0.5)
+		var z_cur: float = z_min + 14.0
+		var idx: int = 0
+		while z_cur <= z_max - 14.0:
+			if not _has_higher_or_equal_terrace_at(probe_x, z_cur, top_y, all_terraces):
+				var eid: String = str(lamps[idx % lamps.size()]) if idx % 2 == 0 else str(edge_props[rng.randi() % edge_props.size()])
+				var mode: String = "interactive" if INTERACTIVE_PROP_SPECS.has(eid) else "multimesh"
+				_try_place_prop(eid, zone_id, tid, "terrace_edge", mode, Vector3(edge_x, top_y, z_cur), yaw, t, all_terraces, 1.0)
+			z_cur += step_z
+			idx += 1
+
+	# Avoid unused warning on mid_x/mid_z
+	if mid_x == INF and mid_z == INF:
+		pass
+
+
+func _dress_terrace_avenues(
+	t: Dictionary,
+	all_terraces: Array,
+	theme: Dictionary,
+	rng: RandomNumberGenerator
+) -> void:
+	var tid: String = str(t.get("id", ""))
+	var zone_id: String = str(t.get("zone_id", ""))
+	var x_min: float = float(t["x_min"])
+	var x_max: float = float(t["x_max"])
+	var z_min: float = float(t["z_min"])
+	var z_max: float = float(t["z_max"])
+	var top_y: float = float(t["top_y"])
+	var span_x: float = x_max - x_min
+	var span_z: float = z_max - z_min
+	var mid_x: float = (x_min + x_max) * 0.5
+	var mid_z: float = (z_min + z_max) * 0.5
+
+	var lamps: Array = theme["lamps"] as Array
+	var planters: Array = theme["planters"] as Array
+	var benches: Array = theme["benches"] as Array
+	var clutter: Array = theme["clutter"] as Array
+
+	# East-West central avenue curbside lanterns, planters, benches & storm drains
+	if span_x >= 56.0 and span_z >= 44.0:
+		var step_ew: float = 20.0 if span_x <= 420.0 else 26.0
+		var ax: float = x_min + 14.0
+		var idx: int = 0
+		while ax <= x_max - 14.0:
+			for side: float in [-1.0, 1.0]:
+				var az: float = mid_z + side * 6.8
+				var yaw: float = 0.0 if side < 0.0 else PI
+				var slot: int = (idx + (0 if side < 0.0 else 2)) % 4
+				var eid: String = ""
+				if slot == 0:
+					eid = str(lamps[idx % lamps.size()])
+				elif slot == 1:
+					eid = str(planters[idx % planters.size()])
+				elif slot == 2:
+					eid = str(benches[idx % benches.size()])
+				else:
+					eid = str(clutter[rng.randi() % clutter.size()])
+				var mode: String = "interactive" if INTERACTIVE_PROP_SPECS.has(eid) else "multimesh"
+				_try_place_prop(eid, zone_id, tid, "avenue_curb", mode, Vector3(ax, top_y, az), yaw, t, all_terraces, 1.0)
+				# Flush iron storm drainage grate on curb gutter every second bay
+				if idx % 2 == 0 and side > 0.0:
+					_try_place_prop(
+						"c10_urb_irongrate_storm_drain",
+						zone_id,
+						tid,
+						"storm_drain",
+						"multimesh",
+						Vector3(ax + 4.2, top_y, mid_z + 5.2),
+						0.0,
+						t,
+						all_terraces,
+						1.0
+					)
+			ax += step_ew
+			idx += 1
+
+	# North-South cross-avenue curbs
+	if span_z >= 70.0 and span_x >= 56.0:
+		var step_ns: float = 22.0 if span_z <= 260.0 else 28.0
+		var az: float = z_min + 14.0
+		var idx: int = 0
+		while az <= z_max - 14.0:
+			if absf(az - mid_z) > 10.0:
+				for side: float in [-1.0, 1.0]:
+					var ax: float = mid_x + side * 6.8
+					var yaw: float = (PI * 0.5) if side < 0.0 else (-PI * 0.5)
+					var eid: String = str(lamps[idx % lamps.size()]) if ((idx + (0 if side < 0.0 else 1)) % 2 == 0) else str(planters[idx % planters.size()])
+					_try_place_prop(eid, zone_id, tid, "avenue_curb", "multimesh", Vector3(ax, top_y, az), yaw, t, all_terraces, 1.0)
+			az += step_ns
+			idx += 1
+
+
+func _dress_terrace_plaza_ring(
+	t: Dictionary,
+	all_terraces: Array,
+	theme: Dictionary,
+	mid_x: float,
+	mid_z: float,
+	rng: RandomNumberGenerator
+) -> void:
+	var tid: String = str(t.get("id", ""))
+	var zone_id: String = str(t.get("zone_id", ""))
+	var span_x: float = float(t["x_max"]) - float(t["x_min"])
+	var span_z: float = float(t["z_max"]) - float(t["z_min"])
+	var top_y: float = float(t["top_y"])
+
+	var plaza_hx: float = minf(span_x * 0.22, 36.0)
+	var plaza_hz: float = minf(span_z * 0.22, 28.0)
+	var civic: Array = theme["interactive_civic"] as Array
+	var planters: Array = theme["planters"] as Array
+	var lamps: Array = theme["lamps"] as Array
+
+	# 4 plaza corners -> planters + lamps + benches
+	var corners: Array[Vector2] = [
+		Vector2(-plaza_hx, -plaza_hz),
+		Vector2(plaza_hx, -plaza_hz),
+		Vector2(plaza_hx, plaza_hz),
+		Vector2(-plaza_hx, plaza_hz),
+	]
+	for c_idx: int in range(corners.size()):
+		var c: Vector2 = corners[c_idx]
+		var cx: float = mid_x + c.x
+		var cz: float = mid_z + c.y
+		var yaw: float = atan2(-c.x, -c.y)
+		_try_place_prop(str(lamps[c_idx % lamps.size()]), zone_id, tid, "plaza_corner", "multimesh", Vector3(cx, top_y, cz), yaw, t, all_terraces, 1.0)
+		var inset_x: float = mid_x + c.x * 0.78
+		var inset_z: float = mid_z + c.y * 0.78
+		_try_place_prop(str(planters[c_idx % planters.size()]), zone_id, tid, "plaza_planter", "multimesh", Vector3(inset_x, top_y, inset_z), yaw, t, all_terraces, 1.0)
+
+	# 4 plaza cardinal focal points -> interactive fountains, wells, noticeboards, sundials, cafe tables
+	var cardinals: Array[Vector2] = [
+		Vector2(0.0, -plaza_hz * 0.62),
+		Vector2(plaza_hx * 0.62, 0.0),
+		Vector2(0.0, plaza_hz * 0.62),
+		Vector2(-plaza_hx * 0.62, 0.0),
+	]
+	for k_idx: int in range(cardinals.size()):
+		var card: Vector2 = cardinals[k_idx]
+		var eid: String = str(civic[(k_idx + rng.randi()) % civic.size()])
+		var mode: String = "interactive" if INTERACTIVE_PROP_SPECS.has(eid) else "multimesh"
+		_try_place_prop(
+			eid,
+			zone_id,
+			tid,
+			"plaza_focal",
+			mode,
+			Vector3(mid_x + card.x, top_y, mid_z + card.y),
+			float(k_idx) * (PI * 0.5),
+			t,
+			all_terraces,
+			1.0
+		)
+
+
+func _dress_district_blocks(
+	t: Dictionary,
+	all_terraces: Array,
+	theme: Dictionary,
+	rng: RandomNumberGenerator
+) -> void:
+	var tid: String = str(t.get("id", ""))
+	var zone_id: String = str(t.get("zone_id", ""))
+	var x_min: float = float(t["x_min"])
+	var x_max: float = float(t["x_max"])
+	var z_min: float = float(t["z_min"])
+	var z_max: float = float(t["z_max"])
+	var top_y: float = float(t["top_y"])
+	var span_x: float = x_max - x_min
+	var span_z: float = z_max - z_min
+
+	var stalls: Array = theme["interactive_stalls"] as Array
+	var carts: Array = theme["interactive_carts"] as Array
+	var civic: Array = theme["interactive_civic"] as Array
+	var clutter: Array = theme["clutter"] as Array
+	var lamps: Array = theme["lamps"] as Array
+	var benches: Array = theme["benches"] as Array
+	var planters: Array = theme["planters"] as Array
+
+	# Adaptive district grid density: denser in Market/Guild/Harbor/Hydro-Mill/Acropolis, lighter in Wilds
+	var cell_x: float = 34.0
+	var cell_z: float = 30.0
+	match zone_id:
+		"Zone B":
+			cell_x = 34.0
+			cell_z = 30.0
+		"Zone A":
+			cell_x = 36.0
+			cell_z = 30.0
+		"Zone C":
+			cell_x = 26.0
+			cell_z = 26.0
+		"Zone D":
+			cell_x = 36.0
+			cell_z = 32.0
+		"Zone E":
+			cell_x = 36.0
+			cell_z = 32.0
+		"Zone F":
+			cell_x = 28.0
+			cell_z = 26.0
+		"Zone W":
+			cell_x = 68.0
+			cell_z = 64.0
+
+	var x_cur: float = x_min + minf(18.0, span_x * 0.25)
+	var col_i: int = 0
+	while x_cur <= x_max - 14.0:
+		var z_cur: float = z_min + minf(16.0, span_z * 0.25)
+		var row_i: int = 0
+		while z_cur <= z_max - 14.0:
+			var jitter_x: float = rng.randf_range(-3.2, 3.2)
+			var jitter_z: float = rng.randf_range(-3.2, 3.2)
+			var px: float = x_cur + jitter_x
+			var pz: float = z_cur + jitter_z
+			var yaw: float = float((col_i + row_i) % 4) * (PI * 0.5)
+			var pattern: int = (col_i * 7 + row_i * 11) % 10
+
+			if pattern == 0 and not stalls.is_empty():
+				# Interactive stall / vendor booth + accompanying clutter crates beside it!
+				var stall_id: String = str(stalls[(col_i + row_i) % stalls.size()])
+				var placed_stall: bool = _try_place_prop(stall_id, zone_id, tid, "market_stall", "interactive", Vector3(px, top_y, pz), yaw, t, all_terraces, 1.0)
+				if placed_stall:
+					var crate_id: String = str(clutter[rng.randi() % clutter.size()])
+					_try_place_prop(crate_id, zone_id, tid, "stall_clutter", "multimesh", Vector3(px + 2.6, top_y, pz + 1.4), yaw + 0.35, t, all_terraces, 1.0)
+					var lamp_id: String = str(lamps[rng.randi() % lamps.size()])
+					_try_place_prop(lamp_id, zone_id, tid, "stall_lamp", "multimesh", Vector3(px - 2.6, top_y, pz - 1.2), yaw, t, all_terraces, 1.0)
+			elif pattern == 1 and not carts.is_empty():
+				# Merchant cart / wagon + cargo crates
+				var cart_id: String = str(carts[(col_i + row_i) % carts.size()])
+				var placed_cart: bool = _try_place_prop(cart_id, zone_id, tid, "merchant_cart", "interactive", Vector3(px, top_y, pz), yaw + rng.randf_range(-0.3, 0.3), t, all_terraces, 1.0)
+				if placed_cart:
+					var cargo_id: String = str(clutter[rng.randi() % clutter.size()])
+					_try_place_prop(cargo_id, zone_id, tid, "cart_cargo", "multimesh", Vector3(px + 2.4, top_y, pz - 1.5), yaw, t, all_terraces, 1.0)
+			elif pattern == 2 and not civic.is_empty():
+				# Civic centerpiece (well, basin, cafe table, bounty board, sundial, signpost) + bench
+				var civ_id: String = str(civic[(col_i * 3 + row_i) % civic.size()])
+				var civ_mode: String = "interactive" if INTERACTIVE_PROP_SPECS.has(civ_id) else "multimesh"
+				if _try_place_prop(civ_id, zone_id, tid, "civic_vignette", civ_mode, Vector3(px, top_y, pz), yaw, t, all_terraces, 1.0):
+					var bench_id: String = str(benches[rng.randi() % benches.size()])
+					_try_place_prop(bench_id, zone_id, tid, "plaza_bench", "multimesh", Vector3(px - 2.5, top_y, pz + 2.0), yaw + PI * 0.5, t, all_terraces, 1.0)
+			elif pattern in [3, 4, 5]:
+				# Urban street cluster: lamp + crate/barrel/banner/rack or planter pair
+				var main_clut: String = str(clutter[(col_i + row_i * 3) % clutter.size()])
+				_try_place_prop(main_clut, zone_id, tid, "street_clutter", "multimesh", Vector3(px, top_y, pz), yaw, t, all_terraces, 1.0)
+				if pattern == 4:
+					var sec_clut: String = str(clutter[(col_i * 2 + row_i + 1) % clutter.size()])
+					_try_place_prop(sec_clut, zone_id, tid, "street_clutter", "multimesh", Vector3(px + 2.1, top_y, pz + 1.1), yaw + 0.5, t, all_terraces, 1.0)
+			elif pattern in [6, 7]:
+				# Street planter + bench resting nook
+				var pl_id: String = str(planters[(col_i + row_i) % planters.size()])
+				_try_place_prop(pl_id, zone_id, tid, "street_planter", "multimesh", Vector3(px, top_y, pz), yaw, t, all_terraces, 1.0)
+				if pattern == 7:
+					var bn_id: String = str(benches[(col_i + row_i) % benches.size()])
+					_try_place_prop(bn_id, zone_id, tid, "street_bench", "multimesh", Vector3(px + 2.3, top_y, pz), yaw, t, all_terraces, 1.0)
+			elif pattern == 8:
+				# Street lamppost / brazier
+				var lp_id: String = str(lamps[(col_i + row_i) % lamps.size()])
+				_try_place_prop(lp_id, zone_id, tid, "street_lamp", "multimesh", Vector3(px, top_y, pz), yaw, t, all_terraces, 1.0)
+			else:
+				# Secondary market stall in Zone B/D, barricade/banner in Zone E/F, cargo/mooring in Zone A/C
+				if zone_id in ["Zone B", "Zone D"] and not stalls.is_empty():
+					var s2: String = str(stalls[(col_i * 5 + row_i) % stalls.size()])
+					_try_place_prop(s2, zone_id, tid, "market_stall", "interactive", Vector3(px, top_y, pz), yaw, t, all_terraces, 1.0)
+				else:
+					var edge_id: String = str((theme["edge_props"] as Array)[(col_i + row_i) % (theme["edge_props"] as Array).size()])
+					_try_place_prop(edge_id, zone_id, tid, "district_accent", "multimesh", Vector3(px, top_y, pz), yaw, t, all_terraces, 1.0)
+
+			z_cur += cell_z
+			row_i += 1
+		x_cur += cell_x
+		col_i += 1
+
+
+# ============================================================================
+# Collision-Free Candidate Validation & Spatial Hash
+# ============================================================================
+
+func _estimate_prop_radius(entry_id: String, mode: String) -> float:
+	if mode == "interactive":
+		if entry_id.contains("wagon") or entry_id.contains("stall") or entry_id.contains("awning") or entry_id.contains("canopy") or entry_id.contains("arch") or entry_id.contains("fountain") or entry_id.contains("jib_hoist"):
+			return 2.1
+		if entry_id.contains("cart") or entry_id.contains("table") or entry_id.contains("well") or entry_id.contains("basin") or entry_id.contains("forge") or entry_id.contains("trough") or entry_id.contains("board"):
+			return 1.5
+		return 1.15
+	if entry_id == "c10_urb_irongrate_storm_drain":
+		return 0.55
+	if entry_id.contains("bench") or entry_id.contains("planter") or entry_id.contains("crate") or entry_id.contains("cask") or entry_id.contains("pallet") or entry_id.contains("fence") or entry_id.contains("rail") or entry_id.contains("brazier") or entry_id.contains("rack"):
+		return 1.1
+	return 0.78
+
+
+func _try_place_prop(
+	entry_id: String,
+	zone_id: String,
+	terrace_id: String,
+	role: String,
+	mode: String,
+	pos: Vector3,
+	rot_y: float,
+	host_terrace: Dictionary,
+	all_terraces: Array,
+	scale_f: float = 1.0
+) -> bool:
+	var radius: float = _estimate_prop_radius(entry_id, mode) * scale_f
+	var margin: float = radius + 0.85
+
+	# 1. Strictly inside host terrace playable footprint
+	if (
+		pos.x < float(host_terrace["x_min"]) + margin
+		or pos.x > float(host_terrace["x_max"]) - margin
+		or pos.z < float(host_terrace["z_min"]) + margin
+		or pos.z > float(host_terrace["z_max"]) - margin
+	):
+		return false
+
+	# 2. Must NOT be buried under an overlapping higher terrace (e.g. East Bastion Pad over Seawall Apron)
+	if _has_strictly_higher_terrace_at(pos.x, pos.z, pos.y, all_terraces):
+		return false
+
+	# 3. Strict zero overlap with ALL building footprints (L01..L20, MC-01..MC-20, V1 buildings)
+	for br: Dictionary in _building_exclusions:
+		if absf(pos.y - float(br["y"])) > HEIGHT_OVERLAP_TOLERANCE_M:
+			continue
+		if (
+			pos.x >= float(br["x0"]) - radius
+			and pos.x <= float(br["x1"]) + radius
+			and pos.z >= float(br["z0"]) - radius
+			and pos.z <= float(br["z1"]) + radius
+		):
+			return false
+
+	# 4. Strict clearance from NPCs, spawns, hydro focal, canal & existing hero props
+	for sr: Dictionary in _soft_exclusions:
+		if absf(pos.y - float(sr["y"])) > HEIGHT_OVERLAP_TOLERANCE_M:
+			continue
+		if (
+			pos.x >= float(sr["x0"]) - radius
+			and pos.x <= float(sr["x1"]) + radius
+			and pos.z >= float(sr["z0"]) - radius
+			and pos.z <= float(sr["z1"]) + radius
+		):
+			return false
+
+	# 5. Strict clearance from connector ramps & stairs corridors
+	for cor: Dictionary in _connector_corridors:
+		if pos.y < float(cor["y_min"]) or pos.y > float(cor["y_max"]):
+			continue
+		var rel: Vector2 = Vector2(pos.x, pos.z) - (cor["from_xz"] as Vector2)
+		var along: float = rel.dot(cor["dir"] as Vector2)
+		var across: float = absf(rel.dot(cor["perp"] as Vector2))
+		if along >= -3.8 - radius and along <= float(cor["len"]) + 3.8 + radius and across <= float(cor["half_width"]) + radius:
+			return false
+
+	# 6. Spatial hash prop-to-prop anti-overlap
+	var cx: int = int(floor(pos.x / SPATIAL_CELL_SIZE_M))
+	var cz: int = int(floor(pos.z / SPATIAL_CELL_SIZE_M))
+	for dx: int in range(-1, 2):
+		for dz: int in range(-1, 2):
+			var key: Vector2i = Vector2i(cx + dx, cz + dz)
+			if not _spatial_grid.has(key):
+				continue
+			var bucket: Array = _spatial_grid[key] as Array
+			for other_raw: Variant in bucket:
+				var other: Dictionary = other_raw as Dictionary
+				var opos: Vector3 = other["pos"] as Vector3
+				if absf(pos.y - opos.y) > 4.0:
+					continue
+				var min_d: float = radius + float(other["radius"]) + 0.35
+				var ddx: float = pos.x - opos.x
+				var ddz: float = pos.z - opos.z
+				if ddx * ddx + ddz * ddz < min_d * min_d:
+					return false
+
+	# Commit placement
+	var prop_idx: int = _placed_props.size()
+	var prop_id: String = "sd_%s_%04d_%s" % [zone_id.replace(" ", "").to_lower(), prop_idx, _sanitize_name(entry_id).left(24)]
+	var rec: Dictionary = {
+		"id": prop_id,
+		"entry_id": entry_id,
+		"zone_id": zone_id,
+		"terrace_id": terrace_id,
+		"role": role,
+		"mode": mode,
+		"pos": pos,
+		"rot_y": rot_y,
+		"scale": scale_f,
+		"footprint_radius": radius,
+		"hydrated_from": "pending",
+	}
+	_placed_props.append(rec)
+	_district_counts[zone_id] = int(_district_counts.get(zone_id, 0)) + 1
+	_unique_entry_ids[entry_id] = int(_unique_entry_ids.get(entry_id, 0)) + 1
+
+	var cell_key: Vector2i = Vector2i(cx, cz)
+	if not _spatial_grid.has(cell_key):
+		_spatial_grid[cell_key] = []
+	(_spatial_grid[cell_key] as Array).append({"pos": pos, "radius": radius})
+	return true
+
+
+# ============================================================================
+# Real Baked .glb Mesh Extraction for MultiMeshInstance3D (0 Orphan Leaks)
+# ============================================================================
+
+func _peek_entry_bounds(hydrator: SeedAssetHydrator, entry_id: String) -> AABB:
+	var proto: Dictionary = _get_or_extract_glb_prototype(hydrator, entry_id)
+	return proto.get("bounds", AABB(Vector3(-0.6, 0.0, -0.6), Vector3(1.2, 1.4, 1.2))) as AABB
+
+
+func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String) -> Dictionary:
+	if _prototype_cache.has(entry_id):
+		return _prototype_cache[entry_id] as Dictionary
+
+	var hres: Dictionary = hydrator.hydrate_asset(
+		entry_id,
+		null,
+		Transform3D.IDENTITY,
+		{"collision": false, "node_name": "Proto_%s" % entry_id}
+	)
+	var src: String = str(hres.get("hydrated_from", "fallback"))
+	var bounds: AABB = hres.get("bounds", AABB()) as AABB
+	var parts: Array = []
+	var root_node: Node3D = hres.get("node", null) as Node3D
+	if root_node != null:
+		_collect_visible_mesh_parts(root_node, Transform3D.IDENTITY, parts)
+		if bounds.size.length_squared() < 1e-5:
+			bounds = _compute_parts_aabb(parts)
+		root_node.free()
+
+	if bounds.size.length_squared() < 1e-5:
+		bounds = AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.0, 1.0))
+
+	var proto: Dictionary = {
+		"entry_id": entry_id,
+		"hydrated_from": src,
+		"bounds": bounds,
+		"parts": parts,
+	}
+	_prototype_cache[entry_id] = proto
+	return proto
+
+
+func _collect_visible_mesh_parts(node: Node, acc_xform: Transform3D, out_parts: Array) -> void:
+	var cur_xform: Transform3D = acc_xform
+	if node is Node3D:
+		var n3: Node3D = node as Node3D
+		if not n3.visible:
+			return
+		cur_xform = acc_xform * n3.transform
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var dup_mesh: Mesh = mi.mesh.duplicate(false) as Mesh
+			if dup_mesh != null:
+				var sc: int = dup_mesh.get_surface_count()
+				for s_idx: int in range(sc):
+					var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
+					if active_mat != null:
+						dup_mesh.surface_set_material(s_idx, active_mat)
+				out_parts.append({
+					"mesh": dup_mesh,
+					"local_xform": cur_xform,
+				})
+	for child: Node in node.get_children():
+		_collect_visible_mesh_parts(child, cur_xform, out_parts)
+
+
+func _compute_parts_aabb(parts: Array) -> AABB:
+	var has_any: bool = false
+	var acc: AABB = AABB()
+	for p_raw: Variant in parts:
+		var p: Dictionary = p_raw as Dictionary
+		var m: Mesh = p.get("mesh", null) as Mesh
+		if m == null:
+			continue
+		var xf: Transform3D = p.get("local_xform", Transform3D.IDENTITY) as Transform3D
+		var b: AABB = xf * m.get_aabb()
+		if not has_any:
+			acc = b
+			has_any = true
+		else:
+			acc = acc.merge(b)
+	return acc if has_any else AABB()
+
+
+func _compute_ground_lift_y(bounds: AABB) -> float:
+	if bounds.size.length_squared() < 1e-5:
+		return PROP_SURFACE_LIFT_M
+	if absf(bounds.position.y) <= 2.0:
+		return -bounds.position.y + PROP_SURFACE_LIFT_M
+	return PROP_SURFACE_LIFT_M
+
+
+# ============================================================================
+# Terrace & Geometry Helpers
+# ============================================================================
+
+func _get_theme(zone_id: String) -> Dictionary:
+	if DISTRICT_THEMES.has(zone_id):
+		return DISTRICT_THEMES[zone_id] as Dictionary
+	return DISTRICT_THEMES["Zone B"] as Dictionary
+
+
+func _find_terrace_at(px: float, pz: float, ref_y: float, terraces: Array) -> Dictionary:
+	var best: Dictionary = {}
+	var best_diff: float = INF
+	for t_raw: Variant in terraces:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		var tid: String = str(t.get("id", ""))
+		if tid == "seabed_harbor_basin" or tid == "t2_hydro_canal_bed":
+			continue
+		if (
+			px >= float(t["x_min"])
+			and px <= float(t["x_max"])
+			and pz >= float(t["z_min"])
+			and pz <= float(t["z_max"])
+		):
+			var dy: float = absf(float(t["top_y"]) - ref_y)
+			if dy < best_diff and dy <= 6.0:
+				best_diff = dy
+				best = t
+	return best
+
+
+func _has_higher_or_equal_terrace_at(px: float, pz: float, ref_y: float, terraces: Array) -> bool:
+	for t_raw: Variant in terraces:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		if (
+			px >= float(t["x_min"]) - 0.5
+			and px <= float(t["x_max"]) + 0.5
+			and pz >= float(t["z_min"]) - 0.5
+			and pz <= float(t["z_max"]) + 0.5
+		):
+			if float(t["top_y"]) >= ref_y - 0.5:
+				return true
+	return false
+
+
+func _has_strictly_higher_terrace_at(px: float, pz: float, ref_y: float, terraces: Array) -> bool:
+	for t_raw: Variant in terraces:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = t_raw as Dictionary
+		if (
+			px >= float(t["x_min"]) - 0.5
+			and px <= float(t["x_max"]) + 0.5
+			and pz >= float(t["z_min"]) - 0.5
+			and pz <= float(t["z_max"]) + 0.5
+		):
+			if float(t["top_y"]) > ref_y + 0.25:
+				return true
+	return false
+
+
+func _rotated_xz_half_extents(hx: float, hz: float, rot_y: float) -> Vector2:
+	var c: float = absf(cos(rot_y))
+	var s: float = absf(sin(rot_y))
+	return Vector2(hx * c + hz * s, hx * s + hz * c)
+
+
+func _sanitize_name(raw: String) -> String:
+	var out: String = raw.replace("/", "_").replace(":", "_").replace(" ", "_").replace(".", "_")
+	return out if not out.is_empty() else "prop"
+
+
+func _vec3(raw: Variant) -> Vector3:
+	if raw is Vector3:
+		return raw as Vector3
+	if raw is Array:
+		var arr: Array = raw as Array
+		if arr.size() >= 3:
+			return Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+	elif raw is Dictionary:
+		var d: Dictionary = raw as Dictionary
+		return Vector3(float(d.get("x", 0.0)), float(d.get("y", 0.0)), float(d.get("z", 0.0)))
+	return Vector3.ZERO
