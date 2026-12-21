@@ -33,6 +33,7 @@ import {
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c10_amb_redclaw_fiddler_crab';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -61,8 +62,64 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.15,
   nightGlow: 0.1,
   moodTint: 'amber_chitin',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'crustacean_crab',
+  archetype: 'arachnid_multileg',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'StoicConstruct',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.0065,
+  speciesRigTarget: 'crustacean_stalk_eye',
+  speciesClade: 'crustacean_crab',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.1,
+      eyeGlowHex: '#e8b24c',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
@@ -217,6 +274,10 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
+      const clear = (x, y, z) => {
+        if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+        else g.set(x - a, y - b, z - c, 0, 0);
+      };
       const rod = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
@@ -237,7 +298,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -295,7 +356,7 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD: Broad orbital brow + oralSculpt upper cavity + tall erect closely-set fiddler eyestalks
-  partMat('head', 'torso', [0, 11, 9], [-14, 6, 6], [14, 27, 20], ({ point, rod, loft }) => {
+  partMat('head', 'torso', [0, 11, 9], [-14, 6, 6], [14, 27, 20], ({ point, clear, rod, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeMudCarapace(x, y, z));
     loft(FIDDLER_PROFILE, 9, 16, (x, y, z, v, u, depth) => {
       if (z === 14 && Math.abs(x) <= 2) {
@@ -332,7 +393,7 @@ export function buildVisual(ctx = {}) {
 
     mouth.dentition({ point }, true);
 
-    // Tall slender erect fiddler-crab eyestalks with recessed orbital hoods & glossy black corneas
+    // Tall slender erect fiddler-crab eyestalks with recessed orbital hoods & clean Option B corneas
     for (const s of [-1, 1]) {
       rod(
         [
@@ -342,8 +403,12 @@ export function buildVisual(ctx = {}) {
         ],
         PAL.mudOchre
       );
-      // Dark backing behind recessed cornea + overhanging upper/lower orbital hood
-      fillBox(point, s * 5 - 1, 22, 12, s * 5 + 1, 23, 12, PAL.eyeBlack);
+      // E-OLD: purge any legacy painted eye voxels behind/inside orbital recess before clean Option B carve
+      for (let x = s * 5 - 1; x <= s * 5 + 1; x++) {
+        for (let y = 22; y <= 23; y++) {
+          for (let z = 12; z <= 14; z++) clear(x, y, z);
+        }
+      }
       fillBox(point, s * 5 - 1, 20, 12, s * 5 + 1, 21, 16, PAL.mudOchre, 'eyelid_skin');
       fillBox(point, s * 5 - 1, 24, 12, s * 5 + 1, 25, 16, PAL.mudOchre, 'eyelid_skin');
       fillBox(point, s * 5 - 1, 22, 13, s * 5 + 1, 23, 14, (x, y, z) => {
@@ -532,6 +597,9 @@ export function buildVisual(ctx = {}) {
       dispose();
     };
   }
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.eyeSockets = EYE_SOCKETS;
   return handle;
 }
 
@@ -558,6 +626,8 @@ export const EYE_SOCKETS = Object.freeze([
     irisHex: 0x1c1412,
     eyelidHex: 0x8e6b44,
     nocturnal: false,
+    nearLodMode: 'option_2_recessed_cornea',
+    farLodMode: 'option_1_baked_emissive',
   }),
   Object.freeze({
     side: 'R',
@@ -573,6 +643,8 @@ export const EYE_SOCKETS = Object.freeze([
     irisHex: 0x1c1412,
     eyelidHex: 0x8e6b44,
     nocturnal: false,
+    nearLodMode: 'option_2_recessed_cornea',
+    farLodMode: 'option_1_baked_emissive',
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
@@ -594,6 +666,9 @@ export const ASSET_ENTRY = Object.freeze({
   craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
   tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'plaza_coast_wetland', 'fiddler_crab']),
+  eyeProfile: EYE_PROFILE,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

@@ -25,6 +25,7 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c10_amb_redrock_sun_lizard';
 export const ITEM_ID = ASSET_ID;
@@ -100,8 +101,70 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.72,
   nightGlow: 0.55,
   moodTint: 'predator_gold',
+  nightEyeStyle: Object.freeze({
+    mode: 'luminous_iris_ring',
+    ringHex: '#f5b82e',
+    catchlightHex: '#fff4d2',
+    maxPupilFillRatio: 0.62,
+  }),
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'lizardfolk_reptile',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Low',
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.0075,
+  speciesRigTarget: 'reptile_face',
+  speciesClade: 'lizardfolk_reptile',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.55,
+      eyeGlowHex: '#f5b82e',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
@@ -506,6 +569,10 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
   handle.lodLevel = lodLevel;
   handle.lodStep = lodLevel >= 1 ? 2 : 1;
   handle.availableActions = AVAILABLE_ACTIONS;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.eyeSockets = EYE_SOCKETS;
+  handle.nightEyeStyle = EYE_PROFILE.nightEyeStyle;
   return handle;
 }
 
@@ -519,6 +586,10 @@ export function buildVisual(ctx = {}) {
       dispose();
     };
   }
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.eyeSockets = EYE_SOCKETS;
+  handle.nightEyeStyle = EYE_PROFILE.nightEyeStyle;
   return handle;
 }
 
@@ -561,12 +632,15 @@ export const EYE_SOCKETS = Object.freeze([
       max: Object.freeze([-0.0225, 0.0375, 0.0525]),
     }),
     center: Object.freeze([-0.03, 0.015, 0.03375]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.0075,
     pupilShape: 'VerticalSlit',
     irisHex: 0xdca024,
     eyelidHex: 0x7c4628,
     nocturnal: true,
+    nearLodMode: 'option_2_recessed_cornea',
+    farLodMode: 'option_1_baked_emissive',
+    nightEyeStyle: EYE_PROFILE.nightEyeStyle,
   }),
   Object.freeze({
     side: 'R',
@@ -576,12 +650,15 @@ export const EYE_SOCKETS = Object.freeze([
       max: Object.freeze([0.045, 0.0375, 0.0525]),
     }),
     center: Object.freeze([0.0375, 0.015, 0.03375]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.0075,
     pupilShape: 'VerticalSlit',
     irisHex: 0xdca024,
     eyelidHex: 0x7c4628,
     nocturnal: true,
+    nearLodMode: 'option_2_recessed_cornea',
+    farLodMode: 'option_1_baked_emissive',
+    nightEyeStyle: EYE_PROFILE.nightEyeStyle,
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
@@ -623,7 +700,14 @@ export const ASSET_ENTRY = Object.freeze({
     plainNamingVerified: true,
     speciesId: 'redrock_sun_lizard',
     animateStates: AVAILABLE_ACTIONS,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    nightEyeStyle: EYE_PROFILE.nightEyeStyle,
   }),
+  eyeProfile: EYE_PROFILE,
+  nightEyeStyle: EYE_PROFILE.nightEyeStyle,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

@@ -23,6 +23,7 @@ import {
   CONTRACT_VERSION,
 } from '../../../contracts/validators.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
 
 export const ITEM_ID = 'c2_fauna_mountain_brown_bear';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
@@ -85,6 +86,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.3,
   nightGlow: 0.15,
   moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -100,8 +105,8 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.02,
     pupilShape: 'Round',
-    irisHex: 0x4a2c16,
-    eyelidHex: 0x3b2618,
+    irisHex: '#4a2c16',
+    eyelidHex: '#3b2618',
     nocturnal: false,
   }),
   Object.freeze({
@@ -115,12 +120,64 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.02,
     pupilShape: 'Round',
-    irisHex: 0x4a2c16,
-    eyelidHex: 0x3b2618,
+    irisHex: '#4a2c16',
+    eyelidHex: '#3b2618',
     nocturnal: false,
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'bear_ursid',
+  archetype: 'heavy_biped',
+  intelligenceTier: 'Medium',
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.02,
+  speciesRigTarget: 'bear_ursine',
+  speciesClade: 'bear_ursid',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#181414',
+      eyelidHex: '#3b2618',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#3b2618' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#3b2618' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#362216',
+      backingHex: '#181414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#4a2c16',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
@@ -140,9 +197,11 @@ export const motionProfile = Object.freeze({
   anatomicalPreset: 'plantigrade',
   bendSign: 1,
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   intelligenceTier: 'Low',
   attackStyle: 'bear_maul',
-  emergentActions: Object.freeze(['bipedal_stand_roar', 'paw_lick_groom', 'doze', 'sleep', 'tantrum', 'flee_panic']),
+  emergentActions: Object.freeze(['bipedal_stand_roar', 'paw_lick_groom', 'doze', 'sleep', 'flee_panic']),
 });
 
 // Actions validated by CreatureActions.actionNames; `stand` is exposed via wrapper.
@@ -365,6 +424,9 @@ function wrapBearHandle(handle) {
 
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
+  handle.eyeSockets = EYE_SOCKETS;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
   handle.animate = function animateBrownBear(t, clip = 'idle', params) {
     const resolved = clip === 'stand' ? 'roar' : clip;
     return baseAnimate(t, resolved, params);
@@ -667,6 +729,8 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile,
   motionFit,
   availableActions,
@@ -679,6 +743,8 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE_M,
     plainNamingVerified: true,
     animateStates: availableActions,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
   }),
   createInstance,
   buildVisual,

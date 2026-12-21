@@ -28,6 +28,7 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c10_amb_redtail_squirrel';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -86,6 +87,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.3,
   nightGlow: 0.15,
   moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -623,6 +628,9 @@ export function buildVisual(ctx = {}) {
 
   const handle = model.complete();
   handle.groundOffsetY = 0;
+  handle.eyeSockets = EYE_SOCKETS;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -678,10 +686,10 @@ export const EYE_SOCKETS = Object.freeze([
     bone: 'head',
     bounds: Object.freeze({
       min: Object.freeze([-0.039, 0.0, 0.026]),
-      max: Object.freeze([-0.026, 0.026, 0.0455]),
+      max: Object.freeze([-0.0325, 0.026, 0.052]),
     }),
-    center: Object.freeze([-0.0325, 0.013, 0.03575]),
-    facing: Object.freeze([0, 0, 1]),
+    center: Object.freeze([-0.0326, 0.013, 0.0422]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.0065,
     pupilShape: 'Round',
     irisHex: '#241812',
@@ -692,11 +700,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.026, 0.0, 0.026]),
-      max: Object.freeze([0.039, 0.026, 0.0455]),
+      min: Object.freeze([0.0325, 0.0, 0.026]),
+      max: Object.freeze([0.039, 0.026, 0.052]),
     }),
-    center: Object.freeze([0.0325, 0.013, 0.03575]),
-    facing: Object.freeze([0, 0, 1]),
+    center: Object.freeze([0.0389, 0.013, 0.0422]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.0065,
     pupilShape: 'Round',
     irisHex: '#241812',
@@ -705,6 +713,58 @@ export const EYE_SOCKETS = Object.freeze([
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'rodent_lagomorph',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.0065,
+  speciesRigTarget: 'rodent_squirrel',
+  speciesClade: 'rodent_lagomorph',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#241711',
+      eyelidHex: '#7d3a1a',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7d3a1a' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7d3a1a' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#ad552b',
+      backingHex: '#6d3b3f',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#241812',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
@@ -737,6 +797,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   creatureMeta: Object.freeze({
     rigCategory: 'small_mammal',
     sizeTier: 'tiny_critter',
@@ -749,6 +811,8 @@ export const ASSET_ENTRY = Object.freeze({
     familyId: 'fam_c10_woodland_rodent',
     plainNamingVerified: true,
     animateStates: availableActions,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
   }),
   createInstance,
   createArchetypeMeta,

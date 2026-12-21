@@ -16,6 +16,7 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 const ASSET_ID = 'cfam_lizardfolk_marsh_hierarchy';
 const VOXEL_SIZE_METERS = 0.017;
@@ -94,20 +95,38 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'attack_claw_r',
 ]);
 
+export const NIGHT_EYE_STYLE = Object.freeze({
+  mode: 'luminous_iris_ring',
+  ringHex: '#f5b82e',
+  catchlightHex: '#fff4d2',
+  maxPupilFillRatio: 0.62,
+});
+
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'VerticalSlit',
   nocturnalDilate: true,
   nightGlow: 0.44,
   moodTint: Object.freeze([0.92, 0.76, 0.16]),
+  nightEyeStyle: NIGHT_EYE_STYLE,
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 
 export const INTELLIGENCE_TIER = 'High';
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'lizardfolk_reptile',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Medium',
+  dignityTier: 'WildPredator',
+});
 
 export const EMERGENT_ACTIONS = Object.freeze([
   'doze',
   'sleep',
   'dance',
-  'tantrum',
   'flee_panic',
 ]);
 
@@ -178,9 +197,10 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.017,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xe8be28,
+    irisHex: 0xf5b82e,
     eyelidHex: 0x3f5e36,
     nocturnal: true,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
   Object.freeze({
     side: 'R',
@@ -193,12 +213,56 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.017,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xe8be28,
+    irisHex: 0xf5b82e,
     eyelidHex: 0x3f5e36,
     nocturnal: true,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.017,
+  speciesRigTarget: 'reptilian_lizardfolk',
+  speciesClade: 'lizardfolk_reptile',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 3,
+      eyeHeightV: 3,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#1c2b1d',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#1e3f33',
+      backingHex: '#2e1722',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.44,
+      eyeGlowHex: '#f5b82e',
+    },
+  },
+});
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
@@ -250,8 +314,9 @@ const PALATE_HEX = 0x863244;
 const GUM_HEX = 0x5c2030;
 const TONGUE_HEX = 0xd45668;
 const TEETH_HEX = 0xf2e4bf;
-const EYE_IRIS_HEX = 0xf2ba24;
+const EYE_IRIS_HEX = 0xf5b82e;
 const EYE_SLIT_HEX = 0x141210;
+const EYE_CATCHLIGHT_HEX = 0xfff4d2;
 
 const ORAL_META = Object.freeze({
   back: 12,
@@ -746,11 +811,12 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
         ],
         scaleRidgeMoss
       );
-      // Option B recessed reptilian elite eye socket: clear outer recess, solid dark backing, layered cornea + slit, 2-vox brow overhang & lower shutter
+      // Option B recessed reptilian elite eye socket: clear outer recess, solid dark backing, layered amber iris + slit + catchlight, 2-vox brow overhang & lower shutter
       clear(s * 7, 93, 10, s * 7, 95, 12);
       box(s * 4, 92, 9, s * 4, 96, 12, 0x141012);
       box(s * 5, 93, 10, s * 7, 95, 12, EYE_IRIS_HEX, 'eye_cornea');
       box(s * 6, 93, 11, s * 7, 95, 11, EYE_SLIT_HEX, 'eye_cornea');
+      set(s * 7, 95, 12, EYE_CATCHLIGHT_HEX, 'eye_cornea');
       box(s * 5, 96, 10, s * 7, 97, 13, scaleRidgeMoss, 'eyelid_skin');
       box(s * 5, 92, 10, s * 7, 92, 12, scaleRidgeMoss, 'eyelid_skin');
       box(s * 6, 93, 9, s * 7, 95, 9, scaleRidgeMoss, 'eyelid_skin');
@@ -758,7 +824,7 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
 
     clear(-12, 79, 12, 12, 88, 29);
 
-    // Sculpted vaulted upper oral palate dome + alveolar gum rim
+    // Sculpted vaulted upper oral palate dome + recessed interior alveolar gum rim (exterior rim stays scale-clad)
     for (let z = 13; z <= 25; z += 1) {
       const outerHw = z <= 16 ? 5 : z <= 21 ? 4 : 3;
       const innerHw = outerHw - 1;
@@ -770,13 +836,14 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
           set(x, 89 + vault, z, PALATE_HEX);
           set(x, 89 + vault + 1, z, primaryScale);
         } else {
-          set(x, 89, z, GUM_HEX);
+          set(x, 89, z, z >= 25 ? primaryScale : GUM_HEX);
         }
       }
-      set(-outerHw, 89, z, GUM_HEX);
-      set(outerHw, 89, z, GUM_HEX);
+      // Exterior closed jawline lip rim strictly wears outer scale skin (zero exterior maroon gum bleed)
+      set(-outerHw, 89, z, primaryScale);
+      set(outerHw, 89, z, primaryScale);
     }
-    box(-2, 89, 26, 2, 90, 26, GUM_HEX);
+    box(-2, 89, 26, 2, 90, 26, primaryScale);
 
     // Serrated upper reptilian teeth
     for (const s of [-1, 1]) {
@@ -786,8 +853,11 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
       box(s * 2, 88, 24, s * 2, 89, 24, TEETH_HEX);
     }
 
-    // Sealed dark pharynx wall at z = 7..12 covering all 5x5 oral rays
-    box(-5, 83, 7, 5, 92, ORAL_META.back, THROAT_HEX);
+    // Sealed dark pharynx wall at z = 7..12 strictly recessed inside outer cheek scales (zero exterior bleed)
+    box(-3, 83, 7, 3, 92, ORAL_META.back, THROAT_HEX);
+    for (const s of [-1, 1]) {
+      box(s * 4, 84, 7, s * 5, 91, ORAL_META.back, scaleDeepTeal);
+    }
 
     // Form: broad_crest (tall flared basilisk crest + jaw frills) vs base
     if (isBroadCrest) {
@@ -861,7 +931,7 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
 
   // 8. JAW ([0, 87, 9]) - Concealed condyle, elongated U-trough mandible, grooved tongue & fangs
   part('jaw', 'head', [0, 87, 9], [-8, 81, 6], [8, 91, 27], ({ set, box, ellipsoid }) => {
-    box(-4, 85, 7, 4, 89, 9, GUM_HEX);
+    box(-3, 85, 7, 3, 89, 9, scaleDeepTeal);
     ellipsoid(0, 87, 9, 4.0, 2.4, 2.2, scaleDeepTeal);
 
     for (let z = 10; z <= 26; z += 1) {
@@ -871,10 +941,13 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
 
       for (let x = -hw; x <= hw; x += 1) {
         const ax = Math.abs(x);
-        const onRim = ax >= hw - 1 || z >= 25;
-        if (onRim) {
-          box(x, botY, z, x, 87, z, z >= 24 ? primaryScale : scaleDeepTeal);
-          set(x, 88, z, z >= 26 ? primaryScale : GUM_HEX);
+        const onOuterRim = ax === hw || z >= 25;
+        const onInnerRim = !onOuterRim && ax === hw - 1;
+        if (onOuterRim) {
+          box(x, botY, z, x, 88, z, z >= 24 ? primaryScale : scaleDeepTeal);
+        } else if (onInnerRim) {
+          box(x, botY, z, x, 87, z, scaleDeepTeal);
+          set(x, 88, z, GUM_HEX);
         } else {
           box(x, botY, z, x, botY + 1, z, scaleBellyOchre);
           if (ax === 0) {
@@ -1296,6 +1369,9 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
+  nightEyeStyle: NIGHT_EYE_STYLE,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentActions: EMERGENT_ACTIONS,
   creatureMeta: Object.freeze({
@@ -1321,6 +1397,9 @@ export const ASSET_ENTRY = Object.freeze({
     animateStates: Object.freeze(['idle', 'walk', 'run', 'swim', 'attack', 'attack_tail_sweep', 'roar']),
     motionFit: MOTION_FIT,
     eyeProfile: EYE_PROFILE,
+    nightEyeStyle: NIGHT_EYE_STYLE,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
     intelligenceTier: INTELLIGENCE_TIER,
     emergentActions: EMERGENT_ACTIONS,
   }),

@@ -26,12 +26,17 @@ import {
   CONTRACT_VERSION,
 } from '../../../contracts/validators.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
 
 export const ITEM_ID = 'c5_fau_thicket_hedgehog';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
 export const VOXEL_SIZE_M = 0.006;
 
-export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31, });
 
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
@@ -299,6 +304,9 @@ function wrapHedgehogHandle(handle) {
 
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
+  handle.eyeSockets = EYE_SOCKETS;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
   handle.animate = function animateC5Hedgehog(t, clip = 'idle', params) {
     if (clip === 'curl') {
       const res = baseAnimate(t, 'sleep', params);
@@ -636,11 +644,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.042, -0.006, 0.024]),
-      max: Object.freeze([-0.03, 0.018, 0.048]),
+      min: Object.freeze([-0.042, 0.0, 0.024]),
+      max: Object.freeze([-0.036, 0.012, 0.048]),
     }),
-    center: Object.freeze([-0.036, 0.006, 0.036]),
-    facing: Object.freeze([0, 0, 1]),
+    center: Object.freeze([-0.042, 0.006, 0.036]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.006,
     pupilShape: 'Round',
     irisHex: 0x1a1412,
@@ -651,11 +659,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.036, -0.006, 0.024]),
-      max: Object.freeze([0.048, 0.018, 0.048]),
+      min: Object.freeze([0.042, 0.0, 0.024]),
+      max: Object.freeze([0.048, 0.012, 0.048]),
     }),
-    center: Object.freeze([0.042, 0.006, 0.036]),
-    facing: Object.freeze([0, 0, 1]),
+    center: Object.freeze([0.048, 0.006, 0.036]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.006,
     pupilShape: 'Round',
     irisHex: 0x1a1412,
@@ -664,6 +672,58 @@ export const EYE_SOCKETS = Object.freeze([
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'rodent_lagomorph',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.006,
+  speciesRigTarget: 'rodent_hedgehog',
+  speciesClade: 'rodent_lagomorph',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#0d0c0c',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#cab596',
+      backingHex: '#9e5862',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#e8b24c',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const ASSET_ENTRY = Object.freeze({
   contractVersion: CONTRACT_VERSION,
@@ -697,6 +757,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   creatureMeta: Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'small_fauna',
@@ -706,6 +768,8 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE_M,
     plainNamingVerified: true,
     animateStates: availableActions,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
   }),
   createInstance,
   buildVisual,

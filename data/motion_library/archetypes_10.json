@@ -1,0 +1,1519 @@
+{
+  "schemaVersion": 1,
+  "libraryId": "chronicles_of_the_cinder_crown_motion_archetypes",
+  "wave": "S4W7-P1-01",
+  "unitConventions": {
+    "angles": "deg",
+    "translations": "m",
+    "phase": "normalized_0_1"
+  },
+  "engineNeutral": true,
+  "targets": [
+    "js_showcase",
+    "godot_4_7_rust_gdext"
+  ],
+  "softIk": {
+    "softIkKneeThreshold": 0.94,
+    "softIkKneeAsymptote": 0.99,
+    "pelvisDropThreshold": 0.96,
+    "poleFlipForbidden": true,
+    "solver": "analytic_2bone_soft_ik_damped"
+  },
+  "conventions": {
+    "bipedContacts": [
+      "L",
+      "R"
+    ],
+    "quadrupedContacts": [
+      "BL",
+      "BR",
+      "FL",
+      "FR"
+    ],
+    "referenceJoints": {
+      "biped": [
+        "pelvis",
+        "torso",
+        "arm_L_upper",
+        "arm_L_lower",
+        "arm_R_upper",
+        "arm_R_lower"
+      ],
+      "quadruped": [
+        "pelvis",
+        "torso",
+        "tail_0",
+        "tail_1",
+        "tail_2"
+      ]
+    },
+    "legBendSignMeaning": {
+      "forwardKnee": 1,
+      "reverseKnee": -1
+    },
+    "existingPresetMapping": {
+      "heavy_biped": "humanoid",
+      "agile_biped": "humanoid",
+      "digitigrade_predator": "canid|digitigrade_biped",
+      "ungulate_quadruped": "ungulate",
+      "avian_percher_and_raptor": "avian",
+      "draconic_winged_apex": "heavy|digitigrade_biped"
+    },
+    "jointAliasTable": {
+      "pelvis": {
+        "romKey": "pelvis",
+        "side": "C",
+        "canonicalBone": "pelvis"
+      },
+      "spine": {
+        "romKey": "spine",
+        "side": "C",
+        "canonicalBone": "spine"
+      },
+      "torso": {
+        "romKey": "torso",
+        "side": "C",
+        "canonicalBone": "chest"
+      },
+      "neck": {
+        "romKey": "neck",
+        "side": "C",
+        "canonicalBone": "neck"
+      },
+      "head": {
+        "romKey": "head",
+        "side": "C",
+        "canonicalBone": "head"
+      },
+      "jaw": {
+        "romKey": "jaw",
+        "side": "C",
+        "canonicalBone": "jaw"
+      },
+      "ear": {
+        "romKey": "ear",
+        "side": "C",
+        "canonicalBone": "ear"
+      },
+      "arm_L": {
+        "romKey": "arm_upper",
+        "side": "L",
+        "canonicalBone": "upperArm.L",
+        "legacyName": "arm_L_upper"
+      },
+      "arm_R": {
+        "romKey": "arm_upper",
+        "side": "R",
+        "canonicalBone": "upperArm.R",
+        "legacyName": "arm_R_upper"
+      },
+      "forearm_L": {
+        "romKey": "arm_lower",
+        "side": "L",
+        "canonicalBone": "forearm.L",
+        "legacyName": "arm_L_lower"
+      },
+      "forearm_R": {
+        "romKey": "arm_lower",
+        "side": "R",
+        "canonicalBone": "forearm.R",
+        "legacyName": "arm_R_lower"
+      },
+      "leg_L": {
+        "romKey": "leg_upper",
+        "side": "L",
+        "canonicalBone": "thigh.L",
+        "legacyName": "leg_L_upper"
+      },
+      "leg_R": {
+        "romKey": "leg_upper",
+        "side": "R",
+        "canonicalBone": "thigh.R",
+        "legacyName": "leg_R_upper"
+      },
+      "leg_FL": {
+        "romKey": "leg_upper",
+        "side": "L",
+        "canonicalBone": "leg_FL_upper"
+      },
+      "leg_FR": {
+        "romKey": "leg_upper",
+        "side": "R",
+        "canonicalBone": "leg_FR_upper"
+      },
+      "leg_BL": {
+        "romKey": "leg_upper",
+        "side": "L",
+        "canonicalBone": "leg_BL_upper"
+      },
+      "leg_BR": {
+        "romKey": "leg_upper",
+        "side": "R",
+        "canonicalBone": "leg_BR_upper"
+      },
+      "knee_L": {
+        "romKey": "leg_lower_plantigrade",
+        "digitigradeRomKey": "leg_lower_digitigrade",
+        "side": "L",
+        "canonicalBone": "shin.L",
+        "legacyName": "leg_L_lower"
+      },
+      "knee_R": {
+        "romKey": "leg_lower_plantigrade",
+        "digitigradeRomKey": "leg_lower_digitigrade",
+        "side": "R",
+        "canonicalBone": "shin.R",
+        "legacyName": "leg_R_lower"
+      },
+      "foot_L": {
+        "romKey": "foot_ankle",
+        "side": "L",
+        "canonicalBone": "foot.L",
+        "legacyName": "foot_L"
+      },
+      "foot_R": {
+        "romKey": "foot_ankle",
+        "side": "R",
+        "canonicalBone": "foot.R",
+        "legacyName": "foot_R"
+      },
+      "wing_L": {
+        "romKey": "wing_shoulder",
+        "side": "L",
+        "canonicalBone": "wing_L_shoulder"
+      },
+      "wing_R": {
+        "romKey": "wing_shoulder",
+        "side": "R",
+        "canonicalBone": "wing_R_shoulder"
+      },
+      "wing_elbow_L": {
+        "romKey": "wing_elbow",
+        "side": "L",
+        "canonicalBone": "wing_L_elbow"
+      },
+      "wing_elbow_R": {
+        "romKey": "wing_elbow",
+        "side": "R",
+        "canonicalBone": "wing_R_elbow"
+      },
+      "wing_wrist_L": {
+        "romKey": "wing_wrist_outer",
+        "side": "L",
+        "canonicalBone": "wing_L_wrist"
+      },
+      "wing_wrist_R": {
+        "romKey": "wing_wrist_outer",
+        "side": "R",
+        "canonicalBone": "wing_R_wrist"
+      },
+      "tail_0": {
+        "romKey": "tail",
+        "side": "C",
+        "canonicalBone": "tail_0"
+      },
+      "tail_1": {
+        "romKey": "tail",
+        "side": "C",
+        "canonicalBone": "tail_1"
+      },
+      "tail_2": {
+        "romKey": "tail",
+        "side": "C",
+        "canonicalBone": "tail_2"
+      },
+      "pincer_L": {
+        "romKey": "pincer",
+        "side": "L",
+        "canonicalBone": "pincer_L"
+      },
+      "pincer_R": {
+        "romKey": "pincer",
+        "side": "R",
+        "canonicalBone": "pincer_R"
+      },
+      "fin_L": {
+        "romKey": "fin",
+        "side": "L",
+        "canonicalBone": "fin_L"
+      },
+      "fin_R": {
+        "romKey": "fin",
+        "side": "R",
+        "canonicalBone": "fin_R"
+      },
+      "fin_dorsal": {
+        "romKey": "fin",
+        "side": "C",
+        "canonicalBone": "fin_dorsal"
+      },
+      "tentacle_0": {
+        "romKey": "tentacle",
+        "side": "C",
+        "canonicalBone": "tentacle_0"
+      },
+      "core": {
+        "romKey": "core",
+        "side": "C",
+        "canonicalBone": "core",
+        "scaleVolumeConserved": true
+      }
+    },
+    "bendSignContract": {
+      "kneeTemplateSign": "positive_flexion_magnitude_deg",
+      "runtimeFormula": "effectiveKneeRxDeg = archetype.bendSign * templateKneeRxDeg",
+      "plantigradeBendSign": 1,
+      "plantigradeRangeDeg": [
+        0,
+        132
+      ],
+      "digitigradeBendSign": -1,
+      "digitigradeRangeDeg": [
+        -118,
+        0
+      ],
+      "elbowFormula": "forearmRxDeg is stored signed negative [-135, 0] directly across all archetypes",
+      "lateralRollMirroring": "Right side (+X) abduction is +rz; Left side (-X) abduction is -rz (mirrorSignL = -1)"
+    }
+  },
+  "archetypes": [
+    {
+      "id": "heavy_biped",
+      "index": 1,
+      "displayName": "Heavy Biped",
+      "legacyPreset": "humanoid",
+      "examples": [
+        "ogre",
+        "troll",
+        "golem",
+        "colossus",
+        "mandrake",
+        "treant",
+        "magmaape"
+      ],
+      "contacts": [
+        "L",
+        "R"
+      ],
+      "contactOrder": [
+        "L",
+        "R"
+      ],
+      "phaseOffsets": {
+        "L": 0,
+        "R": 0.5
+      },
+      "bendSign": 1,
+      "gaits": {
+        "walk": {
+          "duty": 0.68,
+          "phaseOffsets": [
+            0,
+            0.5
+          ],
+          "doubleSupportFraction": 0.36,
+          "stepFrequencyHzRef": 0.72,
+          "forwardLeanDeg": 6,
+          "airborneSuspension": false
+        },
+        "run": {
+          "duty": 0.5,
+          "phaseOffsets": [
+            0,
+            0.5
+          ],
+          "doubleSupportFraction": 0,
+          "stepFrequencyHzRef": 1.25,
+          "forwardLeanDeg": 12,
+          "airborneSuspension": false
+        }
+      },
+      "kneeProfileDeg": {
+        "type": "double_peak_heavy",
+        "minKneeFlexionDeg": 6,
+        "stanceYieldPeakDeg": 18,
+        "stanceYieldPhaseU": 0.25,
+        "midStanceDeg": 10,
+        "swingPeakDeg": 42,
+        "swingPeakPhaseU": 0.42,
+        "terminalSwingDeg": 12
+      },
+      "footRollDeg": {
+        "heelStrike": 8,
+        "midStanceFlat": 0,
+        "toeOff": -16
+      },
+      "pelvisMotion": {
+        "lateralComShiftHipWidthFraction": 0.055,
+        "lateralComShiftLabel": "+/-5.5% hipWidth",
+        "verticalBobLegFraction": 0.035,
+        "twistDeg": 9,
+        "rollDeg": 7.5,
+        "lateralComShiftReferenceMm": 22
+      },
+      "hipAbduction": {
+        "mode": "belly_circumduction",
+        "swingOutwardAbductionDeg": 14,
+        "clearanceLiftMarginM": 0.06
+      },
+      "armSwing": {
+        "mode": "heavy_lagging_pendulum",
+        "phaseLag": 0.12,
+        "upperSwingGain": 0.72,
+        "elbowFlexBaseDeg": 24,
+        "elbowLagGain": 0.35,
+        "occupiedHandLockSupported": true
+      },
+      "torsoCounterRotation": {
+        "yawRatio": -1.25,
+        "rollRatio": -0.85,
+        "pitchSwayDeg": 4
+      },
+      "jointChains": {
+        "spine": [
+          "pelvis",
+          "spine",
+          "torso",
+          "neck",
+          "head"
+        ],
+        "armL": [
+          "arm_L",
+          "forearm_L"
+        ],
+        "armR": [
+          "arm_R",
+          "forearm_R"
+        ],
+        "legL": [
+          "leg_L",
+          "knee_L",
+          "foot_L"
+        ],
+        "legR": [
+          "leg_R",
+          "knee_R",
+          "foot_R"
+        ]
+      },
+      "clearance": {
+        "bellyClearanceMinM": 0.06,
+        "chestClearanceMinM": 0.05,
+        "maxPenetrationToleranceM": 0.015
+      }
+    },
+    {
+      "id": "agile_biped",
+      "index": 2,
+      "displayName": "Agile Biped",
+      "legacyPreset": "humanoid",
+      "examples": [
+        "17_playable_races",
+        "goblin",
+        "orc",
+        "bandit",
+        "vampire",
+        "skeleton",
+        "dragonkin"
+      ],
+      "contacts": [
+        "L",
+        "R"
+      ],
+      "contactOrder": [
+        "L",
+        "R"
+      ],
+      "phaseOffsets": {
+        "L": 0,
+        "R": 0.5
+      },
+      "bendSign": 1,
+      "gaits": {
+        "walk": {
+          "duty": 0.6,
+          "phaseOffsets": [
+            0,
+            0.5
+          ],
+          "doubleSupportFraction": 0.2,
+          "stepFrequencyHzRef": 0.96,
+          "forwardLeanDeg": 3.5,
+          "airborneSuspension": false
+        },
+        "run": {
+          "duty": 0.38,
+          "phaseOffsets": [
+            0,
+            0.5
+          ],
+          "doubleSupportFraction": 0,
+          "stepFrequencyHzRef": 1.85,
+          "forwardLeanDeg": 11,
+          "airborneSuspension": true
+        }
+      },
+      "kneeProfileDeg": {
+        "type": "double_peak_athletic",
+        "minKneeFlexionDeg": 6,
+        "forbidStiffPlankZeroDeg": true,
+        "stanceYieldPeakDeg": 14,
+        "stanceYieldPhaseU": 0.22,
+        "midStanceDeg": 6,
+        "midStancePhaseU": 0.55,
+        "swingPeakDeg": 58,
+        "swingPeakPhaseU": 0.42,
+        "terminalSwingDeg": 10,
+        "terminalSwingPhaseU": 0.95
+      },
+      "footRollDeg": {
+        "heelStrike": 10,
+        "midStanceFlat": 0,
+        "toeOff": -22,
+        "phases": [
+          {
+            "name": "heel",
+            "angleDeg": 10,
+            "stanceU": 0
+          },
+          {
+            "name": "flat",
+            "angleDeg": 0,
+            "stanceU": 0.42
+          },
+          {
+            "name": "toe_off",
+            "angleDeg": -22,
+            "stanceU": 1
+          }
+        ]
+      },
+      "pelvisMotion": {
+        "lateralComShiftHipWidthFraction": 0.025,
+        "lateralComShiftLabel": "+/-2.5% hipWidth",
+        "verticalBobLegFraction": 0.045,
+        "twistDeg": 10.5,
+        "rollDeg": 5,
+        "lateralComShiftReferenceMm": 7.5
+      },
+      "armSwing": {
+        "mode": "counter_phase_pendulum",
+        "phaseLag": 0,
+        "upperSwingGain": 0.9,
+        "elbowFlexBaseDeg": 20,
+        "elbowRunFlexAddDeg": 32,
+        "occupiedHandLockSupported": true
+      },
+      "torsoCounterRotation": {
+        "enabled": true,
+        "yawRatio": -2,
+        "rollRatio": -1,
+        "chestPelvisOpposition": true
+      },
+      "jointChains": {
+        "spine": [
+          "pelvis",
+          "spine",
+          "torso",
+          "neck",
+          "head"
+        ],
+        "armL": [
+          "arm_L",
+          "forearm_L"
+        ],
+        "armR": [
+          "arm_R",
+          "forearm_R"
+        ],
+        "legL": [
+          "leg_L",
+          "knee_L",
+          "foot_L"
+        ],
+        "legR": [
+          "leg_R",
+          "knee_R",
+          "foot_R"
+        ]
+      },
+      "clearance": {
+        "bellyClearanceMinM": 0.03,
+        "chestClearanceMinM": 0.035,
+        "maxPenetrationToleranceM": 0.015
+      }
+    },
+    {
+      "id": "digitigrade_predator",
+      "index": 3,
+      "displayName": "Digitigrade Predator",
+      "legacyPreset": "canid|digitigrade_biped",
+      "examples": [
+        "wolf",
+        "cat",
+        "fox",
+        "dog",
+        "leopard",
+        "kobold",
+        "tyrant",
+        "werewolf"
+      ],
+      "contacts": [
+        "BL",
+        "BR",
+        "FL",
+        "FR"
+      ],
+      "bipedContacts": [
+        "L",
+        "R"
+      ],
+      "bendSign": -1,
+      "gaits": {
+        "walk": {
+          "pattern": "four_beat_lateral_sequence",
+          "contactOrder": [
+            "BL",
+            "BR",
+            "FL",
+            "FR"
+          ],
+          "phaseOffsets": [
+            0,
+            0.5,
+            0.25,
+            0.75
+          ],
+          "phaseOffsetsById": {
+            "BL": 0,
+            "BR": 0.5,
+            "FL": 0.25,
+            "FR": 0.75
+          },
+          "duty": 0.68,
+          "airborneSuspension": false
+        },
+        "trot": {
+          "pattern": "diagonal_trot",
+          "contactOrder": [
+            "BL",
+            "BR",
+            "FL",
+            "FR"
+          ],
+          "phaseOffsets": [
+            0,
+            0.5,
+            0.5,
+            0
+          ],
+          "phaseOffsetsById": {
+            "BL": 0,
+            "BR": 0.5,
+            "FL": 0.5,
+            "FR": 0
+          },
+          "duty": 0.46,
+          "airborneSuspension": false
+        },
+        "rotary_gallop": {
+          "pattern": "rotary_gallop",
+          "contactOrder": [
+            "BL",
+            "BR",
+            "FL",
+            "FR"
+          ],
+          "phaseOffsets": [
+            0,
+            0.12,
+            0.55,
+            0.68
+          ],
+          "phaseOffsetsById": {
+            "BL": 0,
+            "BR": 0.12,
+            "FL": 0.55,
+            "FR": 0.68
+          },
+          "duty": 0.32,
+          "airborneSuspension": true,
+          "spineFlexionExtensionWave": {
+            "enabled": true,
+            "amplitudeDeg": 16,
+            "pelvisPitchRatio": -0.55,
+            "phaseOffset": 0.88,
+            "flightPhases": [
+              "extended_after_hind_pushoff",
+              "collected_after_fore_pushoff"
+            ]
+          }
+        }
+      },
+      "bipedDigitigrade": {
+        "preset": "digitigrade_biped",
+        "bendSign": -1,
+        "ankleLimitWallDeg": -94.5,
+        "reverseAnkleSafeMarginDeg": 12,
+        "ankleClampMinDeg": -82.5,
+        "ankleClampMaxDeg": 35,
+        "kneeGain": 1.5,
+        "forwardLeanDeg": 8
+      },
+      "spineWave": {
+        "flexionGain": 0.17,
+        "yawTransferDeg": 4,
+        "rollDeg": 3.5
+      },
+      "jointChains": {
+        "spine": [
+          "pelvis",
+          "spine",
+          "torso",
+          "neck",
+          "head",
+          "jaw"
+        ],
+        "tail": [
+          "tail_0",
+          "tail_1",
+          "tail_2"
+        ],
+        "legs": [
+          "leg_FL",
+          "leg_FR",
+          "leg_BL",
+          "leg_BR",
+          "knee_L",
+          "knee_R",
+          "foot_L",
+          "foot_R"
+        ]
+      },
+      "pelvisMotion": {
+        "lateralComShiftHipWidthFraction": 0.022,
+        "lateralComShiftReferenceMm": 6.5,
+        "pelvisRollDeg": 3.5,
+        "pelvisYawDeg": 6
+      },
+      "clearance": {
+        "bellyClearanceMinM": 0.035,
+        "chestClearanceMinM": 0.035,
+        "maxPenetrationToleranceM": 0.015
+      }
+    },
+    {
+      "id": "ungulate_quadruped",
+      "index": 4,
+      "displayName": "Ungulate Quadruped",
+      "legacyPreset": "ungulate",
+      "examples": [
+        "deer",
+        "horse",
+        "cattle",
+        "sheep",
+        "goat",
+        "pig",
+        "rhino",
+        "mammoth",
+        "camel",
+        "yak"
+      ],
+      "contacts": [
+        "BL",
+        "BR",
+        "FL",
+        "FR"
+      ],
+      "bendSignByPair": {
+        "fore": -1,
+        "hind": 1
+      },
+      "gaits": {
+        "walk": {
+          "pattern": "four_beat_lateral_sequence",
+          "phaseOffsets": [
+            0,
+            0.5,
+            0.25,
+            0.75
+          ],
+          "phaseOffsetsById": {
+            "BL": 0,
+            "BR": 0.5,
+            "FL": 0.25,
+            "FR": 0.75
+          },
+          "duty": 0.66,
+          "airborneSuspension": false
+        },
+        "trot": {
+          "pattern": "diagonal_trot",
+          "phaseOffsets": [
+            0,
+            0.5,
+            0.5,
+            0
+          ],
+          "phaseOffsetsById": {
+            "BL": 0,
+            "BR": 0.5,
+            "FL": 0.5,
+            "FR": 0
+          },
+          "duty": 0.48,
+          "airborneSuspension": false
+        },
+        "canter_gallop": {
+          "pattern": "transverse_gallop",
+          "phaseOffsets": [
+            0,
+            0.12,
+            0.375,
+            0.505
+          ],
+          "phaseOffsetsById": {
+            "BL": 0,
+            "BR": 0.12,
+            "FL": 0.375,
+            "FR": 0.505
+          },
+          "duty": 0.34,
+          "airborneSuspension": true
+        }
+      },
+      "megafaunaDisableAirborneSuspension": true,
+      "megafaunaSpecies": [
+        "mammoth",
+        "rhino"
+      ],
+      "fetlockBreakover": {
+        "enabled": true,
+        "stanceLoadExtensionDeg": 24,
+        "toeOffSnapFlexDeg": -18,
+        "breakoverStartStanceU": 0.78
+      },
+      "headBobCounterbalance": {
+        "enabled": true,
+        "mode": "vertical_head_bob_counterbalance",
+        "amplitudeDeg": 9.5,
+        "frequencyMultiplier": 2,
+        "phaseOffset": 0.15
+      },
+      "spineWave": {
+        "flexionGain": 0.055,
+        "yawTransferDeg": 2.5,
+        "rollDeg": 2.8
+      },
+      "jointChains": {
+        "spine": [
+          "pelvis",
+          "spine",
+          "torso",
+          "neck",
+          "head",
+          "jaw"
+        ],
+        "tail": [
+          "tail_0",
+          "tail_1"
+        ],
+        "legs": [
+          "leg_FL",
+          "leg_FR",
+          "leg_BL",
+          "leg_BR",
+          "knee_L",
+          "knee_R",
+          "foot_L",
+          "foot_R"
+        ]
+      },
+      "pelvisMotion": {
+        "lateralComShiftHipWidthFraction": 0.028,
+        "lateralComShiftReferenceMm": 9,
+        "pelvisRollDeg": 3,
+        "pelvisYawDeg": 4.5
+      },
+      "clearance": {
+        "bellyClearanceMinM": 0.045,
+        "chestClearanceMinM": 0.04,
+        "maxPenetrationToleranceM": 0.015
+      }
+    },
+    {
+      "id": "avian_percher_and_raptor",
+      "index": 5,
+      "displayName": "Avian Percher and Raptor",
+      "legacyPreset": "avian",
+      "examples": [
+        "sparrow",
+        "dove",
+        "duck",
+        "goose",
+        "crane",
+        "chicken",
+        "hawk",
+        "owl",
+        "griffin"
+      ],
+      "contacts": [
+        "L",
+        "R"
+      ],
+      "bendSign": -1,
+      "subtypes": {
+        "percher_hop": {
+          "label": "Subtype A: Percher Hop",
+          "examples": [
+            "sparrow",
+            "dove"
+          ],
+          "pattern": "synchronous_hop",
+          "phaseOffsets": [
+            0,
+            0
+          ],
+          "phaseOffsetsById": {
+            "L": 0,
+            "R": 0
+          },
+          "duty": 0.45,
+          "airborneSuspension": true,
+          "crouchPreloadDeg": 22
+        },
+        "strider_wader": {
+          "label": "Subtype B: Strider and Wader",
+          "examples": [
+            "duck",
+            "goose",
+            "crane",
+            "chicken",
+            "hawk",
+            "owl",
+            "griffin"
+          ],
+          "pattern": "alternating_stride",
+          "phaseOffsets": [
+            0,
+            0.5
+          ],
+          "phaseOffsetsById": {
+            "L": 0,
+            "R": 0.5
+          },
+          "duty": 0.64,
+          "airborneSuspension": false
+        }
+      },
+      "gazeStabilization": {
+        "mode": "neck_head_bob_gaze_stabilization",
+        "holdPhaseFraction": 0.65,
+        "thrustPhaseFraction": 0.35,
+        "foreAftAmplitudeM": 0.04,
+        "pitchCompensationDeg": 6
+      },
+      "waterfowlWaddle": {
+        "enabledFor": [
+          "duck",
+          "goose"
+        ],
+        "rollDeg": 8,
+        "rollLabel": "+/-8 deg"
+      },
+      "legKinematics": {
+        "kneeGain": 1.5,
+        "talonCurlOnSwingDeg": 28,
+        "padFlattenOnStance": true
+      },
+      "jointChains": {
+        "spine": [
+          "pelvis",
+          "torso",
+          "neck",
+          "head",
+          "jaw"
+        ],
+        "wingL": [
+          "wing_L",
+          "wing_elbow_L",
+          "wing_wrist_L"
+        ],
+        "wingR": [
+          "wing_R",
+          "wing_elbow_R",
+          "wing_wrist_R"
+        ],
+        "legL": [
+          "leg_L",
+          "knee_L",
+          "foot_L"
+        ],
+        "legR": [
+          "leg_R",
+          "knee_R",
+          "foot_R"
+        ],
+        "tail": [
+          "tail_0"
+        ]
+      },
+      "pelvisMotion": {
+        "lateralComShiftHipWidthFraction": 0.03,
+        "lateralComShiftReferenceMm": 5,
+        "pelvisRollDeg": 5.5,
+        "pelvisYawDeg": 4
+      },
+      "clearance": {
+        "bellyClearanceMinM": 0.025,
+        "chestClearanceMinM": 0.03,
+        "maxPenetrationToleranceM": 0.015
+      }
+    },
+    {
+      "id": "draconic_winged_apex",
+      "index": 6,
+      "displayName": "Draconic Winged Apex",
+      "legacyPreset": "heavy|digitigrade_biped",
+      "examples": [
+        "all_20_dragons",
+        "wyvern",
+        "drake",
+        "taildrake",
+        "chimera"
+      ],
+      "subtypes": {
+        "quadruped_wing_knuckle": {
+          "label": "Subtype A: Quadruped Wing-Knuckle",
+          "contacts": [
+            "BL",
+            "BR",
+            "FL",
+            "FR"
+          ],
+          "phaseOffsets": [
+            0,
+            0.5,
+            0.28,
+            0.78
+          ],
+          "phaseOffsetsById": {
+            "BL": 0,
+            "BR": 0.5,
+            "FL": 0.28,
+            "FR": 0.78
+          },
+          "duty": 0.7,
+          "wingFoldAngleDeg": 65,
+          "knucklePlant": true
+        },
+        "theropod_biped": {
+          "label": "Subtype B: Theropod Biped",
+          "contacts": [
+            "L",
+            "R"
+          ],
+          "phaseOffsets": [
+            0,
+            0.5
+          ],
+          "phaseOffsetsById": {
+            "L": 0,
+            "R": 0.5
+          },
+          "duty": 0.66,
+          "bendSign": -1,
+          "forwardCounterBalanceDeg": 14
+        }
+      },
+      "inertialTailWave": {
+        "segments": [
+          "tail_0",
+          "tail_1",
+          "tail_2"
+        ],
+        "mode": "counter_phase_inertial_wave",
+        "phaseOffsetFromPelvis": 0.5,
+        "segmentPhaseLag": 0.16,
+        "amplitudeDegBySegment": [
+          8,
+          14,
+          22
+        ]
+      },
+      "flightTemplates": [
+        "takeoff_thrust",
+        "fly_flap",
+        "fly_glide",
+        "soar_hover_intimidate",
+        "land_flare"
+      ],
+      "flightTemplateParams": {
+        "takeoff_thrust": {
+          "flapFrequencyHz": 1.45,
+          "wingSweepDeg": 52,
+          "bodyPitchDeg": 24,
+          "hindLegPushDeg": 38
+        },
+        "fly_flap": {
+          "flapFrequencyHz": 0.95,
+          "wingSweepDeg": 44,
+          "bodyPitchDeg": 4,
+          "downstrokeDuty": 0.55
+        },
+        "fly_glide": {
+          "flapFrequencyHz": 0,
+          "dihedralDeg": 6,
+          "bodyPitchDeg": -2,
+          "wingTipFlexDeg": 8
+        },
+        "soar_hover_intimidate": {
+          "flapFrequencyHz": 1.2,
+          "wingSweepDeg": 36,
+          "bodyPitchDeg": 38,
+          "neckFlareDeg": 18
+        },
+        "land_flare": {
+          "flapFrequencyHz": 1.15,
+          "wingSweepDeg": 48,
+          "bodyPitchDeg": 45,
+          "talonExtendDeg": 32
+        }
+      },
+      "jointChains": {
+        "spine": [
+          "pelvis",
+          "spine",
+          "torso",
+          "neck",
+          "head",
+          "jaw"
+        ],
+        "wingL": [
+          "wing_L",
+          "wing_elbow_L",
+          "wing_wrist_L"
+        ],
+        "wingR": [
+          "wing_R",
+          "wing_elbow_R",
+          "wing_wrist_R"
+        ],
+        "legs": [
+          "leg_FL",
+          "leg_FR",
+          "leg_BL",
+          "leg_BR",
+          "knee_L",
+          "knee_R",
+          "foot_L",
+          "foot_R"
+        ],
+        "tail": [
+          "tail_0",
+          "tail_1",
+          "tail_2"
+        ]
+      },
+      "pelvisMotion": {
+        "lateralComShiftHipWidthFraction": 0.045,
+        "lateralComShiftReferenceMm": 28,
+        "pelvisRollDeg": 5,
+        "pelvisYawDeg": 8.5
+      },
+      "clearance": {
+        "bellyClearanceMinM": 0.08,
+        "chestClearanceMinM": 0.075,
+        "maxPenetrationToleranceM": 0.015
+      }
+    },
+    {
+      "id": "arachnid_multileg",
+      "index": 7,
+      "displayName": "Arachnid and Multi-Leg Arthropod",
+      "legacyPreset": null,
+      "examples": [
+        "spider",
+        "scorpion",
+        "crab",
+        "beetle",
+        "mantis"
+      ],
+      "legCountsSupported": [
+        6,
+        8,
+        10
+      ],
+      "minGroundedFraction": 0.5,
+      "gaits": {
+        "alternating_tripod": {
+          "applicableTo": [
+            "beetle",
+            "mantis",
+            "6_leg_insect"
+          ],
+          "groupA": [
+            "L0",
+            "R1",
+            "L2"
+          ],
+          "groupB": [
+            "R0",
+            "L1",
+            "R2"
+          ],
+          "phaseOffsets": [
+            0,
+            0.5
+          ],
+          "duty": 0.58,
+          "minGroundedFraction": 0.5
+        },
+        "alternating_tetrapod": {
+          "applicableTo": [
+            "spider",
+            "scorpion",
+            "8_leg_arachnid"
+          ],
+          "groupA": [
+            "L0",
+            "R1",
+            "L2",
+            "R3"
+          ],
+          "groupB": [
+            "R0",
+            "L1",
+            "R2",
+            "L3"
+          ],
+          "phaseOffsets": [
+            0,
+            0.5
+          ],
+          "duty": 0.56,
+          "minGroundedFraction": 0.5
+        },
+        "metachronal_wave": {
+          "applicableTo": [
+            "spider",
+            "scorpion",
+            "beetle"
+          ],
+          "waveDirection": "posterior_to_anterior",
+          "interLegPhaseLag": 0.14,
+          "duty": 0.68,
+          "minGroundedFraction": 0.5
+        },
+        "crab_lateral_scuttle": {
+          "applicableTo": [
+            "crab"
+          ],
+          "primaryLocomotionAxis": "+/-X",
+          "axisVector": [
+            1,
+            0,
+            0
+          ],
+          "leadingPullTrailingPush": true,
+          "duty": 0.62,
+          "minGroundedFraction": 0.5
+        }
+      },
+      "limbPosture": {
+        "femurStyle": "arched_upward",
+        "femurElevationDeg": 42,
+        "tibiaStyle": "vertical_drop",
+        "tibiaRestDeg": -88,
+        "bodyClearanceRatio": 0.35
+      },
+      "jointChains": {
+        "body": [
+          "pelvis",
+          "torso",
+          "head",
+          "jaw"
+        ],
+        "pincers": [
+          "pincer_L",
+          "pincer_R"
+        ],
+        "legs": [
+          "leg_FL",
+          "leg_FR",
+          "leg_BL",
+          "leg_BR",
+          "leg_L",
+          "leg_R"
+        ],
+        "tail": [
+          "tail_0",
+          "tail_1"
+        ]
+      },
+      "contacts": [
+        "L1",
+        "R1",
+        "L2",
+        "R2",
+        "L3",
+        "R3",
+        "L4",
+        "R4"
+      ],
+      "pelvisMotion": {
+        "lateralComShiftHipWidthFraction": 0.018,
+        "lateralComShiftReferenceMm": 4.5,
+        "pelvisRollDeg": 2.5,
+        "pelvisYawDeg": 5
+      },
+      "clearance": {
+        "bodyClearanceRatio": 0.35,
+        "bellyClearanceMinM": 0.03,
+        "maxPenetrationToleranceM": 0.015
+      }
+    },
+    {
+      "id": "serpentine_limbless",
+      "index": 8,
+      "displayName": "Serpentine Limbless",
+      "legacyPreset": null,
+      "examples": [
+        "python",
+        "seawyrm",
+        "hydra",
+        "sandwyrm"
+      ],
+      "contacts": [],
+      "waveLaw": {
+        "formula": "theta_k = A(k) * sin(wt - k * 0.62)",
+        "phaseLagPerSegmentRad": 0.62,
+        "amplitudeEnvelope": "progressive_head_to_tail",
+        "headAmplitudeScale": 0.18,
+        "midBodyAmplitudeDeg": 24,
+        "tailAmplitudeDeg": 34
+      },
+      "gaits": {
+        "lateral_undulation": {
+          "duty": 1,
+          "waveSpeedMultiplier": 1,
+          "verticalUndulationRatio": 0.08
+        },
+        "coiled_spiral_rest": {
+          "mode": "coiled_spiral_rest",
+          "turns": 2.25,
+          "innerRadiusScale": 0.45,
+          "pitchOffsetDeg": 2,
+          "breathingAmplitudeScale": 0.04
+        }
+      },
+      "headStabilization": {
+        "enabled": true,
+        "mode": "stabilized_forward_head",
+        "yawDamping": 0.85,
+        "pitchLockDeg": 0,
+        "multiHeadSupportFor": [
+          "hydra"
+        ]
+      },
+      "jointChains": {
+        "spine": [
+          "pelvis",
+          "spine",
+          "torso",
+          "neck",
+          "head",
+          "jaw"
+        ],
+        "tail": [
+          "tail_0",
+          "tail_1",
+          "tail_2"
+        ]
+      },
+      "pelvisMotion": {
+        "lateralComShiftHipWidthFraction": 0.12,
+        "lateralComShiftReferenceMm": 36,
+        "pelvisRollDeg": 6,
+        "pelvisYawDeg": 24
+      },
+      "clearance": {
+        "groundClearanceMinM": 0,
+        "selfCoilClearanceMinM": 0.04,
+        "maxPenetrationToleranceM": 0.015
+      }
+    },
+    {
+      "id": "aquatic_swimmer",
+      "index": 9,
+      "displayName": "Aquatic Swimmer",
+      "legacyPreset": null,
+      "examples": [
+        "koi",
+        "trout",
+        "shark",
+        "whale",
+        "ray",
+        "squid",
+        "medusa"
+      ],
+      "contacts": [],
+      "gravityMode": "zero_gravity_buoyant",
+      "bankingRoll": {
+        "enabled": true,
+        "maxRollDeg": 32,
+        "turnRateToRollGain": 0.65,
+        "damping": 0.88
+      },
+      "locomotionModes": {
+        "lateral_s_tail": {
+          "examples": [
+            "koi",
+            "trout",
+            "shark"
+          ],
+          "axis": "yaw_Y",
+          "phaseLagPerSegmentRad": 0.68,
+          "headYawScale": 0.12,
+          "caudalFinSweepDeg": 28,
+          "duty": 1
+        },
+        "cetacean_vertical_fluke": {
+          "examples": [
+            "whale"
+          ],
+          "axis": "pitch_X",
+          "phaseLagPerSegmentRad": 0.54,
+          "flukePitchSweepDeg": 30,
+          "duty": 1
+        },
+        "ray_pectoral_wing_wave": {
+          "examples": [
+            "ray"
+          ],
+          "axis": "wing_undulation_Y",
+          "chordWavesPerSpan": 1.35,
+          "tipAmplitudeDeg": 24,
+          "duty": 1
+        },
+        "cnidarian_bell_jet_pulse": {
+          "examples": [
+            "squid",
+            "medusa"
+          ],
+          "axis": "radial_bell_pulse",
+          "contractionRatio": 0.68,
+          "contractionDuty": 0.38,
+          "recoveryDuty": 0.62,
+          "tentaclePhaseLag": 0.22
+        }
+      },
+      "jointChains": {
+        "spine": [
+          "pelvis",
+          "spine",
+          "torso",
+          "neck",
+          "head",
+          "jaw"
+        ],
+        "fins": [
+          "fin_L",
+          "fin_R",
+          "fin_dorsal"
+        ],
+        "tail": [
+          "tail_0",
+          "tail_1",
+          "tail_2"
+        ],
+        "tentacles": [
+          "tentacle_0"
+        ]
+      },
+      "pelvisMotion": {
+        "lateralComShiftHipWidthFraction": 0.05,
+        "lateralComShiftReferenceMm": 18,
+        "pelvisRollDeg": 14,
+        "pelvisYawDeg": 16
+      },
+      "clearance": {
+        "finBodyClearanceMinM": 0.03,
+        "maxPenetrationToleranceM": 0.015
+      }
+    },
+    {
+      "id": "amorphous_slime",
+      "index": 10,
+      "displayName": "Amorphous Slime",
+      "legacyPreset": null,
+      "examples": [
+        "slime",
+        "gel",
+        "ooze",
+        "elemental"
+      ],
+      "contacts": [],
+      "volumePreservationLaw": "sx*sy*sz=1.0",
+      "volumePreservation": {
+        "invariant": "sx * sy * sz = 1.0",
+        "lateralFromVerticalFormula": "sx = sz = 1.0 / sqrt(sy)",
+        "minSy": 0.62,
+        "maxSy": 1.48
+      },
+      "gaits": {
+        "peristaltic_crawl": {
+          "waveDirection": "anterior_to_posterior",
+          "pulseAmplitude": 0.18,
+          "frequencyHzRef": 0.85,
+          "groundContactSquashSy": 0.82
+        },
+        "gel_hop": {
+          "duty": 0.42,
+          "preloadSquashSy": 0.65,
+          "launchStretchSy": 1.42,
+          "apexSy": 1.05,
+          "landingSquashSy": 0.68,
+          "airborneSuspension": true
+        }
+      },
+      "internalCoreSpring": {
+        "enabled": true,
+        "mode": "lagging_internal_core_spring",
+        "stiffness": 18,
+        "damping": 5.2,
+        "maxOffsetRadiusFraction": 0.28,
+        "phaseLag": 0.18
+      },
+      "jointChains": {
+        "body": [
+          "pelvis",
+          "torso",
+          "core"
+        ],
+        "pseudopods": [
+          "arm_L",
+          "arm_R"
+        ]
+      },
+      "pelvisMotion": {
+        "lateralComShiftHipWidthFraction": 0.035,
+        "lateralComShiftReferenceMm": 12,
+        "pelvisRollDeg": 4,
+        "pelvisYawDeg": 4,
+        "volumeConservationInvariant": "sx * sy * sz = 1.0 (tolerance <= 0.02)"
+      },
+      "clearance": {
+        "groundContactCompressionMaxRatio": 0.25,
+        "maxPenetrationToleranceM": 0.015
+      }
+    }
+  ],
+  "units": {
+    "angle": "deg",
+    "distance": "m",
+    "time": "s",
+    "scale": "ratio",
+    "phase": "normalized_0_1"
+  }
+}

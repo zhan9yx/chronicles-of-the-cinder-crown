@@ -31,6 +31,7 @@ import {
   loftSocketPlug,
 } from '../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c2_fauna_pond_green_frog';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
@@ -126,6 +127,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.3,
   nightGlow: 0.15,
   moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -138,7 +143,7 @@ export const EYE_SOCKETS = Object.freeze([
       max: Object.freeze([-0.018, 0.078, 0.048]),
     }),
     center: Object.freeze([-0.045, 0.057, 0.039]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.006,
     pupilShape: 'Round',
     irisHex: '#eab308',
@@ -153,7 +158,7 @@ export const EYE_SOCKETS = Object.freeze([
       max: Object.freeze([0.066, 0.078, 0.048]),
     }),
     center: Object.freeze([0.051, 0.057, 0.039]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.006,
     pupilShape: 'Round',
     irisHex: '#eab308',
@@ -162,6 +167,58 @@ export const EYE_SOCKETS = Object.freeze([
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'amphibian_frog',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.006,
+  speciesRigTarget: 'pond_frog',
+  speciesClade: 'amphibian_frog',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#3b9c4a',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#3b9c4a' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#3b9c4a' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#eab308',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
@@ -754,6 +811,8 @@ export const ASSET_ENTRY = Object.freeze({
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

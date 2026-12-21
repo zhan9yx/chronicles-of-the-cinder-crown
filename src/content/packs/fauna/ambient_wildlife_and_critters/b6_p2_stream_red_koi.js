@@ -27,6 +27,7 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ITEM_ID = 'c10_amb_stream_red_koi';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -34,7 +35,6 @@ export const VOXEL_SIZE_M = 0.006;
 
 const RIG_ACTIONS = Object.freeze([
   'idle',
-  'walk',
   'run',
   'swim',
   'dive',
@@ -109,6 +109,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.3,
   nightGlow: 0.15,
   moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -313,15 +317,20 @@ export function buildVisual(ctx = {}) {
       return c;
     });
 
-    // Amber-gold koi eyes (`eye_cornea`) with orbital scale lids (`eyelid_skin`)
+    // Stylized RPG amber-gold koi eyes (`eye_cornea`: LOD0 Option 2 / LOD1 Option 1) with orbital scale lids (`eyelid_skin`)
     for (const s of [-1, 1]) {
       eyeBox(s * 4, 15, 23, s * 5, 16, 26, PALETTE.creamWhite, 'eyelid_skin');
       eyeBox(s * 4, 11, 23, s * 5, 11, 26, PALETTE.creamWhite, 'eyelid_skin');
-      eyeBox(s * 4, 12, 24, s * 5, 14, 25, (x, y, z) => (
-        y === 13 && z === 24 ? PALETTE.eyePupil
-          : y === 14 && z === 24 ? PALETTE.eyeGlint
-          : PALETTE.eyeGold
-      ), 'eye_cornea');
+      eyeBox(s * 4, 12, 24, s * 5, 14, 25, (x, y, z) => {
+        const isOuter = Math.abs(x) === 5;
+        if (!isOuter) return 0xe4ded3;
+        if ((ctx?.lod ?? 0) >= 1) return y === 13 && z === 24 ? PALETTE.eyePupil : PALETTE.eyeGold;
+        if (y === 14 && z === 25) return PALETTE.eyeGlint;
+        if (y === 13 && z === 24) return 0x131720;
+        if (y === 12 && z === 24) return PALETTE.eyeGold;
+        if (y === 14 && z === 24) return PALETTE.eyeGold;
+        return 0xe4ded3;
+      }, 'eye_cornea');
 
       // Twin slightly upturned koi barbels (微翘吻须) at snout corners
       draw.rod(
@@ -559,6 +568,12 @@ export function buildVisual(ctx = {}) {
   }
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (handle.object3D?.userData) {
+    handle.object3D.userData.expressionSpec = EXPRESSION_SPEC;
+    handle.object3D.userData.speciesTaxonomy = SPECIES_TAXONOMY;
+  }
 
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
@@ -614,6 +629,60 @@ export function createInstance() {
   });
 }
 
+export const ASSET_ID = ITEM_ID;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'aquatic_swimmer',
+  archetype: 'aquatic_swimmer',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.006,
+  speciesRigTarget: 'aquatic_koi',
+  speciesClade: 'aquatic_swimmer',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#e8b24c',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
@@ -622,8 +691,8 @@ export const EYE_SOCKETS = Object.freeze([
       min: Object.freeze([-0.03, -0.012, 0.042]),
       max: Object.freeze([-0.018, 0.024, 0.066]),
     }),
-    center: Object.freeze([-0.024, 0.003, 0.054]),
-    facing: Object.freeze([0, 0, 1]),
+    center: Object.freeze([-0.03, 0.003, 0.054]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.006,
     pupilShape: 'Round',
     irisHex: 0xd89c28,
@@ -638,7 +707,7 @@ export const EYE_SOCKETS = Object.freeze([
       max: Object.freeze([0.036, 0.024, 0.066]),
     }),
     center: Object.freeze([0.03, 0.003, 0.054]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.006,
     pupilShape: 'Round',
     irisHex: 0xd89c28,
@@ -691,7 +760,11 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE_M,
     plainNamingVerified: true,
     animateStates: availableActions,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    expressionSpec: EXPRESSION_SPEC,
   }),
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
   createInstance,
   buildVisual,
   build,

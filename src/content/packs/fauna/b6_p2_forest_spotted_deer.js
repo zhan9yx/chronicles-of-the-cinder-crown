@@ -27,12 +27,75 @@ import {
   CONTRACT_VERSION,
 } from '../../../contracts/validators.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
 
 export const ITEM_ID = 'c5_fau_forest_spotted_deer';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
 export const VOXEL_SIZE_M = 0.015;
 
-export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: 0.35, nightGlow: 0.12, moodTint: 'warm_amber' });
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.12,
+  moodTint: 'warm_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+});
+export const eyeProfile = EYE_PROFILE;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'deer_cervid',
+  archetype: 'ungulate_quadruped',
+  intelligenceTier: 'Low',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.015,
+  speciesRigTarget: 'cervid_ungulate',
+  speciesClade: 'deer_cervid',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#8e6844',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#8e6844' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#8e6844' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.12,
+      eyeGlowHex: '#382414',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
@@ -49,9 +112,11 @@ export const motionProfile = Object.freeze({
   tailLag: 0.52,
   crestLag: 0.24,
   intelligenceTier: 'Low',
+  speciesTaxonomy: SPECIES_TAXONOMY,
   attackStyle: 'antler_gore',
   emergentActions: Object.freeze(['antler_display', 'ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
+  expressionSpec: EXPRESSION_SPEC,
 });
 
 // Core actions validated by CreatureActions.actionNames; `alert` is appended
@@ -810,12 +875,16 @@ export const EYE_SOCKETS = Object.freeze([
       max: Object.freeze([-0.06, 0.06, 0.15]),
     }),
     center: Object.freeze([-0.075, 0.03, 0.12]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.015,
     pupilShape: 'HorizontalRect',
     irisHex: '#382414',
     eyelidHex: '#8e6844',
     nocturnal: false,
+    nearLodMode: 'option_2',
+    farLodMode: 'option_1',
+    corneaMaterialId: 30,
+    eyelidMaterialId: 31,
   }),
   Object.freeze({
     side: 'R',
@@ -825,12 +894,16 @@ export const EYE_SOCKETS = Object.freeze([
       max: Object.freeze([0.105, 0.06, 0.15]),
     }),
     center: Object.freeze([0.09, 0.03, 0.12]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.015,
     pupilShape: 'HorizontalRect',
     irisHex: '#382414',
     eyelidHex: '#8e6844',
     nocturnal: false,
+    nearLodMode: 'option_2',
+    farLodMode: 'option_1',
+    corneaMaterialId: 30,
+    eyelidMaterialId: 31,
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
@@ -865,6 +938,8 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
   eyeProfile: EYE_PROFILE,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile,
   motionFit,
   availableActions,
@@ -878,6 +953,8 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE_M,
     plainNamingVerified: true,
     animateStates: availableActions,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
   }),
   createInstance,
   buildVisual,

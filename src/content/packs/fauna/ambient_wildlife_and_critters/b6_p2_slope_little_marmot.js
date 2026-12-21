@@ -30,6 +30,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c10_amb_slope_little_marmot';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -137,6 +138,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.3,
   nightGlow: 0.15,
   moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -522,13 +527,19 @@ export function buildVisual(ctx = {}) {
       point(-1, 21, 28, PAL.incisorIvory);
       point(1, 21, 28, PAL.incisorIvory);
 
-      // Glossy dark alpine marmot eyes (`eye_cornea`) with orbital lids (`eyelid_skin`)
+      // Stylized RPG alpine marmot eyes (`eye_cornea`: LOD0 Option 2 / LOD1 Option 1) with orbital lids (`eyelid_skin`)
       for (const s of [-1, 1]) {
         eyeBox(s * 5, 27, 21, s * 6, 28, 24, PAL.coatTawny, 'eyelid_skin');
         eyeBox(s * 5, 24, 21, s * 6, 24, 24, PAL.cheekBuff, 'eyelid_skin');
-        eyeBox(s * 5, 25, 22, s * 6, 26, 23, (x, y, z) => (
-          Math.abs(x) === 6 && y === 26 && z === 22 ? PAL.eyeGlint : PAL.eyeDark
-        ), 'eye_cornea');
+        eyeBox(s * 5, 25, 22, s * 6, 26, 23, (x, y, z) => {
+          const isOuter = Math.abs(x) === 6;
+          if (!isOuter) return 0xe4ded3;
+          if ((ctx?.lod ?? 0) >= 1) return y === 26 && z === 22 ? PAL.eyeGlint : PAL.eyeDark;
+          if (y === 26 && z === 23) return PAL.eyeGlint;
+          if (y === 26 && z === 22) return 0x131720;
+          if (y === 25 && z === 22) return 0x4b331f;
+          return 0xe4ded3;
+        }, 'eye_cornea');
       }
     }
   );
@@ -683,6 +694,12 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = rigHandle.complete();
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (handle.object3D?.userData) {
+    handle.object3D.userData.expressionSpec = EXPRESSION_SPEC;
+    handle.object3D.userData.speciesTaxonomy = SPECIES_TAXONOMY;
+  }
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -732,6 +749,58 @@ export function createInstance() {
   });
 }
 
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'rodent_lagomorph',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.009,
+  speciesRigTarget: 'rodent_marmot',
+  speciesClade: 'rodent_lagomorph',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#8e7254',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#8e7254' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#8e7254' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#221a14',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
@@ -740,8 +809,8 @@ export const EYE_SOCKETS = Object.freeze([
       min: Object.freeze([-0.054, 0.009, 0.045]),
       max: Object.freeze([-0.036, 0.054, 0.081]),
     }),
-    center: Object.freeze([-0.045, 0.027, 0.063]),
-    facing: Object.freeze([0, 0, 1]),
+    center: Object.freeze([-0.054, 0.027, 0.063]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.009,
     pupilShape: 'Round',
     irisHex: '#221a14',
@@ -756,7 +825,7 @@ export const EYE_SOCKETS = Object.freeze([
       max: Object.freeze([0.063, 0.054, 0.081]),
     }),
     center: Object.freeze([0.054, 0.027, 0.063]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.009,
     pupilShape: 'Round',
     irisHex: '#221a14',
@@ -794,7 +863,13 @@ export const ASSET_ENTRY = Object.freeze({
   colliders: COLLIDERS,
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
-  creatureMeta: CREATURE_META,
+  creatureMeta: Object.freeze({
+    ...CREATURE_META,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    expressionSpec: EXPRESSION_SPEC,
+  }),
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
   motionProfile: MARMOT_MOTION_PROFILE,
   motionFit: MARMOT_MOTION_FIT,
   availableActions: MARMOT_AVAILABLE_ACTIONS,

@@ -27,6 +27,7 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ITEM_ID = 'c10_amb_riverbend_white_goose';
 export const ASSET_ID = ITEM_ID;
@@ -95,6 +96,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.3,
   nightGlow: 0.15,
   moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -495,7 +500,9 @@ export function buildVisual(ctx = {}) {
       eyeClear(0, 37, z);
     }
 
-    // Option B genuinely recessed dark-blue goose eyes (`eye_cornea`) with flush feathered white eyelids (`eyelid_skin`, zero protruding goggles)
+    // Option B genuinely recessed goose eyes (`eye_cornea`) with flush feathered white eyelids (`eyelid_skin`, zero protruding goggles)
+    // Near LOD0 = Option 2 (warm catchlight + dark pupil + steel-blue iris); Far LOD1 = Option 1
+    const isNearLod = (ctx.lodLevel ?? ctx.lod ?? 0) < 1;
     for (const s of [-1, 1]) {
       // Carve 1-voxel socket recess inside the white skull cheek at z=18..19, y=38..39
       for (const y of [38, 39]) {
@@ -503,8 +510,16 @@ export function buildVisual(ctx = {}) {
           eyeClear(s * 4, y, z);
         }
       }
-      // Recessed glossy dark-blue eye cornea (x = s*2..3 so LOD1 even voxel ±2,38,18 survives cleanly)
-      eyeBox(s * 2, 38, 18, s * 3, 39, 19, PALETTE.eyeBlueDark, 'eye_cornea');
+      // Recessed glossy goose eye cornea (x = s*2..3 so LOD1 even voxel ±2,38,18 survives cleanly)
+      eyeBox(s * 2, 38, 18, s * 3, 39, 19, (x, y, z) => {
+        if (isNearLod) {
+          if (y === 39 && z === 19 && Math.abs(x) === 3) return 0xf4eee2; // warm ivory catchlight
+          if (y === 39 && z === 18) return 0x121822; // bounded dark pupil
+          if (y === 38 && z === 19) return 0x38648f; // vivid steel-blue iris
+          return 0x1f3854; // shaded blue iris
+        }
+        return (y === 39 && z === 19 && Math.abs(x) === 3) ? 0xf4eee2 : PALETTE.eyeBlueDark;
+      }, 'eye_cornea');
       // Flush feathered white eyelid_skin strictly inside skull contour (zero protruding frames)
       eyeBox(s * 2, 40, 18, s * 3, 40, 19, PALETTE.creamWhite, 'eyelid_skin');
       eyeBox(s * 3, 37, 18, s * 3, 37, 19, PALETTE.wingCream, 'eyelid_skin');
@@ -682,6 +697,8 @@ function wrapGooseWalkGait(handle) {
     };
     return driver;
   };
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.expressionSpec = EXPRESSION_SPEC;
   return handle;
 }
 
@@ -726,35 +743,87 @@ export function createInstance() {
   });
 }
 
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'poultry_waterfowl_songbird',
+  archetype: 'avian_percher_and_raptor',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'SkittishPrey',
+});
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.015,
+  speciesRigTarget: 'avian_face',
+  speciesClade: 'poultry_waterfowl_songbird',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#f2efe6',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#f2efe6' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#f2efe6' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#38648f',
+    },
+  },
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+export const expressionSpec = EXPRESSION_SPEC;
+
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.06, -0.015, 0.015]),
-      max: Object.freeze([-0.03, 0.075, 0.075]),
+      min: Object.freeze([-0.06, 0.015, 0.03]),
+      max: Object.freeze([-0.03, 0.045, 0.06]),
     }),
     center: Object.freeze([-0.045, 0.03, 0.045]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.015,
     pupilShape: 'Round',
-    irisHex: '#264060',
-    eyelidHex: '#d88e32',
+    irisHex: '#38648f',
+    eyelidHex: '#f2efe6',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.045, -0.015, 0.015]),
-      max: Object.freeze([0.075, 0.075, 0.075]),
+      min: Object.freeze([0.03, 0.015, 0.03]),
+      max: Object.freeze([0.06, 0.045, 0.06]),
     }),
-    center: Object.freeze([0.06, 0.03, 0.045]),
-    facing: Object.freeze([0, 0, 1]),
+    center: Object.freeze([0.045, 0.03, 0.045]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.015,
     pupilShape: 'Round',
-    irisHex: '#264060',
-    eyelidHex: '#d88e32',
+    irisHex: '#38648f',
+    eyelidHex: '#f2efe6',
     nocturnal: false,
   }),
 ]);
@@ -792,6 +861,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile,
   motionFit,
   availableActions,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
   creatureMeta: Object.freeze({
     rigCategory: 'avian',
     sizeTier: 'small_fauna',
@@ -800,6 +871,8 @@ export const ASSET_ENTRY = Object.freeze({
     shoulderHeightM: 0.36,
     voxelSizeMeters: VOXEL_SIZE_M,
     plainNamingVerified: true,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    expressionSpec: EXPRESSION_SPEC,
     animateStates: availableActions,
   }),
   createInstance,

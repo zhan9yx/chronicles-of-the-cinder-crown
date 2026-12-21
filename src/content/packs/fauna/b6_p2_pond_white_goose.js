@@ -28,6 +28,7 @@ import {
 import { jointLimits, commitJoint } from '../../../core/creature_motion/JointConstraints.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
+import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c5_fau_pond_white_goose';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
@@ -96,7 +97,11 @@ function shadeGooseHead(x, y, z) {
   return n > 0.3 ? PAL.whiteBright : PAL.whitePure;
 }
 
-export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber' });
+export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: 0.3, nightGlow: 0.15, moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31, });
 
 export const GOOSE_MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
@@ -772,7 +777,7 @@ export const EYE_SOCKETS = Object.freeze([
       max: Object.freeze([-0.036, 0.072, 0.084]),
     }),
     center: Object.freeze([-0.048, 0.048, 0.06]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.012,
     pupilShape: 'Round',
     irisHex: '#264060',
@@ -787,7 +792,7 @@ export const EYE_SOCKETS = Object.freeze([
       max: Object.freeze([0.072, 0.072, 0.084]),
     }),
     center: Object.freeze([0.06, 0.048, 0.06]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.012,
     pupilShape: 'Round',
     irisHex: '#264060',
@@ -796,6 +801,58 @@ export const EYE_SOCKETS = Object.freeze([
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'poultry_waterfowl_songbird',
+  archetype: 'avian_percher_and_raptor',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  speciesRigTarget: 'pond_white_goose',
+  speciesClade: 'poultry_waterfowl_songbird',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#e3dfd3',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#e3dfd3' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#e3dfd3' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#264060',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
@@ -829,6 +886,8 @@ export const ASSET_ENTRY = Object.freeze({
     return handle;
   },
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);

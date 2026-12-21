@@ -34,6 +34,7 @@ import {
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c10_amb_gobi_longleg_jerboa';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -51,8 +52,10 @@ const TUFT_BLACK = paint('fur', 0x1c1a1c);
 const EAR_PINK = paint('fur', 0xe8b2a8);
 const LEG_SAND = paint('ashlar', 0xd8a888);
 const NOSE_PINK = 0xe29292;
-const EYE_BLACK = 0x101014;
-const EYE_GLINT = 0xe6ecf4;
+const EYE_BLACK = 0x141216;
+const EYE_IRIS_GOLD = 0xf5b82e;
+const EYE_IRIS_AMBER = 0xd9961e;
+const EYE_GLINT = 0xfff5d6;
 const INCISOR_WHITE = 0xf8f5eb;
 const CLAW_DARK = paint('ashlar', 0x56463c);
 
@@ -64,7 +67,24 @@ const ORAL_TONGUE = 0xe8949c;
  * 2. Bipedal Hopping Motion Profile, Contact Fit & Action Repertoire
  * ========================================================================== */
 
-export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.72, nightGlow: 0.55, moodTint: 'predator_gold' });
+export const NIGHT_EYE_STYLE = Object.freeze({
+  mode: 'luminous_iris_ring',
+  ringHex: '#f5b82e',
+  catchlightHex: '#fff5d6',
+  maxPupilFillRatio: 0.60,
+});
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+  nightEyeStyle: NIGHT_EYE_STYLE,
+});
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
@@ -77,9 +97,14 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.005,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x151418,
-    eyelidHex: 0xd8ba8c,
+    irisHex: '#f5b82e',
+    eyelidHex: '#d8ba8c',
     nocturnal: true,
+    nearLodMode: 'option_2',
+    farLodMode: 'option_1',
+    corneaMaterialId: 30,
+    eyelidMaterialId: 31,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
   Object.freeze({
     side: 'R',
@@ -92,11 +117,74 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.005,
     pupilShape: 'VerticalSlit',
-    irisHex: 0x151418,
-    eyelidHex: 0xd8ba8c,
+    irisHex: '#f5b82e',
+    eyelidHex: '#d8ba8c',
     nocturnal: true,
+    nearLodMode: 'option_2',
+    farLodMode: 'option_1',
+    corneaMaterialId: 30,
+    eyelidMaterialId: 31,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
 ]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'rodent_lagomorph',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'SkittishPrey',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+  nightEyeStyle: NIGHT_EYE_STYLE,
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.005,
+  speciesRigTarget: 'gobi_jerboa',
+  speciesClade: 'rodent_lagomorph',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.55,
+      eyeGlowHex: '#e8b24c',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
@@ -328,7 +416,7 @@ export function build(ctx = {}) {
     mouth.dentition({ point }, true);
     headToTorsoPlug.draw(loft, FUR_SAND);
 
-    // Large glossy dark nocturnal eyes with white specular glint (recessed cornea behind orbital eyelid rim)
+    // Luminous nocturnal amber-gold iris ring framing bounded dark vertical slit pupil + crisp catchlight
     for (const sx of [-1, 1]) {
       for (let y = 31; y <= 36; y++) {
         for (let z = 12; z <= 17; z++) {
@@ -336,7 +424,14 @@ export function build(ctx = {}) {
           clearMat(sx * 7, y, z);
           clearMat(sx * 6, y, z);
           if (isCore) {
-            const col = (y === 34 && z === 15) ? EYE_GLINT : EYE_BLACK;
+            let col;
+            if (y === 34 && z === 15) {
+              col = EYE_GLINT; // crisp cream-white catchlight
+            } else if (z === 14) {
+              col = EYE_BLACK; // bounded dark vertical slit pupil (3/9 = 33% fill ratio)
+            } else {
+              col = y === 32 ? EYE_IRIS_AMBER : EYE_IRIS_GOLD; // luminous amber-gold iris ring
+            }
             setMat(sx * 6, y, z, col, 'eye_cornea');
             setMat(sx * 5, y, z, 0x161414, 1);
           } else if (y >= 35 || y === 31 || z === 12 || z === 17) {
@@ -725,6 +820,8 @@ export const ASSET_ENTRY = Object.freeze({
   creatureMeta: CREATURE_META,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
