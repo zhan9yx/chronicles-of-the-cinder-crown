@@ -16,6 +16,8 @@ const SEARCH_SOURCES: Array = [
 ]
 
 const EYE_CORNEA_SEMANTIC_ID: int = 30
+const VOXEL_RENDER_MODE_OPAQUE: String = "render_mode cull_back, depth_draw_opaque;"
+const VOXEL_PASS_MODE_HOOK: String = "// VOXEL_PASS_MODE_HOOK"
 
 var _asset_reader: SeedAssetReader = SeedAssetReader.new()
 var _catalog_manifest_path: String = DEFAULT_CATALOG_MANIFEST_PATH
@@ -24,7 +26,12 @@ var _manifest_loaded: bool = false
 var _meta_cache: Dictionary = {}
 var _glb_bytes_cache: Dictionary = {}
 var _packed_scene_cache: Dictionary = {}
+var _atlas_bundle_cache: Dictionary = {}
+var _sibling_texture_cache: Dictionary = {}
+var _static_material_cache: Dictionary = {}
 var _voxel_shader: Shader = null
+var _voxel_cutout_shader: Shader = null
+var _voxel_translucent_shader: Shader = null
 var _eye_mat_id_tex: ImageTexture = null
 var _white_albedo_ao_tex: ImageTexture = null
 var _hydration_counts: Dictionary = {
@@ -186,7 +193,12 @@ func clear_cache() -> void:
 	_meta_cache.clear()
 	_glb_bytes_cache.clear()
 	_packed_scene_cache.clear()
+	_atlas_bundle_cache.clear()
+	_sibling_texture_cache.clear()
+	_static_material_cache.clear()
 	_voxel_shader = null
+	_voxel_cutout_shader = null
+	_voxel_translucent_shader = null
 	_eye_mat_id_tex = null
 	_white_albedo_ao_tex = null
 	_hydration_counts = {
@@ -195,6 +207,69 @@ func clear_cache() -> void:
 		"spike": 0,
 		"fallback": 0,
 	}
+
+
+func get_voxel_shader_for_pass(pass_mode: String = "opaque") -> Shader:
+	var mode: String = pass_mode.strip_edges().to_lower()
+	if mode == "translucent" or mode == "blend":
+		return _get_voxel_translucent_shader()
+	if mode == "cutout" or mode == "mask" or mode == "alpha_cutout":
+		return _get_voxel_cutout_shader()
+	return _get_voxel_shader()
+
+
+func extract_multimesh_parts(entry_id: String, opts: Dictionary = {}) -> Dictionary:
+	var extract_opts: Dictionary = opts.duplicate(true)
+	extract_opts["collision"] = false
+	extract_opts["as_creature"] = false
+	if not extract_opts.has("node_name"):
+		extract_opts["node_name"] = "MMExtract_%s" % entry_id
+	var hres: Dictionary = hydrate_asset(entry_id, null, Transform3D.IDENTITY, extract_opts)
+	var parts: Array[Dictionary] = []
+	var root_node: Node3D = hres.get("node", null) as Node3D
+	if root_node != null:
+		_collect_visible_multimesh_parts(root_node, Transform3D.IDENTITY, parts)
+		root_node.free()
+	return {
+		"ok": bool(hres.get("ok", false)),
+		"entry_id": str(hres.get("entry_id", entry_id)),
+		"hydrated_from": str(hres.get("hydrated_from", "fallback")),
+		"bounds": hres.get("bounds", AABB()),
+		"parts": parts,
+		"material_summary": hres.get("material_summary", {}),
+		"glb_path": str(hres.get("glb_path", "")),
+		"meta_path": str(hres.get("meta_path", "")),
+	}
+
+
+func _collect_visible_multimesh_parts(
+	node: Node,
+	acc_xform: Transform3D,
+	out_parts: Array[Dictionary]
+) -> void:
+	var cur_xform: Transform3D = acc_xform
+	if node is Node3D:
+		var n3: Node3D = node as Node3D
+		if not n3.visible:
+			return
+		cur_xform = acc_xform * n3.transform
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var dup_mesh: Mesh = mi.mesh.duplicate(false) as Mesh
+			if dup_mesh != null:
+				var sc: int = dup_mesh.get_surface_count()
+				for s_idx: int in range(sc):
+					var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
+					if active_mat != null:
+						dup_mesh.surface_set_material(s_idx, active_mat)
+				out_parts.append({
+					"name": mi.name,
+					"mesh": dup_mesh,
+					"local_xform": cur_xform,
+				})
+	for child: Node in node.get_children():
+		_collect_visible_multimesh_parts(child, cur_xform, out_parts)
 
 
 func hydrate_asset(
@@ -243,8 +318,13 @@ func hydrate_asset(
 	asset_root.set_meta("meta_path", meta_path)
 
 	var visual_node: Node3D = null
+	var atlas_bundle: Dictionary = {}
+	var from_packed_scene: bool = false
 	if hydrated_from != "fallback" and not glb_path.is_empty():
-		visual_node = _instantiate_glb_runtime(glb_path)
+		var inst_ctx: Dictionary = _instantiate_glb_with_context(glb_path, clean_id, meta)
+		visual_node = inst_ctx.get("node", null) as Node3D
+		atlas_bundle = inst_ctx.get("atlas_bundle", {}) as Dictionary
+		from_packed_scene = bool(inst_ctx.get("from_packed_scene", false))
 		if visual_node == null:
 			hydrated_from = "fallback"
 
@@ -272,7 +352,18 @@ func hydrate_asset(
 	var bounds: AABB = _resolve_bounds(meta, visual_node, fallback_size)
 	var eye_sockets: Array = _extract_eye_sockets(meta, opts, bounds, as_creature)
 	var eye_materials: Array[ShaderMaterial] = []
-	_normalize_materials_and_eyes(visual_node, meta, as_creature, eye_sockets, eye_materials)
+	var material_summary: Dictionary = _normalize_materials_and_eyes(
+		visual_node,
+		meta,
+		as_creature,
+		eye_sockets,
+		eye_materials,
+		glb_path,
+		clean_id,
+		atlas_bundle,
+		from_packed_scene
+	)
+	asset_root.set_meta("material_summary", material_summary)
 
 	var want_collision: bool = bool(opts.get("collision", true)) and not as_creature and not bool(opts.get("dynamic_body", false))
 	var collision_body: StaticBody3D = null
@@ -316,6 +407,7 @@ func hydrate_asset(
 		"eye_materials": eye_materials,
 		"wearable_fitter": wearable_fitter,
 		"lod_nodes": lod_nodes,
+		"material_summary": material_summary,
 		"glb_path": glb_path,
 		"meta_path": meta_path,
 	}
@@ -413,6 +505,15 @@ func _load_meta_json(meta_path: String) -> Dictionary:
 
 
 func _instantiate_glb_runtime(glb_path: String) -> Node3D:
+	var res: Dictionary = _instantiate_glb_with_context(glb_path, glb_path.get_file().get_basename(), {})
+	return res.get("node", null) as Node3D
+
+
+func _instantiate_glb_with_context(
+	glb_path: String,
+	entry_id: String,
+	meta: Dictionary
+) -> Dictionary:
 	# Primary path: runtime-safe GLTFDocument + GLTFState from bytes (works for unimported catalog GLBs & PCKs).
 	var raw_bytes: PackedByteArray = PackedByteArray()
 	if _glb_bytes_cache.has(glb_path):
@@ -441,9 +542,14 @@ func _instantiate_glb_runtime(glb_path: String) -> Node3D:
 				gltf_state = GLTFState.new()
 				err = gltf_doc.append_from_file(abs_glb, gltf_state)
 		if err == OK:
+			var bundle: Dictionary = _get_or_build_atlas_bundle(glb_path, entry_id, gltf_state, meta)
 			var root_node: Node = gltf_doc.generate_scene(gltf_state)
 			if root_node is Node3D:
-				return root_node as Node3D
+				return {
+					"node": root_node as Node3D,
+					"atlas_bundle": bundle,
+					"from_packed_scene": false,
+				}
 			if root_node != null:
 				root_node.free()
 
@@ -453,7 +559,12 @@ func _instantiate_glb_runtime(glb_path: String) -> Node3D:
 		if cached_ps != null:
 			var inst_cached: Node = cached_ps.instantiate()
 			if inst_cached is Node3D:
-				return inst_cached as Node3D
+				var ps_bundle: Dictionary = _get_or_build_atlas_bundle(glb_path, entry_id, null, meta)
+				return {
+					"node": inst_cached as Node3D,
+					"atlas_bundle": ps_bundle,
+					"from_packed_scene": true,
+				}
 			if inst_cached != null:
 				inst_cached.free()
 
@@ -464,11 +575,394 @@ func _instantiate_glb_runtime(glb_path: String) -> Node3D:
 			_packed_scene_cache[glb_path] = ps
 			var inst: Node = ps.instantiate()
 			if inst is Node3D:
-				return inst as Node3D
+				var ps_bundle: Dictionary = _get_or_build_atlas_bundle(glb_path, entry_id, null, meta)
+				return {
+					"node": inst as Node3D,
+					"atlas_bundle": ps_bundle,
+					"from_packed_scene": true,
+				}
 			if inst != null:
 				inst.free()
 
+	return {"node": null, "atlas_bundle": {}, "from_packed_scene": false}
+
+
+func _get_or_build_atlas_bundle(
+	glb_path: String,
+	entry_id: String,
+	gltf_state: GLTFState,
+	meta: Dictionary
+) -> Dictionary:
+	if _atlas_bundle_cache.has(glb_path):
+		var cached: Dictionary = _atlas_bundle_cache[glb_path] as Dictionary
+		if gltf_state == null or bool(cached.get("has_gltf_state", false)):
+			return cached
+	var built: Dictionary = _build_atlas_bundle_for_glb(glb_path, entry_id, gltf_state, meta)
+	_atlas_bundle_cache[glb_path] = built
+	return built
+
+
+func _build_atlas_bundle_for_glb(
+	glb_path: String,
+	entry_id: String,
+	gltf_state: GLTFState,
+	meta: Dictionary
+) -> Dictionary:
+	var pages: Dictionary = {}
+	var semantic_mats: Dictionary = {}
+	var glb_dir: String = glb_path.get_base_dir()
+	var glb_stem: String = glb_path.get_file().get_basename()
+	var stems: Array[String] = []
+	if not glb_stem.is_empty():
+		stems.append(glb_stem)
+	if not entry_id.is_empty() and not stems.has(entry_id):
+		stems.append(entry_id)
+
+	var embedded_images: Array[Texture2D] = []
+	var embedded_textures: Array[GLTFTexture] = []
+	var embedded_by_name: Dictionary = {}
+	var gltf_json: Dictionary = {}
+
+	if gltf_state != null:
+		embedded_images = gltf_state.get_images()
+		embedded_textures = gltf_state.get_textures()
+		if gltf_state.json is Dictionary:
+			gltf_json = gltf_state.json as Dictionary
+		var json_images: Array = gltf_json.get("images", []) as Array if (gltf_json.get("images", null) is Array) else []
+		for i: int in range(embedded_images.size()):
+			var tex: Texture2D = embedded_images[i]
+			if tex == null:
+				continue
+			var iname: String = tex.resource_name.strip_edges()
+			if iname.is_empty() and i < json_images.size() and json_images[i] is Dictionary:
+				iname = str((json_images[i] as Dictionary).get("name", "")).strip_edges()
+			if not iname.is_empty():
+				embedded_by_name[iname] = tex
+
+		var json_mats: Array = gltf_json.get("materials", []) as Array if (gltf_json.get("materials", null) is Array) else []
+		for m_raw: Variant in json_mats:
+			if not (m_raw is Dictionary):
+				continue
+			var md: Dictionary = m_raw as Dictionary
+			var mname: String = str(md.get("name", "")).strip_edges()
+			var ex: Dictionary = md.get("extras", {}) as Dictionary if (md.get("extras", null) is Dictionary) else {}
+			var page_texs: Dictionary = ex.get("pageTextures", {}) as Dictionary if (ex.get("pageTextures", null) is Dictionary) else {}
+			var is_atlas_mat: bool = (
+				not page_texs.is_empty()
+				or ex.has("matRg8BaTextureIndex")
+				or ex.has("matIdTextureIndex")
+				or ex.has("ao4TextureIndex")
+				or ex.has("coverageEmissiveTextureIndex")
+				or mname.contains("_atlas_")
+			)
+			if is_atlas_mat and not mname.is_empty():
+				var page_rec: Dictionary = _resolve_atlas_page_textures(
+					glb_dir,
+					stems,
+					mname,
+					md,
+					ex,
+					embedded_images,
+					embedded_textures,
+					embedded_by_name
+				)
+				pages[mname] = page_rec
+			elif not mname.is_empty():
+				semantic_mats[mname] = {
+					"name": mname,
+					"extras": ex.duplicate(true),
+					"alpha_mode": str(md.get("alphaMode", "OPAQUE")).to_upper(),
+					"double_sided": bool(md.get("doubleSided", false)),
+					"emissive_factor": md.get("emissiveFactor", null),
+					"pbr": md.get("pbrMetallicRoughness", {}) if (md.get("pbrMetallicRoughness", null) is Dictionary) else {},
+				}
+
+	# Also discover any pages described in meta.json (critical for PackedScene fallback & sibling PNGs)
+	var meta_page_keys: Array[String] = _collect_meta_atlas_page_keys(meta)
+	for pk: String in meta_page_keys:
+		if pages.has(pk):
+			continue
+		var sib_rec: Dictionary = _resolve_atlas_page_textures(
+			glb_dir,
+			stems,
+			pk,
+			{},
+			{},
+			embedded_images,
+			embedded_textures,
+			embedded_by_name
+		)
+		if sib_rec.get("albedo_ao", null) != null or sib_rec.get("mat_rg8_ba", null) != null or sib_rec.get("mat_id", null) != null:
+			pages[pk] = sib_rec
+
+	return {
+		"glb_path": glb_path,
+		"glb_dir": glb_dir,
+		"stems": stems,
+		"has_gltf_state": gltf_state != null,
+		"pages": pages,
+		"semantic_materials_by_name": semantic_mats,
+		"meta_has_eye_cornea": _meta_has_semantic_id(meta, EYE_CORNEA_SEMANTIC_ID),
+	}
+
+
+func _collect_meta_atlas_page_keys(meta: Dictionary) -> Array[String]:
+	var keys: Array[String] = []
+	var astats: Variant = meta.get("atlasStats", null)
+	if astats is Dictionary:
+		var raw_pages: Variant = (astats as Dictionary).get("pages", null)
+		if raw_pages is Array:
+			for p_raw: Variant in (raw_pages as Array):
+				if p_raw is Dictionary:
+					var k: String = str((p_raw as Dictionary).get("key", "")).strip_edges()
+					if not k.is_empty() and not keys.has(k):
+						keys.append(k)
+						# Also register LOD1 and LOD2 sibling page variants for the same bucket/index.
+						if k.begins_with("lod0_"):
+							var k1: String = "lod1_" + k.substr(5)
+							var k2: String = "lod2_" + k.substr(5)
+							if not keys.has(k1):
+								keys.append(k1)
+							if not keys.has(k2):
+								keys.append(k2)
+	return keys
+
+
+func _resolve_atlas_page_textures(
+	glb_dir: String,
+	stems: Array[String],
+	page_key: String,
+	mat_json: Dictionary,
+	extras: Dictionary,
+	embedded_images: Array[Texture2D],
+	embedded_textures: Array[GLTFTexture],
+	embedded_by_name: Dictionary
+) -> Dictionary:
+	# Priority 1: Lossless sibling PNG files on disk (<stem>_<page_key>_<channel>.png)
+	var sib_albedo: Texture2D = _find_sibling_atlas_png(glb_dir, stems, page_key, "albedo_ao")
+	var sib_mat_rg8: Texture2D = _find_sibling_atlas_png(glb_dir, stems, page_key, "mat_rg8_ba")
+	var sib_ao4: Texture2D = _find_sibling_atlas_png(glb_dir, stems, page_key, "ao4")
+	var sib_cov_emi: Texture2D = _find_sibling_atlas_png(glb_dir, stems, page_key, "coverage_emissive")
+
+	# Priority 2: Embedded GLB textures from GLTFState (exact RGBA8 lossless PNGs inside .glb)
+	var page_texs: Dictionary = extras.get("pageTextures", {}) as Dictionary if (extras.get("pageTextures", null) is Dictionary) else {}
+	var emb_albedo: Texture2D = null
+	var emb_mat_rg8: Texture2D = null
+	var emb_ao4: Texture2D = null
+	var emb_cov_emi: Texture2D = null
+	var emb_mat_id: Texture2D = null
+
+	var pbr_dict: Dictionary = mat_json.get("pbrMetallicRoughness", {}) as Dictionary if (mat_json.get("pbrMetallicRoughness", null) is Dictionary) else {}
+	if page_texs.has("albedo_ao"):
+		emb_albedo = _resolve_gltf_texture(int(page_texs["albedo_ao"]), embedded_textures, embedded_images)
+	elif pbr_dict.has("baseColorTexture") and pbr_dict["baseColorTexture"] is Dictionary:
+		var bct: Dictionary = pbr_dict["baseColorTexture"] as Dictionary
+		if bct.has("index"):
+			emb_albedo = _resolve_gltf_texture(int(bct["index"]), embedded_textures, embedded_images)
+	if emb_albedo == null and embedded_by_name.has("%s_albedo_ao" % page_key):
+		emb_albedo = embedded_by_name["%s_albedo_ao" % page_key] as Texture2D
+
+	var is_blueprint_rg8: bool = (
+		page_texs.has("mat_rg8_ba")
+		or extras.has("matRg8BaTextureIndex")
+		or embedded_by_name.has("%s_mat_rg8_ba" % page_key)
+		or sib_mat_rg8 != null
+	)
+	if is_blueprint_rg8:
+		if page_texs.has("mat_rg8_ba"):
+			emb_mat_rg8 = _resolve_gltf_texture(int(page_texs["mat_rg8_ba"]), embedded_textures, embedded_images)
+		elif extras.has("matRg8BaTextureIndex") and extras["matRg8BaTextureIndex"] != null:
+			emb_mat_rg8 = _resolve_gltf_texture(int(extras["matRg8BaTextureIndex"]), embedded_textures, embedded_images)
+		if emb_mat_rg8 == null and embedded_by_name.has("%s_mat_rg8_ba" % page_key):
+			emb_mat_rg8 = embedded_by_name["%s_mat_rg8_ba" % page_key] as Texture2D
+	else:
+		# Legacy M1 2-page atlas: R = u8 semantic_id, G = roughness, B = metallic, A = emission
+		if extras.has("matIdTextureIndex") and extras["matIdTextureIndex"] != null:
+			emb_mat_id = _resolve_gltf_texture(int(extras["matIdTextureIndex"]), embedded_textures, embedded_images)
+		if emb_mat_id == null and embedded_by_name.has("%s_mat_id" % page_key):
+			emb_mat_id = embedded_by_name["%s_mat_id" % page_key] as Texture2D
+
+	if page_texs.has("ao4"):
+		emb_ao4 = _resolve_gltf_texture(int(page_texs["ao4"]), embedded_textures, embedded_images)
+	elif extras.has("ao4TextureIndex") and extras["ao4TextureIndex"] != null:
+		emb_ao4 = _resolve_gltf_texture(int(extras["ao4TextureIndex"]), embedded_textures, embedded_images)
+	if emb_ao4 == null and embedded_by_name.has("%s_ao4" % page_key):
+		emb_ao4 = embedded_by_name["%s_ao4" % page_key] as Texture2D
+
+	if page_texs.has("coverage_emissive"):
+		emb_cov_emi = _resolve_gltf_texture(int(page_texs["coverage_emissive"]), embedded_textures, embedded_images)
+	elif extras.has("coverageEmissiveTextureIndex") and extras["coverageEmissiveTextureIndex"] != null:
+		emb_cov_emi = _resolve_gltf_texture(int(extras["coverageEmissiveTextureIndex"]), embedded_textures, embedded_images)
+	if emb_cov_emi == null and embedded_by_name.has("%s_coverage_emissive" % page_key):
+		emb_cov_emi = embedded_by_name["%s_coverage_emissive" % page_key] as Texture2D
+
+	var final_albedo: Texture2D = sib_albedo if sib_albedo != null else emb_albedo
+	var final_mat_rg8: Texture2D = sib_mat_rg8 if sib_mat_rg8 != null else emb_mat_rg8
+	var final_ao4: Texture2D = sib_ao4 if sib_ao4 != null else emb_ao4
+	var final_cov_emi: Texture2D = sib_cov_emi if sib_cov_emi != null else emb_cov_emi
+	var final_mat_id: Texture2D = emb_mat_id if final_mat_rg8 == null else null
+
+	var sib_hits: int = (1 if sib_albedo != null else 0) + (1 if sib_mat_rg8 != null else 0) + (1 if sib_ao4 != null else 0) + (1 if sib_cov_emi != null else 0)
+	var emb_hits: int = (1 if (sib_albedo == null and emb_albedo != null) else 0) + (1 if (sib_mat_rg8 == null and (emb_mat_rg8 != null or emb_mat_id != null)) else 0) + (1 if (sib_ao4 == null and emb_ao4 != null) else 0) + (1 if (sib_cov_emi == null and emb_cov_emi != null) else 0)
+	var tex_source: String = "none"
+	if sib_hits > 0 and emb_hits == 0:
+		tex_source = "sibling_png"
+	elif sib_hits > 0 and emb_hits > 0:
+		tex_source = "mixed"
+	elif emb_hits > 0:
+		tex_source = "embedded_glb"
+
+	var bucket: String = str(extras.get("renderBucket", "")).strip_edges().to_lower()
+	var alpha_mode: String = str(mat_json.get("alphaMode", "OPAQUE")).strip_edges().to_upper()
+	if bucket.is_empty():
+		var pk_low: String = page_key.to_lower()
+		if pk_low.contains("_translucent_") or alpha_mode == "BLEND":
+			bucket = "translucent"
+		elif pk_low.contains("_cutout_") or pk_low.contains("_mask_") or alpha_mode == "MASK":
+			bucket = "cutout"
+		elif pk_low.contains("_emissive_"):
+			bucket = "emissive"
+		else:
+			bucket = "opaque"
+
+	var pass_mode: String = "opaque"
+	if bucket == "translucent" or alpha_mode == "BLEND":
+		pass_mode = "translucent"
+	elif bucket == "cutout" or alpha_mode == "MASK":
+		pass_mode = "cutout"
+
+	return {
+		"page_key": page_key,
+		"bucket": bucket,
+		"pass_mode": pass_mode,
+		"alpha_mode": alpha_mode,
+		"albedo_ao": final_albedo,
+		"mat_rg8_ba": final_mat_rg8,
+		"ao4": final_ao4,
+		"coverage_emissive": final_cov_emi,
+		"mat_id": final_mat_id,
+		"texture_source": tex_source,
+		"has_eye_cornea": null,
+	}
+
+
+func _resolve_gltf_texture(
+	tex_idx: int,
+	embedded_textures: Array[GLTFTexture],
+	embedded_images: Array[Texture2D]
+) -> Texture2D:
+	if tex_idx < 0:
+		return null
+	if tex_idx < embedded_textures.size():
+		var gtex: GLTFTexture = embedded_textures[tex_idx]
+		if gtex != null:
+			var img_idx: int = gtex.src_image
+			if img_idx >= 0 and img_idx < embedded_images.size():
+				return embedded_images[img_idx]
+	if tex_idx < embedded_images.size():
+		return embedded_images[tex_idx]
 	return null
+
+
+func _find_sibling_atlas_png(
+	glb_dir: String,
+	stems: Array[String],
+	page_key: String,
+	channel_suffix: String
+) -> ImageTexture:
+	if glb_dir.is_empty() or page_key.is_empty():
+		return null
+	for stem: String in stems:
+		var cand: String = glb_dir.path_join("%s_%s_%s.png" % [stem, page_key, channel_suffix])
+		var loaded: ImageTexture = _load_lossless_png_texture(cand)
+		if loaded != null:
+			return loaded
+	return null
+
+
+func _load_lossless_png_texture(path: String) -> ImageTexture:
+	if path.is_empty():
+		return null
+	if _sibling_texture_cache.has(path):
+		return _sibling_texture_cache[path] as ImageTexture
+
+	# Read raw PNG bytes directly (bypasses Godot .png.import fix_alpha_border/mipmaps so
+	# non-metallic pixels with alpha=0 in mat_rg8_ba stay 100% bit-exact!).
+	var raw_bytes: PackedByteArray = _asset_reader.read_pck_bytes(path)
+	if raw_bytes.is_empty():
+		var abs_path: String = ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_path):
+			raw_bytes = FileAccess.get_file_as_bytes(abs_path)
+	if raw_bytes.is_empty():
+		return null
+
+	var img: Image = Image.new()
+	var err: Error = img.load_png_from_buffer(raw_bytes)
+	if err != OK or img.is_empty():
+		return null
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	if tex != null:
+		tex.resource_name = path.get_file().get_basename()
+		_sibling_texture_cache[path] = tex
+	return tex
+
+
+func _meta_has_semantic_id(meta: Dictionary, target_id: int) -> bool:
+	var sem_raw: Variant = meta.get("semanticMaterials", meta.get("semantic_materials", null))
+	if sem_raw is Array:
+		for item: Variant in (sem_raw as Array):
+			if item is Dictionary:
+				if int((item as Dictionary).get("semanticId", -1)) == target_id:
+					return true
+	return false
+
+
+func _page_contains_eye_cornea(page_rec: Dictionary, meta_has_eye: bool) -> bool:
+	var cached_flag: Variant = page_rec.get("has_eye_cornea", null)
+	if cached_flag is bool:
+		return cached_flag as bool
+	if not meta_has_eye:
+		page_rec["has_eye_cornea"] = false
+		return false
+
+	var mat_rg8: Texture2D = page_rec.get("mat_rg8_ba", null) as Texture2D
+	if mat_rg8 != null:
+		var img: Image = mat_rg8.get_image()
+		if img != null and not img.is_empty():
+			if img.get_format() != Image.FORMAT_RGBA8:
+				img = img.duplicate() as Image
+				img.convert(Image.FORMAT_RGBA8)
+			var data: PackedByteArray = img.get_data()
+			var n: int = data.size()
+			var idx: int = 0
+			while idx + 3 < n:
+				if data[idx] == EYE_CORNEA_SEMANTIC_ID and data[idx + 1] == 0:
+					page_rec["has_eye_cornea"] = true
+					return true
+				idx += 4
+		page_rec["has_eye_cornea"] = false
+		return false
+
+	var mat_id_t: Texture2D = page_rec.get("mat_id", null) as Texture2D
+	if mat_id_t != null:
+		var img2: Image = mat_id_t.get_image()
+		if img2 != null and not img2.is_empty():
+			if img2.get_format() != Image.FORMAT_RGBA8:
+				img2 = img2.duplicate() as Image
+				img2.convert(Image.FORMAT_RGBA8)
+			var data2: PackedByteArray = img2.get_data()
+			var n2: int = data2.size()
+			var idx2: int = 0
+			while idx2 + 3 < n2:
+				if data2[idx2] == EYE_CORNEA_SEMANTIC_ID:
+					page_rec["has_eye_cornea"] = true
+					return true
+				idx2 += 4
+
+	page_rec["has_eye_cornea"] = false
+	return false
 
 
 func _extract_fallback_size(opts: Dictionary, meta: Dictionary, as_creature: bool) -> Vector3:
@@ -550,21 +1044,65 @@ func _normalize_materials_and_eyes(
 	meta: Dictionary,
 	as_creature: bool,
 	eye_sockets: Array,
-	out_eye_materials: Array[ShaderMaterial]
-) -> void:
+	out_eye_materials: Array[ShaderMaterial],
+	glb_path: String = "",
+	entry_id: String = "",
+	atlas_bundle: Dictionary = {},
+	from_packed_scene: bool = false
+) -> Dictionary:
+	var summary: Dictionary = {
+		"atlas_shader_surfaces": 0,
+		"opaque_surfaces": 0,
+		"cutout_surfaces": 0,
+		"translucent_surfaces": 0,
+		"emissive_surfaces": 0,
+		"pbr_vertex_surfaces": 0,
+		"pbr_textured_surfaces": 0,
+		"eye_surfaces": 0,
+		"flat_fallback_surfaces": 0,
+		"bound_channels": [],
+		"atlas_pages": [],
+		"texture_source": "fallback" if root_node.has_meta("fallback_reason") else "none",
+	}
+
+	var is_fallback_node: bool = root_node.has_meta("fallback_reason")
 	var mesh_instances: Array[MeshInstance3D] = []
 	_collect_mesh_instances(root_node, mesh_instances)
 
 	for mi: MeshInstance3D in mesh_instances:
 		if mi.mesh == null:
 			continue
-		var node_lower: String = mi.name.to_lower()
-		var is_eye_node: bool = node_lower.contains("eye") or node_lower.contains("cornea") or node_lower.contains("iris")
+		if is_fallback_node:
+			summary["flat_fallback_surfaces"] = int(summary["flat_fallback_surfaces"]) + maxi(1, mi.mesh.get_surface_count())
+			continue
 
+		if from_packed_scene:
+			var dup_ps_mesh: Mesh = mi.mesh.duplicate(false) as Mesh
+			if dup_ps_mesh != null:
+				mi.mesh = dup_ps_mesh
+
+		var node_lower: String = mi.name.to_lower()
 		if mi.material_override != null:
-			var norm_ov: Material = _normalize_single_material(mi.material_override, mi.mesh, 0, is_eye_node, out_eye_materials)
-			if norm_ov != mi.material_override:
+			var ov_extras: Dictionary = _extract_material_extras(mi.material_override, atlas_bundle)
+			var ov_is_eye: bool = _is_explicit_eye_cornea_surface(node_lower, "", mi.material_override.resource_name.to_lower(), ov_extras)
+			var norm_ov: Material = _normalize_single_material(
+				mi.material_override,
+				mi.mesh,
+				0,
+				"",
+				ov_is_eye,
+				as_creature,
+				glb_path,
+				entry_id,
+				atlas_bundle,
+				meta,
+				out_eye_materials,
+				summary
+			)
+			if norm_ov != null and norm_ov != mi.material_override:
 				mi.material_override = norm_ov
+			if norm_ov != null and mi.mesh.get_surface_count() == 1:
+				mi.mesh.surface_set_material(0, norm_ov)
 			continue
 
 		var surf_count: int = mi.mesh.get_surface_count()
@@ -572,11 +1110,30 @@ func _normalize_materials_and_eyes(
 			var mat: Material = mi.get_active_material(s_idx)
 			var surf_name: String = ""
 			if mi.mesh is ArrayMesh:
-				surf_name = (mi.mesh as ArrayMesh).surface_get_name(s_idx).to_lower()
-			var is_eye_surf: bool = is_eye_node or surf_name.contains("eye") or surf_name.contains("cornea") or surf_name.contains("iris")
-			var norm_mat: Material = _normalize_single_material(mat, mi.mesh, s_idx, is_eye_surf, out_eye_materials)
-			if norm_mat != mat and norm_mat != null:
-				mi.set_surface_override_material(s_idx, norm_mat)
+				surf_name = (mi.mesh as ArrayMesh).surface_get_name(s_idx)
+			var mat_name: String = mat.resource_name if mat != null else ""
+			var mat_extras: Dictionary = _extract_material_extras(mat, atlas_bundle, surf_name)
+			var is_eye_surf: bool = _is_explicit_eye_cornea_surface(node_lower, surf_name.to_lower(), mat_name.to_lower(), mat_extras)
+			var norm_mat: Material = _normalize_single_material(
+				mat,
+				mi.mesh,
+				s_idx,
+				surf_name,
+				is_eye_surf,
+				as_creature,
+				glb_path,
+				entry_id,
+				atlas_bundle,
+				meta,
+				out_eye_materials,
+				summary
+			)
+			if norm_mat != null:
+				# Bind directly onto mesh surface AND clear stale override so BOTH MeshInstance3D
+				# and extracted MultiMeshInstance3D meshes inherit the exact full PBR material!
+				mi.mesh.surface_set_material(s_idx, norm_mat)
+				if mi.get_surface_override_material(s_idx) != null:
+					mi.set_surface_override_material(s_idx, null)
 
 	# Ensure Option B eye ShaderMaterial channel exists on hydrated creatures so
 	# CreatureAnimator blink & nocturnal glow uniforms drive live shaders cleanly.
@@ -584,18 +1141,136 @@ func _normalize_materials_and_eyes(
 		var eye_mat: ShaderMaterial = _attach_option_b_eye_sockets(root_node, meta, eye_sockets)
 		if eye_mat != null:
 			out_eye_materials.append(eye_mat)
+			summary["eye_surfaces"] = int(summary["eye_surfaces"]) + 1
+
+	return summary
+
+
+func _extract_material_extras(
+	mat: Material,
+	atlas_bundle: Dictionary,
+	surf_name: String = ""
+) -> Dictionary:
+	if mat != null and mat.has_meta("extras"):
+		var raw_ex: Variant = mat.get_meta("extras")
+		if raw_ex is Dictionary:
+			return raw_ex as Dictionary
+	var sem_map: Dictionary = atlas_bundle.get("semantic_materials_by_name", {}) as Dictionary
+	if mat != null and not mat.resource_name.is_empty() and sem_map.has(mat.resource_name):
+		var rec: Dictionary = sem_map[mat.resource_name] as Dictionary
+		if rec.get("extras", null) is Dictionary:
+			return rec["extras"] as Dictionary
+	if not surf_name.is_empty() and sem_map.has(surf_name):
+		var rec2: Dictionary = sem_map[surf_name] as Dictionary
+		if rec2.get("extras", null) is Dictionary:
+			return rec2["extras"] as Dictionary
+	return {}
+
+
+func _is_explicit_eye_cornea_surface(
+	node_lower: String,
+	surf_lower: String,
+	mat_lower: String,
+	mat_extras: Dictionary
+) -> bool:
+	# Strictly exclude eyelid_skin (ID 31) and skin_living (ID 32) so eyelids NEVER turn into glowing corneas!
+	if mat_extras.has("semanticMaterialId"):
+		var sid: int = int(mat_extras["semanticMaterialId"])
+		if sid == EYE_CORNEA_SEMANTIC_ID:
+			return true
+		if sid == 31 or sid == 32:
+			return false
+	var skey: String = str(mat_extras.get("semanticMaterialKey", "")).strip_edges().to_lower()
+	if skey == "eye_cornea":
+		return true
+	if skey == "eyelid_skin" or skey == "skin_living":
+		return false
+
+	for token_src: String in [mat_lower, surf_lower, node_lower]:
+		if token_src.is_empty():
+			continue
+		if token_src.contains("eyelid") or token_src.contains("eye_lid") or token_src.contains("eyebrow") or token_src.contains("eyelash"):
+			return false
+		if (
+			token_src.contains("eye_cornea")
+			or token_src.contains("cornea")
+			or token_src.contains("iris")
+			or token_src.contains("eyeball")
+			or token_src.contains("creature_eye")
+			or token_src.contains("eye_pupil")
+			or token_src == "eye"
+			or token_src == "eyes"
+			or token_src == "eye_l"
+			or token_src == "eye_r"
+			or token_src.ends_with("_eye")
+			or token_src.ends_with("_eye_l")
+			or token_src.ends_with("_eye_r")
+		):
+			return true
+	return false
+
+
+func _resolve_atlas_page_for_surface(
+	mat: Material,
+	surf_name: String,
+	atlas_bundle: Dictionary
+) -> Dictionary:
+	var pages: Dictionary = atlas_bundle.get("pages", {}) as Dictionary
+	var mat_name: String = mat.resource_name.strip_edges() if mat != null else ""
+
+	if not mat_name.is_empty() and pages.has(mat_name):
+		return pages[mat_name] as Dictionary
+	if not surf_name.is_empty() and pages.has(surf_name):
+		return pages[surf_name] as Dictionary
+
+	if mat is BaseMaterial3D:
+		var bm: BaseMaterial3D = mat as BaseMaterial3D
+		if bm.albedo_texture != null:
+			var tname: String = bm.albedo_texture.resource_name.strip_edges()
+			if tname.ends_with("_albedo_ao"):
+				var derived_key: String = tname.substr(0, tname.length() - 10)
+				if pages.has(derived_key):
+					return pages[derived_key] as Dictionary
+
+	# Dynamic sibling PNG probe if surface/material name follows <lod>_atlas_<bucket>_<idx>
+	var probe_key: String = mat_name if mat_name.contains("_atlas_") else (surf_name if surf_name.contains("_atlas_") else "")
+	if not probe_key.is_empty():
+		var glb_dir: String = str(atlas_bundle.get("glb_dir", ""))
+		var stems: Array[String] = []
+		var raw_stems: Variant = atlas_bundle.get("stems", [])
+		if raw_stems is Array:
+			for s: Variant in (raw_stems as Array):
+				stems.append(str(s))
+		var dyn_page: Dictionary = _resolve_atlas_page_textures(glb_dir, stems, probe_key, {}, {}, [], [], {})
+		if dyn_page.get("albedo_ao", null) != null or dyn_page.get("mat_rg8_ba", null) != null:
+			pages[probe_key] = dyn_page
+			return dyn_page
+
+	return {}
+
+
+func _record_unique_str(arr: Array, val: String) -> void:
+	if not val.is_empty() and not arr.has(val):
+		arr.append(val)
 
 
 func _normalize_single_material(
 	mat: Material,
 	mesh: Mesh,
 	surface_idx: int,
+	surf_name: String,
 	is_eye_surface: bool,
-	out_eye_materials: Array[ShaderMaterial]
+	as_creature: bool,
+	glb_path: String,
+	entry_id: String,
+	atlas_bundle: Dictionary,
+	meta: Dictionary,
+	out_eye_materials: Array[ShaderMaterial],
+	summary: Dictionary
 ) -> Material:
 	if mat is ShaderMaterial:
 		var sm: ShaderMaterial = mat as ShaderMaterial
-		if is_eye_surface or (sm.shader != null and sm.shader.resource_path.ends_with("voxel_atlas.gdshader")):
+		if is_eye_surface or (as_creature and bool(sm.get_meta("has_eye_cornea", false))):
 			if not out_eye_materials.has(sm):
 				out_eye_materials.append(sm)
 		return sm
@@ -604,24 +1279,326 @@ func _normalize_single_material(
 		var eye_sm: ShaderMaterial = _create_option_b_eye_shader_material(mat)
 		if not out_eye_materials.has(eye_sm):
 			out_eye_materials.append(eye_sm)
+		summary["eye_surfaces"] = int(summary["eye_surfaces"]) + 1
 		return eye_sm
 
+	var has_uv: bool = _surface_has_uvs(mesh, surface_idx)
 	var has_vcolor: bool = _surface_has_vertex_colors(mesh, surface_idx)
+
+	# 1. Full Blueprint 1.3 / M1 Voxel Atlas PBR ShaderMaterial binding!
+	if has_uv:
+		var page_rec: Dictionary = _resolve_atlas_page_for_surface(mat, surf_name, atlas_bundle)
+		if not page_rec.is_empty():
+			return _build_or_get_atlas_shader_material(
+				page_rec,
+				mat,
+				as_creature,
+				glb_path,
+				atlas_bundle,
+				out_eye_materials,
+				summary
+			)
+
+	# 2. Non-atlas GLTF PBR BaseMaterial3D: preserve textures or apply crisp semantic PBR
 	if mat is BaseMaterial3D:
-		var bm: BaseMaterial3D = (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
-		if has_vcolor:
-			bm.vertex_color_use_as_albedo = true
-		if bm.albedo_texture != null:
-			bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		var orig_bm: BaseMaterial3D = mat as BaseMaterial3D
+		var has_gltf_pbr_tex: bool = (
+			orig_bm.albedo_texture != null
+			or orig_bm.normal_texture != null
+			or orig_bm.roughness_texture != null
+			or orig_bm.metallic_texture != null
+			or orig_bm.ao_texture != null
+			or orig_bm.emission_texture != null
+		)
+		var mat_extras: Dictionary = _extract_material_extras(orig_bm, atlas_bundle, surf_name)
+		var mat_key: String = orig_bm.resource_name if not orig_bm.resource_name.is_empty() else surf_name
+		var cache_key: String = "pbr_base|%s|%s|%s|%s" % [glb_path, mat_key, str(has_vcolor), str(has_gltf_pbr_tex)]
+
+		var bm: BaseMaterial3D = null
+		if not as_creature and not glb_path.is_empty() and _static_material_cache.has(cache_key):
+			bm = _static_material_cache[cache_key] as BaseMaterial3D
+		else:
+			bm = orig_bm.duplicate() as BaseMaterial3D
+			if has_gltf_pbr_tex:
+				# Preserve full GLTF PBR textures, roughness, metallic, AO, normal, emission untouched!
+				if bm.albedo_texture != null:
+					bm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				# Never double-multiply COLOR_0 onto a textured surface unless mesh explicitly carries vertex colors
+				if has_vcolor and bm.albedo_texture == null:
+					bm.vertex_color_use_as_albedo = true
+			else:
+				if has_vcolor:
+					bm.vertex_color_use_as_albedo = true
+				_apply_semantic_pbr_to_base_material(bm, mat_key, mat_extras)
+			if not as_creature and not glb_path.is_empty():
+				_static_material_cache[cache_key] = bm
+
+		if has_gltf_pbr_tex:
+			summary["pbr_textured_surfaces"] = int(summary["pbr_textured_surfaces"]) + 1
+			if str(summary.get("texture_source", "none")) == "none":
+				summary["texture_source"] = "gltf_pbr"
+		else:
+			summary["pbr_vertex_surfaces"] = int(summary["pbr_vertex_surfaces"]) + 1
+			if str(summary.get("texture_source", "none")) == "none":
+				summary["texture_source"] = "vertex_pbr"
+		if bm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+			summary["translucent_surfaces"] = int(summary["translucent_surfaces"]) + 1
+		elif bm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+			summary["cutout_surfaces"] = int(summary["cutout_surfaces"]) + 1
+		else:
+			summary["opaque_surfaces"] = int(summary["opaque_surfaces"]) + 1
+		if bm.emission_enabled:
+			summary["emissive_surfaces"] = int(summary["emissive_surfaces"]) + 1
 		return bm
 
 	if mat == null and has_vcolor:
 		var vmat: StandardMaterial3D = StandardMaterial3D.new()
 		vmat.vertex_color_use_as_albedo = true
 		vmat.roughness = 0.84
+		summary["flat_fallback_surfaces"] = int(summary["flat_fallback_surfaces"]) + 1
+		summary["opaque_surfaces"] = int(summary["opaque_surfaces"]) + 1
 		return vmat
 
 	return mat
+
+
+func _build_or_get_atlas_shader_material(
+	page_rec: Dictionary,
+	base_mat: Material,
+	as_creature: bool,
+	glb_path: String,
+	atlas_bundle: Dictionary,
+	out_eye_materials: Array[ShaderMaterial],
+	summary: Dictionary
+) -> Material:
+	var page_key: String = str(page_rec.get("page_key", "atlas_page"))
+	var bucket: String = str(page_rec.get("bucket", "opaque"))
+	var pass_mode: String = str(page_rec.get("pass_mode", "opaque"))
+	var albedo_tex: Texture2D = page_rec.get("albedo_ao", null) as Texture2D
+	if albedo_tex == null and base_mat is BaseMaterial3D:
+		albedo_tex = (base_mat as BaseMaterial3D).albedo_texture
+	if albedo_tex == null:
+		albedo_tex = _get_white_albedo_ao_texture()
+
+	var mat_rg8_tex: Texture2D = page_rec.get("mat_rg8_ba", null) as Texture2D
+	var ao4_tex: Texture2D = page_rec.get("ao4", null) as Texture2D
+	var cov_emi_tex: Texture2D = page_rec.get("coverage_emissive", null) as Texture2D
+	var mat_id_tex: Texture2D = page_rec.get("mat_id", null) as Texture2D
+
+	var meta_has_eye: bool = bool(atlas_bundle.get("meta_has_eye_cornea", false))
+	var page_has_eye: bool = as_creature and _page_contains_eye_cornea(page_rec, meta_has_eye)
+
+	var shader_res: Shader = get_voxel_shader_for_pass(pass_mode)
+	if shader_res == null:
+		return base_mat
+
+	var cache_key: String = "atlas|%s|%s|%s|%s" % [glb_path, page_key, pass_mode, str(page_has_eye)]
+	var template_sm: ShaderMaterial = null
+	if not glb_path.is_empty() and _static_material_cache.has(cache_key):
+		template_sm = _static_material_cache[cache_key] as ShaderMaterial
+	else:
+		template_sm = ShaderMaterial.new()
+		template_sm.shader = shader_res
+		template_sm.resource_name = page_key
+		template_sm.set_shader_parameter("albedo_ao_tex", albedo_tex)
+
+		if mat_rg8_tex != null:
+			template_sm.set_shader_parameter("mat_rg8_ba_tex", mat_rg8_tex)
+			template_sm.set_shader_parameter("use_mat_rg8_ba_tex", true)
+			template_sm.set_shader_parameter("use_mat_id_tex", false)
+		elif mat_id_tex != null:
+			template_sm.set_shader_parameter("mat_id_tex", mat_id_tex)
+			template_sm.set_shader_parameter("use_mat_rg8_ba_tex", false)
+			template_sm.set_shader_parameter("use_mat_id_tex", true)
+		else:
+			template_sm.set_shader_parameter("use_mat_rg8_ba_tex", false)
+			template_sm.set_shader_parameter("use_mat_id_tex", false)
+
+		if ao4_tex != null:
+			template_sm.set_shader_parameter("ao4_tex", ao4_tex)
+			template_sm.set_shader_parameter("use_ao4_tex", true)
+		else:
+			template_sm.set_shader_parameter("use_ao4_tex", false)
+
+		if cov_emi_tex != null:
+			template_sm.set_shader_parameter("coverage_emissive_tex", cov_emi_tex)
+			template_sm.set_shader_parameter("use_coverage_emissive_tex", true)
+		else:
+			template_sm.set_shader_parameter("use_coverage_emissive_tex", false)
+
+		var tint: Color = Color(1.0, 1.0, 1.0, 0.76 if pass_mode == "translucent" else 1.0)
+		if base_mat is BaseMaterial3D:
+			var bm_tint: Color = (base_mat as BaseMaterial3D).albedo_color
+			tint = Color(bm_tint.r, bm_tint.g, bm_tint.b, bm_tint.a if pass_mode == "translucent" else 1.0)
+
+		template_sm.set_shader_parameter("use_vertex_ao4", false)
+		template_sm.set_shader_parameter("is_translucent", pass_mode == "translucent")
+		template_sm.set_shader_parameter("enable_eye_cornea", page_has_eye)
+		template_sm.set_shader_parameter("ao_strength", 0.78)
+		template_sm.set_shader_parameter("emissive_strength", 2.4 if bucket == "emissive" else 2.0)
+		template_sm.set_shader_parameter("wetness_factor", 0.0)
+		template_sm.set_shader_parameter("default_roughness", 0.84)
+		template_sm.set_shader_parameter("default_metallic", 0.0)
+		template_sm.set_shader_parameter("albedo_tint", tint)
+		template_sm.set_meta("atlas_page_key", page_key)
+		template_sm.set_meta("render_pass", pass_mode)
+		template_sm.set_meta("render_bucket", bucket)
+		template_sm.set_meta("has_eye_cornea", page_has_eye)
+		if not glb_path.is_empty():
+			_static_material_cache[cache_key] = template_sm
+
+	# Share static ShaderMaterials across all non-creature props/buildings; give creatures
+	# lightweight per-instance duplicates so blink/night_glow uniforms stay isolated per actor!
+	var out_sm: ShaderMaterial = template_sm
+	if as_creature:
+		out_sm = template_sm.duplicate(false) as ShaderMaterial
+		out_sm.set_meta("atlas_page_key", page_key)
+		out_sm.set_meta("render_pass", pass_mode)
+		out_sm.set_meta("render_bucket", bucket)
+		out_sm.set_meta("has_eye_cornea", page_has_eye)
+		if page_has_eye and not out_eye_materials.has(out_sm):
+			out_eye_materials.append(out_sm)
+			summary["eye_surfaces"] = int(summary["eye_surfaces"]) + 1
+
+	summary["atlas_shader_surfaces"] = int(summary["atlas_shader_surfaces"]) + 1
+	if pass_mode == "translucent":
+		summary["translucent_surfaces"] = int(summary["translucent_surfaces"]) + 1
+	elif pass_mode == "cutout":
+		summary["cutout_surfaces"] = int(summary["cutout_surfaces"]) + 1
+	else:
+		summary["opaque_surfaces"] = int(summary["opaque_surfaces"]) + 1
+	if bucket == "emissive":
+		summary["emissive_surfaces"] = int(summary["emissive_surfaces"]) + 1
+
+	var bound_ch: Array = summary["bound_channels"] as Array
+	if albedo_tex != null:
+		_record_unique_str(bound_ch, "albedo_ao")
+	if ao4_tex != null:
+		_record_unique_str(bound_ch, "ao4")
+	if mat_rg8_tex != null:
+		_record_unique_str(bound_ch, "mat_rg8_ba")
+	elif mat_id_tex != null:
+		_record_unique_str(bound_ch, "mat_id")
+	if cov_emi_tex != null:
+		_record_unique_str(bound_ch, "coverage_emissive")
+	_record_unique_str(summary["atlas_pages"] as Array, page_key)
+
+	var p_src: String = str(page_rec.get("texture_source", "none"))
+	var cur_src: String = str(summary.get("texture_source", "none"))
+	if cur_src == "none":
+		summary["texture_source"] = p_src
+	elif cur_src != p_src and p_src != "none":
+		summary["texture_source"] = "mixed"
+
+	return out_sm
+
+
+func _apply_semantic_pbr_to_base_material(
+	bm: BaseMaterial3D,
+	mat_key: String,
+	mat_extras: Dictionary
+) -> void:
+	var sem_id: int = int(mat_extras.get("semanticMaterialId", 0))
+	var sem_key: String = str(mat_extras.get("semanticMaterialKey", mat_key)).strip_edges().to_lower()
+
+	if sem_id == 0 and not sem_key.is_empty():
+		if sem_key.contains("brass") or sem_key.contains("bronze") or sem_key.contains("copper") or sem_key.contains("gold"):
+			sem_id = 10
+		elif sem_key.contains("forged") or sem_key.contains("iron") or sem_key.contains("steel") or sem_key.contains("metal"):
+			sem_id = 9
+		elif sem_key.contains("emissive") or sem_key.contains("lantern") or sem_key.contains("lamp") or sem_key.contains("glow"):
+			sem_id = 18
+		elif sem_key.contains("glass") or sem_key.contains("crystal"):
+			sem_id = 17
+		elif sem_key.contains("glaze") or sem_key.contains("ceramic") or sem_key.contains("porcelain"):
+			sem_id = 27
+		elif sem_key.contains("timber") or sem_key.contains("wood") or sem_key.contains("endgrain") or sem_key.contains("plank"):
+			sem_id = 5
+		elif sem_key.contains("plaster") or sem_key.contains("stucco"):
+			sem_id = 4
+		elif sem_key.contains("tile") or sem_key.contains("slate") or sem_key.contains("roof"):
+			sem_id = 6
+		elif sem_key.contains("stone") or sem_key.contains("ashlar") or sem_key.contains("brick") or sem_key.contains("basalt"):
+			sem_id = 2
+		elif sem_key.contains("eyelid"):
+			sem_id = 31
+		elif sem_key.contains("skin"):
+			sem_id = 32
+
+	match sem_id:
+		2, 3:
+			bm.roughness = 0.88
+			bm.metallic = 0.0
+			bm.metallic_specular = 0.42
+		4:
+			bm.roughness = 0.85
+			bm.metallic = 0.0
+			bm.metallic_specular = 0.36
+		5, 28:
+			bm.roughness = 0.76
+			bm.metallic = 0.0
+			bm.metallic_specular = 0.44
+		6:
+			bm.roughness = 0.58
+			bm.metallic = 0.04
+			bm.metallic_specular = 0.56
+		7, 12, 14, 15, 22, 23, 24, 26:
+			bm.roughness = 0.90
+			bm.metallic = 0.0
+			bm.metallic_specular = 0.34
+		8, 9, 11:
+			bm.roughness = clampf(bm.roughness, 0.28, 0.40) if bm.roughness < 0.6 else 0.34
+			bm.metallic = maxf(bm.metallic, 0.82)
+			bm.metallic_specular = 0.64
+		10:
+			bm.roughness = clampf(bm.roughness, 0.24, 0.34) if bm.roughness < 0.6 else 0.28
+			bm.metallic = maxf(bm.metallic, 0.88)
+			bm.metallic_specular = 0.70
+		13:
+			bm.roughness = 0.46
+			bm.metallic = 0.02
+			bm.metallic_specular = 0.56
+		16:
+			bm.roughness = 0.52
+			bm.metallic = 0.06
+			bm.metallic_specular = 0.58
+		17, 25:
+			bm.roughness = 0.14 if sem_id == 17 else 0.18
+			bm.metallic = 0.05
+			bm.metallic_specular = 0.82
+			bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+		18:
+			bm.roughness = 0.45
+			bm.metallic = 0.0
+			bm.emission_enabled = true
+			if bm.emission.get_luminance() < 0.05:
+				bm.emission = Color(1.0, 0.78, 0.42, 1.0)
+			bm.emission_energy_multiplier = maxf(bm.emission_energy_multiplier, 1.85)
+		27:
+			bm.roughness = 0.38
+			bm.metallic = 0.04
+			bm.metallic_specular = 0.74
+			bm.clearcoat_enabled = true
+			bm.clearcoat = 0.48
+			bm.clearcoat_roughness = 0.14
+		31, 32:
+			bm.roughness = 0.64
+			bm.metallic = 0.0
+			bm.metallic_specular = 0.40
+		_:
+			pass
+
+
+func _surface_has_uvs(mesh: Mesh, surface_idx: int) -> bool:
+	if mesh == null or surface_idx < 0 or surface_idx >= mesh.get_surface_count():
+		return false
+	var arrays: Array = mesh.surface_get_arrays(surface_idx)
+	if arrays.size() <= Mesh.ARRAY_TEX_UV:
+		return false
+	var uv_arr: Variant = arrays[Mesh.ARRAY_TEX_UV]
+	return uv_arr is PackedVector2Array and not (uv_arr as PackedVector2Array).is_empty()
 
 
 func _surface_has_vertex_colors(mesh: Mesh, surface_idx: int) -> bool:
@@ -640,6 +1617,36 @@ func _get_voxel_shader() -> Shader:
 		if loaded is Shader:
 			_voxel_shader = loaded as Shader
 	return _voxel_shader
+
+
+func _get_voxel_cutout_shader() -> Shader:
+	if _voxel_cutout_shader != null:
+		return _voxel_cutout_shader
+	var base_sh: Shader = _get_voxel_shader()
+	if base_sh == null:
+		return null
+	var src: String = base_sh.code
+	src = src.replace(VOXEL_RENDER_MODE_OPAQUE, "render_mode cull_disabled, depth_draw_opaque;")
+	src = src.replace(VOXEL_PASS_MODE_HOOK, "ALPHA = coverage_val;\n\tALPHA_SCISSOR_THRESHOLD = alpha_scissor_threshold;")
+	var cutout_sh: Shader = Shader.new()
+	cutout_sh.code = src
+	_voxel_cutout_shader = cutout_sh
+	return _voxel_cutout_shader
+
+
+func _get_voxel_translucent_shader() -> Shader:
+	if _voxel_translucent_shader != null:
+		return _voxel_translucent_shader
+	var base_sh: Shader = _get_voxel_shader()
+	if base_sh == null:
+		return null
+	var src: String = base_sh.code
+	src = src.replace(VOXEL_RENDER_MODE_OPAQUE, "render_mode cull_disabled, depth_draw_never, blend_mix;")
+	src = src.replace(VOXEL_PASS_MODE_HOOK, "ALPHA = clamp(coverage_val * albedo_tint.a, 0.05, 0.96);")
+	var trans_sh: Shader = Shader.new()
+	trans_sh.code = src
+	_voxel_translucent_shader = trans_sh
+	return _voxel_translucent_shader
 
 
 func _get_eye_mat_id_texture() -> ImageTexture:
@@ -675,8 +1682,12 @@ func _create_option_b_eye_shader_material(base_mat: Material = null) -> ShaderMa
 	sm.set_shader_parameter("albedo_ao_tex", albedo_tex)
 	sm.set_shader_parameter("mat_id_tex", _get_eye_mat_id_texture())
 	sm.set_shader_parameter("use_mat_rg8_ba_tex", false)
+	sm.set_shader_parameter("use_ao4_tex", false)
 	sm.set_shader_parameter("use_coverage_emissive_tex", false)
 	sm.set_shader_parameter("use_mat_id_tex", true)
+	sm.set_shader_parameter("use_vertex_ao4", false)
+	sm.set_shader_parameter("is_translucent", false)
+	sm.set_shader_parameter("enable_eye_cornea", true)
 	sm.set_shader_parameter("eye_blink_closed", 0.0)
 	sm.set_shader_parameter("eye_pupil_dilation", 0.5)
 	sm.set_shader_parameter("eye_tint_color", tint)
@@ -686,6 +1697,8 @@ func _create_option_b_eye_shader_material(base_mat: Material = null) -> ShaderMa
 	sm.set_shader_parameter("eye_shutter_steps", 4)
 	sm.set_shader_parameter("eye_shutter_step", 0)
 	sm.set_shader_parameter("eye_recess_depth_vox", 1.0)
+	sm.set_meta("has_eye_cornea", true)
+	sm.set_meta("render_pass", "opaque")
 	return sm
 
 

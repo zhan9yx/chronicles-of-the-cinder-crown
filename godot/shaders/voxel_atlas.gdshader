@@ -1,26 +1,37 @@
 shader_type spatial;
-render_mode cull_back, depth_draw_opaque, blend_mix;
+render_mode cull_back, depth_draw_opaque;
 
-// Blueprint §1.3 Multi-Page Voxel Atlas Shader (Forward+ Metal 4.0 compatible)
-// albedo_ao_tex: RGB = sRGB voxel albedo, A = baked 26-neighborhood AO (never opacity).
+// Blueprint 1.3 Multi-Page Voxel Atlas Shader - Pure Forward+ Opaque Pass
+// (ZERO ALPHA assignment in this opaque shader so Forward+ Depth Pre-Pass, SSAO,
+// SDFGI, and crisp opaque shadow maps stay active on all solid/emissive voxel geometry.
+// Translucent & alpha-cutout buckets use dedicated shader passes derived from this contract.)
+//
+// albedo_ao_tex: RGB = sRGB voxel albedo (un-occluded), A = baked 26-neighborhood AO (never opacity).
 uniform sampler2D albedo_ao_tex : source_color, filter_nearest, repeat_disable;
-// mat_rg8_ba_tex: R = semantic_material_id low byte, G = high byte (u16), B = roughness, A = metallic.
+// mat_rg8_ba_tex: linear data -> R = semantic_material_id low byte, G = high byte (u16), B = roughness, A = metallic.
 uniform sampler2D mat_rg8_ba_tex : filter_nearest, repeat_disable;
-// coverage_emissive_tex: R = translucent coverage/opacity, G = emissive intensity.
+// ao4_tex: linear data -> R = ao00, G = ao10, B = ao11, A = ao01 (exact 4-corner per-voxel AO).
+uniform sampler2D ao4_tex : filter_nearest, repeat_disable;
+// coverage_emissive_tex: linear data -> R = translucent coverage/opacity, G = emissive intensity, B = flags.
 uniform sampler2D coverage_emissive_tex : filter_nearest, repeat_disable;
 
-// Legacy M1 single-page fallback texture (R = mat_id u8, G = roughness, B = metallic, A = emission).
+// Legacy M1 single-page fallback texture (linear: R = mat_id u8, G = roughness, B = metallic, A = emission).
 uniform sampler2D mat_id_tex : filter_nearest, repeat_disable;
 
 uniform bool use_mat_rg8_ba_tex = true;
+uniform bool use_ao4_tex = false;
 uniform bool use_coverage_emissive_tex = true;
 uniform bool use_mat_id_tex = false;
 uniform bool use_vertex_ao4 = false;
+// Preserved for uniform API compatibility with chunk_mesh_builder / tests; opaque pass never writes ALPHA.
 uniform bool is_translucent = false;
+uniform bool enable_eye_cornea = true;
+uniform float alpha_scissor_threshold : hint_range(0.0, 1.0) = 0.5;
 
 uniform float ao_strength : hint_range(0.0, 1.0) = 0.78;
 uniform float emissive_strength : hint_range(0.0, 8.0) = 2.0;
 uniform float wetness_factor : hint_range(0.0, 1.0) = 0.0;
+instance uniform float instance_wetness : hint_range(0.0, 1.0) = 0.0;
 
 uniform float default_roughness : hint_range(0.0, 1.0) = 0.84;
 uniform float default_metallic : hint_range(0.0, 1.0) = 0.0;
@@ -52,18 +63,31 @@ uniform vec4 eye_lash_color : source_color = vec4(0.14, 0.11, 0.09, 1.0);
 void fragment() {
 	vec4 albedo_ao = texture(albedo_ao_tex, UV);
 	float texel_ao = clamp(albedo_ao.a, 0.0, 1.0);
-	float vertex_ao = 1.0;
-	if (use_vertex_ao4) {
-		vertex_ao = clamp((COLOR.r + COLOR.g + COLOR.b + COLOR.a) * 0.25, 0.0, 1.0);
+	float surface_ao = texel_ao;
+	if (use_ao4_tex) {
+		vec4 ao4 = texture(ao4_tex, UV);
+		float ao4_sum = ao4.r + ao4.g + ao4.b + ao4.a;
+		if (ao4_sum > 0.001) {
+			vec2 ao_sub_uv = fract(UV * vec2(textureSize(ao4_tex, 0)));
+			float ao_bot = mix(ao4.r, ao4.g, ao_sub_uv.x);
+			float ao_top = mix(ao4.a, ao4.b, ao_sub_uv.x);
+			surface_ao = clamp(mix(ao_bot, ao_top, ao_sub_uv.y), 0.0, 1.0);
+		}
 	}
-	float combined_ao = min(texel_ao, vertex_ao);
+	if (use_vertex_ao4) {
+		float vertex_ao = clamp((COLOR.r + COLOR.g + COLOR.b + COLOR.a) * 0.25, 0.0, 1.0);
+		surface_ao = min(surface_ao, vertex_ao);
+	}
 	float ao_weight = clamp(ao_strength, 0.0, 1.0);
-	float baked_ao = mix(1.0, combined_ao, ao_weight);
+	float baked_ao = mix(1.0, surface_ao, ao_weight);
 	vec3 base_albedo = albedo_ao.rgb * albedo_tint.rgb;
 
 	int semantic_mat_id = 0;
 	float roughness_val = default_roughness;
 	float metallic_val = default_metallic;
+	float specular_val = 0.46;
+	float clearcoat_val = 0.0;
+	float clearcoat_rough = 0.14;
 	float coverage_val = 1.0;
 	float emission_mask = 0.0;
 
@@ -83,22 +107,106 @@ void fragment() {
 	if (use_coverage_emissive_tex) {
 		vec4 cov_emi = texture(coverage_emissive_tex, UV);
 		coverage_val = clamp(cov_emi.r, 0.0, 1.0);
-		emission_mask = clamp(cov_emi.g, 0.0, 1.0);
+		emission_mask = max(emission_mask, clamp(cov_emi.g, 0.0, 1.0));
 	}
 
-	float wet = clamp(wetness_factor, 0.0, 1.0);
-	float porous_darken = mix(1.0, 0.70, wet * (1.0 - metallic_val));
-	base_albedo *= porous_darken;
-	roughness_val = mix(roughness_val, min(roughness_val, 0.14), wet);
+	// Semantic material PBR refinement aligned with semantic_material_table.json (IDs 1..32).
+	if (semantic_mat_id == 2 || semantic_mat_id == 3) {
+		// stone (2) / ashlar (3): crisp matte mineral masonry (~0.88).
+		roughness_val = clamp(mix(roughness_val, 0.88, 0.5), 0.78, 0.96);
+		metallic_val = 0.0;
+		specular_val = 0.42;
+	} else if (semantic_mat_id == 4) {
+		// plaster (4): painted architectural stucco/plaster (~0.85, matte).
+		roughness_val = clamp(mix(roughness_val, 0.85, 0.5), 0.78, 0.94);
+		metallic_val = 0.0;
+		specular_val = 0.36;
+	} else if (semantic_mat_id == 5 || semantic_mat_id == 28) {
+		// timber (5) / endgrain (28): dressed warm wood (~0.76).
+		roughness_val = clamp(mix(roughness_val, 0.76, 0.5), 0.68, 0.86);
+		metallic_val = 0.0;
+		specular_val = 0.44;
+	} else if (semantic_mat_id == 6) {
+		// tile (6): terracotta / slate roof tile.
+		roughness_val = clamp(mix(roughness_val, 0.58, 0.5), 0.48, 0.70);
+		specular_val = 0.56;
+	} else if (semantic_mat_id == 7 || semantic_mat_id == 12 || semantic_mat_id == 14 || semantic_mat_id == 15 || semantic_mat_id == 22 || semantic_mat_id == 23 || semantic_mat_id == 24 || semantic_mat_id == 26) {
+		// thatch / fabric / fur / feather / foliage / soil / sand / snow: soft diffuse.
+		roughness_val = max(roughness_val, 0.86);
+		metallic_val = 0.0;
+		specular_val = 0.34;
+	} else if (semantic_mat_id == 8 || semantic_mat_id == 9 || semantic_mat_id == 11) {
+		// metal (8) / forged_metal (9) / iron (11): high-metallic forged iron/steel.
+		metallic_val = clamp(max(metallic_val, 0.80), 0.75, 0.92);
+		roughness_val = clamp(roughness_val, 0.25, 0.42);
+		specular_val = 0.64;
+	} else if (semantic_mat_id == 10) {
+		// brass (10): polished brass / bronze / gold metalwork.
+		metallic_val = clamp(max(metallic_val, 0.88), 0.82, 0.95);
+		roughness_val = clamp(roughness_val, 0.22, 0.36);
+		specular_val = 0.70;
+	} else if (semantic_mat_id == 13) {
+		// silk (13): soft sheen woven cloth.
+		roughness_val = clamp(roughness_val, 0.38, 0.54);
+		specular_val = 0.56;
+	} else if (semantic_mat_id == 16) {
+		// scale (16): keratin/chitin scales.
+		roughness_val = clamp(roughness_val, 0.42, 0.60);
+		specular_val = 0.58;
+	} else if (semantic_mat_id == 17 || semantic_mat_id == 25) {
+		// glass (17) / ice (25): smooth vitreous crystal.
+		roughness_val = clamp(roughness_val, 0.08, 0.22);
+		specular_val = 0.82;
+		clearcoat_val = 0.55;
+		clearcoat_rough = 0.10;
+	} else if (semantic_mat_id == 18) {
+		// emissive_rune (18): lanterns, glowing runes, warm lit windows.
+		roughness_val = clamp(roughness_val, 0.32, 0.55);
+		emission_mask = max(emission_mask, 0.80);
+		specular_val = 0.58;
+	} else if (semantic_mat_id == 19 || semantic_mat_id == 20) {
+		// water (19) / oil (20): specular liquid surface.
+		roughness_val = clamp(roughness_val, 0.06, 0.18);
+		specular_val = 0.86;
+		clearcoat_val = 0.65;
+		clearcoat_rough = 0.06;
+	} else if (semantic_mat_id == 21) {
+		// magma (21): incandescent molten core.
+		roughness_val = 0.45;
+		emission_mask = max(emission_mask, 0.95);
+	} else if (semantic_mat_id == 27) {
+		// glaze (27): glazed terracotta / ceramic porcelain specular finish.
+		roughness_val = clamp(min(roughness_val, 0.38), 0.24, 0.44);
+		metallic_val = clamp(metallic_val, 0.0, 0.08);
+		specular_val = 0.74;
+		clearcoat_val = 0.52;
+		clearcoat_rough = 0.12;
+	} else if (semantic_mat_id == 29) {
+		// matte_voxel (29): matte stone/plaster/wood fallback.
+		roughness_val = clamp(roughness_val, 0.76, 0.94);
+		specular_val = 0.42;
+	} else if (metallic_val > 0.5) {
+		// Preserve baked metallic channels (e.g. raw metallic_forged keys mapped to semantic_id 1).
+		roughness_val = clamp(roughness_val, 0.24, 0.44);
+		specular_val = 0.66;
+	}
 
-	// Water/fluid semantic ID (4) receives a slight specular lift on Forward+ Metal 4.0.
-	float id_specular_lift = (semantic_mat_id == 4) ? 0.10 : 0.0;
+	float wet = clamp(max(wetness_factor, instance_wetness), 0.0, 1.0);
+	if (wet > 0.001) {
+		float porous_darken = mix(1.0, 0.72, wet * (1.0 - metallic_val));
+		base_albedo *= porous_darken;
+		roughness_val = mix(roughness_val, min(roughness_val, 0.14), wet);
+		specular_val = mix(specular_val, 0.86, wet);
+		clearcoat_val = max(clearcoat_val, wet * 0.65);
+		clearcoat_rough = min(clearcoat_rough, mix(0.22, 0.06, wet));
+	}
+
 	vec3 extra_emission = vec3(0.0);
 
 	// Living eye cornea (ID 30): Distance-Adaptive Option 2 (Near LOD0 Rev C3) +
 	// Option 1 (Far LOD1 Luminous Micro-Iris) with strictly bounded pupil (<= 60% span),
 	// bright nocturnal amber-gold/emerald iris rim, Compound arthropod facets, and flush shutter.
-	if (semantic_mat_id == 30) {
+	if (enable_eye_cornea && semantic_mat_id == 30) {
 		float cam_dist = length(VERTEX);
 		int eff_lod = eye_auto_distance_lod
 			? ((cam_dist >= eye_lod_switch_dist_m) ? 1 : 0)
@@ -190,7 +298,9 @@ void fragment() {
 		base_albedo = mix(live_eye, lid_col, blink);
 		roughness_val = mix(0.05, 0.76, blink);
 		metallic_val = (eye_pupil_shape == 4) ? 0.22 : 0.0;
-		id_specular_lift = mix(0.48, 0.0, blink);
+		specular_val = mix(0.96, 0.42, blink);
+		clearcoat_val = mix(0.88, 0.0, blink);
+		clearcoat_rough = 0.04;
 
 		// Emissive nocturnal iris rim around the dark dilated pupil + glowing catchlight spark.
 		vec3 rim_emit = eye_nocturnal_rim_color.rgb * eye_mood_tint.rgb * rim_mask * rim_glow_strength;
@@ -198,20 +308,20 @@ void fragment() {
 		extra_emission = (rim_emit + base_emit * 0.45) * (1.0 - blink);
 	} else if (semantic_mat_id == 31 || semantic_mat_id == 32) {
 		// Eyelid skin (31) and living avatar skin (32): softer organic wrap roughness.
-		roughness_val = clamp(mix(roughness_val, 0.66, 0.5), 0.35, 0.85);
+		roughness_val = clamp(mix(roughness_val, 0.64, 0.5), 0.38, 0.82);
+		metallic_val = 0.0;
+		specular_val = 0.40;
 	}
 
-	ALBEDO = base_albedo * baked_ao;
-	ROUGHNESS = roughness_val;
-	METALLIC = metallic_val;
-	SPECULAR = clamp(mix(0.5, 0.86, wet) + id_specular_lift, 0.0, 1.0);
+	// Single-pass physically grounded AO: ALBEDO stays un-occluded so AO never double-darkens crevices.
+	ALBEDO = base_albedo;
+	ROUGHNESS = clamp(roughness_val, 0.04, 1.0);
+	METALLIC = clamp(metallic_val, 0.0, 1.0);
+	SPECULAR = clamp(specular_val, 0.0, 1.0);
+	CLEARCOAT = clamp(clearcoat_val, 0.0, 1.0);
+	CLEARCOAT_ROUGHNESS = clamp(clearcoat_rough, 0.04, 1.0);
 	AO = baked_ao;
-	AO_LIGHT_AFFECT = 0.45 * ao_weight;
+	AO_LIGHT_AFFECT = 0.28 * ao_weight;
 	EMISSION = base_albedo * emission_mask * emissive_strength + extra_emission;
-
-	if (is_translucent) {
-		ALPHA = coverage_val;
-	} else {
-		ALPHA = 1.0;
-	}
+	// VOXEL_PASS_MODE_HOOK
 }
