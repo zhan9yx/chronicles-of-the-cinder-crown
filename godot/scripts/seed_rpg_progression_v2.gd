@@ -1,0 +1,667 @@
+class_name SeedRpgProgressionV2
+extends Node
+
+## Deepened RPG Progression, Sub-Professions, Elemental Synergies, Wardrobe Stats,
+## and Rank x Role + Naming-Gated Evolution Runtime (WP-V02-G).
+##
+## Features:
+## - Main Class + Log-Horizon-style Sub-Professions (Blacksmith, Alchemist, Chef,
+##   Scribe, Navigator, BeastTamer, Merchant) with independent XP, ranks, recipes,
+##   and passive/active bonuses.
+## - Active skill cooldowns, mana/stamina pools, and combo window chaining.
+## - Elemental / Water / Fire spell synergies:
+##     * wet + lightning -> electro_chain
+##     * wet + frost -> shatter_freeze
+##     * oil + fire -> ignition_blaze
+##     * hot/fire + water (or quench) -> water_quench_steam
+## - Equipment & wardrobe stat aggregation hooked into canonical garment/weapon IDs.
+## - Orthogonal Rank (Fodder/Normal/Elite/Boss) x Role (Warrior/Tank/Mage/Ranger/
+##   Assassin/Healer) + Commander overlay encounters & Naming-Gated Evolution hooks.
+## - Optional untyped Rust SeedSubsystemHubNode sync + atomic F5/F9 persistence.
+
+signal sub_profession_changed(sub_id: String, details: Dictionary)
+signal skill_executed(result: Dictionary)
+signal elemental_synergy_triggered(synergy_id: String, target_id: String, bonus_damage: int)
+signal equipment_changed(slot: String, item_id: String, stats: Dictionary)
+signal evolution_committed(entity_id: String, new_species: String, given_name: String)
+
+const SCHEMA_VERSION: int = 2
+
+const MAIN_CLASSES: Dictionary = {
+	"cinder_warden": {
+		"name_zh": "烬冠守望者", "base_hp": 160, "base_mana": 120, "base_stamina": 110,
+		"base_atk": 22, "base_def": 14, "base_mag": 20,
+	},
+	"vanguard_knight": {
+		"name_zh": "重盾先锋", "base_hp": 210, "base_mana": 70, "base_stamina": 135,
+		"base_atk": 24, "base_def": 24, "base_mag": 10,
+	},
+	"arc_arcanist": {
+		"name_zh": "秘法术士", "base_hp": 120, "base_mana": 185, "base_stamina": 90,
+		"base_atk": 12, "base_def": 10, "base_mag": 32,
+	},
+	"wilds_strider": {
+		"name_zh": "荒野游侠", "base_hp": 145, "base_mana": 105, "base_stamina": 145,
+		"base_atk": 26, "base_def": 13, "base_mag": 16,
+	},
+}
+
+const SUB_PROFESSIONS: Dictionary = {
+	"Blacksmith": {
+		"id": "Blacksmith", "rust_id": "blacksmith", "name_zh": "铁匠",
+		"passive_bonus": {"atk": 5, "def": 4, "stamina": 10},
+		"recipes": ["quenched_steel_edge", "copperanvil_warhammer", "reinforced_bucket"],
+		"active_skill": "forge_temper_strike",
+	},
+	"Alchemist": {
+		"id": "Alchemist", "rust_id": "alchemist", "name_zh": "炼金术师",
+		"passive_bonus": {"mag": 6, "mana": 20, "elem_bonus_pct": 12},
+		"recipes": ["healing_draught", "ember_oil_flask", "frost_resist_elixir"],
+		"active_skill": "oil_flask_toss",
+	},
+	"Chef": {
+		"id": "Chef", "rust_id": "chef", "name_zh": "大厨",
+		"passive_bonus": {"hp": 25, "stamina": 20, "food_duration_pct": 35},
+		"recipes": ["royal_venison_stew", "hearth_bread", "ember_spiced_broth"],
+		"active_skill": "field_feast_aura",
+	},
+	"Scribe": {
+		"id": "Scribe", "rust_id": "scribe", "name_zh": "抄写师",
+		"passive_bonus": {"mag": 7, "mana": 25, "cd_reduction_pct": 10},
+		"recipes": ["water_jet_scroll", "storm_arc_scroll", "warding_sigil"],
+		"active_skill": "rune_overcharge",
+	},
+	"Navigator": {
+		"id": "Navigator", "rust_id": "navigator", "name_zh": "航海领航员",
+		"passive_bonus": {"stamina": 25, "def": 3, "move_speed_pct": 10},
+		"recipes": ["sea_chart_folio", "brass_sextant", "storm_oilskin"],
+		"active_skill": "tide_surge_step",
+	},
+	"BeastTamer": {
+		"id": "BeastTamer", "rust_id": "beast_tamer", "name_zh": "驯兽师",
+		"passive_bonus": {"hp": 15, "atk": 4, "naming_affinity": 1},
+		"recipes": ["taming_whistle", "wolf_bond_jerky", "calming_incense"],
+		"active_skill": "pack_flank_command",
+	},
+	"Merchant": {
+		"id": "Merchant", "rust_id": "merchant", "name_zh": "行商",
+		"passive_bonus": {"hp": 10, "stamina": 15, "trade_discount_pct": 12},
+		"recipes": ["caravan_ledger", "weighted_coin_pouch", "customs_seal"],
+		"active_skill": "coin_bribe_distract",
+	},
+}
+
+const SKILLS: Dictionary = {
+	"dawn_cleave": {
+		"skill_id": "dawn_cleave", "name_zh": "晨曦顺劈", "element": "physical",
+		"mana_cost": 0, "stamina_cost": 16, "cooldown_s": 1.2, "base_damage": 28,
+		"rust_spell": "",
+	},
+	"water_jet": {
+		"skill_id": "water_jet", "name_zh": "激流水柱", "element": "water",
+		"mana_cost": 14, "stamina_cost": 6, "cooldown_s": 1.5, "base_damage": 22,
+		"rust_spell": "water_jet",
+	},
+	"storm_arc": {
+		"skill_id": "storm_arc", "name_zh": "雷霆弧击", "element": "lightning",
+		"mana_cost": 20, "stamina_cost": 8, "cooldown_s": 2.4, "base_damage": 30,
+		"rust_spell": "storm_arc",
+	},
+	"frost_lance": {
+		"skill_id": "frost_lance", "name_zh": "寒霜冰枪", "element": "frost",
+		"mana_cost": 18, "stamina_cost": 6, "cooldown_s": 2.0, "base_damage": 26,
+		"rust_spell": "frost_lance",
+	},
+	"oil_flask_toss": {
+		"skill_id": "oil_flask_toss", "name_zh": "抛掷火油瓶", "element": "oil",
+		"mana_cost": 8, "stamina_cost": 10, "cooldown_s": 2.0, "base_damage": 10,
+		"rust_spell": "",
+	},
+	"ember_flare": {
+		"skill_id": "ember_flare", "name_zh": "余烬烈焰", "element": "fire",
+		"mana_cost": 16, "stamina_cost": 8, "cooldown_s": 2.0, "base_damage": 29,
+		"rust_spell": "ember_flare",
+	},
+	"steam_quench": {
+		"skill_id": "steam_quench", "name_zh": "水淬爆蒸", "element": "quench",
+		"mana_cost": 18, "stamina_cost": 10, "cooldown_s": 2.5, "base_damage": 27,
+		"rust_spell": "steam_quench",
+	},
+}
+
+const EQUIPMENT_CATALOG: Dictionary = {
+	"c9_wpn_dawn_giltridge_longsword": {
+		"item_id": "c9_wpn_dawn_giltridge_longsword", "slot": "main_hand",
+		"name_zh": "晨曦金脊长剑", "atk": 16, "def": 2, "mag": 4, "hp": 0, "mana": 0, "stamina": 5,
+	},
+	"c2_wep_copperanvil_runic_warhammer": {
+		"item_id": "c2_wep_copperanvil_runic_warhammer", "slot": "main_hand",
+		"name_zh": "铜砧符文战锤", "atk": 22, "def": 4, "mag": 2, "hp": 10, "mana": 0, "stamina": 0,
+	},
+	"c3_ms_garment_suncrest_chancellor_surcoat": {
+		"item_id": "c3_ms_garment_suncrest_chancellor_surcoat", "slot": "torso",
+		"name_zh": "晨星纹章长袍", "atk": 0, "def": 8, "mag": 10, "hp": 15, "mana": 20, "stamina": 5,
+	},
+	"c2_ward_upper_copperanvil_riveted_forgecoat": {
+		"item_id": "c2_ward_upper_copperanvil_riveted_forgecoat", "slot": "torso",
+		"name_zh": "铜砧铆钉工匠外套", "atk": 3, "def": 14, "mag": 0, "hp": 25, "mana": 0, "stamina": 10,
+	},
+	"c3_ca_garment_runesmith_leather_apron_coat": {
+		"item_id": "c3_ca_garment_runesmith_leather_apron_coat", "slot": "torso",
+		"name_zh": "符文铁匠皮围裙大衣", "atk": 5, "def": 11, "mag": 4, "hp": 18, "mana": 8, "stamina": 12,
+	},
+	"c3_gh_garment_corsair_admiral_sea_coat": {
+		"item_id": "c3_gh_garment_corsair_admiral_sea_coat", "slot": "torso",
+		"name_zh": "灰港海商大衣", "atk": 2, "def": 9, "mag": 6, "hp": 12, "mana": 12, "stamina": 18,
+	},
+	"c2_ward_cloak_morningstar_heraldic_halfcape": {
+		"item_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "slot": "cloak",
+		"name_zh": "晨星半披风", "atk": 1, "def": 5, "mag": 4, "hp": 10, "mana": 10, "stamina": 8,
+	},
+}
+
+const VALID_RANKS: Array[String] = ["Fodder", "Normal", "Elite", "Boss"]
+const VALID_ROLES: Array[String] = ["Warrior", "Tank", "Mage", "Ranger", "Assassin", "Healer"]
+
+const RANK_MULTIPLIERS: Dictionary = {
+	"Fodder": {"hp": 0.55, "atk": 0.65, "def": 0.60, "xp": 15},
+	"Normal": {"hp": 1.00, "atk": 1.00, "def": 1.00, "xp": 40},
+	"Elite": {"hp": 2.20, "atk": 1.55, "def": 1.45, "xp": 120},
+	"Boss": {"hp": 5.50, "atk": 2.30, "def": 2.00, "xp": 420},
+}
+
+const ROLE_WEIGHTS: Dictionary = {
+	"Warrior": {"hp": 1.10, "atk": 1.20, "def": 1.05, "tactic": "engage_frontline"},
+	"Tank": {"hp": 1.55, "atk": 0.85, "def": 1.50, "tactic": "guard_allies"},
+	"Mage": {"hp": 0.80, "atk": 1.40, "def": 0.75, "tactic": "elemental_barrage"},
+	"Ranger": {"hp": 0.90, "atk": 1.25, "def": 0.85, "tactic": "kite_high_ground"},
+	"Assassin": {"hp": 0.85, "atk": 1.45, "def": 0.80, "tactic": "flank_backline"},
+	"Healer": {"hp": 0.95, "atk": 0.75, "def": 0.95, "tactic": "sustain_squad"},
+}
+
+const EVOLUTION_EDGES: Dictionary = {
+	"grey_wolf->ashmane_direwolf": {
+		"from_species": "grey_wolf", "to_species": "ashmane_direwolf",
+		"min_level": 5, "min_kills": 3, "requires_naming": true,
+		"promoted_rank": "Elite", "promoted_role": "Assassin",
+	},
+	"goblin_scavenger->goblin_captain": {
+		"from_species": "goblin_scavenger", "to_species": "goblin_captain",
+		"min_level": 6, "min_kills": 5, "requires_naming": true,
+		"promoted_rank": "Elite", "promoted_role": "Warrior",
+	},
+	"steam_slag_golem->cinder_colossus": {
+		"from_species": "steam_slag_golem", "to_species": "cinder_colossus",
+		"min_level": 10, "min_kills": 8, "requires_naming": true,
+		"promoted_rank": "Boss", "promoted_role": "Tank",
+	},
+}
+
+var _subsystem_hub: Node = null
+var _main_class: String = "cinder_warden"
+var _sub_profession: String = "Blacksmith"
+var _sub_prof_xp: Dictionary = {}
+var _sub_prof_rank: Dictionary = {}
+var _equipped: Dictionary = {}
+var _cooldowns_s: Dictionary = {}
+var _encounters: Dictionary = {} # unit_id -> Dictionary
+var _authorized_namers: Dictionary = {"player_hero": true, "npc_guild_master_aldric": true}
+var _evolution_log: Array[Dictionary] = []
+
+var _hp: int = 160
+var _mana: int = 120
+var _stamina: int = 110
+var _last_skill_id: String = ""
+var _combo_window_s: float = 0.0
+var _combo_count: int = 0
+var _initialized: bool = false
+
+
+func _ready() -> void:
+	if not _initialized:
+		initialize(null)
+
+
+func initialize(subsystem_hub: Node = null) -> void:
+	_subsystem_hub = subsystem_hub
+	if _initialized:
+		return
+	_initialized = true
+	_reset_defaults()
+
+
+func bind_subsystem_hub(subsystem_hub: Node) -> void:
+	_subsystem_hub = subsystem_hub
+
+
+func _reset_defaults() -> void:
+	_main_class = "cinder_warden"
+	_sub_profession = "Blacksmith"
+	_sub_prof_xp.clear()
+	_sub_prof_rank.clear()
+	for sp in SUB_PROFESSIONS.keys():
+		_sub_prof_xp[sp] = 0
+		_sub_prof_rank[sp] = 1
+	_equipped = {
+		"main_hand": "c9_wpn_dawn_giltridge_longsword",
+		"torso": "c3_ms_garment_suncrest_chancellor_surcoat",
+		"cloak": "c2_ward_cloak_morningstar_heraldic_halfcape",
+	}
+	_cooldowns_s.clear()
+	_evolution_log.clear()
+	var stats: Dictionary = compute_hero_stats()
+	_hp = int(stats["max_hp"])
+	_mana = int(stats["max_mana"])
+	_stamina = int(stats["max_stamina"])
+	_last_skill_id = ""
+	_combo_window_s = 0.0
+	_combo_count = 0
+
+	# Seed canonical wilds & frontier encounters across Rank x Role + Commander
+	_encounters.clear()
+	register_encounter_unit("goblin_scavenger_01", "goblin_scavenger", "Fodder", "Assassin", false, 2, 0)
+	register_encounter_unit("goblin_shaman_01", "goblin_scavenger", "Normal", "Mage", false, 4, 2)
+	register_encounter_unit("goblin_chief_01", "goblin_captain", "Elite", "Warrior", true, 7, 6)
+	register_encounter_unit("companion_wolf_01", "grey_wolf", "Normal", "Assassin", false, 6, 4)
+	register_encounter_unit("frontier_golem_01", "steam_slag_golem", "Elite", "Tank", false, 9, 5)
+	register_encounter_unit("redsand_frilldrake_boss", "redsand_frilldrake", "Boss", "Tank", true, 14, 12)
+
+
+func step_rpg(dt_s: float) -> void:
+	if not _initialized:
+		initialize(_subsystem_hub)
+	var safe_dt: float = clampf(dt_s, 0.0, 5.0)
+	for sk in _cooldowns_s.keys():
+		_cooldowns_s[sk] = maxf(0.0, float(_cooldowns_s[sk]) - safe_dt)
+	if _combo_window_s > 0.0:
+		_combo_window_s = maxf(0.0, _combo_window_s - safe_dt)
+		if _combo_window_s <= 0.0:
+			_combo_count = 0
+	var stats: Dictionary = compute_hero_stats()
+	_mana = mini(int(stats["max_mana"]), _mana + int(round(safe_dt * 6.0)))
+	_stamina = mini(int(stats["max_stamina"]), _stamina + int(round(safe_dt * 10.0)))
+
+
+func set_main_class(class_id: String) -> Dictionary:
+	if not MAIN_CLASSES.has(class_id):
+		return {"ok": false, "reason": "unknown_main_class"}
+	_main_class = class_id
+	var stats: Dictionary = compute_hero_stats()
+	_hp = mini(_hp, int(stats["max_hp"]))
+	_mana = mini(_mana, int(stats["max_mana"]))
+	_stamina = mini(_stamina, int(stats["max_stamina"]))
+	return {"ok": true, "main_class": _main_class, "stats": stats}
+
+
+func select_sub_profession(sub_id: String) -> Dictionary:
+	if not SUB_PROFESSIONS.has(sub_id):
+		return {"ok": false, "reason": "unknown_sub_profession"}
+	_sub_profession = sub_id
+	var spec: Dictionary = SUB_PROFESSIONS[sub_id]
+	if _subsystem_hub != null and _subsystem_hub.has_method("select_sub_profession"):
+		_subsystem_hub.call("select_sub_profession", str(spec["rust_id"]))
+	var details: Dictionary = {
+		"ok": true,
+		"sub_profession": sub_id,
+		"name_zh": str(spec["name_zh"]),
+		"rank": int(_sub_prof_rank.get(sub_id, 1)),
+		"xp": int(_sub_prof_xp.get(sub_id, 0)),
+		"recipes": (spec["recipes"] as Array).duplicate(),
+		"active_skill": str(spec["active_skill"]),
+		"stats": compute_hero_stats(),
+	}
+	sub_profession_changed.emit(sub_id, details)
+	return details
+
+
+func award_sub_profession_xp(delta_xp: int) -> Dictionary:
+	if delta_xp <= 0:
+		return {"ok": false, "reason": "non_positive_xp"}
+	var cur_xp: int = int(_sub_prof_xp.get(_sub_profession, 0)) + delta_xp
+	_sub_prof_xp[_sub_profession] = cur_xp
+	var new_rank: int = 1 + int(cur_xp / 100)
+	_sub_prof_rank[_sub_profession] = new_rank
+	if _subsystem_hub != null and _subsystem_hub.has_method("award_sub_profession_xp"):
+		_subsystem_hub.call("award_sub_profession_xp", delta_xp)
+	return {
+		"ok": true,
+		"sub_profession": _sub_profession,
+		"xp": cur_xp,
+		"rank": new_rank,
+	}
+
+
+func equip_item(item_id: String) -> Dictionary:
+	if not EQUIPMENT_CATALOG.has(item_id):
+		return {"ok": false, "reason": "unknown_equipment_item"}
+	var item: Dictionary = EQUIPMENT_CATALOG[item_id]
+	var slot: String = str(item["slot"])
+	_equipped[slot] = item_id
+	var stats: Dictionary = compute_hero_stats()
+	if _subsystem_hub != null and _subsystem_hub.has_method("equip_item"):
+		_subsystem_hub.call("equip_item", slot, item_id)
+	equipment_changed.emit(slot, item_id, stats)
+	return {"ok": true, "slot": slot, "item_id": item_id, "stats": stats}
+
+
+func compute_hero_stats() -> Dictionary:
+	var cls: Dictionary = MAIN_CLASSES.get(_main_class, MAIN_CLASSES["cinder_warden"])
+	var max_hp: int = int(cls["base_hp"])
+	var max_mana: int = int(cls["base_mana"])
+	var max_stamina: int = int(cls["base_stamina"])
+	var atk: int = int(cls["base_atk"])
+	var def_val: int = int(cls["base_def"])
+	var mag: int = int(cls["base_mag"])
+
+	var sp: Dictionary = SUB_PROFESSIONS.get(_sub_profession, {})
+	var sp_bonus: Dictionary = sp.get("passive_bonus", {}) as Dictionary
+	var sp_rank: int = int(_sub_prof_rank.get(_sub_profession, 1))
+	max_hp += int(sp_bonus.get("hp", 0)) + (sp_rank - 1) * 4
+	max_mana += int(sp_bonus.get("mana", 0)) + (sp_rank - 1) * 4
+	max_stamina += int(sp_bonus.get("stamina", 0)) + (sp_rank - 1) * 3
+	atk += int(sp_bonus.get("atk", 0))
+	def_val += int(sp_bonus.get("def", 0))
+	mag += int(sp_bonus.get("mag", 0))
+
+	for slot in _equipped.keys():
+		var iid: String = str(_equipped[slot])
+		if EQUIPMENT_CATALOG.has(iid):
+			var eq: Dictionary = EQUIPMENT_CATALOG[iid]
+			max_hp += int(eq.get("hp", 0))
+			max_mana += int(eq.get("mana", 0))
+			max_stamina += int(eq.get("stamina", 0))
+			atk += int(eq.get("atk", 0))
+			def_val += int(eq.get("def", 0))
+			mag += int(eq.get("mag", 0))
+
+	return {
+		"main_class": _main_class,
+		"sub_profession": _sub_profession,
+		"max_hp": max_hp,
+		"max_mana": max_mana,
+		"max_stamina": max_stamina,
+		"atk": atk,
+		"def": def_val,
+		"mag": mag,
+		"equipped": _equipped.duplicate(),
+	}
+
+
+func register_encounter_unit(
+	unit_id: String,
+	species_id: String,
+	rank: String,
+	role: String,
+	is_commander: bool,
+	level: int = 3,
+	kills: int = 0
+) -> Dictionary:
+	var valid_rank: String = rank if VALID_RANKS.has(rank) else "Normal"
+	var valid_role: String = role if VALID_ROLES.has(role) else "Warrior"
+	var rm: Dictionary = RANK_MULTIPLIERS[valid_rank]
+	var rw: Dictionary = ROLE_WEIGHTS[valid_role]
+	var max_hp: int = int(round(100.0 * float(rm["hp"]) * float(rw["hp"])))
+	var atk: int = int(round(18.0 * float(rm["atk"]) * float(rw["atk"])))
+	var def_val: int = int(round(10.0 * float(rm["def"]) * float(rw["def"])))
+	var unit: Dictionary = {
+		"unit_id": unit_id,
+		"species_id": species_id,
+		"given_name": "",
+		"rank": valid_rank,
+		"role": valid_role,
+		"is_commander": is_commander,
+		"commander_aura_atk_pct": 20 if is_commander else 0,
+		"tactic": str(rw["tactic"]),
+		"level": level,
+		"kills": kills,
+		"hp": max_hp,
+		"max_hp": max_hp,
+		"atk": atk,
+		"def": def_val,
+		"states": {"wet": false, "oiled": false, "burning": false, "frozen": false, "shocked": false},
+	}
+	_encounters[unit_id] = unit
+	return unit.duplicate(true)
+
+
+func cast_skill(skill_id: String, target_id: String) -> Dictionary:
+	if not SKILLS.has(skill_id):
+		return {"ok": false, "reason": "unknown_skill"}
+	if not _encounters.has(target_id):
+		return {"ok": false, "reason": "unknown_target"}
+	var cd_rem: float = float(_cooldowns_s.get(skill_id, 0.0))
+	if cd_rem > 0.001:
+		return {"ok": false, "reason": "on_cooldown", "cooldown_remaining_s": cd_rem}
+
+	var sk: Dictionary = SKILLS[skill_id]
+	var mana_cost: int = int(sk["mana_cost"])
+	var stam_cost: int = int(sk["stamina_cost"])
+	if _mana < mana_cost:
+		return {"ok": false, "reason": "insufficient_mana"}
+	if _stamina < stam_cost:
+		return {"ok": false, "reason": "insufficient_stamina"}
+
+	_mana -= mana_cost
+	_stamina -= stam_cost
+	var stats: Dictionary = compute_hero_stats()
+	var sp_bonus: Dictionary = SUB_PROFESSIONS.get(_sub_profession, {}).get("passive_bonus", {}) as Dictionary
+	var cd_red: float = float(sp_bonus.get("cd_reduction_pct", 0)) / 100.0
+	_cooldowns_s[skill_id] = float(sk["cooldown_s"]) * (1.0 - cd_red)
+
+	if _combo_window_s > 0.0 and _last_skill_id != "" and _last_skill_id != skill_id:
+		_combo_count += 1
+	else:
+		_combo_count = 1
+	_last_skill_id = skill_id
+	_combo_window_s = 4.0
+
+	var elem: String = str(sk["element"])
+	var base_dmg: int = int(sk["base_damage"]) + (int(stats["atk"]) / 2 if elem == "physical" else int(stats["mag"]) / 2)
+	var combo_mult: float = 1.0 + minf(0.45, float(_combo_count - 1) * 0.15)
+	var target: Dictionary = _encounters[target_id]
+	var t_states: Dictionary = target["states"]
+
+	var synergies: Array[String] = []
+	var synergy_mult: float = 1.0
+	match elem:
+		"water":
+			if bool(t_states["burning"]):
+				synergies.append("water_quench_steam")
+				synergy_mult *= 1.50
+				t_states["burning"] = false
+			t_states["wet"] = true
+		"lightning":
+			if bool(t_states["wet"]):
+				synergies.append("wet_lightning_electro_chain")
+				synergy_mult *= 1.75
+				t_states["shocked"] = true
+				t_states["wet"] = false
+		"frost":
+			if bool(t_states["wet"]):
+				synergies.append("wet_frost_shatter_freeze")
+				synergy_mult *= 1.60
+				t_states["frozen"] = true
+				t_states["wet"] = false
+		"oil":
+			t_states["oiled"] = true
+		"fire":
+			if bool(t_states["oiled"]):
+				synergies.append("oil_fire_ignition_blaze")
+				synergy_mult *= 1.85
+				t_states["oiled"] = false
+				t_states["burning"] = true
+			elif bool(t_states["wet"]):
+				synergies.append("water_quench_steam")
+				synergy_mult *= 1.50
+				t_states["wet"] = false
+			else:
+				t_states["burning"] = true
+		"quench":
+			synergies.append("water_quench_steam")
+			synergy_mult *= 1.55
+			t_states["burning"] = false
+			t_states["wet"] = true
+
+	var final_dmg: int = maxi(1, int(round(float(base_dmg) * combo_mult * synergy_mult)) - int(target["def"]) / 3)
+	target["hp"] = maxi(0, int(target["hp"]) - final_dmg)
+
+	var rust_spell: String = str(sk.get("rust_spell", ""))
+	if _subsystem_hub != null and not rust_spell.is_empty() and _subsystem_hub.has_method("cast_spell_synergy"):
+		var rust_node: String = "oil_slick_zone" if (elem == "fire" and synergies.has("oil_fire_ignition_blaze")) else "encounter_target_01"
+		_subsystem_hub.call("cast_spell_synergy", rust_spell, rust_node)
+
+	for syn in synergies:
+		elemental_synergy_triggered.emit(syn, target_id, final_dmg)
+
+	var result: Dictionary = {
+		"ok": true,
+		"skill_id": skill_id,
+		"target_id": target_id,
+		"element": elem,
+		"damage": final_dmg,
+		"combo_count": _combo_count,
+		"synergies": synergies,
+		"target_hp": int(target["hp"]),
+		"mana_remaining": _mana,
+		"stamina_remaining": _stamina,
+	}
+	skill_executed.emit(result)
+	return result
+
+
+func attempt_named_evolution(
+	entity_id: String,
+	to_species: String,
+	namer_id: String,
+	assigned_name: String
+) -> Dictionary:
+	if not _encounters.has(entity_id):
+		return {"ok": false, "reason": "unknown_entity"}
+	var unit: Dictionary = _encounters[entity_id]
+	var edge_key: String = "%s->%s" % [str(unit["species_id"]), to_species]
+	if not EVOLUTION_EDGES.has(edge_key):
+		return {"ok": false, "reason": "invalid_evolution_edge"}
+	var edge: Dictionary = EVOLUTION_EDGES[edge_key]
+	if bool(edge["requires_naming"]):
+		if not _authorized_namers.has(namer_id):
+			return {"ok": false, "reason": "unauthorized_namer"}
+		if assigned_name.strip_edges().is_empty():
+			return {"ok": false, "reason": "empty_given_name"}
+	if int(unit["level"]) < int(edge["min_level"]):
+		return {"ok": false, "reason": "level_too_low"}
+	if int(unit["kills"]) < int(edge["min_kills"]):
+		return {"ok": false, "reason": "kills_too_low"}
+
+	# Mirror through Rust SeedSubsystemHubNode if bound
+	if _subsystem_hub != null and _subsystem_hub.has_method("attempt_named_evolution"):
+		var rust_res: Variant = _subsystem_hub.call(
+			"attempt_named_evolution",
+			entity_id,
+			to_species,
+			namer_id,
+			assigned_name,
+			int(unit["level"]),
+			int(unit["kills"])
+		)
+		if rust_res is Dictionary and not bool((rust_res as Dictionary).get("ok", true)):
+			return {"ok": false, "reason": str((rust_res as Dictionary).get("error", "rust_rejected"))}
+
+	unit["species_id"] = to_species
+	unit["given_name"] = assigned_name.strip_edges()
+	unit["rank"] = str(edge["promoted_rank"])
+	unit["role"] = str(edge["promoted_role"])
+	var rm: Dictionary = RANK_MULTIPLIERS[unit["rank"]]
+	var rw: Dictionary = ROLE_WEIGHTS[unit["role"]]
+	unit["max_hp"] = int(round(100.0 * float(rm["hp"]) * float(rw["hp"])))
+	unit["hp"] = int(unit["max_hp"])
+	unit["atk"] = int(round(18.0 * float(rm["atk"]) * float(rw["atk"])))
+	unit["def"] = int(round(10.0 * float(rm["def"]) * float(rw["def"])))
+
+	var record: Dictionary = {
+		"entity_id": entity_id,
+		"to_species": to_species,
+		"given_name": unit["given_name"],
+		"namer_id": namer_id,
+		"new_rank": unit["rank"],
+		"new_role": unit["role"],
+	}
+	_evolution_log.append(record)
+	evolution_committed.emit(entity_id, to_species, str(unit["given_name"]))
+	return {"ok": true, "record": record, "unit": unit.duplicate(true)}
+
+
+func get_encounter_unit(unit_id: String) -> Dictionary:
+	if not _encounters.has(unit_id):
+		return {}
+	return _encounters[unit_id].duplicate(true)
+
+
+func get_commander_squad_summary() -> Dictionary:
+	var commanders: Array[String] = []
+	var by_rank: Dictionary = {}
+	var by_role: Dictionary = {}
+	for uid in _encounters.keys():
+		var u: Dictionary = _encounters[uid]
+		if bool(u["is_commander"]):
+			commanders.append(str(uid))
+		var r: String = str(u["rank"])
+		var rl: String = str(u["role"])
+		by_rank[r] = int(by_rank.get(r, 0)) + 1
+		by_role[rl] = int(by_role.get(rl, 0)) + 1
+	return {
+		"total_units": _encounters.size(),
+		"commanders": commanders,
+		"by_rank": by_rank,
+		"by_role": by_role,
+	}
+
+
+func export_state() -> Dictionary:
+	return {
+		"schema_version": SCHEMA_VERSION,
+		"main_class": _main_class,
+		"sub_profession": _sub_profession,
+		"sub_prof_xp": _sub_prof_xp.duplicate(true),
+		"sub_prof_rank": _sub_prof_rank.duplicate(true),
+		"equipped": _equipped.duplicate(true),
+		"cooldowns_s": _cooldowns_s.duplicate(true),
+		"encounters": _encounters.duplicate(true),
+		"evolution_log": _evolution_log.duplicate(true),
+		"hp": _hp,
+		"mana": _mana,
+		"stamina": _stamina,
+		"last_skill_id": _last_skill_id,
+		"combo_window_s": _combo_window_s,
+		"combo_count": _combo_count,
+	}
+
+
+func import_state(data: Dictionary) -> bool:
+	if not _initialized:
+		initialize(_subsystem_hub)
+	if int(data.get("schema_version", 0)) != SCHEMA_VERSION:
+		return false
+	_main_class = str(data.get("main_class", "cinder_warden"))
+	_sub_profession = str(data.get("sub_profession", "Blacksmith"))
+	if data.has("sub_prof_xp") and data["sub_prof_xp"] is Dictionary:
+		_sub_prof_xp = (data["sub_prof_xp"] as Dictionary).duplicate(true)
+	if data.has("sub_prof_rank") and data["sub_prof_rank"] is Dictionary:
+		_sub_prof_rank = (data["sub_prof_rank"] as Dictionary).duplicate(true)
+	if data.has("equipped") and data["equipped"] is Dictionary:
+		_equipped = (data["equipped"] as Dictionary).duplicate(true)
+	if data.has("cooldowns_s") and data["cooldowns_s"] is Dictionary:
+		_cooldowns_s = (data["cooldowns_s"] as Dictionary).duplicate(true)
+	if data.has("encounters") and data["encounters"] is Dictionary:
+		_encounters = (data["encounters"] as Dictionary).duplicate(true)
+	if data.has("evolution_log") and data["evolution_log"] is Array:
+		_evolution_log.clear()
+		for item in data["evolution_log"]:
+			if item is Dictionary:
+				_evolution_log.append((item as Dictionary).duplicate(true))
+	_hp = int(data.get("hp", 160))
+	_mana = int(data.get("mana", 120))
+	_stamina = int(data.get("stamina", 110))
+	_last_skill_id = str(data.get("last_skill_id", ""))
+	_combo_window_s = float(data.get("combo_window_s", 0.0))
+	_combo_count = int(data.get("combo_count", 0))
+	return true

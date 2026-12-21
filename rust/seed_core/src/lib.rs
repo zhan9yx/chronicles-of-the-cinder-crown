@@ -31,6 +31,7 @@ pub mod quest;
 pub mod resident_protocol;
 pub mod rng;
 pub mod seed_session;
+pub mod seed_subsystem_bridge;
 pub mod species_registry;
 pub mod status;
 pub mod taxonomy;
