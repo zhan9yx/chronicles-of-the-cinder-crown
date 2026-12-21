@@ -229,13 +229,20 @@ func _test_launch_menu_tokens_and_contracts() -> void:
 	var title_lbl: Label = _menu.get_node_or_null("CenterContainer/MenuPanel/RootLayout/TitleLabel") as Label
 	_check(title_lbl != null and title_lbl.text == "烬冠之门", "LaunchMenu title must be exact '烬冠之门'")
 
+	var menu_panel: PanelContainer = _menu.get_node_or_null("CenterContainer/MenuPanel") as PanelContainer
+	_check(menu_panel != null and menu_panel.get_theme_stylebox("panel") is StyleBoxEmpty, "LaunchMenu MenuPanel must be frameless (StyleBoxEmpty)")
 	var new_btn: Button = _menu.get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/NewGameButton") as Button
-	_check(new_btn != null and new_btn.text == "开始启程", "LaunchMenu primary CTA must be '开始启程'")
+	_check(new_btn != null and new_btn.text == "新的开始", "LaunchMenu new-game blade must be '新的开始'")
 	if new_btn != null:
-		var cta_style: StyleBoxFlat = new_btn.get_theme_stylebox("normal") as StyleBoxFlat
-		_check(cta_style != null and cta_style.bg_color.is_equal_approx(Color("#ffcf8c")), "LaunchMenu primary CTA fill must be ochre #ffcf8c")
-		var cta_ink: Color = new_btn.get_theme_color("font_color")
-		_check(cta_ink.is_equal_approx(Color("#091c25")), "LaunchMenu primary CTA ink must be night #091c25")
+		var blade_style: StyleBox = new_btn.get_theme_stylebox("normal")
+		_check(blade_style is StyleBoxEmpty or blade_style is StyleBoxTexture, "LaunchMenu blade must use frameless empty or terracotta gradient style")
+		var blade_ink: Color = new_btn.get_theme_color("font_color")
+		_check(blade_ink.is_equal_approx(Color("#e4e8db")) or blade_ink.is_equal_approx(Color("#fff4d9")), "LaunchMenu blade ink must be #e4e8db or active salt #fff4d9")
+	var cont_btn: Button = _menu.get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/LoadGameButton") as Button
+	_check(cont_btn != null and cont_btn.text == "继续旅途", "LaunchMenu first blade must be '继续旅途'")
+	if cont_btn != null:
+		_check(cont_btn.get_theme_stylebox("normal") is StyleBoxTexture, "LaunchMenu active blade must use terracotta gradient StyleBoxTexture")
+		_check(cont_btn.get_theme_color("font_color").is_equal_approx(Color("#fff4d9")), "LaunchMenu active blade ink must be salt #fff4d9")
 
 	# Preserve wp_301a / live_desktop_playable_e2e contracts
 	_check(_menu.get_diagnostics_text().contains("Godot"), "LaunchMenu.get_diagnostics_text() must still report Godot version")
@@ -249,16 +256,16 @@ func _test_launch_menu_tokens_and_contracts() -> void:
 func _test_seed_hud_tokens_hotbar_and_snapshot() -> void:
 	var meta: Dictionary = _hud.get_freeport_ui_metadata()
 	_check(str(meta.get("theme_id", "")) == "freeport_at_sundown_a8125030", "SeedHud theme_id mismatch")
-	_check(int(meta.get("quest_autowrap_mode", 0)) == int(TextServer.AUTOWRAP_WORD_SMART), "Quest tracker must use AUTOWRAP_WORD_SMART")
+	_check(_hud._quest_objectives_label != null and _hud._quest_objectives_label.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART, "Quest tracker must use AUTOWRAP_WORD_SMART")
 	_check((meta.get("dialogue_close_medallion_size", Vector2.ZERO) as Vector2) == Vector2(40.0, 40.0), "Dialogue folio close medallion must be 40x40")
 	_check(int(meta.get("blur_shader_count", -1)) == 0, "SeedHud reported nonzero blur_shader_count")
 
-	# Verify vital bar exact colors (#c94a34 HP, #5fa87c Stamina, #4a9eb8 Mana)
+	# Verify vital bar exact colors (#c94a34 HP, #8de1cf verdigris Stamina, #4a9eb8 Mana)
 	var hp_fill: StyleBoxFlat = _hud._hp_bar.get_theme_stylebox("fill") as StyleBoxFlat
 	var st_fill: StyleBoxFlat = _hud._stamina_bar.get_theme_stylebox("fill") as StyleBoxFlat
 	var mp_fill: StyleBoxFlat = _hud._mana_bar.get_theme_stylebox("fill") as StyleBoxFlat
 	_check(hp_fill != null and hp_fill.bg_color.is_equal_approx(Color("#c94a34")), "HP bar fill must be vermilion #c94a34")
-	_check(st_fill != null and st_fill.bg_color.is_equal_approx(Color("#5fa87c")), "Stamina bar fill must be #5fa87c")
+	_check(st_fill != null and st_fill.bg_color.is_equal_approx(Color("#8de1cf")), "Stamina bar fill must be verdigris #8de1cf")
 	_check(mp_fill != null and mp_fill.bg_color.is_equal_approx(Color("#4a9eb8")), "Mana bar fill must be #4a9eb8")
 
 	# Verify Quest Tracker warm-paper style & legacy slot-5 text sanitization
@@ -273,10 +280,12 @@ func _test_seed_hud_tokens_hotbar_and_snapshot() -> void:
 	_check(slot5_style != null and slot5_style.border_color.is_equal_approx(Color("#ff855e")), "Active hotbar slot border must be #ff855e")
 	var snap: Dictionary = _hud.get_hud_snapshot()
 	var hb_slots: Array = (snap.get("hotbar", {}) as Dictionary).get("slots", []) as Array
-	_check(hb_slots.size() == 8, "Hotbar must expose 8 slots")
-	if hb_slots.size() == 8:
+	_check(hb_slots.size() == 9, "Hotbar must expose 9 slots")
+	if hb_slots.size() == 9:
 		var s5: Dictionary = hb_slots[4] as Dictionary
 		_check(str(s5.get("id", "")) == "pickaxe" and str(s5.get("short_zh", "")) == "矿镐", "Slot 5 must be pickaxe/矿镐 (got %s)" % str(s5))
+		var s9: Dictionary = hb_slots[8] as Dictionary
+		_check(str(s9.get("id", "")) == "bow" and str(s9.get("short_zh", "")) == "长弓", "Slot 9 must be bow/长弓 (got %s)" % str(s9))
 
 	# Verify all 7 HUD snapshot sections
 	for sec: String in ["compass", "minimap", "quest_tracker", "vitals_and_buffs", "hotbar", "reticle_and_notifications", "panels"]:
@@ -298,14 +307,11 @@ func _test_seed_hud_tokens_hotbar_and_snapshot() -> void:
 			{"id": "leave", "label_zh": "告辞去查看水轮"},
 		],
 	})
-	_check(_hud.is_npc_dialogue_open() and _hud.get_dialogue_choice_count() == 4, "Tomas dialogue folio must open with 4 choices")
-	var dlg_paper: PanelContainer = _hud._dialogue_panel.get_node_or_null("VBoxContainer/DialogueWarmPaperBody") as PanelContainer
-	if dlg_paper == null:
-		dlg_paper = _find_child_by_name(_hud._dialogue_panel, "DialogueWarmPaperBody") as PanelContainer
-	_check(dlg_paper != null, "Tomas dialogue missing DialogueWarmPaperBody")
-	if dlg_paper != null:
-		var dp_s: StyleBoxFlat = dlg_paper.get_theme_stylebox("panel") as StyleBoxFlat
-		_check(dp_s != null and dp_s.bg_color.is_equal_approx(Color("#f1e6ca")), "Tomas dialogue body must use warm paper #f1e6ca")
+	_check(_hud.is_npc_dialogue_open() and _hud.get_dialogue_choice_count() == 4, "Tomas dialogue bar must open with 4 choices")
+	var dlg_s: StyleBoxFlat = _hud._dialogue_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	_check(dlg_s != null and dlg_s.bg_color.is_equal_approx(Color("#0c222cf7")), "Tomas OTS dialogue bar must use dark deep-teal #0c222cf7")
+	_check(dlg_s != null and dlg_s.border_width_left == 3 and dlg_s.border_color.is_equal_approx(Color("#ff855e")), "Tomas OTS dialogue bar must have 3px flame #ff855e left border")
+	_check(bool(_hud.get_freeport_ui_metadata().get("dialogue_portrait_loaded", false)), "Tomas OTS dialogue bar must load speaker WebP portrait")
 	_check(_hud._dialogue_close_btn != null and _hud._dialogue_close_btn.text == "×" and not _hud._dialogue_close_btn.text.contains("Esc"), "Dialogue close button must be pure '×' with zero '[Esc]'")
 
 
@@ -374,12 +380,25 @@ func _verify_matrix_launch_and_hud(raw_res: Vector2i, ui_scale: float, vp_sz: Ve
 						_check(cr.position.y >= prev_end_y - 1.0, "LaunchMenu control %s overlaps previous sibling @ %s" % [child.name, tag])
 					prev_end_y = cr.end.y
 
-	# 2. Verify all 5 live SeedHud islands stay strictly inside viewport & have ZERO pairwise overlaps
+	# 2. Verify all 9 restored live SeedHud exploration islands stay strictly inside viewport, <=14% coverage & ZERO pairwise overlaps
 	_hud.close_panels()
 	_hud.close_npc_dialogue()
 	_hud.reflow_for_viewport(vp_sz)
 	var islands: Dictionary = _hud.get_hud_island_rects()
-	var island_names: Array[String] = ["compass", "minimap", "quest_tracker", "vitals", "hotbar"]
+	var island_names: Array[String] = [
+		"party_rail",
+		"rank_chip",
+		"season_capsule",
+		"top_right_bar",
+		"realm_pill",
+		"minimap",
+		"location_pin",
+		"action_dock",
+		"dice_log",
+	]
+	_check(not islands.has("init_ribbon"), "Top-center initiative ribbon must stay hidden in exploration @ " + tag)
+	var cov_ratio: float = _hud.compute_visible_coverage_ratio(vp_sz)
+	_check(cov_ratio <= 0.140, "HUD coverage %.3f > 0.140 @ %s" % [cov_ratio, tag])
 	for iname: String in island_names:
 		_check(islands.has(iname), "Missing HUD island %s @ %s" % [iname, tag])
 		if islands.has(iname):

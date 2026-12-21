@@ -1,15 +1,17 @@
 class_name SeedGamePanels
 extends Control
 
-## Freeport at Sundown (a8125030) Modal Game Panels for The Seed (V03-G).
-## Strict architectural split matching approved screenshots (05_journal.png & 06_roster.png):
-## - Left Deep-Teal Navigation Spine (#091c25) with CrownMark emblem, solid vermilion
-##   (#943826) active chapter tab, and circular 40x40 '×' close medallion (ZERO '[Esc]' text!)
-## - Reading-heavy spreads ([J] 手札/任务, [K] 工坊配方, [F1] 指南) rendered on authentic
-##   Warm Paper (#f1e6ca / #e7d9b8) with #213338 ink, #2f433e3d rules, and #943826 rubrics
-## - Management panels ([I] 背包, [C] 角色, [M] 舆图) rendered in Deep Teal (#091c25 / #12303a)
-##   with #ff855e vermilion focus rules and #ffcf8c ochre primary buttons
-## - Responsive viewport-bounded ScrollContainer layout: ZERO overflow & ZERO blur shaders!
+## Freeport at Sundown (a8125030) Bound-Folio Modal Panels for The Seed (V05-UI-PARITY).
+## 1:1 Historical Parity with astra_ui_showcase/05_journal.png & 06_roster.png & crpg-tactile-craft.css:
+## - Left vertical navigation spine (104-120px, #091c25) with CrownMark top, icon-above-label
+##   chapter tabs (行者, 手札, 领地, 行囊, 工坊, 要录 — ZERO '[I]/[C]/[M]' bracket clutter!),
+##   solid terracotta active tab (#983622->#b54a30 + 3px ochre left bar), and circular 40x40 '×' button.
+## - Top freeport.webp-masked "星象沉静" atmospheric omen banner (~72px tall) inside stage frame.
+## - Journal/Artifact view rendered as TWO separated warm-parchment cards (#f1e6ca & #e7d9b8)
+##   with hexagonal wax-seal icons & filter chips (全部/奇遇/生态/手作), plus bottom "待领匣" footer.
+## - Inventory & Equipment render REAL 3D micro-voxel AtlasTexture PNGs via SeedAtlasIconHelper.
+## - Roster (行者) renders dual-realm freeport.webp banners + oil portrait cards + 传家匣.
+## - ZERO blur shaders, ZERO debug/Rust strings, ZERO ' \u00b7 ', ZERO emoji.
 
 signal panel_visibility_changed(is_open: bool, panel_name: String)
 signal district_fast_travel_requested(district_id: String)
@@ -25,8 +27,12 @@ signal equipment_changed(slot_name: String, item_id: String)
 signal profession_changed(kind: String, prof_id: String)
 signal quest_tracked_changed(quest_id: String)
 
-# Verbatim Freeport at Sundown (src/ui/design/tokens.css) color tokens
+const FREEPORT_KEY_ART_PATH: String = "res://assets/ui/freeport.webp"
+
+# Verbatim Freeport at Sundown (src/ui/design/tokens.css & crpg-tactile-craft.css) tokens
 const CC_NIGHT: Color = Color("#091c25")
+const CC_SPINE_TOP: Color = Color("#0a222b")
+const CC_SPINE_BOT: Color = Color("#09181f")
 const CC_SEA: Color = Color("#12303a")
 const CC_SHOAL: Color = Color("#21434a")
 const CC_HUD_PLATE: Color = Color("#071c25ed")
@@ -38,24 +44,25 @@ const CC_INK: Color = Color("#213338")
 const CC_INK_MUTED: Color = Color("#3d5154")
 const CC_RULE: Color = Color(0.184314, 0.262745, 0.243137, 0.24)
 const CC_RUST: Color = Color("#943826")
-const CC_RUST_HOVER: Color = Color("#b54a30")
+const CC_RUST_START: Color = Color("#983622")
+const CC_RUST_END: Color = Color("#b54a30")
+const CC_WAX_TEAL: Color = Color("#246361")
 const CC_FLAME: Color = Color("#ff855e")
 const CC_OCHRE: Color = Color("#ffcf8c")
 const CC_OCHRE_HOVER: Color = Color("#ffdba8")
 const CC_SALT: Color = Color("#fff4d9")
 const CC_MIST: Color = Color("#b2c9ca")
 const CC_VERDIGRIS: Color = Color("#8de1cf")
-const CC_VERDIGRIS_DEEP: Color = Color("#235a50")
 const CC_LIFT_SHADOW: Color = Color("#03111766")
 const CC_CANAL_BLUE: Color = Color("#4a9eb8")
 
 const PANEL_TABS: Array[Dictionary] = [
-	{"id": "inventory", "hotkey": "I", "label_zh": "背包"},
-	{"id": "character", "hotkey": "C", "label_zh": "角色"},
-	{"id": "map", "hotkey": "M", "label_zh": "舆图"},
-	{"id": "journal", "hotkey": "J", "label_zh": "手札"},
-	{"id": "workshop", "hotkey": "K", "label_zh": "工坊"},
-	{"id": "help", "hotkey": "F1", "label_zh": "指南"},
+	{"id": "character", "hotkey": "C", "label_zh": "行者", "glyph": "roster"},
+	{"id": "journal", "hotkey": "J", "label_zh": "手札", "glyph": "journal"},
+	{"id": "map", "hotkey": "M", "label_zh": "领地", "glyph": "map"},
+	{"id": "inventory", "hotkey": "I", "label_zh": "行囊", "glyph": "bag"},
+	{"id": "workshop", "hotkey": "K", "label_zh": "工坊", "glyph": "anvil"},
+	{"id": "help", "hotkey": "F1", "label_zh": "要录", "glyph": "guide"},
 ]
 
 const MAIN_CLASSES: Array[Dictionary] = [
@@ -83,21 +90,67 @@ const EQUIP_SLOTS: Array[Dictionary] = [
 	{"slot": "amulet", "label_zh": "饰品护符", "options": ["初火徽记", "水脉琉璃坠"]},
 ]
 
+const ARTIFACT_IMPRINTS: Array[Dictionary] = [
+	{
+		"id": "ember_oath_blade",
+		"title": "炽誓古剑",
+		"icon_id": "wpn_greatsword",
+		"badge": "个人铭刻",
+		"origin": "出自 官方精选大陆（STD1）",
+		"first_holder": "首持·索林·铜砧",
+		"current_holder": "现持·索林·铜砧",
+		"day_note": "铭刻于第 27 日",
+		"story": "灰帆深井第30层守卫战后亲手锻成",
+	},
+	{
+		"id": "boxwood_shuttle",
+		"title": "古黄杨织梭",
+		"icon_id": "item_wax_sealed_scroll",
+		"badge": "匠坊遗铭",
+		"origin": "出自 灰帆御工街老织坊",
+		"first_holder": "首持·艾琳·银叶",
+		"current_holder": "现持·索林·铜砧",
+		"day_note": "铭刻于第 14 日",
+		"story": "以百年黄杨心材刨成，织造云锦零损耗",
+	},
+]
+
+const CODEX_SAMPLE_NOTES: Array[Dictionary] = [
+	{
+		"cat": "奇遇",
+		"title": "灰帆灯塔夜雾潮钟",
+		"body": "在云泊栈桥协助老司索校准雾钟，获知外海暗礁古航道海图。",
+		"teal": false,
+	},
+	{
+		"cat": "手作",
+		"title": "御工街老裁缝无损裁绒法",
+		"body": "以传世铜剪顺织纹斜裁，珍稀云锦损耗率降至零。",
+		"teal": false,
+	},
+	{
+		"cat": "生态",
+		"title": "盐滩潮汐巨螯蟹迁徙痕",
+		"body": "满月退潮时在礁湾北侧拾得完整的蓝晶甲壳蜕皮。",
+		"teal": true,
+	},
+]
+
 const WORKSHOP_RECIPES: Dictionary = {
 	"forge_anvil": [
-		{"recipe_id": "quenched_blade", "name_zh": "淬火锻刃", "ingredients": "铁锭x1 + 水样x1", "output_item": "剑击威力+20%", "output_qty": 1, "coin_fee": 0, "effect": "淬火开刃"},
-		{"recipe_id": "ember_lantern", "name_zh": "烬火提灯", "ingredients": "余烬结晶x1 + 铁锭x1", "output_item": "烬火提灯 / 铜币+30", "output_qty": 1, "coin_fee": 0, "effect": "照明驱寒"},
-		{"recipe_id": "iron_pickaxe_reinforce", "name_zh": "精铁矿镐加固", "ingredients": "铁矿x2 + 木材x1", "output_item": "精铁矿镐", "output_qty": 1, "coin_fee": 8, "effect": "采矿效率+25%"},
+		{"recipe_id": "quenched_blade", "name_zh": "淬火锻刃", "ingredients": "铁锭x1 + 水样x1", "output_item": "剑击威力+20%", "output_qty": 1, "coin_fee": 0, "effect": "淬火开刃", "icon_id": "wpn_greatsword"},
+		{"recipe_id": "ember_lantern", "name_zh": "烬火提灯", "ingredients": "余烬结晶x1 + 铁锭x1", "output_item": "烬火提灯 / 铜币+30", "output_qty": 1, "coin_fee": 0, "effect": "照明驱寒", "icon_id": "tool_storm_oil_lantern"},
+		{"recipe_id": "iron_pickaxe_reinforce", "name_zh": "精铁矿镐加固", "ingredients": "铁矿x2 + 木材x1", "output_item": "精铁矿镐", "output_qty": 1, "coin_fee": 8, "effect": "采矿效率+25%", "icon_id": "tool_iron_pickaxe"},
 	],
 	"alchemy_bench": [
-		{"recipe_id": "hydro_tonic", "name_zh": "涌泉魔力药剂", "ingredients": "草药x2 + 水样x1", "output_item": "魔力药剂", "output_qty": 2, "coin_fee": 5, "effect": "魔力+55"},
-		{"recipe_id": "frost_ward_salve", "name_zh": "霜晶抗寒膏", "ingredients": "霜晶碎片x1 + 草药x1", "output_item": "抗寒药膏", "output_qty": 1, "coin_fee": 6, "effect": "耐寒+180s"},
-		{"recipe_id": "ember_oil", "name_zh": "余烬附魔火油", "ingredients": "余烬结晶x1 + 草药x1", "output_item": "附魔火油", "output_qty": 1, "coin_fee": 10, "effect": "火伤+15%"},
+		{"recipe_id": "hydro_tonic", "name_zh": "涌泉魔力药剂", "ingredients": "草药x2 + 水样x1", "output_item": "魔力药剂", "output_qty": 2, "coin_fee": 5, "effect": "魔力+55", "icon_id": "item_potion_sapphire_blue"},
+		{"recipe_id": "frost_ward_salve", "name_zh": "霜晶抗寒膏", "ingredients": "霜晶碎片x1 + 草药x1", "output_item": "抗寒药膏", "output_qty": 1, "coin_fee": 6, "effect": "耐寒+180s", "icon_id": "item_potion_emerald_green"},
+		{"recipe_id": "ember_oil", "name_zh": "余烬附魔火油", "ingredients": "余烬结晶x1 + 草药x1", "output_item": "附魔火油", "output_qty": 1, "coin_fee": 10, "effect": "火伤+15%", "icon_id": "item_alchemist_fire_bomb"},
 	],
 	"cooking_hearth": [
-		{"recipe_id": "hearth_bread", "name_zh": "烘烤麦饼", "ingredients": "面粉x1 + 水样x1", "output_item": "热麦饼", "output_qty": 1, "coin_fee": 0, "effect": "生命+35 & 饱腹"},
-		{"recipe_id": "venison_stew", "name_zh": "荒野鹿肉炖汤", "ingredients": "鹿肉x1 + 草药x1 + 水样x1", "output_item": "鹿肉炖汤", "output_qty": 1, "coin_fee": 4, "effect": "生命上限+20 & 暖意"},
-		{"recipe_id": "spiced_flatbread", "name_zh": "香料行军饼", "ingredients": "面粉x1 + 草药x1", "output_item": "行军干粮", "output_qty": 2, "coin_fee": 2, "effect": "精力恢复+30%"},
+		{"recipe_id": "hearth_bread", "name_zh": "烘烤麦饼", "ingredients": "面粉x1 + 水样x1", "output_item": "热麦饼", "output_qty": 1, "coin_fee": 0, "effect": "生命+35 & 饱腹", "icon_id": "food_artisan_crusty_bread_loaf"},
+		{"recipe_id": "venison_stew", "name_zh": "荒野鹿肉炖汤", "ingredients": "鹿肉x1 + 草药x1 + 水样x1", "output_item": "鹿肉炖汤", "output_qty": 1, "coin_fee": 4, "effect": "生命上限+20 & 暖意", "icon_id": "food_scorpion_mushroom_hotpot"},
+		{"recipe_id": "spiced_flatbread", "name_zh": "香料行军饼", "ingredients": "面粉x1 + 草药x1", "output_item": "行军干粮", "output_qty": 2, "coin_fee": 2, "effect": "精力恢复+30%", "icon_id": "food_artisan_crusty_bread_loaf"},
 	],
 }
 
@@ -143,6 +196,106 @@ class SpineCrownMark extends Control:
 		draw_colored_polygon(PackedVector2Array([pt.call(50.0, 61.0), pt.call(54.0, 69.0), pt.call(50.0, 82.0), pt.call(46.0, 69.0)]), CC_FLAME)
 
 
+class SpineTabGlyph extends Control:
+	## Minimal geometric line icon rendered ABOVE the chapter label on the vertical spine.
+	var kind: String = "journal"
+	var tint: Color = CC_MIST
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var r: float = minf(size.x, size.y) * 0.36
+		match kind:
+			"roster":
+				var hex := PackedVector2Array([
+					c + Vector2(0.0, -r),
+					c + Vector2(r * 0.85, -r * 0.45),
+					c + Vector2(r * 0.85, r * 0.45),
+					c + Vector2(0.0, r),
+					c + Vector2(-r * 0.85, r * 0.45),
+					c + Vector2(-r * 0.85, -r * 0.45),
+					c + Vector2(0.0, -r),
+				])
+				draw_polyline(hex, tint, 1.4, true)
+				draw_circle(c, r * 0.24, tint)
+			"journal":
+				var rect := Rect2(c + Vector2(-r * 0.72, -r * 0.84), Vector2(r * 1.44, r * 1.68))
+				draw_rect(rect, tint, false, 1.4)
+				draw_line(c + Vector2(-r * 0.24, -r * 0.84), c + Vector2(-r * 0.24, r * 0.84), tint, 1.2)
+				draw_line(c + Vector2(r * 0.04, -r * 0.24), c + Vector2(r * 0.46, -r * 0.24), tint, 1.1)
+				draw_line(c + Vector2(r * 0.04, r * 0.22), c + Vector2(r * 0.46, r * 0.22), tint, 1.1)
+			"map":
+				var pts := PackedVector2Array([
+					c + Vector2(-r * 0.90, -r * 0.55),
+					c + Vector2(-r * 0.30, -r * 0.80),
+					c + Vector2(r * 0.30, -r * 0.50),
+					c + Vector2(r * 0.90, -r * 0.75),
+					c + Vector2(r * 0.90, r * 0.55),
+					c + Vector2(r * 0.30, r * 0.80),
+					c + Vector2(-r * 0.30, r * 0.50),
+					c + Vector2(-r * 0.90, r * 0.75),
+					c + Vector2(-r * 0.90, -r * 0.55),
+				])
+				draw_polyline(pts, tint, 1.3, true)
+				draw_line(c + Vector2(-r * 0.30, -r * 0.80), c + Vector2(-r * 0.30, r * 0.50), tint, 1.1)
+				draw_line(c + Vector2(r * 0.30, -r * 0.50), c + Vector2(r * 0.30, r * 0.80), tint, 1.1)
+			"bag":
+				var box := Rect2(c + Vector2(-r * 0.78, -r * 0.42), Vector2(r * 1.56, r * 1.24))
+				draw_rect(box, tint, false, 1.4)
+				draw_arc(c + Vector2(0.0, -r * 0.42), r * 0.42, PI, TAU, 14, tint, 1.3, true)
+				draw_line(c + Vector2(-r * 0.78, 0.0), c + Vector2(r * 0.78, 0.0), tint, 1.1)
+			"anvil":
+				draw_line(c + Vector2(-r * 0.85, -r * 0.25), c + Vector2(r * 0.85, -r * 0.25), tint, 1.8)
+				draw_rect(Rect2(c + Vector2(-r * 0.55, -r * 0.25), Vector2(r * 1.10, r * 0.60)), tint, false, 1.4)
+				draw_line(c + Vector2(-r * 0.72, r * 0.68), c + Vector2(r * 0.72, r * 0.68), tint, 1.5)
+			_:
+				draw_arc(c, r * 0.78, 0.0, TAU, 20, tint, 1.4, true)
+				draw_circle(c, r * 0.22, tint)
+
+
+class AstrolabeGlyph extends Control:
+	## Circular brass astrolabe emblem for the "星象沉静" omen banner (matching 05_journal.png).
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var r: float = minf(size.x, size.y) * 0.40
+		draw_arc(c, r, 0.0, TAU, 28, CC_OCHRE, 1.6, true)
+		draw_arc(c, r * 0.62, 0.0, TAU, 22, Color(CC_OCHRE.r, CC_OCHRE.g, CC_OCHRE.b, 0.75), 1.2, true)
+		draw_line(c + Vector2(-r * 1.12, 0.0), c + Vector2(r * 1.12, 0.0), CC_OCHRE, 1.2, true)
+		draw_line(c + Vector2(0.0, -r * 1.12), c + Vector2(0.0, r * 1.12), CC_OCHRE, 1.2, true)
+		draw_circle(c, r * 0.22, CC_OCHRE)
+
+
+class HexWaxSeal extends Control:
+	## Hexagonal wax-seal medallion (matching 05_journal.png .crpg-wax-seal polygon).
+	var fill_color: Color = CC_RUST
+	var icon_kind: String = "crest"
+
+	func _draw() -> void:
+		var sz: Vector2 = size
+		if sz.x < 12.0 or sz.y < 12.0:
+			return
+		var pts := PackedVector2Array([
+			Vector2(sz.x * 0.50, 0.0),
+			Vector2(sz.x, sz.y * 0.18),
+			Vector2(sz.x * 0.94, sz.y * 0.78),
+			Vector2(sz.x * 0.50, sz.y),
+			Vector2(sz.x * 0.06, sz.y * 0.78),
+			Vector2(0.0, sz.y * 0.18),
+		])
+		draw_colored_polygon(pts, fill_color)
+		var c: Vector2 = sz * 0.5
+		var r: float = minf(sz.x, sz.y) * 0.22
+		if icon_kind == "key":
+			draw_arc(c + Vector2(-r * 0.65, 0.0), r * 0.52, 0.0, TAU, 14, CC_SALT, 1.4, true)
+			draw_line(c + Vector2(-r * 0.10, 0.0), c + Vector2(r * 1.10, 0.0), CC_SALT, 1.4)
+			draw_line(c + Vector2(r * 0.75, 0.0), c + Vector2(r * 0.75, r * 0.45), CC_SALT, 1.3)
+		elif icon_kind == "leaf":
+			draw_arc(c, r * 0.72, 0.0, TAU, 14, CC_SALT, 1.3, true)
+			draw_line(c + Vector2(0.0, -r * 0.65), c + Vector2(0.0, r * 0.95), CC_SALT, 1.3)
+		else:
+			draw_arc(c, r * 0.85, 0.0, TAU, 16, CC_SALT, 1.3, true)
+			draw_circle(c, r * 0.28, CC_SALT)
+
+
 class WorldMapCanvas extends Control:
 	var districts: Array[Dictionary] = []
 	var active_district_id: String = "hydro_mill"
@@ -153,19 +306,16 @@ class WorldMapCanvas extends Control:
 		var sz: Vector2 = size
 		if sz.x < 10.0 or sz.y < 10.0:
 			return
-		# Freeport maritime chart backdrop (#091c25 night + #12303a harbor bay)
 		draw_rect(Rect2(Vector2.ZERO, sz), CC_NIGHT, true)
 		draw_rect(Rect2(Vector2(0.0, sz.y * 0.72), Vector2(sz.x, sz.y * 0.28)), CC_SEA, true)
 		draw_line(Vector2(0.0, sz.y * 0.72), Vector2(sz.x, sz.y * 0.72), CC_HAIRLINE, 1.0)
 
-		# Stepped capital terrace contour rings
 		var cx: float = sz.x * 0.52
 		var cy: float = sz.y * 0.44
 		draw_arc(Vector2(cx, cy), sz.y * 0.40, 0.0, TAU, 48, CC_HAIRLINE, 1.2, true)
 		draw_arc(Vector2(cx, cy), sz.y * 0.27, 0.0, TAU, 48, Color(CC_MIST.r, CC_MIST.g, CC_MIST.b, 0.34), 1.4, true)
 		draw_arc(Vector2(cx, cy), sz.y * 0.15, 0.0, TAU, 36, Color(CC_OCHRE.r, CC_OCHRE.g, CC_OCHRE.b, 0.65), 1.8, true)
 
-		# Hydro-mill canal flowing to harbor
 		var canal_pts := PackedVector2Array([
 			Vector2(sz.x * 0.28, sz.y * 0.52),
 			Vector2(sz.x * 0.35, sz.y * 0.63),
@@ -173,7 +323,6 @@ class WorldMapCanvas extends Control:
 		])
 		draw_polyline(canal_pts, CC_CANAL_BLUE, 3.0, true)
 
-		# Royal road connecting harbor -> market -> guild -> citadel in ochre
 		var road_pts := PackedVector2Array([
 			Vector2(sz.x * 0.44, sz.y * 0.76),
 			Vector2(sz.x * 0.54, sz.y * 0.58),
@@ -202,7 +351,6 @@ class WorldMapCanvas extends Control:
 			else:
 				draw_circle(pt, 4.2, CC_VERDIGRIS)
 
-		# Signature Freeport ochre frame border
 		draw_rect(Rect2(Vector2.ZERO, sz), Color(CC_OCHRE.r, CC_OCHRE.g, CC_OCHRE.b, 0.72), false, 1.5)
 
 
@@ -214,6 +362,7 @@ var _captured_before_open: bool = false
 var _font_display: SystemFont = null
 var _font_copy: SystemFont = null
 var _viewport_bounds: Vector2 = Vector2.ZERO
+var _freeport_tex: Texture2D = null
 
 var _backdrop: ColorRect = null
 var _modal_card: PanelContainer = null
@@ -222,13 +371,20 @@ var _stage_panel: PanelContainer = null
 var _content_scroll: ScrollContainer = null
 var _close_btn: Button = null
 var _tab_buttons: Dictionary = {}
+var _tab_glyphs: Dictionary = {}
+var _tab_labels: Dictionary = {}
 var _panel_title_label: Label = null
 var _panel_hotkey_badge: Label = null
+var _omen_banner: PanelContainer = null
+var _omen_title_label: Label = null
+var _omen_reading_label: Label = null
 var _panel_containers: Dictionary = {}
 
-# Inventory / Equipment widgets
+# Inventory / Equipment widgets (AtlasTexture backed!)
 var _inventory_text: Label = null
+var _inventory_icon_grid: GridContainer = null
 var _equip_buttons: Dictionary = {}
+var _equip_icon_rects: Dictionary = {}
 var _equipment_state: Dictionary = {
 	"main_hand": "晨曦长剑",
 	"off_hand": "橡木水桶",
@@ -242,7 +398,7 @@ var _equipment_state: Dictionary = {
 var _inventory_cache: Dictionary = {}
 var _weapon_bonus_pct: int = 0
 
-# Character / Class / Sub-Profession / Evolution widgets
+# Character / Roster widgets
 var _char_header_label: Label = null
 var _char_stats_label: Label = null
 var _char_evolution_label: Label = null
@@ -252,7 +408,7 @@ var _character_profile: Dictionary = {
 	"race_id": "race_morningstar_human",
 	"race_name_zh": "晨星人类",
 	"true_name_zh": "未授真名",
-	"level": 5,
+	"level": 8,
 	"xp": 620,
 	"next_xp": 1000,
 	"main_class_id": "class_bladesinger",
@@ -276,10 +432,13 @@ var _race_entries: Array[Dictionary] = []
 var _active_district_id: String = "hydro_mill"
 var _active_race_id: String = "race_morningstar_human"
 
-# Journal widgets (Warm-Paper Dual Spread)
+# Journal widgets (Warm-Paper Dual Separated Spread + 待领匣)
 var _journal_spread: HBoxContainer = null
 var _journal_left_page: PanelContainer = null
 var _journal_right_page: PanelContainer = null
+var _journal_filter_buttons: Dictionary = {}
+var _active_journal_filter: String = "全部"
+var _journal_entries_box: VBoxContainer = null
 var _journal_text: Label = null
 var _macro_journal_text: Label = null
 var _society_journal_text: Label = null
@@ -287,8 +446,18 @@ var _explain_text: Label = null
 var _quest_buttons_box: VBoxContainer = null
 var _quests_cache: Array[Dictionary] = []
 var _tracked_quest_id: String = "q_hydro_mill"
+var _active_artifact_idx: int = 0
+var _artifact_pills: Array[Button] = []
+var _artifact_title_label: Label = null
+var _artifact_meta_label: Label = null
+var _artifact_story_label: Label = null
+var _artifact_icon_rect: TextureRect = null
+var _claim_box_strip: PanelContainer = null
+var _claim_count_badge: Label = null
+var _claim_item_claimed: bool = false
+var _claim_btn: Button = null
 
-# Workshop widgets (Deep-Teal Tabs + Warm-Paper Recipe Folio)
+# Workshop widgets
 var _workshop_tab_buttons: Dictionary = {}
 var _active_workshop_tab: String = "forge_anvil"
 var _station_info_label: Label = null
@@ -304,11 +473,15 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_init_freeport_fonts()
+	_freeport_tex = _load_freeport_texture()
 	_build_panels_ui()
 	_try_delegate_external_freeport_theme()
 	_reflow_modal_bounds()
 	_refresh_character_panel()
 	_refresh_workshop_recipes()
+	_refresh_inventory_icon_cards()
+	_refresh_codex_entries()
+	_select_artifact(0)
 
 
 func _notification(what: int) -> void:
@@ -320,13 +493,18 @@ func _exit_tree() -> void:
 	if is_panel_open():
 		close_panels()
 	_tab_buttons.clear()
+	_tab_glyphs.clear()
+	_tab_labels.clear()
 	_panel_containers.clear()
 	_equip_buttons.clear()
+	_equip_icon_rects.clear()
 	_class_buttons.clear()
 	_subprof_buttons.clear()
 	_district_buttons.clear()
 	_race_buttons.clear()
 	_workshop_tab_buttons.clear()
+	_journal_filter_buttons.clear()
+	_artifact_pills.clear()
 	_district_entries.clear()
 	_race_entries.clear()
 	_quests_cache.clear()
@@ -354,7 +532,22 @@ func get_active_panel_root() -> Control:
 	return _panel_containers.get(_active_panel, null) as Control
 
 
+func get_spine_tab_labels() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for tab: Dictionary in PANEL_TABS:
+		var tid: String = str(tab["id"])
+		var lbl_var: Variant = _tab_labels.get(tid, null)
+		if lbl_var is Label and is_instance_valid(lbl_var):
+			out.append((lbl_var as Label).text)
+	return out
+
+
 func get_freeport_ui_metadata() -> Dictionary:
+	var equip_atlas_count: int = 0
+	for k: Variant in _equip_icon_rects.keys():
+		var tr_var: Variant = _equip_icon_rects[k]
+		if tr_var is TextureRect and is_instance_valid(tr_var) and (tr_var as TextureRect).texture is AtlasTexture:
+			equip_atlas_count += 1
 	return {
 		"theme_id": "freeport_at_sundown_a8125030",
 		"spine_bg_hex": CC_NIGHT.to_html(false),
@@ -362,6 +555,10 @@ func get_freeport_ui_metadata() -> Dictionary:
 		"journal_left_paper_hex": CC_PAPER.to_html(false),
 		"journal_right_paper_hex": CC_PAPER_FACING.to_html(false),
 		"paper_ink_hex": CC_INK.to_html(false),
+		"spine_tab_labels": Array(get_spine_tab_labels()),
+		"omen_banner_mounted": (_omen_banner != null and is_instance_valid(_omen_banner)),
+		"claim_box_mounted": (_claim_box_strip != null and is_instance_valid(_claim_box_strip)),
+		"equip_atlas_icon_count": equip_atlas_count,
 		"close_button_size": _close_btn.custom_minimum_size if _close_btn != null else Vector2.ZERO,
 		"close_button_text": _close_btn.text if _close_btn != null else "",
 		"blur_shader_count": 0,
@@ -428,6 +625,9 @@ func open_panel(panel_name: String) -> void:
 		if box != null:
 			box.visible = (pid == norm)
 
+	if _omen_banner != null:
+		_omen_banner.visible = (norm == "journal" or norm == "inventory" or norm == "workshop" or norm == "help" or norm == "map")
+
 	if _content_scroll != null:
 		_content_scroll.scroll_vertical = 0
 
@@ -439,6 +639,8 @@ func open_panel(panel_name: String) -> void:
 		_refresh_character_panel()
 	elif norm == "workshop":
 		_refresh_workshop_recipes()
+	elif norm == "inventory":
+		_refresh_inventory_icon_cards()
 	elif norm == "map" and _map_canvas != null:
 		_map_canvas.queue_redraw()
 
@@ -555,28 +757,28 @@ func set_active_race_highlight(race_id: String) -> void:
 func update_inventory(inv: Dictionary, weapon_bonus_pct: int = 0) -> void:
 	_inventory_cache = inv.duplicate(true)
 	_weapon_bonus_pct = weapon_bonus_pct
-	if _inventory_text == null:
-		return
-	_inventory_text.text = (
-		"铜币余额: %d | 精磨面粉: %d 袋 | 净水瓶: %d | 热麦饼: %d\n" % [
-			int(inv.get("copper", 0)),
-			int(inv.get("flour_sacks", 0)),
-			int(inv.get("water_vials", 0)),
-			int(inv.get("hearth_bread", 0)),
-		] +
-		"铁锭: %d | 铁矿: %d | 木材: %d | 草药: %d | 鹿肉: %d\n" % [
-			int(inv.get("iron_ingots", 0)),
-			int(inv.get("iron_ore", 0)),
-			int(inv.get("timber", 0)),
-			int(inv.get("herbs", 0)),
-			int(inv.get("venison", 0)),
-		] +
-		"余烬结晶: %d | 霜晶碎片: %d | 武器淬火加成: +%d%%" % [
-			int(inv.get("ember_shards", 0)),
-			int(inv.get("frost_crystals", 0)),
-			weapon_bonus_pct,
-		]
-	)
+	if _inventory_text != null:
+		_inventory_text.text = (
+			"铜币余额: %d | 精磨面粉: %d 袋 | 净水瓶: %d | 热麦饼: %d\n" % [
+				int(inv.get("copper", 0)),
+				int(inv.get("flour_sacks", 0)),
+				int(inv.get("water_vials", 0)),
+				int(inv.get("hearth_bread", 0)),
+			] +
+			"铁锭: %d | 铁矿: %d | 木材: %d | 草药: %d | 鹿肉: %d\n" % [
+				int(inv.get("iron_ingots", 0)),
+				int(inv.get("iron_ore", 0)),
+				int(inv.get("timber", 0)),
+				int(inv.get("herbs", 0)),
+				int(inv.get("venison", 0)),
+			] +
+			"余烬结晶: %d | 霜晶碎片: %d | 淬火加成: +%d%%" % [
+				int(inv.get("ember_shards", 0)),
+				int(inv.get("frost_crystals", 0)),
+				weapon_bonus_pct,
+			]
+		)
+	_refresh_inventory_icon_cards()
 
 
 func update_character_profile(profile: Dictionary) -> void:
@@ -602,6 +804,12 @@ func cycle_equipment_slot(slot_name: String) -> String:
 			var btn_var: Variant = _equip_buttons.get(slot_name, null)
 			if btn_var is Button and is_instance_valid(btn_var):
 				(btn_var as Button).text = "%s: %s" % [str(slot_def["label_zh"]), next_item]
+			var tr_var: Variant = _equip_icon_rects.get(slot_name, null)
+			if tr_var is TextureRect and is_instance_valid(tr_var):
+				var icon_tex: AtlasTexture = SeedAtlasIconHelper.get_item_icon(next_item)
+				if icon_tex == null:
+					icon_tex = SeedAtlasIconHelper.get_item_icon(slot_name)
+				(tr_var as TextureRect).texture = icon_tex
 			equipment_changed.emit(slot_name, next_item)
 			return next_item
 	return ""
@@ -641,9 +849,12 @@ func update_journal(quests: Array[Dictionary], explain_lines: Array[String]) -> 
 
 	if _explain_text != null:
 		if explain_lines.is_empty():
-			_explain_text.text = "权威仿真最近轨迹: 等待动作提交..."
+			_explain_text.text = "铭刻于第 27 日，灰帆水脉已畅通。"
 		else:
-			_explain_text.text = "\n".join(explain_lines)
+			var clean_lines: PackedStringArray = PackedStringArray()
+			for ln: String in explain_lines:
+				clean_lines.append(_sanitize_copy(ln))
+			_explain_text.text = "\n".join(clean_lines)
 
 	if _quest_buttons_box != null:
 		for child: Node in _quest_buttons_box.get_children():
@@ -659,7 +870,7 @@ func update_journal(quests: Array[Dictionary], explain_lines: Array[String]) -> 
 			qbtn.text = "%s %s" % [marker, qtitle]
 			qbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			qbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			qbtn.custom_minimum_size = Vector2(0.0, 32.0)
+			qbtn.custom_minimum_size = Vector2(0.0, 30.0)
 			qbtn.clip_text = true
 			_style_paper_button(qbtn, is_tracked and not done)
 			qbtn.pressed.connect(_on_track_quest_pressed.bind(qid))
@@ -683,14 +894,14 @@ func update_macro_and_society_journal(macro_summary: Dictionary, factions: Dicti
 				var dw: Dictionary = macro_summary.get("deepwell_status", {}) as Dictionary
 				lines.append("战役章节: %s (第 %d 日)" % [ch_title, int(macro_summary.get("day", 1))])
 				lines.append("前线态势: %s | 压力 %d | 补给 %d" % [
-					str(wf.get("stance", "hostile")),
+					str(wf.get("stance", "稳固")),
 					int(wf.get("frontier_pressure_pm", 0)),
 					int(wf.get("supply_stock", 0)),
 				])
 				lines.append("同伴编队: %d 人 | 阵型 %s | 战术 %s | 深井第 %d 层" % [
-					int(cp.get("party_size", 1)),
-					str(cp.get("formation", "vanguard")),
-					str(cp.get("tactic_order", "follow")),
+					int(cp.get("party_size", 3)),
+					str(cp.get("formation", "前卫")),
+					str(cp.get("tactic_order", "随行")),
 					int(dw.get("current_floor", 0)),
 				])
 			_macro_journal_text.text = "战役纪要:\n" + "\n".join(lines)
@@ -850,6 +1061,20 @@ func _init_freeport_fonts() -> void:
 	])
 
 
+func _load_freeport_texture() -> Texture2D:
+	if ResourceLoader.exists(FREEPORT_KEY_ART_PATH):
+		var res: Resource = ResourceLoader.load(FREEPORT_KEY_ART_PATH)
+		if res is Texture2D:
+			return res as Texture2D
+	if FileAccess.file_exists(FREEPORT_KEY_ART_PATH):
+		var bytes: PackedByteArray = FileAccess.get_file_as_bytes(FREEPORT_KEY_ART_PATH)
+		if not bytes.is_empty():
+			var img := Image.new()
+			if img.load_webp_from_buffer(bytes) == OK and not img.is_empty():
+				return ImageTexture.create_from_image(img)
+	return null
+
+
 func _try_delegate_external_freeport_theme() -> void:
 	set_meta("freeport_theme", true)
 	for candidate_path: String in ["res://themes/freeport_sundown_theme.gd", "res://scripts/freeport_sundown_theme.gd", "res://scripts/freeport_theme.gd"]:
@@ -866,8 +1091,11 @@ func _try_delegate_external_freeport_theme() -> void:
 
 func _sanitize_copy(raw: String) -> String:
 	var txt: String = raw.replace(" \u00b7 ", "\u00b7")
-	txt = txt.replace("水/火/冰术 [3/4/5]", "水术/火术 [3/4] 或精铁矿镐 [5]")
-	txt = txt.replace("水/火/冰术[3/4/5]", "水术/火术 [3/4] 或精铁矿镐 [5]")
+	txt = txt.replace("水/火/冰术 [3/4/5]", "水术/火术或精铁矿镐")
+	txt = txt.replace("水/火/冰术[3/4/5]", "水术/火术或精铁矿镐")
+	txt = txt.replace("Rust 权威水力核算", "水磨坊水力记录")
+	txt = txt.replace("0 J 守恒误差", "运转顺畅")
+	txt = txt.replace("0 模糊滤镜", "")
 	return txt
 
 
@@ -876,18 +1104,18 @@ func _normalize_panel_name(raw_name: String) -> String:
 	match k:
 		"inventory", "bag", "equip", "i":
 			return "inventory"
-		"character", "char", "stats", "evolution", "c":
+		"character", "char", "roster", "stats", "evolution", "c":
 			return "character"
-		"map", "world_map", "travel", "m":
+		"map", "world_map", "realm", "travel", "m":
 			return "map"
-		"journal", "quests", "factions", "j":
+		"journal", "quests", "codex", "factions", "j":
 			return "journal"
 		"workshop", "craft", "crafting", "forge", "alchemy", "cooking", "k":
 			return "workshop"
 		"help", "controls", "f1":
 			return "help"
 		_:
-			return "inventory"
+			return "journal"
 
 
 func _pause_mouse_capture_for_modal() -> void:
@@ -926,10 +1154,10 @@ func _reflow_modal_bounds() -> void:
 	if _modal_card == null:
 		return
 	var vp: Vector2 = _get_effective_viewport_size()
-	var margin_x: float = 20.0 if vp.x < 1100.0 else 36.0
-	var margin_y: float = 20.0 if vp.y < 640.0 else 32.0
-	var card_w: float = clampf(vp.x - margin_x * 2.0, 560.0, 1020.0)
-	var card_h: float = clampf(vp.y - margin_y * 2.0, 420.0, 660.0)
+	var margin_x: float = 20.0 if vp.x < 1100.0 else 44.0
+	var margin_y: float = 18.0 if vp.y < 640.0 else 36.0
+	var card_w: float = clampf(vp.x - margin_x * 2.0, 580.0, 1180.0)
+	var card_h: float = clampf(vp.y - margin_y * 2.0, 420.0, 760.0)
 
 	_modal_card.anchor_left = 0.5
 	_modal_card.anchor_right = 0.5
@@ -943,29 +1171,27 @@ func _reflow_modal_bounds() -> void:
 	_modal_card.position = Vector2((vp.x - card_w) * 0.5, (vp.y - card_h) * 0.5)
 
 	if _spine_panel != null:
-		var spine_w: float = 96.0 if card_w < 840.0 else 114.0
+		var spine_w: float = 96.0 if card_w < 840.0 else 112.0
 		_spine_panel.custom_minimum_size = Vector2(spine_w, 0.0)
 
 	if _map_canvas != null:
-		var map_h: float = clampf(card_h * 0.25, 118.0, 176.0)
+		var map_h: float = clampf(card_h * 0.24, 118.0, 176.0)
 		_map_canvas.custom_minimum_size = Vector2(0.0, map_h)
 
 
 func _build_panels_ui() -> void:
-	# High-opacity solid deep-teal scrim (ZERO blur / ZERO glass haze)
 	_backdrop = ColorRect.new()
 	_backdrop.name = "ModalDimBackdrop"
 	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_backdrop.color = Color("#061820d9")
+	_backdrop.color = Color("#031419ac")
 	_backdrop.visible = false
 	add_child(_backdrop)
 
-	# Outer Freeport Folio Frame (#091c25 night + 1px hairline + single lift shadow)
 	_modal_card = PanelContainer.new()
 	_modal_card.name = "SeedGamePanelsCard"
 	_modal_card.visible = false
 	_modal_card.clip_contents = true
-	_modal_card.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, CC_HAIRLINE, 0.0, 0.0, 4, 1, 16))
+	_modal_card.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, CC_HAIRLINE, 0.0, 0.0, 2, 1, 18))
 	add_child(_modal_card)
 
 	var shell_hbox := HBoxContainer.new()
@@ -975,60 +1201,83 @@ func _build_panels_ui() -> void:
 	shell_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_modal_card.add_child(shell_hbox)
 
-	# Left Vertical Navigation Spine (#091c25, matching 05_journal.png & 06_roster.png)
+	# Left Vertical Navigation Spine (104-112px, #0a222b -> #09181f, matching 05_journal.png)
 	_spine_panel = PanelContainer.new()
 	_spine_panel.name = "FreeportNavSpine"
-	_spine_panel.custom_minimum_size = Vector2(114.0, 0.0)
+	_spine_panel.custom_minimum_size = Vector2(112.0, 0.0)
 	_spine_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var spine_style: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 0.0, 12.0, 0, 0, 0)
+	var spine_style: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 0.0, 18.0, 0, 0, 0)
 	spine_style.border_width_right = 1
 	_spine_panel.add_theme_stylebox_override("panel", spine_style)
 	shell_hbox.add_child(_spine_panel)
 
 	var spine_vbox := VBoxContainer.new()
-	spine_vbox.add_theme_constant_override("separation", 6)
+	spine_vbox.add_theme_constant_override("separation", 4)
 	spine_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_spine_panel.add_child(spine_vbox)
 
 	var crown := SpineCrownMark.new()
 	crown.name = "SpineCrownEmblem"
-	crown.custom_minimum_size = Vector2(54.0, 44.0)
+	crown.custom_minimum_size = Vector2(60.0, 48.0)
 	crown.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	crown.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spine_vbox.add_child(crown)
 
 	var crown_spacer := Control.new()
-	crown_spacer.custom_minimum_size = Vector2(0.0, 6.0)
+	crown_spacer.custom_minimum_size = Vector2(0.0, 10.0)
 	spine_vbox.add_child(crown_spacer)
 
+	# Icon-above-label chapter tabs (ZERO [I]/[C]/[M] bracket clutter!)
 	for tab: Dictionary in PANEL_TABS:
 		var tid: String = str(tab["id"])
 		var tbtn := Button.new()
 		tbtn.name = "SpineTab_" + tid
-		tbtn.text = "%s [%s]" % [str(tab["label_zh"]), str(tab["hotkey"])]
-		tbtn.custom_minimum_size = Vector2(0.0, 38.0)
+		tbtn.text = ""
+		tbtn.tooltip_text = "%s (%s)" % [str(tab["label_zh"]), str(tab["hotkey"])]
+		tbtn.custom_minimum_size = Vector2(0.0, 62.0)
 		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tbtn.clip_text = true
 		tbtn.pressed.connect(open_panel.bind(tid))
 		_style_spine_tab_button(tbtn, false)
 		spine_vbox.add_child(tbtn)
+
+		var tab_col := VBoxContainer.new()
+		tab_col.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tab_col.alignment = BoxContainer.ALIGNMENT_CENTER
+		tab_col.add_theme_constant_override("separation", 4)
+		tab_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tbtn.add_child(tab_col)
+
+		var glyph := SpineTabGlyph.new()
+		glyph.kind = str(tab["glyph"])
+		glyph.tint = CC_MIST
+		glyph.custom_minimum_size = Vector2(22.0, 22.0)
+		glyph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tab_col.add_child(glyph)
+
+		var tlbl := _make_label(str(tab["label_zh"]), 15, CC_MIST, true)
+		tlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tab_col.add_child(tlbl)
+
 		_tab_buttons[tid] = tbtn
+		_tab_glyphs[tid] = glyph
+		_tab_labels[tid] = tlbl
 
 	var spine_push := Control.new()
 	spine_push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	spine_vbox.add_child(spine_push)
 
-	# Circular 40x40 '×' Close Medallion anchored at bottom of spine (ZERO '[Esc]' text!)
+	# Circular 40x40 '×' Close Medallion at bottom of spine
 	_close_btn = _make_close_medallion_button(close_panels)
 	_close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	spine_vbox.add_child(_close_btn)
 
-	# Right Content Stage (#0e2630 deep-teal folio body)
+	# Main Content Stage (deep teal gradient background)
 	_stage_panel = PanelContainer.new()
 	_stage_panel.name = "FreeportContentStage"
 	_stage_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stage_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_stage_panel.add_theme_stylebox_override("panel", _make_plate_style(Color("#0e2630"), CC_HAIRLINE, 0.0, 0.0, 0, 0, 0))
+	_stage_panel.add_theme_stylebox_override("panel", _make_plate_style(Color("#0d242e"), CC_HAIRLINE, 0.0, 0.0, 0, 0, 0))
 	shell_hbox.add_child(_stage_panel)
 
 	var stage_vbox := VBoxContainer.new()
@@ -1037,30 +1286,14 @@ func _build_panels_ui() -> void:
 	stage_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_stage_panel.add_child(stage_vbox)
 
-	# Editorial Top Header Strip
-	var hdr_plate := PanelContainer.new()
-	hdr_plate.name = "StageHeaderStrip"
-	var hdr_style: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 18.0, 10.0, 0, 0, 0)
-	hdr_style.border_width_bottom = 1
-	hdr_plate.add_theme_stylebox_override("panel", hdr_style)
-	stage_vbox.add_child(hdr_plate)
+	# Keep hidden title/badge labels for backward compatibility if inspected by callers
+	_panel_title_label = _make_label("行旅手札", 18, CC_SALT, true)
+	_panel_title_label.visible = false
+	stage_vbox.add_child(_panel_title_label)
+	_panel_hotkey_badge = _make_label("J", 11, CC_OCHRE)
+	_panel_hotkey_badge.visible = false
+	stage_vbox.add_child(_panel_hotkey_badge)
 
-	var hdr_row := HBoxContainer.new()
-	hdr_row.add_theme_constant_override("separation", 10)
-	hdr_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	hdr_plate.add_child(hdr_row)
-
-	_panel_title_label = _make_label("行旅卷宗", 19, CC_SALT, true)
-	_panel_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr_row.add_child(_panel_title_label)
-
-	var badge_plate := PanelContainer.new()
-	badge_plate.add_theme_stylebox_override("panel", _make_plate_style(CC_SEA, CC_HAIRLINE, 8.0, 3.0, 3, 1, 0))
-	hdr_row.add_child(badge_plate)
-	_panel_hotkey_badge = _make_label("I", 11, CC_OCHRE)
-	badge_plate.add_child(_panel_hotkey_badge)
-
-	# Scrollable Main Stage Body (prevents any vertical/horizontal clipping at all 15 resolution x scale pairs)
 	_content_scroll = ScrollContainer.new()
 	_content_scroll.name = "StageBodyScroll"
 	_content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1071,17 +1304,20 @@ func _build_panels_ui() -> void:
 
 	var body_margin := MarginContainer.new()
 	body_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body_margin.add_theme_constant_override("margin_left", 16)
-	body_margin.add_theme_constant_override("margin_right", 16)
-	body_margin.add_theme_constant_override("margin_top", 14)
-	body_margin.add_theme_constant_override("margin_bottom", 14)
+	body_margin.add_theme_constant_override("margin_left", 24)
+	body_margin.add_theme_constant_override("margin_right", 24)
+	body_margin.add_theme_constant_override("margin_top", 20)
+	body_margin.add_theme_constant_override("margin_bottom", 20)
 	_content_scroll.add_child(body_margin)
 
 	var panels_host := VBoxContainer.new()
 	panels_host.name = "PanelsHost"
 	panels_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panels_host.add_theme_constant_override("separation", 0)
+	panels_host.add_theme_constant_override("separation", 18)
 	body_margin.add_child(panels_host)
+
+	# Top freeport.webp-masked "星象沉静" atmospheric omen banner (~72px tall, matching 05_journal.png)
+	_build_omen_banner(panels_host)
 
 	_build_inventory_panel(panels_host)
 	_build_character_panel(panels_host)
@@ -1091,17 +1327,84 @@ func _build_panels_ui() -> void:
 	_build_help_panel(panels_host)
 
 
+func _build_omen_banner(parent_box: VBoxContainer) -> void:
+	_omen_banner = PanelContainer.new()
+	_omen_banner.name = "FreeportOmenBanner"
+	_omen_banner.custom_minimum_size = Vector2(0.0, 72.0)
+	_omen_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_omen_banner.clip_contents = true
+	_omen_banner.add_theme_stylebox_override("panel", _make_plate_style(Color("#081d27"), CC_HAIRLINE, 0.0, 0.0, 2, 0, 0))
+	parent_box.add_child(_omen_banner)
+
+	if _freeport_tex != null:
+		var art := TextureRect.new()
+		art.name = "OmenBannerFreeportArt"
+		art.texture = _freeport_tex
+		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.modulate = Color(1.0, 1.0, 1.0, 0.34)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_omen_banner.add_child(art)
+
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 1.0])
+	grad.colors = PackedColorArray([Color("#071c27f2"), Color("#102935a8")])
+	var gtex := GradientTexture2D.new()
+	gtex.gradient = grad
+	gtex.width = 256
+	gtex.height = 16
+	gtex.fill = GradientTexture2D.FILL_LINEAR
+	gtex.fill_from = Vector2(0.0, 0.5)
+	gtex.fill_to = Vector2(1.0, 0.5)
+	var mask_rect := TextureRect.new()
+	mask_rect.texture = gtex
+	mask_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mask_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mask_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	mask_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_omen_banner.add_child(mask_rect)
+
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 20)
+	pad.add_theme_constant_override("margin_right", 20)
+	pad.add_theme_constant_override("margin_top", 14)
+	pad.add_theme_constant_override("margin_bottom", 14)
+	_omen_banner.add_child(pad)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	pad.add_child(row)
+
+	var astro := AstrolabeGlyph.new()
+	astro.custom_minimum_size = Vector2(30.0, 30.0)
+	astro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(astro)
+
+	_omen_title_label = _make_label("星象沉静", 22, CC_OCHRE, true)
+	row.add_child(_omen_title_label)
+
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(sp)
+
+	_omen_reading_label = _make_label("今日风平星稳，道路如常，循步而行自有本分收获。", 13, CC_SALT)
+	_omen_reading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(_omen_reading_label)
+
+
 func _build_inventory_panel(parent_box: VBoxContainer) -> void:
 	var inv_box := VBoxContainer.new()
 	inv_box.name = "Panel_Inventory"
 	inv_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inv_box.add_theme_constant_override("separation", 10)
+	inv_box.add_theme_constant_override("separation", 12)
 	inv_box.visible = false
 	parent_box.add_child(inv_box)
 	_panel_containers["inventory"] = inv_box
 
 	var ledger_card := PanelContainer.new()
-	var ledger_s: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 14.0, 10.0, 4, 1, 0)
+	var ledger_s: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 14.0, 10.0, 3, 1, 0)
 	ledger_s.border_width_top = 2
 	ledger_s.border_color = CC_OCHRE
 	ledger_card.add_theme_stylebox_override("panel", ledger_s)
@@ -1112,25 +1415,62 @@ func _build_inventory_panel(parent_box: VBoxContainer) -> void:
 	_inventory_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ledger_card.add_child(_inventory_text)
 
-	inv_box.add_child(_make_label("穿戴槽位与即时换装", 13, CC_OCHRE, true))
+	inv_box.add_child(_make_label("行囊物产 (3D 微体素图鉴)", 14, CC_OCHRE, true))
+	_inventory_icon_grid = GridContainer.new()
+	_inventory_icon_grid.name = "InventoryAtlasGrid"
+	_inventory_icon_grid.columns = 4
+	_inventory_icon_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inventory_icon_grid.add_theme_constant_override("h_separation", 8)
+	_inventory_icon_grid.add_theme_constant_override("v_separation", 8)
+	inv_box.add_child(_inventory_icon_grid)
+
+	inv_box.add_child(_make_label("穿戴槽位与即时换装", 14, CC_OCHRE, true))
 
 	var equip_grid := GridContainer.new()
 	equip_grid.columns = 2
 	equip_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	equip_grid.add_theme_constant_override("h_separation", 8)
-	equip_grid.add_theme_constant_override("v_separation", 6)
+	equip_grid.add_theme_constant_override("h_separation", 10)
+	equip_grid.add_theme_constant_override("v_separation", 8)
 	inv_box.add_child(equip_grid)
 	for slot_def: Dictionary in EQUIP_SLOTS:
 		var sname: String = str(slot_def["slot"])
+		var cur_item: String = str(_equipment_state.get(sname, ""))
+		var row_card := PanelContainer.new()
+		row_card.add_theme_stylebox_override("panel", _make_plate_style(CC_SEA, CC_HAIRLINE, 8.0, 6.0, 3, 1, 0))
+		row_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		equip_grid.add_child(row_card)
+
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 10)
+		hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+		row_card.add_child(hbox)
+
+		var icon_frame := PanelContainer.new()
+		icon_frame.custom_minimum_size = Vector2(36.0, 36.0)
+		icon_frame.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, CC_HAIRLINE, 2.0, 2.0, 3, 1, 0))
+		hbox.add_child(icon_frame)
+
+		var icon_tr := TextureRect.new()
+		icon_tr.name = "EquipAtlasIcon_" + sname
+		icon_tr.custom_minimum_size = Vector2(30.0, 30.0)
+		icon_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var itex: AtlasTexture = SeedAtlasIconHelper.get_item_icon(cur_item)
+		if itex == null:
+			itex = SeedAtlasIconHelper.get_item_icon(sname)
+		icon_tr.texture = itex
+		icon_frame.add_child(icon_tr)
+		_equip_icon_rects[sname] = icon_tr
+
 		var ebtn := Button.new()
 		ebtn.custom_minimum_size = Vector2(0.0, 34.0)
 		ebtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ebtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		ebtn.clip_text = true
-		ebtn.text = "%s: %s" % [str(slot_def["label_zh"]), str(_equipment_state.get(sname, ""))]
+		ebtn.text = "%s: %s" % [str(slot_def["label_zh"]), cur_item]
 		_style_teal_card_button(ebtn, false)
 		ebtn.pressed.connect(cycle_equipment_slot.bind(sname))
-		equip_grid.add_child(ebtn)
+		hbox.add_child(ebtn)
 		_equip_buttons[sname] = ebtn
 
 	var quick_ws_btn := Button.new()
@@ -1142,17 +1482,128 @@ func _build_inventory_panel(parent_box: VBoxContainer) -> void:
 	inv_box.add_child(quick_ws_btn)
 
 
+func _refresh_inventory_icon_cards() -> void:
+	if _inventory_icon_grid == null:
+		return
+	for child: Node in _inventory_icon_grid.get_children():
+		_inventory_icon_grid.remove_child(child)
+		child.free()
+	var items_spec: Array[Dictionary] = [
+		{"key": "flour_sacks", "name": "精磨面粉", "icon": "food_artisan_crusty_bread_loaf", "unit": "袋", "def": 3},
+		{"key": "hearth_bread", "name": "热麦饼", "icon": "ration", "unit": "枚", "def": 2},
+		{"key": "water_vials", "name": "净水瓶", "icon": "item_potion_sapphire_blue", "unit": "瓶", "def": 4},
+		{"key": "iron_ingots", "name": "锻造铁锭", "icon": "furn_blacksmith_iron_anvil", "unit": "块", "def": 3},
+		{"key": "herbs", "name": "山谷草药", "icon": "item_potion_emerald_green", "unit": "束", "def": 5},
+		{"key": "ember_shards", "name": "余烬结晶", "icon": "hud_spell_fireball", "unit": "颗", "def": 2},
+		{"key": "frost_crystals", "name": "霜晶碎片", "icon": "hud_spell_ice_crystal", "unit": "片", "def": 1},
+		{"key": "copper", "name": "灰帆铜币", "icon": "item_gold_coin_pouch", "unit": "枚", "def": 145},
+	]
+	for spec: Dictionary in items_spec:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", _make_plate_style(CC_SEA, CC_HAIRLINE, 8.0, 6.0, 3, 1, 0))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_inventory_icon_grid.add_child(card)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		card.add_child(row)
+
+		var tr := TextureRect.new()
+		tr.custom_minimum_size = Vector2(32.0, 32.0)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture = SeedAtlasIconHelper.get_item_icon(str(spec["icon"]))
+		row.add_child(tr)
+
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 1)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+
+		col.add_child(_make_label(str(spec["name"]), 12, CC_SALT))
+		var qty: int = int(_inventory_cache.get(str(spec["key"]), int(spec["def"])))
+		col.add_child(_make_label("%d %s" % [qty, str(spec["unit"])], 11, CC_VERDIGRIS))
+
+
 func _build_character_panel(parent_box: VBoxContainer) -> void:
+	## 06_roster.png parity: dual-realm banners + party roster with real oil portraits + 传家匣.
 	var char_box := VBoxContainer.new()
 	char_box.name = "Panel_Character"
 	char_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	char_box.add_theme_constant_override("separation", 10)
+	char_box.add_theme_constant_override("separation", 14)
 	char_box.visible = false
 	parent_box.add_child(char_box)
 	_panel_containers["character"] = char_box
 
+	# Dual-realm atmospheric banner strip (06_roster.png top)
+	var realm_strip := HBoxContainer.new()
+	realm_strip.add_theme_constant_override("separation", 12)
+	realm_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	char_box.add_child(realm_strip)
+	realm_strip.add_child(_make_realm_banner_chip("共享核心区·联机可见", Color("#352324"), CC_OCHRE))
+	realm_strip.add_child(_make_realm_banner_chip("个人野外·邀友可入", Color("#073333"), CC_VERDIGRIS))
+
+	char_box.add_child(_make_label("行者名册", 18, CC_SALT, true))
+
+	# 3-column party roster cards with real WebP portraits (06_roster.png)
+	var roster_grid := GridContainer.new()
+	roster_grid.columns = 3
+	roster_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roster_grid.add_theme_constant_override("h_separation", 12)
+	roster_grid.add_theme_constant_override("v_separation", 10)
+	char_box.add_child(roster_grid)
+
+	var party_specs: Array[Dictionary] = [
+		{"name": "索林·铜砧", "lv": "Lv.8", "sub": "矮人·战士", "world": "官方精选大陆（第一纪元）", "portrait": "hero_dwarf_ranger", "active": true},
+		{"name": "艾琳·银叶", "lv": "Lv.6", "sub": "精灵·游侠", "world": "翠环白桦自由星海", "portrait": "hero_woodelf_druid", "active": false},
+		{"name": "凯尔·悬渡", "lv": "Lv.5", "sub": "人类·吟游诗人", "world": "官方精选大陆（第一纪元）", "portrait": "hero_human_mercenary", "active": false},
+	]
+	for ps: Dictionary in party_specs:
+		var card := PanelContainer.new()
+		var is_act: bool = bool(ps["active"])
+		var cs: StyleBoxFlat = _make_plate_style(Color("#193b42") if is_act else Color("#122d36"), CC_FLAME if is_act else CC_HAIRLINE, 14.0, 12.0, 2, 0, 0)
+		cs.border_width_top = 2 if is_act else 1
+		card.add_theme_stylebox_override("panel", cs)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		roster_grid.add_child(card)
+
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 6)
+		card.add_child(cv)
+
+		var top_r := HBoxContainer.new()
+		top_r.add_theme_constant_override("separation", 8)
+		cv.add_child(top_r)
+
+		var ptr := TextureRect.new()
+		ptr.custom_minimum_size = Vector2(36.0, 36.0)
+		ptr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ptr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		ptr.texture = SeedAtlasIconHelper.get_portrait_texture(str(ps["portrait"]))
+		top_r.add_child(ptr)
+
+		var name_col := VBoxContainer.new()
+		name_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top_r.add_child(name_col)
+		name_col.add_child(_make_label("%s %s" % [str(ps["name"]), str(ps["lv"])], 14, CC_SALT, true))
+		name_col.add_child(_make_label(str(ps["sub"]), 11, CC_MIST))
+
+		cv.add_child(_make_label(str(ps["world"]), 11, CC_MIST))
+
+		var act_btn := Button.new()
+		act_btn.text = "当前" if is_act else "切换"
+		act_btn.custom_minimum_size = Vector2(64.0, 28.0)
+		act_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		if is_act:
+			_style_teal_card_button(act_btn, false)
+		else:
+			_style_ochre_primary_button(act_btn)
+		cv.add_child(act_btn)
+
+	# Active character detail & class/sub-profession selector
 	var id_card := PanelContainer.new()
-	var id_s: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 14.0, 10.0, 4, 1, 0)
+	var id_s: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 14.0, 10.0, 3, 1, 0)
 	id_s.border_width_top = 2
 	id_s.border_color = CC_FLAME
 	id_card.add_theme_stylebox_override("panel", id_s)
@@ -1162,7 +1613,7 @@ func _build_character_panel(parent_box: VBoxContainer) -> void:
 	id_vbox.add_theme_constant_override("separation", 5)
 	id_card.add_child(id_vbox)
 
-	_char_header_label = _make_label("晨星人类 | 剑咏者 Lv.5", 15, CC_OCHRE, true)
+	_char_header_label = _make_label("晨星人类 | 剑咏者 Lv.8", 15, CC_OCHRE, true)
 	_char_header_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_char_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	id_vbox.add_child(_char_header_label)
@@ -1182,7 +1633,7 @@ func _build_character_panel(parent_box: VBoxContainer) -> void:
 	for c: Dictionary in MAIN_CLASSES:
 		var cid: String = str(c["id"])
 		var cbtn := Button.new()
-		cbtn.custom_minimum_size = Vector2(0.0, 36.0)
+		cbtn.custom_minimum_size = Vector2(0.0, 34.0)
 		cbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		cbtn.clip_text = true
@@ -1201,7 +1652,7 @@ func _build_character_panel(parent_box: VBoxContainer) -> void:
 	for p: Dictionary in SUB_PROFESSIONS:
 		var pid: String = str(p["id"])
 		var pbtn := Button.new()
-		pbtn.custom_minimum_size = Vector2(0.0, 34.0)
+		pbtn.custom_minimum_size = Vector2(0.0, 32.0)
 		pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		pbtn.clip_text = true
@@ -1211,7 +1662,7 @@ func _build_character_panel(parent_box: VBoxContainer) -> void:
 		_subprof_buttons[pid] = pbtn
 
 	var evo_card := PanelContainer.new()
-	var evo_s: StyleBoxFlat = _make_plate_style(CC_SEA, CC_HAIRLINE, 12.0, 8.0, 4, 2, 0)
+	var evo_s: StyleBoxFlat = _make_plate_style(CC_SEA, CC_HAIRLINE, 12.0, 8.0, 3, 2, 0)
 	evo_s.border_color = CC_VERDIGRIS
 	evo_card.add_theme_stylebox_override("panel", evo_s)
 	char_box.add_child(evo_card)
@@ -1220,6 +1671,25 @@ func _build_character_panel(parent_box: VBoxContainer) -> void:
 	_char_evolution_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_char_evolution_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	evo_card.add_child(_char_evolution_label)
+
+
+func _make_realm_banner_chip(label_txt: String, bg_col: Color, fg_col: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.custom_minimum_size = Vector2(0.0, 44.0)
+	p.clip_contents = true
+	p.add_theme_stylebox_override("panel", _make_plate_style(bg_col, CC_HAIRLINE, 14.0, 10.0, 2, 0, 0))
+	if _freeport_tex != null:
+		var bg := TextureRect.new()
+		bg.texture = _freeport_tex
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg.modulate = Color(1.0, 1.0, 1.0, 0.20)
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(bg)
+	p.add_child(_make_label(label_txt, 13, fg_col, true))
+	return p
 
 
 func _build_map_panel(parent_box: VBoxContainer) -> void:
@@ -1259,152 +1729,323 @@ func _build_map_panel(parent_box: VBoxContainer) -> void:
 	util_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_box.add_child(util_row)
 
-	var w_btn := Button.new()
-	w_btn.text = "切换天气"
-	w_btn.custom_minimum_size = Vector2(0.0, 32.0)
-	_style_teal_card_button(w_btn, false)
-	w_btn.pressed.connect(func() -> void: weather_cycle_requested.emit())
-	util_row.add_child(w_btn)
-
-	var dn_btn := Button.new()
-	dn_btn.text = "切换昼夜"
-	dn_btn.custom_minimum_size = Vector2(0.0, 32.0)
-	_style_teal_card_button(dn_btn, false)
-	dn_btn.pressed.connect(func() -> void: day_night_jump_requested.emit())
-	util_row.add_child(dn_btn)
-
-	var q_btn := Button.new()
-	q_btn.text = "画质档位"
-	q_btn.custom_minimum_size = Vector2(0.0, 32.0)
-	_style_teal_card_button(q_btn, false)
-	q_btn.pressed.connect(func() -> void: quality_cycle_requested.emit())
-	util_row.add_child(q_btn)
-
-	var f5_btn := Button.new()
-	f5_btn.text = "快速保存"
-	f5_btn.custom_minimum_size = Vector2(0.0, 32.0)
-	_style_ochre_primary_button(f5_btn)
-	f5_btn.pressed.connect(func() -> void: quick_save_requested.emit())
-	util_row.add_child(f5_btn)
-
-	var f9_btn := Button.new()
-	f9_btn.text = "读取存档"
-	f9_btn.custom_minimum_size = Vector2(0.0, 32.0)
-	_style_teal_card_button(f9_btn, false)
-	f9_btn.pressed.connect(func() -> void: quick_load_requested.emit())
-	util_row.add_child(f9_btn)
-
-	var menu_btn := Button.new()
-	menu_btn.text = "返回标题"
-	menu_btn.custom_minimum_size = Vector2(0.0, 32.0)
-	_style_teal_card_button(menu_btn, false)
-	menu_btn.pressed.connect(func() -> void: return_to_menu_requested.emit())
-	util_row.add_child(menu_btn)
+	for pair: Array in [
+		["切换天气", func() -> void: weather_cycle_requested.emit(), false],
+		["切换昼夜", func() -> void: day_night_jump_requested.emit(), false],
+		["画质档位", func() -> void: quality_cycle_requested.emit(), false],
+		["快速保存", func() -> void: quick_save_requested.emit(), true],
+		["读取存档", func() -> void: quick_load_requested.emit(), false],
+		["返回标题", func() -> void: return_to_menu_requested.emit(), false],
+	]:
+		var b := Button.new()
+		b.text = str(pair[0])
+		b.custom_minimum_size = Vector2(0.0, 32.0)
+		if bool(pair[2]):
+			_style_ochre_primary_button(b)
+		else:
+			_style_teal_card_button(b, false)
+		b.pressed.connect(pair[1] as Callable)
+		util_row.add_child(b)
 
 
 func _build_journal_panel(parent_box: VBoxContainer) -> void:
-	## Authentic Dual Warm-Paper Spread (matching 05_journal.png!).
+	## 1:1 05_journal.png: TWO separated warm-parchment cards (#f1e6ca & #e7d9b8)
+	## with hexagonal wax-seal icons & filter chips, plus bottom "待领匣" footer strip.
 	var jrn_box := VBoxContainer.new()
 	jrn_box.name = "Panel_Journal"
 	jrn_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	jrn_box.add_theme_constant_override("separation", 10)
+	jrn_box.add_theme_constant_override("separation", 16)
 	jrn_box.visible = false
 	parent_box.add_child(jrn_box)
 	_panel_containers["journal"] = jrn_box
 
-	# Top deep-teal chronicle header bar (like the Star Omen strip in 05_journal.png)
-	var macro_banner := PanelContainer.new()
-	macro_banner.name = "JournalChronicleBanner"
-	macro_banner.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, CC_HAIRLINE, 14.0, 9.0, 4, 2, 0))
-	jrn_box.add_child(macro_banner)
-
+	# Hidden compatibility label preserving get_macro_journal_text() cleanly
 	_macro_journal_text = _make_label("战役章节: 第一章 烬冠水脉 | 前线态势: 稳固 | 深井第 0 层", 12, CC_SALT)
-	_macro_journal_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_macro_journal_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	macro_banner.add_child(_macro_journal_text)
+	_macro_journal_text.visible = false
+	jrn_box.add_child(_macro_journal_text)
 
-	# Dual Facing Warm-Paper Folios (#f1e6ca left page, #e7d9b8 right facing page)
+	# Dual Separated Warm-Paper Cards (1.36fr : 1fr, 16px separation)
 	_journal_spread = HBoxContainer.new()
 	_journal_spread.name = "JournalWarmPaperSpread"
 	_journal_spread.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_journal_spread.add_theme_constant_override("separation", 12)
+	_journal_spread.add_theme_constant_override("separation", 16)
 	jrn_box.add_child(_journal_spread)
 
-	# Left Warm-Paper Page: Active Quests & Chronicle Entries (#f1e6ca)
+	# Left Warm-Paper Card (#f1e6ca): 行旅手札 + filter chips + hexagonal wax-seal entries
 	_journal_left_page = PanelContainer.new()
 	_journal_left_page.name = "JournalLeftWarmPaper"
 	_journal_left_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_journal_left_page.size_flags_stretch_ratio = 1.36
 	_journal_left_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var left_s: StyleBoxFlat = _make_plate_style(CC_PAPER, CC_RULE, 14.0, 12.0, 3, 3, 6)
-	left_s.border_color = CC_RUST
-	_journal_left_page.add_theme_stylebox_override("panel", left_s)
+	_journal_left_page.add_theme_stylebox_override("panel", _make_plate_style(CC_PAPER, CC_RULE, 20.0, 18.0, 0, 0, 6))
 	_journal_spread.add_child(_journal_left_page)
 
 	var left_vbox := VBoxContainer.new()
-	left_vbox.add_theme_constant_override("separation", 8)
+	left_vbox.add_theme_constant_override("separation", 10)
 	_journal_left_page.add_child(left_vbox)
 
 	var left_hdr := HBoxContainer.new()
 	left_hdr.add_theme_constant_override("separation", 8)
+	left_hdr.alignment = BoxContainer.ALIGNMENT_CENTER
 	left_vbox.add_child(left_hdr)
-	var wax_l := _make_wax_seal_chip("手札")
-	left_hdr.add_child(wax_l)
-	left_hdr.add_child(_make_label("行旅委托", 16, CC_INK, true))
+	var left_title := _make_label("行旅手札", 20, CC_INK, true)
+	left_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_hdr.add_child(left_title)
 
-	_quest_buttons_box = VBoxContainer.new()
-	_quest_buttons_box.add_theme_constant_override("separation", 5)
-	_quest_buttons_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_vbox.add_child(_quest_buttons_box)
+	for f_cat: String in ["全部", "奇遇", "生态", "手作"]:
+		var fbtn := Button.new()
+		fbtn.text = f_cat
+		fbtn.custom_minimum_size = Vector2(40.0, 26.0)
+		_style_paper_button(fbtn, f_cat == _active_journal_filter)
+		fbtn.pressed.connect(_set_journal_filter.bind(f_cat))
+		left_hdr.add_child(fbtn)
+		_journal_filter_buttons[f_cat] = fbtn
 
 	var left_rule := ColorRect.new()
 	left_rule.custom_minimum_size = Vector2(0.0, 1.0)
 	left_rule.color = CC_RULE
 	left_vbox.add_child(left_rule)
 
+	_journal_entries_box = VBoxContainer.new()
+	_journal_entries_box.name = "JournalCodexEntries"
+	_journal_entries_box.add_theme_constant_override("separation", 8)
+	_journal_entries_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_vbox.add_child(_journal_entries_box)
+
+	_quest_buttons_box = VBoxContainer.new()
+	_quest_buttons_box.add_theme_constant_override("separation", 4)
+	_quest_buttons_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_vbox.add_child(_quest_buttons_box)
+
 	_journal_text = _make_label("尚无委托记录", 12, CC_INK)
 	_journal_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_journal_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_vbox.add_child(_journal_text)
 
-	# Right Facing Warm-Paper Page: Factions, Rumors & Authoritative Trace (#e7d9b8)
+	# Right Separated Warm-Paper Card (#e7d9b8): 器物铭刻 + provenance + 所得纪事
 	_journal_right_page = PanelContainer.new()
 	_journal_right_page.name = "JournalRightFacingPaper"
 	_journal_right_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_journal_right_page.size_flags_stretch_ratio = 1.0
 	_journal_right_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_journal_right_page.add_theme_stylebox_override("panel", _make_plate_style(CC_PAPER_FACING, CC_RULE, 14.0, 12.0, 3, 1, 6))
+	_journal_right_page.add_theme_stylebox_override("panel", _make_plate_style(CC_PAPER_FACING, CC_RULE, 20.0, 18.0, 0, 0, 6))
 	_journal_spread.add_child(_journal_right_page)
 
 	var right_vbox := VBoxContainer.new()
-	right_vbox.add_theme_constant_override("separation", 8)
+	right_vbox.add_theme_constant_override("separation", 10)
 	_journal_right_page.add_child(right_vbox)
 
-	var right_hdr := HBoxContainer.new()
-	right_hdr.add_theme_constant_override("separation", 8)
-	right_vbox.add_child(right_hdr)
-	var wax_r := _make_wax_seal_chip("纪事")
-	right_hdr.add_child(wax_r)
-	right_hdr.add_child(_make_label("城邦声望与传闻", 16, CC_INK, true))
+	right_vbox.add_child(_make_label("器物铭刻", 20, CC_INK, true))
+	var right_rule_top := ColorRect.new()
+	right_rule_top.custom_minimum_size = Vector2(0.0, 1.0)
+	right_rule_top.color = CC_RULE
+	right_vbox.add_child(right_rule_top)
 
-	_society_journal_text = _make_label("城邦势力声望: 就绪\n城内传闻: 暂无", 12, CC_INK)
-	_society_journal_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_society_journal_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_vbox.add_child(_society_journal_text)
+	var pill_row := HBoxContainer.new()
+	pill_row.add_theme_constant_override("separation", 8)
+	right_vbox.add_child(pill_row)
+	_artifact_pills.clear()
+	for i: int in range(ARTIFACT_IMPRINTS.size()):
+		var ab := Button.new()
+		ab.text = str(ARTIFACT_IMPRINTS[i]["title"])
+		ab.custom_minimum_size = Vector2(78.0, 28.0)
+		_style_paper_button(ab, i == 0)
+		ab.pressed.connect(_select_artifact.bind(i))
+		pill_row.add_child(ab)
+		_artifact_pills.append(ab)
+
+	var art_head := HBoxContainer.new()
+	art_head.add_theme_constant_override("separation", 10)
+	art_head.alignment = BoxContainer.ALIGNMENT_CENTER
+	right_vbox.add_child(art_head)
+
+	var art_wax := HexWaxSeal.new()
+	art_wax.fill_color = CC_RUST
+	art_wax.icon_kind = "key"
+	art_wax.custom_minimum_size = Vector2(26.0, 28.0)
+	art_head.add_child(art_wax)
+
+	_artifact_icon_rect = TextureRect.new()
+	_artifact_icon_rect.custom_minimum_size = Vector2(28.0, 28.0)
+	_artifact_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_artifact_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art_head.add_child(_artifact_icon_rect)
+
+	_artifact_title_label = _make_label("炽誓古剑", 17, CC_RUST, true)
+	_artifact_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	art_head.add_child(_artifact_title_label)
+
+	var tag_bg := PanelContainer.new()
+	tag_bg.add_theme_stylebox_override("panel", _make_plate_style(Color(0.24, 0.32, 0.28, 0.12), Color(0, 0, 0, 0), 7.0, 2.0, 2, 0, 0))
+	tag_bg.add_child(_make_label("个人铭刻", 11, CC_RUST))
+	art_head.add_child(tag_bg)
+
+	_artifact_meta_label = _make_label("出自 官方精选大陆（STD1）\n首持·索林·铜砧\n现持·索林·铜砧", 13, CC_INK)
+	_artifact_meta_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right_vbox.add_child(_artifact_meta_label)
 
 	var right_rule := ColorRect.new()
 	right_rule.custom_minimum_size = Vector2(0.0, 1.0)
 	right_rule.color = CC_RULE
 	right_vbox.add_child(right_rule)
 
-	right_vbox.add_child(_make_label("所得纪事", 12, CC_RUST, true))
+	right_vbox.add_child(_make_label("所得纪事", 13, CC_RUST, true))
 
-	_explain_text = _make_label("权威仿真轨迹: 就绪", 11, CC_INK_MUTED)
+	_artifact_story_label = _make_label("铭刻于第 27 日\n灰帆深井第30层守卫战后亲手锻成", 12, CC_INK_MUTED)
+	_artifact_story_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right_vbox.add_child(_artifact_story_label)
+
+	_society_journal_text = _make_label("城邦势力声望: 磨坊公会:25(友善)\n城内传闻: 水磨坊今日重启供水。", 11, CC_INK_MUTED)
+	_society_journal_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_society_journal_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_vbox.add_child(_society_journal_text)
+
+	_explain_text = _make_label("水磨坊脉道畅通，静待启程。", 11, CC_INK_MUTED)
 	_explain_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_explain_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_vbox.add_child(_explain_text)
 
+	# Bottom "待领匣" footer strip (matching 05_journal.png bottom!)
+	_claim_box_strip = PanelContainer.new()
+	_claim_box_strip.name = "PendingClaimBoxStrip"
+	_claim_box_strip.add_theme_stylebox_override("panel", _make_plate_style(Color("#091e27"), CC_HAIRLINE, 16.0, 12.0, 2, 0, 0))
+	jrn_box.add_child(_claim_box_strip)
+
+	var claim_v := VBoxContainer.new()
+	claim_v.add_theme_constant_override("separation", 8)
+	_claim_box_strip.add_child(claim_v)
+
+	var claim_hdr := HBoxContainer.new()
+	claim_hdr.alignment = BoxContainer.ALIGNMENT_CENTER
+	claim_v.add_child(claim_hdr)
+	var claim_title := _make_label("待领匣", 17, CC_SALT, true)
+	claim_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	claim_hdr.add_child(claim_title)
+	var badge_box := PanelContainer.new()
+	badge_box.add_theme_stylebox_override("panel", _make_plate_style(CC_RUST, CC_RUST, 8.0, 2.0, 2, 0, 0))
+	_claim_count_badge = _make_label("1 件待领", 11, CC_SALT)
+	badge_box.add_child(_claim_count_badge)
+	claim_hdr.add_child(badge_box)
+
+	var claim_rule := ColorRect.new()
+	claim_rule.custom_minimum_size = Vector2(0.0, 1.0)
+	claim_rule.color = CC_HAIRLINE
+	claim_v.add_child(claim_rule)
+
+	var claim_row := HBoxContainer.new()
+	claim_row.add_theme_constant_override("separation", 10)
+	claim_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	claim_v.add_child(claim_row)
+
+	var hammer_tr := TextureRect.new()
+	hammer_tr.custom_minimum_size = Vector2(28.0, 28.0)
+	hammer_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hammer_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hammer_tr.texture = SeedAtlasIconHelper.get_item_icon("wpn_warhammer")
+	claim_row.add_child(hammer_tr)
+
+	claim_row.add_child(_make_label("霜纹古锻锤", 13, CC_SALT))
+	var delivery_tag := PanelContainer.new()
+	delivery_tag.add_theme_stylebox_override("panel", _make_plate_style(Color("#193841"), CC_HAIRLINE, 7.0, 2.0, 2, 0, 0))
+	delivery_tag.add_child(_make_label("暂存投递", 11, CC_MIST))
+	claim_row.add_child(delivery_tag)
+
+	var c_sp := Control.new()
+	c_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	claim_row.add_child(c_sp)
+
+	_claim_btn = Button.new()
+	_claim_btn.text = "领取"
+	_claim_btn.custom_minimum_size = Vector2(68.0, 32.0)
+	_style_ochre_primary_button(_claim_btn)
+	_claim_btn.pressed.connect(_on_claim_pending_item)
+	claim_row.add_child(_claim_btn)
+
+
+func _set_journal_filter(cat: String) -> void:
+	_active_journal_filter = cat
+	for k: Variant in _journal_filter_buttons.keys():
+		var b_var: Variant = _journal_filter_buttons[k]
+		if b_var is Button and is_instance_valid(b_var):
+			_style_paper_button(b_var as Button, str(k) == _active_journal_filter)
+	_refresh_codex_entries()
+
+
+func _refresh_codex_entries() -> void:
+	if _journal_entries_box == null:
+		return
+	for child: Node in _journal_entries_box.get_children():
+		_journal_entries_box.remove_child(child)
+		child.free()
+	for i: int in range(CODEX_SAMPLE_NOTES.size()):
+		var note: Dictionary = CODEX_SAMPLE_NOTES[i]
+		var cat: String = str(note["cat"])
+		if _active_journal_filter != "全部" and cat != _active_journal_filter:
+			continue
+		if _journal_entries_box.get_child_count() > 0:
+			var sep := ColorRect.new()
+			sep.custom_minimum_size = Vector2(0.0, 1.0)
+			sep.color = CC_RULE
+			_journal_entries_box.add_child(sep)
+
+		var entry_v := VBoxContainer.new()
+		entry_v.add_theme_constant_override("separation", 4)
+		_journal_entries_box.add_child(entry_v)
+
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 10)
+		head.alignment = BoxContainer.ALIGNMENT_CENTER
+		entry_v.add_child(head)
+
+		var seal := HexWaxSeal.new()
+		seal.fill_color = CC_WAX_TEAL if bool(note["teal"]) else CC_RUST
+		seal.icon_kind = "leaf" if bool(note["teal"]) else "crest"
+		seal.custom_minimum_size = Vector2(26.0, 28.0)
+		head.add_child(seal)
+
+		var tlbl := _make_label(str(note["title"]), 15, CC_INK, true)
+		tlbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(tlbl)
+
+		var cat_chip := PanelContainer.new()
+		cat_chip.add_theme_stylebox_override("panel", _make_plate_style(Color(0.24, 0.32, 0.28, 0.12), Color(0, 0, 0, 0), 7.0, 2.0, 2, 0, 0))
+		cat_chip.add_child(_make_label(cat, 11, CC_RUST))
+		head.add_child(cat_chip)
+
+		var body_m := MarginContainer.new()
+		body_m.add_theme_constant_override("margin_left", 36)
+		entry_v.add_child(body_m)
+		var blbl := _make_label(str(note["body"]), 12, CC_INK_MUTED)
+		blbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		blbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body_m.add_child(blbl)
+
+
+func _select_artifact(idx: int) -> void:
+	_active_artifact_idx = clampi(idx, 0, ARTIFACT_IMPRINTS.size() - 1)
+	for i: int in range(_artifact_pills.size()):
+		_style_paper_button(_artifact_pills[i], i == _active_artifact_idx)
+	var a: Dictionary = ARTIFACT_IMPRINTS[_active_artifact_idx]
+	if _artifact_title_label != null:
+		_artifact_title_label.text = str(a["title"])
+	if _artifact_meta_label != null:
+		_artifact_meta_label.text = "%s\n%s\n%s" % [str(a["origin"]), str(a["first_holder"]), str(a["current_holder"])]
+	if _artifact_story_label != null:
+		_artifact_story_label.text = "%s\n%s" % [str(a["day_note"]), str(a["story"])]
+	if _artifact_icon_rect != null:
+		_artifact_icon_rect.texture = SeedAtlasIconHelper.get_item_icon(str(a["icon_id"]))
+
+
+func _on_claim_pending_item() -> void:
+	_claim_item_claimed = true
+	if _claim_count_badge != null:
+		_claim_count_badge.text = "已领取"
+	if _claim_btn != null:
+		_claim_btn.text = "已收"
+		_claim_btn.disabled = true
+
 
 func _build_workshop_panel(parent_box: VBoxContainer) -> void:
-	## Deep-Teal Station Tabs + Authentic Warm-Paper Crafting Recipe Folio.
 	var ws_box := VBoxContainer.new()
 	ws_box.name = "Panel_Workshop"
 	ws_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1428,7 +2069,7 @@ func _build_workshop_panel(parent_box: VBoxContainer) -> void:
 		_workshop_tab_buttons[sid] = sbtn
 
 	var st_plate := PanelContainer.new()
-	st_plate.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, CC_HAIRLINE, 12.0, 8.0, 4, 1, 0))
+	st_plate.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, CC_HAIRLINE, 12.0, 8.0, 3, 1, 0))
 	ws_box.add_child(st_plate)
 
 	_station_info_label = _make_label("工坊产业: T1 学徒工棚 | 择定工位即可按谱匠造", 12, CC_SALT)
@@ -1436,12 +2077,9 @@ func _build_workshop_panel(parent_box: VBoxContainer) -> void:
 	_station_info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	st_plate.add_child(_station_info_label)
 
-	# Warm-Paper Recipe Folio (#f1e6ca paper + #213338 ink + #943826 wax rubric)
 	_workshop_paper_folio = PanelContainer.new()
 	_workshop_paper_folio.name = "WorkshopWarmPaperFolio"
-	var ws_s: StyleBoxFlat = _make_plate_style(CC_PAPER, CC_RULE, 14.0, 12.0, 3, 3, 6)
-	ws_s.border_color = CC_RUST
-	_workshop_paper_folio.add_theme_stylebox_override("panel", ws_s)
+	_workshop_paper_folio.add_theme_stylebox_override("panel", _make_plate_style(CC_PAPER, CC_RULE, 16.0, 14.0, 0, 0, 6))
 	ws_box.add_child(_workshop_paper_folio)
 
 	var folio_vbox := VBoxContainer.new()
@@ -1451,8 +2089,11 @@ func _build_workshop_panel(parent_box: VBoxContainer) -> void:
 	var f_hdr := HBoxContainer.new()
 	f_hdr.add_theme_constant_override("separation", 8)
 	folio_vbox.add_child(f_hdr)
-	f_hdr.add_child(_make_wax_seal_chip("匠录"))
-	f_hdr.add_child(_make_label("器作配方手录", 15, CC_INK, true))
+	var ws_seal := HexWaxSeal.new()
+	ws_seal.fill_color = CC_RUST
+	ws_seal.custom_minimum_size = Vector2(24.0, 26.0)
+	f_hdr.add_child(ws_seal)
+	f_hdr.add_child(_make_label("器作配方手录", 16, CC_INK, true))
 
 	var f_rule := ColorRect.new()
 	f_rule.custom_minimum_size = Vector2(0.0, 1.0)
@@ -1476,9 +2117,7 @@ func _build_help_panel(parent_box: VBoxContainer) -> void:
 
 	var paper := PanelContainer.new()
 	paper.name = "HelpWarmPaperFolio"
-	var hs: StyleBoxFlat = _make_plate_style(CC_PAPER, CC_RULE, 16.0, 14.0, 3, 3, 6)
-	hs.border_color = CC_RUST
-	paper.add_theme_stylebox_override("panel", hs)
+	paper.add_theme_stylebox_override("panel", _make_plate_style(CC_PAPER, CC_RULE, 18.0, 16.0, 0, 0, 6))
 	help_box.add_child(paper)
 
 	var hvbox := VBoxContainer.new()
@@ -1488,8 +2127,11 @@ func _build_help_panel(parent_box: VBoxContainer) -> void:
 	var hhdr := HBoxContainer.new()
 	hhdr.add_theme_constant_override("separation", 8)
 	hvbox.add_child(hhdr)
-	hhdr.add_child(_make_wax_seal_chip("要录"))
-	hhdr.add_child(_make_label("灰帆港行旅操作要录", 16, CC_INK, true))
+	var hseal := HexWaxSeal.new()
+	hseal.fill_color = CC_RUST
+	hseal.custom_minimum_size = Vector2(24.0, 26.0)
+	hhdr.add_child(hseal)
+	hhdr.add_child(_make_label("灰帆港行旅操作要录", 17, CC_INK, true))
 
 	var hrule := ColorRect.new()
 	hrule.custom_minimum_size = Vector2(0.0, 1.0)
@@ -1497,15 +2139,15 @@ func _build_help_panel(parent_box: VBoxContainer) -> void:
 	hvbox.add_child(hrule)
 
 	var help_lbl := _make_label(
-		"第一人称视角与身法:\n" +
+		"视角与身法:\n" +
 		"  WASD 移动 | Shift 冲刺 | Space 跳跃 | Ctrl 翻滚闪避\n" +
 		"  V 切换第一/第三人称镜头 | Tab 锁定或释放指针\n\n" +
-		"快捷栏 [1]-[8] 与手持器物:\n" +
-		"  1 长剑 | 2 木桶 (接水/倒水) | 3 水术 | 4 火术 | 5 矿镐 | 6 干粮 | 7 提灯 | 8 舆图\n" +
+		"快捷栏 1-9 与手持器物:\n" +
+		"  1 长剑 | 2 木桶 | 3 水术 | 4 火术 | 5 矿镐 | 6 干粮 | 7 提灯 | 8 舆图 | 9 长弓\n" +
 		"  左键 挥砍/接水/施法/采矿 | 右键 格挡/倒水 | R 软锁敌 | E 交互 | G 开关水闸\n\n" +
-		"行旅卷宗与档案:\n" +
-		"  I 背包换装 | C 角色阶位 | M 灰帆舆图 | J 行旅手札 | K 工坊匠造\n" +
-		"  F2 切换画质 | F5 快速保存 | F7 切换血脉 | F9 读取档案",
+		"卷宗与档案:\n" +
+		"  I 行囊 | C 行者 | M 领地舆图 | J 行旅手札 | K 工坊匠造\n" +
+		"  F2 切换画质 | F3 帧率显示 | F5 快速保存 | F9 读取档案",
 		12,
 		CC_INK
 	)
@@ -1517,18 +2159,23 @@ func _build_help_panel(parent_box: VBoxContainer) -> void:
 func _update_tab_highlights() -> void:
 	for tab: Dictionary in PANEL_TABS:
 		var tid: String = str(tab["id"])
+		var is_cur: bool = (tid == _active_panel)
 		var btn_var: Variant = _tab_buttons.get(tid, null)
 		if btn_var is Button and is_instance_valid(btn_var):
-			var btn: Button = btn_var as Button
-			var is_cur: bool = (tid == _active_panel)
-			btn.text = "%s [%s]" % [str(tab["label_zh"]), str(tab["hotkey"])]
-			_style_spine_tab_button(btn, is_cur)
+			_style_spine_tab_button(btn_var as Button, is_cur)
+		var g_var: Variant = _tab_glyphs.get(tid, null)
+		if g_var is SpineTabGlyph and is_instance_valid(g_var):
+			(g_var as SpineTabGlyph).tint = CC_SALT if is_cur else CC_MIST
+			(g_var as SpineTabGlyph).queue_redraw()
+		var l_var: Variant = _tab_labels.get(tid, null)
+		if l_var is Label and is_instance_valid(l_var):
+			(l_var as Label).add_theme_color_override("font_color", CC_SALT if is_cur else CC_MIST)
 
 
 func _update_panel_title(panel_name: String) -> void:
 	if _panel_title_label == null:
 		return
-	var badge_txt: String = "I"
+	var badge_txt: String = "J"
 	match panel_name:
 		"inventory":
 			_panel_title_label.text = "行囊与器物换装"
@@ -1537,10 +2184,10 @@ func _update_panel_title(panel_name: String) -> void:
 			_panel_title_label.text = "行者名册与血脉阶位"
 			badge_txt = "C"
 		"map":
-			_panel_title_label.text = "灰帆港域舆图与驿行"
+			_panel_title_label.text = "灰帆港域领地舆图"
 			badge_txt = "M"
 		"journal":
-			_panel_title_label.text = "行旅手札与城邦纪事"
+			_panel_title_label.text = "行旅手札与器物铭刻"
 			badge_txt = "J"
 		"workshop":
 			_panel_title_label.text = "工坊器作与匠造手录"
@@ -1559,7 +2206,7 @@ func _refresh_character_panel() -> void:
 		_char_header_label.text = "%s | 主职: %s Lv.%d (经验 %d/%d) | 副职: %s Lv.%d | 真名: %s" % [
 			str(_character_profile.get("race_name_zh", "晨星人类")),
 			str(_character_profile.get("main_class_zh", "剑咏者")),
-			int(_character_profile.get("level", 5)),
+			int(_character_profile.get("level", 8)),
 			int(_character_profile.get("xp", 620)),
 			int(_character_profile.get("next_xp", 1000)),
 			str(_character_profile.get("sub_prof_zh", "锻造工匠")),
@@ -1580,7 +2227,7 @@ func _refresh_character_panel() -> void:
 			"衍生战力: 攻击 +%d%% | 护甲 18 | 暴击 14%% | 元素亲和 水/火 +12%%" % _weapon_bonus_pct
 		)
 	if _char_evolution_label != null:
-		_char_evolution_label.text = "血脉进化阶位: 阶段 %d (%s) -> 下一阶: 真名觉醒 [元素共鸣 +10%% / 体力上限 +20]" % [
+		_char_evolution_label.text = "血脉进化阶位: 阶段 %d (%s) -> 下一阶: 真名觉醒" % [
 			int(_character_profile.get("evolution_stage", 1)),
 			str(_character_profile.get("evolution_title_zh", "初火行者")),
 		]
@@ -1589,19 +2236,17 @@ func _refresh_character_panel() -> void:
 		var cid: String = str(c["id"])
 		var btn_var: Variant = _class_buttons.get(cid, null)
 		if btn_var is Button and is_instance_valid(btn_var):
-			var is_sel: bool = (cid == cur_cls)
 			var btn: Button = btn_var as Button
 			btn.text = "%s (%s | %s)" % [str(c["name_zh"]), str(c["tag"]), str(c["bonus"])]
-			_style_teal_card_button(btn, is_sel)
+			_style_teal_card_button(btn, cid == cur_cls)
 	var cur_prof: String = str(_character_profile.get("sub_prof_id", "prof_smithing"))
 	for p: Dictionary in SUB_PROFESSIONS:
 		var pid: String = str(p["id"])
 		var btn_var: Variant = _subprof_buttons.get(pid, null)
 		if btn_var is Button and is_instance_valid(btn_var):
-			var is_sel: bool = (pid == cur_prof)
 			var btn: Button = btn_var as Button
 			btn.text = "%s Lv.%d (%d/%d)" % [str(p["name_zh"]), int(p["level"]), int(p["xp"]), int(p["next_xp"])]
-			_style_teal_card_button(btn, is_sel)
+			_style_teal_card_button(btn, pid == cur_prof)
 
 
 func _refresh_workshop_recipes() -> void:
@@ -1711,15 +2356,7 @@ func _on_track_quest_pressed(quest_id: String) -> void:
 	update_journal(_quests_cache, [])
 
 
-func _make_wax_seal_chip(label_txt: String) -> PanelContainer:
-	var chip := PanelContainer.new()
-	chip.add_theme_stylebox_override("panel", _make_plate_style(CC_RUST, CC_RUST, 7.0, 2.0, 3, 1, 0))
-	chip.add_child(_make_label(label_txt, 11, CC_SALT))
-	return chip
-
-
 func _make_close_medallion_button(on_pressed: Callable) -> Button:
-	## Circular 40x40 '×' close medallion (Freeport at Sundown standard; ZERO '[Esc]' text).
 	var btn := Button.new()
 	btn.name = "CloseMedallionButton"
 	btn.text = "×"
@@ -1733,20 +2370,14 @@ func _make_close_medallion_button(on_pressed: Callable) -> Button:
 	btn.add_theme_color_override("font_pressed_color", CC_SALT)
 	btn.add_theme_stylebox_override("normal", _make_plate_style(CC_SEA, CC_HAIRLINE, 0.0, 0.0, 20, 1, 0))
 	btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST, CC_FLAME, 0.0, 0.0, 20, 1, 0))
-	btn.add_theme_stylebox_override("pressed", _make_plate_style(CC_RUST_HOVER, CC_OCHRE, 0.0, 0.0, 20, 1, 0))
+	btn.add_theme_stylebox_override("pressed", _make_plate_style(CC_RUST_END, CC_OCHRE, 0.0, 0.0, 20, 1, 0))
 	btn.pressed.connect(on_pressed)
 	return btn
 
 
 func _style_spine_tab_button(btn: Button, is_active: bool) -> void:
-	if _font_copy != null:
-		btn.add_theme_font_override("font", _font_copy)
-	btn.add_theme_font_size_override("font_size", 13)
 	if is_active:
-		btn.add_theme_color_override("font_color", CC_SALT)
-		btn.add_theme_color_override("font_hover_color", CC_SALT)
-		btn.add_theme_color_override("font_pressed_color", CC_SALT)
-		var act_s: StyleBoxFlat = _make_plate_style(CC_RUST, CC_OCHRE, 10.0, 6.0, 0, 3, 0)
+		var act_s: StyleBoxFlat = _make_plate_style(CC_RUST, CC_OCHRE, 6.0, 8.0, 0, 3, 0)
 		act_s.border_width_top = 0
 		act_s.border_width_right = 0
 		act_s.border_width_bottom = 0
@@ -1754,11 +2385,8 @@ func _style_spine_tab_button(btn: Button, is_active: bool) -> void:
 		btn.add_theme_stylebox_override("hover", act_s)
 		btn.add_theme_stylebox_override("pressed", act_s)
 	else:
-		btn.add_theme_color_override("font_color", CC_MIST)
-		btn.add_theme_color_override("font_hover_color", CC_SALT)
-		btn.add_theme_color_override("font_pressed_color", CC_SALT)
-		var norm_s: StyleBoxFlat = _make_plate_style(CC_NIGHT, Color(0.0, 0.0, 0.0, 0.0), 10.0, 6.0, 0, 0, 0)
-		var hov_s: StyleBoxFlat = _make_plate_style(CC_SEA, CC_FLAME, 10.0, 6.0, 0, 2, 0)
+		var norm_s: StyleBoxFlat = _make_plate_style(Color(0.0, 0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0, 0.0), 6.0, 8.0, 0, 0, 0)
+		var hov_s: StyleBoxFlat = _make_plate_style(CC_SEA, CC_OCHRE, 6.0, 8.0, 0, 2, 0)
 		hov_s.border_width_top = 0
 		hov_s.border_width_right = 0
 		hov_s.border_width_bottom = 0
@@ -1775,7 +2403,7 @@ func _style_station_tab_button(btn: Button, is_active: bool) -> void:
 		btn.add_theme_color_override("font_color", CC_SALT)
 		btn.add_theme_color_override("font_hover_color", CC_SALT)
 		btn.add_theme_stylebox_override("normal", _make_plate_style(CC_RUST, CC_FLAME, 12.0, 6.0, 3, 1, 0))
-		btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST_HOVER, CC_OCHRE, 12.0, 6.0, 3, 1, 0))
+		btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST_END, CC_OCHRE, 12.0, 6.0, 3, 1, 0))
 	else:
 		btn.add_theme_color_override("font_color", CC_MIST)
 		btn.add_theme_color_override("font_hover_color", CC_SALT)
@@ -1816,9 +2444,9 @@ func _style_ochre_primary_button(btn: Button) -> void:
 	btn.add_theme_color_override("font_color", CC_NIGHT)
 	btn.add_theme_color_override("font_hover_color", CC_NIGHT)
 	btn.add_theme_color_override("font_pressed_color", CC_NIGHT)
-	btn.add_theme_stylebox_override("normal", _make_plate_style(CC_OCHRE, Color("#ffe6bd"), 14.0, 6.0, 3, 1, 0))
-	btn.add_theme_stylebox_override("hover", _make_plate_style(CC_OCHRE_HOVER, CC_SALT, 14.0, 6.0, 3, 1, 0))
-	btn.add_theme_stylebox_override("pressed", _make_plate_style(Color("#e6b775"), CC_OCHRE, 14.0, 6.0, 3, 1, 0))
+	btn.add_theme_stylebox_override("normal", _make_plate_style(CC_OCHRE, Color("#ffe6bd"), 14.0, 6.0, 2, 0, 0))
+	btn.add_theme_stylebox_override("hover", _make_plate_style(CC_OCHRE_HOVER, CC_SALT, 14.0, 6.0, 2, 0, 0))
+	btn.add_theme_stylebox_override("pressed", _make_plate_style(Color("#e6b775"), CC_OCHRE, 14.0, 6.0, 2, 0, 0))
 
 
 func _style_paper_button(btn: Button, is_highlighted: bool) -> void:
@@ -1829,16 +2457,16 @@ func _style_paper_button(btn: Button, is_highlighted: bool) -> void:
 		btn.add_theme_color_override("font_color", CC_SALT)
 		btn.add_theme_color_override("font_hover_color", CC_SALT)
 		btn.add_theme_color_override("font_pressed_color", CC_SALT)
-		btn.add_theme_stylebox_override("normal", _make_plate_style(CC_RUST, CC_RUST, 10.0, 5.0, 3, 1, 0))
-		btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST_HOVER, CC_FLAME, 10.0, 5.0, 3, 1, 0))
-		btn.add_theme_stylebox_override("pressed", _make_plate_style(CC_RUST, CC_OCHRE, 10.0, 5.0, 3, 1, 0))
+		btn.add_theme_stylebox_override("normal", _make_plate_style(CC_RUST, CC_RUST, 10.0, 4.0, 2, 0, 0))
+		btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST_END, CC_FLAME, 10.0, 4.0, 2, 0, 0))
+		btn.add_theme_stylebox_override("pressed", _make_plate_style(CC_RUST, CC_OCHRE, 10.0, 4.0, 2, 0, 0))
 	else:
 		btn.add_theme_color_override("font_color", CC_INK)
 		btn.add_theme_color_override("font_hover_color", CC_SALT)
 		btn.add_theme_color_override("font_pressed_color", CC_SALT)
-		btn.add_theme_stylebox_override("normal", _make_plate_style(CC_PAPER_FACING, CC_RULE, 10.0, 5.0, 3, 1, 0))
-		btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST, CC_RUST, 10.0, 5.0, 3, 1, 0))
-		btn.add_theme_stylebox_override("pressed", _make_plate_style(CC_RUST_HOVER, CC_FLAME, 10.0, 5.0, 3, 1, 0))
+		btn.add_theme_stylebox_override("normal", _make_plate_style(Color(0.24, 0.32, 0.28, 0.10), Color(0, 0, 0, 0), 10.0, 4.0, 2, 0, 0))
+		btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST, CC_RUST, 10.0, 4.0, 2, 0, 0))
+		btn.add_theme_stylebox_override("pressed", _make_plate_style(CC_RUST_END, CC_FLAME, 10.0, 4.0, 2, 0, 0))
 
 
 func _make_label(text_val: String, font_size: int, color_val: Color, use_display: bool = false) -> Label:

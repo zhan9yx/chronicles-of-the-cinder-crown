@@ -225,7 +225,7 @@ func _test_live_hud_and_snapshot() -> void:
 	_check(str(vb.get("character_tag", "")).contains("晨星人类"), "Character tag missing race name")
 
 	var hb: Dictionary = snap.get("hotbar", {}) as Dictionary
-	_check((hb.get("slots", []) as Array).size() == 8, "Hotbar must expose exactly 8 interactive slots")
+	_check((hb.get("slots", []) as Array).size() == 9, "Hotbar must expose exactly 9 interactive slots")
 	_check(is_equal_approx(float(hb.get("bucket_liters", 0.0)), 14.5), "Hotbar bucket_liters mismatch")
 	var prompt: Dictionary = hb.get("interaction_prompt", {}) as Dictionary
 	_check(bool(prompt.get("visible", false)) and str(prompt.get("text", "")).contains("提桶接水"), "Contextual [E] prompt missing from snapshot")

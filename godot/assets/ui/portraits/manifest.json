@@ -1,0 +1,481 @@
+{
+  "schema": "seed_ui_portraits_manifest_v1",
+  "source": "src/ui/BakedFantasyArtAtlases.js",
+  "count": 48,
+  "portraits": {
+    "boss_clockwork_valkyrie": {
+      "id": "boss_clockwork_valkyrie",
+      "file": "boss_clockwork_valkyrie.webp",
+      "res_path": "res://assets/ui/portraits/boss_clockwork_valkyrie.webp",
+      "category": "boss",
+      "format": "webp",
+      "bytes": 5198,
+      "sha256": "c133dcb656eaff25"
+    },
+    "boss_frost_wyrm": {
+      "id": "boss_frost_wyrm",
+      "file": "boss_frost_wyrm.webp",
+      "res_path": "res://assets/ui/portraits/boss_frost_wyrm.webp",
+      "category": "boss",
+      "format": "webp",
+      "bytes": 6202,
+      "sha256": "18643ceaaeb368fd"
+    },
+    "boss_gleam_eyes": {
+      "id": "boss_gleam_eyes",
+      "file": "boss_gleam_eyes.webp",
+      "res_path": "res://assets/ui/portraits/boss_gleam_eyes.webp",
+      "category": "boss",
+      "format": "webp",
+      "bytes": 5890,
+      "sha256": "32b8f35287b5dee3"
+    },
+    "boss_kobold_ilfang": {
+      "id": "boss_kobold_ilfang",
+      "file": "boss_kobold_ilfang.webp",
+      "res_path": "res://assets/ui/portraits/boss_kobold_ilfang.webp",
+      "category": "boss",
+      "format": "webp",
+      "bytes": 5840,
+      "sha256": "eae336e4990c47d9"
+    },
+    "boss_lich_archmage": {
+      "id": "boss_lich_archmage",
+      "file": "boss_lich_archmage.webp",
+      "res_path": "res://assets/ui/portraits/boss_lich_archmage.webp",
+      "category": "boss",
+      "format": "webp",
+      "bytes": 4450,
+      "sha256": "77d6df7bcfd5e1fe"
+    },
+    "boss_magma_ogre": {
+      "id": "boss_magma_ogre",
+      "file": "boss_magma_ogre.webp",
+      "res_path": "res://assets/ui/portraits/boss_magma_ogre.webp",
+      "category": "boss",
+      "format": "webp",
+      "bytes": 6064,
+      "sha256": "022f15f220eb156f"
+    },
+    "boss_skull_reaper": {
+      "id": "boss_skull_reaper",
+      "file": "boss_skull_reaper.webp",
+      "res_path": "res://assets/ui/portraits/boss_skull_reaper.webp",
+      "category": "boss",
+      "format": "webp",
+      "bytes": 5858,
+      "sha256": "e5d9efb3a746b103"
+    },
+    "boss_vampire_lord": {
+      "id": "boss_vampire_lord",
+      "file": "boss_vampire_lord.webp",
+      "res_path": "res://assets/ui/portraits/boss_vampire_lord.webp",
+      "category": "boss",
+      "format": "webp",
+      "bytes": 3546,
+      "sha256": "9df007d4145f623c"
+    },
+    "fauna_dairy_cow": {
+      "id": "fauna_dairy_cow",
+      "file": "fauna_dairy_cow.webp",
+      "res_path": "res://assets/ui/portraits/fauna_dairy_cow.webp",
+      "category": "fauna",
+      "format": "webp",
+      "bytes": 4064,
+      "sha256": "f69acbd14009aa5e"
+    },
+    "fauna_pasture_sheep": {
+      "id": "fauna_pasture_sheep",
+      "file": "fauna_pasture_sheep.webp",
+      "res_path": "res://assets/ui/portraits/fauna_pasture_sheep.webp",
+      "category": "fauna",
+      "format": "webp",
+      "bytes": 4572,
+      "sha256": "cdaa8b127eca8861"
+    },
+    "fauna_red_stag": {
+      "id": "fauna_red_stag",
+      "file": "fauna_red_stag.webp",
+      "res_path": "res://assets/ui/portraits/fauna_red_stag.webp",
+      "category": "fauna",
+      "format": "webp",
+      "bytes": 4920,
+      "sha256": "9776fb5c74fe3722"
+    },
+    "foe_abyss_cultist": {
+      "id": "foe_abyss_cultist",
+      "file": "foe_abyss_cultist.webp",
+      "res_path": "res://assets/ui/portraits/foe_abyss_cultist.webp",
+      "category": "foe",
+      "format": "webp",
+      "bytes": 3978,
+      "sha256": "0ce8d0a8005d604f"
+    },
+    "foe_bugbear_brute": {
+      "id": "foe_bugbear_brute",
+      "file": "foe_bugbear_brute.webp",
+      "res_path": "res://assets/ui/portraits/foe_bugbear_brute.webp",
+      "category": "foe",
+      "format": "webp",
+      "bytes": 5340,
+      "sha256": "992de487e03e645a"
+    },
+    "foe_emerald_slime": {
+      "id": "foe_emerald_slime",
+      "file": "foe_emerald_slime.webp",
+      "res_path": "res://assets/ui/portraits/foe_emerald_slime.webp",
+      "category": "foe",
+      "format": "webp",
+      "bytes": 3598,
+      "sha256": "56ad068751acdcfb"
+    },
+    "foe_giant_crab": {
+      "id": "foe_giant_crab",
+      "file": "foe_giant_crab.webp",
+      "res_path": "res://assets/ui/portraits/foe_giant_crab.webp",
+      "category": "foe",
+      "format": "webp",
+      "bytes": 5274,
+      "sha256": "b34b081313be5631"
+    },
+    "foe_goblin_raider": {
+      "id": "foe_goblin_raider",
+      "file": "foe_goblin_raider.webp",
+      "res_path": "res://assets/ui/portraits/foe_goblin_raider.webp",
+      "category": "foe",
+      "format": "webp",
+      "bytes": 4942,
+      "sha256": "f289ff961d064c8a"
+    },
+    "foe_hobgoblin_warlord": {
+      "id": "foe_hobgoblin_warlord",
+      "file": "foe_hobgoblin_warlord.webp",
+      "res_path": "res://assets/ui/portraits/foe_hobgoblin_warlord.webp",
+      "category": "foe",
+      "format": "webp",
+      "bytes": 4866,
+      "sha256": "a3719c314d6e1314"
+    },
+    "foe_metal_king_slime": {
+      "id": "foe_metal_king_slime",
+      "file": "foe_metal_king_slime.webp",
+      "res_path": "res://assets/ui/portraits/foe_metal_king_slime.webp",
+      "category": "foe",
+      "format": "webp",
+      "bytes": 4592,
+      "sha256": "69ca116ec7c8287f"
+    },
+    "foe_treasure_mimic": {
+      "id": "foe_treasure_mimic",
+      "file": "foe_treasure_mimic.webp",
+      "res_path": "res://assets/ui/portraits/foe_treasure_mimic.webp",
+      "category": "foe",
+      "format": "webp",
+      "bytes": 5186,
+      "sha256": "4335f366dc18d14f"
+    },
+    "foe_undead_wight": {
+      "id": "foe_undead_wight",
+      "file": "foe_undead_wight.webp",
+      "res_path": "res://assets/ui/portraits/foe_undead_wight.webp",
+      "category": "foe",
+      "format": "webp",
+      "bytes": 5014,
+      "sha256": "f5dd0d370aa222ca"
+    },
+    "hero_aasimar_cleric": {
+      "id": "hero_aasimar_cleric",
+      "file": "hero_aasimar_cleric.webp",
+      "res_path": "res://assets/ui/portraits/hero_aasimar_cleric.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 4472,
+      "sha256": "d4f3041c8b6fcfb2"
+    },
+    "hero_dragonborn_fighter": {
+      "id": "hero_dragonborn_fighter",
+      "file": "hero_dragonborn_fighter.webp",
+      "res_path": "res://assets/ui/portraits/hero_dragonborn_fighter.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 4654,
+      "sha256": "89af3d31e3e038be"
+    },
+    "hero_drow_rogue": {
+      "id": "hero_drow_rogue",
+      "file": "hero_drow_rogue.webp",
+      "res_path": "res://assets/ui/portraits/hero_drow_rogue.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 3018,
+      "sha256": "bba75c24b0e285d0"
+    },
+    "hero_dwarf_ranger": {
+      "id": "hero_dwarf_ranger",
+      "file": "hero_dwarf_ranger.webp",
+      "res_path": "res://assets/ui/portraits/hero_dwarf_ranger.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 3902,
+      "sha256": "92fd237fafdb1ae5"
+    },
+    "hero_gnome_artificer": {
+      "id": "hero_gnome_artificer",
+      "file": "hero_gnome_artificer.webp",
+      "res_path": "res://assets/ui/portraits/hero_gnome_artificer.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 4108,
+      "sha256": "bccc5306290d46c9"
+    },
+    "hero_goliath_monk": {
+      "id": "hero_goliath_monk",
+      "file": "hero_goliath_monk.webp",
+      "res_path": "res://assets/ui/portraits/hero_goliath_monk.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 3512,
+      "sha256": "9d15a6f55f8ae379"
+    },
+    "hero_halfelf_duelist": {
+      "id": "hero_halfelf_duelist",
+      "file": "hero_halfelf_duelist.webp",
+      "res_path": "res://assets/ui/portraits/hero_halfelf_duelist.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 3240,
+      "sha256": "5e79e68c4631d342"
+    },
+    "hero_halfling_bard": {
+      "id": "hero_halfling_bard",
+      "file": "hero_halfling_bard.webp",
+      "res_path": "res://assets/ui/portraits/hero_halfling_bard.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 4652,
+      "sha256": "6198be464b2ad8c5"
+    },
+    "hero_halforc_barbarian": {
+      "id": "hero_halforc_barbarian",
+      "file": "hero_halforc_barbarian.webp",
+      "res_path": "res://assets/ui/portraits/hero_halforc_barbarian.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 4200,
+      "sha256": "b8b52c520d44378a"
+    },
+    "hero_high_elf_wizard": {
+      "id": "hero_high_elf_wizard",
+      "file": "hero_high_elf_wizard.webp",
+      "res_path": "res://assets/ui/portraits/hero_high_elf_wizard.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 3196,
+      "sha256": "d5837b7f29ced8f5"
+    },
+    "hero_human_mercenary": {
+      "id": "hero_human_mercenary",
+      "file": "hero_human_mercenary.webp",
+      "res_path": "res://assets/ui/portraits/hero_human_mercenary.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 3734,
+      "sha256": "de21f835f4800cfa"
+    },
+    "hero_human_paladin": {
+      "id": "hero_human_paladin",
+      "file": "hero_human_paladin.webp",
+      "res_path": "res://assets/ui/portraits/hero_human_paladin.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 3762,
+      "sha256": "98b438c4fdb259ef"
+    },
+    "hero_human_sorceress": {
+      "id": "hero_human_sorceress",
+      "file": "hero_human_sorceress.webp",
+      "res_path": "res://assets/ui/portraits/hero_human_sorceress.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 3766,
+      "sha256": "e5771ac76e71cc91"
+    },
+    "hero_tabaxi_scout": {
+      "id": "hero_tabaxi_scout",
+      "file": "hero_tabaxi_scout.webp",
+      "res_path": "res://assets/ui/portraits/hero_tabaxi_scout.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 4038,
+      "sha256": "ccb2a86d2c7abfee"
+    },
+    "hero_tiefling_warlock": {
+      "id": "hero_tiefling_warlock",
+      "file": "hero_tiefling_warlock.webp",
+      "res_path": "res://assets/ui/portraits/hero_tiefling_warlock.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 3604,
+      "sha256": "4560b91d6a17bae0"
+    },
+    "hero_woodelf_druid": {
+      "id": "hero_woodelf_druid",
+      "file": "hero_woodelf_druid.webp",
+      "res_path": "res://assets/ui/portraits/hero_woodelf_druid.webp",
+      "category": "hero",
+      "format": "webp",
+      "bytes": 6076,
+      "sha256": "404d1dc8666d9ca5"
+    },
+    "mount_armored_warhorse": {
+      "id": "mount_armored_warhorse",
+      "file": "mount_armored_warhorse.webp",
+      "res_path": "res://assets/ui/portraits/mount_armored_warhorse.webp",
+      "category": "mount",
+      "format": "webp",
+      "bytes": 4756,
+      "sha256": "8faa9354918c7572"
+    },
+    "mount_crimson_wyvern": {
+      "id": "mount_crimson_wyvern",
+      "file": "mount_crimson_wyvern.webp",
+      "res_path": "res://assets/ui/portraits/mount_crimson_wyvern.webp",
+      "category": "mount",
+      "format": "webp",
+      "bytes": 5108,
+      "sha256": "bf170bcd7a3a3236"
+    },
+    "mount_golden_chocobo": {
+      "id": "mount_golden_chocobo",
+      "file": "mount_golden_chocobo.webp",
+      "res_path": "res://assets/ui/portraits/mount_golden_chocobo.webp",
+      "category": "mount",
+      "format": "webp",
+      "bytes": 4584,
+      "sha256": "9bc7fbbd1c7ea9f9"
+    },
+    "mount_royal_griffon": {
+      "id": "mount_royal_griffon",
+      "file": "mount_royal_griffon.webp",
+      "res_path": "res://assets/ui/portraits/mount_royal_griffon.webp",
+      "category": "mount",
+      "format": "webp",
+      "bytes": 4520,
+      "sha256": "42c05d2e1987f5f1"
+    },
+    "npc_abbey_scholar": {
+      "id": "npc_abbey_scholar",
+      "file": "npc_abbey_scholar.webp",
+      "res_path": "res://assets/ui/portraits/npc_abbey_scholar.webp",
+      "category": "npc",
+      "format": "webp",
+      "bytes": 3886,
+      "sha256": "baa7e7ea4c96a2f5"
+    },
+    "npc_blacksmith": {
+      "id": "npc_blacksmith",
+      "file": "npc_blacksmith.webp",
+      "res_path": "res://assets/ui/portraits/npc_blacksmith.webp",
+      "category": "npc",
+      "format": "webp",
+      "bytes": 4954,
+      "sha256": "967b322276b7918b"
+    },
+    "npc_chef_balto": {
+      "id": "npc_chef_balto",
+      "file": "npc_chef_balto.webp",
+      "res_path": "res://assets/ui/portraits/npc_chef_balto.webp",
+      "category": "npc",
+      "format": "webp",
+      "bytes": 5154,
+      "sha256": "e28ab418502e3915"
+    },
+    "npc_city_guard": {
+      "id": "npc_city_guard",
+      "file": "npc_city_guard.webp",
+      "res_path": "res://assets/ui/portraits/npc_city_guard.webp",
+      "category": "npc",
+      "format": "webp",
+      "bytes": 4896,
+      "sha256": "0f2a43367db0a5e2"
+    },
+    "npc_guild_alicia": {
+      "id": "npc_guild_alicia",
+      "file": "npc_guild_alicia.webp",
+      "res_path": "res://assets/ui/portraits/npc_guild_alicia.webp",
+      "category": "npc",
+      "format": "webp",
+      "bytes": 4274,
+      "sha256": "29b7887010132fab"
+    },
+    "npc_guildmaster_reinhardt": {
+      "id": "npc_guildmaster_reinhardt",
+      "file": "npc_guildmaster_reinhardt.webp",
+      "res_path": "res://assets/ui/portraits/npc_guildmaster_reinhardt.webp",
+      "category": "npc",
+      "format": "webp",
+      "bytes": 4830,
+      "sha256": "1b9281c346c51871"
+    },
+    "npc_homestead_farmer": {
+      "id": "npc_homestead_farmer",
+      "file": "npc_homestead_farmer.webp",
+      "res_path": "res://assets/ui/portraits/npc_homestead_farmer.webp",
+      "category": "npc",
+      "format": "webp",
+      "bytes": 5398,
+      "sha256": "82eacce93eacfc14"
+    },
+    "npc_merchant_lord": {
+      "id": "npc_merchant_lord",
+      "file": "npc_merchant_lord.webp",
+      "res_path": "res://assets/ui/portraits/npc_merchant_lord.webp",
+      "category": "npc",
+      "format": "webp",
+      "bytes": 4902,
+      "sha256": "c65edbd5d379b736"
+    }
+  },
+  "race_map": {
+    "race_morningstar_human": "hero_human_paladin",
+    "race_shield_dwarf": "hero_dwarf_ranger",
+    "race_clockwork_gnome": "hero_gnome_artificer",
+    "race_rivervale_halfling": "hero_halfling_bard",
+    "race_ironthorn_half_orc": "hero_halforc_barbarian",
+    "race_dawn_aasimar": "hero_aasimar_cleric",
+    "human": "hero_human_paladin",
+    "dwarf": "hero_dwarf_ranger",
+    "gnome": "hero_gnome_artificer",
+    "halfling": "hero_halfling_bard",
+    "half_orc": "hero_halforc_barbarian",
+    "aasimar": "hero_aasimar_cleric",
+    "elf": "hero_high_elf_wizard",
+    "wood_elf": "hero_woodelf_druid",
+    "drow": "hero_drow_rogue",
+    "tiefling": "hero_tiefling_warlock",
+    "dragonborn": "hero_dragonborn_fighter"
+  },
+  "role_map": {
+    "leader": "hero_dwarf_ranger",
+    "thorin": "hero_dwarf_ranger",
+    "party_1": "hero_dwarf_ranger",
+    "party_2": "hero_woodelf_druid",
+    "party_3": "hero_human_mercenary",
+    "erin": "hero_woodelf_druid",
+    "kael": "hero_human_mercenary",
+    "miller": "npc_blacksmith",
+    "tomas": "npc_blacksmith",
+    "npc_miller_tomas": "npc_blacksmith",
+    "blacksmith": "npc_blacksmith",
+    "smith": "npc_blacksmith",
+    "guildmaster": "npc_guildmaster_reinhardt",
+    "guild": "npc_guild_alicia",
+    "merchant": "npc_merchant_lord",
+    "chef": "npc_chef_balto",
+    "guard": "npc_city_guard",
+    "scholar": "npc_abbey_scholar",
+    "farmer": "npc_homestead_farmer",
+    "default_hero": "hero_dwarf_ranger",
+    "default_npc": "npc_homestead_farmer"
+  }
+}

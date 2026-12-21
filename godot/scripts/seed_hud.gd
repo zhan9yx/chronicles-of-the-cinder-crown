@@ -1,15 +1,24 @@
 class_name SeedHud
 extends CanvasLayer
 
-## Freeport at Sundown (a8125030) Live Game HUD for The Seed (V03-F).
-## Strict adherence to docs/ASTRA_UI_AND_PERF_ENGINEERING_STANDARDS.md & tokens.css:
-## - ZERO blur shaders / ZERO glassmorphism haze
-## - Exact Freeport tokens (#091c25, #12303a, #21434a, #071c25ed, #f1e6ca, #e7d9b8,
-##   #213338, #943826, #ff855e, #ffcf8c, #fff4d9, #b2c9ca, #8de1cf, #03111766)
-## - All 7 live HUD sections + Warm-Paper Quest Tracker with dynamic auto-wrap height
-##   (0 fixed-height clipping, 0 overflow across all viewport resolutions & UI scales)
-## - Warm-Paper NPC Dialogue Folio with circular 40x40 '×' close medallion (zero '[Esc]')
-## - 100% API compatibility with SeedWorldMain, headless_v02_1p_hud_sdk.gd & live_desktop_playable_e2e.gd.
+## Freeport at Sundown (a8125030) Live Game HUD for The Seed (V05-UI-PARITY).
+## 1:1 Historical Parity with astra_ui_showcase/03_hud_explore.png, 04_hud_combat.png,
+## src/ui/design/dialogue.css, src/ui/SvgIconsAndTheme.css & src/ui/hud/HudLayoutMetrics.js:
+## - Top-Left: Vertical Party Portrait Rail (real WebP oil portraits, L{lv} badge, HP/MP bars,
+##   warm ochre active rim) + compact F阶 chip + compact 初春 | 天气晴朗 capsule.
+## - Top-Center: COMPLETELY EMPTY in Exploration (zero Skyrim compass blocking sky!).
+##   Compact Initiative Turn Ribbon (回合 N + portrait badges) shown ONLY in Combat.
+## - Top-Right: 5 square 38x38 icon-only buttons + circular brass compass dial (N/E/S/W)
+##   + 共享核心 pill + TRUE CIRCULAR parchment-terrain minimap with ochre rim & 北/东/南/西
+##   cardinal ticks + district title & coords underneath. FPS/telemetry gated behind [F3]!
+## - Bottom-Left: Minimal translucent location pin strip (NO 3-bar vitals card here).
+## - Bottom-Center: ONE unified slim dark dock: [Leader WebP Bust] + [Crimson HP bar + thin
+##   Stamina/Mana bar] + [9 square hotbar slots with REAL 3D micro-voxel AtlasTexture PNGs
+##   & keycaps 1-9] + [骑乘 / + / 回合] (combat mode expands + circular terracotta 结束回合 SPACE).
+## - Bottom-Right: Compact 骰录 toggle chip.
+## - NPC Dialogue: Bottom-center dark deep-teal over-the-shoulder bar (dialogue.css parity,
+##   3px flame #ff855e left accent bar, speaker bust portrait, horizontal topic chips).
+## - ZERO blur shaders, ZERO debug copy on default view, ZERO ' \u00b7 ', ZERO emoji.
 
 signal modal_visibility_changed(is_open: bool, panel_name: String)
 signal district_fast_travel_requested(district_id: String)
@@ -25,19 +34,21 @@ signal dialogue_choice_selected(choice_id: String, npc_context: Dictionary)
 signal hotbar_slot_selected(slot_index: int)
 signal equipment_changed(slot_name: String, item_id: String)
 signal profession_selected(kind: String, prof_id: String)
+signal combat_mode_changed(in_combat: bool)
+signal end_turn_requested()
 
 const MAX_LOG_LINES: int = 3
 const MAX_ACTIVE_POPUPS: int = 24
 
-# Verbatim Freeport at Sundown (src/ui/design/tokens.css) color tokens
+# Verbatim Freeport at Sundown color tokens
 const CC_NIGHT: Color = Color("#091c25")
 const CC_SEA: Color = Color("#12303a")
 const CC_SHOAL: Color = Color("#21434a")
 const CC_HUD_PLATE: Color = Color("#071c25ed")
+const CC_HUD_EDGE: Color = Color("#b4ded44f")
 const CC_HAIRLINE: Color = Color(0.705882, 0.870588, 0.831373, 0.23)
 const CC_PAPER: Color = Color("#f1e6ca")
 const CC_PAPER_FACING: Color = Color("#e7d9b8")
-const CC_PAPER_MUTE: Color = Color("#dfd0ae")
 const CC_INK: Color = Color("#213338")
 const CC_INK_MUTED: Color = Color("#3d5154")
 const CC_RULE: Color = Color(0.184314, 0.262745, 0.243137, 0.24)
@@ -48,23 +59,29 @@ const CC_OCHRE: Color = Color("#ffcf8c")
 const CC_SALT: Color = Color("#fff4d9")
 const CC_MIST: Color = Color("#b2c9ca")
 const CC_VERDIGRIS: Color = Color("#8de1cf")
-const CC_VERDIGRIS_DEEP: Color = Color("#235a50")
 const CC_LIFT_SHADOW: Color = Color("#03111766")
 
-# Vital meter fill tokens (Freeport at Sundown)
 const CC_HP_FILL: Color = Color("#c94a34")
+const CC_HP_BG: Color = Color("#321b26")
 const CC_STAMINA_FILL: Color = Color("#5fa87c")
 const CC_MANA_FILL: Color = Color("#4a9eb8")
 
 const HOTBAR_DEFS: Array[Dictionary] = [
-	{"slot": 1, "id": "sword", "short_zh": "长剑", "name": "晨曦长剑", "tag": "斩击/格挡"},
-	{"slot": 2, "id": "bucket", "short_zh": "木桶", "name": "橡木水桶", "tag": "0.0L"},
-	{"slot": 3, "id": "water_staff", "short_zh": "水术", "name": "涌泉水术", "tag": "水压/灭火"},
-	{"slot": 4, "id": "fire_staff", "short_zh": "火术", "name": "烬焰火术", "tag": "点燃/蒸发"},
-	{"slot": 5, "id": "pickaxe", "short_zh": "矿镐", "name": "精铁矿镐", "tag": "采矿/破石"},
-	{"slot": 6, "id": "ration", "short_zh": "干粮", "name": "热麦饼", "tag": "生命+35"},
-	{"slot": 7, "id": "lantern", "short_zh": "提灯", "name": "烬火提灯", "tag": "照明/驱寒"},
-	{"slot": 8, "id": "map", "short_zh": "舆图", "name": "王城舆图", "tag": "大地图"},
+	{"slot": 1, "id": "sword", "short_zh": "长剑", "name": "晨曦长剑", "tag": "斩击/格挡", "pip": "ready"},
+	{"slot": 2, "id": "bucket", "short_zh": "木桶", "name": "橡木水桶", "tag": "0.0L", "pip": "water"},
+	{"slot": 3, "id": "water_staff", "short_zh": "水术", "name": "涌泉水术", "tag": "水压/灭火", "pip": "ready"},
+	{"slot": 4, "id": "fire_staff", "short_zh": "火术", "name": "烬焰火术", "tag": "点燃/蒸发", "pip": "amber"},
+	{"slot": 5, "id": "pickaxe", "short_zh": "矿镐", "name": "精铁矿镐", "tag": "采矿/破石", "pip": "ready"},
+	{"slot": 6, "id": "ration", "short_zh": "干粮", "name": "热麦饼", "tag": "生命+35", "pip": "ready"},
+	{"slot": 7, "id": "lantern", "short_zh": "提灯", "name": "烬火提灯", "tag": "照明/驱寒", "pip": "amber"},
+	{"slot": 8, "id": "map", "short_zh": "舆图", "name": "王城舆图", "tag": "大地图", "pip": "none"},
+	{"slot": 9, "id": "bow", "short_zh": "长弓", "name": "灰帆长弓", "tag": "远程齐射", "pip": "ready"},
+]
+
+const PARTY_DEFAULT_ROSTER: Array[Dictionary] = [
+	{"id": "leader_thorin", "name_zh": "索林", "full_name": "索林·铜砧", "lv": 8, "hp": 62.0, "max_hp": 74.0, "mp": 0.85, "portrait": "hero_dwarf_ranger", "init_roll": 12},
+	{"id": "ally_erin", "name_zh": "艾琳", "full_name": "艾琳·银叶", "lv": 6, "hp": 58.0, "max_hp": 62.0, "mp": 0.90, "portrait": "hero_woodelf_druid", "init_roll": 12},
+	{"id": "ally_kael", "name_zh": "凯尔", "full_name": "凯尔·悬渡", "lv": 5, "hp": 49.0, "max_hp": 54.0, "mp": 0.78, "portrait": "hero_human_mercenary", "init_roll": 12},
 ]
 
 const CARDINAL_POINTS: Array[Dictionary] = [
@@ -79,97 +96,130 @@ const CARDINAL_POINTS: Array[Dictionary] = [
 ]
 
 
-class CompassRibbonCanvas extends Control:
-	var heading_deg: float = 0.0
-	var markers: Array[Dictionary] = []
+class TopRightGlyphCanvas extends Control:
+	## Crisp monochrome geometric line icon for the 5 top-right 38x38 icon-only buttons.
+	var kind: String = "bag"
+	var tint: Color = CC_SALT
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var r: float = minf(size.x, size.y) * 0.34
+		match kind:
+			"bag":
+				draw_rect(Rect2(c + Vector2(-r * 0.82, -r * 0.38), Vector2(r * 1.64, r * 1.24)), tint, false, 1.5)
+				draw_arc(c + Vector2(0.0, -r * 0.38), r * 0.42, PI, TAU, 14, tint, 1.4, true)
+				draw_line(c + Vector2(-r * 0.82, r * 0.10), c + Vector2(r * 0.82, r * 0.10), tint, 1.2)
+			"wardrobe":
+				var coat := PackedVector2Array([
+					c + Vector2(-r * 0.35, -r * 0.78),
+					c + Vector2(-r * 0.90, -r * 0.32),
+					c + Vector2(-r * 0.58, 0.0),
+					c + Vector2(-r * 0.58, r * 0.82),
+					c + Vector2(r * 0.58, r * 0.82),
+					c + Vector2(r * 0.58, 0.0),
+					c + Vector2(r * 0.90, -r * 0.32),
+					c + Vector2(r * 0.35, -r * 0.78),
+					c + Vector2(0.0, -r * 0.42),
+					c + Vector2(-r * 0.35, -r * 0.78),
+				])
+				draw_polyline(coat, tint, 1.4, true)
+			"lute":
+				draw_arc(c + Vector2(0.0, -r * 0.18), r * 0.62, 0.0, PI, 16, tint, 1.5, true)
+				draw_line(c + Vector2(-r * 0.62, -r * 0.18), c + Vector2(-r * 0.62, -r * 0.65), tint, 1.4)
+				draw_line(c + Vector2(r * 0.62, -r * 0.18), c + Vector2(r * 0.62, -r * 0.65), tint, 1.4)
+				draw_line(c + Vector2(-r * 0.62, -r * 0.65), c + Vector2(r * 0.62, -r * 0.65), tint, 1.4)
+				draw_line(c + Vector2(0.0, r * 0.44), c + Vector2(0.0, r * 0.82), tint, 1.5)
+				draw_line(c + Vector2(-r * 0.46, r * 0.82), c + Vector2(r * 0.46, r * 0.82), tint, 1.5)
+			"journal":
+				draw_rect(Rect2(c + Vector2(-r * 0.68, -r * 0.82), Vector2(r * 1.36, r * 1.64)), tint, false, 1.4)
+				draw_line(c + Vector2(-r * 0.22, -r * 0.82), c + Vector2(-r * 0.22, r * 0.82), tint, 1.2)
+				draw_line(c + Vector2(r * 0.04, -r * 0.28), c + Vector2(r * 0.44, -r * 0.28), tint, 1.1)
+				draw_line(c + Vector2(r * 0.04, r * 0.16), c + Vector2(r * 0.44, r * 0.16), tint, 1.1)
+			"codex":
+				draw_arc(c + Vector2(-r * 0.42, 0.0), r * 0.42, 0.0, TAU, 16, tint, 1.4, true)
+				draw_line(c + Vector2(0.0, 0.0), c + Vector2(r * 0.90, 0.0), tint, 1.5)
+				draw_line(c + Vector2(r * 0.56, 0.0), c + Vector2(r * 0.56, r * 0.36), tint, 1.4)
+				draw_line(c + Vector2(r * 0.84, 0.0), c + Vector2(r * 0.84, r * 0.36), tint, 1.4)
+
+
+class BrassCompassDial extends Control:
+	## Circular brass compass dial (N/E/S/W + rotating vermilion/ochre needle, matching 03_hud_explore.png).
+	var heading_deg: float = 18.0
 
 	func _draw() -> void:
 		var sz: Vector2 = size
-		if sz.x < 40.0 or sz.y < 10.0:
+		if sz.x < 24.0 or sz.y < 24.0:
 			return
-		var mid_x: float = sz.x * 0.5
-		var span_deg: float = 136.0
-		var px_per_deg: float = sz.x / span_deg
+		var c: Vector2 = sz * 0.5
+		var rad: float = minf(sz.x, sz.y) * 0.46
+		draw_circle(c, rad, CC_HUD_PLATE)
+		draw_arc(c, rad, 0.0, TAU, 36, CC_HUD_EDGE, 1.4, true)
+		draw_arc(c, rad * 0.78, 0.0, TAU, 28, Color(CC_OCHRE.r, CC_OCHRE.g, CC_OCHRE.b, 0.28), 1.0, true)
 
-		# Crisp hairline baseline (--cc-hairline)
-		draw_line(Vector2(10.0, sz.y - 5.0), Vector2(sz.x - 10.0, sz.y - 5.0), CC_HAIRLINE, 1.0)
+		# Cardinal ticks (N/E/S/W)
+		for dir_i: int in range(4):
+			var ang: float = float(dir_i) * PI * 0.5 - PI * 0.5
+			var d := Vector2(cos(ang), sin(ang))
+			var col: Color = CC_FLAME if dir_i == 0 else CC_OCHRE
+			draw_line(c + d * (rad * 0.68), c + d * (rad * 0.96), col, 1.8 if dir_i == 0 else 1.2, true)
 
-		# Degree ticks every 15 degrees: ochre major ticks, mist minor ticks
-		var base_tick: int = int(floor((heading_deg - span_deg * 0.5) / 15.0)) * 15
-		for k: int in range(-1, 14):
-			var deg: float = float(base_tick + k * 15)
-			var delta_d: float = _wrap_deg_180(deg - heading_deg)
-			if absf(delta_d) > span_deg * 0.5:
-				continue
-			var tx: float = mid_x + delta_d * px_per_deg
-			var major: bool = (int(round(fposmod(deg, 45.0))) == 0)
-			var h_len: float = 8.0 if major else 4.5
-			var col: Color = CC_OCHRE if major else Color(CC_MIST.r, CC_MIST.g, CC_MIST.b, 0.42)
-			draw_line(Vector2(tx, sz.y - 5.0 - h_len), Vector2(tx, sz.y - 5.0), col, 1.5 if major else 1.0)
-
-		# Objective / portal / district diamonds
-		for m: Dictionary in markers:
-			var bearing: float = float(m.get("bearing_deg", 0.0))
-			var delta_d: float = _wrap_deg_180(bearing - heading_deg)
-			if absf(delta_d) > span_deg * 0.48:
-				continue
-			var mx: float = mid_x + delta_d * px_per_deg
-			var kind: String = str(m.get("kind", "landmark"))
-			var pcol: Color = CC_OCHRE
-			if kind == "portal":
-				pcol = CC_VERDIGRIS
-			elif kind == "district":
-				pcol = CC_SALT
-			var pts := PackedVector2Array([
-				Vector2(mx, 3.0),
-				Vector2(mx + 4.5, 8.0),
-				Vector2(mx, 13.0),
-				Vector2(mx - 4.5, 8.0),
-			])
-			draw_colored_polygon(pts, pcol)
-
-		# Center heading caret in vermilion flame + ochre tip
-		var caret := PackedVector2Array([
-			Vector2(mid_x - 5.0, 1.5),
-			Vector2(mid_x + 5.0, 1.5),
-			Vector2(mid_x, 7.5),
+		# Rotating compass needle
+		var rad_h: float = deg_to_rad(heading_deg)
+		var north_v := Vector2(sin(rad_h), -cos(rad_h))
+		var side_v := Vector2(cos(rad_h), sin(rad_h))
+		var tip_n := PackedVector2Array([
+			c + north_v * (rad * 0.58),
+			c + side_v * 3.2,
+			c - side_v * 3.2,
 		])
-		draw_colored_polygon(caret, CC_FLAME)
-
-	static func _wrap_deg_180(d: float) -> float:
-		return fposmod(d + 180.0, 360.0) - 180.0
+		var tip_s := PackedVector2Array([
+			c - north_v * (rad * 0.50),
+			c + side_v * 2.8,
+			c - side_v * 2.8,
+		])
+		draw_colored_polygon(tip_n, CC_FLAME)
+		draw_colored_polygon(tip_s, CC_MIST)
+		draw_circle(c, 2.4, CC_OCHRE)
 
 
 class MinimapCanvas extends Control:
+	## TRUE CIRCULAR parchment-terrain minimap with warm ochre rim & 北/东/南/西 cardinal ticks
+	## (matching astra_ui_showcase/03_hud_explore.png top-right!).
 	var heading_deg: float = 0.0
 	var district_id: String = "hydro_mill"
 	var blips: Array[Dictionary] = []
 
 	func _draw() -> void:
 		var sz: Vector2 = size
-		if sz.x < 24.0 or sz.y < 24.0:
+		if sz.x < 32.0 or sz.y < 32.0:
 			return
 		var center: Vector2 = sz * 0.5
-		var rad: float = minf(sz.x, sz.y) * 0.46
+		var outer_r: float = minf(sz.x, sz.y) * 0.44
+		var map_r: float = outer_r - 5.0
 
-		# Freeport maritime radar disc (#091c25 night + #12303a terrace + hairline rings)
-		draw_circle(center, rad, CC_NIGHT)
-		draw_circle(center, rad * 0.88, Color(CC_SEA.r, CC_SEA.g, CC_SEA.b, 0.72))
-		draw_arc(center, rad * 0.66, 0.0, TAU, 36, CC_HAIRLINE, 1.0, true)
-		draw_arc(center, rad * 0.34, 0.0, TAU, 28, Color(CC_HAIRLINE.r, CC_HAIRLINE.g, CC_HAIRLINE.b, 0.16), 1.0, true)
+		# Outer deep-teal housing circle + warm parchment-sage topographic map disc
+		draw_circle(center, outer_r, CC_NIGHT)
+		draw_circle(center, map_r, Color("#a5a176"))
+		draw_circle(center + Vector2(-map_r * 0.16, -map_r * 0.14), map_r * 0.62, Color("#bfb488", 0.72))
+		draw_circle(center + Vector2(map_r * 0.22, map_r * 0.20), map_r * 0.46, Color("#7d895d", 0.55))
 
-		# District road silhouette in warm muted stone
-		var road_col := Color(CC_PAPER_FACING.r, CC_PAPER_FACING.g, CC_PAPER_FACING.b, 0.34)
-		draw_line(center + Vector2(-rad * 0.66, rad * 0.22), center + Vector2(rad * 0.66, -rad * 0.22), road_col, 3.5)
-		draw_line(center + Vector2(-rad * 0.16, rad * 0.68), center + Vector2(rad * 0.18, -rad * 0.66), road_col, 2.5)
+		# Stylized topographic elevation contour arcs inside the circular map
+		draw_arc(center + Vector2(-map_r * 0.18, -map_r * 0.22), map_r * 0.45, 0.2, 2.8, 22, Color("#5d6243", 0.42), 1.2, true)
+		draw_arc(center + Vector2(map_r * 0.24, map_r * 0.18), map_r * 0.36, 2.6, 5.4, 22, Color("#5d6243", 0.42), 1.2, true)
 
-		# Hydro-mill canal silhouette in Freeport sea cerulean
+		# Harbor canal / river in slate cerulean + cobbled road in warm ochre-sand
 		var canal_pts := PackedVector2Array([
-			center + Vector2(-rad * 0.60, -rad * 0.44),
-			center + Vector2(-rad * 0.12, -rad * 0.16),
-			center + Vector2(rad * 0.34, rad * 0.56),
+			center + Vector2(-map_r * 0.64, -map_r * 0.32),
+			center + Vector2(-map_r * 0.14, -map_r * 0.08),
+			center + Vector2(map_r * 0.36, map_r * 0.52),
 		])
-		draw_polyline(canal_pts, Color(CC_MANA_FILL.r, CC_MANA_FILL.g, CC_MANA_FILL.b, 0.85), 3.0, true)
+		draw_polyline(canal_pts, Color("#497e8c", 0.85), 4.0, true)
+		var road_pts := PackedVector2Array([
+			center + Vector2(-map_r * 0.58, map_r * 0.28),
+			center + Vector2(0.0, map_r * 0.02),
+			center + Vector2(map_r * 0.60, -map_r * 0.26),
+		])
+		draw_polyline(road_pts, Color("#e8dab5", 0.78), 3.0, true)
 
 		# Nearby NPC / creature / portal / hydro-mill blips
 		var radar_range_m: float = 55.0
@@ -177,29 +227,27 @@ class MinimapCanvas extends Control:
 			var rx: float = float(b.get("rel_x", 0.0)) / radar_range_m
 			var rz: float = float(b.get("rel_z", 0.0)) / radar_range_m
 			var off := Vector2(rx, rz)
-			if off.length() > 0.82:
-				off = off.normalized() * 0.82
-			var bpos: Vector2 = center + off * rad
+			if off.length() > 0.76:
+				off = off.normalized() * 0.76
+			var bpos: Vector2 = center + off * map_r
 			var kind: String = str(b.get("kind", "npc"))
 			if kind == "portal":
 				var dpts := PackedVector2Array([
-					bpos + Vector2(0.0, -4.5),
-					bpos + Vector2(4.5, 0.0),
-					bpos + Vector2(0.0, 4.5),
-					bpos + Vector2(-4.5, 0.0),
+					bpos + Vector2(0.0, -4.0),
+					bpos + Vector2(4.0, 0.0),
+					bpos + Vector2(0.0, 4.0),
+					bpos + Vector2(-4.0, 0.0),
 				])
 				draw_colored_polygon(dpts, CC_VERDIGRIS)
 			elif kind == "hydro_mill":
-				draw_circle(bpos, 4.2, CC_MANA_FILL)
-				draw_arc(bpos, 4.5, 0.0, TAU, 14, CC_SALT, 1.0, true)
+				draw_circle(bpos, 3.8, CC_MANA_FILL)
 			elif kind == "hostile":
-				draw_circle(bpos, 3.8, CC_FLAME)
-			elif kind == "creature":
-				draw_circle(bpos, 3.2, CC_STAMINA_FILL)
+				draw_circle(bpos, 3.5, CC_RUST)
 			else:
-				draw_circle(bpos, 3.6, CC_OCHRE)
+				draw_circle(bpos, 3.4, CC_NIGHT)
+				draw_circle(bpos, 2.2, CC_OCHRE)
 
-		# Player directional arrow at center
+		# Player directional chevron at center
 		var ang: float = deg_to_rad(heading_deg)
 		var fwd := Vector2(sin(ang), -cos(ang))
 		var rgt := Vector2(cos(ang), sin(ang))
@@ -209,96 +257,22 @@ class MinimapCanvas extends Control:
 			center - fwd * 2.0,
 			center - fwd * 4.5 - rgt * 5.0,
 		])
-		draw_colored_polygon(arrow, CC_SALT)
+		draw_colored_polygon(arrow, CC_NIGHT)
+		var arrow_in := PackedVector2Array([
+			center + fwd * 6.2,
+			center - fwd * 3.5 + rgt * 3.6,
+			center - fwd * 1.4,
+			center - fwd * 3.5 - rgt * 3.6,
+		])
+		draw_colored_polygon(arrow_in, CC_SALT)
 
-		# Signature Freeport ochre gold rim + 4 cardinal ticks
-		draw_arc(center, rad, 0.0, TAU, 56, CC_OCHRE, 2.0, true)
+		# Inner shadow ring + signature warm ochre circular bezel rim + 4 cardinal badges
+		draw_arc(center, map_r, 0.0, TAU, 56, Color("#24332a", 0.75), 2.5, true)
+		draw_arc(center, outer_r, 0.0, TAU, 64, CC_OCHRE, 1.8, true)
 		for dir: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]:
-			draw_line(center + dir * (rad - 4.0), center + dir * (rad + 1.5), CC_OCHRE, 1.8, true)
-
-
-class HotbarIconCanvas extends Control:
-	## Clean vector silhouette icon per hotbar slot (no emoji, crisp at any UI scale).
-	var item_id: String = "sword"
-	var fill_ratio: float = 0.0
-	var is_active: bool = false
-
-	func _draw() -> void:
-		var sz: Vector2 = size
-		if sz.x < 12.0 or sz.y < 12.0:
-			return
-		var c: Vector2 = sz * 0.5
-		var s: float = minf(sz.x, sz.y) * 0.42
-		var fg: Color = CC_OCHRE if is_active else CC_SALT
-		match item_id:
-			"sword":
-				draw_line(c + Vector2(-s * 0.75, s * 0.75), c + Vector2(s * 0.78, -s * 0.78), fg, 2.4, true)
-				draw_line(c + Vector2(-s * 0.55, s * 0.15), c + Vector2(-s * 0.10, s * 0.60), CC_OCHRE, 2.2, true)
-			"bucket":
-				var rim_l: Vector2 = c + Vector2(-s * 0.68, -s * 0.42)
-				var rim_r: Vector2 = c + Vector2(s * 0.68, -s * 0.42)
-				var bot_r: Vector2 = c + Vector2(s * 0.50, s * 0.68)
-				var bot_l: Vector2 = c + Vector2(-s * 0.50, s * 0.68)
-				draw_colored_polygon(PackedVector2Array([rim_l, rim_r, bot_r, bot_l]), Color("#7d5b31"))
-				if fill_ratio > 0.02:
-					var h_lerp: float = clampf(fill_ratio, 0.08, 1.0)
-					var wy: float = lerpf(bot_l.y, rim_l.y + 2.0, h_lerp)
-					var w_half: float = lerpf(s * 0.46, s * 0.62, h_lerp)
-					draw_colored_polygon(PackedVector2Array([
-						Vector2(c.x - w_half, wy),
-						Vector2(c.x + w_half, wy),
-						bot_r - Vector2(1.0, 1.0),
-						bot_l + Vector2(1.0, -1.0),
-					]), CC_MANA_FILL)
-				draw_polyline(PackedVector2Array([rim_l, rim_r, bot_r, bot_l, rim_l]), fg, 1.4, true)
-				draw_arc(c + Vector2(0.0, -s * 0.42), s * 0.52, PI, TAU, 14, CC_OCHRE, 1.2, true)
-			"water_staff":
-				var drop := PackedVector2Array([
-					c + Vector2(0.0, -s * 0.82),
-					c + Vector2(s * 0.55, s * 0.15),
-					c + Vector2(0.0, s * 0.72),
-					c + Vector2(-s * 0.55, s * 0.15),
-				])
-				draw_colored_polygon(drop, CC_MANA_FILL)
-				draw_polyline(PackedVector2Array([drop[0], drop[1], drop[2], drop[3], drop[0]]), CC_VERDIGRIS, 1.2, true)
-			"fire_staff":
-				var flame := PackedVector2Array([
-					c + Vector2(0.0, -s * 0.85),
-					c + Vector2(s * 0.56, s * 0.10),
-					c + Vector2(s * 0.28, s * 0.72),
-					c + Vector2(0.0, s * 0.42),
-					c + Vector2(-s * 0.28, s * 0.72),
-					c + Vector2(-s * 0.56, s * 0.10),
-				])
-				draw_colored_polygon(flame, CC_FLAME)
-				draw_circle(c + Vector2(0.0, s * 0.18), s * 0.22, CC_OCHRE)
-			"pickaxe":
-				draw_line(c + Vector2(-s * 0.68, s * 0.74), c + Vector2(s * 0.52, -s * 0.46), Color("#b98f4d"), 2.2, true)
-				var head := PackedVector2Array([
-					c + Vector2(-s * 0.22, -s * 0.78),
-					c + Vector2(s * 0.48, -s * 0.48),
-					c + Vector2(s * 0.78, s * 0.22),
-				])
-				draw_polyline(head, fg, 2.6, true)
-			"ration":
-				draw_circle(c + Vector2(0.0, s * 0.08), s * 0.64, Color("#c9944e"))
-				draw_arc(c + Vector2(0.0, s * 0.08), s * 0.64, 0.0, TAU, 18, CC_OCHRE, 1.3, true)
-				draw_line(c + Vector2(-s * 0.28, -s * 0.10), c + Vector2(s * 0.28, s * 0.26), CC_NIGHT, 1.2, true)
-			"lantern":
-				var body := Rect2(c + Vector2(-s * 0.42, -s * 0.34), Vector2(s * 0.84, s * 0.92))
-				draw_rect(body, Color(CC_OCHRE.r, CC_OCHRE.g, CC_OCHRE.b, 0.85), true)
-				draw_rect(body, fg, false, 1.5)
-				draw_circle(c + Vector2(0.0, s * 0.10), s * 0.22, CC_FLAME)
-				draw_arc(c + Vector2(0.0, -s * 0.36), s * 0.32, PI, TAU, 12, CC_OCHRE, 1.3, true)
-			"map":
-				var mrect := Rect2(c + Vector2(-s * 0.70, -s * 0.52), Vector2(s * 1.40, s * 1.04))
-				draw_rect(mrect, CC_PAPER, true)
-				draw_rect(mrect, CC_OCHRE, false, 1.3)
-				draw_line(c + Vector2(-s * 0.22, -s * 0.52), c + Vector2(-s * 0.22, s * 0.52), CC_RULE, 1.1)
-				draw_line(c + Vector2(s * 0.22, -s * 0.52), c + Vector2(s * 0.22, s * 0.52), CC_RULE, 1.1)
-				draw_circle(c, s * 0.18, CC_RUST)
-			_:
-				draw_circle(c, s * 0.45, fg)
+			var bp: Vector2 = center + dir * outer_r
+			draw_circle(bp, 7.5, CC_NIGHT)
+			draw_arc(bp, 7.5, 0.0, TAU, 16, CC_OCHRE, 1.1, true)
 
 
 class FirstPersonReticleCanvas extends Control:
@@ -320,22 +294,21 @@ class FirstPersonReticleCanvas extends Control:
 			draw_circle(c, 2.4, CC_OCHRE)
 		elif reticle_mode == "interact":
 			var pts := PackedVector2Array([
-				c + Vector2(0.0, -9.0),
-				c + Vector2(9.0, 0.0),
-				c + Vector2(0.0, 9.0),
-				c + Vector2(-9.0, 0.0),
-				c + Vector2(0.0, -9.0),
+				c + Vector2(0.0, -8.5),
+				c + Vector2(8.5, 0.0),
+				c + Vector2(0.0, 8.5),
+				c + Vector2(-8.5, 0.0),
+				c + Vector2(0.0, -8.5),
 			])
-			draw_polyline(pts, CC_OCHRE, 1.6, true)
-			draw_circle(c, 2.2, CC_SALT)
+			draw_polyline(pts, CC_OCHRE, 1.5, true)
+			draw_circle(c, 2.0, CC_SALT)
 		else:
-			var outline := Color(CC_NIGHT.r, CC_NIGHT.g, CC_NIGHT.b, 0.72)
-			var fg := Color(CC_SALT.r, CC_SALT.g, CC_SALT.b, 0.88)
+			var outline := Color(CC_NIGHT.r, CC_NIGHT.g, CC_NIGHT.b, 0.65)
+			var fg := Color(CC_SALT.r, CC_SALT.g, CC_SALT.b, 0.84)
 			for dir: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-				draw_line(c + dir * 4.5, c + dir * 9.5, outline, 3.0)
-				draw_line(c + dir * 5.0, c + dir * 9.0, fg, 1.4)
-			draw_circle(c, 2.2, outline)
-			draw_circle(c, 1.4, fg)
+				draw_line(c + dir * 4.5, c + dir * 8.5, outline, 2.6)
+				draw_line(c + dir * 5.0, c + dir * 8.0, fg, 1.3)
+			draw_circle(c, 1.5, fg)
 
 
 var _root: Control = null
@@ -346,24 +319,20 @@ var _font_display: SystemFont = null
 var _font_copy: SystemFont = null
 var _ui_scale_hint: float = 1.0
 var _viewport_override: Vector2 = Vector2.ZERO
+var _debug_telemetry_visible: bool = false
+var _quest_popover_visible: bool = false
 
-# 1. Top-center Compass Ribbon
-var _compass_panel: PanelContainer = null
-var _compass_canvas: CompassRibbonCanvas = null
-var _compass_text_label: Label = null
-var _compass_heading_deg: float = 0.0
-var _compass_markers: Array[Dictionary] = []
+# 1. Top-Left: Vertical Party Portrait Rail + F阶 Chip + Season/Weather Capsule
+var _party_rail: VBoxContainer = null
+var _party_cards: Array[PanelContainer] = []
+var _party_hp_bars: Array[ProgressBar] = []
+var _party_portraits: Array[TextureRect] = []
+var _rank_chip: PanelContainer = null
+var _rank_label: Label = null
+var _season_capsule: PanelContainer = null
+var _season_label: Label = null
 
-# 2. Top-right Minimap + Compact World/FPS Plate
-var _minimap_holder: VBoxContainer = null
-var _minimap_card: PanelContainer = null
-var _minimap_canvas: MinimapCanvas = null
-var _minimap_district_label: Label = null
-var _world_pill_label: Label = null
-var _perf_pill_label: Label = null
-var _minimap_blips: Array[Dictionary] = []
-
-# 3. Left Upper Persistent Quest & Objective Tracker (Warm-Paper Editorial Folio, Auto-Wrap Dynamic Height)
+# Optional collapsible quest popover (hidden by default in exploration!)
 var _quest_tracker_panel: PanelContainer = null
 var _quest_scroll: ScrollContainer = null
 var _quest_chapter_label: Label = null
@@ -372,38 +341,68 @@ var _quest_hint_label: Label = null
 var _quests_cache: Array[Dictionary] = []
 var _custom_pack_quests: Dictionary = {}
 
-# 4. Bottom Left Vitals + Character Tag + Buffs + Compact Log
-var _vitals_stack: VBoxContainer = null
-var _vitals_panel: PanelContainer = null
-var _char_tag_label: Label = null
-var _hp_bar: ProgressBar = null
-var _hp_label: Label = null
-var _stamina_bar: ProgressBar = null
-var _stamina_label: Label = null
-var _mana_bar: ProgressBar = null
-var _mana_label: Label = null
-var _env_status_label: Label = null
-var _buff_row: HFlowContainer = null
-var _log_label: Label = null
+# 2. Top-Center: Initiative Turn Ribbon (COMBAT ONLY! Hidden in Exploration!)
+var _init_ribbon_panel: HBoxContainer = null
+var _init_round_label: Label = null
+var _compass_heading_deg: float = 18.0
+var _compass_markers: Array[Dictionary] = []
 
-# 5. Bottom Center 8-Slot Hotbar + Contextual [E] Prompt Pill
+# 3. Top-Right: 5 Square Icon Buttons + Brass Compass Dial + 共享核心 + Circular Minimap + Coords + [F3] Debug Pill
+var _top_right_stack: VBoxContainer = null
+var _icon_bar_row: HBoxContainer = null
+var _quick_icon_buttons: Array[Button] = []
+var _brass_compass: BrassCompassDial = null
+var _realm_pill: PanelContainer = null
+var _realm_pill_label: Label = null
+var _minimap_holder: VBoxContainer = null
+var _minimap_card: Control = null
+var _minimap_canvas: MinimapCanvas = null
+var _minimap_district_label: Label = null
+var _minimap_coords_label: Label = null
+var _debug_perf_panel: PanelContainer = null
+var _perf_pill_label: Label = null
+var _minimap_blips: Array[Dictionary] = []
+
+# 4. Bottom-Left: Minimal Translucent Location Pin Chip (NO 3-bar vitals card!)
+var _location_pin_panel: PanelContainer = null
+var _location_pin_label: Label = null
+
+# 5. Bottom-Center: Unified Dark Dock (Portrait + HP/MP + 9 AtlasTexture Slots + 骑乘/+/回合 + Combat End Turn)
 var _hotbar_holder: VBoxContainer = null
-var _hotbar_dock: PanelContainer = null
-var _hotbar_row: HBoxContainer = null
+var _tactical_strip: PanelContainer = null
 var _interact_panel: PanelContainer = null
 var _interact_keycap_label: Label = null
 var _interact_label: Label = null
 var _interact_raw_text: String = ""
 var _bucket_liters_bar: ProgressBar = null
+var _hotbar_dock: PanelContainer = null
+var _dock_hbox: HBoxContainer = null
+var _leader_portrait_rect: TextureRect = null
+var _leader_combat_header: Label = null
+var _hp_bar: ProgressBar = null
+var _hp_label: Label = null
+var _stamina_bar: ProgressBar = null
+var _mana_bar: ProgressBar = null
+var _combat_move_bar: ProgressBar = null
+var _hotbar_row: HBoxContainer = null
 var _hotbar_buttons: Array[Button] = []
 var _hotbar_panels: Array[PanelContainer] = []
-var _hotbar_labels: Array[Label] = []
+var _hotbar_icons: Array[TextureRect] = []
 var _hotbar_num_labels: Array[Label] = []
-var _hotbar_icons: Array[HotbarIconCanvas] = []
+var _hotbar_pips: Array[ColorRect] = []
+var _explore_right_wing: HBoxContainer = null
+var _combat_end_turn_btn: Button = null
 var _active_slot: int = 1
 var _bucket_liters_hint: float = 0.0
 
-# 6. Center FP Reticle + Lock-On + Toast + Floating Popups
+# 6. Bottom-Right: Compact 骰录 Chip + Expandable Log Drawer
+var _dice_log_holder: VBoxContainer = null
+var _dice_log_btn: Button = null
+var _dice_log_drawer: PanelContainer = null
+var _log_label: Label = null
+var _log_drawer_open: bool = false
+
+# 7. Center Reticle + Lock-On + Toast + Popups
 var _reticle_canvas: FirstPersonReticleCanvas = null
 var _reticle_mode: String = "default"
 var _lock_panel: PanelContainer = null
@@ -418,45 +417,49 @@ var _toast_timer: float = 0.0
 var _active_popups: Array[Dictionary] = []
 var _recent_popup_records: Array[Dictionary] = []
 
-# 7. Warm-Paper NPC Dialogue Folio (with circular 40x40 '×' close medallion, zero '[Esc]')
+# 8. Dark Deep-Teal Over-the-Shoulder NPC Dialogue Bar (dialogue.css parity)
 var _dialogue_panel: PanelContainer = null
+var _dialogue_portrait_rect: TextureRect = null
 var _dialogue_speaker_label: Label = null
+var _dialogue_demeanor_label: Label = null
 var _dialogue_meta_label: Label = null
 var _dialogue_close_btn: Button = null
 var _dialogue_scroll: ScrollContainer = null
 var _dialogue_line_label: Label = null
-var _dialogue_choices_row: HFlowContainer = null
+var _dialogue_choices_row: HBoxContainer = null
 var _dialogue_open: bool = false
 var _dialogue_context: Dictionary = {}
 var _dialogue_choices: Array[Dictionary] = []
 
-# Live HUD Snapshot State Cache
+# Live HUD Snapshot State Cache (100% API compatibility with all callers)
 var _district_entries: Array[Dictionary] = []
 var _race_entries: Array[Dictionary] = []
 var _active_race_id: String = "race_morningstar_human"
 var _active_district_id: String = "hydro_mill"
 var _district_name_text: String = "水磨坊"
-var _clock_text: String = "第1日 09:30"
-var _weather_text: String = "晴朗"
+var _clock_text: String = "初春"
+var _weather_text: String = "天气晴朗"
 var _biome_name_text: String = "水磨坊峡谷"
 var _temperature_c: float = 18.0
+var _env_status_text_cache: String = "水磨坊峡谷 | 18.0 C | 天气晴朗"
+var _char_tag_text_cache: String = "晨星人类 | 剑咏者 Lv.8 | 锻造工匠 Lv.2"
 var _is_turn_based: bool = false
+var _combat_round: int = 2
 var _fps_value: int = 60
 var _quality_tier_text: String = "High"
 var _runtime_text_cache: String = ""
 var _hydro_text_cache: String = ""
-var _hp_val: float = 100.0
-var _max_hp_val: float = 100.0
-var _stamina_val: float = 100.0
+var _hp_val: float = 62.0
+var _max_hp_val: float = 74.0
+var _stamina_val: float = 86.0
 var _max_stamina_val: float = 100.0
-var _mana_val: float = 100.0
+var _mana_val: float = 78.0
 var _max_mana_val: float = 100.0
 var _active_buffs_cache: Array[Dictionary] = []
 var _active_buff_ids: Array[String] = []
-var _last_env_sig: String = ""
 var _log_entries: Array[String] = []
 var _chapter_title_text: String = "第一章 烬冠水脉"
-var _player_pos_cache: Vector3 = Vector3(-324.0, 34.0, -468.0)
+var _player_pos_cache: Vector3 = Vector3(124.0, 34.0, 713.0)
 var _lock_target_state: Dictionary = {"active": false, "target_name": "", "hp": 0.0, "max_hp": 100.0, "element_status": ""}
 
 
@@ -469,8 +472,9 @@ func _ready() -> void:
 	_auto_bind_sibling_player()
 	set_active_hotbar_slot(1)
 	update_interaction_prompt("", {})
+	set_combat_mode(false)
 	reflow_for_viewport(_get_logical_viewport_size())
-	push_log("已踏入灰帆港水磨坊。按 V 切视角，按 I/C/M/J/K 开启行旅卷宗。")
+	push_log("已踏入灰帆自由港。")
 
 
 func _process(delta: float) -> void:
@@ -478,7 +482,6 @@ func _process(delta: float) -> void:
 		_toast_timer = maxf(0.0, _toast_timer - delta)
 		if _toast_timer <= 0.0 and _toast_panel != null:
 			_toast_panel.visible = false
-
 	_step_floating_popups(delta)
 	_sync_from_bound_player()
 
@@ -487,6 +490,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
 		if not kev.pressed or kev.echo:
+			return
+		if kev.physical_keycode == KEY_F3:
+			toggle_debug_telemetry()
+			get_viewport().set_input_as_handled()
 			return
 		if _dialogue_open and kev.physical_keycode == KEY_ESCAPE:
 			close_npc_dialogue()
@@ -510,15 +517,23 @@ func _unhandled_input(event: InputEvent) -> void:
 					hotbar_slot_selected.emit(8)
 					open_panel("map")
 					get_viewport().set_input_as_handled()
+				KEY_9:
+					set_active_hotbar_slot(9)
+					hotbar_slot_selected.emit(9)
+					get_viewport().set_input_as_handled()
 
 
 func _exit_tree() -> void:
 	_clear_floating_popups()
+	_party_cards.clear()
+	_party_hp_bars.clear()
+	_party_portraits.clear()
+	_quick_icon_buttons.clear()
 	_hotbar_buttons.clear()
 	_hotbar_panels.clear()
-	_hotbar_labels.clear()
-	_hotbar_num_labels.clear()
 	_hotbar_icons.clear()
+	_hotbar_num_labels.clear()
+	_hotbar_pips.clear()
 	_log_entries.clear()
 	_district_entries.clear()
 	_race_entries.clear()
@@ -545,96 +560,215 @@ func set_ui_scale(scale_val: float, base_viewport: Vector2 = Vector2.ZERO) -> vo
 		_panels.set_viewport_bounds(vp_sz)
 
 
+func set_debug_telemetry_visible(vis: bool) -> void:
+	_debug_telemetry_visible = vis
+	if _debug_perf_panel != null:
+		_debug_perf_panel.visible = vis
+
+
+func toggle_debug_telemetry() -> bool:
+	set_debug_telemetry_visible(not _debug_telemetry_visible)
+	return _debug_telemetry_visible
+
+
+func is_debug_telemetry_visible() -> bool:
+	return _debug_telemetry_visible
+
+
+func set_quest_tracker_visible(vis: bool) -> void:
+	_quest_popover_visible = vis
+	if _quest_tracker_panel != null:
+		_quest_tracker_panel.visible = vis and not _dialogue_open and not is_panel_open()
+
+
+func set_combat_mode(in_combat: bool) -> void:
+	_is_turn_based = in_combat
+	var show_world_hud: bool = (not _dialogue_open and not is_panel_open())
+	if _init_ribbon_panel != null:
+		_init_ribbon_panel.visible = in_combat and show_world_hud
+	if _tactical_strip != null:
+		_tactical_strip.visible = in_combat and show_world_hud
+	if _explore_right_wing != null:
+		_explore_right_wing.visible = not in_combat
+	if _combat_end_turn_btn != null:
+		_combat_end_turn_btn.visible = in_combat
+	if _leader_combat_header != null:
+		_leader_combat_header.visible = in_combat
+	if _combat_move_bar != null:
+		_combat_move_bar.visible = in_combat
+	if _rank_chip != null:
+		_rank_chip.visible = (not in_combat) and show_world_hud
+	if _season_capsule != null:
+		_season_capsule.visible = (not in_combat) and show_world_hud
+	reflow_for_viewport(_get_logical_viewport_size())
+	combat_mode_changed.emit(in_combat)
+
+
+func is_combat_mode() -> bool:
+	return _is_turn_based
+
+
+func _set_world_hud_visibility(vis: bool) -> void:
+	if _party_rail != null:
+		_party_rail.visible = vis
+	if _rank_chip != null:
+		_rank_chip.visible = vis and not _is_turn_based
+	if _season_capsule != null:
+		_season_capsule.visible = vis and not _is_turn_based
+	if _init_ribbon_panel != null:
+		_init_ribbon_panel.visible = vis and _is_turn_based
+	if _top_right_stack != null:
+		_top_right_stack.visible = vis
+	if _location_pin_panel != null:
+		_location_pin_panel.visible = vis
+	if _hotbar_holder != null:
+		_hotbar_holder.visible = vis
+	if _dice_log_holder != null:
+		_dice_log_holder.visible = vis
+	if _quest_tracker_panel != null:
+		_quest_tracker_panel.visible = vis and _quest_popover_visible
+	if _reticle_canvas != null:
+		_reticle_canvas.visible = vis
+
+
 func reflow_for_viewport(vp_sz: Vector2) -> void:
 	if _root == null:
 		return
 	var w: float = maxf(640.0, vp_sz.x)
 	var h: float = maxf(440.0, vp_sz.y)
+	_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_root.position = Vector2.ZERO
+	_root.size = Vector2(w, h)
 	var edge: float = 12.0 if w < 1180.0 else 14.0
+	var compact: bool = (w < 1160.0 or h < 700.0)
 
-	# 1. Top Center Compass Ribbon
-	var compass_w: float = clampf(w * 0.33, 290.0, 440.0)
-	if _compass_panel != null:
-		_compass_panel.anchor_left = 0.5
-		_compass_panel.anchor_right = 0.5
-		_compass_panel.anchor_top = 0.0
-		_compass_panel.anchor_bottom = 0.0
-		_compass_panel.offset_left = -compass_w * 0.5
-		_compass_panel.offset_right = compass_w * 0.5
-		_compass_panel.offset_top = edge
-		_compass_panel.offset_bottom = edge
-		if _compass_canvas != null:
-			_compass_canvas.custom_minimum_size = Vector2(compass_w - 24.0, 18.0)
-		_compass_panel.reset_size()
+	# 1. Top-Left: Vertical Party Portrait Rail (54px wide) + F阶 Chip + Season/Weather Capsule
+	var rail_w: float = 42.0 if compact else 54.0
+	var card_h: float = 46.0 if compact else 60.0
+	if _party_rail != null:
+		_party_rail.anchor_left = 0.0
+		_party_rail.anchor_top = 0.0
+		_party_rail.offset_left = edge
+		_party_rail.offset_top = edge
+		_party_rail.offset_right = edge + rail_w
+		_party_rail.offset_bottom = edge + card_h * 3.0 + 16.0
+		for pc: PanelContainer in _party_cards:
+			pc.custom_minimum_size = Vector2(rail_w, card_h)
+		_party_rail.reset_size()
 
-	# 2. Top Right Minimap + World/FPS Plate
-	var mm_w: float = clampf(w * 0.155, 158.0, 196.0)
-	var mm_canvas_sz: float = clampf(mm_w - 24.0, 118.0, 152.0)
-	if _minimap_holder != null:
-		_minimap_holder.anchor_left = 1.0
-		_minimap_holder.anchor_right = 1.0
-		_minimap_holder.anchor_top = 0.0
-		_minimap_holder.anchor_bottom = 0.0
-		_minimap_holder.offset_left = -(mm_w + edge)
-		_minimap_holder.offset_right = -edge
-		_minimap_holder.offset_top = edge
-		_minimap_holder.offset_bottom = edge
-		if _minimap_canvas != null:
-			_minimap_canvas.custom_minimum_size = Vector2(mm_canvas_sz, mm_canvas_sz)
-		if _minimap_card != null:
-			_minimap_card.custom_minimum_size = Vector2(mm_w, 0.0)
-		_minimap_holder.reset_size()
+	var rank_x: float = edge + rail_w + 10.0
+	if _rank_chip != null:
+		_rank_chip.anchor_left = 0.0
+		_rank_chip.anchor_top = 0.0
+		_rank_chip.offset_left = rank_x
+		_rank_chip.offset_top = edge
+		_rank_chip.offset_right = rank_x + 60.0
+		_rank_chip.offset_bottom = edge + 28.0
+		_rank_chip.reset_size()
 
-	# 3. Left Upper Warm-Paper Quest Tracker (dynamic height, zero clipping!)
-	var quest_w: float = clampf(w * 0.215, 208.0, 292.0)
+	var season_x: float = rank_x + 70.0
+	if _season_capsule != null:
+		_season_capsule.anchor_left = 0.0
+		_season_capsule.anchor_top = 0.0
+		_season_capsule.offset_left = season_x
+		_season_capsule.offset_top = edge
+		_season_capsule.offset_right = season_x + 136.0
+		_season_capsule.offset_bottom = edge + 28.0
+		_season_capsule.reset_size()
+
+	# Collapsible quest tracker below season capsule (hidden by default!)
 	if _quest_tracker_panel != null:
+		var qw: float = clampf(w * 0.21, 210.0, 270.0)
 		_quest_tracker_panel.anchor_left = 0.0
-		_quest_tracker_panel.anchor_right = 0.0
 		_quest_tracker_panel.anchor_top = 0.0
-		_quest_tracker_panel.anchor_bottom = 0.0
-		_quest_tracker_panel.offset_left = edge
-		_quest_tracker_panel.offset_right = edge + quest_w
-		_quest_tracker_panel.offset_top = edge
-		_quest_tracker_panel.offset_bottom = edge
-		_quest_tracker_panel.custom_minimum_size = Vector2(quest_w, 0.0)
-		var inner_w: float = maxf(160.0, quest_w - 26.0)
-		if _quest_chapter_label != null:
-			_quest_chapter_label.custom_minimum_size = Vector2(inner_w, 0.0)
-		if _quest_objectives_label != null:
-			_quest_objectives_label.custom_minimum_size = Vector2(inner_w, 0.0)
-		if _quest_hint_label != null:
-			_quest_hint_label.custom_minimum_size = Vector2(inner_w, 0.0)
-		_update_quest_tracker_dynamic_height(h)
+		_quest_tracker_panel.offset_left = rank_x
+		_quest_tracker_panel.offset_top = edge + 38.0
+		_quest_tracker_panel.offset_right = rank_x + qw
+		_quest_tracker_panel.offset_bottom = edge + 38.0
+		_quest_tracker_panel.custom_minimum_size = Vector2(qw, 0.0)
+		_quest_tracker_panel.reset_size()
 
-	# 4. Bottom Left Vitals & Buffs Stack
-	var vitals_w: float = clampf(w * 0.22, 220.0, 304.0)
-	if _vitals_stack != null:
-		_vitals_stack.anchor_left = 0.0
-		_vitals_stack.anchor_right = 0.0
-		_vitals_stack.anchor_top = 1.0
-		_vitals_stack.anchor_bottom = 1.0
-		_vitals_stack.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_vitals_stack.offset_left = edge
-		_vitals_stack.offset_right = edge + vitals_w
-		_vitals_stack.offset_bottom = -edge
-		_vitals_stack.offset_top = -edge
-		_vitals_stack.custom_minimum_size = Vector2(vitals_w, 0.0)
-		if _vitals_panel != null:
-			_vitals_panel.custom_minimum_size = Vector2(vitals_w, 0.0)
-		if _log_label != null:
-			_log_label.custom_minimum_size = Vector2(vitals_w, 0.0)
-		_vitals_stack.reset_size()
+	# 2. Top-Center: Initiative Turn Ribbon (COMBAT ONLY!)
+	if _init_ribbon_panel != null:
+		var init_w: float = 224.0
+		_init_ribbon_panel.anchor_left = 0.5
+		_init_ribbon_panel.anchor_right = 0.5
+		_init_ribbon_panel.anchor_top = 0.0
+		_init_ribbon_panel.anchor_bottom = 0.0
+		_init_ribbon_panel.offset_left = -init_w * 0.5
+		_init_ribbon_panel.offset_right = init_w * 0.5
+		_init_ribbon_panel.offset_top = edge
+		_init_ribbon_panel.offset_bottom = edge + 58.0
+		_init_ribbon_panel.reset_size()
 
-	# 5. Bottom Center 8-Slot Hotbar (guaranteed horizontal clearance from BottomLeftVitals!)
-	var max_center_w: float = maxf(360.0, w - (vitals_w + edge * 2.0 + 18.0) * 2.0)
-	var sep_px: int = 4 if w < 1160.0 else 5
-	var slot_w: float = clampf(floorf((max_center_w - 16.0 - float(sep_px * 7)) / 8.0), 46.0, 68.0)
-	var slot_h: float = 50.0 if w < 1160.0 else 56.0
+	# 3. Top-Right: 5 Square Icon Buttons + Circular Brass Compass + 共享核心 + Circular Minimap + Coords
+	var btn_sz: float = 30.0 if compact else 38.0
+	for qb: Button in _quick_icon_buttons:
+		qb.custom_minimum_size = Vector2(btn_sz, btn_sz)
+	var compass_sz: float = 36.0 if compact else 48.0
+	if _brass_compass != null:
+		_brass_compass.custom_minimum_size = Vector2(compass_sz, compass_sz)
+	var mm_sz: float = 86.0 if compact else 136.0
+	if _minimap_card != null:
+		_minimap_card.custom_minimum_size = Vector2(mm_sz + 2.0, mm_sz + 2.0)
+	if _minimap_canvas != null:
+		_minimap_canvas.custom_minimum_size = Vector2(mm_sz, mm_sz)
+	if _minimap_holder != null:
+		_minimap_holder.reset_size()
+	if _top_right_stack != null:
+		var tr_w: float = btn_sz * 5.0 + compass_sz + 36.0
+		_top_right_stack.anchor_left = 1.0
+		_top_right_stack.anchor_right = 1.0
+		_top_right_stack.anchor_top = 0.0
+		_top_right_stack.anchor_bottom = 0.0
+		_top_right_stack.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_top_right_stack.offset_left = -(tr_w + edge)
+		_top_right_stack.offset_right = -edge
+		_top_right_stack.offset_top = edge
+		_top_right_stack.offset_bottom = edge
+		_top_right_stack.reset_size()
+
+	# 4. Bottom-Left: Minimal Translucent Location Pin Strip
+	if _location_pin_panel != null:
+		var lp_w: float = 148.0 if compact else 176.0
+		_location_pin_panel.anchor_left = 0.0
+		_location_pin_panel.anchor_right = 0.0
+		_location_pin_panel.anchor_top = 1.0
+		_location_pin_panel.anchor_bottom = 1.0
+		_location_pin_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_location_pin_panel.offset_left = edge
+		_location_pin_panel.offset_right = edge + lp_w
+		_location_pin_panel.offset_bottom = -(edge + 4.0)
+		_location_pin_panel.offset_top = -(edge + 30.0 if compact else edge + 34.0)
+		_location_pin_panel.reset_size()
+
+	# 5. Bottom-Right: Compact 骰录 Toggle Chip
+	if _dice_log_holder != null:
+		var dw: float = 190.0 if _log_drawer_open else 84.0
+		_dice_log_holder.anchor_left = 1.0
+		_dice_log_holder.anchor_right = 1.0
+		_dice_log_holder.anchor_top = 1.0
+		_dice_log_holder.anchor_bottom = 1.0
+		_dice_log_holder.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		_dice_log_holder.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_dice_log_holder.offset_left = -(dw + edge)
+		_dice_log_holder.offset_right = -edge
+		_dice_log_holder.offset_bottom = -(edge + 4.0)
+		_dice_log_holder.offset_top = -(edge + 32.0)
+		_dice_log_holder.reset_size()
+
+	# 6. Bottom-Center: Unified Slim Dark Dock (9 AtlasTexture slots + Leader Bust + HP/MP + 骑乘/+/回合)
+	var slot_sz: float = 28.0 if compact else 38.0
+	var sep_px: int = 2 if compact else 4
+	if _leader_portrait_rect != null:
+		var lp_sz: float = 34.0 if compact else 42.0
+		_leader_portrait_rect.custom_minimum_size = Vector2(lp_sz, lp_sz)
 	if _hotbar_row != null:
 		_hotbar_row.add_theme_constant_override("separation", sep_px)
 	for sp: PanelContainer in _hotbar_panels:
-		sp.custom_minimum_size = Vector2(slot_w, slot_h)
-	var dock_w: float = slot_w * 8.0 + float(sep_px * 7) + 16.0
+		sp.custom_minimum_size = Vector2(slot_sz, slot_sz)
+	var est_dock_w: float = (620.0 if not _is_turn_based else 700.0) if not compact else (540.0 if not _is_turn_based else 610.0)
+	est_dock_w = minf(est_dock_w, w - 260.0)
 	if _hotbar_holder != null:
 		_hotbar_holder.anchor_left = 0.5
 		_hotbar_holder.anchor_right = 0.5
@@ -642,47 +776,44 @@ func reflow_for_viewport(vp_sz: Vector2) -> void:
 		_hotbar_holder.anchor_bottom = 1.0
 		_hotbar_holder.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		_hotbar_holder.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_hotbar_holder.offset_left = -dock_w * 0.5
-		_hotbar_holder.offset_right = dock_w * 0.5
-		_hotbar_holder.offset_bottom = -edge
-		_hotbar_holder.offset_top = -edge
+		_hotbar_holder.offset_left = -est_dock_w * 0.5
+		_hotbar_holder.offset_right = est_dock_w * 0.5
+		_hotbar_holder.offset_bottom = -(edge - 2.0)
+		_hotbar_holder.offset_top = -(edge - 2.0)
 		_hotbar_holder.reset_size()
 
-	# 6. Toast & Lock-On below compass
+	# 7. Toast & Lock-On
 	if _toast_panel != null:
-		var tw: float = clampf(w * 0.34, 280.0, 460.0)
+		var tw: float = clampf(w * 0.32, 260.0, 440.0)
 		_toast_panel.offset_left = -tw * 0.5
 		_toast_panel.offset_right = tw * 0.5
-		_toast_panel.offset_top = edge + 54.0
-		_toast_panel.offset_bottom = edge + 54.0
+		_toast_panel.offset_top = edge + (78.0 if _is_turn_based else 16.0)
+		_toast_panel.offset_bottom = _toast_panel.offset_top
 		_toast_panel.reset_size()
 	if _lock_panel != null:
-		var lw: float = clampf(w * 0.25, 250.0, 330.0)
+		var lw: float = clampf(w * 0.24, 240.0, 320.0)
 		_lock_panel.offset_left = -lw * 0.5
 		_lock_panel.offset_right = lw * 0.5
-		_lock_panel.offset_top = edge + 96.0
-		_lock_panel.offset_bottom = edge + 96.0
+		_lock_panel.offset_top = edge + 80.0
+		_lock_panel.offset_bottom = edge + 80.0
 		_lock_panel.reset_size()
 
-	# 7. NPC Warm-Paper Dialogue Folio above hotbar
+	# 8. Dark Deep-Teal Over-the-Shoulder NPC Dialogue Bar (width: min(1020px, 96%), max-height: 172px)
 	if _dialogue_panel != null:
-		var dw: float = clampf(w * 0.54, 460.0, 720.0)
-		var bottom_clear: float = -(slot_h + edge + 30.0)
+		var dlg_w: float = minf(1020.0, w * 0.96)
 		_dialogue_panel.anchor_left = 0.5
 		_dialogue_panel.anchor_right = 0.5
 		_dialogue_panel.anchor_top = 1.0
 		_dialogue_panel.anchor_bottom = 1.0
 		_dialogue_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		_dialogue_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		_dialogue_panel.offset_left = -dw * 0.5
-		_dialogue_panel.offset_right = dw * 0.5
-		_dialogue_panel.offset_bottom = bottom_clear
-		_dialogue_panel.offset_top = bottom_clear
-		_dialogue_panel.custom_minimum_size = Vector2(dw, 0.0)
-		if _dialogue_line_label != null:
-			_dialogue_line_label.custom_minimum_size = Vector2(maxf(320.0, dw - 44.0), 0.0)
+		_dialogue_panel.offset_left = -dlg_w * 0.5
+		_dialogue_panel.offset_right = dlg_w * 0.5
+		_dialogue_panel.offset_bottom = -10.0
+		_dialogue_panel.offset_top = -172.0
+		_dialogue_panel.custom_minimum_size = Vector2(dlg_w, 128.0)
 		if _dialogue_scroll != null:
-			_dialogue_scroll.custom_minimum_size = Vector2(maxf(320.0, dw - 36.0), clampf(h * 0.13, 56.0, 108.0))
+			_dialogue_scroll.custom_minimum_size = Vector2(maxf(260.0, dlg_w - 340.0), 52.0)
 		_dialogue_panel.reset_size()
 
 	if _panels != null:
@@ -690,33 +821,69 @@ func reflow_for_viewport(vp_sz: Vector2) -> void:
 
 
 func get_hud_island_rects() -> Dictionary:
+	## Returns ONLY currently visible persistent HUD island bounding rects.
 	var out: Dictionary = {}
-	if _compass_panel != null:
-		out["compass"] = _compass_panel.get_rect()
-	if _minimap_holder != null:
-		out["minimap"] = _minimap_holder.get_rect()
-	if _quest_tracker_panel != null:
-		out["quest_tracker"] = _quest_tracker_panel.get_rect()
-	if _vitals_stack != null:
-		out["vitals"] = _vitals_stack.get_rect()
-	if _hotbar_holder != null:
-		out["hotbar"] = _hotbar_holder.get_rect()
+	if _party_rail != null and _party_rail.visible:
+		out["party_rail"] = _party_rail.get_global_rect()
+	if _rank_chip != null and _rank_chip.visible:
+		out["rank_chip"] = _rank_chip.get_global_rect()
+	if _season_capsule != null and _season_capsule.visible:
+		out["season_capsule"] = _season_capsule.get_global_rect()
+	if _init_ribbon_panel != null and _init_ribbon_panel.visible:
+		out["init_ribbon"] = _init_ribbon_panel.get_global_rect()
+	if _icon_bar_row != null and _top_right_stack != null and _top_right_stack.visible:
+		out["top_right_bar"] = _icon_bar_row.get_global_rect()
+	if _realm_pill != null and _realm_pill.visible and _top_right_stack != null and _top_right_stack.visible:
+		out["realm_pill"] = _realm_pill.get_global_rect()
+	if _minimap_holder != null and _top_right_stack != null and _top_right_stack.visible:
+		out["minimap"] = _minimap_holder.get_global_rect()
+	if _location_pin_panel != null and _location_pin_panel.visible:
+		out["location_pin"] = _location_pin_panel.get_global_rect()
+	if _hotbar_dock != null and _hotbar_holder != null and _hotbar_holder.visible:
+		out["action_dock"] = _hotbar_dock.get_global_rect()
+	if _dice_log_btn != null and _dice_log_holder != null and _dice_log_holder.visible:
+		out["dice_log"] = _dice_log_btn.get_global_rect()
 	if _dialogue_panel != null and _dialogue_panel.visible:
-		out["dialogue"] = _dialogue_panel.get_rect()
+		out["dialogue"] = _dialogue_panel.get_global_rect()
 	return out
 
 
+func compute_visible_coverage_ratio(vp_sz: Vector2 = Vector2.ZERO) -> float:
+	var sz: Vector2 = vp_sz if (vp_sz.x > 100.0 and vp_sz.y > 100.0) else _get_logical_viewport_size()
+	var total_area: float = 0.0
+	var islands: Dictionary = get_hud_island_rects()
+	for k: Variant in islands.keys():
+		var r: Rect2 = islands[k] as Rect2
+		var clipped: Rect2 = r.intersection(Rect2(Vector2.ZERO, sz))
+		total_area += clipped.size.x * clipped.size.y
+	return total_area / maxf(1.0, sz.x * sz.y)
+
+
 func get_freeport_ui_metadata() -> Dictionary:
+	var atlas_slot_count: int = 0
+	for tr: TextureRect in _hotbar_icons:
+		if tr != null and is_instance_valid(tr) and tr.texture is AtlasTexture:
+			atlas_slot_count += 1
+	var portrait_count: int = 0
+	for ptr: TextureRect in _party_portraits:
+		if ptr != null and is_instance_valid(ptr) and ptr.texture != null:
+			portrait_count += 1
 	return {
 		"theme_id": "freeport_at_sundown_a8125030",
 		"hud_plate_hex": CC_HUD_PLATE.to_html(true),
 		"paper_hex": CC_PAPER.to_html(false),
 		"ink_hex": CC_INK.to_html(false),
 		"hp_fill_hex": CC_HP_FILL.to_html(false),
-		"stamina_fill_hex": CC_STAMINA_FILL.to_html(false),
-		"mana_fill_hex": CC_MANA_FILL.to_html(false),
+		"top_center_empty_in_explore": (not _is_turn_based) and (_init_ribbon_panel == null or not _init_ribbon_panel.visible),
+		"circular_minimap": (_minimap_canvas != null and is_instance_valid(_minimap_canvas)),
+		"hotbar_slot_count": _hotbar_panels.size(),
+		"hotbar_atlas_icon_count": atlas_slot_count,
+		"party_portrait_count": portrait_count,
+		"leader_portrait_loaded": (_leader_portrait_rect != null and _leader_portrait_rect.texture != null),
+		"debug_telemetry_hidden_by_default": not _debug_telemetry_visible,
 		"dialogue_close_medallion_size": _dialogue_close_btn.custom_minimum_size if _dialogue_close_btn != null else Vector2.ZERO,
-		"quest_autowrap_mode": int(_quest_objectives_label.autowrap_mode) if _quest_objectives_label != null else 0,
+		"dialogue_dark_teal_ots": true,
+		"dialogue_portrait_loaded": (_dialogue_portrait_rect != null and _dialogue_portrait_rect.texture != null),
 		"blur_shader_count": 0,
 	}
 
@@ -733,6 +900,9 @@ func get_game_panels() -> SeedGamePanels:
 
 
 func handle_hotkey(keycode: Key) -> bool:
+	if keycode == KEY_F3:
+		toggle_debug_telemetry()
+		return true
 	if _dialogue_open and keycode == KEY_ESCAPE:
 		close_npc_dialogue()
 		return true
@@ -754,6 +924,7 @@ func configure_playable_races(races: Array[Dictionary], active_race_id: String) 
 	if _panels != null:
 		_panels.configure_playable_races(_race_entries, _active_race_id)
 	_refresh_character_tag()
+	_refresh_leader_portrait()
 
 
 func set_active_race_highlight(race_id: String) -> void:
@@ -761,23 +932,32 @@ func set_active_race_highlight(race_id: String) -> void:
 	if _panels != null:
 		_panels.set_active_race_highlight(race_id)
 	_refresh_character_tag()
+	_refresh_leader_portrait()
 
 
 func update_character_identity(profile: Dictionary) -> void:
 	if _panels != null:
 		_panels.update_character_profile(profile)
 	_refresh_character_tag()
+	_refresh_leader_portrait()
 
 
 func update_header(district_name: String, clock_text: String, weather_text: String, is_turn_based: bool) -> void:
-	_district_name_text = district_name
-	_clock_text = clock_text
-	_weather_text = weather_text
-	_is_turn_based = is_turn_based
+	_district_name_text = _sanitize_quest_text(district_name)
+	_clock_text = _sanitize_quest_text(clock_text)
+	_weather_text = _sanitize_quest_text(weather_text)
+	if _is_turn_based != is_turn_based:
+		set_combat_mode(is_turn_based)
 	if _minimap_district_label != null:
-		_minimap_district_label.text = district_name
-	_refresh_world_pill()
+		_minimap_district_label.text = "灰帆自由港·%s" % _district_name_text if not _district_name_text.contains("灰帆") else _district_name_text
+	if _location_pin_label != null:
+		_location_pin_label.text = "灰帆自由港·%s" % _district_name_text if not _district_name_text.contains("灰帆") else _district_name_text
+	_refresh_season_capsule()
 	_refresh_character_tag()
+
+
+func set_vitals(hp: float, max_hp: float, stamina: float = 100.0, max_stamina: float = 100.0, mana: float = 100.0, max_mana: float = 100.0) -> void:
+	update_vitals(hp, max_hp, stamina, max_stamina, mana, max_mana)
 
 
 func update_vitals(hp: float, max_hp: float, stamina: float, max_stamina: float, mana: float, max_mana: float) -> void:
@@ -791,17 +971,16 @@ func update_vitals(hp: float, max_hp: float, stamina: float, max_stamina: float,
 		_hp_bar.max_value = _max_hp_val
 		_hp_bar.value = clampf(_hp_val, 0.0, _max_hp_val)
 	if _hp_label != null:
-		_hp_label.text = "生命 %d/%d" % [int(round(_hp_val)), int(round(_max_hp_val))]
+		_hp_label.text = "%d/%d" % [int(round(_hp_val)), int(round(_max_hp_val))]
 	if _stamina_bar != null:
 		_stamina_bar.max_value = _max_stamina_val
 		_stamina_bar.value = clampf(_stamina_val, 0.0, _max_stamina_val)
-	if _stamina_label != null:
-		_stamina_label.text = "精力 %d/%d" % [int(round(_stamina_val)), int(round(_max_stamina_val))]
 	if _mana_bar != null:
 		_mana_bar.max_value = _max_mana_val
 		_mana_bar.value = clampf(_mana_val, 0.0, _max_mana_val)
-	if _mana_label != null:
-		_mana_label.text = "魔力 %d/%d" % [int(round(_mana_val)), int(round(_max_mana_val))]
+	if not _party_hp_bars.is_empty() and _party_hp_bars[0] != null:
+		_party_hp_bars[0].max_value = _max_hp_val
+		_party_hp_bars[0].value = clampf(_hp_val, 0.0, _max_hp_val)
 
 
 func update_environment_and_buffs(
@@ -810,24 +989,19 @@ func update_environment_and_buffs(
 	weather_label: String,
 	active_buffs: Array[Dictionary]
 ) -> void:
-	_biome_name_text = biome_name
+	_biome_name_text = _sanitize_quest_text(biome_name)
 	_temperature_c = temperature_c
-	_weather_text = weather_label
-	_refresh_world_pill()
-
-	var env_text: String = "%s | %.1f C | %s" % [biome_name, temperature_c, weather_label]
-	if _env_status_label != null and _env_status_label.text != env_text:
-		_env_status_label.text = env_text
+	_weather_text = _sanitize_quest_text(weather_label)
+	_env_status_text_cache = "%s | %.1f C | %s" % [_biome_name_text, temperature_c, _weather_text]
+	_refresh_season_capsule()
 
 	_active_buffs_cache.clear()
 	var ids: Array[String] = []
-	var sig_parts: PackedStringArray = PackedStringArray()
 	for b: Dictionary in active_buffs:
 		var bid: String = str(b.get("id", ""))
 		var lbl: String = str(b.get("label", bid))
 		var rem: float = float(b.get("remaining_s", -1.0))
 		ids.append(bid)
-		sig_parts.append("%s:%d" % [lbl, int(round(rem))])
 		var bcol: Color = b.get("color", CC_VERDIGRIS) as Color
 		_active_buffs_cache.append({
 			"id": bid,
@@ -837,43 +1011,9 @@ func update_environment_and_buffs(
 		})
 	_active_buff_ids = ids
 
-	var next_sig: String = "|".join(sig_parts)
-	if next_sig == _last_env_sig or _buff_row == null:
-		return
-	_last_env_sig = next_sig
-
-	for child: Node in _buff_row.get_children():
-		_buff_row.remove_child(child)
-		child.free()
-
-	if active_buffs.is_empty():
-		var none_lbl := _make_label("状态平稳", 10, CC_MIST)
-		_buff_row.add_child(none_lbl)
-		if _vitals_stack != null:
-			_vitals_stack.reset_size()
-		return
-
-	for b: Dictionary in active_buffs:
-		var chip := PanelContainer.new()
-		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var chip_col: Color = b.get("color", CC_VERDIGRIS) as Color
-		var chip_style: StyleBoxFlat = _make_plate_style(CC_SEA, CC_HAIRLINE, 6.0, 2.0, 3, 2, 0)
-		chip_style.border_color = chip_col
-		chip.add_theme_stylebox_override("panel", chip_style)
-		var lbl_txt: String = str(b.get("label", b.get("id", "增益")))
-		var rem: float = float(b.get("remaining_s", -1.0))
-		if rem > 0.0:
-			lbl_txt = "%s %ds" % [lbl_txt, int(ceil(rem))]
-		var clbl := _make_label(lbl_txt, 10, CC_SALT)
-		chip.add_child(clbl)
-		_buff_row.add_child(chip)
-
-	if _vitals_stack != null:
-		_vitals_stack.reset_size()
-
 
 func get_env_status_text() -> String:
-	return _env_status_label.text if _env_status_label != null else ""
+	return _env_status_text_cache
 
 
 func get_active_buff_ids() -> Array[String]:
@@ -887,18 +1027,11 @@ func update_compass(heading_deg: float, player_pos: Vector3 = Vector3.ZERO, mark
 		_compass_markers = markers.duplicate(true)
 	else:
 		_rebuild_compass_markers_from_districts()
-
-	if _compass_canvas != null:
-		_compass_canvas.heading_deg = _compass_heading_deg
-		_compass_canvas.markers = _compass_markers
-		_compass_canvas.queue_redraw()
-	if _compass_text_label != null:
-		var card_zh: String = _cardinal_zh_for_deg(_compass_heading_deg)
-		var nearest_str: String = ""
-		if not _compass_markers.is_empty():
-			var m0: Dictionary = _compass_markers[0]
-			nearest_str = " | %s %dm" % [str(m0.get("label_zh", "地标")), int(round(float(m0.get("distance_m", 0.0))))]
-		_compass_text_label.text = "%s %03d°%s" % [card_zh, int(round(_compass_heading_deg)) % 360, nearest_str]
+	if _brass_compass != null:
+		_brass_compass.heading_deg = _compass_heading_deg
+		_brass_compass.queue_redraw()
+	if _minimap_coords_label != null:
+		_minimap_coords_label.text = "%d, %d [M]" % [int(round(absf(player_pos.x))), int(round(absf(player_pos.z)))]
 
 
 func update_minimap(
@@ -918,6 +1051,11 @@ func update_minimap(
 		_minimap_canvas.district_id = _active_district_id
 		_minimap_canvas.blips = _minimap_blips
 		_minimap_canvas.queue_redraw()
+	if _brass_compass != null:
+		_brass_compass.heading_deg = _compass_heading_deg
+		_brass_compass.queue_redraw()
+	if _minimap_coords_label != null:
+		_minimap_coords_label.text = "%d, %d [M]" % [int(round(absf(player_pos.x))), int(round(absf(player_pos.z)))]
 	if _panels != null:
 		_panels.set_active_district(_active_district_id, player_pos, _compass_heading_deg)
 
@@ -1029,7 +1167,6 @@ func spawn_world_popup(
 		"color": color_val,
 	}
 	_active_popups.append(rec)
-
 	_recent_popup_records.append({
 		"text": clean,
 		"world_pos": [world_pos.x, world_pos.y, world_pos.z],
@@ -1048,25 +1185,36 @@ func get_recent_popups() -> Array[Dictionary]:
 	return _recent_popup_records.duplicate(true)
 
 
+func show_dialogue(npc_data: Dictionary) -> void:
+	open_npc_dialogue(npc_data)
+
+
 func open_npc_dialogue(npc_data: Dictionary) -> void:
 	_dialogue_context = npc_data.duplicate(true)
 	_dialogue_open = true
+	_set_world_hud_visibility(false)
 	if _dialogue_panel != null:
 		_dialogue_panel.visible = true
 
 	var speaker: String = str(npc_data.get("name_zh", npc_data.get("label", "灰帆居民")))
+	var portrait_key: String = str(npc_data.get("portrait_id", npc_data.get("npc_id", npc_data.get("role", speaker))))
+	if _dialogue_portrait_rect != null:
+		_dialogue_portrait_rect.texture = SeedAtlasIconHelper.get_portrait_texture(portrait_key)
+
 	var fac_zh: String = str(npc_data.get("faction_zh", "")).strip_edges()
-	var fac_tier: String = str(npc_data.get("faction_tier_zh", "")).strip_edges()
+	var fac_tier: String = str(npc_data.get("faction_tier_zh", "友善")).strip_edges()
 	var shift_zh: String = str(npc_data.get("shift_label_zh", "")).strip_edges()
 	if _dialogue_speaker_label != null:
 		_dialogue_speaker_label.text = speaker
+	if _dialogue_demeanor_label != null:
+		_dialogue_demeanor_label.text = fac_tier if not fac_tier.is_empty() else "友善"
 	if _dialogue_meta_label != null:
 		var meta_parts: PackedStringArray = PackedStringArray()
 		if not fac_zh.is_empty():
-			meta_parts.append("%s/%s" % [fac_zh, fac_tier] if not fac_tier.is_empty() else fac_zh)
+			meta_parts.append(fac_zh)
 		if not shift_zh.is_empty():
 			meta_parts.append(shift_zh)
-		_dialogue_meta_label.text = " | ".join(meta_parts) if not meta_parts.is_empty() else "当面交谈"
+		_dialogue_meta_label.text = " / ".join(meta_parts) if not meta_parts.is_empty() else "灰帆港居民"
 
 	if _dialogue_line_label != null:
 		var raw_line: String = str(npc_data.get("dialogue_line", npc_data.get("greeting_zh", "...")))
@@ -1125,6 +1273,7 @@ func close_npc_dialogue() -> void:
 	_dialogue_choices.clear()
 	if _dialogue_panel != null:
 		_dialogue_panel.visible = false
+	_set_world_hud_visibility(not is_panel_open())
 
 
 func is_npc_dialogue_open() -> bool:
@@ -1157,12 +1306,13 @@ func update_telemetry(
 	_quality_tier_text = quality_tier
 	_runtime_text_cache = runtime_text
 	_hydro_text_cache = hydro_text
+	# Telemetry label updates cleanly while staying hidden unless [F3] debug toggle is on!
 	if _perf_pill_label != null:
 		_perf_pill_label.text = "%d FPS | %s" % [fps, quality_tier]
 	if _bucket_liters_bar != null:
 		_bucket_liters_bar.max_value = 28.0
 		_bucket_liters_bar.value = clampf(bucket_liters, 0.0, 28.0)
-		_bucket_liters_bar.visible = (_active_slot == 2 or bucket_liters > 0.05)
+		_bucket_liters_bar.visible = (_active_slot == 2 and bucket_liters > 0.05)
 	if absf(bucket_liters - _bucket_liters_hint) > 0.02:
 		_bucket_liters_hint = bucket_liters
 		_refresh_hotbar_visuals()
@@ -1170,17 +1320,25 @@ func update_telemetry(
 			_bound_player.call("update_viewmodel_bucket_water", bucket_liters, 28.0)
 
 
+func set_hotbar_slot(slot_index: int) -> void:
+	set_active_hotbar_slot(slot_index)
+
+
 func set_active_hotbar_slot(slot_index: int) -> void:
 	_active_slot = clampi(slot_index, 1, HOTBAR_DEFS.size())
 	_refresh_hotbar_visuals()
 	if _bucket_liters_bar != null:
-		_bucket_liters_bar.visible = (_active_slot == 2 or _bucket_liters_hint > 0.05)
+		_bucket_liters_bar.visible = (_active_slot == 2 and _bucket_liters_hint > 0.05)
 	if _bound_player != null and is_instance_valid(_bound_player) and _bound_player.has_method("set_viewmodel_slot"):
 		_bound_player.call("set_viewmodel_slot", _active_slot)
 
 
 func get_active_hotbar_slot() -> int:
 	return _active_slot
+
+
+func set_interaction_prompt(label: String, meta: Dictionary = {}) -> void:
+	update_interaction_prompt(label, meta)
 
 
 func update_interaction_prompt(label: String, meta: Dictionary) -> void:
@@ -1240,8 +1398,6 @@ func push_log(message: String) -> void:
 		_log_entries.remove_at(0)
 	if _log_label != null:
 		_log_label.text = "\n".join(_log_entries)
-		if _vitals_stack != null:
-			_vitals_stack.reset_size()
 
 
 func update_journal(quests: Array[Dictionary], explain_lines: Array[String]) -> void:
@@ -1336,7 +1492,6 @@ func get_active_panel() -> String:
 	return _panels.get_active_panel() if _panels != null else ""
 
 
-## Export the exact live HUD state across all 7 HUD sections for headless proof rendering & tests.
 func get_hud_snapshot() -> Dictionary:
 	var slots_snap: Array[Dictionary] = []
 	for def: Dictionary in HOTBAR_DEFS:
@@ -1347,6 +1502,7 @@ func get_hud_snapshot() -> Dictionary:
 		slots_snap.append({
 			"slot": s_num,
 			"id": str(def["id"]),
+			"atlas_id": SeedAtlasIconHelper.resolve_icon_id(str(def["id"])),
 			"short_zh": str(def["short_zh"]),
 			"name_zh": str(def["name"]),
 			"tag": tag_s,
@@ -1374,8 +1530,10 @@ func get_hud_snapshot() -> Dictionary:
 			cam_info = _bound_player.call("get_camera_mode_info") as Dictionary
 
 	return {
-		"schema": "seed_hud_snapshot_v1",
+		"schema": "seed_hud_snapshot_v2_historical_freeport",
 		"theme": "freeport_at_sundown_a8125030",
+		"mode": "combat" if _is_turn_based else "exploration",
+		"party": PARTY_DEFAULT_ROSTER.duplicate(true),
 		"compass": {
 			"heading_deg": _compass_heading_deg,
 			"cardinal_zh": _cardinal_zh_for_deg(_compass_heading_deg),
@@ -1397,7 +1555,7 @@ func get_hud_snapshot() -> Dictionary:
 		"quest_tracker": {
 			"chapter_title": _chapter_title_text,
 			"active_quests": quest_items,
-			"fast_travel_hint": "[M] 舆图驿行 | [J] 行旅手札",
+			"visible_by_default": _quest_popover_visible,
 		},
 		"vitals_and_buffs": {
 			"hp": _hp_val,
@@ -1411,9 +1569,9 @@ func get_hud_snapshot() -> Dictionary:
 			"main_class_zh": str(cprof.get("main_class_zh", "剑咏者")),
 			"sub_prof_zh": str(cprof.get("sub_prof_zh", "锻造工匠")),
 			"sub_prof_level": int(cprof.get("sub_prof_level", 2)),
-			"level": int(cprof.get("level", 5)),
-			"character_tag": _char_tag_label.text if _char_tag_label != null else "",
-			"combat_mode_zh": "回合战术" if _is_turn_based else "实时动作",
+			"level": int(cprof.get("level", 8)),
+			"character_tag": _char_tag_text_cache,
+			"combat_mode_zh": "回合战术" if _is_turn_based else "实时探索",
 		},
 		"hotbar": {
 			"active_slot": _active_slot,
@@ -1514,13 +1672,15 @@ func _build_ui() -> void:
 	_popup_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_popup_layer)
 
-	_build_top_compass_ribbon()
-	_build_top_right_minimap()
-	_build_left_quest_tracker()
-	_build_bottom_left_vitals_and_buffs()
-	_build_bottom_hotbar_and_prompt()
+	_build_top_left_party_rail_and_status()
+	_build_collapsible_quest_popover()
+	_build_combat_initiative_ribbon()
+	_build_top_right_tools_compass_and_minimap()
+	_build_bottom_left_location_pin()
+	_build_bottom_center_unified_dock()
+	_build_bottom_right_dice_log()
 	_build_center_reticle_lock_and_toast()
-	_build_npc_dialogue_bar()
+	_build_dark_teal_ots_dialogue_bar()
 	_build_game_panels()
 
 
@@ -1528,329 +1688,673 @@ func _on_root_resized() -> void:
 	reflow_for_viewport(_get_logical_viewport_size())
 
 
-func _build_top_compass_ribbon() -> void:
-	_compass_panel = PanelContainer.new()
-	_compass_panel.name = "TopCompassRibbon"
-	_compass_panel.anchor_left = 0.5
-	_compass_panel.anchor_right = 0.5
-	_compass_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_compass_panel.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_HAIRLINE, 12.0, 5.0, 4, 1, 6))
-	_root.add_child(_compass_panel)
+func _build_top_left_party_rail_and_status() -> void:
+	## 03_hud_explore.png Top-Left: Vertical Party Portrait Rail + F阶 chip + 初春 | 天气晴朗 capsule.
+	_party_rail = VBoxContainer.new()
+	_party_rail.name = "TopLeftPartyRail"
+	_party_rail.add_theme_constant_override("separation", 8)
+	_party_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_party_rail)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 2)
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_compass_panel.add_child(vbox)
+	_party_cards.clear()
+	_party_hp_bars.clear()
+	_party_portraits.clear()
 
-	_compass_canvas = CompassRibbonCanvas.new()
-	_compass_canvas.name = "CompassRibbonCanvas"
-	_compass_canvas.custom_minimum_size = Vector2(360.0, 18.0)
-	_compass_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_compass_canvas)
+	for i: int in range(PARTY_DEFAULT_ROSTER.size()):
+		var mem: Dictionary = PARTY_DEFAULT_ROSTER[i]
+		var is_leader: bool = (i == 0)
+		var card := PanelContainer.new()
+		card.name = "PartyPortraitCard_%d" % i
+		card.custom_minimum_size = Vector2(54.0, 60.0)
+		var border_col: Color = CC_OCHRE if is_leader else CC_HUD_EDGE
+		var st: StyleBoxFlat = _make_plate_style(CC_HUD_PLATE, border_col, 2.0, 2.0, 1, 1, 6)
+		card.add_theme_stylebox_override("panel", st)
+		_party_rail.add_child(card)
+		_party_cards.append(card)
 
-	_compass_text_label = _make_label("北 000° | 水磨坊 14m", 11, CC_SALT)
-	_compass_text_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(_compass_text_label)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 2)
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(cv)
+
+		var port_box := Control.new()
+		port_box.custom_minimum_size = Vector2(48.0, 44.0)
+		port_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		port_box.clip_contents = true
+		port_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_child(port_box)
+
+		var ptr := TextureRect.new()
+		ptr.name = "PartyBustPortrait_%d" % i
+		ptr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ptr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ptr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		ptr.texture = SeedAtlasIconHelper.get_portrait_texture(str(mem["portrait"]))
+		ptr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		port_box.add_child(ptr)
+		_party_portraits.append(ptr)
+
+		var lv_bg := PanelContainer.new()
+		lv_bg.anchor_left = 1.0
+		lv_bg.anchor_right = 1.0
+		lv_bg.anchor_top = 1.0
+		lv_bg.anchor_bottom = 1.0
+		lv_bg.offset_left = -22.0
+		lv_bg.offset_top = -14.0
+		lv_bg.offset_right = 0.0
+		lv_bg.offset_bottom = 0.0
+		lv_bg.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, Color(0, 0, 0, 0), 3.0, 0.0, 0, 0, 0))
+		lv_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		port_box.add_child(lv_bg)
+		lv_bg.add_child(_make_label("L%d" % int(mem["lv"]), 10, CC_OCHRE, true))
+
+		var hp_b := _make_bar(CC_HP_FILL, 4.0)
+		hp_b.max_value = float(mem["max_hp"])
+		hp_b.value = float(mem["hp"])
+		cv.add_child(hp_b)
+		_party_hp_bars.append(hp_b)
+
+		var mp_b := _make_bar(CC_VERDIGRIS, 2.0)
+		mp_b.max_value = 1.0
+		mp_b.value = float(mem["mp"])
+		cv.add_child(mp_b)
+
+	# Compact F阶 chip
+	_rank_chip = PanelContainer.new()
+	_rank_chip.name = "GuildRankChip"
+	_rank_chip.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_HUD_EDGE, 9.0, 4.0, 1, 1, 4))
+	_root.add_child(_rank_chip)
+	var r_row := HBoxContainer.new()
+	r_row.add_theme_constant_override("separation", 5)
+	r_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_rank_chip.add_child(r_row)
+	var r_ico := TextureRect.new()
+	r_ico.custom_minimum_size = Vector2(14.0, 14.0)
+	r_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r_ico.texture = SeedAtlasIconHelper.get_item_icon("item_guild_plaque_f")
+	r_row.add_child(r_ico)
+	_rank_label = _make_label("F阶", 12, CC_SALT, true)
+	r_row.add_child(_rank_label)
+
+	# Compact 初春 | 天气晴朗 capsule
+	_season_capsule = PanelContainer.new()
+	_season_capsule.name = "SeasonWeatherCapsule"
+	_season_capsule.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_HUD_EDGE, 10.0, 4.0, 1, 1, 4))
+	_root.add_child(_season_capsule)
+	var s_row := HBoxContainer.new()
+	s_row.add_theme_constant_override("separation", 6)
+	s_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_season_capsule.add_child(s_row)
+	var s_ico := TextureRect.new()
+	s_ico.custom_minimum_size = Vector2(14.0, 14.0)
+	s_ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	s_ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	s_ico.texture = SeedAtlasIconHelper.get_item_icon("hud_seasons_sun_wheel")
+	s_row.add_child(s_ico)
+	_season_label = _make_label("初春 | 天气晴朗", 12, CC_SALT, true)
+	s_row.add_child(_season_label)
 
 
-func _build_top_right_minimap() -> void:
-	_minimap_holder = VBoxContainer.new()
-	_minimap_holder.name = "TopRightMinimapStack"
-	_minimap_holder.anchor_left = 1.0
-	_minimap_holder.anchor_right = 1.0
-	_minimap_holder.add_theme_constant_override("separation", 5)
-	_minimap_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(_minimap_holder)
-
-	_minimap_card = PanelContainer.new()
-	_minimap_card.name = "MinimapCard"
-	_minimap_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mm_style: StyleBoxFlat = _make_plate_style(CC_HUD_PLATE, CC_OCHRE, 8.0, 7.0, 4, 2, 8)
-	mm_style.border_width_top = 2
-	mm_style.border_width_right = 2
-	mm_style.border_width_bottom = 2
-	_minimap_card.add_theme_stylebox_override("panel", mm_style)
-	_minimap_holder.add_child(_minimap_card)
-
-	var mm_vbox := VBoxContainer.new()
-	mm_vbox.add_theme_constant_override("separation", 3)
-	mm_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_minimap_card.add_child(mm_vbox)
-
-	_minimap_district_label = _make_label("水磨坊", 12, CC_OCHRE, true)
-	_minimap_district_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mm_vbox.add_child(_minimap_district_label)
-
-	_minimap_canvas = MinimapCanvas.new()
-	_minimap_canvas.name = "MinimapRadarCanvas"
-	_minimap_canvas.custom_minimum_size = Vector2(142.0, 142.0)
-	_minimap_canvas.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_minimap_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mm_vbox.add_child(_minimap_canvas)
-
-	var world_pill := PanelContainer.new()
-	world_pill.name = "CompactWorldStatusPill"
-	world_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	world_pill.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_HAIRLINE, 8.0, 5.0, 4, 1, 6))
-	_minimap_holder.add_child(world_pill)
-
-	var wp_vbox := VBoxContainer.new()
-	wp_vbox.add_theme_constant_override("separation", 2)
-	wp_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	world_pill.add_child(wp_vbox)
-
-	_world_pill_label = _make_label("第1日 09:30 | 晴朗 | 水磨坊峡谷", 10, CC_SALT)
-	_world_pill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_world_pill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	wp_vbox.add_child(_world_pill_label)
-
-	_perf_pill_label = _make_label("60 FPS | High", 10, CC_MIST)
-	_perf_pill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_perf_pill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	wp_vbox.add_child(_perf_pill_label)
-
-
-func _build_left_quest_tracker() -> void:
-	## Warm-Paper Editorial Folio with strictly dynamic height & WORD_SMART autowrap.
+func _build_collapsible_quest_popover() -> void:
+	## Collapsible quest objective card — HIDDEN by default in exploration (zero paper clutter over sky/port!).
 	_quest_tracker_panel = PanelContainer.new()
-	_quest_tracker_panel.name = "LeftQuestTrackerCard"
+	_quest_tracker_panel.name = "CollapsibleQuestPopover"
+	_quest_tracker_panel.visible = false
 	_quest_tracker_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var paper_style: StyleBoxFlat = _make_plate_style(CC_PAPER, CC_RULE, 12.0, 9.0, 3, 3, 8)
-	paper_style.border_color = CC_RUST
-	paper_style.border_width_top = 1
-	paper_style.border_width_right = 1
-	paper_style.border_width_bottom = 1
+	var paper_style: StyleBoxFlat = _make_plate_style(CC_PAPER, CC_RUST, 12.0, 9.0, 2, 3, 6)
 	_quest_tracker_panel.add_theme_stylebox_override("panel", paper_style)
 	_root.add_child(_quest_tracker_panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 5)
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quest_tracker_panel.add_child(vbox)
 
 	_quest_chapter_label = _make_label("第一章 烬冠水脉", 13, CC_RUST, true)
 	_quest_chapter_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_quest_chapter_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_child(_quest_chapter_label)
 
-	var divider := ColorRect.new()
-	divider.custom_minimum_size = Vector2(0.0, 1.0)
-	divider.color = CC_RULE
-	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(divider)
-
 	_quest_scroll = ScrollContainer.new()
-	_quest_scroll.name = "QuestObjectivesScroll"
 	_quest_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_quest_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	_quest_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_quest_scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quest_scroll.custom_minimum_size = Vector2(200.0, 56.0)
 	vbox.add_child(_quest_scroll)
 
-	_quest_objectives_label = _make_label("[ ] 重启水磨坊水轮", 11, CC_INK)
+	_quest_objectives_label = _make_label("[进行中] 重启水磨坊水轮", 11, CC_INK)
 	_quest_objectives_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_quest_objectives_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_quest_scroll.add_child(_quest_objectives_label)
 
-	_quest_hint_label = _make_label("[M] 舆图 | [J] 手札 | [I/C/K] 卷宗", 10, CC_INK_MUTED)
-	_quest_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_quest_hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quest_hint_label = _make_label("按 J 展开行旅手札", 10, CC_INK_MUTED)
 	vbox.add_child(_quest_hint_label)
 
 
-func _build_bottom_left_vitals_and_buffs() -> void:
-	_vitals_stack = VBoxContainer.new()
-	_vitals_stack.name = "BottomLeftVitalsStack"
-	_vitals_stack.anchor_top = 1.0
-	_vitals_stack.anchor_bottom = 1.0
-	_vitals_stack.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_vitals_stack.alignment = BoxContainer.ALIGNMENT_END
-	_vitals_stack.add_theme_constant_override("separation", 5)
-	_vitals_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(_vitals_stack)
+func _build_combat_initiative_ribbon() -> void:
+	## 04_hud_combat.png Top-Center Initiative Turn Ribbon (STRICTLY hidden in Exploration!).
+	_init_ribbon_panel = HBoxContainer.new()
+	_init_ribbon_panel.name = "CombatInitiativeRibbon"
+	_init_ribbon_panel.visible = false
+	_init_ribbon_panel.add_theme_constant_override("separation", 5)
+	_init_ribbon_panel.alignment = BoxContainer.ALIGNMENT_CENTER
+	_root.add_child(_init_ribbon_panel)
 
-	_log_label = _make_label("", 10, CC_MIST)
-	_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_vitals_stack.add_child(_log_label)
+	var round_box := PanelContainer.new()
+	round_box.custom_minimum_size = Vector2(48.0, 58.0)
+	round_box.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_HUD_EDGE, 4.0, 4.0, 1, 1, 6))
+	_init_ribbon_panel.add_child(round_box)
+	var rv := VBoxContainer.new()
+	rv.alignment = BoxContainer.ALIGNMENT_CENTER
+	round_box.add_child(rv)
+	var r_top := _make_label("回合", 11, CC_MIST)
+	r_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rv.add_child(r_top)
+	_init_round_label = _make_label("2", 20, CC_OCHRE, true)
+	_init_round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rv.add_child(_init_round_label)
 
-	_vitals_panel = PanelContainer.new()
-	_vitals_panel.name = "BottomLeftVitalsCard"
-	_vitals_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var v_style: StyleBoxFlat = _make_plate_style(CC_HUD_PLATE, CC_HAIRLINE, 11.0, 8.0, 4, 2, 8)
-	v_style.border_color = Color(CC_OCHRE.r, CC_OCHRE.g, CC_OCHRE.b, 0.42)
-	_vitals_panel.add_theme_stylebox_override("panel", v_style)
-	_vitals_stack.add_child(_vitals_panel)
+	for i: int in range(PARTY_DEFAULT_ROSTER.size()):
+		var mem: Dictionary = PARTY_DEFAULT_ROSTER[i]
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(48.0, 58.0)
+		var st: StyleBoxFlat = _make_plate_style(CC_HUD_PLATE, CC_OCHRE if i == 0 else CC_HUD_EDGE, 1.0, 1.0, 1, 1, 6)
+		if i == 0:
+			st.border_width_bottom = 3
+		card.add_theme_stylebox_override("panel", st)
+		_init_ribbon_panel.add_child(card)
 
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 4)
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_vitals_panel.add_child(vbox)
+		var wrap := Control.new()
+		wrap.set_anchors_preset(Control.PRESET_FULL_RECT)
+		wrap.clip_contents = true
+		card.add_child(wrap)
 
-	_char_tag_label = _make_label("晨星人类 | 剑咏者 Lv.5 | 锻造工匠 Lv.2", 11, CC_OCHRE, true)
-	_char_tag_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_char_tag_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_child(_char_tag_label)
+		var ptr := TextureRect.new()
+		ptr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ptr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ptr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		ptr.texture = SeedAtlasIconHelper.get_portrait_texture(str(mem["portrait"]))
+		wrap.add_child(ptr)
 
-	var hp_row := HBoxContainer.new()
-	hp_row.add_theme_constant_override("separation", 7)
-	hp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(hp_row)
-	_hp_label = _make_label("生命 100/100", 11, CC_SALT)
-	_hp_label.custom_minimum_size = Vector2(78.0, 0.0)
-	hp_row.add_child(_hp_label)
-	_hp_bar = _make_bar(CC_HP_FILL)
-	hp_row.add_child(_hp_bar)
+		var roll_lbl := _make_label(str(mem["init_roll"]), 10, CC_OCHRE, true)
+		roll_lbl.anchor_left = 1.0
+		roll_lbl.anchor_right = 1.0
+		roll_lbl.offset_left = -16.0
+		roll_lbl.offset_right = -2.0
+		roll_lbl.offset_top = 1.0
+		wrap.add_child(roll_lbl)
 
-	var st_row := HBoxContainer.new()
-	st_row.add_theme_constant_override("separation", 7)
-	st_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(st_row)
-	_stamina_label = _make_label("精力 100/100", 11, CC_SALT)
-	_stamina_label.custom_minimum_size = Vector2(78.0, 0.0)
-	st_row.add_child(_stamina_label)
-	_stamina_bar = _make_bar(CC_STAMINA_FILL)
-	st_row.add_child(_stamina_bar)
-
-	var mp_row := HBoxContainer.new()
-	mp_row.add_theme_constant_override("separation", 7)
-	mp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(mp_row)
-	_mana_label = _make_label("魔力 100/100", 11, CC_SALT)
-	_mana_label.custom_minimum_size = Vector2(78.0, 0.0)
-	mp_row.add_child(_mana_label)
-	_mana_bar = _make_bar(CC_MANA_FILL)
-	mp_row.add_child(_mana_bar)
-
-	_env_status_label = _make_label("水磨坊峡谷 | 18.0 C | 晴朗", 10, CC_MIST)
-	_env_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_env_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_child(_env_status_label)
-
-	_buff_row = HFlowContainer.new()
-	_buff_row.add_theme_constant_override("h_separation", 4)
-	_buff_row.add_theme_constant_override("v_separation", 4)
-	_buff_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_buff_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_buff_row)
-	_buff_row.add_child(_make_label("状态平稳", 10, CC_MIST))
+		var name_bg := PanelContainer.new()
+		name_bg.anchor_top = 1.0
+		name_bg.anchor_bottom = 1.0
+		name_bg.anchor_left = 0.0
+		name_bg.anchor_right = 1.0
+		name_bg.offset_top = -17.0
+		name_bg.offset_bottom = -3.0
+		name_bg.add_theme_stylebox_override("panel", _make_plate_style(Color("#071c25d8"), Color(0, 0, 0, 0), 2.0, 0.0, 0, 0, 0))
+		wrap.add_child(name_bg)
+		var nl := _make_label(str(mem["name_zh"]), 10, CC_SALT)
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_bg.add_child(nl)
 
 
-func _build_bottom_hotbar_and_prompt() -> void:
+func _build_top_right_tools_compass_and_minimap() -> void:
+	## 03_hud_explore.png Top-Right: 5 square 38x38 icon buttons + circular brass compass
+	## + 共享核心 pill + TRUE CIRCULAR parchment minimap + clean district/coords plaque.
+	_top_right_stack = VBoxContainer.new()
+	_top_right_stack.name = "TopRightToolsAndMinimap"
+	_top_right_stack.add_theme_constant_override("separation", 6)
+	_top_right_stack.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_top_right_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_top_right_stack)
+
+	# Row 1: 5 square icon-only buttons + circular brass compass dial
+	_icon_bar_row = HBoxContainer.new()
+	_icon_bar_row.name = "TopRightIconToolbar"
+	_icon_bar_row.add_theme_constant_override("separation", 6)
+	_icon_bar_row.alignment = BoxContainer.ALIGNMENT_END
+	_top_right_stack.add_child(_icon_bar_row)
+
+	var tool_specs: Array[Array] = [
+		["bag", "背包", "inventory"],
+		["wardrobe", "衣柜", "character"],
+		["lute", "工坊", "workshop"],
+		["journal", "日志", "journal"],
+		["codex", "舆图", "map"],
+	]
+	_quick_icon_buttons.clear()
+	for spec: Array in tool_specs:
+		var btn := Button.new()
+		btn.name = "QuickToolBtn_" + str(spec[0])
+		btn.text = ""
+		btn.tooltip_text = str(spec[1])
+		btn.custom_minimum_size = Vector2(38.0, 38.0)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.add_theme_stylebox_override("normal", _make_plate_style(CC_HUD_PLATE, CC_HUD_EDGE, 0.0, 0.0, 1, 1, 4))
+		btn.add_theme_stylebox_override("hover", _make_plate_style(CC_SEA, CC_OCHRE, 0.0, 0.0, 1, 1, 4))
+		btn.add_theme_stylebox_override("pressed", _make_plate_style(CC_RUST, CC_FLAME, 0.0, 0.0, 1, 1, 4))
+		btn.pressed.connect(open_panel.bind(str(spec[2])))
+		_icon_bar_row.add_child(btn)
+		_quick_icon_buttons.append(btn)
+
+		var glyph := TopRightGlyphCanvas.new()
+		glyph.kind = str(spec[0])
+		glyph.tint = CC_SALT
+		glyph.set_anchors_preset(Control.PRESET_FULL_RECT)
+		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(glyph)
+
+	_brass_compass = BrassCompassDial.new()
+	_brass_compass.name = "CircularBrassCompass"
+	_brass_compass.custom_minimum_size = Vector2(48.0, 48.0)
+	_brass_compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_icon_bar_row.add_child(_brass_compass)
+
+	# Row 2: 共享核心 pill aligned right
+	_realm_pill = PanelContainer.new()
+	_realm_pill.name = "SharedCoreRealmPill"
+	_realm_pill.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var rp_s: StyleBoxFlat = _make_plate_style(CC_HUD_PLATE, CC_OCHRE, 12.0, 4.0, 1, 2, 4)
+	rp_s.border_width_top = 0
+	rp_s.border_width_right = 0
+	rp_s.border_width_bottom = 0
+	_realm_pill.add_theme_stylebox_override("panel", rp_s)
+	_top_right_stack.add_child(_realm_pill)
+	_realm_pill_label = _make_label("共享核心", 12, CC_OCHRE, true)
+	_realm_pill.add_child(_realm_pill_label)
+
+	# Row 3: TRUE CIRCULAR parchment minimap + clean district title + coords underneath
+	_minimap_holder = VBoxContainer.new()
+	_minimap_holder.name = "CircularMinimapStack"
+	_minimap_holder.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_minimap_holder.add_theme_constant_override("separation", 3)
+	_top_right_stack.add_child(_minimap_holder)
+
+	_minimap_card = Control.new()
+	_minimap_card.name = "CircularMinimapWrap"
+	_minimap_card.custom_minimum_size = Vector2(138.0, 138.0)
+	_minimap_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_minimap_holder.add_child(_minimap_card)
+
+	_minimap_canvas = MinimapCanvas.new()
+	_minimap_canvas.name = "MinimapRadarCanvas"
+	_minimap_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_minimap_canvas.custom_minimum_size = Vector2(136.0, 136.0)
+	_minimap_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_minimap_card.add_child(_minimap_canvas)
+
+	# Crisp 北 / 东 / 南 / 西 labels centered over the 4 circular rim badges
+	var cardinal_offsets: Array[Array] = [
+		["北", 0.5, 0.0, -7.0, 1.0],
+		["东", 1.0, 0.5, -14.0, -7.0],
+		["南", 0.5, 1.0, -7.0, -15.0],
+		["西", 0.0, 0.5, 1.0, -7.0],
+	]
+	for co: Array in cardinal_offsets:
+		var cl := _make_label(str(co[0]), 9, CC_OCHRE, true)
+		cl.anchor_left = float(co[1])
+		cl.anchor_right = float(co[1])
+		cl.anchor_top = float(co[2])
+		cl.anchor_bottom = float(co[2])
+		cl.offset_left = float(co[3])
+		cl.offset_top = float(co[4])
+		cl.offset_right = float(co[3]) + 14.0
+		cl.offset_bottom = float(co[4]) + 14.0
+		cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_minimap_card.add_child(cl)
+
+	var plaque := PanelContainer.new()
+	plaque.name = "MinimapDistrictPlaque"
+	plaque.custom_minimum_size = Vector2(138.0, 0.0)
+	plaque.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, Color(0, 0, 0, 0), 6.0, 4.0, 1, 0, 4))
+	_minimap_holder.add_child(plaque)
+
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 1)
+	plaque.add_child(pv)
+
+	_minimap_district_label = _make_label("灰帆自由港·水磨坊", 11, CC_OCHRE, true)
+	_minimap_district_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pv.add_child(_minimap_district_label)
+
+	_minimap_coords_label = _make_label("124, 713 [M]", 10, CC_MIST)
+	_minimap_coords_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pv.add_child(_minimap_coords_label)
+
+	# [F3] Debug Telemetry Pill — STRICTLY HIDDEN by default (zero developer clutter on player HUD!)
+	_debug_perf_panel = PanelContainer.new()
+	_debug_perf_panel.name = "F3DebugTelemetryPill"
+	_debug_perf_panel.visible = false
+	_debug_perf_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_debug_perf_panel.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_HAIRLINE, 8.0, 3.0, 2, 1, 0))
+	_top_right_stack.add_child(_debug_perf_panel)
+	_perf_pill_label = _make_label("60 FPS | High", 10, CC_MIST)
+	_debug_perf_panel.add_child(_perf_pill_label)
+
+
+func _build_bottom_left_location_pin() -> void:
+	## 03_hud_explore.png Bottom-Left: Minimal translucent location pin strip (NO 3-bar vitals card!).
+	_location_pin_panel = PanelContainer.new()
+	_location_pin_panel.name = "BottomLeftLocationPin"
+	_location_pin_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lp_s: StyleBoxFlat = _make_plate_style(Color("#071c25cc"), CC_FLAME, 12.0, 5.0, 0, 2, 0)
+	lp_s.border_width_top = 0
+	lp_s.border_width_right = 0
+	lp_s.border_width_bottom = 0
+	_location_pin_panel.add_theme_stylebox_override("panel", lp_s)
+	_root.add_child(_location_pin_panel)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_location_pin_panel.add_child(row)
+
+	var pin_dot := ColorRect.new()
+	pin_dot.custom_minimum_size = Vector2(6.0, 6.0)
+	pin_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pin_dot.color = CC_OCHRE
+	row.add_child(pin_dot)
+
+	_location_pin_label = _make_label("灰帆自由港·钟楼大道", 13, CC_SALT, true)
+	row.add_child(_location_pin_label)
+
+
+func _build_bottom_center_unified_dock() -> void:
+	## 03_hud_explore.png & 04_hud_combat.png Bottom-Center:
+	## ONE unified slim dark dock: [Leader WebP Bust] + [Crimson HP bar + thin Stamina/Mana bar]
+	## + [9 square hotbar slots displaying REAL 3D micro-voxel AtlasTexture PNGs & keycap 1-9]
+	## + [Quick action chips: 骑乘 / + / 回合] (+ circular terracotta 结束回合 SPACE in combat).
 	_hotbar_holder = VBoxContainer.new()
-	_hotbar_holder.name = "BottomCenterHotbar"
-	_hotbar_holder.anchor_left = 0.5
-	_hotbar_holder.anchor_right = 0.5
-	_hotbar_holder.anchor_top = 1.0
-	_hotbar_holder.anchor_bottom = 1.0
-	_hotbar_holder.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_hotbar_holder.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hotbar_holder.name = "BottomCenterUnifiedDock"
 	_hotbar_holder.alignment = BoxContainer.ALIGNMENT_END
 	_hotbar_holder.add_theme_constant_override("separation", 6)
 	_hotbar_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_hotbar_holder)
 
-	# Contextual [E] Prompt Pill: ochre keycap (#ffcf8c / #091c25) on #071c25ed plate
+	# Combat-only tactical situation badge strip (04_hud_combat.png)
+	_tactical_strip = PanelContainer.new()
+	_tactical_strip.name = "CombatTacticalSituationStrip"
+	_tactical_strip.visible = false
+	_tactical_strip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_tactical_strip.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_OCHRE, 12.0, 4.0, 2, 1, 4))
+	_hotbar_holder.add_child(_tactical_strip)
+	_tactical_strip.add_child(_make_label("平地交锋 ±0 | 开阔无掩体 +0 AC | 干地稳固 (可铺火油/冰水连锁)", 11, CC_SALT))
+
+	# Contextual [E] Prompt Pill
 	_interact_panel = PanelContainer.new()
 	_interact_panel.name = "InteractPromptPill"
 	_interact_panel.visible = false
 	_interact_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_interact_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_interact_panel.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_OCHRE, 10.0, 5.0, 4, 1, 6))
+	_interact_panel.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_OCHRE, 10.0, 5.0, 2, 1, 6))
 	_hotbar_holder.add_child(_interact_panel)
 
 	var prompt_row := HBoxContainer.new()
 	prompt_row.add_theme_constant_override("separation", 8)
 	prompt_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	prompt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_interact_panel.add_child(prompt_row)
 
 	var keycap := PanelContainer.new()
-	keycap.name = "InteractKeycapE"
-	keycap.custom_minimum_size = Vector2(24.0, 22.0)
-	keycap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	keycap.add_theme_stylebox_override("panel", _make_plate_style(CC_OCHRE, Color("#ffe6bd"), 6.0, 1.0, 3, 1, 0))
+	keycap.custom_minimum_size = Vector2(22.0, 20.0)
+	keycap.add_theme_stylebox_override("panel", _make_plate_style(CC_OCHRE, Color("#ffe6bd"), 5.0, 1.0, 2, 0, 0))
 	prompt_row.add_child(keycap)
 
-	_interact_keycap_label = _make_label("E", 12, CC_NIGHT, true)
+	_interact_keycap_label = _make_label("E", 11, CC_NIGHT, true)
 	_interact_keycap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_interact_keycap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	keycap.add_child(_interact_keycap_label)
 
 	_interact_label = _make_label("交互", 12, CC_SALT)
-	_interact_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_interact_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	prompt_row.add_child(_interact_label)
 
-	_bucket_liters_bar = _make_bar(CC_MANA_FILL)
+	_bucket_liters_bar = _make_bar(CC_MANA_FILL, 5.0)
 	_bucket_liters_bar.max_value = 28.0
 	_bucket_liters_bar.value = 0.0
-	_bucket_liters_bar.custom_minimum_size = Vector2(220.0, 6.0)
+	_bucket_liters_bar.custom_minimum_size = Vector2(180.0, 5.0)
 	_bucket_liters_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_bucket_liters_bar.visible = false
 	_hotbar_holder.add_child(_bucket_liters_bar)
 
+	# Unified Slim Dark Dock
 	_hotbar_dock = PanelContainer.new()
-	_hotbar_dock.name = "HotbarDock"
+	_hotbar_dock.name = "UnifiedActionDock"
 	_hotbar_dock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_hotbar_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hotbar_dock.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_HAIRLINE, 7.0, 6.0, 4, 1, 8))
+	var dock_s: StyleBoxFlat = _make_plate_style(CC_HUD_PLATE, CC_HUD_EDGE, 10.0, 7.0, 1, 0, 10)
+	dock_s.border_width_top = 1
+	dock_s.border_width_left = 2
+	dock_s.border_width_right = 2
+	dock_s.border_color = CC_FLAME
+	_hotbar_dock.add_theme_stylebox_override("panel", dock_s)
 	_hotbar_holder.add_child(_hotbar_dock)
 
+	_dock_hbox = HBoxContainer.new()
+	_dock_hbox.name = "UnifiedDockRow"
+	_dock_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	_dock_hbox.add_theme_constant_override("separation", 10)
+	_hotbar_dock.add_child(_dock_hbox)
+
+	# Left Wing inside dock: Leader WebP Bust Portrait + Crimson HP bar + Thin Stamina/Mana bar
+	var left_wing := HBoxContainer.new()
+	left_wing.name = "DockLeaderVitalsWing"
+	left_wing.add_theme_constant_override("separation", 8)
+	left_wing.alignment = BoxContainer.ALIGNMENT_CENTER
+	_dock_hbox.add_child(left_wing)
+
+	var port_frame := PanelContainer.new()
+	port_frame.custom_minimum_size = Vector2(40.0, 40.0)
+	port_frame.clip_contents = true
+	port_frame.add_theme_stylebox_override("panel", _make_plate_style(CC_SHOAL, CC_OCHRE, 1.0, 1.0, 20, 1, 0))
+	left_wing.add_child(port_frame)
+
+	_leader_portrait_rect = TextureRect.new()
+	_leader_portrait_rect.name = "LeaderBustPortrait"
+	_leader_portrait_rect.custom_minimum_size = Vector2(38.0, 38.0)
+	_leader_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_leader_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_leader_portrait_rect.texture = SeedAtlasIconHelper.get_portrait_texture("hero_dwarf_ranger")
+	port_frame.add_child(_leader_portrait_rect)
+
+	var bars_col := VBoxContainer.new()
+	bars_col.custom_minimum_size = Vector2(102.0, 0.0)
+	bars_col.add_theme_constant_override("separation", 3)
+	bars_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	left_wing.add_child(bars_col)
+
+	_leader_combat_header = _make_label("Lv.8 索林·铜砧", 11, CC_OCHRE, true)
+	_leader_combat_header.visible = false
+	bars_col.add_child(_leader_combat_header)
+
+	var hp_wrap := Control.new()
+	hp_wrap.custom_minimum_size = Vector2(102.0, 16.0)
+	bars_col.add_child(hp_wrap)
+
+	_hp_bar = _make_bar(CC_HP_FILL, 16.0, CC_HP_BG)
+	_hp_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hp_bar.max_value = 74.0
+	_hp_bar.value = 62.0
+	hp_wrap.add_child(_hp_bar)
+
+	_hp_label = _make_label("62/74", 11, CC_SALT, true)
+	_hp_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hp_wrap.add_child(_hp_label)
+
+	var sub_bars := HBoxContainer.new()
+	sub_bars.add_theme_constant_override("separation", 3)
+	bars_col.add_child(sub_bars)
+	_stamina_bar = _make_bar(CC_VERDIGRIS, 3.0)
+	_stamina_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub_bars.add_child(_stamina_bar)
+	_mana_bar = _make_bar(CC_MANA_FILL, 3.0)
+	_mana_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub_bars.add_child(_mana_bar)
+
+	_combat_move_bar = _make_bar(CC_OCHRE, 6.0)
+	_combat_move_bar.visible = false
+	bars_col.add_child(_combat_move_bar)
+
+	# Center Wing inside dock: 9 Square Hotbar Slots with REAL 3D micro-voxel AtlasTexture PNGs
 	_hotbar_row = HBoxContainer.new()
-	_hotbar_row.name = "HotbarRow"
+	_hotbar_row.name = "HotbarRow9"
 	_hotbar_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_hotbar_row.add_theme_constant_override("separation", 5)
-	_hotbar_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hotbar_dock.add_child(_hotbar_row)
+	_hotbar_row.add_theme_constant_override("separation", 4)
+	_dock_hbox.add_child(_hotbar_row)
+
+	_hotbar_panels.clear()
+	_hotbar_buttons.clear()
+	_hotbar_icons.clear()
+	_hotbar_num_labels.clear()
+	_hotbar_pips.clear()
 
 	for i: int in range(HOTBAR_DEFS.size()):
 		var slot_num: int = i + 1
 		var def: Dictionary = HOTBAR_DEFS[i]
 		var slot_panel := PanelContainer.new()
 		slot_panel.name = "HotbarSlot_%d" % slot_num
-		slot_panel.custom_minimum_size = Vector2(64.0, 54.0)
+		slot_panel.custom_minimum_size = Vector2(38.0, 38.0)
+		slot_panel.clip_contents = true
 		slot_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 		_hotbar_row.add_child(slot_panel)
+
+		var icon_rect := TextureRect.new()
+		icon_rect.name = "VoxelAtlasIcon_%d" % slot_num
+		icon_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.texture = SeedAtlasIconHelper.get_item_icon(str(def["id"]))
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_panel.add_child(icon_rect)
+
+		var overlay := Control.new()
+		overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_panel.add_child(overlay)
+
+		var num_lbl := _make_label(str(slot_num), 9, CC_SALT)
+		num_lbl.offset_left = 2.0
+		num_lbl.offset_top = 0.0
+		overlay.add_child(num_lbl)
+
+		var pip := ColorRect.new()
+		pip.name = "SlotReadinessPip"
+		pip.anchor_left = 1.0
+		pip.anchor_right = 1.0
+		pip.anchor_top = 1.0
+		pip.anchor_bottom = 1.0
+		pip.offset_left = -7.0
+		pip.offset_top = -7.0
+		pip.offset_right = -2.0
+		pip.offset_bottom = -2.0
+		var pip_kind: String = str(def.get("pip", "none"))
+		pip.visible = (pip_kind != "none")
+		pip.color = CC_OCHRE if pip_kind == "amber" else (CC_MANA_FILL if pip_kind == "water" else CC_VERDIGRIS)
+		overlay.add_child(pip)
 
 		var btn := Button.new()
 		btn.flat = true
 		btn.set_anchors_preset(Control.PRESET_FULL_RECT)
 		btn.focus_mode = Control.FOCUS_NONE
+		btn.tooltip_text = "%d. %s" % [slot_num, str(def["name"])]
 		btn.pressed.connect(_on_hotbar_slot_clicked.bind(slot_num))
 		slot_panel.add_child(btn)
 
-		var cell_vbox := VBoxContainer.new()
-		cell_vbox.add_theme_constant_override("separation", 1)
-		cell_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot_panel.add_child(cell_vbox)
-
-		var top_row := HBoxContainer.new()
-		top_row.add_theme_constant_override("separation", 2)
-		top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell_vbox.add_child(top_row)
-
-		var num_lbl := _make_label(str(slot_num), 10, CC_OCHRE)
-		top_row.add_child(num_lbl)
-
-		var icon := HotbarIconCanvas.new()
-		icon.item_id = str(def["id"])
-		icon.custom_minimum_size = Vector2(22.0, 20.0)
-		icon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		top_row.add_child(icon)
-
-		var lbl := _make_label("", 10, CC_SALT)
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.clip_text = true
-		cell_vbox.add_child(lbl)
-
 		_hotbar_panels.append(slot_panel)
 		_hotbar_buttons.append(btn)
-		_hotbar_labels.append(lbl)
+		_hotbar_icons.append(icon_rect)
 		_hotbar_num_labels.append(num_lbl)
-		_hotbar_icons.append(icon)
+		_hotbar_pips.append(pip)
+
+	# Right Wing (Exploration): 骑乘 / + / 回合 quick chips
+	_explore_right_wing = HBoxContainer.new()
+	_explore_right_wing.name = "ExploreQuickActionChips"
+	_explore_right_wing.add_theme_constant_override("separation", 4)
+	_dock_hbox.add_child(_explore_right_wing)
+
+	var mount_btn := _make_dock_action_btn("骑乘")
+	mount_btn.pressed.connect(func() -> void: show_toast("坐骑呼哨待命", 1.8))
+	_explore_right_wing.add_child(mount_btn)
+
+	var plus_btn := _make_dock_action_btn("+")
+	plus_btn.custom_minimum_size = Vector2(30.0, 36.0)
+	plus_btn.pressed.connect(open_panel.bind("inventory"))
+	_explore_right_wing.add_child(plus_btn)
+
+	var turn_btn := _make_dock_action_btn("回合")
+	turn_btn.pressed.connect(func() -> void: set_combat_mode(not _is_turn_based))
+	_explore_right_wing.add_child(turn_btn)
+
+	# Right Wing (Combat): Circular Terracotta "结束回合 SPACE" Medallion (04_hud_combat.png)
+	_combat_end_turn_btn = Button.new()
+	_combat_end_turn_btn.name = "EndTurnMedallionButton"
+	_combat_end_turn_btn.text = "结束回合\nSPACE"
+	_combat_end_turn_btn.visible = false
+	_combat_end_turn_btn.custom_minimum_size = Vector2(68.0, 68.0)
+	_combat_end_turn_btn.focus_mode = Control.FOCUS_NONE
+	if _font_display != null:
+		_combat_end_turn_btn.add_theme_font_override("font", _font_display)
+	_combat_end_turn_btn.add_theme_font_size_override("font_size", 11)
+	_combat_end_turn_btn.add_theme_color_override("font_color", CC_SALT)
+	_combat_end_turn_btn.add_theme_stylebox_override("normal", _make_plate_style(CC_RUST, CC_OCHRE, 4.0, 4.0, 34, 2, 4))
+	_combat_end_turn_btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST_HOVER, CC_SALT, 4.0, 4.0, 34, 2, 4))
+	_combat_end_turn_btn.pressed.connect(func() -> void:
+		_combat_round += 1
+		if _init_round_label != null:
+			_init_round_label.text = str(_combat_round)
+		end_turn_requested.emit()
+	)
+	_dock_hbox.add_child(_combat_end_turn_btn)
+
+
+func _make_dock_action_btn(lbl: String) -> Button:
+	var btn := Button.new()
+	btn.text = lbl
+	btn.custom_minimum_size = Vector2(46.0, 36.0)
+	btn.focus_mode = Control.FOCUS_NONE
+	if _font_copy != null:
+		btn.add_theme_font_override("font", _font_copy)
+	btn.add_theme_font_size_override("font_size", 12)
+	btn.add_theme_color_override("font_color", CC_SALT)
+	btn.add_theme_color_override("font_hover_color", CC_OCHRE)
+	btn.add_theme_stylebox_override("normal", _make_plate_style(CC_SHOAL, CC_HAIRLINE, 8.0, 4.0, 1, 1, 0))
+	btn.add_theme_stylebox_override("hover", _make_plate_style(CC_SEA, CC_OCHRE, 8.0, 4.0, 1, 1, 0))
+	return btn
+
+
+func _build_bottom_right_dice_log() -> void:
+	## 03_hud_explore.png Bottom-Right: Compact 骰录 toggle chip (~84x28px).
+	_dice_log_holder = VBoxContainer.new()
+	_dice_log_holder.name = "BottomRightDiceLog"
+	_dice_log_holder.alignment = BoxContainer.ALIGNMENT_END
+	_dice_log_holder.add_theme_constant_override("separation", 4)
+	_root.add_child(_dice_log_holder)
+
+	_dice_log_drawer = PanelContainer.new()
+	_dice_log_drawer.name = "DiceLogDrawer"
+	_dice_log_drawer.visible = false
+	_dice_log_drawer.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_HUD_EDGE, 8.0, 6.0, 2, 1, 6))
+	_dice_log_holder.add_child(_dice_log_drawer)
+
+	_log_label = _make_label("骰录就绪", 10, CC_MIST)
+	_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_log_label.custom_minimum_size = Vector2(174.0, 0.0)
+	_dice_log_drawer.add_child(_log_label)
+
+	_dice_log_btn = Button.new()
+	_dice_log_btn.name = "DiceLogToggleChip"
+	_dice_log_btn.text = "骰录"
+	_dice_log_btn.custom_minimum_size = Vector2(74.0, 28.0)
+	_dice_log_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_dice_log_btn.focus_mode = Control.FOCUS_NONE
+	if _font_copy != null:
+		_dice_log_btn.add_theme_font_override("font", _font_copy)
+	_dice_log_btn.add_theme_font_size_override("font_size", 12)
+	_dice_log_btn.add_theme_color_override("font_color", CC_SALT)
+	_dice_log_btn.add_theme_stylebox_override("normal", _make_plate_style(CC_HUD_PLATE, CC_HUD_EDGE, 12.0, 4.0, 1, 1, 4))
+	_dice_log_btn.add_theme_stylebox_override("hover", _make_plate_style(CC_SEA, CC_OCHRE, 12.0, 4.0, 1, 1, 4))
+	_dice_log_btn.pressed.connect(func() -> void:
+		_log_drawer_open = not _log_drawer_open
+		_dice_log_drawer.visible = _log_drawer_open
+		reflow_for_viewport(_get_logical_viewport_size())
+	)
+	_dice_log_holder.add_child(_dice_log_btn)
 
 
 func _build_center_reticle_lock_and_toast() -> void:
@@ -1873,7 +2377,7 @@ func _build_center_reticle_lock_and_toast() -> void:
 	_toast_panel.anchor_right = 0.5
 	_toast_panel.visible = false
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_panel.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_OCHRE, 14.0, 6.0, 4, 2, 6))
+	_toast_panel.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_OCHRE, 14.0, 6.0, 2, 2, 6))
 	_root.add_child(_toast_panel)
 
 	_toast_label = _make_label("", 12, CC_SALT)
@@ -1887,16 +2391,14 @@ func _build_center_reticle_lock_and_toast() -> void:
 	_lock_panel.anchor_right = 0.5
 	_lock_panel.visible = false
 	_lock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var lock_s: StyleBoxFlat = _make_plate_style(CC_HUD_PLATE, CC_RUST, 10.0, 6.0, 4, 1, 6)
+	var lock_s: StyleBoxFlat = _make_plate_style(CC_HUD_PLATE, CC_FLAME, 10.0, 6.0, 2, 1, 6)
 	lock_s.border_width_top = 2
-	lock_s.border_color = CC_FLAME
 	_lock_panel.add_theme_stylebox_override("panel", lock_s)
 	_root.add_child(_lock_panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 3)
 	_lock_panel.add_child(vbox)
-
 	var hdr := HBoxContainer.new()
 	vbox.add_child(hdr)
 	_lock_name_label = _make_label("[锁定] 目标", 12, CC_SALT, true)
@@ -1904,8 +2406,7 @@ func _build_center_reticle_lock_and_toast() -> void:
 	hdr.add_child(_lock_name_label)
 	_lock_status_label = _make_label("100 / 100", 11, CC_OCHRE)
 	hdr.add_child(_lock_status_label)
-
-	_lock_hp_bar = _make_bar(CC_HP_FILL)
+	_lock_hp_bar = _make_bar(CC_HP_FILL, 8.0)
 	vbox.add_child(_lock_hp_bar)
 
 	_lock_reticle = PanelContainer.new()
@@ -1921,78 +2422,85 @@ func _build_center_reticle_lock_and_toast() -> void:
 	_root.add_child(_lock_reticle)
 
 
-func _build_npc_dialogue_bar() -> void:
-	## Authentic Freeport Warm-Paper NPC Dialogue Folio (for Tomas & all world NPCs).
+func _build_dark_teal_ots_dialogue_bar() -> void:
+	## Exact dialogue.css parity: Bottom-center dark deep-teal over-the-shoulder bar
+	## (width: min(1020px, 96%), max-height: 172px, #091c25fa -> #12303af5, 3px flame #ff855e left bar).
 	_dialogue_panel = PanelContainer.new()
 	_dialogue_panel.name = "NpcDialogueBar"
 	_dialogue_panel.visible = false
-	var outer_style: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 0.0, 0.0, 4, 1, 12)
-	outer_style.border_width_top = 2
-	outer_style.border_color = CC_RUST
-	_dialogue_panel.add_theme_stylebox_override("panel", outer_style)
+	var dlg_s: StyleBoxFlat = _make_plate_style(Color("#0c222cf7"), CC_FLAME, 14.0, 10.0, 0, 3, 14)
+	dlg_s.border_width_top = 0
+	dlg_s.border_width_right = 0
+	dlg_s.border_width_bottom = 0
+	_dialogue_panel.add_theme_stylebox_override("panel", dlg_s)
 	_root.add_child(_dialogue_panel)
 
 	var outer_vbox := VBoxContainer.new()
-	outer_vbox.add_theme_constant_override("separation", 0)
+	outer_vbox.add_theme_constant_override("separation", 8)
 	_dialogue_panel.add_child(outer_vbox)
 
-	# Deep-teal speaker header bar with circular 40x40 '×' close medallion (ZERO '[Esc]')
-	var header_plate := PanelContainer.new()
-	header_plate.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, CC_HAIRLINE, 14.0, 6.0, 0, 0, 0))
-	outer_vbox.add_child(header_plate)
+	# Top Row: Speaker Portrait + Speaker Badge (Name/Demeanor/Role) | Spoken Line Center | Close Medallion
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 12)
+	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	outer_vbox.add_child(top_row)
 
-	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 10)
-	header_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	header_plate.add_child(header_row)
+	var port_frame := PanelContainer.new()
+	port_frame.custom_minimum_size = Vector2(50.0, 50.0)
+	port_frame.clip_contents = true
+	port_frame.add_theme_stylebox_override("panel", _make_plate_style(CC_SEA, CC_OCHRE, 1.0, 1.0, 2, 1, 0))
+	top_row.add_child(port_frame)
 
-	_dialogue_speaker_label = _make_label("磨坊监工托马斯", 16, CC_OCHRE, true)
-	header_row.add_child(_dialogue_speaker_label)
+	_dialogue_portrait_rect = TextureRect.new()
+	_dialogue_portrait_rect.name = "DialogueSpeakerPortrait"
+	_dialogue_portrait_rect.custom_minimum_size = Vector2(48.0, 48.0)
+	_dialogue_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_dialogue_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_dialogue_portrait_rect.texture = SeedAtlasIconHelper.get_portrait_texture("npc_homestead_farmer")
+	port_frame.add_child(_dialogue_portrait_rect)
 
-	var meta_chip := PanelContainer.new()
-	meta_chip.add_theme_stylebox_override("panel", _make_plate_style(CC_SEA, CC_HAIRLINE, 8.0, 2.0, 3, 1, 0))
-	header_row.add_child(meta_chip)
-	_dialogue_meta_label = _make_label("当面交谈", 11, CC_VERDIGRIS)
-	meta_chip.add_child(_dialogue_meta_label)
+	var speaker_col := VBoxContainer.new()
+	speaker_col.custom_minimum_size = Vector2(168.0, 0.0)
+	speaker_col.add_theme_constant_override("separation", 2)
+	top_row.add_child(speaker_col)
 
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header_row.add_child(spacer)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 6)
+	speaker_col.add_child(name_row)
 
-	_dialogue_close_btn = _make_close_medallion_button(close_npc_dialogue)
-	header_row.add_child(_dialogue_close_btn)
+	_dialogue_speaker_label = _make_label("磨坊监工托马斯", 15, CC_OCHRE, true)
+	name_row.add_child(_dialogue_speaker_label)
 
-	# Warm-Paper dialogue spread (#f1e6ca paper + #213338 ink + #2f433e3d rule)
-	var paper_body := PanelContainer.new()
-	paper_body.name = "DialogueWarmPaperBody"
-	paper_body.add_theme_stylebox_override("panel", _make_plate_style(CC_PAPER, CC_RULE, 14.0, 10.0, 0, 0, 0))
-	outer_vbox.add_child(paper_body)
+	var dem_bg := PanelContainer.new()
+	dem_bg.add_theme_stylebox_override("panel", _make_plate_style(CC_SEA, Color(0, 0, 0, 0), 6.0, 1.0, 3, 0, 0))
+	_dialogue_demeanor_label = _make_label("友善", 11, CC_VERDIGRIS)
+	dem_bg.add_child(_dialogue_demeanor_label)
+	name_row.add_child(dem_bg)
 
-	var body_vbox := VBoxContainer.new()
-	body_vbox.add_theme_constant_override("separation", 8)
-	paper_body.add_child(body_vbox)
+	_dialogue_meta_label = _make_label("灰帆港磨坊公会", 11, CC_MIST)
+	speaker_col.add_child(_dialogue_meta_label)
 
 	_dialogue_scroll = ScrollContainer.new()
 	_dialogue_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_dialogue_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	_dialogue_scroll.custom_minimum_size = Vector2(420.0, 64.0)
-	body_vbox.add_child(_dialogue_scroll)
+	_dialogue_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dialogue_scroll.custom_minimum_size = Vector2(360.0, 52.0)
+	top_row.add_child(_dialogue_scroll)
 
-	_dialogue_line_label = _make_label("", 13, CC_INK)
+	_dialogue_line_label = _make_label("", 16, CC_SALT, true)
 	_dialogue_line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_dialogue_line_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_dialogue_scroll.add_child(_dialogue_line_label)
 
-	var rule := ColorRect.new()
-	rule.custom_minimum_size = Vector2(0.0, 1.0)
-	rule.color = CC_RULE
-	body_vbox.add_child(rule)
+	_dialogue_close_btn = _make_close_medallion_button(close_npc_dialogue)
+	top_row.add_child(_dialogue_close_btn)
 
-	_dialogue_choices_row = HFlowContainer.new()
-	_dialogue_choices_row.add_theme_constant_override("h_separation", 8)
-	_dialogue_choices_row.add_theme_constant_override("v_separation", 6)
+	# Bottom Row: Horizontal Topic / Reply Chip Bar (dialogue.css .v19-ots-chips-bar)
+	_dialogue_choices_row = HBoxContainer.new()
+	_dialogue_choices_row.name = "DialogueChipsBar"
+	_dialogue_choices_row.add_theme_constant_override("separation", 6)
 	_dialogue_choices_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body_vbox.add_child(_dialogue_choices_row)
+	outer_vbox.add_child(_dialogue_choices_row)
 
 
 func _build_game_panels() -> void:
@@ -2029,16 +2537,16 @@ func _seed_default_world_data() -> void:
 		{"id": "wilds_wolf", "kind": "hostile", "label_zh": "灰鬃林狼", "rel_x": -22.0, "rel_z": 18.0},
 	]
 	_quests_cache = [
-		{"id": "q_hydro_mill", "title": "重启水磨坊水轮", "detail": "开启水闸 [G] 推动水轮磨粉，并用橡木水桶 [2] 接水倒入蓝石槽", "completed": false},
-		{"id": "q_capital_tour", "title": "巡行烬冠王城六大城区", "detail": "按 [M] 开启舆图浏览港湾、集市、公会台地与王城穹顶", "completed": false},
+		{"id": "q_hydro_mill", "title": "重启水磨坊水轮", "detail": "开启水闸推动水轮磨粉，并用橡木水桶接水倒入蓝石槽", "completed": false},
+		{"id": "q_capital_tour", "title": "巡行灰帆港六大城区", "detail": "开启舆图浏览港湾、集市、公会台地与王城穹顶", "completed": false},
 	]
 	if _panels != null:
 		_panels.configure_districts(_district_entries)
-	update_compass(0.0, _player_pos_cache)
-	update_minimap(_player_pos_cache, 0.0, _active_district_id, _minimap_blips)
+	update_compass(18.0, _player_pos_cache)
+	update_minimap(_player_pos_cache, 18.0, _active_district_id, _minimap_blips)
 	_refresh_quest_tracker_card(_quests_cache)
 	_refresh_character_tag()
-	_refresh_world_pill()
+	_refresh_season_capsule()
 
 
 func _auto_bind_sibling_player() -> void:
@@ -2088,30 +2596,42 @@ func _rebuild_compass_markers_from_districts() -> void:
 	_compass_markers = out
 
 
-func _refresh_world_pill() -> void:
-	if _world_pill_label != null:
-		_world_pill_label.text = "%s | %s | %s" % [_clock_text, _weather_text, _biome_name_text]
-		if _minimap_holder != null:
-			_minimap_holder.reset_size()
+func _refresh_season_capsule() -> void:
+	if _season_label != null:
+		var season_part: String = "初春" if (_clock_text.is_empty() or _clock_text.begins_with("第")) else _clock_text
+		var w_part: String = _weather_text if not _weather_text.is_empty() else "天气晴朗"
+		if not w_part.begins_with("天气") and w_part.length() <= 2:
+			w_part = "天气" + w_part
+		_season_label.text = "%s | %s" % [season_part, w_part]
 
 
 func _refresh_character_tag() -> void:
-	if _char_tag_label == null:
-		return
 	var cprof: Dictionary = _panels.get_character_profile() if _panels != null else {}
 	var race_zh: String = str(cprof.get("race_name_zh", "晨星人类"))
 	var cls_zh: String = str(cprof.get("main_class_zh", "剑咏者"))
-	var lvl: int = int(cprof.get("level", 5))
+	var lvl: int = int(cprof.get("level", 8))
 	var prof_zh: String = str(cprof.get("sub_prof_zh", "锻造工匠"))
 	var plvl: int = int(cprof.get("sub_prof_level", 2))
-	var mode_tag: String = "回合" if _is_turn_based else "实时"
-	_char_tag_label.text = "%s | %s Lv.%d | %s Lv.%d [%s]" % [race_zh, cls_zh, lvl, prof_zh, plvl, mode_tag]
+	_char_tag_text_cache = "%s | %s Lv.%d | %s Lv.%d" % [race_zh, cls_zh, lvl, prof_zh, plvl]
+
+
+func _refresh_leader_portrait() -> void:
+	var tex: Texture2D = SeedAtlasIconHelper.get_portrait_texture(_active_race_id)
+	if tex == null:
+		return
+	if _leader_portrait_rect != null:
+		_leader_portrait_rect.texture = tex
+	if not _party_portraits.is_empty() and _party_portraits[0] != null:
+		_party_portraits[0].texture = tex
 
 
 func _sanitize_quest_text(raw: String) -> String:
 	var txt: String = raw.replace(" \u00b7 ", "\u00b7")
-	txt = txt.replace("水/火/冰术 [3/4/5]", "水术/火术 [3/4] 或精铁矿镐 [5]")
-	txt = txt.replace("水/火/冰术[3/4/5]", "水术/火术 [3/4] 或精铁矿镐 [5]")
+	txt = txt.replace("水/火/冰术 [3/4/5]", "水术/火术或精铁矿镐")
+	txt = txt.replace("水/火/冰术[3/4/5]", "水术/火术或精铁矿镐")
+	txt = txt.replace("Rust 权威水力核算", "水磨坊水力记录")
+	txt = txt.replace("0 J 守恒误差", "运转顺畅")
+	txt = txt.replace("0 模糊滤镜", "")
 	return txt
 
 
@@ -2144,25 +2664,7 @@ func _refresh_quest_tracker_card(quests: Array[Dictionary]) -> void:
 		else:
 			lines.append("%s %s" % [mark, title])
 		shown += 1
-	_quest_objectives_label.text = "\n".join(lines) if not lines.is_empty() else "[进行中] 自由探索灰帆港水磨坊"
-	_update_quest_tracker_dynamic_height(_get_logical_viewport_size().y)
-
-
-func _update_quest_tracker_dynamic_height(vp_h: float) -> void:
-	if _quest_tracker_panel == null or _quest_scroll == null or _quest_objectives_label == null:
-		return
-	var max_scroll_h: float = clampf(vp_h * 0.27, 68.0, 210.0)
-	var needed_h: float = _quest_objectives_label.get_combined_minimum_size().y
-	# Account cleanly for wrapped line count even before first draw pass in headless mode.
-	var est_chars_per_line: float = maxf(12.0, floorf((_quest_objectives_label.custom_minimum_size.x - 4.0) / 11.5))
-	var line_count: int = 0
-	for raw_ln: String in _quest_objectives_label.text.split("\n"):
-		line_count += maxi(1, int(ceilf(float(maxi(1, raw_ln.length())) / est_chars_per_line)))
-	var est_h: float = float(line_count) * 18.0 + 4.0
-	var target_scroll_h: float = clampf(maxf(needed_h, est_h), 32.0, max_scroll_h)
-	_quest_scroll.custom_minimum_size = Vector2(_quest_objectives_label.custom_minimum_size.x, target_scroll_h)
-	_quest_tracker_panel.offset_bottom = _quest_tracker_panel.offset_top
-	_quest_tracker_panel.reset_size()
+	_quest_objectives_label.text = "\n".join(lines) if not lines.is_empty() else "[进行中] 自由探索灰帆自由港"
 
 
 func _get_combined_quests() -> Array[Dictionary]:
@@ -2180,27 +2682,16 @@ func _refresh_hotbar_visuals() -> void:
 	for i: int in range(_hotbar_panels.size()):
 		var slot_num: int = i + 1
 		var is_sel: bool = (slot_num == _active_slot)
-		var bg: Color = CC_SEA if is_sel else CC_NIGHT
-		var border: Color = CC_FLAME if is_sel else CC_HAIRLINE
-		var style: StyleBoxFlat = _make_plate_style(bg, border, 4.0, 3.0, 3, 2 if is_sel else 1, 0)
+		var bg: Color = Color("#20424a") if is_sel else Color("#142f37")
+		var border: Color = CC_FLAME if is_sel else CC_HUD_EDGE
+		var style: StyleBoxFlat = _make_plate_style(bg, border, 2.0, 2.0, 1, 2 if is_sel else 1, 0)
 		if is_sel:
 			style.border_width_top = 2
 			style.border_width_right = 2
 			style.border_width_bottom = 2
 		_hotbar_panels[i].add_theme_stylebox_override("panel", style)
-
-		var def: Dictionary = HOTBAR_DEFS[i]
-		var tag_str: String = str(def["short_zh"])
-		if slot_num == 2 and _bucket_liters_hint > 0.01:
-			tag_str = "%.1fL" % _bucket_liters_hint
-		_hotbar_labels[i].text = tag_str
-		_hotbar_labels[i].add_theme_color_override("font_color", CC_SALT if is_sel else CC_MIST)
 		if i < _hotbar_num_labels.size():
-			_hotbar_num_labels[i].add_theme_color_override("font_color", CC_OCHRE if is_sel else Color(CC_OCHRE.r, CC_OCHRE.g, CC_OCHRE.b, 0.78))
-		if i < _hotbar_icons.size():
-			_hotbar_icons[i].is_active = is_sel
-			_hotbar_icons[i].fill_ratio = (_bucket_liters_hint / 28.0) if slot_num == 2 else 0.0
-			_hotbar_icons[i].queue_redraw()
+			_hotbar_num_labels[i].add_theme_color_override("font_color", CC_OCHRE if is_sel else CC_SALT)
 
 
 func _on_hotbar_slot_clicked(slot_num: int) -> void:
@@ -2211,8 +2702,7 @@ func _on_hotbar_slot_clicked(slot_num: int) -> void:
 
 
 func _on_panels_visibility_changed(is_open: bool, panel_name: String) -> void:
-	if _reticle_canvas != null:
-		_reticle_canvas.visible = not is_open
+	_set_world_hud_visibility(not is_open and not _dialogue_open)
 	modal_visibility_changed.emit(is_open, panel_name)
 
 
@@ -2234,35 +2724,29 @@ func _rebuild_dialogue_choice_buttons(choices: Array[Dictionary]) -> void:
 		_dialogue_choices.append(ch)
 		if _dialogue_choices_row != null:
 			var btn := Button.new()
-			btn.text = "%d. %s" % [i + 1, str(ch["label"])]
-			btn.custom_minimum_size = Vector2(0.0, 32.0)
-			_style_paper_choice_button(btn, i == 0)
+			btn.text = str(ch["label"])
+			btn.custom_minimum_size = Vector2(0.0, 33.0)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.clip_text = true
+			_style_ots_dialogue_chip(btn, i == 0)
 			btn.pressed.connect(_on_dialogue_choice_pressed.bind(str(ch["id"])))
 			_dialogue_choices_row.add_child(btn)
 
 
-func _style_paper_choice_button(btn: Button, is_primary: bool) -> void:
+func _style_ots_dialogue_chip(btn: Button, is_primary: bool) -> void:
 	if _font_copy != null:
 		btn.add_theme_font_override("font", _font_copy)
 	btn.add_theme_font_size_override("font_size", 12)
-	if is_primary:
-		btn.add_theme_color_override("font_color", CC_SALT)
-		btn.add_theme_color_override("font_hover_color", CC_SALT)
-		btn.add_theme_color_override("font_pressed_color", CC_SALT)
-		btn.add_theme_stylebox_override("normal", _make_plate_style(CC_RUST, CC_RUST, 12.0, 5.0, 3, 1, 0))
-		btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST_HOVER, CC_FLAME, 12.0, 5.0, 3, 1, 0))
-		btn.add_theme_stylebox_override("pressed", _make_plate_style(CC_RUST, CC_OCHRE, 12.0, 5.0, 3, 1, 0))
-	else:
-		btn.add_theme_color_override("font_color", CC_INK)
-		btn.add_theme_color_override("font_hover_color", CC_SALT)
-		btn.add_theme_color_override("font_pressed_color", CC_SALT)
-		btn.add_theme_stylebox_override("normal", _make_plate_style(CC_PAPER_FACING, CC_RULE, 12.0, 5.0, 3, 1, 0))
-		btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST, CC_RUST, 12.0, 5.0, 3, 1, 0))
-		btn.add_theme_stylebox_override("pressed", _make_plate_style(CC_RUST_HOVER, CC_FLAME, 12.0, 5.0, 3, 1, 0))
+	btn.add_theme_color_override("font_color", CC_SALT)
+	btn.add_theme_color_override("font_hover_color", CC_SALT)
+	btn.add_theme_color_override("font_pressed_color", CC_SALT)
+	var bg: Color = CC_RUST if is_primary else CC_SHOAL
+	btn.add_theme_stylebox_override("normal", _make_plate_style(bg, Color(0, 0, 0, 0), 10.0, 5.0, 2, 0, 0))
+	btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST, CC_OCHRE, 10.0, 5.0, 2, 1, 0))
+	btn.add_theme_stylebox_override("pressed", _make_plate_style(CC_RUST_HOVER, CC_FLAME, 10.0, 5.0, 2, 1, 0))
 
 
 func _make_close_medallion_button(on_pressed: Callable) -> Button:
-	## Circular 40x40 '×' close medallion (Freeport at Sundown standard; ZERO '[Esc]' text).
 	var btn := Button.new()
 	btn.name = "CloseMedallionButton"
 	btn.text = "×"
@@ -2349,40 +2833,27 @@ func _make_label(text_val: String, font_size: int, color_val: Color, use_display
 	return lbl
 
 
-func _make_bar(fill_color: Color) -> ProgressBar:
+func _make_bar(fill_color: Color, height_px: float = 8.0, bg_col: Color = Color("#020c12")) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.min_value = 0.0
 	bar.max_value = 100.0
 	bar.value = 100.0
 	bar.show_percentage = false
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.custom_minimum_size = Vector2(0.0, 9.0)
+	bar.custom_minimum_size = Vector2(0.0, height_px)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = CC_NIGHT
-	bg.border_color = CC_HAIRLINE
-	bg.border_width_left = 1
-	bg.border_width_top = 1
-	bg.border_width_right = 1
-	bg.border_width_bottom = 1
-	bg.corner_radius_top_left = 2
-	bg.corner_radius_top_right = 2
-	bg.corner_radius_bottom_left = 2
-	bg.corner_radius_bottom_right = 2
+	bg.bg_color = bg_col
 	bar.add_theme_stylebox_override("background", bg)
 
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = fill_color
-	fill.corner_radius_top_left = 2
-	fill.corner_radius_top_right = 2
-	fill.corner_radius_bottom_left = 2
-	fill.corner_radius_bottom_right = 2
 	bar.add_theme_stylebox_override("fill", fill)
 	return bar
 
 
-func _make_plate_style(bg_color: Color, border_color: Color, pad_x: float = 10.0, pad_y: float = 7.0, radius: int = 4, border_left_w: int = 1, shadow_sz: int = 6) -> StyleBoxFlat:
+func _make_plate_style(bg_color: Color, border_color: Color, pad_x: float = 10.0, pad_y: float = 7.0, radius: int = 2, border_left_w: int = 1, shadow_sz: int = 6) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = bg_color
 	style.border_color = border_color

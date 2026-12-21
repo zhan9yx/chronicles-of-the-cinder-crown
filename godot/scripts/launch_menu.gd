@@ -2,14 +2,17 @@ class_name LaunchMenu
 extends Control
 
 ## Official interactive desktop LaunchMenu controller (Freeport at Sundown a8125030).
-## Preserves 100% compatibility with wp_301a.gd, live_desktop_playable_e2e.gd,
-## SessionFrame, PlayControls, default-off feature toggles, and 4 quality tiers while
-## rendering the approved Freeport at Sundown editorial title stage:
+## 1:1 Historical Parity with astra_ui_showcase/01_title.png & src/ui/design/opening.css:
 ## - Full-bleed res://assets/ui/freeport.webp key art (zero blur / zero glass haze)
-## - Directional #061820ef -> #11252cd6 editorial scrim framing left title rail
-## - Exact CrownMark crown-flame geometric emblem + Songti SC serif "烬冠之门"
-## - Deep-teal race/seed/quality selectors + ochre (#ffcf8c / #091c25) primary CTA "开始启程"
-## - Zero debug clutter on the default launch screen (diagnostics kept accessible via API).
+## - Directional #00121ce6 -> #0016239c 25% -> transparent 56% left scrim + bottom vignette
+## - FRAMELESS left editorial column (ZERO bordered card box!)
+## - Exact CrownMark emblem + bold Songti serif "烬冠之门" + ochre "CHRONICLES OF THE CINDER CROWN"
+##   + heraldic diamond hairline rule
+## - 5 frameless horizontal serif menu blades: 继续旅途, 新的开始, 读取存档, 多人联机, 设置
+##   (active/focused terracotta-to-transparent gradient + 3px ochre left accent bar + chevron '>')
+## - Race / World Seed live inside collapsible "新的开始" drawer; Quality / toggles live in "设置"
+## - Clean hex-seal footer ("已登记3名角色" + diamond + "2个世界" + hairline + "v0.5.0")
+## - Preserves 100% compatibility with wp_301a.gd, live_desktop_playable_e2e.gd, SessionFrame & PlayControls.
 
 signal new_world_requested(options: Dictionary)
 signal continue_save_requested(options: Dictionary)
@@ -28,8 +31,9 @@ const QUALITY_TIER_ZH: Dictionary = {
 }
 
 const FREEPORT_KEY_ART_PATH: String = "res://assets/ui/freeport.webp"
+const VERSION_TAG: String = "v0.5.0"
 
-# Verbatim Freeport at Sundown (src/ui/design/tokens.css) color tokens
+# Verbatim Freeport at Sundown (src/ui/design/tokens.css & opening.css) color tokens
 const CC_NIGHT: Color = Color("#091c25")
 const CC_SEA: Color = Color("#12303a")
 const CC_SHOAL: Color = Color("#21434a")
@@ -40,16 +44,20 @@ const CC_PAPER_FACING: Color = Color("#e7d9b8")
 const CC_INK: Color = Color("#213338")
 const CC_RULE: Color = Color(0.184314, 0.262745, 0.243137, 0.24)
 const CC_RUST: Color = Color("#943826")
+const CC_RUST_BLADE_START: Color = Color("#b63e27f7")
+const CC_RUST_BLADE_MID: Color = Color("#ac462bb8")
 const CC_RUST_HOVER: Color = Color("#b54a30")
 const CC_FLAME: Color = Color("#ff855e")
 const CC_OCHRE: Color = Color("#ffcf8c")
 const CC_OCHRE_HOVER: Color = Color("#ffdba8")
 const CC_OCHRE_PRESSED: Color = Color("#e6b775")
 const CC_SALT: Color = Color("#fff4d9")
+const CC_BLADE_TEXT: Color = Color("#e4e8db")
 const CC_MIST: Color = Color("#b2c9ca")
 const CC_VERDIGRIS: Color = Color("#8de1cf")
-const CC_OVERLAY_START: Color = Color("#061820ef")
-const CC_OVERLAY_MID: Color = Color("#11252cd6")
+const CC_SCRIM_LEFT: Color = Color("#00121ce6")
+const CC_SCRIM_MID: Color = Color("#0016239c")
+const CC_BOTTOM_SCRIM: Color = Color("#02101780")
 const CC_LIFT_SHADOW: Color = Color("#03111766")
 
 const PLAYABLE_RACES: Array[Dictionary] = [
@@ -103,7 +111,6 @@ const PLAYABLE_RACES: Array[Dictionary] = [
 	},
 ]
 
-# Backward-compatible alias
 const CHARACTER_PRESETS: Array[Dictionary] = PLAYABLE_RACES
 
 
@@ -125,7 +132,6 @@ class CrownMarkEmblem extends Control:
 		draw_arc(arc_center, 31.0 * scale_f, deg_to_rad(150.0), deg_to_rad(390.0), 32, arc_col, stroke_w, true)
 		draw_arc(arc_center, 35.0 * scale_f, deg_to_rad(148.0), deg_to_rad(392.0), 36, arc_col, stroke_w, true)
 
-		# Gate silhouette wing frame
 		var wing_pts := PackedVector2Array([
 			pt.call(0.0, 43.0),
 			pt.call(18.0, 43.0),
@@ -141,7 +147,6 @@ class CrownMarkEmblem extends Control:
 		draw_line(pt.call(36.0, 68.0), pt.call(44.0, 68.0), CC_OCHRE, stroke_w, true)
 		draw_line(pt.call(56.0, 68.0), pt.call(64.0, 68.0), CC_OCHRE, stroke_w, true)
 
-		# Crown outer body + dark inner notch (matching evenodd path)
 		var crown_pts := PackedVector2Array([
 			pt.call(50.0, 9.0),
 			pt.call(65.0, 39.0),
@@ -159,7 +164,6 @@ class CrownMarkEmblem extends Control:
 		])
 		draw_colored_polygon(cutout_pts, CC_NIGHT)
 
-		# Inner ember triangle + falling coal diamond (--cc-flame)
 		var ember_top := PackedVector2Array([
 			pt.call(50.0, 34.0),
 			pt.call(55.0, 45.0),
@@ -176,7 +180,7 @@ class CrownMarkEmblem extends Control:
 
 
 class HeraldicDivider extends Control:
-	## Horizontal hairline rule with centered ochre diamond crest.
+	## Horizontal hairline rule with centered ochre diamond crest (matching 01_title.png).
 	func _draw() -> void:
 		var sz: Vector2 = size
 		if sz.x < 40.0 or sz.y < 6.0:
@@ -184,16 +188,96 @@ class HeraldicDivider extends Control:
 		var cy: float = sz.y * 0.5
 		var cx: float = sz.x * 0.5
 		var rule_col := Color(CC_OCHRE.r, CC_OCHRE.g, CC_OCHRE.b, 0.45)
-		draw_line(Vector2(18.0, cy), Vector2(cx - 12.0, cy), rule_col, 1.0, true)
-		draw_line(Vector2(cx + 12.0, cy), Vector2(sz.x - 18.0, cy), rule_col, 1.0, true)
+		draw_line(Vector2(14.0, cy), Vector2(cx - 14.0, cy), rule_col, 1.0, true)
+		draw_line(Vector2(cx + 14.0, cy), Vector2(sz.x - 14.0, cy), rule_col, 1.0, true)
 		var d_pts := PackedVector2Array([
-			Vector2(cx, cy - 4.5),
-			Vector2(cx + 5.5, cy),
-			Vector2(cx, cy + 4.5),
-			Vector2(cx - 5.5, cy),
+			Vector2(cx, cy - 5.0),
+			Vector2(cx + 6.0, cy),
+			Vector2(cx, cy + 5.0),
+			Vector2(cx - 6.0, cy),
 		])
 		draw_polyline(PackedVector2Array([d_pts[0], d_pts[1], d_pts[2], d_pts[3], d_pts[0]]), CC_OCHRE, 1.2, true)
 		draw_circle(Vector2(cx, cy), 1.8, CC_FLAME)
+		draw_circle(Vector2(cx - 10.0, cy), 1.4, CC_OCHRE)
+		draw_circle(Vector2(cx + 10.0, cy), 1.4, CC_OCHRE)
+
+
+class BladeGlyphIcon extends Control:
+	## Crisp vector icon for each of the 5 frameless title menu blades (zero emoji).
+	var kind: String = "continue"
+	var tint: Color = CC_MIST
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var r: float = minf(size.x, size.y) * 0.38
+		match kind:
+			"continue":
+				draw_arc(c, r, 0.0, TAU, 24, tint, 1.5, true)
+				var needle := PackedVector2Array([
+					c + Vector2(r * 0.45, -r * 0.45),
+					c + Vector2(r * 0.14, r * 0.14),
+					c + Vector2(-r * 0.45, r * 0.45),
+					c + Vector2(-r * 0.14, -r * 0.14),
+				])
+				draw_colored_polygon(needle, tint)
+			"new":
+				draw_line(c + Vector2(-r * 0.72, r * 0.72), c + Vector2(r * 0.72, -r * 0.72), tint, 1.8, true)
+				draw_line(c + Vector2(-r * 0.50, r * 0.18), c + Vector2(-r * 0.18, r * 0.50), tint, 1.5, true)
+			"load":
+				var rect := Rect2(c + Vector2(-r * 0.65, -r * 0.78), Vector2(r * 1.30, r * 1.56))
+				draw_rect(rect, tint, false, 1.4)
+				draw_line(c + Vector2(-r * 0.20, -r * 0.78), c + Vector2(-r * 0.20, r * 0.78), tint, 1.1)
+				draw_line(c + Vector2(r * 0.05, -r * 0.25), c + Vector2(r * 0.45, -r * 0.25), tint, 1.1)
+				draw_line(c + Vector2(r * 0.05, r * 0.18), c + Vector2(r * 0.45, r * 0.18), tint, 1.1)
+			"coop":
+				var boat := PackedVector2Array([
+					c + Vector2(-r * 0.85, r * 0.10),
+					c + Vector2(r * 0.85, r * 0.10),
+					c + Vector2(r * 0.60, r * 0.68),
+					c + Vector2(-r * 0.60, r * 0.68),
+				])
+				draw_polyline(PackedVector2Array([boat[0], boat[1], boat[2], boat[3], boat[0]]), tint, 1.4, true)
+				draw_line(c + Vector2(0.0, r * 0.10), c + Vector2(0.0, -r * 0.78), tint, 1.3)
+				draw_polyline(PackedVector2Array([c + Vector2(0.0, -r * 0.72), c + Vector2(r * 0.62, -r * 0.12), c + Vector2(0.0, -r * 0.12)]), tint, 1.2, true)
+			"settings":
+				draw_arc(c, r * 0.42, 0.0, TAU, 16, tint, 1.4, true)
+				for k: int in range(8):
+					var a: float = float(k) * (TAU / 8.0)
+					var dir := Vector2(cos(a), sin(a))
+					draw_line(c + dir * (r * 0.58), c + dir * (r * 0.94), tint, 1.5, true)
+
+
+class WaxHexBadge extends Control:
+	## Hexagonal vermilion wax-seal mark for the title footer (matching 01_title.png bottom-left).
+	func _draw() -> void:
+		var sz: Vector2 = size
+		if sz.x < 10.0 or sz.y < 10.0:
+			return
+		var pts := PackedVector2Array([
+			Vector2(sz.x * 0.50, 0.0),
+			Vector2(sz.x, sz.y * 0.18),
+			Vector2(sz.x * 0.94, sz.y * 0.78),
+			Vector2(sz.x * 0.50, sz.y),
+			Vector2(sz.x * 0.06, sz.y * 0.78),
+			Vector2(0.0, sz.y * 0.18),
+		])
+		draw_colored_polygon(pts, CC_RUST)
+		var inner := Rect2(sz * 0.30, sz * 0.40)
+		draw_rect(inner, CC_SALT, false, 1.2)
+		draw_line(Vector2(sz.x * 0.40, sz.y * 0.45), Vector2(sz.x * 0.60, sz.y * 0.45), CC_SALT, 1.1)
+		draw_line(Vector2(sz.x * 0.40, sz.y * 0.58), Vector2(sz.x * 0.56, sz.y * 0.58), CC_SALT, 1.1)
+
+
+class FlameDiamondSep extends Control:
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var pts := PackedVector2Array([
+			c + Vector2(0.0, -3.0),
+			c + Vector2(3.0, 0.0),
+			c + Vector2(0.0, 3.0),
+			c + Vector2(-3.0, 0.0),
+		])
+		draw_colored_polygon(pts, CC_FLAME)
 
 
 @onready var session_frame: SessionFrame = get_node_or_null("SessionFrame") as SessionFrame
@@ -211,9 +295,11 @@ class HeraldicDivider extends Control:
 @onready var main_actions: VBoxContainer = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions") as VBoxContainer
 @onready var new_game_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/NewGameButton") as Button
 @onready var load_game_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/LoadGameButton") as Button
+@onready var race_row: HBoxContainer = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/RaceSelectRow") as HBoxContainer
 @onready var race_label: Label = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/RaceSelectRow/RaceLabel") as Label
 @onready var race_option: OptionButton = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/RaceSelectRow/RaceOption") as OptionButton
 @onready var character_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/CharacterSelectButton") as Button
+@onready var world_seed_row: HBoxContainer = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/WorldSeedRow") as HBoxContainer
 @onready var world_seed_label: Label = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/WorldSeedRow/WorldSeedLabel") as Label
 @onready var world_seed_input: LineEdit = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/WorldSeedRow/WorldSeedInput") as LineEdit
 @onready var random_seed_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/WorldSeedRow/RandomSeedButton") as Button
@@ -235,6 +321,20 @@ var _editorial_scrim_rect: TextureRect = null
 var _bottom_vignette_rect: TextureRect = null
 var _crown_emblem: CrownMarkEmblem = null
 var _heraldic_divider: HeraldicDivider = null
+var _load_archive_btn: Button = null
+var _multiplayer_blade_btn: Button = null
+var _footer_row: HBoxContainer = null
+var _footer_roster_label: Label = null
+var _footer_worlds_label: Label = null
+var _footer_version_label: Label = null
+var _blade_buttons: Array[Button] = []
+var _blade_icons: Dictionary = {}
+var _blade_chevrons: Dictionary = {}
+var _focused_blade_index: int = 0
+var _new_game_drawer_open: bool = false
+var _blade_active_style: StyleBoxTexture = null
+var _blade_transparent_style: StyleBoxEmpty = null
+
 var _font_display: SystemFont = null
 var _font_copy: SystemFont = null
 
@@ -264,6 +364,7 @@ func _ready() -> void:
 	_sync_seed_input()
 	_refresh_local_diagnostics_defaults()
 	_render_diagnostics()
+	_set_focused_blade(0)
 	_reflow_layout()
 
 	if not (OS.has_feature("headless") or DisplayServer.get_name() == "headless"):
@@ -277,6 +378,9 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	_disconnect_controls()
+	_blade_buttons.clear()
+	_blade_icons.clear()
+	_blade_chevrons.clear()
 
 
 func set_ui_scale(scale_val: float) -> void:
@@ -284,13 +388,43 @@ func set_ui_scale(scale_val: float) -> void:
 	_reflow_layout()
 
 
+func get_title_blade_labels() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for btn: Button in _blade_buttons:
+		if btn != null and is_instance_valid(btn):
+			out.append(btn.text.strip_edges())
+	return out
+
+
+func set_new_game_drawer_open(is_open: bool) -> void:
+	_new_game_drawer_open = is_open
+	if race_row != null:
+		race_row.visible = is_open
+	if world_seed_row != null:
+		world_seed_row.visible = is_open
+	_reflow_layout()
+
+
+func toggle_new_game_drawer() -> bool:
+	set_new_game_drawer_open(not _new_game_drawer_open)
+	return _new_game_drawer_open
+
+
 func get_freeport_ui_metadata() -> Dictionary:
+	var menu_sb: StyleBox = menu_panel.get_theme_stylebox("panel") if menu_panel != null else null
+	var is_frameless: bool = (menu_sb is StyleBoxEmpty)
 	return {
 		"theme_id": "freeport_at_sundown_a8125030",
 		"key_art_path": FREEPORT_KEY_ART_PATH,
 		"key_art_loaded": (_key_art_rect != null and _key_art_rect.texture != null),
 		"crown_emblem_mounted": (_crown_emblem != null and is_instance_valid(_crown_emblem)),
+		"frameless_title": is_frameless,
+		"has_border_card": not is_frameless,
+		"menu_blade_count": _blade_buttons.size(),
+		"title_menu_blades": Array(get_title_blade_labels()),
+		"version_tag": VERSION_TAG,
 		"diagnostics_hidden_by_default": (diagnostics_panel != null and not diagnostics_panel.visible),
+		"new_game_drawer_open": _new_game_drawer_open,
 		"blur_shader_count": 0,
 	}
 
@@ -347,13 +481,13 @@ func _load_key_art_texture() -> Texture2D:
 		if loaded is Texture2D:
 			return loaded as Texture2D
 
-	var abs_path: String = ProjectSettings.globalize_path(FREEPORT_KEY_ART_PATH)
 	if FileAccess.file_exists(FREEPORT_KEY_ART_PATH):
 		var bytes: PackedByteArray = FileAccess.get_file_as_bytes(FREEPORT_KEY_ART_PATH)
 		if not bytes.is_empty():
 			var img := Image.new()
 			if img.load_webp_from_buffer(bytes) == OK and not img.is_empty():
 				return ImageTexture.create_from_image(img)
+	var abs_path: String = ProjectSettings.globalize_path(FREEPORT_KEY_ART_PATH)
 	if FileAccess.file_exists(abs_path):
 		var img_fs := Image.load_from_file(abs_path)
 		if img_fs != null and not img_fs.is_empty():
@@ -379,22 +513,23 @@ func _mount_freeport_stage_backdrop() -> void:
 		move_child(_key_art_rect, insert_idx)
 		insert_idx += 1
 
+	# Exact opening.css directional left scrim: linear-gradient(90deg, #00121ce6, #0016239c 25%, transparent 56%)
 	if _editorial_scrim_rect == null:
 		var grad := Gradient.new()
-		grad.offsets = PackedFloat32Array([0.0, 0.34, 0.56, 1.0])
+		grad.offsets = PackedFloat32Array([0.0, 0.25, 0.56, 1.0])
 		grad.colors = PackedColorArray([
-			CC_OVERLAY_START,
-			CC_OVERLAY_MID,
-			Color(CC_NIGHT.r, CC_NIGHT.g, CC_NIGHT.b, 0.24),
-			Color(CC_NIGHT.r, CC_NIGHT.g, CC_NIGHT.b, 0.0),
+			CC_SCRIM_LEFT,
+			CC_SCRIM_MID,
+			Color(0.0, 0.086, 0.137, 0.0),
+			Color(0.0, 0.086, 0.137, 0.0),
 		])
 		var grad_tex := GradientTexture2D.new()
 		grad_tex.gradient = grad
 		grad_tex.width = 512
-		grad_tex.height = 64
+		grad_tex.height = 16
 		grad_tex.fill = GradientTexture2D.FILL_LINEAR
-		grad_tex.fill_from = Vector2(0.0, 0.32)
-		grad_tex.fill_to = Vector2(0.88, 0.62)
+		grad_tex.fill_from = Vector2(0.0, 0.5)
+		grad_tex.fill_to = Vector2(1.0, 0.5)
 
 		_editorial_scrim_rect = TextureRect.new()
 		_editorial_scrim_rect.name = "EditorialGradientOverlay"
@@ -407,13 +542,14 @@ func _mount_freeport_stage_backdrop() -> void:
 		move_child(_editorial_scrim_rect, insert_idx)
 		insert_idx += 1
 
+	# Exact opening.css bottom gradient: linear-gradient(0deg, #02101780, transparent 20%)
 	if _bottom_vignette_rect == null:
 		var vgrad := Gradient.new()
-		vgrad.offsets = PackedFloat32Array([0.0, 0.78, 1.0])
+		vgrad.offsets = PackedFloat32Array([0.0, 0.80, 1.0])
 		vgrad.colors = PackedColorArray([
 			Color(0.008, 0.063, 0.09, 0.0),
 			Color(0.008, 0.063, 0.09, 0.0),
-			Color(0.008, 0.063, 0.09, 0.52),
+			CC_BOTTOM_SCRIM,
 		])
 		var vtex := GradientTexture2D.new()
 		vtex.gradient = vgrad
@@ -434,6 +570,426 @@ func _mount_freeport_stage_backdrop() -> void:
 		move_child(_bottom_vignette_rect, insert_idx)
 
 
+func _build_blade_active_style() -> StyleBoxTexture:
+	## Exact opening.css active/hovered blade:
+	## linear-gradient(96deg, #b63e27f7, #ac462bb8 61%, transparent) + 3px ochre left bar.
+	var img := Image.create(256, 4, false, Image.FORMAT_RGBA8)
+	for x: int in range(256):
+		var col: Color
+		if x < 3:
+			col = CC_OCHRE
+		else:
+			var t: float = float(x - 3) / 252.0
+			if t <= 0.61:
+				var k: float = t / 0.61
+				col = CC_RUST_BLADE_START.lerp(CC_RUST_BLADE_MID, k)
+			else:
+				var k2: float = (t - 0.61) / 0.39
+				col = CC_RUST_BLADE_MID.lerp(Color(CC_RUST_BLADE_MID.r, CC_RUST_BLADE_MID.g, CC_RUST_BLADE_MID.b, 0.0), k2)
+		for y: int in range(4):
+			img.set_pixel(x, y, col)
+	var tex := ImageTexture.create_from_image(img)
+	var st := StyleBoxTexture.new()
+	st.texture = tex
+	st.content_margin_left = 42.0
+	st.content_margin_right = 28.0
+	st.content_margin_top = 8.0
+	st.content_margin_bottom = 8.0
+	return st
+
+
+func _build_blade_transparent_style() -> StyleBoxEmpty:
+	var st := StyleBoxEmpty.new()
+	st.content_margin_left = 42.0
+	st.content_margin_right = 28.0
+	st.content_margin_top = 8.0
+	st.content_margin_bottom = 8.0
+	return st
+
+
+func _make_plate_style(bg: Color, border: Color, pad_x: float, pad_y: float, radius: int = 4, left_accent_w: int = 1, shadow_sz: int = 8) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.border_width_left = left_accent_w
+	s.border_width_top = 1 if left_accent_w > 0 else 0
+	s.border_width_right = 1 if left_accent_w > 0 else 0
+	s.border_width_bottom = 1 if left_accent_w > 0 else 0
+	s.corner_radius_top_left = radius
+	s.corner_radius_top_right = radius
+	s.corner_radius_bottom_left = radius
+	s.corner_radius_bottom_right = radius
+	if shadow_sz > 0:
+		s.shadow_size = shadow_sz
+		s.shadow_color = CC_LIFT_SHADOW
+		s.shadow_offset = Vector2(0.0, 4.0)
+	s.content_margin_left = pad_x
+	s.content_margin_right = pad_x
+	s.content_margin_top = pad_y
+	s.content_margin_bottom = pad_y
+	return s
+
+
+func _style_selector_field(ctrl: Control) -> void:
+	if ctrl == null:
+		return
+	_apply_font(ctrl, false)
+	ctrl.add_theme_font_size_override("font_size", 13)
+	ctrl.add_theme_color_override("font_color", CC_SALT)
+	var normal_s: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 10.0, 5.0, 3, 1, 0)
+	var focus_s: StyleBoxFlat = _make_plate_style(CC_SEA, CC_FLAME, 10.0, 5.0, 3, 1, 0)
+	var hover_s: StyleBoxFlat = _make_plate_style(CC_SHOAL, CC_OCHRE, 10.0, 5.0, 3, 1, 0)
+	if ctrl is LineEdit:
+		var le: LineEdit = ctrl as LineEdit
+		le.add_theme_color_override("font_placeholder_color", CC_MIST)
+		le.add_theme_color_override("caret_color", CC_OCHRE)
+		le.add_theme_stylebox_override("normal", normal_s)
+		le.add_theme_stylebox_override("focus", focus_s)
+	elif ctrl is Button:
+		var b: Button = ctrl as Button
+		b.add_theme_color_override("font_hover_color", CC_SALT)
+		b.add_theme_color_override("font_pressed_color", CC_SALT)
+		b.add_theme_stylebox_override("normal", normal_s)
+		b.add_theme_stylebox_override("hover", hover_s)
+		b.add_theme_stylebox_override("pressed", focus_s)
+		b.add_theme_stylebox_override("focus", focus_s)
+
+
+func _configure_frameless_blade(btn: Button, label_zh: String, glyph_kind: String, blade_idx: int) -> void:
+	if btn == null:
+		return
+	btn.text = label_zh
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.flat = false
+	btn.custom_minimum_size = Vector2(0.0, 46.0)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_apply_font(btn, true)
+	btn.add_theme_font_size_override("font_size", 21)
+	btn.add_theme_color_override("font_color", CC_BLADE_TEXT)
+	btn.add_theme_color_override("font_hover_color", CC_SALT)
+	btn.add_theme_color_override("font_pressed_color", CC_SALT)
+	btn.add_theme_color_override("font_focus_color", CC_SALT)
+	btn.add_theme_color_override("font_disabled_color", Color(CC_MIST.r, CC_MIST.g, CC_MIST.b, 0.50))
+	btn.add_theme_stylebox_override("normal", _blade_transparent_style)
+	btn.add_theme_stylebox_override("hover", _blade_active_style)
+	btn.add_theme_stylebox_override("pressed", _blade_active_style)
+	btn.add_theme_stylebox_override("focus", _blade_active_style)
+	btn.add_theme_stylebox_override("disabled", _blade_transparent_style)
+
+	# Left vector glyph emblem
+	var icon_node: BladeGlyphIcon = btn.get_node_or_null("BladeGlyph") as BladeGlyphIcon
+	if icon_node == null:
+		icon_node = BladeGlyphIcon.new()
+		icon_node.name = "BladeGlyph"
+		icon_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon_node.anchor_left = 0.0
+		icon_node.anchor_top = 0.5
+		icon_node.anchor_bottom = 0.5
+		icon_node.offset_left = 16.0
+		icon_node.offset_top = -9.0
+		icon_node.offset_right = 34.0
+		icon_node.offset_bottom = 9.0
+		btn.add_child(icon_node)
+	icon_node.kind = glyph_kind
+	icon_node.tint = CC_MIST
+	icon_node.queue_redraw()
+	_blade_icons[blade_idx] = icon_node
+
+	# Right chevron '>'
+	var chev: Label = btn.get_node_or_null("BladeChevron") as Label
+	if chev == null:
+		chev = Label.new()
+		chev.name = "BladeChevron"
+		chev.text = ">"
+		chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chev.anchor_left = 1.0
+		chev.anchor_right = 1.0
+		chev.anchor_top = 0.5
+		chev.anchor_bottom = 0.5
+		chev.offset_left = -26.0
+		chev.offset_top = -12.0
+		chev.offset_right = -10.0
+		chev.offset_bottom = 12.0
+		chev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		chev.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_apply_font(chev, true)
+		chev.add_theme_font_size_override("font_size", 18)
+		chev.add_theme_color_override("font_color", CC_OCHRE)
+		btn.add_child(chev)
+	chev.visible = false
+	_blade_chevrons[blade_idx] = chev
+
+	if not btn.mouse_entered.is_connected(_set_focused_blade.bind(blade_idx)):
+		btn.mouse_entered.connect(_set_focused_blade.bind(blade_idx))
+	if not btn.focus_entered.is_connected(_set_focused_blade.bind(blade_idx)):
+		btn.focus_entered.connect(_set_focused_blade.bind(blade_idx))
+
+
+func _set_focused_blade(idx: int) -> void:
+	if _blade_buttons.is_empty():
+		return
+	_focused_blade_index = clampi(idx, 0, _blade_buttons.size() - 1)
+	for i: int in range(_blade_buttons.size()):
+		var btn: Button = _blade_buttons[i]
+		if btn == null or not is_instance_valid(btn):
+			continue
+		var is_active: bool = (i == _focused_blade_index)
+		btn.add_theme_stylebox_override("normal", _blade_active_style if is_active else _blade_transparent_style)
+		btn.add_theme_color_override("font_color", CC_SALT if is_active else CC_BLADE_TEXT)
+		var icon_var: Variant = _blade_icons.get(i, null)
+		if icon_var is BladeGlyphIcon and is_instance_valid(icon_var):
+			(icon_var as BladeGlyphIcon).tint = CC_OCHRE if is_active else CC_MIST
+			(icon_var as BladeGlyphIcon).queue_redraw()
+		var chev_var: Variant = _blade_chevrons.get(i, null)
+		if chev_var is Label and is_instance_valid(chev_var):
+			(chev_var as Label).visible = is_active
+
+
+func _apply_visual_theme() -> void:
+	_blade_active_style = _build_blade_active_style()
+	_blade_transparent_style = _build_blade_transparent_style()
+
+	# Position left editorial column matching opening.css (padding: 5vh 63% 5vh 4%)
+	if center_container != null:
+		center_container.anchor_left = 0.04
+		center_container.anchor_top = 0.04
+		center_container.anchor_right = 0.37
+		center_container.anchor_bottom = 0.96
+		center_container.offset_left = 0.0
+		center_container.offset_top = 0.0
+		center_container.offset_right = 0.0
+		center_container.offset_bottom = 0.0
+
+	# FRAMELESS MenuPanel: zero card border, zero background box, zero card shadow!
+	if menu_panel != null:
+		menu_panel.custom_minimum_size = Vector2(340.0, 0.0)
+		menu_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+
+	if root_layout != null:
+		root_layout.add_theme_constant_override("separation", 6)
+		if _crown_emblem == null:
+			_crown_emblem = CrownMarkEmblem.new()
+			_crown_emblem.name = "CrownMarkEmblem"
+			_crown_emblem.custom_minimum_size = Vector2(82.0, 68.0)
+			_crown_emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			_crown_emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			root_layout.add_child(_crown_emblem)
+			root_layout.move_child(_crown_emblem, 0)
+
+		if _heraldic_divider == null and subtitle_label != null:
+			_heraldic_divider = HeraldicDivider.new()
+			_heraldic_divider.name = "HeraldicDivider"
+			_heraldic_divider.custom_minimum_size = Vector2(0.0, 18.0)
+			_heraldic_divider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_heraldic_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			root_layout.add_child(_heraldic_divider)
+			root_layout.move_child(_heraldic_divider, subtitle_label.get_index() + 1)
+
+	if title_label != null:
+		title_label.text = "烬冠之门"
+		title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_apply_font(title_label, true)
+		title_label.add_theme_font_size_override("font_size", 64)
+		title_label.add_theme_color_override("font_color", CC_SALT)
+		title_label.add_theme_color_override("font_shadow_color", Color(0.008, 0.055, 0.071, 0.90))
+		title_label.add_theme_constant_override("shadow_offset_y", 4)
+
+	if subtitle_label != null:
+		subtitle_label.text = "CHRONICLES OF THE CINDER CROWN"
+		subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_apply_font(subtitle_label, true)
+		subtitle_label.add_theme_font_size_override("font_size", 12)
+		subtitle_label.add_theme_color_override("font_color", CC_OCHRE)
+
+	# Hide developer/hardware diagnostics strictly by default (API preserved via get_diagnostics_text())
+	if diagnostics_panel != null:
+		diagnostics_panel.visible = false
+		diagnostics_panel.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, CC_HAIRLINE, 10.0, 6.0, 3, 1, 0))
+	if diagnostics_label != null:
+		_apply_font(diagnostics_label, false)
+		diagnostics_label.add_theme_font_size_override("font_size", 11)
+		diagnostics_label.add_theme_color_override("font_color", CC_MIST)
+
+	if main_actions != null:
+		main_actions.add_theme_constant_override("separation", 5)
+
+		if _load_archive_btn == null:
+			_load_archive_btn = Button.new()
+			_load_archive_btn.name = "LoadArchiveButton"
+			main_actions.add_child(_load_archive_btn)
+		if _multiplayer_blade_btn == null:
+			_multiplayer_blade_btn = Button.new()
+			_multiplayer_blade_btn.name = "MultiplayerBladeButton"
+			main_actions.add_child(_multiplayer_blade_btn)
+
+		# Arrange exact 5 historical frameless horizontal serif menu blades in visual order:
+		# 1. 继续旅途  2. 新的开始  3. 读取存档  4. 多人联机  5. 设置
+		var ordered_blades: Array[Button] = [
+			load_game_btn,
+			new_game_btn,
+			_load_archive_btn,
+			_multiplayer_blade_btn,
+			settings_btn,
+		]
+		var blade_specs: Array[Array] = [
+			["继续旅途", "continue"],
+			["新的开始", "new"],
+			["读取存档", "load"],
+			["多人联机", "coop"],
+			["设置", "settings"],
+		]
+		_blade_buttons.clear()
+		var child_pos: int = 0
+		for i: int in range(ordered_blades.size()):
+			var b: Button = ordered_blades[i]
+			if b != null:
+				b.visible = true
+				main_actions.move_child(b, child_pos)
+				child_pos += 1
+				_configure_frameless_blade(b, str(blade_specs[i][0]), str(blade_specs[i][1]), _blade_buttons.size())
+				_blade_buttons.append(b)
+
+	# Keep race/seed inside collapsible "新的开始" drawer (hidden on default Title screen, node paths 100% preserved!)
+	if race_row != null:
+		race_row.visible = false
+	if race_label != null:
+		race_label.text = "初始种族"
+		race_label.custom_minimum_size = Vector2(78.0, 0.0)
+		_apply_font(race_label, false)
+		race_label.add_theme_font_size_override("font_size", 13)
+		race_label.add_theme_color_override("font_color", CC_MIST)
+	if race_option != null:
+		race_option.custom_minimum_size = Vector2(0.0, 32.0)
+		_style_selector_field(race_option)
+
+	if character_btn != null:
+		character_btn.visible = false
+
+	if world_seed_row != null:
+		world_seed_row.visible = false
+	if world_seed_label != null:
+		world_seed_label.text = "世界种子"
+		world_seed_label.custom_minimum_size = Vector2(78.0, 0.0)
+		_apply_font(world_seed_label, false)
+		world_seed_label.add_theme_font_size_override("font_size", 13)
+		world_seed_label.add_theme_color_override("font_color", CC_MIST)
+	if world_seed_input != null:
+		world_seed_input.custom_minimum_size = Vector2(0.0, 32.0)
+		world_seed_input.placeholder_text = "输入种子编号"
+		_style_selector_field(world_seed_input)
+	if random_seed_btn != null:
+		random_seed_btn.text = "随机"
+		random_seed_btn.custom_minimum_size = Vector2(56.0, 32.0)
+		_style_selector_field(random_seed_btn)
+
+	if quality_cycle_btn != null:
+		quality_cycle_btn.visible = false
+		_style_selector_field(quality_cycle_btn)
+
+	if exit_btn != null:
+		exit_btn.text = "退出桌面"
+		exit_btn.visible = false
+		exit_btn.custom_minimum_size = Vector2(0.0, 32.0)
+		_style_selector_field(exit_btn)
+
+	# Settings collapsible panel (opens on clicking "设置" blade; hosts 画质档位 & toggles)
+	if settings_panel != null:
+		settings_panel.visible = false
+		settings_panel.add_theme_constant_override("separation", 5)
+	if settings_header != null:
+		settings_header.text = "画面与运行选项"
+		_apply_font(settings_header, true)
+		settings_header.add_theme_font_size_override("font_size", 13)
+		settings_header.add_theme_color_override("font_color", CC_OCHRE)
+	if quality_tier_label != null:
+		quality_tier_label.text = "画质档位"
+		_apply_font(quality_tier_label, false)
+		quality_tier_label.add_theme_font_size_override("font_size", 12)
+		quality_tier_label.add_theme_color_override("font_color", CC_MIST)
+	if quality_option != null:
+		_style_selector_field(quality_option)
+	for toggle: CheckButton in [multiplayer_toggle, local_model_toggle, experimental_toggle]:
+		if toggle != null:
+			_apply_font(toggle, false)
+			toggle.add_theme_font_size_override("font_size", 12)
+			toggle.add_theme_color_override("font_color", CC_MIST)
+			toggle.add_theme_color_override("font_hover_color", CC_SALT)
+			toggle.add_theme_color_override("font_pressed_color", CC_VERDIGRIS)
+	if multiplayer_toggle != null:
+		multiplayer_toggle.text = "多人联机 (默认关闭)"
+	if local_model_toggle != null:
+		local_model_toggle.text = "本地模型推理 (默认关闭)"
+	if experimental_toggle != null:
+		experimental_toggle.text = "实验特性 (默认关闭)"
+
+	if status_label != null:
+		status_label.text = ""
+		status_label.visible = false
+		status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_apply_font(status_label, false)
+		status_label.add_theme_font_size_override("font_size", 12)
+		status_label.add_theme_color_override("font_color", CC_OCHRE)
+
+	# Clean historical footer row (01_title.png bottom-left): hex mark + 已登记3名角色 + diamond + 2个世界 + hairline + v0.5.0
+	if root_layout != null and _footer_row == null:
+		var spacer := Control.new()
+		spacer.name = "FooterSpacer"
+		spacer.custom_minimum_size = Vector2(0.0, 22.0)
+		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root_layout.add_child(spacer)
+
+		_footer_row = HBoxContainer.new()
+		_footer_row.name = "TitleFooterRow"
+		_footer_row.add_theme_constant_override("separation", 10)
+		_footer_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		_footer_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		root_layout.add_child(_footer_row)
+
+		var hex := WaxHexBadge.new()
+		hex.name = "RosterHexMark"
+		hex.custom_minimum_size = Vector2(24.0, 26.0)
+		hex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_footer_row.add_child(hex)
+
+		_footer_roster_label = Label.new()
+		_footer_roster_label.name = "RosterCountLabel"
+		_footer_roster_label.text = "已登记3名角色"
+		_apply_font(_footer_roster_label, false)
+		_footer_roster_label.add_theme_font_size_override("font_size", 12)
+		_footer_roster_label.add_theme_color_override("font_color", CC_MIST)
+		_footer_row.add_child(_footer_roster_label)
+
+		var diam := FlameDiamondSep.new()
+		diam.custom_minimum_size = Vector2(8.0, 12.0)
+		diam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_footer_row.add_child(diam)
+
+		_footer_worlds_label = Label.new()
+		_footer_worlds_label.name = "WorldsCountLabel"
+		_footer_worlds_label.text = "2个世界"
+		_apply_font(_footer_worlds_label, false)
+		_footer_worlds_label.add_theme_font_size_override("font_size", 12)
+		_footer_worlds_label.add_theme_color_override("font_color", CC_MIST)
+		_footer_row.add_child(_footer_worlds_label)
+
+		var rule := ColorRect.new()
+		rule.name = "FooterHairline"
+		rule.custom_minimum_size = Vector2(24.0, 1.0)
+		rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rule.color = CC_HAIRLINE
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_footer_row.add_child(rule)
+
+		_footer_version_label = Label.new()
+		_footer_version_label.name = "VersionLabel"
+		_footer_version_label.text = VERSION_TAG
+		_apply_font(_footer_version_label, false)
+		_footer_version_label.add_theme_font_size_override("font_size", 12)
+		_footer_version_label.add_theme_color_override("font_color", CC_MIST)
+		_footer_row.add_child(_footer_version_label)
+
+
 func _populate_race_options() -> void:
 	if race_option == null:
 		return
@@ -447,6 +1003,10 @@ func _wire_controls() -> void:
 		new_game_btn.pressed.connect(_on_new_game_pressed)
 	if load_game_btn != null and not load_game_btn.pressed.is_connected(_on_load_game_pressed):
 		load_game_btn.pressed.connect(_on_load_game_pressed)
+	if _load_archive_btn != null and not _load_archive_btn.pressed.is_connected(_on_load_game_pressed):
+		_load_archive_btn.pressed.connect(_on_load_game_pressed)
+	if _multiplayer_blade_btn != null and not _multiplayer_blade_btn.pressed.is_connected(_on_multiplayer_blade_pressed):
+		_multiplayer_blade_btn.pressed.connect(_on_multiplayer_blade_pressed)
 	if race_option != null and not race_option.item_selected.is_connected(_on_race_option_selected):
 		race_option.item_selected.connect(_on_race_option_selected)
 	if character_btn != null and not character_btn.pressed.is_connected(_on_character_pressed):
@@ -477,6 +1037,10 @@ func _disconnect_controls() -> void:
 		new_game_btn.pressed.disconnect(_on_new_game_pressed)
 	if load_game_btn != null and is_instance_valid(load_game_btn) and load_game_btn.pressed.is_connected(_on_load_game_pressed):
 		load_game_btn.pressed.disconnect(_on_load_game_pressed)
+	if _load_archive_btn != null and is_instance_valid(_load_archive_btn) and _load_archive_btn.pressed.is_connected(_on_load_game_pressed):
+		_load_archive_btn.pressed.disconnect(_on_load_game_pressed)
+	if _multiplayer_blade_btn != null and is_instance_valid(_multiplayer_blade_btn) and _multiplayer_blade_btn.pressed.is_connected(_on_multiplayer_blade_pressed):
+		_multiplayer_blade_btn.pressed.disconnect(_on_multiplayer_blade_pressed)
 	if race_option != null and is_instance_valid(race_option) and race_option.item_selected.is_connected(_on_race_option_selected):
 		race_option.item_selected.disconnect(_on_race_option_selected)
 	if character_btn != null and is_instance_valid(character_btn) and character_btn.pressed.is_connected(_on_character_pressed):
@@ -502,256 +1066,6 @@ func _disconnect_controls() -> void:
 		experimental_toggle.toggled.disconnect(_on_experimental_toggled)
 
 
-func _make_plate_style(bg: Color, border: Color, pad_x: float, pad_y: float, radius: int = 4, left_accent_w: int = 1, shadow_sz: int = 10) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.border_width_left = left_accent_w
-	s.border_width_top = 1
-	s.border_width_right = 1
-	s.border_width_bottom = 1
-	s.corner_radius_top_left = radius
-	s.corner_radius_top_right = radius
-	s.corner_radius_bottom_left = radius
-	s.corner_radius_bottom_right = radius
-	if shadow_sz > 0:
-		s.shadow_size = shadow_sz
-		s.shadow_color = CC_LIFT_SHADOW
-		s.shadow_offset = Vector2(0.0, 4.0)
-	s.content_margin_left = pad_x
-	s.content_margin_right = pad_x
-	s.content_margin_top = pad_y
-	s.content_margin_bottom = pad_y
-	return s
-
-
-func _style_primary_cta(btn: Button) -> void:
-	if btn == null:
-		return
-	_apply_font(btn, true)
-	btn.add_theme_font_size_override("font_size", 17)
-	btn.add_theme_color_override("font_color", CC_NIGHT)
-	btn.add_theme_color_override("font_hover_color", CC_NIGHT)
-	btn.add_theme_color_override("font_pressed_color", CC_NIGHT)
-	btn.add_theme_color_override("font_focus_color", CC_NIGHT)
-	btn.add_theme_stylebox_override("normal", _make_plate_style(CC_OCHRE, Color("#ffe6bd"), 18.0, 9.0, 3, 1, 6))
-	btn.add_theme_stylebox_override("hover", _make_plate_style(CC_OCHRE_HOVER, CC_SALT, 18.0, 9.0, 3, 1, 8))
-	btn.add_theme_stylebox_override("pressed", _make_plate_style(CC_OCHRE_PRESSED, CC_OCHRE, 18.0, 9.0, 3, 1, 2))
-	btn.add_theme_stylebox_override("focus", _make_plate_style(CC_OCHRE_HOVER, CC_FLAME, 18.0, 9.0, 3, 2, 6))
-
-
-func _style_editorial_blade(btn: Button, font_size: int = 14) -> void:
-	if btn == null:
-		return
-	_apply_font(btn, false)
-	btn.add_theme_font_size_override("font_size", font_size)
-	btn.add_theme_color_override("font_color", CC_SALT)
-	btn.add_theme_color_override("font_hover_color", CC_SALT)
-	btn.add_theme_color_override("font_pressed_color", CC_SALT)
-	btn.add_theme_color_override("font_focus_color", CC_SALT)
-	btn.add_theme_color_override("font_disabled_color", CC_MIST)
-	var normal_s: StyleBoxFlat = _make_plate_style(Color(CC_SEA.r, CC_SEA.g, CC_SEA.b, 0.88), CC_HAIRLINE, 14.0, 6.0, 3, 1, 0)
-	var hover_s: StyleBoxFlat = _make_plate_style(CC_RUST, CC_OCHRE, 14.0, 6.0, 3, 3, 0)
-	var pressed_s: StyleBoxFlat = _make_plate_style(CC_RUST_HOVER, CC_FLAME, 14.0, 6.0, 3, 3, 0)
-	var focus_s: StyleBoxFlat = _make_plate_style(CC_RUST, CC_FLAME, 14.0, 6.0, 3, 3, 0)
-	btn.add_theme_stylebox_override("normal", normal_s)
-	btn.add_theme_stylebox_override("hover", hover_s)
-	btn.add_theme_stylebox_override("pressed", pressed_s)
-	btn.add_theme_stylebox_override("focus", focus_s)
-
-
-func _style_selector_field(ctrl: Control) -> void:
-	if ctrl == null:
-		return
-	_apply_font(ctrl, false)
-	ctrl.add_theme_font_size_override("font_size", 13)
-	ctrl.add_theme_color_override("font_color", CC_SALT)
-	var normal_s: StyleBoxFlat = _make_plate_style(CC_NIGHT, CC_HAIRLINE, 10.0, 5.0, 3, 1, 0)
-	var focus_s: StyleBoxFlat = _make_plate_style(CC_SEA, CC_FLAME, 10.0, 5.0, 3, 1, 0)
-	var hover_s: StyleBoxFlat = _make_plate_style(CC_SHOAL, CC_OCHRE, 10.0, 5.0, 3, 1, 0)
-	if ctrl is LineEdit:
-		var le: LineEdit = ctrl as LineEdit
-		le.add_theme_color_override("font_placeholder_color", CC_MIST)
-		le.add_theme_color_override("caret_color", CC_OCHRE)
-		le.add_theme_stylebox_override("normal", normal_s)
-		le.add_theme_stylebox_override("focus", focus_s)
-	elif ctrl is Button:
-		var b: Button = ctrl as Button
-		b.add_theme_color_override("font_hover_color", CC_SALT)
-		b.add_theme_color_override("font_pressed_color", CC_SALT)
-		b.add_theme_stylebox_override("normal", normal_s)
-		b.add_theme_stylebox_override("hover", hover_s)
-		b.add_theme_stylebox_override("pressed", focus_s)
-		b.add_theme_stylebox_override("focus", focus_s)
-
-
-func _apply_visual_theme() -> void:
-	# Anchor CenterContainer into the left Freeport editorial rail so the sunset port shines on the right.
-	if center_container != null:
-		center_container.anchor_left = 0.0
-		center_container.anchor_top = 0.0
-		center_container.anchor_right = 0.44
-		center_container.anchor_bottom = 1.0
-		center_container.offset_left = 24.0
-		center_container.offset_top = 12.0
-		center_container.offset_right = -12.0
-		center_container.offset_bottom = -12.0
-
-	if menu_panel != null:
-		menu_panel.custom_minimum_size = Vector2(396.0, 0.0)
-		var rail_style: StyleBoxFlat = _make_plate_style(
-			Color(CC_NIGHT.r, CC_NIGHT.g, CC_NIGHT.b, 0.84),
-			CC_HAIRLINE,
-			22.0,
-			16.0,
-			4,
-			2,
-			14
-		)
-		rail_style.border_color = Color(CC_OCHRE.r, CC_OCHRE.g, CC_OCHRE.b, 0.34)
-		menu_panel.add_theme_stylebox_override("panel", rail_style)
-
-	if root_layout != null:
-		root_layout.add_theme_constant_override("separation", 6)
-		# Mount CrownMark emblem above the title wordmark (keeping all existing child paths unchanged!)
-		if _crown_emblem == null:
-			_crown_emblem = CrownMarkEmblem.new()
-			_crown_emblem.name = "CrownMarkEmblem"
-			_crown_emblem.custom_minimum_size = Vector2(72.0, 56.0)
-			_crown_emblem.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			_crown_emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			root_layout.add_child(_crown_emblem)
-			root_layout.move_child(_crown_emblem, 0)
-
-		if _heraldic_divider == null and subtitle_label != null:
-			_heraldic_divider = HeraldicDivider.new()
-			_heraldic_divider.name = "HeraldicDivider"
-			_heraldic_divider.custom_minimum_size = Vector2(0.0, 12.0)
-			_heraldic_divider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_heraldic_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			root_layout.add_child(_heraldic_divider)
-			root_layout.move_child(_heraldic_divider, subtitle_label.get_index() + 1)
-
-	if title_label != null:
-		title_label.text = "烬冠之门"
-		title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_apply_font(title_label, true)
-		title_label.add_theme_font_size_override("font_size", 40)
-		title_label.add_theme_color_override("font_color", CC_SALT)
-		title_label.add_theme_color_override("font_shadow_color", Color(0.008, 0.055, 0.071, 0.85))
-		title_label.add_theme_constant_override("shadow_offset_y", 3)
-
-	if subtitle_label != null:
-		subtitle_label.text = "CHRONICLES OF THE CINDER CROWN"
-		subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_apply_font(subtitle_label, true)
-		subtitle_label.add_theme_font_size_override("font_size", 11)
-		subtitle_label.add_theme_color_override("font_color", CC_OCHRE)
-
-	# Hide raw hardware diagnostics on the default launch screen (zero debug clutter!).
-	# Diagnostics text still populates diagnostics_label so get_diagnostics_text() stays 100% compatible.
-	if diagnostics_panel != null:
-		diagnostics_panel.visible = false
-		diagnostics_panel.add_theme_stylebox_override("panel", _make_plate_style(CC_NIGHT, CC_HAIRLINE, 10.0, 6.0, 3, 1, 0))
-	if diagnostics_label != null:
-		_apply_font(diagnostics_label, false)
-		diagnostics_label.add_theme_font_size_override("font_size", 11)
-		diagnostics_label.add_theme_color_override("font_color", CC_MIST)
-
-	if main_actions != null:
-		main_actions.add_theme_constant_override("separation", 6)
-
-	if new_game_btn != null:
-		new_game_btn.text = "开始启程"
-		new_game_btn.custom_minimum_size = Vector2(0.0, 42.0)
-		_style_primary_cta(new_game_btn)
-
-	if load_game_btn != null:
-		load_game_btn.text = "继续旅途"
-		load_game_btn.custom_minimum_size = Vector2(0.0, 34.0)
-		_style_editorial_blade(load_game_btn, 14)
-
-	if race_label != null:
-		race_label.text = "行者血脉"
-		race_label.custom_minimum_size = Vector2(78.0, 0.0)
-		_apply_font(race_label, false)
-		race_label.add_theme_font_size_override("font_size", 13)
-		race_label.add_theme_color_override("font_color", CC_MIST)
-	if race_option != null:
-		race_option.custom_minimum_size = Vector2(0.0, 32.0)
-		_style_selector_field(race_option)
-
-	# Redundant secondary race button hidden visually (RaceOption is primary selector); API preserved.
-	if character_btn != null:
-		character_btn.visible = false
-
-	if world_seed_label != null:
-		world_seed_label.text = "世界种子"
-		world_seed_label.custom_minimum_size = Vector2(78.0, 0.0)
-		_apply_font(world_seed_label, false)
-		world_seed_label.add_theme_font_size_override("font_size", 13)
-		world_seed_label.add_theme_color_override("font_color", CC_MIST)
-	if world_seed_input != null:
-		world_seed_input.custom_minimum_size = Vector2(0.0, 32.0)
-		world_seed_input.placeholder_text = "输入种子编号"
-		_style_selector_field(world_seed_input)
-	if random_seed_btn != null:
-		random_seed_btn.text = "随机"
-		random_seed_btn.custom_minimum_size = Vector2(58.0, 32.0)
-		_style_selector_field(random_seed_btn)
-
-	if quality_cycle_btn != null:
-		quality_cycle_btn.custom_minimum_size = Vector2(0.0, 32.0)
-		_style_selector_field(quality_cycle_btn)
-
-	if settings_btn != null:
-		settings_btn.text = "设置"
-		settings_btn.custom_minimum_size = Vector2(0.0, 32.0)
-		_style_editorial_blade(settings_btn, 13)
-
-	if exit_btn != null:
-		exit_btn.text = "退出桌面"
-		exit_btn.custom_minimum_size = Vector2(0.0, 32.0)
-		_style_editorial_blade(exit_btn, 13)
-
-	# Keep advanced settings collapsed by default so the title screen remains crisp and uncluttered.
-	if settings_panel != null:
-		settings_panel.visible = false
-		settings_panel.add_theme_constant_override("separation", 4)
-	if settings_header != null:
-		settings_header.text = "画面与运行选项"
-		_apply_font(settings_header, true)
-		settings_header.add_theme_font_size_override("font_size", 13)
-		settings_header.add_theme_color_override("font_color", CC_OCHRE)
-	if quality_tier_label != null:
-		quality_tier_label.text = "画质档位"
-		_apply_font(quality_tier_label, false)
-		quality_tier_label.add_theme_font_size_override("font_size", 12)
-		quality_tier_label.add_theme_color_override("font_color", CC_MIST)
-	if quality_option != null:
-		_style_selector_field(quality_option)
-	for toggle: CheckButton in [multiplayer_toggle, local_model_toggle, experimental_toggle]:
-		if toggle != null:
-			_apply_font(toggle, false)
-			toggle.add_theme_font_size_override("font_size", 12)
-			toggle.add_theme_color_override("font_color", CC_MIST)
-			toggle.add_theme_color_override("font_hover_color", CC_SALT)
-			toggle.add_theme_color_override("font_pressed_color", CC_VERDIGRIS)
-	if multiplayer_toggle != null:
-		multiplayer_toggle.text = "多人联机 (默认关闭)"
-	if local_model_toggle != null:
-		local_model_toggle.text = "本地模型推理 (默认关闭)"
-	if experimental_toggle != null:
-		experimental_toggle.text = "实验特性 (默认关闭)"
-
-	if status_label != null:
-		status_label.text = "灰帆港落日之下，择定血脉与种子即可启程。"
-		status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_apply_font(status_label, false)
-		status_label.add_theme_font_size_override("font_size", 11)
-		status_label.add_theme_color_override("font_color", CC_MIST)
-
-
 func _reflow_layout() -> void:
 	var vp: Viewport = get_viewport()
 	var vp_size: Vector2 = size
@@ -763,37 +1077,43 @@ func _reflow_layout() -> void:
 
 	var compact_h: bool = vp_size.y < 640.0
 	var settings_open: bool = (settings_panel != null and settings_panel.visible)
+	var col_right: float = 0.43 if vp_size.x < 1120.0 else 0.37
 
 	if center_container != null:
-		var rail_frac: float = 0.45 if vp_size.x < 1180.0 else 0.41
-		center_container.anchor_left = 0.0
-		center_container.anchor_top = 0.0
-		center_container.anchor_right = rail_frac
-		center_container.anchor_bottom = 1.0
-		center_container.offset_left = 18.0 if compact_h else 28.0
-		center_container.offset_top = 8.0 if compact_h else 14.0
-		center_container.offset_right = -10.0
-		center_container.offset_bottom = -8.0 if compact_h else -14.0
+		center_container.anchor_left = 0.04
+		center_container.anchor_top = 0.03 if compact_h else 0.05
+		center_container.anchor_right = col_right
+		center_container.anchor_bottom = 0.97 if compact_h else 0.95
+		center_container.offset_left = 0.0
+		center_container.offset_top = 0.0
+		center_container.offset_right = 0.0
+		center_container.offset_bottom = 0.0
 
+	var col_w: float = clampf(vp_size.x * (col_right - 0.04), 280.0, 384.0)
 	if menu_panel != null:
-		var rail_avail_w: float = maxf(300.0, vp_size.x * (0.45 if vp_size.x < 1180.0 else 0.41) - 36.0)
-		var target_w: float = clampf(rail_avail_w, 300.0, 428.0)
-		menu_panel.custom_minimum_size = Vector2(target_w, 0.0)
+		menu_panel.custom_minimum_size = Vector2(col_w, 0.0)
 
 	if _crown_emblem != null:
-		_crown_emblem.visible = not (compact_h and settings_open)
-		_crown_emblem.custom_minimum_size = Vector2(56.0, 44.0) if compact_h else Vector2(72.0, 56.0)
+		_crown_emblem.visible = not (compact_h and (settings_open or _new_game_drawer_open))
+		_crown_emblem.custom_minimum_size = Vector2(62.0, 52.0) if compact_h else Vector2(82.0, 68.0)
+
 	if title_label != null:
-		title_label.add_theme_font_size_override("font_size", 32 if compact_h else 40)
+		var title_sz: int = clampi(int(round(vp_size.x * 0.052)), 46, 82)
+		if compact_h:
+			title_sz = mini(title_sz, 48)
+		title_label.add_theme_font_size_override("font_size", title_sz)
+
+	var blade_h: float = 36.0 if (compact_h or settings_open or _new_game_drawer_open) else clampf(vp_size.y * 0.062, 42.0, 56.0)
+	var blade_font: int = 17 if compact_h else clampi(int(round(vp_size.x * 0.0155)), 18, 24)
+	for b: Button in _blade_buttons:
+		if b != null and is_instance_valid(b):
+			b.custom_minimum_size = Vector2(0.0, blade_h)
+			b.add_theme_font_size_override("font_size", blade_font)
+
 	if root_layout != null:
-		root_layout.add_theme_constant_override("separation", 4 if (compact_h or settings_open) else 6)
+		root_layout.add_theme_constant_override("separation", 4 if (compact_h or settings_open) else 7)
 	if main_actions != null:
-		main_actions.add_theme_constant_override("separation", 4 if (compact_h or settings_open) else 6)
-	if new_game_btn != null:
-		new_game_btn.custom_minimum_size = Vector2(0.0, 36.0 if compact_h else 42.0)
-	for b: Button in [load_game_btn, quality_cycle_btn, settings_btn, exit_btn]:
-		if b != null:
-			b.custom_minimum_size = Vector2(0.0, 28.0 if (compact_h and settings_open) else 32.0)
+		main_actions.add_theme_constant_override("separation", 3 if (compact_h or settings_open) else 5)
 
 
 func _refresh_local_diagnostics_defaults() -> void:
@@ -905,7 +1225,7 @@ func _render_diagnostics() -> void:
 	var rt_ok: bool = bool(_diagnostics.get("runtime_loaded", false))
 	var save_ok: bool = bool(_diagnostics.get("save_loaded", false))
 	var rt_text: String = "SeedRuntimeNode 已加载" if rt_ok else "GDScript 离线回退"
-	var save_text: String = "SeedSaveNode 已加载" if save_ok else "本地 JSON+SHA256 存档"
+	var save_text: String = "SeedSaveNode 已加载" if save_ok else "本地存档就绪"
 	var cat_count: int = int(_diagnostics.get("catalog_count", 0))
 	var cat_src: String = str(_diagnostics.get("catalog_source", "fallback"))
 
@@ -917,7 +1237,7 @@ func _render_diagnostics() -> void:
 		)
 
 	if load_game_btn != null:
-		load_game_btn.text = "继续旅途" if _has_quicksave else "继续旅途 (暂无存档)"
+		load_game_btn.text = "继续旅途"
 
 
 func set_quality_tier(tier: String) -> String:
@@ -1042,6 +1362,7 @@ func _sync_seed_input() -> void:
 func _set_status(msg: String) -> void:
 	if status_label != null:
 		status_label.text = msg
+		status_label.visible = not msg.strip_edges().is_empty()
 
 
 func _build_launch_options(load_save: bool) -> Dictionary:
@@ -1066,7 +1387,7 @@ func _build_launch_options(load_save: bool) -> Dictionary:
 func trigger_new_world() -> Dictionary:
 	var opts: Dictionary = _build_launch_options(false)
 	_commit_session_transition("NewGame", opts)
-	_set_status("正在启程进入灰帆港水磨坊 (种子 %d | %s)..." % [int(opts["world_seed"]), str(opts["character_label"])])
+	_set_status("正在启程进入灰帆港水磨坊...")
 	new_world_requested.emit(opts)
 	return {"ok": true, "mode": "NewGame", "options": opts}
 
@@ -1078,18 +1399,18 @@ func trigger_continue_save() -> Dictionary:
 	_render_diagnostics()
 
 	if not _has_quicksave:
-		_set_status("尚未留存行旅档案，请点击开始启程并在城中按 F5 保存。")
+		_set_status("尚未留存行旅档案，请选择新的开始启程。")
 		return {"ok": false, "reason": "no_quicksave"}
 
 	var opts: Dictionary = _build_launch_options(true)
 	_commit_session_transition("LoadGame", opts)
-	_set_status("正在载入行旅档案并恢复世界状态...")
+	_set_status("正在载入行旅档案...")
 	continue_save_requested.emit(opts)
 	return {"ok": true, "mode": "LoadGame", "options": opts}
 
 
 func trigger_quit() -> void:
-	_set_status("正在安全离开灰帆港...")
+	_set_status("正在离开灰帆港...")
 	if quit_requested.get_connections().size() > 0:
 		quit_requested.emit()
 	elif get_tree() != null:
@@ -1120,11 +1441,18 @@ func _commit_session_transition(target_mode: String, opts: Dictionary) -> void:
 
 
 func _on_new_game_pressed() -> void:
+	_set_focused_blade(1)
 	trigger_new_world()
 
 
 func _on_load_game_pressed() -> void:
+	_set_focused_blade(0)
 	trigger_continue_save()
+
+
+func _on_multiplayer_blade_pressed() -> void:
+	_set_focused_blade(3)
+	_set_status("单人桌面端离线模式：共享核心与邀友同行大厅暂未联机。")
 
 
 func _on_quality_cycle_pressed() -> void:
@@ -1154,10 +1482,16 @@ func _on_random_seed_pressed() -> void:
 
 
 func _on_settings_pressed() -> void:
+	_set_focused_blade(4)
 	if settings_panel != null:
 		settings_panel.visible = not settings_panel.visible
+		if exit_btn != null:
+			exit_btn.visible = settings_panel.visible
+		if race_row != null:
+			race_row.visible = settings_panel.visible or _new_game_drawer_open
+		if world_seed_row != null:
+			world_seed_row.visible = settings_panel.visible or _new_game_drawer_open
 		_reflow_layout()
-		_set_status("画面与运行选项已%s" % ("展开" if settings_panel.visible else "收起"))
 
 
 func _on_exit_pressed() -> void:
