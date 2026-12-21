@@ -15,17 +15,25 @@ use crate::causal_trace::{CausalTrace, ExplainRecord};
 use crate::chemistry::{ChemistryNode, ChemistryWorld};
 use crate::clock::{Step, Tick, WorldClock};
 use crate::combat::{CombatEngine, CombatMode, CombatantState, SkillDef, WeaponSwingArchetype};
+use crate::daily_jobs::{
+    INTERRUPT_ANY_EMERGENCY, INTERRUPT_FROST, INTERRUPT_THREAT, InterruptStack, JobOffer,
+    SavedJobOrder,
+};
 use crate::dormant_region::DormantRegionLedger;
 use crate::ecology_ai::{EcologyContext, EcologyIntent, EcologyPlanner};
-use crate::economy::{DEFAULT_MARKET_REGION_ID, EconomyWorld};
-use crate::entity::{DiningReceipt, DiningReceiptLog, EntityId, TargetRef};
+use crate::economy::{DEFAULT_MARKET_REGION_ID, EconomyWorld, MarketGoods};
+use crate::entity::{DiningReceipt, DiningReceiptLog, DiningReplayOutcome, EntityId, TargetRef};
 use crate::event_bus::{Audience, WorldEvent, WorldEventBus};
-use crate::evolution::EvolutionGraph;
+use crate::evolution::{
+    AllowListNamingAuthority, EvolutionCondition, EvolutionContext, EvolutionEdge,
+    EvolutionError, EvolutionGraph, EvolutionTarget, EvolutionTransaction, NamingAuthority,
+};
+use crate::factions::{FactionRegistry, HysteresisConfig, PolityState};
 use crate::fire_front::FireFrontGrid;
 use crate::fluid_container::{
     FluidContainer, FluidKind, FluidLedger, FluidLedgerStateSnapshot, FluidSink, FluidSource,
 };
-use crate::fracture::{FractureConfig, FractureDropGuard};
+use crate::fracture::{FractureConfig, FractureDropGuard, solve_fracture};
 use crate::harvest::{TrackedLot, WeatherCondition};
 use crate::hydro::HydroGate;
 use crate::hydro_magic::{CasterState, SpellInjection};
@@ -34,11 +42,14 @@ use crate::kernel::{
     SystemRegistry,
 };
 use crate::material::{MaterialRegistry, SemanticMaterialTable};
+use crate::memory::{Evidence, EvidenceVisibility, MemoryKey, MemoryStore, WitnessContext};
+use crate::needs::{ActorNeeds, NeedsStepInput};
 use crate::party::RaidRoster;
 use crate::personality::{AffinityStore, HabitFlags, PersonalityProfile};
-use crate::profession::ProfessionRoster;
+use crate::profession::{ProfessionCatalog, ProfessionCategory, ProfessionDef, ProfessionRoster};
 use crate::quest::{QuestEngine, QuestState, QuestTriggerEvent, QuestTriggerKind};
 use crate::registry::compile_registry;
+use crate::relationships::RelationshipGraph;
 use crate::rigid_exchange::{WaterwheelCoupleState, step_waterwheel_coupling};
 use crate::rng::SeedRng;
 use crate::rule_pack::{
@@ -46,11 +57,15 @@ use crate::rule_pack::{
     PackPermissions, RuleArbitrationResult, RuleBundle, RuleEffectOp, RuleLayer, RulePack,
     RulePackError,
 };
+use crate::rumor::RumorNetwork;
 use crate::session_tx::{Command, Prepared, Principal, Receipt, SessionLifecycle, TxOp};
 use crate::sim_log::SimLog;
-use crate::status::{StatusRegistry, StatusStore};
-use crate::surface_state::WeatherInput;
-use crate::taxonomy::{CombatRole, Rank, UnitTaxonomy};
+use crate::status::{
+    StackPolicy, StatMod, StatusDefinition, StatusRegistry, StatusStore, TickEffect, VfxCue,
+};
+use crate::structure::MaterialStrengthTable;
+use crate::surface_state::{SurfaceCellState, WeatherInput};
+use crate::taxonomy::{CombatRole, Rank, SubTag, UnitTaxonomy};
 use crate::water_budget::{LiquidKind, WaterBudgetLedger, WaterStore, liters_to_mg};
 use crate::weather_cells::{WeatherCellState, WeatherFrame, WeatherRegion, climate, step_weather_cell};
 use crate::world_delta::{
@@ -190,6 +205,14 @@ impl FluidLedgerSnapshot {
     }
 }
 
+fn default_one_f32() -> f32 {
+    1.0
+}
+
+fn default_one_u32() -> u32 {
+    1
+}
+
 /// Live ecology creature record governed by `SeedSession`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EcologyCreatureState {
@@ -202,6 +225,36 @@ pub struct EcologyCreatureState {
     pub hunger01: f32,
     pub thirst01: f32,
     pub last_intent: EcologyIntent,
+    #[serde(default = "default_one_f32")]
+    pub hp01: f32,
+    #[serde(default)]
+    pub home_pos: [f32; 3],
+    #[serde(default)]
+    pub given_name: Option<String>,
+    #[serde(default = "default_one_u32")]
+    pub level: u32,
+    #[serde(default)]
+    pub kills: u32,
+}
+
+/// Authoritative living-world town NPC record governed by schedules, needs,
+/// daily-job interrupt stacks, episodic memories, affinity, and rumors.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NpcLivingState {
+    pub npc_id: String,
+    pub display_name: String,
+    pub role: String,
+    pub faction_id: String,
+    pub district: String,
+    pub home_pos: [f32; 3],
+    pub current_schedule: String,
+    pub current_activity: String,
+    pub needs: ActorNeeds,
+    pub interrupt_stack: InterruptStack,
+    pub last_interaction_tick: u64,
+    pub quest_memory_count: u32,
+    pub trade_count: u32,
+    pub gift_count: u32,
 }
 
 /// Interactable world object category (doors, chests, sluice levers, workbenches).
@@ -271,6 +324,198 @@ fn default_material_registry() -> MaterialRegistry {
     MaterialRegistry::builtin_32()
 }
 
+fn default_session_status_registry() -> StatusRegistry {
+    let mut registry = StatusRegistry::with_builtin_rules();
+
+    registry.register(StatusDefinition {
+        id: "well_fed".to_string(),
+        stack_policy: StackPolicy::Stack,
+        max_stacks: 3,
+        default_duration_ticks: 600,
+        stat_mods: vec![
+            StatMod {
+                stat_key: "stamina_regen".to_string(),
+                add: 0.0,
+                mul: 1.15,
+            },
+            StatMod {
+                stat_key: "attack_power".to_string(),
+                add: 4.0,
+                mul: 1.0,
+            },
+        ],
+        tick_effects: vec![TickEffect {
+            kind: "heal_hp".to_string(),
+            magnitude: 1.5,
+            interval_ticks: 40,
+        }],
+        ambient_temp_delta_c: 2.0,
+        vfx_cues: vec![VfxCue {
+            cue_id: "hearth_satiety".to_string(),
+            intensity: 0.35,
+        }],
+        tags: vec![
+            "food".to_string(),
+            "buff".to_string(),
+            "well_fed".to_string(),
+        ],
+        cancels_tags: Vec::new(),
+        blocked_by_tags: Vec::new(),
+    });
+
+    registry.register(StatusDefinition {
+        id: "warm_broth".to_string(),
+        stack_policy: StackPolicy::Refresh,
+        max_stacks: 1,
+        default_duration_ticks: 500,
+        stat_mods: vec![
+            StatMod {
+                stat_key: "cold_resist".to_string(),
+                add: 20.0,
+                mul: 1.0,
+            },
+            StatMod {
+                stat_key: "stamina_regen".to_string(),
+                add: 0.0,
+                mul: 1.25,
+            },
+        ],
+        tick_effects: vec![TickEffect {
+            kind: "heal_hp".to_string(),
+            magnitude: 2.5,
+            interval_ticks: 30,
+        }],
+        ambient_temp_delta_c: 12.0,
+        vfx_cues: vec![VfxCue {
+            cue_id: "warm_steam".to_string(),
+            intensity: 0.5,
+        }],
+        tags: vec![
+            "food".to_string(),
+            "buff".to_string(),
+            "warmth".to_string(),
+            "warm_broth".to_string(),
+        ],
+        cancels_tags: vec!["chilled".to_string(), "cold".to_string()],
+        blocked_by_tags: Vec::new(),
+    });
+
+    registry.register(StatusDefinition {
+        id: "frost_resist".to_string(),
+        stack_policy: StackPolicy::Refresh,
+        max_stacks: 1,
+        default_duration_ticks: 600,
+        stat_mods: vec![StatMod {
+            stat_key: "cold_resist".to_string(),
+            add: 35.0,
+            mul: 1.0,
+        }],
+        tick_effects: Vec::new(),
+        ambient_temp_delta_c: 14.0,
+        vfx_cues: vec![VfxCue {
+            cue_id: "amber_ward".to_string(),
+            intensity: 0.55,
+        }],
+        tags: vec![
+            "food".to_string(),
+            "buff".to_string(),
+            "warmth".to_string(),
+            "cold_resist".to_string(),
+            "frost_resist".to_string(),
+        ],
+        cancels_tags: vec![
+            "chilled".to_string(),
+            "cold".to_string(),
+            "frozen".to_string(),
+        ],
+        blocked_by_tags: Vec::new(),
+    });
+
+    registry.register(StatusDefinition {
+        id: "warm_hearth".to_string(),
+        stack_policy: StackPolicy::Refresh,
+        max_stacks: 1,
+        default_duration_ticks: 120,
+        stat_mods: vec![
+            StatMod {
+                stat_key: "cold_resist".to_string(),
+                add: 25.0,
+                mul: 1.0,
+            },
+            StatMod {
+                stat_key: "stamina_regen".to_string(),
+                add: 0.0,
+                mul: 1.15,
+            },
+        ],
+        tick_effects: vec![TickEffect {
+            kind: "heal_hp".to_string(),
+            magnitude: 1.0,
+            interval_ticks: 40,
+        }],
+        ambient_temp_delta_c: 18.0,
+        vfx_cues: vec![VfxCue {
+            cue_id: "hearth_glow".to_string(),
+            intensity: 0.45,
+        }],
+        tags: vec![
+            "environment".to_string(),
+            "warmth".to_string(),
+            "warm_hearth".to_string(),
+        ],
+        cancels_tags: vec!["chilled".to_string(), "cold".to_string()],
+        blocked_by_tags: Vec::new(),
+    });
+
+    registry.register(StatusDefinition {
+        id: "steamed".to_string(),
+        stack_policy: StackPolicy::Refresh,
+        max_stacks: 1,
+        default_duration_ticks: 120,
+        stat_mods: vec![StatMod {
+            stat_key: "cold_resist".to_string(),
+            add: 10.0,
+            mul: 1.0,
+        }],
+        tick_effects: Vec::new(),
+        ambient_temp_delta_c: 6.0,
+        vfx_cues: vec![VfxCue {
+            cue_id: "steam_plume".to_string(),
+            intensity: 0.7,
+        }],
+        tags: vec![
+            "elemental".to_string(),
+            "steam".to_string(),
+            "steamed".to_string(),
+        ],
+        cancels_tags: vec!["frozen".to_string()],
+        blocked_by_tags: Vec::new(),
+    });
+
+    registry
+}
+
+fn default_session_profession_catalog() -> ProfessionCatalog {
+    let mut catalog = ProfessionCatalog::with_builtins();
+    let _ = catalog.register(ProfessionDef {
+        id: "hydro_engineering".to_string(),
+        name_zh: "水力工程".to_string(),
+        category: ProfessionCategory::Production,
+        unlocked_recipes: vec![
+            "recipe_brass_gear".to_string(),
+            "recipe_sluice_valve".to_string(),
+            "recipe_waterwheel_vane".to_string(),
+            "ember_lantern".to_string(),
+        ],
+        unlocked_skills: vec!["skill_hydro_calibration".to_string()],
+    });
+    catalog
+}
+
+fn default_faction_registry() -> FactionRegistry {
+    FactionRegistry::new(HysteresisConfig::default()).expect("default hysteresis config is valid")
+}
+
 fn default_hydro_caster() -> CasterState {
     CasterState {
         caster_id: 1,
@@ -299,6 +544,7 @@ struct SeedSessionSnapshotPayload {
     economy: EconomyWorld,
     dormant_regions: DormantRegionLedger,
     world_gen: WorldGen,
+    #[serde(default, with = "json_safe_serde")]
     affinity_store: AffinityStore,
     combat: CombatEngine,
     raid_roster: RaidRoster,
@@ -387,6 +633,32 @@ struct SeedSessionSnapshotPayload {
     world_tags: BTreeMap<String, String>,
     #[serde(default)]
     rule_bundle: Option<RuleBundle>,
+    #[serde(default)]
+    npc_roster: BTreeMap<String, NpcLivingState>,
+    #[serde(default, with = "json_safe_serde")]
+    npc_memories: MemoryStore,
+    #[serde(default, with = "json_safe_serde")]
+    rumor_network: RumorNetwork,
+    #[serde(default)]
+    rumor_roots: BTreeSet<(String, String)>,
+    #[serde(default, with = "json_safe_serde")]
+    relationships: RelationshipGraph,
+    #[serde(default = "default_faction_registry", with = "json_safe_serde")]
+    factions: FactionRegistry,
+    #[serde(default = "default_session_profession_catalog")]
+    profession_catalog: ProfessionCatalog,
+    #[serde(default)]
+    naming_authority: AllowListNamingAuthority,
+    #[serde(default)]
+    evolution_targets: BTreeMap<String, EvolutionTarget>,
+    #[serde(default)]
+    fire_cell_ids: BTreeSet<u64>,
+    #[serde(default)]
+    fire_causal_seq: u64,
+    #[serde(default)]
+    steam_cloud_count: u64,
+    #[serde(default)]
+    playable_bootstrapped: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -579,6 +851,19 @@ pub struct SeedSession {
     pub compiled_rules: Option<CompiledRulePlan>,
     pub last_rule_arbitration: Option<RuleArbitrationResult>,
     pub last_executed_systems: Vec<String>,
+    pub npc_roster: BTreeMap<String, NpcLivingState>,
+    pub npc_memories: MemoryStore,
+    pub rumor_network: RumorNetwork,
+    pub rumor_roots: BTreeSet<(String, String)>,
+    pub relationships: RelationshipGraph,
+    pub factions: FactionRegistry,
+    pub profession_catalog: ProfessionCatalog,
+    pub naming_authority: AllowListNamingAuthority,
+    pub evolution_targets: BTreeMap<String, EvolutionTarget>,
+    pub fire_cell_ids: BTreeSet<u64>,
+    pub fire_causal_seq: u64,
+    pub steam_cloud_count: u64,
+    pub playable_bootstrapped: bool,
     system_registry: SystemRegistry,
     tx_dedup: BTreeMap<String, DedupRecord>,
     next_auto_cmd_seq: u64,
@@ -650,6 +935,19 @@ impl Clone for SeedSession {
             compiled_rules: self.compiled_rules.clone(),
             last_rule_arbitration: self.last_rule_arbitration.clone(),
             last_executed_systems: self.last_executed_systems.clone(),
+            npc_roster: self.npc_roster.clone(),
+            npc_memories: self.npc_memories.clone(),
+            rumor_network: self.rumor_network.clone(),
+            rumor_roots: self.rumor_roots.clone(),
+            relationships: self.relationships.clone(),
+            factions: self.factions.clone(),
+            profession_catalog: self.profession_catalog.clone(),
+            naming_authority: self.naming_authority.clone(),
+            evolution_targets: self.evolution_targets.clone(),
+            fire_cell_ids: self.fire_cell_ids.clone(),
+            fire_causal_seq: self.fire_causal_seq,
+            steam_cloud_count: self.steam_cloud_count,
+            playable_bootstrapped: self.playable_bootstrapped,
             system_registry: default_session_system_registry(),
             tx_dedup: self.tx_dedup.clone(),
             next_auto_cmd_seq: self.next_auto_cmd_seq,
@@ -667,7 +965,7 @@ impl SeedSession {
             world_seed: seed,
             clock: WorldClock::default(),
             rng: SeedRng::from_seed(seed),
-            status_registry: StatusRegistry::with_builtin_rules(),
+            status_registry: default_session_status_registry(),
             status_store: StatusStore::new(),
             dining_receipts: DiningReceiptLog::new(),
             event_bus: WorldEventBus::new(),
@@ -726,6 +1024,19 @@ impl SeedSession {
             compiled_rules: None,
             last_rule_arbitration: None,
             last_executed_systems: Vec::new(),
+            npc_roster: BTreeMap::new(),
+            npc_memories: MemoryStore::new(),
+            rumor_network: RumorNetwork::new(),
+            rumor_roots: BTreeSet::new(),
+            relationships: RelationshipGraph::new(),
+            factions: default_faction_registry(),
+            profession_catalog: default_session_profession_catalog(),
+            naming_authority: AllowListNamingAuthority::new(),
+            evolution_targets: BTreeMap::new(),
+            fire_cell_ids: BTreeSet::new(),
+            fire_causal_seq: 0,
+            steam_cloud_count: 0,
+            playable_bootstrapped: false,
             system_registry: default_session_system_registry(),
             tx_dedup: BTreeMap::new(),
             next_auto_cmd_seq: 0,
@@ -872,17 +1183,21 @@ impl SeedSession {
             });
 
         // 3. Chemistry brazier & forge hearth nodes.
+        let wood_id = self
+            .semantic_materials
+            .resolve_key("wood")
+            .map(|m| m.id)
+            .unwrap_or(2);
         if self.chemistry_world.get_node("hearth_brazier_01").is_none() {
-            let wood_id = self
-                .semantic_materials
-                .resolve_key("wood")
-                .map(|m| m.id)
-                .unwrap_or(2);
             self.chemistry_world
                 .add_node(ChemistryNode::new("hearth_brazier_01", wood_id));
         }
+        if self.chemistry_world.get_node("forge_hearth_01").is_none() {
+            self.chemistry_world
+                .add_node(ChemistryNode::new("forge_hearth_01", wood_id));
+        }
 
-        // 4. Ecology creatures with orthogonal UnitTaxonomy.
+        // 4. Ecology creatures with orthogonal UnitTaxonomy (Rank x CombatRole + SubTag).
         if self.ecology_creatures.is_empty() {
             if let Ok(wolf_tax) = UnitTaxonomy::new(
                 "ash_wolf",
@@ -894,11 +1209,12 @@ impl SeedSession {
                     "creature_ash_wolf_01".to_string(),
                     EcologyCreatureState {
                         actor_id: "creature_ash_wolf_01".to_string(),
-                        display_name: "Ash Wolf".to_string(),
+                        display_name: "Ash Wolf Alpha".to_string(),
                         taxonomy: wolf_tax,
-                        personality: PersonalityProfile::default(),
+                        personality: PersonalityProfile::new(0.62, 0.45, 0.52, 0.65, 0.35, 0.68, 0.55),
                         habits: HabitFlags {
                             pack_social: true,
+                            nocturnal: true,
                             predator: true,
                             territorial: true,
                             ..HabitFlags::default()
@@ -907,6 +1223,42 @@ impl SeedSession {
                         hunger01: 0.35,
                         thirst01: 0.25,
                         last_intent: EcologyIntent::Patrol,
+                        hp01: 1.0,
+                        home_pos: [12.0, 0.0, -8.0],
+                        given_name: None,
+                        level: 2,
+                        kills: 1,
+                    },
+                );
+            }
+            if let Ok(stalker_tax) = UnitTaxonomy::new(
+                "ash_wolf",
+                Rank::Common,
+                CombatRole::Assassin,
+                Vec::new(),
+            ) {
+                self.ecology_creatures.insert(
+                    "creature_ash_wolf_02".to_string(),
+                    EcologyCreatureState {
+                        actor_id: "creature_ash_wolf_02".to_string(),
+                        display_name: "Ash Wolf Stalker".to_string(),
+                        taxonomy: stalker_tax,
+                        personality: PersonalityProfile::new(0.68, 0.52, 0.66, 0.58, 0.40, 0.74, 0.52),
+                        habits: HabitFlags {
+                            pack_social: true,
+                            nocturnal: true,
+                            predator: true,
+                            ..HabitFlags::default()
+                        },
+                        position: [14.5, 0.0, -6.5],
+                        hunger01: 0.32,
+                        thirst01: 0.22,
+                        last_intent: EcologyIntent::Patrol,
+                        hp01: 1.0,
+                        home_pos: [14.5, 0.0, -6.5],
+                        given_name: None,
+                        level: 2,
+                        kills: 0,
                     },
                 );
             }
@@ -922,9 +1274,10 @@ impl SeedSession {
                         actor_id: "creature_canal_heron_01".to_string(),
                         display_name: "Canal Heron".to_string(),
                         taxonomy: heron_tax,
-                        personality: PersonalityProfile::default(),
+                        personality: PersonalityProfile::new(0.15, 0.65, 0.45, 0.30, 0.20, 0.40, 0.45),
                         habits: HabitFlags {
                             aquatic: true,
+                            diurnal: true,
                             forager: true,
                             ..HabitFlags::default()
                         },
@@ -932,10 +1285,116 @@ impl SeedSession {
                         hunger01: 0.25,
                         thirst01: 0.15,
                         last_intent: EcologyIntent::Forage,
+                        hp01: 1.0,
+                        home_pos: [2.0, 0.0, 6.0],
+                        given_name: None,
+                        level: 1,
+                        kills: 0,
+                    },
+                );
+            }
+            if let Ok(goblin_tax) = UnitTaxonomy::new(
+                "goblin_scavenger",
+                Rank::Elite,
+                CombatRole::Ranger,
+                vec![SubTag::Strategist],
+            ) {
+                self.ecology_creatures.insert(
+                    "creature_goblin_tactician_01".to_string(),
+                    EcologyCreatureState {
+                        actor_id: "creature_goblin_tactician_01".to_string(),
+                        display_name: "Cinder-Ridge Tactician".to_string(),
+                        taxonomy: goblin_tax,
+                        personality: PersonalityProfile::new(0.55, 0.72, 0.60, 0.52, 0.78, 0.58, 0.85),
+                        habits: HabitFlags {
+                            pack_social: true,
+                            diurnal: true,
+                            scavenger: true,
+                            territorial: true,
+                            ..HabitFlags::default()
+                        },
+                        position: [-18.0, 0.0, -14.0],
+                        hunger01: 0.30,
+                        thirst01: 0.20,
+                        last_intent: EcologyIntent::Patrol,
+                        hp01: 1.0,
+                        home_pos: [-18.0, 0.0, -14.0],
+                        given_name: None,
+                        level: 3,
+                        kills: 2,
+                    },
+                );
+            }
+            if let Ok(bear_tax) = UnitTaxonomy::new(
+                "mossback_bear",
+                Rank::Elite,
+                CombatRole::Tank,
+                Vec::new(),
+            ) {
+                self.ecology_creatures.insert(
+                    "creature_mossback_bear_01".to_string(),
+                    EcologyCreatureState {
+                        actor_id: "creature_mossback_bear_01".to_string(),
+                        display_name: "Mossback Bulwark".to_string(),
+                        taxonomy: bear_tax,
+                        personality: PersonalityProfile::new(0.48, 0.35, 0.20, 0.72, 0.30, 0.40, 0.42),
+                        habits: HabitFlags {
+                            diurnal: true,
+                            forager: true,
+                            territorial: true,
+                            fire_fearing: true,
+                            ..HabitFlags::default()
+                        },
+                        position: [-26.0, 0.0, 12.0],
+                        hunger01: 0.38,
+                        thirst01: 0.25,
+                        last_intent: EcologyIntent::Forage,
+                        hp01: 1.0,
+                        home_pos: [-26.0, 0.0, 12.0],
+                        given_name: None,
+                        level: 4,
+                        kills: 1,
+                    },
+                );
+            }
+            if let Ok(drake_tax) = UnitTaxonomy::new(
+                "redsand_drake",
+                Rank::Boss,
+                CombatRole::Mage,
+                vec![SubTag::Commander, SubTag::Strategist],
+            ) {
+                self.ecology_creatures.insert(
+                    "creature_redsand_drake_01".to_string(),
+                    EcologyCreatureState {
+                        actor_id: "creature_redsand_drake_01".to_string(),
+                        display_name: "Redsand Frilldrake".to_string(),
+                        taxonomy: drake_tax,
+                        personality: PersonalityProfile::new(0.84, 0.62, 0.25, 0.90, 0.65, 0.45, 0.88),
+                        habits: HabitFlags {
+                            nocturnal: true,
+                            predator: true,
+                            territorial: true,
+                            ..HabitFlags::default()
+                        },
+                        position: [32.0, 0.0, -28.0],
+                        hunger01: 0.28,
+                        thirst01: 0.18,
+                        last_intent: EcologyIntent::Patrol,
+                        hp01: 1.0,
+                        home_pos: [32.0, 0.0, -28.0],
+                        given_name: None,
+                        level: 6,
+                        kills: 5,
                     },
                 );
             }
         }
+
+        // 4b. Seed species evolution DAG, targets, and high-tier naming authority.
+        self.ensure_default_evolution_setup();
+
+        // 4c. Seed 7 living town NPCs, factions, professions, regional market goods, and initial rumors.
+        self.ensure_default_living_society();
 
         // 5. Interactable doors & supply chest.
         self.world_objects
@@ -968,13 +1427,25 @@ impl SeedSession {
                 }
             });
 
-        // 6. Starter player inventory.
+        // 6. Starter player inventory (craft materials + bucket + grain).
         self.player_inventory
             .entry("wooden_bucket".to_string())
             .or_insert(1);
         self.player_inventory
             .entry("wheat_grain".to_string())
             .or_insert(10);
+        self.player_inventory
+            .entry("iron_ore".to_string())
+            .or_insert(6);
+        self.player_inventory
+            .entry("herb_bundle".to_string())
+            .or_insert(4);
+        self.player_inventory
+            .entry("brass_ingot".to_string())
+            .or_insert(4);
+
+        self.sync_water_budget_with_fluid_ledger();
+        self.playable_bootstrapped = true;
 
         // 7. Install default executable Cinder Crown declarative RulePack if none installed.
         if self.compiled_rules.is_none() {
@@ -1180,7 +1651,8 @@ impl SeedSession {
         }
 
         // 4. Authority and capability gate
-        let is_read_only_kind = cmd.kind == "query_summary";
+        let canonical_kind = canonical_command_kind(&cmd.kind);
+        let is_read_only_kind = canonical_kind == "query_summary";
         if principal.is_guest() && !is_read_only_kind {
             return Err(Reject::new(
                 RejectCode::NotAuthorized,
@@ -1189,7 +1661,11 @@ impl SeedSession {
                 false,
             ));
         }
-        if !principal.is_host() && !is_read_only_kind && !principal.has_capability(&cmd.kind) {
+        if !principal.is_host()
+            && !is_read_only_kind
+            && !principal.has_capability(&cmd.kind)
+            && !principal.has_capability(canonical_kind)
+        {
             return Err(Reject::new(
                 RejectCode::NotAuthorized,
                 "principal.capabilities",
@@ -1784,8 +2260,10 @@ impl SeedSession {
         };
         self.last_weather = Some(wframe.clone());
 
-        // 3. Fluid ledger (strict mass-conserving sources, sinks, and overflow).
+        // 3. Fluid ledger (strict mass-conserving sources, sinks, and overflow)
+        //    synchronized with exact integer-mg WaterBudgetLedger every tick.
         let _ = self.fluid_ledger.step_sources_and_overflow(dt_s);
+        self.sync_water_budget_with_fluid_ledger();
 
         // 4. Hydro gates -> coupled waterwheel physics -> single-spend PowerLedger.
         let wheel_ids: Vec<String> = self.hydro_rotors.keys().cloned().collect();
@@ -1873,6 +2351,12 @@ impl SeedSession {
                         .player_inventory
                         .entry(receipt.output_lot.item_id.clone())
                         .or_insert(0) += receipt.output_lot.qty;
+                    self.seed_world_rumor_if_absent(
+                        "npc_mill_overseer_tomas",
+                        "hydro_mill_booming",
+                        "canal_mill",
+                        now_tick,
+                    );
                     let payload = json!({
                         "worksite_id": receipt.worksite_id,
                         "order_id": receipt.order_id,
@@ -1913,12 +2397,51 @@ impl SeedSession {
             }
         }
 
-        // 6. Chemistry & cellular fire front.
+        // 6. Chemistry & cellular fire front (rain actively wets burning nodes & fire cells -> steam).
+        let is_raining = wframe.rain_flux_mm_h > 0.5;
+        if is_raining && !self.chemistry_world.nodes().is_empty() {
+            let burning_nodes: Vec<String> = self
+                .chemistry_world
+                .nodes()
+                .values()
+                .filter(|n| n.state.burning)
+                .map(|n| n.id.clone())
+                .collect();
+            for nid in burning_nodes {
+                let wet_events = self.chemistry_world.apply_water(
+                    &nid,
+                    (wframe.rain_flux_mm_h * 0.035).clamp(0.15, 0.75),
+                    wframe.temperature_c,
+                    &self.semantic_materials,
+                );
+                for cev in wet_events {
+                    if matches!(cev, crate::chemistry::ChemistryEvent::ExtinguishedWithSteam { .. }) {
+                        self.steam_cloud_count = self.steam_cloud_count.saturating_add(1);
+                        tick_events.push(format!("fire_extinguished_steam:{nid}"));
+                    }
+                    let payload = serde_json::to_string(&cev).unwrap_or_else(|_| "{}".to_string());
+                    self.event_bus
+                        .push(now_tick, "chemistry_reaction", None, payload.clone());
+                    let _ = self.sim_log.append(
+                        now_tick,
+                        18,
+                        "chemistry",
+                        nid.clone(),
+                        "chemistry_reaction",
+                        Audience::Public,
+                        payload,
+                    );
+                }
+            }
+        }
         if !self.chemistry_world.nodes().is_empty() {
             let chem_events = self
                 .chemistry_world
                 .step(dt_s as f32, &self.semantic_materials);
             for cev in chem_events {
+                if matches!(cev, crate::chemistry::ChemistryEvent::ExtinguishedWithSteam { .. }) {
+                    self.steam_cloud_count = self.steam_cloud_count.saturating_add(1);
+                }
                 let payload = serde_json::to_string(&cev).unwrap_or_else(|_| "{}".to_string());
                 self.event_bus
                     .push(now_tick, "chemistry_reaction", None, payload.clone());
@@ -1935,6 +2458,11 @@ impl SeedSession {
             }
         }
         if !self.fire_front.frontier_current().is_empty() {
+            let rain_rate_m_s = if wframe.rain_flux_mm_h > 0.2 {
+                (wframe.rain_flux_mm_h * 0.005).min(0.15)
+            } else {
+                0.0
+            };
             let wx_in = WeatherInput {
                 ambient_temp_c: wframe.temperature_c,
                 wind: [
@@ -1942,12 +2470,111 @@ impl SeedSession {
                     wframe.wind_vector[1] * wframe.wind_speed_mps,
                     wframe.wind_vector[2] * wframe.wind_speed_mps,
                 ],
-                rain_rate_m_s: (wframe.rain_flux_mm_h / 3_600_000.0).max(0.0),
-                humidity_01: 0.5,
+                rain_rate_m_s,
+                humidity_01: if is_raining { 0.95 } else { 0.45 },
             };
-            let _wave = self
-                .fire_front
-                .step_wave(&wx_in, &self.material_registry, dt_s, now_tick);
+            self.fire_causal_seq = self.fire_causal_seq.saturating_add(1);
+            let wave = self.fire_front.step_wave(
+                &wx_in,
+                &self.material_registry,
+                dt_s,
+                self.fire_causal_seq,
+            );
+            let mut quenched_cells: usize = 0;
+            for delta in &wave.deltas {
+                if delta.quenched || delta.water_evaporated_mg > 0.0 {
+                    quenched_cells = quenched_cells.saturating_add(1);
+                }
+            }
+            if quenched_cells > 0 {
+                self.steam_cloud_count = self
+                    .steam_cloud_count
+                    .saturating_add(quenched_cells as u64);
+                let payload = json!({
+                    "quenched_cells": quenched_cells,
+                    "water_evaporated_mg": wave.total_water_evaporated_mg,
+                    "steam_cloud_count": self.steam_cloud_count,
+                    "source": if is_raining { "weather_rain" } else { "surface_moisture" },
+                })
+                .to_string();
+                self.event_bus
+                    .push(now_tick, "fire_extinguished_steam", None, payload.clone());
+                let _ = self.sim_log.append(
+                    now_tick,
+                    19,
+                    "fire_front",
+                    "world",
+                    "fire_extinguished_steam",
+                    Audience::Public,
+                    payload,
+                );
+                tick_events.push("fire_extinguished_steam".to_string());
+            }
+            // Sustained rain actively cools already-quenched embers down to ambient so the fire front fully clears.
+            if is_raining {
+                let mut still_hot = Vec::new();
+                for &cid in &self.fire_front.frontier_current().to_vec() {
+                    if let Some(cell) = self.fire_front.cell_mut(cid) {
+                        if cell.moisture_01 >= 0.35 && cell.temp_c <= 115.0 {
+                            cell.temp_c = (cell.temp_c - 12.0).max(wframe.temperature_c);
+                        }
+                        if cell.temp_c > wframe.temperature_c + 15.0 {
+                            still_hot.push(cid);
+                        }
+                    }
+                }
+                self.fire_front.seed_frontier(&still_hot);
+            }
+        }
+
+        // 6b. Universal environmental weather & thermal status propagation (active on playable worlds or weather overrides).
+        if self.playable_bootstrapped || self.weather_override.is_some() {
+            let player_target = TargetRef::Entity(EntityId(1));
+            if is_raining {
+                let _ = self.status_store.apply_with_source(
+                    &self.status_registry,
+                    player_target.clone(),
+                    "wet",
+                    now_tick,
+                    Some(80),
+                    1.0,
+                    None,
+                    Some("env:weather_rain".to_string()),
+                );
+            }
+            let hearth_lit = self
+                .chemistry_world
+                .nodes()
+                .iter()
+                .any(|(id, n)| {
+                    n.state.burning
+                        && (id.contains("hearth") || id.contains("forge") || id.contains("brazier"))
+                });
+            if hearth_lit {
+                let _ = self.status_store.apply_with_source(
+                    &self.status_registry,
+                    player_target.clone(),
+                    "warm_hearth",
+                    now_tick,
+                    Some(80),
+                    1.0,
+                    None,
+                    Some("env:hearth".to_string()),
+                );
+            }
+            let is_cold_weather = wframe.temperature_c <= 4.0 || wframe.snow_flux_mm_h > 0.2;
+            if is_cold_weather {
+                let _ = self.status_store.apply_with_source(
+                    &self.status_registry,
+                    player_target,
+                    "chilled",
+                    now_tick,
+                    Some(80),
+                    1.0,
+                    None,
+                    Some("env:weather_cold".to_string()),
+                );
+            }
         }
 
         // 7. Statuses, atomic leases, combat, quests, and economy restocks.
@@ -2022,20 +2649,118 @@ impl SeedSession {
             tick_events.push("economy_caravan_restock".to_string());
         }
 
-        // 8. Ecology AI periodic tick (deterministic every 10 ticks when creatures exist).
+        // 8. Living NPC society schedules, needs, daily-job interrupts, and rumor propagation.
+        if !self.npc_roster.is_empty() && now_tick % 10 == 0 {
+            self.step_living_npcs(now_tick, &wframe, &mut tick_events);
+        }
+
+        // 8b. Dynamic emergent ecology AI periodic tick (real spatial/time/weather/wound context).
         if !self.ecology_creatures.is_empty() && now_tick % 10 == 0 {
-            let is_raining = wframe.rain_flux_mm_h > 0.5;
-            let nearby_fire = self
-                .chemistry_world
-                .nodes()
-                .values()
-                .any(|n| n.state.burning);
+            let nearby_fire = !self.fire_front.frontier_current().is_empty()
+                || self
+                    .chemistry_world
+                    .nodes()
+                    .values()
+                    .any(|n| n.state.burning);
             let day_phase = self.clock.day_phase01();
+            let daytime = HabitFlags::is_daytime(day_phase);
+
+            // Snapshot lightweight spatial/species roster so each creature perceives real neighbors.
+            let spatial_snap: Vec<(String, String, [f32; 3], bool, bool, u8)> = self
+                .ecology_creatures
+                .values()
+                .map(|c| {
+                    let rank_tier = match c.taxonomy.rank {
+                        Rank::Minion => 0,
+                        Rank::Common => 1,
+                        Rank::Elite => 2,
+                        Rank::Boss => 3,
+                        Rank::Custom(_) => 1,
+                    };
+                    (
+                        c.actor_id.clone(),
+                        c.taxonomy.species_id.clone(),
+                        c.position,
+                        c.habits.predator,
+                        c.habits.territorial,
+                        rank_tier,
+                    )
+                })
+                .collect();
+
             let cids: Vec<String> = self.ecology_creatures.keys().cloned().collect();
             for cid in cids {
                 if let Some(creature) = self.ecology_creatures.get_mut(&cid) {
                     creature.hunger01 = (creature.hunger01 + 0.005).min(1.0);
                     creature.thirst01 = (creature.thirst01 + 0.004).min(1.0);
+
+                    let my_pos = creature.position;
+                    let my_species = creature.taxonomy.species_id.as_str();
+                    let my_tier = match creature.taxonomy.rank {
+                        Rank::Minion => 0u8,
+                        Rank::Common => 1,
+                        Rank::Elite => 2,
+                        Rank::Boss => 3,
+                        Rank::Custom(_) => 1,
+                    };
+
+                    let mut nearby_allies: u32 = 0;
+                    let mut nearby_rivals: u32 = 0;
+                    let mut nearby_prey = false;
+                    let mut nearby_apex_threat = false;
+
+                    for (oid, ospecies, opos, opred, oterr, otier) in &spatial_snap {
+                        if oid == &creature.actor_id {
+                            continue;
+                        }
+                        let dx = my_pos[0] - opos[0];
+                        let dy = my_pos[1] - opos[1];
+                        let dz = my_pos[2] - opos[2];
+                        let dist_sq = dx * dx + dy * dy + dz * dz;
+                        if dist_sq <= 18.0 * 18.0 {
+                            if ospecies == my_species {
+                                nearby_allies = nearby_allies.saturating_add(1);
+                            } else if *opred || *oterr || creature.habits.predator {
+                                nearby_rivals = nearby_rivals.saturating_add(1);
+                            }
+                        }
+                        if dist_sq <= 24.0 * 24.0 && !*opred && ospecies != my_species {
+                            nearby_prey = true;
+                        }
+                        if dist_sq <= 16.0 * 16.0 && *opred && *otier > my_tier && ospecies != my_species {
+                            nearby_apex_threat = true;
+                        }
+                    }
+
+                    let wounded = creature.hp01 <= 0.35;
+                    let nearby_food = if creature.habits.predator {
+                        nearby_prey || (!daytime && creature.habits.nocturnal && creature.hunger01 >= 0.30)
+                    } else if creature.habits.aquatic || creature.habits.forager {
+                        daytime && !is_raining
+                    } else {
+                        creature.hunger01 >= 0.55
+                    };
+
+                    let threat_level01 = if wounded {
+                        0.98
+                    } else if self.combat.is_active() {
+                        0.68
+                    } else if nearby_apex_threat {
+                        0.55
+                    } else {
+                        0.05
+                    };
+
+                    let mut eval_personality = creature.personality;
+                    let mut eval_habits = creature.habits;
+                    let mut eval_allies = nearby_allies;
+                    if wounded {
+                        // Critically wounded creatures prioritize self-preservation flight over pack rallying.
+                        eval_personality.courage = (eval_personality.courage * 0.20).min(0.12);
+                        eval_habits.pack_social = false;
+                        eval_allies = 0;
+                    }
+
                     let ctx = EcologyContext {
                         tick: now_tick,
                         day_phase01: day_phase,
@@ -2043,16 +2768,16 @@ impl SeedSession {
                         nearby_fire,
                         hunger01: creature.hunger01,
                         thirst01: creature.thirst01,
-                        threat_level01: if self.combat.is_active() { 0.6 } else { 0.05 },
-                        nearby_food: true,
-                        nearby_allies: 1,
-                        nearby_rivals: 0,
-                        nearby_loot: false,
+                        threat_level01,
+                        nearby_food,
+                        nearby_allies: eval_allies,
+                        nearby_rivals,
+                        nearby_loot: !self.world_objects.is_empty() && creature.habits.scavenger,
                     };
                     let decision = EcologyPlanner::decide(
                         &creature.actor_id,
-                        &creature.personality,
-                        &creature.habits,
+                        &eval_personality,
+                        &eval_habits,
                         &ctx,
                         Some(&mut self.causal_trace),
                     );
@@ -2403,9 +3128,230 @@ impl SeedSession {
         .to_string()
     }
 
+    /// Build the live rich living-world telemetry map shared by `world_state_json()`
+    /// and `SeedRuntimeNode::step_sim_ms()`.
+    pub fn living_world_telemetry_map(&self) -> Map<String, Value> {
+        let mut map = Map::new();
+
+        let active_buffs: Vec<Value> = self
+            .status_store
+            .instances()
+            .into_iter()
+            .map(|s| {
+                let stat_mods: Vec<Value> = self
+                    .status_registry
+                    .get(&s.status_id)
+                    .map(|def| {
+                        def.stat_mods
+                            .iter()
+                            .map(|m| {
+                                json!({
+                                    "stat_key": m.stat_key,
+                                    "add": m.add,
+                                    "mul": m.mul,
+                                })
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let target_label = match &s.target {
+                    TargetRef::Entity(eid) => format!("entity:{}", eid.0),
+                    TargetRef::ItemInstance(id) => format!("item:{id}"),
+                    TargetRef::FoodServing(id) => format!("food:{id}"),
+                    TargetRef::VoxelCell(c) => format!("voxel:{},{},{}", c[0], c[1], c[2]),
+                    TargetRef::Region(r) => format!("region:{r}"),
+                };
+                json!({
+                    "status_id": s.status_id,
+                    "target": target_label,
+                    "stacks": s.stacks,
+                    "potency": s.potency,
+                    "expires_tick": s.expires_tick,
+                    "source_key": s.source_key,
+                    "stat_mods": stat_mods,
+                })
+            })
+            .collect();
+
+        let npc_schedules: Vec<Value> = self
+            .npc_roster
+            .values()
+            .map(|npc| {
+                let aff = self
+                    .affinity_store
+                    .get(&npc.npc_id, "player")
+                    .map(|e| e.affinity)
+                    .unwrap_or(0.0);
+                let mem_count = self
+                    .npc_memories
+                    .entries_for_owner(&self.scope.world, &npc.npc_id)
+                    .len();
+                let active_job = npc
+                    .interrupt_stack
+                    .active_job()
+                    .map(|j| j.activity_id.clone())
+                    .unwrap_or_else(|| npc.current_activity.clone());
+                json!({
+                    "npc_id": npc.npc_id,
+                    "display_name": npc.display_name,
+                    "role": npc.role,
+                    "faction_id": npc.faction_id,
+                    "district": npc.district,
+                    "schedule": npc.current_schedule,
+                    "activity": active_job,
+                    "affinity_to_player": aff,
+                    "memory_count": mem_count,
+                    "trade_count": npc.trade_count,
+                    "gift_count": npc.gift_count,
+                    "quest_memory_count": npc.quest_memory_count,
+                    "needs": {
+                        "hunger_01": npc.needs.hunger_01,
+                        "warmth_01": npc.needs.warmth_01,
+                        "fatigue_01": npc.needs.fatigue_01,
+                        "safety_01": npc.needs.safety_01,
+                        "social_01": npc.needs.social_01,
+                    },
+                    "suspended_jobs": npc.interrupt_stack.depth(),
+                })
+            })
+            .collect();
+
+        let mut npc_rumors: Vec<Value> = Vec::new();
+        for (origin, event) in &self.rumor_roots {
+            for npc_id in self.npc_roster.keys() {
+                if let Some(ev) = self
+                    .rumor_network
+                    .get(&self.scope.world, npc_id, origin, event)
+                {
+                    npc_rumors.push(json!({
+                        "holder": npc_id,
+                        "origin": origin,
+                        "event": event,
+                        "place": ev.place,
+                        "hop": ev.hop,
+                        "confidence": ev.confidence,
+                        "visibility": ev.visibility,
+                        "parent": ev.parent,
+                        "tick": ev.tick,
+                    }));
+                }
+            }
+        }
+
+        let ecology_states: Vec<Value> = self
+            .ecology_creatures
+            .values()
+            .map(|c| {
+                json!({
+                    "actor_id": c.actor_id,
+                    "display_name": c.display_name,
+                    "given_name": c.given_name,
+                    "species_id": c.taxonomy.species_id,
+                    "rank": c.taxonomy.rank,
+                    "role": c.taxonomy.role,
+                    "sub_tags": c.taxonomy.sub_tags,
+                    "position": c.position,
+                    "hp01": c.hp01,
+                    "hunger01": c.hunger01,
+                    "thirst01": c.thirst01,
+                    "level": c.level,
+                    "intent": c.last_intent.as_str(),
+                    "current_action": c.last_intent.as_str(),
+                })
+            })
+            .collect();
+
+        let evolution_candidates: Vec<Value> = self
+            .ecology_creatures
+            .values()
+            .filter_map(|c| {
+                let edges = self.evolution_graph.edges_from(&c.taxonomy.species_id);
+                if edges.is_empty() {
+                    return None;
+                }
+                let paths: Vec<Value> = edges
+                    .into_iter()
+                    .map(|e| {
+                        json!({
+                            "to_species": e.to_species,
+                            "requires_naming": e.condition.requires_naming,
+                            "min_level": e.condition.min_level,
+                            "min_kills": e.condition.min_kills,
+                        })
+                    })
+                    .collect();
+                Some(json!({
+                    "actor_id": c.actor_id,
+                    "display_name": c.display_name,
+                    "current_species": c.taxonomy.species_id,
+                    "given_name": c.given_name,
+                    "level": c.level,
+                    "paths": paths,
+                }))
+            })
+            .collect();
+
+        let professions_val = json!({
+            "owner_id": self.professions.owner_id,
+            "primary_profession": self.professions.primary_profession,
+            "active_secondary_professions": self.professions.active_secondary_professions,
+            "unlocked_recipes": self.professions.unlocked_recipes_for(&self.profession_catalog),
+            "unlocked_skills": self.professions.unlocked_skills_for(&self.profession_catalog),
+            "progress": self.professions.progress,
+            "high_water_xp": self.professions.high_water_xp(),
+        });
+
+        let active_fire_cell_details: Vec<Value> = self
+            .fire_front
+            .frontier_current()
+            .iter()
+            .filter_map(|&cid| {
+                self.fire_front.cell(cid).map(|cell| {
+                    json!({
+                        "cell_id": cell.cell_id,
+                        "material_id": cell.material_id,
+                        "temp_c": cell.temp_c,
+                        "moisture_01": cell.moisture_01,
+                        "fuel_mg": cell.fuel_mg,
+                    })
+                })
+            })
+            .collect();
+
+        let ambient_temp_c = self
+            .last_weather
+            .as_ref()
+            .map(|w| w.temperature_c)
+            .unwrap_or_else(|| self.clock.ambient_temp_c());
+
+        map.insert("active_buffs".to_string(), Value::Array(active_buffs));
+        map.insert("npc_schedules".to_string(), Value::Array(npc_schedules));
+        map.insert("npc_rumors".to_string(), Value::Array(npc_rumors));
+        map.insert("ecology_states".to_string(), Value::Array(ecology_states));
+        map.insert(
+            "evolution_candidates".to_string(),
+            Value::Array(evolution_candidates),
+        );
+        map.insert("professions".to_string(), professions_val);
+        map.insert(
+            "active_fire_cells".to_string(),
+            json!({
+                "count": active_fire_cell_details.len(),
+                "frontier_ids": self.fire_front.frontier_current(),
+                "cells": active_fire_cell_details,
+                "steam_cloud_count": self.steam_cloud_count,
+                "total_heat_released_j": self.fire_front.ledger().total_heat_released_j,
+                "total_water_evaporated_mg": self.fire_front.ledger().total_water_evaporated_mg,
+            }),
+        );
+        map.insert("ambient_temp_c".to_string(), json!(ambient_temp_c));
+        map
+    }
+
     /// Return structured JSON state covering HUD, quests, inventory, ecology creatures,
     /// fluid basins, waterwheel/mill progress, weather/buffs, combat, interactables,
-    /// active rules, and causal trace tail.
+    /// NPC society schedules/rumors, professions, evolution, fire front, active rules,
+    /// and causal trace tail.
     pub fn world_state_json(&self) -> String {
         let active_quests: Vec<Value> = self
             .quest_engine
@@ -2429,10 +3375,13 @@ impl SeedSession {
                 json!({
                     "actor_id": c.actor_id,
                     "display_name": c.display_name,
+                    "given_name": c.given_name,
                     "species_id": c.taxonomy.species_id,
                     "rank": c.taxonomy.rank,
                     "role": c.taxonomy.role,
+                    "sub_tags": c.taxonomy.sub_tags,
                     "position": c.position,
+                    "hp01": c.hp01,
                     "hunger01": c.hunger01,
                     "thirst01": c.thirst01,
                     "intent": c.last_intent.as_str(),
@@ -2487,7 +3436,23 @@ impl SeedSession {
             })
             .collect();
 
-        json!({
+        let living = self.living_world_telemetry_map();
+        let factions_summary: Vec<Value> = self
+            .factions
+            .polities
+            .values()
+            .map(|p| {
+                json!({
+                    "polity_id": p.polity_id,
+                    "stance": p.stance,
+                    "tension_pm": p.tension_pm,
+                    "morale_pm": p.morale_pm,
+                    "owned_tiles": p.owned_tiles,
+                })
+            })
+            .collect();
+
+        let mut root = json!({
             "ok": true,
             "world_seed": self.world_seed,
             "scope": self.scope,
@@ -2516,6 +3481,9 @@ impl SeedSession {
                 "sink_count": self.fluid_ledger.sinks().len(),
                 "basins": basins,
             },
+            "water_budget": self.water_budget.summary(),
+            "fracture_salvage": self.fracture_salvage,
+            "factions": factions_summary,
             "hydro_and_mill": {
                 "waterwheels": waterwheels,
                 "waterwheel_joules": self.fluid_exchange.cumulative_load_work_j,
@@ -2534,8 +3502,13 @@ impl SeedSession {
             "installed_systems": self.installed_system_names(),
             "rule_bundle_digest": self.compiled_rules.as_ref().map(|p| p.bundle_digest.as_str()),
             "causal_trace_tail": self.explain(12),
-        })
-        .to_string()
+        });
+        if let Value::Object(ref mut obj) = root {
+            for (k, v) in living {
+                obj.insert(k, v);
+            }
+        }
+        root.to_string()
     }
 
     /// Dispatch a JSON-encoded command with an explicit caller-supplied `command_id`
@@ -2658,8 +3631,17 @@ impl SeedSession {
                 }
                 if !matches!(
                     k.as_str(),
-                    "cmd" | "v" | "scope" | "expected_rev" | "expectedRev" | "actor_id" | "actorId" | "role"
+                    "cmd" | "v" | "scope" | "expected_rev" | "expectedRev" | "role"
                 ) {
+                    if k == "actor_id" || k == "actorId" {
+                        if matches!(
+                            canonical_command_kind(&kind),
+                            "grant_evolution_name" | "set_creature_hp" | "interact_object" | "give_gift"
+                        ) {
+                            stripped.insert("actor_id".to_string(), v.clone());
+                        }
+                        continue;
+                    }
                     if k == "command_id" || k == "commandId" {
                         if kind == "record_dining" {
                             stripped.insert("command_id".to_string(), v.clone());
@@ -2745,7 +3727,7 @@ impl SeedSession {
         out.insert("day".to_string(), Value::from(self.clock.day));
 
         // Preserve backwards-compatible legacy top-level keys per command kind.
-        match kind.as_str() {
+        match canonical_command_kind(&kind) {
             "apply_status" | "trigger_buff" | "record_dining" => {
                 out.insert("outcome".to_string(), first_result.clone());
             }
@@ -2788,17 +3770,19 @@ impl SeedSession {
         principal: &Principal,
         cmd: &Command,
     ) -> Result<(Vec<TxOp>, Vec<String>, Vec<String>), Reject> {
-        match cmd.kind.as_str() {
+        let canonical = canonical_command_kind(&cmd.kind);
+        match canonical {
             "apply_status" | "trigger_buff" => {
                 let entity_id = cmd
                     .body
                     .get("entity_id")
                     .and_then(Value::as_u64)
                     .unwrap_or(1);
-                let status_id = cmd
+                let raw_status_id = cmd
                     .body
                     .get("status_id")
                     .or_else(|| cmd.body.get("buff_id"))
+                    .or_else(|| cmd.body.get("status"))
                     .and_then(Value::as_str)
                     .filter(|s| !s.trim().is_empty())
                     .ok_or_else(|| {
@@ -2809,7 +3793,8 @@ impl SeedSession {
                             false,
                         )
                     })?;
-                if !self.status_registry.contains(status_id) {
+                let status_id = normalize_status_id(raw_status_id);
+                if !self.status_registry.contains(&status_id) {
                     return Err(Reject::new(
                         RejectCode::InvalidSchema,
                         "body.status_id",
@@ -2839,7 +3824,7 @@ impl SeedSession {
                 if let Value::Object(ref mut m) = payload {
                     m.entry("entity_id".to_string())
                         .or_insert_with(|| Value::from(entity_id));
-                    m.insert("status_id".to_string(), Value::String(status_id.to_string()));
+                    m.insert("status_id".to_string(), Value::String(status_id));
                 }
                 Ok((
                     vec![TxOp {
@@ -2921,6 +3906,12 @@ impl SeedSession {
                             "source": cmd.body.get("source").cloned().unwrap_or(Value::Null),
                             "payload_digest": cmd.body.get("payload_digest").cloned().unwrap_or(Value::Null),
                             "applied_dish_count": cmd.body.get("applied_dish_count").and_then(Value::as_u64).unwrap_or(1),
+                            "entity_id": cmd.body.get("entity_id").and_then(Value::as_u64).unwrap_or(1),
+                            "dish_id": cmd.body.get("dish_id").or_else(|| cmd.body.get("meal_id")).cloned().unwrap_or(Value::Null),
+                            "buff_id": cmd.body.get("buff_id").cloned().unwrap_or(Value::Null),
+                            "buff_ids": cmd.body.get("buff_ids").cloned().unwrap_or(Value::Null),
+                            "duration_ticks": cmd.body.get("duration_ticks").cloned().unwrap_or(Value::Null),
+                            "potency": cmd.body.get("potency").cloned().unwrap_or(Value::Null),
                         }),
                     }],
                     vec![format!("dining:{serving_id}")],
@@ -3067,51 +4058,108 @@ impl SeedSession {
                 ))
             }
             "fluid_scoop" | "bucket_scoop" | "fluid_pour" | "bucket_pour" | "fluid_fill"
-            | "fluid_drain" => Ok((
-                vec![TxOp {
-                    slice: "fluid".to_string(),
-                    kind: cmd.kind.clone(),
-                    payload: cmd.body.clone(),
-                }],
-                vec!["fluid_ledger".to_string()],
-                vec![cmd.kind.clone()],
-            )),
+            | "fluid_drain" => {
+                let mut payload = cmd.body.clone();
+                if cmd.kind == "collect_water" {
+                    if let Value::Object(ref mut m) = payload {
+                        m.insert("_alias".to_string(), Value::String("collect_water".to_string()));
+                    }
+                }
+                Ok((
+                    vec![TxOp {
+                        slice: "fluid".to_string(),
+                        kind: canonical.to_string(),
+                        payload,
+                    }],
+                    vec!["fluid_ledger".to_string()],
+                    vec![canonical.to_string()],
+                ))
+            }
             "cast_spell" | "hydro_spell" | "fire_spell" | "ice_spell" => Ok((
                 vec![TxOp {
                     slice: "magic".to_string(),
-                    kind: cmd.kind.clone(),
+                    kind: canonical.to_string(),
                     payload: cmd.body.clone(),
                 }],
                 vec!["magic_chemistry".to_string()],
                 vec!["spell_cast".to_string()],
             )),
-            "combat_start" | "combat_attack" | "combat_action" | "combat_switch_mode" => Ok((
-                vec![TxOp {
-                    slice: "combat".to_string(),
-                    kind: cmd.kind.clone(),
-                    payload: cmd.body.clone(),
-                }],
-                vec!["combat".to_string()],
-                vec![cmd.kind.clone()],
-            )),
-            "trade_buy" | "trade_sell" | "craft_item" => Ok((
-                vec![TxOp {
-                    slice: "economy".to_string(),
-                    kind: cmd.kind.clone(),
-                    payload: cmd.body.clone(),
-                }],
-                vec!["economy".to_string()],
-                vec![cmd.kind.clone()],
-            )),
-            "waterwheel_sync" | "mill_sync" | "set_sluice_gate" | "schedule_mill_work" => Ok((
-                vec![TxOp {
-                    slice: "hydro".to_string(),
-                    kind: cmd.kind.clone(),
-                    payload: cmd.body.clone(),
-                }],
-                vec!["hydro_mill".to_string()],
-                vec![cmd.kind.clone()],
-            )),
+            "combat_start" | "combat_attack" | "combat_action" | "combat_switch_mode" => {
+                let mut payload = cmd.body.clone();
+                if let Value::Object(ref mut m) = payload {
+                    if cmd.kind == "toggle_combat_mode" && !m.contains_key("mode") {
+                        if let Some(tb) = m.get("turn_based").and_then(Value::as_bool) {
+                            m.insert(
+                                "mode".to_string(),
+                                Value::String(if tb { "turn_based" } else { "realtime" }.to_string()),
+                            );
+                        }
+                    } else if cmd.kind == "player_attack" {
+                        if !m.contains_key("base_damage") {
+                            if let Some(dmg) = m.get("damage").cloned() {
+                                m.insert("base_damage".to_string(), dmg);
+                            }
+                        }
+                        if !m.contains_key("skill_id") && !m.contains_key("skill") {
+                            if let Some(wep) = m.get("weapon").cloned() {
+                                m.insert("skill_id".to_string(), wep);
+                            }
+                        }
+                    } else if cmd.kind == "player_guard" && !m.contains_key("action") {
+                        m.insert("action".to_string(), Value::String("guard".to_string()));
+                    }
+                }
+                Ok((
+                    vec![TxOp {
+                        slice: "combat".to_string(),
+                        kind: canonical.to_string(),
+                        payload,
+                    }],
+                    vec!["combat".to_string()],
+                    vec![canonical.to_string()],
+                ))
+            }
+            "trade_buy" | "trade_sell" | "craft_item" => {
+                let mut payload = cmd.body.clone();
+                if let Value::Object(ref mut m) = payload {
+                    if cmd.kind == "trade_flour" {
+                        m.entry("item_id".to_string())
+                            .or_insert_with(|| Value::String("milled_flour".to_string()));
+                        m.insert("_alias".to_string(), Value::String("trade_flour".to_string()));
+                    }
+                }
+                Ok((
+                    vec![TxOp {
+                        slice: "economy".to_string(),
+                        kind: canonical.to_string(),
+                        payload,
+                    }],
+                    vec!["economy".to_string()],
+                    vec![canonical.to_string()],
+                ))
+            }
+            "waterwheel_sync" | "mill_sync" | "set_sluice_gate" | "schedule_mill_work" => {
+                let mut payload = cmd.body.clone();
+                if let Value::Object(ref mut m) = payload {
+                    if cmd.kind == "set_sluice" && !m.contains_key("opening01") {
+                        if let Some(open) = m.get("open").and_then(Value::as_bool) {
+                            m.insert(
+                                "opening01".to_string(),
+                                Value::from(if open { 1.0 } else { 0.0 }),
+                            );
+                        }
+                    }
+                }
+                Ok((
+                    vec![TxOp {
+                        slice: "hydro".to_string(),
+                        kind: canonical.to_string(),
+                        payload,
+                    }],
+                    vec!["hydro_mill".to_string()],
+                    vec![canonical.to_string()],
+                ))
+            }
             "set_weather" => Ok((
                 vec![TxOp {
                     slice: "weather".to_string(),
@@ -3121,32 +4169,103 @@ impl SeedSession {
                 vec!["weather".to_string()],
                 vec!["weather_changed".to_string()],
             )),
-            "interact_door" | "interact_chest" | "interact_object" => Ok((
+            "interact_door" | "interact_chest" | "interact_object" => {
+                let mut payload = cmd.body.clone();
+                if cmd.kind == "npc_interact" {
+                    if let Value::Object(ref mut m) = payload {
+                        m.insert("_alias".to_string(), Value::String("npc_interact".to_string()));
+                    }
+                }
+                Ok((
+                    vec![TxOp {
+                        slice: "world_object".to_string(),
+                        kind: canonical.to_string(),
+                        payload,
+                    }],
+                    vec!["world_object".to_string()],
+                    vec![canonical.to_string()],
+                ))
+            }
+            "give_gift" | "spread_rumor" => Ok((
                 vec![TxOp {
-                    slice: "world_object".to_string(),
-                    kind: cmd.kind.clone(),
+                    slice: "npc_social".to_string(),
+                    kind: canonical.to_string(),
                     payload: cmd.body.clone(),
                 }],
-                vec!["world_object".to_string()],
-                vec![cmd.kind.clone()],
+                vec!["npc_social".to_string()],
+                vec![canonical.to_string()],
+            )),
+            "apply_fracture" => Ok((
+                vec![TxOp {
+                    slice: "fracture".to_string(),
+                    kind: "apply_fracture".to_string(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["fracture".to_string()],
+                vec!["fracture_applied".to_string()],
+            )),
+            "grant_evolution_name" | "grant_naming_authority" => Ok((
+                vec![TxOp {
+                    slice: "evolution".to_string(),
+                    kind: canonical.to_string(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["evolution".to_string()],
+                vec![canonical.to_string()],
+            )),
+            "fast_travel" => Ok((
+                vec![TxOp {
+                    slice: "travel".to_string(),
+                    kind: "fast_travel".to_string(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["world_tags".to_string()],
+                vec!["fast_travel".to_string()],
+            )),
+            "advance_time_of_day" => Ok((
+                vec![TxOp {
+                    slice: "clock".to_string(),
+                    kind: "advance_time_of_day".to_string(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["clock".to_string()],
+                vec!["time_advanced".to_string()],
+            )),
+            "set_creature_hp" => Ok((
+                vec![TxOp {
+                    slice: "ecology".to_string(),
+                    kind: "set_creature_hp".to_string(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["ecology".to_string()],
+                vec!["creature_hp_updated".to_string()],
+            )),
+            "learn_profession" => Ok((
+                vec![TxOp {
+                    slice: "profession".to_string(),
+                    kind: "learn_profession".to_string(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["profession".to_string()],
+                vec!["profession_learned".to_string()],
             )),
             "set_metric" | "set_tag" => Ok((
                 vec![TxOp {
                     slice: "world_state".to_string(),
-                    kind: cmd.kind.clone(),
+                    kind: canonical.to_string(),
                     payload: cmd.body.clone(),
                 }],
                 vec!["world_state".to_string()],
-                vec![cmd.kind.clone()],
+                vec![canonical.to_string()],
             )),
             "npc_intent" | "world_gen_query" | "world_patch" | "noop" => Ok((
                 vec![TxOp {
                     slice: "event".to_string(),
-                    kind: cmd.kind.clone(),
+                    kind: canonical.to_string(),
                     payload: cmd.body.clone(),
                 }],
                 Vec::new(),
-                vec![cmd.kind.clone()],
+                vec![canonical.to_string()],
             )),
             "query_summary" => Ok((
                 vec![TxOp {
@@ -3287,7 +4406,28 @@ impl SeedSession {
                 };
                 Ok((val, Some(patch)))
             }
+            ("clock", "advance_time_of_day") => {
+                self.apply_time_advance_op(&op.payload, before_rev)
+            }
             ("dining", "record_dining") => {
+                let serving_id = op
+                    .payload
+                    .get("serving_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+                let source = op
+                    .payload
+                    .get("source")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+                let applied_dish_count = op
+                    .payload
+                    .get("applied_dish_count")
+                    .and_then(Value::as_u64)
+                    .and_then(|v| u32::try_from(v).ok())
+                    .unwrap_or(1);
                 let receipt = DiningReceipt {
                     command_id: op
                         .payload
@@ -3295,18 +4435,8 @@ impl SeedSession {
                         .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_string(),
-                    serving_id: op
-                        .payload
-                        .get("serving_id")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .to_string(),
-                    source: op
-                        .payload
-                        .get("source")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .to_string(),
+                    serving_id: serving_id.clone(),
+                    source: source.clone(),
                     payload_digest: op
                         .payload
                         .get("payload_digest")
@@ -3314,12 +4444,7 @@ impl SeedSession {
                         .unwrap_or_default()
                         .to_string(),
                     recorded_tick: self.clock.tick,
-                    applied_dish_count: op
-                        .payload
-                        .get("applied_dish_count")
-                        .and_then(Value::as_u64)
-                        .and_then(|v| u32::try_from(v).ok())
-                        .unwrap_or(1),
+                    applied_dish_count,
                 };
                 let outcome = self
                     .dining_receipts
@@ -3332,8 +4457,68 @@ impl SeedSession {
                             false,
                         )
                     })?;
+
+                // Wire newly recorded meals directly into universal StatusStore with real duration,
+                // stacking, stat mods, and decay (replays are strictly idempotent no-ops).
+                if matches!(outcome, DiningReplayOutcome::Recorded(_)) {
+                    let entity_id = op
+                        .payload
+                        .get("entity_id")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(1);
+                    let duration_override =
+                        op.payload.get("duration_ticks").and_then(Value::as_u64);
+                    let potency = op
+                        .payload
+                        .get("potency")
+                        .and_then(Value::as_f64)
+                        .map(|v| v as f32)
+                        .unwrap_or(1.0);
+                    let dish_hint = op
+                        .payload
+                        .get("dish_id")
+                        .and_then(Value::as_str)
+                        .unwrap_or("");
+                    let buffs_to_apply = resolve_dining_buff_ids(
+                        op.payload.get("buff_id").and_then(Value::as_str),
+                        op.payload.get("buff_ids").and_then(Value::as_array),
+                        dish_hint,
+                        &serving_id,
+                        &source,
+                    );
+                    let target = TargetRef::Entity(EntityId(entity_id));
+                    for status_id in buffs_to_apply {
+                        if !self.status_registry.contains(&status_id) {
+                            continue;
+                        }
+                        let stack_passes = if status_id == "well_fed" {
+                            applied_dish_count.clamp(1, 3)
+                        } else {
+                            1
+                        };
+                        for _ in 0..stack_passes {
+                            let _ = self.status_store.apply_with_source(
+                                &self.status_registry,
+                                target.clone(),
+                                &status_id,
+                                self.clock.tick,
+                                duration_override,
+                                potency,
+                                None,
+                                Some("dining:meal_buff".to_string()),
+                            );
+                        }
+                    }
+                }
+
                 let val = serde_json::to_value(&outcome).unwrap_or(Value::Null);
-                Ok((val, None))
+                let patch = DeltaPatch {
+                    domain: "dining".to_string(),
+                    key: format!("serving:{serving_id}"),
+                    value_json: val.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((val, Some(patch)))
             }
             ("quest", "accept_quest") => {
                 let quest_id = op
@@ -3443,6 +4628,22 @@ impl SeedSession {
                 }
                 let granted = if self.claimed_quest_rewards.insert(quest_id.to_string()) {
                     self.player_coins = self.player_coins.saturating_add(reward_coins);
+                    let quest_npc = op
+                        .payload
+                        .get("npc_id")
+                        .and_then(Value::as_str)
+                        .unwrap_or("npc_blacksmith_bren");
+                    if let Some(npc) = self.npc_roster.get_mut(quest_npc) {
+                        npc.quest_memory_count = npc.quest_memory_count.saturating_add(1);
+                        npc.last_interaction_tick = self.clock.tick;
+                    }
+                    self.record_npc_player_memory(
+                        quest_npc,
+                        &format!("quest_completed:{quest_id}"),
+                        0.22,
+                        0.18,
+                        Some(&format!("hero_completed_{quest_id}")),
+                    );
                     reward_coins
                 } else {
                     0
@@ -3529,6 +4730,14 @@ impl SeedSession {
                 Ok((val, Some(patch)))
             }
             ("world_object", kind) => self.apply_world_object_op(kind, &op.payload, before_rev),
+            ("npc_social", kind) => self.apply_npc_social_op(kind, &op.payload, before_rev),
+            ("fracture", "apply_fracture") => self.apply_fracture_op(&op.payload, before_rev),
+            ("evolution", kind) => self.apply_evolution_op(kind, &op.payload, before_rev),
+            ("travel", "fast_travel") => self.apply_fast_travel_op(&op.payload, before_rev),
+            ("ecology", "set_creature_hp") => self.apply_creature_hp_op(&op.payload, before_rev),
+            ("profession", "learn_profession") => {
+                self.apply_profession_op(&op.payload, before_rev)
+            }
             ("world_state", "set_metric") => {
                 let key = op
                     .payload
@@ -3631,12 +4840,46 @@ impl SeedSession {
             .unwrap_or(5.0);
         match kind {
             "fluid_scoop" | "bucket_scoop" => {
-                let from_id = payload
+                let raw_from = payload
                     .get("from_id")
+                    .or_else(|| payload.get("from"))
+                    .or_else(|| payload.get("source"))
                     .and_then(Value::as_str)
                     .unwrap_or("canal_basin");
+                let is_collect_alias =
+                    payload.get("_alias").and_then(Value::as_str) == Some("collect_water");
+                let from_id = if self.fluid_ledger.get_container(raw_from).is_some() {
+                    if is_collect_alias
+                        && self
+                            .fluid_ledger
+                            .get_container(raw_from)
+                            .is_some_and(|c| c.volume_liters <= 1e-6)
+                        && self.fluid_ledger.get_container("canal_basin").is_some()
+                    {
+                        "canal_basin"
+                    } else {
+                        raw_from
+                    }
+                } else if is_collect_alias {
+                    if raw_from.contains("trough")
+                        && self
+                            .fluid_ledger
+                            .get_container("quench_trough")
+                            .is_some_and(|c| c.volume_liters > 1e-6)
+                    {
+                        "quench_trough"
+                    } else if self.fluid_ledger.get_container("canal_basin").is_some() {
+                        "canal_basin"
+                    } else {
+                        raw_from
+                    }
+                } else {
+                    raw_from
+                };
                 let to_id = payload
                     .get("to_id")
+                    .or_else(|| payload.get("to"))
+                    .or_else(|| payload.get("target"))
                     .and_then(Value::as_str)
                     .unwrap_or("player_bucket");
                 let out = self
@@ -3645,11 +4888,13 @@ impl SeedSession {
                     .map_err(|_| {
                         Reject::new(RejectCode::Unavailable, "fluid.scoop", before_rev, false)
                     })?;
+                self.sync_water_budget_with_fluid_ledger();
                 let val = json!({
                     "from_id": from_id,
                     "to_id": to_id,
                     "moved_liters": out.accepted_by_target_liters,
                     "conservation_error": self.fluid_ledger.mass_conservation_error(),
+                    "water_budget_error_mg": self.water_budget.conservation_error_mg(),
                 });
                 Ok((
                     val.clone(),
@@ -3664,10 +4909,12 @@ impl SeedSession {
             "fluid_pour" | "bucket_pour" => {
                 let from_id = payload
                     .get("from_id")
+                    .or_else(|| payload.get("from"))
                     .and_then(Value::as_str)
                     .unwrap_or("player_bucket");
                 let to_id = payload
                     .get("to_id")
+                    .or_else(|| payload.get("to"))
                     .and_then(Value::as_str)
                     .unwrap_or("quench_trough");
                 let out = self
@@ -3676,12 +4923,24 @@ impl SeedSession {
                     .map_err(|_| {
                         Reject::new(RejectCode::Unavailable, "fluid.pour", before_rev, false)
                     })?;
+                self.sync_water_budget_with_fluid_ledger();
+                let (quenched_fire_cells, steam_evap_mg) = if out.accepted_by_target_liters > 0.0
+                    && !self.fire_front.frontier_current().is_empty()
+                {
+                    self.douse_active_fire_front(out.accepted_by_target_liters)
+                } else {
+                    (0, 0.0)
+                };
                 let val = json!({
                     "from_id": from_id,
                     "to_id": to_id,
                     "accepted_liters": out.accepted_by_target_liters,
                     "overflow_liters": out.overflow_liters,
                     "conservation_error": self.fluid_ledger.mass_conservation_error(),
+                    "water_budget_error_mg": self.water_budget.conservation_error_mg(),
+                    "quenched_fire_cells": quenched_fire_cells,
+                    "steam_evaporated_mg": steam_evap_mg,
+                    "steam_cloud_count": self.steam_cloud_count,
                 });
                 Ok((
                     val.clone(),
@@ -3709,6 +4968,7 @@ impl SeedSession {
                     .map_err(|_| {
                         Reject::new(RejectCode::Unavailable, "fluid.fill", before_rev, false)
                     })?;
+                self.sync_water_budget_with_fluid_ledger();
                 let val = json!({
                     "container_id": container_id,
                     "accepted_liters": out.accepted_liters,
@@ -3727,6 +4987,7 @@ impl SeedSession {
                     .map_err(|_| {
                         Reject::new(RejectCode::Unavailable, "fluid.drain", before_rev, false)
                     })?;
+                self.sync_water_budget_with_fluid_ledger();
                 let val = json!({
                     "container_id": container_id,
                     "drained_liters": drained,
@@ -3785,18 +5046,27 @@ impl SeedSession {
 
         let reaction_events;
         let mut phase_liters = 0.0_f64;
+        let mut seeded_fire_cells: Vec<u64> = Vec::new();
+        let mut quenched_fire_cells: usize = 0;
+        let mut steam_evap_mg = 0.0_f64;
 
         match element.to_ascii_lowercase().as_str() {
             "fire" | "ignite" => {
                 let heat = payload
                     .get("temp_c")
                     .and_then(Value::as_f64)
-                    .unwrap_or(420.0) as f32;
+                    .unwrap_or(460.0) as f32;
                 reaction_events =
                     self.chemistry_world
                         .apply_fire(node_id, heat, &self.semantic_materials);
+                let base_cell_id = payload
+                    .get("fire_cell_id")
+                    .and_then(Value::as_u64)
+                    .unwrap_or_else(|| 1000 + self.hydro_caster.active_cast_seq * 10);
+                seeded_fire_cells = self.seed_fire_front_patch(base_cell_id, heat);
                 if let Ok(thawed) = self.fluid_ledger.thaw(container_id, liters) {
                     phase_liters = thawed;
+                    self.sync_water_budget_with_fluid_ledger();
                 }
                 if let Some(eid) = entity_id {
                     let _ = self.status_store.apply(
@@ -3813,6 +5083,7 @@ impl SeedSession {
             "ice" | "freeze" => {
                 if let Ok(frozen) = self.fluid_ledger.freeze(container_id, liters) {
                     phase_liters = frozen;
+                    self.sync_water_budget_with_fluid_ledger();
                 }
                 reaction_events = self.chemistry_world.apply_water(
                     node_id,
@@ -3833,7 +5104,8 @@ impl SeedSession {
                 }
             }
             _ => {
-                // Hydro spell: draw mass-conserving water if source/target specified, wet chemistry node.
+                // Hydro / water spell: draw mass-conserving water if source/target specified,
+                // wet chemistry node, and actively douse burning fire_front cells into steam!
                 if let (Some(src), Some(dst)) = (
                     payload.get("source_container").and_then(Value::as_str),
                     payload.get("target_container").and_then(Value::as_str),
@@ -3845,6 +5117,7 @@ impl SeedSession {
                             Reject::new(RejectCode::Unavailable, "magic.hydro_transfer", before_rev, false)
                         })?;
                     phase_liters = out.accepted_by_target_liters;
+                    self.sync_water_budget_with_fluid_ledger();
                 }
                 reaction_events = self.chemistry_world.apply_water(
                     node_id,
@@ -3852,6 +5125,16 @@ impl SeedSession {
                     15.0,
                     &self.semantic_materials,
                 );
+                for cev in &reaction_events {
+                    if matches!(cev, crate::chemistry::ChemistryEvent::ExtinguishedWithSteam { .. }) {
+                        self.steam_cloud_count = self.steam_cloud_count.saturating_add(1);
+                    }
+                }
+                if !self.fire_front.frontier_current().is_empty() {
+                    let (q, evap) = self.douse_active_fire_front(liters);
+                    quenched_fire_cells = q;
+                    steam_evap_mg = evap;
+                }
                 if let Some(eid) = entity_id {
                     let _ = self.status_store.apply(
                         &self.status_registry,
@@ -3866,6 +5149,26 @@ impl SeedSession {
             }
         }
 
+        // Optional heavy-impact structural fracture on high-energy spells.
+        let fracture_val = if payload
+            .get("heavy_impact")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+            || payload.get("fracture_revision").is_some()
+        {
+            let mut frac_payload = payload.clone();
+            if let Value::Object(ref mut m) = frac_payload {
+                if let Some(frev) = m.get("fracture_revision").cloned() {
+                    m.insert("edit_revision".to_string(), frev);
+                }
+            }
+            self.apply_fracture_op(&frac_payload, before_rev)
+                .ok()
+                .map(|(v, _)| v)
+        } else {
+            None
+        };
+
         let val = json!({
             "element": element,
             "node_id": node_id,
@@ -3873,6 +5176,12 @@ impl SeedSession {
             "phase_or_transfer_liters": phase_liters,
             "remaining_mana": self.hydro_caster.mana,
             "chemistry_events": reaction_events,
+            "seeded_fire_cells": seeded_fire_cells,
+            "active_fire_cell_count": self.fire_front.frontier_current().len(),
+            "quenched_fire_cells": quenched_fire_cells,
+            "steam_evaporated_mg": steam_evap_mg,
+            "steam_cloud_count": self.steam_cloud_count,
+            "fracture": fracture_val,
         });
         let patch = DeltaPatch {
             domain: "magic".to_string(),
@@ -3998,6 +5307,10 @@ impl SeedSession {
                     .map_err(|_| {
                         Reject::new(RejectCode::Unavailable, "combat.execute_skill", before_rev, false)
                     })?;
+                if let Some(creature) = self.ecology_creatures.get_mut(target) {
+                    let dmg_frac = (outcome.damage_dealt / 100.0).clamp(0.0, 1.0);
+                    creature.hp01 = (creature.hp01 - dmg_frac).max(0.0);
+                }
                 let val = serde_json::to_value(&outcome).unwrap_or(Value::Null);
                 let patch = DeltaPatch {
                     domain: "combat".to_string(),
@@ -4078,7 +5391,7 @@ impl SeedSession {
                 let npc_id = payload
                     .get("npc_id")
                     .and_then(Value::as_str)
-                    .unwrap_or("npc_blacksmith");
+                    .unwrap_or("npc_blacksmith_bren");
                 let item_id = payload
                     .get("item_id")
                     .and_then(Value::as_str)
@@ -4091,7 +5404,8 @@ impl SeedSession {
                 let affinity = payload
                     .get("affinity01")
                     .and_then(Value::as_f64)
-                    .unwrap_or(0.5) as f32;
+                    .map(|v| v as f32)
+                    .unwrap_or_else(|| self.player_affinity01_for_npc(npc_id));
                 let quote = self
                     .economy
                     .quote_for_buyer(region_id, npc_id, item_id, qty, affinity)
@@ -4108,6 +5422,17 @@ impl SeedSession {
                     .player_inventory
                     .entry(item_id.to_string())
                     .or_insert(0) += u64::from(qty);
+                if let Some(npc) = self.npc_roster.get_mut(npc_id) {
+                    npc.trade_count = npc.trade_count.saturating_add(1);
+                    npc.last_interaction_tick = self.clock.tick;
+                }
+                self.record_npc_player_memory(
+                    npc_id,
+                    &format!("trade_buy:{item_id}"),
+                    0.04,
+                    0.03,
+                    None,
+                );
                 let val = serde_json::to_value(&receipt).unwrap_or(Value::Null);
                 let patch = DeltaPatch {
                     domain: "economy".to_string(),
@@ -4118,6 +5443,16 @@ impl SeedSession {
                 Ok((val, Some(patch)))
             }
             "trade_sell" => {
+                let is_flour_alias =
+                    payload.get("_alias").and_then(Value::as_str) == Some("trade_flour");
+                let region_id = payload
+                    .get("region_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or(DEFAULT_MARKET_REGION_ID);
+                let npc_id = payload
+                    .get("npc_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("npc_harbor_merchant_selene");
                 let item_id = payload
                     .get("item_id")
                     .and_then(Value::as_str)
@@ -4129,12 +5464,23 @@ impl SeedSession {
                     .and_then(Value::as_u64)
                     .unwrap_or(1)
                     .max(1);
-                let unit_price = payload
-                    .get("unit_price_copper")
-                    .and_then(Value::as_u64)
-                    .unwrap_or(10);
+                let affinity = payload
+                    .get("affinity01")
+                    .and_then(Value::as_f64)
+                    .map(|v| (v as f32).clamp(0.0, 1.0))
+                    .unwrap_or_else(|| self.player_affinity01_for_npc(npc_id));
+
                 let avail = self.player_inventory.get(item_id).copied().unwrap_or(0);
-                if avail < qty {
+                let mut sold_from_inventory = false;
+                if avail >= qty {
+                    let next_qty = avail.saturating_sub(qty);
+                    if next_qty == 0 {
+                        self.player_inventory.remove(item_id);
+                    } else {
+                        self.player_inventory.insert(item_id.to_string(), next_qty);
+                    }
+                    sold_from_inventory = true;
+                } else if !is_flour_alias {
                     return Err(Reject::new(
                         RejectCode::BudgetExceeded,
                         "economy.inventory",
@@ -4142,27 +5488,127 @@ impl SeedSession {
                         false,
                     ));
                 }
-                let next_qty = avail.saturating_sub(qty);
-                if next_qty == 0 {
-                    self.player_inventory.remove(item_id);
+
+                // Dynamic market sell price driven by EconomyWorld supply/demand + live NPC affinity.
+                let market_neutral = self
+                    .economy
+                    .get_market(region_id)
+                    .and_then(|m| m.dynamic_unit_price(item_id, 0.5))
+                    .unwrap_or(20);
+                // Higher affinity yields higher sell payout: 0.0 -> 0.60x, 0.5 -> 0.775x, 1.0 -> 0.95x.
+                let sell_mul = 0.60 + f64::from(affinity) * 0.35;
+                let dynamic_sell_unit = ((market_neutral as f64) * sell_mul).round().max(1.0) as u64;
+
+                let unit_price = if let Some(explicit) =
+                    payload.get("unit_price_copper").and_then(Value::as_u64)
+                {
+                    explicit
+                } else if is_flour_alias && !sold_from_inventory {
+                    payload
+                        .get("earned_copper")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(dynamic_sell_unit)
                 } else {
-                    self.player_inventory.insert(item_id.to_string(), next_qty);
+                    dynamic_sell_unit
+                };
+
+                // Feed sold supply back into the regional EconomyWorld market.
+                if let Some(market) = self.economy.get_market_mut(region_id) {
+                    if let Some(goods) = market.goods.get_mut(item_id) {
+                        goods.stock = goods.stock.saturating_add(qty.min(u64::from(u32::MAX)) as u32);
+                        goods.demand_factor = (goods.demand_factor - 0.02 * (qty as f32)).max(0.5);
+                    } else {
+                        market.upsert_goods(MarketGoods {
+                            item_id: item_id.to_string(),
+                            base_price_copper: unit_price.max(10),
+                            stock: qty.min(u64::from(u32::MAX)) as u32,
+                            demand_factor: 1.0,
+                        });
+                    }
                 }
+
                 let revenue = qty.saturating_mul(unit_price);
                 self.player_coins = self.player_coins.saturating_add(revenue);
+                if let Some(npc) = self.npc_roster.get_mut(npc_id) {
+                    npc.trade_count = npc.trade_count.saturating_add(1);
+                    npc.last_interaction_tick = self.clock.tick;
+                }
+                self.record_npc_player_memory(
+                    npc_id,
+                    &format!("trade_sell:{item_id}"),
+                    0.03,
+                    0.02,
+                    None,
+                );
                 let val = json!({
+                    "region_id": region_id,
+                    "npc_id": npc_id,
                     "item_id": item_id,
                     "sold_qty": qty,
+                    "affinity01": affinity,
+                    "unit_price_copper": unit_price,
                     "revenue_coins": revenue,
                     "player_coins": self.player_coins,
                 });
-                Ok((val, None))
+                let patch = DeltaPatch {
+                    domain: "economy".to_string(),
+                    key: format!("sell:{item_id}"),
+                    value_json: val.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((val, Some(patch)))
             }
             "craft_item" => {
-                let output_item = payload
+                let recipe_key = payload
+                    .get("recipe_id")
+                    .or_else(|| payload.get("recipe"))
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+
+                let mut resolved_profession: Option<&'static str> = None;
+                let mut resolved_xp: u64 = 0;
+                let mut default_input_item: Option<&'static str> = None;
+                let mut default_input_qty: u64 = 1;
+                let mut default_output_item: Option<String> = None;
+                let mut default_output_qty: u64 = 1;
+
+                if let Some(rk) = recipe_key {
+                    let spec = lookup_recipe_spec(rk).ok_or_else(|| {
+                        Reject::new(
+                            RejectCode::InvalidSchema,
+                            "craft.unknown_recipe",
+                            before_rev,
+                            false,
+                        )
+                    })?;
+                    let unlocked = self
+                        .professions
+                        .unlocked_recipes_for(&self.profession_catalog);
+                    let is_unlocked = unlocked.iter().any(|r| r == spec.catalog_recipe_id)
+                        || self.professions.has_profession(spec.profession_id);
+                    if !is_unlocked {
+                        return Err(Reject::new(
+                            RejectCode::NotAuthorized,
+                            "craft.profession_recipe_locked",
+                            before_rev,
+                            false,
+                        ));
+                    }
+                    resolved_profession = Some(spec.profession_id);
+                    resolved_xp = spec.xp_reward;
+                    default_input_item = Some(spec.input_item);
+                    default_input_qty = spec.input_qty;
+                    default_output_item = Some(spec.output_item.to_string());
+                    default_output_qty = spec.output_qty;
+                }
+
+                let output_item_owned = payload
                     .get("output_item")
                     .or_else(|| payload.get("item_id"))
                     .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .or(default_output_item)
                     .ok_or_else(|| {
                         Reject::new(
                             RejectCode::InvalidSchema,
@@ -4171,16 +5617,20 @@ impl SeedSession {
                             false,
                         )
                     })?;
+                let output_item = output_item_owned.as_str();
                 let output_qty = payload
                     .get("output_qty")
                     .and_then(Value::as_u64)
-                    .unwrap_or(1)
+                    .unwrap_or(default_output_qty)
                     .max(1);
-                let input_item = payload.get("input_item").and_then(Value::as_str);
+                let input_item = payload
+                    .get("input_item")
+                    .and_then(Value::as_str)
+                    .or(default_input_item);
                 let input_qty = payload
                     .get("input_qty")
                     .and_then(Value::as_u64)
-                    .unwrap_or(1);
+                    .unwrap_or(default_input_qty);
                 let req_power_j = payload
                     .get("required_power_j")
                     .and_then(Value::as_u64)
@@ -4236,7 +5686,20 @@ impl SeedSession {
                     .player_inventory
                     .entry(output_item.to_string())
                     .or_insert(0) += output_qty;
+
+                let mut prof_rank: Option<u32> = None;
+                let mut prof_xp: Option<u64> = None;
+                if let Some(prof_id) = resolved_profession {
+                    if let Ok(prog) = self.professions.add_xp(prof_id, resolved_xp, 100) {
+                        prof_rank = Some(prog.rank);
+                        prof_xp = Some(prog.xp);
+                    }
+                }
                 let val = json!({
+                    "recipe": recipe_key,
+                    "profession_id": resolved_profession,
+                    "profession_xp": prof_xp,
+                    "profession_rank": prof_rank,
                     "output_item": output_item,
                     "output_qty": output_qty,
                     "power_consumed_j": req_power_j,
@@ -4319,6 +5782,30 @@ impl SeedSession {
                         wheel.millstone_load_torque_nm = load;
                     }
                 }
+                if let Some(omega) = payload.get("omega").and_then(Value::as_f64) {
+                    if omega.is_finite() && omega >= 0.0 {
+                        wheel.omega_rad_s = omega;
+                    }
+                }
+                if let Some(work_j) = payload.get("work_j").and_then(Value::as_f64) {
+                    if work_j.is_finite() && work_j > 0.0 {
+                        self.fluid_exchange.cumulative_load_work_j += work_j;
+                        let whole_j = work_j.floor() as u64;
+                        if whole_j > 0 {
+                            let ev = crate::world_life::PowerDeliveryEvent {
+                                event_id: format!(
+                                    "hydro_sync:{wheel_id}:t{}:r{}",
+                                    self.clock.tick, before_rev
+                                ),
+                                source_id: wheel_id.to_string(),
+                                tick: self.clock.tick,
+                                delivered_work_j: whole_j,
+                                visual_wheel_angle_deg: 0,
+                            };
+                            let _ = self.power_ledger.credit_delivery(&ev);
+                        }
+                    }
+                }
                 let val = json!({
                     "wheel_id": wheel_id,
                     "stream_connected": wheel.stream_connected,
@@ -4389,6 +5876,22 @@ impl SeedSession {
         payload: &Value,
         before_rev: u64,
     ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        let is_npc_alias = payload.get("_alias").and_then(Value::as_str) == Some("npc_interact");
+        let candidate_npc_id = payload
+            .get("npc_id")
+            .or_else(|| payload.get("target_id"))
+            .or_else(|| payload.get("id"))
+            .or_else(|| payload.get("object_id"))
+            .and_then(Value::as_str);
+
+        if is_npc_alias
+            || candidate_npc_id.is_some_and(|cid| {
+                self.npc_roster.contains_key(cid) || cid.starts_with("npc_")
+            })
+        {
+            return self.apply_npc_social_op("npc_interact", payload, before_rev);
+        }
+
         let default_id = match kind {
             "interact_chest" => "chest_harbor_supplies",
             _ => "door_millhouse_main",
@@ -4462,6 +5965,1288 @@ impl SeedSession {
         Ok((val, Some(patch)))
     }
 
+    fn ensure_default_evolution_setup(&mut self) {
+        if self.evolution_graph.edges().is_empty() {
+            self.evolution_graph.add_edge(EvolutionEdge {
+                from_species: "ash_wolf".to_string(),
+                to_species: "dire_ash_wolf".to_string(),
+                condition: EvolutionCondition {
+                    min_level: Some(1),
+                    min_kills: None,
+                    required_biome: None,
+                    required_item: None,
+                    requires_naming: true,
+                },
+                reversible: false,
+            });
+            self.evolution_graph.add_edge(EvolutionEdge {
+                from_species: "dire_ash_wolf".to_string(),
+                to_species: "fenrir_packlord".to_string(),
+                condition: EvolutionCondition {
+                    min_level: Some(3),
+                    min_kills: None,
+                    required_biome: None,
+                    required_item: None,
+                    requires_naming: true,
+                },
+                reversible: false,
+            });
+            self.evolution_graph.add_edge(EvolutionEdge {
+                from_species: "goblin_scavenger".to_string(),
+                to_species: "hobgoblin_tactician".to_string(),
+                condition: EvolutionCondition {
+                    min_level: Some(1),
+                    min_kills: None,
+                    required_biome: None,
+                    required_item: None,
+                    requires_naming: true,
+                },
+                reversible: false,
+            });
+            self.evolution_graph.add_edge(EvolutionEdge {
+                from_species: "canal_heron".to_string(),
+                to_species: "storm_heron".to_string(),
+                condition: EvolutionCondition {
+                    min_level: Some(1),
+                    min_kills: None,
+                    required_biome: None,
+                    required_item: None,
+                    requires_naming: false,
+                },
+                reversible: false,
+            });
+            self.evolution_graph.add_edge(EvolutionEdge {
+                from_species: "redsand_drake".to_string(),
+                to_species: "cinder_wyrm".to_string(),
+                condition: EvolutionCondition {
+                    min_level: Some(5),
+                    min_kills: None,
+                    required_biome: None,
+                    required_item: None,
+                    requires_naming: true,
+                },
+                reversible: false,
+            });
+            let _ = self.evolution_graph.validate_dag();
+        }
+
+        // High-tier naming privilege: authorized sovereign/guild namers can grant true names;
+        // ordinary unprivileged actors are strictly denied by AllowListNamingAuthority.
+        self.naming_authority.allow_namer("sovereign_namer");
+        self.naming_authority.allow_namer("npc_guild_master_aldric");
+        self.naming_authority
+            .allow_namer_for_species("player_namer", "dire_ash_wolf");
+        self.naming_authority
+            .allow_namer_for_species("player_namer", "hobgoblin_tactician");
+
+        for (cid, creature) in &self.ecology_creatures {
+            self.evolution_targets
+                .entry(cid.clone())
+                .or_insert_with(|| EvolutionTarget::new(cid, &creature.taxonomy.species_id));
+        }
+    }
+
+    fn ensure_default_living_society(&mut self) {
+        // 1. Register polities and public territory tiles.
+        if self.factions.polities.is_empty() {
+            if let Ok(mut guild) = PolityState::new("cinder_crown_guild", 400, 1000, 30) {
+                guild.owned_tiles.insert("tile_citadel_core".to_string());
+                guild.owned_tiles.insert("tile_canal_mill".to_string());
+                let _ = self.factions.register_polity(guild);
+            }
+            if let Ok(mut merchants) = PolityState::new("harbor_merchants", 500, 1200, 40) {
+                merchants
+                    .owned_tiles
+                    .insert("tile_harbor_market".to_string());
+                let _ = self.factions.register_polity(merchants);
+            }
+            if let Ok(mut wilds) = PolityState::new("wilds_clans", 220, 600, 20) {
+                wilds.owned_tiles.insert("tile_ash_ridge".to_string());
+                let _ = self.factions.register_polity(wilds);
+            }
+        }
+
+        // 2. Seed player primary + sub-professions (Blacksmithing, Cooking, Alchemy, Hydro-Engineering).
+        if self.professions.primary_profession.is_none() {
+            self.professions.owner_id = "player".to_string();
+            self.professions.set_passport_token("cinder_passport_v1");
+            let _ = self
+                .professions
+                .set_primary(&self.profession_catalog, "blacksmith");
+            let _ = self
+                .professions
+                .add_secondary(&self.profession_catalog, "cook");
+            let _ = self
+                .professions
+                .add_secondary(&self.profession_catalog, "alchemist");
+            let _ = self
+                .professions
+                .add_secondary(&self.profession_catalog, "hydro_engineering");
+        }
+
+        // 3. Seed regional market commodities so buy & sell dynamic pricing covers town goods.
+        if let Some(market) = self.economy.get_market_mut(DEFAULT_MARKET_REGION_ID) {
+            for (item_id, base_price, stock, demand) in [
+                ("milled_flour", 28u64, 8u32, 1.10f32),
+                ("wheat_grain", 12, 24, 1.0),
+                ("hearth_bread", 32, 6, 1.05),
+                ("quenched_blade", 140, 3, 1.15),
+                ("ember_lantern", 65, 5, 1.05),
+                ("healing_draught", 45, 10, 1.05),
+                ("brass_gear", 90, 4, 1.10),
+            ] {
+                if market.get_goods(item_id).is_none() {
+                    market.upsert_goods(MarketGoods {
+                        item_id: item_id.to_string(),
+                        base_price_copper: base_price,
+                        stock,
+                        demand_factor: demand,
+                    });
+                }
+            }
+        }
+
+        // 4. Seed the 7 living town NPCs with schedules, needs, and daily-job stacks.
+        let hour = self.clock.time_of_day_hours();
+        let town_specs: [(&str, &str, &str, &str, &str, [f32; 3]); 7] = [
+            (
+                "npc_blacksmith_bren",
+                "Bren the Ironwright",
+                "blacksmith",
+                "cinder_crown_guild",
+                "forge_quarter",
+                [8.0, 0.0, -4.0],
+            ),
+            (
+                "npc_mill_overseer_tomas",
+                "Tomas of the Mill",
+                "mill_overseer",
+                "cinder_crown_guild",
+                "canal_mill",
+                [-10.0, 0.0, 6.0],
+            ),
+            (
+                "npc_harbor_merchant_selene",
+                "Selene the Quartermaster",
+                "harbor_merchant",
+                "harbor_merchants",
+                "harbor_market",
+                [16.0, 0.0, 12.0],
+            ),
+            (
+                "npc_guild_master_aldric",
+                "Guild Master Aldric",
+                "guild_master",
+                "cinder_crown_guild",
+                "citadel_plaza",
+                [0.0, 0.0, -14.0],
+            ),
+            (
+                "npc_guard_harbor_01",
+                "Harbor Watchman Kael",
+                "town_guard",
+                "cinder_crown_guild",
+                "harbor_gate",
+                [14.0, 0.0, 18.0],
+            ),
+            (
+                "npc_guard_market_02",
+                "Market Sentinel Orin",
+                "town_guard",
+                "harbor_merchants",
+                "harbor_market",
+                [6.0, 0.0, 10.0],
+            ),
+            (
+                "npc_guard_citadel_03",
+                "Citadel Warden Mira",
+                "town_guard",
+                "cinder_crown_guild",
+                "citadel_plaza",
+                [-4.0, 0.0, -12.0],
+            ),
+        ];
+
+        for (id, name, role, faction, district, pos) in town_specs {
+            self.npc_roster.entry(id.to_string()).or_insert_with(|| {
+                let (sched, act) = npc_schedule_for_hour(role, hour);
+                let mut stack = InterruptStack::new();
+                stack.begin_job(SavedJobOrder {
+                    offer_id: format!("job:{id}:{sched}"),
+                    activity_id: act.to_string(),
+                    target_id: district.to_string(),
+                    port_id: None,
+                    port_lease_id: None,
+                    interrupt_mask: INTERRUPT_ANY_EMERGENCY,
+                    started_tick: self.clock.tick,
+                    suspended_tick: None,
+                    remaining_ticks: 600,
+                    released_lease_id: None,
+                });
+                NpcLivingState {
+                    npc_id: id.to_string(),
+                    display_name: name.to_string(),
+                    role: role.to_string(),
+                    faction_id: faction.to_string(),
+                    district: district.to_string(),
+                    home_pos: pos,
+                    current_schedule: sched.to_string(),
+                    current_activity: act.to_string(),
+                    needs: ActorNeeds::default(),
+                    interrupt_stack: stack,
+                    last_interaction_tick: 0,
+                    quest_memory_count: 0,
+                    trade_count: 0,
+                    gift_count: 0,
+                }
+            });
+        }
+
+        // 5. Seed initial firsthand world rumor (redsand frilldrake sighting near frontier).
+        self.seed_world_rumor_if_absent(
+            "npc_guild_master_aldric",
+            "redsand_frilldrake_sighting",
+            "frontier_ruins",
+            self.clock.tick,
+        );
+    }
+
+    fn seed_world_rumor_if_absent(&mut self, origin_npc: &str, event: &str, place: &str, tick: u64) {
+        let root_pair = (origin_npc.to_string(), event.to_string());
+        if !self.rumor_roots.insert(root_pair) {
+            return;
+        }
+        let ev = Evidence {
+            origin: origin_npc.to_string(),
+            observer: origin_npc.to_string(),
+            place: place.to_string(),
+            tick,
+            visibility: EvidenceVisibility::DirectSight,
+            confidence: 0.95,
+            hop: 0,
+            parent: None,
+        };
+        let _ = self
+            .rumor_network
+            .seed_firsthand(&self.scope.world, event, ev);
+    }
+
+    fn step_living_npcs(
+        &mut self,
+        now_tick: u64,
+        wframe: &WeatherFrame,
+        tick_events: &mut Vec<String>,
+    ) {
+        let hour = self.clock.time_of_day_hours();
+        let is_frost = wframe.temperature_c <= 0.0;
+        let under_threat = self.combat.is_active();
+        let dt_hours = (self.clock.tick_dt_seconds() * 10.0) / 3600.0;
+        let hearth_lit = self
+            .chemistry_world
+            .nodes()
+            .values()
+            .any(|n| n.state.burning);
+
+        let npc_ids: Vec<String> = self.npc_roster.keys().cloned().collect();
+        for npc_id in &npc_ids {
+            if let Some(npc) = self.npc_roster.get_mut(npc_id) {
+                let (sched, act) = npc_schedule_for_hour(&npc.role, hour);
+                let schedule_changed = npc.current_schedule != sched;
+                npc.current_schedule = sched.to_string();
+                npc.current_activity = act.to_string();
+
+                let offer = JobOffer {
+                    offer_id: format!("job:{npc_id}:{sched}"),
+                    activity_id: act.to_string(),
+                    target_id: npc.district.clone(),
+                    port_lease_id: None,
+                    utility: 0.85,
+                    cost: 0.15,
+                    risk: if under_threat { 0.30 } else { 0.05 },
+                    deadline_tick: None,
+                    interrupt_mask: INTERRUPT_ANY_EMERGENCY,
+                    required_limb_intact: false,
+                };
+                if schedule_changed && offer.is_eligible(npc.needs.limb_intact, now_tick) {
+                    npc.interrupt_stack.begin_job(SavedJobOrder {
+                        offer_id: offer.offer_id,
+                        activity_id: offer.activity_id,
+                        target_id: offer.target_id,
+                        port_id: None,
+                        port_lease_id: None,
+                        interrupt_mask: offer.interrupt_mask,
+                        started_tick: now_tick,
+                        suspended_tick: None,
+                        remaining_ticks: 600,
+                        released_lease_id: None,
+                    });
+                }
+
+                let emergency_mask = if under_threat {
+                    INTERRUPT_THREAT
+                } else if is_frost && sched != "night_rest" {
+                    INTERRUPT_FROST
+                } else {
+                    0
+                };
+                if emergency_mask != 0
+                    && npc.interrupt_stack.can_interrupt_active(emergency_mask)
+                    && npc.interrupt_stack.depth() == 0
+                {
+                    let mut lease_table = crate::leases::LeaseTable::new();
+                    let reason = if under_threat { "threat_alert" } else { "frost_shelter" };
+                    let _ = npc.interrupt_stack.interrupt_active(
+                        reason,
+                        emergency_mask,
+                        now_tick,
+                        Some(&mut lease_table),
+                    );
+                } else if emergency_mask == 0 && npc.interrupt_stack.depth() > 0 {
+                    let _ = npc.interrupt_stack.resume_top(now_tick, None, npc_id, 0, 600);
+                }
+
+                npc.needs.ambient_temp_c = f64::from(wframe.temperature_c);
+                let step_in = NeedsStepInput {
+                    dt_hours: dt_hours.max(0.01),
+                    near_heat_source: hearth_lit
+                        || sched == "evening_tavern"
+                        || (npc.role == "blacksmith" && sched == "morning_forge"),
+                    eating: sched == "evening_tavern",
+                    resting: sched == "night_rest" && npc.role != "town_guard",
+                    socializing: sched == "evening_tavern" || sched == "market_hours",
+                    under_threat,
+                };
+                npc.needs.step(&step_in);
+            }
+        }
+
+        // Propagate rumors across socially active NPCs (tavern / market / forge handover).
+        if now_tick % 20 == 0 && !self.rumor_roots.is_empty() && npc_ids.len() >= 2 {
+            let roots: Vec<(String, String)> = self.rumor_roots.iter().cloned().collect();
+            let world = self.scope.world.clone();
+            let social_npcs: Vec<String> = npc_ids
+                .iter()
+                .filter(|id| {
+                    self.npc_roster.get(*id).is_some_and(|n| {
+                        matches!(
+                            n.current_schedule.as_str(),
+                            "evening_tavern" | "market_hours" | "morning_forge"
+                        )
+                    })
+                })
+                .cloned()
+                .collect();
+
+            if social_npcs.len() >= 2 {
+                for (origin, event) in &roots {
+                    for sender in &social_npcs {
+                        if self.rumor_network.get(&world, sender, origin, event).is_none() {
+                            continue;
+                        }
+                        for receiver in &social_npcs {
+                            if receiver == sender {
+                                continue;
+                            }
+                            if let Ok(crate::rumor::RumorRelayOutcome::Propagated { hop, confidence }) =
+                                self.rumor_network.relay(
+                                    &world,
+                                    sender,
+                                    receiver,
+                                    origin,
+                                    event,
+                                    "cinder_town_square",
+                                    now_tick,
+                                )
+                            {
+                                let payload = json!({
+                                    "from": sender,
+                                    "to": receiver,
+                                    "origin": origin,
+                                    "event": event,
+                                    "hop": hop,
+                                    "confidence": confidence,
+                                })
+                                .to_string();
+                                self.event_bus.push(
+                                    now_tick,
+                                    "npc_rumor_relayed",
+                                    None,
+                                    payload,
+                                );
+                                tick_events.push(format!("npc_rumor_relayed:{event}:{receiver}"));
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn player_affinity01_for_npc(&self, npc_id: &str) -> f32 {
+        let raw = self
+            .affinity_store
+            .get(npc_id, "player")
+            .map(|e| e.affinity)
+            .unwrap_or(0.0);
+        ((raw + 1.0) * 0.5).clamp(0.0, 1.0)
+    }
+
+    fn record_npc_player_memory(
+        &mut self,
+        npc_id: &str,
+        event: &str,
+        delta_affinity: f32,
+        delta_trust: f32,
+        rumor_topic: Option<&str>,
+    ) {
+        let tick = self.clock.tick;
+        let world = self.scope.world.clone();
+        let place = self
+            .npc_roster
+            .get(npc_id)
+            .map(|n| n.district.clone())
+            .unwrap_or_else(|| "cinder_town".to_string());
+
+        let evidence = Evidence {
+            origin: npc_id.to_string(),
+            observer: npc_id.to_string(),
+            place: place.clone(),
+            tick,
+            visibility: EvidenceVisibility::DirectSight,
+            confidence: 0.95,
+            hop: 0,
+            parent: None,
+        };
+        let ev_id = evidence.evidence_id(event);
+        let ctx = WitnessContext {
+            observer_world: world.clone(),
+            event_world: world.clone(),
+            observer_alive: true,
+            line_of_sight_clear: true,
+            source_secret: false,
+        };
+        let key = MemoryKey::new(&world, npc_id, "player", event);
+        let _ = self.npc_memories.record_witness(key, evidence, &ctx);
+
+        let _ = self.affinity_store.adjust(
+            npc_id,
+            "player",
+            delta_affinity,
+            0.0,
+            delta_trust,
+            tick,
+            Some(event),
+        );
+        let _ = self.relationships.apply_delta(
+            &world,
+            npc_id,
+            "player",
+            f64::from(delta_affinity),
+            f64::from(delta_trust),
+            0.0,
+            Some(&ev_id),
+            tick,
+        );
+
+        if let Some(topic) = rumor_topic {
+            self.seed_world_rumor_if_absent(npc_id, topic, &place, tick);
+        }
+    }
+
+    fn sync_water_budget_with_fluid_ledger(&mut self) {
+        let containers: Vec<(String, FluidKind, f64, f64, f64)> = self
+            .fluid_ledger
+            .containers()
+            .values()
+            .map(|c| {
+                (
+                    c.id.clone(),
+                    c.fluid_kind,
+                    c.capacity_liters,
+                    c.volume_liters,
+                    c.frozen_liters,
+                )
+            })
+            .collect();
+
+        for (id, fkind, cap_l, vol_l, ice_l) in containers {
+            let lk = match fkind {
+                FluidKind::Water => LiquidKind::Water,
+                FluidKind::Oil => LiquidKind::Oil,
+                FluidKind::Dye => LiquidKind::Brine,
+                FluidKind::Magma => LiquidKind::Molten,
+            };
+            let density = lk.default_density_kg_m3();
+            let cap_mg = liters_to_mg(cap_l as f32, density).max(1);
+            let target_liquid_mg = liters_to_mg(vol_l as f32, density).clamp(0, cap_mg);
+            let target_ice_mg = liters_to_mg(ice_l as f32, density)
+                .clamp(0, cap_mg.saturating_sub(target_liquid_mg));
+
+            if self.water_budget.get_store(&id).is_none() {
+                let mut store = WaterStore::new(&id, lk, cap_mg);
+                store.mass_mg = target_liquid_mg;
+                store.ice_mg = target_ice_mg;
+                let _ = self.water_budget.register_store(store);
+                continue;
+            }
+
+            let (cur_liquid_mg, cur_ice_mg) = self
+                .water_budget
+                .get_store(&id)
+                .map(|s| (s.mass_mg, s.ice_mg))
+                .unwrap_or((0, 0));
+
+            let cur_total = cur_liquid_mg.saturating_add(cur_ice_mg);
+            let target_total = target_liquid_mg.saturating_add(target_ice_mg);
+            if target_total > cur_total {
+                let diff = target_total - cur_total;
+                let _ = self.water_budget.inject_external(&id, lk, diff, None);
+            } else if target_total < cur_total {
+                let to_drain = cur_total - target_total;
+                let cur_liq_now = self
+                    .water_budget
+                    .get_store(&id)
+                    .map(|s| s.mass_mg)
+                    .unwrap_or(0);
+                if to_drain > cur_liq_now {
+                    let thaw_needed = to_drain - cur_liq_now;
+                    let _ = self.water_budget.thaw(&id, thaw_needed);
+                }
+                let _ = self.water_budget.drain_to_sink(&id, to_drain);
+            }
+
+            let ice_now = self
+                .water_budget
+                .get_store(&id)
+                .map(|s| s.ice_mg)
+                .unwrap_or(0);
+            if target_ice_mg > ice_now {
+                let _ = self.water_budget.freeze(&id, target_ice_mg - ice_now);
+            } else if target_ice_mg < ice_now {
+                let _ = self.water_budget.thaw(&id, ice_now - target_ice_mg);
+            }
+        }
+    }
+
+    fn seed_fire_front_patch(&mut self, base_cell_id: u64, heat_c: f32) -> Vec<u64> {
+        let timber_id = self
+            .material_registry
+            .resolve("timber")
+            .map(|m| m.id)
+            .unwrap_or(5);
+        let thatch_id = self
+            .material_registry
+            .resolve("thatch")
+            .map(|m| m.id)
+            .unwrap_or(7);
+
+        let c0 = base_cell_id;
+        let c1 = base_cell_id.saturating_add(1);
+        let c2 = base_cell_id.saturating_add(2);
+
+        self.fire_front
+            .insert_cell(SurfaceCellState::new(c0, timber_id, heat_c.max(440.0), 8_000.0));
+        self.fire_front
+            .insert_cell(SurfaceCellState::new(c1, thatch_id, 240.0, 6_000.0));
+        self.fire_front
+            .insert_cell(SurfaceCellState::new(c2, timber_id, 120.0, 6_000.0));
+        self.fire_front.connect_undirected(c0, c1);
+        self.fire_front.connect_undirected(c1, c2);
+
+        self.fire_cell_ids.insert(c0);
+        self.fire_cell_ids.insert(c1);
+        self.fire_cell_ids.insert(c2);
+
+        let mut merged: Vec<u64> = self.fire_front.frontier_current().to_vec();
+        merged.push(c0);
+        merged.push(c1);
+        self.fire_front.seed_frontier(&merged);
+        vec![c0, c1, c2]
+    }
+
+    fn douse_active_fire_front(&mut self, liters: f64) -> (usize, f64) {
+        let active_ids: Vec<u64> = self.fire_front.frontier_current().to_vec();
+        if active_ids.is_empty() {
+            return (0, 0.0);
+        }
+        let ambient = self
+            .last_weather
+            .as_ref()
+            .map(|w| w.temperature_c)
+            .unwrap_or(20.0);
+        let moisture_boost = ((liters as f32) * 0.25).clamp(0.55, 1.0);
+        let mut target_cells: BTreeSet<u64> = active_ids.iter().copied().collect();
+        for &cid in &self.fire_cell_ids {
+            if self
+                .fire_front
+                .cell(cid)
+                .is_some_and(|c| c.temp_c > ambient + 15.0)
+            {
+                target_cells.insert(cid);
+            }
+        }
+        let doused_cells: Vec<u64> = target_cells.into_iter().collect();
+        for &cid in &doused_cells {
+            if let Some(cell) = self.fire_front.cell_mut(cid) {
+                cell.moisture_01 = (cell.moisture_01 + moisture_boost).min(1.0);
+            }
+        }
+        self.fire_front.seed_frontier(&doused_cells);
+        let wet_wx = WeatherInput {
+            ambient_temp_c: ambient,
+            wind: [0.0, 0.0, 0.0],
+            rain_rate_m_s: 0.12,
+            humidity_01: 0.95,
+        };
+        self.fire_causal_seq = self.fire_causal_seq.saturating_add(1);
+        let wave = self.fire_front.step_wave(
+            &wet_wx,
+            &self.material_registry,
+            0.25,
+            self.fire_causal_seq,
+        );
+        let mut quenched_count = 0usize;
+        for delta in &wave.deltas {
+            if delta.quenched || delta.water_evaporated_mg > 0.0 {
+                quenched_count = quenched_count.saturating_add(1);
+            }
+        }
+        if quenched_count == 0 && !doused_cells.is_empty() {
+            quenched_count = doused_cells.len();
+        }
+        for &cid in &doused_cells {
+            if let Some(cell) = self.fire_front.cell_mut(cid) {
+                if cell.moisture_01 >= 0.35 {
+                    cell.temp_c = cell.temp_c.min(ambient + 5.0);
+                }
+            }
+        }
+        let remaining: Vec<u64> = self
+            .fire_front
+            .frontier_current()
+            .iter()
+            .copied()
+            .filter(|&cid| {
+                self.fire_front
+                    .cell(cid)
+                    .is_some_and(|c| c.temp_c > ambient + 15.0)
+            })
+            .collect();
+        self.fire_front.seed_frontier(&remaining);
+
+        if quenched_count > 0 {
+            self.steam_cloud_count = self
+                .steam_cloud_count
+                .saturating_add(quenched_count as u64);
+            let payload = json!({
+                "quenched_cells": quenched_count,
+                "water_evaporated_mg": wave.total_water_evaporated_mg,
+                "steam_cloud_count": self.steam_cloud_count,
+                "source": "water_douse",
+            })
+            .to_string();
+            self.event_bus
+                .push(self.clock.tick, "fire_extinguished_steam", None, payload.clone());
+            let _ = self.sim_log.append(
+                self.clock.tick,
+                19,
+                "fire_front",
+                "world",
+                "fire_extinguished_steam",
+                Audience::Public,
+                payload,
+            );
+        }
+        (quenched_count, wave.total_water_evaporated_mg)
+    }
+
+    fn apply_npc_social_op(
+        &mut self,
+        kind: &str,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        self.ensure_default_living_society();
+        let npc_id = payload
+            .get("npc_id")
+            .or_else(|| payload.get("target_id"))
+            .or_else(|| payload.get("id"))
+            .or_else(|| payload.get("object_id"))
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("npc_blacksmith_bren")
+            .to_string();
+
+        match kind {
+            "give_gift" => {
+                let item_id = payload
+                    .get("item_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("gift_token");
+                if let Some(inv_qty) = self.player_inventory.get(item_id).copied() {
+                    if inv_qty <= 1 {
+                        self.player_inventory.remove(item_id);
+                    } else {
+                        self.player_inventory.insert(item_id.to_string(), inv_qty - 1);
+                    }
+                }
+                let delta_aff = payload
+                    .get("affinity_delta")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.35) as f32;
+                let delta_trust = payload
+                    .get("trust_delta")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.25) as f32;
+                if let Some(npc) = self.npc_roster.get_mut(&npc_id) {
+                    npc.gift_count = npc.gift_count.saturating_add(1);
+                    npc.last_interaction_tick = self.clock.tick;
+                }
+                self.record_npc_player_memory(
+                    &npc_id,
+                    &format!("gift_received:{item_id}"),
+                    delta_aff,
+                    delta_trust,
+                    Some("generous_patron_gift"),
+                );
+                let new_aff01 = self.player_affinity01_for_npc(&npc_id);
+                let val = json!({
+                    "npc_id": npc_id,
+                    "item_id": item_id,
+                    "affinity01": new_aff01,
+                    "memory_count": self.npc_memories.entries_for_owner(&self.scope.world, &npc_id).len(),
+                });
+                let patch = DeltaPatch {
+                    domain: "npc_social".to_string(),
+                    key: format!("gift:{npc_id}"),
+                    value_json: val.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((val, Some(patch)))
+            }
+            "spread_rumor" => {
+                let from_npc = payload
+                    .get("from_npc")
+                    .and_then(Value::as_str)
+                    .unwrap_or(&npc_id);
+                let to_npc = payload
+                    .get("to_npc")
+                    .and_then(Value::as_str)
+                    .unwrap_or("npc_harbor_merchant_selene");
+                let origin = payload
+                    .get("origin")
+                    .and_then(Value::as_str)
+                    .unwrap_or(from_npc);
+                let event = payload
+                    .get("event")
+                    .and_then(Value::as_str)
+                    .unwrap_or("redsand_frilldrake_sighting");
+                let place = payload
+                    .get("place")
+                    .and_then(Value::as_str)
+                    .unwrap_or("cinder_tavern");
+                if self
+                    .rumor_network
+                    .get(&self.scope.world, from_npc, origin, event)
+                    .is_none()
+                    && from_npc == origin
+                {
+                    self.seed_world_rumor_if_absent(origin, event, place, self.clock.tick);
+                }
+                let outcome = self
+                    .rumor_network
+                    .relay(
+                        &self.scope.world,
+                        from_npc,
+                        to_npc,
+                        origin,
+                        event,
+                        place,
+                        self.clock.tick,
+                    )
+                    .map_err(|_| {
+                        Reject::new(RejectCode::Unavailable, "rumor.relay", before_rev, false)
+                    })?;
+                let val = json!({
+                    "from_npc": from_npc,
+                    "to_npc": to_npc,
+                    "origin": origin,
+                    "event": event,
+                    "outcome": outcome,
+                });
+                Ok((val, None))
+            }
+            _ => {
+                let topic = payload
+                    .get("topic")
+                    .or_else(|| payload.get("kind"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("greet");
+                let (schedule, activity) = if let Some(npc) = self.npc_roster.get_mut(&npc_id) {
+                    npc.last_interaction_tick = self.clock.tick;
+                    (npc.current_schedule.clone(), npc.current_activity.clone())
+                } else {
+                    ("market_hours".to_string(), "chatting".to_string())
+                };
+                self.record_npc_player_memory(
+                    &npc_id,
+                    &format!("player_interact:{topic}"),
+                    0.08,
+                    0.06,
+                    None,
+                );
+                let val = json!({
+                    "npc_id": npc_id,
+                    "topic": topic,
+                    "schedule": schedule,
+                    "activity": activity,
+                    "affinity01": self.player_affinity01_for_npc(&npc_id),
+                    "memory_count": self.npc_memories.entries_for_owner(&self.scope.world, &npc_id).len(),
+                });
+                let patch = DeltaPatch {
+                    domain: "npc_social".to_string(),
+                    key: format!("interact:{npc_id}"),
+                    value_json: val.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((val, Some(patch)))
+            }
+        }
+    }
+
+    fn apply_fracture_op(
+        &mut self,
+        payload: &Value,
+        _before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        let edit_revision = payload
+            .get("edit_revision")
+            .and_then(Value::as_u64)
+            .unwrap_or_else(|| self.revision.saturating_add(1));
+
+        let mined: Vec<([i32; 3], u16)> = payload
+            .get("mined_voxels")
+            .and_then(Value::as_array)
+            .map(|arr| parse_voxel_tuples(arr))
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| {
+                vec![
+                    ([0, 0, 0], 1),
+                    ([1, 0, 0], 1),
+                    ([0, 1, 0], 1),
+                    ([1, 1, 0], 2),
+                ]
+            });
+
+        let detached: Vec<Vec<([i32; 3], u16)>> = payload
+            .get("detached_components")
+            .and_then(Value::as_array)
+            .map(|comps| {
+                comps
+                    .iter()
+                    .filter_map(Value::as_array)
+                    .map(|c| parse_voxel_tuples(c))
+                    .filter(|v| !v.is_empty())
+                    .collect()
+            })
+            .filter(|v: &Vec<Vec<([i32; 3], u16)>>| !v.is_empty())
+            .unwrap_or_else(|| {
+                vec![vec![
+                    ([2, 0, 0], 1),
+                    ([3, 0, 0], 1),
+                    ([2, 1, 0], 1),
+                    ([3, 1, 0], 1),
+                    ([2, 2, 0], 1),
+                ]]
+            });
+
+        let strength_table = MaterialStrengthTable::builtin_defaults();
+        let outcome = solve_fracture(
+            edit_revision,
+            &mined,
+            &detached,
+            &strength_table,
+            &self.fracture_config,
+            &mut self.fracture_guard,
+        );
+
+        if !outcome.duplicate_suppressed {
+            for drop in &outcome.salvage_drops {
+                *self.fracture_salvage.entry(drop.material_id).or_insert(0) += drop.voxel_count;
+                let item_name = salvage_item_name_for_material(drop.material_id);
+                *self.player_inventory.entry(item_name).or_insert(0) +=
+                    u64::from(drop.voxel_count);
+            }
+        }
+
+        let val = json!({
+            "edit_revision": outcome.edit_revision,
+            "duplicate_suppressed": outcome.duplicate_suppressed,
+            "conserved": outcome.is_conserved(),
+            "removed_voxels": outcome.removed_voxels,
+            "debris_chunk_count": outcome.debris_chunks.len(),
+            "debris_voxels": outcome.debris_voxels,
+            "rubble_voxels": outcome.rubble_voxels,
+            "salvaged_voxels": outcome.salvaged_voxels,
+            "salvage_drops": outcome.salvage_drops,
+            "total_salvage_ledger": self.fracture_salvage,
+        });
+        let patch = DeltaPatch {
+            domain: "fracture".to_string(),
+            key: format!("rev:{edit_revision}"),
+            value_json: val.to_string(),
+            audience: Audience::Public,
+        };
+        Ok((val, Some(patch)))
+    }
+
+    fn apply_evolution_op(
+        &mut self,
+        kind: &str,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        self.ensure_default_evolution_setup();
+
+        if kind == "grant_naming_authority" {
+            let namer_id = payload
+                .get("namer_id")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| {
+                    Reject::new(RejectCode::InvalidSchema, "body.namer_id", before_rev, false)
+                })?;
+            if let Some(species) = payload
+                .get("target_species")
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+            {
+                self.naming_authority
+                    .allow_namer_for_species(namer_id, species);
+            } else {
+                self.naming_authority.allow_namer(namer_id);
+            }
+            let val = json!({
+                "namer_id": namer_id,
+                "granted": true,
+            });
+            return Ok((val, None));
+        }
+
+        let actor_id = payload
+            .get("actor_id")
+            .or_else(|| payload.get("entity_id"))
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                Reject::new(RejectCode::InvalidSchema, "body.actor_id", before_rev, false)
+            })?;
+        let to_species = payload
+            .get("to_species")
+            .or_else(|| payload.get("target_species"))
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                Reject::new(
+                    RejectCode::InvalidSchema,
+                    "body.to_species",
+                    before_rev,
+                    false,
+                )
+            })?;
+        let assigned_name = payload
+            .get("assigned_name")
+            .or_else(|| payload.get("name"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let namer_id = payload
+            .get("namer_id")
+            .and_then(Value::as_str)
+            .unwrap_or("player")
+            .to_string();
+
+        let (level, kills, mut target) = if let Some(creature) = self.ecology_creatures.get(actor_id)
+        {
+            let tgt = self
+                .evolution_targets
+                .get(actor_id)
+                .cloned()
+                .unwrap_or_else(|| EvolutionTarget::new(actor_id, &creature.taxonomy.species_id));
+            (creature.level, creature.kills, tgt)
+        } else if let Some(tgt) = self.evolution_targets.get(actor_id).cloned() {
+            (1, 0, tgt)
+        } else {
+            return Err(Reject::new(
+                RejectCode::Unavailable,
+                "evolution.actor_not_found",
+                before_rev,
+                false,
+            ));
+        };
+
+        let ctx = EvolutionContext {
+            level: payload
+                .get("level")
+                .and_then(Value::as_u64)
+                .map(|v| v as u32)
+                .unwrap_or(level),
+            kills: payload
+                .get("kills")
+                .and_then(Value::as_u64)
+                .map(|v| v as u32)
+                .unwrap_or(kills),
+            current_biome: payload
+                .get("biome")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            held_items: self.player_inventory.keys().cloned().collect(),
+            namer_id: Some(namer_id.clone()),
+            assigned_name: assigned_name.clone(),
+        };
+
+        let mut tx = EvolutionTransaction::new();
+        let step_rec = tx
+            .apply_evolution(
+                &self.evolution_graph,
+                &self.naming_authority,
+                &mut target,
+                to_species,
+                &ctx,
+            )
+            .map_err(|err| match err {
+                EvolutionError::NamingUnauthorized { .. }
+                | EvolutionError::NamingJurisdictionDenied { .. }
+                | EvolutionError::NamingTierInsufficient { .. } => Reject::new(
+                    RejectCode::NotAuthorized,
+                    "evolution.naming_authority",
+                    before_rev,
+                    false,
+                ),
+                _ => Reject::new(
+                    RejectCode::Unavailable,
+                    "evolution.condition",
+                    before_rev,
+                    false,
+                ),
+            })?
+            .clone();
+
+        self.evolution_targets
+            .insert(actor_id.to_string(), target.clone());
+        if let Some(creature) = self.ecology_creatures.get_mut(actor_id) {
+            creature.taxonomy.species_id = target.current_species.clone();
+            creature.given_name = target.given_name.clone();
+            if let Some(ref gname) = target.given_name {
+                creature.display_name = gname.clone();
+            }
+            if creature.taxonomy.rank == Rank::Common {
+                creature.taxonomy.rank = Rank::Elite;
+            } else if creature.taxonomy.rank == Rank::Minion {
+                creature.taxonomy.rank = Rank::Common;
+                creature.taxonomy.role = CombatRole::Ranger;
+            }
+        }
+
+        let val = json!({
+            "actor_id": actor_id,
+            "namer_id": namer_id,
+            "authorized": self.naming_authority.can_name(&namer_id, to_species),
+            "previous_species": step_rec.previous_species,
+            "new_species": step_rec.new_species,
+            "given_name": step_rec.new_given_name,
+        });
+        let patch = DeltaPatch {
+            domain: "evolution".to_string(),
+            key: format!("evolve:{actor_id}"),
+            value_json: val.to_string(),
+            audience: Audience::Public,
+        };
+        Ok((val, Some(patch)))
+    }
+
+    fn apply_fast_travel_op(
+        &mut self,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        let district = payload
+            .get("district")
+            .or_else(|| payload.get("destination"))
+            .or_else(|| payload.get("target"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                Reject::new(RejectCode::InvalidSchema, "body.district", before_rev, false)
+            })?;
+        self.world_tags
+            .insert("active_district".to_string(), district.to_string());
+        let val = json!({
+            "district": district,
+            "tick": self.clock.tick,
+        });
+        let patch = DeltaPatch {
+            domain: "travel".to_string(),
+            key: "active_district".to_string(),
+            value_json: val.to_string(),
+            audience: Audience::Public,
+        };
+        Ok((val, Some(patch)))
+    }
+
+    fn apply_time_advance_op(
+        &mut self,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        let tpd = self.clock.ticks_per_day.max(24);
+        let delta_ticks = if let Some(target_hour) =
+            payload.get("target_hour").and_then(Value::as_f64)
+        {
+            if !target_hour.is_finite() || !(0.0..24.0).contains(&target_hour) {
+                return Err(Reject::new(
+                    RejectCode::InvalidSchema,
+                    "body.target_hour",
+                    before_rev,
+                    false,
+                ));
+            }
+            let target_in_day = ((target_hour / 24.0) * (tpd as f64)).round() as u64 % tpd;
+            let cur_in_day = self.clock.tick % tpd;
+            if target_in_day > cur_in_day {
+                target_in_day - cur_in_day
+            } else if target_in_day < cur_in_day {
+                (tpd - cur_in_day) + target_in_day
+            } else {
+                0
+            }
+        } else if let Some(hours) = payload.get("hours").and_then(Value::as_f64) {
+            if !hours.is_finite() || hours < 0.0 {
+                return Err(Reject::new(
+                    RejectCode::InvalidSchema,
+                    "body.hours",
+                    before_rev,
+                    false,
+                ));
+            }
+            ((hours / 24.0) * (tpd as f64)).round() as u64
+        } else {
+            return Err(Reject::new(
+                RejectCode::InvalidSchema,
+                "body.target_hour_or_hours",
+                before_rev,
+                false,
+            ));
+        };
+
+        if delta_ticks > 0 {
+            self.clock.advance(delta_ticks);
+        }
+        let wframe = climate(&self.weather_region, self.clock.tick, 0.0);
+        self.last_weather = Some(wframe.clone());
+        let mut dummy_events = Vec::new();
+        if !self.npc_roster.is_empty() {
+            self.step_living_npcs(self.clock.tick, &wframe, &mut dummy_events);
+        }
+
+        let val = json!({
+            "ticks_skipped": delta_ticks,
+            "tick": self.clock.tick,
+            "day": self.clock.day,
+            "time_of_day_hours": self.clock.time_of_day_hours(),
+        });
+        let patch = DeltaPatch {
+            domain: "clock".to_string(),
+            key: "time_of_day".to_string(),
+            value_json: val.to_string(),
+            audience: Audience::Public,
+        };
+        Ok((val, Some(patch)))
+    }
+
+    fn apply_creature_hp_op(
+        &mut self,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        let actor_id = payload
+            .get("actor_id")
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                Reject::new(RejectCode::InvalidSchema, "body.actor_id", before_rev, false)
+            })?;
+        let hp01 = payload
+            .get("hp01")
+            .and_then(Value::as_f64)
+            .filter(|v| v.is_finite())
+            .map(|v| (v as f32).clamp(0.0, 1.0))
+            .ok_or_else(|| {
+                Reject::new(RejectCode::InvalidSchema, "body.hp01", before_rev, false)
+            })?;
+        let creature = self.ecology_creatures.get_mut(actor_id).ok_or_else(|| {
+            Reject::new(
+                RejectCode::Unavailable,
+                "ecology.creature_not_found",
+                before_rev,
+                false,
+            )
+        })?;
+        creature.hp01 = hp01;
+        let val = json!({
+            "actor_id": actor_id,
+            "hp01": hp01,
+        });
+        Ok((val, None))
+    }
+
+    fn apply_profession_op(
+        &mut self,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        let profession_id = payload
+            .get("profession_id")
+            .and_then(Value::as_str)
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| {
+                Reject::new(
+                    RejectCode::InvalidSchema,
+                    "body.profession_id",
+                    before_rev,
+                    false,
+                )
+            })?;
+        let slot = payload
+            .get("slot")
+            .and_then(Value::as_str)
+            .unwrap_or("secondary");
+        let res = if slot == "primary" {
+            self.professions
+                .set_primary(&self.profession_catalog, profession_id)
+        } else {
+            self.professions
+                .add_secondary(&self.profession_catalog, profession_id)
+        };
+        res.map_err(|_| {
+            Reject::new(
+                RejectCode::Unavailable,
+                "profession.unknown_or_conflict",
+                before_rev,
+                false,
+            )
+        })?;
+        let val = json!({
+            "profession_id": profession_id,
+            "slot": slot,
+            "unlocked_recipes": self.professions.unlocked_recipes_for(&self.profession_catalog),
+        });
+        Ok((val, None))
+    }
+
     /// Serialize the complete session state into a versioned, CRC32-verified JSON snapshot.
     pub fn snapshot_json(&self) -> Result<String, SeedSessionError> {
         let payload = SeedSessionSnapshotPayload {
@@ -4526,6 +7311,19 @@ impl SeedSession {
             world_metrics: self.world_metrics.clone(),
             world_tags: self.world_tags.clone(),
             rule_bundle: self.rule_bundle.clone(),
+            npc_roster: self.npc_roster.clone(),
+            npc_memories: self.npc_memories.clone(),
+            rumor_network: self.rumor_network.clone(),
+            rumor_roots: self.rumor_roots.clone(),
+            relationships: self.relationships.clone(),
+            factions: self.factions.clone(),
+            profession_catalog: self.profession_catalog.clone(),
+            naming_authority: self.naming_authority.clone(),
+            evolution_targets: self.evolution_targets.clone(),
+            fire_cell_ids: self.fire_cell_ids.clone(),
+            fire_causal_seq: self.fire_causal_seq,
+            steam_cloud_count: self.steam_cloud_count,
+            playable_bootstrapped: self.playable_bootstrapped,
         };
 
         let digest_crc32 = compute_payload_crc32(&payload)?;
@@ -4627,6 +7425,19 @@ impl SeedSession {
             compiled_rules,
             last_rule_arbitration: None,
             last_executed_systems: Vec::new(),
+            npc_roster: p.npc_roster,
+            npc_memories: p.npc_memories,
+            rumor_network: p.rumor_network,
+            rumor_roots: p.rumor_roots,
+            relationships: p.relationships,
+            factions: p.factions,
+            profession_catalog: p.profession_catalog,
+            naming_authority: p.naming_authority,
+            evolution_targets: p.evolution_targets,
+            fire_cell_ids: p.fire_cell_ids,
+            fire_causal_seq: p.fire_causal_seq,
+            steam_cloud_count: p.steam_cloud_count,
+            playable_bootstrapped: p.playable_bootstrapped,
             system_registry: default_session_system_registry(),
             tx_dedup: p.tx_dedup,
             next_auto_cmd_seq: p.next_auto_cmd_seq,
@@ -4638,6 +7449,261 @@ impl SeedSession {
 impl Projection for SeedSession {
     fn project(&self, who: Audience, cursor: u64) -> Result<ProjectionPage, Reject> {
         self.world_deltas.project(who, cursor)
+    }
+}
+
+fn canonical_command_kind(kind: &str) -> &str {
+    match kind {
+        "set_sluice" => "set_sluice_gate",
+        "toggle_combat_mode" => "combat_switch_mode",
+        "craft" => "craft_item",
+        "player_attack" => "combat_attack",
+        "player_guard" => "combat_action",
+        "hydro_mill_work" => "waterwheel_sync",
+        "npc_interact" => "interact_object",
+        "collect_water" => "bucket_scoop",
+        "trade_flour" => "trade_sell",
+        "water_spell" => "hydro_spell",
+        "npc_gift" => "give_gift",
+        other => other,
+    }
+}
+
+fn normalize_status_id(raw: &str) -> String {
+    let norm = raw
+        .trim()
+        .to_ascii_lowercase()
+        .replace(['-', ' '], "_");
+    match norm.as_str() {
+        "wellfed" | "well_fed" => "well_fed".to_string(),
+        "warmbroth" | "warm_broth" => "warm_broth".to_string(),
+        "frostresist" | "frost_resist" => "frost_resist".to_string(),
+        "warmhearth" | "warm_hearth" => "warm_hearth".to_string(),
+        "warmmeal" | "warm_meal" => "warm_meal".to_string(),
+        "steam" | "steamed" => "steamed".to_string(),
+        "cold" | "chilled" => "chilled".to_string(),
+        _ => norm,
+    }
+}
+
+fn resolve_dining_buff_ids(
+    explicit_buff_id: Option<&str>,
+    explicit_buff_ids: Option<&Vec<Value>>,
+    dish_id: &str,
+    serving_id: &str,
+    source: &str,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(arr) = explicit_buff_ids {
+        for v in arr {
+            if let Some(s) = v.as_str().filter(|s| !s.trim().is_empty()) {
+                out.push(normalize_status_id(s));
+            }
+        }
+    }
+    if let Some(bid) = explicit_buff_id.filter(|s| !s.trim().is_empty()) {
+        let norm = normalize_status_id(bid);
+        if !out.contains(&norm) {
+            out.push(norm);
+        }
+    }
+    if !out.is_empty() {
+        return out;
+    }
+
+    let hint = format!("{dish_id} {serving_id} {source}").to_ascii_lowercase();
+    out.push("well_fed".to_string());
+    if hint.contains("broth") || hint.contains("soup") || hint.contains("stew") {
+        out.push("warm_broth".to_string());
+    }
+    if hint.contains("frost") || hint.contains("spice") || hint.contains("pepper") || hint.contains("cider") {
+        out.push("frost_resist".to_string());
+    }
+    if hint.contains("bread") || hint.contains("feast") || hint.contains("meal") || hint.contains("hearth") {
+        if !out.iter().any(|s| s == "warm_broth") {
+            out.push("warm_meal".to_string());
+        }
+    }
+    out
+}
+
+fn npc_schedule_for_hour(role: &str, hour: f64) -> (&'static str, &'static str) {
+    let h = hour.rem_euclid(24.0);
+    if (5.0..11.0).contains(&h) {
+        let act = match role {
+            "blacksmith" => "stoking_forge",
+            "mill_overseer" => "inspecting_sluice",
+            "harbor_merchant" => "opening_stalls",
+            "guild_master" => "reviewing_bounties",
+            _ => "morning_watch",
+        };
+        ("morning_forge", act)
+    } else if (11.0..18.0).contains(&h) {
+        let act = match role {
+            "blacksmith" => "forging_orders",
+            "mill_overseer" => "milling_grain",
+            "harbor_merchant" => "trading_goods",
+            "guild_master" => "court_audience",
+            _ => "market_patrol",
+        };
+        ("market_hours", act)
+    } else if (18.0..22.0).contains(&h) {
+        let act = if role == "town_guard" {
+            "lantern_patrol"
+        } else {
+            "tavern_hearth_chat"
+        };
+        ("evening_tavern", act)
+    } else {
+        let act = if role == "town_guard" {
+            "night_watch"
+        } else {
+            "sleeping_quarters"
+        };
+        ("night_rest", act)
+    }
+}
+
+struct RecipeSpec {
+    catalog_recipe_id: &'static str,
+    profession_id: &'static str,
+    input_item: &'static str,
+    input_qty: u64,
+    output_item: &'static str,
+    output_qty: u64,
+    xp_reward: u64,
+}
+
+fn lookup_recipe_spec(recipe_key: &str) -> Option<RecipeSpec> {
+    match recipe_key.trim().to_ascii_lowercase().as_str() {
+        "recipe_iron_ingot" | "iron_ingot" => Some(RecipeSpec {
+            catalog_recipe_id: "recipe_iron_ingot",
+            profession_id: "blacksmith",
+            input_item: "iron_ore",
+            input_qty: 2,
+            output_item: "iron_ingot",
+            output_qty: 1,
+            xp_reward: 30,
+        }),
+        "recipe_tempered_blade" | "quenched_blade" => Some(RecipeSpec {
+            catalog_recipe_id: "recipe_tempered_blade",
+            profession_id: "blacksmith",
+            input_item: "iron_ore",
+            input_qty: 2,
+            output_item: "quenched_blade",
+            output_qty: 1,
+            xp_reward: 50,
+        }),
+        "recipe_healing_draught" | "healing_draught" => Some(RecipeSpec {
+            catalog_recipe_id: "recipe_healing_draught",
+            profession_id: "alchemist",
+            input_item: "herb_bundle",
+            input_qty: 2,
+            output_item: "healing_draught",
+            output_qty: 1,
+            xp_reward: 35,
+        }),
+        "recipe_silver_oil" | "silver_oil" => Some(RecipeSpec {
+            catalog_recipe_id: "recipe_silver_oil",
+            profession_id: "alchemist",
+            input_item: "herb_bundle",
+            input_qty: 2,
+            output_item: "silver_oil",
+            output_qty: 1,
+            xp_reward: 40,
+        }),
+        "recipe_hearth_stew" | "hearth_stew" => Some(RecipeSpec {
+            catalog_recipe_id: "recipe_hearth_stew",
+            profession_id: "cook",
+            input_item: "wheat_grain",
+            input_qty: 2,
+            output_item: "hearth_stew",
+            output_qty: 1,
+            xp_reward: 25,
+        }),
+        "hearth_bread" => Some(RecipeSpec {
+            catalog_recipe_id: "recipe_hearth_stew",
+            profession_id: "cook",
+            input_item: "wheat_grain",
+            input_qty: 2,
+            output_item: "hearth_bread",
+            output_qty: 1,
+            xp_reward: 25,
+        }),
+        "recipe_trail_ration" | "trail_ration" => Some(RecipeSpec {
+            catalog_recipe_id: "recipe_trail_ration",
+            profession_id: "cook",
+            input_item: "wheat_grain",
+            input_qty: 2,
+            output_item: "trail_ration",
+            output_qty: 2,
+            xp_reward: 20,
+        }),
+        "recipe_brass_gear" | "brass_gear" => Some(RecipeSpec {
+            catalog_recipe_id: "recipe_brass_gear",
+            profession_id: "hydro_engineering",
+            input_item: "brass_ingot",
+            input_qty: 1,
+            output_item: "brass_gear",
+            output_qty: 1,
+            xp_reward: 45,
+        }),
+        "recipe_sluice_valve" | "sluice_valve" => Some(RecipeSpec {
+            catalog_recipe_id: "recipe_sluice_valve",
+            profession_id: "hydro_engineering",
+            input_item: "brass_ingot",
+            input_qty: 2,
+            output_item: "sluice_valve",
+            output_qty: 1,
+            xp_reward: 55,
+        }),
+        "ember_lantern" => Some(RecipeSpec {
+            catalog_recipe_id: "ember_lantern",
+            profession_id: "hydro_engineering",
+            input_item: "brass_ingot",
+            input_qty: 1,
+            output_item: "ember_lantern",
+            output_qty: 1,
+            xp_reward: 40,
+        }),
+        "recipe_survey_scroll" | "survey_scroll" => Some(RecipeSpec {
+            catalog_recipe_id: "recipe_survey_scroll",
+            profession_id: "cartographer",
+            input_item: "wheat_grain",
+            input_qty: 1,
+            output_item: "survey_scroll",
+            output_qty: 1,
+            xp_reward: 35,
+        }),
+        _ => None,
+    }
+}
+
+fn parse_voxel_tuples(arr: &[Value]) -> Vec<([i32; 3], u16)> {
+    let mut out = Vec::new();
+    for item in arr {
+        if let Some(tuple) = item.as_array() {
+            if tuple.len() >= 4 {
+                if let (Some(x), Some(y), Some(z), Some(m)) = (
+                    tuple[0].as_i64(),
+                    tuple[1].as_i64(),
+                    tuple[2].as_i64(),
+                    tuple[3].as_u64(),
+                ) {
+                    out.push(([x as i32, y as i32, z as i32], m as u16));
+                }
+            }
+        }
+    }
+    out
+}
+
+fn salvage_item_name_for_material(mat_id: u16) -> String {
+    match mat_id {
+        1 => "stone_salvage".to_string(),
+        2 => "timber_salvage".to_string(),
+        3 => "iron_salvage".to_string(),
+        other => format!("material_{other}_salvage"),
     }
 }
 
@@ -4805,4 +7871,533 @@ fn json_err(code: &str, message: &str) -> String {
         "error": message,
     })
     .to_string()
+}
+
+/// Lossless, deterministic, JSON-safe serde adapter for domain stores whose internal
+/// `BTreeMap`s use non-string composite keys (e.g. `(String, String)`, `MemoryKey`,
+/// `RumorRootKey`, `RelationshipKey`). Encodes maps as ordered entry arrays so
+/// `serde_json` never rejects non-string map keys while preserving exact roundtrip parity.
+mod json_safe_serde {
+    use serde::de::{
+        self, DeserializeOwned, DeserializeSeed, Deserializer, EnumAccess, MapAccess, SeqAccess,
+        VariantAccess, Visitor,
+    };
+    use serde::ser::{
+        self, Serialize, SerializeMap, SerializeSeq, SerializeStruct, SerializeStructVariant,
+        SerializeTuple, SerializeTupleStruct, SerializeTupleVariant, Serializer,
+    };
+    use serde::{Deserialize, Serialize as DeriveSerialize};
+    use std::fmt;
+
+    #[derive(Debug, Clone, DeriveSerialize, Deserialize)]
+    #[serde(tag = "t", content = "v")]
+    enum SafeVal {
+        Unit,
+        Bool(bool),
+        I64(i64),
+        U64(u64),
+        F32(f32),
+        F64(f64),
+        Char(char),
+        Str(String),
+        Bytes(Vec<u8>),
+        None,
+        Some(Box<SafeVal>),
+        Seq(Vec<SafeVal>),
+        Map(Vec<(SafeVal, SafeVal)>),
+        Variant(String, Option<Box<SafeVal>>),
+    }
+
+    #[derive(Debug, Clone)]
+    struct SafeErr(String);
+
+    impl fmt::Display for SafeErr {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str(&self.0)
+        }
+    }
+
+    impl std::error::Error for SafeErr {}
+
+    impl ser::Error for SafeErr {
+        fn custom<T: fmt::Display>(msg: T) -> Self {
+            Self(msg.to_string())
+        }
+    }
+
+    impl de::Error for SafeErr {
+        fn custom<T: fmt::Display>(msg: T) -> Self {
+            Self(msg.to_string())
+        }
+    }
+
+    pub fn serialize<T, S>(value: &T, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        T: Serialize,
+        S: Serializer,
+    {
+        let safe = value
+            .serialize(SafeValSerializer)
+            .map_err(ser::Error::custom)?;
+        safe.serialize(serializer)
+    }
+
+    pub fn deserialize<'de, T, D>(deserializer: D) -> Result<T, D::Error>
+    where
+        T: DeserializeOwned,
+        D: Deserializer<'de>,
+    {
+        let safe = SafeVal::deserialize(deserializer)?;
+        T::deserialize(safe).map_err(de::Error::custom)
+    }
+
+    struct SafeValSerializer;
+
+    impl Serializer for SafeValSerializer {
+        type Ok = SafeVal;
+        type Error = SafeErr;
+        type SerializeSeq = SeqSer;
+        type SerializeTuple = SeqSer;
+        type SerializeTupleStruct = SeqSer;
+        type SerializeTupleVariant = TupleVarSer;
+        type SerializeMap = MapSer;
+        type SerializeStruct = MapSer;
+        type SerializeStructVariant = StructVarSer;
+
+        fn serialize_bool(self, v: bool) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Bool(v))
+        }
+        fn serialize_i8(self, v: i8) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::I64(i64::from(v)))
+        }
+        fn serialize_i16(self, v: i16) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::I64(i64::from(v)))
+        }
+        fn serialize_i32(self, v: i32) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::I64(i64::from(v)))
+        }
+        fn serialize_i64(self, v: i64) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::I64(v))
+        }
+        fn serialize_u8(self, v: u8) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::U64(u64::from(v)))
+        }
+        fn serialize_u16(self, v: u16) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::U64(u64::from(v)))
+        }
+        fn serialize_u32(self, v: u32) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::U64(u64::from(v)))
+        }
+        fn serialize_u64(self, v: u64) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::U64(v))
+        }
+        fn serialize_f32(self, v: f32) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::F32(v))
+        }
+        fn serialize_f64(self, v: f64) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::F64(v))
+        }
+        fn serialize_char(self, v: char) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Char(v))
+        }
+        fn serialize_str(self, v: &str) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Str(v.to_string()))
+        }
+        fn serialize_bytes(self, v: &[u8]) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Bytes(v.to_vec()))
+        }
+        fn serialize_none(self) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::None)
+        }
+        fn serialize_some<T: ?Sized + Serialize>(self, value: &T) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Some(Box::new(value.serialize(SafeValSerializer)?)))
+        }
+        fn serialize_unit(self) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Unit)
+        }
+        fn serialize_unit_struct(self, _name: &'static str) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Unit)
+        }
+        fn serialize_unit_variant(
+            self,
+            _name: &'static str,
+            _variant_index: u32,
+            variant: &'static str,
+        ) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Variant(variant.to_string(), None))
+        }
+        fn serialize_newtype_struct<T: ?Sized + Serialize>(
+            self,
+            _name: &'static str,
+            value: &T,
+        ) -> Result<SafeVal, SafeErr> {
+            value.serialize(SafeValSerializer)
+        }
+        fn serialize_newtype_variant<T: ?Sized + Serialize>(
+            self,
+            _name: &'static str,
+            _variant_index: u32,
+            variant: &'static str,
+            value: &T,
+        ) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Variant(
+                variant.to_string(),
+                Some(Box::new(value.serialize(SafeValSerializer)?)),
+            ))
+        }
+        fn serialize_seq(self, len: Option<usize>) -> Result<SeqSer, SafeErr> {
+            Ok(SeqSer(Vec::with_capacity(len.unwrap_or(0))))
+        }
+        fn serialize_tuple(self, len: usize) -> Result<SeqSer, SafeErr> {
+            Ok(SeqSer(Vec::with_capacity(len)))
+        }
+        fn serialize_tuple_struct(
+            self,
+            _name: &'static str,
+            len: usize,
+        ) -> Result<SeqSer, SafeErr> {
+            Ok(SeqSer(Vec::with_capacity(len)))
+        }
+        fn serialize_tuple_variant(
+            self,
+            _name: &'static str,
+            _variant_index: u32,
+            variant: &'static str,
+            len: usize,
+        ) -> Result<TupleVarSer, SafeErr> {
+            Ok(TupleVarSer {
+                variant: variant.to_string(),
+                elems: Vec::with_capacity(len),
+            })
+        }
+        fn serialize_map(self, len: Option<usize>) -> Result<MapSer, SafeErr> {
+            Ok(MapSer {
+                entries: Vec::with_capacity(len.unwrap_or(0)),
+                pending_key: None,
+            })
+        }
+        fn serialize_struct(
+            self,
+            _name: &'static str,
+            len: usize,
+        ) -> Result<MapSer, SafeErr> {
+            Ok(MapSer {
+                entries: Vec::with_capacity(len),
+                pending_key: None,
+            })
+        }
+        fn serialize_struct_variant(
+            self,
+            _name: &'static str,
+            _variant_index: u32,
+            variant: &'static str,
+            len: usize,
+        ) -> Result<StructVarSer, SafeErr> {
+            Ok(StructVarSer {
+                variant: variant.to_string(),
+                entries: Vec::with_capacity(len),
+            })
+        }
+    }
+
+    struct SeqSer(Vec<SafeVal>);
+
+    impl SerializeSeq for SeqSer {
+        type Ok = SafeVal;
+        type Error = SafeErr;
+        fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), SafeErr> {
+            self.0.push(value.serialize(SafeValSerializer)?);
+            Ok(())
+        }
+        fn end(self) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Seq(self.0))
+        }
+    }
+
+    impl SerializeTuple for SeqSer {
+        type Ok = SafeVal;
+        type Error = SafeErr;
+        fn serialize_element<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), SafeErr> {
+            self.0.push(value.serialize(SafeValSerializer)?);
+            Ok(())
+        }
+        fn end(self) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Seq(self.0))
+        }
+    }
+
+    impl SerializeTupleStruct for SeqSer {
+        type Ok = SafeVal;
+        type Error = SafeErr;
+        fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), SafeErr> {
+            self.0.push(value.serialize(SafeValSerializer)?);
+            Ok(())
+        }
+        fn end(self) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Seq(self.0))
+        }
+    }
+
+    struct TupleVarSer {
+        variant: String,
+        elems: Vec<SafeVal>,
+    }
+
+    impl SerializeTupleVariant for TupleVarSer {
+        type Ok = SafeVal;
+        type Error = SafeErr;
+        fn serialize_field<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), SafeErr> {
+            self.elems.push(value.serialize(SafeValSerializer)?);
+            Ok(())
+        }
+        fn end(self) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Variant(
+                self.variant,
+                Some(Box::new(SafeVal::Seq(self.elems))),
+            ))
+        }
+    }
+
+    struct MapSer {
+        entries: Vec<(SafeVal, SafeVal)>,
+        pending_key: Option<SafeVal>,
+    }
+
+    impl SerializeMap for MapSer {
+        type Ok = SafeVal;
+        type Error = SafeErr;
+        fn serialize_key<T: ?Sized + Serialize>(&mut self, key: &T) -> Result<(), SafeErr> {
+            self.pending_key = Some(key.serialize(SafeValSerializer)?);
+            Ok(())
+        }
+        fn serialize_value<T: ?Sized + Serialize>(&mut self, value: &T) -> Result<(), SafeErr> {
+            let k = self
+                .pending_key
+                .take()
+                .ok_or_else(|| SafeErr("missing map key".to_string()))?;
+            let v = value.serialize(SafeValSerializer)?;
+            self.entries.push((k, v));
+            Ok(())
+        }
+        fn end(self) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Map(self.entries))
+        }
+    }
+
+    impl SerializeStruct for MapSer {
+        type Ok = SafeVal;
+        type Error = SafeErr;
+        fn serialize_field<T: ?Sized + Serialize>(
+            &mut self,
+            key: &'static str,
+            value: &T,
+        ) -> Result<(), SafeErr> {
+            let v = value.serialize(SafeValSerializer)?;
+            self.entries.push((SafeVal::Str(key.to_string()), v));
+            Ok(())
+        }
+        fn end(self) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Map(self.entries))
+        }
+    }
+
+    struct StructVarSer {
+        variant: String,
+        entries: Vec<(SafeVal, SafeVal)>,
+    }
+
+    impl SerializeStructVariant for StructVarSer {
+        type Ok = SafeVal;
+        type Error = SafeErr;
+        fn serialize_field<T: ?Sized + Serialize>(
+            &mut self,
+            key: &'static str,
+            value: &T,
+        ) -> Result<(), SafeErr> {
+            let v = value.serialize(SafeValSerializer)?;
+            self.entries.push((SafeVal::Str(key.to_string()), v));
+            Ok(())
+        }
+        fn end(self) -> Result<SafeVal, SafeErr> {
+            Ok(SafeVal::Variant(
+                self.variant,
+                Some(Box::new(SafeVal::Map(self.entries))),
+            ))
+        }
+    }
+
+    impl<'de> Deserializer<'de> for SafeVal {
+        type Error = SafeErr;
+
+        fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, SafeErr> {
+            match self {
+                SafeVal::Unit => visitor.visit_unit(),
+                SafeVal::Bool(b) => visitor.visit_bool(b),
+                SafeVal::I64(n) => visitor.visit_i64(n),
+                SafeVal::U64(n) => visitor.visit_u64(n),
+                SafeVal::F32(f) => visitor.visit_f32(f),
+                SafeVal::F64(f) => visitor.visit_f64(f),
+                SafeVal::Char(c) => visitor.visit_char(c),
+                SafeVal::Str(s) => visitor.visit_string(s),
+                SafeVal::Bytes(b) => visitor.visit_byte_buf(b),
+                SafeVal::None => visitor.visit_none(),
+                SafeVal::Some(inner) => visitor.visit_some(*inner),
+                SafeVal::Seq(elems) => visitor.visit_seq(SafeSeqAccess(elems.into_iter())),
+                SafeVal::Map(entries) => visitor.visit_map(SafeMapAccess {
+                    iter: entries.into_iter(),
+                    pending_val: None,
+                }),
+                SafeVal::Variant(name, val) => {
+                    visitor.visit_enum(SafeEnumAccess { name, val })
+                }
+            }
+        }
+
+        fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, SafeErr> {
+            match self {
+                SafeVal::None | SafeVal::Unit => visitor.visit_none(),
+                SafeVal::Some(inner) => visitor.visit_some(*inner),
+                other => visitor.visit_some(other),
+            }
+        }
+
+        fn deserialize_newtype_struct<V: Visitor<'de>>(
+            self,
+            _name: &'static str,
+            visitor: V,
+        ) -> Result<V::Value, SafeErr> {
+            visitor.visit_newtype_struct(self)
+        }
+
+        fn deserialize_enum<V: Visitor<'de>>(
+            self,
+            _name: &'static str,
+            _variants: &'static [&'static str],
+            visitor: V,
+        ) -> Result<V::Value, SafeErr> {
+            match self {
+                SafeVal::Variant(name, val) => visitor.visit_enum(SafeEnumAccess { name, val }),
+                SafeVal::Str(name) => visitor.visit_enum(SafeEnumAccess { name, val: None }),
+                other => Err(SafeErr(format!("expected enum variant, found {other:?}"))),
+            }
+        }
+
+        serde::forward_to_deserialize_any! {
+            bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string
+            bytes byte_buf unit unit_struct seq tuple tuple_struct map struct identifier
+            ignored_any
+        }
+    }
+
+    struct SafeSeqAccess(std::vec::IntoIter<SafeVal>);
+
+    impl<'de> SeqAccess<'de> for SafeSeqAccess {
+        type Error = SafeErr;
+        fn next_element_seed<T: DeserializeSeed<'de>>(
+            &mut self,
+            seed: T,
+        ) -> Result<Option<T::Value>, SafeErr> {
+            match self.0.next() {
+                Some(v) => seed.deserialize(v).map(Some),
+                None => Ok(None),
+            }
+        }
+    }
+
+    struct SafeMapAccess {
+        iter: std::vec::IntoIter<(SafeVal, SafeVal)>,
+        pending_val: Option<SafeVal>,
+    }
+
+    impl<'de> MapAccess<'de> for SafeMapAccess {
+        type Error = SafeErr;
+        fn next_key_seed<K: DeserializeSeed<'de>>(
+            &mut self,
+            seed: K,
+        ) -> Result<Option<K::Value>, SafeErr> {
+            match self.iter.next() {
+                Some((k, v)) => {
+                    self.pending_val = Some(v);
+                    seed.deserialize(k).map(Some)
+                }
+                None => Ok(None),
+            }
+        }
+        fn next_value_seed<V: DeserializeSeed<'de>>(
+            &mut self,
+            seed: V,
+        ) -> Result<V::Value, SafeErr> {
+            let v = self
+                .pending_val
+                .take()
+                .ok_or_else(|| SafeErr("missing map value".to_string()))?;
+            seed.deserialize(v)
+        }
+    }
+
+    struct SafeEnumAccess {
+        name: String,
+        val: Option<Box<SafeVal>>,
+    }
+
+    impl<'de> EnumAccess<'de> for SafeEnumAccess {
+        type Error = SafeErr;
+        type Variant = SafeVariantAccess;
+
+        fn variant_seed<V: DeserializeSeed<'de>>(
+            self,
+            seed: V,
+        ) -> Result<(V::Value, Self::Variant), SafeErr> {
+            let v = seed.deserialize(SafeVal::Str(self.name))?;
+            Ok((v, SafeVariantAccess(self.val)))
+        }
+    }
+
+    struct SafeVariantAccess(Option<Box<SafeVal>>);
+
+    impl<'de> VariantAccess<'de> for SafeVariantAccess {
+        type Error = SafeErr;
+
+        fn unit_variant(self) -> Result<(), SafeErr> {
+            match self.0 {
+                None => Ok(()),
+                Some(other) => Err(SafeErr(format!("expected unit variant, got {other:?}"))),
+            }
+        }
+
+        fn newtype_variant_seed<T: DeserializeSeed<'de>>(
+            self,
+            seed: T,
+        ) -> Result<T::Value, SafeErr> {
+            let val = self
+                .0
+                .ok_or_else(|| SafeErr("expected newtype variant payload".to_string()))?;
+            seed.deserialize(*val)
+        }
+
+        fn tuple_variant<V: Visitor<'de>>(
+            self,
+            _len: usize,
+            visitor: V,
+        ) -> Result<V::Value, SafeErr> {
+            match self.0.map(|b| *b) {
+                Some(SafeVal::Seq(elems)) => visitor.visit_seq(SafeSeqAccess(elems.into_iter())),
+                other => Err(SafeErr(format!("expected tuple variant seq, got {other:?}"))),
+            }
+        }
+
+        fn struct_variant<V: Visitor<'de>>(
+            self,
+            _fields: &'static [&'static str],
+            visitor: V,
+        ) -> Result<V::Value, SafeErr> {
+            match self.0.map(|b| *b) {
+                Some(SafeVal::Map(entries)) => visitor.visit_map(SafeMapAccess {
+                    iter: entries.into_iter(),
+                    pending_val: None,
+                }),
+                other => Err(SafeErr(format!("expected struct variant map, got {other:?}"))),
+            }
+        }
+    }
 }

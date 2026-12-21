@@ -126,7 +126,9 @@ impl SeedRuntimeNode {
     /// exact logical clock accumulator and return a structured Godot `Dictionary` with live
     /// simulation telemetry (`ok`, `tick`, `revision`, `sim_time_s`, `waterwheel_joules`,
     /// `mill_output_count`, `fluid_total_liters`, `weather`, `time_of_day_hours`,
-    /// `player_coins`, `active_quest_count`, `creature_count`, `last_events`).
+    /// `player_coins`, `active_quest_count`, `creature_count`, `last_events`,
+    /// `active_buffs`, `npc_schedules`, `npc_rumors`, `ecology_states`,
+    /// `evolution_candidates`, `professions`, `active_fire_cells`, `ambient_temp_c`).
     #[func]
     pub fn step_sim_ms(&mut self, delta_ms: f64) -> VarDictionary {
         if self.reentry_locked {
@@ -871,6 +873,15 @@ impl SeedRuntimeNode {
             "available_power_j",
             self.session.power_ledger.available_j() as f64,
         );
+        // Enrich step telemetry with live living-world domain state for HUD & NPC/ecology runtimes.
+        let living_map = self.session.living_world_telemetry_map();
+        for (k, v) in &living_map {
+            if k == "ambient_temp_c" {
+                continue;
+            }
+            let gv = json_to_variant(v);
+            dict.set(k.as_str(), &gv);
+        }
         if let Some(msg) = err {
             dict.set("error", msg);
         }

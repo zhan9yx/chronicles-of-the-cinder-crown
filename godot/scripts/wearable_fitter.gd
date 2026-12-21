@@ -7,35 +7,47 @@ extends Node
 ## with capsule anti-clipping constraints.
 
 const SLOT_BONE_CANDIDATES: Dictionary = {
-	"head": ["head", "Head", "neck_0", "neck"],
-	"head_crown": ["head", "Head", "neck_0", "neck"],
-	"head_face": ["head", "Head", "neck_0", "neck"],
-	"helmet": ["head", "Head", "neck_0", "neck"],
-	"neck": ["neck", "neck_0", "chest", "torso"],
-	"cape": ["torso", "chest", "Chest", "spine_upper", "spine", "neck_0"],
-	"cloak": ["torso", "chest", "Chest", "spine_upper", "spine", "neck_0"],
-	"back": ["torso", "chest", "Chest", "spine_upper", "spine"],
-	"torso": ["torso", "chest", "Chest", "spine"],
-	"chest": ["chest", "Chest", "torso", "spine"],
-	"spine": ["spine", "torso", "chest", "pelvis"],
-	"pelvis": ["pelvis", "Pelvis", "hips", "Hips", "root"],
-	"skirt": ["pelvis", "Pelvis", "hips", "Hips", "root"],
-	"waist": ["pelvis", "Pelvis", "hips", "Hips", "root"],
-	"belt": ["pelvis", "Pelvis", "hips", "Hips", "root"],
-	"shoulder_l": ["shoulder.L", "shoulder_L", "upperArm.L", "arm_L_upper", "torso"],
-	"shoulder_r": ["shoulder.R", "shoulder_R", "upperArm.R", "arm_R_upper", "torso"],
-	"upper_arm_l": ["upperArm.L", "arm_L_upper", "shoulder.L", "torso"],
-	"upper_arm_r": ["upperArm.R", "arm_R_upper", "shoulder.R", "torso"],
-	"forearm_l": ["forearm.L", "arm_L_lower", "upperArm.L", "torso"],
-	"forearm_r": ["forearm.R", "arm_R_lower", "upperArm.R", "torso"],
-	"hand_l": ["hand.L", "hand_L", "paw_FL", "forearm.L", "arm_L_lower", "torso"],
-	"hand_r": ["hand.R", "hand_R", "paw_FR", "forearm.R", "arm_R_lower", "torso"],
-	"thigh_l": ["thigh.L", "leg_L_upper", "leg_BL_upper", "pelvis"],
-	"thigh_r": ["thigh.R", "leg_R_upper", "leg_BR_upper", "pelvis"],
-	"shin_l": ["shin.L", "leg_L_lower", "leg_BL_lower", "thigh.L", "pelvis"],
-	"shin_r": ["shin.R", "leg_R_lower", "leg_BR_lower", "thigh.R", "pelvis"],
-	"foot_l": ["foot.L", "foot_L", "shin.L", "pelvis"],
-	"foot_r": ["foot.R", "foot_R", "shin.R", "pelvis"],
+	"head": ["head", "Head", "mixamorig:Head", "neck", "neck_0"],
+	"head_crown": ["head", "Head", "mixamorig:Head", "neck", "neck_0"],
+	"head_face": ["head", "Head", "mixamorig:Head", "jaw", "neck", "neck_0"],
+	"helmet": ["head", "Head", "mixamorig:Head", "neck", "neck_0"],
+	"jaw": ["jaw", "Jaw", "head", "Head"],
+	"neck": ["neck", "Neck", "neck_0", "mixamorig:Neck", "chest", "torso", "spine"],
+	"scarf": ["neck", "Neck", "neck_0", "mixamorig:Neck", "chest", "torso", "spine"],
+	"cape": ["chest", "Chest", "torso", "Torso", "spine_upper", "Spine2", "spine", "Spine", "neck", "neck_0"],
+	"cloak": ["chest", "Chest", "torso", "Torso", "spine_upper", "Spine2", "spine", "Spine", "neck", "neck_0"],
+	"back": ["chest", "Chest", "torso", "Torso", "spine_upper", "Spine2", "spine", "Spine"],
+	"banner": ["chest", "Chest", "torso", "Torso", "spine_upper", "Spine2", "spine", "Spine", "neck", "neck_0"],
+	"torso": ["torso", "Torso", "chest", "Chest", "Spine2", "spine", "Spine", "Spine1"],
+	"chest": ["chest", "Chest", "Spine2", "torso", "Torso", "spine", "Spine"],
+	"spine": ["spine", "Spine", "Spine1", "torso", "Torso", "chest", "Chest", "pelvis"],
+	"pelvis": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
+	"skirt": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
+	"waist": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
+	"belt": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
+	"sash": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
+	"shoulder_l": ["shoulder_L", "shoulder.L", "LeftShoulder", "mixamorig:LeftShoulder", "upper_arm_L", "upperArm.L", "arm_L_upper", "LeftArm", "chest", "torso", "spine"],
+	"shoulder_r": ["shoulder_R", "shoulder.R", "RightShoulder", "mixamorig:RightShoulder", "upper_arm_R", "upperArm.R", "arm_R_upper", "RightArm", "chest", "torso", "spine"],
+	"upper_arm_l": ["upper_arm_L", "upperArm.L", "arm_L_upper", "LeftArm", "mixamorig:LeftArm", "shoulder_L", "shoulder.L", "chest", "torso", "spine"],
+	"upper_arm_r": ["upper_arm_R", "upperArm.R", "arm_R_upper", "RightArm", "mixamorig:RightArm", "shoulder_R", "shoulder.R", "chest", "torso", "spine"],
+	"arm_l_upper": ["upper_arm_L", "arm_L_upper", "upperArm.L", "LeftArm", "mixamorig:LeftArm", "shoulder_L", "shoulder.L", "chest", "torso", "spine"],
+	"arm_r_upper": ["upper_arm_R", "arm_R_upper", "upperArm.R", "RightArm", "mixamorig:RightArm", "shoulder_R", "shoulder.R", "chest", "torso", "spine"],
+	"forearm_l": ["forearm_L", "forearm.L", "arm_L_lower", "LeftForeArm", "mixamorig:LeftForeArm", "upper_arm_L", "upperArm.L", "arm_L_upper", "chest", "torso"],
+	"forearm_r": ["forearm_R", "forearm.R", "arm_R_lower", "RightForeArm", "mixamorig:RightForeArm", "upper_arm_R", "upperArm.R", "arm_R_upper", "chest", "torso"],
+	"arm_l_lower": ["forearm_L", "arm_L_lower", "forearm.L", "LeftForeArm", "mixamorig:LeftForeArm", "upper_arm_L", "arm_L_upper", "chest", "torso"],
+	"arm_r_lower": ["forearm_R", "arm_R_lower", "forearm.R", "RightForeArm", "mixamorig:RightForeArm", "upper_arm_R", "arm_R_upper", "chest", "torso"],
+	"hand_l": ["hand_L", "hand.L", "LeftHand", "mixamorig:LeftHand", "paw_FL", "forearm_L", "forearm.L", "arm_L_lower", "upper_arm_L", "arm_L_upper", "chest", "torso"],
+	"hand_r": ["hand_R", "hand.R", "RightHand", "mixamorig:RightHand", "paw_FR", "forearm_R", "forearm.R", "arm_R_lower", "upper_arm_R", "arm_R_upper", "chest", "torso"],
+	"thigh_l": ["thigh_L", "thigh.L", "leg_L_upper", "LeftUpLeg", "mixamorig:LeftUpLeg", "leg_BL_upper", "pelvis", "hips"],
+	"thigh_r": ["thigh_R", "thigh.R", "leg_R_upper", "RightUpLeg", "mixamorig:RightUpLeg", "leg_BR_upper", "pelvis", "hips"],
+	"leg_l_upper": ["thigh_L", "leg_L_upper", "thigh.L", "LeftUpLeg", "mixamorig:LeftUpLeg", "leg_BL_upper", "pelvis", "hips"],
+	"leg_r_upper": ["thigh_R", "leg_R_upper", "thigh.R", "RightUpLeg", "mixamorig:RightUpLeg", "leg_BR_upper", "pelvis", "hips"],
+	"shin_l": ["shin_L", "shin.L", "leg_L_lower", "LeftLeg", "mixamorig:LeftLeg", "leg_BL_lower", "thigh_L", "thigh.L", "leg_L_upper", "pelvis"],
+	"shin_r": ["shin_R", "shin.R", "leg_R_lower", "RightLeg", "mixamorig:RightLeg", "leg_BR_lower", "thigh_R", "thigh.R", "leg_R_upper", "pelvis"],
+	"leg_l_lower": ["shin_L", "leg_L_lower", "shin.L", "LeftLeg", "mixamorig:LeftLeg", "leg_BL_lower", "thigh_L", "leg_L_upper", "pelvis"],
+	"leg_r_lower": ["shin_R", "leg_R_lower", "shin.R", "RightLeg", "mixamorig:RightLeg", "leg_BR_lower", "thigh_R", "leg_R_upper", "pelvis"],
+	"foot_l": ["foot_L", "foot.L", "LeftFoot", "mixamorig:LeftFoot", "shin_L", "shin.L", "leg_L_lower", "pelvis"],
+	"foot_r": ["foot_R", "foot.R", "RightFoot", "mixamorig:RightFoot", "shin_R", "shin.R", "leg_R_lower", "pelvis"],
 }
 
 const BODY_ARCHETYPE_SCALES: Dictionary = {
@@ -101,7 +113,7 @@ func fit_wearable(
 
 	unfit_wearable(wearable_node)
 
-	var norm_slot: String = slot.strip_edges().to_lower()
+	var norm_slot: String = _normalize_slot_key(slot)
 	if norm_slot.is_empty():
 		norm_slot = "torso"
 	var clamped_radius: float = clampf(body_radius, 0.08, 1.50)
@@ -198,7 +210,7 @@ func fit_segmented_voxel_garment(
 	var attached: Array[Node3D] = []
 
 	for slot_raw: Variant in segment_nodes.keys():
-		var slot_key: String = str(slot_raw).strip_edges().to_lower().replace(".", "_")
+		var slot_key: String = _normalize_slot_key(str(slot_raw))
 		var node_raw: Variant = segment_nodes[slot_raw]
 		if not (node_raw is Node3D):
 			continue
@@ -355,20 +367,97 @@ func _find_skeleton(node: Node) -> Skeleton3D:
 	return null
 
 
+func _normalize_slot_key(raw: String) -> String:
+	var trimmed: String = raw.strip_edges()
+	if trimmed.is_empty():
+		return ""
+	# Insert underscore on camelCase boundaries (e.g. upperArm.L -> upper_Arm.L)
+	var snake: String = ""
+	for i: int in range(trimmed.length()):
+		var ch: String = trimmed.substr(i, 1)
+		var is_upper: bool = ch != ch.to_lower() and ch == ch.to_upper()
+		if is_upper and i > 0:
+			var prev: String = trimmed.substr(i - 1, 1)
+			var prev_is_lower_or_digit: bool = (prev != prev.to_upper()) or (prev >= "0" and prev <= "9")
+			if prev_is_lower_or_digit:
+				snake += "_"
+		snake += ch
+	var key: String = snake.to_lower()
+	if key.begins_with("mixamorig:"):
+		key = key.substr(10)
+	elif key.begins_with("mixamorig_"):
+		key = key.substr(10)
+	key = key.replace(".", "_").replace("-", "_").replace(" ", "_").replace(":", "_")
+	while key.contains("__"):
+		key = key.replace("__", "_")
+	return key.strip_edges()
+
+
+func _normalize_bone_key(raw: String) -> String:
+	return _normalize_slot_key(raw)
+
+
+func _compact_bone_key(raw: String) -> String:
+	return _normalize_slot_key(raw).replace("_", "")
+
+
 func _resolve_bone_index(skeleton: Skeleton3D, norm_slot: String) -> int:
-	var candidates_raw: Variant = SLOT_BONE_CANDIDATES.get(norm_slot, ["torso", "pelvis", "root"])
-	var candidates: Array = candidates_raw as Array if candidates_raw is Array else []
-	for cand_raw: Variant in candidates:
-		var cand: String = str(cand_raw)
-		var idx: int = skeleton.find_bone(cand)
-		if idx >= 0:
-			return idx
-	var exact_idx: int = skeleton.find_bone(norm_slot)
-	if exact_idx >= 0:
-		return exact_idx
-	if skeleton.get_bone_count() > 0:
-		return 0
-	return -1
+	var bone_count: int = skeleton.get_bone_count()
+	if bone_count <= 0:
+		return -1
+
+	var norm_lookup: Dictionary = {}
+	var compact_lookup: Dictionary = {}
+	for idx: int in range(bone_count):
+		var bname: String = skeleton.get_bone_name(idx)
+		var nkey: String = _normalize_bone_key(bname)
+		if not norm_lookup.has(nkey):
+			norm_lookup[nkey] = idx
+		var ckey: String = _compact_bone_key(bname)
+		if not compact_lookup.has(ckey):
+			compact_lookup[ckey] = idx
+
+	var has_slot_candidates: bool = SLOT_BONE_CANDIDATES.has(norm_slot)
+	if has_slot_candidates:
+		var candidates: Array = SLOT_BONE_CANDIDATES[norm_slot] as Array
+		# Pass 1: exact case-sensitive match in candidate priority order.
+		for cand_raw: Variant in candidates:
+			var cand: String = str(cand_raw)
+			var exact_idx: int = skeleton.find_bone(cand)
+			if exact_idx >= 0:
+				return exact_idx
+		# Pass 2: case-insensitive and separator-normalized match in candidate priority order.
+		for cand_raw: Variant in candidates:
+			var cand: String = str(cand_raw)
+			var ncand: String = _normalize_bone_key(cand)
+			if norm_lookup.has(ncand):
+				return int(norm_lookup[ncand])
+			var ccand: String = _compact_bone_key(cand)
+			if compact_lookup.has(ccand):
+				return int(compact_lookup[ccand])
+
+	# Pass 3: direct match of the slot key itself (exact, normalized, compact).
+	var direct_idx: int = skeleton.find_bone(norm_slot)
+	if direct_idx >= 0:
+		return direct_idx
+	var nslot: String = _normalize_bone_key(norm_slot)
+	if norm_lookup.has(nslot):
+		return int(norm_lookup[nslot])
+	var cslot: String = _compact_bone_key(norm_slot)
+	if compact_lookup.has(cslot):
+		return int(compact_lookup[cslot])
+
+	# Pass 4: generic torso/pelvis fallback for unrecognized custom slot keys.
+	if not has_slot_candidates:
+		for fb: String in ["chest", "torso", "spine", "pelvis"]:
+			var fb_idx: int = skeleton.find_bone(fb)
+			if fb_idx >= 0:
+				return fb_idx
+			var nfb: String = _normalize_bone_key(fb)
+			if norm_lookup.has(nfb):
+				return int(norm_lookup[nfb])
+
+	return 0
 
 
 # ============================================================================
