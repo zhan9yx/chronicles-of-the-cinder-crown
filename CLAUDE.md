@@ -26,8 +26,8 @@
      - **Stage A 纯短篇小说创作**：[`docs/SHORT_STORY_CRAFT_SKILL.md`](docs/SHORT_STORY_CRAFT_SKILL.md)（按大背景写完整好看的短篇小说，不受任务引擎表单/拍数束缚）；
      - **Editorial Gate 择优筛选**：先按小说可读性、因果清晰度、人物活人感独立审稿，**未过审直接打回，不进入任务拆解**；
      - **Stage B 入选后任务拆解与入包**：[`docs/SEED_QUEST_AUTHORING_SKILL.md`](docs/SEED_QUEST_AUTHORING_SKILL.md) + [`docs/world_bible/REGISTRY_AND_SESSION3.md`](docs/world_bible/REGISTRY_AND_SESSION3.md) + `npm run eng:world` / `eng:quests`。
-   - **通用世界设定与词条维护（氢模型 / 设定编辑）** → `docs/world_bible/REGISTRY_AND_SESSION3.md` → `src/content/world_registry/{00..40}` + `docs/world_bible/**`（先查重再立卡，保持自然中文，零 AI 电报体/生僻词堆砌）。
-   - **展馆前端 / 移动端画廊与批注工具（`src/dev/**`、`*.html`）** → Google 官方前端设计规范 + `src/dev/showcase/**` + `tests/wp/L10-04/*` + `npm run build:pages`。
+   - **通用世界设定与词条维护（Gemini Helium / 设定编辑）** → `docs/world_bible/REGISTRY_AND_SESSION3.md` → `src/content/world_registry/{00..40}` + `docs/world_bible/**`（先查重再立卡，保持自然中文，零 AI 电报体/生僻词堆砌；全面以 `Gemini Helium` 取代已停用的 `Hydrogen`）。
+   - **展馆前端 / 移动端画廊与批注工具（`src/dev/**`、`*.html`）** → Google 官方前端设计规范 + `src/dev/showcase/**` + `tests/wp/L10-04/*` + `npm run build:pages` + **carry-forward `gh-pages`**（`node scripts/build/carry-forward-pages-assets.mjs --previous <gh-pages dir> --out dist-pages --keep 2`）。
    - **核心代码库架构、接口拓展与引擎重构** → **仅限 Astra 主架构师线程（`01a277a9`）及其直派 Astra 子代理**（参考 `docs/PROJECT_ARCHITECTURE_AUDIT.md`）；**2026-12-17 23:53 起锁定 `方案 C+`（Godot 4.7 + Rust `gdext` + 现有 JS 离线资产工厂与轻量展馆）**，Astra 的详细方案由 **Gemini Web 专属 `Session 0`** 并行实现后打单 ZIP 交付，本机复验合入（详见 `AGENTS.md` §1–§2 与 `docs/architecture_research/10_*.md`、`11_*.md`）。
 
 ### 2.2 缺口与拓展分支必须主动反馈（严禁静默硬塞）
@@ -50,6 +50,11 @@
 
 ## 3. Core Engineering & Safety Guardrails
 - **Contract Lock**: NEVER modify frozen `src/contracts/**` (26/26 SHA-256 verified by `npm run eng:contracts`).
+- **Locked Visual & Asset Guardrails**:
+  - **Option B Eyes (Canonical Standard)**: All creature/humanoid eyes use Option B (`recessed orbital socket + layered micro-voxel eye + hard-edged voxel eyelid`, pure-data `eyeSockets[]` / explicit `eye_cornea` channel per `docs/voxel_v3_skills/11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md`, zero duplicate eyes, zero `SphereGeometry` / `CircleGeometry` fallback).
+  - **Delay 5 Freeze**: Do NOT dispatch `flora`, `weather_curtain`, `biome_wonder`, `garment`, `vessel`, or heavy water/cloth props to cloud sessions until the user reviews `material-lab.html` / `water-lab.html` and signs off (`AGENTS.md` §1.1).
+  - **Unified Asset Standard & Quality Regression Gate**: Follow `docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md` (dual-variant in-place enhancement at `0.0625m`, empty closed water containers, zero new `three` imports in packs) and pass `scripts/engineering/check-asset-quality-regression.mjs`.
+- **Carry-Forward `gh-pages` Deployments**: After `npm run build:pages`, always run `node scripts/build/carry-forward-pages-assets.mjs --previous <gh-pages dir> --out dist-pages --keep 2` before publishing `gh-pages` so previously opened showcase tabs do not 404 on renamed hashed chunks (paired with `StaleDeployRecovery`).
 - **Parallel Cloud Factory Hygiene**: While Session 2 (`track/web-asset-factory`) runs Voxel V3 waves, do NOT edit `src/content/packs/**`, `scripts/engineering/check-voxel-v3-admission.mjs`, or `tests/voxel-v3.test.js` locally.
 - **Browser & Permission Safety**:
   - NEVER open the heavy main game entry `/` (`index.html`) in the local built-in browser; only open lightweight dev viewers (`preview-portal.html`, `asset-viewer.html`, `world-chronicle.html`, `3d-pilot-viewer.html`, `lighting-preview.html`, `ui-preview.html`) and Gemini Web tabs.
@@ -72,5 +77,42 @@
   1. **No Automated Watchdog & Direct Dispatch**: Do **NOT** schedule automated cron/timer polling on `gemini.google.com`. Hand each session **one complete, self-paced queue** saved as `.md` and give only `file://` link + `pbcopy < ...` CLI command directly without repetitive confirmation prompts.
   2. **Anti-Drift & Single Consolidated Mega-ZIP per Turn**: Cloud sessions must ONLY sculpt IDs explicitly listed in their assigned prompt and assert `set(manifest_ids) == set(assigned_wave_ids)` after each wave. At the end of a turn (or when hitting a single-turn cap), merge **all** completed waves into **ONE** consolidated ZIP and display **1 clickable download card** (avoiding Gemini dropping middle cards), with exact filename, file count, byte size, and SHA-256.
   3. **Zero-Conflict Pure-Local Modules & Lazy Contract**: Write only standalone new modules (`laXX_<short>.js` / `fam_<id>.js` + routing manifest + evidence dir), leaving `manifest.json` and all tracked files untouched (`0` tracked edits), with **zero** eager top-level `build()` calls at module import time.
-  4. **Model, Anti-Downgrade & Zero-Click Popups**: Always verify/select **`Gemini Neon`** before submitting; never send work prompts on `Gemini Hydrogen`. Never click `允许` / `不允许` / `Allow` / `Don't allow` / `Stop`; on any CAPTCHA / `BOT_CHECK_DETECTED`, stop immediately without clicking, reloading, waiting out, or bypassing.
-  5. **Cloud-Side Mandatory Vision (识图) Self-Review & Local Memory (No Local Visual Review)**: Unless the user explicitly requests otherwise, stop running local Playwright captures, local Hydrogen (`flash`) visual reviews, or local visual rework passes on any assets. Every cloud prompt **MUST** instruct the Gemini Web session to (a) render offline multi-angle preview PNGs of all completed outputs inside its sandbox, (b) inspect every rendered image with its **vision (识图)** capability (dedicated cross-review pass) to catch visual/orientation/doorway/stair/floating/clipping/`condyle`/wing/night-glow/motion defects, (c) fix every defect directly and re-render to verify **before** packing the single mega-ZIP (never ask whether to fix), and (d) save this permanent rule into its own session local memory. Local work stays focused on *The Seed* world engine with Astra plus fast deterministic automated intake gates only.
+  4. **Model, Anti-Downgrade & Zero-Click Popups**: Always verify/select **`Gemini Neon`** before submitting heavy cloud production; **`Hydrogen` (`hydr` / `gemini-4-hydrogen-*`) is retired and strictly forbidden everywhere** (never send heavy or lightweight prompts on `Hydrogen`). Never click `允许` / `不允许` / `Allow` / `Don't allow` / `Stop`; on any CAPTCHA / `BOT_CHECK_DETECTED`, stop immediately without clicking, reloading, waiting out, or bypassing.
+  5. **Cloud-Side Mandatory Vision (识图) Self-Review & Local Memory (No Local Visual Review)**: Unless the user explicitly requests otherwise, stop running local Playwright captures, legacy local Hydrogen (`flash`) visual reviews, or local visual rework passes on any assets (`Hydrogen` is completely retired). Every cloud prompt **MUST** instruct the Gemini Web session to (a) render offline multi-angle preview PNGs of all completed outputs inside its sandbox, (b) inspect every rendered image with its **vision (识图)** capability (dedicated cross-review pass) to catch visual/orientation/doorway/stair/floating/clipping/`condyle`/wing/night-glow/motion defects, (c) fix every defect directly and re-render to verify **before** packing the single mega-ZIP (never ask whether to fix), and (d) save this permanent rule into its own session local memory. Local work stays focused on *The Seed* world engine (`方案 C+` Godot 4.7 + Rust `gdext`) with Astra plus fast deterministic automated intake gates (delegated to Neon XHigh subagents per §6.3).
+
+## 6. Model Policy, Local Role Division, `agy-sg` CLI Routing & Helium Exploration (User Mandate, 2026-12-21)
+
+### 6.1 Retire `Hydrogen` -> Replace with `Gemini Helium`
+- **`Hydrogen` (`hydr` / `gemini-4-hydrogen-{low,medium,high,xhigh}` / legacy `flash` lightweight fallback) is completely retired.** Never dispatch work, search, inspection, lore editing, or visual review tasks to `Hydrogen` anywhere (local subagents, local CLI, or Gemini Web).
+- Use **Gemini Helium** (`Gemini Helium (High)` / `Gemini Helium (Medium)` for subagents; `gemini-helium-high` / `gemini-helium-medium` / `gemini-helium-xhigh` / `gemini-helium-low` in `agy-sg`) in place of `Hydrogen` for all lightweight, info-gathering, read-only inspection, search, and world-registry maintenance tasks.
+- Heavy Gemini Web cloud production remains fixed on **`Gemini · Neon`** (never downgraded to `Hydrogen`), except during scoped Helium voxel modeling A/B evaluation pilots (§6.4).
+
+### 6.2 Stop Using `claude` CLI Quota -> Route Opus 5.5 Through Local `agy-sg` CLI
+- **NEVER burn `claude` CLI model quota** (`claude -p` / `claude --model ...`) for Opus 5.5 architecture reviews, difficult audits, or engineering work.
+- Route **all** Opus 5.5 invocations through the local **`agy-sg` CLI** (`/Users/yixuan.zhang/.local/bin/agy-sg`, SG/US proxy wrapper over `~/.local/bin/agy`).
+- **Verified `agy-sg` Model IDs** (`agy-sg models`):
+  - **Claude Opus 5.5**: `claude-opus-5-5-high` (`Claude Opus 5.5 (High)` — default for deep architecture / audits), `claude-opus-5-5-medium` (`Claude Opus 5.5 (Medium)`), `claude-opus-5-5-low` (`Claude Opus 5.5 (Low)`)
+  - **Gemini Helium**: `gemini-helium-high` (`Gemini Helium (High)`), `gemini-helium-medium` (`Gemini Helium (Medium)`), `gemini-helium-xhigh` (`Gemini Helium (XHigh)`), `gemini-helium-low` (`Gemini Helium (Low)`)
+  - **Gemini Neon XHigh**: `gemini-4-neon-xhigh` (`Gemini Neon (XHigh)`) (also `gemini-4-neon-high`, `gemini-4-neon-medium`, `gemini-4-neon-low`)
+- **Non-Interactive CLI Invocation Syntax** (flags: `-p` / `--print`, `--model`, `--effort none|low|medium|high|xhigh|max`, `--mode plan|auto|accept-edits`, `--output-format text|json|stream-json`, `--settings <json-or-path>`, `--add-dir <dir>`):
+  ```bash
+  # Deep architecture / difficult audit via Opus 5.5 (replaces claude CLI)
+  agy-sg --model claude-opus-5-5-high --print "<prompt>"
+
+  # Local coding / merge / build / verification via Neon XHigh
+  agy-sg --model gemini-4-neon-xhigh --effort xhigh --print "<prompt>"
+
+  # Lightweight info-gathering / read-only inspection via Helium
+  agy-sg --model gemini-helium-high --print "<prompt>"
+  ```
+
+### 6.3 Strict Local Role Division
+- **Foreground Coordinator (Main Session)**: ONLY communicates with the user, tracks decisions/state, and orchestrates/dispatches subagents or external tools. **Do NOT execute heavy coding, multi-file searches, branch/ZIP merges, builds, or long verification gates directly in the foreground.**
+- **Local Coding / Merge / Build / Verification Tasks**: Execute via **Neon XHigh subagents** (`Gemini Neon (XHigh)` in isolated `share` worktrees via `invoke_subagent`, or `agy-sg --model gemini-4-neon-xhigh --effort xhigh` in isolated `git worktree`s), enforcing **zero overlapping `writePaths`** across concurrent seats and **serial execution of heavy full-repo verification/build gates**.
+- **Information Gathering / Inspection / Simple Read-Only Tasks**: Delegate to **Helium subagents** (`Gemini Helium (High)` or `Gemini Helium (Medium)` via `invoke_subagent`, or `agy-sg --model gemini-helium-high` / `gemini-helium-medium`). Never route to `Hydrogen`.
+- **Deep Architecture / Difficult Audit (Opus 5.5)**: Invoke via local **`agy-sg` CLI** (`agy-sg --model claude-opus-5-5-high --print ...`), strictly instead of `claude` CLI.
+- **Core Engine Ownership (Astra)**: `gpt-6.3-astra xhigh` (Codex CLI with `-c 'model_auto_compact_token_limit=230000'`) continues to own core engine architecture and `src/{core,app,domain,network,ai,features,world,save,physics,contracts}/**` per §1, §2.4, and §4.
+
+### 6.4 Gemini Helium Voxel Modeling Exploration Track
+- **Exploration Goal**: Evaluate **Gemini Helium** (`gemini-helium-high` / `gemini-helium-xhigh`) for procedural voxel asset modeling fidelity, structural adherence, and throughput/cost efficiency against the `Gemini · Neon` baseline.
+- **Mandatory Gate (Prototype Before Rollout)**: Must run strictly as **small-batch A/B visual prototypes** (side-by-side renders against Neon / unified standard baselines) and receive explicit user visual approval before any batch rollout — obeying **`AGENTS.md` §1.1 prototype-before-batch-rollout**, [`docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md`](docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md) (`0.0625m` resolution, `ArchitecturalRelief`, `paint()` texture, empty closed water containers, Option B eyes where applicable, zero `three` imports), and hard regression gate `scripts/engineering/check-asset-quality-regression.mjs`.
