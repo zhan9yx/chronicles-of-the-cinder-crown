@@ -70,7 +70,7 @@ export const buildingMeta = Object.freeze({
   category,
   zoneId: megacity.zoneId,
   tierId: megacity.tierId,
-  floors: 3,
+  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 3.75 }), Object.freeze({ floorId: 1, floorY: 4.00, ceilingHeightM: 3.75 }), Object.freeze({ floorId: 2, floorY: 8.00, ceilingHeightM: 3.75 })]),
   interiorDepth: megacity.interiorDepth,
   envelopeM: megacity.envelopeM,
   footprintM: Object.freeze({ w: 48.0, d: 24.0 }),
@@ -385,7 +385,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
         }
       }
       if (flipWinding) {
-        for (let i = 0; i < indices.length; i += 3) {
+        if (indices && indices.length) for (let i = 0; i < indices.length; i += 3) {
           const tmp = indices[i + 1];
           indices[i + 1] = indices[i + 2];
           indices[i + 2] = tmp;
@@ -415,7 +415,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},
@@ -520,6 +520,7 @@ function buildGateCenterQuadLower(P, options) {
   // Brass heraldic crest plaque above arch
   g.box(112, 126, 92, 127, 140, 95, P.brassCrest, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_gate_center_quad_lower`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -558,6 +559,7 @@ function buildGateCenterQuadUpper(P, options) {
   }
   g.box(26, 152, 62, 30, 159, 66, P.brassCrest, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_gate_center_quad_upper`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -596,6 +598,7 @@ function buildCurtainBayLower(P, options) {
   });
   g.clearBox(34, 18, 80, 94, 96, 86);
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_curtain_bay_lower`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -617,6 +620,7 @@ function buildCurtainBayUpper(P, options) {
     g.box(x, 33, 76, x + 16, 52, 95, P.ashlarLight, 'ashlar');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_curtain_bay_upper`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -643,6 +647,7 @@ function buildPortcullisGrate(P, options) {
     g.box(bx - 3, 88, 1, bx + 3, 95, 6, P.brassCrest, 'brass');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_kp_inner_gate_portcullis`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -674,7 +679,7 @@ function computeAssembledBounds(parts) {
 }
 
 export function buildVisual(ctx = {}) {
-  const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
+  const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
   const P = makePainters();
 

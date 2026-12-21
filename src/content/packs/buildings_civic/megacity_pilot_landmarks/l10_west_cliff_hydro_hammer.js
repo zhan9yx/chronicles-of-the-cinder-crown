@@ -326,8 +326,9 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
   const children = [];
 
   for (const buf of srcBuffers) {
+    if (!buf || !buf.positions || !buf.positions.length) { buffers.push({ ...buf }); continue; }
     const positions = (mirrorX || mirrorZ) ? new Float32Array(buf.positions) : buf.positions;
-    const normals = (mirrorX || mirrorZ) ? new Float32Array(buf.normals) : buf.normals;
+    const normals = (buf.normals && buf.normals.length) ? ((mirrorX || mirrorZ) ? new Float32Array(buf.normals) : buf.normals) : buf.normals;
     const colors = buf.colors;
     const IndexCtor = buf.indices instanceof Uint32Array ? Uint32Array : Uint16Array;
     const indices = flipWinding ? new IndexCtor(buf.indices) : buf.indices;
@@ -345,7 +346,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
       }
     }
     if (flipWinding) {
-      for (let i = 0; i < indices.length; i += 3) {
+      if (indices && indices.length) for (let i = 0; i < indices.length; i += 3) {
         const tmp = indices[i + 1];
         indices[i + 1] = indices[i + 2];
         indices[i + 2] = tmp;
@@ -375,7 +376,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},
@@ -557,6 +558,7 @@ function buildForgeHallBay(P, options, hasQuenchAndHearth, endWall = false) {
 
   const tag = `${hasQuenchAndHearth ? 'central' : 'arcade'}${endWall ? '_end' : ''}_bay`;
   options.inspectGrid?.(g, `forge_${tag}`);
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_${tag}`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -581,6 +583,7 @@ function buildFoundryChimneyMonitor(P, options) {
   g.box(54, 26, 30, 138, 32, 66, P.tileRidge, 'tile');
 
   options.inspectGrid?.(g, 'foundry_chimney_monitor');
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_chimney_monitor`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -609,6 +612,7 @@ function buildDryForgeWheelPit(P, options) {
   g.box(74, 165, 79, 144, 174, 84, P.ironDark, 'iron');
 
   options.inspectGrid?.(g, 'dry_forge_wheel_pit');
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_wheel_pit`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -660,6 +664,7 @@ function buildWaterwheelRotor(P, options, name, diameterM, bucketCount) {
   }
 
   options.inspectGrid?.(g, name);
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_${name}`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'center',
@@ -680,6 +685,7 @@ function buildTripHammer(P, options) {
   g.box(72, 18, 7, 94, 28, 24, P.ironDark, 'iron');
 
   options.inspectGrid?.(g, 'kp_forge_trip_hammer');
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_kp_forge_trip_hammer`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'center',

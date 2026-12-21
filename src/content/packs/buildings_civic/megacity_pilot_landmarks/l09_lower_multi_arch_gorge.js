@@ -257,7 +257,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false) {
         positions[i] = -positions[i];
         normals[i] = -normals[i];
       }
-      for (let i = 0; i < indices.length; i += 3) {
+      if (indices && indices.length) for (let i = 0; i < indices.length; i += 3) {
         const tmp = indices[i + 1];
         indices[i + 1] = indices[i + 2];
         indices[i + 2] = tmp;
@@ -287,7 +287,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},

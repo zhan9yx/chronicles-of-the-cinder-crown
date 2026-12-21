@@ -107,7 +107,7 @@ export const kineticParts = Object.freeze([
   Object.freeze({
     node: TURNTABLE_NODE,
     kind: 'mine_rail_turntable',
-    mode: 'gear',
+    mode: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     pivot: TURNTABLE_PIVOT,
     speed: 0.28,

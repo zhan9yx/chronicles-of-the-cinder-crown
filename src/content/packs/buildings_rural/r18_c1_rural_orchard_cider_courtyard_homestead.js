@@ -481,6 +481,7 @@ function buildWeathervaneChildMesh(ctx) {
 export const fluidContainers = Object.freeze([]);
 
 function _buildDryRaw(id = entryId, ctx = {}) {
+  if (id && typeof id === 'object' && !Array.isArray(id) && (typeof id.inspectGrid === 'function' || 'lodLevel' in id || 'layout' in id || 'lod' in id || Object.keys(id).length === 0)) { ctx = id; id = entryId; }
   const buildId = typeof id === 'string' && id.length > 0 ? id : entryId;
   const baseCtx = ctx && typeof ctx === 'object' ? ctx : {};
   const effectiveCtx = { ...baseCtx, lodLevel: baseCtx.lodLevel ?? baseCtx.lod ?? 0 };
@@ -911,8 +912,35 @@ const _ROOMKIT_STATUS = "enterable";
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11.5,8.75,10.25],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.6,"hz":4.1,"floorY":0,"ceiling":7.4375}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _buildRoomKitBase(...args);
+  const ctxIdx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? 0 : (args[1] && typeof args[1] === 'object' ? 1 : -1);
+  const ctx = ctxIdx >= 0 ? args[ctxIdx] : {};
+  const _origInspect = typeof ctx?.inspectGrid === 'function' ? ctx.inspectGrid : null;
+  const _rootGrids = [];
+  const _wrappedArgs = args.slice();
+  if (_origInspect && ctxIdx >= 0) {
+    _wrappedArgs[ctxIdx] = {
+      ...ctx,
+      inspectGrid: (g, k = 'root') => {
+        if (k === 'root' && g) _rootGrids.push(g);
+        else _origInspect(g, k);
+      },
+    };
+  }
+  const handle = _buildRoomKitBase(..._wrappedArgs);
+  if (_origInspect && _rootGrids.length > 0) {
+    let best = _rootGrids[0];
+    let bestVol = (best.dimX || best.sx || best.width || 0) * (best.dimY || best.sy || best.height || 0) * (best.dimZ || best.sz || best.depth || 0);
+    for (let i = 1; i < _rootGrids.length; i++) {
+      const cand = _rootGrids[i];
+      const vol = (cand.dimX || cand.sx || cand.width || 0) * (cand.dimY || cand.sy || cand.height || 0) * (cand.dimZ || cand.sz || cand.depth || 0);
+      if (vol > bestVol) { best = cand; bestVol = vol; }
+    }
+    _origInspect(best, 'root');
+    let pIdx = 1;
+    for (const g of _rootGrids) {
+      if (g !== best) _origInspect(g, `part_${pIdx++}`);
+    }
+  }
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;

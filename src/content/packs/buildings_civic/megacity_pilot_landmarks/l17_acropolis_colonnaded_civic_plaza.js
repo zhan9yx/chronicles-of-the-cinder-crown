@@ -73,7 +73,7 @@ export const buildingMeta = Object.freeze({
   nameZh: '上城柱廊礼仪广场与议政穹顶主殿',
   zoneId: 'Zone F',
   tierId: 'Tier 4',
-  floors: 2,
+  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 9.75 }), Object.freeze({ floorId: 1, floorY: 10.00, ceilingHeightM: 7.75 })]),
   storyHeightsM: Object.freeze([10.0, 8.0]),
   eaveHeightM: 18.0,
   peakHeightM: 36.0,
@@ -273,7 +273,7 @@ function transformPartHandle(srcHandle, newAssetId, mirrorX, mirrorZ) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},
@@ -382,8 +382,8 @@ function buildColonnadeBay(P, options) {
   }
   g.box(122, 188, 0, 133, 191, 255, P.brassGold, 'brass');
 
-  return buildCraftAssetHandle(`${entryId}_colonnade_bay`, g, {
-    lodLevel: options.lodLevel ?? 0,
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
+  return buildCraftAssetHandle(`${entryId}_colonnade_bay`, g, { lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
 }
@@ -413,6 +413,7 @@ function buildReflectingBasinTile(P, options) {
     g.box(bx - 2, 45, bz - 2, bx + 2, 52, bz + 2, PAL.beaconGlow, 'emissive_rune');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_reflecting_basin`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -439,6 +440,7 @@ function buildSouthPlazaStair(P, options) {
   g.box(2, 37, 232, 18, 52, 248, P.brassGold, 'brass');
   g.box(6, 53, 236, 14, 60, 244, PAL.beaconGlow, 'emissive_rune');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_south_stair`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -516,6 +518,7 @@ function buildCivicHallPortico(P, options) {
     g.box(xStart, 215 + dy, 132, 255, Math.min(255, 216 + dy), 252, P.cobaltDark, 'tile');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_civic_portico`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -555,6 +558,7 @@ function buildCivicHallNaveWing(P, options) {
   }
   g.box(0, 240, 0, 255, 255, 255, P.marbleBright, 'ashlar');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_civic_nave_wing`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -584,6 +588,7 @@ function buildCivicHallNaveCenter(P, options) {
   // Solid masonry roof deck carrying the dome drum (y: 240..255)
   g.box(0, 240, 0, 255, 255, 255, P.marbleBright, 'ashlar');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_civic_nave_center`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -615,6 +620,7 @@ function buildCivicHallApse(P, options) {
   }
   g.box(0, 240, 0, 255, 255, 255, P.marbleBright, 'ashlar');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_civic_apse_n`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -654,6 +660,7 @@ function buildDomeDrumHalf(P, options) {
     }
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_dome_drum_half`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -699,6 +706,7 @@ function buildDomeCrown(P, options) {
   g.box(cx - 14, 113, cz - 14, cx + 14, 118, cz + 14, P.brassGold, 'brass');
   g.box(cx - 3, 119, cz - 3, cx + 3, 127, cz + 3, P.brassGold, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_dome_crown`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -730,7 +738,7 @@ function computeAssembledBounds(parts) {
 }
 
 export function buildVisual(ctx = {}) {
-  const options = (ctx && typeof ctx === 'object') ? ctx : {};
+  const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
   const P = makePainters();
 

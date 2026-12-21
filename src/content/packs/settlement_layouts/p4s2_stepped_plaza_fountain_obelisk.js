@@ -165,7 +165,7 @@ export const kineticParts = Object.freeze([
   Object.freeze({
     id: 'obelisk_sundial_hand',
     node: 'obelisk_sundial_hand',
-    mode: 'clock',
+    mode: 'clock', periodHours: 12,
     axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([0, 3.7, 0]),
     position: Object.freeze([0, 3.7, 0]),

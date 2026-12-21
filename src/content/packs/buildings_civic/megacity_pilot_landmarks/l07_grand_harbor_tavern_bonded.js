@@ -300,8 +300,9 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
   const children = [];
 
   for (const buf of srcBuffers) {
+    if (!buf || !buf.positions || !buf.positions.length) { buffers.push({ ...buf }); continue; }
     const positions = (mirrorX || mirrorZ) ? new Float32Array(buf.positions) : buf.positions;
-    const normals = (mirrorX || mirrorZ) ? new Float32Array(buf.normals) : buf.normals;
+    const normals = (buf.normals && buf.normals.length) ? ((mirrorX || mirrorZ) ? new Float32Array(buf.normals) : buf.normals) : buf.normals;
     const colors = buf.colors;
     const IndexCtor = buf.indices instanceof Uint32Array ? Uint32Array : Uint16Array;
     const indices = flipWinding ? new IndexCtor(buf.indices) : buf.indices;
@@ -319,7 +320,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
       }
     }
     if (flipWinding) {
-      for (let i = 0; i < indices.length; i += 3) {
+      if (indices && indices.length) for (let i = 0; i < indices.length; i += 3) {
         const tmp = indices[i + 1];
         indices[i + 1] = indices[i + 2];
         indices[i + 2] = tmp;
@@ -349,7 +350,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},

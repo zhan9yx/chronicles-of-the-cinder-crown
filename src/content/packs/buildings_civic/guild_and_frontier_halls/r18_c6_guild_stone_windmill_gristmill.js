@@ -1012,9 +1012,9 @@ function _buildRoomKitBase(...args) {
 }
 
 // [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
-const _ROOMKIT_FLOORS = Object.freeze([0]);
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
 const _ROOMKIT_STATUS = "enterable";
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[15,15.75,9.625],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"hall","x":0,"z":0,"hx":6,"hz":3.85,"floorY":0,"ceiling":13.3875}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[15,15.75,9.625],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-3.594,0,0],"yaw":0,"sizeM":[1.8,1.8,0.4],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-3.082,0,0],"yaw":0,"sizeM":[0.99,4.4,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-3.594,0,0],"yaw":0,"sizeM":[0.99,4.4,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.2,1.14]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_work_floor","floorId":0,"kind":"workshop","x":-3.082,"z":0,"hx":3.318,"hz":3.7125,"floorY":0,"ceiling":4.02},{"roomId":"f0_supply_vault","floorId":0,"kind":"storage","x":3.338,"z":-1.7177,"hx":3.062,"hz":1.9948,"floorY":0,"ceiling":4.02},{"roomId":"f0_intake_counter","floorId":0,"kind":"counter","x":3.338,"z":2.0148,"hx":3.062,"hz":1.6978,"floorY":0,"ceiling":4.02},{"roomId":"f1_master_loft","floorId":1,"kind":"office","x":-3.082,"z":0,"hx":3.318,"hz":3.7125,"floorY":4.2,"ceiling":4.02},{"roomId":"f1_drafting_bay","floorId":1,"kind":"workshop","x":3.338,"z":0,"hx":3.062,"hz":3.7125,"floorY":4.2,"ceiling":4.02}],"connectors":[{"id":"door_plan_primary_f0_0_1","kind":"doorway","from":"f0_work_floor","to":"f0_supply_vault","points":[[-1.0912,0,-1.7177],[1.5008,0,-1.7177]]},{"id":"door_plan_primary_f0_1_2","kind":"doorway","from":"f0_supply_vault","to":"f0_intake_counter","points":[[3.338,0,-0.5208],[3.338,0,0.9961]]},{"id":"door_plan_primary_f1_0_1","kind":"doorway","from":"f1_master_loft","to":"f1_drafting_bay","points":[[-1.0912,4.2,0],[1.5008,4.2,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_work_floor","to":"f1_master_loft"}],"targets":[{"id":"target_f0_work_floor","kind":"room","at":[-3.082,0,0]},{"id":"target_f0_supply_vault","kind":"room","at":[3.338,0,-1.7177]},{"id":"target_f0_intake_counter","kind":"room","at":[3.338,0,2.0148]},{"id":"target_f1_master_loft","kind":"room","at":[-3.082,4.2,0]},{"id":"target_f1_drafting_bay","kind":"room","at":[3.338,4.2,0]}],"parts":[{"id":"finish_trim","roomId":"f0_work_floor"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.2,1.14]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_work_floor","floorId":0,"kind":"workshop","x":-3.594,"z":0,"hx":2.806,"hz":3.7125,"floorY":0,"ceiling":4.02},{"roomId":"f0_supply_vault","floorId":0,"kind":"storage","x":2.826,"z":-2.0147,"hx":3.574,"hz":1.6978,"floorY":0,"ceiling":4.02},{"roomId":"f0_intake_counter","floorId":0,"kind":"counter","x":2.826,"z":1.7178,"hx":3.574,"hz":1.9948,"floorY":0,"ceiling":4.02},{"roomId":"f1_master_loft","floorId":1,"kind":"office","x":-3.594,"z":0,"hx":2.806,"hz":3.7125,"floorY":4.2,"ceiling":4.02},{"roomId":"f1_drafting_bay","floorId":1,"kind":"workshop","x":2.826,"z":0,"hx":3.574,"hz":3.7125,"floorY":4.2,"ceiling":4.02}],"connectors":[{"id":"door_plan_alt_f0_0_1","kind":"doorway","from":"f0_work_floor","to":"f0_supply_vault","points":[[-1.9104,0,-2.0147],[0.6816,0,-2.0147]]},{"id":"door_plan_alt_f0_1_2","kind":"doorway","from":"f0_supply_vault","to":"f0_intake_counter","points":[[2.826,0,-0.996],[2.826,0,0.5209]]},{"id":"door_plan_alt_f1_0_1","kind":"doorway","from":"f1_master_loft","to":"f1_drafting_bay","points":[[-1.9104,4.2,0],[0.6816,4.2,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_work_floor","to":"f1_master_loft"}],"targets":[{"id":"target_f0_work_floor","kind":"room","at":[-3.594,0,0]},{"id":"target_f0_supply_vault","kind":"room","at":[2.826,0,-2.0147]},{"id":"target_f0_intake_counter","kind":"room","at":[2.826,0,1.7178]},{"id":"target_f1_master_loft","kind":"room","at":[-3.594,4.2,0]},{"id":"target_f1_drafting_bay","kind":"room","at":[2.826,4.2,0]}],"parts":[{"id":"finish_trim","roomId":"f0_work_floor"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -1022,8 +1022,9 @@ export function build(...args) {
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
     const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altTrim) {
+    if (altPlan || altTrim) {
       const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
         ? handle.object3D.buffers
         : Array.isArray(handle.buffers) && handle.buffers.length
@@ -1031,9 +1032,12 @@ export function build(...args) {
           : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
       for (const b of bufs) {
         if (b?.colors && b.colors.length >= 3) {
-          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
-          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
-          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
           break;
         }
       }

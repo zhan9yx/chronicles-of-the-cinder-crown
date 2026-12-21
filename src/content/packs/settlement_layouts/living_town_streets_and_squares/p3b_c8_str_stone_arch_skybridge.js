@@ -291,7 +291,7 @@ export const interiorMeta = Object.freeze({
 export const kineticParts = Object.freeze([
   Object.freeze({
     node: LANTERN_NODE,
-    mode: 'swing',
+    mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
     speed: 1.3,
     amplitude: 0.14,
@@ -299,7 +299,7 @@ export const kineticParts = Object.freeze([
   }),
   Object.freeze({
     node: BELL_NODE,
-    mode: 'swing',
+    mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
     speed: 0.85,
     amplitude: 0.22,
@@ -804,9 +804,12 @@ function attachNamedKineticChildren(handle) {
   const bindNode = (nodeName, matKey) => {
     const matched = obj.buffers.filter((b) => b && b.materialKey === matKey);
     if (matched.length === 0) return;
+    obj.buffers = obj.buffers.filter((b) => !matched.includes(b));
     obj.children.push({
       name: nodeName,
-      buffers: matched,
+      position: { x: 0, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0 },
+      buffers: matched.map((b, bi) => ({ ...b, name: b.name && b.name !== nodeName ? b.name : `${nodeName}_mesh_${bi}` })),
       children: [],
     });
   };
