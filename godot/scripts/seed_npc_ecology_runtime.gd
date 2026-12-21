@@ -25,6 +25,28 @@ const SUPPORTED_ECOLOGY_HABITS: Array[String] = [
 	"pack_call",
 ]
 
+const EMERGENT_ANIM_STATES: Dictionary = {
+	"graze": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.62, "habit": "forage"},
+	"ear_flick_alert": {"primitive": "grazing_alert", "channel": "head_look", "loop_mode": "loop", "intensity": 0.72, "habit": "alert"},
+	"sniff": {"primitive": "sniff", "channel": "head_look", "loop_mode": "loop", "intensity": 0.72, "habit": "forage"},
+	"fire_huddle": {"primitive": "huddle", "channel": "environment", "loop_mode": "loop", "intensity": 0.68, "habit": "rest"},
+	"stotting_flee": {"primitive": "stotting_flee", "channel": "locomotion", "loop_mode": "loop", "intensity": 0.94, "habit": "flee"},
+	"wing_mantle": {"primitive": "wing_mantle", "channel": "posture", "loop_mode": "loop", "intensity": 0.92, "habit": "alert"},
+	"territorial_roar": {"primitive": "roar", "channel": "jaw", "loop_mode": "once", "intensity": 0.96, "habit": "pack_call"},
+	"combat_lunge": {"primitive": "attack", "channel": "combat", "loop_mode": "once", "intensity": 0.96, "habit": "alert"},
+	"horn_howl_alert": {"primitive": "pack_howl", "channel": "social", "loop_mode": "once", "intensity": 0.94, "habit": "pack_call"},
+	"telegraph_windup": {"primitive": "charge", "channel": "combat", "loop_mode": "once", "intensity": 0.92, "habit": "alert"},
+	"core_hum_idle": {"primitive": "core_hum_idle", "channel": "posture", "loop_mode": "loop", "intensity": 0.55, "habit": "rest"},
+	"hydraulic_brace": {"primitive": "hydraulic_brace", "channel": "posture", "loop_mode": "loop", "intensity": 0.88, "habit": "alert"},
+	"patrol": {"primitive": "walk", "channel": "locomotion", "loop_mode": "loop", "intensity": 0.62, "habit": "patrol"},
+}
+
+const CLADE_FORBIDDEN_ACTIONS: Dictionary = {
+	"apex": ["tantrum", "frustrated_stomp", "dance", "cackle_taunt", "stotting_flee", "flee_panic", "play_bow"],
+	"construct": ["tantrum", "frustrated_stomp", "dance", "graze", "sniff", "stotting_flee", "flee_panic", "play_bow"],
+	"herbivore": ["tantrum", "frustrated_stomp", "pack_howl", "wing_mantle", "cackle_taunt", "roar", "bipedal_stand_roar", "combat_lunge", "canid_lunge_bite", "bear_maul", "fire_huddle"],
+}
+
 const ROLE_DEFAULT_WEARABLES: Dictionary = {
 	"blacksmith": {"entry_id": "c3_ca_garment_runesmith_leather_apron_coat", "slot": "torso"},
 	"mill_overseer": {"entry_id": "c2_ward_upper_copperanvil_riveted_forgecoat", "slot": "torso"},
@@ -141,8 +163,10 @@ var _world_interactables: Array = []
 
 var _npcs: Array[Dictionary] = []
 var _creatures: Array[Dictionary] = []
+var _creature_index: Dictionary = {}
 var _runtime_cmd_seq: int = 0
 var _sim_clock: float = 0.0
+var _dignity_blocks_total: int = 0
 
 
 func _exit_tree() -> void:
@@ -159,8 +183,10 @@ func clear_actors() -> void:
 	_creatures_root = null
 	_npcs.clear()
 	_creatures.clear()
+	_creature_index.clear()
 	_world_interactables.clear()
 	_runtime_node = null
+	_dignity_blocks_total = 0
 
 
 func get_npcs() -> Array[Dictionary]:
@@ -169,6 +195,371 @@ func get_npcs() -> Array[Dictionary]:
 
 func get_creatures() -> Array[Dictionary]:
 	return _creatures
+
+
+func get_live_creatures(include_defeated: bool = false) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for c: Dictionary in _creatures:
+		var c_node: Variant = c.get("node", null)
+		if not (c_node is Node3D) or not is_instance_valid(c_node):
+			continue
+		if include_defeated or bool(c.get("alive", true)):
+			out.append(c)
+	return out
+
+
+func get_creature_by_id(creature_id: String) -> Dictionary:
+	var cid: String = creature_id.strip_edges()
+	if cid.is_empty():
+		return {}
+	if _creature_index.has(cid):
+		return _creature_index[cid] as Dictionary
+	for c: Dictionary in _creatures:
+		if str(c.get("id", "")) == cid:
+			_creature_index[cid] = c
+			return c
+	return {}
+
+
+func register_creature_from_spec(
+	hydrator: SeedAssetHydrator,
+	spec: Dictionary
+) -> Dictionary:
+	var cid: String = str(spec.get("id", "")).strip_edges()
+	if cid.is_empty():
+		return {}
+	if _creature_index.has(cid):
+		return _creature_index[cid] as Dictionary
+	if _creatures_root == null or not is_instance_valid(_creatures_root):
+		_creatures_root = Node3D.new()
+		_creatures_root.name = "OptionBEcologyCreatures"
+		add_child(_creatures_root)
+	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
+	var stats: Dictionary = {"catalog": 0, "m1_samples": 0, "spike": 0, "fallback": 0}
+	var crec: Dictionary = _spawn_creature(effective_hydrator, spec, stats)
+	if not crec.is_empty():
+		_creatures.append(crec)
+		_creature_index[cid] = crec
+	return crec
+
+
+func classify_creature_clade(c: Dictionary) -> String:
+	var explicit: String = str(c.get("clade", "")).strip_edges().to_lower()
+	if not explicit.is_empty():
+		return explicit
+	var fam: String = str(c.get("family_id", "")).strip_edges().to_lower()
+	var eid: String = str(c.get("entry_id", "")).strip_edges().to_lower()
+	var sp: String = str(c.get("species_id", fam)).strip_edges().to_lower()
+	var combined: String = "%s %s %s" % [fam, sp, eid]
+	if combined.contains("golem") or combined.contains("construct") or combined.contains("automaton"):
+		return "construct"
+	if combined.contains("frilldrake") or combined.contains("drake") or combined.contains("dragon") or combined.contains("bear") or combined.contains("mossback"):
+		return "apex"
+	if combined.contains("deer") or combined.contains("fawn") or combined.contains("hare") or combined.contains("rabbit") or combined.contains("goose") or combined.contains("sheep") or combined.contains("horse"):
+		return "herbivore"
+	if combined.contains("wolf") or combined.contains("goblin") or combined.contains("lizardfolk") or combined.contains("dragonkin") or combined.contains("boarfolk") or combined.contains("hobgoblin") or combined.contains("fox") or combined.contains("slime"):
+		return "pack_hostile"
+	if combined.contains("crow") or combined.contains("dove") or combined.contains("swallow") or combined.contains("sparrow"):
+		return "avian"
+	return "pack_hostile" if str(c.get("disposition", "passive")) == "hostile" else "herbivore"
+
+
+func is_action_allowed_for_clade(clade: String, action_or_primitive: String) -> bool:
+	var norm_clade: String = clade.strip_edges().to_lower()
+	var norm_act: String = action_or_primitive.strip_edges().to_lower()
+	if norm_act.is_empty():
+		return true
+	if CLADE_FORBIDDEN_ACTIONS.has(norm_clade):
+		var forbidden: Array = CLADE_FORBIDDEN_ACTIONS[norm_clade] as Array
+		if forbidden.has(norm_act):
+			return false
+	return true
+
+
+func resolve_emergent_animator_cue(c: Dictionary, state_name: String) -> Dictionary:
+	var norm: String = state_name.strip_edges().to_lower()
+	var clade: String = classify_creature_clade(c)
+	var fam: String = str(c.get("family_id", "")).strip_edges().to_lower()
+	var sp: String = str(c.get("species_id", fam)).strip_edges().to_lower()
+	var combined: String = "%s %s" % [fam, sp]
+
+	if not is_action_allowed_for_clade(clade, norm):
+		_dignity_blocks_total += 1
+		c["dignity_blocked_count"] = int(c.get("dignity_blocked_count", 0)) + 1
+		var fallback_state: String = "wing_mantle" if (combined.contains("drake") or combined.contains("dragon")) else (
+			"hydraulic_brace" if clade == "construct" else (
+				"territorial_roar" if clade == "apex" else "ear_flick_alert"
+			)
+		)
+		var fb_cue: Dictionary = resolve_emergent_animator_cue(c, fallback_state)
+		fb_cue["dignity_rejected"] = true
+		fb_cue["rejected_action"] = norm
+		return fb_cue
+
+	var prim: String = norm
+	var channel: String = "posture"
+	var loop_mode: String = "loop"
+	var intensity: float = 0.72
+	var habit: String = _classify_habit_from_primitive(norm)
+
+	if EMERGENT_ANIM_STATES.has(norm):
+		var cfg: Dictionary = EMERGENT_ANIM_STATES[norm] as Dictionary
+		prim = str(cfg["primitive"])
+		channel = str(cfg["channel"])
+		loop_mode = str(cfg["loop_mode"])
+		intensity = float(cfg["intensity"])
+		habit = str(cfg["habit"])
+
+	# Species-appropriate emergent primitive refinement
+	match norm:
+		"graze":
+			if combined.contains("goose") or clade == "avian":
+				prim = "peck"
+			else:
+				prim = "graze"
+		"ear_flick_alert":
+			if combined.contains("goose") or clade == "avian":
+				prim = "listen"
+			else:
+				prim = "grazing_alert"
+		"stotting_flee":
+			prim = "stotting_flee"
+		"fire_huddle":
+			prim = "huddle"
+		"sniff":
+			prim = "sniff"
+		"wing_mantle":
+			if combined.contains("drake") or combined.contains("dragon") or str(c.get("archetype", "")) == "avian_winged":
+				prim = "wing_mantle"
+			else:
+				prim = "bipedal_stand_roar" if combined.contains("bear") else "hydraulic_brace"
+		"territorial_roar":
+			if combined.contains("bear") or combined.contains("mossback"):
+				prim = "bipedal_stand_roar"
+				channel = "full_body"
+			elif clade == "construct" or combined.contains("golem"):
+				prim = "hydraulic_brace"
+				channel = "posture"
+			else:
+				prim = "roar"
+				channel = "jaw"
+		"horn_howl_alert":
+			if combined.contains("wolf") or combined.contains("direwolf"):
+				prim = "pack_howl"
+			elif combined.contains("goblin") or combined.contains("hobgoblin"):
+				prim = "cackle_taunt"
+			else:
+				prim = "horn"
+		"telegraph_windup":
+			if combined.contains("drake") or combined.contains("dragon"):
+				prim = "neck_coil_intimidate"
+			elif clade == "construct" or combined.contains("golem"):
+				prim = "gear_vent_steam"
+			else:
+				prim = "charge"
+		"combat_lunge":
+			prim = "attack"
+			channel = "combat"
+			loop_mode = "once"
+
+	return {
+		"ok": true,
+		"dignity_rejected": false,
+		"emergent_state": norm,
+		"primitive": prim,
+		"channel": channel,
+		"loop_mode": loop_mode,
+		"intensity": intensity,
+		"habit": habit,
+		"clade": clade,
+	}
+
+
+func apply_creature_state_override(creature_id: String, state_patch: Dictionary) -> Dictionary:
+	var c: Dictionary = get_creature_by_id(creature_id)
+	if c.is_empty():
+		return {"ok": false, "reason": "unknown_creature", "creature_id": creature_id}
+
+	var c_node: Node3D = c.get("node", null) as Node3D
+	var anim: CreatureAnimator = c.get("animator", null) as CreatureAnimator
+	var clade: String = classify_creature_clade(c)
+	c["clade"] = clade
+
+	var dignity_rejected: bool = false
+	var rejected_action: String = ""
+
+	# 1. Direct state fields (stats, rank/role, evolution, timers, AI override TTL)
+	for scalar_key: String in [
+		"species_id", "family_id", "name_zh", "given_name", "title_zh",
+		"disposition", "rank", "rank_id", "rank_zh",
+		"role", "combat_role_id", "combat_role_zh",
+		"squad_id", "pack_group", "element_status", "tactical_order",
+	]:
+		if state_patch.has(scalar_key):
+			c[scalar_key] = str(state_patch[scalar_key])
+
+	for num_key: String in [
+		"hp", "max_hp", "atk", "def", "move_speed", "status_timer",
+		"stun_timer", "blind_timer", "bond_level", "alertness",
+		"override_ai_ttl_s", "visual_scale", "emissive_aura_energy",
+		"telegraph_remaining_s", "flank_angle_deg", "evolution_stage",
+	]:
+		if state_patch.has(num_key):
+			c[num_key] = float(state_patch[num_key]) if num_key != "evolution_stage" else int(state_patch[num_key])
+
+	for bool_key: String in [
+		"alive", "yielded", "defeat_yield_eligible", "is_commander",
+		"commander_buff_active", "hostile_glow", "evolved", "looted",
+	]:
+		if state_patch.has(bool_key):
+			c[bool_key] = bool(state_patch[bool_key])
+
+	if state_patch.has("knockback_vel"):
+		c["knockback_vel"] = _vec3_from_variant(state_patch["knockback_vel"])
+	if state_patch.has("override_velocity"):
+		c["override_velocity"] = _vec3_from_variant(state_patch["override_velocity"])
+	if state_patch.has("position"):
+		var new_p: Vector3 = _vec3_from_variant(state_patch["position"])
+		c["world_pos"] = new_p
+		if c_node != null and is_instance_valid(c_node):
+			c_node.position = new_p
+		if anim != null and is_instance_valid(anim):
+			anim.set("_base_root_pos", new_p)
+	if state_patch.has("facing_yaw"):
+		var new_y: float = float(state_patch["facing_yaw"])
+		c["facing_yaw"] = new_y
+		if c_node != null and is_instance_valid(c_node):
+			c_node.rotation.y = new_y
+		if anim != null and is_instance_valid(anim):
+			anim.set("_base_root_rot", Vector3(0.0, new_y, 0.0))
+
+	# 2. Emergent animation state hook into CreatureAnimator (strict clade/dignity gated!)
+	var applied_prim: String = str(c.get("active_primitive", "idle"))
+	var applied_state: String = str(c.get("emergent_state", applied_prim))
+	var requested_anim: String = ""
+	if state_patch.has("emergent_state"):
+		requested_anim = str(state_patch["emergent_state"])
+	elif state_patch.has("animation_state"):
+		requested_anim = str(state_patch["animation_state"])
+	elif state_patch.has("primitive"):
+		requested_anim = str(state_patch["primitive"])
+
+	if not requested_anim.strip_edges().is_empty():
+		var cue_res: Dictionary = resolve_emergent_animator_cue(c, requested_anim)
+		dignity_rejected = bool(cue_res.get("dignity_rejected", false))
+		rejected_action = str(cue_res.get("rejected_action", ""))
+		var strict_reject: bool = bool(state_patch.get("strict_dignity_reject", false))
+		if dignity_rejected and strict_reject:
+			return {
+				"ok": false,
+				"reason": "dignity_gate_rejected",
+				"creature_id": creature_id,
+				"clade": clade,
+				"rejected_action": rejected_action,
+				"active_primitive": applied_prim,
+			}
+		applied_prim = str(cue_res["primitive"])
+		applied_state = str(cue_res["emergent_state"])
+		c["emergent_state"] = applied_state
+		c["active_primitive"] = applied_prim
+		c["last_cue_channel"] = str(cue_res["channel"])
+		if not state_patch.has("ecology_habit"):
+			c["ecology_habit"] = str(cue_res["habit"])
+		if anim != null and is_instance_valid(anim):
+			anim.transition_to_cue({
+				"primitive": applied_prim,
+				"channel": str(cue_res["channel"]),
+				"intensity": float(cue_res["intensity"]),
+				"loop_mode": str(cue_res["loop_mode"]),
+				"variant_seed": int(c.get("seed", 1)),
+			}, float(state_patch.get("blend_sec", 0.14)))
+
+	if state_patch.has("ecology_habit"):
+		c["ecology_habit"] = str(state_patch["ecology_habit"])
+
+	# 3. Visual scale, emissive evolution aura, node metadata & Label3D sync
+	if c_node != null and is_instance_valid(c_node):
+		if state_patch.has("visual_scale"):
+			var sc: float = clampf(float(state_patch["visual_scale"]), 0.25, 4.0)
+			c["visual_scale"] = sc
+			c_node.scale = Vector3.ONE * sc
+
+		if state_patch.has("emissive_aura_color") or state_patch.has("emissive_aura_energy"):
+			var aura_col: Color = state_patch.get("emissive_aura_color", c.get("emissive_aura_color", Color(0.95, 0.65, 0.20, 1.0))) as Color
+			var aura_energy: float = float(state_patch.get("emissive_aura_energy", c.get("emissive_aura_energy", 0.0)))
+			c["emissive_aura_color"] = aura_col
+			c["emissive_aura_energy"] = aura_energy
+			_apply_creature_emissive_aura(c, aura_col, aura_energy)
+
+		c_node.set_meta("clade", clade)
+		c_node.set_meta("emergent_state", str(c.get("emergent_state", "")))
+		c_node.set_meta("active_primitive", applied_prim)
+		c_node.set_meta("ecology_habit", str(c.get("ecology_habit", "patrol")))
+		c_node.set_meta("rank_id", str(c.get("rank_id", "normal")))
+		c_node.set_meta("rank_zh", str(c.get("rank_zh", "普通")))
+		c_node.set_meta("combat_role_id", str(c.get("combat_role_id", "warrior")))
+		c_node.set_meta("combat_role_zh", str(c.get("combat_role_zh", "战士")))
+		c_node.set_meta("is_commander", bool(c.get("is_commander", false)))
+		c_node.set_meta("evolved", bool(c.get("evolved", false)))
+		c_node.set_meta("given_name", str(c.get("given_name", "")))
+		c_node.set_meta("species_id", str(c.get("species_id", c.get("family_id", ""))))
+
+	if anim != null and is_instance_valid(anim) and (state_patch.has("family_id") or state_patch.has("alertness")):
+		anim.set_creature_context(
+			str(c.get("family_id", "wolf")),
+			0.75,
+			clampf(float(c.get("alertness", 0.35)), 0.0, 1.0)
+		)
+
+	_update_creature_hp_label(c)
+
+	return {
+		"ok": true,
+		"creature_id": creature_id,
+		"clade": clade,
+		"emergent_state": applied_state,
+		"active_primitive": applied_prim,
+		"ecology_habit": str(c.get("ecology_habit", "patrol")),
+		"dignity_rejected": dignity_rejected,
+		"rejected_action": rejected_action,
+	}
+
+
+func _apply_creature_emissive_aura(c: Dictionary, aura_col: Color, aura_energy: float) -> void:
+	var c_node: Node3D = c.get("node", null) as Node3D
+	if c_node == null or not is_instance_valid(c_node):
+		return
+	var existing_aura: Node = c_node.get_node_or_null("EvolutionAuraRing")
+	if aura_energy <= 0.01:
+		if existing_aura != null and is_instance_valid(existing_aura):
+			c_node.remove_child(existing_aura)
+			existing_aura.free()
+		c_node.set_meta("emissive_aura_active", false)
+		return
+
+	var ring: MeshInstance3D = existing_aura as MeshInstance3D
+	if ring == null:
+		ring = MeshInstance3D.new()
+		ring.name = "EvolutionAuraRing"
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.52
+		torus.outer_radius = 0.72
+		torus.rings = 16
+		torus.ring_segments = 10
+		ring.mesh = torus
+		ring.position = Vector3(0.0, 0.08, 0.0)
+		c_node.add_child(ring)
+
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(aura_col.r, aura_col.g, aura_col.b, 0.85)
+	mat.emission_enabled = true
+	mat.emission = aura_col
+	mat.emission_energy_multiplier = clampf(aura_energy, 0.5, 4.0)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = mat
+	c_node.set_meta("emissive_aura_active", true)
+	c_node.set_meta("emissive_aura_color_hex", aura_col.to_html(false))
 
 
 func get_ecology_summary() -> Dictionary:
@@ -242,6 +633,7 @@ func populate_world(
 		var crec: Dictionary = _spawn_creature(effective_hydrator, cspec, hydrated_stats)
 		if not crec.is_empty():
 			_creatures.append(crec)
+			_creature_index[str(crec.get("id", ""))] = crec
 			if str(crec.get("disposition", "passive")) == "hostile":
 				hostile_count += 1
 			else:
@@ -287,6 +679,8 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 
 		var anim: CreatureAnimator = npc.get("animator", null) as CreatureAnimator
 		if anim != null and is_instance_valid(anim):
+			anim.set("_base_root_pos", n_node.position)
+			anim.set("_base_root_rot", Vector3(0.0, n_node.rotation.y, 0.0))
 			anim.set_creature_context(str(npc.get("family_id", "human")), ambient_light, alertness)
 			anim.step_animation(dt)
 			_sync_eye_materials(npc, anim.get_eye_state(), ambient_light, false)
@@ -328,9 +722,13 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				status_name = ""
 				_update_creature_hp_label(c)
 
-		# Stun / freeze lock & pack-call timers
+		# Stun / freeze / blind lock & pack-call timers
 		var stun_timer: float = maxf(0.0, float(c.get("stun_timer", 0.0)) - dt)
 		c["stun_timer"] = stun_timer
+		var blind_timer: float = maxf(0.0, float(c.get("blind_timer", 0.0)) - dt)
+		c["blind_timer"] = blind_timer
+		var override_ttl: float = maxf(0.0, float(c.get("override_ai_ttl_s", 0.0)) - dt)
+		c["override_ai_ttl_s"] = override_ttl
 		var pack_call_cd: float = maxf(0.0, float(c.get("pack_call_cooldown", 0.0)) - dt)
 		c["pack_call_cooldown"] = pack_call_cd
 		var pack_call_active: float = maxf(0.0, float(c.get("pack_call_timer", 0.0)) - dt)
@@ -342,8 +740,8 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		var home_pos: Vector3 = c.get("home_pos", c_node.position) as Vector3
 		var roam_r: float = float(c.get("roam_radius", 10.0))
 		var speed: float = float(c.get("move_speed", 2.2))
-		var alertness: float = 0.20
-		var hostile_glow: bool = false
+		var alertness: float = float(c.get("alertness", 0.20))
+		var hostile_glow: bool = bool(c.get("hostile_glow", false))
 		var desired_prim: String = str(c.get("active_primitive", "idle"))
 		var desired_vel: Vector3 = Vector3.ZERO
 		var next_habit: String = str(c.get("ecology_habit", "patrol"))
@@ -354,8 +752,15 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		var hp_ratio: float = float(c.get("hp", 50.0)) / maxf(float(c.get("max_hp", 50.0)), 1.0)
 		var rank_id: String = str(c.get("rank_id", "normal"))
 		var pack_group: String = str(c.get("pack_group", ""))
+		var clade: String = classify_creature_clade(c)
 
-		if stun_timer > 0.0:
+		if override_ttl > 0.0:
+			desired_vel = c.get("override_velocity", Vector3.ZERO) as Vector3
+			if stun_timer > 0.0:
+				desired_prim = "stagger"
+				desired_vel = Vector3.ZERO
+				next_habit = "alert"
+		elif stun_timer > 0.0:
 			desired_prim = "stagger"
 			desired_vel = Vector3.ZERO
 			next_habit = "alert"
@@ -367,7 +772,7 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			c["attack_cooldown"] = atk_cd
 			var pack_called_in: bool = pack_alert_timer > 0.0
 
-			if rank_id == "normal" and hp_ratio <= 0.25 and dist_player <= aggro_r:
+			if rank_id == "normal" and clade != "apex" and clade != "construct" and hp_ratio <= 0.25 and dist_player <= aggro_r:
 				# Wounded non-elite raider/sentry retreats briefly to preserve pack ecology
 				alertness = 0.90
 				next_habit = "flee"
@@ -426,14 +831,14 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		elif disp == "skittish" and dist_player < 6.5:
 			alertness = 0.85
 			next_habit = "flee"
-			desired_prim = "run"
+			desired_prim = "stotting_flee" if clade == "herbivore" else "run"
 			var away_dir: Vector3 = (-horiz_player).normalized() if dist_player > 0.05 else Vector3.FORWARD
 			desired_vel = away_dir * speed * 1.35
 			c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(away_dir.x, away_dir.z), clampf(dt * 7.0, 0.0, 1.0))
 		elif disp == "skittish" and dist_player < 11.0:
 			alertness = 0.64
 			next_habit = "alert"
-			desired_prim = "listen"
+			desired_prim = "grazing_alert" if clade == "herbivore" else "listen"
 			desired_vel = Vector3.ZERO
 			if dist_player > 0.15:
 				c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 4.0, 0.0, 1.0))
@@ -443,14 +848,20 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			desired_vel = eco_out["velocity"] as Vector3
 			next_habit = str(eco_out["habit"])
 
+		# Final clade dignity safeguard before driving CreatureAnimator
+		if not is_action_allowed_for_clade(clade, desired_prim):
+			var safe_cue: Dictionary = resolve_emergent_animator_cue(c, desired_prim)
+			desired_prim = str(safe_cue["primitive"])
+
 		c["ecology_habit"] = next_habit
 		c_node.set_meta("ecology_habit", next_habit)
 
 		# Apply knockback decay + horizontal steering while preserving terrace ground Y
+		var base_pos: Vector3 = c.get("world_pos", c_node.position) as Vector3
 		var kb_vel: Vector3 = c.get("knockback_vel", Vector3.ZERO) as Vector3
 		var total_vel: Vector3 = desired_vel + kb_vel
 		if total_vel.length_squared() > 1e-6:
-			var next_pos: Vector3 = c_node.position + Vector3(total_vel.x, 0.0, total_vel.z) * dt
+			var next_pos: Vector3 = base_pos + Vector3(total_vel.x, 0.0, total_vel.z) * dt
 			var offset_home: Vector3 = next_pos - home_pos
 			var max_leash: float = roam_r * 2.4
 			if Vector2(offset_home.x, offset_home.z).length() > max_leash:
@@ -458,17 +869,34 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 				next_pos.x = home_pos.x + clamped_xz.x
 				next_pos.z = home_pos.z + clamped_xz.y
 			next_pos.y = home_pos.y
-			c_node.position = next_pos
+			base_pos = next_pos
+		c["world_pos"] = base_pos
+		c_node.position = base_pos
+		var base_yaw: float = float(c.get("facing_yaw", c_node.rotation.y)) if override_ttl > 0.0 else c_node.rotation.y
+		c["facing_yaw"] = base_yaw
 		c["knockback_vel"] = kb_vel.lerp(Vector3.ZERO, clampf(dt * 7.5, 0.0, 1.0))
 
 		if anim != null and is_instance_valid(anim):
+			anim.set("_base_root_pos", base_pos)
+			anim.set("_base_root_rot", Vector3(0.0, base_yaw, 0.0))
 			var prev_prim: String = str(c.get("active_primitive", "idle"))
 			if desired_prim != prev_prim:
 				c["active_primitive"] = desired_prim
+				var cue_chan: String = "combat" if desired_prim == "attack" else (
+					"social" if next_habit == "pack_call" else (
+						"forage" if desired_prim in ["graze", "peck", "forage", "ruminate"] else (
+							"head_look" if desired_prim in ["sniff", "grazing_alert", "listen"] else (
+								"environment" if desired_prim == "huddle" else (
+									"locomotion" if desired_prim in ["walk", "run", "prowl", "trot", "stotting_flee"] else "posture"
+								)
+							)
+						)
+					)
+				)
 				anim.transition_to_cue({
 					"primitive": desired_prim,
-					"channel": "combat" if desired_prim == "attack" else ("social" if next_habit == "pack_call" else ("locomotion" if desired_prim in ["walk", "run", "prowl", "trot"] else "posture")),
-					"intensity": 0.90 if desired_prim in ["attack", "run"] or next_habit == "pack_call" else 0.65,
+					"channel": cue_chan,
+					"intensity": 0.92 if desired_prim in ["attack", "run", "stotting_flee", "wing_mantle"] or next_habit == "pack_call" else 0.65,
 					"loop_mode": "once" if desired_prim == "attack" else "loop",
 					"variant_seed": int(c.get("seed", 1)),
 				}, 0.18)
@@ -960,17 +1388,27 @@ func _spawn_creature(
 	var rec: Dictionary = {
 		"id": cid,
 		"entry_id": entry_id,
+		"species_id": str(spec.get("species_id", spec.get("family_id", entry_id))),
 		"name_zh": str(spec.get("name_zh", cid)),
+		"given_name": str(spec.get("given_name", "")),
+		"title_zh": str(spec.get("title_zh", "")),
 		"zone": str(spec.get("zone", "meadow")),
 		"family_id": str(spec.get("family_id", entry_id)),
+		"clade": str(spec.get("clade", "")),
 		"archetype": str(spec.get("archetype", "quadruped")),
 		"disposition": disp,
 		"nocturnal": bool(spec.get("nocturnal", false)),
+		"rank": str(spec.get("rank", rank_id.capitalize())),
 		"rank_id": rank_id,
 		"rank_zh": rank_zh,
+		"role": str(spec.get("role", combat_role_id.capitalize())),
 		"combat_role_id": combat_role_id,
 		"combat_role_zh": combat_role_zh,
+		"is_commander": bool(spec.get("is_commander", false)),
+		"commander_buff_active": false,
+		"squad_id": str(spec.get("squad_id", pack_group)),
 		"ecology_habit": initial_habit,
+		"emergent_state": str(spec.get("initial_primitive", "idle")),
 		"pack_group": pack_group,
 		"can_pack_call": bool(spec.get("can_pack_call", false)),
 		"pack_call_primitive": str(spec.get("pack_call_primitive", "pack_howl")),
@@ -984,6 +1422,8 @@ func _spawn_creature(
 		"eye_materials": hres.get("eye_materials", []),
 		"hp_label": hp_label,
 		"home_pos": pos,
+		"world_pos": pos,
+		"facing_yaw": yaw,
 		"roam_radius": float(spec.get("roam_radius", 12.0)),
 		"move_speed": float(spec.get("move_speed", 2.2)),
 		"aggro_radius": float(spec.get("aggro_radius", 18.0)),
@@ -992,11 +1432,27 @@ func _spawn_creature(
 		"attack_cooldown": 0.0,
 		"hp": max_hp,
 		"max_hp": max_hp,
+		"atk": float(spec.get("atk", 18.0)),
+		"def": float(spec.get("def", 10.0)),
 		"alive": true,
 		"looted": false,
+		"yielded": bool(spec.get("yielded", false)),
+		"defeat_yield_eligible": false,
+		"bond_level": float(spec.get("bond_level", 0.0)),
+		"evolved": false,
+		"evolution_stage": 0,
+		"visual_scale": 1.0,
+		"emissive_aura_color": Color(0.0, 0.0, 0.0, 0.0),
+		"emissive_aura_energy": 0.0,
 		"element_status": "",
 		"status_timer": 0.0,
 		"stun_timer": 0.0,
+		"blind_timer": 0.0,
+		"override_ai_ttl_s": 0.0,
+		"override_velocity": Vector3.ZERO,
+		"alertness": 0.20,
+		"hostile_glow": false,
+		"dignity_blocked_count": 0,
 		"knockback_vel": Vector3.ZERO,
 		"loot_table": spec.get("loot_table", []),
 		"gold_drop": int(spec.get("gold_drop", 18)),
@@ -1008,6 +1464,10 @@ func _spawn_creature(
 		"seed": abs(cid.hash()) % 97,
 		"last_eye_state": {},
 	}
+	rec["clade"] = classify_creature_clade(rec)
+	node.set_meta("clade", str(rec["clade"]))
+	node.set_meta("is_commander", bool(rec["is_commander"]))
+	node.set_meta("evolved", false)
 	_update_creature_hp_label(rec)
 	return rec
 
@@ -1056,11 +1516,11 @@ func _classify_habit_from_primitive(prim: String) -> String:
 		return "patrol"
 	if p in ["graze", "peck", "sniff", "forage", "ruminate"]:
 		return "forage"
-	if p in ["pack_howl", "roar", "bipedal_stand_roar", "cackle_taunt"]:
+	if p in ["pack_howl", "horn", "roar", "bipedal_stand_roar", "cackle_taunt", "territorial_roar", "horn_howl_alert"]:
 		return "pack_call"
-	if p in ["listen", "scan", "brace"]:
+	if p in ["listen", "scan", "brace", "grazing_alert", "ear_flick_alert", "wing_mantle", "hydraulic_brace", "gear_vent_steam", "combat_lunge", "attack", "charge", "telegraph_windup"]:
 		return "alert"
-	if p in ["run", "flee_panic"]:
+	if p in ["run", "flee_panic", "stotting_flee"]:
 		return "flee"
 	return "rest"
 
@@ -1103,17 +1563,43 @@ func _sync_eye_materials(
 func _update_creature_hp_label(c: Dictionary) -> void:
 	var lbl: Label3D = c.get("hp_label", null) as Label3D
 	if lbl == null or not is_instance_valid(lbl):
+		if bool(c.get("evolved", false)) or str(c.get("disposition", "passive")) == "hostile":
+			var c_node: Node3D = c.get("node", null) as Node3D
+			if c_node != null and is_instance_valid(c_node):
+				lbl = Label3D.new()
+				lbl.name = "HostileHpBar"
+				lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				lbl.font_size = 24
+				lbl.pixel_size = 0.008
+				lbl.position = Vector3(0.0, 1.8, 0.0)
+				lbl.modulate = Color(1.0, 0.88, 0.80, 1.0)
+				c_node.add_child(lbl)
+				c["hp_label"] = lbl
+		else:
+			return
+	if lbl == null or not is_instance_valid(lbl):
 		return
 	var name_zh: String = str(c.get("name_zh", ""))
 	var rank_zh: String = str(c.get("rank_zh", "普通"))
 	var role_zh: String = str(c.get("combat_role_zh", "战士"))
+	var cmd_tag: String = " [统领]" if bool(c.get("is_commander", false)) else ""
 	if not bool(c.get("alive", true)):
-		lbl.text = "[%s/%s] %s [可拾取战利品]" % [rank_zh, role_zh, name_zh]
+		lbl.text = "[%s/%s]%s %s [可拾取战利品]" % [rank_zh, role_zh, cmd_tag, name_zh]
 		lbl.modulate = Color(0.95, 0.86, 0.42, 1.0)
 		return
+	var tags: PackedStringArray = PackedStringArray()
 	var status: String = str(c.get("element_status", ""))
-	var tag: String = " [%s]" % status.to_upper() if not status.is_empty() else ""
-	lbl.text = "[%s/%s] %s %.0f/%.0f%s" % [rank_zh, role_zh, name_zh, float(c.get("hp", 0.0)), float(c.get("max_hp", 1.0)), tag]
+	if not status.is_empty():
+		tags.append(status.to_upper())
+	if float(c.get("blind_timer", 0.0)) > 0.0:
+		tags.append("BLIND")
+	if bool(c.get("yielded", false)) and not bool(c.get("evolved", false)):
+		tags.append("YIELDED")
+	if bool(c.get("evolved", false)):
+		tags.append("NAMED")
+		lbl.modulate = Color(1.0, 0.90, 0.52, 1.0)
+	var tag: String = " [%s]" % "/".join(tags) if not tags.is_empty() else ""
+	lbl.text = "[%s/%s]%s %s %.0f/%.0f%s" % [rank_zh, role_zh, cmd_tag, name_zh, float(c.get("hp", 0.0)), float(c.get("max_hp", 1.0)), tag]
 
 
 func _resolve_npc_specs(world_layout: Dictionary) -> Array:
@@ -1171,8 +1657,8 @@ func _build_ecology_roster(world_layout: Dictionary) -> Array:
 
 		# Frontier ruins elite & apex monsters (mossback bear, steam slag golem, redsand frilldrake)
 		{"id": "ruin_mossback_bear_01", "entry_id": "c6_mhe_mossback_bear", "name_zh": "苔背岩熊", "zone": "frontier_ruins", "family_id": "bear", "archetype": "quadruped", "attack_style": "bear_maul", "disposition": "hostile", "nocturnal": false, "rank_id": "elite", "rank_zh": "精英", "combat_role_id": "warrior", "combat_role_zh": "战士", "pack_group": "ruins_bear", "can_pack_call": true, "pack_call_primitive": "bipedal_stand_roar", "alert_primitive": "bipedal_stand_roar", "initial_habit": "forage", "pos": p_bear, "roam_radius": 16.0, "move_speed": 3.1, "aggro_radius": 18.0, "attack_range": 3.2, "max_hp": 150.0, "fallback_size": Vector3(1.35, 1.65, 2.35), "eco_primitives": ["idle", "walk", "bipedal_stand_roar", "forage"], "initial_primitive": "idle", "loot_table": ["mossback_hide", "ancient_amber_resin"], "gold_drop": 55, "xp_reward": 95},
-		{"id": "ruin_slag_golem_01", "entry_id": "c4_ca_mon_steam_slag_furnace_golem", "name_zh": "熔渣蒸汽铁魔像", "zone": "frontier_ruins", "family_id": "ogre", "archetype": "biped", "attack_style": "club_overhead", "disposition": "hostile", "nocturnal": true, "rank_id": "elite", "rank_zh": "精英", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "ruins_golem", "can_pack_call": false, "alert_primitive": "brace", "initial_habit": "patrol", "pos": p_golem, "roam_radius": 12.0, "move_speed": 2.1, "aggro_radius": 18.0, "attack_range": 3.5, "max_hp": 210.0, "fallback_size": Vector3(1.65, 2.85, 1.35), "eco_primitives": ["idle", "walk", "brace"], "initial_primitive": "idle", "loot_table": ["slag_furnace_core", "brass_pressure_valve"], "gold_drop": 85, "xp_reward": 140},
-		{"id": "ruin_redsand_drake_01", "entry_id": "c7_apex_redsand_frilldrake", "name_zh": "赤砂扇颈龙", "zone": "frontier_ruins", "family_id": "drake", "archetype": "quadruped", "attack_style": "tail_whip", "disposition": "hostile", "nocturnal": true, "rank_id": "boss", "rank_zh": "首领", "combat_role_id": "warrior", "combat_role_zh": "战士", "pack_group": "ruins_apex", "can_pack_call": true, "pack_call_primitive": "roar", "alert_primitive": "roar", "initial_habit": "patrol", "pos": p_drake, "roam_radius": 22.0, "move_speed": 3.8, "aggro_radius": 24.0, "attack_range": 4.0, "max_hp": 260.0, "fallback_size": Vector3(1.80, 1.95, 3.60), "eco_primitives": ["idle", "prowl", "roar", "trot"], "initial_primitive": "prowl", "loot_table": ["redsand_frill_crest", "drake_heat_scale"], "gold_drop": 130, "xp_reward": 220},
+		{"id": "ruin_slag_golem_01", "entry_id": "c4_ca_mon_steam_slag_furnace_golem", "name_zh": "熔渣蒸汽铁魔像", "zone": "frontier_ruins", "family_id": "ogre", "species_id": "slag_golem", "clade": "construct", "archetype": "biped", "attack_style": "club_overhead", "disposition": "hostile", "nocturnal": true, "rank_id": "elite", "rank_zh": "精英", "combat_role_id": "sentry", "combat_role_zh": "哨兵", "pack_group": "ruins_golem", "can_pack_call": false, "alert_primitive": "hydraulic_brace", "initial_habit": "patrol", "pos": p_golem, "roam_radius": 12.0, "move_speed": 2.1, "aggro_radius": 18.0, "attack_range": 3.5, "max_hp": 210.0, "fallback_size": Vector3(1.65, 2.85, 1.35), "eco_primitives": ["core_hum_idle", "walk", "hydraulic_brace"], "initial_primitive": "core_hum_idle", "loot_table": ["slag_furnace_core", "brass_pressure_valve"], "gold_drop": 85, "xp_reward": 140},
+		{"id": "ruin_redsand_drake_01", "entry_id": "c7_apex_redsand_frilldrake", "name_zh": "赤砂扇颈龙", "zone": "frontier_ruins", "family_id": "drake", "species_id": "frilldrake", "clade": "apex", "archetype": "quadruped", "attack_style": "tail_whip", "disposition": "hostile", "nocturnal": true, "rank_id": "boss", "rank_zh": "首领", "combat_role_id": "warrior", "combat_role_zh": "战士", "pack_group": "ruins_apex", "can_pack_call": true, "pack_call_primitive": "roar", "alert_primitive": "wing_mantle", "initial_habit": "patrol", "pos": p_drake, "roam_radius": 22.0, "move_speed": 3.8, "aggro_radius": 24.0, "attack_range": 4.0, "max_hp": 260.0, "fallback_size": Vector3(1.80, 1.95, 3.60), "eco_primitives": ["idle", "prowl", "wing_mantle", "roar", "trot"], "initial_primitive": "prowl", "loot_table": ["redsand_frill_crest", "drake_heat_scale"], "gold_drop": 130, "xp_reward": 220},
 	]
 
 

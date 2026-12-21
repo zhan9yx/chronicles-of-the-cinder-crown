@@ -1,0 +1,2701 @@
+class_name SeedCombatEcologyLoop
+extends Node3D
+
+## V04-COMBAT-ECOLOGY: Live Wilds Combat, Emergent BOTW-Style Creature Ecology,
+## Orthogonal Rank x Role + Commander Squad AI, Elemental Synergies, Loot-to-Workshop
+## Auto-Feed, and 6-Gate Fail-Closed Naming Evolution Loop.
+##
+## Design guarantees:
+## - Clean `attach_to_world(world_root, npc_ecology_runtime, rpg_progression, audio_director, hud)` API.
+## - Strict clade & dignity gating: ZERO dragon/apex `tantrum` or herbivore absurd actions.
+## - Orthogonal Rank (Fodder/Normal/Elite/Boss) x Role (Warrior/Tank/Mage/Ranger/Assassin/Healer)
+##   + Commander overlay squad buffs, flanking vectors, and tactical orders.
+## - Tactile 3-hit sword combos with swing arc hit detection, stagger, knockback,
+##   hitstop, directional damage popups, and canonical loot drops (`monster_fang`,
+##   `slime_core`, `iron_scrap`, `wild_herb`) auto-feeding [I] Inventory & [K] Workshop.
+## - Elemental staff synergies: [3] Water Staff -> [4] Fire Staff triggers `water_quench_steam`
+##   AoE blind + stagger; wet + frost -> `wet_frost_shatter_freeze`; wet + lightning ->
+##   `wet_lightning_electro_chain`; coupled to SeedRpgProgressionV2 & SeedAudioDirector.
+## - 6-gate fail-closed [E] Naming Evolution Ritual (`lizardfolk -> dragonkin_warden`,
+##   `goblin -> hobgoblin_captain`, `wolf -> tempest_direwolf`) with stat/rank/scale/
+##   emissive aura/title upgrades and bit-exact F5/F9 snapshot/restore (0 orphan leaks).
+
+signal ecology_state_changed(creature_id: String, clade: String, prev_state: String, next_state: String)
+signal squad_command_issued(squad_id: String, commander_id: String, order: String, member_ids: Array)
+signal combat_hit_resolved(report: Dictionary)
+signal elemental_synergy_resolved(synergy_id: String, target_id: String, report: Dictionary)
+signal loot_dropped(creature_id: String, items: Dictionary, gold: int, xp: int)
+signal naming_ritual_resolved(result: Dictionary)
+
+const SCHEMA_VERSION: int = 1
+const POS_QUANT_MM: float = 1000.0
+
+const VALID_RANKS: Array[String] = ["Fodder", "Normal", "Elite", "Boss"]
+const VALID_ROLES: Array[String] = ["Warrior", "Tank", "Mage", "Ranger", "Assassin", "Healer"]
+
+const RANK_CONFIG: Dictionary = {
+	"Fodder": {"rank_id": "fodder", "rank_zh": "喽啰", "hp_mul": 0.55, "atk_mul": 0.65, "def_mul": 0.60, "poise": 15.0, "xp": 18, "gold": 8},
+	"Normal": {"rank_id": "normal", "rank_zh": "普通", "hp_mul": 1.00, "atk_mul": 1.00, "def_mul": 1.00, "poise": 30.0, "xp": 40, "gold": 20},
+	"Elite": {"rank_id": "elite", "rank_zh": "精英", "hp_mul": 2.20, "atk_mul": 1.55, "def_mul": 1.45, "poise": 65.0, "xp": 120, "gold": 55},
+	"Boss": {"rank_id": "boss", "rank_zh": "首领", "hp_mul": 5.50, "atk_mul": 2.30, "def_mul": 2.00, "poise": 120.0, "xp": 380, "gold": 140},
+}
+
+const ROLE_CONFIG: Dictionary = {
+	"Warrior": {"role_id": "warrior", "role_zh": "战士", "hp_mul": 1.10, "atk_mul": 1.20, "def_mul": 1.05, "preferred_range_m": 2.4, "speed_mul": 1.05, "tactic": "frontline_press"},
+	"Tank": {"role_id": "tank", "role_zh": "重盾", "hp_mul": 1.55, "atk_mul": 0.85, "def_mul": 1.50, "preferred_range_m": 2.2, "speed_mul": 0.88, "tactic": "shield_wall"},
+	"Mage": {"role_id": "mage", "role_zh": "术士", "hp_mul": 0.80, "atk_mul": 1.40, "def_mul": 0.75, "preferred_range_m": 10.0, "speed_mul": 0.95, "tactic": "elemental_barrage"},
+	"Ranger": {"role_id": "ranger", "role_zh": "游侠", "hp_mul": 0.90, "atk_mul": 1.25, "def_mul": 0.85, "preferred_range_m": 11.5, "speed_mul": 1.10, "tactic": "kite_volley"},
+	"Assassin": {"role_id": "assassin", "role_zh": "刺客", "hp_mul": 0.85, "atk_mul": 1.45, "def_mul": 0.80, "preferred_range_m": 2.5, "speed_mul": 1.32, "tactic": "flank_backline"},
+	"Healer": {"role_id": "healer", "role_zh": "祭司", "hp_mul": 0.95, "atk_mul": 0.75, "def_mul": 0.95, "preferred_range_m": 8.5, "speed_mul": 0.96, "tactic": "sustain_squad"},
+}
+
+const COMMANDER_AURA_RADIUS_M: float = 24.0
+const COMMANDER_ATK_BONUS_PCT: int = 20
+const COMMANDER_DEF_BONUS_PCT: int = 15
+const COMMANDER_SPEED_BONUS_PCT: int = 18
+
+const SWORD_COMBO_MULTIPLIERS: Array[float] = [1.0, 1.18, 1.42]
+const SWORD_COMBO_REACH_M: Array[float] = [4.0, 4.1, 4.6]
+const SWORD_COMBO_STUN_S: Array[float] = [0.42, 0.55, 0.95]
+const SWORD_COMBO_KB: Array[float] = [4.4, 5.2, 6.8]
+const SWORD_COMBO_WINDOW_MS: int = 1600
+
+const STEAM_AOE_RADIUS_M: float = 5.5
+const STEAM_AOE_BLIND_S: float = 3.0
+const STEAM_AOE_STAGGER_S: float = 1.4
+const ELECTRO_CHAIN_RADIUS_M: float = 6.5
+
+const CANONICAL_LOOT_ITEMS: Array[String] = [
+	"monster_fang",
+	"slime_core",
+	"iron_scrap",
+	"wild_herb",
+]
+
+const SPECIES_LOOT_TABLES: Dictionary = {
+	"wolf": {"monster_fang": 2, "wild_herb": 1},
+	"tempest_direwolf": {"monster_fang": 4, "wild_herb": 2},
+	"goblin_scavenger": {"iron_scrap": 2, "slime_core": 1},
+	"goblin": {"iron_scrap": 2, "slime_core": 1},
+	"hobgoblin_captain": {"iron_scrap": 4, "monster_fang": 2},
+	"lizardfolk_stalker": {"monster_fang": 2, "slime_core": 1},
+	"lizardfolk": {"monster_fang": 2, "slime_core": 1},
+	"dragonkin_warden": {"monster_fang": 4, "slime_core": 2},
+	"boarfolk": {"monster_fang": 2, "iron_scrap": 1, "wild_herb": 2},
+	"mossback_bear": {"monster_fang": 3, "wild_herb": 3},
+	"slag_golem": {"iron_scrap": 4, "slime_core": 2},
+	"frilldrake": {"monster_fang": 5, "slime_core": 3},
+	"slime": {"slime_core": 2, "wild_herb": 1},
+	"deer": {"wild_herb": 2},
+	"hare": {"wild_herb": 1},
+	"goose": {"wild_herb": 1},
+}
+
+const WILDS_WORKSHOP_RECIPES: Array[Dictionary] = [
+	{
+		"recipe_id": "fang_edged_blade",
+		"station_type": "forge_anvil",
+		"name_zh": "魔牙锯刃锻造",
+		"ingredients": "魔物利牙x2 + 废铁片x2",
+		"inputs": {"monster_fang": 2, "iron_scrap": 2},
+		"output_item": "fang_edged_blade",
+		"output_qty": 1,
+		"coin_fee": 0,
+		"effect": "斩击破甲+18%",
+	},
+	{
+		"recipe_id": "slime_gel_tonic",
+		"station_type": "alchemy_bench",
+		"name_zh": "凝胶草药灵液",
+		"ingredients": "史莱姆核心x1 + 荒野药草x2",
+		"inputs": {"slime_core": 1, "wild_herb": 2},
+		"output_item": "slime_gel_tonic",
+		"output_qty": 2,
+		"coin_fee": 0,
+		"effect": "魔力+45 & 生命+35",
+	},
+	{
+		"recipe_id": "scrap_rivet_buckler",
+		"station_type": "forge_anvil",
+		"name_zh": "铆铁轻盾修补",
+		"ingredients": "废铁片x3 + 魔物利牙x1",
+		"inputs": {"iron_scrap": 3, "monster_fang": 1},
+		"output_item": "scrap_rivet_buckler",
+		"output_qty": 1,
+		"coin_fee": 0,
+		"effect": "防御+8",
+	},
+	{
+		"recipe_id": "wilds_herb_poultice",
+		"station_type": "cooking_hearth",
+		"name_zh": "荒野草药热敷汤",
+		"ingredients": "荒野药草x2",
+		"inputs": {"wild_herb": 2},
+		"output_item": "wilds_herb_poultice",
+		"output_qty": 1,
+		"coin_fee": 0,
+		"effect": "解除灼烧并恢复生命",
+	},
+]
+
+const EVOLUTION_PATHS: Dictionary = {
+	"lizardfolk": {
+		"from_species": "lizardfolk",
+		"to_species": "dragonkin_warden",
+		"to_family_id": "dragonkin",
+		"title_zh": "龙裔守望者",
+		"promoted_rank": "Elite",
+		"promoted_role": "Tank",
+		"is_commander": true,
+		"hp_mult": 2.40,
+		"atk_mult": 1.85,
+		"def_mult": 1.95,
+		"scale_mult": 1.38,
+		"aura_color": Color(0.96, 0.64, 0.18, 1.0),
+		"aura_energy": 2.2,
+		"mana_cost": 45,
+		"min_authority_tier": 2,
+		"required_clearance_m": 2.8,
+		"min_bond": 0.60,
+	},
+	"goblin": {
+		"from_species": "goblin",
+		"to_species": "hobgoblin_captain",
+		"to_family_id": "hobgoblin",
+		"title_zh": "大鬼将领",
+		"promoted_rank": "Elite",
+		"promoted_role": "Warrior",
+		"is_commander": true,
+		"hp_mult": 2.20,
+		"atk_mult": 1.75,
+		"def_mult": 1.70,
+		"scale_mult": 1.32,
+		"aura_color": Color(0.92, 0.34, 0.22, 1.0),
+		"aura_energy": 1.9,
+		"mana_cost": 35,
+		"min_authority_tier": 1,
+		"required_clearance_m": 2.4,
+		"min_bond": 0.60,
+	},
+	"wolf": {
+		"from_species": "wolf",
+		"to_species": "tempest_direwolf",
+		"to_family_id": "wolf",
+		"title_zh": "岚牙恐狼",
+		"promoted_rank": "Elite",
+		"promoted_role": "Assassin",
+		"is_commander": true,
+		"hp_mult": 2.25,
+		"atk_mult": 1.90,
+		"def_mult": 1.55,
+		"scale_mult": 1.35,
+		"aura_color": Color(0.32, 0.84, 0.98, 1.0),
+		"aura_energy": 2.0,
+		"mana_cost": 40,
+		"min_authority_tier": 1,
+		"required_clearance_m": 2.4,
+		"min_bond": 0.60,
+	},
+}
+
+const SPECIES_ALIASES: Dictionary = {
+	"lizardfolk_stalker": "lizardfolk",
+	"cfam_lizardfolk_stalker": "lizardfolk",
+	"lizardfolk": "lizardfolk",
+	"goblin_scavenger": "goblin",
+	"cfam_goblin_camp_scavenger": "goblin",
+	"goblin": "goblin",
+	"grey_wolf": "wolf",
+	"cfam_wolf_grey_pack": "wolf",
+	"wolf": "wolf",
+}
+
+const HERBIVORE_SPECIES: Array[String] = ["deer", "fawn", "hare", "rabbit", "goose", "sheep"]
+const PACK_HOSTILE_SPECIES: Array[String] = ["wolf", "goblin_scavenger", "goblin", "lizardfolk_stalker", "lizardfolk", "boarfolk", "hobgoblin_captain", "tempest_direwolf", "dragonkin_warden"]
+const APEX_SPECIES: Array[String] = ["mossback_bear", "bear", "frilldrake", "drake", "dragon"]
+const CONSTRUCT_SPECIES: Array[String] = ["slag_golem", "golem", "construct"]
+
+const CAMPFIRE_SPECIES: Array[String] = ["goblin_scavenger", "goblin", "lizardfolk_stalker", "lizardfolk", "boarfolk"]
+
+const CLADE_FORBIDDEN_STATES: Dictionary = {
+	"apex": ["tantrum", "frustrated_stomp", "dance", "cackle_taunt", "stotting_flee", "flee_panic", "play_bow"],
+	"construct": ["tantrum", "frustrated_stomp", "dance", "graze", "sniff", "stotting_flee", "flee_panic", "play_bow"],
+	"herbivore": ["tantrum", "frustrated_stomp", "pack_howl", "wing_mantle", "cackle_taunt", "roar", "bipedal_stand_roar", "combat_lunge", "fire_huddle", "horn_howl_alert"],
+}
+
+var _world_root: Node = null
+var _npc_ecology: Node = null
+var _rpg_progression: Node = null
+var _audio_director: Node = null
+var _hud: Node = null
+var _attached: bool = false
+
+var _sim_clock_ms: int = 0
+var _hitstop_remaining_s: float = 0.0
+var _hitstop_trigger_count: int = 0
+var _combo_step: int = 0
+var _combo_window_ms: int = 0
+var _last_player_pos: Vector3 = Vector3.ZERO
+var _last_player_forward: Vector3 = Vector3(0.0, 0.0, -1.0)
+
+var _player_mana: int = 120
+var _player_max_mana: int = 120
+var _naming_authority_tokens: int = 0
+var _naming_authority_tier: int = 0
+var _authorized_namers: Dictionary = {"player_hero": true, "npc_guild_master_aldric": true}
+
+var _unit_state: Dictionary = {} # creature_id -> Dictionary
+var _squads: Dictionary = {} # squad_id -> Dictionary
+var _campfires: Dictionary = {} # campfire_id -> Dictionary
+var _loot_inventory: Dictionary = {} # item_id -> int
+var _crafted_items: Dictionary = {} # item_id -> int
+var _total_gold_earned: int = 0
+var _total_xp_earned: int = 0
+
+var _combat_popups: Array[Dictionary] = []
+var _synergy_log: Array[Dictionary] = []
+var _evolution_history: Array[Dictionary] = []
+var _claimed_names: Dictionary = {} # lower_name -> creature_id
+var _state_history: Dictionary = {} # creature_id -> Array[String]
+var _dignity_violations_blocked: int = 0
+var _sfx_dispatched_log: Array[String] = []
+
+
+func _exit_tree() -> void:
+	detach_and_cleanup()
+
+
+func attach_to_world(
+	world_root: Node,
+	npc_ecology_runtime: Node = null,
+	rpg_progression: Node = null,
+	audio_director: Node = null,
+	hud: Node = null
+) -> Dictionary:
+	_world_root = world_root
+	if _world_root != null and is_instance_valid(_world_root):
+		if get_parent() != _world_root:
+			if get_parent() != null:
+				get_parent().remove_child(self)
+			name = "SeedCombatEcologyLoop"
+			_world_root.add_child(self)
+
+	_npc_ecology = npc_ecology_runtime
+	if _npc_ecology == null and _world_root != null:
+		_npc_ecology = _world_root.get_node_or_null("SeedNpcEcologyRuntime")
+		if _npc_ecology == null:
+			var eco_var: Variant = _world_root.get("_npc_ecology")
+			if eco_var is Node and is_instance_valid(eco_var):
+				_npc_ecology = eco_var as Node
+
+	_rpg_progression = rpg_progression
+	if _rpg_progression == null and _world_root != null:
+		_rpg_progression = _world_root.get_node_or_null("SeedRpgProgressionV2")
+
+	_audio_director = audio_director
+	if _audio_director == null and _world_root != null:
+		_audio_director = _world_root.get_node_or_null("SeedAudioDirector")
+		if _audio_director == null:
+			var aud_var: Variant = _world_root.get("_audio_director")
+			if aud_var is Node and is_instance_valid(aud_var):
+				_audio_director = aud_var as Node
+
+	_hud = hud
+	if _hud == null and _world_root != null:
+		_hud = _world_root.get_node_or_null("SeedHud")
+
+	if _rpg_progression != null and is_instance_valid(_rpg_progression):
+		var rpg_stats: Dictionary = _rpg_progression.call("compute_hero_stats") as Dictionary if _rpg_progression.has_method("compute_hero_stats") else {}
+		if rpg_stats.has("max_mana"):
+			_player_max_mana = maxi(60, int(rpg_stats["max_mana"]))
+			_player_mana = _player_max_mana
+
+	if _hud != null and is_instance_valid(_hud) and _hud.has_method("register_world_pack_content"):
+		var typed_recipes: Array[Dictionary] = []
+		for wr: Dictionary in WILDS_WORKSHOP_RECIPES:
+			typed_recipes.append(wr.duplicate(true))
+		var empty_quests: Array[Dictionary] = []
+		_hud.call("register_world_pack_content", "v04_wilds_combat_loot", typed_recipes, empty_quests)
+
+	_attached = true
+	sync_from_ecology_runtime()
+	_sync_inventory_to_world_and_hud()
+
+	return {
+		"ok": true,
+		"attached": _attached,
+		"tracked_creatures": _unit_state.size(),
+		"squad_count": _squads.size(),
+		"workshop_recipes": WILDS_WORKSHOP_RECIPES.size(),
+		"has_ecology_runtime": _npc_ecology != null and is_instance_valid(_npc_ecology),
+		"has_rpg_progression": _rpg_progression != null and is_instance_valid(_rpg_progression),
+		"has_audio_director": _audio_director != null and is_instance_valid(_audio_director),
+		"has_hud": _hud != null and is_instance_valid(_hud),
+	}
+
+
+func detach_and_cleanup() -> void:
+	if _hud != null and is_instance_valid(_hud) and _hud.has_method("unregister_world_pack_content"):
+		_hud.call("unregister_world_pack_content", "v04_wilds_combat_loot")
+	_unit_state.clear()
+	_squads.clear()
+	_campfires.clear()
+	_loot_inventory.clear()
+	_crafted_items.clear()
+	_combat_popups.clear()
+	_synergy_log.clear()
+	_evolution_history.clear()
+	_claimed_names.clear()
+	_state_history.clear()
+	_sfx_dispatched_log.clear()
+	_world_root = null
+	_npc_ecology = null
+	_rpg_progression = null
+	_audio_director = null
+	_hud = null
+	_attached = false
+
+
+# =============================================================================
+# 1. Creature Registration, Campfires & Orthogonal Rank x Role + Commander Roster
+# =============================================================================
+
+func register_campfire(campfire_id: String, world_pos: Vector3, lit: bool = true) -> void:
+	_campfires[campfire_id] = {
+		"id": campfire_id,
+		"pos": world_pos,
+		"lit": lit,
+	}
+
+
+func sync_from_ecology_runtime() -> int:
+	if _npc_ecology == null or not is_instance_valid(_npc_ecology):
+		return 0
+	var list: Array = []
+	if _npc_ecology.has_method("get_live_creatures"):
+		list = _npc_ecology.call("get_live_creatures", true) as Array
+	elif _npc_ecology.has_method("get_creatures"):
+		list = _npc_ecology.call("get_creatures") as Array
+
+	var added: int = 0
+	for c_raw: Variant in list:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = c_raw as Dictionary
+		var cid: String = str(c.get("id", "")).strip_edges()
+		if cid.is_empty() or _unit_state.has(cid):
+			continue
+		_register_unit_from_record(c)
+		added += 1
+	return added
+
+
+func spawn_emergent_creature(
+	hydrator: SeedAssetHydrator,
+	spec: Dictionary
+) -> Dictionary:
+	var cid: String = str(spec.get("id", "")).strip_edges()
+	if cid.is_empty():
+		return {"ok": false, "reason": "empty_creature_id"}
+	if _npc_ecology == null or not is_instance_valid(_npc_ecology):
+		return {"ok": false, "reason": "missing_npc_ecology_runtime"}
+
+	var rank: String = _normalize_rank(str(spec.get("rank", spec.get("rank_id", "Normal"))))
+	var role: String = _normalize_role(str(spec.get("role", spec.get("combat_role_id", "Warrior"))))
+	var rcfg: Dictionary = RANK_CONFIG[rank] as Dictionary
+	var rlcfg: Dictionary = ROLE_CONFIG[role] as Dictionary
+	var is_cmd: bool = bool(spec.get("is_commander", false))
+
+	var base_hp: float = float(spec.get("base_hp", 80.0))
+	var max_hp: float = float(spec.get("max_hp", snappedf(base_hp * float(rcfg["hp_mul"]) * float(rlcfg["hp_mul"]), 1.0)))
+	var atk: float = float(spec.get("atk", snappedf(18.0 * float(rcfg["atk_mul"]) * float(rlcfg["atk_mul"]), 1.0)))
+	var def_val: float = float(spec.get("def", snappedf(10.0 * float(rcfg["def_mul"]) * float(rlcfg["def_mul"]), 1.0)))
+
+	var full_spec: Dictionary = spec.duplicate(true)
+	full_spec["rank"] = rank
+	full_spec["rank_id"] = str(rcfg["rank_id"])
+	full_spec["rank_zh"] = str(rcfg["rank_zh"])
+	full_spec["role"] = role
+	full_spec["combat_role_id"] = str(rlcfg["role_id"])
+	full_spec["combat_role_zh"] = str(rlcfg["role_zh"])
+	full_spec["is_commander"] = is_cmd
+	full_spec["max_hp"] = max_hp
+	full_spec["atk"] = atk
+	full_spec["def"] = def_val
+	if not full_spec.has("gold_drop"):
+		full_spec["gold_drop"] = int(rcfg["gold"])
+	if not full_spec.has("xp_reward"):
+		full_spec["xp_reward"] = int(rcfg["xp"])
+
+	var rec: Dictionary = _npc_ecology.call("register_creature_from_spec", hydrator, full_spec) as Dictionary
+	if rec.is_empty():
+		return {"ok": false, "reason": "spawn_failed", "creature_id": cid}
+
+	var unit: Dictionary = _register_unit_from_record(rec, full_spec)
+	return {"ok": true, "creature_id": cid, "unit": unit.duplicate(true)}
+
+
+func _register_unit_from_record(c: Dictionary, extra_spec: Dictionary = {}) -> Dictionary:
+	var cid: String = str(c.get("id", ""))
+	var species_id: String = str(extra_spec.get("species_id", c.get("species_id", c.get("family_id", cid)))).strip_edges().to_lower()
+	var fam: String = str(c.get("family_id", species_id)).strip_edges().to_lower()
+	var clade: String = _infer_clade(species_id, fam, str(c.get("clade", "")))
+
+	var rank: String = _normalize_rank(str(extra_spec.get("rank", c.get("rank", c.get("rank_id", "Normal")))))
+	var role: String = _normalize_role(str(extra_spec.get("role", c.get("role", c.get("combat_role_id", "Warrior")))))
+	var rcfg: Dictionary = RANK_CONFIG[rank] as Dictionary
+	var rlcfg: Dictionary = ROLE_CONFIG[role] as Dictionary
+	var is_cmd: bool = bool(extra_spec.get("is_commander", c.get("is_commander", false)))
+	var squad_id: String = str(extra_spec.get("squad_id", c.get("squad_id", c.get("pack_group", ""))))
+
+	var max_hp: float = maxf(10.0, float(c.get("max_hp", 80.0)))
+	var hp: float = clampf(float(c.get("hp", max_hp)), 0.0, max_hp)
+	var atk: float = float(extra_spec.get("atk", c.get("atk", snappedf(18.0 * float(rcfg["atk_mul"]) * float(rlcfg["atk_mul"]), 1.0))))
+	var def_val: float = float(extra_spec.get("def", c.get("def", snappedf(10.0 * float(rcfg["def_mul"]) * float(rlcfg["def_mul"]), 1.0))))
+
+	var c_node: Node3D = c.get("node", null) as Node3D
+	var home_pos: Vector3 = c.get("home_pos", c_node.position if c_node != null else Vector3.ZERO) as Vector3
+
+	var unit: Dictionary = {
+		"id": cid,
+		"species_id": species_id,
+		"family_id": fam,
+		"clade": clade,
+		"name_zh": str(c.get("name_zh", cid)),
+		"given_name": str(c.get("given_name", "")),
+		"title_zh": str(c.get("title_zh", "")),
+		"disposition": str(c.get("disposition", "hostile" if clade != "herbivore" and clade != "avian" else "skittish")),
+		"rank": rank,
+		"rank_id": str(rcfg["rank_id"]),
+		"rank_zh": str(rcfg["rank_zh"]),
+		"role": role,
+		"role_id": str(rlcfg["role_id"]),
+		"role_zh": str(rlcfg["role_zh"]),
+		"is_commander": is_cmd,
+		"squad_id": squad_id,
+		"commander_buff_active": false,
+		"commander_id": "",
+		"tactical_order": str(rlcfg["tactic"]),
+		"hp": hp,
+		"max_hp": max_hp,
+		"atk": atk,
+		"def": def_val,
+		"effective_atk": atk,
+		"effective_def": def_val,
+		"poise": float(rcfg["poise"]),
+		"max_poise": float(rcfg["poise"]),
+		"move_speed": float(c.get("move_speed", 3.0)) * float(rlcfg["speed_mul"]),
+		"alert_radius": float(extra_spec.get("alert_radius", 16.0 if clade == "pack_hostile" else (18.0 if clade in ["apex", "construct"] else 12.5))),
+		"flee_radius": float(extra_spec.get("flee_radius", 6.5)),
+		"sprint_flee_radius": float(extra_spec.get("sprint_flee_radius", 12.0)),
+		"attack_range": float(c.get("attack_range", 2.6 if clade == "pack_hostile" else 3.6)),
+		"home_pos": home_pos,
+		"alive": bool(c.get("alive", true)),
+		"yielded": bool(extra_spec.get("yielded", c.get("yielded", false))),
+		"defeat_yield_eligible": bool(extra_spec.get("defeat_yield_eligible", false)),
+		"bond_level": float(extra_spec.get("bond_level", c.get("bond_level", 0.0))),
+		"evolved": bool(c.get("evolved", false)),
+		"evolution_stage": int(c.get("evolution_stage", 0)),
+		"visual_scale": float(c.get("visual_scale", 1.0)),
+		"emissive_aura_color": c.get("emissive_aura_color", Color(0.0, 0.0, 0.0, 0.0)) as Color,
+		"emissive_aura_energy": float(c.get("emissive_aura_energy", 0.0)),
+		"ecology_state": "graze" if clade == "herbivore" else ("core_hum_idle" if clade == "construct" else "patrol"),
+		"active_primitive": str(c.get("active_primitive", "idle")),
+		"element_status": str(c.get("element_status", "")),
+		"status_timer_ms": int(round(float(c.get("status_timer", 0.0)) * 1000.0)),
+		"stun_timer_ms": int(round(float(c.get("stun_timer", 0.0)) * 1000.0)),
+		"blind_timer_ms": int(round(float(c.get("blind_timer", 0.0)) * 1000.0)),
+		"telegraph_remaining_ms": 0,
+		"attack_cooldown_ms": 0,
+		"heal_cooldown_ms": 0,
+		"horn_cooldown_ms": 0,
+		"aggro_timer_ms": 0,
+		"flank_angle_deg": 0.0,
+		"is_flanking": false,
+		"flank_side": 1.0 if (abs(cid.hash()) % 2 == 0) else -1.0,
+		"heal_casts": 0,
+		"telegraph_strikes": 0,
+		"loot_dropped": false,
+		"gold_drop": int(c.get("gold_drop", rcfg["gold"])),
+		"xp_reward": int(c.get("xp_reward", rcfg["xp"])),
+	}
+	_unit_state[cid] = unit
+	_state_history[cid] = [str(unit["ecology_state"])]
+
+	if not squad_id.is_empty():
+		_register_squad_member(squad_id, cid, is_cmd)
+
+	if _rpg_progression != null and is_instance_valid(_rpg_progression) and _rpg_progression.has_method("register_encounter_unit"):
+		_rpg_progression.call("register_encounter_unit", cid, species_id, rank, role, is_cmd, 5, 3)
+
+	return unit
+
+
+func _register_squad_member(squad_id: String, creature_id: String, is_commander: bool) -> void:
+	if not _squads.has(squad_id):
+		_squads[squad_id] = {
+			"squad_id": squad_id,
+			"commander_id": "",
+			"member_ids": [],
+			"alerted": false,
+			"rally_timer_ms": 0,
+			"active_order": "patrol",
+			"orders_issued": 0,
+		}
+	var sq: Dictionary = _squads[squad_id] as Dictionary
+	var members: Array = sq["member_ids"] as Array
+	if not members.has(creature_id):
+		members.append(creature_id)
+	if is_commander:
+		sq["commander_id"] = creature_id
+	_squads[squad_id] = sq
+
+
+func get_unit_state(creature_id: String) -> Dictionary:
+	if not _unit_state.has(creature_id):
+		return {}
+	return (_unit_state[creature_id] as Dictionary).duplicate(true)
+
+
+func get_squad_state(squad_id: String) -> Dictionary:
+	if not _squads.has(squad_id):
+		return {}
+	return (_squads[squad_id] as Dictionary).duplicate(true)
+
+
+func get_state_history(creature_id: String) -> Array[String]:
+	var out: Array[String] = []
+	if _state_history.has(creature_id):
+		for s: Variant in (_state_history[creature_id] as Array):
+			out.append(str(s))
+	return out
+
+
+# =============================================================================
+# 2. Emergent BOTW-Style Creature Ecology & Orthogonal Squad Combat Stepper
+# =============================================================================
+
+func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictionary:
+	var dt: float = clampf(delta, 0.0, 0.1)
+	if dt <= 0.0:
+		return {"ok": true, "dt": 0.0, "stepped": 0}
+
+	var dt_ms: int = maxi(1, int(round(dt * 1000.0)))
+	_sim_clock_ms += dt_ms
+
+	if _hitstop_remaining_s > 0.0:
+		_hitstop_remaining_s = maxf(0.0, _hitstop_remaining_s - dt)
+	if _combo_window_ms > 0:
+		_combo_window_ms = maxi(0, _combo_window_ms - dt_ms)
+		if _combo_window_ms == 0:
+			_combo_step = 0
+
+	var player_pos: Vector3 = _vec3_from_variant(context.get("player_pos", _last_player_pos))
+	var player_fwd: Vector3 = _vec3_from_variant(context.get("player_forward", _last_player_forward))
+	var fwd_xz: Vector3 = Vector3(player_fwd.x, 0.0, player_fwd.z)
+	if fwd_xz.length_squared() > 1e-6:
+		fwd_xz = fwd_xz.normalized()
+	else:
+		fwd_xz = Vector3(0.0, 0.0, -1.0)
+	_last_player_pos = player_pos
+	_last_player_forward = fwd_xz
+
+	var player_sprinting: bool = bool(context.get("player_sprinting", false))
+	var ambient_light: float = clampf(float(context.get("ambient_light", 0.78)), 0.0, 1.0)
+	var hour_val: float = float(context.get("hour", 12.0))
+
+	if context.has("campfire_positions") and context["campfire_positions"] is Array:
+		var idx: int = 0
+		for cp_raw: Variant in (context["campfire_positions"] as Array):
+			register_campfire("ctx_camp_%d" % idx, _vec3_from_variant(cp_raw), true)
+			idx += 1
+
+	# 1. Update Squad Commander Auras & Rally Timers
+	_refresh_squad_commander_auras(dt_ms)
+
+	# 2. Evaluate Emergent Ecology + Squad Tactical Combat per Unit
+	var transitions: Array[Dictionary] = []
+	var squad_heals: Array[Dictionary] = []
+	var stepped_count: int = 0
+
+	var unit_ids: Array = _unit_state.keys()
+	unit_ids.sort()
+	for uid_raw: Variant in unit_ids:
+		var cid: String = str(uid_raw)
+		var u: Dictionary = _unit_state[cid] as Dictionary
+		if not bool(u.get("alive", true)):
+			continue
+		var crec: Dictionary = _get_live_creature_record(cid)
+		if crec.is_empty():
+			continue
+		var c_node: Node3D = crec.get("node", null) as Node3D
+		if c_node == null or not is_instance_valid(c_node):
+			continue
+
+		stepped_count += 1
+		_tick_unit_timers(u, dt_ms)
+
+		var prev_state: String = str(u.get("ecology_state", "patrol"))
+		var clade: String = str(u.get("clade", "pack_hostile"))
+		var next_state: String = prev_state
+		var vel: Vector3 = Vector3.ZERO
+		var cur_pos: Vector3 = _get_creature_pos(cid)
+		var facing_yaw: float = _get_creature_yaw(cid)
+		var alertness: float = 0.25
+		var hostile_glow: bool = false
+
+		var to_player: Vector3 = player_pos - cur_pos
+		var horiz_player: Vector3 = Vector3(to_player.x, 0.0, to_player.z)
+		var dist_player: float = horiz_player.length()
+		var dir_to_player: Vector3 = horiz_player.normalized() if dist_player > 0.05 else Vector3.FORWARD
+
+		var stunned: bool = int(u.get("stun_timer_ms", 0)) > 0
+		var blinded: bool = int(u.get("blind_timer_ms", 0)) > 0
+
+		if stunned:
+			next_state = "stagger"
+			u["telegraph_remaining_ms"] = 0
+			vel = Vector3.ZERO
+			alertness = 0.85
+		elif str(u.get("disposition", "")) == "allied" or bool(u.get("yielded", false)):
+			# Allied evolved retainers / yielded creatures stay composed near player
+			next_state = "idle"
+			alertness = 0.45
+			if dist_player > 4.5 and str(u.get("disposition", "")) == "allied":
+				next_state = "patrol"
+				vel = dir_to_player * float(u["move_speed"]) * 0.85
+				facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
+			elif dist_player > 0.2:
+				facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
+		elif clade == "herbivore":
+			var flee_r: float = float(u["sprint_flee_radius"]) if player_sprinting else float(u["flee_radius"])
+			var alert_r: float = float(u["alert_radius"]) + (3.0 if player_sprinting else 0.0)
+			if dist_player <= flee_r:
+				next_state = "stotting_flee"
+				var away: Vector3 = -dir_to_player
+				vel = away * float(u["move_speed"]) * 1.45
+				facing_yaw = atan2(away.x, away.z)
+				alertness = 0.92
+			elif dist_player <= alert_r:
+				next_state = "ear_flick_alert"
+				vel = Vector3.ZERO
+				facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
+				alertness = 0.72
+			else:
+				next_state = "graze"
+				vel = Vector3.ZERO
+				alertness = 0.20
+		elif clade == "apex" or clade == "construct":
+			var alert_r: float = float(u["alert_radius"])
+			var atk_r: float = float(u["attack_range"])
+			var sp: String = str(u["species_id"])
+			var is_drake: bool = sp.contains("drake") or sp.contains("dragon")
+			var engaged: bool = dist_player <= alert_r or int(u.get("aggro_timer_ms", 0)) > 0
+
+			if engaged:
+				hostile_glow = true
+				alertness = 0.95
+				facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
+				var tele_ms: int = int(u.get("telegraph_remaining_ms", 0))
+				if blinded:
+					# Blinded apex still stands ground with dignified roar/brace, reduced speed
+					next_state = "wing_mantle" if is_drake else "territorial_roar"
+					vel = Vector3.ZERO
+				elif tele_ms > 0:
+					next_state = "telegraph_windup"
+					vel = Vector3.ZERO
+					var next_tele: int = maxi(0, tele_ms - dt_ms)
+					u["telegraph_remaining_ms"] = next_tele
+					if next_tele == 0:
+						next_state = "combat_lunge"
+						u["attack_cooldown_ms"] = 2000
+						u["telegraph_strikes"] = int(u.get("telegraph_strikes", 0)) + 1
+						vel = dir_to_player * float(u["move_speed"]) * 0.70
+				elif dist_player <= atk_r + 1.2:
+					if int(u.get("attack_cooldown_ms", 0)) <= 0:
+						next_state = "telegraph_windup"
+						u["telegraph_remaining_ms"] = 550
+						vel = Vector3.ZERO
+					else:
+						next_state = "wing_mantle" if is_drake else "territorial_roar"
+						vel = Vector3.ZERO
+				elif dist_player <= alert_r and dist_player > alert_r * 0.65:
+					# Territorial display zone: wing_mantle for frilldrake, territorial_roar for bear/golem
+					next_state = "wing_mantle" if is_drake else "territorial_roar"
+					vel = Vector3.ZERO
+				else:
+					# Territorial stand-ground advance into strike range
+					next_state = "wing_mantle" if (is_drake and (_sim_clock_ms / 1200) % 2 == 0) else "territorial_roar"
+					vel = dir_to_player * float(u["move_speed"]) * 0.85
+			else:
+				if clade == "construct":
+					next_state = "core_hum_idle"
+				elif is_drake:
+					next_state = "patrol"
+				else:
+					next_state = "patrol"
+				vel = Vector3.ZERO
+				alertness = 0.28
+		else:
+			# Pack predators & hostiles: campfire huddle / patrol / scent-sniff -> horn/howl alert -> Rank x Role + Commander squad combat!
+			var sq_id: String = str(u.get("squad_id", ""))
+			var sq_alerted: bool = _is_squad_alerted(sq_id)
+			var alert_r: float = float(u["alert_radius"])
+			var detected: bool = dist_player <= alert_r or int(u.get("aggro_timer_ms", 0)) > 0 or sq_alerted
+
+			if detected:
+				u["aggro_timer_ms"] = maxi(int(u.get("aggro_timer_ms", 0)), 8000)
+				hostile_glow = true
+				alertness = 0.94
+
+				if not sq_alerted and int(u.get("horn_cooldown_ms", 0)) <= 0:
+					next_state = "horn_howl_alert"
+					u["horn_cooldown_ms"] = 10000
+					facing_yaw = atan2(dir_to_player.x, dir_to_player.z)
+					vel = Vector3.ZERO
+					_alert_squad(sq_id, cid)
+				else:
+					var tac: Dictionary = _step_squad_role_tactics(u, cur_pos, player_pos, fwd_xz, blinded, squad_heals)
+					next_state = str(tac["state"])
+					vel = tac["velocity"] as Vector3
+					facing_yaw = float(tac["facing_yaw"])
+			else:
+				var near_camp: Dictionary = _find_nearest_lit_campfire(cur_pos, 9.5)
+				if not near_camp.is_empty() and CAMPFIRE_SPECIES.has(str(u["species_id"])):
+					next_state = "fire_huddle"
+					var to_fire: Vector3 = (near_camp["pos"] as Vector3) - cur_pos
+					var h_fire: Vector3 = Vector3(to_fire.x, 0.0, to_fire.z)
+					if h_fire.length() > 2.4:
+						vel = h_fire.normalized() * float(u["move_speed"]) * 0.45
+					else:
+						vel = Vector3.ZERO
+					if h_fire.length() > 0.15:
+						facing_yaw = atan2(h_fire.x, h_fire.z)
+					alertness = 0.22
+				else:
+					# Alternate scent-sniff and patrol cleanly by deterministic clock phase
+					var phase_bucket: int = ((_sim_clock_ms / 1800) + abs(cid.hash())) % 2
+					if phase_bucket == 0:
+						next_state = "sniff"
+						vel = Vector3.ZERO
+						alertness = 0.36
+					else:
+						next_state = "patrol"
+						var home_p: Vector3 = u["home_pos"] as Vector3
+						var angle: float = float((_sim_clock_ms / 100 + abs(cid.hash())) % 360) * (PI / 180.0)
+						var target_p: Vector3 = home_p + Vector3(cos(angle) * 3.5, 0.0, sin(angle) * 3.5)
+						var to_t: Vector3 = target_p - cur_pos
+						var ht: Vector3 = Vector3(to_t.x, 0.0, to_t.z)
+						if ht.length() > 0.4:
+							var pdir: Vector3 = ht.normalized()
+							vel = pdir * float(u["move_speed"]) * 0.48
+							facing_yaw = atan2(pdir.x, pdir.z)
+						alertness = 0.30
+
+		# Apply dignity check & state transition
+		if not is_state_allowed_for_clade(clade, next_state):
+			_dignity_violations_blocked += 1
+			next_state = _dignified_fallback_state(clade, str(u["species_id"]))
+
+		var next_pos: Vector3 = cur_pos + Vector3(vel.x, 0.0, vel.z) * dt
+		next_pos.y = (u["home_pos"] as Vector3).y
+
+		if next_state != prev_state:
+			u["ecology_state"] = next_state
+			_record_state_history(cid, next_state)
+			transitions.append({
+				"creature_id": cid,
+				"clade": clade,
+				"prev_state": prev_state,
+				"next_state": next_state,
+			})
+			ecology_state_changed.emit(cid, clade, prev_state, next_state)
+
+		var ov_res: Dictionary = _npc_ecology.call("apply_creature_state_override", cid, {
+			"emergent_state": next_state,
+			"position": next_pos,
+			"facing_yaw": facing_yaw,
+			"override_velocity": Vector3.ZERO,
+			"override_ai_ttl_s": 0.25,
+			"alertness": alertness,
+			"hostile_glow": hostile_glow,
+			"hp": float(u["hp"]),
+			"max_hp": float(u["max_hp"]),
+			"alive": bool(u["alive"]),
+			"element_status": str(u["element_status"]),
+			"status_timer": float(int(u["status_timer_ms"])) / 1000.0,
+			"stun_timer": float(int(u["stun_timer_ms"])) / 1000.0,
+			"blind_timer": float(int(u["blind_timer_ms"])) / 1000.0,
+			"commander_buff_active": bool(u["commander_buff_active"]),
+			"tactical_order": str(u["tactical_order"]),
+			"flank_angle_deg": float(u["flank_angle_deg"]),
+			"is_commander": bool(u["is_commander"]),
+		}) as Dictionary
+		u["active_primitive"] = str(ov_res.get("active_primitive", next_state))
+		_unit_state[cid] = u
+
+	# Advance underlying CreatureAnimator + Option B eye shaders cleanly
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("step_visuals"):
+		_npc_ecology.call("step_visuals", dt, {"ambient_light": ambient_light, "hour": hour_val}, player_pos)
+
+	if _rpg_progression != null and is_instance_valid(_rpg_progression) and _rpg_progression.has_method("step_rpg"):
+		_rpg_progression.call("step_rpg", dt)
+
+	return {
+		"ok": true,
+		"sim_clock_ms": _sim_clock_ms,
+		"stepped_count": stepped_count,
+		"transitions": transitions,
+		"squad_heals": squad_heals,
+		"dignity_violations_blocked": _dignity_violations_blocked,
+	}
+
+
+func _refresh_squad_commander_auras(dt_ms: int) -> void:
+	for sq_id_raw: Variant in _squads.keys():
+		var sq_id: String = str(sq_id_raw)
+		var sq: Dictionary = _squads[sq_id] as Dictionary
+		sq["rally_timer_ms"] = maxi(0, int(sq.get("rally_timer_ms", 0)) - dt_ms)
+		if int(sq["rally_timer_ms"]) == 0:
+			sq["alerted"] = false
+
+		var cmd_id: String = str(sq.get("commander_id", ""))
+		var cmd_alive: bool = false
+		var cmd_pos: Vector3 = Vector3.ZERO
+		if not cmd_id.is_empty() and _unit_state.has(cmd_id):
+			var cu: Dictionary = _unit_state[cmd_id] as Dictionary
+			if bool(cu.get("alive", false)):
+				var cn: Node3D = _get_creature_node(cmd_id)
+				if cn != null:
+					cmd_alive = true
+					cmd_pos = cn.position
+
+		var members: Array = sq.get("member_ids", []) as Array
+		var has_assassin: bool = false
+		var has_tank: bool = false
+		var has_wounded: bool = false
+		var alive_members: Array[String] = []
+		for mid_raw: Variant in members:
+			var mid: String = str(mid_raw)
+			if not _unit_state.has(mid):
+				continue
+			var mu: Dictionary = _unit_state[mid] as Dictionary
+			if not bool(mu.get("alive", false)):
+				continue
+			alive_members.append(mid)
+			var role: String = str(mu.get("role", "Warrior"))
+			if role == "Assassin":
+				has_assassin = true
+			elif role == "Tank":
+				has_tank = true
+			if float(mu["hp"]) < float(mu["max_hp"]) * 0.78:
+				has_wounded = true
+
+		var order: String = "patrol"
+		if bool(sq.get("alerted", false)):
+			if cmd_alive:
+				if has_wounded:
+					order = "sustain_and_focus"
+				elif has_assassin and has_tank:
+					order = "anvil_and_flank"
+				elif has_assassin:
+					order = "flank_and_press"
+				elif has_tank:
+					order = "shield_wall"
+				else:
+					order = "focus_target"
+			else:
+				order = "leaderless_skirmish"
+
+		var prev_order: String = str(sq.get("active_order", "patrol"))
+		sq["active_order"] = order
+		if cmd_alive and order != prev_order and order != "patrol":
+			sq["orders_issued"] = int(sq.get("orders_issued", 0)) + 1
+			squad_command_issued.emit(sq_id, cmd_id, order, alive_members)
+
+		for mid_raw: Variant in members:
+			var mid: String = str(mid_raw)
+			if not _unit_state.has(mid):
+				continue
+			var mu: Dictionary = _unit_state[mid] as Dictionary
+			var buffed: bool = false
+			if cmd_alive and bool(mu.get("alive", false)):
+				var mn: Node3D = _get_creature_node(mid)
+				if mn != null and mn.position.distance_to(cmd_pos) <= COMMANDER_AURA_RADIUS_M:
+					buffed = true
+			mu["commander_buff_active"] = buffed
+			mu["commander_id"] = cmd_id if buffed else ""
+			mu["tactical_order"] = order
+			var atk_mult: float = 1.0 + (float(COMMANDER_ATK_BONUS_PCT) / 100.0 if buffed else 0.0)
+			var def_mult: float = 1.0 + (float(COMMANDER_DEF_BONUS_PCT) / 100.0 if buffed else 0.0)
+			mu["effective_atk"] = snappedf(float(mu["atk"]) * atk_mult, 0.1)
+			mu["effective_def"] = snappedf(float(mu["def"]) * def_mult, 0.1)
+			_unit_state[mid] = mu
+
+		_squads[sq_id] = sq
+
+
+func _step_squad_role_tactics(
+	u: Dictionary,
+	pos: Vector3,
+	player_pos: Vector3,
+	player_fwd_xz: Vector3,
+	blinded: bool,
+	squad_heals_out: Array[Dictionary]
+) -> Dictionary:
+	var role: String = str(u.get("role", "Warrior"))
+	var rank: String = str(u.get("rank", "Normal"))
+	var buff_speed: float = 1.0 + (float(COMMANDER_SPEED_BONUS_PCT) / 100.0 if bool(u.get("commander_buff_active", false)) else 0.0)
+	var eff_speed: float = float(u["move_speed"]) * buff_speed * (0.35 if blinded else 1.0)
+	var to_p: Vector3 = player_pos - pos
+	var hp_xz: Vector3 = Vector3(to_p.x, 0.0, to_p.z)
+	var dist_p: float = hp_xz.length()
+	var dir_p: Vector3 = hp_xz.normalized() if dist_p > 0.05 else Vector3.FORWARD
+	var atk_r: float = float(u["attack_range"])
+
+	# Leaderless wounded Fodder retreats if Commander fell
+	if rank == "Fodder" and not bool(u.get("commander_buff_active", false)) and float(u["hp"]) < float(u["max_hp"]) * 0.40:
+		var away: Vector3 = -dir_p
+		return {"state": "run", "velocity": away * eff_speed * 1.15, "facing_yaw": atan2(away.x, away.z)}
+
+	if blinded:
+		return {"state": "patrol", "velocity": Vector3.ZERO, "facing_yaw": atan2(-dir_p.x, -dir_p.z)}
+
+	match role:
+		"Assassin":
+			# Compute flanking destination behind/lateral to player's facing vector
+			var side: float = float(u.get("flank_side", 1.0))
+			var right_xz: Vector3 = Vector3(-player_fwd_xz.z, 0.0, player_fwd_xz.x).normalized()
+			var flank_offset: Vector3 = (-player_fwd_xz * 0.72 + right_xz * side * 0.69).normalized() * 2.3
+			var flank_target: Vector3 = player_pos + flank_offset
+			var to_flank: Vector3 = flank_target - pos
+			var hf: Vector3 = Vector3(to_flank.x, 0.0, to_flank.z)
+
+			var from_player: Vector3 = Vector3(pos.x - player_pos.x, 0.0, pos.z - player_pos.z)
+			var from_p_dir: Vector3 = from_player.normalized() if from_player.length() > 0.05 else -player_fwd_xz
+			var flank_dot: float = clampf(player_fwd_xz.dot(from_p_dir), -1.0, 1.0)
+			var flank_deg: float = rad_to_deg(acos(flank_dot))
+			u["flank_angle_deg"] = snappedf(flank_deg, 0.1)
+			u["is_flanking"] = flank_deg >= 85.0
+
+			if dist_p <= atk_r + 0.5 and bool(u["is_flanking"]) and int(u.get("attack_cooldown_ms", 0)) <= 0:
+				u["attack_cooldown_ms"] = 1450
+				return {"state": "combat_lunge", "velocity": dir_p * eff_speed * 0.6, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			if hf.length() > 0.55:
+				var fdir: Vector3 = hf.normalized()
+				return {"state": "prowl", "velocity": fdir * eff_speed * 1.18, "facing_yaw": atan2(fdir.x, fdir.z)}
+			return {"state": "combat_lunge", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+
+		"Tank":
+			# Hold shield line directly in front of player
+			var guard_pt: Vector3 = player_pos + player_fwd_xz * 2.3
+			var to_g: Vector3 = guard_pt - pos
+			var hg: Vector3 = Vector3(to_g.x, 0.0, to_g.z)
+			if hg.length() > 0.7:
+				var gdir: Vector3 = hg.normalized()
+				return {"state": "walk", "velocity": gdir * eff_speed, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			if int(u.get("attack_cooldown_ms", 0)) <= 0 and dist_p <= atk_r + 0.4:
+				u["attack_cooldown_ms"] = 2100
+				return {"state": "combat_lunge", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			return {"state": "guard_shield", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+
+		"Healer":
+			# Scan squad for wounded ally and heal when off cooldown
+			var sq_id: String = str(u.get("squad_id", ""))
+			if int(u.get("heal_cooldown_ms", 0)) <= 0 and _squads.has(sq_id):
+				var best_ally_id: String = ""
+				var lowest_ratio: float = 0.78
+				for mid_raw: Variant in ((_squads[sq_id] as Dictionary).get("member_ids", []) as Array):
+					var mid: String = str(mid_raw)
+					if not _unit_state.has(mid):
+						continue
+					var au: Dictionary = _unit_state[mid] as Dictionary
+					if not bool(au.get("alive", false)):
+						continue
+					var ratio: float = float(au["hp"]) / maxf(1.0, float(au["max_hp"]))
+					if ratio < lowest_ratio:
+						lowest_ratio = ratio
+						best_ally_id = mid
+				if not best_ally_id.is_empty():
+					var target_u: Dictionary = _unit_state[best_ally_id] as Dictionary
+					var heal_amt: float = snappedf(float(target_u["max_hp"]) * 0.22, 1.0)
+					target_u["hp"] = minf(float(target_u["max_hp"]), float(target_u["hp"]) + heal_amt)
+					_unit_state[best_ally_id] = target_u
+					u["heal_cooldown_ms"] = 4500
+					u["heal_casts"] = int(u.get("heal_casts", 0)) + 1
+					squad_heals_out.append({
+						"healer_id": str(u["id"]),
+						"target_id": best_ally_id,
+						"heal_amount": heal_amt,
+						"target_hp": float(target_u["hp"]),
+					})
+					if _hud != null and is_instance_valid(_hud) and _hud.has_method("spawn_world_popup"):
+						var tn: Node3D = _get_creature_node(best_ally_id)
+						if tn != null:
+							_hud.call("spawn_world_popup", tn.position + Vector3(0.0, 1.6, 0.0), "+%d" % int(round(heal_amt)), Color(0.45, 0.96, 0.56, 1.0), 1.1)
+			# Maintain backline distance 7.5..10.5m
+			if dist_p < 6.5:
+				var back: Vector3 = -dir_p
+				return {"state": "backstep", "velocity": back * eff_speed * 0.90, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			return {"state": "signal", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+
+		"Ranger":
+			if dist_p < 7.0:
+				var back: Vector3 = -dir_p
+				return {"state": "backstep", "velocity": back * eff_speed, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			if dist_p > 13.5:
+				return {"state": "trot", "velocity": dir_p * eff_speed, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			return {"state": "draw_bow", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+
+		"Mage":
+			if dist_p < 6.5:
+				var back: Vector3 = -dir_p
+				return {"state": "backstep", "velocity": back * eff_speed * 0.9, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			if dist_p > 12.5:
+				return {"state": "walk", "velocity": dir_p * eff_speed * 0.9, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			return {"state": "signal", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+
+		_:
+			# Warrior frontline pressure
+			if dist_p <= atk_r:
+				if int(u.get("attack_cooldown_ms", 0)) <= 0:
+					u["attack_cooldown_ms"] = 1650
+					return {"state": "combat_lunge", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+				return {"state": "prowl", "velocity": Vector3.ZERO, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+			return {"state": "run", "velocity": dir_p * eff_speed * 1.12, "facing_yaw": atan2(dir_p.x, dir_p.z)}
+
+
+func _alert_squad(squad_id: String, caller_id: String) -> void:
+	if squad_id.is_empty() or not _squads.has(squad_id):
+		return
+	var sq: Dictionary = _squads[squad_id] as Dictionary
+	sq["alerted"] = true
+	sq["rally_timer_ms"] = 12000
+	sq["alert_caller_id"] = caller_id
+	_squads[squad_id] = sq
+	for mid_raw: Variant in (sq.get("member_ids", []) as Array):
+		var mid: String = str(mid_raw)
+		if _unit_state.has(mid):
+			var mu: Dictionary = _unit_state[mid] as Dictionary
+			mu["aggro_timer_ms"] = maxi(int(mu.get("aggro_timer_ms", 0)), 10000)
+			_unit_state[mid] = mu
+
+
+func _is_squad_alerted(squad_id: String) -> bool:
+	if squad_id.is_empty() or not _squads.has(squad_id):
+		return false
+	return bool((_squads[squad_id] as Dictionary).get("alerted", false))
+
+
+func _find_nearest_lit_campfire(pos: Vector3, max_dist: float) -> Dictionary:
+	var best_d: float = max_dist
+	var best: Dictionary = {}
+	for cid_raw: Variant in _campfires.keys():
+		var cf: Dictionary = _campfires[cid_raw] as Dictionary
+		if not bool(cf.get("lit", false)):
+			continue
+		var d: float = pos.distance_to(cf["pos"] as Vector3)
+		if d <= best_d:
+			best_d = d
+			best = cf
+	return best
+
+
+# =============================================================================
+# 3. Clade Dignity Gating & Audit API
+# =============================================================================
+
+func is_state_allowed_for_clade(clade: String, state_name: String) -> bool:
+	var nc: String = clade.strip_edges().to_lower()
+	var ns: String = state_name.strip_edges().to_lower()
+	if CLADE_FORBIDDEN_STATES.has(nc):
+		if (CLADE_FORBIDDEN_STATES[nc] as Array).has(ns):
+			return false
+	return true
+
+
+func try_force_creature_action(creature_id: String, action_name: String) -> Dictionary:
+	if not _unit_state.has(creature_id):
+		return {"ok": false, "reason": "unknown_creature", "creature_id": creature_id}
+	var u: Dictionary = _unit_state[creature_id] as Dictionary
+	var clade: String = str(u.get("clade", "pack_hostile"))
+	if not is_state_allowed_for_clade(clade, action_name):
+		_dignity_violations_blocked += 1
+		return {
+			"ok": false,
+			"reason": "dignity_gate_rejected",
+			"creature_id": creature_id,
+			"clade": clade,
+			"rejected_action": action_name,
+		}
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("apply_creature_state_override"):
+		var ov: Dictionary = _npc_ecology.call("apply_creature_state_override", creature_id, {
+			"emergent_state": action_name,
+			"strict_dignity_reject": true,
+		}) as Dictionary
+		if not bool(ov.get("ok", false)):
+			_dignity_violations_blocked += 1
+			return ov
+		u["ecology_state"] = str(ov.get("emergent_state", action_name))
+		u["active_primitive"] = str(ov.get("active_primitive", action_name))
+		_unit_state[creature_id] = u
+		_record_state_history(creature_id, str(u["ecology_state"]))
+		return ov
+	return {"ok": true, "creature_id": creature_id, "emergent_state": action_name}
+
+
+func audit_clade_dignity() -> Dictionary:
+	var violations: Array[Dictionary] = []
+	for cid_raw: Variant in _unit_state.keys():
+		var cid: String = str(cid_raw)
+		var u: Dictionary = _unit_state[cid] as Dictionary
+		var clade: String = str(u.get("clade", ""))
+		var hist: Array = _state_history.get(cid, []) as Array
+		for st_raw: Variant in hist:
+			var st: String = str(st_raw)
+			if not is_state_allowed_for_clade(clade, st):
+				violations.append({"creature_id": cid, "clade": clade, "state": st})
+		var act_p: String = str(u.get("active_primitive", ""))
+		if not is_state_allowed_for_clade(clade, act_p):
+			violations.append({"creature_id": cid, "clade": clade, "primitive": act_p})
+	return {
+		"ok": violations.is_empty(),
+		"violation_count": violations.size(),
+		"violations": violations,
+		"blocked_attempts": _dignity_violations_blocked,
+	}
+
+
+func _dignified_fallback_state(clade: String, species_id: String) -> String:
+	if clade == "apex":
+		return "wing_mantle" if (species_id.contains("drake") or species_id.contains("dragon")) else "territorial_roar"
+	if clade == "construct":
+		return "hydraulic_brace"
+	if clade == "herbivore":
+		return "ear_flick_alert"
+	return "patrol"
+
+
+# =============================================================================
+# 4. Tactile Melee Sword Combos ([1]), Elemental Staff Synergies ([3]/[4]) & Loot
+# =============================================================================
+
+func perform_sword_combo(
+	origin: Vector3,
+	forward: Vector3,
+	player_node: Node = null,
+	combo_step_override: int = -1
+) -> Dictionary:
+	var fwd_xz: Vector3 = Vector3(forward.x, 0.0, forward.z)
+	if fwd_xz.length_squared() > 1e-6:
+		fwd_xz = fwd_xz.normalized()
+	else:
+		fwd_xz = Vector3(0.0, 0.0, -1.0)
+
+	if combo_step_override >= 1 and combo_step_override <= 3:
+		_combo_step = combo_step_override
+	elif _combo_window_ms > 0:
+		_combo_step = (_combo_step % 3) + 1
+	else:
+		_combo_step = 1
+	_combo_window_ms = SWORD_COMBO_WINDOW_MS
+
+	var step_idx: int = clampi(_combo_step - 1, 0, 2)
+	var combo_mult: float = SWORD_COMBO_MULTIPLIERS[step_idx]
+	var reach_m: float = SWORD_COMBO_REACH_M[step_idx]
+	var base_stun_s: float = SWORD_COMBO_STUN_S[step_idx]
+	var kb_mag: float = SWORD_COMBO_KB[step_idx]
+	var is_finisher: bool = (_combo_step == 3)
+
+	var hero_atk: float = _resolve_hero_atk()
+	var base_dmg: float = (22.0 + hero_atk * 0.55) * combo_mult
+
+	_play_sfx("sword_swing", origin)
+
+	var hits: Array[Dictionary] = []
+	var defeated_ids: Array[String] = []
+	var loot_events: Array[Dictionary] = []
+	var reactions: Array[String] = []
+	var popups_emitted: Array[Dictionary] = []
+
+	var unit_ids: Array = _unit_state.keys()
+	unit_ids.sort()
+	for uid_raw: Variant in unit_ids:
+		var cid: String = str(uid_raw)
+		var u: Dictionary = _unit_state[cid] as Dictionary
+		if not bool(u.get("alive", true)):
+			continue
+		if str(u.get("disposition", "passive")) != "hostile":
+			continue
+		var c_node: Node3D = _get_creature_node(cid)
+		if c_node == null:
+			continue
+
+		var c_pos: Vector3 = _get_creature_pos(cid)
+		var delta_v: Vector3 = c_pos - origin
+		var horiz: Vector3 = Vector3(delta_v.x, 0.0, delta_v.z)
+		var dist: float = horiz.length()
+		if dist > reach_m:
+			continue
+		var dir_xz: Vector3 = horiz.normalized() if dist > 0.05 else fwd_xz
+		if dist > 1.5 and fwd_xz.dot(dir_xz) < 0.35:
+			continue
+
+		var reaction: String = ""
+		var react_mult: float = 1.0
+		if str(u.get("element_status", "")) == "frozen":
+			reaction = "shatter"
+			react_mult = 1.40
+			u["element_status"] = ""
+			u["status_timer_ms"] = 0
+			reactions.append("shatter")
+
+		var eff_def: float = float(u.get("effective_def", u.get("def", 10.0)))
+		var final_dmg: float = maxf(2.0, snappedf(base_dmg * react_mult - eff_def * 0.25, 0.1))
+		var next_hp: float = maxf(0.0, float(u["hp"]) - final_dmg)
+		u["hp"] = next_hp
+		u["aggro_timer_ms"] = maxi(int(u.get("aggro_timer_ms", 0)), 10000)
+
+		var stun_s: float = base_stun_s + (0.55 if reaction == "shatter" else 0.0)
+		u["stun_timer_ms"] = maxi(int(u.get("stun_timer_ms", 0)), int(round(stun_s * 1000.0)))
+		u["telegraph_remaining_ms"] = 0
+
+		var kb_vec: Vector3 = dir_xz * kb_mag
+		var pushed_pos: Vector3 = c_pos + dir_xz * (0.45 if is_finisher else 0.22)
+		pushed_pos.y = (u["home_pos"] as Vector3).y
+
+		var defeated: bool = next_hp <= 0.0
+		var yielded_now: bool = false
+		if defeated:
+			u["alive"] = false
+			defeated_ids.append(cid)
+			var drop: Dictionary = _grant_creature_loot(u, c_pos)
+			loot_events.append(drop)
+		elif next_hp <= float(u["max_hp"]) * 0.30 and _is_evolvable_species(str(u["species_id"])) and not bool(u.get("evolved", false)):
+			u["defeat_yield_eligible"] = true
+			u["yielded"] = true
+			yielded_now = true
+
+		_unit_state[cid] = u
+		_push_combat_state_to_ecology(u, pushed_pos, kb_vec, "death" if defeated else "stagger")
+
+		var pop_dir: Vector3 = (dir_xz + Vector3(0.0, 0.8, 0.0)).normalized()
+		var pop_pos: Vector3 = c_pos + Vector3(0.0, 1.45, 0.0) + dir_xz * 0.35
+		var pop_txt: String = "-%d%s" % [int(round(final_dmg)), "!" if is_finisher else ""]
+		var pop_rec: Dictionary = _emit_directional_popup(
+			pop_pos,
+			pop_txt,
+			pop_dir,
+			Color(1.0, 0.86, 0.38, 1.0) if is_finisher else Color(1.0, 0.95, 0.82, 1.0),
+			1.35 if is_finisher else 1.10,
+			is_finisher or not reaction.is_empty(),
+			player_node
+		)
+		popups_emitted.append(pop_rec)
+		if reaction == "shatter":
+			_play_sfx("ice_shatter", c_node.position)
+			popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.45, 0.0), "SHATTER!", Vector3.UP, Color(0.62, 0.94, 1.0, 1.0), 1.45, true, player_node))
+
+		hits.append({
+			"creature_id": cid,
+			"name_zh": str(u["name_zh"]),
+			"combo_step": _combo_step,
+			"damage": final_dmg,
+			"stagger_s": stun_s,
+			"knockback_vec": kb_vec,
+			"reaction": reaction,
+			"hp_remaining": next_hp,
+			"max_hp": float(u["max_hp"]),
+			"defeated": defeated,
+			"yielded": yielded_now,
+			"commander_buff_active": bool(u["commander_buff_active"]),
+		})
+
+	var hitstop_s: float = 0.0
+	if not hits.is_empty():
+		hitstop_s = 0.065 if (is_finisher or not reactions.is_empty()) else 0.045
+		_trigger_hitstop(hitstop_s, is_finisher, fwd_xz, player_node)
+		_play_sfx("hit_crit" if (is_finisher or not reactions.is_empty()) else "hit_impact", origin + fwd_xz * 2.2)
+
+	var report: Dictionary = {
+		"ok": true,
+		"action": "sword_combo",
+		"combo_step": _combo_step,
+		"combo_mult": combo_mult,
+		"hit_count": hits.size(),
+		"hits": hits,
+		"defeated_ids": defeated_ids,
+		"reactions": reactions,
+		"loot_events": loot_events,
+		"hitstop_s": hitstop_s,
+		"popups": popups_emitted,
+	}
+	combat_hit_resolved.emit(report)
+	return report
+
+
+func cast_elemental_staff(
+	element: String,
+	origin: Vector3,
+	forward: Vector3,
+	player_node: Node = null
+) -> Dictionary:
+	var norm_elem: String = element.strip_edges().to_lower()
+	if norm_elem == "ice":
+		norm_elem = "frost"
+	if not (norm_elem in ["water", "fire", "frost", "lightning"]):
+		return {"ok": false, "reason": "unsupported_element", "element": element}
+
+	var fwd_xz: Vector3 = Vector3(forward.x, 0.0, forward.z)
+	if fwd_xz.length_squared() > 1e-6:
+		fwd_xz = fwd_xz.normalized()
+	else:
+		fwd_xz = Vector3(0.0, 0.0, -1.0)
+
+	var cast_sfx: String = "spell_water" if norm_elem == "water" else ("spell_fire" if norm_elem == "fire" else "spell_ice")
+	_play_sfx(cast_sfx, origin)
+
+	var hero_mag: float = _resolve_hero_mag()
+	var base_dmg: float = 20.0 + hero_mag * 0.65
+	var max_range: float = 11.5
+
+	var hits: Array[Dictionary] = []
+	var synergies: Array[String] = []
+	var steam_aoe_targets: Array[String] = []
+	var chain_aoe_targets: Array[String] = []
+	var defeated_ids: Array[String] = []
+	var loot_events: Array[Dictionary] = []
+	var popups_emitted: Array[Dictionary] = []
+
+	# Collect primary beam/cone targets
+	var primary_ids: Array[String] = []
+	var unit_ids: Array = _unit_state.keys()
+	unit_ids.sort()
+	for uid_raw: Variant in unit_ids:
+		var cid: String = str(uid_raw)
+		var u: Dictionary = _unit_state[cid] as Dictionary
+		if not bool(u.get("alive", true)) or str(u.get("disposition", "passive")) != "hostile":
+			continue
+		var c_node: Node3D = _get_creature_node(cid)
+		if c_node == null:
+			continue
+		var dv: Vector3 = c_node.position - origin
+		var horiz: Vector3 = Vector3(dv.x, 0.0, dv.z)
+		var dist: float = horiz.length()
+		if dist > max_range:
+			continue
+		var dir_xz: Vector3 = horiz.normalized() if dist > 0.05 else fwd_xz
+		if dist > 2.2 and fwd_xz.dot(dir_xz) < 0.35:
+			continue
+		primary_ids.append(cid)
+
+	for cid: String in primary_ids:
+		var u: Dictionary = _unit_state[cid] as Dictionary
+		if not bool(u.get("alive", true)):
+			continue
+		var c_node: Node3D = _get_creature_node(cid)
+		if c_node == null:
+			continue
+
+		var existing: String = str(u.get("element_status", "")).strip_edges().to_lower()
+		var synergy_id: String = ""
+		var mult: float = 1.0
+		var next_status: String = existing
+		var status_ms: int = int(u.get("status_timer_ms", 0))
+		var stun_ms: int = 0
+		var blind_ms: int = 0
+		var is_golem: bool = str(u.get("clade", "")) == "construct" or str(u.get("species_id", "")).contains("golem")
+
+		if (existing == "wet" and norm_elem == "fire") or (existing == "burning" and norm_elem == "water"):
+			synergy_id = "water_quench_steam"
+			mult = 1.55
+			next_status = "steamed"
+			status_ms = 3000
+			stun_ms = int(round(STEAM_AOE_STAGGER_S * 1000.0))
+			blind_ms = int(round(STEAM_AOE_BLIND_S * 1000.0))
+		elif existing == "wet" and norm_elem == "frost":
+			synergy_id = "wet_frost_shatter_freeze"
+			mult = 1.60
+			next_status = "frozen"
+			status_ms = 3800
+			stun_ms = 2600
+		elif existing == "wet" and norm_elem == "lightning":
+			synergy_id = "wet_lightning_electro_chain"
+			mult = 1.75
+			next_status = "shocked"
+			status_ms = 3000
+			stun_ms = 1200
+		elif norm_elem == "water":
+			next_status = "wet"
+			status_ms = 8000
+			if is_golem:
+				synergy_id = "thermal_shock"
+				mult = 1.35
+				stun_ms = 750
+		elif norm_elem == "fire":
+			next_status = "burning"
+			status_ms = 5500
+		elif norm_elem == "frost":
+			next_status = "chilled"
+			status_ms = 5500
+			stun_ms = 350
+		elif norm_elem == "lightning":
+			next_status = "shocked"
+			status_ms = 4000
+			stun_ms = 300
+
+		var final_dmg: float = maxf(2.0, snappedf(base_dmg * mult, 0.1))
+		var next_hp: float = maxf(0.0, float(u["hp"]) - final_dmg)
+		u["hp"] = next_hp
+		u["element_status"] = next_status
+		u["status_timer_ms"] = status_ms
+		u["stun_timer_ms"] = maxi(int(u.get("stun_timer_ms", 0)), stun_ms)
+		u["blind_timer_ms"] = maxi(int(u.get("blind_timer_ms", 0)), blind_ms)
+		u["aggro_timer_ms"] = maxi(int(u.get("aggro_timer_ms", 0)), 10000)
+
+		var defeated: bool = next_hp <= 0.0
+		if defeated:
+			u["alive"] = false
+			defeated_ids.append(cid)
+			loot_events.append(_grant_creature_loot(u, c_node.position))
+		elif next_hp <= float(u["max_hp"]) * 0.30 and _is_evolvable_species(str(u["species_id"])) and not bool(u.get("evolved", false)):
+			u["defeat_yield_eligible"] = true
+			u["yielded"] = true
+
+		_unit_state[cid] = u
+		var kb_dir: Vector3 = Vector3(c_node.position.x - origin.x, 0.0, c_node.position.z - origin.z)
+		kb_dir = kb_dir.normalized() if kb_dir.length() > 0.05 else fwd_xz
+		_push_combat_state_to_ecology(u, c_node.position, kb_dir * 3.2, "death" if defeated else ("stagger" if stun_ms > 0 else "hit_flinch"))
+
+		var pop_pos: Vector3 = c_node.position + Vector3(0.0, 1.5, 0.0)
+		popups_emitted.append(_emit_directional_popup(pop_pos, "-%d" % int(round(final_dmg)), kb_dir, _color_for_element(norm_elem), 1.25 if not synergy_id.is_empty() else 1.1, not synergy_id.is_empty(), player_node))
+
+		if not synergy_id.is_empty():
+			synergies.append(synergy_id)
+			_mirror_synergy_to_rpg(synergy_id, cid, int(round(final_dmg)), norm_elem)
+			var syn_record: Dictionary = {
+				"synergy_id": synergy_id,
+				"primary_target_id": cid,
+				"damage": final_dmg,
+				"blind_s": float(blind_ms) / 1000.0,
+				"stagger_s": float(stun_ms) / 1000.0,
+			}
+			_synergy_log.append(syn_record)
+			elemental_synergy_resolved.emit(synergy_id, cid, syn_record)
+
+			if synergy_id == "water_quench_steam":
+				_play_sfx("steam_hiss", c_node.position)
+				_play_sfx("hit_crit", c_node.position)
+				popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.5, 0.0), "STEAM QUENCH! [BLIND]", Vector3.UP, Color(1.0, 0.86, 0.34, 1.0), 1.48, true, player_node))
+				steam_aoe_targets.append(cid)
+				# AoE blind + stagger + splash damage to all nearby hostiles within STEAM_AOE_RADIUS_M
+				var aoe_hits: Array[String] = _apply_steam_aoe_around(cid, c_node.position, snappedf(base_dmg * 0.65, 0.1), defeated_ids, loot_events, player_node)
+				for aid: String in aoe_hits:
+					if not steam_aoe_targets.has(aid):
+						steam_aoe_targets.append(aid)
+			elif synergy_id == "wet_frost_shatter_freeze":
+				_play_sfx("ice_shatter", c_node.position)
+				_play_sfx("hit_crit", c_node.position)
+				popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.5, 0.0), "SHATTER FREEZE!", Vector3.UP, Color(0.56, 0.92, 1.0, 1.0), 1.45, true, player_node))
+			elif synergy_id == "wet_lightning_electro_chain":
+				_play_sfx("hit_crit", c_node.position)
+				popups_emitted.append(_emit_directional_popup(pop_pos + Vector3(0.0, 0.5, 0.0), "ELECTRO CHAIN!", Vector3.UP, Color(0.76, 0.82, 1.0, 1.0), 1.45, true, player_node))
+				chain_aoe_targets = _apply_electro_chain_around(cid, c_node.position, snappedf(base_dmg * 0.70, 0.1), defeated_ids, loot_events)
+
+		hits.append({
+			"creature_id": cid,
+			"name_zh": str(u["name_zh"]),
+			"element": norm_elem,
+			"damage": final_dmg,
+			"synergy": synergy_id,
+			"element_status": str(u["element_status"]),
+			"blind_s": float(int(u["blind_timer_ms"])) / 1000.0,
+			"stagger_s": float(int(u["stun_timer_ms"])) / 1000.0,
+			"hp_remaining": next_hp,
+			"defeated": defeated,
+		})
+
+	var hitstop_s: float = 0.0
+	if not synergies.is_empty():
+		hitstop_s = 0.055
+		_trigger_hitstop(hitstop_s, true, fwd_xz, player_node)
+	elif not hits.is_empty():
+		_play_sfx("hit_impact", origin + fwd_xz * 3.0)
+
+	var report: Dictionary = {
+		"ok": true,
+		"action": "elemental_staff",
+		"element": norm_elem,
+		"hit_count": hits.size(),
+		"hits": hits,
+		"synergies": synergies,
+		"steam_aoe_targets": steam_aoe_targets,
+		"chain_aoe_targets": chain_aoe_targets,
+		"defeated_ids": defeated_ids,
+		"loot_events": loot_events,
+		"hitstop_s": hitstop_s,
+		"popups": popups_emitted,
+	}
+	combat_hit_resolved.emit(report)
+	return report
+
+
+func _apply_steam_aoe_around(
+	source_id: String,
+	center: Vector3,
+	aoe_dmg: float,
+	defeated_ids: Array[String],
+	loot_events: Array[Dictionary],
+	player_node: Node
+) -> Array[String]:
+	var affected: Array[String] = []
+	var uids: Array = _unit_state.keys()
+	uids.sort()
+	for uid_raw: Variant in uids:
+		var cid: String = str(uid_raw)
+		if cid == source_id:
+			continue
+		var u: Dictionary = _unit_state[cid] as Dictionary
+		if not bool(u.get("alive", true)) or str(u.get("disposition", "passive")) != "hostile":
+			continue
+		var c_node: Node3D = _get_creature_node(cid)
+		if c_node == null:
+			continue
+		if c_node.position.distance_to(center) > STEAM_AOE_RADIUS_M:
+			continue
+
+		var next_hp: float = maxf(0.0, float(u["hp"]) - aoe_dmg)
+		u["hp"] = next_hp
+		u["element_status"] = "steamed"
+		u["status_timer_ms"] = 2500
+		u["blind_timer_ms"] = maxi(int(u.get("blind_timer_ms", 0)), int(round(STEAM_AOE_BLIND_S * 1000.0)))
+		u["stun_timer_ms"] = maxi(int(u.get("stun_timer_ms", 0)), int(round(STEAM_AOE_STAGGER_S * 1000.0)))
+		var defeated: bool = next_hp <= 0.0
+		if defeated:
+			u["alive"] = false
+			defeated_ids.append(cid)
+			loot_events.append(_grant_creature_loot(u, c_node.position))
+		_unit_state[cid] = u
+		_push_combat_state_to_ecology(u, c_node.position, Vector3.ZERO, "death" if defeated else "stagger")
+		_emit_directional_popup(c_node.position + Vector3(0.0, 1.5, 0.0), "BLIND -%d" % int(round(aoe_dmg)), Vector3.UP, Color(0.96, 0.90, 0.56, 1.0), 1.15, true, player_node)
+		affected.append(cid)
+	return affected
+
+
+func _apply_electro_chain_around(
+	source_id: String,
+	center: Vector3,
+	chain_dmg: float,
+	defeated_ids: Array[String],
+	loot_events: Array[Dictionary]
+) -> Array[String]:
+	var affected: Array[String] = []
+	var uids: Array = _unit_state.keys()
+	uids.sort()
+	for uid_raw: Variant in uids:
+		var cid: String = str(uid_raw)
+		if cid == source_id:
+			continue
+		var u: Dictionary = _unit_state[cid] as Dictionary
+		if not bool(u.get("alive", true)) or str(u.get("disposition", "passive")) != "hostile":
+			continue
+		var c_node: Node3D = _get_creature_node(cid)
+		if c_node == null or c_node.position.distance_to(center) > ELECTRO_CHAIN_RADIUS_M:
+			continue
+		var next_hp: float = maxf(0.0, float(u["hp"]) - chain_dmg)
+		u["hp"] = next_hp
+		u["element_status"] = "shocked"
+		u["status_timer_ms"] = 2800
+		u["stun_timer_ms"] = maxi(int(u.get("stun_timer_ms", 0)), 900)
+		var defeated: bool = next_hp <= 0.0
+		if defeated:
+			u["alive"] = false
+			defeated_ids.append(cid)
+			loot_events.append(_grant_creature_loot(u, c_node.position))
+		_unit_state[cid] = u
+		_push_combat_state_to_ecology(u, c_node.position, Vector3.ZERO, "death" if defeated else "stagger")
+		affected.append(cid)
+	return affected
+
+
+func _grant_creature_loot(u: Dictionary, drop_pos: Vector3) -> Dictionary:
+	if bool(u.get("loot_dropped", false)):
+		return {"creature_id": str(u["id"]), "items": {}, "gold": 0, "xp": 0}
+	u["loot_dropped"] = true
+
+	var sp: String = str(u.get("species_id", "")).strip_edges().to_lower()
+	var items: Dictionary = {}
+	if SPECIES_LOOT_TABLES.has(sp):
+		items = (SPECIES_LOOT_TABLES[sp] as Dictionary).duplicate(true)
+	else:
+		var canon_sp: String = _canonical_species_key(sp)
+		if SPECIES_LOOT_TABLES.has(canon_sp):
+			items = (SPECIES_LOOT_TABLES[canon_sp] as Dictionary).duplicate(true)
+		else:
+			items = {"monster_fang": 1, "iron_scrap": 1}
+
+	var gold: int = int(u.get("gold_drop", 20))
+	var xp: int = int(u.get("xp_reward", 40))
+	_total_gold_earned += gold
+	_total_xp_earned += xp
+
+	for item_raw: Variant in items.keys():
+		var item_id: String = str(item_raw)
+		var qty: int = int(items[item_raw])
+		if qty <= 0:
+			continue
+		_loot_inventory[item_id] = int(_loot_inventory.get(item_id, 0)) + qty
+	_loot_inventory["copper"] = int(_loot_inventory.get("copper", 0)) + gold
+
+	# Auto-feed [I] Inventory & [K] Workshop recipe feedstocks
+	_sync_inventory_to_world_and_hud()
+
+	if _rpg_progression != null and is_instance_valid(_rpg_progression) and _rpg_progression.has_method("award_sub_profession_xp"):
+		_rpg_progression.call("award_sub_profession_xp", maxi(10, xp / 2))
+
+	_play_sfx("coin_clink", drop_pos)
+	if _hud != null and is_instance_valid(_hud) and _hud.has_method("spawn_world_popup"):
+		var parts: PackedStringArray = PackedStringArray()
+		for k_raw: Variant in items.keys():
+			parts.append("+%d %s" % [int(items[k_raw]), str(k_raw)])
+		_hud.call("spawn_world_popup", drop_pos + Vector3(0.0, 1.9, 0.0), " ".join(parts), Color(1.0, 0.88, 0.36, 1.0), 1.12)
+
+	loot_dropped.emit(str(u["id"]), items.duplicate(true), gold, xp)
+	return {
+		"creature_id": str(u["id"]),
+		"species_id": sp,
+		"items": items.duplicate(true),
+		"gold": gold,
+		"xp": xp,
+	}
+
+
+func get_inventory() -> Dictionary:
+	return _loot_inventory.duplicate(true)
+
+
+func get_workshop_recipes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for r: Dictionary in WILDS_WORKSHOP_RECIPES:
+		var rec: Dictionary = r.duplicate(true)
+		rec["can_craft"] = can_craft_wilds_recipe(str(r["recipe_id"]))
+		out.append(rec)
+	return out
+
+
+func can_craft_wilds_recipe(recipe_id: String) -> bool:
+	for r: Dictionary in WILDS_WORKSHOP_RECIPES:
+		if str(r["recipe_id"]) == recipe_id:
+			var inputs: Dictionary = r.get("inputs", {}) as Dictionary
+			for k_raw: Variant in inputs.keys():
+				if int(_loot_inventory.get(str(k_raw), 0)) < int(inputs[k_raw]):
+					return false
+			return true
+	return false
+
+
+func craft_wilds_recipe(recipe_id: String) -> Dictionary:
+	for r: Dictionary in WILDS_WORKSHOP_RECIPES:
+		if str(r["recipe_id"]) != recipe_id:
+			continue
+		var inputs: Dictionary = r.get("inputs", {}) as Dictionary
+		for k_raw: Variant in inputs.keys():
+			var ik: String = str(k_raw)
+			if int(_loot_inventory.get(ik, 0)) < int(inputs[k_raw]):
+				return {"ok": false, "reason": "insufficient_materials", "missing_item": ik}
+		for k_raw: Variant in inputs.keys():
+			var ik: String = str(k_raw)
+			_loot_inventory[ik] = int(_loot_inventory.get(ik, 0)) - int(inputs[k_raw])
+		var out_item: String = str(r["output_item"])
+		var out_qty: int = int(r["output_qty"])
+		_crafted_items[out_item] = int(_crafted_items.get(out_item, 0)) + out_qty
+		_loot_inventory[out_item] = int(_loot_inventory.get(out_item, 0)) + out_qty
+		_play_sfx("craft_anvil", _last_player_pos)
+		_sync_inventory_to_world_and_hud()
+		return {"ok": true, "recipe_id": recipe_id, "output_item": out_item, "output_qty": out_qty}
+	return {"ok": false, "reason": "unknown_recipe", "recipe_id": recipe_id}
+
+
+func _sync_inventory_to_world_and_hud() -> void:
+	var hud_inv: Dictionary = _loot_inventory.duplicate(true)
+	# Bridge canonical wilds drops to standard [I]/[K] workshop feedstock counters
+	hud_inv["herbs"] = int(hud_inv.get("herbs", 0)) + int(_loot_inventory.get("wild_herb", 0))
+	hud_inv["iron_ore"] = int(hud_inv.get("iron_ore", 0)) + int(_loot_inventory.get("iron_scrap", 0))
+	hud_inv["ember_shards"] = int(hud_inv.get("ember_shards", 0)) + int(_loot_inventory.get("slime_core", 0))
+
+	if _world_root != null and is_instance_valid(_world_root):
+		var w_inv: Variant = _world_root.get("_inventory")
+		if w_inv is Dictionary:
+			var wd: Dictionary = w_inv as Dictionary
+			for k_raw: Variant in _loot_inventory.keys():
+				var ik: String = str(k_raw)
+				wd[ik] = maxi(int(wd.get(ik, 0)), int(_loot_inventory[ik]))
+			wd["herbs"] = maxi(int(wd.get("herbs", 0)), int(hud_inv["herbs"]))
+			wd["iron_ore"] = maxi(int(wd.get("iron_ore", 0)), int(hud_inv["iron_ore"]))
+			hud_inv = wd.duplicate(true)
+
+	if _hud != null and is_instance_valid(_hud) and _hud.has_method("update_inventory"):
+		_hud.call("update_inventory", hud_inv, 0)
+
+
+# =============================================================================
+# 5. Live [E] 6-Gate Fail-Closed Naming Evolution Ritual
+# =============================================================================
+
+func grant_naming_authority(tokens: int = 1, authority_tier: int = 2, namer_id: String = "player_hero") -> void:
+	_naming_authority_tokens = maxi(0, _naming_authority_tokens + tokens)
+	_naming_authority_tier = maxi(_naming_authority_tier, authority_tier)
+	if not namer_id.strip_edges().is_empty():
+		_authorized_namers[namer_id.strip_edges()] = true
+
+
+func set_naming_authority(tokens: int, authority_tier: int) -> void:
+	_naming_authority_tokens = maxi(0, tokens)
+	_naming_authority_tier = maxi(0, authority_tier)
+
+
+func set_player_mana(mana_val: int) -> void:
+	_player_mana = clampi(mana_val, 0, maxi(_player_max_mana, mana_val))
+	if _rpg_progression != null and is_instance_valid(_rpg_progression):
+		_rpg_progression.set("_mana", _player_mana)
+
+
+func get_player_mana() -> int:
+	if _rpg_progression != null and is_instance_valid(_rpg_progression):
+		var m_var: Variant = _rpg_progression.get("_mana")
+		if m_var != null:
+			_player_mana = int(m_var)
+	return _player_mana
+
+
+func set_creature_bond(creature_id: String, bond_level: float, yielded: bool = false) -> bool:
+	if not _unit_state.has(creature_id):
+		return false
+	var u: Dictionary = _unit_state[creature_id] as Dictionary
+	u["bond_level"] = clampf(bond_level, 0.0, 1.0)
+	if yielded:
+		u["yielded"] = true
+		u["defeat_yield_eligible"] = true
+	_unit_state[creature_id] = u
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("apply_creature_state_override"):
+		_npc_ecology.call("apply_creature_state_override", creature_id, {
+			"bond_level": float(u["bond_level"]),
+			"yielded": bool(u["yielded"]),
+			"defeat_yield_eligible": bool(u["defeat_yield_eligible"]),
+		})
+	return true
+
+
+func preview_naming_ritual(
+	creature_id: String,
+	given_name: String,
+	ritual_ctx: Dictionary = {}
+) -> Dictionary:
+	var passed_gates: Array[String] = []
+
+	# Gate 1: Target exists, alive, not yet evolved, and species has canonical evolution lineage
+	if not _unit_state.has(creature_id):
+		return {"ok": false, "failed_gate": "gate_1_species_evolvable", "reason": "unknown_creature", "passed_gates": passed_gates}
+	var u: Dictionary = _unit_state[creature_id] as Dictionary
+	if not bool(u.get("alive", false)):
+		return {"ok": false, "failed_gate": "gate_1_species_evolvable", "reason": "creature_not_alive", "passed_gates": passed_gates}
+	if bool(u.get("evolved", false)):
+		return {"ok": false, "failed_gate": "gate_1_species_evolvable", "reason": "already_evolved", "passed_gates": passed_gates}
+	var canon_sp: String = _canonical_species_key(str(u.get("species_id", "")))
+	if not EVOLUTION_PATHS.has(canon_sp):
+		return {"ok": false, "failed_gate": "gate_1_species_evolvable", "reason": "species_not_evolvable", "species_id": str(u.get("species_id", "")), "passed_gates": passed_gates}
+	var path: Dictionary = EVOLUTION_PATHS[canon_sp] as Dictionary
+	passed_gates.append("gate_1_species_evolvable")
+
+	# Gate 2: Valid, unique true name (2..24 chars, zero ' \u00b7 ', zero emoji)
+	var clean_name: String = given_name.strip_edges()
+	if clean_name.length() < 2 or clean_name.length() > 24:
+		return {"ok": false, "failed_gate": "gate_2_valid_given_name", "reason": "invalid_name_length", "passed_gates": passed_gates}
+	if clean_name.contains(" \u00b7 ") or _contains_disallowed_symbol(clean_name):
+		return {"ok": false, "failed_gate": "gate_2_valid_given_name", "reason": "invalid_name_characters", "passed_gates": passed_gates}
+	var lower_name: String = clean_name.to_lower()
+	if _claimed_names.has(lower_name) and str(_claimed_names[lower_name]) != creature_id:
+		return {"ok": false, "failed_gate": "gate_2_valid_given_name", "reason": "name_already_claimed", "passed_gates": passed_gates}
+	passed_gates.append("gate_2_valid_given_name")
+
+	# Gate 3: Bond / Defeat-Yield eligibility
+	var bond_val: float = float(u.get("bond_level", 0.0))
+	var yielded: bool = bool(u.get("yielded", false)) or bool(u.get("defeat_yield_eligible", false))
+	var min_bond: float = float(path.get("min_bond", 0.60))
+	if bond_val < min_bond and not yielded:
+		return {
+			"ok": false,
+			"failed_gate": "gate_3_bond_or_defeat_yield",
+			"reason": "insufficient_bond_or_yield",
+			"bond_level": bond_val,
+			"required_bond": min_bond,
+			"passed_gates": passed_gates,
+		}
+	passed_gates.append("gate_3_bond_or_defeat_yield")
+
+	# Gate 4: Naming authority token, tier & authorized namer
+	var namer_id: String = str(ritual_ctx.get("namer_id", "player_hero")).strip_edges()
+	var tokens_avail: int = int(ritual_ctx.get("naming_authority_tokens", _naming_authority_tokens))
+	var tier_avail: int = int(ritual_ctx.get("naming_authority_tier", _naming_authority_tier))
+	var req_tier: int = int(path.get("min_authority_tier", 1))
+	if not _authorized_namers.has(namer_id):
+		return {"ok": false, "failed_gate": "gate_4_naming_authority_token", "reason": "unauthorized_namer", "namer_id": namer_id, "passed_gates": passed_gates}
+	if tokens_avail < 1:
+		return {"ok": false, "failed_gate": "gate_4_naming_authority_token", "reason": "missing_naming_authority_token", "passed_gates": passed_gates}
+	if tier_avail < req_tier:
+		return {"ok": false, "failed_gate": "gate_4_naming_authority_token", "reason": "authority_tier_too_low", "tier": tier_avail, "required_tier": req_tier, "passed_gates": passed_gates}
+	passed_gates.append("gate_4_naming_authority_token")
+
+	# Gate 5: Player Mana cost
+	var cur_mana: int = int(ritual_ctx.get("player_mana", get_player_mana()))
+	var mana_cost: int = int(path.get("mana_cost", 35))
+	if cur_mana < mana_cost:
+		return {
+			"ok": false,
+			"failed_gate": "gate_5_mana_cost",
+			"reason": "insufficient_mana",
+			"mana": cur_mana,
+			"mana_cost": mana_cost,
+			"passed_gates": passed_gates,
+		}
+	passed_gates.append("gate_5_mana_cost")
+
+	# Gate 6: Proximity (<= 5.0m) & habitat/body-scale clearance
+	var max_dist_m: float = float(ritual_ctx.get("max_distance_m", 5.0))
+	var c_node: Node3D = _get_creature_node(creature_id)
+	var dist_m: float = 0.0
+	if ritual_ctx.has("distance_m"):
+		dist_m = float(ritual_ctx["distance_m"])
+	elif c_node != null and (ritual_ctx.has("player_pos") or _last_player_pos != Vector3.ZERO):
+		var p_pos: Vector3 = _vec3_from_variant(ritual_ctx.get("player_pos", _last_player_pos))
+		dist_m = c_node.position.distance_to(p_pos)
+	if dist_m > max_dist_m:
+		return {
+			"ok": false,
+			"failed_gate": "gate_6_proximity_and_clearance",
+			"reason": "target_out_of_ritual_range",
+			"distance_m": snappedf(dist_m, 0.01),
+			"max_distance_m": max_dist_m,
+			"passed_gates": passed_gates,
+		}
+	var avail_clear: float = float(ritual_ctx.get("available_clearance_m", 4.5))
+	var req_clear: float = float(path.get("required_clearance_m", 2.4))
+	if avail_clear < req_clear:
+		return {
+			"ok": false,
+			"failed_gate": "gate_6_proximity_and_clearance",
+			"reason": "insufficient_clearance",
+			"available_clearance_m": avail_clear,
+			"required_clearance_m": req_clear,
+			"passed_gates": passed_gates,
+		}
+	passed_gates.append("gate_6_proximity_and_clearance")
+
+	return {
+		"ok": true,
+		"creature_id": creature_id,
+		"from_species": str(u["species_id"]),
+		"to_species": str(path["to_species"]),
+		"given_name": clean_name,
+		"namer_id": namer_id,
+		"mana_cost": mana_cost,
+		"path": path.duplicate(true),
+		"passed_gates": passed_gates,
+		"gate_count": passed_gates.size(),
+	}
+
+
+func perform_naming_ritual(
+	creature_id: String,
+	given_name: String,
+	ritual_ctx: Dictionary = {}
+) -> Dictionary:
+	var preview: Dictionary = preview_naming_ritual(creature_id, given_name, ritual_ctx)
+	if not bool(preview.get("ok", false)):
+		_play_sfx("ui_error", _last_player_pos)
+		naming_ritual_resolved.emit(preview)
+		return preview
+
+	# All 6 gates passed -> atomic commit!
+	var path: Dictionary = preview["path"] as Dictionary
+	var clean_name: String = str(preview["given_name"])
+	var mana_cost: int = int(preview["mana_cost"])
+	var namer_id: String = str(preview["namer_id"])
+
+	var cur_mana: int = get_player_mana()
+	set_player_mana(maxi(0, cur_mana - mana_cost))
+	if not ritual_ctx.has("naming_authority_tokens"):
+		_naming_authority_tokens = maxi(0, _naming_authority_tokens - 1)
+
+	var u: Dictionary = _unit_state[creature_id] as Dictionary
+	var prev_species: String = str(u["species_id"])
+	var to_species: String = str(path["to_species"])
+	var to_rank: String = str(path["promoted_rank"])
+	var to_role: String = str(path["promoted_role"])
+	var rcfg: Dictionary = RANK_CONFIG[to_rank] as Dictionary
+	var rlcfg: Dictionary = ROLE_CONFIG[to_role] as Dictionary
+
+	var new_max_hp: float = snappedf(float(u["max_hp"]) * float(path["hp_mult"]), 1.0)
+	var new_atk: float = snappedf(float(u["atk"]) * float(path["atk_mult"]), 1.0)
+	var new_def: float = snappedf(float(u["def"]) * float(path["def_mult"]), 1.0)
+	var new_scale: float = float(path["scale_mult"])
+	var aura_col: Color = path["aura_color"] as Color
+	var aura_energy: float = float(path["aura_energy"])
+	var title_zh: String = str(path["title_zh"])
+	var display_name: String = "%s「%s」" % [title_zh, clean_name]
+
+	u["species_id"] = to_species
+	u["family_id"] = str(path["to_family_id"])
+	u["given_name"] = clean_name
+	u["title_zh"] = title_zh
+	u["name_zh"] = display_name
+	u["rank"] = to_rank
+	u["rank_id"] = str(rcfg["rank_id"])
+	u["rank_zh"] = str(rcfg["rank_zh"])
+	u["role"] = to_role
+	u["role_id"] = str(rlcfg["role_id"])
+	u["role_zh"] = str(rlcfg["role_zh"])
+	u["is_commander"] = bool(path["is_commander"])
+	u["max_hp"] = new_max_hp
+	u["hp"] = new_max_hp
+	u["atk"] = new_atk
+	u["def"] = new_def
+	u["effective_atk"] = new_atk
+	u["effective_def"] = new_def
+	u["disposition"] = "allied"
+	u["evolved"] = true
+	u["evolution_stage"] = int(u.get("evolution_stage", 0)) + 1
+	u["visual_scale"] = new_scale
+	u["emissive_aura_color"] = aura_col
+	u["emissive_aura_energy"] = aura_energy
+	u["ecology_state"] = "idle"
+	_unit_state[creature_id] = u
+	_claimed_names[clean_name.to_lower()] = creature_id
+
+	var sq_id: String = str(u.get("squad_id", ""))
+	if not sq_id.is_empty() and bool(u["is_commander"]):
+		_register_squad_member(sq_id, creature_id, true)
+
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("apply_creature_state_override"):
+		_npc_ecology.call("apply_creature_state_override", creature_id, {
+			"species_id": to_species,
+			"family_id": str(u["family_id"]),
+			"name_zh": display_name,
+			"given_name": clean_name,
+			"title_zh": title_zh,
+			"rank": to_rank,
+			"rank_id": str(u["rank_id"]),
+			"rank_zh": str(u["rank_zh"]),
+			"role": to_role,
+			"combat_role_id": str(u["role_id"]),
+			"combat_role_zh": str(u["role_zh"]),
+			"is_commander": bool(u["is_commander"]),
+			"disposition": "allied",
+			"hp": new_max_hp,
+			"max_hp": new_max_hp,
+			"atk": new_atk,
+			"def": new_def,
+			"evolved": true,
+			"evolution_stage": int(u["evolution_stage"]),
+			"visual_scale": new_scale,
+			"emissive_aura_color": aura_col,
+			"emissive_aura_energy": aura_energy,
+			"emergent_state": "idle",
+		})
+
+	if _rpg_progression != null and is_instance_valid(_rpg_progression):
+		if _rpg_progression.has_method("register_encounter_unit"):
+			_rpg_progression.call("register_encounter_unit", creature_id, to_species, to_rank, to_role, bool(u["is_commander"]), 8, 5)
+		if _rpg_progression.has_signal("evolution_committed"):
+			_rpg_progression.emit_signal("evolution_committed", creature_id, to_species, clean_name)
+
+	var c_node: Node3D = _get_creature_node(creature_id)
+	var fx_pos: Vector3 = c_node.position if c_node != null else _last_player_pos
+	_play_sfx("evolution_fanfare", fx_pos)
+	if _hud != null and is_instance_valid(_hud):
+		if _hud.has_method("show_toast"):
+			_hud.call("show_toast", "真名演化达成: %s (%s/%s)" % [display_name, str(u["rank_zh"]), str(u["role_zh"])], 3.2)
+		if _hud.has_method("spawn_world_popup"):
+			_hud.call("spawn_world_popup", fx_pos + Vector3(0.0, 2.2, 0.0), "EVOLVED! %s" % clean_name, aura_col, 1.55)
+
+	var record: Dictionary = {
+		"creature_id": creature_id,
+		"from_species": prev_species,
+		"to_species": to_species,
+		"given_name": clean_name,
+		"title_zh": title_zh,
+		"namer_id": namer_id,
+		"rank": to_rank,
+		"role": to_role,
+		"visual_scale_x1000": int(round(new_scale * 1000.0)),
+		"aura_hex": aura_col.to_html(false),
+		"mana_spent": int(mana_cost),
+		"sim_clock_ms": int(_sim_clock_ms),
+	}
+	_evolution_history.append(record)
+
+	var result: Dictionary = {
+		"ok": true,
+		"creature_id": creature_id,
+		"from_species": prev_species,
+		"to_species": to_species,
+		"given_name": clean_name,
+		"title_zh": title_zh,
+		"name_zh": display_name,
+		"rank": to_rank,
+		"role": to_role,
+		"is_commander": bool(u["is_commander"]),
+		"max_hp": new_max_hp,
+		"atk": new_atk,
+		"def": new_def,
+		"visual_scale": new_scale,
+		"emissive_aura_color_hex": aura_col.to_html(false),
+		"emissive_aura_energy": aura_energy,
+		"mana_remaining": get_player_mana(),
+		"tokens_remaining": _naming_authority_tokens,
+		"passed_gates": preview["passed_gates"],
+		"gate_count": 6,
+		"record": record,
+	}
+	naming_ritual_resolved.emit(result)
+	return result
+
+
+func try_interact_e_naming(
+	player_pos: Vector3,
+	forward: Vector3,
+	given_name: String = "",
+	ritual_ctx: Dictionary = {}
+) -> Dictionary:
+	var best_id: String = ""
+	var best_dist: float = 5.0
+	var fwd_xz: Vector3 = Vector3(forward.x, 0.0, forward.z)
+	fwd_xz = fwd_xz.normalized() if fwd_xz.length_squared() > 1e-6 else Vector3(0.0, 0.0, -1.0)
+
+	var uids: Array = _unit_state.keys()
+	uids.sort()
+	for uid_raw: Variant in uids:
+		var cid: String = str(uid_raw)
+		var u: Dictionary = _unit_state[cid] as Dictionary
+		if not bool(u.get("alive", false)) or bool(u.get("evolved", false)):
+			continue
+		if not _is_evolvable_species(str(u["species_id"])):
+			continue
+		var cn: Node3D = _get_creature_node(cid)
+		if cn == null:
+			continue
+		var d: float = cn.position.distance_to(player_pos)
+		if d <= best_dist:
+			var dvec: Vector3 = Vector3(cn.position.x - player_pos.x, 0.0, cn.position.z - player_pos.z)
+			if d <= 2.0 or (dvec.length() > 0.05 and fwd_xz.dot(dvec.normalized()) >= 0.0):
+				best_dist = d
+				best_id = cid
+
+	if best_id.is_empty():
+		return {"ok": false, "reason": "no_evolvable_creature_in_range"}
+
+	var ctx: Dictionary = ritual_ctx.duplicate(true)
+	ctx["player_pos"] = player_pos
+	ctx["distance_m"] = best_dist
+	if given_name.strip_edges().is_empty():
+		var preview: Dictionary = preview_naming_ritual(best_id, "TempCheck", ctx)
+		return {
+			"ok": true,
+			"mode": "prompt",
+			"creature_id": best_id,
+			"prompt_text": "[E] 举行真名授名演化仪式 (%s)" % str((_unit_state[best_id] as Dictionary).get("name_zh", best_id)),
+			"ready": bool(preview.get("ok", false)),
+			"preview": preview,
+		}
+	return perform_naming_ritual(best_id, given_name, ctx)
+
+
+# =============================================================================
+# 6. Bit-Exact F5/F9 Snapshot & Restore
+# =============================================================================
+
+func export_snapshot() -> Dictionary:
+	var units_snap: Array[Dictionary] = []
+	var uids: Array = _unit_state.keys()
+	uids.sort()
+	for uid_raw: Variant in uids:
+		var cid: String = str(uid_raw)
+		var u: Dictionary = _unit_state[cid] as Dictionary
+		var pos_v: Vector3 = _get_creature_pos(cid)
+		var yaw_mrad: int = int(round(_get_creature_yaw(cid) * 1000.0))
+		var aura_c: Color = u.get("emissive_aura_color", Color(0.0, 0.0, 0.0, 0.0)) as Color
+		units_snap.append({
+			"id": cid,
+			"species_id": str(u["species_id"]),
+			"family_id": str(u["family_id"]),
+			"clade": str(u["clade"]),
+			"name_zh": str(u["name_zh"]),
+			"given_name": str(u["given_name"]),
+			"title_zh": str(u["title_zh"]),
+			"disposition": str(u["disposition"]),
+			"rank": str(u["rank"]),
+			"rank_id": str(u["rank_id"]),
+			"rank_zh": str(u["rank_zh"]),
+			"role": str(u["role"]),
+			"role_id": str(u["role_id"]),
+			"role_zh": str(u["role_zh"]),
+			"is_commander": bool(u["is_commander"]),
+			"squad_id": str(u["squad_id"]),
+			"commander_buff_active": bool(u["commander_buff_active"]),
+			"tactical_order": str(u["tactical_order"]),
+			"hp_x10": int(round(float(u["hp"]) * 10.0)),
+			"max_hp_x10": int(round(float(u["max_hp"]) * 10.0)),
+			"atk_x10": int(round(float(u["atk"]) * 10.0)),
+			"def_x10": int(round(float(u["def"]) * 10.0)),
+			"alive": bool(u["alive"]),
+			"yielded": bool(u["yielded"]),
+			"defeat_yield_eligible": bool(u["defeat_yield_eligible"]),
+			"bond_x1000": int(round(float(u["bond_level"]) * 1000.0)),
+			"evolved": bool(u["evolved"]),
+			"evolution_stage": int(u["evolution_stage"]),
+			"visual_scale_x1000": int(round(float(u["visual_scale"]) * 1000.0)),
+			"aura_rgba": [
+				clampi(int(round(aura_c.r * 255.0)), 0, 255),
+				clampi(int(round(aura_c.g * 255.0)), 0, 255),
+				clampi(int(round(aura_c.b * 255.0)), 0, 255),
+				clampi(int(round(aura_c.a * 255.0)), 0, 255),
+			],
+			"aura_energy_x100": int(round(float(u["emissive_aura_energy"]) * 100.0)),
+			"ecology_state": str(u["ecology_state"]),
+			"active_primitive": str(u["active_primitive"]),
+			"element_status": str(u["element_status"]),
+			"status_timer_ms": int(u["status_timer_ms"]),
+			"stun_timer_ms": int(u["stun_timer_ms"]),
+			"blind_timer_ms": int(u["blind_timer_ms"]),
+			"aggro_timer_ms": int(u["aggro_timer_ms"]),
+			"loot_dropped": bool(u["loot_dropped"]),
+			"pos_mm": [
+				int(round(pos_v.x * POS_QUANT_MM)),
+				int(round(pos_v.y * POS_QUANT_MM)),
+				int(round(pos_v.z * POS_QUANT_MM)),
+			],
+			"yaw_mrad": yaw_mrad,
+		})
+
+	var squads_snap: Array[Dictionary] = []
+	var sq_ids: Array = _squads.keys()
+	sq_ids.sort()
+	for sid_raw: Variant in sq_ids:
+		var sq: Dictionary = _squads[sid_raw] as Dictionary
+		var sorted_m: Array = (sq.get("member_ids", []) as Array).duplicate()
+		sorted_m.sort()
+		squads_snap.append({
+			"squad_id": str(sq["squad_id"]),
+			"commander_id": str(sq.get("commander_id", "")),
+			"member_ids": sorted_m,
+			"alerted": bool(sq.get("alerted", false)),
+			"rally_timer_ms": int(sq.get("rally_timer_ms", 0)),
+			"active_order": str(sq.get("active_order", "patrol")),
+			"orders_issued": int(sq.get("orders_issued", 0)),
+		})
+
+	var inv_sorted: Dictionary = {}
+	var ikeys: Array = _loot_inventory.keys()
+	ikeys.sort()
+	for ik_raw: Variant in ikeys:
+		inv_sorted[str(ik_raw)] = int(_loot_inventory[ik_raw])
+
+	var claimed_sorted: Dictionary = {}
+	var ckeys: Array = _claimed_names.keys()
+	ckeys.sort()
+	for ck_raw: Variant in ckeys:
+		claimed_sorted[str(ck_raw)] = str(_claimed_names[ck_raw])
+
+	var evo_hist_snap: Array[Dictionary] = []
+	for er: Dictionary in _evolution_history:
+		evo_hist_snap.append({
+			"creature_id": str(er.get("creature_id", "")),
+			"from_species": str(er.get("from_species", "")),
+			"to_species": str(er.get("to_species", "")),
+			"given_name": str(er.get("given_name", "")),
+			"title_zh": str(er.get("title_zh", "")),
+			"namer_id": str(er.get("namer_id", "")),
+			"rank": str(er.get("rank", "")),
+			"role": str(er.get("role", "")),
+			"visual_scale_x1000": int(er.get("visual_scale_x1000", 1000)),
+			"aura_hex": str(er.get("aura_hex", "")),
+			"mana_spent": int(er.get("mana_spent", 0)),
+			"sim_clock_ms": int(er.get("sim_clock_ms", 0)),
+		})
+
+	return {
+		"schema_version": SCHEMA_VERSION,
+		"sim_clock_ms": _sim_clock_ms,
+		"combo_step": _combo_step,
+		"combo_window_ms": _combo_window_ms,
+		"player_mana": get_player_mana(),
+		"player_max_mana": _player_max_mana,
+		"naming_authority_tokens": _naming_authority_tokens,
+		"naming_authority_tier": _naming_authority_tier,
+		"total_gold_earned": _total_gold_earned,
+		"total_xp_earned": _total_xp_earned,
+		"loot_inventory": inv_sorted,
+		"claimed_names": claimed_sorted,
+		"evolution_history": evo_hist_snap,
+		"squads": squads_snap,
+		"units": units_snap,
+	}
+
+
+func export_snapshot_json() -> String:
+	return JSON.stringify(export_snapshot(), "", true)
+
+
+func compute_snapshot_sha256() -> String:
+	return export_snapshot_json().sha256_text()
+
+
+func import_snapshot_json(json_str: String) -> bool:
+	var parsed: Variant = JSON.parse_string(json_str)
+	if not (parsed is Dictionary):
+		return false
+	return import_snapshot(parsed as Dictionary)
+
+
+func import_snapshot(data: Dictionary) -> bool:
+	if int(data.get("schema_version", 0)) != SCHEMA_VERSION:
+		return false
+
+	_sim_clock_ms = int(data.get("sim_clock_ms", 0))
+	_combo_step = int(data.get("combo_step", 0))
+	_combo_window_ms = int(data.get("combo_window_ms", 0))
+	_player_max_mana = int(data.get("player_max_mana", 120))
+	set_player_mana(int(data.get("player_mana", _player_max_mana)))
+	_naming_authority_tokens = int(data.get("naming_authority_tokens", 0))
+	_naming_authority_tier = int(data.get("naming_authority_tier", 0))
+	_total_gold_earned = int(data.get("total_gold_earned", 0))
+	_total_xp_earned = int(data.get("total_xp_earned", 0))
+
+	_loot_inventory.clear()
+	var inv_raw: Variant = data.get("loot_inventory", {})
+	if inv_raw is Dictionary:
+		for ik_raw: Variant in (inv_raw as Dictionary).keys():
+			_loot_inventory[str(ik_raw)] = int((inv_raw as Dictionary)[ik_raw])
+
+	_claimed_names.clear()
+	var cn_raw: Variant = data.get("claimed_names", {})
+	if cn_raw is Dictionary:
+		for ck_raw: Variant in (cn_raw as Dictionary).keys():
+			_claimed_names[str(ck_raw)] = str((cn_raw as Dictionary)[ck_raw])
+
+	_evolution_history.clear()
+	var eh_raw: Variant = data.get("evolution_history", [])
+	if eh_raw is Array:
+		for e_raw: Variant in (eh_raw as Array):
+			if e_raw is Dictionary:
+				var ed: Dictionary = e_raw as Dictionary
+				_evolution_history.append({
+					"creature_id": str(ed.get("creature_id", "")),
+					"from_species": str(ed.get("from_species", "")),
+					"to_species": str(ed.get("to_species", "")),
+					"given_name": str(ed.get("given_name", "")),
+					"title_zh": str(ed.get("title_zh", "")),
+					"namer_id": str(ed.get("namer_id", "")),
+					"rank": str(ed.get("rank", "")),
+					"role": str(ed.get("role", "")),
+					"visual_scale_x1000": int(ed.get("visual_scale_x1000", 1000)),
+					"aura_hex": str(ed.get("aura_hex", "")),
+					"mana_spent": int(ed.get("mana_spent", 0)),
+					"sim_clock_ms": int(ed.get("sim_clock_ms", 0)),
+				})
+
+	_squads.clear()
+	var sq_raw: Variant = data.get("squads", [])
+	if sq_raw is Array:
+		for s_raw: Variant in (sq_raw as Array):
+			if s_raw is Dictionary:
+				var sd: Dictionary = (s_raw as Dictionary).duplicate(true)
+				_squads[str(sd.get("squad_id", ""))] = sd
+
+	var units_raw: Variant = data.get("units", [])
+	if units_raw is Array:
+		for u_raw: Variant in (units_raw as Array):
+			if not (u_raw is Dictionary):
+				continue
+			var us: Dictionary = u_raw as Dictionary
+			var cid: String = str(us.get("id", ""))
+			if cid.is_empty() or not _unit_state.has(cid):
+				continue
+			var u: Dictionary = _unit_state[cid] as Dictionary
+			u["species_id"] = str(us.get("species_id", u["species_id"]))
+			u["family_id"] = str(us.get("family_id", u["family_id"]))
+			u["clade"] = str(us.get("clade", u["clade"]))
+			u["name_zh"] = str(us.get("name_zh", u["name_zh"]))
+			u["given_name"] = str(us.get("given_name", ""))
+			u["title_zh"] = str(us.get("title_zh", ""))
+			u["disposition"] = str(us.get("disposition", u["disposition"]))
+			u["rank"] = str(us.get("rank", u["rank"]))
+			u["rank_id"] = str(us.get("rank_id", u["rank_id"]))
+			u["rank_zh"] = str(us.get("rank_zh", u["rank_zh"]))
+			u["role"] = str(us.get("role", u["role"]))
+			u["role_id"] = str(us.get("role_id", u["role_id"]))
+			u["role_zh"] = str(us.get("role_zh", u["role_zh"]))
+			u["is_commander"] = bool(us.get("is_commander", false))
+			u["squad_id"] = str(us.get("squad_id", ""))
+			u["commander_buff_active"] = bool(us.get("commander_buff_active", false))
+			u["tactical_order"] = str(us.get("tactical_order", "patrol"))
+			u["hp"] = float(int(us.get("hp_x10", 0))) / 10.0
+			u["max_hp"] = float(int(us.get("max_hp_x10", 100))) / 10.0
+			u["atk"] = float(int(us.get("atk_x10", 180))) / 10.0
+			u["def"] = float(int(us.get("def_x10", 100))) / 10.0
+			var r_buff: bool = bool(u["commander_buff_active"])
+			u["effective_atk"] = snappedf(float(u["atk"]) * (1.0 + (float(COMMANDER_ATK_BONUS_PCT) / 100.0 if r_buff else 0.0)), 0.1)
+			u["effective_def"] = snappedf(float(u["def"]) * (1.0 + (float(COMMANDER_DEF_BONUS_PCT) / 100.0 if r_buff else 0.0)), 0.1)
+			u["alive"] = bool(us.get("alive", true))
+			u["yielded"] = bool(us.get("yielded", false))
+			u["defeat_yield_eligible"] = bool(us.get("defeat_yield_eligible", false))
+			u["bond_level"] = float(int(us.get("bond_x1000", 0))) / 1000.0
+			u["evolved"] = bool(us.get("evolved", false))
+			u["evolution_stage"] = int(us.get("evolution_stage", 0))
+			u["visual_scale"] = float(int(us.get("visual_scale_x1000", 1000))) / 1000.0
+			var rgba_raw: Variant = us.get("aura_rgba", [0, 0, 0, 0])
+			if rgba_raw is Array and (rgba_raw as Array).size() >= 4:
+				var ra: Array = rgba_raw as Array
+				u["emissive_aura_color"] = Color(
+					float(int(ra[0])) / 255.0,
+					float(int(ra[1])) / 255.0,
+					float(int(ra[2])) / 255.0,
+					float(int(ra[3])) / 255.0
+				)
+			else:
+				u["emissive_aura_color"] = Color(0.0, 0.0, 0.0, 0.0)
+			u["emissive_aura_energy"] = float(int(us.get("aura_energy_x100", 0))) / 100.0
+			u["ecology_state"] = str(us.get("ecology_state", "patrol"))
+			u["active_primitive"] = str(us.get("active_primitive", "idle"))
+			u["element_status"] = str(us.get("element_status", ""))
+			u["status_timer_ms"] = int(us.get("status_timer_ms", 0))
+			u["stun_timer_ms"] = int(us.get("stun_timer_ms", 0))
+			u["blind_timer_ms"] = int(us.get("blind_timer_ms", 0))
+			u["aggro_timer_ms"] = int(us.get("aggro_timer_ms", 0))
+			u["loot_dropped"] = bool(us.get("loot_dropped", false))
+
+			var p_arr: Array = us.get("pos_mm", [0, 0, 0]) as Array
+			var r_pos: Vector3 = Vector3(
+				float(int(p_arr[0])) / POS_QUANT_MM,
+				float(int(p_arr[1])) / POS_QUANT_MM,
+				float(int(p_arr[2])) / POS_QUANT_MM
+			)
+			var r_yaw: float = float(int(us.get("yaw_mrad", 0))) / 1000.0
+			_unit_state[cid] = u
+
+			if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("apply_creature_state_override"):
+				_npc_ecology.call("apply_creature_state_override", cid, {
+					"species_id": str(u["species_id"]),
+					"family_id": str(u["family_id"]),
+					"name_zh": str(u["name_zh"]),
+					"given_name": str(u["given_name"]),
+					"title_zh": str(u["title_zh"]),
+					"disposition": str(u["disposition"]),
+					"rank": str(u["rank"]),
+					"rank_id": str(u["rank_id"]),
+					"rank_zh": str(u["rank_zh"]),
+					"role": str(u["role"]),
+					"combat_role_id": str(u["role_id"]),
+					"combat_role_zh": str(u["role_zh"]),
+					"is_commander": bool(u["is_commander"]),
+					"hp": float(u["hp"]),
+					"max_hp": float(u["max_hp"]),
+					"atk": float(u["atk"]),
+					"def": float(u["def"]),
+					"alive": bool(u["alive"]),
+					"yielded": bool(u["yielded"]),
+					"defeat_yield_eligible": bool(u["defeat_yield_eligible"]),
+					"bond_level": float(u["bond_level"]),
+					"evolved": bool(u["evolved"]),
+					"evolution_stage": int(u["evolution_stage"]),
+					"visual_scale": float(u["visual_scale"]),
+					"emissive_aura_color": u["emissive_aura_color"],
+					"emissive_aura_energy": float(u["emissive_aura_energy"]),
+					"emergent_state": str(u["ecology_state"]),
+					"element_status": str(u["element_status"]),
+					"status_timer": float(int(u["status_timer_ms"])) / 1000.0,
+					"stun_timer": float(int(u["stun_timer_ms"])) / 1000.0,
+					"blind_timer": float(int(u["blind_timer_ms"])) / 1000.0,
+					"position": r_pos,
+					"facing_yaw": r_yaw,
+				})
+
+	_sync_inventory_to_world_and_hud()
+	return true
+
+
+# =============================================================================
+# 7. Diagnostics & Internal Helpers
+# =============================================================================
+
+func get_diagnostics() -> Dictionary:
+	return {
+		"attached": _attached,
+		"sim_clock_ms": _sim_clock_ms,
+		"tracked_creatures": _unit_state.size(),
+		"squad_count": _squads.size(),
+		"campfire_count": _campfires.size(),
+		"combo_step": _combo_step,
+		"hitstop_remaining_s": _hitstop_remaining_s,
+		"hitstop_trigger_count": _hitstop_trigger_count,
+		"combat_popup_count": _combat_popups.size(),
+		"synergy_count": _synergy_log.size(),
+		"evolution_count": _evolution_history.size(),
+		"dignity_violations_blocked": _dignity_violations_blocked,
+		"total_gold_earned": _total_gold_earned,
+		"total_xp_earned": _total_xp_earned,
+		"sfx_dispatched_count": _sfx_dispatched_log.size(),
+		"loot_inventory": _loot_inventory.duplicate(true),
+	}
+
+
+func get_combat_popups() -> Array[Dictionary]:
+	return _combat_popups.duplicate(true)
+
+
+func get_sfx_dispatched_log() -> Array[String]:
+	return _sfx_dispatched_log.duplicate()
+
+
+func _tick_unit_timers(u: Dictionary, dt_ms: int) -> void:
+	for k: String in ["status_timer_ms", "stun_timer_ms", "blind_timer_ms", "attack_cooldown_ms", "heal_cooldown_ms", "horn_cooldown_ms", "aggro_timer_ms"]:
+		var v: int = int(u.get(k, 0))
+		if v > 0:
+			var next_v: int = maxi(0, v - dt_ms)
+			u[k] = next_v
+			if k == "status_timer_ms" and next_v == 0:
+				u["element_status"] = ""
+
+
+func _push_combat_state_to_ecology(u: Dictionary, pos: Vector3, kb_vel: Vector3, anim_state: String) -> void:
+	if _npc_ecology == null or not is_instance_valid(_npc_ecology) or not _npc_ecology.has_method("apply_creature_state_override"):
+		return
+	_npc_ecology.call("apply_creature_state_override", str(u["id"]), {
+		"hp": float(u["hp"]),
+		"max_hp": float(u["max_hp"]),
+		"alive": bool(u["alive"]),
+		"yielded": bool(u["yielded"]),
+		"defeat_yield_eligible": bool(u["defeat_yield_eligible"]),
+		"element_status": str(u["element_status"]),
+		"status_timer": float(int(u["status_timer_ms"])) / 1000.0,
+		"stun_timer": float(int(u["stun_timer_ms"])) / 1000.0,
+		"blind_timer": float(int(u["blind_timer_ms"])) / 1000.0,
+		"knockback_vel": kb_vel,
+		"position": pos,
+		"emergent_state": anim_state,
+		"override_ai_ttl_s": 0.25,
+	})
+
+
+func _trigger_hitstop(duration_s: float, heavy: bool, forward: Vector3, player_node: Node) -> void:
+	_hitstop_remaining_s = maxf(_hitstop_remaining_s, duration_s)
+	_hitstop_trigger_count += 1
+	if player_node != null and is_instance_valid(player_node) and player_node.has_method("trigger_impact_hitstop"):
+		player_node.call("trigger_impact_hitstop", duration_s, 0.28 if heavy else 0.16, 4.5 if heavy else 2.8, forward)
+
+
+func _emit_directional_popup(
+	world_pos: Vector3,
+	text_val: String,
+	direction: Vector3,
+	color_val: Color,
+	scale_mult: float,
+	is_crit: bool,
+	player_node: Node
+) -> Dictionary:
+	var rec: Dictionary = {
+		"text": text_val,
+		"world_pos": world_pos,
+		"direction": direction,
+		"color": color_val,
+		"scale": scale_mult,
+		"is_crit": is_crit,
+		"sim_clock_ms": _sim_clock_ms,
+	}
+	_combat_popups.append(rec)
+	while _combat_popups.size() > 48:
+		_combat_popups.remove_at(0)
+
+	if _hud != null and is_instance_valid(_hud) and _hud.has_method("spawn_world_popup"):
+		var cam: Camera3D = null
+		if player_node != null and is_instance_valid(player_node):
+			var cam_var: Variant = player_node.get("camera")
+			if cam_var is Camera3D:
+				cam = cam_var as Camera3D
+		_hud.call("spawn_world_popup", world_pos, text_val, color_val, scale_mult, cam)
+	return rec
+
+
+func _mirror_synergy_to_rpg(synergy_id: String, target_id: String, bonus_dmg: int, norm_elem: String) -> void:
+	if _rpg_progression == null or not is_instance_valid(_rpg_progression):
+		return
+	if _rpg_progression.has_signal("elemental_synergy_triggered"):
+		_rpg_progression.emit_signal("elemental_synergy_triggered", synergy_id, target_id, bonus_dmg)
+	if _rpg_progression.has_method("award_sub_profession_xp"):
+		_rpg_progression.call("award_sub_profession_xp", 18)
+	if _rpg_progression.has_method("get_encounter_unit"):
+		var eu: Dictionary = _rpg_progression.call("get_encounter_unit", target_id) as Dictionary
+		if not eu.is_empty() and _rpg_progression.has_method("cast_skill"):
+			var sk_id: String = "ember_flare" if norm_elem == "fire" else ("frost_lance" if norm_elem == "frost" else ("storm_arc" if norm_elem == "lightning" else "water_jet"))
+			_rpg_progression.call("cast_skill", sk_id, target_id)
+
+
+func _play_sfx(cue_id: String, world_pos: Vector3) -> void:
+	_sfx_dispatched_log.append(cue_id)
+	if _audio_director != null and is_instance_valid(_audio_director) and _audio_director.has_method("play_sfx"):
+		_audio_director.call("play_sfx", cue_id, world_pos, 0.06)
+
+
+func _resolve_hero_atk() -> float:
+	if _rpg_progression != null and is_instance_valid(_rpg_progression) and _rpg_progression.has_method("compute_hero_stats"):
+		var st: Dictionary = _rpg_progression.call("compute_hero_stats") as Dictionary
+		return float(st.get("atk", 28))
+	return 28.0
+
+
+func _resolve_hero_mag() -> float:
+	if _rpg_progression != null and is_instance_valid(_rpg_progression) and _rpg_progression.has_method("compute_hero_stats"):
+		var st: Dictionary = _rpg_progression.call("compute_hero_stats") as Dictionary
+		return float(st.get("mag", 24))
+	return 24.0
+
+
+func _get_live_creature_record(creature_id: String) -> Dictionary:
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("get_creature_by_id"):
+		return _npc_ecology.call("get_creature_by_id", creature_id) as Dictionary
+	return {}
+
+
+func _get_creature_node(creature_id: String) -> Node3D:
+	var rec: Dictionary = _get_live_creature_record(creature_id)
+	var n: Variant = rec.get("node", null)
+	if n is Node3D and is_instance_valid(n):
+		return n as Node3D
+	return null
+
+
+func _get_creature_pos(creature_id: String) -> Vector3:
+	var rec: Dictionary = _get_live_creature_record(creature_id)
+	if rec.has("world_pos"):
+		return rec["world_pos"] as Vector3
+	var n: Node3D = _get_creature_node(creature_id)
+	if n != null:
+		return n.position
+	if _unit_state.has(creature_id):
+		return (_unit_state[creature_id] as Dictionary).get("home_pos", Vector3.ZERO) as Vector3
+	return Vector3.ZERO
+
+
+func _get_creature_yaw(creature_id: String) -> float:
+	var rec: Dictionary = _get_live_creature_record(creature_id)
+	if rec.has("facing_yaw"):
+		return float(rec["facing_yaw"])
+	var n: Node3D = _get_creature_node(creature_id)
+	return n.rotation.y if n != null else 0.0
+
+
+func _infer_clade(species_id: String, family_id: String, explicit_clade: String) -> String:
+	if not explicit_clade.strip_edges().is_empty():
+		return explicit_clade.strip_edges().to_lower()
+	var s: String = species_id.strip_edges().to_lower()
+	var f: String = family_id.strip_edges().to_lower()
+	if CONSTRUCT_SPECIES.has(s) or CONSTRUCT_SPECIES.has(f) or s.contains("golem") or f.contains("golem"):
+		return "construct"
+	if APEX_SPECIES.has(s) or APEX_SPECIES.has(f) or s.contains("drake") or s.contains("dragon") or s.contains("bear"):
+		return "apex"
+	if HERBIVORE_SPECIES.has(s) or HERBIVORE_SPECIES.has(f) or s.contains("deer") or s.contains("hare") or s.contains("goose") or s.contains("sheep"):
+		return "herbivore"
+	if PACK_HOSTILE_SPECIES.has(s) or PACK_HOSTILE_SPECIES.has(f) or s.contains("wolf") or s.contains("goblin") or s.contains("lizard") or s.contains("boar"):
+		return "pack_hostile"
+	return "pack_hostile"
+
+
+func _canonical_species_key(species_id: String) -> String:
+	var s: String = species_id.strip_edges().to_lower()
+	if SPECIES_ALIASES.has(s):
+		return str(SPECIES_ALIASES[s])
+	for k_raw: Variant in EVOLUTION_PATHS.keys():
+		var k: String = str(k_raw)
+		if s.contains(k):
+			return k
+	return s
+
+
+func _is_evolvable_species(species_id: String) -> bool:
+	return EVOLUTION_PATHS.has(_canonical_species_key(species_id))
+
+
+func _normalize_rank(raw: String) -> String:
+	var clean: String = raw.strip_edges().to_lower()
+	match clean:
+		"fodder":
+			return "Fodder"
+		"elite":
+			return "Elite"
+		"boss":
+			return "Boss"
+		_:
+			return "Normal"
+
+
+func _normalize_role(raw: String) -> String:
+	var clean: String = raw.strip_edges().to_lower()
+	match clean:
+		"tank", "sentry", "guard":
+			return "Tank"
+		"mage", "shaman":
+			return "Mage"
+		"ranger", "archer", "scout":
+			return "Ranger"
+		"assassin", "raider", "stalker":
+			return "Assassin"
+		"healer", "priest", "medic":
+			return "Healer"
+		_:
+			return "Warrior"
+
+
+func _color_for_element(elem: String) -> Color:
+	match elem:
+		"fire":
+			return Color(1.0, 0.46, 0.20, 1.0)
+		"water":
+			return Color(0.32, 0.78, 1.0, 1.0)
+		"frost":
+			return Color(0.58, 0.92, 1.0, 1.0)
+		"lightning":
+			return Color(0.76, 0.80, 1.0, 1.0)
+		_:
+			return Color(1.0, 0.94, 0.74, 1.0)
+
+
+func _record_state_history(creature_id: String, st: String) -> void:
+	if not _state_history.has(creature_id):
+		_state_history[creature_id] = []
+	var arr: Array = _state_history[creature_id] as Array
+	arr.append(st)
+	while arr.size() > 64:
+		arr.remove_at(0)
+	_state_history[creature_id] = arr
+
+
+func _contains_disallowed_symbol(txt: String) -> bool:
+	for i: int in range(txt.length()):
+		var cp: int = txt.unicode_at(i)
+		if cp >= 0x1F300 and cp <= 0x1FAFF:
+			return true
+		if cp >= 0x2600 and cp <= 0x27BF:
+			return true
+	return false
+
+
+func _vec3_from_variant(raw: Variant) -> Vector3:
+	if raw is Vector3:
+		return raw as Vector3
+	if raw is Array and (raw as Array).size() >= 3:
+		var a: Array = raw as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	if raw is Dictionary:
+		var d: Dictionary = raw as Dictionary
+		return Vector3(float(d.get("x", 0.0)), float(d.get("y", 0.0)), float(d.get("z", 0.0)))
+	return Vector3.ZERO
