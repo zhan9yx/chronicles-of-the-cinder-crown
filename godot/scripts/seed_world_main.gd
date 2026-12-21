@@ -40,6 +40,14 @@ const TRACK_B7_DUNGEON_DELVE_PATH: String = "res://scripts/seed_dungeon_delve_ru
 const TRACK_B8_DESTRUCTION_FIRE_PATH: String = "res://scripts/seed_destruction_fire_runtime.gd"
 const TRACK_B8_STATION_ECONOMY_PATH: String = "res://scripts/seed_station_craft_economy.gd"
 const TRACK_B9_SOCIETY_DIRECTOR_PATH: String = "res://scripts/seed_society_dialogue_director.gd"
+const V02_MICRO_LANDSCAPE_PATH: String = "res://scripts/seed_micro_landscape_runtime.gd"
+const V02_ATMOSPHERE_V2_PATH: String = "res://scripts/seed_atmosphere_weather_v2.gd"
+const V02_VESSEL_WIND_RIG_PATH: String = "res://scripts/seed_vessel_wind_rig.gd"
+const V02_SUBSYSTEM_HUB_PATH: String = "res://scripts/seed_subsystem_hub.gd"
+const V02_WORLD_PACK_SDK_PATH: String = "res://scripts/seed_world_pack_sdk.gd"
+const V02_XPBD_CLOTH_PATH: String = "res://scripts/xpbd_cloth_collider.gd"
+const V02_WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
+const V02_WATERFALL_SHADER_PATH: String = "res://shaders/seed_waterfall_volume.gdshader"
 
 const SLUICE_LOCAL_X: float = -1.33
 const SLUICE_LOCAL_Z: float = 0.0
@@ -216,6 +224,25 @@ var _using_track_b7_dungeon: bool = false
 var _using_track_b8_destruction: bool = false
 var _using_track_b8_economy: bool = false
 var _using_track_b9_society: bool = false
+var _micro_landscape: Node3D = null
+var _atmosphere_v2: Node3D = null
+var _vessel_wind_rig: Node3D = null
+var _subsystem_hub: Node = null
+var _world_pack_sdk: Node = null
+var _harbor_water_root: Node3D = null
+var _harbor_water_mat: ShaderMaterial = null
+var _waterfall_volume_mesh: MeshInstance3D = null
+var _waterfall_volume_mat: ShaderMaterial = null
+var _hero_xpbd_collider_script: Script = null
+var _hero_cape_sheet: Dictionary = {}
+var _hero_xpbd_last_audit: Dictionary = {}
+var _using_v02_micro_landscape: bool = false
+var _using_v02_atmosphere: bool = false
+var _using_v02_vessel: bool = false
+var _using_v02_subsystem_hub: bool = false
+var _using_v02_world_pack_sdk: bool = false
+var _using_v02_xpbd_cloth: bool = false
+var _anomalous_weather_cycle_idx: int = 0
 var _world_layout_cache: Dictionary = {}
 var _ecology_pop_cache: Dictionary = {}
 var _last_terrain_stream_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
@@ -492,6 +519,52 @@ func cleanup() -> void:
 		_station_economy.call("clear_stations")
 	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("clear_director"):
 		_society_director.call("clear_director")
+	if _world_pack_sdk != null and is_instance_valid(_world_pack_sdk) and _world_pack_sdk.has_method("cleanup"):
+		_world_pack_sdk.call("cleanup")
+	if _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("cleanup"):
+		_subsystem_hub.call("cleanup")
+	if _vessel_wind_rig != null and is_instance_valid(_vessel_wind_rig) and _vessel_wind_rig.has_method("shutdown"):
+		_vessel_wind_rig.call("shutdown")
+	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("shutdown"):
+		_atmosphere_v2.call("shutdown")
+	if _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("clear_world"):
+		_micro_landscape.call("clear_world")
+	if _harbor_water_root != null and is_instance_valid(_harbor_water_root):
+		for wchild: Node in _harbor_water_root.get_children():
+			if wchild is MeshInstance3D:
+				(wchild as MeshInstance3D).material_override = null
+				(wchild as MeshInstance3D).mesh = null
+		if _harbor_water_root.get_parent() != null:
+			_harbor_water_root.get_parent().remove_child(_harbor_water_root)
+		_harbor_water_root.free()
+	_harbor_water_root = null
+	if _harbor_water_mat != null:
+		_harbor_water_mat.shader = null
+	_harbor_water_mat = null
+	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
+		_waterfall_volume_mesh.material_override = null
+		_waterfall_volume_mesh.mesh = null
+		if _waterfall_volume_mesh.get_parent() != null:
+			_waterfall_volume_mesh.get_parent().remove_child(_waterfall_volume_mesh)
+		_waterfall_volume_mesh.free()
+	_waterfall_volume_mesh = null
+	if _waterfall_volume_mat != null:
+		_waterfall_volume_mat.shader = null
+	_waterfall_volume_mat = null
+	_hero_cape_sheet.clear()
+	_hero_xpbd_last_audit.clear()
+	_hero_xpbd_collider_script = null
+	_micro_landscape = null
+	_atmosphere_v2 = null
+	_vessel_wind_rig = null
+	_subsystem_hub = null
+	_world_pack_sdk = null
+	_using_v02_micro_landscape = false
+	_using_v02_atmosphere = false
+	_using_v02_vessel = false
+	_using_v02_subsystem_hub = false
+	_using_v02_world_pack_sdk = false
+	_using_v02_xpbd_cloth = false
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("clear_actors"):
 		_npc_ecology.call("clear_actors")
 	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("clear_world"):
@@ -581,6 +654,8 @@ func _init_atmosphere_and_vfx() -> void:
 		vfx_pool.prewarm_kind("flame", 2)
 		vfx_pool.prewarm_kind("ice_shards", 2)
 		vfx_pool.prewarm_kind("hit_spark", 2)
+
+	_init_v02_water_weather_and_vessel()
 
 
 func _init_hydro_mill_systems() -> void:
@@ -1110,6 +1185,11 @@ func _init_world_and_ecology() -> void:
 	_init_track_b8_destruction_and_economy()
 	_init_track_b9_society_director()
 
+	# 5b. Dynamic binding to v0.2.0 converged runtimes (Micro-Landscapes, SubsystemHub 39+30, WorldPackSdk)
+	_init_v02_micro_landscape()
+	_init_v02_subsystem_hub()
+	_init_v02_world_pack_sdk()
+
 	# 6. Hydrate & CLOTHE real sculpted voxel Hero Avatar onto PlayerController
 	_hydrate_player_voxel_avatar()
 
@@ -1250,6 +1330,279 @@ func _init_track_b9_society_director() -> void:
 		if sched is Dictionary:
 			_npc_schedule_targets = sched as Dictionary
 	_using_track_b9_society = true
+
+
+func _collect_non_wilds_capital_masks() -> Array:
+	var out: Array = []
+	var raw_masks: Array = []
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_capital_mask_rects"):
+		var rm: Variant = _world_stream.call("get_capital_mask_rects")
+		if rm is Array:
+			raw_masks = rm as Array
+	elif _world_layout_cache.has("capital_mask_rects") and _world_layout_cache["capital_mask_rects"] is Array:
+		raw_masks = _world_layout_cache["capital_mask_rects"] as Array
+	for item: Variant in raw_masks:
+		if item is Dictionary:
+			var d: Dictionary = item as Dictionary
+			if str(d.get("zone_id", "")) == "Zone W":
+				continue
+			out.append(d)
+	return out
+
+
+func _init_v02_micro_landscape() -> void:
+	if _micro_landscape != null and is_instance_valid(_micro_landscape):
+		return
+	var host: Node3D = world_stream_root if world_stream_root != null else self
+	var existing: Node = host.get_node_or_null("SeedMicroLandscapeRuntime")
+	if existing is Node3D and is_instance_valid(existing):
+		_micro_landscape = existing as Node3D
+		_using_v02_micro_landscape = true
+		return
+	if not ResourceLoader.exists(V02_MICRO_LANDSCAPE_PATH):
+		return
+	var ml_res: Resource = ResourceLoader.load(V02_MICRO_LANDSCAPE_PATH)
+	if not (ml_res is Script) or not (ml_res as Script).can_instantiate():
+		return
+	var ml_inst: Variant = (ml_res as Script).new()
+	if not (ml_inst is Node3D):
+		return
+	_micro_landscape = ml_inst as Node3D
+	_micro_landscape.name = "SeedMicroLandscapeRuntime"
+	var non_wilds_masks: Array = _collect_non_wilds_capital_masks()
+	if _micro_landscape.has_method("attach_to_world"):
+		var res_v: Variant = _micro_landscape.call(
+			"attach_to_world",
+			host,
+			_world_seed,
+			_hydrator,
+			non_wilds_masks,
+			{
+				"center_x": 0.0,
+				"center_z": -640.0,
+				"radius_m": 1650.0,
+				"scatter_count": 72,
+				"enable_collision": true,
+				"enable_scatter": true,
+			}
+		)
+		if res_v is Dictionary and bool((res_v as Dictionary).get("ok", false)):
+			_using_v02_micro_landscape = true
+		else:
+			if _micro_landscape.get_parent() == null:
+				host.add_child(_micro_landscape)
+			_using_v02_micro_landscape = true
+
+
+func _init_v02_subsystem_hub() -> void:
+	if _subsystem_hub != null and is_instance_valid(_subsystem_hub):
+		return
+	if not ResourceLoader.exists(V02_SUBSYSTEM_HUB_PATH):
+		return
+	var hub_res: Resource = ResourceLoader.load(V02_SUBSYSTEM_HUB_PATH)
+	if not (hub_res is Script):
+		return
+	var hub_v: Variant = (hub_res as Script).call("attach_to_world", self, _runtime_node, _hydrator)
+	if hub_v is Node and is_instance_valid(hub_v):
+		_subsystem_hub = hub_v as Node
+		_using_v02_subsystem_hub = true
+
+
+func _init_v02_world_pack_sdk() -> void:
+	if _world_pack_sdk != null and is_instance_valid(_world_pack_sdk):
+		return
+	var existing: Node = get_node_or_null("SeedWorldPackSdk")
+	if existing != null and is_instance_valid(existing):
+		_world_pack_sdk = existing
+		_using_v02_world_pack_sdk = true
+		return
+	if not ResourceLoader.exists(V02_WORLD_PACK_SDK_PATH):
+		return
+	var sdk_res: Resource = ResourceLoader.load(V02_WORLD_PACK_SDK_PATH)
+	if not (sdk_res is Script) or not (sdk_res as Script).can_instantiate():
+		return
+	var sdk_inst: Variant = (sdk_res as Script).new()
+	if not (sdk_inst is Node):
+		return
+	_world_pack_sdk = sdk_inst as Node
+	_world_pack_sdk.name = "SeedWorldPackSdk"
+	add_child(_world_pack_sdk)
+	_using_v02_world_pack_sdk = true
+
+
+func _make_fluid_field_texture(fill_color: Color) -> ImageTexture:
+	var img: Image = Image.create(8, 8, false, Image.FORMAT_RGBAF)
+	img.fill(fill_color)
+	return ImageTexture.create_from_image(img)
+
+
+func _init_v02_water_weather_and_vessel() -> void:
+	var water_mats: Array = []
+	var waterfall_mats: Array = []
+	var stream_parent: Node3D = world_stream_root if world_stream_root != null else self
+
+	# 1. Live Opt 1 / Opt 2 Harbor Bay water surface (driven by vessel wake & wind uniforms)
+	if _harbor_water_root == null and ResourceLoader.exists(V02_WATER_SURFACE_SHADER_PATH):
+		var w_shader: Shader = ResourceLoader.load(V02_WATER_SURFACE_SHADER_PATH) as Shader
+		if w_shader != null:
+			_harbor_water_mat = ShaderMaterial.new()
+			_harbor_water_mat.shader = w_shader
+			_harbor_water_mat.set_shader_parameter("physical_height_tex", _make_fluid_field_texture(Color(0.0, 4.5, 0.0, 0.0)))
+			_harbor_water_mat.set_shader_parameter("physical_velocity_tex", _make_fluid_field_texture(Color(0.4, -0.8, 0.0, 0.0)))
+			_harbor_water_mat.set_shader_parameter("waterwheel_wake", Vector4(-318.0, -482.0, 2.4, 1.5))
+
+			_harbor_water_root = Node3D.new()
+			_harbor_water_root.name = "HarborBayWaterSurface"
+			stream_parent.add_child(_harbor_water_root)
+
+			var bay_sections: Array[Dictionary] = [
+				{"name": "HarborChannelWater", "pos": Vector3(0.0, 0.0, -180.0), "size": Vector2(280.0, 232.0), "sub": 24},
+				{"name": "OuterSeaHorizonWater", "pos": Vector3(0.0, -0.04, 240.0), "size": Vector2(1800.0, 440.0), "sub": 20},
+			]
+			for sec: Dictionary in bay_sections:
+				var mi := MeshInstance3D.new()
+				mi.name = str(sec["name"])
+				var pm := PlaneMesh.new()
+				pm.size = sec["size"] as Vector2
+				var sub: int = int(sec["sub"])
+				pm.subdivide_width = sub
+				pm.subdivide_depth = sub
+				mi.mesh = pm
+				mi.position = sec["pos"] as Vector3
+				mi.material_override = _harbor_water_mat
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_harbor_water_root.add_child(mi)
+			water_mats.append(_harbor_water_mat)
+
+	# 2. Thick volumetric Hydro-Mill waterfall curtain (strictly gated by live _sluice_open state)
+	if _waterfall_volume_mesh == null and hydro_anchor != null and ResourceLoader.exists(V02_WATERFALL_SHADER_PATH):
+		var wf_shader: Shader = ResourceLoader.load(V02_WATERFALL_SHADER_PATH) as Shader
+		if wf_shader != null:
+			_waterfall_volume_mat = ShaderMaterial.new()
+			_waterfall_volume_mat.shader = wf_shader
+			_waterfall_volume_mat.set_shader_parameter("curtain_thickness_m", 0.88)
+			_waterfall_volume_mat.set_shader_parameter("fall_speed_mps", 9.6)
+			_waterfall_volume_mat.set_shader_parameter("aeration_core_strength", 0.94)
+			_waterfall_volume_mat.set_shader_parameter("plunge_mist_height_01", 0.30)
+
+			_waterfall_volume_mesh = MeshInstance3D.new()
+			_waterfall_volume_mesh.name = "HydroWaterfallVolume"
+			var wf_box := BoxMesh.new()
+			wf_box.size = Vector3(1.15, 6.0, 0.88)
+			wf_box.subdivide_width = 4
+			wf_box.subdivide_height = 12
+			wf_box.subdivide_depth = 3
+			_waterfall_volume_mesh.mesh = wf_box
+			_waterfall_volume_mesh.position = Vector3(-1.05, 3.15, 0.0)
+			_waterfall_volume_mesh.material_override = _waterfall_volume_mat
+			_waterfall_volume_mesh.visible = _sluice_open
+			_waterfall_volume_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			hydro_anchor.add_child(_waterfall_volume_mesh)
+			waterfall_mats.append(_waterfall_volume_mat)
+
+	# 3. Attach SeedAtmosphereWeatherV2 (Opt 2 Everyday Volumetric Weather + Opt 1/2 Water + Rare Opt 3 Hook)
+	if _atmosphere_v2 == null and ResourceLoader.exists(V02_ATMOSPHERE_V2_PATH):
+		var av2_res: Resource = ResourceLoader.load(V02_ATMOSPHERE_V2_PATH)
+		if av2_res is Script and (av2_res as Script).can_instantiate():
+			var av2_inst: Variant = (av2_res as Script).new()
+			if av2_inst is Node3D:
+				_atmosphere_v2 = av2_inst as Node3D
+				_atmosphere_v2.name = "SeedAtmosphereWeatherV2"
+				if _atmosphere_v2.has_method("attach_to_world"):
+					_atmosphere_v2.call("attach_to_world", self, sun_light, world_env, [], water_mats, waterfall_mats)
+					if _atmosphere_v2.has_method("set_day_phase"):
+						_atmosphere_v2.call("set_day_phase", _world_minutes / (24.0 * 60.0))
+					if _atmosphere_v2.has_method("set_everyday_weather"):
+						_atmosphere_v2.call("set_everyday_weather", _map_weather_id_to_v2(str(WEATHER_MODES[_weather_index]["id"])))
+					for lgt: OmniLight3D in _night_lanterns:
+						if lgt != null and is_instance_valid(lgt) and _atmosphere_v2.has_method("register_lantern_light"):
+							_atmosphere_v2.call("register_lantern_light", lgt)
+					_using_v02_atmosphere = true
+
+	# 4. Attach real-scale 30m wind-propelled Brigantine sailing in Harbor Bay (Zone A)
+	if _vessel_wind_rig == null and ResourceLoader.exists(V02_VESSEL_WIND_RIG_PATH):
+		var vr_res: Resource = ResourceLoader.load(V02_VESSEL_WIND_RIG_PATH)
+		if vr_res is Script and (vr_res as Script).can_instantiate():
+			var vr_inst: Variant = (vr_res as Script).new()
+			if vr_inst is Node3D:
+				_vessel_wind_rig = vr_inst as Node3D
+				_vessel_wind_rig.name = "HarborBrigantineRig"
+				if _vessel_wind_rig.has_method("attach_to_world"):
+					var ship_spawn := Vector3(-92.0, 0.0, -168.0)
+					var attach_res: Variant = _vessel_wind_rig.call(
+						"attach_to_world",
+						stream_parent,
+						"Brigantine",
+						ship_spawn,
+						0.0,
+						_atmosphere_v2,
+						_harbor_water_mat
+					)
+					if attach_res is Dictionary and bool((attach_res as Dictionary).get("ok", false)):
+						if _vessel_wind_rig.has_method("set_initial_state"):
+							_vessel_wind_rig.call("set_initial_state", ship_spawn, Vector3.ZERO, deg_to_rad(-24.0))
+						if _vessel_wind_rig.has_method("set_controls"):
+							_vessel_wind_rig.call("set_controls", PI * 0.42, 0.0, 0.0, true, 0.0)
+						# Pre-fill sails cleanly with harbor breeze so XPBD cloth billows immediately
+						if _vessel_wind_rig.has_method("step_vessel"):
+							for _s: int in range(4):
+								_vessel_wind_rig.call("step_vessel", 0.05)
+						_using_v02_vessel = true
+
+
+func _map_weather_id_to_v2(weather_id: String) -> String:
+	match weather_id.strip_edges().to_lower():
+		"overcast":
+			return "Overcast"
+		"rain":
+			return "Rain"
+		"ash_storm", "storm":
+			return "Storm"
+		"snow":
+			return "Snow"
+		"valley_mist":
+			return "ValleyMist"
+		_:
+			return "Clear"
+
+
+func toggle_water_render_style() -> int:
+	if _atmosphere_v2 == null or not is_instance_valid(_atmosphere_v2) or not _atmosphere_v2.has_method("set_water_render_style"):
+		return 0
+	var cur: int = int(_atmosphere_v2.call("get_water_render_style"))
+	var next_style: int = 1 if cur == 0 else 0
+	var applied: int = int(_atmosphere_v2.call("set_water_render_style", next_style))
+	if hud != null:
+		var label: String = "Opt 1 阶梯体素风格水体" if applied == 1 else "Opt 2 光学焦散深度水体"
+		hud.show_toast("水体渲染模式 [F6]: %s (底层物理严格不变)" % label, 2.0)
+	return applied
+
+
+func trigger_anomalous_weather_event(mode_name: String, event_id: String = "evt_manual_anomaly", duration_s: float = 120.0) -> Dictionary:
+	if _atmosphere_v2 == null or not is_instance_valid(_atmosphere_v2):
+		return {"accepted": false, "reason": "atmosphere_v2_unavailable"}
+	var clean_mode: String = mode_name.strip_edges()
+	var res: Dictionary
+	if clean_mode.is_empty() or clean_mode.to_lower() == "none":
+		res = _atmosphere_v2.call("clear_anomalous_event") as Dictionary
+		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
+			world_env.environment.volumetric_fog_enabled = false
+		if hud != null:
+			hud.show_toast("异常天象已消散, 恢复日常 Opt 2 体积大气", 2.0)
+		return {"accepted": true, "active_mode": "None", "state": res}
+	res = _atmosphere_v2.call("trigger_anomalous_event", clean_mode, event_id, duration_s) as Dictionary
+	if _quality_tier == "Low" and world_env != null and world_env.environment != null:
+		world_env.environment.volumetric_fog_enabled = false
+	if bool(res.get("accepted", false)) and hud != null:
+		hud.show_toast("稀有异常天象触发 [Opt 3]: %s" % str(res.get("active_mode", clean_mode)), 2.4)
+	return res
+
+
+func cycle_anomalous_weather_event() -> Dictionary:
+	var modes: Array[String] = ["ArcaneDusk", "BloodMoon", "AshTempest", "None"]
+	var target: String = modes[_anomalous_weather_cycle_idx % modes.size()]
+	_anomalous_weather_cycle_idx = (_anomalous_weather_cycle_idx + 1) % modes.size()
+	return trigger_anomalous_weather_event(target, "evt_world_%s" % target.to_lower(), 120.0)
 
 
 func _build_npc_station_anchors() -> void:
@@ -1532,8 +1885,27 @@ func _hydrate_player_voxel_avatar() -> void:
 	_hero_wearable_fitter = fitter
 	_hero_wearable_count = fitter.get_fitted_count()
 	_hero_anim_primitive = "idle"
+	_init_hero_xpbd_cloth()
 
 	player.set_avatar_eye_height_scale(float(race.get("eye_scale", 1.0)))
+
+
+func _init_hero_xpbd_cloth() -> void:
+	_hero_cape_sheet.clear()
+	_hero_xpbd_last_audit.clear()
+	_using_v02_xpbd_cloth = false
+	if _hero_avatar_node == null or not is_instance_valid(_hero_avatar_node):
+		return
+	if _hero_xpbd_collider_script == null and ResourceLoader.exists(V02_XPBD_CLOTH_PATH):
+		var sres: Resource = ResourceLoader.load(V02_XPBD_CLOTH_PATH)
+		if sres is Script:
+			_hero_xpbd_collider_script = sres as Script
+	if _hero_xpbd_collider_script == null:
+		return
+	var sheet_v: Variant = _hero_xpbd_collider_script.call("create_cape_sheet", _hero_avatar_node, 5, 7, 0.46, 0.84)
+	if sheet_v is Dictionary and not (sheet_v as Dictionary).is_empty():
+		_hero_cape_sheet = sheet_v as Dictionary
+		_using_v02_xpbd_cloth = true
 
 
 func _fit_starter_voxel_garments(
@@ -2177,6 +2549,25 @@ func _refresh_interaction_magnet_pool() -> void:
 					"node": snode,
 				})
 
+	# 7. WP-V02-B Procedural Micro-Landscape Diorama Interactables (shrines, chests, ore, campfires)
+	if _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("get_interactables"):
+		var ml_iacts: Array = _micro_landscape.call("get_interactables") as Array
+		for mi_raw: Variant in ml_iacts:
+			if mi_raw is Dictionary:
+				var mi: Dictionary = mi_raw as Dictionary
+				var did: String = str(mi.get("diorama_id", ""))
+				var aid: String = str(mi.get("anchor_id", ""))
+				pool.append({
+					"interactable_id": "micro_%s_%s" % [did, aid],
+					"interactable_kind": "micro_landscape_anchor",
+					"diorama_id": did,
+					"anchor_id": aid,
+					"interactable_label": str(mi.get("label_zh", mi.get("kind", "微景观奇观"))),
+					"interactable_hint": "按 E 探索微景观交互点",
+					"world_position": mi.get("world_pos", Vector3.ZERO) as Vector3,
+					"node": mi.get("node", null),
+				})
+
 	_interaction_ray.bind_actor_node(player)
 	_interaction_ray.set_proximity_candidates(pool)
 
@@ -2206,8 +2597,12 @@ func _wire_player_and_hud() -> void:
 				_interaction_ray.interacted.connect(_on_interacted)
 
 	if hud != null:
+		if player != null and hud.has_method("bind_player_controller"):
+			hud.bind_player_controller(player)
 		hud.configure_districts(_districts)
 		hud.configure_playable_races(PLAYABLE_RACES, _selected_character_id)
+		if hud.has_signal("hotbar_slot_selected") and not hud.hotbar_slot_selected.is_connected(select_hotbar_slot):
+			hud.hotbar_slot_selected.connect(select_hotbar_slot)
 		if not hud.modal_visibility_changed.is_connected(_on_hud_modal_changed):
 			hud.modal_visibility_changed.connect(_on_hud_modal_changed)
 		if not hud.district_fast_travel_requested.is_connected(_on_hud_fast_travel):
@@ -2260,6 +2655,8 @@ func _disconnect_signals() -> void:
 			_interaction_ray.interacted.disconnect(_on_interacted)
 
 	if hud != null and is_instance_valid(hud):
+		if hud.has_signal("hotbar_slot_selected") and hud.hotbar_slot_selected.is_connected(select_hotbar_slot):
+			hud.hotbar_slot_selected.disconnect(select_hotbar_slot)
 		if hud.modal_visibility_changed.is_connected(_on_hud_modal_changed):
 			hud.modal_visibility_changed.disconnect(_on_hud_modal_changed)
 		if hud.district_fast_travel_requested.is_connected(_on_hud_fast_travel):
@@ -2296,7 +2693,7 @@ func _input(event: InputEvent) -> void:
 			deg_to_rad(player.min_pitch_deg),
 			deg_to_rad(player.max_pitch_deg)
 		))
-		var arm_len: float = player.spring_arm.spring_length if player.spring_arm != null else 4.5
+		var arm_len: float = player.spring_arm.spring_length if player.spring_arm != null else 0.0
 		player.set_camera_orbit(yaw_deg, pitch_deg, arm_len)
 		get_viewport().set_input_as_handled()
 		return
@@ -2356,13 +2753,19 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 			quick_save()
 			return true
 		KEY_F6:
-			cycle_district()
+			toggle_water_render_style()
 			return true
 		KEY_F7:
 			cycle_playable_race()
 			return true
+		KEY_F8:
+			cycle_district()
+			return true
 		KEY_F9:
 			quick_load()
+			return true
+		KEY_F10:
+			cycle_anomalous_weather_event()
 			return true
 		KEY_J:
 			if hud != null:
@@ -2373,6 +2776,16 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 			if hud != null:
 				_refresh_hud_panels()
 				hud.toggle_panel("inventory")
+			return true
+		KEY_C:
+			if hud != null:
+				_refresh_hud_panels()
+				hud.toggle_panel("character")
+			return true
+		KEY_K:
+			if hud != null:
+				_refresh_hud_panels()
+				hud.toggle_panel("workshop")
 			return true
 		KEY_M:
 			if hud != null:
@@ -2411,11 +2824,20 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 		KEY_5:
 			select_hotbar_slot(5)
 			return true
+		KEY_6:
+			select_hotbar_slot(6)
+			return true
+		KEY_7:
+			select_hotbar_slot(7)
+			return true
+		KEY_8:
+			select_hotbar_slot(8)
+			return true
 		KEY_T:
 			if player != null:
 				player.toggle_combat_mode()
 			return true
-		KEY_C, KEY_CTRL:
+		KEY_CTRL:
 			if player != null:
 				player.trigger_roll(_get_player_forward())
 			return true
@@ -2596,6 +3018,7 @@ func _process(delta: float) -> void:
 
 	_update_night_glow(day_phase)
 	_step_ambient_vfx(delta)
+	_step_v02_subsystems(delta, day_phase)
 	_step_hero_animation_and_cloth(delta)
 	_step_combat_and_focus_fx(delta)
 	_step_track_a3_and_fallback_creatures(delta)
@@ -2633,7 +3056,41 @@ func _step_hero_animation_and_cloth(delta: float) -> void:
 
 	if _hero_wearable_fitter != null and is_instance_valid(_hero_wearable_fitter):
 		var wind_vec := Vector3(0.6, 0.0, -0.8) if str(WEATHER_MODES[_weather_index]["id"]) == "clear" else Vector3(2.4, 0.0, -1.6)
+		if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("get_wind_vector"):
+			wind_vec = _atmosphere_v2.call("get_wind_vector") as Vector3
 		_hero_wearable_fitter.step_secondary_motion(delta, player.velocity, wind_vec)
+		if _using_v02_xpbd_cloth and _hero_xpbd_collider_script != null and _hero_avatar_node != null and is_instance_valid(_hero_avatar_node) and not _hero_cape_sheet.is_empty():
+			var audit_v: Variant = _hero_xpbd_collider_script.call("step_xpbd_sheet", _hero_cape_sheet, _hero_avatar_node, delta, wind_vec, 2, 2)
+			if audit_v is Dictionary:
+				_hero_xpbd_last_audit = audit_v as Dictionary
+
+
+func _step_v02_subsystems(delta: float, day_phase: float) -> void:
+	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+	var w_id: String = str(WEATHER_MODES[_weather_index]["id"])
+
+	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+		if _atmosphere_v2.has_method("step_atmosphere"):
+			_atmosphere_v2.call("step_atmosphere", delta, p_pos)
+		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
+			world_env.environment.volumetric_fog_enabled = false
+
+	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
+		_waterfall_volume_mesh.visible = _sluice_open
+
+	if _vessel_wind_rig != null and is_instance_valid(_vessel_wind_rig) and _vessel_wind_rig.has_method("step_vessel"):
+		var v_metrics: Variant = _vessel_wind_rig.call("step_vessel", delta)
+		if v_metrics is Dictionary:
+			var vpos: Vector3 = (v_metrics as Dictionary).get("position_m", Vector3(-92.0, 0.0, -168.0)) as Vector3
+			# Keep the harbor Brigantine patrolling inside Zone A Harbor Bay channel
+			if vpos.x < -118.0 or vpos.x > 118.0 or vpos.z < -252.0 or vpos.z > -82.0:
+				var clamped := Vector3(clampf(vpos.x, -110.0, 110.0), 0.0, clampf(vpos.z, -240.0, -92.0))
+				var turn_hdg: float = float((v_metrics as Dictionary).get("heading_rad", 0.0)) + PI * 0.85
+				if _vessel_wind_rig.has_method("set_initial_state"):
+					_vessel_wind_rig.call("set_initial_state", clamped, Vector3.ZERO, turn_hdg)
+
+	if _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("step_all"):
+		_subsystem_hub.call("step_all", delta, day_phase * 24.0, w_id)
 
 
 func _update_night_glow(day_phase: float) -> void:
@@ -2856,7 +3313,7 @@ func enter_deepwell_dungeon(floor_index: int = 1) -> Dictionary:
 	if player != null:
 		player.velocity = Vector3.ZERO
 		player.global_position = res.get("spawn_pos", Vector3(0.0, -179.5, 2.5)) as Vector3
-		var arm_len: float = player.spring_arm.spring_length if player.spring_arm != null else 4.5
+		var arm_len: float = player.spring_arm.spring_length if player.spring_arm != null else 0.0
 		player.set_camera_orbit(0.0, -12.0, arm_len)
 	if atmo_ctrl != null and player != null:
 		atmo_ctrl.notify_teleport(player.global_position)
@@ -3323,12 +3780,16 @@ func _refresh_hud_panels() -> void:
 
 
 func select_hotbar_slot(slot_index: int) -> int:
-	_active_hotbar_slot = clampi(slot_index, 1, 5)
+	_active_hotbar_slot = clampi(slot_index, 1, 8)
 	_play_sfx("ui_click")
+	if player != null and player.has_method("set_viewmodel_slot"):
+		player.set_viewmodel_slot(_active_hotbar_slot)
 	if hud != null:
 		hud.set_active_hotbar_slot(_active_hotbar_slot)
-		var slot_names: Array[String] = ["晨曦长剑", "橡木水桶", "涌泉水术", "烬焰火术", "霜晶冰术"]
+		var slot_names: Array[String] = ["晨曦长剑", "橡木水桶", "涌泉水术", "烬焰火术", "精铁矿镐/冰术", "热麦饼干粮", "烬火提灯", "王城舆图"]
 		hud.show_toast("已切换至 [%d] %s" % [_active_hotbar_slot, slot_names[_active_hotbar_slot - 1]], 1.2)
+		if _active_hotbar_slot == 8:
+			hud.open_panel("map")
 	return _active_hotbar_slot
 
 
@@ -3346,6 +3807,8 @@ func trigger_primary_action() -> Dictionary:
 		1:
 			# Immediate <1-frame swing arc mesh + particle burst + recovery window (dodge-cancellable!)
 			_trigger_swing_arc_fx(origin, forward)
+			if player != null and player.has_method("trigger_viewmodel_action"):
+				player.trigger_viewmodel_action("swing")
 			_play_sfx("sword_swing", origin)
 			if player != null:
 				player.start_attack_recovery(0.20)
@@ -3362,6 +3825,8 @@ func trigger_primary_action() -> Dictionary:
 		2:
 			if bucket_controller != null:
 				bucket_controller.press_fill_action(0.15)
+				if player != null and player.has_method("trigger_viewmodel_action"):
+					player.trigger_viewmodel_action("scoop")
 				var b_vol: float = bucket_controller.get_volume_liters()
 				var b_pos: Vector3 = bucket_controller.global_position
 				_play_sfx("bucket_scoop", b_pos)
@@ -3383,6 +3848,25 @@ func trigger_primary_action() -> Dictionary:
 			return _cast_fire_spell(origin, forward, hit_point)
 		5:
 			return _cast_ice_spell(origin, forward, hit_point)
+		6:
+			if int(_inventory.get("hearth_bread", 0)) > 0:
+				_inventory["hearth_bread"] = int(_inventory["hearth_bread"]) - 1
+				if player != null:
+					player.restore_vitals(35.0, 35.0)
+				apply_player_buff("well_fed", "Well-Fed", 120.0, Color(0.42, 0.86, 0.44, 1.0))
+				_play_sfx("ui_click", origin)
+				_refresh_hud_panels()
+				return {"ok": true, "slot": 6, "action": "eat_ration"}
+			return {"ok": false, "slot": 6, "reason": "no_ration"}
+		7:
+			_play_sfx("ui_click", origin)
+			if hud != null:
+				hud.show_toast("烬火提灯已高举照明", 1.4)
+			return {"ok": true, "slot": 7, "action": "lantern_raise"}
+		8:
+			if hud != null:
+				hud.open_panel("map")
+			return {"ok": true, "slot": 8, "action": "open_map"}
 
 	return {"ok": false}
 
@@ -3449,6 +3933,8 @@ func trigger_alternate_action() -> Dictionary:
 		2:
 			if bucket_controller != null:
 				bucket_controller.press_pour_action(0.15)
+				if player != null and player.has_method("trigger_viewmodel_action"):
+					player.trigger_viewmodel_action("pour")
 				var poured_vol: float = bucket_controller.get_volume_liters()
 				var b_pos: Vector3 = bucket_controller.global_position
 				_play_sfx("bucket_pour", b_pos)
@@ -3486,6 +3972,8 @@ func _cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) ->
 	_mana = maxf(0.0, _mana - 12.0)
 	_spell_cast_id += 1
 	_trigger_spell_flash_fx(origin + forward * 1.4, "water")
+	if player != null and player.has_method("trigger_viewmodel_action"):
+		player.trigger_viewmodel_action("cast")
 	_play_sfx("spell_water", origin)
 	if player != null:
 		player.start_attack_recovery(0.18)
@@ -3538,6 +4026,8 @@ func _cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> 
 		return {"ok": false, "reason": "low_mana"}
 	_mana = maxf(0.0, _mana - 14.0)
 	_trigger_spell_flash_fx(origin + forward * 1.4, "fire")
+	if player != null and player.has_method("trigger_viewmodel_action"):
+		player.trigger_viewmodel_action("cast")
 	_play_sfx("spell_fire", origin)
 	if player != null:
 		player.start_attack_recovery(0.18)
@@ -3988,6 +4478,12 @@ func _on_interacted(meta: Dictionary) -> void:
 		"brazier":
 			if hud != null:
 				hud.push_log("%s: 用 [3] 涌泉水术可扑灭并激起蒸汽, 用 [4] 烬焰火术可重燃热羽流。" % label)
+		"micro_landscape_anchor":
+			if _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("interact_anchor"):
+				var ml_res: Dictionary = _micro_landscape.call("interact_anchor", str(meta.get("diorama_id", "")), str(meta.get("anchor_id", ""))) as Dictionary
+				if bool(ml_res.get("ok", false)) and hud != null:
+					hud.show_toast("微景观奇观交互完成: %s" % label, 2.0)
+					hud.push_log("微景观奇观: %s 状态更新为 %s。" % [label, str(ml_res.get("state", "active"))])
 		_:
 			if hud != null:
 				hud.push_log("已交互: " + label)
@@ -4330,7 +4826,7 @@ func _place_player_at_district(district_id: String, show_feedback: bool) -> void
 	if player != null:
 		player.velocity = Vector3.ZERO
 		player.global_position = target["pos"] as Vector3
-		var arm_len: float = player.spring_arm.spring_length if player.spring_arm != null else 4.5
+		var arm_len: float = player.spring_arm.spring_length if player.spring_arm != null else 0.0
 		player.set_camera_orbit(float(target.get("yaw", 0.0)), float(target.get("pitch", -14.0)), arm_len)
 
 	if atmo_ctrl != null:
@@ -4425,6 +4921,8 @@ func set_quality_tier(tier: String) -> String:
 		vfx_pool.set_quality_tier(norm.to_lower())
 	if mpm_controller != null:
 		mpm_controller.set_quality_tier(norm.to_lower())
+	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+		_atmosphere_v2.set("quality_tier", norm.to_lower())
 
 	quality_tier_changed.emit(norm)
 	if hud != null:
@@ -4508,6 +5006,14 @@ func quick_save(custom_path: String = "") -> Dictionary:
 	var society_director_json: String = ""
 	if _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("serialize_society_json"):
 		society_director_json = str(_society_director.call("serialize_society_json"))
+	var micro_landscape_json: String = ""
+	if _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("serialize_state_json"):
+		micro_landscape_json = str(_micro_landscape.call("serialize_state_json"))
+	var subsystem_hub_state: Dictionary = {}
+	if _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("save_full_hub_state"):
+		var sh_v: Variant = _subsystem_hub.call("save_full_hub_state")
+		if sh_v is Dictionary:
+			subsystem_hub_state = (sh_v as Dictionary).duplicate(true)
 
 	var state_body: Dictionary = {
 		"schema_version": 1,
@@ -4528,6 +5034,8 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		"destruction_fire_json": destruction_fire_json,
 		"station_economy_json": station_economy_json,
 		"society_director_json": society_director_json,
+		"micro_landscape_json": micro_landscape_json,
+		"subsystem_hub_state": subsystem_hub_state,
 		"player": {
 			"pos": [player_pos.x, player_pos.y, player_pos.z],
 			"yaw_deg": yaw_deg,
@@ -4635,6 +5143,13 @@ func quick_load(custom_path: String = "") -> Dictionary:
 	if atmo_ctrl != null:
 		atmo_ctrl.set_time_of_day(_world_minutes / (24.0 * 60.0))
 		atmo_ctrl.set_weather(str(WEATHER_MODES[_weather_index]["id"]))
+	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+		if _atmosphere_v2.has_method("set_day_phase"):
+			_atmosphere_v2.call("set_day_phase", _world_minutes / (24.0 * 60.0))
+		if _atmosphere_v2.has_method("set_everyday_weather"):
+			_atmosphere_v2.call("set_everyday_weather", _map_weather_id_to_v2(str(WEATHER_MODES[_weather_index]["id"])))
+		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
+			world_env.environment.volumetric_fog_enabled = false
 
 	var saved_terrain_json: String = str(env.get("terrain_edits_json", ""))
 	if not saved_terrain_json.is_empty() and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("restore_edits_json"):
@@ -4662,13 +5177,21 @@ func quick_load(custom_path: String = "") -> Dictionary:
 	if not saved_soc_json.is_empty() and _society_director != null and is_instance_valid(_society_director) and _society_director.has_method("restore_society_json"):
 		_society_director.call("restore_society_json", saved_soc_json)
 
+	var saved_ml_json: String = str(env.get("micro_landscape_json", ""))
+	if not saved_ml_json.is_empty() and _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("restore_state_json"):
+		_micro_landscape.call("restore_state_json", saved_ml_json, world_stream_root if world_stream_root != null else self, _hydrator, true)
+
+	var saved_hub_v: Variant = env.get("subsystem_hub_state", null)
+	if saved_hub_v is Dictionary and not (saved_hub_v as Dictionary).is_empty() and _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("load_full_hub_state"):
+		_subsystem_hub.call("load_full_hub_state", saved_hub_v as Dictionary)
+
 	var p_data: Dictionary = env.get("player", {}) as Dictionary
 	if player != null and not p_data.is_empty():
 		var pos_arr: Array = p_data.get("pos", [0.0, 1.4, 9.5]) as Array
 		if pos_arr.size() >= 3:
 			player.velocity = Vector3.ZERO
 			player.global_position = Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2]))
-		var arm_len: float = player.spring_arm.spring_length if player.spring_arm != null else 4.5
+		var arm_len: float = player.spring_arm.spring_length if player.spring_arm != null else 0.0
 		player.set_camera_orbit(float(p_data.get("yaw_deg", 0.0)), float(p_data.get("pitch_deg", -14.0)), arm_len)
 		var cur_v: Dictionary = player.get_vitals()
 		player.restore_vitals(float(p_data.get("hp", 100.0)) - float(cur_v["hp"]), float(p_data.get("stamina", 100.0)) - float(cur_v["stamina"]))
@@ -4810,6 +5333,7 @@ func get_sim_tick() -> int:
 
 
 func get_runtime_status() -> Dictionary:
+	var v02: Dictionary = get_v02_status()
 	return {
 		"runtime_loaded": _runtime_node != null and is_instance_valid(_runtime_node),
 		"save_loaded": _save_node != null and is_instance_valid(_save_node),
@@ -4833,6 +5357,57 @@ func get_runtime_status() -> Dictionary:
 		"track_b8_economy": _using_track_b8_economy,
 		"track_b9_society": _using_track_b9_society,
 		"hydrator_active": _hydrator != null,
+		"v02_horizon_attached": bool(v02.get("horizon_attached", false)),
+		"v02_dioramas": int(v02.get("dioramas", 0)),
+		"v02_dressed_props": int(v02.get("dressed_props", 0)),
+		"v02_default_first_person": bool(v02.get("default_first_person", false)),
+		"v02_living_npcs": int(v02.get("living_npcs", 0)),
+		"v02_vessel_rig_active": bool(v02.get("vessel_rig_active", false)),
+		"v02_atmosphere_active": bool(v02.get("atmosphere_v2_active", false)),
+		"v02_world_pack_sdk_active": bool(v02.get("world_pack_sdk_active", false)),
+		"v02_xpbd_cloth_active": bool(v02.get("xpbd_cloth_active", false)),
+	}
+
+
+func get_v02_status() -> Dictionary:
+	var horizon_attached: bool = false
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("get_horizon"):
+		var hz: Variant = _terrain_streamer.call("get_horizon")
+		horizon_attached = (hz != null and is_instance_valid(hz))
+	var diorama_count: int = 0
+	if _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("get_dioramas"):
+		diorama_count = (_micro_landscape.call("get_dioramas") as Array).size()
+	var world_stats: Dictionary = _world_layout_cache.get("stats", {}) as Dictionary
+	var dressed_props: int = int(world_stats.get("dressed_prop_count", 0))
+	var cobble_shader_active: bool = bool(world_stats.get("cobble_shader_active", false))
+	var hub_diag: Dictionary = {}
+	if _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("get_diagnostics"):
+		hub_diag = _subsystem_hub.call("get_diagnostics") as Dictionary
+	var vessel_metrics: Dictionary = {}
+	if _vessel_wind_rig != null and is_instance_valid(_vessel_wind_rig) and _vessel_wind_rig.has_method("get_vessel_metrics"):
+		vessel_metrics = _vessel_wind_rig.call("get_vessel_metrics") as Dictionary
+	var water_style: int = 0
+	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("get_water_render_style"):
+		water_style = int(_atmosphere_v2.call("get_water_render_style"))
+	return {
+		"horizon_attached": horizon_attached,
+		"dioramas": diorama_count,
+		"dressed_props": dressed_props,
+		"cobble_shader_active": cobble_shader_active,
+		"default_first_person": player.is_first_person() if (player != null and player.has_method("is_first_person")) else false,
+		"eye_height_m": player.get_eye_height() if (player != null and player.has_method("get_eye_height")) else 0.0,
+		"camera_fov_deg": player.get_camera_fov() if (player != null and player.has_method("get_camera_fov")) else 0.0,
+		"living_npcs": int(hub_diag.get("living_npc_count", 0)),
+		"activated_rust_modules": int(hub_diag.get("activated_rust_module_count", 0)),
+		"activated_godot_scripts": int(hub_diag.get("activated_godot_script_count", 0)),
+		"vessel_rig_active": _using_v02_vessel and _vessel_wind_rig != null and is_instance_valid(_vessel_wind_rig),
+		"vessel_preset": str(vessel_metrics.get("preset", "")),
+		"vessel_length_m": float(vessel_metrics.get("length_m", 0.0)),
+		"atmosphere_v2_active": _using_v02_atmosphere and _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2),
+		"water_render_style": water_style,
+		"world_pack_sdk_active": _using_v02_world_pack_sdk and _world_pack_sdk != null and is_instance_valid(_world_pack_sdk),
+		"xpbd_cloth_active": _using_v02_xpbd_cloth,
+		"xpbd_penetrations": int(_hero_xpbd_last_audit.get("penetrating_count", 0)),
 	}
 
 
@@ -5173,6 +5748,10 @@ func _on_weather_cycle() -> void:
 	var w: Dictionary = WEATHER_MODES[_weather_index]
 	if atmo_ctrl != null:
 		atmo_ctrl.set_weather(str(w["id"]))
+	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("set_everyday_weather"):
+		_atmosphere_v2.call("set_everyday_weather", _map_weather_id_to_v2(str(w["id"])))
+		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
+			world_env.environment.volumetric_fog_enabled = false
 	if fluid_interaction != null and hydro_anchor != null:
 		var ap: Vector3 = hydro_anchor.global_position
 		fluid_interaction.set_stream_environment(
@@ -5196,6 +5775,10 @@ func _on_day_night_jump() -> void:
 		_world_minutes = 9.5 * 60.0
 	if atmo_ctrl != null:
 		atmo_ctrl.set_time_of_day(_world_minutes / (24.0 * 60.0))
+	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("set_day_phase"):
+		_atmosphere_v2.call("set_day_phase", _world_minutes / (24.0 * 60.0))
+		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
+			world_env.environment.volumetric_fog_enabled = false
 	if hud != null:
 		var label: String = "静谧夜晚 (生物微光眼瞳与城灯亮起)" if int(_world_minutes / 60.0) >= 18 else "晨光晴昼"
 		hud.show_toast("昼夜切换: " + label, 2.2)

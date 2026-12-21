@@ -44,6 +44,7 @@ var _fire_quenched_ok: bool = false
 var _station_cooked_ok: bool = false
 var _naming_ritual_ok: bool = false
 var _saved_terrain_edits: int = 0
+var _v02_status: Dictionary = {}
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -259,6 +260,23 @@ func _phase_click_new_world_and_verify_mount() -> void:
 		_check(int(_hydration_summary.get("catalog", 0)) >= 90, "Expected >= 90 real baked catalog GLB hydrations (got %d)" % int(_hydration_summary.get("catalog", 0)))
 		_check(int(_hydration_summary.get("fallback", -1)) == 0, "Expected strictly 0 fallback meshes when catalog is baked (got %d)" % int(_hydration_summary.get("fallback", -1)))
 
+	# v0.2.0 Grand Integration live assertions
+	_v02_status = _world.call("get_v02_status")
+	_check(bool(_v02_status.get("horizon_attached", false)), "v0.2.0 4-ring continuous horizon must be attached")
+	_check(int(_v02_status.get("dioramas", 0)) >= 8, "v0.2.0 SeedMicroLandscapeRuntime must mount >= 8 causal dioramas (got %d)" % int(_v02_status.get("dioramas", 0)))
+	_check(int(_v02_status.get("dressed_props", 0)) >= 900, "v0.2.0 SeedCityDresser must mount >= 900 real street props (got %d)" % int(_v02_status.get("dressed_props", 0)))
+	_check(bool(_v02_status.get("cobble_shader_active", false)), "v0.2.0 procedural capital cobble relief shader must be active")
+	_check(bool(_v02_status.get("default_first_person", false)), "v0.2.0 PlayerController must default to First-Person POV (1.62m / 72 deg)")
+	_check(is_equal_approx(float(_v02_status.get("eye_height_m", 0.0)), 1.62), "v0.2.0 default 1P eye_height must be 1.62m")
+	_check(is_equal_approx(float(_v02_status.get("camera_fov_deg", 0.0)), 72.0), "v0.2.0 default 1P FOV must be 72.0 deg")
+	_check(int(_v02_status.get("living_npcs", 0)) >= 24, "v0.2.0 SeedLivingSocietyV2 must activate >= 24 living NPCs (got %d)" % int(_v02_status.get("living_npcs", 0)))
+	_check(int(_v02_status.get("activated_rust_modules", 0)) == 39, "v0.2.0 SeedSubsystemHub must activate 39 Rust modules (got %d)" % int(_v02_status.get("activated_rust_modules", 0)))
+	_check(int(_v02_status.get("activated_godot_scripts", 0)) >= 28, "v0.2.0 SeedSubsystemHub must activate >= 28 Godot subsystems (got %d)" % int(_v02_status.get("activated_godot_scripts", 0)))
+	_check(bool(_v02_status.get("vessel_rig_active", false)) and absf(float(_v02_status.get("vessel_length_m", 0.0)) - 30.0) < 0.01, "v0.2.0 30m Brigantine SeedVesselWindRig must be active in Harbor Bay")
+	_check(bool(_v02_status.get("atmosphere_v2_active", false)), "v0.2.0 SeedAtmosphereWeatherV2 must be active")
+	_check(bool(_v02_status.get("world_pack_sdk_active", false)), "v0.2.0 SeedWorldPackSdk must be initialized")
+	_check(bool(_v02_status.get("xpbd_cloth_active", false)), "v0.2.0 XpbdClothCollider cape sheet must be hooked")
+
 
 func _phase_exercise_gameplay_and_fast_travel() -> void:
 	if _world == null or not is_instance_valid(_world):
@@ -293,14 +311,18 @@ func _phase_exercise_gameplay_and_fast_travel() -> void:
 	_world.call("set_sluice_open", false)
 	_world.call("set_sluice_open", true)
 
-	# Exercise HUD panels toggle (J, I, M, F1) and clean close
+	# Exercise HUD panels toggle (I, C, M, J, K, F1) and clean close + F6 water toggle
 	var hud: SeedHud = _world.get_node_or_null("SeedHud") as SeedHud
 	if hud != null:
-		for pname: String in ["journal", "inventory", "map", "help"]:
+		for pname: String in ["journal", "inventory", "character", "workshop", "map", "help"]:
 			hud.open_panel(pname)
 			_check(hud.is_panel_open() and hud.get_active_panel() == pname, "SeedHud panel failed to open: " + pname)
 		hud.close_panels()
 		_check(not hud.is_panel_open(), "SeedHud failed to close panels")
+
+	var ws_opt1: int = int(_world.call("toggle_water_render_style"))
+	var ws_opt2: int = int(_world.call("toggle_water_render_style"))
+	_check(ws_opt1 == 1 and ws_opt2 == 0, "F6 Opt 1 <-> Opt 2 water style toggle failed (%d -> %d)" % [ws_opt1, ws_opt2])
 
 	# Exercise district fast-travel across multiple districts
 	var ft1: Dictionary = _world.call("fast_travel_to", "citadel_crown")
@@ -636,10 +658,10 @@ func _phase_verify_zero_leaks_and_finish() -> void:
 
 	var orphans_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var orphan_delta: int = orphans_after - _orphans_baseline
-	_check(orphan_delta <= 0, "Orphan node leak detected: delta=%d (before=%d after=%d)" % [orphan_delta, _orphans_baseline, orphans_after])
+	_check(orphan_delta == 0, "Orphan node leak detected: delta=%d (before=%d after=%d)" % [orphan_delta, _orphans_baseline, orphans_after])
 
 	if _failures.is_empty():
-		print("PASS live_desktop_playable_e2e checks=%d orphan_delta=%d catalog=%d fallback=%d lod_multi_vis=%d overlaps=%d landmarks=%d npcs=%d creatures=%d cmd_accepted=%d cmd_rejected=%d terrain_chunks=%d audio_sfx=%d dungeon_f=%d fire_ok=%s station_ok=%s naming_ok=%s" % [
+		print("PASS live_desktop_playable_e2e checks=%d orphan_delta=%d catalog=%d fallback=%d lod_multi_vis=%d overlaps=%d landmarks=%d npcs=%d creatures=%d cmd_accepted=%d cmd_rejected=%d terrain_chunks=%d audio_sfx=%d dungeon_f=%d fire_ok=%s station_ok=%s naming_ok=%s horizon=%s dioramas=%d dressed_props=%d fp=%s living_npcs=%d rust_mods=%d vessel_ok=%s" % [
 			_checks,
 			orphan_delta,
 			int(_hydration_summary.get("catalog", 0)),
@@ -657,6 +679,13 @@ func _phase_verify_zero_leaks_and_finish() -> void:
 			str(_fire_ignited_ok and _fire_quenched_ok),
 			str(_station_cooked_ok),
 			str(_naming_ritual_ok),
+			str(bool(_v02_status.get("horizon_attached", false))),
+			int(_v02_status.get("dioramas", 0)),
+			int(_v02_status.get("dressed_props", 0)),
+			str(bool(_v02_status.get("default_first_person", false))),
+			int(_v02_status.get("living_npcs", 0)),
+			int(_v02_status.get("activated_rust_modules", 0)),
+			str(bool(_v02_status.get("vessel_rig_active", false))),
 		])
 		quit(0)
 	else:

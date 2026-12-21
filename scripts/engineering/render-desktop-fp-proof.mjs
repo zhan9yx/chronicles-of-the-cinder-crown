@@ -1686,9 +1686,18 @@ function renderFirstPersonShot(shot, dump, binBuf, preparedArrayMeshes, prepared
   }
 
   // Depth-cleared First-Person Held Viewmodel pass (never clips into walls!)
-  const mergedHud = hudSnap ? structuredClone(hudSnap) : defaultLiveHudSnapshot(camera);
+  const shotHudSnap = (shot.hudJson && fs.existsSync(shot.hudJson))
+    ? JSON.parse(fs.readFileSync(shot.hudJson, 'utf8'))
+    : (shot.hudSnap || hudSnap);
+  const mergedHud = shotHudSnap ? structuredClone(shotHudSnap) : defaultLiveHudSnapshot(camera);
   if (shot.hudOverrides) {
     if (shot.hudOverrides.district_name_zh && mergedHud.minimap) mergedHud.minimap.district_name_zh = shot.hudOverrides.district_name_zh;
+    if (shot.hudOverrides.biome_name && mergedHud.minimap) mergedHud.minimap.biome_name = shot.hudOverrides.biome_name;
+    if (shot.hudOverrides.biome_name && mergedHud.vitals_and_buffs) mergedHud.vitals_and_buffs.biome_name = shot.hudOverrides.biome_name;
+    if (shot.hudOverrides.weather && mergedHud.minimap) mergedHud.minimap.weather = shot.hudOverrides.weather;
+    if (typeof shot.hudOverrides.bucket_liters === 'number' && mergedHud.hotbar) {
+      mergedHud.hotbar.bucket_liters = shot.hudOverrides.bucket_liters;
+    }
     if (shot.hudOverrides.active_slot && mergedHud.hotbar) {
       mergedHud.hotbar.active_slot = shot.hudOverrides.active_slot;
       for (const s of (mergedHud.hotbar.slots || [])) {
@@ -1698,6 +1707,15 @@ function renderFirstPersonShot(shot, dump, binBuf, preparedArrayMeshes, prepared
     if (shot.hudOverrides.prompt_text && mergedHud.hotbar?.interaction_prompt) {
       mergedHud.hotbar.interaction_prompt.visible = true;
       mergedHud.hotbar.interaction_prompt.text = shot.hudOverrides.prompt_text;
+    }
+    if (shot.hudOverrides.active_quests && mergedHud.quest_tracker) {
+      mergedHud.quest_tracker.active_quests = shot.hudOverrides.active_quests;
+    }
+    if (shot.hudOverrides.minimap_blips && mergedHud.minimap) {
+      mergedHud.minimap.blips = shot.hudOverrides.minimap_blips;
+    }
+    if (shot.hudOverrides.compass_markers && mergedHud.compass) {
+      mergedHud.compass.markers = shot.hudOverrides.compass_markers;
     }
   }
   if (mergedHud.compass) mergedHud.compass.heading_deg = Math.round(camera.headingDeg);
@@ -1788,6 +1806,7 @@ function parseCliArgs(argv) {
     dumpJson: '',
     dumpBin: '',
     hudJson: '',
+    shotsJson: '',
     outDir: '',
     outFile: '',
     width: 1280,
@@ -1801,6 +1820,7 @@ function parseCliArgs(argv) {
     else if (a === '--dump-json') opts.dumpJson = argv[++i] || '';
     else if (a === '--dump-bin') opts.dumpBin = argv[++i] || '';
     else if (a === '--hud-json') opts.hudJson = argv[++i] || '';
+    else if (a === '--shots-json') opts.shotsJson = argv[++i] || '';
     else if (a === '--out-dir') opts.outDir = argv[++i] || '';
     else if (a === '--out') opts.outFile = argv[++i] || '';
     else if (a === '--width') opts.width = Math.max(640, parseInt(argv[++i], 10) || 1280);
@@ -1915,7 +1935,12 @@ function main() {
     },
   ];
 
-  for (const shot of fpShots) {
+  const customShots = (opts.shotsJson && fs.existsSync(opts.shotsJson))
+    ? JSON.parse(fs.readFileSync(opts.shotsJson, 'utf8'))
+    : null;
+  const activeShots = Array.isArray(customShots) && customShots.length > 0 ? customShots : fpShots;
+
+  for (const shot of activeShots) {
     renderFirstPersonShot(shot, dump, binBuf, preparedArrayMeshes, preparedMultiMeshes, hudSnap, path.join(outDir, shot.filename), opts.width, opts.height);
   }
 }
