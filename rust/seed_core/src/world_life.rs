@@ -449,10 +449,18 @@ fn schedule_work_internal(
         }
     };
 
-    // 2. Validate 216A actual power delivery (strictly ignoring visual_wheel_angle_deg).
-    let delivered_j = power_events
-        .iter()
-        .fold(0u64, |acc, ev| acc.saturating_add(ev.delivered_work_j));
+    // 2. Validate 216A actual power delivery (strictly ignoring visual_wheel_angle_deg)
+    // and deduplicating repeated event_id records so a single ticket cannot be double-counted
+    // within the same call.
+    let mut seen_event_ids: BTreeSet<&str> = BTreeSet::new();
+    let mut delivered_j: u64 = 0;
+    for ev in power_events {
+        let id = ev.event_id.trim();
+        if id.is_empty() || !seen_event_ids.insert(id) {
+            continue;
+        }
+        delivered_j = delivered_j.saturating_add(ev.delivered_work_j);
+    }
     if worksite.required_power_j > 0 && delivered_j < worksite.required_power_j {
         return Err(WorldLifeError::InsufficientPower {
             worksite_id: worksite.worksite_id.clone(),
@@ -609,6 +617,518 @@ impl OfflineWorkLedger {
             settled: true,
             was_duplicate: false,
             receipt: Some(receipt),
+        })
+    }
+}
+
+// ============================================================================
+// Authoritative Single-Spend Energy & Work-Order Claim Ledger (Fix 4)
+// ============================================================================
+
+/// Audit record of a single atomic energy deduction against a [`PowerTicket`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PowerClaimRecord {
+    pub event_id: String,
+    pub source_id: String,
+    pub consumer_id: String,
+    pub order_id: String,
+    pub tick: u64,
+    pub amount_j: u64,
+}
+
+/// Authoritative single-spend energy delivery ticket stored inside [`PowerLedger`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PowerTicket {
+    pub event_id: String,
+    pub source_id: String,
+    pub tick: u64,
+    pub issued_j: u64,
+    pub remaining_j: u64,
+    pub visual_wheel_angle_deg: i32,
+    #[serde(default)]
+    pub claims: Vec<PowerClaimRecord>,
+}
+
+/// Outcome of crediting a [`PowerDeliveryEvent`] into [`PowerLedger`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PowerCreditOutcome {
+    Credited { event_id: String, credited_j: u64 },
+    ZeroWorkIgnored { event_id: String },
+    DuplicateIgnored { event_id: String },
+}
+
+/// Structured errors returned by [`PowerLedger`] operations.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Error)]
+pub enum PowerLedgerError {
+    #[error("power delivery event_id must not be empty")]
+    EmptyEventId,
+    #[error("conflicting payload for already-credited power event '{event_id}'")]
+    ConflictingEvent { event_id: String },
+    #[error("duplicate order '{order_id}' for worksite '{worksite_id}'")]
+    DuplicateOrder {
+        worksite_id: String,
+        order_id: String,
+    },
+    #[error("insufficient unspent power for '{consumer_id}': required {required_j} J, available {available_j} J")]
+    InsufficientPower {
+        consumer_id: String,
+        required_j: u64,
+        available_j: u64,
+    },
+    #[error("worksite order failed: {0}")]
+    WorkLife(#[from] WorldLifeError),
+}
+
+/// Deterministic batch settlement outcome returned by [`PowerLedger::settle_batch_deterministic`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PowerBatchSettlement {
+    pub credited_j: u64,
+    pub duplicate_events_ignored: usize,
+    pub accepted_receipts: Vec<WorkOrderReceipt>,
+    pub rejected_orders: Vec<(String, String)>,
+    pub consumed_j: u64,
+    pub remaining_j: u64,
+}
+
+/// Global single-spend mechanical energy ledger with sub-joule remainder carry and
+/// atomic work-order settlement.
+///
+/// Guarantees:
+/// - Every `event_id` is credited at most once across ticks; conflicting replays fail closed.
+/// - Real `WaterwheelStepReport::load_work_delta_j` carries sub-joule fractions across ticks
+///   without losing energy or synthesizing power from `angle_delta_rad`.
+/// - Failed orders (wrong item, spoiled lot, deceased worker, duplicate order, insufficient
+///   power) deduct `0 J`.
+/// - Strict conservation invariant: `total_credited_j == total_consumed_j + available_j`.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct PowerLedger {
+    tickets: BTreeMap<String, PowerTicket>,
+    #[serde(default)]
+    sub_joule_carry_j: BTreeMap<String, f64>,
+    #[serde(default)]
+    settled_orders: BTreeSet<String>,
+    total_credited_j: u64,
+    total_consumed_j: u64,
+    #[serde(default)]
+    next_auto_event_seq: u64,
+}
+
+impl PowerLedger {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn total_credited_j(&self) -> u64 {
+        self.total_credited_j
+    }
+
+    pub fn total_consumed_j(&self) -> u64 {
+        self.total_consumed_j
+    }
+
+    pub fn available_j(&self) -> u64 {
+        self.tickets
+            .values()
+            .fold(0u64, |acc, t| acc.saturating_add(t.remaining_j))
+    }
+
+    pub fn available_j_for_sources(&self, allowed_sources: Option<&[&str]>) -> u64 {
+        self.tickets
+            .values()
+            .filter(|t| {
+                t.remaining_j > 0
+                    && match allowed_sources {
+                        Some(srcs) => srcs.iter().any(|&s| s == t.source_id),
+                        None => true,
+                    }
+            })
+            .fold(0u64, |acc, t| acc.saturating_add(t.remaining_j))
+    }
+
+    pub fn sub_joule_carry(&self, source_id: &str) -> f64 {
+        self.sub_joule_carry_j
+            .get(source_id)
+            .copied()
+            .filter(|v| v.is_finite() && *v >= 0.0)
+            .unwrap_or(0.0)
+    }
+
+    pub fn total_sub_joule_carry(&self) -> f64 {
+        self.sub_joule_carry_j
+            .values()
+            .copied()
+            .filter(|v| v.is_finite() && *v >= 0.0)
+            .sum()
+    }
+
+    pub fn tickets(&self) -> &BTreeMap<String, PowerTicket> {
+        &self.tickets
+    }
+
+    pub fn settled_order_count(&self) -> usize {
+        self.settled_orders.len()
+    }
+
+    /// Strict energy conservation discrepancy (`|total_credited - (total_consumed + available)|`).
+    /// Must always equal `0`.
+    pub fn conservation_error_j(&self) -> u64 {
+        let accounted = self.total_consumed_j.saturating_add(self.available_j());
+        self.total_credited_j.abs_diff(accounted)
+    }
+
+    /// Credit a [`PowerDeliveryEvent`] into the single-spend ledger.
+    /// Identical `(event_id, source_id, tick, delivered_work_j)` replays are ignored idempotently;
+    /// same `event_id` with conflicting content fails closed with [`PowerLedgerError::ConflictingEvent`].
+    pub fn credit_delivery(
+        &mut self,
+        event: &PowerDeliveryEvent,
+    ) -> Result<PowerCreditOutcome, PowerLedgerError> {
+        let id = event.event_id.trim();
+        if id.is_empty() {
+            return Err(PowerLedgerError::EmptyEventId);
+        }
+
+        if let Some(existing) = self.tickets.get(id) {
+            if existing.source_id != event.source_id
+                || existing.tick != event.tick
+                || existing.issued_j != event.delivered_work_j
+            {
+                return Err(PowerLedgerError::ConflictingEvent {
+                    event_id: id.to_string(),
+                });
+            }
+            return Ok(PowerCreditOutcome::DuplicateIgnored {
+                event_id: id.to_string(),
+            });
+        }
+
+        let ticket = PowerTicket {
+            event_id: id.to_string(),
+            source_id: event.source_id.clone(),
+            tick: event.tick,
+            issued_j: event.delivered_work_j,
+            remaining_j: event.delivered_work_j,
+            visual_wheel_angle_deg: event.visual_wheel_angle_deg,
+            claims: Vec::new(),
+        };
+        self.tickets.insert(id.to_string(), ticket);
+
+        if event.delivered_work_j == 0 {
+            return Ok(PowerCreditOutcome::ZeroWorkIgnored {
+                event_id: id.to_string(),
+            });
+        }
+
+        self.total_credited_j = self
+            .total_credited_j
+            .saturating_add(event.delivered_work_j);
+        Ok(PowerCreditOutcome::Credited {
+            event_id: id.to_string(),
+            credited_j: event.delivered_work_j,
+        })
+    }
+
+    /// Accumulate real mechanical load work (`report.load_work_delta_j`) from
+    /// [`crate::rigid_exchange::step_waterwheel_coupling`] with exact sub-joule remainder carry.
+    ///
+    /// Strictly ignores `report.angle_delta_rad` (zero-fake-spin invariant).
+    pub fn credit_waterwheel_step(
+        &mut self,
+        source_id: &str,
+        tick: u64,
+        report: &WaterwheelStepReport,
+    ) -> Result<Option<PowerDeliveryEvent>, PowerLedgerError> {
+        let delta_j = if report.load_work_delta_j.is_finite() && report.load_work_delta_j > 0.0 {
+            report.load_work_delta_j
+        } else {
+            0.0
+        };
+        let visual_deg = if report.angle_delta_rad.is_finite() {
+            report
+                .angle_delta_rad
+                .to_degrees()
+                .round()
+                .clamp(f64::from(i32::MIN), f64::from(i32::MAX)) as i32
+        } else {
+            0
+        };
+        self.credit_continuous_work(source_id, tick, delta_j, visual_deg)
+    }
+
+    /// Accumulate real mechanical work from [`crate::hydro::HydroStepOutput`] with sub-joule carry.
+    pub fn credit_hydro_rotor_step(
+        &mut self,
+        source_id: &str,
+        tick: u64,
+        output: &crate::hydro::HydroStepOutput,
+    ) -> Result<Option<PowerDeliveryEvent>, PowerLedgerError> {
+        let delta_j = if output.signed_work_delta_j.is_finite() && output.signed_work_delta_j > 0.0 {
+            output.signed_work_delta_j
+        } else {
+            0.0
+        };
+        let visual_deg = if output.accumulated_angle_rad.is_finite() {
+            output
+                .accumulated_angle_rad
+                .to_degrees()
+                .round()
+                .clamp(i32::MIN as f32, i32::MAX as f32) as i32
+        } else {
+            0
+        };
+        self.credit_continuous_work(source_id, tick, delta_j, visual_deg)
+    }
+
+    fn credit_continuous_work(
+        &mut self,
+        source_id: &str,
+        tick: u64,
+        delta_j: f64,
+        visual_deg: i32,
+    ) -> Result<Option<PowerDeliveryEvent>, PowerLedgerError> {
+        if !delta_j.is_finite() || delta_j <= 0.0 {
+            return Ok(None);
+        }
+        let carry_entry = self
+            .sub_joule_carry_j
+            .entry(source_id.to_string())
+            .or_insert(0.0);
+        if !carry_entry.is_finite() || *carry_entry < 0.0 {
+            *carry_entry = 0.0;
+        }
+        let combined = *carry_entry + delta_j;
+        let whole_j = combined.floor().min(u64::MAX as f64) as u64;
+        *carry_entry = (combined - (whole_j as f64)).max(0.0);
+
+        if whole_j == 0 {
+            return Ok(None);
+        }
+
+        self.next_auto_event_seq = self.next_auto_event_seq.saturating_add(1);
+        let event = PowerDeliveryEvent {
+            event_id: format!(
+                "hydro:{}:t{}:s{}",
+                source_id, tick, self.next_auto_event_seq
+            ),
+            source_id: source_id.to_string(),
+            tick,
+            delivered_work_j: whole_j,
+            visual_wheel_angle_deg: visual_deg,
+        };
+        self.credit_delivery(&event)?;
+        Ok(Some(event))
+    }
+
+    /// Atomically claim and deduct `required_j` from unspent tickets ordered deterministically
+    /// by `(tick, event_id)`. Fails closed with zero deductions if insufficient energy remains.
+    pub fn claim_energy_atomic(
+        &mut self,
+        consumer_id: &str,
+        order_id: &str,
+        required_j: u64,
+        tick: u64,
+        allowed_sources: Option<&[&str]>,
+    ) -> Result<Vec<PowerClaimRecord>, PowerLedgerError> {
+        if required_j == 0 {
+            return Ok(Vec::new());
+        }
+        let available = self.available_j_for_sources(allowed_sources);
+        if available < required_j {
+            return Err(PowerLedgerError::InsufficientPower {
+                consumer_id: consumer_id.to_string(),
+                required_j,
+                available_j: available,
+            });
+        }
+
+        let mut candidate_keys: Vec<(u64, String)> = self
+            .tickets
+            .values()
+            .filter(|t| {
+                t.remaining_j > 0
+                    && match allowed_sources {
+                        Some(srcs) => srcs.iter().any(|&s| s == t.source_id),
+                        None => true,
+                    }
+            })
+            .map(|t| (t.tick, t.event_id.clone()))
+            .collect();
+        candidate_keys.sort();
+
+        let mut remaining_need = required_j;
+        let mut claims = Vec::new();
+        for (_, event_id) in candidate_keys {
+            if remaining_need == 0 {
+                break;
+            }
+            if let Some(ticket) = self.tickets.get_mut(&event_id) {
+                let take = ticket.remaining_j.min(remaining_need);
+                if take > 0 {
+                    ticket.remaining_j = ticket.remaining_j.saturating_sub(take);
+                    remaining_need = remaining_need.saturating_sub(take);
+                    let claim = PowerClaimRecord {
+                        event_id: ticket.event_id.clone(),
+                        source_id: ticket.source_id.clone(),
+                        consumer_id: consumer_id.to_string(),
+                        order_id: order_id.to_string(),
+                        tick,
+                        amount_j: take,
+                    };
+                    ticket.claims.push(claim.clone());
+                    claims.push(claim);
+                }
+            }
+        }
+
+        self.total_consumed_j = self.total_consumed_j.saturating_add(required_j);
+        Ok(claims)
+    }
+
+    /// Execute a worksite order atomically against the single-spend [`PowerLedger`].
+    ///
+    /// Rejects duplicate `(worksite_id, order_id)`, dead crew, invalid/spoiled/short lots,
+    /// or insufficient unspent energy WITHOUT deducting a single Joule or mutating input stock.
+    #[allow(clippy::too_many_arguments)]
+    pub fn schedule_work_atomic(
+        &mut self,
+        worksite: &mut Worksite,
+        crew: &mut CrewRoster,
+        lot: &mut TrackedLot,
+        order_id: impl Into<String>,
+        weather: &WeatherCondition,
+        now_tick: u64,
+        allowed_sources: Option<&[&str]>,
+    ) -> Result<WorkOrderReceipt, PowerLedgerError> {
+        let order_id = order_id.into();
+        if order_id.trim().is_empty() {
+            return Err(PowerLedgerError::WorkLife(WorldLifeError::EmptyOrderId));
+        }
+
+        let order_key = format!("{}:{}", worksite.worksite_id, order_id);
+        if self.settled_orders.contains(&order_key) {
+            return Err(PowerLedgerError::DuplicateOrder {
+                worksite_id: worksite.worksite_id.clone(),
+                order_id,
+            });
+        }
+
+        // Snapshot available unspent tickets matching allowed_sources for pre-validation.
+        let avail_events: Vec<PowerDeliveryEvent> = self
+            .tickets
+            .values()
+            .filter(|t| {
+                t.remaining_j > 0
+                    && match allowed_sources {
+                        Some(srcs) => srcs.iter().any(|&s| s == t.source_id),
+                        None => true,
+                    }
+            })
+            .map(|t| PowerDeliveryEvent {
+                event_id: t.event_id.clone(),
+                source_id: t.source_id.clone(),
+                tick: t.tick,
+                delivered_work_j: t.remaining_j,
+                visual_wheel_angle_deg: t.visual_wheel_angle_deg,
+            })
+            .collect();
+
+        // Execute fail-closed validation and commit on worksite/lot only if ALL checks pass.
+        let receipt = schedule_work_internal(
+            worksite,
+            crew,
+            lot,
+            order_id.clone(),
+            &avail_events,
+            weather,
+            now_tick,
+            None,
+            false,
+        )?;
+
+        // Deduct the exact consumed energy atomically from single-spend tickets.
+        let _ = self.claim_energy_atomic(
+            &worksite.worksite_id,
+            &order_id,
+            receipt.power_consumed_j,
+            now_tick,
+            allowed_sources,
+        )?;
+        self.settled_orders.insert(order_key);
+        Ok(receipt)
+    }
+
+    /// Deterministically credit `events` and settle `requests` (`(order_id, lot_id)`) in
+    /// canonical sorted order so permuting supply events or work orders yields identical results.
+    #[allow(clippy::too_many_arguments)]
+    pub fn settle_batch_deterministic(
+        &mut self,
+        events: &[PowerDeliveryEvent],
+        worksite: &mut Worksite,
+        crew: &mut CrewRoster,
+        lots: &mut BTreeMap<String, TrackedLot>,
+        requests: &[(String, String)],
+        weather: &WeatherCondition,
+        now_tick: u64,
+        allowed_sources: Option<&[&str]>,
+    ) -> Result<PowerBatchSettlement, PowerLedgerError> {
+        let mut sorted_events = events.to_vec();
+        sorted_events.sort_by(|a, b| a.event_id.cmp(&b.event_id));
+
+        let mut batch_credited_j: u64 = 0;
+        let mut dup_ignored: usize = 0;
+        for ev in &sorted_events {
+            if ev.event_id.trim().is_empty() {
+                continue;
+            }
+            match self.credit_delivery(ev)? {
+                PowerCreditOutcome::Credited { credited_j, .. } => {
+                    batch_credited_j = batch_credited_j.saturating_add(credited_j);
+                }
+                PowerCreditOutcome::DuplicateIgnored { .. } => {
+                    dup_ignored = dup_ignored.saturating_add(1);
+                }
+                PowerCreditOutcome::ZeroWorkIgnored { .. } => {}
+            }
+        }
+
+        let mut ordered_reqs = requests.to_vec();
+        ordered_reqs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+
+        let mut accepted_receipts = Vec::new();
+        let mut rejected_orders = Vec::new();
+        let mut batch_consumed_j: u64 = 0;
+
+        for (order_id, lot_id) in ordered_reqs {
+            let Some(lot) = lots.get_mut(&lot_id) else {
+                rejected_orders.push((order_id, format!("MissingLot:{lot_id}")));
+                continue;
+            };
+            match self.schedule_work_atomic(
+                worksite,
+                crew,
+                lot,
+                order_id.clone(),
+                weather,
+                now_tick,
+                allowed_sources,
+            ) {
+                Ok(receipt) => {
+                    batch_consumed_j = batch_consumed_j.saturating_add(receipt.power_consumed_j);
+                    accepted_receipts.push(receipt);
+                }
+                Err(err) => {
+                    rejected_orders.push((order_id, err.to_string()));
+                }
+            }
+        }
+
+        Ok(PowerBatchSettlement {
+            credited_j: batch_credited_j,
+            duplicate_events_ignored: dup_ignored,
+            accepted_receipts,
+            rejected_orders,
+            consumed_j: batch_consumed_j,
+            remaining_j: self.available_j_for_sources(allowed_sources),
         })
     }
 }

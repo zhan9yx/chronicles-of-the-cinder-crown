@@ -29,6 +29,11 @@ import {
   publishRootIndex,
   readRootIndex,
 } from './lib/atomic-publish.mjs';
+import {
+  EXPORT_SIDECAR_REVISION,
+  discoverBatchTargets,
+  exportSingleAsset,
+} from './export-assets.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -454,15 +459,613 @@ export function exportBakeFixture(outputPath = DEFAULT_OUTPUT_PATH) {
   return payload;
 }
 
+// ============================================================================
+// Real JS -> Godot Catalog Baker (Track A2)
+// Bridges src/content/packs/manifest.json into godot/assets/catalog/*.{glb,meta.json,cvox}
+// and writes atomic catalog_manifest.json.
+// ============================================================================
+
+export const DEFAULT_CATALOG_OUT_DIR = path.join(REPO_ROOT, 'godot', 'assets', 'catalog');
+export const DEFAULT_CATALOG_MAX_CVOX_BYTES = 2 * 1024 * 1024;
+export const DEFAULT_CATALOG_MAX_GLB_BYTES = 5 * 1024 * 1024;
+
+export const SEED_WORLD_GROUPS = Object.freeze({
+  megacity_landmarks: Object.freeze([
+    'l01_twin_arch_sea_gate',
+    'l02_west_double_chamber_ship',
+    'l03_east_seawall_crane_bastion',
+    'l04_west_wharf_crane_yard',
+    'l05_grand_harbor_three_arch',
+    'l06_maritime_customs_arcade_tax',
+    'l07_grand_harbor_tavern_bonded',
+    'l08_lower_gorge_waterwheel_millhouse',
+    'l09_lower_multi_arch_gorge',
+    'l10_west_cliff_hydro_hammer',
+    'l11_upper_valley_multi_arch',
+    'l12_grand_processional_stairway_mid',
+    'l13_grand_artisan_guildhall_courtyard',
+    'l14_southeast_hillside_aqueduct_east',
+    'l15_inner_rampart_check_gatehouse',
+    'l16_northwest_crescent_merchant_courtyard',
+    'l17_acropolis_colonnaded_civic_plaza',
+    'l18_twin_bell_observatory_spires',
+    'l19_high_acropolis_reservoir_master',
+    'l20_eastern_cliffside_keep_outer',
+  ]),
+  megacity_kit: Object.freeze([
+    'mc01_twin_arch_sea_gate',
+    'mc02_outer_harbor_seawall_segment',
+    'mc03_single_stage_ship_lock',
+    'mc04_harbor_crane_and_drydock_berth',
+    'mc05_three_arch_stone_bridge',
+    'mc06_double_tier_aqueduct_span',
+    'mc07_terraced_waterwheel_millhouse',
+    'mc08_customs_colonnade_hall',
+    'mc09_grand_processional_stair_spine',
+    'mc10_switchback_overlook_platform',
+    'mc11_lower_town_arcaded_shophouse',
+    'mc12_corner_inn_and_guildhouse',
+    'mc13_colossal_blind_arcade_retaining_wall',
+    'mc14_inner_rampart_check_gatehouse',
+    'mc15_acropolis_colonnade_plaza',
+    'mc16_colonnaded_domed_civic_hall',
+    'mc17_twin_belfry_observatory_spire',
+    'mc18_eastern_cliffside_keep_citadel',
+    'mc19_high_acropolis_reservoir_sluice',
+    'mc20_outer_ridge_wall_and_farmstead_shell',
+  ]),
+  v1_buildings: Object.freeze([
+    'c1_civic_morningstar_stepped_vault_auction_hall',
+    'c3_ms_bld_griffin_chancery_manor',
+    'c3_gh_bld_coral_arcade_customs_house',
+    'c9_fpt_skylit_market_arcade',
+    'c1_prem_canal_hearth_two_story_tavern',
+    'c1_civic_three_story_banquet_grand_tavern',
+    'c9_fpt_seafront_grand_tavern',
+    'c1_prem_copperanvil_blast_smithy_workshop',
+    'c9_blp_reopened_hearth_smithy',
+    'c1_civic_adventurer_guild_grand_headquarters',
+    'c9_fpt_grand_adventurers_guild',
+    'c8_shop_redbrick_hearth_bakery',
+    'c9_blp_glasshouse_tea_parlor',
+    'c5_civ_vaulted_colonnade_arcade_market',
+    'c6_homeland_human_wheat_market_pavilion',
+    'c5_rur_waterwheel_grain_mill',
+    'c9_fpt_waterwheel_master_smithy',
+    'c1_prem_mistfen_skylight_apothecary_lab',
+    'c8_shop_hundred_herb_apothecary',
+    'c9_blp_renewed_stone_watchtower',
+    'c7_town_housing_cottage_t1',
+    'c7_town_housing_rowhouse_t2',
+    'c1_settle_landmark_three_arch_stone_bridge',
+    'c1_settle_landmark_twin_tower_barbican_gatehouse',
+  ]),
+  dry_fluid_hydro_props: Object.freeze([
+    'pi_item_wooden_bucket',
+    'c4_ca_furn_basalt_quenching_oil_trough',
+    'c11_mch_quench_fume_hood_trough',
+    'c5_furn_inn_copper_washbasin_mirror_vanity',
+    'c10_frm_clay_rainwater_cistern',
+    'c8_str_stepped_stone_well',
+    'c7_town_civic_well_pavilion',
+    'c8_str_fountain_plaza',
+    'c9_blp_fountain_atrium_courtyard',
+    'c10_rdw_stream_timber_waterwheel',
+    'c10_rdw_field_diversion_sluice',
+    'c5_civ_masonry_sewer_sluice_gate_vault',
+  ]),
+  option_b_creatures: Object.freeze([
+    'cfam_goblin_camp_scavenger',
+    'cfam_crow_base',
+    'c4_wildlife_deer',
+    'c4_wildlife_red_fox',
+    'c2_fauna_highland_wool_sheep',
+    'cfam_wolf_grey_pack',
+    'c2_mon_stalactite_amber_gel_slime',
+    'c6_mhe_mossback_bear',
+    'cfam_vampire_base',
+    'cfam_dryad_base',
+    'c4_ca_mon_steam_slag_furnace_golem',
+    'c7_apex_redsand_frilldrake',
+    'c10_amb_eave_house_swallows',
+    'c4_eb_pet_emerald_glade_fawn',
+    'c2_rc_race_morningstar_human',
+    'c2_rc_race_copperanvil_shield_dwarf',
+    'c2_rc_race_wood_elf',
+    'c2_mon_golden_belfry_gargoyle_sentry',
+    'c2_mon_sporelight_walking_myconid_guard',
+    'c6_mnt_dapple_saddle_horse',
+  ]),
+  hero_avatars: Object.freeze([
+    'hero_head_standard',
+    'hero_body_petite_088',
+    'hero_body_standard_100',
+    'hero_body_stout_114',
+  ]),
+  atomic_furnishings_and_portables: Object.freeze([
+    'pi_item_lantern_small',
+    'pi_item_coin_pouch',
+    'pi_item_grain_sack',
+    'pi_item_potion_bottle',
+    'pi_item_wine_barrel',
+    'pi_item_cargo_crate',
+    'c1_furn_clockwork_alchemical_workbench',
+    'c4_ca_furn_double_horn_mithril_anvil_station',
+    'c1_furn_oak_abacus_shop_counter',
+    'c1_furn_ironwood_riveted_bar_counter',
+    'c1_furn_trestle_feast_dining_table',
+    'c1_furn_mithril_clasped_camphor_chest',
+    'c1_furn_masonry_copperpot_cooking_hearth',
+    'c4_ms_furn_brick_dome_bread_oven',
+    'c10_frm_latched_double_wood_gate',
+    'c3_gh_furn_shipwheel_brass_lantern_chandelier',
+  ]),
+});
+
+export function listSeedWorldBundleSpecs() {
+  const specs = [];
+  const seen = new Set();
+  for (const [group, ids] of Object.entries(SEED_WORLD_GROUPS)) {
+    for (const entryId of ids) {
+      if (seen.has(entryId)) {
+        throw new Error(`Duplicate entryId "${entryId}" in SEED_WORLD_GROUPS`);
+      }
+      seen.add(entryId);
+      specs.push({
+        entryId,
+        sampleGroup: group,
+        variant: 'v1',
+      });
+    }
+  }
+  return specs;
+}
+
+export const SEED_WORLD_BUNDLE = Object.freeze(listSeedWorldBundleSpecs());
+
+function deriveResPrefix(outDir, explicitPrefix = null) {
+  if (explicitPrefix) {
+    return String(explicitPrefix).replace(/\/+$/, '');
+  }
+  const godotRoot = path.resolve(REPO_ROOT, 'godot');
+  const absOut = path.resolve(outDir);
+  const rel = path.relative(godotRoot, absOut);
+  if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+    return `res://${rel.split(path.sep).join('/')}`;
+  }
+  return 'res://assets/catalog';
+}
+
+function formatManifestBounds(metaBounds) {
+  if (!metaBounds || typeof metaBounds !== 'object') {
+    return { min: [0, 0, 0], max: [0, 0, 0], size: [0, 0, 0] };
+  }
+  const minRaw = metaBounds.min;
+  const maxRaw = metaBounds.max;
+  const min = Array.isArray(minRaw)
+    ? [Number(minRaw[0]) || 0, Number(minRaw[1]) || 0, Number(minRaw[2]) || 0]
+    : [Number(minRaw?.x) || 0, Number(minRaw?.y) || 0, Number(minRaw?.z) || 0];
+  const max = Array.isArray(maxRaw)
+    ? [Number(maxRaw[0]) || 0, Number(maxRaw[1]) || 0, Number(maxRaw[2]) || 0]
+    : [Number(maxRaw?.x) || 0, Number(maxRaw?.y) || 0, Number(maxRaw?.z) || 0];
+  const round4 = (n) => Math.round(n * 10000) / 10000;
+  return {
+    min: [round4(min[0]), round4(min[1]), round4(min[2])],
+    max: [round4(max[0]), round4(max[1]), round4(max[2])],
+    size: [round4(max[0] - min[0]), round4(max[1] - min[1]), round4(max[2] - min[2])],
+  };
+}
+
+function buildCatalogManifestEntry(meta, resPrefix, outDir) {
+  const id = meta.entryId;
+  const cvoxDiskPath = path.join(outDir, `${id}.cvox`);
+  const hasCvox = Boolean(meta.stats?.cvoxWritten) && fs.existsSync(cvoxDiskPath);
+  return {
+    id,
+    name: meta.nameZh || meta.name || id,
+    packId: meta.packId || 'unknown',
+    category: meta.category || 'unknown',
+    styleVariant: meta.styleVariant || 'single',
+    glbPath: `${resPrefix}/${id}.glb`,
+    metaPath: `${resPrefix}/${id}.meta.json`,
+    cvoxPath: hasCvox ? `${resPrefix}/${id}.cvox` : null,
+    bounds: formatManifestBounds(meta.bounds),
+    voxelSizeMeters: Number(meta.voxelSizeMeters ?? meta.stats?.voxelSizeMeters ?? 0.0625),
+    hasFluidContainers: Array.isArray(meta.fluidContainers) && meta.fluidContainers.length > 0,
+    hasHydroRotors: Array.isArray(meta.hydroRotors) && meta.hydroRotors.length > 0,
+    hasEyeSockets: Array.isArray(meta.eyeSockets) && meta.eyeSockets.length > 0,
+    hasRoomKit: Boolean(meta.roomKit),
+    hasKineticParts: Array.isArray(meta.kineticParts) && meta.kineticParts.length > 0,
+    hasAtomicSpec: Boolean(meta.atomicSpec),
+  };
+}
+
+function loadBakeCacheIndex(cacheIndexPath) {
+  if (!fs.existsSync(cacheIndexPath)) return {};
+  try {
+    const parsed = JSON.parse(fs.readFileSync(cacheIndexPath, 'utf8'));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeJsonAtomic(targetPath, obj) {
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  const tmpPath = `${targetPath}.tmp.${process.pid}.${Date.now()}`;
+  fs.writeFileSync(tmpPath, `${JSON.stringify(obj, null, 2)}\n`, 'utf8');
+  fs.renameSync(tmpPath, targetPath);
+}
+
+function buildPackSourceStatMap() {
+  const manifestPath = path.join(REPO_ROOT, 'src', 'content', 'packs', 'manifest.json');
+  const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const byPackId = new Map();
+  for (const p of raw.packs || []) {
+    if (p.enabled === false) continue;
+    const absPath = path.resolve(REPO_ROOT, 'src', 'content', 'packs', p.modulePath);
+    let mtimeMs = 0;
+    let size = 0;
+    try {
+      const st = fs.statSync(absPath);
+      mtimeMs = st.mtimeMs;
+      size = st.size;
+    } catch {
+      // Leave 0 so cache misses cleanly
+    }
+    byPackId.set(p.packId, { absPath, mtimeMs, size });
+  }
+  return byPackId;
+}
+
+/**
+ * Real catalog baker bridging `src/content/packs/manifest.json` via `export-assets.mjs`
+ * into `<outDir>/*.{glb,meta.json,cvox}` + atomic `<outDir>/catalog_manifest.json`.
+ */
+export async function bakeCatalogBundle(options = {}) {
+  const startedAt = Date.now();
+  const outDir = path.resolve(options.outDir || DEFAULT_CATALOG_OUT_DIR);
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const bundleName = options.bundle || (options.all ? 'all' : 'custom_ids');
+  const variant = options.variant === 'v2' || options.variant === 'variantB' ? 'v2' : 'v1';
+  const meshMode = options.meshMode === 'vertex' ? 'vertex' : 'atlas';
+  const skipCvox = Boolean(options.skipCvox);
+  const maxCvoxBytes = options.maxCvoxBytes ?? DEFAULT_CATALOG_MAX_CVOX_BYTES;
+  const maxGlbBytes = options.maxGlbBytes ?? DEFAULT_CATALOG_MAX_GLB_BYTES;
+  const force = Boolean(options.force);
+  const mergeManifest = Boolean(options.mergeManifest);
+  const quiet = Boolean(options.quiet);
+  const resPrefix = deriveResPrefix(outDir, options.resPrefix || null);
+
+  let targetIds = null;
+  let groupById = new Map();
+  if (options.bundle === 'seed_world') {
+    const specs = listSeedWorldBundleSpecs();
+    targetIds = specs.map((s) => s.entryId);
+    for (const s of specs) groupById.set(s.entryId, s.sampleGroup);
+  } else if (options.bundle && options.bundle !== 'all' && options.bundle !== 'custom_ids') {
+    throw new Error(`Unknown catalog bundle "${options.bundle}" (supported: "seed_world")`);
+  } else if (Array.isArray(options.ids) && options.ids.length > 0) {
+    targetIds = [...new Set(options.ids)];
+  } else if (!options.all) {
+    throw new Error('Specify --bundle seed_world, --all, or --ids id1,id2,...');
+  }
+
+  // Resolve real catalog targets (packId + entryId) via discoverBatchTargets
+  const discovered = await discoverBatchTargets({
+    ids: targetIds,
+    limit: options.limit ?? null,
+  });
+
+  // Always resolve against real manifest packs (never direct-module SPIKE shortcuts) so
+  // dual-variant `styleVariants` and Wave-4/5 pack-level sidecars are preserved consistently.
+  const targets = discovered.map((t) => ({
+    entryId: t.entryId,
+    packId: t.packId,
+    nameZh: t.nameZh,
+    category: t.category,
+    sampleGroup: groupById.get(t.entryId) || null,
+    variant,
+  }));
+
+  const packStatMap = buildPackSourceStatMap();
+  const cacheIndexPath = path.join(outDir, '.bake-cache-index.json');
+  const cacheIndex = force ? {} : loadBakeCacheIndex(cacheIndexPath);
+
+  const manifestEntries = {};
+  if (mergeManifest) {
+    const existingManifestPath = path.join(outDir, 'catalog_manifest.json');
+    if (fs.existsSync(existingManifestPath)) {
+      try {
+        const prev = JSON.parse(fs.readFileSync(existingManifestPath, 'utf8'));
+        if (prev?.entries && typeof prev.entries === 'object') {
+          Object.assign(manifestEntries, prev.entries);
+        }
+      } catch {
+        // Ignore corrupt prior manifest
+      }
+    }
+  }
+
+  let exportedCount = 0;
+  let skippedCount = 0;
+  let totalGlbBytes = 0;
+  let totalCvoxBytes = 0;
+  let totalMetaBytes = 0;
+  const failed = [];
+
+  for (let i = 0; i < targets.length; i += 1) {
+    const target = targets[i];
+    const id = target.entryId;
+    const glbPath = path.join(outDir, `${id}.glb`);
+    const metaPath = path.join(outDir, `${id}.meta.json`);
+    const cvoxPath = path.join(outDir, `${id}.cvox`);
+    const packStat = packStatMap.get(target.packId) || null;
+    const cached = cacheIndex[id] || null;
+
+    // Fast SHA/mtime cache skip path (instant warm re-runs)
+    let meta = null;
+    let skipped = false;
+    if (
+      !force &&
+      cached &&
+      packStat &&
+      cached.absPath === packStat.absPath &&
+      cached.mtimeMs === packStat.mtimeMs &&
+      cached.size === packStat.size &&
+      cached.requestedVariant === variant &&
+      cached.meshMode === meshMode &&
+      cached.skipCvox === skipCvox &&
+      cached.maxCvoxBytes === maxCvoxBytes &&
+      cached.maxGlbBytes === maxGlbBytes &&
+      cached.sidecarRevision === EXPORT_SIDECAR_REVISION &&
+      fs.existsSync(glbPath) &&
+      fs.existsSync(metaPath)
+    ) {
+      try {
+        const diskMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+        if (
+          diskMeta &&
+          diskMeta.entryId === id &&
+          diskMeta.sidecarRevision === EXPORT_SIDECAR_REVISION
+        ) {
+          meta = diskMeta;
+          skipped = true;
+        }
+      } catch {
+        meta = null;
+      }
+    }
+
+    if (!meta) {
+      try {
+        const res = await exportSingleAsset(target, {
+          outDir,
+          meshMode,
+          variant,
+          skipCvox,
+          maxCvoxBytes,
+          maxGlbBytes,
+          resume: !force,
+          quiet,
+        });
+        meta = res.meta;
+        skipped = Boolean(res.skipped);
+        if (packStat) {
+          cacheIndex[id] = {
+            absPath: packStat.absPath,
+            mtimeMs: packStat.mtimeMs,
+            size: packStat.size,
+            sourceDigest: meta.sourceDigest,
+            requestedVariant: variant,
+            styleVariant: meta.styleVariant,
+            meshMode,
+            skipCvox,
+            maxCvoxBytes,
+            maxGlbBytes,
+            sidecarRevision: EXPORT_SIDECAR_REVISION,
+          };
+        }
+      } catch (err) {
+        failed.push({ id, packId: target.packId, error: err?.message || String(err) });
+        if (!quiet) {
+          console.error(`[bake-catalog] FAILED ${id}: ${err?.message || err}`);
+        }
+        continue;
+      }
+    }
+
+    if (skipped) skippedCount += 1;
+    else exportedCount += 1;
+
+    if (fs.existsSync(glbPath)) totalGlbBytes += fs.statSync(glbPath).size;
+    if (fs.existsSync(cvoxPath)) totalCvoxBytes += fs.statSync(cvoxPath).size;
+    if (fs.existsSync(metaPath)) totalMetaBytes += fs.statSync(metaPath).size;
+
+    manifestEntries[id] = buildCatalogManifestEntry(meta, resPrefix, outDir);
+
+    if (!quiet && ((i + 1) % 20 === 0 || i + 1 === targets.length)) {
+      console.error(
+        `[bake-catalog] ${i + 1}/${targets.length} (exported=${exportedCount}, cached=${skippedCount}, failed=${failed.length})`
+      );
+    }
+  }
+
+  if (failed.length > 0) {
+    const sample = failed.slice(0, 5).map((f) => `${f.id}: ${f.error}`).join('; ');
+    throw new Error(`Catalog bake failed for ${failed.length}/${targets.length} assets: ${sample}`);
+  }
+
+  // Deterministic sorted entry keys
+  const sortedEntries = {};
+  for (const key of Object.keys(manifestEntries).sort()) {
+    sortedEntries[key] = manifestEntries[key];
+  }
+
+  const catalogManifest = {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    bundle: bundleName,
+    totalAssets: Object.keys(sortedEntries).length,
+    entries: sortedEntries,
+  };
+
+  const catalogManifestPath = path.join(outDir, 'catalog_manifest.json');
+  writeJsonAtomic(catalogManifestPath, catalogManifest);
+  writeJsonAtomic(cacheIndexPath, cacheIndex);
+
+  const elapsedMs = Date.now() - startedAt;
+  const totalBytes = totalGlbBytes + totalCvoxBytes + totalMetaBytes + fs.statSync(catalogManifestPath).size;
+
+  return {
+    ok: true,
+    bundle: bundleName,
+    outDir,
+    catalogManifestPath,
+    totalAssets: catalogManifest.totalAssets,
+    exportedCount,
+    skippedCount,
+    failedCount: 0,
+    elapsedMs,
+    totalGlbBytes,
+    totalCvoxBytes,
+    totalMetaBytes,
+    totalBytes,
+    totalMB: +(totalBytes / (1024 * 1024)).toFixed(2),
+    manifest: catalogManifest,
+  };
+}
+
+function parseBakerCliArgs(argv) {
+  const args = {
+    mode: null,
+    bundle: null,
+    all: false,
+    ids: null,
+    out: DEFAULT_CATALOG_OUT_DIR,
+    variant: 'v1',
+    meshMode: 'atlas',
+    skipCvox: false,
+    maxCvoxBytes: DEFAULT_CATALOG_MAX_CVOX_BYTES,
+    maxGlbBytes: DEFAULT_CATALOG_MAX_GLB_BYTES,
+    resPrefix: null,
+    force: false,
+    mergeManifest: false,
+    limit: null,
+    quiet: false,
+    fixtureOut: DEFAULT_OUTPUT_PATH,
+  };
+
+  if (argv.length === 0) {
+    args.mode = 'fixture';
+    return args;
+  }
+  if (argv.length === 1 && !argv[0].startsWith('-')) {
+    args.mode = 'fixture';
+    args.fixtureOut = argv[0];
+    return args;
+  }
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const tok = argv[i];
+    if (tok === '--fixture') {
+      args.mode = 'fixture';
+      if (argv[i + 1] && !argv[i + 1].startsWith('-')) {
+        args.fixtureOut = argv[++i];
+      }
+    } else if (tok === '--bundle') {
+      args.mode = 'catalog';
+      args.bundle = argv[++i];
+    } else if (tok === '--all') {
+      args.mode = 'catalog';
+      args.all = true;
+    } else if (tok === '--ids') {
+      args.mode = 'catalog';
+      args.ids = String(argv[++i] || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    } else if (tok === '--out') {
+      args.out = argv[++i];
+    } else if (tok === '--variant') {
+      const v = argv[++i];
+      if (v !== 'v1' && v !== 'v2' && v !== 'primary' && v !== 'variantB') {
+        throw new Error(`Invalid --variant "${v}" (expected "v1" or "v2")`);
+      }
+      args.variant = v === 'v2' || v === 'variantB' ? 'v2' : 'v1';
+    } else if (tok === '--mesh-mode') {
+      const m = argv[++i];
+      if (m !== 'atlas' && m !== 'vertex') {
+        throw new Error(`Invalid --mesh-mode "${m}" (expected "atlas" or "vertex")`);
+      }
+      args.meshMode = m;
+    } else if (tok === '--skip-cvox') {
+      args.skipCvox = true;
+    } else if (tok === '--max-cvox-bytes') {
+      args.maxCvoxBytes = Number(argv[++i]);
+    } else if (tok === '--max-glb-bytes') {
+      args.maxGlbBytes = Number(argv[++i]);
+    } else if (tok === '--res-prefix') {
+      args.resPrefix = argv[++i];
+    } else if (tok === '--force' || tok === '--no-cache') {
+      args.force = true;
+    } else if (tok === '--merge') {
+      args.mergeManifest = true;
+    } else if (tok === '--limit') {
+      args.limit = Number(argv[++i]);
+    } else if (tok === '--quiet') {
+      args.quiet = true;
+    } else {
+      throw new Error(`Unknown CLI flag: ${tok}`);
+    }
+  }
+
+  if (!args.mode) {
+    throw new Error('Specify --bundle seed_world, --all, --ids a,b,c, or --fixture');
+  }
+  return args;
+}
+
+async function runCli() {
+  const args = parseBakerCliArgs(process.argv.slice(2));
+  if (args.mode === 'fixture') {
+    const payload = exportBakeFixture(args.fixtureOut);
+    console.log(
+      JSON.stringify({
+        ok: true,
+        output: args.fixtureOut,
+        cases: payload.cases.length,
+        sha256: payload.sha256,
+      }),
+    );
+    return;
+  }
+
+  const summary = await bakeCatalogBundle({
+    bundle: args.bundle,
+    all: args.all,
+    ids: args.ids,
+    outDir: args.out,
+    variant: args.variant,
+    meshMode: args.meshMode,
+    skipCvox: args.skipCvox,
+    maxCvoxBytes: args.maxCvoxBytes,
+    maxGlbBytes: args.maxGlbBytes,
+    resPrefix: args.resPrefix,
+    force: args.force,
+    mergeManifest: args.mergeManifest,
+    limit: args.limit,
+    quiet: args.quiet,
+  });
+
+  const { manifest: _omitManifest, ...printable } = summary;
+  console.log(JSON.stringify(printable, null, 2));
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
-  const outArg = process.argv[2] || DEFAULT_OUTPUT_PATH;
-  const payload = exportBakeFixture(outArg);
-  console.log(
-    JSON.stringify({
-      ok: true,
-      output: outArg,
-      cases: payload.cases.length,
-      sha256: payload.sha256,
-    }),
-  );
+  runCli().catch((err) => {
+    console.error('[bake-catalog] Fatal:', err);
+    process.exitCode = 1;
+  });
 }

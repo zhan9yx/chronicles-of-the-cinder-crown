@@ -277,6 +277,14 @@ pub struct SystemRegistry {
     names: BTreeSet<&'static str>,
 }
 
+impl std::fmt::Debug for SystemRegistry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SystemRegistry")
+            .field("ordered_names", &self.ordered_names())
+            .finish()
+    }
+}
+
 impl SystemRegistry {
     /// Create an empty `SystemRegistry`.
     pub fn new() -> Self {
@@ -334,9 +342,76 @@ impl SystemRegistry {
 
         self.names.insert(name);
         self.systems.push(system);
-        self.systems
-            .sort_by(|a, b| a.phase().cmp(&b.phase()).then_with(|| a.name().cmp(b.name())));
+        self.reorder_topologically();
         Ok(())
+    }
+
+    /// Reorder installed systems deterministically so every present dependency
+    /// runs strictly before its dependents, breaking ties by `(phase, name)`.
+    fn reorder_topologically(&mut self) {
+        let count = self.systems.len();
+        if count <= 1 {
+            return;
+        }
+
+        let mut index_by_name: BTreeMap<&'static str, usize> = BTreeMap::new();
+        for (idx, sys) in self.systems.iter().enumerate() {
+            index_by_name.insert(sys.name(), idx);
+        }
+
+        let mut in_degree = vec![0usize; count];
+        let mut dependents: Vec<Vec<usize>> = vec![Vec::new(); count];
+
+        for (idx, sys) in self.systems.iter().enumerate() {
+            let mut seen_deps: BTreeSet<usize> = BTreeSet::new();
+            for &dep_name in sys.dependencies() {
+                if let Some(&dep_idx) = index_by_name.get(dep_name) {
+                    if seen_deps.insert(dep_idx) {
+                        in_degree[idx] += 1;
+                        dependents[dep_idx].push(idx);
+                    }
+                }
+            }
+        }
+
+        let mut ready: BTreeSet<(u32, &'static str, usize)> = BTreeSet::new();
+        for (idx, &deg) in in_degree.iter().enumerate() {
+            if deg == 0 {
+                let sys = &self.systems[idx];
+                ready.insert((sys.phase(), sys.name(), idx));
+            }
+        }
+
+        let mut order: Vec<usize> = Vec::with_capacity(count);
+        while let Some(first) = ready.iter().next().copied() {
+            ready.remove(&first);
+            let (_, _, idx) = first;
+            order.push(idx);
+            for &dep_of in &dependents[idx] {
+                if in_degree[dep_of] > 0 {
+                    in_degree[dep_of] -= 1;
+                    if in_degree[dep_of] == 0 {
+                        let sys = &self.systems[dep_of];
+                        ready.insert((sys.phase(), sys.name(), dep_of));
+                    }
+                }
+            }
+        }
+
+        // Fallback safety (cycles are already rejected on register).
+        if order.len() != count {
+            self.systems
+                .sort_by(|a, b| a.phase().cmp(&b.phase()).then_with(|| a.name().cmp(b.name())));
+            return;
+        }
+
+        let mut slots: Vec<Option<Box<dyn SeedSystem>>> =
+            self.systems.drain(..).map(Some).collect();
+        for idx in order {
+            if let Some(sys) = slots[idx].take() {
+                self.systems.push(sys);
+            }
+        }
     }
 
     /// Verify that every declared dependency of every installed system is present and acyclic.
@@ -373,12 +448,35 @@ impl SystemRegistry {
         set.into_iter().collect()
     }
 
-    /// Execute all installed systems in stable `(phase, name)` order against `frame` and `draft`.
+    /// Execute all installed systems in deterministic topological `(dependency, phase, name)`
+    /// order against `frame` and `draft`.
+    ///
+    /// Enforces:
+    /// - Declared write-scope validation: any system declaring non-empty `outputs()` may only
+    ///   emit `DraftPatch` records targeting one of its declared output domains.
+    /// - Atomic draft staging: if any system returns `Err(Reject)` or violates its write scope,
+    ///   `draft` is left completely untouched (zero partial effects).
     pub fn step_all(&mut self, frame: &Frame, draft: &mut Draft) -> Result<(), Reject> {
+        let mut staged = draft.clone();
         for sys in &mut self.systems {
-            sys.step(frame, draft)?;
-            draft.executed_systems.push(sys.name().to_string());
+            let patches_before = staged.patches.len();
+            sys.step(frame, &mut staged)?;
+            let declared_outputs = sys.outputs();
+            if !declared_outputs.is_empty() {
+                for patch in &staged.patches[patches_before..] {
+                    if !declared_outputs.iter().any(|&out| out == patch.domain) {
+                        return Err(Reject::new(
+                            RejectCode::NotAuthorized,
+                            format!("system.{}.write_scope.{}", sys.name(), patch.domain),
+                            frame.scope.epoch,
+                            false,
+                        ));
+                    }
+                }
+            }
+            staged.executed_systems.push(sys.name().to_string());
         }
+        *draft = staged;
         Ok(())
     }
 }

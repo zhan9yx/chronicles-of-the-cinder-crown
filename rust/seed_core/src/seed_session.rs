@@ -1,33 +1,69 @@
-//! Top-level deterministic simulation session aggregating clock, RNG, statuses,
-//! dining receipts, event bus, atomic world, causal trace, region deltas, fluid ledger,
-//! quests, economy, dormant regions, world generation, affinity, combat, party,
-//! professions, and the unified §3.1/§3.3 transaction engine (`prepare`/`commit`/`restore_candidate`).
+//! Top-level authoritative deterministic simulation session aggregating:
+//! - Exact unified logical clock & sub-tick accumulator (`clock.rs`)
+//! - Live dependency-ordered `SystemRegistry` (`kernel.rs`)
+//! - Compiled executable `RulePack` proposal -> arbitration -> atomic commit (`rule_pack.rs`, `registry.rs`)
+//! - Chained `SimLog` + `CausalTrace` + `explain()` causal journal (`sim_log.rs`, `causal_trace.rs`)
+//! - Single authoritative transaction & write semantics + save guard (`session_tx.rs`)
+//! - Complete fluid continuity (`fluid_container.rs`, `water_budget.rs`, `fluid_exchange.rs`, `hydro_magic.rs`)
+//! - Coupled waterwheel physics + single-spend `PowerLedger` + worksites (`hydro.rs`, `rigid_exchange.rs`, `world_life.rs`)
+//! - Live gameplay domains: chemistry, fire front, fracture, weather/climate, status buffs,
+//!   combat, quests, economy, ecology AI, taxonomy, evolution, professions, dormant regions,
+//!   interactable doors/chests, and world generation.
 
 use crate::atomic::AtomicWorld;
-use crate::causal_trace::CausalTrace;
-use crate::clock::WorldClock;
-use crate::combat::CombatEngine;
+use crate::causal_trace::{CausalTrace, ExplainRecord};
+use crate::chemistry::{ChemistryNode, ChemistryWorld};
+use crate::clock::{Step, Tick, WorldClock};
+use crate::combat::{CombatEngine, CombatMode, CombatantState, SkillDef, WeaponSwingArchetype};
 use crate::dormant_region::DormantRegionLedger;
-use crate::economy::EconomyWorld;
+use crate::ecology_ai::{EcologyContext, EcologyIntent, EcologyPlanner};
+use crate::economy::{DEFAULT_MARKET_REGION_ID, EconomyWorld};
 use crate::entity::{DiningReceipt, DiningReceiptLog, EntityId, TargetRef};
 use crate::event_bus::{Audience, WorldEvent, WorldEventBus};
-use crate::fluid_container::{FluidContainer, FluidLedger};
-use crate::kernel::{Reject, RejectCode, Scope};
+use crate::evolution::EvolutionGraph;
+use crate::fire_front::FireFrontGrid;
+use crate::fluid_container::{
+    FluidContainer, FluidKind, FluidLedger, FluidLedgerStateSnapshot, FluidSink, FluidSource,
+};
+use crate::fracture::{FractureConfig, FractureDropGuard};
+use crate::harvest::{TrackedLot, WeatherCondition};
+use crate::hydro::HydroGate;
+use crate::hydro_magic::{CasterState, SpellInjection};
+use crate::kernel::{
+    ClockTickSystem, Draft, Frame, RegisterError, Reject, RejectCode, Scope, SeedSystem,
+    SystemRegistry,
+};
+use crate::material::{MaterialRegistry, SemanticMaterialTable};
 use crate::party::RaidRoster;
-use crate::personality::AffinityStore;
+use crate::personality::{AffinityStore, HabitFlags, PersonalityProfile};
 use crate::profession::ProfessionRoster;
-use crate::quest::{QuestEngine, QuestTriggerEvent, QuestTriggerKind};
+use crate::quest::{QuestEngine, QuestState, QuestTriggerEvent, QuestTriggerKind};
+use crate::registry::compile_registry;
+use crate::rigid_exchange::{WaterwheelCoupleState, step_waterwheel_coupling};
 use crate::rng::SeedRng;
+use crate::rule_pack::{
+    ALL_RULE_LAYERS, CompiledRulePlan, DeclarativeRule, FrozenRuleView, PackLimits,
+    PackPermissions, RuleArbitrationResult, RuleBundle, RuleEffectOp, RuleLayer, RulePack,
+    RulePackError,
+};
 use crate::session_tx::{Command, Prepared, Principal, Receipt, SessionLifecycle, TxOp};
+use crate::sim_log::SimLog;
 use crate::status::{StatusRegistry, StatusStore};
+use crate::surface_state::WeatherInput;
+use crate::taxonomy::{CombatRole, Rank, UnitTaxonomy};
+use crate::water_budget::{LiquidKind, WaterBudgetLedger, WaterStore, liters_to_mg};
+use crate::weather_cells::{WeatherCellState, WeatherFrame, WeatherRegion, climate, step_weather_cell};
 use crate::world_delta::{
     DeltaPatch, Projection, ProjectionPage, RegionDeltaOp, RegionDeltaStore, WorldDeltaLog,
     validate_public_op,
 };
 use crate::world_gen::WorldGen;
+use crate::world_life::{
+    CrewMember, CrewRoster, PowerLedger, WorkOrderReceipt, Worksite, WorksiteKind,
+};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use std::collections::BTreeMap;
+use serde_json::{Map, Value, json};
+use std::collections::{BTreeMap, BTreeSet};
 use thiserror::Error;
 
 /// Current canonical schema version for `SeedSession` JSON snapshots.
@@ -106,10 +142,17 @@ impl LaunchPolicyCheck {
     }
 }
 
-/// Serializable DTO for [`FluidLedger`], preserving all registered containers and ledger totals.
+/// Serializable DTO for [`FluidLedger`], preserving all registered containers, active/inactive
+/// sources, sinks, port bindings, and exact cumulative mass-conservation totals.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FluidLedgerSnapshot {
     pub containers: Vec<FluidContainer>,
+    #[serde(default)]
+    pub sources: Vec<FluidSource>,
+    #[serde(default)]
+    pub sinks: Vec<FluidSink>,
+    #[serde(default)]
+    pub port_bindings: BTreeMap<String, String>,
     pub total_injected_liters: f64,
     pub overflow_liters: f64,
     pub drained_liters: f64,
@@ -118,24 +161,95 @@ pub struct FluidLedgerSnapshot {
 
 impl FluidLedgerSnapshot {
     fn from_ledger(ledger: &FluidLedger) -> Self {
+        let snap = ledger.to_state_snapshot();
         Self {
-            containers: ledger.containers().values().cloned().collect(),
-            total_injected_liters: ledger.total_injected_liters(),
-            overflow_liters: ledger.overflow_liters(),
-            drained_liters: ledger.drained_liters(),
-            evaporated_liters: ledger.evaporated_liters(),
+            containers: snap.containers,
+            sources: snap.sources,
+            sinks: snap.sinks,
+            port_bindings: snap.port_bindings,
+            total_injected_liters: snap.total_injected_liters,
+            overflow_liters: snap.overflow_liters,
+            drained_liters: snap.drained_liters,
+            evaporated_liters: snap.evaporated_liters,
         }
     }
 
     fn into_ledger(self) -> Result<FluidLedger, SeedSessionError> {
-        let mut ledger = FluidLedger::new();
-        for container in self.containers {
-            ledger
-                .register_container(container)
-                .map_err(|err| SeedSessionError::InvalidFluidState(err.to_string()))?;
-        }
-        Ok(ledger)
+        let snap = FluidLedgerStateSnapshot {
+            containers: self.containers,
+            sources: self.sources,
+            sinks: self.sinks,
+            port_bindings: self.port_bindings,
+            total_injected_liters: self.total_injected_liters,
+            overflow_liters: self.overflow_liters,
+            drained_liters: self.drained_liters,
+            evaporated_liters: self.evaporated_liters,
+        };
+        FluidLedger::from_state_snapshot(snap)
+            .map_err(|err| SeedSessionError::InvalidFluidState(err.to_string()))
     }
+}
+
+/// Live ecology creature record governed by `SeedSession`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EcologyCreatureState {
+    pub actor_id: String,
+    pub display_name: String,
+    pub taxonomy: UnitTaxonomy,
+    pub personality: PersonalityProfile,
+    pub habits: HabitFlags,
+    pub position: [f32; 3],
+    pub hunger01: f32,
+    pub thirst01: f32,
+    pub last_intent: EcologyIntent,
+}
+
+/// Interactable world object category (doors, chests, sluice levers, workbenches).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorldInteractableKind {
+    Door,
+    Chest,
+    SluiceValve,
+    Workstation,
+}
+
+/// Authoritative world interactable object tracked inside `SeedSession`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorldInteractable {
+    pub object_id: String,
+    pub kind: WorldInteractableKind,
+    pub open: bool,
+    pub locked: bool,
+    pub looted: bool,
+    #[serde(default)]
+    pub linked_gate_id: Option<String>,
+    #[serde(default)]
+    pub loot_coins: u64,
+    #[serde(default)]
+    pub loot_items: BTreeMap<String, u64>,
+}
+
+/// Cumulative telemetry for fluid-rigid / SWE-MPM exchange boundary coupling.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FluidExchangeTelemetry {
+    pub cpu_reference_steps: u64,
+    pub cumulative_hydraulic_energy_j: f64,
+    pub cumulative_load_work_j: f64,
+    pub last_wheel_omega_rad_s: f64,
+}
+
+/// Summary returned by `try_step` / `try_step_fixed_60hz` / `try_step_f64_ms`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SessionStepReport {
+    pub ticks_advanced: u64,
+    pub tick: u64,
+    pub revision: u64,
+    pub sim_time_s: f64,
+    pub executed_systems: Vec<String>,
+    pub accepted_rule_count: usize,
+    pub rejected_rule_count: usize,
+    pub emitted_events: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -147,6 +261,25 @@ struct DedupRecord {
 
 fn default_running_lifecycle() -> SessionLifecycle {
     SessionLifecycle::Running
+}
+
+fn default_semantic_materials() -> SemanticMaterialTable {
+    SemanticMaterialTable::builtin_defaults()
+}
+
+fn default_material_registry() -> MaterialRegistry {
+    MaterialRegistry::builtin_32()
+}
+
+fn default_hydro_caster() -> CasterState {
+    CasterState {
+        caster_id: 1,
+        position: [0.0, 1.0, 0.0],
+        aim_dir: [0.0, 0.0, 1.0],
+        mana: 100.0,
+        cooldown_remaining_s: 0.0,
+        active_cast_seq: 0,
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -180,6 +313,80 @@ struct SeedSessionSnapshotPayload {
     world_deltas: WorldDeltaLog,
     #[serde(default)]
     tx_dedup: BTreeMap<String, DedupRecord>,
+    #[serde(default)]
+    next_auto_cmd_seq: u64,
+    #[serde(default)]
+    sim_log: SimLog,
+    #[serde(default)]
+    water_budget: WaterBudgetLedger,
+    #[serde(default)]
+    hydro_rotors: BTreeMap<String, WaterwheelCoupleState>,
+    #[serde(default)]
+    hydro_gates: BTreeMap<String, HydroGate>,
+    #[serde(default)]
+    wheel_gate_links: BTreeMap<String, String>,
+    #[serde(default)]
+    gate_source_links: BTreeMap<String, String>,
+    #[serde(default)]
+    power_ledger: PowerLedger,
+    #[serde(default)]
+    worksites: BTreeMap<String, Worksite>,
+    #[serde(default)]
+    worksite_crews: BTreeMap<String, CrewRoster>,
+    #[serde(default)]
+    worksite_lots: BTreeMap<String, TrackedLot>,
+    #[serde(default)]
+    worksite_receipts: Vec<WorkOrderReceipt>,
+    #[serde(default)]
+    mill_output_count: u64,
+    #[serde(default = "default_hydro_caster")]
+    hydro_caster: CasterState,
+    #[serde(default)]
+    seen_spell_casts: BTreeSet<u64>,
+    #[serde(default)]
+    active_spells: Vec<SpellInjection>,
+    #[serde(default)]
+    fluid_exchange: FluidExchangeTelemetry,
+    #[serde(default)]
+    chemistry_world: ChemistryWorld,
+    #[serde(default = "default_semantic_materials")]
+    semantic_materials: SemanticMaterialTable,
+    #[serde(default)]
+    fire_front: FireFrontGrid,
+    #[serde(default = "default_material_registry")]
+    material_registry: MaterialRegistry,
+    #[serde(default)]
+    fracture_guard: FractureDropGuard,
+    #[serde(default)]
+    fracture_config: FractureConfig,
+    #[serde(default)]
+    fracture_salvage: BTreeMap<u16, u32>,
+    #[serde(default)]
+    weather_region: WeatherRegion,
+    #[serde(default)]
+    weather_cell: WeatherCellState,
+    #[serde(default)]
+    weather_override: Option<String>,
+    #[serde(default)]
+    last_weather: Option<WeatherFrame>,
+    #[serde(default)]
+    ecology_creatures: BTreeMap<String, EcologyCreatureState>,
+    #[serde(default)]
+    evolution_graph: EvolutionGraph,
+    #[serde(default)]
+    player_coins: u64,
+    #[serde(default)]
+    player_inventory: BTreeMap<String, u64>,
+    #[serde(default)]
+    world_objects: BTreeMap<String, WorldInteractable>,
+    #[serde(default)]
+    claimed_quest_rewards: BTreeSet<String>,
+    #[serde(default)]
+    world_metrics: BTreeMap<String, f64>,
+    #[serde(default)]
+    world_tags: BTreeMap<String, String>,
+    #[serde(default)]
+    rule_bundle: Option<RuleBundle>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -189,47 +396,126 @@ struct SeedSessionSnapshotEnvelope {
     payload: SeedSessionSnapshotPayload,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(tag = "cmd", rename_all = "snake_case")]
-enum SessionCommand {
-    Step {
-        dt_ms: u32,
-    },
-    ApplyStatus {
-        entity_id: u64,
-        status_id: String,
-        #[serde(default)]
-        duration_ticks: Option<u64>,
-        #[serde(default = "default_potency")]
-        potency: f32,
-    },
-    RecordDining {
-        command_id: String,
-        serving_id: String,
-        source: String,
-        payload_digest: String,
-        applied_dish_count: u32,
-    },
-    AcceptQuest {
-        quest_id: String,
-    },
-    TriggerQuestEvent {
-        kind: QuestTriggerKind,
-        target: String,
-    },
-    LongRest {
-        region_id: String,
-        days: u64,
-    },
-    QuerySummary,
+/// Built-in deterministic domain phase barrier registered in `SeedSession`'s `SystemRegistry`.
+struct CoreDomainBarrierSystem {
+    name: &'static str,
+    phase: u32,
+    ticket: &'static str,
+    deps: &'static [&'static str],
+    inputs: &'static [&'static str],
+    outputs: &'static [&'static str],
 }
 
-fn default_potency() -> f32 {
-    1.0
+impl SeedSystem for CoreDomainBarrierSystem {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    fn phase(&self) -> u32 {
+        self.phase
+    }
+
+    fn ticket(&self) -> &'static str {
+        self.ticket
+    }
+
+    fn dependencies(&self) -> &'static [&'static str] {
+        self.deps
+    }
+
+    fn inputs(&self) -> &'static [&'static str] {
+        self.inputs
+    }
+
+    fn outputs(&self) -> &'static [&'static str] {
+        self.outputs
+    }
+
+    fn step(&mut self, frame: &Frame, draft: &mut Draft) -> Result<(), Reject> {
+        if frame.scope != draft.scope {
+            return Err(Reject::new(
+                RejectCode::ScopeMismatch,
+                self.name,
+                frame.scope.epoch,
+                false,
+            ));
+        }
+        if let Some(&out_domain) = self.outputs.first() {
+            draft.push_patch(
+                self.name,
+                out_domain,
+                "tick",
+                frame.tick.value().to_string(),
+            );
+        }
+        Ok(())
+    }
+}
+
+fn default_session_system_registry() -> SystemRegistry {
+    let mut reg = SystemRegistry::new();
+    let _ = reg.register(Box::new(ClockTickSystem));
+    let _ = reg.register(Box::new(CoreDomainBarrierSystem {
+        name: "weather_climate",
+        phase: 10,
+        ticket: "212B",
+        deps: &["clock_tick"],
+        inputs: &["clock"],
+        outputs: &["weather"],
+    }));
+    let _ = reg.register(Box::new(CoreDomainBarrierSystem {
+        name: "fluid_and_hydro",
+        phase: 20,
+        ticket: "205A",
+        deps: &["weather_climate"],
+        inputs: &["weather", "fluid"],
+        outputs: &["fluid_hydro"],
+    }));
+    let _ = reg.register(Box::new(CoreDomainBarrierSystem {
+        name: "chemistry_and_fire",
+        phase: 30,
+        ticket: "212A",
+        deps: &["fluid_and_hydro"],
+        inputs: &["weather", "fluid_hydro"],
+        outputs: &["chemistry"],
+    }));
+    let _ = reg.register(Box::new(CoreDomainBarrierSystem {
+        name: "power_and_worklife",
+        phase: 40,
+        ticket: "307B",
+        deps: &["fluid_and_hydro"],
+        inputs: &["fluid_hydro", "weather"],
+        outputs: &["worklife"],
+    }));
+    let _ = reg.register(Box::new(CoreDomainBarrierSystem {
+        name: "status_and_combat",
+        phase: 50,
+        ticket: "204A",
+        deps: &["chemistry_and_fire"],
+        inputs: &["chemistry"],
+        outputs: &["status_combat"],
+    }));
+    let _ = reg.register(Box::new(CoreDomainBarrierSystem {
+        name: "ecology_and_quests",
+        phase: 60,
+        ticket: "304B",
+        deps: &["weather_climate", "status_and_combat"],
+        inputs: &["weather", "status_combat"],
+        outputs: &["ecology_quests"],
+    }));
+    let _ = reg.register(Box::new(CoreDomainBarrierSystem {
+        name: "rule_pack_arbitration",
+        phase: 70,
+        ticket: "301B",
+        deps: &["power_and_worklife", "ecology_and_quests"],
+        inputs: &["worklife", "ecology_quests", "fluid_hydro"],
+        outputs: &["rule_pack"],
+    }));
+    reg
 }
 
 /// Authoritative deterministic simulation session for Chronicles of the Cinder Crown.
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct SeedSession {
     pub world_seed: u64,
     pub clock: WorldClock,
@@ -254,13 +540,129 @@ pub struct SeedSession {
     pub revision: u64,
     pub lifecycle: SessionLifecycle,
     pub world_deltas: WorldDeltaLog,
+    pub sim_log: SimLog,
+    pub water_budget: WaterBudgetLedger,
+    pub hydro_rotors: BTreeMap<String, WaterwheelCoupleState>,
+    pub hydro_gates: BTreeMap<String, HydroGate>,
+    pub wheel_gate_links: BTreeMap<String, String>,
+    pub gate_source_links: BTreeMap<String, String>,
+    pub power_ledger: PowerLedger,
+    pub worksites: BTreeMap<String, Worksite>,
+    pub worksite_crews: BTreeMap<String, CrewRoster>,
+    pub worksite_lots: BTreeMap<String, TrackedLot>,
+    pub worksite_receipts: Vec<WorkOrderReceipt>,
+    pub mill_output_count: u64,
+    pub hydro_caster: CasterState,
+    pub seen_spell_casts: BTreeSet<u64>,
+    pub active_spells: Vec<SpellInjection>,
+    pub fluid_exchange: FluidExchangeTelemetry,
+    pub chemistry_world: ChemistryWorld,
+    pub semantic_materials: SemanticMaterialTable,
+    pub fire_front: FireFrontGrid,
+    pub material_registry: MaterialRegistry,
+    pub fracture_guard: FractureDropGuard,
+    pub fracture_config: FractureConfig,
+    pub fracture_salvage: BTreeMap<u16, u32>,
+    pub weather_region: WeatherRegion,
+    pub weather_cell: WeatherCellState,
+    pub weather_override: Option<String>,
+    pub last_weather: Option<WeatherFrame>,
+    pub ecology_creatures: BTreeMap<String, EcologyCreatureState>,
+    pub evolution_graph: EvolutionGraph,
+    pub player_coins: u64,
+    pub player_inventory: BTreeMap<String, u64>,
+    pub world_objects: BTreeMap<String, WorldInteractable>,
+    pub claimed_quest_rewards: BTreeSet<String>,
+    pub world_metrics: BTreeMap<String, f64>,
+    pub world_tags: BTreeMap<String, String>,
+    pub rule_bundle: Option<RuleBundle>,
+    pub compiled_rules: Option<CompiledRulePlan>,
+    pub last_rule_arbitration: Option<RuleArbitrationResult>,
+    pub last_executed_systems: Vec<String>,
+    system_registry: SystemRegistry,
     tx_dedup: BTreeMap<String, DedupRecord>,
+    next_auto_cmd_seq: u64,
     save_in_progress: bool,
+}
+
+impl Clone for SeedSession {
+    fn clone(&self) -> Self {
+        Self {
+            world_seed: self.world_seed,
+            clock: self.clock.clone(),
+            rng: self.rng.clone(),
+            status_registry: self.status_registry.clone(),
+            status_store: self.status_store.clone(),
+            dining_receipts: self.dining_receipts.clone(),
+            event_bus: self.event_bus.clone(),
+            atomic_world: self.atomic_world.clone(),
+            causal_trace: self.causal_trace.clone(),
+            region_deltas: self.region_deltas.clone(),
+            fluid_ledger: self.fluid_ledger.clone(),
+            quest_engine: self.quest_engine.clone(),
+            economy: self.economy.clone(),
+            dormant_regions: self.dormant_regions.clone(),
+            world_gen: self.world_gen.clone(),
+            affinity_store: self.affinity_store.clone(),
+            combat: self.combat.clone(),
+            raid_roster: self.raid_roster.clone(),
+            professions: self.professions.clone(),
+            scope: self.scope.clone(),
+            revision: self.revision,
+            lifecycle: self.lifecycle,
+            world_deltas: self.world_deltas.clone(),
+            sim_log: self.sim_log.clone(),
+            water_budget: self.water_budget.clone(),
+            hydro_rotors: self.hydro_rotors.clone(),
+            hydro_gates: self.hydro_gates.clone(),
+            wheel_gate_links: self.wheel_gate_links.clone(),
+            gate_source_links: self.gate_source_links.clone(),
+            power_ledger: self.power_ledger.clone(),
+            worksites: self.worksites.clone(),
+            worksite_crews: self.worksite_crews.clone(),
+            worksite_lots: self.worksite_lots.clone(),
+            worksite_receipts: self.worksite_receipts.clone(),
+            mill_output_count: self.mill_output_count,
+            hydro_caster: self.hydro_caster.clone(),
+            seen_spell_casts: self.seen_spell_casts.clone(),
+            active_spells: self.active_spells.clone(),
+            fluid_exchange: self.fluid_exchange.clone(),
+            chemistry_world: self.chemistry_world.clone(),
+            semantic_materials: self.semantic_materials.clone(),
+            fire_front: self.fire_front.clone(),
+            material_registry: self.material_registry.clone(),
+            fracture_guard: self.fracture_guard.clone(),
+            fracture_config: self.fracture_config.clone(),
+            fracture_salvage: self.fracture_salvage.clone(),
+            weather_region: self.weather_region.clone(),
+            weather_cell: self.weather_cell.clone(),
+            weather_override: self.weather_override.clone(),
+            last_weather: self.last_weather.clone(),
+            ecology_creatures: self.ecology_creatures.clone(),
+            evolution_graph: self.evolution_graph.clone(),
+            player_coins: self.player_coins,
+            player_inventory: self.player_inventory.clone(),
+            world_objects: self.world_objects.clone(),
+            claimed_quest_rewards: self.claimed_quest_rewards.clone(),
+            world_metrics: self.world_metrics.clone(),
+            world_tags: self.world_tags.clone(),
+            rule_bundle: self.rule_bundle.clone(),
+            compiled_rules: self.compiled_rules.clone(),
+            last_rule_arbitration: self.last_rule_arbitration.clone(),
+            last_executed_systems: self.last_executed_systems.clone(),
+            system_registry: default_session_system_registry(),
+            tx_dedup: self.tx_dedup.clone(),
+            next_auto_cmd_seq: self.next_auto_cmd_seq,
+            save_in_progress: self.save_in_progress,
+        }
+    }
 }
 
 impl SeedSession {
     /// Initialize a fresh deterministic session from a 64-bit world seed.
     pub fn new_from_seed(seed: u64) -> Self {
+        let mut weather_region = WeatherRegion::default();
+        weather_region.world_seed = format!("world_{seed:016x}");
         Self {
             world_seed: seed,
             clock: WorldClock::default(),
@@ -285,13 +687,383 @@ impl SeedSession {
             revision: 0,
             lifecycle: SessionLifecycle::Running,
             world_deltas: WorldDeltaLog::new(),
+            sim_log: SimLog::new(),
+            water_budget: WaterBudgetLedger::new(),
+            hydro_rotors: BTreeMap::new(),
+            hydro_gates: BTreeMap::new(),
+            wheel_gate_links: BTreeMap::new(),
+            gate_source_links: BTreeMap::new(),
+            power_ledger: PowerLedger::new(),
+            worksites: BTreeMap::new(),
+            worksite_crews: BTreeMap::new(),
+            worksite_lots: BTreeMap::new(),
+            worksite_receipts: Vec::new(),
+            mill_output_count: 0,
+            hydro_caster: default_hydro_caster(),
+            seen_spell_casts: BTreeSet::new(),
+            active_spells: Vec::new(),
+            fluid_exchange: FluidExchangeTelemetry::default(),
+            chemistry_world: ChemistryWorld::new(20.0),
+            semantic_materials: default_semantic_materials(),
+            fire_front: FireFrontGrid::new(),
+            material_registry: default_material_registry(),
+            fracture_guard: FractureDropGuard::new(),
+            fracture_config: FractureConfig::default(),
+            fracture_salvage: BTreeMap::new(),
+            weather_region,
+            weather_cell: WeatherCellState::default(),
+            weather_override: None,
+            last_weather: None,
+            ecology_creatures: BTreeMap::new(),
+            evolution_graph: EvolutionGraph::new(),
+            player_coins: 250,
+            player_inventory: BTreeMap::new(),
+            world_objects: BTreeMap::new(),
+            claimed_quest_rewards: BTreeSet::new(),
+            world_metrics: BTreeMap::new(),
+            world_tags: BTreeMap::new(),
+            rule_bundle: None,
+            compiled_rules: None,
+            last_rule_arbitration: None,
+            last_executed_systems: Vec::new(),
+            system_registry: default_session_system_registry(),
             tx_dedup: BTreeMap::new(),
+            next_auto_cmd_seq: 0,
             save_in_progress: false,
         }
     }
 
-    /// Enter the save-in-progress guard so reentrant `prepare`/`commit`/`restore_candidate`
-    /// calls fail closed with `RejectCode::Unavailable`.
+    /// Populate a live playable Cinder Crown vertical-slice world (basins, bucket, spring,
+    /// sluice gate, coupled waterwheel, grain mill, hearth brazier, ecology creatures,
+    /// doors/chests, starter inventory, and default executable declarative RulePack).
+    pub fn bootstrap_playable_world(&mut self, config: Option<&Value>) {
+        if let Some(cfg) = config.and_then(Value::as_object) {
+            if let Some(dt_ms) = cfg.get("dt_ms").and_then(Value::as_u64) {
+                if dt_ms >= 1 && dt_ms <= 1000 {
+                    self.clock.dt_ms = dt_ms as u32;
+                }
+            }
+            if let Some(coins) = cfg.get("initial_coins").and_then(Value::as_u64) {
+                self.player_coins = coins;
+            }
+        }
+
+        // 1. Empty watertight containers + active canal spring & drain + player bucket.
+        if self.fluid_ledger.get_container("canal_basin").is_none() {
+            let _ = self
+                .fluid_ledger
+                .register_container(FluidContainer::new("canal_basin", 200.0));
+            let _ = self
+                .fluid_ledger
+                .fill("canal_basin", 80.0, FluidKind::Water);
+        }
+        if self.fluid_ledger.get_container("quench_trough").is_none() {
+            let _ = self
+                .fluid_ledger
+                .register_container(FluidContainer::new("quench_trough", 60.0));
+        }
+        if self.fluid_ledger.get_container("player_bucket").is_none() {
+            let _ = self
+                .fluid_ledger
+                .register_container(FluidContainer::new("player_bucket", 15.0));
+        }
+        let _ = self.fluid_ledger.bind_port("port_canal_inlet", "canal_basin");
+        let _ = self.fluid_ledger.bind_port("port_smith_trough", "quench_trough");
+
+        self.fluid_ledger.register_source(FluidSource {
+            id: "spring_canal_north".to_string(),
+            target_container_id: "canal_basin".to_string(),
+            fluid_kind: FluidKind::Water,
+            flow_rate_lps: 8.0,
+            enabled: true,
+        });
+        self.fluid_ledger.register_sink(FluidSink {
+            id: "spillway_south".to_string(),
+            source_container_id: "canal_basin".to_string(),
+            max_drain_rate_lps: 4.0,
+            enabled: true,
+        });
+
+        // Mirror stores into exact integer-mg WaterBudgetLedger.
+        for (id, cap_l, init_l) in [
+            ("canal_basin", 200.0_f32, 80.0_f32),
+            ("quench_trough", 60.0_f32, 0.0_f32),
+            ("player_bucket", 15.0_f32, 0.0_f32),
+        ] {
+            if self.water_budget.get_store(id).is_none() {
+                let cap_mg = liters_to_mg(cap_l, LiquidKind::Water.default_density_kg_m3());
+                let init_mg = liters_to_mg(init_l, LiquidKind::Water.default_density_kg_m3());
+                let store = WaterStore::new(id, LiquidKind::Water, cap_mg)
+                    .with_initial_mass_mg(init_mg);
+                let _ = self.water_budget.register_store(store);
+            }
+        }
+
+        // 2. Sluice gate + physically coupled waterwheel + river grain mill.
+        self.hydro_gates
+            .entry("sluice_mill_main".to_string())
+            .or_insert_with(|| HydroGate::new("sluice_mill_main", 8.0, 1.0));
+        self.gate_source_links.insert(
+            "sluice_mill_main".to_string(),
+            "spring_canal_north".to_string(),
+        );
+
+        self.hydro_rotors
+            .entry("waterwheel_mill_01".to_string())
+            .or_insert_with(|| {
+                let mut wheel = WaterwheelCoupleState::new(16.0, 1.25, 0.65);
+                wheel.stream_connected = true;
+                wheel.inflow_velocity = [3.6, 0.0, 0.0];
+                wheel.head_drop_m = 2.4;
+                wheel.volumetric_flow_m3_s = 0.25;
+                wheel.millstone_load_torque_nm = 65.0;
+                wheel.friction_torque_nm = 0.5;
+                wheel
+            });
+        self.wheel_gate_links.insert(
+            "waterwheel_mill_01".to_string(),
+            "sluice_mill_main".to_string(),
+        );
+
+        self.worksites
+            .entry("mill_cinder_river".to_string())
+            .or_insert_with(|| Worksite {
+                worksite_id: "mill_cinder_river".to_string(),
+                kind: WorksiteKind::Cooking,
+                region_id: self.scope.region.clone(),
+                owner_id: "guild_miller_01".to_string(),
+                expected_input_item_id: "wheat_grain".to_string(),
+                required_input_qty: 10,
+                output_item_id: "milled_flour".to_string(),
+                output_qty: 8,
+                output_unit_weight_g: 500,
+                output_shelf_life_ticks: 48_000,
+                output_temp_c_tenths: 180,
+                output_min_safe_temp_c_tenths: 20,
+                output_max_safe_temp_c_tenths: 320,
+                required_power_j: 400,
+                base_duration_ticks: 60,
+                bad_weather_delay_ticks: 30,
+                completed_orders: 0,
+                rev: 1,
+            });
+        self.worksite_crews
+            .entry("mill_cinder_river".to_string())
+            .or_insert_with(|| {
+                CrewRoster::new(vec![CrewMember::active("npc_miller_ada", "miller")])
+            });
+        self.worksite_lots
+            .entry("mill_cinder_river".to_string())
+            .or_insert_with(|| {
+                TrackedLot::new(
+                    "lot_wheat_harbor_01",
+                    "wheat_grain",
+                    100,
+                    500,
+                    "farm_river_01",
+                    96_000,
+                    self.clock.tick,
+                    160,
+                    20,
+                    320,
+                    "plot_river_wheat_01",
+                    "npc_miller_ada",
+                )
+            });
+
+        // 3. Chemistry brazier & forge hearth nodes.
+        if self.chemistry_world.get_node("hearth_brazier_01").is_none() {
+            let wood_id = self
+                .semantic_materials
+                .resolve_key("wood")
+                .map(|m| m.id)
+                .unwrap_or(2);
+            self.chemistry_world
+                .add_node(ChemistryNode::new("hearth_brazier_01", wood_id));
+        }
+
+        // 4. Ecology creatures with orthogonal UnitTaxonomy.
+        if self.ecology_creatures.is_empty() {
+            if let Ok(wolf_tax) = UnitTaxonomy::new(
+                "ash_wolf",
+                Rank::Common,
+                CombatRole::Warrior,
+                Vec::new(),
+            ) {
+                self.ecology_creatures.insert(
+                    "creature_ash_wolf_01".to_string(),
+                    EcologyCreatureState {
+                        actor_id: "creature_ash_wolf_01".to_string(),
+                        display_name: "Ash Wolf".to_string(),
+                        taxonomy: wolf_tax,
+                        personality: PersonalityProfile::default(),
+                        habits: HabitFlags {
+                            pack_social: true,
+                            predator: true,
+                            territorial: true,
+                            ..HabitFlags::default()
+                        },
+                        position: [12.0, 0.0, -8.0],
+                        hunger01: 0.35,
+                        thirst01: 0.25,
+                        last_intent: EcologyIntent::Patrol,
+                    },
+                );
+            }
+            if let Ok(heron_tax) = UnitTaxonomy::new(
+                "canal_heron",
+                Rank::Minion,
+                CombatRole::None,
+                Vec::new(),
+            ) {
+                self.ecology_creatures.insert(
+                    "creature_canal_heron_01".to_string(),
+                    EcologyCreatureState {
+                        actor_id: "creature_canal_heron_01".to_string(),
+                        display_name: "Canal Heron".to_string(),
+                        taxonomy: heron_tax,
+                        personality: PersonalityProfile::default(),
+                        habits: HabitFlags {
+                            aquatic: true,
+                            forager: true,
+                            ..HabitFlags::default()
+                        },
+                        position: [2.0, 0.0, 6.0],
+                        hunger01: 0.25,
+                        thirst01: 0.15,
+                        last_intent: EcologyIntent::Forage,
+                    },
+                );
+            }
+        }
+
+        // 5. Interactable doors & supply chest.
+        self.world_objects
+            .entry("door_millhouse_main".to_string())
+            .or_insert_with(|| WorldInteractable {
+                object_id: "door_millhouse_main".to_string(),
+                kind: WorldInteractableKind::Door,
+                open: false,
+                locked: false,
+                looted: false,
+                linked_gate_id: None,
+                loot_coins: 0,
+                loot_items: BTreeMap::new(),
+            });
+        self.world_objects
+            .entry("chest_harbor_supplies".to_string())
+            .or_insert_with(|| {
+                let mut loot = BTreeMap::new();
+                loot.insert("wheat_grain".to_string(), 20);
+                loot.insert("quench_salt".to_string(), 3);
+                WorldInteractable {
+                    object_id: "chest_harbor_supplies".to_string(),
+                    kind: WorldInteractableKind::Chest,
+                    open: false,
+                    locked: false,
+                    looted: false,
+                    linked_gate_id: None,
+                    loot_coins: 75,
+                    loot_items: loot,
+                }
+            });
+
+        // 6. Starter player inventory.
+        self.player_inventory
+            .entry("wooden_bucket".to_string())
+            .or_insert(1);
+        self.player_inventory
+            .entry("wheat_grain".to_string())
+            .or_insert(10);
+
+        // 7. Install default executable Cinder Crown declarative RulePack if none installed.
+        if self.compiled_rules.is_none() {
+            let core_pack = RulePack {
+                namespace: "cinder_world_laws".to_string(),
+                version: "1.0.0".to_string(),
+                content_digest: None,
+                layer: RuleLayer::Core,
+                dependencies: Vec::new(),
+                permissions: PackPermissions::default(),
+                limits: PackLimits::default(),
+                tables: BTreeMap::new(),
+                rules: vec![DeclarativeRule {
+                    id: "canal_ambient_harmony".to_string(),
+                    namespace: String::new(),
+                    layer: RuleLayer::Core,
+                    semantic_kind: "declarative_rule".to_string(),
+                    trigger: "on_tick".to_string(),
+                    condition: json!({
+                        "all": [
+                            { "everyTicks": 20 },
+                            { "minFluidLiters": { "container": "canal_basin", "liters": 50.0 } }
+                        ]
+                    }),
+                    effect: json!({
+                        "op": "delta_metric",
+                        "key": "canal_vitality",
+                        "delta": 1.0,
+                        "min": 0.0,
+                        "max": 100.0
+                    }),
+                    refs: Vec::new(),
+                    read_only: true,
+                    is_override: false,
+                }],
+            };
+            let _ = self.install_rule_packs(&[core_pack]);
+        }
+    }
+
+    /// Install a custom deterministic `SeedSystem` into this session's live `SystemRegistry`.
+    pub fn register_system(&mut self, system: Box<dyn SeedSystem>) -> Result<(), RegisterError> {
+        self.system_registry.register(system)
+    }
+
+    /// Return the current dependency-ordered `SystemRegistry` execution schedule.
+    pub fn installed_system_names(&self) -> Vec<&'static str> {
+        self.system_registry.ordered_names()
+    }
+
+    /// Compile and install declarative [`RulePack`]s into this live session so subsequent
+    /// ticks evaluate, arbitrate, and commit the new world laws atomically without erasing
+    /// historical state or past `SimLog` records.
+    pub fn install_rule_packs(
+        &mut self,
+        packs: &[RulePack],
+    ) -> Result<RuleBundle, RulePackError> {
+        let bundle = compile_registry(&ALL_RULE_LAYERS, packs)?;
+        self.install_rule_bundle(bundle.clone())?;
+        Ok(bundle)
+    }
+
+    /// Install a pre-compiled, digest-verified [`RuleBundle`] into this live session.
+    pub fn install_rule_bundle(&mut self, bundle: RuleBundle) -> Result<(), RulePackError> {
+        let plan = CompiledRulePlan::compile(&bundle)?;
+        let digest = plan.bundle_digest.clone();
+        let ns = plan.bundle_namespace.clone();
+        let rule_count = plan.rules.len();
+        self.rule_bundle = Some(bundle);
+        self.compiled_rules = Some(plan);
+        let _ = self.sim_log.append(
+            self.clock.tick,
+            1,
+            "rule_pack",
+            ns.clone(),
+            "rule_bundle_installed",
+            Audience::Public,
+            json!({
+                "namespace": ns,
+                "bundle_digest": digest,
+                "compiled_rule_count": rule_count,
+            })
+            .to_string(),
+        );
+        Ok(())
+    }
+
+    /// Enter the save-in-progress guard so reentrant `prepare`/`commit`/`restore_candidate`/
+    /// `step`/`dispatch_command_json` calls fail closed without mutating world state.
     pub fn begin_save_guard(&mut self) -> Result<(), Reject> {
         if self.save_in_progress {
             return Err(Reject::new(
@@ -330,10 +1102,6 @@ impl SeedSession {
     }
 
     /// Read-only transaction preflight (Blueprint §3.1 / §3.3 `204A`).
-    ///
-    /// Strictly validates schema, epoch, scope, revision, authority/capabilities,
-    /// duplicate `command_id`, and `PayloadConflict` without mutating RNG, leases,
-    /// world state, or the event bus.
     pub fn prepare(&self, principal: &Principal, cmd: &Command) -> Result<Prepared, Reject> {
         if self.save_in_progress {
             return Err(Reject::new(
@@ -397,7 +1165,7 @@ impl SeedSession {
             ));
         }
 
-        // 3. Scope fence (prevents cross-world / cross-region / cross-domain mutations)
+        // 3. Scope fence
         if cmd.scope.world != self.scope.world
             || cmd.scope.domain != self.scope.domain
             || cmd.scope.floor != self.scope.floor
@@ -495,11 +1263,6 @@ impl SeedSession {
     }
 
     /// Authoritative single commit point (Blueprint §3.1 / §3.3 `204A`).
-    ///
-    /// Re-verifies the entire `read_set`, epoch, scope, and revision. Duplicate commands
-    /// with the same `(actor_id, command_id, digest)` return the original private receipt
-    /// without mutating state; same `command_id` with a different digest is rejected with
-    /// `PayloadConflict`. Any failure leaves RNG, leases, world state, and event bus untouched.
     pub fn commit(&mut self, prepared: Prepared) -> Result<Receipt, Reject> {
         if self.save_in_progress {
             return Err(Reject::new(
@@ -594,25 +1357,36 @@ impl SeedSession {
             }
         }
 
-        // Stage into an isolated clone so any mid-transaction failure leaves `self` untouched.
+        // Stage into an isolated clone while preserving any custom installed SeedSystems.
         let before_rev = self.revision;
         let mut staged = self.clone();
+        let preserved_registry = std::mem::take(&mut self.system_registry);
+        staged.system_registry = preserved_registry;
+
         let mut op_results: Vec<Value> = Vec::with_capacity(prepared.ops.len());
         let mut patches: Vec<DeltaPatch> = Vec::new();
 
         for op in &prepared.ops {
-            let (result_val, patch_opt) = staged.apply_tx_op(op, before_rev)?;
-            op_results.push(result_val);
-            if let Some(patch) = patch_opt {
-                patches.push(patch);
+            match staged.apply_tx_op(op, before_rev) {
+                Ok((result_val, patch_opt)) => {
+                    op_results.push(result_val);
+                    if let Some(patch) = patch_opt {
+                        patches.push(patch);
+                    }
+                }
+                Err(err) => {
+                    // Restore preserved custom system registry on rollback.
+                    self.system_registry = staged.system_registry;
+                    return Err(err);
+                }
             }
         }
 
-        let after_rev = before_rev.saturating_add(1);
+        let after_rev = staged.revision.max(before_rev.saturating_add(1));
         staged.revision = after_rev;
         let now_tick = staged.clock.tick;
 
-        let private_payload = Some(serde_json::json!({
+        let private_payload = Some(json!({
             "command_id": prepared.command_id,
             "actor_id": prepared.actor_id,
             "before_rev": before_rev,
@@ -621,7 +1395,7 @@ impl SeedSession {
         }));
 
         // Emit audience-separated events: Public, Private(actor), and Host
-        let public_payload = serde_json::json!({
+        let public_payload = json!({
             "command_id": prepared.command_id,
             "rev": after_rev,
             "events": prepared.events,
@@ -653,7 +1427,7 @@ impl SeedSession {
             private_payload_str.clone(),
         );
 
-        let host_payload_str = serde_json::json!({
+        let host_payload_str = json!({
             "command_id": prepared.command_id,
             "actor_id": prepared.actor_id,
             "digest": prepared.digest,
@@ -670,6 +1444,36 @@ impl SeedSession {
             prepared.command_id.clone(),
             Audience::Host,
             host_payload_str.clone(),
+        );
+
+        // Append authoritative causal journal entry to SimLog and CausalTrace.
+        let _ = staged.sim_log.append(
+            now_tick,
+            10,
+            "session_tx",
+            prepared.actor_id.clone(),
+            prepared
+                .events
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "tx_committed".to_string()),
+            Audience::Public,
+            public_payload.clone(),
+        );
+        let mut score_map = BTreeMap::new();
+        score_map.insert("rev".to_string(), after_rev as f32);
+        staged.causal_trace.record(
+            now_tick,
+            prepared.actor_id.clone(),
+            "session_tx",
+            prepared
+                .ops
+                .first()
+                .map(|o| o.kind.clone())
+                .unwrap_or_else(|| "command".to_string()),
+            score_map,
+            prepared.events.clone(),
+            format!("committed:rev={after_rev}:cmd={}", prepared.command_id),
         );
 
         let delta_events = vec![
@@ -721,9 +1525,13 @@ impl SeedSession {
             audience: Audience::Host,
         });
 
-        let delta = staged
-            .world_deltas
-            .append(after_rev, delta_events, patches)?;
+        let delta = match staged.world_deltas.append(after_rev, delta_events, patches) {
+            Ok(d) => d,
+            Err(err) => {
+                self.system_registry = staged.system_registry;
+                return Err(err);
+            }
+        };
 
         let receipt = Receipt {
             id: prepared.command_id.clone(),
@@ -749,8 +1557,7 @@ impl SeedSession {
     }
 
     /// Validate and construct a candidate `SeedSession` from `raw_json` without
-    /// mutating the currently live `self` session. If validation fails, `self`
-    /// remains completely intact.
+    /// mutating the currently live `self` session.
     pub fn restore_candidate(&self, raw_json: &str) -> Result<SeedSession, Reject> {
         if self.save_in_progress {
             return Err(Reject::new(
@@ -781,8 +1588,1199 @@ impl SeedSession {
                 false,
             ));
         }
+        if candidate.sim_log.verify_chain().is_err() {
+            return Err(Reject::new(
+                RejectCode::InvalidSchema,
+                "snapshot.sim_log",
+                self.revision,
+                false,
+            ));
+        }
 
         Ok(candidate)
+    }
+
+    /// Advance the deterministic simulation by `dt_ms` milliseconds via the unified
+    /// exact sub-tick accumulator. Respects `save_in_progress` and `lifecycle` guards.
+    pub fn step(&mut self, dt_ms: u32) {
+        let _ = self.try_step(dt_ms);
+    }
+
+    /// Fallible variant of [`SeedSession::step`] enforcing `save_in_progress` and lifecycle
+    /// guards and returning a structured [`SessionStepReport`].
+    pub fn try_step(&mut self, dt_ms: u32) -> Result<SessionStepReport, Reject> {
+        self.check_step_guards()?;
+        if dt_ms == 0 {
+            return Ok(self.empty_step_report());
+        }
+        let whole_ticks = self.clock.accumulate_ms(dt_ms);
+        Ok(self.execute_matured_ticks(whole_ticks))
+    }
+
+    /// Advance by `steps` fixed 60 Hz steps (`steps / 60` seconds) through the exact SAME
+    /// unified logical clock accumulator so `try_step_fixed_60hz(60)` == `try_step(1000)`
+    /// == `20 x try_step(50)` == `1000 x try_step(1)`.
+    pub fn try_step_fixed_60hz(&mut self, steps: u64) -> Result<SessionStepReport, Reject> {
+        self.check_step_guards()?;
+        if steps == 0 {
+            return Ok(self.empty_step_report());
+        }
+        let whole_ticks = self
+            .clock
+            .accumulate_rational_seconds(steps, 60)
+            .map_err(|_| {
+                Reject::new(
+                    RejectCode::InvalidSchema,
+                    "clock.fixed_60hz",
+                    self.revision,
+                    false,
+                )
+            })?;
+        Ok(self.execute_matured_ticks(whole_ticks))
+    }
+
+    /// Advance by a floating-point millisecond slice (`delta_ms`) through the exact unified
+    /// sub-tick accumulator.
+    pub fn try_step_f64_ms(&mut self, delta_ms: f64) -> Result<SessionStepReport, Reject> {
+        self.check_step_guards()?;
+        if !delta_ms.is_finite() || delta_ms <= 0.0 {
+            return Ok(self.empty_step_report());
+        }
+        let whole_ticks = self.clock.accumulate_ms_f64(delta_ms);
+        Ok(self.execute_matured_ticks(whole_ticks))
+    }
+
+    fn check_step_guards(&self) -> Result<(), Reject> {
+        if self.save_in_progress {
+            return Err(Reject::new(
+                RejectCode::Unavailable,
+                "session.save_in_progress",
+                self.revision,
+                true,
+            ));
+        }
+        if self.lifecycle != SessionLifecycle::Running {
+            return Err(Reject::new(
+                RejectCode::Unavailable,
+                "session.lifecycle",
+                self.revision,
+                true,
+            ));
+        }
+        Ok(())
+    }
+
+    fn empty_step_report(&self) -> SessionStepReport {
+        SessionStepReport {
+            ticks_advanced: 0,
+            tick: self.clock.tick,
+            revision: self.revision,
+            sim_time_s: self.clock.total_sim_seconds(),
+            executed_systems: Vec::new(),
+            accepted_rule_count: 0,
+            rejected_rule_count: 0,
+            emitted_events: Vec::new(),
+        }
+    }
+
+    fn execute_matured_ticks(&mut self, whole_ticks: u64) -> SessionStepReport {
+        let mut last_systems = Vec::new();
+        let mut accepted_rules = 0usize;
+        let mut rejected_rules = 0usize;
+        let mut emitted_events = Vec::new();
+
+        for _ in 0..whole_ticks {
+            let (systems, acc, rej, evs) = self.step_one_tick();
+            last_systems = systems;
+            accepted_rules = accepted_rules.saturating_add(acc);
+            rejected_rules = rejected_rules.saturating_add(rej);
+            emitted_events.extend(evs);
+        }
+
+        SessionStepReport {
+            ticks_advanced: whole_ticks,
+            tick: self.clock.tick,
+            revision: self.revision,
+            sim_time_s: self.clock.total_sim_seconds(),
+            executed_systems: last_systems,
+            accepted_rule_count: accepted_rules,
+            rejected_rule_count: rejected_rules,
+            emitted_events,
+        }
+    }
+
+    /// Execute exactly ONE discrete logical tick (`self.clock.dt_ms` ms) across the live
+    /// `SystemRegistry`, bound gameplay domains, executable `RulePack` arbitration, and
+    /// causal journal.
+    fn step_one_tick(&mut self) -> (Vec<String>, usize, usize, Vec<String>) {
+        self.clock.advance(1);
+        self.revision = self.revision.saturating_add(1);
+        let now_tick = self.clock.tick;
+        let dt_s = self.clock.tick_dt_seconds();
+        let mut tick_events: Vec<String> = Vec::new();
+
+        // 1. Execute dependency-ordered SystemRegistry on immutable Frame into atomic Draft.
+        let sim_step = Step::new(now_tick, u64::from(self.clock.dt_ms.max(1)), 1000)
+            .unwrap_or_else(|_| Step::fixed_60hz(now_tick));
+        let frame = Frame::new(
+            self.scope.clone(),
+            Tick(now_tick),
+            self.clock.elapsed_ms() / 1000,
+            sim_step,
+        );
+        let mut draft = Draft::new(self.scope.clone(), now_tick);
+        if self.system_registry.step_all(&frame, &mut draft).is_ok() {
+            self.last_executed_systems = draft.executed_systems.clone();
+            for ev in &draft.events {
+                let _ = self.sim_log.append(
+                    now_tick,
+                    5,
+                    ev.system.clone(),
+                    ev.system.clone(),
+                    ev.kind.clone(),
+                    Audience::Public,
+                    ev.payload.clone(),
+                );
+                tick_events.push(format!("{}:{}", ev.system, ev.kind));
+            }
+        }
+
+        // 2. Weather & climate evaluation (`weather_cells`).
+        self.weather_region.season = self.clock.season;
+        self.weather_region.ticks_per_day = self.clock.ticks_per_day;
+        let mut wframe = climate(&self.weather_region, now_tick, 0.0);
+        if let Some(ref ov) = self.weather_override {
+            match ov.as_str() {
+                "rain" => {
+                    wframe.rain_flux_mm_h = wframe.rain_flux_mm_h.max(8.5);
+                    wframe.snow_flux_mm_h = 0.0;
+                    wframe.cloud_cover_01 = wframe.cloud_cover_01.max(0.85);
+                }
+                "storm" => {
+                    wframe.rain_flux_mm_h = wframe.rain_flux_mm_h.max(18.0);
+                    wframe.wind_speed_mps = wframe.wind_speed_mps.max(16.0);
+                    wframe.cloud_cover_01 = 1.0;
+                }
+                "snow" => {
+                    wframe.temperature_c = wframe.temperature_c.min(-4.0);
+                    wframe.snow_flux_mm_h = wframe.snow_flux_mm_h.max(6.0);
+                    wframe.rain_flux_mm_h = 0.0;
+                    wframe.cloud_cover_01 = wframe.cloud_cover_01.max(0.9);
+                }
+                "clear" => {
+                    wframe.rain_flux_mm_h = 0.0;
+                    wframe.snow_flux_mm_h = 0.0;
+                    wframe.cloud_cover_01 = wframe.cloud_cover_01.min(0.15);
+                }
+                _ => {}
+            }
+        }
+        let _ = step_weather_cell(&mut self.weather_cell, &self.weather_region, now_tick, 0.0, dt_s as f32);
+        let weather_cond = WeatherCondition {
+            wind_speed_mps_tenths: (wframe.wind_speed_mps * 10.0).round().max(0.0) as u32,
+            rain_flux_mm_h_tenths: (wframe.rain_flux_mm_h * 10.0).round().max(0.0) as u32,
+            snow_flux_mm_h_tenths: (wframe.snow_flux_mm_h * 10.0).round().max(0.0) as u32,
+            temperature_c_tenths: (wframe.temperature_c * 10.0).round() as i32,
+        };
+        self.last_weather = Some(wframe.clone());
+
+        // 3. Fluid ledger (strict mass-conserving sources, sinks, and overflow).
+        let _ = self.fluid_ledger.step_sources_and_overflow(dt_s);
+
+        // 4. Hydro gates -> coupled waterwheel physics -> single-spend PowerLedger.
+        let wheel_ids: Vec<String> = self.hydro_rotors.keys().cloned().collect();
+        for wid in wheel_ids {
+            let gate_factor = self
+                .wheel_gate_links
+                .get(&wid)
+                .and_then(|gid| self.hydro_gates.get(gid))
+                .map(|g| f64::from(g.flow_factor()))
+                .unwrap_or(1.0);
+
+            if let Some(wheel) = self.hydro_rotors.get_mut(&wid) {
+                let saved_inflow = wheel.inflow_velocity;
+                let saved_q = wheel.volumetric_flow_m3_s;
+                wheel.inflow_velocity = [
+                    saved_inflow[0] * gate_factor,
+                    saved_inflow[1] * gate_factor,
+                    saved_inflow[2] * gate_factor,
+                ];
+                wheel.volumetric_flow_m3_s = saved_q * gate_factor;
+
+                let report = step_waterwheel_coupling(wheel, dt_s);
+
+                // Restore nominal gate-independent inflow vector so opening changes remain reversible.
+                wheel.inflow_velocity = saved_inflow;
+                wheel.volumetric_flow_m3_s = saved_q;
+
+                self.fluid_exchange.cpu_reference_steps =
+                    self.fluid_exchange.cpu_reference_steps.saturating_add(1);
+                self.fluid_exchange.cumulative_hydraulic_energy_j +=
+                    report.hydraulic_energy_delta_j;
+                self.fluid_exchange.cumulative_load_work_j += report.load_work_delta_j;
+                self.fluid_exchange.last_wheel_omega_rad_s = report.omega_rad_s;
+
+                if let Ok(Some(ev)) = self
+                    .power_ledger
+                    .credit_waterwheel_step(&wid, now_tick, &report)
+                {
+                    let _ = self.sim_log.append(
+                        now_tick,
+                        12,
+                        "hydro",
+                        wid.clone(),
+                        "power_delivered",
+                        Audience::Public,
+                        json!({
+                            "event_id": ev.event_id,
+                            "delivered_work_j": ev.delivered_work_j,
+                            "omega_rad_s": report.omega_rad_s,
+                        })
+                        .to_string(),
+                    );
+                }
+            }
+        }
+
+        // 5. Worksite / mill auto-settlement backed by single-spend PowerLedger.
+        let ws_ids: Vec<String> = self.worksites.keys().cloned().collect();
+        for wsid in ws_ids {
+            let can_attempt = self.worksites.get(&wsid).map_or(false, |ws| {
+                ws.required_power_j > 0 && self.power_ledger.available_j() >= ws.required_power_j
+            });
+            if !can_attempt {
+                continue;
+            }
+            if let (Some(ws), Some(crew), Some(lot)) = (
+                self.worksites.get_mut(&wsid),
+                self.worksite_crews.get_mut(&wsid),
+                self.worksite_lots.get_mut(&wsid),
+            ) {
+                let order_id = format!("auto_mill:{}:t{}:n{}", wsid, now_tick, ws.completed_orders + 1);
+                if let Ok(receipt) = self.power_ledger.schedule_work_atomic(
+                    ws,
+                    crew,
+                    lot,
+                    order_id,
+                    &weather_cond,
+                    now_tick,
+                    None,
+                ) {
+                    self.mill_output_count = self
+                        .mill_output_count
+                        .saturating_add(receipt.output_lot.qty);
+                    *self
+                        .player_inventory
+                        .entry(receipt.output_lot.item_id.clone())
+                        .or_insert(0) += receipt.output_lot.qty;
+                    let payload = json!({
+                        "worksite_id": receipt.worksite_id,
+                        "order_id": receipt.order_id,
+                        "power_consumed_j": receipt.power_consumed_j,
+                        "output_item": receipt.output_lot.item_id,
+                        "output_qty": receipt.output_lot.qty,
+                    })
+                    .to_string();
+                    self.event_bus
+                        .push(now_tick, "mill_order_completed", None, payload.clone());
+                    let _ = self.sim_log.append(
+                        now_tick,
+                        15,
+                        "world_life",
+                        wsid.clone(),
+                        "mill_order_completed",
+                        Audience::Public,
+                        payload,
+                    );
+                    let mut breakdown = BTreeMap::new();
+                    breakdown.insert("power_consumed_j".to_string(), receipt.power_consumed_j as f32);
+                    breakdown.insert("output_qty".to_string(), receipt.output_lot.qty as f32);
+                    self.causal_trace.record(
+                        now_tick,
+                        receipt.lead_worker_id.clone(),
+                        "world_life",
+                        "schedule_work_atomic",
+                        breakdown,
+                        vec!["hydro_coupled".to_string(), "single_spend_power".to_string()],
+                        format!(
+                            "produced:{}:{}",
+                            receipt.output_lot.item_id, receipt.output_lot.qty
+                        ),
+                    );
+                    tick_events.push(format!("mill_order_completed:{}", receipt.order_id));
+                    self.worksite_receipts.push(receipt);
+                }
+            }
+        }
+
+        // 6. Chemistry & cellular fire front.
+        if !self.chemistry_world.nodes().is_empty() {
+            let chem_events = self
+                .chemistry_world
+                .step(dt_s as f32, &self.semantic_materials);
+            for cev in chem_events {
+                let payload = serde_json::to_string(&cev).unwrap_or_else(|_| "{}".to_string());
+                self.event_bus
+                    .push(now_tick, "chemistry_reaction", None, payload.clone());
+                let _ = self.sim_log.append(
+                    now_tick,
+                    18,
+                    "chemistry",
+                    "world",
+                    "chemistry_reaction",
+                    Audience::Public,
+                    payload,
+                );
+                tick_events.push("chemistry_reaction".to_string());
+            }
+        }
+        if !self.fire_front.frontier_current().is_empty() {
+            let wx_in = WeatherInput {
+                ambient_temp_c: wframe.temperature_c,
+                wind: [
+                    wframe.wind_vector[0] * wframe.wind_speed_mps,
+                    wframe.wind_vector[1] * wframe.wind_speed_mps,
+                    wframe.wind_vector[2] * wframe.wind_speed_mps,
+                ],
+                rain_rate_m_s: (wframe.rain_flux_mm_h / 3_600_000.0).max(0.0),
+                humidity_01: 0.5,
+            };
+            let _wave = self
+                .fire_front
+                .step_wave(&wx_in, &self.material_registry, dt_s, now_tick);
+        }
+
+        // 7. Statuses, atomic leases, combat, quests, and economy restocks.
+        let tick_outputs = self.status_store.step(&self.status_registry, now_tick);
+        for output in tick_outputs {
+            let payload = serde_json::to_string(&output).unwrap_or_else(|_| "{}".to_string());
+            self.event_bus
+                .push(now_tick, "status_tick", None, payload.clone());
+            let _ = self.sim_log.append(
+                now_tick,
+                20,
+                "status",
+                output.status_id.clone(),
+                if output.expired {
+                    "status_expired"
+                } else {
+                    "status_tick"
+                },
+                Audience::Public,
+                payload,
+            );
+            tick_events.push(format!("status:{}", output.status_id));
+        }
+
+        let expired_leases = self.atomic_world.sweep_expired_leases(now_tick);
+        for lease in expired_leases {
+            let payload = serde_json::to_string(&lease).unwrap_or_else(|_| "{}".to_string());
+            self.event_bus
+                .push(now_tick, "lease_expired", None, payload);
+            tick_events.push("lease_expired".to_string());
+        }
+
+        if self.combat.is_active() {
+            self.combat.step_tick(now_tick);
+        }
+
+        let quest_timeouts = self.quest_engine.step_deadlines(now_tick);
+        for timeout in quest_timeouts {
+            let payload = serde_json::to_string(&timeout).unwrap_or_else(|_| "{}".to_string());
+            self.event_bus
+                .push(now_tick, "quest_expired", None, payload.clone());
+            let _ = self.sim_log.append(
+                now_tick,
+                25,
+                "quest",
+                timeout.quest_id.clone(),
+                "quest_expired",
+                Audience::Public,
+                payload,
+            );
+            tick_events.push(format!("quest_expired:{}", timeout.quest_id));
+        }
+
+        let restocked_units = self.economy.step_all_restocks(now_tick);
+        if restocked_units > 0 {
+            let payload = json!({
+                "restocked_units": restocked_units,
+                "tick": now_tick,
+            })
+            .to_string();
+            self.event_bus
+                .push(now_tick, "economy_caravan_restock", None, payload.clone());
+            let _ = self.sim_log.append(
+                now_tick,
+                30,
+                "economy",
+                DEFAULT_MARKET_REGION_ID,
+                "economy_caravan_restock",
+                Audience::Public,
+                payload,
+            );
+            tick_events.push("economy_caravan_restock".to_string());
+        }
+
+        // 8. Ecology AI periodic tick (deterministic every 10 ticks when creatures exist).
+        if !self.ecology_creatures.is_empty() && now_tick % 10 == 0 {
+            let is_raining = wframe.rain_flux_mm_h > 0.5;
+            let nearby_fire = self
+                .chemistry_world
+                .nodes()
+                .values()
+                .any(|n| n.state.burning);
+            let day_phase = self.clock.day_phase01();
+            let cids: Vec<String> = self.ecology_creatures.keys().cloned().collect();
+            for cid in cids {
+                if let Some(creature) = self.ecology_creatures.get_mut(&cid) {
+                    creature.hunger01 = (creature.hunger01 + 0.005).min(1.0);
+                    creature.thirst01 = (creature.thirst01 + 0.004).min(1.0);
+                    let ctx = EcologyContext {
+                        tick: now_tick,
+                        day_phase01: day_phase,
+                        is_raining,
+                        nearby_fire,
+                        hunger01: creature.hunger01,
+                        thirst01: creature.thirst01,
+                        threat_level01: if self.combat.is_active() { 0.6 } else { 0.05 },
+                        nearby_food: true,
+                        nearby_allies: 1,
+                        nearby_rivals: 0,
+                        nearby_loot: false,
+                    };
+                    let decision = EcologyPlanner::decide(
+                        &creature.actor_id,
+                        &creature.personality,
+                        &creature.habits,
+                        &ctx,
+                        Some(&mut self.causal_trace),
+                    );
+                    creature.last_intent = decision.intent;
+                }
+            }
+        }
+
+        // 9. Executable RulePack proposal -> arbitration -> atomic commit -> causal journal.
+        let (acc_rules, rej_rules, rule_events) = self.evaluate_and_commit_rules("on_tick");
+        tick_events.extend(rule_events);
+
+        (
+            self.last_executed_systems.clone(),
+            acc_rules,
+            rej_rules,
+            tick_events,
+        )
+    }
+
+    /// Build a frozen read-only [`FrozenRuleView`] from the authoritative session state.
+    pub fn build_frozen_rule_view(&self) -> FrozenRuleView {
+        let mut fluid_levels_liters = BTreeMap::new();
+        let mut fluid_capacities_liters = BTreeMap::new();
+        for (id, c) in self.fluid_ledger.containers() {
+            fluid_levels_liters.insert(id.clone(), c.volume_liters);
+            fluid_capacities_liters.insert(id.clone(), c.capacity_liters);
+        }
+
+        let mut tags = self.world_tags.clone();
+        tags.insert("weather".to_string(), self.current_weather_label());
+        tags.insert("season".to_string(), self.clock.season.as_str().to_string());
+
+        let mut active_statuses = BTreeSet::new();
+        for inst in self.status_store.instances() {
+            if let TargetRef::Entity(eid) = inst.target {
+                active_statuses.insert((eid.0, inst.status_id.clone()));
+            }
+        }
+
+        let ambient_temp_c = self
+            .last_weather
+            .as_ref()
+            .map(|w| f64::from(w.temperature_c))
+            .unwrap_or_else(|| f64::from(self.clock.ambient_temp_c()));
+
+        FrozenRuleView {
+            tick: self.clock.tick,
+            day: self.clock.day,
+            ambient_temp_c,
+            available_power_j: self.power_ledger.available_j(),
+            metrics: self.world_metrics.clone(),
+            tags,
+            fluid_levels_liters,
+            fluid_capacities_liters,
+            active_statuses,
+        }
+    }
+
+    /// Evaluate compiled `RulePack` rules for `trigger` against a frozen view, arbitrate
+    /// conflicts/resources, commit accepted proposals atomically, and log causal explanations.
+    pub fn evaluate_and_commit_rules(&mut self, trigger: &str) -> (usize, usize, Vec<String>) {
+        let Some(plan) = self.compiled_rules.clone() else {
+            return (0, 0, Vec::new());
+        };
+        let now_tick = self.clock.tick;
+        let view = self.build_frozen_rule_view();
+        let result = plan.evaluate_and_arbitrate(trigger, &view);
+
+        let mut emitted = Vec::new();
+        for prop in &result.accepted {
+            self.apply_rule_effect(&prop.rule_id, &prop.effect, now_tick);
+            let payload = json!({
+                "rule_id": prop.rule_id,
+                "namespace": prop.namespace,
+                "layer": prop.layer,
+                "bundle_digest": result.bundle_digest,
+                "trigger": prop.trigger,
+                "outcome": "accepted",
+                "reason": prop.reason,
+            })
+            .to_string();
+            let _ = self.sim_log.append(
+                now_tick,
+                40,
+                "rule_pack",
+                prop.rule_id.clone(),
+                "rule_committed",
+                Audience::Public,
+                payload,
+            );
+            let mut score = BTreeMap::new();
+            score.insert("priority".to_string(), prop.priority as f32);
+            self.causal_trace.record(
+                now_tick,
+                prop.namespace.clone(),
+                "rule_pack",
+                prop.rule_id.clone(),
+                score,
+                vec![
+                    format!("trigger:{trigger}"),
+                    format!("bundle:{}", &result.bundle_digest[..12.min(result.bundle_digest.len())]),
+                ],
+                "accepted",
+            );
+            emitted.push(format!("rule_committed:{}", prop.rule_id));
+        }
+
+        for rej in &result.rejected {
+            let payload = json!({
+                "rule_id": rej.rule_id,
+                "namespace": rej.namespace,
+                "bundle_digest": result.bundle_digest,
+                "outcome": "rejected",
+                "reason_code": rej.reason_code,
+                "detail": rej.detail,
+            })
+            .to_string();
+            let _ = self.sim_log.append(
+                now_tick,
+                41,
+                "rule_pack",
+                rej.rule_id.clone(),
+                "rule_rejected",
+                Audience::Public,
+                payload,
+            );
+            self.causal_trace.record(
+                now_tick,
+                rej.namespace.clone(),
+                "rule_pack",
+                rej.rule_id.clone(),
+                BTreeMap::new(),
+                vec![format!("rejected:{}", rej.reason_code)],
+                format!("rejected:{}", rej.detail),
+            );
+            emitted.push(format!("rule_rejected:{}", rej.rule_id));
+        }
+
+        let acc_count = result.accepted.len();
+        let rej_count = result.rejected.len();
+        self.last_rule_arbitration = Some(result);
+        (acc_count, rej_count, emitted)
+    }
+
+    fn apply_rule_effect(&mut self, rule_id: &str, effect: &RuleEffectOp, now_tick: u64) {
+        match effect {
+            RuleEffectOp::SetMetric { key, value } => {
+                if value.is_finite() {
+                    self.world_metrics.insert(key.clone(), *value);
+                }
+            }
+            RuleEffectOp::DeltaMetric {
+                key,
+                delta,
+                min,
+                max,
+            } => {
+                if delta.is_finite() {
+                    let cur = self.world_metrics.get(key).copied().unwrap_or(0.0);
+                    let mut next = cur + *delta;
+                    if let Some(lo) = min {
+                        next = next.max(*lo);
+                    }
+                    if let Some(hi) = max {
+                        next = next.min(*hi);
+                    }
+                    self.world_metrics.insert(key.clone(), next);
+                }
+            }
+            RuleEffectOp::SetTag { key, value } => {
+                self.world_tags.insert(key.clone(), value.clone());
+            }
+            RuleEffectOp::ApplyStatus {
+                entity_id,
+                status_id,
+                duration_ticks,
+                potency,
+            } => {
+                let _ = self.status_store.apply_with_source(
+                    &self.status_registry,
+                    TargetRef::Entity(EntityId(*entity_id)),
+                    status_id,
+                    now_tick,
+                    *duration_ticks,
+                    *potency,
+                    None,
+                    Some(format!("rule:{rule_id}")),
+                );
+            }
+            RuleEffectOp::ClaimPower {
+                consumer_id,
+                amount_j,
+                source_id,
+            } => {
+                let srcs = source_id.as_deref().map(|s| vec![s]);
+                let order_id = format!("rule:{rule_id}:t{now_tick}");
+                let _ = self.power_ledger.claim_energy_atomic(
+                    consumer_id,
+                    &order_id,
+                    *amount_j,
+                    now_tick,
+                    srcs.as_deref(),
+                );
+            }
+            RuleEffectOp::FluidAdjust {
+                container_id,
+                delta_liters,
+                fluid_kind,
+            } => {
+                if *delta_liters > 0.0 {
+                    let kind = parse_fluid_kind(fluid_kind);
+                    let _ = self.fluid_ledger.fill(container_id, *delta_liters, kind);
+                } else if *delta_liters < 0.0 {
+                    let _ = self.fluid_ledger.drain(container_id, delta_liters.abs());
+                }
+            }
+            RuleEffectOp::EmitEvent {
+                domain,
+                kind,
+                payload,
+            } => {
+                self.event_bus.push_with_meta(
+                    now_tick,
+                    40,
+                    domain.clone(),
+                    kind.clone(),
+                    None,
+                    rule_id.to_string(),
+                    Audience::Public,
+                    payload.to_string(),
+                );
+            }
+            RuleEffectOp::Batch(ops) => {
+                for op in ops {
+                    self.apply_rule_effect(rule_id, op, now_tick);
+                }
+            }
+        }
+    }
+
+    /// Return the current human-readable weather string (`clear`, `cloudy`, `rain`, `storm`, `snow`).
+    pub fn current_weather_label(&self) -> String {
+        if let Some(ref ov) = self.weather_override {
+            return ov.clone();
+        }
+        if let Some(ref w) = self.last_weather {
+            if w.snow_flux_mm_h > 0.2 {
+                return "snow".to_string();
+            }
+            if w.rain_flux_mm_h > 10.0 || w.wind_speed_mps > 14.0 {
+                return "storm".to_string();
+            }
+            if w.rain_flux_mm_h > 0.2 {
+                return "rain".to_string();
+            }
+            if w.cloud_cover_01 > 0.6 {
+                return "cloudy".to_string();
+            }
+        }
+        "clear".to_string()
+    }
+
+    /// Unified causal journal inspector (`explain()`), returning the most recent `limit`
+    /// chronological explanation records combining `SimLog` chained entries and `CausalTrace`.
+    pub fn explain(&self, limit: usize) -> Vec<ExplainRecord> {
+        let cap = limit.clamp(1, 512);
+        let bundle_digest = self
+            .compiled_rules
+            .as_ref()
+            .map(|p| p.bundle_digest.clone());
+        let mut records: Vec<ExplainRecord> = Vec::new();
+
+        for entry in self.sim_log.recent(cap) {
+            let parsed = serde_json::from_str::<Value>(&entry.payload_json).ok();
+            let rule_id = parsed
+                .as_ref()
+                .and_then(|v| v.get("rule_id").and_then(Value::as_str))
+                .map(str::to_string);
+            let outcome = parsed
+                .as_ref()
+                .and_then(|v| v.get("outcome").and_then(Value::as_str))
+                .unwrap_or("committed")
+                .to_string();
+            records.push(ExplainRecord {
+                tick: entry.tick,
+                seq: entry.seq,
+                source: "sim_log".to_string(),
+                domain: entry.domain,
+                actor_id: entry.entity_id,
+                kind: entry.kind,
+                outcome,
+                rule_id,
+                bundle_digest: bundle_digest.clone(),
+                reason_tags: Vec::new(),
+                detail_json: entry.payload_json,
+                entry_hash: Some(entry.entry_hash),
+            });
+        }
+
+        for entry in self.causal_trace.recent(cap) {
+            let is_rule = entry.system == "rule_pack";
+            records.push(ExplainRecord {
+                tick: entry.tick,
+                seq: entry.seq,
+                source: "causal_trace".to_string(),
+                domain: entry.system,
+                actor_id: entry.actor_id,
+                kind: entry.intent.clone(),
+                outcome: entry.outcome,
+                rule_id: if is_rule { Some(entry.intent) } else { None },
+                bundle_digest: if is_rule { bundle_digest.clone() } else { None },
+                reason_tags: entry.reason_tags,
+                detail_json: serde_json::to_string(&entry.score_breakdown)
+                    .unwrap_or_else(|_| "{}".to_string()),
+                entry_hash: None,
+            });
+        }
+
+        records.sort_by(|a, b| {
+            a.tick
+                .cmp(&b.tick)
+                .then_with(|| a.source.cmp(&b.source))
+                .then_with(|| a.seq.cmp(&b.seq))
+        });
+
+        if records.len() > cap {
+            let skip = records.len() - cap;
+            records.drain(0..skip);
+        }
+        records
+    }
+
+    /// Serialize `explain(limit)` as a structured JSON envelope.
+    pub fn explain_json(&self, limit: usize) -> String {
+        let records = self.explain(limit);
+        json!({
+            "ok": true,
+            "tick": self.clock.tick,
+            "revision": self.revision,
+            "sim_log_head_hash": self.sim_log.head_hash(),
+            "sim_log_valid": self.sim_log.verify_chain().is_ok(),
+            "installed_systems": self.installed_system_names(),
+            "rule_bundle_digest": self.compiled_rules.as_ref().map(|p| p.bundle_digest.as_str()),
+            "count": records.len(),
+            "records": records,
+        })
+        .to_string()
+    }
+
+    /// Return structured JSON state covering HUD, quests, inventory, ecology creatures,
+    /// fluid basins, waterwheel/mill progress, weather/buffs, combat, interactables,
+    /// active rules, and causal trace tail.
+    pub fn world_state_json(&self) -> String {
+        let active_quests: Vec<Value> = self
+            .quest_engine
+            .active_quests()
+            .into_iter()
+            .map(|q| {
+                json!({
+                    "id": q.id,
+                    "title_zh": q.title_zh,
+                    "state": q.state,
+                    "trigger_target": q.trigger_target,
+                    "deadline_tick": q.deadline_tick,
+                })
+            })
+            .collect();
+
+        let creatures: Vec<Value> = self
+            .ecology_creatures
+            .values()
+            .map(|c| {
+                json!({
+                    "actor_id": c.actor_id,
+                    "display_name": c.display_name,
+                    "species_id": c.taxonomy.species_id,
+                    "rank": c.taxonomy.rank,
+                    "role": c.taxonomy.role,
+                    "position": c.position,
+                    "hunger01": c.hunger01,
+                    "thirst01": c.thirst01,
+                    "intent": c.last_intent.as_str(),
+                })
+            })
+            .collect();
+
+        let basins: Vec<Value> = self
+            .fluid_ledger
+            .containers()
+            .values()
+            .map(|c| {
+                json!({
+                    "id": c.id,
+                    "capacity_liters": c.capacity_liters,
+                    "volume_liters": c.volume_liters,
+                    "frozen_liters": c.frozen_liters,
+                    "fill_ratio": c.fill_ratio(),
+                    "fluid_kind": c.fluid_kind,
+                })
+            })
+            .collect();
+
+        let waterwheels: Vec<Value> = self
+            .hydro_rotors
+            .iter()
+            .map(|(id, w)| {
+                json!({
+                    "id": id,
+                    "omega_rad_s": w.omega_rad_s,
+                    "accumulated_angle_rad": w.accumulated_angle_rad,
+                    "signed_load_work_j": w.signed_load_work_j,
+                    "mechanical_power_watts": w.last_power_watts,
+                    "stream_connected": w.stream_connected,
+                    "shaft_locked": w.shaft_locked,
+                })
+            })
+            .collect();
+
+        let buffs: Vec<Value> = self
+            .status_store
+            .instances()
+            .into_iter()
+            .map(|s| {
+                json!({
+                    "status_id": s.status_id,
+                    "stacks": s.stacks,
+                    "potency": s.potency,
+                    "expires_tick": s.expires_tick,
+                    "source_key": s.source_key,
+                })
+            })
+            .collect();
+
+        json!({
+            "ok": true,
+            "world_seed": self.world_seed,
+            "scope": self.scope,
+            "tick": self.clock.tick,
+            "revision": self.revision,
+            "sim_time_s": self.clock.total_sim_seconds(),
+            "day": self.clock.day,
+            "season": self.clock.season.as_str(),
+            "time_of_day_hours": self.clock.time_of_day_hours(),
+            "weather": self.current_weather_label(),
+            "ambient_temp_c": self.last_weather.as_ref().map(|w| w.temperature_c).unwrap_or_else(|| self.clock.ambient_temp_c()),
+            "player_coins": self.player_coins,
+            "player_inventory": self.player_inventory,
+            "active_quest_count": active_quests.len(),
+            "active_quests": active_quests,
+            "creature_count": creatures.len(),
+            "creatures": creatures,
+            "fluid": {
+                "total_liters": self.fluid_ledger.total_liquid_liters() + self.fluid_ledger.total_frozen_liters(),
+                "total_injected_liters": self.fluid_ledger.total_injected_liters(),
+                "drained_liters": self.fluid_ledger.drained_liters(),
+                "overflow_liters": self.fluid_ledger.overflow_liters(),
+                "evaporated_liters": self.fluid_ledger.evaporated_liters(),
+                "conservation_error_liters": self.fluid_ledger.mass_conservation_error(),
+                "source_count": self.fluid_ledger.sources().len(),
+                "sink_count": self.fluid_ledger.sinks().len(),
+                "basins": basins,
+            },
+            "hydro_and_mill": {
+                "waterwheels": waterwheels,
+                "waterwheel_joules": self.fluid_exchange.cumulative_load_work_j,
+                "power_credited_j": self.power_ledger.total_credited_j(),
+                "power_consumed_j": self.power_ledger.total_consumed_j(),
+                "power_available_j": self.power_ledger.available_j(),
+                "power_conservation_error_j": self.power_ledger.conservation_error_j(),
+                "mill_output_count": self.mill_output_count,
+                "completed_work_orders": self.worksite_receipts.len(),
+            },
+            "combat_active": self.combat.is_active(),
+            "buffs": buffs,
+            "world_objects": self.world_objects,
+            "world_metrics": self.world_metrics,
+            "world_tags": self.world_tags,
+            "installed_systems": self.installed_system_names(),
+            "rule_bundle_digest": self.compiled_rules.as_ref().map(|p| p.bundle_digest.as_str()),
+            "causal_trace_tail": self.explain(12),
+        })
+        .to_string()
+    }
+
+    /// Dispatch a JSON-encoded command with an explicit caller-supplied `command_id`
+    /// through the SINGLE authoritative `prepare` + `commit` pipeline.
+    pub fn dispatch_command_with_id(&mut self, command_id: &str, cmd_json: &str) -> String {
+        if self.save_in_progress {
+            return json!({
+                "ok": false,
+                "code": "unavailable",
+                "path": "session.save_in_progress",
+                "retryable": true,
+                "error": "save in progress",
+            })
+            .to_string();
+        }
+        let parsed: Value = match serde_json::from_str(cmd_json) {
+            Ok(v) => v,
+            Err(err) => return json_err("invalid_command_json", &err.to_string()),
+        };
+        let Some(mut obj) = parsed.as_object().cloned() else {
+            return json_err("invalid_command_json", "command JSON must be an object");
+        };
+        if !command_id.trim().is_empty() {
+            obj.insert(
+                "command_id".to_string(),
+                Value::String(command_id.trim().to_string()),
+            );
+        }
+        self.dispatch_command_value(&Value::Object(obj))
+    }
+
+    /// Dispatch a JSON-encoded command into the session through the SINGLE authoritative
+    /// `prepare` + `commit` transaction pipeline (enforcing `save_in_progress`, `revision`
+    /// bump, `tx_dedup` idempotency, `event_bus`, `world_deltas`, `sim_log`, and `causal_trace`).
+    pub fn dispatch_command_json(&mut self, cmd_json: &str) -> String {
+        if self.save_in_progress {
+            return json!({
+                "ok": false,
+                "code": "unavailable",
+                "path": "session.save_in_progress",
+                "retryable": true,
+                "error": "save in progress",
+            })
+            .to_string();
+        }
+        let parsed: Value = match serde_json::from_str(cmd_json) {
+            Ok(v) => v,
+            Err(err) => return json_err("invalid_command_json", &err.to_string()),
+        };
+        self.dispatch_command_value(&parsed)
+    }
+
+    fn dispatch_command_value(&mut self, parsed: &Value) -> String {
+        let Some(obj) = parsed.as_object() else {
+            return json_err("invalid_command_json", "command JSON must be an object");
+        };
+
+        let has_explicit_cmd = obj
+            .get("cmd")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .is_some();
+        let kind = match obj
+            .get("cmd")
+            .or_else(|| obj.get("kind"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(k) => k.to_string(),
+            None => return json_err("invalid_command_json", "missing string field 'cmd' or 'kind'"),
+        };
+
+        let actor_id = obj
+            .get("actor_id")
+            .or_else(|| obj.get("actorId"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("host")
+            .to_string();
+        let role = obj
+            .get("role")
+            .and_then(Value::as_str)
+            .unwrap_or("host")
+            .to_string();
+
+        let explicit_cmd_id = obj
+            .get("command_id")
+            .or_else(|| obj.get("commandId"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+
+        let is_auto_id = explicit_cmd_id.is_none();
+        let command_id = explicit_cmd_id.unwrap_or_else(|| {
+            format!(
+                "dispatch:r{}:s{}",
+                self.revision,
+                self.next_auto_cmd_seq.saturating_add(1)
+            )
+        });
+
+        let expected_rev = obj
+            .get("expected_rev")
+            .or_else(|| obj.get("expectedRev"))
+            .and_then(Value::as_u64)
+            .unwrap_or(self.revision);
+
+        let body = if let Some(b) = obj.get("body") {
+            b.clone()
+        } else {
+            let mut stripped = Map::new();
+            for (k, v) in obj {
+                let is_envelope_kind = k == "kind" && !has_explicit_cmd;
+                if is_envelope_kind {
+                    continue;
+                }
+                if !matches!(
+                    k.as_str(),
+                    "cmd" | "v" | "scope" | "expected_rev" | "expectedRev" | "actor_id" | "actorId" | "role"
+                ) {
+                    if k == "command_id" || k == "commandId" {
+                        if kind == "record_dining" {
+                            stripped.insert("command_id".to_string(), v.clone());
+                        }
+                        continue;
+                    }
+                    stripped.insert(k.clone(), v.clone());
+                }
+            }
+            Value::Object(stripped)
+        };
+
+        let principal = Principal::new(
+            actor_id,
+            role,
+            self.scope.epoch,
+            vec!["*".to_string()],
+        );
+        let cmd = Command {
+            v: 1,
+            scope: self.scope.clone(),
+            command_id: command_id.clone(),
+            expected_rev,
+            kind: kind.clone(),
+            body,
+        };
+
+        let prepared = match self.prepare(&principal, &cmd) {
+            Ok(p) => p,
+            Err(rej) => {
+                return json!({
+                    "ok": false,
+                    "code": rej.code.as_str(),
+                    "path": rej.path,
+                    "scope_rev": rej.scope_rev,
+                    "retryable": rej.retryable,
+                    "error": rej.to_string(),
+                })
+                .to_string();
+            }
+        };
+
+        let was_replay = prepared.events.iter().any(|e| e == "tx_replay");
+        let receipt = match self.commit(prepared) {
+            Ok(r) => r,
+            Err(rej) => {
+                return json!({
+                    "ok": false,
+                    "code": rej.code.as_str(),
+                    "path": rej.path,
+                    "scope_rev": rej.scope_rev,
+                    "retryable": rej.retryable,
+                    "error": rej.to_string(),
+                })
+                .to_string();
+            }
+        };
+
+        if is_auto_id && !was_replay {
+            self.next_auto_cmd_seq = self.next_auto_cmd_seq.saturating_add(1);
+        }
+
+        let first_result = receipt
+            .private_payload
+            .as_ref()
+            .and_then(|p| p.get("results"))
+            .and_then(Value::as_array)
+            .and_then(|arr| arr.first())
+            .cloned()
+            .unwrap_or(Value::Null);
+
+        let mut out = Map::new();
+        out.insert("ok".to_string(), Value::Bool(true));
+        out.insert("code".to_string(), Value::String(receipt.code.clone()));
+        out.insert("command_id".to_string(), Value::String(receipt.id.clone()));
+        out.insert("epoch".to_string(), Value::from(receipt.epoch));
+        out.insert("before_rev".to_string(), Value::from(receipt.before_rev));
+        out.insert("after_rev".to_string(), Value::from(receipt.after_rev));
+        out.insert("revision".to_string(), Value::from(self.revision));
+        out.insert("public_seq".to_string(), Value::from(receipt.public_seq));
+        out.insert("replayed".to_string(), Value::Bool(was_replay));
+        out.insert("tick".to_string(), Value::from(self.clock.tick));
+        out.insert("day".to_string(), Value::from(self.clock.day));
+
+        // Preserve backwards-compatible legacy top-level keys per command kind.
+        match kind.as_str() {
+            "apply_status" | "trigger_buff" | "record_dining" => {
+                out.insert("outcome".to_string(), first_result.clone());
+            }
+            "accept_quest" | "complete_quest" | "turn_in_quest" => {
+                out.insert("quest".to_string(), first_result.clone());
+            }
+            "trigger_quest_event" => {
+                out.insert("completed_quests".to_string(), first_result.clone());
+            }
+            "long_rest" => {
+                out.insert("region_state".to_string(), first_result.clone());
+            }
+            "query_summary" => {
+                out.insert("world_seed".to_string(), Value::from(self.world_seed));
+                out.insert(
+                    "active_statuses".to_string(),
+                    Value::from(self.status_store.len() as u64),
+                );
+                out.insert(
+                    "dining_receipts".to_string(),
+                    Value::from(self.dining_receipts.len() as u64),
+                );
+                out.insert(
+                    "active_quests".to_string(),
+                    Value::from(self.quest_engine.active_quests().len() as u64),
+                );
+                out.insert(
+                    "event_count".to_string(),
+                    Value::from(self.event_bus.len() as u64),
+                );
+            }
+            _ => {}
+        }
+        out.insert("result".to_string(), first_result);
+        Value::Object(out).to_string()
     }
 
     fn build_prepared_ops(
@@ -791,23 +2789,17 @@ impl SeedSession {
         cmd: &Command,
     ) -> Result<(Vec<TxOp>, Vec<String>, Vec<String>), Reject> {
         match cmd.kind.as_str() {
-            "apply_status" => {
+            "apply_status" | "trigger_buff" => {
                 let entity_id = cmd
                     .body
                     .get("entity_id")
-                    .and_then(|v| v.as_u64())
-                    .ok_or_else(|| {
-                        Reject::new(
-                            RejectCode::InvalidSchema,
-                            "body.entity_id",
-                            self.revision,
-                            false,
-                        )
-                    })?;
+                    .and_then(Value::as_u64)
+                    .unwrap_or(1);
                 let status_id = cmd
                     .body
                     .get("status_id")
-                    .and_then(|v| v.as_str())
+                    .or_else(|| cmd.body.get("buff_id"))
+                    .and_then(Value::as_str)
                     .filter(|s| !s.trim().is_empty())
                     .ok_or_else(|| {
                         Reject::new(
@@ -843,11 +2835,17 @@ impl SeedSession {
                         ));
                     }
                 }
+                let mut payload = cmd.body.clone();
+                if let Value::Object(ref mut m) = payload {
+                    m.entry("entity_id".to_string())
+                        .or_insert_with(|| Value::from(entity_id));
+                    m.insert("status_id".to_string(), Value::String(status_id.to_string()));
+                }
                 Ok((
                     vec![TxOp {
                         slice: "status".to_string(),
                         kind: "apply_status".to_string(),
-                        payload: cmd.body.clone(),
+                        payload,
                     }],
                     vec![format!("status:entity:{entity_id}")],
                     vec!["status_applied".to_string()],
@@ -857,7 +2855,7 @@ impl SeedSession {
                 let dt_ms = cmd
                     .body
                     .get("dt_ms")
-                    .and_then(|v| v.as_u64())
+                    .and_then(Value::as_u64)
                     .and_then(|v| u32::try_from(v).ok())
                     .filter(|v| *v > 0)
                     .ok_or_else(|| {
@@ -867,7 +2865,7 @@ impl SeedSession {
                     vec![TxOp {
                         slice: "clock".to_string(),
                         kind: "step".to_string(),
-                        payload: serde_json::json!({ "dt_ms": dt_ms }),
+                        payload: json!({ "dt_ms": dt_ms }),
                     }],
                     Vec::new(),
                     vec!["clock_stepped".to_string()],
@@ -877,7 +2875,7 @@ impl SeedSession {
                 let serving_id = cmd
                     .body
                     .get("serving_id")
-                    .and_then(|v| v.as_str())
+                    .and_then(Value::as_str)
                     .filter(|s| !s.trim().is_empty())
                     .ok_or_else(|| {
                         Reject::new(
@@ -890,7 +2888,7 @@ impl SeedSession {
                 let _ = cmd
                     .body
                     .get("source")
-                    .and_then(|v| v.as_str())
+                    .and_then(Value::as_str)
                     .filter(|s| !s.trim().is_empty())
                     .ok_or_else(|| {
                         Reject::new(
@@ -903,7 +2901,7 @@ impl SeedSession {
                 let _ = cmd
                     .body
                     .get("payload_digest")
-                    .and_then(|v| v.as_str())
+                    .and_then(Value::as_str)
                     .filter(|s| !s.trim().is_empty())
                     .ok_or_else(|| {
                         Reject::new(
@@ -917,12 +2915,12 @@ impl SeedSession {
                     vec![TxOp {
                         slice: "dining".to_string(),
                         kind: "record_dining".to_string(),
-                        payload: serde_json::json!({
+                        payload: json!({
                             "command_id": cmd.command_id,
                             "serving_id": serving_id,
                             "source": cmd.body.get("source").cloned().unwrap_or(Value::Null),
                             "payload_digest": cmd.body.get("payload_digest").cloned().unwrap_or(Value::Null),
-                            "applied_dish_count": cmd.body.get("applied_dish_count").and_then(|v| v.as_u64()).unwrap_or(1),
+                            "applied_dish_count": cmd.body.get("applied_dish_count").and_then(Value::as_u64).unwrap_or(1),
                         }),
                     }],
                     vec![format!("dining:{serving_id}")],
@@ -933,7 +2931,7 @@ impl SeedSession {
                 let quest_id = cmd
                     .body
                     .get("quest_id")
-                    .and_then(|v| v.as_str())
+                    .and_then(Value::as_str)
                     .filter(|s| !s.trim().is_empty())
                     .ok_or_else(|| {
                         Reject::new(
@@ -947,10 +2945,61 @@ impl SeedSession {
                     vec![TxOp {
                         slice: "quest".to_string(),
                         kind: "accept_quest".to_string(),
-                        payload: serde_json::json!({ "quest_id": quest_id }),
+                        payload: json!({ "quest_id": quest_id }),
                     }],
                     vec![format!("quest:{quest_id}")],
                     vec!["quest_accepted".to_string()],
+                ))
+            }
+            "trigger_quest_event" => {
+                let target = cmd
+                    .body
+                    .get("target")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.trim().is_empty())
+                    .ok_or_else(|| {
+                        Reject::new(RejectCode::InvalidSchema, "body.target", self.revision, false)
+                    })?;
+                if cmd.body.get("kind").is_none() {
+                    return Err(Reject::new(
+                        RejectCode::InvalidSchema,
+                        "body.kind",
+                        self.revision,
+                        false,
+                    ));
+                }
+                Ok((
+                    vec![TxOp {
+                        slice: "quest".to_string(),
+                        kind: "trigger_quest_event".to_string(),
+                        payload: cmd.body.clone(),
+                    }],
+                    vec![format!("quest_trigger:{target}")],
+                    vec!["quest_event_triggered".to_string()],
+                ))
+            }
+            "complete_quest" | "turn_in_quest" => {
+                let quest_id = cmd
+                    .body
+                    .get("quest_id")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.trim().is_empty())
+                    .ok_or_else(|| {
+                        Reject::new(
+                            RejectCode::InvalidSchema,
+                            "body.quest_id",
+                            self.revision,
+                            false,
+                        )
+                    })?;
+                Ok((
+                    vec![TxOp {
+                        slice: "quest".to_string(),
+                        kind: "turn_in_quest".to_string(),
+                        payload: cmd.body.clone(),
+                    }],
+                    vec![format!("quest:{quest_id}")],
+                    vec!["quest_turned_in".to_string()],
                 ))
             }
             "append_delta" => {
@@ -990,7 +3039,7 @@ impl SeedSession {
                 let region_id = cmd
                     .body
                     .get("region_id")
-                    .and_then(|v| v.as_str())
+                    .and_then(Value::as_str)
                     .filter(|s| !s.trim().is_empty())
                     .ok_or_else(|| {
                         Reject::new(
@@ -1003,7 +3052,7 @@ impl SeedSession {
                 let days = cmd
                     .body
                     .get("days")
-                    .and_then(|v| v.as_u64())
+                    .and_then(Value::as_u64)
                     .ok_or_else(|| {
                         Reject::new(RejectCode::InvalidSchema, "body.days", self.revision, false)
                     })?;
@@ -1011,17 +3060,99 @@ impl SeedSession {
                     vec![TxOp {
                         slice: "dormant".to_string(),
                         kind: "long_rest".to_string(),
-                        payload: serde_json::json!({ "region_id": region_id, "days": days }),
+                        payload: json!({ "region_id": region_id, "days": days }),
                     }],
                     vec![format!("region:{region_id}")],
                     vec!["long_rest_applied".to_string()],
                 ))
             }
+            "fluid_scoop" | "bucket_scoop" | "fluid_pour" | "bucket_pour" | "fluid_fill"
+            | "fluid_drain" => Ok((
+                vec![TxOp {
+                    slice: "fluid".to_string(),
+                    kind: cmd.kind.clone(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["fluid_ledger".to_string()],
+                vec![cmd.kind.clone()],
+            )),
+            "cast_spell" | "hydro_spell" | "fire_spell" | "ice_spell" => Ok((
+                vec![TxOp {
+                    slice: "magic".to_string(),
+                    kind: cmd.kind.clone(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["magic_chemistry".to_string()],
+                vec!["spell_cast".to_string()],
+            )),
+            "combat_start" | "combat_attack" | "combat_action" | "combat_switch_mode" => Ok((
+                vec![TxOp {
+                    slice: "combat".to_string(),
+                    kind: cmd.kind.clone(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["combat".to_string()],
+                vec![cmd.kind.clone()],
+            )),
+            "trade_buy" | "trade_sell" | "craft_item" => Ok((
+                vec![TxOp {
+                    slice: "economy".to_string(),
+                    kind: cmd.kind.clone(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["economy".to_string()],
+                vec![cmd.kind.clone()],
+            )),
+            "waterwheel_sync" | "mill_sync" | "set_sluice_gate" | "schedule_mill_work" => Ok((
+                vec![TxOp {
+                    slice: "hydro".to_string(),
+                    kind: cmd.kind.clone(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["hydro_mill".to_string()],
+                vec![cmd.kind.clone()],
+            )),
+            "set_weather" => Ok((
+                vec![TxOp {
+                    slice: "weather".to_string(),
+                    kind: "set_weather".to_string(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["weather".to_string()],
+                vec!["weather_changed".to_string()],
+            )),
+            "interact_door" | "interact_chest" | "interact_object" => Ok((
+                vec![TxOp {
+                    slice: "world_object".to_string(),
+                    kind: cmd.kind.clone(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["world_object".to_string()],
+                vec![cmd.kind.clone()],
+            )),
+            "set_metric" | "set_tag" => Ok((
+                vec![TxOp {
+                    slice: "world_state".to_string(),
+                    kind: cmd.kind.clone(),
+                    payload: cmd.body.clone(),
+                }],
+                vec!["world_state".to_string()],
+                vec![cmd.kind.clone()],
+            )),
+            "npc_intent" | "world_gen_query" | "world_patch" | "noop" => Ok((
+                vec![TxOp {
+                    slice: "event".to_string(),
+                    kind: cmd.kind.clone(),
+                    payload: cmd.body.clone(),
+                }],
+                Vec::new(),
+                vec![cmd.kind.clone()],
+            )),
             "query_summary" => Ok((
                 vec![TxOp {
                     slice: "session".to_string(),
                     kind: "query_summary".to_string(),
-                    payload: serde_json::json!({ "actor_id": principal.actor_id }),
+                    payload: json!({ "actor_id": principal.actor_id }),
                 }],
                 Vec::new(),
                 vec!["summary_queried".to_string()],
@@ -1030,7 +3161,7 @@ impl SeedSession {
                 let fail_after = cmd
                     .body
                     .get("fail_after_status")
-                    .and_then(|v| v.as_bool())
+                    .and_then(Value::as_bool)
                     .unwrap_or(false);
                 let mut ops = vec![TxOp {
                     slice: "status".to_string(),
@@ -1065,7 +3196,7 @@ impl SeedSession {
                 let entity_id = op
                     .payload
                     .get("entity_id")
-                    .and_then(|v| v.as_u64())
+                    .and_then(Value::as_u64)
                     .ok_or_else(|| {
                         Reject::new(
                             RejectCode::InvalidSchema,
@@ -1077,7 +3208,7 @@ impl SeedSession {
                 let status_id = op
                     .payload
                     .get("status_id")
-                    .and_then(|v| v.as_str())
+                    .and_then(Value::as_str)
                     .ok_or_else(|| {
                         Reject::new(
                             RejectCode::InvalidSchema,
@@ -1086,18 +3217,18 @@ impl SeedSession {
                             false,
                         )
                     })?;
-                let duration_ticks = op.payload.get("duration_ticks").and_then(|v| v.as_u64());
+                let duration_ticks = op.payload.get("duration_ticks").and_then(Value::as_u64);
                 let potency = op
                     .payload
                     .get("potency")
-                    .and_then(|v| v.as_f64())
+                    .and_then(Value::as_f64)
                     .map(|v| v as f32)
                     .unwrap_or(1.0);
                 let source_key = op
                     .payload
                     .get("source_key")
-                    .and_then(|v| v.as_str())
-                    .map(|s| s.to_string());
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
                 let target = TargetRef::Entity(EntityId(entity_id));
                 let outcome = self
                     .status_store
@@ -1132,7 +3263,7 @@ impl SeedSession {
                 let dt_ms = op
                     .payload
                     .get("dt_ms")
-                    .and_then(|v| v.as_u64())
+                    .and_then(Value::as_u64)
                     .and_then(|v| u32::try_from(v).ok())
                     .ok_or_else(|| {
                         Reject::new(
@@ -1142,10 +3273,11 @@ impl SeedSession {
                             false,
                         )
                     })?;
-                self.step(dt_ms);
-                let val = serde_json::json!({
-                    "tick": self.clock.tick,
+                let report = self.try_step(dt_ms)?;
+                let val = json!({
+                    "tick": report.tick,
                     "day": self.clock.day,
+                    "ticks_advanced": report.ticks_advanced,
                 });
                 let patch = DeltaPatch {
                     domain: "clock".to_string(),
@@ -1160,32 +3292,32 @@ impl SeedSession {
                     command_id: op
                         .payload
                         .get("command_id")
-                        .and_then(|v| v.as_str())
+                        .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_string(),
                     serving_id: op
                         .payload
                         .get("serving_id")
-                        .and_then(|v| v.as_str())
+                        .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_string(),
                     source: op
                         .payload
                         .get("source")
-                        .and_then(|v| v.as_str())
+                        .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_string(),
                     payload_digest: op
                         .payload
                         .get("payload_digest")
-                        .and_then(|v| v.as_str())
+                        .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_string(),
                     recorded_tick: self.clock.tick,
                     applied_dish_count: op
                         .payload
                         .get("applied_dish_count")
-                        .and_then(|v| v.as_u64())
+                        .and_then(Value::as_u64)
                         .and_then(|v| u32::try_from(v).ok())
                         .unwrap_or(1),
                 };
@@ -1207,7 +3339,7 @@ impl SeedSession {
                 let quest_id = op
                     .payload
                     .get("quest_id")
-                    .and_then(|v| v.as_str())
+                    .and_then(Value::as_str)
                     .ok_or_else(|| {
                         Reject::new(
                             RejectCode::InvalidSchema,
@@ -1225,6 +3357,102 @@ impl SeedSession {
                     )
                 })?;
                 let val = serde_json::to_value(&node).unwrap_or(Value::Null);
+                let patch = DeltaPatch {
+                    domain: "quest".to_string(),
+                    key: quest_id.to_string(),
+                    value_json: val.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((val, Some(patch)))
+            }
+            ("quest", "trigger_quest_event") => {
+                let kind: QuestTriggerKind = serde_json::from_value(
+                    op.payload.get("kind").cloned().unwrap_or(Value::Null),
+                )
+                .map_err(|_| {
+                    Reject::new(
+                        RejectCode::InvalidSchema,
+                        "op.payload.kind",
+                        before_rev,
+                        false,
+                    )
+                })?;
+                let target = op
+                    .payload
+                    .get("target")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+                let event = QuestTriggerEvent {
+                    kind,
+                    target,
+                    tick: self.clock.tick,
+                };
+                let completed = self.quest_engine.consume_event(&event);
+                let val = serde_json::to_value(&completed).unwrap_or(Value::Null);
+                Ok((val, None))
+            }
+            ("quest", "turn_in_quest") => {
+                let quest_id = op
+                    .payload
+                    .get("quest_id")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        Reject::new(
+                            RejectCode::InvalidSchema,
+                            "op.payload.quest_id",
+                            before_rev,
+                            false,
+                        )
+                    })?;
+                let reward_coins = op
+                    .payload
+                    .get("reward_coins")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(50);
+
+                let quest = self
+                    .quest_engine
+                    .get_quest(quest_id)
+                    .cloned()
+                    .ok_or_else(|| {
+                        Reject::new(RejectCode::Unavailable, "quest.not_found", before_rev, false)
+                    })?;
+                if quest.state == QuestState::Active {
+                    let ev = QuestTriggerEvent {
+                        kind: quest.trigger.clone(),
+                        target: quest.trigger_target.clone(),
+                        tick: self.clock.tick,
+                    };
+                    let _ = self.quest_engine.consume_event(&ev);
+                }
+                let updated = self
+                    .quest_engine
+                    .get_quest(quest_id)
+                    .cloned()
+                    .ok_or_else(|| {
+                        Reject::new(RejectCode::Unavailable, "quest.not_found", before_rev, false)
+                    })?;
+                if updated.state != QuestState::Completed {
+                    return Err(Reject::new(
+                        RejectCode::Unavailable,
+                        "quest.not_completed",
+                        before_rev,
+                        false,
+                    ));
+                }
+                let granted = if self.claimed_quest_rewards.insert(quest_id.to_string()) {
+                    self.player_coins = self.player_coins.saturating_add(reward_coins);
+                    reward_coins
+                } else {
+                    0
+                };
+                let val = json!({
+                    "quest_id": quest_id,
+                    "state": updated.state,
+                    "reward_coins_granted": granted,
+                    "player_coins": self.player_coins,
+                });
                 let patch = DeltaPatch {
                     domain: "quest".to_string(),
                     key: quest_id.to_string(),
@@ -1264,15 +3492,111 @@ impl SeedSession {
                 let region_id = op
                     .payload
                     .get("region_id")
-                    .and_then(|v| v.as_str())
+                    .and_then(Value::as_str)
                     .unwrap_or_default();
-                let days = op.payload.get("days").and_then(|v| v.as_u64()).unwrap_or(0);
+                let days = op.payload.get("days").and_then(Value::as_u64).unwrap_or(0);
                 let state = self.dormant_regions.on_long_rest(region_id, days).cloned();
                 let val = serde_json::to_value(&state).unwrap_or(Value::Null);
                 Ok((val, None))
             }
+            ("fluid", kind) => self.apply_fluid_op(kind, &op.payload, before_rev),
+            ("magic", kind) => self.apply_magic_op(kind, &op.payload, before_rev),
+            ("combat", kind) => self.apply_combat_op(kind, &op.payload, before_rev),
+            ("economy", kind) => self.apply_economy_op(kind, &op.payload, before_rev),
+            ("hydro", kind) => self.apply_hydro_op(kind, &op.payload, before_rev),
+            ("weather", "set_weather") => {
+                let w = op
+                    .payload
+                    .get("weather")
+                    .and_then(Value::as_str)
+                    .unwrap_or("clear")
+                    .trim()
+                    .to_ascii_lowercase();
+                if w == "auto" {
+                    self.weather_override = None;
+                } else {
+                    self.weather_override = Some(w.clone());
+                }
+                let val = json!({
+                    "weather": self.current_weather_label(),
+                });
+                let patch = DeltaPatch {
+                    domain: "weather".to_string(),
+                    key: "active".to_string(),
+                    value_json: val.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((val, Some(patch)))
+            }
+            ("world_object", kind) => self.apply_world_object_op(kind, &op.payload, before_rev),
+            ("world_state", "set_metric") => {
+                let key = op
+                    .payload
+                    .get("key")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.trim().is_empty())
+                    .ok_or_else(|| {
+                        Reject::new(RejectCode::InvalidSchema, "body.key", before_rev, false)
+                    })?;
+                let val_num = op
+                    .payload
+                    .get("value")
+                    .and_then(Value::as_f64)
+                    .filter(|v| v.is_finite())
+                    .ok_or_else(|| {
+                        Reject::new(RejectCode::InvalidSchema, "body.value", before_rev, false)
+                    })?;
+                self.world_metrics.insert(key.to_string(), val_num);
+                let out = json!({ "key": key, "value": val_num });
+                Ok((
+                    out.clone(),
+                    Some(DeltaPatch {
+                        domain: "world_metrics".to_string(),
+                        key: key.to_string(),
+                        value_json: out.to_string(),
+                        audience: Audience::Public,
+                    }),
+                ))
+            }
+            ("world_state", "set_tag") => {
+                let key = op
+                    .payload
+                    .get("key")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.trim().is_empty())
+                    .ok_or_else(|| {
+                        Reject::new(RejectCode::InvalidSchema, "body.key", before_rev, false)
+                    })?;
+                let val_str = op
+                    .payload
+                    .get("value")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        Reject::new(RejectCode::InvalidSchema, "body.value", before_rev, false)
+                    })?;
+                self.world_tags
+                    .insert(key.to_string(), val_str.to_string());
+                let out = json!({ "key": key, "value": val_str });
+                Ok((
+                    out.clone(),
+                    Some(DeltaPatch {
+                        domain: "world_tags".to_string(),
+                        key: key.to_string(),
+                        value_json: out.to_string(),
+                        audience: Audience::Public,
+                    }),
+                ))
+            }
+            ("event", kind) => {
+                let val = json!({
+                    "kind": kind,
+                    "tick": self.clock.tick,
+                    "payload": op.payload,
+                });
+                Ok((val, None))
+            }
             ("session", "query_summary") => {
-                let val = serde_json::json!({
+                let val = json!({
                     "world_seed": self.world_seed,
                     "tick": self.clock.tick,
                     "revision": self.revision,
@@ -1295,164 +3619,847 @@ impl SeedSession {
         }
     }
 
-    /// Advance the deterministic simulation by `dt_ms` milliseconds.
-    pub fn step(&mut self, dt_ms: u32) {
-        if dt_ms == 0 {
-            return;
+    fn apply_fluid_op(
+        &mut self,
+        kind: &str,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        let liters = payload
+            .get("liters")
+            .and_then(Value::as_f64)
+            .unwrap_or(5.0);
+        match kind {
+            "fluid_scoop" | "bucket_scoop" => {
+                let from_id = payload
+                    .get("from_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("canal_basin");
+                let to_id = payload
+                    .get("to_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("player_bucket");
+                let out = self
+                    .fluid_ledger
+                    .scoop(from_id, to_id, liters)
+                    .map_err(|_| {
+                        Reject::new(RejectCode::Unavailable, "fluid.scoop", before_rev, false)
+                    })?;
+                let val = json!({
+                    "from_id": from_id,
+                    "to_id": to_id,
+                    "moved_liters": out.accepted_by_target_liters,
+                    "conservation_error": self.fluid_ledger.mass_conservation_error(),
+                });
+                Ok((
+                    val.clone(),
+                    Some(DeltaPatch {
+                        domain: "fluid".to_string(),
+                        key: format!("scoop:{from_id}:{to_id}"),
+                        value_json: val.to_string(),
+                        audience: Audience::Public,
+                    }),
+                ))
+            }
+            "fluid_pour" | "bucket_pour" => {
+                let from_id = payload
+                    .get("from_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("player_bucket");
+                let to_id = payload
+                    .get("to_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("quench_trough");
+                let out = self
+                    .fluid_ledger
+                    .pour(from_id, to_id, liters)
+                    .map_err(|_| {
+                        Reject::new(RejectCode::Unavailable, "fluid.pour", before_rev, false)
+                    })?;
+                let val = json!({
+                    "from_id": from_id,
+                    "to_id": to_id,
+                    "accepted_liters": out.accepted_by_target_liters,
+                    "overflow_liters": out.overflow_liters,
+                    "conservation_error": self.fluid_ledger.mass_conservation_error(),
+                });
+                Ok((
+                    val.clone(),
+                    Some(DeltaPatch {
+                        domain: "fluid".to_string(),
+                        key: format!("pour:{from_id}:{to_id}"),
+                        value_json: val.to_string(),
+                        audience: Audience::Public,
+                    }),
+                ))
+            }
+            "fluid_fill" => {
+                let container_id = payload
+                    .get("container_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("canal_basin");
+                let fluid_kind = payload
+                    .get("fluid_kind")
+                    .and_then(Value::as_str)
+                    .map(parse_fluid_kind)
+                    .unwrap_or(FluidKind::Water);
+                let out = self
+                    .fluid_ledger
+                    .fill(container_id, liters, fluid_kind)
+                    .map_err(|_| {
+                        Reject::new(RejectCode::Unavailable, "fluid.fill", before_rev, false)
+                    })?;
+                let val = json!({
+                    "container_id": container_id,
+                    "accepted_liters": out.accepted_liters,
+                    "overflow_liters": out.overflow_liters,
+                });
+                Ok((val, None))
+            }
+            "fluid_drain" => {
+                let container_id = payload
+                    .get("container_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("canal_basin");
+                let drained = self
+                    .fluid_ledger
+                    .drain(container_id, liters)
+                    .map_err(|_| {
+                        Reject::new(RejectCode::Unavailable, "fluid.drain", before_rev, false)
+                    })?;
+                let val = json!({
+                    "container_id": container_id,
+                    "drained_liters": drained,
+                });
+                Ok((val, None))
+            }
+            _ => Err(Reject::new(
+                RejectCode::InvalidSchema,
+                "fluid.kind",
+                before_rev,
+                false,
+            )),
         }
-        let step_ms = self.clock.dt_ms.max(1);
-        let tick_steps = u64::from(dt_ms).div_ceil(u64::from(step_ms)).max(1);
-        self.clock.advance(tick_steps);
-        let now_tick = self.clock.tick;
-
-        let tick_outputs = self.status_store.step(&self.status_registry, now_tick);
-        for output in tick_outputs {
-            let payload = serde_json::to_string(&output).unwrap_or_else(|_| "{}".to_string());
-            self.event_bus
-                .push(now_tick, "status_tick", None, payload);
-        }
-
-        let expired_leases = self.atomic_world.sweep_expired_leases(now_tick);
-        for lease in expired_leases {
-            let payload = serde_json::to_string(&lease).unwrap_or_else(|_| "{}".to_string());
-            self.event_bus
-                .push(now_tick, "lease_expired", None, payload);
-        }
-
-        let quest_timeouts = self.quest_engine.step_deadlines(now_tick);
-        for timeout in quest_timeouts {
-            let payload = serde_json::to_string(&timeout).unwrap_or_else(|_| "{}".to_string());
-            self.event_bus
-                .push(now_tick, "quest_expired", None, payload);
-        }
-
-        let restocked_units = self.economy.step_all_restocks(now_tick);
-        if restocked_units > 0 {
-            let payload = serde_json::json!({
-                "restocked_units": restocked_units,
-                "tick": now_tick,
-            })
-            .to_string();
-            self.event_bus
-                .push(now_tick, "economy_caravan_restock", None, payload);
-        }
-
-        let dt_seconds = f64::from(dt_ms) / 1000.0;
-        let _ = self.fluid_ledger.step_sources_and_overflow(dt_seconds);
     }
 
-    /// Dispatch a JSON-encoded command into the session and return a JSON response envelope.
-    pub fn dispatch_command_json(&mut self, cmd_json: &str) -> String {
-        let parsed: Result<SessionCommand, _> = serde_json::from_str(cmd_json);
-        let command = match parsed {
-            Ok(cmd) => cmd,
-            Err(err) => {
-                return json_err("invalid_command_json", &err.to_string());
-            }
+    fn apply_magic_op(
+        &mut self,
+        kind: &str,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        let element = match kind {
+            "hydro_spell" => "hydro",
+            "fire_spell" => "fire",
+            "ice_spell" => "ice",
+            _ => payload
+                .get("element")
+                .or_else(|| payload.get("spell_kind"))
+                .and_then(Value::as_str)
+                .unwrap_or("hydro"),
         };
-
-        match command {
-            SessionCommand::Step { dt_ms } => {
-                self.step(dt_ms);
-                serde_json::json!({
-                    "ok": true,
-                    "tick": self.clock.tick,
-                    "day": self.clock.day,
-                })
-                .to_string()
-            }
-            SessionCommand::ApplyStatus {
-                entity_id,
-                status_id,
-                duration_ticks,
-                potency,
-            } => {
-                let target = TargetRef::Entity(EntityId(entity_id));
-                let now_tick = self.clock.tick;
-                match self.status_store.apply(
-                    &self.status_registry,
-                    target,
-                    &status_id,
-                    now_tick,
-                    duration_ticks,
-                    potency,
-                    None,
-                ) {
-                    Ok(outcome) => serde_json::json!({
-                        "ok": true,
-                        "outcome": outcome,
-                    })
-                    .to_string(),
-                    Err(err) => json_err("apply_status_failed", &err.to_string()),
-                }
-            }
-            SessionCommand::RecordDining {
-                command_id,
-                serving_id,
-                source,
-                payload_digest,
-                applied_dish_count,
-            } => {
-                let receipt = DiningReceipt {
-                    command_id,
-                    serving_id,
-                    source,
-                    payload_digest,
-                    recorded_tick: self.clock.tick,
-                    applied_dish_count,
-                };
-                match self.dining_receipts.record_or_replay(receipt) {
-                    Ok(outcome) => serde_json::json!({
-                        "ok": true,
-                        "outcome": outcome,
-                    })
-                    .to_string(),
-                    Err(err) => json_err("dining_receipt_failed", &err.to_string()),
-                }
-            }
-            SessionCommand::AcceptQuest { quest_id } => {
-                match self.quest_engine.accept_quest(&quest_id) {
-                    Ok(node) => serde_json::json!({
-                        "ok": true,
-                        "quest": node,
-                    })
-                    .to_string(),
-                    Err(err) => json_err("accept_quest_failed", &err.to_string()),
-                }
-            }
-            SessionCommand::TriggerQuestEvent { kind, target } => {
-                let event = QuestTriggerEvent {
-                    kind,
-                    target,
-                    tick: self.clock.tick,
-                };
-                let completed = self.quest_engine.consume_event(&event);
-                serde_json::json!({
-                    "ok": true,
-                    "completed_quests": completed,
-                })
-                .to_string()
-            }
-            SessionCommand::LongRest { region_id, days } => {
-                let state = self.dormant_regions.on_long_rest(&region_id, days).cloned();
-                serde_json::json!({
-                    "ok": true,
-                    "region_state": state,
-                })
-                .to_string()
-            }
-            SessionCommand::QuerySummary => serde_json::json!({
-                "ok": true,
-                "world_seed": self.world_seed,
-                "tick": self.clock.tick,
-                "day": self.clock.day,
-                "active_statuses": self.status_store.len(),
-                "dining_receipts": self.dining_receipts.len(),
-                "active_quests": self.quest_engine.active_quests().len(),
-                "event_count": self.event_bus.len(),
-            })
-            .to_string(),
+        let node_id = payload
+            .get("node_id")
+            .and_then(Value::as_str)
+            .unwrap_or("hearth_brazier_01");
+        let container_id = payload
+            .get("container_id")
+            .and_then(Value::as_str)
+            .unwrap_or("quench_trough");
+        let entity_id = payload.get("entity_id").and_then(Value::as_u64);
+        let liters = payload.get("liters").and_then(Value::as_f64).unwrap_or(4.0);
+        let mana_cost = payload
+            .get("mana_cost")
+            .and_then(Value::as_f64)
+            .unwrap_or(5.0) as f32;
+        if mana_cost > 0.0 && self.hydro_caster.mana < mana_cost {
+            return Err(Reject::new(
+                RejectCode::BudgetExceeded,
+                "magic.mana",
+                before_rev,
+                true,
+            ));
         }
+        self.hydro_caster.mana = (self.hydro_caster.mana - mana_cost.max(0.0)).max(0.0);
+        self.hydro_caster.active_cast_seq = self.hydro_caster.active_cast_seq.saturating_add(1);
+
+        let reaction_events;
+        let mut phase_liters = 0.0_f64;
+
+        match element.to_ascii_lowercase().as_str() {
+            "fire" | "ignite" => {
+                let heat = payload
+                    .get("temp_c")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(420.0) as f32;
+                reaction_events =
+                    self.chemistry_world
+                        .apply_fire(node_id, heat, &self.semantic_materials);
+                if let Ok(thawed) = self.fluid_ledger.thaw(container_id, liters) {
+                    phase_liters = thawed;
+                }
+                if let Some(eid) = entity_id {
+                    let _ = self.status_store.apply(
+                        &self.status_registry,
+                        TargetRef::Entity(EntityId(eid)),
+                        "burning",
+                        self.clock.tick,
+                        Some(80),
+                        1.0,
+                        None,
+                    );
+                }
+            }
+            "ice" | "freeze" => {
+                if let Ok(frozen) = self.fluid_ledger.freeze(container_id, liters) {
+                    phase_liters = frozen;
+                }
+                reaction_events = self.chemistry_world.apply_water(
+                    node_id,
+                    0.5,
+                    -10.0,
+                    &self.semantic_materials,
+                );
+                if let Some(eid) = entity_id {
+                    let _ = self.status_store.apply(
+                        &self.status_registry,
+                        TargetRef::Entity(EntityId(eid)),
+                        "frozen",
+                        self.clock.tick,
+                        Some(60),
+                        1.0,
+                        None,
+                    );
+                }
+            }
+            _ => {
+                // Hydro spell: draw mass-conserving water if source/target specified, wet chemistry node.
+                if let (Some(src), Some(dst)) = (
+                    payload.get("source_container").and_then(Value::as_str),
+                    payload.get("target_container").and_then(Value::as_str),
+                ) {
+                    let out = self
+                        .fluid_ledger
+                        .pour(src, dst, liters)
+                        .map_err(|_| {
+                            Reject::new(RejectCode::Unavailable, "magic.hydro_transfer", before_rev, false)
+                        })?;
+                    phase_liters = out.accepted_by_target_liters;
+                }
+                reaction_events = self.chemistry_world.apply_water(
+                    node_id,
+                    0.8,
+                    15.0,
+                    &self.semantic_materials,
+                );
+                if let Some(eid) = entity_id {
+                    let _ = self.status_store.apply(
+                        &self.status_registry,
+                        TargetRef::Entity(EntityId(eid)),
+                        "wet",
+                        self.clock.tick,
+                        Some(100),
+                        1.0,
+                        None,
+                    );
+                }
+            }
+        }
+
+        let val = json!({
+            "element": element,
+            "node_id": node_id,
+            "container_id": container_id,
+            "phase_or_transfer_liters": phase_liters,
+            "remaining_mana": self.hydro_caster.mana,
+            "chemistry_events": reaction_events,
+        });
+        let patch = DeltaPatch {
+            domain: "magic".to_string(),
+            key: format!("cast:{}", self.hydro_caster.active_cast_seq),
+            value_json: val.to_string(),
+            audience: Audience::Public,
+        };
+        Ok((val, Some(patch)))
+    }
+
+    fn apply_combat_op(
+        &mut self,
+        kind: &str,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        match kind {
+            "combat_switch_mode" => {
+                let mode_str = payload
+                    .get("mode")
+                    .and_then(Value::as_str)
+                    .unwrap_or("toggle");
+                let new_mode = match mode_str {
+                    "realtime" => {
+                        self.combat.set_mode(CombatMode::Realtime);
+                        CombatMode::Realtime
+                    }
+                    "turn_based" => {
+                        self.combat.set_mode(CombatMode::TurnBased);
+                        CombatMode::TurnBased
+                    }
+                    _ => self.combat.toggle_mode(),
+                };
+                let val = json!({ "mode": new_mode });
+                Ok((val, None))
+            }
+            "combat_start" => {
+                let enc_id = payload
+                    .get("encounter_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("enc_skirmish_01")
+                    .to_string();
+                let mode = match payload.get("mode").and_then(Value::as_str) {
+                    Some("turn_based") => CombatMode::TurnBased,
+                    _ => CombatMode::Realtime,
+                };
+                self.ensure_default_combat_encounter(&enc_id, mode);
+                let val = json!({
+                    "encounter_id": enc_id,
+                    "active": self.combat.is_active(),
+                    "mode": mode,
+                });
+                Ok((val, None))
+            }
+            "combat_attack" | "combat_action" => {
+                let caster = payload
+                    .get("caster_id")
+                    .or_else(|| payload.get("actor"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("hero");
+                let target = payload
+                    .get("target_id")
+                    .or_else(|| payload.get("target"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("dummy_raider");
+                let skill_id = payload
+                    .get("skill_id")
+                    .or_else(|| payload.get("skill"))
+                    .or_else(|| payload.get("action"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("slash");
+
+                // Support lightweight non-target actions (e.g. `{"actor":"hero","action":"guard"}`)
+                // while executing full `CombatEngine::execute_skill` when attacking.
+                if payload.get("target_id").is_none()
+                    && payload.get("target").is_none()
+                    && kind == "combat_action"
+                {
+                    let val = json!({
+                        "actor": caster,
+                        "action": skill_id,
+                        "tick": self.clock.tick,
+                    });
+                    return Ok((val, None));
+                }
+
+                if !self.combat.is_active() {
+                    self.ensure_default_combat_encounter("enc_skirmish_01", CombatMode::Realtime);
+                }
+                let skill = SkillDef {
+                    skill_id: skill_id.to_string(),
+                    name: skill_id.to_string(),
+                    stamina_cost: 5.0,
+                    mana_cost: 0.0,
+                    cooldown_ticks: 0,
+                    base_damage: payload
+                        .get("base_damage")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(18.0) as f32,
+                    poise_damage: 10.0,
+                    element: payload
+                        .get("element")
+                        .and_then(Value::as_str)
+                        .unwrap_or("physical")
+                        .to_string(),
+                    swing_archetype: WeaponSwingArchetype::SwordSlash,
+                    windup_ticks: 0,
+                    active_ticks: 0,
+                    recovery_ticks: 0,
+                    range_m: 10.0,
+                };
+                let outcome = self
+                    .combat
+                    .execute_skill(
+                        caster,
+                        target,
+                        &skill,
+                        &mut self.status_store,
+                        &self.status_registry,
+                        &mut self.rng,
+                        self.clock.tick,
+                    )
+                    .map_err(|_| {
+                        Reject::new(RejectCode::Unavailable, "combat.execute_skill", before_rev, false)
+                    })?;
+                let val = serde_json::to_value(&outcome).unwrap_or(Value::Null);
+                let patch = DeltaPatch {
+                    domain: "combat".to_string(),
+                    key: format!("hit:{caster}:{target}"),
+                    value_json: val.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((val, Some(patch)))
+            }
+            _ => Err(Reject::new(
+                RejectCode::InvalidSchema,
+                "combat.kind",
+                before_rev,
+                false,
+            )),
+        }
+    }
+
+    fn ensure_default_combat_encounter(&mut self, encounter_id: &str, mode: CombatMode) {
+        let hero = CombatantState {
+            actor_id: "hero".to_string(),
+            team: 0,
+            hp: 120.0,
+            max_hp: 120.0,
+            stamina: 100.0,
+            max_stamina: 100.0,
+            mana: 100.0,
+            max_mana: 100.0,
+            poise: 60.0,
+            max_poise: 60.0,
+            attack_power: 16.0,
+            defense: 8.0,
+            crit_chance01: 0.15,
+            position: [0.0, 0.0, 0.0],
+            cooldowns: BTreeMap::new(),
+            threat_table: BTreeMap::new(),
+            swing_phase: crate::combat::SwingPhase::Idle,
+            swing_ticks_remaining: 0,
+            alive: true,
+        };
+        let raider = CombatantState {
+            actor_id: "dummy_raider".to_string(),
+            team: 1,
+            hp: 100.0,
+            max_hp: 100.0,
+            stamina: 80.0,
+            max_stamina: 80.0,
+            mana: 40.0,
+            max_mana: 40.0,
+            poise: 40.0,
+            max_poise: 40.0,
+            attack_power: 12.0,
+            defense: 4.0,
+            crit_chance01: 0.05,
+            position: [2.0, 0.0, 0.0],
+            cooldowns: BTreeMap::new(),
+            threat_table: BTreeMap::new(),
+            swing_phase: crate::combat::SwingPhase::Idle,
+            swing_ticks_remaining: 0,
+            alive: true,
+        };
+        self.combat
+            .start_encounter(encounter_id.to_string(), mode, vec![hero, raider], self.clock.tick);
+    }
+
+    fn apply_economy_op(
+        &mut self,
+        kind: &str,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        match kind {
+            "trade_buy" => {
+                let region_id = payload
+                    .get("region_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or(DEFAULT_MARKET_REGION_ID);
+                let npc_id = payload
+                    .get("npc_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("npc_blacksmith");
+                let item_id = payload
+                    .get("item_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("quench_salt");
+                let qty = payload
+                    .get("quantity")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(1)
+                    .clamp(1, 1000) as u32;
+                let affinity = payload
+                    .get("affinity01")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.5) as f32;
+                let quote = self
+                    .economy
+                    .quote_for_buyer(region_id, npc_id, item_id, qty, affinity)
+                    .map_err(|_| {
+                        Reject::new(RejectCode::Unavailable, "economy.quote", before_rev, false)
+                    })?;
+                let receipt = self
+                    .economy
+                    .execute_trade(&quote, &mut self.player_coins)
+                    .map_err(|_| {
+                        Reject::new(RejectCode::BudgetExceeded, "economy.trade", before_rev, false)
+                    })?;
+                *self
+                    .player_inventory
+                    .entry(item_id.to_string())
+                    .or_insert(0) += u64::from(qty);
+                let val = serde_json::to_value(&receipt).unwrap_or(Value::Null);
+                let patch = DeltaPatch {
+                    domain: "economy".to_string(),
+                    key: format!("buy:{item_id}"),
+                    value_json: val.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((val, Some(patch)))
+            }
+            "trade_sell" => {
+                let item_id = payload
+                    .get("item_id")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        Reject::new(RejectCode::InvalidSchema, "body.item_id", before_rev, false)
+                    })?;
+                let qty = payload
+                    .get("quantity")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(1)
+                    .max(1);
+                let unit_price = payload
+                    .get("unit_price_copper")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(10);
+                let avail = self.player_inventory.get(item_id).copied().unwrap_or(0);
+                if avail < qty {
+                    return Err(Reject::new(
+                        RejectCode::BudgetExceeded,
+                        "economy.inventory",
+                        before_rev,
+                        false,
+                    ));
+                }
+                let next_qty = avail.saturating_sub(qty);
+                if next_qty == 0 {
+                    self.player_inventory.remove(item_id);
+                } else {
+                    self.player_inventory.insert(item_id.to_string(), next_qty);
+                }
+                let revenue = qty.saturating_mul(unit_price);
+                self.player_coins = self.player_coins.saturating_add(revenue);
+                let val = json!({
+                    "item_id": item_id,
+                    "sold_qty": qty,
+                    "revenue_coins": revenue,
+                    "player_coins": self.player_coins,
+                });
+                Ok((val, None))
+            }
+            "craft_item" => {
+                let output_item = payload
+                    .get("output_item")
+                    .or_else(|| payload.get("item_id"))
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| {
+                        Reject::new(
+                            RejectCode::InvalidSchema,
+                            "body.output_item",
+                            before_rev,
+                            false,
+                        )
+                    })?;
+                let output_qty = payload
+                    .get("output_qty")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(1)
+                    .max(1);
+                let input_item = payload.get("input_item").and_then(Value::as_str);
+                let input_qty = payload
+                    .get("input_qty")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(1);
+                let req_power_j = payload
+                    .get("required_power_j")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+
+                if let Some(in_id) = input_item {
+                    let avail = self.player_inventory.get(in_id).copied().unwrap_or(0);
+                    if avail < input_qty {
+                        return Err(Reject::new(
+                            RejectCode::BudgetExceeded,
+                            "craft.input_qty",
+                            before_rev,
+                            false,
+                        ));
+                    }
+                }
+                if req_power_j > 0 && self.power_ledger.available_j() < req_power_j {
+                    return Err(Reject::new(
+                        RejectCode::BudgetExceeded,
+                        "craft.power",
+                        before_rev,
+                        true,
+                    ));
+                }
+                if req_power_j > 0 {
+                    let order_id = format!("craft:{output_item}:t{}", self.clock.tick);
+                    self.power_ledger
+                        .claim_energy_atomic(
+                            "player_workshop",
+                            &order_id,
+                            req_power_j,
+                            self.clock.tick,
+                            None,
+                        )
+                        .map_err(|_| {
+                            Reject::new(RejectCode::BudgetExceeded, "craft.power", before_rev, true)
+                        })?;
+                }
+                if let Some(in_id) = input_item {
+                    let rem = self
+                        .player_inventory
+                        .get(in_id)
+                        .copied()
+                        .unwrap_or(0)
+                        .saturating_sub(input_qty);
+                    if rem == 0 {
+                        self.player_inventory.remove(in_id);
+                    } else {
+                        self.player_inventory.insert(in_id.to_string(), rem);
+                    }
+                }
+                *self
+                    .player_inventory
+                    .entry(output_item.to_string())
+                    .or_insert(0) += output_qty;
+                let val = json!({
+                    "output_item": output_item,
+                    "output_qty": output_qty,
+                    "power_consumed_j": req_power_j,
+                });
+                Ok((val, None))
+            }
+            _ => Err(Reject::new(
+                RejectCode::InvalidSchema,
+                "economy.kind",
+                before_rev,
+                false,
+            )),
+        }
+    }
+
+    fn apply_hydro_op(
+        &mut self,
+        kind: &str,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        match kind {
+            "set_sluice_gate" => {
+                let gate_id = payload
+                    .get("gate_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("sluice_mill_main");
+                let opening = payload
+                    .get("opening01")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(1.0)
+                    .clamp(0.0, 1.0) as f32;
+                let gate = self
+                    .hydro_gates
+                    .entry(gate_id.to_string())
+                    .or_insert_with(|| HydroGate::new(gate_id, 8.0, opening));
+                gate.set_opening(opening);
+                let eff_flow = gate.effective_flow_rate_lps();
+                if let Some(src_id) = self.gate_source_links.get(gate_id).cloned() {
+                    if let Some(src) = self.fluid_ledger.get_source_mut(&src_id) {
+                        src.flow_rate_lps = f64::from(eff_flow);
+                        src.enabled = eff_flow > 0.0;
+                    }
+                }
+                let val = json!({
+                    "gate_id": gate_id,
+                    "opening01": opening,
+                    "effective_flow_rate_lps": eff_flow,
+                });
+                let patch = DeltaPatch {
+                    domain: "hydro".to_string(),
+                    key: format!("gate:{gate_id}"),
+                    value_json: val.to_string(),
+                    audience: Audience::Public,
+                };
+                Ok((val, Some(patch)))
+            }
+            "waterwheel_sync" | "mill_sync" => {
+                let wheel_id = payload
+                    .get("wheel_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("waterwheel_mill_01");
+                let wheel = self
+                    .hydro_rotors
+                    .entry(wheel_id.to_string())
+                    .or_insert_with(|| WaterwheelCoupleState::new(16.0, 1.25, 0.65));
+                if let Some(conn) = payload.get("stream_connected").and_then(Value::as_bool) {
+                    wheel.stream_connected = conn;
+                }
+                if let Some(locked) = payload.get("shaft_locked").and_then(Value::as_bool) {
+                    wheel.shaft_locked = locked;
+                }
+                if let Some(v) = payload.get("inflow_mps").and_then(Value::as_f64) {
+                    if v.is_finite() {
+                        wheel.inflow_velocity = [v, 0.0, 0.0];
+                    }
+                }
+                if let Some(load) = payload.get("load_torque_nm").and_then(Value::as_f64) {
+                    if load.is_finite() && load >= 0.0 {
+                        wheel.millstone_load_torque_nm = load;
+                    }
+                }
+                let val = json!({
+                    "wheel_id": wheel_id,
+                    "stream_connected": wheel.stream_connected,
+                    "shaft_locked": wheel.shaft_locked,
+                    "omega_rad_s": wheel.omega_rad_s,
+                    "available_power_j": self.power_ledger.available_j(),
+                    "mill_output_count": self.mill_output_count,
+                });
+                Ok((val, None))
+            }
+            "schedule_mill_work" => {
+                let worksite_id = payload
+                    .get("worksite_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("mill_cinder_river");
+                let order_id = payload
+                    .get("order_id")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("mill_ord:{}:t{}", worksite_id, self.clock.tick));
+                let calm = WeatherCondition::calm(180);
+                let (Some(ws), Some(crew), Some(lot)) = (
+                    self.worksites.get_mut(worksite_id),
+                    self.worksite_crews.get_mut(worksite_id),
+                    self.worksite_lots.get_mut(worksite_id),
+                ) else {
+                    return Err(Reject::new(
+                        RejectCode::Unavailable,
+                        "hydro.worksite_not_found",
+                        before_rev,
+                        false,
+                    ));
+                };
+                let receipt = self
+                    .power_ledger
+                    .schedule_work_atomic(ws, crew, lot, order_id, &calm, self.clock.tick, None)
+                    .map_err(|_| {
+                        Reject::new(
+                            RejectCode::BudgetExceeded,
+                            "hydro.schedule_mill_work",
+                            before_rev,
+                            true,
+                        )
+                    })?;
+                self.mill_output_count = self
+                    .mill_output_count
+                    .saturating_add(receipt.output_lot.qty);
+                *self
+                    .player_inventory
+                    .entry(receipt.output_lot.item_id.clone())
+                    .or_insert(0) += receipt.output_lot.qty;
+                let val = serde_json::to_value(&receipt).unwrap_or(Value::Null);
+                self.worksite_receipts.push(receipt);
+                Ok((val, None))
+            }
+            _ => Err(Reject::new(
+                RejectCode::InvalidSchema,
+                "hydro.kind",
+                before_rev,
+                false,
+            )),
+        }
+    }
+
+    fn apply_world_object_op(
+        &mut self,
+        kind: &str,
+        payload: &Value,
+        before_rev: u64,
+    ) -> Result<(Value, Option<DeltaPatch>), Reject> {
+        let default_id = match kind {
+            "interact_chest" => "chest_harbor_supplies",
+            _ => "door_millhouse_main",
+        };
+        let obj_id = payload
+            .get("object_id")
+            .or_else(|| payload.get("door_id"))
+            .or_else(|| payload.get("chest_id"))
+            .and_then(Value::as_str)
+            .unwrap_or(default_id);
+
+        let obj = self.world_objects.get_mut(obj_id).ok_or_else(|| {
+            Reject::new(
+                RejectCode::Unavailable,
+                "world_object.not_found",
+                before_rev,
+                false,
+            )
+        })?;
+        if obj.locked {
+            return Err(Reject::new(
+                RejectCode::NotAuthorized,
+                "world_object.locked",
+                before_rev,
+                false,
+            ));
+        }
+
+        let mut coins_gained = 0u64;
+        let mut items_gained: BTreeMap<String, u64> = BTreeMap::new();
+
+        match obj.kind {
+            WorldInteractableKind::Door => {
+                if let Some(explicit_open) = payload.get("open").and_then(Value::as_bool) {
+                    obj.open = explicit_open;
+                } else {
+                    obj.open = !obj.open;
+                }
+            }
+            WorldInteractableKind::Chest => {
+                obj.open = true;
+                if !obj.looted {
+                    obj.looted = true;
+                    coins_gained = obj.loot_coins;
+                    self.player_coins = self.player_coins.saturating_add(coins_gained);
+                    for (item, qty) in &obj.loot_items {
+                        *self.player_inventory.entry(item.clone()).or_insert(0) += *qty;
+                        items_gained.insert(item.clone(), *qty);
+                    }
+                }
+            }
+            WorldInteractableKind::SluiceValve | WorldInteractableKind::Workstation => {
+                obj.open = !obj.open;
+            }
+        }
+
+        let val = json!({
+            "object_id": obj.object_id,
+            "kind": obj.kind,
+            "open": obj.open,
+            "looted": obj.looted,
+            "coins_gained": coins_gained,
+            "items_gained": items_gained,
+        });
+        let patch = DeltaPatch {
+            domain: "world_object".to_string(),
+            key: obj_id.to_string(),
+            value_json: val.to_string(),
+            audience: Audience::Public,
+        };
+        Ok((val, Some(patch)))
     }
 
     /// Serialize the complete session state into a versioned, CRC32-verified JSON snapshot.
@@ -1482,6 +4489,43 @@ impl SeedSession {
             lifecycle: self.lifecycle,
             world_deltas: self.world_deltas.clone(),
             tx_dedup: self.tx_dedup.clone(),
+            next_auto_cmd_seq: self.next_auto_cmd_seq,
+            sim_log: self.sim_log.clone(),
+            water_budget: self.water_budget.clone(),
+            hydro_rotors: self.hydro_rotors.clone(),
+            hydro_gates: self.hydro_gates.clone(),
+            wheel_gate_links: self.wheel_gate_links.clone(),
+            gate_source_links: self.gate_source_links.clone(),
+            power_ledger: self.power_ledger.clone(),
+            worksites: self.worksites.clone(),
+            worksite_crews: self.worksite_crews.clone(),
+            worksite_lots: self.worksite_lots.clone(),
+            worksite_receipts: self.worksite_receipts.clone(),
+            mill_output_count: self.mill_output_count,
+            hydro_caster: self.hydro_caster.clone(),
+            seen_spell_casts: self.seen_spell_casts.clone(),
+            active_spells: self.active_spells.clone(),
+            fluid_exchange: self.fluid_exchange.clone(),
+            chemistry_world: self.chemistry_world.clone(),
+            semantic_materials: self.semantic_materials.clone(),
+            fire_front: self.fire_front.clone(),
+            material_registry: self.material_registry.clone(),
+            fracture_guard: self.fracture_guard.clone(),
+            fracture_config: self.fracture_config.clone(),
+            fracture_salvage: self.fracture_salvage.clone(),
+            weather_region: self.weather_region.clone(),
+            weather_cell: self.weather_cell.clone(),
+            weather_override: self.weather_override.clone(),
+            last_weather: self.last_weather.clone(),
+            ecology_creatures: self.ecology_creatures.clone(),
+            evolution_graph: self.evolution_graph.clone(),
+            player_coins: self.player_coins,
+            player_inventory: self.player_inventory.clone(),
+            world_objects: self.world_objects.clone(),
+            claimed_quest_rewards: self.claimed_quest_rewards.clone(),
+            world_metrics: self.world_metrics.clone(),
+            world_tags: self.world_tags.clone(),
+            rule_bundle: self.rule_bundle.clone(),
         };
 
         let digest_crc32 = compute_payload_crc32(&payload)?;
@@ -1496,15 +4540,28 @@ impl SeedSession {
     }
 
     /// Restore a full [`SeedSession`] from a versioned JSON snapshot, strictly rejecting
-    /// incompatible `schema_version` values or corrupted payload digests.
+    /// incompatible `schema_version` values, corrupted payload digests, or invalid fluid state.
     pub fn restore_snapshot_json(json: &str) -> Result<Self, SeedSessionError> {
         let envelope = parse_and_verify_envelope(json)?;
         let p = envelope.payload;
         let fluid_ledger = p.fluid_ledger.into_ledger()?;
         let scope = if p.scope.world.is_empty() && p.scope.epoch == 0 {
-            Scope::new(format!("world_{:016x}", p.world_seed), 0, 0, "default_region", 1)
+            Scope::new(
+                format!("world_{:016x}", p.world_seed),
+                0,
+                0,
+                "default_region",
+                1,
+            )
         } else {
             p.scope
+        };
+        let compiled_rules = match &p.rule_bundle {
+            Some(bundle) => Some(
+                CompiledRulePlan::compile(bundle)
+                    .map_err(|err| SeedSessionError::Deserialization(err.to_string()))?,
+            ),
+            None => None,
         };
 
         Ok(Self {
@@ -1531,7 +4588,48 @@ impl SeedSession {
             revision: p.revision,
             lifecycle: p.lifecycle,
             world_deltas: p.world_deltas,
+            sim_log: p.sim_log,
+            water_budget: p.water_budget,
+            hydro_rotors: p.hydro_rotors,
+            hydro_gates: p.hydro_gates,
+            wheel_gate_links: p.wheel_gate_links,
+            gate_source_links: p.gate_source_links,
+            power_ledger: p.power_ledger,
+            worksites: p.worksites,
+            worksite_crews: p.worksite_crews,
+            worksite_lots: p.worksite_lots,
+            worksite_receipts: p.worksite_receipts,
+            mill_output_count: p.mill_output_count,
+            hydro_caster: p.hydro_caster,
+            seen_spell_casts: p.seen_spell_casts,
+            active_spells: p.active_spells,
+            fluid_exchange: p.fluid_exchange,
+            chemistry_world: p.chemistry_world,
+            semantic_materials: p.semantic_materials,
+            fire_front: p.fire_front,
+            material_registry: p.material_registry,
+            fracture_guard: p.fracture_guard,
+            fracture_config: p.fracture_config,
+            fracture_salvage: p.fracture_salvage,
+            weather_region: p.weather_region,
+            weather_cell: p.weather_cell,
+            weather_override: p.weather_override,
+            last_weather: p.last_weather,
+            ecology_creatures: p.ecology_creatures,
+            evolution_graph: p.evolution_graph,
+            player_coins: p.player_coins,
+            player_inventory: p.player_inventory,
+            world_objects: p.world_objects,
+            claimed_quest_rewards: p.claimed_quest_rewards,
+            world_metrics: p.world_metrics,
+            world_tags: p.world_tags,
+            rule_bundle: p.rule_bundle,
+            compiled_rules,
+            last_rule_arbitration: None,
+            last_executed_systems: Vec::new(),
+            system_registry: default_session_system_registry(),
             tx_dedup: p.tx_dedup,
+            next_auto_cmd_seq: p.next_auto_cmd_seq,
             save_in_progress: false,
         })
     }
@@ -1540,6 +4638,15 @@ impl SeedSession {
 impl Projection for SeedSession {
     fn project(&self, who: Audience, cursor: u64) -> Result<ProjectionPage, Reject> {
         self.world_deltas.project(who, cursor)
+    }
+}
+
+fn parse_fluid_kind(raw: &str) -> FluidKind {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "oil" => FluidKind::Oil,
+        "magma" | "lava" | "molten" => FluidKind::Magma,
+        "dye" | "brine" => FluidKind::Dye,
+        _ => FluidKind::Water,
     }
 }
 
@@ -1552,6 +4659,104 @@ fn compute_payload_crc32(
     Ok(format!("{crc:08x}"))
 }
 
+fn extract_top_level_json_field_bytes<'a>(json: &'a str, target_key: &str) -> Option<&'a [u8]> {
+    let bytes = json.as_bytes();
+    let len = bytes.len();
+    let mut i = 0;
+
+    fn skip_ws(b: &[u8], i: &mut usize) {
+        while *i < b.len() && matches!(b[*i], b' ' | b'\t' | b'\r' | b'\n') {
+            *i += 1;
+        }
+    }
+
+    fn scan_string_end(b: &[u8], start: usize) -> Option<usize> {
+        if b.get(start) != Some(&b'"') {
+            return None;
+        }
+        let mut idx = start + 1;
+        while idx < b.len() {
+            match b[idx] {
+                b'\\' => idx += 2,
+                b'"' => return Some(idx + 1),
+                _ => idx += 1,
+            }
+        }
+        None
+    }
+
+    fn scan_value_end(b: &[u8], start: usize) -> Option<usize> {
+        let mut idx = start;
+        skip_ws(b, &mut idx);
+        let first = *b.get(idx)?;
+        match first {
+            b'"' => scan_string_end(b, idx),
+            b'{' | b'[' => {
+                let mut depth = 0usize;
+                while idx < b.len() {
+                    match b[idx] {
+                        b'"' => idx = scan_string_end(b, idx)?,
+                        b'{' | b'[' => {
+                            depth += 1;
+                            idx += 1;
+                        }
+                        b'}' | b']' => {
+                            depth = depth.checked_sub(1)?;
+                            idx += 1;
+                            if depth == 0 {
+                                return Some(idx);
+                            }
+                        }
+                        _ => idx += 1,
+                    }
+                }
+                None
+            }
+            _ => {
+                while idx < b.len()
+                    && !matches!(b[idx], b',' | b'}' | b']' | b' ' | b'\t' | b'\r' | b'\n')
+                {
+                    idx += 1;
+                }
+                Some(idx)
+            }
+        }
+    }
+
+    skip_ws(bytes, &mut i);
+    if bytes.get(i) != Some(&b'{') {
+        return None;
+    }
+    i += 1;
+    while i < len {
+        skip_ws(bytes, &mut i);
+        if bytes.get(i) == Some(&b'}') {
+            return None;
+        }
+        let key_start = i;
+        let key_end = scan_string_end(bytes, key_start)?;
+        let key_str: String = serde_json::from_slice(&bytes[key_start..key_end]).ok()?;
+        i = key_end;
+        skip_ws(bytes, &mut i);
+        if bytes.get(i) != Some(&b':') {
+            return None;
+        }
+        i += 1;
+        skip_ws(bytes, &mut i);
+        let val_start = i;
+        let val_end = scan_value_end(bytes, val_start)?;
+        if key_str == target_key {
+            return Some(&bytes[val_start..val_end]);
+        }
+        i = val_end;
+        skip_ws(bytes, &mut i);
+        if bytes.get(i) == Some(&b',') {
+            i += 1;
+        }
+    }
+    None
+}
+
 fn parse_and_verify_envelope(
     json: &str,
 ) -> Result<SeedSessionSnapshotEnvelope, SeedSessionError> {
@@ -1560,7 +4765,7 @@ fn parse_and_verify_envelope(
 
     let version_u64 = raw_value
         .get("schema_version")
-        .and_then(|v| v.as_u64())
+        .and_then(Value::as_u64)
         .ok_or_else(|| {
             SeedSessionError::Deserialization("missing integer field 'schema_version'".to_string())
         })?;
@@ -1574,14 +4779,19 @@ fn parse_and_verify_envelope(
         });
     }
 
-    let envelope: SeedSessionSnapshotEnvelope = serde_json::from_value(raw_value)
+    let envelope: SeedSessionSnapshotEnvelope = serde_json::from_str(json)
         .map_err(|err| SeedSessionError::Deserialization(err.to_string()))?;
 
+    let raw_crc = extract_top_level_json_field_bytes(json, "payload")
+        .map(|slice| format!("{:08x}", crc32fast::hash(slice)));
     let computed = compute_payload_crc32(&envelope.payload)?;
-    if envelope.digest_crc32 != computed {
+
+    let digest_ok = envelope.digest_crc32 == computed
+        || raw_crc.as_deref() == Some(envelope.digest_crc32.as_str());
+    if !digest_ok {
         return Err(SeedSessionError::CorruptedSnapshotDigest {
             expected: envelope.digest_crc32,
-            actual: computed,
+            actual: raw_crc.unwrap_or(computed),
         });
     }
 
@@ -1589,7 +4799,7 @@ fn parse_and_verify_envelope(
 }
 
 fn json_err(code: &str, message: &str) -> String {
-    serde_json::json!({
+    json!({
         "ok": false,
         "code": code,
         "error": message,

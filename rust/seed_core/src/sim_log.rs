@@ -256,6 +256,24 @@ impl SimLog {
         &self.entries
     }
 
+    /// Return up to the last `limit` recorded entries in chronological order.
+    pub fn recent(&self, limit: usize) -> Vec<SimLogEntry> {
+        let start = self.entries.len().saturating_sub(limit);
+        self.entries[start..].to_vec()
+    }
+
+    /// Return all recorded entries matching `tick` in canonical order.
+    pub fn entries_for_tick(&self, tick: u64) -> Vec<SimLogEntry> {
+        let mut matched: Vec<SimLogEntry> = self
+            .entries
+            .iter()
+            .filter(|e| e.tick == tick)
+            .cloned()
+            .collect();
+        matched.sort_by(SimLogEntry::cmp_event_time);
+        matched
+    }
+
     /// Current chain head hash.
     pub fn head_hash(&self) -> &str {
         &self.head_hash

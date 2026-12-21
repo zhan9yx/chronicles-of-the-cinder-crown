@@ -53,7 +53,7 @@ pub use atomic::{
     PortLeaseTable,
 };
 pub use causal_trace::{
-    CausalEntry, CausalTrace, CausalTraceError, DEFAULT_CAUSAL_TRACE_CAPACITY,
+    CausalEntry, CausalTrace, CausalTraceError, DEFAULT_CAUSAL_TRACE_CAPACITY, ExplainRecord,
 };
 pub use chemistry::{
     ChemistryEvent, ChemistryNode, ChemistryWorld, ElementState, StatusEffect, StatusKind,
@@ -63,9 +63,10 @@ pub use clock::{
     CombatClockStep, DAYS_PER_SEASON, DEFAULT_BASE_AMBIENT_TEMP_C, DEFAULT_BASE_RATE,
     DEFAULT_CALENDAR_ID, DEFAULT_FIXED_HZ, DayPhase, IMPERIAL_DAYS_PER_SEASON, LONG_REST_SECONDS,
     RationalClock, SECONDS_PER_DAY, SECONDS_PER_HOUR, SECONDS_PER_MINUTE, SHORT_REST_SECONDS,
-    STANDARD_DAYS_PER_SEASON, Season, Step, Tick, WorldClock, count_crossed_daily_threshold,
-    count_crossed_days, count_crossed_hours, count_crossed_minutes,
-    count_crossed_periodic_interval, days_per_season_for_calendar, derive_calendar_date,
+    STANDARD_DAYS_PER_SEASON, SUBTICK_UNITS_PER_MS, SUBTICK_UNITS_PER_SECOND, SUBTICK_UNITS_PER_US,
+    Season, Step, Tick, WorldClock, count_crossed_daily_threshold, count_crossed_days,
+    count_crossed_hours, count_crossed_minutes, count_crossed_periodic_interval,
+    days_per_season_for_calendar, derive_calendar_date,
 };
 pub use combat::{
     CombatEngine, CombatError, CombatMode, CombatantState, EncounterSummary, SkillDef,
@@ -96,8 +97,9 @@ pub use evolution::{
     TemporaryForm,
 };
 pub use fluid_container::{
-    ContainerOpening, FillOutcome, FluidContainer, FluidError, FluidKind, FluidLedger, FluidSink,
-    FluidSource, OpeningKind, StepOutcome, TransferOutcome, VolumeCurvePoint,
+    ContainerOpening, FillOutcome, FluidContainer, FluidError, FluidKind, FluidLedger,
+    FluidLedgerStateSnapshot, FluidSink, FluidSource, OpeningKind, StepOutcome, TransferOutcome,
+    VolumeCurvePoint,
 };
 pub use golden_replay::{
     FluidContainerFixture, FluidContainerSuite, FluidGoldenFile, GoldenFixtureCase,
@@ -143,8 +145,9 @@ pub use rng::{
     derive_region_seed, derive_stream_seed,
 };
 pub use seed_session::{
-    FluidLedgerSnapshot, LaunchMode, LaunchPolicyCheck, LaunchPolicyReport,
-    SEED_SNAPSHOT_SCHEMA_VERSION, SeedSession, SeedSessionError,
+    EcologyCreatureState, FluidExchangeTelemetry, FluidLedgerSnapshot, LaunchMode,
+    LaunchPolicyCheck, LaunchPolicyReport, SEED_SNAPSHOT_SCHEMA_VERSION, SeedSession,
+    SeedSessionError, SessionStepReport, WorldInteractable, WorldInteractableKind,
 };
 pub use species_registry::{SpeciesError, SpeciesRecord, SpeciesRegistry};
 pub use status::{

@@ -132,6 +132,8 @@ pub struct HydroRotor {
     pub last_power_watts: f32,
     #[serde(default)]
     pub signed_work_j: f64,
+    #[serde(default)]
+    pub sub_joule_carry_j: f64,
 }
 
 impl HydroRotor {
@@ -165,6 +167,7 @@ impl HydroRotor {
             last_torque_nm: 0.0,
             last_power_watts: 0.0,
             signed_work_j: 0.0,
+            sub_joule_carry_j: 0.0,
         }
     }
 
@@ -191,6 +194,22 @@ impl HydroRotor {
 
     pub fn reset_signed_work(&mut self) {
         self.signed_work_j = 0.0;
+        self.sub_joule_carry_j = 0.0;
+    }
+
+    /// Accumulate a positive work delta (in Joules) into `sub_joule_carry_j` and
+    /// extract whole deliverable Joules without dropping sub-joule remainders.
+    pub fn extract_whole_joules_with_carry(&mut self, work_delta_j: f64) -> u64 {
+        if !work_delta_j.is_finite() || work_delta_j <= 0.0 {
+            return 0;
+        }
+        if !self.sub_joule_carry_j.is_finite() || self.sub_joule_carry_j < 0.0 {
+            self.sub_joule_carry_j = 0.0;
+        }
+        let combined = self.sub_joule_carry_j + work_delta_j;
+        let whole = combined.floor().min(u64::MAX as f64) as u64;
+        self.sub_joule_carry_j = (combined - (whole as f64)).max(0.0);
+        whole
     }
 
     /// Apply an instantaneous fluid impulse `J` (N*s) at offset `r` (m) from the hub.

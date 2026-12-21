@@ -950,6 +950,18 @@ impl WaterBudgetLedger {
         self.stores.values().map(|s| s.vapor_mg).sum()
     }
 
+    /// Total contained mass across all stores (`liquid + ice + vapor`) in exact integer milligrams.
+    pub fn total_contained_mg(&self) -> i64 {
+        self.total_liquid_mg()
+            .saturating_add(self.total_ice_mg())
+            .saturating_add(self.total_vapor_mg())
+    }
+
+    /// Returns `true` when exact integer-milligram mass conservation holds with zero error.
+    pub fn is_conserved(&self) -> bool {
+        self.conservation_error_mg() == 0
+    }
+
     pub fn expected_total_mg(&self) -> i64 {
         self.initial_mg
             .saturating_add(self.external_source_mg)

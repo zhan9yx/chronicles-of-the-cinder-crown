@@ -5,6 +5,7 @@
 //! (Blueprint §3.4, Seat 317A).
 
 use crate::dormant_region::DormantRegionState;
+use crate::fluid_container::{FluidLedger, FluidLedgerStateSnapshot};
 use crate::region_transfer::RegionTransferLedger;
 use crc32fast::Hasher as Crc32Hasher;
 use serde::{Deserialize, Serialize};
@@ -149,6 +150,8 @@ pub struct WorldCheckpoint {
     pub channel_watermarks: BTreeMap<String, u64>,
     pub private_lanes: BTreeMap<String, Vec<PrivateEventStreamEntry>>,
     pub total_fluid_mg: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fluid_ledger: Option<FluidLedgerStateSnapshot>,
 }
 
 /// Capture an atomic, canonical [`WorldCheckpoint`] at `tick`.
@@ -226,9 +229,35 @@ pub fn barrier(state: &WorldBarrierState, tick: u64) -> Result<WorldCheckpoint, 
         channel_watermarks: state.transfer_ledger.channel_watermarks(),
         private_lanes,
         total_fluid_mg,
+        fluid_ledger: None,
     };
     checkpoint.digest = compute_checkpoint_digest(&checkpoint)?;
     Ok(checkpoint)
+}
+
+/// Capture an atomic [`WorldCheckpoint`] that also embeds a complete lossless
+/// [`FluidLedgerStateSnapshot`] (containers, sources, sinks, port bindings, and
+/// cumulative inflow/outflow/overflow/evaporation accounts) into the signed digest.
+pub fn barrier_with_fluid_ledger(
+    state: &WorldBarrierState,
+    fluid_ledger: &FluidLedger,
+    tick: u64,
+) -> Result<WorldCheckpoint, CheckpointError> {
+    let mut checkpoint = barrier(state, tick)?;
+    checkpoint.fluid_ledger = Some(fluid_ledger.to_state_snapshot());
+    checkpoint.digest = compute_checkpoint_digest(&checkpoint)?;
+    Ok(checkpoint)
+}
+
+/// Verify `cp` and restore its embedded [`FluidLedger`] if present.
+pub fn restore_fluid_ledger(cp: &WorldCheckpoint) -> Result<Option<FluidLedger>, CheckpointError> {
+    verify_checkpoint(cp)?;
+    match &cp.fluid_ledger {
+        Some(snap) => FluidLedger::from_state_snapshot(snap.clone())
+            .map(Some)
+            .map_err(|err| CheckpointError::Serialization(err.to_string())),
+        None => Ok(None),
+    }
 }
 
 /// Compute a deterministic canonical digest over all fields of `cp` except `cp.digest`.
