@@ -1,0 +1,1087 @@
+class_name SeedNpcEcologyRuntime
+extends Node3D
+
+## Living Voxel NPC & Option B Creature Ecology Runtime for the True-Scale Capital
+## and Outer Wilderness.
+##
+## Features:
+## - Hydrates real exported voxel NPCs (Blacksmith, Guild Master, Harbor Merchant,
+##   Mill Overseer, Town Guards - ZERO CapsuleMesh or BoxMesh humans) with
+##   CreatureAnimator, WearableFitter, Option B eye shaders, dialogue, quests,
+##   trade, and crafting hooks.
+## - Hydrates real exported Option B creatures & monsters across authentic ecology
+##   zones (town crows/doves/swallows; meadow sheep/deer/fawn/fox; outer wilds
+##   goblin scavengers & grey wolf pack; frontier ruins mossback bear, steam slag
+##   golem & redsand frilldrake) with spatial steering, clade activity cycling,
+##   nocturnal eye glow/blink, combat aggro, elemental reactions, and loot drops.
+## - Zero static Seed*Node type annotations (untyped runtime_node bridge).
+
+const NPC_DIALOGUE_PROFILES: Dictionary = {
+	"blacksmith": {
+		"interact_kind": "blacksmith_npc",
+		"hint": "按 E 与铁匠交谈 / 锻造",
+		"quest": {
+			"id": "quest_hydro_quench_sample",
+			"title": "淬火油槽与水车试炼",
+			"objective": "向磨坊石槽注水并向铁匠布伦汇报水压",
+			"reward_gold": 60,
+		},
+		"lines": [
+			"铜砧铁匠布伦: 炉火正旺! 提桶去水车槽接满清水, 倒进我身旁的淬火槽试试手感。",
+			"铜砧铁匠布伦: 矿渣淬火讲究水温与流速, 磨坊水车转稳了, 锻锤才够力道。",
+			"铜砧铁匠布伦: 若你在城外废墟遇到熔渣魔像, 用水魔法降温再重击最有效!",
+		],
+		"trade_offers": [
+			{"item_id": "iron_ingot", "name_zh": "精炼铁锭", "price_gold": 12},
+			{"item_id": "quench_oil_flask", "name_zh": "玄武岩淬火油", "price_gold": 18},
+		],
+		"craft_recipes": [
+			{"recipe_id": "craft_copperanvil_hammer", "name_zh": "铜砧符文战锤强化", "cost_gold": 35},
+			{"recipe_id": "craft_tempered_blade", "name_zh": "水淬长剑开刃", "cost_gold": 25},
+		],
+	},
+	"mill_overseer": {
+		"interact_kind": "npc",
+		"hint": "按 E 询问水车磨坊运转",
+		"quest": {
+			"id": "quest_sluice_waterwheel_test",
+			"title": "引水渠闸门与水轮转矩校验",
+			"objective": "开启引水闸门并验证下峡谷水车稳定输出功率",
+			"reward_gold": 50,
+		},
+		"lines": [
+			"磨坊总监托马斯: 上城高位蓄水池沿西峡谷引水渠直泻而下, 推动这排九米大水轮。",
+			"磨坊总监托马斯: 旁边放着一只空橡木水桶, 按 Q 接水、E 提桶、R 倾倒进干石槽试试吧!",
+			"磨坊总监托马斯: 闸门合上时水轮会按真实阻尼停转, 绝不虚转一圈。",
+		],
+		"trade_offers": [
+			{"item_id": "pi_item_wooden_bucket", "name_zh": "备用铁箍木桶", "price_gold": 8},
+			{"item_id": "mill_flour_sack", "name_zh": "水磨小麦粉", "price_gold": 6},
+		],
+		"craft_recipes": [
+			{"recipe_id": "craft_greased_gear", "name_zh": "水轮黄铜齿轮保养", "cost_gold": 15},
+		],
+	},
+	"harbor_merchant": {
+		"interact_kind": "shop_counter",
+		"hint": "按 E 与海商交易",
+		"quest": {
+			"id": "quest_harbor_customs_manifest",
+			"title": "港埠货栈关税清单",
+			"objective": "从码头核验货单并送往市集掌柜台",
+			"reward_gold": 45,
+		},
+		"lines": [
+			"灰港海商塞琳: 刚过双拱海门的商船卸下了新一批香料、冻原毛皮与炼金器皿。",
+			"灰港海商塞琳: 若手里有城外荒野魔物的战利品, 我按港埠公价高价收购!",
+			"灰港海商塞琳: 顺着跨港三拱桥往上走, 就能直抵市集广场和工匠行会台地。",
+		],
+		"trade_offers": [
+			{"item_id": "healing_tonic", "name_zh": "草药回复药剂", "price_gold": 15},
+			{"item_id": "frost_vial", "name_zh": "寒霜炼金瓶", "price_gold": 22},
+			{"item_id": "ember_oil", "name_zh": "余烬火油瓶", "price_gold": 22},
+		],
+		"craft_recipes": [],
+	},
+	"guild_master": {
+		"interact_kind": "quest_giver",
+		"hint": "按 E 接取行会悬赏委托",
+		"quest": {
+			"id": "quest_frontier_wilds_bounty",
+			"title": "城外荒野清剿与生态调查",
+			"objective": "经西城门前往荒野营地, 击退哥布林拾荒者与灰狼群",
+			"reward_gold": 120,
+		},
+		"lines": [
+			"行会大掌柜奥德里克: 欢迎来到中城工匠总行会! 城内六层台地皆由仪仗大阶梯贯通。",
+			"行会大掌柜奥德里克: 最近西门外荒野聚起哥布林营地与狼群, 深处遗迹甚至现身了赤砂扇颈龙。",
+			"行会大掌柜奥德里克: 带好水火冰元素卷轴, 触发冻结与蒸发反应能事半功倍。",
+		],
+		"trade_offers": [
+			{"item_id": "guild_gate_pass", "name_zh": "内城夜禁通行符", "price_gold": 40},
+		],
+		"craft_recipes": [
+			{"recipe_id": "craft_guild_sigil", "name_zh": "行会徽章印记", "cost_gold": 30},
+		],
+	},
+	"town_guard": {
+		"interact_kind": "npc",
+		"hint": "按 E 询问城防与治安",
+		"quest": {},
+		"lines": [
+			"城防卫兵: 港湾海门与内城瓮城运转正常, 请留意水渠边缘与高台护栏。",
+			"城防卫兵: 出西城门便是草甸牧场与荒野营地, 夜间野兽瞳光会格外显眼, 多加小心。",
+		],
+		"trade_offers": [],
+		"craft_recipes": [],
+	},
+}
+
+var _npcs_root: Node3D = null
+var _creatures_root: Node3D = null
+var _runtime_node: Object = null
+var _world_interactables: Array = []
+
+var _npcs: Array[Dictionary] = []
+var _creatures: Array[Dictionary] = []
+var _runtime_cmd_seq: int = 0
+var _sim_clock: float = 0.0
+
+
+func _exit_tree() -> void:
+	clear_actors()
+
+
+func clear_actors() -> void:
+	for root_node: Node3D in [_npcs_root, _creatures_root]:
+		if root_node != null and is_instance_valid(root_node):
+			if root_node.get_parent() == self:
+				remove_child(root_node)
+			root_node.free()
+	_npcs_root = null
+	_creatures_root = null
+	_npcs.clear()
+	_creatures.clear()
+	_world_interactables.clear()
+	_runtime_node = null
+
+
+func get_npcs() -> Array[Dictionary]:
+	return _npcs
+
+
+func get_creatures() -> Array[Dictionary]:
+	return _creatures
+
+
+func populate_world(
+	hydrator: SeedAssetHydrator,
+	runtime_node: Object,
+	world_layout: Dictionary
+) -> Dictionary:
+	clear_actors()
+
+	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
+	_runtime_node = runtime_node
+	_world_interactables = (world_layout.get("interactables", []) as Array).duplicate(false)
+
+	_npcs_root = Node3D.new()
+	_npcs_root.name = "LivingVoxelNpcs"
+	add_child(_npcs_root)
+
+	_creatures_root = Node3D.new()
+	_creatures_root.name = "OptionBEcologyCreatures"
+	add_child(_creatures_root)
+
+	var hydrated_stats: Dictionary = {"catalog": 0, "m1_samples": 0, "spike": 0, "fallback": 0}
+
+	# 1. Spawn Real Exported Voxel NPCs (ZERO CapsuleMesh or BoxMesh humans)
+	var npc_specs: Array = _resolve_npc_specs(world_layout)
+	for spec_raw: Variant in npc_specs:
+		if not (spec_raw is Dictionary):
+			continue
+		var spec: Dictionary = spec_raw as Dictionary
+		var npc_rec: Dictionary = _spawn_npc(effective_hydrator, spec, hydrated_stats)
+		if not npc_rec.is_empty():
+			_npcs.append(npc_rec)
+
+	# 2. Spawn Real Exported Option B Creatures & Monsters across authentic ecology zones
+	var creature_specs: Array = _build_ecology_roster(world_layout)
+	var hostile_count: int = 0
+	var passive_count: int = 0
+	for cspec_raw: Variant in creature_specs:
+		if not (cspec_raw is Dictionary):
+			continue
+		var cspec: Dictionary = cspec_raw as Dictionary
+		var crec: Dictionary = _spawn_creature(effective_hydrator, cspec, hydrated_stats)
+		if not crec.is_empty():
+			_creatures.append(crec)
+			if str(crec.get("disposition", "passive")) == "hostile":
+				hostile_count += 1
+			else:
+				passive_count += 1
+
+	return {
+		"ok": true,
+		"npcs": _npcs,
+		"creatures": _creatures,
+		"npc_count": _npcs.size(),
+		"creature_count": _creatures.size(),
+		"hostile_count": hostile_count,
+		"passive_count": passive_count,
+		"hydrated_stats": hydrated_stats,
+	}
+
+
+func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> void:
+	var dt: float = clampf(delta, 0.0, 0.1)
+	if dt <= 0.0:
+		return
+	_sim_clock += dt
+
+	var ambient_light: float = _resolve_ambient_light(sim_state)
+	var wind_vec: Vector3 = _resolve_wind_vector(sim_state)
+
+	# 1. Step Living Voxel NPCs (idle breathing, turn-to-player, Option B eye blink, wearable cloth)
+	for npc: Dictionary in _npcs:
+		var n_node: Node3D = npc.get("node", null) as Node3D
+		if n_node == null or not is_instance_valid(n_node):
+			continue
+
+		var to_player: Vector3 = player_pos - n_node.position
+		var horiz: Vector3 = Vector3(to_player.x, 0.0, to_player.z)
+		var dist: float = horiz.length()
+		var target_yaw: float = float(npc.get("home_yaw", 0.0))
+		var alertness: float = 0.18
+		if dist < 7.5 and dist > 0.2:
+			target_yaw = atan2(horiz.x, horiz.z)
+			alertness = 0.55
+		var curr_yaw: float = n_node.rotation.y
+		n_node.rotation.y = lerp_angle(curr_yaw, target_yaw, clampf(dt * 4.5, 0.0, 1.0))
+
+		var anim: CreatureAnimator = npc.get("animator", null) as CreatureAnimator
+		if anim != null and is_instance_valid(anim):
+			anim.set_creature_context(str(npc.get("family_id", "human")), ambient_light, alertness)
+			anim.step_animation(dt)
+			_sync_eye_materials(npc, anim.get_eye_state(), ambient_light, false)
+
+		var fitter: WearableFitter = npc.get("wearable_fitter", null) as WearableFitter
+		if fitter != null and is_instance_valid(fitter):
+			fitter.step_secondary_motion(dt, Vector3.ZERO, wind_vec)
+
+	# 2. Step Option B Creatures & Monsters (ecology AI, spatial steering, combat, Option B eyes)
+	for c: Dictionary in _creatures:
+		var c_node: Node3D = c.get("node", null) as Node3D
+		if c_node == null or not is_instance_valid(c_node):
+			continue
+		var anim: CreatureAnimator = c.get("animator", null) as CreatureAnimator
+		var alive: bool = bool(c.get("alive", true))
+
+		if not alive:
+			if anim != null and is_instance_valid(anim):
+				anim.step_animation(dt)
+				_sync_eye_materials(c, {"blink_closed": 1.0, "night_glow": 0.0, "pupil_dilation": 0.25, "iris_tint": Color(0.5, 0.5, 0.5, 1.0), "catchlight_gain": 0.0}, ambient_light, false)
+			continue
+
+		# Decay elemental status & process burn DoT
+		var status_timer: float = float(c.get("status_timer", 0.0))
+		var status_name: String = str(c.get("element_status", ""))
+		if status_timer > 0.0:
+			status_timer = maxf(0.0, status_timer - dt)
+			c["status_timer"] = status_timer
+			if status_name == "burning":
+				var burn_hp: float = maxf(0.0, float(c.get("hp", 0.0)) - 4.0 * dt)
+				c["hp"] = burn_hp
+				_update_creature_hp_label(c)
+				if burn_hp <= 0.0:
+					_kill_creature(c)
+					continue
+			if status_timer <= 0.0:
+				c["element_status"] = ""
+				status_name = ""
+				_update_creature_hp_label(c)
+
+		# Stun / freeze lock
+		var stun_timer: float = maxf(0.0, float(c.get("stun_timer", 0.0)) - dt)
+		c["stun_timer"] = stun_timer
+
+		var disp: String = str(c.get("disposition", "passive"))
+		var home_pos: Vector3 = c.get("home_pos", c_node.position) as Vector3
+		var roam_r: float = float(c.get("roam_radius", 10.0))
+		var speed: float = float(c.get("move_speed", 2.2))
+		var alertness: float = 0.20
+		var hostile_glow: bool = false
+		var desired_prim: String = str(c.get("active_primitive", "idle"))
+		var desired_vel: Vector3 = Vector3.ZERO
+
+		var to_player: Vector3 = player_pos - c_node.position
+		var horiz_player: Vector3 = Vector3(to_player.x, 0.0, to_player.z)
+		var dist_player: float = horiz_player.length()
+
+		if stun_timer > 0.0:
+			desired_prim = "stagger"
+			desired_vel = Vector3.ZERO
+		elif disp == "hostile":
+			var aggro_r: float = float(c.get("aggro_radius", 18.0))
+			var atk_r: float = float(c.get("attack_range", 2.6))
+			var atk_cd: float = maxf(0.0, float(c.get("attack_cooldown", 0.0)) - dt)
+			c["attack_cooldown"] = atk_cd
+
+			if dist_player <= aggro_r and c_node.position.distance_to(home_pos) < roam_r * 2.2:
+				alertness = 0.92
+				hostile_glow = true
+				if dist_player <= atk_r:
+					if atk_cd <= 0.0:
+						desired_prim = "attack"
+						c["attack_cooldown"] = float(c.get("attack_interval", 1.8))
+						c["last_attack_tick"] = int(_sim_clock * 60.0)
+					else:
+						desired_prim = "prowl"
+					desired_vel = Vector3.ZERO
+					if dist_player > 0.15:
+						c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(horiz_player.x, horiz_player.z), clampf(dt * 8.0, 0.0, 1.0))
+				else:
+					desired_prim = "run" if dist_player > atk_r * 1.8 else "prowl"
+					var chase_dir: Vector3 = horiz_player.normalized()
+					desired_vel = chase_dir * speed * (1.25 if desired_prim == "run" else 0.72)
+					c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(chase_dir.x, chase_dir.z), clampf(dt * 6.5, 0.0, 1.0))
+			else:
+				var patrol_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.55, dt)
+				desired_prim = str(patrol_out["primitive"])
+				desired_vel = patrol_out["velocity"] as Vector3
+		elif disp == "skittish" and dist_player < 5.5:
+			alertness = 0.85
+			desired_prim = "run"
+			var away_dir: Vector3 = (-horiz_player).normalized() if dist_player > 0.05 else Vector3.FORWARD
+			desired_vel = away_dir * speed * 1.35
+			c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(away_dir.x, away_dir.z), clampf(dt * 7.0, 0.0, 1.0))
+		else:
+			var eco_out: Dictionary = _step_ecology_patrol(c, c_node, home_pos, roam_r, speed * 0.45, dt)
+			desired_prim = str(eco_out["primitive"])
+			desired_vel = eco_out["velocity"] as Vector3
+
+		# Apply knockback decay + horizontal steering while preserving terrace ground Y
+		var kb_vel: Vector3 = c.get("knockback_vel", Vector3.ZERO) as Vector3
+		var total_vel: Vector3 = desired_vel + kb_vel
+		if total_vel.length_squared() > 1e-6:
+			var next_pos: Vector3 = c_node.position + Vector3(total_vel.x, 0.0, total_vel.z) * dt
+			var offset_home: Vector3 = next_pos - home_pos
+			var max_leash: float = roam_r * 2.4
+			if Vector2(offset_home.x, offset_home.z).length() > max_leash:
+				var clamped_xz: Vector2 = Vector2(offset_home.x, offset_home.z).normalized() * max_leash
+				next_pos.x = home_pos.x + clamped_xz.x
+				next_pos.z = home_pos.z + clamped_xz.y
+			next_pos.y = home_pos.y
+			c_node.position = next_pos
+		c["knockback_vel"] = kb_vel.lerp(Vector3.ZERO, clampf(dt * 7.5, 0.0, 1.0))
+
+		if anim != null and is_instance_valid(anim):
+			var prev_prim: String = str(c.get("active_primitive", "idle"))
+			if desired_prim != prev_prim:
+				c["active_primitive"] = desired_prim
+				anim.transition_to_cue({
+					"primitive": desired_prim,
+					"channel": "combat" if desired_prim == "attack" else ("locomotion" if desired_prim in ["walk", "run", "prowl", "trot"] else "posture"),
+					"intensity": 0.90 if desired_prim in ["attack", "run"] else 0.65,
+					"loop_mode": "once" if desired_prim == "attack" else "loop",
+					"variant_seed": int(c.get("seed", 1)),
+				}, 0.18)
+			anim.set_creature_context(str(c.get("family_id", "wolf")), ambient_light, alertness)
+			anim.step_animation(dt)
+			var eye_st: Dictionary = anim.get_eye_state()
+			c["last_eye_state"] = eye_st
+			_sync_eye_materials(c, eye_st, ambient_light, hostile_glow)
+
+
+func interact_nearest(player_pos: Vector3, forward: Vector3, max_dist: float = 4.0) -> Dictionary:
+	var fwd_xz: Vector3 = Vector3(forward.x, 0.0, forward.z)
+	if fwd_xz.length_squared() > 1e-6:
+		fwd_xz = fwd_xz.normalized()
+	else:
+		fwd_xz = Vector3(0.0, 0.0, -1.0)
+
+	var best_score: float = INF
+	var best_kind: String = ""
+	var best_item: Dictionary = {}
+	var best_dist: float = INF
+
+	# 1. Check Living Voxel NPCs
+	for npc: Dictionary in _npcs:
+		var n_node: Node3D = npc.get("node", null) as Node3D
+		if n_node == null or not is_instance_valid(n_node):
+			continue
+		var dvec: Vector3 = n_node.position - player_pos
+		var dist: float = dvec.length()
+		if dist > max_dist:
+			continue
+		var dir_xz: Vector3 = Vector3(dvec.x, 0.0, dvec.z)
+		var align: float = fwd_xz.dot(dir_xz.normalized()) if dir_xz.length_squared() > 1e-5 else 1.0
+		if dist > 2.2 and align < -0.15:
+			continue
+		var score: float = dist - align * 0.85
+		if score < best_score:
+			best_score = score
+			best_kind = "npc"
+			best_item = npc
+			best_dist = dist
+
+	# 2. Check Defeated Lootable Creatures
+	for c: Dictionary in _creatures:
+		if bool(c.get("alive", true)) or bool(c.get("looted", false)):
+			continue
+		var c_node: Node3D = c.get("node", null) as Node3D
+		if c_node == null or not is_instance_valid(c_node):
+			continue
+		var dist: float = c_node.position.distance_to(player_pos)
+		if dist > max_dist:
+			continue
+		var score: float = dist + 0.15
+		if score < best_score:
+			best_score = score
+			best_kind = "loot"
+			best_item = c
+			best_dist = dist
+
+	# 3. Check World Interactables (troughs, wooden bucket, anvil, workbench, chests)
+	for it_raw: Variant in _world_interactables:
+		if not (it_raw is Dictionary):
+			continue
+		var it: Dictionary = it_raw as Dictionary
+		var wpos: Vector3 = it.get("world_position", Vector3.ZERO) as Vector3
+		var dist: float = wpos.distance_to(player_pos)
+		if dist > max_dist:
+			continue
+		var score: float = dist + 0.35
+		if score < best_score:
+			best_score = score
+			best_kind = "world_prop"
+			best_item = it
+			best_dist = dist
+
+	if best_kind.is_empty():
+		return {
+			"ok": false,
+			"reason": "no_target_in_range",
+			"max_dist": max_dist,
+		}
+
+	if best_kind == "npc":
+		var role: String = str(best_item.get("role", "town_guard"))
+		var profile: Dictionary = NPC_DIALOGUE_PROFILES.get(role, NPC_DIALOGUE_PROFILES["town_guard"]) as Dictionary
+		var lines: Array = profile.get("lines", []) as Array
+		var step_idx: int = int(best_item.get("dialogue_step", 0))
+		var line: String = str(lines[step_idx % maxi(lines.size(), 1)]) if not lines.is_empty() else "..."
+		best_item["dialogue_step"] = step_idx + 1
+
+		var quest: Dictionary = (profile.get("quest", {}) as Dictionary).duplicate(true)
+		var rt_receipt: Dictionary = {}
+		if not quest.is_empty() and not bool(best_item.get("quest_offered", false)):
+			best_item["quest_offered"] = true
+			rt_receipt = _submit_runtime_command("accept_quest", {"quest_id": str(quest.get("id", "quest_npc"))})
+		else:
+			rt_receipt = _submit_runtime_command("query_summary", {})
+
+		return {
+			"ok": true,
+			"kind": "npc",
+			"target_id": str(best_item.get("id", "")),
+			"npc_id": str(best_item.get("id", "")),
+			"name_zh": str(best_item.get("name_zh", "")),
+			"name_en": str(best_item.get("name_en", "")),
+			"role": role,
+			"district": str(best_item.get("district", "")),
+			"dialogue_line": line,
+			"dialogue_step": step_idx,
+			"quest": quest,
+			"trade_offers": (profile.get("trade_offers", []) as Array).duplicate(true),
+			"craft_recipes": (profile.get("craft_recipes", []) as Array).duplicate(true),
+			"distance_m": snappedf(best_dist, 0.01),
+			"runtime_synced": bool(rt_receipt.get("synced", false)),
+			"runtime_receipt": rt_receipt,
+		}
+
+	if best_kind == "loot":
+		best_item["looted"] = true
+		var loot_items: Array = (best_item.get("loot_table", []) as Array).duplicate(true)
+		var gold_gain: int = int(best_item.get("gold_drop", 15))
+		var xp_gain: int = int(best_item.get("xp_reward", 25))
+		var rt_receipt: Dictionary = _submit_runtime_command("query_summary", {})
+		return {
+			"ok": true,
+			"kind": "loot",
+			"target_id": str(best_item.get("id", "")),
+			"name_zh": str(best_item.get("name_zh", "")),
+			"loot_items": loot_items,
+			"gold_gain": gold_gain,
+			"xp_gain": xp_gain,
+			"distance_m": snappedf(best_dist, 0.01),
+			"runtime_synced": bool(rt_receipt.get("synced", false)),
+			"runtime_receipt": rt_receipt,
+		}
+
+	var rt_prop_receipt: Dictionary = _submit_runtime_command("query_summary", {})
+	return {
+		"ok": true,
+		"kind": str(best_item.get("interactable_kind", "generic")),
+		"target_id": str(best_item.get("interactable_id", "")),
+		"label": str(best_item.get("interactable_label", "")),
+		"hint": str(best_item.get("interactable_hint", "")),
+		"world_position": best_item.get("world_position", Vector3.ZERO),
+		"distance_m": snappedf(best_dist, 0.01),
+		"runtime_synced": bool(rt_prop_receipt.get("synced", false)),
+		"runtime_receipt": rt_prop_receipt,
+	}
+
+
+func apply_player_attack(
+	origin: Vector3,
+	forward: Vector3,
+	damage: float,
+	element: String = "physical"
+) -> Dictionary:
+	var norm_elem: String = element.strip_edges().to_lower()
+	if norm_elem.is_empty():
+		norm_elem = "physical"
+	var base_dmg: float = maxf(damage, 1.0)
+	var fwd_xz: Vector3 = Vector3(forward.x, 0.0, forward.z)
+	if fwd_xz.length_squared() > 1e-6:
+		fwd_xz = fwd_xz.normalized()
+	else:
+		fwd_xz = Vector3(0.0, 0.0, -1.0)
+
+	var max_range: float = 8.5 if norm_elem in ["water", "fire", "ice"] else 5.2
+	var hits: Array = []
+	var defeated_ids: Array[String] = []
+	var reactions: Array[String] = []
+	var loot_drops: Array = []
+	var any_runtime_synced: bool = false
+
+	for c: Dictionary in _creatures:
+		if not bool(c.get("alive", true)):
+			continue
+		if str(c.get("disposition", "passive")) != "hostile":
+			continue
+		var c_node: Node3D = c.get("node", null) as Node3D
+		if c_node == null or not is_instance_valid(c_node):
+			continue
+
+		var delta_vec: Vector3 = c_node.position - origin
+		var horiz: Vector3 = Vector3(delta_vec.x, 0.0, delta_vec.z)
+		var dist: float = horiz.length()
+		if dist > max_range:
+			continue
+		var dir_xz: Vector3 = horiz.normalized() if dist > 1e-4 else fwd_xz
+		if dist > 2.2 and fwd_xz.dot(dir_xz) < 0.25:
+			continue
+
+		var reaction_res: Dictionary = _resolve_elemental_reaction(c, norm_elem)
+		var mult: float = float(reaction_res.get("multiplier", 1.0))
+		var reaction_name: String = str(reaction_res.get("reaction", ""))
+		var final_dmg: float = snappedf(base_dmg * mult, 0.1)
+
+		var next_hp: float = maxf(0.0, float(c.get("hp", 50.0)) - final_dmg)
+		c["hp"] = next_hp
+		c["element_status"] = str(reaction_res.get("next_status", c.get("element_status", "")))
+		c["status_timer"] = float(reaction_res.get("status_duration", c.get("status_timer", 0.0)))
+		if float(reaction_res.get("stun_sec", 0.0)) > 0.0:
+			c["stun_timer"] = maxf(float(c.get("stun_timer", 0.0)), float(reaction_res["stun_sec"]))
+
+		var kb_strength: float = 4.2 if norm_elem == "physical" else 3.2
+		c["knockback_vel"] = dir_xz * kb_strength
+
+		if not reaction_name.is_empty():
+			reactions.append(reaction_name)
+
+		var defeated: bool = next_hp <= 0.0
+		if defeated:
+			var drop: Dictionary = _kill_creature(c)
+			defeated_ids.append(str(c.get("id", "")))
+			loot_drops.append(drop)
+		else:
+			var anim: CreatureAnimator = c.get("animator", null) as CreatureAnimator
+			if anim != null and is_instance_valid(anim):
+				var react_prim: String = "stagger" if float(c.get("stun_timer", 0.0)) > 0.0 else "hit_flinch"
+				c["active_primitive"] = react_prim
+				anim.transition_to_cue({
+					"primitive": react_prim,
+					"channel": "combat",
+					"intensity": 0.95,
+					"loop_mode": "once",
+					"variant_seed": int(c.get("seed", 1)),
+				}, 0.08)
+			_update_creature_hp_label(c)
+
+		var status_to_sync: String = str(c.get("element_status", ""))
+		if not status_to_sync.is_empty():
+			var rt_res: Dictionary = _submit_runtime_command("apply_status", {
+				"target": str(c.get("id", "")),
+				"status": status_to_sync,
+				"duration_ticks": 300,
+			})
+			if bool(rt_res.get("synced", false)):
+				any_runtime_synced = true
+
+		hits.append({
+			"creature_id": str(c.get("id", "")),
+			"name_zh": str(c.get("name_zh", "")),
+			"damage": final_dmg,
+			"element": norm_elem,
+			"reaction": reaction_name,
+			"element_status": str(c.get("element_status", "")),
+			"hp_remaining": next_hp,
+			"max_hp": float(c.get("max_hp", 50.0)),
+			"defeated": defeated,
+			"distance_m": snappedf(dist, 0.01),
+		})
+
+	return {
+		"ok": true,
+		"hit_count": hits.size(),
+		"hits": hits,
+		"defeated_ids": defeated_ids,
+		"reactions": reactions,
+		"loot_drops": loot_drops,
+		"element": norm_elem,
+		"runtime_synced": any_runtime_synced,
+	}
+
+
+func _resolve_elemental_reaction(c: Dictionary, incoming: String) -> Dictionary:
+	var existing: String = str(c.get("element_status", "")).strip_edges().to_lower()
+	var is_steam_golem: bool = str(c.get("entry_id", "")).contains("golem")
+
+	if existing == "wet" and incoming == "ice":
+		return {"reaction": "freeze", "multiplier": 1.45, "next_status": "frozen", "status_duration": 3.5, "stun_sec": 2.4}
+	if existing == "wet" and incoming == "fire":
+		return {"reaction": "vaporize_steam", "multiplier": 1.50, "next_status": "steamed", "status_duration": 2.0, "stun_sec": 0.4}
+	if existing == "burning" and incoming == "water":
+		return {"reaction": "vaporize_steam", "multiplier": 1.50, "next_status": "steamed", "status_duration": 2.0, "stun_sec": 0.4}
+	if (existing == "frozen" or existing == "chilled") and incoming == "fire":
+		return {"reaction": "melt", "multiplier": 1.60, "next_status": "wet", "status_duration": 4.0, "stun_sec": 0.3}
+	if existing == "frozen" and incoming == "physical":
+		return {"reaction": "shatter", "multiplier": 1.40, "next_status": "", "status_duration": 0.0, "stun_sec": 0.8}
+
+	match incoming:
+		"water":
+			return {
+				"reaction": "thermal_shock" if is_steam_golem else "",
+				"multiplier": 1.35 if is_steam_golem else 1.0,
+				"next_status": "wet",
+				"status_duration": 6.0,
+				"stun_sec": 0.6 if is_steam_golem else 0.0,
+			}
+		"fire":
+			return {"reaction": "", "multiplier": 1.0, "next_status": "burning", "status_duration": 5.0, "stun_sec": 0.0}
+		"ice":
+			return {"reaction": "", "multiplier": 1.0, "next_status": "chilled", "status_duration": 5.5, "stun_sec": 0.25}
+		_:
+			return {"reaction": "", "multiplier": 1.0, "next_status": existing, "status_duration": float(c.get("status_timer", 0.0)), "stun_sec": 0.0}
+
+
+func _kill_creature(c: Dictionary) -> Dictionary:
+	c["alive"] = false
+	c["hp"] = 0.0
+	c["active_primitive"] = "death"
+	var anim: CreatureAnimator = c.get("animator", null) as CreatureAnimator
+	if anim != null and is_instance_valid(anim):
+		anim.transition_to_cue({
+			"primitive": "death",
+			"channel": "full_body",
+			"intensity": 1.0,
+			"loop_mode": "hold",
+			"variant_seed": int(c.get("seed", 1)),
+		}, 0.12)
+	_update_creature_hp_label(c)
+	return {
+		"creature_id": str(c.get("id", "")),
+		"name_zh": str(c.get("name_zh", "")),
+		"loot_items": (c.get("loot_table", []) as Array).duplicate(true),
+		"gold_drop": int(c.get("gold_drop", 15)),
+		"xp_reward": int(c.get("xp_reward", 25)),
+	}
+
+
+func _spawn_npc(
+	hydrator: SeedAssetHydrator,
+	spec: Dictionary,
+	hydrated_stats: Dictionary
+) -> Dictionary:
+	var npc_id: String = str(spec.get("id", "npc_0"))
+	var entry_id: String = str(spec.get("entry_id", "c2_rc_race_morningstar_human"))
+	var role: String = str(spec.get("role", "town_guard"))
+	var pos: Vector3 = _vec3_from_variant(spec.get("pos", Vector3.ZERO))
+	var yaw: float = deg_to_rad(float(spec.get("rot_y_deg", 0.0)))
+	var xform: Transform3D = Transform3D(Basis(Vector3.UP, yaw), pos)
+
+	var wearables: Array = []
+	var w_id: String = str(spec.get("wearable_id", "")).strip_edges()
+	if not w_id.is_empty():
+		wearables.append({
+			"entry_id": w_id,
+			"slot": str(spec.get("wearable_slot", "torso")),
+			"body_radius": 0.28,
+		})
+
+	var profile: Dictionary = NPC_DIALOGUE_PROFILES.get(role, NPC_DIALOGUE_PROFILES["town_guard"]) as Dictionary
+	var hres: Dictionary = hydrator.hydrate_asset(
+		entry_id,
+		_npcs_root,
+		xform,
+		{
+			"node_name": npc_id,
+			"as_creature": true,
+			"family_id": "dwarf" if entry_id.contains("dwarf") else "human",
+			"archetype": "biped",
+			"fallback_size": Vector3(0.68, 1.48 if entry_id.contains("dwarf") or entry_id.contains("halfling") or entry_id.contains("gnome") else 1.75, 0.50),
+			"wearables": wearables,
+			"collision": false,
+			"interactable_id": npc_id,
+			"interactable_kind": str(profile.get("interact_kind", "npc")),
+			"interactable_label": str(spec.get("name_zh", npc_id)),
+			"interactable_hint": str(profile.get("hint", "按 E 对话")),
+		}
+	)
+	var src: String = str(hres.get("hydrated_from", "fallback"))
+	hydrated_stats[src] = int(hydrated_stats.get(src, 0)) + 1
+
+	var node: Node3D = hres.get("node", null) as Node3D
+	if node == null:
+		return {}
+
+	# Add Jolt interaction collider (no visual mesh) for InteractionRay detection
+	var ibody: StaticBody3D = StaticBody3D.new()
+	ibody.name = "NpcInteractCollider"
+	ibody.set_meta("interactable_id", npc_id)
+	ibody.set_meta("interactable_kind", str(profile.get("interact_kind", "npc")))
+	ibody.set_meta("interactable_label", str(spec.get("name_zh", npc_id)))
+	ibody.set_meta("interactable_hint", str(profile.get("hint", "按 E 对话")))
+	var icol: CollisionShape3D = CollisionShape3D.new()
+	var cap: CapsuleShape3D = CapsuleShape3D.new()
+	cap.radius = 0.36
+	cap.height = 1.65
+	icol.shape = cap
+	icol.position = Vector3(0.0, 0.85, 0.0)
+	ibody.add_child(icol)
+	node.add_child(ibody)
+
+	return {
+		"id": npc_id,
+		"entry_id": entry_id,
+		"role": role,
+		"name_zh": str(spec.get("name_zh", npc_id)),
+		"name_en": str(spec.get("name_en", npc_id)),
+		"district": str(spec.get("district", "")),
+		"family_id": "dwarf" if entry_id.contains("dwarf") else "human",
+		"hydrated_from": src,
+		"node": node,
+		"animator": hres.get("animator", null),
+		"wearable_fitter": hres.get("wearable_fitter", null),
+		"eye_materials": hres.get("eye_materials", []),
+		"home_pos": pos,
+		"home_yaw": yaw,
+		"dialogue_step": 0,
+		"quest_offered": false,
+	}
+
+
+func _spawn_creature(
+	hydrator: SeedAssetHydrator,
+	spec: Dictionary,
+	hydrated_stats: Dictionary
+) -> Dictionary:
+	var cid: String = str(spec.get("id", "creature_0"))
+	var entry_id: String = str(spec.get("entry_id", "cfam_wolf_grey_pack"))
+	var pos: Vector3 = _vec3_from_variant(spec.get("pos", Vector3.ZERO))
+	var yaw: float = deg_to_rad(float(spec.get("rot_y_deg", 0.0)))
+	var xform: Transform3D = Transform3D(Basis(Vector3.UP, yaw), pos)
+
+	var hres: Dictionary = hydrator.hydrate_asset(
+		entry_id,
+		_creatures_root,
+		xform,
+		{
+			"node_name": cid,
+			"as_creature": true,
+			"family_id": str(spec.get("family_id", entry_id)),
+			"archetype": str(spec.get("archetype", "quadruped")),
+			"attack_style": str(spec.get("attack_style", "")),
+			"fallback_size": _vec3_from_variant(spec.get("fallback_size", Vector3(0.9, 0.95, 1.4))),
+			"collision": false,
+			"initial_primitive": str(spec.get("initial_primitive", "idle")),
+		}
+	)
+	var src: String = str(hres.get("hydrated_from", "fallback"))
+	hydrated_stats[src] = int(hydrated_stats.get(src, 0)) + 1
+
+	var node: Node3D = hres.get("node", null) as Node3D
+	if node == null:
+		return {}
+
+	var max_hp: float = float(spec.get("max_hp", 60.0))
+	var disp: String = str(spec.get("disposition", "passive"))
+	var hp_label: Label3D = null
+	if disp == "hostile":
+		var bounds: AABB = hres.get("bounds", AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.2, 1.0))) as AABB
+		hp_label = Label3D.new()
+		hp_label.name = "HostileHpBar"
+		hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		hp_label.font_size = 24
+		hp_label.pixel_size = 0.008
+		hp_label.position = Vector3(0.0, maxf(bounds.position.y + bounds.size.y, 1.0) + 0.42, 0.0)
+		hp_label.modulate = Color(1.0, 0.88, 0.80, 1.0)
+		node.add_child(hp_label)
+
+	var rec: Dictionary = {
+		"id": cid,
+		"entry_id": entry_id,
+		"name_zh": str(spec.get("name_zh", cid)),
+		"zone": str(spec.get("zone", "meadow")),
+		"family_id": str(spec.get("family_id", entry_id)),
+		"archetype": str(spec.get("archetype", "quadruped")),
+		"disposition": disp,
+		"nocturnal": bool(spec.get("nocturnal", false)),
+		"hydrated_from": src,
+		"node": node,
+		"animator": hres.get("animator", null),
+		"eye_materials": hres.get("eye_materials", []),
+		"hp_label": hp_label,
+		"home_pos": pos,
+		"roam_radius": float(spec.get("roam_radius", 12.0)),
+		"move_speed": float(spec.get("move_speed", 2.2)),
+		"aggro_radius": float(spec.get("aggro_radius", 18.0)),
+		"attack_range": float(spec.get("attack_range", 2.6)),
+		"attack_interval": float(spec.get("attack_interval", 1.8)),
+		"attack_cooldown": 0.0,
+		"hp": max_hp,
+		"max_hp": max_hp,
+		"alive": true,
+		"looted": false,
+		"element_status": "",
+		"status_timer": 0.0,
+		"stun_timer": 0.0,
+		"knockback_vel": Vector3.ZERO,
+		"loot_table": spec.get("loot_table", []),
+		"gold_drop": int(spec.get("gold_drop", 18)),
+		"xp_reward": int(spec.get("xp_reward", 30)),
+		"eco_primitives": spec.get("eco_primitives", ["idle", "walk"]),
+		"active_primitive": str(spec.get("initial_primitive", "idle")),
+		"ai_timer": float(abs(cid.hash()) % 17) * 0.25,
+		"wander_target": pos,
+		"seed": abs(cid.hash()) % 97,
+		"last_eye_state": {},
+	}
+	_update_creature_hp_label(rec)
+	return rec
+
+
+func _step_ecology_patrol(
+	c: Dictionary,
+	c_node: Node3D,
+	home_pos: Vector3,
+	roam_r: float,
+	walk_speed: float,
+	dt: float
+) -> Dictionary:
+	var timer: float = float(c.get("ai_timer", 0.0)) - dt
+	var prims: Array = c.get("eco_primitives", ["idle", "walk"]) as Array
+	var cur_prim: String = str(c.get("active_primitive", "idle"))
+	var target: Vector3 = c.get("wander_target", home_pos) as Vector3
+
+	if timer <= 0.0:
+		var seed_v: int = int(c.get("seed", 1)) + int(_sim_clock * 3.0)
+		var next_idx: int = posmod(seed_v, maxi(prims.size(), 1))
+		cur_prim = str(prims[next_idx]) if not prims.is_empty() else "idle"
+		var angle: float = float(posmod(seed_v * 53, 360)) * (PI / 180.0)
+		var rad: float = roam_r * (0.25 + 0.65 * (float(posmod(seed_v * 29, 100)) / 100.0))
+		target = home_pos + Vector3(cos(angle) * rad, 0.0, sin(angle) * rad)
+		c["wander_target"] = target
+		c["ai_timer"] = 2.4 + float(posmod(seed_v * 11, 25)) * 0.1
+
+	c["ai_timer"] = timer
+	if cur_prim in ["walk", "trot", "prowl", "hop"]:
+		var delta_t: Vector3 = target - c_node.position
+		var horiz: Vector3 = Vector3(delta_t.x, 0.0, delta_t.z)
+		if horiz.length() > 0.6:
+			var dir: Vector3 = horiz.normalized()
+			c_node.rotation.y = lerp_angle(c_node.rotation.y, atan2(dir.x, dir.z), clampf(dt * 4.0, 0.0, 1.0))
+			return {"primitive": cur_prim, "velocity": dir * walk_speed}
+		return {"primitive": "idle", "velocity": Vector3.ZERO}
+
+	return {"primitive": cur_prim, "velocity": Vector3.ZERO}
+
+
+func _sync_eye_materials(
+	actor: Dictionary,
+	eye_state: Dictionary,
+	ambient_light: float,
+	force_hostile: bool
+) -> void:
+	var mats_raw: Variant = actor.get("eye_materials", [])
+	if not (mats_raw is Array):
+		return
+	var blink: float = float(eye_state.get("blink_closed", 0.0))
+	var dilation: float = float(eye_state.get("pupil_dilation", 0.5))
+	var tint: Color = eye_state.get("iris_tint", Color(0.86, 0.88, 0.84, 1.0)) as Color
+	var glow: float = float(eye_state.get("night_glow", 0.0))
+	var catchlight: float = float(eye_state.get("catchlight_gain", 0.92))
+
+	var darkness: float = 1.0 - clampf(ambient_light, 0.0, 1.0)
+	if bool(actor.get("nocturnal", false)) and darkness > 0.45:
+		glow = maxf(glow, 0.65 * darkness * (1.0 - blink))
+		tint = Color(0.95, 0.78, 0.26, 1.0)
+	if force_hostile:
+		glow = maxf(glow, 0.38 * (1.0 - blink))
+		tint = Color(0.98, 0.24, 0.16, 1.0)
+
+	var shutter_step: int = int(round(clampf(blink, 0.0, 1.0) * 4.0))
+	for m_raw: Variant in (mats_raw as Array):
+		if m_raw is ShaderMaterial and is_instance_valid(m_raw):
+			var sm: ShaderMaterial = m_raw as ShaderMaterial
+			sm.set_shader_parameter("eye_blink_closed", blink)
+			sm.set_shader_parameter("eye_shutter_step", shutter_step)
+			sm.set_shader_parameter("eye_pupil_dilation", dilation)
+			sm.set_shader_parameter("eye_tint_color", tint)
+			sm.set_shader_parameter("eye_night_glow", glow)
+			sm.set_shader_parameter("eye_catchlight_gain", catchlight)
+
+
+func _update_creature_hp_label(c: Dictionary) -> void:
+	var lbl: Label3D = c.get("hp_label", null) as Label3D
+	if lbl == null or not is_instance_valid(lbl):
+		return
+	var name_zh: String = str(c.get("name_zh", ""))
+	if not bool(c.get("alive", true)):
+		lbl.text = "%s [可拾取战利品]" % name_zh
+		lbl.modulate = Color(0.95, 0.86, 0.42, 1.0)
+		return
+	var status: String = str(c.get("element_status", ""))
+	var tag: String = " [%s]" % status.to_upper() if not status.is_empty() else ""
+	lbl.text = "%s %.0f/%.0f%s" % [name_zh, float(c.get("hp", 0.0)), float(c.get("max_hp", 1.0)), tag]
+
+
+func _resolve_npc_specs(world_layout: Dictionary) -> Array:
+	var layout_npcs: Variant = world_layout.get("npc_stations", null)
+	if layout_npcs is Array and not (layout_npcs as Array).is_empty():
+		return layout_npcs as Array
+
+	var spawns: Dictionary = world_layout.get("district_spawns", {}) as Dictionary
+	var mill_p: Vector3 = _vec3_from_variant(spawns.get("hydro_mill", Vector3(-292.0, 34.0, -504.0)))
+	var harbor_p: Vector3 = _vec3_from_variant(spawns.get("harbor_quay", Vector3(-210.0, 2.0, -184.0)))
+	var market_p: Vector3 = _vec3_from_variant(spawns.get("market_plaza", Vector3(68.0, 12.0, -440.0)))
+	var guild_p: Vector3 = _vec3_from_variant(spawns.get("guild_terrace", Vector3(-16.0, 42.0, -640.0)))
+	var citadel_p: Vector3 = _vec3_from_variant(spawns.get("citadel_crown", Vector3(344.0, 136.0, -1072.0)))
+
+	return [
+		{"id": "npc_blacksmith_bren", "role": "blacksmith", "name_zh": "铜砧铁匠布伦", "name_en": "Bren the Smith", "entry_id": "c2_rc_race_copperanvil_shield_dwarf", "wearable_id": "c3_ca_garment_runesmith_leather_apron_coat", "wearable_slot": "torso", "district": "hydro_mill", "pos": mill_p + Vector3(8.0, 0.0, 10.5), "rot_y_deg": 145.0},
+		{"id": "npc_mill_overseer_tomas", "role": "mill_overseer", "name_zh": "磨坊总监托马斯", "name_en": "Overseer Tomas", "entry_id": "c2_rc_race_clockwork_rock_gnome", "wearable_id": "c2_ward_upper_copperanvil_riveted_forgecoat", "wearable_slot": "torso", "district": "hydro_mill", "pos": mill_p + Vector3(-9.0, 0.0, -5.0), "rot_y_deg": 35.0},
+		{"id": "npc_harbor_merchant_selene", "role": "harbor_merchant", "name_zh": "灰港海商塞琳", "name_en": "Merchant Selene", "entry_id": "c2_rc_race_rivervale_lightfoot_halfling", "wearable_id": "c3_gh_garment_corsair_admiral_sea_coat", "wearable_slot": "torso", "district": "harbor_quay", "pos": harbor_p + Vector3(4.0, 0.0, 6.0), "rot_y_deg": 180.0},
+		{"id": "npc_guild_master_aldric", "role": "guild_master", "name_zh": "行会大掌柜奥德里克", "name_en": "Guild Master Aldric", "entry_id": "c2_rc_race_morningstar_human", "wearable_id": "c3_ms_garment_suncrest_chancellor_surcoat", "wearable_slot": "torso", "district": "guild_terrace", "pos": guild_p + Vector3(6.0, 0.0, 6.0), "rot_y_deg": -115.0},
+		{"id": "npc_guard_harbor_01", "role": "town_guard", "name_zh": "港门卫队长卡斯", "name_en": "Guard Captain Cass", "entry_id": "c2_rc_race_ironthorn_half_orc", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "harbor_quay", "pos": harbor_p + Vector3(-12.0, 0.0, -6.0), "rot_y_deg": 60.0},
+		{"id": "npc_guard_market_02", "role": "town_guard", "name_zh": "市集巡城卫兵琳", "name_en": "Market Watch Lin", "entry_id": "c2_rc_race_dawn_aasimar", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "market_plaza", "pos": market_p + Vector3(-8.0, 0.0, 8.0), "rot_y_deg": 20.0},
+		{"id": "npc_guard_citadel_03", "role": "town_guard", "name_zh": "上城禁卫雷恩", "name_en": "Citadel Sentinel Raine", "entry_id": "c2_rc_race_morningstar_human", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "citadel_crown", "pos": citadel_p + Vector3(-10.0, 0.0, -8.0), "rot_y_deg": 165.0},
+	]
+
+
+func _build_ecology_roster(world_layout: Dictionary) -> Array:
+	var anchors: Dictionary = world_layout.get("wilds_anchors", {}) as Dictionary
+	var p_birds_market: Vector3 = _anchor_pos(anchors, "town_birds_market", Vector3(74.0, 12.0, -424.0))
+	var p_birds_mill: Vector3 = _anchor_pos(anchors, "town_birds_mill", Vector3(-298.0, 34.0, -498.0))
+	var p_birds_harbor: Vector3 = _anchor_pos(anchors, "town_birds_harbor", Vector3(-202.0, 2.0, -172.0))
+	var p_meadow: Vector3 = _anchor_pos(anchors, "meadow_pasture", Vector3(-716.0, 34.0, -548.0))
+	var p_goblin: Vector3 = _anchor_pos(anchors, "goblin_camp", Vector3(-808.0, 34.0, -648.0))
+	var p_wolf: Vector3 = _anchor_pos(anchors, "wolf_pack_ridge", Vector3(-828.0, 34.0, -708.0))
+	var p_bear: Vector3 = _anchor_pos(anchors, "frontier_ruins_bear", Vector3(-848.0, 36.0, -792.0))
+	var p_golem: Vector3 = _anchor_pos(anchors, "frontier_ruins_golem", Vector3(-876.0, 36.0, -836.0))
+	var p_drake: Vector3 = _anchor_pos(anchors, "frontier_ruins_drake", Vector3(-906.0, 36.0, -864.0))
+
+	return [
+		# Town avian ecology (crows, street doves, eave swallows)
+		{"id": "eco_crow_mill_01", "entry_id": "cfam_crow_base", "name_zh": "磨坊屋檐乌鸦", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "pos": p_birds_mill + Vector3(2.0, 0.0, -2.0), "roam_radius": 7.0, "move_speed": 1.6, "fallback_size": Vector3(0.32, 0.34, 0.42), "eco_primitives": ["idle", "preen", "peck", "hop"], "initial_primitive": "preen"},
+		{"id": "eco_doves_market_01", "entry_id": "c10_amb_plaza_white_doves", "name_zh": "广场白鸽", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "pos": p_birds_market, "roam_radius": 9.0, "move_speed": 1.5, "fallback_size": Vector3(0.30, 0.28, 0.36), "eco_primitives": ["peck", "hop", "preen", "idle"], "initial_primitive": "peck"},
+		{"id": "eco_swallows_harbor_01", "entry_id": "c10_amb_eave_house_swallows", "name_zh": "港檐家燕", "zone": "town_avian", "family_id": "sparrow", "archetype": "avian_winged", "disposition": "passive", "nocturnal": false, "pos": p_birds_harbor, "roam_radius": 10.0, "move_speed": 1.8, "fallback_size": Vector3(0.24, 0.22, 0.30), "eco_primitives": ["preen", "fan", "idle", "hop"], "initial_primitive": "idle"},
+
+		# Outer meadow passive wildlife (highland sheep, sika deer, glade fawn, red fox)
+		{"id": "eco_sheep_meadow_01", "entry_id": "c2_fauna_highland_wool_sheep", "name_zh": "高地绵羊", "zone": "meadow", "family_id": "sheep", "archetype": "quadruped", "disposition": "passive", "nocturnal": false, "pos": p_meadow + Vector3(-6.0, 0.0, 4.0), "roam_radius": 16.0, "move_speed": 1.7, "fallback_size": Vector3(0.65, 0.92, 1.25), "eco_primitives": ["graze", "ruminate", "walk", "idle"], "initial_primitive": "graze"},
+		{"id": "eco_deer_meadow_01", "entry_id": "c2_fauna_forest_sika_deer", "name_zh": "林间梅花鹿", "zone": "meadow", "family_id": "deer", "archetype": "quadruped", "disposition": "skittish", "nocturnal": false, "pos": p_meadow + Vector3(8.0, 0.0, -5.0), "roam_radius": 20.0, "move_speed": 2.9, "fallback_size": Vector3(0.58, 1.38, 1.48), "eco_primitives": ["graze", "listen", "walk", "idle"], "initial_primitive": "idle"},
+		{"id": "eco_fawn_meadow_01", "entry_id": "c4_eb_pet_emerald_glade_fawn", "name_zh": "翠林梅花幼鹿", "zone": "meadow", "family_id": "deer", "archetype": "quadruped", "disposition": "skittish", "nocturnal": false, "pos": p_meadow + Vector3(10.5, 0.0, -3.5), "roam_radius": 14.0, "move_speed": 2.6, "fallback_size": Vector3(0.42, 0.86, 0.96), "eco_primitives": ["hop", "graze", "idle", "walk"], "initial_primitive": "hop"},
+		{"id": "eco_fox_meadow_01", "entry_id": "c5_fau_woodland_red_fox", "name_zh": "林缘红狐", "zone": "meadow", "family_id": "fox", "archetype": "quadruped", "disposition": "skittish", "nocturnal": true, "pos": p_meadow + Vector3(-12.0, 0.0, -10.0), "roam_radius": 18.0, "move_speed": 3.1, "fallback_size": Vector3(0.38, 0.56, 0.98), "eco_primitives": ["sniff", "prowl", "trot", "idle"], "initial_primitive": "sniff"},
+
+		# Outer wilds hostile camp & wolf pack (real GLBs present in m1_samples + catalog!)
+		{"id": "wild_goblin_scav_01", "entry_id": "cfam_goblin_camp_scavenger", "name_zh": "林墟拾荒哥布林", "zone": "outer_wilds", "family_id": "goblin", "archetype": "biped", "attack_style": "nimble_stab", "disposition": "hostile", "nocturnal": false, "pos": p_goblin + Vector3(-3.0, 0.0, 2.0), "roam_radius": 14.0, "move_speed": 3.2, "aggro_radius": 16.0, "attack_range": 2.3, "max_hp": 55.0, "fallback_size": Vector3(0.63, 1.12, 0.42), "eco_primitives": ["idle", "prowl", "cackle_taunt", "walk"], "initial_primitive": "prowl", "loot_table": ["goblin_scrap_dagger", "rusty_gear_buckle"], "gold_drop": 18, "xp_reward": 35},
+		{"id": "wild_goblin_scav_02", "entry_id": "cfam_goblin_camp_scavenger", "name_zh": "营地斥候哥布林", "zone": "outer_wilds", "family_id": "goblin", "archetype": "biped", "attack_style": "nimble_stab", "disposition": "hostile", "nocturnal": false, "pos": p_goblin + Vector3(4.5, 0.0, -3.5), "roam_radius": 14.0, "move_speed": 3.2, "aggro_radius": 16.0, "attack_range": 2.3, "max_hp": 55.0, "fallback_size": Vector3(0.63, 1.12, 0.42), "eco_primitives": ["idle", "walk", "sniff", "cackle_taunt"], "initial_primitive": "idle", "loot_table": ["goblin_coin_pouch", "flint_shard"], "gold_drop": 20, "xp_reward": 35},
+		{"id": "wild_wolf_alpha_01", "entry_id": "cfam_wolf_grey_pack", "name_zh": "林缘灰狼头狼", "zone": "outer_wilds", "family_id": "wolf", "archetype": "quadruped", "attack_style": "canid_lunge_bite", "disposition": "hostile", "nocturnal": true, "pos": p_wolf + Vector3(-4.0, 0.0, 2.0), "roam_radius": 18.0, "move_speed": 4.0, "aggro_radius": 20.0, "attack_range": 2.5, "max_hp": 75.0, "fallback_size": Vector3(0.44, 0.95, 1.72), "eco_primitives": ["prowl", "pack_howl", "trot", "idle"], "initial_primitive": "prowl", "loot_table": ["grey_wolf_pelt", "wolf_fang"], "gold_drop": 24, "xp_reward": 48},
+		{"id": "wild_wolf_pack_02", "entry_id": "cfam_wolf_grey_pack", "name_zh": "林缘灰狼猎手", "zone": "outer_wilds", "family_id": "wolf", "archetype": "quadruped", "attack_style": "canid_lunge_bite", "disposition": "hostile", "nocturnal": true, "pos": p_wolf + Vector3(5.0, 0.0, -4.0), "roam_radius": 18.0, "move_speed": 3.9, "aggro_radius": 20.0, "attack_range": 2.5, "max_hp": 65.0, "fallback_size": Vector3(0.44, 0.95, 1.72), "eco_primitives": ["walk", "sniff", "prowl", "idle"], "initial_primitive": "walk", "loot_table": ["grey_wolf_pelt"], "gold_drop": 20, "xp_reward": 42},
+
+		# Frontier ruins elite & apex monsters (mossback bear, steam slag golem, redsand frilldrake)
+		{"id": "ruin_mossback_bear_01", "entry_id": "c6_mhe_mossback_bear", "name_zh": "苔背岩熊", "zone": "frontier_ruins", "family_id": "bear", "archetype": "quadruped", "attack_style": "bear_maul", "disposition": "hostile", "nocturnal": false, "pos": p_bear, "roam_radius": 16.0, "move_speed": 3.1, "aggro_radius": 18.0, "attack_range": 3.2, "max_hp": 150.0, "fallback_size": Vector3(1.35, 1.65, 2.35), "eco_primitives": ["idle", "walk", "bipedal_stand_roar", "forage"], "initial_primitive": "idle", "loot_table": ["mossback_hide", "ancient_amber_resin"], "gold_drop": 55, "xp_reward": 95},
+		{"id": "ruin_slag_golem_01", "entry_id": "c4_ca_mon_steam_slag_furnace_golem", "name_zh": "熔渣蒸汽铁魔像", "zone": "frontier_ruins", "family_id": "ogre", "archetype": "biped", "attack_style": "club_overhead", "disposition": "hostile", "nocturnal": true, "pos": p_golem, "roam_radius": 12.0, "move_speed": 2.1, "aggro_radius": 18.0, "attack_range": 3.5, "max_hp": 210.0, "fallback_size": Vector3(1.65, 2.85, 1.35), "eco_primitives": ["idle", "walk", "brace"], "initial_primitive": "idle", "loot_table": ["slag_furnace_core", "brass_pressure_valve"], "gold_drop": 85, "xp_reward": 140},
+		{"id": "ruin_redsand_drake_01", "entry_id": "c7_apex_redsand_frilldrake", "name_zh": "赤砂扇颈龙", "zone": "frontier_ruins", "family_id": "drake", "archetype": "quadruped", "attack_style": "tail_whip", "disposition": "hostile", "nocturnal": true, "pos": p_drake, "roam_radius": 22.0, "move_speed": 3.8, "aggro_radius": 24.0, "attack_range": 4.0, "max_hp": 260.0, "fallback_size": Vector3(1.80, 1.95, 3.60), "eco_primitives": ["idle", "prowl", "roar", "trot"], "initial_primitive": "prowl", "loot_table": ["redsand_frill_crest", "drake_heat_scale"], "gold_drop": 130, "xp_reward": 220},
+	]
+
+
+func _anchor_pos(anchors: Dictionary, key: String, fallback: Vector3) -> Vector3:
+	if anchors.has(key):
+		var entry: Variant = anchors[key]
+		if entry is Vector3:
+			return entry as Vector3
+		if entry is Dictionary:
+			return _vec3_from_variant((entry as Dictionary).get("pos", fallback))
+	return fallback
+
+
+func _resolve_ambient_light(sim_state: Dictionary) -> float:
+	if sim_state.has("ambient_light"):
+		return clampf(float(sim_state["ambient_light"]), 0.0, 1.0)
+	if bool(sim_state.get("is_night", false)):
+		return 0.10
+	if sim_state.has("hour"):
+		var h: float = fmod(float(sim_state["hour"]), 24.0)
+		if h < 5.5 or h >= 20.5:
+			return 0.10
+		if h < 7.5:
+			return lerpf(0.10, 0.85, (h - 5.5) / 2.0)
+		if h >= 18.5:
+			return lerpf(0.85, 0.10, (h - 18.5) / 2.0)
+		return 0.85
+	return 0.78
+
+
+func _resolve_wind_vector(sim_state: Dictionary) -> Vector3:
+	var w_raw: Variant = sim_state.get("wind", null)
+	if w_raw is Vector3:
+		return w_raw as Vector3
+	if w_raw is Array and (w_raw as Array).size() >= 3:
+		var a: Array = w_raw as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	return Vector3(0.6, 0.0, -1.2)
+
+
+func _submit_runtime_command(kind: String, body: Dictionary) -> Dictionary:
+	if _runtime_node == null or not is_instance_valid(_runtime_node):
+		return {"synced": false, "reason": "no_runtime_node"}
+
+	_runtime_cmd_seq += 1
+	var cmd_id: String = "npc_eco_%d_%s" % [_runtime_cmd_seq, kind]
+
+	if _runtime_node.has_method("submit") and _runtime_node.has_method("get_lifecycle_state"):
+		var lc: String = str(_runtime_node.call("get_lifecycle_state"))
+		if lc == "Running":
+			var epoch_v: int = int(_runtime_node.call("get_epoch")) if _runtime_node.has_method("get_epoch") else 1
+			var world_v: String = str(_runtime_node.call("get_world_id")) if _runtime_node.has_method("get_world_id") else "default"
+			var envelope: Dictionary = {
+				"v": 1,
+				"scope": {"epoch": epoch_v, "world": world_v},
+				"commandId": cmd_id,
+				"kind": kind,
+				"body": body,
+			}
+			var raw_bytes: PackedByteArray = JSON.stringify(envelope).to_utf8_buffer()
+			var reply_str: String = str(_runtime_node.call("submit", raw_bytes))
+			var parsed: Variant = JSON.parse_string(reply_str)
+			if parsed is Dictionary:
+				var d: Dictionary = parsed as Dictionary
+				return {"synced": bool(d.get("ok", false)), "reply": d}
+
+	if _runtime_node.has_method("dispatch_command_json"):
+		var legacy: Dictionary = body.duplicate(true)
+		legacy["cmd"] = kind
+		var reply_str: String = str(_runtime_node.call("dispatch_command_json", JSON.stringify(legacy)))
+		var parsed: Variant = JSON.parse_string(reply_str)
+		if parsed is Dictionary:
+			var d: Dictionary = parsed as Dictionary
+			return {"synced": bool(d.get("ok", false)), "reply": d}
+
+	return {"synced": false, "reason": "runtime_not_running"}
+
+
+func _vec3_from_variant(raw: Variant) -> Vector3:
+	if raw is Vector3:
+		return raw as Vector3
+	if raw is Array:
+		var arr: Array = raw as Array
+		if arr.size() >= 3:
+			return Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+	elif raw is Dictionary:
+		var d: Dictionary = raw as Dictionary
+		return Vector3(float(d.get("x", 0.0)), float(d.get("y", 0.0)), float(d.get("z", 0.0)))
+	return Vector3.ZERO

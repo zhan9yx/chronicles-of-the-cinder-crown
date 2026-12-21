@@ -1,0 +1,4214 @@
+{
+  "schemaVersion": 1,
+  "sourceMetrics": "docs/city_bibles/pilot/site_plan_metrics.json",
+  "cityId": "pilot_port_hydro_megacity",
+  "updatedAt": "2026-12-21",
+  "coordinateSystem": {
+    "units": "meters",
+    "originM": [
+      0,
+      0,
+      0
+    ],
+    "originDescription": "Twin-Arch Sea Gate harbor centerline on the south fortified seawall baseline (y=0.0m Mean Sea Level)",
+    "axes": {
+      "east": "+X",
+      "west": "-X",
+      "up": "+Y",
+      "north": "+Z",
+      "south": "-Z"
+    },
+    "godotTransform": {
+      "x": "+x",
+      "y": "+y",
+      "z": "-z",
+      "note": "Converts city-local blueprint (+Z North, +X East, +Y Up) to right-handed Godot 3D (-Z North, +X East, +Y Up) without mirroring East/West."
+    },
+    "coreDomainM": {
+      "xMin": -900,
+      "xMax": 900,
+      "zMin": 0,
+      "zMax": 1400,
+      "widthM": 1800,
+      "depthM": 1400,
+      "seabedMinYM": -6,
+      "waterDatumYM": 0,
+      "crownPeakYM": 184
+    },
+    "outerHorizonExtentM": [
+      3000,
+      5000
+    ]
+  },
+  "voxelAndModularGrid": {
+    "baseVoxelSizeM": 0.0625,
+    "voxelsPerMeter": 16,
+    "complexPrototypeLodVoxelsM": [
+      0.1,
+      0.2,
+      0.25
+    ],
+    "structuralBayM": 4,
+    "voxelsPerBay": 64,
+    "halfBayM": 2,
+    "avatarReference": {
+      "heightM": 1.75,
+      "capsuleRadiusM": 0.3,
+      "maxStepUpM": 0.3
+    },
+    "clearancesM": {
+      "interiorDoorMinW": 1.5,
+      "interiorDoorMinH": 2.5,
+      "civicPortalWRange": [
+        3,
+        4
+      ],
+      "civicPortalHRange": [
+        3.75,
+        4.5
+      ],
+      "harborBridgeNavClearH": 8.5,
+      "seaGateSingleArchW": 12,
+      "seaGateSingleArchH": 14,
+      "shipLockChamberW": 6
+    },
+    "stairAndRampStandard": {
+      "riserM": 0.1875,
+      "riserVoxels": 3,
+      "landingTransitionCurbM": 0.125,
+      "landingTransitionCurbVoxels": 2,
+      "treadM": 0.375,
+      "treadVoxels": 6,
+      "maxLocalSlopeDeg": 26.57,
+      "maxUninterruptedRiseM": 3,
+      "maxStepsPerFlight": 16,
+      "minLandingDepthM": 2,
+      "minStairWidthM": 1.5,
+      "spineModuleId": "MC-09",
+      "spineModuleSizeM": {
+        "w": 14,
+        "l": 16,
+        "h": 4
+      },
+      "spineModuleSubFlights": 2,
+      "spineModuleEffectiveSlopeDeg": 14.04
+    }
+  },
+  "tiers": [
+    {
+      "tier_id": "Tier 0",
+      "index": 0,
+      "name_en": "Harbor Bay, Sea Gate and Ship Locks",
+      "name_zh": "深水港湾、双拱海门与西船闸",
+      "datum_y_m": 0,
+      "elevation_range_m": [
+        0,
+        6
+      ],
+      "walkable_deck_range_m": [
+        2,
+        6
+      ],
+      "crown_peak_y_m": null
+    },
+    {
+      "tier_id": "Tier 1",
+      "index": 1,
+      "name_en": "Port Market, Harbor Bridge and Customs Quays",
+      "name_zh": "港埠商埠、税关拱廊与滨水大道",
+      "datum_y_m": 12,
+      "elevation_range_m": [
+        10,
+        24
+      ],
+      "walkable_deck_range_m": [
+        10,
+        24
+      ],
+      "crown_peak_y_m": null
+    },
+    {
+      "tier_id": "Tier 2",
+      "index": 2,
+      "name_en": "River Gorge Hydro-Mills, Aqueducts and Guild Town",
+      "name_zh": "水动力工坊带、双层引水渠与行会阶梯城",
+      "datum_y_m": 38,
+      "elevation_range_m": [
+        32,
+        58
+      ],
+      "walkable_deck_range_m": [
+        32,
+        58
+      ],
+      "crown_peak_y_m": null
+    },
+    {
+      "tier_id": "Tier 3",
+      "index": 3,
+      "name_en": "Inner Rampart and Merchant Upper Terrace",
+      "name_zh": "内城盲拱挡墙、瓮城与商贾上台地",
+      "datum_y_m": 78,
+      "elevation_range_m": [
+        74,
+        108
+      ],
+      "walkable_deck_range_m": [
+        74,
+        108
+      ],
+      "crown_peak_y_m": null
+    },
+    {
+      "tier_id": "Tier 4",
+      "index": 4,
+      "name_en": "Acropolis Civic Plaza, Domed Hall and Observatory Spires",
+      "name_zh": "上城礼仪广场、议政穹顶主殿与双天文尖塔",
+      "datum_y_m": 136,
+      "elevation_range_m": [
+        132,
+        144
+      ],
+      "walkable_deck_range_m": [
+        132,
+        144
+      ],
+      "crown_peak_y_m": null
+    },
+    {
+      "tier_id": "Tier 5",
+      "index": 5,
+      "name_en": "Eastern Cliffside Keep and High Acropolis Reservoir",
+      "name_zh": "东悬崖主堡要塞与上城高位蓄水池",
+      "datum_y_m": 152,
+      "elevation_range_m": [
+        148,
+        160
+      ],
+      "walkable_deck_range_m": [
+        148,
+        160
+      ],
+      "crown_peak_y_m": 184
+    }
+  ],
+  "districts": [
+    {
+      "zone_id": "Zone A",
+      "name_en": "Sea Gate, Harbor Bay and West Ship Locks",
+      "name_zh": "双拱海门、深水港湾与西侧船闸区",
+      "tiers": [
+        "Tier 0"
+      ],
+      "elevation_band_m": [
+        0,
+        6
+      ],
+      "bounds_godot": {
+        "x_min": -750,
+        "x_max": 550,
+        "z_min": -320,
+        "z_max": 0
+      },
+      "dominant_kits": [
+        "MC-01",
+        "MC-02",
+        "MC-03",
+        "MC-04"
+      ],
+      "landmark_ids": [
+        "L01",
+        "L02",
+        "L03",
+        "L04"
+      ]
+    },
+    {
+      "zone_id": "Zone B",
+      "name_en": "Port Market and Customs Quays",
+      "name_zh": "港埠市集、税关拱廊与码头商区",
+      "tiers": [
+        "Tier 1"
+      ],
+      "elevation_band_m": [
+        10,
+        24
+      ],
+      "bounds_godot": {
+        "x_min": -220,
+        "x_max": 780,
+        "z_min": -520,
+        "z_max": -300
+      },
+      "dominant_kits": [
+        "MC-05",
+        "MC-08",
+        "MC-11",
+        "MC-12"
+      ],
+      "landmark_ids": [
+        "L05",
+        "L06",
+        "L07"
+      ]
+    },
+    {
+      "zone_id": "Zone C",
+      "name_en": "West-NW River Gorge, Twin Aqueducts and Hydro-Mill Industrial Belt",
+      "name_zh": "西峡谷河道、双引水渠与水车工坊带",
+      "tiers": [
+        "Tier 1",
+        "Tier 2"
+      ],
+      "elevation_band_m": [
+        10,
+        58
+      ],
+      "bounds_godot": {
+        "x_min": -800,
+        "x_max": -220,
+        "z_min": -1050,
+        "z_max": -260
+      },
+      "dominant_kits": [
+        "MC-05",
+        "MC-06",
+        "MC-07",
+        "MC-11"
+      ],
+      "landmark_ids": [
+        "L08",
+        "L09",
+        "L10",
+        "L11"
+      ]
+    },
+    {
+      "zone_id": "Zone D",
+      "name_en": "Terraced Artisan and Guild Town",
+      "name_zh": "中央半圆形阶梯手工业与行会城区",
+      "tiers": [
+        "Tier 2"
+      ],
+      "elevation_band_m": [
+        32,
+        58
+      ],
+      "bounds_godot": {
+        "x_min": -220,
+        "x_max": 780,
+        "z_min": -800,
+        "z_max": -520
+      },
+      "dominant_kits": [
+        "MC-06",
+        "MC-09",
+        "MC-10",
+        "MC-11",
+        "MC-12",
+        "MC-13"
+      ],
+      "landmark_ids": [
+        "L12",
+        "L13",
+        "L14"
+      ]
+    },
+    {
+      "zone_id": "Zone E",
+      "name_en": "Inner Rampart and Merchant Upper Terrace",
+      "name_zh": "内城盲拱防线与商贾上层弧形台地",
+      "tiers": [
+        "Tier 3"
+      ],
+      "elevation_band_m": [
+        74,
+        108
+      ],
+      "bounds_godot": {
+        "x_min": -220,
+        "x_max": 780,
+        "z_min": -1150,
+        "z_max": -800
+      },
+      "dominant_kits": [
+        "MC-09",
+        "MC-10",
+        "MC-12",
+        "MC-13",
+        "MC-14"
+      ],
+      "landmark_ids": [
+        "L15",
+        "L16"
+      ]
+    },
+    {
+      "zone_id": "Zone F",
+      "name_en": "NE Acropolis Civic Plaza, Domed Hall, Spires, Eastern Keep and High Reservoir",
+      "name_zh": "东北上城礼仪广场、议政穹顶殿、双尖塔、东悬崖主堡与高位蓄水池",
+      "tiers": [
+        "Tier 4",
+        "Tier 5"
+      ],
+      "elevation_band_m": [
+        132,
+        184
+      ],
+      "bounds_godot": {
+        "x_min": 80,
+        "x_max": 660,
+        "z_min": -1380,
+        "z_max": -950
+      },
+      "dominant_kits": [
+        "MC-15",
+        "MC-16",
+        "MC-17",
+        "MC-18",
+        "MC-19",
+        "MC-20"
+      ],
+      "landmark_ids": [
+        "L17",
+        "L18",
+        "L19",
+        "L20"
+      ]
+    },
+    {
+      "zone_id": "Zone W",
+      "name_en": "Outer Wilderness Meadow, Goblin Camp and Frontier Ruins",
+      "name_zh": "城外荒野草甸、哥布林营地与边境遗迹",
+      "tiers": [
+        "Tier 2"
+      ],
+      "elevation_band_m": [
+        34,
+        38
+      ],
+      "bounds_godot": {
+        "x_min": -980,
+        "x_max": -680,
+        "z_min": -930,
+        "z_max": -460
+      },
+      "dominant_kits": [
+        "MC-20"
+      ],
+      "landmark_ids": []
+    }
+  ],
+  "hydro_mill_focal": {
+    "anchor": [
+      -312,
+      34,
+      -520
+    ],
+    "waterfall_source_pos": [
+      -327,
+      44.5,
+      -536
+    ],
+    "canal_basin_bounds": {
+      "position": [
+        -336,
+        30.5,
+        -544
+      ],
+      "size": [
+        18,
+        4.5,
+        48
+      ]
+    },
+    "waterwheel_anchors": [
+      {
+        "id": "hr_lower_mill_wheel_1",
+        "landmark_id": "L08",
+        "pos": [
+          -326,
+          34.5,
+          -520
+        ],
+        "diameter_m": 9,
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "blade_count": 16
+      },
+      {
+        "id": "hr_lower_mill_wheel_2",
+        "landmark_id": "L08",
+        "pos": [
+          -326,
+          34.5,
+          -508
+        ],
+        "diameter_m": 9,
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "blade_count": 16
+      },
+      {
+        "id": "hr_west_forge_overshot_a",
+        "landmark_id": "L10",
+        "pos": [
+          -642,
+          45,
+          -688
+        ],
+        "diameter_m": 9,
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "blade_count": 16
+      }
+    ]
+  },
+  "player_spawn": [
+    -292,
+    34,
+    -504
+  ],
+  "district_spawns": {
+    "hydro_mill": {
+      "id": "hydro_mill",
+      "zone_id": "Zone C",
+      "tier_id": "Tier 2",
+      "label_en": "Hydro-Mill Terrace",
+      "label_zh": "水车磨坊台地",
+      "pos": [
+        -292,
+        34,
+        -504
+      ],
+      "facing_yaw_deg": -65
+    },
+    "harbor_quay": {
+      "id": "harbor_quay",
+      "zone_id": "Zone A",
+      "tier_id": "Tier 0",
+      "label_en": "Harbor Quay & Sea Gate",
+      "label_zh": "深水港湾码头",
+      "pos": [
+        -210,
+        2,
+        -184
+      ],
+      "facing_yaw_deg": 150
+    },
+    "market_plaza": {
+      "id": "market_plaza",
+      "zone_id": "Zone B",
+      "tier_id": "Tier 1",
+      "label_en": "Port Market Plaza",
+      "label_zh": "港埠市集广场",
+      "pos": [
+        68,
+        12,
+        -440
+      ],
+      "facing_yaw_deg": 0
+    },
+    "guild_terrace": {
+      "id": "guild_terrace",
+      "zone_id": "Zone D",
+      "tier_id": "Tier 2",
+      "label_en": "Artisan Guild Terrace",
+      "label_zh": "工匠行会台地",
+      "pos": [
+        -16,
+        42,
+        -640
+      ],
+      "facing_yaw_deg": -90
+    },
+    "citadel_crown": {
+      "id": "citadel_crown",
+      "zone_id": "Zone F",
+      "tier_id": "Tier 4",
+      "label_en": "Acropolis & Citadel Crown",
+      "label_zh": "上城议政广场与主堡",
+      "pos": [
+        344,
+        136,
+        -1072
+      ],
+      "facing_yaw_deg": 0
+    },
+    "wilds_camp": {
+      "id": "wilds_camp",
+      "zone_id": "Zone W",
+      "tier_id": "Tier 2",
+      "label_en": "Outer Wilderness Camp",
+      "label_zh": "城外荒野营地",
+      "pos": [
+        -740,
+        34,
+        -620
+      ],
+      "facing_yaw_deg": 90
+    }
+  },
+  "terraces": [
+    {
+      "id": "seabed_harbor_basin",
+      "tier_id": "Tier 0",
+      "zone_id": "Zone A",
+      "x_min": -900,
+      "x_max": 900,
+      "z_min": -320,
+      "z_max": 60,
+      "top_y": -6,
+      "thickness": 4,
+      "surface": "seabed_basalt",
+      "color": [
+        0.16,
+        0.2,
+        0.24
+      ]
+    },
+    {
+      "id": "t0_seawall_apron",
+      "tier_id": "Tier 0",
+      "zone_id": "Zone A",
+      "x_min": -460,
+      "x_max": 460,
+      "z_min": -64,
+      "z_max": 24,
+      "top_y": 0,
+      "thickness": 8,
+      "surface": "harbor_stone",
+      "color": [
+        0.36,
+        0.39,
+        0.43
+      ]
+    },
+    {
+      "id": "t0_west_locks_quay",
+      "tier_id": "Tier 0",
+      "zone_id": "Zone A",
+      "x_min": -660,
+      "x_max": -460,
+      "z_min": -260,
+      "z_max": -40,
+      "top_y": 0,
+      "thickness": 8,
+      "surface": "harbor_stone",
+      "color": [
+        0.35,
+        0.38,
+        0.42
+      ]
+    },
+    {
+      "id": "t0_west_wharf_deck",
+      "tier_id": "Tier 0",
+      "zone_id": "Zone A",
+      "x_min": -460,
+      "x_max": -140,
+      "z_min": -265,
+      "z_max": -64,
+      "top_y": 2,
+      "thickness": 10,
+      "surface": "quay_cobble",
+      "color": [
+        0.4,
+        0.42,
+        0.45
+      ]
+    },
+    {
+      "id": "t0_east_quay_deck",
+      "tier_id": "Tier 0",
+      "zone_id": "Zone A",
+      "x_min": 140,
+      "x_max": 460,
+      "z_min": -265,
+      "z_max": -64,
+      "top_y": 2,
+      "thickness": 10,
+      "surface": "quay_cobble",
+      "color": [
+        0.4,
+        0.42,
+        0.45
+      ]
+    },
+    {
+      "id": "t0_east_bastion_pad",
+      "tier_id": "Tier 0",
+      "zone_id": "Zone A",
+      "x_min": 300,
+      "x_max": 430,
+      "z_min": -92,
+      "z_max": -8,
+      "top_y": 4,
+      "thickness": 12,
+      "surface": "harbor_stone",
+      "color": [
+        0.38,
+        0.41,
+        0.45
+      ]
+    },
+    {
+      "id": "t1_port_market_terrace",
+      "tier_id": "Tier 1",
+      "zone_id": "Zone B",
+      "x_min": -220,
+      "x_max": 780,
+      "z_min": -520,
+      "z_max": -296,
+      "top_y": 12,
+      "thickness": 20,
+      "surface": "market_flagstone",
+      "color": [
+        0.52,
+        0.49,
+        0.44
+      ]
+    },
+    {
+      "id": "t2_hydro_mill_west_bank",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone C",
+      "x_min": -430,
+      "x_max": -336,
+      "z_min": -600,
+      "z_max": -450,
+      "top_y": 34,
+      "thickness": 40,
+      "surface": "gorge_stone",
+      "color": [
+        0.46,
+        0.44,
+        0.41
+      ]
+    },
+    {
+      "id": "t2_hydro_mill_east_terrace",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone C",
+      "x_min": -318,
+      "x_max": -210,
+      "z_min": -600,
+      "z_max": -450,
+      "top_y": 34,
+      "thickness": 40,
+      "surface": "mill_cobble",
+      "color": [
+        0.5,
+        0.47,
+        0.43
+      ]
+    },
+    {
+      "id": "t2_hydro_mill_north_deck",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone C",
+      "x_min": -336,
+      "x_max": -318,
+      "z_min": -600,
+      "z_max": -544,
+      "top_y": 34,
+      "thickness": 40,
+      "surface": "gorge_stone",
+      "color": [
+        0.46,
+        0.44,
+        0.41
+      ]
+    },
+    {
+      "id": "t2_hydro_mill_south_deck",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone C",
+      "x_min": -336,
+      "x_max": -318,
+      "z_min": -496,
+      "z_max": -450,
+      "top_y": 34,
+      "thickness": 40,
+      "surface": "gorge_stone",
+      "color": [
+        0.46,
+        0.44,
+        0.41
+      ]
+    },
+    {
+      "id": "t2_hydro_canal_bed",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone C",
+      "x_min": -336,
+      "x_max": -318,
+      "z_min": -544,
+      "z_max": -496,
+      "top_y": 30.5,
+      "thickness": 36,
+      "surface": "canal_masonry",
+      "color": [
+        0.3,
+        0.34,
+        0.37
+      ]
+    },
+    {
+      "id": "t2_lower_aqueduct_bank",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone C",
+      "x_min": -620,
+      "x_max": -280,
+      "z_min": -660,
+      "z_max": -600,
+      "top_y": 38,
+      "thickness": 44,
+      "surface": "gorge_stone",
+      "color": [
+        0.47,
+        0.45,
+        0.42
+      ]
+    },
+    {
+      "id": "t2_west_cliff_forge",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone C",
+      "x_min": -700,
+      "x_max": -570,
+      "z_min": -740,
+      "z_max": -640,
+      "top_y": 44,
+      "thickness": 50,
+      "surface": "basalt_forge",
+      "color": [
+        0.38,
+        0.37,
+        0.36
+      ]
+    },
+    {
+      "id": "t2_upper_aqueduct_bank",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone C",
+      "x_min": -610,
+      "x_max": -260,
+      "z_min": -930,
+      "z_max": -830,
+      "top_y": 50,
+      "thickness": 56,
+      "surface": "gorge_stone",
+      "color": [
+        0.49,
+        0.47,
+        0.44
+      ]
+    },
+    {
+      "id": "t2_guild_terrace_west",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone D",
+      "x_min": -210,
+      "x_max": 80,
+      "z_min": -800,
+      "z_max": -520,
+      "top_y": 42,
+      "thickness": 48,
+      "surface": "ashlar_paving",
+      "color": [
+        0.6,
+        0.56,
+        0.49
+      ]
+    },
+    {
+      "id": "t2_spine_switchback_deck",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone D",
+      "x_min": 80,
+      "x_max": 480,
+      "z_min": -800,
+      "z_max": -520,
+      "top_y": 44,
+      "thickness": 50,
+      "surface": "ashlar_paving",
+      "color": [
+        0.62,
+        0.58,
+        0.5
+      ]
+    },
+    {
+      "id": "t2_east_cove_terrace",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone D",
+      "x_min": 480,
+      "x_max": 780,
+      "z_min": -780,
+      "z_max": -520,
+      "top_y": 40,
+      "thickness": 46,
+      "surface": "ashlar_paving",
+      "color": [
+        0.58,
+        0.54,
+        0.47
+      ]
+    },
+    {
+      "id": "t3_inner_rampart_terrace",
+      "tier_id": "Tier 3",
+      "zone_id": "Zone E",
+      "x_min": 60,
+      "x_max": 720,
+      "z_min": -1020,
+      "z_max": -800,
+      "top_y": 78,
+      "thickness": 42,
+      "surface": "upper_ashlar",
+      "color": [
+        0.68,
+        0.64,
+        0.56
+      ]
+    },
+    {
+      "id": "t3_merchant_crescent_deck",
+      "tier_id": "Tier 3",
+      "zone_id": "Zone E",
+      "x_min": -220,
+      "x_max": 60,
+      "z_min": -1060,
+      "z_max": -820,
+      "top_y": 86,
+      "thickness": 48,
+      "surface": "upper_ashlar",
+      "color": [
+        0.7,
+        0.66,
+        0.58
+      ]
+    },
+    {
+      "id": "t4_acropolis_civic_plaza",
+      "tier_id": "Tier 4",
+      "zone_id": "Zone F",
+      "x_min": 120,
+      "x_max": 470,
+      "z_min": -1220,
+      "z_max": -1030,
+      "top_y": 136,
+      "thickness": 64,
+      "surface": "acropolis_marble",
+      "color": [
+        0.8,
+        0.77,
+        0.7
+      ]
+    },
+    {
+      "id": "t5_high_reservoir_deck",
+      "tier_id": "Tier 5",
+      "zone_id": "Zone F",
+      "x_min": 260,
+      "x_max": 440,
+      "z_min": -1360,
+      "z_max": -1220,
+      "top_y": 148,
+      "thickness": 72,
+      "surface": "citadel_ashlar",
+      "color": [
+        0.76,
+        0.73,
+        0.66
+      ]
+    },
+    {
+      "id": "t5_eastern_keep_bailey",
+      "tier_id": "Tier 5",
+      "zone_id": "Zone F",
+      "x_min": 470,
+      "x_max": 660,
+      "z_min": -1280,
+      "z_max": -1090,
+      "top_y": 152,
+      "thickness": 76,
+      "surface": "citadel_ashlar",
+      "color": [
+        0.75,
+        0.72,
+        0.65
+      ]
+    },
+    {
+      "id": "w_outer_meadow_wilds",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone W",
+      "x_min": -960,
+      "x_max": -680,
+      "z_min": -760,
+      "z_max": -460,
+      "top_y": 34,
+      "thickness": 40,
+      "surface": "meadow_turf",
+      "color": [
+        0.32,
+        0.45,
+        0.25
+      ]
+    },
+    {
+      "id": "w_frontier_ruins_ridge",
+      "tier_id": "Tier 2",
+      "zone_id": "Zone W",
+      "x_min": -980,
+      "x_max": -750,
+      "z_min": -930,
+      "z_max": -760,
+      "top_y": 36,
+      "thickness": 42,
+      "surface": "wilds_loam",
+      "color": [
+        0.36,
+        0.4,
+        0.28
+      ]
+    }
+  ],
+  "connectors": [
+    {
+      "id": "ramp_seagate_to_wharf",
+      "kind": "causeway",
+      "from": [
+        0,
+        0,
+        -40
+      ],
+      "to": [
+        -180,
+        2,
+        -140
+      ],
+      "width_m": 12,
+      "color": [
+        0.42,
+        0.44,
+        0.47
+      ]
+    },
+    {
+      "id": "ramp_seagate_to_east_bastion",
+      "kind": "causeway",
+      "from": [
+        120,
+        0,
+        -40
+      ],
+      "to": [
+        310,
+        4,
+        -45
+      ],
+      "width_m": 10,
+      "color": [
+        0.42,
+        0.44,
+        0.47
+      ]
+    },
+    {
+      "id": "ramp_harbor_bridge_l05",
+      "kind": "bridge_ramp",
+      "from": [
+        -210,
+        2,
+        -230
+      ],
+      "to": [
+        -148,
+        12,
+        -304
+      ],
+      "width_m": 14,
+      "color": [
+        0.54,
+        0.51,
+        0.46
+      ]
+    },
+    {
+      "id": "ramp_east_quay_to_market",
+      "kind": "stair_ramp",
+      "from": [
+        216,
+        2,
+        -230
+      ],
+      "to": [
+        216,
+        12,
+        -302
+      ],
+      "width_m": 10,
+      "color": [
+        0.54,
+        0.51,
+        0.46
+      ]
+    },
+    {
+      "id": "ramp_market_to_hydromill",
+      "kind": "gorge_road",
+      "from": [
+        -180,
+        12,
+        -370
+      ],
+      "to": [
+        -270,
+        34,
+        -460
+      ],
+      "width_m": 12,
+      "color": [
+        0.49,
+        0.46,
+        0.42
+      ]
+    },
+    {
+      "id": "ramp_hydromill_canal_bridge",
+      "kind": "bridge",
+      "from": [
+        -342,
+        34,
+        -520
+      ],
+      "to": [
+        -312,
+        34,
+        -520
+      ],
+      "width_m": 6,
+      "color": [
+        0.48,
+        0.36,
+        0.24
+      ]
+    },
+    {
+      "id": "ramp_hydromill_to_guild",
+      "kind": "stone_bridge",
+      "from": [
+        -220,
+        34,
+        -540
+      ],
+      "to": [
+        -140,
+        42,
+        -590
+      ],
+      "width_m": 10,
+      "color": [
+        0.58,
+        0.54,
+        0.47
+      ]
+    },
+    {
+      "id": "ramp_hydromill_to_aqueduct",
+      "kind": "stair_ramp",
+      "from": [
+        -340,
+        34,
+        -580
+      ],
+      "to": [
+        -420,
+        38,
+        -610
+      ],
+      "width_m": 8,
+      "color": [
+        0.48,
+        0.46,
+        0.42
+      ]
+    },
+    {
+      "id": "ramp_hydromill_to_wilds_gate",
+      "kind": "city_gate_causeway",
+      "from": [
+        -420,
+        34,
+        -540
+      ],
+      "to": [
+        -690,
+        34,
+        -600
+      ],
+      "width_m": 12,
+      "color": [
+        0.45,
+        0.43,
+        0.38
+      ]
+    },
+    {
+      "id": "ramp_forge_to_wilds",
+      "kind": "stone_ramp",
+      "from": [
+        -660,
+        44,
+        -660
+      ],
+      "to": [
+        -710,
+        34,
+        -620
+      ],
+      "width_m": 10,
+      "color": [
+        0.44,
+        0.42,
+        0.39
+      ]
+    },
+    {
+      "id": "ramp_wilds_to_frontier_ruins",
+      "kind": "trail_ramp",
+      "from": [
+        -840,
+        34,
+        -745
+      ],
+      "to": [
+        -840,
+        36,
+        -775
+      ],
+      "width_m": 12,
+      "color": [
+        0.4,
+        0.41,
+        0.32
+      ]
+    },
+    {
+      "id": "ramp_spine_t1_to_t2",
+      "kind": "grand_stair",
+      "from": [
+        112,
+        12,
+        -496
+      ],
+      "to": [
+        144,
+        44,
+        -608
+      ],
+      "width_m": 14,
+      "color": [
+        0.64,
+        0.6,
+        0.52
+      ]
+    },
+    {
+      "id": "ramp_guild_to_spine_t2",
+      "kind": "terrace_link",
+      "from": [
+        65,
+        42,
+        -640
+      ],
+      "to": [
+        95,
+        44,
+        -640
+      ],
+      "width_m": 12,
+      "color": [
+        0.62,
+        0.58,
+        0.5
+      ]
+    },
+    {
+      "id": "ramp_spine_t2_to_east_cove",
+      "kind": "terrace_link",
+      "from": [
+        465,
+        44,
+        -624
+      ],
+      "to": [
+        495,
+        40,
+        -624
+      ],
+      "width_m": 10,
+      "color": [
+        0.6,
+        0.56,
+        0.49
+      ]
+    },
+    {
+      "id": "ramp_spine_t2_to_t3",
+      "kind": "grand_stair",
+      "from": [
+        156,
+        44,
+        -688
+      ],
+      "to": [
+        216,
+        78,
+        -836
+      ],
+      "width_m": 14,
+      "color": [
+        0.68,
+        0.64,
+        0.56
+      ]
+    },
+    {
+      "id": "ramp_rampart_to_merchant_t3",
+      "kind": "terrace_ramp",
+      "from": [
+        80,
+        78,
+        -900
+      ],
+      "to": [
+        40,
+        86,
+        -920
+      ],
+      "width_m": 10,
+      "color": [
+        0.7,
+        0.66,
+        0.58
+      ]
+    },
+    {
+      "id": "ramp_spine_t3_to_t4",
+      "kind": "acropolis_grand_stair",
+      "from": [
+        226,
+        78,
+        -876
+      ],
+      "to": [
+        344,
+        136,
+        -1042
+      ],
+      "width_m": 16,
+      "color": [
+        0.78,
+        0.75,
+        0.68
+      ]
+    },
+    {
+      "id": "ramp_t4_to_reservoir_t5",
+      "kind": "citadel_stair",
+      "from": [
+        344,
+        136,
+        -1200
+      ],
+      "to": [
+        344,
+        148,
+        -1248
+      ],
+      "width_m": 12,
+      "color": [
+        0.78,
+        0.75,
+        0.68
+      ]
+    },
+    {
+      "id": "ramp_t4_to_keep_t5",
+      "kind": "citadel_bridge",
+      "from": [
+        430,
+        136,
+        -1156
+      ],
+      "to": [
+        495,
+        152,
+        -1176
+      ],
+      "width_m": 12,
+      "color": [
+        0.78,
+        0.75,
+        0.68
+      ]
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "L01",
+      "entry_id": "l01_twin_arch_sea_gate",
+      "name_en": "Twin-Arch Sea Gate",
+      "name_zh": "双拱海门",
+      "zone_id": "Zone A",
+      "tier_id": "Tier 0",
+      "city_pos": [
+        0,
+        0,
+        8
+      ],
+      "godot_pos": [
+        0,
+        0,
+        -8
+      ],
+      "envelope_m": [
+        32,
+        24,
+        16
+      ],
+      "peak_y_m": 24,
+      "kits": [
+        "MC-01"
+      ],
+      "interior_depth": "PARTIAL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [],
+        "fluidSources": [],
+        "hydroRotors": [],
+        "notes": "Open tidal sea channel boundary condition; twin 12m x 14m arches pass harbor water with zero baked static water voxels."
+      },
+      "kinetic_parts": [
+        {
+          "id": "kp_seagate_portcullis_w",
+          "mode": "actuator",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "travelM": 8
+        },
+        {
+          "id": "kp_seagate_portcullis_e",
+          "mode": "actuator",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "travelM": 8
+        }
+      ]
+    },
+    {
+      "id": "L02",
+      "entry_id": "l02_west_double_chamber_ship",
+      "name_en": "West Double-Chamber Ship Locks",
+      "name_zh": "西侧双级船闸与闸房",
+      "zone_id": "Zone A",
+      "tier_id": "Tier 0",
+      "city_pos": [
+        -560,
+        0,
+        128
+      ],
+      "godot_pos": [
+        -560,
+        0,
+        -128
+      ],
+      "envelope_m": [
+        32,
+        10,
+        120
+      ],
+      "peak_y_m": 10,
+      "kits": [
+        "MC-03"
+      ],
+      "interior_depth": "PARTIAL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_west_lock_chamber_south",
+            "closedShell": true,
+            "initialMass": 0,
+            "chamberWidthM": 6,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "south_miter_gate",
+              "mid_culvert",
+              "drain_valve"
+            ]
+          },
+          {
+            "id": "fc_west_lock_chamber_north",
+            "closedShell": true,
+            "initialMass": 0,
+            "chamberWidthM": 6,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "north_miter_gate",
+              "head_culvert",
+              "mid_culvert"
+            ]
+          }
+        ],
+        "fluidSources": [
+          {
+            "id": "fs_west_lock_river_head_culvert",
+            "upstream": "west_gorge_lower_basin",
+            "gate": "sluice_valve_north",
+            "allowedKinds": [
+              "water"
+            ]
+          }
+        ],
+        "hydroRotors": []
+      },
+      "kinetic_parts": [
+        {
+          "id": "kp_lock_miter_gates_south",
+          "mode": "actuator",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "sweepDeg": 72
+        },
+        {
+          "id": "kp_lock_miter_gates_mid",
+          "mode": "actuator",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "sweepDeg": 72
+        },
+        {
+          "id": "kp_lock_miter_gates_north",
+          "mode": "actuator",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "sweepDeg": 72
+        }
+      ]
+    },
+    {
+      "id": "L03",
+      "entry_id": "l03_east_seawall_crane_bastion",
+      "name_en": "East Seawall Crane Bastion and Harbor Watchtower",
+      "name_zh": "东海墙吊机棱堡与灯塔角楼",
+      "zone_id": "Zone A",
+      "tier_id": "Tier 0",
+      "city_pos": [
+        360,
+        4,
+        40
+      ],
+      "godot_pos": [
+        360,
+        4,
+        -40
+      ],
+      "envelope_m": [
+        32,
+        24,
+        32
+      ],
+      "peak_y_m": 28,
+      "kits": [
+        "MC-02",
+        "MC-04"
+      ],
+      "interior_depth": "FULL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_east_bastion_rain_cistern",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "roof_inlet",
+              "rim",
+              "draw_spout"
+            ]
+          }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kinetic_parts": [
+        {
+          "id": "kp_east_seawall_crane_boom",
+          "mode": "actuator",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "sweepDeg": 240
+        }
+      ]
+    },
+    {
+      "id": "L04",
+      "entry_id": "l04_west_wharf_crane_yard",
+      "name_en": "West Wharf Crane Yard and Graving Drydock",
+      "name_zh": "西码头重型吊机与干船坞",
+      "zone_id": "Zone A",
+      "tier_id": "Tier 0",
+      "city_pos": [
+        -240,
+        2,
+        184
+      ],
+      "godot_pos": [
+        -240,
+        2,
+        -184
+      ],
+      "envelope_m": [
+        64,
+        14,
+        48
+      ],
+      "peak_y_m": 16,
+      "kits": [
+        "MC-04"
+      ],
+      "interior_depth": "PARTIAL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_west_wharf_drydock_basin",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "caisson_gate",
+              "flood_culvert",
+              "pump_drain"
+            ]
+          }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kinetic_parts": [
+        {
+          "id": "kp_west_wharf_crane_jib",
+          "mode": "actuator",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "sweepDeg": 270
+        }
+      ]
+    },
+    {
+      "id": "L05",
+      "entry_id": "l05_grand_harbor_three_arch",
+      "name_en": "Grand Harbor Three-Arch Bridge",
+      "name_zh": "跨港三拱主石桥",
+      "zone_id": "Zone B",
+      "tier_id": "Tier 1",
+      "city_pos": [
+        -148,
+        12,
+        310
+      ],
+      "godot_pos": [
+        -148,
+        12,
+        -310
+      ],
+      "envelope_m": [
+        64,
+        12,
+        16
+      ],
+      "peak_y_m": 24,
+      "kits": [
+        "MC-05"
+      ],
+      "interior_depth": "PARTIAL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_harbor_bridge_scuppers",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "deck_gutter_inlet",
+              "side_spout_out"
+            ]
+          }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kinetic_parts": []
+    },
+    {
+      "id": "L06",
+      "entry_id": "l06_maritime_customs_arcade_tax",
+      "name_en": "Maritime Customs Arcade and Tax Hall",
+      "name_zh": "港务税关柱廊大厅",
+      "zone_id": "Zone B",
+      "tier_id": "Tier 1",
+      "city_pos": [
+        216,
+        12,
+        384
+      ],
+      "godot_pos": [
+        216,
+        12,
+        -384
+      ],
+      "envelope_m": [
+        64,
+        15,
+        32
+      ],
+      "peak_y_m": 27,
+      "kits": [
+        "MC-08",
+        "MC-12"
+      ],
+      "interior_depth": "FULL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_customs_forecourt_fountain",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "pipe_inlet",
+              "rim",
+              "overflow_drain"
+            ]
+          }
+        ],
+        "fluidSources": [
+          {
+            "id": "fs_customs_fountain_valve",
+            "upstream": "fc_se_aqueduct_flume",
+            "gate": "brass_turn_valve",
+            "allowedKinds": [
+              "water"
+            ]
+          }
+        ],
+        "hydroRotors": []
+      },
+      "kinetic_parts": []
+    },
+    {
+      "id": "L07",
+      "entry_id": "l07_grand_harbor_tavern_bonded",
+      "name_en": "Grand Harbor Tavern and Bonded Cargo Exchange",
+      "name_zh": "总码头酒馆与保税货栈",
+      "zone_id": "Zone B",
+      "tier_id": "Tier 1",
+      "city_pos": [
+        48,
+        12,
+        424
+      ],
+      "godot_pos": [
+        48,
+        12,
+        -424
+      ],
+      "envelope_m": [
+        32,
+        15,
+        24
+      ],
+      "peak_y_m": 27,
+      "kits": [
+        "MC-11",
+        "MC-12"
+      ],
+      "interior_depth": "FULL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_tavern_kitchen_trough",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "rim",
+              "drain_plug"
+            ]
+          },
+          {
+            "id": "fc_market_draw_well",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "rim",
+              "aquifer_base"
+            ]
+          }
+        ],
+        "fluidSources": [
+          {
+            "id": "fs_market_well_aquifer",
+            "upstream": "coastal_groundwater_table",
+            "gate": "passive_seep",
+            "allowedKinds": [
+              "water"
+            ]
+          }
+        ],
+        "hydroRotors": []
+      },
+      "kinetic_parts": []
+    },
+    {
+      "id": "L08",
+      "entry_id": "l08_lower_gorge_waterwheel_millhouse",
+      "name_en": "Lower Gorge Waterwheel Millhouse Cluster",
+      "name_zh": "下峡谷阶梯水车总磨坊群",
+      "zone_id": "Zone C",
+      "tier_id": "Tier 2",
+      "city_pos": [
+        -312,
+        34,
+        520
+      ],
+      "godot_pos": [
+        -312,
+        34,
+        -520
+      ],
+      "envelope_m": [
+        40,
+        16,
+        48
+      ],
+      "peak_y_m": 50,
+      "kits": [
+        "MC-07"
+      ],
+      "interior_depth": "FULL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_lower_mill_headrace",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "weir_inlet",
+              "wheel_chute_1",
+              "wheel_chute_2",
+              "bypass_spillway"
+            ]
+          },
+          {
+            "id": "fc_lower_mill_wheel_pits",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "chute_in",
+              "tailrace_out"
+            ]
+          }
+        ],
+        "fluidSources": [
+          {
+            "id": "fs_lower_mill_gorge_weir",
+            "upstream": "west_gorge_river_mid",
+            "gate": "timber_sluice_gate",
+            "allowedKinds": [
+              "water"
+            ]
+          }
+        ],
+        "hydroRotors": [
+          {
+            "id": "hr_lower_mill_wheel_1",
+            "diameterM": 9,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "bladeCount": 16,
+            "load": "main_millstone_pair"
+          },
+          {
+            "id": "hr_lower_mill_wheel_2",
+            "diameterM": 9,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "bladeCount": 16,
+            "load": "sawmill_frame"
+          },
+          {
+            "id": "hr_lower_mill_wheel_3",
+            "diameterM": 6,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "bladeCount": 12,
+            "load": "grain_sack_hoist"
+          }
+        ]
+      },
+      "kinetic_parts": [
+        {
+          "id": "kp_lower_mill_geartrain",
+          "mode": "gear",
+          "coupledRotorId": "hr_lower_mill_wheel_1"
+        }
+      ]
+    },
+    {
+      "id": "L09",
+      "entry_id": "l09_lower_multi_arch_gorge",
+      "name_en": "Lower Multi-Arch Gorge Aqueduct",
+      "name_zh": "下层多拱跨谷引水渠桥",
+      "zone_id": "Zone C",
+      "tier_id": "Tier 2",
+      "city_pos": [
+        -448,
+        38,
+        624
+      ],
+      "godot_pos": [
+        -448,
+        38,
+        -624
+      ],
+      "envelope_m": [
+        288,
+        24,
+        16
+      ],
+      "peak_y_m": 62,
+      "kits": [
+        "MC-06"
+      ],
+      "interior_depth": "PARTIAL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_lower_aqueduct_flume",
+            "closedShell": true,
+            "initialMass": 0,
+            "channelWidthM": 3,
+            "channelDepthM": 2,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "west_cliff_inlet",
+              "mill_drop_gate",
+              "east_terrace_out"
+            ]
+          }
+        ],
+        "fluidSources": [
+          {
+            "id": "fs_lower_aqueduct_drop_sluice",
+            "upstream": "fc_lower_aqueduct_flume",
+            "gate": "vertical_drop_sluice",
+            "allowedKinds": [
+              "water"
+            ]
+          }
+        ],
+        "hydroRotors": []
+      },
+      "kinetic_parts": [
+        {
+          "id": "kp_lower_aqueduct_sluice_gate",
+          "mode": "actuator",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "travelM": 2
+        }
+      ]
+    },
+    {
+      "id": "L10",
+      "entry_id": "l10_west_cliff_hydro_hammer",
+      "name_en": "West Cliff Hydro-Hammer Forge and Foundry",
+      "name_zh": "西崖水力锻炉与铸造行会",
+      "zone_id": "Zone C",
+      "tier_id": "Tier 2",
+      "city_pos": [
+        -648,
+        44,
+        688
+      ],
+      "godot_pos": [
+        -648,
+        44,
+        -688
+      ],
+      "envelope_m": [
+        64,
+        18,
+        40
+      ],
+      "peak_y_m": 62,
+      "kits": [
+        "MC-07",
+        "MC-08"
+      ],
+      "interior_depth": "FULL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_west_forge_wheel_pit",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "overshot_flume_in",
+              "gorge_tailrace_out"
+            ]
+          },
+          {
+            "id": "fc_west_forge_quench_water",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "rim",
+              "drain_plug"
+            ]
+          },
+          {
+            "id": "fc_west_forge_quench_oil",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "oil"
+            ],
+            "ports": [
+              "rim",
+              "drain_plug"
+            ]
+          }
+        ],
+        "fluidSources": [
+          {
+            "id": "fs_upper_falls_millrace_inlet",
+            "upstream": "west_gorge_upper_falls",
+            "gate": "iron_sluice_plate",
+            "allowedKinds": [
+              "water"
+            ]
+          }
+        ],
+        "hydroRotors": [
+          {
+            "id": "hr_west_forge_overshot_a",
+            "diameterM": 9,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "bladeCount": 16,
+            "load": "trip_hammer_camshaft"
+          },
+          {
+            "id": "hr_west_forge_overshot_b",
+            "diameterM": 6,
+            "axis": [
+              1,
+              0,
+              0
+            ],
+            "bladeCount": 12,
+            "load": "twin_furnace_bellows"
+          }
+        ]
+      },
+      "kinetic_parts": [
+        {
+          "id": "kp_forge_trip_hammer",
+          "mode": "oscillate",
+          "coupledRotorId": "hr_west_forge_overshot_a"
+        }
+      ]
+    },
+    {
+      "id": "L11",
+      "entry_id": "l11_upper_valley_multi_arch",
+      "name_en": "Upper Valley Multi-Arch Aqueduct and Cascade Bridge",
+      "name_zh": "上谷高跨引水渠与瀑布闸桥",
+      "zone_id": "Zone C",
+      "tier_id": "Tier 2",
+      "city_pos": [
+        -432,
+        50,
+        880
+      ],
+      "godot_pos": [
+        -432,
+        50,
+        -880
+      ],
+      "envelope_m": [
+        288,
+        24,
+        16
+      ],
+      "peak_y_m": 74,
+      "kits": [
+        "MC-06",
+        "MC-05"
+      ],
+      "interior_depth": "PARTIAL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_upper_aqueduct_flume",
+            "closedShell": true,
+            "initialMass": 0,
+            "channelWidthM": 3,
+            "channelDepthM": 2,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "nw_mountain_inlet",
+              "west_foundry_branch",
+              "east_terrace_conduit"
+            ]
+          },
+          {
+            "id": "fc_upper_gorge_still_basin",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "river_weir_in",
+              "falls_spillway_out"
+            ]
+          }
+        ],
+        "fluidSources": [
+          {
+            "id": "fs_nw_valley_river_headworks",
+            "upstream": "nw_mountain_watershed",
+            "gate": "headworks_weir",
+            "allowedKinds": [
+              "water"
+            ]
+          }
+        ],
+        "hydroRotors": []
+      },
+      "kinetic_parts": []
+    },
+    {
+      "id": "L12",
+      "entry_id": "l12_grand_processional_stairway_mid",
+      "name_en": "Grand Processional Stairway and Mid-Tier Switchback Plaza",
+      "name_zh": "中央十四米仪仗阶梯与中层折返观景台",
+      "zone_id": "Zone D",
+      "tier_id": "Tier 2",
+      "city_pos": [
+        144,
+        44,
+        656
+      ],
+      "godot_pos": [
+        144,
+        44,
+        -656
+      ],
+      "envelope_m": [
+        48,
+        14,
+        64
+      ],
+      "peak_y_m": 58,
+      "kits": [
+        "MC-09",
+        "MC-10"
+      ],
+      "interior_depth": "PARTIAL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_spine_rain_gutters_tier2",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "step_runoff_in",
+              "lower_culvert_out"
+            ]
+          },
+          {
+            "id": "fc_overlook_drinking_basin",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "rim",
+              "spout_in",
+              "overflow_out"
+            ]
+          }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kinetic_parts": []
+    },
+    {
+      "id": "L13",
+      "entry_id": "l13_grand_artisan_guildhall_courtyard",
+      "name_en": "Grand Artisan Guildhall and Courtyard Assay House",
+      "name_zh": "中城工匠总行会与度量合院",
+      "zone_id": "Zone D",
+      "tier_id": "Tier 2",
+      "city_pos": [
+        -48,
+        42,
+        640
+      ],
+      "godot_pos": [
+        -48,
+        42,
+        -640
+      ],
+      "envelope_m": [
+        40,
+        18,
+        32
+      ],
+      "peak_y_m": 60,
+      "kits": [
+        "MC-12",
+        "MC-08"
+      ],
+      "interior_depth": "FULL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_guildhall_assay_cistern",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "rim",
+              "drain_valve"
+            ]
+          }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kinetic_parts": []
+    },
+    {
+      "id": "L14",
+      "entry_id": "l14_southeast_hillside_aqueduct_east",
+      "name_en": "Southeast Hillside Aqueduct and East Cove Arch Bridge",
+      "name_zh": "东南山崖引水渠与东湾石拱桥",
+      "zone_id": "Zone D",
+      "tier_id": "Tier 2",
+      "city_pos": [
+        624,
+        40,
+        624
+      ],
+      "godot_pos": [
+        624,
+        40,
+        -624
+      ],
+      "envelope_m": [
+        160,
+        22,
+        32
+      ],
+      "peak_y_m": 62,
+      "kits": [
+        "MC-06",
+        "MC-05"
+      ],
+      "interior_depth": "PARTIAL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_se_aqueduct_flume",
+            "closedShell": true,
+            "initialMass": 0,
+            "channelWidthM": 3,
+            "channelDepthM": 2,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "acropolis_spillway_in",
+              "customs_branch_valve",
+              "cove_waterfall_lip"
+            ]
+          },
+          {
+            "id": "fc_se_cove_catch_basin",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "falls_plunge_in",
+              "east_sea_outflow"
+            ]
+          }
+        ],
+        "fluidSources": [
+          {
+            "id": "fs_se_aqueduct_acropolis_drop",
+            "upstream": "fc_acropolis_high_reservoir",
+            "gate": "east_cliff_sluice",
+            "allowedKinds": [
+              "water"
+            ]
+          }
+        ],
+        "hydroRotors": []
+      },
+      "kinetic_parts": []
+    },
+    {
+      "id": "L15",
+      "entry_id": "l15_inner_rampart_check_gatehouse",
+      "name_en": "Inner Rampart Check Gatehouse and Blind-Arcade Curtain",
+      "name_zh": "内城跨轴检查瓮城关楼",
+      "zone_id": "Zone E",
+      "tier_id": "Tier 3",
+      "city_pos": [
+        216,
+        78,
+        864
+      ],
+      "godot_pos": [
+        216,
+        78,
+        -864
+      ],
+      "envelope_m": [
+        48,
+        22,
+        24
+      ],
+      "peak_y_m": 100,
+      "kits": [
+        "MC-14",
+        "MC-13"
+      ],
+      "interior_depth": "FULL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_inner_gate_storm_culvert",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "upper_terrace_drain_in",
+              "tier2_cascade_out"
+            ]
+          }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kinetic_parts": [
+        {
+          "id": "kp_inner_gate_portcullis",
+          "mode": "actuator",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "travelM": 5.5
+        }
+      ]
+    },
+    {
+      "id": "L16",
+      "entry_id": "l16_northwest_crescent_merchant_courtyard",
+      "name_en": "Northwest Crescent Merchant Courtyard Hotel",
+      "name_zh": "上台地商贾合院大旅馆",
+      "zone_id": "Zone E",
+      "tier_id": "Tier 3",
+      "city_pos": [
+        -40,
+        86,
+        960
+      ],
+      "godot_pos": [
+        -40,
+        86,
+        -960
+      ],
+      "envelope_m": [
+        40,
+        20,
+        32
+      ],
+      "peak_y_m": 106,
+      "kits": [
+        "MC-12",
+        "MC-13"
+      ],
+      "interior_depth": "FULL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_merchant_hotel_fountain",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "rim",
+              "pipe_inlet",
+              "drain_valve"
+            ]
+          },
+          {
+            "id": "fc_merchant_hotel_bath_cistern",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "rim",
+              "hot_fill_spout",
+              "drain_plug"
+            ]
+          }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kinetic_parts": []
+    },
+    {
+      "id": "L17",
+      "entry_id": "l17_acropolis_colonnaded_civic_plaza",
+      "name_en": "Acropolis Colonnaded Civic Plaza and Domed Civic Hall",
+      "name_zh": "上城柱廊礼仪广场与议政穹顶主殿",
+      "zone_id": "Zone F",
+      "tier_id": "Tier 4",
+      "city_pos": [
+        344,
+        136,
+        1120
+      ],
+      "godot_pos": [
+        344,
+        136,
+        -1120
+      ],
+      "envelope_m": [
+        64,
+        36,
+        88
+      ],
+      "peak_y_m": 172,
+      "kits": [
+        "MC-15",
+        "MC-16"
+      ],
+      "interior_depth": "FULL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_civic_plaza_reflecting_basin_w",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "reservoir_pipe_in",
+              "rim",
+              "overflow_drain"
+            ]
+          },
+          {
+            "id": "fc_civic_plaza_reflecting_basin_e",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "reservoir_pipe_in",
+              "rim",
+              "overflow_drain"
+            ]
+          }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kinetic_parts": []
+    },
+    {
+      "id": "L18",
+      "entry_id": "l18_twin_bell_observatory_spires",
+      "name_en": "Twin Bell and Observatory Spires",
+      "name_zh": "上城双钟楼与天文观星尖塔",
+      "zone_id": "Zone F",
+      "tier_id": "Tier 4",
+      "city_pos": [
+        192,
+        136,
+        1144
+      ],
+      "godot_pos": [
+        192,
+        136,
+        -1144
+      ],
+      "envelope_m": [
+        48,
+        44,
+        32
+      ],
+      "peak_y_m": 180,
+      "kits": [
+        "MC-17"
+      ],
+      "interior_depth": "FULL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_observatory_clepsydra_basin",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "rim",
+              "drip_inlet",
+              "drain_valve"
+            ]
+          }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kinetic_parts": [
+        {
+          "id": "kp_observatory_armillary_ring",
+          "mode": "rotate",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "speedRadPerSec": 0.12
+        },
+        {
+          "id": "kp_belfry_bronze_bell",
+          "mode": "oscillate",
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "amplitudeRad": 0.45
+        }
+      ]
+    },
+    {
+      "id": "L19",
+      "entry_id": "l19_high_acropolis_reservoir_master",
+      "name_en": "High Acropolis Reservoir and Master Sluice House",
+      "name_zh": "上城高位蓄水池与总放水闸房",
+      "zone_id": "Zone F",
+      "tier_id": "Tier 5",
+      "city_pos": [
+        344,
+        148,
+        1280
+      ],
+      "godot_pos": [
+        344,
+        148,
+        -1280
+      ],
+      "envelope_m": [
+        48,
+        8,
+        48
+      ],
+      "peak_y_m": 156,
+      "kits": [
+        "MC-19"
+      ],
+      "interior_depth": "PARTIAL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_acropolis_high_reservoir",
+            "closedShell": true,
+            "initialMass": 0,
+            "innerBasinSizeM": [
+              20,
+              6,
+              20
+            ],
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "mountain_spring_in",
+              "rim",
+              "se_aqueduct_sluice_out",
+              "plaza_branch_valve",
+              "emergency_spillway"
+            ]
+          }
+        ],
+        "fluidSources": [
+          {
+            "id": "fs_acropolis_mountain_spring_intake",
+            "upstream": "north_alpine_spring_head",
+            "gate": "master_intake_sluice",
+            "allowedKinds": [
+              "water"
+            ]
+          }
+        ],
+        "hydroRotors": [
+          {
+            "id": "hr_reservoir_sluice_governor",
+            "diameterM": 3,
+            "axis": [
+              0,
+              1,
+              0
+            ],
+            "bladeCount": 8,
+            "load": "outflow_meter_escapement"
+          }
+        ]
+      },
+      "kinetic_parts": [
+        {
+          "id": "kp_master_reservoir_sluice_gate",
+          "mode": "actuator",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "travelM": 3
+        }
+      ]
+    },
+    {
+      "id": "L20",
+      "entry_id": "l20_eastern_cliffside_keep_outer",
+      "name_en": "Eastern Cliffside Keep and Outer Ridge Wall Bastion",
+      "name_zh": "东悬崖主堡要塞与外山脊城防",
+      "zone_id": "Zone F",
+      "tier_id": "Tier 5",
+      "city_pos": [
+        544,
+        152,
+        1184
+      ],
+      "godot_pos": [
+        544,
+        152,
+        -1184
+      ],
+      "envelope_m": [
+        64,
+        32,
+        56
+      ],
+      "peak_y_m": 184,
+      "kits": [
+        "MC-18",
+        "MC-20"
+      ],
+      "interior_depth": "FULL_INTERIOR",
+      "hydraulic_slots": {
+        "fluidContainers": [
+          {
+            "id": "fc_keep_siege_cistern",
+            "closedShell": true,
+            "initialMass": 0,
+            "allowedKinds": [
+              "water"
+            ],
+            "ports": [
+              "courtyard_catch_in",
+              "rim",
+              "draw_well_mouth"
+            ]
+          }
+        ],
+        "fluidSources": [],
+        "hydroRotors": []
+      },
+      "kinetic_parts": [
+        {
+          "id": "kp_keep_gatehouse_portcullis",
+          "mode": "actuator",
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "travelM": 4.5
+        }
+      ]
+    }
+  ],
+  "kit_placements": [
+    {
+      "id": "kit_mc01_sea_gate_arch",
+      "kit_id": "MC-01",
+      "entry_id": "mc01_twin_arch_sea_gate",
+      "zone_id": "Zone A",
+      "pos": [
+        0,
+        0,
+        -28
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        32,
+        24,
+        16
+      ]
+    },
+    {
+      "id": "kit_mc02_seawall_west",
+      "kit_id": "MC-02",
+      "entry_id": "mc02_outer_harbor_seawall_segment",
+      "zone_id": "Zone A",
+      "pos": [
+        -120,
+        0,
+        -16
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        16,
+        12,
+        6
+      ]
+    },
+    {
+      "id": "kit_mc02_seawall_east",
+      "kit_id": "MC-02",
+      "entry_id": "mc02_outer_harbor_seawall_segment",
+      "zone_id": "Zone A",
+      "pos": [
+        160,
+        0,
+        -16
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        16,
+        12,
+        6
+      ]
+    },
+    {
+      "id": "kit_mc03_ship_lock_gate",
+      "kit_id": "MC-03",
+      "entry_id": "mc03_single_stage_ship_lock",
+      "zone_id": "Zone A",
+      "pos": [
+        -512,
+        0,
+        -128
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        24,
+        10,
+        12
+      ]
+    },
+    {
+      "id": "kit_mc04_harbor_crane_west",
+      "kit_id": "MC-04",
+      "entry_id": "mc04_harbor_crane_and_drydock_berth",
+      "zone_id": "Zone A",
+      "pos": [
+        -290,
+        2,
+        -150
+      ],
+      "rot_y_deg": 90,
+      "size_m": [
+        16,
+        14,
+        12
+      ]
+    },
+    {
+      "id": "kit_mc05_canal_bridge",
+      "kit_id": "MC-05",
+      "entry_id": "mc05_three_arch_stone_bridge",
+      "zone_id": "Zone B",
+      "pos": [
+        -110,
+        12,
+        -310
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        16,
+        12,
+        12
+      ]
+    },
+    {
+      "id": "kit_mc06_aqueduct_span_w",
+      "kit_id": "MC-06",
+      "entry_id": "mc06_double_tier_aqueduct_span",
+      "zone_id": "Zone C",
+      "pos": [
+        -380,
+        38,
+        -624
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        16,
+        24,
+        6
+      ]
+    },
+    {
+      "id": "kit_mc06_aqueduct_span_e",
+      "kit_id": "MC-06",
+      "entry_id": "mc06_double_tier_aqueduct_span",
+      "zone_id": "Zone D",
+      "pos": [
+        540,
+        40,
+        -624
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        16,
+        24,
+        6
+      ]
+    },
+    {
+      "id": "kit_mc07_millhouse_bay_n",
+      "kit_id": "MC-07",
+      "entry_id": "mc07_terraced_waterwheel_millhouse",
+      "zone_id": "Zone C",
+      "pos": [
+        -358,
+        34,
+        -520
+      ],
+      "rot_y_deg": 90,
+      "size_m": [
+        16,
+        14,
+        16
+      ]
+    },
+    {
+      "id": "kit_mc08_customs_hall_wing",
+      "kit_id": "MC-08",
+      "entry_id": "mc08_customs_colonnade_hall",
+      "zone_id": "Zone B",
+      "pos": [
+        160,
+        12,
+        -384
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        24,
+        14,
+        16
+      ]
+    },
+    {
+      "id": "kit_mc09_spine_stair_t1",
+      "kit_id": "MC-09",
+      "entry_id": "mc09_grand_processional_stair_spine",
+      "zone_id": "Zone B",
+      "pos": [
+        122,
+        22,
+        -540
+      ],
+      "rot_y_deg": -16,
+      "size_m": [
+        14,
+        4,
+        16
+      ]
+    },
+    {
+      "id": "kit_mc09_spine_stair_t2",
+      "kit_id": "MC-09",
+      "entry_id": "mc09_grand_processional_stair_spine",
+      "zone_id": "Zone D",
+      "pos": [
+        184,
+        60,
+        -760
+      ],
+      "rot_y_deg": -22,
+      "size_m": [
+        14,
+        4,
+        16
+      ]
+    },
+    {
+      "id": "kit_mc10_overlook_t2",
+      "kit_id": "MC-10",
+      "entry_id": "mc10_switchback_overlook_platform",
+      "zone_id": "Zone D",
+      "pos": [
+        112,
+        44,
+        -616
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        16,
+        8,
+        16
+      ]
+    },
+    {
+      "id": "kit_mc11_market_shophouse_w",
+      "kit_id": "MC-11",
+      "entry_id": "mc11_lower_town_arcaded_shophouse",
+      "zone_id": "Zone B",
+      "pos": [
+        18,
+        12,
+        -456
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        12,
+        12,
+        10
+      ]
+    },
+    {
+      "id": "kit_mc11_market_shophouse_e",
+      "kit_id": "MC-11",
+      "entry_id": "mc11_lower_town_arcaded_shophouse",
+      "zone_id": "Zone B",
+      "pos": [
+        110,
+        12,
+        -456
+      ],
+      "rot_y_deg": 180,
+      "size_m": [
+        12,
+        12,
+        10
+      ]
+    },
+    {
+      "id": "kit_mc12_guild_corner_inn",
+      "kit_id": "MC-12",
+      "entry_id": "mc12_corner_inn_and_guildhouse",
+      "zone_id": "Zone D",
+      "pos": [
+        -96,
+        42,
+        -664
+      ],
+      "rot_y_deg": 90,
+      "size_m": [
+        16,
+        16,
+        16
+      ]
+    },
+    {
+      "id": "kit_mc13_retaining_wall_t2",
+      "kit_id": "MC-13",
+      "entry_id": "mc13_colossal_blind_arcade_retaining_wall",
+      "zone_id": "Zone D",
+      "pos": [
+        300,
+        44,
+        -792
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        16,
+        24,
+        6
+      ]
+    },
+    {
+      "id": "kit_mc13_retaining_wall_t3",
+      "kit_id": "MC-13",
+      "entry_id": "mc13_colossal_blind_arcade_retaining_wall",
+      "zone_id": "Zone E",
+      "pos": [
+        280,
+        78,
+        -1010
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        16,
+        24,
+        6
+      ]
+    },
+    {
+      "id": "kit_mc14_inner_rampart_gate",
+      "kit_id": "MC-14",
+      "entry_id": "mc14_inner_rampart_check_gatehouse",
+      "zone_id": "Zone E",
+      "pos": [
+        168,
+        78,
+        -864
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        24,
+        22,
+        16
+      ]
+    },
+    {
+      "id": "kit_mc15_acropolis_plaza_wing",
+      "kit_id": "MC-15",
+      "entry_id": "mc15_acropolis_colonnade_plaza",
+      "zone_id": "Zone F",
+      "pos": [
+        284,
+        136,
+        -1096
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        64,
+        12,
+        48
+      ]
+    },
+    {
+      "id": "kit_mc16_civic_hall_annex",
+      "kit_id": "MC-16",
+      "entry_id": "mc16_colonnaded_domed_civic_hall",
+      "zone_id": "Zone F",
+      "pos": [
+        412,
+        136,
+        -1120
+      ],
+      "rot_y_deg": -90,
+      "size_m": [
+        40,
+        36,
+        32
+      ]
+    },
+    {
+      "id": "kit_mc17_belfry_spire_east",
+      "kit_id": "MC-17",
+      "entry_id": "mc17_twin_belfry_observatory_spire",
+      "zone_id": "Zone F",
+      "pos": [
+        244,
+        136,
+        -1160
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        16,
+        44,
+        16
+      ]
+    },
+    {
+      "id": "kit_mc18_keep_bastion_south",
+      "kit_id": "MC-18",
+      "entry_id": "mc18_eastern_cliffside_keep_citadel",
+      "zone_id": "Zone F",
+      "pos": [
+        596,
+        152,
+        -1132
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        48,
+        32,
+        40
+      ]
+    },
+    {
+      "id": "kit_mc19_reservoir_sluice_ctrl",
+      "kit_id": "MC-19",
+      "entry_id": "mc19_high_acropolis_reservoir_sluice",
+      "zone_id": "Zone F",
+      "pos": [
+        392,
+        148,
+        -1280
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        20,
+        8,
+        20
+      ]
+    },
+    {
+      "id": "kit_mc20_west_gate_ridge_wall",
+      "kit_id": "MC-20",
+      "entry_id": "mc20_outer_ridge_wall_and_farmstead_shell",
+      "zone_id": "Zone C",
+      "pos": [
+        -670,
+        34,
+        -560
+      ],
+      "rot_y_deg": 90,
+      "size_m": [
+        32,
+        14,
+        6
+      ]
+    },
+    {
+      "id": "kit_mc20_outer_farmstead_shell",
+      "kit_id": "MC-20",
+      "entry_id": "mc20_outer_ridge_wall_and_farmstead_shell",
+      "zone_id": "Zone W",
+      "pos": [
+        -780,
+        34,
+        -520
+      ],
+      "rot_y_deg": 25,
+      "size_m": [
+        32,
+        14,
+        6
+      ]
+    }
+  ],
+  "v1_buildings": [
+    {
+      "id": "v1_harbor_stable",
+      "entry_id": "c6_homeland_human_postroad_stable",
+      "district": "harbor_quay",
+      "zone_id": "Zone A",
+      "role": "stable",
+      "pos": [
+        -176,
+        2,
+        -172
+      ],
+      "rot_y_deg": -90,
+      "size_m": [
+        10.8,
+        6.4,
+        7.7
+      ]
+    },
+    {
+      "id": "v1_harbor_fisher_cot",
+      "entry_id": "c6_homeland_harbor_shipwood_cot",
+      "district": "harbor_quay",
+      "zone_id": "Zone A",
+      "role": "cottage",
+      "pos": [
+        -262,
+        2,
+        -148
+      ],
+      "rot_y_deg": 45,
+      "size_m": [
+        9,
+        6.5,
+        8
+      ]
+    },
+    {
+      "id": "v1_harbor_sailor_inn",
+      "entry_id": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+      "district": "harbor_quay",
+      "zone_id": "Zone A",
+      "role": "tavern",
+      "pos": [
+        -194,
+        2,
+        -214
+      ],
+      "rot_y_deg": 180,
+      "size_m": [
+        14,
+        11,
+        11
+      ]
+    },
+    {
+      "id": "v1_harbor_seafood_stall",
+      "entry_id": "c6_homeland_harbor_canvas_seafood_stall",
+      "district": "harbor_quay",
+      "zone_id": "Zone A",
+      "role": "market_stall",
+      "pos": [
+        -216,
+        2,
+        -162
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        6,
+        4.2,
+        5
+      ]
+    },
+    {
+      "id": "v1_market_fountain_courtyard",
+      "entry_id": "c9_blp_fountain_atrium_courtyard",
+      "district": "market_plaza",
+      "zone_id": "Zone B",
+      "role": "plaza_courtyard",
+      "pos": [
+        88,
+        12,
+        -408
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        12,
+        9.75,
+        15.2
+      ]
+    },
+    {
+      "id": "v1_market_canal_tavern",
+      "entry_id": "c1_prem_canal_hearth_two_story_tavern",
+      "district": "market_plaza",
+      "zone_id": "Zone B",
+      "role": "tavern",
+      "pos": [
+        24,
+        12,
+        -392
+      ],
+      "rot_y_deg": 90,
+      "size_m": [
+        13,
+        10.5,
+        11
+      ]
+    },
+    {
+      "id": "v1_market_bakery",
+      "entry_id": "c5_prem_golden_crust_brick_oven_bakery",
+      "district": "market_plaza",
+      "zone_id": "Zone B",
+      "role": "bakery",
+      "pos": [
+        122,
+        12,
+        -412
+      ],
+      "rot_y_deg": -90,
+      "size_m": [
+        11,
+        8.5,
+        9.5
+      ]
+    },
+    {
+      "id": "v1_market_teahouse",
+      "entry_id": "c3_eb_bld_canopy_herb_tea_house",
+      "district": "market_plaza",
+      "zone_id": "Zone B",
+      "role": "teahouse",
+      "pos": [
+        138,
+        12,
+        -448
+      ],
+      "rot_y_deg": -45,
+      "size_m": [
+        11,
+        9,
+        10
+      ]
+    },
+    {
+      "id": "v1_market_arcade",
+      "entry_id": "c5_civ_vaulted_colonnade_arcade_market",
+      "district": "market_plaza",
+      "zone_id": "Zone B",
+      "role": "market",
+      "pos": [
+        52,
+        12,
+        -468
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        16,
+        9.5,
+        12
+      ]
+    },
+    {
+      "id": "v1_market_stalls_a",
+      "entry_id": "c7_town_market_stalls_t1",
+      "district": "market_plaza",
+      "zone_id": "Zone B",
+      "role": "market_stall",
+      "pos": [
+        76,
+        12,
+        -452
+      ],
+      "rot_y_deg": 180,
+      "size_m": [
+        7.5,
+        4.5,
+        5.5
+      ]
+    },
+    {
+      "id": "v1_mill_windmill_granary",
+      "entry_id": "c9_blp_windmill_granary_estate",
+      "district": "hydro_mill",
+      "zone_id": "Zone C",
+      "role": "mill_estate",
+      "pos": [
+        -262,
+        34,
+        -528
+      ],
+      "rot_y_deg": -90,
+      "size_m": [
+        15.75,
+        14,
+        11.5
+      ]
+    },
+    {
+      "id": "v1_mill_waterwheel_grain",
+      "entry_id": "c5_rur_waterwheel_grain_mill",
+      "district": "hydro_mill",
+      "zone_id": "Zone C",
+      "role": "waterwheel_mill",
+      "pos": [
+        -302,
+        34,
+        -556
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        12,
+        10,
+        10
+      ]
+    },
+    {
+      "id": "v1_mill_sawmill_workshop",
+      "entry_id": "c1_rural_creek_sawmill_lean_to_workshop",
+      "district": "hydro_mill",
+      "zone_id": "Zone C",
+      "role": "workshop",
+      "pos": [
+        -354,
+        34,
+        -482
+      ],
+      "rot_y_deg": 90,
+      "size_m": [
+        11,
+        7.5,
+        9
+      ]
+    },
+    {
+      "id": "v1_mill_waterwheel_smithy",
+      "entry_id": "c9_fpt_waterwheel_master_smithy",
+      "district": "hydro_mill",
+      "zone_id": "Zone C",
+      "role": "smithy",
+      "pos": [
+        -276,
+        34,
+        -482
+      ],
+      "rot_y_deg": 180,
+      "size_m": [
+        12.5,
+        9.5,
+        10.5
+      ]
+    },
+    {
+      "id": "v1_guild_blast_smithy",
+      "entry_id": "c1_prem_copperanvil_blast_smithy_workshop",
+      "district": "guild_terrace",
+      "zone_id": "Zone D",
+      "role": "smithy",
+      "pos": [
+        -84,
+        42,
+        -616
+      ],
+      "rot_y_deg": 90,
+      "size_m": [
+        13,
+        10,
+        11
+      ]
+    },
+    {
+      "id": "v1_guild_adventurer_hq",
+      "entry_id": "c1_civic_adventurer_guild_grand_headquarters",
+      "district": "guild_terrace",
+      "zone_id": "Zone D",
+      "role": "guild_hall",
+      "pos": [
+        20,
+        42,
+        -622
+      ],
+      "rot_y_deg": -90,
+      "size_m": [
+        16,
+        13.5,
+        14
+      ]
+    },
+    {
+      "id": "v1_guild_alchemist",
+      "entry_id": "c5_prem_emerald_retort_alchemy_apothecarion",
+      "district": "guild_terrace",
+      "zone_id": "Zone D",
+      "role": "alchemist",
+      "pos": [
+        -12,
+        42,
+        -678
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        11,
+        9.5,
+        9.5
+      ]
+    },
+    {
+      "id": "v1_guild_cottage",
+      "entry_id": "c1_prem_sunmeadow_walled_courtyard_cottage",
+      "district": "guild_terrace",
+      "zone_id": "Zone D",
+      "role": "cottage",
+      "pos": [
+        34,
+        42,
+        -674
+      ],
+      "rot_y_deg": 180,
+      "size_m": [
+        12,
+        8.5,
+        10.5
+      ]
+    },
+    {
+      "id": "v1_wilds_broken_belfry",
+      "entry_id": "c10_run_vine_broken_belfry",
+      "district": "wilds_camp",
+      "zone_id": "Zone W",
+      "role": "frontier_ruin",
+      "pos": [
+        -872,
+        36,
+        -824
+      ],
+      "rot_y_deg": 28,
+      "size_m": [
+        10,
+        11.25,
+        10
+      ]
+    },
+    {
+      "id": "v1_wilds_ruined_watchpost",
+      "entry_id": "c1_rural_ruined_watchpost_charred_cottage",
+      "district": "wilds_camp",
+      "zone_id": "Zone W",
+      "role": "frontier_ruin",
+      "pos": [
+        -818,
+        34,
+        -666
+      ],
+      "rot_y_deg": -40,
+      "size_m": [
+        9,
+        6,
+        8
+      ]
+    }
+  ],
+  "fluid_and_furnishing_props": [
+    {
+      "id": "prop_mill_quenching_trough",
+      "entry_id": "c4_ca_furn_basalt_quenching_oil_trough",
+      "kind": "fluid_container",
+      "district": "hydro_mill",
+      "pos": [
+        -284,
+        34,
+        -496
+      ],
+      "rot_y_deg": 24,
+      "size_m": [
+        1.72,
+        1.15,
+        1.01
+      ],
+      "interact_kind": "water_trough",
+      "label": "玄武岩淬火槽",
+      "hint": "按 E 查看液量或倒水"
+    },
+    {
+      "id": "prop_mill_bluestone_trough",
+      "entry_id": "c6_home_bluestone_water_trough",
+      "kind": "fluid_container",
+      "district": "hydro_mill",
+      "pos": [
+        -302,
+        34,
+        -504
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        1.8,
+        0.9,
+        1
+      ],
+      "interact_kind": "water_trough",
+      "label": "磨坊青石蓄水槽",
+      "hint": "按 E 倾倒木桶注水"
+    },
+    {
+      "id": "prop_mill_wooden_bucket",
+      "entry_id": "pi_item_wooden_bucket",
+      "kind": "pickup_bucket",
+      "district": "hydro_mill",
+      "pos": [
+        -295,
+        34,
+        -506
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        0.55,
+        0.62,
+        0.55
+      ],
+      "interact_kind": "bucket_pickup",
+      "label": "铁箍橡木水桶",
+      "hint": "按 E 拾取水桶 / Q 接水 / R 倒水"
+    },
+    {
+      "id": "prop_mill_sluice_lock",
+      "entry_id": "c11_trp_dual_level_sluice_lock",
+      "kind": "sluice_mechanism",
+      "district": "hydro_mill",
+      "pos": [
+        -327,
+        34,
+        -542
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        3.2,
+        3.6,
+        1.4
+      ],
+      "interact_kind": "mechanism",
+      "label": "高架引水渠总闸",
+      "hint": "按 E 启闭磨坊水闸"
+    },
+    {
+      "id": "prop_mill_waterwheel_channel",
+      "entry_id": "c10_rdw_stream_timber_waterwheel",
+      "kind": "hydro_rotor",
+      "district": "hydro_mill",
+      "pos": [
+        -326,
+        34.5,
+        -520
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        3.4,
+        3.4,
+        1.6
+      ],
+      "interact_kind": "mechanism",
+      "label": "水车动力轮槽",
+      "hint": "水力驱动转矩监测点"
+    },
+    {
+      "id": "prop_mill_forge_anvil",
+      "entry_id": "c1_furn_dwarven_bellows_forge_anvil",
+      "kind": "workbench",
+      "district": "hydro_mill",
+      "pos": [
+        -282,
+        34,
+        -492
+      ],
+      "rot_y_deg": -45,
+      "size_m": [
+        1.6,
+        1.1,
+        1
+      ],
+      "interact_kind": "workbench",
+      "label": "铜砧双风箱铁砧台",
+      "hint": "按 E 锻造与修整装备"
+    },
+    {
+      "id": "prop_market_plaza_fountain",
+      "entry_id": "c9_exh_carved_compass_fountain",
+      "kind": "fluid_container",
+      "district": "market_plaza",
+      "pos": [
+        68,
+        12,
+        -428
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        3.6,
+        2.2,
+        3.6
+      ],
+      "interact_kind": "water_trough",
+      "label": "广场罗盘石喷泉",
+      "hint": "按 E 检验干式蓄水池"
+    },
+    {
+      "id": "prop_market_stone_well",
+      "entry_id": "c8_str_stepped_stone_well",
+      "kind": "fluid_container",
+      "district": "market_plaza",
+      "pos": [
+        54,
+        12,
+        -438
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        2.2,
+        2.4,
+        2.2
+      ],
+      "interact_kind": "water_trough",
+      "label": "石阶汲水井",
+      "hint": "按 E 取井水"
+    },
+    {
+      "id": "prop_market_shop_counter",
+      "entry_id": "c1_furn_oak_abacus_shop_counter",
+      "kind": "shop_counter",
+      "district": "market_plaza",
+      "pos": [
+        74,
+        12,
+        -444
+      ],
+      "rot_y_deg": -30,
+      "size_m": [
+        2,
+        1,
+        0.7
+      ],
+      "interact_kind": "shop_counter",
+      "label": "橡木算盘掌柜台",
+      "hint": "按 E 打开商贸结算"
+    },
+    {
+      "id": "prop_market_tavern_hearth",
+      "entry_id": "c1_furn_roasting_spit_tavern_hearth",
+      "kind": "hearth",
+      "district": "market_plaza",
+      "pos": [
+        34,
+        12,
+        -396
+      ],
+      "rot_y_deg": 90,
+      "size_m": [
+        2.2,
+        2,
+        1.4
+      ],
+      "interact_kind": "workbench",
+      "label": "酒馆炭火烤炉",
+      "hint": "按 E 烹煮与休整"
+    },
+    {
+      "id": "prop_guild_alchemical_bench",
+      "entry_id": "c1_furn_clockwork_alchemical_workbench",
+      "kind": "workbench",
+      "district": "guild_terrace",
+      "pos": [
+        -14,
+        42,
+        -664
+      ],
+      "rot_y_deg": 0,
+      "size_m": [
+        1.76,
+        1.82,
+        0.8
+      ],
+      "interact_kind": "workbench",
+      "label": "考工蒸馏炼金工作台",
+      "hint": "按 E 调制药剂"
+    },
+    {
+      "id": "prop_guild_quench_trough",
+      "entry_id": "c4_ca_furn_basalt_quenching_oil_trough",
+      "kind": "fluid_container",
+      "district": "guild_terrace",
+      "pos": [
+        -72,
+        42,
+        -622
+      ],
+      "rot_y_deg": 90,
+      "size_m": [
+        1.72,
+        1.15,
+        1.01
+      ],
+      "interact_kind": "water_trough",
+      "label": "行会锻坊淬火油槽",
+      "hint": "按 E 采集淬火样液"
+    },
+    {
+      "id": "prop_guild_camphor_chest",
+      "entry_id": "c1_furn_mithril_clasped_camphor_chest",
+      "kind": "chest",
+      "district": "guild_terrace",
+      "pos": [
+        6,
+        42,
+        -632
+      ],
+      "rot_y_deg": -90,
+      "size_m": [
+        1.3,
+        0.9,
+        0.8
+      ],
+      "interact_kind": "chest",
+      "label": "秘银锁扣行会物资箱",
+      "hint": "按 E 开启补给箱"
+    },
+    {
+      "id": "prop_harbor_customs_counter",
+      "entry_id": "c1_furn_oak_abacus_shop_counter",
+      "kind": "shop_counter",
+      "district": "harbor_quay",
+      "pos": [
+        -206,
+        2,
+        -176
+      ],
+      "rot_y_deg": 180,
+      "size_m": [
+        2,
+        1,
+        0.7
+      ],
+      "interact_kind": "shop_counter",
+      "label": "码头货栈账房台",
+      "hint": "按 E 核验关税货单"
+    },
+    {
+      "id": "prop_wilds_camp_chest",
+      "entry_id": "c1_furn_mithril_clasped_camphor_chest",
+      "kind": "chest",
+      "district": "wilds_camp",
+      "pos": [
+        -744,
+        34,
+        -616
+      ],
+      "rot_y_deg": 35,
+      "size_m": [
+        1.3,
+        0.9,
+        0.8
+      ],
+      "interact_kind": "chest",
+      "label": "荒野营地补给箱",
+      "hint": "按 E 补充箭矢与药水"
+    }
+  ],
+  "npc_stations": [
+    {
+      "id": "npc_blacksmith_bren",
+      "role": "blacksmith",
+      "name_zh": "铜砧铁匠布伦",
+      "name_en": "Bren the Copperanvil Smith",
+      "entry_id": "c2_rc_race_copperanvil_shield_dwarf",
+      "wearable_id": "c3_ca_garment_runesmith_leather_apron_coat",
+      "wearable_slot": "torso",
+      "district": "hydro_mill",
+      "pos": [
+        -284,
+        34,
+        -493.5
+      ],
+      "rot_y_deg": 145
+    },
+    {
+      "id": "npc_mill_overseer_tomas",
+      "role": "mill_overseer",
+      "name_zh": "磨坊总监托马斯",
+      "name_en": "Mill Overseer Tomas",
+      "entry_id": "c2_rc_race_clockwork_rock_gnome",
+      "wearable_id": "c2_ward_upper_copperanvil_riveted_forgecoat",
+      "wearable_slot": "torso",
+      "district": "hydro_mill",
+      "pos": [
+        -301,
+        34,
+        -509
+      ],
+      "rot_y_deg": 35
+    },
+    {
+      "id": "npc_harbor_merchant_selene",
+      "role": "harbor_merchant",
+      "name_zh": "灰港海商塞琳",
+      "name_en": "Harbor Merchant Selene",
+      "entry_id": "c2_rc_race_rivervale_lightfoot_halfling",
+      "wearable_id": "c3_gh_garment_corsair_admiral_sea_coat",
+      "wearable_slot": "torso",
+      "district": "harbor_quay",
+      "pos": [
+        -206,
+        2,
+        -178
+      ],
+      "rot_y_deg": 180
+    },
+    {
+      "id": "npc_guild_master_aldric",
+      "role": "guild_master",
+      "name_zh": "行会大掌柜奥德里克",
+      "name_en": "Guild Master Aldric",
+      "entry_id": "c2_rc_race_morningstar_human",
+      "wearable_id": "c3_ms_garment_suncrest_chancellor_surcoat",
+      "wearable_slot": "torso",
+      "district": "guild_terrace",
+      "pos": [
+        -10,
+        42,
+        -634
+      ],
+      "rot_y_deg": -115
+    },
+    {
+      "id": "npc_guard_harbor_01",
+      "role": "town_guard",
+      "name_zh": "港门卫队长卡斯",
+      "name_en": "Harbor Guard Captain Cass",
+      "entry_id": "c2_rc_race_ironthorn_half_orc",
+      "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape",
+      "wearable_slot": "cape",
+      "district": "harbor_quay",
+      "pos": [
+        -222,
+        2,
+        -190
+      ],
+      "rot_y_deg": 60
+    },
+    {
+      "id": "npc_guard_market_02",
+      "role": "town_guard",
+      "name_zh": "市集巡城卫兵琳",
+      "name_en": "Market Watch Guard Lin",
+      "entry_id": "c2_rc_race_dawn_aasimar",
+      "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape",
+      "wearable_slot": "cape",
+      "district": "market_plaza",
+      "pos": [
+        60,
+        12,
+        -432
+      ],
+      "rot_y_deg": 20
+    },
+    {
+      "id": "npc_guard_citadel_03",
+      "role": "town_guard",
+      "name_zh": "上城禁卫雷恩",
+      "name_en": "Citadel Sentinel Raine",
+      "entry_id": "c2_rc_race_morningstar_human",
+      "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape",
+      "wearable_slot": "cape",
+      "district": "citadel_crown",
+      "pos": [
+        334,
+        136,
+        -1080
+      ],
+      "rot_y_deg": 165
+    }
+  ],
+  "wilds_anchors": {
+    "town_birds_market": {
+      "pos": [
+        74,
+        12,
+        -424
+      ],
+      "radius_m": 12,
+      "zone": "town_avian"
+    },
+    "town_birds_mill": {
+      "pos": [
+        -298,
+        34,
+        -498
+      ],
+      "radius_m": 10,
+      "zone": "town_avian"
+    },
+    "town_birds_harbor": {
+      "pos": [
+        -202,
+        2,
+        -172
+      ],
+      "radius_m": 14,
+      "zone": "town_avian"
+    },
+    "meadow_pasture": {
+      "pos": [
+        -716,
+        34,
+        -548
+      ],
+      "radius_m": 26,
+      "zone": "meadow"
+    },
+    "goblin_camp": {
+      "pos": [
+        -808,
+        34,
+        -648
+      ],
+      "radius_m": 18,
+      "zone": "outer_wilds"
+    },
+    "wolf_pack_ridge": {
+      "pos": [
+        -828,
+        34,
+        -708
+      ],
+      "radius_m": 22,
+      "zone": "outer_wilds"
+    },
+    "frontier_ruins_bear": {
+      "pos": [
+        -848,
+        36,
+        -792
+      ],
+      "radius_m": 18,
+      "zone": "frontier_ruins"
+    },
+    "frontier_ruins_golem": {
+      "pos": [
+        -876,
+        36,
+        -836
+      ],
+      "radius_m": 14,
+      "zone": "frontier_ruins"
+    },
+    "frontier_ruins_drake": {
+      "pos": [
+        -906,
+        36,
+        -864
+      ],
+      "radius_m": 24,
+      "zone": "frontier_ruins"
+    }
+  },
+  "hydraulic_network": {
+    "zeroBakedStaticWaterRule": true,
+    "allBuiltContainersStartDry": true,
+    "gravityCascadeBranches": [
+      {
+        "branchId": "east_acropolis_to_se_aqueduct",
+        "nodes": [
+          {
+            "landmarkId": "L19",
+            "slotId": "fc_acropolis_high_reservoir",
+            "headElevationYM": 154
+          },
+          {
+            "landmarkId": "L17",
+            "slotId": "fc_civic_plaza_reflecting_basin_e",
+            "headElevationYM": 136
+          },
+          {
+            "landmarkId": "L14",
+            "slotId": "fc_se_aqueduct_flume",
+            "headElevationYM": 60
+          },
+          {
+            "landmarkId": "L06",
+            "slotId": "fc_customs_forecourt_fountain",
+            "headElevationYM": 13
+          },
+          {
+            "landmarkId": "L01",
+            "slotId": "harbor_bay_open_sea_boundary",
+            "headElevationYM": 0
+          }
+        ]
+      },
+      {
+        "branchId": "west_gorge_aqueduct_and_mills",
+        "nodes": [
+          {
+            "landmarkId": "L11",
+            "slotId": "fc_upper_aqueduct_flume",
+            "headElevationYM": 72
+          },
+          {
+            "landmarkId": "L09",
+            "slotId": "fc_lower_aqueduct_flume",
+            "headElevationYM": 60
+          },
+          {
+            "landmarkId": "L10",
+            "slotId": "fc_west_forge_wheel_pit",
+            "headElevationYM": 44
+          },
+          {
+            "landmarkId": "L08",
+            "slotId": "fc_lower_mill_wheel_pits",
+            "headElevationYM": 34
+          },
+          {
+            "landmarkId": "L02",
+            "slotId": "fc_west_lock_chamber_north",
+            "headElevationYM": 4
+          },
+          {
+            "landmarkId": "L01",
+            "slotId": "harbor_bay_open_sea_boundary",
+            "headElevationYM": 0
+          }
+        ]
+      }
+    ]
+  },
+  "ceremonial_spine_waypoints": [
+    {
+      "seq": 1,
+      "label": "Harbor Bridge South-East Quay",
+      "near_landmark_id": "L05",
+      "godot_pos": [
+        -116,
+        12,
+        -316
+      ]
+    },
+    {
+      "seq": 2,
+      "label": "Port Market Square and Customs Forecourt",
+      "near_landmark_id": "L07",
+      "godot_pos": [
+        68,
+        12,
+        -440
+      ]
+    },
+    {
+      "seq": 3,
+      "label": "Tier 1-2 Grand Stair Foot",
+      "near_landmark_id": "L06",
+      "godot_pos": [
+        104,
+        16,
+        -496
+      ]
+    },
+    {
+      "seq": 4,
+      "label": "Tier 2 Mid-Ascent Switchback Overlook",
+      "near_landmark_id": "L12",
+      "godot_pos": [
+        144,
+        44,
+        -656
+      ]
+    },
+    {
+      "seq": 5,
+      "label": "Tier 3 Inner Rampart Check Gatehouse",
+      "near_landmark_id": "L15",
+      "godot_pos": [
+        216,
+        78,
+        -864
+      ]
+    },
+    {
+      "seq": 6,
+      "label": "Tier 4 Acropolis Civic Plaza Threshold",
+      "near_landmark_id": "L17",
+      "godot_pos": [
+        344,
+        136,
+        -1080
+      ]
+    },
+    {
+      "seq": 7,
+      "label": "Tier 5 Eastern Cliffside Keep Bailey",
+      "near_landmark_id": "L20",
+      "godot_pos": [
+        520,
+        152,
+        -1172
+      ]
+    }
+  ]
+}
