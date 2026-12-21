@@ -569,11 +569,15 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     }
   }
 
-  // 4 Grand Vaulted Conservatory Dome Glass Facets (real transparent glassPanes).
-  pushPane(rawPanes, MID, domeBaseY + 34, ZMID + domeRz * 0.72, 5.2, 3.6, 0, 0xc7f0ec);
-  pushPane(rawPanes, MID, domeBaseY + 34, ZMID - domeRz * 0.72, 5.2, 3.6, 0, 0xc7f0ec);
-  pushPane(rawPanes, MID - domeRx * 0.72, domeBaseY + 34, ZMID, 4.2, 3.6, Math.PI / 2, 0xc7f0ec);
-  pushPane(rawPanes, MID + domeRx * 0.72, domeBaseY + 34, ZMID, 4.2, 3.6, Math.PI / 2, 0xc7f0ec);
+  // Strictly inscribed 2-tier recessed dome glazing panes (every corner inside curved elliptical ribs; zero protrusion).
+  pushPane(rawPanes, MID, domeBaseY + 20, ZMID + domeRz * 0.68, 3.4, 2.0, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID, domeBaseY + 20, ZMID - domeRz * 0.68, 3.4, 2.0, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID - domeRx * 0.68, domeBaseY + 20, ZMID, 2.8, 2.0, Math.PI / 2, 0xc7f0ec);
+  pushPane(rawPanes, MID + domeRx * 0.68, domeBaseY + 20, ZMID, 2.8, 2.0, Math.PI / 2, 0xc7f0ec);
+  pushPane(rawPanes, MID, domeBaseY + 46, ZMID + domeRz * 0.45, 2.0, 1.4, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID, domeBaseY + 46, ZMID - domeRz * 0.45, 2.0, 1.4, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID - domeRx * 0.45, domeBaseY + 46, ZMID, 1.6, 1.4, Math.PI / 2, 0xc7f0ec);
+  pushPane(rawPanes, MID + domeRx * 0.45, domeBaseY + 46, ZMID, 1.6, 1.4, Math.PI / 2, 0xc7f0ec);
 
   // Octagonal Botanical Lantern Cupola crowning the glass dome (y = domeTopY..domeTopY+26).
   const cupR = 13;

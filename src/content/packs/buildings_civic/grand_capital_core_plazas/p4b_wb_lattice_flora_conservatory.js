@@ -11,6 +11,7 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_cap_wb_lattice_flora_conservatory';
@@ -21,6 +22,8 @@ const OLD_VS = 5 / 64;
 const SCALE = 1.25;
 const W = 250;
 const H = 256;
+const TOP_H = 32; // Upper overflow subgrid (fineY = 256..287) so cupola crown & finial up to gy=215 (269) build unclipped
+const TOTAL_H = H + TOP_H;
 const D = 200;
 
 const A = 20;
@@ -43,34 +46,54 @@ const S_GRADE = sc(GRADE);
 const S_FLOOR2 = sc(FLOOR2);
 const S_PLATE = sc(PLATE);
 
-function makeScaledGridProxy(g) {
+function makeScaledGridProxy(g, topG = null) {
   const clamp = (v, hi) => Math.max(0, Math.min(hi, v));
+  const maxY = topG ? (g.dimY + topG.dimY - 1) : (g.dimY - 1);
   const lo = (v, hi) => clamp(Math.floor(v * SCALE), hi);
   const hi = (v, maxDim) => clamp(Math.floor((v + 1) * SCALE) - 1, maxDim);
+  const splitY = g.dimY;
   return {
     dimX: 200,
-    dimY: 224,
+    dimY: 228,
     dimZ: 160,
     voxelSize: VS,
     box(x0, y0, z0, x1, y1, z1, color, key) {
       const ax = lo(Math.min(x0, x1), g.dimX - 1);
       const bx = hi(Math.max(x0, x1), g.dimX - 1);
-      const ay = lo(Math.min(y0, y1), g.dimY - 1);
-      const by = hi(Math.max(y0, y1), g.dimY - 1);
+      const ay = lo(Math.min(y0, y1), maxY);
+      const by = hi(Math.max(y0, y1), maxY);
       const az = lo(Math.min(z0, z1), g.dimZ - 1);
       const bz = hi(Math.max(z0, z1), g.dimZ - 1);
       if (ax > bx || ay > by || az > bz) return;
-      g.box(ax, ay, az, bx, by, bz, color, key);
+      if (ay < splitY) {
+        g.box(ax, ay, az, bx, Math.min(by, splitY - 1), bz, color, key);
+      }
+      if (topG && by >= splitY) {
+        const ty0 = Math.max(0, ay - splitY);
+        const ty1 = Math.min(topG.dimY - 1, by - splitY);
+        if (ty0 <= ty1) {
+          topG.box(ax, ty0, az, bx, ty1, bz, color, key);
+        }
+      }
     },
     clearBox(x0, y0, z0, x1, y1, z1) {
       const ax = lo(Math.min(x0, x1), g.dimX - 1);
       const bx = hi(Math.max(x0, x1), g.dimX - 1);
-      const ay = lo(Math.min(y0, y1), g.dimY - 1);
-      const by = hi(Math.max(y0, y1), g.dimY - 1);
+      const ay = lo(Math.min(y0, y1), maxY);
+      const by = hi(Math.max(y0, y1), maxY);
       const az = lo(Math.min(z0, z1), g.dimZ - 1);
       const bz = hi(Math.max(z0, z1), g.dimZ - 1);
       if (ax > bx || ay > by || az > bz) return;
-      g.clearBox(ax, ay, az, bx, by, bz);
+      if (ay < splitY) {
+        g.clearBox(ax, ay, az, bx, Math.min(by, splitY - 1), bz);
+      }
+      if (topG && by >= splitY) {
+        const ty0 = Math.max(0, ay - splitY);
+        const ty1 = Math.min(topG.dimY - 1, by - splitY);
+        if (ty0 <= ty1) {
+          topG.clearBox(ax, ty0, az, bx, ty1, bz);
+        }
+      }
     },
     set(x, y, z, color, key) {
       this.box(x, y, z, x, y, z, color, key);
@@ -265,7 +288,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const realGrid = grid(W, H, D, VS);
-  const g = makeScaledGridProxy(realGrid);
+  const topGrid = grid(W, TOP_H, D, VS);
+  const g = makeScaledGridProxy(realGrid, topGrid);
 
   // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json (1-voxel paint() sampling)
   const pal = {
@@ -636,8 +660,9 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   }
 
   // 12 Graceful Curved Ribbed Bronze Conservatory Dome Arches + Continuous Horizontal Purlin Rings.
-  for (let y = domeBaseY + 7; y <= domeTopY; y += 2) {
-    const yEnd = Math.min(domeTopY, y + 1);
+  for (let y = domeBaseY + 7; y <= domeTopY; ) {
+    const stepY = y >= domeBaseY + 46 ? 1 : 2;
+    const yEnd = Math.min(domeTopY, y + stepY - 1);
     const t = (y - domeBaseY) / domeH;
     const scale = Math.sqrt(Math.max(0.04, 1 - t * t * 0.92));
     const rx = domeRx * scale;
@@ -659,18 +684,28 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
       const pz = Math.round(ZMID + Math.sin(ang) * rz);
       g.box(px - 1, y, pz - 1, px + 1, yEnd, pz + 1, pal.bronze, 'forged_metal');
     }
+    y += stepY;
   }
 
-  // 4 Grand Vaulted Conservatory Dome Glass Facets (real transparent glassPanes).
-  pushPane(rawPanes, MID, domeBaseY + 34, ZMID + domeRz * 0.72, 5.2, 3.6, 0, 0xc7f0ec);
-  pushPane(rawPanes, MID, domeBaseY + 34, ZMID - domeRz * 0.72, 5.2, 3.6, 0, 0xc7f0ec);
-  pushPane(rawPanes, MID - domeRx * 0.72, domeBaseY + 34, ZMID, 4.2, 3.6, Math.PI / 2, 0xc7f0ec);
-  pushPane(rawPanes, MID + domeRx * 0.72, domeBaseY + 34, ZMID, 4.2, 3.6, Math.PI / 2, 0xc7f0ec);
+  // Strictly inscribed 2-tier recessed dome glazing panes (every corner inside curved elliptical ribs; zero protrusion).
+  // Lower drum-vault tier (dy = 20, h = 2.0m -> top dy = 32.8 where rx = 3.30m, rz = 2.68m; corner r^2 <= 0.88).
+  pushPane(rawPanes, MID, domeBaseY + 20, ZMID + domeRz * 0.68, 3.4, 2.0, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID, domeBaseY + 20, ZMID - domeRz * 0.68, 3.4, 2.0, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID - domeRx * 0.68, domeBaseY + 20, ZMID, 2.8, 2.0, Math.PI / 2, 0xc7f0ec);
+  pushPane(rawPanes, MID + domeRx * 0.68, domeBaseY + 20, ZMID, 2.8, 2.0, Math.PI / 2, 0xc7f0ec);
+  // Upper dome clerestory tier (dy = 46, h = 1.4m -> top dy = 55 where rx = 2.25m, rz = 1.83m; corner r^2 <= 0.76).
+  pushPane(rawPanes, MID, domeBaseY + 46, ZMID + domeRz * 0.45, 2.0, 1.4, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID, domeBaseY + 46, ZMID - domeRz * 0.45, 2.0, 1.4, 0, 0xc7f0ec);
+  pushPane(rawPanes, MID - domeRx * 0.45, domeBaseY + 46, ZMID, 1.6, 1.4, Math.PI / 2, 0xc7f0ec);
+  pushPane(rawPanes, MID + domeRx * 0.45, domeBaseY + 46, ZMID, 1.6, 1.4, Math.PI / 2, 0xc7f0ec);
 
-  // Octagonal Botanical Lantern Cupola crowning the glass dome (y = domeTopY..domeTopY+26).
+  // Octagonal Botanical Lantern Cupola crowning the glass dome (y = domeTopY..domeTopY+33, solidly seated on top oculus ring).
   const cupR = 13;
   const cupBase = domeTopY;
   const cupTop = cupBase + 16;
+  // Solidly bridge dome top oculus ellipse (rx ~ 15.8, rz ~ 12.8) into cupola base curb so pruneFloatingVoxels preserves it cleanly.
+  g.box(MID - 16, cupBase - 2, ZMID - 14, MID + 16, cupBase, ZMID + 14, pal.bronze, 'forged_metal');
+  g.clearBox(MID - 10, cupBase - 2, ZMID - 9, MID + 10, cupBase, ZMID + 9);
   g.box(MID - cupR, cupBase, ZMID - cupR, MID + cupR, cupBase + 2, ZMID + cupR, pal.trim);
   g.clearBox(MID - cupR + 3, cupBase, ZMID - cupR + 3, MID + cupR - 3, cupBase + 2, ZMID + cupR - 3);
   for (const [cx, cz] of [
@@ -703,6 +738,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
 
   // Remove any residual detached voxels before computing bounds & finalizing.
   realGrid.pruneFloatingVoxels({ policy: 'ground' });
+  topGrid.pruneFloatingVoxels({ policy: 'ground' });
   ctx.inspectGrid?.(realGrid, 'root');
 
   // Compute exact occupied center on native 0.0625m grid for glassPanes & clothParts alignment.
@@ -773,6 +809,51 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     if (bnd?.min && bnd?.max) {
       bnd.min.y = +(bnd.min.y + yShift).toFixed(5);
       bnd.max.y = +(bnd.max.y + yShift).toFixed(5);
+    }
+  }
+
+  // Merge unclipped upper cupola crown & gilt botanical finial subgrid (`fineY = 256..287`) into handle buffers & bounds.
+  const topOcc = measureOccupiedBounds(topGrid);
+  if (topOcc.maxY >= topOcc.minY && topOcc.maxX >= topOcc.minX) {
+    const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
+    const topHandle = buildCraftAssetHandle(`${resolvedId}__cupola_crown`, topGrid, {
+      voxelSizeMeters: VS,
+      lodLevel,
+    });
+    const topCenterX = (topOcc.minX + topOcc.maxX + 1) / 2;
+    const topCenterZ = (topOcc.minZ + topOcc.maxZ + 1) / 2;
+    const dx = (topCenterX - centerX) * VS;
+    const dz = (topCenterZ - centerZ) * VS;
+    const dy = (H + topOcc.minY) * VS + yShift;
+    const topBufs = topHandle?.object3D?.buffers ?? [];
+    for (const tb of topBufs) {
+      const pos = tb?.positions;
+      if (!pos) continue;
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i] += dx;
+        pos[i + 1] += dy;
+        pos[i + 2] += dz;
+      }
+      if (tb.bounds?.min && tb.bounds?.max) {
+        tb.bounds.min.x = +(tb.bounds.min.x + dx).toFixed(5);
+        tb.bounds.max.x = +(tb.bounds.max.x + dx).toFixed(5);
+        tb.bounds.min.y = +(tb.bounds.min.y + dy).toFixed(5);
+        tb.bounds.max.y = +(tb.bounds.max.y + dy).toFixed(5);
+        tb.bounds.min.z = +(tb.bounds.min.z + dz).toFixed(5);
+        tb.bounds.max.z = +(tb.bounds.max.z + dz).toFixed(5);
+      }
+      if (Array.isArray(handle.object3D?.buffers)) {
+        handle.object3D.buffers.push(tb);
+      }
+      if (Array.isArray(handle.buffers) && handle.buffers !== handle.object3D?.buffers) {
+        handle.buffers.push(tb);
+      }
+    }
+    const trueMaxY = +((H + topOcc.maxY + 1) * VS + yShift).toFixed(5);
+    for (const bnd of uniqueBounds) {
+      if (bnd?.max && trueMaxY > bnd.max.y) {
+        bnd.max.y = trueMaxY;
+      }
     }
   }
 

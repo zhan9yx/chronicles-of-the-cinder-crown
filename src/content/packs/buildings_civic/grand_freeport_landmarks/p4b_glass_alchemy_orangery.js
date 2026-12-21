@@ -19,7 +19,7 @@ export const id = entryId;
 
 const VS = 1 / 16; // 0.0625m
 const W = 240;
-const H = 192;
+const H = 204; // Unclipped height for roof ventilation lantern crown & copper finial (lanY1 + 22 = 196)
 const D = 176;
 
 const A = 24;
@@ -637,6 +637,9 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   const lanZ1 = MIDZ + 20;
   const lanY0 = PLATE + 32;
   const lanY1 = PLATE + 50;
+  // Seat roof lantern solidly onto vaulted roof rim (x=46..194, z=62..114) via skylight curb deck so pruneFloatingVoxels keeps the lantern crown & finial.
+  g.box(A + 22, lanY0 - 1, C + 34, B - 22, lanY0 + 1, D_WALL - 34, verdigrisCopper);
+  g.clearBox(lanX0 + 3, lanY0 - 1, lanZ0 + 3, lanX1 - 3, lanY0 + 1, lanZ1 - 3);
   g.box(lanX0, lanY0, lanZ0, lanX1, lanY1, lanZ1, castIron);
   g.clearBox(lanX0 + 3, lanY0 + 1, lanZ0 + 3, lanX1 - 3, lanY1 - 1, lanZ1 - 3);
 
