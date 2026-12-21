@@ -15,6 +15,8 @@ signal combat_mode_toggled(is_turn_based: bool)
 signal interact_requested()
 signal skill_cast_requested(slot_index: int, skill_name: String)
 signal camera_distance_changed(preset_name: String, arm_length: float)
+signal perspective_changed(is_first_person: bool, preset_name: String, fov_deg: float)
+signal viewmodel_changed(slot_index: int, item_id: String, item_name_zh: String)
 signal player_status_changed(hp: float, max_hp: float, stamina: float, max_stamina: float)
 signal locomotion_state_changed(prev_state: int, next_state: int)
 signal attack_rejected(reason: String, details: Dictionary)
@@ -38,9 +40,9 @@ enum LocomotionState {
 @export var sprint_speed: float = 8.8
 @export var jump_velocity: float = 6.2
 @export var gravity_accel: float = 17.5
-@export var mouse_sensitivity: float = 0.0028
-@export var min_pitch_deg: float = -55.0
-@export var max_pitch_deg: float = 38.0
+@export var mouse_sensitivity: float = 0.0026
+@export var min_pitch_deg: float = -78.0
+@export var max_pitch_deg: float = 72.0
 
 @export var capsule_radius: float = 0.34
 @export var standing_capsule_height: float = 1.76
@@ -56,32 +58,50 @@ enum LocomotionState {
 @export var roll_stamina_cost: float = 15.0
 @export var max_breath_sec: float = 25.0
 
-# Track B3 instant-feel tuning
+# Track B3 + WP-V02-D First-Person POV & instant-feel tuning
 @export var input_buffer_window_sec: float = 0.14
 @export var coyote_time_sec: float = 0.12
 @export var default_hit_stop_sec: float = 0.045
 @export var ground_stop_decel: float = 140.0
 @export var air_steer_accel: float = 34.0
-@export var base_camera_fov: float = 60.0
-@export var sprint_fov_bonus: float = 6.0
+@export var first_person_eye_height: float = 1.62
+@export var first_person_fov: float = 72.0
+@export var base_camera_fov: float = 72.0
+@export var sprint_fov_bonus: float = 5.5
+@export var walk_bob_frequency: float = 9.2
+@export var walk_bob_amplitude_y: float = 0.032
+@export var walk_bob_amplitude_x: float = 0.014
 @export var soft_lock_max_distance: float = 28.0
+
+const VIEWMODEL_SLOT_ITEMS: Dictionary = {
+	0: {"id": "empty", "name_zh": "空手"},
+	1: {"id": "sword", "name_zh": "晨曦长剑"},
+	2: {"id": "bucket", "name_zh": "橡木水桶"},
+	3: {"id": "water_staff", "name_zh": "涌泉水法杖"},
+	4: {"id": "fire_staff", "name_zh": "烬焰火法杖"},
+	5: {"id": "pickaxe", "name_zh": "精铁矿镐"},
+	6: {"id": "ration", "name_zh": "热麦饼干粮"},
+	7: {"id": "lantern", "name_zh": "烬火提灯"},
+	8: {"id": "map", "name_zh": "王城舆图"},
+}
 
 @onready var spring_arm: SpringArm3D = get_node_or_null("SpringArm3D") as SpringArm3D
 @onready var camera: Camera3D = get_node_or_null("SpringArm3D/Camera3D") as Camera3D
 @onready var interaction_ray: InteractionRay = _find_interaction_ray()
 
 var _yaw_rad: float = 0.0
-var _pitch_rad: float = deg_to_rad(-16.0)
+var _pitch_rad: float = deg_to_rad(-6.0)
 var _mouse_captured: bool = false
 var _is_headless: bool = false
 
 var _arm_presets: Array[Dictionary] = [
-	{"name": "第一人称", "length": 0.0, "height": 1.62, "mode": 0},
-	{"name": "越肩", "length": 2.6, "height": 1.65, "mode": 1},
-	{"name": "标准", "length": 4.5, "height": 1.85, "mode": 1},
-	{"name": "战术", "length": 7.2, "height": 2.35, "mode": 2},
+	{"name": "第一人称", "id": "first_person", "length": 0.0, "height": 1.62, "fov": 72.0, "mode": 0},
+	{"name": "越肩", "id": "over_shoulder", "length": 2.6, "height": 1.65, "fov": 64.0, "mode": 1},
+	{"name": "标准", "id": "third_person", "length": 4.5, "height": 1.85, "fov": 60.0, "mode": 1},
+	{"name": "战术", "id": "tactical", "length": 7.2, "height": 2.35, "fov": 56.0, "mode": 2},
 ]
-var _arm_preset_index: int = 2
+var _arm_preset_index: int = 0
+var _last_third_person_preset_index: int = 2
 
 var _is_turn_based: bool = false
 var _hp: float = 100.0
@@ -121,13 +141,35 @@ var _dodge_cancel_count: int = 0
 var _step_up_count: int = 0
 var _camera_step_offset_y: float = 0.0
 
-# Tactile camera juice state (micro-shake, dynamic FOV, spring-arm wall collision)
+# Tactile camera juice state (micro-shake, dynamic FOV, walk bob, spring-arm wall collision)
 var _shake_intensity: float = 0.0
 var _shake_dir: Vector2 = Vector2.ZERO
 var _shake_phase: float = 0.0
 var _fov_kick_deg: float = 0.0
-var _current_fov_deg: float = 60.0
+var _current_fov_deg: float = 72.0
 var _spring_arm_collision_ready: bool = false
+var _walk_bob_phase: float = 0.0
+var _walk_bob_offset_y: float = 0.0
+var _walk_bob_offset_x: float = 0.0
+
+# First-Person Held Viewmodel Rig state
+var _fp_viewmodel_root: Node3D = null
+var _fp_viewmodel_rig: Node3D = null
+var _fp_viewmodel_nodes: Dictionary = {}
+var _fp_bucket_water_mesh: MeshInstance3D = null
+var _fp_bucket_water_mat: StandardMaterial3D = null
+var _fp_active_slot: int = 1
+var _fp_active_item_id: String = "sword"
+var _fp_active_item_name_zh: String = "晨曦长剑"
+var _fp_bucket_liters: float = 0.0
+var _fp_bucket_max_liters: float = 28.0
+var _fp_action_kind: String = ""
+var _fp_action_timer: float = 0.0
+var _fp_action_duration: float = 0.24
+var _fp_action_kick_pos: Vector3 = Vector3.ZERO
+var _fp_action_kick_rot: Vector3 = Vector3.ZERO
+var _fp_look_sway: Vector2 = Vector2.ZERO
+var _fp_rest_pos: Vector3 = Vector3(0.32, -0.27, -0.52)
 
 # Soft combat target lock-on state
 var _lock_target_id: String = ""
@@ -142,20 +184,29 @@ func _ready() -> void:
 	_is_headless = OS.has_feature("headless") or DisplayServer.get_name() == "headless"
 	floor_max_angle = deg_to_rad(max_slope_angle_deg)
 	floor_snap_length = 0.35
+	_arm_presets[0]["height"] = first_person_eye_height
+	_arm_presets[0]["fov"] = first_person_fov
 	_ensure_avatar_visual()
 	_ensure_310a_helpers()
 	_configure_spring_arm_wall_collision()
-	if camera != null:
-		base_camera_fov = camera.fov
-		_current_fov_deg = base_camera_fov
+	_ensure_fp_viewmodel_rig()
 	_apply_camera_preset(_arm_preset_index, false)
 	_apply_camera_angles()
+	set_viewmodel_slot(_fp_active_slot)
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
 
 
 func _exit_tree() -> void:
 	clear_lock_on_target()
 	_input_buffers.clear()
+	if _avatar_root != null and is_instance_valid(_avatar_root):
+		if _avatar_root.child_entered_tree.is_connected(_on_avatar_child_entered):
+			_avatar_root.child_entered_tree.disconnect(_on_avatar_child_entered)
+	_fp_viewmodel_nodes.clear()
+	_fp_bucket_water_mesh = null
+	_fp_bucket_water_mat = null
+	_fp_viewmodel_rig = null
+	_fp_viewmodel_root = null
 	if not _is_headless and _mouse_captured:
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 		_mouse_captured = false
@@ -282,6 +333,15 @@ func can_coyote_jump() -> bool:
 
 func start_attack_recovery(duration_sec: float = 0.22) -> void:
 	_attack_recovery_timer = maxf(_attack_recovery_timer, clampf(duration_sec, 0.0, 0.8))
+	if is_first_person() and _fp_action_timer <= 0.02:
+		var act: String = "swing"
+		if _fp_active_item_id == "bucket":
+			act = "scoop"
+		elif _fp_active_item_id == "water_staff" or _fp_active_item_id == "fire_staff":
+			act = "cast"
+		elif _fp_active_item_id == "ration":
+			act = "eat"
+		trigger_viewmodel_action(act)
 
 
 func is_in_attack_recovery() -> bool:
@@ -446,11 +506,223 @@ func get_feel_telemetry() -> Dictionary:
 		"shake_intensity": _shake_intensity,
 		"current_fov": _current_fov_deg,
 		"fov_kick_deg": _fov_kick_deg,
+		"is_first_person": is_first_person(),
+		"eye_height_m": get_eye_height(),
+		"walk_bob_offset_y": _walk_bob_offset_y,
 		"spring_arm_wall_collision": _spring_arm_collision_ready,
 		"locked_on": is_locked_on(),
 		"locked_target_id": get_locked_target_id(),
 		"active_buffers": _input_buffers.duplicate(true),
+		"viewmodel": get_viewmodel_state(),
 	}
+
+
+## ============================================================================
+## WP-V02-D First-Person POV, Shadow-Only Body & Held Viewmodel Rig API
+## ============================================================================
+
+func is_first_person() -> bool:
+	if _arm_preset_index < 0 or _arm_preset_index >= _arm_presets.size():
+		return true
+	return int(_arm_presets[_arm_preset_index].get("mode", 0)) == 0
+
+
+func set_first_person(enabled: bool, emit_signal_flag: bool = true) -> void:
+	if enabled:
+		_arm_preset_index = 0
+	else:
+		_arm_preset_index = clampi(_last_third_person_preset_index, 1, _arm_presets.size() - 1)
+	_apply_camera_preset(_arm_preset_index, emit_signal_flag)
+
+
+func toggle_camera_perspective() -> bool:
+	if is_first_person():
+		set_first_person(false, true)
+	else:
+		_last_third_person_preset_index = clampi(_arm_preset_index, 1, _arm_presets.size() - 1)
+		set_first_person(true, true)
+	return is_first_person()
+
+
+func cycle_camera_preset() -> int:
+	_arm_preset_index = (_arm_preset_index + 1) % _arm_presets.size()
+	if _arm_preset_index > 0:
+		_last_third_person_preset_index = _arm_preset_index
+	_apply_camera_preset(_arm_preset_index, true)
+	return _arm_preset_index
+
+
+func get_eye_height() -> float:
+	var preset: Dictionary = _arm_presets[clampi(_arm_preset_index, 0, _arm_presets.size() - 1)]
+	return float(preset.get("height", first_person_eye_height)) * _avatar_eye_height_scale
+
+
+func get_camera_fov() -> float:
+	return camera.fov if camera != null else _current_fov_deg
+
+
+func get_heading_degrees() -> float:
+	# Convert Godot yaw (0 = -Z North, +yaw CCW) into compass bearing [0, 360) where 0=N, 90=E, 180=S, 270=W.
+	return fposmod(-rad_to_deg(_yaw_rad), 360.0)
+
+
+func get_camera_mode_info() -> Dictionary:
+	var preset: Dictionary = _arm_presets[clampi(_arm_preset_index, 0, _arm_presets.size() - 1)]
+	return {
+		"preset_index": _arm_preset_index,
+		"preset_id": str(preset.get("id", "first_person")),
+		"preset_name": str(preset.get("name", "第一人称")),
+		"is_first_person": is_first_person(),
+		"eye_height_m": get_eye_height(),
+		"arm_length_m": spring_arm.spring_length if spring_arm != null else float(preset.get("length", 0.0)),
+		"fov_deg": get_camera_fov(),
+		"heading_deg": get_heading_degrees(),
+		"pitch_deg": rad_to_deg(_pitch_rad),
+		"avatar_shadow_summary": get_avatar_shadow_mode_summary(),
+	}
+
+
+func get_avatar_shadow_mode_summary() -> Dictionary:
+	var total: int = 0
+	var shadows_only: int = 0
+	var normal_on: int = 0
+	if _avatar_root != null and is_instance_valid(_avatar_root):
+		var stack: Array[Node] = [_avatar_root]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur is GeometryInstance3D:
+				total += 1
+				var cs: int = (cur as GeometryInstance3D).cast_shadow
+				if cs == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+					shadows_only += 1
+				elif cs == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+					normal_on += 1
+			for child: Node in cur.get_children():
+				stack.append(child)
+	return {
+		"avatar_visible": _avatar_root.visible if _avatar_root != null else false,
+		"total_meshes": total,
+		"shadows_only_meshes": shadows_only,
+		"normal_meshes": normal_on,
+	}
+
+
+func set_viewmodel_slot(slot_index: int) -> Dictionary:
+	var clamped: int = clampi(slot_index, 0, 8)
+	_fp_active_slot = clamped
+	var spec: Dictionary = VIEWMODEL_SLOT_ITEMS.get(clamped, VIEWMODEL_SLOT_ITEMS[0]) as Dictionary
+	return set_viewmodel_item(str(spec.get("id", "empty")))
+
+
+func set_viewmodel_item(item_id: String) -> Dictionary:
+	_ensure_fp_viewmodel_rig()
+	var norm: String = _normalize_viewmodel_item_id(item_id)
+	_fp_active_item_id = norm
+	_fp_active_item_name_zh = _viewmodel_name_for_id(norm)
+
+	for key_raw: Variant in _fp_viewmodel_nodes.keys():
+		var key: String = str(key_raw)
+		var nd: Variant = _fp_viewmodel_nodes[key]
+		if nd is Node3D and is_instance_valid(nd):
+			(nd as Node3D).visible = (key == norm)
+
+	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
+		_fp_viewmodel_root.visible = is_first_person()
+
+	# Crisp draw-in micro-kick when switching held items
+	_fp_action_kind = "equip"
+	_fp_action_duration = 0.16
+	_fp_action_timer = 0.16
+	_fp_action_kick_pos = Vector3(0.0, -0.075, 0.04)
+	_fp_action_kick_rot = Vector3(deg_to_rad(-14.0), 0.0, 0.0)
+	_apply_viewmodel_transform_now()
+	viewmodel_changed.emit(_fp_active_slot, _fp_active_item_id, _fp_active_item_name_zh)
+	return get_viewmodel_state()
+
+
+func update_viewmodel_bucket_water(liters: float, max_liters: float = 28.0) -> Dictionary:
+	_fp_bucket_max_liters = maxf(1.0, max_liters)
+	_fp_bucket_liters = clampf(liters, 0.0, _fp_bucket_max_liters)
+	var ratio: float = _fp_bucket_liters / _fp_bucket_max_liters
+	if _fp_bucket_water_mesh != null and is_instance_valid(_fp_bucket_water_mesh):
+		_fp_bucket_water_mesh.visible = (ratio > 0.01)
+		_fp_bucket_water_mesh.position.y = lerpf(-0.075, 0.078, ratio)
+		var rad_scale: float = lerpf(0.86, 1.0, ratio)
+		_fp_bucket_water_mesh.scale = Vector3(rad_scale, maxf(0.15, ratio), rad_scale)
+	if _fp_bucket_water_mat != null:
+		_fp_bucket_water_mat.albedo_color = Color(0.14, 0.56, 0.88, lerpf(0.72, 0.90, ratio))
+	return get_viewmodel_state()
+
+
+func trigger_viewmodel_action(action_kind: String = "swing") -> Dictionary:
+	_ensure_fp_viewmodel_rig()
+	var kind: String = action_kind.strip_edges().to_lower()
+	if kind.is_empty():
+		kind = "swing"
+	_fp_action_kind = kind
+	match kind:
+		"pour":
+			_fp_action_duration = 0.30
+			_fp_action_kick_pos = Vector3(-0.09, -0.04, -0.11)
+			_fp_action_kick_rot = Vector3(deg_to_rad(-44.0), deg_to_rad(18.0), deg_to_rad(42.0))
+		"scoop":
+			_fp_action_duration = 0.26
+			_fp_action_kick_pos = Vector3(-0.04, -0.10, -0.14)
+			_fp_action_kick_rot = Vector3(deg_to_rad(28.0), deg_to_rad(10.0), deg_to_rad(-16.0))
+		"cast":
+			_fp_action_duration = 0.28
+			_fp_action_kick_pos = Vector3(-0.05, 0.035, -0.16)
+			_fp_action_kick_rot = Vector3(deg_to_rad(-22.0), deg_to_rad(14.0), deg_to_rad(-12.0))
+		"mine":
+			_fp_action_duration = 0.26
+			_fp_action_kick_pos = Vector3(-0.07, -0.08, -0.14)
+			_fp_action_kick_rot = Vector3(deg_to_rad(-62.0), deg_to_rad(12.0), deg_to_rad(18.0))
+		"eat":
+			_fp_action_duration = 0.28
+			_fp_action_kick_pos = Vector3(-0.14, 0.09, 0.08)
+			_fp_action_kick_rot = Vector3(deg_to_rad(16.0), deg_to_rad(24.0), deg_to_rad(8.0))
+		_:
+			# Crisp <1-frame diagonal sword slash kick
+			_fp_action_duration = 0.22
+			_fp_action_kick_pos = Vector3(-0.16, -0.05, -0.12)
+			_fp_action_kick_rot = Vector3(deg_to_rad(-48.0), deg_to_rad(42.0), deg_to_rad(54.0))
+	_fp_action_timer = _fp_action_duration
+	# Apply frame-0 kick synchronously right now (<1-frame latency!)
+	_apply_viewmodel_transform_now()
+	return get_viewmodel_state()
+
+
+func get_viewmodel_state() -> Dictionary:
+	var active_node: Variant = _fp_viewmodel_nodes.get(_fp_active_item_id, null)
+	var mesh_count: int = 0
+	if active_node is Node and is_instance_valid(active_node):
+		var stack: Array[Node] = [active_node as Node]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur is MeshInstance3D:
+				mesh_count += 1
+			for child: Node in cur.get_children():
+				stack.append(child)
+	return {
+		"mounted": _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root),
+		"visible": _fp_viewmodel_root.visible if (_fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root)) else false,
+		"slot": _fp_active_slot,
+		"item_id": _fp_active_item_id,
+		"item_name_zh": _fp_active_item_name_zh,
+		"bucket_liters": _fp_bucket_liters,
+		"bucket_max_liters": _fp_bucket_max_liters,
+		"bucket_fill_ratio": _fp_bucket_liters / maxf(1.0, _fp_bucket_max_liters),
+		"bucket_water_visible": _fp_bucket_water_mesh.visible if (_fp_bucket_water_mesh != null and is_instance_valid(_fp_bucket_water_mesh)) else false,
+		"action_kind": _fp_action_kind,
+		"action_timer": _fp_action_timer,
+		"action_active": _fp_action_timer > 0.0,
+		"mesh_count": mesh_count,
+		"rig_position": _fp_viewmodel_rig.position if (_fp_viewmodel_rig != null and is_instance_valid(_fp_viewmodel_rig)) else Vector3.ZERO,
+	}
+
+
+func get_viewmodel_root() -> Node3D:
+	return _fp_viewmodel_root
 
 
 ## Character weapon/hand muzzle origin in world space (used for second-pass LOS check).
@@ -766,6 +1038,8 @@ func _ensure_avatar_visual() -> void:
 	var existing: Node = get_node_or_null("AvatarVisual")
 	if existing is Node3D:
 		_avatar_root = existing as Node3D
+		if not _avatar_root.child_entered_tree.is_connected(_on_avatar_child_entered):
+			_avatar_root.child_entered_tree.connect(_on_avatar_child_entered)
 		return
 
 	_avatar_root = Node3D.new()
@@ -798,6 +1072,264 @@ func _ensure_avatar_visual() -> void:
 	_avatar_root.add_child(cloak_mesh)
 
 	add_child(_avatar_root)
+	if not _avatar_root.child_entered_tree.is_connected(_on_avatar_child_entered):
+		_avatar_root.child_entered_tree.connect(_on_avatar_child_entered)
+
+
+func _on_avatar_child_entered(_child: Node) -> void:
+	_sync_avatar_shadow_mode()
+
+
+func _sync_avatar_shadow_mode() -> void:
+	if _avatar_root == null or not is_instance_valid(_avatar_root):
+		return
+	# Keep full voxel body active in 1P so the hero casts real dynamic world shadows
+	# without clipping into the first-person eye camera.
+	_avatar_root.visible = true
+	var desired_shadow: int = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if is_first_person()
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	)
+	var stack: Array[Node] = [_avatar_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is GeometryInstance3D:
+			(cur as GeometryInstance3D).cast_shadow = desired_shadow
+		for child: Node in cur.get_children():
+			stack.append(child)
+
+
+func _ensure_fp_viewmodel_rig() -> void:
+	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
+		return
+	var host: Node3D = camera if camera != null else (spring_arm if spring_arm != null else self)
+	var existing: Node = host.get_node_or_null("FirstPersonViewmodelRoot")
+	if existing is Node3D:
+		_fp_viewmodel_root = existing as Node3D
+		_fp_viewmodel_rig = _fp_viewmodel_root.get_node_or_null("ViewmodelRig") as Node3D
+		return
+
+	_fp_viewmodel_root = Node3D.new()
+	_fp_viewmodel_root.name = "FirstPersonViewmodelRoot"
+	host.add_child(_fp_viewmodel_root)
+
+	_fp_viewmodel_rig = Node3D.new()
+	_fp_viewmodel_rig.name = "ViewmodelRig"
+	_fp_viewmodel_rig.position = _fp_rest_pos
+	_fp_viewmodel_root.add_child(_fp_viewmodel_rig)
+
+	_fp_viewmodel_nodes.clear()
+	_fp_viewmodel_nodes["sword"] = _build_vm_sword()
+	_fp_viewmodel_nodes["bucket"] = _build_vm_bucket()
+	_fp_viewmodel_nodes["water_staff"] = _build_vm_staff("WaterStaffModel", Color(0.36, 0.26, 0.18), Color(0.24, 0.84, 1.0))
+	_fp_viewmodel_nodes["fire_staff"] = _build_vm_staff("FireStaffModel", Color(0.24, 0.18, 0.16), Color(1.0, 0.44, 0.14))
+	_fp_viewmodel_nodes["pickaxe"] = _build_vm_pickaxe()
+	_fp_viewmodel_nodes["ration"] = _build_vm_ration()
+	_fp_viewmodel_nodes["lantern"] = _build_vm_lantern()
+	_fp_viewmodel_nodes["map"] = _build_vm_map()
+	_fp_viewmodel_nodes["empty"] = _build_vm_empty_hand()
+
+	for key_raw: Variant in _fp_viewmodel_nodes.keys():
+		var nd: Node3D = _fp_viewmodel_nodes[key_raw] as Node3D
+		nd.visible = (str(key_raw) == _fp_active_item_id)
+		_fp_viewmodel_rig.add_child(nd)
+
+	_fp_viewmodel_root.visible = is_first_person()
+
+
+func _make_vm_box(
+	node_name: String,
+	sz: Vector3,
+	pos: Vector3,
+	col: Color,
+	metallic: float = 0.0,
+	roughness: float = 0.65,
+	emission_col: Color = Color(0.0, 0.0, 0.0, 1.0),
+	emission_energy: float = 0.0
+) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.metallic = metallic
+	mat.roughness = roughness
+	if emission_energy > 0.01:
+		mat.emission_enabled = true
+		mat.emission = emission_col
+		mat.emission_energy_multiplier = emission_energy
+	mi.material_override = mat
+	return mi
+
+
+func _build_vm_sword() -> Node3D:
+	var root_n := Node3D.new()
+	root_n.name = "SwordModel"
+	root_n.rotation_degrees = Vector3(-16.0, -18.0, 10.0)
+	root_n.add_child(_make_vm_box("Grip", Vector3(0.032, 0.14, 0.032), Vector3(0.0, -0.07, 0.0), Color(0.28, 0.17, 0.10), 0.05, 0.82))
+	root_n.add_child(_make_vm_box("Pommel", Vector3(0.044, 0.036, 0.044), Vector3(0.0, -0.15, 0.0), Color(0.86, 0.68, 0.28), 0.85, 0.30))
+	root_n.add_child(_make_vm_box("Crossguard", Vector3(0.18, 0.028, 0.042), Vector3(0.0, 0.01, 0.0), Color(0.88, 0.70, 0.30), 0.85, 0.28))
+	root_n.add_child(_make_vm_box("Blade", Vector3(0.052, 0.56, 0.014), Vector3(0.0, 0.30, 0.0), Color(0.82, 0.86, 0.92), 0.90, 0.22))
+	root_n.add_child(_make_vm_box("FullerRune", Vector3(0.016, 0.40, 0.018), Vector3(0.0, 0.26, 0.0), Color(1.0, 0.66, 0.22), 0.4, 0.3, Color(1.0, 0.54, 0.16), 1.4))
+	root_n.add_child(_make_vm_box("Tip", Vector3(0.034, 0.09, 0.012), Vector3(0.0, 0.61, 0.0), Color(0.88, 0.91, 0.96), 0.92, 0.20))
+	return root_n
+
+
+func _build_vm_bucket() -> Node3D:
+	var root_n := Node3D.new()
+	root_n.name = "BucketModel"
+	root_n.position = Vector3(-0.04, -0.04, -0.04)
+	root_n.rotation_degrees = Vector3(14.0, -16.0, 4.0)
+	var oak := Color(0.48, 0.31, 0.17)
+	var iron := Color(0.24, 0.26, 0.30)
+	root_n.add_child(_make_vm_box("Base", Vector3(0.18, 0.024, 0.18), Vector3(0.0, -0.095, 0.0), oak, 0.0, 0.84))
+	root_n.add_child(_make_vm_box("StaveN", Vector3(0.20, 0.21, 0.022), Vector3(0.0, 0.0, -0.095), oak, 0.0, 0.82))
+	root_n.add_child(_make_vm_box("StaveS", Vector3(0.20, 0.21, 0.022), Vector3(0.0, 0.0, 0.095), oak, 0.0, 0.82))
+	root_n.add_child(_make_vm_box("StaveW", Vector3(0.022, 0.21, 0.18), Vector3(-0.095, 0.0, 0.0), oak.darkened(0.06), 0.0, 0.82))
+	root_n.add_child(_make_vm_box("StaveE", Vector3(0.022, 0.21, 0.18), Vector3(0.095, 0.0, 0.0), oak.darkened(0.06), 0.0, 0.82))
+	root_n.add_child(_make_vm_box("HoopLow", Vector3(0.214, 0.022, 0.214), Vector3(0.0, -0.055, 0.0), iron, 0.78, 0.42))
+	root_n.add_child(_make_vm_box("HoopHigh", Vector3(0.218, 0.022, 0.218), Vector3(0.0, 0.062, 0.0), iron, 0.78, 0.42))
+	root_n.add_child(_make_vm_box("Handle", Vector3(0.22, 0.018, 0.018), Vector3(0.0, 0.145, 0.0), iron, 0.8, 0.38))
+
+	_fp_bucket_water_mesh = MeshInstance3D.new()
+	_fp_bucket_water_mesh.name = "BucketWaterFill"
+	var wbox := BoxMesh.new()
+	wbox.size = Vector3(0.165, 0.032, 0.165)
+	_fp_bucket_water_mesh.mesh = wbox
+	_fp_bucket_water_mesh.position = Vector3(0.0, -0.06, 0.0)
+	_fp_bucket_water_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fp_bucket_water_mat = StandardMaterial3D.new()
+	_fp_bucket_water_mat.albedo_color = Color(0.16, 0.62, 0.92, 0.84)
+	_fp_bucket_water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_fp_bucket_water_mat.roughness = 0.12
+	_fp_bucket_water_mat.emission_enabled = true
+	_fp_bucket_water_mat.emission = Color(0.12, 0.48, 0.76)
+	_fp_bucket_water_mat.emission_energy_multiplier = 0.45
+	_fp_bucket_water_mesh.material_override = _fp_bucket_water_mat
+	_fp_bucket_water_mesh.visible = (_fp_bucket_liters > 0.05)
+	root_n.add_child(_fp_bucket_water_mesh)
+	return root_n
+
+
+func _build_vm_staff(node_name: String, wood_col: Color, crystal_col: Color) -> Node3D:
+	var root_n := Node3D.new()
+	root_n.name = node_name
+	root_n.rotation_degrees = Vector3(-12.0, -14.0, 8.0)
+	root_n.add_child(_make_vm_box("Shaft", Vector3(0.032, 0.64, 0.032), Vector3(0.0, 0.12, 0.0), wood_col, 0.05, 0.78))
+	root_n.add_child(_make_vm_box("BrassCollar", Vector3(0.058, 0.055, 0.058), Vector3(0.0, 0.43, 0.0), Color(0.84, 0.66, 0.28), 0.82, 0.30))
+	root_n.add_child(_make_vm_box("ProngL", Vector3(0.016, 0.10, 0.016), Vector3(-0.034, 0.49, 0.0), Color(0.84, 0.66, 0.28), 0.82, 0.30))
+	root_n.add_child(_make_vm_box("ProngR", Vector3(0.016, 0.10, 0.016), Vector3(0.034, 0.49, 0.0), Color(0.84, 0.66, 0.28), 0.82, 0.30))
+	var orb := _make_vm_box("FocusCrystal", Vector3(0.068, 0.095, 0.068), Vector3(0.0, 0.52, 0.0), crystal_col, 0.15, 0.14, crystal_col, 2.0)
+	orb.rotation_degrees = Vector3(12.0, 45.0, 12.0)
+	root_n.add_child(orb)
+	return root_n
+
+
+func _build_vm_pickaxe() -> Node3D:
+	var root_n := Node3D.new()
+	root_n.name = "PickaxeModel"
+	root_n.rotation_degrees = Vector3(-14.0, -24.0, 10.0)
+	root_n.add_child(_make_vm_box("Handle", Vector3(0.032, 0.56, 0.032), Vector3(0.0, 0.14, 0.0), Color(0.44, 0.28, 0.15), 0.0, 0.82))
+	root_n.add_child(_make_vm_box("Socket", Vector3(0.064, 0.064, 0.058), Vector3(0.0, 0.41, 0.0), Color(0.32, 0.35, 0.40), 0.84, 0.36))
+	var spike_f := _make_vm_box("FrontPick", Vector3(0.034, 0.042, 0.22), Vector3(0.0, 0.39, -0.11), Color(0.58, 0.63, 0.70), 0.88, 0.28)
+	spike_f.rotation_degrees = Vector3(16.0, 0.0, 0.0)
+	root_n.add_child(spike_f)
+	var spike_b := _make_vm_box("BackPick", Vector3(0.038, 0.048, 0.14), Vector3(0.0, 0.40, 0.08), Color(0.50, 0.55, 0.62), 0.86, 0.32)
+	spike_b.rotation_degrees = Vector3(-12.0, 0.0, 0.0)
+	root_n.add_child(spike_b)
+	return root_n
+
+
+func _build_vm_ration() -> Node3D:
+	var root_n := Node3D.new()
+	root_n.name = "RationModel"
+	root_n.position = Vector3(-0.04, -0.02, -0.02)
+	root_n.add_child(_make_vm_box("WrapCloth", Vector3(0.14, 0.025, 0.14), Vector3(0.0, -0.02, 0.0), Color(0.76, 0.70, 0.56), 0.0, 0.90))
+	root_n.add_child(_make_vm_box("HearthBread", Vector3(0.12, 0.065, 0.11), Vector3(0.0, 0.025, 0.0), Color(0.78, 0.52, 0.24), 0.0, 0.78))
+	return root_n
+
+
+func _build_vm_lantern() -> Node3D:
+	var root_n := Node3D.new()
+	root_n.name = "LanternModel"
+	root_n.position = Vector3(-0.02, -0.02, -0.04)
+	var iron := Color(0.20, 0.22, 0.25)
+	root_n.add_child(_make_vm_box("LanternBase", Vector3(0.11, 0.025, 0.11), Vector3(0.0, -0.08, 0.0), iron, 0.80, 0.42))
+	root_n.add_child(_make_vm_box("LanternCap", Vector3(0.12, 0.032, 0.12), Vector3(0.0, 0.085, 0.0), iron, 0.80, 0.42))
+	root_n.add_child(_make_vm_box("AmberCore", Vector3(0.078, 0.135, 0.078), Vector3(0.0, 0.0, 0.0), Color(1.0, 0.78, 0.34), 0.1, 0.15, Color(1.0, 0.66, 0.20), 2.2))
+	return root_n
+
+
+func _build_vm_map() -> Node3D:
+	var root_n := Node3D.new()
+	root_n.name = "MapScrollModel"
+	root_n.rotation_degrees = Vector3(18.0, -14.0, 6.0)
+	root_n.add_child(_make_vm_box("Parchment", Vector3(0.22, 0.16, 0.012), Vector3(0.0, 0.02, 0.0), Color(0.88, 0.80, 0.62), 0.0, 0.88))
+	root_n.add_child(_make_vm_box("RollerL", Vector3(0.024, 0.19, 0.024), Vector3(-0.115, 0.02, 0.0), Color(0.42, 0.26, 0.14), 0.0, 0.80))
+	root_n.add_child(_make_vm_box("RollerR", Vector3(0.024, 0.19, 0.024), Vector3(0.115, 0.02, 0.0), Color(0.42, 0.26, 0.14), 0.0, 0.80))
+	root_n.add_child(_make_vm_box("WaxSeal", Vector3(0.028, 0.028, 0.018), Vector3(0.05, -0.02, 0.008), Color(0.76, 0.16, 0.14), 0.1, 0.45))
+	return root_n
+
+
+func _build_vm_empty_hand() -> Node3D:
+	var root_n := Node3D.new()
+	root_n.name = "EmptyHandModel"
+	root_n.position = Vector3(0.02, -0.06, 0.04)
+	root_n.rotation_degrees = Vector3(-22.0, -18.0, 8.0)
+	root_n.add_child(_make_vm_box("ForearmSleeve", Vector3(0.085, 0.18, 0.085), Vector3(0.0, -0.08, 0.04), Color(0.24, 0.34, 0.50), 0.0, 0.82))
+	root_n.add_child(_make_vm_box("GloveCuff", Vector3(0.094, 0.045, 0.094), Vector3(0.0, 0.02, 0.02), Color(0.36, 0.22, 0.13), 0.05, 0.78))
+	root_n.add_child(_make_vm_box("GlovedFist", Vector3(0.078, 0.088, 0.082), Vector3(0.0, 0.085, 0.0), Color(0.32, 0.20, 0.12), 0.05, 0.76))
+	return root_n
+
+
+func _normalize_viewmodel_item_id(raw_id: String) -> String:
+	var k: String = raw_id.strip_edges().to_lower()
+	match k:
+		"sword", "longsword", "长剑", "晨曦长剑", "1":
+			return "sword"
+		"bucket", "木桶", "橡木水桶", "2":
+			return "bucket"
+		"water_staff", "water", "水法杖", "涌泉水术", "涌泉水法杖", "3":
+			return "water_staff"
+		"fire_staff", "fire", "火法杖", "烬焰火术", "烬焰火法杖", "4":
+			return "fire_staff"
+		"pickaxe", "pick", "镐", "矿镐", "精铁矿镐", "5":
+			return "pickaxe"
+		"ration", "bread", "干粮", "热麦饼", "6":
+			return "ration"
+		"lantern", "提灯", "烬火提灯", "7":
+			return "lantern"
+		"map", "舆图", "王城舆图", "8":
+			return "map"
+		_:
+			return "empty"
+
+
+func _viewmodel_name_for_id(norm_id: String) -> String:
+	for k_raw: Variant in VIEWMODEL_SLOT_ITEMS.keys():
+		var spec: Dictionary = VIEWMODEL_SLOT_ITEMS[k_raw] as Dictionary
+		if str(spec.get("id", "")) == norm_id:
+			return str(spec.get("name_zh", "空手"))
+	return "空手"
+
+
+func _apply_viewmodel_transform_now() -> void:
+	if _fp_viewmodel_rig == null or not is_instance_valid(_fp_viewmodel_rig):
+		return
+	var kick_t: float = 0.0
+	if _fp_action_timer > 0.0 and _fp_action_duration > 0.001:
+		# Fast frame-0 snap peaking immediately and decaying smoothly
+		var norm_rem: float = clampf(_fp_action_timer / _fp_action_duration, 0.0, 1.0)
+		kick_t = sin(norm_rem * PI * 0.5)
+	var bob_pos := Vector3(_walk_bob_offset_x * 0.85, _walk_bob_offset_y * 0.65, 0.0)
+	var sway_pos := Vector3(_fp_look_sway.x, _fp_look_sway.y, 0.0)
+	_fp_viewmodel_rig.position = _fp_rest_pos + bob_pos + sway_pos + _fp_action_kick_pos * kick_t
+	_fp_viewmodel_rig.rotation = _fp_action_kick_rot * kick_t + Vector3(_fp_look_sway.y * 2.2, _fp_look_sway.x * 2.6, -_walk_bob_offset_x * 1.4)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -821,6 +1353,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			var min_p: float = deg_to_rad(min_pitch_deg)
 			var max_p: float = deg_to_rad(max_pitch_deg)
 			_pitch_rad = clampf(_pitch_rad - mm.relative.y * mouse_sensitivity, min_p, max_p)
+			_fp_look_sway.x = clampf(_fp_look_sway.x - mm.relative.x * 0.00028, -0.032, 0.032)
+			_fp_look_sway.y = clampf(_fp_look_sway.y + mm.relative.y * 0.00022, -0.024, 0.024)
 			_apply_camera_angles()
 		return
 
@@ -836,8 +1370,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SPACE:
 				buffer_input_action("jump")
 			KEY_V:
-				_arm_preset_index = (_arm_preset_index + 1) % _arm_presets.size()
-				_apply_camera_preset(_arm_preset_index, true)
+				if key_ev.shift_pressed:
+					cycle_camera_preset()
+				else:
+					toggle_camera_perspective()
 			KEY_TAB:
 				toggle_combat_mode()
 			KEY_E:
@@ -943,11 +1479,23 @@ func _physics_process(delta: float) -> void:
 	if (grounded_now or _coyote_timer > 0.0) and Vector2(velocity.x, velocity.z).length() > 0.25 and velocity.y <= 0.1:
 		_try_auto_step_up(delta)
 
-	# Dynamic sprint FOV target
+	# Dynamic sprint FOV target (72 deg base in 1P, 60 deg base in 3P chase cam)
 	var desired_fov: float = base_camera_fov + (sprint_fov_bonus if wants_sprint else 0.0) + _fov_kick_deg
-	_current_fov_deg = lerpf(_current_fov_deg, clampf(desired_fov, 50.0, 82.0), clampf(delta * 12.0, 0.0, 1.0))
+	_current_fov_deg = lerpf(_current_fov_deg, clampf(desired_fov, 50.0, 92.0), clampf(delta * 12.0, 0.0, 1.0))
 	if camera != null:
 		camera.fov = _current_fov_deg
+
+	# Subtle 1P walk/sprint head & viewmodel bob
+	var horiz_spd: float = Vector2(velocity.x, velocity.z).length()
+	if is_first_person() and grounded_now and horiz_spd > 0.35 and _locomotion_state != LocomotionState.ROLLING:
+		var spd_ratio: float = clampf(horiz_spd / maxf(walk_speed, 0.1), 0.0, 1.6)
+		_walk_bob_phase += delta * walk_bob_frequency * lerpf(0.85, 1.32, clampf(spd_ratio - 0.3, 0.0, 1.0))
+		var bob_scale: float = minf(1.5, spd_ratio)
+		_walk_bob_offset_y = sin(_walk_bob_phase * 2.0) * walk_bob_amplitude_y * bob_scale
+		_walk_bob_offset_x = cos(_walk_bob_phase) * walk_bob_amplitude_x * bob_scale
+	else:
+		_walk_bob_offset_y = lerpf(_walk_bob_offset_y, 0.0, clampf(delta * 12.0, 0.0, 1.0))
+		_walk_bob_offset_x = lerpf(_walk_bob_offset_x, 0.0, clampf(delta * 12.0, 0.0, 1.0))
 
 	# Soft combat target lock-on camera bias
 	_step_soft_lock_camera(delta)
@@ -1042,9 +1590,20 @@ func _tick_camera_juice(delta: float) -> void:
 		_camera_step_offset_y = lerpf(_camera_step_offset_y, 0.0, clampf(delta * 14.0, 0.0, 1.0))
 		if absf(_camera_step_offset_y) < 0.005:
 			_camera_step_offset_y = 0.0
-		if spring_arm != null:
-			var base_h: float = float(_arm_presets[_arm_preset_index].get("height", 1.85)) * _avatar_eye_height_scale
-			spring_arm.position.y = base_h + _camera_step_offset_y
+
+	if spring_arm != null:
+		var base_h: float = float(_arm_presets[_arm_preset_index].get("height", first_person_eye_height)) * _avatar_eye_height_scale
+		var bob_y: float = _walk_bob_offset_y if is_first_person() else 0.0
+		var bob_x: float = _walk_bob_offset_x if is_first_person() else 0.0
+		spring_arm.position = Vector3(bob_x, base_h + _camera_step_offset_y + bob_y, 0.0)
+
+	if _fp_action_timer > 0.0:
+		_fp_action_timer = maxf(0.0, _fp_action_timer - delta)
+		if _fp_action_timer <= 0.0:
+			_fp_action_kind = ""
+	if _fp_look_sway.length_squared() > 1e-6:
+		_fp_look_sway = _fp_look_sway.lerp(Vector2.ZERO, clampf(delta * 10.0, 0.0, 1.0))
+	_apply_viewmodel_transform_now()
 
 	if _shake_intensity > 0.0:
 		_shake_phase += delta * 58.0
@@ -1105,6 +1664,8 @@ func cast_skill(slot_index: int) -> bool:
 		_hp = minf(_max_hp, _hp + 6.0)
 
 	_trigger_avatar_flash()
+	if is_first_person():
+		trigger_viewmodel_action("cast" if slot_index == 3 else "swing")
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
 	skill_cast_requested.emit(slot_index, str(skill.get("name", "技能")))
 	return true
@@ -1142,8 +1703,15 @@ func restore_vitals(hp_delta: float, stamina_delta: float) -> void:
 
 
 func set_camera_orbit(yaw_deg: float, pitch_deg: float, arm_length: float) -> void:
+	var prev_yaw: float = _yaw_rad
+	var prev_pitch: float = _pitch_rad
 	_yaw_rad = deg_to_rad(yaw_deg)
 	_pitch_rad = deg_to_rad(clampf(pitch_deg, min_pitch_deg, max_pitch_deg))
+	if is_first_person():
+		var dyaw: float = wrapf(_yaw_rad - prev_yaw, -PI, PI)
+		var dpitch: float = _pitch_rad - prev_pitch
+		_fp_look_sway.x = clampf(_fp_look_sway.x + dyaw * 0.08, -0.032, 0.032)
+		_fp_look_sway.y = clampf(_fp_look_sway.y - dpitch * 0.06, -0.024, 0.024)
 	if spring_arm != null:
 		spring_arm.spring_length = maxf(0.0, arm_length)
 	if _combat_camera != null and _combat_camera.has_method("set_orbit_angles"):
@@ -1152,19 +1720,30 @@ func set_camera_orbit(yaw_deg: float, pitch_deg: float, arm_length: float) -> vo
 
 
 func _apply_camera_preset(index: int, emit_signal: bool) -> void:
-	var preset: Dictionary = _arm_presets[index]
-	var length_val: float = float(preset.get("length", 4.5))
-	var height_val: float = float(preset.get("height", 1.85)) * _avatar_eye_height_scale
-	var mode_val: int = int(preset.get("mode", 1))
+	var idx: int = clampi(index, 0, _arm_presets.size() - 1)
+	_arm_preset_index = idx
+	var preset: Dictionary = _arm_presets[idx]
+	var length_val: float = float(preset.get("length", 0.0))
+	var height_val: float = float(preset.get("height", first_person_eye_height)) * _avatar_eye_height_scale
+	var fov_val: float = float(preset.get("fov", first_person_fov))
+	var mode_val: int = int(preset.get("mode", 0))
+	base_camera_fov = fov_val
+	_current_fov_deg = fov_val
 	if spring_arm != null:
 		spring_arm.spring_length = length_val
 		spring_arm.position = Vector3(0.0, height_val + _camera_step_offset_y, 0.0)
+	if camera != null:
+		camera.fov = fov_val
+		camera.near = 0.06 if mode_val == 0 else 0.08
 	if _combat_camera != null and _combat_camera.has_method("set_mode"):
 		_combat_camera.call("set_mode", mode_val)
-	if _avatar_root != null:
-		_avatar_root.visible = (mode_val != 0)
+	_sync_avatar_shadow_mode()
+	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
+		_fp_viewmodel_root.visible = (mode_val == 0)
 	if emit_signal:
-		camera_distance_changed.emit(str(preset.get("name", "标准")), length_val)
+		var pname: String = str(preset.get("name", "第一人称"))
+		camera_distance_changed.emit(pname, length_val)
+		perspective_changed.emit(mode_val == 0, pname, fov_val)
 
 
 func _apply_camera_angles() -> void:
