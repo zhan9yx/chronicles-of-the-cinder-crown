@@ -150,8 +150,8 @@ test('all 393 Version 1 laXX buildings are owned, standard, and 377 dual-variant
   const qIdx = collectPackQualityIndex(REPO_ROOT);
   assert.equal(qIdx.primaryMastercraftCount, 393);
   assert.equal(qIdx.nonStandardIds.size, 0, 'All 393 Version 1 primary buildings must remain standard');
-  assert.equal(qIdx.variantBByBucket.r18, 19, 'collectPackQualityIndex must check AR+paint on r18 Variant B modules');
-  assert.equal(qIdx.variantBNonStandardIds.size, 19);
+  assert.equal(qIdx.variantBByBucket.r18, 0, 'All r18 Variant B modules must satisfy AR+paint checks');
+  assert.equal(qIdx.variantBNonStandardIds.size, 0, 'All Variant B modules across every bucket must satisfy standard quality checks');
 
   let totalEntries = 0;
   let laMatched = 0;

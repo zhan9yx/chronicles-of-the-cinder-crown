@@ -167,8 +167,15 @@ export function scanDescriptorMetricsStatus({ root = DEFAULT_REPO_ROOT, manifest
 }
 
 /**
- * Re-stamp ONLY stale packs using the canonical dual-LOD measurement probe in
- * `scripts/engineering/lib/pack-imports.mjs`.
+ * Re-stamp ONLY stale packs.
+ * Fast path (lossless): when only `inputDigest` drifted or rows were unsorted,
+ * update `inputDigest` in place while preserving pack-specific metadata inside
+ * `row.metrics` (e.g. `mastercraftMeta`, `verifiedColors`, `verifiedVertices`,
+ * narrative zero-metrics, and schema shape), then verify with
+ * `check-pack-imports.mjs --require-metrics`.
+ * Fallback path: if the pack has missing/extra rows, invalid schema, or actual
+ * metrics drift, run dual-LOD measurement (`--measure`) and preserve any
+ * pack-specific custom keys from existing rows before writing.
  */
 export function restampStalePacks({
   root = DEFAULT_REPO_ROOT,
@@ -177,11 +184,71 @@ export function restampStalePacks({
 } = {}) {
   const absRoot = path.resolve(root);
   const cliPath = path.join(absRoot, 'scripts/engineering/check-pack-imports.mjs');
+  const { packsRoot, records } = loadEnabledPackRecords(absRoot, manifestPath);
+  const recordById = new Map(records.map((r) => [r.packId, r]));
   const restamped = [];
   const failed = [];
 
   for (let i = 0; i < stalePacks.length; i += 1) {
     const target = stalePacks[i];
+    const rec = recordById.get(target.packId);
+    let priorParsed = null;
+    try {
+      if (fs.existsSync(target.metricsPath)) {
+        priorParsed = JSON.parse(fs.readFileSync(target.metricsPath, 'utf8'));
+      }
+    } catch {
+      priorParsed = null;
+    }
+
+    const canFastDigestRestamp =
+      Boolean(rec) &&
+      priorParsed &&
+      typeof priorParsed === 'object' &&
+      priorParsed.version === 1 &&
+      priorParsed.packId === target.packId &&
+      Array.isArray(priorParsed.rows) &&
+      priorParsed.rows.length > 0 &&
+      (String(target.reason || '').startsWith('stale_input_digest') ||
+        target.reason === 'unsorted_rows');
+
+    if (canFastDigestRestamp) {
+      const sourceSummary = computePackSourceSummary(rec, {
+        repoRoot: absRoot,
+        packsRoot,
+      });
+      if (sourceSummary.ok && sourceSummary.sourceDigest) {
+        const updated = {
+          version: 1,
+          packId: target.packId,
+          rows: [...priorParsed.rows]
+            .sort((a, b) => compareStrings(String(a?.id || ''), String(b?.id || '')))
+            .map((row) => ({
+              ...row,
+              inputDigest: computeEntryInputDigest(sourceSummary, row.id),
+            })),
+        };
+        const tmpPath = `${target.metricsPath}.${process.pid}.tmp`;
+        fs.writeFileSync(tmpPath, `${JSON.stringify(updated, null, 2)}\n`, 'utf8');
+        fs.renameSync(tmpPath, target.metricsPath);
+
+        const verify = inspectPackImports(target.packId, {
+          cliPath,
+          manifestPath: manifestPath || undefined,
+          requireMetrics: true,
+        });
+        if (verify?.ok) {
+          restamped.push({
+            packId: target.packId,
+            metricsPath: target.metricsPath,
+            rowCount: updated.rows.length,
+            mode: 'digest_preserve',
+          });
+          continue;
+        }
+      }
+    }
+
     const probe = inspectPackImports(target.packId, {
       cliPath,
       manifestPath: manifestPath || undefined,
@@ -202,13 +269,39 @@ export function restampStalePacks({
       continue;
     }
 
+    const priorRowById = new Map();
+    if (Array.isArray(priorParsed?.rows)) {
+      for (const r of priorParsed.rows) {
+        if (r && typeof r.id === 'string') priorRowById.set(r.id, r);
+      }
+    }
+
+    const merged = {
+      ...suggested,
+      rows: suggested.rows.map((row) => {
+        const prev = priorRowById.get(row.id);
+        if (!prev?.metrics || typeof prev.metrics !== 'object') return row;
+        const nextMetrics = { ...row.metrics };
+        if (!Object.prototype.hasOwnProperty.call(prev.metrics, 'bounds')) {
+          delete nextMetrics.bounds;
+        }
+        for (const [k, val] of Object.entries(prev.metrics)) {
+          if (!Object.prototype.hasOwnProperty.call(nextMetrics, k)) {
+            nextMetrics[k] = val;
+          }
+        }
+        return { ...row, metrics: nextMetrics };
+      }),
+    };
+
     const tmpPath = `${target.metricsPath}.${process.pid}.tmp`;
-    fs.writeFileSync(tmpPath, `${JSON.stringify(suggested, null, 2)}\n`, 'utf8');
+    fs.writeFileSync(tmpPath, `${JSON.stringify(merged, null, 2)}\n`, 'utf8');
     fs.renameSync(tmpPath, target.metricsPath);
     restamped.push({
       packId: target.packId,
       metricsPath: target.metricsPath,
-      rowCount: suggested.rows.length,
+      rowCount: merged.rows.length,
+      mode: 'measured_merge',
     });
   }
 

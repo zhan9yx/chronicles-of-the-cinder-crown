@@ -2267,7 +2267,7 @@ function _upgradeWtHmEntry(entry, cfg) {
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c6_enc_old_well_rumble: Object.freeze({ mod: _wtHmMod0, vs: 0.008, span: Object.freeze([103, 118, 102]), bounds: Object.freeze({ min: Object.freeze({ x: -0.412, y: 0, z: -0.408 }), max: Object.freeze({ x: 0.412, y: 0.944, z: 0.408 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "old_well_shaft_pool", outlineXZ: Object.freeze([Object.freeze([-0.06365, -0.152]), Object.freeze([0.05565, -0.152]), Object.freeze([0.14, -0.06765]), Object.freeze([0.14, 0.05165]), Object.freeze([0.05565, 0.136]), Object.freeze([-0.06365, 0.136]), Object.freeze([-0.148, 0.05165]), Object.freeze([-0.148, -0.06765])]), bottomY: 0.048, levelY: 0.144, rimY: 0.352, waveM: 0.012 })]), flows: Object.freeze([]) }) }),
+  c6_enc_old_well_rumble: Object.freeze({ mod: _wtHmMod0, vs: 0.008, span: Object.freeze([103, 118, 102]), bounds: Object.freeze({ min: Object.freeze({ x: -0.412, y: 0, z: -0.408 }), max: Object.freeze({ x: 0.412, y: 0.944, z: 0.408 }) }), atomicV1: true }),
 });
 
 export function upgradeEncounterPart1Entry(entry) {

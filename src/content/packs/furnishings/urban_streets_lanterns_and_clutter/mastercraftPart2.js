@@ -2410,8 +2410,8 @@ function _upgradeWtHmEntry(entry, cfg) {
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c10_urb_octagonal_water_basin: Object.freeze({ mod: _wtHmMod0, vs: 0.018, span: Object.freeze([111, 88, 111]), bounds: Object.freeze({ min: Object.freeze({ x: -0.999, y: 0, z: -0.999 }), max: Object.freeze({ x: 0.999, y: 1.584, z: 0.999 }) }) }),
-  c10_urb_windlass_street_well: Object.freeze({ mod: _wtHmMod1, vs: 0.018, span: Object.freeze([96, 136, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.864, y: 0, z: -0.864 }), max: Object.freeze({ x: 0.864, y: 2.448, z: 0.864 }) }) }),
+  c10_urb_octagonal_water_basin: Object.freeze({ mod: _wtHmMod0, vs: 0.018, span: Object.freeze([111, 88, 111]), bounds: Object.freeze({ min: Object.freeze({ x: -0.999, y: 0, z: -0.999 }), max: Object.freeze({ x: 0.999, y: 1.584, z: 0.999 }) }), atomicV1: true }),
+  c10_urb_windlass_street_well: Object.freeze({ mod: _wtHmMod1, vs: 0.018, span: Object.freeze([96, 136, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.864, y: 0, z: -0.864 }), max: Object.freeze({ x: 0.864, y: 2.448, z: 0.864 }) }), atomicV1: true }),
 });
 
 export function upgradePart2UrbanEntry(entry) {
