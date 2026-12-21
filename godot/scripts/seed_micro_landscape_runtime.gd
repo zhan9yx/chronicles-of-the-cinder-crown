@@ -19,6 +19,72 @@ const DEFAULT_REGION_CENTER: Vector2 = Vector2(0.0, -640.0)
 const DEFAULT_REGION_RADIUS_M: float = 1650.0
 const DEFAULT_SCATTER_COUNT: int = 72
 const HYDRATOR_SCRIPT: Script = preload("res://scripts/seed_asset_hydrator.gd")
+const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
+const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
+const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
+
+const CATALOG_SCATTER_POOLS: Dictionary = {
+	"landmark_tree": [
+		"c1_flora_summer_canopy_white_oak",
+		"c10_bir_tiered_canopy_ancient_oak",
+		"c10_bir_buttress_giant_whitebirch",
+		"c10_bir_mossy_old_beech_tree",
+		"c5_flr_autumn_crimson_maple_tree",
+		"c10_bir_golden_autumn_sugar_maple",
+		"c10_alp_cliff_welcome_pine",
+		"c1_flora_winter_snowladen_larch",
+		"c5_flr_winter_rime_snow_spruce",
+		"c10_alp_heavy_snow_tower_fir",
+		"c10_alp_snowcap_ironthorn_cypress",
+		"c10_bir_waterside_weeping_willow",
+	],
+	"sacred_tree": [
+		"c5_flr_spring_blossom_cherry_tree",
+		"c5_flr_golden_ginkgo_fan_canopy",
+		"c10_bir_tiered_canopy_ancient_oak",
+		"c1_flora_summer_canopy_white_oak",
+	],
+	"boulder_cluster": [
+		"c10_alp_red_moss_boulder_pile",
+		"c8_lnd_boulder_windbreak_hollow",
+		"c10_alp_wind_eroded_shale_outcrop",
+		"c8_lnd_basalt_pillar_cluster",
+	],
+	"wildflower_patch": [
+		"c10_bir_clover_wildflower_sward",
+		"c10_bir_bluebell_meadow_tuft",
+		"c1_flora_dawn_briar_rose_bush",
+		"c10_bir_hydrangea_bloom_shrub",
+		"c10_bir_broadleaf_wood_fern_clump",
+		"c5_flr_streamside_cattail_reed_bed",
+	],
+	"mineral_vein": [
+		"c8_lnd_basalt_pillar_cluster",
+		"c10_alp_wind_eroded_shale_outcrop",
+	],
+	"ruin_aqueduct": [
+		"c10_run_ancient_aqueduct_pier",
+		"c8_lnd_broken_bridge_ford",
+	],
+	"ruin_shrine": [
+		"c5_bio_roadside_moss_cairn_wayshrine",
+		"c10_run_mossy_sacred_altar",
+	],
+	"ruin_sea_arch": [
+		"c1_biome_greyharbor_tidal_coral_arch",
+		"c8_lnd_windcarved_natural_arch",
+	],
+	"ruin_colonnade": [
+		"c10_run_broken_pillar_colonnade",
+		"c10_run_mossy_sacred_altar",
+	],
+	"ruin_field_wall": [
+		"c5_bio_dry_stone_lichen_field_wall",
+	],
+	"ruin_waterfall_pool": [
+		"c8_lnd_twin_falls_echo_pool",
+	],
+}
 
 var _world_seed: int = 20261221
 var _region_center: Vector2 = DEFAULT_REGION_CENTER
@@ -48,13 +114,31 @@ var _diorama_glb_prop_count: int = 0
 var _scatter_glb_count: int = 0
 var _scatter_multimesh_count: int = 0
 
-var _shared_terrain_mat: StandardMaterial3D = null
-var _shared_rock_mat: StandardMaterial3D = null
+var _shared_terrain_mat: Material = null
+var _shared_rock_mat: Material = null
 var _shared_timber_mat: StandardMaterial3D = null
-var _shared_foliage_mat: StandardMaterial3D = null
+var _shared_bark_mat: StandardMaterial3D = null
+var _shared_foliage_mat: Material = null
+var _shared_grass_mat: Material = null
 var _shared_crystal_mat: StandardMaterial3D = null
 var _shared_ember_mat: StandardMaterial3D = null
+var _grass_blade_tex: ImageTexture = null
 var _scatter_meshes: Dictionary = {}
+var _scatter_materials: Dictionary = {}
+var _catalog_dir: String = DEFAULT_CATALOG_DIR
+var _catalog_loaded_ids: Dictionary = {}
+var _catalog_uses_direct_mesh: Dictionary = {}
+var _foliage_sim_time_s: float = 0.0
+
+
+func _process(delta: float) -> void:
+	if _dioramas_root == null or not is_instance_valid(_dioramas_root):
+		return
+	_foliage_sim_time_s += maxf(delta, 0.0)
+	if _shared_foliage_mat is ShaderMaterial:
+		(_shared_foliage_mat as ShaderMaterial).set_shader_parameter("sim_time", _foliage_sim_time_s)
+	if _shared_grass_mat is ShaderMaterial:
+		(_shared_grass_mat as ShaderMaterial).set_shader_parameter("sim_time", _foliage_sim_time_s)
 
 
 func _exit_tree() -> void:
@@ -335,8 +419,36 @@ func get_stats() -> Dictionary:
 		"scatter_glb_count": _scatter_glb_count,
 		"scatter_multimesh_count": _scatter_multimesh_count,
 		"hydration_counts": _hydration_counts.duplicate(true),
+		"terrain_uses_shader_material": _shared_terrain_mat is ShaderMaterial,
+		"foliage_uses_shader_material": _shared_foliage_mat is ShaderMaterial,
+		"catalog_scatter_loaded_count": _catalog_loaded_ids.size(),
 		"state_digest": get_state_digest(),
 	}
+
+
+func get_terrain_material() -> Material:
+	return _shared_terrain_mat
+
+
+func get_rock_material() -> Material:
+	return _shared_rock_mat
+
+
+func get_foliage_material() -> Material:
+	return _shared_foliage_mat
+
+
+func get_grass_material() -> Material:
+	return _shared_grass_mat
+
+
+func set_catalog_dir(dir_path: String) -> void:
+	var clean: String = dir_path.strip_edges()
+	_catalog_dir = clean if not clean.is_empty() else DEFAULT_CATALOG_DIR
+
+
+func get_loaded_catalog_scatter_ids() -> Dictionary:
+	return _catalog_loaded_ids.duplicate(true)
 
 
 func clear_world() -> void:
@@ -365,13 +477,20 @@ func clear_world() -> void:
 	_ecology_spawn_zones.clear()
 	_scatter_items.clear()
 	_scatter_meshes.clear()
+	_scatter_materials.clear()
+	_catalog_loaded_ids.clear()
+	_catalog_uses_direct_mesh.clear()
 
 	_shared_terrain_mat = null
 	_shared_rock_mat = null
 	_shared_timber_mat = null
+	_shared_bark_mat = null
 	_shared_foliage_mat = null
+	_shared_grass_mat = null
 	_shared_crystal_mat = null
 	_shared_ember_mat = null
+	_grass_blade_tex = null
+	_foliage_sim_time_s = 0.0
 
 	_hydration_counts = {
 		"catalog": 0,
@@ -415,30 +534,329 @@ func _create_scene_roots() -> void:
 	add_child(_scatter_root)
 
 
+func _path_exists_any(res_or_abs: String) -> bool:
+	if res_or_abs.is_empty():
+		return false
+	if FileAccess.file_exists(res_or_abs):
+		return true
+	var abs_p: String = ProjectSettings.globalize_path(res_or_abs)
+	return FileAccess.file_exists(abs_p)
+
+
+func _resolve_catalog_glb_path(entry_id: String) -> String:
+	var clean_id: String = entry_id.strip_edges()
+	if clean_id.is_empty():
+		return ""
+	var candidates: Array[String] = [
+		_catalog_dir.path_join("%s.glb" % clean_id),
+		_catalog_dir.path_join(clean_id).path_join("model.glb"),
+		"res://assets/m1_samples/%s.glb" % clean_id,
+	]
+	for cand: String in candidates:
+		if _path_exists_any(cand):
+			return cand
+	return ""
+
+
+## Extract LOD0 sculpted mesh & active material from a real catalog `.glb` file
+## directly via runtime-safe GLTFDocument with strictly 0 orphan node leaks.
+func extract_catalog_lod0_mesh(glb_path: String) -> Dictionary:
+	if glb_path.is_empty() or not _path_exists_any(glb_path):
+		return {"ok": false, "error": "glb_not_found", "path": glb_path}
+
+	var raw_bytes: PackedByteArray = FileAccess.get_file_as_bytes(glb_path)
+	if raw_bytes.is_empty():
+		var abs_p: String = ProjectSettings.globalize_path(glb_path)
+		if FileAccess.file_exists(abs_p):
+			raw_bytes = FileAccess.get_file_as_bytes(abs_p)
+	if raw_bytes.is_empty():
+		return {"ok": false, "error": "glb_empty", "path": glb_path}
+
+	var gltf_doc: GLTFDocument = GLTFDocument.new()
+	var gltf_state: GLTFState = GLTFState.new()
+	var base_dir: String = ProjectSettings.globalize_path(glb_path.get_base_dir())
+	var err: Error = gltf_doc.append_from_buffer(raw_bytes, base_dir, gltf_state)
+	if err != OK:
+		return {"ok": false, "error": "gltf_parse_failed", "code": int(err), "path": glb_path}
+
+	var root_node: Node = gltf_doc.generate_scene(gltf_state)
+	if root_node == null:
+		return {"ok": false, "error": "gltf_scene_null", "path": glb_path}
+
+	var lod0_items: Array[Dictionary] = []
+	var all_items: Array[Dictionary] = []
+	_collect_lod0_meshes_recursive(root_node, Transform3D.IDENTITY, lod0_items, all_items)
+	var chosen: Array[Dictionary] = lod0_items if not lod0_items.is_empty() else all_items
+
+	var extracted_mesh: Mesh = null
+	var extracted_mat: Material = null
+	var total_verts: int = 0
+
+	if chosen.size() == 1:
+		var item: Dictionary = chosen[0]
+		var src_mesh: Mesh = item["mesh"] as Mesh
+		var xf: Transform3D = item["xform"] as Transform3D
+		if src_mesh != null and src_mesh.get_surface_count() > 0:
+			extracted_mat = _normalize_catalog_material(item.get("material", null) as Material, src_mesh, 0)
+			if xf.is_equal_approx(Transform3D.IDENTITY):
+				extracted_mesh = src_mesh.duplicate() as Mesh
+				var arrays0: Array = src_mesh.surface_get_arrays(0)
+				if arrays0.size() > Mesh.ARRAY_VERTEX and arrays0[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+					total_verts = (arrays0[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			else:
+				var baked_single: Dictionary = _bake_collected_meshes_to_array_mesh(chosen)
+				extracted_mesh = baked_single.get("mesh", null) as Mesh
+				total_verts = int(baked_single.get("vertex_count", 0))
+	elif chosen.size() > 1:
+		var first_item: Dictionary = chosen[0]
+		var first_mesh: Mesh = first_item["mesh"] as Mesh
+		if first_mesh != null and first_mesh.get_surface_count() > 0:
+			extracted_mat = _normalize_catalog_material(first_item.get("material", null) as Material, first_mesh, 0)
+		var baked: Dictionary = _bake_collected_meshes_to_array_mesh(chosen)
+		extracted_mesh = baked.get("mesh", null) as Mesh
+		total_verts = int(baked.get("vertex_count", 0))
+
+	root_node.free()
+
+	if extracted_mesh == null or extracted_mesh.get_surface_count() == 0:
+		return {"ok": false, "error": "no_lod0_mesh_surface", "path": glb_path}
+
+	return {
+		"ok": true,
+		"path": glb_path,
+		"mesh": extracted_mesh,
+		"material": extracted_mat,
+		"vertex_count": total_verts,
+	}
+
+
+func _collect_lod0_meshes_recursive(
+	node: Node,
+	parent_xf: Transform3D,
+	lod0_out: Array[Dictionary],
+	all_out: Array[Dictionary]
+) -> void:
+	var local_xf: Transform3D = parent_xf
+	if node is Node3D:
+		local_xf = parent_xf * (node as Node3D).transform
+	var lower: String = node.name.to_lower()
+	if lower.contains("lod1") or lower.contains("lod2") or lower.contains("collider") or lower.contains("collision"):
+		return
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(0)
+			var rec: Dictionary = {"mesh": mi.mesh, "xform": local_xf, "material": mat}
+			all_out.append(rec)
+			if lower.contains("lod0"):
+				lod0_out.append(rec)
+	for child: Node in node.get_children():
+		_collect_lod0_meshes_recursive(child, local_xf, lod0_out, all_out)
+
+
+func _normalize_catalog_material(src_mat: Material, mesh: Mesh, surf_idx: int) -> Material:
+	var has_vcol: bool = false
+	if mesh != null and surf_idx < mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(surf_idx)
+		if arrays.size() > Mesh.ARRAY_COLOR and arrays[Mesh.ARRAY_COLOR] is PackedColorArray:
+			has_vcol = not (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).is_empty()
+	if src_mat is ShaderMaterial:
+		return src_mat.duplicate() as ShaderMaterial
+	if src_mat is BaseMaterial3D:
+		var dup: BaseMaterial3D = (src_mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+		if has_vcol:
+			dup.vertex_color_use_as_albedo = true
+		if dup.albedo_texture != null:
+			dup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		return dup
+	var fb: StandardMaterial3D = StandardMaterial3D.new()
+	fb.vertex_color_use_as_albedo = has_vcol
+	fb.roughness = 0.86
+	return fb
+
+
+func _bake_collected_meshes_to_array_mesh(items: Array[Dictionary]) -> Dictionary:
+	var out_pos: PackedVector3Array = PackedVector3Array()
+	var out_nrm: PackedVector3Array = PackedVector3Array()
+	var out_uv: PackedVector2Array = PackedVector2Array()
+	var out_col: PackedColorArray = PackedColorArray()
+	var out_idx: PackedInt32Array = PackedInt32Array()
+
+	for item: Dictionary in items:
+		var m: Mesh = item["mesh"] as Mesh
+		var xf: Transform3D = item["xform"] as Transform3D
+		var n_basis: Basis = xf.basis.inverse().transposed()
+		for s_idx: int in range(m.get_surface_count()):
+			var arr: Array = m.surface_get_arrays(s_idx)
+			if arr.size() <= Mesh.ARRAY_VERTEX or not (arr[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+				continue
+			var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX] as PackedVector3Array
+			if verts.is_empty():
+				continue
+			var has_n: bool = arr.size() > Mesh.ARRAY_NORMAL and arr[Mesh.ARRAY_NORMAL] is PackedVector3Array and (arr[Mesh.ARRAY_NORMAL] as PackedVector3Array).size() == verts.size()
+			var has_uv: bool = arr.size() > Mesh.ARRAY_TEX_UV and arr[Mesh.ARRAY_TEX_UV] is PackedVector2Array and (arr[Mesh.ARRAY_TEX_UV] as PackedVector2Array).size() == verts.size()
+			var has_c: bool = arr.size() > Mesh.ARRAY_COLOR and arr[Mesh.ARRAY_COLOR] is PackedColorArray and (arr[Mesh.ARRAY_COLOR] as PackedColorArray).size() == verts.size()
+			var src_nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL] as PackedVector3Array if has_n else PackedVector3Array()
+			var src_uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV] as PackedVector2Array if has_uv else PackedVector2Array()
+			var src_col: PackedColorArray = arr[Mesh.ARRAY_COLOR] as PackedColorArray if has_c else PackedColorArray()
+
+			var base: int = out_pos.size()
+			for vi: int in range(verts.size()):
+				out_pos.append(xf * verts[vi])
+				out_nrm.append((n_basis * src_nrm[vi]).normalized() if has_n else Vector3.UP)
+				out_uv.append(src_uv[vi] if has_uv else Vector2.ZERO)
+				out_col.append(src_col[vi] if has_c else Color.WHITE)
+
+			if arr.size() > Mesh.ARRAY_INDEX and arr[Mesh.ARRAY_INDEX] is PackedInt32Array and not (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+				var src_idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] as PackedInt32Array
+				for ii: int in range(src_idx.size()):
+					out_idx.append(base + src_idx[ii])
+			else:
+				for vi: int in range(verts.size()):
+					out_idx.append(base + vi)
+
+	if out_pos.is_empty():
+		return {"mesh": null, "vertex_count": 0}
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = out_pos
+	arrays[Mesh.ARRAY_NORMAL] = out_nrm
+	arrays[Mesh.ARRAY_TEX_UV] = out_uv
+	arrays[Mesh.ARRAY_COLOR] = out_col
+	arrays[Mesh.ARRAY_INDEX] = out_idx
+	var am: ArrayMesh = ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return {"mesh": am, "vertex_count": out_pos.size()}
+
+
+func _try_load_catalog_pool_mesh(pool_key: String) -> Dictionary:
+	var pool: Array = CATALOG_SCATTER_POOLS.get(pool_key, []) as Array
+	for id_v: Variant in pool:
+		var cid: String = str(id_v)
+		var glb_path: String = _resolve_catalog_glb_path(cid)
+		if glb_path.is_empty():
+			continue
+		var res: Dictionary = extract_catalog_lod0_mesh(glb_path)
+		if bool(res.get("ok", false)):
+			res["entry_id"] = cid
+			return res
+	return {"ok": false}
+
+
+func _create_botanical_wildflower_texture() -> ImageTexture:
+	var w: int = 32
+	var h: int = 32
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+
+	var blades: Array[Dictionary] = [
+		{"bx": 5.0, "tx": 2.0, "top": 9, "w_base": 2.4, "flower": false},
+		{"bx": 10.0, "tx": 7.0, "top": 3, "w_base": 2.5, "flower": true, "fcol": Color(1.0, 0.92, 0.40, 1.0)},
+		{"bx": 15.0, "tx": 15.0, "top": 2, "w_base": 2.6, "flower": true, "fcol": Color(0.98, 0.96, 0.90, 1.0)},
+		{"bx": 20.0, "tx": 23.0, "top": 4, "w_base": 2.5, "flower": true, "fcol": Color(0.84, 0.72, 0.98, 1.0)},
+		{"bx": 26.0, "tx": 29.0, "top": 9, "w_base": 2.3, "flower": false},
+		{"bx": 13.0, "tx": 11.0, "top": 12, "w_base": 2.1, "flower": false},
+	]
+	for y: int in range(h):
+		for x: int in range(w):
+			for bl: Dictionary in blades:
+				var top_y: int = int(bl["top"])
+				if y < top_y:
+					continue
+				var t: float = float(h - 1 - y) / float(maxi(1, h - 1 - top_y))
+				var cx: float = lerpf(float(bl["bx"]), float(bl["tx"]), t * t * 0.7 + t * 0.3)
+				var half_w: float = maxf(0.55, float(bl["w_base"]) * (1.0 - t * 0.78))
+				var dx: float = absf(float(x) + 0.5 - cx)
+				if dx <= half_w:
+					var sh: float = lerpf(0.68, 1.0, t)
+					var px_col: Color = Color(sh * 0.85, minf(sh * 1.06, 1.0), sh * 0.78, 1.0)
+					if bool(bl.get("flower", false)) and y <= top_y + 4 and dx <= 1.85:
+						px_col = bl["fcol"] as Color
+					img.set_pixel(x, y, px_col)
+					break
+	return ImageTexture.create_from_image(img)
+
+
+func _create_triplanar_pbr_material(is_rock: bool) -> Material:
+	if ResourceLoader.exists(TERRAIN_PBR_SHADER_PATH):
+		var t_shader: Shader = ResourceLoader.load(TERRAIN_PBR_SHADER_PATH) as Shader
+		if t_shader != null:
+			var sm: ShaderMaterial = ShaderMaterial.new()
+			sm.shader = t_shader
+			sm.set_shader_parameter("is_horizon_ring", 0.0)
+			sm.set_shader_parameter("voxel_grid_size_m", 0.20 if is_rock else 0.25)
+			sm.set_shader_parameter("voxel_step_edge_m", 0.50)
+			sm.set_shader_parameter("relief_strength", 1.18 if is_rock else 1.12)
+			sm.set_shader_parameter("strata_contrast", 1.04 if is_rock else 0.94)
+			sm.set_shader_parameter("overhang_lip_shadow", 0.52 if is_rock else 0.78)
+			sm.set_shader_parameter("turf_speckle_strength", 0.72 if is_rock else 0.92)
+			sm.set_shader_parameter("wet_shore_height_m", 2.2)
+			sm.set_shader_parameter("aerial_haze_start_m", 360.0)
+			sm.set_shader_parameter("aerial_haze_end_m", 4500.0)
+			sm.set_shader_parameter("aerial_haze_strength", 0.62)
+			return sm
+	var fb: StandardMaterial3D = StandardMaterial3D.new()
+	fb.vertex_color_use_as_albedo = true
+	fb.roughness = 0.88
+	return fb
+
+
+func _create_flora_wind_material(use_tex: bool) -> Material:
+	if ResourceLoader.exists(FLORA_SPRIG_WIND_SHADER_PATH):
+		var f_shader: Shader = ResourceLoader.load(FLORA_SPRIG_WIND_SHADER_PATH) as Shader
+		if f_shader != null:
+			var sm: ShaderMaterial = ShaderMaterial.new()
+			sm.shader = f_shader
+			sm.set_shader_parameter("use_albedo_texture", use_tex)
+			if use_tex and _grass_blade_tex != null:
+				sm.set_shader_parameter("albedo_tex", _grass_blade_tex)
+			sm.set_shader_parameter("alpha_scissor", 0.44 if use_tex else 0.46)
+			sm.set_shader_parameter("dome_tilt_strength", 0.0)
+			sm.set_shader_parameter("sprig_arch_droop", 0.14 if use_tex else 0.18)
+			sm.set_shader_parameter("card_density_fill", 1.08 if use_tex else 1.20)
+			sm.set_shader_parameter("leaf_base_color", Color(0.56, 0.70, 0.50, 1.0))
+			sm.set_shader_parameter("leaf_tip_color", Color(0.96, 1.0, 0.88, 1.0))
+			sm.set_shader_parameter("vein_accent_color", Color(0.72, 0.84, 0.64, 1.0))
+			sm.set_shader_parameter("subsurface_color", Color(0.58, 0.82, 0.28, 1.0))
+			sm.set_shader_parameter("subsurface_strength", 0.66)
+			sm.set_shader_parameter("wind_gust_strength", 0.40 if use_tex else 0.28)
+			sm.set_shader_parameter("flutter_amplitude_m", 0.044 if use_tex else 0.032)
+			sm.set_shader_parameter("sim_time", _foliage_sim_time_s)
+			return sm
+	var fb: StandardMaterial3D = StandardMaterial3D.new()
+	fb.vertex_color_use_as_albedo = true
+	fb.roughness = 0.84
+	fb.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return fb
+
+
 func _ensure_shared_resources() -> void:
+	if _grass_blade_tex == null:
+		_grass_blade_tex = _create_botanical_wildflower_texture()
+
 	if _shared_terrain_mat == null:
-		_shared_terrain_mat = StandardMaterial3D.new()
-		_shared_terrain_mat.vertex_color_use_as_albedo = true
-		_shared_terrain_mat.roughness = 0.89
-		_shared_terrain_mat.metallic = 0.02
+		_shared_terrain_mat = _create_triplanar_pbr_material(false)
 
 	if _shared_rock_mat == null:
-		_shared_rock_mat = StandardMaterial3D.new()
-		_shared_rock_mat.vertex_color_use_as_albedo = true
-		_shared_rock_mat.roughness = 0.86
-		_shared_rock_mat.metallic = 0.04
+		_shared_rock_mat = _create_triplanar_pbr_material(true)
 
 	if _shared_timber_mat == null:
 		_shared_timber_mat = StandardMaterial3D.new()
 		_shared_timber_mat.vertex_color_use_as_albedo = true
-		_shared_timber_mat.roughness = 0.72
+		_shared_timber_mat.roughness = 0.74
 		_shared_timber_mat.metallic = 0.05
 
+	if _shared_bark_mat == null:
+		_shared_bark_mat = StandardMaterial3D.new()
+		_shared_bark_mat.vertex_color_use_as_albedo = true
+		_shared_bark_mat.roughness = 0.92
+		_shared_bark_mat.metallic = 0.0
+
 	if _shared_foliage_mat == null:
-		_shared_foliage_mat = StandardMaterial3D.new()
-		_shared_foliage_mat.vertex_color_use_as_albedo = true
-		_shared_foliage_mat.roughness = 0.84
-		_shared_foliage_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_shared_foliage_mat = _create_flora_wind_material(false)
+
+	if _shared_grass_mat == null:
+		_shared_grass_mat = _create_flora_wind_material(true)
 
 	if _shared_crystal_mat == null:
 		_shared_crystal_mat = StandardMaterial3D.new()
@@ -458,10 +876,73 @@ func _ensure_shared_resources() -> void:
 		_shared_ember_mat.emission_energy_multiplier = 2.1
 
 	if _scatter_meshes.is_empty():
-		_scatter_meshes["boulder_cluster"] = _build_sculpted_boulder_cluster_mesh()
-		_scatter_meshes["wildflower_patch"] = _build_sculpted_wildflower_patch_mesh()
-		_scatter_meshes["landmark_tree"] = _build_sculpted_landmark_tree_mesh()
-		_scatter_meshes["mineral_vein"] = _build_sculpted_mineral_vein_mesh()
+		_catalog_loaded_ids.clear()
+		_catalog_uses_direct_mesh.clear()
+
+		var cat_boulder: Dictionary = _try_load_catalog_pool_mesh("boulder_cluster")
+		if bool(cat_boulder.get("ok", false)):
+			_scatter_meshes["boulder_cluster"] = cat_boulder["mesh"] as Mesh
+			_scatter_materials["boulder_cluster"] = cat_boulder["material"] as Material if cat_boulder.get("material", null) != null else _shared_rock_mat
+			_catalog_loaded_ids["boulder_cluster"] = str(cat_boulder["entry_id"])
+			_catalog_uses_direct_mesh["boulder_cluster"] = true
+		else:
+			_scatter_meshes["boulder_cluster"] = _build_sculpted_boulder_cluster_mesh()
+			_scatter_materials["boulder_cluster"] = _shared_rock_mat
+			_catalog_uses_direct_mesh["boulder_cluster"] = false
+
+		var cat_wf: Dictionary = _try_load_catalog_pool_mesh("wildflower_patch")
+		if bool(cat_wf.get("ok", false)):
+			_scatter_meshes["wildflower_patch"] = cat_wf["mesh"] as Mesh
+			_scatter_materials["wildflower_patch"] = cat_wf["material"] as Material if cat_wf.get("material", null) != null else _shared_grass_mat
+			_catalog_loaded_ids["wildflower_patch"] = str(cat_wf["entry_id"])
+			_catalog_uses_direct_mesh["wildflower_patch"] = true
+		else:
+			_scatter_meshes["wildflower_patch"] = _build_sculpted_wildflower_patch_mesh()
+			_scatter_materials["wildflower_patch"] = _shared_grass_mat
+			_catalog_uses_direct_mesh["wildflower_patch"] = false
+
+		var cat_tree: Dictionary = _try_load_catalog_pool_mesh("landmark_tree")
+		if bool(cat_tree.get("ok", false)):
+			_scatter_meshes["landmark_tree"] = cat_tree["mesh"] as Mesh
+			_scatter_materials["landmark_tree"] = cat_tree["material"] as Material if cat_tree.get("material", null) != null else _shared_foliage_mat
+			_catalog_loaded_ids["landmark_tree"] = str(cat_tree["entry_id"])
+			_catalog_uses_direct_mesh["landmark_tree"] = true
+		else:
+			_scatter_meshes["landmark_tree_trunk"] = _build_sculpted_landmark_tree_trunk_mesh()
+			_scatter_materials["landmark_tree_trunk"] = _shared_bark_mat
+			_scatter_meshes["landmark_tree"] = _build_sculpted_landmark_tree_canopy_mesh()
+			_scatter_materials["landmark_tree"] = _shared_foliage_mat
+			_catalog_uses_direct_mesh["landmark_tree"] = false
+
+		var cat_sacred: Dictionary = _try_load_catalog_pool_mesh("sacred_tree")
+		if bool(cat_sacred.get("ok", false)):
+			_scatter_meshes["sacred_tree"] = cat_sacred["mesh"] as Mesh
+			_scatter_materials["sacred_tree"] = cat_sacred["material"] as Material if cat_sacred.get("material", null) != null else _shared_foliage_mat
+			_catalog_loaded_ids["sacred_tree"] = str(cat_sacred["entry_id"])
+			_catalog_uses_direct_mesh["sacred_tree"] = true
+		else:
+			_catalog_uses_direct_mesh["sacred_tree"] = false
+
+		var cat_ore: Dictionary = _try_load_catalog_pool_mesh("mineral_vein")
+		if bool(cat_ore.get("ok", false)):
+			_scatter_meshes["mineral_vein"] = cat_ore["mesh"] as Mesh
+			_scatter_materials["mineral_vein"] = cat_ore["material"] as Material if cat_ore.get("material", null) != null else _shared_crystal_mat
+			_catalog_loaded_ids["mineral_vein"] = str(cat_ore["entry_id"])
+			_catalog_uses_direct_mesh["mineral_vein"] = true
+		else:
+			_scatter_meshes["mineral_vein"] = _build_sculpted_mineral_vein_mesh()
+			_scatter_materials["mineral_vein"] = _shared_crystal_mat
+			_catalog_uses_direct_mesh["mineral_vein"] = false
+
+		for ruin_key: String in ["ruin_aqueduct", "ruin_shrine", "ruin_sea_arch", "ruin_colonnade", "ruin_field_wall", "ruin_waterfall_pool"]:
+			var cat_r: Dictionary = _try_load_catalog_pool_mesh(ruin_key)
+			if bool(cat_r.get("ok", false)):
+				_scatter_meshes[ruin_key] = cat_r["mesh"] as Mesh
+				_scatter_materials[ruin_key] = cat_r["material"] as Material if cat_r.get("material", null) != null else _shared_rock_mat
+				_catalog_loaded_ids[ruin_key] = str(cat_r["entry_id"])
+				_catalog_uses_direct_mesh[ruin_key] = true
+			else:
+				_catalog_uses_direct_mesh[ruin_key] = false
 
 
 func _normalize_capital_rects(raw_rects: Array) -> Array:
@@ -675,20 +1156,45 @@ func _hydrate_biome_scatter(
 		var entries: Array = grouped_multi[mkey] as Array
 		if entries.is_empty() or not _scatter_meshes.has(mkey):
 			continue
+
+		# When procedural landmark_tree is active (no catalog tree GLB yet), emit paired solid trunk + wind-swaying sprig canopy
+		if mkey == "landmark_tree" and not bool(_catalog_uses_direct_mesh.get("landmark_tree", false)) and _scatter_meshes.has("landmark_tree_trunk"):
+			var mm_tr: MultiMesh = MultiMesh.new()
+			mm_tr.transform_format = MultiMesh.TRANSFORM_3D
+			mm_tr.use_colors = true
+			mm_tr.mesh = _scatter_meshes["landmark_tree_trunk"] as Mesh
+			mm_tr.instance_count = entries.size()
+			for i_tr: int in range(entries.size()):
+				var e_tr: Dictionary = entries[i_tr] as Dictionary
+				mm_tr.set_instance_transform(i_tr, e_tr["xform"] as Transform3D)
+				mm_tr.set_instance_color(i_tr, Color.WHITE)
+			var mmi_tr: MultiMeshInstance3D = MultiMeshInstance3D.new()
+			mmi_tr.name = "Scatter_landmark_tree_trunks"
+			mmi_tr.multimesh = mm_tr
+			mmi_tr.material_override = _shared_bark_mat
+			mmi_tr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			_scatter_root.add_child(mmi_tr)
+
+		var use_inst_col: bool = not bool(_catalog_uses_direct_mesh.get(mkey, false))
 		var mm: MultiMesh = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
+		mm.use_colors = use_inst_col
 		mm.mesh = _scatter_meshes[mkey] as Mesh
 		mm.instance_count = entries.size()
 		for i: int in range(entries.size()):
 			var e: Dictionary = entries[i] as Dictionary
 			mm.set_instance_transform(i, e["xform"] as Transform3D)
-			mm.set_instance_color(i, e["color"] as Color)
+			if use_inst_col:
+				mm.set_instance_color(i, e["color"] as Color)
 
 		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 		mmi.name = "Scatter_%s" % mkey
 		mmi.multimesh = mm
-		if mkey == "wildflower_patch" or mkey == "landmark_tree":
+		if _scatter_materials.has(mkey) and _scatter_materials[mkey] != null:
+			mmi.material_override = _scatter_materials[mkey] as Material
+		elif mkey == "wildflower_patch":
+			mmi.material_override = _shared_grass_mat
+		elif mkey == "landmark_tree":
 			mmi.material_override = _shared_foliage_mat
 		elif mkey == "mineral_vein":
 			mmi.material_override = _shared_crystal_mat
@@ -700,9 +1206,73 @@ func _hydrate_biome_scatter(
 
 
 # ==============================================================================
-# Sculpted Stratified Terrain Stamp ArrayMesh & Archetype Landform Geometry
-# (Strictly ArrayMesh - ZERO BoxMesh / flat colored cubes)
+# Stepped Stratified Voxel-Rock Ledges (TerrainStampMesh) & Archetype Landforms
+# Bound to seed_terrain_triplanar_pbr.gdshader — ZERO smooth grey clay mounds!
 # ==============================================================================
+
+func _stamp_corner_ao(y_top: float, h_side1: float, h_side2: float, h_diag: float) -> float:
+	var occ: int = 0
+	if h_side1 > y_top + 0.20:
+		occ += 1
+	if h_side2 > y_top + 0.20:
+		occ += 1
+	if h_diag > y_top + 0.20 and occ < 2:
+		occ += 1
+	match occ:
+		0:
+			return 1.0
+		1:
+			return 0.88
+		2:
+			return 0.76
+		_:
+			return 0.66
+
+
+func _push_stamp_quad(
+	pos: PackedVector3Array,
+	nrm: PackedVector3Array,
+	col: PackedColorArray,
+	indices: PackedInt32Array,
+	col_faces: PackedVector3Array,
+	enable_collision: bool,
+	v0: Vector3,
+	v1: Vector3,
+	v2: Vector3,
+	v3: Vector3,
+	n: Vector3,
+	c0: Color,
+	c1: Color,
+	c2: Color,
+	c3: Color
+) -> void:
+	var base: int = pos.size()
+	pos.append(v0)
+	pos.append(v1)
+	pos.append(v2)
+	pos.append(v3)
+	nrm.append(n)
+	nrm.append(n)
+	nrm.append(n)
+	nrm.append(n)
+	col.append(c0)
+	col.append(c1)
+	col.append(c2)
+	col.append(c3)
+	indices.append(base)
+	indices.append(base + 1)
+	indices.append(base + 2)
+	indices.append(base)
+	indices.append(base + 2)
+	indices.append(base + 3)
+	if enable_collision:
+		col_faces.append(v0)
+		col_faces.append(v1)
+		col_faces.append(v2)
+		col_faces.append(v0)
+		col_faces.append(v2)
+		col_faces.append(v3)
+
 
 func _attach_terrain_stamp_mesh(
 	parent: Node3D,
@@ -714,38 +1284,46 @@ func _attach_terrain_stamp_mesh(
 	enable_collision: bool
 ) -> void:
 	var outer_r: float = clampf(float(stamp.get("outer_radius_m", 22.0)), 10.0, 36.0)
-	var grid_n: int = 18
+	var grid_n: int = clampi(int(round((outer_r * 2.0) / 1.5)), 14, 24)
 	var step_m: float = (outer_r * 2.0) / float(grid_n)
-	var stride: int = grid_n + 1
+	var pad_stride: int = grid_n + 2
 
 	var heights: PackedFloat32Array = PackedFloat32Array()
-	heights.resize(stride * stride)
+	heights.resize(pad_stride * pad_stride)
+	var active_cells: PackedByteArray = PackedByteArray()
+	active_cells.resize(pad_stride * pad_stride)
 	var mat_keys: Array[String] = []
-	mat_keys.resize(stride * stride)
+	mat_keys.resize(pad_stride * pad_stride)
 	var dry_flags: PackedByteArray = PackedByteArray()
-	dry_flags.resize(stride * stride)
+	dry_flags.resize(pad_stride * pad_stride)
 
 	var cos_y: float = cos(yaw)
 	var sin_y: float = sin(yaw)
+	var r_lim_sq: float = outer_r * outer_r * 1.02
 
-	for iz: int in range(stride):
-		var lz: float = -outer_r + float(iz) * step_m
-		for ix: int in range(stride):
-			var lx: float = -outer_r + float(ix) * step_m
-			var idx: int = iz * stride + ix
-			# Convert diorama-local (lx, lz) into world XZ for exact stamp sampling
+	for pz: int in range(pad_stride):
+		var lz: float = -outer_r + (float(pz - 1) + 0.5) * step_m
+		for px: int in range(pad_stride):
+			var lx: float = -outer_r + (float(px - 1) + 0.5) * step_m
+			var idx: int = pz * pad_stride + px
+			var r_sq: float = lx * lx + lz * lz
+			var inside_disk: bool = (px >= 1 and px <= grid_n and pz >= 1 and pz <= grid_n and r_sq <= r_lim_sq)
+			active_cells[idx] = 1 if inside_disk else 0
+
 			var wx: float = world_pos.x + lx * cos_y - lz * sin_y
 			var wz: float = world_pos.z + lx * sin_y + lz * cos_y
 			var s: Dictionary = sample_terrain_delta(wx, wz)
 			var dy: float = float(s.get("delta_y_m", 0.0))
 			var fw: float = float(s.get("flatten_weight", 0.0))
 			var ft: float = float(s.get("flatten_target_y_m", world_pos.y)) - world_pos.y
-			var local_y: float = lerpf(0.0, ft, fw) + dy
-			# Taper outer perimeter gently below ground so skirts seat with zero gaps
-			var r_norm: float = sqrt(lx * lx + lz * lz) / outer_r
-			if r_norm > 0.85:
-				local_y -= clampf((r_norm - 0.85) / 0.15, 0.0, 1.0) * 0.45
-			heights[idx] = local_y
+			var raw_local_y: float = lerpf(0.0, ft, fw) + dy
+
+			var r_norm: float = sqrt(r_sq) / maxf(outer_r, 1.0)
+			if r_norm > 0.84:
+				raw_local_y -= clampf((r_norm - 0.84) / 0.16, 0.0, 1.0) * 0.55
+
+			# Crisp 0.5m stratified geological voxel ledge quantization (zero smooth clay blobs!)
+			heights[idx] = round(raw_local_y * 2.0) * 0.5
 			mat_keys[idx] = str(s.get("material_key", ""))
 			dry_flags[idx] = 1 if bool(s.get("is_dry_basin", false)) else 0
 
@@ -754,55 +1332,83 @@ func _attach_terrain_stamp_mesh(
 	var col: PackedColorArray = PackedColorArray()
 	var indices: PackedInt32Array = PackedInt32Array()
 	var col_faces: PackedVector3Array = PackedVector3Array()
-
-	for iz: int in range(stride):
-		var lz: float = -outer_r + float(iz) * step_m
-		for ix: int in range(stride):
-			var lx: float = -outer_r + float(ix) * step_m
-			var idx: int = iz * stride + ix
-			var y: float = heights[idx]
-			pos.append(Vector3(lx, y, lz))
-
-			var h_l: float = heights[iz * stride + maxi(0, ix - 1)]
-			var h_r: float = heights[iz * stride + mini(grid_n, ix + 1)]
-			var h_d: float = heights[maxi(0, iz - 1) * stride + ix]
-			var h_u: float = heights[mini(grid_n, iz + 1) * stride + ix]
-			var normal: Vector3 = Vector3(h_l - h_r, 2.0 * step_m, h_d - h_u).normalized()
-			nrm.append(normal)
-
-			var slope_steep: float = clampf(1.0 - normal.y, 0.0, 1.0)
-			var base_col: Color = _stamp_strata_color(archetype, mat_keys[idx], y, slope_steep, dry_flags[idx] == 1)
-			var ao: float = clampf(0.84 + 0.16 * normal.y - (0.08 if y < -0.5 else 0.0), 0.68, 1.05)
-			col.append(Color(
-				clampf(base_col.r * ao, 0.0, 1.0),
-				clampf(base_col.g * ao, 0.0, 1.0),
-				clampf(base_col.b * ao, 0.0, 1.0),
-				1.0
-			))
+	var skirt_drop_m: float = 1.25
 
 	for iz: int in range(grid_n):
+		var pz: int = iz + 1
+		var z0: float = -outer_r + float(iz) * step_m
+		var z1: float = z0 + step_m
 		for ix: int in range(grid_n):
-			var i0: int = iz * stride + ix
-			var i1: int = i0 + 1
-			var i2: int = (iz + 1) * stride + ix
-			var i3: int = i2 + 1
-			var cx: float = -outer_r + (float(ix) + 0.5) * step_m
-			var cz: float = -outer_r + (float(iz) + 0.5) * step_m
-			if cx * cx + cz * cz > (outer_r * outer_r * 1.04):
+			var px: int = ix + 1
+			var idx: int = pz * pad_stride + px
+			if active_cells[idx] == 0:
 				continue
-			indices.append(i0)
-			indices.append(i1)
-			indices.append(i3)
-			indices.append(i0)
-			indices.append(i3)
-			indices.append(i2)
-			if enable_collision:
-				col_faces.append(pos[i0])
-				col_faces.append(pos[i1])
-				col_faces.append(pos[i3])
-				col_faces.append(pos[i0])
-				col_faces.append(pos[i3])
-				col_faces.append(pos[i2])
+
+			var x0: float = -outer_r + float(ix) * step_m
+			var x1: float = x0 + step_m
+			var y_top: float = heights[idx]
+
+			var h_w: float = heights[idx - 1] if active_cells[idx - 1] == 1 else (y_top - skirt_drop_m)
+			var h_e: float = heights[idx + 1] if active_cells[idx + 1] == 1 else (y_top - skirt_drop_m)
+			var h_n: float = heights[idx - pad_stride] if active_cells[idx - pad_stride] == 1 else (y_top - skirt_drop_m)
+			var h_s: float = heights[idx + pad_stride] if active_cells[idx + pad_stride] == 1 else (y_top - skirt_drop_m)
+			var h_nw: float = heights[idx - pad_stride - 1] if active_cells[idx - pad_stride - 1] == 1 else y_top
+			var h_ne: float = heights[idx - pad_stride + 1] if active_cells[idx - pad_stride + 1] == 1 else y_top
+			var h_sw: float = heights[idx + pad_stride - 1] if active_cells[idx + pad_stride - 1] == 1 else y_top
+			var h_se: float = heights[idx + pad_stride + 1] if active_cells[idx + pad_stride + 1] == 1 else y_top
+
+			var max_step: float = maxf(
+				maxf(absf(y_top - h_w), absf(y_top - h_e)),
+				maxf(absf(y_top - h_n), absf(y_top - h_s))
+			)
+			var top_base: Color = _stamp_strata_color(archetype, mat_keys[idx], y_top, clampf(max_step * 0.14, 0.0, 0.45), dry_flags[idx] == 1)
+			var riser_base: Color = _stamp_strata_color(archetype, mat_keys[idx], y_top - 0.5, 0.92, dry_flags[idx] == 1)
+
+			var ao0: float = _stamp_corner_ao(y_top, h_w, h_n, h_nw)
+			var ao1: float = _stamp_corner_ao(y_top, h_e, h_n, h_ne)
+			var ao2: float = _stamp_corner_ao(y_top, h_e, h_s, h_se)
+			var ao3: float = _stamp_corner_ao(y_top, h_w, h_s, h_sw)
+
+			var c0: Color = Color(clampf(top_base.r * ao0, 0.0, 1.0), clampf(top_base.g * ao0, 0.0, 1.0), clampf(top_base.b * ao0, 0.0, 1.0), 1.0)
+			var c1: Color = Color(clampf(top_base.r * ao1, 0.0, 1.0), clampf(top_base.g * ao1, 0.0, 1.0), clampf(top_base.b * ao1, 0.0, 1.0), 1.0)
+			var c2: Color = Color(clampf(top_base.r * ao2, 0.0, 1.0), clampf(top_base.g * ao2, 0.0, 1.0), clampf(top_base.b * ao2, 0.0, 1.0), 1.0)
+			var c3: Color = Color(clampf(top_base.r * ao3, 0.0, 1.0), clampf(top_base.g * ao3, 0.0, 1.0), clampf(top_base.b * ao3, 0.0, 1.0), 1.0)
+
+			# Horizontal stepped voxel ledge top quad (facing +Y)
+			_push_stamp_quad(
+				pos, nrm, col, indices, col_faces, enable_collision,
+				Vector3(x0, y_top, z0), Vector3(x1, y_top, z0), Vector3(x1, y_top, z1), Vector3(x0, y_top, z1),
+				Vector3.UP, c0, c1, c2, c3
+			)
+
+			var lip_c: Color = top_base.lerp(riser_base, 0.52)
+			var foot_c: Color = riser_base.darkened(0.16)
+
+			# Vertical stratified rock risers wherever neighbor steps down
+			if y_top > h_w + 0.04:
+				_push_stamp_quad(
+					pos, nrm, col, indices, col_faces, enable_collision,
+					Vector3(x0, y_top, z0), Vector3(x0, y_top, z1), Vector3(x0, h_w, z1), Vector3(x0, h_w, z0),
+					Vector3.LEFT, lip_c, lip_c, foot_c, foot_c
+				)
+			if y_top > h_e + 0.04:
+				_push_stamp_quad(
+					pos, nrm, col, indices, col_faces, enable_collision,
+					Vector3(x1, y_top, z1), Vector3(x1, y_top, z0), Vector3(x1, h_e, z0), Vector3(x1, h_e, z1),
+					Vector3.RIGHT, lip_c, lip_c, foot_c, foot_c
+				)
+			if y_top > h_n + 0.04:
+				_push_stamp_quad(
+					pos, nrm, col, indices, col_faces, enable_collision,
+					Vector3(x1, y_top, z0), Vector3(x0, y_top, z0), Vector3(x0, h_n, z0), Vector3(x1, h_n, z0),
+					Vector3.FORWARD, lip_c, lip_c, foot_c, foot_c
+				)
+			if y_top > h_s + 0.04:
+				_push_stamp_quad(
+					pos, nrm, col, indices, col_faces, enable_collision,
+					Vector3(x0, y_top, z1), Vector3(x1, y_top, z1), Vector3(x1, h_s, z1), Vector3(x0, h_s, z1),
+					Vector3.BACK, lip_c, lip_c, foot_c, foot_c
+				)
 
 	if indices.is_empty():
 		return
@@ -892,33 +1498,53 @@ func _attach_archetype_sculpted_geometry(
 		"waterfall_plunge_gorge":
 			var cliff_mesh: ArrayMesh = _build_waterfall_amphitheater_lip_mesh()
 			_spawn_sculpted_mesh(geo_root, "WaterfallCliffLip", cliff_mesh, _shared_rock_mat, Transform3D.IDENTITY, enable_collision)
+			_spawn_optional_catalog_ruin_accent(geo_root, "CatalogWaterfallPool", "ruin_waterfall_pool", Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 2.2)))
 		"ancient_aqueduct_ruin_crossing":
-			var aq_mesh: ArrayMesh = _build_aqueduct_ruin_arches_mesh()
-			_spawn_sculpted_mesh(geo_root, "AqueductBrokenArches", aq_mesh, _shared_rock_mat, Transform3D.IDENTITY, enable_collision)
+			if not _spawn_optional_catalog_ruin_accent(geo_root, "CatalogAqueductPier", "ruin_aqueduct", Transform3D.IDENTITY):
+				var aq_mesh: ArrayMesh = _build_aqueduct_ruin_arches_mesh()
+				_spawn_sculpted_mesh(geo_root, "AqueductBrokenArches", aq_mesh, _shared_rock_mat, Transform3D.IDENTITY, enable_collision)
 		"wayside_shrine_grove":
 			var torii_mesh: ArrayMesh = _build_shrine_torii_and_steps_mesh()
 			_spawn_sculpted_mesh(geo_root, "ShrineToriiAndSteps", torii_mesh, _shared_rock_mat, Transform3D.IDENTITY, enable_collision)
-			var tree_mesh: ArrayMesh = _build_sculpted_landmark_tree_mesh()
-			var tree_xf: Transform3D = Transform3D(Basis.IDENTITY.scaled(Vector3(1.85, 2.05, 1.85)), Vector3(-6.4, 0.4, -3.5))
-			_spawn_sculpted_mesh(geo_root, "AncientSacredTree", tree_mesh, _shared_foliage_mat, tree_xf, enable_collision)
+			_spawn_optional_catalog_ruin_accent(geo_root, "CatalogShrineWayshrine", "ruin_shrine", Transform3D(Basis.IDENTITY, Vector3(3.4, 0.35, 1.8)))
+			var tree_xf: Transform3D = Transform3D(Basis.IDENTITY.scaled(Vector3(1.55, 1.65, 1.55)), Vector3(-6.4, 0.4, -3.5))
+			if bool(_catalog_uses_direct_mesh.get("sacred_tree", false)) and _scatter_meshes.has("sacred_tree"):
+				var sac_mesh: Mesh = _scatter_meshes["sacred_tree"] as Mesh
+				var sac_mat: Material = _scatter_materials.get("sacred_tree", _shared_foliage_mat) as Material
+				var sac_mi: MeshInstance3D = MeshInstance3D.new()
+				sac_mi.name = "AncientSacredTree"
+				sac_mi.mesh = sac_mesh
+				sac_mi.material_override = sac_mat
+				sac_mi.transform = tree_xf
+				sac_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				geo_root.add_child(sac_mi)
+				_sculpted_mesh_count += 1
+			else:
+				var trunk_mesh: ArrayMesh = _build_sculpted_landmark_tree_trunk_mesh()
+				var canopy_mesh: ArrayMesh = _build_sculpted_landmark_tree_canopy_mesh()
+				_spawn_sculpted_mesh(geo_root, "AncientSacredTreeTrunk", trunk_mesh, _shared_bark_mat, tree_xf, enable_collision)
+				_spawn_sculpted_mesh(geo_root, "AncientSacredTreeCanopy", canopy_mesh, _shared_foliage_mat, tree_xf, false)
 		"crystal_basalt_outcrop":
 			var hex_mesh: ArrayMesh = _build_hexagonal_basalt_columns_mesh()
 			_spawn_sculpted_mesh(geo_root, "HexBasaltColumns", hex_mesh, _shared_rock_mat, Transform3D.IDENTITY, enable_collision)
 			var cry_mesh: ArrayMesh = _build_crystal_cluster_spires_mesh()
 			_spawn_sculpted_mesh(geo_root, "GlowingCrystalClusters", cry_mesh, _shared_crystal_mat, Transform3D.IDENTITY, false)
 		"coastal_sea_arch_cove":
-			var arch_mesh: ArrayMesh = _build_coastal_sea_arch_mesh()
-			_spawn_sculpted_mesh(geo_root, "CoastalSeaArch", arch_mesh, _shared_rock_mat, Transform3D.IDENTITY, enable_collision)
+			if not _spawn_optional_catalog_ruin_accent(geo_root, "CatalogCoastalSeaArch", "ruin_sea_arch", Transform3D(Basis.IDENTITY, Vector3(0.0, -0.4, -1.5))):
+				var arch_mesh: ArrayMesh = _build_coastal_sea_arch_mesh()
+				_spawn_sculpted_mesh(geo_root, "CoastalSeaArch", arch_mesh, _shared_rock_mat, Transform3D.IDENTITY, enable_collision)
 			var pier_mesh: ArrayMesh = _build_coastal_pier_ruins_mesh()
 			_spawn_sculpted_mesh(geo_root, "CoastalPierPilings", pier_mesh, _shared_timber_mat, Transform3D.IDENTITY, enable_collision)
 		"shepherd_terraced_hollow":
 			var wall_mesh: ArrayMesh = _build_shepherd_drystone_walls_mesh(radius_m)
 			_spawn_sculpted_mesh(geo_root, "DryStoneMeadowWalls", wall_mesh, _shared_rock_mat, Transform3D.IDENTITY, enable_collision)
+			_spawn_optional_catalog_ruin_accent(geo_root, "CatalogDryStoneWall", "ruin_field_wall", Transform3D(Basis.IDENTITY, Vector3(-5.2, 0.0, -4.5)))
 			var well_mesh: ArrayMesh = _build_circular_stone_well_mesh()
 			_spawn_sculpted_mesh(geo_root, "StonePastureWell", well_mesh, _shared_rock_mat, Transform3D(Basis.IDENTITY, Vector3(1.5, 0.0, 6.2)), enable_collision)
 		"sunken_waystone_ring":
 			var ring_mesh: ArrayMesh = _build_waystone_monolith_ring_mesh()
 			_spawn_sculpted_mesh(geo_root, "MossyMonolithRing", ring_mesh, _shared_rock_mat, Transform3D.IDENTITY, enable_collision)
+			_spawn_optional_catalog_ruin_accent(geo_root, "CatalogWaystoneColonnade", "ruin_colonnade", Transform3D(Basis.IDENTITY, Vector3(0.0, -0.8, -5.2)))
 			var rune_mesh: ArrayMesh = _build_waystone_glyph_bands_mesh()
 			_spawn_sculpted_mesh(geo_root, "WaystoneGlyphGlow", rune_mesh, _shared_crystal_mat, Transform3D.IDENTITY, false)
 		"bandit_watch_crag":
@@ -926,6 +1552,22 @@ func _attach_archetype_sculpted_geometry(
 			_spawn_sculpted_mesh(geo_root, "BanditPalisadeOverlook", palisade_mesh, _shared_timber_mat, Transform3D.IDENTITY, enable_collision)
 			var barrels_mesh: ArrayMesh = _build_banded_supply_barrels_mesh()
 			_spawn_sculpted_mesh(geo_root, "BanditSupplyBarrels", barrels_mesh, _shared_timber_mat, Transform3D(Basis.IDENTITY, Vector3(3.2, 4.1, 0.8)), enable_collision)
+
+
+func _spawn_optional_catalog_ruin_accent(parent: Node3D, node_name: String, pool_key: String, xform: Transform3D) -> bool:
+	if not bool(_catalog_uses_direct_mesh.get(pool_key, false)) or not _scatter_meshes.has(pool_key):
+		return false
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = _scatter_meshes[pool_key] as Mesh
+	var mat: Material = _scatter_materials.get(pool_key, _shared_rock_mat) as Material
+	if mat != null:
+		mi.material_override = mat
+	mi.transform = xform
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	parent.add_child(mi)
+	_sculpted_mesh_count += 1
+	return true
 
 
 func _spawn_sculpted_mesh(
@@ -1502,23 +2144,161 @@ func _build_sculpted_shrine_stele_mesh() -> ArrayMesh:
 
 
 # ==============================================================================
-# Real-Catalog Biome Scatter Sculpted Multi-Facet Meshes (Zero 2-4-Box Cubes)
+# Real-Catalog Biome Scatter Sculpted Foliage & Stratified Rock Meshes
+# (ZERO 2-4-Box Cubes & ZERO Stacked 7-Sided N64 Cones!)
 # ==============================================================================
+
+func _make_uv_mesh_builder() -> Dictionary:
+	return {"pos": [], "nrm": [], "uv": [], "col": [], "idx": []}
+
+
+func _finalize_uv_mesh_builder(b: Dictionary) -> ArrayMesh:
+	var pos_arr: Array = b["pos"] as Array
+	if pos_arr.is_empty():
+		return ArrayMesh.new()
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(pos_arr)
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(b["nrm"] as Array)
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array(b["uv"] as Array)
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray(b["col"] as Array)
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(b["idx"] as Array)
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _push_uv_tri(b: Dictionary, a: Vector3, c: Vector3, d: Vector3, color: Color, ua: Vector2, uc: Vector2, ud: Vector2, explicit_n: Vector3 = Vector3.ZERO) -> void:
+	var n: Vector3 = explicit_n if explicit_n.length_squared() > 1e-6 else (d - a).cross(c - a)
+	if n.length_squared() < 1e-10:
+		return
+	n = n.normalized()
+	var pos: Array = b["pos"] as Array
+	var nrm: Array = b["nrm"] as Array
+	var uv: Array = b["uv"] as Array
+	var col: Array = b["col"] as Array
+	var idx: Array = b["idx"] as Array
+	var base: int = pos.size()
+	pos.append(a)
+	pos.append(c)
+	pos.append(d)
+	nrm.append(n)
+	nrm.append(n)
+	nrm.append(n)
+	uv.append(ua)
+	uv.append(uc)
+	uv.append(ud)
+	col.append(color)
+	col.append(color)
+	col.append(color)
+	idx.append(base)
+	idx.append(base + 1)
+	idx.append(base + 2)
+
+
+func _push_uv_sprig_card(
+	b: Dictionary,
+	anchor: Vector3,
+	out_dir: Vector3,
+	width_m: float,
+	height_m: float,
+	roll_rad: float,
+	color: Color,
+	dome_normal: Vector3
+) -> void:
+	var up_n: Vector3 = out_dir.normalized()
+	var ref: Vector3 = Vector3.RIGHT if absf(up_n.y) > 0.92 else Vector3.UP
+	var right_0: Vector3 = ref.cross(up_n).normalized()
+	var fwd_0: Vector3 = up_n.cross(right_0).normalized()
+	var right_n: Vector3 = (right_0 * cos(roll_rad) + fwd_0 * sin(roll_rad)).normalized()
+	var hw: float = width_m * 0.5
+	var v0: Vector3 = anchor - right_n * hw
+	var v1: Vector3 = anchor + right_n * hw
+	var v2: Vector3 = anchor + up_n * height_m + right_n * hw
+	var v3: Vector3 = anchor + up_n * height_m - right_n * hw
+	var n_out: Vector3 = dome_normal.normalized() if dome_normal.length_squared() > 1e-6 else up_n
+	_push_uv_tri(b, v0, v1, v2, color, Vector2(0.0, 1.0), Vector2(1.0, 1.0), Vector2(1.0, 0.0), n_out)
+	_push_uv_tri(b, v0, v2, v3, color, Vector2(0.0, 1.0), Vector2(1.0, 0.0), Vector2(0.0, 0.0), n_out)
+
+
+func _push_gnarled_branch(
+	b: Dictionary,
+	p0: Vector3,
+	p1: Vector3,
+	r0: float,
+	r1: float,
+	sides: int,
+	col0: Color,
+	col1: Color
+) -> void:
+	var seg: Vector3 = p1 - p0
+	if seg.length_squared() < 1e-6:
+		return
+	var up_n: Vector3 = seg.normalized()
+	var ref: Vector3 = Vector3.RIGHT if absf(up_n.y) > 0.9 else Vector3.UP
+	var right_n: Vector3 = ref.cross(up_n).normalized()
+	var fwd_n: Vector3 = up_n.cross(right_n).normalized()
+	var n_s: int = maxi(5, sides)
+	var bot: Array[Vector3] = []
+	var top: Array[Vector3] = []
+	for i: int in range(n_s):
+		var ang: float = (float(i) / float(n_s)) * TAU
+		var rad: Vector3 = right_n * cos(ang) + fwd_n * sin(ang)
+		bot.append(p0 + rad * r0)
+		top.append(p1 + rad * r1)
+	for i: int in range(n_s):
+		var ni: int = (i + 1) % n_s
+		var sh: float = 0.84 + 0.16 * cos(float(i) * 1.15)
+		var c: Color = col0.lerp(col1, 0.5) * Color(sh, sh, sh, 1.0)
+		_push_quad(b, bot[ni], bot[i], top[i], top[ni], c)
+
+
+func _push_chamfered_boulder_ledge(
+	b: Dictionary,
+	center: Vector3,
+	rx: float,
+	rz: float,
+	height: float,
+	sides: int,
+	yaw: float,
+	taper: float,
+	col_side: Color,
+	col_top: Color
+) -> void:
+	var n_s: int = maxi(5, sides)
+	var bot: Array[Vector3] = []
+	var mid: Array[Vector3] = []
+	var top: Array[Vector3] = []
+	for i: int in range(n_s):
+		var ang: float = yaw + (float(i) / float(n_s)) * TAU
+		var asym: float = 0.84 + 0.26 * sin(ang * 2.0 + yaw * 1.5)
+		var ca: float = cos(ang) * asym
+		var sa: float = sin(ang) * asym
+		bot.append(center + Vector3(ca * rx, 0.0, sa * rz))
+		mid.append(center + Vector3(ca * rx * 0.94, height * 0.72, sa * rz * 0.94))
+		top.append(center + Vector3(ca * rx * taper, height, sa * rz * taper))
+	var cap_c: Vector3 = center + Vector3(0.0, height * 1.03, 0.0)
+	for i: int in range(n_s):
+		var ni: int = (i + 1) % n_s
+		var sh: float = 0.84 + 0.16 * cos(float(i) * 1.2 + yaw)
+		_push_quad(b, bot[i], bot[ni], mid[ni], mid[i], col_side * Color(sh * 0.90, sh * 0.90, sh * 0.90, 1.0))
+		_push_quad(b, mid[i], mid[ni], top[ni], top[i], col_side.lerp(col_top, 0.55) * Color(sh, sh, sh, 1.0))
+		_push_tri(b, cap_c, top[i], top[ni], col_top)
+
 
 func _build_sculpted_boulder_cluster_mesh() -> ArrayMesh:
 	var b: Dictionary = _make_mesh_builder()
 	var base: Color = Color(0.84, 0.84, 0.82, 1.0)
 	var top: Color = Color(0.98, 0.98, 0.96, 1.0)
-	_push_prism_column(b, Vector3(0.0, -0.08, 0.0), 0.92, 0.62, 0.68, 7, 0.2, base, top)
-	_push_prism_column(b, Vector3(0.18, 0.42, -0.10), 0.58, 0.24, 0.46, 7, 0.7, base, top)
-	_push_prism_column(b, Vector3(-0.62, -0.05, 0.34), 0.50, 0.26, 0.44, 6, 1.2, base * Color(0.90, 0.90, 0.90, 1.0), top)
+	_push_chamfered_boulder_ledge(b, Vector3(0.0, -0.08, 0.0), 0.96, 0.82, 0.64, 7, 0.20, 0.68, base, top)
+	_push_chamfered_boulder_ledge(b, Vector3(0.18, 0.44, -0.10), 0.58, 0.48, 0.40, 6, 0.75, 0.54, base * 0.96, top)
+	_push_chamfered_boulder_ledge(b, Vector3(-0.62, -0.06, 0.34), 0.50, 0.42, 0.42, 6, 1.35, 0.60, base * 0.90, top * 0.96)
 	return _finalize_mesh_builder(b)
 
 
 func _build_sculpted_wildflower_patch_mesh() -> ArrayMesh:
-	var b: Dictionary = _make_mesh_builder()
-	var stem: Color = Color(0.40, 0.66, 0.34, 1.0)
-	var petal: Color = Color(1.0, 0.98, 0.92, 1.0)
+	# Multi-crossed angled botanical grass blades & wildflower frond cards (bound to seed_flora_sprig_wind.gdshader)
+	var b: Dictionary = _make_uv_mesh_builder()
 	var offsets: Array[Vector2] = [
 		Vector2(0.0, 0.0),
 		Vector2(0.32, 0.18),
@@ -1528,32 +2308,77 @@ func _build_sculpted_wildflower_patch_mesh() -> ArrayMesh:
 	]
 	for i: int in range(offsets.size()):
 		var o: Vector2 = offsets[i]
-		var h: float = 0.32 + fmod(float(i) * 0.11, 0.18)
-		_push_prism_column(b, Vector3(o.x, 0.0, o.y), 0.04, 0.025, h, 4, float(i), stem, stem)
-		_push_prism_column(b, Vector3(o.x, h, o.y), 0.06, 0.15, 0.10, 5, float(i) * 0.8, petal, petal)
-	return _finalize_mesh_builder(b)
+		var base_p: Vector3 = Vector3(o.x, -0.02, o.y)
+		var h: float = 0.48 + fmod(float(i) * 0.13, 0.22)
+		var w: float = 0.54 + fmod(float(i) * 0.09, 0.16)
+		for k: int in range(2):
+			var ang: float = float(i) * 0.78 + float(k) * (PI * 0.5)
+			var lean: Vector3 = Vector3(cos(ang) * 0.24, 0.97, sin(ang) * 0.24).normalized()
+			var dome_n: Vector3 = Vector3(cos(ang) * 0.38, 0.92, sin(ang) * 0.38).normalized()
+			_push_uv_sprig_card(b, base_p, lean, w, h, ang, Color(0.98, 1.0, 0.96, 1.0), dome_n)
+	return _finalize_uv_mesh_builder(b)
 
 
-func _build_sculpted_landmark_tree_mesh() -> ArrayMesh:
+func _build_sculpted_landmark_tree_trunk_mesh() -> ArrayMesh:
 	var b: Dictionary = _make_mesh_builder()
-	var bark: Color = Color(0.44, 0.32, 0.22, 1.0)
-	var foliage_low: Color = Color(0.76, 0.84, 0.74, 1.0)
-	var foliage_hi: Color = Color(0.98, 1.0, 0.96, 1.0)
-	# Root flare + tapered trunk
-	_push_prism_column(b, Vector3(0.0, -0.15, 0.0), 0.56, 0.30, 0.95, 7, 0.0, bark, bark)
-	_push_prism_column(b, Vector3(0.0, 0.80, 0.0), 0.30, 0.18, 2.45, 7, 0.3, bark, bark)
-	# Three layered organic multi-facet canopy tiers
-	_push_prism_column(b, Vector3(0.0, 2.45, 0.0), 1.85, 0.95, 1.35, 8, 0.0, foliage_low, foliage_hi)
-	_push_prism_column(b, Vector3(0.12, 3.55, -0.08), 1.42, 0.62, 1.25, 8, 0.4, foliage_low, foliage_hi)
-	_push_prism_column(b, Vector3(-0.06, 4.55, 0.05), 0.92, 0.12, 1.05, 7, 0.8, foliage_low, foliage_hi)
+	var bark_dark: Color = Color(0.28, 0.20, 0.14, 1.0)
+	var bark_mid: Color = Color(0.40, 0.29, 0.20, 1.0)
+	var bark_hi: Color = Color(0.48, 0.36, 0.25, 1.0)
+	# Flared root buttresses + curving trunk + 5 spreading primary boughs
+	for i: int in range(5):
+		var ang: float = (float(i) / 5.0) * TAU + 0.22
+		_push_gnarled_branch(b, Vector3(cos(ang) * 0.72, -0.20, sin(ang) * 0.72), Vector3(cos(ang) * 0.18, 0.85, sin(ang) * 0.18), 0.22, 0.14, 5, bark_dark, bark_mid)
+	_push_gnarled_branch(b, Vector3(0.0, -0.15, 0.0), Vector3(0.12, 1.65, -0.08), 0.42, 0.30, 7, bark_dark, bark_mid)
+	_push_gnarled_branch(b, Vector3(0.12, 1.60, -0.08), Vector3(-0.08, 3.10, 0.10), 0.30, 0.20, 7, bark_mid, bark_hi)
+	var boughs: Array[Vector3] = [
+		Vector3(1.65, 4.35, 0.48),
+		Vector3(-1.55, 4.45, 0.62),
+		Vector3(0.35, 4.70, -1.55),
+		Vector3(-0.85, 4.95, -1.15),
+		Vector3(0.25, 5.25, 0.30),
+	]
+	for tip: Vector3 in boughs:
+		_push_gnarled_branch(b, Vector3(-0.06, 2.85, 0.08), tip, 0.17, 0.065, 5, bark_mid, bark_hi)
 	return _finalize_mesh_builder(b)
+
+
+func _build_sculpted_landmark_tree_canopy_mesh() -> ArrayMesh:
+	# Multi-lobe outward-tilted crossed 3D botanical sprig crown (ZERO stacked 7-sided cones!)
+	var b: Dictionary = _make_uv_mesh_builder()
+	var crown_center: Vector3 = Vector3(0.0, 4.15, 0.0)
+	var lobes: Array[Dictionary] = [
+		{"c": Vector3(1.52, 4.25, 0.44), "rx": 1.48, "ry": 0.96, "count": 9, "w": 1.42, "h": 1.36, "sh": 0.88},
+		{"c": Vector3(-1.42, 4.35, 0.56), "rx": 1.44, "ry": 0.94, "count": 9, "w": 1.40, "h": 1.34, "sh": 0.86},
+		{"c": Vector3(0.30, 4.60, -1.40), "rx": 1.42, "ry": 0.94, "count": 9, "w": 1.38, "h": 1.32, "sh": 0.92},
+		{"c": Vector3(-0.22, 5.40, -0.18), "rx": 1.62, "ry": 1.02, "count": 11, "w": 1.48, "h": 1.42, "sh": 1.00},
+	]
+	for li: int in range(lobes.size()):
+		var lobe: Dictionary = lobes[li]
+		var lc: Vector3 = lobe["c"] as Vector3
+		var rx: float = float(lobe["rx"])
+		var ry: float = float(lobe["ry"])
+		var cnt: int = int(lobe["count"])
+		var cw: float = float(lobe["w"])
+		var ch: float = float(lobe["h"])
+		var sh: float = float(lobe["sh"])
+		for i: int in range(cnt):
+			var ang: float = (float(i) / float(cnt)) * TAU + float(li) * 0.71
+			var pitch_t: float = 0.26 + 0.56 * fmod(float(i) * 0.618 + float(li) * 0.27, 1.0)
+			var out_d: Vector3 = Vector3(cos(ang) * (1.0 - pitch_t * 0.45), pitch_t, sin(ang) * (1.0 - pitch_t * 0.45)).normalized()
+			var anchor: Vector3 = lc + Vector3(cos(ang) * rx * 0.46, (pitch_t - 0.40) * ry * 0.62, sin(ang) * rx * 0.46)
+			var dome_n: Vector3 = (anchor + out_d * 0.65 - crown_center + Vector3(0.0, 0.35, 0.0)).normalized()
+			var c_sh: float = clampf(sh * (0.88 + 0.16 * pitch_t), 0.0, 1.0)
+			var col: Color = Color(c_sh, minf(c_sh * 1.03, 1.0), c_sh * 0.95, 1.0)
+			_push_uv_sprig_card(b, anchor, out_d, cw, ch, ang + 0.52, col, dome_n)
+	return _finalize_uv_mesh_builder(b)
 
 
 func _build_sculpted_mineral_vein_mesh() -> ArrayMesh:
 	var b: Dictionary = _make_mesh_builder()
 	var host: Color = Color(0.46, 0.48, 0.52, 1.0)
+	var host_top: Color = Color(0.56, 0.58, 0.62, 1.0)
 	var crystal: Color = Color(0.95, 0.98, 1.0, 1.0)
-	_push_prism_column(b, Vector3(0.0, -0.05, 0.0), 0.68, 0.44, 0.42, 6, 0.0, host, host)
+	_push_chamfered_boulder_ledge(b, Vector3(0.0, -0.05, 0.0), 0.70, 0.62, 0.42, 7, 0.15, 0.72, host, host_top)
 	_push_prism_column(b, Vector3(0.04, 0.30, 0.02), 0.22, 0.03, 0.88, 6, 0.2, crystal, crystal)
 	_push_prism_column(b, Vector3(-0.26, 0.24, -0.14), 0.17, 0.02, 0.64, 6, 1.1, crystal, crystal)
 	_push_prism_column(b, Vector3(0.24, 0.22, -0.18), 0.15, 0.02, 0.56, 6, 2.0, crystal, crystal)

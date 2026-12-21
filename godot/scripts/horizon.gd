@@ -15,6 +15,8 @@ extends Node
 
 const DEFAULT_METRICS_PATH: String = "res://../docs/city_bibles/pilot/site_plan_metrics.json"
 const DEFAULT_FIXTURE_408B_PATH: String = "res://../rust/seed_core/fixtures/native/408b.json"
+const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
+const WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
 
 const DEFAULT_HORIZON_INNER_M: float = 3000.0
 const DEFAULT_HORIZON_OUTER_M: float = 5000.0
@@ -80,8 +82,11 @@ var _world_gen_node: Node = null
 var _owns_world_gen_node: bool = false
 var _rust_active: bool = false
 
-var _terrain_material: StandardMaterial3D = null
-var _water_material: StandardMaterial3D = null
+var _terrain_material: Material = null
+var _water_material: Material = null
+var _water_height_tex: ImageTexture = null
+var _water_velocity_tex: ImageTexture = null
+var _water_sim_time_s: float = 0.0
 var _rings: Dictionary = {}  # ring_index (1..3) -> Dictionary
 var _last_camera_pos: Vector3 = Vector3(0.0, 34.0, -520.0)
 var _last_ring0_outer_m: float = RING_1_INNER_M
@@ -90,6 +95,14 @@ var _total_rebuilds: int = 0
 
 func _init() -> void:
 	_load_builtin_defaults()
+
+
+func _process(delta: float) -> void:
+	if not _attached:
+		return
+	if _water_material is ShaderMaterial:
+		_water_sim_time_s += maxf(delta, 0.0)
+		(_water_material as ShaderMaterial).set_shader_parameter("sim_time", _water_sim_time_s)
 
 
 func _exit_tree() -> void:
@@ -335,6 +348,8 @@ func get_ring_stats() -> Dictionary:
 		"total_triangles": total_tris,
 		"water_triangles": water_tris,
 		"total_rebuilds": _total_rebuilds,
+		"terrain_uses_shader_material": _terrain_material is ShaderMaterial,
+		"water_uses_shader_material": _water_material is ShaderMaterial,
 		"rings": ring_summaries,
 		"physics_activated": false,
 	}
@@ -342,6 +357,45 @@ func get_ring_stats() -> Dictionary:
 
 func get_horizon_root() -> Node3D:
 	return _horizon_root
+
+
+func get_terrain_material() -> Material:
+	return _terrain_material
+
+
+func get_water_material() -> Material:
+	return _water_material
+
+
+func sync_atmosphere(
+	daylight_factor: float,
+	sun_dir: Vector3,
+	horizon_sky: Color,
+	sun_haze: Color,
+	wind_vec: Vector3 = Vector3(3.2, 0.0, -1.2),
+	sim_time_s: float = -1.0
+) -> void:
+	var clamped_day: float = clampf(daylight_factor, 0.0, 1.0)
+	var safe_sun: Vector3 = sun_dir.normalized() if sun_dir.length_squared() > 1e-6 else Vector3(0.35, 0.80, 0.48).normalized()
+	if sim_time_s >= 0.0:
+		_water_sim_time_s = sim_time_s
+
+	if _terrain_material is ShaderMaterial:
+		var tmat: ShaderMaterial = _terrain_material as ShaderMaterial
+		tmat.set_shader_parameter("daylight_factor", clamped_day)
+		tmat.set_shader_parameter("sun_direction", safe_sun)
+		tmat.set_shader_parameter("horizon_sky_color", Vector3(horizon_sky.r, horizon_sky.g, horizon_sky.b))
+		tmat.set_shader_parameter("sun_haze_color", Vector3(sun_haze.r, sun_haze.g, sun_haze.b))
+
+	if _water_material is ShaderMaterial:
+		var wmat: ShaderMaterial = _water_material as ShaderMaterial
+		wmat.set_shader_parameter("daylight_factor", clamped_day)
+		wmat.set_shader_parameter("sun_direction", safe_sun)
+		wmat.set_shader_parameter("sky_day_reflect", Vector3(horizon_sky.r, horizon_sky.g, horizon_sky.b))
+		wmat.set_shader_parameter("wind_dir_xz", Vector2(wind_vec.x, wind_vec.z))
+		wmat.set_shader_parameter("wind_speed_mps", clampf(Vector2(wind_vec.x, wind_vec.z).length(), 0.2, 30.0))
+		if sim_time_s >= 0.0:
+			wmat.set_shader_parameter("sim_time", _water_sim_time_s)
 
 
 func is_attached() -> bool:
@@ -376,6 +430,9 @@ func detach_from_world() -> void:
 
 	_terrain_material = null
 	_water_material = null
+	_water_height_tex = null
+	_water_velocity_tex = null
+	_water_sim_time_s = 0.0
 	_capital_rects.clear()
 	_attached = false
 
@@ -388,20 +445,67 @@ func cleanup() -> void:
 # Internal Ring Construction & Fallback
 # ------------------------------------------------------------------------------
 
+func _make_water_field_texture(fill_color: Color) -> ImageTexture:
+	var img: Image = Image.create(4, 4, false, Image.FORMAT_RGBAF)
+	img.fill(fill_color)
+	return ImageTexture.create_from_image(img)
+
+
 func _ensure_horizon_materials() -> void:
 	if _terrain_material == null:
-		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		mat.roughness = 0.92
-		mat.metallic = 0.0
-		_terrain_material = mat
+		if ResourceLoader.exists(TERRAIN_PBR_SHADER_PATH):
+			var t_shader: Shader = ResourceLoader.load(TERRAIN_PBR_SHADER_PATH) as Shader
+			if t_shader != null:
+				var sm: ShaderMaterial = ShaderMaterial.new()
+				sm.shader = t_shader
+				sm.set_shader_parameter("is_horizon_ring", 1.0)
+				sm.set_shader_parameter("voxel_grid_size_m", 0.25)
+				sm.set_shader_parameter("voxel_step_edge_m", 1.0)
+				sm.set_shader_parameter("relief_strength", 0.96)
+				sm.set_shader_parameter("strata_contrast", 0.90)
+				sm.set_shader_parameter("overhang_lip_shadow", 0.62)
+				sm.set_shader_parameter("turf_speckle_strength", 0.88)
+				sm.set_shader_parameter("snow_sparkle_strength", 0.85)
+				sm.set_shader_parameter("wet_shore_height_m", 2.2)
+				sm.set_shader_parameter("detail_fade_start_m", 96.0)
+				sm.set_shader_parameter("detail_fade_end_m", 720.0)
+				sm.set_shader_parameter("aerial_haze_start_m", 360.0)
+				sm.set_shader_parameter("aerial_haze_end_m", 4500.0)
+				sm.set_shader_parameter("aerial_haze_strength", 0.62)
+				_terrain_material = sm
+		if _terrain_material == null:
+			var fallback_mat: StandardMaterial3D = StandardMaterial3D.new()
+			fallback_mat.vertex_color_use_as_albedo = true
+			fallback_mat.roughness = 0.92
+			fallback_mat.metallic = 0.0
+			_terrain_material = fallback_mat
 
 	if _water_material == null:
-		var wmat: StandardMaterial3D = StandardMaterial3D.new()
-		wmat.vertex_color_use_as_albedo = true
-		wmat.roughness = 0.24
-		wmat.metallic = 0.06
-		_water_material = wmat
+		if ResourceLoader.exists(WATER_SURFACE_SHADER_PATH):
+			var w_shader: Shader = ResourceLoader.load(WATER_SURFACE_SHADER_PATH) as Shader
+			if w_shader != null:
+				_water_height_tex = _make_water_field_texture(Color(0.0, 5.5, 0.0, 0.0))
+				_water_velocity_tex = _make_water_field_texture(Color(0.35, -0.55, 0.0, 0.0))
+				var wsm: ShaderMaterial = ShaderMaterial.new()
+				wsm.shader = w_shader
+				wsm.set_shader_parameter("render_style", 0)
+				wsm.set_shader_parameter("physical_height_tex", _water_height_tex)
+				wsm.set_shader_parameter("physical_velocity_tex", _water_velocity_tex)
+				wsm.set_shader_parameter("domain_origin_xz", Vector2(-4500.0, -4500.0))
+				wsm.set_shader_parameter("domain_size_xz", Vector2(9000.0, 9000.0))
+				wsm.set_shader_parameter("sim_time", _water_sim_time_s)
+				wsm.set_shader_parameter("wave_amplitude_m", 0.045)
+				wsm.set_shader_parameter("caustic_strength", 0.82)
+				wsm.set_shader_parameter("shore_foam_depth_m", 0.52)
+				wsm.set_shader_parameter("daylight_factor", 1.0)
+				wsm.set_shader_parameter("night_fresnel_cap", 0.22)
+				_water_material = wsm
+		if _water_material == null:
+			var fallback_wmat: StandardMaterial3D = StandardMaterial3D.new()
+			fallback_wmat.vertex_color_use_as_albedo = true
+			fallback_wmat.roughness = 0.24
+			fallback_wmat.metallic = 0.06
+			_water_material = fallback_wmat
 
 
 func _bind_world_gen_node(shared_node: Node, capital_rects: Array) -> void:
