@@ -5,7 +5,14 @@
 //! `density`, `columns`, `mesher`, `stitch`, `foundation`, `retaining`, `surface`,
 //! `pipeline`) will be registered here by `WP-050-A` as each wave lands.
 
+pub mod habitat;
+pub mod mesher;
+pub mod orography;
+pub mod parcels;
+pub mod stitch;
+pub mod streets;
 pub mod types;
+pub mod watershed;
 
 pub use types::*;
 

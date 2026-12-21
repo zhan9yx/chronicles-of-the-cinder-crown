@@ -1713,6 +1713,31 @@ impl WorldGen {
             boundary_revision: 1,
         }
     }
+
+    /// Evaluate the v0.5.0 macro orography field (`seed_core::relief::orography`) using this
+    /// generator's `world_seed` and an authoritative v0.5 [`crate::relief::ReliefSitePlan`].
+    ///
+    /// Leaves all legacy v0.4 `evaluate_multi_noise_terrain`, `sample_height`, `sample_biome`,
+    /// and `sample_graded_chunk_grid` paths 100% bit-exact unchanged for legacy saves.
+    #[inline]
+    pub fn sample_v05_macro(
+        &self,
+        wx: f64,
+        wz: f64,
+        plan: &crate::relief::ReliefSitePlan,
+    ) -> crate::relief::MacroSample {
+        crate::relief::orography::sample_macro(self.world_seed, wx, wz, plan)
+    }
+
+    /// Construct a reusable v0.5.0 [`crate::relief::orography::OrographyField`] bound to this
+    /// generator's `world_seed` and `plan`.
+    #[inline]
+    pub fn v05_orography_field(
+        &self,
+        plan: crate::relief::ReliefSitePlan,
+    ) -> crate::relief::orography::OrographyField {
+        crate::relief::orography::OrographyField::new(self.world_seed, plan)
+    }
 }
 
 fn mix_region_seed(world_seed: u64, rx: i32, rz: i32) -> u64 {

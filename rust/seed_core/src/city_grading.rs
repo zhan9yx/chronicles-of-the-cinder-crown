@@ -930,3 +930,87 @@ pub fn pilot_city_grading_plan() -> CityGradingPlan {
         drainage_branches: pilot_drainage_branches(),
     }
 }
+
+// ---------------------------------------------------------------------------
+// WP-050-F: Dual-Version v0.5.0 Hillside Micro-Terraced Grading Adapter
+// (Preserves 100% of v0.4 legacy `grade(plan, terrain)` path above.)
+// ---------------------------------------------------------------------------
+
+use crate::relief::parcels::{
+    GradingMaskKind, ParcelMetrics, ParcelSolverConfig, SplitGradingSample,
+    compute_parcel_metrics_with_config, sample_split_grading_mask, solve_parcels,
+    solve_parcels_with_config,
+};
+use crate::relief::types::{
+    MacroField, ParcelSolution, Q, ReliefError, ReliefSitePlan, StreetGraph, V05_GENERATOR_VERSION,
+};
+
+/// Dual-version world grading pipeline selector (Spec Section 7.2).
+///
+/// Legacy saves missing `generatorVersion >= 5` stay strictly on [`Self::V04Legacy`]
+/// (`grade(plan, terrain) -> HeightBands`), while v0.5.0 worlds opt into
+/// [`Self::V05Relief`] micro-terraced hillside parcels and localized split masks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GradingVersion {
+    V04Legacy,
+    V05Relief,
+}
+
+/// Select the authoritative city grading pipeline for a world save's `generator_version`.
+#[inline]
+pub const fn select_grading_version(generator_version: u32) -> GradingVersion {
+    if generator_version >= V05_GENERATOR_VERSION {
+        GradingVersion::V05Relief
+    } else {
+        GradingVersion::V04Legacy
+    }
+}
+
+/// Validated v0.5.0 hillside micro-terraced parcel grading entry point.
+///
+/// Validates `plan` against the Section 8 schema contract and runs
+/// `relief::parcels::solve_parcels` without disturbing the legacy v0.4 path.
+pub fn grade_v05_parcels(
+    plan: &ReliefSitePlan,
+    field: &dyn MacroField,
+    roads: &StreetGraph,
+) -> Result<ParcelSolution, ReliefError> {
+    plan.validate()?;
+    Ok(solve_parcels(plan, field, roads))
+}
+
+/// Validated v0.5.0 hillside parcel grading with explicit solver configuration and metrics.
+pub fn grade_v05_parcels_with_metrics(
+    plan: &ReliefSitePlan,
+    field: &dyn MacroField,
+    roads: &StreetGraph,
+    config: &ParcelSolverConfig,
+) -> Result<(ParcelSolution, ParcelMetrics), ReliefError> {
+    plan.validate()?;
+    let solution = solve_parcels_with_config(plan, field, roads, config);
+    let metrics = compute_parcel_metrics_with_config(plan, field, roads, &solution, config);
+    Ok((solution, metrics))
+}
+
+/// Sample the v0.5.0 localized split urban grading mask at `(x_m, y_m, z_m)`.
+///
+/// Returns `(graded_elevation_q, mask_kind)` and never flattens hillsides outside
+/// localized parcel footprints and narrow retaining-wall collars (`0.5-3.0 m`).
+pub fn sample_v05_graded_ground_q(
+    x_m: f64,
+    y_m: Option<f64>,
+    z_m: f64,
+    plan: &ReliefSitePlan,
+    field: &dyn MacroField,
+    solution: &ParcelSolution,
+) -> Result<(Q, GradingMaskKind), ReliefError> {
+    if !x_m.is_finite() || !z_m.is_finite() || y_m.is_some_and(|y| !y.is_finite()) {
+        return Err(ReliefError::NonFiniteCoordinate {
+            axis: "xz_y".to_string(),
+        });
+    }
+    let sample: SplitGradingSample = sample_split_grading_mask(x_m, y_m, z_m, plan, field, solution);
+    Ok((sample.graded_elevation_q, sample.kind))
+}
+

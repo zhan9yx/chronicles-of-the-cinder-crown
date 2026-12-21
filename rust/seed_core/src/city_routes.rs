@@ -672,4 +672,105 @@ impl CityRouteGraph {
         }
         Ok(())
     }
+
+    /// v0.5.0 adapter: build a multi-layer [`CityRouteGraph`] directly from a solved
+    /// [`crate::relief::StreetGraph`] without altering any v0.4 legacy save graph behavior.
+    ///
+    /// Preserves strict multi-layer bridge-over / alley-under separation (each node keeps its
+    /// explicit `id`, vertical `y_mm`, and `layer_N_tier_T` zone tag; edges connect ONLY
+    /// explicit node IDs and reject same-XZ vertical teleports) and enforces `Cart` rejection
+    /// on all `StairStreet` or stair-bearing edges.
+    pub fn from_v05_street_graph(street_graph: &crate::relief::StreetGraph) -> Self {
+        use crate::relief::{AVATAR_MAX_STEP_Q, Q, StreetKind};
+
+        let mut g = Self::new();
+        g.rev = street_graph.revision.city_layout_revision.max(1);
+
+        let mut node_layers: BTreeMap<&str, (i8, [Q; 3])> = BTreeMap::new();
+        for node in &street_graph.nodes {
+            node_layers.insert(node.id.as_str(), (node.layer, node.position_q));
+            g.add_node(RouteNode {
+                id: node.id.clone(),
+                zone_id: format!("layer_{}_tier_{}", node.layer, node.tier),
+                tier: node.tier,
+                x_mm: node.position_q[0].to_mm_floor(),
+                y_mm: node.position_q[1].to_mm_floor(),
+                z_mm: node.position_q[2].to_mm_floor(),
+            });
+        }
+
+        for edge in &street_graph.edges {
+            let (Some(&(from_layer, from_q)), Some(&(to_layer, to_q))) = (
+                node_layers.get(edge.from_node.as_str()),
+                node_layers.get(edge.to_node.as_str()),
+            ) else {
+                continue;
+            };
+            let dx = to_q[0].to_meters() - from_q[0].to_meters();
+            let dz = to_q[2].to_meters() - from_q[2].to_meters();
+            let horiz = (dx * dx + dz * dz).sqrt();
+            let dy_q = Q(to_q[1].0.abs_diff(from_q[1].0) as i64);
+            // Never import an illegal same-XZ cross-layer vertical jump.
+            if from_layer != to_layer && horiz < 0.5 && dy_q > AVATAR_MAX_STEP_Q {
+                continue;
+            }
+
+            let is_stair = edge.kind == StreetKind::StairStreet || !edge.stair_flights.is_empty();
+            let kind = if is_stair || !edge.allows_cart {
+                EdgeKind::Stair
+            } else {
+                EdgeKind::Road
+            };
+            let raw_deg_x100 = if edge.grade.is_finite() {
+                (edge.grade.abs().atan().to_degrees() * 100.0)
+                    .round()
+                    .clamp(0.0, 9_000.0) as u32
+            } else {
+                9_000
+            };
+            let grade_deg_x100 = if !edge.allows_cart && kind != EdgeKind::Stair {
+                raw_deg_x100.max(1_501)
+            } else {
+                raw_deg_x100
+            };
+            let length_mm = (edge.horizontal_length_m.max(0.001) * 1_000.0)
+                .round()
+                .min(f64::from(u32::MAX)) as u32;
+            let clear_width_mm = edge
+                .width_q
+                .to_mm_floor()
+                .clamp(0, i64::from(u32::MAX)) as u32;
+            let clear_height_mm = if edge.clearance_above_q == Q::MAX {
+                50_000
+            } else {
+                edge.clearance_above_q
+                    .to_mm_floor()
+                    .clamp(0, i64::from(u32::MAX)) as u32
+            };
+            let weight_factor_x100 = match edge.kind {
+                StreetKind::MainAxis | StreetKind::NormalStreet => 100,
+                StreetKind::SteepStreet => 105,
+                StreetKind::StairStreet => 115,
+                StreetKind::SwitchbackBridge => 108,
+            };
+
+            g.add_edge(RouteEdge {
+                id: edge.id.clone(),
+                from: edge.from_node.clone(),
+                to: edge.to_node.clone(),
+                kind,
+                length_mm: length_mm.max(1),
+                clear_width_mm,
+                clear_height_mm,
+                water_depth_mm: 0,
+                grade_deg_x100,
+                curfew_closed: false,
+                bidirectional: true,
+                disabled: !edge.allows_pedestrian && !edge.allows_cart,
+                weight_factor_x100,
+            });
+        }
+
+        g
+    }
 }

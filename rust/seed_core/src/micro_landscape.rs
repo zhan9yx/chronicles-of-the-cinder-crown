@@ -942,6 +942,56 @@ impl MicroLandscapeEngine {
         *self = candidate;
         Ok(computed)
     }
+
+    /// Export placed diorama inner clearings as v0.5 [`crate::relief::ProtectedVolume`] records
+    /// so v0.5 habitat sampling never spawns canopy trees or boulders inside scenic focal clearings.
+    pub fn v05_diorama_exclusion_volumes(&self) -> Vec<crate::relief::ProtectedVolume> {
+        self.instances
+            .iter()
+            .map(|inst| crate::relief::ProtectedVolume {
+                id: format!("diorama_clearing_{}", inst.id),
+                kind: "micro_landscape_diorama".to_string(),
+                geometry: crate::relief::ProtectedGeometry::cylinder(
+                    f64::from(inst.world_pos[0]),
+                    f64::from(inst.world_pos[2]),
+                    f64::from((inst.terrain_stamp.inner_radius_m + 2.5).max(3.0)),
+                ),
+                min_y: f64::from(inst.world_pos[1]) - 8.0,
+                max_y: f64::from(inst.world_pos[1]) + 24.0,
+                clearance_m: 0.5,
+                locked: true,
+            })
+            .collect()
+    }
+
+    /// Bridge v0.4 placed scenic dioramas cleanly into the v0.5 multi-tier habitat sampler
+    /// (`crate::relief::habitat`) without mutating or breaking any legacy v0.4 scatter paths.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sample_v05_habitat_tile(
+        &self,
+        tile_x: i32,
+        tile_z: i32,
+        tile_size_m: f64,
+        query: &dyn crate::relief::SurfaceQuery,
+        macro_field: &dyn crate::relief::MacroField,
+        plan: &crate::relief::ReliefSitePlan,
+        seed: u64,
+    ) -> crate::relief::HabitatTile {
+        let config = crate::relief::habitat::HabitatSamplerConfig {
+            extra_protected_volumes: self.v05_diorama_exclusion_volumes(),
+            ..Default::default()
+        };
+        crate::relief::habitat::sample_habitat_with_config(
+            tile_x,
+            tile_z,
+            tile_size_m,
+            query,
+            macro_field,
+            plan,
+            seed,
+            &config,
+        )
+    }
 }
 
 #[derive(Serialize)]
