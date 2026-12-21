@@ -18,7 +18,7 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
-import { MASTER, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { entry as deerRaw } from './fam_deer.js';
 import { entry as hareRaw } from './fam_hare.js';
 import { entry as redFoxRaw } from './fam_red_fox.js';
@@ -119,51 +119,6 @@ function createSparrowMotionFit(vs) {
 }
 
 const SPARROW_YOUNG_MOTION_FIT = createSparrowMotionFit(0.0055);
-
-function attachSparrowLiveEyes(handle, ctx = {}) {
-  const head = handle?.joints?.head;
-  if (!head || !Array.isArray(head.buffers)) return;
-  // Always anchor live eyes in base LOD0 metric units (0.007 m adult / 0.0055 m young)
-  // so LOD1 downsampling (2x stats.voxelSizeMeters) never doubles eye offset into mid-air.
-  const isYoung = ctx?.look?.rank === 'young';
-  const baseVs = isYoung ? 0.0055 : 0.007;
-  const vs = baseVs;
-  const g = grid(13, 8, 8, vs);
-  const anchor = [6, 0, 0];
-  for (const s of [-1, 1]) {
-    g.set(anchor[0] + s * 4, 3, 4, 0x161416, 'eye_cornea');
-    g.set(anchor[0] + s * 4, 4, 4, 0x161416, 'eye_cornea');
-    g.set(anchor[0] + s * 5, 4, 5, 0xffffff, 'eye_cornea');
-    g.set(anchor[0] + s * 4, 5, 4, 0x7e3921, 'eyelid_skin');
-    g.set(anchor[0] + s * 4, 2, 4, 0xf6f2ea, 'eyelid_skin');
-  }
-  const mesh = g.meshWithBakedAO();
-  const lo = [Infinity, Infinity, Infinity];
-  for (let i = 0; i < g.cells.length; i += 1) {
-    if (g.cells[i]) {
-      lo[0] = Math.min(lo[0], i % g.dimX);
-      lo[1] = Math.min(lo[1], Math.floor(i / g._strideY));
-      lo[2] = Math.min(lo[2], Math.floor(i / g.dimX) % g.dimZ);
-    }
-  }
-  const axes = ['x', 'y', 'z'];
-  for (let i = 0; i < 3; i += 1) {
-    const delta = (lo[i] - anchor[i]) * vs - mesh.bounds.min[axes[i]];
-    for (const b of mesh.buffers) {
-      for (let j = i; j < b.positions.length; j += 3) b.positions[j] += delta;
-    }
-  }
-  for (const b of mesh.buffers) {
-    head.buffers.push(b);
-  }
-  if (handle.stats && mesh.stats) {
-    for (const key of ['vertexCount', 'triangleCount', 'drawCalls', 'solidVoxels']) {
-      if (typeof handle.stats[key] === 'number' && typeof mesh.stats[key] === 'number') {
-        handle.stats[key] += mesh.stats[key];
-      }
-    }
-  }
-}
 
 function freezeBounds(hx, hy, hz) {
   return Object.freeze({
@@ -396,9 +351,7 @@ const sparrowEntry = buildWildlifeEntry(sparrowRaw, {
   buildVisualHook(raw, ctx) {
     const isYoung = ctx?.look?.rank === 'young';
     const fit = ctx?.motionFit === SPARROW_MOTION_FIT && isYoung ? SPARROW_YOUNG_MOTION_FIT : ctx?.motionFit;
-    const handle = raw.buildVisual(fit !== ctx?.motionFit ? { ...ctx, motionFit: fit } : ctx);
-    attachSparrowLiveEyes(handle, ctx);
-    return handle;
+    return raw.buildVisual(fit !== ctx?.motionFit ? { ...ctx, motionFit: fit } : ctx);
   },
 });
 
