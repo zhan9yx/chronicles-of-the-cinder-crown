@@ -508,20 +508,34 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   g.box(A - 5, 0, C - 5, B + 5, 1, D_WALL + 5, mat.riverDark);
   g.box(A - 4, FLOOR1_TOP, C - 4, B + 4, FLOOR1_TOP, D_WALL + 4, mat.stoneTrim);
 
-  // ArchitecturalRelief pilasters on workshop masonry facades (within plinth footprint)
+  // ArchitecturalRelief pilasters clamped strictly below main eaves & sloped east lean-to roof
   const wfFront = wallFrame(g, 'front', D_WALL);
   const wfRear = wallFrame(g, 'rear', C);
   const wfLeft = wallFrame(g, 'left', A);
   const wfRight = wallFrame(g, 'right', B);
-  for (const px of [A + 14, A + 56, B - 56, B - 14]) {
-    steppedPier(wfFront, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 6, half: 2, stone: 0x5b6268, trim: 0x7e8388 });
-    steppedPier(wfRear, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 6, half: 2, stone: 0x5b6268, trim: 0x7e8388 });
+  const leanRoofUndersideAt = (vx) => Math.round(PLATE - 2 - Math.max(0, vx - MAIN_X1) * 0.48);
+  // Main workshop front & rear walls (solid masonry outside portals/windows, below main PLATE eaves)
+  for (const px of [A + 8, MAIN_MID - 21, MAIN_MID + 21, MAIN_X1 - 6]) {
+    steppedPier(wfFront, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 6, half: 2, stone: mat.riverStone, trim: mat.stoneTrim });
   }
-  for (const pz of [C + 16, Math.floor((C + D_WALL) * 0.5), D_WALL - 16]) {
-    steppedPier(wfLeft, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE - 6, half: 2, stone: 0x5b6268, trim: 0x7e8388 });
-    steppedPier(wfRight, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE - 6, half: 2, stone: 0x5b6268, trim: 0x7e8388 });
+  for (const px of [A + 26, MAIN_MID + 21, MAIN_X1 - 5]) {
+    steppedPier(wfRear, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 6, half: 2, stone: mat.riverStone, trim: mat.stoneTrim });
   }
-  archRing(wfRear, { center: Math.floor((A + B) * 0.5), spring: FLOOR1_TOP + 34, radius: 14, thickness: 3, depth: 2, stone: 0x7e8388, joint: 0x454c52, key: 0xc99a38 });
+  // Lean-to north back wall piers clamped strictly below LEAN_EAVE_Y and local sloped roof underside
+  for (const px of [MAIN_X1 + 20, B - 12]) {
+    const leanSpring = Math.min(LEAN_EAVE_Y - 4, leanRoofUndersideAt(px + 4) - 4);
+    steppedPier(wfRear, { center: px, base: FLOOR1_TOP + 1, spring: leanSpring, half: 2, stone: mat.riverStone, trim: mat.stoneTrim });
+  }
+  // West main hall flank piers (between windows, strictly below main PLATE eaves)
+  for (const pz of [C + 10, C + 42, D_WALL - 42, D_WALL - 10]) {
+    steppedPier(wfLeft, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE - 6, half: 2, stone: mat.riverStone, trim: mat.stoneTrim });
+  }
+  // East lean-to colonnade piers aligned with real timber posts, clamped strictly below lean-to overhang (y=61 at x=B+4)
+  const eastColonnadeSpring = Math.min(LEAN_EAVE_Y - 6, leanRoofUndersideAt(B + 4) - 3);
+  for (const pz of [C + 28, C + 56, C + 84]) {
+    steppedPier(wfRight, { center: pz, base: FLOOR1_TOP + 1, spring: eastColonnadeSpring, half: 2, stone: mat.riverStone, trim: mat.stoneTrim });
+  }
+  archRing(wfRear, { center: MAIN_MID, spring: FLOOR1_TOP + 34, radius: 13, thickness: 3, depth: 2, stone: mat.stoneTrim, joint: mat.riverDark, key: mat.brass });
 
   // South cobble log-yard apron & entry step grounded flush to Y = 0
   g.box(A + 16, 0, D_WALL + 1, B - 2, FLOOR1_TOP, D_WALL + 10, mat.riverStone);

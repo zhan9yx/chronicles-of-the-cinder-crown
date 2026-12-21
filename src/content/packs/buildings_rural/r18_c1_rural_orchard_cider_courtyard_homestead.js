@@ -514,18 +514,23 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   // =========================================================================
   // 1. GROUNDED COMPOUND PLINTH, SUNLIT FLAGSTONE COURTYARD & DRY-STONE WALL
   // =========================================================================
-  // ArchitecturalRelief stone pilasters on compound walls (within plinth footprint)
+  // ArchitecturalRelief stone pilasters on compound walls (clamped to local wall heights)
   const wfRear = wallFrame(g, 'rear', C);
   const wfLeft = wallFrame(g, 'left', A);
   const wfRight = wallFrame(g, 'right', B);
   for (const px of [A + 18, MID - 28, MID + 28, B - 18]) {
-    steppedPier(wfRear, { center: px, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: 0x8a8477, trim: 0xb5ae9e });
+    steppedPier(wfRear, { center: px, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: mat.limestoneBase, trim: mat.limestoneTrim });
   }
+  // West main 2-story farmhouse wall (z <= NORTH_D) uses full 1F height; low courtyard wall (z > NORTH_D, y <= 22) clamped to y=20
+  for (const pz of [C + 20, C + 54]) {
+    steppedPier(wfLeft, { center: pz, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: mat.limestoneBase, trim: mat.limestoneTrim });
+  }
+  steppedPier(wfLeft, { center: C + 88, base: FLOOR1_TOP + 1, spring: 20, half: 2, stone: mat.limestoneBase, trim: mat.limestoneTrim });
+  // East 2-story farmhouse + 1-story cider wing wall (WING_PLATE = 54) supports full 1F pilaster height
   for (const pz of [C + 20, C + 54, C + 88]) {
-    steppedPier(wfLeft, { center: pz, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: 0x8a8477, trim: 0xb5ae9e });
-    steppedPier(wfRight, { center: pz, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: 0x8a8477, trim: 0xb5ae9e });
+    steppedPier(wfRight, { center: pz, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: mat.limestoneBase, trim: mat.limestoneTrim });
   }
-  archRing(wfRear, { center: MID, spring: FLOOR1_TOP + 32, radius: 13, thickness: 3, depth: 2, stone: 0xb5ae9e, joint: 0x6e695e, key: 0xd4a438 });
+  archRing(wfRear, { center: MID, spring: FLOOR1_TOP + 32, radius: 13, thickness: 3, depth: 2, stone: mat.limestoneTrim, joint: mat.limestoneDark, key: mat.brass });
 
   // Full compound limestone plinth grounded flush on Y = 0
   g.box(A - 3, 0, C - 3, B + 3, FLOOR1_TOP, D_YARD + 3, mat.limestoneBase);
