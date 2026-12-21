@@ -171,3 +171,4 @@ pub use world_gen::{
 };
 
 include!(concat!(env!("OUT_DIR"), "/generated_modules.rs"));
+pub mod mill_vertical_slice;

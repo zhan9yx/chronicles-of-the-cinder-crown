@@ -9,6 +9,9 @@
 
 use godot::prelude::*;
 use seed_core::clock::{RationalClock, Season};
+use seed_core::mill_vertical_slice::{
+    HydroMillVerticalSlice, MILL_QUEST_ID, MillStepTelemetry,
+};
 use seed_core::rule_pack::RulePack;
 use seed_core::seed_session::{SeedSession, SessionStepReport};
 use seed_core::serde_json::{self, Map, Value};
@@ -75,6 +78,8 @@ pub struct SeedRuntimeNode {
     base: Base<Node>,
     /// Sole authoritative simulation state, logical clock, revision counter, and dedup ledger.
     session: SeedSession,
+    /// Authoritative V03-N hydro-mill vertical-slice state machine (sluice, wheel, PowerLedger, fluid, quest).
+    mill_slice: HydroMillVerticalSlice,
     rational_clock: RationalClock,
     lifecycle: LifecycleState,
     epoch: u64,
@@ -91,6 +96,7 @@ impl INode for SeedRuntimeNode {
         Self {
             base,
             session: SeedSession::new_from_seed(1),
+            mill_slice: HydroMillVerticalSlice::new(),
             rational_clock: RationalClock::new_60hz(),
             lifecycle: LifecycleState::Cold,
             epoch: 0,
@@ -180,6 +186,7 @@ impl SeedRuntimeNode {
         if self.reentry_locked {
             dict.set("ok", false);
             dict.set("code", "reentrancy_rejected");
+            dict.set("reason", "reentrancy_rejected");
             dict.set("revision", self.session.revision as i64);
             dict.set("error", "re-entrant call rejected");
             return dict;
@@ -190,6 +197,7 @@ impl SeedRuntimeNode {
         ) {
             dict.set("ok", false);
             dict.set("code", "unavailable");
+            dict.set("reason", "session_closed");
             dict.set("revision", self.session.revision as i64);
             dict.set("error", "runtime session is closed");
             return dict;
@@ -200,6 +208,7 @@ impl SeedRuntimeNode {
         if cid.trim().is_empty() || cid.trim().len() > MAX_COMMAND_ID_LEN {
             dict.set("ok", false);
             dict.set("code", "invalid_schema");
+            dict.set("reason", "invalid_command_id");
             dict.set("revision", self.session.revision as i64);
             dict.set("error", "cmd_id must be 1..=128 non-empty chars");
             return dict;
@@ -207,6 +216,7 @@ impl SeedRuntimeNode {
         if raw_cmd.len() > MAX_COMMAND_PAYLOAD_BYTES {
             dict.set("ok", false);
             dict.set("code", "invalid_schema");
+            dict.set("reason", "payload_too_large");
             dict.set("revision", self.session.revision as i64);
             dict.set("error", "cmd_json exceeds size limit");
             return dict;
@@ -214,6 +224,12 @@ impl SeedRuntimeNode {
 
         self.reentry_locked = true;
         self.ensure_running_if_cold();
+
+        if let Some(mill_dict) = self.try_dispatch_mill_command(cid.trim(), &raw_cmd) {
+            self.reentry_locked = false;
+            return mill_dict;
+        }
+
         let reply_str = self
             .session
             .dispatch_command_with_id(cid.trim(), &raw_cmd);
@@ -236,11 +252,29 @@ impl SeedRuntimeNode {
                 let gv = json_to_variant(v);
                 dict.set(k.as_str(), &gv);
             }
+            if !ok {
+                if !map.contains_key("reason") {
+                    let reason = map
+                        .get("code")
+                        .and_then(Value::as_str)
+                        .unwrap_or("command_rejected");
+                    dict.set("reason", reason);
+                }
+                if !map.contains_key("error") {
+                    let err_msg = map
+                        .get("code")
+                        .and_then(Value::as_str)
+                        .unwrap_or("command rejected");
+                    dict.set("error", err_msg);
+                }
+            }
             dict.set("seq", self.seq as i64);
             dict.set("raw_json", reply_str.as_str());
         } else {
             dict.set("ok", false);
             dict.set("code", "internal_error");
+            dict.set("reason", "internal_error");
+            dict.set("error", "malformed runtime command reply");
             dict.set("revision", self.session.revision as i64);
             dict.set("raw_json", reply_str.as_str());
         }
@@ -315,6 +349,166 @@ impl SeedRuntimeNode {
         };
         self.reentry_locked = false;
         ok
+    }
+
+    // -------------------------------------------------------------------------
+    // V03-N Authoritative Hydro-Mill Mechanical Work, Power Ledger & Quest API
+    // -------------------------------------------------------------------------
+
+    /// Set the authoritative sluice gate aperture in `[0.0, 1.0]`.
+    /// Rejects out-of-range or non-finite values fail-closed (`ok: false`).
+    #[func]
+    pub fn mill_set_sluice(&mut self, aperture: f32) -> VarDictionary {
+        if let Some(err_dict) = self.check_mill_guard() {
+            return err_dict;
+        }
+        self.reentry_locked = true;
+        self.ensure_running_if_cold();
+        let dict = self.mill_set_sluice_inner(aperture);
+        self.reentry_locked = false;
+        dict
+    }
+
+    /// Advance coupled hydro-mill physics (sluice weir discharge -> waterwheel torque & RPM ->
+    /// single-spend PowerLedger -> authoritative 36 J/sack mill grinding orders).
+    #[func]
+    pub fn mill_step_physics(&mut self, dt_sec: f32) -> VarDictionary {
+        if let Some(err_dict) = self.check_mill_guard() {
+            return err_dict;
+        }
+        if self.paused {
+            let mut dict = self.mill_telemetry_dict(&self.mill_slice.telemetry(0.0, 0));
+            dict.set("paused", true);
+            return dict;
+        }
+        self.reentry_locked = true;
+        self.ensure_running_if_cold();
+        let dict = self.mill_step_physics_inner(dt_sec);
+        self.reentry_locked = false;
+        dict
+    }
+
+    /// Lock or unlock the waterwheel drive shaft for physical zero-work reaction verification.
+    #[func]
+    pub fn mill_set_shaft_locked(&mut self, locked: bool) -> VarDictionary {
+        if let Some(err_dict) = self.check_mill_guard() {
+            return err_dict;
+        }
+        self.reentry_locked = true;
+        self.ensure_running_if_cold();
+        let telemetry = self.mill_slice.set_shaft_locked(locked);
+        self.seq = self.seq.saturating_add(1);
+        let dict = self.mill_telemetry_dict(&telemetry);
+        self.reentry_locked = false;
+        dict
+    }
+
+    /// Scoop conserved water from the canal plunge pool into the wooden bucket.
+    #[func]
+    pub fn mill_bucket_scoop(&mut self, liters: f32) -> VarDictionary {
+        if let Some(err_dict) = self.check_mill_guard() {
+            return err_dict;
+        }
+        self.reentry_locked = true;
+        self.ensure_running_if_cold();
+        let dict = self.mill_bucket_scoop_inner(liters);
+        self.reentry_locked = false;
+        dict
+    }
+
+    /// Pour conserved water from the wooden bucket into the blue-stone mill trough.
+    #[func]
+    pub fn mill_bucket_pour_trough(&mut self, liters: f32) -> VarDictionary {
+        if let Some(err_dict) = self.check_mill_guard() {
+            return err_dict;
+        }
+        self.reentry_locked = true;
+        self.ensure_running_if_cold();
+        let dict = self.mill_bucket_pour_trough_inner(liters);
+        self.reentry_locked = false;
+        dict
+    }
+
+    /// Accept the `q_hydro_mill` contract from Tomas (Stage 0 -> Stage 1/2).
+    #[func]
+    pub fn mill_accept_contract(&mut self) -> VarDictionary {
+        if let Some(err_dict) = self.check_mill_guard() {
+            return err_dict;
+        }
+        self.reentry_locked = true;
+        self.ensure_running_if_cold();
+        let dict = self.mill_accept_contract_inner();
+        self.reentry_locked = false;
+        dict
+    }
+
+    /// Atomically settle `q_hydro_mill` once real flour (`>= 2` sacks via PowerLedger) and
+    /// conserved trough water (`>= 10.0 L` via bucket pour) are verified. Strictly idempotent;
+    /// second claim always rejects with `ok: false, reason: "already_settled"`.
+    #[func]
+    pub fn mill_settle_contract(&mut self) -> VarDictionary {
+        if let Some(err_dict) = self.check_mill_guard() {
+            return err_dict;
+        }
+        self.reentry_locked = true;
+        self.ensure_running_if_cold();
+        let dict = self.mill_settle_contract_inner();
+        self.reentry_locked = false;
+        dict
+    }
+
+    /// Query live authoritative hydro-mill telemetry without mutating state.
+    #[func]
+    pub fn mill_query_state(&self) -> VarDictionary {
+        self.mill_telemetry_dict(&self.mill_slice.telemetry(0.0, 0))
+    }
+
+    /// Capture a bit-exact, SHA-256 signed JSON snapshot of the hydro-mill vertical slice.
+    #[func]
+    pub fn mill_get_state_json(&self) -> GString {
+        match self.mill_slice.to_snapshot_json() {
+            Ok(json) => GString::from(json.as_str()),
+            Err(err) => {
+                let mut map = Map::new();
+                map.insert("ok".to_string(), Value::Bool(false));
+                map.insert("code".to_string(), Value::String(err.code().to_string()));
+                map.insert("reason".to_string(), Value::String(err.code().to_string()));
+                map.insert("error".to_string(), Value::String(err.to_string()));
+                GString::from(Value::Object(map).to_string().as_str())
+            }
+        }
+    }
+
+    /// Verify and atomically restore a signed hydro-mill JSON snapshot (F5/F9 cold restore).
+    /// Returns `false` and leaves live state untouched on any digest or invariant mismatch.
+    #[func]
+    pub fn mill_restore_state_json(&mut self, json: GString) -> bool {
+        if self.reentry_locked
+            || matches!(
+                self.lifecycle,
+                LifecycleState::Quiescing | LifecycleState::Closed
+            )
+        {
+            return false;
+        }
+        self.reentry_locked = true;
+        let ok = match HydroMillVerticalSlice::from_snapshot_json(&json.to_string()) {
+            Ok(restored) => {
+                self.mill_slice = restored;
+                self.seq = self.seq.saturating_add(1);
+                true
+            }
+            Err(_) => false,
+        };
+        self.reentry_locked = false;
+        ok
+    }
+
+    /// Return the 64-character lowercase FIPS 180-4 SHA-256 hex digest of the live hydro-mill state.
+    #[func]
+    pub fn mill_get_digest(&self) -> GString {
+        let digest = self.mill_slice.state_digest_sha256();
+        GString::from(digest.as_str())
     }
 
     /// Return the most recent `limit` causal journal / `explain()` records as JSON
@@ -1143,6 +1337,7 @@ impl SeedRuntimeNode {
         next_session.scope.epoch = self.epoch;
         next_session.scope.world = world_id.clone();
         self.session = next_session;
+        self.mill_slice = HydroMillVerticalSlice::new();
         self.rational_clock = RationalClock::new_60hz();
         self.paused = false;
         self.world_id = world_id;
@@ -1497,6 +1692,352 @@ impl SeedRuntimeNode {
             command_id,
             summary,
         });
+    }
+
+    fn check_mill_guard(&self) -> Option<VarDictionary> {
+        if self.reentry_locked {
+            return Some(self.mill_error_dict(
+                "reentrancy_rejected",
+                "re-entrant call rejected",
+            ));
+        }
+        if matches!(
+            self.lifecycle,
+            LifecycleState::Quiescing | LifecycleState::Closed
+        ) {
+            return Some(self.mill_error_dict(
+                "session_closed",
+                "runtime session is closed",
+            ));
+        }
+        None
+    }
+
+    fn mill_error_dict(&self, reason: &str, error_msg: &str) -> VarDictionary {
+        let mut dict = VarDictionary::new();
+        dict.set("ok", false);
+        dict.set("code", reason);
+        dict.set("reason", reason);
+        dict.set("error", error_msg);
+        dict.set("quest_id", MILL_QUEST_ID);
+        dict.set("quest_stage", self.mill_slice.quest_stage.as_u8() as i64);
+        dict.set("quest_stage_name", self.mill_slice.quest_stage.as_str());
+        dict.set("flour_sacks", self.mill_slice.flour_sacks as i64);
+        dict.set("trough_liters", self.mill_slice.trough_liters());
+        dict.set("ready_to_settle", self.mill_slice.ready_to_settle());
+        dict.set("revision", self.session.revision as i64);
+        dict.set("seq", self.seq as i64);
+        dict
+    }
+
+    fn mill_telemetry_dict(&self, t: &MillStepTelemetry) -> VarDictionary {
+        let mut dict = VarDictionary::new();
+        dict.set("ok", true);
+        dict.set("dt_sec", t.dt_sec);
+        dict.set("sluice_aperture", t.sluice_aperture);
+        dict.set("discharge_m3s", t.discharge_m3s);
+        dict.set("wheel_rpm", t.wheel_rpm);
+        dict.set("wheel_omega_rad_s", t.wheel_omega_rad_s);
+        dict.set("wheel_angle_rad", t.wheel_angle_rad);
+        dict.set("fluid_torque_nm", t.fluid_torque_nm);
+        dict.set("reaction_torque_nm", t.reaction_torque_nm);
+        dict.set("mechanical_power_w", t.mechanical_power_w);
+        dict.set("load_power_w", t.load_power_w);
+        dict.set("accumulated_j", t.accumulated_j);
+        dict.set("available_power_j", t.available_power_j);
+        dict.set("consumed_power_j", t.consumed_power_j);
+        dict.set(
+            "required_power_per_sack_j",
+            t.required_power_per_sack_j as i64,
+        );
+        dict.set(
+            "power_conservation_error_j",
+            t.power_conservation_error_j as i64,
+        );
+        dict.set("flour_sacks", t.flour_sacks as i64);
+        dict.set("total_flour_produced", t.total_flour_produced as i64);
+        dict.set("delivered_flour_sacks", t.delivered_flour_sacks as i64);
+        dict.set("step_flour_produced", t.step_flour_produced as i64);
+        dict.set("grain_remaining", t.grain_remaining as i64);
+        dict.set("bucket_liters", t.bucket_liters);
+        dict.set("trough_liters", t.trough_liters);
+        dict.set("canal_liters", t.canal_liters);
+        dict.set("mass_conservation_error_l", t.mass_conservation_error_l);
+        dict.set("quest_id", MILL_QUEST_ID);
+        dict.set("quest_stage", t.quest_stage.as_u8() as i64);
+        dict.set("quest_stage_name", t.quest_stage.as_str());
+        dict.set("ready_to_settle", t.ready_to_settle);
+        dict.set("step_count", t.step_count as i64);
+        dict.set("sim_time_s", t.sim_time_s);
+        dict.set("shaft_locked", t.shaft_locked);
+        dict.set("player_coins", self.mill_slice.player_coins as i64);
+        dict.set("player_xp", self.mill_slice.player_xp as i64);
+        dict.set("guild_reputation", self.mill_slice.guild_reputation as i64);
+        dict.set("seq", self.seq as i64);
+        dict
+    }
+
+    fn mill_set_sluice_inner(&mut self, aperture: f32) -> VarDictionary {
+        match self.mill_slice.set_sluice_aperture(aperture) {
+            Ok(out) => {
+                self.seq = self.seq.saturating_add(1);
+                let mut summary = Map::new();
+                summary.insert("aperture".to_string(), Value::from(out.sluice_aperture));
+                summary.insert("discharge_m3s".to_string(), Value::from(out.discharge_m3s));
+                self.push_delta("mill_set_sluice", None, Value::Object(summary));
+
+                let mut dict = VarDictionary::new();
+                dict.set("ok", true);
+                dict.set("sluice_aperture", out.sluice_aperture);
+                dict.set("gate_flow_factor", out.gate_flow_factor);
+                dict.set("discharge_m3s", out.discharge_m3s);
+                dict.set("stream_connected", out.stream_connected);
+                dict.set("wheel_rpm", out.wheel_rpm);
+                dict.set("quest_id", MILL_QUEST_ID);
+                dict.set("quest_stage", out.quest_stage.as_u8() as i64);
+                dict.set("quest_stage_name", out.quest_stage.as_str());
+                dict.set("ready_to_settle", out.ready_to_settle);
+                dict.set("seq", self.seq as i64);
+                dict
+            }
+            Err(err) => self.mill_error_dict(err.code(), &err.to_string()),
+        }
+    }
+
+    fn mill_step_physics_inner(&mut self, dt_sec: f32) -> VarDictionary {
+        match self.mill_slice.step_physics(dt_sec) {
+            Ok(telemetry) => {
+                if dt_sec > 0.0 {
+                    self.seq = self.seq.saturating_add(1);
+                }
+                self.mill_telemetry_dict(&telemetry)
+            }
+            Err(err) => self.mill_error_dict(err.code(), &err.to_string()),
+        }
+    }
+
+    fn mill_bucket_scoop_inner(&mut self, liters: f32) -> VarDictionary {
+        match self.mill_slice.bucket_scoop(liters) {
+            Ok(out) => {
+                self.seq = self.seq.saturating_add(1);
+                let mut summary = Map::new();
+                summary.insert("scooped_liters".to_string(), Value::from(out.scooped_liters));
+                summary.insert("bucket_liters".to_string(), Value::from(out.bucket_liters));
+                self.push_delta("mill_bucket_scoop", None, Value::Object(summary));
+
+                let mut dict = VarDictionary::new();
+                dict.set("ok", true);
+                dict.set("requested_liters", out.requested_liters);
+                dict.set("scooped_liters", out.scooped_liters);
+                dict.set("bucket_liters", out.bucket_liters);
+                dict.set("bucket_capacity_liters", out.bucket_capacity_liters);
+                dict.set("canal_liters", out.canal_liters);
+                dict.set("trough_liters", out.trough_liters);
+                dict.set("mass_conservation_error_l", out.mass_conservation_error_l);
+                dict.set("quest_id", MILL_QUEST_ID);
+                dict.set("quest_stage", out.quest_stage.as_u8() as i64);
+                dict.set("quest_stage_name", out.quest_stage.as_str());
+                dict.set("ready_to_settle", out.ready_to_settle);
+                dict.set("seq", self.seq as i64);
+                dict
+            }
+            Err(err) => self.mill_error_dict(err.code(), &err.to_string()),
+        }
+    }
+
+    fn mill_bucket_pour_trough_inner(&mut self, liters: f32) -> VarDictionary {
+        match self.mill_slice.bucket_pour_trough(liters) {
+            Ok(out) => {
+                self.seq = self.seq.saturating_add(1);
+                let mut summary = Map::new();
+                summary.insert("poured_liters".to_string(), Value::from(out.poured_liters));
+                summary.insert("trough_liters".to_string(), Value::from(out.trough_liters));
+                self.push_delta("mill_bucket_pour_trough", None, Value::Object(summary));
+
+                let mut dict = VarDictionary::new();
+                dict.set("ok", true);
+                dict.set("requested_liters", out.requested_liters);
+                dict.set("poured_liters", out.poured_liters);
+                dict.set("accepted_liters", out.accepted_liters);
+                dict.set("overflow_liters", out.overflow_liters);
+                dict.set("bucket_liters", out.bucket_liters);
+                dict.set("trough_liters", out.trough_liters);
+                dict.set("trough_target_liters", out.trough_target_liters);
+                dict.set("trough_satisfied", out.trough_satisfied);
+                dict.set("mass_conservation_error_l", out.mass_conservation_error_l);
+                dict.set("quest_id", MILL_QUEST_ID);
+                dict.set("quest_stage", out.quest_stage.as_u8() as i64);
+                dict.set("quest_stage_name", out.quest_stage.as_str());
+                dict.set("ready_to_settle", out.ready_to_settle);
+                dict.set("seq", self.seq as i64);
+                dict
+            }
+            Err(err) => self.mill_error_dict(err.code(), &err.to_string()),
+        }
+    }
+
+    fn mill_accept_contract_inner(&mut self) -> VarDictionary {
+        match self.mill_slice.accept_contract() {
+            Ok(out) => {
+                self.seq = self.seq.saturating_add(1);
+                let mut summary = Map::new();
+                summary.insert("quest_id".to_string(), Value::String(out.quest_id.clone()));
+                summary.insert(
+                    "quest_stage".to_string(),
+                    Value::from(out.quest_stage.as_u8()),
+                );
+                self.push_delta("mill_accept_contract", None, Value::Object(summary));
+
+                let mut dict = VarDictionary::new();
+                dict.set("ok", true);
+                dict.set("quest_id", out.quest_id.as_str());
+                dict.set("overseer_npc_id", out.overseer_npc_id.as_str());
+                dict.set("quest_stage", out.quest_stage.as_u8() as i64);
+                dict.set("quest_stage_name", out.quest_stage.as_str());
+                dict.set("required_flour_sacks", out.required_flour_sacks as i64);
+                dict.set(
+                    "required_power_per_sack_j",
+                    out.required_power_per_sack_j as i64,
+                );
+                dict.set("required_trough_liters", out.required_trough_liters);
+                dict.set("flour_sacks", out.flour_sacks as i64);
+                dict.set("trough_liters", out.trough_liters);
+                dict.set("ready_to_settle", out.ready_to_settle);
+                dict.set("seq", self.seq as i64);
+                dict
+            }
+            Err(err) => self.mill_error_dict(err.code(), &err.to_string()),
+        }
+    }
+
+    fn mill_settle_contract_inner(&mut self) -> VarDictionary {
+        match self.mill_slice.settle_contract() {
+            Ok(receipt) => {
+                self.session.player_coins = self
+                    .session
+                    .player_coins
+                    .saturating_add(receipt.coins_awarded);
+                self.seq = self.seq.saturating_add(1);
+                let mut summary = Map::new();
+                summary.insert(
+                    "receipt_id".to_string(),
+                    Value::String(receipt.receipt_id.clone()),
+                );
+                summary.insert(
+                    "coins_awarded".to_string(),
+                    Value::from(receipt.coins_awarded),
+                );
+                summary.insert("xp_awarded".to_string(), Value::from(receipt.xp_awarded));
+                summary.insert(
+                    "reputation_awarded".to_string(),
+                    Value::from(receipt.reputation_awarded),
+                );
+                self.push_delta("mill_contract_settled", None, Value::Object(summary));
+
+                let mut dict = VarDictionary::new();
+                dict.set("ok", true);
+                dict.set("quest_id", receipt.quest_id.as_str());
+                dict.set("overseer_npc_id", receipt.overseer_npc_id.as_str());
+                dict.set("worksite_id", receipt.worksite_id.as_str());
+                dict.set("faction_id", receipt.faction_id.as_str());
+                dict.set("quest_stage", self.mill_slice.quest_stage.as_u8() as i64);
+                dict.set("quest_stage_name", self.mill_slice.quest_stage.as_str());
+                dict.set("ready_to_settle", false);
+                dict.set("receipt_id", receipt.receipt_id.as_str());
+                dict.set(
+                    "receipt_digest_sha256",
+                    receipt.receipt_digest_sha256.as_str(),
+                );
+                dict.set(
+                    "flour_sacks_delivered",
+                    receipt.flour_sacks_delivered as i64,
+                );
+                dict.set("flour_sacks_remaining", self.mill_slice.flour_sacks as i64);
+                dict.set("power_consumed_j", receipt.power_consumed_j as i64);
+                dict.set("trough_liters_verified", receipt.trough_liters_verified);
+                dict.set("coins_awarded", receipt.coins_awarded as i64);
+                dict.set("xp_awarded", receipt.xp_awarded as i64);
+                dict.set("reputation_awarded", receipt.reputation_awarded as i64);
+                dict.set("player_coins", self.mill_slice.player_coins as i64);
+                dict.set("player_xp", self.mill_slice.player_xp as i64);
+                dict.set("guild_reputation", self.mill_slice.guild_reputation as i64);
+                dict.set("work_order_count", receipt.work_order_ids.len() as i64);
+                dict.set("seq", self.seq as i64);
+                dict
+            }
+            Err(err) => self.mill_error_dict(err.code(), &err.to_string()),
+        }
+    }
+
+    fn try_dispatch_mill_command(&mut self, cmd_id: &str, raw_cmd: &str) -> Option<VarDictionary> {
+        let parsed: Value = serde_json::from_str(raw_cmd).ok()?;
+        let obj = parsed.as_object()?;
+        let kind = obj
+            .get("kind")
+            .or_else(|| obj.get("cmd"))
+            .and_then(Value::as_str)?
+            .trim();
+        let body = obj
+            .get("body")
+            .and_then(Value::as_object)
+            .unwrap_or(obj);
+
+        let mut dict = match kind {
+            "mill_set_sluice" => match body
+                .get("aperture")
+                .or_else(|| body.get("opening01"))
+                .and_then(Value::as_f64)
+            {
+                Some(a) => self.mill_set_sluice_inner(a as f32),
+                None => self.mill_error_dict(
+                    "invalid_schema",
+                    "mill_set_sluice requires numeric field aperture",
+                ),
+            },
+            "mill_step_physics" => match body
+                .get("dt_sec")
+                .or_else(|| body.get("dt"))
+                .and_then(Value::as_f64)
+            {
+                Some(dt) => self.mill_step_physics_inner(dt as f32),
+                None => self.mill_error_dict(
+                    "invalid_schema",
+                    "mill_step_physics requires numeric field dt_sec",
+                ),
+            },
+            "mill_bucket_scoop" => match body.get("liters").and_then(Value::as_f64) {
+                Some(l) => self.mill_bucket_scoop_inner(l as f32),
+                None => self.mill_error_dict(
+                    "invalid_schema",
+                    "mill_bucket_scoop requires numeric field liters",
+                ),
+            },
+            "mill_bucket_pour_trough" => match body.get("liters").and_then(Value::as_f64) {
+                Some(l) => self.mill_bucket_pour_trough_inner(l as f32),
+                None => self.mill_error_dict(
+                    "invalid_schema",
+                    "mill_bucket_pour_trough requires numeric field liters",
+                ),
+            },
+            "mill_accept_contract" => self.mill_accept_contract_inner(),
+            "mill_settle_contract" | "deliver_mill_order" => self.mill_settle_contract_inner(),
+            "mill_set_shaft_locked" => match body.get("locked").and_then(Value::as_bool) {
+                Some(locked) => {
+                    let t = self.mill_slice.set_shaft_locked(locked);
+                    self.seq = self.seq.saturating_add(1);
+                    self.mill_telemetry_dict(&t)
+                }
+                None => self.mill_error_dict(
+                    "invalid_schema",
+                    "mill_set_shaft_locked requires boolean field locked",
+                ),
+            },
+            "query_mill_state" => self.mill_telemetry_dict(&self.mill_slice.telemetry(0.0, 0)),
+            _ => return None,
+        };
+        dict.set("command_id", cmd_id);
+        dict.set("kind", kind);
+        Some(dict)
     }
 }
 
