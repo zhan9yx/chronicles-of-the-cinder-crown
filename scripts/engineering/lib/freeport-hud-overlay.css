@@ -679,3 +679,472 @@ body {
 .fp-toast.is-hidden {
   display: none;
 }
+
+/* ----------------------------------------------------------------------------
+ * 7. Shot 1: Freeport at Sundown Editorial Title Screen (Zero Blur)
+ * ---------------------------------------------------------------------------- */
+.fp-title-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--cc-night);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.fp-title-keyart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+}
+
+.fp-title-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #061820ef 0%,
+    #0a212ce6 34%,
+    #11252cb8 56%,
+    #091c2544 78%,
+    #06182038 100%
+  );
+}
+
+.fp-title-vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #06182040 0%, transparent 26%, transparent 72%, #061820d4 100%);
+}
+
+.fp-title-rail {
+  position: relative;
+  z-index: 2;
+  margin-left: 56px;
+  width: 416px;
+  padding: 28px 30px 26px;
+  background: #071c25eb;
+  border: 1px solid var(--cc-hairline);
+  border-top: 2px solid var(--cc-ochre);
+  border-radius: 6px;
+  box-shadow: var(--cc-lift);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fp-title-crest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.fp-title-crest .cc-crown {
+  width: 72px;
+  height: 60px;
+  color: var(--cc-ochre);
+}
+
+.fp-title-heading {
+  margin: 0;
+  padding: 0 6px;
+  font-family: var(--cc-display);
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.25;
+  color: var(--cc-salt);
+}
+
+.fp-title-sub {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--cc-mist);
+}
+
+.fp-title-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 14px;
+  margin: 2px 0;
+}
+
+.fp-title-divider::before,
+.fp-title-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 207, 140, 0.38);
+}
+
+.fp-title-diamond {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: 1.5px solid var(--cc-ochre);
+  background: var(--cc-flame);
+}
+
+.fp-title-cta {
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 4px;
+  border: 1.5px solid var(--cc-ochre);
+  background: var(--cc-ochre);
+  color: var(--cc-night);
+  font-family: var(--cc-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-align: center;
+}
+
+.fp-title-secondary {
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 4px;
+  border: 1px solid var(--cc-hairline);
+  background: var(--cc-sea);
+  color: var(--cc-salt);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.fp-title-selectors {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.fp-title-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--cc-night);
+  border: 1px solid var(--cc-hairline);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.fp-title-field__k {
+  color: var(--cc-mist);
+}
+
+.fp-title-field__v {
+  color: var(--cc-salt);
+  font-weight: 600;
+}
+
+.fp-title-field__v--accent {
+  color: var(--cc-verdigris);
+}
+
+.fp-title-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--cc-hairline);
+  font-size: 12px;
+  color: var(--cc-mist);
+}
+
+.fp-title-badge {
+  position: absolute;
+  right: 36px;
+  bottom: 28px;
+  z-index: 2;
+  padding: 8px 14px;
+  background: #071c25e6;
+  border: 1px solid var(--cc-hairline);
+  border-left: 3px solid var(--cc-ochre);
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--cc-salt);
+}
+
+/* ----------------------------------------------------------------------------
+ * 8. Shot 5: In-World Freeport UI Showcase (Tomas Dialogue Folio + Journal/Inv)
+ * ---------------------------------------------------------------------------- */
+.fp-ui-showcase {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 78px 24px 92px;
+  gap: 20px;
+}
+
+.fp-dialogue-folio {
+  width: 530px;
+  background: var(--cc-paper);
+  color: var(--cc-ink);
+  border: 1.5px solid #bfa87d;
+  border-left: 4px solid var(--cc-rust);
+  border-radius: 5px;
+  box-shadow: var(--cc-lift);
+  padding: 16px 18px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.fp-folio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--cc-rule);
+}
+
+.fp-folio-speaker {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fp-folio-name {
+  margin: 0;
+  font-family: var(--cc-display);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--cc-ink);
+}
+
+.fp-folio-role {
+  font-size: 12px;
+  color: var(--cc-rust);
+  font-weight: 600;
+}
+
+.fp-close-medallion {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--cc-rust);
+  border: 1.5px solid var(--cc-ochre);
+  color: var(--cc-salt);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.fp-dialogue-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--cc-ink);
+}
+
+.fp-dialogue-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.fp-choice-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--cc-paper-facing);
+  border: 1px solid var(--cc-rule);
+  color: var(--cc-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fp-choice-row--primary {
+  background: var(--cc-rust);
+  border-color: var(--cc-ochre);
+  color: var(--cc-salt);
+}
+
+.fp-choice-idx {
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  background: var(--cc-night);
+  color: var(--cc-ochre);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fp-panels-drawer {
+  width: 676px;
+  height: 510px;
+  background: var(--cc-night);
+  border: 1px solid var(--cc-hairline);
+  border-top: 2px solid var(--cc-ochre);
+  border-radius: 6px;
+  box-shadow: var(--cc-lift);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fp-panels-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--cc-sea);
+  border-bottom: 1px solid var(--cc-hairline);
+}
+
+.fp-panels-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fp-panel-tab {
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cc-mist);
+  background: var(--cc-night);
+  border: 1px solid var(--cc-hairline);
+}
+
+.fp-panel-tab--active {
+  background: var(--cc-rust);
+  border-color: var(--cc-ochre);
+  color: var(--cc-salt);
+}
+
+.fp-panels-split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.08fr 0.92fr;
+  min-height: 0;
+}
+
+.fp-panel-paper {
+  background: var(--cc-paper);
+  color: var(--cc-ink);
+  padding: 16px 18px;
+  border-right: 1px solid var(--cc-rule);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fp-panel-paper h3 {
+  margin: 0;
+  font-family: var(--cc-display);
+  font-size: 17px;
+  color: var(--cc-ink);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--cc-rule);
+}
+
+.fp-journal-entry {
+  padding: 8px 10px;
+  background: var(--cc-paper-facing);
+  border-left: 3px solid var(--cc-rust);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fp-journal-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cc-ink);
+}
+
+.fp-journal-detail {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--hud-paper-ink-soft);
+}
+
+.fp-panel-teal {
+  background: var(--cc-night);
+  color: var(--cc-salt);
+  padding: 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fp-panel-teal h3 {
+  margin: 0;
+  font-family: var(--cc-display);
+  font-size: 16px;
+  color: var(--cc-ochre);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--cc-hairline);
+}
+
+.fp-inv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fp-inv-card {
+  padding: 8px 10px;
+  background: var(--cc-sea);
+  border: 1px solid var(--cc-hairline);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fp-inv-card--highlight {
+  border-color: var(--cc-ochre);
+  background: var(--cc-shoal);
+}
+
+.fp-inv-name {
+  font-size: 12px;
+  color: var(--cc-salt);
+  font-weight: 600;
+}
+
+.fp-inv-qty {
+  font-size: 12px;
+  color: var(--cc-verdigris);
+  font-weight: 700;
+}
+
+.fp-inv-receipt {
+  margin-top: auto;
+  padding: 8px 10px;
+  background: #0b242f;
+  border: 1px solid var(--cc-hairline);
+  border-left: 3px solid var(--cc-verdigris);
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--cc-mist);
+}

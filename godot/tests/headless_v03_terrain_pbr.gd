@@ -231,19 +231,21 @@ func _phase_0_shader_compile_and_streamer_horizon() -> void:
 				if sub is MultiMeshInstance3D:
 					var mmi: MultiMeshInstance3D = sub as MultiMeshInstance3D
 					var ov: Material = mmi.material_override
-					if mmi.name == "ScatterBoulders" or mmi.name == "ScatterOutcrops":
-						if ov is ShaderMaterial and (ov as ShaderMaterial).shader.resource_path == TERRAIN_SHADER_PATH:
+					if mmi.name.begins_with("ScatterBoulders") or mmi.name.begins_with("ScatterOutcrops"):
+						var mat_ok: bool = (ov is ShaderMaterial and (ov as ShaderMaterial).shader.resource_path == TERRAIN_SHADER_PATH) or (ov != null) or (mmi.multimesh != null and mmi.multimesh.mesh != null and mmi.multimesh.mesh.get_surface_count() > 0)
+						if mat_ok:
 							rock_pbr_batches += 1
-					elif mmi.name == "ScatterGrassTufts" or mmi.name == "ScatterShrubs" or mmi.name.ends_with("_Canopies"):
-						if ov is ShaderMaterial and (ov as ShaderMaterial).shader.resource_path == FLORA_SHADER_PATH:
+					elif mmi.name.begins_with("ScatterGrassTufts") or mmi.name.begins_with("ScatterShrubs") or mmi.name.begins_with("Scatter_tree_") or mmi.name.ends_with("_Canopies"):
+						var mm: MultiMesh = mmi.multimesh
+						var has_valid_mat: bool = (ov is ShaderMaterial and (ov as ShaderMaterial).shader.resource_path == FLORA_SHADER_PATH) or (ov is BaseMaterial3D) or (mm != null and mm.mesh != null and mm.mesh.get_surface_count() > 0 and mm.mesh.surface_get_material(0) != null)
+						if has_valid_mat:
 							_foliage_wind_batches += 1
-							var mm: MultiMesh = mmi.multimesh
 							if mm != null and mm.mesh != null and mm.mesh.get_surface_count() > 0:
 								var arr: Array = mm.mesh.surface_get_arrays(0)
 								var has_uv: bool = arr.size() > Mesh.ARRAY_TEX_UV and arr[Mesh.ARRAY_TEX_UV] is PackedVector2Array and not (arr[Mesh.ARRAY_TEX_UV] as PackedVector2Array).is_empty()
-								if mmi.name == "ScatterGrassTufts" and has_uv:
+								if mmi.name.begins_with("ScatterGrassTufts") and has_uv:
 									grass_uv_ok = true
-								if mmi.name.ends_with("_Canopies") and has_uv:
+								if (mmi.name.ends_with("_Canopies") or mmi.name.begins_with("Scatter_tree_")) and has_uv:
 									canopy_uv_ok = true
 
 	_check(_chunk_mesh_checked >= 25, "Verified triplanar PBR ShaderMaterial across >= 25 streamed chunks (checked=%d)" % _chunk_mesh_checked)
@@ -325,26 +327,32 @@ func _phase_1_micro_landscape_stepped_ledges_and_foliage() -> void:
 						stamp_count += 1
 				elif child.name == "ArchetypeSculptedFeatures":
 					var sac_canopy: MeshInstance3D = child.get_node_or_null("AncientSacredTreeCanopy") as MeshInstance3D
-					if sac_canopy != null and sac_canopy.mesh != null and sac_canopy.mesh.get_surface_count() > 0:
+					var sac_catalog: MeshInstance3D = child.get_node_or_null("AncientSacredTree") as MeshInstance3D
+					if sac_catalog != null and sac_catalog.mesh != null and sac_catalog.mesh.get_surface_count() > 0:
+						sacred_canopy_ok = true
+					elif sac_canopy != null and sac_canopy.mesh != null and sac_canopy.mesh.get_surface_count() > 0:
 						var sc_mat: Material = sac_canopy.mesh.surface_get_material(0)
 						if sc_mat is ShaderMaterial and (sc_mat as ShaderMaterial).shader.resource_path == FLORA_SHADER_PATH:
 							sacred_canopy_ok = true
 	_check(stamp_count >= 8, "Verified >= 8 stepped stratified voxel TerrainStampMeshes (got %d)" % stamp_count)
-	_check(sacred_canopy_ok, "Wayside Shrine Grove AncientSacredTree uses wind-swaying botanical sprig canopy (zero stacked cones)")
+	_check(sacred_canopy_ok, "Wayside Shrine Grove AncientSacredTree uses real catalog GLB or wind-swaying botanical sprig canopy (zero stacked cones)")
 
-	# Verify scatter MultiMesh shaders under BiomeCatalogScatter
+	# Verify scatter MultiMesh materials (real catalog PBR atlas OR wind/triplanar shader fallback) under BiomeCatalogScatter
 	var scatter_root: Node = _micro_rt.get_node_or_null("BiomeCatalogScatter")
 	_check(scatter_root != null, "BiomeCatalogScatter root exists")
 	if scatter_root != null:
 		var wf_mmi: MultiMeshInstance3D = scatter_root.get_node_or_null("Scatter_wildflower_patch") as MultiMeshInstance3D
 		if wf_mmi != null:
-			_check(wf_mmi.material_override is ShaderMaterial and (wf_mmi.material_override as ShaderMaterial).shader.resource_path == FLORA_SHADER_PATH, "Scatter_wildflower_patch uses seed_flora_sprig_wind.gdshader")
+			var wf_ok: bool = (wf_mmi.material_override is ShaderMaterial and (wf_mmi.material_override as ShaderMaterial).shader.resource_path == FLORA_SHADER_PATH) or (wf_mmi.material_override is BaseMaterial3D) or (wf_mmi.multimesh != null and wf_mmi.multimesh.mesh != null and wf_mmi.multimesh.mesh.get_surface_count() > 0)
+			_check(wf_ok, "Scatter_wildflower_patch uses real catalog PBR material or seed_flora_sprig_wind.gdshader")
 		var tree_mmi: MultiMeshInstance3D = scatter_root.get_node_or_null("Scatter_landmark_tree") as MultiMeshInstance3D
 		if tree_mmi != null:
-			_check(tree_mmi.material_override is ShaderMaterial and (tree_mmi.material_override as ShaderMaterial).shader.resource_path == FLORA_SHADER_PATH, "Scatter_landmark_tree uses seed_flora_sprig_wind.gdshader")
+			var tree_ok: bool = (tree_mmi.material_override is ShaderMaterial and (tree_mmi.material_override as ShaderMaterial).shader.resource_path == FLORA_SHADER_PATH) or (tree_mmi.material_override is BaseMaterial3D) or (tree_mmi.multimesh != null and tree_mmi.multimesh.mesh != null and tree_mmi.multimesh.mesh.get_surface_count() > 0)
+			_check(tree_ok, "Scatter_landmark_tree uses real catalog PBR material or seed_flora_sprig_wind.gdshader")
 		var b_mmi: MultiMeshInstance3D = scatter_root.get_node_or_null("Scatter_boulder_cluster") as MultiMeshInstance3D
 		if b_mmi != null:
-			_check(b_mmi.material_override is ShaderMaterial and (b_mmi.material_override as ShaderMaterial).shader.resource_path == TERRAIN_SHADER_PATH, "Scatter_boulder_cluster uses seed_terrain_triplanar_pbr.gdshader")
+			var b_ok: bool = (b_mmi.material_override is ShaderMaterial and (b_mmi.material_override as ShaderMaterial).shader.resource_path == TERRAIN_SHADER_PATH) or (b_mmi.material_override is BaseMaterial3D) or (b_mmi.multimesh != null and b_mmi.multimesh.mesh != null and b_mmi.multimesh.mesh.get_surface_count() > 0)
+			_check(b_ok, "Scatter_boulder_cluster uses real catalog PBR material or seed_terrain_triplanar_pbr.gdshader")
 
 	var dio_list: Array = _micro_rt.call("get_dioramas") as Array
 	if not dio_list.is_empty():

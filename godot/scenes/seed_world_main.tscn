@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/seed_world_main.gd" id="1_world_main"]
 [ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
@@ -42,23 +42,8 @@ volumetric_fog_anisotropy = 0.42
 radius = 0.36
 height = 1.76
 
-[sub_resource type="StandardMaterial3D" id="Mat_CanalStone"]
-albedo_color = Color(0.36, 0.35, 0.33, 1)
-roughness = 0.90
-
-[sub_resource type="BoxMesh" id="Mesh_CanalCliff"]
-size = Vector3(3.8, 6.0, 5.4)
-
 [sub_resource type="BoxShape3D" id="Shape_CanalCliff"]
 size = Vector3(3.8, 6.0, 5.4)
-
-[sub_resource type="StandardMaterial3D" id="Mat_SluiceGate"]
-albedo_color = Color(0.28, 0.23, 0.18, 1)
-metallic = 0.35
-roughness = 0.65
-
-[sub_resource type="BoxMesh" id="Mesh_SluiceGate"]
-size = Vector3(0.28, 1.05, 1.48)
 
 [sub_resource type="BoxShape3D" id="Shape_SluiceGate"]
 size = Vector3(0.28, 1.05, 1.48)
@@ -155,19 +140,15 @@ carry_over_trough_position = Vector3(-1.65, 1.72, -1.02)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 3.0, 0)
 
 [node name="CliffMesh" type="MeshInstance3D" parent="HydroMillAnchor/CanalCliff"]
-mesh = SubResource("Mesh_CanalCliff")
-surface_material_override/0 = SubResource("Mat_CanalStone")
 
 [node name="CliffCollider" type="CollisionShape3D" parent="HydroMillAnchor/CanalCliff"]
 shape = SubResource("Shape_CanalCliff")
 
 [node name="SluiceGate" type="AnimatableBody3D" parent="HydroMillAnchor"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.33, 7.45, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.33, 6.52, 0)
 sync_to_physics = true
 
 [node name="GateMesh" type="MeshInstance3D" parent="HydroMillAnchor/SluiceGate"]
-mesh = SubResource("Mesh_SluiceGate")
-surface_material_override/0 = SubResource("Mat_SluiceGate")
 
 [node name="GateCollider" type="CollisionShape3D" parent="HydroMillAnchor/SluiceGate"]
 shape = SubResource("Shape_SluiceGate")

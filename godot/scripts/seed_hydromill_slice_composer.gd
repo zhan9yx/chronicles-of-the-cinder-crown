@@ -792,8 +792,8 @@ func _populate_slice_trees_and_shrubs(hydrator: SeedAssetHydrator) -> Dictionary
 		var shrub_spots: Array[Dictionary] = [
 			{"zone": "spawn_forecourt", "pos": Vector3(-335.0, 34.0, -458.5), "prefer": "c1_flora_dawn_briar_rose_bush"},
 			{"zone": "spawn_forecourt", "pos": Vector3(-307.5, 34.0, -458.5), "prefer": "c10_bir_hydrangea_bloom_shrub"},
-			{"zone": "sluice_gorge_core", "pos": Vector3(-337.2, 34.0, -499.0), "prefer": "c5_flr_streamside_cattail_reed_bed"},
-			{"zone": "sluice_gorge_core", "pos": Vector3(-337.2, 34.0, -528.5), "prefer": "c5_flr_streamside_cattail_reed_bed"},
+			{"zone": "sluice_gorge_core", "pos": Vector3(-332.8, 34.0, -499.0), "prefer": "c5_flr_streamside_cattail_reed_bed"},
+			{"zone": "sluice_gorge_core", "pos": Vector3(-332.8, 34.0, -528.5), "prefer": "c5_flr_streamside_cattail_reed_bed"},
 			{"zone": "wilds_overlook", "pos": Vector3(-350.0, 34.0, -454.8), "prefer": "c10_bir_clover_wildflower_sward"},
 			{"zone": "wilds_overlook", "pos": Vector3(-292.0, 34.0, -454.8), "prefer": "c10_bir_clover_wildflower_sward"},
 		]
@@ -803,6 +803,8 @@ func _populate_slice_trees_and_shrubs(hydrator: SeedAssetHydrator) -> Dictionary
 			if not _catalog_glb_exists(sid):
 				sid = avail_shrubs[s_i % avail_shrubs.size()]
 			var pos: Vector3 = sp["pos"] as Vector3
+			if point_in_protected_sightline(pos.x, pos.z, 0.7):
+				continue
 			var xf := Transform3D(Basis(Vector3.UP, float(s_i) * 1.1), pos + Vector3(0.0, 0.01, 0.0))
 			var hres: Dictionary = hydrator.hydrate_asset(sid, _flora_root, xf, {"node_name": "CatalogShrub_%02d_%s" % [s_i, sid.left(18)], "collision": false})
 			if str(hres.get("hydrated_from", "fallback")) != "fallback":

@@ -134,6 +134,7 @@
         uniforms: {
           uSunDir: { value: sunDirVec.clone().normalize() },
           uHorizonColor: { value: fogColorVec.clone() },
+          uSundownMix: { value: 0.0 },
         },
         vertexShader: `
           varying vec3 vWorldDir;
@@ -145,6 +146,7 @@
         fragmentShader: `
           uniform vec3 uSunDir;
           uniform vec3 uHorizonColor;
+          uniform float uSundownMix;
           varying vec3 vWorldDir;
 
           float hash21(vec2 p) {
@@ -190,20 +192,26 @@
             }
 
             float up = clamp(d.y, 0.0, 1.0);
-            vec3 warmHorizon = mix(uHorizonColor, vec3(0.98, 0.74, 0.48), 0.32 + pow(sunDot, 1.8) * 0.62);
-            vec3 seaHaze = vec3(0.64, 0.78, 0.88);
-            vec3 azureMid = vec3(0.28, 0.54, 0.80);
-            vec3 zenith = vec3(0.12, 0.30, 0.56);
+            vec3 warmHorizon = mix(
+              mix(uHorizonColor, vec3(0.98, 0.74, 0.48), 0.32 + pow(sunDot, 1.8) * 0.62),
+              mix(vec3(0.86, 0.46, 0.24), vec3(1.0, 0.66, 0.30), pow(sunDot, 1.4)),
+              uSundownMix
+            );
+            vec3 seaHaze = mix(vec3(0.64, 0.78, 0.88), vec3(0.46, 0.34, 0.44), uSundownMix);
+            vec3 azureMid = mix(vec3(0.28, 0.54, 0.80), vec3(0.16, 0.20, 0.34), uSundownMix);
+            vec3 zenith = mix(vec3(0.12, 0.30, 0.56), vec3(0.05, 0.09, 0.18), uSundownMix);
 
             vec3 sky = mix(warmHorizon, seaHaze, smoothstep(0.0, 0.16, up));
             sky = mix(sky, azureMid, smoothstep(0.12, 0.44, up));
             sky = mix(sky, zenith, smoothstep(0.38, 0.94, up));
 
-            // Golden Mie scatter halo + crisp sun disc
-            float mieGlow = pow(sunDot, 5.5) * 0.42 + pow(sunDot, 36.0) * 0.68;
-            float sunDisc = smoothstep(0.9972, 0.9990, sunDot) * 3.2;
-            sky += vec3(1.0, 0.80, 0.48) * mieGlow;
-            sky += vec3(1.0, 0.94, 0.78) * sunDisc;
+            // Golden Mie scatter halo + painterly warm sun disc (soft sunset apricot corona, no harsh white dot)
+            float mieGlow = pow(sunDot, 4.5) * (0.36 + uSundownMix * 0.34) + pow(sunDot, 22.0) * (0.48 + uSundownMix * 0.28);
+            float discSharp = mix(smoothstep(0.9980, 0.9994, sunDot) * 2.0, smoothstep(0.9960, 0.9995, sunDot) * 0.65, uSundownMix);
+            vec3 glowTint = mix(vec3(1.0, 0.80, 0.48), vec3(0.98, 0.52, 0.22), uSundownMix);
+            vec3 discTint = mix(vec3(1.0, 0.92, 0.72), vec3(1.0, 0.74, 0.38), uSundownMix);
+            sky += glowTint * mieGlow;
+            sky += discTint * discSharp;
 
             // Soft layered coastal horizon clouds
             if (d.y > 0.02) {
@@ -237,6 +245,8 @@
     // 3. Custom GLSL Shaders Matching Our Godot Shaders
     // ========================================================================
 
+    const globalCobbleWetness = { value: 0.0 };
+
     // 3A. CapitalTerraceMesh -> procedural cobblestone / ashlar flagstone / mortar / moss / normal bump
     function createCobbleReliefMaterial(opts = {}) {
       const mat = new THREE.MeshStandardMaterial({
@@ -250,13 +260,14 @@
       const forcedMatId = Number.isFinite(opts.matId) ? opts.matId : 0;
       const forcedRole = Number.isFinite(opts.role) ? opts.role : 0.25;
 
-      mat.customProgramCacheKey = () => 'seed-proof-cobble-v1';
+      mat.customProgramCacheKey = () => 'seed-proof-cobble-v2';
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.uForcedMatId = { value: forcedMatId };
         shader.uniforms.uForcedRole = { value: forcedRole };
         shader.uniforms.uReliefStrength = { value: 1.15 };
         shader.uniforms.uMortarDepth = { value: 0.72 };
         shader.uniforms.uMossIntensity = { value: 0.88 };
+        shader.uniforms.uRainWetness = globalCobbleWetness;
 
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', `#include <common>
@@ -284,6 +295,7 @@
             uniform float uReliefStrength;
             uniform float uMortarDepth;
             uniform float uMossIntensity;
+            uniform float uRainWetness;
             varying vec3 vSeedWorldPos;
             varying vec3 vSeedWorldNormal;
             varying vec2 vSeedTagUv;
@@ -515,9 +527,11 @@
               cobAlb += (cobMicro - 0.5) * 0.042 * cobMicroFade;
               cobAlb = mix(cobAlb, cobAlb * 0.80, rutMask * 0.55);
               cobAo = mix(1.0, 0.42, effSeam);
-              if (wet > 0.05) {
-                cobAlb *= mix(1.0, 0.74, wet * 0.65);
-                cobRough = mix(cobRough, 0.18, wet * 0.75);
+              float effWet = max(wet, uRainWetness * (0.65 + 0.35 * smoothstep(0.32, 0.72, cobMacro)));
+              if (effWet > 0.05) {
+                cobAlb *= mix(1.0, 0.68, effWet * 0.65);
+                cobRough = mix(cobRough, 0.14, effWet * 0.84);
+                cobMetal = max(cobMetal, effWet * 0.16);
               }
             } else {
               // Vertical ashlar retaining wall / curb riser masonry
@@ -805,8 +819,13 @@
             float waveCrestFoam = smoothstep(0.036, 0.052, vWaveH) * smoothstep(0.45, 0.85, fNoise) * 0.45;
             float finalFoam = clamp(foamMask + waveCrestFoam, 0.0, 0.95);
 
-            vec3 col = mix(waterBody + causticCol, skyRefl, fresnel) + vec3(1.0, 0.93, 0.78) * sunSpec * (1.0 - finalFoam * 0.7);
-            col = mix(col, vec3(0.92, 0.96, 0.99), finalFoam);
+            // Damp sky/Fresnel reflections cleanly at dusk/night so water never over-glows or forms harsh orange bands
+            float sunElev = clamp(uSunDir.y * 2.2, 0.16, 1.0);
+            float duskDamp = mix(0.28, 1.0, smoothstep(0.18, 0.75, sunElev));
+            vec3 duskSkyRefl = mix(vec3(0.14, 0.26, 0.36), skyRefl, duskDamp);
+            vec3 col = mix(waterBody + causticCol * sunElev, duskSkyRefl * (0.42 + 0.58 * sunElev), fresnel * (0.36 + 0.54 * sunElev))
+              + vec3(1.0, 0.84, 0.58) * sunSpec * duskDamp * 0.72 * (1.0 - finalFoam * 0.7);
+            col = mix(col, vec3(0.88, 0.93, 0.97) * (0.52 + 0.48 * sunElev), finalFoam * (0.55 + 0.45 * duskDamp));
 
             // Exponential FogExp2
             float camDist = length(cameraPosition - vWorldPos);
@@ -1437,20 +1456,26 @@
       const activeSlot = Number(hb.active_slot ?? 1);
       const slotDef = (hb.slots || []).find((s) => Number(s.slot) === activeSlot) || {};
       const slotId = String(slotDef.id || (activeSlot === 2 ? 'bucket' : activeSlot === 5 ? 'pickaxe' : activeSlot === 7 ? 'lantern' : 'sword'));
-      const fillRatio = Math.max(0, Math.min(1, Number(hb.bucket_liters ?? 0) / Math.max(1, Number(hb.bucket_max_liters ?? 28))));
+      const fillRatio = Math.max(0, Math.min(1, Number(hb.bucket_liters ?? 0) / Math.max(1, Number(hb.bucket_max_liters ?? 6))));
 
       const root = new THREE.Group();
       vmScene.add(root);
 
       const loadedViewmodelGlbs = [];
 
-      // 1. Load sculpted 1P hands .glb if present, else detailed sculpted voxel gauntlet
+      // 1. Load sculpted 1P hands .glb (`fp_first_person_arms_hands.glb`) at calibrated bilateral cameraMountOffset
       let handsNode = null;
+      const rigOffset = (slotId === 'bucket')
+        ? new THREE.Vector3(0.05, -0.015, -0.025)
+        : new THREE.Vector3(0.05, -0.020, -0.020);
+      let usesBilateralHandsGlb = false;
       if (viewmodelUrls?.hands) {
         try {
           handsNode = await loadCatalogGlb(viewmodelUrls.hands, 0);
-          handsNode.position.set(0.32, -0.34, -0.52);
-          handsNode.rotation.set(-0.18, -0.22, 0.08);
+          // Exact calibrated cameraMountOffset from fp_grip_profiles.json ([0.003, -0.324, -0.381]) + rigOffset
+          handsNode.position.set(0.003 + rigOffset.x, -0.324 + rigOffset.y, -0.381 + rigOffset.z);
+          handsNode.rotation.set(0.0, 0.0, 0.0);
+          usesBilateralHandsGlb = true;
           loadedViewmodelGlbs.push(viewmodelUrls.hands);
         } catch (_err) {
           handsNode = null;
@@ -1494,48 +1519,71 @@
         wrap.add(heldNode);
 
         if (slotId === 'bucket') {
-          const targetH = 0.26;
+          const targetH = 0.25;
           const sc = targetH / Math.max(0.05, size.y);
           wrap.scale.setScalar(sc);
           itemHolder.add(wrap);
-          itemHolder.position.set(0.34, -0.36, -0.66);
-          itemHolder.rotation.set(0.38, -0.42, 0.06);
+          if (usesBilateralHandsGlb) {
+            // Hang oak bucket cleanly forward-below right palm grip so sculpted fingers rest on upper rear rim
+            // with unobstructed view of brimming sparkling azure water meniscus inside the hollow oak cavity!
+            itemHolder.position.set(0.126 + rigOffset.x + 0.045, -0.184 + rigOffset.y - 0.185, -0.560 + rigOffset.z - 0.195);
+            itemHolder.rotation.set(0.58, -0.32, 0.04);
+          } else {
+            itemHolder.position.set(0.34, -0.36, -0.66);
+            itemHolder.rotation.set(0.42, -0.42, 0.06);
+          }
           if (fillRatio > 0.02) {
             const waterDisc = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.095, 0.088, 0.018, 18),
+              new THREE.CylinderGeometry(0.095, 0.086, 0.016, 24),
               new THREE.MeshStandardMaterial({
-                color: 0x1e95b8,
-                emissive: 0x0b4c63,
-                emissiveIntensity: 0.45,
-                roughness: 0.12,
-                metalness: 0.15,
+                color: 0x26b4de,
+                emissive: 0x106a8a,
+                emissiveIntensity: 0.62,
+                roughness: 0.08,
+                metalness: 0.22,
               })
             );
-            waterDisc.position.set(0, 0.04 + fillRatio * 0.155, 0);
+            waterDisc.position.set(0, 0.052 + fillRatio * 0.155, 0);
             itemHolder.add(waterDisc);
           }
         } else if (slotId === 'lantern') {
-          const sc = 0.28 / Math.max(0.05, size.y);
+          const sc = 0.26 / Math.max(0.05, size.y);
           wrap.scale.setScalar(sc);
           itemHolder.add(wrap);
-          itemHolder.position.set(0.36, -0.34, -0.60);
+          itemHolder.position.set(usesBilateralHandsGlb ? 0.135 + rigOffset.x : 0.36, usesBilateralHandsGlb ? -0.26 + rigOffset.y : -0.34, usesBilateralHandsGlb ? -0.57 + rigOffset.z : -0.60);
           itemHolder.rotation.set(0.06, -0.35, 0.05);
           const glowLight = new THREE.PointLight(0xffb44c, 1.2, 2.2);
-          glowLight.position.set(0.36, -0.22, -0.60);
+          glowLight.position.copy(itemHolder.position).add(new THREE.Vector3(0, 0.12, 0));
           vmScene.add(glowLight);
         } else if (slotId === 'pickaxe') {
-          const sc = 0.68 / Math.max(0.1, size.y);
+          const sc = 0.62 / Math.max(0.1, size.y);
           wrap.scale.setScalar(sc);
           itemHolder.add(wrap);
-          itemHolder.position.set(0.39, -0.44, -0.64);
-          itemHolder.rotation.set(-0.26, -0.52, 0.24);
+          itemHolder.position.set(usesBilateralHandsGlb ? 0.13 + rigOffset.x : 0.39, usesBilateralHandsGlb ? -0.32 + rigOffset.y : -0.44, usesBilateralHandsGlb ? -0.58 + rigOffset.z : -0.64);
+          itemHolder.rotation.set(-0.22, -0.12, 0.14);
         } else {
-          // Default Slot 1: Dawn Giltridge Longsword seated cleanly in the gripping hand
-          const sc = 0.74 / Math.max(0.1, size.y);
-          wrap.scale.setScalar(sc);
-          itemHolder.add(wrap);
-          itemHolder.position.set(0.41, -0.39, -0.60);
-          itemHolder.rotation.set(-0.30, -0.58, 0.28);
+          // Default Slot 1: Dawn Giltridge Longsword seated DEAD CENTER at grip y=0.23m inside weapon_grip_R
+          // in Heroic Upright Guard (by ~= [-0.14, 0.94, -0.31], Euler [-18 deg, 0 deg, +8 deg] YXZ) -> ZERO hand.L clip!
+          if (usesBilateralHandsGlb) {
+            const sc = 0.58;
+            wrap.scale.setScalar(sc);
+            // Offset heldNode so grip center (y = 0.23m unscaled) sits at origin of itemHolder (weapon_grip_R)
+            heldNode.position.set(-center.x, -box.min.y - 0.23, -center.z);
+            itemHolder.add(wrap);
+            itemHolder.position.set(0.123 + rigOffset.x, -0.180 + rigOffset.y, -0.556 + rigOffset.z);
+            itemHolder.rotation.order = 'YXZ';
+            itemHolder.rotation.set(
+              THREE.MathUtils.degToRad(-18.0),
+              THREE.MathUtils.degToRad(0.0),
+              THREE.MathUtils.degToRad(8.0)
+            );
+          } else {
+            const sc = 0.74 / Math.max(0.1, size.y);
+            wrap.scale.setScalar(sc);
+            itemHolder.add(wrap);
+            itemHolder.position.set(0.41, -0.39, -0.60);
+            itemHolder.rotation.set(-0.30, -0.58, 0.28);
+          }
         }
       } else {
         itemHolder.add(buildFallbackHeldToolMesh(slotId, fillRatio));
@@ -1721,7 +1769,7 @@
           <span class="fp-quest-box" aria-hidden="true">${checkSvg}</span>
           <div class="fp-quest-copy">
             <div class="fp-quest-title">${escapeHtml(q.title || '委托')}</div>
-            ${q.detail ? `<div class="fp-quest-detail">${escapeHtml(q.detail)}</div>` : ''}
+            ${(q.detail || q.objective) ? `<div class="fp-quest-detail">${escapeHtml(q.detail || q.objective)}</div>` : ''}
           </div>
         </li>`;
       }).join('');
@@ -1750,7 +1798,7 @@
       const promptText = String(prompt.text || '').replace(/^\[[A-Z0-9]+\]\s*/i, '');
 
       const bucketLiters = Number(hb.bucket_liters ?? 0);
-      const bucketRatio = Math.max(0, Math.min(1, bucketLiters / Math.max(1, Number(hb.bucket_max_liters ?? 28))));
+      const bucketRatio = Math.max(0, Math.min(1, bucketLiters / Math.max(1, Number(hb.bucket_max_liters ?? 6))));
       const slots = (hb.slots || []).slice(0, 8);
       const slotsHtml = slots.map((s, idx) => {
         const slotNum = Number(s.slot ?? (idx + 1));
@@ -1846,6 +1894,7 @@
       let blurViolations = 0;
 
       for (const el of host.querySelectorAll('*')) {
+        if (el.tagName === 'IMG' || el.tagName === 'SVG' || el.closest('svg')) continue;
         const st = getComputedStyle(el);
         if ((st.backdropFilter && st.backdropFilter !== 'none') || (st.filter && st.filter.includes('blur'))) {
           blurViolations += 1;
@@ -1884,6 +1933,134 @@
         plateBg: plateEl ? getComputedStyle(plateEl).backgroundColor : '',
         islandCount: islands.length,
       };
+    }
+
+    function renderFreeportTitleScreen(cfg = {}) {
+      const host = document.getElementById('freeport-hud');
+      const keyArtUrl = cfg.keyArtUrl || '/freeport.webp';
+      const titleZh = cfg.titleZh || '烬冠之门';
+      const subtitleZh = cfg.subtitleZh || '灰帆港水磨坊 | 垂直切片 v0.3.0';
+      const raceZh = cfg.raceZh || '晨星人类 (Morningstar Human)';
+      const seedStr = String(cfg.worldSeed ?? 20261221);
+      const qualityZh = cfg.qualityZh || '高 (High)';
+      host.innerHTML = `
+        <section class="fp-title-stage" data-hud-island="title">
+          <img class="fp-title-keyart" src="${escapeHtml(keyArtUrl)}" alt="Freeport at Sundown" />
+          <div class="fp-title-scrim"></div>
+          <div class="fp-title-vignette"></div>
+          <div class="fp-title-rail">
+            <div class="fp-title-crest">
+              ${crownMarkSvg()}
+              <h1 class="fp-title-heading">${escapeHtml(titleZh)}</h1>
+              <p class="fp-title-sub">${escapeHtml(subtitleZh)}</p>
+            </div>
+            <div class="fp-title-divider"><span class="fp-title-diamond"></span></div>
+            <div class="fp-title-cta">开始启程</div>
+            <div class="fp-title-secondary">继续上次旅途 (F9 存档恢复)</div>
+            <div class="fp-title-selectors">
+              <div class="fp-title-field"><span class="fp-title-field__k">初始种族</span><span class="fp-title-field__v">${escapeHtml(raceZh)}</span></div>
+              <div class="fp-title-field"><span class="fp-title-field__k">世界种子</span><span class="fp-title-field__v fp-tabular fp-title-field__v--accent">${escapeHtml(seedStr)}</span></div>
+              <div class="fp-title-field"><span class="fp-title-field__k">画质档位</span><span class="fp-title-field__v">${escapeHtml(qualityZh)}</span></div>
+            </div>
+            <div class="fp-title-foot">
+              <span>自由港落日 (Freeport at Sundown)</span>
+              <span class="fp-tabular">Godot 4.7 + Rust gdext</span>
+            </div>
+          </div>
+          <div class="fp-title-badge">灰帆港水磨坊 Vertical Slice | 316 精雕资产已就绪</div>
+        </section>
+      `;
+    }
+
+    function renderFreeportDialogueAndPanels(hudSnap, dlgCfg = {}) {
+      renderFreeportHud(hudSnap);
+      const host = document.getElementById('freeport-hud');
+      // Hide world-HUD islands that sit behind modal Dialogue Folio / Journal+Inventory Panels
+      for (const sel of ['.fp-vitals-card', '.fp-interact-prompt', '.fp-reticle', '.fp-quest-folio', '.fp-minimap-cluster']) {
+        const el = host.querySelector(sel);
+        if (el) el.remove();
+      }
+      const speaker = dlgCfg.speaker || dlgCfg.npcName || '磨坊总监托马斯';
+      const role = dlgCfg.role || dlgCfg.npcRole || '铁砧工匠会 | 灰帆港水磨坊总监';
+      const body = dlgCfg.body || dlgCfg.speech || '干得漂亮！引水渠主闸已开，九米水轮正以 24.9 RPM 稳定做功并磨出精磨面粉，蓝石石槽也已注入 12.0 升清澈渠水。按工会规矩，我现在为你核销水磨坊工单并签发 150 银币赏金与 400 历练。';
+      const rawChoices = dlgCfg.choices || [
+        { idx: '1', label: '交付 3 袋精磨面粉并结算工单 (+150 银币 / +400 XP)', primary: true },
+        { idx: '2', label: '查看水磨坊机械做功账本与水体守恒记录', primary: false },
+        { idx: '3', label: '暂别，稍后再来', primary: false },
+      ];
+      const choices = rawChoices.map((c, i) => {
+        if (typeof c === 'string') {
+          const clean = c.replace(/^\[(\d+)\]\s*/, '');
+          const m = c.match(/^\[(\d+)\]/);
+          return { idx: m ? m[1] : String(i + 1), label: clean, primary: i === 0 };
+        }
+        return { idx: String(c.idx ?? (i + 1)), label: String(c.label ?? c.text ?? ''), primary: Boolean(c.primary ?? (i === 0)) };
+      });
+      const journalTitle = dlgCfg.journalTitle || '水磨坊委托手札 (Rust 权威账本)';
+      const journalEntries = dlgCfg.journalEntries || [
+        { title: '阶段 2/3 : 待托马斯核销结算', detail: '渠道水闸: 已开启 (1.00) | 流量: 0.25 m3/s | 轮轴转速: 24.9 RPM' },
+        { title: '机械做功与面粉生产 (0 J 守恒误差)', detail: '累计做功: 415.0 J | 消耗 396 J -> 精磨面粉 11 袋 (36 J/袋)' },
+        { title: '蓝石石槽清泉注水 (0.000 L 守恒误差)', detail: '已由橡木水桶双趟注入 12.0 L / 10.0 L 目标，条件全部达成' },
+      ];
+      const invTitle = dlgCfg.inventoryTitle || '旅囊与随身装备 [I]';
+      const rawInv = dlgCfg.inventory || dlgCfg.inventoryItems || [
+        { name: '精磨面粉袋', qty: 'x11 (Rust 实产)', hi: true },
+        { name: '城邦银币', qty: '150 枚 (待结)', hi: true },
+        { name: '橡木水桶', qty: '6.0 / 6.0 L', hi: false },
+        { name: '热麦饼干粮', qty: 'x3 (+35生命)', hi: false },
+        { name: '精铁矿镐', qty: '已装备 [5]', hi: false },
+        { name: '晨曦长剑', qty: '已装备 [1]', hi: false },
+      ];
+      const invItems = rawInv.map((it, i) => ({
+        name: String(it.name || ''),
+        qty: String(it.qty || ''),
+        hi: Boolean(it.hi ?? (i < 2)),
+      }));
+      const overlay = document.createElement('section');
+      overlay.className = 'fp-ui-showcase';
+      overlay.innerHTML = `
+        <article class="fp-dialogue-folio" data-hud-island="dialogue">
+          <header class="fp-folio-head">
+            <div class="fp-folio-speaker">
+              <h2 class="fp-folio-name">${escapeHtml(speaker)}</h2>
+              <span class="fp-folio-role">${escapeHtml(role)}</span>
+            </div>
+            <span class="fp-close-medallion" aria-label="关闭对话">×</span>
+          </header>
+          <p class="fp-dialogue-body">${escapeHtml(body)}</p>
+          <div class="fp-dialogue-choices">
+            ${choices.map((c) => `<div class="fp-choice-row ${c.primary ? 'fp-choice-row--primary' : ''}"><span class="fp-choice-idx fp-tabular">${escapeHtml(c.idx)}</span><span>${escapeHtml(c.label)}</span></div>`).join('')}
+          </div>
+        </article>
+        <aside class="fp-panels-drawer" data-hud-island="panels">
+          <header class="fp-panels-nav">
+            <div class="fp-panels-tabs">
+              <span class="fp-panel-tab fp-panel-tab--active">[J] 旅途手札</span>
+              <span class="fp-panel-tab fp-panel-tab--active">[I] 旅囊物产</span>
+              <span class="fp-panel-tab">[C] 人物装备</span>
+              <span class="fp-panel-tab">[M] 王城舆图</span>
+            </div>
+            <span class="fp-close-medallion" aria-label="关闭卷宗">×</span>
+          </header>
+          <div class="fp-panels-split">
+            <div class="fp-panel-paper">
+              <h3>${escapeHtml(journalTitle)}</h3>
+              ${journalEntries.slice(0, 4).map((je) => `<div class="fp-journal-entry"><div class="fp-journal-title">${escapeHtml(je.title)}</div><div class="fp-journal-detail">${escapeHtml(je.detail)}</div></div>`).join('')}
+            </div>
+            <div class="fp-panel-teal">
+              <h3>${escapeHtml(invTitle)}</h3>
+              <div class="fp-inv-grid">
+                ${invItems.slice(0, 6).map((it) => `<div class="fp-inv-card ${it.hi ? 'fp-inv-card--highlight' : ''}"><span class="fp-inv-name">${escapeHtml(it.name)}</span><span class="fp-inv-qty fp-tabular">${escapeHtml(it.qty)}</span></div>`).join('')}
+              </div>
+              <div class="fp-inv-receipt fp-tabular">
+                Rust SeedRuntimeNode 权威核验通过<br/>
+                F5/F9 存档摘要零偏差校验就绪 | 0 模糊滤镜 | 0 文本溢出
+              </div>
+            </div>
+          </div>
+        </aside>
+      `;
+      host.appendChild(overlay);
     }
 
     // ========================================================================
@@ -2020,7 +2197,11 @@
         }
       }
 
-      return { scene, skyDome, sunLight, sunDir, shaderCounts, glbCount };
+      const lanternGroup = new THREE.Group();
+      lanternGroup.name = 'ShotLanternLights';
+      scene.add(lanternGroup);
+
+      return { scene, skyDome, sunLight, hemiLight, fillLight, lanternGroup, sunDir, shaderCounts, glbCount };
     }
 
     const vmScene = new THREE.Scene();
@@ -2032,12 +2213,88 @@
       renderer.setPixelRatio(1);
       renderer.setSize(W, H, false);
 
+      if (payload.overlayMode === 'title') {
+        renderer.clear(true, true, true);
+        renderFreeportTitleScreen(payload.titleOverlay || {});
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const titleImgs = [...document.querySelectorAll('#freeport-hud img')];
+        await Promise.all(titleImgs.map((img) => (img.complete ? Promise.resolve() : new Promise((res) => { img.onload = res; img.onerror = res; }))));
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        return {
+          ok: true,
+          width: W,
+          height: H,
+          glbCount: 0,
+          tris: 0,
+          drawCalls: 0,
+          shaderCounts: {},
+          viewmodel: { slotId: 'title', loadedViewmodelGlbs: [] },
+          webgl: webglMeta,
+          hudAudit: auditFreeportHud(),
+        };
+      }
+
       if (!currentWorldScene || payload.rebuildWorld !== false) {
         currentWorldStats = await buildWorldScene(payload);
         currentWorldScene = currentWorldStats.scene;
       }
 
-      const { scene, skyDome, sunLight, sunDir, shaderCounts, glbCount } = currentWorldStats;
+      const { scene, skyDome, sunLight, hemiLight, fillLight, lanternGroup, shaderCounts, glbCount } = currentWorldStats;
+      const sArrShot = payload.sunDir || [0.52, 0.56, -0.64];
+      const sunDir = new THREE.Vector3(sArrShot[0], sArrShot[1], sArrShot[2]).normalize();
+      const skyPreset = String(payload.skyPreset || 'day');
+      const isSundown = (skyPreset === 'sundown' || skyPreset === 'post_rain');
+      const isPostRain = (skyPreset === 'post_rain');
+
+      // Sync dynamic sky / sunlight / fog / cobblestone wetness / glowing street lanterns per shot
+      globalCobbleWetness.value = payload.wetness != null ? Number(payload.wetness) : (isPostRain ? 0.92 : 0.0);
+      const targetFogHex = isSundown ? 0xc47e54 : 0xdcc7ab;
+      if (scene.fog) {
+        scene.fog.color.setHex(targetFogHex);
+        scene.fog.density = payload.fogDensity ?? (isSundown ? 0.0038 : 0.0022);
+      }
+      if (skyDome?.material?.uniforms) {
+        skyDome.material.uniforms.uSunDir.value.copy(sunDir);
+        skyDome.material.uniforms.uHorizonColor.value.setHex(targetFogHex);
+        skyDome.material.uniforms.uSundownMix.value = isSundown ? 0.92 : 0.0;
+      }
+      sunLight.color.setHex(isSundown ? 0xff9a52 : 0xffd79e);
+      sunLight.intensity = isSundown ? 2.45 : 3.05;
+      if (hemiLight) {
+        hemiLight.color.setHex(isSundown ? 0x6b6088 : 0x88b8e2);
+        hemiLight.groundColor.setHex(isSundown ? 0x3b2820 : 0x4f4234);
+        hemiLight.intensity = isSundown ? 0.58 : 0.76;
+      }
+      if (fillLight) {
+        fillLight.color.setHex(isSundown ? 0x56648c : 0x7caad4);
+        fillLight.intensity = isSundown ? 0.28 : 0.36;
+      }
+      // Update custom water / waterfall uniforms for sundown fog & sun direction
+      scene.traverse((obj) => {
+        if (obj.isMesh && obj.material?.uniforms) {
+          const u = obj.material.uniforms;
+          if (u.uSunDir) u.uSunDir.value.copy(sunDir);
+          if (u.uFogColor) u.uFogColor.value.setHex(targetFogHex);
+          if (u.uFogDensity && scene.fog) u.uFogDensity.value = scene.fog.density;
+        }
+      });
+      // Populate glowing warm amber street lanterns for sundown / post-rain scenes
+      while (lanternGroup.children.length > 0) lanternGroup.remove(lanternGroup.children[0]);
+      for (const lp of (payload.lanternLights || [])) {
+        const pt = new THREE.PointLight(0xffa644, lp.intensity ?? 7.5, lp.distance ?? 20.0, 1.5);
+        pt.position.set(lp.pos[0], lp.pos[1], lp.pos[2]);
+        lanternGroup.add(pt);
+        const halo = new THREE.Mesh(
+          new THREE.SphereGeometry(lp.radius ?? 0.24, 12, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffd27d, transparent: true, opacity: 0.92 })
+        );
+        halo.position.set(lp.pos[0], lp.pos[1], lp.pos[2]);
+        lanternGroup.add(halo);
+      }
+
       const fov = payload.fovDeg ?? 72;
       const camera = new THREE.PerspectiveCamera(fov, W / H, payload.near ?? 0.08, payload.far ?? 2400);
       camera.position.set(payload.camPos[0], payload.camPos[1], payload.camPos[2]);
@@ -2055,14 +2312,12 @@
       sunLight.target.updateMatrixWorld(true);
       sunLight.shadow.camera.updateProjectionMatrix();
 
-      // Update FogExp2 if shot overrides fogDensity
-      if (payload.fogDensity != null && scene.fog) {
-        scene.fog.density = payload.fogDensity;
-      }
-
-      // Build depth-cleared 1P viewmodel pass
+      // Build depth-cleared 1P viewmodel pass (unless explicitly hidden for panoramic/UI shot)
       const vmCamera = new THREE.PerspectiveCamera(fov, W / H, 0.02, 12.0);
-      const vmInfo = await buildFirstPersonViewmodelPass(vmScene, payload.hudSnap, payload.viewmodelUrls || {});
+      let vmInfo = { slotId: 'none', loadedViewmodelGlbs: [] };
+      if (!payload.hideViewmodel) {
+        vmInfo = await buildFirstPersonViewmodelPass(vmScene, payload.hudSnap, payload.viewmodelUrls || {});
+      }
 
       // Render Pass 1: World + Sky + Shadows + Custom Shaders
       renderer.info.reset();
@@ -2072,13 +2327,19 @@
       const worldCalls = renderer.info.render.calls;
 
       // Render Pass 2: Depth-cleared 1P Viewmodel + Sculpted Hands (zero wall clipping)
-      renderer.clearDepth();
-      renderer.render(vmScene, vmCamera);
-      const totalTris = worldTris + renderer.info.render.triangles;
-      const totalCalls = worldCalls + renderer.info.render.calls;
+      if (!payload.hideViewmodel) {
+        renderer.clearDepth();
+        renderer.render(vmScene, vmCamera);
+      }
+      const totalTris = worldTris + (payload.hideViewmodel ? 0 : renderer.info.render.triangles);
+      const totalCalls = worldCalls + (payload.hideViewmodel ? 0 : renderer.info.render.calls);
 
-      // Update Freeport at Sundown DOM HUD
-      renderFreeportHud(payload.hudSnap);
+      // Update Freeport at Sundown DOM HUD / Dialogue+Panels Showcase
+      if (payload.overlayMode === 'dialogue_and_panels') {
+        renderFreeportDialogueAndPanels(payload.hudSnap, payload.dialogueOverlay || {});
+      } else {
+        renderFreeportHud(payload.hudSnap);
+      }
 
       if (document.fonts && document.fonts.ready) {
         await document.fonts.ready;

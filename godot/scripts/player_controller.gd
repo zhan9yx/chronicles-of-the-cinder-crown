@@ -700,6 +700,12 @@ func set_viewmodel_item(item_id: String) -> Dictionary:
 
 	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
 		_fp_viewmodel_root.visible = is_first_person()
+		var active_res: Dictionary = _fp_slot_resolved_assets.get(norm, {}) as Dictionary
+		_fp_viewmodel_root.set_meta("held_weapon_glb", str(active_res.get("glb_path", "")))
+		_fp_viewmodel_root.set_meta("held_weapon_asset_id", str(active_res.get("asset_id", "")))
+		if not _fp_hands_glb_path.is_empty():
+			_fp_viewmodel_root.set_meta("fp_hands_glb", _fp_hands_glb_path)
+			_fp_viewmodel_root.set_meta("fp_hands_asset_id", _fp_hands_asset_id)
 
 	# Crisp draw-in micro-kick when switching held items
 	_fp_action_kind = "equip"
@@ -1531,6 +1537,10 @@ func _instantiate_real_fp_glb(resolved: Dictionary, node_name: String) -> Dictio
 	var hyd_from: String = str(hyd.get("hydrated_from", "fallback"))
 	if bool(hyd.get("ok", false)) and hyd_node is Node3D and hyd_from != "fallback":
 		var real_root: Node3D = hyd_node as Node3D
+		real_root.set_meta("glb_path", glb_path)
+		real_root.set_meta("entry_id", asset_id)
+		real_root.set_meta("asset_id", asset_id)
+		real_root.set_meta("hydrated_from", str(resolved.get("source", hyd_from)))
 		_strip_fp_shadows_and_colliders(real_root)
 		return {
 			"ok": true,
@@ -1552,6 +1562,10 @@ func _instantiate_real_fp_glb(resolved: Dictionary, node_name: String) -> Dictio
 			if inst is Node3D:
 				var inst3d: Node3D = inst as Node3D
 				inst3d.name = node_name
+				inst3d.set_meta("glb_path", glb_path)
+				inst3d.set_meta("entry_id", asset_id)
+				inst3d.set_meta("asset_id", asset_id)
+				inst3d.set_meta("hydrated_from", str(resolved.get("source", "catalog")))
 				_strip_fp_shadows_and_colliders(inst3d)
 				return {
 					"ok": true,
@@ -1613,6 +1627,11 @@ func _build_fp_sculpted_hands_rig() -> void:
 			_fp_hands_root.add_child(arms_glb)
 			_fp_hands_source = "catalog_glb"
 			_fp_hands_glb_path = str(inst_res.get("glb_path", ""))
+			_fp_hands_root.set_meta("glb_path", _fp_hands_glb_path)
+			_fp_hands_root.set_meta("entry_id", _fp_hands_asset_id)
+			if _fp_viewmodel_root != null:
+				_fp_viewmodel_root.set_meta("fp_hands_glb", _fp_hands_glb_path)
+				_fp_viewmodel_root.set_meta("fp_hands_asset_id", _fp_hands_asset_id)
 			_index_fp_hand_bones(arms_glb)
 			return
 
@@ -1888,6 +1907,10 @@ func _build_fp_slot_mount(slot_key: String) -> Node3D:
 
 	if hydrated_node != null:
 		mount.add_child(hydrated_node)
+		mount.set_meta("glb_path", chosen_glb)
+		mount.set_meta("entry_id", chosen_id)
+		mount.set_meta("asset_id", chosen_id)
+		mount.set_meta("hydrated_from", chosen_source)
 		_fp_slot_resolved_assets[slot_key] = {
 			"asset_id": chosen_id,
 			"glb_path": chosen_glb,

@@ -70,6 +70,7 @@ const UI_SCRIPTS_TO_SCAN = Object.freeze([
   'godot/scripts/launch_menu.gd',
   'godot/scripts/encounter_hud.gd',
   'godot/scripts/freeport_theme.gd',
+  'godot/themes/freeport_sundown_theme.gd',
 ]);
 
 const RUNTIME_PRIMITIVE_SCAN_FILES = Object.freeze([
@@ -182,8 +183,10 @@ export function auditCatalog(repoRoot = REPO_ROOT, catalogPathOverride = '') {
         result.catalog_entry_count += 1;
         result.catalog_categories[cat] = (result.catalog_categories[cat] || 0) + 1;
         result.entry_ids.push(eid);
-        const glbRel = item.files?.glb || item.glbPath || item.glb || `${eid}.glb`;
-        const glbFull = path.isAbsolute(glbRel) ? glbRel : path.join(baseDir, glbRel);
+        const glbRel = String(item.files?.glb || item.glbPath || item.glb || `${eid}.glb`);
+        const glbFull = glbRel.startsWith('res://')
+          ? path.join(repoRoot, 'godot', glbRel.slice('res://'.length))
+          : (path.isAbsolute(glbRel) ? glbRel : path.join(baseDir, glbRel));
         if (fs.existsSync(glbFull)) result.catalog_glb_files_verified += 1;
         else result.catalog_glb_files_missing += 1;
       }
@@ -217,7 +220,8 @@ export function auditGodotSources(repoRoot = REPO_ROOT) {
   const uiBlurViolations = [];
   const uiFixedHeightLabelWarnings = [];
   const uiThemeSignals = {
-    freeport_theme_script_exists: fs.existsSync(path.join(repoRoot, 'godot', 'scripts', 'freeport_theme.gd')),
+    freeport_theme_script_exists: fs.existsSync(path.join(repoRoot, 'godot', 'themes', 'freeport_sundown_theme.gd'))
+      || fs.existsSync(path.join(repoRoot, 'godot', 'scripts', 'freeport_theme.gd')),
     freeport_theme_references: 0,
     legacy_glass_style_references: 0,
   };
@@ -292,7 +296,7 @@ export function auditGodotSources(repoRoot = REPO_ROOT) {
         });
       }
 
-      if (/FreeportTheme|freeport_theme/.test(line)) {
+      if (/FreeportTheme|FreeportSundownTheme|freeport_theme|freeport_sundown_theme/.test(line)) {
         uiThemeSignals.freeport_theme_references += 1;
       }
       if (/_make_glass_style/.test(line)) {

@@ -1476,12 +1476,17 @@ func _init_freeport_fonts() -> void:
 func _try_delegate_external_freeport_theme() -> void:
 	if _root == null:
 		return
-	for candidate_path: String in ["res://scripts/freeport_sundown_theme.gd", "res://scripts/freeport_theme.gd"]:
+	_root.set_meta("freeport_theme", true)
+	for candidate_path: String in ["res://themes/freeport_sundown_theme.gd", "res://scripts/freeport_sundown_theme.gd", "res://scripts/freeport_theme.gd"]:
 		if ResourceLoader.exists(candidate_path):
 			var theme_script: Resource = ResourceLoader.load(candidate_path)
-			if theme_script != null and theme_script.has_method("apply"):
-				theme_script.call("apply", _root)
-				return
+			if theme_script != null:
+				if theme_script.has_method("apply_to_root"):
+					theme_script.call("apply_to_root", _root)
+					return
+				if theme_script.has_method("apply"):
+					theme_script.call("apply", _root)
+					return
 
 
 func _get_logical_viewport_size() -> Vector2:

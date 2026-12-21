@@ -290,7 +290,7 @@ func _phase_exercise_gameplay_and_fast_travel() -> void:
 	_check(float(align_10.get("sluice_dist_m", 9999.0)) <= 18.0, "SluiceGate/GateMesh drifted after 10 frames: %s" % str(align_10))
 	_check(float(align_10.get("bucket_dist_m", 9999.0)) <= 18.0, "BucketController/ProceduralBucket drifted after 10 frames: %s" % str(align_10))
 
-	# Exercise hotbar 1..5 actions (Sword, Bucket, Water Spell, Fire Spell, Ice Spell)
+	# Exercise hotbar 1..5 actions (Sword, Bucket, Water Spell, Fire Spell, Pickaxe)
 	for slot: int in [1, 2, 3, 4, 5]:
 		var active: int = int(_world.call("select_hotbar_slot", slot))
 		_check(active == slot, "select_hotbar_slot(%d) failed" % slot)
@@ -299,17 +299,58 @@ func _phase_exercise_gameplay_and_fast_travel() -> void:
 		if pnode != null:
 			pnode.step_coyote_and_buffer(0.30, 1)
 		var act_res: Dictionary = _world.call("trigger_primary_action")
-		_check(bool(act_res.get("ok", false)), "primary action failed on slot %d" % slot)
+		_check(bool(act_res.get("ok", false)), "primary action failed on slot %d: %s" % [slot, str(act_res)])
 
 	# Exercise Bucket pour & Sword Guard & Sluice toggle
 	_world.call("select_hotbar_slot", 2)
 	var alt_res: Dictionary = _world.call("trigger_alternate_action")
-	_check(bool(alt_res.get("ok", false)), "bucket alternate pour action failed")
+	_check(bool(alt_res.get("ok", false)), "bucket alternate pour action failed: %s" % str(alt_res))
 	_world.call("select_hotbar_slot", 1)
 	var guard_res: Dictionary = _world.call("trigger_alternate_action")
 	_check(bool(guard_res.get("ok", false)), "sword guard alternate action failed")
-	_world.call("set_sluice_open", false)
-	_world.call("set_sluice_open", true)
+
+	# V03-P / V03-Q Authoritative Rust Hydro-Mill Full Vertical-Slice Cycle:
+	#   1. Accept Tomas contract (Stage 0 -> Stage 1)
+	#   2. Open sluice -> step real physics -> verify real wheel RPM, PowerLedger Joules, >= 3 flour sacks
+	#   3. Second conserved bucket scoop (6 L) + pour (6 L) -> stone trough reaches 12 L >= 10 L (Stage 2)
+	#   4. Settle contract once atomically (+120 coins, +150 XP, +25 rep, 2 sacks delivered, >= 1 sack left for hearth_bread)
+	#   5. Verify 0 disallowed primitive boxes in Hydro-Mill slice & 1P viewmodel + 8/8 real 1P GLBs + fp_first_person_arms_hands!
+	var accept_mill: Dictionary = _world.call("mill_accept_contract")
+	_check(bool(accept_mill.get("ok", false)) and int(accept_mill.get("quest_stage", -1)) == 1, "Authoritative mill_accept_contract failed: %s" % str(accept_mill))
+	var close_sl: Dictionary = _world.call("set_sluice_open", false)
+	_check(bool(close_sl.get("ok", false)), "set_sluice_open(false) failed")
+	var open_sl: Dictionary = _world.call("set_sluice_open", true)
+	_check(bool(open_sl.get("ok", false)), "set_sluice_open(true) failed")
+
+	var mill_step_res: Dictionary = {}
+	for _mi: int in range(25):
+		mill_step_res = _world.call("mill_step_authoritative", 0.1)
+		_check(bool(mill_step_res.get("ok", false)), "mill_step_authoritative(0.1) failed")
+	_check(float(mill_step_res.get("wheel_rpm", 0.0)) > 15.0, "Authoritative Rust waterwheel RPM must exceed 15 (got %.2f)" % float(mill_step_res.get("wheel_rpm", 0.0)))
+	_check(float(mill_step_res.get("accumulated_j", 0.0)) >= 108.0, "Authoritative Rust accumulated_j must reach >= 108 J (got %.2f)" % float(mill_step_res.get("accumulated_j", 0.0)))
+	_check(int(mill_step_res.get("flour_sacks", 0)) >= 3, "Authoritative Rust mill must grind >= 3 flour sacks (got %d)" % int(mill_step_res.get("flour_sacks", 0)))
+	_check(int(mill_step_res.get("power_conservation_error_j", -1)) == 0, "Rust PowerLedger conservation error must be strictly 0 J")
+
+	var scoop2: Dictionary = _world.call("mill_scoop_water", 6.0)
+	_check(bool(scoop2.get("ok", false)), "Second authoritative bucket scoop failed: %s" % str(scoop2))
+	var pour2: Dictionary = _world.call("mill_pour_trough", 6.0)
+	_check(bool(pour2.get("ok", false)) and float(pour2.get("trough_liters", 0.0)) >= 10.0, "Authoritative stone trough did not reach >= 10 L: %s" % str(pour2))
+	_check(int(pour2.get("quest_stage", -1)) == 2 and bool(pour2.get("ready_to_settle", false)), "Hydro-Mill contract did not reach Stage 2 ReadyToDeliver: %s" % str(pour2))
+
+	var settle_ok: Dictionary = _world.call("mill_settle_contract")
+	_check(bool(settle_ok.get("ok", false)) and int(settle_ok.get("quest_stage", -1)) == 3, "Authoritative Tomas settlement failed: %s" % str(settle_ok))
+	_check(int(settle_ok.get("coins_awarded", 0)) == 120 and int(settle_ok.get("xp_awarded", 0)) == 150, "Authoritative Tomas settlement payout mismatch: %s" % str(settle_ok))
+
+	# Verify 0 disallowed primitive boxes in live v0.3.0 scene + 8/8 real 1P viewmodel GLBs + sculpted 1P hands
+	var snap_exp_res: Resource = ResourceLoader.load("res://scripts/seed_scene_snapshot_exporter.gd")
+	if snap_exp_res != null and snap_exp_res.has_method("export_scene_snapshot"):
+		var v03_snap: Dictionary = snap_exp_res.call("export_scene_snapshot", _world) as Dictionary
+		var v03_prim: Dictionary = v03_snap.get("primitive_mesh_audit", {}) as Dictionary
+		var v03_vm: Dictionary = v03_snap.get("first_person_viewmodel", {}) as Dictionary
+		_check(int(v03_prim.get("disallowed_in_vertical_slice", -1)) == 0, "v0.3.0 live Hydro-Mill slice has disallowed primitives: %s" % str(v03_prim))
+		_check(int(v03_prim.get("disallowed_in_viewmodel", -1)) == 0, "v0.3.0 FirstPersonViewmodelRoot has disallowed primitives: %s" % str(v03_prim))
+		_check(int(v03_vm.get("real_slot_count", 0)) == 8, "Expected 8/8 real catalog 1P weapon/tool GLBs (got %d)" % int(v03_vm.get("real_slot_count", 0)))
+		_check(str(v03_vm.get("fp_hands_glb", "")).contains("fp_first_person_arms_hands"), "Expected real fp_first_person_arms_hands.glb mounted (got '%s')" % str(v03_vm.get("fp_hands_glb", "")))
 
 	# Exercise HUD panels toggle (I, C, M, J, K, F1) and clean close + F6 water toggle
 	var hud: SeedHud = _world.get_node_or_null("SeedHud") as SeedHud
@@ -611,6 +652,9 @@ func _phase_exercise_quick_load_and_teardown() -> void:
 	_check(bool(load_res.get("ok", false)), "F9 quick_load failed: " + str(load_res))
 	_check(int(load_res.get("divergence", -1)) == 0, "F9 quick_load tick divergence non-zero: " + str(load_res))
 	_check(bool(load_res.get("snapshot_match", false)), "F9 quick_load snapshot digest mismatch")
+	_check(bool(load_res.get("mill_digest_match", false)), "F9 quick_load Rust hydro-mill digest mismatch: " + str(load_res))
+	var post_mill_st: Dictionary = _world.call("get_authoritative_mill_state")
+	_check(int(post_mill_st.get("quest_stage", -1)) == 3 and float(post_mill_st.get("trough_liters", 0.0)) >= 10.0, "F9 quick_load lost authoritative hydro-mill settlement state: %s" % str(post_mill_st))
 	_check(str(_world.call("get_active_district_id")) == _saved_district, "F9 quick_load did not restore district")
 
 	var player: Node3D = _world.get_node_or_null("Player") as Node3D

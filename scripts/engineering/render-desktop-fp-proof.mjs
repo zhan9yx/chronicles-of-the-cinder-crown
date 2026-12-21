@@ -380,6 +380,10 @@ function mergeShotHudSnapshot(shot, baseHudSnap, camera) {
     if (ov.biome_name && merged.minimap) merged.minimap.biome_name = ov.biome_name;
     if (ov.biome_name && merged.vitals_and_buffs) merged.vitals_and_buffs.biome_name = ov.biome_name;
     if (ov.weather && merged.minimap) merged.minimap.weather = ov.weather;
+    if (ov.world_time && merged.minimap) merged.minimap.world_time = ov.world_time;
+    if (ov.chapter_title && merged.quest_tracker) merged.quest_tracker.chapter_title = ov.chapter_title;
+    if (ov.fast_travel_hint && merged.quest_tracker) merged.quest_tracker.fast_travel_hint = ov.fast_travel_hint;
+    if (ov.buffs && merged.vitals_and_buffs) merged.vitals_and_buffs.buffs = ov.buffs;
     if (typeof ov.bucket_liters === 'number' && merged.hotbar) merged.hotbar.bucket_liters = ov.bucket_liters;
     if (ov.active_slot && merged.hotbar) {
       merged.hotbar.active_slot = ov.active_slot;
@@ -387,9 +391,14 @@ function mergeShotHudSnapshot(shot, baseHudSnap, camera) {
         s.active = (Number(s.slot) === Number(ov.active_slot));
       }
     }
-    if (ov.prompt_text && merged.hotbar?.interaction_prompt) {
+    if (ov.prompt_visible === false && merged.hotbar?.interaction_prompt) {
+      merged.hotbar.interaction_prompt.visible = false;
+    } else if (ov.prompt_text && merged.hotbar?.interaction_prompt) {
       merged.hotbar.interaction_prompt.visible = true;
       merged.hotbar.interaction_prompt.text = ov.prompt_text;
+    }
+    if (ov.reticle_mode && merged.reticle_and_notifications?.reticle) {
+      merged.reticle_and_notifications.reticle.mode = ov.reticle_mode;
     }
     if (ov.active_quests && merged.quest_tracker) merged.quest_tracker.active_quests = ov.active_quests;
     if (ov.minimap_blips && merged.minimap) merged.minimap.blips = ov.minimap_blips;
@@ -549,6 +558,7 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.glb': 'model/gltf-binary',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.bin': 'application/octet-stream',
 };
@@ -557,6 +567,9 @@ function startLocalProofServer({ threeRoot, dumpBinPath, glbRegistry }) {
   const templatePath = path.join(__dirname, 'lib', 'webgl2-proof-template.html');
   const hudCssPath = path.join(__dirname, 'lib', 'freeport-hud-overlay.css');
   const tokensCssPath = path.join(REPO_ROOT, 'src', 'ui', 'design', 'tokens.css');
+  const freeportWebpPath = fs.existsSync(path.join(REPO_ROOT, 'src', 'title', 'freeport.webp'))
+    ? path.join(REPO_ROOT, 'src', 'title', 'freeport.webp')
+    : path.join(REPO_ROOT, 'godot', 'assets', 'ui', 'freeport.webp');
 
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
@@ -582,6 +595,8 @@ function startLocalProofServer({ threeRoot, dumpBinPath, glbRegistry }) {
           sendFile(tokensCssPath, 'text/css; charset=utf-8');
         } else if (p === '/freeport-hud-overlay.css') {
           sendFile(hudCssPath, 'text/css; charset=utf-8');
+        } else if (p === '/freeport.webp') {
+          sendFile(freeportWebpPath, 'image/webp');
         } else if (p === '/dump.bin') {
           sendFile(dumpBinPath, 'application/octet-stream');
         } else if (p === '/glb') {
@@ -651,6 +666,7 @@ export async function renderShotsWebgl2({ shots, dump, dumpBinPath, demoBoxes, b
     if (!url) continue;
     glbInstances.push({
       url,
+      lod: asset.lod != null ? asset.lod : null,
       mat4: asset.mat4 ? Array.from(asset.mat4) : null,
       godot12: asset.mat4 ? null : Array.from(asset.visual_transform || asset.root_transform || []),
     });
@@ -659,29 +675,40 @@ export async function renderShotsWebgl2({ shots, dump, dumpBinPath, demoBoxes, b
   const hasDumpBin = Boolean(dumpBinPath && fs.existsSync(dumpBinPath));
   const { server, baseUrl } = await startLocalProofServer({ threeRoot, dumpBinPath, glbRegistry });
 
+  const firstWorldIdx = shots.findIndex((s) => (s.overlayMode || 'hud') !== 'title');
   const jobPayloads = shots.map((shot, idx) => {
-    const cam = makeLookAtCamera(shot.camPos, shot.camTarget, shot.fovDeg ?? FP_FOV_DEG, shot.near ?? 0.08, shot.far ?? 2400);
+    const camPos = shot.camPos || [-324.0, 35.62, -468.0];
+    const camTarget = shot.camTarget || [-318.0, 36.2, -482.0];
+    const cam = makeLookAtCamera(camPos, camTarget, shot.fovDeg ?? FP_FOV_DEG, shot.near ?? 0.08, shot.far ?? 2400);
     const hudSnap = mergeShotHudSnapshot(shot, baseHudSnap, cam);
     fs.mkdirSync(path.dirname(shot.outPath), { recursive: true });
+    const isFirstWorld = (idx === firstWorldIdx);
     return {
       outPath: shot.outPath,
       renderPayload: {
         width,
         height,
-        camPos: shot.camPos,
-        camTarget: shot.camTarget,
+        camPos,
+        camTarget,
         fovDeg: shot.fovDeg ?? FP_FOV_DEG,
         near: shot.near ?? 0.08,
         far: shot.far ?? 2400,
         sunDir: shot.sunDir || [0.52, 0.56, -0.64],
+        skyPreset: shot.skyPreset || 'day',
+        wetness: shot.wetness ?? null,
+        overlayMode: shot.overlayMode || 'hud',
+        titleOverlay: shot.titleOverlay || null,
+        dialogueOverlay: shot.dialogueOverlay || null,
+        hideViewmodel: Boolean(shot.hideViewmodel),
+        lanternLights: shot.lanternLights || [],
         fogDensity: shot.fogDensity ?? 0.0022,
         shadowFrustumHalf: shot.shadowFrustumHalf ?? 42.0,
-        rebuildWorld: idx === 0,
+        rebuildWorld: shot.rebuildWorld ?? isFirstWorld,
         hasDumpBin,
-        demoBoxes: idx === 0 ? (demoBoxes || []) : [],
-        arrayMeshes: idx === 0 ? (dump?.array_meshes || []) : [],
-        multiMeshes: idx === 0 ? (dump?.multimeshes || []) : [],
-        glbInstances: idx === 0 ? glbInstances : [],
+        demoBoxes: isFirstWorld ? (demoBoxes || []) : [],
+        arrayMeshes: isFirstWorld ? (dump?.array_meshes || []) : [],
+        multiMeshes: isFirstWorld ? (dump?.multimeshes || []) : [],
+        glbInstances: isFirstWorld ? glbInstances : [],
         viewmodelUrls,
         hudSnap,
       },

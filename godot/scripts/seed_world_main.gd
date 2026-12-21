@@ -268,16 +268,21 @@ var _hero_garment_ids: Array[String] = []
 var _hero_hydrated_from: String = "fallback"
 var _hero_anim_primitive: String = "idle"
 
-# Fluid compositor + hydro-mill state
+# Fluid compositor + authoritative Rust hydro-mill state (V03-N + V03-P)
 var _compositor_effect: FluidCompositorEffect = null
 var _dynamic_crates: Array[RigidBody3D] = []
-var _sluice_open: bool = true
+var _sluice_open: bool = false
 var _sluice_closed_y: float = 6.52
 var _sluice_open_y: float = 7.45
 var _last_wheel_work_j: float = 0.0
 var _pending_hydro_work_j: float = 0.0
 var _total_hydro_work_j: float = 0.0
 var _flour_progress: float = 0.0
+var _trough_water_mesh: MeshInstance3D = null
+var _trough_water_mat: ShaderMaterial = null
+var _last_rust_mill_state: Dictionary = {}
+var _last_rust_mill_total_flour: int = 0
+var _mill_contract_settled: bool = false
 var _mpm_spawn_accum: float = 0.0
 var _mpm_particle_cursor: int = 0
 var _spray_vfx_timer: float = 0.0
@@ -329,8 +334,8 @@ var _cleaned_up: bool = false
 
 var _inventory: Dictionary = {
 	"copper": 35,
-	"flour_sacks": 2,
-	"flour": 2,
+	"flour_sacks": 0,
+	"flour": 0,
 	"water_vials": 2,
 	"iron_ingots": 2,
 	"iron_ore": 4,
@@ -346,20 +351,20 @@ var _inventory: Dictionary = {
 var _quests: Array[Dictionary] = [
 	{
 		"id": "q_hydro_mill",
-		"title": "重启水磨坊水轮",
-		"detail": "保持水闸开启使水轮做功研磨面粉, 并用橡木水桶 [2] 接水倒入石槽",
+		"title": "重启灰帆港水磨坊并交付首批面粉",
+		"detail": "向磨坊总监托马斯承接委托，开启水闸 [G] 令水轮做功研磨 >= 2 袋面粉，并用橡木水桶 [2] 舀水注满蓝石石槽 (>= 10 L) 后回报结算",
 		"completed": false,
 	},
 	{
 		"id": "q_capital_tour",
 		"title": "巡行烬冠王城六大城区",
-		"detail": "按 F6 或 M 传送查看港湾、集市、公会台地与王城穹顶",
+		"detail": "按 M 打开王城舆图查看港湾、集市、公会台地与王城穹顶",
 		"completed": false,
 	},
 	{
 		"id": "q_wilds_hunt",
-		"title": "演武林缘狼群与元素化学",
-		"detail": "在城外荒野或广场使用长剑 [1] 或水/火/冰术 [3/4/5] 击退目标",
+		"title": "演武林缘狼群与元素作业",
+		"detail": "在城外荒野或广场使用长剑 [1]、水/火术 [3/4] 或精铁矿镐 [5] 演武作业",
 		"completed": false,
 	},
 ]
@@ -551,6 +556,17 @@ func cleanup() -> void:
 	if _waterfall_volume_mat != null:
 		_waterfall_volume_mat.shader = null
 	_waterfall_volume_mat = null
+	if _trough_water_mesh != null and is_instance_valid(_trough_water_mesh):
+		_trough_water_mesh.material_override = null
+		_trough_water_mesh.mesh = null
+		if _trough_water_mesh.get_parent() != null:
+			_trough_water_mesh.get_parent().remove_child(_trough_water_mesh)
+		_trough_water_mesh.free()
+	_trough_water_mesh = null
+	if _trough_water_mat != null:
+		_trough_water_mat.shader = null
+	_trough_water_mat = null
+	_last_rust_mill_state.clear()
 	_hero_cape_sheet.clear()
 	_hero_xpbd_last_audit.clear()
 	_hero_xpbd_collider_script = null
@@ -701,10 +717,24 @@ func _init_hydro_mill_systems() -> void:
 	if waterwheel_rig != null:
 		waterwheel_rig.set_stream_connected(_sluice_open)
 		waterwheel_rig.set_millstone_load(1.6)
+		if waterwheel_rig.has_method("hydrate_catalog_visual") and _hydrator is SeedAssetHydrator:
+			waterwheel_rig.hydrate_catalog_visual(_hydrator as SeedAssetHydrator)
+
+	if bucket_controller != null and bucket_controller.has_method("hydrate_catalog_visual") and _hydrator is SeedAssetHydrator:
+		bucket_controller.hydrate_catalog_visual(_hydrator as SeedAssetHydrator)
+
+	# Ensure SluiceGate archway & CanalCliff sculpted masonry are upgraded cleanly (0 BoxMesh!)
+	if hydro_anchor != null and sluice_gate != null:
+		if hydro_anchor.get_node_or_null("SluiceArchwayFrame") == null:
+			var eff_h: SeedAssetHydrator = _hydrator as SeedAssetHydrator if (_hydrator is SeedAssetHydrator) else null
+			SluiceGate.upgrade_existing_sluice_node(sluice_gate, hydro_anchor, eff_h)
 
 	if mpm_controller != null:
 		mpm_controller.bind_scene_actors(waterwheel_rig, bucket_controller, _compositor_effect, _dynamic_crates)
 		mpm_controller.set_sluice_open(_sluice_open)
+
+	# Sync initial authoritative Rust hydro-mill state cleanly on boot
+	_sync_mill_state_from_rust()
 
 
 func _setup_compositor_effect() -> void:
@@ -740,96 +770,312 @@ func _teardown_compositor_effect() -> void:
 		_compositor_effect = null
 
 
+func _build_sculpted_prism_array_mesh(size: Vector3, bevel: float, col: Color, uv_scale: float = 0.5) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hx: float = size.x * 0.5
+	var hy: float = size.y * 0.5
+	var hz: float = size.z * 0.5
+	var b: float = clampf(bevel, 0.0, minf(hx, minf(hy, hz)) * 0.25)
+	var top_hx: float = maxf(0.01, hx - b)
+	var top_hz: float = maxf(0.01, hz - b)
+	var c0 := Vector3(-hx, -hy, -hz)
+	var c1 := Vector3(hx, -hy, -hz)
+	var c2 := Vector3(hx, -hy, hz)
+	var c3 := Vector3(-hx, -hy, hz)
+	var t0 := Vector3(-top_hx, hy, -top_hz)
+	var t1 := Vector3(top_hx, hy, -top_hz)
+	var t2 := Vector3(top_hx, hy, top_hz)
+	var t3 := Vector3(-top_hx, hy, top_hz)
+	var emit_quad := func(a: Vector3, b_pt: Vector3, c: Vector3, d: Vector3, u_w: float, v_h: float, shade: float) -> void:
+		var qcol := Color(clampf(col.r * shade, 0.0, 1.0), clampf(col.g * shade, 0.0, 1.0), clampf(col.b * shade, 0.0, 1.0), col.a)
+		st.set_color(qcol)
+		st.set_uv(Vector2(0.0, 0.0))
+		st.add_vertex(a)
+		st.set_color(qcol)
+		st.set_uv(Vector2(u_w * uv_scale, 0.0))
+		st.add_vertex(b_pt)
+		st.set_color(qcol)
+		st.set_uv(Vector2(u_w * uv_scale, v_h * uv_scale))
+		st.add_vertex(c)
+		st.set_color(qcol)
+		st.set_uv(Vector2(0.0, 0.0))
+		st.add_vertex(a)
+		st.set_color(qcol)
+		st.set_uv(Vector2(u_w * uv_scale, v_h * uv_scale))
+		st.add_vertex(c)
+		st.set_color(qcol)
+		st.set_uv(Vector2(0.0, v_h * uv_scale))
+		st.add_vertex(d)
+	emit_quad.call(t0, t1, t2, t3, size.x, size.z, 1.04)
+	emit_quad.call(c3, c2, c1, c0, size.x, size.z, 0.72)
+	emit_quad.call(c0, c1, t1, t0, size.x, size.y, 0.92)
+	emit_quad.call(c2, c3, t3, t2, size.x, size.y, 0.90)
+	emit_quad.call(c3, c0, t0, t3, size.z, size.y, 0.85)
+	emit_quad.call(c1, c2, t2, t1, size.z, size.y, 0.96)
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_sculpted_lathe_array_mesh(top_r: float, bot_r: float, height: float, segs: int, col: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n: int = maxi(8, segs)
+	var hy: float = height * 0.5
+	for i: int in range(n):
+		var a0: float = TAU * float(i) / float(n)
+		var a1: float = TAU * float(i + 1) / float(n)
+		var b0 := Vector3(cos(a0) * bot_r, -hy, sin(a0) * bot_r)
+		var b1 := Vector3(cos(a1) * bot_r, -hy, sin(a1) * bot_r)
+		var t0 := Vector3(cos(a0) * top_r, hy, sin(a0) * top_r)
+		var t1 := Vector3(cos(a1) * top_r, hy, sin(a1) * top_r)
+		st.set_color(col)
+		st.add_vertex(b0)
+		st.add_vertex(b1)
+		st.add_vertex(t1)
+		st.add_vertex(b0)
+		st.add_vertex(t1)
+		st.add_vertex(t0)
+		st.set_color(col.lightened(0.08))
+		st.add_vertex(Vector3(0.0, hy, 0.0))
+		st.add_vertex(t0)
+		st.add_vertex(t1)
+		st.set_color(col.darkened(0.18))
+		st.add_vertex(Vector3(0.0, -hy, 0.0))
+		st.add_vertex(b1)
+		st.add_vertex(b0)
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_sculpted_dome_array_mesh(rx: float, ry: float, rz: float, rings: int, segs: int, col: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nr: int = maxi(4, rings)
+	var ns: int = maxi(8, segs)
+	for r: int in range(nr):
+		var p0: float = -PI * 0.5 + PI * float(r) / float(nr)
+		var p1: float = -PI * 0.5 + PI * float(r + 1) / float(nr)
+		for s: int in range(ns):
+			var t0: float = TAU * float(s) / float(ns)
+			var t1: float = TAU * float(s + 1) / float(ns)
+			var v00 := Vector3(cos(p0) * cos(t0) * rx, sin(p0) * ry, cos(p0) * sin(t0) * rz)
+			var v10 := Vector3(cos(p0) * cos(t1) * rx, sin(p0) * ry, cos(p0) * sin(t1) * rz)
+			var v01 := Vector3(cos(p1) * cos(t0) * rx, sin(p1) * ry, cos(p1) * sin(t0) * rz)
+			var v11 := Vector3(cos(p1) * cos(t1) * rx, sin(p1) * ry, cos(p1) * sin(t1) * rz)
+			st.set_color(col)
+			st.add_vertex(v00)
+			st.add_vertex(v10)
+			st.add_vertex(v11)
+			st.add_vertex(v00)
+			st.add_vertex(v11)
+			st.add_vertex(v01)
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_curved_waterfall_array_mesh(width_m: float, height_m: float, depth_m: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs_y: int = 12
+	var segs_z: int = 6
+	var hw: float = width_m * 0.5
+	var hd: float = depth_m * 0.5
+	for side_x: float in [-1.0, 1.0]:
+		for iy: int in range(segs_y):
+			var v0: float = float(iy) / float(segs_y)
+			var v1: float = float(iy + 1) / float(segs_y)
+			var y0: float = lerpf(height_m * 0.5, -height_m * 0.5, v0)
+			var y1: float = lerpf(height_m * 0.5, -height_m * 0.5, v1)
+			var arc0: float = sin(v0 * PI * 0.72) * 0.34
+			var arc1: float = sin(v1 * PI * 0.72) * 0.34
+			var flare0: float = 1.0 + v0 * 0.24
+			var flare1: float = 1.0 + v1 * 0.24
+			for iz: int in range(segs_z):
+				var u0: float = float(iz) / float(segs_z)
+				var u1: float = float(iz + 1) / float(segs_z)
+				var z0: float = lerpf(-hd, hd, u0)
+				var z1: float = lerpf(-hd, hd, u1)
+				var p00 := Vector3(side_x * hw * 0.42 + arc0, y0, z0 * flare0)
+				var p10 := Vector3(side_x * hw * 0.42 + arc0, y0, z1 * flare0)
+				var p01 := Vector3(side_x * hw * 0.42 + arc1, y1, z0 * flare1)
+				var p11 := Vector3(side_x * hw * 0.42 + arc1, y1, z1 * flare1)
+				if side_x > 0.0:
+					st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+					st.set_uv(Vector2(u1, v0)); st.add_vertex(p10)
+					st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+					st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+					st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+					st.set_uv(Vector2(u0, v1)); st.add_vertex(p01)
+				else:
+					st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+					st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+					st.set_uv(Vector2(u1, v0)); st.add_vertex(p10)
+					st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+					st.set_uv(Vector2(u0, v1)); st.add_vertex(p01)
+					st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+	st.generate_normals()
+	return st.commit()
+
+
+func _make_sculpted_masonry_material() -> Material:
+	if ResourceLoader.exists("res://shaders/capital_cobble_relief.gdshader"):
+		var sh: Shader = ResourceLoader.load("res://shaders/capital_cobble_relief.gdshader") as Shader
+		if sh != null:
+			var sm := ShaderMaterial.new()
+			sm.shader = sh
+			return sm
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.vertex_color_use_as_albedo = true
+	stone_mat.albedo_color = Color(0.56, 0.54, 0.50, 1.0)
+	stone_mat.roughness = 0.88
+	return stone_mat
+
+
 func _build_empty_stone_trough_and_canal() -> void:
 	if hydro_anchor == null:
 		return
 
-	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = Color(0.42, 0.43, 0.42, 1.0)
-	stone_mat.roughness = 0.88
+	var masonry_mat: Material = _make_sculpted_masonry_material()
+	var eff_h: SeedAssetHydrator = _hydrator as SeedAssetHydrator if (_hydrator is SeedAssetHydrator) else null
 
-	# Canal side walls atop the cliff (hollow channel, zero static water mesh)
+	# 0. Ensure CanalCliff/CliffMesh has sculpted coursed-masonry aqueduct headwall (0 BoxMesh!)
+	var cliff_node: Node = hydro_anchor.get_node_or_null("CanalCliff")
+	if cliff_node is Node3D:
+		var cmi: MeshInstance3D = cliff_node.get_node_or_null("CliffMesh") as MeshInstance3D
+		if cmi != null and (cmi.mesh == null or cmi.mesh is BoxMesh):
+			cmi.mesh = _build_sculpted_prism_array_mesh(Vector3(3.8, 6.0, 5.4), 0.16, Color(0.44, 0.42, 0.39, 1.0), 0.35)
+			cmi.material_override = masonry_mat
+
+	# 1. Canal side walls atop the cliff (sculpted chamfered masonry ArrayMesh, 0 BoxMesh, zero static water mesh)
 	for z_off: float in [-0.93, 0.93]:
+		var wall_name: String = "CanalWall_%s" % ("N" if z_off < 0.0 else "S")
+		if hydro_anchor.get_node_or_null(wall_name) != null:
+			continue
 		var wall := StaticBody3D.new()
-		wall.name = "CanalWall_%s" % ("N" if z_off < 0.0 else "S")
+		wall.name = wall_name
 		wall.position = Vector3(-2.88, 6.52, z_off)
+		var wall_sz := Vector3(3.45, 1.05, 0.42)
 		var wmesh := MeshInstance3D.new()
-		var wbox := BoxMesh.new()
-		wbox.size = Vector3(3.45, 1.05, 0.42)
-		wmesh.mesh = wbox
-		wmesh.material_override = stone_mat
+		wmesh.name = "CanalFlumeMasonry"
+		wmesh.mesh = _build_sculpted_prism_array_mesh(wall_sz, 0.06, Color(0.46, 0.44, 0.41, 1.0), 0.5)
+		wmesh.material_override = masonry_mat
 		wall.add_child(wmesh)
 		var wcol := CollisionShape3D.new()
 		var wshape := BoxShape3D.new()
-		wshape.size = wbox.size
+		wshape.size = wall_sz
 		wcol.shape = wshape
 		wall.add_child(wcol)
 		hydro_anchor.add_child(wall)
 
-	# Empty closed-shell stone trough at StoneTroughRoot (filled strictly by physics)
+	# 2. Empty closed-shell bluestone trough at StoneTroughRoot (Jolt colliders + real catalog .glb, 0 BoxMesh!)
 	if stone_trough_root != null:
-		var trough_body := StaticBody3D.new()
-		trough_body.name = "TroughBody"
-		stone_trough_root.add_child(trough_body)
+		if stone_trough_root.get_node_or_null("TroughBody") == null:
+			var trough_body := StaticBody3D.new()
+			trough_body.name = "TroughBody"
+			stone_trough_root.add_child(trough_body)
 
-		var parts: Array[Dictionary] = [
-			{"name": "Base", "pos": Vector3(0.0, 0.125, 0.0), "size": Vector3(2.4, 0.25, 2.0)},
-			{"name": "WallN", "pos": Vector3(0.0, 0.70, -0.875), "size": Vector3(2.4, 0.90, 0.25)},
-			{"name": "WallS", "pos": Vector3(0.0, 0.70, 0.875), "size": Vector3(2.4, 0.90, 0.25)},
-			{"name": "WallW", "pos": Vector3(-1.075, 0.70, 0.0), "size": Vector3(0.25, 0.90, 1.50)},
-			{"name": "WallE", "pos": Vector3(1.075, 0.60, 0.0), "size": Vector3(0.25, 0.70, 1.50)},
-		]
-		for p: Dictionary in parts:
-			var pm := MeshInstance3D.new()
-			pm.name = str(p["name"])
-			var bm := BoxMesh.new()
-			bm.size = p["size"] as Vector3
-			pm.mesh = bm
-			pm.position = p["pos"] as Vector3
-			pm.material_override = stone_mat
-			trough_body.add_child(pm)
+			var parts: Array[Dictionary] = [
+				{"name": "Base", "pos": Vector3(0.0, 0.125, 0.0), "size": Vector3(2.4, 0.25, 2.0)},
+				{"name": "WallN", "pos": Vector3(0.0, 0.70, -0.875), "size": Vector3(2.4, 0.90, 0.25)},
+				{"name": "WallS", "pos": Vector3(0.0, 0.70, 0.875), "size": Vector3(2.4, 0.90, 0.25)},
+				{"name": "WallW", "pos": Vector3(-1.075, 0.70, 0.0), "size": Vector3(0.25, 0.90, 1.50)},
+				{"name": "WallE", "pos": Vector3(1.075, 0.60, 0.0), "size": Vector3(0.25, 0.70, 1.50)},
+			]
+			for p: Dictionary in parts:
+				var pc := CollisionShape3D.new()
+				pc.name = str(p["name"]) + "Collider"
+				var bs := BoxShape3D.new()
+				bs.size = p["size"] as Vector3
+				pc.shape = bs
+				pc.position = p["pos"] as Vector3
+				trough_body.add_child(pc)
 
-			var pc := CollisionShape3D.new()
-			var bs := BoxShape3D.new()
-			bs.size = p["size"] as Vector3
-			pc.shape = bs
-			pc.position = p["pos"] as Vector3
-			trough_body.add_child(pc)
+		if stone_trough_root.get_node_or_null("SculptedPlungeTrough") == null:
+			var trough_holder := Node3D.new()
+			trough_holder.name = "SculptedPlungeTrough"
+			stone_trough_root.add_child(trough_holder)
+			var hydrated_trough: bool = false
+			if eff_h != null and FileAccess.file_exists("res://assets/catalog/c6_home_bluestone_water_trough.glb"):
+				var t_xf := Transform3D(Basis.IDENTITY.scaled(Vector3(1.32, 1.05, 1.85)), Vector3(0.0, 0.02, 0.0))
+				var th: Dictionary = eff_h.hydrate_asset("c6_home_bluestone_water_trough", trough_holder, t_xf, {"node_name": "CatalogBluestonePlungeTrough", "collision": false})
+				hydrated_trough = bool(th.get("ok", false)) and str(th.get("hydrated_from", "fallback")) != "fallback"
+			if not hydrated_trough:
+				var fallback_trough := MeshInstance3D.new()
+				fallback_trough.name = "CarvedBluestoneTroughShell"
+				fallback_trough.mesh = _build_sculpted_prism_array_mesh(Vector3(2.4, 0.88, 2.0), 0.08, Color(0.42, 0.45, 0.48, 1.0), 0.5)
+				fallback_trough.position = Vector3(0.0, 0.44, 0.0)
+				fallback_trough.material_override = masonry_mat
+				trough_holder.add_child(fallback_trough)
+
+		# Dynamic runtime water level surface inside the trough (strictly hidden when 0.0 L!)
+		if _trough_water_mesh == null:
+			_trough_water_mesh = MeshInstance3D.new()
+			_trough_water_mesh.name = "DynamicTroughWaterSurface"
+			var pm := PlaneMesh.new()
+			pm.size = Vector2(1.86, 1.46)
+			pm.subdivide_width = 6
+			pm.subdivide_depth = 6
+			_trough_water_mesh.mesh = pm
+			_trough_water_mesh.position = Vector3(0.0, 0.28, 0.0)
+			if ResourceLoader.exists(V02_WATER_SURFACE_SHADER_PATH):
+				var wsh: Shader = ResourceLoader.load(V02_WATER_SURFACE_SHADER_PATH) as Shader
+				if wsh != null:
+					_trough_water_mat = ShaderMaterial.new()
+					_trough_water_mat.shader = wsh
+					_trough_water_mesh.material_override = _trough_water_mat
+			if _trough_water_mesh.material_override == null:
+				var wmat := StandardMaterial3D.new()
+				wmat.albedo_color = Color(0.18, 0.56, 0.72, 0.88)
+				wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				wmat.roughness = 0.08
+				_trough_water_mesh.material_override = wmat
+			_trough_water_mesh.visible = false
+			_trough_water_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			stone_trough_root.add_child(_trough_water_mesh)
 
 		_attach_interactable(
 			stone_trough_root,
 			"hydro_mill_trough",
 			"water_trough",
-			"干石槽",
-			"按 E 倒入干石槽 / 检视水量",
+			"蓝石水渠石槽",
+			"按 E 倒入橡木水桶清水 / 检视水量",
 			Vector3(2.5, 1.2, 2.1)
 		)
 
-	# Sluice lever interactable beside canal
-	var lever_holder := Node3D.new()
-	lever_holder.name = "SluiceLever"
-	lever_holder.position = Vector3(-0.9, 0.0, 2.6)
-	hydro_anchor.add_child(lever_holder)
-	var lever_mesh := MeshInstance3D.new()
-	var lever_box := BoxMesh.new()
-	lever_box.size = Vector3(0.45, 1.35, 0.45)
-	lever_mesh.mesh = lever_box
-	lever_mesh.position = Vector3(0.0, 0.68, 0.0)
-	var lever_mat := StandardMaterial3D.new()
-	lever_mat.albedo_color = Color(0.54, 0.36, 0.20, 1.0)
-	lever_mat.roughness = 0.72
-	lever_mesh.material_override = lever_mat
-	lever_holder.add_child(lever_mesh)
-	_attach_interactable(
-		lever_holder,
-		"hydro_sluice_lever",
-		"sluice_lever",
-		"水磨坊水闸",
-		"按 E 或 G 开关水磨坊水闸",
-		Vector3(0.9, 1.5, 0.9)
-	)
+	# 3. Sculpted iron-and-oak sluice lever quadrant beside canal (0 BoxMesh!)
+	if hydro_anchor.get_node_or_null("SluiceLever") == null:
+		var lever_holder := Node3D.new()
+		lever_holder.name = "SluiceLever"
+		lever_holder.position = Vector3(-0.9, 0.0, 2.6)
+		hydro_anchor.add_child(lever_holder)
+		var lever_post := MeshInstance3D.new()
+		lever_post.name = "SculptedLeverPedestal"
+		lever_post.mesh = _build_sculpted_prism_array_mesh(Vector3(0.46, 0.92, 0.46), 0.05, Color(0.44, 0.42, 0.39, 1.0), 0.5)
+		lever_post.position = Vector3(0.0, 0.46, 0.0)
+		lever_post.material_override = masonry_mat
+		lever_holder.add_child(lever_post)
+		var lever_arm := MeshInstance3D.new()
+		lever_arm.name = "SculptedIronLeverHandle"
+		lever_arm.mesh = _build_sculpted_lathe_array_mesh(0.032, 0.042, 0.78, 10, Color(0.26, 0.24, 0.22, 1.0))
+		lever_arm.position = Vector3(0.0, 1.12, 0.0)
+		lever_arm.rotation_degrees = Vector3(0.0, 0.0, 22.0)
+		var arm_mat := StandardMaterial3D.new()
+		arm_mat.vertex_color_use_as_albedo = true
+		arm_mat.metallic = 0.65
+		arm_mat.roughness = 0.42
+		lever_arm.material_override = arm_mat
+		lever_holder.add_child(lever_arm)
+		_attach_interactable(
+			lever_holder,
+			"hydro_sluice_lever",
+			"sluice_lever",
+			"水磨坊水闸",
+			"按 E 或 G 开关水磨坊水闸",
+			Vector3(0.9, 1.5, 0.9)
+		)
 
-	# Interactive hinged oak millhouse door right beside Hydro-Mill plaza
+	# 4. Interactive hinged oak millhouse door right beside Hydro-Mill plaza (0 BoxMesh!)
 	_spawn_interactive_hinged_door(
 		hydro_anchor,
 		"door_millhouse_main",
@@ -858,26 +1104,25 @@ func _spawn_interactive_hinged_door(
 	frame_root.add_child(pivot)
 
 	var wood_mat := StandardMaterial3D.new()
-	wood_mat.albedo_color = Color(0.44, 0.28, 0.16, 1.0)
+	wood_mat.vertex_color_use_as_albedo = true
+	wood_mat.albedo_color = Color(0.56, 0.40, 0.25, 1.0)
 	wood_mat.roughness = 0.78
 
 	var leaf := MeshInstance3D.new()
 	leaf.name = "DoorLeafMesh"
-	var lbox := BoxMesh.new()
-	lbox.size = Vector3(1.10, 2.20, 0.12)
-	leaf.mesh = lbox
+	leaf.mesh = _build_sculpted_prism_array_mesh(Vector3(1.10, 2.20, 0.12), 0.025, Color(0.44, 0.28, 0.16, 1.0), 0.6)
 	leaf.position = Vector3(0.55, 1.10, 0.0)
 	leaf.material_override = wood_mat
 	pivot.add_child(leaf)
 
 	var band_mat := StandardMaterial3D.new()
-	band_mat.albedo_color = Color(0.24, 0.25, 0.28, 1.0)
+	band_mat.vertex_color_use_as_albedo = true
+	band_mat.albedo_color = Color(0.28, 0.29, 0.32, 1.0)
 	band_mat.metallic = 0.75
 	band_mat.roughness = 0.42
 	var handle := MeshInstance3D.new()
-	var hbox := BoxMesh.new()
-	hbox.size = Vector3(0.14, 0.08, 0.20)
-	handle.mesh = hbox
+	handle.name = "DoorIronHandle"
+	handle.mesh = _build_sculpted_prism_array_mesh(Vector3(0.14, 0.08, 0.20), 0.015, Color(0.24, 0.25, 0.28, 1.0), 1.0)
 	handle.position = Vector3(0.95, 1.05, 0.0)
 	handle.material_override = band_mat
 	pivot.add_child(handle)
@@ -909,8 +1154,11 @@ func _spawn_dynamic_crates() -> void:
 	crate_root.name = "DynamicCrates"
 	hydro_anchor.add_child(crate_root)
 
+	var eff_h: SeedAssetHydrator = _hydrator as SeedAssetHydrator if (_hydrator is SeedAssetHydrator) else null
+	var has_catalog_crate: bool = eff_h != null and FileAccess.file_exists("res://assets/catalog/pi_item_cargo_crate.glb")
 	var crate_mat := StandardMaterial3D.new()
-	crate_mat.albedo_color = Color(0.56, 0.39, 0.22, 1.0)
+	crate_mat.vertex_color_use_as_albedo = true
+	crate_mat.albedo_color = Color(0.64, 0.48, 0.30, 1.0)
 	crate_mat.roughness = 0.80
 
 	var offsets: Array[Vector3] = [
@@ -924,15 +1172,24 @@ func _spawn_dynamic_crates() -> void:
 		body.position = offsets[i]
 		body.linear_damp = 0.14
 		body.angular_damp = 0.20
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.68, 0.68, 0.68)
-		mi.mesh = bm
-		mi.material_override = crate_mat
-		body.add_child(mi)
+		var crate_hydrated: bool = false
+		if has_catalog_crate:
+			var ch: Dictionary = eff_h.hydrate_asset(
+				"pi_item_cargo_crate",
+				body,
+				Transform3D(Basis.IDENTITY.scaled(Vector3(0.76, 0.76, 0.76)), Vector3(0.0, -0.34, 0.0)),
+				{"node_name": "CatalogMillCrate_%d" % i, "collision": false}
+			)
+			crate_hydrated = bool(ch.get("ok", false)) and str(ch.get("hydrated_from", "fallback")) != "fallback"
+		if not crate_hydrated:
+			var mi := MeshInstance3D.new()
+			mi.name = "SculptedMillCrate_%d" % i
+			mi.mesh = _build_sculpted_prism_array_mesh(Vector3(0.68, 0.68, 0.68), 0.04, Color(0.56, 0.39, 0.22, 1.0), 1.0)
+			mi.material_override = crate_mat
+			body.add_child(mi)
 		var cs := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
-		bs.size = bm.size
+		bs.size = Vector3(0.68, 0.68, 0.68)
 		cs.shape = bs
 		body.add_child(cs)
 		crate_root.add_child(body)
@@ -1487,12 +1744,7 @@ func _init_v02_water_weather_and_vessel() -> void:
 
 			_waterfall_volume_mesh = MeshInstance3D.new()
 			_waterfall_volume_mesh.name = "HydroWaterfallVolume"
-			var wf_box := BoxMesh.new()
-			wf_box.size = Vector3(1.15, 6.0, 0.88)
-			wf_box.subdivide_width = 4
-			wf_box.subdivide_height = 12
-			wf_box.subdivide_depth = 3
-			_waterfall_volume_mesh.mesh = wf_box
+			_waterfall_volume_mesh.mesh = _build_curved_waterfall_array_mesh(1.18, 6.05, 0.90)
 			_waterfall_volume_mesh.position = Vector3(-1.05, 3.15, 0.0)
 			_waterfall_volume_mesh.material_override = _waterfall_volume_mat
 			_waterfall_volume_mesh.visible = _sluice_open
@@ -2069,11 +2321,9 @@ func _build_standalone_capital_and_districts() -> void:
 		body.position = t["pos"] as Vector3
 		var sz: Vector3 = t["size"] as Vector3
 		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = sz
-		mi.mesh = bm
+		mi.mesh = _build_sculpted_prism_array_mesh(sz, 0.12, t["color"] as Color, 0.25)
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = t["color"] as Color
+		mat.vertex_color_use_as_albedo = true
 		mat.roughness = 0.90
 		mi.material_override = mat
 		body.add_child(mi)
@@ -2085,23 +2335,19 @@ func _build_standalone_capital_and_districts() -> void:
 		fallback_root.add_child(body)
 
 	var arch_mat := StandardMaterial3D.new()
-	arch_mat.albedo_color = Color(0.48, 0.44, 0.38, 1.0)
+	arch_mat.vertex_color_use_as_albedo = true
 	arch_mat.roughness = 0.86
 	for i: int in range(6):
 		var pier := MeshInstance3D.new()
 		pier.name = "AqueductPier_%d" % i
-		var pb := BoxMesh.new()
-		pb.size = Vector3(2.8, 16.0, 2.8)
-		pier.mesh = pb
+		pier.mesh = _build_sculpted_prism_array_mesh(Vector3(2.8, 16.0, 2.8), 0.14, Color(0.48, 0.44, 0.38, 1.0), 0.35)
 		pier.position = Vector3(-16.0 - float(i) * 9.0, 8.0, -32.0 - float(i) * 8.0)
 		pier.material_override = arch_mat
 		fallback_root.add_child(pier)
 
 	var keep_spire := MeshInstance3D.new()
 	keep_spire.name = "CitadelKeepSpire"
-	var kb := BoxMesh.new()
-	kb.size = Vector3(18.0, 44.0, 18.0)
-	keep_spire.mesh = kb
+	keep_spire.mesh = _build_sculpted_prism_array_mesh(Vector3(18.0, 44.0, 18.0), 0.45, Color(0.48, 0.44, 0.38, 1.0), 0.20)
 	keep_spire.position = Vector3(0.0, 43.0, -172.0)
 	keep_spire.material_override = arch_mat
 	fallback_root.add_child(keep_spire)
@@ -2130,10 +2376,9 @@ func _build_standalone_capital_and_districts() -> void:
 			_loaded_glb_count += 1
 		else:
 			var fb := MeshInstance3D.new()
-			var b := BoxMesh.new()
-			b.size = spec.get("col_size", Vector3(3.2, 3.0, 3.2)) as Vector3
-			fb.mesh = b
-			fb.position = Vector3(0.0, b.size.y * 0.5, 0.0)
+			var fb_sz: Vector3 = spec.get("col_size", Vector3(3.2, 3.0, 3.2)) as Vector3
+			fb.mesh = _build_sculpted_prism_array_mesh(fb_sz, 0.10, Color(0.48, 0.45, 0.40, 1.0), 0.5)
+			fb.position = Vector3(0.0, fb_sz.y * 0.5, 0.0)
 			holder.add_child(fb)
 
 		if spec.has("interact_id"):
@@ -2179,24 +2424,17 @@ func _spawn_brazier(parent_node: Node3D, spec: Dictionary) -> void:
 	parent_node.add_child(root)
 
 	var bowl := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.52
-	cyl.bottom_radius = 0.34
-	cyl.height = 0.85
-	bowl.mesh = cyl
+	bowl.mesh = _build_sculpted_lathe_array_mesh(0.52, 0.34, 0.85, 14, Color(0.22, 0.22, 0.24, 1.0))
 	bowl.position = Vector3(0.0, 0.425, 0.0)
 	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Color(0.22, 0.22, 0.24, 1.0)
+	iron.vertex_color_use_as_albedo = true
 	iron.metallic = 0.7
 	iron.roughness = 0.45
 	bowl.material_override = iron
 	root.add_child(bowl)
 
 	var ember := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.32
-	sph.height = 0.48
-	ember.mesh = sph
+	ember.mesh = _build_sculpted_dome_array_mesh(0.32, 0.24, 0.32, 6, 12, Color(1.0, 0.42, 0.12, 1.0))
 	ember.position = Vector3(0.0, 0.92, 0.0)
 	var ember_mat := StandardMaterial3D.new()
 	ember_mat.albedo_color = Color(1.0, 0.42, 0.12, 1.0)
@@ -2250,13 +2488,10 @@ func _build_standalone_npcs_and_creatures() -> void:
 		ecology_root.add_child(nroot)
 
 		var torso := MeshInstance3D.new()
-		var cap := CapsuleMesh.new()
-		cap.radius = 0.34
-		cap.height = 1.45
-		torso.mesh = cap
+		torso.mesh = _build_sculpted_lathe_array_mesh(0.28, 0.34, 1.45, 12, nspec["color"] as Color)
 		torso.position = Vector3(0.0, 0.92, 0.0)
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = nspec["color"] as Color
+		mat.vertex_color_use_as_albedo = true
 		mat.roughness = 0.78
 		torso.material_override = mat
 		nroot.add_child(torso)
@@ -2289,9 +2524,7 @@ func _build_standalone_npcs_and_creatures() -> void:
 			_loaded_glb_count += 1
 		else:
 			var body := MeshInstance3D.new()
-			var bx := BoxMesh.new()
-			bx.size = Vector3(0.95, 1.0, 1.5)
-			body.mesh = bx
+			body.mesh = _build_sculpted_prism_array_mesh(Vector3(0.95, 1.0, 1.5), 0.14, Color(0.38, 0.36, 0.33, 1.0), 0.8)
 			body.position = Vector3(0.0, 0.5, 0.0)
 			croot.add_child(body)
 
@@ -2301,14 +2534,6 @@ func _build_standalone_npcs_and_creatures() -> void:
 		eye_mat.emission = Color(0.98, 0.72, 0.18, 1.0)
 		eye_mat.emission_energy_multiplier = 0.25
 		_night_eye_materials.append(eye_mat)
-		for ex: float in [-0.11, 0.11]:
-			var em := MeshInstance3D.new()
-			var eb := BoxMesh.new()
-			eb.size = Vector3(0.06, 0.05, 0.04)
-			em.mesh = eb
-			em.position = Vector3(ex, 0.96, 0.52)
-			em.material_override = eye_mat
-			croot.add_child(em)
 
 		_attach_interactable(
 			croot,
@@ -2927,9 +3152,25 @@ func _physics_process(delta: float) -> void:
 
 
 func _step_hydro_mill_physics(delta: float) -> void:
+	# 100% Authoritative Rust SeedRuntimeNode hydraulic-mechanical power ledger & flour production (V03-N + V03-P).
+	# Zero GDScript flour math, zero required_power_j: 0, zero fake quest completion!
+	var step_res: Dictionary = {}
+	if _runtime_node != null and is_instance_valid(_runtime_node) and _runtime_node.has_method("mill_step_physics"):
+		var safe_dt: float = clampf(delta, 0.0, 0.25)
+		if safe_dt > 0.0:
+			var raw_step: Variant = _runtime_node.call("mill_step_physics", safe_dt)
+			if raw_step is Dictionary and bool((raw_step as Dictionary).get("ok", false)):
+				step_res = raw_step as Dictionary
+				_apply_authoritative_mill_telemetry(step_res, true)
+
+	# Visual-only projection of Rust sluice aperture & wheel RPM onto Jolt WaterwheelRig + Waterfall
+	var auth_open: bool = _sluice_open
+	var auth_omega: float = float(step_res.get("wheel_omega_rad_s", _last_rust_mill_state.get("wheel_omega_rad_s", 0.0)))
+	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
+		_waterfall_volume_mesh.visible = auth_open
 	if waterwheel_rig != null:
-		waterwheel_rig.set_stream_connected(_sluice_open)
-		if _sluice_open:
+		waterwheel_rig.set_stream_connected(auth_open)
+		if auth_open and auth_omega > 0.05 and waterwheel_rig.wheel_body != null:
 			var center: Vector3 = waterwheel_rig.get_wheel_center()
 			var blades: Array[Dictionary] = waterwheel_rig.get_blade_sample_points()
 			var jet_vel := Vector3(2.4, -4.6, 0.0)
@@ -2938,45 +3179,9 @@ func _step_hydro_mill_physics(delta: float) -> void:
 				if pt.x < center.x - 0.12 and pt.y > center.y - 0.95 and pt.y < center.y + 1.35:
 					var surf_v: Vector3 = b["surface_velocity"] as Vector3
 					var rel_v: Vector3 = jet_vel - surf_v
-					var imp: Vector3 = rel_v * (0.42 * delta)
-					waterwheel_rig.apply_fluid_impulse(pt, imp)
+					waterwheel_rig.apply_fluid_impulse(pt, rel_v * (0.36 * delta))
 
-		var cur_work: float = waterwheel_rig.get_signed_work_j()
-		var d_work: float = maxf(0.0, cur_work - _last_wheel_work_j)
-		_last_wheel_work_j = cur_work
-		if d_work > 0.0:
-			_pending_hydro_work_j += d_work
-			_total_hydro_work_j += d_work
-			if _pending_hydro_work_j >= 12.0:
-				var submitted_j: float = _pending_hydro_work_j
-				_pending_hydro_work_j = 0.0
-				_flour_progress += submitted_j / 36.0
-				submit_runtime_command("waterwheel_sync", {
-					"wheel_id": "waterwheel_mill_01",
-					"stream_connected": _sluice_open,
-					"inflow_mps": 3.6 if _sluice_open else 0.0,
-					"load_torque_nm": 65.0,
-					"work_j": snapped(submitted_j, 0.01),
-					"omega": snapped(waterwheel_rig.get_angular_velocity_rad_s(), 0.01),
-					"revolutions": snapped(waterwheel_rig.get_total_revolutions(), 0.01),
-				})
-				if _flour_progress >= 1.0:
-					var produced: int = int(floor(_flour_progress))
-					_flour_progress -= float(produced)
-					_inventory["flour_sacks"] = int(_inventory.get("flour_sacks", 0)) + produced
-					_rust_milled_flour_qty += produced
-					submit_runtime_command("craft_item", {
-						"output_item": "milled_flour",
-						"output_qty": produced,
-						"required_power_j": 0,
-					})
-					_complete_quest("q_hydro_mill")
-					if hud != null:
-						hud.push_log("水磨坊完成研磨: 新增精磨面粉 +%d 袋 (总计 %d 袋)。" % [produced, int(_inventory["flour_sacks"])])
-						var pop_pos: Vector3 = hydro_anchor.global_position + Vector3(0.5, 2.5, 0.0) if hydro_anchor != null else Vector3.ZERO
-						hud.spawn_world_popup(pop_pos, "+%d Flour Sack" % produced, Color(1.0, 0.92, 0.56, 1.0), 1.05, player.camera if player != null else null)
-
-	if _sluice_open and mpm_controller != null and not _is_headless:
+	if auth_open and mpm_controller != null and not _is_headless:
 		_mpm_spawn_accum += delta
 		if _mpm_spawn_accum >= 0.12:
 			_mpm_spawn_accum = 0.0
@@ -3000,6 +3205,186 @@ func _step_hydro_mill_physics(delta: float) -> void:
 				"ticket_id": _cmd_seq + 1,
 				"budget_mass_mg": 750000,
 			}, spawns)
+
+
+func _sync_mill_state_from_rust() -> Dictionary:
+	if _runtime_node == null or not is_instance_valid(_runtime_node) or not _runtime_node.has_method("mill_query_state"):
+		return {"ok": false, "reason": "runtime_unavailable"}
+	var raw_q: Variant = _runtime_node.call("mill_query_state")
+	if raw_q is Dictionary and bool((raw_q as Dictionary).get("ok", false)):
+		var q: Dictionary = raw_q as Dictionary
+		_apply_authoritative_mill_telemetry(q, false)
+		return q
+	return {"ok": false, "reason": "mill_query_failed"}
+
+
+func _apply_authoritative_mill_telemetry(st: Dictionary, emit_production_fx: bool) -> void:
+	if st.is_empty():
+		return
+	_last_rust_mill_state = st.duplicate(true)
+	if st.has("sluice_aperture"):
+		_sluice_open = float(st.get("sluice_aperture", 0.0)) > 0.05
+	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
+		_waterfall_volume_mesh.visible = _sluice_open
+	if st.has("accumulated_j"):
+		_total_hydro_work_j = float(st.get("accumulated_j", _total_hydro_work_j))
+	var req_j: float = maxf(1.0, float(st.get("required_power_per_sack_j", 36.0)))
+	if st.has("available_power_j"):
+		_flour_progress = clampf(float(st.get("available_power_j", 0.0)) / req_j, 0.0, 1.0)
+	if st.has("flour_sacks"):
+		var auth_sacks: int = int(st.get("flour_sacks", 0))
+		_inventory["flour_sacks"] = auth_sacks
+		_inventory["flour"] = auth_sacks
+	if st.has("total_flour_produced"):
+		var tot_flour: int = int(st.get("total_flour_produced", _last_rust_mill_total_flour))
+		var newly_milled: int = tot_flour - _last_rust_mill_total_flour
+		_last_rust_mill_total_flour = tot_flour
+		_rust_milled_flour_qty = int(st.get("flour_sacks", 0))
+		if emit_production_fx and newly_milled > 0:
+			if hud != null:
+				hud.push_log("Rust 水磨坊权威研磨: 新增精磨面粉 +%d 袋 (库存 %d 袋 | 做功 %.1f J)。" % [newly_milled, int(_inventory["flour_sacks"]), _total_hydro_work_j])
+				var pop_pos: Vector3 = hydro_anchor.global_position + Vector3(0.5, 2.5, 0.0) if hydro_anchor != null else Vector3.ZERO
+				hud.spawn_world_popup(pop_pos, "+%d 精磨面粉" % newly_milled, Color(1.0, 0.92, 0.56, 1.0), 1.05, player.camera if player != null else null)
+			_refresh_hud_panels()
+	if st.has("bucket_liters"):
+		var b_l: float = float(st.get("bucket_liters", 0.0))
+		var b_cap: float = maxf(1.0, float(st.get("bucket_capacity_liters", 6.0)))
+		if player != null and player.has_method("update_viewmodel_bucket_water"):
+			player.update_viewmodel_bucket_water(b_l, b_cap)
+		if bucket_controller != null:
+			bucket_controller.apply_ledger_receipt({
+				"liquid_mass_mg": int(round(b_l * 1000000.0)),
+				"capacity_mg": int(round(b_cap * 1000000.0)),
+				"liquid_kind": "water",
+				"liquid_uid": 1,
+				"state": "carrying" if b_l > 0.01 else "empty",
+			})
+	if st.has("trough_liters"):
+		_update_trough_water_visual(float(st.get("trough_liters", 0.0)))
+	if st.has("quest_stage"):
+		var q_stage: int = int(st.get("quest_stage", 0))
+		_mill_contract_settled = (q_stage >= 3)
+		_sync_mill_quest_entry(st)
+
+
+func _update_trough_water_visual(trough_liters: float) -> void:
+	if _trough_water_mesh == null or not is_instance_valid(_trough_water_mesh):
+		return
+	var fill_ratio: float = clampf(trough_liters / 20.0, 0.0, 1.0)
+	_trough_water_mesh.visible = trough_liters > 0.05
+	_trough_water_mesh.position.y = lerpf(0.28, 0.78, fill_ratio)
+
+
+func _sync_mill_quest_entry(st: Dictionary) -> void:
+	var q_stage: int = int(st.get("quest_stage", 0))
+	var sacks: int = int(st.get("flour_sacks", 0))
+	var trough_l: float = float(st.get("trough_liters", 0.0))
+	var ready: bool = bool(st.get("ready_to_settle", false))
+	var detail_str: String = ""
+	match q_stage:
+		0:
+			detail_str = "向磨坊总监托马斯承接水磨坊委托 (当前未接单 | 水闸: %s)" % ("开启" if _sluice_open else "关闭")
+		1:
+			detail_str = "开启水闸 [G] 磨制面粉 (%d/2 袋) 并用木桶 [2] 注入石槽 (%.1f/10.0 L)" % [sacks, trough_l]
+		2:
+			detail_str = "条件已满足 (面粉 %d/2 袋 | 石槽 %.1f/10.0 L)，向托马斯交付结算 (+120 铜币)" % [sacks, trough_l]
+		_:
+			detail_str = "已向磨坊总监托马斯完成权威交付并领取赏金 (+120 铜币 / +150 XP / +25 声望)"
+	for i: int in range(_quests.size()):
+		if str(_quests[i].get("id", "")) == "q_hydro_mill":
+			_quests[i]["detail"] = detail_str
+			_quests[i]["completed"] = (q_stage >= 3)
+			_quests[i]["quest_stage"] = q_stage
+			_quests[i]["ready_to_settle"] = ready
+			break
+
+
+func get_authoritative_mill_state() -> Dictionary:
+	return _sync_mill_state_from_rust()
+
+
+func mill_accept_contract() -> Dictionary:
+	var res: Dictionary = submit_runtime_command("mill_accept_contract", {})
+	if bool(res.get("ok", false)):
+		_sync_mill_state_from_rust()
+		_play_sfx("quest_chime")
+		if hud != null:
+			hud.show_toast("已承接磨坊总监托马斯委托: 磨粉 2 袋 + 石槽注水 10 L", 2.4)
+			hud.push_log("承接 Rust 权威水磨坊委托 (Stage 1: InProgress)。")
+		_refresh_hud_panels()
+	return res
+
+
+func mill_settle_contract() -> Dictionary:
+	var res: Dictionary = submit_runtime_command("mill_settle_contract", {})
+	if bool(res.get("ok", false)):
+		var coins: int = int(res.get("coins_awarded", 120))
+		var xp: int = int(res.get("xp_awarded", 150))
+		var rep: int = int(res.get("reputation_awarded", 25))
+		_inventory["copper"] = int(_inventory.get("copper", 0)) + coins
+		_sync_mill_state_from_rust()
+		_play_sfx("coin_clink")
+		_play_sfx("quest_chime")
+		if hud != null:
+			var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+			hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+%d 铜币 +%d XP" % [coins, xp], Color(1.0, 0.88, 0.34, 1.0), 1.35, player.camera if player != null else null)
+			hud.show_toast("水磨坊委托权威结算完成: +%d 铜币 / +%d XP / +%d 公会声望!" % [coins, xp, rep], 2.8)
+			hud.push_log("托马斯签发结算凭据 (%s): 交付 2 袋面粉，发放 +%d 铜币。" % [str(res.get("receipt_digest_sha256", "")).substr(0, 10), coins])
+		_refresh_hud_panels()
+	else:
+		_play_sfx("ui_error")
+		if hud != null:
+			hud.show_toast("暂无法结算水磨坊委托 (%s)" % str(res.get("reason", "rejected")), 2.0)
+	return res
+
+
+func mill_step_authoritative(dt_sec: float) -> Dictionary:
+	if _runtime_node == null or not is_instance_valid(_runtime_node) or not _runtime_node.has_method("mill_step_physics"):
+		return {"ok": false, "reason": "runtime_unavailable"}
+	var raw_res: Variant = _runtime_node.call("mill_step_physics", dt_sec)
+	if raw_res is Dictionary:
+		var res: Dictionary = raw_res as Dictionary
+		if bool(res.get("ok", false)):
+			_apply_authoritative_mill_telemetry(res, true)
+		return res
+	return {"ok": false, "reason": "invalid_reply"}
+
+
+func mill_scoop_water(liters: float = 6.0) -> Dictionary:
+	var res: Dictionary = submit_runtime_command("mill_bucket_scoop", {"liters": liters})
+	if bool(res.get("ok", false)):
+		_sync_mill_state_from_rust()
+		var b_l: float = float(res.get("bucket_liters", 0.0))
+		var b_pos: Vector3 = bucket_controller.global_position if bucket_controller != null else (player.global_position if player != null else Vector3.ZERO)
+		if player != null and player.has_method("trigger_viewmodel_action"):
+			player.trigger_viewmodel_action("scoop")
+		_play_sfx("bucket_scoop", b_pos)
+		if vfx_pool != null and not _is_headless:
+			vfx_pool.spawn_routed_effect("splash", b_pos + Vector3(0.0, 0.5, 0.0), Vector3.UP, Vector3(0.0, 2.2, 0.0), 1.1, 65, -1)
+		if hud != null:
+			hud.spawn_world_popup(b_pos + Vector3(0.0, 1.0, 0.0), "接水 %.1f L" % b_l, Color(0.36, 0.82, 1.0, 1.0), 1.0, player.camera if player != null else null)
+			hud.push_log("橡木水桶权威舀水: 当前 %.1f L (质量守恒误差 %.6f L)。" % [b_l, float(res.get("mass_conservation_error_l", 0.0))])
+		_refresh_hud_panels()
+	return res
+
+
+func mill_pour_trough(liters: float = 6.0) -> Dictionary:
+	var res: Dictionary = submit_runtime_command("mill_bucket_pour_trough", {"liters": liters})
+	if bool(res.get("ok", false)):
+		_sync_mill_state_from_rust()
+		var t_l: float = float(res.get("trough_liters", 0.0))
+		var b_l: float = float(res.get("bucket_liters", 0.0))
+		var b_pos: Vector3 = stone_trough_root.global_position if stone_trough_root != null else (player.global_position if player != null else Vector3.ZERO)
+		if player != null and player.has_method("trigger_viewmodel_action"):
+			player.trigger_viewmodel_action("pour")
+		_play_sfx("bucket_pour", b_pos)
+		if vfx_pool != null and not _is_headless:
+			vfx_pool.spawn_routed_effect("splash", b_pos + Vector3(0.0, 0.5, 0.0), Vector3.UP, Vector3(0.0, 1.8, 0.0), 1.15, 70, -1)
+		if hud != null:
+			hud.spawn_world_popup(b_pos + Vector3(0.0, 1.0, 0.0), "石槽 %.1f L" % t_l, Color(0.32, 0.80, 1.0, 1.0), 1.05, player.camera if player != null else null)
+			hud.push_log("蓝石石槽权威注水: 桶余 %.1f L | 石槽 %.1f L (守恒误差 %.6f L)。" % [b_l, t_l, float(res.get("mass_conservation_error_l", 0.0))])
+		_refresh_hud_panels()
+	return res
 
 
 func _process(delta: float) -> void:
@@ -3735,12 +4120,13 @@ func _update_hud_live() -> void:
 	var rev_now: int = int(_last_sim_state.get("rev", _cmd_seq))
 	var rt_str: String = "%s | Tick %d | Rev %d | Cmd %d (Err %d)" % [_runtime_backend_name, tick_now, rev_now, _cmd_seq, _rejected_cmd_count]
 
-	var wheel_omega: float = waterwheel_rig.get_angular_velocity_rad_s() if waterwheel_rig != null else 0.0
-	var wheel_w: float = waterwheel_rig.get_power_watts() if waterwheel_rig != null else 0.0
-	var bucket_l: float = bucket_controller.get_volume_liters() if bucket_controller != null else 0.0
-	var trough_l: float = fluid_interaction.get_store_volume_liters("mill_trough") if fluid_interaction != null else 0.0
+	var wheel_rpm: float = float(_last_rust_mill_state.get("wheel_rpm", 0.0))
+	var wheel_w: float = float(_last_rust_mill_state.get("mechanical_power_w", 0.0))
+	var bucket_l: float = float(_last_rust_mill_state.get("bucket_liters", 0.0))
+	var trough_l: float = float(_last_rust_mill_state.get("trough_liters", 0.0))
+	var flour_sacks: int = int(_last_rust_mill_state.get("flour_sacks", int(_inventory.get("flour_sacks", 0))))
 	var sluice_txt: String = "开" if _sluice_open else "关"
-	var hydro_str: String = "水磨坊(闸:%s): %.1f rad/s %.0fW | 桶 %.1fL | 槽 %.1fL" % [sluice_txt, wheel_omega, wheel_w, bucket_l, trough_l]
+	var hydro_str: String = "水磨坊(闸:%s): %.1f RPM %.0fW | 面粉 %d 袋 | 桶 %.1fL | 槽 %.1fL" % [sluice_txt, wheel_rpm, wheel_w, flour_sacks, bucket_l, trough_l]
 
 	hud.update_telemetry(Engine.get_frames_per_second(), _quality_tier, rt_str, hydro_str, bucket_l)
 
@@ -3786,7 +4172,7 @@ func select_hotbar_slot(slot_index: int) -> int:
 		player.set_viewmodel_slot(_active_hotbar_slot)
 	if hud != null:
 		hud.set_active_hotbar_slot(_active_hotbar_slot)
-		var slot_names: Array[String] = ["晨曦长剑", "橡木水桶", "涌泉水术", "烬焰火术", "精铁矿镐/冰术", "热麦饼干粮", "烬火提灯", "王城舆图"]
+		var slot_names: Array[String] = ["晨曦长剑", "橡木水桶", "涌泉水术", "烬焰火术", "精铁矿镐", "热麦饼干粮", "烬火提灯", "王城舆图"]
 		hud.show_toast("已切换至 [%d] %s" % [_active_hotbar_slot, slot_names[_active_hotbar_slot - 1]], 1.2)
 		if _active_hotbar_slot == 8:
 			hud.open_panel("map")
@@ -3823,31 +4209,25 @@ func trigger_primary_action() -> Dictionary:
 			_submit_canonical_melee_attack(base_dmg, bool(dealt.get("hit", false)) or int(dest_res.get("hit_count", 0)) > 0)
 			return {"ok": true, "slot": 1, "action": "sword_slash", "result": dealt, "destruction": dest_res, "fx_count": _combat_fx_count}
 		2:
-			if bucket_controller != null:
-				bucket_controller.press_fill_action(0.15)
-				if player != null and player.has_method("trigger_viewmodel_action"):
-					player.trigger_viewmodel_action("scoop")
-				var b_vol: float = bucket_controller.get_volume_liters()
-				var b_pos: Vector3 = bucket_controller.global_position
-				_play_sfx("bucket_scoop", b_pos)
-				if vfx_pool != null and not _is_headless:
-					vfx_pool.spawn_routed_effect("splash", b_pos + Vector3(0.0, 0.5, 0.0), Vector3.UP, Vector3(0.0, 2.2, 0.0), 1.1, 65, -1)
-					vfx_pool.spawn_routed_effect("mist_spray", b_pos + Vector3(0.0, 0.6, 0.0), Vector3.UP, Vector3(0.0, 1.4, 0.0), 0.9, 45, -1)
-				submit_runtime_command("bucket_scoop", {
-					"from_id": "canal_basin",
-					"to_id": "player_bucket",
-					"liters": 2.5,
-				})
-				if hud != null:
-					hud.spawn_world_popup(b_pos + Vector3(0.0, 1.0, 0.0), "接水 %.1f L" % b_vol, Color(0.36, 0.82, 1.0, 1.0), 1.0, player.camera if player != null else null)
-					hud.push_log("橡木水桶接水中 (当前 %.2f L | 守恒误差 %d mg)。" % [b_vol, fluid_interaction.get_conservation_error_mg() if fluid_interaction != null else 0])
-			return {"ok": true, "slot": 2, "action": "bucket_scoop"}
+			var scoop_res: Dictionary = mill_scoop_water(6.0)
+			if bool(scoop_res.get("ok", false)):
+				return {"ok": true, "slot": 2, "action": "bucket_scoop", "mill_receipt": scoop_res}
+			return {"ok": false, "slot": 2, "action": "bucket_scoop", "reason": str(scoop_res.get("reason", "scoop_rejected"))}
 		3:
 			return _cast_water_spell(origin, forward, hit_point)
 		4:
 			return _cast_fire_spell(origin, forward, hit_point)
 		5:
-			return _cast_ice_spell(origin, forward, hit_point)
+			if player != null and player.has_method("trigger_viewmodel_action"):
+				player.trigger_viewmodel_action("mine")
+			_play_sfx("hit_impact", origin)
+			if player != null:
+				player.start_attack_recovery(0.22)
+				player.add_camera_shake(0.07, forward)
+			var mine_dmg: float = 24.0
+			var mine_dest: Dictionary = _apply_destruction_impact(origin + forward * 2.2, 2.1, mine_dmg, "physical")
+			_submit_canonical_melee_attack(mine_dmg, int(mine_dest.get("hit_count", 0)) > 0)
+			return {"ok": true, "slot": 5, "action": "pickaxe_mine", "destruction": mine_dest}
 		6:
 			if int(_inventory.get("hearth_bread", 0)) > 0:
 				_inventory["hearth_bread"] = int(_inventory["hearth_bread"]) - 1
@@ -3931,15 +4311,10 @@ func trigger_alternate_action() -> Dictionary:
 			submit_runtime_command("combat_action", {"actor": "hero", "action": "guard"})
 			return {"ok": true, "action": "guard"}
 		2:
-			if bucket_controller != null:
-				bucket_controller.press_pour_action(0.15)
-				if player != null and player.has_method("trigger_viewmodel_action"):
-					player.trigger_viewmodel_action("pour")
-				var poured_vol: float = bucket_controller.get_volume_liters()
-				var b_pos: Vector3 = bucket_controller.global_position
-				_play_sfx("bucket_pour", b_pos)
-				if vfx_pool != null and not _is_headless:
-					vfx_pool.spawn_routed_effect("splash", b_pos + Vector3(0.0, 0.3, 0.0), Vector3.UP, forward * 2.2, 1.2, 70, -1)
+			var cur_bucket_l: float = float(_last_rust_mill_state.get("bucket_liters", 0.0))
+			var pour_amt: float = cur_bucket_l if cur_bucket_l > 0.01 else 6.0
+			var pour_res: Dictionary = mill_pour_trough(pour_amt)
+			if bool(pour_res.get("ok", false)):
 				var pour_pt: Vector3 = origin + forward * 2.5
 				var quenched_b: int = _check_water_on_braziers(pour_pt, 4.0)
 				if _destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("quench_at"):
@@ -3947,18 +4322,8 @@ func trigger_alternate_action() -> Dictionary:
 					quenched_b += int(qres.get("quenched_count", 0))
 				if quenched_b > 0:
 					_play_sfx("steam_hiss", pour_pt)
-				submit_runtime_command("bucket_pour", {
-					"from_id": "player_bucket",
-					"to_id": "quench_trough",
-					"liters": 2.0,
-				})
-				if hud != null:
-					hud.spawn_world_popup(b_pos + Vector3(0.0, 1.0, 0.0), "倾倒水流!", Color(0.32, 0.80, 1.0, 1.0), 1.05, player.camera if player != null else null)
-					hud.push_log("倾倒橡木水桶 (余量 %.2f L | 石槽 %.2f L)。" % [
-						poured_vol,
-						fluid_interaction.get_store_volume_liters("mill_trough") if fluid_interaction != null else 0.0,
-					])
-			return {"ok": true, "action": "bucket_pour"}
+				return {"ok": true, "action": "bucket_pour", "mill_receipt": pour_res}
+			return {"ok": false, "action": "bucket_pour", "reason": str(pour_res.get("reason", "pour_rejected"))}
 		_:
 			return trigger_primary_action()
 
@@ -4431,13 +4796,14 @@ func _on_interacted(meta: Dictionary) -> void:
 		"forge_anvil", "alchemy_bench", "cooking_hearth", "market_ledger":
 			open_world_station(str(meta.get("station_type", kind)))
 		"water_trough":
-			if _active_hotbar_slot == 2 and bucket_controller != null and bucket_controller.get_volume_liters() > 0.05:
+			var auth_bucket_l: float = float(_last_rust_mill_state.get("bucket_liters", 0.0))
+			if _active_hotbar_slot == 2 and auth_bucket_l > 0.05:
 				trigger_alternate_action()
 			else:
-				var vol: float = fluid_interaction.get_store_volume_liters("mill_trough") if fluid_interaction != null else 0.0
+				var vol: float = float(_last_rust_mill_state.get("trough_liters", 0.0))
 				if hud != null:
 					hud.spawn_world_popup(wpos + Vector3(0.0, 1.2, 0.0), "%.1f L" % vol, Color(0.42, 0.84, 1.0, 1.0), 1.0, cam)
-					hud.push_log("%s 当前储水 %.2f L (初始为空槽, 由物理流体动态注入)。" % [label, vol])
+					hud.push_log("%s 当前储水 %.1f L (目标 >= 10.0 L，由 Rust 守恒水体账本驱动)。" % [label, vol])
 		"quench_trough":
 			_inventory["water_vials"] = int(_inventory.get("water_vials", 0)) + 1
 			if hud != null:
@@ -4474,7 +4840,7 @@ func _on_interacted(meta: Dictionary) -> void:
 			_open_dialogue_for_npc_meta(iid, kind, label)
 		"creature":
 			if hud != null:
-				hud.push_log("侦察目标 %s: 切 [1] 长剑或 [3/4/5] 水火冰法术攻击, 按中键/R 软锁定。" % label)
+				hud.push_log("侦察目标 %s: 切 [1] 长剑、[3/4] 水火法术或 [5] 精铁矿镐，按中键/R 软锁定。" % label)
 		"brazier":
 			if hud != null:
 				hud.push_log("%s: 用 [3] 涌泉水术可扑灭并激起蒸汽, 用 [4] 烬焰火术可重燃热羽流。" % label)
@@ -4559,14 +4925,32 @@ func _open_dialogue_for_npc_meta(npc_id: String, kind: String, label: String) ->
 		var soc_id: String = str(_society_director.call("resolve_npc_id", lookup_id))
 		var soc_dlg: Dictionary = _society_director.call("open_dialogue", soc_id, _build_society_world_ctx()) as Dictionary
 		if bool(soc_dlg.get("ok", false)):
+			var raw_choices: Array = (soc_dlg.get("choices", []) as Array).duplicate(true)
+			var greeting_txt: String = str(soc_dlg.get("greeting_zh", ""))
+			if str(soc_dlg.get("npc_id", soc_id)) == "npc_mill_overseer_tomas":
+				var ms: Dictionary = _sync_mill_state_from_rust()
+				var m_stage: int = int(ms.get("quest_stage", 0))
+				var m_sacks: int = int(ms.get("flour_sacks", 0))
+				var m_trough: float = float(ms.get("trough_liters", 0.0))
+				if m_stage == 0:
+					greeting_txt = "磨坊总监托马斯: 渠道主闸正关着，水轮已停转。你若愿接下磨坊工单，开启水闸磨出 2 袋精磨面粉，再用橡木水桶往蓝石石槽注入 10 升清水，我按工会行规付你 120 铜币。"
+					raw_choices.push_front({"id": "mill_accept", "label": "承接水磨坊工单 (磨粉 2 袋 + 注槽 10 L)"})
+				elif m_stage == 1:
+					greeting_txt = "磨坊总监托马斯: 工单正在进行中——当前精磨面粉 %d / 2 袋，蓝石石槽 %.1f / 10.0 升。需双项达标后方能签发结算凭据。" % [m_sacks, m_trough]
+					raw_choices.push_front({"id": "mill_settle", "label": "核验交付进度 (面粉 %d/2 | 石槽 %.1f/10.0 L)" % [m_sacks, m_trough]})
+				elif m_stage == 2:
+					greeting_txt = "磨坊总监托马斯: 干得漂亮！主水轮做功充足，精磨面粉 %d 袋与蓝石石槽 %.1f 升清水皆已验讫，现在即可核销工单领取赏金。" % [m_sacks, m_trough]
+					raw_choices.push_front({"id": "mill_settle", "label": "交付 2 袋精磨面粉并结算 (+120 铜币 / +150 XP)"})
+				else:
+					greeting_txt = "磨坊总监托马斯: 本批水磨坊工单已由工会账本核销入册，主水轮运转平稳。欢迎随时在工坊烘烤热麦饼或巡游港湾。"
 			var soc_payload: Dictionary = {
 				"ok": true,
 				"kind": "npc",
 				"npc_id": str(soc_dlg.get("npc_id", soc_id)),
 				"name_zh": str(soc_dlg.get("name_zh", label)),
 				"role": str(soc_dlg.get("role", kind.replace("npc_", ""))),
-				"dialogue_line": str(soc_dlg.get("greeting_zh", "")),
-				"choices": soc_dlg.get("choices", []),
+				"dialogue_line": greeting_txt,
+				"choices": raw_choices,
 				"faction_zh": str(soc_dlg.get("faction_zh", "")),
 				"faction_tier_zh": str(soc_dlg.get("faction_tier_zh", "")),
 				"shift_label_zh": str(soc_dlg.get("shift_label_zh", "")),
@@ -4671,12 +5055,20 @@ func _handle_society_dialogue_result(res: Dictionary) -> void:
 				hud.show_toast("承接委托: %s" % str(qrec.get("title_zh", qid)), 2.2)
 				hud.update_npc_dialogue_response(resp_zh, res.get("next_choices", []) as Array)
 		"complete_quest":
-			_play_sfx("quest_chime")
 			var qrec_c: Dictionary = rewards.get("quest", {}) as Dictionary
-			_complete_quest(str(qrec_c.get("quest_id", "q_hydro_mill")))
-			if hud != null:
-				hud.show_toast("委托完成: %s" % str(qrec_c.get("title_zh", "")), 2.4)
-				hud.close_npc_dialogue()
+			var qid_c: String = str(qrec_c.get("quest_id", ""))
+			if qid_c == "q_hydro_mill" or qid_c == "quest_sluice_waterwheel_test":
+				# Authoritative Rust gate: NEVER complete hydro-mill contract via dialogue shortcut!
+				var settle_try: Dictionary = mill_settle_contract()
+				if bool(settle_try.get("ok", false)) and hud != null:
+					hud.close_npc_dialogue()
+			else:
+				_play_sfx("quest_chime")
+				if not qid_c.is_empty():
+					_complete_quest(qid_c)
+				if hud != null:
+					hud.show_toast("委托完成: %s" % str(qrec_c.get("title_zh", "")), 2.4)
+					hud.close_npc_dialogue()
 		"grant_evolution_name":
 			_play_sfx("evolution_fanfare")
 			var evo: Dictionary = rewards.get("evolution_receipt", {}) as Dictionary
@@ -4701,6 +5093,31 @@ func _on_hud_dialogue_choice(choice_id: String, npc_ctx: Dictionary) -> void:
 	var cam: Camera3D = player.camera if player != null else null
 	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
 
+	if choice_id == "mill_accept":
+		var ares: Dictionary = mill_accept_contract()
+		if hud != null:
+			if bool(ares.get("ok", false)):
+				hud.close_npc_dialogue()
+			else:
+				hud.show_toast("无法重复承接工单 (%s)" % str(ares.get("reason", "rejected")), 1.8)
+		return
+	if choice_id == "mill_settle":
+		var sres_mill: Dictionary = mill_settle_contract()
+		if hud != null:
+			if bool(sres_mill.get("ok", false)):
+				hud.close_npc_dialogue()
+			else:
+				var ms_err: Dictionary = _sync_mill_state_from_rust()
+				hud.update_npc_dialogue_response(
+					"磨坊总监托马斯: 尚未满足结算条件 (%s)——当前面粉 %d/2 袋，蓝石石槽 %.1f/10.0 L。" % [
+						str(sres_mill.get("reason", "not_ready")),
+						int(ms_err.get("flour_sacks", 0)),
+						float(ms_err.get("trough_liters", 0.0)),
+					],
+					[{"id": "close", "label": "继续前往水磨坊作业"}]
+				)
+		return
+
 	if bool(npc_ctx.get("society_driven", false)) and _society_director != null and is_instance_valid(_society_director):
 		var nid: String = str(npc_ctx.get("npc_id", ""))
 		var sres: Dictionary = choose_society_dialogue_option(nid, choice_id)
@@ -4719,15 +5136,17 @@ func _on_hud_dialogue_choice(choice_id: String, npc_ctx: Dictionary) -> void:
 				hud.show_toast("%s 点头致意, 继续忙碌手中的活计。" % speaker, 1.8)
 				hud.close_npc_dialogue()
 		"quest":
-			var q: Dictionary = npc_ctx.get("quest", {}) as Dictionary
-			var q_title: String = str(q.get("title", "城邦委托"))
-			var reward_g: int = int(q.get("reward_gold", 40))
-			_inventory["copper"] = int(_inventory.get("copper", 0)) + reward_g
-			_complete_quest("q_hydro_mill")
-			if hud != null:
-				hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+%dg" % reward_g, Color(1.0, 0.88, 0.34, 1.0), 1.25, cam)
-				hud.show_toast("委托进度已更新 [%s]: 获得赏金 +%d 铜币!" % [q_title, reward_g], 2.2)
-				hud.close_npc_dialogue()
+			# Authoritative Rust contract routing (zero free gold / zero direct-reward bypass!)
+			var ms_q: Dictionary = _sync_mill_state_from_rust()
+			var stage_q: int = int(ms_q.get("quest_stage", 0))
+			if stage_q == 0:
+				mill_accept_contract()
+				if hud != null:
+					hud.close_npc_dialogue()
+			else:
+				var try_settle: Dictionary = mill_settle_contract()
+				if bool(try_settle.get("ok", false)) and hud != null:
+					hud.close_npc_dialogue()
 			_refresh_hud_panels()
 		"trade":
 			var sacks: int = int(_inventory.get("flour_sacks", 0))
@@ -4760,7 +5179,14 @@ func _on_hud_dialogue_choice(choice_id: String, npc_ctx: Dictionary) -> void:
 				hud.open_panel("inventory")
 
 
-func set_sluice_open(is_open: bool) -> void:
+func set_sluice_open(is_open: bool) -> Dictionary:
+	var target_ap: float = 1.0 if is_open else 0.0
+	var cmd_res: Dictionary = submit_runtime_command("mill_set_sluice", {
+		"gate_id": "sluice_mill_main",
+		"aperture": target_ap,
+	})
+	if not bool(cmd_res.get("ok", false)):
+		return cmd_res
 	_sluice_open = is_open
 	if hydro_anchor != null:
 		_play_sfx("sluice_gate", hydro_anchor.global_position + Vector3(-1.33, 6.8, 0.0))
@@ -4768,20 +5194,16 @@ func set_sluice_open(is_open: bool) -> void:
 		mpm_controller.set_sluice_open(_sluice_open)
 	if waterwheel_rig != null:
 		waterwheel_rig.set_stream_connected(_sluice_open)
-		if _sluice_open:
-			# Immediate water surge impulse onto wheel paddles so response feels instant!
-			var center: Vector3 = waterwheel_rig.get_wheel_center()
-			waterwheel_rig.apply_fluid_impulse(center + Vector3(-1.0, 0.4, 0.0), Vector3(1.2, -3.4, 0.0))
+	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
+		_waterfall_volume_mesh.visible = _sluice_open
 	if vfx_pool != null and not _is_headless and hydro_anchor != null:
 		vfx_pool.spawn_routed_effect("splash", hydro_anchor.global_position + Vector3(-1.0, 3.0, 0.0), Vector3.UP, Vector3(1.5, -2.5, 0.0), 1.4, 80, -1)
-	submit_runtime_command("set_sluice_gate", {
-		"gate_id": "sluice_mill_main",
-		"opening01": 1.0 if _sluice_open else 0.0,
-	})
+	_sync_mill_state_from_rust()
 	if hud != null:
 		var pop_pos: Vector3 = (hydro_anchor.global_position + Vector3(-1.0, 4.2, 0.0)) if hydro_anchor != null else Vector3.ZERO
-		hud.spawn_world_popup(pop_pos, "SLUICE OPEN!" if _sluice_open else "SLUICE CLOSED", Color(0.44, 0.88, 1.0, 1.0), 1.2, player.camera if player != null else null)
-		hud.show_toast("水磨坊水闸已%s" % ("开启 (水流驱动水车)" if _sluice_open else "关闭 (水车阻尼停转)"))
+		hud.spawn_world_popup(pop_pos, "水闸开启" if _sluice_open else "水闸关闭", Color(0.44, 0.88, 1.0, 1.0), 1.2, player.camera if player != null else null)
+		hud.show_toast("水磨坊水闸已%s" % ("开启 (水流驱动水车做功)" if _sluice_open else "关闭 (水车阻尼停转)"))
+	return cmd_res
 
 
 func fast_travel_to(district_id: String) -> Dictionary:
@@ -5055,6 +5477,8 @@ func quick_save(custom_path: String = "") -> Dictionary:
 			"sluice_open": _sluice_open,
 			"total_hydro_work_j": _total_hydro_work_j,
 			"flour_progress": _flour_progress,
+			"mill_state_json": str(_runtime_node.call("mill_get_state_json")) if (_runtime_node != null and is_instance_valid(_runtime_node) and _runtime_node.has_method("mill_get_state_json")) else "",
+			"mill_state_digest": str(_runtime_node.call("mill_get_digest")) if (_runtime_node != null and is_instance_valid(_runtime_node) and _runtime_node.has_method("mill_get_digest")) else "",
 		},
 		"inventory": _inventory.duplicate(true),
 		"weapon_bonus_pct": _weapon_bonus_pct,
@@ -5205,18 +5629,37 @@ func quick_load(custom_path: String = "") -> Dictionary:
 			atmo_ctrl.notify_teleport(player.global_position)
 
 	var hm: Dictionary = env.get("hydro_mill", {}) as Dictionary
+	var saved_mill_digest: String = ""
+	var post_mill_digest: String = ""
 	if not hm.is_empty():
-		_sluice_open = bool(hm.get("sluice_open", true))
-		_total_hydro_work_j = float(hm.get("total_hydro_work_j", 0.0))
-		_flour_progress = float(hm.get("flour_progress", 0.0))
+		var saved_mill_json: String = str(hm.get("mill_state_json", ""))
+		saved_mill_digest = str(hm.get("mill_state_digest", ""))
+		if not saved_mill_json.is_empty() and _runtime_node != null and is_instance_valid(_runtime_node) and _runtime_node.has_method("mill_restore_state_json"):
+			var mill_ok: bool = bool(_runtime_node.call("mill_restore_state_json", saved_mill_json))
+			if not mill_ok:
+				return {"ok": false, "reason": "mill_state_restore_failed", "path": target_path}
+			post_mill_digest = str(_runtime_node.call("mill_get_digest")) if _runtime_node.has_method("mill_get_digest") else ""
+			if not saved_mill_digest.is_empty() and post_mill_digest != saved_mill_digest:
+				return {"ok": false, "reason": "mill_digest_mismatch", "path": target_path}
+			_sync_mill_state_from_rust()
+		else:
+			_sluice_open = bool(hm.get("sluice_open", false))
+			_total_hydro_work_j = float(hm.get("total_hydro_work_j", 0.0))
+			_flour_progress = float(hm.get("flour_progress", 0.0))
 		if mpm_controller != null:
 			mpm_controller.set_sluice_open(_sluice_open)
 		if waterwheel_rig != null:
 			waterwheel_rig.set_stream_connected(_sluice_open)
+		if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
+			_waterfall_volume_mesh.visible = _sluice_open
 
 	var inv_val: Variant = env.get("inventory", null)
 	if inv_val is Dictionary:
 		_inventory = (inv_val as Dictionary).duplicate(true)
+	if not _last_rust_mill_state.is_empty() and _last_rust_mill_state.has("flour_sacks"):
+		var auth_sacks_r: int = int(_last_rust_mill_state.get("flour_sacks", 0))
+		_inventory["flour_sacks"] = auth_sacks_r
+		_inventory["flour"] = auth_sacks_r
 	_weapon_bonus_pct = int(env.get("weapon_bonus_pct", _weapon_bonus_pct))
 
 	var q_val: Variant = env.get("quests", null)
@@ -5258,6 +5701,8 @@ func quick_load(custom_path: String = "") -> Dictionary:
 		"divergence": tick_divergence,
 		"snapshot_match": snap_match,
 		"snapshot_sha256": post_rt_sha,
+		"mill_digest_match": saved_mill_digest.is_empty() or (post_mill_digest == saved_mill_digest),
+		"mill_state_digest": post_mill_digest,
 	}
 
 
@@ -5287,7 +5732,15 @@ func submit_runtime_command(kind: String, body: Dictionary) -> Dictionary:
 		elif _runtime_node.has_method("dispatch_command_json"):
 			raw_reply = _runtime_node.call("dispatch_command_json", JSON.stringify(payload))
 
-	var reply_dict: Dictionary = {"ok": true, "command_id": cmd_id, "kind": kind, "fallback": _runtime_node == null}
+	# Fail-closed default: NEVER silently return ok:true when runtime is missing or reply is empty!
+	var reply_dict: Dictionary = {
+		"ok": false,
+		"command_id": cmd_id,
+		"kind": kind,
+		"reason": "runtime_unavailable" if (_runtime_node == null or not is_instance_valid(_runtime_node)) else "empty_runtime_reply",
+		"error": "Authoritative SeedRuntimeNode disconnected or returned no receipt",
+		"fallback": _runtime_node == null,
+	}
 	if raw_reply is Dictionary:
 		reply_dict = raw_reply as Dictionary
 	elif raw_reply is String and not (raw_reply as String).is_empty():

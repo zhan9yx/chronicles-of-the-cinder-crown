@@ -328,12 +328,17 @@ func _apply_font(ctrl: Control, use_display: bool) -> void:
 
 
 func _try_delegate_external_freeport_theme() -> void:
-	for candidate_path: String in ["res://scripts/freeport_sundown_theme.gd", "res://scripts/freeport_theme.gd"]:
+	set_meta("freeport_theme", true)
+	for candidate_path: String in ["res://themes/freeport_sundown_theme.gd", "res://scripts/freeport_sundown_theme.gd", "res://scripts/freeport_theme.gd"]:
 		if ResourceLoader.exists(candidate_path):
 			var theme_script: Resource = ResourceLoader.load(candidate_path)
-			if theme_script != null and theme_script.has_method("apply"):
-				theme_script.call("apply", self)
-				return
+			if theme_script != null:
+				if theme_script.has_method("apply_to_root"):
+					theme_script.call("apply_to_root", self)
+					return
+				if theme_script.has_method("apply"):
+					theme_script.call("apply", self)
+					return
 
 
 func _load_key_art_texture() -> Texture2D:

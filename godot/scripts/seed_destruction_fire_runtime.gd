@@ -347,29 +347,21 @@ func attach_guild_banner(
 
 	var staff := MeshInstance3D.new()
 	staff.name = "Staff"
-	var staff_mesh := CylinderMesh.new()
-	staff_mesh.top_radius = 0.06
-	staff_mesh.bottom_radius = 0.08
-	staff_mesh.height = 4.2
-	staff.mesh = staff_mesh
+	staff.mesh = _make_tapered_pole_array_mesh(0.06, 0.08, 4.2, 10)
 	staff.position = Vector3(0.0, 2.1, 0.0)
 	staff.material_override = pole_mat
 	pole_root.add_child(staff)
 
 	var crossbar := MeshInstance3D.new()
 	crossbar.name = "Crossbar"
-	var bar_mesh := BoxMesh.new()
-	bar_mesh.size = Vector3(1.18, 0.09, 0.09)
-	crossbar.mesh = bar_mesh
+	crossbar.mesh = _make_chamfered_box_array_mesh(Vector3(1.18, 0.09, 0.09), 0.015)
 	crossbar.position = Vector3(0.0, 3.92, 0.14)
 	crossbar.material_override = iron_mat
 	pole_root.add_child(crossbar)
 
 	var finial := MeshInstance3D.new()
 	finial.name = "Finial"
-	var fin_mesh := BoxMesh.new()
-	fin_mesh.size = Vector3(0.18, 0.26, 0.18)
-	finial.mesh = fin_mesh
+	finial.mesh = _make_chamfered_box_array_mesh(Vector3(0.18, 0.26, 0.18), 0.03)
 	finial.position = Vector3(0.0, 4.30, 0.0)
 	finial.material_override = iron_mat
 	pole_root.add_child(finial)
@@ -1457,12 +1449,83 @@ func _build_destructible_prop_node(
 	return root_n
 
 
+func _make_chamfered_box_array_mesh(size: Vector3, bevel: float = 0.025) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hx: float = size.x * 0.5
+	var hy: float = size.y * 0.5
+	var hz: float = size.z * 0.5
+	var b: float = clampf(bevel, 0.0, minf(hx, minf(hy, hz)) * 0.25)
+	var tx: float = maxf(0.005, hx - b)
+	var tz: float = maxf(0.005, hz - b)
+	var c0 := Vector3(-hx, -hy, -hz)
+	var c1 := Vector3(hx, -hy, -hz)
+	var c2 := Vector3(hx, -hy, hz)
+	var c3 := Vector3(-hx, -hy, hz)
+	var t0 := Vector3(-tx, hy, -tz)
+	var t1 := Vector3(tx, hy, -tz)
+	var t2 := Vector3(tx, hy, tz)
+	var t3 := Vector3(-tx, hy, tz)
+	var q := func(a: Vector3, bp: Vector3, c: Vector3, d: Vector3) -> void:
+		st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(a)
+		st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(bp)
+		st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(c)
+		st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(a)
+		st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(c)
+		st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(d)
+	q.call(t0, t1, t2, t3)
+	q.call(c3, c2, c1, c0)
+	q.call(c0, c1, t1, t0)
+	q.call(c2, c3, t3, t2)
+	q.call(c3, c0, t0, t3)
+	q.call(c1, c2, t2, t1)
+	st.generate_normals()
+	return st.commit()
+
+
+func _make_tapered_pole_array_mesh(top_r: float, bot_r: float, height: float, segs: int = 10) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n: int = maxi(6, segs)
+	var hy: float = height * 0.5
+	for i: int in range(n):
+		var a0: float = TAU * float(i) / float(n)
+		var a1: float = TAU * float(i + 1) / float(n)
+		var b0 := Vector3(cos(a0) * bot_r, -hy, sin(a0) * bot_r)
+		var b1 := Vector3(cos(a1) * bot_r, -hy, sin(a1) * bot_r)
+		var t0 := Vector3(cos(a0) * top_r, hy, sin(a0) * top_r)
+		var t1 := Vector3(cos(a1) * top_r, hy, sin(a1) * top_r)
+		st.add_vertex(b0); st.add_vertex(b1); st.add_vertex(t1)
+		st.add_vertex(b0); st.add_vertex(t1); st.add_vertex(t0)
+		st.add_vertex(Vector3(0.0, hy, 0.0)); st.add_vertex(t0); st.add_vertex(t1)
+		st.add_vertex(Vector3(0.0, -hy, 0.0)); st.add_vertex(b1); st.add_vertex(b0)
+	st.generate_normals()
+	return st.commit()
+
+
+func _make_soft_puff_array_mesh(rx: float, ry: float, rz: float, rings: int = 5, segs: int = 10) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r: int in range(rings):
+		var p0: float = -PI * 0.5 + PI * float(r) / float(rings)
+		var p1: float = -PI * 0.5 + PI * float(r + 1) / float(rings)
+		for s: int in range(segs):
+			var t0: float = TAU * float(s) / float(segs)
+			var t1: float = TAU * float(s + 1) / float(segs)
+			var v00 := Vector3(cos(p0) * cos(t0) * rx, sin(p0) * ry, cos(p0) * sin(t0) * rz)
+			var v10 := Vector3(cos(p0) * cos(t1) * rx, sin(p0) * ry, cos(p0) * sin(t1) * rz)
+			var v01 := Vector3(cos(p1) * cos(t0) * rx, sin(p1) * ry, cos(p1) * sin(t0) * rz)
+			var v11 := Vector3(cos(p1) * cos(t1) * rx, sin(p1) * ry, cos(p1) * sin(t1) * rz)
+			st.add_vertex(v00); st.add_vertex(v10); st.add_vertex(v11)
+			st.add_vertex(v00); st.add_vertex(v11); st.add_vertex(v01)
+	st.generate_normals()
+	return st.commit()
+
+
 func _add_box_part(parent_node: Node3D, part_name: String, pos: Vector3, size: Vector3, mat: StandardMaterial3D) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = part_name
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
+	mi.mesh = _make_chamfered_box_array_mesh(size, 0.025)
 	mi.position = pos
 	mi.material_override = mat
 	parent_node.add_child(mi)
@@ -1601,9 +1664,7 @@ func _spawn_debris_shard(
 		col.shape = box_s
 		rb.add_child(col)
 		var mi := MeshInstance3D.new()
-		var box_m := BoxMesh.new()
-		box_m.size = size
-		mi.mesh = box_m
+		mi.mesh = _make_chamfered_box_array_mesh(size, 0.018)
 		mi.material_override = mat
 		rb.add_child(mi)
 		_debris_root.add_child(rb)
@@ -1611,9 +1672,7 @@ func _spawn_debris_shard(
 	else:
 		var mi := MeshInstance3D.new()
 		mi.name = "DebrisSplinter_%d" % _debris_seq
-		var box_m := BoxMesh.new()
-		box_m.size = size
-		mi.mesh = box_m
+		mi.mesh = _make_chamfered_box_array_mesh(size, 0.012)
 		mi.position = world_pos
 		mi.material_override = mat
 		_debris_root.add_child(mi)
@@ -1682,20 +1741,14 @@ func _build_fire_cell_visual(cell_id: String, world_pos: Vector3, intensity: flo
 
 	var ember := MeshInstance3D.new()
 	ember.name = "EmberBed"
-	var em_box := BoxMesh.new()
-	em_box.size = Vector3(0.88, 0.14, 0.88)
-	ember.mesh = em_box
+	ember.mesh = _make_chamfered_box_array_mesh(Vector3(0.88, 0.14, 0.88), 0.02)
 	ember.position = Vector3(0.0, 0.07, 0.0)
 	ember.material_override = ember_mat
 	root_n.add_child(ember)
 
 	var flame := MeshInstance3D.new()
 	flame.name = "FlameTongue"
-	var fl_cyl := CylinderMesh.new()
-	fl_cyl.top_radius = 0.06
-	fl_cyl.bottom_radius = 0.36
-	fl_cyl.height = 0.92
-	flame.mesh = fl_cyl
+	flame.mesh = _make_tapered_pole_array_mesh(0.06, 0.36, 0.92, 10)
 	flame.position = Vector3(0.0, 0.52, 0.0)
 	flame.scale = Vector3.ONE * clampf(0.65 + intensity * 0.40, 0.5, 1.9)
 	flame.material_override = flame_mat
@@ -1758,10 +1811,7 @@ func _spawn_steam_puff(world_pos: Vector3, base_scale: float = 0.48) -> bool:
 	_steam_seq += 1
 	var puff_node := MeshInstance3D.new()
 	puff_node.name = "SteamPuff_%d" % _steam_seq
-	var sph := SphereMesh.new()
-	sph.radius = 0.38
-	sph.height = 0.72
-	puff_node.mesh = sph
+	puff_node.mesh = _make_soft_puff_array_mesh(0.38, 0.36, 0.38, 5, 10)
 	puff_node.position = world_pos
 	puff_node.scale = Vector3.ONE * clampf(base_scale, 0.25, 1.4)
 

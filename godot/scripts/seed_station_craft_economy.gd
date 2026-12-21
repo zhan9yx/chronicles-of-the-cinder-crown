@@ -1238,6 +1238,40 @@ func _ensure_root() -> void:
 		add_child(_stations_root)
 
 
+func _make_sculpted_station_block_mesh(size: Vector3, bevel: float = 0.04) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hx: float = size.x * 0.5
+	var hy: float = size.y * 0.5
+	var hz: float = size.z * 0.5
+	var b: float = clampf(bevel, 0.0, minf(hx, minf(hy, hz)) * 0.25)
+	var tx: float = maxf(0.01, hx - b)
+	var tz: float = maxf(0.01, hz - b)
+	var c0 := Vector3(-hx, -hy, -hz)
+	var c1 := Vector3(hx, -hy, -hz)
+	var c2 := Vector3(hx, -hy, hz)
+	var c3 := Vector3(-hx, -hy, hz)
+	var t0 := Vector3(-tx, hy, -tz)
+	var t1 := Vector3(tx, hy, -tz)
+	var t2 := Vector3(tx, hy, tz)
+	var t3 := Vector3(-tx, hy, tz)
+	var q := func(a: Vector3, bp: Vector3, c: Vector3, d: Vector3) -> void:
+		st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(a)
+		st.set_uv(Vector2(1.0, 0.0)); st.add_vertex(bp)
+		st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(c)
+		st.set_uv(Vector2(0.0, 0.0)); st.add_vertex(a)
+		st.set_uv(Vector2(1.0, 1.0)); st.add_vertex(c)
+		st.set_uv(Vector2(0.0, 1.0)); st.add_vertex(d)
+	q.call(t0, t1, t2, t3)
+	q.call(c3, c2, c1, c0)
+	q.call(c0, c1, t1, t0)
+	q.call(c2, c3, t3, t2)
+	q.call(c3, c0, t0, t3)
+	q.call(c1, c2, t2, t1)
+	st.generate_normals()
+	return st.commit()
+
+
 func _build_station_node(spec: Dictionary, world_pos: Vector3) -> Node3D:
 	var stype: String = str(spec["station_type"])
 	var root_n := Node3D.new()
@@ -1251,18 +1285,14 @@ func _build_station_node(spec: Dictionary, world_pos: Vector3) -> Node3D:
 
 	var base_mi := MeshInstance3D.new()
 	base_mi.name = "StationBase"
-	var base_bm := BoxMesh.new()
-	base_bm.size = Vector3(sz.x, sz.y * 0.65, sz.z)
-	base_mi.mesh = base_bm
+	base_mi.mesh = _make_sculpted_station_block_mesh(Vector3(sz.x, sz.y * 0.65, sz.z), 0.04)
 	base_mi.position = Vector3(0.0, sz.y * 0.325, 0.0)
 	base_mi.material_override = pri_mat
 	root_n.add_child(base_mi)
 
 	var top_mi := MeshInstance3D.new()
 	top_mi.name = "StationAccent"
-	var top_bm := BoxMesh.new()
-	top_bm.size = Vector3(sz.x * 0.62, sz.y * 0.35, sz.z * 0.62)
-	top_mi.mesh = top_bm
+	top_mi.mesh = _make_sculpted_station_block_mesh(Vector3(sz.x * 0.62, sz.y * 0.35, sz.z * 0.62), 0.03)
 	top_mi.position = Vector3(0.0, sz.y * 0.82, 0.0)
 	top_mi.material_override = acc_mat
 	root_n.add_child(top_mi)

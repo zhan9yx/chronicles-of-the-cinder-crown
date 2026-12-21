@@ -212,11 +212,22 @@ func _phase_export_and_verify_snapshot() -> void:
 	_check(int(ui_audit.get("visible_control_count", 0)) >= 10, "ui_layout_audit must inspect live visible Controls")
 	_check(int(ui_audit.get("blur_violation_count", -1)) == 0, "Expected 0 UI blur violations in live HUD")
 
-	# 8. Verify Primitive-Mesh Audit (proves anti-BoxMesh detector catches live v0.2 placeholders!)
+	# 8. Verify Primitive-Mesh Audit (v0.3.0 strictly 0 disallowed primitives in Hydro-Mill slice & 1P Viewmodel!)
 	var prim: Dictionary = snap.get("primitive_mesh_audit", {}) as Dictionary
-	_check(int(prim.get("total_primitives", 0)) > 0, "primitive_mesh_audit must detect live primitive meshes in v0.2 baseline")
-	_check(int(prim.get("disallowed_in_vertical_slice", 0)) > 0, "primitive_mesh_audit must detect current Hydro-Mill Vertical Slice placeholders")
-	_check(int(prim.get("disallowed_in_viewmodel", 0)) > 0, "primitive_mesh_audit must detect current BoxMesh placeholders in FirstPersonViewmodelRoot")
+	_check(int(prim.get("disallowed_in_vertical_slice", -1)) == 0, "v0.3.0 Hydro-Mill Vertical Slice must have strictly 0 disallowed primitive meshes (got %d)" % int(prim.get("disallowed_in_vertical_slice", -1)))
+	_check(int(prim.get("disallowed_in_viewmodel", -1)) == 0, "v0.3.0 FirstPersonViewmodelRoot must have strictly 0 disallowed primitive meshes (got %d)" % int(prim.get("disallowed_in_viewmodel", -1)))
+	# Prove the anti-BoxMesh detector actively catches a synthetic BoxMesh if one is ever introduced
+	var probe_root := Node3D.new()
+	probe_root.name = "SyntheticBoxProbeRoot"
+	var probe_box := MeshInstance3D.new()
+	probe_box.name = "ProbeBoxMesh"
+	probe_box.mesh = BoxMesh.new()
+	probe_box.position = Vector3(-320.0, 34.0, -480.0)
+	probe_root.add_child(probe_box)
+	var probe_snap: Dictionary = SnapshotExporter.export_scene_snapshot(probe_root, {"skip_hud": true})
+	var probe_prim: Dictionary = probe_snap.get("primitive_mesh_audit", {}) as Dictionary
+	_check(int(probe_prim.get("disallowed_in_vertical_slice", 0)) == 1, "Anti-BoxMesh detector failed to flag synthetic BoxMesh inside vertical slice")
+	probe_root.free()
 	_prim_summary = {
 		"total": int(prim.get("total_primitives", 0)),
 		"slice_disallowed": int(prim.get("disallowed_in_vertical_slice", 0)),
