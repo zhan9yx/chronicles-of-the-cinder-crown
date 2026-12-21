@@ -1,14 +1,15 @@
 class_name SeedHud
 extends CanvasLayer
 
-## Unified compact desktop HUD for SeedWorldMain (Track A4).
-## Exposes vitals, 5-slot hotbar, district/clock/weather header, hydro-mill &
-## Rust runtime telemetry, contextual interaction prompt, toast feedback, and
-## 4 clean toggleable modal panels:
-## - J: Journal / Quests & Rust runtime explainability
-## - I: Inventory & Crafting
-## - M: 6-District Fast-Travel Map & World Controls
-## - F1: Controls Help Reference
+## Unified compact desktop HUD for SeedWorldMain (Track A4 + Track B3).
+## Exposes:
+## - Vitals, 5-slot hotbar with live bucket liters gauge, district/clock/weather header
+## - Universal Buff & Environment Status Bar (biome, temperature, weather, active buffs)
+## - Soft Combat Target Lock-On reticle + Target HP & Element Status Bar
+## - Animated floating world-to-screen damage, chemistry reaction, & loot popups
+## - Contextual "[E] <Verb> <Target>" interaction prompt + fast NPC dialogue choice bar
+##   with 1/2/3/4 quick-reply hotkeys and Esc instant close
+## - 4 clean toggleable modal panels (J Journal, I Inventory, M Map + 6-Race Selector, F1 Help).
 
 signal modal_visibility_changed(is_open: bool, panel_name: String)
 signal district_fast_travel_requested(district_id: String)
@@ -19,8 +20,11 @@ signal quality_cycle_requested()
 signal quick_save_requested()
 signal quick_load_requested()
 signal return_to_menu_requested()
+signal race_selected(race_id: String)
+signal dialogue_choice_selected(choice_id: String, npc_context: Dictionary)
 
 const MAX_LOG_LINES: int = 4
+const MAX_ACTIVE_POPUPS: int = 24
 
 const HOTBAR_DEFS: Array[Dictionary] = [
 	{"slot": 1, "name": "晨曦长剑", "tag": "左键斩击"},
@@ -31,8 +35,8 @@ const HOTBAR_DEFS: Array[Dictionary] = [
 ]
 
 const CRAFT_RECIPES: Array[Dictionary] = [
-	{"id": "hearth_bread", "label": "烘烤麦饼 (面粉x1 + 水样x1 -> 回复生命+35)"},
-	{"id": "quenched_blade", "label": "淬火锻刃 (铁锭x1 + 水样x1 -> 剑击威力+20%)"},
+	{"id": "hearth_bread", "label": "烘烤麦饼 (面粉x1 + 水样x1 -> 回复生命+35 & Well-Fed)"},
+	{"id": "quenched_blade", "label": "淬火锻刃 (铁锭x1 + 水样x1 -> 剑击威力+20% & Blade Quenched)"},
 	{"id": "ember_lantern", "label": "制作烬火提灯 (余烬结晶x1 + 铁锭x1 -> 铜币+30)"},
 ]
 
@@ -49,11 +53,26 @@ var _stamina_label: Label = null
 var _mana_bar: ProgressBar = null
 var _mana_label: Label = null
 
+# Universal Buff & Environment Status Bar
+var _env_status_panel: PanelContainer = null
+var _env_status_label: Label = null
+var _buff_row: HBoxContainer = null
+var _active_buff_ids: Array[String] = []
+var _last_env_sig: String = ""
+
 # Top-right telemetry
 var _perf_quality_label: Label = null
 var _runtime_label: Label = null
 var _hydro_label: Label = null
 var _shortcut_label: Label = null
+
+# Target Lock-On HUD (top-center bar + screen reticle)
+var _lock_panel: PanelContainer = null
+var _lock_name_label: Label = null
+var _lock_status_label: Label = null
+var _lock_hp_bar: ProgressBar = null
+var _lock_reticle: PanelContainer = null
+var _lock_reticle_visible: bool = false
 
 # Center crosshair, prompt, toast
 var _crosshair: ColorRect = null
@@ -63,9 +82,24 @@ var _toast_panel: PanelContainer = null
 var _toast_label: Label = null
 var _toast_timer: float = 0.0
 
-# Bottom-center 5-slot hotbar
+# Floating World-to-Screen Popups
+var _popup_layer: Control = null
+var _active_popups: Array[Dictionary] = []
+var _recent_popup_records: Array[Dictionary] = []
+
+# Fast NPC Dialogue Choice Bar
+var _dialogue_panel: PanelContainer = null
+var _dialogue_speaker_label: Label = null
+var _dialogue_line_label: Label = null
+var _dialogue_choices_row: HBoxContainer = null
+var _dialogue_open: bool = false
+var _dialogue_context: Dictionary = {}
+var _dialogue_choices: Array[Dictionary] = []
+
+# Bottom-center 5-slot hotbar + live bucket liters gauge
 var _hotbar_panels: Array[PanelContainer] = []
 var _hotbar_labels: Array[Label] = []
+var _bucket_liters_bar: ProgressBar = null
 var _active_slot: int = 1
 var _bucket_liters_hint: float = 0.0
 
@@ -84,10 +118,14 @@ var _inventory_box: VBoxContainer = null
 var _inventory_text: Label = null
 var _map_box: VBoxContainer = null
 var _map_buttons_box: GridContainer = null
+var _race_buttons_box: GridContainer = null
+var _race_buttons: Dictionary = {}
+var _active_race_id: String = "race_morningstar_human"
 var _help_box: VBoxContainer = null
 var _active_panel: String = ""
 
 var _district_entries: Array[Dictionary] = []
+var _race_entries: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -95,7 +133,7 @@ func _ready() -> void:
 	_build_ui()
 	set_active_hotbar_slot(1)
 	update_interaction_prompt("", {})
-	push_log("已进入 The Seed 桌面世界。按 F1 查看完整按键, 按 F6 或 M 传送 6 大城区。")
+	push_log("已进入 The Seed 桌面世界。按 F1 查看按键, F6/M 传送 6 大城区, F7 切换 6 族角色。")
 
 
 func _process(delta: float) -> void:
@@ -104,12 +142,20 @@ func _process(delta: float) -> void:
 		if _toast_timer <= 0.0 and _toast_panel != null:
 			_toast_panel.visible = false
 
+	_step_floating_popups(delta)
+
 
 func _exit_tree() -> void:
+	_clear_floating_popups()
 	_hotbar_panels.clear()
 	_hotbar_labels.clear()
 	_log_entries.clear()
 	_district_entries.clear()
+	_race_entries.clear()
+	_race_buttons.clear()
+	_dialogue_choices.clear()
+	_active_buff_ids.clear()
+	_recent_popup_records.clear()
 
 
 func configure_districts(districts: Array[Dictionary]) -> void:
@@ -124,10 +170,41 @@ func configure_districts(districts: Array[Dictionary]) -> void:
 		var dist_name: String = str(d.get("name", dist_id))
 		var subtitle: String = str(d.get("subtitle", ""))
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(220.0, 40.0)
+		btn.custom_minimum_size = Vector2(220.0, 34.0)
 		btn.text = "%s (%s)" % [dist_name, subtitle] if not subtitle.is_empty() else dist_name
 		btn.pressed.connect(_on_district_btn_pressed.bind(dist_id))
 		_map_buttons_box.add_child(btn)
+
+
+func configure_playable_races(races: Array[Dictionary], active_race_id: String) -> void:
+	_race_entries = races.duplicate(true)
+	_active_race_id = active_race_id
+	_race_buttons.clear()
+	if _race_buttons_box == null:
+		return
+	for child: Node in _race_buttons_box.get_children():
+		_race_buttons_box.remove_child(child)
+		child.free()
+	for r: Dictionary in _race_entries:
+		var rid: String = str(r.get("id", ""))
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(180.0, 30.0)
+		btn.text = str(r.get("name_zh", rid))
+		btn.pressed.connect(_on_race_btn_pressed.bind(rid))
+		_race_buttons_box.add_child(btn)
+		_race_buttons[rid] = btn
+	set_active_race_highlight(_active_race_id)
+
+
+func set_active_race_highlight(race_id: String) -> void:
+	_active_race_id = race_id
+	for r: Dictionary in _race_entries:
+		var rid: String = str(r.get("id", ""))
+		var btn_var: Variant = _race_buttons.get(rid, null)
+		if btn_var is Button and is_instance_valid(btn_var):
+			var btn: Button = btn_var as Button
+			var zh: String = str(r.get("name_zh", rid))
+			btn.text = ("[*] " + zh) if rid == _active_race_id else zh
 
 
 func update_header(district_name: String, clock_text: String, weather_text: String, is_turn_based: bool) -> void:
@@ -165,6 +242,289 @@ func update_vitals(hp: float, max_hp: float, stamina: float, max_stamina: float,
 		_mana_label.text = "魔力 %d/%d" % [int(round(mana)), int(round(s_mp))]
 
 
+func update_environment_and_buffs(
+	biome_name: String,
+	temperature_c: float,
+	weather_label: String,
+	active_buffs: Array[Dictionary]
+) -> void:
+	var env_text: String = "生态: %s | %.1f C | %s" % [biome_name, temperature_c, weather_label]
+	if _env_status_label != null and _env_status_label.text != env_text:
+		_env_status_label.text = env_text
+
+	var ids: Array[String] = []
+	var sig_parts: PackedStringArray = PackedStringArray()
+	for b: Dictionary in active_buffs:
+		var bid: String = str(b.get("id", ""))
+		var lbl: String = str(b.get("label", bid))
+		var rem: float = float(b.get("remaining_s", -1.0))
+		ids.append(bid)
+		sig_parts.append("%s:%d" % [lbl, int(round(rem))])
+	_active_buff_ids = ids
+
+	var next_sig: String = "|".join(sig_parts)
+	if next_sig == _last_env_sig or _buff_row == null:
+		return
+	_last_env_sig = next_sig
+
+	for child: Node in _buff_row.get_children():
+		_buff_row.remove_child(child)
+		child.free()
+
+	if active_buffs.is_empty():
+		var none_lbl := _make_label("状态: 平稳", 10, Color(0.66, 0.72, 0.76, 1.0))
+		_buff_row.add_child(none_lbl)
+		return
+
+	for b: Dictionary in active_buffs:
+		var chip := PanelContainer.new()
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var chip_col: Color = b.get("color", Color(0.32, 0.62, 0.44, 1.0)) as Color
+		chip.add_theme_stylebox_override("panel", _make_panel_style(chip_col.darkened(0.62), chip_col, 6.0, 2.0))
+		var lbl_txt: String = str(b.get("label", b.get("id", "Buff")))
+		var rem: float = float(b.get("remaining_s", -1.0))
+		if rem > 0.0:
+			lbl_txt = "%s %ds" % [lbl_txt, int(ceil(rem))]
+		var clbl := _make_label(lbl_txt, 10, Color(0.98, 0.96, 0.90, 1.0))
+		chip.add_child(clbl)
+		_buff_row.add_child(chip)
+
+
+func get_env_status_text() -> String:
+	return _env_status_label.text if _env_status_label != null else ""
+
+
+func get_active_buff_ids() -> Array[String]:
+	return _active_buff_ids.duplicate()
+
+
+func update_lock_on_target(
+	active: bool,
+	target_name: String,
+	hp: float,
+	max_hp: float,
+	element_status: String,
+	screen_pos: Vector2,
+	on_screen: bool = true
+) -> void:
+	_lock_reticle_visible = active
+	if _lock_panel != null:
+		_lock_panel.visible = active
+	if _lock_reticle != null:
+		_lock_reticle.visible = active and on_screen
+		if active and on_screen:
+			_lock_reticle.position = screen_pos - Vector2(18.0, 18.0)
+
+	if not active:
+		return
+	if _lock_name_label != null:
+		_lock_name_label.text = "[锁定] %s" % target_name
+	if _lock_hp_bar != null:
+		_lock_hp_bar.max_value = maxf(1.0, max_hp)
+		_lock_hp_bar.value = clampf(hp, 0.0, maxf(1.0, max_hp))
+	if _lock_status_label != null:
+		var st_clean: String = element_status.strip_edges().to_upper()
+		var hp_txt: String = "%d / %d" % [int(round(hp)), int(round(maxf(1.0, max_hp)))]
+		_lock_status_label.text = ("%s | [%s]" % [hp_txt, st_clean]) if not st_clean.is_empty() and st_clean != "NORMAL" else hp_txt
+
+
+func is_lock_on_visible() -> bool:
+	return _lock_reticle_visible
+
+
+func spawn_world_popup(
+	world_pos: Vector3,
+	text_val: String,
+	color_val: Color = Color(1.0, 0.92, 0.48, 1.0),
+	scale_mult: float = 1.0,
+	camera: Camera3D = null
+) -> Dictionary:
+	var clean: String = text_val.strip_edges()
+	if clean.is_empty():
+		return {"ok": false}
+
+	while _active_popups.size() >= MAX_ACTIVE_POPUPS:
+		var oldest: Dictionary = _active_popups.pop_front() as Dictionary
+		var old_lbl: Variant = oldest.get("label", null)
+		if old_lbl is Node and is_instance_valid(old_lbl):
+			if (old_lbl as Node).get_parent() != null:
+				(old_lbl as Node).get_parent().remove_child(old_lbl as Node)
+			(old_lbl as Node).free()
+
+	var lbl := Label.new()
+	lbl.text = clean
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fsize: int = clampi(int(round(16.0 * clampf(scale_mult, 0.8, 1.8))), 13, 28)
+	lbl.add_theme_font_size_override("font_size", fsize)
+	lbl.add_theme_color_override("font_color", color_val)
+	lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.06, 0.95))
+	lbl.add_theme_constant_override("outline_size", 3)
+
+	var screen_pt: Vector2 = _project_world_to_screen(world_pos, camera)
+	var jitter_x: float = float((_recent_popup_records.size() % 5) - 2) * 14.0
+	lbl.position = screen_pt + Vector2(jitter_x - 40.0, -18.0)
+
+	if _popup_layer != null:
+		_popup_layer.add_child(lbl)
+
+	var rec: Dictionary = {
+		"label": lbl,
+		"world_pos": world_pos,
+		"text": clean,
+		"age": 0.0,
+		"duration": 1.05,
+		"camera": camera,
+		"jitter_x": jitter_x,
+		"color": color_val,
+	}
+	_active_popups.append(rec)
+
+	_recent_popup_records.append({
+		"text": clean,
+		"world_pos": world_pos,
+		"color": color_val,
+	})
+	while _recent_popup_records.size() > 24:
+		_recent_popup_records.remove_at(0)
+
+	return {"ok": true, "text": clean, "active_count": _active_popups.size()}
+
+
+func get_active_popup_count() -> int:
+	return _active_popups.size()
+
+
+func get_recent_popups() -> Array[Dictionary]:
+	return _recent_popup_records.duplicate(true)
+
+
+func _project_world_to_screen(world_pos: Vector3, camera: Camera3D) -> Vector2:
+	var vp: Viewport = get_viewport()
+	var vp_size: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(1280.0, 720.0)
+	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
+		vp_size = Vector2(1280.0, 720.0)
+	if camera != null and is_instance_valid(camera) and not camera.is_position_behind(world_pos):
+		return camera.unproject_position(world_pos)
+	return Vector2(vp_size.x * 0.5, vp_size.y * 0.42)
+
+
+func _step_floating_popups(delta: float) -> void:
+	if _active_popups.is_empty():
+		return
+	var kept: Array[Dictionary] = []
+	for rec: Dictionary in _active_popups:
+		var lbl_var: Variant = rec.get("label", null)
+		if not (lbl_var is Label) or not is_instance_valid(lbl_var):
+			continue
+		var lbl: Label = lbl_var as Label
+		var age: float = float(rec["age"]) + delta
+		var dur: float = float(rec["duration"])
+		if age >= dur:
+			if lbl.get_parent() != null:
+				lbl.get_parent().remove_child(lbl)
+			lbl.free()
+			continue
+		rec["age"] = age
+		var t: float = clampf(age / maxf(dur, 0.1), 0.0, 1.0)
+		var cam_var: Variant = rec.get("camera", null)
+		var cam: Camera3D = cam_var as Camera3D if (cam_var is Camera3D and is_instance_valid(cam_var)) else null
+		var wpos: Vector3 = (rec["world_pos"] as Vector3) + Vector3(0.0, t * 0.95, 0.0)
+		var sp: Vector2 = _project_world_to_screen(wpos, cam)
+		lbl.position = sp + Vector2(float(rec["jitter_x"]) - 40.0, -18.0 - t * 44.0)
+		var alpha: float = 1.0 if t < 0.65 else clampf(1.0 - (t - 0.65) / 0.35, 0.0, 1.0)
+		lbl.modulate.a = alpha
+		kept.append(rec)
+	_active_popups = kept
+
+
+func _clear_floating_popups() -> void:
+	for rec: Dictionary in _active_popups:
+		var lbl_var: Variant = rec.get("label", null)
+		if lbl_var is Node and is_instance_valid(lbl_var):
+			if (lbl_var as Node).get_parent() != null:
+				(lbl_var as Node).get_parent().remove_child(lbl_var as Node)
+			(lbl_var as Node).free()
+	_active_popups.clear()
+
+
+func open_npc_dialogue(npc_data: Dictionary) -> void:
+	_dialogue_context = npc_data.duplicate(true)
+	_dialogue_open = true
+	if _dialogue_panel != null:
+		_dialogue_panel.visible = true
+	if _dialogue_speaker_label != null:
+		var speaker: String = str(npc_data.get("name_zh", npc_data.get("label", "城镇居民")))
+		var role_str: String = str(npc_data.get("role", "npc"))
+		_dialogue_speaker_label.text = "%s (%s)  [1/2/3/4 快捷回应 | Esc 关闭]" % [speaker, role_str]
+	if _dialogue_line_label != null:
+		_dialogue_line_label.text = str(npc_data.get("dialogue_line", "..."))
+
+	_dialogue_choices.clear()
+	if _dialogue_choices_row != null:
+		for child: Node in _dialogue_choices_row.get_children():
+			_dialogue_choices_row.remove_child(child)
+			child.free()
+
+	var choices: Array[Dictionary] = [
+		{"id": "talk", "label": "继续交谈"},
+	]
+	var quest: Dictionary = npc_data.get("quest", {}) as Dictionary
+	if not quest.is_empty():
+		var q_done: bool = bool(npc_data.get("quest_completed", false))
+		var q_label: String = "交付委托" if q_done else "接取/推进委托"
+		choices.append({"id": "quest", "label": q_label})
+	var trades: Array = npc_data.get("trade_offers", []) as Array
+	if not trades.is_empty():
+		choices.append({"id": "trade", "label": "交易补给"})
+	var crafts: Array = npc_data.get("craft_recipes", []) as Array
+	if not crafts.is_empty():
+		choices.append({"id": "craft", "label": "铁砧锻造"})
+
+	for i: int in range(choices.size()):
+		var ch: Dictionary = choices[i]
+		ch["hotkey"] = i + 1
+		_dialogue_choices.append(ch)
+		if _dialogue_choices_row != null:
+			var btn := Button.new()
+			btn.text = "[%d] %s" % [i + 1, str(ch["label"])]
+			btn.pressed.connect(_on_dialogue_choice_pressed.bind(str(ch["id"])))
+			_dialogue_choices_row.add_child(btn)
+
+	if _dialogue_choices_row != null:
+		var esc_btn := Button.new()
+		esc_btn.text = "[Esc] 离开"
+		esc_btn.pressed.connect(close_npc_dialogue)
+		_dialogue_choices_row.add_child(esc_btn)
+
+
+func close_npc_dialogue() -> void:
+	_dialogue_open = false
+	_dialogue_context.clear()
+	_dialogue_choices.clear()
+	if _dialogue_panel != null:
+		_dialogue_panel.visible = false
+
+
+func is_npc_dialogue_open() -> bool:
+	return _dialogue_open
+
+
+func get_dialogue_choice_count() -> int:
+	return _dialogue_choices.size()
+
+
+func trigger_dialogue_choice_index(idx_1_based: int) -> bool:
+	if not _dialogue_open:
+		return false
+	var idx: int = idx_1_based - 1
+	if idx < 0 or idx >= _dialogue_choices.size():
+		return false
+	var choice_id: String = str(_dialogue_choices[idx].get("id", "talk"))
+	_on_dialogue_choice_pressed(choice_id)
+	return true
+
+
 func update_telemetry(
 	fps: int,
 	quality_tier: String,
@@ -178,6 +538,10 @@ func update_telemetry(
 		_runtime_label.text = runtime_text
 	if _hydro_label != null:
 		_hydro_label.text = hydro_text
+	if _bucket_liters_bar != null:
+		_bucket_liters_bar.max_value = 28.0
+		_bucket_liters_bar.value = clampf(bucket_liters, 0.0, 28.0)
+		_bucket_liters_bar.visible = (_active_slot == 2 or bucket_liters > 0.05)
 	if absf(bucket_liters - _bucket_liters_hint) > 0.02:
 		_bucket_liters_hint = bucket_liters
 		_refresh_hotbar_visuals()
@@ -186,6 +550,8 @@ func update_telemetry(
 func set_active_hotbar_slot(slot_index: int) -> void:
 	_active_slot = clampi(slot_index, 1, HOTBAR_DEFS.size())
 	_refresh_hotbar_visuals()
+	if _bucket_liters_bar != null:
+		_bucket_liters_bar.visible = (_active_slot == 2 or _bucket_liters_hint > 0.05)
 
 
 func get_active_hotbar_slot() -> int:
@@ -196,12 +562,22 @@ func update_interaction_prompt(label: String, meta: Dictionary) -> void:
 	if _interact_panel == null or _interact_label == null:
 		return
 	var clean: String = label.strip_edges()
-	if clean.is_empty():
+	var formatted: String = str(meta.get("formatted_prompt", "")).strip_edges()
+	if clean.is_empty() and formatted.is_empty():
 		_interact_panel.visible = false
 		return
-	var hint: String = str(meta.get("interactable_hint", "按 E 交互"))
-	_interact_label.text = "[E] %s - %s" % [clean, hint]
+	if not formatted.is_empty():
+		_interact_label.text = formatted
+	else:
+		var hint: String = str(meta.get("interactable_hint", "按 E 交互"))
+		_interact_label.text = "[E] %s - %s" % [clean, hint]
 	_interact_panel.visible = true
+
+
+func get_interaction_prompt_text() -> String:
+	if _interact_panel != null and _interact_panel.visible and _interact_label != null:
+		return _interact_label.text
+	return ""
 
 
 func show_toast(message: String, duration_s: float = 2.6) -> void:
@@ -268,6 +644,8 @@ func toggle_panel(panel_name: String) -> bool:
 
 
 func open_panel(panel_name: String) -> void:
+	if _dialogue_open:
+		close_npc_dialogue()
 	_active_panel = panel_name
 	if _modal_backdrop != null:
 		_modal_backdrop.visible = true
@@ -290,7 +668,7 @@ func open_panel(panel_name: String) -> void:
 			"inventory":
 				_modal_title_label.text = "行囊与简易工坊 [I / Esc 关闭]"
 			"map":
-				_modal_title_label.text = "烬冠王城 6 大城区快速传送 [M / Esc 关闭]"
+				_modal_title_label.text = "王城 6 大城区传送 & 6 族角色切换 [M / Esc 关闭]"
 			"help":
 				_modal_title_label.text = "操作说明与快捷键 [F1 / Esc 关闭]"
 			_:
@@ -343,9 +721,18 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
+	_popup_layer = Control.new()
+	_popup_layer.name = "FloatingPopupLayer"
+	_popup_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_popup_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_popup_layer)
+
 	_build_top_left_bar()
+	_build_env_and_buff_bar()
 	_build_top_right_telemetry()
+	_build_lock_on_hud()
 	_build_center_elements()
+	_build_npc_dialogue_bar()
 	_build_bottom_hotbar()
 	_build_bottom_left_log()
 	_build_modal_panels()
@@ -356,7 +743,7 @@ func _build_top_left_bar() -> void:
 	panel.name = "TopLeftBar"
 	panel.offset_left = 14.0
 	panel.offset_top = 14.0
-	panel.offset_right = 338.0
+	panel.offset_right = 342.0
 	panel.offset_bottom = 166.0
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.08, 0.10, 0.84), Color(0.58, 0.46, 0.28, 0.86)))
@@ -403,12 +790,37 @@ func _build_top_left_bar() -> void:
 	mp_row.add_child(_mana_bar)
 
 
+func _build_env_and_buff_bar() -> void:
+	_env_status_panel = PanelContainer.new()
+	_env_status_panel.name = "EnvAndBuffBar"
+	_env_status_panel.offset_left = 14.0
+	_env_status_panel.offset_top = 172.0
+	_env_status_panel.offset_right = 376.0
+	_env_status_panel.offset_bottom = 228.0
+	_env_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_env_status_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.06, 0.08, 0.11, 0.82), Color(0.36, 0.52, 0.58, 0.82), 8.0, 5.0))
+	_root.add_child(_env_status_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)
+	_env_status_panel.add_child(vbox)
+
+	_env_status_label = _make_label("生态: 港湾峡谷 | 18.0 C | 晴朗", 11, Color(0.78, 0.92, 0.94, 1.0))
+	vbox.add_child(_env_status_label)
+
+	_buff_row = HBoxContainer.new()
+	_buff_row.add_theme_constant_override("separation", 5)
+	_buff_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(_buff_row)
+	_buff_row.add_child(_make_label("状态: 平稳", 10, Color(0.66, 0.72, 0.76, 1.0)))
+
+
 func _build_top_right_telemetry() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "TopRightTelemetry"
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
-	panel.offset_left = -430.0
+	panel.offset_left = -444.0
 	panel.offset_top = 14.0
 	panel.offset_right = -14.0
 	panel.offset_bottom = 132.0
@@ -429,8 +841,50 @@ func _build_top_right_telemetry() -> void:
 	_hydro_label = _make_label("水磨坊: 水车 0.0 rad/s | 桶 0.0L | 槽 0.0L", 11, Color(0.76, 0.90, 0.96, 1.0))
 	vbox.add_child(_hydro_label)
 
-	_shortcut_label = _make_label("[F1]帮助 [J]日志 [I]背包 [M]传送 [F5]存 [F9]读 [Tab]鼠标", 11, Color(0.74, 0.76, 0.78, 1.0))
+	_shortcut_label = _make_label("[F1]帮助 [J]日志 [I]背包 [M]传送 [F7]换族 [中键/R]锁敌 [F5/F9]存取", 10, Color(0.74, 0.76, 0.78, 1.0))
 	vbox.add_child(_shortcut_label)
+
+
+func _build_lock_on_hud() -> void:
+	_lock_panel = PanelContainer.new()
+	_lock_panel.name = "TargetLockPanel"
+	_lock_panel.anchor_left = 0.5
+	_lock_panel.anchor_right = 0.5
+	_lock_panel.offset_left = -165.0
+	_lock_panel.offset_top = 64.0
+	_lock_panel.offset_right = 165.0
+	_lock_panel.offset_bottom = 120.0
+	_lock_panel.visible = false
+	_lock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lock_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.07, 0.07, 0.90), Color(0.96, 0.42, 0.28, 0.94), 10.0, 6.0))
+	_root.add_child(_lock_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 3)
+	_lock_panel.add_child(vbox)
+
+	var hdr := HBoxContainer.new()
+	vbox.add_child(hdr)
+	_lock_name_label = _make_label("[锁定] 目标", 12, Color(1.0, 0.88, 0.74, 1.0))
+	_lock_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(_lock_name_label)
+	_lock_status_label = _make_label("100 / 100", 11, Color(0.94, 0.76, 0.52, 1.0))
+	hdr.add_child(_lock_status_label)
+
+	_lock_hp_bar = _make_bar(Color(0.88, 0.24, 0.18, 1.0))
+	vbox.add_child(_lock_hp_bar)
+
+	_lock_reticle = PanelContainer.new()
+	_lock_reticle.name = "TargetReticle"
+	_lock_reticle.custom_minimum_size = Vector2(36.0, 36.0)
+	_lock_reticle.visible = false
+	_lock_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lock_reticle.add_theme_stylebox_override("panel", _make_panel_style(Color(0.0, 0.0, 0.0, 0.0), Color(1.0, 0.78, 0.26, 0.96), 2.0, 2.0))
+	var rlbl := _make_label("+", 16, Color(1.0, 0.84, 0.34, 1.0))
+	rlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rlbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lock_reticle.add_child(rlbl)
+	_root.add_child(_lock_reticle)
 
 
 func _build_center_elements() -> void:
@@ -452,10 +906,10 @@ func _build_center_elements() -> void:
 	_toast_panel.name = "ToastPanel"
 	_toast_panel.anchor_left = 0.5
 	_toast_panel.anchor_right = 0.5
-	_toast_panel.offset_left = -240.0
-	_toast_panel.offset_top = 20.0
-	_toast_panel.offset_right = 240.0
-	_toast_panel.offset_bottom = 58.0
+	_toast_panel.offset_left = -260.0
+	_toast_panel.offset_top = 18.0
+	_toast_panel.offset_right = 260.0
+	_toast_panel.offset_bottom = 56.0
 	_toast_panel.visible = false
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.11, 0.08, 0.94), Color(0.95, 0.74, 0.34, 0.96)))
@@ -466,6 +920,37 @@ func _build_center_elements() -> void:
 	_toast_panel.add_child(_toast_label)
 
 
+func _build_npc_dialogue_bar() -> void:
+	_dialogue_panel = PanelContainer.new()
+	_dialogue_panel.name = "NpcDialogueBar"
+	_dialogue_panel.anchor_left = 0.5
+	_dialogue_panel.anchor_right = 0.5
+	_dialogue_panel.anchor_top = 1.0
+	_dialogue_panel.anchor_bottom = 1.0
+	_dialogue_panel.offset_left = -330.0
+	_dialogue_panel.offset_top = -248.0
+	_dialogue_panel.offset_right = 330.0
+	_dialogue_panel.offset_bottom = -126.0
+	_dialogue_panel.visible = false
+	_dialogue_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.09, 0.12, 0.94), Color(0.92, 0.74, 0.36, 0.96), 14.0, 10.0))
+	_root.add_child(_dialogue_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	_dialogue_panel.add_child(vbox)
+
+	_dialogue_speaker_label = _make_label("NPC 对话", 13, Color(0.98, 0.84, 0.50, 1.0))
+	vbox.add_child(_dialogue_speaker_label)
+
+	_dialogue_line_label = _make_label("", 13, Color(0.94, 0.92, 0.86, 1.0))
+	_dialogue_line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_dialogue_line_label)
+
+	_dialogue_choices_row = HBoxContainer.new()
+	_dialogue_choices_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(_dialogue_choices_row)
+
+
 func _build_bottom_hotbar() -> void:
 	var holder := VBoxContainer.new()
 	holder.name = "BottomCenterHotbar"
@@ -473,12 +958,12 @@ func _build_bottom_hotbar() -> void:
 	holder.anchor_right = 0.5
 	holder.anchor_top = 1.0
 	holder.anchor_bottom = 1.0
-	holder.offset_left = -310.0
-	holder.offset_top = -114.0
-	holder.offset_right = 310.0
+	holder.offset_left = -316.0
+	holder.offset_top = -124.0
+	holder.offset_right = 316.0
 	holder.offset_bottom = -14.0
 	holder.alignment = BoxContainer.ALIGNMENT_END
-	holder.add_theme_constant_override("separation", 6)
+	holder.add_theme_constant_override("separation", 5)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(holder)
 
@@ -486,12 +971,19 @@ func _build_bottom_hotbar() -> void:
 	_interact_panel.name = "InteractPromptPanel"
 	_interact_panel.visible = false
 	_interact_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_interact_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.12, 0.08, 0.92), Color(0.94, 0.72, 0.34, 0.95)))
+	_interact_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.14, 0.12, 0.08, 0.94), Color(0.98, 0.78, 0.36, 0.98)))
 	holder.add_child(_interact_panel)
 
-	_interact_label = _make_label("[E] 交互", 13, Color(0.98, 0.92, 0.76, 1.0))
+	_interact_label = _make_label("[E] 交互", 13, Color(1.0, 0.94, 0.78, 1.0))
 	_interact_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_interact_panel.add_child(_interact_label)
+
+	_bucket_liters_bar = _make_bar(Color(0.24, 0.68, 0.96, 1.0))
+	_bucket_liters_bar.max_value = 28.0
+	_bucket_liters_bar.value = 0.0
+	_bucket_liters_bar.custom_minimum_size = Vector2(220.0, 7.0)
+	_bucket_liters_bar.visible = false
+	holder.add_child(_bucket_liters_bar)
 
 	var row := HBoxContainer.new()
 	row.name = "HotbarRow"
@@ -541,16 +1033,16 @@ func _build_modal_panels() -> void:
 	_modal_backdrop.anchor_right = 0.5
 	_modal_backdrop.anchor_top = 0.5
 	_modal_backdrop.anchor_bottom = 0.5
-	_modal_backdrop.offset_left = -310.0
-	_modal_backdrop.offset_top = -220.0
-	_modal_backdrop.offset_right = 310.0
-	_modal_backdrop.offset_bottom = 220.0
+	_modal_backdrop.offset_left = -330.0
+	_modal_backdrop.offset_top = -255.0
+	_modal_backdrop.offset_right = 330.0
+	_modal_backdrop.offset_bottom = 255.0
 	_modal_backdrop.visible = false
 	_modal_backdrop.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.08, 0.11, 0.95), Color(0.76, 0.60, 0.32, 0.95), 18.0, 14.0))
 	_root.add_child(_modal_backdrop)
 
 	_modal_body_stack = VBoxContainer.new()
-	_modal_body_stack.add_theme_constant_override("separation", 10)
+	_modal_body_stack.add_theme_constant_override("separation", 8)
 	_modal_backdrop.add_child(_modal_body_stack)
 
 	var header_row := HBoxContainer.new()
@@ -591,16 +1083,24 @@ func _build_modal_panels() -> void:
 		cbtn.pressed.connect(_on_craft_btn_pressed.bind(str(rec["id"])))
 		_inventory_box.add_child(cbtn)
 
-	# 3. District Fast-Travel Map Panel
+	# 3. District Fast-Travel Map + 6-Race Character Switcher Panel
 	_map_box = VBoxContainer.new()
-	_map_box.add_theme_constant_override("separation", 10)
+	_map_box.add_theme_constant_override("separation", 8)
 	_map_box.visible = false
 	_modal_body_stack.add_child(_map_box)
 	_map_buttons_box = GridContainer.new()
 	_map_buttons_box.columns = 2
-	_map_buttons_box.add_theme_constant_override("h_separation", 10)
-	_map_buttons_box.add_theme_constant_override("v_separation", 8)
+	_map_buttons_box.add_theme_constant_override("h_separation", 8)
+	_map_buttons_box.add_theme_constant_override("v_separation", 6)
 	_map_box.add_child(_map_buttons_box)
+
+	var race_hdr := _make_label("即时切换 6 族主角外观与起始着装 [F7 快捷轮换]:", 12, Color(0.96, 0.82, 0.48, 1.0))
+	_map_box.add_child(race_hdr)
+	_race_buttons_box = GridContainer.new()
+	_race_buttons_box.columns = 3
+	_race_buttons_box.add_theme_constant_override("h_separation", 6)
+	_race_buttons_box.add_theme_constant_override("v_separation", 5)
+	_map_box.add_child(_race_buttons_box)
 
 	var util_row := HBoxContainer.new()
 	util_row.add_theme_constant_override("separation", 8)
@@ -640,16 +1140,16 @@ func _build_modal_panels() -> void:
 	_help_box.visible = false
 	_modal_body_stack.add_child(_help_box)
 	var help_lbl := _make_label(
-		"移动与视角:\n" +
-		"  WASD 移动 | Shift 冲刺 | Space 跳跃 | Ctrl / C 翻滚闪避\n" +
+		"移动与视角 (零延迟输入缓冲 / 0.12s土狼跳 / 0.55m自动登梯):\n" +
+		"  WASD 移动 | Shift 冲刺 | Space 跳跃 | Ctrl / C 翻滚闪避 (可取消攻击后摇)\n" +
 		"  V 切换镜头 (第一人称/越肩/标准/战术) | Tab 锁定或释放鼠标视角\n\n" +
 		"动作、魔法与水力交互:\n" +
 		"  1 晨曦长剑 | 2 橡木水桶 | 3 涌泉水术 | 4 烬焰火术 | 5 霜晶冰术\n" +
-		"  左键 主动作/攻击/接水/施法 | 右键 副动作/倒水/格挡 (非锁定态拖拽视角)\n" +
-		"  E 交互对话 | Q 提桶接水 | R 倾倒水桶 | G 开关水磨坊水闸 | T 切换实时/回合战斗\n\n" +
-		"世界、画质与存档:\n" +
-		"  F6 轮巡传送 6 大城区 | M 城区地图与昼夜天气 | J 日志 | I 背包工坊\n" +
-		"  F2 循环画质档位 (Low/Medium/High/Ultra) | F5 快速保存 | F9 读取存档",
+		"  左键 主动作/斩击/接水/施法 | 右键 格挡/倒水 | 鼠标中键 或 R/Q 软锁定敌对目标\n" +
+		"  E 磁吸交互 (NPC/水桶/木门/宝箱/工坊/水闸) | 对话框内 1/2/3/4 快捷回应 | G 开关水闸 | T 切换实时/回合\n\n" +
+		"世界、种族、画质与存档:\n" +
+		"  F6 轮巡传送 6 大城区 | M 地图传送与 6 族切换 | F7 即时切换 6 族角色\n" +
+		"  J 日志 | I 背包工坊 | F2 切换画质 (Low/Medium/High/Ultra) | F5 快速保存 | F9 读取存档",
 		12,
 		Color(0.90, 0.90, 0.86, 1.0)
 	)
@@ -662,8 +1162,17 @@ func _on_district_btn_pressed(district_id: String) -> void:
 	district_fast_travel_requested.emit(district_id)
 
 
+func _on_race_btn_pressed(race_id: String) -> void:
+	race_selected.emit(race_id)
+
+
 func _on_craft_btn_pressed(recipe_id: String) -> void:
 	craft_recipe_requested.emit(recipe_id)
+
+
+func _on_dialogue_choice_pressed(choice_id: String) -> void:
+	var ctx: Dictionary = _dialogue_context.duplicate(true)
+	dialogue_choice_selected.emit(choice_id, ctx)
 
 
 func _make_label(text_val: String, font_size: int, color_val: Color) -> Label:

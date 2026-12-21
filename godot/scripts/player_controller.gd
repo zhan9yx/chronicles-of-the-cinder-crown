@@ -1,11 +1,15 @@
 class_name PlayerController
 extends CharacterBody3D
 
-## Playable character controller with capsule geometry, slope/step-up handling,
-## low-beam overhead clearance, climbing, swimming/diving, rolling, hit-stop,
-## 1P/3P/Tactical camera switching, UI-focus gating, and muzzle-origin aim LOS
-## verification (M3 Wave 310 Seat 310A).
-## Preserves 100% of existing M1/M2 public signals, properties, and methods.
+## Playable character controller with AAA instant-feel responsiveness:
+## - Zero-lag 0.14s input buffering (Jump, Roll/Dodge, Primary Attack/Cast, Interact)
+## - Crisp 0.12s coyote time on terrace ledges/stairways
+## - Instant ground acceleration impulse, snappy deceleration (zero ice-skating),
+##   responsive air steering, automatic 0.55m stair step-up helper, and dodge-cancel
+##   out of attack recovery frames
+## - 0.045s tactile impact hitstop, directional camera micro-shake, dynamic FOV kick
+##   (sprint/dodge/heavy hit), SpringArm3D wall collision, and soft combat target lock-on
+## - Preserves 100% of M1/M2/310A public signals, enums, properties, and methods.
 
 signal combat_mode_toggled(is_turn_based: bool)
 signal interact_requested()
@@ -14,6 +18,10 @@ signal camera_distance_changed(preset_name: String, arm_length: float)
 signal player_status_changed(hp: float, max_hp: float, stamina: float, max_stamina: float)
 signal locomotion_state_changed(prev_state: int, next_state: int)
 signal attack_rejected(reason: String, details: Dictionary)
+signal buffered_attack_executed()
+signal buffered_interact_executed()
+signal dodge_cancelled_attack()
+signal lock_on_target_changed(locked: bool, target_id: String, target_pos: Vector3)
 
 enum LocomotionState {
 	GROUNDED = 0,
@@ -26,10 +34,10 @@ enum LocomotionState {
 	AIRBORNE = 7,
 }
 
-@export var walk_speed: float = 5.2
-@export var sprint_speed: float = 8.4
-@export var jump_velocity: float = 5.8
-@export var gravity_accel: float = 16.0
+@export var walk_speed: float = 5.6
+@export var sprint_speed: float = 8.8
+@export var jump_velocity: float = 6.2
+@export var gravity_accel: float = 17.5
 @export var mouse_sensitivity: float = 0.0028
 @export var min_pitch_deg: float = -55.0
 @export var max_pitch_deg: float = 38.0
@@ -38,15 +46,25 @@ enum LocomotionState {
 @export var standing_capsule_height: float = 1.76
 @export var crouch_roll_capsule_height: float = 1.05
 @export var max_slope_angle_deg: float = 45.0
-@export var max_step_height: float = 0.38
+@export var max_step_height: float = 0.55
 @export var climb_speed: float = 3.1
 @export var swim_speed: float = 3.6
 @export var dive_speed: float = 2.8
-@export var roll_speed: float = 9.2
-@export var roll_duration_sec: float = 0.42
+@export var roll_speed: float = 9.8
+@export var roll_duration_sec: float = 0.38
 @export var roll_invuln_sec: float = 0.28
-@export var roll_stamina_cost: float = 16.0
+@export var roll_stamina_cost: float = 15.0
 @export var max_breath_sec: float = 25.0
+
+# Track B3 instant-feel tuning
+@export var input_buffer_window_sec: float = 0.14
+@export var coyote_time_sec: float = 0.12
+@export var default_hit_stop_sec: float = 0.045
+@export var ground_stop_decel: float = 140.0
+@export var air_steer_accel: float = 34.0
+@export var base_camera_fov: float = 60.0
+@export var sprint_fov_bonus: float = 6.0
+@export var soft_lock_max_distance: float = 28.0
 
 @onready var spring_arm: SpringArm3D = get_node_or_null("SpringArm3D") as SpringArm3D
 @onready var camera: Camera3D = get_node_or_null("SpringArm3D/Camera3D") as Camera3D
@@ -81,6 +99,7 @@ var _skills: Array[Dictionary] = [
 var _avatar_root: Node3D = null
 var _avatar_flash_timer: float = 0.0
 var _avatar_body_mat: StandardMaterial3D = null
+var _avatar_eye_height_scale: float = 1.0
 
 var _locomotion_state: int = LocomotionState.GROUNDED
 var _active_capsule_height: float = 1.76
@@ -88,9 +107,32 @@ var _roll_timer: float = 0.0
 var _invuln_timer: float = 0.0
 var _roll_dir: Vector3 = Vector3.ZERO
 var _hit_stop_timer: float = 0.0
+var _visual_hitstop_timer: float = 0.0
 var _climb_wall_normal: Vector3 = Vector3.ZERO
 var _ui_focused: bool = false
 var _sim_clock_sec: float = 0.0
+
+# Track B3 instant-feel state
+var _input_buffers: Dictionary = {}
+var _coyote_timer: float = 0.0
+var _was_on_floor: bool = false
+var _attack_recovery_timer: float = 0.0
+var _dodge_cancel_count: int = 0
+var _step_up_count: int = 0
+var _camera_step_offset_y: float = 0.0
+
+# Tactile camera juice state (micro-shake, dynamic FOV, spring-arm wall collision)
+var _shake_intensity: float = 0.0
+var _shake_dir: Vector2 = Vector2.ZERO
+var _shake_phase: float = 0.0
+var _fov_kick_deg: float = 0.0
+var _current_fov_deg: float = 60.0
+var _spring_arm_collision_ready: bool = false
+
+# Soft combat target lock-on state
+var _lock_target_id: String = ""
+var _lock_target_node: Node3D = null
+var _lock_target_pos: Vector3 = Vector3.ZERO
 
 var _player_input: Node = null
 var _combat_camera: Node = null
@@ -99,17 +141,38 @@ var _combat_camera: Node = null
 func _ready() -> void:
 	_is_headless = OS.has_feature("headless") or DisplayServer.get_name() == "headless"
 	floor_max_angle = deg_to_rad(max_slope_angle_deg)
+	floor_snap_length = 0.35
 	_ensure_avatar_visual()
 	_ensure_310a_helpers()
+	_configure_spring_arm_wall_collision()
+	if camera != null:
+		base_camera_fov = camera.fov
+		_current_fov_deg = base_camera_fov
 	_apply_camera_preset(_arm_preset_index, false)
 	_apply_camera_angles()
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
 
 
 func _exit_tree() -> void:
+	clear_lock_on_target()
+	_input_buffers.clear()
 	if not _is_headless and _mouse_captured:
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 		_mouse_captured = false
+
+
+func _configure_spring_arm_wall_collision() -> void:
+	if spring_arm == null:
+		return
+	if spring_arm.shape == null:
+		var sphere := SphereShape3D.new()
+		sphere.radius = 0.24
+		spring_arm.shape = sphere
+	spring_arm.margin = 0.18
+	spring_arm.collision_mask = 1
+	if get_rid().is_valid():
+		spring_arm.add_excluded_object(get_rid())
+	_spring_arm_collision_ready = true
 
 
 func _ensure_310a_helpers() -> void:
@@ -159,14 +222,235 @@ func get_breath_sec() -> float:
 	return _breath_sec
 
 
+func set_avatar_eye_height_scale(scale_val: float) -> void:
+	_avatar_eye_height_scale = clampf(scale_val, 0.72, 1.18)
+	_apply_camera_preset(_arm_preset_index, false)
+
+
 func set_ui_focused(focused: bool) -> void:
 	_ui_focused = focused
+	if focused:
+		_input_buffers.clear()
 	if interaction_ray != null and interaction_ray.has_method("set_ui_focused"):
 		interaction_ray.call("set_ui_focused", focused)
 
 
 func is_ui_focused() -> bool:
 	return _ui_focused
+
+
+## ============================================================================
+## Track B3 Zero-Lag Input Buffer (0.14s) + Coyote Time (0.12s) + Recovery
+## ============================================================================
+
+func buffer_input_action(action_name: String, ttl_sec: float = -1.0) -> void:
+	var key: String = action_name.strip_edges().to_lower()
+	if key.is_empty():
+		return
+	var win: float = input_buffer_window_sec if ttl_sec <= 0.0 else maxf(0.01, ttl_sec)
+	_input_buffers[key] = win
+	if _player_input != null and _player_input.has_method("buffer_action"):
+		_player_input.call("buffer_action", key, _sim_clock_sec, win)
+
+
+func has_buffered_input(action_name: String) -> bool:
+	var key: String = action_name.strip_edges().to_lower()
+	return float(_input_buffers.get(key, 0.0)) > 0.0
+
+
+func consume_buffered_input(action_name: String) -> bool:
+	var key: String = action_name.strip_edges().to_lower()
+	if float(_input_buffers.get(key, 0.0)) > 0.0:
+		_input_buffers.erase(key)
+		if _player_input != null and _player_input.has_method("consume_buffered_action"):
+			_player_input.call("consume_buffered_action", key, _sim_clock_sec)
+		return true
+	return false
+
+
+func get_input_buffer_state() -> Dictionary:
+	return _input_buffers.duplicate(true)
+
+
+func get_coyote_timer() -> float:
+	return _coyote_timer
+
+
+func can_coyote_jump() -> bool:
+	return _coyote_timer > 0.0 and _stamina >= 8.0 and not _ui_focused
+
+
+func start_attack_recovery(duration_sec: float = 0.22) -> void:
+	_attack_recovery_timer = maxf(_attack_recovery_timer, clampf(duration_sec, 0.0, 0.8))
+
+
+func is_in_attack_recovery() -> bool:
+	return _attack_recovery_timer > 0.0
+
+
+func get_attack_recovery_timer() -> float:
+	return _attack_recovery_timer
+
+
+## Deterministic step helper for coyote time + input buffering (used in live loop and headless E2E).
+## `grounded_override`: -1 uses `is_on_floor()`, 1 forces grounded, 0 forces airborne.
+func step_coyote_and_buffer(delta: float, grounded_override: int = -1) -> Dictionary:
+	var dt: float = maxf(0.0, delta)
+	_sim_clock_sec += dt
+
+	# Decay all active input buffers
+	var expired_keys: Array[String] = []
+	for k_raw: Variant in _input_buffers.keys():
+		var k: String = str(k_raw)
+		var rem: float = float(_input_buffers[k]) - dt
+		if rem <= 0.0:
+			expired_keys.append(k)
+		else:
+			_input_buffers[k] = rem
+	for ek: String in expired_keys:
+		_input_buffers.erase(ek)
+
+	if _attack_recovery_timer > 0.0:
+		_attack_recovery_timer = maxf(0.0, _attack_recovery_timer - dt)
+
+	var grounded: bool = is_on_floor() if grounded_override < 0 else (grounded_override == 1)
+	if grounded:
+		_coyote_timer = coyote_time_sec
+		_was_on_floor = true
+	else:
+		_coyote_timer = maxf(0.0, _coyote_timer - dt)
+		_was_on_floor = false
+
+	var executed: Array[String] = []
+
+	# 1. Buffered Dodge/Roll (highest priority: dodge-cancels attack recovery!)
+	if has_buffered_input("roll") and _locomotion_state != LocomotionState.ROLLING and _stamina >= roll_stamina_cost and not _ui_focused:
+		if consume_buffered_input("roll"):
+			if trigger_roll(_get_forward_xz()):
+				executed.append("roll")
+
+	# 2. Buffered Jump (fires on first grounded OR coyote frame!)
+	if has_buffered_input("jump") and (grounded or _coyote_timer > 0.0) and _stamina >= 8.0 and not _ui_focused:
+		if consume_buffered_input("jump"):
+			velocity.y = jump_velocity
+			_stamina = maxf(0.0, _stamina - 8.0)
+			_coyote_timer = 0.0
+			_set_locomotion_state(LocomotionState.AIRBORNE)
+			player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
+			executed.append("jump")
+
+	# 3. Buffered Primary Attack (fires on first frame after attack recovery/hitstop!)
+	if has_buffered_input("attack") and _attack_recovery_timer <= 0.0 and _hit_stop_timer <= 0.0 and _locomotion_state != LocomotionState.ROLLING and not _ui_focused:
+		if consume_buffered_input("attack"):
+			buffered_attack_executed.emit()
+			executed.append("attack")
+
+	# 4. Buffered Interact
+	if has_buffered_input("interact") and _hit_stop_timer <= 0.0 and not _ui_focused:
+		if consume_buffered_input("interact"):
+			buffered_interact_executed.emit()
+			executed.append("interact")
+
+	return {
+		"grounded": grounded,
+		"coyote_timer": _coyote_timer,
+		"attack_recovery_timer": _attack_recovery_timer,
+		"executed": executed,
+		"buffers": _input_buffers.duplicate(true),
+	}
+
+
+## ============================================================================
+## Tactile Camera Juice (Hitstop, Micro-Shake, Dynamic FOV, Soft Lock-On)
+## ============================================================================
+
+func trigger_impact_hitstop(
+	duration_sec: float = -1.0,
+	shake_strength: float = 0.22,
+	fov_kick_deg: float = 3.6,
+	impact_dir: Vector3 = Vector3.ZERO
+) -> void:
+	var dur: float = default_hit_stop_sec if duration_sec <= 0.0 else clampf(duration_sec, 0.01, 0.12)
+	_visual_hitstop_timer = maxf(_visual_hitstop_timer, dur)
+	# Keep real-time tiny hitstop non-blocking in headless mode while still exposing active state
+	_hit_stop_timer = maxf(_hit_stop_timer, dur)
+	add_camera_shake(shake_strength, impact_dir)
+	add_fov_kick(fov_kick_deg)
+	_trigger_avatar_flash()
+
+
+func add_camera_shake(intensity: float, world_dir: Vector3 = Vector3.ZERO) -> void:
+	_shake_intensity = maxf(_shake_intensity, clampf(intensity, 0.0, 1.0))
+	if world_dir.length_squared() > 1e-4:
+		var local_d: Vector3 = Basis(Vector3.UP, -_yaw_rad) * world_dir.normalized()
+		_shake_dir = Vector2(local_d.x, local_d.y).normalized()
+	else:
+		_shake_dir = Vector2(0.8, 0.6).normalized()
+
+
+func add_fov_kick(delta_fov: float) -> void:
+	_fov_kick_deg = clampf(_fov_kick_deg + delta_fov, -6.0, 14.0)
+
+
+func set_lock_on_target(target_id: String, target_node: Node3D) -> bool:
+	if target_id.strip_edges().is_empty() or target_node == null or not is_instance_valid(target_node):
+		clear_lock_on_target()
+		return false
+	var tpos: Vector3 = target_node.global_position + Vector3(0.0, 0.9, 0.0)
+	if global_position.distance_to(tpos) > soft_lock_max_distance:
+		return false
+	_lock_target_id = target_id
+	_lock_target_node = target_node
+	_lock_target_pos = tpos
+	if _combat_camera != null and _combat_camera.has_method("acquire_lock"):
+		_combat_camera.call("acquire_lock", target_id, tpos, global_position, true)
+	lock_on_target_changed.emit(true, _lock_target_id, _lock_target_pos)
+	return true
+
+
+func clear_lock_on_target() -> void:
+	var had_lock: bool = not _lock_target_id.is_empty()
+	_lock_target_id = ""
+	_lock_target_node = null
+	_lock_target_pos = Vector3.ZERO
+	if _combat_camera != null and _combat_camera.has_method("release_lock"):
+		_combat_camera.call("release_lock")
+	if had_lock:
+		lock_on_target_changed.emit(false, "", Vector3.ZERO)
+
+
+func is_locked_on() -> bool:
+	return not _lock_target_id.is_empty() and _lock_target_node != null and is_instance_valid(_lock_target_node)
+
+
+func get_locked_target_id() -> String:
+	return _lock_target_id if is_locked_on() else ""
+
+
+func get_locked_target_node() -> Node3D:
+	return _lock_target_node if is_locked_on() else null
+
+
+func get_feel_telemetry() -> Dictionary:
+	return {
+		"input_buffer_window_sec": input_buffer_window_sec,
+		"coyote_time_sec": coyote_time_sec,
+		"coyote_timer": _coyote_timer,
+		"default_hit_stop_sec": default_hit_stop_sec,
+		"hit_stop_timer": _hit_stop_timer,
+		"visual_hitstop_timer": _visual_hitstop_timer,
+		"attack_recovery_timer": _attack_recovery_timer,
+		"dodge_cancel_count": _dodge_cancel_count,
+		"step_up_count": _step_up_count,
+		"max_step_height": max_step_height,
+		"shake_intensity": _shake_intensity,
+		"current_fov": _current_fov_deg,
+		"fov_kick_deg": _fov_kick_deg,
+		"spring_arm_wall_collision": _spring_arm_collision_ready,
+		"locked_on": is_locked_on(),
+		"locked_target_id": get_locked_target_id(),
+		"active_buffers": _input_buffers.duplicate(true),
+	}
 
 
 ## Character weapon/hand muzzle origin in world space (used for second-pass LOS check).
@@ -302,14 +586,26 @@ func update_water_submersion(
 	}
 
 
-## Trigger directional evade roll with compressed capsule and invulnerability window.
+## Trigger directional evade roll with compressed capsule, invulnerability window,
+## FOV punch, and instant dodge-cancel out of attack recovery frames.
 func trigger_roll(move_dir: Vector3) -> bool:
 	if _ui_focused or _stamina < roll_stamina_cost or _locomotion_state == LocomotionState.ROLLING:
+		if not _ui_focused and _locomotion_state == LocomotionState.ROLLING:
+			buffer_input_action("roll")
 		return false
+
+	# Dodge-cancel out of attack recovery or visual hitstop immediately!
+	if _attack_recovery_timer > 0.0:
+		_attack_recovery_timer = 0.0
+		_hit_stop_timer = 0.0
+		_visual_hitstop_timer = 0.0
+		_dodge_cancel_count += 1
+		dodge_cancelled_attack.emit()
+
 	var dir: Vector3 = move_dir
 	dir.y = 0.0
 	if dir.length_squared() <= 0.001:
-		dir = (Basis(Vector3.UP, _yaw_rad) * Vector3(0.0, 0.0, -1.0)).normalized()
+		dir = _get_forward_xz()
 	else:
 		dir = dir.normalized()
 
@@ -320,6 +616,8 @@ func trigger_roll(move_dir: Vector3) -> bool:
 	_active_capsule_height = crouch_roll_capsule_height
 	velocity.x = _roll_dir.x * roll_speed
 	velocity.z = _roll_dir.z * roll_speed
+	add_fov_kick(7.5)
+	add_camera_shake(0.10, _roll_dir)
 	_set_locomotion_state(LocomotionState.ROLLING)
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
 	return true
@@ -535,6 +833,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				if not _is_headless and _mouse_captured:
 					_mouse_captured = false
 					Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+			KEY_SPACE:
+				buffer_input_action("jump")
 			KEY_V:
 				_arm_preset_index = (_arm_preset_index + 1) % _arm_presets.size()
 				_apply_camera_preset(_arm_preset_index, true)
@@ -551,19 +851,42 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_tick_camera_juice(delta)
+	_tick_avatar_flash(delta)
+
+	if _visual_hitstop_timer > 0.0:
+		_visual_hitstop_timer = maxf(0.0, _visual_hitstop_timer - delta)
+
 	if tick_hit_stop(delta):
+		# Keep input buffers alive during tiny 0.045s impact hitstop without blocking timers
+		if not _ui_focused and Input.is_physical_key_pressed(KEY_SPACE):
+			buffer_input_action("jump")
 		return
 
 	_tick_skill_cooldowns(delta)
-	_tick_avatar_flash(delta)
 
 	if _ui_focused:
-		velocity.x = move_toward(velocity.x, 0.0, walk_speed * 8.0 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, walk_speed * 8.0 * delta)
+		velocity.x = move_toward(velocity.x, 0.0, ground_stop_decel * delta)
+		velocity.z = move_toward(velocity.z, 0.0, ground_stop_decel * delta)
 		move_and_slide()
 		return
 
-	if not is_on_floor() and _locomotion_state != LocomotionState.SWIMMING and _locomotion_state != LocomotionState.DIVING and _locomotion_state != LocomotionState.CLIMBING:
+	var grounded_now: bool = is_on_floor()
+	var buf_res: Dictionary = step_coyote_and_buffer(delta, 1 if grounded_now else 0)
+
+	# Tick roll duration cleanly
+	if _roll_timer > 0.0:
+		_roll_timer = maxf(0.0, _roll_timer - delta)
+		_invuln_timer = maxf(0.0, _invuln_timer - delta)
+		var roll_t: float = clampf(_roll_timer / maxf(roll_duration_sec, 0.05), 0.0, 1.0)
+		var roll_spd: float = lerpf(walk_speed * 0.85, roll_speed, clampf(roll_t * 1.35, 0.0, 1.0))
+		velocity.x = _roll_dir.x * roll_spd
+		velocity.z = _roll_dir.z * roll_spd
+		if _roll_timer <= 0.0:
+			_active_capsule_height = standing_capsule_height
+			_set_locomotion_state(LocomotionState.GROUNDED if grounded_now else LocomotionState.AIRBORNE)
+
+	if not grounded_now and _locomotion_state != LocomotionState.SWIMMING and _locomotion_state != LocomotionState.DIVING and _locomotion_state != LocomotionState.CLIMBING:
 		velocity.y -= gravity_accel * delta
 
 	var input_vec := Vector2.ZERO
@@ -577,38 +900,166 @@ func _physics_process(delta: float) -> void:
 		input_vec.x += 1.0
 
 	var is_moving: bool = input_vec.length_squared() > 0.001
-	var wants_sprint: bool = Input.is_physical_key_pressed(KEY_SHIFT) and is_moving and _stamina > 2.0
+	var wants_sprint: bool = Input.is_physical_key_pressed(KEY_SHIFT) and is_moving and _stamina > 2.0 and _locomotion_state != LocomotionState.ROLLING
 	var move_speed: float = sprint_speed if wants_sprint else walk_speed
 	if _is_turn_based:
 		move_speed *= 0.65
 
-	if is_moving:
-		var dir_norm: Vector2 = input_vec.normalized()
-		var yaw_basis := Basis(Vector3.UP, _yaw_rad)
-		var move_dir: Vector3 = (yaw_basis * Vector3(dir_norm.x, 0.0, dir_norm.y)).normalized()
-		velocity.x = move_dir.x * move_speed
-		velocity.z = move_dir.z * move_speed
-		if _avatar_root != null:
-			var target_angle: float = atan2(move_dir.x, move_dir.z)
-			_avatar_root.rotation.y = lerp_angle(_avatar_root.rotation.y, target_angle, clampf(delta * 10.0, 0.0, 1.0))
-	else:
-		velocity.x = move_toward(velocity.x, 0.0, walk_speed * 6.0 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, walk_speed * 6.0 * delta)
+	var move_dir: Vector3 = Vector3.ZERO
+	if _locomotion_state != LocomotionState.ROLLING:
+		if is_moving:
+			var dir_norm: Vector2 = input_vec.normalized()
+			var yaw_basis := Basis(Vector3.UP, _yaw_rad)
+			move_dir = (yaw_basis * Vector3(dir_norm.x, 0.0, dir_norm.y)).normalized()
+			if grounded_now or _coyote_timer > 0.0:
+				# Instant ground acceleration impulse (0 mushy ramp-up!)
+				velocity.x = move_dir.x * move_speed
+				velocity.z = move_dir.z * move_speed
+			else:
+				# Responsive air steering without snapping away momentum
+				velocity.x = move_toward(velocity.x, move_dir.x * move_speed, air_steer_accel * delta)
+				velocity.z = move_toward(velocity.z, move_dir.z * move_speed, air_steer_accel * delta)
+			if _avatar_root != null:
+				var target_angle: float = atan2(move_dir.x, move_dir.z)
+				_avatar_root.rotation.y = lerp_angle(_avatar_root.rotation.y, target_angle, clampf(delta * 16.0, 0.0, 1.0))
+		else:
+			if grounded_now or _coyote_timer > 0.0:
+				# Crisp deceleration (0 ice-skating slide!)
+				velocity.x = move_toward(velocity.x, 0.0, ground_stop_decel * delta)
+				velocity.z = move_toward(velocity.z, 0.0, ground_stop_decel * delta)
+			else:
+				velocity.x = move_toward(velocity.x, 0.0, air_steer_accel * 0.25 * delta)
+				velocity.z = move_toward(velocity.z, 0.0, air_steer_accel * 0.25 * delta)
 
-	if Input.is_physical_key_pressed(KEY_SPACE) and is_on_floor() and _stamina >= 8.0:
+	# Direct Space hold + coyote jump support (if not already fired via buffer above)
+	var already_jumped: bool = (buf_res.get("executed", []) as Array).has("jump")
+	if not already_jumped and Input.is_physical_key_pressed(KEY_SPACE) and (grounded_now or _coyote_timer > 0.0) and _stamina >= 8.0:
 		velocity.y = jump_velocity
 		_stamina = maxf(0.0, _stamina - 8.0)
+		_coyote_timer = 0.0
+		_set_locomotion_state(LocomotionState.AIRBORNE)
+
+	# Automatic 0.55m stair step-up helper for smooth capital stairways
+	if (grounded_now or _coyote_timer > 0.0) and Vector2(velocity.x, velocity.z).length() > 0.25 and velocity.y <= 0.1:
+		_try_auto_step_up(delta)
+
+	# Dynamic sprint FOV target
+	var desired_fov: float = base_camera_fov + (sprint_fov_bonus if wants_sprint else 0.0) + _fov_kick_deg
+	_current_fov_deg = lerpf(_current_fov_deg, clampf(desired_fov, 50.0, 82.0), clampf(delta * 12.0, 0.0, 1.0))
+	if camera != null:
+		camera.fov = _current_fov_deg
+
+	# Soft combat target lock-on camera bias
+	_step_soft_lock_camera(delta)
 
 	var prev_stamina: float = _stamina
 	if wants_sprint:
-		_stamina = maxf(0.0, _stamina - 18.0 * delta)
+		_stamina = maxf(0.0, _stamina - 16.0 * delta)
 	else:
-		_stamina = minf(_max_stamina, _stamina + 14.0 * delta)
+		_stamina = minf(_max_stamina, _stamina + 18.0 * delta)
 
 	if absf(_stamina - prev_stamina) > 0.05:
 		player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
 
 	move_and_slide()
+
+	if _locomotion_state != LocomotionState.ROLLING and _locomotion_state != LocomotionState.CLIMBING and _locomotion_state != LocomotionState.SWIMMING and _locomotion_state != LocomotionState.DIVING:
+		if is_on_floor():
+			var f_angle: float = rad_to_deg(get_floor_angle())
+			_set_locomotion_state(LocomotionState.SLOPE if f_angle > 2.5 else LocomotionState.GROUNDED)
+		else:
+			_set_locomotion_state(LocomotionState.AIRBORNE)
+
+
+func _try_auto_step_up(delta: float) -> bool:
+	var horiz_motion := Vector3(velocity.x * delta, 0.0, velocity.z * delta)
+	if horiz_motion.length_squared() < 1e-6:
+		return false
+	# Only attempt step-up if horizontal forward motion actually hits an obstacle
+	var fwd_col := KinematicCollision3D.new()
+	if not test_move(global_transform, horiz_motion, fwd_col):
+		return false
+	# Ignore gentle ramps (already walked smoothly by CharacterBody3D)
+	if fwd_col.get_normal().y > 0.65:
+		return false
+
+	# Lift up by max_step_height (0.55m)
+	var up_vec := Vector3(0.0, max_step_height, 0.0)
+	if test_move(global_transform, up_vec):
+		return false
+	var lifted_xf: Transform3D = global_transform.translated(up_vec)
+	var step_probe: Vector3 = horiz_motion.normalized() * maxf(horiz_motion.length(), 0.14)
+	if test_move(lifted_xf, step_probe):
+		return false
+
+	# Sweep downward to settle cleanly on the stair tread
+	var down_col := KinematicCollision3D.new()
+	var after_fwd_xf: Transform3D = lifted_xf.translated(step_probe)
+	if not test_move(after_fwd_xf, -up_vec, down_col):
+		return false
+	if down_col.get_normal().y < cos(deg_to_rad(max_slope_angle_deg)):
+		return false
+
+	var step_rise: float = max_step_height - down_col.get_travel().length()
+	if step_rise <= 0.02 or step_rise > max_step_height + 0.01:
+		return false
+
+	global_position.y += step_rise
+	_camera_step_offset_y = clampf(_camera_step_offset_y - step_rise, -max_step_height, 0.0)
+	_step_up_count += 1
+	_set_locomotion_state(LocomotionState.STEP_UP)
+	return true
+
+
+func _step_soft_lock_camera(delta: float) -> void:
+	if not is_locked_on():
+		if not _lock_target_id.is_empty():
+			clear_lock_on_target()
+		return
+	var tpos: Vector3 = _lock_target_node.global_position + Vector3(0.0, 0.9, 0.0)
+	var delta_v: Vector3 = tpos - global_position
+	var dist: float = delta_v.length()
+	if dist > soft_lock_max_distance or dist < 0.2:
+		clear_lock_on_target()
+		return
+	_lock_target_pos = tpos
+	var desired_yaw: float = atan2(-delta_v.x, -delta_v.z)
+	var horiz_d: float = maxf(Vector2(delta_v.x, delta_v.z).length(), 0.25)
+	var desired_pitch: float = clampf(atan2(delta_v.y - 1.5, horiz_d), deg_to_rad(-32.0), deg_to_rad(18.0))
+	# Soft bias (gentle magnetic framing without fighting player look)
+	_yaw_rad = lerp_angle(_yaw_rad, desired_yaw, clampf(delta * 5.2, 0.0, 1.0))
+	_pitch_rad = lerpf(_pitch_rad, desired_pitch, clampf(delta * 3.8, 0.0, 1.0))
+	_apply_camera_angles()
+
+
+func _tick_camera_juice(delta: float) -> void:
+	if _fov_kick_deg != 0.0:
+		_fov_kick_deg = lerpf(_fov_kick_deg, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+		if absf(_fov_kick_deg) < 0.04:
+			_fov_kick_deg = 0.0
+
+	if _camera_step_offset_y != 0.0:
+		_camera_step_offset_y = lerpf(_camera_step_offset_y, 0.0, clampf(delta * 14.0, 0.0, 1.0))
+		if absf(_camera_step_offset_y) < 0.005:
+			_camera_step_offset_y = 0.0
+		if spring_arm != null:
+			var base_h: float = float(_arm_presets[_arm_preset_index].get("height", 1.85)) * _avatar_eye_height_scale
+			spring_arm.position.y = base_h + _camera_step_offset_y
+
+	if _shake_intensity > 0.0:
+		_shake_phase += delta * 58.0
+		_shake_intensity = maxf(0.0, _shake_intensity - delta * 1.9)
+		if camera != null:
+			var amp: float = _shake_intensity * 0.085
+			camera.h_offset = (sin(_shake_phase) * 0.65 + _shake_dir.x * 0.35) * amp
+			camera.v_offset = (cos(_shake_phase * 1.3) * 0.65 + _shake_dir.y * 0.35) * amp
+	elif camera != null and (absf(camera.h_offset) > 1e-4 or absf(camera.v_offset) > 1e-4):
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
+
+
+func _get_forward_xz() -> Vector3:
+	return (Basis(Vector3.UP, _yaw_rad) * Vector3(0.0, 0.0, -1.0)).normalized()
 
 
 func toggle_combat_mode() -> void:
@@ -649,6 +1100,7 @@ func cast_skill(slot_index: int) -> bool:
 		var dash_dir: Vector3 = (Basis(Vector3.UP, _yaw_rad) * Vector3(0.0, 0.0, -1.0)).normalized()
 		velocity.x += dash_dir.x * 9.5
 		velocity.z += dash_dir.z * 9.5
+		add_fov_kick(6.5)
 	elif slot_index == 2:
 		_hp = minf(_max_hp, _hp + 6.0)
 
@@ -679,6 +1131,7 @@ func apply_damage(amount: float) -> void:
 	if is_invulnerable():
 		return
 	_hp = clampf(_hp - maxf(0.0, amount), 0.0, _max_hp)
+	add_camera_shake(0.28)
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
 
 
@@ -701,11 +1154,11 @@ func set_camera_orbit(yaw_deg: float, pitch_deg: float, arm_length: float) -> vo
 func _apply_camera_preset(index: int, emit_signal: bool) -> void:
 	var preset: Dictionary = _arm_presets[index]
 	var length_val: float = float(preset.get("length", 4.5))
-	var height_val: float = float(preset.get("height", 1.85))
+	var height_val: float = float(preset.get("height", 1.85)) * _avatar_eye_height_scale
 	var mode_val: int = int(preset.get("mode", 1))
 	if spring_arm != null:
 		spring_arm.spring_length = length_val
-		spring_arm.position = Vector3(0.0, height_val, 0.0)
+		spring_arm.position = Vector3(0.0, height_val + _camera_step_offset_y, 0.0)
 	if _combat_camera != null and _combat_camera.has_method("set_mode"):
 		_combat_camera.call("set_mode", mode_val)
 	if _avatar_root != null:
@@ -727,7 +1180,7 @@ func _tick_skill_cooldowns(delta: float) -> void:
 
 
 func _trigger_avatar_flash() -> void:
-	_avatar_flash_timer = 0.25
+	_avatar_flash_timer = 0.18
 	if _avatar_body_mat != null:
 		_avatar_body_mat.emission_enabled = true
 		_avatar_body_mat.emission = Color(0.95, 0.48, 0.18, 1.0)
