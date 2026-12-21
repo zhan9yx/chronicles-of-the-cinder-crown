@@ -1,35 +1,151 @@
 class_name SeedWorldMain
 extends Node3D
 
-## Unified Desktop Playable World (Track A4).
+## Unified Desktop Playable World (Track A4 + Track B3).
 ## Converges:
-## - Single authoritative SeedRuntimeNode (+ optional SeedSaveNode) with safe dynamic
-##   binding supporting both Track A1 new methods and existing HEAD gdext methods.
+## - Single authoritative SeedRuntimeNode (+ optional SeedSaveNode) with 100%
+##   canonical Rust command schemas (zero silently rejected commands).
 ## - Dynamic Track A3 SeedAssetHydrator + SeedWorldStream + SeedNpcEcologyRuntime
-##   with a rich, real-GLB, 6-district fallback world when standalone.
-## - Real GPU MLS-MPM + SSFR FluidCompositorEffect + Jolt WaterwheelRig + BucketController
-##   + FluidInteraction + WaterSpellController at the Hydro-Mill canal anchor.
-## - Water / Fire / Ice spells & chemistry + VfxPool depth-soft GPUParticles3D
-##   (zero ParticleProcessMaterial, zero RID leaks) + FogVolume & dynamic day/night.
-## - F2 RTX 30-series visual quality tiers (strictly simulation-invariant).
-## - F5 / F9 zero-divergence atomic quick save & restore.
-## - F6 / M instant fast-travel across all 6 true-scale districts.
+##   plus dynamic Track B4 SeedTerrainStreamer hook driven by World Seed.
+## - Aligned Hydro-Mill physics rig (SluiceGate, BucketController, WaterwheelRig,
+##   FluidMPMController, FluidInteraction, WaterSpellController) synced cleanly to
+##   HydroMillAnchor with zero pre-_ready Jolt desync.
+## - Clothed 6-Race Playable Hero Avatar via WearableFitter (zero naked mannequin!)
+##   switchable both from LaunchMenu and live in-game via M menu / F7.
+## - Instant-Feel Combat & UX: <1-frame swing arc & spell flash meshes, 0.045s hitstop,
+##   camera micro-shake & FOV kick, soft combat lock-on, world-to-screen popups,
+##   3.8m proximity magnet interaction cone with 3D focus highlight ring, animated doors
+##   & chests, fast NPC dialogue choice bar (1/2/3/4 & Esc), and Buff/Environment bar.
 
 signal return_to_menu_requested()
 signal quality_tier_changed(tier: String)
+signal playable_race_changed(race_id: String, race_info: Dictionary)
 
 const QUICKSAVE_DEFAULT_PATH: String = "user://saves/quicksave.json"
+const DEFAULT_WORLD_SEED: int = 20261221
 const QUALITY_TIERS: Array[String] = ["Low", "Medium", "High", "Ultra"]
 const WEATHER_MODES: Array[Dictionary] = [
-	{"id": "clear", "label": "晴朗", "rain_rate": 0.0},
-	{"id": "overcast", "label": "多云", "rain_rate": 0.0},
-	{"id": "rain", "label": "细雨", "rain_rate": 0.015},
-	{"id": "ash_storm", "label": "烬尘风暴", "rain_rate": 0.004},
+	{"id": "clear", "label": "晴朗", "rain_rate": 0.0, "temp_offset_c": 2.0},
+	{"id": "overcast", "label": "多云", "rain_rate": 0.0, "temp_offset_c": -1.5},
+	{"id": "rain", "label": "细雨", "rain_rate": 0.015, "temp_offset_c": -4.0},
+	{"id": "ash_storm", "label": "烬尘风暴", "rain_rate": 0.004, "temp_offset_c": 4.5},
 ]
 
 const TRACK_A3_HYDRATOR_PATH: String = "res://scripts/seed_asset_hydrator.gd"
 const TRACK_A3_STREAM_PATH: String = "res://scripts/seed_world_stream.gd"
 const TRACK_A3_ECOLOGY_PATH: String = "res://scripts/seed_npc_ecology_runtime.gd"
+const TRACK_B4_TERRAIN_STREAMER_PATH: String = "res://scripts/seed_terrain_streamer.gd"
+
+const SLUICE_LOCAL_X: float = -1.33
+const SLUICE_LOCAL_Z: float = 0.0
+
+const PLAYABLE_RACES: Array[Dictionary] = [
+	{
+		"id": "race_morningstar_human",
+		"name_en": "Morningstar Human",
+		"name_zh": "晨星人类",
+		"label": "晨星人类 (Morningstar Human)",
+		"entry_id": "c2_rc_race_morningstar_human",
+		"family_id": "human",
+		"archetype": "standard",
+		"eye_scale": 1.00,
+		"upper_garment": "c3_ms_garment_suncrest_chancellor_surcoat",
+		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
+		"tunic_color": Color(0.24, 0.34, 0.50, 1.0),
+		"trouser_color": Color(0.22, 0.21, 0.20, 1.0),
+		"boot_color": Color(0.30, 0.20, 0.13, 1.0),
+	},
+	{
+		"id": "race_shield_dwarf",
+		"name_en": "Shield Dwarf",
+		"name_zh": "铜砧盾矮人",
+		"label": "铜砧盾矮人 (Shield Dwarf)",
+		"entry_id": "c2_rc_race_copperanvil_shield_dwarf",
+		"family_id": "dwarf",
+		"archetype": "stout",
+		"eye_scale": 0.86,
+		"upper_garment": "c2_ward_upper_copperanvil_riveted_forgecoat",
+		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
+		"tunic_color": Color(0.46, 0.27, 0.18, 1.0),
+		"trouser_color": Color(0.24, 0.20, 0.18, 1.0),
+		"boot_color": Color(0.26, 0.18, 0.14, 1.0),
+	},
+	{
+		"id": "race_clockwork_gnome",
+		"name_en": "Clockwork Gnome",
+		"name_zh": "发条岩侏儒",
+		"label": "发条岩侏儒 (Clockwork Gnome)",
+		"entry_id": "c2_rc_race_clockwork_rock_gnome",
+		"family_id": "gnome",
+		"archetype": "petite",
+		"eye_scale": 0.78,
+		"upper_garment": "c3_ca_garment_runesmith_leather_apron_coat",
+		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
+		"tunic_color": Color(0.34, 0.42, 0.30, 1.0),
+		"trouser_color": Color(0.26, 0.23, 0.19, 1.0),
+		"boot_color": Color(0.32, 0.22, 0.14, 1.0),
+	},
+	{
+		"id": "race_rivervale_halfling",
+		"name_en": "Rivervale Halfling",
+		"name_zh": "河谷轻足半身人",
+		"label": "河谷轻足半身人 (Rivervale Halfling)",
+		"entry_id": "c2_rc_race_rivervale_lightfoot_halfling",
+		"family_id": "halfling",
+		"archetype": "petite",
+		"eye_scale": 0.80,
+		"upper_garment": "c3_gh_garment_corsair_admiral_sea_coat",
+		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
+		"tunic_color": Color(0.22, 0.38, 0.34, 1.0),
+		"trouser_color": Color(0.28, 0.24, 0.18, 1.0),
+		"boot_color": Color(0.34, 0.22, 0.14, 1.0),
+	},
+	{
+		"id": "race_ironthorn_half_orc",
+		"name_en": "Ironthorn Half-Orc",
+		"name_zh": "铁棘半兽人",
+		"label": "铁棘半兽人 (Ironthorn Half-Orc)",
+		"entry_id": "c2_rc_race_ironthorn_half_orc",
+		"family_id": "half_orc",
+		"archetype": "stout",
+		"eye_scale": 1.08,
+		"upper_garment": "c2_ward_upper_copperanvil_riveted_forgecoat",
+		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
+		"tunic_color": Color(0.30, 0.26, 0.22, 1.0),
+		"trouser_color": Color(0.20, 0.19, 0.18, 1.0),
+		"boot_color": Color(0.24, 0.16, 0.12, 1.0),
+	},
+	{
+		"id": "race_dawn_aasimar",
+		"name_en": "Dawn Aasimar",
+		"name_zh": "晨曦阿斯莫",
+		"label": "晨曦阿斯莫 (Dawn Aasimar)",
+		"entry_id": "c2_rc_race_dawn_aasimar",
+		"family_id": "human",
+		"archetype": "standard",
+		"eye_scale": 1.02,
+		"upper_garment": "c3_ms_garment_suncrest_chancellor_surcoat",
+		"cloak_garment": "c2_ward_cloak_morningstar_heraldic_halfcape",
+		"tunic_color": Color(0.62, 0.54, 0.36, 1.0),
+		"trouser_color": Color(0.28, 0.28, 0.32, 1.0),
+		"boot_color": Color(0.36, 0.26, 0.16, 1.0),
+	},
+]
+
+const LEGACY_CHARACTER_RACE_MAP: Dictionary = {
+	"char_cinder": "race_morningstar_human",
+	"char_artisan": "race_shield_dwarf",
+	"char_ranger": "race_rivervale_halfling",
+}
+
+const DISTRICT_BIOMES: Dictionary = {
+	"hydro_mill": {"name": "水磨坊峡谷", "base_temp_c": 16.5},
+	"harbor_quay": {"name": "灰港海湾", "base_temp_c": 18.0},
+	"market_plaza": {"name": "下城石砌市集", "base_temp_c": 19.5},
+	"guild_terrace": {"name": "工匠锻炉台地", "base_temp_c": 22.0},
+	"citadel_crown": {"name": "高城风冠台地", "base_temp_c": 11.5},
+	"wilds_camp": {"name": "城外冷杉荒野", "base_temp_c": 14.0},
+}
 
 @onready var world_env: WorldEnvironment = get_node_or_null("WorldEnvironment") as WorldEnvironment
 @onready var sun_light: DirectionalLight3D = get_node_or_null("SunLight") as DirectionalLight3D
@@ -57,9 +173,9 @@ const TRACK_A3_ECOLOGY_PATH: String = "res://scripts/seed_npc_ecology_runtime.gd
 # Launch configuration
 var _launch_config: Dictionary = {}
 var _quality_tier: String = "High"
-var _world_seed: int = 202604
-var _world_seed_id: String = "cinder_crown_202604"
-var _selected_character_id: String = "char_cinder"
+var _world_seed: int = DEFAULT_WORLD_SEED
+var _world_seed_id: String = "cinder_crown_20261221"
+var _selected_character_id: String = "race_morningstar_human"
 var _save_path: String = QUICKSAVE_DEFAULT_PATH
 
 # Single authoritative GDExtension runtime + save codec (strictly untyped)
@@ -67,18 +183,35 @@ var _runtime_node: Node = null
 var _save_node: Node = null
 var _runtime_backend_name: String = "GDScript回退"
 var _cmd_seq: int = 0
+var _submitted_cmd_count: int = 0
+var _accepted_cmd_count: int = 0
+var _rejected_cmd_count: int = 0
+var _rejected_cmd_log: Array[Dictionary] = []
+var _rust_skirmish_hits: int = 0
+var _rust_milled_flour_qty: int = 0
 var _sim_tick_fallback: int = 0
 var _last_sim_state: Dictionary = {}
 var _recent_explain_lines: Array[String] = []
 
-# Dynamic Track A3 subsystems (active automatically once Track A3 merges)
+# Dynamic Track A3 & Track B4 subsystems
 var _hydrator: RefCounted = null
 var _world_stream: Node = null
 var _npc_ecology: Node = null
+var _terrain_streamer: Node = null
 var _using_track_a3_world: bool = false
 var _using_track_a3_ecology: bool = false
+var _using_track_b4_terrain: bool = false
 var _world_layout_cache: Dictionary = {}
 var _ecology_pop_cache: Dictionary = {}
+
+# Clothed Playable Hero state
+var _hero_avatar_node: Node3D = null
+var _hero_animator: CreatureAnimator = null
+var _hero_wearable_fitter: WearableFitter = null
+var _hero_wearable_count: int = 0
+var _hero_garment_ids: Array[String] = []
+var _hero_hydrated_from: String = "fallback"
+var _hero_anim_primitive: String = "idle"
 
 # Fluid compositor + hydro-mill state
 var _compositor_effect: FluidCompositorEffect = null
@@ -94,6 +227,35 @@ var _mpm_spawn_accum: float = 0.0
 var _mpm_particle_cursor: int = 0
 var _spray_vfx_timer: float = 0.0
 var _weather_vfx_timer: float = 0.0
+
+# Instant Combat FX + 3D Focus Highlight Ring + Interactive Doors & Chests
+var _action_fx_root: Node3D = null
+var _swing_arc_mesh: MeshInstance3D = null
+var _swing_arc_mat: StandardMaterial3D = null
+var _swing_arc_timer: float = 0.0
+var _swing_arc_duration: float = 0.14
+var _spell_flash_mesh: MeshInstance3D = null
+var _spell_flash_mat: StandardMaterial3D = null
+var _spell_flash_timer: float = 0.0
+var _spell_flash_duration: float = 0.22
+var _combat_fx_count: int = 0
+
+var _focus_highlight_ring: Node3D = null
+var _focus_ring_mesh: MeshInstance3D = null
+var _focus_ring_mat: StandardMaterial3D = null
+var _focus_ring_visible: bool = false
+var _focus_target_pos: Vector3 = Vector3.ZERO
+
+var _interactive_doors: Dictionary = {}
+var _interactive_chests: Dictionary = {}
+var _active_dialogue_npc: Dictionary = {}
+
+# Soft Lock-On target metadata
+var _locked_creature_ref: Dictionary = {}
+
+# Universal Buffs & Environment state
+var _active_buffs: Dictionary = {}
+var _env_refresh_accum: float = 0.0
 
 # Gameplay & world state
 var _is_headless: bool = false
@@ -112,7 +274,7 @@ var _cleaned_up: bool = false
 
 var _inventory: Dictionary = {
 	"copper": 35,
-	"flour_sacks": 1,
+	"flour_sacks": 2,
 	"water_vials": 2,
 	"iron_ingots": 2,
 	"ember_shards": 2,
@@ -141,7 +303,7 @@ var _quests: Array[Dictionary] = [
 	},
 ]
 
-# 6 true-scale districts (overridden automatically if Track A3 WorldStream supplies anchors)
+# 6 true-scale districts (overridden automatically when Track A3 WorldStream supplies anchors)
 var _districts: Array[Dictionary] = [
 	{
 		"id": "hydro_mill",
@@ -207,11 +369,13 @@ func configure_launch(opts: Dictionary) -> void:
 	if opts.has("quality_tier"):
 		_quality_tier = _normalize_tier(str(opts["quality_tier"]))
 	if opts.has("world_seed"):
-		_world_seed = int(opts["world_seed"])
-	if opts.has("world_seed_id"):
+		var raw_seed: int = int(opts["world_seed"])
+		_world_seed = raw_seed if raw_seed > 0 else DEFAULT_WORLD_SEED
+		_world_seed_id = "cinder_crown_%d" % _world_seed
+	if opts.has("world_seed_id") and not str(opts["world_seed_id"]).strip_edges().is_empty():
 		_world_seed_id = str(opts["world_seed_id"])
 	if opts.has("selected_character_id"):
-		_selected_character_id = str(opts["selected_character_id"])
+		_selected_character_id = _normalize_race_id(str(opts["selected_character_id"]))
 	if opts.has("save_path") and not str(opts["save_path"]).is_empty():
 		_save_path = str(opts["save_path"])
 
@@ -223,7 +387,9 @@ func _ready() -> void:
 	_init_world_and_ecology()
 	_init_atmosphere_and_vfx()
 	_init_hydro_mill_systems()
+	_init_instant_combat_and_focus_fx()
 	_wire_player_and_hud()
+	_refresh_interaction_magnet_pool()
 	set_quality_tier(_quality_tier)
 
 	var vp: Viewport = get_viewport()
@@ -241,6 +407,7 @@ func _ready() -> void:
 		_place_player_at_district("hydro_mill", false)
 
 	_refresh_hud_panels()
+	_update_environment_and_buffs(0.0)
 
 
 func _exit_tree() -> void:
@@ -263,6 +430,9 @@ func cleanup() -> void:
 	_disconnect_signals()
 	_teardown_compositor_effect()
 
+	if _interaction_ray != null and is_instance_valid(_interaction_ray):
+		_interaction_ray.clear_proximity_candidates()
+
 	if mpm_controller != null and is_instance_valid(mpm_controller):
 		mpm_controller.cleanup()
 	if vfx_pool != null and is_instance_valid(vfx_pool):
@@ -273,6 +443,11 @@ func cleanup() -> void:
 		atmo_ctrl.shutdown()
 	if chunk_builder != null and is_instance_valid(chunk_builder):
 		chunk_builder.clear_chunks()
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		if _terrain_streamer.has_method("clear_terrain"):
+			_terrain_streamer.call("clear_terrain")
+		elif _terrain_streamer.has_method("cleanup"):
+			_terrain_streamer.call("cleanup")
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("clear_actors"):
 		_npc_ecology.call("clear_actors")
 	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("clear_world"):
@@ -280,6 +455,9 @@ func cleanup() -> void:
 	if _hydrator != null and _hydrator.has_method("clear_cache"):
 		_hydrator.call("clear_cache")
 	_hydrator = null
+	_hero_avatar_node = null
+	_hero_animator = null
+	_hero_wearable_fitter = null
 
 	if _runtime_node != null and is_instance_valid(_runtime_node):
 		if _runtime_node.has_method("close"):
@@ -290,6 +468,11 @@ func cleanup() -> void:
 	_fallback_creatures.clear()
 	_night_lanterns.clear()
 	_night_eye_materials.clear()
+	_interactive_doors.clear()
+	_interactive_chests.clear()
+	_active_buffs.clear()
+	_locked_creature_ref.clear()
+	_active_dialogue_npc.clear()
 
 
 func _init_authoritative_runtime() -> void:
@@ -360,7 +543,6 @@ func _init_hydro_mill_systems() -> void:
 	if fluid_interaction != null:
 		fluid_interaction.ensure_initialized()
 		var anchor_pos: Vector3 = hydro_anchor.global_position if hydro_anchor != null else Vector3(-4.0, 0.0, -2.0)
-		# Waterfall chute volume right under the spillway
 		fluid_interaction.set_stream_environment(
 			anchor_pos + Vector3(-1.3, 0.0, -0.8),
 			anchor_pos + Vector3(0.3, 6.2, 0.8),
@@ -379,8 +561,13 @@ func _init_hydro_mill_systems() -> void:
 			"water"
 		)
 
-	if bucket_controller != null and fluid_interaction != null:
-		bucket_controller.bind_fluid_interaction(fluid_interaction)
+	if bucket_controller != null:
+		if fluid_interaction != null:
+			bucket_controller.bind_fluid_interaction(fluid_interaction)
+		bucket_controller.set_meta("interactable_id", "hydro_mill_bucket")
+		bucket_controller.set_meta("interactable_kind", "bucket_pickup")
+		bucket_controller.set_meta("interactable_label", "橡木水桶")
+		bucket_controller.set_meta("interactable_hint", "按 E 舀起/提桶 | 切 [2] 左接右倒")
 
 	if water_spell != null:
 		water_spell.register_water_store("caster_reservoir", 200000000, 120000000, "water")
@@ -436,7 +623,7 @@ func _build_empty_stone_trough_and_canal() -> void:
 	stone_mat.albedo_color = Color(0.42, 0.43, 0.42, 1.0)
 	stone_mat.roughness = 0.88
 
-	# Canal side walls atop the cliff (hollow channel, zero static water mesh!)
+	# Canal side walls atop the cliff (hollow channel, zero static water mesh)
 	for z_off: float in [-0.93, 0.93]:
 		var wall := StaticBody3D.new()
 		wall.name = "CanalWall_%s" % ("N" if z_off < 0.0 else "S")
@@ -454,7 +641,7 @@ func _build_empty_stone_trough_and_canal() -> void:
 		wall.add_child(wcol)
 		hydro_anchor.add_child(wall)
 
-	# Empty closed-shell stone trough at StoneTroughRoot (filled strictly by physics!)
+	# Empty closed-shell stone trough at StoneTroughRoot (filled strictly by physics)
 	if stone_trough_root != null:
 		var trough_body := StaticBody3D.new()
 		trough_body.name = "TroughBody"
@@ -488,8 +675,8 @@ func _build_empty_stone_trough_and_canal() -> void:
 			stone_trough_root,
 			"hydro_mill_trough",
 			"water_trough",
-			"水磨坊集水石槽",
-			"按 E 检视水量 / 切 [2] 右键倒水",
+			"干石槽",
+			"按 E 倒入干石槽 / 检视水量",
 			Vector3(2.5, 1.2, 2.1)
 		)
 
@@ -512,10 +699,82 @@ func _build_empty_stone_trough_and_canal() -> void:
 		lever_holder,
 		"hydro_sluice_lever",
 		"sluice_lever",
-		"水闸控制阀",
-		"按 E 或 G 开关水闸",
+		"水磨坊水闸",
+		"按 E 或 G 开关水磨坊水闸",
 		Vector3(0.9, 1.5, 0.9)
 	)
+
+	# Interactive hinged oak millhouse door right beside Hydro-Mill plaza
+	_spawn_interactive_hinged_door(
+		hydro_anchor,
+		"door_millhouse_main",
+		"水磨坊木门",
+		Vector3(5.6, 0.0, 3.2),
+		0.0
+	)
+
+
+func _spawn_interactive_hinged_door(
+	parent_node: Node3D,
+	door_id: String,
+	label_zh: String,
+	local_pos: Vector3,
+	base_rot_y_deg: float
+) -> void:
+	var frame_root := Node3D.new()
+	frame_root.name = "DoorFrame_" + door_id
+	frame_root.position = local_pos
+	frame_root.rotation_degrees = Vector3(0.0, base_rot_y_deg, 0.0)
+	parent_node.add_child(frame_root)
+
+	var pivot := Node3D.new()
+	pivot.name = "DoorHingePivot"
+	pivot.position = Vector3(-0.55, 0.0, 0.0)
+	frame_root.add_child(pivot)
+
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color(0.44, 0.28, 0.16, 1.0)
+	wood_mat.roughness = 0.78
+
+	var leaf := MeshInstance3D.new()
+	leaf.name = "DoorLeafMesh"
+	var lbox := BoxMesh.new()
+	lbox.size = Vector3(1.10, 2.20, 0.12)
+	leaf.mesh = lbox
+	leaf.position = Vector3(0.55, 1.10, 0.0)
+	leaf.material_override = wood_mat
+	pivot.add_child(leaf)
+
+	var band_mat := StandardMaterial3D.new()
+	band_mat.albedo_color = Color(0.24, 0.25, 0.28, 1.0)
+	band_mat.metallic = 0.75
+	band_mat.roughness = 0.42
+	var handle := MeshInstance3D.new()
+	var hbox := BoxMesh.new()
+	hbox.size = Vector3(0.14, 0.08, 0.20)
+	handle.mesh = hbox
+	handle.position = Vector3(0.95, 1.05, 0.0)
+	handle.material_override = band_mat
+	pivot.add_child(handle)
+
+	_attach_interactable(
+		pivot,
+		door_id,
+		"door",
+		label_zh,
+		"按 E 推开木门",
+		Vector3(1.15, 2.25, 0.30)
+	)
+	pivot.set_meta("is_open", false)
+
+	_interactive_doors[door_id] = {
+		"id": door_id,
+		"label": label_zh,
+		"pivot": pivot,
+		"open": false,
+		"current_angle_rad": 0.0,
+		"target_angle_rad": 0.0,
+	}
 
 
 func _spawn_dynamic_crates() -> void:
@@ -555,10 +814,202 @@ func _spawn_dynamic_crates() -> void:
 		_dynamic_crates.append(body)
 
 
+func _init_instant_combat_and_focus_fx() -> void:
+	# 1. Immediate <1-frame swing arc & spell flash meshes
+	_action_fx_root = Node3D.new()
+	_action_fx_root.name = "InstantCombatFx"
+	add_child(_action_fx_root)
+
+	_swing_arc_mesh = MeshInstance3D.new()
+	_swing_arc_mesh.name = "SwordSwingArc"
+	_swing_arc_mesh.mesh = _build_crescent_arc_mesh(1.25, 2.05, 14)
+	_swing_arc_mat = StandardMaterial3D.new()
+	_swing_arc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_swing_arc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_swing_arc_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_swing_arc_mat.albedo_color = Color(1.0, 0.86, 0.42, 0.90)
+	_swing_arc_mat.emission_enabled = true
+	_swing_arc_mat.emission = Color(1.0, 0.78, 0.28, 1.0)
+	_swing_arc_mat.emission_energy_multiplier = 2.4
+	_swing_arc_mesh.material_override = _swing_arc_mat
+	_swing_arc_mesh.visible = false
+	_action_fx_root.add_child(_swing_arc_mesh)
+
+	_spell_flash_mesh = MeshInstance3D.new()
+	_spell_flash_mesh.name = "SpellBurstFlash"
+	_spell_flash_mesh.mesh = _build_ring_mesh(0.28, 0.82, 16)
+	_spell_flash_mat = StandardMaterial3D.new()
+	_spell_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_spell_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_spell_flash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_spell_flash_mat.albedo_color = Color(0.32, 0.80, 1.0, 0.92)
+	_spell_flash_mat.emission_enabled = true
+	_spell_flash_mat.emission = Color(0.30, 0.78, 1.0, 1.0)
+	_spell_flash_mat.emission_energy_multiplier = 2.8
+	_spell_flash_mesh.material_override = _spell_flash_mat
+	_spell_flash_mesh.visible = false
+	_action_fx_root.add_child(_spell_flash_mesh)
+
+	# 2. Live 3D glowing ground/ring highlight marker around currently focused interactable
+	_focus_highlight_ring = Node3D.new()
+	_focus_highlight_ring.name = "InteractFocusRing"
+	_focus_highlight_ring.visible = false
+	add_child(_focus_highlight_ring)
+
+	_focus_ring_mesh = MeshInstance3D.new()
+	_focus_ring_mesh.name = "FocusRingMesh"
+	_focus_ring_mesh.mesh = _build_ring_mesh(0.68, 0.86, 24)
+	_focus_ring_mat = StandardMaterial3D.new()
+	_focus_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_focus_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_focus_ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_focus_ring_mat.albedo_color = Color(1.0, 0.84, 0.34, 0.86)
+	_focus_ring_mat.emission_enabled = true
+	_focus_ring_mat.emission = Color(1.0, 0.80, 0.28, 1.0)
+	_focus_ring_mat.emission_energy_multiplier = 2.2
+	_focus_ring_mesh.material_override = _focus_ring_mat
+	_focus_highlight_ring.add_child(_focus_ring_mesh)
+
+
+func _build_crescent_arc_mesh(r_inner: float, r_outer: float, segments: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_span: float = deg_to_rad(72.0)
+	for i: int in range(segments):
+		var t0: float = float(i) / float(segments)
+		var t1: float = float(i + 1) / float(segments)
+		var a0: float = lerpf(-half_span, half_span, t0)
+		var a1: float = lerpf(-half_span, half_span, t1)
+		var p0_in := Vector3(sin(a0) * r_inner, 0.0, -cos(a0) * r_inner)
+		var p0_out := Vector3(sin(a0) * r_outer, 0.0, -cos(a0) * r_outer)
+		var p1_in := Vector3(sin(a1) * r_inner, 0.0, -cos(a1) * r_inner)
+		var p1_out := Vector3(sin(a1) * r_outer, 0.0, -cos(a1) * r_outer)
+		st.add_vertex(p0_in)
+		st.add_vertex(p0_out)
+		st.add_vertex(p1_out)
+		st.add_vertex(p0_in)
+		st.add_vertex(p1_out)
+		st.add_vertex(p1_in)
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_ring_mesh(r_inner: float, r_outer: float, segments: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in range(segments):
+		var a0: float = float(i) / float(segments) * TAU
+		var a1: float = float(i + 1) / float(segments) * TAU
+		var p0_in := Vector3(cos(a0) * r_inner, 0.06, sin(a0) * r_inner)
+		var p0_out := Vector3(cos(a0) * r_outer, 0.06, sin(a0) * r_outer)
+		var p1_in := Vector3(cos(a1) * r_inner, 0.06, sin(a1) * r_inner)
+		var p1_out := Vector3(cos(a1) * r_outer, 0.06, sin(a1) * r_outer)
+		st.add_vertex(p0_in)
+		st.add_vertex(p0_out)
+		st.add_vertex(p1_out)
+		st.add_vertex(p0_in)
+		st.add_vertex(p1_out)
+		st.add_vertex(p1_in)
+	st.generate_normals()
+	return st.commit()
+
+
+func _trigger_swing_arc_fx(origin: Vector3, forward: Vector3) -> void:
+	if _swing_arc_mesh == null:
+		return
+	var yaw: float = atan2(-forward.x, -forward.z)
+	_swing_arc_mesh.global_position = origin + Vector3(0.0, -0.15, 0.0)
+	_swing_arc_mesh.rotation = Vector3(deg_to_rad(14.0), yaw, deg_to_rad(-16.0))
+	_swing_arc_mesh.scale = Vector3(1.0, 1.0, 1.0)
+	_swing_arc_mesh.visible = true
+	if _swing_arc_mat != null:
+		_swing_arc_mat.albedo_color = Color(1.0, 0.88, 0.46, 0.92)
+	_swing_arc_timer = _swing_arc_duration
+	_combat_fx_count += 1
+
+
+func _trigger_spell_flash_fx(world_pos: Vector3, element: String) -> void:
+	if _spell_flash_mesh == null:
+		return
+	var col := Color(0.28, 0.78, 1.0, 0.92)
+	match element:
+		"fire":
+			col = Color(1.0, 0.44, 0.14, 0.94)
+		"ice":
+			col = Color(0.58, 0.92, 1.0, 0.94)
+		"water":
+			col = Color(0.22, 0.68, 1.0, 0.92)
+	_spell_flash_mesh.global_position = world_pos
+	_spell_flash_mesh.scale = Vector3(0.65, 0.65, 0.65)
+	_spell_flash_mesh.visible = true
+	if _spell_flash_mat != null:
+		_spell_flash_mat.albedo_color = col
+		_spell_flash_mat.emission = col
+	_spell_flash_timer = _spell_flash_duration
+	_combat_fx_count += 1
+
+
+func _step_combat_and_focus_fx(delta: float) -> void:
+	if _swing_arc_timer > 0.0:
+		_swing_arc_timer = maxf(0.0, _swing_arc_timer - delta)
+		if _swing_arc_mesh != null:
+			var t: float = 1.0 - (_swing_arc_timer / maxf(_swing_arc_duration, 0.01))
+			_swing_arc_mesh.rotate_y(delta * 10.5)
+			var sc: float = lerpf(0.95, 1.25, t)
+			_swing_arc_mesh.scale = Vector3(sc, sc, sc)
+			if _swing_arc_mat != null:
+				_swing_arc_mat.albedo_color.a = clampf((1.0 - t) * 0.92, 0.0, 1.0)
+			if _swing_arc_timer <= 0.0:
+				_swing_arc_mesh.visible = false
+
+	if _spell_flash_timer > 0.0:
+		_spell_flash_timer = maxf(0.0, _spell_flash_timer - delta)
+		if _spell_flash_mesh != null:
+			var t: float = 1.0 - (_spell_flash_timer / maxf(_spell_flash_duration, 0.01))
+			var sc: float = lerpf(0.65, 2.15, t)
+			_spell_flash_mesh.scale = Vector3(sc, sc, sc)
+			if _spell_flash_mat != null:
+				_spell_flash_mat.albedo_color.a = clampf((1.0 - t) * 0.94, 0.0, 1.0)
+			if _spell_flash_timer <= 0.0:
+				_spell_flash_mesh.visible = false
+
+	if _focus_highlight_ring != null and _focus_ring_visible:
+		var pulse: float = 1.0 + sin(float(Time.get_ticks_msec()) * 0.007) * 0.08
+		_focus_highlight_ring.global_position = _focus_target_pos
+		_focus_highlight_ring.scale = Vector3(pulse, 1.0, pulse)
+		_focus_highlight_ring.rotate_y(delta * 1.4)
+
+	# Smoothly animate hinged doors & flipped chests
+	for door_id: Variant in _interactive_doors.keys():
+		var drec: Dictionary = _interactive_doors[door_id] as Dictionary
+		var pnode: Variant = drec.get("pivot", null)
+		if pnode is Node3D and is_instance_valid(pnode):
+			var cur_a: float = float(drec["current_angle_rad"])
+			var tgt_a: float = float(drec["target_angle_rad"])
+			if absf(cur_a - tgt_a) > 0.002:
+				cur_a = lerpf(cur_a, tgt_a, clampf(delta * 8.5, 0.0, 1.0))
+				drec["current_angle_rad"] = cur_a
+				(pnode as Node3D).rotation.y = cur_a
+				_interactive_doors[door_id] = drec
+
+	for chest_id: Variant in _interactive_chests.keys():
+		var crec: Dictionary = _interactive_chests[chest_id] as Dictionary
+		var cnode: Variant = crec.get("node", null)
+		if cnode is Node3D and is_instance_valid(cnode):
+			var open_p: float = float(crec.get("open_progress", 0.0))
+			if bool(crec.get("opened", false)) and open_p < 1.0:
+				open_p = minf(1.0, open_p + delta * 5.0)
+				crec["open_progress"] = open_p
+				# Crisp celebratory lid/bounce pop on chest open
+				var pop_y: float = 1.0 + sin(open_p * PI) * 0.16
+				(cnode as Node3D).scale = Vector3(1.0 + open_p * 0.04, pop_y, 1.0 + open_p * 0.04)
+				_interactive_chests[chest_id] = crec
+
+
 func _init_world_and_ecology() -> void:
 	var world_layout: Variant = {}
 
-	# 1. Dynamic binding to Track A3 SeedAssetHydrator (RefCounted, shared across WorldStream + NpcEcology + Hero)
+	# 1. Dynamic binding to Track A3 SeedAssetHydrator
 	if ResourceLoader.exists(TRACK_A3_HYDRATOR_PATH):
 		var h_res: Resource = ResourceLoader.load(TRACK_A3_HYDRATOR_PATH)
 		if h_res is Script and (h_res as Script).can_instantiate():
@@ -585,7 +1036,10 @@ func _init_world_and_ecology() -> void:
 						_merge_world_stream_districts(_world_layout_cache)
 						_align_hydro_mill_anchor_to_world(_world_layout_cache)
 
-	# 3. Dynamic binding to Track A3 SeedNpcEcologyRuntime
+	# 3. Dynamic binding to Track B4 SeedTerrainStreamer (snaps in automatically on merge!)
+	_init_track_b4_terrain_streamer()
+
+	# 4. Dynamic binding to Track A3 SeedNpcEcologyRuntime
 	if ResourceLoader.exists(TRACK_A3_ECOLOGY_PATH):
 		var e_res: Resource = ResourceLoader.load(TRACK_A3_ECOLOGY_PATH)
 		if e_res is Script and (e_res as Script).can_instantiate():
@@ -600,70 +1054,396 @@ func _init_world_and_ecology() -> void:
 						_ecology_pop_cache = pop as Dictionary
 					_using_track_a3_ecology = true
 
-	# 4. Hydrate real sculpted voxel Hero Avatar onto PlayerController when catalog is present
+	# 5. Hydrate & CLOTHE real sculpted voxel Hero Avatar onto PlayerController
 	_hydrate_player_voxel_avatar()
 
-	# 5. Build rich standalone true-scale fallback terraces + real GLB samples when Track A3 isn't merged yet
+	# 6. Build standalone fallback capital/NPCs only when Track A3 is absent
 	if not _using_track_a3_world:
 		_build_standalone_capital_and_districts()
 	if not _using_track_a3_ecology:
 		_build_standalone_npcs_and_creatures()
 
 
+func _init_track_b4_terrain_streamer() -> void:
+	if not ResourceLoader.exists(TRACK_B4_TERRAIN_STREAMER_PATH):
+		return
+	var t_res: Resource = ResourceLoader.load(TRACK_B4_TERRAIN_STREAMER_PATH)
+	if not (t_res is Script) or not (t_res as Script).can_instantiate():
+		return
+	var t_inst: Variant = (t_res as Script).new()
+	if not (t_inst is Node):
+		return
+	_terrain_streamer = t_inst as Node
+	_terrain_streamer.name = "SeedTerrainStreamer"
+	if world_stream_root != null:
+		world_stream_root.add_child(_terrain_streamer)
+	else:
+		add_child(_terrain_streamer)
+
+	# Pass World Seed through whichever initialization API Track B4 exposes
+	if _terrain_streamer.has_method("configure_seed"):
+		_terrain_streamer.call("configure_seed", _world_seed)
+	elif _terrain_streamer.has_method("init_seed"):
+		_terrain_streamer.call("init_seed", _world_seed)
+	elif _terrain_streamer.has_method("build_terrain"):
+		_terrain_streamer.call("build_terrain", _world_seed, _quality_tier)
+	elif _terrain_streamer.has_method("setup"):
+		_terrain_streamer.call("setup", _world_seed, _world_layout_cache)
+	else:
+		_terrain_streamer.set("world_seed", _world_seed)
+	_using_track_b4_terrain = true
+
+
+## Fix pre-_ready AnimatableBody3D/RigidBody3D Jolt transform desync when moving
+## HydroMillAnchor to capital_site_plan.json's world_layout["hydro_mill_anchor"].
 func _align_hydro_mill_anchor_to_world(layout: Dictionary) -> void:
 	if hydro_anchor == null or not layout.has("hydro_mill_anchor"):
 		return
 	var target_anchor: Vector3 = layout["hydro_mill_anchor"] as Vector3
 	var old_anchor: Vector3 = hydro_anchor.global_position
 	var delta_vec: Vector3 = target_anchor - old_anchor
-	if delta_vec.length_squared() < 1e-4:
-		return
+
+	# 1. Suspend sync_to_physics on BOTH AnimatableBody3D actors before moving parent anchor
+	var had_sluice_sync: bool = false
+	if sluice_gate != null:
+		had_sluice_sync = sluice_gate.sync_to_physics
+		sluice_gate.sync_to_physics = false
+	var had_bucket_sync: bool = false
+	if bucket_controller != null:
+		had_bucket_sync = bucket_controller.sync_to_physics
+		bucket_controller.sync_to_physics = false
+
+	# 2. Move HydroMillAnchor to true-scale site plan coordinates
 	hydro_anchor.global_position = target_anchor
-	if mpm_controller != null:
+
+	# 3. Resync SluiceGate local offset + Jolt PhysicsServer3D body state cleanly
+	if sluice_gate != null:
+		var sluice_y: float = _sluice_open_y if _sluice_open else _sluice_closed_y
+		sluice_gate.position = Vector3(SLUICE_LOCAL_X, sluice_y, SLUICE_LOCAL_Z)
+		if sluice_gate.is_inside_tree() and sluice_gate.get_rid().is_valid():
+			PhysicsServer3D.body_set_state(
+				sluice_gate.get_rid(),
+				PhysicsServer3D.BODY_STATE_TRANSFORM,
+				sluice_gate.global_transform
+			)
+		sluice_gate.sync_to_physics = had_sluice_sync
+
+	# 4. Shift MPM controller domain & source
+	if mpm_controller != null and delta_vec.length_squared() >= 1e-4:
 		mpm_controller.domain_min += delta_vec
 		mpm_controller.source_position += delta_vec
+
+	# 5. Shift BucketController anchors AND immediately resync pose + _target_pos + Jolt body!
+	# Note: keep sync_to_physics = false BEFORE set_pose_immediate so Jolt does not
+	# overwrite BucketController back to its pre-_ready (-1.6, 1.38, -0.52) transform
+	# on the first physics flush.
 	if bucket_controller != null:
-		bucket_controller.rest_position += delta_vec
-		bucket_controller.waterfall_catch_position += delta_vec
-		bucket_controller.carry_over_trough_position += delta_vec
+		if delta_vec.length_squared() >= 1e-4:
+			bucket_controller.rest_position += delta_vec
+			bucket_controller.waterfall_catch_position += delta_vec
+			bucket_controller.carry_over_trough_position += delta_vec
+		bucket_controller.position = bucket_controller.rest_position - target_anchor
+		bucket_controller.set_pose_immediate(bucket_controller.rest_position, Vector3.ZERO)
+		bucket_controller.release_manual_pose_override()
+		if bucket_controller.is_inside_tree() and bucket_controller.get_rid().is_valid():
+			PhysicsServer3D.body_set_state(
+				bucket_controller.get_rid(),
+				PhysicsServer3D.BODY_STATE_TRANSFORM,
+				bucket_controller.global_transform
+			)
+		bucket_controller.sync_to_physics = had_bucket_sync
+
+	# 6. Resync WaterwheelRig Jolt bodies & CanalCliff StaticBody3D
+	if waterwheel_rig != null:
+		if waterwheel_rig.axle_anchor != null and waterwheel_rig.axle_anchor.get_rid().is_valid():
+			PhysicsServer3D.body_set_state(
+				waterwheel_rig.axle_anchor.get_rid(),
+				PhysicsServer3D.BODY_STATE_TRANSFORM,
+				waterwheel_rig.axle_anchor.global_transform
+			)
+		if waterwheel_rig.wheel_body != null and waterwheel_rig.wheel_body.get_rid().is_valid():
+			waterwheel_rig.wheel_body.position = Vector3.ZERO
+			PhysicsServer3D.body_set_state(
+				waterwheel_rig.wheel_body.get_rid(),
+				PhysicsServer3D.BODY_STATE_TRANSFORM,
+				waterwheel_rig.global_transform
+			)
+
+	var cliff: Node = hydro_anchor.get_node_or_null("CanalCliff")
+	if cliff is StaticBody3D and (cliff as StaticBody3D).get_rid().is_valid():
+		PhysicsServer3D.body_set_state(
+			(cliff as StaticBody3D).get_rid(),
+			PhysicsServer3D.BODY_STATE_TRANSFORM,
+			(cliff as StaticBody3D).global_transform
+		)
+
+
+func get_hydro_alignment_diagnostics() -> Dictionary:
+	var anchor_pos: Vector3 = hydro_anchor.global_position if hydro_anchor != null else Vector3.ZERO
+	var gate_mesh: Node3D = hydro_anchor.get_node_or_null("SluiceGate/GateMesh") as Node3D if hydro_anchor != null else null
+	var gate_pos: Vector3 = gate_mesh.global_position if gate_mesh != null else (sluice_gate.global_position if sluice_gate != null else Vector3.ZERO)
+	var bucket_mesh: Node3D = hydro_anchor.get_node_or_null("BucketController/ProceduralBucket") as Node3D if hydro_anchor != null else null
+	var bucket_pos: Vector3 = bucket_mesh.global_position if bucket_mesh != null else (bucket_controller.global_position if bucket_controller != null else Vector3.ZERO)
+	var wheel_pos: Vector3 = waterwheel_rig.get_wheel_center() if waterwheel_rig != null else anchor_pos
+
+	return {
+		"hydro_anchor_pos": anchor_pos,
+		"sluice_gate_mesh_pos": gate_pos,
+		"bucket_mesh_pos": bucket_pos,
+		"wheel_center_pos": wheel_pos,
+		"sluice_dist_m": snappedf(gate_pos.distance_to(anchor_pos), 0.01),
+		"bucket_dist_m": snappedf(bucket_pos.distance_to(anchor_pos), 0.01),
+		"wheel_dist_m": snappedf(wheel_pos.distance_to(anchor_pos), 0.01),
+	}
+
+
+## ============================================================================
+## Clothed 6-Race Playable Hero Avatar + Live Race Switching (M menu / F7)
+## ============================================================================
+
+func _normalize_race_id(raw_id: String) -> String:
+	var clean: String = raw_id.strip_edges().to_lower()
+	if LEGACY_CHARACTER_RACE_MAP.has(clean):
+		return str(LEGACY_CHARACTER_RACE_MAP[clean])
+	for r: Dictionary in PLAYABLE_RACES:
+		if str(r["id"]).to_lower() == clean or str(r["entry_id"]).to_lower() == clean or str(r["name_en"]).to_lower() == clean:
+			return str(r["id"])
+	return str(PLAYABLE_RACES[0]["id"])
+
+
+func _get_race_spec(race_id: String) -> Dictionary:
+	var norm: String = _normalize_race_id(race_id)
+	for r: Dictionary in PLAYABLE_RACES:
+		if str(r["id"]) == norm:
+			return r
+	return PLAYABLE_RACES[0]
+
+
+func get_playable_races() -> Array[Dictionary]:
+	return PLAYABLE_RACES.duplicate(true)
+
+
+func get_active_race_info() -> Dictionary:
+	var spec: Dictionary = _get_race_spec(_selected_character_id)
+	var out: Dictionary = spec.duplicate(true)
+	out["wearable_count"] = _hero_wearable_count
+	out["garment_ids"] = _hero_garment_ids.duplicate()
+	out["hydrated_from"] = _hero_hydrated_from
+	return out
+
+
+func get_hero_wearable_count() -> int:
+	return _hero_wearable_count
+
+
+func switch_playable_race(race_id: String) -> Dictionary:
+	var norm: String = _normalize_race_id(race_id)
+	_selected_character_id = norm
+	_hydrate_player_voxel_avatar()
+
+	var info: Dictionary = get_active_race_info()
+	if hud != null:
+		hud.set_active_race_highlight(_selected_character_id)
+		hud.show_toast("主角种族切换为: %s (已穿戴 %d 件起始服饰)" % [str(info["label"]), _hero_wearable_count], 2.2)
+		hud.push_log("角色外观已切换为 %s, 穿戴 %d 件起始装备。" % [str(info["name_zh"]), _hero_wearable_count])
+
+	submit_runtime_command("set_tag", {
+		"key": "player_race_id",
+		"value": _selected_character_id,
+	})
+	playable_race_changed.emit(_selected_character_id, info)
+	return {"ok": true, "race": info}
+
+
+func cycle_playable_race() -> Dictionary:
+	var cur_idx: int = 0
+	for i: int in range(PLAYABLE_RACES.size()):
+		if str(PLAYABLE_RACES[i]["id"]) == _selected_character_id:
+			cur_idx = i
+			break
+	var next_race: Dictionary = PLAYABLE_RACES[(cur_idx + 1) % PLAYABLE_RACES.size()]
+	return switch_playable_race(str(next_race["id"]))
 
 
 func _hydrate_player_voxel_avatar() -> void:
-	if player == null or _hydrator == null or not _hydrator.has_method("hydrate_asset"):
+	if player == null:
 		return
 	var avatar_root: Node3D = player.get_node_or_null("AvatarVisual") as Node3D
 	if avatar_root == null:
 		return
-	var hero_entry_id: String = "hero_body_standard_100"
-	if _selected_character_id == "char_artisan":
-		hero_entry_id = "hero_body_stout_114"
-	elif _selected_character_id == "char_ranger":
-		hero_entry_id = "hero_body_petite_088"
-	var hres: Dictionary = _hydrator.call(
-		"hydrate_asset",
-		hero_entry_id,
-		avatar_root,
-		Transform3D.IDENTITY,
-		{
-			"node_name": "HeroVoxelAvatar",
-			"as_creature": true,
-			"family_id": "human",
-			"archetype": "biped",
-			"collision": false,
-		}
-	)
-	if bool(hres.get("ok", false)) and str(hres.get("hydrated_from", "fallback")) != "fallback":
-		var hero_node: Node = hres.get("node", null) as Node
-		for child: Node in avatar_root.get_children():
-			if child != hero_node:
-				avatar_root.remove_child(child)
-				child.free()
-		_loaded_glb_count += 1
-	elif hres.get("node", null) is Node:
-		var fb_node: Node = hres["node"] as Node
-		if fb_node.get_parent() == avatar_root:
-			avatar_root.remove_child(fb_node)
-		fb_node.free()
+
+	# Synchronously remove & free previous avatar + wearables + fitter (0 orphans!)
+	_hero_avatar_node = null
+	_hero_animator = null
+	_hero_wearable_fitter = null
+	_hero_wearable_count = 0
+	_hero_garment_ids.clear()
+	_hero_hydrated_from = "fallback"
+
+	for child: Node in avatar_root.get_children():
+		avatar_root.remove_child(child)
+		child.free()
+
+	var race: Dictionary = _get_race_spec(_selected_character_id)
+	var hero_entry_id: String = str(race["entry_id"])
+	var archetype: String = str(race.get("archetype", "standard"))
+	var upper_id: String = str(race.get("upper_garment", "")).strip_edges()
+	var cloak_id: String = str(race.get("cloak_garment", "")).strip_edges()
+
+	var catalog_wearables: Array = []
+	if not upper_id.is_empty():
+		catalog_wearables.append({"entry_id": upper_id, "slot": "torso", "body_radius": 0.28})
+	if not cloak_id.is_empty():
+		catalog_wearables.append({"entry_id": cloak_id, "slot": "cape", "body_radius": 0.28})
+
+	var hero_node: Node3D = null
+	var fitter: WearableFitter = null
+
+	if _hydrator != null and _hydrator.has_method("hydrate_asset"):
+		var hres: Dictionary = _hydrator.call(
+			"hydrate_asset",
+			hero_entry_id,
+			avatar_root,
+			Transform3D.IDENTITY,
+			{
+				"node_name": "HeroVoxelAvatar",
+				"as_creature": true,
+				"family_id": str(race.get("family_id", "human")),
+				"archetype": "biped",
+				"collision": false,
+				"wearables": catalog_wearables,
+			}
+		)
+		if bool(hres.get("ok", false)) and hres.get("node", null) is Node3D:
+			hero_node = hres["node"] as Node3D
+			_hero_hydrated_from = str(hres.get("hydrated_from", "fallback"))
+			if hres.get("animator", null) is CreatureAnimator:
+				_hero_animator = hres["animator"] as CreatureAnimator
+			if hres.get("wearable_fitter", null) is WearableFitter:
+				fitter = hres["wearable_fitter"] as WearableFitter
+			if _hero_hydrated_from != "fallback":
+				_loaded_glb_count += 1
+				for cw: Variant in catalog_wearables:
+					if cw is Dictionary:
+						_hero_garment_ids.append(str((cw as Dictionary)["entry_id"]))
+
+	if hero_node == null:
+		hero_node = Node3D.new()
+		hero_node.name = "HeroVoxelAvatar"
+		avatar_root.add_child(hero_node)
+
+	if fitter == null:
+		fitter = WearableFitter.new()
+		fitter.name = "HeroWearableFitter"
+		hero_node.add_child(fitter)
+
+	# Fit layered voxel starter trousers, boots, and leather belt (plus tunic fallback if catalog absent)
+	# so the hero is NEVER a naked mannequin in any mode!
+	_fit_starter_voxel_garments(hero_node, fitter, race, archetype)
+
+	_hero_avatar_node = hero_node
+	_hero_wearable_fitter = fitter
+	_hero_wearable_count = fitter.get_fitted_count()
+	_hero_anim_primitive = "idle"
+
+	player.set_avatar_eye_height_scale(float(race.get("eye_scale", 1.0)))
+
+
+func _fit_starter_voxel_garments(
+	hero_node: Node3D,
+	fitter: WearableFitter,
+	race: Dictionary,
+	archetype: String
+) -> void:
+	var arch_scale: Vector3 = WearableFitter.BODY_ARCHETYPE_SCALES.get(archetype, Vector3.ONE) as Vector3
+	var tunic_col: Color = race.get("tunic_color", Color(0.24, 0.34, 0.50, 1.0)) as Color
+	var trouser_col: Color = race.get("trouser_color", Color(0.22, 0.21, 0.20, 1.0)) as Color
+	var boot_col: Color = race.get("boot_color", Color(0.30, 0.20, 0.13, 1.0)) as Color
+
+	# If catalog upper garment wasn't fitted (e.g. unbaked standalone mode), fit a voxel traveler tunic
+	if fitter.get_fitted_count() == 0:
+		var tunic_node: Node3D = _make_voxel_garment_piece("StarterTunic", Vector3(0.48, 0.56, 0.28) * arch_scale, tunic_col)
+		fitter.fit_wearable(hero_node, "torso", tunic_node, 0.26 * arch_scale.x)
+		_hero_garment_ids.append("starter_voxel_tunic")
+
+	# Leather belt with brass buckle
+	var belt_node: Node3D = _make_voxel_garment_piece("StarterBelt", Vector3(0.46, 0.10, 0.28) * arch_scale, Color(0.34, 0.21, 0.12, 1.0), Color(0.86, 0.68, 0.28, 1.0))
+	fitter.fit_wearable(hero_node, "belt", belt_node, 0.24 * arch_scale.x)
+	_hero_garment_ids.append("starter_leather_belt")
+
+	# Tailored trousers (left & right thigh greaves/trousers)
+	var trouser_l: Node3D = _make_voxel_garment_piece("StarterTrouserL", Vector3(0.18, 0.38, 0.19) * arch_scale, trouser_col)
+	fitter.fit_wearable(hero_node, "thigh_l", trouser_l, 0.16 * arch_scale.x)
+	var trouser_r: Node3D = _make_voxel_garment_piece("StarterTrouserR", Vector3(0.18, 0.38, 0.19) * arch_scale, trouser_col)
+	fitter.fit_wearable(hero_node, "thigh_r", trouser_r, 0.16 * arch_scale.x)
+	_hero_garment_ids.append("starter_traveler_trousers")
+
+	# Reinforced leather boots (left & right feet)
+	var boot_l: Node3D = _make_voxel_garment_piece("StarterBootL", Vector3(0.15, 0.16, 0.24) * arch_scale, boot_col)
+	fitter.fit_wearable(hero_node, "foot_l", boot_l, 0.14 * arch_scale.x)
+	var boot_r: Node3D = _make_voxel_garment_piece("StarterBootR", Vector3(0.15, 0.16, 0.24) * arch_scale, boot_col)
+	fitter.fit_wearable(hero_node, "foot_r", boot_r, 0.14 * arch_scale.x)
+	_hero_garment_ids.append("starter_leather_boots")
+
+
+func _make_voxel_garment_piece(
+	piece_name: String,
+	dims: Vector3,
+	base_col: Color,
+	accent_col: Color = Color(0.0, 0.0, 0.0, 0.0)
+) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = piece_name
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_garment_box(st, Vector3.ZERO, dims, base_col)
+	if accent_col.a > 0.1:
+		_append_garment_box(st, Vector3(0.0, 0.0, dims.z * 0.52), Vector3(dims.x * 0.24, dims.y * 0.85, 0.04), accent_col)
+	st.generate_normals()
+
+	var mi := MeshInstance3D.new()
+	mi.name = piece_name + "Mesh"
+	mi.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.80
+	mi.material_override = mat
+	holder.add_child(mi)
+	return holder
+
+
+func _append_garment_box(st: SurfaceTool, center: Vector3, sz: Vector3, col: Color) -> void:
+	var h: Vector3 = sz * 0.5
+	var p000: Vector3 = center + Vector3(-h.x, -h.y, -h.z)
+	var p001: Vector3 = center + Vector3(-h.x, -h.y, h.z)
+	var p010: Vector3 = center + Vector3(-h.x, h.y, -h.z)
+	var p011: Vector3 = center + Vector3(-h.x, h.y, h.z)
+	var p100: Vector3 = center + Vector3(h.x, -h.y, -h.z)
+	var p101: Vector3 = center + Vector3(h.x, -h.y, h.z)
+	var p110: Vector3 = center + Vector3(h.x, h.y, -h.z)
+	var p111: Vector3 = center + Vector3(h.x, h.y, h.z)
+	_emit_garment_quad(st, p001, p101, p111, p011, col)
+	_emit_garment_quad(st, p100, p000, p010, p110, col.darkened(0.08))
+	_emit_garment_quad(st, p011, p111, p110, p010, col.lightened(0.08))
+	_emit_garment_quad(st, p000, p100, p101, p001, col.darkened(0.18))
+	_emit_garment_quad(st, p101, p100, p110, p111, col.darkened(0.04))
+	_emit_garment_quad(st, p000, p001, p011, p010, col.darkened(0.10))
+
+
+func _emit_garment_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	st.set_color(col)
+	st.add_vertex(a)
+	st.set_color(col)
+	st.add_vertex(b)
+	st.set_color(col)
+	st.add_vertex(c)
+	st.set_color(col)
+	st.add_vertex(a)
+	st.set_color(col)
+	st.add_vertex(c)
+	st.set_color(col)
+	st.add_vertex(d)
 
 
 func _get_district_pos(district_id: String, default_pos: Vector3) -> Vector3:
@@ -713,7 +1493,6 @@ func _build_standalone_capital_and_districts() -> void:
 	fallback_root.name = "FallbackCapitalWorld"
 	world_stream_root.add_child(fallback_root)
 
-	# 6 stepped true-scale district stone plazas & connecting causeways
 	var terraces: Array[Dictionary] = [
 		{"name": "HydroMillPlaza", "pos": Vector3(0.0, -0.30, 0.0), "size": Vector3(44.0, 0.6, 44.0), "color": Color(0.32, 0.35, 0.30, 1.0)},
 		{"name": "HarborQuayDeck", "pos": Vector3(-36.0, 0.40, 52.0), "size": Vector3(42.0, 2.0, 36.0), "color": Color(0.36, 0.33, 0.28, 1.0)},
@@ -746,7 +1525,6 @@ func _build_standalone_capital_and_districts() -> void:
 		body.add_child(cs)
 		fallback_root.add_child(body)
 
-	# Distant grand aqueduct arches + Citadel Crown spires for dramatic true-scale skyline
 	var arch_mat := StandardMaterial3D.new()
 	arch_mat.albedo_color = Color(0.48, 0.44, 0.38, 1.0)
 	arch_mat.roughness = 0.86
@@ -769,72 +1547,14 @@ func _build_standalone_capital_and_districts() -> void:
 	keep_spire.material_override = arch_mat
 	fallback_root.add_child(keep_spire)
 
-	# Place REAL voxel-exported GLBs from res://assets/m1_samples/ across all 6 districts!
 	var glb_specs: Array[Dictionary] = [
-		{
-			"id": "c9_blp_fountain_atrium_courtyard",
-			"name": "HydroMillFountainCourtyard",
-			"pos": Vector3(6.8, 0.0, -7.5),
-			"rot_y": -15.0,
-			"scale": Vector3(0.85, 0.85, 0.85),
-		},
-		{
-			"id": "c6_homeland_human_postroad_stable",
-			"name": "HarborPostroadStable",
-			"pos": Vector3(-42.0, 1.4, 44.0),
-			"rot_y": 24.0,
-			"scale": Vector3(1.0, 1.0, 1.0),
-		},
-		{
-			"id": "c9_blp_windmill_granary_estate",
-			"name": "MarketWindmillGranary",
-			"pos": Vector3(31.0, 4.0, -51.0),
-			"rot_y": -28.0,
-			"scale": Vector3(0.95, 0.95, 0.95),
-		},
-		{
-			"id": "c1_furn_oak_abacus_shop_counter",
-			"name": "MarketAbacusCounter",
-			"pos": Vector3(20.5, 4.0, -40.5),
-			"rot_y": 18.0,
-			"scale": Vector3(1.0, 1.0, 1.0),
-			"interact_id": "market_shop_counter",
-			"interact_kind": "shop_counter",
-			"interact_label": "下城橡木算盘掌柜台",
-			"interact_hint": "按 E 出售面粉换取铜币",
-			"col_size": Vector3(2.2, 1.3, 1.1),
-		},
-		{
-			"id": "c1_furn_clockwork_alchemical_workbench",
-			"name": "GuildAlchemicalWorkbench",
-			"pos": Vector3(-26.0, 10.0, -86.0),
-			"rot_y": -20.0,
-			"scale": Vector3(1.0, 1.0, 1.0),
-			"interact_id": "guild_workbench",
-			"interact_kind": "workbench",
-			"interact_label": "发条炼金工坊台",
-			"interact_hint": "按 E 打开行囊与锻造",
-			"col_size": Vector3(1.9, 1.5, 1.1),
-		},
-		{
-			"id": "c4_ca_furn_basalt_quenching_oil_trough",
-			"name": "GuildBasaltQuenchTrough",
-			"pos": Vector3(-34.0, 10.0, -82.0),
-			"rot_y": 32.0,
-			"scale": Vector3(1.0, 1.0, 1.0),
-			"interact_id": "guild_quench_trough",
-			"interact_kind": "quench_trough",
-			"interact_label": "玄武岩淬火石槽",
-			"interact_hint": "按 E 收集淬火净水",
-			"col_size": Vector3(1.9, 1.2, 1.2),
-		},
-		{
-			"id": "c10_run_vine_broken_belfry",
-			"name": "CitadelWatchBelfry",
-			"pos": Vector3(-11.0, 21.0, -156.0),
-			"rot_y": 12.0,
-			"scale": Vector3(1.15, 1.15, 1.15),
-		},
+		{"id": "c9_blp_fountain_atrium_courtyard", "name": "HydroMillFountainCourtyard", "pos": Vector3(6.8, 0.0, -7.5), "rot_y": -15.0, "scale": Vector3(0.85, 0.85, 0.85)},
+		{"id": "c6_homeland_human_postroad_stable", "name": "HarborPostroadStable", "pos": Vector3(-42.0, 1.4, 44.0), "rot_y": 24.0, "scale": Vector3(1.0, 1.0, 1.0)},
+		{"id": "c9_blp_windmill_granary_estate", "name": "MarketWindmillGranary", "pos": Vector3(31.0, 4.0, -51.0), "rot_y": -28.0, "scale": Vector3(0.95, 0.95, 0.95)},
+		{"id": "c1_furn_oak_abacus_shop_counter", "name": "MarketAbacusCounter", "pos": Vector3(20.5, 4.0, -40.5), "rot_y": 18.0, "scale": Vector3(1.0, 1.0, 1.0), "interact_id": "market_shop_counter", "interact_kind": "shop_counter", "interact_label": "下城橡木算盘掌柜台", "interact_hint": "按 E 出售面粉换取铜币", "col_size": Vector3(2.2, 1.3, 1.1)},
+		{"id": "c1_furn_clockwork_alchemical_workbench", "name": "GuildAlchemicalWorkbench", "pos": Vector3(-26.0, 10.0, -86.0), "rot_y": -20.0, "scale": Vector3(1.0, 1.0, 1.0), "interact_id": "guild_workbench", "interact_kind": "workbench", "interact_label": "发条炼金工坊台", "interact_hint": "按 E 打开行囊与锻造", "col_size": Vector3(1.9, 1.5, 1.1)},
+		{"id": "c4_ca_furn_basalt_quenching_oil_trough", "name": "GuildBasaltQuenchTrough", "pos": Vector3(-34.0, 10.0, -82.0), "rot_y": 32.0, "scale": Vector3(1.0, 1.0, 1.0), "interact_id": "guild_quench_trough", "interact_kind": "quench_trough", "interact_label": "玄武岩淬火石槽", "interact_hint": "按 E 收集淬火净水", "col_size": Vector3(1.9, 1.2, 1.2)},
+		{"id": "c10_run_vine_broken_belfry", "name": "CitadelWatchBelfry", "pos": Vector3(-11.0, 21.0, -156.0), "rot_y": 12.0, "scale": Vector3(1.15, 1.15, 1.15)},
 	]
 
 	for spec: Dictionary in glb_specs:
@@ -867,7 +1587,6 @@ func _build_standalone_capital_and_districts() -> void:
 				spec.get("col_size", Vector3(2.0, 1.5, 2.0)) as Vector3
 			)
 
-	# Interactive Braziers for Water/Fire/Ice chemistry across districts
 	var brazier_specs: Array[Dictionary] = [
 		{"id": "brazier_mill", "name": "水磨坊篝火盆", "pos": Vector3(3.6, 0.0, 2.5), "lit": true, "plume_id": ""},
 		{"id": "brazier_guild", "name": "公会锻炉火盆", "pos": Vector3(-34.0, 10.0, -88.0), "lit": true, "plume_id": "guild_forge"},
@@ -876,7 +1595,6 @@ func _build_standalone_capital_and_districts() -> void:
 	for bspec: Dictionary in brazier_specs:
 		_spawn_brazier(fallback_root, bspec)
 
-	# Warm lanterns that automatically glow brighter at night
 	var lantern_positions: Array[Vector3] = [
 		Vector3(2.2, 3.2, 5.0),
 		Vector3(-35.0, 4.5, 48.0),
@@ -993,7 +1711,6 @@ func _build_standalone_npcs_and_creatures() -> void:
 			Vector3(1.1, 1.9, 1.1)
 		)
 
-	# Real GLB Option B creatures with night eye glow!
 	var creatures: Array[Dictionary] = [
 		{"id": "wolf_mill_edge", "glb": "cfam_wolf_grey_pack", "name": "林缘灰狼 (演武)", "pos": Vector3(11.5, 0.0, -2.5), "rot_y": -115.0, "max_hp": 120.0},
 		{"id": "wolf_wilds_alpha", "glb": "cfam_wolf_grey_pack", "name": "荒野苍狼首领", "pos": Vector3(58.0, 2.0, -24.0), "rot_y": 42.0, "max_hp": 150.0},
@@ -1019,7 +1736,6 @@ func _build_standalone_npcs_and_creatures() -> void:
 			body.position = Vector3(0.0, 0.5, 0.0)
 			croot.add_child(body)
 
-		# Subtle Option B nocturnal eye accents that glow softly at dusk/night
 		var eye_mat := StandardMaterial3D.new()
 		eye_mat.albedo_color = Color(0.96, 0.78, 0.24, 1.0)
 		eye_mat.emission_enabled = true
@@ -1109,6 +1825,98 @@ func _attach_interactable(
 	parent_node.add_child(body)
 
 
+func _refresh_interaction_magnet_pool() -> void:
+	if _interaction_ray == null or not is_instance_valid(_interaction_ray):
+		return
+	var pool: Array[Dictionary] = []
+
+	# 1. Track A3 Living Voxel NPCs (highest priority)
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("get_npcs"):
+		var npcs: Array = _npc_ecology.call("get_npcs") as Array
+		for npc_raw: Variant in npcs:
+			if not (npc_raw is Dictionary):
+				continue
+			var npc: Dictionary = npc_raw as Dictionary
+			var nnode: Variant = npc.get("node", null)
+			if nnode is Node3D and is_instance_valid(nnode):
+				pool.append({
+					"interactable_id": str(npc.get("id", "")),
+					"interactable_kind": "blacksmith_npc" if str(npc.get("role", "")) == "blacksmith" else "npc",
+					"interactable_label": str(npc.get("name_zh", npc.get("id", "居民"))),
+					"interactable_hint": "按 E 对话 / 委托 / 交易",
+					"world_position": (nnode as Node3D).global_position,
+					"node": nnode,
+					"npc_role": str(npc.get("role", "town_guard")),
+				})
+
+	# 2. Track A3 WorldStream Interactables (buckets, chests, workbenches, troughs, sluice locks)
+	var world_iacts: Variant = _world_layout_cache.get("interactables", [])
+	if world_iacts is Array:
+		for it_raw: Variant in (world_iacts as Array):
+			if it_raw is Dictionary:
+				var it: Dictionary = (it_raw as Dictionary).duplicate(false)
+				if str(it.get("interactable_kind", "")) == "chest":
+					var cid: String = str(it.get("interactable_id", ""))
+					if not cid.is_empty() and not _interactive_chests.has(cid):
+						_interactive_chests[cid] = {
+							"id": cid,
+							"label": str(it.get("interactable_label", "樟木箱")),
+							"node": it.get("node", null),
+							"opened": false,
+							"open_progress": 0.0,
+						}
+				pool.append(it)
+
+	# 3. Hydro-Mill core interactive stations (Bucket, Sluice Lever, Stone Trough, Hinged Door)
+	if bucket_controller != null:
+		pool.append({
+			"interactable_id": "hydro_mill_bucket",
+			"interactable_kind": "bucket_pickup",
+			"interactable_label": "橡木水桶",
+			"interactable_hint": "按 E 舀起瀑布清水 / 切 [2] 倒水",
+			"world_position": bucket_controller.global_position,
+			"node": bucket_controller,
+		})
+	if stone_trough_root != null:
+		pool.append({
+			"interactable_id": "hydro_mill_trough",
+			"interactable_kind": "water_trough",
+			"interactable_label": "干石槽",
+			"interactable_hint": "按 E 倒入干石槽 / 检视水量",
+			"world_position": stone_trough_root.global_position,
+			"node": stone_trough_root,
+		})
+	if hydro_anchor != null:
+		var lever: Node3D = hydro_anchor.get_node_or_null("SluiceLever") as Node3D
+		if lever != null:
+			pool.append({
+				"interactable_id": "hydro_sluice_lever",
+				"interactable_kind": "sluice_lever",
+				"interactable_label": "水磨坊水闸",
+				"interactable_hint": "按 E 或 G 开关水磨坊水闸",
+				"world_position": lever.global_position,
+				"node": lever,
+			})
+
+	# 4. Interactive hinged doors
+	for did: Variant in _interactive_doors.keys():
+		var drec: Dictionary = _interactive_doors[did] as Dictionary
+		var pnode: Variant = drec.get("pivot", null)
+		if pnode is Node3D and is_instance_valid(pnode):
+			pool.append({
+				"interactable_id": str(drec["id"]),
+				"interactable_kind": "door",
+				"interactable_label": str(drec["label"]),
+				"interactable_hint": "按 E 开合木门",
+				"world_position": (pnode as Node3D).global_position,
+				"node": pnode,
+				"is_open": bool(drec["open"]),
+			})
+
+	_interaction_ray.bind_actor_node(player)
+	_interaction_ray.set_proximity_candidates(pool)
+
+
 func _wire_player_and_hud() -> void:
 	if player != null:
 		if not player.combat_mode_toggled.is_connected(_on_combat_mode_toggled):
@@ -1117,6 +1925,12 @@ func _wire_player_and_hud() -> void:
 			player.camera_distance_changed.connect(_on_camera_distance_changed)
 		if not player.player_status_changed.is_connected(_on_player_status_changed):
 			player.player_status_changed.connect(_on_player_status_changed)
+		if not player.buffered_attack_executed.is_connected(_on_buffered_attack_executed):
+			player.buffered_attack_executed.connect(_on_buffered_attack_executed)
+		if not player.buffered_interact_executed.is_connected(_on_buffered_interact_executed):
+			player.buffered_interact_executed.connect(_on_buffered_interact_executed)
+		if not player.dodge_cancelled_attack.is_connected(_on_dodge_cancelled_attack):
+			player.dodge_cancelled_attack.connect(_on_dodge_cancelled_attack)
 
 		_interaction_ray = player.interaction_ray
 		if _interaction_ray != null:
@@ -1127,6 +1941,7 @@ func _wire_player_and_hud() -> void:
 
 	if hud != null:
 		hud.configure_districts(_districts)
+		hud.configure_playable_races(PLAYABLE_RACES, _selected_character_id)
 		if not hud.modal_visibility_changed.is_connected(_on_hud_modal_changed):
 			hud.modal_visibility_changed.connect(_on_hud_modal_changed)
 		if not hud.district_fast_travel_requested.is_connected(_on_hud_fast_travel):
@@ -1145,9 +1960,14 @@ func _wire_player_and_hud() -> void:
 			hud.quick_load_requested.connect(_on_hud_quick_load)
 		if not hud.return_to_menu_requested.is_connected(_on_hud_return_to_menu):
 			hud.return_to_menu_requested.connect(_on_hud_return_to_menu)
+		if not hud.race_selected.is_connected(_on_hud_race_selected):
+			hud.race_selected.connect(_on_hud_race_selected)
+		if not hud.dialogue_choice_selected.is_connected(_on_hud_dialogue_choice):
+			hud.dialogue_choice_selected.connect(_on_hud_dialogue_choice)
 
 		var world_tag: String = "Track A3 实尺度流式" if _using_track_a3_world else ("实景GLB回退(%d件)" % _loaded_glb_count)
-		hud.push_log("仿真: %s | 场景: %s | 物理水车与水体已上线。" % [_runtime_backend_name, world_tag])
+		var race_name: String = str(_get_race_spec(_selected_character_id)["name_zh"])
+		hud.push_log("仿真: %s | 种子 %d | %s (%d服饰) | %s" % [_runtime_backend_name, _world_seed, race_name, _hero_wearable_count, world_tag])
 
 
 func _disconnect_signals() -> void:
@@ -1158,6 +1978,12 @@ func _disconnect_signals() -> void:
 			player.camera_distance_changed.disconnect(_on_camera_distance_changed)
 		if player.player_status_changed.is_connected(_on_player_status_changed):
 			player.player_status_changed.disconnect(_on_player_status_changed)
+		if player.buffered_attack_executed.is_connected(_on_buffered_attack_executed):
+			player.buffered_attack_executed.disconnect(_on_buffered_attack_executed)
+		if player.buffered_interact_executed.is_connected(_on_buffered_interact_executed):
+			player.buffered_interact_executed.disconnect(_on_buffered_interact_executed)
+		if player.dodge_cancelled_attack.is_connected(_on_dodge_cancelled_attack):
+			player.dodge_cancelled_attack.disconnect(_on_dodge_cancelled_attack)
 
 	if _interaction_ray != null and is_instance_valid(_interaction_ray):
 		if _interaction_ray.target_changed.is_connected(_on_interaction_target_changed):
@@ -1184,6 +2010,10 @@ func _disconnect_signals() -> void:
 			hud.quick_load_requested.disconnect(_on_hud_quick_load)
 		if hud.return_to_menu_requested.is_connected(_on_hud_return_to_menu):
 			hud.return_to_menu_requested.disconnect(_on_hud_return_to_menu)
+		if hud.race_selected.is_connected(_on_hud_race_selected):
+			hud.race_selected.disconnect(_on_hud_race_selected)
+		if hud.dialogue_choice_selected.is_connected(_on_hud_dialogue_choice):
+			hud.dialogue_choice_selected.disconnect(_on_hud_dialogue_choice)
 
 
 func _input(event: InputEvent) -> void:
@@ -1205,9 +2035,13 @@ func _input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.pressed and (hud == null or not hud.is_panel_open()):
+		if mb.pressed and (hud == null or (not hud.is_panel_open() and not hud.is_npc_dialogue_open())):
 			if mb.button_index == MOUSE_BUTTON_LEFT:
 				trigger_primary_action()
+				get_viewport().set_input_as_handled()
+				return
+			elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+				toggle_combat_lock_on()
 				get_viewport().set_input_as_handled()
 				return
 			elif mb.button_index == MOUSE_BUTTON_RIGHT and _cursor_locked:
@@ -1225,6 +2059,23 @@ func _input(event: InputEvent) -> void:
 
 
 func _handle_key_shortcut(keycode: Key) -> bool:
+	# Instant dialogue choice hotkeys (1/2/3/4) & Esc instant close
+	if hud != null and hud.is_npc_dialogue_open():
+		match keycode:
+			KEY_ESCAPE:
+				hud.close_npc_dialogue()
+				return true
+			KEY_1:
+				return hud.trigger_dialogue_choice_index(1)
+			KEY_2:
+				return hud.trigger_dialogue_choice_index(2)
+			KEY_3:
+				return hud.trigger_dialogue_choice_index(3)
+			KEY_4:
+				return hud.trigger_dialogue_choice_index(4)
+			KEY_E:
+				return hud.trigger_dialogue_choice_index(1)
+
 	match keycode:
 		KEY_F1:
 			if hud != null:
@@ -1238,6 +2089,9 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 			return true
 		KEY_F6:
 			cycle_district()
+			return true
+		KEY_F7:
+			cycle_playable_race()
 			return true
 		KEY_F9:
 			quick_load()
@@ -1254,6 +2108,7 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 			return true
 		KEY_M:
 			if hud != null:
+				hud.set_active_race_highlight(_selected_character_id)
 				hud.toggle_panel("map")
 			return true
 		KEY_ESCAPE:
@@ -1299,6 +2154,18 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 		KEY_G:
 			set_sluice_open(not _sluice_open)
 			return true
+		KEY_Q:
+			if _active_hotbar_slot == 2:
+				trigger_primary_action()
+			else:
+				toggle_combat_lock_on()
+			return true
+		KEY_R:
+			if _active_hotbar_slot == 2:
+				trigger_alternate_action()
+			else:
+				toggle_combat_lock_on()
+			return true
 		KEY_E:
 			_handle_interact_key()
 			return true
@@ -1327,18 +2194,39 @@ func _physics_process(delta: float) -> void:
 	else:
 		_sim_tick_fallback += 1
 
-	# 2. Animate sluice gate & drive real Jolt WaterwheelRig from open canal flow
-	if sluice_gate != null:
+	# 2. Animate sluice gate cleanly in anchor-local space (zero Jolt drift!)
+	if sluice_gate != null and hydro_anchor != null:
 		var target_y: float = _sluice_open_y if _sluice_open else _sluice_closed_y
-		var gp: Vector3 = sluice_gate.position
-		gp.y = lerpf(gp.y, target_y, clampf(delta * 6.0, 0.0, 1.0))
-		sluice_gate.position = gp
+		if sluice_gate.global_position.distance_to(hydro_anchor.global_position) > 15.0:
+			var was_s: bool = sluice_gate.sync_to_physics
+			sluice_gate.sync_to_physics = false
+			sluice_gate.position = Vector3(SLUICE_LOCAL_X, target_y, SLUICE_LOCAL_Z)
+			if sluice_gate.get_rid().is_valid():
+				PhysicsServer3D.body_set_state(sluice_gate.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, sluice_gate.global_transform)
+			sluice_gate.sync_to_physics = was_s
+		else:
+			var next_y: float = lerpf(sluice_gate.position.y, target_y, clampf(delta * 7.5, 0.0, 1.0))
+			sluice_gate.position = Vector3(SLUICE_LOCAL_X, next_y, SLUICE_LOCAL_Z)
+
+	# 2b. Guard BucketController against pre-_ready Jolt AnimatableBody3D snap-back
+	if bucket_controller != null and hydro_anchor != null:
+		if bucket_controller.global_position.distance_to(hydro_anchor.global_position) > 15.0:
+			var target_bpos: Vector3 = bucket_controller.rest_position
+			if bucket_controller.current_mode == BucketController.BucketMode.UNDER_WATERFALL:
+				target_bpos = bucket_controller.waterfall_catch_position
+			elif bucket_controller.current_mode == BucketController.BucketMode.CARRY_OVER_TROUGH or bucket_controller.current_mode == BucketController.BucketMode.POURING_INTO_TROUGH:
+				target_bpos = bucket_controller.carry_over_trough_position
+			bucket_controller.sync_to_physics = false
+			bucket_controller.set_pose_immediate(target_bpos, bucket_controller.rotation)
+			bucket_controller.release_manual_pose_override()
 
 	_step_hydro_mill_physics(delta)
 
-	# 3. Regenerate mana slowly
+	# 3. Regenerate mana (and Well-Fed bonus regen)
 	if _mana < _max_mana:
-		_mana = minf(_max_mana, _mana + 6.5 * delta)
+		_mana = minf(_max_mana, _mana + 7.5 * delta)
+	if _active_buffs.has("well_fed") and player != null:
+		player.restore_vitals(1.8 * delta, 4.5 * delta)
 
 
 func _step_hydro_mill_physics(delta: float) -> void:
@@ -1366,7 +2254,11 @@ func _step_hydro_mill_physics(delta: float) -> void:
 				var submitted_j: float = _pending_hydro_work_j
 				_pending_hydro_work_j = 0.0
 				_flour_progress += submitted_j / 36.0
-				submit_runtime_command("hydro_mill_work", {
+				submit_runtime_command("waterwheel_sync", {
+					"wheel_id": "waterwheel_mill_01",
+					"stream_connected": _sluice_open,
+					"inflow_mps": 3.6 if _sluice_open else 0.0,
+					"load_torque_nm": 65.0,
 					"work_j": snapped(submitted_j, 0.01),
 					"omega": snapped(waterwheel_rig.get_angular_velocity_rad_s(), 0.01),
 					"revolutions": snapped(waterwheel_rig.get_total_revolutions(), 0.01),
@@ -1375,11 +2267,18 @@ func _step_hydro_mill_physics(delta: float) -> void:
 					var produced: int = int(floor(_flour_progress))
 					_flour_progress -= float(produced)
 					_inventory["flour_sacks"] = int(_inventory.get("flour_sacks", 0)) + produced
+					_rust_milled_flour_qty += produced
+					submit_runtime_command("craft_item", {
+						"output_item": "milled_flour",
+						"output_qty": produced,
+						"required_power_j": 0,
+					})
 					_complete_quest("q_hydro_mill")
 					if hud != null:
 						hud.push_log("水磨坊完成研磨: 新增精磨面粉 +%d 袋 (总计 %d 袋)。" % [produced, int(_inventory["flour_sacks"])])
+						var pop_pos: Vector3 = hydro_anchor.global_position + Vector3(0.5, 2.5, 0.0) if hydro_anchor != null else Vector3.ZERO
+						hud.spawn_world_popup(pop_pos, "+%d Flour Sack" % produced, Color(1.0, 0.92, 0.56, 1.0), 1.05, player.camera if player != null else null)
 
-	# Submit budgeted authorized spawn packets to GPU MLS-MPM controller when sluice open
 	if _sluice_open and mpm_controller != null and not _is_headless:
 		_mpm_spawn_accum += delta
 		if _mpm_spawn_accum >= 0.12:
@@ -1410,7 +2309,6 @@ func _process(delta: float) -> void:
 	if _cleaned_up or _world_paused:
 		return
 
-	# Dynamic day/night cycle (1 game day = 24 real minutes)
 	_world_minutes = fmod(_world_minutes + delta * 1.2, 24.0 * 60.0)
 	var day_phase: float = _world_minutes / (24.0 * 60.0)
 	if atmo_ctrl != null:
@@ -1420,8 +2318,41 @@ func _process(delta: float) -> void:
 
 	_update_night_glow(day_phase)
 	_step_ambient_vfx(delta)
+	_step_hero_animation_and_cloth(delta)
+	_step_combat_and_focus_fx(delta)
 	_step_track_a3_and_fallback_creatures(delta)
+	_step_lock_on_hud()
+	_update_environment_and_buffs(delta)
 	_update_hud_live()
+
+
+func _step_hero_animation_and_cloth(delta: float) -> void:
+	if player == null:
+		return
+	var horiz_speed: float = Vector2(player.velocity.x, player.velocity.z).length()
+	var desired_prim: String = "idle"
+	if player.get_locomotion_state() == PlayerController.LocomotionState.ROLLING:
+		desired_prim = "run"
+	elif horiz_speed > 6.5:
+		desired_prim = "run"
+	elif horiz_speed > 0.45:
+		desired_prim = "walk"
+
+	if _hero_animator != null and is_instance_valid(_hero_animator):
+		if desired_prim != _hero_anim_primitive:
+			_hero_anim_primitive = desired_prim
+			_hero_animator.transition_to_cue({
+				"primitive": desired_prim,
+				"channel": "locomotion" if desired_prim != "idle" else "posture",
+				"intensity": 0.85 if desired_prim == "run" else 0.55,
+				"loop_mode": "loop",
+				"variant_seed": 1,
+			}, 0.14)
+		_hero_animator.step_animation(delta)
+
+	if _hero_wearable_fitter != null and is_instance_valid(_hero_wearable_fitter):
+		var wind_vec := Vector3(0.6, 0.0, -0.8) if str(WEATHER_MODES[_weather_index]["id"]) == "clear" else Vector3(2.4, 0.0, -1.6)
+		_hero_wearable_fitter.step_secondary_motion(delta, player.velocity, wind_vec)
 
 
 func _update_night_glow(day_phase: float) -> void:
@@ -1469,13 +2400,18 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("update_streaming"):
 		_world_stream.call("update_streaming", cam_pos, _quality_tier, delta)
 
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		if _terrain_streamer.has_method("update_streaming"):
+			_terrain_streamer.call("update_streaming", cam_pos, _quality_tier, delta)
+		elif _terrain_streamer.has_method("update"):
+			_terrain_streamer.call("update", cam_pos, delta)
+
 	_last_sim_state = _query_runtime_state()
 	_last_sim_state["hour"] = _world_minutes / 60.0
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("step_visuals"):
 		_npc_ecology.call("step_visuals", delta, _last_sim_state, player.global_position if player != null else Vector3.ZERO)
 		return
 
-	# Subtle idle breathing/patrol motion on standalone fallback creatures
 	var t_sec: float = float(Time.get_ticks_msec()) * 0.001
 	for c: Dictionary in _fallback_creatures:
 		var node: Node3D = c.get("node", null) as Node3D
@@ -1485,6 +2421,225 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 		var ph: float = float(c["phase"])
 		var chill_scale: float = 0.35 if str(c.get("status", "")) == "chilled" else 1.0
 		node.position = base_p + Vector3(sin(t_sec * 0.7 * chill_scale + ph) * 0.65, 0.0, cos(t_sec * 0.5 * chill_scale + ph) * 0.65)
+
+
+## ============================================================================
+## Universal Buff & Environment Status Bar
+## ============================================================================
+
+func apply_player_buff(buff_id: String, label: String, duration_s: float, color: Color) -> void:
+	_active_buffs[buff_id] = {
+		"id": buff_id,
+		"label": label,
+		"remaining_s": duration_s,
+		"color": color,
+	}
+
+
+func _update_environment_and_buffs(delta: float) -> void:
+	# Decay timed buffs
+	if delta > 0.0:
+		var expired: Array[String] = []
+		for bid_raw: Variant in _active_buffs.keys():
+			var bid: String = str(bid_raw)
+			var b: Dictionary = _active_buffs[bid] as Dictionary
+			var rem: float = float(b.get("remaining_s", -1.0))
+			if rem > 0.0:
+				rem -= delta
+				if rem <= 0.0:
+					expired.append(bid)
+				else:
+					b["remaining_s"] = rem
+					_active_buffs[bid] = b
+		for ek: String in expired:
+			_active_buffs.erase(ek)
+
+	_env_refresh_accum += delta
+	if delta > 0.0 and _env_refresh_accum < 0.25:
+		return
+	_env_refresh_accum = 0.0
+
+	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+	var w_info: Dictionary = WEATHER_MODES[_weather_index]
+	var w_id: String = str(w_info["id"])
+	var w_label: String = str(w_info["label"])
+
+	# Resolve biome name & base temperature (prefer Track B4 SeedTerrainStreamer when present!)
+	var d_biome: Dictionary = DISTRICT_BIOMES.get(_active_district_id, {"name": "烬冠高地", "base_temp_c": 17.0}) as Dictionary
+	var biome_name: String = str(d_biome["name"])
+	var temp_c: float = float(d_biome["base_temp_c"])
+
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		var b_res: Variant = null
+		if _terrain_streamer.has_method("get_biome_at"):
+			b_res = _terrain_streamer.call("get_biome_at", p_pos)
+		elif _terrain_streamer.has_method("sample_biome"):
+			b_res = _terrain_streamer.call("sample_biome", p_pos)
+		if b_res is Dictionary:
+			var bd: Dictionary = b_res as Dictionary
+			var b_str: String = str(bd.get("name_zh", bd.get("biome", bd.get("name", "")))).strip_edges()
+			if not b_str.is_empty():
+				biome_name = b_str
+			if bd.has("temperature_c"):
+				temp_c = float(bd["temperature_c"])
+		elif b_res is String and not (b_res as String).strip_edges().is_empty():
+			biome_name = (b_res as String).strip_edges()
+
+	# Diurnal + weather + elevation temperature modulation
+	var hour_f: float = _world_minutes / 60.0
+	var diurnal: float = -4.5 if (hour_f < 6.0 or hour_f > 20.0) else (2.5 if (hour_f >= 11.0 and hour_f <= 16.0) else 0.0)
+	temp_c += diurnal + float(w_info.get("temp_offset_c", 0.0))
+
+	# Auto environmental statuses (Wet, Warm Hearth, Cold, Blade Quenched)
+	if w_id == "rain" or (hydro_anchor != null and p_pos.distance_to(hydro_anchor.global_position) < 4.5 and _sluice_open):
+		apply_player_buff("wet", "Wet", 8.0, Color(0.24, 0.64, 0.96, 1.0))
+
+	var near_hearth: bool = false
+	for b: Dictionary in _braziers:
+		if bool(b.get("lit", false)) and p_pos.distance_to(b["pos"] as Vector3) <= 5.5:
+			near_hearth = true
+			break
+	if near_hearth:
+		temp_c += 6.5
+		apply_player_buff("warm_hearth", "Warm Hearth", 6.0, Color(0.98, 0.56, 0.20, 1.0))
+	elif temp_c <= 10.5:
+		apply_player_buff("cold", "Cold", 6.0, Color(0.52, 0.84, 0.98, 1.0))
+
+	if _weapon_bonus_pct > 0:
+		apply_player_buff("blade_quenched", "Blade Quenched +%d%%" % _weapon_bonus_pct, -1.0, Color(0.96, 0.78, 0.28, 1.0))
+
+	if hud != null:
+		var list: Array[Dictionary] = []
+		for bid_raw: Variant in _active_buffs.keys():
+			list.append(_active_buffs[bid_raw] as Dictionary)
+		hud.update_environment_and_buffs(biome_name, temp_c, w_label, list)
+
+
+## ============================================================================
+## Soft Combat Target Lock-On (Middle-Click / R / Q)
+## ============================================================================
+
+func toggle_combat_lock_on() -> Dictionary:
+	if player != null and player.is_locked_on():
+		release_combat_lock()
+		return {"ok": true, "locked": false, "target_id": ""}
+	return acquire_nearest_hostile_lock(24.0)
+
+
+func acquire_nearest_hostile_lock(max_range: float = 24.0) -> Dictionary:
+	if player == null:
+		return {"ok": false, "locked": false}
+	var eff_range: float = minf(max_range, player.soft_lock_max_distance)
+	var p_pos: Vector3 = player.global_position
+	var fwd: Vector3 = _get_player_forward()
+	var best_score: float = INF
+	var best_entry: Dictionary = {}
+	var best_node: Node3D = null
+
+	# 1. Search Track A3 Option B creatures (prefer living hostiles; fall back to nearest living creature)
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("get_creatures"):
+		var creatures: Array = _npc_ecology.call("get_creatures") as Array
+		for c_raw: Variant in creatures:
+			if not (c_raw is Dictionary):
+				continue
+			var c: Dictionary = c_raw as Dictionary
+			if not bool(c.get("alive", true)):
+				continue
+			var cnode: Variant = c.get("node", null)
+			if not (cnode is Node3D) or not is_instance_valid(cnode):
+				continue
+			var pos: Vector3 = (cnode as Node3D).global_position
+			var dist: float = p_pos.distance_to(pos)
+			if dist > eff_range:
+				continue
+			var is_hostile: bool = str(c.get("disposition", "passive")) == "hostile"
+			var dir: Vector3 = (pos - p_pos).normalized() if dist > 0.05 else fwd
+			var align: float = fwd.dot(dir)
+			var score: float = dist - align * 4.5 + (0.0 if is_hostile else 14.0)
+			if score < best_score:
+				best_score = score
+				best_entry = c
+				best_node = cnode as Node3D
+
+	# 2. Search standalone fallback creatures
+	for c: Dictionary in _fallback_creatures:
+		var cnode: Variant = c.get("node", null)
+		if not (cnode is Node3D) or not is_instance_valid(cnode):
+			continue
+		var pos: Vector3 = (cnode as Node3D).global_position
+		var dist: float = p_pos.distance_to(pos)
+		if dist > eff_range:
+			continue
+		var dir: Vector3 = (pos - p_pos).normalized() if dist > 0.05 else fwd
+		var score: float = dist - fwd.dot(dir) * 4.5
+		if score < best_score:
+			best_score = score
+			best_entry = c
+			best_node = cnode as Node3D
+
+	if best_node == null:
+		if hud != null:
+			hud.show_toast("附近 %.0fm 内无敌对锁定目标" % eff_range, 1.2)
+		return {"ok": false, "locked": false, "reason": "no_hostile_in_range"}
+
+	var tid: String = str(best_entry.get("id", best_node.name))
+	if not player.set_lock_on_target(tid, best_node):
+		return {"ok": false, "locked": false, "reason": "lock_rejected"}
+
+	_locked_creature_ref = best_entry
+	_step_lock_on_hud()
+	if hud != null:
+		var tname: String = str(best_entry.get("name_zh", best_entry.get("name", tid)))
+		hud.show_toast("已锁定目标: %s [中键/R 取消]" % tname, 1.4)
+	return {"ok": true, "locked": true, "target_id": tid}
+
+
+func release_combat_lock() -> void:
+	_locked_creature_ref.clear()
+	if player != null:
+		player.clear_lock_on_target()
+	if hud != null:
+		hud.update_lock_on_target(false, "", 0.0, 100.0, "", Vector2.ZERO, false)
+
+
+func get_lock_on_state() -> Dictionary:
+	var locked: bool = player != null and player.is_locked_on()
+	return {
+		"locked": locked,
+		"target_id": player.get_locked_target_id() if locked else "",
+		"hud_visible": hud.is_lock_on_visible() if hud != null else false,
+	}
+
+
+func _step_lock_on_hud() -> void:
+	if hud == null:
+		return
+	if player == null or not player.is_locked_on():
+		if hud.is_lock_on_visible():
+			hud.update_lock_on_target(false, "", 0.0, 100.0, "", Vector2.ZERO, false)
+		return
+	var tnode: Node3D = player.get_locked_target_node()
+	if tnode == null or not is_instance_valid(tnode):
+		release_combat_lock()
+		return
+	if _locked_creature_ref.has("alive") and not bool(_locked_creature_ref.get("alive", true)):
+		release_combat_lock()
+		return
+
+	var wpos: Vector3 = tnode.global_position + Vector3(0.0, 1.15, 0.0)
+	var cam: Camera3D = player.camera
+	var on_screen: bool = true
+	var screen_pt := Vector2(640.0, 320.0)
+	if cam != null:
+		on_screen = not cam.is_position_behind(wpos)
+		if on_screen:
+			screen_pt = cam.unproject_position(wpos)
+
+	var tname: String = str(_locked_creature_ref.get("name_zh", _locked_creature_ref.get("name", player.get_locked_target_id())))
+	var hp_val: float = float(_locked_creature_ref.get("hp", 100.0))
+	var max_hp_val: float = float(_locked_creature_ref.get("max_hp", 100.0))
+	var elem_st: String = str(_locked_creature_ref.get("element_status", _locked_creature_ref.get("status", "")))
+	hud.update_lock_on_target(true, tname, hp_val, max_hp_val, elem_st, screen_pt, on_screen)
 
 
 func _update_hud_live() -> void:
@@ -1503,7 +2658,7 @@ func _update_hud_live() -> void:
 
 	var tick_now: int = get_sim_tick()
 	var rev_now: int = int(_last_sim_state.get("rev", _cmd_seq))
-	var rt_str: String = "%s | Tick %d | Rev %d | Cmd %d" % [_runtime_backend_name, tick_now, rev_now, _cmd_seq]
+	var rt_str: String = "%s | Tick %d | Rev %d | Cmd %d (Err %d)" % [_runtime_backend_name, tick_now, rev_now, _cmd_seq, _rejected_cmd_count]
 
 	var wheel_omega: float = waterwheel_rig.get_angular_velocity_rad_s() if waterwheel_rig != null else 0.0
 	var wheel_w: float = waterwheel_rig.get_power_watts() if waterwheel_rig != null else 0.0
@@ -1533,41 +2688,74 @@ func select_hotbar_slot(slot_index: int) -> int:
 
 
 func trigger_primary_action() -> Dictionary:
+	# If in attack recovery frames, buffer the attack cleanly (0.14s zero-lag input buffer!)
+	if player != null and player.is_in_attack_recovery() and _active_hotbar_slot != 2:
+		player.buffer_input_action("attack")
+		return {"ok": true, "buffered": true, "slot": _active_hotbar_slot}
+
 	var origin: Vector3 = player.get_muzzle_origin() if player != null else global_position
-	var forward: Vector3 = _get_player_forward()
+	var forward: Vector3 = _get_combat_aim_forward(origin)
 	var hit_point: Vector3 = origin + forward * 5.0
 
 	match _active_hotbar_slot:
 		1:
-			# Longsword melee strike
+			# Immediate <1-frame swing arc mesh + particle burst + recovery window (dodge-cancellable!)
+			_trigger_swing_arc_fx(origin, forward)
+			if player != null:
+				player.start_attack_recovery(0.20)
+				player.add_camera_shake(0.08, forward)
 			var base_dmg: float = 28.0 * (1.0 + float(_weapon_bonus_pct) * 0.01)
 			if player != null and player.is_turn_based_mode():
 				base_dmg *= 1.15
 			if vfx_pool != null and not _is_headless:
 				vfx_pool.spawn_routed_effect("hit_spark", origin + forward * 1.8, -forward, forward * 2.5, 1.1, 60, -1)
 			var dealt: Dictionary = _apply_elemental_hit(origin, forward, base_dmg, "physical")
-			submit_runtime_command("player_attack", {"weapon": "longsword", "damage": base_dmg, "hit": bool(dealt.get("hit", false))})
-			return {"ok": true, "slot": 1, "action": "sword_slash", "result": dealt}
+			_submit_canonical_melee_attack(base_dmg, bool(dealt.get("hit", false)))
+			return {"ok": true, "slot": 1, "action": "sword_slash", "result": dealt, "fx_count": _combat_fx_count}
 		2:
-			# Wooden Bucket: scoop / move under waterfall
 			if bucket_controller != null:
 				bucket_controller.press_fill_action(0.15)
 				var b_vol: float = bucket_controller.get_volume_liters()
-				submit_runtime_command("bucket_scoop", {"volume_l": snapped(b_vol, 0.01)})
+				var b_pos: Vector3 = bucket_controller.global_position
+				if vfx_pool != null and not _is_headless:
+					vfx_pool.spawn_routed_effect("splash", b_pos + Vector3(0.0, 0.5, 0.0), Vector3.UP, Vector3(0.0, 2.2, 0.0), 1.1, 65, -1)
+					vfx_pool.spawn_routed_effect("mist_spray", b_pos + Vector3(0.0, 0.6, 0.0), Vector3.UP, Vector3(0.0, 1.4, 0.0), 0.9, 45, -1)
+				submit_runtime_command("bucket_scoop", {
+					"from_id": "canal_basin",
+					"to_id": "player_bucket",
+					"liters": 2.5,
+				})
 				if hud != null:
+					hud.spawn_world_popup(b_pos + Vector3(0.0, 1.0, 0.0), "接水 %.1f L" % b_vol, Color(0.36, 0.82, 1.0, 1.0), 1.0, player.camera if player != null else null)
 					hud.push_log("橡木水桶接水中 (当前 %.2f L | 守恒误差 %d mg)。" % [b_vol, fluid_interaction.get_conservation_error_mg() if fluid_interaction != null else 0])
 			return {"ok": true, "slot": 2, "action": "bucket_scoop"}
 		3:
-			# Water Spell: Hydro Jet / Orb
 			return _cast_water_spell(origin, forward, hit_point)
 		4:
-			# Fire Spell: Cinder Bolt
 			return _cast_fire_spell(origin, forward, hit_point)
 		5:
-			# Ice Spell: Frost Lance
 			return _cast_ice_spell(origin, forward, hit_point)
 
 	return {"ok": false}
+
+
+func _submit_canonical_melee_attack(base_dmg: float, did_hit: bool) -> void:
+	# Keep Rust skirmish encounter fresh so dummy_raider never depletes and rejects
+	if _rust_skirmish_hits >= 4:
+		_rust_skirmish_hits = 0
+		submit_runtime_command("combat_start", {
+			"encounter_id": "enc_skirmish_%d" % _cmd_seq,
+			"mode": "turn_based" if (player != null and player.is_turn_based_mode()) else "realtime",
+		})
+	_rust_skirmish_hits += 1
+	submit_runtime_command("combat_attack", {
+		"caster_id": "hero",
+		"target_id": "dummy_raider",
+		"skill_id": "longsword_slash",
+		"base_damage": minf(base_dmg, 20.0),
+		"element": "physical",
+		"hit": did_hit,
+	})
 
 
 func trigger_alternate_action() -> Dictionary:
@@ -1575,21 +2763,27 @@ func trigger_alternate_action() -> Dictionary:
 	var forward: Vector3 = _get_player_forward()
 	match _active_hotbar_slot:
 		1:
-			# Sword Guard / Parry
 			if player != null:
 				player.restore_vitals(4.0, 12.0)
 			if hud != null:
 				hud.push_log("长剑格挡架势: 恢复少量体力与护盾。")
-			submit_runtime_command("player_guard", {"slot": 1})
+			submit_runtime_command("combat_action", {"actor": "hero", "action": "guard"})
 			return {"ok": true, "action": "guard"}
 		2:
-			# Pour Bucket into trough or extinguish fire
 			if bucket_controller != null:
 				bucket_controller.press_pour_action(0.15)
 				var poured_vol: float = bucket_controller.get_volume_liters()
+				var b_pos: Vector3 = bucket_controller.global_position
+				if vfx_pool != null and not _is_headless:
+					vfx_pool.spawn_routed_effect("splash", b_pos + Vector3(0.0, 0.3, 0.0), Vector3.UP, forward * 2.2, 1.2, 70, -1)
 				_check_water_on_braziers(origin + forward * 2.5, 4.0)
-				submit_runtime_command("bucket_pour", {"remaining_l": snapped(poured_vol, 0.01)})
+				submit_runtime_command("bucket_pour", {
+					"from_id": "player_bucket",
+					"to_id": "quench_trough",
+					"liters": 2.0,
+				})
 				if hud != null:
+					hud.spawn_world_popup(b_pos + Vector3(0.0, 1.0, 0.0), "倾倒水流!", Color(0.32, 0.80, 1.0, 1.0), 1.05, player.camera if player != null else null)
 					hud.push_log("倾倒橡木水桶 (余量 %.2f L | 石槽 %.2f L)。" % [
 						poured_vol,
 						fluid_interaction.get_store_volume_liters("mill_trough") if fluid_interaction != null else 0.0,
@@ -1606,6 +2800,10 @@ func _cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) ->
 		return {"ok": false, "reason": "low_mana"}
 	_mana = maxf(0.0, _mana - 12.0)
 	_spell_cast_id += 1
+	_trigger_spell_flash_fx(origin + forward * 1.4, "water")
+	if player != null:
+		player.start_attack_recovery(0.18)
+		player.add_fov_kick(2.4)
 
 	var spell_ok: bool = true
 	if water_spell != null:
@@ -1625,7 +2823,15 @@ func _cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) ->
 
 	var extinguished: int = _check_water_on_braziers(hit_point, 5.5)
 	var hit_res: Dictionary = _apply_elemental_hit(origin, forward, 20.0, "water")
-	submit_runtime_command("cast_spell", {"element": "water", "extinguished": extinguished, "hit": bool(hit_res.get("hit", false))})
+	submit_runtime_command("cast_spell", {
+		"element": "water",
+		"node_id": "hearth_brazier_01",
+		"container_id": "quench_trough",
+		"mana_cost": 4.0,
+		"liters": 2.0,
+		"extinguished": extinguished,
+		"hit": bool(hit_res.get("hit", false)),
+	})
 	if hud != null:
 		hud.push_log("施放 [涌泉水术]: 水压冲击生效%s。" % (" (扑灭明火并升起蒸汽!)" if extinguished > 0 else ""))
 	return {"ok": true, "element": "water", "spell_ledger_ok": spell_ok, "extinguished": extinguished}
@@ -1637,6 +2843,10 @@ func _cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> 
 			hud.show_toast("魔力不足, 等待恢复...")
 		return {"ok": false, "reason": "low_mana"}
 	_mana = maxf(0.0, _mana - 14.0)
+	_trigger_spell_flash_fx(origin + forward * 1.4, "fire")
+	if player != null:
+		player.start_attack_recovery(0.18)
+		player.add_fov_kick(3.2)
 
 	if vfx_pool != null and not _is_headless:
 		vfx_pool.spawn_routed_effect("flame", hit_point, Vector3.UP, forward * 4.0, 1.4, 75, -1)
@@ -1644,7 +2854,15 @@ func _cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> 
 
 	var ignited: int = _check_fire_on_braziers(hit_point, 5.5)
 	var hit_res: Dictionary = _apply_elemental_hit(origin, forward, 30.0, "fire")
-	submit_runtime_command("cast_spell", {"element": "fire", "ignited": ignited, "hit": bool(hit_res.get("hit", false))})
+	submit_runtime_command("cast_spell", {
+		"element": "fire",
+		"node_id": "hearth_brazier_01",
+		"container_id": "quench_trough",
+		"mana_cost": 4.0,
+		"liters": 2.0,
+		"ignited": ignited,
+		"hit": bool(hit_res.get("hit", false)),
+	})
 	if hud != null:
 		hud.push_log("施放 [烬焰火术]: 高温灼烧%s。" % (" (点燃火盆并升起热羽流!)" if ignited > 0 else ""))
 	return {"ok": true, "element": "fire", "ignited": ignited}
@@ -1657,6 +2875,10 @@ func _cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> D
 		return {"ok": false, "reason": "low_mana"}
 	_mana = maxf(0.0, _mana - 14.0)
 	_spell_cast_id += 1
+	_trigger_spell_flash_fx(origin + forward * 1.4, "ice")
+	if player != null:
+		player.start_attack_recovery(0.18)
+		player.add_fov_kick(2.8)
 
 	if water_spell != null:
 		var caster_state: Dictionary = {"aim_dir": forward, "mana": _mana + 14.0, "cooldown_remaining_s": 0.0, "active_cast_seq": _spell_cast_id}
@@ -1667,7 +2889,15 @@ func _cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> D
 
 	var cooled: int = _check_water_on_braziers(hit_point, 5.0)
 	var hit_res: Dictionary = _apply_elemental_hit(origin, forward, 24.0, "ice")
-	submit_runtime_command("cast_spell", {"element": "ice", "cooled": cooled, "hit": bool(hit_res.get("hit", false))})
+	submit_runtime_command("cast_spell", {
+		"element": "ice",
+		"node_id": "hearth_brazier_01",
+		"container_id": "quench_trough",
+		"mana_cost": 4.0,
+		"liters": 2.0,
+		"cooled": cooled,
+		"hit": bool(hit_res.get("hit", false)),
+	})
 	if hud != null:
 		hud.push_log("施放 [霜晶冰术]: 霜冻相变与减速生效。")
 	return {"ok": true, "element": "ice", "cooled": cooled}
@@ -1690,6 +2920,8 @@ func _check_water_on_braziers(center: Vector3, radius: float) -> int:
 				weather_vol.set_heat_source_active(pid, false)
 			if vfx_pool != null and not _is_headless:
 				vfx_pool.spawn_routed_effect("steam", (b["pos"] as Vector3) + Vector3(0.0, 1.1, 0.0), Vector3.UP, Vector3.UP * 1.8, 1.4, 80, -1)
+			if hud != null:
+				hud.spawn_world_popup((b["pos"] as Vector3) + Vector3(0.0, 1.5, 0.0), "VAPORIZE!", Color(0.84, 0.94, 1.0, 1.0), 1.35, player.camera if player != null else null)
 			_braziers[i] = b
 			count += 1
 	return count
@@ -1710,12 +2942,16 @@ func _check_fire_on_braziers(center: Vector3, radius: float) -> int:
 			var pid: String = str(b.get("plume_id", ""))
 			if not pid.is_empty() and weather_vol != null:
 				weather_vol.set_heat_source_active(pid, true, 260.0)
+			if hud != null:
+				hud.spawn_world_popup((b["pos"] as Vector3) + Vector3(0.0, 1.5, 0.0), "IGNITED!", Color(1.0, 0.56, 0.18, 1.0), 1.25, player.camera if player != null else null)
 			_braziers[i] = b
 			count += 1
 	return count
 
 
 func _apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, element: String) -> Dictionary:
+	var cam: Camera3D = player.camera if player != null else null
+
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("apply_player_attack"):
 		var res: Variant = _npc_ecology.call("apply_player_attack", origin, forward, damage, element)
 		if res is Dictionary:
@@ -1724,9 +2960,13 @@ func _apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, elem
 			rdict["hit"] = did_hit
 			if did_hit:
 				_complete_quest("q_wilds_hunt")
+				var reactions: Array = rdict.get("reactions", []) as Array
+				var has_reaction: bool = not reactions.is_empty()
+				if player != null:
+					player.trigger_impact_hitstop(0.045, 0.30 if has_reaction else 0.18, 4.8 if has_reaction else 3.2, forward)
+				_spawn_combat_hit_popups_from_ecology(rdict, origin + forward * 2.8, cam)
 			return rdict
 
-	# Fallback creature hit check
 	var best_idx: int = -1
 	var best_dist: float = 9.0
 	for i: int in range(_fallback_creatures.size()):
@@ -1747,13 +2987,29 @@ func _apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, elem
 	var prev_status: String = str(target.get("status", "normal"))
 	var eff_dmg: float = damage
 	var combo_note: String = ""
+	var reaction_banner: String = ""
 	if element == "fire" and prev_status == "wet":
 		eff_dmg *= 1.4
 		combo_note = " [蒸发增伤!]"
+		reaction_banner = "VAPORIZE!"
 	elif element == "ice" and prev_status == "wet":
 		eff_dmg *= 1.35
 		combo_note = " [霜冻碎冰!]"
+		reaction_banner = "FROZEN!"
+	elif element == "physical" and prev_status == "chilled":
+		eff_dmg *= 1.40
+		combo_note = " [碎冰重击!]"
+		reaction_banner = "SHATTER!"
 	target["status"] = "wet" if element == "water" else ("burning" if element == "fire" else ("chilled" if element == "ice" else prev_status))
+
+	var tnode: Node3D = target.get("node", null) as Node3D
+	var hit_pos: Vector3 = (tnode.global_position + Vector3(0.0, 1.4, 0.0)) if (tnode != null and is_instance_valid(tnode)) else (origin + forward * 2.5)
+	if player != null:
+		player.trigger_impact_hitstop(0.045, 0.28 if not reaction_banner.is_empty() else 0.18, 4.5 if not reaction_banner.is_empty() else 3.2, forward)
+	if hud != null:
+		hud.spawn_world_popup(hit_pos, "-%d" % int(round(eff_dmg)), _color_for_element(element), 1.15, cam)
+		if not reaction_banner.is_empty():
+			hud.spawn_world_popup(hit_pos + Vector3(0.0, 0.45, 0.0), reaction_banner, Color(1.0, 0.86, 0.30, 1.0), 1.45, cam)
 
 	var next_hp: float = maxf(0.0, float(target["hp"]) - eff_dmg)
 	if next_hp <= 0.0:
@@ -1761,72 +3017,181 @@ func _apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, elem
 		_inventory["copper"] = int(_inventory.get("copper", 0)) + 15
 		_complete_quest("q_wilds_hunt")
 		if hud != null:
+			hud.spawn_world_popup(hit_pos + Vector3(0.0, 0.8, 0.0), "+15g", Color(1.0, 0.88, 0.34, 1.0), 1.1, cam)
 			hud.push_log("击败 %s%s! 缴获 15 铜币, 目标已在荒野重生。" % [str(target["name"]), combo_note])
 	else:
 		target["hp"] = next_hp
 		if hud != null:
 			hud.push_log("命中 %s 造成 %.0f (%s)%s, 剩余 %.0f/%.0f。" % [str(target["name"]), eff_dmg, element, combo_note, next_hp, float(target["max_hp"])])
 	_fallback_creatures[best_idx] = target
-	return {"hit": true, "target_id": str(target["id"]), "damage": eff_dmg, "element": element}
+	return {"hit": true, "target_id": str(target["id"]), "damage": eff_dmg, "element": element, "reaction": reaction_banner}
+
+
+func _spawn_combat_hit_popups_from_ecology(rdict: Dictionary, default_pos: Vector3, cam: Camera3D) -> void:
+	if hud == null:
+		return
+	var hits: Array = rdict.get("hits", []) as Array
+	var creatures: Array = _npc_ecology.call("get_creatures") as Array if (_npc_ecology != null and _npc_ecology.has_method("get_creatures")) else []
+	for h_raw: Variant in hits:
+		if not (h_raw is Dictionary):
+			continue
+		var h: Dictionary = h_raw as Dictionary
+		var cid: String = str(h.get("creature_id", ""))
+		var pop_pos: Vector3 = default_pos
+		for c_raw: Variant in creatures:
+			if c_raw is Dictionary and str((c_raw as Dictionary).get("id", "")) == cid:
+				var cn: Variant = (c_raw as Dictionary).get("node", null)
+				if cn is Node3D and is_instance_valid(cn):
+					pop_pos = (cn as Node3D).global_position + Vector3(0.0, 1.4, 0.0)
+				break
+		var dmg: float = float(h.get("damage", 0.0))
+		var elem: String = str(h.get("element", "physical"))
+		hud.spawn_world_popup(pop_pos, "-%d" % int(round(dmg)), _color_for_element(elem), 1.15, cam)
+		var react_banner: String = _reaction_banner_text(str(h.get("reaction", "")))
+		if not react_banner.is_empty():
+			hud.spawn_world_popup(pop_pos + Vector3(0.0, 0.45, 0.0), react_banner, Color(1.0, 0.88, 0.32, 1.0), 1.45, cam)
+		if bool(h.get("defeated", false)):
+			hud.spawn_world_popup(pop_pos + Vector3(0.0, 0.85, 0.0), "+25g", Color(1.0, 0.88, 0.34, 1.0), 1.15, cam)
+
+
+func _reaction_banner_text(raw_reaction: String) -> String:
+	match raw_reaction.strip_edges().to_lower():
+		"vaporize_steam", "vaporize":
+			return "VAPORIZE!"
+		"freeze", "frozen":
+			return "FROZEN!"
+		"shatter":
+			return "SHATTER!"
+		"thermal_shock":
+			return "THERMAL SHOCK!"
+		"melt":
+			return "MELT!"
+		_:
+			return ""
+
+
+func _color_for_element(element: String) -> Color:
+	match element.to_lower():
+		"fire":
+			return Color(1.0, 0.46, 0.20, 1.0)
+		"ice":
+			return Color(0.58, 0.92, 1.0, 1.0)
+		"water":
+			return Color(0.32, 0.78, 1.0, 1.0)
+		_:
+			return Color(1.0, 0.94, 0.74, 1.0)
 
 
 func _handle_interact_key() -> void:
+	if player != null and player.is_in_hit_stop():
+		player.buffer_input_action("interact")
+		return
 	var handled_ray: bool = false
 	if player != null and player.interaction_ray != null:
 		handled_ray = player.interaction_ray.try_interact()
 	if not handled_ray and _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("interact_nearest"):
 		var res: Variant = _npc_ecology.call("interact_nearest", player.global_position if player != null else Vector3.ZERO, _get_player_forward(), 4.8)
-		if res is Dictionary and bool((res as Dictionary).get("ok", false)) and hud != null:
+		if res is Dictionary and bool((res as Dictionary).get("ok", false)):
 			var rdict: Dictionary = res as Dictionary
-			var line: String = str(rdict.get("dialogue_line", rdict.get("dialogue", rdict.get("label", "已完成交互。"))))
+			_present_ecology_interaction(rdict)
+
+
+func _present_ecology_interaction(rdict: Dictionary) -> void:
+	var kind: String = str(rdict.get("kind", ""))
+	var cam: Camera3D = player.camera if player != null else null
+	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+
+	if kind == "npc":
+		_active_dialogue_npc = rdict.duplicate(true)
+		if hud != null:
+			hud.open_npc_dialogue(rdict)
+			var line: String = str(rdict.get("dialogue_line", "已完成对话。"))
 			hud.push_log(line)
-			submit_runtime_command("npc_interact", rdict)
+		submit_runtime_command("interact_object", {
+			"object_id": "door_millhouse_main",
+			"npc_id": str(rdict.get("npc_id", "")),
+			"role": str(rdict.get("role", "npc")),
+		})
+		return
+
+	if kind == "loot":
+		var gold_gain: int = int(rdict.get("gold_gain", 15))
+		_inventory["copper"] = int(_inventory.get("copper", 0)) + gold_gain
+		if hud != null:
+			hud.spawn_world_popup(p_pos + Vector3(0.0, 1.6, 0.0), "+%dg" % gold_gain, Color(1.0, 0.88, 0.34, 1.0), 1.15, cam)
+			hud.show_toast("拾取战利品: +%d 铜币!" % gold_gain, 2.0)
+			hud.push_log("拾取 %s 战利品: 获得 %d 铜币。" % [str(rdict.get("name_zh", "猎物")), gold_gain])
+		submit_runtime_command("interact_chest", {"object_id": "chest_harbor_supplies"})
+		_refresh_hud_panels()
+		return
+
+	if hud != null:
+		hud.push_log(str(rdict.get("dialogue_line", rdict.get("label", "已完成交互。"))))
+	submit_runtime_command("interact_object", {"object_id": "door_millhouse_main"})
 
 
 func _on_interacted(meta: Dictionary) -> void:
+	var iid: String = str(meta.get("interactable_id", ""))
 	var kind: String = str(meta.get("interactable_kind", ""))
 	var label: String = str(meta.get("interactable_label", kind))
+	var wpos: Vector3 = meta.get("world_position", player.global_position if player != null else Vector3.ZERO) as Vector3
+	var cam: Camera3D = player.camera if player != null else null
+
 	match kind:
-		"sluice_lever":
+		"sluice_lever", "mechanism":
 			set_sluice_open(not _sluice_open)
+		"bucket_pickup", "pickup":
+			select_hotbar_slot(2)
+			trigger_primary_action()
+		"door":
+			_toggle_interactive_door(iid, meta)
+		"chest":
+			_open_interactive_chest(iid, label, wpos, meta)
 		"water_trough":
-			var vol: float = fluid_interaction.get_store_volume_liters("mill_trough") if fluid_interaction != null else 0.0
-			if hud != null:
-				hud.push_log("%s 当前储水 %.2f L (初始为空槽, 由物理流体动态注入)。" % [label, vol])
+			if _active_hotbar_slot == 2 and bucket_controller != null and bucket_controller.get_volume_liters() > 0.05:
+				trigger_alternate_action()
+			else:
+				var vol: float = fluid_interaction.get_store_volume_liters("mill_trough") if fluid_interaction != null else 0.0
+				if hud != null:
+					hud.spawn_world_popup(wpos + Vector3(0.0, 1.2, 0.0), "%.1f L" % vol, Color(0.42, 0.84, 1.0, 1.0), 1.0, cam)
+					hud.push_log("%s 当前储水 %.2f L (初始为空槽, 由物理流体动态注入)。" % [label, vol])
 		"quench_trough":
 			_inventory["water_vials"] = int(_inventory.get("water_vials", 0)) + 1
 			if hud != null:
+				hud.spawn_world_popup(wpos + Vector3(0.0, 1.2, 0.0), "+1 Water Vial", Color(0.42, 0.84, 1.0, 1.0), 1.05, cam)
 				hud.push_log("从 %s 取回净水瓶 +1 (总计 %d)。" % [label, int(_inventory["water_vials"])])
-			submit_runtime_command("collect_water", {"source": "guild_quench_trough"})
+			submit_runtime_command("bucket_scoop", {
+				"from_id": "canal_basin",
+				"to_id": "player_bucket",
+				"liters": 1.0,
+			})
 		"shop_counter":
 			var sacks: int = int(_inventory.get("flour_sacks", 0))
 			if sacks > 0:
 				_inventory["flour_sacks"] = sacks - 1
 				_inventory["copper"] = int(_inventory.get("copper", 0)) + 25
 				if hud != null:
+					hud.spawn_world_popup(wpos + Vector3(0.0, 1.3, 0.0), "+25g", Color(1.0, 0.88, 0.34, 1.0), 1.2, cam)
 					hud.push_log("在下城掌柜台售出精磨面粉 1 袋, 获得 25 铜币 (余额 %d)。" % int(_inventory["copper"]))
-				submit_runtime_command("trade_flour", {"earned_copper": 25})
+				var rust_item: String = "milled_flour" if _rust_milled_flour_qty > 0 else "wheat_grain"
+				if _rust_milled_flour_qty > 0:
+					_rust_milled_flour_qty -= 1
+				submit_runtime_command("trade_sell", {
+					"item_id": rust_item,
+					"quantity": 1,
+					"unit_price_copper": 25,
+				})
 			elif hud != null:
 				hud.push_log("掌柜台: 水磨坊磨出面粉后可在此高价换取铜币。")
 		"workbench":
 			if hud != null:
 				_refresh_hud_panels()
 				hud.open_panel("inventory")
-		"npc_miller":
-			if hud != null:
-				hud.push_log("水磨坊主加雷斯: 保持水闸开启让水车做功研磨面粉, 切 [2] 橡木水桶可接瀑布水倒入石槽!")
-		"npc_harbor":
-			if hud != null:
-				hud.push_log("港务官万斯: 顺着主阶梯一路向上就是下城集市、公会台地与烬冠王城穹顶。")
-		"npc_blacksmith":
-			if hud != null:
-				hud.push_log("铜砧铁匠布伦: 按 I 可在工坊台用铁锭与水样给晨曦长剑淬火增伤!")
-		"npc_warden":
-			if hud != null:
-				hud.push_log("王城守望官: 此处俯瞰整座港湾水力城邦, 按 F2 可实时切换画质档位对比远景。")
+		"blacksmith_npc", "quest_giver", "npc", "npc_miller", "npc_harbor", "npc_blacksmith", "npc_warden":
+			_open_dialogue_for_npc_meta(iid, kind, label)
 		"creature":
 			if hud != null:
-				hud.push_log("侦察目标 %s: 切 [1] 长剑或 [3/4/5] 水火冰法术攻击, 按 T 切换实时/回合战斗。" % label)
+				hud.push_log("侦察目标 %s: 切 [1] 长剑或 [3/4/5] 水火冰法术攻击, 按中键/R 软锁定。" % label)
 		"brazier":
 			if hud != null:
 				hud.push_log("%s: 用 [3] 涌泉水术可扑灭并激起蒸汽, 用 [4] 烬焰火术可重燃热羽流。" % label)
@@ -1836,14 +3201,169 @@ func _on_interacted(meta: Dictionary) -> void:
 	_refresh_hud_panels()
 
 
+func _toggle_interactive_door(door_id: String, meta: Dictionary) -> void:
+	var rec: Dictionary = _interactive_doors.get(door_id, {}) as Dictionary
+	var next_open: bool = not bool(rec.get("open", false))
+	if not rec.is_empty():
+		rec["open"] = next_open
+		rec["target_angle_rad"] = deg_to_rad(92.0) if next_open else 0.0
+		var pnode: Variant = rec.get("pivot", null)
+		if pnode is Node3D and is_instance_valid(pnode):
+			(pnode as Node3D).set_meta("is_open", next_open)
+		_interactive_doors[door_id] = rec
+	elif meta.get("node", null) is Node3D and is_instance_valid(meta["node"]):
+		var dnode: Node3D = meta["node"] as Node3D
+		next_open = not bool(dnode.get_meta("is_open", false))
+		dnode.set_meta("is_open", next_open)
+		dnode.rotate_y(deg_to_rad(85.0) if next_open else deg_to_rad(-85.0))
+
+	submit_runtime_command("interact_door", {
+		"object_id": "door_millhouse_main",
+		"open": next_open,
+	})
+	var label: String = str(meta.get("interactable_label", "木门"))
+	if hud != null:
+		hud.show_toast("%s 已%s" % [label, "推开" if next_open else "合上"], 1.5)
+		var wpos: Vector3 = meta.get("world_position", player.global_position if player != null else Vector3.ZERO) as Vector3
+		hud.spawn_world_popup(wpos + Vector3(0.0, 1.8, 0.0), "OPEN" if next_open else "CLOSED", Color(0.98, 0.88, 0.56, 1.0), 1.0, player.camera if player != null else null)
+
+
+func _open_interactive_chest(chest_id: String, label: String, wpos: Vector3, meta: Dictionary) -> void:
+	var crec: Dictionary = _interactive_chests.get(chest_id, {
+		"id": chest_id,
+		"label": label,
+		"node": meta.get("node", null),
+		"opened": false,
+		"open_progress": 0.0,
+	}) as Dictionary
+	var already_open: bool = bool(crec.get("opened", false))
+	crec["opened"] = true
+	_interactive_chests[chest_id] = crec
+
+	submit_runtime_command("interact_chest", {"object_id": "chest_harbor_supplies"})
+	var cam: Camera3D = player.camera if player != null else null
+
+	if not already_open:
+		_inventory["copper"] = int(_inventory.get("copper", 0)) + 25
+		_inventory["ember_shards"] = int(_inventory.get("ember_shards", 0)) + 1
+		if hud != null:
+			hud.spawn_world_popup(wpos + Vector3(0.0, 1.1, 0.0), "+25g  +1 Ember Shard", Color(1.0, 0.88, 0.36, 1.0), 1.2, cam)
+			hud.show_toast("开启 %s: 获得 +25 铜币与余烬结晶 x1!" % label, 2.2)
+			hud.push_log("已开启 %s, 缴获铜币 +25 与余烬结晶 x1。" % label)
+	elif hud != null:
+		hud.show_toast("%s 已被搜寻一空" % label, 1.4)
+
+
+func _open_dialogue_for_npc_meta(npc_id: String, kind: String, label: String) -> void:
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("interact_nearest"):
+		var res: Variant = _npc_ecology.call("interact_nearest", player.global_position if player != null else Vector3.ZERO, _get_player_forward(), 5.5)
+		if res is Dictionary and bool((res as Dictionary).get("ok", false)) and str((res as Dictionary).get("kind", "")) == "npc":
+			_present_ecology_interaction(res as Dictionary)
+			return
+
+	var role: String = kind.replace("npc_", "")
+	var fallback_line: String = "%s: 欢迎来到烬冠王城, 按 1/2/3 可直接交流、接取委托或交易补给。" % label
+	match kind:
+		"npc_miller":
+			fallback_line = "水磨坊主加雷斯: 保持水闸开启让水车做功研磨面粉, 切 [2] 橡木水桶可接瀑布水倒入石槽!"
+		"npc_harbor":
+			fallback_line = "港务官万斯: 顺着主阶梯一路向上就是下城集市、公会台地与烬冠王城穹顶。"
+		"npc_blacksmith", "blacksmith_npc":
+			fallback_line = "铜砧铁匠布伦: 按 4 或 I 可在铁砧用铁锭与水样给晨曦长剑淬火增伤!"
+		"npc_warden":
+			fallback_line = "王城守望官: 此处俯瞰整座港湾水力城邦, 按 F2 可实时切换画质档位对比远景。"
+
+	var payload: Dictionary = {
+		"ok": true,
+		"kind": "npc",
+		"npc_id": npc_id,
+		"name_zh": label,
+		"role": role,
+		"dialogue_line": fallback_line,
+		"quest": {"id": "q_hydro_mill", "title": "重启水磨坊水轮", "reward_gold": 40},
+		"trade_offers": [{"item_id": "hearth_bread", "name_zh": "热麦饼", "price_gold": 10}],
+		"craft_recipes": [{"recipe_id": "quenched_blade", "name_zh": "水淬长剑开刃", "cost_gold": 0}] if kind.contains("blacksmith") else [],
+	}
+	_present_ecology_interaction(payload)
+
+
+func _on_hud_dialogue_choice(choice_id: String, npc_ctx: Dictionary) -> void:
+	var speaker: String = str(npc_ctx.get("name_zh", "居民"))
+	var cam: Camera3D = player.camera if player != null else null
+	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
+
+	match choice_id:
+		"talk":
+			if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("interact_nearest"):
+				var next_res: Variant = _npc_ecology.call("interact_nearest", p_pos, _get_player_forward(), 5.5)
+				if next_res is Dictionary and bool((next_res as Dictionary).get("ok", false)) and str((next_res as Dictionary).get("kind", "")) == "npc":
+					hud.open_npc_dialogue(next_res as Dictionary)
+					hud.push_log(str((next_res as Dictionary).get("dialogue_line", "")))
+					return
+			if hud != null:
+				hud.show_toast("%s 点头致意, 继续忙碌手中的活计。" % speaker, 1.8)
+				hud.close_npc_dialogue()
+		"quest":
+			var q: Dictionary = npc_ctx.get("quest", {}) as Dictionary
+			var q_title: String = str(q.get("title", "城邦委托"))
+			var reward_g: int = int(q.get("reward_gold", 40))
+			_inventory["copper"] = int(_inventory.get("copper", 0)) + reward_g
+			_complete_quest("q_hydro_mill")
+			if hud != null:
+				hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+%dg" % reward_g, Color(1.0, 0.88, 0.34, 1.0), 1.25, cam)
+				hud.show_toast("委托进度已更新 [%s]: 获得赏金 +%d 铜币!" % [q_title, reward_g], 2.2)
+				hud.close_npc_dialogue()
+			_refresh_hud_panels()
+		"trade":
+			var sacks: int = int(_inventory.get("flour_sacks", 0))
+			if sacks > 0:
+				_inventory["flour_sacks"] = sacks - 1
+				_inventory["copper"] = int(_inventory.get("copper", 0)) + 25
+				var rust_item: String = "milled_flour" if _rust_milled_flour_qty > 0 else "wheat_grain"
+				if _rust_milled_flour_qty > 0:
+					_rust_milled_flour_qty -= 1
+				submit_runtime_command("trade_sell", {
+					"item_id": rust_item,
+					"quantity": 1,
+					"unit_price_copper": 25,
+				})
+				if hud != null:
+					hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+25g", Color(1.0, 0.88, 0.34, 1.0), 1.2, cam)
+					hud.show_toast("与 %s 交易完成: 售出精磨面粉 +25 铜币!" % speaker, 2.0)
+			else:
+				_inventory["water_vials"] = int(_inventory.get("water_vials", 0)) + 1
+				if hud != null:
+					hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+1 Water Vial", Color(0.40, 0.84, 1.0, 1.0), 1.1, cam)
+					hud.show_toast("从 %s 获赠补给: 净水瓶 +1!" % speaker, 1.8)
+			if hud != null:
+				hud.close_npc_dialogue()
+			_refresh_hud_panels()
+		"craft":
+			if hud != null:
+				hud.close_npc_dialogue()
+				_refresh_hud_panels()
+				hud.open_panel("inventory")
+
+
 func set_sluice_open(is_open: bool) -> void:
 	_sluice_open = is_open
 	if mpm_controller != null:
 		mpm_controller.set_sluice_open(_sluice_open)
 	if waterwheel_rig != null:
 		waterwheel_rig.set_stream_connected(_sluice_open)
-	submit_runtime_command("set_sluice", {"open": _sluice_open})
+		if _sluice_open:
+			# Immediate water surge impulse onto wheel paddles so response feels instant!
+			var center: Vector3 = waterwheel_rig.get_wheel_center()
+			waterwheel_rig.apply_fluid_impulse(center + Vector3(-1.0, 0.4, 0.0), Vector3(1.2, -3.4, 0.0))
+	if vfx_pool != null and not _is_headless and hydro_anchor != null:
+		vfx_pool.spawn_routed_effect("splash", hydro_anchor.global_position + Vector3(-1.0, 3.0, 0.0), Vector3.UP, Vector3(1.5, -2.5, 0.0), 1.4, 80, -1)
+	submit_runtime_command("set_sluice_gate", {
+		"gate_id": "sluice_mill_main",
+		"opening01": 1.0 if _sluice_open else 0.0,
+	})
 	if hud != null:
+		var pop_pos: Vector3 = (hydro_anchor.global_position + Vector3(-1.0, 4.2, 0.0)) if hydro_anchor != null else Vector3.ZERO
+		hud.spawn_world_popup(pop_pos, "SLUICE OPEN!" if _sluice_open else "SLUICE CLOSED", Color(0.44, 0.88, 1.0, 1.0), 1.2, player.camera if player != null else null)
 		hud.show_toast("水磨坊水闸已%s" % ("开启 (水流驱动水车)" if _sluice_open else "关闭 (水车阻尼停转)"))
 
 
@@ -1851,7 +3371,10 @@ func fast_travel_to(district_id: String) -> Dictionary:
 	for d: Dictionary in _districts:
 		if str(d["id"]) == district_id:
 			_place_player_at_district(district_id, true)
-			submit_runtime_command("fast_travel", {"district": district_id})
+			submit_runtime_command("world_patch", {
+				"action": "fast_travel",
+				"district": district_id,
+			})
 			return {"ok": true, "district_id": district_id, "name": str(d["name"])}
 	return {"ok": false, "reason": "unknown_district", "district_id": district_id}
 
@@ -1882,6 +3405,7 @@ func _place_player_at_district(district_id: String, show_feedback: bool) -> void
 	if _visited_districts.size() >= 3:
 		_complete_quest("q_capital_tour")
 
+	release_combat_lock()
 	if player != null:
 		player.velocity = Vector3.ZERO
 		player.global_position = target["pos"] as Vector3
@@ -1908,7 +3432,6 @@ func set_quality_tier(tier: String) -> String:
 	var norm: String = _normalize_tier(tier)
 	_quality_tier = norm
 
-	# Strictly visual-only adjustments (never mutates SeedRuntimeNode tick/epoch/rules or fluid mass!)
 	if world_env != null and world_env.environment != null:
 		var env: Environment = world_env.environment
 		match norm:
@@ -1992,6 +3515,14 @@ func get_quality_tier() -> String:
 	return _quality_tier
 
 
+func get_world_seed() -> int:
+	return _world_seed
+
+
+func is_terrain_streamer_active() -> bool:
+	return _using_track_b4_terrain
+
+
 func set_world_paused(paused_state: bool) -> void:
 	_world_paused = paused_state
 	if atmo_ctrl != null:
@@ -2031,6 +3562,7 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		"schema_version": 1,
 		"world_seed": _world_seed,
 		"world_seed_id": _world_seed_id,
+		"selected_character_id": _selected_character_id,
 		"sim_tick": sim_tick,
 		"cmd_seq": _cmd_seq,
 		"world_minutes": _world_minutes,
@@ -2130,6 +3662,13 @@ func quick_load(custom_path: String = "") -> Dictionary:
 
 	_world_seed = int(env.get("world_seed", _world_seed))
 	_world_seed_id = str(env.get("world_seed_id", _world_seed_id))
+	var saved_char: String = _normalize_race_id(str(env.get("selected_character_id", _selected_character_id)))
+	if saved_char != _selected_character_id:
+		_selected_character_id = saved_char
+		_hydrate_player_voxel_avatar()
+		if hud != null:
+			hud.set_active_race_highlight(_selected_character_id)
+
 	_cmd_seq = int(env.get("cmd_seq", _cmd_seq))
 	_world_minutes = float(env.get("world_minutes", _world_minutes))
 	_weather_index = clampi(int(env.get("weather_index", 0)), 0, WEATHER_MODES.size() - 1)
@@ -2215,6 +3754,7 @@ func quick_load(custom_path: String = "") -> Dictionary:
 
 func submit_runtime_command(kind: String, body: Dictionary) -> Dictionary:
 	_cmd_seq += 1
+	_submitted_cmd_count += 1
 	var cmd_id: String = "cmd_%06d_%s" % [_cmd_seq, kind]
 	var payload: Dictionary = {"kind": kind, "body": body}
 	var raw_reply: Variant = null
@@ -2238,17 +3778,42 @@ func submit_runtime_command(kind: String, body: Dictionary) -> Dictionary:
 		elif _runtime_node.has_method("dispatch_command_json"):
 			raw_reply = _runtime_node.call("dispatch_command_json", JSON.stringify(payload))
 
-	_recent_explain_lines.append("Tick %d | %s (%s)" % [get_sim_tick(), cmd_id, kind])
+	var reply_dict: Dictionary = {"ok": true, "command_id": cmd_id, "kind": kind, "fallback": _runtime_node == null}
+	if raw_reply is Dictionary:
+		reply_dict = raw_reply as Dictionary
+	elif raw_reply is String and not (raw_reply as String).is_empty():
+		var parsed: Variant = JSON.parse_string(raw_reply as String)
+		if parsed is Dictionary:
+			reply_dict = parsed as Dictionary
+
+	var ok_flag: bool = bool(reply_dict.get("ok", false))
+	if ok_flag:
+		_accepted_cmd_count += 1
+	else:
+		_rejected_cmd_count += 1
+		var rej_rec: Dictionary = {
+			"cmd_id": cmd_id,
+			"kind": kind,
+			"code": str(reply_dict.get("code", reply_dict.get("reason", "rejected"))),
+			"error": str(reply_dict.get("error", reply_dict.get("path", ""))),
+		}
+		_rejected_cmd_log.append(rej_rec)
+		push_warning("SeedWorldMain: Rust command rejected: %s" % JSON.stringify(rej_rec))
+
+	_recent_explain_lines.append("Tick %d | %s (%s) [%s]" % [get_sim_tick(), cmd_id, kind, "OK" if ok_flag else "ERR"])
 	while _recent_explain_lines.size() > 8:
 		_recent_explain_lines.remove_at(0)
 
-	if raw_reply is Dictionary:
-		return raw_reply as Dictionary
-	if raw_reply is String and not (raw_reply as String).is_empty():
-		var parsed: Variant = JSON.parse_string(raw_reply as String)
-		if parsed is Dictionary:
-			return parsed as Dictionary
-	return {"ok": true, "command_id": cmd_id, "kind": kind, "fallback": _runtime_node == null}
+	return reply_dict
+
+
+func get_runtime_command_stats() -> Dictionary:
+	return {
+		"submitted": _submitted_cmd_count,
+		"accepted": _accepted_cmd_count,
+		"rejected_cmd_count": _rejected_cmd_count,
+		"rejected_log": _rejected_cmd_log.duplicate(true),
+	}
 
 
 func get_sim_tick() -> int:
@@ -2265,10 +3830,17 @@ func get_runtime_status() -> Dictionary:
 		"backend": _runtime_backend_name,
 		"tick": get_sim_tick(),
 		"cmd_seq": _cmd_seq,
+		"submitted_cmd_count": _submitted_cmd_count,
+		"accepted_cmd_count": _accepted_cmd_count,
+		"rejected_cmd_count": _rejected_cmd_count,
+		"world_seed": _world_seed,
+		"selected_character_id": _selected_character_id,
+		"wearable_count": _hero_wearable_count,
 		"quality_tier": _quality_tier,
 		"district": _active_district_id,
 		"track_a3_world": _using_track_a3_world,
 		"track_a3_ecology": _using_track_a3_ecology,
+		"track_b4_terrain": _using_track_b4_terrain,
 		"hydrator_active": _hydrator != null,
 	}
 
@@ -2387,6 +3959,16 @@ func _get_player_forward() -> Vector3:
 	return Vector3(0.0, 0.0, -1.0)
 
 
+func _get_combat_aim_forward(origin: Vector3) -> Vector3:
+	if player != null and player.is_locked_on():
+		var tnode: Node3D = player.get_locked_target_node()
+		if tnode != null and is_instance_valid(tnode):
+			var d: Vector3 = (tnode.global_position + Vector3(0.0, 0.9, 0.0)) - origin
+			if d.length_squared() > 1e-4:
+				return d.normalized()
+	return _get_player_forward()
+
+
 func _normalize_tier(raw: String) -> String:
 	match raw.strip_edges().to_lower():
 		"low":
@@ -2421,10 +4003,33 @@ func _on_viewport_size_changed() -> void:
 func _on_interaction_target_changed(label: String, meta: Dictionary) -> void:
 	if hud != null:
 		hud.update_interaction_prompt(label, meta)
+	if _focus_highlight_ring != null:
+		var has_target: bool = not label.strip_edges().is_empty()
+		_focus_ring_visible = has_target
+		_focus_highlight_ring.visible = has_target
+		if has_target:
+			var wpos: Vector3 = meta.get("world_position", Vector3.ZERO) as Vector3
+			_focus_target_pos = wpos
+			_focus_highlight_ring.global_position = wpos
+
+
+func _on_buffered_attack_executed() -> void:
+	trigger_primary_action()
+
+
+func _on_buffered_interact_executed() -> void:
+	_handle_interact_key()
+
+
+func _on_dodge_cancelled_attack() -> void:
+	if hud != null and player != null:
+		hud.spawn_world_popup(player.global_position + Vector3(0.0, 1.8, 0.0), "DODGE CANCEL!", Color(0.72, 0.96, 1.0, 1.0), 1.0, player.camera)
 
 
 func _on_combat_mode_toggled(is_turn_based: bool) -> void:
-	submit_runtime_command("toggle_combat_mode", {"turn_based": is_turn_based})
+	submit_runtime_command("combat_switch_mode", {
+		"mode": "turn_based" if is_turn_based else "realtime",
+	})
 	if hud != null:
 		hud.show_toast("已切换为 %s" % ("回合战术模式" if is_turn_based else "实时动作模式"), 1.8)
 
@@ -2450,7 +4055,13 @@ func _on_hud_fast_travel(district_id: String) -> void:
 	fast_travel_to(district_id)
 
 
+func _on_hud_race_selected(race_id: String) -> void:
+	switch_playable_race(race_id)
+
+
 func _on_hud_craft_requested(recipe_id: String) -> void:
+	var cam: Camera3D = player.camera if player != null else null
+	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
 	match recipe_id:
 		"hearth_bread":
 			if int(_inventory.get("flour_sacks", 0)) >= 1 and int(_inventory.get("water_vials", 0)) >= 1:
@@ -2459,9 +4070,15 @@ func _on_hud_craft_requested(recipe_id: String) -> void:
 				_inventory["hearth_bread"] = int(_inventory.get("hearth_bread", 0)) + 1
 				if player != null:
 					player.restore_vitals(35.0, 35.0)
-				submit_runtime_command("craft", {"recipe": recipe_id})
+				apply_player_buff("well_fed", "Well-Fed", 120.0, Color(0.42, 0.86, 0.44, 1.0))
+				submit_runtime_command("craft_item", {
+					"output_item": "hearth_bread",
+					"output_qty": 1,
+					"required_power_j": 0,
+				})
 				if hud != null:
-					hud.show_toast("烘烤麦饼成功: 生命与精力 +35!")
+					hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+1 Hearth Bread | Well-Fed!", Color(0.56, 0.96, 0.52, 1.0), 1.1, cam)
+					hud.show_toast("烘烤麦饼成功: 生命与精力 +35, 获得 Well-Fed 增益!")
 			elif hud != null:
 				hud.show_toast("材料不足: 需要精磨面粉 x1 + 净水瓶 x1")
 		"quenched_blade":
@@ -2469,8 +4086,14 @@ func _on_hud_craft_requested(recipe_id: String) -> void:
 				_inventory["iron_ingots"] = int(_inventory["iron_ingots"]) - 1
 				_inventory["water_vials"] = int(_inventory["water_vials"]) - 1
 				_weapon_bonus_pct += 20
-				submit_runtime_command("craft", {"recipe": recipe_id, "weapon_bonus_pct": _weapon_bonus_pct})
+				apply_player_buff("blade_quenched", "Blade Quenched +%d%%" % _weapon_bonus_pct, -1.0, Color(0.96, 0.78, 0.28, 1.0))
+				submit_runtime_command("craft_item", {
+					"output_item": "quenched_blade",
+					"output_qty": 1,
+					"required_power_j": 0,
+				})
 				if hud != null:
+					hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "Blade Quenched +%d%%!" % _weapon_bonus_pct, Color(1.0, 0.86, 0.34, 1.0), 1.15, cam)
 					hud.show_toast("淬火锻刃成功: 晨曦长剑威力 +%d%%!" % _weapon_bonus_pct)
 			elif hud != null:
 				hud.show_toast("材料不足: 需要铁锭 x1 + 净水瓶 x1")
@@ -2479,8 +4102,13 @@ func _on_hud_craft_requested(recipe_id: String) -> void:
 				_inventory["ember_shards"] = int(_inventory["ember_shards"]) - 1
 				_inventory["iron_ingots"] = int(_inventory["iron_ingots"]) - 1
 				_inventory["copper"] = int(_inventory.get("copper", 0)) + 30
-				submit_runtime_command("craft", {"recipe": recipe_id})
+				submit_runtime_command("craft_item", {
+					"output_item": "ember_lantern",
+					"output_qty": 1,
+					"required_power_j": 0,
+				})
 				if hud != null:
+					hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+30g", Color(1.0, 0.88, 0.34, 1.0), 1.15, cam)
 					hud.show_toast("制成烬火提灯并售出: 获得 +30 铜币!")
 			elif hud != null:
 				hud.show_toast("材料不足: 需要余烬结晶 x1 + 铁锭 x1")

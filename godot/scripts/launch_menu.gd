@@ -1,23 +1,79 @@
 class_name LaunchMenu
 extends Control
 
-## Official interactive desktop LaunchMenu controller (Track A4).
+## Official interactive desktop LaunchMenu controller (Track A4 + Track B3).
 ## Preserves 100% compatibility with wp_301a.gd (SessionFrame, PlayControls,
-## default-off feature toggles, 4 RTX 30 quality tiers) while providing
-## live desktop diagnostics and clickable New World / Continue Save /
-## Quality Tier / Quit flows into SeedWorldMain.
+## default-off feature toggles, 4 RTX 30 quality tiers) while providing:
+## - 6-Race Playable Character Selector (Morningstar Human, Shield Dwarf,
+##   Clockwork Gnome, Rivervale Halfling, Ironthorn Half-Orc, Dawn Aasimar)
+## - Editable World Seed input (default 20261221) passed straight to
+##   SeedRuntimeNode.open_world() and SeedTerrainStreamer
+## - Live desktop diagnostics and clickable New World / Continue Save /
+##   Quality Tier / Quit flows into SeedWorldMain.
 
 signal new_world_requested(options: Dictionary)
 signal continue_save_requested(options: Dictionary)
 signal quality_tier_changed(tier: String)
+signal character_race_changed(race_id: String, race_info: Dictionary)
+signal world_seed_changed(world_seed: int)
 signal quit_requested()
 
+const DEFAULT_WORLD_SEED: int = 20261221
 const QUALITY_TIERS: Array[String] = ["Low", "Medium", "High", "Ultra"]
-const CHARACTER_PRESETS: Array[Dictionary] = [
-	{"id": "char_cinder", "label": "烬冠旅人 (Cinder Wanderer)"},
-	{"id": "char_artisan", "label": "港湾工匠 (Harbor Artisan)"},
-	{"id": "char_ranger", "label": "荒野游侠 (Wilds Ranger)"},
+
+const PLAYABLE_RACES: Array[Dictionary] = [
+	{
+		"id": "race_morningstar_human",
+		"name_en": "Morningstar Human",
+		"name_zh": "晨星人类",
+		"label": "晨星人类 (Morningstar Human)",
+		"entry_id": "c2_rc_race_morningstar_human",
+		"archetype": "standard",
+	},
+	{
+		"id": "race_shield_dwarf",
+		"name_en": "Shield Dwarf",
+		"name_zh": "铜砧盾矮人",
+		"label": "铜砧盾矮人 (Shield Dwarf)",
+		"entry_id": "c2_rc_race_copperanvil_shield_dwarf",
+		"archetype": "stout",
+	},
+	{
+		"id": "race_clockwork_gnome",
+		"name_en": "Clockwork Gnome",
+		"name_zh": "发条岩侏儒",
+		"label": "发条岩侏儒 (Clockwork Gnome)",
+		"entry_id": "c2_rc_race_clockwork_rock_gnome",
+		"archetype": "petite",
+	},
+	{
+		"id": "race_rivervale_halfling",
+		"name_en": "Rivervale Halfling",
+		"name_zh": "河谷轻足半身人",
+		"label": "河谷轻足半身人 (Rivervale Halfling)",
+		"entry_id": "c2_rc_race_rivervale_lightfoot_halfling",
+		"archetype": "petite",
+	},
+	{
+		"id": "race_ironthorn_half_orc",
+		"name_en": "Ironthorn Half-Orc",
+		"name_zh": "铁棘半兽人",
+		"label": "铁棘半兽人 (Ironthorn Half-Orc)",
+		"entry_id": "c2_rc_race_ironthorn_half_orc",
+		"archetype": "stout",
+	},
+	{
+		"id": "race_dawn_aasimar",
+		"name_en": "Dawn Aasimar",
+		"name_zh": "晨曦阿斯莫",
+		"label": "晨曦阿斯莫 (Dawn Aasimar)",
+		"entry_id": "c2_rc_race_dawn_aasimar",
+		"archetype": "standard",
+	},
 ]
+
+# Backward-compatible alias
+const CHARACTER_PRESETS: Array[Dictionary] = PLAYABLE_RACES
 
 @onready var session_frame: SessionFrame = get_node_or_null("SessionFrame") as SessionFrame
 @onready var play_controls: PlayControls = get_node_or_null("PlayControls") as PlayControls
@@ -30,8 +86,11 @@ const CHARACTER_PRESETS: Array[Dictionary] = [
 
 @onready var new_game_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/NewGameButton") as Button
 @onready var load_game_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/LoadGameButton") as Button
-@onready var quality_cycle_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/QualityCycleButton") as Button
+@onready var race_option: OptionButton = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/RaceSelectRow/RaceOption") as OptionButton
 @onready var character_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/CharacterSelectButton") as Button
+@onready var world_seed_input: LineEdit = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/WorldSeedRow/WorldSeedInput") as LineEdit
+@onready var random_seed_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/WorldSeedRow/RandomSeedButton") as Button
+@onready var quality_cycle_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/QualityCycleButton") as Button
 @onready var settings_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/SettingsButton") as Button
 @onready var exit_btn: Button = get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/ExitButton") as Button
 
@@ -44,6 +103,7 @@ const CHARACTER_PRESETS: Array[Dictionary] = [
 
 var _selected_quality_tier: String = "High"
 var _character_index: int = 0
+var _world_seed: int = DEFAULT_WORLD_SEED
 var _input_seq: int = 0
 var _diagnostics: Dictionary = {}
 var _has_quicksave: bool = false
@@ -56,9 +116,11 @@ func _ready() -> void:
 		_selected_quality_tier = session_frame.get_quality_tier()
 
 	_apply_visual_theme()
+	_populate_race_options()
 	_wire_controls()
 	_sync_quality_controls(_selected_quality_tier)
-	_sync_character_button()
+	_sync_character_controls()
+	_sync_seed_input()
 	_refresh_local_diagnostics_defaults()
 	_render_diagnostics()
 
@@ -70,15 +132,30 @@ func _exit_tree() -> void:
 	_disconnect_controls()
 
 
+func _populate_race_options() -> void:
+	if race_option == null:
+		return
+	if race_option.item_count != PLAYABLE_RACES.size():
+		race_option.clear()
+		for i: int in range(PLAYABLE_RACES.size()):
+			race_option.add_item(str(PLAYABLE_RACES[i]["label"]), i)
+
+
 func _wire_controls() -> void:
 	if new_game_btn != null and not new_game_btn.pressed.is_connected(_on_new_game_pressed):
 		new_game_btn.pressed.connect(_on_new_game_pressed)
 	if load_game_btn != null and not load_game_btn.pressed.is_connected(_on_load_game_pressed):
 		load_game_btn.pressed.connect(_on_load_game_pressed)
-	if quality_cycle_btn != null and not quality_cycle_btn.pressed.is_connected(_on_quality_cycle_pressed):
-		quality_cycle_btn.pressed.connect(_on_quality_cycle_pressed)
+	if race_option != null and not race_option.item_selected.is_connected(_on_race_option_selected):
+		race_option.item_selected.connect(_on_race_option_selected)
 	if character_btn != null and not character_btn.pressed.is_connected(_on_character_pressed):
 		character_btn.pressed.connect(_on_character_pressed)
+	if world_seed_input != null and not world_seed_input.text_changed.is_connected(_on_world_seed_text_changed):
+		world_seed_input.text_changed.connect(_on_world_seed_text_changed)
+	if random_seed_btn != null and not random_seed_btn.pressed.is_connected(_on_random_seed_pressed):
+		random_seed_btn.pressed.connect(_on_random_seed_pressed)
+	if quality_cycle_btn != null and not quality_cycle_btn.pressed.is_connected(_on_quality_cycle_pressed):
+		quality_cycle_btn.pressed.connect(_on_quality_cycle_pressed)
 	if settings_btn != null and not settings_btn.pressed.is_connected(_on_settings_pressed):
 		settings_btn.pressed.connect(_on_settings_pressed)
 	if exit_btn != null and not exit_btn.pressed.is_connected(_on_exit_pressed):
@@ -99,10 +176,16 @@ func _disconnect_controls() -> void:
 		new_game_btn.pressed.disconnect(_on_new_game_pressed)
 	if load_game_btn != null and is_instance_valid(load_game_btn) and load_game_btn.pressed.is_connected(_on_load_game_pressed):
 		load_game_btn.pressed.disconnect(_on_load_game_pressed)
-	if quality_cycle_btn != null and is_instance_valid(quality_cycle_btn) and quality_cycle_btn.pressed.is_connected(_on_quality_cycle_pressed):
-		quality_cycle_btn.pressed.disconnect(_on_quality_cycle_pressed)
+	if race_option != null and is_instance_valid(race_option) and race_option.item_selected.is_connected(_on_race_option_selected):
+		race_option.item_selected.disconnect(_on_race_option_selected)
 	if character_btn != null and is_instance_valid(character_btn) and character_btn.pressed.is_connected(_on_character_pressed):
 		character_btn.pressed.disconnect(_on_character_pressed)
+	if world_seed_input != null and is_instance_valid(world_seed_input) and world_seed_input.text_changed.is_connected(_on_world_seed_text_changed):
+		world_seed_input.text_changed.disconnect(_on_world_seed_text_changed)
+	if random_seed_btn != null and is_instance_valid(random_seed_btn) and random_seed_btn.pressed.is_connected(_on_random_seed_pressed):
+		random_seed_btn.pressed.disconnect(_on_random_seed_pressed)
+	if quality_cycle_btn != null and is_instance_valid(quality_cycle_btn) and quality_cycle_btn.pressed.is_connected(_on_quality_cycle_pressed):
+		quality_cycle_btn.pressed.disconnect(_on_quality_cycle_pressed)
 	if settings_btn != null and is_instance_valid(settings_btn) and settings_btn.pressed.is_connected(_on_settings_pressed):
 		settings_btn.pressed.disconnect(_on_settings_pressed)
 	if exit_btn != null and is_instance_valid(exit_btn) and exit_btn.pressed.is_connected(_on_exit_pressed):
@@ -317,6 +400,61 @@ func get_selected_quality_tier() -> String:
 	return _selected_quality_tier
 
 
+func get_playable_races() -> Array[Dictionary]:
+	return PLAYABLE_RACES.duplicate(true)
+
+
+func get_selected_race() -> Dictionary:
+	return (PLAYABLE_RACES[_character_index % PLAYABLE_RACES.size()] as Dictionary).duplicate(true)
+
+
+func select_race_by_index(index: int) -> Dictionary:
+	_character_index = posmod(index, PLAYABLE_RACES.size())
+	_sync_character_controls()
+	var race: Dictionary = get_selected_race()
+	character_race_changed.emit(str(race["id"]), race)
+	_set_status("已选择出征种族: %s" % str(race["label"]))
+	return race
+
+
+func select_race_by_id(race_id: String) -> Dictionary:
+	var target: String = race_id.strip_edges().to_lower()
+	for i: int in range(PLAYABLE_RACES.size()):
+		var r: Dictionary = PLAYABLE_RACES[i]
+		if str(r["id"]).to_lower() == target or str(r["entry_id"]).to_lower() == target or str(r["name_en"]).to_lower() == target:
+			return select_race_by_index(i)
+	return get_selected_race()
+
+
+func cycle_character_race() -> Dictionary:
+	return select_race_by_index(_character_index + 1)
+
+
+func get_world_seed() -> int:
+	if world_seed_input != null:
+		_world_seed = _parse_seed_text(world_seed_input.text)
+	return _world_seed
+
+
+func set_world_seed(seed_value: Variant) -> int:
+	var text_val: String = str(seed_value).strip_edges()
+	_world_seed = _parse_seed_text(text_val)
+	if world_seed_input != null:
+		world_seed_input.text = str(_world_seed)
+	world_seed_changed.emit(_world_seed)
+	return _world_seed
+
+
+func _parse_seed_text(raw: String) -> int:
+	var cleaned: String = raw.strip_edges()
+	if cleaned.is_empty():
+		return DEFAULT_WORLD_SEED
+	if cleaned.is_valid_int():
+		var parsed_i: int = cleaned.to_int()
+		return parsed_i if parsed_i > 0 else absi(parsed_i) + 1
+	return maxi(1, abs(cleaned.hash()))
+
+
 func _normalize_tier(raw: String) -> String:
 	match raw.strip_edges().to_lower():
 		"low":
@@ -341,10 +479,18 @@ func _sync_quality_controls(tier: String) -> void:
 		quality_cycle_btn.text = "画质档位循环: %s (RTX 30)" % tier
 
 
-func _sync_character_button() -> void:
+func _sync_character_controls() -> void:
+	var idx: int = _character_index % PLAYABLE_RACES.size()
+	var preset: Dictionary = PLAYABLE_RACES[idx]
+	if race_option != null and race_option.selected != idx:
+		race_option.select(idx)
 	if character_btn != null:
-		var preset: Dictionary = CHARACTER_PRESETS[_character_index % CHARACTER_PRESETS.size()]
-		character_btn.text = "角色预设: %s" % str(preset["label"])
+		character_btn.text = "切换角色种族: %s" % str(preset["label"])
+
+
+func _sync_seed_input() -> void:
+	if world_seed_input != null:
+		world_seed_input.text = str(_world_seed)
 
 
 func _set_status(msg: String) -> void:
@@ -353,11 +499,14 @@ func _set_status(msg: String) -> void:
 
 
 func _build_launch_options(load_save: bool) -> Dictionary:
-	var preset: Dictionary = CHARACTER_PRESETS[_character_index % CHARACTER_PRESETS.size()]
+	var preset: Dictionary = get_selected_race()
+	var seed_val: int = get_world_seed()
 	return {
-		"world_seed": 202604,
-		"world_seed_id": "cinder_crown_202604",
+		"world_seed": seed_val,
+		"world_seed_id": "cinder_crown_%d" % seed_val,
 		"selected_character_id": str(preset["id"]),
+		"character_race_id": str(preset["id"]),
+		"character_entry_id": str(preset["entry_id"]),
 		"character_label": str(preset["label"]),
 		"quality_tier": _selected_quality_tier,
 		"load_save": load_save,
@@ -371,7 +520,7 @@ func _build_launch_options(load_save: bool) -> Dictionary:
 func trigger_new_world() -> Dictionary:
 	var opts: Dictionary = _build_launch_options(false)
 	_commit_session_transition("NewGame", opts)
-	_set_status("正在启动新世界: 烬冠王城与水磨坊...")
+	_set_status("正在启动新世界 (种子 %d | %s)..." % [int(opts["world_seed"]), str(opts["character_label"])])
 	new_world_requested.emit(opts)
 	return {"ok": true, "mode": "NewGame", "options": opts}
 
@@ -409,11 +558,11 @@ func _commit_session_transition(target_mode: String, opts: Dictionary) -> void:
 	if target_mode == "LoadGame":
 		save_header = {
 			"save_id": "quicksave",
-			"world_id": str(opts.get("world_seed_id", "cinder_crown_202604")),
+			"world_id": str(opts.get("world_seed_id", "cinder_crown_20261221")),
 			"content_digest": "local_quicksave",
 			"schema_version": SessionFrame.SUPPORTED_SAVE_SCHEMA_VERSION,
 			"epoch": maxi(1, session_frame.epoch),
-			"character_id": str(opts.get("selected_character_id", "char_cinder")),
+			"character_id": str(opts.get("selected_character_id", "race_morningstar_human")),
 			"required_capabilities": [],
 		}
 	var prep: Dictionary = session_frame.prepare_launch(target_mode, opts, save_header, [], _input_seq)
@@ -436,11 +585,26 @@ func _on_quality_cycle_pressed() -> void:
 	cycle_quality_tier()
 
 
+func _on_race_option_selected(index: int) -> void:
+	select_race_by_index(index)
+
+
 func _on_character_pressed() -> void:
-	_character_index = (_character_index + 1) % CHARACTER_PRESETS.size()
-	_sync_character_button()
-	var preset: Dictionary = CHARACTER_PRESETS[_character_index]
-	_set_status("已切换出征角色: %s" % str(preset["label"]))
+	cycle_character_race()
+
+
+func _on_world_seed_text_changed(new_text: String) -> void:
+	_world_seed = _parse_seed_text(new_text)
+	world_seed_changed.emit(_world_seed)
+	_set_status("世界种子已更新为: %d" % _world_seed)
+
+
+func _on_random_seed_pressed() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var next_seed: int = rng.randi_range(10000000, 99999999)
+	set_world_seed(next_seed)
+	_set_status("已生成随机世界种子: %d" % next_seed)
 
 
 func _on_settings_pressed() -> void:

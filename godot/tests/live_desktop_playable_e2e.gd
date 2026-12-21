@@ -1,15 +1,20 @@
 extends SceneTree
 
-## Live Metal E2E Acceptance Test for Track A4 (Unified Desktop Entry & Playable World).
-## Exercises the complete interactive desktop user journey on live GPU rendering:
-## 1. Boots desktop_main.tscn with interactive auto-boot -> verifies LaunchMenu mounts.
-## 2. Clicks New World button -> verifies SeedWorldMain mounts with PlayerController,
-##    FluidMPMController, WaterwheelRig, BucketController, SeedHud, and SeedRuntimeHost.
-## 3. Simulates 20+ real rendered frames -> exercises hotbar 1-5 actions & fast-travel.
-## 4. Switches F2 RTX 30 quality tiers across all 4 presets (Low, Medium, High, Ultra)
-##    verifying visual updates and strict simulation/conservation invariance.
-## 5. Triggers F5 Quick Save & F9 Quick Load verifying 0 tick/snapshot divergence.
-## 6. Verifies clean shutdown with 0 RD RID leaks and 0 orphan node leaks.
+## Headless E2E Acceptance Test for Unified Desktop Entry & Playable World (Track A4 + Track B3).
+## Verifies:
+## 1. LaunchMenu mounts with 6-Race Playable Character Selector & editable World Seed (default 20261221).
+## 2. SeedWorldMain mounts with aligned HydroMillAnchor (SluiceGate/GateMesh & BucketController/ProceduralBucket
+##    strictly within <= 18m of HydroMillAnchor, NOT near origin), clothed voxel Hero Avatar (wearable_count > 0),
+##    20 landmarks, >= 7 NPCs, >= 14 Option B creatures, >= 90 catalog GLBs, and 0 fallback meshes.
+## 3. Live 6-race switching cleanly re-hydrates clothed avatars with zero leaks and 0 fallbacks.
+## 4. AAA Instant Feel: 0.14s input buffering (jump + attack), 0.12s coyote time, dodge-cancel out of attack
+##    recovery, 0.55m stair step-up config, SpringArm3D wall collision, 0.045s impact hitstop + micro-shake +
+##    FOV kick, <1-frame combat FX, floating world-to-screen popups, and soft combat target lock-on.
+## 5. Frictionless Interaction UX: 3.8m proximity magnet cone priority (NPCs > Pickups/Buckets > Doors/Chests/
+##    Workbenches > Sluice/Trough), contextual [E] verbs, hinged door swing, chest loot, NPC dialogue choice bar,
+##    and Universal Buff & Environment Status Bar.
+## 6. Canonical Rust commands: ZERO silently rejected SeedRuntimeNode commands (rejected_cmd_count == 0).
+## 7. F2 4 RTX 30 quality tiers (sim invariant), F5/F9 zero-divergence Save/Load, 0 RD leaks, 0 orphan leaks.
 
 const DESKTOP_MAIN_SCENE = preload("res://scenes/desktop_main.tscn")
 const TEST_QUICKSAVE_PATH: String = "user://saves/e2e_desktop_playable_quicksave.json"
@@ -28,6 +33,7 @@ var _saved_sha: String = ""
 var _saved_district: String = ""
 var _saved_pos: Vector3 = Vector3.ZERO
 var _hydration_summary: Dictionary = {}
+var _cmd_stats: Dictionary = {}
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -49,6 +55,8 @@ func _process(_delta: float) -> bool:
 			_frame_counter += 1
 			if _frame_counter == 10:
 				_phase_exercise_gameplay_and_fast_travel()
+			elif _frame_counter == 18:
+				_phase_exercise_instant_feel_and_interactions()
 			elif _frame_counter >= 24:
 				_phase_exercise_quality_tiers_and_save()
 				_phase = 3
@@ -79,7 +87,6 @@ func _phase_boot_desktop_and_launch_menu() -> void:
 	if _main == null:
 		return
 
-	# Enable interactive auto-boot so DesktopMain._ready() runs the exact desktop startup flow
 	_main.set("force_auto_boot", true)
 	root.add_child(_main)
 
@@ -96,7 +103,18 @@ func _phase_boot_desktop_and_launch_menu() -> void:
 		_check(diag_text.contains("Godot"), "LaunchMenu diagnostics missing engine version")
 		var new_btn: Node = menu.get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/NewGameButton")
 		_check(new_btn is Button, "LaunchMenu missing NewGameButton")
-		# Cycle quality tier button once and set back to High
+
+		# Track B3: verify 6-Race Selector & World Seed (default 20261221) on LaunchMenu
+		var race_opt: Node = menu.get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/RaceSelectRow/RaceOption")
+		_check(race_opt is OptionButton and (race_opt as OptionButton).item_count == 6, "LaunchMenu must expose 6 playable races")
+		var seed_input: Node = menu.get_node_or_null("CenterContainer/MenuPanel/RootLayout/MainActions/WorldSeedRow/WorldSeedInput")
+		_check(seed_input is LineEdit and str((seed_input as LineEdit).text) == "20261221", "LaunchMenu WorldSeedInput must default to 20261221")
+		_check(int(menu.call("get_world_seed")) == 20261221, "LaunchMenu.get_world_seed() must return 20261221 by default")
+
+		var sel_dwarf: Dictionary = menu.call("select_race_by_id", "race_shield_dwarf")
+		_check(str(sel_dwarf.get("id", "")) == "race_shield_dwarf", "LaunchMenu failed to select Shield Dwarf")
+		menu.call("select_race_by_id", "race_morningstar_human")
+
 		var cycled: String = str(menu.call("cycle_quality_tier"))
 		_check(cycled == "Ultra", "LaunchMenu quality cycle from High should select Ultra (got %s)" % cycled)
 		menu.call("set_quality_tier", "High")
@@ -131,14 +149,25 @@ func _phase_click_new_world_and_verify_mount() -> void:
 	_check(_world.get_node_or_null("HydroMillAnchor/WaterfallMistFog") is FogVolume, "SeedWorldMain missing WaterfallMistFog")
 	_check(_world.get_node_or_null("VfxPool") is VfxPool, "SeedWorldMain missing VfxPool")
 
-	# Verify strictly single authoritative runtime status + Track A3 world/ecology convergence
 	var rt_status: Dictionary = _world.call("get_runtime_status")
 	_check(rt_status.has("tick") and rt_status.has("quality_tier"), "get_runtime_status incomplete")
+	_check(int(rt_status.get("world_seed", 0)) == 20261221, "World seed 20261221 was not forwarded to SeedWorldMain")
 	_check(bool(rt_status.get("track_a3_world", false)), "SeedWorldStream did not converge inside SeedWorldMain")
 	_check(bool(rt_status.get("track_a3_ecology", false)), "SeedNpcEcologyRuntime did not converge inside SeedWorldMain")
 	_check(bool(rt_status.get("hydrator_active", false)), "SeedAssetHydrator not active inside SeedWorldMain")
 	if ClassDB.class_exists("SeedRuntimeNode"):
 		_check(bool(rt_status.get("runtime_loaded", false)), "SeedRuntimeNode class exists but was not mounted")
+
+	# Track B3: Verify HydroMillAnchor alignment immediately on mount (SluiceGate & BucketController NOT near origin!)
+	var align_mount: Dictionary = _world.call("get_hydro_alignment_diagnostics")
+	_check(float(align_mount.get("sluice_dist_m", 9999.0)) <= 18.0, "SluiceGate/GateMesh desynced on mount: %s" % str(align_mount))
+	_check(float(align_mount.get("bucket_dist_m", 9999.0)) <= 18.0, "BucketController/ProceduralBucket desynced on mount: %s" % str(align_mount))
+	_check(float(align_mount.get("wheel_dist_m", 9999.0)) <= 18.0, "WaterwheelRig desynced on mount: %s" % str(align_mount))
+	_check((align_mount.get("hydro_anchor_pos", Vector3.ZERO) as Vector3).length() > 50.0, "HydroMillAnchor was not moved to true-scale site plan anchor")
+
+	# Track B3: Verify clothed hero avatar on spawn (wearable_count > 0, zero naked mannequin!)
+	var initial_wearables: int = int(_world.call("get_hero_wearable_count"))
+	_check(initial_wearables >= 4, "Default hero avatar must have real starter garments fitted (got wearable_count=%d)" % initial_wearables)
 
 	_hydration_summary = _world.call("get_hydration_summary")
 	_check(int(_hydration_summary.get("landmark_count", 0)) == 20, "SeedWorldMain must mount 20 hero landmarks")
@@ -153,21 +182,34 @@ func _phase_exercise_gameplay_and_fast_travel() -> void:
 	if _world == null or not is_instance_valid(_world):
 		return
 
-	# Verify simulation tick advances over frames
 	var tick_10: int = int(_world.call("get_sim_tick"))
 	_check(tick_10 > 0, "Authoritative simulation tick did not advance after 10 frames (got %d)" % tick_10)
+
+	# Verify SluiceGate & BucketController stayed aligned AFTER 10 physics frames (no Jolt snap-back to origin!)
+	var align_10: Dictionary = _world.call("get_hydro_alignment_diagnostics")
+	_check(float(align_10.get("sluice_dist_m", 9999.0)) <= 18.0, "SluiceGate/GateMesh drifted after 10 frames: %s" % str(align_10))
+	_check(float(align_10.get("bucket_dist_m", 9999.0)) <= 18.0, "BucketController/ProceduralBucket drifted after 10 frames: %s" % str(align_10))
 
 	# Exercise hotbar 1..5 actions (Sword, Bucket, Water Spell, Fire Spell, Ice Spell)
 	for slot: int in [1, 2, 3, 4, 5]:
 		var active: int = int(_world.call("select_hotbar_slot", slot))
 		_check(active == slot, "select_hotbar_slot(%d) failed" % slot)
+		# Clear recovery between distinct slot probes so every slot executes directly
+		var pnode: PlayerController = _world.get_node_or_null("Player") as PlayerController
+		if pnode != null:
+			pnode.step_coyote_and_buffer(0.30, 1)
 		var act_res: Dictionary = _world.call("trigger_primary_action")
 		_check(bool(act_res.get("ok", false)), "primary action failed on slot %d" % slot)
 
-	# Exercise Bucket pour & sluice toggle
+	# Exercise Bucket pour & Sword Guard & Sluice toggle
 	_world.call("select_hotbar_slot", 2)
 	var alt_res: Dictionary = _world.call("trigger_alternate_action")
 	_check(bool(alt_res.get("ok", false)), "bucket alternate pour action failed")
+	_world.call("select_hotbar_slot", 1)
+	var guard_res: Dictionary = _world.call("trigger_alternate_action")
+	_check(bool(guard_res.get("ok", false)), "sword guard alternate action failed")
+	_world.call("set_sluice_open", false)
+	_world.call("set_sluice_open", true)
 
 	# Exercise HUD panels toggle (J, I, M, F1) and clean close
 	var hud: SeedHud = _world.get_node_or_null("SeedHud") as SeedHud
@@ -185,6 +227,156 @@ func _phase_exercise_gameplay_and_fast_travel() -> void:
 	_check(bool(ft2.get("ok", false)) and str(_world.call("get_active_district_id")) == "guild_terrace", "fast_travel_to guild_terrace failed")
 
 
+func _phase_exercise_instant_feel_and_interactions() -> void:
+	if _world == null or not is_instance_valid(_world):
+		return
+
+	var player: PlayerController = _world.get_node_or_null("Player") as PlayerController
+	var hud: SeedHud = _world.get_node_or_null("SeedHud") as SeedHud
+	var ray: InteractionRay = player.interaction_ray if player != null else null
+	_check(player != null and hud != null and ray != null, "Missing Player/Hud/InteractionRay in instant-feel check")
+	if player == null or hud == null or ray == null:
+		return
+
+	# 1. Playable 6-Race Live Switcher (switch across all 6 races cleanly, zero fallback, wearable_count > 0)
+	var race_ids: Array[String] = [
+		"race_shield_dwarf",
+		"race_clockwork_gnome",
+		"race_rivervale_halfling",
+		"race_ironthorn_half_orc",
+		"race_dawn_aasimar",
+		"race_morningstar_human",
+	]
+	for rid: String in race_ids:
+		var sw: Dictionary = _world.call("switch_playable_race", rid)
+		var rinfo: Dictionary = sw.get("race", {}) as Dictionary
+		_check(bool(sw.get("ok", false)) and str(rinfo.get("id", "")) == rid, "Failed live race switch to " + rid)
+		_check(int(rinfo.get("wearable_count", 0)) >= 4, "Switched race %s missing starter garments" % rid)
+
+	# 2. Input Buffer (0.14s) for Jump & Attack + Coyote Time (0.12s) + Dodge-Cancel
+	var feel0: Dictionary = player.get_feel_telemetry()
+	_check(is_equal_approx(float(feel0.get("max_step_height", 0.0)), 0.55), "PlayerController max_step_height must be 0.55m")
+	_check(bool(feel0.get("spring_arm_wall_collision", false)), "SpringArm3D wall collision not configured")
+
+	# Coyote time: grounded -> step off ledge for 0.08s -> still within 0.12s window -> buffered jump executes!
+	player.step_coyote_and_buffer(0.016, 1)
+	player.step_coyote_and_buffer(0.08, 0)
+	_check(player.can_coyote_jump(), "Coyote jump should still be legal at 0.08s after leaving floor")
+	player.buffer_input_action("jump")
+	var coyote_exec: Dictionary = player.step_coyote_and_buffer(0.016, 0)
+	_check((coyote_exec.get("executed", []) as Array).has("jump"), "Buffered coyote jump did not execute on legal frame")
+	_check(not player.can_coyote_jump(), "Coyote timer must clear immediately after jumping")
+
+	# Attack input buffering + Dodge-Cancel out of attack recovery
+	# Recovery is 0.10s and input buffer window is 0.14s: stepping 0.11s finishes recovery
+	# while the 0.14s buffer still has 0.03s left, executing immediately on the first legal frame!
+	player.start_attack_recovery(0.10)
+	_world.call("select_hotbar_slot", 1)
+	var buf_atk: Dictionary = _world.call("trigger_primary_action")
+	_check(bool(buf_atk.get("buffered", false)), "Attack pressed during recovery should buffer cleanly")
+	_check(player.has_buffered_input("attack"), "Attack buffer must be active")
+	var atk_exec: Dictionary = player.step_coyote_and_buffer(0.11, 1)
+	_check((atk_exec.get("executed", []) as Array).has("attack"), "Buffered attack did not execute on first legal frame")
+
+	# Dodge-cancel out of recovery
+	player.start_attack_recovery(0.24)
+	player.restore_vitals(0.0, 40.0)
+	var rolled: bool = player.trigger_roll(Vector3(0.0, 0.0, -1.0))
+	_check(rolled and not player.is_in_attack_recovery(), "Dodge-cancel failed to cancel attack recovery")
+	_check(int(player.get_feel_telemetry().get("dodge_cancel_count", 0)) >= 1, "dodge_cancel_count did not increment")
+
+	# 3. Impact Hitstop (0.045s) + Micro-Shake + FOV Kick + Floating World-to-Screen Popups
+	player.trigger_impact_hitstop(0.045, 0.25, 4.0, Vector3(0.0, 0.0, -1.0))
+	_check(player.is_in_hit_stop(), "Impact hitstop did not activate")
+	var feel_hit: Dictionary = player.get_feel_telemetry()
+	_check(float(feel_hit.get("shake_intensity", 0.0)) > 0.1, "Camera micro-shake did not trigger")
+	_check(float(feel_hit.get("fov_kick_deg", 0.0)) > 1.0, "Dynamic FOV kick did not trigger")
+	player.tick_hit_stop(0.06)
+	_check(not player.is_in_hit_stop(), "Hitstop failed to decay cleanly")
+
+	var pop_dmg: Dictionary = hud.spawn_world_popup(player.global_position + Vector3(0.0, 1.5, -2.0), "-28", Color(1.0, 0.9, 0.5), 1.15, player.camera)
+	var pop_chem: Dictionary = hud.spawn_world_popup(player.global_position + Vector3(0.0, 2.0, -2.0), "VAPORIZE!", Color(1.0, 0.85, 0.3), 1.4, player.camera)
+	_check(bool(pop_dmg.get("ok", false)) and bool(pop_chem.get("ok", false)), "Floating world-to-screen popups failed to spawn")
+	_check(hud.get_active_popup_count() >= 2, "Expected >= 2 active floating popups")
+
+	# 4. Soft Combat Target Lock-On (fast-travel to wilds_camp & step within 8m of a live hostile creature)
+	_world.call("fast_travel_to", "wilds_camp")
+	var eco_node: Variant = _world.get("_npc_ecology")
+	if eco_node != null and is_instance_valid(eco_node) and eco_node.has_method("get_creatures"):
+		var creatures: Array = eco_node.call("get_creatures") as Array
+		for c_raw: Variant in creatures:
+			if c_raw is Dictionary:
+				var c: Dictionary = c_raw as Dictionary
+				if bool(c.get("alive", true)) and str(c.get("disposition", "")) == "hostile":
+					var cnode: Variant = c.get("node", null)
+					if cnode is Node3D and is_instance_valid(cnode):
+						player.global_position = (cnode as Node3D).global_position + Vector3(0.0, 0.2, 8.0)
+						break
+	var lock_res: Dictionary = _world.call("acquire_nearest_hostile_lock", 24.0)
+	_check(bool(lock_res.get("locked", false)), "Soft combat target lock-on failed near wilds_camp: %s" % str(lock_res))
+	var lock_st: Dictionary = _world.call("get_lock_on_state")
+	_check(bool(lock_st.get("locked", false)) and bool(lock_st.get("hud_visible", false)), "Lock-on HUD reticle/bar did not activate")
+	_world.call("release_combat_lock")
+	_check(not bool((_world.call("get_lock_on_state") as Dictionary).get("locked", true)), "Lock-on did not release cleanly")
+
+	# 5. InteractionRay 3.8m Proximity Magnet Cone + Strict Priority Ordering
+	# Priority: NPCs > Pickups/Buckets > Doors/Chests/Workbenches > Sluice Gate/Fluid Trough
+	var actor_pos := Vector3(0.0, 0.0, 0.0)
+	var actor_fwd := Vector3(0.0, 0.0, -1.0)
+	var magnet_cands: Array = [
+		{"interactable_id": "trough_1", "interactable_kind": "water_trough", "interactable_label": "干石槽", "world_position": Vector3(0.2, 0.5, -2.2)},
+		{"interactable_id": "sluice_1", "interactable_kind": "sluice_lever", "interactable_label": "水磨坊水闸", "world_position": Vector3(-0.3, 0.8, -2.4)},
+		{"interactable_id": "door_1", "interactable_kind": "door", "interactable_label": "木门", "world_position": Vector3(0.4, 1.0, -2.6)},
+		{"interactable_id": "bucket_1", "interactable_kind": "bucket_pickup", "interactable_label": "橡木水桶", "world_position": Vector3(-0.4, 0.4, -2.8)},
+		{"interactable_id": "npc_bren", "interactable_kind": "blacksmith_npc", "interactable_label": "铁匠布伦", "world_position": Vector3(0.5, 1.0, -3.2)},
+		{"interactable_id": "behind_npc", "interactable_kind": "blacksmith_npc", "interactable_label": "身后卫兵", "world_position": Vector3(0.0, 1.0, 3.0)},
+		{"interactable_id": "far_npc", "interactable_kind": "blacksmith_npc", "interactable_label": "远处卫兵", "world_position": Vector3(0.0, 1.0, -4.5)},
+	]
+	var pick_npc: Dictionary = ray.resolve_proximity_magnet_target(magnet_cands, actor_pos, actor_fwd)
+	_check(str(pick_npc.get("selected_id", "")) == "npc_bren", "3.8m magnet cone must prioritize NPC highest (got %s)" % str(pick_npc.get("selected_id", "")))
+	_check((pick_npc.get("rejected_cone_ids", []) as Array).has("behind_npc"), "Behind-back target beyond 1.6m must be rejected by forward cone")
+	_check((pick_npc.get("rejected_range_ids", []) as Array).has("far_npc"), "Target beyond 3.8m must be rejected by magnet radius")
+
+	# Remove NPC -> Bucket must beat Door & Sluice & Trough
+	var no_npc: Array = [magnet_cands[0], magnet_cands[1], magnet_cands[2], magnet_cands[3]]
+	var pick_bucket: Dictionary = ray.resolve_proximity_magnet_target(no_npc, actor_pos, actor_fwd)
+	_check(str(pick_bucket.get("selected_id", "")) == "bucket_1", "Bucket pickup must beat Door/Sluice/Trough (got %s)" % str(pick_bucket.get("selected_id", "")))
+
+	# Remove Bucket -> Door must beat Sluice & Trough
+	var no_bucket: Array = [magnet_cands[0], magnet_cands[1], magnet_cands[2]]
+	var pick_door: Dictionary = ray.resolve_proximity_magnet_target(no_bucket, actor_pos, actor_fwd)
+	_check(str(pick_door.get("selected_id", "")) == "door_1", "Door must beat Sluice/Trough (got %s)" % str(pick_door.get("selected_id", "")))
+
+	# Remove Door -> Sluice must beat Trough
+	var no_door: Array = [magnet_cands[0], magnet_cands[1]]
+	var pick_sluice: Dictionary = ray.resolve_proximity_magnet_target(no_door, actor_pos, actor_fwd)
+	_check(str(pick_sluice.get("selected_id", "")) == "sluice_1", "Sluice lever must beat Fluid Trough (got %s)" % str(pick_sluice.get("selected_id", "")))
+
+	# Contextual verb formatting
+	var npc_prompt: String = ray.format_contextual_prompt(magnet_cands[4])
+	_check(npc_prompt == "[E] 与铁匠布伦对话", "Unexpected NPC prompt: " + npc_prompt)
+	var door_prompt: String = ray.format_contextual_prompt(magnet_cands[2])
+	_check(door_prompt == "[E] 推开木门", "Unexpected Door prompt: " + door_prompt)
+
+	# 6. Exercise Interactive Door, Chest, NPC Dialogue Choice Bar, Crafting & Universal Buff Bar
+	_world.call("_on_interacted", {"interactable_id": "door_millhouse_main", "interactable_kind": "door", "interactable_label": "水磨坊木门", "world_position": player.global_position})
+	_world.call("_on_interacted", {"interactable_id": "prop_guild_camphor_chest", "interactable_kind": "chest", "interactable_label": "秘银锁扣行会物资箱", "world_position": player.global_position})
+	_world.call("_on_interacted", {"interactable_id": "npc_blacksmith_bren", "interactable_kind": "blacksmith_npc", "interactable_label": "铜砧铁匠布伦", "world_position": player.global_position})
+	_check(hud.is_npc_dialogue_open() and hud.get_dialogue_choice_count() >= 2, "NPC dialogue choice bar failed to open")
+	_check(hud.trigger_dialogue_choice_index(3), "NPC dialogue quick-reply hotkey [3] failed")
+	hud.close_npc_dialogue()
+
+	_world.call("_on_hud_craft_requested", "hearth_bread")
+	_world.call("_on_hud_craft_requested", "quenched_blade")
+	_world.call("_update_environment_and_buffs", 0.0)
+	var buff_ids: Array[String] = hud.get_active_buff_ids()
+	_check(buff_ids.has("well_fed") and buff_ids.has("blade_quenched"), "Universal Buff bar missing Well-Fed / Blade Quenched: %s" % str(buff_ids))
+	_check(hud.get_env_status_text().contains("C"), "Environment status bar missing live temperature")
+
+	# Return to guild_terrace for F5/F9 Save/Load verification
+	_world.call("fast_travel_to", "guild_terrace")
+
+
 func _phase_exercise_quality_tiers_and_save() -> void:
 	if _world == null or not is_instance_valid(_world):
 		return
@@ -193,7 +385,16 @@ func _phase_exercise_quality_tiers_and_save() -> void:
 	var we: WorldEnvironment = _world.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	var sun: DirectionalLight3D = _world.get_node_or_null("SunLight") as DirectionalLight3D
 
-	# Cycle through all 4 RTX 30 quality tiers (Low, Medium, High, Ultra)
+	# Re-verify alignment after 24 frames + all interactions!
+	var align_24: Dictionary = _world.call("get_hydro_alignment_diagnostics")
+	_check(float(align_24.get("sluice_dist_m", 9999.0)) <= 18.0, "SluiceGate/GateMesh drifted by frame 24: %s" % str(align_24))
+	_check(float(align_24.get("bucket_dist_m", 9999.0)) <= 18.0, "BucketController/ProceduralBucket drifted by frame 24: %s" % str(align_24))
+
+	# Verify ZERO silently rejected Rust commands across the entire E2E playthrough!
+	_cmd_stats = _world.call("get_runtime_command_stats")
+	_check(int(_cmd_stats.get("accepted", 0)) >= 12, "Expected >= 12 accepted Rust commands (got %s)" % str(_cmd_stats))
+	_check(int(_cmd_stats.get("rejected_cmd_count", -1)) == 0, "Rust silently rejected commands! %s" % str(_cmd_stats))
+
 	var tick_before_q: int = int(_world.call("get_sim_tick"))
 	for tier: String in ["Low", "Medium", "High", "Ultra"]:
 		var applied: String = str(_world.call("set_quality_tier", tier))
@@ -222,7 +423,6 @@ func _phase_exercise_quality_tiers_and_save() -> void:
 	_check(_saved_tick > 0, "Saved tick must be positive")
 	_check(FileAccess.file_exists(TEST_QUICKSAVE_PATH), "Quick save file not written to disk")
 
-	# Move player to another district so we prove F9 restores transform + district + tick accurately
 	_world.call("fast_travel_to", "harbor_quay")
 	_check(str(_world.call("get_active_district_id")) == "harbor_quay", "Move away before F9 load failed")
 
@@ -231,7 +431,6 @@ func _phase_exercise_quick_load_and_teardown() -> void:
 	if _world == null or not is_instance_valid(_world):
 		return
 
-	# Trigger F9 Quick Load
 	var load_res: Dictionary = _world.call("quick_load", TEST_QUICKSAVE_PATH)
 	_check(bool(load_res.get("ok", false)), "F9 quick_load failed: " + str(load_res))
 	_check(int(load_res.get("divergence", -1)) == 0, "F9 quick_load tick divergence non-zero: " + str(load_res))
@@ -242,12 +441,19 @@ func _phase_exercise_quick_load_and_teardown() -> void:
 	if player != null:
 		_check(player.global_position.distance_to(_saved_pos) < 0.05, "F9 quick_load did not restore player position")
 
-	# Clean up test save file
+	# Final Rust command check (still 0 rejected even after F9 load)
+	_cmd_stats = _world.call("get_runtime_command_stats")
+	_check(int(_cmd_stats.get("rejected_cmd_count", -1)) == 0, "Rust rejected commands after F9 load: %s" % str(_cmd_stats))
+
+	# Verify zero fallback meshes after switching across all 6 races!
+	_hydration_summary = _world.call("get_hydration_summary")
+	if FileAccess.file_exists("res://assets/catalog/catalog_manifest.json"):
+		_check(int(_hydration_summary.get("fallback", -1)) == 0, "Fallback count became non-zero after 6-race switches (got %d)" % int(_hydration_summary.get("fallback", -1)))
+
 	var abs_save: String = ProjectSettings.globalize_path(TEST_QUICKSAVE_PATH)
 	if FileAccess.file_exists(TEST_QUICKSAVE_PATH):
 		DirAccess.remove_absolute(abs_save)
 
-	# Verify RD lifetime counts drop to 0 after explicit cleanup & shutdown
 	_world.call("cleanup")
 	var rd_after_cleanup: Dictionary = _world.call("get_rd_lifetime_counts")
 	_check(int(rd_after_cleanup.get("compositor_total", -1)) == 0, "Compositor RID leak: " + str(rd_after_cleanup))
@@ -274,7 +480,7 @@ func _phase_verify_zero_leaks_and_finish() -> void:
 	_check(orphan_delta <= 0, "Orphan node leak detected: delta=%d (before=%d after=%d)" % [orphan_delta, _orphans_baseline, orphans_after])
 
 	if _failures.is_empty():
-		print("PASS live_desktop_playable_e2e checks=%d orphan_delta=%d catalog=%d fallback=%d landmarks=%d npcs=%d creatures=%d" % [
+		print("PASS live_desktop_playable_e2e checks=%d orphan_delta=%d catalog=%d fallback=%d landmarks=%d npcs=%d creatures=%d cmd_accepted=%d cmd_rejected=%d" % [
 			_checks,
 			orphan_delta,
 			int(_hydration_summary.get("catalog", 0)),
@@ -282,6 +488,8 @@ func _phase_verify_zero_leaks_and_finish() -> void:
 			int(_hydration_summary.get("landmark_count", 0)),
 			int(_hydration_summary.get("npc_count", 0)),
 			int(_hydration_summary.get("creature_count", 0)),
+			int(_cmd_stats.get("accepted", 0)),
+			int(_cmd_stats.get("rejected_cmd_count", 0)),
 		])
 		quit(0)
 	else:

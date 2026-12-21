@@ -37,7 +37,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="MenuPanel" type="PanelContainer" parent="CenterContainer"]
-custom_minimum_size = Vector2(560, 560)
+custom_minimum_size = Vector2(600, 620)
 layout_mode = 2
 
 [node name="RootLayout" type="VBoxContainer" parent="CenterContainer/MenuPanel"]
@@ -76,15 +76,62 @@ custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 text = "继续存档 (Continue Save)"
 
-[node name="QualityCycleButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
-custom_minimum_size = Vector2(0, 34)
+[node name="RaceSelectRow" type="HBoxContainer" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
 layout_mode = 2
-text = "画质档位循环: High (RTX 30)"
+theme_override_constants/separation = 8
+
+[node name="RaceLabel" type="Label" parent="CenterContainer/MenuPanel/RootLayout/MainActions/RaceSelectRow"]
+custom_minimum_size = Vector2(118, 0)
+layout_mode = 2
+text = "出征种族 (6族)"
+
+[node name="RaceOption" type="OptionButton" parent="CenterContainer/MenuPanel/RootLayout/MainActions/RaceSelectRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+selected = 0
+item_count = 6
+popup/item_0/text = "晨星人类 (Morningstar Human)"
+popup/item_0/id = 0
+popup/item_1/text = "铜砧盾矮人 (Shield Dwarf)"
+popup/item_1/id = 1
+popup/item_2/text = "发条岩侏儒 (Clockwork Gnome)"
+popup/item_2/id = 2
+popup/item_3/text = "河谷轻足半身人 (Rivervale Halfling)"
+popup/item_3/id = 3
+popup/item_4/text = "铁棘半兽人 (Ironthorn Half-Orc)"
+popup/item_4/id = 4
+popup/item_5/text = "晨曦阿斯莫 (Dawn Aasimar)"
+popup/item_5/id = 5
 
 [node name="CharacterSelectButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
 custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
-text = "角色预设: 烬冠旅人 (Cinder Wanderer)"
+text = "切换角色种族: 晨星人类 (Morningstar Human)"
+
+[node name="WorldSeedRow" type="HBoxContainer" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="WorldSeedLabel" type="Label" parent="CenterContainer/MenuPanel/RootLayout/MainActions/WorldSeedRow"]
+custom_minimum_size = Vector2(118, 0)
+layout_mode = 2
+text = "世界种子 (Seed)"
+
+[node name="WorldSeedInput" type="LineEdit" parent="CenterContainer/MenuPanel/RootLayout/MainActions/WorldSeedRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "20261221"
+placeholder_text = "输入数字或词组种子 (默认 20261221)"
+
+[node name="RandomSeedButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions/WorldSeedRow"]
+custom_minimum_size = Vector2(74, 0)
+layout_mode = 2
+text = "随机种子"
+
+[node name="QualityCycleButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+text = "画质档位循环: High (RTX 30)"
 
 [node name="SettingsButton" type="Button" parent="CenterContainer/MenuPanel/RootLayout/MainActions"]
 custom_minimum_size = Vector2(0, 32)
@@ -142,6 +189,6 @@ text = "Experimental Features (Default Off)"
 
 [node name="StatusLabel" type="Label" parent="CenterContainer/MenuPanel/RootLayout"]
 layout_mode = 2
-text = "就绪: 点击开始新世界即可进入水磨坊与烬冠王城实景"
+text = "就绪: 选择种族与世界种子, 点击开始新世界即可进入水磨坊与烬冠王城"
 horizontal_alignment = 1
 autowrap_mode = 3
