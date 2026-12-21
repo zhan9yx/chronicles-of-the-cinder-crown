@@ -69,22 +69,6 @@ const WELL_SHAFT_CAVITY = Object.freeze({
   max: localPos(65, RIM_VY, 65),
 });
 
-const WATER_BASIN = Object.freeze({
-  id: 'windlass_street_well_basin',
-  kind: 'masonry_well_shaft',
-  floorY: r4(FLOOR_VY * VOXEL_SIZE),
-  rimY: r4(RIM_VY * VOXEL_SIZE),
-  waterY: r4(WATER_VY * VOXEL_SIZE),
-  freeboard: r4((RIM_VY - WATER_VY) * VOXEL_SIZE),
-  outlet: localPos(CX, 5, 96),
-  bedY: r4(FLOOR_VY * VOXEL_SIZE),
-  lipY: r4(RIM_VY * VOXEL_SIZE),
-  surfaceY: r4(WATER_VY * VOXEL_SIZE),
-  boundsVoxels: WELL_SHAFT_CAVITY.boundsVoxels,
-  min: WELL_SHAFT_CAVITY.min,
-  max: WELL_SHAFT_CAVITY.max,
-});
-
 export const fluidContainers = Object.freeze([
   Object.freeze({
     id: 'cobble_street_well_shaft',
@@ -136,6 +120,53 @@ export const interiorMeta = Object.freeze({
   waterCavities: Object.freeze([WELL_SHAFT_CAVITY]),
   fluidContainers,
   fluidSources,
+});
+
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'water_feature',
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_well_rim_south',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.12 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: r4(RIM_VY * VOXEL_SIZE), z: 0.52 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.22 }) }),
+    }),
+    Object.freeze({
+      id: 'sock_windlass_crank_east',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0.96, y: 0, z: 0.28 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0.64, y: r4(WINDLASS_VY * VOXEL_SIZE), z: 0 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 1.08, y: 0, z: 0.34 }) }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'windlass_well_draw',
+      kind: 'water',
+      socket: 'sock_well_rim_south',
+      at: Object.freeze([0, r4(RIM_VY * VOXEL_SIZE), 0]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'windlass_crank_control',
+      kind: 'control',
+      socket: 'sock_windlass_crank_east',
+      at: Object.freeze([r4((86 - CX) * VOXEL_SIZE), r4(WINDLASS_VY * VOXEL_SIZE), 0]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'well_coping_bucket_surface',
+      kind: 'surface',
+      socket: 'sock_well_rim_south',
+      at: Object.freeze([0, r4((RIM_VY + 1) * VOXEL_SIZE), r4(22 * VOXEL_SIZE)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+      accepts: Object.freeze(['wooden_bucket', 'pitcher', 'cup', 'mug', 'lantern_small']),
+      clearanceM: Object.freeze([0.34, 0.38, 0.34]),
+    }),
+  ]),
 });
 
 export const spec = Object.freeze({
@@ -400,6 +431,8 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
+    furnishingMeta,
+    atomicSpec,
     fluidContainers,
     fluidSources,
     kineticParts,
@@ -412,6 +445,8 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
+  furnishingMeta,
+  atomicSpec,
   fluidContainers,
   fluidSources,
   spec,

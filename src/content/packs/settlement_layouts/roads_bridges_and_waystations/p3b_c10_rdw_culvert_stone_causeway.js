@@ -11,11 +11,11 @@
  *     tread `0.3125m`, open-sky headroom), plus a wide unobstructed central highway
  *     carriage archway carved via `g.clearBox` (`3.1875m x 3.00m`, zero glass in
  *     passages, `detached_cells = 0`).
- *  2. Heritage Culvert Stone Causeway Silhouette & 3D `waterLayout` v2: grounded
+ *  2. Heritage Culvert Stone Causeway Silhouette & Dry `fluidContainers`: grounded
  *     limestone embankment & retaining wing-walls (`bufMinY === 0`, `groundOffsetY === 0`),
  *     twin brick-and-stone arched culvert passages framed by `ArchitecturalRelief`
  *     `archRing` voussoirs and `steppedPier` cutwater/flank piers, recessed dry-carved
- *     stream channel paired with canonical 3D `waterLayout` v2 (`pools` + `flows`, zero
+ *     stream channel paired with dry closed-shell `fluidContainers` (zero
  *     baked water voxels), bluestone carriage roadbed with twin flagstone wheel tracks,
  *     coped stone parapets with forged-iron clamps, carved South milestone obelisk, and
  *     slate-roofed central highway toll archway with blind gable arch reliefs.
@@ -26,7 +26,7 @@
  *  4. Real separable named movable child submesh `causeway_toll_lantern` built in its
  *     own `VoxelCraftGrid` with real voxel `buffers` and mounted on `handle.object3D`,
  *     with top-level static exports (`entryId`, `spec`, `facadePlan`, `interiorMeta`,
- *     `furnishingMeta`, `kineticParts`, `atomicSpec`, `waterLayout`, `build`) passing
+ *     `furnishingMeta`, `kineticParts`, `atomicSpec`, `fluidContainers`, `build`) passing
  *     `readAtomicSpec()` statically without calling `build()`.
  */
 
@@ -145,24 +145,6 @@ const CHAN_MAX_X = toLocalX(CHANNEL.x1 - 3);
 const CHAN_MIN_Z = toLocalZ(CHANNEL.z0 + 2);
 const CHAN_MAX_Z = toLocalZ(CHANNEL.z1 - 2);
 
-// Canonical 3D waterLayout v2 for the twin-culvert stream channel (pools + directional flows)
-
-
-const CULVERT_CHANNEL_BASIN = Object.freeze({
-  id: 'twin_box_culvert_drainage_channel',
-  kind: 'culvert_channel',
-  boundsMeters: Object.freeze({
-    minX: CHAN_MIN_X,
-    maxX: CHAN_MAX_X,
-    minY: toLocalY(CHANNEL.floorY + 1),
-    maxY: toLocalY(CHANNEL.rimY),
-    minZ: CHAN_MIN_Z,
-    maxZ: CHAN_MAX_Z,
-  }),
-  waterLevelY: toLocalY(CHANNEL.rimY - 2),
-  dryCarved: true,
-});
-
 const FACILITIES = Object.freeze([
   Object.freeze({
     id: 'culvert_stream_water',
@@ -216,7 +198,6 @@ export const interiorMeta = Object.freeze({
     widthCells: ARCH_W,
     heightCells: ARCH_H,
   }),
-  waterBasins: Object.freeze([CULVERT_CHANNEL_BASIN]),
   facilities: FACILITIES,
   rooms: Object.freeze([
     Object.freeze({
@@ -234,7 +215,7 @@ export const interiorMeta = Object.freeze({
       features: Object.freeze([
         '东西两端11级连续石砌缓坡引道直通地面',
         '青石铺装车行道、双条石轮辙与低矮石砌护栏',
-        '双孔砖石拱券涵洞溪道（3D waterLayout v2）与夜间石柱路灯',
+        '双孔砖石拱券涵洞溪道（干壳流体容器）与夜间石柱路灯',
       ]),
     }),
   ]),
@@ -260,7 +241,6 @@ export const spec = Object.freeze({
   groundOffsetY: 0,
   doorClearWidthM: +(ARCH_W * VS).toFixed(4),
   doorClearHeightM: +(ARCH_H * VS).toFixed(4),
-  waterBasin: CULVERT_CHANNEL_BASIN,
   facilities: FACILITIES,
   tags: Object.freeze([
     'road',
@@ -268,7 +248,7 @@ export const spec = Object.freeze({
     'culvert',
     'bridge',
     'waystation',
-    'water_layout_v2',
+    'dry_fluid_container',
     'night_glow',
     'p3b_rework',
   ]),
@@ -294,13 +274,12 @@ function makePose(gx, gy, gz, facingAngleRad = 0) {
 export const kineticParts = Object.freeze([
   Object.freeze({
     node: LANTERN_NODE,
-    kind: 'pendulum',
+    mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
     pivot: LANTERN_PIVOT_WORLD,
-    amplitudeRad: 0.1,
-    frequencyHz: 0.36,
-    phaseRad: 0.2,
-    description: 'Swinging wrought-iron highway toll lantern suspended from the central causeway arch crown.',
+    amplitude: 0.1,
+    speed: 2.26,
+    phase: 0.2,
   }),
 ]);
 

@@ -325,7 +325,7 @@ function addCornerQuoins(stamp, uEdge, inwardSign, y0, y1, P) {
   }
 }
 
-export function build(ctx = {}) {
+function _buildRoomKitBase(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d, grade, plate } = facadePlan;
 
@@ -909,19 +909,120 @@ export function build(ctx = {}) {
     })
   );
 
-  return finish(entryId, g, ctx, {
+  const h = finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,
     glassPanes,
     clothParts,
     groundOffsetY: 0,
   });
+  h.kineticParts = kineticParts;
+  h.fluidContainers = fluidContainers;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
+  return h;
 }
+
+
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: MILLRACE_CHANNEL_BASIN.id,
+    kind: MILLRACE_CHANNEL_BASIN.kind,
+    closedShell: true,
+    initialMass: 0,
+    floorY: MILLRACE_CHANNEL_BASIN.bedYMeters,
+    rimY: MILLRACE_CHANNEL_BASIN.rimYMeters,
+    maxFillY: MILLRACE_CHANNEL_BASIN.surfaceYMeters,
+    bounds: Object.freeze({
+      min: Object.freeze({ x: 2.5, y: MILLRACE_CHANNEL_BASIN.bedYMeters, z: -3.5 }),
+      max: Object.freeze({ x: 5.8, y: MILLRACE_CHANNEL_BASIN.rimYMeters, z: 3.5 }),
+    }),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'mill_south_loading_porch',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.0, y: 0, z: 4.8 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.0, y: 0, z: 3.4 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.0, y: 0, z: 5.2 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'stream_waterwheel',
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'waterwheel_mill_station',
+      kind: 'station',
+      domain: 'mill',
+      socket: 'mill_south_loading_porch',
+      at: Object.freeze([-1.0, 0, 3.4]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12.5,8.94,8.5],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"mill_grinding_floor","floorId":0,"floorY":0,"ceiling":3.2,"kind":"mill","x":0,"z":0,"hx":4.2,"hz":2.8}],"connectors":[],"targets":[{"id":"target_waterwheel_mill","kind":"mill","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"mill_grinding_floor"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"mill_grinding_floor","floorId":0,"floorY":0,"ceiling":3.2,"kind":"mill","x":-1.9105,"z":0,"hx":2.2895,"hz":2.8},{"roomId":"mill_grinding_floor_alcove","floorId":0,"floorY":0,"ceiling":3.2,"kind":"alcove","x":2.4145,"z":0,"hx":1.7855,"hz":2.8}],"connectors":[{"id":"door_alt_mill_grinding_floor_alcove","kind":"doorway","from":"mill_grinding_floor","to":"mill_grinding_floor_alcove","points":[[-0.5368,0,0],[1.3432,0,0]]}],"targets":[{"id":"target_waterwheel_mill","kind":"mill","at":[-1.9105,0,0]},{"id":"mill_grinding_floor_alcove_target","kind":"room","at":[2.4145,0,0]}],"parts":[{"id":"finish_trim","roomId":"mill_grinding_floor"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   spec,
+  kineticParts,
+  fluidContainers,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  roomKit,
   build,
 });
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

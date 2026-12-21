@@ -19,7 +19,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_blp_baycliff_belvedere_villa';
 
@@ -264,25 +265,23 @@ export const atomicSpec = Object.freeze({
 const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'belvedere_villa_iron_gate',
-    mode: 'hinge',
-    axis: 'y',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([wx(GATE_HINGE_X), wy(GATE_HINGE_Y), wz(GATE_HINGE_Z)]),
-    minAngleRad: -1.45,
-    maxAngleRad: 0.1,
-    defaultAngleRad: -1.25,
-    speedRadPerSec: 1.35,
+    amplitude: 1.45,
+    speed: 1.35,
   }),
   Object.freeze({
     node: 'belvedere_villa_weathervane',
-    mode: 'hinge',
-    axis: 'y',
+    mode: 'wind',
+    axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([wx(VANE_X), wy(VANE_Y), wz(VANE_Z)]),
-    minAngleRad: -Math.PI,
-    maxAngleRad: Math.PI,
-    defaultAngleRad: 0.25,
-    speedRadPerSec: 0.7,
+    phase: 0.25,
+    speed: 0.7,
   }),
 ]);
+export const kineticParts = KINETIC_PARTS;
 
 function alignBuffersToY(buffers, targetMinY = 0) {
   if (!Array.isArray(buffers) || buffers.length === 0) return 0;
@@ -523,21 +522,21 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   const mat = {
-    limestoneBase: shadeColorHex(0xc8c1b2, 1.0),
-    limestoneDark: shadeColorHex(0xa39b8b, 1.0),
-    limestoneTrim: shadeColorHex(0xe2dccd, 1.0),
-    stuccoCream: shadeColorHex(0xf0e7d4, 1.0),
-    terracottaTile: shadeColorHex(0xb35236, 1.0),
-    terracottaDark: shadeColorHex(0x8c3c24, 1.0),
-    terracottaTrim: shadeColorHex(0x9e4c34, 1.0),
-    shutterBlue: shadeColorHex(0x2d6882, 1.0),
-    timber: shadeColorHex(0x6b4b2e, 1.0),
-    timberDark: shadeColorHex(0x4a321d, 1.0),
-    iron: shadeColorHex(0x282d34, 1.0),
-    copper: shadeColorHex(0x4b7c74, 1.0),
-    brass: shadeColorHex(0xd6ab52, 1.0),
-    floorStone: shadeColorHex(0xd4cbb8, 1.0),
-    floorWood: shadeColorHex(0x8e6742, 1.0),
+    limestoneBase: paint('ashlar', 0xc8c1b2),
+    limestoneDark: paint('ashlar', 0xa39b8b),
+    limestoneTrim: paint('ashlar', 0xe2dccd),
+    stuccoCream: paint('plaster', 0xf0e7d4),
+    terracottaTile: paint('tile', 0xb35236),
+    terracottaDark: paint('tile', 0x8c3c24),
+    terracottaTrim: paint('tile', 0x9e4c34),
+    shutterBlue: paint('timber', 0x2d6882),
+    timber: paint('timber', 0x6b4b2e),
+    timberDark: paint('timber', 0x4a321d),
+    iron: paint('metal', 0x282d34),
+    copper: paint('metal', 0x4b7c74),
+    brass: paint('metal', 0xd6ab52),
+    floorStone: paint('ashlar', 0xd4cbb8),
+    floorWood: paint('timber', 0x8e6742),
     lampGlow: shadeColorHex(0xffd270, 1.0),
   };
 
@@ -573,6 +572,34 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   // =========================================================================
   // 1F rusticated white limestone walls (y=4..FLOOR2)
   g.box(A, FLOOR1_TOP + 1, C, B, FLOOR2 - 1, D_WALL, mat.limestoneBase);
+  // ArchitecturalRelief south loggia portal piers & arch ring (strictly inside south loggia footprint)
+  const southLoggiaRelief = wallFrame(g, 'front', D_WALL);
+  steppedPier(southLoggiaRelief, {
+    center: MID - 22,
+    base: FLOOR1_TOP,
+    spring: 40,
+    half: 3,
+    stone: mat.limestoneTrim,
+    trim: mat.limestoneDark,
+  });
+  steppedPier(southLoggiaRelief, {
+    center: MID + 22,
+    base: FLOOR1_TOP,
+    spring: 40,
+    half: 3,
+    stone: mat.limestoneTrim,
+    trim: mat.limestoneDark,
+  });
+  archRing(southLoggiaRelief, {
+    center: MID,
+    spring: 40,
+    radius: 17,
+    thickness: 2,
+    depth: 2,
+    stone: mat.limestoneTrim,
+    joint: mat.limestoneDark,
+    key: mat.terracottaTrim,
+  });
   // Alternating limestone corner quoins on 1F & 2F
   for (let qy = FLOOR1_TOP + 2; qy < PLATE - 4; qy += 6) {
     const ext = ((qy % 12) < 6) ? 2 : 1;

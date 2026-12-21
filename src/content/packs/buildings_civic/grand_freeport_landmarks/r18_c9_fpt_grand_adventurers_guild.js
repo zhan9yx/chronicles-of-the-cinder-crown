@@ -19,6 +19,7 @@
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 import { FREEPORT_DISTRICT_PALETTES } from './freeportLandmarkSpecs.js';
 
 export const entryId = 'c9_fpt_grand_adventurers_guild';
@@ -861,23 +862,68 @@ function alignBuffersGroundZero(handle) {
   handle.groundOffsetY = 0;
 }
 
+
+function _makeVec3(x = 0, y = 0, z = 0) {
+  return {
+    x, y, z,
+    clone() { return _makeVec3(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; },
+    applyQuaternion(q) {
+      const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+      const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+      const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+      const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+      this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+      this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+      this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  };
+}
+
+function _makeQuat(x = 0, y = 0, z = 0, w = 1) {
+  return {
+    x, y, z, w,
+    clone() { return _makeQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      this.x = ax * q.w + aw * q.x + ay * q.z - az * q.y;
+      this.y = ay * q.w + aw * q.y + az * q.x - ax * q.z;
+      this.z = az * q.w + aw * q.z + ax * q.y - ay * q.x;
+      this.w = aw * q.w - ax * q.x - ay * q.y - az * q.z;
+      return this;
+    },
+  };
+}
+
 function bindNamedKineticNodes(handle, kineticParts) {
   const obj = handle?.object3D;
   if (!obj) return;
   const targetNames = new Set(kineticParts.map((k) => k.node));
   const bufs = obj.buffers || [];
+  if (!Array.isArray(obj.children)) obj.children = [];
   const namedMap = new Map();
 
   for (let i = 0; i < bufs.length; i += 1) {
     const buf = bufs[i];
     if (buf && targetNames.has(buf.materialKey)) {
-      buf.name = buf.materialKey;
-      if (obj.children?.[i]) {
-        obj.children[i].name = buf.materialKey;
-        namedMap.set(buf.materialKey, obj.children[i]);
+      buf.name = `${buf.materialKey}_mesh`;
+      let ch = obj.children[i];
+      if (!ch) {
+        ch = { name: buf.materialKey, type: 'Group', buffers: [buf], children: [] };
+        obj.children.push(ch);
       } else {
-        namedMap.set(buf.materialKey, buf);
+        ch.name = buf.materialKey;
       }
+      if (!ch.position || typeof ch.position.clone !== 'function') ch.position = _makeVec3(0, 0, 0);
+      if (!ch.quaternion || typeof ch.quaternion.clone !== 'function') ch.quaternion = _makeQuat(0, 0, 0, 1);
+      if (typeof ch.updateMatrix !== 'function') ch.updateMatrix = () => {};
+      namedMap.set(buf.materialKey, ch);
     }
   }
 
@@ -910,6 +956,33 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   buildGranitePlinthAndTwinWingShell(g);
   buildTwinFlankingCornerTurrets(g, glassSpecs);
   buildGrandPorticoGableCrestAndNorthPortal(g, clothSpecs);
+  const southPortalRelief = wallFrame(g, 'front', PLAN_D);
+  steppedPier(southPortalRelief, {
+    center: CX - MAIN_DOOR_HW - 5,
+    base: GRADE,
+    spring: GRADE + MAIN_DOOR_H - 8,
+    half: 3,
+    stone: C.pilaster,
+    trim: C.cornice,
+  });
+  steppedPier(southPortalRelief, {
+    center: CX + MAIN_DOOR_HW + 5,
+    base: GRADE,
+    spring: GRADE + MAIN_DOOR_H - 8,
+    half: 3,
+    stone: C.pilaster,
+    trim: C.cornice,
+  });
+  archRing(southPortalRelief, {
+    center: CX,
+    spring: GRADE + MAIN_DOOR_H - 4,
+    radius: MAIN_DOOR_HW + 1,
+    thickness: 2,
+    depth: 2,
+    stone: C.pilaster,
+    joint: C.quoinDark,
+    key: C.cornice,
+  });
   buildFourFacadeWindowsAndWestChimney(g, glassSpecs);
   // Continuous LOD0/LOD1-walkable L-staircase in NE quadrant (rise=2, run=4, width=12, 25 steps: 8 -> 58)
   // Flight A: East gallery (x=152..163), South->North z=109..54 (14 steps, topY=10..36)
@@ -1079,3 +1152,5 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([Object.freeze({ "node": "adventurers_guild_call_bell", "mode": "oscillate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([0, 10.16, 4.76]), "amplitude": 0.34, "speed": 1.6 }), Object.freeze({ "node": "adventurers_guild_compass_vane", "mode": "oscillate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([0, 13.36, -0.04]), "amplitude": 6.2832, "speed": 0.55 }), Object.freeze({ "node": "adventurers_guild_front_door", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([-1.36, 0.72, 3.56]), "amplitude": 0.45, "speed": 0.75 })]);

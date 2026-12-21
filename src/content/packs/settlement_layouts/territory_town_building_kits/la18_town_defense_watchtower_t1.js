@@ -583,7 +583,7 @@ function buildInteriorLadderAndGuardProps(g) {
   box(g, PLAN_B - 10, PLAN_B - 2, DECK_Y + 1, DECK_Y + 8, PLAN_D - 10, PLAN_D - 2, PAL.metalIron, MAT_METAL);
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const glassRaw = [];
   const clothRaw = [];
@@ -626,7 +626,7 @@ export function build(id = entryId, ctx = {}) {
     )
   );
 
-  const kineticParts = Object.freeze(
+  const kineticMetadata = Object.freeze(
     kineticRaw.map((kp) =>
       Object.freeze({
         id: kp.id,
@@ -658,7 +658,7 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     glassPanes,
     clothParts,
-    kineticParts,
+    kineticMetadata,
   });
 
   // Shift vertex Y buffers directly by ORIGIN_Y (-GRADE * VS) for zero-drift ground alignment
@@ -676,3 +676,104 @@ export function build(id = entryId, ctx = {}) {
 
   return h;
 }
+
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_watchtower_shed_entry',
+    role: 'enter_guard_tool_shed',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.8 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.25, z: 2.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.1 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_watchtower_alarm_bell',
+    role: 'ring_sentry_warning_bell',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 4.125, z: 1.5 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 4.125, z: 2.1 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 4.125, z: 1.3 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([9.0, 9.0]),
+  heightM: 9.25,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'watchtower_shed_door',
+      kind: 'door',
+      socket: 'sock_watchtower_shed_entry',
+      at: Object.freeze([0, 0.25, 2.0]),
+    }),
+    Object.freeze({
+      id: 'watchtower_bell_control',
+      kind: 'control',
+      socket: 'sock_watchtower_alarm_bell',
+      at: Object.freeze([0, 4.125, 2.1]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9,9.25,9],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0.25,2],"yaw":0,"sizeM":[1.75,2,0.5],"options":["shed_door"]},{"id":"stair_1_2","kind":"stair","at":[0.5,0.25,0],"yaw":0,"sizeM":[1,4,3.5],"options":["tower_ladder"]},{"id":"finish_trim","kind":"wall","at":[0,0.25,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"guard_tool_shed_1f","floorId":0,"kind":"guardroom","x":0,"z":0,"hx":2,"hz":2,"floorY":0.25,"ceiling":2},{"roomId":"cantilevered_lookout_platform_2f","floorId":1,"kind":"platform","x":0,"z":0,"hx":2.875,"hz":2.875,"floorY":4.125,"ceiling":2.125}],"connectors":[{"id":"stair_1_2","kind":"stair","from":"guard_tool_shed_1f","to":"cantilevered_lookout_platform_2f"}],"targets":[{"id":"shed_target","kind":"room","at":[0,0.25,0]},{"id":"platform_target","kind":"room","at":[0,4.125,0]}],"parts":[{"id":"entry_door","roomId":"guard_tool_shed_1f"},{"id":"finish_trim","roomId":"guard_tool_shed_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"guard_tool_shed_1f","floorId":0,"kind":"guardroom","x":0,"z":0,"hx":1.875,"hz":2,"floorY":0.25,"ceiling":2},{"roomId":"cantilevered_lookout_platform_2f","floorId":1,"kind":"platform","x":0,"z":0,"hx":2.875,"hz":2.875,"floorY":4.125,"ceiling":2.125}],"connectors":[{"id":"stair_1_2","kind":"stair","from":"guard_tool_shed_1f","to":"cantilevered_lookout_platform_2f"}],"targets":[{"id":"shed_target","kind":"room","at":[0.25,0.25,0]},{"id":"platform_target","kind":"room","at":[0,4.125,0]}],"parts":[{"id":"entry_door","roomId":"guard_tool_shed_1f"},{"id":"finish_trim","roomId":"guard_tool_shed_1f"}]},{"id":"shed_door","kind":"door","frame":"timber_arch","sizeM":[1.75,2,0.5]},{"id":"tower_ladder","kind":"stair","widthM":0.6,"points":[[0,0,1],[0,3.875,-1]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+export default Object.freeze({
+  entryId,
+  facadePlan,
+  interiorMeta,
+  spec,
+  kineticParts,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  roomKit,
+  build,
+});
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

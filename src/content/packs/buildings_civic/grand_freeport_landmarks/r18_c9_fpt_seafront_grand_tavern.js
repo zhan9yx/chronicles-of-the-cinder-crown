@@ -18,7 +18,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_seafront_grand_tavern';
 
@@ -268,25 +269,22 @@ export const atomicSpec = Object.freeze({
 const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'grand_tavern_swing_sign',
-    mode: 'hinge',
-    axis: 'z',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 0, 1]),
     pivot: Object.freeze([wx(SIGN_BRACKET_X), wy(SIGN_PIVOT_Y), wz(SIGN_PIVOT_Z)]),
-    minAngleRad: -0.26,
-    maxAngleRad: 0.26,
-    defaultAngleRad: 0,
-    speedRadPerSec: 0.85,
+    amplitude: 0.26,
+    speed: 0.85,
   }),
   Object.freeze({
     node: 'grand_tavern_weathervane',
-    mode: 'hinge',
-    axis: 'y',
+    mode: 'wind',
+    axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([wx(VANE_X), wy(VANE_Y), wz(VANE_Z)]),
-    minAngleRad: -Math.PI,
-    maxAngleRad: Math.PI,
-    defaultAngleRad: 0.35,
-    speedRadPerSec: 0.6,
+    phase: 0.35,
+    speed: 0.6,
   }),
 ]);
+export const kineticParts = KINETIC_PARTS;
 
 function alignBuffersToY(buffers, targetMinY = 0) {
   if (!Array.isArray(buffers) || buffers.length === 0) return 0;
@@ -1127,6 +1125,12 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       })
     )
   );
+
+  const wfTavernSouth = wallFrame(g, 'front', D_WALL);
+  const reliefStone = paint('ashlar', 0x9c9282);
+  const reliefTrim = paint('ashlar', 0xc2b6a0);
+  steppedPier(wfTavernSouth, { center: A + 8, base: 2, spring: 40, half: 2, stone: reliefStone, trim: reliefTrim });
+  steppedPier(wfTavernSouth, { center: B - 8, base: 2, spring: 40, half: 2, stone: reliefStone, trim: reliefTrim });
 
   const handle = finish(buildId, g, effectiveCtx, {
     interiorMode: 'procedural',

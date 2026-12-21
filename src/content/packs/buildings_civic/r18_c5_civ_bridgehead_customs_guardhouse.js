@@ -15,7 +15,8 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier, archRing } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_civ_bridgehead_customs_guardhouse';
 
@@ -502,13 +503,13 @@ function _buildRoomKitBase(idOrThree = entryId, ctx = {}) {
 
   const g = grid(W, H, D, VS);
 
-  const plinthStone = coursedAshlar(0x5b6068, 0x737882);
-  const wallStone = coursedAshlar(0x888d94, 0xa4a9b0);
-  const floorFlag = 0x7e8287;
-  const oakDark = 0x452f1e;
-  const oakMid = 0x69492f;
-  const plasterCream = 0xdfd5c1;
-  const slateRoof = slateBand(0x3f4c5c);
+  const plinthStone = paint('ashlar', 0x676c75);
+  const wallStone = paint('ashlar', 0x969ba2);
+  const floorFlag = paint('ashlar', 0x7e8287);
+  const oakDark = paint('timber', 0x452f1e);
+  const oakMid = paint('timber', 0x69492f);
+  const plasterCream = paint('plaster', 0xdfd5c1);
+  const slateRoof = paint('tile', 0x3f4c5c);
   const forgedIron = 0x2a2f36;
   const copperBell = 0xb87638;
   const brassTrim = 0xc99b42;
@@ -525,6 +526,21 @@ function _buildRoomKitBase(idOrThree = entryId, ctx = {}) {
   g.box(A, 0, C, B, FLOOR2, C + wallT, wallStone);
   g.box(A, 0, C, A + wallT, FLOOR2, D_WALL, wallStone);
   g.box(B - wallT, 0, C, B, FLOOR2, D_WALL, wallStone);
+
+  // ArchitecturalRelief pilasters and portal archivolt on all 4 facades (within plinth footprint)
+  const wfFront = wallFrame(g, 'front', D_WALL);
+  const wfRear = wallFrame(g, 'rear', C);
+  const wfLeft = wallFrame(g, 'left', A);
+  const wfRight = wallFrame(g, 'right', B);
+  for (const px of [A + 16, MID - 24, MID + 24, B - 16]) {
+    steppedPier(wfFront, { center: px, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: 0x969ba2, trim: 0x676c75 });
+    steppedPier(wfRear, { center: px, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: 0x969ba2, trim: 0x676c75 });
+  }
+  for (const pz of [C + 16, Math.floor((C + D_WALL) * 0.5), D_WALL - 16]) {
+    steppedPier(wfLeft, { center: pz, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: 0x969ba2, trim: 0x676c75 });
+    steppedPier(wfRight, { center: pz, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: 0x969ba2, trim: 0x676c75 });
+  }
+  archRing(wfFront, { center: MID, spring: FLOOR1_TOP + 34, radius: 16, thickness: 3, depth: 3, stone: 0xdfd5c1, joint: 0x676c75, key: 0xc99b42 });
 
   // Heavy battered corner quoins & stone plinth belt course on all 4 facades
   for (const [qx, qz] of [
@@ -915,3 +931,5 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([Object.freeze({ "node": "customs_barrier_arm", "label": "桥头关卡升降红白木栏杆", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([4.0001, 1.3125, -0.5937]), "amplitude": 1.3195, "speed": 1.4 }), Object.freeze({ "node": "customs_portcullis_grate", "label": "哨楼南门上置铁闸栅", "mode": "actuator", "travel": "slide", "axis": Object.freeze([0, -1, 0]), "pivot": Object.freeze([-0.6249, 2.6875, 3.0313]), "amplitude": 2.35, "speed": 1.2 })]);

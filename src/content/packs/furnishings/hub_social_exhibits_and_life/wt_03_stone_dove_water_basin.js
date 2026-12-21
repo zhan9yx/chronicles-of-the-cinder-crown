@@ -14,7 +14,7 @@
  *   declared as a closed-shell dry container via `fluidContainers`).
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_exh_stone_dove_water_basin';
 
@@ -183,9 +183,30 @@ function octDist(dx, dz) {
   return Math.max(ax, az, (ax + az) * 0.7071);
 }
 
+
+const PAINT_PAL = Object.freeze({
+  [PAL.stoneShadow]: paint('ashlar', PAL.stoneShadow),
+  [PAL.stoneDark]: paint('ashlar', PAL.stoneDark),
+  [PAL.stoneMid]: paint('ashlar', PAL.stoneMid),
+  [PAL.stoneWarm]: paint('ashlar', PAL.stoneWarm),
+  [PAL.stoneLight]: paint('ashlar', PAL.stoneLight),
+  [PAL.stoneCream]: paint('ashlar', PAL.stoneCream),
+  [PAL.stoneWet]: paint('ashlar', PAL.stoneWet),
+  [PAL.bronzeDark]: paint('metal', PAL.bronzeDark),
+  [PAL.bronzeMid]: paint('metal', PAL.bronzeMid),
+  [PAL.bronzeVerdigris]: paint('metal', PAL.bronzeVerdigris),
+  [PAL.terracottaDark]: paint('tile', PAL.terracottaDark),
+  [PAL.terracottaMid]: paint('tile', PAL.terracottaMid),
+});
+
+function samplePainted(col, x, y, z) {
+  const fn = typeof col === 'number' ? PAINT_PAL[col] : null;
+  return fn ? fn(x, y, z) : col;
+}
+
 function setSafe(g, x, y, z, col, mat = 'matte') {
   if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) return;
-  g.set(x, y, z, col, mat);
+  g.set(x, y, z, samplePainted(col, x, y, z), mat);
 }
 
 function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
@@ -196,7 +217,8 @@ function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
   const az = Math.max(0, Math.floor(Math.min(z0, z1)));
   const bz = Math.min(DIM_Z - 1, Math.floor(Math.max(z0, z1)));
   if (ax > bx || ay > by || az > bz) return;
-  g.box(ax, ay, az, bx, by, bz, col, mat);
+  const painted = typeof col === 'number' && PAINT_PAL[col] ? PAINT_PAL[col] : col;
+  g.box(ax, ay, az, bx, by, bz, painted, mat);
 }
 
 /**
@@ -235,7 +257,7 @@ function buildSteppedPlinth(g) {
           if (ti <= 1 && Math.abs(dx) <= 4 && dz >= 30 && dz <= 39 && y === tier.y1) {
             col = PAL.stoneWet;
           }
-          g.set(x, y, z, col, 'matte');
+          g.set(x, y, z, samplePainted(col, x, y, z), 'matte');
         }
       }
     }
@@ -472,10 +494,41 @@ export function build(ctx = {}) {
     facadePlan,
     interiorMeta,
     fluidContainers,
+    interactionSockets,
+    furnishingMeta,
+    atomicSpec,
     kineticParts,
     groundOffsetY: 0,
   });
 }
+
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'dove_basin_feed_station',
+    role: 'station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.15 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 1.16, z: 0.72 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.35 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'dove_basin_station',
+      kind: 'station',
+      domain: 'water_basin',
+      socket: 'dove_basin_feed_station',
+      at: Object.freeze([0, 1.16, 0.72]),
+    }),
+  ]),
+});
 
 export default {
   entryId,
@@ -483,5 +536,8 @@ export default {
   facadePlan,
   interiorMeta,
   fluidContainers,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
   build,
 };

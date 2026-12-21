@@ -18,7 +18,8 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier, archRing } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_rural_orchard_cider_courtyard_homestead';
 
@@ -489,30 +490,48 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   const mat = {
-    limestoneBase: shadeColorHex(0x8a8477, 1.0),
-    limestoneDark: shadeColorHex(0x6e695e, 1.0),
-    limestoneTrim: shadeColorHex(0xb5ae9e, 1.0),
-    dryStone: shadeColorHex(0x7c786d, 1.0),
-    plaster: shadeColorHex(0xe2d6be, 1.0),
-    timber: shadeColorHex(0x634328, 1.0),
-    timberDark: shadeColorHex(0x452d1a, 1.0),
-    timberLight: shadeColorHex(0x855e3b, 1.0),
-    shutterGreen: shadeColorHex(0x4e6b48, 1.0),
+    limestoneBase: paint('ashlar', 0x8a8477),
+    limestoneDark: paint('ashlar', 0x6e695e),
+    limestoneTrim: paint('ashlar', 0xb5ae9e),
+    dryStone: paint('ashlar', 0x7c786d),
+    plaster: paint('plaster', 0xe2d6be),
+    timber: paint('timber', 0x634328),
+    timberDark: paint('timber', 0x452d1a),
+    timberLight: paint('timber', 0x855e3b),
+    shutterGreen: paint('timber', 0x4e6b48),
     vineLeaf: shadeColorHex(0x4d743e, 1.0),
-    roofTile: shadeColorHex(0xa64a32, 1.0),
-    roofTileDark: shadeColorHex(0x823724, 1.0),
-    roofRidge: shadeColorHex(0x6b2c1c, 1.0),
-    iron: shadeColorHex(0x2c3138, 1.0),
-    copper: shadeColorHex(0x4f7c6e, 1.0),
-    brass: shadeColorHex(0xd4a438, 1.0),
-    flagstone: shadeColorHex(0x948c7d, 1.0),
-    floorWood: shadeColorHex(0x85603c, 1.0),
+    roofTile: paint('tile', 0xa64a32),
+    roofTileDark: paint('tile', 0x823724),
+    roofRidge: paint('tile', 0x6b2c1c),
+    iron: paint('metal', 0x2c3138),
+    copper: paint('metal', 0x4f7c6e),
+    brass: paint('metal', 0xd4a438),
+    flagstone: paint('ashlar', 0x948c7d),
+    floorWood: paint('timber', 0x85603c),
     lampGlow: shadeColorHex(0xffd270, 1.0),
   };
 
   // =========================================================================
   // 1. GROUNDED COMPOUND PLINTH, SUNLIT FLAGSTONE COURTYARD & DRY-STONE WALL
   // =========================================================================
+  // ArchitecturalRelief stone pilasters on compound walls (clamped to local wall heights)
+  const wfRear = wallFrame(g, 'rear', C);
+  const wfLeft = wallFrame(g, 'left', A);
+  const wfRight = wallFrame(g, 'right', B);
+  for (const px of [A + 18, MID - 28, MID + 28, B - 18]) {
+    steppedPier(wfRear, { center: px, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: mat.limestoneBase, trim: mat.limestoneTrim });
+  }
+  // West main 2-story farmhouse wall (z <= NORTH_D) uses full 1F height; low courtyard wall (z > NORTH_D, y <= 22) clamped to y=20
+  for (const pz of [C + 20, C + 54]) {
+    steppedPier(wfLeft, { center: pz, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: mat.limestoneBase, trim: mat.limestoneTrim });
+  }
+  steppedPier(wfLeft, { center: C + 88, base: FLOOR1_TOP + 1, spring: 20, half: 2, stone: mat.limestoneBase, trim: mat.limestoneTrim });
+  // East 2-story farmhouse + 1-story cider wing wall (WING_PLATE = 54) supports full 1F pilaster height
+  for (const pz of [C + 20, C + 54, C + 88]) {
+    steppedPier(wfRight, { center: pz, base: FLOOR1_TOP + 1, spring: FLOOR2 - 2, half: 2, stone: mat.limestoneBase, trim: mat.limestoneTrim });
+  }
+  archRing(wfRear, { center: MID, spring: FLOOR1_TOP + 32, radius: 13, thickness: 3, depth: 2, stone: mat.limestoneTrim, joint: mat.limestoneDark, key: mat.brass });
+
   // Full compound limestone plinth grounded flush on Y = 0
   g.box(A - 3, 0, C - 3, B + 3, FLOOR1_TOP, D_YARD + 3, mat.limestoneBase);
   g.box(A - 4, 0, C - 4, B + 4, 1, D_YARD + 4, mat.limestoneDark);
@@ -968,3 +987,5 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([Object.freeze({ "node": "cider_homestead_yard_gate", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([-0.9687, 0.25, 4.5]), "amplitude": 1.45, "speed": 1.4 }), Object.freeze({ "node": "cider_homestead_weathervane", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([-0.0312, 8.25, -2.625]), "amplitude": 3.1416, "speed": 0.65 })]);

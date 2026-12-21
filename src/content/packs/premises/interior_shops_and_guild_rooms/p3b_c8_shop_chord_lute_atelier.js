@@ -193,40 +193,40 @@ export const kineticParts = Object.freeze([
   Object.freeze({
     id: DOOR_LEAF_NODE,
     node: DOOR_LEAF_NODE,
-    kind: 'hinged_door',
+    mode: 'actuator',
+    travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([toX(64), FLOOR1_M, toZ(D_WALL - 4)]),
-    minAngleRad: 0,
-    maxAngleRad: 1.48,
-    speedRadPerSec: 1.55,
+    amplitude: 1.48,
+    speed: 1.55,
   }),
   Object.freeze({
     id: SIGNBOARD_NODE,
     node: SIGNBOARD_NODE,
-    kind: 'pendulum',
+    mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([toX(56), toY(42), toZ(D_WALL + 6)]),
-    amplitudeRad: 0.14,
-    speedRadPerSec: 1.45,
+    amplitude: 0.14,
+    speed: 1.45,
   }),
   Object.freeze({
     id: DRYING_RACK_NODE,
     node: DRYING_RACK_NODE,
-    kind: 'pendulum',
+    mode: 'oscillate',
     axis: Object.freeze([0, 0, 1]),
     pivot: Object.freeze([toX(52), toY(PLATE - 2), toZ(MID_Z)]),
-    amplitudeRad: 0.08,
-    speedRadPerSec: 1.1,
+    amplitude: 0.08,
+    speed: 1.1,
   }),
   Object.freeze({
     id: STRINGS_CHEST_NODE,
     node: STRINGS_CHEST_NODE,
-    kind: 'hinged_lid',
+    mode: 'actuator',
+    travel: 'rotate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([toX(39), toY(FLOOR2 + 9), toZ(26)]),
-    minAngleRad: 0,
-    maxAngleRad: 1.22,
-    speedRadPerSec: 1.45,
+    amplitude: 1.22,
+    speed: 1.45,
   }),
 ]);
 
@@ -466,7 +466,7 @@ function buildLuteAtelier(g, glassPanes) {
   }
 
   // 3. West-Wing Tonewood-Drying Kiln & True Continuous Chimney Flue (x = 14..26, z = 44..58)
-  g.box(14, 0, 44, 26, 20, 58, PAL.kilnBrick);
+  g.box(14, 0, 44, 26, 20, 58, paint('ashlar', PAL.kilnBrick));
   g.box(16, 21, 46, 25, CHIMNEY_TOP, 56, plinth);
   g.box(15, CHIMNEY_TOP - 2, 45, 26, CHIMNEY_TOP, 57, PAL.stoneTrim);
   // Warm kiln firebox embers visible from inside 1F West wall (x = 22..29, z = 49..53)

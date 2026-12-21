@@ -325,7 +325,48 @@ function addMiningLamp(g, x, yTop, z, dropCells, cageIron, brassGuard) {
   g.box(x - 1, yTop - dropCells - 3, z - 1, x + 1, yTop - dropCells - 2, z + 1, 0xf2ae46, 'emissive_lamp');
 }
 
-export function build(id = entryId, ctx = {}) {
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'dry_stone_forge_quenching_trough',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 586,
+    bounds: Object.freeze({
+      min: Object.freeze({ x: 2.5, y: -0.4375, z: 1.625 }),
+      max: Object.freeze({ x: 3.75, y: 0.1875, z: 2.375 }),
+    }),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'forge_rail_outpost_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.9688, y: 0, z: 4.25 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.9688, y: 0, z: 2.9688 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.9688, y: 0, z: 4.25 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'deep_forge_outpost_work',
+      kind: 'station',
+      domain: 'smithing',
+      socket: 'forge_rail_outpost_station',
+      at: Object.freeze([1.9688, 0, 2.9688]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11.8126,9.75,8.8126],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_iron_stone","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"minecart_rail_and_hopper_bay","floorId":0,"kind":"hall","x":-3,"z":-0.1563,"hx":2.0938,"hz":2.8125,"floorY":0,"ceiling":4.5},{"roomId":"deep_forge_workshop_bay","floorId":0,"kind":"gallery","x":1.9375,"z":-0.1563,"hx":2.8438,"hz":2.8125,"floorY":0,"ceiling":4.5}],"connectors":[{"id":"rail_forge_door","kind":"doorway","from":"minecart_rail_and_hopper_bay","to":"deep_forge_workshop_bay","points":[[-1.15,0,-0.1563],[-0.65,0,-0.1563]]}],"targets":[{"id":"rail_bay_focus","kind":"room","at":[-3,0,-0.1563]},{"id":"forge_bay_focus","kind":"room","at":[1.9375,0,-0.1563]}],"parts":[{"id":"finish_trim","roomId":"deep_forge_workshop_bay"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"minecart_rail_and_hopper_bay","floorId":0,"kind":"hall","x":3,"z":-0.1563,"hx":2.0938,"hz":2.8125,"floorY":0,"ceiling":4.5},{"roomId":"deep_forge_workshop_bay","floorId":0,"kind":"gallery","x":-1.9375,"z":-0.1563,"hx":2.8438,"hz":2.8125,"floorY":0,"ceiling":4.5}],"connectors":[{"id":"rail_forge_door_alt","kind":"doorway","from":"minecart_rail_and_hopper_bay","to":"deep_forge_workshop_bay","points":[[1.15,0,-0.1563],[0.65,0,-0.1563]]}],"targets":[{"id":"rail_bay_focus","kind":"room","at":[3,0,-0.1563]},{"id":"forge_bay_focus","kind":"room","at":[-1.9375,0,-0.1563]}],"parts":[{"id":"finish_trim","roomId":"deep_forge_workshop_bay"}]},{"id":"trim_iron_stone","kind":"wall","material":"ashlar"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   // Palette: deep labyrinth dark basalt + soot-stained firebrick + riveted dark cast iron + rust-bronze steel + rail sleeper oak
@@ -732,5 +773,50 @@ export function build(id = entryId, ctx = {}) {
   h.kineticMetadata = kineticMetadata;
   h.facilities = facilities;
 
+  h.fluidContainers = fluidContainers;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
   return h;
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

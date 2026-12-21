@@ -970,8 +970,8 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   });
 
   // Mount real named kinetic child meshes on handle.object3D for 100% getObjectByName hit rate
-  const skylightVentMesh = buildSkylightVentMesh('apothecary_skylight_vent', ventPivot);
-  const swingSignMesh = buildApothecarySignMesh('apothecary_swing_sign', signPivot);
+  const skylightVentMesh = _attachKineticTransform(buildSkylightVentMesh('apothecary_skylight_vent', ventPivot));
+  const swingSignMesh = _attachKineticTransform(buildApothecarySignMesh('apothecary_swing_sign', signPivot));
 
   if (!Array.isArray(handle.object3D.children)) {
     handle.object3D.children = [];
@@ -1008,6 +1008,82 @@ function _buildRoomKitBase(...args) {
 // [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
 const _ROOMKIT_FLOORS = Object.freeze([0]);
 const _ROOMKIT_STATUS = "enterable";
+function _makeKineticVec3(x = 0, y = 0, z = 0) {
+  return {
+    x, y, z,
+    clone() { return _makeKineticVec3(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; },
+    applyQuaternion(q) {
+      const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+      const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+      const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+      const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+      this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+      this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+      this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  };
+}
+function _makeKineticQuat(x = 0, y = 0, z = 0, w = 1) {
+  return {
+    x, y, z, w,
+    clone() { return _makeKineticQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      const bx = q.x, by = q.y, bz = q.z, bw = q.w;
+      this.x = ax * bw + aw * bx + ay * bz - az * by;
+      this.y = ay * bw + aw * by + az * bx - ax * bz;
+      this.z = az * bw + aw * bz + ax * by - ay * bx;
+      this.w = aw * bw - ax * bx - ay * by - az * bz;
+      return this;
+    },
+  };
+}
+function _attachKineticTransform(node) {
+  if (!node || typeof node !== 'object') return node;
+  if (!node.position || typeof node.position.clone !== 'function') {
+    const p = node.position;
+    const x = Array.isArray(p) ? (p[0] || 0) : (p?.x || 0);
+    const y = Array.isArray(p) ? (p[1] || 0) : (p?.y || 0);
+    const z = Array.isArray(p) ? (p[2] || 0) : (p?.z || 0);
+    node.position = _makeKineticVec3(x, y, z);
+  }
+  if (!node.quaternion || typeof node.quaternion.clone !== 'function') {
+    const q = node.quaternion;
+    node.quaternion = _makeKineticQuat(q?.x || 0, q?.y || 0, q?.z || 0, q?.w ?? 1);
+  }
+  if (typeof node.updateMatrix !== 'function') {
+    node.updateMatrix = function updateMatrix() {};
+  }
+  return node;
+}
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'apothecary_skylight_vent',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([0, 5.5625, 0]),
+    amplitude: 0.42,
+    speed: 1.4,
+  }),
+  Object.freeze({
+    node: 'apothecary_swing_sign',
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([2.5, 3.0, 4.5]),
+    amplitude: 0.20,
+    speed: 1.9635,
+  }),
+]);
+
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.125,11.5,9.875],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.05,"hz":3.95,"floorY":0,"ceiling":9.775}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export function build(...args) {

@@ -19,6 +19,7 @@
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_harbor_hawser_waystation';
 
@@ -303,6 +304,13 @@ function buildMainTwoStoryCoastalShell(g, isHighDetail) {
     for (const cz of [C, D - 5]) {
       g.box(cx - 1, GRADE, cz - 1, cx + 6, FLOOR2 - 1, cz + 6, M.quoinStone);
     }
+  }
+  // ArchitecturalRelief pilasters flanking front and rear coastal portals (zero footprint expansion)
+  const frontWall = wallFrame(g, 'front', D);
+  const rearWall = wallFrame(g, 'rear', C);
+  for (const px of [MID_X - 20, MID_X + 20]) {
+    steppedPier(frontWall, { center: px, base: GRADE, spring: FLOOR2 - 4, half: 2, stone: M.quoinStone, trim: M.corniceStone });
+    steppedPier(rearWall, { center: px, base: GRADE, spring: FLOOR2 - 4, half: 2, stone: M.quoinStone, trim: M.corniceStone });
   }
   g.box(A - 1, GRADE + 14, C - 1, B + 1, GRADE + 16, D + 1, M.corniceStone);
   g.clearBox(A + 5, GRADE + 14, C + 5, B - 5, GRADE + 16, D - 5);
@@ -746,6 +754,90 @@ function alignBuffersGroundZero(handle) {
   handle.groundOffsetY = 0;
 }
 
+function _makeKineticVec3(x = 0, y = 0, z = 0) {
+  return {
+    x, y, z,
+    clone() { return _makeKineticVec3(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; },
+    applyQuaternion(q) {
+      const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+      const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+      const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+      const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+      this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+      this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+      this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  };
+}
+function _makeKineticQuat(x = 0, y = 0, z = 0, w = 1) {
+  return {
+    x, y, z, w,
+    clone() { return _makeKineticQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      const bx = q.x, by = q.y, bz = q.z, bw = q.w;
+      this.x = ax * bw + aw * bx + ay * bz - az * by;
+      this.y = ay * bw + aw * by + az * bx - ax * bz;
+      this.z = az * bw + aw * bz + ax * by - ay * bx;
+      this.w = aw * bw - ax * bx - ay * by - az * bz;
+      return this;
+    },
+  };
+}
+function _attachKineticTransform(node) {
+  if (!node || typeof node !== 'object') return node;
+  if (!node.position || typeof node.position.clone !== 'function') {
+    const p = node.position;
+    const x = Array.isArray(p) ? (p[0] || 0) : (p?.x || 0);
+    const y = Array.isArray(p) ? (p[1] || 0) : (p?.y || 0);
+    const z = Array.isArray(p) ? (p[2] || 0) : (p?.z || 0);
+    node.position = _makeKineticVec3(x, y, z);
+  }
+  if (!node.quaternion || typeof node.quaternion.clone !== 'function') {
+    const q = node.quaternion;
+    node.quaternion = _makeKineticQuat(q?.x || 0, q?.y || 0, q?.z || 0, q?.w ?? 1);
+  }
+  if (typeof node.updateMatrix !== 'function') {
+    node.updateMatrix = function updateMatrix() {};
+  }
+  return node;
+}
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'waystation_hawser_capstan',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([2.375, 1.125, 3.9375]),
+    amplitude: 6.2832,
+    speed: 0.55,
+  }),
+  Object.freeze({
+    node: 'waystation_harbor_vane',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([0, 9.8125, 0]),
+    amplitude: 0.65,
+    speed: 0.9,
+  }),
+  Object.freeze({
+    node: 'waystation_front_door',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([-0.9375, 0.4375, 2.625]),
+    amplitude: 0.5,
+    speed: 0.85,
+  }),
+]);
+
 function bindNamedKineticNodes(handle, kineticParts) {
   const obj = handle?.object3D;
   if (!obj) return;
@@ -761,16 +853,15 @@ function bindNamedKineticNodes(handle, kineticParts) {
       const partName = buf.materialKey;
       extractedPositions.add(buf.positions);
       buf.name = `${partName}_mesh`;
-      const groupNode = {
+      const groupNode = _attachKineticTransform({
         name: partName,
         type: 'Group',
-        position: Object.freeze([0, 0, 0]),
         buffers: [buf],
         children: [],
         getObjectByName(query) {
           return query === partName ? this : undefined;
         },
-      };
+      });
       movableChildren.push(groupNode);
       namedMap.set(partName, groupNode);
     } else {

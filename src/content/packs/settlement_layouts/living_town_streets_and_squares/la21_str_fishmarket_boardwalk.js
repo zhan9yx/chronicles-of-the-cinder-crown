@@ -232,7 +232,61 @@ function addKneeBrace(g, x0, y0, z0, x1, y1, z1, col) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'live_fish_stone_holding_pool',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1850,
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -1.6, y: POOL_FLOOR_Y_M, z: -2.4 }),
+      max: Object.freeze({ x: 1.6, y: POOL_RIM_Y_M, z: -0.8 }),
+    }),
+  }),
+  Object.freeze({
+    id: 'canal_under_boardwalk_channel',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 16500,
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.5, y: CANAL_FLOOR_Y_M, z: 1.2 }),
+      max: Object.freeze({ x: 5.5, y: CANAL_RIM_Y_M, z: 3.8 }),
+    }),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'fishmarket_trade_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.0 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.75 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.0 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'fishmarket_stall_trade',
+      kind: 'station',
+      domain: 'trade',
+      socket: 'fishmarket_trade_station',
+      at: Object.freeze([0, 0, 0.75]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11.4375,7.125,8.25],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0.5],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_timber","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"waterfront_boardwalk_promenade","floorId":0,"kind":"hall","x":0,"z":0.5,"hx":4.5,"hz":1.5,"floorY":0,"ceiling":4},{"roomId":"north_quay_fishmonger_stall_row","floorId":0,"kind":"hall","x":0,"z":-2,"hx":4.5,"hz":1.25,"floorY":0,"ceiling":4},{"roomId":"southwest_weighing_crate_stall","floorId":0,"kind":"hall","x":-2.75,"z":2,"hx":1.75,"hz":1,"floorY":0,"ceiling":4},{"roomId":"southeast_fish_drying_rack_stall","floorId":0,"kind":"hall","x":2.75,"z":2,"hx":1.75,"hz":1,"floorY":0,"ceiling":4}],"connectors":[{"id":"walk_north_row","kind":"door","from":"waterfront_boardwalk_promenade","to":"north_quay_fishmonger_stall_row","points":[[0,0,0],[0,0,-2]]},{"id":"walk_sw_stall","kind":"door","from":"waterfront_boardwalk_promenade","to":"southwest_weighing_crate_stall","points":[[-2.75,0,0.5],[-2.75,0,2]]},{"id":"walk_se_stall","kind":"door","from":"waterfront_boardwalk_promenade","to":"southeast_fish_drying_rack_stall","points":[[2.75,0,0.5],[2.75,0,2]]}],"targets":[{"id":"promenade_focus","kind":"room","at":[0,0,0.5]},{"id":"north_row_focus","kind":"room","at":[0,0,-2]},{"id":"sw_stall_focus","kind":"room","at":[-2.75,0,2.5]},{"id":"se_stall_focus","kind":"room","at":[2.75,0,2.5]}],"parts":[{"id":"finish_trim","roomId":"waterfront_boardwalk_promenade"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"waterfront_boardwalk_promenade","floorId":0,"kind":"hall","x":0,"z":0.5,"hx":4.5,"hz":1.5,"floorY":0,"ceiling":4},{"roomId":"north_quay_fishmonger_stall_row","floorId":0,"kind":"hall","x":0,"z":-2,"hx":4.5,"hz":1.25,"floorY":0,"ceiling":4},{"roomId":"southwest_weighing_crate_stall","floorId":0,"kind":"hall","x":2.75,"z":2,"hx":1.75,"hz":1,"floorY":0,"ceiling":4},{"roomId":"southeast_fish_drying_rack_stall","floorId":0,"kind":"hall","x":-2.75,"z":2,"hx":1.75,"hz":1,"floorY":0,"ceiling":4}],"connectors":[{"id":"walk_north_row_alt","kind":"door","from":"waterfront_boardwalk_promenade","to":"north_quay_fishmonger_stall_row","points":[[0,0,0],[0,0,-2]]},{"id":"walk_sw_stall_alt","kind":"door","from":"waterfront_boardwalk_promenade","to":"southwest_weighing_crate_stall","points":[[2.75,0,0.5],[2.75,0,2]]},{"id":"walk_se_stall_alt","kind":"door","from":"waterfront_boardwalk_promenade","to":"southeast_fish_drying_rack_stall","points":[[-2.75,0,0.5],[-2.75,0,2]]}],"targets":[{"id":"promenade_focus","kind":"room","at":[0,0,0.5]},{"id":"north_row_focus","kind":"room","at":[0,0,-2]},{"id":"sw_stall_focus","kind":"room","at":[2.75,0,2.5]},{"id":"se_stall_focus","kind":"room","at":[-2.75,0,2.5]}],"parts":[{"id":"finish_trim","roomId":"waterfront_boardwalk_promenade"}]},{"id":"trim_timber","kind":"wall","material":"timber"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? 0;
   const P = createPalette(lodLevel);
   const g = grid(196, 132, 144, VS);
@@ -735,5 +789,51 @@ export function build(id = entryId, ctx = {}) {
   h.bounds.min.y = ORIGIN_Y;
   h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
   h.object3D.bounds = h.bounds;
+  h.fluidContainers = fluidContainers;
+  h.kineticParts = kineticParts;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
   return h;
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

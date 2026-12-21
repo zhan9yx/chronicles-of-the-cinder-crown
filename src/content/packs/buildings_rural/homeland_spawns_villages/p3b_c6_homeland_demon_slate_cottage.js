@@ -220,29 +220,29 @@ export const kineticParts = Object.freeze([
   Object.freeze({
     id: 'demon_cottage_iron_door',
     node: FRONT_DOOR_NODE,
-    kind: 'hinged_door',
+    mode: 'actuator',
+    travel: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([toLocalX(65), toLocalY(3), toLocalZ(D_WALL - 2)]),
-    minAngleRad: 0,
-    maxAngleRad: 1.55,
-    speedRadPerSec: 1.7,
+    amplitude: 1.55,
+    speed: 1.7,
   }),
   Object.freeze({
     id: 'demon_cottage_cage_lantern',
     node: CAGE_LANTERN_NODE,
-    kind: 'pendulum',
+    mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([toLocalX(MID_X), toLocalY(43), toLocalZ(D_WALL + 6)]),
-    amplitudeRad: 0.14,
-    speedRadPerSec: 1.5,
+    amplitude: 0.14,
+    speed: 1.5,
   }),
   Object.freeze({
     id: 'demon_cottage_spire_vane',
     node: SPIRE_VANE_NODE,
-    kind: 'spin',
+    mode: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([toLocalX(MID_X), toLocalY(RIDGE_Y + 3), toLocalZ(MID_Z)]),
-    speedRadPerSec: 0.42,
+    speed: 0.42,
   }),
 ]);
 
@@ -578,8 +578,8 @@ function buildPortalsFloorAndStair(g) {
     const z0 = z1 - 1;
     g.box(117, Math.max(3, topY - 2), z0, 130, topY, z1, PAL.plankCharcoal);
   }
-  g.box(117, 3, 37, 118, 20, 74, PAL.ebonyTimber);
-  g.box(129, 3, 37, 130, 20, 74, PAL.ebonyTimber);
+  g.box(117, 3, 37, 118, 20, 74, paint('timber', PAL.ebonyTimber));
+  g.box(129, 3, 37, 130, 20, 74, paint('timber', PAL.ebonyTimber));
 
   // Mid-landing at NE corner (`x = 117..130`, `z = 22..36`, `topY = 21`)
   g.box(117, 19, 22, 130, 21, 36, darkPlank);
@@ -610,11 +610,11 @@ function buildPortalsFloorAndStair(g) {
  */
 function buildCottagePropsLightingAndKinetics(g, panesRaw, clothRaw) {
   // 1F Hearth Study Table (`x = 50..66`, `z = 52..64`) & West Grimoire Bookshelf (`x = 24..32`, `z = 68..88`)
-  g.box(50, 3, 52, 66, 12, 64, PAL.ebonyTimber);
-  g.box(49, 12, 51, 67, 13, 65, PAL.crimsonLacquer);
+  g.box(50, 3, 52, 66, 12, 64, paint('timber', PAL.ebonyTimber));
+  g.box(49, 12, 51, 67, 13, 65, paint('timber', PAL.crimsonLacquer));
   g.box(57, 14, 57, 58, 16, 58, PAL.amberGlow, MAT_LAMP);
-  g.box(24, 3, 68, 32, 22, 88, PAL.ebonyTimber);
-  g.box(25, 10, 70, 33, 11, 86, PAL.crimsonLacquer);
+  g.box(24, 3, 68, 32, 22, 88, paint('timber', PAL.ebonyTimber));
+  g.box(25, 10, 70, 33, 11, 86, paint('timber', PAL.crimsonLacquer));
 
   // 2F Attic Canopy Bed (`x = 52..74`, `z = 66..84`) & Wardrobe Chest (`x = 24..34`, `z = 52..68`)
   g.box(52, FLOOR2 + 1, 66, 74, FLOOR2 + 8, 84, PAL.ebonyTimber);

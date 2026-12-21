@@ -14,7 +14,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c7_homeb_ridgeborn_boulder_windbreak_hall';
 
@@ -196,22 +197,23 @@ const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'windbreak_hall_smoke_damper',
     label: '屋脊石囱锻铁排烟风阀盖',
-    mode: 'hinge',
+    mode: 'actuator',
+    travel: 'rotate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([wx(MID), wy(121), wz(CZ - 5)]),
-    minAngleRad: 0,
-    maxAngleRad: round4(Math.PI / 3),
+    amplitude: round4(Math.PI / 3),
+    speed: 0.5,
   }),
   Object.freeze({
     node: 'windbreak_hall_wind_vane',
     label: '避风门廊屋顶青铜测风标',
-    mode: 'hinge',
+    mode: 'wind',
     axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([wx(MID), wy(50), wz(D_WALL + 10)]),
-    minAngleRad: round4(-Math.PI),
-    maxAngleRad: round4(Math.PI),
+    speed: 0.6,
   }),
 ]);
+export const kineticParts = KINETIC_PARTS;
 
 export const atomicSpec = Object.freeze({
   version: 1,
@@ -427,12 +429,12 @@ function _buildRoomKitBase(idOrThree = entryId, ctx = {}) {
 
   const boulderDark = cyclopeanBoulder(0x52575e, 0x6b717a);
   const boulderMain = cyclopeanBoulder(0x787e85, 0x949ba3);
-  const floorWarmStone = 0x867d70;
-  const pineDark = 0x4a3321;
-  const pineLog = 0x6e4e34;
+  const floorWarmStone = paint('ashlar', 0x867d70);
+  const pineDark = paint('timber', 0x4a3321);
+  const pineLog = paint('timber', 0x6e4e34);
   const slateRoof = slateBand(0x434d57);
-  const forgedIron = 0x262a30;
-  const bronzeTrim = 0xb8863d;
+  const forgedIron = paint('metal', 0x262a30);
+  const bronzeTrim = paint('metal', 0xb8863d);
 
   const glassSpecs = [];
 
@@ -469,6 +471,35 @@ function _buildRoomKitBase(idOrThree = entryId, ctx = {}) {
     g.box(px - 6, 0, pz - 6, px + 6, 22, pz + 6, boulderDark);
     g.box(px - 4, 22, pz - 4, px + 4, PLATE, pz + 4, boulderDark);
   }
+
+  // ArchitecturalRelief carved portal cheeks & arch ring on south windbreak entrance
+  const southPortalRelief = wallFrame(g, 'front', D_WALL);
+  steppedPier(southPortalRelief, {
+    center: MID - 18,
+    base: 0,
+    spring: 36,
+    half: 3,
+    stone: boulderDark,
+    trim: floorWarmStone,
+  });
+  steppedPier(southPortalRelief, {
+    center: MID + 18,
+    base: 0,
+    spring: 36,
+    half: 3,
+    stone: boulderDark,
+    trim: floorWarmStone,
+  });
+  archRing(southPortalRelief, {
+    center: MID,
+    spring: 36,
+    radius: 15,
+    thickness: 2,
+    depth: 2,
+    stone: boulderMain,
+    joint: boulderDark,
+    key: floorWarmStone,
+  });
 
   // Interior exposed pine roof tie-beams high overhead (y=60..64, zero obstruction to floor)
   for (const tx of [A + 28, MID - 22, MID + 22, B - 28]) {

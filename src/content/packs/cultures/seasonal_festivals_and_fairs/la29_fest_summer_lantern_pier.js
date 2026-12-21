@@ -283,8 +283,18 @@ function buildSummerLanternPierVoxels() {
   // 1. CUTWATER BLUESTONE PILINGS & DRY COBBLESTONE RIVERBED BASIN (0 WATER!)
   // =========================================================================
   // Deep buried solid riverbed & embankment footing (y = 0..10) ensuring minY = -1.0m
-  g.box(16, 0, 18, 164, 10, 162, PAL.darkBasalt);
-  g.box(18, 10, 18, 162, 10, 160, PAL.cobble);
+  for (let y = 0; y <= 10; y++) {
+    for (let z = 18; z <= 162; z++) {
+      for (let x = 16; x <= 164; x++) {
+        g.set(x, y, z, ((x + y * 3 + z) & 7) === 0 ? paint('ashlar', 0x3b3f47) : paint('ashlar', PAL.darkBasalt));
+      }
+    }
+  }
+  for (let z = 18; z <= 160; z++) {
+    for (let x = 18; x <= 162; x++) {
+      g.set(x, 10, z, (((x >> 2) + (z >> 2)) & 1) === 0 ? paint('ashlar', PAL.cobble) : paint('ashlar', 0x7b7871));
+    }
+  }
 
   // Shoreward (-Z) bluestone embankment terrace (z = 18..D, y = 11..18)
   g.box(A - 8, 11, C - 8, B + 8, 18, D, PAL.bluestone);
@@ -586,7 +596,7 @@ function buildSummerLanternPierVoxels() {
   return { g, glassPanes, clothParts };
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const { g, glassPanes, clothParts } = buildSummerLanternPierVoxels();
   ctx.inspectGrid?.(g, 'root');
   const h = finish(id, g, ctx, {
@@ -620,5 +630,112 @@ export function build(id = entryId, ctx = {}) {
   h.interiorMeta = interiorMeta;
   h.kineticParts = [];
   h.kineticMetadata = KINETIC_METADATA;
+  h.furnishingMeta = furnishingMeta;
+  h.interactionSockets = interactionSockets;
+  h.atomicSpec = atomicSpec;
+  h.fluidContainers = fluidContainers;
+  h.roomKit = roomKit;
   return h;
 }
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_lantern_pier_launch',
+    role: 'launch_river_lantern',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.125, z: 2.25 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.125, z: 3.375 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.125, z: 1.75 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_lantern_pier_pavilion',
+    role: 'view_festival_lanterns',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 4.625, z: 1.0 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 4.625, z: 0.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 4.625, z: 1.5 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([10.0, 8.0]),
+  heightM: 10.0,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'lantern_pier_water',
+      kind: 'water',
+      socket: 'sock_lantern_pier_launch',
+      at: Object.freeze([0, 0.125, 3.375]),
+    }),
+    Object.freeze({
+      id: 'lantern_pier_viewing_station',
+      kind: 'station',
+      domain: 'gathering',
+      socket: 'sock_lantern_pier_pavilion',
+      at: Object.freeze([0, 4.625, 0]),
+    }),
+  ]),
+});
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: LANTERN_RIVER_BASIN.id,
+    kind: LANTERN_RIVER_BASIN.kind,
+    closedShell: true,
+    initialMass: 0,
+    floorY: LANTERN_RIVER_BASIN.floorY,
+    rimY: LANTERN_RIVER_BASIN.rimY,
+    maxLevelY: LANTERN_RIVER_BASIN.waterLevelY,
+    bounds: LANTERN_RIVER_BASIN.boundsMeters,
+    inlet: LANTERN_RIVER_BASIN.inletMeters,
+    outlet: LANTERN_RIVER_BASIN.outletMeters,
+  }),
+]);
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10,10,8],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0,3],"yaw":0,"sizeM":[2,2.5,0.5],"options":["pier_arch"]},{"id":"stair_1_2","kind":"stair","at":[0,0,0],"yaw":0,"sizeM":[2,5,4.5],"options":["pier_stair"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"waterside_lantern_gallery_1f","floorId":0,"kind":"gallery","x":0,"z":0,"hx":3.75,"hz":3,"floorY":0,"ceiling":4.5},{"roomId":"double_eave_viewing_pavilion_2f","floorId":1,"kind":"pavilion","x":0,"z":0,"hx":3.25,"hz":2.5,"floorY":4.625,"ceiling":3.5}],"connectors":[{"id":"stair_1_2","kind":"stair","from":"waterside_lantern_gallery_1f","to":"double_eave_viewing_pavilion_2f"}],"targets":[{"id":"gallery_target","kind":"room","at":[0,0,0]},{"id":"pavilion_target","kind":"room","at":[0,4.625,0]}],"parts":[{"id":"entry_door","roomId":"waterside_lantern_gallery_1f"},{"id":"finish_trim","roomId":"waterside_lantern_gallery_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"waterside_lantern_gallery_1f","floorId":0,"kind":"gallery","x":0,"z":0,"hx":3.625,"hz":3,"floorY":0,"ceiling":4.5},{"roomId":"double_eave_viewing_pavilion_2f","floorId":1,"kind":"pavilion","x":0,"z":0,"hx":3.25,"hz":2.5,"floorY":4.625,"ceiling":3.5}],"connectors":[{"id":"stair_1_2","kind":"stair","from":"waterside_lantern_gallery_1f","to":"double_eave_viewing_pavilion_2f"}],"targets":[{"id":"gallery_target","kind":"room","at":[0.25,0,0]},{"id":"pavilion_target","kind":"room","at":[0,4.625,0]}],"parts":[{"id":"entry_door","roomId":"waterside_lantern_gallery_1f"},{"id":"finish_trim","roomId":"waterside_lantern_gallery_1f"}]},{"id":"pier_arch","kind":"door","frame":"cedar_gate","sizeM":[2,2.5,0.5]},{"id":"pier_stair","kind":"stair","widthM":1,"points":[[0,0,1.5],[0,4.625,-1.5]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

@@ -695,7 +695,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 // [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
 const _ROOMKIT_FLOORS = Object.freeze([0]);
 const _ROOMKIT_STATUS = "shell";
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.25,9.625,5.125],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"shell","x":0,"z":0,"hx":4.1,"hz":2.05,"floorY":0,"ceiling":8.1813}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.25,9.625,5.125],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"main_zone","floorId":0,"kind":"shell","x":0,"z":0,"hx":4.1,"hz":2.05,"floorY":0,"ceiling":8.1813}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"main_zone","floorId":0,"kind":"shell","x":-1.8665,"z":0,"hx":2.2335,"hz":2.05,"floorY":0,"ceiling":8.1813},{"roomId":"main_zone_alcove","floorId":0,"floorY":0,"ceiling":8.1813,"kind":"alcove","x":2.3585,"z":0,"hx":1.7415,"hz":2.05}],"connectors":[{"id":"door_alt_main_zone_alcove","kind":"doorway","from":"main_zone","to":"main_zone_alcove","points":[[-0.5264,0,0],[1.3136,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.8665,0,0]},{"id":"main_zone_alcove_target","kind":"room","at":[2.3585,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -703,8 +703,9 @@ export function build(...args) {
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altTrim) {
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
       const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
         ? handle.object3D.buffers
         : Array.isArray(handle.buffers) && handle.buffers.length
@@ -712,9 +713,12 @@ export function build(...args) {
           : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
       for (const b of bufs) {
         if (b?.colors && b.colors.length >= 3) {
-          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
-          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
-          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
           break;
         }
       }
@@ -723,7 +727,71 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
   }
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_peace_arch_south_entry',
+    role: 'pass_triumphal_arch',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.25, z: 2.35 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.25, z: 1.125 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.25, z: -2.35 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_peace_arch_treaty_stele',
+    role: 'inspect_peace_treaty_stele',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.8, y: 0.25, z: 0 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.1, y: 0.25, z: 0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -2.2, y: 0.25, z: 0 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([10.25, 5.0625]),
+  heightM: 10.5625,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'peace_arch_central_portal',
+      kind: 'door',
+      socket: 'sock_peace_arch_south_entry',
+      at: Object.freeze([0, 0.25, 1.125]),
+    }),
+    Object.freeze({
+      id: 'peace_arch_memorial_stele',
+      kind: 'station',
+      domain: 'monument',
+      socket: 'sock_peace_arch_treaty_stele',
+      at: Object.freeze([-1.1, 0.25, 0]),
+    }),
+  ]),
+});
+
+export default {
+  entryId,
+  spec,
+  facadePlan,
+  interiorMeta,
+  roomKit,
+  kineticParts,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  build,
+  buildVisual,
+};

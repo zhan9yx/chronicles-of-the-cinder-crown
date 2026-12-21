@@ -12,11 +12,11 @@
  * - Leaning rot-grained timber winch posts, cracked windlass drum with rusted iron crank,
  *   coiled hemp rope with a snapped dangling end and rusted iron hook, and a crooked
  *   half-rotted timber shingle well hood.
- * - Zero static water voxels or legacy waterFeatures/waterLayout; exports pure-data
+ * - Zero static water voxels; exports pure-data dry-shell
  *   `fluidContainers` (`closedShell: true, initialMass: 0`) and `fluidSources`.
  */
 
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_enc_old_well_rumble';
 
@@ -125,6 +125,38 @@ export const interiorMeta = Object.freeze({
   fluidSources,
 });
 
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'encounter_prop',
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_old_well_south',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.68 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: r4(RIM_V * VOXEL_SIZE), z: 0.28 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.78 }) }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'old_well_rumble_clue',
+      kind: 'clue',
+      socket: 'sock_old_well_south',
+      at: Object.freeze([0, r4(RIM_V * VOXEL_SIZE), 0]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'old_well_water_draw',
+      kind: 'water',
+      socket: 'sock_old_well_south',
+      at: Object.freeze([0, r4(RIM_V * VOXEL_SIZE), r4(6 * VOXEL_SIZE)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+  ]),
+});
+
 export const spec = Object.freeze({
   id: entryId,
   name: '古井异响',
@@ -146,6 +178,8 @@ export const spec = Object.freeze({
   tags: Object.freeze(['encounter', 'prop', 'village_well', 'mossy', 'rumble', 'dry_container']),
 });
 
+const sampleCol = (c, x, y, z) => (typeof c === 'function' ? c(x, y, z) : c);
+
 function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
@@ -161,7 +195,7 @@ function addMushroomCluster(g, cx, baseY, cz, P) {
   clampBox(g, cx, baseY, cz, cx + 1, baseY + 4, cz + 1, P.mushroomStem);
   clampBox(g, cx - 2, baseY + 5, cz - 2, cx + 3, baseY + 6, cz + 3, P.mushroomCap);
   clampBox(g, cx - 1, baseY + 7, cz - 1, cx + 2, baseY + 7, cz + 2, P.mushroomCap);
-  g.set(cx, baseY + 7, cz + 1, P.mushroomSpot, 1);
+  g.set(cx, baseY + 7, cz + 1, sampleCol(P.mushroomSpot, cx, baseY + 7, cz + 1), 1);
   // Small companion mushroom
   clampBox(g, cx + 4, baseY, cz + 2, cx + 4, baseY + 2, cz + 2, P.mushroomStem);
   clampBox(g, cx + 3, baseY + 3, cz + 1, cx + 5, baseY + 4, cz + 3, P.mushroomCapAlt);
@@ -171,27 +205,28 @@ export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
-    earthDark: 0x3e3932,
-    cobbleDark: 0x52565a,
-    cobbleMid: 0x6c7074,
-    cobbleLight: 0x878b8e,
-    wellDeep: 0x2e343a,
-    wellDark: 0x4b5257,
-    wellStone: 0x676f73,
-    wellLight: 0x848c90,
-    copingCap: 0x9fa5a8,
+    earthDark: paint('ashlar', 0x3e3932),
+    cobbleDark: paint('ashlar', 0x52565a),
+    cobbleMid: paint('ashlar', 0x6c7074),
+    cobbleLight: paint('ashlar', 0x878b8e),
+    wellDeep: paint('ashlar', 0x2e343a),
+    wellDark: paint('ashlar', 0x4b5257),
+    wellStone: paint('ashlar', 0x676f73),
+    wellLight: paint('ashlar', 0x848c90),
+    copingCap: paint('ashlar', 0x9fa5a8),
     mossDark: 0x375e34,
     mossMid: 0x4d7843,
     mossLight: 0x689454,
     ivyLeaf: 0x2f542d,
-    rotTimberDark: 0x3f2e22,
-    rotTimberMid: 0x5d4534,
-    rotTimberLight: 0x7a5e48,
-    shingleDark: 0x423830,
-    shingleMoss: 0x4e5941,
+    rotTimberDark: paint('timber', 0x3f2e22),
+    rotTimberMid: paint('timber', 0x5d4534),
+    rotTimberLight: paint('timber', 0x7a5e48),
+    rotTimberLightFlat: 0x7a5e48,
+    shingleDark: paint('tile', 0x423830),
+    shingleMoss: paint('tile', 0x4e5941),
     ropeTan: 0xb09464,
-    rustIron: 0x593a2e,
-    ironDark: 0x33383e,
+    rustIron: paint('metal', 0x593a2e),
+    ironDark: paint('metal', 0x33383e),
     mushroomStem: 0xe6dec8,
     mushroomCap: 0xb54b35,
     mushroomCapAlt: 0xc97b38,
@@ -217,7 +252,7 @@ export function build(ctx = {}) {
       for (let y = 0; y <= 3; y += 1) {
         let col = y === 0 ? P.earthDark : tile ? P.cobbleMid : P.cobbleLight;
         if (y === 3 && mossy) col = (x + z) % 2 === 0 ? P.mossDark : P.mossMid;
-        g.set(x, y, z, col, 1);
+        g.set(x, y, z, sampleCol(col, x, y, z), 1);
       }
 
       // Stepped stone collar ring around well base (y = 4..7, R <= 36)
@@ -225,7 +260,7 @@ export function build(ctx = {}) {
         const collarTop = dist <= 32.0 ? 7 : 5;
         for (let y = 4; y <= collarTop; y += 1) {
           const col = y === collarTop && (x + z) % 4 === 0 ? P.mossDark : P.cobbleDark;
-          g.set(x, y, z, col, 1);
+          g.set(x, y, z, sampleCol(col, x, y, z), 1);
         }
       }
     }
@@ -274,7 +309,7 @@ export function build(ctx = {}) {
         if (isCoping && y === RIM_V && (ang > 1.9 && ang < 2.8)) {
           col = P.mossMid;
         }
-        g.set(CX + dx, y, CZ + dz, col, 1);
+        g.set(CX + dx, y, CZ + dz, sampleCol(col, CX + dx, y, CZ + dz), 1);
       }
     }
   }
@@ -313,8 +348,8 @@ export function build(ctx = {}) {
     clampBox(g, 80, y, CZ - 3, 85, y, CZ + 3, col);
   }
   // Diagonal timber knee braces under the roof crossbeam
-  strand(g, [[28, 78, CZ], [36, 90, CZ]], P.rotTimberLight, 1);
-  strand(g, [[80, 78, CZ], [72, 90, CZ]], P.rotTimberLight, 1);
+  strand(g, [[28, 78, CZ], [36, 90, CZ]], P.rotTimberLightFlat, 1);
+  strand(g, [[80, 78, CZ], [72, 90, CZ]], P.rotTimberLightFlat, 1);
 
   // Cracked timber windlass drum spanning between the posts (y = 74..79, x = 30..79)
   clampBox(g, 30, 74, CZ - 3, 79, 79, CZ + 3, P.rotTimberLight);
@@ -368,6 +403,8 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
+    furnishingMeta,
+    atomicSpec,
     fluidContainers,
     fluidSources,
     kineticParts: Object.freeze([]),
@@ -379,6 +416,8 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
+  furnishingMeta,
+  atomicSpec,
   fluidContainers,
   fluidSources,
   spec,

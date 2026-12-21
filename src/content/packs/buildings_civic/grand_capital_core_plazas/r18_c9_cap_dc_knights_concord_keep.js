@@ -19,7 +19,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_cap_dc_knights_concord_keep';
 
@@ -269,23 +270,20 @@ export const atomicSpec = Object.freeze({
 const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'concord_keep_portcullis',
-    mode: 'slide',
-    axis: 'y',
+    mode: 'actuator',
+    travel: 'slide',
+    axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([wx(PORTCULLIS_X), wy(PORTCULLIS_Y), wz(PORTCULLIS_Z)]),
-    minOffset: -2.6,
-    maxOffset: 0,
-    defaultOffset: 0,
-    speedMetersPerSec: 0.75,
+    amplitude: 2.6,
+    speed: 0.75,
   }),
   Object.freeze({
     node: 'concord_keep_war_bell',
-    mode: 'hinge',
-    axis: 'x',
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([wx(BELL_X), wy(BELL_Y), wz(BELL_Z)]),
-    minAngleRad: -0.45,
-    maxAngleRad: 0.45,
-    defaultAngleRad: 0,
-    speedRadPerSec: 1.6,
+    amplitude: 0.45,
+    speed: 1.6,
   }),
 ]);
 
@@ -483,19 +481,19 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   const mat = {
-    plinthStone: shadeColorHex(0x8e8a80, 1.0),
-    plinthDark: shadeColorHex(0x706c64, 1.0),
-    sandstone: shadeColorHex(0xcabaa0, 1.0),
-    sandstoneDark: shadeColorHex(0xafa088, 1.0),
-    limestoneTrim: shadeColorHex(0xe4ded0, 1.0),
-    slateRoof: shadeColorHex(0x3a4d63, 1.0),
-    slateDark: shadeColorHex(0x2a394a, 1.0),
-    crimson: shadeColorHex(0x962b26, 1.0),
-    gold: shadeColorHex(0xdcb044, 1.0),
-    iron: shadeColorHex(0x282d35, 1.0),
-    oakDark: shadeColorHex(0x452d1a, 1.0),
-    floorStone: shadeColorHex(0xaba394, 1.0),
-    floorWood: shadeColorHex(0x7c5838, 1.0),
+    plinthStone: paint('ashlar', 0x8e8a80),
+    plinthDark: paint('ashlar', 0x706c64),
+    sandstone: paint('ashlar', 0xcabaa0),
+    sandstoneDark: paint('ashlar', 0xafa088),
+    limestoneTrim: paint('plaster', 0xe4ded0),
+    slateRoof: paint('tile', 0x3a4d63),
+    slateDark: paint('tile', 0x2a394a),
+    crimson: paint('plaster', 0x962b26),
+    gold: paint('metal', 0xdcb044),
+    iron: paint('metal', 0x282d35),
+    oakDark: paint('timber', 0x452d1a),
+    floorStone: paint('ashlar', 0xaba394),
+    floorWood: paint('timber', 0x7c5838),
     lampGlow: shadeColorHex(0xffd270, 1.0),
   };
 
@@ -524,6 +522,22 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // Main 3-story honey-sandstone & limestone fortress walls (y=13..PLATE)
   g.box(A, 13, C, B, PLATE, D_WALL, mat.sandstone);
+
+  // ArchitecturalRelief pilasters and portal archivolts on all 4 facades (within existing plinth footprint)
+  const wfFront = wallFrame(g, 'front', D_WALL);
+  const wfRear = wallFrame(g, 'rear', C);
+  const wfLeft = wallFrame(g, 'left', A);
+  const wfRight = wallFrame(g, 'right', B);
+  for (const px of [A + 16, A + 42, B - 42, B - 16]) {
+    steppedPier(wfFront, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0xcabaa0, trim: 0xe4ded0 });
+    steppedPier(wfRear, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0xcabaa0, trim: 0xe4ded0 });
+  }
+  for (const pz of [C + 18, Math.floor((C + D_WALL) * 0.5), D_WALL - 18]) {
+    steppedPier(wfLeft, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0xcabaa0, trim: 0xe4ded0 });
+    steppedPier(wfRight, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0xcabaa0, trim: 0xe4ded0 });
+  }
+  archRing(wfFront, { center: MID, spring: FLOOR1_TOP + 35, radius: 16, thickness: 3, depth: 3, stone: 0xe4ded0, joint: 0x8e8a80, key: 0xdcb044 });
+  archRing(wfRear, { center: MID, spring: FLOOR1_TOP + 33, radius: 14, thickness: 3, depth: 3, stone: 0xe4ded0, joint: 0x8e8a80, key: 0xdcb044 });
 
   // Horizontal white limestone stringcourse belt bands at FLOOR2, FLOOR3 & PLATE
   for (const by of [FLOOR2, FLOOR3, PLATE]) {
@@ -925,3 +939,5 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+export const kineticParts = KINETIC_PARTS;
+export const interactionSockets = INTERACTION_SOCKETS;

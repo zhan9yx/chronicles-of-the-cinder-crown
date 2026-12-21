@@ -425,13 +425,11 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
       const um = (u0 + u1) >> 1;
       g.box(um, y0, wallPos, um, y1, wallPos, PAL.timberDark);
       panesRaw.push({
-        cx: toX((u0 + u1) * 0.5),
-        cy: toY((y0 + y1) * 0.5),
-        cz: toZ(wallPos + (outwardSign > 0 ? -0.5 : 0.5)),
-        w: +((u1 - u0) * VS).toFixed(4),
-        h: +((y1 - y0) * VS).toFixed(4),
-        rotY: outwardSign > 0 ? 0 : Math.PI,
-        tintHex: PAL.windowWarm,
+        position: [toX((u0 + u1) * 0.5), toY((y0 + y1) * 0.5), toZ(wallPos + (outwardSign > 0 ? -0.5 : 0.5))],
+        rotation: [0, outwardSign > 0 ? 0 : Math.PI, 0],
+        size: [+((u1 - u0) * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4)],
+        tint: PAL.windowWarm,
+        opacity: 0.48,
       });
     } else {
       const xMin = outwardSign > 0 ? wallPos - 2 : wallPos;
@@ -442,13 +440,11 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
       const um = (u0 + u1) >> 1;
       g.box(wallPos, y0, um, wallPos, y1, um, PAL.timberDark);
       panesRaw.push({
-        cx: toX(wallPos + (outwardSign > 0 ? -0.5 : 0.5)),
-        cy: toY((y0 + y1) * 0.5),
-        cz: toZ((u0 + u1) * 0.5),
-        w: +((u1 - u0) * VS).toFixed(4),
-        h: +((y1 - y0) * VS).toFixed(4),
-        rotY: outwardSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
-        tintHex: PAL.windowWarm,
+        position: [toX(wallPos + (outwardSign > 0 ? -0.5 : 0.5)), toY((y0 + y1) * 0.5), toZ((u0 + u1) * 0.5)],
+        rotation: [0, outwardSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
+        size: [+((u1 - u0) * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4)],
+        tint: PAL.windowWarm,
+        opacity: 0.48,
       });
     }
   };
@@ -501,28 +497,26 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
   // --- COLORFUL BAZAAR AWNINGS & GUILD BANNERS (`clothParts`, STRICT `pin: 'top'`) ---
   const addBanner = (gx, gy, gz, wVox, hVox, rotY, colorHex) => {
     clothRaw.push({
-      cx: toX(gx),
-      cy: toY(gy),
-      cz: toZ(gz),
-      w: +(wVox * VS).toFixed(4),
-      h: +(hVox * VS).toFixed(4),
-      rotY,
-      colorHex,
+      position: [toX(gx), toY(gy), toZ(gz)],
+      rotation: [0, rotY, 0],
+      size: [+(wVox * VS).toFixed(4), +(hVox * VS).toFixed(4)],
+      tint: colorHex,
       pin: 'top',
+      amplitude: 0.05,
     });
   };
-  addBanner(39, 58, PLAN_D + 3, 18, 7, 0, PAL.awningCrimson);
-  addBanner(68, 58, PLAN_D + 3, 18, 7, 0, PAL.awningCream);
-  addBanner(144, 58, PLAN_D + 3, 18, 7, 0, PAL.awningNavy);
-  addBanner(173, 58, PLAN_D + 3, 18, 7, 0, PAL.awningGold);
-  addBanner(39, 58, PLAN_C - 3, 18, 7, Math.PI, PAL.awningNavy);
-  addBanner(68, 58, PLAN_C - 3, 18, 7, Math.PI, PAL.awningGold);
-  addBanner(144, 58, PLAN_C - 3, 18, 7, Math.PI, PAL.awningCrimson);
-  addBanner(173, 58, PLAN_C - 3, 18, 7, Math.PI, PAL.awningCream);
-  addBanner(PLAN_A - 3, 58, 44, 18, 7, -Math.PI * 0.5, PAL.awningCrimson);
-  addBanner(PLAN_A - 3, 58, 132, 18, 7, -Math.PI * 0.5, PAL.awningGold);
-  addBanner(PLAN_B + 3, 58, 44, 18, 7, Math.PI * 0.5, PAL.awningNavy);
-  addBanner(PLAN_B + 3, 58, 132, 18, 7, Math.PI * 0.5, PAL.awningCrimson);
+  addBanner(39, 58, PLAN_D + 3, 18, 7, 0, 0x9c332b);
+  addBanner(68, 58, PLAN_D + 3, 18, 7, 0, 0xebe2cc);
+  addBanner(144, 58, PLAN_D + 3, 18, 7, 0, 0x2f4b6e);
+  addBanner(173, 58, PLAN_D + 3, 18, 7, 0, 0xc9963b);
+  addBanner(39, 58, PLAN_C - 3, 18, 7, Math.PI, 0x2f4b6e);
+  addBanner(68, 58, PLAN_C - 3, 18, 7, Math.PI, 0xc9963b);
+  addBanner(144, 58, PLAN_C - 3, 18, 7, Math.PI, 0x9c332b);
+  addBanner(173, 58, PLAN_C - 3, 18, 7, Math.PI, 0xebe2cc);
+  addBanner(PLAN_A - 3, 58, 44, 18, 7, -Math.PI * 0.5, 0x9c332b);
+  addBanner(PLAN_A - 3, 58, 132, 18, 7, -Math.PI * 0.5, 0xc9963b);
+  addBanner(PLAN_B + 3, 58, 44, 18, 7, Math.PI * 0.5, 0x2f4b6e);
+  addBanner(PLAN_B + 3, 58, 132, 18, 7, Math.PI * 0.5, 0x9c332b);
 
   if (!isLod1) {
     // Decorative stone balustrade finials along the 2F balcony parapet
@@ -561,14 +555,14 @@ function buildGrandCopperRoofAndCarveFlue(g) {
   }
 
   // Raised Central Bronze-and-Copper Bazaar Skylight Clerestory (`x = 58..154, z = 68..108, y = 138..154`)
-  g.box(58, 138, 68, 154, 148, 108, PAL.copperDark, MAT_METAL);
+  g.box(58, 138, 68, 154, 148, 108, paint('metal', 0x2f5951), MAT_METAL);
   g.clear(62, 140, 67, 150, 146, 109);
   for (let cx = 64; cx <= 148; cx += 12) {
     g.box(cx, 138, 68, cx + 2, 148, 70, PAL.bronzeGold, MAT_METAL);
     g.box(cx, 138, 106, cx + 2, 148, 108, PAL.bronzeGold, MAT_METAL);
   }
-  g.box(55, 148, 65, 157, 151, 111, PAL.copperVerdigris, MAT_METAL);
-  g.box(60, 152, 72, 152, 155, 104, PAL.bronzeGold, MAT_METAL);
+  g.box(55, 148, 65, 157, 151, 111, paint('metal', PAL.copperVerdigris), MAT_METAL);
+  g.box(60, 152, 72, 152, 155, 104, paint('metal', 0xb08444), MAT_METAL);
 
   // Re-assert East-Rear Guild Hearth Chimney cleanly above the roof slope
   g.box(170, 110, 24, 182, HEARTH_FLUE.topY, 36, limestoneCourse);
@@ -578,7 +572,7 @@ function buildGrandCopperRoofAndCarveFlue(g) {
   g.clear(HEARTH_FLUE.x0, 23, HEARTH_FLUE.z0, HEARTH_FLUE.x1, HEARTH_FLUE.topY + 4, HEARTH_FLUE.z1);
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = ctx.lodLevel === 1 || ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const frames = {
@@ -653,5 +647,102 @@ export function build(id = entryId, ctx = {}) {
     },
   ];
 
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.kineticParts = kineticParts;
+  h.fluidContainers = fluidContainers;
+  h.roomKit = roomKit;
   return h;
 }
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_market_arcade_t3_entry',
+    role: 'entry',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.0 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.8 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.4 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_market_arcade_t3_station',
+    role: 'station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.8 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 1.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.2 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  category: 'building',
+  functionalSlotType: 'workbench_anvil',
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'town_market_arcade_t3_station',
+      kind: 'station',
+      domain: 'market_arcade',
+      socket: 'sock_market_arcade_t3_station',
+      at: Object.freeze([0, 0.9, 1.0]),
+    }),
+  ]),
+});
+
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'arcade_crossing_plaza_fountain',
+    closedShell: true,
+    initialMass: 0,
+    shape: 'market_fountain_basin',
+    floorY: 0.25,
+    rimY: 0.6875,
+  }),
+]);
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[13,10,10.5],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"grand_bazaar_promenade","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.2,"hz":3.2,"floorY":0,"ceiling":3.6}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"grand_bazaar_promenade"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"grand_bazaar_promenade","floorId":0,"kind":"hall","x":-1.9105,"z":0,"hx":2.2895,"hz":3.2,"floorY":0,"ceiling":3.6},{"roomId":"grand_bazaar_promenade_alcove","floorId":0,"floorY":0,"ceiling":3.6,"kind":"alcove","x":2.4145,"z":0,"hx":1.7855,"hz":3.2}],"connectors":[{"id":"door_alt_grand_bazaar_promenade_alcove","kind":"doorway","from":"grand_bazaar_promenade","to":"grand_bazaar_promenade_alcove","points":[[-0.5368,0,0],[1.3432,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.9105,0,0]},{"id":"grand_bazaar_promenade_alcove_target","kind":"room","at":[2.4145,0,0]}],"parts":[{"id":"finish_trim","roomId":"grand_bazaar_promenade"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

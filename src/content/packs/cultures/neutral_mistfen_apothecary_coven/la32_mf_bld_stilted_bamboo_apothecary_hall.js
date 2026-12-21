@@ -773,7 +773,56 @@ function shiftBuffersY(handle, deltaY) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'apothecary_herb_wash_trough',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 328,
+    spillRimY: toWorldY(TROUGH_RIM_Y),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'apothecary_herb_wash_trough_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toWorldX((TROUGH_X0 + TROUGH_X1) * 0.5), y: toWorldY(TROUGH_RIM_Y), z: toWorldZ((TROUGH_Z0 + TROUGH_Z1) * 0.5) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.375,
+      }),
+    ]),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'apothecary_portal_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: toWorldX(MHCX), y: 0, z: toWorldZ(MH_Z1) + 2.2 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: toWorldX(MHCX), y: toWorldY(DECK_Y), z: toWorldZ(MH_Z1) }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: toWorldX(MHCX), y: 0, z: toWorldZ(MH_Z1) + 2.2 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'apothecary_consultation',
+      kind: 'station',
+      domain: 'apothecary_service',
+      socket: 'apothecary_portal_station',
+      at: Object.freeze([toWorldX(MHCX), toWorldY(DECK_Y), toWorldZ(MH_Z1)]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.375,10.75,8.6875],"options":["plan_primary","plan_alt"]},{"id":"west_bamboo_stair","kind":"stair","at":[-3.375,0.75,0.75],"yaw":0,"sizeM":[1.5,3.75,7],"options":["stair_bamboo"]},{"id":"finish_trim","kind":"wall","at":[-0.5,0.75,-0.375],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_lime","trim_weathered"]},{"id":"west_bamboo_stair_alt","kind":"stair","at":[3.375,0.75,0.75],"yaw":0,"sizeM":[1.5,3.75,7],"options":["stair_bamboo_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"apothecary_consultation_hall_1f","floorId":0,"kind":"hall","x":-0.5,"z":-0.375,"hx":3.3125,"hz":2.5625,"floorY":0.75,"ceiling":3.375},{"roomId":"east_distillation_annex","floorId":0,"kind":"workshop","x":3.9375,"z":-0.3125,"hx":0.8125,"hz":1.5625,"floorY":0.75,"ceiling":3},{"roomId":"upper_herb_drying_loft_2f","floorId":1,"kind":"loft","x":-0.5,"z":-0.375,"hx":3.5,"hz":2.75,"floorY":4.25,"ceiling":2.75}],"connectors":[{"id":"annex_passage","kind":"doorway","from":"apothecary_consultation_hall_1f","to":"east_distillation_annex","points":[[2.8125,0.75,-0.3125],[3.125,0.75,-0.3125]]},{"id":"west_bamboo_stair","kind":"stair","from":"apothecary_consultation_hall_1f","to":"upper_herb_drying_loft_2f"}],"targets":[{"id":"consultation_focus","kind":"room","at":[-0.5,0.75,-0.375]},{"id":"annex_focus","kind":"room","at":[3.9375,0.75,-0.3125]},{"id":"loft_focus","kind":"room","at":[-0.5,4.25,-0.375]}],"parts":[{"id":"finish_trim","roomId":"apothecary_consultation_hall_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"apothecary_consultation_hall_1f","floorId":0,"kind":"hall","x":0.5,"z":-0.375,"hx":3.3125,"hz":2.5625,"floorY":0.75,"ceiling":3.375},{"roomId":"east_distillation_annex","floorId":0,"kind":"workshop","x":-3.9375,"z":-0.3125,"hx":0.8125,"hz":1.5625,"floorY":0.75,"ceiling":3},{"roomId":"upper_herb_drying_loft_2f","floorId":1,"kind":"loft","x":0.5,"z":-0.375,"hx":3.5,"hz":2.75,"floorY":4.25,"ceiling":2.75}],"connectors":[{"id":"annex_passage_alt","kind":"doorway","from":"apothecary_consultation_hall_1f","to":"east_distillation_annex","points":[[-2.8125,0.75,-0.3125],[-3.125,0.75,-0.3125]]},{"id":"west_bamboo_stair_alt","kind":"stair","from":"apothecary_consultation_hall_1f","to":"upper_herb_drying_loft_2f"}],"targets":[{"id":"consultation_focus","kind":"room","at":[0.5,0.75,-0.375]},{"id":"annex_focus","kind":"room","at":[-3.9375,0.75,-0.3125]},{"id":"loft_focus","kind":"room","at":[0.5,4.25,-0.375]}],"parts":[{"id":"finish_trim","roomId":"apothecary_consultation_hall_1f"}]},{"id":"stair_bamboo","kind":"stair","widthM":0.75,"points":[[0,0,0],[0,3.5,-2.5]]},{"id":"trim_lime","kind":"wall","material":"plaster"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"stair_bamboo_alt","kind":"stair","widthM":0.75,"points":[[0,0,0],[0,3.5,-2.5]]}]};
+
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? 0;
   const { g, glassPanes, clothParts } = buildApothecaryVoxels(lodLevel);
   ctx.inspectGrid?.(g, 'root');
@@ -819,5 +868,50 @@ export function build(id = entryId, ctx = {}) {
   handle.kineticParts = Object.freeze([]);
   handle.kineticMetadata = kineticMetadata;
 
+  handle.fluidContainers = fluidContainers;
+  handle.interactionSockets = interactionSockets;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return handle;
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

@@ -763,7 +763,36 @@ function buildClothParts(lx, ly, lz) {
   );
 }
 
-export function build(id = entryId, ctx = {}) {
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'guild_t3_grand_commission_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.125, z: 4.75 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.125, z: 3.5 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.125, z: 4.75 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'guild_grand_bounty_desk',
+      kind: 'station',
+      domain: 'quest',
+      socket: 'guild_t3_grand_commission_station',
+      at: Object.freeze([0, 0.125, 3.5]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[13,11,10.5],"options":["plan_primary","plan_alt"]},{"id":"guild_stair_1_2","kind":"stair","at":[-2.5,0,-0.5],"yaw":0,"sizeM":[1.8,6,4],"options":["stair_1_2"]},{"id":"guild_stair_2_3","kind":"stair","at":[2.5,0,-0.5],"yaw":0,"sizeM":[1.8,8,4],"options":["stair_2_3"]},{"id":"finish_trim","kind":"wall","at":[-0.5,0.125,-0.5],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_stone","trim_weathered"]},{"id":"guild_stair_1_2_alt","kind":"stair","at":[2.5,0,-0.5],"yaw":0,"sizeM":[1.8,6,4],"options":["stair_1_2_alt"]},{"id":"guild_stair_2_3_alt","kind":"stair","at":[-2.5,0,-0.5],"yaw":0,"sizeM":[1.8,8,4],"options":["stair_2_3_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"grand_commission_hall","floorId":0,"kind":"hall","x":-0.5,"z":-0.5,"hx":3.75,"hz":2.5,"floorY":0.125,"ceiling":2.75},{"roomId":"south_bounty_notice_loggia","floorId":0,"kind":"hall","x":-0.5,"z":3,"hx":3.75,"hz":1,"floorY":0.125,"ceiling":2.75},{"roomId":"east_armory_side_gallery","floorId":0,"kind":"gallery","x":4.5,"z":-0.5,"hx":1.25,"hz":2.5,"floorY":0.125,"ceiling":2.75},{"roomId":"high_council_war_map_chamber","floorId":1,"kind":"hall","x":0,"z":-0.5,"hx":4.5,"hz":2.5,"floorY":3,"ceiling":2.5},{"roomId":"south_grand_marshal_balcony","floorId":1,"kind":"gallery","x":0,"z":3,"hx":3.5,"hz":1,"floorY":3,"ceiling":2.5},{"roomId":"commanders_observatory_loft","floorId":2,"kind":"gallery","x":0,"z":-0.5,"hx":4,"hz":2.25,"floorY":5.625,"ceiling":2}],"connectors":[{"id":"loggia_entry_door","kind":"door","from":"grand_commission_hall","to":"south_bounty_notice_loggia","points":[[-0.5,0.125,1.5],[-0.5,0.125,3]]},{"id":"armory_side_door","kind":"door","from":"grand_commission_hall","to":"east_armory_side_gallery","points":[[2.5,0.125,-0.5],[4.5,0.125,-0.5]]},{"id":"balcony_french_door","kind":"door","from":"high_council_war_map_chamber","to":"south_grand_marshal_balcony","points":[[0,3,1.5],[0,3,3]]},{"id":"guild_stair_1_2","kind":"stair","from":"grand_commission_hall","to":"high_council_war_map_chamber"},{"id":"guild_stair_2_3","kind":"stair","from":"high_council_war_map_chamber","to":"commanders_observatory_loft"}],"targets":[{"id":"hall_focus","kind":"room","at":[-0.5,0.125,-0.5]},{"id":"loggia_focus","kind":"room","at":[-0.5,0.125,3]},{"id":"armory_focus","kind":"room","at":[4.5,0.125,-0.5]},{"id":"council_focus","kind":"room","at":[0,3,-0.5]},{"id":"balcony_focus","kind":"room","at":[0,3,3]},{"id":"observatory_focus","kind":"room","at":[0,5.625,-0.5]}],"parts":[{"id":"finish_trim","roomId":"grand_commission_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"grand_commission_hall","floorId":0,"kind":"hall","x":0.5,"z":-0.5,"hx":3.75,"hz":2.5,"floorY":0.125,"ceiling":2.75},{"roomId":"south_bounty_notice_loggia","floorId":0,"kind":"hall","x":0.5,"z":3,"hx":3.75,"hz":1,"floorY":0.125,"ceiling":2.75},{"roomId":"east_armory_side_gallery","floorId":0,"kind":"gallery","x":-4.5,"z":-0.5,"hx":1.25,"hz":2.5,"floorY":0.125,"ceiling":2.75},{"roomId":"high_council_war_map_chamber","floorId":1,"kind":"hall","x":0,"z":-0.5,"hx":4.5,"hz":2.5,"floorY":3,"ceiling":2.5},{"roomId":"south_grand_marshal_balcony","floorId":1,"kind":"gallery","x":0,"z":3,"hx":3.5,"hz":1,"floorY":3,"ceiling":2.5},{"roomId":"commanders_observatory_loft","floorId":2,"kind":"gallery","x":0,"z":-0.5,"hx":4,"hz":2.25,"floorY":5.625,"ceiling":2}],"connectors":[{"id":"loggia_entry_door_alt","kind":"door","from":"grand_commission_hall","to":"south_bounty_notice_loggia","points":[[0.5,0.125,1.5],[0.5,0.125,3]]},{"id":"armory_side_door_alt","kind":"door","from":"grand_commission_hall","to":"east_armory_side_gallery","points":[[-2.5,0.125,-0.5],[-4.5,0.125,-0.5]]},{"id":"balcony_french_door_alt","kind":"door","from":"high_council_war_map_chamber","to":"south_grand_marshal_balcony","points":[[0,3,1.5],[0,3,3]]},{"id":"guild_stair_1_2_alt","kind":"stair","from":"grand_commission_hall","to":"high_council_war_map_chamber"},{"id":"guild_stair_2_3_alt","kind":"stair","from":"high_council_war_map_chamber","to":"commanders_observatory_loft"}],"targets":[{"id":"hall_focus","kind":"room","at":[0.5,0.125,-0.5]},{"id":"loggia_focus","kind":"room","at":[0.5,0.125,3]},{"id":"armory_focus","kind":"room","at":[-4.5,0.125,-0.5]},{"id":"council_focus","kind":"room","at":[0,3,-0.5]},{"id":"balcony_focus","kind":"room","at":[0,3,3]},{"id":"observatory_focus","kind":"room","at":[0,5.625,-0.5]}],"parts":[{"id":"finish_trim","roomId":"grand_commission_hall"}]},{"id":"stair_1_2","kind":"stair","widthM":0.75,"points":[[0,0.125,-1.5],[0,3,1.5]]},{"id":"stair_2_3","kind":"stair","widthM":0.75,"points":[[0,3,-1.4],[0,5.625,1.4]]},{"id":"trim_stone","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"stair_1_2_alt","kind":"stair","widthM":0.75,"points":[[0,0.125,-1.5],[0,3,1.5]]},{"id":"stair_2_3_alt","kind":"stair","widthM":0.75,"points":[[0,3,-1.4],[0,5.625,1.4]]}]};
+
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   buildGuildHallT3(g, ctx);
   ctx.inspectGrid?.(g, 'root');
@@ -918,6 +947,49 @@ export function build(id = entryId, ctx = {}) {
   h.interiorMeta = builtInteriorMeta;
   h.kineticParts = Object.freeze([]);
   h.kineticMetadata = kineticMetadata;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
 
   return h;
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1,2]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

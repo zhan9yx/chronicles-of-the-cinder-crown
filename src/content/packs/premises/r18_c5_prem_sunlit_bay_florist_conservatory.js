@@ -15,7 +15,8 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_prem_sunlit_bay_florist_conservatory';
 
@@ -477,15 +478,15 @@ function _buildRoomKitBase(idOrThree = entryId, ctx = {}) {
 
   const g = grid(W, H, D, VS);
 
-  const plinthStone = coursedLimestone(0x8a8478, 0xa19b8e);
-  const warmStone = coursedLimestone(0xd3cab7, 0xe5decb);
-  const floorStone = 0xc9c0ae;
-  const castIron = 0x2c4240;
-  const celadon = celadonBand(0x5a948c);
-  const celadonDark = 0x3e6e68;
-  const oakWarm = 0x8d633d;
-  const oakDark = 0x5c3e24;
-  const brassAccent = 0xd4a846;
+  const plinthStone = paint('ashlar', 0x958f83);
+  const warmStone = paint('ashlar', 0xdcd4c1);
+  const floorStone = paint('ashlar', 0xc9c0ae);
+  const castIron = paint('metal', 0x2c4240);
+  const celadon = paint('plaster', 0x5a948c);
+  const celadonDark = paint('plaster', 0x3e6e68);
+  const oakWarm = paint('timber', 0x8d633d);
+  const oakDark = paint('timber', 0x5c3e24);
+  const brassAccent = paint('metal', 0xd4a846);
 
   const glassSpecs = [];
 
@@ -515,6 +516,11 @@ function _buildRoomKitBase(idOrThree = entryId, ctx = {}) {
     g.box(px - 3, 16, pz - 3, px + 3, PLATE + 3, pz + 3, warmStone);
     g.box(px - 2, PLATE + 3, pz - 2, px + 2, PLATE + 9, pz + 2, castIron);
   }
+  // ArchitecturalRelief pilasters flanking the South entrance portal within existing bay envelope
+  const frontWall = wallFrame(g, 'front', D_WALL);
+  steppedPier(frontWall, { center: MID - 16, base: 0, spring: FLOOR2 - 6, half: 2, stone: warmStone, trim: plinthStone });
+  steppedPier(frontWall, { center: MID + 16, base: 0, spring: FLOOR2 - 6, half: 2, stone: warmStone, trim: plinthStone });
+
   for (const bandY of [16, FLOOR2 - 2, PLATE - 3]) {
     const mat = bandY === 16 ? warmStone : castIron;
     g.box(A - 2, bandY, C - 2, B + 2, bandY + 3, C + 1, mat);
@@ -870,3 +876,5 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([Object.freeze({ "node": "florist_roof_vent_leaf", "label": "温室屋脊锻铁可启闭通风天窗扇", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([0.0001, 9.25, -0.3124]), "amplitude": 0.6283, "speed": 1.2 }), Object.freeze({ "node": "florist_swing_sign", "label": "门廊西侧锻铁悬挂花艺招牌", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([0, 0, 1]), "pivot": Object.freeze([-1.2812, 2.875, 3.7501]), "amplitude": 0.3142, "speed": 1.5 })]);

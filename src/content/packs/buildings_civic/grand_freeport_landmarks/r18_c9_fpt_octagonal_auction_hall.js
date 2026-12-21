@@ -962,6 +962,60 @@ function alignBuffersGroundZero(handle) {
   handle.groundOffsetY = 0;
 }
 
+function _makeKineticVec3(x = 0, y = 0, z = 0) {
+  return {
+    x, y, z,
+    clone() { return _makeKineticVec3(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, sc) { this.x += v.x * sc; this.y += v.y * sc; this.z += v.z * sc; return this; },
+    applyQuaternion(q) {
+      const vx = this.x, vy = this.y, vz = this.z;
+      const qx = q.x, qy = q.y, qz = q.z, qw = q.w;
+      const ix = qw * vx + qy * vz - qz * vy;
+      const iy = qw * vy + qz * vx - qx * vz;
+      const iz = qw * vz + qx * vy - qy * vx;
+      const iw = -qx * vx - qy * vy - qz * vz;
+      this.x = ix * qw + iw * -qx + iy * -qz - iz * -qy;
+      this.y = iy * qw + iw * -qy + iz * -qx - ix * -qz;
+      this.z = iz * qw + iw * -qz + ix * -qy - iy * -qx;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  };
+}
+function _makeKineticQuat(x = 0, y = 0, z = 0, w = 1) {
+  return {
+    x, y, z, w,
+    clone() { return _makeKineticQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      const bx = q.x, by = q.y, bz = q.z, bw = q.w;
+      this.x = ax * bw + aw * bx + ay * bz - az * by;
+      this.y = ay * bw + aw * by + az * bx - ax * bz;
+      this.z = az * bw + aw * bz + ax * by - ay * bx;
+      this.w = aw * bw - ax * bx - ay * by - az * bz;
+      return this;
+    },
+  };
+}
+function _ensureKineticTransform(node) {
+  if (!node) return node;
+  if (!node.position || typeof node.position.clone !== 'function') {
+    const px = Array.isArray(node.position) ? node.position[0] : (node.position?.x ?? 0);
+    const py = Array.isArray(node.position) ? node.position[1] : (node.position?.y ?? 0);
+    const pz = Array.isArray(node.position) ? node.position[2] : (node.position?.z ?? 0);
+    node.position = _makeKineticVec3(px, py, pz);
+  }
+  if (!node.quaternion || typeof node.quaternion.clone !== 'function') {
+    node.quaternion = _makeKineticQuat(0, 0, 0, 1);
+  }
+  if (typeof node.updateMatrix !== 'function') node.updateMatrix = () => {};
+  return node;
+}
+
 function bindNamedKineticNodes(handle, kineticParts) {
   const obj = handle?.object3D;
   if (!obj) return;
@@ -975,8 +1029,10 @@ function bindNamedKineticNodes(handle, kineticParts) {
       buf.name = buf.materialKey;
       if (obj.children?.[i]) {
         obj.children[i].name = buf.materialKey;
+        _ensureKineticTransform(obj.children[i]);
         namedMap.set(buf.materialKey, obj.children[i]);
       } else {
+        _ensureKineticTransform(buf);
         namedMap.set(buf.materialKey, buf);
       }
     }
@@ -1183,3 +1239,32 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'auction_door_left',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([-1.53, 0.595, 6.205]),
+    amplitude: 0.45,
+    speed: 0.9,
+  }),
+  Object.freeze({
+    node: 'auction_door_right',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([1.53, 0.595, 6.205]),
+    amplitude: -0.45,
+    speed: 0.9,
+  }),
+  Object.freeze({
+    node: 'auction_bell',
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([0, 12.155, 7.31]),
+    amplitude: 0.32,
+    speed: 1.8,
+  }),
+]);

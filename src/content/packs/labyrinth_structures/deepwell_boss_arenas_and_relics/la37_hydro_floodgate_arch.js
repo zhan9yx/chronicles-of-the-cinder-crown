@@ -281,7 +281,7 @@ function carveObsWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   });
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel) === 1;
   const g = grid(W, H, D, VS);
   const paneRecords = [];
@@ -609,12 +609,120 @@ export function build(id = entryId, ctx = {}) {
   handle.spec = spec;
   handle.facadePlan = facadePlan;
   handle.interiorMeta = interiorMeta;
-  handle.kineticParts = [];
+  handle.kineticParts = kineticParts;
   handle.kineticMetadata = Object.freeze({
     sluiceGateState: 'half_raised_static',
     rackAndPinion: 'twin_vertical_rack_guides_and_pinion_shaft',
     pressureValves: 'copper_manifold_with_bronze_handwheels',
   });
 
+  handle.furnishingMeta = furnishingMeta;
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.fluidContainers = fluidContainers;
+  handle.roomKit = roomKit;
+
   return shiftHandleY(handle, MIN_Y);
 }
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_floodgate_spillway',
+    role: 'inspect_spillway',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.0 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.75 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_floodgate_valve_west',
+    role: 'operate_sluice_valve',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -3.0, y: 0, z: 1.5 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -3.0, y: 0, z: 0.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -3.0, y: 0, z: 2.0 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([11.0, 9.0]),
+  heightM: 9.0,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'floodgate_spillway_water',
+      kind: 'water',
+      socket: 'sock_floodgate_spillway',
+      at: Object.freeze([0, 0, 0]),
+    }),
+    Object.freeze({
+      id: 'floodgate_valve_station',
+      kind: 'station',
+      domain: 'gathering',
+      socket: 'sock_floodgate_valve_west',
+      at: Object.freeze([-3.0, 0, 0]),
+    }),
+  ]),
+});
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: spec.waterBasin.id,
+    kind: spec.waterBasin.shape,
+    closedShell: true,
+    initialMass: 0,
+    floorY: spec.waterBasin.floorY,
+    rimY: spec.waterBasin.rimY,
+    gridBounds: spec.waterBasin.gridBounds,
+    outlets: spec.waterBasin.outlets,
+  }),
+]);
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11,9,9],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0,3.5],"yaw":0,"sizeM":[2.25,2.5,0.5],"options":["sluice_arch"]},{"id":"west_door","kind":"door","at":[-1.5,0,0],"yaw":1.5707963267948966,"sizeM":[1.5,2.25,0.5],"options":["valve_door"]},{"id":"east_door","kind":"door","at":[1.5,0,0],"yaw":1.5707963267948966,"sizeM":[1.5,2.25,0.5],"options":["valve_door"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.25,1.5,0.25],"options":["trim_standard","trim_weathered"]},{"id":"west_door_alt","kind":"door","at":[1.5,0,0],"yaw":-1.5708,"sizeM":[1.5,2.25,0.5],"options":["valve_door_alt"]},{"id":"east_door_alt","kind":"door","at":[-1.5,0,0],"yaw":-1.5708,"sizeM":[1.5,2.25,0.5],"options":["valve_door_alt_2"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"central_spillway_arch_channel","floorId":0,"kind":"channel","x":0,"z":0,"hx":1.25,"hz":3.5,"floorY":0,"ceiling":4.25},{"roomId":"west_valve_inspection_chamber","floorId":0,"kind":"chamber","x":-3,"z":0,"hx":1.5,"hz":3,"floorY":0,"ceiling":4.5},{"roomId":"east_valve_inspection_chamber","floorId":0,"kind":"chamber","x":3,"z":0,"hx":1.5,"hz":3,"floorY":0,"ceiling":4.5}],"connectors":[{"id":"channel_to_west","kind":"door","from":"central_spillway_arch_channel","to":"west_valve_inspection_chamber","points":[[-1,0,0],[-2,0,0]]},{"id":"channel_to_east","kind":"door","from":"central_spillway_arch_channel","to":"east_valve_inspection_chamber","points":[[1,0,0],[2,0,0]]}],"targets":[{"id":"channel_target","kind":"room","at":[0,0,0]},{"id":"west_target","kind":"room","at":[-3,0,0]},{"id":"east_target","kind":"room","at":[3,0,0]}],"parts":[{"id":"entry_door","roomId":"central_spillway_arch_channel"},{"id":"west_door","roomId":"west_valve_inspection_chamber"},{"id":"east_door","roomId":"east_valve_inspection_chamber"},{"id":"finish_trim","roomId":"central_spillway_arch_channel"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"central_spillway_arch_channel","floorId":0,"kind":"channel","x":0,"z":0,"hx":1.25,"hz":3.5,"floorY":0,"ceiling":4.25},{"roomId":"west_valve_inspection_chamber","floorId":0,"kind":"chamber","x":3,"z":0,"hx":1.5,"hz":3,"floorY":0,"ceiling":4.5},{"roomId":"east_valve_inspection_chamber","floorId":0,"kind":"chamber","x":-3,"z":0,"hx":1.5,"hz":3,"floorY":0,"ceiling":4.5}],"connectors":[{"id":"channel_to_west_alt","kind":"door","from":"central_spillway_arch_channel","to":"west_valve_inspection_chamber","points":[[1,0,0],[2,0,0]]},{"id":"channel_to_east_alt","kind":"door","from":"central_spillway_arch_channel","to":"east_valve_inspection_chamber","points":[[-1,0,0],[-2,0,0]]}],"targets":[{"id":"channel_target","kind":"room","at":[0,0,0]},{"id":"west_target","kind":"room","at":[3,0,0]},{"id":"east_target","kind":"room","at":[-3,0,0]}],"parts":[{"id":"entry_door","roomId":"central_spillway_arch_channel"},{"id":"west_door_alt","roomId":"west_valve_inspection_chamber"},{"id":"east_door_alt","roomId":"east_valve_inspection_chamber"},{"id":"finish_trim","roomId":"central_spillway_arch_channel"}]},{"id":"sluice_arch","kind":"door","frame":"iron_sluice","sizeM":[2.25,2.5,0.5]},{"id":"valve_door","kind":"door","frame":"stone_arch","sizeM":[1.5,2.25,0.5]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"valve_door_alt","kind":"door","frame":"stone_arch","sizeM":[1.5,2.25,0.5]},{"id":"valve_door_alt_2","kind":"door","frame":"stone_arch","sizeM":[1.5,2.25,0.5]}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

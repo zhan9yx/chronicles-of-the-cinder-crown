@@ -680,7 +680,37 @@ function buildRoofAndSkylightMonitor(g, glassPanes) {
   fillBox(g, 62, 186, ridgeZ - 1, 118, 187, ridgeZ + 1, PAL.brassBright, MAT_METAL);
 }
 
-export function build(id = entryId, ctx = {}) {
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'archive_bookhall_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.25, z: 3.375 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'archive_bookhall_trade',
+      kind: 'station',
+      domain: 'trade',
+      socket: 'archive_bookhall_station',
+      at: Object.freeze([0, 0.25, 3.375]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.9376,10.75,8.625],"options":["plan_primary","plan_alt"]},{"id":"archive_mezzanine_walnut_stair","kind":"stair","at":[-3.25,0.25,0],"yaw":0,"sizeM":[1.5,3.75,5.25],"options":["stair_walnut"]},{"id":"finish_trim","kind":"wall","at":[0,0.25,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_oak","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_tiered_archive_hall","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.125,"hz":3.375,"floorY":0.25,"ceiling":3.25},{"roomId":"upper_mezzanine_scroll_gallery","floorId":1,"kind":"gallery","x":0,"z":0,"hx":4.125,"hz":3.375,"floorY":3.625,"ceiling":3.125}],"connectors":[{"id":"archive_mezzanine_walnut_stair","kind":"stair","from":"ground_tiered_archive_hall","to":"upper_mezzanine_scroll_gallery"}],"targets":[{"id":"archive_hall_focus","kind":"room","at":[0,0.25,0]},{"id":"scroll_gallery_focus","kind":"room","at":[0,3.625,0]}],"parts":[{"id":"finish_trim","roomId":"ground_tiered_archive_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_tiered_archive_hall","floorId":0,"kind":"hall","x":0,"z":0,"hx":4,"hz":3.375,"floorY":0.25,"ceiling":3.25},{"roomId":"upper_mezzanine_scroll_gallery","floorId":1,"kind":"gallery","x":0,"z":0,"hx":4.125,"hz":3.375,"floorY":3.625,"ceiling":3.125}],"connectors":[{"id":"archive_mezzanine_walnut_stair","kind":"stair","from":"ground_tiered_archive_hall","to":"upper_mezzanine_scroll_gallery"}],"targets":[{"id":"archive_hall_focus","kind":"room","at":[0.25,0.25,0]},{"id":"scroll_gallery_focus","kind":"room","at":[0,3.625,0]}],"parts":[{"id":"finish_trim","roomId":"ground_tiered_archive_hall"}]},{"id":"stair_walnut","kind":"stair","widthM":0.875,"points":[[0,0,2],[0,3.375,-1.875]]},{"id":"trim_oak","kind":"wall","material":"timber"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const glassPanes = [];
   const clothParts = [];
@@ -692,7 +722,7 @@ export function build(id = entryId, ctx = {}) {
 
   ctx.inspectGrid?.(g, 'root');
 
-  const kineticParts = Object.freeze([
+  const kineticMetadata = Object.freeze([
     Object.freeze({
       id: 'south_quill_and_tome_signboard',
       kind: 'pendulum_sway',
@@ -710,6 +740,7 @@ export function build(id = entryId, ctx = {}) {
     glassPanes: Object.freeze(glassPanes),
     clothParts: Object.freeze(clothParts),
     kineticParts,
+    kineticMetadata,
   });
 
   // Shift vertex buffers directly by ORIGIN_Y so bufMinY aligns with bounds.min.y (< 0.01m)
@@ -723,5 +754,50 @@ export function build(id = entryId, ctx = {}) {
   h.bounds.min.y = ORIGIN_Y;
   h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
   h.object3D.bounds = h.bounds;
+  h.kineticMetadata = kineticMetadata;
+  h.kineticParts = kineticParts;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
   return h;
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

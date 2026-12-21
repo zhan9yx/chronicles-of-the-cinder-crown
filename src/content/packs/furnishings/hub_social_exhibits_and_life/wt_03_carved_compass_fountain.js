@@ -540,11 +540,42 @@ export function build(ctx = {}) {
   handle.interiorMeta = interiorMeta;
   handle.fluidContainers = fluidContainers;
   handle.fluidSources = fluidSources;
+  handle.interactionSockets = interactionSockets;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
   handle.kineticParts = [];
   handle.groundOffsetY = 0;
 
   return handle;
 }
+
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'compass_fountain_draw',
+    role: 'station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.85 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.6, z: 1.38 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.05 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'fountain_basin_station',
+      kind: 'station',
+      domain: 'water_fountain',
+      socket: 'compass_fountain_draw',
+      at: Object.freeze([0, 0.6, 1.38]),
+    }),
+  ]),
+});
 
 export default Object.freeze({
   entryId,
@@ -553,5 +584,8 @@ export default Object.freeze({
   spec,
   fluidContainers,
   fluidSources,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
   build,
 });

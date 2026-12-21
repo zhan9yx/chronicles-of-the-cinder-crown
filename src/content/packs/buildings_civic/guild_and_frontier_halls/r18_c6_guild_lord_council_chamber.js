@@ -19,6 +19,7 @@
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_guild_lord_council_chamber';
 
@@ -841,6 +842,45 @@ function alignBuffersGroundZero(handle) {
   handle.groundOffsetY = 0;
 }
 
+
+function _makeVec3(x = 0, y = 0, z = 0) {
+  return {
+    x, y, z,
+    clone() { return _makeVec3(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; },
+    applyQuaternion(q) {
+      const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+      const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+      const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+      const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+      this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+      this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+      this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  };
+}
+
+function _makeQuat(x = 0, y = 0, z = 0, w = 1) {
+  return {
+    x, y, z, w,
+    clone() { return _makeQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      this.x = ax * q.w + aw * q.x + ay * q.z - az * q.y;
+      this.y = ay * q.w + aw * q.y + az * q.x - ax * q.z;
+      this.z = az * q.w + aw * q.z + ax * q.y - ay * q.x;
+      this.w = aw * q.w - ax * q.x - ay * q.y - az * q.z;
+      return this;
+    },
+  };
+}
+
 function bindNamedKineticNodes(handle, kineticParts) {
   const obj = handle?.object3D;
   if (!obj) return;
@@ -859,7 +899,9 @@ function bindNamedKineticNodes(handle, kineticParts) {
       const groupNode = {
         name: partName,
         type: 'Group',
-        position: Object.freeze([0, 0, 0]),
+        position: _makeVec3(0, 0, 0),
+        quaternion: _makeQuat(0, 0, 0, 1),
+        updateMatrix() {},
         buffers: [buf],
         children: [],
         getObjectByName(query) {
@@ -904,6 +946,33 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   buildSteppedPodiumAndShell(g);
   buildGrandColonnadePorticoAndNorthApse(g, glassSpecs, clothSpecs);
   buildFourFacadeWindowsAndPilasters(g, glassSpecs);
+  const southPortalRelief = wallFrame(g, 'front', PLAN_D);
+  steppedPier(southPortalRelief, {
+    center: CX - MAIN_DOOR_HW - 5,
+    base: GRADE,
+    spring: GRADE + MAIN_DOOR_H - 8,
+    half: 3,
+    stone: C.pilaster,
+    trim: C.cornice,
+  });
+  steppedPier(southPortalRelief, {
+    center: CX + MAIN_DOOR_HW + 5,
+    base: GRADE,
+    spring: GRADE + MAIN_DOOR_H - 8,
+    half: 3,
+    stone: C.pilaster,
+    trim: C.cornice,
+  });
+  archRing(southPortalRelief, {
+    center: CX,
+    spring: GRADE + MAIN_DOOR_H - 4,
+    radius: MAIN_DOOR_HW + 1,
+    thickness: 2,
+    depth: 2,
+    stone: C.pilaster,
+    joint: C.quoinDark,
+    key: C.cornice,
+  });
   // Continuous LOD0/LOD1-walkable even-aligned limestone U-stair in East gallery (rise=2, run=4)
   // Connects 1F (top y = 8) to 2F diplomatic gallery (top y = 54), clearing balustrade at x <= 123.
   clear(g, 126, FLOOR2 - 3, 34, 151, PLATE - 4, 83);
@@ -1118,3 +1187,5 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([Object.freeze({ "node": "council_chamber_summon_bell", "mode": "oscillate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([0.12, 12, -0.2]), "amplitude": 0.34, "speed": 1.6 }), Object.freeze({ "node": "council_chamber_crest_vane", "mode": "oscillate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([0.12, 13.44, -0.2]), "amplitude": 6.2832, "speed": 0.55 }), Object.freeze({ "node": "council_chamber_front_door", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([-1.08, 0.72, 3.08]), "amplitude": 0.45, "speed": 0.75 })]);

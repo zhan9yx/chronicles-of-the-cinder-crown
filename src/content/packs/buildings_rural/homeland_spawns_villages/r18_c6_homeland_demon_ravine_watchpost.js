@@ -14,7 +14,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier, archRing } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c6_homeland_demon_ravine_watchpost';
 
@@ -208,22 +209,24 @@ const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'watchpost_alarm_bell',
     label: '哨塔顶层黑铁青铜警钟',
-    mode: 'hinge',
+    mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([wx(MID), wy(156), wz(CZ)]),
-    minAngleRad: round4(-Math.PI / 6),
-    maxAngleRad: round4(Math.PI / 6),
+    amplitude: round4(Math.PI / 6),
+    speed: 1.4,
   }),
   Object.freeze({
     node: 'watchpost_signal_arm',
     label: '二层东侧锻铁烽火信号臂',
-    mode: 'hinge',
+    mode: 'actuator',
+    travel: 'rotate',
     axis: Object.freeze([0, 0, 1]),
     pivot: Object.freeze([wx(B + 4), wy(82), wz(CZ)]),
-    minAngleRad: round4(-Math.PI / 4),
-    maxAngleRad: round4(Math.PI / 4),
+    amplitude: round4(Math.PI / 4),
+    speed: 0.7,
   }),
 ]);
+export const kineticParts = KINETIC_PARTS;
 
 export const atomicSpec = Object.freeze({
   version: 1,
@@ -444,13 +447,13 @@ function _buildRoomKitBase(idOrThree = entryId, ctx = {}) {
 
   const g = grid(W, H, D, VS);
 
-  const obsidianDark = coursedBasalt(0x262830, 0x363a45);
-  const basaltWall = coursedBasalt(0x3f434f, 0x555b69);
-  const floorBasalt = 0x3b3f4a;
-  const charredOak = 0x382820;
+  const obsidianDark = paint('ashlar', 0x2e313b);
+  const basaltWall = paint('ashlar', 0x4a4f5c);
+  const floorBasalt = paint('ashlar', 0x3b3f4a);
+  const charredOak = paint('timber', 0x382820);
   const forgedIron = 0x1e2126;
   const ironThorn = 0x3b414d;
-  const slateRoof = obsidianBand(0x282b34);
+  const slateRoof = paint('tile', 0x282b34);
   const bronzeTrim = 0xb88236;
 
   const glassSpecs = [];
@@ -465,6 +468,21 @@ function _buildRoomKitBase(idOrThree = entryId, ctx = {}) {
   g.box(A, 0, C, B, PLATE, C + wallT, basaltWall);
   g.box(A, 0, C, A + wallT, PLATE, D_WALL, basaltWall);
   g.box(B - wallT, 0, C, B, PLATE, D_WALL, basaltWall);
+
+  // ArchitecturalRelief pilasters and portal archivolt on all 4 facades (within plinth footprint)
+  const wfFront = wallFrame(g, 'front', D_WALL);
+  const wfRear = wallFrame(g, 'rear', C);
+  const wfLeft = wallFrame(g, 'left', A);
+  const wfRight = wallFrame(g, 'right', B);
+  for (const px of [A + 16, MID - 22, MID + 22, B - 16]) {
+    steppedPier(wfFront, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0x4a4f5c, trim: 0x2e313b });
+    steppedPier(wfRear, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0x4a4f5c, trim: 0x2e313b });
+  }
+  for (const pz of [C + 16, Math.floor((C + D_WALL) * 0.5), D_WALL - 16]) {
+    steppedPier(wfLeft, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0x4a4f5c, trim: 0x2e313b });
+    steppedPier(wfRight, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0x4a4f5c, trim: 0x2e313b });
+  }
+  archRing(wfFront, { center: MID, spring: FLOOR1_TOP + 34, radius: 15, thickness: 3, depth: 3, stone: 0x4a4f5c, joint: 0x2e313b, key: 0xb88236 });
 
   // Angular stepped corner buttresses with forged-iron thorn finial spikes
   for (const [px, pz] of [

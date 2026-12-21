@@ -9,7 +9,7 @@
  *    Woodsman Cabin with golden-thatch gable roof & stone woodstove chimney, 6 recessed glazed
  *    cabin windows (`glassPanes`), East open-sided bark-log Saw-Shed with cedar-shingle lean-to
  *    roof, two-man crosscut saw trestle, log pyramid & sawn planks, South-East fieldstone
- *    blade-cooling trough (`waterLayout` v2, dry cavity), 4 forestry banners & windbreaks
+ *    blade-cooling trough (dry fluidContainers cavity), 4 forestry banners & windbreaks
  *    (`clothParts`), and 3 separable kinetic sub-meshes (`lumber_shed_door_leaf`,
  *    `lumber_grindstone_wheel`, `lumber_yard_lantern_swing`).
  *  - `paint()` surface craft (`VoxelV3SurfaceCraft.js`) with band-quantized vertical weathering
@@ -59,7 +59,7 @@ const SHED_X1 = 173;
 const SHED_Z0 = 29;
 const SHED_Z1 = 109;
 
-// South-East fieldstone blade-cooling & whetstone trough (v2 waterLayout, zero static water)
+// South-East fieldstone blade-cooling & whetstone trough (dry fluidContainers, zero static water)
 const POOL_X0 = 128;
 const POOL_X1 = 163;
 const POOL_Z0 = 117;
@@ -426,7 +426,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
 
   // 1. Grounded Packed-Earth & Cobblestone Logging Yard (y = 0..GRADE=3, solid to y=0)
   // Merge hidden y=0 underside flat for clean vertex budget; paint() on y=1..GRADE
-  g.box(13, 0, 16, 180, 0, 138, 0x666b6e);
+  g.box(13, 0, 16, 180, 0, 138, fieldStone);
   g.box(13, 1, 16, 180, 2, 138, fieldStone);
   g.box(13, GRADE, 16, 180, GRADE, 138, earthPacked);
   g.box(38, GRADE, 109, 125, GRADE, 134, yardCobble);
@@ -593,7 +593,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   g.box(125, GRADE + 6, 90, 154, GRADE + 10, 99, cedarHeart);
   g.box(128, GRADE + 11, 91, 150, GRADE + 13, 98, cutEndGrain);
 
-  // 4. South-East Fieldstone Cooling Trough (zero static water voxels -> v2 waterLayout) & Grindstone Frame
+  // 4. South-East Fieldstone Cooling Trough (zero static water voxels -> dry fluidContainers) & Grindstone Frame
   g.box(POOL_X0 - 3, 0, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z1 + 3, fieldStone);
   g.clearBox(POOL_X0, POOL_FLOOR_Y, POOL_Z0, POOL_X1, POOL_RIM_Y + 3, POOL_Z1);
   g.box(POOL_X0 - 3, POOL_RIM_Y, POOL_Z0 - 3, POOL_X1 + 3, POOL_RIM_Y, POOL_Z0 - 1, stoneQuoin);
@@ -665,7 +665,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
     )
   );
 
-  // Strict v2 waterLayout (1 stone blade-cooling trough pool + 1 rain-barrel spout pour flow)
+  // Dry fluidContainers (1 stone blade-cooling trough basin + 1 rain-barrel spout)
   
 
   // 6. Build 3 Real Separable Kinetic Sub-Meshes (local coords relative to pivot, localMinY === 0!)

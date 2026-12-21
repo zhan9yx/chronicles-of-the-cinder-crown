@@ -339,7 +339,7 @@ function carveLouveredWindow(g, glassSpecs, opts) {
   });
 }
 
-export function build(ctx = {}) {
+function _buildRoomKitBase(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d, grade, plate } = facadePlan;
 
@@ -1102,10 +1102,92 @@ export function build(ctx = {}) {
     })
   );
 
-  return finish(entryId, g, ctx, {
+  const h = finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,
     glassPanes,
     clothParts,
+    kineticParts,
   });
+  h.atomicSpec = atomicSpec;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.roomKit = roomKit;
+  h.kineticParts = kineticParts;
+  return h;
 }
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'villa_hearth_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.5, y: 0.75, z: 1.0 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.5, y: 0.75, z: 0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.5, y: 0.75, z: 1.0 }) }),
+  }),
+  Object.freeze({
+    id: 'veranda_lounge_seat',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.75, z: 3.1 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.75, z: 3.5938 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.75, z: 3.1 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'villa_hearth_port',
+      kind: 'station',
+      domain: 'estate_hospitality',
+      socket: 'villa_hearth_station',
+      at: Object.freeze([-1.5, 0.75, 0]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12.5,12,10],"options":["plan_primary","plan_alt"]},{"id":"stair_f1_to_f2","kind":"stair","at":[1.5,0.75,0],"yaw":0,"sizeM":[4,7,2],"options":["birch_stair"]},{"id":"finish_trim","kind":"wall","at":[0,0.75,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_birch","trim_riverstone"]},{"id":"stair_f1_to_f2_alt","kind":"stair","at":[-1.5,0.75,0],"yaw":0,"sizeM":[4,7,2],"options":["birch_stair_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_birch_salon","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.75,"hz":2.4375,"floorY":0.75,"ceiling":3.0625},{"roomId":"south_lower_veranda","floorId":0,"kind":"porch","x":0,"z":3.5938,"hx":5,"hz":0.6563,"floorY":0.75,"ceiling":3.0625},{"roomId":"second_master_rooms","floorId":1,"kind":"bedroom","x":-0.6875,"z":0,"hx":4.0625,"hz":2.4375,"floorY":4,"ceiling":2.4375},{"roomId":"south_upper_veranda","floorId":1,"kind":"balcony","x":0,"z":3.5938,"hx":5,"hz":0.6563,"floorY":4,"ceiling":2.4375},{"roomId":"north_spring_overlook","floorId":1,"kind":"balcony","x":0,"z":-3.2813,"hx":1.875,"hz":0.4063,"floorY":4,"ceiling":2.4375}],"connectors":[{"id":"door_salon_to_lower_veranda","kind":"door","from":"ground_birch_salon","to":"south_lower_veranda","points":[[0,0.75,1.8],[0,0.75,3.5]]},{"id":"stair_f1_to_f2","kind":"stair","from":"ground_birch_salon","to":"second_master_rooms"},{"id":"door_master_to_upper_veranda","kind":"door","from":"second_master_rooms","to":"south_upper_veranda","points":[[0,4,1.8],[0,4,3.5]]},{"id":"door_master_to_spring_overlook","kind":"door","from":"second_master_rooms","to":"north_spring_overlook","points":[[0,4,-1.8],[0,4,-3.25]]}],"targets":[{"id":"birch_salon_hearth","kind":"room","at":[-1.5,0.75,0]},{"id":"lower_veranda_seat","kind":"room","at":[0,0.75,3.5938]},{"id":"master_rooms_focus","kind":"room","at":[-0.6875,4,0]},{"id":"upper_veranda_view","kind":"room","at":[0,4,3.5938]},{"id":"spring_overlook_view","kind":"room","at":[0,4,-3.2813]}],"parts":[{"id":"finish_trim","roomId":"ground_birch_salon"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_birch_salon","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.75,"hz":2.4375,"floorY":0.75,"ceiling":3.0625},{"roomId":"south_lower_veranda","floorId":0,"kind":"porch","x":0,"z":3.5938,"hx":5,"hz":0.6563,"floorY":0.75,"ceiling":3.0625},{"roomId":"second_master_rooms","floorId":1,"kind":"bedroom","x":0.6875,"z":0,"hx":4.0625,"hz":2.4375,"floorY":4,"ceiling":2.4375},{"roomId":"south_upper_veranda","floorId":1,"kind":"balcony","x":0,"z":3.5938,"hx":5,"hz":0.6563,"floorY":4,"ceiling":2.4375},{"roomId":"north_spring_overlook","floorId":1,"kind":"balcony","x":0,"z":-3.2813,"hx":1.875,"hz":0.4063,"floorY":4,"ceiling":2.4375}],"connectors":[{"id":"door_salon_to_lower_veranda_alt","kind":"door","from":"ground_birch_salon","to":"south_lower_veranda","points":[[0,0.75,1.8],[0,0.75,3.5]]},{"id":"stair_f1_to_f2_alt","kind":"stair","from":"ground_birch_salon","to":"second_master_rooms"},{"id":"door_master_to_upper_veranda_alt","kind":"door","from":"second_master_rooms","to":"south_upper_veranda","points":[[0,4,1.8],[0,4,3.5]]},{"id":"door_master_to_spring_overlook_alt","kind":"door","from":"second_master_rooms","to":"north_spring_overlook","points":[[0,4,-1.8],[0,4,-3.25]]}],"targets":[{"id":"birch_salon_hearth","kind":"room","at":[1.5,0.75,0]},{"id":"lower_veranda_seat","kind":"room","at":[0,0.75,3.5938]},{"id":"master_rooms_focus","kind":"room","at":[0.6875,4,0]},{"id":"upper_veranda_view","kind":"room","at":[0,4,3.5938]},{"id":"spring_overlook_view","kind":"room","at":[0,4,-3.2813]}],"parts":[{"id":"finish_trim","roomId":"ground_birch_salon"}]},{"id":"birch_stair","kind":"stair","widthM":1.1,"points":[[-1.2,0,0],[1.2,3.25,0]]},{"id":"trim_birch","kind":"wall","material":"timber"},{"id":"trim_riverstone","kind":"wall","material":"stone"},{"id":"birch_stair_alt","kind":"stair","widthM":1.1,"points":[[1.2,0,0],[-1.2,3.25,0]]}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_riverstone");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

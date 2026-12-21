@@ -357,9 +357,9 @@ function buildLancetWindow(g, face, cx, y0, y1, halfW, glassList, tint = 0x7dd3f
     fillBox(g, cx, y0, zMid, cx, y1, zMid, PAL.brass, MAT_METAL);
 
     glassList.push({
-      center: [toX(cx), toY((y0 + y1) * 0.5), toZ(zMid)],
-      size: [+(halfW * 2 * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4), 0.04],
-      normal: [0, 0, dir],
+      position: [toX(cx), toY((y0 + y1) * 0.5), toZ(zMid)],
+      rotation: [0, dir > 0 ? 0 : Math.PI, 0],
+      size: [+(halfW * 2 * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4)],
       tint,
       opacity: 0.48,
     });
@@ -375,9 +375,9 @@ function buildLancetWindow(g, face, cx, y0, y1, halfW, glassList, tint = 0x7dd3f
     fillBox(g, xMid, y0, cx, xMid, y1, cx, PAL.brass, MAT_METAL);
 
     glassList.push({
-      center: [toX(xMid), toY((y0 + y1) * 0.5), toZ(cx)],
-      size: [0.04, +((y1 - y0) * VS).toFixed(4), +(halfW * 2 * VS).toFixed(4)],
-      normal: [dir, 0, 0],
+      position: [toX(xMid), toY((y0 + y1) * 0.5), toZ(cx)],
+      rotation: [0, dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
+      size: [+(halfW * 2 * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4)],
       tint,
       opacity: 0.48,
     });
@@ -497,21 +497,21 @@ function buildMainNaveAndWings(g, glassList, clothList) {
   clothList.push(
     {
       id: 'cloister_banner_west',
-      origin: [toX(66), toY(colTop), toZ(152.5)],
-      width: 0.72,
-      height: 1.25,
-      color: PAL.bannerBlue,
-      accentColor: PAL.bannerGold,
+      position: [toX(66), toY(colTop), toZ(152.5)],
+      rotation: [0, 0, 0],
+      size: [0.72, 1.25],
+      tint: PAL.bannerBlue,
       pin: 'top',
+      amplitude: 0.05,
     },
     {
       id: 'cloister_banner_east',
-      origin: [toX(130), toY(colTop), toZ(152.5)],
-      width: 0.72,
-      height: 1.25,
-      color: PAL.bannerBlue,
-      accentColor: PAL.bannerGold,
+      position: [toX(130), toY(colTop), toZ(152.5)],
+      rotation: [0, 0, 0],
+      size: [0.72, 1.25],
+      tint: PAL.bannerBlue,
       pin: 'top',
+      amplitude: 0.05,
     },
   );
 
@@ -534,9 +534,9 @@ function buildMainNaveAndWings(g, glassList, clothList) {
     clearBox(g, ox - 2, GRADE + 16, 6, ox + 2, GRADE + 52, 11);
     fillBox(g, ox - 3, GRADE + 14, 5, ox + 3, GRADE + 15, 7, PAL.brass, MAT_METAL);
     glassList.push({
-      center: [toX(ox), toY(GRADE + 34), toZ(7)],
-      size: [0.3125, 2.25, 0.04],
-      normal: [0, 0, -1],
+      position: [toX(ox), toY(GRADE + 34), toZ(7)],
+      rotation: [0, Math.PI, 0],
+      size: [0.3125, 2.25],
       tint: ox === MID ? 0xfde047 : 0x38bdf8,
       opacity: 0.5,
     });
@@ -557,9 +557,9 @@ function buildMainNaveAndWings(g, glassList, clothList) {
   clearBox(g, 5, GRADE + 20, 77, 11, GRADE + 44, 85);
   fillBox(g, 4, GRADE + 18, 76, 7, GRADE + 19, 86, PAL.brass, MAT_METAL);
   glassList.push({
-    center: [toX(7), toY(GRADE + 32), toZ(81)],
-    size: [0.04, 1.5, 0.5],
-    normal: [-1, 0, 0],
+    position: [toX(7), toY(GRADE + 32), toZ(81)],
+    rotation: [0, -Math.PI * 0.5, 0],
+    size: [0.5, 1.5],
     tint: 0x5cd6ff,
     opacity: 0.48,
   });
@@ -600,8 +600,8 @@ function buildMainNaveAndWings(g, glassList, clothList) {
   fillBox(g, 191, FL1_Y - 5, 59, 193, FL1_Y + 5, 65, PAL.gold, MAT_METAL);
   fillBox(g, 192, FL1_Y - 2, 61, 193, FL1_Y + 2, 63, PAL.cyanGlow, MAT_LAMP);
   glassList.push(
-    { center: [toX(189), toY(GRADE + 32), toZ(62)], size: [0.04, 1.75, 0.625], normal: [1, 0, 0], tint: 0x5cd6ff, opacity: 0.48 },
-    { center: [toX(189), toY(FL1_Y + 21), toZ(62)], size: [0.04, 1.625, 0.625], normal: [1, 0, 0], tint: 0xfde047, opacity: 0.48 },
+    { position: [toX(189), toY(GRADE + 32), toZ(62)], rotation: [0, Math.PI * 0.5, 0], size: [0.625, 1.75], tint: 0x5cd6ff, opacity: 0.48 },
+    { position: [toX(189), toY(FL1_Y + 21), toZ(62)], rotation: [0, Math.PI * 0.5, 0], size: [0.625, 1.625], tint: 0xfde047, opacity: 0.48 },
   );
   // Stepped deep-blue slate turret spire + brass star finial
   for (let k = 0; k <= 12; k += 1) {
@@ -612,12 +612,12 @@ function buildMainNaveAndWings(g, glassList, clothList) {
 
   clothList.push({
     id: 'east_turret_astral_pennant',
-    origin: [toX(193.5), toY(100), toZ(62)],
-    width: 0.8,
-    height: 0.45,
-    color: PAL.bannerBlue,
-    accentColor: PAL.bannerGold,
+    position: [toX(193.5), toY(100), toZ(62)],
+    rotation: [0, Math.PI * 0.5, 0],
+    size: [0.8, 0.45],
+    tint: PAL.bannerBlue,
     pin: 'left',
+    amplitude: 0.05,
   });
 }
 
@@ -661,8 +661,8 @@ function buildCloisterRoofAndStarCupola(g, glassList) {
   fillBox(g, MID - 1, 167, zCenter - 1, MID + 1, 173, zCenter + 1, PAL.gold, MAT_METAL);
 
   glassList.push(
-    { center: [0, toY(154.5), toZ(zCenter + 9)], size: [0.75, 0.4375, 0.04], normal: [0, 0, 1], tint: 0xffe08a, opacity: 0.45 },
-    { center: [0, toY(154.5), toZ(zCenter - 9)], size: [0.75, 0.4375, 0.04], normal: [0, 0, -1], tint: 0xffe08a, opacity: 0.45 },
+    { position: [0, toY(154.5), toZ(zCenter + 9)], rotation: [0, 0, 0], size: [0.75, 0.4375], tint: 0xffe08a, opacity: 0.45 },
+    { position: [0, toY(154.5), toZ(zCenter - 9)], rotation: [0, Math.PI, 0], size: [0.75, 0.4375], tint: 0xffe08a, opacity: 0.45 },
   );
 }
 
@@ -697,7 +697,56 @@ function buildWalkableScriptoriumInterior(g) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'se_cloister_contemplation_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 516,
+    spillRimY: toY(BASIN_RIM_Y),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'cloister_contemplation_basin_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: toX((BASIN_X0 + BASIN_X1) * 0.5), y: toY(BASIN_RIM_Y), z: toZ((BASIN_Z0 + BASIN_Z1) * 0.5) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.5,
+      }),
+    ]),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'scriptorium_portal_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: toZ(D) + 1.5 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: toZ(D) }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: toZ(D) + 1.5 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'scriptorium_reading',
+      kind: 'station',
+      domain: 'scriptorium_study',
+      socket: 'scriptorium_portal_station',
+      at: Object.freeze([0, 0, toZ(D)]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11.875,9.875,10],"options":["plan_primary","plan_alt"]},{"id":"library_gallery_stair","kind":"stair","at":[3.5,0,0.5],"yaw":0,"sizeM":[2,3.5,7],"options":["stair_oak"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_alabaster","trim_weathered"]},{"id":"library_gallery_stair_alt","kind":"stair","at":[3.5,0,-0.5],"yaw":0,"sizeM":[2,3.5,7],"options":["stair_oak_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_vellum_reading_hall","floorId":0,"kind":"hall","x":0,"z":-0.9375,"hx":4.5625,"hz":2.75,"floorY":0,"ceiling":3.125},{"roomId":"upper_starfall_gallery","floorId":1,"kind":"gallery","x":0,"z":-0.9375,"hx":4.5625,"hz":2.75,"floorY":3.25,"ceiling":2.625}],"connectors":[{"id":"library_gallery_stair","kind":"stair","from":"ground_vellum_reading_hall","to":"upper_starfall_gallery"}],"targets":[{"id":"reading_hall_focus","kind":"room","at":[0,0,-0.9375]},{"id":"upper_gallery_focus","kind":"room","at":[0,3.25,-0.9375]}],"parts":[{"id":"finish_trim","roomId":"ground_vellum_reading_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_vellum_reading_hall","floorId":0,"kind":"hall","x":0,"z":0.9375,"hx":4.5625,"hz":2.75,"floorY":0,"ceiling":3.125},{"roomId":"upper_starfall_gallery","floorId":1,"kind":"gallery","x":0,"z":0.9375,"hx":4.5625,"hz":2.75,"floorY":3.25,"ceiling":2.625}],"connectors":[{"id":"library_gallery_stair_alt","kind":"stair","from":"ground_vellum_reading_hall","to":"upper_starfall_gallery"}],"targets":[{"id":"reading_hall_focus","kind":"room","at":[0,0,0.9375]},{"id":"upper_gallery_focus","kind":"room","at":[0,3.25,0.9375]}],"parts":[{"id":"finish_trim","roomId":"ground_vellum_reading_hall"}]},{"id":"stair_oak","kind":"stair","widthM":1,"points":[[0,0,0],[0,3.25,-2.375]]},{"id":"trim_alabaster","kind":"wall","material":"ashlar"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"stair_oak_alt","kind":"stair","widthM":1,"points":[[0,0,0],[0,3.25,2.375]]}]};
+
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(GX, GY, GZ, VS);
   const glassPanes = [];
   const clothParts = [];
@@ -755,5 +804,50 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
+  h.fluidContainers = fluidContainers;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
   return h;
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

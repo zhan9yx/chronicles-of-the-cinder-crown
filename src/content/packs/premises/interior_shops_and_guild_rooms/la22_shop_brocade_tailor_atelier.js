@@ -209,6 +209,13 @@ const salonFloor = paint('timber', PAL.floorParquet);
 const blueSlate = paint('tile', PAL.slateBlueA);
 const warmPlaster = paint('plaster', PAL.plasterWarm);
 const deepPlinth = paint('ashlar', PAL.plinthDeep);
+const stoneTrimPaint = paint('ashlar', PAL.stoneTrim);
+const walnutDarkPaint = paint('timber', PAL.walnutDark);
+const walnutMidPaint = paint('timber', PAL.walnutMid);
+const slateRidgePaint = paint('tile', PAL.slateRidge);
+const royalBrocadePaint = paint('plaster', PAL.brocadeRoyal);
+const silkIvoryPaint = paint('plaster', PAL.silkIvory);
+const brassGoldPaint = paint('metal', PAL.brassGold);
 
 /**
  * 1. Deep Solid Limestone & Granite Foundation (`minY = -1.0m`) & Salon Parquet Floor.
@@ -216,7 +223,7 @@ const deepPlinth = paint('ashlar', PAL.plinthDeep);
 function buildFoundation(g) {
   g.box(12, 0, 14, DIM_X - 12, 11, DIM_Z - 12, deepPlinth);
   g.box(12, 12, 14, DIM_X - 12, 15, DIM_Z - 12, ivoryAshlar);
-  g.box(14, 16, 16, DIM_X - 14, 17, DIM_Z - 14, PAL.stoneTrim);
+  g.box(14, 16, 16, DIM_X - 14, 17, DIM_Z - 14, stoneTrimPaint);
   g.box(PLAN_A, 18, PLAN_C, PLAN_B, 18, PLAN_D, salonFloor);
 }
 
@@ -231,7 +238,7 @@ function buildGroundSalon(g, frames, isLod1, panesRaw, clothRaw) {
   g.box(PLAN_A, 18, PLAN_C, PLAN_A + 3, FLOOR_2_Y, PLAN_D, ivoryAshlar);
   g.box(PLAN_B - 3, 18, PLAN_C, PLAN_B, FLOOR_2_Y, PLAN_D, ivoryAshlar);
   // Molded cornice stringcourse belt (`y = 69..72`) projecting 2 voxels proud
-  g.box(PLAN_A - 2, 69, PLAN_C - 2, PLAN_B + 2, FLOOR_2_Y, PLAN_D + 2, PAL.stoneTrim);
+  g.box(PLAN_A - 2, 69, PLAN_C - 2, PLAN_B + 2, FLOOR_2_Y, PLAN_D + 2, stoneTrimPaint);
   // Clear 1st-floor salon interior
   g.clear(PLAN_A + 4, 19, PLAN_C + 4, PLAN_B - 4, FLOOR_2_Y - 1, PLAN_D - 4);
 
@@ -249,8 +256,8 @@ function buildGroundSalon(g, frames, isLod1, panesRaw, clothRaw) {
   g.clear(MID_X - 12, 19, PLAN_D - 5, MID_X + 12, 56, PLAN_D + 3);
   archRing(frames.front, { center: MID_X, spring: 45, radius: 12, thickness: 3, depth: 3, stone: PAL.stoneTrim, joint: PAL.stoneShadow });
   // Marble entrance step + half-open brass-trimmed walnut door
-  g.box(MID_X - 14, 18, PLAN_D, MID_X + 14, 19, PLAN_D + 4, PAL.stoneTrim);
-  g.box(MID_X - 11, 19, PLAN_D - 9, MID_X - 9, 53, PLAN_D - 2, PAL.walnutDark);
+  g.box(MID_X - 14, 18, PLAN_D, MID_X + 14, 19, PLAN_D + 4, stoneTrimPaint);
+  g.box(MID_X - 11, 19, PLAN_D - 9, MID_X - 9, 53, PLAN_D - 2, walnutDarkPaint);
   g.box(MID_X - 11, 34, PLAN_D - 7, MID_X - 9, 36, PLAN_D - 5, PAL.brassGold, MAT_METAL);
 
   // Twin Projecting Arched Display Bow Showcase Windows (`x = 30..56` West & `x = 108..134` East)
@@ -269,8 +276,8 @@ function buildGroundSalon(g, frames, isLod1, panesRaw, clothRaw) {
     g.box(wx1 - 1, 27, PLAN_D + 2, wx1, 58, PLAN_D + 4, PAL.walnutDark);
     g.box(midW, 27, PLAN_D + 3, midW, 58, PLAN_D + 4, PAL.walnutMid);
     g.box(wx0, 46, PLAN_D + 3, wx1, 47, PLAN_D + 4, PAL.walnutMid);
-    g.box(wx0 - 2, 58, PLAN_D, wx1 + 2, 61, PLAN_D + 6, PAL.walnutDark);
-    g.box(wx0 - 1, 61, PLAN_D + 1, wx1 + 1, 63, PLAN_D + 5, PAL.slateBlueA);
+    g.box(wx0 - 2, 58, PLAN_D, wx1 + 2, 61, PLAN_D + 6, walnutDarkPaint);
+    g.box(wx0 - 1, 61, PLAN_D + 1, wx1 + 1, 63, PLAN_D + 5, blueSlate);
 
     // Dressed Silk Gown Mannequin standing on display plinth inside the showcase (`y = 27..50`)
     g.box(midW - 3, 27, PLAN_D - 3, midW + 3, 29, PLAN_D + 1, PAL.walnutDark); // display stand
@@ -352,17 +359,17 @@ function buildGroundSalon(g, frames, isLod1, panesRaw, clothRaw) {
   for (const [lx, lz] of [[69, 55], [101, 55], [69, 65], [101, 65]]) {
     g.box(lx, 19, lz, lx + 2, 28, lz + 2, PAL.walnutDark);
   }
-  g.box(68, 29, 54, 104, 30, 68, PAL.walnutMid);
-  g.box(74, 31, 57, 94, 32, 65, PAL.brocadeRoyal); // unfurled royal brocade cloth on table
+  g.box(68, 29, 54, 104, 30, 68, walnutMidPaint);
+  g.box(74, 31, 57, 94, 32, 65, royalBrocadePaint); // unfurled royal brocade cloth on table
   g.box(96, 31, 58, 102, 32, 64, PAL.brassGold, MAT_METAL); // brass tailor ruler & shears
 
   // 2) Multi-Tier East Wall Brocade Fabric Bolt Racks (`x = 132..140, z = 36..86, y = 19..54`)
-  g.box(133, 19, 36, 140, 54, 38, PAL.walnutDark);
-  g.box(133, 19, 84, 140, 54, 86, PAL.walnutDark);
+  g.box(133, 19, 36, 140, 54, 38, walnutDarkPaint);
+  g.box(133, 19, 84, 140, 54, 86, walnutDarkPaint);
   const boltColors = [PAL.brocadeCrimson, PAL.brocadeEmerald, PAL.brocadeGold, PAL.brocadeRoyal];
   for (let tier = 0; tier < 3; tier++) {
     const sy = 26 + tier * 10;
-    g.box(133, sy, 36, 140, sy + 1, 86, PAL.walnutMid);
+    g.box(133, sy, 36, 140, sy + 1, 86, walnutMidPaint);
     for (let b = 0; b < 4; b++) {
       g.box(134, sy + 2, 40 + b * 11, 139, sy + 6, 48 + b * 11, boltColors[(tier + b) % 4]);
     }
@@ -377,12 +384,12 @@ function buildGroundSalon(g, frames, isLod1, panesRaw, clothRaw) {
   }
 
   // 4) Rear-West Salon Marble Fireplace & Chimney Stack (`x = 31..43, z = 24..34`)
-  g.box(31, 19, 24, 43, 38, 34, PAL.stoneIvory);
-  g.box(30, 38, 24, 44, 40, 35, PAL.stoneTrim); // mantel shelf
+  g.box(31, 19, 24, 43, 38, 34, ivoryAshlar);
+  g.box(30, 38, 24, 44, 40, 35, stoneTrimPaint); // mantel shelf
   g.clear(34, 19, 28, 40, 33, 35);
   g.box(35, 20, 29, 39, 22, 32, PAL.emberGlow, MAT_LAMP);
   g.box(HEARTH_FLUE.x0 - 2, 40, HEARTH_FLUE.z0 - 2, HEARTH_FLUE.x1 + 2, HEARTH_FLUE.topY - 4, HEARTH_FLUE.z1 + 2, ivoryAshlar);
-  g.box(HEARTH_FLUE.x0 - 3, HEARTH_FLUE.topY - 4, HEARTH_FLUE.z0 - 3, HEARTH_FLUE.x1 + 3, HEARTH_FLUE.topY - 1, HEARTH_FLUE.z1 + 3, PAL.stoneTrim);
+  g.box(HEARTH_FLUE.x0 - 3, HEARTH_FLUE.topY - 4, HEARTH_FLUE.z0 - 3, HEARTH_FLUE.x1 + 3, HEARTH_FLUE.topY - 1, HEARTH_FLUE.z1 + 3, stoneTrimPaint);
 }
 
 /**
@@ -410,7 +417,7 @@ function buildUpperAtelierBalconyAndRoof(g, frames, isLod1, panesRaw, clothRaw) 
   ]) {
     g.box(px - 1, 72, pz - 1, px + 4, PLATE, pz + 4, PAL.walnutDark);
   }
-  g.box(PLAN_A - 2, PLATE - 3, PLAN_C - 2, PLAN_B + 2, PLATE, PLAN_D + 2, PAL.walnutDark);
+  g.box(PLAN_A - 2, PLATE - 3, PLAN_C - 2, PLAN_B + 2, PLATE, PLAN_D + 2, walnutDarkPaint);
   g.clear(PLAN_A + 4, 73, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
 
   // Bold projecting half-timber diagonal braces on all 4 upper facades (`y = 75..110`)
@@ -433,9 +440,9 @@ function buildUpperAtelierBalconyAndRoof(g, frames, isLod1, panesRaw, clothRaw) 
     g.box(bx, 66, PLAN_D + 1, bx + 3, 71, PLAN_D + 7, PAL.stoneTrim);
     g.box(bx, 69, PLAN_D + 5, bx + 3, 71, PLAN_D + 10, PAL.stoneTrim);
   }
-  g.box(52, 71, PLAN_D, 112, 73, PLAN_D + 10, PAL.stoneTrim);
+  g.box(52, 71, PLAN_D, 112, 73, PLAN_D + 10, stoneTrimPaint);
   // Wrought-iron balcony railing with gilded brass handrail (`y = 74..86`)
-  g.box(52, 85, PLAN_D + 9, 112, 86, PLAN_D + 10, PAL.brassGold, MAT_METAL);
+  g.box(52, 85, PLAN_D + 9, 112, 86, PLAN_D + 10, brassGoldPaint, MAT_METAL);
   g.box(52, 85, PLAN_D, 53, 86, PLAN_D + 10, PAL.brassGold, MAT_METAL);
   g.box(111, 85, PLAN_D, 112, 86, PLAN_D + 10, PAL.brassGold, MAT_METAL);
   for (let rx = 52; rx <= 112; rx += 4) {
@@ -447,7 +454,7 @@ function buildUpperAtelierBalconyAndRoof(g, frames, isLod1, panesRaw, clothRaw) 
   }
   // Tall French Double Balcony Doors (`x = 70..94, y = 73..102`) with `glassPanes`
   g.clear(70, 73, PLAN_D - 4, 94, 102, PLAN_D + 3);
-  g.box(68, 102, PLAN_D - 2, 96, 105, PLAN_D + 3, PAL.walnutDark);
+  g.box(68, 102, PLAN_D - 2, 96, 105, PLAN_D + 3, walnutDarkPaint);
   g.box(82, 73, PLAN_D - 1, 82, 102, PLAN_D, PAL.walnutDark);
   if (!isLod1) {
     panesRaw.push({ position: [toX(76), toY(87.5), toZ(PLAN_D - 0.5)], rotation: [0, 0, 0], size: [0.68, 1.75], tint: 0xd6eaf8 });
@@ -457,8 +464,8 @@ function buildUpperAtelierBalconyAndRoof(g, frames, isLod1, panesRaw, clothRaw) 
   // Upper Shuttered Atelier Windows on Front (`x = 40, 124`), Rear (`x = 82, 122`), Left & Right (`z = 46, 80`)
   for (const wx of [40, 124]) {
     g.clear(wx - 6, 82, PLAN_D - 4, wx + 6, 102, PLAN_D + 3);
-    g.box(wx - 8, 80, PLAN_D - 2, wx + 8, 82, PLAN_D + 3, PAL.stoneTrim);
-    g.box(wx - 8, 102, PLAN_D - 2, wx + 8, 104, PLAN_D + 4, PAL.walnutDark);
+    g.box(wx - 8, 80, PLAN_D - 2, wx + 8, 82, PLAN_D + 3, stoneTrimPaint);
+    g.box(wx - 8, 102, PLAN_D - 2, wx + 8, 104, PLAN_D + 4, walnutDarkPaint);
     g.box(wx - 10, 82, PLAN_D, wx - 7, 102, PLAN_D + 2, PAL.brocadeRoyal);
     g.box(wx + 7, 82, PLAN_D, wx + 10, 102, PLAN_D + 2, PAL.brocadeRoyal);
     g.box(wx, 82, PLAN_D - 1, wx, 102, PLAN_D, PAL.ironDark, MAT_METAL);
@@ -469,8 +476,8 @@ function buildUpperAtelierBalconyAndRoof(g, frames, isLod1, panesRaw, clothRaw) 
   }
   for (const rx of [82, 122]) {
     g.clear(rx - 6, 82, PLAN_C - 3, rx + 6, 102, PLAN_C + 4);
-    g.box(rx - 8, 80, PLAN_C - 3, rx + 8, 82, PLAN_C + 2, PAL.stoneTrim);
-    g.box(rx - 8, 102, PLAN_C - 4, rx + 8, 104, PLAN_C + 2, PAL.walnutDark);
+    g.box(rx - 8, 80, PLAN_C - 3, rx + 8, 82, PLAN_C + 2, stoneTrimPaint);
+    g.box(rx - 8, 102, PLAN_C - 4, rx + 8, 104, PLAN_C + 2, walnutDarkPaint);
     g.box(rx - 10, 82, PLAN_C - 2, rx - 7, 102, PLAN_C, PAL.brocadeRoyal);
     g.box(rx + 7, 82, PLAN_C - 2, rx + 10, 102, PLAN_C, PAL.brocadeRoyal);
     if (!isLod1) {
@@ -492,8 +499,8 @@ function buildUpperAtelierBalconyAndRoof(g, frames, isLod1, panesRaw, clothRaw) 
   }
 
   // Interior 2nd-Floor Sunlit Pattern-Drafting Long Desk (`x = 64..102, z = 68..80, y = 73..84`)
-  g.box(64, 73, 68, 102, 83, 80, PAL.walnutMid);
-  g.box(68, 84, 70, 96, 85, 78, PAL.silkIvory); // pinned gown pattern sheet
+  g.box(64, 73, 68, 102, 83, 80, walnutMidPaint);
+  g.box(68, 84, 70, 96, 85, 78, silkIvoryPaint); // pinned gown pattern sheet
 
   // Steep Blue-Slate Pitched Roof (`y = 113..146`, `x = PLAN_A - 5..PLAN_B + 5`)
   const halfSpanZ = 46;
@@ -526,15 +533,15 @@ function buildUpperAtelierBalconyAndRoof(g, frames, isLod1, panesRaw, clothRaw) 
     }
   }
   // Bronze-Trimmed Slate Ridge Cap (`y = 146..150`)
-  g.box(PLAN_A - 6, PLATE + ridgeRise + 1, MID_Z - 2, PLAN_B + 6, PLATE + ridgeRise + 4, MID_Z + 2, PAL.slateRidge);
-  g.box(PLAN_A - 4, PLATE + ridgeRise + 4, MID_Z, PLAN_B + 4, PLATE + ridgeRise + 5, MID_Z, PAL.brassGold, MAT_METAL);
+  g.box(PLAN_A - 6, PLATE + ridgeRise + 1, MID_Z - 2, PLAN_B + 6, PLATE + ridgeRise + 4, MID_Z + 2, slateRidgePaint);
+  g.box(PLAN_A - 4, PLATE + ridgeRise + 4, MID_Z, PLAN_B + 4, PLATE + ridgeRise + 5, MID_Z, brassGoldPaint, MAT_METAL);
 
   // Central Front Sunlit Atelier Dormer Window (`x = 72..92, z = 82..106, y = 114..134`)
   g.box(72, 114, 82, 92, 130, 105, warmPlaster);
   g.clear(75, 115, 84, 89, 128, 106);
-  g.box(71, 129, 80, 93, 132, 107, PAL.slateRidge);
-  g.box(74, 132, 82, 90, 134, 106, PAL.slateBlueA);
-  g.box(78, 134, 84, 86, 136, 105, PAL.slateRidge);
+  g.box(71, 129, 80, 93, 132, 107, slateRidgePaint);
+  g.box(74, 132, 82, 90, 134, 106, blueSlate);
+  g.box(78, 134, 84, 86, 136, 105, slateRidgePaint);
   if (!isLod1) {
     panesRaw.push({ position: [toX(82), toY(121.5), toZ(104.5)], rotation: [0, 0, 0], size: [0.82, 0.78], tint: 0xd6eaf8 });
   }
@@ -559,7 +566,7 @@ function buildUpperAtelierBalconyAndRoof(g, frames, isLod1, panesRaw, clothRaw) 
   g.clear(HEARTH_FLUE.x0, 23, HEARTH_FLUE.z0, HEARTH_FLUE.x1, HEARTH_FLUE.topY + 4, HEARTH_FLUE.z1);
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const frames = {
@@ -609,5 +616,99 @@ export function build(id = entryId, ctx = {}) {
     if (h.object3D) h.object3D.bounds = h.bounds;
   }
 
+  h.kineticParts = kineticParts;
+  h.furnishingMeta = furnishingMeta;
+  h.interactionSockets = interactionSockets;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
+
   return h;
 }
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_tailor_salon_entry',
+    role: 'enter_tailor_atelier',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.5 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.125, z: 2.25 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.1 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_tailor_cutting_table',
+    role: 'craft_brocade_garment',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.25, y: 0.125, z: 0.85 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.25, y: 0.875, z: 0.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.25, y: 0.125, z: 1.3 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([8.8125, 6.5]),
+  heightM: 8.5,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'tailor_salon_main_door',
+      kind: 'door',
+      socket: 'sock_tailor_salon_entry',
+      at: Object.freeze([0, 0.125, 2.25]),
+    }),
+    Object.freeze({
+      id: 'tailor_cutting_station',
+      kind: 'station',
+      domain: 'tailoring',
+      socket: 'sock_tailor_cutting_table',
+      at: Object.freeze([0.25, 0.875, 0.0]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[8.8125,8.5,6.8],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0.125,2.25],"yaw":0,"sizeM":[1.5,2.25,0.5],"options":["salon_arch"]},{"id":"salon_to_atelier_stairs","kind":"stair","at":[-2.2,0.125,0],"yaw":0,"sizeM":[1.5,3.8,4.2],"options":["salon_stair"]},{"id":"finish_trim","kind":"wall","at":[0,0.125,-0.0625],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]},{"id":"salon_to_atelier_stairs_alt","kind":"stair","at":[-2.2,0.125,0],"yaw":0,"sizeM":[1.5,3.8,4.2],"options":["salon_stair_alt"]},{"id":"entry_door_alt","kind":"door","at":[0,0.125,-2.25],"yaw":3.1416,"sizeM":[1.5,2.25,0.5],"options":["salon_arch_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_gown_salon","floorId":0,"kind":"salon","x":0,"z":-0.0625,"hx":3.625,"hz":2.3125,"floorY":0.125,"ceiling":3.375},{"roomId":"upper_tailoring_atelier","floorId":1,"kind":"atelier","x":0,"z":-0.0625,"hx":3.625,"hz":2.3125,"floorY":3.5,"ceiling":2.625}],"connectors":[{"id":"salon_to_atelier_stairs","kind":"stair","from":"ground_gown_salon","to":"upper_tailoring_atelier"}],"targets":[{"id":"salon_target","kind":"room","at":[0,0.125,-0.0625]},{"id":"atelier_target","kind":"room","at":[0,3.5,-0.0625]}],"parts":[{"id":"entry_door","roomId":"ground_gown_salon"},{"id":"finish_trim","roomId":"ground_gown_salon"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_gown_salon","floorId":0,"kind":"salon","x":0,"z":0.0625,"hx":3.625,"hz":2.3125,"floorY":0.125,"ceiling":3.375},{"roomId":"upper_tailoring_atelier","floorId":1,"kind":"atelier","x":0,"z":0.0625,"hx":3.625,"hz":2.3125,"floorY":3.5,"ceiling":2.625}],"connectors":[{"id":"salon_to_atelier_stairs_alt","kind":"stair","from":"ground_gown_salon","to":"upper_tailoring_atelier"}],"targets":[{"id":"salon_target","kind":"room","at":[0,0.125,0.0625]},{"id":"atelier_target","kind":"room","at":[0,3.5,0.0625]}],"parts":[{"id":"entry_door_alt","roomId":"ground_gown_salon"},{"id":"finish_trim","roomId":"ground_gown_salon"}]},{"id":"salon_arch","kind":"door","frame":"stone_arch","sizeM":[1.5,2.25,0.5]},{"id":"salon_stair","kind":"stair","widthM":0.9,"points":[[0,0,1.3],[0,3.375,-1.3]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"salon_stair_alt","kind":"stair","widthM":0.9,"points":[[0,0,-1.3],[0,3.375,1.3]]},{"id":"salon_arch_alt","kind":"door","frame":"stone_arch","sizeM":[1.5,2.25,0.5]}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

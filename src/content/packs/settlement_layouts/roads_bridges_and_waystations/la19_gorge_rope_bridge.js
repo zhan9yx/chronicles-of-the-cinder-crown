@@ -506,7 +506,7 @@ function buildPylonTower(g, x0, x1, isWest, P, glassSpecs) {
   }
 }
 
-export function build(ctx = {}) {
+function _buildRoomKitBase(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
@@ -838,19 +838,120 @@ export function build(ctx = {}) {
     })
   );
 
-  return finish(entryId, g, ctx, {
+  const h = finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,
     glassPanes,
     clothParts,
     groundOffsetY: 0,
   });
+  h.kineticParts = kineticParts;
+  h.fluidContainers = fluidContainers;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
+  return h;
 }
+
+
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: GORGE_WATER_BASIN.id,
+    kind: GORGE_WATER_BASIN.kind,
+    closedShell: true,
+    initialMass: 0,
+    floorY: GORGE_WATER_BASIN.bedY,
+    rimY: GORGE_WATER_BASIN.lipY,
+    maxFillY: GORGE_WATER_BASIN.surfaceY,
+    bounds: Object.freeze({
+      min: Object.freeze({ x: GORGE_WATER_BASIN.min[0], y: GORGE_WATER_BASIN.min[1], z: GORGE_WATER_BASIN.min[2] }),
+      max: Object.freeze({ x: GORGE_WATER_BASIN.max[0], y: GORGE_WATER_BASIN.max[1], z: GORGE_WATER_BASIN.max[2] }),
+    }),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'rope_bridge_west_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -7.5, y: 0, z: 0 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -5.8, y: 0, z: 0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -7.9, y: 0, z: 0 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'gorge_rope_bridge',
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'rope_bridge_station',
+      kind: 'station',
+      domain: 'bridge',
+      socket: 'rope_bridge_west_portal',
+      at: Object.freeze([-5.8, 0, 0]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[14.07,7.75,6.5],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"suspended_plank_catwalk","floorId":0,"floorY":0,"ceiling":3.5,"kind":"bridge_deck","x":0,"z":0,"hx":5.5,"hz":2}],"connectors":[],"targets":[{"id":"target_rope_bridge","kind":"bridge","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"suspended_plank_catwalk"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"suspended_plank_catwalk","floorId":0,"floorY":0,"ceiling":3.5,"kind":"bridge_deck","x":-2.4825,"z":0,"hx":3.0175,"hz":2},{"roomId":"suspended_plank_catwalk_alcove","floorId":0,"floorY":0,"ceiling":3.5,"kind":"alcove","x":3.1425,"z":0,"hx":2.3575,"hz":2}],"connectors":[{"id":"door_alt_suspended_plank_catwalk_alcove","kind":"doorway","from":"suspended_plank_catwalk","to":"suspended_plank_catwalk_alcove","points":[[-0.672,0,0],[1.728,0,0]]}],"targets":[{"id":"target_rope_bridge","kind":"bridge","at":[-2.4825,0,0]},{"id":"suspended_plank_catwalk_alcove_target","kind":"room","at":[3.1425,0,0]}],"parts":[{"id":"finish_trim","roomId":"suspended_plank_catwalk"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   spec,
+  kineticParts,
+  fluidContainers,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  roomKit,
   build,
 });
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

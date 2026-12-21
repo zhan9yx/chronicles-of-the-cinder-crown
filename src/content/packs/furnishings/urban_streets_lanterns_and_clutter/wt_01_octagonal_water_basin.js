@@ -12,11 +12,11 @@
  * - Central fluted bronze spout pillar with verdigris patina accents, four cardinal sculpted
  *   lion-mask spouts, upper lotus finial cap, and a chained burnished-copper drinking dipper
  *   resting on the beveled coping ledge.
- * - Clean recessed dry-stone cavities recorded in `spec.waterBasin` and `interiorMeta.waterCavities`,
+ * - Clean recessed dry-stone cavities recorded in `interiorMeta.waterCavities`,
  *   paired with pure-data `fluidContainers` (closed octagonal dry shell) and 4 cardinal `fluidSources`.
  */
 
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c10_urb_octagonal_water_basin';
 
@@ -115,18 +115,6 @@ const WATER_CAVITIES = Object.freeze([
   }),
 ]);
 
-const WATER_BASIN = Object.freeze({
-  id: 'octagonal_bluestone_drinking_basin_cavity',
-  kind: 'octagonal_fountain_basin',
-  floorY: r4(FLOOR_V * VOXEL_SIZE),
-  rimY: r4(RIM_V * VOXEL_SIZE),
-  waterY: r4(WATER_V * VOXEL_SIZE),
-  freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
-  outlet: localNominal(58, 31, 98),
-  cavities: WATER_CAVITIES,
-  liveShaderWater: false,
-});
-
 const SPOUT_NOZZLE_OFFSET_M = r4(12 * VOXEL_SIZE);
 const SPOUT_NOZZLE_Y_M = r4(55 * VOXEL_SIZE);
 const OVERFLOW_SILL_VY = 32;
@@ -205,6 +193,46 @@ export const interiorMeta = Object.freeze({
   fluidSources,
 });
 
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'water_feature',
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_basin_south_draw',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.28 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: r4(RIM_V * VOXEL_SIZE), z: 0.82 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.38 }) }),
+    }),
+    Object.freeze({
+      id: 'sock_basin_rim_east',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 1.28, y: 0, z: 0 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0.78, y: r4(RIM_V * VOXEL_SIZE), z: 0 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 1.38, y: 0, z: 0 }) }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'basin_water_draw',
+      kind: 'water',
+      socket: 'sock_basin_south_draw',
+      at: Object.freeze([0, r4(RIM_V * VOXEL_SIZE), r4(24 * VOXEL_SIZE)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'basin_coping_ledge_surface',
+      kind: 'surface',
+      socket: 'sock_basin_rim_east',
+      at: Object.freeze([r4(39 * VOXEL_SIZE), r4((RIM_V + 1) * VOXEL_SIZE), 0]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+      accepts: Object.freeze(['wooden_bucket', 'pitcher', 'cup', 'mug', 'flask', 'lantern_small']),
+      clearanceM: Object.freeze([0.32, 0.36, 0.32]),
+    }),
+  ]),
+});
+
 export const spec = Object.freeze({
   id: entryId,
   name: '八角饮水池',
@@ -249,6 +277,8 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
+const sampleCol = (c, x, y, z) => (typeof c === 'function' ? c(x, y, z) : c);
+
 function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
@@ -282,15 +312,15 @@ function addLionMaskSpout(g, dirX, dirZ, P) {
       const z = baseZ + perpZ * u;
       const y = 57 + dy;
       const col = dist > 0.72 ? P.bronzeBright : P.bronzeMid;
-      g.set(x, y, z, col, 'forged_metal');
+      g.set(x, y, z, sampleCol(col, x, y, z), 'forged_metal');
       if (dist < 0.78) {
-        g.set(x + dirX, y, z + dirZ, dy > 1 ? P.bronzeBright : P.bronzeMid, 'forged_metal');
+        g.set(x + dirX, y, z + dirZ, sampleCol(dy > 1 ? P.bronzeBright : P.bronzeMid, x + dirX, y, z + dirZ), 'forged_metal');
       }
     }
   }
   // Projecting lion brow, cheeks & eyes
   for (const s of [-2, 2]) {
-    g.set(baseX + dirX * 2 + perpX * s, 59, baseZ + dirZ * 2 + perpZ * s, P.bronzeGold, 'forged_metal');
+    g.set(baseX + dirX * 2 + perpX * s, 59, baseZ + dirZ * 2 + perpZ * s, sampleCol(P.bronzeGold, baseX + dirX * 2 + perpX * s, 59, baseZ + dirZ * 2 + perpZ * s), 'forged_metal');
   }
   // Open spout mouth nozzle projecting 4 voxels outward at y = 55..56
   for (let d = 1; d <= 4; d += 1) {
@@ -299,34 +329,34 @@ function addLionMaskSpout(g, dirX, dirZ, P) {
     clampBox(g, sx - perpX, 55, sz - perpZ, sx + perpX, 56, sz + perpZ, P.bronzeGold, 'forged_metal');
   }
   // Dark recessed spout bore at tip
-  g.set(baseX + dirX * 4, 55, baseZ + dirZ * 4, P.ironDark, 'forged_metal');
+  g.set(baseX + dirX * 4, 55, baseZ + dirZ * 4, sampleCol(P.ironDark, baseX + dirX * 4, 55, baseZ + dirZ * 4), 'forged_metal');
 }
 
 export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
-    curbDark: 0x454c52,
-    cobbleMid: 0x5d656d,
-    cobbleLight: 0x777f87,
-    bluestoneDeep: 0x3b444c,
-    bluestoneDark: 0x525e68,
-    bluestoneBody: 0x6b7884,
-    bluestoneTrim: 0x8694a0,
-    bluestoneCap: 0xa4b1bc,
-    bluestoneHighlight: 0xbac5ce,
-    wetFloorA: 0x3f4950,
-    wetFloorB: 0x4e5961,
+    curbDark: paint('ashlar', 0x454c52),
+    cobbleMid: paint('ashlar', 0x5d656d),
+    cobbleLight: paint('ashlar', 0x777f87),
+    bluestoneDeep: paint('ashlar', 0x3b444c),
+    bluestoneDark: paint('ashlar', 0x525e68),
+    bluestoneBody: paint('ashlar', 0x6b7884),
+    bluestoneTrim: paint('ashlar', 0x8694a0),
+    bluestoneCap: paint('ashlar', 0xa4b1bc),
+    bluestoneHighlight: paint('ashlar', 0xbac5ce),
+    wetFloorA: paint('ashlar', 0x3f4950),
+    wetFloorB: paint('ashlar', 0x4e5961),
     mossDark: 0x3f663c,
     mossMid: 0x557d4a,
     mossLight: 0x6c9459,
-    bronzeDark: 0x6e5129,
-    bronzeMid: 0x9c7438,
-    bronzeBright: 0xc29548,
-    bronzeGold: 0xdcb35c,
+    bronzeDark: paint('metal', 0x6e5129),
+    bronzeMid: paint('metal', 0x9c7438),
+    bronzeBright: paint('metal', 0xc29548),
+    bronzeGold: paint('metal', 0xdcb35c),
     patinaTeal: 0x4b877d,
-    copperDark: 0x914f2d,
-    copperBright: 0xd17c47,
+    copperDark: paint('metal', 0x914f2d),
+    copperBright: paint('metal', 0xd17c47),
     ironDark: 0x30363d,
   };
 
@@ -350,7 +380,7 @@ export function build(ctx = {}) {
         let col = y === 0 ? P.curbDark : tile ? P.cobbleMid : P.cobbleLight;
         if (y === topY && isGutter) col = P.bluestoneDeep;
         else if (y === topY && mossy) col = (x + z) % 2 === 0 ? P.mossDark : P.mossLight;
-        g.set(x, y, z, col, 1);
+        g.set(x, y, z, sampleCol(col, x, y, z), 1);
       }
 
       // Stepped octagonal stone plinth (y = 4..8, octDist <= 46)
@@ -359,7 +389,7 @@ export function build(ctx = {}) {
         for (let y = 4; y <= plinthTop; y += 1) {
           let col = y === 8 ? P.bluestoneTrim : y >= 6 ? P.bluestoneDark : P.curbDark;
           if (y === plinthTop && od > 43.2 && (x * 5 + z * 11) % 7 === 0) col = P.mossMid;
-          g.set(x, y, z, col, 1);
+          g.set(x, y, z, sampleCol(col, x, y, z), 1);
         }
       }
     }
@@ -378,7 +408,7 @@ export function build(ctx = {}) {
       // Watertight dark wet bluestone basin floor at y = 9 (inside octDist <= 42)
       if (od <= 42.0) {
         const checker = (Math.floor(x / 5) + Math.floor(z / 5)) % 2 === 0;
-        g.set(x, FLOOR_V, z, checker ? P.wetFloorA : P.wetFloorB, 1);
+        g.set(x, FLOOR_V, z, sampleCol(checker ? P.wetFloorA : P.wetFloorB, x, FLOOR_V, z), 1);
       }
 
       // Basin exterior wall & beveled coping ring (leaving inner cavity od <= 34.0 completely hollow!)
@@ -409,7 +439,7 @@ export function build(ctx = {}) {
             else if (od <= 35.2) col = P.bluestoneDeep;
             else if (y === 13 || y === 27) col = P.bluestoneTrim;
             else if (y === 20 && od > 40.2) col = P.bluestoneTrim;
-            g.set(x, y, z, col, 1);
+            g.set(x, y, z, sampleCol(col, x, y, z), 1);
           }
         }
       }
@@ -443,7 +473,7 @@ export function build(ctx = {}) {
         const od = octDist(dx, dz);
         if (od <= r) {
           const col = y >= 27 ? P.bluestoneCap : y <= 14 ? P.bluestoneDark : P.bluestoneBody;
-          g.set(CX + dx, y, CZ + dz, col, 1);
+          g.set(CX + dx, y, CZ + dz, sampleCol(col, CX + dx, y, CZ + dz), 1);
         }
       }
     }
@@ -464,7 +494,7 @@ export function build(ctx = {}) {
         let col = isRing ? P.bronzeBright : P.bronzeMid;
         if (!isRing && dist > 6.4 && Math.cos(ang * 12) < 0.05) col = P.patinaTeal;
         if (y === 31 || y === 67) col = P.bronzeGold;
-        g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
+        g.set(CX + dx, y, CZ + dz, sampleCol(col, CX + dx, y, CZ + dz), 'forged_metal');
       }
     }
   }
@@ -501,7 +531,7 @@ export function build(ctx = {}) {
     for (let dz = -12; dz <= 12; dz += 1) {
       for (let dx = -12; dx <= 12; dx += 1) {
         if (Math.hypot(dx, dz) <= r) {
-          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
+          g.set(CX + dx, y, CZ + dz, sampleCol(col, CX + dx, y, CZ + dz), 'forged_metal');
         }
       }
     }
@@ -518,13 +548,13 @@ export function build(ctx = {}) {
       for (let dx = -3; dx <= 3; dx += 1) {
         const dist = Math.hypot(dx, dz);
         if (dist <= 3.3 && (y === 36 || dist >= 2.1)) {
-          g.set(cupX + dx, y, cupZ + dz, y === 42 ? P.copperBright : P.copperDark, 'forged_metal');
+          g.set(cupX + dx, y, cupZ + dz, sampleCol(y === 42 ? P.copperBright : P.copperDark, cupX + dx, y, cupZ + dz), 'forged_metal');
         }
       }
     }
   }
   // Curved copper cup handle pointing toward the basin rim
-  strand(g, [[cupX - 3, 41, cupZ - 2], [cupX - 6, 42, cupZ - 5], [cupX - 8, 40, cupZ - 6]], P.copperBright, 0, 'forged_metal');
+  strand(g, [[cupX - 3, 41, cupZ - 2], [cupX - 6, 42, cupZ - 5], [cupX - 8, 40, cupZ - 6]], 0xd17c47, 0, 'forged_metal');
   // Bronze bolt ring mounted on the adjacent coping stone & draped iron security chain
   clampBox(g, 74, 36, 92, 76, 38, 94, P.bronzeGold, 'forged_metal');
   strand(
@@ -550,6 +580,8 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
+    furnishingMeta,
+    atomicSpec,
     fluidContainers,
     fluidSources,
     kineticParts: Object.freeze([]),
@@ -561,6 +593,8 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
+  furnishingMeta,
+  atomicSpec,
   spec,
   fluidContainers,
   fluidSources,
