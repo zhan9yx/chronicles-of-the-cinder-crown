@@ -296,7 +296,7 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 23, tip: 30 },
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -310,7 +310,14 @@ export function buildVisual(ctx = {}) {
   // 1. Cephalothorax (translucent crystal carapace, internal spring core, serrated rostrum, glossy black stalked eyes)
   const cephaloBackPlug = loftSocketPlug(profile, 3, -1, 0.22, 2);
   sculptHeadWithMat(r, 'cephalothorax', 'root', [0, 11, 13], [-10, 10, cephaloBackPlug.from - 2], [10, 27, 41], ({ point, clear, rod, loft }) => {
-    loft(profile, 3, 33, mouth.upper);
+    loft(profile, 3, 33, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shrimpShell(x, y, z, v, u);
+      }
+      return col;
+    });
     cephaloBackPlug.draw(loft, pal.crystalIce);
     // Serrated translucent crystal rostrum horn projecting forward
     rod([[0, 20.5, 24, 1.4], [0, 21.8, 31, 1.1], [0, 22.8, 38, 0.8]], pal.crystalFrost);
@@ -343,16 +350,71 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+    // Interior-only sealed throat bulkhead at z = 21 wrapped in crystal shell
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 13; y <= 17; y++) point(x, y, 21, mouth.meta.throat);
+      point(x, 12, 21, pal.crystalIce(x, 12, 21));
+    }
+    for (let y = 13; y <= 17; y++) {
+      for (const sx of [-3, 3]) point(sx, y, 21, pal.crystalIce(sx, y, 21));
+    }
+    // Interior-only vaulted palate cavity (z = 25..27) strictly at x = 0 beneath crystal carapace
+    for (let z = 25; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 18 : 16;
+        for (let y = 10; y < roofY; y++) clear(x, y, z);
+        if (ax === 0) {
+          point(0, roofY, z, pal.oralPalateHex);
+          point(0, roofY + 1, z, pal.crystalFrost(0, roofY + 1, z));
+        } else {
+          for (let y = roofY; y <= 18; y++) point(x, y, z, pal.crystalIce(x, y, z));
+        }
+      }
+    }
+    point(0, 18, 28, pal.crystalIce(0, 18, 28));
+    for (let z = 25; z <= 30; z++) clear(0, 15, z);
   });
 
   // 2. Articulated Mouthparts / Maxillipeds (OralSculpt lower jaw)
-  part('jaw', 'cephalothorax', jawHinge, [-5, 10, 19], [5, 19, 34], ({ point, rod, loft }) => {
-    loft(profile, 21, 33, mouth.lower);
-    // Fine translucent maxilliped feelers below mouth
-    box(point, -2, 13, 22, 2, 14, 30, pal.legTranslucent);
-    for (const s of [-1, 1]) {
-      rod([[s * 2.0, 13.5, 26, 0.9], [s * 2.6, 11.5, 31, 0.8]], pal.crystalFrost);
+  part('jaw', 'cephalothorax', jawHinge, [-5, 10, 21], [5, 19, 34], ({ point, rod, loft }) => {
+    const troughAt = (x) => (Math.abs(x) <= 1 ? 12 : 14);
+    const safePt = (x, y, z, col) => {
+      if (z >= 25 && z <= 27 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      point(x, y, z, col);
+    };
+    for (let z = 21; z <= 23; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 14; y <= 16; y++) point(x, y, z, pal.crystalIce(x, y, z));
+      }
     }
+    loft(profile, 21, 33, (x, y, z, v, u, depth) => {
+      if (z >= 25 && z <= 27 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shrimpShell(x, y, z, v, u);
+      }
+      return col;
+    });
+    // Fine translucent maxilliped feelers below mouth
+    box(safePt, -2, 11, 22, 2, 13, 30, pal.legTranslucent);
+    for (const s of [-1, 1]) {
+      rod([[s * 2.0, 12.5, 26, 0.8], [s * 2.6, 11.2, 31, 0.8]], pal.crystalFrost);
+    }
+    for (let z = 25; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        point(x, 10, z, pal.legTranslucent(x, 10, z));
+        point(x, 11, z, pal.legTranslucent(x, 11, z));
+        if (ax === 0) {
+          point(0, 12, z, pal.oralTongueHex);
+        } else {
+          for (let y = 12; y <= troughAt(x); y++) point(x, y, z, pal.crystalIce(x, y, z));
+        }
+      }
+    }
+    point(0, 12, 28, pal.legTranslucent(0, 12, 28));
   });
 
   // 3. Long Sweeping Translucent Antennae (antenna_L, antenna_R)

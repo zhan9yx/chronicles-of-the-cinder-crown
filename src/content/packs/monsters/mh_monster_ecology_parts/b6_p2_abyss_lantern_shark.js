@@ -252,7 +252,7 @@ export function buildVisual(ctx = {}) {
   const plugT2 = loftSocketPlug(sharkProfile, -40, 1, 0.44, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 29, tip: 36 },
     limits: SHARK_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -284,7 +284,29 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD (fierce broad shark head, 5 gill slits, glowing eyes, double-row upper fangs)
   partEye('head', 'spine_0', [0, 15, 18], [-10, 5, 11], [10, 25, 42], (draw, setMat) => {
     plugHead.draw(draw.loft, PALETTE.abyssBlack);
-    draw.loft(sharkProfile, 18, 40, mouth.upper);
+    draw.loft(sharkProfile, 18, 40, (x, y, z, v, u, depth) => {
+      if (z >= 31 && z <= 33 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 14 : 12;
+        if (y < yRoof) return null;
+        if (y === yRoof && ax === 0) return PALETTE.palate;
+        return shadeAbyssShark(x, y, z, v, u, depth);
+      }
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeAbyssShark(x, y, z, v, u, depth);
+      }
+      return col;
+    });
+    // Interior-only sealed throat bulkhead at z = 25 wrapped in dark abyssal hide
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 9; y <= 13; y++) draw.point(x, y, 25, mouth.meta.throat);
+      draw.point(x, 8, 25, PALETTE.bellySlate);
+    }
+    for (let y = 9; y <= 13; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 25, PALETTE.abyssNavy);
+    }
     mouth.dentition(draw, true);
 
     // Glowing cyan-slit abyssal predator eyes (semantic eyelid + cornea)
@@ -293,7 +315,7 @@ export function buildVisual(ctx = {}) {
         for (let y = 14; y <= 19; y++) {
           for (let z = 28; z <= 32; z++) {
             const isCore = y >= 15 && y <= 17 && z >= 29 && z <= 31;
-            if (isCore) {
+            if (isCore && Math.abs(x) <= 6) {
               const col = (y === 16 && z === 30) ? PALETTE.eyeSlit : PALETTE.eyeGlow;
               setMat(x, y, z, col, 'eye_cornea');
             } else if (y >= 18 || y === 14 || z === 28 || z === 32) {
@@ -346,8 +368,26 @@ export function buildVisual(ctx = {}) {
   // 4. JAW (articulated fierce lower shark jaw with double-row serrated fangs via oralSculpt)
   part('jaw', 'head', hinge, [-7, 5, 23], [7, 15, 40], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.847, 11, 25, 2.75], [1.847, 11, 25, 2.75]], mouth.meta.gum);
-    draw.loft(sharkProfile, 24, 38, mouth.lower);
+    draw.rod([[-1.847, 11, 25, 2.75], [1.847, 11, 25, 2.75]], PALETTE.abyssNavy);
+    draw.loft(sharkProfile, 24, 38, (x, y, z, v, u, depth) => {
+      if (z >= 31 && z <= 33 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yTop = ax <= 1 ? 8 : 10;
+        if (y > yTop) return null;
+        if (y === yTop && ax === 0) return PALETTE.tongue;
+        return shadeAbyssShark(x, y, z, v, u, depth);
+      }
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeAbyssShark(x, y, z, v, u, depth);
+      }
+      return col;
+    });
+    for (let z = 31; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, 7, z, PALETTE.bellySlate);
+    }
+    draw.point(0, 8, 34, PALETTE.bellySlate);
     mouth.dentition(draw, false);
 
     // Double-row serrated lower fangs angling upward into mouth cavity

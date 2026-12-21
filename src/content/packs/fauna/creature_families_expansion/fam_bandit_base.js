@@ -483,12 +483,12 @@ export function buildBanditBaseRig(id = ASSET_ID, ctx = {}) {
     // Sharp alert eyes (L = -X, R = +X) with Turn 24 eye_cornea / eyelid_skin separation
     for (const s of [-1, 1]) {
       const ex = s * 3;
-      box(ex - 1, 88, 6, ex + 1, 88, 7, skinShade, 'eyelid_skin');
-      box(ex - 1, 91, 6, ex + 1, 91, 7, skinShade, 'eyelid_skin');
-      box(ex + s, 89, 6, ex + s, 90, 7, skinShade, 'eyelid_skin');
+      box(ex - 1, 88, 6, ex + 1, 88, 8, skinShade, 'eyelid_skin');
+      box(ex - 1, 91, 6, ex + 1, 91, 8, skinShade, 'eyelid_skin');
+      box(ex + s, 89, 6, ex + s, 90, 8, skinShade, 'eyelid_skin');
       box(ex, 89, 6, ex, 90, 7, PAL.eyeDark, 'eye_cornea');
       box(ex - s, 89, 6, ex - s, 90, 7, PAL.eyeWhite, 'eye_cornea');
-      box(ex - 1, 92, 7, ex + 1, 92, 7, PAL.hairDark, 'matte_voxel');
+      box(ex - 1, 92, 7, ex + 1, 92, 8, PAL.hairDark, 'matte_voxel');
     }
 
     // Pulled-up deep road hood framing head on hooded_dagger variant (or veteran steel brow-band on masked_axe)

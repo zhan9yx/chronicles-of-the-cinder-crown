@@ -328,7 +328,7 @@ export function buildStarspotHighlandYakRig(id = ASSET_ID, ctx = {}) {
   const rigCtx = { ...ctx, lodLevel };
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 36, tip: 42 },
     limits: YAK_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -442,9 +442,45 @@ export function buildStarspotHighlandYakRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. HEAD: Broad shaggy highland yak head with forehead fringe & upper jaw
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   partMatOptB(kernel.bone, 'head', 'neck_0', [0, 44, 30], [-9, 32, 27], [9, 54, 46], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.coatDark);
-    draw.loft(HEAD_PROFILE, 28, 44, mouth.upper);
+    draw.loft(HEAD_PROFILE, 28, 44, (x, y, z, v, u, depth) => {
+      if (z >= 38 && z <= 39 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 41 : ax === 1 ? 39 : 38;
+        if (y < roofY) return null;
+        if (ax === 0 && y === roofY) return PAL.palate;
+        return PAL.coatDark;
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.coatDark : c;
+    });
+    for (let z = 38; z <= 39; z++) {
+      draw.point(0, 41, z, PAL.palate);
+      draw.point(0, 42, z, PAL.coatDark);
+      for (const sx of [-1, 1]) {
+        for (let y = 39; y <= 41; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+      for (const sx of [-2, 2]) {
+        for (let y = 38; y <= 41; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+    }
+    // Sealed interior throat bulkhead at z = 35..36 wrapped in dark yak coat
+    for (let z = 35; z <= 36; z++) {
+      for (let y = 36; y <= 40; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(-3, y, z, PAL.coatDark);
+        draw.point(3, y, z, PAL.coatDark);
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 35, z, PAL.coatDark);
+        draw.point(x, 41, z, PAL.coatDark);
+      }
+    }
+    // Clear stray upper-loft throat remnant at z = 40 below upper lip (sealed by closed lower jaw)
+    draw.clear(0, 36, 40);
     mouth.dentition(draw, true);
 
     // Option B locked living yak eyes at exact original coordinates (s*5..6, y=44..47, z=34..35)
@@ -476,8 +512,33 @@ export function buildStarspotHighlandYakRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 6. JAW: Articulated bovine lower jaw carved by oralSculpt
-  part('jaw', 'head', [0, 38.5, 35], [-6, 32, 33], [6, 40, 44], (draw) => {
-    draw.loft(HEAD_PROFILE, 34, 43, mouth.lower);
+  part('jaw', 'head', [0, 38.5, 35], [-6, 30, 33], [6, 40, 44], (draw) => {
+    draw.loft(HEAD_PROFILE, 34, 43, (x, y, z, v, u, depth) => {
+      if (z >= 38 && z <= 39 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yTop = ax === 2 ? 38 : 36;
+        if (y > yTop) return null;
+        if (ax === 0 && y === 36) return PAL.tongue;
+        return PAL.coatDark;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.coatDark : c;
+    });
+    for (let z = 38; z <= 39; z++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, 35, z, PAL.coatDark);
+      for (const sx of [-2, 2]) {
+        for (let y = 36; y <= 38; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+      for (const sx of [-1, 1]) draw.point(sx, 36, z, PAL.coatDark);
+      draw.point(0, 36, z, PAL.tongue);
+    }
+    for (let z = 40; z <= 42; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 35, z, PAL.coatDark);
+        draw.point(x, 36, z, PAL.coatDark);
+      }
+    }
   });
 
   // 7. WIDE SWEEPING CRESCENT IVORY HORNS (`horn_L`, `horn_R`)
@@ -544,30 +605,51 @@ export function buildStarspotHighlandYakRig(id = ASSET_ID, ctx = {}) {
       const kneeZ = front ? lz - 0.5 : lz - 3.2;
       const ankleZ = front ? lz + 0.5 : lz - 1.2;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 36, lz], [lx - 6, 17, kneeZ - 5], [lx + 6, 42, lz + 6], (draw) => {
-        draw.rod(
-          [
-            [lx, 38.0, lz, front ? 4.8 : 5.0],
-            [lx, 28.0, (lz + kneeZ) * 0.5, 4.0],
-            [lx, 19.0, kneeZ, 3.2],
-          ],
-          (x, y, z) => yakCoatShade(x, y, z, 0),
-        );
-      });
+      part(
+        `leg_${tag}_upper`,
+        'torso',
+        [lx, 36, lz],
+        [Math.floor(Math.min(lx, lx * 0.7)) - 6, 17, Math.floor(Math.min(lz, kneeZ)) - 5],
+        [Math.ceil(Math.max(lx, lx * 0.7)) + 6, 45, Math.ceil(Math.max(lz, kneeZ)) + 6],
+        (draw) => {
+          draw.rod(
+            [
+              [lx * 0.72, 41.5, lz, front ? 5.2 : 5.4],
+              [lx, 38.0, lz, front ? 4.8 : 5.0],
+              [lx, 28.0, (lz + kneeZ) * 0.5, 4.0],
+              [lx, 19.0, kneeZ, 3.2],
+            ],
+            (x, y, z) => yakCoatShade(x, y, z, 0),
+          );
+        },
+      );
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 19.0, kneeZ], [lx - 5, 5, kneeZ - 4], [lx + 5, 21, ankleZ + 4], (draw) => {
-        draw.rod(
-          [
-            [lx, 19.0, kneeZ, 3.0],
-            [lx, 12.0, (kneeZ + ankleZ) * 0.5, 2.7],
-            [lx, 6.0, ankleZ, 2.7],
-          ],
-          (x, y) => (y <= 8 ? PAL.coatBrown : PAL.coatDark),
-        );
-      });
+      part(
+        `leg_${tag}_lower`,
+        `leg_${tag}_upper`,
+        [lx, 19.0, kneeZ],
+        [Math.floor(lx) - 5, 5, Math.floor(Math.min(kneeZ, ankleZ)) - 4],
+        [Math.ceil(lx) + 5, 22, Math.ceil(Math.max(kneeZ, ankleZ)) + 4],
+        (draw) => {
+          draw.rod(
+            [
+              [lx, 19.8, kneeZ, 3.0],
+              [lx, 12.0, (kneeZ + ankleZ) * 0.5, 2.7],
+              [lx, 5.5, ankleZ, 2.7],
+            ],
+            (x, y) => (y <= 8 ? PAL.coatBrown : PAL.coatDark),
+          );
+        },
+      );
 
       // Broad cloven highland yak hoof resting flat at y = 0
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 6.0, ankleZ], [lx - 5, 0, ankleZ - 4], [lx + 5, 8, ankleZ + 5], (draw) => {
+      part(
+        `leg_${tag}_foot`,
+        `leg_${tag}_lower`,
+        [lx, 6.0, ankleZ],
+        [Math.floor(lx) - 5, 0, Math.floor(ankleZ) - 4],
+        [Math.ceil(lx) + 5, 9, Math.ceil(ankleZ) + 5],
+        (draw) => {
         const hx = Math.round(lx);
         const hz = Math.round(ankleZ);
         // Shaggy fetlock fur cuff (y = 4..6)
@@ -578,7 +660,8 @@ export function buildStarspotHighlandYakRig(id = ASSET_ID, ctx = {}) {
         // Subtle front cloven cleft notch
         draw.point(hx, 1, hz + 3, PAL.coatDark);
         draw.point(hx, 2, hz + 3, PAL.coatDark);
-      });
+        },
+      );
     }
   }
 

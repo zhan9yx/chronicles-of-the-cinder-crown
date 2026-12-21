@@ -124,7 +124,7 @@ const PANGOLIN_JOINT_LIMITS = Object.freeze({
   leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
   leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
   leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  torso: jointLimits('torso', false, { rx: [-0.26, 0.34], ry: [-0.22, 0.22], rz: [-0.14, 0.14] }),
+  torso: jointLimits('torso', false, { rx: [-0.2, 0.24], ry: [-0.18, 0.18], rz: [-0.12, 0.12] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.36, 0.44], ry: [-0.42, 0.42], rz: [-0.2, 0.2], bend: 0.42 }),
   head: jointLimits('head', false, { rx: [-0.38, 0.46], ry: [-0.48, 0.48], rz: [-0.22, 0.22], bend: 0.44 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.36], ry: [0, 0], rz: [0, 0] }),
@@ -365,7 +365,7 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
   const plugTail3 = loftSocketPlug(tail, -50, 1, 0.26, 2);
 
   const kernel = rig(assetId, vs, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 24, tip: 30 },
     limits: PANGOLIN_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
@@ -390,8 +390,8 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
     });
 
   // 1. Pelvis (heavy armored hindquarters)
-  part('pelvis', 'root', [0, 18, -10], [-14, 7, -22], [14, 34, -2], (draw) => {
-    draw.loft(body, -19, -3, shadeIronScales);
+  part('pelvis', 'root', [0, 18, -10], [-14, 7, -22], [14, 34, 4], (draw) => {
+    draw.loft(body, -19, 2, shadeIronScales);
     // Raised overlapping dorsal iron-bronze armor plates
     for (let z = -16; z <= -5; z += 4) {
       const topY = 26.8 + (z + 16) * 0.26;
@@ -403,8 +403,9 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
   });
 
   // 2. Torso (arched iron-plated carapace & muscular digging shoulders)
-  part('torso', 'pelvis', [0, 20, 2], [-15, 8, plugTorsoPelvis.from], [15, 36, 15], (draw) => {
+  part('torso', 'pelvis', [0, 20, 2], [-15, 8, Math.min(-10, plugTorsoPelvis.from)], [15, 36, 15], (draw) => {
     plugTorsoPelvis.draw(draw.loft, evalColor(PAL.ironScale, 0, 20, -4));
+    draw.rod([[0, 20, 2, 7.6], [0, 19, -8, 6.8]], evalColor(PAL.ironScale, 0, 20, -4));
     draw.loft(body, -4, 14, shadeIronScales);
     // Raised staggered carapace shingles across arched spine
     for (let z = -2; z <= 10; z += 4) {
@@ -430,17 +431,46 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
   // 4. Head (armored brow shield, small rounded ears, amber eyes, tapered narrow snout)
   partEye('head', 'neck_0', [0, 14, 18], [-8, 7, plugHeadNeck.from], [8, 22, 35], (draw, setMat) => {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.ironScale, 0, 14, 17));
+    const headSkin = (x, y, z, ny) => {
+      if (z >= 32) return PAL.noseTip;
+      if (z >= 27) return evalColor(PAL.snoutSkin, x, y, z);
+      if (ny < -0.25) return evalColor(PAL.bellyHide, x, y, z);
+      return shadeIronScales(x, y, z, ny);
+    };
     draw.loft(head, 15, 34, (x, y, z, ny, nx, depth) => {
       if (Math.abs(x) >= 3 && (z - 23) ** 2 + (y - 14) ** 2 <= 1.8) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
+      if (z >= 26 && z <= 27 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 13 : 11;
+        if (y < yRoof) return null;
+        if (y === yRoof && ax === 0) return mouth.meta.palate;
+        return headSkin(x, y, z, ny);
+      }
+      const col = mouth.upper(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return headSkin(x, y, z, ny);
+      }
+      return col;
     });
 
-    // Seal throat wall behind oral cavity
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? PAL.throat : evalColor(PAL.bellyHide, x, y, z));
-        }
+    // Interior-only sealed throat bulkhead at z = 24 wrapped in iron/belly skin
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 9; y <= 13; y++) draw.point(x, y, 24, mouth.meta.throat);
+      draw.point(x, 8, 24, evalColor(PAL.bellyHide, x, 8, 24));
+    }
+    for (let y = 9; y <= 13; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 24, evalColor(PAL.bellyHide, sx, y, 24));
+    }
+    // Ensure dorsal snout roof covers palate at x = 0, z = 26..27 and side walls block ±X
+    for (let z = 26; z <= 27; z++) {
+      draw.point(0, 13, z, mouth.meta.palate);
+      draw.point(0, 14, z, evalColor(PAL.snoutSkin, 0, 14, z));
+      for (const sx of [-2, 2]) {
+        for (let y = 11; y <= 13; y++) draw.point(sx, y, z, evalColor(PAL.snoutSkin, sx, y, z));
+      }
+      for (const sx of [-1, 1]) {
+        draw.point(sx, 13, z, evalColor(PAL.snoutSkin, sx, 13, z));
       }
     }
 
@@ -470,9 +500,39 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
 
   // 5. Jaw (articulated lower narrow snout via oralSculpt)
   part('jaw', 'head', hinge, [-4, 7, 22], [4, 13, 34], (draw) => {
-    draw.loft(head, 23, 33, mouth.lower);
+    const jawSkin = (x, y, z, v) => {
+      if (z >= 32) return PAL.noseTip;
+      if (z >= 27) return evalColor(PAL.snoutSkin, x, y, z);
+      return evalColor(PAL.bellyHide, x, y, z);
+    };
+    draw.loft(head, 23, 33, (x, y, z, v, u, depth) => {
+      if (z >= 26 && z <= 27 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = ax <= 1 ? 9 : 11;
+        if (y > troughY) return null;
+        if (y === troughY && ax === 0) return mouth.meta.tongue;
+        return jawSkin(x, y, z, v);
+      }
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return jawSkin(x, y, z, v);
+      }
+      return col;
+    });
+    for (let z = 26; z <= 27; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 8, z, evalColor(PAL.bellyHide, x, 8, z));
+      }
+      draw.point(0, 9, z, mouth.meta.tongue);
+      for (const sx of [-1, 1]) draw.point(sx, 9, z, evalColor(PAL.snoutSkin, sx, 9, z));
+      for (const sx of [-2, 2]) {
+        for (let y = 9; y <= 11; y++) draw.point(sx, y, z, evalColor(PAL.snoutSkin, sx, y, z));
+      }
+    }
+    draw.point(0, 9, 28, evalColor(PAL.snoutSkin, 0, 9, 28));
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-0.515, 11, 24, 1.25], [0.515, 11, 24, 1.25]], mouth.meta.gum);
+    draw.rod([[-0.515, 11, 24, 1.25], [0.515, 11, 24, 1.25]], evalColor(PAL.bellyHide, 0, 11, 24));
   });
 
   // 6. Broad Flat Heavy-Plated 4-Segment Tail (tail_0..tail_3)
@@ -615,7 +675,7 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
     };
   }
   return Object.assign(handle, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 24, tip: 30 },
     availableActions: AVAILABLE_ACTIONS,
     motionProfile: MOTION_PROFILE,
     motionFit: MOTION_FIT,

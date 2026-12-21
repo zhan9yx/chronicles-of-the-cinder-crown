@@ -128,7 +128,12 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0], ly = Math.round(y) - eyeLo[1], lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && ly >= 0 && lz >= 0 && lx < eyeG.dimX && ly < eyeG.dimY && lz < eyeG.dimZ) eyeG.clear(lx, ly, lz);
+  };
+  return { part, eyeSet, eyeBox, eyeClear };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -372,9 +377,11 @@ const CREATURE_META = Object.freeze({
 
 export function buildVisual(ctx = {}) {
   const jawHinge = [0, 34, 22];
+  const PHEASANT_ORAL = Object.freeze({ back: 23, tip: 29, palate: 0x7c3f44, tongue: 0x9e4c52, throat: 0x2a1418 });
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: PHEASANT_ORAL,
     limits: PHEASANT_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? PHEASANT_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? PHEASANT_MOTION_PROFILE,
@@ -406,7 +413,7 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const { part: rawPart, eyeBox } = createEyeSculptor(rigHandle);
+  const { part: rawPart, eyeBox, eyeClear } = createEyeSculptor(rigHandle);
   const part = (name, parent, pivot, lo, hi, drawFn) =>
     rawPart(name, parent, pivot, lo, hi, ({ point, rod, loft }) => {
       const [ox, oy, oz] = lo;
@@ -509,6 +516,22 @@ export function buildVisual(ctx = {}) {
       }
       point(0, 33, 30, PAL.beakTip);
 
+      // Interior-only throat bulkhead (z = 22) wrapped below/sides in emerald head plumage + vaulted upper beak palate
+      for (let x = -3; x <= 3; x++) point(x, 31, 22, PAL.headEmerald);
+      for (let y = 32; y <= 36; y++) {
+        for (const sx of [-3, 3]) point(sx, y, 22, PAL.headEmerald);
+        for (let x = -2; x <= 2; x++) point(x, y, 22, PHEASANT_ORAL.throat);
+      }
+      for (let z = 25; z <= 26; z++) {
+        for (const sx of [-1, 1]) {
+          for (let y = 34; y <= 36; y++) point(sx, y, z, PAL.beakHorn);
+        }
+        eyeClear(0, 34, z);
+        eyeClear(0, 35, z);
+        point(0, 36, z, PHEASANT_ORAL.palate);
+        point(0, 37, z, PAL.beakHorn);
+      }
+
       // Twin subtle emerald-indigo crown ear-tufts swept back from nape
       for (const s of [-1, 1]) {
         point(s * 3, 40, 15, PAL.headEmerald);
@@ -534,16 +557,28 @@ export function buildVisual(ctx = {}) {
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-3), evenLo(32), evenLo(21)],
+    [evenLo(-3), evenLo(30), 23],
     [3, 35, 30],
     ({ point }) => {
-      for (let z = 21; z <= 28; z++) {
+      for (let z = 23; z <= 28; z++) {
         const t = (z - 21) / 7;
-        const halfW = t < 0.55 ? 1 : 0;
-        const yBot = z <= 24 ? 33 : 34;
+        const halfW = (z <= 26 || t < 0.55) ? 1 : 0;
         for (let x = -halfW; x <= halfW; x++) {
+          if (z >= 25 && z <= 26) {
+            if (x === 0) {
+              point(0, 31, z, PAL.beakHorn);
+              point(0, 32, z, PHEASANT_ORAL.tongue);
+            } else {
+              point(x, 31, z, PAL.beakHorn);
+              point(x, 32, z, PAL.beakHorn);
+              point(x, 33, z, PAL.beakHorn);
+              point(x, 34, z, PAL.beakHorn);
+            }
+            continue;
+          }
+          const yBot = z <= 24 ? 33 : z === 27 ? 32 : 34;
           for (let y = yBot; y <= 34; y++) {
-            const col = z === 21 ? PAL.headEmerald : z >= 27 ? PAL.beakTip : PAL.beakHorn;
+            const col = z >= 27 ? PAL.beakTip : PAL.beakHorn;
             point(x, y, z, col);
           }
         }

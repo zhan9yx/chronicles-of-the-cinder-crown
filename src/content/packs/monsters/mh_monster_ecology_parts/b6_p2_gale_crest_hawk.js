@@ -128,7 +128,7 @@ const HAWK_JOINT_LIMITS = Object.freeze({
   head: jointLimits('head', false, { rx: [-0.44, 0.52], ry: [-0.58, 0.58], rz: [-0.26, 0.26], bend: 0.52 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.46], ry: [0, 0], rz: [0, 0] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.38, 0.42], ry: [-0.32, 0.32], rz: [-0.2, 0.2], bend: 0.38 }),
-  tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.38], ry: [-0.34, 0.34], rz: [-0.18, 0.18], bend: 0.36 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.24, 0.24], ry: [-0.24, 0.24], rz: [-0.12, 0.12], bend: 0.26 }),
   wing_L_shoulder: jointLimits('wing_L_shoulder', false, { rx: [-0.52, 0.52], ry: [-0.54, 0.54], rz: [-1.18, 1.18] }),
   wing_R_shoulder: jointLimits('wing_R_shoulder', false, { rx: [-0.52, 0.52], ry: [-0.54, 0.54], rz: [-1.18, 1.18] }),
   wing_L_inner: jointLimits('wing_L_inner', false, { rx: [-0.4, 0.4], ry: [-0.5, 0.5], rz: [-0.94, 0.94] }),
@@ -334,24 +334,25 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
   const lodLevel = ctx.lodLevel ?? 0;
   const vs = ctx.voxelSizeMeters ?? VOXEL_SIZE;
 
-  // Fierce hooked golden raptor beak articulated via oralSculpt
-  const hinge = [0, 45, 24];
+  // Fierce hooked golden raptor beak articulated via clean interior-only oral cavity
+  const hinge = [0, 46, 22];
+  const shadeHawkHead = (x, y, z, ny, nx) => {
+    if (z >= 31) return evalColor(PAL.beakTip, x, y, z);
+    if (z >= 26) return evalColor(PAL.beakGold, x, y, z);
+    if (z >= 25 && y >= 46.8) return PAL.cereGold;
+    if (y < 45.2 && z > 20) return evalColor(PAL.breastSilver, x, y, z);
+    if (ny > 0.55) return evalColor(PAL.plumeIronGrey, x, y, z);
+    if (z >= 21 && z <= 25 && y >= 45.4 && y <= 46.8 && Math.abs(nx) > 0.55) {
+      return evalColor(PAL.crestGold, x, y, z);
+    }
+    return evalColor(PAL.plumeAzure, x, y, z);
+  };
   const mouth = oralSculpt(head, {
     hinge,
     lip: (z) => 45.8 - 0.14 * Math.max(0, z - 24),
     tip: 33,
     baleen: false,
-    skin: (x, y, z, ny, nx) => {
-      if (z >= 31) return evalColor(PAL.beakTip, x, y, z);
-      if (z >= 26) return evalColor(PAL.beakGold, x, y, z);
-      if (z >= 25 && y >= 46.8) return PAL.cereGold;
-      if (y < 45.2 && z > 20) return evalColor(PAL.breastSilver, x, y, z);
-      if (ny > 0.55) return evalColor(PAL.plumeIronGrey, x, y, z);
-      if (z >= 21 && z <= 25 && y >= 45.4 && y <= 46.8 && Math.abs(nx) > 0.55) {
-        return evalColor(PAL.crestGold, x, y, z);
-      }
-      return evalColor(PAL.plumeAzure, x, y, z);
-    },
+    skin: shadeHawkHead,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
@@ -363,7 +364,7 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
   const plugTailPelvis = loftSocketPlug(tail, -19, 1, 0.28, 2);
 
   const kernel = rig(assetId, vs, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 24, tip: 30 },
     limits: HAWK_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
@@ -436,23 +437,29 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
   // 4. Head (raptor cranium, overhanging iron brow, amber eyes, hooked golden beak & cyan-gold gale crest)
   partEye('head', 'neck_0', [0, 46, 20], [-11, 40, 4], [11, 62, 36], (draw, setMat) => {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.plumeAzure, 0, 46, 19));
-    draw.loft(head, 16, 33, (x, y, z, ny, nx, depth) => {
+    draw.loft(head, 16, 33, (x, y, z, ny, nx) => {
       // Recessed orbital eye sockets
       if (Math.abs(x) >= 3 && (z - 23) ** 2 + (y - 48) ** 2 <= 2.2) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
+      if (z >= 25 && y < 46) return null;
+      if (z >= 26 && z <= 27 && Math.abs(x) <= 1 && y < 48) return null;
+      return shadeHawkHead(x, y, z, ny, nx);
     });
 
-    // Seal cranial throat wall behind oral cavity
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -3; x <= 3; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          if (Math.abs(x) <= 2 && z >= hinge[2]) {
-            draw.point(x, y, z, PAL.throat);
-          } else if (z <= hinge[2]) {
-            draw.point(x, y, z, evalColor(PAL.plumeAzure, x, y, z));
-          }
-        }
+    // Strictly enclosed interior throat bulkhead (z = 22..24) + interior-only vaulted palate (z = 26..27)
+    for (let z = 22; z <= 24; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 44; y <= 48; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 43, z, evalColor(PAL.breastSilver, x, 43, z));
       }
+      for (const sx of [-3, 3]) {
+        for (let y = 44; y <= 48; y++) draw.point(sx, y, z, evalColor(PAL.plumeAzure, sx, y, z));
+      }
+    }
+    for (let z = 26; z <= 27; z++) {
+      draw.point(0, 48, z, mouth.meta.palate);
+      draw.point(0, 49, z, evalColor(PAL.beakGold, 0, 49, z));
+      for (const sx of [-1, 1]) draw.point(sx, 48, z, evalColor(PAL.beakGold, sx, 48, z));
+      for (const sx of [-2, 2]) draw.point(sx, 46, z, evalColor(PAL.beakGold, sx, 46, z));
     }
 
     // Signature curved hooked raptor beak tip extending down past the upper maxilla
@@ -521,11 +528,21 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 5. Jaw (articulated lower raptor mandible via oralSculpt)
+  // 5. Jaw (articulated lower raptor mandible with interior-only tongue)
   part('jaw', 'head', hinge, [-5, 41, 21], [5, 47, 33], (draw) => {
-    draw.loft(head, 22, 32, mouth.lower);
+    draw.loft(head, 22, 32, (x, y, z, ny, nx) => {
+      if (y >= 46) return null;
+      if (z >= 26 && z <= 27 && Math.abs(x) <= 1 && y > 44) return null;
+      return shadeHawkHead(x, y, z, ny, nx);
+    });
+    for (let z = 26; z <= 27; z++) {
+      draw.point(0, 43, z, evalColor(PAL.beakGold, 0, 43, z));
+      draw.point(0, 44, z, mouth.meta.tongue);
+      for (const sx of [-1, 1]) draw.point(sx, 44, z, evalColor(PAL.beakGold, sx, 44, z));
+      for (const sx of [-2, 2]) draw.point(sx, 46, z, evalColor(PAL.beakGold, sx, 46, z));
+    }
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.207, 45, 24, 1.25], [1.207, 45, 24, 1.25]], mouth.meta.gum);
+    draw.rod([[-1.207, 46, 22, 1.25], [1.207, 46, 22, 1.25]], evalColor(PAL.breastSilver, 0, 46, 22));
   });
 
   // 6. Forked Long Tail Plumes (tail_0 -> tail_1)
@@ -548,7 +565,8 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
     }
   });
 
-  part('tail_1', 'tail_0', [0, 19, -30], [-14, 10, -48], [14, 24, -28], (draw) => {
+  part('tail_1', 'tail_0', [0, 19, -30], [-14, 10, -48], [14, 24, -22], (draw) => {
+    draw.rod([[0, 19, -32, 3.8], [0, 19, -24, 3.4]], evalColor(PAL.plumeIronGrey, 0, 19, -30));
     // Long forked swallowtail gale streamers with golden tips
     for (const s of [-1, 1]) {
       paintFeatherBlade(
@@ -759,7 +777,7 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
     };
   }
   return Object.assign(handle, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 24, tip: 30 },
     availableActions: AVAILABLE_ACTIONS,
     motionProfile: MOTION_PROFILE,
     motionFit: MOTION_FIT,

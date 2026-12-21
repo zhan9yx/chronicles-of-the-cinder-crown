@@ -290,20 +290,21 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
   const { body, head, tail } = buildProfiles();
   const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
 
-  // Articulated curved parrot hookbill via oralSculpt
-  const hinge = [0, 35, 15];
+  // Articulated curved parrot hookbill with interior-only oral cavity
+  const hinge = [0, 36, 13];
+  const shadeParakeetHead = (x, y, z, ny, nx) => {
+    // Waxy cere bridge at beak base
+    if (z >= 16 && z <= 18 && ny > 0.35 && Math.abs(nx) < 0.7) return PAL.cereWarm;
+    if (z >= 22) return PAL.beakTip;
+    if (z >= 17) return ny > 0.15 ? PAL.beakGold : PAL.beakShade;
+    return shadeHeadPlumage(x, y, z, ny, nx);
+  };
   const mouth = oralSculpt(head, {
     hinge,
     lip: (z) => 35.4 - 0.14 * (z - 15),
     tip: 23,
     baleen: false,
-    skin: (x, y, z, ny, nx) => {
-      // Waxy cere bridge at beak base
-      if (z >= 16 && z <= 18 && ny > 0.35 && Math.abs(nx) < 0.7) return PAL.cereWarm;
-      if (z >= 22) return PAL.beakTip;
-      if (z >= 17) return ny > 0.15 ? PAL.beakGold : PAL.beakShade;
-      return shadeHeadPlumage(x, y, z, ny, nx);
-    },
+    skin: shadeParakeetHead,
     gum: PAL.gum,
     palate: PAL.palate,
     tongue: PAL.tongue,
@@ -314,7 +315,7 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
   const plugTailTorso = loftSocketPlug(tail, -13, 1, 0.32, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 15, tip: 21 },
     limits: PARAKEET_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -323,7 +324,7 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
   });
   const _origBone = kernel.bone.bind(kernel);
   kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -347,6 +348,30 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
+      if (boneName === 'jaw') {
+        for (let z = 13; z <= 15; z++) {
+          for (let x = -1; x <= 1; x++) {
+            for (let y = 34; y <= 36; y++) stampSem(x, y, z, PAL.yellowGold, 1);
+          }
+        }
+        for (let z = 17; z <= 18; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yTop = ax <= 1 ? 34 : 36;
+            for (let y = yTop + 1; y <= 38; y++) clearSem(x, y, z);
+            if (ax === 0) {
+              stampSem(0, 33, z, PAL.yellowGold, 1);
+              stampSem(0, 34, z, PAL.tongue, 1);
+            } else if (ax === 1) {
+              stampSem(x, 34, z, PAL.beakShade, 1);
+            } else {
+              stampSem(x, 35, z, PAL.beakShade, 1);
+              stampSem(x, 36, z, PAL.beakShade, 1);
+            }
+          }
+        }
+        return;
+      }
       // Option B recessed eye socket cavity + solid dark backing
       for (const _es of [-1, 1]) {
         for (let _oy = 0; _oy <= 1; _oy++) {
@@ -357,23 +382,41 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
           stampSem(_es * 4, 39 + _oy, 12, 0x111014, 1);
         }
       }
-        for (const s of [-1, 1]) {
-          const ex = s * 4;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 39 + oy, 13 + oz, isPupil ? 0xf5f0e0 : 0x1c1816, 'eye_cornea');
-              }
-            }
-          }
-          for (let ox = -1; ox <= 1; ox++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + ox, 39 + 2, 13 + oz, 0xe6e0c8, 'eyelid_skin');
-              stampSem(ex + ox, 39 - 1, 13 + oz, 0xe6e0c8, 'eyelid_skin');
-            }
+      // Strictly enclosed interior throat bulkhead (z = 13..15) + interior-only vaulted palate (z = 17..18)
+      for (let z = 13; z <= 15; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 34; y <= 38; y++) stampSem(x, y, z, mouth.meta.throat, 1);
+          stampSem(x, 33, z, PAL.yellowGold, 1);
+        }
+        for (const sx of [-3, 3]) {
+          for (let y = 34; y <= 38; y++) stampSem(sx, y, z, PAL.yellowGold, 1);
+        }
+      }
+      for (let z = 17; z <= 18; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax <= 1 ? 38 : 36;
+          for (let y = 30; y < yRoof; y++) clearSem(x, y, z);
+          stampSem(x, yRoof, z, ax === 0 ? PAL.palate : (ax === 1 ? PAL.beakGold : PAL.beakShade), 1);
+        }
+        stampSem(0, 39, z, PAL.cereWarm, 1);
+      }
+      for (let z = 18; z <= 21; z++) clearSem(0, 35, z);
+      for (const s of [-1, 1]) {
+        const ex = s * 4;
+        for (let oy = 0; oy <= 1; oy++) {
+          for (let oz = 0; oz <= 1; oz++) {
+            const isPupil = oy === 0 && oz === 1;
+            stampSem(ex, 39 + oy, 13 + oz, isPupil ? 0xf5f0e0 : 0x1c1816, 'eye_cornea');
           }
         }
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oz = 0; oz <= 1; oz++) {
+            stampSem(ex + ox, 39 + 2, 13 + oz, 0xe6e0c8, 'eyelid_skin');
+            stampSem(ex + ox, 39 - 1, 13 + oz, 0xe6e0c8, 'eyelid_skin');
+          }
+        }
+      }
     });
   };
 
@@ -394,24 +437,12 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD (sunlit yellow head, orange cheeks, expressive feather crest, curved upper hookbill)
   part('head', 'neck_0', [0, 37, 10], [-8, 30, plugHeadNeck.from], [8, 53, 26], (draw) => {
     plugHeadNeck.draw(draw.loft, (x, y, z) => (y > 35 ? PAL.yellowGold : PAL.emeraldMain));
-    draw.loft(head, 9, 23, (x, y, z, ny, nx, depth) => {
+    draw.loft(head, 9, 23, (x, y, z, ny, nx) => {
       // Recessed orbital eye sockets
       if (Math.abs(x) >= 4 && (z - 13) ** 2 + (y - 39) ** 2 <= 2) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
+      if (z >= 16 && y < 36) return null;
+      return shadeParakeetHead(x, y, z, ny, nx);
     });
-
-    // Solid throat seal enclosing the jaw hinge
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -3; x <= 3; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          if (Math.abs(x) <= 1 && z >= hinge[2]) {
-            draw.point(x, y, z, PAL.throat);
-          } else if (z <= hinge[2]) {
-            draw.point(x, y, z, PAL.yellowGold);
-          }
-        }
-      }
-    }
 
     // Curved parrot hookbill tip sweeping cleanly downward past the lower mandible
     draw.rod(
@@ -469,18 +500,13 @@ function buildParakeetRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. JAW (articulated curved lower parrot beak & thick pink tongue)
-  part('jaw', 'head', hinge, [-5, 30, hinge[2] - 2], [5, 38, 22], (draw) => {
-    draw.rod([[-1.5, hinge[1], hinge[2], 1.4], [1.5, hinge[1], hinge[2], 1.4]], PAL.gum);
-    draw.loft(head, hinge[2] + 1, 21, (x, y, z, ny, nx, depth) => {
-      if (z <= mouth.meta.back && (ny < -0.45 || Math.abs(nx) > 0.85)) return null;
-      return mouth.lower(x, y, z, ny, nx, depth);
+  // 4. JAW (articulated curved lower parrot beak & interior-only tongue)
+  part('jaw', 'head', hinge, [-5, 30, hinge[2]], [5, 38, 22], (draw) => {
+    draw.rod([[-1.5, hinge[1], hinge[2], 1.4], [1.5, hinge[1], hinge[2], 1.4]], PAL.yellowGold);
+    draw.loft(head, hinge[2] + 2, 21, (x, y, z, ny, nx) => {
+      if (y >= 36) return null;
+      return shadeParakeetHead(x, y, z, ny, nx);
     });
-    // Thick rounded parrot tongue inside lower beak scoop
-    for (let z = mouth.meta.back + 1; z <= 19; z++) {
-      draw.point(0, 34, z, PAL.tongue);
-      draw.point(0, 35, z, PAL.tongue);
-    }
   });
 
   // 5-12. MANDATORY 4-SEGMENT FOLDED WINGS (wing_{L,R}_shoulder -> inner -> wrist -> tip)

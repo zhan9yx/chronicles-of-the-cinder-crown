@@ -314,7 +314,14 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 25, -1, 0.20, 2);
   partEye('head', 'neck', [0, 28, 25], [-16, 21, 18], [16, 48, 38], (ops, setMat, clearMat) => {
     const { point, rod, loft } = ops;
-    loft(profile, 25, 36, mouth.upper);
+    loft(profile, 25, 36, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === pal.oralPalateHex || col === pal.oralGumHex) {
+        return foxSkin(x, y, z, v);
+      }
+      return col;
+    });
     headPlug.draw(loft, pal.sandWarm);
     mouth.dentition(ops, true);
 
@@ -348,17 +355,64 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+    // Interior-only sealed throat bulkhead (z = 26..27) wrapped in cream/sand fur & vaulted upper palate (z = 33)
+    for (let z = 26; z <= 27; z++) {
+      for (let x = -3; x <= 3; x++) point(x, 22, z, pal.creamBelly(x, 22, z));
+      for (let y = 23; y <= 27; y++) {
+        for (const sx of [-3, 3]) point(sx, y, z, pal.sandWarm(sx, y, z));
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 33; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 27 : 25;
+        for (let y = 21; y < roofY; y++) clearMat(x, y, z);
+        if (ax === 2) {
+          for (let y = 25; y <= 27; y++) point(x, y, z, pal.sandWarm(x, y, z));
+        } else {
+          point(x, 27, z, ax === 0 ? pal.oralPalateHex : pal.sandWarm(x, 27, z));
+          point(x, 28, z, pal.sandWarm(x, 28, z));
+        }
+      }
+    }
     // Delicate dark button nose tip
     box(point, -1, 25, 36, 1, 26, 37, pal.noseDark);
   });
 
   // 5. Jaw (OralSculpt lower jaw + solid cream chin for LOD1 robustness)
-  part('jaw', 'head', jawHinge, [-5, 20, 25], [5, 28, 37], ops => {
+  partEye('jaw', 'head', jawHinge, [-5, 20, 27], [5, 28, 37], (ops, _setMat, clearMat) => {
     const { point, loft } = ops;
-    loft(profile, jawHinge[2], 36, mouth.lower);
+    // Solid cream-furred lower chin beneath oral cavity (guarantees non-empty LOD1)
+    box(point, -2, 22, 27, 2, 23, 34, pal.creamBelly);
+    loft(profile, jawHinge[2] + 1, 36, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === pal.oralTongueHex || col === pal.oralGumHex) {
+        return pal.creamBelly(x, y, z);
+      }
+      return col;
+    });
     mouth.dentition(ops, false);
-    // Solid cream-furred lower chin (guarantees non-empty LOD1)
-    box(point, -2, 22, 27, 2, 24, 34, pal.creamBelly);
+    for (let z = 33; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const topY = ax === 2 ? 25 : 23;
+        for (let y = topY + 1; y <= 28; y++) clearMat(x, y, z);
+        if (ax === 2) {
+          for (let y = 22; y <= 25; y++) point(x, y, z, pal.creamBelly(x, y, z));
+        } else {
+          point(x, 22, z, pal.creamBelly(x, 22, z));
+          point(x, 23, z, ax === 0 ? pal.oralTongueHex : pal.creamBelly(x, 23, z));
+        }
+      }
+    }
+    for (let z = 34; z <= 35; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 23, z, pal.creamBelly(x, 23, z));
+        point(x, 24, z, pal.creamBelly(x, 24, z));
+      }
+    }
   });
 
   // 6. Bushy 3-Segment Dark-Tipped Fennec Fox Tail (tail_0 -> tail_1 -> tail_2)

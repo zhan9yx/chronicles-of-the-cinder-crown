@@ -373,7 +373,10 @@ export function buildVisual(ctx = {}) {
   });
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'winged_drake', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 74, tip: 80 },
+    limits: {
+      tail_1: { rx: [-0.16, 0.16], ry: [-0.2, 0.2], rz: [-0.12, 0.12] },
+    },
     lodStep: 2,
     motionProfile,
     motionFit,
@@ -419,8 +422,7 @@ function sculptorWithEyeMat(r) {
     ['neck_0', 'torso', 33, 47, 33],
     ['neck_1', 'neck_0', 48, 61, 48],
     ['tail_0', 'pelvis', -48, -29, -29],
-    ['tail_1', 'tail_0', -68, -49, -49],
-    ['tail_2', 'tail_1', -86, -69, -69],
+    ['tail_1', 'tail_0', -86, -49, -49],
   ];
 
   for (const [name, parent, from, to, pivot] of spineChain) {
@@ -431,11 +433,20 @@ function sculptorWithEyeMat(r) {
         : loftSocketPlug(rocProfile, pivot, isTail ? 1 : -1, isTail ? 0.40 : name === 'torso' ? 0.24 : 0.36);
     const pivotY = Math.round(rocProfile(pivot)[0]);
     const zLo = Math.min(from - 6, plug?.from ?? from);
-    const zHi = Math.max(to + 2, plug?.to ?? to);
+    const zHi = Math.max(to + 10, plug?.to ?? to);
     const xSpan = isTail ? 24 : 20;
 
     part(name, parent, [0, pivotY, pivot], [-xSpan, 30, zLo], [xSpan, 100, zHi], ({ loft, rod }) => {
       plug?.draw(loft, () => PALETTE.plumeDark);
+      if (isTail) {
+        const [cy, w, h] = rocProfile(pivot);
+        const rad = Math.max(5.0, Math.min(w, h) + 1.2);
+        rod([[0, cy, pivot - 3, rad], [0, cy, pivot + 9, rad * 0.95]], PALETTE.plumeDark);
+        if (name === 'tail_0') {
+          const [cyEnd] = rocProfile(-49);
+          rod([[0, cyEnd, -50, 5.2], [0, cyEnd, -41, 5.4]], PALETTE.plumeDark);
+        }
+      }
       loft(rocProfile, from, to, shadeRocBody);
 
       // Ruffled carrion feather hackles around lower neck and shoulders
@@ -454,31 +465,46 @@ function sculptorWithEyeMat(r) {
         }
       }
 
-      // Layered fan-tail rectrices spreading outward on `tail_1` and `tail_2`
-      if (name === 'tail_1' || name === 'tail_2') {
-        const fanBaseZ = name === 'tail_1' ? -50 : -69;
-        const fanTipZ = name === 'tail_1' ? -68 : -86;
-        const spread = name === 'tail_1' ? 12 : 20;
-        for (const frac of [-1, -0.5, 0, 0.5, 1]) {
-          rod(
-            [
-              [frac * (spread * 0.45), 44, fanBaseZ, 2.0],
-              [frac * spread, 41, fanTipZ, 1.3],
-            ],
-            Math.abs(frac) > 0.6 ? PALETTE.miasmaTip : PALETTE.plumeCrimson,
-          );
+      // Layered fan-tail rectrices spreading outward across merged `tail_1`
+      if (name === 'tail_1') {
+        for (const [fanBaseZ, fanTipZ, spread] of [[-50, -68, 12], [-69, -86, 20]]) {
+          for (const frac of [-1, -0.5, 0, 0.5, 1]) {
+            rod(
+              [
+                [frac * (spread * 0.45), 44, fanBaseZ, 2.0],
+                [frac * spread, 41, fanTipZ, 1.3],
+              ],
+              Math.abs(frac) > 0.6 ? PALETTE.miasmaTip : PALETTE.plumeCrimson,
+            );
+          }
         }
       }
     });
   }
 
-  // 2. Carrion Roc Head with Hooked Iron-Bone Beak, Miasma Crest, Eyes and Oral Upper Cavity
+  // 2. Carrion Roc Head with Hooked Iron-Bone Beak, Miasma Crest, Eyes and Interior-Only Oral Cavity
   part('head', 'neck_1', [0, 84, 62], [-14, 70, 48], [14, 102, 98], ({ loft, rod, point }) => {
     loftSocketPlug(rocProfile, 62, -1, 0.44).draw(loft, PALETTE.skinWrinkle);
     rod([[0, 84, 62, 7.6], [0, 83, 61, 6.8]], PALETTE.skinWrinkle);
-    loft(rocProfile, 62, 94, mouth.upper);
+    const lipAt = (z) => Math.round(82.5 - Math.max(0, z - 69) * 0.22);
+    loft(rocProfile, 62, 94, (x, y, z, v, u) => {
+      if (z >= 75 && y < lipAt(z)) return null;
+      if (z >= 76 && z <= 77 && Math.abs(x) <= 1 && y < 83) return null;
+      return shadeRocBody(x, y, z, v, u);
+    });
+    // Strictly enclosed interior throat bulkhead (z = 69..74) + interior-only vaulted palate (z = 76..77)
+    for (let z = 69; z <= 74; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 79; y <= 83; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 76; z <= 77; z++) {
+      point(0, 83, z, PALETTE.palate);
+      for (const sx of [-1, 1]) point(sx, 83, z, PALETTE.beakBase);
+      for (const sx of [-2, 2]) point(sx, 81, z, PALETTE.beakBase);
+    }
 
-    // Sharp downward-hooked raptor beak tip overhanging lower mandible
+    // Sharp downward-hooked raptor beak tip overhanging past z = 94
     rod(
       [
         [0, 79.0, 91.0, 2.6],
@@ -519,15 +545,25 @@ function sculptorWithEyeMat(r) {
     }
   });
 
-  // 3. Articulated Lower Beak (`jaw`) with Oral Cavity, Tongue, and Condyle Plug
-  part('jaw', 'head', hinge, [-10, 71, 64], [10, 85, 94], ({ loft, rod }) => {
+  // 3. Articulated Lower Beak (`jaw`) with Interior-Only Tongue and Condyle Plug
+  part('jaw', 'head', hinge, [-10, 71, 64], [10, 85, 94], ({ loft, rod, point }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-2.887, 81, 69, 3], [2.887, 81, 69, 3]], mouth.meta.gum);
+    rod([[-2.887, 81, 69, 3], [2.887, 81, 69, 3]], PALETTE.skinWrinkle);
+    const lipAt = (z) => Math.round(82.5 - Math.max(0, z - 69) * 0.22);
     const mandible = (z) => {
       const [cy, w, h] = rocProfile(z);
       return [cy - 1.5, w * 0.92, h + 1.5];
     };
-    loft(mandible, 70, 92, mouth.lower);
+    loft(mandible, 70, 92, (x, y, z, v, u) => {
+      if (y >= lipAt(z)) return null;
+      if (z >= 76 && z <= 77 && Math.abs(x) <= 1 && y > 78) return null;
+      return shadeRocBody(x, y, z, v, u);
+    });
+    for (let z = 76; z <= 77; z++) {
+      point(0, 78, z, PALETTE.tongue);
+      for (const sx of [-1, 1]) point(sx, 78, z, PALETTE.beakBase);
+      for (const sx of [-2, 2]) point(sx, 80, z, PALETTE.beakBase);
+    }
   });
 
   // 4. Four-Segment Folded Raptor Wings and Bipedal Taloned Legs

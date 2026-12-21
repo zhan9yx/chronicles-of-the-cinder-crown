@@ -124,7 +124,16 @@ function createEyeSculptor(r) {
       }
     }
   };
-  return { part, eyeSet, eyeBox };
+  const eyeClear = (x, y, z) => {
+    if (!eyeG || !eyeLo) return;
+    const lx = Math.round(x) - eyeLo[0];
+    const ly = Math.round(y) - eyeLo[1];
+    const lz = Math.round(z) - eyeLo[2];
+    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
+      eyeG.clear(lx, ly, lz);
+    }
+  };
+  return { part, eyeSet, eyeBox, eyeClear };
 }
 
 export const EYE_PROFILE = Object.freeze({
@@ -341,10 +350,11 @@ const CREATURE_META = Object.freeze({
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 34, 22];
+  const jawHinge = [0, 34, 19];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: { back: 20, tip: 25, palate: 0xd4847e, tongue: 0xe29892, throat: 0x4a1f26 },
     limits: SEAGULL_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? SEAGULL_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? SEAGULL_MOTION_PROFILE,
@@ -374,7 +384,7 @@ export function buildVisual(ctx = {}) {
     },
   });
 
-  const { part: rawPart, eyeBox } = createEyeSculptor(rigHandle);
+  const { part: rawPart, eyeBox, eyeClear, eyeSet } = createEyeSculptor(rigHandle);
   const part = (name, parent, pivot, lo, hi, drawFn) =>
     rawPart(name, parent, pivot, lo, hi, ({ point, rod, loft }) => {
       const [ox, oy, oz] = lo;
@@ -458,9 +468,14 @@ export function buildVisual(ctx = {}) {
     [evenLo(-8), evenLo(28), evenLo(Math.min(10, headPlug.from))],
     [8, 42, 35],
     ({ point, loft }) => {
+      const roofAt = (x) => (x === 0 ? 36 : Math.abs(x) === 1 ? 34 : 33);
+      const safeHeadPt = (x, y, z, c) => {
+        if (z === 22 && Math.abs(x) <= 2 && y < roofAt(x)) return;
+        point(x, y, z, c);
+      };
       headPlug.draw(loft, PAL.whitePearl);
       // Clean rounded snow-white coastal seagull head (z = 13..23)
-      fillEllipsoid(point, 0, 35.6, 18.0, 5.2, 5.0, 5.4, (x, y, z) =>
+      fillEllipsoid(safeHeadPt, 0, 35.6, 18.0, 5.2, 5.0, 5.4, (x, y, z) =>
         shadeSeagullHead(x, y, Math.min(z, 22))
       );
 
@@ -474,20 +489,53 @@ export function buildVisual(ctx = {}) {
           if (halfW === 2 && Math.abs(x) === 2 && yTop > 35) continue;
           for (let y = yBot; y <= Math.max(yBot, yTop); y++) {
             const col = z >= 32 ? PAL.billGold : y === yTop ? PAL.billYellow : PAL.billGold;
-            point(x, y, z, col);
+            safeHeadPt(x, y, z, col);
           }
         }
       }
       point(0, 33, 34, PAL.billGold);
 
-      // Sharp yellow gull iris & dark pupil (`eye_cornea`) framed by crimson orbital ring (`eyelid_skin`)
+      // Option B recessed yellow gull iris & dark pupil (`eye_cornea`) seated 1v inside white head with flush white brow (`eyelid_skin`)
       for (const s of [-1, 1]) {
-        eyeBox(s * 4, 35, 19, s * 5, 36, 22, PAL.eyeRingRed, 'eyelid_skin');
-        eyeBox(s * 4, 39, 19, s * 5, 39, 22, PAL.eyeRingRed, 'eyelid_skin');
-        eyeBox(s * 4, 37, 20, s * 5, 38, 21, (x, y, z) => (
-          y === 37 && z === 20 ? PAL.eyePupil : PAL.eyeIris
-        ), 'eye_cornea');
+        for (let y = 35; y <= 39; y++) {
+          for (let z = 19; z <= 22; z++) {
+            eyeClear(s * 5, y, z);
+          }
+        }
+        for (let y = 37; y <= 38; y++) {
+          for (let z = 20; z <= 21; z++) {
+            eyeClear(s * 4, y, z);
+            eyeSet(s * 2, y, z, 0x111014, 1);
+            const col = y === 37 && z === 20 ? PAL.eyePupil : PAL.eyeIris;
+            eyeSet(s * 3, y, z, col, 'eye_cornea');
+          }
+        }
+        for (let z = 20; z <= 21; z++) {
+          eyeSet(s * 4, 39, z, PAL.whiteSnow, 'eyelid_skin');
+          eyeSet(s * 3, 39, z, PAL.whiteSnow, 'eyelid_skin');
+          eyeSet(s * 4, 36, z, PAL.whiteSnow, 'eyelid_skin');
+          eyeSet(s * 3, 36, z, PAL.whiteSnow, 'eyelid_skin');
+        }
+        for (let y = 37; y <= 38; y++) {
+          eyeSet(s * 4, y, 19, PAL.whiteSnow, 1);
+          eyeSet(s * 4, y, 22, PAL.whiteSnow, 1);
+        }
       }
+
+      // Interior-only throat bulkhead at z = 19 (enclosed in white skull) + vaulted interior palate at z = 22
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 32; y <= 36; y++) point(x, y, 19, 0x4a1f26);
+        point(x, 31, 19, PAL.whiteSnow);
+        const ax = Math.abs(x);
+        const ry = roofAt(x);
+        if (ax === 0) {
+          point(0, ry, 22, 0xd4847e);
+          point(0, ry + 1, 22, PAL.whiteSnow);
+        } else {
+          for (let y = ry; y <= 36; y++) point(x, y, 22, PAL.whiteSnow);
+        }
+      }
+      point(0, 36, 23, PAL.billGold);
     }
   );
 
@@ -498,17 +546,30 @@ export function buildVisual(ctx = {}) {
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-3), evenLo(32), evenLo(21)],
+    [evenLo(-3), evenLo(30), evenLo(19)],
     [3, 35, 34],
     ({ point }) => {
-      for (let z = 21; z <= 32; z++) {
+      for (let z = 19; z <= 21; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 33; y <= 35; y++) point(x, y, z, PAL.whiteSnow);
+        }
+      }
+      // Interior-only cupped tongue trough at z = 22 enclosed by white throat feathers
+      point(0, 31, 22, PAL.whiteSnow);
+      point(0, 32, 22, 0xe29892);
+      for (const s of [-1, 1]) {
+        for (let y = 31; y <= 34; y++) point(s, y, 22, PAL.whiteSnow);
+      }
+      point(0, 32, 23, PAL.whiteSnow);
+      // Clean untouched lower yellow gull bill (z = 23..32)
+      for (let z = 23; z <= 32; z++) {
         const t = (z - 21) / 11;
         const halfW = t < 0.6 ? 1 : 0;
         const yBot = z <= 29 ? 33 : 34;
         for (let x = -halfW; x <= halfW; x++) {
           for (let y = yBot; y <= 34; y++) {
             const isGonysSpot = z >= 29 && z <= 31 && y === 33;
-            const col = z === 21 ? PAL.whiteSnow : isGonysSpot ? PAL.billSpotRed : PAL.billGold;
+            const col = isGonysSpot ? PAL.billSpotRed : PAL.billGold;
             point(x, y, z, col);
           }
         }
@@ -729,30 +790,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.0475, 0.0095, 0.038]),
-      max: Object.freeze([-0.0285, 0.057, 0.076]),
+      min: Object.freeze([-0.038, 0.019, 0.038]),
+      max: Object.freeze([-0.019, 0.057, 0.076]),
     }),
-    center: Object.freeze([-0.038, 0.038, 0.057]),
-    facing: Object.freeze([0, 0, 1]),
+    center: Object.freeze([-0.0285, 0.038, 0.057]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.0095,
     pupilShape: 'Round',
     irisHex: 0xe2c43a,
-    eyelidHex: 0xb8382c,
+    eyelidHex: 0xf4f5f7,
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.038, 0.0095, 0.038]),
-      max: Object.freeze([0.057, 0.057, 0.076]),
+      min: Object.freeze([0.0285, 0.019, 0.038]),
+      max: Object.freeze([0.0475, 0.057, 0.076]),
     }),
-    center: Object.freeze([0.0475, 0.038, 0.057]),
-    facing: Object.freeze([0, 0, 1]),
+    center: Object.freeze([0.038, 0.038, 0.057]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.0095,
     pupilShape: 'Round',
     irisHex: 0xe2c43a,
-    eyelidHex: 0xb8382c,
+    eyelidHex: 0xf4f5f7,
     nocturnal: false,
   }),
 ]);

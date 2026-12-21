@@ -301,7 +301,7 @@ export function buildVisual(ctx = {}) {
   // 2. Torso (slender flexible elongated back)
   const torsoBackPlug = loftSocketPlug(profile, -5, -1, 0.22, 2);
   const torsoFrontPlug = loftSocketPlug(profile, 20, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 15, 4], [-9, 8, torsoBackPlug.from - 2], [9, 25, torsoFrontPlug.to + 2], ({ loft }) => {
+  part('torso', 'pelvis', [0, 15, -4], [-9, 8, torsoBackPlug.from - 2], [9, 25, torsoFrontPlug.to + 2], ({ loft }) => {
     loft(profile, -5, 20, ferretSkin);
     torsoBackPlug.draw(loft, pal.pearlCream);
     torsoFrontPlug.draw(loft, pal.pearlCream);
@@ -338,7 +338,35 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(profile, 34, -1, 0.22, 2);
   sculptMatBone(r, 'head', 'neck', [0, 24, 34], [-9, 17, headPlug.from - 2], [9, 34, 49], ({ point, clear, rod, loft }) => {
     headPlug.draw(loft, pal.pearlCream);
-    loft(profile, 34, 46, mouth.upper);
+    loft(profile, 34, 46, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === pal.oralPalateHex || col === pal.oralGumHex) {
+        return ferretSkin(x, y, z, v);
+      }
+      return col;
+    });
+    // Interior-only vaulted palate roof (z = 42..43) & sealed throat bulkhead (z = 35..36)
+    for (let z = 42; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 24 : 22;
+        for (let y = 17; y < yRoof; y++) clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 22; y <= 24; y++) point(x, y, z, pal.snowWhite(x, y, z));
+        } else {
+          point(x, 24, z, ax === 0 ? pal.oralPalateHex : pal.snowWhite(x, 24, z));
+          point(x, 25, z, pal.snowWhite(x, 25, z));
+        }
+      }
+    }
+    for (let z = 35; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) point(x, 18, z, pal.pearlCream(x, 18, z));
+      for (let y = 19; y <= 23; y++) {
+        for (const sx of [-3, 3]) point(sx, y, z, pal.snowWhite(sx, y, z));
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+      }
+    }
     // Rounded mustelid ears with warm rosy inner hollows
     for (const s of [-1, 1]) {
       rod([[s * 3.8, 27.2, 35.5, 2.2], [s * 5.6, 30.2, 35.0, 2.0], [s * 6.0, 31.6, 34.8, 1.4]], pal.snowWhite);
@@ -373,10 +401,42 @@ export function buildVisual(ctx = {}) {
     box(point, -1, 22, 46, 1, 23, 47, pal.rosyNose);
   });
 
-  // 5. Articulated Jaw (OralSculpt lower jaw + chin tuft)
-  part('jaw', 'head', jawHinge, [-5, 17, 33], [5, 24, 47], ({ point, loft }) => {
-    loft(profile, 35, 46, mouth.lower);
-    box(point, -2, 19, 36, 2, 20, 44, pal.snowWhite);
+  // 5. Articulated Jaw (OralSculpt lower jaw + sleek tapered chin)
+  part('jaw', 'head', jawHinge, [-5, 16, 33], [5, 24, 47], ({ point, loft }) => {
+    loft(profile, 35, 46, (x, y, z, v, u, depth) => {
+      if (z >= 42 && z <= 43 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 22 : 20;
+        if (y > yTop) return null;
+      }
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === pal.oralTongueHex || col === pal.oralGumHex) {
+        return ferretSkin(x, y, z, v);
+      }
+      return col;
+    });
+    for (let z = 36; z <= 41; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 19; y <= 21; y++) point(x, y, z, pal.snowWhite(x, y, z));
+      }
+    }
+    for (let z = 42; z <= 43; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 20; y <= 22; y++) point(x, y, z, pal.snowWhite(x, y, z));
+        } else {
+          point(x, 19, z, pal.snowWhite(x, 19, z));
+          point(x, 20, z, ax === 0 ? pal.oralTongueHex : pal.snowWhite(x, 20, z));
+        }
+      }
+    }
+    for (let z = 44; z <= 45; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 20, z, pal.snowWhite(x, 20, z));
+        point(x, 21, z, pal.snowWhite(x, 21, z));
+      }
+    }
   });
 
   // 6. Long Sinuous 4-Segment Sweeping Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)

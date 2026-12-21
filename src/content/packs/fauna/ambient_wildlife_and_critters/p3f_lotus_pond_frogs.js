@@ -268,10 +268,10 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
 
   // Seamless socket plugs across pelvis -> torso -> head
   const plugTorso = loftSocketPlug(FROG_PROFILE, -5, 1, 0.36, 3);
-  const plugHead = loftSocketPlug(FROG_PROFILE, 6, 1, 0.36, 3);
+  const plugHead = loftSocketPlug(FROG_PROFILE, 6, -1, 0.36, 4);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 11, tip: 17 },
     limits: FROG_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -323,9 +323,16 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (broad frog skull, golden-rimmed bulging eyes, bronze tympanum discs, oralSculpt upper lip)
-  partEye('head', 'torso', [0, 14, 6], [-12, 9, 3], [12, 25, 20], (draw, setMat, clearMat) => {
+  partEye('head', 'torso', [0, 14, 6], [-12, 9, 1], [12, 25, 20], (draw, setMat, clearMat) => {
     plugHead.draw(draw.loft, PAL.emeraldMain);
-    draw.loft(FROG_PROFILE, 6, 18, mouth.upper);
+    draw.loft(FROG_PROFILE, 6, 18, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return frogSkinShade(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition(draw, true);
 
     // Prominent bulging golden-rimmed frog eyes perched atop the skull (semantic eyelid + cornea)
@@ -352,13 +359,41 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
       // Tiny dark nostrils on snout tip
       draw.point(s * 2, 15, 17, PAL.speckleDark);
     }
+    // Interior-only sealed throat bulkhead (z = 9..10) & enclosed vaulted upper palate (z = 13..14)
+    for (let z = 9; z <= 10; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 10; y <= 14; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 9, z, PAL.sacIvory);
+      }
+    }
+    for (let z = 13; z <= 14; z++) {
+      for (let y = 9; y < 15; y++) clearMat(0, y, z);
+      draw.point(0, 15, z, PAL.palate);
+      draw.point(0, 16, z, frogSkinShade(0, 16, z, 0.7, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 9; y < 14; y++) clearMat(s, y, z);
+        for (let y = 14; y <= 15; y++) draw.point(s, y, z, frogSkinShade(s, y, z, 0.2, s * 0.2));
+        for (let y = 9; y < 12; y++) clearMat(s * 2, y, z);
+        for (let y = 12; y <= 15; y++) draw.point(s * 2, y, z, frogSkinShade(s * 2, y, z, 0.0, s * 0.3));
+      }
+    }
+    for (let z = 15; z <= 17; z++) {
+      for (let y = 10; y <= 12; y++) {
+        for (let x = -1; x <= 1; x++) clearMat(x, y, z);
+      }
+    }
   });
 
   // 4. JAW (wide frog lower jaw + coiled rosy-pink tongue + inflatable cream vocal sac)
-  part('jaw', 'head', [0, 12, 8], [-10, 5, 6], [10, 15, 18], (draw) => {
-    draw.loft(FROG_PROFILE, 7, 17, mouth.lower);
-    // Coiled rosy-pink tongue nestled inside lower mouth floor
-    draw.rod([[0, 12.2, 11.5, 2.2], [0, 12.6, 14.5, 1.8]], PAL.tonguePink);
+  partEye('jaw', 'head', [0, 12, 8], [-10, 5, 9], [10, 15, 18], (draw, _setMat, clearMat) => {
+    draw.loft(FROG_PROFILE, 9, 17, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tonguePink || c === PAL.gum) {
+        return frogSkinShade(x, y, z, v, u);
+      }
+      return c;
+    });
     // Plump inflatable cream-ivory vocal sac bulging under throat
     draw.rod(
       [
@@ -368,24 +403,43 @@ function buildLotusPondFrogsRig(id = ASSET_ID, ctx = {}) {
       ],
       (x, y, z) => (y <= 7 || z >= 14 ? PAL.sacGlow : PAL.sacIvory),
     );
+    // Recessed interior-only tongue trough enclosed by outer frog jaw walls and closed front lip
+    for (let z = 13; z <= 14; z++) {
+      for (let y = 11; y <= 15; y++) clearMat(0, y, z);
+      draw.point(0, 9, z, PAL.sacIvory);
+      draw.point(0, 10, z, PAL.tonguePink);
+      for (const s of [-1, 1]) {
+        for (let y = 11; y <= 15; y++) clearMat(s, y, z);
+        draw.point(s, 10, z, PAL.emeraldMain);
+        for (let y = 13; y <= 15; y++) clearMat(s * 2, y, z);
+        for (let y = 10; y <= 12; y++) draw.point(s * 2, y, z, PAL.emeraldMain);
+      }
+    }
   });
 
   // 5. BRACING FORELEGS (`leg_FL_*`, `leg_FR_*`) WITH SPLAYED TOES FLUSH AT y = 0
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const lx = s * 9.5;
+    const uLoX = s < 0 ? -15 : 4;
+    const uHiX = s < 0 ? -4 : 15;
 
-    part(`leg_F${side}_upper`, 'torso', [lx, 11, 5], [lx - 5, 5, 1], [lx + 5, 14, 10], (draw) => {
-      draw.rod([[lx, 11.2, 5.0, 2.5], [lx + s * 1.5, 6.8, 7.2, 2.1]], PAL.emeraldMain);
+    part(`leg_F${side}_upper`, 'torso', [lx, 11, 5], [uLoX, 5, 1], [uHiX, 15, 10], (draw) => {
+      draw.rod([[s * 6.0, 11.5, 5.0, 2.8], [lx, 11.2, 5.0, 2.5], [lx + s * 1.5, 6.8, 7.2, 2.1]], PAL.emeraldMain);
     });
 
-    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [lx + s * 1.5, 7, 7], [lx - 4, 2, 4], [lx + 5, 9, 12], (draw) => {
-      draw.rod([[lx + s * 1.5, 7.0, 7.2, 2.0], [lx + s * 0.5, 2.4, 9.5, 1.8]], PAL.emeraldBright);
+    const lLoX = s < 0 ? -15 : 5;
+    const lHiX = s < 0 ? -5 : 15;
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 11, 7, 7], [lLoX, 2, 3], [lHiX, 11, 12], (draw) => {
+      draw.rod([[lx + s * 0.5, 9.2, 6.0, 2.2], [lx + s * 1.5, 7.0, 7.2, 2.0], [lx + s * 0.5, 2.4, 9.5, 1.8]], PAL.emeraldBright);
     });
 
-    part(`leg_F${side}_foot`, `leg_F${side}_lower`, [lx + s * 0.5, 2, 9], [lx - 5, 0, 7], [lx + 6, 4, 16], (draw) => {
+    const fLoX = s < 0 ? -15 : 5;
+    const fHiX = s < 0 ? -5 : 15;
+    part(`leg_F${side}_foot`, `leg_F${side}_lower`, [s * 10, 2, 9], [fLoX, 0, 7], [fHiX, 6, 16], (draw) => {
       // Splayed 4-toed amphibian forefoot flush at y = 0
       const fx = lx + s * 0.5;
+      draw.rod([[fx, 4.2, 9.2, 1.8], [fx, 1.5, 9.8, 1.8]], PAL.emeraldBright);
       fillBox(draw, fx - 2, 0, 9, fx + 2, 2, 12, PAL.webOlive);
       for (const [dx, dz] of [[-2.5, 4.0], [-0.8, 5.0], [1.0, 4.8], [2.6, 3.6]]) {
         draw.rod([[fx, 1.0, 10.5, 0.9], [fx + dx, 0.8, 10.5 + dz, 0.8]], PAL.webMembrane);

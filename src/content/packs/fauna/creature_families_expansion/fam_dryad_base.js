@@ -352,12 +352,13 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
     kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
+      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
       const rod = (nodes, color) =>
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
           { color, stepsPerSeg: 44 },
         );
-      draw({ point, rod });
+      draw({ point, clear, rod });
     });
   };
 
@@ -471,21 +472,38 @@ export function buildDryadBaseRig(id = ASSET_ID, ctx = {}) {
       },
     );
 
-    // Luminous emerald woodland eyes ('eye_cornea') with eyelid/brow orbital rims ('eyelid_skin')
+    // Luminous emerald woodland eyes recessed 1 voxel at z = 5 behind z = 6 birch skull face (zero protruding goggles)
     for (const s of [-1, 1]) {
       const ex = s * 3;
-      fillBox(draw, ex - 1, 93, 7, ex + 1, 93, 7, vineStem, 'eyelid_skin');
-      fillBox(draw, ex - 1, 90, 7, ex + 1, 90, 7, skinBirchGrain, 'eyelid_skin');
-      draw.point(ex + s, 91, 7, skinBirchGrain(ex + s, 91, 7), 'eyelid_skin');
-      draw.point(ex + s, 92, 7, skinBirchGrain(ex + s, 92, 7), 'eyelid_skin');
-      draw.point(ex, 91, 7, PAL.emeraldEye, 'eye_cornea');
-      draw.point(ex - s, 91, 7, PAL.emeraldBright, 'eye_cornea');
-      draw.point(ex, 92, 7, PAL.eyeGlint, 'eye_cornea');
-      draw.point(ex - s, 92, 7, PAL.emeraldEye, 'eye_cornea');
+      const xLo = Math.min(ex, ex - s);
+      const xHi = Math.max(ex, ex - s);
+      // Flush birch forehead, nose bridge & outer cheek rim at z = 6 (normal skin)
+      fillBox(draw, xLo, 94, 5, xHi, 94, 6, primaryLeaf, 1);
+      fillBox(draw, xLo, 89, 5, xHi, 89, 6, skinBirch, 1);
+      for (let y = 90; y <= 93; y++) {
+        draw.point(s * 1, y, 6, skinBirch(s * 1, y, 6), 1);
+        draw.point(ex + s, y, 6, skinBirchGrain(ex + s, y, 6), 1);
+      }
+      // Carve open z = 5..8 aperture so z = 6 is air in front of cornea
+      for (let x = xLo; x <= xHi; x++) {
+        for (let y = 91; y <= 92; y++) {
+          for (let z = 5; z <= 8; z++) draw.clear(x, y, z);
+        }
+      }
+      // Solid dark orbital backing behind eye (z = 4)
+      fillBox(draw, xLo, 90, 4, xHi, 93, 4, twigBark, 1);
+      // Flush upper brow & lower lid at z = 5..6 (zero z = 7..8 protrusion)
+      fillBox(draw, xLo, 93, 5, xHi, 93, 6, vineStem, 'eyelid_skin');
+      fillBox(draw, xLo, 90, 5, xHi, 90, 6, skinBirchGrain, 'eyelid_skin');
+      // Recessed emerald cornea at z = 5 (1 voxel behind z = 6 face)
+      draw.point(ex, 91, 5, PAL.emeraldEye, 'eye_cornea');
+      draw.point(ex - s, 91, 5, PAL.emeraldBright, 'eye_cornea');
+      draw.point(ex, 92, 5, PAL.eyeGlint, 'eye_cornea');
+      draw.point(ex - s, 92, 5, PAL.emeraldEye, 'eye_cornea');
     }
 
-    // Gentle voxel-sculpted serene mouth
-    fillBox(draw, -1, 86, 6, 1, 86, 7, PAL.lipRose);
+    // Gentle voxel-sculpted serene mouth seated flush inside z = 6 birch chin contour
+    fillBox(draw, -1, 86, 5, 1, 86, 6, PAL.lipRose);
 
     // Woven twig flower crown circling brow with upright botanical sprigs
     for (let deg = 0; deg < 360; deg += 15) {
@@ -762,30 +780,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.072, 0.09, 0.108]),
-      max: Object.freeze([-0.018, 0.162, 0.126]),
+      min: Object.freeze([-0.054, 0.108, 0.072]),
+      max: Object.freeze([-0.018, 0.144, 0.09]),
     }),
-    center: Object.freeze([-0.036, 0.126, 0.117]),
+    center: Object.freeze([-0.036, 0.126, 0.081]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x4ad68c,
-    eyelidHex: 0x5c7048,
+    irisHex: '#4ad68c',
+    eyelidHex: '#5c7048',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.036, 0.09, 0.108]),
-      max: Object.freeze([0.09, 0.162, 0.126]),
+      min: Object.freeze([0.036, 0.108, 0.072]),
+      max: Object.freeze([0.072, 0.144, 0.09]),
     }),
-    center: Object.freeze([0.054, 0.126, 0.117]),
+    center: Object.freeze([0.054, 0.126, 0.081]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
-    irisHex: 0x4ad68c,
-    eyelidHex: 0x5c7048,
+    irisHex: '#4ad68c',
+    eyelidHex: '#5c7048',
     nocturnal: false,
   }),
 ]);

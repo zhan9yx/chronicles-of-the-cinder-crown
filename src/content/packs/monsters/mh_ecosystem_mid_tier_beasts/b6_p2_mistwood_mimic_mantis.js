@@ -493,21 +493,19 @@ function sculptorWithHeadMat(r) {
     [15, 76, 40],
     ({ point, loft, rod, clear}) => {
       headPlug.draw(loft, PAL.mossDeep);
-      // Recessed cranial throat seal strictly inside the mantis head profile (no protruding maroon bulge)
-      for (let z = 16; z <= jawHinge[2]; z++) {
-        const [cy, rx, ry] = MANTIS_SECTIONS(z);
-        const ix = Math.max(1, rx - 1.8);
-        const iy = Math.max(1, ry - 1.8);
-        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
-          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
-            point(x, y, z, PAL.throat);
-          }
-        }
-      }
-
       loft(MANTIS_SECTIONS, 18, 36, (x, y, z, v, u, depth) => {
+        if (z >= 25 && z <= 33 && Math.abs(x) <= 3) {
+          const ax = Math.abs(x);
+          const roofY = ax <= 1 ? 60 : ax === 2 ? 58 : 57;
+          if (y < roofY) return null;
+        }
         if (z >= jawHinge[2] && z <= 36) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const c = mouth.upper(x, y, z, v, u, depth);
+          if (c == null) return null;
+          if (c === mouth.meta.throat || c === PAL.throat || c === PAL.palate || c === PAL.gum) {
+            return shadeMantisHead(x, y, z);
+          }
+          return c;
         }
         return shadeMantisHead(x, y, z);
       });
@@ -521,15 +519,16 @@ function sculptorWithHeadMat(r) {
           }
           point(_es * 8, _ey, 22, 0x111014);
         }
-        for (let _ex = 8; _ex <= 11; _ex++) {
-          for (let _ez = 23; _ez <= 26; _ez++) {
+        for (let _ex = 8; _ex <= 14; _ex++) {
+          for (let _ez = 22; _ez <= 27; _ez++) {
             point(_es * _ex, 62, _ez, 0xd888a4, 'eyelid_skin');
+            point(_es * _ex, 63, _ez, PAL.petalPink, 'eyelid_skin');
           }
         }
       }
       // Signature wide bulging triangular mantis compound eyes ('eye_cornea') & petal brow ('eyelid_skin')
       for (const s of [-1, 1]) {
-        fillEllipsoid(point, s * 9.5, 59.5, 24.5, 3.6, 3.8, 3.4, (x, y, z) => {
+        fillEllipsoid(point, s * 9.5, 59.5, 24.5, 3.0, 3.6, 3.2, (x, y, z) => {
           if (z >= 26 && Math.abs(x) >= 11 && y === 60) return PAL.eyeGlint;
           if (z >= 26 && Math.abs(x) >= 10 && y === 59) return PAL.eyeCore;
           return ((x + y + z) & 1) === 0 ? PAL.eyeFacet : PAL.mistPale;
@@ -550,6 +549,28 @@ function sculptorWithHeadMat(r) {
         );
       }
 
+      // Interior-only sealed throat bulkhead & centerline vaulted palate strictly inside head contour
+      for (let z = 18; z <= 20; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 54; y <= 58; y++) point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let z = 25; z <= 33; z++) {
+        for (let y = 50; y < 60; y++) clear(0, y, z);
+        point(0, 60, z, PAL.palate);
+        point(0, 61, z, shadeMantisHead(0, 61, z));
+        for (const s of [-1, 1]) {
+          for (let y = 50; y < 60; y++) clear(s, y, z);
+          point(s, 60, z, shadeMantisHead(s, 60, z));
+          for (let y = 50; y < 58; y++) clear(s * 2, y, z);
+          for (let y = 58; y <= 60; y++) point(s * 2, y, z, shadeMantisHead(s * 2, y, z));
+          for (let y = 50; y < 57; y++) clear(s * 3, y, z);
+          for (let y = 57; y <= 60; y++) point(s * 3, y, z, shadeMantisHead(s * 3, y, z));
+        }
+      }
+      for (let z = 34; z <= 35; z++) {
+        point(0, 60, z, shadeMantisHead(0, 60, z));
+      }
       mouth.dentition({ point }, true);
     }
   );
@@ -565,10 +586,20 @@ function sculptorWithHeadMat(r) {
     [9, 61, 38],
     ({ point, loft, rod }) => {
       // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-3.919, 56, 18, 2], [3.919, 56, 18, 2]], mouth.meta.gum);
-      loft(MANTIS_SECTIONS, jawHinge[2], 36, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
+      rod([[-3.2, 56, 19.5, 0.8], [3.2, 56, 19.5, 0.8]], PAL.mossDeep);
+      loft(MANTIS_SECTIONS, jawHinge[2] + 1, 36, (x, y, z, v, u, depth) => {
+        if (z >= 25 && z <= 33 && Math.abs(x) <= 3) {
+          const ax = Math.abs(x);
+          const troughY = ax <= 1 ? 53 : ax === 2 ? 55 : 56;
+          if (y > troughY) return null;
+          if (x === 0 && y === 53) return PAL.tongue;
+          return shadeMantisHead(x, y, z);
+        }
+        const c = mouth.lower(x, y, z, v, u, depth);
+        if (c == null) return null;
+        if (c === PAL.tongue || c === PAL.gum) return shadeMantisHead(x, y, z);
+        return c;
+      });
       mouth.dentition({ point }, false);
     }
   );

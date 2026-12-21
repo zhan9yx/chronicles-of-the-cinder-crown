@@ -371,7 +371,7 @@ export function buildVisual(ctx = {}) {
   });
 
   const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 41, tip: 49 },
     limits: LIZARD_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -525,7 +525,25 @@ export function buildVisual(ctx = {}) {
     // Full reptilian cheek/jaw-muscle housing behind hinge (drawn BEFORE oralSculpt)
     draw.rod([[-6.2, 40.5, 36.0, 4.4], [6.2, 40.5, 36.0, 4.4]], PALETTE.scaleMain);
     headPlug.draw(draw.loft, PALETTE.scaleMain);
-    draw.loft(headProfile, 30, 60, mouth.upper);
+    draw.loft(headProfile, 30, 60, (x, y, z, v, u, depth) => {
+      if (z >= 43 && z <= 46 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 41 : 39;
+        if (y < yRoof) return null;
+        if (y === yRoof && ax === 0) return PALETTE.palate;
+        return shadeHead(x, y, z, v, u);
+      }
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeHead(x, y, z, v, u);
+      }
+      return col;
+    });
+    // Interior-only throat bulkhead seated deep inside rear cranium at z = 38
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 39; y <= 43; y++) draw.point(x, y, 38, mouth.meta.throat);
+    }
 
     // Swept-back amber-terracotta frilled crest along rear skull crown
     draw.rod(
@@ -577,7 +595,22 @@ export function buildVisual(ctx = {}) {
 
   // 10. Articulated Lower Reptilian Jaw with oral cavity, gums, tongue, and condyle plug
   part('jaw', 'head', [0, 41, 38], [-9, 29, 33], [9, 45, 60], (draw) => {
-    draw.loft(headProfile, 37, 59, mouth.lower);
+    draw.loft(headProfile, 37, 59, (x, y, z, v, u, depth) => {
+      if (z >= 43 && z <= 46 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yTop = ax <= 1 ? 36 : 38;
+        if (y > yTop) return null;
+        if (y === yTop && ax === 0) return PALETTE.tongue;
+        return shadeHead(x, y, z, v, u);
+      }
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeHead(x, y, z, v, u);
+      }
+      return col;
+    });
+    draw.rod([[-3.2, 41, 38, 2.8], [3.2, 41, 38, 2.8]], PALETTE.scaleDark);
   });
 
   // 11-16. Forelegs: Splayed Muscular Reptilian Arm -> Lower Foreleg (y >= 4) -> 3-Toed Clawed Foot (y = 0..7)

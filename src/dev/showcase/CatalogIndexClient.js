@@ -125,6 +125,7 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
   let v2Count = 0;
   let v3Count = 0;
   let liveWeatherCount = 0;
+  let dualVariantCount = 0;
   let hiddenReplacementCount = 0;
   let visibleEntryCount = 0;
   let nonStandardCount = 0;
@@ -155,6 +156,7 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
     else v1Count += 1;
 
     if (cap.hasLiveWeather) liveWeatherCount += 1;
+    if (cap.hasDualVariant) dualVariantCount += 1;
     if (cap.hiddenByDefault) hiddenReplacementCount += 1;
     else visibleEntryCount += 1;
 
@@ -192,6 +194,7 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
         tags,
         _isIndexStub: true,
         _hasBuildVisual: hasBuildVisual,
+        hasDualVariant: cap.hasDualVariant,
       },
       craftTier,
       hasBakedAO,
@@ -200,6 +203,7 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
       capabilities: cap.list,
       replacementSystem: cap.replacementSystem,
       hasLiveWeather: cap.hasLiveWeather,
+      hasDualVariant: cap.hasDualVariant,
       hiddenByDefault: cap.hiddenByDefault,
       qualityStandard,
       nonStandard,
@@ -223,6 +227,7 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
       standard: standardCount,
       nonStandard: nonStandardCount,
     },
+    dualVariantCount,
   };
 }
 

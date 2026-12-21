@@ -335,11 +335,15 @@ const HEN_JOINT_LIMITS = Object.freeze({
 });
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 32, 20];
+  const hinge = [0, 33, 15];
   const beakLipY = (z) => 31.8 - Math.max(0, z - 20) * 0.14;
+  const oralPalate = 0xd4847e;
+  const oralTongue = 0xe29892;
+  const oralThroat = 0x4a1f26;
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: { back: 16, tip: 22, palate: oralPalate, tongue: oralTongue, throat: oralThroat },
     limits: HEN_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -451,7 +455,6 @@ export function buildVisual(ctx = {}) {
           const isGlint = ey === 34 && ez === 15;
           const col = isGlint ? 0xffffff : isPupil ? PALETTE.eyeDark : PALETTE.eyeAmber;
           draw.point(s * 3, ey, ez, col, 'eye_cornea');
-          draw.point(s * 4, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 15; ez <= 18; ez++) {
@@ -462,18 +465,55 @@ export function buildVisual(ctx = {}) {
       }
       draw.point(s * 4, 32, 15, PALETTE.combRed);
     }
+    // Strictly enclosed interior throat bulkhead (z = 15..16) + interior-only vaulted palate (z = 18..19)
+    for (let z = 15; z <= 16; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 31; y <= 35; y++) draw.point(x, y, z, oralThroat);
+        draw.point(x, 30, z, barPattern(x, 30, z));
+        draw.point(x, 36, z, barPattern(x, 36, z));
+      }
+      for (const sx of [-3, 3]) {
+        for (const y of [31, 32, 35]) draw.point(sx, y, z, barPattern(sx, y, z));
+      }
+    }
+    for (let z = 18; z <= 19; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 34 : 32;
+        for (let y = 28; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, ax === 0 ? oralPalate : barPattern(x, roofY, z));
+      }
+      draw.point(0, 35, z, barPattern(0, 35, z));
+    }
+    for (let y = 28; y <= 31; y++) draw.clear(0, y, 20);
   });
 
   // 7. Articulated Lower Pecking Beak (`jaw`) + Twin Hanging Crimson Wattles (no pink snout block)
-  part('jaw', 'head', hinge, [-3, 27, 17], [3, 33, 26], (draw) => {
-    for (let z = 19; z <= 25; z++) {
+  part('jaw', 'head', hinge, [-3, 27, 15], [3, 33, 26], (draw) => {
+    // Solid TMJ hinge anchor seated inside head throat bulkhead
+    for (let z = 15; z <= 17; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 31; y <= 33; y++) draw.point(x, y, z, PALETTE.barCharcoal);
+      }
+    }
+    // Interior-only tongue at skull base (z = 18..19), enclosed by chin floor & lateral feather walls
+    for (let z = 18; z <= 19; z++) {
+      draw.point(0, 29, z, PALETTE.barCharcoal);
+      draw.point(0, 30, z, oralTongue);
+      for (const sx of [-1, 1]) draw.point(sx, 30, z, PALETTE.barCharcoal);
+      for (const sx of [-2, 2]) {
+        for (let y = 30; y <= 32; y++) draw.point(sx, y, z, PALETTE.barCharcoal);
+      }
+    }
+    draw.point(0, 30, 20, PALETTE.barCharcoal);
+    for (let z = 20; z <= 25; z++) {
       const t = (z - 19) / 6;
       const halfW = t < 0.5 ? 1 : 0;
       const yTop = Math.floor(beakLipY(z));
       const yBot = z <= 21 ? yTop - 1 : yTop;
       for (let x = -halfW; x <= halfW; x++) {
         for (let y = yBot; y <= yTop; y++) {
-          const col = z === 19 ? PALETTE.barCharcoal : z >= 24 ? PALETTE.beakTip : PALETTE.beakGold;
+          const col = z >= 24 ? PALETTE.beakTip : PALETTE.beakGold;
           draw.point(x, y, z, col);
         }
       }

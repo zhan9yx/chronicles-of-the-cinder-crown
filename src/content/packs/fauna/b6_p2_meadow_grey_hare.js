@@ -330,7 +330,7 @@ function buildMeadowGreyHareRig(id = ASSET_ID, ctx = {}) {
   const plugNeckHead = loftSocketPlug(head, 17, -1, 0.4, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 21, tip: 27 },
     limits: HARE_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -352,9 +352,45 @@ function buildMeadowGreyHareRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. HEAD (oralSculpt nibbling upper muzzle + rosy twitching nose + bright amber eyes)
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   part('head', 'neck_0', [0, 27, 17], [-8, 21, 10], [8, 35, 30], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.taupeDark);
-    draw.loft(head, 14, 28, mouth.upper);
+    draw.loft(head, 14, 28, (x, y, z, v, u, depth) => {
+      if (z >= 23 && z <= 24 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 28 : ax === 1 ? 26 : 25;
+        if (y < roofY) return null;
+        if (ax === 0 && y === roofY) return PAL.palate;
+        return hareFurShade(x, y, z, v, u);
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? hareFurShade(x, y, z, v, u) : c;
+    });
+    // Sealed interior throat bulkhead at z = 19..20 wrapped in meadow hare fur
+    for (let z = 19; z <= 20; z++) {
+      for (let y = 22; y <= 26; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(-3, y, z, PAL.taupeDark);
+        draw.point(3, y, z, PAL.taupeDark);
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 21, z, PAL.taupeDark);
+        draw.point(x, 27, z, PAL.taupeDark);
+      }
+    }
+    for (let z = 23; z <= 24; z++) {
+      draw.point(0, 28, z, PAL.palate);
+      draw.point(0, 29, z, hareFurShade(0, 29, z, 0, 0));
+      for (const sx of [-1, 1]) {
+        for (let y = 26; y <= 28; y++) draw.point(sx, y, z, hareFurShade(sx, y, z, 0, 0));
+      }
+      for (const sx of [-2, 2]) {
+        for (let y = 25; y <= 28; y++) draw.point(sx, y, z, hareFurShade(sx, y, z, 0, 0));
+      }
+    }
+    draw.point(0, 28, 25, hareFurShade(0, 28, 25, 0, 0));
+    draw.point(0, 28, 26, hareFurShade(0, 28, 26, 0, 0));
     mouth.dentition(draw, true);
 
     // Twitching pink Y-nose at snout tip
@@ -374,7 +410,32 @@ function buildMeadowGreyHareRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW (independent nibbling lower jaw carved by oralSculpt)
   part('jaw', 'head', [0, 24, 19], [-6, 21, 18], [6, 27, 28], (draw) => {
-    draw.loft(head, 18, 27, mouth.lower);
+    draw.loft(head, 18, 27, (x, y, z, v, u, depth) => {
+      if (z >= 23 && z <= 24 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const topY = ax === 2 ? 26 : 24;
+        if (y > topY) return null;
+        if (ax === 0 && y === 24) return PAL.tongue;
+        return hareFurShade(x, y, z, -0.5, u);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? hareFurShade(x, y, z, -0.5, u) : c;
+    });
+    for (let z = 23; z <= 24; z++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, 23, z, hareFurShade(x, 23, z, -0.6, 0));
+      for (const sx of [-2, 2]) {
+        for (let y = 24; y <= 26; y++) draw.point(sx, y, z, hareFurShade(sx, y, z, -0.3, 0));
+      }
+      for (const sx of [-1, 1]) draw.point(sx, 24, z, hareFurShade(sx, 24, z, -0.5, 0));
+      draw.point(0, 24, z, PAL.tongue);
+    }
+    for (let z = 25; z <= 26; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 23, z, hareFurShade(x, 23, z, -0.6, 0));
+        draw.point(x, 24, z, hareFurShade(x, 24, z, -0.5, 0));
+      }
+    }
     mouth.dentition(draw, false);
   });
 

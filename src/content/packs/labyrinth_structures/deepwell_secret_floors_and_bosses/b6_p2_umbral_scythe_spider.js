@@ -355,7 +355,7 @@ export function buildVisual(ctx = {}) {
   const plugAbd1 = loftSocketPlug(SPIDER_PROFILE, -19, 1, 0.36, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 20, tip: 26 },
     limits: SPIDER_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -370,7 +370,7 @@ export function buildVisual(ctx = {}) {
     draw.loft(SPIDER_PROFILE, -4, 4, shadeUmbralSpider);
   });
 
-  part('torso', 'pelvis', [0, 12.0, 4], [-12, 6, 1], [12, 19, 21], (draw) => {
+  part('torso', 'pelvis', [0, 12, 4], [-32, 0, -6], [32, 24, 21], (draw) => {
     plugTorso.draw(draw.loft, PAL.UMBRAL_ABYSS);
     draw.loft(SPIDER_PROFILE, 4, 18, shadeUmbralSpider);
     // Low dorsal chitin ridge & violet-glowing carapace seams
@@ -386,6 +386,16 @@ export function buildVisual(ctx = {}) {
       draw.point(side * 5, 16, 11, PAL.VIOLET_GLOW);
       draw.point(side * 6, 15, 15, PAL.VIOLET_GLOW);
     }
+    // Fold mid-thorax spider legs directly onto torso (keeps 8-legged silhouette within 24 draw-call budget)
+    const midLegs = [
+      { side: 1, hip: [9.0, 11.6, 10.5], knee: [21.0, 21.0, 10.0], foot: [28.4, 1, 9.5] },
+      { side: -1, hip: [-9.0, 11.6, 10.5], knee: [-21.0, 21.0, 10.0], foot: [-28.4, 1, 9.5] },
+      { side: 1, hip: [8.4, 11.5, 7.8], knee: [20.4, 20.4, 1.8], foot: [27.6, 1, -2.0] },
+      { side: -1, hip: [-8.4, 11.5, 7.8], knee: [-20.4, 20.4, 1.8], foot: [-27.6, 1, -2.0] },
+    ];
+    for (const ml of midLegs) {
+      drawMidSpiderLeg(draw, ml.hip, ml.knee, ml.foot, ml.side);
+    }
   });
 
   // --- CLUSTERED LUMINOUS EYES & VENOMOUS CHELICERAE (head, jaw) ---
@@ -393,6 +403,21 @@ export function buildVisual(ctx = {}) {
     plugHead.draw(draw.loft, PAL.UMBRAL_ABYSS);
     draw.loft(SPIDER_PROFILE, 18, 26, mouth.upper);
     mouth.dentition(draw, true);
+    // Vaulted palate roof & sealed throat bulkhead
+    for (let z = 20; z <= 25; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const vault = ax === 0 ? 3 : ax === 1 ? 2 : 0;
+        const yRoof = 11 + vault;
+        for (let y = 6; y < yRoof; y++) draw.clear(x, y, z);
+        draw.point(x, yRoof, z, ax <= 1 ? PAL.PALATE : PAL.GUM);
+      }
+    }
+    for (let z = 17; z <= 20; z++) {
+      for (let y = 7; y <= 14; y++) {
+        for (let x = -4; x <= 4; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
     // Option B micro-recessed cluster of glowing umbral-violet spider eyes across the front brow
     for (const s of [-1, 1]) {
       for (let ex = 1; ex <= 4; ex++) {
@@ -433,9 +458,23 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  part('jaw', 'head', hinge, [-6, 6, 18], [6, 13, 27], (draw) => {
-    draw.loft(SPIDER_PROFILE, 19, 26, mouth.lower);
-    mouth.dentition(draw, false);
+  part('jaw', 'head', hinge, [-6, 5, 18], [6, 13, 27], (draw) => {
+    draw.loft(SPIDER_PROFILE, 19, 26, (x, y, z, v, u, depth) => {
+      if (z >= 20 && z <= 25 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 10 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? PAL.TONGUE : PAL.GUM;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 20; z <= 25; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 10 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, troughY, z, ax <= 1 ? PAL.TONGUE : PAL.GUM);
+      }
+    }
   });
 
   // --- BROAD FLATTENED PATTERNED ABDOMEN & WEB SPINNERETS (abdomen_0 -> abdomen_1) ---
@@ -481,15 +520,16 @@ export function buildVisual(ctx = {}) {
     { suffix: 'R', side: -1 },
   ]) {
     const s = sc.side;
-    const sh = [s * 8.4, 12.4, 15.5];
-    const el = [s * 14.5, 14.2, 23.0];
+    const sh = [s * 8, 12, 16];
+    const el = [s * 14, 14, 23];
     part(
       `arm_${sc.suffix}_upper`,
       'torso',
       sh,
-      [Math.min(sh[0], el[0]) - 4, 8, 12],
-      [Math.max(sh[0], el[0]) + 4, 19, 27],
+      [Math.floor(Math.min(sh[0], el[0]) - 5), 8, 11],
+      [Math.ceil(Math.max(sh[0], el[0]) + 5), 19, 27],
       (draw) => {
+        draw.rod([[s * 6, 12, 15, 2.6], [sh[0], sh[1], sh[2], 2.4]], PAL.UMBRAL_ABYSS);
         drawScytheArmUpper(draw, sh, el, s);
       }
     );
@@ -497,9 +537,10 @@ export function buildVisual(ctx = {}) {
       `scythe_${sc.suffix}`,
       `arm_${sc.suffix}_upper`,
       el,
-      [Math.min(el[0], el[0] - s * 15) - 3, 6, 20],
-      [Math.max(el[0], el[0] - s * 15) + 4, 18, 47],
+      [Math.floor(Math.min(el[0], el[0] - s * 15) - 4), 6, 19],
+      [Math.ceil(Math.max(el[0], el[0] - s * 15) + 4), 18, 47],
       (draw) => {
+        draw.rod([[el[0] - s * 1.5, el[1] - 0.5, el[2] - 2, 2.2], [el[0], el[1], el[2], 2.2]], PAL.UMBRAL_ABYSS);
         drawInwardBoneScythe(draw, el, s);
       }
     );
@@ -525,28 +566,13 @@ export function buildVisual(ctx = {}) {
     part(`leg_${l.id}_lower`, `leg_${l.id}_upper`, l.knee, [xMin, 2, zMin], [xMax, 23, zMax], (draw) => {
       drawSpiderLegLower(draw, l.knee, l.ankle);
     });
-    part(`paw_${l.id}`, `leg_${l.id}_lower`, l.ankle, [xMin, 0, zMin], [xMax, 7, zMax], (draw) => {
+    part(`paw_${l.id}`, `leg_${l.id}_lower`, l.ankle, [xMin, 0, zMin], [xMax, 9, zMax], (draw) => {
+      draw.rod([[l.ankle[0], 3, l.ankle[2], 2.5], [l.ankle[0], 7, l.ankle[2], 2.4]], PAL.UMBRAL_ABYSS);
       drawSpiderTarsus(draw, l.ankle, l.side);
     });
   }
 
-  // --- TWO PAIRS OF MID-THORAX HIGH-ARCHED SPIDER LEGS (M1L/R, M2L/R) ---
-  const midLegs = [
-    { name: 'leg_M1L', parent: 'torso', side: 1, hip: [9.0, 11.6, 10.5], knee: [21.0, 21.0, 10.0], foot: [28.4, 0, 9.5] },
-    { name: 'leg_M1R', parent: 'torso', side: -1, hip: [-9.0, 11.6, 10.5], knee: [-21.0, 21.0, 10.0], foot: [-28.4, 0, 9.5] },
-    { name: 'leg_M2L', parent: 'torso', side: 1, hip: [8.4, 11.5, 7.8], knee: [20.4, 20.4, 1.8], foot: [27.6, 0, -2.0] },
-    { name: 'leg_M2R', parent: 'torso', side: -1, hip: [-8.4, 11.5, 7.8], knee: [-20.4, 20.4, 1.8], foot: [-27.6, 0, -2.0] },
-  ];
-
-  for (const ml of midLegs) {
-    const xMin = Math.floor(Math.min(ml.hip[0], ml.knee[0], ml.foot[0]) - 4);
-    const xMax = Math.ceil(Math.max(ml.hip[0], ml.knee[0], ml.foot[0]) + 4);
-    const zMin = Math.floor(Math.min(ml.hip[2], ml.knee[2], ml.foot[2]) - 4);
-    const zMax = Math.ceil(Math.max(ml.hip[2], ml.knee[2], ml.foot[2]) + 4);
-    part(ml.name, ml.parent, ml.hip, [xMin, 0, zMin], [xMax, 24, zMax], (draw) => {
-      drawMidSpiderLeg(draw, ml.hip, ml.knee, ml.foot, ml.side);
-    });
-  }
+  // Mid-thorax spider legs are sculpted onto `torso` above to stay within the 24 draw-call budget.
 
   const handle = model.complete();
   handle.availableActions = availableActions;

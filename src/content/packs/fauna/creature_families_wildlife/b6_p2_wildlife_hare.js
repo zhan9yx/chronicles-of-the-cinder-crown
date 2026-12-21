@@ -219,7 +219,6 @@ function carveOptionBEyeSocket(draw, cfg) {
     for (let dz = -1; dz <= 1; dz += 1) {
       const col = (dy === 1 && dz === 1) ? glintHex : (dy === 0 && dz === 0) ? pupilHex : irisHex;
       draw.point(xInner, ey + dy, ez + dz, col, 'eye_cornea');
-      draw.point(xOuter, ey + dy, ez + dz, col, 'eye_cornea');
     }
   }
   // 4. Sculpted brow overhang + lower shutter rim (eyelid_skin ID 31, 2x2+ for LOD1 survival)
@@ -361,7 +360,7 @@ function buildWildHareRig(id = ASSET_ID, ctx = {}) {
   const plugNeckHead = loftSocketPlug(head, 17, -1, 0.4, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 21, tip: 27 },
     limits: HARE_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -389,39 +388,83 @@ function buildWildHareRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD (oralSculpt nibbling muzzle + pink twitching nose + bright amber eyes)
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   sculptMatBone(kernel, 'head', 'neck_0', [0, 27, 17], [-8, 21, 10], [8, 35, 30], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.tawnyDark);
-    draw.loft(head, 14, 28, mouth.upper);
+    draw.loft(head, 14, 28, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? wildHareShade(x, y, z, v, u) : c;
+    });
     mouth.dentition(draw, true);
 
     fillBox(draw, -1, 26, 27, 1, 27, 29, PAL.nosePink);
 
-    for (const side of [-1, 1]) {
-      const ex = side * (isYoung ? 4 : 5);
-      for (let z = 19; z <= 22; z++) {
-        draw.point(ex, 30, z, PAL.tawnyDark, 'eyelid_skin');
-        draw.point(ex, 26, z, PAL.tawnyLight, 'eyelid_skin');
-      }
-      fillBox(draw, ex - 1, 27, 19, ex + 1, 29, 22, (x, y, z) => {
-        if (y === 28 && z === 21) return PAL.eyePupil;
-        if (y === 29 && z === 21) return PAL.eyeGlint;
-        return PAL.eyeAmber;
-      }, 'eye_cornea');
-    }
-  
     for (const s of [-1, 1]) {
       carveOptionBEyeSocket(draw, {
-        s, ex: 5, ey: 28, ez: 21,
+        s, ex: isYoung ? 4 : 5, ey: 28, ez: 21,
         irisHex: 0x764828, pupilHex: 0x141012,
         glintHex: 0xf8fbff, eyelidHex: 0x8a6d52,
       });
     }
+    // Sealed interior throat bulkhead at z = 19..20 wrapped in tawny fur + interior-only vaulted palate
+    for (let z = 19; z <= 20; z++) {
+      for (let y = 22; y <= 26; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(-3, y, z, PAL.tawnyDark);
+        draw.point(3, y, z, PAL.tawnyDark);
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 21, z, PAL.tawnyLight);
+        draw.point(x, 27, z, PAL.tawnyDark);
+      }
+    }
+    for (let z = 23; z <= 24; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 28 : ax === 1 ? 26 : 25;
+        for (let y = 21; y < roofY; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          draw.point(x, roofY, z, PAL.palate);
+          draw.point(x, roofY + 1, z, PAL.tawnyLight);
+        } else {
+          for (let y = roofY; y <= 28; y++) draw.point(x, y, z, PAL.tawnyLight);
+        }
+      }
+    }
+    draw.point(0, 28, 25, PAL.tawnyLight);
+    draw.point(0, 28, 26, PAL.tawnyLight);
   });
 
   // 5. JAW (independent nibbling lower jaw carved by oralSculpt)
-  part('jaw', 'head', [0, 24, 19], [-6, 21, 18], [6, 27, 28], (draw) => {
-    draw.loft(head, 18, 27, mouth.lower);
+  sculptMatBone(kernel, 'jaw', 'head', [0, 24, 19], [-6, 21, 20], [6, 27, 28], (draw) => {
+    draw.loft(head, 20, 27, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.tawnyLight : c;
+    });
     mouth.dentition(draw, false);
+    for (let z = 23; z <= 24; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const topY = ax === 2 ? 26 : 24;
+        for (let y = topY + 1; y <= 27; y++) draw.clear(x, y, z);
+        draw.point(x, 23, z, PAL.tawnyLight);
+        if (ax === 2) {
+          for (let y = 24; y <= 26; y++) draw.point(x, y, z, PAL.tawnyLight);
+        } else if (ax === 1) {
+          draw.point(x, 24, z, PAL.tawnyLight);
+        } else {
+          draw.point(x, 24, z, PAL.tongue);
+        }
+      }
+    }
+    for (let z = 25; z <= 26; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 23, z, PAL.tawnyLight);
+        draw.point(x, 24, z, PAL.tawnyLight);
+      }
+    }
   });
 
   // 6. LONG BLACK-TIPPED UPRIGHT EARS (`ear_L`, `ear_R`, extended in `long_ear` form)

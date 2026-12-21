@@ -84,30 +84,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.084, 0.014, 0.056]),
-      max: Object.freeze([-0.042, 0.07, 0.084]),
+      min: Object.freeze([-0.07, 0.014, 0.056]),
+      max: Object.freeze([-0.028, 0.07, 0.084]),
     }),
-    center: Object.freeze([-0.07, 0.042, 0.07]),
+    center: Object.freeze([-0.056, 0.042, 0.07]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.014,
     pupilShape: 'Round',
     irisHex: 0x1c1a1e,
-    eyelidHex: 0x9aa6b5,
+    eyelidHex: 0x15803d,
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.056, 0.014, 0.056]),
-      max: Object.freeze([0.098, 0.07, 0.084]),
+      min: Object.freeze([0.042, 0.014, 0.056]),
+      max: Object.freeze([0.084, 0.07, 0.084]),
     }),
-    center: Object.freeze([0.084, 0.042, 0.07]),
+    center: Object.freeze([0.063, 0.042, 0.07]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.014,
     pupilShape: 'Round',
     irisHex: 0x1c1a1e,
-    eyelidHex: 0x9aa6b5,
+    eyelidHex: 0x15803d,
     nocturnal: false,
   }),
 ]);
@@ -214,9 +214,9 @@ const PAL = Object.freeze({
   CLAW_DARK: 0x3b180c,
   EYE_DARK: 0x0f172a,
   EYE_GLINT: 0xffffff,
-  GUM: 0x572c18,
-  PALATE: 0x3b180c,
-  TONGUE: 0x92400e,
+  GUM: 0x7c3b42,
+  PALATE: 0x6b2c32,
+  TONGUE: 0xb85862,
 });
 
 // Sleek arboreal warbler profile from slender tail (z = -25) through curved torso to pointed insectivore beak (z = 27).
@@ -287,9 +287,10 @@ function drawWarblerLegUpper(draw, hip, knee) {
 function drawWarblerLegLower(draw, knee, ankle) {
   draw.rod(
     [
-      [knee[0], knee[1] + 0.4, knee[2], 0.85],
-      [(knee[0] + ankle[0]) * 0.5, (knee[1] + ankle[1]) * 0.5, (knee[2] + ankle[2]) * 0.5 - 0.6, 0.72],
-      [ankle[0], ankle[1] + 0.3, ankle[2], 0.68],
+      [knee[0], knee[1] + 2.6, knee[2], 1.15],
+      [knee[0], knee[1] + 0.4, knee[2], 0.92],
+      [(knee[0] + ankle[0]) * 0.5, (knee[1] + ankle[1]) * 0.5, (knee[2] + ankle[2]) * 0.5 - 0.6, 0.78],
+      [ankle[0], ankle[1] + 0.3, ankle[2], 0.72],
     ],
     PAL.LEG_BARK
   );
@@ -328,7 +329,7 @@ function drawWarblerTalon(draw, ankle, side) {
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 23, 21];
+  const hinge = [0, 24, 18];
   const mouth = oralSculpt(WARBLER_PROFILE, {
     hinge,
     lip: (z) => 23.2 - Math.max(0, z - 21) * 0.1,
@@ -348,7 +349,7 @@ export function buildVisual(ctx = {}) {
   const plugT1 = loftSocketPlug(WARBLER_PROFILE, -18, 1, 0.38, 2);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 19, tip: 25 },
     limits: WARBLER_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -357,7 +358,7 @@ export function buildVisual(ctx = {}) {
   });
   const _origBone = model.bone.bind(model);
   model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -381,33 +382,81 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
-      // Option B recessed eye socket cavity + solid dark backing
-      for (const _es of [-1, 1]) {
-        for (let _oy = 0; _oy <= 1; _oy++) {
-          for (let _oz = 0; _oz <= 1; _oz++) {
-            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (5 + _ox), 25 + _oy, 19 + _oz);
-            stampSem(_es * 4, 25 + _oy, 19 + _oz, 0x111014, 1);
+      if (boneName === 'head') {
+        // Option B recessed eye socket seated 1v inward at |x| = 4 with flush green head-plumage rim (zero protruding goggles)
+        for (const s of [-1, 1]) {
+          for (let oy = 0; oy <= 1; oy++) {
+            for (let oz = 0; oz <= 1; oz++) {
+              clearSem(s * 6, 25 + oy, 19 + oz);
+              clearSem(s * 5, 25 + oy, 19 + oz);
+              clearSem(s * 4, 25 + oy, 19 + oz);
+              stampSem(s * 3, 25 + oy, 19 + oz, 0x111014, 1);
+              const isPupil = oy === 1 && oz === 1;
+              stampSem(s * 4, 25 + oy, 19 + oz, isPupil ? 0xf2f6fa : 0x1c1a1e, 'eye_cornea');
+            }
+            stampSem(s * 4, 25 + oy, 18, PAL.MOSS_DEEP, 1);
           }
-          stampSem(_es * 5, 25 + _oy, 18, 0x111014, 1);
+          for (let oz = 0; oz <= 1; oz++) {
+            clearSem(s * 6, 27, 19 + oz);
+            clearSem(s * 5, 27, 19 + oz);
+            clearSem(s * 6, 24, 19 + oz);
+            clearSem(s * 5, 24, 19 + oz);
+            stampSem(s * 4, 27, 19 + oz, PAL.MOSS_MID, 'eyelid_skin');
+            stampSem(s * 3, 27, 19 + oz, PAL.MOSS_DEEP, 'eyelid_skin');
+            stampSem(s * 4, 24, 19 + oz, PAL.MOSS_OLIVE, 'eyelid_skin');
+          }
+        }
+        // Strictly enclosed interior throat bulkhead (z = 18..19) + interior-only vaulted palate (z = 21..22)
+        for (let z = 18; z <= 19; z++) {
+          for (let x = -2; x <= 2; x++) {
+            for (let y = 22; y <= 26; y++) stampSem(x, y, z, mouth.meta.throat, 1);
+            stampSem(x, 21, z, PAL.THROAT_WARM, 1);
+            stampSem(x, 27, z, PAL.MOSS_MID, 1);
+          }
+          for (const sx of [-3, 3]) {
+            for (let y = 22; y <= 26; y++) stampSem(sx, y, z, PAL.MOSS_DEEP, 1);
+          }
+        }
+        for (let z = 21; z <= 22; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yRoof = ax <= 1 ? 25 : 23;
+            for (let y = 18; y < yRoof; y++) clearSem(x, y, z);
+            stampSem(x, yRoof, z, ax === 0 ? PAL.PALATE : (ax === 1 ? PAL.MOSS_MID : PAL.THROAT_WARM), 1);
+          }
+          stampSem(0, 26, z, PAL.MOSS_MID, 1);
+        }
+        stampSem(0, 25, 23, PAL.BEAK_UMBER, 1);
+        for (let z = 22; z <= 25; z++) clearSem(0, 22, z);
+      } else if (boneName === 'jaw') {
+        // Solid TMJ hinge anchor inside head throat bulkhead (z = 18..20)
+        for (let z = 18; z <= 20; z++) {
+          for (let x = -2; x <= 2; x++) {
+            for (let y = 22; y <= 24; y++) stampSem(x, y, z, PAL.THROAT_WARM, 1);
+          }
+        }
+        // Interior-only tongue trough at skull base (z = 21..22), capped below & sides by natural feathers
+        for (let z = 21; z <= 22; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yTop = ax <= 1 ? 21 : 23;
+            for (let y = yTop + 1; y <= 25; y++) clearSem(x, y, z);
+            if (ax === 0) {
+              stampSem(0, 20, z, PAL.THROAT_WARM, 1);
+              stampSem(0, 21, z, PAL.TONGUE, 1);
+            } else if (ax === 1) {
+              stampSem(x, 20, z, PAL.THROAT_WARM, 1);
+              stampSem(x, 21, z, PAL.THROAT_WARM, 1);
+            } else {
+              for (let y = 20; y <= 23; y++) stampSem(x, y, z, PAL.THROAT_WARM, 1);
+            }
+          }
+        }
+        for (let x = -1; x <= 1; x++) {
+          stampSem(x, 21, 23, PAL.THROAT_WARM, 1);
+          stampSem(x, 22, 23, PAL.LEG_BARK, 1);
         }
       }
-        for (const s of [-1, 1]) {
-          const ex = s * 5;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 25 + oy, 19 + oz, isPupil ? 0xf2f6fa : 0x1c1a1e, 'eye_cornea');
-              }
-            }
-          }
-          for (let ox = -1; ox <= 1; ox++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + ox, 25 + 2, 19 + oz, 0x9aa6b5, 'eyelid_skin');
-              stampSem(ex + ox, 25 - 1, 19 + oz, 0x9aa6b5, 'eyelid_skin');
-            }
-          }
-        }
     });
   };
 
@@ -471,19 +520,10 @@ export function buildVisual(ctx = {}) {
       );
       draw.point(Math.round(x1), Math.round(y1 + 0.5), Math.round(z1), PAL.CREST_WHITE);
     }
-    // Glossy dark side-mounted eyes framed by delicate pale silver eye-rings
-    for (const side of [-1, 1]) {
-      draw.point(side * 5, 25, 19, PAL.EYE_DARK);
-      draw.point(side * 5, 25, 20, PAL.EYE_DARK);
-      draw.point(side * 5, 26, 20, PAL.EYE_GLINT);
-      draw.point(side * 4, 25, 21, PAL.EYE_DARK);
-      draw.point(side * 4, 24, 20, PAL.CREST_SILVER);
-      draw.point(side * 4, 25, 19, PAL.CREST_SILVER);
-      draw.point(side * 4, 26, 19, PAL.CREST_SILVER);
-    }
+    // Option B eyes are sculpted cleanly inside the bone post-pass above (zero protruding outer dots)
   });
 
-  part('jaw', 'head', hinge, [-4, 19, 19], [4, 25, 29], (draw) => {
+  part('jaw', 'head', hinge, [-4, 19, 18], [4, 25, 29], (draw) => {
     // Slender tucked lower warbler mandible (solid on both LOD0 and LOD1)
     draw.rod(
       [
@@ -613,7 +653,7 @@ export function buildVisual(ctx = {}) {
     part(`leg_${leg.suffix}_upper`, 'spine_0', hip, [xMin, 5, -6], [xMax, 14, 3], (draw) => {
       drawWarblerLegUpper(draw, hip, knee);
     });
-    part(`leg_${leg.suffix}_lower`, `leg_${leg.suffix}_upper`, knee, [xMin, 2, -6], [xMax, 10, 4], (draw) => {
+    part(`leg_${leg.suffix}_lower`, `leg_${leg.suffix}_upper`, knee, [xMin, 2, -6], [xMax, 12, 4], (draw) => {
       drawWarblerLegLower(draw, knee, ankle);
     });
     part(`talon_${leg.suffix}`, `leg_${leg.suffix}_lower`, ankle, [xMin, 0, -5], [xMax, 6, 5], (draw) => {

@@ -301,8 +301,8 @@ function buildTwinHumpPackCamelRig(id = ASSET_ID, ctx = {}) {
   });
 
   // Seamless socket plugs across trunk & neck joints
-  const plugTorso = loftSocketPlug(TRUNK_PROFILE, -6, 1, 0.36, 3);
-  const plugNeck0 = loftSocketPlug(TRUNK_PROFILE, 20, 1, 0.38, 3);
+  const plugTorso = loftSocketPlug(TRUNK_PROFILE, -6, -1, 0.36, 3);
+  const plugNeck0 = loftSocketPlug(TRUNK_PROFILE, 20, -1, 0.38, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
     oral: mouth.meta,
@@ -459,8 +459,39 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
   // 5. HEAD (noble camel head, hooded brow ridges, Option B living eyes, crimson halter, oralSculpt muzzle)
   sculptBoneWithMat(kernel, 'head', 'neck_1', [0, 68, 41], [-11, 62, 36], [11, 78, 60], (draw) => {
-    draw.loft(HEAD_PROFILE, 38, 58, mouth.upper);
+    draw.loft(HEAD_PROFILE, 38, 58, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.palate || col === PAL.gum) {
+        return PAL.coatMain;
+      }
+      return col;
+    });
     mouth.dentition(draw, true);
+    // Seal interior-only oral throat back-wall (z = 46..47) wrapped in natural sand-camel coat
+    for (let z = 45; z <= 47; z++) {
+      for (let x = -3; x <= 3; x++) draw.point(x, 62, z, PAL.coatDark);
+      for (let y = 63; y <= 67; y++) {
+        for (const sx of [-3, 3]) draw.point(sx, y, z, PAL.coatMain);
+        for (let x = -2; x <= 2; x++) {
+          draw.point(x, y, z, z >= 46 ? mouth.meta.throat : PAL.coatMain);
+        }
+      }
+    }
+    // Interior-only vaulted palate roof (z = 53..54)
+    for (let z = 53; z <= 54; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 68 : 66;
+        for (let y = 62; y < roofY; y++) draw.clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 66; y <= 68; y++) draw.point(x, y, z, PAL.coatMain);
+        } else {
+          draw.point(x, 68, z, ax === 0 ? PAL.palate : PAL.coatMain);
+          draw.point(x, 69, z, PAL.coatMain);
+        }
+      }
+    }
 
     // Woolly crown tuft between ears
     draw.rod([[0, 74.0, 40.5, 3.2], [0, 75.2, 42.5, 2.8]], PAL.wool);
@@ -495,25 +526,50 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   });
 
   // 6. JAW (articulated lower camel jaw carved by oralSculpt)
-  part('jaw', 'head', [0, 65, 46], [-6, 61, 44], [6, 68, 58], (draw) => {
-    draw.loft(HEAD_PROFILE, 45, 57, mouth.lower);
+  sculptBoneWithMat(kernel, 'jaw', 'head', [0, 65, 46], [-6, 61, 44], [6, 68, 58], (draw) => {
+    draw.loft(HEAD_PROFILE, 45, 57, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
+        return PAL.coatMain;
+      }
+      return col;
+    });
     mouth.dentition(draw, false);
+    for (let z = 53; z <= 54; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = ax === 2 ? 65 : 63;
+        for (let y = floorY + 1; y <= 68; y++) draw.clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 62; y <= 65; y++) draw.point(x, y, z, PAL.coatMain);
+        } else {
+          draw.point(x, 62, z, PAL.coatDark);
+          draw.point(x, 63, z, ax === 0 ? PAL.tongue : PAL.coatMain);
+        }
+      }
+    }
+    for (let z = 55; z <= 57; z++) {
+      for (let x = -1; x <= 1; x++) draw.point(x, 63, z, PAL.coatMain);
+    }
   });
 
   // 7. SMALL ROUNDED CAMEL EARS (`ear_L`, `ear_R`)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    part(`ear_${side}`, 'head', [s * 5, 73, 40], [s * 5 - 4, 70, 36], [s * 5 + 5, 79, 43], (draw) => {
-      draw.rod([[s * 5.0, 73.2, 40.0, 1.8], [s * 7.2, 76.0, 39.2, 1.5]], PAL.wool);
+    const eLoX = s < 0 ? -10 : 1;
+    const eHiX = s < 0 ? -1 : 10;
+    part(`ear_${side}`, 'head', [s * 5, 73, 40], [eLoX, 69, 36], [eHiX, 79, 43], (draw) => {
+      draw.rod([[s * 3.0, 71.5, 40.0, 2.2], [s * 5.0, 73.2, 40.0, 1.8], [s * 7.2, 76.0, 39.2, 1.5]], PAL.wool);
     });
   }
 
   // 8. TUFTED CAMEL TAIL (`tail_0` -> `tail_1`)
-  part('tail_0', 'pelvis', [0, 52, -33], [-4, 38, -39], [4, 55, -31], (draw) => {
-    draw.rod([[0, 52.0, -33.0, 2.0], [0, 41.0, -36.0, 1.7]], PAL.coatDark);
+  part('tail_0', 'pelvis', [0, 52, -33], [-4, 38, -39], [4, 55, -29], (draw) => {
+    draw.rod([[0, 52.5, -31.0, 2.6], [0, 52.0, -33.0, 2.2], [0, 41.0, -36.0, 1.8]], PAL.coatDark);
   });
-  part('tail_1', 'tail_0', [0, 41, -36], [-5, 29, -40], [5, 43, -33], (draw) => {
-    draw.rod([[0, 41.0, -36.0, 1.8], [0, 32.0, -36.8, 2.8]], PAL.woolDeep);
+  part('tail_1', 'tail_0', [0, 41, -36], [-5, 29, -40], [5, 45, -33], (draw) => {
+    draw.rod([[0, 42.5, -35.5, 2.2], [0, 41.0, -36.0, 1.9], [0, 32.0, -36.8, 2.8]], PAL.woolDeep);
   });
 
   // 9. FOUR TALL KNOBBY-KNEED LEGS WITH BROAD CUSHIONED 2-TOED SAND-PADS AT y = 0
@@ -521,13 +577,14 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     const side = s < 0 ? 'L' : 'R';
     for (const front of [true, false]) {
       const tag = (front ? 'F' : 'B') + side;
-      const lx = s * 8.5;
+      const lx = s * 8;
       const lz = front ? 17 : -22;
       const kneeZ = lz + (front ? -2 : 4);
 
-      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [lx, 46, lz], [lx - 7, 22, lz - 7], [lx + 7, 53, lz + 7], (draw) => {
+      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [lx, 46, lz], [lx - 7, 22, lz - 7], [lx + 7, 56, lz + 7], (draw) => {
         draw.rod(
           [
+            [s * 6.5, 52.0, lz, 5.4],
             [lx, 48.0, lz, 4.8],
             [lx, 36.0, (lz + kneeZ) * 0.5, 3.8],
             [lx, 25.0, kneeZ, 3.4],
@@ -538,9 +595,10 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         draw.rod([[lx, 25.2, kneeZ - 0.5, 3.8], [lx, 25.2, kneeZ + 1.0, 3.4]], PAL.wool);
       });
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 25, kneeZ], [lx - 5, 4, lz - 6], [lx + 5, 28, lz + 7], (draw) => {
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 25, kneeZ], [lx - 5, 4, lz - 6], [lx + 5, 30, lz + 7], (draw) => {
         draw.rod(
           [
+            [lx, 26.8, kneeZ, 3.2],
             [lx, 25.2, kneeZ, 2.8],
             [lx, 15.0, (kneeZ + lz + 1) * 0.5, 2.5],
             [lx, 5.2, lz + 1, 2.4],
@@ -549,14 +607,14 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         );
       });
 
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 5, lz + 1], [lx - 6, 0, lz - 4], [lx + 6, 8, lz + 8], (draw) => {
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 5, lz + 1], [lx - 6, 0, lz - 4], [lx + 6, 10, lz + 8], (draw) => {
         // Broad cushioned 2-toed desert sand-pad resting flat at y = 0
         fillBox(draw, lx - 4, 0, lz - 2, lx + 4, 3, lz + 5, (x, y, z) => {
           if (y === 0) return PAL.padSole;
           if (x === Math.round(lx) && z >= lz + 3) return PAL.padSole; // twin-toe cleft
           return PAL.hoof;
         });
-        draw.rod([[lx, 5.2, lz + 1.0, 2.5], [lx, 3.2, lz + 1.5, 3.2]], PAL.coatDark);
+        draw.rod([[lx, 6.8, lz + 1.0, 2.8], [lx, 5.2, lz + 1.0, 2.5], [lx, 3.2, lz + 1.5, 3.2]], PAL.coatDark);
       });
     }
   }

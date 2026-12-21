@@ -52,15 +52,15 @@ export const MOTION_PROFILE = Object.freeze({
 
 export const JOINT_LIMITS = Object.freeze({
   spine_0: jointLimits('spine_0', false, { rx: [-0.28, 0.28], ry: [-0.42, 0.42], rz: [-0.24, 0.24] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.36], ry: [-0.48, 0.48], rz: [-0.25, 0.25] }),
-  head: jointLimits('head', false, { rx: [-0.38, 0.34], ry: [-0.45, 0.45], rz: [-0.24, 0.24] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.26, 0.26], ry: [-0.32, 0.32], rz: [-0.2, 0.2] }),
+  head: jointLimits('head', false, { rx: [-0.18, 0.18], ry: [-0.24, 0.24], rz: [-0.14, 0.14] }),
   jaw: jointLimits('jaw', false, { rx: [-0.04, 0.68], ry: [-0.06, 0.06], rz: [-0.05, 0.05] }),
-  segment_1: jointLimits('segment_1', false, { rx: [-0.28, 0.28], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-  segment_2: jointLimits('segment_2', false, { rx: [-0.32, 0.32], ry: [-0.52, 0.52], rz: [-0.26, 0.26] }),
-  segment_3: jointLimits('segment_3', false, { rx: [-0.34, 0.34], ry: [-0.55, 0.55], rz: [-0.28, 0.28] }),
-  tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.58, 0.58], rz: [-0.3, 0.3] }),
-  tail_1: jointLimits('tail_1', false, { rx: [-0.4, 0.4], ry: [-0.62, 0.62], rz: [-0.32, 0.32] }),
-  tail_2: jointLimits('tail_2', false, { rx: [-0.45, 0.45], ry: [-0.68, 0.68], rz: [-0.35, 0.35] }),
+  segment_1: jointLimits('segment_1', false, { rx: [-0.22, 0.22], ry: [-0.3, 0.3], rz: [-0.16, 0.16] }),
+  segment_2: jointLimits('segment_2', false, { rx: [-0.18, 0.18], ry: [-0.26, 0.26], rz: [-0.14, 0.14] }),
+  segment_3: jointLimits('segment_3', false, { rx: [-0.14, 0.14], ry: [-0.2, 0.2], rz: [-0.1, 0.1] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.22, 0.22], ry: [-0.3, 0.3], rz: [-0.16, 0.16] }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.22, 0.22], ry: [-0.3, 0.3], rz: [-0.16, 0.16] }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.12, 0.12], ry: [-0.14, 0.14], rz: [-0.08, 0.08] }),
 });
 
 export const MOTION_FIT = Object.freeze({
@@ -211,14 +211,14 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
   });
 
   // Overlap socket plugs at every inter-vertebral joint to eliminate gaps during undulation
-  const plugNeck = loftSocketPlug(profile, 28, -1, 0.42, 3);
-  const plugHead = loftSocketPlug(profile, 44, -1, 0.42, 3);
-  const plugSeg1 = loftSocketPlug(profile, 12, 1, 0.42, 3);
-  const plugSeg2 = loftSocketPlug(profile, -6, 1, 0.42, 3);
-  const plugSeg3 = loftSocketPlug(profile, -24, 1, 0.42, 3);
-  const plugTail0 = loftSocketPlug(profile, -42, 1, 0.42, 3);
-  const plugTail1 = loftSocketPlug(profile, -62, 1, 0.42, 3);
-  const plugTail2 = loftSocketPlug(profile, -82, 1, 0.42, 3);
+  const plugNeck = loftSocketPlug(profile, 28, -1, 0.56, 2);
+  const plugHead = loftSocketPlug(profile, 44, -1, 0.8, 2);
+  const plugSeg1 = loftSocketPlug(profile, 12, 1, 0.72, 2);
+  const plugSeg2 = loftSocketPlug(profile, -6, 1, 0.8, 2);
+  const plugSeg3 = loftSocketPlug(profile, -24, 1, 0.8, 2);
+  const plugTail0 = loftSocketPlug(profile, -42, 1, 0.72, 2);
+  const plugTail1 = loftSocketPlug(profile, -62, 1, 0.72, 2);
+  const plugTail2 = loftSocketPlug(profile, -82, 1, 0.8, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
     oral: mouth.meta,
@@ -238,8 +238,9 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
         const iz = Math.round(z) - lo[2];
-        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.set(ix, iy, iz, c, mat);
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          if (!c) g.clear(ix, iy, iz);
+          else g.set(ix, iy, iz, c, mat);
         }
       };
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
@@ -276,9 +277,44 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
 
   // 3. HEAD (oralSculpt upper frost-jaw cavity, crystalline brow horns, glowing cyan eyes, frost fangs)
   partEye('head', 'neck_0', [0, 29, 44], [-15, 19, 34], [15, 47, 70], (draw, setMat) => {
+    const isOral = (c) => c === mouth.meta.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
     plugHead.draw(draw.loft, PAL.scaleDeep);
-    draw.loft(profile, 44, 68, mouth.upper);
+    draw.rod([[0, 32, 46, 5.8], [0, 29, 37, 5.2]], PAL.scaleDeep);
+    draw.loft(profile, 44, 68, (x, y, z, v, u, depth) => {
+      if (z >= 57 && z <= 64 && Math.abs(x) <= 3) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 29 : ax === 1 ? 28 : ax === 2 ? 27 : 26;
+        if (y < yRoof) return null;
+        if (y === yRoof && ax === 0) return PAL.palate;
+        return serpentShade(x, y, z, v, u);
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? serpentShade(x, y, z, v, u) : c;
+    });
     mouth.dentition(draw, true);
+    // Interior-only throat bulkhead at z = 50 strictly enclosed above scale underside (y = 22)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 23; y <= 27; y++) draw.point(x, y, 50, mouth.meta.throat);
+      draw.point(x, 22, 50, PAL.scaleDeep);
+    }
+    // Vaulted interior palate strictly enclosed under serpent snout bridge and side walls
+    for (let z = 57; z <= 64; z++) {
+      for (let x = -3; x <= 3; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 29 : ax === 1 ? 28 : ax === 2 ? 27 : 26;
+        for (let y = 19; y < yRoof; y++) setMat(x, y, z, 0, 0);
+        if (ax === 0) {
+          draw.point(0, yRoof, z, PAL.palate);
+          draw.point(0, yRoof + 1, z, PAL.scaleDeep);
+        } else {
+          for (let y = yRoof; y <= 29; y++) draw.point(x, y, z, PAL.scaleDeep);
+        }
+      }
+    }
+    for (let z = 65; z <= 67; z++) {
+      draw.point(0, 29, z, PAL.scaleDeep);
+    }
     drawDorsalFin(draw, profile, 44, 52, 6, false);
 
     // Swept-back crystalline glacier brow horns & cheek fin spines
@@ -325,10 +361,36 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW (independent articulated lower frost jaw carved by oralSculpt + chin ice spikes)
   part('jaw', 'head', [0, 25, 50], [-10, 17, 48], [10, 29, 69], (draw) => {
-    draw.loft(profile, 49, 67, mouth.lower);
+    const isOral = (c) => c === mouth.meta.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
+    draw.loft(profile, 49, 67, (x, y, z, v, u, depth) => {
+      if (z >= 57 && z <= 64 && Math.abs(x) <= 3) {
+        const ax = Math.abs(x);
+        const troughY = ax === 0 ? 23 : ax === 1 ? 24 : ax === 2 ? 25 : 26;
+        if (y > troughY) return null;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? serpentShade(x, y, z, v, u) : c;
+    });
     mouth.dentition(draw, false);
+    // Interior-only cupped tongue trough strictly enclosed by scale chin (y = 22) and jaw walls
+    for (let z = 57; z <= 64; z++) {
+      for (let x = -3; x <= 3; x++) {
+        const ax = Math.abs(x);
+        const troughY = ax === 0 ? 23 : ax === 1 ? 24 : ax === 2 ? 25 : 26;
+        draw.point(x, 22, z, PAL.scaleDeep);
+        if (ax === 0) {
+          draw.point(0, troughY, z, PAL.tongue);
+        } else {
+          for (let y = 23; y <= troughY; y++) draw.point(x, y, z, PAL.scaleDeep);
+        }
+      }
+    }
+    for (let z = 65; z <= 67; z++) {
+      draw.point(0, 23, z, PAL.scaleDeep);
+    }
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-2.305, 25, 50, 1.75], [2.305, 25, 50, 1.75]], mouth.meta.gum);
+    draw.rod([[-2.305, 25, 50, 1.75], [2.305, 25, 50, 1.75]], PAL.scaleDeep);
     // Frosted chin ice-crest barbels
     draw.rod(
       [
@@ -347,17 +409,19 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 6. SEGMENT_2 (parent: segment_1, z = -24..-6)
-  part('segment_2', 'segment_1', [0, 14, -6], [-12, 3, -27], [12, 34, 4], (draw) => {
+  part('segment_2', 'segment_1', [0, 14, -6], [-12, 3, -27], [12, 34, 6], (draw) => {
     plugSeg2.draw(draw.loft, PAL.scaleDeep);
+    draw.rod([[0, 14, -8, 6.2], [0, 14, 2, 5.6]], PAL.scaleDeep);
     draw.loft(profile, -24, -6, serpentShade);
     drawDorsalFin(draw, profile, -24, -6, 7, false);
   });
 
   // 7. SEGMENT_3 (parent: segment_2, z = -42..-24)
-  part('segment_3', 'segment_2', [0, 14, -24], [-11, 3, -45], [11, 33, -15], (draw) => {
+  part('segment_3', 'segment_2', [0, 14, -24], [-11, 3, -45], [11, 33, -10], (draw) => {
     plugSeg3.draw(draw.loft, PAL.scaleDeep);
+    draw.rod([[0, 14, -27, 7.2], [0, 14, -14, 6.4]], PAL.scaleDeep);
     draw.loft(profile, -42, -24, serpentShade);
-    drawDorsalFin(draw, profile, -42, -24, 6, false);
+    drawDorsalFin(draw, profile, -42, -22, 6, false);
   });
 
   // 8. TAIL_0 (parent: segment_3, z = -62..-42)
@@ -375,10 +439,11 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 10. TAIL_2 (parent: tail_1, z = -102..-82, broad bioluminescent caudal tail fin fan)
-  part('tail_2', 'tail_1', [0, 17, -82], [-6, 1, -106], [6, 36, -75], (draw) => {
+  part('tail_2', 'tail_1', [0, 17, -82], [-6, 1, -106], [6, 36, -70], (draw) => {
     plugTail2.draw(draw.loft, PAL.scaleDeep);
+    draw.rod([[0, 17, -85, 5.2], [0, 17, -72, 4.6]], PAL.scaleDeep);
     draw.loft(profile, -102, -82, serpentShade);
-    drawDorsalFin(draw, profile, -102, -82, 11, true);
+    drawDorsalFin(draw, profile, -102, -83, 11, true);
 
     // Sweeping vertical tail fin blade extending past z = -102 to -105
     for (let z = -105; z <= -95; z++) {

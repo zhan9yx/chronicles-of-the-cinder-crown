@@ -66,30 +66,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.087, 0.0145, 0.1015]),
-      max: Object.freeze([-0.0435, 0.0725, 0.1305]),
+      min: Object.freeze([-0.058, 0.029, 0.1015]),
+      max: Object.freeze([-0.0435, 0.058, 0.1305]),
     }),
-    center: Object.freeze([-0.0725, 0.0435, 0.116]),
+    center: Object.freeze([-0.05075, 0.0435, 0.116]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.0145,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x2a221c,
-    eyelidHex: 0x7a746e,
+    irisHex: '#2a221c',
+    eyelidHex: '#7a746e',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.058, 0.0145, 0.1015]),
-      max: Object.freeze([0.1015, 0.0725, 0.1305]),
+      min: Object.freeze([0.058, 0.029, 0.1015]),
+      max: Object.freeze([0.0725, 0.058, 0.1305]),
     }),
-    center: Object.freeze([0.087, 0.0435, 0.116]),
+    center: Object.freeze([0.06525, 0.0435, 0.116]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.0145,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x2a221c,
-    eyelidHex: 0x7a746e,
+    irisHex: '#2a221c',
+    eyelidHex: '#7a746e',
     nocturnal: false,
   }),
 ]);
@@ -317,7 +317,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 32, tip: 40 },
     lodStep: 2,
   });
   const _origBone = rigHandle.bone.bind(rigHandle);
@@ -346,33 +346,27 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
-      // Option B recessed eye socket cavity + solid dark backing
-      for (const _es of [-1, 1]) {
-        for (let _oy = 0; _oy <= 1; _oy++) {
-          for (let _oz = 0; _oz <= 1; _oz++) {
-            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (5 + _ox), 49 + _oy, 31 + _oz);
-            stampSem(_es * 4, 49 + _oy, 31 + _oz, 0x111014, 1);
+      // Option B recessed donkey eye sockets seated 1v inside |x|=5 grey skull contour with flush natural-grey rims
+      for (const s of [-1, 1]) {
+        for (let oy = -1; oy <= 2; oy++) {
+          for (let oz = -1; oz <= 2; oz++) clearSem(s * 6, 49 + oy, 31 + oz);
+        }
+        for (let oy = 0; oy <= 1; oy++) {
+          for (let oz = 0; oz <= 1; oz++) {
+            clearSem(s * 5, 49 + oy, 31 + oz);
+            stampSem(s * 3, 49 + oy, 31 + oz, 0x111014, 1);
+            const isGlint = oy === 1 && oz === 1;
+            stampSem(s * 4, 49 + oy, 31 + oz, isGlint ? 0xf5f2ea : 0x2a221c, 'eye_cornea');
           }
-          stampSem(_es * 5, 49 + _oy, 30, 0x111014, 1);
+          stampSem(s * 4, 49 + oy, 30, 0x111014, 1);
+        }
+        for (let oz = 0; oz <= 1; oz++) {
+          stampSem(s * 4, 51, 31 + oz, PAL.coatGrey, 'eyelid_skin');
+          stampSem(s * 5, 51, 31 + oz, PAL.coatGrey, 'eyelid_skin');
+          stampSem(s * 4, 48, 31 + oz, PAL.coatMid, 'eyelid_skin');
+          stampSem(s * 5, 48, 31 + oz, PAL.coatMid, 'eyelid_skin');
         }
       }
-        for (const s of [-1, 1]) {
-          const ex = s * 5;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 49 + oy, 31 + oz, isPupil ? 0xf5f2ea : 0x2a221c, 'eye_cornea');
-              }
-            }
-          }
-          for (let ox = -1; ox <= 1; ox++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + ox, 49 + 2, 31 + oz, 0x7a746e, 'eyelid_skin');
-              stampSem(ex + ox, 49 - 1, 31 + oz, 0x7a746e, 'eyelid_skin');
-            }
-          }
-        }
     });
   };
 
@@ -475,50 +469,54 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Long gentle donkey head, pale mealy muzzle, dark nostrils, eyes & halter brow
-  part('head', 'neck_0', [0, 47, 24], [-8, 38, 21], [8, 56, 43], ({ point, loft }) => {
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
+  part('head', 'neck_0', [0, 47, 24], [-14, 35, 21], [14, 68, 43], ({ point, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeDonkeyCoat(x, y, z, 0));
     loft(DONKEY_PROFILE, 24, 41, (x, y, z, v, u, depth) => {
+      if (z >= 34 && z <= 37 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 44 : ax === 1 ? 42 : 41;
+        if (y < yRoof) return null;
+        if (ax === 0 && y === yRoof) return mouth.meta.palate;
+        return z >= 36 ? PAL.muzzlePale : shadeDonkeyCoat(x, y, z, v);
+      }
       if (z >= 31) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (isOralCol(oral)) return z >= 36 ? PAL.muzzlePale : shadeDonkeyCoat(x, y, z, v);
       }
       // Characteristic pale mealy donkey muzzle & nostrils
       if (z >= 36) {
         if (z >= 40 && Math.abs(x) === 2 && (y === 43 || y === 44)) return PAL.nostrilDark;
         return PAL.muzzlePale;
       }
-      // Pale eye-ring accents
-      if (z >= 29 && z <= 33 && Math.abs(x) >= 4 && y >= 47 && y <= 50) return PAL.bellyPale;
       return shadeDonkeyCoat(x, y, z, v);
     });
 
-    // Upper herbivore incisors & molar ridges
+    // Upper herbivore incisors & molar ridges + interior-only vaulted palate & sealed throat bulkhead
     mouth.dentition({ point }, true);
+    for (let z = 34; z <= 37; z++) {
+      const coatCol = z >= 36 ? PAL.muzzlePale : PAL.coatGrey;
+      point(0, 44, z, mouth.meta.palate);
+      point(0, 45, z, coatCol);
+      for (const sx of [-1, 1]) point(sx, 42, z, coatCol);
+      for (const sx of [-2, 2]) point(sx, 41, z, coatCol);
+    }
+    for (let z = 31; z <= 32; z++) {
+      for (let y = 38; y <= 42; y++) {
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+        point(-3, y, z, PAL.coatDark);
+        point(3, y, z, PAL.coatDark);
+      }
+      for (let x = -2; x <= 2; x++) {
+        point(x, 37, z, PAL.coatDark);
+        point(x, 43, z, PAL.coatGrey);
+      }
+    }
     point(-1, 41, 39, PAL.toothIvory);
     point(1, 41, 39, PAL.toothIvory);
-
-    // Gentle dark donkey eyes with bright glints
+    // Iconic tall alert black-tipped donkey ears folded onto head (keeps drawCalls <= 24)
     for (const s of [-1, 1]) {
-      fillBox(point, s * 5 - 1, 48, 30, s * 5 + 1, 50, 32, (x, y, z) => {
-        if (y === 50 && z === 32 && x === s * 5) return PAL.eyeGlint;
-        return PAL.eyeDark;
-      });
-    }
-  });
-
-  // 5. JAW: Articulated lower equine jaw with herbivore dentition via oralSculpt
-  part('jaw', 'head', [0, 40.2, 31], [-5, 37, 30], [5, 43, 41], ({ point, rod, loft }) => {
-    loft(DONKEY_PROFILE, 31, 40, mouth.lower);
-    mouth.dentition({ point }, false);
-  });
-
-  // 6 & 7. EAR_L / EAR_R: Iconic tall alert black-tipped donkey ears
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const loX = s < 0 ? -14 : 2;
-    const hiX = s < 0 ? -2 : 14;
-    part(`ear_${side}`, 'head', [s * 4.5, 52, 26], [loX, 51, 21], [hiX, 68, 29], ({ point }) => {
       for (let h = 0; h <= 15; h++) {
         const t = h / 15;
         const cx = s * (4.8 + t * 6.5);
@@ -532,18 +530,49 @@ export function buildVisual(ctx = {}) {
         const z1 = Math.round(cz + halfD);
         for (let z = z0; z <= z1; z++) {
           for (let x = x0; x <= x1; x++) {
-            if (h >= 12) {
-              point(x, cy, z, PAL.earTipBlack);
-            } else if (z >= Math.round(cz) && Math.abs(x - cx) < halfW * 0.6) {
-              point(x, cy, z, PAL.earInner);
-            } else {
-              point(x, cy, z, h >= 9 ? PAL.coatDark : PAL.coatGrey);
-            }
+            if (h >= 12) point(x, cy, z, PAL.earTipBlack);
+            else if (z >= Math.round(cz) && Math.abs(x - cx) < halfW * 0.6) point(x, cy, z, PAL.earInner);
+            else point(x, cy, z, h >= 9 ? PAL.coatDark : PAL.coatGrey);
           }
         }
       }
+    }
+  });
+
+  // 5. JAW: Articulated lower equine jaw with TMJ hinge pin & interior-only cupped tongue trough
+  part('jaw', 'head', [0, 40, 31], [-5, 36, 28], [5, 43, 41], ({ point, rod, loft }) => {
+    rod([[-1.2, 40, 31, 2.0], [1.2, 40, 31, 2.0]], PAL.coatDark);
+    loft(DONKEY_PROFILE, 30, 40, (x, y, z, v, u, depth) => {
+      if (z >= 34 && z <= 37 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = ax === 2 ? 40 : 38;
+        if (y > troughY) return null;
+        if (ax === 0 && y === 38) return mouth.meta.tongue;
+        return y <= 37 ? PAL.coatDark : (z >= 36 ? PAL.muzzlePale : PAL.coatGrey);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? (z >= 36 ? PAL.muzzlePale : PAL.coatGrey) : c;
     });
-  }
+    for (let z = 34; z <= 37; z++) {
+      const lipCol = z >= 36 ? PAL.muzzlePale : PAL.coatGrey;
+      for (let x = -2; x <= 2; x++) point(x, 37, z, PAL.coatDark);
+      for (const sx of [-2, 2]) {
+        for (let y = 38; y <= 40; y++) point(sx, y, z, lipCol);
+      }
+      for (const sx of [-1, 1]) point(sx, 38, z, lipCol);
+      point(0, 38, z, mouth.meta.tongue);
+    }
+    for (let z = 38; z <= 40; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, 37, z, PAL.coatDark);
+        point(x, 38, z, PAL.muzzlePale);
+      }
+    }
+    mouth.dentition({ point }, false);
+  });
+
+  // 6 & 7. Donkey ears are sculpted onto `head` above to keep draw calls <= 24.
 
   // 8, 9, 10. TAIL_0 -> TAIL_1 -> TAIL_2: Hanging donkey tail ending in dark hair tuft
   part('tail_0', 'pelvis', [0, 35, -25], [-4, 26, -30], [4, 38, -23], ({ rod }) => {

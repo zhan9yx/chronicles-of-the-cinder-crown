@@ -313,7 +313,7 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 22, tip: 29 },
     limits: CATFISH_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? CATFISH_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? CATFISH_MOTION_PROFILE,
@@ -468,17 +468,37 @@ export function buildVisual(ctx = {}) {
     [12, 23, 38],
     ({ point, clear, loft }) => {
       headPlug.draw(loft, PAL.skinMud);
-      // Solid cranial throat housing behind jaw hinge (zero throat leaks)
-      fillEllipsoid(point, 0, 13, 17.5, 9.6, 8.2, 6.4, (x, y, z) =>
-        z <= jawHinge[2] ? PAL.throat : null
-      );
-
       loft(CATFISH_SECTIONS, 18, 36, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 35) {
-          return mouth.upper(x, y, z, v, u, depth);
+          const c = mouth.upper(x, y, z, v, u, depth);
+          if (c == null) return null;
+          if (c === mouth.meta.throat || c === PAL.throat || c === PAL.palate || c === PAL.gum) {
+            return shadeCatfishHead(x, y, z);
+          }
+          return c;
         }
         return shadeCatfishHead(x, y, z);
       });
+
+      // Interior-only sealed throat bulkhead (z = 18..19) & enclosed vaulted palate (z = 24..26)
+      for (let z = 18; z <= 19; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 10; y <= 14; y++) point(x, y, z, mouth.meta.throat);
+          point(x, 9, z, PAL.bellyPale);
+        }
+      }
+      for (let z = 24; z <= 26; z++) {
+        for (let y = 4; y < 16; y++) clear(0, y, z);
+        point(0, 16, z, PAL.palate);
+        point(0, 17, z, shadeCatfishHead(0, 17, z));
+        for (const s of [-1, 1]) {
+          for (let y = 4; y < 14; y++) clear(s, y, z);
+          for (let y = 14; y <= 16; y++) point(s, y, z, shadeCatfishHead(s, y, z));
+          for (let y = 4; y < 13; y++) clear(s * 2, y, z);
+          for (let y = 13; y <= 16; y++) point(s * 2, y, z, shadeCatfishHead(s * 2, y, z));
+        }
+      }
+      point(0, 16, 27, shadeCatfishHead(0, 16, 27));
 
       mouth.dentition({ point }, true);
 
@@ -513,9 +533,28 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(4), evenLo(15)],
     [10, 17, 37],
     ({ point, loft, rod }) => {
-      loft(CATFISH_SECTIONS, jawHinge[2], 35, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
+      loft(CATFISH_SECTIONS, jawHinge[2], 35, (x, y, z, v, u, depth) => {
+        if (z >= 24 && z <= 26 && Math.abs(x) <= 2) {
+          const troughY = Math.abs(x) === 2 ? 12 : 10;
+          if (y > troughY) return null;
+          if (x === 0 && y === 10) return PAL.tongue;
+          return shadeCatfishHead(x, y, z);
+        }
+        const c = mouth.lower(x, y, z, v, u, depth);
+        if (c == null) return null;
+        if (c === PAL.tongue || c === PAL.gum) return shadeCatfishHead(x, y, z);
+        return c;
+      });
+      for (let z = 24; z <= 26; z++) {
+        point(0, 9, z, PAL.bellyPale);
+        point(0, 10, z, PAL.tongue);
+        for (const s of [-1, 1]) {
+          point(s, 9, z, PAL.bellyPale);
+          point(s, 10, z, PAL.bellyPale);
+          for (let y = 9; y <= 12; y++) point(s * 2, y, z, shadeCatfishHead(s * 2, y, z));
+        }
+      }
+      point(0, 10, 27, PAL.bellyPale);
       mouth.dentition({ point }, false);
     }
   );
@@ -673,14 +712,15 @@ export function buildVisual(ctx = {}) {
       `fin_pelvic_${side}`,
       'spine_1',
       [s * 5, 6, 1],
-      [evenLo(s < 0 ? -12 : 3), 0, evenLo(-8)],
-      [s < 0 ? -3 : 12, 9, 4],
+      [evenLo(s < 0 ? -12 : 0), 0, evenLo(-8)],
+      [s < 0 ? 0 : 12, 11, 4],
       ({ point, rod }) => {
         rod(
           [
-            [s * 4.8, 6.4, 1.0, 1.25],
-            [s * 7.0, 3.0, -2.5, 1.05],
-            [s * 8.2, 1.2, -5.5, 0.9],
+            [s * 2.0, 8.8, 1.0, 2.2],
+            [s * 4.8, 6.4, 1.0, 1.5],
+            [s * 7.0, 3.0, -2.5, 1.15],
+            [s * 8.2, 1.2, -5.5, 0.95],
           ],
           (x, y) => (y <= 2 ? PAL.finEdge : PAL.finDark)
         );

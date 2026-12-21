@@ -258,7 +258,7 @@ export function buildVisual(ctx = {}) {
   const plugT2 = loftSocketPlug(carpProfile, -31, 1, 0.44, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 25, tip: 31 },
     limits: CARP_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -276,7 +276,14 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD (bronze operculum, amber eyes, paired long golden carp whiskers, upper snout)
   partMat(model.bone, 'head', 'spine_0', [0, 13, 16], [-9, 4, 10], [9, 22, 36], (draw) => {
     plugHead.draw(draw.loft, PALETTE.bronzeDeep);
-    draw.loft(carpProfile, 16, 31, mouth.upper);
+    draw.loft(carpProfile, 16, 31, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PALETTE.palate || c === PALETTE.gum) {
+        return shadeCarpBody(x, y, z, v, u);
+      }
+      return c;
+    });
 
     for (const s of [-1, 1]) {
       // Option B micro-recessed living amber carp eyes (clear static -> backing -> recessed cornea -> brow shutter)
@@ -323,18 +330,57 @@ export function buildVisual(ctx = {}) {
         PALETTE.whiskerTip,
       );
     }
+    // Interior-only sealed throat bulkhead (z = 22) & enclosed vaulted upper palate (z = 27..28)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 8; y <= 12; y++) draw.point(x, y, 22, mouth.meta.throat);
+      draw.point(x, 7, 22, PALETTE.bellyCream);
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 8; y <= 12; y++) draw.point(s * 3, y, 22, shadeCarpBody(s * 3, y, 22, 0, s));
+    }
+    for (let z = 27; z <= 28; z++) {
+      for (let y = 4; y < 13; y++) draw.clear(0, y, z);
+      draw.point(0, 13, z, mouth.meta.palate);
+      draw.point(0, 14, z, shadeCarpBody(0, 14, z, 0.8, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 4; y < 11; y++) draw.clear(s, y, z);
+        for (let y = 11; y <= 13; y++) draw.point(s, y, z, shadeCarpBody(s, y, z, 0.2, s * 0.3));
+        for (let y = 4; y < 10; y++) draw.clear(s * 2, y, z);
+        for (let y = 10; y <= 13; y++) draw.point(s * 2, y, z, shadeCarpBody(s * 2, y, z, 0.0, s * 0.6));
+      }
+    }
+    draw.point(0, 13, 29, shadeCarpBody(0, 13, 29, 0.8, 0));
   });
 
   // 3. JAW (articulated bottom-foraging lower carp lip/jaw via oralSculpt)
-  part('jaw', 'head', hinge, [-4, 6, 20], [4, 14, 32], (draw) => {
-    draw.loft(carpProfile, 22, 30, mouth.lower);
+  partMat(model.bone, 'jaw', 'head', hinge, [-4, 6, 23], [4, 14, 32], (draw) => {
+    draw.loft(carpProfile, 23, 30, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PALETTE.tongue || c === PALETTE.gum) return shadeCarpBody(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 27; z <= 28; z++) {
+      for (let y = 9; y <= 14; y++) draw.clear(0, y, z);
+      draw.point(0, 7, z, PALETTE.bellyCream);
+      draw.point(0, 8, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 9; y <= 14; y++) draw.clear(s, y, z);
+        draw.point(s, 7, z, PALETTE.bellyCream);
+        draw.point(s, 8, z, PALETTE.bellyCream);
+        for (let y = 11; y <= 14; y++) draw.clear(s * 2, y, z);
+        for (let y = 7; y <= 10; y++) draw.point(s * 2, y, z, PALETTE.bellyCream);
+      }
+    }
+    draw.point(0, 8, 29, PALETTE.bellyCream);
   });
 
   // 4-5. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) — broad rounded golden-vermilion fans
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    const xLo = s < 0 ? -15 : 4;
-    const xHi = s < 0 ? -4 : 15;
+    const xLo = s < 0 ? -15 : 1;
+    const xHi = s < 0 ? -1 : 15;
     part(`fin_${tag}`, 'spine_0', [s * 6, 8, 13], [xLo, 3, 2], [xHi, 12, 16], (draw) => {
+      draw.rod([[s * 3.0, 9.2, 12.5, 2.0], [s * 6.0, 8.2, 13.0, 1.5]], PALETTE.finAmber);
       for (let i = 0; i <= 8; i++) {
         const t = i / 8;
         const x = s * (6 + i);
@@ -385,9 +431,10 @@ export function buildVisual(ctx = {}) {
 
   // 8-9. PAIRED VENTRAL PELVIC FINS (`pelvic_L`, `pelvic_R`) touching y = 0 cleanly
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    const xLo = s < 0 ? -9 : 1;
-    const xHi = s < 0 ? -1 : 9;
-    part(`pelvic_${tag}`, 'spine_1', [s * 3, 6, 1], [xLo, 0, -9], [xHi, 8, 3], (draw) => {
+    const xLo = s < 0 ? -9 : 0;
+    const xHi = s < 0 ? 0 : 9;
+    part(`pelvic_${tag}`, 'spine_1', [s * 3, 6, 1], [xLo, 0, -9], [xHi, 11, 3], (draw) => {
+      draw.rod([[s * 1.5, 8.5, 0.5, 1.9], [s * 2.8, 5.4, 0.5, 1.4]], PALETTE.finRedWash);
       for (let i = 0; i <= 5; i++) {
         const t = i / 5;
         const x = s * Math.round(2.5 + t * 4.5);

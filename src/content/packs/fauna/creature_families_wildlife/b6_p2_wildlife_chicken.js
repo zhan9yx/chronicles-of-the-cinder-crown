@@ -290,7 +290,7 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     limits: CHICKEN_JOINT_LIMITS,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 19, tip: 24 },
     solve(n, t, clip) {
       const isPeck = clip === 'graze' || clip === 'attack_bite';
       const isCrow = clip === 'roar';
@@ -373,10 +373,10 @@ export function build(ctx = {}) {
       for (let y = 36; y <= 39; y += 1) {
         for (let z = 18; z <= 19; z += 1) point(sx * 2, y, z, EYE_PUPIL);
       }
-      for (const dx of [3, 4]) {
+      for (const dx of [2, 3]) {
         for (let y = 36; y <= 37; y += 1) {
           for (let z = 18; z <= 19; z += 1) {
-            const col = (y === 37 && z === 19 && dx === 4) ? 0xfaf5e8 : (z === 19 ? EYE_PUPIL : EYE_AMBER);
+            const col = (y === 37 && z === 19 && dx === 3) ? 0xfaf5e8 : (z === 19 ? EYE_PUPIL : EYE_AMBER);
             point(sx * dx, y, z, col, 'eye_cornea');
           }
         }
@@ -390,16 +390,48 @@ export function build(ctx = {}) {
       }
       for (let z = 18; z <= 19; z += 1) point(sx * 4, 40, z, FEATHER_RUSSET(sx * 4, 40, z));
     }
+    // Interior-only throat bulkhead at z = 18 (enclosed in amber head) + vaulted interior palate at z = 21
+    for (let x = -2; x <= 2; x += 1) {
+      for (let y = 33; y <= 37; y += 1) point(x, y, 18, mouth.meta.throat);
+      point(x, 32, 18, FEATHER_AMBER(x, 32, 18));
+      const ax = Math.abs(x);
+      const roofY = ax === 0 ? 36 : ax === 1 ? 34 : 33;
+      for (let y = 29; y < roofY; y += 1) clear(x, y, 21);
+      if (ax === 0) {
+        point(0, roofY, 21, mouth.meta.palate);
+        point(0, roofY + 1, 21, BEAK_GOLD(0, roofY + 1, 21));
+      } else {
+        for (let y = roofY; y <= 36; y += 1) point(x, y, 21, FEATHER_AMBER(x, y, 21));
+      }
+    }
+    point(0, 36, 22, BEAK_GOLD(0, 36, 22));
+    for (const s of [-1, 1]) point(s * 3, 33, 18, FEATHER_AMBER(s * 3, 33, 18));
   });
 
   // 4. Jaw: Compact Articulated Lower Beak Mandible (no oversized condyle or teeth)
-  add('jaw', 'head', [0, 35, 19], [-3, 32, 19], [3, 36, 26], ({ point, rod, loft }) => {
-    rod([[-0.8, 34.8, 19, 0.65], [0.8, 34.8, 19, 0.65]], ORAL_GUM);
-    loft(BODY_PROFILE, 20, 25, (x, y, z, v, u) => {
+  sculptBoneWithMat(builder, 'jaw', 'head', [0, 35, 18], [-3, 31, 18], [3, 36, 26], ({ point, rod, loft, clear }) => {
+    rod([[-0.8, 34.8, 19, 0.65], [0.8, 34.8, 19, 0.65]], FEATHER_AMBER(0, 35, 19));
+    loft(BODY_PROFILE, 22, 25, (x, y, z, v, u) => {
       if (y >= MOUTH_LIP(z)) return null;
       return z >= 23 ? BEAK_TIP(x, y, z) : BEAK_GOLD(x, y, z);
     });
     point(0, 34, 25, BEAK_TIP(0, 34, 25));
+    // Solid TMJ anchor tucked inside amber skull (z = 18..20)
+    for (let z = 18; z <= 20; z += 1) {
+      for (let x = -1; x <= 1; x += 1) {
+        for (let y = 34; y <= 35; y += 1) point(x, y, z, FEATHER_AMBER(x, y, z));
+      }
+    }
+    // Interior-only cupped tongue trough at z = 21 enclosed by amber chin & beak walls
+    for (let x = -2; x <= 2; x += 1) {
+      for (let y = 31; y <= 36; y += 1) clear(x, y, 21);
+    }
+    point(0, 32, 21, FEATHER_AMBER(0, 32, 21));
+    point(0, 33, 21, mouth.meta.tongue);
+    for (const s of [-1, 1]) {
+      for (let y = 32; y <= 35; y += 1) point(s, y, 21, BEAK_GOLD(s, y, 21));
+    }
+    point(0, 33, 22, BEAK_GOLD(0, 33, 22));
   });
 
   // 5. Layered Upright Arched Tail Feathers (`tail`)

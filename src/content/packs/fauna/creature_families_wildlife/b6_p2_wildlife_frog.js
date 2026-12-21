@@ -389,7 +389,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 16, tip: 22 },
     solve(n, t, clip) {
       const isCroak = clip === 'roar' || clip === 'special';
       const isHop = clip === 'hop' || clip === 'run' || clip === 'attack_pounce';
@@ -422,8 +422,15 @@ export function build(ctx = {}) {
   });
 
   // 2. Head: Broad Amphibian Snout, Bulging Golden Dorsal Eyes & Tympanum Discs
-  sculptMatBone(builder, 'head', 'torso', [0, 12, 12], [-12, 6, 6], [12, 24, 25], ({ point, loft }) => {
-    loft(BODY_PROFILE, 12, 24, mouth.upper);
+  sculptMatBone(builder, 'head', 'torso', [0, 12, 12], [-12, 6, 6], [12, 24, 25], ({ point, clear, loft }) => {
+    loft(BODY_PROFILE, 12, 24, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeFrogSkin(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, true);
     headToTorsoPlug.draw(loft, SKIN_MOSS);
 
@@ -458,14 +465,59 @@ export function build(ctx = {}) {
         }
       }
     }
+    // Interior-only sealed throat bulkhead at z = 13 wrapped in moss frog skin
+    for (let x = -2; x <= 2; x += 1) {
+      for (let y = 7; y <= 11; y += 1) point(x, y, 13, mouth.meta.throat);
+      point(x, 6, 13, SKIN_MOSS(x, 6, 13));
+    }
+    for (let y = 7; y <= 11; y += 1) {
+      for (const sx of [-3, 3]) point(sx, y, 13, SKIN_MOSS(sx, y, 13));
+    }
+    // Interior-only vaulted upper palate (z = 18..19) strictly at x = 0 beneath emerald snout
+    for (let z = 18; z <= 19; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 12 : 10;
+        for (let y = 6; y < roofY; y += 1) clear(x, y, z);
+        if (ax === 0) {
+          point(0, roofY, z, ORAL_PALATE);
+          point(0, roofY + 1, z, SKIN_EMERALD(0, roofY + 1, z));
+        } else {
+          for (let y = roofY; y <= 12; y += 1) point(x, y, z, SKIN_MOSS(x, y, z));
+        }
+      }
+    }
+    point(0, 12, 20, SKIN_EMERALD(0, 12, 20));
+    for (let z = 18; z <= 22; z += 1) clear(0, 9, z);
   });
 
   // 3. Jaw: Wide Articulated Lower Frog Mouth & Snap Tongue
-  add('jaw', 'head', [0, 9, 13], [-10, 5, 11], [10, 12, 24], ({ point, rod, loft }) => {
+  sculptMatBone(builder, 'jaw', 'head', [0, 9, 13], [-10, 5, 11], [10, 12, 24], ({ point, clear, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-3.446, 9.6, 13, 2.5], [3.446, 9.6, 13, 2.5]], mouth.meta.gum);
-    loft(BODY_PROFILE, 13, 23, mouth.lower);
+    rod([[-3.446, 9.6, 13, 2.5], [3.446, 9.6, 13, 2.5]], SKIN_MOSS(0, 9, 13));
+    loft(BODY_PROFILE, 13, 23, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeFrogSkin(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, false);
+    for (let z = 18; z <= 19; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const topY = ax <= 1 ? 7 : 9;
+        for (let y = topY + 1; y <= 12; y += 1) clear(x, y, z);
+        point(x, 6, z, SAC_CREAM(x, 6, z));
+        if (ax === 0) {
+          point(0, topY, z, ORAL_TONGUE);
+        } else {
+          for (let y = 7; y <= topY; y += 1) point(x, y, z, SKIN_MOSS(x, y, z));
+        }
+      }
+    }
+    point(0, 7, 20, SAC_CREAM(0, 7, 20));
   });
 
   // 4. Inflatable Cream-Yellow Vocal Sac (`vocal_sac` under throat)

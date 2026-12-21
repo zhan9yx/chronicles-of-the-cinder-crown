@@ -99,7 +99,7 @@ export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'graze',
   hearing: 'cat',
-  strideHz: 2.65,
+  strideHz: 2.35,
   breathHz: 1.02,
   breath: 0.020,
   sway: 0.044,
@@ -295,7 +295,7 @@ export function buildEmeraldboughWhiteFerretRig(id = ASSET_ID, ctx = {}) {
   const plugHead = loftSocketPlug(HEAD_PROFILE, 21, 1, 0.36, 2);
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 27, tip: 33 },
     limits: FERRET_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -381,8 +381,35 @@ function sculptorWithEyeMat(r) {
   // 3. HEAD: Triangular mustelid head with bright dark eyes, rosy pink nose & oralSculpt upper jaw
   part('head', 'neck_0', [0, 20, 21], [-8, 14, 19], [8, 27, 36], (draw) => {
     plugHead.draw(draw.loft, PAL.ivoryMain);
-    draw.loft(HEAD_PROFILE, 21, 34, mouth.upper);
+    draw.loft(HEAD_PROFILE, 21, 34, (x, y, z, v, u, depth) => {
+      if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
+        const yRoof = Math.abs(x) <= 1 ? 20 : 18;
+        if (y < yRoof) return null;
+      }
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return headCoatShade(x, y, z, v);
+      }
+      return col;
+    });
     mouth.dentition(draw, true);
+    for (let z = 29; z <= 30; z++) {
+      for (const sx of [-2, 2]) {
+        for (let y = 18; y <= 20; y++) draw.point(sx, y, z, headCoatShade(sx, y, z, 0));
+      }
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 20, z, x === 0 ? mouth.meta.palate : headCoatShade(x, 20, z, 0));
+        draw.point(x, 21, z, headCoatShade(x, 21, z, 0.8));
+      }
+    }
+    for (let z = 26; z <= 27; z++) {
+      for (let x = -3; x <= 3; x++) draw.point(x, 14, z, headCoatShade(x, 14, z, -0.9));
+      for (let y = 15; y <= 19; y++) {
+        for (const sx of [-3, 3]) draw.point(sx, y, z, headCoatShade(sx, y, z, 0));
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
 
     // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
     for (const _es of [-1, 1]) {
@@ -423,7 +450,30 @@ function sculptorWithEyeMat(r) {
 
   // 4. JAW: Articulated lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 17, 26], [-4, 14, 24], [4, 19, 34], (draw) => {
-    draw.loft(HEAD_PROFILE, 25, 33, mouth.lower);
+    draw.loft(HEAD_PROFILE, 25, 33, (x, y, z, v, u, depth) => {
+      if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 17 : 15;
+        if (y > yTop) return null;
+      }
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.tongue || col === mouth.meta.gum) {
+        return headCoatShade(x, y, z, v);
+      }
+      return col;
+    });
+    for (let z = 29; z <= 30; z++) {
+      for (const sx of [-2, 2]) {
+        for (let y = 14; y <= 17; y++) draw.point(sx, y, z, headCoatShade(sx, y, z, -0.5));
+      }
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 14, z, headCoatShade(x, 14, z, -0.9));
+        draw.point(x, 15, z, x === 0 ? mouth.meta.tongue : headCoatShade(x, 15, z, -0.5));
+      }
+    }
+    for (let z = 31; z <= 32; z++) {
+      for (let x = -1; x <= 1; x++) draw.point(x, 15, z, headCoatShade(x, 15, z, -0.7));
+    }
   });
 
   // 5. ROUNDED ROSY-LINED EARS (`ear_L`, `ear_R`)
@@ -493,13 +543,14 @@ function sculptorWithEyeMat(r) {
     const side = s < 0 ? 'L' : 'R';
     for (const front of [true, false]) {
       const tag = (front ? 'F' : 'B') + side;
-      const lx = s * 4.8;
-      const lz = front ? 10.5 : -15.5;
-      const kneeZ = front ? lz - 1.0 : lz - 1.8;
+      const lx = s * 5;
+      const lz = front ? 11 : -15;
+      const kneeZ = front ? lz - 1 : lz - 2;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 10.5, lz], [lx - 4, 5, lz - 5], [lx + 4, 14, lz + 5], (draw) => {
+      part(`leg_${tag}_upper`, 'torso', [lx, 11, lz], [lx - 4, 5, lz - 5], [lx + 4, 15, lz + 5], (draw) => {
         draw.rod(
           [
+            [lx - s * 2.0, 12.2, lz, front ? 3.0 : 3.5],
             [lx, 11.5, lz, front ? 2.6 : 3.2],
             [lx, 8.6, kneeZ, 2.3],
             [lx, 6.2, kneeZ, 2.0],
@@ -508,18 +559,18 @@ function sculptorWithEyeMat(r) {
         );
       });
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 6.0, kneeZ], [lx - 3, 2, lz - 4], [lx + 3, 8, lz + 4], (draw) => {
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 6, kneeZ], [lx - 3, 2, lz - 4], [lx + 3, 8, lz + 4], (draw) => {
         draw.rod(
           [
             [lx, 6.2, kneeZ, 1.9],
             [lx, 4.0, lz, 1.7],
-            [lx, 2.2, lz + 0.8, 1.6],
+            [lx, 2.2, lz + 1, 1.6],
           ],
           PAL.ivorySoft,
         );
       });
 
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.0, lz + 0.8], [lx - 3, 0, lz - 2], [lx + 3, 4, lz + 5], (draw) => {
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2, lz + 1], [lx - 3, 0, lz - 2], [lx + 3, 4, lz + 5], (draw) => {
         // Neat soft ferret paw resting flat on y = 0
         fillBox(draw, lx - 1, 0, lz, lx + 1, 2, lz + 3, PAL.pawCream);
         for (const toe of [-1, 0, 1]) {

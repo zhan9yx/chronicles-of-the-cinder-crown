@@ -280,9 +280,10 @@ function drawFlankingNeck(draw, pts, isUpper) {
 }
 
 function drawFlankingHeadUpper(draw, hx, hy, hz, side) {
-  // Triangular venomous viper-boa upper skull for flanking head
+  // Triangular venomous viper-boa upper skull for flanking head with deep neck socket plug
   draw.rod(
     [
+      [hx - side * 1.4, hy - 1.2, hz - 3.6, 3.2],
       [hx, hy + 0.6, hz, 3.8],
       [hx + side * 0.8, hy + 0.9, hz + 3.5, 4.1],
       [hx + side * 1.4, hy + 0.4, hz + 7.5, 3.1],
@@ -368,15 +369,15 @@ export function buildVisual(ctx = {}) {
     tongue: PAL.TONGUE_VENOM,
   });
 
-  // Seamless socket plugs across central serpentine spine & 4-segment tail
-  const plugS1 = loftSocketPlug(POLYBOA_PROFILE, 4, -1, 0.34, 3);
-  const plugS2 = loftSocketPlug(POLYBOA_PROFILE, 18, -1, 0.36, 3);
-  const plugS3 = loftSocketPlug(POLYBOA_PROFILE, 30, -1, 0.38, 3);
-  const plugHead = loftSocketPlug(POLYBOA_PROFILE, 44, -1, 0.40, 3);
-  const plugT0 = loftSocketPlug(POLYBOA_PROFILE, -12, 1, 0.36, 3);
-  const plugT1 = loftSocketPlug(POLYBOA_PROFILE, -25, 1, 0.38, 3);
-  const plugT2 = loftSocketPlug(POLYBOA_PROFILE, -38, 1, 0.40, 3);
-  const plugT3 = loftSocketPlug(POLYBOA_PROFILE, -50, 1, 0.42, 3);
+  // Deep seamless socket plugs across central serpentine spine & 4-segment tail (LOD1-safe)
+  const plugS1 = loftSocketPlug(POLYBOA_PROFILE, 4, -1, 0.56, 5);
+  const plugS2 = loftSocketPlug(POLYBOA_PROFILE, 18, -1, 0.56, 5);
+  const plugS3 = loftSocketPlug(POLYBOA_PROFILE, 30, -1, 0.56, 5);
+  const plugHead = loftSocketPlug(POLYBOA_PROFILE, 44, -1, 0.56, 5);
+  const plugT0 = loftSocketPlug(POLYBOA_PROFILE, -12, 1, 0.58, 5);
+  const plugT1 = loftSocketPlug(POLYBOA_PROFILE, -25, 1, 0.58, 5);
+  const plugT2 = loftSocketPlug(POLYBOA_PROFILE, -38, 1, 0.58, 5);
+  const plugT3 = loftSocketPlug(POLYBOA_PROFILE, -50, 1, 0.58, 5);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
     oral: mouth.meta,
@@ -390,21 +391,23 @@ export function buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // --- GROUNDED HEAVY BLACK-TAR TRUNK & CENTRAL ALPHA NECK (spine_0..spine_3) ---
-  part('spine_0', 'root', [0, 7, -4], [-14, 0, -15], [14, 18, 7], (draw) => {
+  part('spine_0', 'root', [0, 7, -4], [-14, 0, -16], [14, 18, 8], (draw) => {
     draw.loft(POLYBOA_PROFILE, -12, 4, shadeTarMireScale);
-    drawTarCoilFlank(draw, -11, 3, 0);
+    drawTarCoilFlank(draw, -8, 0, 0);
     drawMireVenomCrest(draw, -10, 3, 3, 1.0);
   });
 
-  part('spine_1', 'spine_0', [0, 7.5, 4], [-14, 0, 0], [14, 21, 21], (draw) => {
+  part('spine_1', 'spine_0', [0, 7.5, 4], [-14, 0, Math.min(-2, plugS1.from)], [14, 21, 21], (draw) => {
     plugS1.draw(draw.loft, PAL.TAR_DEEP);
+    draw.loft(POLYBOA_PROFILE, -2, 3, () => PAL.TAR_DEEP);
     draw.loft(POLYBOA_PROFILE, 4, 18, shadeTarMireScale);
-    drawTarCoilFlank(draw, 5, 15, 0);
+    drawTarCoilFlank(draw, 8, 15, 0);
     drawMireVenomCrest(draw, 6, 17, 3, 1.15);
   });
 
-  part('spine_2', 'spine_1', [0, 11.5, 18], [-15, 4, 14], [15, 27, 33], (draw) => {
+  part('spine_2', 'spine_1', [0, 11.5, 18], [-15, 4, Math.min(12, plugS2.from)], [15, 27, 33], (draw) => {
     plugS2.draw(draw.loft, PAL.TAR_DEEP);
+    draw.loft(POLYBOA_PROFILE, 12, 17, () => PAL.TAR_DEEP);
     draw.loft(POLYBOA_PROFILE, 18, 30, shadeTarMireScale);
     drawMireVenomCrest(draw, 19, 29, 3, 1.25);
     // Broad trifurcation collar sockets where left & right necks branch off
@@ -420,8 +423,9 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  part('spine_3', 'spine_2', [0, 18, 30], [-10, 12, 26], [10, 39, 46], (draw) => {
+  part('spine_3', 'spine_2', [0, 18, 30], [-10, 12, Math.min(24, plugS3.from)], [10, 39, 46], (draw) => {
     plugS3.draw(draw.loft, PAL.TAR_DEEP);
+    draw.loft(POLYBOA_PROFILE, 24, 29, () => PAL.TAR_DEEP);
     draw.loft(POLYBOA_PROFILE, 30, 44, shadeTarMireScale);
     drawMireVenomCrest(draw, 31, 42, 3, 1.15, PAL.VENOM_GLOW);
     // Flared venomous cobra-boa collar ribs along the upper central neck
@@ -439,10 +443,43 @@ export function buildVisual(ctx = {}) {
   });
 
   // --- CENTRAL ALPHA HEAD & FANGED ORAL SCULPT (head, jaw) ---
-  partMat(model.bone, 'head', 'spine_3', [0, 30.2, 44], [-10, 22, 40], [10, 42, 63], (draw) => {
+  const isOralCol = (c) => c === PAL.GUM_DARK || c === PAL.PALATE_DARK || c === PAL.TONGUE_VENOM || c === mouth.meta.throat;
+  partMat(model.bone, 'head', 'spine_3', [0, 30.2, 44], [-10, 22, Math.min(40, plugHead.from)], [10, 42, 63], (draw) => {
     plugHead.draw(draw.loft, PAL.TAR_DEEP);
-    draw.loft(POLYBOA_PROFILE, 44, 60, mouth.upper);
+    draw.loft(POLYBOA_PROFILE, 44, 60, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? shadeTarMireScale(x, y, z, v, u) : c;
+    });
     mouth.dentition(draw, true);
+    // Sealed interior throat bulkhead at z = 48..49 wrapped in tar scales + interior-only vaulted palate
+    const oralThroat = mouth.meta?.throat ?? PAL.PALATE_DARK;
+    const oralPalate = mouth.meta?.palate ?? PAL.PALATE_DARK;
+    for (let z = 48; z <= 49; z++) {
+      for (let y = 26; y <= 30; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, oralThroat);
+        draw.point(-3, y, z, PAL.TAR_DEEP);
+        draw.point(3, y, z, PAL.TAR_DEEP);
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 25, z, PAL.TAR_DEEP);
+        draw.point(x, 31, z, PAL.TAR_BASE);
+      }
+    }
+    for (let z = 55; z <= 56; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const arch = ax === 0 ? 32 : ax === 1 ? 30 : 29;
+        for (let y = 26; y < arch; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          draw.point(x, arch, z, oralPalate);
+          draw.point(x, arch + 1, z, PAL.TAR_BASE);
+        } else {
+          for (let y = arch; y <= 32; y++) draw.point(x, y, z, PAL.TAR_BASE);
+        }
+      }
+    }
+    draw.point(0, 32, 57, PAL.TAR_BASE);
     // High emerald venom crown crest on alpha skull
     draw.rod(
       [
@@ -489,24 +526,44 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  part('jaw', 'head', hinge, [-7, 22, 46], [7, 32, 65], (draw) => {
-    draw.loft(POLYBOA_PROFILE, 48, 60, mouth.lower);
+  partMat(model.bone, 'jaw', 'head', hinge, [-7, 22, 46], [7, 32, 65], (draw) => {
+    draw.loft(POLYBOA_PROFILE, 48, 60, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.TAR_DEEP : c;
+    });
     mouth.dentition(draw, false);
-    // Projecting forked venom tongue extending past alpha snout
+    const oralTongue = mouth.meta?.tongue ?? PAL.TONGUE_VENOM;
+    for (let z = 55; z <= 56; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = ax === 2 ? 28 : 26;
+        for (let y = yTop + 1; y <= 31; y++) draw.clear(x, y, z);
+        draw.point(x, 25, z, PAL.TAR_DEEP);
+        if (ax === 2) {
+          for (let y = 26; y <= 28; y++) draw.point(x, y, z, PAL.TAR_DEEP);
+        } else if (ax === 1) {
+          draw.point(x, 26, z, PAL.TAR_DEEP);
+        } else {
+          draw.point(x, 26, z, oralTongue);
+        }
+      }
+    }
+    // Projecting forked venom tongue extending past alpha snout (distinct miasma-violet flicker hue outside oral cavity)
     draw.rod(
       [
-        [0, 27.8, 56.0, 0.75],
+        [0, 27.8, 57.0, 0.7],
         [0, 27.6, 61.5, 0.55],
         [-1.3, 27.5, 64.0, 0.35],
       ],
-      PAL.TONGUE_VENOM
+      PAL.MIASMA_GLOW
     );
     draw.rod(
       [
         [0, 27.6, 61.5, 0.55],
         [1.3, 27.5, 64.0, 0.35],
       ],
-      PAL.TONGUE_VENOM
+      PAL.MIASMA_GLOW
     );
     draw.point(-1, 28, 64, PAL.TONGUE_TIP);
     draw.point(1, 28, 64, PAL.TONGUE_TIP);
@@ -521,38 +578,40 @@ export function buildVisual(ctx = {}) {
     const xA = s * 8.2;
     const xB = s * 13.8;
     const xC = s * 16.2;
-    const xMin0 = Math.min(xA, xB) - 6;
-    const xMax0 = Math.max(xA, xB) + 6;
-    const xMin1 = Math.min(xB, xC) - 6;
-    const xMax1 = Math.max(xB, xC) + 6;
-    const xMinH = Math.min(xC, xC + s * 2) - 7;
-    const xMaxH = Math.max(xC, xC + s * 2) + 7;
+    const xMin0 = Math.floor(Math.min(xA, xB) - 6);
+    const xMax0 = Math.ceil(Math.max(xA, xB) + 6);
+    const xMin1 = Math.floor(Math.min(xB, xC) - 6);
+    const xMax1 = Math.ceil(Math.max(xB, xC) + 6);
+    const xMinH = Math.floor(Math.min(xC, xC + s * 2) - 7);
+    const xMaxH = Math.ceil(Math.max(xC, xC + s * 2) + 7);
 
-    part(`neck_${flank.suffix}_0`, 'spine_2', [xA, 15.6, 26.5], [xMin0, 11, 23], [xMax0, 26, 37], (draw) => {
+    part(`neck_${flank.suffix}_0`, 'spine_2', [xA, 15.6, 26.5], [Math.min(xMin0, s * 5 - 5), 9, 19], [Math.max(xMax0, s * 5 + 5), 26, 38], (draw) => {
       drawFlankingNeck(
         draw,
         [
+          [s * 5.0, 14.0, 23.2, 3.8],
           [xA, 15.6, 26.5, 3.6],
-          [s * 11.4, 18.2, 29.5, 3.2],
-          [xB, 20.6, 33.2, 2.9],
+          [s * 11.4, 18.2, 29.5, 3.3],
+          [xB, 20.6, 33.2, 3.1],
         ],
         false
       );
     });
 
-    part(`neck_${flank.suffix}_1`, `neck_${flank.suffix}_0`, [xB, 20.6, 33.2], [xMin1, 16, 30], [xMax1, 30, 44], (draw) => {
+    part(`neck_${flank.suffix}_1`, `neck_${flank.suffix}_0`, [xB, 20.6, 33.2], [Math.min(xMin1, s * 11 - 5), 14, 26], [Math.max(xMax1, s * 11 + 5), 30, 45], (draw) => {
       drawFlankingNeck(
         draw,
         [
-          [xB, 20.6, 33.2, 3.0],
-          [s * 15.4, 22.8, 36.8, 2.8],
-          [xC, 24.4, 40.5, 2.8],
+          [s * 11.4, 18.2, 29.5, 3.3],
+          [xB, 20.6, 33.2, 3.2],
+          [s * 15.4, 22.8, 36.8, 3.0],
+          [xC, 24.4, 40.5, 3.0],
         ],
         true
       );
     });
 
-    part(`head_${flank.suffix}`, `neck_${flank.suffix}_1`, [xC, 24.4, 40.5], [xMinH, 18, 36], [xMaxH, 34, 54], (draw) => {
+    part(`head_${flank.suffix}`, `neck_${flank.suffix}_1`, [xC, 24.4, 40.5], [xMinH - 3, 16, 33], [xMaxH + 3, 34, 54], (draw) => {
       drawFlankingHeadUpper(draw, xC, 24.4, 40.5, s);
     });
 
@@ -570,8 +629,9 @@ export function buildVisual(ctx = {}) {
   ];
 
   for (const seg of tailSegments) {
-    part(seg.name, seg.parent, seg.pivot, [-10, 0, seg.z0 - 3], [10, 16, seg.z1 + 4], (draw) => {
+    part(seg.name, seg.parent, seg.pivot, [-10, 0, Math.min(seg.z0 - 4, seg.plug.from)], [10, 16, Math.max(seg.z1 + 6, seg.plug.to)], (draw) => {
       seg.plug.draw(draw.loft, PAL.TAR_DEEP);
+      draw.loft(POLYBOA_PROFILE, seg.z1 + 1, seg.z1 + 6, () => PAL.TAR_DEEP);
       draw.loft(POLYBOA_PROFILE, seg.z0, seg.z1, shadeTarMireScale);
       if (seg.ground) {
         for (let z = seg.z0 + 2; z <= seg.z1 - 1; z += 3) {

@@ -356,7 +356,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 30, tip: 36 },
     lodStep: 2,
   });
 
@@ -499,10 +499,14 @@ export function buildVisual(ctx = {}) {
   partMatOptB(rigHandle.bone, 'head', 'neck_0', [0, 47, 23], [-19, 34, 12], [19, 66, 40], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeFlameMane(x, y, z, 0));
     loft(RAM_PROFILE, 23, 38, (x, y, z, v, u, depth) => {
+      if (z >= 32 && z <= 33) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 44 : 42;
+        if (ax <= 2 && y < roofY) return null;
+      }
       if (z >= 29) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       // Pale rocky muzzle & dark nostrils
       if (z >= 34) {
@@ -513,6 +517,27 @@ export function buildVisual(ctx = {}) {
       if (z <= 25) return shadeFlameMane(x, y, z, v);
       return shadeCragCoat(x, y, z, v);
     });
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 42; y <= 44; y++) point(x, y, z, PAL.muzzlePale);
+        } else {
+          point(x, 44, z, ax === 0 ? PAL.palate : PAL.muzzlePale);
+          point(x, 45, z, PAL.muzzlePale);
+        }
+      }
+    }
+
+    // Solid cranial throat housing & interior-only bulkhead behind jaw hinge (zero throat tear)
+    for (let z = 24; z <= 30; z++) {
+      for (let y = 37; y <= 47; y++) {
+        for (let x = -5; x <= 5; x++) {
+          if (Math.abs(x) <= 2 && z >= 29 && y >= 39 && y <= 43) point(x, y, z, mouth.meta.throat);
+          else point(x, y, z, PAL.coatMid);
+        }
+      }
+    }
 
     // Upper herbivore incisors & molar ridges
     mouth.dentition({ point }, true);
@@ -569,11 +594,41 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. JAW: Articulated lower ram jaw with herbivore dentition & flame-crimson chin beard
-  part('jaw', 'head', [0, 41.0, 29], [-5, 35, 28], [5, 44, 38], ({ point, rod, loft }) => {
-    loft(RAM_PROFILE, 29, 37, mouth.lower);
+  part('jaw', 'head', [0, 41.0, 29], [-5, 35, 26], [5, 44, 38], ({ point, rod, loft }) => {
+    rod([[-2.8, 41.0, 27.5, 2.3], [2.8, 41.0, 27.5, 2.3]], PAL.coatMid);
+    rod([[0, 41.0, 27.2, 2.3], [0, 40.5, 30.5, 2.0]], PAL.coatMid);
+    loft(RAM_PROFILE, 29, 37, (x, y, z, v, u, depth) => {
+      if (z >= 32 && z <= 33 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 41 : 39;
+        if (y > yTop) return null;
+      }
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.throat || col === PAL.tongue || col === PAL.gum) {
+        return PAL.muzzlePale;
+      }
+      return col;
+    });
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 37; y <= 41; y++) point(x, y, z, PAL.muzzlePale);
+        } else {
+          point(x, 37, z, PAL.muzzlePale);
+          point(x, 38, z, PAL.muzzlePale);
+          point(x, 39, z, ax === 0 ? PAL.tongue : PAL.muzzlePale);
+        }
+      }
+    }
+    for (let z = 34; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 37; y <= 40; y++) point(x, y, z, PAL.muzzlePale);
+      }
+    }
     mouth.dentition({ point }, false);
     // Tufted flame-red mountain ram goatee beard under chin
-    fillBox(point, -2, 36, 33, 2, 39, 36, (x, y, z) => {
+    fillBox(point, -2, 35, 33, 2, 36, 36, (x, y, z) => {
       if (Math.abs(x) === 2 && y <= 37) return null;
       return shadeFlameMane(x, y, z, -0.3);
     });

@@ -248,7 +248,7 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 36, tip: 47 },
     limits: { leg_FL_lower: { rx: [0, 1.4], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }, leg_FR_lower: { rx: [0, 1.4], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }, leg_BL_lower: { rx: [-1.4, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] }, leg_BR_lower: { rx: [-1.4, 0], ry: [-0.12, 0.12], rz: [-0.12, 0.12] } },
       limits,
       motionFit,
@@ -292,7 +292,7 @@ function sculptorWithEyeMat(r) {
   const part = sculptorWithEyeMat(r);
 
   // 1. Pelvis (muscular retriever hindquarters + cream breeching feathering)
-  const pelvisPlug = loftSocketPlug(profile, -4, 1, 0.22, 2);
+  const pelvisPlug = loftSocketPlug(profile, -4, 1, 0.48, 2);
   part('pelvis', 'root', [0, 32, -17], [-12, 20, -31], [12, 46, pelvisPlug.to + 2], ({ rod, loft }) => {
     loft(profile, -28, -4, retrieverSkin);
     pelvisPlug.draw(loft, pal.honeyGold);
@@ -303,11 +303,12 @@ function sculptorWithEyeMat(r) {
   });
 
   // 2. Torso (athletic ribcage + lush lighter cream chest ruff)
-  const torsoBackPlug = loftSocketPlug(profile, -5, -1, 0.22, 2);
+  const torsoBackPlug = loftSocketPlug(profile, -5, -1, 0.56, 2);
   const torsoFrontPlug = loftSocketPlug(profile, 20, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 33, 4], [-13, 20, torsoBackPlug.from - 2], [13, 47, torsoFrontPlug.to + 2], ({ rod, loft }) => {
+  part('torso', 'pelvis', [0, 33, 4], [-13, 20, Math.min(-14, torsoBackPlug.from - 2)], [13, 47, torsoFrontPlug.to + 2], ({ rod, loft }) => {
     loft(profile, -5, 20, retrieverSkin);
     torsoBackPlug.draw(loft, pal.honeyGold);
+    rod([[0, 33, 4, 7.6], [0, 32, -11, 7.0]], pal.honeyGold);
     torsoFrontPlug.draw(loft, pal.creamFeather);
     // Feathered chest ruff under brisket
     rod([[0, 27, 16, 4.6], [0, 25, 19, 3.8], [0, 24, 21, 2.6]], pal.creamFeather);
@@ -356,13 +357,37 @@ function sculptorWithEyeMat(r) {
   part('head', 'neck', [0, 47, 32], [-11, 37, headPlug.from - 2], [11, 57, 51], ({ point, rod, loft }) => {
     headPlug.draw(loft, pal.honeyGold);
     loft(profile, 32, 48, (x, y, z, v, u, depth) => {
+      if (z >= 38 && z <= 44 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 47 : ax === 1 ? 45 : 44;
+        if (y < yRoof) return null;
+        if (ax === 0 && y === yRoof) return mouth.meta.palate;
+        return retrieverSkin(x, y, z, v);
+      }
       const c = mouth.upper(x, y, z, v, u, depth);
       if (c == null) return null;
-      if (isOralHex(c) && (Math.abs(u) >= 0.54 || z >= 45)) return retrieverSkin(x, y, z, v);
-      return c;
+      return isOralHex(c) ? retrieverSkin(x, y, z, v) : c;
     });
+    for (let z = 38; z <= 44; z++) {
+      point(0, 47, z, mouth.meta.palate);
+      point(0, 48, z, pal.honeyGold(0, 48, z));
+      for (const sx of [-1, 1]) point(sx, 45, z, pal.honeyGold(sx, 45, z));
+      for (const sx of [-2, 2]) point(sx, 44, z, pal.honeyGold(sx, 44, z));
+    }
+    // Sealed interior throat bulkhead at z = 35..36 wrapped in exterior retriever coat
+    for (let z = 35; z <= 36; z++) {
+      for (let y = 41; y <= 45; y++) {
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+        point(-3, y, z, pal.honeyGold(-3, y, z));
+        point(3, y, z, pal.honeyGold(3, y, z));
+      }
+      for (let x = -2; x <= 2; x++) {
+        point(x, 40, z, pal.creamFeather(x, 40, z));
+        point(x, 46, z, pal.honeyGold(x, 46, z));
+      }
+    }
     // Solid upper muzzle bridge reinforcing seamless attachment to nose leather across LOD0 & LOD1
-    box(point, -2, 44, 42, 2, 47, 48, pal.honeyGold);
+    box(point, -2, 47, 42, 2, 48, 48, pal.honeyGold);
     for (const s of [-1, 1]) {
       // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
       for (const _es of [-1, 1]) {
@@ -418,13 +443,29 @@ function sculptorWithEyeMat(r) {
   // 6. Articulated Jaw (OralSculpt lower jaw + cream chin flush beneath upper muzzle)
   part('jaw', 'head', jawHinge, [-7, 38, 34], [7, 46, 49], ({ point, loft }) => {
     loft(profile, jawHinge[2], 47, (x, y, z, v, u, depth) => {
+      if (z >= 38 && z <= 44 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = ax === 2 ? 42 : 40;
+        if (y > troughY) return null;
+        if (ax === 0 && y === 40) return mouth.meta.tongue;
+        return pal.creamFeather(x, y, z);
+      }
       if (y < 44.0 - (z - 35) * 0.08 && (Math.abs(u) >= 0.68 || z >= 46)) return pal.creamFeather(x, y, z);
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
-      if (isOralHex(c) && (Math.abs(u) >= 0.54 || z >= 45)) return pal.creamFeather(x, y, z);
-      return c;
+      return isOralHex(c) ? pal.creamFeather(x, y, z) : c;
     });
-    box(point, -2, 40, 36, 2, 42, 46, pal.creamFeather);
+    box(point, -2, 38, 36, 2, 39, 46, pal.creamFeather);
+    for (let z = 38; z <= 44; z++) {
+      for (const sx of [-2, 2]) {
+        for (let y = 40; y <= 42; y++) point(sx, y, z, pal.creamFeather(sx, y, z));
+      }
+      for (const sx of [-1, 1]) point(sx, 40, z, pal.creamFeather(sx, 40, z));
+      point(0, 40, z, mouth.meta.tongue);
+    }
+    for (let z = 45; z <= 46; z++) {
+      for (let x = -2; x <= 2; x++) point(x, 40, z, pal.creamFeather(x, 40, z));
+    }
   });
 
   // 7. Feathered 3-Segment Wagging Tail (tail_0 -> tail_1 -> tail_2)

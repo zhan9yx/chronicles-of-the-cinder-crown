@@ -22,30 +22,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.14, 0, 0.08]),
-      max: Object.freeze([-0.08, 0.08, 0.18]),
+      min: Object.freeze([-0.1, 0.02, 0.1]),
+      max: Object.freeze([-0.08, 0.06, 0.16]),
     }),
-    center: Object.freeze([-0.11, 0.04, 0.13]),
+    center: Object.freeze([-0.09, 0.04, 0.13]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.02,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x463222,
-    eyelidHex: 0x7c746a,
+    irisHex: '#463222',
+    eyelidHex: '#7c746a',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.1, 0, 0.08]),
-      max: Object.freeze([0.16, 0.08, 0.18]),
+      min: Object.freeze([0.1, 0.02, 0.1]),
+      max: Object.freeze([0.12, 0.06, 0.16]),
     }),
-    center: Object.freeze([0.13, 0.04, 0.13]),
+    center: Object.freeze([0.11, 0.04, 0.13]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.02,
     pupilShape: 'HorizontalRect',
-    irisHex: 0x463222,
-    eyelidHex: 0x7c746a,
+    irisHex: '#463222',
+    eyelidHex: '#7c746a',
     nocturnal: false,
   }),
 ]);
@@ -333,37 +333,107 @@ function buildDonkeyRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 3. HEAD (oralSculpt pale muzzle + pale eye-rings + gentle dark eyes + bristled forelock)
+  // 3. HEAD (oralSculpt pale muzzle + flush grey orbital rims + recessed dark eyes + bristled forelock)
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   sculptBoneWithMat(kernel, 'head', 'neck_0', [0, 56, 30], [-9, 48, 22], [9, 67, 53], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.coatDark);
-    draw.loft(head, 27, 51, mouth.upper);
+    draw.loft(head, 27, 51, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? (z >= 43 ? PAL.muzzlePale : donkeyCoatShade(x, y, z, v, u)) : c;
+    });
     mouth.dentition(draw, true);
 
     // Soft velvety nose pad & nostrils
     fillEllipsoid(draw, 0, 54, 50, 2.4, 2.0, 1.6, PAL.noseSlate);
 
-    // Gentle dark eyes encircled by pale cream donkey eye-rings
+    // Option B recessed gentle dark donkey eyes seated 1v inside |x|=6 skull contour with flush natural grey eyelid rims
     for (const side of [-1, 1]) {
       for (let z = 34; z <= 38; z++) {
         for (let y = 56; y <= 59; y++) {
-          for (let x = side * 6 - 1; x <= side * 6 + 1; x++) {
-            if (y === 57 && z === 36) draw.point(x, y, z, PAL.eyeDark, 'eye_cornea');
-            else if (y === 58 && z === 36) draw.point(x, y, z, PAL.eyeGlint, 'eye_cornea');
-            else if (y >= 57 && y <= 58 && z >= 35 && z <= 37) draw.point(x, y, z, PAL.eyeIris, 'eye_cornea');
-            else draw.point(x, y, z, PAL.muzzlePale, 'eyelid_skin');
-          }
+          draw.clear(side * 7, y, z);
+        }
+      }
+      for (let z = 35; z <= 37; z++) {
+        for (let y = 57; y <= 58; y++) {
+          draw.clear(side * 6, y, z);
+          draw.point(side * 4, y, z, 0x111014);
+          const col = (y === 57 && z === 36) ? PAL.eyeDark : (y === 58 && z === 36) ? PAL.eyeGlint : PAL.eyeIris;
+          draw.point(side * 5, y, z, col, 'eye_cornea');
+        }
+        draw.point(side * 5, 59, z, PAL.coatDark, 'eyelid_skin');
+        draw.point(side * 6, 59, z, PAL.coatMid, 'eyelid_skin');
+        draw.point(side * 5, 56, z, PAL.coatMid, 'eyelid_skin');
+        draw.point(side * 6, 56, z, PAL.coatMid, 'eyelid_skin');
+      }
+      for (let y = 56; y <= 59; y++) {
+        draw.point(side * 5, y, 34, 0x111014);
+        draw.point(side * 6, y, 34, PAL.coatMid);
+        draw.point(side * 6, y, 38, PAL.coatMid);
+      }
+    }
+    // Sealed interior throat bulkhead at z = 34..35 wrapped in donkey coat + interior-only vaulted palate
+    for (let z = 34; z <= 35; z++) {
+      for (let y = 50; y <= 54; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(-3, y, z, PAL.coatDark);
+        draw.point(3, y, z, PAL.coatDark);
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 49, z, PAL.coatDark);
+        draw.point(x, 55, z, PAL.coatMid);
+      }
+    }
+    for (let z = 41; z <= 46; z++) {
+      const coatCol = z >= 43 ? PAL.muzzlePale : PAL.coatMid;
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 55 : ax === 1 ? 53 : 52;
+        for (let y = 48; y < roofY; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          draw.point(x, roofY, z, PAL.palate);
+          draw.point(x, roofY + 1, z, coatCol);
+        } else {
+          for (let y = roofY; y <= 55; y++) draw.point(x, y, z, coatCol);
         }
       }
     }
+    draw.point(0, 55, 47, PAL.muzzlePale);
 
     // Small bristled forelock tuft between ears
     fillBox(draw, -1, 63, 30, 1, 66, 33, PAL.maneDark);
   });
 
   // 4. JAW (independent grazing lower jaw carved by oralSculpt)
-  part('jaw', 'head', [0, 52, 34], [-6, 47, 32], [6, 55, 50], (draw) => {
-    draw.loft(head, 33, 49, mouth.lower);
+  sculptBoneWithMat(kernel, 'jaw', 'head', [0, 52, 34], [-6, 47, 32], [6, 55, 50], (draw) => {
+    draw.loft(head, 33, 49, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? (z >= 43 ? PAL.muzzlePale : PAL.bellyShade) : c;
+    });
     mouth.dentition(draw, false);
+    for (let z = 41; z <= 46; z++) {
+      const lipCol = z >= 43 ? PAL.muzzlePale : PAL.coatMid;
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const topY = ax === 2 ? 52 : 50;
+        for (let y = topY + 1; y <= 55; y++) draw.clear(x, y, z);
+        draw.point(x, 49, z, PAL.bellyShade);
+        if (ax === 2) {
+          for (let y = 50; y <= 52; y++) draw.point(x, y, z, lipCol);
+        } else if (ax === 1) {
+          draw.point(x, 50, z, PAL.bellyShade);
+        } else {
+          draw.point(x, 50, z, PAL.tongue);
+        }
+      }
+    }
+    for (let z = 47; z <= 49; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 49, z, PAL.bellyShade);
+        draw.point(x, 50, z, PAL.muzzlePale);
+      }
+    }
   });
 
   // 5. LONG UPRIGHT DONKEY EARS (`ear_L`, `ear_R`, extra tall in `long_ears` form)

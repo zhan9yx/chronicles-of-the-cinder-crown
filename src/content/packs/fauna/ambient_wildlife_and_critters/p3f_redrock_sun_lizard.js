@@ -326,7 +326,7 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
   const plugTail2 = loftSocketPlug(TAIL_PROFILE, -38, -1, 0.36, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 22, tip: 28 },
     limits: LIZARD_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -384,11 +384,29 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 4. HEAD (triangular agamid skull, supraorbital brow ridges, golden eyes, oralSculpt upper jaw)
+  // 4. HEAD (triangular agamid skull, supraorbital brow ridges, golden eyes, interior-only oral cavity)
   part('head', 'neck_0', [0, 13, 17], [-8, 8, 15], [8, 19, 30], (draw) => {
     plugHead.draw(draw.loft, PAL.terracotta);
-    draw.loft(BODY_PROFILE, 17, 29, mouth.upper);
-    mouth.dentition(draw, true);
+    draw.loft(BODY_PROFILE, 17, 29, (x, y, z, v) => {
+      if (z >= 23 && y < 12) return null;
+      if (z >= 24 && z <= 25 && x === 0 && y < 15) return null;
+      return lizardScaleShade(x, y, z, v);
+    });
+    // Strictly enclosed interior throat bulkhead (z = 20..21, x = -2..2, y = 10..14)
+    for (let z = 20; z <= 21; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 10; y <= 14; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 9, z, PAL.bellySand);
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 10; y <= 14; y++) draw.point(sx, y, z, lizardScaleShade(sx, y, z, 0));
+      }
+    }
+    // Interior-only vaulted palate at centerline (z = 24..25), fully capped by exterior scales
+    for (let z = 24; z <= 25; z++) {
+      draw.point(0, 15, z, PAL.palate);
+      draw.point(0, 16, z, lizardScaleShade(0, 16, z, 0.7));
+    }
 
     // Ridged supraorbital brow scales (`eyelid_skin`) & golden reptilian eyes (`eye_cornea`)
     for (const s of [-1, 1]) {
@@ -405,10 +423,19 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 5. JAW (articulated lizard lower jaw + tongue + anterior dewlap trim)
+  // 5. JAW (articulated lizard lower jaw + interior-only tongue + anterior dewlap trim)
   part('jaw', 'head', [0, 12, 20], [-5, 7, 18], [5, 14, 29], (draw) => {
-    draw.loft(BODY_PROFILE, 19, 28, mouth.lower);
-    mouth.dentition(draw, false);
+    draw.loft(BODY_PROFILE, 19, 28, (x, y, z, v) => {
+      if (y > 11) return null;
+      if (z >= 24 && z <= 25 && Math.abs(x) <= 1 && y > 10) return null;
+      return lizardScaleShade(x, y, z, v);
+    });
+    for (let z = 24; z <= 25; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 12, z, lizardScaleShade(sx, 12, z, 0));
+      draw.point(0, 9, z, PAL.bellySand);
+      draw.point(0, 10, z, PAL.tongue);
+      for (const sx of [-1, 1]) draw.point(sx, 10, z, lizardScaleShade(sx, 10, z, -0.5));
+    }
     // Anterior amber-orange throat-fold accent under chin
     draw.rod([[0, 9.2, 20.5, 2.0], [0, 9.6, 23.5, 1.4]], PAL.dewlapOrange);
   });
@@ -432,14 +459,16 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     for (const front of [true, false]) {
       const tag = (front ? 'F' : 'B') + side;
-      const hipX = s * (front ? 7.5 : 7.0);
+      const hipX = s * (front ? 7 : 7);
       const hipZ = front ? 7 : -10;
-      const elbowX = s * (front ? 12.5 : 13.0);
+      const elbowX = s * (front ? 12 : 13);
       const elbowZ = front ? 6 : -12;
 
-      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [hipX, 8, hipZ], [Math.min(hipX, elbowX) - 3, 4, hipZ - 5], [Math.max(hipX, elbowX) + 3, 12, hipZ + 5], (draw) => {
+      const rootX = s * 3;
+      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [hipX, 8, hipZ], [Math.min(rootX, hipX, elbowX) - 3, 4, hipZ - 5], [Math.max(rootX, hipX, elbowX) + 3, 13, hipZ + 5], (draw) => {
         draw.rod(
           [
+            [rootX, 8.5, hipZ, 2.7],
             [hipX, 8.2, hipZ, 2.5],
             [(hipX + elbowX) * 0.5, 7.4, (hipZ + elbowZ) * 0.5, 2.2],
             [elbowX, 6.2, elbowZ, 2.0],
@@ -459,7 +488,7 @@ function buildRedrockSunLizardRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [elbowX + s * 1.2, 2, elbowZ + 2], [elbowX - 4, 0, elbowZ - 1], [elbowX + 6, 4, elbowZ + 8], (draw) => {
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [elbowX + s, 2, elbowZ + 2], [elbowX - 4, 0, elbowZ - 1], [elbowX + 6, 4, elbowZ + 8], (draw) => {
         const fx = elbowX + s * 1.2;
         const fz = elbowZ + 2.2;
         fillBox(draw, fx - 1, 0, fz - 1, fx + 1, 2, fz + 2, PAL.sandstone);

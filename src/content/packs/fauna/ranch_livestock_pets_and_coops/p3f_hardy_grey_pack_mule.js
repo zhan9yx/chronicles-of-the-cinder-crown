@@ -272,12 +272,12 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
 
   // Seamless socket plugs across pelvis -> torso -> neck -> head
   const plugTorso = loftSocketPlug(BODY_PROFILE, -7, 1, 0.36, 3);
-  const plugNeck0 = loftSocketPlug(BODY_PROFILE, 17, 1, 0.36, 3);
+  const plugNeck0 = loftSocketPlug(BODY_PROFILE, 17, -1, 0.68, 3);
   const plugNeck1 = loftSocketPlug(BODY_PROFILE, 25, 1, 0.36, 3);
   const plugHead = loftSocketPlug(BODY_PROFILE, 32, 1, 0.36, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 41, tip: 48 },
     limits: MULE_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -347,8 +347,9 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. NECK_0 (lower sturdy neck + cropped bristly upright mane)
-  part('neck_0', 'torso', [0, 48, 17], [-11, 38, 14], [11, 65, 29], (draw) => {
+  part('neck_0', 'torso', [0, 48, 17], [-12, 34, Math.min(8, plugNeck0.from - 2)], [12, 65, 29], (draw) => {
     plugNeck0.draw(draw.loft, PAL.coatMain);
+    draw.rod([[0, 48.0, 17.0, 7.2], [0, 46.8, 9.0, 6.8]], PAL.coatMain);
     draw.loft(BODY_PROFILE, 17, 25, muleCoatShade);
     // Cropped upright bristly mane ridge along dorsal crest
     draw.rod([[0, 58.0, 18.0, 1.8], [0, 63.5, 24.5, 1.8]], PAL.maneDark);
@@ -393,7 +394,14 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
       };
       const draw = { point, rod, loft };
       plugHead.draw(loft, PAL.coatMain);
-      loft(BODY_PROFILE, 32, 50, mouth.upper);
+      loft(BODY_PROFILE, 32, 50, (x, y, z, v, u, depth) => {
+        const col = mouth.upper(x, y, z, v, u, depth);
+        if (col == null) return null;
+        if (col === mouth.meta.throat || col === PAL.palate || col === PAL.gum) {
+          return muleCoatShade(x, y, z, v);
+        }
+        return col;
+      });
       mouth.dentition(draw, true);
       rod([[0, 69.0, 34.0, 1.8], [0, 68.5, 37.0, 1.4]], PAL.maneDark);
 
@@ -410,10 +418,9 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
         }
         for (let y = 63; y <= 64; y += 1) {
           for (let z = 36; z <= 38; z += 1) {
-            for (const dx of [5, 6]) {
-              const col = dx === 6 && y === 64 && z === 38 ? PAL.eyeGlint : y === 63 && z === 37 ? PAL.eyeDark : 0x3b2a1e;
-              g.set(s * dx - a, y - b, z - c, col, 'eye_cornea');
-            }
+            g.set(s * 4 - a, y - b, z - c, PAL.eyeDark);
+            const col = y === 64 && z === 38 ? PAL.eyeGlint : y === 63 && z === 37 ? PAL.eyeDark : 0x3b2a1e;
+            g.set(s * 5 - a, y - b, z - c, col, 'eye_cornea');
           }
         }
         for (let y = 65; y <= 66; y += 1) {
@@ -423,13 +430,66 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
         }
       }
       rod([[-4.5, 60.0, 45.0, 0.9], [4.5, 60.0, 45.0, 0.9]], PAL.leatherDark);
+      // Interior-only sealed throat bulkhead (z = 39..40) wrapped in coat fur + vaulted palate cavity
+      for (let z = 39; z <= 40; z += 1) {
+        for (let x = -2; x <= 2; x += 1) g.set(x - a, 54 - b, z - c, PAL.coatShade);
+        for (let y = 55; y <= 59; y += 1) {
+          for (const sx of [-3, 3]) g.set(sx - a, y - b, z - c, PAL.coatMain);
+          for (let x = -2; x <= 2; x += 1) g.set(x - a, y - b, z - c, mouth.meta.throat);
+        }
+      }
+      for (let z = 43; z <= 45; z += 1) {
+        for (let x = -2; x <= 2; x += 1) {
+          const ax = Math.abs(x);
+          const roofY = ax <= 1 ? 60 : 58;
+          for (let y = b; y < roofY; y += 1) g.clear(x - a, y - b, z - c);
+          if (ax === 2) {
+            for (let y = 58; y <= 60; y += 1) g.set(x - a, y - b, z - c, PAL.muzzleLight);
+          } else {
+            g.set(x - a, 60 - b, z - c, ax === 0 ? PAL.palate : PAL.muzzleLight);
+            g.set(x - a, 61 - b, z - c, PAL.muzzleLight);
+          }
+        }
+      }
     });
   }
 
   // 6. JAW (articulated lower equine jaw carved by oralSculpt)
-  part('jaw', 'head', [0, 57, 39], [-6, 53, 37], [6, 60, 50], (draw) => {
-    draw.loft(BODY_PROFILE, 38, 49, mouth.lower);
-    mouth.dentition(draw, false);
+  part('jaw', 'head', [0, 57, 39], [-6, 52, 39], [6, 60, 50], (draw) => {
+    const troughAt = (x) => (Math.abs(x) === 2 ? 58 : 56);
+    const safePt = (x, y, z, col, mat) => {
+      if (z >= 43 && z <= 45 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      draw.point(x, y, z, col, mat);
+    };
+    for (let z = 39; z <= 42; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 55; y <= 58; y += 1) draw.point(x, y, z, PAL.coatShade);
+      }
+    }
+    draw.loft(BODY_PROFILE, 39, 49, (x, y, z, v, u, depth) => {
+      if (z >= 43 && z <= 45 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
+        return muleCoatShade(x, y, z, v);
+      }
+      return col;
+    });
+    mouth.dentition({ ...draw, point: safePt }, false);
+    for (let z = 43; z <= 45; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 55; y <= 58; y += 1) draw.point(x, y, z, PAL.muzzleLight);
+        } else {
+          draw.point(x, 55, z, PAL.coatShade);
+          draw.point(x, 56, z, ax === 0 ? PAL.tongue : PAL.muzzleLight);
+        }
+      }
+    }
+    for (let z = 46; z <= 48; z += 1) {
+      for (let x = -1; x <= 1; x += 1) draw.point(x, 56, z, PAL.muzzleLight);
+    }
   });
 
   // 7. SIGNATURE LONG UPRIGHT MULE EARS (`ear_L`, `ear_R`)
@@ -468,13 +528,14 @@ function buildHardyGreyPackMuleRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     for (const front of [true, false]) {
       const tag = (front ? 'F' : 'B') + side;
-      const lx = s * 7.5;
+      const lx = s * 8;
       const lz = front ? 13 : -20;
       const kneeZ = lz + (front ? -1.5 : 3.5);
 
-      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [lx, 38, lz], [lx - 6, 20, lz - 6], [lx + 6, 44, lz + 6], (draw) => {
+      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [lx, 38, lz], [lx - 6 - (s > 0 ? 3 : 0), 20, lz - 6], [lx + 6 + (s < 0 ? 3 : 0), 50, lz + 6], (draw) => {
         draw.rod(
           [
+            [lx - s * 2.5, 47.0, lz, 4.6],
             [lx, 40.0, lz, 4.2],
             [lx, 30.5, (lz + kneeZ) * 0.5, 3.4],
             [lx, 21.5, kneeZ, 2.8],

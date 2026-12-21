@@ -43,30 +43,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.04, 0, 0.016]),
-      max: Object.freeze([-0.016, 0.032, 0.032]),
+      min: Object.freeze([-0.032, 0, 0.016]),
+      max: Object.freeze([-0.008, 0.032, 0.032]),
     }),
-    center: Object.freeze([-0.032, 0.016, 0.024]),
+    center: Object.freeze([-0.024, 0.016, 0.024]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
     irisHex: 0xe89b24,
-    eyelidHex: 0xd8dce2,
+    eyelidHex: 0xf2f4f7,
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.024, 0, 0.016]),
-      max: Object.freeze([0.048, 0.032, 0.032]),
+      min: Object.freeze([0.016, 0, 0.016]),
+      max: Object.freeze([0.04, 0.032, 0.032]),
     }),
-    center: Object.freeze([0.04, 0.016, 0.024]),
+    center: Object.freeze([0.032, 0.016, 0.024]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
     irisHex: 0xe89b24,
-    eyelidHex: 0xd8dce2,
+    eyelidHex: 0xf2f4f7,
     nocturnal: false,
   }),
 ]);
@@ -472,9 +472,10 @@ function wrapDoveHandle(handle) {
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 25, 20];
+  const hinge = [0, 26, 16];
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: { back: 17, tip: 23, throat: 0x5c363e, palate: 0x8f4d57, tongue: 0xc97b84 },
     lodStep: 2,
     motionProfile,
     motionFit,
@@ -487,7 +488,7 @@ export function buildVisual(ctx = {}) {
   });
   const _origBone = model.bone.bind(model);
   model.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -511,33 +512,78 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
-      // Option B recessed eye socket cavity + solid dark backing
-      for (const _es of [-1, 1]) {
-        for (let _oy = 0; _oy <= 1; _oy++) {
-          for (let _oz = 0; _oz <= 1; _oz++) {
-            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (4 + _ox), 28 + _oy, 16 + _oz);
-            stampSem(_es * 3, 28 + _oy, 16 + _oz, 0x111014, 1);
+      if (boneName === 'jaw') {
+        for (let z = 16; z <= 18; z++) {
+          for (let x = -2; x <= 2; x++) {
+            for (let y = 24; y <= 26; y++) stampSem(x, y, z, PALETTE.plumagePearl, 1);
           }
-          stampSem(_es * 4, 28 + _oy, 15, 0x111014, 1);
+        }
+        for (let z = 19; z <= 20; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yTop = ax <= 1 ? 24 : 26;
+            for (let y = yTop + 1; y <= 27; y++) clearSem(x, y, z);
+            if (ax === 0) {
+              stampSem(0, 23, z, PALETTE.plumagePearl, 1);
+              stampSem(0, 24, z, 0xc97b84, 1);
+            } else if (ax === 1) {
+              stampSem(x, 23, z, PALETTE.plumagePearl, 1);
+              stampSem(x, 24, z, PALETTE.plumagePearl, 1);
+            } else {
+              stampSem(x, 24, z, PALETTE.plumagePearl, 1);
+              stampSem(x, 25, z, PALETTE.plumagePearl, 1);
+              stampSem(x, 26, z, PALETTE.plumagePearl, 1);
+            }
+          }
+        }
+        for (const sx of [-1, 1]) {
+          stampSem(sx, 24, 21, PALETTE.plumagePearl, 1);
+          stampSem(sx, 25, 21, PALETTE.beakHorn, 1);
+        }
+        return;
+      }
+      // Option B recessed dove eyes seated 1v inward at |x| = 3 with flush snow-white skull rim (zero proud goggles)
+      for (const s of [-1, 1]) {
+        for (let oy = 0; oy <= 1; oy++) {
+          for (let oz = 0; oz <= 1; oz++) {
+            clearSem(s * 5, 28 + oy, 16 + oz);
+            clearSem(s * 4, 28 + oy, 16 + oz);
+            stampSem(s * 2, 28 + oy, 16 + oz, 0x111014, 1);
+            const isPupil = oy === 0 && oz === 1;
+            stampSem(s * 3, 28 + oy, 16 + oz, isPupil ? 0x161210 : 0xe89b24, 'eye_cornea');
+          }
+          stampSem(s * 3, 28 + oy, 15, PALETTE.plumageSnow, 1);
+        }
+        for (let oz = 0; oz <= 1; oz++) {
+          clearSem(s * 5, 30, 16 + oz);
+          clearSem(s * 5, 27, 16 + oz);
+          stampSem(s * 3, 30, 16 + oz, PALETTE.plumageSnow, 'eyelid_skin');
+          stampSem(s * 4, 30, 16 + oz, PALETTE.plumageSnow, 'eyelid_skin');
+          stampSem(s * 3, 27, 16 + oz, PALETTE.plumagePearl, 'eyelid_skin');
+          stampSem(s * 4, 27, 16 + oz, PALETTE.plumagePearl, 'eyelid_skin');
         }
       }
-        for (const s of [-1, 1]) {
-          const ex = s * 4;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 28 + oy, 16 + oz, isPupil ? 0x161210 : 0xe89b24, 'eye_cornea');
-              }
-            }
-          }
-          for (let ox = -1; ox <= 1; ox++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + ox, 28 + 2, 16 + oz, 0xd8dce2, 'eyelid_skin');
-              stampSem(ex + ox, 28 - 1, 16 + oz, 0xd8dce2, 'eyelid_skin');
-            }
-          }
+      // Strictly enclosed interior throat bulkhead (z = 16..17) + interior-only vaulted palate (z = 19..20)
+      for (let z = 16; z <= 17; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 24; y <= 28; y++) stampSem(x, y, z, 0x5c363e, 1);
+          stampSem(x, 23, z, PALETTE.plumagePearl, 1);
+          stampSem(x, 29, z, PALETTE.plumageSnow, 1);
         }
+        for (const sx of [-3, 3]) {
+          for (let y = 24; y <= 27; y++) stampSem(sx, y, z, PALETTE.plumagePearl, 1);
+        }
+      }
+      for (let z = 19; z <= 20; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax <= 1 ? 27 : 25;
+          for (let y = 22; y < yRoof; y++) clearSem(x, y, z);
+          stampSem(x, yRoof, z, ax === 0 ? 0x8f4d57 : (ax === 1 ? PALETTE.cerePale : PALETTE.plumagePearl), 1);
+        }
+        stampSem(0, 28, z, PALETTE.plumageSnow, 1);
+      }
+      for (let z = 20; z <= 23; z++) clearSem(0, 25, z);
     });
   };
 
@@ -606,15 +652,10 @@ export function buildVisual(ctx = {}) {
       }
     }
     draw.point(0, 25, 27, PALETTE.beakTip);
-    for (const s of [-1, 1]) {
-      draw.point(s * 4, 28, 16, PALETTE.eyeDark);
-      draw.point(s * 4, 28, 17, PALETTE.eyeDark);
-      draw.point(s * 4, 29, 16, PALETTE.eyeAmber);
-    }
   });
 
   // 7. Articulated Slim Lower Keratin Beak (`jaw`) with tucked interior hinge core (zero pink)
-  part('jaw', 'head', hinge, [-3, 23, 18], [3, 27, 28], (draw) => {
+  part('jaw', 'head', hinge, [-3, 23, 16], [3, 27, 28], (draw) => {
     // Tucked interior hinge core (strictly inside chin so LOD1 stays populated)
     for (let z = 19; z <= 21; z++) {
       for (let y = 24; y <= 25; y++) {

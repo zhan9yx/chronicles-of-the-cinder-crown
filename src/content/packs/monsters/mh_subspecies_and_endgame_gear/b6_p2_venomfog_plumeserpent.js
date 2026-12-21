@@ -514,7 +514,6 @@ export function buildVisual(ctx = {}) {
             const isGlint = ey === 36 && ez === 34;
             const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeLime;
             point(s * 7, ey, ez, col, 'eye_cornea');
-            point(s * 8, ey, ez, col, 'eye_cornea');
           }
         }
         for (let bz = 33; bz <= 36; bz++) {
@@ -528,6 +527,11 @@ export function buildVisual(ctx = {}) {
         }
       }
 
+      for (let z = 23; z <= 27; z++) {
+        for (let x = -6; x <= 6; x++) {
+          for (let y = 26; y <= 36; y++) point(x, y, z, mouth.meta.throat);
+        }
+      }
       mouth.dentition({ point }, true);
     }
   );
@@ -542,7 +546,7 @@ export function buildVisual(ctx = {}) {
     [evenLo(-10), evenLo(22), evenLo(20)],
     [10, 38, 46],
     ({ point, loft, rod }) => {
-      loft(SERPENT_SECTIONS, jawHinge[2], 44, (x, y, z, v, u, depth) =>
+      loft(SERPENT_SECTIONS, jawHinge[2] + 1, 44, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
       mouth.dentition({ point }, false);

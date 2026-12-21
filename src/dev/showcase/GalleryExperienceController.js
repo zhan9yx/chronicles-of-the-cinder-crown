@@ -427,7 +427,8 @@ export class GalleryExperienceController {
 
   buildCacheKey(item) {
     const id = item?.entry?.id || 'unknown';
-    return `${id}|lod:${this.viewer.currentLod}|wire:${this.viewer.wireframe ? 1 : 0}`;
+    const sv = this.viewer.activeStyleVariant || 'v1';
+    return `${id}|lod:${this.viewer.currentLod}|wire:${this.viewer.wireframe ? 1 : 0}|sv:${sv}`;
   }
 
   releaseActiveVisual(forceDispose = false) {

@@ -492,11 +492,13 @@ function wrapDuckHandle(handle) {
 export function buildVisual(ctx = {}) {
   const isBroad = ctx.form === 'broad_bill';
   const headProfile = makeHeadProfile(isBroad);
-  const hinge = [0, 31, 26];
+  const hinge = [0, 31, 24];
   const billLip = (z) => Math.round(31.2 - Math.max(0, z - 26) * 0.04);
 
+  const DUCK_ORAL = Object.freeze({ back: 25, tip: 31, palate: 0xb85848, tongue: 0xd46e5e, throat: 0x351d29 });
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: DUCK_ORAL,
     motionProfile,
     motionFit,
     availableActions,
@@ -573,10 +575,10 @@ export function buildVisual(ctx = {}) {
       for (let y = 34; y <= 37; y++) {
         for (let z = 22; z <= 23; z++) draw.point(s * 3, y, z, PALETTE.eyeDark);
       }
-      for (const dx of [4, 5]) {
+      for (const dx of [3, 4]) {
         for (let y = 34; y <= 35; y++) {
           for (let z = 22; z <= 23; z++) {
-            const col = (y === 35 && z === 23 && dx === 5) ? 0xe6eef6 : (z === 23 ? PALETTE.eyeDark : 0x3b2a1c);
+            const col = (y === 35 && z === 23 && dx === 4) ? 0xe6eef6 : (z === 23 ? PALETTE.eyeDark : 0x3b2a1c);
             draw.point(s * dx, y, z, col, 'eye_cornea');
           }
         }
@@ -588,15 +590,53 @@ export function buildVisual(ctx = {}) {
       }
       for (let z = 22; z <= 23; z++) draw.point(s * 5, 38, z, PALETTE.headGreenDeep);
     }
+    // Interior-only throat bulkhead at z = 24 (enclosed in emerald skull) + vaulted interior palate at bill base z = 27..28
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 29; y <= 33; y++) draw.point(x, y, 24, DUCK_ORAL.throat);
+      draw.point(x, 28, 24, PALETTE.headGreenDeep);
+    }
+    for (let z = 27; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 33 : ax === 1 ? 31 : 30;
+        for (let y = 27; y < roofY; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          draw.point(0, roofY, z, DUCK_ORAL.palate);
+          draw.point(0, roofY + 1, z, PALETTE.headGreenDeep);
+        } else {
+          for (let y = roofY; y <= 33; y++) draw.point(x, y, z, PALETTE.headGreenDeep);
+        }
+      }
+    }
+    draw.point(0, 33, 29, PALETTE.billOrange);
+    for (const s of [-1, 1]) draw.point(s * 3, 29, 24, PALETTE.headGreenDeep);
   });
 
   // 7. Articulated Lower Flat Keratin Bill (`jaw`) with tucked interior hinge core
-  part('jaw', 'head', hinge, [-6, 28, 24], [6, 33, 40], (draw) => {
-    draw.rod([[-1.5, 30.2, 26.5, 1.2], [1.5, 30.2, 26.5, 1.2]], PALETTE.billInner);
-    draw.loft(headProfile, 26, 38, (x, y, z) => {
+  sculptBoneWithMat(model, 'jaw', 'head', hinge, [-6, 28, 24], [6, 33, 40], (draw) => {
+    for (let z = 24; z <= 26; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 30; y <= 31; y++) draw.point(x, y, z, PALETTE.headGreenDeep);
+      }
+    }
+    draw.loft(headProfile, 27, 38, (x, y, z) => {
       if (y >= billLip(z)) return null;
       return z >= 36 ? PALETTE.billEdge : PALETTE.billOrange;
     });
+    for (let z = 27; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const topY = ax === 0 ? 29 : ax === 1 ? 30 : 32;
+        for (let y = topY + 1; y <= 33; y++) draw.clear(x, y, z);
+        draw.point(x, 28, z, PALETTE.headGreenDeep);
+        if (ax === 0) {
+          draw.point(0, topY, z, DUCK_ORAL.tongue);
+        } else {
+          for (let y = 29; y <= topY; y++) draw.point(x, y, z, PALETTE.billOrange);
+        }
+      }
+    }
+    draw.point(0, 29, 29, PALETTE.billOrange);
   });
 
   // 8-15. Mandatory 4-Segment Folded Wings on Left and Right Sides

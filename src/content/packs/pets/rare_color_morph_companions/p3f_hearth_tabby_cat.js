@@ -341,7 +341,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
   const rigCtx = { ...ctx, lodLevel };
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 27, tip: 34 },
     limits: CAT_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -421,9 +421,42 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 4. HEAD: Round tabby feline head with forehead M-mark, amber eyes, rosy nose & upper jaw
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   partMatOptB(kernel.bone, 'head', 'neck_0', [0, 30.5, 21], [-8, 24, 18], [8, 38, 36], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.cinnamonDeep);
-    draw.loft(HEAD_PROFILE, 19, 34, mouth.upper);
+    draw.loft(HEAD_PROFILE, 19, 34, (x, y, z, v, u, depth) => {
+      if (z >= 29 && z <= 31 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 31 : ax === 1 ? 29 : 28;
+        if (y < roofY) return null;
+        if (ax === 0 && y === roofY) return PAL.palate;
+        return PAL.cinnamonMain;
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.cinnamonMain : c;
+    });
+    // Sealed interior throat bulkhead at z = 27 wrapped in exterior tabby coat
+    for (let y = 26; y <= 30; y++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, y, 27, mouth.meta.throat);
+      draw.point(-3, y, 27, PAL.cinnamonDeep);
+      draw.point(3, y, 27, PAL.cinnamonDeep);
+    }
+    for (let x = -2; x <= 2; x++) {
+      draw.point(x, 25, 27, PAL.creamBelly);
+      draw.point(x, 31, 27, PAL.cinnamonMain);
+    }
+    for (let z = 29; z <= 31; z++) {
+      draw.point(0, 31, z, PAL.palate);
+      draw.point(0, 32, z, PAL.cinnamonMain);
+      for (const sx of [-1, 1]) {
+        for (let y = 29; y <= 31; y++) draw.point(sx, y, z, PAL.cinnamonMain);
+      }
+      for (const sx of [-2, 2]) {
+        for (let y = 28; y <= 31; y++) draw.point(sx, y, z, PAL.cinnamonMain);
+      }
+    }
+    draw.point(0, 31, 32, PAL.cinnamonMain);
     mouth.dentition(draw, true);
 
     // Option B locked living feline eyes at exact original coordinates (s*3..4, y=31..33, z=30..31)
@@ -466,8 +499,34 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. JAW: Articulated feline lower jaw carved by oralSculpt
-  part('jaw', 'head', [0, 28.4, 27], [-4, 25, 25], [4, 30, 34], (draw) => {
-    draw.loft(HEAD_PROFILE, 26, 33, mouth.lower);
+  part('jaw', 'head', [0, 28.4, 27], [-4, 23, 25], [4, 30, 34], (draw) => {
+    draw.rod([[-1.8, 28.4, 26.5, 1.5], [1.8, 28.4, 26.5, 1.5]], PAL.cinnamonDeep);
+    draw.loft(HEAD_PROFILE, 26, 33, (x, y, z, v, u, depth) => {
+      if (z >= 29 && z <= 31 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yTop = ax === 2 ? 28 : 26;
+        if (y > yTop) return null;
+        if (ax === 0 && y === 26) return PAL.tongue;
+        return PAL.creamBelly;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.creamBelly : c;
+    });
+    for (let z = 29; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, 25, z, PAL.creamBelly);
+      for (const sx of [-2, 2]) {
+        for (let y = 26; y <= 28; y++) draw.point(sx, y, z, PAL.creamBelly);
+      }
+      for (const sx of [-1, 1]) draw.point(sx, 26, z, PAL.creamBelly);
+      draw.point(0, 26, z, PAL.tongue);
+    }
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 25, z, PAL.creamBelly);
+        draw.point(x, 26, z, PAL.creamBelly);
+      }
+    }
   });
 
   // 6. POINTED TABBY EARS WITH SOFT PINK INNER EAR (`ear_L`, `ear_R`)
@@ -529,34 +588,56 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
       const kneeZ = front ? lz - 0.6 : lz - 2.4;
       const ankleZ = front ? lz + 0.4 : lz - 0.8;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 17.5, lz], [lx - 4, 8, kneeZ - 4], [lx + 4, 21, lz + 4], (draw) => {
-        draw.rod(
-          [
-            [lx, 18.0, lz, front ? 2.7 : 3.2],
-            [lx, 13.5, (lz + kneeZ) * 0.5, front ? 2.3 : 2.6],
-            [lx, 9.5, kneeZ, 2.0],
-          ],
-          (x, y) => ((Math.round(y) % 3 === 0) ? PAL.tabbyMid : PAL.cinnamonMain),
-        );
-      });
+      part(
+        `leg_${tag}_upper`,
+        'torso',
+        [lx, 17.5, lz],
+        [Math.floor(Math.min(lx, lx * 0.7)) - 4, 8, Math.floor(Math.min(lz, kneeZ)) - 4],
+        [Math.ceil(Math.max(lx, lx * 0.7)) + 4, 23, Math.ceil(Math.max(lz, kneeZ)) + 4],
+        (draw) => {
+          draw.rod(
+            [
+              [lx * 0.72, 20.5, lz, front ? 3.2 : 3.5],
+              [lx, 18.0, lz, front ? 2.8 : 3.2],
+              [lx, 13.5, (lz + kneeZ) * 0.5, front ? 2.3 : 2.6],
+              [lx, 9.5, kneeZ, 2.0],
+            ],
+            (x, y) => ((Math.round(y) % 3 === 0) ? PAL.tabbyMid : PAL.cinnamonMain),
+          );
+        },
+      );
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 9.5, kneeZ], [lx - 4, 2, kneeZ - 3], [lx + 4, 11, ankleZ + 3], (draw) => {
-        draw.rod(
-          [
-            [lx, 9.5, kneeZ, 1.9],
-            [lx, 6.0, (kneeZ + ankleZ) * 0.5, 1.8],
-            [lx, 3.0, ankleZ, 1.8],
-          ],
-          (x, y) => (y <= 5 ? PAL.mittenWhite : ((Math.round(y) % 3 === 0) ? PAL.tabbyDark : PAL.cinnamonWarm)),
-        );
-      });
+      part(
+        `leg_${tag}_lower`,
+        `leg_${tag}_upper`,
+        [lx, 9.5, kneeZ],
+        [Math.floor(lx) - 4, 2, Math.floor(Math.min(kneeZ, ankleZ)) - 3],
+        [Math.ceil(lx) + 4, 12, Math.ceil(Math.max(kneeZ, ankleZ)) + 3],
+        (draw) => {
+          draw.rod(
+            [
+              [lx, 10.2, kneeZ, 2.0],
+              [lx, 6.0, (kneeZ + ankleZ) * 0.5, 1.8],
+              [lx, 2.6, ankleZ, 1.9],
+            ],
+            (x, y) => (y <= 5 ? PAL.mittenWhite : ((Math.round(y) % 3 === 0) ? PAL.tabbyDark : PAL.cinnamonWarm)),
+          );
+        },
+      );
 
       // Snowy-white mitten paw resting flat at y = 0 with rosy pink paw pads underneath
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 3.0, ankleZ], [lx - 4, 0, ankleZ - 3], [lx + 4, 5, ankleZ + 5], (draw) => {
-        const px = Math.round(lx);
-        const pz = Math.round(ankleZ);
-        fillBox(draw, px - 2, 1, pz - 1, px + 2, 3, pz + 2, PAL.mittenWhite);
-        fillBox(draw, px - 2, 0, pz - 1, px + 2, 0, pz + 2, PAL.mittenShade);
+      part(
+        `leg_${tag}_foot`,
+        `leg_${tag}_lower`,
+        [lx, 3.0, ankleZ],
+        [Math.floor(lx) - 4, 0, Math.floor(ankleZ) - 3],
+        [Math.ceil(lx) + 4, 5, Math.ceil(ankleZ) + 5],
+        (draw) => {
+          const px = Math.round(lx);
+          const pz = Math.round(ankleZ);
+          draw.rod([[lx, 4.2, ankleZ, 1.9], [lx, 1.5, ankleZ, 2.0]], PAL.mittenWhite);
+          fillBox(draw, px - 2, 1, pz - 1, px + 2, 3, pz + 2, PAL.mittenWhite);
+          fillBox(draw, px - 2, 0, pz - 1, px + 2, 0, pz + 2, PAL.mittenShade);
         // Rosy pink paw pad center at y = 0 + rounded white toe nubs
         draw.point(px, 0, pz + 1, PAL.pawPadPink);
         draw.point(px - 1, 0, pz + 2, PAL.pawPadPink);
@@ -564,7 +645,8 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
         draw.point(px - 1, 1, pz + 3, PAL.mittenWhite);
         draw.point(px, 1, pz + 3, PAL.mittenWhite);
         draw.point(px + 1, 1, pz + 3, PAL.mittenWhite);
-      });
+        },
+      );
     }
   }
 

@@ -712,12 +712,24 @@ export function collectPackQualityIndex(root = DEFAULT_REPO_ROOT, { onlyPackIds 
   const nonStandardIds = new Set();
   const byBucket = { p3b: 0, p4s2: 0, p5b: 0, p4b: 0, r18: 0, other: 0 };
   const details = new Map();
+  const variantBNonStandardIds = new Set();
+  const variantBByBucket = { p3b: 0, p4s2: 0, p5b: 0, p4b: 0, r18: 0, other: 0 };
+  const variantBDetails = new Map();
 
   if (!fs.existsSync(manifestPath)) {
-    return { nonStandardIds, byBucket, details };
+    return {
+      nonStandardIds,
+      byBucket,
+      details,
+      variantBNonStandardIds,
+      variantBByBucket,
+      variantBDetails,
+      primaryMastercraftCount: 0,
+    };
   }
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const mastercraftOwners = collectMastercraftOwners(absRoot);
   const fileCache = new Map();
   const inspectCached = (absFile) => {
     let res = fileCache.get(absFile);
@@ -726,6 +738,13 @@ export function collectPackQualityIndex(root = DEFAULT_REPO_ROOT, { onlyPackIds 
       fileCache.set(absFile, res);
     }
     return res;
+  };
+  const isReportStandard = (rep, fallbackVs = null) => {
+    const vs = rep.voxelSizeMeters ?? (Number.isFinite(fallbackVs) ? fallbackVs : null);
+    const limit = rep.isComplex
+      ? QUALITY_THRESHOLDS.COMPLEX_MAX_VOXEL_M + QUALITY_THRESHOLDS.BUILDING_VOXEL_EPS
+      : QUALITY_THRESHOLDS.BUILDING_SHOWCASE_MAX_VOXEL_M;
+    return Boolean(vs !== null && vs <= limit && rep.hasArchitecturalRelief && rep.hasPaint);
   };
 
   for (const pack of manifest.packs || []) {
@@ -760,23 +779,43 @@ export function collectPackQualityIndex(root = DEFAULT_REPO_ROOT, { onlyPackIds 
 
       const report = inspectCached(targetAbs);
       const vs = report.voxelSizeMeters ?? (Number.isFinite(declaredVs) ? declaredVs : null);
+      const overrideIsNonStandard = !isReportStandard(report, declaredVs);
 
-      let isNonStandard = false;
-      if (isStrictOverride) {
-        isNonStandard = !(
-          vs !== null &&
-          vs <= QUALITY_THRESHOLDS.BUILDING_SHOWCASE_MAX_VOXEL_M &&
-          report.hasArchitecturalRelief &&
-          report.hasPaint
-        );
-      } else if (isLegacyRework) {
-        const limit = report.isComplex
-          ? QUALITY_THRESHOLDS.COMPLEX_MAX_VOXEL_M + QUALITY_THRESHOLDS.BUILDING_VOXEL_EPS
-          : QUALITY_THRESHOLDS.BUILDING_SHOWCASE_MAX_VOXEL_M;
-        isNonStandard = vs !== null && vs > limit;
+      // Dual-variant entries render their primary Version 1 (`laXX`) mastercraft building by default,
+      // so primary showcase standard eligibility follows the `laXX` owner while Variant B quality
+      // gaps (such as `r18` files lacking ArchitecturalRelief or paint) are tracked separately.
+      const primaryOwnerPath = mastercraftOwners.get(entryId) || null;
+      if (primaryOwnerPath && fs.existsSync(primaryOwnerPath)) {
+        const primaryReport = inspectCached(primaryOwnerPath);
+        if (!isReportStandard(primaryReport)) {
+          nonStandardIds.add(entryId);
+          byBucket.other += 1;
+          details.set(entryId, {
+            packId: pack.packId,
+            bucket: 'la',
+            voxelSizeMeters: primaryReport.voxelSizeMeters,
+            hasArchitecturalRelief: primaryReport.hasArchitecturalRelief,
+            hasPaint: primaryReport.hasPaint,
+          });
+        }
+        if (overrideIsNonStandard) {
+          variantBNonStandardIds.add(entryId);
+          const bKey = Object.prototype.hasOwnProperty.call(variantBByBucket, report.bucket)
+            ? report.bucket
+            : 'other';
+          variantBByBucket[bKey] += 1;
+          variantBDetails.set(entryId, {
+            packId: pack.packId,
+            bucket: bKey,
+            voxelSizeMeters: vs,
+            hasArchitecturalRelief: report.hasArchitecturalRelief,
+            hasPaint: report.hasPaint,
+          });
+        }
+        continue;
       }
 
-      if (isNonStandard) {
+      if (overrideIsNonStandard) {
         nonStandardIds.add(entryId);
         const bKey = Object.prototype.hasOwnProperty.call(byBucket, report.bucket)
           ? report.bucket
@@ -793,7 +832,15 @@ export function collectPackQualityIndex(root = DEFAULT_REPO_ROOT, { onlyPackIds 
     }
   }
 
-  return { nonStandardIds, byBucket, details };
+  return {
+    nonStandardIds,
+    byBucket,
+    details,
+    variantBNonStandardIds,
+    variantBByBucket,
+    variantBDetails,
+    primaryMastercraftCount: mastercraftOwners.size,
+  };
 }
 
 /**
@@ -965,6 +1012,7 @@ export async function probeAssetModule(filePath, options = {}) {
   let inspectedGrid = null;
   const ctx = {
     lodLevel: 0,
+    ...(options.variant ? { styleVariant: options.variant } : {}),
     inspectGrid(g, tag) {
       if (!inspectedGrid || tag === 'root') {
         inspectedGrid = g;

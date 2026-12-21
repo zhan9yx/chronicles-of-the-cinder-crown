@@ -132,10 +132,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'jaw',
     bounds: Object.freeze({
-      min: Object.freeze([-0.08, -0.032, -0.08]),
-      max: Object.freeze([0, 0.016, 0]),
+      min: Object.freeze([-0.08, 0, 0.08]),
+      max: Object.freeze([0, 0.048, 0.16]),
     }),
-    center: Object.freeze([-0.048, 0, -0.032]),
+    center: Object.freeze([-0.048, 0.032, 0.128]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.016,
     pupilShape: 'GlowingCore',
@@ -147,10 +147,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'C',
     bone: 'jaw',
     bounds: Object.freeze({
-      min: Object.freeze([-0.032, -0.048, 0.016]),
-      max: Object.freeze([0.048, 0, 0.096]),
+      min: Object.freeze([-0.032, -0.016, 0.176]),
+      max: Object.freeze([0.048, 0.032, 0.256]),
     }),
-    center: Object.freeze([0, -0.008, 0.064]),
+    center: Object.freeze([0, 0.024, 0.224]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.016,
     pupilShape: 'GlowingCore',
@@ -162,10 +162,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'jaw',
     bounds: Object.freeze({
-      min: Object.freeze([0.016, -0.032, -0.032]),
-      max: Object.freeze([0.096, 0.016, 0.048]),
+      min: Object.freeze([0.016, 0, 0.128]),
+      max: Object.freeze([0.096, 0.048, 0.208]),
     }),
-    center: Object.freeze([0.048, 0, 0.016]),
+    center: Object.freeze([0.048, 0.032, 0.176]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.016,
     pupilShape: 'GlowingCore',
@@ -238,6 +238,7 @@ export const MIMIC_MOTION_FIT = Object.freeze({
     Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower']), at: Object.freeze([-5 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, -3 * VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
     Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower']), at: Object.freeze([5 * VOXEL_SIZE_M, -18 * VOXEL_SIZE_M, -3 * VOXEL_SIZE_M]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
+  anchors: Object.freeze([]),
 });
 
 export const MIMIC_AVAILABLE_ACTIONS = Object.freeze([
@@ -358,14 +359,14 @@ export function buildVisual(ctx = {}) {
     availableActions: MIMIC_AVAILABLE_ACTIONS,
     limits: MIMIC_JOINT_LIMITS,
     motionFit: MIMIC_MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: -2, tip: 10 },
   });
 
 
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'jaw' && name !== 'head' && name !== 'torso') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -401,13 +402,13 @@ function sculptorWithEyeMat(r) {
   const lidHingePlug = loftSocketPlug(HINGE_PLUG_PROFILE, -11, -1, 0.22, 2);
 
   // 1. TORSO: Oak-and-iron lower treasure coffer + deep carved oral cavity + crustacean sternum + crystal growths
-  part('torso', 'root', [0, 18, 0], [-23, 9, -17], [23, 29, 17], ({ point, rod, loft }) => {
+  part('torso', 'root', [0, 18, 0], [-23, 9, -17], [23, 29, 17], ({ point, rod, loft, clear }) => {
     // Loft outer oak coffer hull up to the horizontal split seam y = 28
     loft(LOWER_COFFER_PROFILE, -14, 14, (x, y, z) => {
       if (y > 28) return null;
       // Carve deep spacious inner oral cavity (x in -14..14, y in 16..28, z in -8..11)
       const inCavityX = Math.abs(x) <= 14;
-      const inCavityZ = z >= -8 && z <= 11;
+      const inCavityZ = z >= -4 && z <= 11;
       if (inCavityX && inCavityZ && y >= 16) {
         // Sculpted curved oral trough floor at y = 16..18
         const u = x / 14;
@@ -416,8 +417,8 @@ function sculptorWithEyeMat(r) {
         if (Math.abs(x) >= 12 || z >= 10) return PAL.gum;
         return z % 2 === 0 ? PAL.palate : PAL.palateRib;
       }
-      // Sealed dark posterior pharyngeal wall behind the cavity (z = -11..-9)
-      if (inCavityX && z >= -11 && z <= -9 && y >= 15 && y <= 27) {
+      // Sealed dark posterior pharyngeal wall behind the cavity (z = -11..-5) anchoring jaw pivot
+      if (inCavityX && z >= -11 && z <= -5 && y >= 15 && y <= 27) {
         return PAL.throat;
       }
       // Lower crab-thorax carapace plates along the belly (y <= 13)
@@ -483,11 +484,20 @@ function sculptorWithEyeMat(r) {
       ],
       PAL.crabDeep
     );
+    // Vaulted underside coffer arch aligned with jaw oralSurface parent scan (z=0..9, x=-3..3)
+    for (let z = 0; z <= 9; z++) {
+      for (let x = -3; x <= 3; x++) {
+        const ax = Math.abs(x);
+        const archY = 10 + (ax === 0 ? 4 : ax === 1 ? 2 : ax === 2 ? 1 : 0);
+        for (let y = 9; y < archY; y++) clear(x, y, z);
+        point(x, archY, z, PAL.palate);
+      }
+    }
   });
 
   // 2. HEAD: Independent rear-hinged vaulted oak-and-iron chest lid (pivot [0, 28, -11] on torso)
   // Bind pose is CLOSED horizontally on top of torso; opens smoothly via negative rx (-0.78..0).
-  part('head', 'torso', [0, 28, -11], [-22, 25, -17], [22, 46, 17], ({ point, loft }) => {
+  part('head', 'torso', [0, 28, -11], [-22, 18, -17], [22, 46, 17], ({ point, loft, clear }) => {
     // Rear hinge socket plug so opening to -0.78 rad shows no rear gap
     lidHingePlug.draw(loft, (x, y, z) => (y >= 28 ? shadeIronBand(x, y, z) : PAL.throat));
 
@@ -525,6 +535,22 @@ function sculptorWithEyeMat(r) {
 
     // Upper jagged mimic fangs via oralSculpt.dentition (hanging along lid inner perimeter, clear of tongue)
     mouth.dentition({ point }, true);
+    // Solid posterior pharyngeal wall at z=-6..-2 spanning y=19..34 so zero see-through leaks
+    for (let z = -6; z <= -2; z++) {
+      for (let x = -7; x <= 7; x++) {
+        for (let y = 19; y <= 34; y++) point(x, y, z, PAL.throat);
+      }
+    }
+    // Vaulted arched palate roof across z=0..9 (x=-5..5) inside oralSurface scan window (y=25..29)
+    for (let z = 0; z <= 9; z++) {
+      for (let x = -5; x <= 5; x++) {
+        const ax = Math.abs(x);
+        const roofY = 25 + (ax <= 1 ? 4 : ax <= 3 ? 2 : 0);
+        for (let y = 23; y < roofY; y++) clear(x, y, z);
+        point(x, roofY, z, PAL.palate);
+        point(x, roofY + 1, z, PAL.palate);
+      }
+    }
 
     // Ornate brass front lock hasp on the front lip of the lid (z = 14..16, y = 28..33)
     fillBox(point, -3, 28, 14, 3, 33, 16, (x, y) => {
@@ -546,9 +572,18 @@ function sculptorWithEyeMat(r) {
   // 3. JAW: Independent coiled fleshy mimic tongue with golden ambush eyes (pivot [0, 24, 4] on torso)
   // Strictly bounded in bind pose to x in [-7, 7], y in [17, 24], z in [-5, 10] so it sits completely
   // inside the carved lower chest cavity with >= 5 voxels vertical clearance below the closed lid!
-  part('jaw', 'torso', [0, 24, 4], [-10, 16, -7], [10, 26, 12], ({ point, rod }) => {
-    // Rear throat condyle anchor tucked solidly inside the pharyngeal recess (z = -5..0, y = 18..22)
-    fillEllipsoid(point, 0, 20, -2, 4.5, 2.5, 3.2, PAL.throat);
+  part('jaw', 'torso', [0, 22, -6], [-10, 15, -6], [10, 26, 12], ({ point, rod, clear }) => {
+    // Rear throat condyle anchor seated solidly in torso pharyngeal bulkhead (z = -6..0, y = 16..24)
+    fillBox(point, -6, 16, -6, 6, 23, -2, PAL.throat);
+    // Contoured lower oral trough across z = 0..9 (x = -5..5)
+    for (let z = 0; z <= 9; z++) {
+      for (let x = -5; x <= 5; x++) {
+        const ax = Math.abs(x);
+        const troughY = 21 - Math.round(3.0 * (1 - (ax / 5.5) ** 2));
+        point(x, troughY, z, PAL.tongueBase);
+        point(x, troughY - 1, z, PAL.tongueBase);
+      }
+    }
 
     // Muscular coiled S-curve tongue body (stays y <= 24, z <= 10 inside lower cavity)
     rod(
@@ -568,6 +603,13 @@ function sculptorWithEyeMat(r) {
     // Central taste-bud groove & fleshy underside fold
     for (let z = -1; z <= 8; z++) {
       point(0, 22, z, PAL.gum);
+    }
+    // Clear upper maw aperture channel at y=24..25 above the coiled tongue
+    for (let z = 2; z <= 10; z++) {
+      for (let x = -2; x <= 2; x++) {
+        clear(x, 24, z);
+        clear(x, 25, z);
+      }
     }
 
     // Three glowing golden mimic ambush eyes nestled along the coiled tongue crest (y <= 24)
@@ -606,6 +648,19 @@ function sculptorWithEyeMat(r) {
       shadeCrabCarapace
     );
     stampCrystalSpire(point, 0, 16, -18, 0, 0.7, -0.7, 5, 1.6);
+  });
+
+  // 4b. TAIL_1: Articulated crystal-tipped telson fan (brings arachnid rig to 18 bones)
+  part('tail_1', 'tail_0', [0, 13, -19], [-7, 9, -26], [7, 18, -16], ({ point, rod }) => {
+    rod(
+      [
+        [0, 13.5, -17.5, 3.2],
+        [0, 13.0, -21.0, 2.8],
+        [0, 12.2, -24.0, 1.8],
+      ],
+      shadeCrabCarapace
+    );
+    stampCrystalSpire(point, 0, 14, -22, 0, 0.5, -0.85, 4, 1.2);
   });
 
   // 5. ARM_L / ARM_R: Giant serrated crustacean crusher chelipeds (upper + lower pincer claws)

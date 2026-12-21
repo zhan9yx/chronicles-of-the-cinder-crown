@@ -369,19 +369,7 @@ export function buildVisual(ctx = {}) {
       PALETTE.leafMain,
     );
 
-    // Expressive dark-emerald familiar bead eyes with crisp dew catchlights on front (+Z)
-    for (const s of [-1, 1]) {
-      draw.rod(
-        [
-          [s * 5.2, 23.4, 14.0, 1.7],
-          [s * 5.2, 23.4, 15.2, 1.3],
-        ],
-        PALETTE.eyeDark,
-        'eye_cornea',
-      );
-      draw.point(Math.round(s * 5.6), 24, 16, PALETTE.bubble, 'eye_cornea');
-      draw.point(Math.round(s * 5.2), 25, 15, PALETTE.leafMain, 'eyelid_skin');
-    }
+    // Recessed Option B eyes are sculpted below via carveOptionBEyeSocket
 
     // Orbiting translucent dew bubbles suspended inside the gel dome
     for (const [bx, by, bz] of [
@@ -552,43 +540,48 @@ export function createArchetypeMeta() {
 }
 
 
-/* Option B in-place recessed eye socket sculptor (LOD0 + LOD1 resilient) */
+/* Option B in-place recessed eye socket sculptor (+Z facing, LOD0 + LOD1 resilient) */
 function carveOptionBEyeSocket(draw, cfg) {
   const { s, ex, ey, ez, irisHex, pupilHex, glintHex, eyelidHex } = cfg;
   const backHex = 0x161214;
-  const xOuter = s * ex;
-  const xInner = s * Math.max(1, ex - 1);
-  const xBack = s * Math.max(0, ex - 2);
-  // 1. Clear outer eye recess 1 voxel inward
+  const xMin = Math.min(s * (ex - 1), s * (ex + 1));
+  const xMax = Math.max(s * (ex - 1), s * (ex + 1));
+  const zRim = ez;
+  const zCorneaFront = ez - 1;
+  const zCorneaBack = ez - 2;
+  const zSocketBack = ez - 3;
+  // 1. Clear outer recess in front of cornea along +Z
   if (typeof draw.clear === 'function') {
-    for (let dy = 0; dy <= 1; dy += 1) {
-      for (let dz = -1; dz <= 1; dz += 1) {
-        draw.clear(xOuter, ey + dy, ez + dz);
+    for (let x = xMin; x <= xMax; x += 1) {
+      for (let y = ey - 1; y <= ey + 1; y += 1) {
+        draw.clear(x, y, zRim);
+        draw.clear(x, y, zRim + 1);
       }
     }
   }
   // 2. Solid dark socket backing behind cornea
-  for (let dy = -1; dy <= 2; dy += 1) {
-    for (let dz = -1; dz <= 1; dz += 1) {
-      draw.point(xBack, ey + dy, ez + dz, backHex);
+  for (let x = xMin; x <= xMax; x += 1) {
+    for (let y = ey - 1; y <= ey + 1; y += 1) {
+      draw.point(x, y, zSocketBack, backHex);
     }
   }
-  // 3. Layered eye_cornea (ID 30) 2x2x3 block for crisp LOD0 & LOD1 survival
-  for (let dy = 0; dy <= 1; dy += 1) {
-    for (let dz = -1; dz <= 1; dz += 1) {
-      const col = (dy === 1 && dz === 1) ? glintHex : (dy === 0 && dz === 0) ? pupilHex : irisHex;
-      draw.point(xInner, ey + dy, ez + dz, col, 'eye_cornea');
-      draw.point(xOuter, ey + dy, ez + dz, col, 'eye_cornea');
+  // 3. Recessed eye_cornea (ID 30) 3x3x2 block at z = ez-2..ez-1
+  for (let x = xMin; x <= xMax; x += 1) {
+    for (let y = ey - 1; y <= ey + 1; y += 1) {
+      const isCenter = x === s * ex && y === ey;
+      const isGlint = x === s * (ex + 1) && y === ey + 1;
+      const col = isGlint ? glintHex : isCenter ? pupilHex : irisHex;
+      draw.point(x, y, zCorneaBack, col, 'eye_cornea');
+      draw.point(x, y, zCorneaFront, col, 'eye_cornea');
     }
   }
-  // 4. Sculpted brow overhang + lower shutter rim (eyelid_skin ID 31, 2x2+ for LOD1 survival)
-  for (let dz = -1; dz <= 1; dz += 1) {
-    for (let by = 2; by <= 3; by += 1) {
-      draw.point(xOuter, ey + by, ez + dz, eyelidHex, 'eyelid_skin');
-      draw.point(xInner, ey + by, ez + dz, eyelidHex, 'eyelid_skin');
+  // 4. Sculpted brow overhang + lower shutter rim protruding to z = ez (eyelid_skin ID 31, recess = 1.0v)
+  for (let x = xMin; x <= xMax; x += 1) {
+    for (let z = zCorneaBack; z <= zRim; z += 1) {
+      draw.point(x, ey + 2, z, eyelidHex, 'eyelid_skin');
+      draw.point(x, ey + 3, z, eyelidHex, 'eyelid_skin');
+      draw.point(x, ey - 2, z, eyelidHex, 'eyelid_skin');
     }
-    draw.point(xOuter, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
-    draw.point(xInner, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
   }
 }
 

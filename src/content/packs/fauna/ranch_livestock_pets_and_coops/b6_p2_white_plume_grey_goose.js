@@ -112,8 +112,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.055, 0, 0.022], max: [-0.033, 0.022, 0.055] }, center: [-0.044, 0.011, 0.0385], facing: [-1, 0, 0], voxelSize: 0.011, pupilShape: 'Round', irisHex: '#1e293b', eyelidHex: '#ea580c', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.044, 0, 0.022], max: [0.066, 0.022, 0.055] }, center: [0.055, 0.011, 0.0385], facing: [1, 0, 0], voxelSize: 0.011, pupilShape: 'Round', irisHex: '#1e293b', eyelidHex: '#ea580c', nocturnal: false },
+  { side: 'L', bone: 'head', bounds: { min: [-0.044, 0, 0.022], max: [-0.022, 0.022, 0.044] }, center: [-0.033, 0.011, 0.033], facing: [-1, 0, 0], voxelSize: 0.011, pupilShape: 'Round', irisHex: '#1e293b', eyelidHex: '#6b7280', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.022, 0, 0.022], max: [0.044, 0.022, 0.044] }, center: [0.033, 0.011, 0.033], facing: [1, 0, 0], voxelSize: 0.011, pupilShape: 'Round', irisHex: '#1e293b', eyelidHex: '#6b7280', nocturnal: false },
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
@@ -375,7 +375,11 @@ export function build(ctx = {}) {
   const headToNeck2Plug = loftSocketPlug(BODY_PROFILE, 25, -1, 0.24, 2);
   const tailToTorsoPlug = loftSocketPlug(BODY_PROFILE, -19, 1, 0.24, 2);
 
+  const oralPalate = 0xd4847e;
+  const oralTongue = 0xe29892;
+  const oralThroat = 0x4a1f26;
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'avian', ctx, {
+    oral: { back: 27, tip: 33, palate: oralPalate, tongue: oralTongue, throat: oralThroat },
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -476,45 +480,83 @@ export function build(ctx = {}) {
       point(dx, 60, 29, BILL_ORANGE_PINK(dx, 60, 29));
     }
 
-    // Option B micro-recessed dark goose eyes with warm orange eyelid shutter
+    // Strictly enclosed interior throat bulkhead (z = 26..27) + interior-only vaulted palate (z = 29..30)
+    for (let z = 26; z <= 27; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        for (let y = 55; y <= 59; y += 1) point(x, y, z, oralThroat);
+        point(x, 54, z, FEATHER_WHITE(x, 54, z));
+        point(x, 60, z, FEATHER_SLATE(x, 60, z));
+      }
+      for (const sx of [-3, 3]) {
+        for (let y = 55; y <= 59; y += 1) point(sx, y, z, y >= 59 ? FEATHER_SLATE(sx, y, z) : FEATHER_WHITE(sx, y, z));
+      }
+    }
+    for (let z = 29; z <= 30; z += 1) {
+      for (let x = -2; x <= 2; x += 1) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 60 : 58;
+        for (let y = 54; y < roofY; y += 1) clear(x, y, z);
+        point(
+          x,
+          roofY,
+          z,
+          ax === 0
+            ? oralPalate
+            : ax === 1
+              ? BILL_ORANGE_PINK(x, roofY, z)
+              : (z === 29 ? FEATHER_WHITE(x, roofY, z) : BILL_ORANGE_PINK(x, roofY, z)),
+        );
+      }
+      point(0, 61, z, BILL_ORANGE_PINK(0, 61, z));
+    }
+
+    // Option B recessed dark goose eyes at |x| = 3 with flush grey head-plumage rim (zero protruding orange brow block)
     for (const sx of [-1, 1]) {
-      for (let ey = 59; ey <= 62; ey += 1) {
-        for (let ez = 27; ez <= 29; ez += 1) {
+      for (let ey = 59; ey <= 60; ey += 1) {
+        for (let ez = 27; ez <= 28; ez += 1) {
           clear(sx * 5, ey, ez);
           clear(sx * 4, ey, ez);
-        }
-      }
-      for (let ey = 59; ey <= 60; ey += 1) {
-        for (let ez = 27; ez <= 29; ez += 1) {
-          point(sx * 3, ey, ez, 0x0f172a);
-          const isGlint = ey === 60 && ez === 29;
+          point(sx * 2, ey, ez, 0x0f172a);
+          const isGlint = ey === 60 && ez === 28;
           const col = isGlint ? 0xffffff : EYE_DARK;
-          point(sx * 4, ey, ez, col, 'eye_cornea');
-          point(sx * 5, ey, ez, col, 'eye_cornea');
+          point(sx * 3, ey, ez, col, 'eye_cornea');
         }
       }
-      for (let ez = 27; ez <= 29; ez += 1) {
-        point(sx * 4, 61, ez, EYE_RING, 'eyelid_skin');
-        point(sx * 5, 61, ez, EYE_RING, 'eyelid_skin');
-        point(sx * 4, 62, ez, EYE_RING, 'eyelid_skin');
-        point(sx * 5, 62, ez, EYE_RING, 'eyelid_skin');
+      for (let ez = 27; ez <= 28; ez += 1) {
+        clear(sx * 5, 61, ez);
+        clear(sx * 5, 62, ez);
+        point(sx * 3, 61, ez, FEATHER_SLATE(sx * 3, 61, ez), 'eyelid_skin');
+        point(sx * 4, 61, ez, FEATHER_SLATE(sx * 4, 61, ez), 'eyelid_skin');
+        point(sx * 4, 58, ez, FEATHER_WHITE(sx * 4, 58, ez), 'eyelid_skin');
       }
     }
   });
 
   // 5. Jaw: Articulated Lower Honking & Grazing Orange Goose Bill (no pink condyle)
-  add('jaw', 'head', [0, 57, 29], [-3, 55, 28], [3, 58, 38], ({ point }) => {
-    for (let z = 28; z <= 37; z += 1) {
+  add('jaw', 'head', [0, 57, 26], [-3, 52, 26], [3, 58, 38], ({ point }) => {
+    for (let z = 26; z <= 28; z += 1) {
+      for (let x = -1; x <= 1; x += 1) {
+        for (let y = 56; y <= 57; y += 1) point(x, y, z, FEATHER_WHITE(x, y, z));
+      }
+    }
+    // Interior-only tongue at skull/bill base (z = 29..30), capped below & sides by natural chin/bill
+    for (let z = 29; z <= 30; z += 1) {
+      point(0, 55, z, FEATHER_WHITE(0, 55, z));
+      point(0, 56, z, oralTongue);
+      for (const sx of [-1, 1]) point(sx, 56, z, z === 29 ? FEATHER_WHITE(sx, 56, z) : BILL_SHADOW(sx, 56, z));
+      for (const sx of [-2, 2]) {
+        for (let y = 56; y <= 58; y += 1) {
+          point(sx, y, z, z === 29 ? FEATHER_WHITE(sx, y, z) : BILL_ORANGE_PINK(sx, y, z));
+        }
+      }
+    }
+    for (let z = 31; z <= 37; z += 1) {
       const t = (z - 28) / 9;
       const halfW = t < 0.65 ? 2 : 1;
       const yBot = z <= 31 ? 56 : 57;
       for (let x = -halfW; x <= halfW; x += 1) {
         for (let y = yBot; y <= 57; y += 1) {
-          const col = z === 28
-            ? FEATHER_WHITE(x, y, z)
-            : y === yBot
-              ? BILL_SHADOW(x, y, z)
-              : BILL_ORANGE_PINK(x, y, z);
+          const col = y === yBot ? BILL_SHADOW(x, y, z) : BILL_ORANGE_PINK(x, y, z);
           point(x, y, z, col);
         }
       }

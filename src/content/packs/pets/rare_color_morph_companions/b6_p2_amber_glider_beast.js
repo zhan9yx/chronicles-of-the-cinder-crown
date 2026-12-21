@@ -423,6 +423,7 @@ export function buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 2. HEAD: Rounded Amber Ears, Bright Nocturnal Glider Eyes & Upper Jaw
   // --------------------------------------------------------------------------
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat || c === PAL.throat;
   const headPlug = loftSocketPlug(GLIDER_SECTIONS, 16, -1, 0.3, 4);
   sculptHeadWithMat(
     rigHandle,
@@ -433,14 +434,45 @@ export function buildVisual(ctx = {}) {
     [13, 42, 38],
     ({ loft, point, clear }) => {
       headPlug.draw(loft, PAL.underCore);
-      // Generous solid cranial throat housing behind jaw hinge (zero throat leaks/tears)
+      // Generous solid cranial housing behind jaw hinge in natural glider coat (zero maroon throat bleed)
       fillEllipsoid(point, 0, 26.5, 15.0, 8.8, 8.4, 7.2, (x, y, z) =>
-        z <= jawHinge[2] + 1 ? PAL.throat : null
+        z <= jawHinge[2] + 1 ? PAL.coatBase : null
       );
 
-      loft(GLIDER_SECTIONS, 16, 34, (x, y, z, v, u, depth) =>
-        mouth.upper(x, y, z, v, u, depth)
-      );
+      loft(GLIDER_SECTIONS, 16, 34, (x, y, z, v, u, depth) => {
+        const c = mouth.upper(x, y, z, v, u, depth);
+        if (c == null) return null;
+        return isOralCol(c) ? shadeGliderHead(x, y, z, v, u) : c;
+      });
+      // Sealed interior throat bulkhead at z = 16..18 wrapped in exterior coat
+      for (let z = 16; z <= 18; z++) {
+        for (let y = 24; y <= 28; y++) {
+          for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+          point(-3, y, z, PAL.coatBase);
+          point(3, y, z, PAL.coatBase);
+        }
+        for (let x = -2; x <= 2; x++) {
+          point(x, 23, z, PAL.underCore);
+          point(x, 29, z, PAL.coatBase);
+        }
+      }
+      // Interior-only vaulted palate at z = 23..31 (half = 3 -> x in [-3..3])
+      for (let z = 23; z <= 31; z++) {
+        for (let x = -3; x <= 3; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax === 0 ? 29 : ax === 1 ? 27 : 26;
+          for (let y = 18; y < yRoof; y++) clear(x, y, z);
+          if (ax === 0) {
+            point(x, yRoof, z, PAL.palate);
+            point(x, yRoof + 1, z, PAL.coatBase);
+          } else {
+            for (let y = yRoof; y <= 29; y++) point(x, y, z, PAL.coatBase);
+          }
+        }
+      }
+      for (let z = 32; z <= 33; z++) {
+        point(0, 29, z, PAL.coatBase);
+      }
 
       // Expressive rounded flying-squirrel ears with warm amber inner shells & bright nocturnal eyes
       for (const s of [-1, 1]) {
@@ -466,8 +498,9 @@ export function buildVisual(ctx = {}) {
           point(s * 6, 32, ez, 0x9a5a20, 'eyelid_skin');
         }
         for (let ey = 28; ey <= 30; ey++) {
-          for (let ez = 24; ez <= 26; ez++) {
-            const isGlint = ey === 30 && ez === 26;
+          for (let ez = 24; ez <= 25; ez++) {
+            clear(s * 6, ey, 26);
+            const isGlint = ey === 30 && ez === 25;
             point(s * 6, ey, ez, isGlint ? PAL.eyeGlint : PAL.eyeDark, 'eye_cornea');
           }
         }
@@ -492,9 +525,32 @@ export function buildVisual(ctx = {}) {
     [evenLo(-9), evenLo(18), evenLo(12)],
     [9, 31, 36],
     ({ point, loft, rod }) => {
-      loft(GLIDER_SECTIONS, jawHinge[2], 34, (x, y, z, v, u, depth) =>
-        mouth.lower(x, y, z, v, u, depth)
-      );
+      loft(GLIDER_SECTIONS, jawHinge[2], 34, (x, y, z, v, u, depth) => {
+        if (z >= 23 && z <= 31 && Math.abs(x) <= 3) {
+          const ax = Math.abs(x);
+          const yTop = ax >= 2 ? 25 : 23;
+          if (y > yTop) return null;
+          if (ax === 0 && y === 23) return PAL.tongue;
+          return y <= 22 ? PAL.underCore : PAL.coatBase;
+        }
+        const c = mouth.lower(x, y, z, v, u, depth);
+        if (c == null) return null;
+        return isOralCol(c) ? PAL.underCore : c;
+      });
+      for (let z = 23; z <= 31; z++) {
+        for (let x = -3; x <= 3; x++) point(x, 22, z, PAL.underCore);
+        for (const sx of [-3, -2, 2, 3]) {
+          for (let y = 23; y <= 25; y++) point(sx, y, z, PAL.coatBase);
+        }
+        for (const sx of [-1, 1]) point(sx, 23, z, PAL.underCore);
+        point(0, 23, z, PAL.tongue);
+      }
+      for (let z = 32; z <= 34; z++) {
+        for (let x = -1; x <= 1; x++) {
+          point(x, 22, z, PAL.underCore);
+          point(x, 23, z, PAL.underCore);
+        }
+      }
       mouth.dentition({ point }, false);
     }
   );

@@ -328,7 +328,7 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 26, tip: 31 },
     limits: IRONPLUME_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? IRONPLUME_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? IRONPLUME_MOTION_PROFILE,
@@ -386,7 +386,7 @@ export function buildVisual(ctx = {}) {
 function sculptorWithHeadMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -493,17 +493,6 @@ function sculptorWithHeadMat(r) {
     [11, 69, 41],
     ({ point, loft, rod, clear}) => {
       headPlug.draw(loft, PAL.ironDeep);
-      // Recessed internal throat seal strictly inside the raptor skull profile (no protruding collar)
-      for (let z = 18; z <= jawHinge[2]; z++) {
-        const [cy, rx, ry] = EAGLE_SECTIONS(z);
-        const ix = Math.max(1, rx - 2.0);
-        const iy = Math.max(1, ry - 2.0);
-        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
-          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
-            point(x, y, z, PAL.throat);
-          }
-        }
-      }
 
       // Compact armored raptor cranium (carved underneath front to seat the narrow lower beak)
       loft(EAGLE_SECTIONS, 18, 28, (x, y, z) => {
@@ -556,12 +545,27 @@ function sculptorWithHeadMat(r) {
           point(s * 7, 61, bz, PAL.bronzeTrim, 'eyelid_skin');
           point(s * 6, 58, bz, PAL.ironDeep, 'eyelid_skin');
         }
-        for (let dx = 6; dx <= 7; dx++) {
-          point(s * dx, 59, 23, PAL.eyeAmber, 'eye_cornea');
-          point(s * dx, 59, 24, PAL.eyeAmber, 'eye_cornea');
-          point(s * dx, 59, 25, dx === 6 ? PAL.eyePupil : PAL.eyeAmber, 'eye_cornea');
-          point(s * dx, 60, 24, dx === 6 ? PAL.eyeGlint : PAL.eyeAmber, 'eye_cornea');
-          point(s * dx, 60, 25, PAL.eyeAmber, 'eye_cornea');
+        const dx = 6;
+        point(s * dx, 59, 23, PAL.eyeAmber, 'eye_cornea');
+        point(s * dx, 59, 24, PAL.eyeAmber, 'eye_cornea');
+        point(s * dx, 59, 25, PAL.eyePupil, 'eye_cornea');
+        point(s * dx, 60, 24, PAL.eyeGlint, 'eye_cornea');
+        point(s * dx, 60, 25, PAL.eyeAmber, 'eye_cornea');
+      }
+      // Compact interior-only throat bulkhead at z = 24 + vaulted interior palate at beak base z = 28
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 53; y <= 57; y++) point(x, y, 24, mouth.meta.throat);
+        point(x, 52, 24, PAL.ironDeep);
+      }
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 58 : ax === 1 ? 56 : 55;
+        for (let y = 50; y < yRoof; y++) clear(x, y, 28);
+        if (ax === 0) {
+          point(0, yRoof, 28, PAL.palate);
+          point(0, yRoof + 1, 28, PAL.bronzeTrim);
+        } else {
+          for (let y = yRoof; y <= 58; y++) point(x, y, 28, shadeEagleHead(x, y, 28));
         }
       }
     }
@@ -576,15 +580,29 @@ function sculptorWithHeadMat(r) {
     jawHinge,
     [evenLo(-6), evenLo(50), evenLo(22)],
     [6, 58, 37],
-    ({ rod }) => {
+    ({ point, clear, rod }) => {
       rod(
         [
           [0, 54.6, 24.4, 2.1],
           [0, 54.7, 29.8, 1.5],
           [0, 54.5, 34.4, 0.9],
         ],
-        (x, y, z) => (z >= 32.5 ? PAL.beakTip : y >= 55 ? PAL.gum : PAL.beakGold)
+        (x, y, z) => (z >= 32.5 ? PAL.beakTip : PAL.beakGold)
       );
+      // Interior-only cupped tongue trough at z = 28 strictly enclosed by iron chin & golden beak walls
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = ax === 0 ? 53 : ax === 1 ? 54 : 56;
+        for (let y = yTop + 1; y <= 58; y++) clear(x, y, 28);
+        point(x, 52, 28, PAL.ironDeep);
+        if (ax === 0) {
+          point(0, yTop, 28, PAL.tongue);
+        } else {
+          for (let y = 53; y <= yTop; y++) point(x, y, 28, PAL.beakGold);
+        }
+      }
+      point(0, 53, 29, PAL.beakGold);
+      point(0, 53, 30, PAL.beakGold);
     }
   );
 

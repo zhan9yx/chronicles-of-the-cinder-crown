@@ -125,10 +125,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.048, 0, 0.04]),
-      max: Object.freeze([-0.024, 0.032, 0.056]),
+      min: Object.freeze([-0.04, 0, 0.04]),
+      max: Object.freeze([-0.016, 0.032, 0.056]),
     }),
-    center: Object.freeze([-0.04, 0.016, 0.048]),
+    center: Object.freeze([-0.032, 0.016, 0.048]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
@@ -140,10 +140,10 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.032, 0, 0.04]),
-      max: Object.freeze([0.056, 0.032, 0.056]),
+      min: Object.freeze([0.024, 0, 0.04]),
+      max: Object.freeze([0.048, 0.032, 0.056]),
     }),
-    center: Object.freeze([0.048, 0.016, 0.048]),
+    center: Object.freeze([0.04, 0.016, 0.048]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
@@ -427,10 +427,11 @@ function wrapPigeonHandle(handle) {
 }
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 30, 24];
+  const jawHinge = [0, 30, 20];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: { back: 21, tip: 27, throat: 0x5c363e, palate: 0x8f4d57, tongue: 0xc97b84 },
     limits: PIGEON_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? PIGEON_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? PIGEON_MOTION_PROFILE,
@@ -438,7 +439,7 @@ export function buildVisual(ctx = {}) {
   });
   const _origBone = rigHandle.bone.bind(rigHandle);
   rigHandle.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -462,33 +463,69 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
-      // Option B recessed eye socket cavity + solid dark backing
-      for (const _es of [-1, 1]) {
-        for (let _oy = 0; _oy <= 1; _oy++) {
-          for (let _oz = 0; _oz <= 1; _oz++) {
-            for (let _ox = 0; _ox <= 1; _ox++) clearSem(_es * (5 + _ox), 32 + _oy, 20 + _oz);
-            stampSem(_es * 4, 32 + _oy, 20 + _oz, 0x111014, 1);
+      if (boneName === 'jaw') {
+        for (let z = 20; z <= 22; z++) {
+          for (let x = -1; x <= 1; x++) {
+            for (let y = 28; y <= 30; y++) stampSem(x, y, z, PAL.slateDeep, 1);
           }
-          stampSem(_es * 5, 32 + _oy, 19, 0x111014, 1);
+        }
+        for (let z = 23; z <= 24; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yTop = ax <= 1 ? 28 : 30;
+            for (let y = yTop + 1; y <= 33; y++) clearSem(x, y, z);
+            if (ax === 0) {
+              stampSem(0, 27, z, PAL.slateDeep, 1);
+              stampSem(0, 28, z, 0xc97b84, 1);
+            } else if (ax === 1) {
+              stampSem(x, 28, z, PAL.slateDeep, 1);
+            } else {
+              stampSem(x, 29, z, PAL.slateDeep, 1);
+              stampSem(x, 30, z, PAL.slateDeep, 1);
+            }
+          }
+        }
+        stampSem(0, 28, 25, PAL.beakDark, 1);
+        return;
+      }
+      // Option B recessed pigeon eyes seated 1v inward at |x| = 4 with flush slate-grey rim (zero proud goggles)
+      for (const s of [-1, 1]) {
+        for (let oy = 0; oy <= 1; oy++) {
+          for (let oz = 0; oz <= 1; oz++) {
+            clearSem(s * 6, 32 + oy, 20 + oz);
+            clearSem(s * 5, 32 + oy, 20 + oz);
+            stampSem(s * 3, 32 + oy, 20 + oz, 0x111014, 1);
+            const isPupil = oy === 0 && oz === 1;
+            stampSem(s * 4, 32 + oy, 20 + oz, isPupil ? 0x141010 : 0xe87a24, 'eye_cornea');
+          }
+          stampSem(s * 4, 32 + oy, 19, PAL.slateDeep, 1);
+        }
+        for (let oz = 0; oz <= 1; oz++) {
+          clearSem(s * 6, 34, 20 + oz);
+          clearSem(s * 6, 31, 20 + oz);
+          stampSem(s * 4, 34, 20 + oz, PAL.slateMid, 'eyelid_skin');
+          stampSem(s * 5, 34, 20 + oz, PAL.slateMid, 'eyelid_skin');
+          stampSem(s * 4, 31, 20 + oz, PAL.slateMid, 'eyelid_skin');
+          stampSem(s * 5, 31, 20 + oz, PAL.slateMid, 'eyelid_skin');
         }
       }
-        for (const s of [-1, 1]) {
-          const ex = s * 5;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 32 + oy, 20 + oz, isPupil ? 0x141010 : 0xe87a24, 'eye_cornea');
-              }
-            }
-          }
-          for (let ox = -1; ox <= 1; ox++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + ox, 32 + 2, 20 + oz, 0x7b8594, 'eyelid_skin');
-              stampSem(ex + ox, 32 - 1, 20 + oz, 0x7b8594, 'eyelid_skin');
-            }
-          }
+      // Strictly enclosed interior throat bulkhead (z = 20..21) + interior-only vaulted palate (z = 23..24)
+      for (let z = 20; z <= 21; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 28; y <= 32; y++) stampSem(x, y, z, 0x5c363e, 1);
+          stampSem(x, 27, z, PAL.slateDeep, 1);
         }
+      }
+      for (let z = 23; z <= 24; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax <= 1 ? 31 : 29;
+          for (let y = 26; y < yRoof; y++) clearSem(x, y, z);
+          stampSem(x, yRoof, z, ax === 0 ? 0x8f4d57 : (ax === 1 ? PAL.beakDark : PAL.slateMid), 1);
+        }
+        stampSem(0, 32, z, PAL.cereWhite, 1);
+      }
+      for (let z = 24; z <= 27; z++) clearSem(0, 29, z);
     });
   };
 
@@ -603,12 +640,7 @@ export function buildVisual(ctx = {}) {
         }
       }
 
-      // Warm amber-orange homing pigeon eyes with dark pupil & crisp glint
-      for (const s of [-1, 1]) {
-        point(s * 5, 32, 20, PAL.eyeOrange);
-        point(s * 5, 33, 20, PAL.eyePupil);
-        point(s * 5, 33, 21, PAL.eyeGlint);
-      }
+      // Option B eyes sculpted cleanly inside the bone post-pass above
     }
   );
 
@@ -617,19 +649,17 @@ export function buildVisual(ctx = {}) {
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-4), evenLo(27), evenLo(21)],
+    [evenLo(-4), evenLo(26), evenLo(20)],
     [4, 33, 30],
     ({ point }) => {
-      for (let z = 22; z <= 27; z++) {
+      for (let z = 25; z <= 27; z++) {
         const col = z === 22 ? PAL.slateDeep : z >= 26 ? PAL.beakTip : PAL.beakDark;
         if (z <= 25) {
-          for (let y = 29; y <= 30; y++) {
-            for (let x = -1; x <= 1; x++) {
-              point(x, y, z, col);
-            }
+          for (let x = -1; x <= 1; x++) {
+            point(x, 29, z, col);
           }
         } else {
-          point(0, 30, z, col);
+          point(0, 29, z, col);
         }
       }
     }

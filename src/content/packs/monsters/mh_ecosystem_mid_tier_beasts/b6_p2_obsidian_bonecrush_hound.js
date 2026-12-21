@@ -120,7 +120,7 @@ export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'prowl',
   hearing: 'hound',
-  strideHz: 2.18,
+  strideHz: 1.9,
   sway: 0.066,
   lateral: 0.028,
   counter: 0.06,
@@ -361,7 +361,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 41, tip: 47 },
     solve(n, t, clip) {
       const isCrunch = clip === 'attack' || clip === 'attack_bite' || clip === 'attack_pounce' || clip === 'special';
       const isRoar = clip === 'roar';
@@ -389,7 +389,7 @@ export function build(ctx = {}) {
 
     const _origBone = builder.bone.bind(builder);
   builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -414,6 +414,48 @@ export function build(ctx = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
+        if (boneName === 'jaw') {
+          for (let z = 43; z <= 44; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const yTop = ax <= 1 ? 27 : 29;
+              for (let y = yTop + 1; y <= 33; y++) clearSem(x, y, z);
+              stampSem(x, 25, z, FUR_CHARCOAL(x, 25, z), 1);
+              stampSem(x, 26, z, FUR_CHARCOAL(x, 26, z), 1);
+              if (ax === 0) {
+                stampSem(0, yTop, z, ORAL_TONGUE, 1);
+              } else {
+                for (let y = 27; y <= yTop; y++) stampSem(x, y, z, FUR_CHARCOAL(x, y, z), 1);
+              }
+            }
+          }
+          stampSem(0, 27, 45, FUR_CHARCOAL(0, 27, 45), 1);
+          stampSem(0, 26, 45, FUR_CHARCOAL(0, 26, 45), 1);
+          return;
+        }
+        // Interior-only sealed throat bulkhead at z = 36 wrapped in charcoal hide
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 28; y <= 32; y++) stampSem(x, y, 36, mouth.meta.throat, 1);
+          stampSem(x, 27, 36, FUR_CHARCOAL(x, 27, 36), 1);
+        }
+        for (let y = 28; y <= 32; y++) {
+          for (const sx of [-3, 3]) stampSem(sx, y, 36, FUR_CHARCOAL(sx, y, 36), 1);
+        }
+        // Interior-only vaulted palate roof (z = 43..44) strictly at x = 0 beneath dorsal snout
+        for (let z = 43; z <= 44; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yRoof = ax <= 1 ? 33 : 31;
+            for (let y = 25; y < yRoof; y++) clearSem(x, y, z);
+            if (ax === 0) {
+              stampSem(0, yRoof, z, ORAL_PALATE, 1);
+              stampSem(0, yRoof + 1, z, OBSIDIAN_CORE(0, yRoof + 1, z), 1);
+            } else {
+              for (let y = yRoof; y <= 33; y++) stampSem(x, y, z, FUR_CHARCOAL(x, y, z), 1);
+            }
+          }
+        }
+        for (let z = 42; z <= 47; z++) clearSem(0, 30, z);
         // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
@@ -495,7 +537,14 @@ export function build(ctx = {}) {
 
   // 4. Head: Heavy Hyena-Jawed Skull, Obsidian Brow Armor, Molten Eyes & Serrated Fangs
   add('head', 'neck', [0, 34, 31], [-11, 25, 29], [11, 46, 51], ({ point, loft }) => {
-    loft(BODY_PROFILE, 31, 49, mouth.upper);
+    loft(BODY_PROFILE, 31, 49, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeObsidianHound(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, OBSIDIAN_CORE);
 
@@ -525,8 +574,15 @@ export function build(ctx = {}) {
   // 5. Jaw: Thick Bone-Crushing Lower Mandible with Heavy Lower Fangs
   add('jaw', 'head', [0, 30, 36], [-7, 25, 35], [7, 33, 49], ({ point, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-1.738, 30.6, 36, 3.75], [1.738, 30.6, 36, 3.75]], mouth.meta.gum);
-    loft(BODY_PROFILE, 36, 48, mouth.lower);
+    rod([[-1.738, 30.6, 36, 3.75], [1.738, 30.6, 36, 3.75]], FUR_CHARCOAL(0, 30, 36));
+    loft(BODY_PROFILE, 36, 48, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeObsidianHound(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, false);
     for (const sx of [-1, 1]) {
       point(sx * 3, 31, 46, FANG_BONE);

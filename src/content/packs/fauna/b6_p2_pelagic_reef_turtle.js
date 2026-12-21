@@ -380,11 +380,12 @@ export function buildVisual(ctx = {}) {
     { name: 'pelvis', parent: 'root', from: -34, to: -6, pivot: -18, bend: 0.24 },
     { name: 'torso', parent: 'pelvis', from: -6, to: 22, pivot: -6, bend: 0.22 },
     { name: 'neck_0', parent: 'torso', from: 22, to: 33, pivot: 22, bend: 0.42 },
-    { name: 'tail_0', parent: 'pelvis', from: -42, to: -34, pivot: -34, bend: 0.46 },
+    { name: 'tail_0', parent: 'pelvis', from: -38, to: -34, pivot: -34, bend: 0.42 },
+    { name: 'tail_1', parent: 'tail_0', from: -42, to: -38, pivot: -38, bend: 0.42 },
   ];
 
   for (const { name, parent, from, to, pivot, bend } of axialSpecs) {
-    const isTail = name === 'tail_0';
+    const isTail = name === 'tail_0' || name === 'tail_1';
     const isShell = name === 'pelvis' || name === 'torso';
     const plug =
       parent === 'root'

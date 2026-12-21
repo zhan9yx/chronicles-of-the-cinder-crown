@@ -117,12 +117,17 @@ export class VirtualAssetList {
     const name = this.doc.createElement('span');
     name.className = 'name';
 
+    const variantBadge = this.doc.createElement('span');
+    variantBadge.className = 'variant-badge';
+    variantBadge.hidden = true;
+
     const annBadge = this.doc.createElement('span');
     annBadge.className = 'ann-badge';
     annBadge.hidden = true;
 
     left.appendChild(auditIdx);
     left.appendChild(name);
+    left.appendChild(variantBadge);
     left.appendChild(annBadge);
 
     const right = this.doc.createElement('div');
@@ -150,6 +155,7 @@ export class VirtualAssetList {
       el: btn,
       auditIdx,
       name,
+      variantBadge,
       annBadge,
       tierPill,
       cat,
@@ -321,6 +327,14 @@ export class VirtualAssetList {
     }
 
     slot.name.textContent = vm.name;
+
+    if (vm.variantBadgeLabel) {
+      slot.variantBadge.textContent = vm.variantBadgeLabel;
+      slot.variantBadge.title = vm.variantBadgeTitle || '含版本 1 主风格与版本 2 变体';
+      slot.variantBadge.hidden = false;
+    } else {
+      slot.variantBadge.hidden = true;
+    }
 
     if (vm.annotationOpen > 0) {
       slot.annBadge.textContent = String(vm.annotationOpen);

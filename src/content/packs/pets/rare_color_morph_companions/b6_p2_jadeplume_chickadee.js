@@ -400,7 +400,7 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     limits: CHICKADEE_LEG_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 23, tip: 29 },
     solve(n, t, clip) {
       const isFly = clip === 'fly_flap' || clip === 'takeoff' || clip === 'attack_wing_gust';
       const isGlide = clip === 'fly_glide' || clip === 'land';
@@ -458,16 +458,33 @@ export function build(ctx = {}) {
     neckToHeadPlug.draw(loft, SNOW_BELLY);
   });
 
-  // 4. Round Chickadee Head: Charcoal Cap, Snowy Cheeks, Sparkling Eyes & Upper Beak (`head`, z = 16..31)
+  // 4. Round Chickadee Head: Charcoal Cap, Snowy Cheeks, Sparkling Eyes & Clean Upper Beak (`head`, z = 16..31)
   partMatOptB(builder.bone, 'head', 'neck', [0, 33, 16], [-10, 25, 13], [10, 43, 33], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 16, 31, mouth.upper);
-    mouth.dentition({ point }, true);
+    loft(BODY_PROFILE, 16, 31, (x, y, z, v, u) => {
+      if (z >= 24 && y < 32) return null;
+      return shadeChickadee(x, y, z, v, u);
+    });
     headToNeckPlug.draw(loft, SNOW_BELLY);
 
     // Cute soft jade-charcoal crown fluff tuft on top of head
     fillTaperedTube(point, 0, 41, 18, 0, 42, 14, 1.8, 0.7, (x, y, z, t) =>
       t > 0.65 ? JADE_MINT(x, y, z) : CAP_CHARCOAL(x, y, z),
     );
+    // Strictly enclosed interior throat bulkhead (z = 22..23) + interior-only vaulted palate (z = 25..26)
+    for (let z = 22; z <= 23; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 30; y <= 34; y++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 25; z <= 26; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 34 : 32;
+        for (let y = 26; y < yRoof; y++) clear(x, y, z);
+        point(x, yRoof, z, ax === 0 ? ORAL_PALATE : BEAK_DARK(x, yRoof, z));
+      }
+      point(0, 35, z, CAP_CHARCOAL(0, 35, z));
+    }
 
     // Option B locked living chickadee eyes at exact original coordinates (sx*6..7, y=34..36, z=22..23)
     for (const sx of [-1, 1]) {
@@ -493,9 +510,28 @@ export function build(ctx = {}) {
     }
   });
 
-  // 5. Delicate Lower Songbird Beak (`jaw`)
-  add('jaw', 'head', [0, 32, 24], [-4, 29, 23], [4, 33, 31], ({ loft }) => {
-    loft(BODY_PROFILE, 24, 30, mouth.lower);
+  // 5. Delicate Lower Songbird Beak (`jaw` with interior-only tongue)
+  partMatOptB(builder.bone, 'jaw', 'head', [0, 32, 22], [-4, 28, 22], [4, 33, 31], ({ point, clear, loft }) => {
+    for (let z = 22; z <= 24; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 30; y <= 32; y++) point(x, y, z, CAP_CHARCOAL(x, y, z));
+      }
+    }
+    loft(BODY_PROFILE, 24, 30, (x, y, z, v, u) => (y >= 32 ? null : shadeChickadee(x, y, z, v, u)));
+    for (let z = 25; z <= 26; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = ax <= 1 ? 30 : 32;
+        for (let y = yTop + 1; y <= 33; y++) clear(x, y, z);
+        if (ax === 0) {
+          point(0, 29, z, CAP_CHARCOAL(0, 29, z));
+          point(0, 30, z, ORAL_TONGUE);
+        } else {
+          point(x, yTop, z, CAP_CHARCOAL(x, yTop, z));
+          if (ax === 2) point(x, 31, z, CAP_CHARCOAL(x, 31, z));
+        }
+      }
+    }
   });
 
   // 6. 4-Segment Articulated Folded Avian Wings (`wing_{L,R}_{shoulder,inner,wrist,tip}`)
@@ -617,10 +653,13 @@ export function build(ctx = {}) {
       `leg_${sideName}_upper`,
       'pelvis',
       [hipX, hipY, hipZ],
-      [hipX - 3, kneeY - 2, Math.min(hipZ, kneeZ) - 3],
-      [hipX + 3, hipY + 3, Math.max(hipZ, kneeZ) + 3],
+      [Math.min(hipX, 0) - 3, kneeY - 2, Math.min(hipZ, kneeZ) - 4],
+      [Math.max(hipX, 0) + 3, hipY + 7, Math.max(hipZ, kneeZ) + 3],
       ({ point }) => {
-        fillTaperedTube(point, hipX, hipY, hipZ, kneeX, kneeY, kneeZ, 2.0, 1.2, (x, y, z) =>
+        fillTaperedTube(point, hipX * 0.5, hipY + 5, hipZ - 1, hipX, hipY, hipZ, 2.6, 2.2, (x, y, z) =>
+          SNOW_BELLY(x, y, z),
+        );
+        fillTaperedTube(point, hipX, hipY, hipZ, kneeX, kneeY, kneeZ, 2.2, 1.3, (x, y, z) =>
           y > kneeY + 2 ? SNOW_BELLY(x, y, z) : LEG_SLATE(x, y, z),
         );
       },
@@ -644,9 +683,14 @@ export function build(ctx = {}) {
       `leg_${sideName}_lower`,
       [footX, 2, footZ],
       [footX - 3, 0, footZ - 4],
-      [footX + 3, 3, footZ + 5],
+      [footX + 3, 5, footZ + 5],
       ({ point }) => {
         fillSongbirdFoot(point, footX, footZ);
+        for (let oy = 3; oy <= 4; oy++) {
+          point(footX, oy, footZ, LEG_SLATE(footX, oy, footZ));
+          point(footX - 1, oy, footZ, LEG_SLATE(footX - 1, oy, footZ));
+          point(footX + 1, oy, footZ, LEG_SLATE(footX + 1, oy, footZ));
+        }
       },
     );
   }

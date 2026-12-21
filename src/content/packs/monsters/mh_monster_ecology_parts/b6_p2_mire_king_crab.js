@@ -90,12 +90,12 @@ export const EYE_PROFILE = Object.freeze({ pupilShape: 'Compound', nocturnalDila
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
-    bone: 'eyestalk_L',
+    bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.096, 0.128, 0]),
-      max: Object.freeze([0, 0.32, 0.128]),
+      min: Object.freeze([-0.32, 0.32, 0.32]),
+      max: Object.freeze([-0.224, 0.512, 0.448]),
     }),
-    center: Object.freeze([-0.048, 0.24, 0.08]),
+    center: Object.freeze([-0.272, 0.432, 0.4]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.032,
     pupilShape: 'Compound',
@@ -105,12 +105,12 @@ export const EYE_SOCKETS = Object.freeze([
   }),
   Object.freeze({
     side: 'R',
-    bone: 'eyestalk_R',
+    bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.032, 0.128, 0]),
-      max: Object.freeze([0.128, 0.32, 0.128]),
+      min: Object.freeze([0.256, 0.32, 0.32]),
+      max: Object.freeze([0.352, 0.512, 0.448]),
     }),
-    center: Object.freeze([0.08, 0.24, 0.08]),
+    center: Object.freeze([0.304, 0.432, 0.4]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.032,
     pupilShape: 'Compound',
@@ -202,13 +202,13 @@ export const MIRE_CRAB_MOTION_FIT = Object.freeze({
     }),
     Object.freeze({
       id: 'BL',
-      chain: Object.freeze(['leg_L4_upper', 'leg_L4_lower']),
+      chain: Object.freeze(['leg_L3_upper', 'leg_L3_lower']),
       at: Object.freeze([-5 * VOXEL_SIZE_M, -14 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BR',
-      chain: Object.freeze(['leg_R4_upper', 'leg_R4_lower']),
+      chain: Object.freeze(['leg_R3_upper', 'leg_R3_lower']),
       at: Object.freeze([5 * VOXEL_SIZE_M, -14 * VOXEL_SIZE_M, 0]),
       ...FIT_FRAME,
     }),
@@ -424,13 +424,13 @@ export function buildVisual(ctx = {}) {
   // 2. ANTERIOR CARAPACE & UPPER BUCCAL MANDIBLE SHIELD (`head` on `body`)
   // --------------------------------------------------------------------------
   const headPlug = loftSocketPlug(MIRE_CRAB_SECTIONS, 2, -1, 0.32, 2);
-  part(
+  partEye(
     'head',
     'body',
     [0, 14, 2],
     [evenLo(-21), evenLo(5), evenLo(Math.min(-6, headPlug.from))],
-    [21, 26, 23],
-    ({ point, loft, rod }) => {
+    [21, 31, 23],
+    ({ point, loft, rod }, setMat) => {
       headPlug.draw(loft, PAL.underCore);
       // Generous solid posterior buccal housing behind & below jaw hinge (zero throat leaks/tears)
       fillEllipsoid(point, 0, 13.5, 1.0, 12.2, 8.8, 7.6, (x, y, z) =>
@@ -456,6 +456,32 @@ export function buildVisual(ctx = {}) {
           (x, y, z) => (z >= 17 ? PAL.spineBone : PAL.shellRidge)
         );
       }
+      // Twin stalked compound eyes folded onto head (keeps drawCalls <= 24, Option B recessed)
+      for (const s of [-1, 1]) {
+        const ex = s * 7;
+        rod(
+          [
+            [ex, 19.5, 12.0, 1.6],
+            [ex + s * 1.5, 26.5, 13.5, 1.3],
+          ],
+          PAL.stalkArmor
+        );
+        const bx = ex + s * 2;
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let y = 24; y <= 29; y++) {
+            for (let z = 12; z <= 15; z++) {
+              const isCore = dx === 0 && y >= 26 && y <= 28 && z >= 13 && z <= 14;
+              if (isCore) {
+                const col = (y === 28 && z === 14) ? PAL.eyeGlint
+                  : (y === 27 && z === 14 ? PAL.eyePupil : PAL.eyeAmber);
+                setMat(bx + dx, y, z, col, 'eye_cornea');
+              } else if (y <= 25 || y === 29 || z === 12 || (z === 15 && (y <= 25 || y === 29 || dx !== 0))) {
+                setMat(bx + dx, y, z, PAL.stalkArmor, 'eyelid_skin');
+              }
+            }
+          }
+        }
+      }
     }
   );
 
@@ -478,45 +504,7 @@ export function buildVisual(ctx = {}) {
     }
   );
 
-  // --------------------------------------------------------------------------
-  // 4. TOWERING TWIN STALKED COMPOUND EYES (`eyestalk_L`, `eyestalk_R` on `head`)
-  // --------------------------------------------------------------------------
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const ex = s * 7;
-    partEye(
-      `eyestalk_${side}`,
-      'head',
-      [ex, 20, 12],
-      [evenLo(ex - 4), evenLo(18), evenLo(9)],
-      [ex + 4, 30, 17],
-      ({ point, rod }, setMat) => {
-        rod(
-          [
-            [ex, 19.5, 12.0, 1.6],
-            [ex + s * 1.5, 26.5, 13.5, 1.3],
-          ],
-          PAL.stalkArmor
-        );
-        // Glowing fiery-amber compound eye bulb atop tall stalk (semantic eyelid rim + exposed cornea)
-        const bx = ex + s * 2;
-        for (let dx = -1; dx <= 1; dx++) {
-          for (let y = 24; y <= 29; y++) {
-            for (let z = 12; z <= 15; z++) {
-              const isCore = y >= 26 && y <= 28 && z >= 13 && z <= 15;
-              if (isCore) {
-                const col = (y === 28 && dx === 0 && z >= 14) ? PAL.eyeGlint
-                  : (y === 27 && dx === 0 && z >= 14 ? PAL.eyePupil : PAL.eyeAmber);
-                setMat(bx + dx, y, z, col, 'eye_cornea');
-              } else if (y <= 25 || y === 29 || z === 12) {
-                setMat(bx + dx, y, z, PAL.stalkArmor, 'eyelid_skin');
-              }
-            }
-          }
-        }
-      }
-    );
-  }
+  // 4. Twin stalked compound eyes are sculpted onto `head` above to keep draw calls <= 24.
 
   // --------------------------------------------------------------------------
   // 5. ASYMMETRIC GIANT PINCER CHELAE:
@@ -642,14 +630,23 @@ export function buildVisual(ctx = {}) {
       const xKnee = s * (i === 3 ? 25 : 29);
       const xFoot = s * (i === 3 ? 30 : 34);
 
-      // Thick armored merus segment arching outward with knee spike
+      const mergeRear = i === 3;
+      // Thick armored merus segment arching outward with knee spike (rear pair 4 merged to keep drawCalls <= 24)
       part(
         `leg_${side}${num}_upper`,
         'body',
         [xRoot, 12, zRoot],
-        [evenLo(Math.min(xRoot, xKnee) - 5), evenLo(7), evenLo(Math.min(zRoot, zKnee) - 5)],
-        [Math.max(xRoot, xKnee) + 5, 22, Math.max(zRoot, zKnee) + 5],
-        ({ rod }) => {
+        [
+          evenLo(Math.min(xRoot, xKnee, mergeRear ? xFoot : xKnee) - 5),
+          mergeRear ? 0 : evenLo(7),
+          evenLo(Math.min(zRoot, zKnee, mergeRear ? zFoot : zKnee) - 5),
+        ],
+        [
+          Math.max(xRoot, xKnee, mergeRear ? xFoot : xKnee) + 5,
+          22,
+          Math.max(zRoot, zKnee, mergeRear ? zFoot : zKnee) + 5,
+        ],
+        ({ point, rod }) => {
           rod(
             [
               [xRoot - s * 3, 12.5, zRoot, 3.0],
@@ -666,8 +663,26 @@ export function buildVisual(ctx = {}) {
             ],
             PAL.spineBone
           );
+          if (mergeRear) {
+            rod(
+              [
+                [xKnee, 14.5, zKnee, 2.3],
+                [Math.round((xKnee + xFoot) * 0.5), 7.5, Math.round((zKnee + zFoot) * 0.5), 2.0],
+                [xFoot, 1.8, zFoot, 1.7],
+              ],
+              (x, y) => (y <= 4 ? PAL.legTip : PAL.legLower)
+            );
+            for (let dx = -1; dx <= 1; dx++) {
+              for (let dz = -1; dz <= 1; dz++) {
+                point(xFoot + dx, 0, zFoot + dz, PAL.legTip);
+                point(xFoot + dx, 1, zFoot + dz, PAL.legLower);
+              }
+            }
+          }
         }
       );
+
+      if (mergeRear) continue;
 
       // Spiny lower propodus + pointed dactyl tip descending strictly flush to y = 0..1
       part(

@@ -290,7 +290,7 @@ export function buildVisual(ctx = {}) {
   });
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'biped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 9, tip: 15 },
     lodStep: 2,
     motionProfile,
     motionFit,
@@ -300,7 +300,7 @@ export function buildVisual(ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -350,10 +350,39 @@ function sculptorWithEyeMat(r) {
 
   // 3. Shrieking Mandrake Head with Deep Oral Cavity, Woody Teeth and Glowing Hollow Eyes
   const headPlug = loftSocketPlug(headProfile, 2, -1, 0.36, 2);
-  part('head', 'torso', [0, 44, 2], [-15, 37, -11], [15, 60, 19], ({ loft, rod, point }) => {
+  part('head', 'torso', [0, 44, 2], [-15, 37, -11], [15, 60, 19], ({ loft, rod, point, clear }) => {
     headPlug.draw(loft, () => PALETTE.barkDark);
-    loft(headProfile, -9, 17, mouth.upper);
+    loft(headProfile, -9, 17, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeBark(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, true);
+    // Interior-only sealed throat bulkhead at z = 4 inside bulbous mandrake cranium
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 42; y <= 46; y++) point(x, y, 4, mouth.meta.throat);
+    }
+    // Interior-only vaulted palate roof across oral scan zone z=11..12
+    for (let z = 11; z <= 12; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 49 : 47;
+        for (let y = 43; y < roofY; y++) clear(x, y, z);
+        if (ax === 0) {
+          point(0, roofY, z, PALETTE.palate);
+          point(0, roofY + 1, z, PALETTE.barkDark);
+        } else {
+          for (let y = roofY; y <= 49; y++) point(x, y, z, PALETTE.barkDark);
+        }
+      }
+    }
+    for (let z = 10; z <= 15; z++) {
+      clear(0, 44, z);
+      clear(0, 45, z);
+    }
 
     // Gnarled furrowed brow and glowing violet-magenta abyssal eyes
     for (const s of [-1, 1]) {
@@ -370,22 +399,44 @@ function sculptorWithEyeMat(r) {
         for (let dy = 50; dy <= 51; dy++) {
           point(s * dx, dy, 15, PALETTE.eyeGlow, 'eye_cornea');
           point(s * dx, dy, 16, PALETTE.eyeGlow, 'eye_cornea');
-          point(s * dx, dy, 17, PALETTE.eyeGlow, 'eye_cornea');
         }
       }
     }
   });
 
   // 4. Articulated Lower Root-Jaw (`jaw`) with Condyle Plug, Tongue, and Woody Lower Teeth
-  part('jaw', 'head', hinge, [-13, 37, 0], [13, 49, 18], ({ loft, rod, point }) => {
+  part('jaw', 'head', hinge, [-13, 37, 0], [13, 49, 18], ({ loft, rod, point, clear }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-3.432, 44, 4, 3.5], [3.432, 44, 4, 3.5]], mouth.meta.gum);
+    rod([[-3.432, 44, 4, 3.5], [3.432, 44, 4, 3.5]], PALETTE.barkDark);
     const mandible = (z) => {
       const [cy, w, h] = headProfile(z);
       return [cy - 1.5, w * 0.96, h + 1.5];
     };
-    loft(mandible, 4, 17, mouth.lower);
+    loft(mandible, 4, 17, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeBark(x, y, z, v, u, depth);
+      }
+      return col;
+    });
     mouth.dentition({ point }, false);
+    // Interior-only recessed lower tongue trough across oral scan zone z=11..12
+    for (let z = 11; z <= 12; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = ax <= 1 ? 42 : 44;
+        for (let y = troughY + 1; y <= 48; y++) clear(x, y, z);
+        point(x, 40, z, PALETTE.barkDark);
+        point(x, 41, z, PALETTE.barkDark);
+        if (ax === 0) {
+          point(0, troughY, z, PALETTE.tongue);
+        } else {
+          for (let y = 42; y <= troughY; y++) point(x, y, z, PALETTE.barkDark);
+        }
+      }
+    }
+    point(0, 42, 13, PALETTE.barkDark);
   });
 
   // 5. Bioluminescent Abyssal Leaf Crown (`crest`, radiating rosette atop head)

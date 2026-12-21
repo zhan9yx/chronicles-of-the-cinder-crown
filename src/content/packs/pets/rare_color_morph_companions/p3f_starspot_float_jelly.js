@@ -241,7 +241,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 0, tip: 6 },
     lodStep: 2,
   });
 
@@ -251,7 +251,9 @@ export function buildVisual(ctx = {}) {
   const plugOral = loftSocketPlug(ORAL_PROFILE, -1, -1, 0.3, 2);
 
   // 1. TORSO: Translucent domed astral jellyfish umbrella bell with starspot bioluminescence & radial veins
-  partMat('torso', 'root', [0, 14, 0], [-18, 32, -18], [18, 59, 18], ({ point, loft }) => {
+  partMat('torso', 'root', [0, 14, 0], [-18, 32, -18], [18, 59, 18], ({ point, rod, loft }) => {
+    // Translucent central mesoglea suspension stalk anchoring dome apex to core and subumbrella manubrium
+    rod([[0, 34, 0, 3.6], [0, 45, 0, 3.8], [0, 56, 0, 3.2]], PAL.bellLilac, 'translucent_gel');
     loft(BELL_PROFILE, -15, 15, (x, y, z, v) => {
       // Sculpt hollow dome bell (keep upper umbrella dome y >= 37 and hollow inner cavity so glowing core shines through)
       const rXZ = Math.hypot(x, z);
@@ -299,7 +301,9 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. CORE: Warm luminous four-lobed starlight umbrella nucleus suspended inside the dome cavity
-  partMat('core', 'torso', [0, 45, 0], [-9, 39, -9], [9, 52, 9], ({ point }) => {
+  partMat('core', 'torso', [0, 45, 0], [-9, 39, -9], [9, 56, 9], ({ point, rod }) => {
+    // Luminous suspension stem fusing core into upper dome mesoglea
+    rod([[0, 45, 0, 3.0], [0, 54, 0, 2.4]], PAL.coreRose, 'translucent_crystal');
     // Central glowing golden-white astral core orb
     for (let z = -5; z <= 5; z++) {
       for (let y = 41; y <= 50; y++) {
@@ -328,18 +332,42 @@ export function buildVisual(ctx = {}) {
   });
 
   // 3. HEAD: Subumbrella luminous oral manubrium chamber (upper oral sculpt)
-  partMat('head', 'torso', [0, 34, 0], [-6, 27, -6], [6, 38, 7], ({ point, loft }) => {
+  partMat('head', 'torso', [0, 34, 0], [-6, 27, -6], [6, 43, 7], ({ point, rod, loft }) => {
+    // Translucent suspension collar anchoring subumbrella manubrium into torso mesoglea stalk
+    rod([[0, 34, -1, 3.2], [0, 41, -1, 3.0]], PAL.bellLilac, 'translucent_gel');
     plugOral.draw(loft, () => [PAL.ribbonLight, 'translucent_gel']);
     loft(ORAL_PROFILE, -5, 6, (x, y, z, v, u, depth) => {
+      if (z >= 2 && z <= 3) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 34 : 32;
+        if (ax <= 2 && y < roofY) return null;
+      }
       if (z >= 0) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.oralInner || oral === PAL.oralPalate || oral === PAL.oralGum) {
-          return [oral, 'emissive_rune'];
-        }
       }
       return [y >= 33 ? PAL.bellLilac : PAL.ribbonLight, 'translucent_gel'];
     });
+    // Ensure interior-only vaulted palate roof & solid oral throat bulkhead behind aperture
+    for (let z = 2; z <= 3; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 32; y <= 34; y++) point(x, y, z, PAL.bellLilac, 'translucent_gel');
+        } else {
+          point(x, 34, z, ax === 0 ? PAL.oralPalate : PAL.bellLilac, ax === 0 ? 'emissive_rune' : 'translucent_gel');
+          point(x, 35, z, PAL.bellLilac, 'translucent_gel');
+        }
+      }
+    }
+    for (let z = -2; z <= 0; z++) {
+      for (let y = 27; y <= 36; y++) {
+        for (let x = -3; x <= 3; x++) {
+          const isThroat = z === 0 && Math.abs(x) <= 2 && y >= 28 && y <= 32;
+          point(x, y, z, isThroat ? mouth.meta.throat : PAL.ribbonLight, 'translucent_gel');
+        }
+      }
+    }
     // Four tiny bioluminescent rhopalia sensory star-dots around the manubrium rim
     for (const [rx, rz] of [[-4, 2], [4, 2], [-3, -3], [3, -3]]) {
       point(rx, 33, rz, PAL.starGold, 'emissive_rune');
@@ -347,8 +375,38 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. JAW: Articulated lower oral lobe via oralSculpt
-  part('jaw', 'head', [0, 30.2, 0], [-5, 27, -2], [5, 33, 6], ({ point, rod, loft }) => {
-    loft(ORAL_PROFILE, 0, 5, mouth.lower);
+  part('jaw', 'head', [0, 30.2, 0], [-5, 26, -2], [5, 33, 6], ({ point, rod, loft }) => {
+    rod([[-2.0, 30.2, -0.5, 1.6], [2.0, 30.2, -0.5, 1.6]], PAL.ribbonLight);
+    loft(ORAL_PROFILE, 0, 5, (x, y, z, v, u, depth) => {
+      if (z >= 2 && z <= 3 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 31 : 29;
+        if (y > yTop) return null;
+      }
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.oralTongue || col === PAL.oralGum || col === PAL.oralInner) {
+        return PAL.ribbonLight;
+      }
+      return col;
+    });
+    for (let z = 2; z <= 3; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 27; y <= 31; y++) point(x, y, z, PAL.ribbonLight);
+        } else {
+          point(x, 27, z, PAL.ribbonLight);
+          point(x, 28, z, PAL.ribbonLight);
+          point(x, 29, z, ax === 0 ? PAL.oralTongue : PAL.ribbonLight);
+        }
+      }
+    }
+    for (let z = 4; z <= 5; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 28, z, PAL.ribbonLight);
+        point(x, 29, z, PAL.ribbonLight);
+      }
+    }
   });
 
   // 5..8. FOUR-SEGMENT CONTINUOUS CENTRAL ORAL-ARM RIBBON CHAIN (tail_0 -> tail_1 -> tail_2 -> tail_3)
@@ -418,19 +476,20 @@ export function buildVisual(ctx = {}) {
       { idx: 2, parent: `tentacle_${id}_1`, yTop: 14, yBot: 3, r: 1.1 },
     ];
     for (const s of segs) {
-      const lo = [sx - 5, s.yBot - 1, sz - 5];
-      const hi = [sx + 5, s.yTop + 2, sz + 5];
+      const lo = [sx - 5, s.yBot - 2, sz - 5];
+      const hi = [sx + 5, s.yTop + 3, sz + 5];
       partMat(`tentacle_${id}_${s.idx}`, s.parent, [sx, s.yTop, sz], lo, hi, ({ point, rod }) => {
         const yMid = Math.round((s.yTop + s.yBot) * 0.5);
-        const ox1 = Math.round(Math.sin(phase + s.idx * 1.2) * 1.8);
-        const oz1 = Math.round(Math.cos(phase + s.idx * 1.2) * 1.8);
-        const ox2 = Math.round(Math.sin(phase + (s.idx + 1) * 1.2) * 2.0);
-        const oz2 = Math.round(Math.cos(phase + (s.idx + 1) * 1.2) * 2.0);
+        const ox1 = Math.round(Math.sin(phase + s.idx * 1.2) * 1.6);
+        const oz1 = Math.round(Math.cos(phase + s.idx * 1.2) * 1.6);
+        const ox2 = s.idx === 2 ? Math.round(Math.sin(phase + (s.idx + 1) * 1.2) * 1.8) : 0;
+        const oz2 = s.idx === 2 ? Math.round(Math.cos(phase + (s.idx + 1) * 1.2) * 1.8) : 0;
         rod(
           [
-            [sx, s.yTop, sz, s.r],
-            [sx + ox1, yMid, sz + oz1, Math.max(1.0, s.r - 0.15)],
-            [sx + ox2, s.yBot, sz + oz2, Math.max(0.95, s.r - 0.25)],
+            [sx, s.yTop + 2, sz, Math.max(1.7, s.r + 0.4)],
+            [sx, s.yTop, sz, Math.max(1.6, s.r + 0.3)],
+            [sx + ox1, yMid, sz + oz1, Math.max(1.3, s.r)],
+            [sx + ox2, s.yBot, sz + oz2, Math.max(1.4, s.r)],
           ],
           s.idx === 1 ? PAL.tentacleViolet : PAL.tentacleIce,
           'translucent_gel'

@@ -19,7 +19,8 @@ import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, strand, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
-const ID = 'c9_blp_waterwheel_smithy_branch';
+export const entryId = 'c9_blp_waterwheel_smithy_branch';
+const ID = entryId;
 const VS = 1 / 16; // 0.0625m architectural grain
 const GRADE = 14; // 14 * 0.0625m = 0.875m grounded stone plinth -> minY = -0.875m
 const ORIGIN_Y = -(GRADE * VS);

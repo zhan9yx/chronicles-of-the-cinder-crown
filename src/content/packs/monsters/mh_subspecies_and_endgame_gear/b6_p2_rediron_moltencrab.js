@@ -103,8 +103,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.308, 0.264, 0.264], max: [-0.176, 0.352, 0.352] }, center: [-0.242, 0.308, 0.308], facing: [0, 0, 1], voxelSize: 0.044, pupilShape: 'Compound', irisHex: '#f59e0b', eyelidHex: '#3f2e2b', nocturnal: true },
-  { side: 'R', bone: 'head', bounds: { min: [0.22, 0.264, 0.264], max: [0.352, 0.352, 0.352] }, center: [0.286, 0.308, 0.308], facing: [0, 0, 1], voxelSize: 0.044, pupilShape: 'Compound', irisHex: '#f59e0b', eyelidHex: '#3f2e2b', nocturnal: true },
+  { side: 'L', bone: 'head', bounds: { min: [-0.308, 0.264, 0.264], max: [-0.176, 0.352, 0.308] }, center: [-0.242, 0.308, 0.286], facing: [0, 0, 1], voxelSize: 0.044, pupilShape: 'Compound', irisHex: '#f59e0b', eyelidHex: '#3f2e2b', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.22, 0.264, 0.264], max: [0.352, 0.352, 0.308] }, center: [0.286, 0.308, 0.286], facing: [0, 0, 1], voxelSize: 0.044, pupilShape: 'Compound', irisHex: '#f59e0b', eyelidHex: '#3f2e2b', nocturnal: true },
 ]);
 
 export const motionProfile = Object.freeze({
@@ -193,10 +193,10 @@ const CRAB_JOINT_LIMITS = Object.freeze({
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.56, 0.56], ry: [-0.36, 0.36], rz: [-0.42, 0.38], bend: 0.62 }),
   leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.68, 0.38], ry: [-0.20, 0.20], rz: [-0.24, 0.24], bend: 0.70 }),
   paw_BR: jointLimits('paw_BR', false, { rx: [-0.42, 0.42], ry: [-0.22, 0.22], rz: [-0.20, 0.20], bend: 0.46 }),
-  leg_M1L: jointLimits('leg_M1L', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.28, 0.34], bend: 0.38 }),
-  leg_M1R: jointLimits('leg_M1R', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.34, 0.28], bend: 0.38 }),
-  leg_M2L: jointLimits('leg_M2L', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.28, 0.34], bend: 0.38 }),
-  leg_M2R: jointLimits('leg_M2R', false, { rx: [-0.32, 0.32], ry: [-0.32, 0.32], rz: [-0.34, 0.28], bend: 0.38 }),
+  leg_M1L: jointLimits('leg_M1L', false, { rx: [-0.56, 0.56], ry: [-0.56, 0.56], rz: [-0.56, 0.56], bend: 0.72 }),
+  leg_M1R: jointLimits('leg_M1R', false, { rx: [-0.56, 0.56], ry: [-0.56, 0.56], rz: [-0.56, 0.56], bend: 0.72 }),
+  leg_M2L: jointLimits('leg_M2L', false, { rx: [-0.56, 0.56], ry: [-0.56, 0.56], rz: [-0.56, 0.56], bend: 0.72 }),
+  leg_M2R: jointLimits('leg_M2R', false, { rx: [-0.56, 0.56], ry: [-0.56, 0.56], rz: [-0.56, 0.56], bend: 0.72 }),
 });
 
 // Hydrothermal red-iron & incandescent magma palette grounded in endgameMonsterSpecs.js.
@@ -401,11 +401,11 @@ function drawMidCrabLeg(draw, hip, knee, foot, side) {
 }
 
 export function buildVisual(ctx = {}) {
-  const hinge = [0, 10.6, 17];
+  const hinge = [0, 11, 15];
   const mouth = oralSculpt(CRAB_PROFILE, {
     hinge,
-    lip: (z) => 10.8 - Math.max(0, z - 17) * 0.08,
-    tip: 25.5,
+    lip: (z) => 11.0 - Math.max(0, z - 15) * 0.06,
+    tip: 26,
     baleen: false,
     skin: shadeRedIronCarapace,
     gum: PAL.GUM,
@@ -473,8 +473,37 @@ export function buildVisual(ctx = {}) {
   // --- ARMORED CRAB ROSTRUM & MAXILLIPED ORAL SCULPT (head, jaw) ---
   sculptMatBone(model, 'head', 'torso', [0, 12.0, 16], [-12, 6, 12], [12, 22, 28], (draw) => {
     plugHead.draw(draw.loft, PAL.SLAG_DARK);
-    draw.loft(CRAB_PROFILE, 16, 26, mouth.upper);
+    draw.loft(CRAB_PROFILE, 16, 26, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.PALATE || c === PAL.GUM) {
+        return shadeRedIronCarapace(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition(draw, true);
+    // Interior-only sealed throat bulkhead (z = 15..16) & enclosed vaulted palate (z = 22..23)
+    for (let z = 15; z <= 16; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 9; y <= 13; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 8, z, PAL.SLAG_DARK);
+      }
+      for (const s of [-1, 1]) {
+        for (let y = 9; y <= 13; y++) draw.point(s * 3, y, z, PAL.SLAG_DARK);
+      }
+    }
+    for (let z = 22; z <= 23; z++) {
+      for (let y = 6; y < 14; y++) draw.clear(0, y, z);
+      draw.point(0, 14, z, mouth.meta.palate);
+      draw.point(0, 15, z, PAL.IRON_DARK);
+      for (const s of [-1, 1]) {
+        for (let y = 6; y < 12; y++) draw.clear(s, y, z);
+        for (let y = 12; y <= 14; y++) draw.point(s, y, z, PAL.IRON_DARK);
+        for (let y = 6; y < 11; y++) draw.clear(s * 2, y, z);
+        for (let y = 11; y <= 14; y++) draw.point(s * 2, y, z, PAL.IRON_DARK);
+      }
+    }
+    draw.point(0, 14, 24, PAL.IRON_DARK);
     // Twin stalked glowing hydrothermal eyes & serrated brow horns
     for (const side of [-1, 1]) {
       draw.rod(
@@ -496,7 +525,6 @@ export function buildVisual(ctx = {}) {
           const isGlint = ey === 19 && ex === 6;
           const col = isGlint ? PAL.MAGMA_WHITE : PAL.MAGMA_GOLD;
           draw.point(side * ex, ey, 22, col, 'eye_cornea');
-          draw.point(side * ex, ey, 23, col, 'eye_cornea');
         }
       }
       for (let ex = 5; ex <= 7; ex++) {
@@ -516,9 +544,27 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  part('jaw', 'head', hinge, [-7, 6, 16], [7, 13, 27], (draw) => {
-    draw.loft(CRAB_PROFILE, 17, 26, mouth.lower);
+  sculptMatBone(model, 'jaw', 'head', hinge, [-7, 6, 14], [7, 13, 27], (draw) => {
+    draw.loft(CRAB_PROFILE, 15, 26, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.TONGUE || c === PAL.GUM) return shadeRedIronCarapace(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition(draw, false);
+    for (let z = 22; z <= 23; z++) {
+      for (let y = 10; y <= 13; y++) draw.clear(0, y, z);
+      draw.point(0, 8, z, PAL.SLAG_DARK);
+      draw.point(0, 9, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 10; y <= 13; y++) draw.clear(s, y, z);
+        draw.point(s, 8, z, PAL.SLAG_DARK);
+        draw.point(s, 9, z, PAL.SLAG_DARK);
+        for (let y = 12; y <= 13; y++) draw.clear(s * 2, y, z);
+        for (let y = 8; y <= 11; y++) draw.point(s * 2, y, z, PAL.SLAG_DARK);
+      }
+    }
+    draw.point(0, 9, 24, PAL.SLAG_DARK);
   });
 
   // --- ASYMMETRIC GIANT MOLTEN-IRON CHELIPEDS WITH HINGED PINCERS ---

@@ -289,13 +289,13 @@ const isToadOralInner = (c) => c === PAL.gum || c === PAL.palate || c === PAL.to
 const shadeToadUpperHead = (x, y, z, v, u, depth) => {
   const c = mouth.upper(x, y, z, v, u, depth);
   if (c === null) return null;
-  if (isToadOralInner(c) && (Math.abs(u) > 0.38 || z >= 34 || z <= 30)) return toadHeadShade(x, y, z, v);
+  if (isToadOralInner(c)) return toadHeadShade(x, y, z, v);
   return c;
 };
 const shadeToadLowerJaw = (x, y, z, v, u, depth) => {
   const c = mouth.lower(x, y, z, v, u, depth);
   if (c === null) return null;
-  if (isToadOralInner(c) && (Math.abs(u) > 0.35 || z >= 32 || z <= 30 || y >= 15)) return toadHeadShade(x, y, z, v);
+  if (isToadOralInner(c)) return toadHeadShade(x, y, z, v);
   return c;
 };
 
@@ -350,7 +350,7 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
   const rigCtx = { ...ctx, lodLevel };
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 28, tip: 35 },
     limits: TOAD_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -388,8 +388,9 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
         const iz = Math.round(z) - lo[2];
-        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.set(ix, iy, iz, c, mat);
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          if (c) g.set(ix, iy, iz, c, mat);
+          else g.clear(ix, iy, iz);
         }
       };
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
@@ -463,10 +464,28 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
       // Broad flat nostrils on upper snout
       draw.point(s * 3, 20, 36, PAL.wartDark);
     }
+    // Interior-only throat bulkhead (z = 24..26) + enclosed vaulted palate roof (z = 30..32)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 13; y <= 18; y++) {
+        for (let z = 24; z <= 26; z++) setMat(x, y, z, mouth.meta.throat, 1);
+      }
+    }
+    for (let z = 30; z <= 32; z++) {
+      for (let y = 12; y < 19; y++) setMat(0, y, z, 0, 0);
+      setMat(0, 19, z, PAL.palate, 1);
+      setMat(0, 20, z, toadHeadShade(0, 20, z, 0.5), 1);
+      for (const s of [-1, 1]) {
+        for (let y = 12; y < 17; y++) setMat(s, y, z, 0, 0);
+        for (let y = 17; y <= 19; y++) setMat(s, y, z, toadHeadShade(s, y, z, 0.1), 1);
+        for (let y = 12; y < 16; y++) setMat(s * 2, y, z, 0, 0);
+        for (let y = 16; y <= 19; y++) setMat(s * 2, y, z, toadHeadShade(s * 2, y, z, 0.0), 1);
+      }
+    }
+    setMat(0, 19, 33, toadHeadShade(0, 19, 33, 0.4), 1);
   });
 
   // 5. JAW: Broad lower toad mandible + inflated vocal throat sac + mucus tongue tip
-  part('jaw', 'head', [0, 15.6, 24], [-15, 7, 20], [15, 18, 39], (draw) => {
+  partEye('jaw', 'head', [0, 15.6, 24], [-15, 7, 20], [15, 18, 39], (draw, setMat) => {
     draw.loft(HEAD_PROFILE, 23, 37, shadeToadLowerJaw);
 
     // Inflated pendulous vocal throat sac beneath chin
@@ -481,8 +500,19 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
-    // Sticky mucus tongue tucked cleanly on lower jaw floor (visible when jaw opens)
-    fillBox(draw, -2, 13, 28, 2, 14, 32, PAL.tongueMucus);
+    // Interior-only cupped sticky mucus tongue trough on lower jaw floor (z = 30..32)
+    for (let z = 30; z <= 32; z++) {
+      for (let y = 14; y <= 18; y++) setMat(0, y, z, 0, 0);
+      setMat(0, 12, z, PAL.sacWarm, 1);
+      setMat(0, 13, z, PAL.tongueMucus, 1);
+      for (const s of [-1, 1]) {
+        for (let y = 14; y <= 18; y++) setMat(s, y, z, 0, 0);
+        setMat(s, 13, z, PAL.mossMain, 1);
+        for (let y = 16; y <= 18; y++) setMat(s * 2, y, z, 0, 0);
+        for (let y = 13; y <= 15; y++) setMat(s * 2, y, z, PAL.mossMain, 1);
+      }
+    }
+    setMat(0, 13, 33, PAL.mossMain, 1);
   });
 
   // 6. SYMBIOTIC 3-SEGMENT BIOLUMINESCENT SPORE-GILL TAIL CREST (`tail_0..tail_2`, `emissive_rune`)
@@ -532,11 +562,11 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
 
-    // Foreleg (`leg_FL_*`, `leg_FR_*`)
+    // Foreleg (`leg_FL_*`, `leg_FR_*`) — integer-aligned grid bounds with original pivots
     const flx = s * 15.5;
     const flz = 13.5;
     const fElbowX = s * 17.5;
-    part(`leg_F${side}_upper`, 'torso', [flx, 14.5, flz], [Math.min(flx, fElbowX) - 5, 6, flz - 5], [Math.max(flx, fElbowX) + 5, 19, flz + 5], (draw) => {
+    part(`leg_F${side}_upper`, 'torso', [flx, 14.5, flz], [Math.floor(Math.min(flx, fElbowX)) - 5, 6, Math.floor(flz) - 5], [Math.ceil(Math.max(flx, fElbowX)) + 5, 19, Math.ceil(flz) + 5], (draw) => {
       draw.rod(
         [
           [flx, 15.0, flz, 4.4],
@@ -546,7 +576,7 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
       );
     });
 
-    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [fElbowX, 9.0, flz + 0.5], [fElbowX - 5, 2, flz - 4], [fElbowX + 5, 12, flz + 6], (draw) => {
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [fElbowX, 9.0, flz + 0.5], [Math.floor(fElbowX) - 5, 2, Math.floor(flz) - 4], [Math.ceil(fElbowX) + 5, 12, Math.ceil(flz) + 6], (draw) => {
       draw.rod(
         [
           [fElbowX, 9.2, flz + 0.5, 3.6],
@@ -556,10 +586,11 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
       );
     });
 
-    part(`leg_F${side}_foot`, `leg_F${side}_lower`, [s * 16.0, 3.2, flz + 1.5], [s * 16 - 6, 0, flz - 3], [s * 16 + 6, 5, flz + 9], (draw) => {
+    part(`leg_F${side}_foot`, `leg_F${side}_lower`, [s * 16.0, 3.2, flz + 1.5], [s * 16 - 6, 0, Math.floor(flz) - 3], [s * 16 + 6, 5, Math.ceil(flz) + 9], (draw) => {
       const fx = Math.round(s * 16.0);
       const fz = Math.round(flz + 1.5);
       fillBox(draw, fx - 3, 1, fz - 2, fx + 3, 2, fz + 2, PAL.mossMain);
+      fillBox(draw, fx - 2, 2, fz - 2, fx + 2, 4, fz + 2, PAL.mossMain);
       fillBox(draw, fx - 3, 0, fz - 2, fx + 3, 0, fz + 2, PAL.bellyShade);
       // Four splayed stout toad foretoes flush at y = 0
       for (const dx of [-3, -1, 1, 3]) {
@@ -568,7 +599,7 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
       fillBox(draw, fx - 2, 0, fz + 3, fx + 2, 0, fz + 4, PAL.webTeal);
     });
 
-    // Muscular folded webbed hindleg (`leg_BL_*`, `leg_BR_*`)
+    // Muscular folded webbed hindleg (`leg_BL_*`, `leg_BR_*`) — integer-aligned grid bounds with original pivots
     const blx = s * 16.5;
     const blz = -12.5;
     const kneeX = s * 21.0;
@@ -576,9 +607,10 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
     const ankleX = s * 18.5;
     const ankleZ = -11.0;
 
-    part(`leg_B${side}_upper`, 'torso', [blx, 14.5, blz], [Math.min(blx, kneeX) - 6, 6, kneeZ - 6], [Math.max(blx, kneeX) + 6, 22, blz + 6], (draw) => {
+    part(`leg_B${side}_upper`, 'torso', [blx, 14.5, blz], [Math.floor(Math.min(blx, kneeX, s * 10)) - 6, 6, Math.floor(kneeZ) - 6], [Math.ceil(Math.max(blx, kneeX, s * 10)) + 6, 22, Math.ceil(blz) + 7], (draw) => {
       draw.rod(
         [
+          [s * 11.5, 16.0, blz + 2.5, 5.2],
           [blx, 15.5, blz, 5.6],
           [kneeX, 12.5, kneeZ, 4.8],
         ],
@@ -586,7 +618,7 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
       );
     });
 
-    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [kneeX, 12.5, kneeZ], [Math.min(kneeX, ankleX) - 5, 2, kneeZ - 5], [Math.max(kneeX, ankleX) + 5, 16, ankleZ + 5], (draw) => {
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [kneeX, 12.5, kneeZ], [Math.floor(Math.min(kneeX, ankleX)) - 5, 2, Math.floor(kneeZ) - 5], [Math.ceil(Math.max(kneeX, ankleX)) + 5, 16, Math.ceil(ankleZ) + 5], (draw) => {
       draw.rod(
         [
           [kneeX, 12.5, kneeZ, 4.4],
@@ -597,10 +629,11 @@ export function buildLanternSporeMireToadRig(id = ASSET_ID, ctx = {}) {
     });
 
     // Wide splayed webbed amphibious hind foot flush at y = 0
-    part(`leg_B${side}_foot`, `leg_B${side}_lower`, [ankleX, 3.5, ankleZ], [ankleX - 7, 0, ankleZ - 4], [ankleX + 7, 5, ankleZ + 10], (draw) => {
+    part(`leg_B${side}_foot`, `leg_B${side}_lower`, [ankleX, 3.5, ankleZ], [Math.floor(ankleX) - 7, 0, Math.floor(ankleZ) - 4], [Math.ceil(ankleX) + 7, 5, Math.ceil(ankleZ) + 10], (draw) => {
       const fx = Math.round(ankleX);
       const fz = Math.round(ankleZ);
       fillBox(draw, fx - 3, 1, fz - 2, fx + 3, 2, fz + 3, PAL.mossMain);
+      fillBox(draw, fx - 2, 2, fz - 2, fx + 2, 4, fz + 2, PAL.mossMain);
       fillBox(draw, fx - 3, 0, fz - 2, fx + 3, 0, fz + 3, PAL.bellyShade);
       // Four long splayed webbed hind toes flush at y = 0
       for (const dx of [-4, -1, 1, 4]) {

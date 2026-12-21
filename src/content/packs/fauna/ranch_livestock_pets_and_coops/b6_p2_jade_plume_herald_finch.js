@@ -266,7 +266,7 @@ export function build(ctx = {}) {
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     limits: FINCH_JOINT_LIMITS,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 15, tip: 20 },
     solve(n, t, clip) {
       const isAir =
         clip === 'fly' ||
@@ -294,6 +294,29 @@ export function build(ctx = {}) {
     },
   });
 
+  const _origFinchBone = builder.bone.bind(builder);
+  builder.bone = (bn, pn, pv, dm, og, dfn) => (bn !== 'jaw' || typeof dfn !== 'function') ? _origFinchBone(bn, pn, pv, dm, og, dfn) : _origFinchBone(bn, pn, pv, dm, og, (g) => {
+    if (typeof dfn === 'function') dfn(g);
+    if (bn === 'jaw') {
+      const lx0 = pv[0] - og[0], ly0 = pv[1] - og[1], lz0 = pv[2] - og[2];
+      // Solid hidden TMJ anchor inside skull (z = 14..16)
+      for (let z = 14; z <= 16; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 28; y <= 29; y++) g.set(x - lx0, y - ly0, z - lz0, FEATHER_CREAM_GOLD(x, y, z));
+        }
+      }
+      // Interior-only cupped tongue trough at beak base z = 17
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 25; y <= 30; y++) g.clear(x - lx0, y - ly0, 17 - lz0);
+      }
+      g.set(0 - lx0, 26 - ly0, 17 - lz0, FEATHER_CREAM_GOLD(0, 26, 17));
+      g.set(0 - lx0, 27 - ly0, 17 - lz0, ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        for (let y = 26; y <= 29; y++) g.set(s - lx0, y - ly0, 17 - lz0, BEAK_IVORY(s, y, 17));
+      }
+      g.set(0 - lx0, 27 - ly0, 18 - lz0, BEAK_IVORY(0, 27, 18));
+    }
+  });
   const add = sculptor(builder);
 
   // 1. Torso: Plump Cream-Gold Breast & Vivid Jade-Emerald Mantle
@@ -351,12 +374,11 @@ export function build(ctx = {}) {
             for (let z = 14; z <= 16; z++) clear(sx * dx, y, z);
           }
         }
-        for (const dx of [4, 5]) {
-          for (let y = 30; y <= 31; y++) {
-            for (let z = 14; z <= 15; z++) {
-              const col = (y === 31 && z === 15 && dx === 5) ? 0xf8f4e6 : (z === 15 ? 0x121214 : 0x221d1a);
-              point(sx * dx, y, z, col, 'eye_cornea');
-            }
+        for (let y = 30; y <= 31; y++) {
+          for (let z = 14; z <= 15; z++) {
+            point(sx * 3, y, z, 0x111014);
+            const col = (y === 31 && z === 15) ? 0xf8f4e6 : (z === 15 ? 0x121214 : 0x221d1a);
+            point(sx * 4, y, z, col, 'eye_cornea');
           }
         }
         for (const dx of [4, 5]) {
@@ -367,11 +389,26 @@ export function build(ctx = {}) {
           }
         }
       }
+      // Interior-only throat bulkhead at z = 14 (enclosed in plump skull) + vaulted palate at beak base z = 17
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 27; y <= 31; y++) point(x, y, 14, mouth.meta.throat);
+        point(x, 26, 14, FEATHER_CREAM_GOLD(x, 26, 14));
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 30 : ax === 1 ? 28 : 27;
+        for (let y = 25; y < yRoof; y++) clear(x, y, 17);
+        if (ax === 0) {
+          point(0, yRoof, 17, ORAL_PALATE);
+          point(0, yRoof + 1, 17, BEAK_IVORY(0, yRoof + 1, 17));
+        } else {
+          for (let y = yRoof; y <= 30; y++) point(x, y, 17, FEATHER_JADE(x, y, 17));
+        }
+      }
+      point(0, 30, 18, BEAK_IVORY(0, 30, 18));
     });
   }
 
-  // 4. Jaw: Compact Tapered Lower Seed-Cracking Beak Mandible (no oversized condyle or teeth)
-  add('jaw', 'head', [0, 29, 16], [-3, 27, 16], [3, 30, 23], ({ point, rod, loft }) => {
+  // 4. Jaw: Compact Tapered Lower Seed-Cracking Beak Mandible + interior-only tongue trough
+  add('jaw', 'head', [0, 29, 14], [-3, 25, 14], [3, 30, 23], ({ point, rod, loft }) => {
     rod([[-0.7, 28.8, 16, 0.6], [0.7, 28.8, 16, 0.6]], BEAK_TIP(0, 29, 16));
     loft(BODY_PROFILE, 17, 22, (x, y, z) => {
       if (y >= MOUTH_LIP(z)) return null;

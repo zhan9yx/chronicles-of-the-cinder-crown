@@ -271,7 +271,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 27, tip: 33 },
     limits: {
       leg_FL_lower: { rx: [-1.1, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
       leg_FR_lower: { rx: [-1.1, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
@@ -351,7 +351,34 @@ export function build(ctx = {}) {
 
   // 3. Head: Compact Alert Hare Skull, Golden Amber Eyes, Cleft Snout & Upper Oral Cavity
   addEye('head', 'neck', [0, 38, 21], [-9, 31, 16], [9, 47, 35], ({ point, loft }, setMat) => {
-    loft(BODY_PROFILE, 21, 33, mouth.upper);
+    loft(BODY_PROFILE, 21, 33, (x, y, z, v, u, depth) => {
+      if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
+        const yRoof = Math.abs(x) <= 1 ? 37 : 35;
+        if (y < yRoof) return null;
+      }
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === ORAL_PALATE || col === ORAL_GUM) {
+        return shadeHareCoat(x, y, z, v, u, depth);
+      }
+      return col;
+    });
+    for (let z = 26; z <= 27; z++) {
+      for (let x = -3; x <= 3; x++) point(x, 31, z, FUR_CREAM(x, 31, z));
+      for (let y = 32; y <= 36; y++) {
+        for (const sx of [-3, 3]) point(sx, y, z, FUR_OCHRE(sx, y, z));
+        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 29; z <= 30; z++) {
+      for (const sx of [-2, 2]) {
+        for (let y = 35; y <= 37; y++) point(sx, y, z, FUR_OCHRE(sx, y, z));
+      }
+      for (let x = -1; x <= 1; x++) {
+        point(x, 37, z, x === 0 ? ORAL_PALATE : FUR_OCHRE(x, 37, z));
+        point(x, 38, z, FUR_OCHRE(x, 38, z));
+      }
+    }
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, FUR_OCHRE);
 
@@ -383,7 +410,33 @@ export function build(ctx = {}) {
 
   // 4. Jaw: Articulated Small Gnawing Lower Jaw
   add('jaw', 'head', [0, 34, 26], [-6, 31, 25], [6, 36, 33], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 26, 32, mouth.lower);
+    loft(BODY_PROFILE, 26, 32, (x, y, z, v, u, depth) => {
+      if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 34 : 32;
+        if (y > yTop) return null;
+      }
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === ORAL_TONGUE || col === ORAL_GUM) {
+        return FUR_CREAM(x, y, z);
+      }
+      return col;
+    });
+    for (let z = 29; z <= 30; z++) {
+      for (const sx of [-2, 2]) {
+        for (let y = 31; y <= 34; y++) point(sx, y, z, FUR_CREAM(sx, y, z));
+      }
+      for (let x = -1; x <= 1; x++) {
+        point(x, 31, z, FUR_CREAM(x, 31, z));
+        point(x, 32, z, x === 0 ? ORAL_TONGUE : FUR_CREAM(x, 32, z));
+      }
+    }
+    for (let z = 31; z <= 32; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 32, z, FUR_CREAM(x, 32, z));
+        point(x, 33, z, FUR_CREAM(x, 33, z));
+      }
+    }
     mouth.dentition({ point }, false);
     point(-1, 34, 31, INCISOR_WHITE);
     point(1, 34, 31, INCISOR_WHITE);

@@ -112,8 +112,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.192, 0.064, 0.224], max: [-0.128, 0.128, 0.352] }, center: [-0.16, 0.096, 0.288], facing: [-1, 0, 0], voxelSize: 0.032, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#312e81', nocturnal: true },
-  { side: 'R', bone: 'head', bounds: { min: [0.16, 0.064, 0.224], max: [0.224, 0.128, 0.352] }, center: [0.192, 0.096, 0.288], facing: [1, 0, 0], voxelSize: 0.032, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#312e81', nocturnal: true },
+  { side: 'L', bone: 'head', bounds: { min: [-0.16, 0.064, 0.224], max: [-0.128, 0.128, 0.352] }, center: [-0.144, 0.096, 0.288], facing: [-1, 0, 0], voxelSize: 0.032, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#312e81', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.16, 0.064, 0.224], max: [0.192, 0.128, 0.352] }, center: [0.176, 0.096, 0.288], facing: [1, 0, 0], voxelSize: 0.032, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#312e81', nocturnal: true },
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
@@ -400,7 +400,7 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'avian',
-    { lodLevel },
+    { ...options, lodLevel },
     {
       oral: mouth.meta,
       limits: PRISMDRAKE_JOINT_LIMITS,
@@ -515,6 +515,23 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
   sculptMatBone(kernel, 'head', 'neck_0', [0, 33, 20], [-16, 24, 16], [16, 50, 43], (draw) => {
     draw.loft(head, 18, 39, mouth.upper);
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeStarfallHead(x, y, z, ny));
+    const oralBack = mouth.meta?.back ?? 27;
+    const oralThroat = mouth.meta?.throat ?? PAL.throat;
+    const oralPalate = mouth.meta?.palate ?? PAL.palate;
+    for (let z = 24; z <= oralBack; z++) {
+      for (let y = 30; y <= 35; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, oralThroat);
+      }
+    }
+    for (let z = oralBack + 1; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const arch = ax === 0 ? 36 : ax === 1 ? 35 : 33;
+        for (let y = 30; y < arch; y++) draw.clear(x, y, z);
+        draw.point(x, arch, z, ax <= 1 ? oralPalate : PAL.gum);
+        draw.point(x, arch + 1, z, shadeStarfallHead(x, arch + 1, z, 0.2));
+      }
+    }
 
     for (const sx of [-1, 1]) {
       // Swept starfall elder-dragon crystal horn (indigo base -> cyan shaft -> starlight ice tip)
@@ -554,7 +571,6 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
           const isGlint = ey === 36 && ez === 28;
           const col = isGlint ? 0xffffff : isPupil ? PAL.eyePupil : PAL.eyeGold;
           draw.point(sx * 5, ey, ez, col, 'eye_cornea');
-          draw.point(sx * 6, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 27; ez <= 30; ez++) {
@@ -576,7 +592,7 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
   });
 
   // 6. Articulated lower jaw via oralSculpt (reinforced armored chin keel for solid LOD1)
-  part('jaw', 'head', [0, 32, 24], [-8, 24, 20], [8, 36, 41], (draw) => {
+  sculptMatBone(kernel, 'jaw', 'head', [0, 32, 24], [-8, 24, 20], [8, 36, 41], (draw) => {
     draw.loft(head, 23, 38, mouth.lower);
     fillCapsule(
       draw,
@@ -591,6 +607,17 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
     for (const sx of [-1, 1]) {
       draw.point(sx * 2.7, 31.6, 35.0, PAL.fangCrystal);
       draw.point(sx * 2.9, 31.6, 31.6, PAL.fangCrystal);
+    }
+    const oralBack = mouth.meta?.back ?? 27;
+    const oralTongue = mouth.meta?.tongue ?? PAL.tongue;
+    for (let z = oralBack + 1; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = ax === 0 ? 32 : ax === 1 ? 29 : 31;
+        for (let y = floorY + 1; y <= 35; y++) draw.clear(x, y, z);
+        draw.point(x, floorY, z, ax === 0 ? oralTongue : PAL.gum);
+        draw.point(x, floorY - 1, z, evalColor(PAL.jawMist, x, floorY - 1, z));
+      }
     }
   });
 
@@ -799,8 +826,11 @@ function buildStarfallPrismdrakeRig(assetId, options = {}) {
   return kernel.complete();
 }
 
-export function buildVisual(ctx = {}) {
-  return buildStarfallPrismdrakeRig(ASSET_ID, {
+export function buildVisual(idOrCtx = {}, maybeCtx) {
+  const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
+  const id = typeof idOrCtx === 'string' ? idOrCtx : (ctx.id || ASSET_ID);
+  return buildStarfallPrismdrakeRig(id, {
+    ...ctx,
     lodLevel: ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0),
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
@@ -816,8 +846,8 @@ export function createInstance(ctx = {}) {
   });
 }
 
-export function build(ctx = {}) {
-  return buildVisual(ctx);
+export function build(idOrCtx = {}, maybeCtx) {
+  return buildVisual(idOrCtx, maybeCtx);
 }
 
 const STARFALL_PRISMDRAKE_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

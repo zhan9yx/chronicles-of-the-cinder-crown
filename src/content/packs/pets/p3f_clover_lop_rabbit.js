@@ -298,7 +298,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
   const plugHead = loftSocketPlug(HEAD_PROFILE, 16, 1, 0.36, 2);
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 23, tip: 30 },
     limits: LOP_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -319,7 +319,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
   });
   const _origBone = kernel.bone.bind(kernel);
   kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -343,6 +343,26 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
+      if (boneName === 'jaw') {
+        for (let z = 25; z <= 27; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yTop = ax === 2 ? 25 : 23;
+            for (let y = yTop + 1; y <= 26; y++) clearSem(x, y, z);
+            if (ax === 2) {
+              for (let y = 21; y <= 25; y++) stampSem(x, y, z, PAL.snowBelly, 1);
+            } else {
+              stampSem(x, 21, z, PAL.snowBelly, 1);
+              stampSem(x, 22, z, PAL.snowBelly, 1);
+              stampSem(x, 23, z, ax === 0 ? PAL.tongue : PAL.snowBelly, 1);
+            }
+          }
+        }
+        for (let z = 28; z <= 29; z++) {
+          for (let x = -2; x <= 2; x++) stampSem(x, 23, z, PAL.snowBelly, 1);
+        }
+        return;
+      }
       // Option B recessed eye socket cavity + solid dark backing
       for (const _es of [-1, 1]) {
         for (let _oy = 0; _oy <= 1; _oy++) {
@@ -351,6 +371,28 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
             stampSem(_es * 5, 28 + _oy, 23 + _oz, 0x111014, 1);
           }
           stampSem(_es * 6, 28 + _oy, 22, 0x111014, 1);
+        }
+      }
+      // Interior-only throat bulkhead (z = 22..23) wrapped in snow-cream chin/cheek fur
+      for (let z = 22; z <= 23; z++) {
+        for (let x = -3; x <= 3; x++) stampSem(x, 21, z, PAL.snowBelly, 1);
+        for (let y = 22; y <= 26; y++) {
+          for (const sx of [-3, 3]) stampSem(sx, y, z, PAL.snowBelly, 1);
+          for (let x = -2; x <= 2; x++) stampSem(x, y, z, mouth.meta.throat, 1);
+        }
+      }
+      // Interior-only vaulted palate roof (z = 25..27)
+      for (let z = 25; z <= 27; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax <= 1 ? 27 : 25;
+          for (let y = 20; y < yRoof; y++) clearSem(x, y, z);
+          if (ax === 2) {
+            for (let y = 25; y <= 27; y++) stampSem(x, y, z, PAL.snowBelly, 1);
+          } else {
+            stampSem(x, 27, z, ax === 0 ? PAL.palate : PAL.snowBelly, 1);
+            stampSem(x, 28, z, PAL.honeyCream, 1);
+          }
         }
       }
         for (const s of [-1, 1]) {
@@ -417,7 +459,14 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD: Soft plump dome head, snowy cheeks, bright dark eyes, pink nose & oralSculpt
   part('head', 'neck_0', [0, 26, 16], [-10, 20, 14], [10, 36, 32], (draw) => {
     plugHead.draw(draw.loft, PAL.honeyCream);
-    draw.loft(HEAD_PROFILE, 16, 30, mouth.upper);
+    draw.loft(HEAD_PROFILE, 16, 30, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.palate || col === PAL.gum) {
+        return headCoatShade(x, y, z, v);
+      }
+      return col;
+    });
     mouth.dentition(draw, true);
 
     // Chubby snowy cream cheeks
@@ -450,7 +499,14 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW: Articulated lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 24, 22], [-5, 21, 20], [5, 26, 30], (draw) => {
-    draw.loft(HEAD_PROFILE, 21, 29, mouth.lower);
+    draw.loft(HEAD_PROFILE, 21, 29, (x, y, z, v, u, depth) => {
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
+        return headCoatShade(x, y, z, v);
+      }
+      return col;
+    });
   });
 
   // 5. LONG VELVETY DOWNWARD-DROOPING LOP EARS framing cheeks (`ear_L`, `ear_R`)
@@ -512,9 +568,10 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
     const lx = s * 6.4;
     const lz = 10.0;
 
-    part(`leg_${tag}_upper`, 'torso', [lx, 12, lz], [lx - 4, 6, lz - 5], [lx + 4, 16, lz + 5], (draw) => {
+    part(`leg_${tag}_upper`, 'torso', [lx, 12, lz], [s < 0 ? -11 : 1, 6, lz - 5], [s < 0 ? -1 : 11, 16, lz + 5], (draw) => {
       draw.rod(
         [
+          [s * 2.5, 13.5, lz, 3.2],
           [lx, 13.0, lz, 3.2],
           [lx, 10.0, lz - 0.6, 2.8],
           [lx, 7.2, lz - 0.4, 2.3],
@@ -523,9 +580,10 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
       );
     });
 
-    part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 7, lz - 0.4], [lx - 4, 2, lz - 4], [lx + 4, 9, lz + 5], (draw) => {
+    part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 7, lz - 0.4], [Math.floor(lx - 4), 2, lz - 4], [Math.ceil(lx + 4), 12, lz + 5], (draw) => {
       draw.rod(
         [
+          [lx, 10.0, lz - 0.5, 2.6],
           [lx, 7.2, lz - 0.4, 2.2],
           [lx, 4.5, lz + 0.5, 2.0],
           [lx, 2.5, lz + 1.2, 1.9],
@@ -534,7 +592,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
       );
     });
 
-    part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, lz + 1.2], [lx - 4, 0, lz - 2], [lx + 4, 4, lz + 6], (draw) => {
+    part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, lz + 1.2], [Math.floor(lx - 4), 0, lz - 2], [Math.ceil(lx + 4), 4, lz + 6], (draw) => {
       fillBox(draw, lx - 2, 0, lz, lx + 2, 2, lz + 3, PAL.pawWhite);
       for (const toe of [-1, 0, 1]) {
         draw.point(lx + toe, 0, lz + 4, PAL.clawTan);
@@ -549,9 +607,10 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
     const lx = s * 8.4;
     const hipZ = -9.0;
 
-    part(`leg_${tag}_upper`, 'torso', [lx, 14, hipZ], [lx - 5, 6, hipZ - 8], [lx + 5, 21, hipZ + 8], (draw) => {
+    part(`leg_${tag}_upper`, 'torso', [lx, 14, hipZ], [s < 0 ? -14 : 1, 6, hipZ - 8], [s < 0 ? -1 : 14, 21, hipZ + 8], (draw) => {
       draw.rod(
         [
+          [s * 3.0, 15.5, hipZ - 1.0, 4.8],
           [lx, 15.5, hipZ - 1.5, 5.0],
           [lx + s * 0.4, 13.0, hipZ + 1.5, 4.7],
           [lx + s * 0.4, 9.8, hipZ + 4.8, 3.5],
@@ -563,9 +622,10 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
       );
     });
 
-    part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx + s * 0.4, 9.5, hipZ + 4.8], [lx - 4, 2, hipZ - 7], [lx + 5, 12, hipZ + 7], (draw) => {
+    part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx + s * 0.4, 9.5, hipZ + 4.8], [Math.floor(lx - 4), 2, hipZ - 7], [Math.ceil(lx + 5), 15, hipZ + 7], (draw) => {
       draw.rod(
         [
+          [lx + s * 0.4, 12.2, hipZ + 2.2, 3.2],
           [lx + s * 0.4, 9.6, hipZ + 4.8, 2.8],
           [lx + s * 0.2, 6.2, hipZ + 0.5, 2.4],
           [lx, 3.0, hipZ - 4.2, 2.2],
@@ -574,7 +634,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
       );
     });
 
-    part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, hipZ - 4.2], [lx - 4, 0, hipZ - 7], [lx + 4, 4, hipZ + 6], (draw) => {
+    part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, hipZ - 4.2], [Math.floor(lx - 4), 0, hipZ - 7], [Math.ceil(lx + 4), 4, hipZ + 6], (draw) => {
       fillBox(draw, lx - 2, 0, hipZ - 5, lx + 2, 2, hipZ + 4, PAL.pawWhite);
       for (const toe of [-1, 0, 1]) {
         draw.point(lx + toe, 0, hipZ + 5, PAL.clawTan);

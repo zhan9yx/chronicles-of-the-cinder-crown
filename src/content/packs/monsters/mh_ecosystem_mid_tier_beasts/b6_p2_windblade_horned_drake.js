@@ -368,9 +368,9 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'avian',
-    { lodLevel },
+    { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 26, tip: 33 },
       limits: DRAKE_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -380,7 +380,7 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
   );
     const _origBone = kernel.bone.bind(kernel);
   kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -405,6 +405,48 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
+        if (boneName === 'jaw') {
+          for (let z = 28; z <= 30; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const troughY = ax <= 1 ? 28 : 30;
+              for (let y = troughY + 1; y <= 34; y++) clearSem(x, y, z);
+              stampSem(x, 26, z, PAL.bellyCeladon(x, 26, z), 1);
+              stampSem(x, 27, z, PAL.bellyCeladon(x, 27, z), 1);
+              if (ax === 0) {
+                stampSem(0, troughY, z, mouth.meta.tongue, 1);
+              } else {
+                for (let y = 28; y <= troughY; y++) stampSem(x, y, z, PAL.scaleDeep(x, y, z), 1);
+              }
+            }
+          }
+          stampSem(0, 28, 31, PAL.bellyCeladon(0, 28, 31), 1);
+          stampSem(0, 27, 31, PAL.bellyCeladon(0, 27, 31), 1);
+          return;
+        }
+        // Interior-only throat bulkhead at z = 22 wrapped in deep drake scales
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 28; y <= 32; y++) stampSem(x, y, 22, mouth.meta.throat, 1);
+          stampSem(x, 27, 22, PAL.scaleDeep(x, 27, 22), 1);
+        }
+        for (let y = 28; y <= 32; y++) {
+          for (const sx of [-3, 3]) stampSem(sx, y, 22, PAL.scaleDeep(sx, y, 22), 1);
+        }
+        // Interior-only vaulted palate roof (z = 28..30) enclosed under dorsal snout scales
+        for (let z = 28; z <= 30; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const roofY = ax <= 1 ? 32 : 30;
+            for (let y = 22; y < roofY; y++) clearSem(x, y, z);
+            if (ax === 0) {
+              stampSem(0, roofY, z, mouth.meta.palate, 1);
+              stampSem(0, roofY + 1, z, PAL.scaleDeep(0, roofY + 1, z), 1);
+            } else {
+              for (let y = roofY; y <= 32; y++) stampSem(x, y, z, PAL.scaleDeep(x, y, z), 1);
+            }
+          }
+        }
+        for (let z = 28; z <= 33; z++) clearSem(0, 30, z);
         // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
@@ -512,7 +554,14 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
   // 5. Horned windblade drake head, swept twin blade-horns & upper fanged jaw
   const headPlug = loftSocketPlug(head, 17, -1, 0.32, 2);
   part('head', 'neck_0', [0, 31, 18], [-14, 22, 14], [14, 44, 38], (draw) => {
-    draw.loft(head, 18, 34, mouth.upper);
+    draw.loft(head, 18, 34, (x, y, z, ny, nx, depth) => {
+      const col = mouth.upper(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeHeadScale(x, y, z, ny);
+      }
+      return col;
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeHeadScale(x, y, z, ny));
 
     // Twin sharp swept-back flat windblade horns crowning the skull
@@ -557,9 +606,16 @@ function buildWindbladeHornedDrakeRig(assetId, options = {}) {
 
   // 6. Articulated bladed lower jaw via oralSculpt
   part('jaw', 'head', [0, 30, 22], [-8, 22, 18], [8, 34, 36], (draw) => {
-    draw.loft(head, 22, 34, mouth.lower);
+    draw.loft(head, 22, 34, (x, y, z, ny, nx, depth) => {
+      const col = mouth.lower(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeHeadScale(x, y, z, ny);
+      }
+      return col;
+    });
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-2.039, 30.2, 22, 2], [2.039, 30.2, 22, 2]], mouth.meta.gum);
+    draw.rod([[-2.039, 30.2, 22, 2], [2.039, 30.2, 22, 2]], PAL.scaleDeep(0, 30, 22));
     // Razor celadon lower jaw chin-blade (guarantees crisp LOD1 thickness)
     fillCapsule(
       draw,
@@ -808,8 +864,9 @@ export function createInstance(options = {}) {
   return buildVisual(options);
 }
 
-export function build(options = {}) {
-  return buildVisual(options);
+export function build(idOrCtx = ASSET_ID, ctx = {}) {
+  const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx;
+  return buildVisual(opts);
 }
 
 export const WINDBLADE_DRAKE_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

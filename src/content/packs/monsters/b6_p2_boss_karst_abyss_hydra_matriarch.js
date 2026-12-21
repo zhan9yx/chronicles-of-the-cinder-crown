@@ -257,6 +257,7 @@ export function buildVisual(ctx = {}) {
       leg_FR_lower: { rx: [-1.4, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
       leg_BL_lower: { rx: [-1.25, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
       leg_BR_lower: { rx: [-1.25, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
+      head: { rx: [-0.22, 0.22], ry: [-0.28, 0.28], rz: [-0.16, 0.16] },
     },
   });
 
@@ -309,12 +310,13 @@ export function buildVisual(ctx = {}) {
     const yLo = evenLo(Math.max(10, Math.floor(minY - 4)));
     const yHi = Math.ceil(maxY + 12);
 
+    const isTorso = name === 'torso';
     part(
       name,
       parent,
       [0, Math.round(pivotCy), pivot],
-      [evenLo(-24), yLo, zLo],
-      [24, yHi, zHi],
+      [isTorso ? -36 : evenLo(-24), yLo, zLo],
+      [isTorso ? 36 : 24, isTorso ? Math.max(yHi, 78) : yHi, isTorso ? Math.max(zHi, 56) : zHi],
       ({ point, loft, rod }) => {
         plug?.draw(loft, PAL.underCore);
         if (parent !== 'root') {
@@ -348,20 +350,47 @@ export function buildVisual(ctx = {}) {
             }
           }
         }
+        // Fold twin flanking hydra side-heads onto torso to stay within 24 draw-call budget
+        if (isTorso) {
+          for (const s of [-1, 1]) {
+            rod(
+              [
+                [s * 14, 42, 20, 5.2],
+                [s * 22, 50, 28, 4.4],
+                [s * 26, 62, 36, 4.0],
+                [s * 24, 66, 44, 4.6],
+              ],
+              shadeHydraScale
+            );
+            fillEllipsoid(point, s * 24, 67, 46, 4.8, 3.8, 6.2, shadeHydraScale);
+            fillEllipsoid(point, s * 24, 64.5, 49, 3.0, 2.0, 4.2, PAL.palate);
+            rod([[s * 24, 62, 44, 2.8], [s * 24, 61, 51, 2.0]], PAL.scaleSlate);
+            for (const fx of [-2, 2]) {
+              point(s * 24 + fx, 66, 51, PAL.fangIvory);
+              point(s * 24 + fx, 65, 51, PAL.fangIvory);
+              point(s * 24 + fx, 63, 50, PAL.fangIvory);
+            }
+            rod([[s * 24, 70, 44, 1.8], [s * 28, 76, 39, 1.0]], PAL.karstLight);
+            point(s * 28, 68, 47, PAL.eyeGlow);
+            point(s * 28, 69, 47, PAL.eyeCore);
+            point(s * 20, 68, 47, PAL.eyeGlow);
+          }
+        }
       }
     );
   }
 
   // 2. HEAD: Central matriarch hydra skull with vaulted oral cavity (`oralSculpt.upper`), horn crown & glowing eyes
-  const headPlug = loftSocketPlug(HYDRA_SECTIONS, 48, -1, 0.46, 2);
+  const headPlug = loftSocketPlug(HYDRA_SECTIONS, 48, -1, 0.56, 2);
   partEye(
     'head',
     'neck_1',
     [0, 66, 48],
-    [evenLo(-16), evenLo(52), evenLo(Math.min(44, headPlug.from))],
+    [evenLo(-16), evenLo(52), evenLo(Math.min(36, headPlug.from))],
     [16, 92, 74],
     ({ point, loft, rod }, setMat) => {
       headPlug.draw(loft, PAL.underCore);
+      rod([[0, 66, 49, 8.4], [0, 65, 40, 7.6]], PAL.underCore);
       // Solid cranial throat housing behind jaw hinge
       fillEllipsoid(point, 0, 64, 50, 8.2, 6.2, 5.4, PAL.throat);
 
@@ -427,58 +456,7 @@ export function buildVisual(ctx = {}) {
     }
   );
 
-  // 4. FLANKING HYDRA SIDE-HEADS: crest_L & crest_R (driven by crestLag: 0.42 on torso)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const loX = s < 0 ? -36 : 8;
-    const hiX = s < 0 ? -8 : 36;
-    part(
-      `crest_${side}`,
-      'torso',
-      [s * 14, 42, 20],
-      [evenLo(loX), evenLo(36), evenLo(16)],
-      [hiX, 78, 56],
-      ({ point, rod }) => {
-        // Sinuous outward-and-upward flanking hydra neck
-        rod(
-          [
-            [s * 14, 42, 20, 5.2],
-            [s * 22, 50, 28, 4.4],
-            [s * 26, 62, 36, 4.0],
-            [s * 24, 66, 44, 4.6],
-          ],
-          shadeHydraScale
-        );
-        // Sculpted flanking hydra serpent head + upper/lower jaws
-        fillEllipsoid(point, s * 24, 67, 46, 4.8, 3.8, 6.2, shadeHydraScale);
-        // Snarling open maw & crimson interior + fangs
-        fillEllipsoid(point, s * 24, 64.5, 49, 3.0, 2.0, 4.2, PAL.palate);
-        rod(
-          [
-            [s * 24, 62, 44, 2.8],
-            [s * 24, 61, 51, 2.0],
-          ],
-          PAL.scaleSlate
-        );
-        for (const fx of [-2, 2]) {
-          point(s * 24 + fx, 66, 51, PAL.fangIvory);
-          point(s * 24 + fx, 65, 51, PAL.fangIvory);
-          point(s * 24 + fx, 63, 50, PAL.fangIvory);
-        }
-        // Flanking crown horns & glowing eyes
-        rod(
-          [
-            [s * 24, 70, 44, 1.8],
-            [s * 28, 76, 39, 1.0],
-          ],
-          PAL.karstLight
-        );
-        point(s * 28, 68, 47, PAL.eyeGlow);
-        point(s * 28, 69, 47, PAL.eyeCore);
-        point(s * 20, 68, 47, PAL.eyeGlow);
-      }
-    );
-  }
+  // Flanking hydra side-heads are sculpted onto `torso` above to stay within the 24 draw-call budget.
 
   // 5. FOUR HEAVY WEBBED AQUATIC LIMBS: leg_{FL,FR,BL,BR}_upper -> lower -> paw_{FL,FR,BL,BR}
   // Continuous thick joints (radius >= 4.5-6.2 voxels) grounded flush at y = 0 on both LOD0 and LOD1.

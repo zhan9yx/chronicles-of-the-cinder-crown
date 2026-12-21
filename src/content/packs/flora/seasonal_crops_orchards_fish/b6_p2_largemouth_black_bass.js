@@ -415,17 +415,45 @@ export function build(ctx = {}) {
       point(sx * 6, 10, 22, GILL_DARK(sx * 6, 10, 22));
       point(sx * 6, 9, 21, GILL_DARK(sx * 6, 9, 21));
     }
+    // Interior-only vaulted palate roof for deep ambush mouth (exterior scale walls at |x| >= 1)
+    for (let z = 30; z <= 31; z += 1) {
+      for (let y = 3; y < 13; y += 1) clear(0, y, z);
+      point(0, 13, z, mouth.meta.palate);
+      point(0, 14, z, BACK_OLIVE(0, 14, z));
+      for (const s of [-1, 1]) {
+        for (let y = 3; y < 12; y += 1) clear(s, y, z);
+        for (let y = 12; y <= 13; y += 1) point(s, y, z, shadeBlackBassScale(s, y, z, 0.2, s * 0.3));
+        for (let y = 3; y < 10; y += 1) clear(s * 2, y, z);
+        for (let y = 10; y <= 13; y += 1) point(s * 2, y, z, shadeBlackBassScale(s * 2, y, z, 0.0, s * 0.5));
+      }
+    }
   });
 
   // 3. Jaw: Deeply Cleft Wide Lower Mandible with Slightly Jutting Chin Tip
-  add('jaw', 'head', [0, 9.5, 23], [-5, 5, 22], [5, 12, 36], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 23, 34, mouth.lower);
+  partMat(builder.bone, 'jaw', 'head', [0, 9.5, 23], [-5, 5, 22], [5, 12, 36], ({ point, clear, loft }) => {
+    loft(BODY_PROFILE, 23, 34, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.tongue || c === mouth.meta.gum) return shadeBlackBassScale(x, y, z, v, u);
+      return c;
+    });
     mouth.dentition({ point }, false);
     // Signature slightly projecting lower bass lip at z = 35
     for (let dx = -2; dx <= 2; dx += 1) {
       point(dx, 10, 35, JAW_EDGE(dx, 10, 35));
       if (Math.abs(dx) <= 1) {
         point(dx, 9, 35, BELLY_SILVER(dx, 9, 35));
+      }
+    }
+    for (let z = 30; z <= 31; z += 1) {
+      for (let y = 11; y <= 12; y += 1) clear(0, y, z);
+      point(0, 9, z, BELLY_SILVER(0, 9, z));
+      point(0, 10, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 10; y <= 12; y += 1) clear(s, y, z);
+        point(s, 9, z, BELLY_SILVER(s, 9, z));
+        for (let y = 8; y <= 12; y += 1) clear(s * 2, y, z);
+        point(s * 2, 7, z, BELLY_SILVER(s * 2, 7, z));
       }
     }
   });
@@ -459,25 +487,34 @@ export function build(ctx = {}) {
   });
 
   // 8. Tail 1 (Caudal Fin Root)
-  add('tail_1', 'tail_0', [0, 11, -26], [-3, 3, -33], [3, 19, -24], ({ point, loft }) => {
+  add('tail_1', 'tail_0', [0, 11, -26], [-3, 3, -36], [3, 19, -24], ({ point, loft }) => {
     loft(BODY_PROFILE, -29, -26, shadeBlackBassScale);
-    for (let z = -32; z <= -28; z += 1) {
+    for (let z = -34; z <= -28; z += 1) {
       const u = (-28 - z) / 4;
       const halfH = Math.round(3.5 + 4.5 * u);
       for (let dy = -halfH; dy <= halfH; dy += 1) {
         const py = 11 + dy;
         const col = Math.abs(dy) % 2 === 0 ? FIN_SPINE(0, py, z) : FIN_OLIVE(0, py, z);
         point(0, py, z, col);
-        if (Math.abs(dy) <= 2 && z >= -30) {
+        if (Math.abs(dy) <= 4 && z >= -34) {
           point(-1, py, z, FIN_OLIVE(-1, py, z));
           point(1, py, z, FIN_OLIVE(1, py, z));
+          if (Math.abs(dy) <= 2 && z <= -30) {
+            point(-2, py, z, FIN_OLIVE(-2, py, z));
+            point(2, py, z, FIN_OLIVE(2, py, z));
+          }
         }
       }
     }
   });
 
   // 9. Tail 2 (Broad Powerful Fan Caudal Fin with Gentle Shallow Notch)
-  add('tail_2', 'tail_1', [0, 11, -32], [-2, 1, -42], [2, 22, -30], ({ point }) => {
+  add('tail_2', 'tail_1', [0, 11, -32], [-2, 1, -42], [2, 22, -28], ({ point }) => {
+    for (let z = -34; z <= -28; z += 1) {
+      for (let dy = -4; dy <= 4; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) point(dx, 11 + dy, z, FIN_OLIVE(dx, 11 + dy, z));
+      }
+    }
     for (let z = -41; z <= -31; z += 1) {
       const u = (-31 - z) / 10;
       const outerH = Math.round(8.0 + 3.2 * u);

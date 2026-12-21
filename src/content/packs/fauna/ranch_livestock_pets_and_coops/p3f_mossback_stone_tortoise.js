@@ -279,7 +279,7 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
   const plugHead = loftSocketPlug(HEAD_PROFILE, 30, 1, 0.36, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 34, tip: 41 },
     limits: TORTOISE_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -350,9 +350,16 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
       };
       const draw = { point, rod, loft, clear };
       plugHead.draw(draw.loft, PAL.skinOlive);
-      draw.loft(HEAD_PROFILE, 30, 42, mouth.upper);
+      draw.loft(HEAD_PROFILE, 30, 42, (x, y, z, v, u, depth) => {
+        const c = mouth.upper(x, y, z, v, u, depth);
+        if (c == null) return null;
+        if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+          return skinShade(x, y, z, v);
+        }
+        return c;
+      });
       mouth.dentition(draw, true);
-      draw.rod([[0, 14.2, 41.2, 1.4], [0, 12.8, 42.2, 1.1]], PAL.beakHorn);
+      draw.rod([[0, 16.0, 41.0, 1.1], [0, 15.6, 42.2, 0.9]], PAL.beakHorn);
       // Option B Living Eyes at exact original coordinates
       for (const s of [-1, 1]) {
         for (const dx of [4, 5, 6]) {
@@ -374,12 +381,64 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
           }
         }
       }
+      // Interior-only sealed throat bulkhead (z = 32..33) + enclosed vaulted palate cavity (z = 36..38)
+      for (let z = 32; z <= 33; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 12; y <= 16; y++) point(x, y, z, mouth.meta.throat);
+          point(x, 11, z, PAL.skinWrinkle);
+        }
+        for (const s of [-1, 1]) {
+          for (let y = 12; y <= 16; y++) point(s * 3, y, z, PAL.skinOlive);
+        }
+      }
+      for (let z = 36; z <= 38; z++) {
+        for (let y = 10; y < 18; y++) clear(0, y, z);
+        point(0, 18, z, PAL.palate);
+        point(0, 19, z, skinShade(0, 19, z, 0.7));
+        for (const s of [-1, 1]) {
+          for (let y = 10; y < 16; y++) clear(s, y, z);
+          for (let y = 16; y <= 18; y++) point(s, y, z, skinShade(s, y, z, 0.2));
+          for (let y = 10; y < 15; y++) clear(s * 2, y, z);
+          for (let y = 15; y <= 18; y++) point(s * 2, y, z, skinShade(s * 2, y, z, 0.0));
+        }
+      }
+      point(0, 18, 39, skinShade(0, 18, 39, 0.7));
+      for (let z = 39; z <= 43; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 12; y <= 14; y++) clear(x, y, z);
+        }
+      }
     });
   }
 
   // 4. JAW (articulated lower tortoise beak carved by oralSculpt)
-  part('jaw', 'head', [0, 14, 34], [-5, 10, 32], [5, 16, 42], (draw) => {
-    draw.loft(HEAD_PROFILE, 33, 41, mouth.lower);
+  part('jaw', 'head', [0, 14, 32], [-5, 9, 32], [5, 16, 42], (draw) => {
+    const troughAt = (x) => (Math.abs(x) === 2 ? 14 : 12);
+    for (let z = 32; z <= 34; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 13; y <= 15; y++) draw.point(x, y, z, PAL.skinOlive);
+      }
+    }
+    draw.loft(HEAD_PROFILE, 32, 41, (x, y, z, v, u, depth) => {
+      if (z >= 36 && z <= 38 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return skinShade(x, y, z, v);
+      return c;
+    });
+    for (let z = 36; z <= 38; z++) {
+      draw.point(0, 11, z, PAL.skinWrinkle);
+      draw.point(0, 12, z, PAL.tongue);
+      for (const s of [-1, 1]) {
+        draw.point(s, 11, z, PAL.skinWrinkle);
+        draw.point(s, 12, z, PAL.skinOlive);
+        for (let y = 11; y <= 14; y++) draw.point(s * 2, y, z, PAL.skinOlive);
+      }
+    }
+    for (let z = 39; z <= 41; z++) {
+      draw.point(0, 12, z, PAL.beakHorn);
+      draw.point(0, 13, z, PAL.beakHorn);
+    }
   });
 
   // 5. SHORT STUBBY TAIL (`tail_0`)
@@ -392,12 +451,13 @@ function buildMossbackStoneTortoiseRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     for (const front of [true, false]) {
       const tag = (front ? 'F' : 'B') + side;
-      const lx = s * 13.5;
+      const lx = s * 13;
       const lz = front ? 13 : -13;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 10, lz], [lx - 6, 4, lz - 6], [lx + 6, 14, lz + 6], (draw) => {
+      part(`leg_${tag}_upper`, 'torso', [lx, 10, lz], [s > 0 ? lx - 10 : lx - 6, 4, lz - 6], [s < 0 ? lx + 10 : lx + 6, 18, lz + 6], (draw) => {
         draw.rod(
           [
+            [lx - s * 5.0, 14.0, lz - Math.sign(lz) * 2.0, 4.6],
             [lx - s * 1.5, 11.2, lz, 4.0],
             [lx + s * 1.0, 6.2, lz + (front ? 1.0 : -0.5), 3.6],
           ],

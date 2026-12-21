@@ -94,8 +94,8 @@ export const eyeProfile = Object.freeze({
 });
 
 export const eyeSockets = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.0175, -0.002, 0.038], max: [-0.0125, 0.013, 0.053] }, center: [-0.015, 0.0055, 0.0455], facing: [-1, 0, 0], voxelSize: 0.0045, pupilShape: 'Round', irisHex: '#e5be42', eyelidHex: '#3c5236', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.0225, -0.002, 0.038], max: [0.0275, 0.013, 0.053] }, center: [0.025, 0.0055, 0.0455], facing: [1, 0, 0], voxelSize: 0.0045, pupilShape: 'Round', irisHex: '#e5be42', eyelidHex: '#3c5236', nocturnal: false },
+  { side: 'L', bone: 'head', bounds: { min: [-0.0125, -0.002, 0.038], max: [-0.0075, 0.013, 0.053] }, center: [-0.01, 0.0055, 0.0455], facing: [-1, 0, 0], voxelSize: 0.0045, pupilShape: 'Round', irisHex: '#e5be42', eyelidHex: '#3c5236', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.0175, -0.002, 0.038], max: [0.0225, 0.013, 0.053] }, center: [0.02, 0.0055, 0.0455], facing: [1, 0, 0], voxelSize: 0.0045, pupilShape: 'Round', irisHex: '#e5be42', eyelidHex: '#3c5236', nocturnal: false },
 ]);
 
 export const motionProfile = Object.freeze({
@@ -276,7 +276,7 @@ export function buildVisual(ctx = {}) {
   const plugT2 = loftSocketPlug(troutProfile, -31, 1, 0.44, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 25, tip: 31 },
     limits: TROUT_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -294,22 +294,29 @@ export function buildVisual(ctx = {}) {
   // 2. HEAD (operculum gill covers, golden eyes, vermiculated crown, upper snapping jaw)
   partMat(model.bone, 'head', 'spine_0', [0, 13, 16], [-7, 5, 10], [7, 20, 35], (draw) => {
     plugHead.draw(draw.loft, PALETTE.oliveDeep);
-    draw.loft(troutProfile, 16, 33, mouth.upper);
+    draw.loft(troutProfile, 16, 33, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PALETTE.palate || c === PALETTE.gum) {
+        return shadeBrookTrout(x, y, z, v, u);
+      }
+      return c;
+    });
 
-    // Option B micro-recessed golden trout eyes
+    // Option B micro-recessed golden trout eyes (cornea at |x|=3 behind protruding |x|=4 brow rim)
     for (const s of [-1, 1]) {
       const ex = s * 4;
       for (let dy = -1; dy <= 1; dy++) {
         for (let dz = -1; dz <= 1; dz++) {
           draw.clear(s * 5, 13 + dy, 24 + dz);
           draw.clear(ex, 13 + dy, 24 + dz);
-          draw.point(s * 3, 13 + dy, 24 + dz, PALETTE.eyePupil);
+          draw.point(s * 2, 13 + dy, 24 + dz, PALETTE.eyePupil);
           const col = dy === 0 && dz === 0
             ? PALETTE.eyePupil
             : dy === 1 && dz === 1
               ? PALETTE.eyeGlint
               : PALETTE.eyeGold;
-          draw.point(ex, 13 + dy, 24 + dz, col, 'eye_cornea');
+          draw.point(s * 3, 13 + dy, 24 + dz, col, 'eye_cornea');
         }
       }
       for (let dz = -1; dz <= 1; dz++) {
@@ -319,18 +326,57 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+    // Interior-only sealed throat bulkhead (z = 23) & enclosed vaulted upper palate (z = 27..28)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 8; y <= 12; y++) draw.point(x, y, 23, mouth.meta.throat);
+      draw.point(x, 7, 23, PALETTE.bellyCream);
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 8; y <= 12; y++) draw.point(s * 3, y, 23, shadeBrookTrout(s * 3, y, 23, 0, s));
+    }
+    for (let z = 27; z <= 28; z++) {
+      for (let y = 5; y < 13; y++) draw.clear(0, y, z);
+      draw.point(0, 13, z, mouth.meta.palate);
+      draw.point(0, 14, z, shadeBrookTrout(0, 14, z, 0.8, 0));
+      for (const s of [-1, 1]) {
+        for (let y = 5; y < 11; y++) draw.clear(s, y, z);
+        for (let y = 11; y <= 13; y++) draw.point(s, y, z, shadeBrookTrout(s, y, z, 0.2, s * 0.4));
+        for (let y = 5; y < 10; y++) draw.clear(s * 2, y, z);
+        for (let y = 10; y <= 13; y++) draw.point(s * 2, y, z, shadeBrookTrout(s * 2, y, z, 0.0, s * 0.6));
+      }
+    }
+    draw.point(0, 13, 29, shadeBrookTrout(0, 13, 29, 0.7, 0));
   });
 
   // 3. JAW (articulated snapping lower trout jaw via oralSculpt)
-  part('jaw', 'head', hinge, [-4, 6, 21], [4, 14, 34], (draw) => {
-    draw.loft(troutProfile, 22, 32, mouth.lower);
+  partMat(model.bone, 'jaw', 'head', hinge, [-4, 6, 24], [4, 14, 34], (draw) => {
+    draw.loft(troutProfile, 24, 32, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PALETTE.tongue || c === PALETTE.gum) return shadeBrookTrout(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 27; z <= 28; z++) {
+      for (let y = 9; y <= 14; y++) draw.clear(0, y, z);
+      draw.point(0, 7, z, PALETTE.bellyCream);
+      draw.point(0, 8, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 9; y <= 14; y++) draw.clear(s, y, z);
+        draw.point(s, 7, z, PALETTE.bellyCream);
+        draw.point(s, 8, z, PALETTE.bellyCream);
+        for (let y = 11; y <= 14; y++) draw.clear(s * 2, y, z);
+        for (let y = 7; y <= 10; y++) draw.point(s * 2, y, z, PALETTE.bellyCream);
+      }
+    }
+    draw.point(0, 8, 29, PALETTE.bellyCream);
   });
 
   // 4-5. PAIRED PECTORAL FINS (`fin_L`, `fin_R`) — orange-red with crisp white-black leading edge
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    const xLo = s < 0 ? -14 : 4;
-    const xHi = s < 0 ? -4 : 14;
+    const xLo = s < 0 ? -14 : 1;
+    const xHi = s < 0 ? -1 : 14;
     part(`fin_${tag}`, 'spine_0', [s * 5, 8, 13], [xLo, 3, 2], [xHi, 12, 16], (draw) => {
+      draw.rod([[s * 2.5, 9.2, 12.5, 2.0], [s * 5.2, 8.2, 13.0, 1.5]], PALETTE.finOrangeRed);
       for (let i = 0; i <= 7; i++) {
         const t = i / 7;
         const x = s * (5 + i);
@@ -380,9 +426,10 @@ export function buildVisual(ctx = {}) {
 
   // 8-9. PAIRED VENTRAL PELVIC FINS (`pelvic_L`, `pelvic_R`) — tricolor white/black/orange-red, grounded at y = 0
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    const xLo = s < 0 ? -9 : 1;
-    const xHi = s < 0 ? -1 : 9;
-    part(`pelvic_${tag}`, 'spine_1', [s * 2, 6, 1], [xLo, 0, -8], [xHi, 8, 3], (draw) => {
+    const xLo = s < 0 ? -9 : 0;
+    const xHi = s < 0 ? 0 : 9;
+    part(`pelvic_${tag}`, 'spine_1', [s * 2, 6, 1], [xLo, 0, -8], [xHi, 11, 3], (draw) => {
+      draw.rod([[s * 1.2, 8.5, 0.5, 1.9], [s * 2.2, 5.2, 0.5, 1.4]], PALETTE.finOrangeRed);
       for (let i = 0; i <= 5; i++) {
         const t = i / 5;
         const x = s * Math.round(2.0 + t * 4.2);

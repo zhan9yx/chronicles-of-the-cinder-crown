@@ -323,7 +323,7 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
   const rigCtx = { ...ctx, lodLevel };
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 37, tip: 45 },
     limits: DESTRIER_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -353,6 +353,8 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
 
   // 2. BARDING: Forged bright-silver peytral chest plate, crupper & flanchard armor (`metallic_forged`)
   part('barding', 'torso', [0, 54, 0], [-14, 42, -31], [14, 64, 31], (draw) => {
+    // Interior torso anchor hub so barding never splits during alert/rear poses
+    draw.rod([[0, 54, -22, 4.5], [0, 54, 22, 4.5]], PAL.plateShade);
     // Heavy forged silver chest peytral wrapping z = 14..29
     for (let z = 14; z <= 28; z++) {
       const [cy, rx, ry] = BODY_PROFILE(z);
@@ -457,23 +459,63 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
 
   // 5. CRINET: Overlapping forged silver neck guard plates (`metallic_forged`)
   part('crinet', 'neck_0', [0, 62, 26], [-8, 53, 19], [8, 74, 35], (draw) => {
+    // Interior neck anchor spine so crinet plates stay fused to neck_0 during alert/rear poses
+    draw.rod([[0, 58, 21, 3.2], [0, 66, 32, 3.0]], PAL.plateShade);
     for (let z = 20; z <= 33; z += 3) {
       const [cy, rx, ry] = NECK_PROFILE(z);
       for (const s of [-1, 1]) {
         const px = Math.round(s * (rx + 0.5));
         for (let dy = -Math.round(ry * 0.6); dy <= Math.round(ry * 0.35); dy++) {
           const isStud = dy === 0;
-          draw.point(px, Math.round(cy + dy), z, isStud ? PAL.blueStud : PAL.plateMain);
-          draw.point(px, Math.round(cy + dy), z + 1, PAL.plateBright);
+          const py = Math.round(cy + dy);
+          draw.point(px - s, py, z, PAL.plateShade);
+          draw.point(px, py, z, isStud ? PAL.blueStud : PAL.plateMain);
+          draw.point(px, py, z + 1, PAL.plateBright);
         }
       }
     }
   });
 
   // 6. HEAD: Iron-grey equine cranium, dark eyes, silver forelock & upper jaw
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   partMatOptB(kernel.bone, 'head', 'neck_0', [0, 72, 33], [-7, 59, 28], [7, 82, 49], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.coatDark);
-    draw.loft(HEAD_PROFILE, 29, 47, mouth.upper);
+    draw.loft(HEAD_PROFILE, 29, 47, (x, y, z, v, u, depth) => {
+      if (z >= 39 && z <= 42 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const lipY = Math.round(67.2 - (z - 36) * 0.42);
+        const roofY = ax === 0 ? lipY + 3 : ax === 1 ? lipY + 1 : lipY;
+        if (y < roofY) return null;
+        if (ax === 0 && y === roofY) return PAL.palate;
+        return PAL.coatDark;
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.coatDark : c;
+    });
+    // Sealed interior throat bulkhead at z = 36..37 wrapped in iron-grey coat
+    for (let z = 36; z <= 37; z++) {
+      for (let y = 64; y <= 68; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(-3, y, z, PAL.coatDark);
+        draw.point(3, y, z, PAL.coatDark);
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 63, z, PAL.coatDark);
+        draw.point(x, 69, z, PAL.coatDark);
+      }
+    }
+    for (let z = 39; z <= 42; z++) {
+      const lipY = Math.round(67.2 - (z - 36) * 0.42);
+      draw.point(0, lipY + 3, z, PAL.palate);
+      draw.point(0, lipY + 4, z, PAL.coatDark);
+      for (const sx of [-1, 1]) {
+        for (let y = lipY + 1; y <= lipY + 3; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+      for (const sx of [-2, 2]) {
+        for (let y = lipY; y <= lipY + 3; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+    }
     mouth.dentition(draw, true);
 
     // Option B locked living steed eyes at exact original coordinates (s*4..5, y=72..75, z=35..36)
@@ -489,7 +531,6 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
           draw.point(s * 3, dy, dz, 0x0a0c10);
           const isGlint = dy === 73 && dz === 36;
           draw.point(s * 4, dy, dz, isGlint ? PAL.eyeGlint : PAL.eyeDark, 'eye_cornea');
-          draw.point(s * 5, dy, dz, isGlint ? PAL.eyeGlint : PAL.eyeDark, 'eye_cornea');
         }
         draw.point(s * 4, 74, dz, 0x4b5563, 'eyelid_skin');
         draw.point(s * 5, 74, dz, 0x4b5563, 'eyelid_skin');
@@ -530,8 +571,38 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 8. JAW: Articulated equine lower jaw carved by oralSculpt
-  part('jaw', 'head', [0, 66.5, 36], [-5, 59, 34], [5, 68, 47], (draw) => {
-    draw.loft(HEAD_PROFILE, 35, 46, mouth.lower);
+  part('jaw', 'head', [0, 66.5, 36], [-5, 56, 33], [5, 69, 47], (draw) => {
+    draw.rod([[-1.5, 66.5, 35.4, 1.8], [1.5, 66.5, 35.4, 1.8]], PAL.coatDark);
+    draw.loft(HEAD_PROFILE, 35, 46, (x, y, z, v, u, depth) => {
+      if (z >= 39 && z <= 42 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const lipY = Math.round(67.2 - (z - 36) * 0.42);
+        const yTop = ax === 2 ? lipY : lipY - 2;
+        if (y > yTop) return null;
+        if (ax === 0 && y === lipY - 2) return PAL.tongue;
+        return PAL.coatDark;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.coatDark : c;
+    });
+    for (let z = 39; z <= 42; z++) {
+      const lipY = Math.round(67.2 - (z - 36) * 0.42);
+      for (let x = -2; x <= 2; x++) draw.point(x, lipY - 3, z, PAL.coatDark);
+      for (const sx of [-2, 2]) {
+        for (let y = lipY - 2; y <= lipY; y++) draw.point(sx, y, z, PAL.coatDark);
+      }
+      for (const sx of [-1, 1]) draw.point(sx, lipY - 2, z, PAL.coatDark);
+      draw.point(0, lipY - 2, z, PAL.tongue);
+    }
+    for (let z = 43; z <= 45; z++) {
+      const lipY = Math.round(67.2 - (z - 36) * 0.42);
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, lipY - 3, z, PAL.coatDark);
+        draw.point(x, lipY - 2, z, PAL.coatDark);
+        draw.point(x, lipY - 1, z, PAL.coatDark);
+      }
+    }
   });
 
   // 9. ALERT POINTED EARS WITH SILVER EAR-GUARDS (`ear_L`, `ear_R`)
@@ -593,40 +664,63 @@ export function buildSilvermanePlateSteedRig(id = ASSET_ID, ctx = {}) {
       const kneeZ = front ? lz - 0.5 : lz - 4.2;
       const fetlockZ = front ? lz + 0.5 : lz - 1.5;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 46, lz], [lx - 5, 22, kneeZ - 4], [lx + 5, 51, lz + 5], (draw) => {
-        draw.rod(
-          [
-            [lx, 47.5, lz, front ? 4.0 : 4.6],
-            [lx, 36.0, (lz + kneeZ) * 0.5, front ? 3.2 : 3.6],
-            [lx, 24.5, kneeZ, 2.7],
-          ],
-          (x, y) => (y <= 27 ? PAL.plateMain : coatShade(x, y, lz, 0)),
-        );
-      });
+      part(
+        `leg_${tag}_upper`,
+        'torso',
+        [lx, 46, lz],
+        [Math.floor(Math.min(lx, lx * 0.72)) - 5, 22, Math.floor(Math.min(lz, kneeZ)) - 4],
+        [Math.ceil(Math.max(lx, lx * 0.72)) + 5, 53, Math.ceil(Math.max(lz, kneeZ)) + 5],
+        (draw) => {
+          draw.rod(
+            [
+              [lx * 0.75, 50.0, lz, front ? 4.4 : 4.8],
+              [lx, 47.5, lz, front ? 4.0 : 4.6],
+              [lx, 36.0, (lz + kneeZ) * 0.5, front ? 3.2 : 3.6],
+              [lx, 24.5, kneeZ, 2.7],
+            ],
+            (x, y) => (y <= 27 ? PAL.plateMain : coatShade(x, y, lz, 0)),
+          );
+        },
+      );
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 24.5, kneeZ], [lx - 4, 6, kneeZ - 3], [lx + 4, 27, fetlockZ + 4], (draw) => {
-        draw.rod(
-          [
-            [lx, 24.5, kneeZ, 2.5],
-            [lx, 15.5, (kneeZ + fetlockZ) * 0.5, 2.1],
-            [lx, 7.5, fetlockZ, 2.3],
-          ],
-          (x, y) => (y >= 22 ? PAL.plateBright : y <= 11 ? PAL.maneMain : PAL.coatDark),
-        );
-      });
+      part(
+        `leg_${tag}_lower`,
+        `leg_${tag}_upper`,
+        [lx, 24.5, kneeZ],
+        [Math.floor(lx) - 4, 6, Math.floor(Math.min(kneeZ, fetlockZ)) - 3],
+        [Math.ceil(lx) + 4, 28, Math.ceil(Math.max(kneeZ, fetlockZ)) + 4],
+        (draw) => {
+          draw.rod(
+            [
+              [lx, 25.5, kneeZ, 2.6],
+              [lx, 15.5, (kneeZ + fetlockZ) * 0.5, 2.1],
+              [lx, 7.0, fetlockZ, 2.4],
+            ],
+            (x, y) => (y >= 22 ? PAL.plateBright : y <= 11 ? PAL.maneMain : PAL.coatDark),
+          );
+        },
+      );
 
       // Heavy iron warhorse hoof with silver-white fetlock feathering flush at y = 0
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 7.5, fetlockZ], [lx - 4, 0, fetlockZ - 4], [lx + 4, 9, fetlockZ + 5], (draw) => {
-        const hx = Math.round(lx);
-        const hz = Math.round(fetlockZ);
-        // Feathered silver-white fetlock tuft (y = 5..7)
-        fillBox(draw, hx - 2, 5, hz - 3, hx + 2, 7, hz + 2, PAL.maneBright);
+      part(
+        `leg_${tag}_foot`,
+        `leg_${tag}_lower`,
+        [lx, 7.5, fetlockZ],
+        [Math.floor(lx) - 4, 0, Math.floor(fetlockZ) - 4],
+        [Math.ceil(lx) + 4, 10, Math.ceil(fetlockZ) + 5],
+        (draw) => {
+          const hx = Math.round(lx);
+          const hz = Math.round(fetlockZ);
+          draw.rod([[lx, 8.5, fetlockZ, 2.3], [lx, 4.5, fetlockZ, 2.3]], PAL.maneBright);
+          // Feathered silver-white fetlock tuft (y = 5..7)
+          fillBox(draw, hx - 2, 5, hz - 3, hx + 2, 7, hz + 2, PAL.maneBright);
         // Silver-rimmed coronet band (y = 4)
         fillBox(draw, hx - 2, 4, hz - 2, hx + 2, 4, hz + 3, PAL.plateMain);
         // Heavy dark iron warhorse hoof flush at y = 0
         fillBox(draw, hx - 2, 1, hz - 2, hx + 2, 3, hz + 3, PAL.hoofIron);
         fillBox(draw, hx - 2, 0, hz - 2, hx + 2, 0, hz + 3, PAL.hoofRim);
-      });
+        },
+      );
     }
   }
 

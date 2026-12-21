@@ -185,7 +185,7 @@ const SALAMANDER_JOINT_LIMITS = Object.freeze({
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.62, 0.62], ry: [-0.28, 0.28], rz: [-0.32, 0.32], bend: 0.66 }),
   leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 0.72], ry: [-0.14, 0.14], rz: [-0.14, 0.14], bend: 0.72 }),
   paw_BR: jointLimits('paw_BR', false, { rx: [-0.34, 0.40], ry: [-0.18, 0.18], rz: [-0.18, 0.18], bend: 0.40 }),
-  tail_0: jointLimits('tail_0', false, { rx: [-0.22, 0.22], ry: [-0.44, 0.44], rz: [-0.18, 0.18], bend: 0.46 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.20, 0.20], ry: [-0.34, 0.34], rz: [-0.16, 0.16], bend: 0.36 }),
   tail_1: jointLimits('tail_1', false, { rx: [-0.24, 0.24], ry: [-0.50, 0.50], rz: [-0.20, 0.20], bend: 0.52 }),
   tail_2: jointLimits('tail_2', false, { rx: [-0.26, 0.26], ry: [-0.56, 0.56], rz: [-0.22, 0.22], bend: 0.58 }),
   tail_3: jointLimits('tail_3', false, { rx: [-0.28, 0.28], ry: [-0.62, 0.62], rz: [-0.24, 0.24], bend: 0.64 }),
@@ -365,13 +365,13 @@ export function buildVisual(ctx = {}) {
   const plugS2 = loftSocketPlug(salamanderProfile, 2, -1, 0.34, 3);
   const plugS3 = loftSocketPlug(salamanderProfile, 14, -1, 0.34, 3);
   const plugHead = loftSocketPlug(salamanderProfile, 26, -1, 0.34, 3);
-  const plugT0 = loftSocketPlug(salamanderProfile, -18, 1, 0.36, 3);
+  const plugT0 = loftSocketPlug(salamanderProfile, -18, 1, 0.56, 3);
   const plugT1 = loftSocketPlug(salamanderProfile, -28, 1, 0.38, 3);
   const plugT2 = loftSocketPlug(salamanderProfile, -38, 1, 0.40, 3);
   const plugT3 = loftSocketPlug(salamanderProfile, -48, 1, 0.42, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 32, tip: 39 },
     limits: SALAMANDER_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -467,7 +467,12 @@ function sculptorWithHeadMat(r) {
   // 6. HEAD (broad flattened volcanic salamander skull, molten-gold slit eyes, fire-fangs)
   part('head', 'spine_3', [0, 16, 26], [-10, 10, 20], [10, 25, 45], (draw) => {
     plugHead.draw(draw.loft, PAL.basaltDark);
-    draw.loft(salamanderProfile, 26, 43, mouth.upper);
+    const isOral = (c) => c === mouth.meta.throat || c === PAL.gumEmber || c === PAL.palateLava || c === PAL.tongueLava;
+    draw.loft(salamanderProfile, 26, 43, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeBasaltHide(x, y, z, v, u, depth) : c;
+    });
     mouth.dentition(draw, true);
 
     // Armored basalt supraorbital brow horns, cheek spurs, eyes, nostrils, and upper fire-fangs
@@ -534,22 +539,76 @@ function sculptorWithHeadMat(r) {
       draw.point(0, 21, z, PAL.moltenOrange);
       draw.point(0, 21, z + 1, PAL.ashCrust);
     }
+    // Sealed interior-only throat bulkhead (z = 30) + vaulted interior palate cavity (z = 34..36)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 13; y <= 17; y++) draw.point(x, y, 30, mouth.meta.throat);
+      draw.point(x, 12, 30, PAL.basaltDark);
+    }
+    for (let z = 34; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 18 : ax === 1 ? 16 : 15;
+        for (let y = 10; y < roofY; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          draw.point(x, roofY, z, PAL.palateLava);
+          draw.point(x, roofY + 1, z, PAL.basaltDark);
+        } else {
+          draw.point(x, roofY, z, PAL.basaltDark);
+        }
+      }
+    }
+    for (let z = 37; z <= 44; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 14; y <= 15; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
   // 7. JAW (articulated fire-fanged lower jaw with glowing ember flame-gland floor)
-  part('jaw', 'head', hinge, [-8, 10, 28], [8, 17, 44], (draw) => {
-    draw.loft(salamanderProfile, 30, 43, mouth.lower);
-    mouth.dentition(draw, false);
+  part('jaw', 'head', [0, 15, 30], [-8, 10, 30], [8, 17, 44], (draw) => {
+    const isOral = (c) => c === mouth.meta.throat || c === PAL.gumEmber || c === PAL.palateLava || c === PAL.tongueLava;
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return ax === 0 ? 12 : ax === 1 ? 13 : 15;
+    };
+    const safePt = (x, y, z, col) => {
+      if (z >= 34 && z <= 36 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      draw.point(x, y, z, col);
+    };
+    for (let z = 30; z <= 32; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 14; y <= 16; y++) draw.point(x, y, z, PAL.basaltDark);
+      }
+    }
+    draw.loft(salamanderProfile, 30, 43, (x, y, z, v, u, depth) => {
+      if (z >= 34 && z <= 36 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeBasaltHide(x, y, z, v, u, depth) : c;
+    });
+    mouth.dentition({ ...draw, point: safePt }, false);
 
     // Lower curved fire-fangs & glowing ember chin seam
     for (const s of [-1, 1]) {
       for (let z = 34; z <= 40; z += 2) {
         const w = Math.max(2, Math.round(4.6 - (z - 34) * 0.32));
-        draw.point(s * w, 15, z, PAL.fireTooth);
+        safePt(s * w, 15, z, PAL.fireTooth);
       }
     }
     for (let z = 32; z <= 39; z += 2) {
-      draw.point(0, 13, z, PAL.emberGold);
+      safePt(0, 11, z, PAL.emberGold);
+    }
+    for (let z = 34; z <= 36; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const topY = troughAt(x);
+        draw.point(x, 11, z, PAL.basaltDark);
+        if (ax === 0) {
+          draw.point(0, topY, z, PAL.tongueLava);
+        } else {
+          for (let y = 12; y <= topY; y++) draw.point(x, y, z, PAL.basaltDark);
+        }
+      }
     }
   });
 
@@ -650,8 +709,9 @@ function sculptorWithHeadMat(r) {
   }
 
   // 20-23. CONTINUOUS 4-SEGMENT FLEXIBLE SPINY VOLCANIC TAIL (tail_0..tail_3)
-  part('tail_0', 'spine_0', [0, 13, -18], [-9, 6, -31], [9, 23, -12], (draw) => {
+  part('tail_0', 'spine_0', [0, 13, -18], [-9, 6, -31], [9, 23, Math.max(-8, plugT0.to + 2)], (draw) => {
     plugT0.draw(draw.loft, PAL.basaltDark);
+    draw.rod([[0, 13.0, -18.0, 4.8], [0, 13.5, -11.0, 4.6]], PAL.basaltDark);
     draw.loft(salamanderProfile, -28, -18, shadeBasaltHide);
     drawDorsalEmberSpines(draw, -27, -19, 3, 18, 4, 3);
   });

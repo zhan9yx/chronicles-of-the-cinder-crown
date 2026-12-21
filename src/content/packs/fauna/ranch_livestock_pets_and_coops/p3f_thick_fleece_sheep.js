@@ -300,7 +300,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 27 },
     lodStep: 2,
   });
 
@@ -344,18 +344,37 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Dark charcoal-brown ovine face, tufted wool crown, amber eyes & dark muzzle
-  sculptMatBone(rigHandle, 'head', 'neck_0', [0, 40, 21], [-9, 33, 18], [9, 51, 37], ({ point, clear, loft }) => {
+  sculptMatBone(rigHandle, 'head', 'neck_0', [0, 40, 21], [-9, 32, 18], [9, 51, 37], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeFace(x, y, z, 0));
     loft(SHEEP_PROFILE, 21, 35, (x, y, z, v, u, depth) => {
       if (z >= 27) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       // Dark nostrils & nose tip
       if (z >= 34 && Math.abs(x) <= 2 && v >= -0.15) return PAL.noseDark;
       return shadeFace(x, y, z, v);
     });
+
+    // Interior-only vaulted palate roof (z = 29..31) & sealed throat bulkhead (z = 27)
+    for (let z = 29; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 38 : 36;
+        for (let y = 32; y < yRoof; y++) clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 36; y <= 38; y++) point(x, y, z, shadeFace(x, y, z, 0));
+        } else {
+          point(x, 38, z, ax === 0 ? PAL.palate : shadeFace(x, 38, z, 0));
+          point(x, 39, z, shadeFace(x, 39, z, 0.5));
+        }
+      }
+    }
+    for (let x = -2; x <= 2; x++) point(x, 32, 27, PAL.faceDark);
+    for (let y = 33; y <= 37; y++) {
+      for (const sx of [-3, 3]) point(sx, y, 27, PAL.faceDark);
+      for (let x = -2; x <= 2; x++) point(x, y, 27, mouth.meta.throat);
+    }
 
     // Iconic fluffy cream-white wool tuft perched on the sheep's crown & brow
     addWoolPuff(point, 0, 47.0, 23, 5.4, 3.2, 4.4);
@@ -379,7 +398,6 @@ export function buildVisual(ctx = {}) {
           const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeAmber;
           point(s * 4, ey, ez, col, 'eye_cornea');
           point(s * 5, ey, ez, col, 'eye_cornea');
-          point(s * 6, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 26; ez <= 28; ez++) {
@@ -394,7 +412,38 @@ export function buildVisual(ctx = {}) {
 
   // 5. JAW: Articulated lower ovine jaw via oralSculpt
   part('jaw', 'head', [0, 35.6, 27], [-5, 32, 26], [5, 38, 35], ({ point, rod, loft }) => {
-    loft(SHEEP_PROFILE, 27, 34, mouth.lower);
+    loft(SHEEP_PROFILE, 27, 34, (x, y, z, v, u, depth) => {
+      if (z >= 29 && z <= 31 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 36 : 34;
+        if (y > yTop) return null;
+      }
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
+        return shadeFace(x, y, z, v);
+      }
+      return col;
+    });
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 33; y <= 35; y++) point(x, y, 28, PAL.faceDark);
+    }
+    for (let z = 29; z <= 31; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 33; y <= 36; y++) point(x, y, z, shadeFace(x, y, z, -0.5));
+        } else {
+          point(x, 33, z, PAL.faceDark);
+          point(x, 34, z, ax === 0 ? PAL.tongue : PAL.faceDark);
+        }
+      }
+    }
+    for (let z = 32; z <= 33; z++) {
+      for (let x = -1; x <= 1; x++) {
+        point(x, 34, z, PAL.faceDark);
+        point(x, 35, z, PAL.faceDark);
+      }
+    }
   });
 
   // 6 & 7. EAR_L / EAR_R: Drooping dark charcoal-brown sheep ears with dusty-rose inner lining
@@ -470,26 +519,26 @@ export function buildVisual(ctx = {}) {
       );
     });
 
-    const lLo = [sx - 3, 3, Math.min(kneeZ, ankleZ) - 3];
+    const lLo = [sx - 3, 2, Math.min(kneeZ, ankleZ) - 3];
     const lHi = [sx + 3, 17, Math.max(kneeZ, ankleZ) + 3];
     part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 15, kneeZ], lLo, lHi, ({ rod }) => {
       rod(
         [
-          [sx, 15, kneeZ, 2.0],
-          [sx, 9.5, Math.round((kneeZ + ankleZ) * 0.5), 1.8],
-          [sx, 4, ankleZ, 1.8],
+          [sx, 15, kneeZ, 2.2],
+          [sx, 9.5, Math.round((kneeZ + ankleZ) * 0.5), 2.1],
+          [sx, 2.5, ankleZ, 2.1],
         ],
         PAL.legDark
       );
     });
 
     const pLo = [sx - 3, 0, ankleZ - 3];
-    const pHi = [sx + 3, 6, ankleZ + 4];
+    const pHi = [sx + 3, 7, ankleZ + 4];
     part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 4, ankleZ], pLo, pHi, ({ point, rod }) => {
       rod(
         [
-          [sx, 4, ankleZ, 1.8],
-          [sx, 2.4, ankleZ + 0.4, 1.9],
+          [sx, 5.5, ankleZ, 2.1],
+          [sx, 2.2, ankleZ + 0.4, 2.1],
         ],
         PAL.legDark
       );

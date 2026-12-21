@@ -120,7 +120,7 @@ export const MOTION_PROFILE = Object.freeze({
   eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'forage',
-  strideHz: 2.12,
+  strideHz: 1.8,
   sway: 0.062,
   lateral: 0.025,
   counter: 0.055,
@@ -424,7 +424,7 @@ export function build(ctx = {}) {
 function sculptorWithHeadMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -486,7 +486,12 @@ function sculptorWithHeadMat(r) {
 
   // 4. Head: Broad Snout, Forehead Iron Crest & Massive Splitwood Axe-Blade Tusks
   add('head', 'neck', [0, 28, 31], [-18, 18, 28], [18, 46, 56], ({ point, loft, clear}) => {
-    loft(BODY_PROFILE, 31, 49, mouth.upper);
+    const isOral = (c) => c === mouth.meta.throat || c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE;
+    loft(BODY_PROFILE, 31, 49, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeSplitwoodBoar(x, y, z, v, u) : c;
+    });
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, HIDE_DARK);
 
@@ -540,14 +545,60 @@ function sculptorWithHeadMat(r) {
       // Pair of extra-broad axe-blade upward-curved ivory tusks
       addSplitwoodAxeTusk(point, sx);
     }
+    // Interior-only throat bulkhead at z = 36 strictly enclosed inside boar skull
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 20; y <= 24; y++) point(x, y, 36, mouth.meta.throat);
+      point(x, 19, 36, HIDE_DARK(x, 19, 36));
+    }
+    // Vaulted interior palate (z = 43..44) strictly enclosed beneath snout bridge
+    for (let z = 43; z <= 44; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 26 : ax === 1 ? 24 : 23;
+        for (let y = 18; y < yRoof; y++) clear(x, y, z);
+        if (ax === 0) {
+          point(0, yRoof, z, ORAL_PALATE);
+          point(0, yRoof + 1, z, HIDE_DARK(0, yRoof + 1, z));
+        } else {
+          for (let y = yRoof; y <= 26; y++) point(x, y, z, HIDE_DARK(x, y, z));
+        }
+      }
+    }
+    for (let z = 45; z <= 47; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 21; y <= 23; y++) clear(x, y, z);
+      }
+    }
   });
 
   // 5. Jaw: Heavy Articulated Lower Mandible
-  add('jaw', 'head', [0, 22, 36], [-6, 17, 35], [6, 24, 48], ({ point, rod, loft }) => {
+  add('jaw', 'head', [0, 22, 36], [-6, 17, 35], [6, 24, 48], ({ point, clear, rod, loft }) => {
+    const isOral = (c) => c === mouth.meta.throat || c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE;
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-2.283, 22.6, 36, 3.25], [2.283, 22.6, 36, 3.25]], mouth.meta.gum);
-    loft(BODY_PROFILE, 36, 47, mouth.lower);
+    rod([[-2.283, 22.6, 36, 3.25], [2.283, 22.6, 36, 3.25]], HIDE_DARK);
+    loft(BODY_PROFILE, 36, 47, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeSplitwoodBoar(x, y, z, v, u) : c;
+    });
     mouth.dentition({ point }, false);
+    // Interior-only cupped tongue trough (z = 43..44) strictly enclosed by boar chin & lower jaw walls
+    for (let z = 43; z <= 44; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = ax === 0 ? 19 : ax === 1 ? 20 : 22;
+        for (let y = yTop + 1; y <= 24; y++) clear(x, y, z);
+        point(x, 18, z, HIDE_DARK(x, 18, z));
+        if (ax === 0) {
+          point(0, yTop, z, ORAL_TONGUE);
+        } else {
+          for (let y = 19; y <= yTop; y++) point(x, y, z, HIDE_DARK(x, y, z));
+        }
+      }
+    }
+    for (let z = 45; z <= 47; z++) {
+      point(0, 19, z, HIDE_DARK(0, 19, z));
+    }
   });
 
   // 6. Alert Pointed Woodland Boar Ears (`ear_L`, `ear_R`)

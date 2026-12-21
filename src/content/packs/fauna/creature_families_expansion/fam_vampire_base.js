@@ -73,30 +73,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.072, 0.09, 0.09]),
-      max: Object.freeze([-0.018, 0.18, 0.144]),
+      min: Object.freeze([-0.072, 0.108, 0.072]),
+      max: Object.freeze([-0.018, 0.144, 0.09]),
     }),
-    center: Object.freeze([-0.045, 0.126, 0.108]),
+    center: Object.freeze([-0.045, 0.126, 0.081]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xdc2626,
-    eyelidHex: 0x19171f,
+    irisHex: '#dc2626',
+    eyelidHex: '#19171f',
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.036, 0.09, 0.09]),
-      max: Object.freeze([0.09, 0.18, 0.144]),
+      min: Object.freeze([0.036, 0.108, 0.072]),
+      max: Object.freeze([0.09, 0.144, 0.09]),
     }),
-    center: Object.freeze([0.063, 0.126, 0.108]),
+    center: Object.freeze([0.063, 0.126, 0.081]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xdc2626,
-    eyelidHex: 0x19171f,
+    irisHex: '#dc2626',
+    eyelidHex: '#19171f',
     nocturnal: true,
   }),
 ]);
@@ -110,7 +110,6 @@ export const MOTION_PROFILE = Object.freeze({
   attackStyle: 'nimble_stab',
   intelligenceTier: INTELLIGENCE_TIER,
   eyeProfile: EYE_PROFILE,
-  eyeSockets: EYE_SOCKETS,
   eyeSockets: EYE_SOCKETS,
   emergentActions: EMERGENT_PRIMITIVES,
   idle: 'prowl',
@@ -532,34 +531,41 @@ export function buildVampireBaseRig(id = ASSET_ID, ctx = {}) {
       },
     );
 
-    // Option B in-place recessed vampire sockets: clear old region, dark backing, 2-tall brow shutter & recessed crimson cornea
+    // Option B in-place recessed vampire sockets: 1-voxel deep cavity into z = 6 skull face (zero protruding goggles)
     for (const s of [-1, 1]) {
       const ex = s * 3;
       const x0 = Math.min(ex - 1, ex + 1);
       const x1 = Math.max(ex - 1, ex + 1);
+      // Reinforce flush forehead & cheekbone rim at z = 6 (normal skull skin)
       for (let x = x0; x <= x1; x++) {
-        for (let y = 90; y <= 94; y++) {
+        draw.point(x, 94, 6, hairRaven(x, 94, 6), 1);
+        draw.point(x, 89, 6, primarySkin(x, 89, 6), 1);
+      }
+      for (let y = 90; y <= 93; y++) {
+        draw.point(s * 1, y, 6, primarySkin(s * 1, y, 6), 1);
+        draw.point(s * 5, y, 6, skinShadow(s * 5, y, 6), 1);
+      }
+      for (let x = x0; x <= x1; x++) {
+        for (let y = 91; y <= 92; y++) {
           for (let z = 5; z <= 8; z++) draw.clear(x, y, z);
         }
       }
-      // Solid dark orbital backing wall (z = 5)
+      // Solid dark orbital backing wall (z = 4)
       for (let x = x0; x <= x1; x++) {
-        for (let y = 90; y <= 93; y++) draw.point(x, y, 5, hairRaven(x, y, 5), 1);
+        for (let y = 90; y <= 93; y++) draw.point(x, y, 4, hairRaven(x, y, 4), 1);
       }
-      // Recessed glowing crimson cornea with vertical slit pupil (z = 6..7, y = 91..92)
+      // Recessed glowing crimson cornea with vertical slit pupil (z = 5, 1 voxel behind z = 6 face)
       for (let x = x0; x <= x1; x++) {
         for (let y = 91; y <= 92; y++) {
-          for (let z = 6; z <= 7; z++) {
-            const col = (z === 7 && x === ex) ? PAL.crimsonEye : (z === 7 && y === 92 ? PAL.eyeGlint : PAL.crimsonBright);
-            draw.point(x, y, z, col, 'eye_cornea');
-          }
+          const col = x === ex ? PAL.crimsonEye : (y === 92 ? PAL.eyeGlint : PAL.crimsonBright);
+          draw.point(x, y, 5, col, 'eye_cornea');
         }
       }
-      // Lower eyelid rim (y = 90) & 2-voxel overhanging upper brow shutter (y = 93..94, z = 6..8)
+      // Flush lower eyelid rim (y = 90) & upper brow shutter (y = 93) at z = 5..6 (no z = 7..8 protrusion)
       for (let x = x0; x <= x1; x++) {
-        for (let z = 6; z <= 7; z++) draw.point(x, 90, z, skinShadow(x, 90, z), 'eyelid_skin');
-        for (let y = 93; y <= 94; y++) {
-          for (let z = 6; z <= 8; z++) draw.point(x, y, z, hairRaven(x, y, z), 'eyelid_skin');
+        for (let z = 5; z <= 6; z++) {
+          draw.point(x, 90, z, skinShadow(x, 90, z), 'eyelid_skin');
+          draw.point(x, 93, z, hairRaven(x, 93, z), 'eyelid_skin');
         }
       }
     }

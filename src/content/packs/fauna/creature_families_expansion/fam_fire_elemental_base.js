@@ -511,21 +511,22 @@ export function buildFireElementalBaseRig(id = ASSET_ID, ctx = {}) {
     // Sculpted charred basalt mask framing brow, cheekbones & jaw (`matte_voxel`)
     box(-6, 74, 2, 6, 84, 7, (x, y, z) => {
       if (Math.hypot(x / 5.8, (y - 79) / 5.2) > 1.04) return null;
-      // Leave blazing furnace mouth & eye slits open
+      // Leave blazing furnace mouth & recessed eye slits (z >= 6) open in z = 7 basalt mask
       if (y >= 75 && y <= 77 && Math.abs(x) <= 2 && z >= 5) return [hotPeak, 'emissive_rune'];
-      if (y === 80 && Math.abs(x) >= 2 && Math.abs(x) <= 4 && z >= 5) return null;
+      if (y >= 80 && y <= 81 && Math.abs(x) >= 2 && Math.abs(x) <= 3 && z >= 6) return null;
       if (z < 5 && Math.abs(x) < 4) return null;
       return [y >= 82 ? basaltEdge(x, y, z) : basaltChar(x, y, z), 'matte_voxel'];
     }, 'matte_voxel');
 
-    // Blazing white-hot incandescent eyes with Turn 24 eye_cornea / eyelid_skin separation (L = -X, R = +X)
+    // Blazing white-hot incandescent eyes recessed 1 voxel at z = 6 behind z = 7 basalt mask (zero z = 8 goggles)
     for (const s of [-1, 1]) {
       const ex = s * 3;
-      box(ex - 1, 78, 6, ex + 1, 79, 7, basaltEdge, 'eyelid_skin');
-      box(ex - 1, 82, 6, ex + 1, 83, 7, basaltEdge, 'eyelid_skin');
-      box(ex + s, 80, 6, ex + s, 81, 7, basaltChar, 'eyelid_skin');
-      box(ex, 80, 6, ex, 81, 7, hotPeak, 'eye_cornea');
-      box(ex - s, 80, 6, ex - s, 81, 7, flameBright, 'eye_cornea');
+      const xLo = Math.min(ex, ex - s);
+      const xHi = Math.max(ex, ex - s);
+      box(xLo, 79, 6, xHi, 79, 7, basaltEdge, 'eyelid_skin');
+      box(xLo, 82, 6, xHi, 82, 7, basaltEdge, 'eyelid_skin');
+      box(ex, 80, 6, ex, 81, 6, hotPeak, 'eye_cornea');
+      box(ex - s, 80, 6, ex - s, 81, 6, flameBright, 'eye_cornea');
     }
 
     // Towering flickering flame crown (`emissive_rune` inner spikes + `translucent_crystal` outer tongues)
@@ -743,30 +744,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.076, 0.076, 0.114]),
-      max: Object.freeze([-0.019, 0.19, 0.152]),
+      min: Object.freeze([-0.057, 0.114, 0.114]),
+      max: Object.freeze([-0.019, 0.152, 0.133]),
     }),
-    center: Object.freeze([-0.038, 0.133, 0.133]),
+    center: Object.freeze([-0.038, 0.133, 0.1235]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.019,
     pupilShape: 'GlowingCore',
-    irisHex: 0xfff0b8,
-    eyelidHex: 0x3a2e2a,
+    irisHex: '#fff0b8',
+    eyelidHex: '#3a2e2a',
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.038, 0.076, 0.114]),
-      max: Object.freeze([0.095, 0.19, 0.152]),
+      min: Object.freeze([0.038, 0.114, 0.114]),
+      max: Object.freeze([0.076, 0.152, 0.133]),
     }),
-    center: Object.freeze([0.057, 0.133, 0.133]),
+    center: Object.freeze([0.057, 0.133, 0.1235]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.019,
     pupilShape: 'GlowingCore',
-    irisHex: 0xfff0b8,
-    eyelidHex: 0x3a2e2a,
+    irisHex: '#fff0b8',
+    eyelidHex: '#3a2e2a',
     nocturnal: false,
   }),
 ]);

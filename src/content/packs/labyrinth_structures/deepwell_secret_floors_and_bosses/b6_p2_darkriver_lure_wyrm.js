@@ -135,16 +135,16 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 const WYRM_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.26, 0.32], ry: [-0.42, 0.42], rz: [-0.18, 0.18] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.46, 0.52], ry: [-0.54, 0.54], rz: [-0.22, 0.22], bend: 0.48 }),
+  torso: jointLimits('torso', false, { rx: [-0.2, 0.22], ry: [-0.28, 0.28], rz: [-0.14, 0.14] }),
+  neck_0: jointLimits('neck_0', false, { rx: [-0.22, 0.24], ry: [-0.28, 0.28], rz: [-0.14, 0.14], bend: 0.32 }),
   head: jointLimits('head', false, { rx: [-0.42, 0.48], ry: [-0.56, 0.56], rz: [-0.24, 0.24], bend: 0.46 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.56], ry: [0, 0], rz: [0, 0] }),
   lure_esca: jointLimits('lure_esca', false, { rx: [-0.36, 0.36], ry: [-0.44, 0.44], rz: [-0.38, 0.38] }),
   fin_L: jointLimits('fin_L', false, { rx: [-0.36, 0.36], ry: [-0.54, 0.54], rz: [-0.42, 0.42] }),
   fin_R: jointLimits('fin_R', false, { rx: [-0.36, 0.36], ry: [-0.54, 0.54], rz: [-0.42, 0.42] }),
-  tail_0: jointLimits('tail_0', false, { rx: [-0.28, 0.32], ry: [-0.5, 0.5], rz: [-0.18, 0.18], bend: 0.44 }),
-  tail_1: jointLimits('tail_1', false, { rx: [-0.3, 0.34], ry: [-0.56, 0.56], rz: [-0.2, 0.2], bend: 0.48 }),
-  tail_2: jointLimits('tail_2', false, { rx: [-0.32, 0.36], ry: [-0.62, 0.62], rz: [-0.22, 0.22], bend: 0.52 }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.2, 0.22], ry: [-0.28, 0.28], rz: [-0.14, 0.14], bend: 0.32 }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.2, 0.22], ry: [-0.28, 0.28], rz: [-0.14, 0.14], bend: 0.32 }),
+  tail_2: jointLimits('tail_2', false, { rx: [-0.2, 0.22], ry: [-0.28, 0.28], rz: [-0.14, 0.14], bend: 0.32 }),
   tail_3: jointLimits('tail_3', false, { rx: [-0.34, 0.38], ry: [-0.66, 0.66], rz: [-0.22, 0.22], bend: 0.56 }),
   tail_4: jointLimits('tail_4', false, { rx: [-0.36, 0.4], ry: [-0.7, 0.7], rz: [-0.24, 0.24], bend: 0.6 }),
 });
@@ -337,9 +337,9 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'serpentine',
-    { lodLevel },
+    { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 41, tip: 47 },
       limits: WYRM_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -505,7 +505,14 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
   // 6. Abyssal angler-wyrm skull (`head`, z = 32..52) with needle fangs & sweeping barbels
   const headPlug = loftSocketPlug(spine, 34, -1, 0.34, 2);
   sculptMatBone(kernel, 'head', 'neck_0', [0, 24, 34], [-14, 16, 28], [14, 38, 56], (draw) => {
-    draw.loft(spine, 32, 52, mouth.upper);
+    draw.loft(spine, 32, 52, (x, y, z, ny, nx, depth) => {
+      const col = mouth.upper(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return shadeWyrmHead(x, y, z, ny);
+      }
+      return col;
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeWyrmHead(x, y, z, ny));
 
     for (const sx of [-1, 1]) {
@@ -533,7 +540,6 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
           const isGlint = ey === 27 && ez === 40;
           const col = isGlint ? PAL.eyeCore : isPupil ? PAL.eyePupil : PAL.eyeGlow;
           draw.point(sx * 5, ey, ez, col, 'eye_cornea');
-          draw.point(sx * 6, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 39; ez <= 42; ez++) {
@@ -560,6 +566,29 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
         draw.point(sx * 3.0, 21.0, tz, PAL.fangNeedle);
       }
     }
+    // Interior-only sealed throat bulkhead at z = 36 wrapped in abyssal scales
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 21; y <= 25; y++) draw.point(x, y, 36, mouth.meta.throat);
+      draw.point(x, 20, 36, PAL.scaleDeep(x, 20, 36));
+    }
+    for (let y = 21; y <= 25; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 36, PAL.scaleDeep(sx, y, 36));
+    }
+    // Interior-only vaulted palate roof (z = 43..44) strictly at x = 0 beneath dorsal skull
+    for (let z = 43; z <= 44; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 26 : 24;
+        for (let y = 16; y < yRoof; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          draw.point(0, yRoof, z, PAL.palate);
+          draw.point(0, yRoof + 1, z, PAL.scaleDeep(0, yRoof + 1, z));
+        } else {
+          for (let y = yRoof; y <= 26; y++) draw.point(x, y, z, PAL.scaleDeep(x, y, z));
+        }
+      }
+    }
+    for (let z = 42; z <= 48; z++) draw.clear(0, 23, z);
   });
 
   // 7. Hanging miner's-lantern angler-lure stalk & glowing crystal esca orb (`lure_esca` on `head`)
@@ -582,8 +611,15 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
   });
 
   // 8. Articulated lower ambush jaw (`jaw` via oralSculpt, reinforced chin keel for LOD1)
-  part('jaw', 'head', [0, 23, 36], [-8, 16, 32], [8, 26, 54], (draw) => {
-    draw.loft(spine, 35, 51, mouth.lower);
+  sculptMatBone(kernel, 'jaw', 'head', [0, 23, 36], [-8, 16, 32], [8, 26, 54], (draw) => {
+    draw.loft(spine, 35, 51, (x, y, z, ny, nx, depth) => {
+      const col = mouth.lower(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return PAL.scaleDeep(x, y, z);
+      }
+      return col;
+    });
     fillCapsule(
       draw,
       [0, 20.6, 37.5],
@@ -598,6 +634,21 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
         draw.point(sx * 2.6, 22.8, tz, PAL.fangNeedle);
       }
     }
+    for (let z = 43; z <= 44; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = ax <= 1 ? 20 : 22;
+        for (let y = yTop + 1; y <= 26; y++) draw.clear(x, y, z);
+        draw.point(x, 18, z, PAL.scaleDeep(x, 18, z));
+        draw.point(x, 19, z, PAL.scaleDeep(x, 19, z));
+        if (ax === 0) {
+          draw.point(0, yTop, z, PAL.tongue);
+        } else {
+          for (let y = 20; y <= yTop; y++) draw.point(x, y, z, PAL.scaleDeep(x, y, z));
+        }
+      }
+    }
+    draw.point(0, 20, 45, PAL.scaleDeep(0, 20, 45));
   });
 
   return kernel.complete();
@@ -605,6 +656,7 @@ function buildDarkriverLureWyrmRig(assetId, options = {}) {
 
 export function buildVisual(ctx = {}) {
   return buildDarkriverLureWyrmRig(ASSET_ID, {
+    ...ctx,
     lodLevel: ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0),
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,

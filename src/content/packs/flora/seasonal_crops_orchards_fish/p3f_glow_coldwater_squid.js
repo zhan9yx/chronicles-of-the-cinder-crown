@@ -284,7 +284,7 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
   const plugT1 = loftSocketPlug(profile, -58, 1, 0.64, 3);
 
   const kernel = rig(id, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 28, tip: 35 },
     limits: SQUID_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     eyeProfile: EYE_PROFILE,
@@ -351,12 +351,48 @@ function buildSquidRig(id = ASSET_ID, ctx = {}) {
       draw.point(s * 1, 7, 46, PAL.beakDark);
       draw.point(0, 7, 47, PAL.beakDark);
     }
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 25; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 5; y <= 9; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 30; z <= 32; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 8 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 0; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+      }
+    }
+    for (let z = 33; z <= 47; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 6; y <= 7; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
   // 3. JAW (articulated lower chitinous beak with oralSculpt cavity)
-  part('jaw', 'head', hinge, [-5, 0, hinge[2] - 2], [5, 11, 47], (draw) => {
-    draw.loft(profile, hinge[2], 45, shadeLowerJaw);
+  part('jaw', 'head', hinge, [-5, 0, hinge[2]], [5, 11, 47], (draw) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 6 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    for (let z = 26; z <= 28; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 6; y <= 8; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    draw.loft(profile, hinge[2], 45, (x, y, z, v, u, depth) => {
+      if (z >= 30 && z <= 32 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return shadeLowerJaw(x, y, z, v, u, depth);
+    });
     draw.point(0, 5, 44, PAL.beakDark);
+    for (let z = 30; z <= 32; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, PAL.tongue);
+      }
+    }
   });
 
   // 4-5. PAIR OF LONG SLENDER HUNTING TENTACLES (`fin_L`, `fin_R`) with glowing cyan clubs

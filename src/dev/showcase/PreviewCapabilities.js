@@ -40,6 +40,7 @@ export const CAPABILITY_FLAGS = Object.freeze({
   DEFERRED_MECHANISM: 1 << 16,
   LIVE_EXPRESSION: 1 << 17,
   LIVE_WARDROBE: 1 << 18,
+  DUAL_VARIANT: 1 << 19,
 });
 
 const INTERACTIVE_CAPABILITY_MASK =
@@ -368,6 +369,7 @@ export const CAPABILITY_FILTER_OPTIONS = Object.freeze([
   Object.freeze({ id: 'wearable', label: '人体试穿', mask: CAPABILITY_FLAGS.WEARABLE }),
   Object.freeze({ id: 'animated', label: '骨骼动作', mask: CAPABILITY_FLAGS.ANIMATED_RIG }),
   Object.freeze({ id: 'building', label: '建筑剖切', mask: CAPABILITY_FLAGS.CUTAWAY_BUILDING }),
+  Object.freeze({ id: 'dual_variant', label: '双变体建筑', mask: CAPABILITY_FLAGS.DUAL_VARIANT }),
   Object.freeze({ id: 'static', label: '静态展品', mask: 0 }),
   Object.freeze({
     id: 'replacement_stub',
@@ -392,6 +394,7 @@ const CAPABILITY_BADGE_LABELS = Object.freeze([
   Object.freeze([CAPABILITY_FLAGS.ACTUATOR, '可动开合']),
   Object.freeze([CAPABILITY_FLAGS.ANIMATED_RIG, '骨骼动作']),
   Object.freeze([CAPABILITY_FLAGS.CUTAWAY_BUILDING, '建筑剖切']),
+  Object.freeze([CAPABILITY_FLAGS.DUAL_VARIANT, '双变体建筑']),
   Object.freeze([CAPABILITY_FLAGS.DYNAMIC_SURFACE, '动态材质']),
   Object.freeze([CAPABILITY_FLAGS.DEFERRED_MECHANISM, '待拆件标注']),
   Object.freeze([CAPABILITY_FLAGS.HIDDEN_REPLACEMENT, '静态替代占位']),
@@ -1007,6 +1010,13 @@ export function classifyEntryCapabilities(packId, entry = {}, { hasBakedAO } = {
     (Array.isArray(safeEntry.clothParts) && safeEntry.clothParts.length > 0) ||
       (Array.isArray(safeEntry.glassPanes) && safeEntry.glassPanes.length > 0)
   );
+  const hasDualVariant = Boolean(
+    (safeEntry.styleVariants &&
+      typeof safeEntry.styleVariants === 'object' &&
+      safeEntry.styleVariants.v1 &&
+      safeEntry.styleVariants.v2) ||
+      safeEntry.hasDualVariant === true
+  );
 
   let flags = CAPABILITY_FLAGS.NONE;
   if (bakedAO) flags |= CAPABILITY_FLAGS.HAS_BAKED_AO;
@@ -1028,6 +1038,7 @@ export function classifyEntryCapabilities(packId, entry = {}, { hasBakedAO } = {
   if (hasActuator) flags |= CAPABILITY_FLAGS.ACTUATOR;
   if (hasRoomKit) flags |= CAPABILITY_FLAGS.ROOM_KIT;
   if (hasDeferredMechanism) flags |= CAPABILITY_FLAGS.DEFERRED_MECHANISM;
+  if (hasDualVariant) flags |= CAPABILITY_FLAGS.DUAL_VARIANT;
 
   return Object.freeze({
     flags,
@@ -1035,6 +1046,7 @@ export function classifyEntryCapabilities(packId, entry = {}, { hasBakedAO } = {
     hasLiveWeather: liveWeather,
     hasLiveExpression: liveExpression,
     hasLiveWardrobe: liveWardrobe,
+    hasDualVariant,
     hiddenByDefault,
   });
 }
@@ -1048,6 +1060,7 @@ export function capabilitiesFromFlags(rawFlags, system = null) {
   const hasLiveWeather = (flags & CAPABILITY_FLAGS.LIVE_WEATHER) !== 0;
   const hasLiveExpression = (flags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0;
   const hasLiveWardrobe = (flags & CAPABILITY_FLAGS.LIVE_WARDROBE) !== 0;
+  const hasDualVariant = (flags & CAPABILITY_FLAGS.DUAL_VARIANT) !== 0;
   const hiddenByDefault = (flags & CAPABILITY_FLAGS.HIDDEN_REPLACEMENT) !== 0;
   const list = [];
   if (hasLiveWeather) list.push('weather');
@@ -1059,6 +1072,7 @@ export function capabilitiesFromFlags(rawFlags, system = null) {
   if ((flags & CAPABILITY_FLAGS.WEARABLE) !== 0) list.push('wearable');
   if ((flags & CAPABILITY_FLAGS.ANIMATED_RIG) !== 0) list.push('animated');
   if ((flags & CAPABILITY_FLAGS.CUTAWAY_BUILDING) !== 0) list.push('building');
+  if (hasDualVariant) list.push('dual_variant');
   if (hiddenByDefault) list.push('replacement_stub');
   else if (list.length === 0) list.push('static');
 
@@ -1068,9 +1082,19 @@ export function capabilitiesFromFlags(rawFlags, system = null) {
     hasLiveWeather,
     hasLiveExpression,
     hasLiveWardrobe,
+    hasDualVariant,
     hiddenByDefault,
     list: Object.freeze(list),
   });
+}
+
+export function isDualVariantAsset(item) {
+  if (!item || typeof item !== 'object') return false;
+  if (item.hasDualVariant === true) return true;
+  const flags = Number(item.capabilityFlags ?? 0);
+  if ((flags & CAPABILITY_FLAGS.DUAL_VARIANT) !== 0) return true;
+  const sv = item.entry?.styleVariants ?? item.styleVariants;
+  return Boolean(sv && typeof sv === 'object' && sv.v1 && sv.v2);
 }
 
 export function isHiddenReplacement(item) {

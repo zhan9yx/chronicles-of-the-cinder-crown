@@ -201,7 +201,7 @@ export function buildVisual(ctx = {}) {
   const oralPlug = loftSocketPlug(oralProfile, -2, -1, 0.34, 2);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 3, tip: 10 },
     limits: MEDUSA_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -242,13 +242,15 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. BELL RIM (`bell_rim`, scalloped pulsing fluorescent umbrella skirt parented to `bell_dome`)
-  part('bell_rim', 'bell_dome', [0, 29, 0], [-20, 22, -20], [20, 32, 20], (draw) => {
+  part('bell_rim', 'bell_dome', [0, 29, 0], [-20, 22, -20], [20, 36, 20], (draw) => {
+    // Deep inner bell collar overlapping inside bell_dome so tail_sweep never splits at LOD0/LOD1
+    draw.rod([[0, 29, 0, 5.2], [0, 34, 0, 5.2]], PALETTE.skirtEdge);
     for (let deg = 0; deg < 360; deg += 4) {
       const rad = (deg * Math.PI) / 180;
       const scallop = Math.sin(rad * 8);
       const rMid = 16.2 + scallop * 1.4;
       const yBot = Math.round(25.0 - scallop * 1.6);
-      for (let y = yBot; y <= 30; y++) {
+      for (let y = yBot; y <= 34; y++) {
         for (let dr = -1; dr <= 1; dr++) {
           const r = rMid + dr;
           const x = Math.round(Math.cos(rad) * r);
@@ -282,14 +284,49 @@ export function buildVisual(ctx = {}) {
     );
     // Sculpted oral mouth hood lofted with oralSculpt upper mask
     oralPlug.draw(draw.loft, PALETTE.stalkDeep);
-    draw.loft(oralProfile, -2, 9, mouth.upper);
+    draw.loft(oralProfile, -2, 9, (x, y, z, v, u, depth) => {
+      if (z >= 4 && z <= 8 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = 18 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y < yRoof) return null;
+        if (y === yRoof) return ax <= 1 ? mouth.meta.palate : mouth.meta.gum;
+      }
+      return mouth.upper(x, y, z, v, u, depth);
+    });
+    for (let z = 4; z <= 8; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = 18 + (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, yRoof, z, ax <= 1 ? mouth.meta.palate : mouth.meta.gum);
+      }
+    }
+    for (let z = 0; z <= 3; z++) {
+      for (let y = 14; y <= 20; y++) {
+        for (let x = -3; x <= 3; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
   });
 
   // 4. ARTICULATED LOWER ORAL FEEDING LOBE (`jaw`, parented to `oral_stalk`)
   part('jaw', 'oral_stalk', hinge, [-5, 13, 0], [5, 20, 11], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
     draw.rod([[-1.141, 17, 2, 1.75], [1.141, 17, 2, 1.75]], mouth.meta.gum);
-    draw.loft(oralProfile, 2, 9, mouth.lower);
+    draw.loft(oralProfile, 2, 9, (x, y, z, v, u, depth) => {
+      if (z >= 4 && z <= 8 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = 16 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        if (y > troughY) return null;
+        if (y === troughY) return ax <= 1 ? mouth.meta.tongue : mouth.meta.gum;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 4; z <= 8; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = 16 - (ax === 0 ? 3 : ax === 1 ? 2 : 0);
+        draw.point(x, troughY, z, ax <= 1 ? mouth.meta.tongue : mouth.meta.gum);
+      }
+    }
   });
 
   // 5-16. FOUR 3-SEGMENT FLEXIBLE VENOMOUS TENTACLES (`tentacle_{FL,FR,BL,BR}_{0,1,2}`), tips grounded at y = 0

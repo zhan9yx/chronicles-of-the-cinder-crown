@@ -102,8 +102,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.17, 0.0068, 0.204], max: [-0.102, 0.0748, 0.34] }, center: [-0.136, 0.0408, 0.272], facing: [-1, 0, 0], voxelSize: 0.034, pupilShape: 'Round', irisHex: '#fbbf24', eyelidHex: '#14532d', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.136, 0.0068, 0.204], max: [0.204, 0.0748, 0.34] }, center: [0.17, 0.0408, 0.272], facing: [1, 0, 0], voxelSize: 0.034, pupilShape: 'Round', irisHex: '#fbbf24', eyelidHex: '#14532d', nocturnal: false },
+  { side: 'L', bone: 'head', bounds: { min: [-0.136, 0.0068, 0.204], max: [-0.102, 0.0748, 0.34] }, center: [-0.119, 0.0408, 0.272], facing: [-1, 0, 0], voxelSize: 0.034, pupilShape: 'Round', irisHex: '#fbbf24', eyelidHex: '#14532d', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.136, 0.0068, 0.204], max: [0.17, 0.0748, 0.34] }, center: [0.153, 0.0408, 0.272], facing: [1, 0, 0], voxelSize: 0.034, pupilShape: 'Round', irisHex: '#fbbf24', eyelidHex: '#14532d', nocturnal: false },
 ]);
 
 export const motionProfile = Object.freeze({
@@ -460,9 +460,42 @@ export function buildVisual(ctx = {}) {
   });
 
   // --- CONICAL ARMORED PANGOLIN SKULL & POINTED ORAL SCULPT (head, jaw) ---
+  const isOralCol = (c) => c === PAL.GUM || c === PAL.PALATE || c === PAL.TONGUE || c === mouth.meta.throat;
   sculptMatBone(model, 'head', 'spine_3', [0, 15.8, 36], [-9, 9, 32], [9, 25, 54], (draw) => {
     plugHead.draw(draw.loft, PAL.JADE_ABYSS);
-    draw.loft(PANGO_PROFILE, 36, 52, mouth.upper);
+    draw.loft(PANGO_PROFILE, 36, 52, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? shadeJadeArmor(x, y, z, v, u) : c;
+    });
+    // Sealed interior throat bulkhead at z = 39..40 wrapped in jade armor + interior-only vaulted palate
+    const oralThroat = mouth.meta?.throat ?? PAL.PALATE;
+    const oralPalate = mouth.meta?.palate ?? PAL.PALATE;
+    for (let z = 39; z <= 40; z++) {
+      for (let y = 12; y <= 16; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, oralThroat);
+        draw.point(-3, y, z, PAL.JADE_ABYSS);
+        draw.point(3, y, z, PAL.JADE_ABYSS);
+      }
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, 11, z, PAL.BELLY_DARK);
+        draw.point(x, 17, z, PAL.JADE_ABYSS);
+      }
+    }
+    for (let z = 46; z <= 48; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const arch = ax === 0 ? 16 : ax === 1 ? 14 : 13;
+        for (let y = 10; y < arch; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          draw.point(x, arch, z, oralPalate);
+          draw.point(x, arch + 1, z, shadeJadeArmor(x, arch + 1, z));
+        } else {
+          for (let y = arch; y <= 16; y++) draw.point(x, y, z, PAL.JADE_ABYSS);
+        }
+      }
+    }
+    draw.point(0, 16, 49, PAL.JADE_ABYSS);
     // Pointed jade cranial shield & nose crystal horn
     draw.rod(
       [
@@ -497,7 +530,6 @@ export function buildVisual(ctx = {}) {
           const isGlint = ey === 17 && ez === 43;
           const col = isGlint ? 0xffffff : isPupil ? PAL.EYE_PUPIL : PAL.EYE_AMBER;
           draw.point(side * 4, ey, ez, col, 'eye_cornea');
-          draw.point(side * 5, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 42; ez <= 45; ez++) {
@@ -509,16 +541,43 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  part('jaw', 'head', hinge, [-6, 9, 38], [6, 18, 60], (draw) => {
-    draw.loft(PANGO_PROFILE, 39, 52, mouth.lower);
-    // Long projecting crimson mineral-foraging pangolin tongue
+  sculptMatBone(model, 'jaw', 'head', hinge, [-6, 9, 38], [6, 18, 60], (draw) => {
+    draw.loft(PANGO_PROFILE, 39, 52, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.BELLY_DARK : c;
+    });
+    // Interior-only cupped tongue trough at z = 46..48
+    const oralTongue = mouth.meta?.tongue ?? PAL.TONGUE;
+    for (let z = 46; z <= 48; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = ax === 2 ? 14 : 12;
+        for (let y = yTop + 1; y <= 16; y++) draw.clear(x, y, z);
+        draw.point(x, 11, z, PAL.BELLY_DARK);
+        if (ax === 2) {
+          for (let y = 12; y <= 14; y++) draw.point(x, y, z, PAL.BELLY_DARK);
+        } else if (ax === 1) {
+          draw.point(x, 12, z, PAL.BELLY_DARK);
+        } else {
+          draw.point(x, 12, z, oralTongue);
+        }
+      }
+    }
+    for (let z = 49; z <= 51; z++) {
+      for (let x = -1; x <= 1; x++) {
+        draw.point(x, 11, z, PAL.BELLY_DARK);
+        draw.point(x, 12, z, PAL.BELLY_DARK);
+      }
+    }
+    // Long projecting crimson mineral-foraging pangolin tongue (distinct exterior hue outside oral cavity)
     draw.rod(
       [
-        [0, 13.8, 46.0, 0.8],
+        [0, 13.8, 49.5, 0.75],
         [0, 13.5, 52.5, 0.65],
         [0, 12.8, 57.5, 0.45],
       ],
-      PAL.TONGUE
+      PAL.TONGUE ^ 1
     );
   });
 

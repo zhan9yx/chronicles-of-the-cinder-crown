@@ -496,15 +496,16 @@ function buildDryadEliteRig(id = ASSET_ID, ctx = {}) {
       draw.point(x, 93, 10, PAL.lipRose);
     }
     for (const s of [-1, 1]) {
-      // Eyelid / orbital rim voxels ('eyelid_skin') framing luminous emerald cornea ('eye_cornea')
-      draw.point(s * 2, 99, 10, leafDeepPaint(s * 2, 99, 10), 'eyelid_skin');
-      draw.point(s * 3, 99, 10, leafDeepPaint(s * 3, 99, 10), 'eyelid_skin');
-      draw.point(s * 4, 99, 10, leafDeepPaint(s * 4, 99, 10), 'eyelid_skin');
-      draw.point(s * 4, 98, 10, birchShadePaint(s * 4, 98, 10), 'eyelid_skin');
-      draw.point(s * 2, 97, 10, birchShadePaint(s * 2, 97, 10), 'eyelid_skin');
-      draw.point(s * 3, 97, 10, birchShadePaint(s * 3, 97, 10), 'eyelid_skin');
-      draw.point(s * 3, 98, 10, PAL.eyeGlow, 'eye_cornea');
-      draw.point(s * 3, 98, 11, PAL.eyeCore, 'eye_cornea');
+      // Option B recessed luminous emerald cornea (z = 10) beneath overhanging leaf brow/rim ('eyelid_skin', z = 10..11)
+      for (const ez of [10, 11]) {
+        draw.point(s * 2, 99, ez, leafDeepPaint(s * 2, 99, ez), 'eyelid_skin');
+        draw.point(s * 3, 99, ez, leafDeepPaint(s * 3, 99, ez), 'eyelid_skin');
+        draw.point(s * 4, 99, ez, leafDeepPaint(s * 4, 99, ez), 'eyelid_skin');
+        draw.point(s * 4, 98, ez, birchShadePaint(s * 4, 98, ez), 'eyelid_skin');
+        draw.point(s * 2, 97, ez, birchShadePaint(s * 2, 97, ez), 'eyelid_skin');
+        draw.point(s * 3, 97, ez, birchShadePaint(s * 3, 97, ez), 'eyelid_skin');
+      }
+      draw.point(s * 3, 98, 10, PAL.eyeCore, 'eye_cornea');
       draw.point(s * 2, 98, 10, PAL.coreEmerald, 'eye_cornea');
     }
 

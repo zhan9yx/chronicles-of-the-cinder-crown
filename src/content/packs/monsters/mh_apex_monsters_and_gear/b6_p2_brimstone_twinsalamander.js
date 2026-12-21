@@ -397,7 +397,7 @@ function buildBrimstoneTwinsalamanderRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'quadruped',
-    { lodLevel },
+    { ...options, lodLevel },
     {
       oral: mouthFlame.meta,
       limits: SALAMANDER_JOINT_LIMITS,
@@ -603,7 +603,14 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [evenLo(h.dx - 10), 10, 22],
       [Math.ceil(h.dx + 10), 30, 46],
       (draw) => {
-        loftShifted(draw, head, 24, 44, h.dx, h.mouth.upper);
+        const headSkin = h.isVenom ? shadeVenomHead : shadeFlameHead;
+        const isHeadGum = (c) => c === h.mouth.meta.gum;
+        loftShifted(draw, head, 24, 44, h.dx, (x, y, z, v, u, depth) => {
+          const c = h.mouth.upper(x, y, z, v, u, depth);
+          if (c == null) return null;
+          if (isHeadGum(c) && (Math.abs(x) >= 4 || z >= 39)) return headSkin(x, y, z, v);
+          return c;
+        });
         // Option B micro-recessed twin-head glowing eyes (eye_cornea) + brow eyelid shutter (eyelid_skin)
         for (const esx of [-1, 1]) {
           for (const dz of [33, 34]) {
@@ -630,14 +637,45 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       }
     );
 
-    part(
+    sculptBoneWithMat(
+      kernel,
       h.jawName,
       h.headName,
       [h.dx, 17, 27],
       [evenLo(h.dx - 8), 6, 24],
       [Math.ceil(h.dx + 8), 20, 45],
       (draw) => {
-        loftShifted(draw, head, 26, 43, h.dx, h.mouth.lower);
+        const headSkin = h.isVenom ? shadeVenomHead : shadeFlameHead;
+        const isOral = (c) => c === h.mouth.meta.gum || c === h.mouth.meta.tongue || c === h.mouth.meta.throat;
+        // Solid TMJ condyle hinge bar seated inside head at pivot z=27 so bite never splits
+        draw.rod(
+          [
+            [h.dx - 4.2, 17.4, 26.8, 2.8],
+            [h.dx + 4.2, 17.4, 26.8, 2.8],
+          ],
+          h.neckShade
+        );
+        loftShifted(draw, head, 26, 43, h.dx, (x, y, z, v, u, depth) => {
+          const c = h.mouth.lower(x, y, z, v, u, depth);
+          if (c == null) return null;
+          if (isOral(c) && (Math.abs(x) >= 3 || z >= 40 || z < 34)) return headSkin(x, y, z, v);
+          return c;
+        });
+        // Deeply contoured interior-only lower tongue trough across oral scan zone z=34..40
+        for (let z = 34; z <= 40; z++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            const ax = Math.abs(dx);
+            const troughY = 16 - (ax === 0 ? 4 : ax === 1 ? 2 : ax === 2 ? 1 : 0);
+            for (let y = troughY + 1; y <= 17; y++) draw.clear(h.dx + dx, y, z);
+            if (ax <= 1) {
+              draw.point(h.dx + dx, troughY, z, h.mouth.meta.tongue);
+              draw.point(h.dx + dx, troughY - 1, z, headSkin(dx, troughY - 1, z, -0.5));
+            } else {
+              draw.point(h.dx + dx, troughY, z, headSkin(dx, troughY, z, 0));
+              draw.point(h.dx + dx, troughY - 1, z, headSkin(dx, troughY - 1, z, -0.3));
+            }
+          }
+        }
         // Signature inflated glowing sulfur/venom throat sac beneath the mandible
         fillEllipsoid(draw, h.dx, 11.4, 32.8, 5.2, 4.2, 5.6, (x, y, z) =>
           y < 10.2 ? h.sacHighlight(x, y, z) : h.sacGlow(x, y, z)
@@ -765,8 +803,9 @@ export function createInstance(options = {}) {
   return buildVisual(options);
 }
 
-export function build(options = {}) {
-  return buildVisual(options);
+export function build(idOrCtx = ASSET_ID, ctx = {}) {
+  const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx;
+  return buildVisual(opts);
 }
 
 export const BRIMSTONE_TWINSALAMANDER_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

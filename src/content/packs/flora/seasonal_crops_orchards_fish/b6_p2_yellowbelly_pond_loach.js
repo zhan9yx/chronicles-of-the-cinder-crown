@@ -74,8 +74,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.01655, 0.011, 0.0495], max: [-0.00555, 0.022, 0.0605] }, center: [-0.01105, 0.0165, 0.055], facing: [-1, 0, 0], voxelSize: 0.0055, pupilShape: 'Round', irisHex: '#e3bd44', eyelidHex: '#4c5436', nocturnal: true },
-  { side: 'R', bone: 'head', bounds: { min: [0.01095, 0.011, 0.0495], max: [0.02195, 0.022, 0.0605] }, center: [0.01645, 0.0165, 0.055], facing: [1, 0, 0], voxelSize: 0.0055, pupilShape: 'Round', irisHex: '#e3bd44', eyelidHex: '#4c5436', nocturnal: true },
+  { side: 'L', bone: 'head', bounds: { min: [-0.01105, 0.0055, 0.0495], max: [-0.00555, 0.0165, 0.0605] }, center: [-0.0083, 0.011, 0.055], facing: [-1, 0, 0], voxelSize: 0.0055, pupilShape: 'Round', irisHex: '#e3bd44', eyelidHex: '#4c5436', nocturnal: true },
+  { side: 'R', bone: 'head', bounds: { min: [0.01095, 0.0055, 0.0495], max: [0.01645, 0.0165, 0.0605] }, center: [0.0137, 0.011, 0.055], facing: [1, 0, 0], voxelSize: 0.0055, pupilShape: 'Round', irisHex: '#e3bd44', eyelidHex: '#4c5436', nocturnal: true },
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
@@ -238,7 +238,7 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
   const plugT0 = loftSocketPlug(profile, -25, 1, 0.46, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'serpentine_aquatic', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 30, tip: 35 },
     limits: LOACH_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -256,25 +256,29 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
   // 2. HEAD (blunt snout, small high-set golden eyes, 3 pairs of short sensory barbels, oralSculpt mouth)
   partMat(kernel.bone, 'head', 'spine_0', [0, 9, 20], [-7, 3, plugHead.from], [7, 15, 41], (draw) => {
     plugHead.draw(draw.loft, PAL.backOlive);
-    draw.loft(profile, 20, 36, mouth.upper);
+    draw.loft(profile, 20, 36, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return loachShade(x, y, z, v, u);
+      }
+      return c;
+    });
 
-    // Option B micro-recessed high-set golden-ringed loach eyes
+    // Option B micro-recessed high-set golden-ringed loach eyes seated flush on dorsal skull
     for (const s of [-1, 1]) {
-      for (const y of [11, 12]) {
+      for (const y of [10, 11]) {
         for (const z of [29, 30]) {
           draw.clear(s * 4, y, z);
           draw.clear(s * 3, y, z);
           draw.point(s * 1, y, z, PAL.eyePupil);
-          const col = y === 11 && z === 30 ? PAL.eyePupil : y === 12 && z === 30 ? PAL.eyeGlint : PAL.eyeGold;
+          const col = y === 10 && z === 30 ? PAL.eyePupil : y === 11 && z === 30 ? PAL.eyeGlint : PAL.eyeGold;
           draw.point(s * 2, y, z, col, 'eye_cornea');
-          draw.point(s * 3, y, z, col, 'eye_cornea');
         }
       }
-      for (const y of [13, 14]) {
-        for (const z of [28, 29, 30, 31]) {
-          draw.point(s * 2, y, z, 0x4c5436, 'eyelid_skin');
-          draw.point(s * 3, y, z, 0x4c5436, 'eyelid_skin');
-        }
+      for (const z of [28, 29, 30, 31]) {
+        draw.point(s * 1, 12, z, 0x4c5436, 'eyelid_skin');
+        draw.point(s * 2, 12, z, 0x4c5436, 'eyelid_skin');
       }
     }
 
@@ -305,21 +309,53 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
         PAL.barbelTip,
       );
     }
+    // Interior-only sealed throat bulkhead (z = 28) & enclosed vaulted upper palate (z = 32)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 5; y <= 9; y++) draw.point(x, y, 28, mouth.meta.throat);
+      draw.point(x, 4, 28, PAL.bellyYellow);
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 5; y <= 9; y++) draw.point(s * 3, y, 28, loachShade(s * 3, y, 28, 0, s));
+    }
+    for (let y = 3; y < 10; y++) draw.clear(0, y, 32);
+    draw.point(0, 10, 32, mouth.meta.palate);
+    draw.point(0, 11, 32, loachShade(0, 11, 32, 0.8, 0));
+    for (const s of [-1, 1]) {
+      for (let y = 3; y < 8; y++) draw.clear(s, y, 32);
+      for (let y = 8; y <= 10; y++) draw.point(s, y, 32, loachShade(s, y, 32, 0.2, s * 0.4));
+      for (let y = 3; y < 7; y++) draw.clear(s * 2, y, 32);
+      for (let y = 7; y <= 10; y++) draw.point(s * 2, y, 32, loachShade(s * 2, y, 32, 0.0, s * 0.8));
+    }
+    draw.point(0, 10, 33, loachShade(0, 10, 33, 0.8, 0));
   });
 
   // 3. JAW (articulated ventral mud-foraging lower jaw)
-  part('jaw', 'head', hinge, [-4, 4, hinge[2] - 2], [4, 10, 37], (draw) => {
-    draw.loft(profile, hinge[2], 35, mouth.lower);
-    for (let z = mouth.meta.back + 1; z <= 33; z++) {
-      draw.point(0, 6, z, PAL.tongue);
+  partMat(kernel.bone, 'jaw', 'head', hinge, [-4, 4, 29], [4, 10, 37], (draw) => {
+    draw.loft(profile, 29, 35, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return loachShade(x, y, z, v, u);
+      return c;
+    });
+    for (let y = 7; y <= 10; y++) draw.clear(0, y, 32);
+    draw.point(0, 5, 32, PAL.bellyYellow);
+    draw.point(0, 6, 32, PAL.tongue);
+    for (const s of [-1, 1]) {
+      for (let y = 7; y <= 10; y++) draw.clear(s, y, 32);
+      draw.point(s, 5, 32, PAL.bellyYellow);
+      draw.point(s, 6, 32, PAL.bellyYellow);
+      for (let y = 9; y <= 10; y++) draw.clear(s * 2, y, 32);
+      for (let y = 5; y <= 8; y++) draw.point(s * 2, y, 32, PAL.bellyGold);
     }
+    draw.point(0, 6, 33, PAL.bellyYellow);
   });
 
   // 4-5. ROUNDED PECTORAL FINS (`fin_L`, `fin_R`)
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    const x0 = s < 0 ? -12 : 3;
-    const x1 = s < 0 ? -3 : 12;
-    part(`fin_${tag}`, 'spine_0', [s * 4, 6, 19], [x0, 2, 10], [x1, 9, 21], (draw) => {
+    const x0 = s < 0 ? -12 : 0;
+    const x1 = s < 0 ? 0 : 12;
+    part(`fin_${tag}`, 'spine_0', [s * 4, 6, 19], [x0, 2, 10], [x1, 10, 21], (draw) => {
+      draw.rod([[s * 1.8, 7.6, 18.5, 1.8], [s * 4.2, 6.2, 19.0, 1.4]], PAL.finAmber);
       for (let i = 0; i <= 7; i++) {
         const t = i / 7;
         const x = Math.round(s * (4 + t * 6.5));
@@ -409,8 +445,8 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 14. TAIL_1 (inner half of rounded fan caudal fin, z = -41..-33)
-  part('tail_1', 'tail_0', [0, 9, -34], [-2, 3, -42], [2, 15, -32], (draw) => {
-    for (let z = -41; z <= -33; z++) {
+  part('tail_1', 'tail_0', [0, 9, -34], [-2, 3, -44], [2, 15, -32], (draw) => {
+    for (let z = -43; z <= -33; z++) {
       const t = (-33 - z) / 8;
       const halfH = Math.round(2.6 + t * 2.8);
       for (let dy = -halfH; dy <= halfH; dy++) {
@@ -418,16 +454,21 @@ function buildLoachRig(id = ASSET_ID, ctx = {}) {
         const isDot = z % 2 === 0 && Math.abs(dy) % 2 === 1;
         const col = Math.abs(dy) === halfH ? PAL.finEdge : isDot ? PAL.finSpot : PAL.finAmber;
         draw.point(0, y, z, col);
-        if (t < 0.3 && Math.abs(dy) <= 1) {
-          draw.point(-1, y, z, PAL.backMid);
-          draw.point(1, y, z, PAL.backMid);
+        if ((t < 0.3 && Math.abs(dy) <= 1) || (z <= -38 && Math.abs(dy) <= 2)) {
+          draw.point(-1, y, z, z <= -38 ? PAL.finAmber : PAL.backMid);
+          draw.point(1, y, z, z <= -38 ? PAL.finAmber : PAL.backMid);
         }
       }
     }
   });
 
   // 15. TAIL_2 (rounded fan caudal fin tip with speckled vertical bars & golden rim, z = -49..-40)
-  part('tail_2', 'tail_1', [0, 9, -41], [-2, 2, -50], [2, 16, -39], (draw) => {
+  part('tail_2', 'tail_1', [0, 9, -41], [-2, 2, -50], [2, 16, -37], (draw) => {
+    for (let z = -42; z <= -38; z++) {
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -1; dx <= 1; dx++) draw.point(dx, 9 + dy, z, PAL.finAmber);
+      }
+    }
     for (let z = -49; z <= -40; z++) {
       const t = (-40 - z) / 9;
       // Rounded semicircular fan contour (no fork notch)

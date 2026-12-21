@@ -367,7 +367,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 40, tip: 48 },
     limits: {
       leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
       leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
@@ -410,8 +410,9 @@ export function build(ctx = {}) {
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
         const iz = Math.round(z) - lo[2];
-        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.set(ix, iy, iz, c, mat);
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          if (!c) g.clear(ix, iy, iz);
+          else g.set(ix, iy, iz, c, mat);
         }
       };
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
@@ -455,24 +456,54 @@ export function build(ctx = {}) {
 
   // 4. Head: Heavy Armored Ore-Crushing Tortoise Head, Cheek Horns & Upper Beak
   addEye('head', 'neck', [0, 18, 34], [-9, 12, 32], [9, 26, 50], ({ point, loft }, setMat) => {
-    loft(BODY_PROFILE, 34, 48, mouth.upper);
+    loft(BODY_PROFILE, 34, 48, (x, y, z, v, u, depth) => {
+      if (z >= 42 && z <= 45 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 19 : ax === 1 ? 17 : 16;
+        if (y < yRoof) return null;
+        if (ax === 0 && y === yRoof) return mouth.meta.palate;
+        return shadeMagmaTortoise(x, y, z, v, u);
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === ORAL_PALATE || c === ORAL_GUM) {
+        return shadeMagmaTortoise(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, HIDE_ASH);
+    for (let z = 42; z <= 45; z++) {
+      point(0, 19, z, mouth.meta.palate);
+      point(0, 20, z, BASALT_PLATE(0, 20, z));
+      for (const s of [-1, 1]) {
+        for (let y = 17; y <= 19; y++) point(s, y, z, HIDE_ASH(s, y, z));
+        for (let y = 16; y <= 19; y++) point(s * 2, y, z, HIDE_ASH(s * 2, y, z));
+      }
+    }
+    point(0, 19, 46, CLAW_IRON(0, 19, 46));
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 14; y <= 18; y++) point(x, y, 39, mouth.meta.throat);
+      point(x, 13, 39, HIDE_DARK(x, 13, 39));
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 14; y <= 18; y++) point(s * 3, y, 39, HIDE_ASH(s * 3, y, 39));
+    }
 
     // Armored occipital cheek horns & glowing molten eyes
     for (const sx of [-1, 1]) {
       fillTaperedTube(point, sx * 5, 20, 36, sx * 8, 22, 32, 2.0, 0.9, (x, y, z) =>
         OBSIDIAN_SHELL(x, y, z),
       );
-      for (let x = Math.min(sx * 5, sx * 6); x <= Math.max(sx * 5, sx * 6); x++) {
-        for (let y = 18; y <= 21; y++) {
-          for (let z = 41; z <= 44; z++) {
-            const isCore = y >= 19 && y <= 20 && z >= 42 && z <= 43;
-            if (isCore) {
-              setMat(x, y, z, (y === 20 && z === 43) ? EYE_PUPIL : EYE_MOLTEN, 'eye_cornea');
-            } else if (y === 21 || y === 18 || z === 41 || z === 44) {
-              setMat(x, y, z, HIDE_ASH, 'eyelid_skin');
-            }
+      for (let y = 18; y <= 21; y++) {
+        for (let z = 41; z <= 44; z++) {
+          const isCore = y >= 19 && y <= 20 && z >= 42 && z <= 43;
+          if (isCore) {
+            setMat(sx * 6, y, z, 0, 0);
+            setMat(sx * 5, y, z, (y === 20 && z === 43) ? EYE_PUPIL : EYE_MOLTEN, 'eye_cornea');
+          } else if (y === 21 || y === 18 || z === 41 || z === 44) {
+            setMat(sx * 5, y, z, HIDE_ASH, 'eyelid_skin');
+            setMat(sx * 6, y, z, HIDE_ASH, 'eyelid_skin');
           }
         }
       }
@@ -487,8 +518,30 @@ export function build(ctx = {}) {
   // 5. Jaw: Heavy Articulated Ore-Crushing Lower Beak
   add('jaw', 'head', [0, 16, 39], [-6, 11, 38], [6, 18, 48], ({ point, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-2.274, 16.4, 39, 2.25], [2.274, 16.4, 39, 2.25]], mouth.meta.gum);
-    loft(BODY_PROFILE, 39, 47, mouth.lower);
+    rod([[-2.274, 16.4, 39, 2.25], [2.274, 16.4, 39, 2.25]], HIDE_DARK(0, 16, 39));
+    loft(BODY_PROFILE, 39, 47, (x, y, z, v, u, depth) => {
+      if (z >= 42 && z <= 45 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = ax === 2 ? 16 : 14;
+        if (y > troughY) return null;
+        if (ax === 0 && y === 14) return mouth.meta.tongue;
+        return shadeMagmaTortoise(x, y, z, v, u);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === ORAL_TONGUE || c === ORAL_GUM) return shadeMagmaTortoise(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 42; z <= 45; z++) {
+      point(0, 13, z, HIDE_DARK(0, 13, z));
+      point(0, 14, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        point(s, 13, z, HIDE_DARK(s, 13, z));
+        point(s, 14, z, HIDE_DARK(s, 14, z));
+        for (let y = 13; y <= 16; y++) point(s * 2, y, z, HIDE_ASH(s * 2, y, z));
+      }
+    }
+    point(0, 14, 46, CLAW_IRON(0, 14, 46));
     mouth.dentition({ point }, false);
   });
 

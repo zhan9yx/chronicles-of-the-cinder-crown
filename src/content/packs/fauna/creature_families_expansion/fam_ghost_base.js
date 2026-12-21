@@ -506,7 +506,12 @@ function buildGhostRig(id, ctx = {}) {
   // 6. HEAD ([0, 67, 2]) - Pointed Burial Cowl, Vaulted Spectral Maw & Semantic Glowing Soul-Fire Eyes
   part('head', 'neck', [0, 67, 2], [-11, 62, -10], [11, 86, 13], ({ point, clearPt, rod, loft }) => {
     // Gaunt spectral skull lofted via AnatomyLoft + OralSculpt (`translucent_crystal`)
-    loft(headProfile, -5, 11, mouth.upper, 'translucent_crystal');
+    loft(headProfile, -5, 11, (x, y, z, v, u, depth) => {
+      const col = mouth.upper(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.palate || col === mouth.meta.gum) return ectoShader(x, y, z);
+      return col;
+    }, 'translucent_crystal');
 
     // Shadowed inner cowl face void framing the glowing eyes (`opaque_voxel`)
     box(point, -5, 70, 6, 5, 75, 10, (x, y, z) => {
@@ -514,26 +519,36 @@ function buildGhostRig(id, ctx = {}) {
       return pal.voidShadow(x, y, z);
     }, 'opaque_voxel');
 
-    // True recessed domed spectral palate roof (z = 5..9) + solid sealed back throat wall (z = 1..4)
+    // Interior-only vaulted spectral palate roof (z = 5..9): palate strictly at x = 0, z = 8 behind spectral lip
     for (let z = 5; z <= 9; z += 1) {
       for (let x = -2; x <= 2; x += 1) {
-        const archRise = Math.abs(x) === 0 ? 3 : Math.abs(x) === 1 ? 2 : 0;
-        const roofY = 66 + archRise;
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 68 : 66;
         for (let y = 62; y < roofY; y += 1) clearPt(x, y, z);
-        point(x, roofY, z, Math.abs(x) <= 2 ? mouth.meta.palate : mouth.meta.gum, 'translucent_crystal');
+        if (ax === 0 && z === 8) {
+          point(0, roofY, 8, mouth.meta.palate, 'translucent_crystal');
+          point(0, roofY + 1, 8, ectoShader(0, roofY + 1, 8), 'translucent_crystal');
+        } else {
+          for (let y = roofY; y <= 68; y += 1) point(x, y, z, ectoShader(x, y, z), 'translucent_crystal');
+        }
       }
     }
 
-    // Twin hollow piercing glowing soul-fire eyes (`eye_cornea`) framed by cowl shadow rims (`eyelid_skin`)
+    // Twin hollow piercing glowing soul-fire eyes recessed 1 voxel at z = 9 inside z = 10 shadowed cowl void
     for (const s of [-1, 1]) {
-      box(point, s * 2 - 1, 70, 9, s * 4 + 1, 74, 11, (x, y, z) => {
-        const inEye = x >= Math.min(s * 2, s * 4) && x <= Math.max(s * 2, s * 4) && y >= 71 && y <= 73 && z >= 9 && z <= 11;
-        if (inEye) return null;
-        if (z < 10 && y < 73) return null;
-        return pal.voidShadow(x, y, z);
-      }, 'eyelid_skin');
-      box(point, s * 2, 71, 9, s * 4, 73, 11, (x, y, z) => {
-        if (x === s * 3 && y === 72 && z === 11) return [pal.soulBright(x, y, z), 'eye_cornea'];
+      const xLo = Math.min(s * 2, s * 4);
+      const xHi = Math.max(s * 2, s * 4);
+      for (let x = xLo; x <= xHi; x += 1) {
+        for (let y = 71; y <= 73; y += 1) {
+          clearPt(x, y, 10);
+          clearPt(x, y, 11);
+          point(x, y, 8, pal.voidShadow(x, y, 8), 'opaque_voxel');
+        }
+      }
+      box(point, xLo, 74, 9, xHi, 74, 10, pal.voidShadow, 'eyelid_skin');
+      box(point, xLo, 70, 9, xHi, 70, 10, pal.voidShadow, 'eyelid_skin');
+      box(point, xLo, 71, 9, xHi, 73, 9, (x, y, z) => {
+        if (x === s * 3 && y === 72) return [pal.soulBright(x, y, z), 'eye_cornea'];
         return [pal.soulCore(x, y, z), 'eye_cornea'];
       }, 'eye_cornea');
     }
@@ -556,6 +571,8 @@ function buildGhostRig(id, ctx = {}) {
     }
     // Re-stamp solid sealed back throat wall after burial cowl so zero see-through rays leak
     box(point, -3, 62, 1, 3, 69, 4, mouth.meta.throat, 'translucent_crystal');
+    // Re-stamp recessed interior palate voxel after burial cowl hood rod
+    point(0, 68, 8, mouth.meta.palate, 'translucent_crystal');
   });
 
   // 7. ARTICULATED WAILING SPECTRAL LOWER JAW (jaw)
@@ -563,18 +580,27 @@ function buildGhostRig(id, ctx = {}) {
     box(point, -3, 61, 2, 3, 62, 10, primaryEcto, 'translucent_crystal');
     loft(headProfile, 1, 11, (x, y, z, v, u, depth) => {
       if (z >= 5 && z <= 9 && Math.abs(x) <= 2) {
-        const tongueTop = Math.abs(x) === 0 ? 65 : Math.abs(x) === 1 ? 64 : 62;
+        const tongueTop = Math.abs(x) <= 1 ? 62 : 64;
         if (y > tongueTop) return null;
       }
-      return mouth.lower(x, y, z, v, u, depth);
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return primaryEcto(x, y, z);
+      }
+      return col;
     }, 'translucent_crystal');
-    // Sculpted central spectral tongue ridge & deeper lateral floor troughs
+    // Interior-only recessed spectral tongue trough (z = 8) behind z = 9 ectoplasmic lip
     for (let z = 5; z <= 9; z += 1) {
       for (let x = -2; x <= 2; x += 1) {
-        const tongueTop = Math.abs(x) === 0 ? 65 : Math.abs(x) === 1 ? 64 : 62;
+        const ax = Math.abs(x);
+        const tongueTop = ax <= 1 ? 62 : 64;
         for (let y = tongueTop + 1; y <= 67; y += 1) clearPt(x, y, z);
-        const col = Math.abs(x) <= 1 ? mouth.meta.tongue : mouth.meta.gum;
-        for (let y = 62; y <= tongueTop; y += 1) point(x, y, z, col, 'translucent_crystal');
+        if (ax === 0 && z === 8) {
+          point(0, 62, 8, mouth.meta.tongue, 'translucent_crystal');
+        } else {
+          for (let y = 62; y <= tongueTop; y += 1) point(x, y, z, primaryEcto(x, y, z), 'translucent_crystal');
+        }
       }
     }
   });
@@ -757,30 +783,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.076, 0.057, 0.133]),
-      max: Object.freeze([-0.019, 0.133, 0.19]),
+      min: Object.freeze([-0.076, 0.076, 0.133]),
+      max: Object.freeze([-0.038, 0.133, 0.152]),
     }),
-    center: Object.freeze([-0.0475, 0.1045, 0.1615]),
+    center: Object.freeze([-0.057, 0.1045, 0.1425]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.019,
     pupilShape: 'GlowingCore',
-    irisHex: 0x7ef2ff,
-    eyelidHex: 0x263240,
+    irisHex: '#7ef2ff',
+    eyelidHex: '#263240',
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.019, 0.057, 0.133]),
-      max: Object.freeze([0.114, 0.133, 0.19]),
+      min: Object.freeze([0.057, 0.076, 0.133]),
+      max: Object.freeze([0.095, 0.133, 0.152]),
     }),
-    center: Object.freeze([0.0665, 0.1045, 0.1615]),
+    center: Object.freeze([0.076, 0.1045, 0.1425]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.019,
     pupilShape: 'GlowingCore',
-    irisHex: 0x7ef2ff,
-    eyelidHex: 0x263240,
+    irisHex: '#7ef2ff',
+    eyelidHex: '#263240',
     nocturnal: true,
   }),
 ]);

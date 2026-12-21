@@ -318,7 +318,7 @@ export function build(ctx = {}) {
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 26 },
     solve(n, t, clip) {
       const isFast = clip === 'run' || clip === 'attack' || clip === 'attack_tail_sweep' || clip === 'special';
       const isDive = clip === 'dive';
@@ -377,9 +377,40 @@ export function build(ctx = {}) {
 
   // 2. Head: Blunt Deep-Lake Black Carp Head, Gill Opercula & Upper Lip
   sculptHeadWithMat(builder, 'head', 'spine_0', [0, 11, 18], [-8, 3, 15], [8, 20, 34], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 18, 33, mouth.upper);
+    loft(BODY_PROFILE, 18, 33, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === ORAL_PALATE || c === ORAL_GUM) {
+        return shadeBlackCarpScale(x, y, z, v, u);
+      }
+      return c;
+    });
     mouth.dentition({ point }, true);
     headToS0Plug.draw(loft, BACK_SLATE);
+    // Interior-only vaulted palate roof (z = 28..30) & sealed throat bulkhead (z = 26)
+    for (let z = 28; z <= 30; z++) {
+      for (let y = 3; y < 13; y++) clear(0, y, z);
+      point(0, 13, z, ORAL_PALATE);
+      point(0, 14, z, BACK_SLATE(0, 14, z));
+      for (const s of [-1, 1]) {
+        for (let y = 3; y < 11; y++) clear(s, y, z);
+        for (let y = 11; y <= 13; y++) point(s, y, z, shadeBlackCarpScale(s, y, z, 0.2, s * 0.3));
+        for (let y = 3; y < 10; y++) clear(s * 2, y, z);
+        for (let y = 10; y <= 13; y++) point(s * 2, y, z, shadeBlackCarpScale(s * 2, y, z, 0.0, s * 0.5));
+      }
+    }
+    point(0, 13, 31, BACK_SLATE(0, 13, 31));
+    // Clear lower-lip overlap on head at (0, 7..8, 31) so open-jaw rays clear cleanly (jaw fills it in bind pose)
+    clear(0, 7, 31);
+    clear(0, 8, 31);
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 7; y <= 12; y++) point(x, y, 26, mouth.meta.throat);
+      point(x, 6, 26, BELLY_PALE(x, 6, 26));
+      point(x, 13, 26, BACK_SLATE(x, 13, 26));
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 7; y <= 12; y++) point(s * 3, y, 26, shadeBlackCarpScale(s * 3, y, 26, 0, s));
+    }
 
     // Option B micro-recessed dark-amber freshwater carp eyes
     for (const sx of [-1, 1]) {
@@ -412,9 +443,30 @@ export function build(ctx = {}) {
   });
 
   // 3. Jaw: Articulated Blunt Strong Lower Carp Lip & Pharyngeal Cavity
-  add('jaw', 'head', [0, 9.5, 26], [-4, 6, 25], [4, 11, 33], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 26, 32, mouth.lower);
-    mouth.dentition({ point }, false);
+  add('jaw', 'head', [0, 9.5, 26], [-4, 5, 25], [4, 11, 33], ({ point, rod, loft }) => {
+    loft(BODY_PROFILE, 26, 32, (x, y, z, v, u, depth) => {
+      if (z >= 28 && z <= 30 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = ax === 2 ? 9 : 7;
+        if (y > troughY) return null;
+        if (ax === 0 && y === 7) return ORAL_TONGUE;
+        return shadeBlackCarpScale(x, y, z, v, u);
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === ORAL_TONGUE || c === ORAL_GUM) return shadeBlackCarpScale(x, y, z, v, u);
+      return c;
+    });
+    for (let z = 28; z <= 30; z++) {
+      point(0, 6, z, BELLY_PALE(0, 6, z));
+      point(0, 7, z, ORAL_TONGUE);
+      for (const s of [-1, 1]) {
+        point(s, 6, z, BELLY_PALE(s, 6, z));
+        point(s, 7, z, BELLY_PALE(s, 7, z));
+        for (let y = 6; y <= 9; y++) point(s * 2, y, z, shadeBlackCarpScale(s * 2, y, z, -0.3, s * 0.5));
+      }
+    }
+    point(0, 7, 31, BELLY_PALE(0, 7, 31));
   });
 
   // 4. Spine 1 (Mid-Body Arched Back)
@@ -456,7 +508,7 @@ export function build(ctx = {}) {
         const py = 11 + dy;
         const col = (Math.abs(dy) % 2 === 0) ? FIN_RAY(0, py, z) : FIN_CHARCOAL(0, py, z);
         point(0, py, z, col);
-        if (Math.abs(dy) <= 3 && z >= -31) {
+        if (Math.abs(dy) <= 5 && z >= -33) {
           point(-1, py, z, FIN_CHARCOAL(-1, py, z));
           point(1, py, z, FIN_CHARCOAL(1, py, z));
         }
@@ -465,7 +517,15 @@ export function build(ctx = {}) {
   });
 
   // 9. Tail 2 (Broad Powerful Forked Fan Caudal Fin)
-  add('tail_2', 'tail_1', [0, 11, -33], [-2, 1, -43], [2, 22, -31], ({ point }) => {
+  add('tail_2', 'tail_1', [0, 11, -33], [-2, 1, -43], [2, 22, -29], ({ point }) => {
+    // Embedded root socket inside tail_1 so yaw limits never expose a gap
+    for (let z = -33; z <= -30; z += 1) {
+      for (let dy = -4; dy <= 4; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          point(dx, 11 + dy, z, FIN_CHARCOAL(dx, 11 + dy, z));
+        }
+      }
+    }
     for (let z = -42; z <= -32; z += 1) {
       const u = (-32 - z) / 10; // 0 at base -> 1 at trailing fork tips
       const outerH = Math.round(8.5 + 3.5 * u);

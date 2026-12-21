@@ -801,7 +801,7 @@ function wireCraftEntry(entry, cfg) {
         })
       : modInterior;
 
-  const out = {
+  const v2Out = {
     ...upgraded,
     bounds: outBounds,
     ...(outColliders ? { colliders: outColliders } : {}),
@@ -827,13 +827,128 @@ function wireCraftEntry(entry, cfg) {
     ...(modHydroRotors ? { hydroRotors: modHydroRotors } : {}),
     ...(!modFluidContainers && modWaterLayout ? { waterLayout: modWaterLayout } : {}),
   };
-  if (out.fluidContainers) {
-    delete out.waterFeatures;
-    delete out.waterLayout;
-  } else if (out.waterLayout) {
-    delete out.waterFeatures;
+  if (v2Out.fluidContainers) {
+    delete v2Out.waterFeatures;
+    delete v2Out.waterLayout;
+  } else if (v2Out.waterLayout) {
+    delete v2Out.waterFeatures;
   }
-  return Object.freeze(out);
+
+  // Dual-Variant Building Architecture:
+  // Restore Version 1 (`laXX`) mastercraft buildings as the default primary style
+  // while preserving Version 2 (`p3b`/`p4s2`/`p5b`/`p4b`/`r18`) alongside as
+  // Variant B (`styleVariants.v2` / `variantB`) with zero entry-count mutation.
+  const entryVs = entry.budget?.voxelSizeMeters ?? 0;
+  const isDualVariantLaPrimary = Boolean(
+    entry.craftTier === MASTER &&
+      hasOwn(v2Out, 'roomKit') &&
+      entryVs >= 0.06 &&
+      (entry.spec || entry.shellSpec)
+  );
+  if (!isDualVariantLaPrimary) {
+    return Object.freeze(v2Out);
+  }
+
+  const v1Descriptor = Object.freeze({
+    ...entry,
+    styleVariant: 'v1',
+    styleLabel: '版本 1 (主风格)',
+    isPrimaryStyle: true,
+  });
+  const v2Descriptor = Object.freeze({
+    ...v2Out,
+    styleVariant: 'v2',
+    styleLabel: '版本 2 (变体 B)',
+    isPrimaryStyle: false,
+  });
+  const styleVariants = Object.freeze({
+    v1: v1Descriptor,
+    v2: v2Descriptor,
+  });
+
+  const v1HasRoomKit = hasOwn(v1Descriptor, 'roomKit');
+  const v1HasAtomic = Boolean(entry.atomicSpec && entry.atomicSpec.version === 1);
+  const v1Bounds = validBounds(entry.bounds) ? entry.bounds : outBounds;
+  const contractOwner = v1HasAtomic ? entry : v2Out;
+  const mergedFluidContainers = contractOwner.fluidContainers ?? entry.fluidContainers ?? v2Out.fluidContainers ?? null;
+  const mergedFluidSources = contractOwner.fluidSources ?? entry.fluidSources ?? v2Out.fluidSources ?? null;
+  const mergedHydroRotors = contractOwner.hydroRotors ?? entry.hydroRotors ?? v2Out.hydroRotors ?? null;
+  const mergedWaterLayout = mergedFluidContainers
+    ? null
+    : (contractOwner.waterLayout ?? entry.waterLayout ?? v2Out.waterLayout ?? null);
+  const mergedKineticParts =
+    Array.isArray(contractOwner.kineticParts) && contractOwner.kineticParts.length
+      ? contractOwner.kineticParts
+      : Array.isArray(v2Out.kineticParts) && v2Out.kineticParts.length
+        ? v2Out.kineticParts
+        : Array.isArray(entry.kineticParts) && entry.kineticParts.length
+          ? entry.kineticParts
+          : null;
+  const mergedClothParts =
+    Array.isArray(entry.clothParts) && entry.clothParts.length
+      ? entry.clothParts
+      : Array.isArray(v2Out.clothParts) && v2Out.clothParts.length
+        ? v2Out.clothParts
+        : null;
+  const mergedGlassPanes =
+    Array.isArray(entry.glassPanes) && entry.glassPanes.length
+      ? entry.glassPanes
+      : Array.isArray(v2Out.glassPanes) && v2Out.glassPanes.length
+        ? v2Out.glassPanes
+        : null;
+
+  const dualOut = {
+    ...v2Out,
+    ...entry,
+    bounds: v1Bounds,
+    ...(entry.colliders ? { colliders: entry.colliders } : outColliders ? { colliders: outColliders } : {}),
+    budget: entry.budget ?? v2Out.budget,
+    budgetVariant: baseEntry,
+    allowSubmergedBelowZero: v1Bounds.min.y < 0 ? true : false,
+    ...(contractOwner.atomicSpec ? { atomicSpec: contractOwner.atomicSpec } : {}),
+    ...(contractOwner.furnishingMeta
+      ? { furnishingMeta: contractOwner.furnishingMeta }
+      : entry.furnishingMeta
+        ? { furnishingMeta: entry.furnishingMeta }
+        : {}),
+    ...(contractOwner.interactionSockets
+      ? { interactionSockets: contractOwner.interactionSockets }
+      : entry.interactionSockets
+        ? { interactionSockets: entry.interactionSockets }
+        : {}),
+    ...(mergedKineticParts ? { kineticParts: mergedKineticParts } : {}),
+    ...(mergedClothParts ? { clothParts: mergedClothParts } : {}),
+    ...(mergedGlassPanes ? { glassPanes: mergedGlassPanes } : {}),
+    ...(mergedFluidContainers ? { fluidContainers: mergedFluidContainers } : {}),
+    ...(mergedFluidSources ? { fluidSources: mergedFluidSources } : {}),
+    ...(mergedHydroRotors ? { hydroRotors: mergedHydroRotors } : {}),
+    ...(mergedWaterLayout ? { waterLayout: mergedWaterLayout } : {}),
+    ...(v1HasRoomKit ? { roomKit: entry.roomKit } : v2Out.roomKit ? { roomKit: v2Out.roomKit } : {}),
+    defaultStyleVariant: 'v1',
+    styleVariants,
+    variantB: v2Descriptor,
+    buildVisual(ctx = {}) {
+      if (ctx?.contractBudget) return baseEntry.buildVisual(ctx);
+      const requested = ctx?.styleVariant ?? ctx?.variant;
+      if (requested === 'v2' || requested === 'variantB') {
+        return v2Descriptor.buildVisual(ctx);
+      }
+      if (requested === 'v1' || requested === 'primary') {
+        return v1Descriptor.buildVisual(ctx);
+      }
+      if (ctx?.layout && !v1HasRoomKit) {
+        return v2Descriptor.buildVisual(ctx);
+      }
+      return v1Descriptor.buildVisual(ctx);
+    },
+  };
+  if (dualOut.fluidContainers) {
+    delete dualOut.waterFeatures;
+    delete dualOut.waterLayout;
+  } else if (dualOut.waterLayout) {
+    delete dualOut.waterFeatures;
+  }
+  return Object.freeze(dualOut);
 }
 
 function collectExplicitWrapperProofs(sources) {

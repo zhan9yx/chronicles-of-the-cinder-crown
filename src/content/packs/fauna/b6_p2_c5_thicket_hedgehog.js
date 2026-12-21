@@ -293,7 +293,7 @@ function wrapHedgehogHandle(handle) {
       const upper = joints[`leg_${side}_upper`];
       const lower = joints[`leg_${side}_lower`];
       if (upper) upper.rotation.x = side.startsWith('F') ? -0.45 : 0.45;
-      if (lower) lower.rotation.x = side.startsWith('F') ? 0.55 : -0.55;
+      if (lower) lower.rotation.x = -0.55;
     }
   }
 
@@ -343,6 +343,9 @@ export function buildVisual(ctx = {}) {
     motionFit,
     availableActions: RIG_DECLARED_ACTIONS,
     limits: {
+      torso: { rx: [-0.45, 0.50], ry: [-0.36, 0.36], rz: [-0.28, 0.28], bend: 0.75 },
+      neck_0: { rx: [-0.65, 0.75], ry: [-0.52, 0.52], rz: [-0.35, 0.35], bend: 0.90 },
+      head: { rx: [-0.65, 0.85], ry: [-0.58, 0.58], rz: [-0.38, 0.38], bend: 1.00 },
       leg_FL_lower: { rx: [-1.45, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
       leg_FR_lower: { rx: [-1.45, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
       leg_BL_lower: { rx: [-1.25, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] },
@@ -399,9 +402,37 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. Pointed Sniffing Head with Pale Sandy Forehead Crown, Bright Black Eyes, and Upturned Nose
+  const isOralCol = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
   const headPlug = loftSocketPlug(headProfile, 17, -1, 0.40, 2);
   partEye('head', 'neck_0', [0, 15, 17], [-11, 6, 10], [11, 26, 36], (draw, setMat) => {
-    draw.loft(headProfile, 14, 34, mouth.upper);
+    draw.loft(headProfile, 14, 34, (x, y, z, v, u, depth) => {
+      if (z >= 28 && z <= 29 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 13 : ax === 1 ? 11 : 10;
+        if (y < yRoof) return null;
+        if (ax === 0 && y === yRoof) return PALETTE.palate;
+        return shadeSubspeciesHead(x, y, z, v, u);
+      }
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? shadeSubspeciesHead(x, y, z, v, u) : c;
+    });
+    // Sealed interior throat bulkhead at z = 22 wrapped in exterior sandy face fur
+    for (let y = 9; y <= 13; y++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, y, 22, mouth.meta.throat);
+      draw.point(-3, y, 22, PALETTE.faceSand);
+      draw.point(3, y, 22, PALETTE.faceSand);
+    }
+    for (let x = -2; x <= 2; x++) {
+      draw.point(x, 8, 22, PALETTE.faceAsh);
+      draw.point(x, 14, 22, PALETTE.faceSand);
+    }
+    for (let z = 28; z <= 29; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 10, z, PALETTE.faceSand);
+      for (const sx of [-1, 1]) draw.point(sx, 11, z, PALETTE.faceSand);
+      draw.point(0, 13, z, PALETTE.palate);
+      draw.point(0, 14, z, PALETTE.faceSand);
+    }
     headPlug.draw(draw.loft, PALETTE.faceSand);
     mouth.dentition({ point: draw.point }, true);
     // Distinct pale sandy forehead fur crown tuft
@@ -439,8 +470,31 @@ export function buildVisual(ctx = {}) {
   // 6. Articulated Foraging Lower Jaw with Condyle Plug and Tongue
   part('jaw', 'head', hinge, [-7, 6, 18], [7, 14, 33], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.856, 11, 21, 3], [1.856, 11, 21, 3]], mouth.meta.gum);
-    draw.loft(headProfile, 20, 32, mouth.lower);
+    draw.rod([[-1.856, 11, 21, 3], [1.856, 11, 21, 3]], PALETTE.faceAsh);
+    draw.loft(headProfile, 20, 32, (x, y, z, v, u, depth) => {
+      if (z >= 28 && z <= 29 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yTop = ax === 2 ? 11 : 9;
+        if (y > yTop) return null;
+        if (ax === 0 && y === 9) return PALETTE.tongue;
+        return y <= 8 ? PALETTE.faceAsh : PALETTE.faceSand;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PALETTE.faceAsh : c;
+    });
+    for (let z = 28; z <= 29; z++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, 8, z, PALETTE.faceAsh);
+      for (const sx of [-2, 2]) {
+        for (let y = 9; y <= 11; y++) draw.point(sx, y, z, PALETTE.faceSand);
+      }
+      for (const sx of [-1, 1]) draw.point(sx, 9, z, PALETTE.faceSand);
+      draw.point(0, 9, z, PALETTE.tongue);
+    }
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 8, 30, PALETTE.faceAsh);
+      draw.point(x, 9, 30, PALETTE.faceSand);
+    }
     mouth.dentition({ point: draw.point }, false);
   });
 

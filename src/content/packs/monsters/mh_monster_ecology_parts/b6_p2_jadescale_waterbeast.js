@@ -315,7 +315,7 @@ export function buildVisual(ctx = {}) {
   const plugT3 = loftSocketPlug(beastProfile, -44, 1, 0.42, 3);
 
   const model = rig(ITEM_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 31, tip: 38 },
     limits: WATERBEAST_JOINT_LIMITS,
     motionProfile,
     motionFit,
@@ -332,8 +332,9 @@ export function buildVisual(ctx = {}) {
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
         const iz = Math.round(z) - lo[2];
-        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.set(ix, iy, iz, c, mat);
+        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
+          if (!c) g.clear(ix, iy, iz);
+          else g.set(ix, iy, iz, c, mat);
         }
       };
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
@@ -387,9 +388,39 @@ export function buildVisual(ctx = {}) {
 
   // 5. HEAD (long crocodilian-leviathan fanged head, golden-slit eyes, armored jade brow)
   partEye('head', 'spine_3', [0, 16, 26], [-7, 10, 20], [7, 24, 44], (draw, setMat) => {
+    const isOral = (c) => c === mouth.meta.throat || c === mouth.meta.gum || c === mouth.meta.palate || c === mouth.meta.tongue;
     plugHead.draw(draw.loft, PALETTE.jadeDeep);
-    draw.loft(beastProfile, 26, 42, mouth.upper);
+    draw.loft(beastProfile, 26, 42, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeJadeHide(x, y, z, v, u) : c;
+    });
     mouth.dentition(draw, true);
+    // Compact interior-only throat bulkhead at z = 29 strictly enclosed inside jade skull
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 13; y <= 17; y++) draw.point(x, y, 29, mouth.meta.throat);
+      draw.point(x, 12, 29, PALETTE.jadeDeep);
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 12; y <= 17; y++) draw.point(s * 3, y, 29, PALETTE.jadeDeep);
+    }
+    // Vaulted interior palate (z = 33..35) strictly enclosed beneath jade snout ridge and cheek walls
+    for (let z = 33; z <= 35; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 18 : ax === 1 ? 16 : 15;
+        for (let y = 10; y < yRoof; y++) setMat(x, y, z, 0, 0);
+        if (ax === 0) {
+          draw.point(0, yRoof, z, mouth.meta.palate);
+          draw.point(0, yRoof + 1, z, PALETTE.jadeDeep);
+        } else {
+          for (let y = yRoof; y <= 18; y++) draw.point(x, y, z, PALETTE.jadeDeep);
+        }
+      }
+    }
+    for (let z = 36; z <= 38; z++) {
+      draw.point(0, 18, z, PALETTE.jadeDeep);
+    }
 
     // Armored jade supraorbital brow ridges & amber-slit predator eyes
     for (const s of [-1, 1]) {
@@ -401,16 +432,16 @@ export function buildVisual(ctx = {}) {
         ],
         PALETTE.jadeBright,
       );
-      for (let x = Math.min(s * 3, s * 4); x <= Math.max(s * 3, s * 4); x++) {
-        for (let y = 17; y <= 20; y++) {
-          for (let z = 30; z <= 33; z++) {
-            const isCore = y >= 18 && y <= 19 && z >= 31 && z <= 32;
-            if (isCore) {
-              const col = (y === 18 && z === 32) ? PALETTE.eyeSlit : PALETTE.eyeAmber;
-              setMat(x, y, z, col, 'eye_cornea');
-            } else if (y === 20 || y === 17 || z === 30 || z === 33) {
-              setMat(x, y, z, PALETTE.jadeBright, 'eyelid_skin');
-            }
+      for (let y = 17; y <= 20; y++) {
+        for (let z = 30; z <= 33; z++) {
+          const isCore = y >= 18 && y <= 19 && z >= 31 && z <= 32;
+          if (isCore) {
+            setMat(s * 4, y, z, 0, 0);
+            const col = (y === 18 && z === 32) ? PALETTE.eyeSlit : PALETTE.eyeAmber;
+            setMat(s * 3, y, z, col, 'eye_cornea');
+          } else if (y === 20 || y === 17 || z === 30 || z === 33) {
+            setMat(s * 3, y, z, PALETTE.jadeBright, 'eyelid_skin');
+            setMat(s * 4, y, z, PALETTE.jadeBright, 'eyelid_skin');
           }
         }
       }
@@ -427,11 +458,33 @@ export function buildVisual(ctx = {}) {
   });
 
   // 6. JAW (articulated crocodilian lower jaw with ivory fangs via oralSculpt)
-  part('jaw', 'head', hinge, [-5, 10, 27], [5, 17, 43], (draw) => {
+  partEye('jaw', 'head', hinge, [-5, 10, 27], [5, 17, 43], (draw, setMat) => {
+    const isOral = (c) => c === mouth.meta.throat || c === mouth.meta.gum || c === mouth.meta.palate || c === mouth.meta.tongue;
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.483, 15, 29, 1.75], [1.483, 15, 29, 1.75]], mouth.meta.gum);
-    draw.loft(beastProfile, 29, 41, mouth.lower);
+    draw.rod([[-1.483, 15, 29, 1.75], [1.483, 15, 29, 1.75]], PALETTE.jadeDeep);
+    draw.loft(beastProfile, 29, 41, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeJadeHide(x, y, z, v, u) : c;
+    });
     mouth.dentition(draw, false);
+    // Interior-only cupped tongue trough (z = 33..35) strictly enclosed by jade chin & jaw walls
+    for (let z = 33; z <= 35; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = ax === 0 ? 12 : ax === 1 ? 13 : 15;
+        for (let y = troughY + 1; y <= 17; y++) setMat(x, y, z, 0, 0);
+        draw.point(x, 11, z, PALETTE.jadeDeep);
+        if (ax === 0) {
+          draw.point(0, troughY, z, mouth.meta.tongue);
+        } else {
+          for (let y = 12; y <= troughY; y++) draw.point(x, y, z, PALETTE.jadeDeep);
+        }
+      }
+    }
+    for (let z = 36; z <= 38; z++) {
+      draw.point(0, 12, z, PALETTE.jadeDeep);
+    }
 
     for (const s of [-1, 1]) {
       for (let z = 33; z <= 39; z += 2) {

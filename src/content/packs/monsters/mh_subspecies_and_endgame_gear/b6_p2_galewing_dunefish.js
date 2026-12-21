@@ -109,8 +109,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.144, 0.032, 0.16], max: [-0.112, 0.064, 0.224] }, center: [-0.128, 0.048, 0.192], facing: [-1, 0, 0], voxelSize: 0.016, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#92623a', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.128, 0.032, 0.16], max: [0.16, 0.064, 0.224] }, center: [0.144, 0.048, 0.192], facing: [1, 0, 0], voxelSize: 0.016, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#92623a', nocturnal: false },
+  { side: 'L', bone: 'head', bounds: { min: [-0.128, 0.032, 0.16], max: [-0.112, 0.064, 0.224] }, center: [-0.12, 0.048, 0.192], facing: [-1, 0, 0], voxelSize: 0.016, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#92623a', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.128, 0.032, 0.16], max: [0.144, 0.064, 0.224] }, center: [0.136, 0.048, 0.192], facing: [1, 0, 0], voxelSize: 0.016, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#92623a', nocturnal: false },
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
@@ -388,9 +388,9 @@ function buildGalewingDunefishRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'avian',
-    { lodLevel },
+    { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 24, tip: 31 },
       limits: DUNEFISH_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -475,8 +475,35 @@ function buildGalewingDunefishRig(assetId, options = {}) {
   // 4. Cephalic wind-scoop lobes, sky-cyan eyes & upper ray maw
   const headPlug = loftSocketPlug(head, 16, -1, 0.28, 2);
   sculptMatBone(kernel, 'head', 'torso', [0, 8, 16], [-14, 4, 12], [14, 18, 44], (draw) => {
-    draw.loft(head, 15, 34, mouth.upper);
+    draw.loft(head, 15, 34, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return shadeRayHead(x, y, z, v);
+      }
+      return c;
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeRayHead(x, y, z, ny));
+    // Interior-only sealed throat bulkhead (z = 20) & enclosed vaulted palate (z = 26..28)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 5; y <= 9; y++) draw.point(x, y, 20, mouth.meta.throat);
+      draw.point(x, 4, 20, evalColor(PAL.bellyCream, x, 4, 20));
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 5; y <= 9; y++) draw.point(s * 3, y, 20, shadeRayHead(s * 3, y, 20, 0));
+    }
+    for (let z = 26; z <= 28; z++) {
+      for (let y = 4; y < 11; y++) draw.clear(0, y, z);
+      draw.point(0, 11, z, mouth.meta.palate);
+      draw.point(0, 12, z, shadeRayHead(0, 12, z, 0.7));
+      for (const s of [-1, 1]) {
+        for (let y = 4; y < 9; y++) draw.clear(s, y, z);
+        for (let y = 9; y <= 11; y++) draw.point(s, y, z, shadeRayHead(s, y, z, 0.2));
+        for (let y = 4; y < 8; y++) draw.clear(s * 2, y, z);
+        for (let y = 8; y <= 11; y++) draw.point(s * 2, y, z, shadeRayHead(s * 2, y, z, 0.0));
+      }
+    }
+    draw.point(0, 11, 29, shadeRayHead(0, 11, 29, 0.6));
 
     // Iconic twin forward-curving manta-ray cephalic wind-scoop lobes (+Z)
     for (const sx of [-1, 1]) {
@@ -507,7 +534,6 @@ function buildGalewingDunefishRig(assetId, options = {}) {
           const isGlint = ey === 11 && ez === 27;
           const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeSky;
           draw.point(sx * 8, ey, ez, col, 'eye_cornea');
-          draw.point(sx * 9, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 26; ez <= 29; ez++) {
@@ -525,10 +551,28 @@ function buildGalewingDunefishRig(assetId, options = {}) {
   });
 
   // 5. Articulated wide lower ray jaw via oralSculpt
-  part('jaw', 'head', [0, 7, 20], [-10, 2, 18], [10, 10, 35], (draw) => {
-    draw.loft(head, 20, 33, mouth.lower);
+  sculptMatBone(kernel, 'jaw', 'head', [0, 7, 20], [-10, 2, 18], [10, 10, 35], (draw) => {
+    draw.loft(head, 20, 33, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return shadeRayHead(x, y, z, v);
+      return c;
+    });
     // Solid golden-sand lower jaw rim so LOD1 remains crisp and non-empty
     fillCapsule(draw, [0, 4.8, 21.5], [0, 5.4, 31.8], 4.2, 2.2, PAL.bellyCream, 10);
+    for (let z = 26; z <= 28; z++) {
+      for (let y = 6; y <= 9; y++) draw.clear(0, y, z);
+      draw.point(0, 4, z, evalColor(PAL.bellyCream, 0, 4, z));
+      draw.point(0, 5, z, mouth.meta.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 6; y <= 9; y++) draw.clear(s, y, z);
+        draw.point(s, 4, z, evalColor(PAL.bellyCream, s, 4, z));
+        draw.point(s, 5, z, evalColor(PAL.bellyCream, s, 5, z));
+        for (let y = 8; y <= 9; y++) draw.clear(s * 2, y, z);
+        for (let y = 4; y <= 7; y++) draw.point(s * 2, y, z, evalColor(PAL.bellyCream, s * 2, y, z));
+      }
+    }
+    draw.point(0, 5, 29, evalColor(PAL.bellyCream, 0, 5, 29));
   });
 
   // 6. Mandatory 4-segment foldable diamond manta-ray pectoral wings (canonical L = -X, R = +X)
@@ -642,9 +686,11 @@ function buildGalewingDunefishRig(assetId, options = {}) {
   return kernel.complete();
 }
 
-export function buildVisual(options = {}) {
-  return buildGalewingDunefishRig(ASSET_ID, {
-    lodLevel: 0,
+export function buildVisual(idOrOptions = {}, maybeOptions) {
+  const options = typeof idOrOptions === 'string' ? (maybeOptions || {}) : (idOrOptions || {});
+  const id = typeof idOrOptions === 'string' ? idOrOptions : (options.id || ASSET_ID);
+  return buildGalewingDunefishRig(id, {
+    lodLevel: options.lodLevel ?? options.lod ?? 0,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     motionFit: MOTION_FIT,
@@ -652,12 +698,12 @@ export function buildVisual(options = {}) {
   });
 }
 
-export function createInstance(options = {}) {
-  return buildVisual(options);
+export function createInstance(idOrOptions = {}, maybeOptions) {
+  return buildVisual(idOrOptions, maybeOptions);
 }
 
-export function build(options = {}) {
-  return buildVisual(options);
+export function build(idOrOptions = {}, maybeOptions) {
+  return buildVisual(idOrOptions, maybeOptions);
 }
 
 export const GALEWING_DUNEFISH_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

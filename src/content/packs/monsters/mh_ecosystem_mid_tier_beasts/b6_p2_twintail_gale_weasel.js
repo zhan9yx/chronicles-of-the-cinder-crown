@@ -352,13 +352,15 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
     tongue: PAL.tongue,
   });
 
+  const isOral = (c) => c === mouth.meta.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
+
   const kernel = rig(
     assetId,
     VOXEL_SIZE,
     'quadruped',
-    { lodLevel },
+    { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, tip: 33 },
       limits: WEASEL_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -368,7 +370,7 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
   );
     const _origBone = kernel.bone.bind(kernel);
   kernel.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -393,6 +395,54 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
             g.set(gx, gy, gz, col, mat);
           }
         };
+        if (boneName === 'jaw') {
+          for (let z = 27; z <= 30; z++) {
+            for (let x = -2; x <= 2; x++) {
+              const ax = Math.abs(x);
+              const troughY = ax === 0 ? 17 : ax === 1 ? 18 : 20;
+              for (let y = troughY + 1; y <= 22; y++) clearSem(x, y, z);
+              stampSem(x, 16, z, PAL.bellySnow(x, 16, z), 1);
+              if (ax === 0) {
+                stampSem(0, troughY, z, mouth.meta.tongue, 1);
+              } else {
+                for (let y = 17; y <= troughY; y++) {
+                  stampSem(x, y, z, ax === 2 ? shadeHeadCoat(x, y, z, 0) : PAL.bellySnow(x, y, z), 1);
+                }
+              }
+            }
+          }
+          for (let z = 31; z <= 33; z++) {
+            stampSem(0, 16, z, PAL.bellySnow(0, 16, z), 1);
+            stampSem(0, 17, z, PAL.bellySnow(0, 17, z), 1);
+          }
+          return;
+        }
+        // Interior-only throat bulkhead at z = 20 enclosed above white throat fur (y = 16) and cheeks (|x| = 3)
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 17; y <= 21; y++) stampSem(x, y, 20, mouth.meta.throat, 1);
+          stampSem(x, 16, 20, PAL.bellySnow(x, 16, 20), 1);
+        }
+        for (const s of [-1, 1]) {
+          for (let y = 17; y <= 21; y++) stampSem(s * 3, y, 20, PAL.bellySnow(s * 3, y, 20), 1);
+        }
+        // Vaulted interior palate at z = 27..30 enclosed beneath snout fur bridge (y = 22)
+        for (let z = 27; z <= 30; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const roofY = ax === 0 ? 21 : ax === 1 ? 19 : 18;
+            for (let y = 12; y < roofY; y++) clearSem(x, y, z);
+            if (ax === 0) {
+              stampSem(0, roofY, z, mouth.meta.palate, 1);
+              stampSem(0, roofY + 1, z, shadeHeadCoat(0, roofY + 1, z, 0.5), 1);
+            } else {
+              stampSem(x, roofY, z, shadeHeadCoat(x, roofY, z, 0), 1);
+              for (let y = roofY + 1; y <= 21; y++) stampSem(x, y, z, shadeHeadCoat(x, y, z, 0.2), 1);
+            }
+          }
+        }
+        for (let z = 31; z <= 33; z++) {
+          stampSem(0, 21, z, shadeHeadCoat(0, 21, z, 0.4), 1);
+        }
         // Option B eyes in-place: clear old voxels, carve 1-voxel recessed dark socket,
         // place layered eye_cornea + 1-voxel brow overhang & hard-edge eyelid_skin shutter (LOD0 & LOD1)
         for (const s of [-1, 1]) {
@@ -553,7 +603,11 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
   // 5. Sharp mustelid head, wind-tufted ears, amber eyes & upper fanged muzzle
   const headPlug = loftSocketPlug(head, 17, -1, 0.3, 2);
   part('head', 'neck_0', [0, 21, 18], [-12, 12, 14], [12, 34, 36], (draw) => {
-    draw.loft(head, 17, 34, mouth.upper);
+    draw.loft(head, 17, 34, (x, y, z, ny, nx, depth) => {
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeHeadCoat(x, y, z, ny) : c;
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeHeadCoat(x, y, z, ny));
 
     // Swept-back gale-weasel ears crowned with flowing cyan-white wind tufts
@@ -598,9 +652,13 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
 
   // 6. Articulated lower jaw via oralSculpt
   part('jaw', 'head', [0, 19, 20], [-6, 12, 18], [6, 22, 35], (draw) => {
-    draw.loft(head, 20, 34, mouth.lower);
+    draw.loft(head, 20, 34, (x, y, z, ny, nx, depth) => {
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeHeadCoat(x, y, z, ny) : c;
+    });
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.614, 19.8, 20, 1.25], [1.614, 19.8, 20, 1.25]], mouth.meta.gum);
+    draw.rod([[-1.614, 19.8, 20, 1.25], [1.614, 19.8, 20, 1.25]], PAL.bellySnow);
     // Solid pale-white lower chin mandible for crisp LOD1 retention
     fillCapsule(draw, [0, 17.0, 22.5], [0, 16.8, 31.4], 2.2, 1.2, PAL.bellySnow, 8);
     for (const sx of [-1, 1]) {
@@ -751,8 +809,9 @@ export function createInstance(options = {}) {
   return buildVisual(options);
 }
 
-export function build(options = {}) {
-  return buildVisual(options);
+export function build(idOrCtx = ASSET_ID, ctx = {}) {
+  const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx;
+  return buildVisual(opts);
 }
 
 export const TWINTAIL_GALE_WEASEL_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

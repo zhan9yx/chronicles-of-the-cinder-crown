@@ -410,7 +410,7 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 5, tip: 11 },
       limits,
       motionFit,
       motionProfile: MOTION_PROFILE,
@@ -419,7 +419,7 @@ export function buildVisual(ctx = {}) {
   );
   const _origBone = r.bone.bind(r);
   r.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -443,19 +443,15 @@ export function buildVisual(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
-      // Option B recessed optic cavity + solid dark backing
-      for (let _ox = -1; _ox <= 1; _ox++) {
-        for (let _oy = -1; _oy <= 1; _oy++) {
-          for (let _oz = 0; _oz <= 1; _oz++) clearSem(_ox, 69 + _oy, 10 + _oz);
-          stampSem(_ox, 69 + _oy, 9, 0x111014, 1);
-        }
-      }
+      if (boneName === 'head') {
+        // Option B recessed optic cavity + solid dark backing (recess >= 1.0 vox along +Z)
         for (let ox = -1; ox <= 1; ox++) {
           for (let oy = -1; oy <= 1; oy++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              const isCore = ox === 0 && oy === 0 && oz === 1;
-              stampSem(ox, 69 + oy, 10 + oz, isCore ? 0xffe89e : 0xffaa2b, 'eye_cornea');
-            }
+            clearSem(ox, 69 + oy, 10);
+            clearSem(ox, 69 + oy, 11);
+            stampSem(ox, 69 + oy, 9, 0x111014, 1);
+            const isCore = ox === 0 && oy === 0;
+            stampSem(ox, 69 + oy, 10, isCore ? 0xffe89e : 0xffaa2b, 'eye_cornea');
           }
         }
         for (let ox = -3; ox <= 3; ox++) {
@@ -466,6 +462,53 @@ export function buildVisual(ctx = {}) {
             stampSem(ox, 65, 10 + oz, 0x6e5226, 'eyelid_skin');
           }
         }
+        // Interior-only throat bulkhead (z = 4) enclosed in dark bronze neck-base rim
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 61; y <= 65; y++) stampSem(x, y, 4, mouth.meta.throat, 1);
+          stampSem(x, 60, 4, pal.darkBronze(x, 60, 4), 1);
+        }
+        for (const s of [-1, 1]) {
+          for (let y = 60; y <= 65; y++) stampSem(s * 3, y, 4, pal.darkBronze(s * 3, y, 4), 1);
+        }
+        // Vaulted interior vocal palate roof (z = 7..8) enclosed inside bronze helmet
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax === 0 ? 66 : ax === 1 ? 64 : 63;
+          for (let z = 7; z <= 8; z++) {
+            for (let y = 60; y < yRoof; y++) clearSem(x, y, z);
+            if (ax === 0) {
+              stampSem(0, yRoof, z, pal.oralPalateHex, 1);
+              stampSem(0, yRoof + 1, z, pal.darkBronze(0, yRoof + 1, z), 1);
+            } else {
+              for (let y = yRoof; y <= 66; y++) stampSem(x, y, z, pal.darkBronze(x, y, z), 1);
+            }
+          }
+        }
+        for (let z = 9; z <= 11; z++) {
+          for (let x = -1; x <= 1; x++) {
+            for (let y = 61; y <= 63; y++) clearSem(x, y, z);
+          }
+        }
+      } else if (boneName === 'jaw') {
+        // Interior-only cupped brass vocal chamber tongue trough (z = 7..8) strictly enclosed by brass grille
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yTop = ax === 0 ? 61 : ax === 1 ? 62 : 64;
+          for (let z = 7; z <= 8; z++) {
+            for (let y = yTop + 1; y <= 66; y++) clearSem(x, y, z);
+            stampSem(x, 60, z, pal.darkBronze(x, 60, z), 1);
+            if (ax === 0) {
+              stampSem(0, yTop, z, pal.oralTongueHex, 1);
+            } else {
+              for (let y = 61; y <= yTop; y++) stampSem(x, y, z, pal.castBrass(x, y, z), 1);
+            }
+          }
+        }
+        for (let x = -1; x <= 1; x++) {
+          clearSem(x, 63, 10);
+          clearSem(x, 64, 10);
+        }
+      }
     });
   };
 

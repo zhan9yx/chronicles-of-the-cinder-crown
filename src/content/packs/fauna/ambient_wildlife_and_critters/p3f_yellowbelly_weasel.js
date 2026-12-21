@@ -315,7 +315,7 @@ function buildYellowbellyWeaselRig(id = ASSET_ID, ctx = {}) {
   const plugTail2 = loftSocketPlug(TAIL_PROFILE, -35, -1, 0.36, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 25, tip: 31 },
     limits: WEASEL_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -351,7 +351,26 @@ function buildYellowbellyWeaselRig(id = ASSET_ID, ctx = {}) {
   // 4. HEAD (alert small weasel skull, dark nose button, bright eyes, oralSculpt upper jaw)
   part('head', 'neck_0', [0, 16, 21], [-6, 11, 19], [6, 22, 33], (draw) => {
     plugHead.draw(draw.loft, PAL.chestnutMain);
-    draw.loft(BODY_PROFILE, 21, 31, mouth.upper);
+    draw.loft(BODY_PROFILE, 21, 31, (x, y, z, v, u, depth) => {
+      if (z >= 27 && z <= 28 && Math.abs(x) <= 2) {
+        if (Math.abs(x) <= 1 && y < 17) return null;
+        if (Math.abs(x) <= 1 && y === 17) return PAL.palate;
+      }
+      return mouth.upper(x, y, z, v, u, depth);
+    });
+    for (let z = 24; z <= 25; z++) {
+      for (let y = 13; y <= 17; y++) {
+        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
+      }
+      for (let x = -2; x <= 2; x++) draw.point(x, 12, z, weaselCoatShade(x, 12, z, -0.85));
+      for (const sx of [-3, 3]) {
+        for (let y = 13; y <= 16; y++) draw.point(sx, y, z, weaselCoatShade(sx, y, z, y <= 14 ? -0.6 : -0.1));
+      }
+    }
+    for (let z = 27; z <= 28; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 15, z, weaselCoatShade(sx, 15, z, -0.2));
+      for (let x = -1; x <= 1; x++) draw.point(x, 17, z, PAL.palate);
+    }
     mouth.dentition(draw, true);
 
     // Glossy dark mustelid nose button
@@ -369,7 +388,17 @@ function buildYellowbellyWeaselRig(id = ASSET_ID, ctx = {}) {
 
   // 5. JAW (sharp articulated mustelid lower jaw with saffron chin)
   part('jaw', 'head', [0, 15, 24], [-4, 11, 22], [4, 17, 31], (draw) => {
-    draw.loft(BODY_PROFILE, 23, 30, mouth.lower);
+    draw.loft(BODY_PROFILE, 23, 30, (x, y, z, v, u, depth) => {
+      if (z >= 27 && z <= 28 && Math.abs(x) <= 2) {
+        if (Math.abs(x) >= 2 && y > 12) return null;
+        if (Math.abs(x) <= 1 && y > 14) return null;
+      }
+      return mouth.lower(x, y, z, v, u, depth);
+    });
+    for (let z = 27; z <= 28; z++) {
+      for (const sx of [-2, 2]) draw.point(sx, 12, z, weaselCoatShade(sx, 12, z, -0.85));
+      for (let x = -1; x <= 1; x++) draw.point(x, 14, z, PAL.tongue);
+    }
     mouth.dentition(draw, false);
   });
 
@@ -402,12 +431,13 @@ function buildYellowbellyWeaselRig(id = ASSET_ID, ctx = {}) {
     const side = s < 0 ? 'L' : 'R';
     for (const front of [true, false]) {
       const tag = (front ? 'F' : 'B') + side;
-      const lx = s * 4.5;
+      const lx = s * 5;
       const lz = front ? 9 : -12;
-      const kneeZ = lz + (front ? -1 : 1.5);
+      const kneeZ = lz + (front ? -1 : 1);
 
-      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [lx, 9, lz], [lx - 4, 4, lz - 4], [lx + 4, 12, lz + 4], (draw) => {
-        draw.rod([[lx, 9.6, lz, 2.3], [lx, 5.5, kneeZ, 1.8]], PAL.chestnutMain);
+      const inX = s * 1;
+      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [lx, 9, lz], [Math.min(inX, lx) - 3, 4, lz - 4], [Math.max(inX, lx) + 3, 14, lz + 4], (draw) => {
+        draw.rod([[inX, 10.6, lz, 2.6], [lx, 9.6, lz, 2.3], [lx, 5.5, kneeZ, 1.8]], PAL.chestnutMain);
       });
 
       part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 6, kneeZ], [lx - 3, 1, lz - 3], [lx + 3, 7, lz + 4], (draw) => {

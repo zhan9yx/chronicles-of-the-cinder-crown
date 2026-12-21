@@ -324,7 +324,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 34, tip: 41 },
     lodStep: 2,
   });
 
@@ -468,13 +468,17 @@ export function buildVisual(ctx = {}) {
   });
 
   // 4. HEAD: Noble silver-grey mule head, pale silver-white muzzle, dark leather halter & brass rings
-  partMatOptB(rigHandle.bone, 'head', 'neck_0', [0, 49, 25], [-8, 40, 22], [8, 58, 45], ({ point, clear, loft }) => {
+  partMatOptB(rigHandle.bone, 'head', 'neck_0', [0, 49, 25], [-8, 38, 22], [8, 58, 45], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeMuleCoat(x, y, z, 0));
     loft(MULE_PROFILE, 25, 43, (x, y, z, v, u, depth) => {
+      if (z >= 36 && z <= 38) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 46 : 44;
+        if (ax <= 2 && y < roofY) return null;
+      }
       if (z >= 33) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       // Pale silver-white muzzle & dark nostrils
       if (z >= 38) {
@@ -488,10 +492,32 @@ export function buildVisual(ctx = {}) {
       if (z >= 30 && z <= 34 && Math.abs(x) >= 4 && y >= 49 && y <= 52) return PAL.bellyMist;
       return shadeMuleCoat(x, y, z, v);
     });
+    for (let z = 36; z <= 38; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 44; y <= 46; y++) point(x, y, z, PAL.muzzlePale);
+        } else {
+          point(x, 46, z, ax === 0 ? PAL.palate : PAL.muzzlePale);
+          point(x, 47, z, PAL.muzzlePale);
+        }
+      }
+    }
 
     // Forged brass halter side rings
     for (const s of [-1, 1]) {
       point(s * 5, 46, 36, PAL.brassRing, 'metallic_forged');
+    }
+
+    // Contoured interior cranial throat bulkhead behind jaw hinge (no protruding cheek brick)
+    for (let z = 31; z <= 34; z++) {
+      for (let x = -2; x <= 2; x++) point(x, 38, z, PAL.coatGrey);
+      for (let y = 39; y <= 45; y++) {
+        for (const sx of [-3, 3]) point(sx, y, z, PAL.coatGrey);
+        for (let x = -2; x <= 2; x++) {
+          point(x, y, z, z >= 33 && y <= 44 ? mouth.meta.throat : PAL.coatGrey);
+        }
+      }
     }
 
     // Upper herbivore incisors & molar ridges
@@ -513,7 +539,6 @@ export function buildVisual(ctx = {}) {
           const isGlint = dy === 51 && dz === 33;
           const isPupil = dy === 50 && dz === 32;
           point(s * 4, dy, dz, isGlint ? PAL.eyeGlint : isPupil ? 0x090b10 : PAL.eyeDark, 'eye_cornea');
-          point(s * 5, dy, dz, isGlint ? PAL.eyeGlint : isPupil ? 0x090b10 : PAL.eyeDark, 'eye_cornea');
         }
         // Upper sliding eyelid shutter + 1-voxel brow ridge
         point(s * 4, 52, dz, PAL.coatGrey, 'eyelid_skin');
@@ -524,8 +549,44 @@ export function buildVisual(ctx = {}) {
   });
 
   // 5. JAW: Articulated lower equine jaw with herbivore dentition via oralSculpt
-  part('jaw', 'head', [0, 41.8, 33], [-5, 38, 32], [5, 45, 43], ({ point, rod, loft }) => {
-    loft(MULE_PROFILE, 33, 42, mouth.lower);
+  part('jaw', 'head', [0, 41.8, 33], [-5, 37, 30], [5, 45, 43], ({ point, rod, loft }) => {
+    rod([[-1.5, 41.8, 32.4, 1.6], [1.5, 41.8, 32.4, 1.6]], PAL.coatGrey);
+    rod([[0, 41.8, 31.5, 2.1], [0, 41.2, 34.5, 1.9]], PAL.coatGrey);
+    loft(MULE_PROFILE, 33, 42, (x, y, z, v, u, depth) => {
+      if (z >= 36 && z <= 38 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 42 : 40;
+        if (y > yTop) return null;
+      }
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.throat || col === PAL.tongue || col === PAL.gum) {
+        return PAL.muzzlePale;
+      }
+      return col;
+    });
+    for (let z = 34; z <= 35; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 39; y <= 42; y++) point(x, y, z, PAL.coatGrey);
+      }
+    }
+    for (let z = 36; z <= 38; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 39; y <= 42; y++) point(x, y, z, PAL.muzzlePale);
+        } else {
+          point(x, 39, z, PAL.muzzlePale);
+          point(x, 40, z, ax === 0 ? PAL.tongue : PAL.muzzlePale);
+        }
+      }
+    }
+    for (let z = 39; z <= 41; z++) {
+      for (let x = -2; x <= 2; x++) {
+        point(x, 39, z, PAL.muzzlePale);
+        point(x, 40, z, PAL.muzzlePale);
+        point(x, 41, z, PAL.muzzlePale);
+      }
+    }
     mouth.dentition({ point }, false);
   });
 

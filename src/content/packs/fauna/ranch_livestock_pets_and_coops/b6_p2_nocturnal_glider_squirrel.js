@@ -293,7 +293,7 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
   const plugTailPelvis = loftSocketPlug(tail, -15, 1, 0.34, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 20, tip: 26 },
     limits: GLIDER_JOINT_LIMITS,
     motionFit: MOTION_FIT,
     motionProfile: MOTION_PROFILE,
@@ -459,14 +459,17 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
       plugHeadNeck.draw(draw.loft, PAL.furSilver);
       draw.loft(head, 13, 25, (x, y, z, ny, nx, depth) => {
         if (Math.abs(x) >= 4 && (z - 19) ** 2 + (y - 17) ** 2 <= 4.2) return null;
-        return mouth.upper(x, y, z, ny, nx, depth);
+        const col = mouth.upper(x, y, z, ny, nx, depth);
+        if (col == null) return null;
+        if (col === mouth.meta.throat || col === PAL.throat || col === PAL.palate || col === PAL.gum) {
+          return shadeGliderHead(x, y, z, ny, nx, depth);
+        }
+        return col;
       });
       for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
         for (let x = -3; x <= 3; x++) {
           for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-            if (Math.abs(x) <= 1 && z >= hinge[2]) {
-              draw.point(x, y, z, PAL.throat);
-            } else if (z <= hinge[2]) {
+            if (z <= hinge[2]) {
               draw.point(x, y, z, PAL.bellyCream);
             }
           }
@@ -498,27 +501,79 @@ function buildGliderRig(id = ASSET_ID, ctx = {}) {
       draw.point(-1, 15, 26, PAL.nosePink);
       draw.point(1, 15, 26, PAL.nosePink);
       draw.point(0, 14, 26, PAL.nosePink);
+      // Interior-only throat bulkhead (z = 19..20) wrapped in cream chin/cheek fur + vaulted glider palate roof (z = 22..23)
+      for (let z = 19; z <= 20; z++) {
+        for (let x = -3; x <= 3; x++) point(x, 11, z, PAL.bellyCream);
+        for (let y = 12; y <= 16; y++) {
+          for (const sx of [-3, 3]) point(sx, y, z, PAL.bellyCream);
+          for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
+        }
+      }
+      for (let z = 22; z <= 23; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax <= 1 ? 16 : 14;
+          for (let y = 10; y < yRoof; y++) clear(x, y, z);
+          if (ax === 2) {
+            for (let y = 14; y <= 16; y++) point(x, y, z, PAL.furSilver);
+          } else {
+            point(x, 16, z, ax === 0 ? PAL.palate : PAL.furSilver);
+            point(x, 17, z, PAL.furSilver);
+          }
+        }
+      }
+      for (let z = 24; z <= 26; z++) {
+        for (let x = -1; x <= 1; x++) clear(x, 14, z);
+      }
     });
   }
 
-  // 5. JAW (articulated nibbling lower jaw with incisors & pink tongue)
+  // 5. JAW (articulated nibbling lower jaw with incisors & cupped pink tongue)
   part('jaw', 'head', hinge, [-5, 10, hinge[2] - 2], [5, 16, 26], (draw) => {
-    draw.rod([[-1.6, hinge[1], hinge[2], 1.5], [1.6, hinge[1], hinge[2], 1.5]], PAL.gum);
+    draw.rod([[-1.6, hinge[1], hinge[2], 1.5], [1.6, hinge[1], hinge[2], 1.5]], PAL.bellyCream);
     draw.loft(head, hinge[2] + 1, 24, (x, y, z, ny, nx, depth) => {
       if (z <= mouth.meta.back && (ny < -0.42 || Math.abs(nx) > 0.85)) return null;
-      return mouth.lower(x, y, z, ny, nx, depth);
+      if (z >= 22 && z <= 23 && Math.abs(x) <= 2) {
+        const yTop = Math.abs(x) === 2 ? 14 : 12;
+        if (y > yTop) return null;
+      }
+      const col = mouth.lower(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === PAL.throat || col === PAL.tongue || col === PAL.gum) {
+        return PAL.bellyCream;
+      }
+      return col;
     });
-    for (let z = mouth.meta.back + 1; z <= 23; z++) {
-      draw.point(0, 13, z, PAL.tongue);
+    for (let z = 22; z <= 23; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 11; y <= 14; y++) draw.point(x, y, z, PAL.bellyCream);
+        } else {
+          draw.point(x, 11, z, PAL.bellyCream);
+          draw.point(x, 12, z, ax === 0 ? PAL.tongue : PAL.bellyCream);
+        }
+      }
+    }
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 12, 24, PAL.bellyCream);
+      draw.point(x, 13, 24, PAL.bellyCream);
     }
     mouth.dentition(draw, false);
   });
 
-  // 6-7. LARGE EXPRESSIVE NOCTURNAL EARS (ear_L, ear_R)
+  // 6-7. LARGE EXPRESSIVE NOCTURNAL EARS (ear_L, ear_R) with deep skull socket overlap
   for (const [name, s] of [['ear_L', -1], ['ear_R', 1]]) {
-    const x0 = s < 0 ? -11 : 4;
-    const x1 = s < 0 ? -4 : 11;
-    part(name, 'head', [s * 5, 20, 15], [x0, 18, 11], [x1, 27, 18], (draw) => {
+    const x0 = s < 0 ? -11 : 2;
+    const x1 = s < 0 ? -2 : 11;
+    part(name, 'head', [s * 5, 20, 15], [x0, 16, 11], [x1, 27, 18], (draw) => {
+      draw.rod(
+        [
+          [s * 2.8, 18.5, 15.0, 2.4],
+          [s * 5.2, 20.8, 14.8, 2.3],
+        ],
+        PAL.earOuter,
+      );
       fillEllipsoid(draw, s * 6.8, 22.8, 14.5, 2.8, 3.4, 2.0, (x, y, z) => {
         if (z >= 15 && Math.abs(x) >= 5.5 && Math.abs(x) <= 8.5 && y >= 20 && y <= 24) {
           return PAL.earInner;

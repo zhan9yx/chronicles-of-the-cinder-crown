@@ -337,9 +337,9 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'biped',
-    { lodLevel },
+    { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 30, tip: 37 },
       limits: TYRANT_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -418,7 +418,11 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
   // 5. Colossal tyrant skull, 3-pronged molten-gold horn crown & upper flame jaw
   const headPlug = loftSocketPlug(head, 24, -1, 0.32, 2);
   sculptHeadWithMat(kernel, 'head', 'neck_0', [0, 39, 25], [-16, 26, 20], [16, 62, 52], (draw) => {
-    draw.loft(head, 23, 48, mouth.upper);
+    draw.loft(head, 23, 48, (x, y, z, ny, nx, depth) => {
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c === mouth.meta.throat && y < 34) return shadeSkullHide(x, y, z, ny);
+      return c;
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeSkullHide(x, y, z, ny));
 
     // Signature 3-pronged radiant molten-gold tyrant crown
@@ -463,14 +467,51 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
 
     // Volcanic nasal crest ridge
     paintMagmaSpine(draw, [0, 42.2, 42.6], [0, 46.8, 45.8], 1.6, true);
+    // Sealed throat bulkhead + vaulted palate cavity
+    for (let z = 27; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 34; y <= 38; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 32; z <= 34; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = 37 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+        for (let y = 26; y < roofY; y++) draw.clear(x, y, z);
+        draw.point(x, roofY, z, PAL.palate);
+      }
+    }
+    for (let z = 35; z <= 49; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 35; y <= 36; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
   // 6. Massive bone-crushing lower tyrant jaw via oralSculpt
-  part('jaw', 'head', [0, 36, 28], [-10, 26, 24], [10, 40, 50], (draw) => {
-    draw.loft(head, 27, 47, mouth.lower);
+  part('jaw', 'head', [0, 36, 28], [-10, 26, 28], [10, 40, 50], (draw) => {
+    const troughAt = (x) => {
+      const ax = Math.abs(x);
+      return 35 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
+    };
+    const safePt = (x, y, z, col) => {
+      const rx = Math.round(x), ry = Math.round(y), rz = Math.round(z);
+      if (rz >= 32 && rz <= 34 && Math.abs(rx) <= 2 && ry > troughAt(rx)) return;
+      draw.point(x, y, z, col);
+    };
+    const safeDraw = { ...draw, point: safePt };
+    for (let z = 28; z <= 30; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 35; y <= 37; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    draw.loft(head, 28, 47, (x, y, z, v, u, depth) => {
+      if (z >= 32 && z <= 34 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return mouth.lower(x, y, z, v, u, depth);
+    });
     // Thick armored volcanic chin mandible (guarantees solid LOD1)
     fillCapsule(
-      draw,
+      safeDraw,
       [0, 32.2, 30.0],
       [0, 31.8, 45.6],
       3.6,
@@ -479,11 +520,16 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
       10
     );
     // Molten chin barb
-    paintMagmaSpine(draw, [0, 30.4, 41.0], [0, 27.6, 44.2], 1.3, false);
+    paintMagmaSpine(safeDraw, [0, 30.4, 41.0], [0, 27.6, 44.2], 1.3, false);
     for (const sx of [-1, 1]) {
       for (const tz of [38.2, 42.4, 45.2]) {
-        draw.point(sx * 3.8, 34.8, tz, PAL.fangBone);
-        draw.point(sx * 3.8, 35.8, tz, PAL.fangBone);
+        safePt(sx * 3.8, 34.8, tz, PAL.fangBone);
+        safePt(sx * 3.8, 35.8, tz, PAL.fangBone);
+      }
+    }
+    for (let z = 32; z <= 34; z++) {
+      for (let x = -2; x <= 2; x++) {
+        draw.point(x, troughAt(x), z, PAL.tongue);
       }
     }
   });
@@ -610,24 +656,26 @@ function buildMagmacrownTyrantRig(assetId, options = {}) {
   return kernel.complete();
 }
 
-export function buildVisual(options = {}) {
-  return buildMagmacrownTyrantRig(ASSET_ID, {
+export function buildVisual(idOrOptions = {}, maybeOptions) {
+  const options = typeof idOrOptions === 'string' ? (maybeOptions || {}) : (idOrOptions || {});
+  const id = typeof idOrOptions === 'string' ? idOrOptions : ASSET_ID;
+  return buildMagmacrownTyrantRig(id, {
     lodLevel: 0,
     eyeProfile: EYE_PROFILE,
-  eyeSockets: EYE_SOCKETS,
-  motionProfile: MOTION_PROFILE,
+    eyeSockets: EYE_SOCKETS,
+    motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
     motionFit: MOTION_FIT,
     ...options,
   });
 }
 
-export function createInstance(options = {}) {
-  return buildVisual(options);
+export function createInstance(idOrOptions = {}, maybeOptions) {
+  return buildVisual(idOrOptions, maybeOptions);
 }
 
-export function build(options = {}) {
-  return buildVisual(options);
+export function build(idOrOptions = {}, maybeOptions) {
+  return buildVisual(idOrOptions, maybeOptions);
 }
 
 export const MAGMACROWN_TYRANT_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchetypeBase({

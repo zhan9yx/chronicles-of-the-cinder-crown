@@ -375,9 +375,9 @@ function buildAncientStalactiteTortoiseRig(assetId, options = {}) {
     assetId,
     VOXEL_SIZE,
     'quadruped',
-    { lodLevel },
+    { ...options, lodLevel },
     {
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 33, tip: 40 },
       limits: TORTOISE_JOINT_LIMITS,
       motionFit,
       motionProfile,
@@ -451,7 +451,14 @@ function buildAncientStalactiteTortoiseRig(assetId, options = {}) {
   // 5. Heavy craggy rock-armored tortoise head (`head`) with glowing fluorite eyes & hooked rock beak
   const headPlug = loftSocketPlug(head, 27, -1, 0.32, 2);
   sculptMatBone(kernel, 'head', 'neck_0', [0, 19, 27], [-12, 12, 22], [12, 32, 44], (draw) => {
-    draw.loft(head, 26, 42, mouth.upper);
+    draw.loft(head, 26, 42, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return shadeTortoiseHide(x, y, z, v);
+      }
+      return c;
+    });
     headPlug.draw(draw.loft, (x, y, z, ny) => shadeTortoiseHide(x, y, z, ny));
 
     // Craggy mossy rock-crown plates & horned limestone brow ridges
@@ -471,7 +478,6 @@ function buildAncientStalactiteTortoiseRig(assetId, options = {}) {
           const isGlint = ey === 21 && ez === 33;
           const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeGlow;
           draw.point(sx * 5, ey, ez, col, 'eye_cornea');
-          draw.point(sx * 6, ey, ez, col, 'eye_cornea');
         }
       }
       for (let ez = 32; ez <= 35; ez++) {
@@ -485,11 +491,43 @@ function buildAncientStalactiteTortoiseRig(assetId, options = {}) {
     fillEllipsoid(draw, 0, 22.4, 36.0, 3.2, 2.2, 3.0, (x, y, z) =>
       y >= 24.0 ? PAL.mossMid(x, y, z) : PAL.rockLight(x, y, z)
     );
+    // Interior-only sealed throat bulkhead (z = 29..30) & enclosed vaulted palate (z = 35..37)
+    for (let z = 29; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 16; y <= 20; y++) draw.point(x, y, z, mouth.meta.throat);
+        draw.point(x, 15, z, shadeTortoiseHide(x, 15, z, -0.8));
+      }
+      for (const s of [-1, 1]) {
+        for (let y = 16; y <= 20; y++) draw.point(s * 3, y, z, shadeTortoiseHide(s * 3, y, z, 0));
+      }
+    }
+    for (let z = 35; z <= 37; z++) {
+      for (let y = 12; y < 22; y++) draw.clear(0, y, z);
+      draw.point(0, 22, z, PAL.palate);
+      draw.point(0, 23, z, shadeTortoiseHide(0, 23, z, 0.7));
+      for (const s of [-1, 1]) {
+        for (let y = 12; y < 20; y++) draw.clear(s, y, z);
+        for (let y = 20; y <= 22; y++) draw.point(s, y, z, shadeTortoiseHide(s, y, z, 0.2));
+        for (let y = 12; y < 19; y++) draw.clear(s * 2, y, z);
+        for (let y = 19; y <= 22; y++) draw.point(s * 2, y, z, shadeTortoiseHide(s * 2, y, z, 0.0));
+      }
+    }
+    draw.point(0, 22, 38, shadeTortoiseHide(0, 22, 38, 0.7));
+    for (let z = 38; z <= 42; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 16; y <= 18; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
   // 6. Heavy rocky crushing lower tortoise mandible (`jaw` via oralSculpt)
-  part('jaw', 'head', [0, 18, 29], [-8, 12, 25], [8, 22, 43], (draw) => {
-    draw.loft(head, 28, 41, mouth.lower);
+  sculptMatBone(kernel, 'jaw', 'head', [0, 18, 29], [-8, 12, 25], [8, 22, 43], (draw) => {
+    draw.loft(head, 28, 41, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return shadeTortoiseHide(x, y, z, v);
+      return c;
+    });
     // Solid calcified limestone chin keel (guarantees dense LOD1)
     fillCapsule(
       draw,
@@ -500,6 +538,19 @@ function buildAncientStalactiteTortoiseRig(assetId, options = {}) {
       (x, y, z, t) => (t > 0.7 ? PAL.rockPale(x, y, z) : PAL.rockMid(x, y, z)),
       10
     );
+    for (let z = 35; z <= 37; z++) {
+      for (let y = 17; y <= 22; y++) draw.clear(0, y, z);
+      draw.point(0, 15, z, evalColor(PAL.rockMid, 0, 15, z));
+      draw.point(0, 16, z, PAL.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 17; y <= 22; y++) draw.clear(s, y, z);
+        draw.point(s, 15, z, evalColor(PAL.rockMid, s, 15, z));
+        draw.point(s, 16, z, evalColor(PAL.rockMid, s, 16, z));
+        for (let y = 19; y <= 22; y++) draw.clear(s * 2, y, z);
+        for (let y = 15; y <= 18; y++) draw.point(s * 2, y, z, shadeTortoiseHide(s * 2, y, z, -0.3));
+      }
+    }
+    draw.point(0, 16, 38, evalColor(PAL.rockPale, 0, 16, 38));
   });
 
   // 7. Four thick columnar rock-scaled tortoise pillar legs (strictly flush at y = 0 on LOD0 & LOD1)
@@ -580,6 +631,7 @@ function buildAncientStalactiteTortoiseRig(assetId, options = {}) {
 
 export function buildVisual(ctx = {}) {
   return buildAncientStalactiteTortoiseRig(ASSET_ID, {
+    ...ctx,
     lodLevel: ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0),
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,

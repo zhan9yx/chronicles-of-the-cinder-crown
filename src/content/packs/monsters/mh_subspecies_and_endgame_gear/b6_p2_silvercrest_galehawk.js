@@ -140,8 +140,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.168, 0.024, 0.144], max: [-0.12, 0.072, 0.24] }, center: [-0.144, 0.048, 0.192], facing: [-1, 0, 0], voxelSize: 0.024, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.144, 0.024, 0.144], max: [0.192, 0.072, 0.24] }, center: [0.168, 0.048, 0.192], facing: [1, 0, 0], voxelSize: 0.024, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: false },
+  { side: 'L', bone: 'head', bounds: { min: [-0.144, 0.024, 0.144], max: [-0.12, 0.072, 0.24] }, center: [-0.132, 0.048, 0.192], facing: [-1, 0, 0], voxelSize: 0.024, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.144, 0.024, 0.144], max: [0.168, 0.072, 0.24] }, center: [0.156, 0.048, 0.192], facing: [1, 0, 0], voxelSize: 0.024, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#334155', nocturnal: false },
 ]);
 
 export const GALEHAWK_MOTION_PROFILE = Object.freeze({
@@ -323,7 +323,7 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 26, tip: 31 },
     limits: GALEHAWK_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? GALEHAWK_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? GALEHAWK_MOTION_PROFILE,
@@ -430,17 +430,6 @@ export function buildVisual(ctx = {}) {
     [12, 77, 41],
     ({ loft, point, clear, rod }) => {
       headPlug.draw(loft, PAL.underCore);
-      // Recessed cranial throat seal strictly inside the hawk skull profile (no burgundy hump)
-      for (let z = 17; z <= jawHinge[2]; z++) {
-        const [cy, rx, ry] = HAWK_SECTIONS(z);
-        const ix = Math.max(1, rx - 2.0);
-        const iy = Math.max(1, ry - 2.0);
-        for (let y = Math.ceil(cy - iy); y <= Math.floor(cy + iy); y++) {
-          for (let x = -Math.floor(ix); x <= Math.floor(ix); x++) {
-            point(x, y, z, PAL.throat);
-          }
-        }
-      }
       // Sleek silver-white raptor cranium (carved underneath front to seat narrow lower beak)
       loft(HAWK_SECTIONS, 17, 28, (x, y, z) => {
         if (z >= 26 && y < 56 && Math.abs(x) <= 2) return null;
@@ -466,6 +455,24 @@ export function buildVisual(ctx = {}) {
       for (let z = 28; z <= 35; z++) {
         const t = (z - 28) / 7;
         point(0, Math.round(60.8 - t * 3.0), z, z >= 34 ? PAL.beakHook : PAL.beakGold);
+      }
+      // Compact interior-only throat bulkhead at z = 24 + vaulted interior palate at beak base z = 28
+      const oralThroat = mouth.meta?.throat ?? PAL.throat;
+      const oralPalate = mouth.meta?.palate ?? PAL.palate;
+      for (let x = -2; x <= 2; x++) {
+        for (let y = jawHinge[1] - 2; y <= jawHinge[1] + 2; y++) point(x, y, jawHinge[2], oralThroat);
+        point(x, jawHinge[1] - 3, jawHinge[2], PAL.underCore);
+      }
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const arch = ax === 0 ? 58 : ax === 1 ? 56 : 55;
+        for (let y = 50; y < arch; y++) clear(x, y, 28);
+        if (ax === 0) {
+          point(0, arch, 28, oralPalate);
+          point(0, arch + 1, 28, PAL.beakGold);
+        } else {
+          for (let y = arch; y <= 58; y++) point(x, y, 28, shadeHawkHead(x, y, 28));
+        }
       }
 
       // Tall swept silver-white aero-blade central crown crest
@@ -501,7 +508,6 @@ export function buildVisual(ctx = {}) {
             const isGlint = ey === 59 && ez === 24;
             const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeCyan;
             point(s * 6, ey, ez, col, 'eye_cornea');
-            point(s * 7, ey, ez, col, 'eye_cornea');
           }
         }
         for (let bz = 23; bz <= 26; bz++) {
@@ -521,21 +527,36 @@ export function buildVisual(ctx = {}) {
   // --------------------------------------------------------------------------
   // 3. JAW: Narrow Tucked Golden Lower Raptor Beak (zero teeth / pink condyle)
   // --------------------------------------------------------------------------
-  part(
+  sculptMatBone(
+    rigHandle,
     'jaw',
     'head',
     jawHinge,
     [evenLo(-6), evenLo(50), evenLo(22)],
     [6, 58, 37],
-    ({ rod }) => {
+    ({ point, clear, rod }) => {
       rod(
         [
           [0, 54.6, 24.4, 1.95],
           [0, 54.7, 29.8, 1.4],
           [0, 54.5, 34.4, 0.85],
         ],
-        (x, y, z) => (z >= 32.5 ? PAL.beakHook : y >= 55 ? PAL.gum : PAL.beakTip)
+        (x, y, z) => (z >= 32.5 ? PAL.beakHook : PAL.beakTip)
       );
+      const oralTongue = mouth.meta?.tongue ?? PAL.tongue;
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const floorY = ax === 0 ? 53 : ax === 1 ? 54 : 56;
+        for (let y = floorY + 1; y <= 57; y++) clear(x, y, 28);
+        point(x, 52, 28, PAL.underCore);
+        if (ax === 0) {
+          point(0, floorY, 28, oralTongue);
+        } else {
+          for (let y = 53; y <= floorY; y++) point(x, y, 28, ax === 2 ? PAL.beakGold : PAL.beakTip);
+        }
+      }
+      point(0, 53, 29, PAL.beakTip);
+      point(0, 53, 30, PAL.beakTip);
     }
   );
 

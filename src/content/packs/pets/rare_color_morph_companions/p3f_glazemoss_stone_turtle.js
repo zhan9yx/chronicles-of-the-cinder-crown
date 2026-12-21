@@ -58,9 +58,9 @@ export const EYE_SOCKETS = Object.freeze([
   { side: 'R', bone: 'head', bounds: { min: [0.02555, 0.0068, 0.04255], max: [0.04255, 0.0238, 0.05955] }, center: [0.03405, 0.0153, 0.05105], facing: [1, 0, 0], voxelSize: 0.0085, pupilShape: 'Round', irisHex: '#4d5e3b', eyelidHex: '#3b4834', nocturnal: false },
 ]);
 
-function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw) {
+function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw, boneName = 'head') {
   const dims = lo.map((n, i) => hi[i] - n + 1);
-  rigHandle.bone('head', parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
+  rigHandle.bone(boneName, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
     const [a, b, c] = lo;
     const point = (x, y, z, color, mat = 1) => {
       if (color) g.set(x - a, y - b, z - c, color, mat);
@@ -344,7 +344,7 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
   const rigCtx = { ...ctx, lodLevel };
 
   const kernel = rig(id, vs, 'quadruped', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 29, tip: 35 },
     limits: TURTLE_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -432,8 +432,40 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
   // 4. HEAD: Gentle rounded turtle head, round eyes, keratinous upper beak
   sculptHeadWithMat(kernel, 'neck_0', [0, 14.2, 23], [-6, 10, 20], [6, 20, 36], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.skinDark);
-    draw.loft(HEAD_PROFILE, 21, 35, mouth.upper);
+    draw.loft(HEAD_PROFILE, 21, 35, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === PAL.palate || c === PAL.gum) {
+        return headShade(x, y, z, v);
+      }
+      return c;
+    });
     mouth.dentition(draw, true);
+    // Interior-only sealed throat bulkhead (z = 27) & enclosed vaulted palate (z = 31..32)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 11; y <= 16; y++) draw.point(x, y, 27, mouth.meta.throat);
+      draw.point(x, 10, 27, PAL.skinDark);
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 11; y <= 16; y++) draw.point(s * 3, y, 27, headShade(s * 3, y, 27, 0));
+    }
+    for (let z = 31; z <= 32; z++) {
+      for (let y = 10; y < 16; y++) draw.clear(0, y, z);
+      draw.point(0, 16, z, PAL.palate);
+      draw.point(0, 17, z, headShade(0, 17, z, 0.8));
+      for (const s of [-1, 1]) {
+        for (let y = 10; y < 14; y++) draw.clear(s, y, z);
+        for (let y = 14; y <= 16; y++) draw.point(s, y, z, headShade(s, y, z, 0.2));
+        for (let y = 10; y < 13; y++) draw.clear(s * 2, y, z);
+        for (let y = 13; y <= 16; y++) draw.point(s * 2, y, z, headShade(s * 2, y, z, 0.0));
+      }
+    }
+    draw.point(0, 16, 33, headShade(0, 16, 33, 0.7));
+    for (let z = 33; z <= 35; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 12; y <= 13; y++) draw.clear(x, y, z);
+      }
+    }
 
     // Option B recessed living turtle eyes with olive-sage iris ring & crisp glint
     for (const s of [-1, 1]) {
@@ -471,9 +503,32 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 5. JAW: Articulated lower horny beak carved by oralSculpt
-  part('jaw', 'head', [0, 13.4, 27], [-4, 10, 25], [4, 15, 35], (draw) => {
-    draw.loft(HEAD_PROFILE, 26, 34, mouth.lower);
-  });
+  sculptHeadWithMat(kernel, 'head', [0, 13.4, 27], [-4, 10, 25], [4, 15, 35], (draw) => {
+    draw.loft(HEAD_PROFILE, 26, 34, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return headShade(x, y, z, v);
+      return c;
+    });
+    for (let z = 31; z <= 32; z++) {
+      for (let y = 13; y <= 15; y++) draw.clear(0, y, z);
+      draw.point(0, 11, z, PAL.skinDark);
+      draw.point(0, 12, z, PAL.tongue);
+      for (const s of [-1, 1]) {
+        for (let y = 13; y <= 15; y++) draw.clear(s, y, z);
+        draw.point(s, 11, z, PAL.skinDark);
+        draw.point(s, 12, z, PAL.skinDark);
+        draw.clear(s * 2, 15, z);
+        for (let y = 11; y <= 14; y++) draw.point(s * 2, y, z, headShade(s * 2, y, z, -0.3));
+      }
+    }
+    for (let x = -1; x <= 1; x++) {
+      draw.point(x, 12, 33, headShade(x, 12, 33, 0));
+      draw.point(x, 13, 33, headShade(x, 13, 33, 0));
+    }
+    draw.point(0, 12, 34, headShade(0, 12, 34, 0));
+    draw.point(0, 13, 34, headShade(0, 13, 34, 0));
+  }, 'jaw');
 
   // 6. SHORT TAPERED TAIL (`tail_0`, `tail_1`)
   part('tail_0', 'torso', [0, 9.5, -18], [-4, 6, -24], [4, 13, -17], (draw) => {
@@ -506,9 +561,12 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
       const kneeX = s * (front ? 12.2 : 11.6);
       const kneeZ = front ? lz + 1.2 : lz - 1.0;
 
-      part(`leg_${tag}_upper`, 'torso', [lx, 9.5, lz], [Math.min(lx, kneeX) - 4, 4, Math.min(lz, kneeZ) - 4], [Math.max(lx, kneeX) + 4, 13, Math.max(lz, kneeZ) + 4], (draw) => {
+      const uLo = [Math.floor(Math.min(lx, kneeX, s * 5) - 4), 4, Math.floor(Math.min(lz, kneeZ) - 4)];
+      const uHi = [Math.ceil(Math.max(lx, kneeX, s * 5) + 4), 14, Math.ceil(Math.max(lz, kneeZ) + 4)];
+      part(`leg_${tag}_upper`, 'torso', [lx, 9.5, lz], uLo, uHi, (draw) => {
         draw.rod(
           [
+            [s * 6.0, 10.5, lz, 3.6],
             [lx, 10.0, lz, 3.4],
             [kneeX, 6.2, kneeZ, 3.0],
           ],
@@ -516,9 +574,10 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [kneeX, 6.2, kneeZ], [kneeX - 4, 2, kneeZ - 4], [kneeX + 4, 9, kneeZ + 4], (draw) => {
+      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [kneeX, 6.2, kneeZ], [Math.floor(Math.min(lx, kneeX) - 4), 2, Math.floor(Math.min(lz, kneeZ) - 4)], [Math.ceil(Math.max(lx, kneeX) + 4), 11, Math.ceil(Math.max(lz, kneeZ) + 4)], (draw) => {
         draw.rod(
           [
+            [lx, 8.5, lz, 3.0],
             [kneeX, 6.4, kneeZ, 2.9],
             [kneeX, 2.8, kneeZ + 0.5, 2.7],
           ],
@@ -526,7 +585,7 @@ export function buildGlazemossStoneTurtleRig(id = ASSET_ID, ctx = {}) {
         );
       });
 
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [kneeX, 2.8, kneeZ + 0.5], [kneeX - 4, 0, kneeZ - 3], [kneeX + 4, 5, kneeZ + 6], (draw) => {
+      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [kneeX, 2.8, kneeZ + 0.5], [Math.floor(kneeX - 4), 0, Math.floor(kneeZ - 3)], [Math.ceil(kneeX + 4), 5, Math.ceil(kneeZ + 6)], (draw) => {
         const fx = Math.round(kneeX);
         const fz = Math.round(kneeZ);
         // Thick scaly foot pad resting flat at y = 0

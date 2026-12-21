@@ -276,7 +276,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 12, tip: 17 },
     lodStep: 2,
   });
 
@@ -295,48 +295,96 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD: Broad orbital brow + oralSculpt upper cavity + tall erect closely-set fiddler eyestalks
-  partMat('head', 'torso', [0, 11, 9], [-14, 7, 6], [14, 27, 20], ({ point, rod, loft }) => {
+  partMat('head', 'torso', [0, 11, 9], [-14, 6, 6], [14, 27, 20], ({ point, rod, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeMudCarapace(x, y, z));
     loft(FIDDLER_PROFILE, 9, 16, (x, y, z, v, u, depth) => {
+      if (z === 14 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 12 : 10;
+        if (y < yRoof) return null;
+        if (y === yRoof && ax === 0) return PAL.palate;
+        return shadeMudCarapace(x, y, z);
+      }
       if (z >= 12) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
       if (v > 0.55) return [shadeMudCarapace(x, y, z), 'iridescent_scale'];
       return shadeMudCarapace(x, y, z);
     });
 
+    // Interior-only sealed throat bulkhead at z = 12 wrapped in mud carapace
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 7; y <= 11; y++) point(x, y, 12, mouth.meta.throat);
+      point(x, 6, 12, shadeMudCarapace(x, 6, 12));
+    }
+    for (let y = 7; y <= 11; y++) {
+      for (const sx of [-3, 3]) point(sx, y, 12, shadeMudCarapace(sx, y, 12));
+    }
+    // Interior-only palatal vault at z = 14 strictly enclosed beneath carapace
+    point(0, 12, 14, PAL.palate);
+    point(0, 13, 14, shadeMudCarapace(0, 13, 14));
+    point(0, 12, 15, shadeMudCarapace(0, 12, 15));
+    for (const sx of [-1, 1]) point(sx, 12, 14, shadeMudCarapace(sx, 12, 14));
+    for (const sx of [-2, 2]) {
+      for (let y = 10; y <= 12; y++) point(sx, y, 14, shadeMudCarapace(sx, y, 14));
+    }
+
     mouth.dentition({ point }, true);
 
-    // Tall slender erect fiddler-crab eyestalks with glossy black corneas & crisp glint
+    // Tall slender erect fiddler-crab eyestalks with recessed orbital hoods & glossy black corneas
     for (const s of [-1, 1]) {
       rod(
         [
           [s * 3.5, 13.5, 12.5, 1.0],
-          [s * 4.5, 18, 13.5, 0.9],
-          [s * 5, 22.5, 14, 1.1],
+          [s * 4.5, 18, 13.2, 0.9],
+          [s * 5, 22.5, 13.4, 1.1],
         ],
         PAL.mudOchre
       );
-      fillBox(point, s * 5 - 1, 20, 12, s * 5 + 1, 21, 15, PAL.mudOchre, 'eyelid_skin');
-      fillBox(point, s * 5 - 1, 24, 12, s * 5 + 1, 25, 15, PAL.mudOchre, 'eyelid_skin');
-      fillBox(point, s * 5 - 1, 22, 13, s * 5 + 1, 23, 15, (x, y, z) => {
-        if (z === 15 && y === 23 && x === s * 5) return PAL.eyeGlint;
+      // Dark backing behind recessed cornea + overhanging upper/lower orbital hood
+      fillBox(point, s * 5 - 1, 22, 12, s * 5 + 1, 23, 12, PAL.eyeBlack);
+      fillBox(point, s * 5 - 1, 20, 12, s * 5 + 1, 21, 16, PAL.mudOchre, 'eyelid_skin');
+      fillBox(point, s * 5 - 1, 24, 12, s * 5 + 1, 25, 16, PAL.mudOchre, 'eyelid_skin');
+      fillBox(point, s * 5 - 1, 22, 13, s * 5 + 1, 23, 14, (x, y, z) => {
+        if (z === 14 && y === 23 && x === s * 5) return PAL.eyeGlint;
         return PAL.eyeBlack;
       }, 'eye_cornea');
     }
   });
 
   // 3. JAW: Articulated estuarine mud-sifting mouthparts via oralSculpt
-  part('jaw', 'head', [0, 9, 12], [-8, 6, 11], [8, 12, 18], ({ point, rod, loft }) => {
-    loft(FIDDLER_PROFILE, 12, 15, mouth.lower);
+  part('jaw', 'head', [0, 9, 12], [-8, 5, 11], [8, 12, 18], ({ point, rod, loft }) => {
+    loft(FIDDLER_PROFILE, 12, 15, (x, y, z, v, u, depth) => {
+      if (z === 14 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yTop = ax <= 1 ? 7 : 9;
+        if (y > yTop) return null;
+        if (y === yTop && ax === 0) return PAL.tongue;
+        return shadeMudCarapace(x, y, z);
+      }
+      const col = mouth.lower(x, y, z, v, u, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeMudCarapace(x, y, z);
+      }
+      return col;
+    });
+    for (let x = -2; x <= 2; x++) {
+      point(x, 6, 14, shadeMudCarapace(x, 6, 14));
+    }
+    point(0, 7, 14, PAL.tongue);
+    for (const sx of [-1, 1]) point(sx, 7, 14, shadeMudCarapace(sx, 7, 14));
+    for (const sx of [-2, 2]) {
+      for (let y = 7; y <= 9; y++) point(sx, y, 14, shadeMudCarapace(sx, y, 14));
+    }
+    point(0, 7, 15, shadeMudCarapace(0, 7, 15));
     mouth.dentition({ point }, false);
     for (const s of [-1, 1]) {
       rod(
         [
-          [s * 3, 8.8, 13.5, 1.0],
-          [s * 1.8, 9.0, 16.5, 0.8],
+          [s * 3.8, 8.6, 13.5, 1.0],
+          [s * 3.2, 8.8, 16.5, 0.8],
         ],
         PAL.mudRust
       );

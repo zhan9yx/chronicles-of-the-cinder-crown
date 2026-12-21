@@ -330,6 +330,15 @@ export function buildVisual(ctx = {}) {
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'serpentine_aquatic', ctx, {
     lodStep: 2,
+    oral: {
+      hinge: jawHinge,
+      back: 26,
+      tip: 33,
+      palate: PAL.palate,
+      tongue: PAL.tongue,
+      throat: PAL.throat,
+      gum: PAL.gum,
+    },
     limits: TAIMEN_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? TAIMEN_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? TAIMEN_MOTION_PROFILE,
@@ -488,13 +497,24 @@ export function buildVisual(ctx = {}) {
         return shadeTaimenHead(x, y, z);
       });
 
-      // Subtle dark internal palate strictly inside upper jaw when open (hidden when closed)
-      for (let z = 25; z <= 34; z++) {
-        const [, rx] = TAIMEN_SECTIONS(z);
-        const innerW = Math.max(0, Math.floor(rx - 1.8));
-        for (let x = -innerW; x <= innerW; x++) {
-          point(x, 14, z, z <= 27 ? PAL.throat : PAL.jawDark);
+      // Interior-only vaulted internal palate roof (z = 28..30) & sealed throat bulkhead (z = 24)
+      for (let z = 28; z <= 30; z++) {
+        for (let y = 14; y < 17; y++) clear(0, y, z);
+        point(0, 17, z, PAL.palate);
+        point(0, 18, z, shadeTaimenHead(0, 18, z));
+        for (const s of [-1, 1]) {
+          clear(s, 14, z);
+          for (let y = 15; y <= 17; y++) point(s, y, z, shadeTaimenHead(s, y, z));
+          for (let y = 14; y <= 17; y++) point(s * 2, y, z, shadeTaimenHead(s * 2, y, z));
         }
+      }
+      point(0, 17, 31, shadeTaimenHead(0, 17, 31));
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 11; y <= 15; y++) point(x, y, 24, PAL.throat);
+        point(x, 10, 24, PAL.bellySnow);
+      }
+      for (const s of [-1, 1]) {
+        for (let y = 11; y <= 15; y++) point(s * 3, y, 24, PAL.flankSilver);
       }
 
       // Clean subtle ivory salmonid teeth tucked strictly along upper jaw inner rim
@@ -546,12 +566,24 @@ export function buildVisual(ctx = {}) {
     ({ point, loft }) => {
       loft(TAIMEN_SECTIONS, 23, 37, (x, y, z) => {
         if (y >= 14) return null;
-        if (z === 23) return PAL.flankSilver;
-        const [, rx] = TAIMEN_SECTIONS(z);
-        if (y === 13 && Math.abs(x) < rx - 1.4 && z <= 34) return PAL.throat;
-        if (y === 13) return PAL.jawDark;
+        if (z >= 28 && z <= 30 && Math.abs(x) <= 2) {
+          const troughY = Math.abs(x) === 2 ? 13 : 11;
+          if (y > troughY) return null;
+          if (x === 0 && y === 11) return PAL.tongue;
+          return y <= 10 ? PAL.bellySnow : PAL.flankSilver;
+        }
         return y <= 10 ? PAL.bellySnow : PAL.flankSilver;
       });
+      for (let z = 28; z <= 30; z++) {
+        point(0, 10, z, PAL.bellySnow);
+        point(0, 11, z, PAL.tongue);
+        for (const s of [-1, 1]) {
+          point(s, 10, z, PAL.bellySnow);
+          point(s, 11, z, PAL.flankSilver);
+          for (let y = 10; y <= 13; y++) point(s * 2, y, z, PAL.flankSilver);
+        }
+      }
+      point(0, 11, 31, PAL.flankSilver);
       for (const s of [-1, 1]) {
         for (const tz of [30, 33, 36]) {
           const tx = tz >= 36 ? 0 : s * 1;

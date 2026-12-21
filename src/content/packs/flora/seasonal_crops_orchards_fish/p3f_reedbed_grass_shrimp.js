@@ -290,11 +290,10 @@ export function buildVisual(ctx = {}) {
     { ...ctx, lodLevel },
     {
       lodStep: 2,
-      oral: mouth.meta,
+      oral: { ...mouth.meta, back: 22, tip: 29 },
       limits,
-      motionFit,
       motionProfile: MOTION_PROFILE,
-  motionFit: MOTION_FIT,
+      motionFit: MOTION_FIT,
       availableActions: AVAILABLE_ACTIONS,
       solve: applyGrassShrimpMotion,
     },
@@ -307,7 +306,14 @@ export function buildVisual(ctx = {}) {
   partMat(r.bone, 'cephalothorax', 'root', [0, 17, 12], [-10, 10, cephaloBackPlug.from - 2], [10, 27, 42], ({ point, clear, rod, loft }) => {
     loft(profile, 2, 21, reedShell);
     cephaloBackPlug.draw(loft, pal.jadeShell);
-    loft(profile, 20, 32, mouth.upper);
+    loft(profile, 20, 32, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === mouth.meta.throat || c === pal.oralPalateHex || c === pal.oralGumHex) {
+        return reedShell(x, y, z, v);
+      }
+      return c;
+    });
     // Finely serrated upturned grass-shrimp rostrum
     rod([[0, 20.2, 23, 1.4], [0, 21.8, 31, 1.1], [0, 23.4, 39, 0.8]], pal.jadePale);
     for (let z = 24; z <= 37; z += 2) {
@@ -320,8 +326,8 @@ export function buildVisual(ctx = {}) {
         for (const y of [19, 20, 21]) {
           for (const z of [26, 27, 28]) {
             clear(s * dx, y, z);
-            if (z === 28 && dx === 6 && y === 20) continue;
-            const col = z === 28 && y === 21 && dx === 6 ? 0xecfff2 : 0x101414;
+            if (dx === 7 || z === 28) continue;
+            const col = z === 27 && y === 21 && dx === 6 ? 0xecfff2 : 0x101414;
             point(s * dx, y, z, col, 'eye_cornea');
           }
         }
@@ -332,15 +338,66 @@ export function buildVisual(ctx = {}) {
         }
       }
     }
+    // Interior-only sealed throat bulkhead (z = 20) + enclosed vaulted palate cavity (z = 24..26)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 13; y <= 17; y++) point(x, y, 20, mouth.meta.throat);
+      point(x, 12, 20, pal.legJade(x, 12, 20));
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 13; y <= 17; y++) point(s * 3, y, 20, pal.jadeShell(s * 3, y, 20));
+    }
+    for (let z = 24; z <= 26; z++) {
+      for (let y = 10; y < 18; y++) clear(0, y, z);
+      point(0, 18, z, pal.oralPalateHex);
+      point(0, 19, z, pal.jadePale(0, 19, z));
+      for (const s of [-1, 1]) {
+        for (let y = 10; y < 16; y++) clear(s, y, z);
+        for (let y = 16; y <= 18; y++) point(s, y, z, pal.jadeShell(s, y, z));
+        for (let y = 10; y < 15; y++) clear(s * 2, y, z);
+        for (let y = 15; y <= 18; y++) point(s * 2, y, z, pal.jadeShell(s * 2, y, z));
+      }
+    }
+    point(0, 18, 27, pal.jadePale(0, 18, 27));
+    for (let z = 27; z <= 33; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 13; y <= 15; y++) clear(x, y, z);
+      }
+    }
   });
 
   // 2. Articulated Mouthparts & Maxillipeds (OralSculpt lower jaw)
-  part('jaw', 'cephalothorax', jawHinge, [-5, 10, 18], [5, 19, 33], ({ point, rod, loft }) => {
-    loft(profile, 20, 32, mouth.lower);
-    box(point, -2, 13, 21, 2, 14, 29, pal.legJade);
-    for (const s of [-1, 1]) {
-      rod([[s * 2.0, 13.5, 25, 0.9], [s * 2.6, 11.4, 30, 0.8]], pal.jadePale);
+  part('jaw', 'cephalothorax', jawHinge, [-5, 10, 20], [5, 19, 33], ({ point, rod, loft }) => {
+    const troughAt = (x) => (Math.abs(x) === 2 ? 14 : 12);
+    const safePt = (x, y, z, col) => {
+      if (z >= 24 && z <= 26 && Math.abs(x) <= 2 && y > troughAt(x)) return;
+      point(x, y, z, col);
+    };
+    for (let z = 20; z <= 22; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 14; y <= 16; y++) point(x, y, z, pal.legJade(x, y, z));
+      }
     }
+    loft(profile, 20, 32, (x, y, z, v, u, depth) => {
+      if (z >= 24 && z <= 26 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === pal.oralTongueHex || c === pal.oralGumHex) return reedShell(x, y, z, v);
+      return c;
+    });
+    box(safePt, -2, 11, 21, 2, 13, 29, pal.legJade);
+    for (const s of [-1, 1]) {
+      rod([[s * 2.0, 12.5, 25, 0.8], [s * 2.6, 11.2, 30, 0.8]], pal.jadePale);
+    }
+    for (let z = 24; z <= 26; z++) {
+      point(0, 11, z, pal.legJade(0, 11, z));
+      point(0, 12, z, pal.oralTongueHex);
+      for (const s of [-1, 1]) {
+        point(s, 11, z, pal.legJade(s, 11, z));
+        point(s, 12, z, pal.legJade(s, 12, z));
+        for (let y = 11; y <= 14; y++) point(s * 2, y, z, pal.jadeShell(s * 2, y, z));
+      }
+    }
+    point(0, 12, 27, pal.legJade(0, 12, 27));
   });
 
   // 3. Long Flowing Grass-Shrimp Antennae (antenna_L, antenna_R)
@@ -424,11 +481,12 @@ export function buildVisual(ctx = {}) {
         `leg_${lp.key}${side}`,
         'cephalothorax',
         [s * 4, 12, lp.zHip],
-        [Math.min(s * 4, fx) - 3, 0, Math.min(lp.zHip, lp.zFoot) - 3],
-        [Math.max(s * 4, fx) + 3, 15, Math.max(lp.zHip, lp.zFoot) + 3],
+        [Math.min(s * 2, fx) - 3, 0, Math.min(lp.zHip, lp.zFoot) - 3],
+        [Math.max(s * 2, fx) + 3, 18, Math.max(lp.zHip, lp.zFoot) + 3],
         ({ point, rod }) => {
           rod(
             [
+              [s * 2.5, 16.0, lp.zHip, 1.6],
               [s * 4.2, 12.6, lp.zHip, 1.2],
               [fx, 7.0, lp.zFoot, 1.1],
               [fx, 2.0, lp.zFoot, 1.05],

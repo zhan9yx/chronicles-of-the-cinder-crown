@@ -73,30 +73,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.076, 0.095, 0.076]),
-      max: Object.freeze([-0.019, 0.19, 0.152]),
+      min: Object.freeze([-0.057, 0.114, 0.076]),
+      max: Object.freeze([-0.019, 0.152, 0.095]),
     }),
-    center: Object.freeze([-0.0475, 0.1425, 0.1235]),
+    center: Object.freeze([-0.038, 0.133, 0.0855]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.019,
     pupilShape: 'GlowingCore',
-    irisHex: 0x99f6ff,
-    eyelidHex: 0x2b506e,
+    irisHex: '#99f6ff',
+    eyelidHex: '#2f7eb8',
     nocturnal: true,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.038, 0.095, 0.076]),
-      max: Object.freeze([0.095, 0.19, 0.152]),
+      min: Object.freeze([0.038, 0.114, 0.076]),
+      max: Object.freeze([0.076, 0.152, 0.095]),
     }),
-    center: Object.freeze([0.0665, 0.1425, 0.1235]),
+    center: Object.freeze([0.057, 0.133, 0.0855]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.019,
     pupilShape: 'GlowingCore',
-    irisHex: 0x99f6ff,
-    eyelidHex: 0x2b506e,
+    irisHex: '#99f6ff',
+    eyelidHex: '#2f7eb8',
     nocturnal: true,
   }),
 ]);
@@ -577,8 +577,9 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
       const nz = Math.abs(z) / Math.max(1, rz);
       const facet = Math.max(nx, nz, (nx + nz) * 0.74);
       if (facet > 1.0) return null;
-      if (z >= 4 && y >= 74 && y <= 76 && Math.abs(x) >= 2 && Math.abs(x) <= 4) {
-        return [PAL.abyssIce, 'eyelid_skin'];
+      if (Math.abs(x) >= 2 && Math.abs(x) <= 3 && y >= 74 && y <= 75) {
+        if (z >= 5) return null;
+        if (z === 3) return [PAL.abyssIce, 'eyelid_skin'];
       }
       if (z >= 5 && y === 70 && Math.abs(x) <= 2) {
         return [runeGlow(x, y, z), 'emissive_rune'];
@@ -586,14 +587,12 @@ export function buildIceElementalBaseRig(id = ASSET_ID, ctx = {}) {
       return [facet > 0.88 ? iceEdge(x, y, z) : iceBody(x, y, z), 'translucent_crystal'];
     }, 'translucent_crystal');
 
-    // Turn 24 ocular semantic separation: brow/orbital rim (`eyelid_skin`) & luminous frost eyes (`eye_cornea`)
+    // Option B ocular separation: flush glacial upper brow (`eyelid_skin`) & 1-voxel recessed frost eyes (`eye_cornea`)
     for (const side of [-1, 1]) {
-      const ex = side * 3;
-      box(ex - 1, 73, 5, ex + 1, 73, 7, PAL.browIce, 'eyelid_skin');
-      box(ex - 1, 77, 5, ex + 1, 77, 7, PAL.browIce, 'eyelid_skin');
-      point(ex + side, 75, 6, PAL.abyssIce, 'eyelid_skin');
-      box(side * 2, 74, 5, side * 4, 76, 7, (x, y, z) => {
-        if (y === 75 && Math.abs(x) === 3) return [coreGlareHex, 'eye_cornea'];
+      box(side * 2, 76, 4, side * 2, 76, 6, iceDeep, 'eyelid_skin');
+      box(side * 3, 76, 4, side * 3, 76, 5, iceDeep, 'eyelid_skin');
+      box(side * 2, 74, 4, side * 3, 75, 4, (x, y, z) => {
+        if (y === 75 && Math.abs(x) === 2) return [coreGlareHex, 'eye_cornea'];
         return [runeWhite(x, y, z), 'eye_cornea'];
       }, 'eye_cornea');
     }

@@ -25,6 +25,7 @@ import {
   hasLiveExpressionAdapter,
   hasLiveWardrobeAdapter,
   hasLiveWeatherAdapter,
+  isDualVariantAsset,
   isHiddenReplacement,
   matchesCapabilityFilter,
 } from './showcase/PreviewCapabilities.js';
@@ -527,6 +528,14 @@ export function parseViewerUrlParams(search = '') {
         ? false
         : null;
 
+  const rawVariant = String(qs.get('variant') || '').trim().toLowerCase();
+  const variant =
+    rawVariant === 'v1' || rawVariant === 'primary'
+      ? 'v1'
+      : rawVariant === 'v2' || rawVariant === 'variantb' || rawVariant === 'b'
+        ? 'v2'
+        : null;
+
   return {
     preset,
     auditIndex,
@@ -547,7 +556,77 @@ export function parseViewerUrlParams(search = '') {
     source,
     neutralIndex,
     compareLegacy,
+    variant,
   };
+}
+
+export function resolveStyleVariantEntry(entry, styleVariant = 'v1') {
+  if (!entry || typeof entry !== 'object') return entry;
+  const sv = entry.styleVariants;
+  if (!sv || typeof sv !== 'object' || !sv.v1 || !sv.v2) return entry;
+  const normalized = styleVariant === 'v2' || styleVariant === 'variantB' ? 'v2' : 'v1';
+  return sv[normalized] || entry;
+}
+
+export function describeStyleVariantStatus(entry, styleVariant = 'v1') {
+  if (!entry || typeof entry !== 'object') return null;
+  const sv = entry.styleVariants;
+  const isDual = Boolean(sv && typeof sv === 'object' && sv.v1 && sv.v2);
+  if (isDual) {
+    const active = styleVariant === 'v2' || styleVariant === 'variantB' ? 'v2' : 'v1';
+    if (active === 'v1') {
+      const v1 = sv.v1;
+      const hasAtomic = Boolean(v1?.atomicSpec && v1.atomicSpec.version === 1);
+      const hasRoomKit = Object.prototype.hasOwnProperty.call(v1, 'roomKit') && Boolean(v1.roomKit);
+      const fullStandard = hasAtomic && hasRoomKit;
+      return Object.freeze({
+        isDualVariant: true,
+        activeVariant: 'v1',
+        fullStandard,
+        pillTone: fullStandard ? 'standard' : 'pending',
+        pillText: fullStandard ? '版本 1 原精雕 | 全标准' : '版本 1 原精雕 | 交互接口待补全',
+        detailLabel: '版本 1 (主风格)',
+      });
+    }
+    const v2 = sv.v2;
+    const parts = [];
+    if (Object.prototype.hasOwnProperty.call(v2, 'roomKit') && v2.roomKit) parts.push('含房间套件');
+    const kineticCount = Array.isArray(v2?.kineticParts) ? v2.kineticParts.length : 0;
+    if (kineticCount > 0) parts.push(`${kineticCount} 处可动件`);
+    if (v2?.atomicSpec && v2.atomicSpec.version === 1) parts.push('含交互端口');
+    const fluidCount =
+      (Array.isArray(v2?.fluidContainers) ? v2.fluidContainers.length : 0) +
+      (Array.isArray(v2?.fluidSources) ? v2.fluidSources.length : 0) +
+      (Array.isArray(v2?.hydroRotors) ? v2.hydroRotors.length : 0);
+    if (fluidCount > 0) parts.push(`${fluidCount} 处流体接口`);
+    return Object.freeze({
+      isDualVariant: true,
+      activeVariant: 'v2',
+      fullStandard: true,
+      pillTone: 'variant-b',
+      pillText: parts.length ? `版本 2 变体 B | ${parts.join('、')}` : '版本 2 变体 B',
+      detailLabel: '版本 2 (变体 B)',
+    });
+  }
+
+  const isSingleLaPrimary = Boolean(
+    entry.craftTier === 'v3_mastercraft' &&
+      (entry.category === 'building' || entry.category === 'complex' || entry.buildingMeta) &&
+      (entry.spec || entry.shellSpec) &&
+      (entry.budget?.voxelSizeMeters ?? 0) >= 0.06
+  );
+  if (!isSingleLaPrimary) return null;
+  const hasAtomic = Boolean(entry.atomicSpec && entry.atomicSpec.version === 1);
+  const hasRoomKit = Object.prototype.hasOwnProperty.call(entry, 'roomKit') && Boolean(entry.roomKit);
+  const fullStandard = hasAtomic && hasRoomKit;
+  return Object.freeze({
+    isDualVariant: false,
+    activeVariant: 'v1',
+    fullStandard,
+    pillTone: fullStandard ? 'standard' : 'pending',
+    pillText: fullStandard ? '版本 1 原精雕 | 全标准' : '版本 1 原精雕 | 交互接口待补全',
+    detailLabel: '版本 1 (主风格)',
+  });
 }
 
 export function countInteractionSocketsAndRooms(entry, builtHandle = null) {
@@ -1286,6 +1365,11 @@ export class AssetMuseumViewer {
     this._liveWeatherCount = 0;
     this._liveExpressionCount = 0;
     this._liveWardrobeCount = 0;
+    this._dualVariantCount = 0;
+    this.activeStyleVariant = 'v1';
+    this._requestedStyleVariant = null;
+    this._overrideNextVariant = null;
+    this._lastRenderedAssetId = null;
     this.activeHiddenNotice = null;
     this._lastStageBoxHtml = '';
     this._selectionToken = 0;
@@ -1438,6 +1522,10 @@ export class AssetMuseumViewer {
     this._refreshCapabilitySelectOptions();
     this._syncAdvancedSettingsUi();
     this._requestedAssetId = p.asset;
+    this._requestedStyleVariant = p.variant || null;
+    if (p.variant) {
+      this.activeStyleVariant = p.variant;
+    }
     this._requestedAudit12 = p.preset === 'audit12';
     this._requestedAuditIndex = p.auditIndex;
   }
@@ -1469,7 +1557,7 @@ export class AssetMuseumViewer {
       legacyAssetId: String(item.entry.id || ''),
       displayName: String(item.entry.name || item.entry.id || ''),
       sourceMode: 'legacy',
-      variant: 'default',
+      variant: isDualVariantAsset(item) ? this.activeStyleVariant : 'default',
       partId: selection.partId ? String(selection.partId) : null,
       socketId: selection.socketId ? String(selection.socketId) : null,
       canMapToLegacy: true,
@@ -1652,9 +1740,90 @@ export class AssetMuseumViewer {
     }
     const capEl = typeof document !== 'undefined' ? document.getElementById('capability-select') : null;
     if (capEl && capEl.value !== valid) capEl.value = valid;
+    this._syncDualVariantFilterUi();
     this._applyFilter(true);
     if (this.filteredEntries.length > 0 && (this.currentIndex < 0 || this.currentIndex >= this.filteredEntries.length)) {
       this._selectFilteredIndex(0);
+    }
+  }
+
+  async setStyleVariant(variant, { forceDispose = true } = {}) {
+    const item = this.currentItem;
+    if (!item || !isDualVariantAsset(item)) {
+      return { ok: false, reason: 'not_dual_variant' };
+    }
+    const next = variant === 'v2' || variant === 'variantB' ? 'v2' : 'v1';
+    if (next === this.activeStyleVariant && this.activeConverted) {
+      this._syncStyleVariantUi(item);
+      return { ok: true, id: item.entry.id, variant: next, unchanged: true };
+    }
+    this.activeStyleVariant = next;
+    this._clearActiveVisual(Boolean(forceDispose));
+    this._syncUrlState();
+    const ok = await this._renderHydratedEntry(item, this._selectionToken);
+    if (!ok) {
+      return { ok: false, id: item.entry.id, variant: next, error: '变体切换已取消或构建失败' };
+    }
+    return {
+      ok: true,
+      id: item.entry.id,
+      variant: this.activeStyleVariant,
+      stats: this.activeConverted?.stats || null,
+      telemetry: this.activeTelemetry || null,
+    };
+  }
+
+  _syncDualVariantFilterUi() {
+    if (typeof document === 'undefined') return;
+    const btn = document.getElementById('btn-filter-dual-variant');
+    const countEl = document.getElementById('dual-variant-count');
+    const count = this._dualVariantCount ?? 0;
+    if (countEl) {
+      countEl.textContent = String(count);
+    }
+    if (btn) {
+      const active = this.selectedCapabilityFilter === 'dual_variant';
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+  }
+
+  _syncStyleVariantUi(item = this.currentItem) {
+    if (typeof document === 'undefined') return;
+    const bar = document.getElementById('style-variant-bar');
+    const toggle = document.getElementById('style-variant-toggle');
+    const btnV1 = document.getElementById('btn-style-v1');
+    const btnV2 = document.getElementById('btn-style-v2');
+    const pill = document.getElementById('style-variant-pill');
+    if (!bar) return;
+
+    const status = item?.entry ? describeStyleVariantStatus(item.entry, this.activeStyleVariant) : null;
+    if (!status) {
+      bar.hidden = true;
+      if (pill) {
+        pill.textContent = '';
+        delete pill.dataset.tone;
+      }
+      return;
+    }
+
+    bar.hidden = false;
+    if (toggle) {
+      toggle.hidden = !status.isDualVariant;
+    }
+    if (btnV1) {
+      const isV1 = status.activeVariant === 'v1';
+      btnV1.classList.toggle('active', isV1);
+      btnV1.setAttribute('aria-pressed', String(isV1));
+    }
+    if (btnV2) {
+      const isV2 = status.activeVariant === 'v2';
+      btnV2.classList.toggle('active', isV2);
+      btnV2.setAttribute('aria-pressed', String(isV2));
+    }
+    if (pill) {
+      pill.textContent = status.pillText;
+      pill.dataset.tone = status.pillTone;
     }
   }
 
@@ -1723,6 +1892,9 @@ export class AssetMuseumViewer {
     if (options.light) {
       this.setLightPreset(options.light);
     }
+    if (options.variant === 'v1' || options.variant === 'v2' || options.variant === 'variantB' || options.variant === 'primary') {
+      this._overrideNextVariant = options.variant === 'v2' || options.variant === 'variantB' ? 'v2' : 'v1';
+    }
     if (!(await this._renderEntry(item))) return { ok: false, error: '展品已切换或加载失败' };
     if (typeof options.yaw === 'number') this.yaw = options.yaw;
     if (typeof options.pitch === 'number') this.pitch = options.pitch;
@@ -1735,6 +1907,7 @@ export class AssetMuseumViewer {
       id: item.entry.id,
       name: item.entry.name,
       packId: item.packId,
+      variant: this.activeStyleVariant,
       stats: this.activeConverted?.stats || null,
       telemetry: this.activeTelemetry || null,
     };
@@ -2002,6 +2175,16 @@ export class AssetMuseumViewer {
     document.getElementById('capability-select')?.addEventListener('change', (e) => {
       this.setCapabilityFilter(e.target.value || 'all');
     });
+    document.getElementById('btn-filter-dual-variant')?.addEventListener('click', () => {
+      const next = this.selectedCapabilityFilter === 'dual_variant' ? 'all' : 'dual_variant';
+      this.setCapabilityFilter(next);
+    });
+    document.getElementById('btn-style-v1')?.addEventListener('click', () => {
+      this.setStyleVariant('v1');
+    });
+    document.getElementById('btn-style-v2')?.addEventListener('click', () => {
+      this.setStyleVariant('v2');
+    });
 
     document.getElementById('btn-open-advanced')?.addEventListener('click', () => {
       this.openAdvancedSettings();
@@ -2212,13 +2395,17 @@ export class AssetMuseumViewer {
       if (optDef.advancedOnly && !this.showHiddenReplacements) continue;
       const opt = document.createElement('option');
       opt.value = optDef.id;
-      opt.textContent = optDef.label;
+      opt.textContent =
+        optDef.id === 'dual_variant' && (this._dualVariantCount ?? 0) > 0
+          ? `${optDef.label} (${this._dualVariantCount})`
+          : optDef.label;
       if (frag) frag.appendChild(opt);
       else nodes.push(opt);
     }
     if (frag && typeof capSelect.replaceChildren === 'function') capSelect.replaceChildren(frag);
     else if (typeof capSelect.replaceChildren === 'function') capSelect.replaceChildren(...nodes);
     capSelect.value = this.selectedCapabilityFilter || 'all';
+    this._syncDualVariantFilterUi();
   }
 
   _refreshPackSelectOptions() {
@@ -2316,9 +2503,20 @@ export class AssetMuseumViewer {
         url.searchParams.set('preset', 'audit12');
         url.searchParams.set('index', String(Math.max(0, this.currentIndex)));
         url.searchParams.delete('asset');
+        url.searchParams.delete('variant');
       } else {
         url.searchParams.delete('preset');
         url.searchParams.delete('index');
+        if (this.currentItem && isDualVariantAsset(this.currentItem)) {
+          if (this.activeStyleVariant === 'v2' || url.searchParams.has('variant')) {
+            if (this.currentItem.entry?.id) {
+              url.searchParams.set('asset', this.currentItem.entry.id);
+            }
+            url.searchParams.set('variant', this.activeStyleVariant);
+          }
+        } else {
+          url.searchParams.delete('variant');
+        }
       }
       window.history.replaceState(null, '', url.toString());
     } catch (_err) {}
@@ -2342,6 +2540,8 @@ export class AssetMuseumViewer {
           assetId,
           name: item.entry.name || assetId,
           auditLabel: auditMeta ? `#${String(auditMeta.index + 1).padStart(2, '0')}` : '',
+          variantBadgeLabel: isDualVariantAsset(item) ? 'V1+V2' : '',
+          variantBadgeTitle: '双变体建筑：默认版本 1 原精雕，可切换版本 2 变体 B',
           tierClass: badge.cls,
           tierLabel: badge.label,
           domainLabel,
@@ -2447,6 +2647,7 @@ export class AssetMuseumViewer {
       item.hasLiveWeather = decoded.hasLiveWeather;
       item.hasLiveExpression = decoded.hasLiveExpression;
       item.hasLiveWardrobe = decoded.hasLiveWardrobe;
+      item.hasDualVariant = decoded.hasDualVariant;
       item.hiddenByDefault = decoded.hiddenByDefault;
     } else if (item && typeof item.capabilityFlags === 'number') {
       if (item.hasLiveExpression === undefined) {
@@ -2454,6 +2655,9 @@ export class AssetMuseumViewer {
       }
       if (item.hasLiveWardrobe === undefined) {
         item.hasLiveWardrobe = (item.capabilityFlags & CAPABILITY_FLAGS.LIVE_WARDROBE) !== 0;
+      }
+      if (item.hasDualVariant === undefined) {
+        item.hasDualVariant = (item.capabilityFlags & CAPABILITY_FLAGS.DUAL_VARIANT) !== 0;
       }
     }
     if (item && !item.packDisplayName && item.packId) {
@@ -2489,6 +2693,9 @@ export class AssetMuseumViewer {
     }
     if (item?.hasLiveWardrobe) {
       this._liveWardrobeCount = (this._liveWardrobeCount ?? 0) + 1;
+    }
+    if (item?.hasDualVariant) {
+      this._dualVariantCount = (this._dualVariantCount ?? 0) + 1;
     }
     const isRep = isHiddenReplacement(item);
     const isNonStd = isNonStandardAsset(item);
@@ -2820,6 +3027,7 @@ export class AssetMuseumViewer {
 
       this._updateTotalSummary();
       this._updateV2CoveragePill();
+      this._refreshCapabilitySelectOptions();
       this._syncAdvancedSettingsUi();
       this._setStatus('');
 
@@ -2907,9 +3115,10 @@ export class AssetMuseumViewer {
           const rawCap = classifyEntryCapabilities(rec.packId, entry, { hasBakedAO });
           const cap = capabilitiesFromFlags(rawCap.flags, rawCap.replacementSystem);
           const packDisplayName = formatPackDisplayName(rec.packId);
-          const entryVs = entry?.budget?.voxelSizeMeters;
+          const v1Entry = entry?.styleVariants?.v1 || entry;
+          const entryVs = v1Entry?.budget?.voxelSizeMeters;
           const isFallbackNonStd =
-            entry?.category === 'building' && typeof entryVs === 'number' && entryVs > 0.065;
+            v1Entry?.category === 'building' && typeof entryVs === 'number' && entryVs > 0.065;
           this._registerCatalogItem({
             packId: rec.packId,
             packDisplayName,
@@ -2926,6 +3135,7 @@ export class AssetMuseumViewer {
             hasLiveWeather: cap.hasLiveWeather,
             hasLiveExpression: cap.hasLiveExpression,
             hasLiveWardrobe: cap.hasLiveWardrobe,
+            hasDualVariant: cap.hasDualVariant,
             hiddenByDefault: cap.hiddenByDefault,
             qualityStandard: !isFallbackNonStd,
             nonStandard: isFallbackNonStd,
@@ -2937,6 +3147,7 @@ export class AssetMuseumViewer {
       this.indexedPackCount = this.loadedPacks.size;
       this._updateTotalSummary();
       this._updateV2CoveragePill();
+      this._refreshCapabilitySelectOptions();
       this._syncAdvancedSettingsUi();
 
       if (!initialVisualRendered && this._requestedAudit12) {
@@ -3206,6 +3417,22 @@ export class AssetMuseumViewer {
   _renderEntry(item) {
     if (!item) return false;
     const token = ++this._selectionToken;
+    const nextAssetId = item.entry?.id || null;
+    if (this._overrideNextVariant) {
+      this.activeStyleVariant = this._overrideNextVariant;
+      this._overrideNextVariant = null;
+    } else if (nextAssetId !== this._lastRenderedAssetId) {
+      if (
+        this._requestedStyleVariant &&
+        (!this._requestedAssetId || nextAssetId === this._requestedAssetId)
+      ) {
+        this.activeStyleVariant = this._requestedStyleVariant;
+        this._requestedStyleVariant = null;
+      } else {
+        this.activeStyleVariant = 'v1';
+      }
+    }
+    this._lastRenderedAssetId = nextAssetId;
     this.currentItem = item;
     this._clearPackStatus();
 
@@ -3252,7 +3479,12 @@ export class AssetMuseumViewer {
     this._clearActiveVisual();
     this.currentItem = item;
     this.activeViewPreset = '';
-    const { entry, packId, domain, pack, manifestRec } = item;
+    const { entry: rawEntry, packId, domain, pack, manifestRec } = item;
+    const isDual = isDualVariantAsset(item);
+    const activeVariant = isDual ? (this.activeStyleVariant === 'v2' ? 'v2' : 'v1') : 'v1';
+    this.activeStyleVariant = activeVariant;
+    const entry = resolveStyleVariantEntry(rawEntry, activeVariant);
+    this._syncStyleVariantUi(item);
 
     const cached = this.showcaseExperience?.tryRestoreCachedEntry(item) || null;
     let converted = null;
@@ -3499,6 +3731,7 @@ export class AssetMuseumViewer {
     }
 
     this._updateHiddenEntryBanner?.(item);
+    this._syncStyleVariantUi(item);
     this._renderInspectorPanel(item, telemetry, buildError);
     this.showcaseExperience?.onViewerContextChanged?.();
     this.requestRender?.({ shadow: true });
@@ -3519,8 +3752,10 @@ export class AssetMuseumViewer {
     const entry = item?.entry || null;
     const assetId = entry?.id || 'asset-viewer';
     const packPart = item?.packId ? `&pack=${encodeURIComponent(item.packId)}` : '';
+    const variantPart =
+      item && isDualVariantAsset(item) && this.activeStyleVariant === 'v2' ? '&variant=v2' : '';
     const url = entry?.id
-      ? `./asset-viewer.html?asset=${encodeURIComponent(entry.id)}${packPart}&spin=0`
+      ? `./asset-viewer.html?asset=${encodeURIComponent(entry.id)}${packPart}${variantPart}&spin=0`
       : './asset-viewer.html';
 
     return {
@@ -3553,7 +3788,9 @@ export class AssetMuseumViewer {
   }
 
   _renderInspectorPanel(item, telemetry, buildError, { force = false } = {}) {
-    const { entry, packId, domain } = item;
+    const { entry: rawEntry, packId, domain } = item;
+    const entry = resolveStyleVariantEntry(rawEntry, this.activeStyleVariant);
+    const variantStatus = describeStyleVariantStatus(rawEntry, this.activeStyleVariant);
 
     const nameEl = document.getElementById('insp-name');
     const subEl = document.getElementById('insp-sub');
@@ -3691,10 +3928,17 @@ export class AssetMuseumViewer {
               <div class="subv">该展品正在等待精度与细节升级，默认目录已隐藏。可在「设置 / 高级」中开启显示。</div>
             </div>`
           : '';
+      const variantBox = variantStatus
+        ? `<div class="stat-box">
+            <div class="k">建筑风格版本</div>
+            <div class="v">${escapeHtml(variantStatus.detailLabel)}</div>
+            <div class="subv">${escapeHtml(variantStatus.pillText)}</div>
+          </div>`
+        : '';
       const stageBoxHtml = this._renderStageInspectionHtml();
       const stageBox = `<div id="insp-stage-box">${stageBoxHtml}</div>`;
       this._lastStageBoxHtml = stageBoxHtml;
-      statsEl.innerHTML = `${hiddenBox}${nonStdBox}${stageBox}${live}${walls}
+      statsEl.innerHTML = `${hiddenBox}${nonStdBox}${variantBox}${stageBox}${live}${walls}
         <div class="stat-box">
           <div class="k">烘焙顶点 AO</div>
           <div class="v ${aoCls}">${escapeHtml(telemetry.bakedAoLabelZh)}</div>

@@ -84,30 +84,30 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.034, 0.0068, 0.0204]),
-      max: Object.freeze([-0.0204, 0.034, 0.0476]),
+      min: Object.freeze([-0.0272, 0.0068, 0.0204]),
+      max: Object.freeze([-0.0136, 0.034, 0.0476]),
     }),
-    center: Object.freeze([-0.0272, 0.0204, 0.034]),
+    center: Object.freeze([-0.0204, 0.0204, 0.034]),
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.0068,
     pupilShape: 'Round',
     irisHex: 0x17181c,
-    eyelidHex: 0xdcd6c8,
+    eyelidHex: 0x1c1e22,
     nocturnal: false,
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.0272, 0.0068, 0.0204]),
-      max: Object.freeze([0.0408, 0.034, 0.0476]),
+      min: Object.freeze([0.0204, 0.0068, 0.0204]),
+      max: Object.freeze([0.034, 0.034, 0.0476]),
     }),
-    center: Object.freeze([0.034, 0.0204, 0.034]),
+    center: Object.freeze([0.0272, 0.0204, 0.034]),
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.0068,
     pupilShape: 'Round',
     irisHex: 0x17181c,
-    eyelidHex: 0xdcd6c8,
+    eyelidHex: 0x1c1e22,
     nocturnal: false,
   }),
 ]);
@@ -341,10 +341,11 @@ const CREATURE_META = Object.freeze({
  * ========================================================================== */
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 34, 21];
+  const jawHinge = [0, 34, 17];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
     lodStep: 2,
+    oral: { back: 18, tip: 23, palate: 0xd4847e, tongue: 0xe29892, throat: 0x4a1f26 },
     limits: WOODPECKER_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? WOODPECKER_MOTION_FIT,
     motionProfile: ctx.motionProfile ?? WOODPECKER_MOTION_PROFILE,
@@ -545,22 +546,40 @@ export function buildVisual(ctx = {}) {
         }
       }
 
-      // Alert dark eyes with subtle pale eye-ring & bright specular glint (semantic eyelid + cornea)
+      // Option B recessed dark woodpecker eyes seated 1v inside skull contour with flush pied plumage rim (no goggle box)
       for (const s of [-1, 1]) {
-        for (let x = Math.min(s * 4, s * 5); x <= Math.max(s * 4, s * 5); x++) {
-          for (let y = 36; y <= 39; y++) {
-            for (let z = 18; z <= 21; z++) {
-              clearMat(x, y, z);
-              setMat(x, y, z, 0x161414, 1);
-              const isCore = y >= 37 && y <= 38 && z >= 19 && z <= 20;
-              if (isCore) {
-                const col = (y === 38 && z === 19 && Math.abs(x) === 5) ? PAL.eyeGlint : PAL.eyeDark;
-                setMat(x, y, z, col, 'eye_cornea');
-              } else if (y === 39 || y === 36 || z === 18 || z === 21) {
-                setMat(x, y, z, PAL.eyeRing, 'eyelid_skin');
-              }
+        for (let y = 36; y <= 39; y++) {
+          for (let z = 18; z <= 21; z++) {
+            const isCore = y >= 37 && y <= 38 && z >= 19 && z <= 20;
+            clearMat(s * 5, y, z);
+            if (isCore) {
+              clearMat(s * 4, y, z);
+              const col = (y === 38 && z === 19) ? PAL.eyeGlint : PAL.eyeDark;
+              setMat(s * 3, y, z, col, 'eye_cornea');
+              setMat(s * 2, y, z, 0x161414, 1);
+            } else if ((y === 39 || y === 36) && z >= 19 && z <= 20) {
+              const lidCol = y === 39 ? PAL.blackJet : PAL.whiteSnow;
+              setMat(s * 4, y, z, lidCol, 'eyelid_skin');
+              setMat(s * 3, y, z, lidCol, 'eyelid_skin');
+            } else if ((z === 18 || z === 21) && y >= 37 && y <= 38) {
+              setMat(s * 4, y, z, shadeWoodpeckerHead(s * 4, y, z), 1);
             }
           }
+        }
+      }
+
+      // Interior-only throat bulkhead at z = 17 (enclosed in round skull) + vaulted interior palate at z = 20
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 32; y <= 36; y++) point(x, y, 17, 0x4a1f26);
+        point(x, 31, 17, PAL.whiteSnow);
+        const ax = Math.abs(x);
+        const roofY = ax === 0 ? 36 : ax === 1 ? 34 : 33;
+        for (let y = 30; y < roofY; y++) clearMat(x, y, 20);
+        if (ax === 0) {
+          point(0, roofY, 20, 0xd4847e);
+          point(0, roofY + 1, 20, PAL.blackJet);
+        } else {
+          for (let y = roofY; y <= 36; y++) point(x, y, 20, PAL.whiteSnow);
         }
       }
     }
@@ -573,11 +592,25 @@ export function buildVisual(ctx = {}) {
     'jaw',
     'head',
     jawHinge,
-    [evenLo(-3), evenLo(32), evenLo(20)],
+    [evenLo(-3), evenLo(30), evenLo(17)],
     [3, 35, 31],
     ({ point }) => {
-      for (let z = 20; z <= 29; z++) {
-        const col = z === 20 ? PAL.whiteSnow : z >= 28 ? PAL.beakTip : PAL.beakDark;
+      // Solid TMJ hinge anchor inside head throat bulkhead
+      for (let z = 17; z <= 19; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 33; y <= 35; y++) point(x, y, z, PAL.whiteSnow);
+        }
+      }
+      // Interior-only cupped tongue trough at z = 20 enclosed by white throat chin & cheek walls
+      point(0, 31, 20, PAL.whiteSnow);
+      point(0, 32, 20, 0xe29892);
+      for (const s of [-1, 1]) {
+        for (let y = 31; y <= 34; y++) point(s, y, 20, PAL.whiteSnow);
+      }
+      point(0, 32, 21, PAL.whiteSnow);
+      // Clean untouched dark-slate lower chisel beak (z = 21..29)
+      for (let z = 21; z <= 29; z++) {
+        const col = z >= 28 ? PAL.beakTip : PAL.beakDark;
         if (z <= 24) {
           for (let y = 33; y <= 34; y++) {
             for (let x = -1; x <= 1; x++) {

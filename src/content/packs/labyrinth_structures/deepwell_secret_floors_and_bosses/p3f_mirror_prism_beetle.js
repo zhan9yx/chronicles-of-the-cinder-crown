@@ -413,6 +413,14 @@ export function buildVisual(ctx = {}) {
     const loX = s < 0 ? -20 : 0;
     const hiX = s < 0 ? 0 : 20;
     partMat(`elytron_${side}`, 'torso', [s * 4, 24, 4], [loX, 15, -33], [hiX, 36, 7], ({ point }) => {
+      // Embedded hinge socket anchored into torso so bite/roar poses never expose a seam gap
+      for (let z = 0; z <= 6; z++) {
+        for (let y = 17; y <= 25; y++) {
+          for (let ax = 1; ax <= 7; ax++) {
+            point(s * ax, y, z, shadeChitin(s * ax, y, z));
+          }
+        }
+      }
       for (let z = -31; z <= 5; z++) {
         const [cy, rx, ry] = BEETLE_PROFILE(Math.max(-34, Math.min(34, z)));
         const zBand = Math.floor((z + 31) / 6); // 6 longitudinal facet bands
@@ -457,19 +465,46 @@ export function buildVisual(ctx = {}) {
 
   // 5. HEAD: Armored cephalon with oralSculpt upper cavity, bifurcated mirror-prism horn, glowing eyes & antennae
   partMat('head', 'torso', [0, 15, 14], [-14, 10, 8], [14, 38, 43], ({ point, rod, loft }) => {
+    const isOral = (c) => c === mouth.meta.throat || c === PAL.palate || c === PAL.gum || c === PAL.tongue;
     plugHead.draw(loft, (x, y, z) => shadeChitin(x, y, z));
 
     loft(BEETLE_PROFILE, 14, 33, (x, y, z, v, u, depth) => {
+      if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 16 : ax === 1 ? 14 : 13;
+        if (y < yRoof) return null;
+        if (y === yRoof && ax === 0) return PAL.palate;
+        return shadeChitin(x, y, z);
+      }
       if (z >= 21) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
+        if (isOral(oral)) return shadeChitin(x, y, z);
       }
       if (v > 0.35) return [shadeIridescentRib(x, y, z), 'iridescent_scale'];
       return shadeChitin(x, y, z);
     });
+    for (let z = 29; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax === 0 ? 16 : ax === 1 ? 14 : 13;
+        if (ax === 0) {
+          point(0, yRoof, z, PAL.palate);
+          point(0, yRoof + 1, z, shadeChitin(0, yRoof + 1, z));
+        } else {
+          for (let y = yRoof; y <= 16; y++) point(x, y, z, shadeChitin(x, y, z));
+        }
+      }
+    }
+    for (let z = 31; z <= 33; z++) {
+      point(0, 16, z, shadeChitin(0, 16, z));
+    }
 
     mouth.dentition({ point }, true);
+    // Interior-only sealed dark throat bulkhead at z = 22
+    for (let y = 10; y <= 14; y++) {
+      for (let x = -2; x <= 2; x++) point(x, y, 22, mouth.meta.throat);
+    }
 
     // Bifurcated rhinoceros-beetle mirror-prism horn sweeping up and forward (translucent crystal + glowing core)
     rod(
@@ -536,8 +571,36 @@ export function buildVisual(ctx = {}) {
   });
 
   // 6. JAW: Independent articulated lower mandibles carved by oralSculpt + twin serrated crystal pincers
-  part('jaw', 'head', [0, 12, 22], [-12, 8, 20], [12, 16, 40], ({ point, rod, loft }) => {
-    loft(BEETLE_PROFILE, 21, 33, mouth.lower);
+  part('jaw', 'head', [0, 12, 22], [-12, 7, 20], [12, 16, 40], ({ point, rod, loft }) => {
+    const isOral = (c) => c === mouth.meta.throat || c === PAL.palate || c === PAL.gum || c === PAL.tongue;
+    loft(BEETLE_PROFILE, 21, 33, (x, y, z, v, u, depth) => {
+      if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
+        const ax = Math.abs(x);
+        const troughY = ax === 0 ? 10 : ax === 1 ? 11 : 13;
+        if (y > troughY) return null;
+      }
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOral(c) ? shadeChitin(x, y, z) : c;
+    });
+    for (let z = 29; z <= 30; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const troughY = ax === 0 ? 10 : ax === 1 ? 11 : 13;
+        point(x, 9, z, shadeChitin(x, 9, z));
+        if (ax === 0) {
+          point(0, troughY, z, PAL.tongue);
+        } else {
+          for (let y = 10; y <= troughY; y++) point(x, y, z, shadeChitin(x, y, z));
+        }
+      }
+    }
+    for (let z = 31; z <= 33; z++) {
+      point(0, 10, z, shadeChitin(0, 10, z));
+    }
+    for (let x = -2; x <= 2; x++) {
+      point(x, 9, 22, shadeChitin(x, 9, 22));
+    }
     mouth.dentition({ point }, false);
 
     // Twin inward-curving crystal-edged beetle mandibles

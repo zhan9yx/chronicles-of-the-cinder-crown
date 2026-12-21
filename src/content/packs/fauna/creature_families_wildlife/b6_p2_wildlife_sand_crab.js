@@ -144,7 +144,7 @@ export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
 export const CRAB_MOTION_PROFILE = Object.freeze({
   archetype: 'crustacean_arachnid',
   idle: 'forage',
-  strideHz: 2.1,
+  strideHz: 1.95,
   sway: 0.045,
   lateral: 0.042,
   counter: 0.03,
@@ -533,19 +533,22 @@ export function buildVisual(ctx = {}) {
           ],
           PAL.stalkTan
         );
-        // Glossy dark compound eye bulb atop stalk + eyelid rim collar
+        // Option B recessed compound eye bulb (z = 11) beneath overhanging chitin brow/rim (z = 11..12)
         const bx = Math.round(ex + s * 1.2);
         for (let dx = -1; dx <= 1; dx++) {
           point(bx + dx, 19, 11, PAL.stalkTan, 'eyelid_skin');
+          point(bx + dx, 19, 12, PAL.stalkTan, 'eyelid_skin');
+          point(bx + dx, 22, 11, PAL.stalkTan, 'eyelid_skin');
+          point(bx + dx, 22, 12, PAL.stalkTan, 'eyelid_skin');
           point(bx + dx, 20, 10, PAL.stalkTan, 'eyelid_skin');
+          point(bx + dx, 21, 10, PAL.stalkTan, 'eyelid_skin');
         }
         for (let dy = 0; dy <= 1; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
             point(bx + dx, 20 + dy, 11, PAL.eyeDark, 'eye_cornea');
-            point(bx + dx, 20 + dy, 12, PAL.eyeDark, 'eye_cornea');
           }
         }
-        point(bx, 21, 12, PAL.eyeGlint, 'eye_cornea');
+        point(bx, 21, 11, PAL.eyeGlint, 'eye_cornea');
       }
     );
   }

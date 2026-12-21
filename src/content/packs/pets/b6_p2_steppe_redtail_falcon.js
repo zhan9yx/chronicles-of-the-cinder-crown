@@ -438,6 +438,7 @@ export function build(ctx = {}) {
   const tailToTorsoPlug = loftSocketPlug(BODY_PROFILE, -15, 1, 0.24, 2);
 
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'avian', ctx, {
+    oral: { back: 16, tip: 22, throat: 0x5c363e, palate: 0x8f4d57, tongue: 0xc97b84 },
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -449,7 +450,7 @@ export function build(ctx = {}) {
   });
   const _origBone = builder.bone.bind(builder);
   builder.bone = (boneName, parentName, pivot, dims, origin, drawFn) => {
-    if (boneName !== 'head' || typeof drawFn !== 'function') {
+    if ((boneName !== 'head' && boneName !== 'jaw') || typeof drawFn !== 'function') {
       return _origBone(boneName, parentName, pivot, dims, origin, drawFn);
     }
     return _origBone(boneName, parentName, pivot, dims, origin, (g) => {
@@ -473,6 +474,36 @@ export function build(ctx = {}) {
           g.clear(gx, gy, gz);
         }
       };
+      if (boneName === 'jaw') {
+        for (let z = 15; z <= 17; z++) {
+          for (let x = -2; x <= 2; x++) {
+            for (let y = 39; y <= 41; y++) stampSem(x, y, z, FEATHER_CREAM(x, y, z), 1);
+          }
+        }
+        for (let z = 18; z <= 19; z++) {
+          for (let x = -2; x <= 2; x++) {
+            const ax = Math.abs(x);
+            const yTop = ax <= 1 ? 39 : 41;
+            for (let y = yTop + 1; y <= 42; y++) clearSem(x, y, z);
+            if (ax === 0) {
+              stampSem(0, 38, z, FEATHER_CREAM(0, 38, z), 1);
+              stampSem(0, 39, z, 0xc97b84, 1);
+            } else if (ax === 1) {
+              stampSem(x, 38, z, FEATHER_CREAM(x, 38, z), 1);
+              stampSem(x, 39, z, FEATHER_CREAM(x, 39, z), 1);
+            } else {
+              stampSem(x, 39, z, FEATHER_CREAM(x, 39, z), 1);
+              stampSem(x, 40, z, FEATHER_CREAM(x, 40, z), 1);
+              stampSem(x, 41, z, FEATHER_CREAM(x, 41, z), 1);
+            }
+          }
+        }
+        for (const sx of [-1, 1]) {
+          stampSem(sx, 39, 20, FEATHER_CREAM(sx, 39, 20), 1);
+          stampSem(sx, 40, 20, BEAK_SLATE(sx, 40, 20), 1);
+        }
+        return;
+      }
       // Option B recessed eye socket cavity + solid dark backing
       for (const _es of [-1, 1]) {
         for (let _oy = 0; _oy <= 1; _oy++) {
@@ -483,23 +514,41 @@ export function build(ctx = {}) {
           stampSem(_es * 5, 43 + _oy, 15, 0x111014, 1);
         }
       }
-        for (const s of [-1, 1]) {
-          const ex = s * 5;
-          for (let ox = 0; ox <= 1; ox++) {
-            for (let oy = 0; oy <= 1; oy++) {
-              for (let oz = 0; oz <= 1; oz++) {
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                stampSem(ex + s * ox, 43 + oy, 16 + oz, isPupil ? 0x14100c : 0xf2a624, 'eye_cornea');
-              }
-            }
-          }
-          for (let ox = -1; ox <= 1; ox++) {
-            for (let oz = 0; oz <= 1; oz++) {
-              stampSem(ex + ox, 43 + 2, 16 + oz, 0x6b4c35, 'eyelid_skin');
-              stampSem(ex + ox, 43 - 1, 16 + oz, 0x6b4c35, 'eyelid_skin');
-            }
+      // Strictly enclosed interior throat bulkhead (z = 15..16) + interior-only vaulted palate (z = 18..19)
+      for (let z = 15; z <= 16; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 39; y <= 43; y++) stampSem(x, y, z, 0x5c363e, 1);
+          stampSem(x, 38, z, FEATHER_CREAM(x, 38, z), 1);
+        }
+        for (const sx of [-3, 3]) {
+          for (let y = 39; y <= 43; y++) stampSem(sx, y, z, FEATHER_BROWN(sx, y, z), 1);
+        }
+      }
+      for (let z = 18; z <= 19; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax <= 1 ? 42 : 40;
+          for (let y = 36; y < yRoof; y++) clearSem(x, y, z);
+          stampSem(x, yRoof, z, ax === 0 ? 0x8f4d57 : (ax === 1 ? CERE_YELLOW(x, yRoof, z) : FEATHER_CREAM(x, yRoof, z)), 1);
+        }
+        stampSem(0, 43, z, CERE_YELLOW(0, 43, z), 1);
+      }
+      for (let z = 19; z <= 22; z++) clearSem(0, 39, z);
+      for (const s of [-1, 1]) {
+        const ex = s * 5;
+        for (let oy = 0; oy <= 1; oy++) {
+          for (let oz = 0; oz <= 1; oz++) {
+            const isPupil = oy === 0 && oz === 1;
+            stampSem(ex, 43 + oy, 16 + oz, isPupil ? 0x14100c : 0xf2a624, 'eye_cornea');
           }
         }
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oz = 0; oz <= 1; oz++) {
+            stampSem(ex + ox, 43 + 2, 16 + oz, 0x6b4c35, 'eyelid_skin');
+            stampSem(ex + ox, 43 - 1, 16 + oz, 0x6b4c35, 'eyelid_skin');
+          }
+        }
+      }
     });
   };
 
@@ -567,7 +616,7 @@ export function build(ctx = {}) {
   });
 
   // 4. Jaw: Compact Articulated Lower Dark-Slate Raptor Beak Mandible (zero pink or teeth)
-  add('jaw', 'head', [0, 40, 18], [-3, 37, 16], [3, 42, 23], ({ point }) => {
+  add('jaw', 'head', [0, 41, 15], [-3, 37, 15], [3, 42, 23], ({ point }) => {
     for (let z = 17; z <= 19; z += 1) {
       for (let y = 39; y <= 40; y += 1) {
         for (let x = -1; x <= 1; x += 1) {

@@ -305,9 +305,9 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
 
   // Delicate nectar-sipping mouth & curled proboscis via oralSculpt
   const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 17.2, 11],
-    lip: (z) => 17.2 - 0.1 * (z - 11),
-    tip: 14,
+    hinge: [0, 17, 9],
+    lip: (z) => 17.2 - 0.1 * (z - 9),
+    tip: 17,
     skin: (x, y, z, ny) => bodyShade(x, y, z, ny),
     gum: PAL.gum,
     palate: PAL.palate,
@@ -320,7 +320,7 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
   const plugTail1 = loftSocketPlug(BODY_PROFILE, -14, -1, 0.36, 2);
 
   const kernel = rig(id, VOXEL_SIZE, 'avian', rigCtx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 12, tip: 17 },
     limits: BUTTERFLY_JOINT_LIMITS,
     motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -374,10 +374,48 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 2. HEAD (large iridescent compound eyes & oralSculpt upper mouth)
+  const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   partEye('head', 'torso', [0, 18, 8], [-6, 13, 6], [6, 23, 16], (draw, setMat, clearMat) => {
     plugHead.draw(draw.loft, PAL.obsidian);
-    draw.loft(BODY_PROFILE, 8, 14, mouth.upper);
+    draw.loft(BODY_PROFILE, 8, 14, (x, y, z, v, u, depth) => {
+      const c = mouth.upper(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? bodyShade(x, y, z, v) : c;
+    });
     mouth.dentition(draw, true);
+    // Sealed interior throat bulkhead at z = 10 wrapped in obsidian chitin so zero maroon bleeds
+    for (let y = 15; y <= 19; y++) {
+      for (let x = -2; x <= 2; x++) draw.point(x, y, 10, mouth.meta.throat);
+      draw.point(-3, y, 10, PAL.obsidian);
+      draw.point(3, y, 10, PAL.obsidian);
+    }
+    // Backing throat seal at z = 9 behind eye sockets (z = 10..13) for x = ±2, y = 17..19
+    for (const s of [-1, 1]) {
+      for (let y = 17; y <= 19; y++) {
+        draw.point(s * 2, y, 9, mouth.meta.throat);
+        draw.point(s * 3, y, 9, PAL.obsidian);
+      }
+      draw.point(s * 2, 16, 9, PAL.obsidian);
+      draw.point(s * 2, 20, 9, PAL.obsidian);
+    }
+    for (let x = -2; x <= 2; x++) {
+      draw.point(x, 14, 10, PAL.obsidian);
+      draw.point(x, 20, 10, PAL.obsidian);
+    }
+    // Interior-only vaulted palate at z = 14 shielded on +Y, ±X, and +Z by exterior obsidian head contour
+    for (let x = -2; x <= 2; x++) {
+      const ax = Math.abs(x);
+      const roofY = ax === 0 ? 19 : ax === 1 ? 17 : 16;
+      for (let y = 13; y < roofY; y++) clearMat(x, y, 14);
+      if (ax === 0) {
+        draw.point(x, roofY, 14, PAL.palate);
+        draw.point(x, roofY + 1, 14, PAL.obsidian);
+      } else {
+        for (let y = roofY; y <= 19; y++) draw.point(x, y, 14, PAL.obsidian);
+      }
+    }
+    draw.point(0, 19, 15, PAL.obsidian);
+    draw.point(0, 20, 15, PAL.obsidian);
     // Large rounded compound eyes with sunlit glint (semantic eyelid rim + exposed cornea)
     for (const s of [-1, 1]) {
       for (let x = Math.min(s * 2, s * 4); x <= Math.max(s * 2, s * 4); x++) {
@@ -399,10 +437,12 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. JAW (articulated curled nectar-sipping proboscis carved by oralSculpt)
-  part('jaw', 'head', [0, 17, 11], [-3, 10, 10], [3, 19, 19], (draw) => {
+  partEye('jaw', 'head', [0, 17, 9], [-3, 10, 10], [3, 19, 19], (draw, _setMat, clearMat) => {
     draw.loft(BODY_PROFILE, 10, 14, (x, y, z, v, u, depth) => {
-      if (y < 17.2 - 0.1 * (z - 11) && Math.abs(u) >= 0.65) return PAL.obsidian;
-      return mouth.lower(x, y, z, v, u, depth);
+      if (y < 17.2 - 0.1 * (z - 9) && Math.abs(u) >= 0.65) return PAL.obsidian;
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      return isOralCol(c) ? PAL.obsidian : c;
     });
     // Delicate spiral curled proboscis unfurling forward and downward
     draw.rod(
@@ -415,17 +455,33 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
       ],
       PAL.proboscis,
     );
+    // Interior-only cupped trough at z = 14 shielded underneath, on sides, and in front by obsidian/proboscis
+    for (let x = -2; x <= 2; x++) {
+      const ax = Math.abs(x);
+      const topY = ax === 2 ? 16 : 14;
+      for (let y = topY + 1; y <= 19; y++) clearMat(x, y, 14);
+      draw.point(x, 13, 14, PAL.obsidian);
+      if (ax === 2) {
+        for (let y = 14; y <= 16; y++) draw.point(x, y, 14, PAL.obsidian);
+      } else if (ax === 1) {
+        draw.point(x, 14, 14, PAL.obsidian);
+      } else {
+        draw.point(x, 14, 14, PAL.tongue);
+      }
+    }
+    draw.point(0, 14, 15, PAL.proboscis);
   });
 
   // 4. ANTENNAE (`ear_L`, `ear_R`): Delicate sweeping club-tipped butterfly antennae
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    part(`ear_${side}`, 'head', [s * 2, 20, 12], [s * 2 - 9, 19, 11], [s * 2 + 9, 31, 23], (draw) => {
+    part(`ear_${side}`, 'head', [s * 2, 20, 12], [s * 2 - 9, 17, 9], [s * 2 + 9, 31, 23], (draw) => {
       draw.rod(
         [
-          [s * 1.8, 20.4, 12.2, 0.75],
-          [s * 4.5, 24.0, 15.8, 0.7],
-          [s * 7.2, 27.5, 19.2, 0.7],
+          [s * 1.0, 18.8, 10.4, 1.6],
+          [s * 2.0, 20.4, 12.2, 1.3],
+          [s * 4.5, 24.0, 15.8, 0.85],
+          [s * 7.2, 27.5, 19.2, 0.8],
           [s * 8.4, 29.0, 21.0, 1.15], // Clubbed antenna tip
         ],
         (x, y) => (y >= 28 ? PAL.goldBright : PAL.obsidian),
@@ -468,18 +524,24 @@ function buildBlossomButterfliesRig(id = ASSET_ID, ctx = {}) {
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const lx = s * 2.8;
+    const uLoX = s < 0 ? -7 : -1;
+    const uHiX = s < 0 ? 1 : 7;
+    const lLoX = s < 0 ? -7 : 0;
+    const lHiX = s < 0 ? 0 : 7;
 
-    part(`leg_${side}_upper`, 'torso', [lx, 14, 2], [lx - 4, 7, -3], [lx + 4, 16, 7], (draw) => {
-      draw.rod([[lx, 14.5, 2.0, 0.9], [lx + s * 1.4, 9.0, 2.6, 0.8]], PAL.obsidian);
+    part(`leg_${side}_upper`, 'torso', [s * 2, 16, 2], [uLoX, 7, -3], [uHiX, 20, 7], (draw) => {
+      draw.rod([[s * 1.0, 18.0, 2.0, 1.8], [lx, 14.5, 2.0, 1.3], [lx + s * 1.4, 9.0, 2.6, 1.0]], PAL.obsidian);
     });
 
-    part(`leg_${side}_lower`, `leg_${side}_upper`, [lx + s * 1.4, 9, 3], [lx - 4, 2, -2], [lx + 5, 11, 7], (draw) => {
-      draw.rod([[lx + s * 1.4, 9.2, 2.6, 0.8], [lx + s * 2.0, 3.0, 3.0, 0.75]], PAL.chitinDark);
+    part(`leg_${side}_lower`, `leg_${side}_upper`, [s * 4, 9, 3], [lLoX, 2, -2], [lHiX, 12, 7], (draw) => {
+      draw.rod([[lx + s * 1.2, 10.2, 2.5, 1.0], [lx + s * 1.4, 9.2, 2.6, 0.9], [lx + s * 2.0, 3.0, 3.0, 0.85]], PAL.chitinDark);
     });
 
-    part(`leg_${side}_foot`, `leg_${side}_lower`, [lx + s * 2.0, 3, 3], [lx - 4, 0, -2], [lx + 5, 5, 8], (draw) => {
+    const fLoX = s < 0 ? -8 : 0;
+    const fHiX = s < 0 ? 0 : 8;
+    part(`leg_${side}_foot`, `leg_${side}_lower`, [s * 5, 3, 3], [fLoX, 0, -2], [fHiX, 6, 8], (draw) => {
       // Slender dark chitin tarsus & twin delicate insect claws flush at y = 0..1 (survives LOD1 step=2)
-      draw.rod([[lx + s * 2.0, 3.0, 3.0, 0.8], [lx + s * 2.0, 1.0, 3.8, 0.85]], PAL.obsidian);
+      draw.rod([[lx + s * 2.0, 4.5, 3.0, 0.95], [lx + s * 2.0, 3.0, 3.0, 0.85], [lx + s * 2.0, 1.0, 3.8, 0.85]], PAL.obsidian);
       draw.rod([[lx + s * 2.0, 0.8, 3.4, 0.8], [lx + s * 1.4, 0.5, 5.2, 0.65]], PAL.chitinDark);
       draw.rod([[lx + s * 2.0, 0.8, 3.4, 0.8], [lx + s * 2.7, 0.5, 5.0, 0.65]], PAL.chitinDark);
       draw.point(Math.round(lx + s * 2.0), 0, 3, PAL.obsidian);

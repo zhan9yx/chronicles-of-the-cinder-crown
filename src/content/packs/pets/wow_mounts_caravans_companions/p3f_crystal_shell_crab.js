@@ -99,8 +99,8 @@ export const EYE_PROFILE = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.084, 0.084, 0.084], max: [-0.048, 0.108, 0.108] }, center: [-0.066, 0.096, 0.096], facing: [0, 0, 1], voxelSize: 0.012, pupilShape: 'Compound', irisHex: '#7ceeff', eyelidHex: '#9b5a68', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.06, 0.084, 0.084], max: [0.096, 0.108, 0.108] }, center: [0.078, 0.096, 0.096], facing: [0, 0, 1], voxelSize: 0.012, pupilShape: 'Compound', irisHex: '#7ceeff', eyelidHex: '#9b5a68', nocturnal: false },
+  { side: 'L', bone: 'head', bounds: { min: [-0.084, 0.084, 0.072], max: [-0.048, 0.108, 0.096] }, center: [-0.066, 0.096, 0.084], facing: [0, 0, 1], voxelSize: 0.012, pupilShape: 'Compound', irisHex: '#7ceeff', eyelidHex: '#9b5a68', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.06, 0.084, 0.072], max: [0.096, 0.108, 0.096] }, center: [0.078, 0.096, 0.084], facing: [0, 0, 1], voxelSize: 0.012, pupilShape: 'Compound', irisHex: '#7ceeff', eyelidHex: '#9b5a68', nocturnal: false },
 ]);
 
 export const MOTION_PROFILE = Object.freeze({
@@ -268,6 +268,10 @@ function createMaterialPart(rigHandle) {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
+      const clear = (x, y, z) => {
+        if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
+        else g.set(x - a, y - b, z - c, 0);
+      };
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
@@ -291,7 +295,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, clear, rod, loft });
     });
   };
 }
@@ -310,7 +314,7 @@ function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
   }
 }
 
-function stampQuartzPrism(point, x0, y0, z0, dx, dy, dz, length, baseRadius, quartzBias = false) {
+function stampQuartzPrism(point, x0, y0, z0, dx, dy, dz, length, baseRadius, quartzBias = false, useSpecialMat = true) {
   for (let i = 0; i <= length; i++) {
     const t = i / Math.max(1, length);
     const cx = x0 + dx * i;
@@ -329,7 +333,7 @@ function stampQuartzPrism(point, x0, y0, z0, dx, dy, dz, length, baseRadius, qua
             const pz = Math.round(cz + oz);
             const isHeart = d <= r * 0.42 && t > 0.2 && t < 0.85;
             const col = t > 0.82 ? PAL.quartzWhite : shadeCrystal(px, py, pz, quartzBias);
-            point(px, py, pz, col, isHeart ? 'emissive_rune' : 'translucent_crystal');
+            point(px, py, pz, col, useSpecialMat ? (isHeart ? 'emissive_rune' : 'translucent_crystal') : 1);
           }
         }
       }
@@ -342,9 +346,9 @@ export function buildVisual(ctx = {}) {
   const normalizedCtx = { ...ctx, lodLevel };
 
   const mouth = oralSculpt(CRAB_PROFILE, {
-    hinge: [0, 10, 13],
+    hinge: [0, 10, 12],
     lip: () => 10.6,
-    tip: 17,
+    tip: 18,
     baleen: false,
     skin: (x, y, z) => shadeCarapace(x, y, z),
     gum: PAL.gum,
@@ -357,7 +361,7 @@ export function buildVisual(ctx = {}) {
     availableActions: AVAILABLE_ACTIONS,
     limits: JOINT_LIMITS,
     motionFit: MOTION_FIT,
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 13, tip: 18 },
     lodStep: 2,
   });
 
@@ -405,20 +409,37 @@ export function buildVisual(ctx = {}) {
   });
 
   // 2. HEAD: Anterior rostrum + oralSculpt upper cavity + twin raised eyestalks & sensory antennules
-  partMat('head', 'torso', [0, 12, 10], [-14, 8, 7], [14, 24, 22], ({ point, rod, loft }) => {
+  partMat('head', 'torso', [0, 12, 10], [-14, 7, 7], [14, 24, 22], ({ point, clear, rod, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeCarapace(x, y, z));
 
     loft(CRAB_PROFILE, 10, 18, (x, y, z, v, u, depth) => {
-      if (z >= 13) {
+      if (z >= 12) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
-        if (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum) return oral;
       }
-      if (v > 0.45) return [shadeCarapace(x, y, z), 'iridescent_scale'];
       return shadeCarapace(x, y, z);
     });
 
     mouth.dentition({ point }, true);
+
+    // Interior-only sealed throat back-wall (z = 12) and enclosed vaulted palate roof (z = 15)
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 8; y <= 12; y++) point(x, y, 12, mouth.meta.throat);
+      point(x, 7, 12, shadeCarapace(x, 7, 12));
+    }
+    for (const s of [-1, 1]) {
+      for (let y = 8; y <= 12; y++) point(s * 3, y, 12, shadeCarapace(s * 3, y, 12));
+    }
+    for (let y = 7; y < 13; y++) clear(0, y, 15);
+    point(0, 13, 15, PAL.palate);
+    point(0, 14, 15, shadeCarapace(0, 14, 15));
+    for (const s of [-1, 1]) {
+      for (let y = 7; y < 11; y++) clear(s, y, 15);
+      for (let y = 11; y <= 13; y++) point(s, y, 15, shadeCarapace(s, y, 15));
+      for (let y = 7; y < 10; y++) clear(s * 2, y, 15);
+      for (let y = 10; y <= 13; y++) point(s * 2, y, 15, shadeCarapace(s * 2, y, 15));
+    }
+    point(0, 13, 16, shadeCarapace(0, 13, 16));
 
     // Twin protruding crab eyestalks with glossy dark eyes and emissive cyan glints
     for (const s of [-1, 1]) {
@@ -430,10 +451,15 @@ export function buildVisual(ctx = {}) {
         ],
         PAL.coralMid
       );
-      // Option B recessed compound eyestalk sockets with cornea & chitinous upper eyelid rim
-      fillBox(point, s * 6 - 1, 19, 16, s * 6 + 1, 20, 18, (x, y, z) => {
-        if (z === 16) return PAL.eyeDark;
-        if (z === 18 && y === 20 && x === s * 6) return [PAL.eyeGlint, 'eye_cornea'];
+      // Option B recessed compound eyestalk sockets with cornea (z=16..17) recessed 1v behind eyelid rim (z=16..18)
+      for (let x = s * 6 - 1; x <= s * 6 + 1; x++) {
+        for (let y = 19; y <= 20; y++) {
+          clear(x, y, 18);
+          point(x, y, 15, PAL.eyeDark);
+        }
+      }
+      fillBox(point, s * 6 - 1, 19, 16, s * 6 + 1, 20, 17, (x, y, z) => {
+        if (z === 17 && y === 20 && x === s * 6) return [PAL.eyeGlint, 'eye_cornea'];
         return [PAL.eyeDark, 'eye_cornea'];
       });
       fillBox(point, s * 6 - 1, 21, 16, s * 6 + 1, 22, 18, () => [PAL.coralMid, 'eyelid_skin']);
@@ -449,8 +475,13 @@ export function buildVisual(ctx = {}) {
   });
 
   // 3. JAW: Articulated lower crustacean mouthparts & maxillipeds via oralSculpt
-  part('jaw', 'head', [0, 10, 13], [-9, 7, 12], [9, 13, 19], ({ point, rod, loft }) => {
-    loft(CRAB_PROFILE, 13, 17, mouth.lower);
+  partMat('jaw', 'head', [0, 10, 12], [-9, 6, 11], [9, 13, 19], ({ point, clear, rod, loft }) => {
+    loft(CRAB_PROFILE, 12, 18, (x, y, z, v, u, depth) => {
+      const c = mouth.lower(x, y, z, v, u, depth);
+      if (c == null) return null;
+      if (c === PAL.tongue || c === PAL.gum) return shadeCarapace(x, y, z);
+      return c;
+    });
     mouth.dentition({ point }, false);
     // Paired lower maxilliped palps framing the mouth
     for (const s of [-1, 1]) {
@@ -462,16 +493,26 @@ export function buildVisual(ctx = {}) {
         PAL.coralMid
       );
     }
+    // Interior-only recessed tongue trough (z = 15) enclosed by sternum floor and outer jaw walls
+    for (let y = 9; y <= 13; y++) clear(0, y, 15);
+    point(0, 7, 15, shadeCarapace(0, 7, 15));
+    point(0, 8, 15, PAL.tongue);
+    for (const s of [-1, 1]) {
+      for (let y = 9; y <= 13; y++) clear(s, y, 15);
+      point(s, 7, 15, shadeCarapace(s, 7, 15));
+      point(s, 8, 15, shadeCarapace(s, 8, 15));
+      for (let y = 11; y <= 13; y++) clear(s * 2, y, 15);
+      for (let y = 7; y <= 10; y++) point(s * 2, y, 15, shadeCarapace(s * 2, y, 15));
+    }
+    point(0, 8, 16, shadeCarapace(0, 8, 16));
+    point(0, 8, 17, shadeCarapace(0, 8, 17));
   });
 
   // 4. TAIL_0: Folded armored rear crab telson + twin rear amethyst crystal buds
   partMat('tail_0', 'torso', [0, 10, -14], [-10, 7, -21], [10, 17, -11], ({ point, loft }) => {
     plugTail.draw(loft, (x, y, z) => shadeCarapace(x, y, z));
-    loft(CRAB_PROFILE, -18, -14, (x, y, z, v) => {
-      if (v > 0.35) return [shadeCarapace(x, y, z), 'iridescent_scale'];
-      return shadeCarapace(x, y, z);
-    });
-    stampQuartzPrism(point, 0, 12, -17, 0, 0.45, -0.85, 4, 1.4, false);
+    loft(CRAB_PROFILE, -18, -14, (x, y, z) => shadeCarapace(x, y, z));
+    stampQuartzPrism(point, 0, 12, -17, 0, 0.45, -0.85, 4, 1.4, false, false);
   });
 
   // 5. TWIN STOUT ARTICULATED CORAL-RED CRUSHER CLAWS (arm_L/R_upper -> arm_L/R_lower)
@@ -489,7 +530,7 @@ export function buildVisual(ctx = {}) {
         ],
         shadeCoral
       );
-      stampQuartzPrism(point, s * 17, 14, 12, s * 0.45, 0.82, 0.15, 4, 1.2, true);
+      stampQuartzPrism(point, s * 17, 14, 12, s * 0.45, 0.82, 0.15, 4, 1.2, true, false);
     });
 
     const lLoX = s < 0 ? -26 : 6;
@@ -523,7 +564,7 @@ export function buildVisual(ctx = {}) {
         PAL.clawIvory
       );
       // Amethyst crystal knuckle stud on outer claw
-      stampQuartzPrism(point, s * 20, 15, 19, s * 0.65, 0.65, 0.1, 4, 1.3, false);
+      stampQuartzPrism(point, s * 20, 15, 19, s * 0.65, 0.65, 0.1, 4, 1.3, false, false);
     });
   }
 

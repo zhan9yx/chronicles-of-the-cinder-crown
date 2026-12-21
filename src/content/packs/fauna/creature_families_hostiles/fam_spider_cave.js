@@ -719,10 +719,8 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
           }
           for (let y = roofY; y <= jy + 6; y++) {
             const col =
-              y === roofY
-                ? ax <= 2
-                  ? PALATE_HEX
-                  : GUM_HEX
+              y === roofY && ax === 0 && z <= spec.oralTip - 2
+                ? PALATE_HEX
                 : y >= jy + 5
                   ? pal.carapaceMid(x, y, z)
                   : pal.carapaceDark(x, y, z);
@@ -759,12 +757,14 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
         const iz = Math.round(ez);
         if (large) {
           wg.box(ix - 1, iy - 1, iz - 1, ix + 1, iy + 1, iz, pal.eyeRim, 'eyelid_skin');
+          wg.box(ix - 1, iy + 1, iz, ix + 1, iy + 1, iz + 1, pal.eyeRim, 'eyelid_skin');
           const cx0 = ex < 0 ? ix : ix - 1;
-          wg.box(cx0, iy, iz, cx0 + 1, iy + 1, iz + 1, pal.eyeGloss, 'eye_cornea');
-          wg.set(ix, iy + 1, iz + 1, pal.eyeGlint, 'eye_cornea');
+          wg.box(cx0, iy - 1, iz - 1, cx0 + 1, iy, iz, pal.eyeGloss, 'eye_cornea');
+          wg.set(ix, iy, iz, pal.eyeGlint, 'eye_cornea');
         } else {
-          wg.set(ix, iy, iz, pal.eyeRim, 'eyelid_skin');
-          wg.set(ix, iy, iz + 1, pal.eyeGloss, 'eye_cornea');
+          wg.set(ix, iy, iz - 1, pal.eyeRim, 'eyelid_skin');
+          wg.set(ix, iy + 1, iz + 1, pal.eyeRim, 'eyelid_skin');
+          wg.set(ix, iy, iz, pal.eyeGloss, 'eye_cornea');
         }
       }
     }
@@ -796,9 +796,8 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
           for (let y = botY; y <= topY; y++) {
             let col = pal.carapaceDark(x, y, z);
             if (y === topY) {
-              if (ax <= 1) col = TONGUE_HEX;
-              else if (ax === 2) col = GUM_HEX;
-              else col = (z % 2 === 0 ? TEETH_HEX : GUM_HEX);
+              if (ax === 0 && z <= spec.oralTip - 2) col = TONGUE_HEX;
+              else if (ax >= 3 && z % 2 === 0) col = TEETH_HEX;
             }
             wg.set(x, y, z, col);
           }

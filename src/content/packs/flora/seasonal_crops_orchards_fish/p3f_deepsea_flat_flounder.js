@@ -145,15 +145,15 @@ const FLOUNDER_JOINT_LIMITS = Object.freeze({
   torso: jointLimits('torso', true, { rx: [-0.34, 0.34], ry: [-0.30, 0.30], rz: [-0.38, 0.38] }),
   head: jointLimits('head', true, { rx: [-0.30, 0.30], ry: [-0.34, 0.34], rz: [-0.24, 0.24] }),
   jaw: jointLimits('jaw', true, { rx: [-0.04, 0.34], ry: [-0.06, 0.06], rz: [-0.05, 0.05] }),
-  spine_01: jointLimits('spine', true, { rx: [-0.42, 0.42], ry: [-0.40, 0.40], rz: [-0.24, 0.24] }),
-  spine_02: jointLimits('spine', true, { rx: [-0.46, 0.46], ry: [-0.44, 0.44], rz: [-0.26, 0.26] }),
-  spine_03: jointLimits('spine', true, { rx: [-0.50, 0.50], ry: [-0.48, 0.48], rz: [-0.28, 0.28] }),
-  tail_01: jointLimits('tail', true, { rx: [-0.54, 0.54], ry: [-0.56, 0.56], rz: [-0.30, 0.30] }),
-  tail_02: jointLimits('tail', true, { rx: [-0.58, 0.58], ry: [-0.64, 0.64], rz: [-0.32, 0.32] }),
-  fin_skirt_L_front: jointLimits('fin', true, { rx: [-0.28, 0.28], ry: [-0.18, 0.18], rz: [-0.62, 0.62] }),
-  fin_skirt_R_front: jointLimits('fin', true, { rx: [-0.28, 0.28], ry: [-0.18, 0.18], rz: [-0.62, 0.62] }),
-  fin_skirt_L_rear: jointLimits('fin', true, { rx: [-0.28, 0.28], ry: [-0.18, 0.18], rz: [-0.64, 0.64] }),
-  fin_skirt_R_rear: jointLimits('fin', true, { rx: [-0.28, 0.28], ry: [-0.18, 0.18], rz: [-0.64, 0.64] }),
+  spine_01: jointLimits('spine', true, { rx: [-0.26, 0.26], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
+  spine_02: jointLimits('spine', true, { rx: [-0.26, 0.26], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
+  spine_03: jointLimits('spine', true, { rx: [-0.28, 0.28], ry: [-0.26, 0.26], rz: [-0.16, 0.16] }),
+  tail_01: jointLimits('tail', true, { rx: [-0.20, 0.20], ry: [-0.22, 0.22], rz: [-0.14, 0.14] }),
+  tail_02: jointLimits('tail', true, { rx: [-0.16, 0.16], ry: [-0.18, 0.18], rz: [-0.12, 0.12] }),
+  fin_skirt_L_front: jointLimits('fin', true, { rx: [-0.24, 0.24], ry: [-0.14, 0.14], rz: [-0.42, 0.42] }),
+  fin_skirt_R_front: jointLimits('fin', true, { rx: [-0.24, 0.24], ry: [-0.14, 0.14], rz: [-0.42, 0.42] }),
+  fin_skirt_L_rear: jointLimits('fin', true, { rx: [-0.18, 0.18], ry: [-0.12, 0.12], rz: [-0.32, 0.32] }),
+  fin_skirt_R_rear: jointLimits('fin', true, { rx: [-0.18, 0.18], ry: [-0.12, 0.12], rz: [-0.32, 0.32] }),
 });
 
 const PAL = Object.freeze({
@@ -259,25 +259,26 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
   const shadeUpperHead = (x, y, z, v, u, depth) => {
     const c = mouth.upper(x, y, z, v, u, depth);
     if (c === null) return null;
-    if (isOralInner(c) && (Math.abs(u) > 0.42 || z >= 28 || z <= 29)) return flounderBodyShade(x, y, z, v);
+    if (isOralInner(c)) return flounderBodyShade(x, y, z, v);
     return c;
   };
   const shadeLowerJaw = (x, y, z, v, u, depth) => {
     const c = mouth.lower(x, y, z, v, u, depth);
     if (c === null) return null;
-    if (isOralInner(c) && (Math.abs(u) > 0.42 || z >= 28 || z <= 29)) return flounderBodyShade(x, y, z, v);
+    if (isOralInner(c)) return flounderBodyShade(x, y, z, v);
     return c;
   };
 
   // Seamless socket plugs across head & multi-segment undulating spine/tail chain
-  const plugHead = loftSocketPlug(BODY_PROFILE, 19, 1, 0.34, 2);
-  const plugS1 = loftSocketPlug(BODY_PROFILE, 5, -1, 0.34, 2);
-  const plugS2 = loftSocketPlug(BODY_PROFILE, -4, -1, 0.34, 2);
-  const plugS3 = loftSocketPlug(BODY_PROFILE, -13, -1, 0.34, 2);
-  const plugT1 = loftSocketPlug(BODY_PROFILE, -21, -1, 0.34, 2);
+  const plugHead = loftSocketPlug(BODY_PROFILE, 19, -1, 0.34, 2);
+  const plugS1 = loftSocketPlug(BODY_PROFILE, 5, 1, 0.54, 3);
+  const plugS2 = loftSocketPlug(BODY_PROFILE, -4, 1, 0.54, 3);
+  const plugS3 = loftSocketPlug(BODY_PROFILE, -13, 1, 0.54, 3);
+  const plugT1 = loftSocketPlug(BODY_PROFILE, -21, 1, 0.54, 3);
+  const plugT2 = loftSocketPlug(BODY_PROFILE, -28, 1, 0.54, 3);
 
-  const kernel = rig(id, vs, 'aquatic', rigCtx, {
-    oral: mouth.meta,
+  const kernel = rig(id, vs, 'serpentine_aquatic', rigCtx, {
+    oral: { ...mouth.meta, back: 24, tip: 31 },
     limits: FLOUNDER_JOINT_LIMITS,
     eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
@@ -288,7 +289,7 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
     solve(n, t, clip) {
       const isActive = clip === 'swim' || clip === 'dive' || clip === 'surface' || clip === 'bank';
       const isSweep = clip === 'attack_tail_sweep' || clip === 'attack';
-      const amp = isSweep ? 1.55 : isActive ? 1.25 : 0.45;
+      const amp = isSweep ? 1.05 : isActive ? 1.0 : 0.45;
       const freq = isSweep ? 7.2 : isActive ? 4.8 : 2.2;
 
       if (n.name === 'spine_01') {
@@ -304,8 +305,8 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
         n.rotation.x += 0.20 * amp * Math.sin(freq * t - 2.3);
         n.rotation.y += 0.22 * amp * Math.cos(freq * t - 2.3);
       } else if (n.name === 'tail_02') {
-        n.rotation.x += 0.24 * amp * Math.sin(freq * t - 2.9);
-        n.rotation.y += 0.30 * amp * Math.cos(freq * t - 2.9);
+        n.rotation.x += 0.12 * amp * Math.sin(freq * t - 2.9);
+        n.rotation.y += 0.15 * amp * Math.cos(freq * t - 2.9);
       } else if (n.name === 'fin_skirt_L_front') {
         n.rotation.z += 0.24 * amp * Math.sin(freq * t);
       } else if (n.name === 'fin_skirt_R_front') {
@@ -359,36 +360,83 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
         }
       }
     }
+    // Sealed throat bulkhead + interior-only vaulted palate cavity
+    for (let z = 22; z <= 24; z++) {
+      for (let x = -2; x <= 2; x++) {
+        for (let y = 2; y <= 6; y++) draw.point(x, y, z, mouth.meta.throat);
+      }
+    }
+    for (let z = 26; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const roofY = ax <= 1 ? 5 : 3;
+        for (let y = 0; y < roofY; y++) draw.clear(x, y, z);
+        if (ax === 2) {
+          for (let y = 3; y <= 5; y++) draw.point(x, y, z, flounderBodyShade(x, y, z, 0.2));
+        } else {
+          draw.point(x, 5, z, ax === 0 ? PAL.palate : flounderBodyShade(x, 5, z, 0.2));
+          draw.point(x, 6, z, flounderBodyShade(x, 6, z, 0.7));
+        }
+      }
+    }
+    for (let z = 29; z <= 32; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 3; y <= 4; y++) draw.clear(x, y, z);
+      }
+    }
   });
 
   // 3. JAW: Articulated asymmetric lower jaw carved by oralSculpt
-  part('jaw', 'head', [1, 3.2, 24], [-6, 0, 22], [7, 5, 31], (draw) => {
-    draw.loft(BODY_PROFILE, 23, 30, shadeLowerJaw);
+  part('jaw', 'head', [0, 4, 22], [-6, 0, 22], [7, 6, 31], (draw) => {
+    const troughAt = (x) => (Math.abs(x) === 2 ? 3 : 1);
+    for (let z = 22; z <= 24; z++) {
+      for (let x = -1; x <= 1; x++) {
+        for (let y = 3; y <= 5; y++) draw.point(x, y, z, flounderBodyShade(x, y, z, -0.5));
+      }
+    }
+    draw.loft(BODY_PROFILE, 23, 30, (x, y, z, v, u, depth) => {
+      if (z >= 26 && z <= 28 && Math.abs(x) <= 2 && y > troughAt(x)) return null;
+      return shadeLowerJaw(x, y, z, v, u, depth);
+    });
+    for (let z = 26; z <= 28; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        if (ax === 2) {
+          for (let y = 0; y <= 3; y++) draw.point(x, y, z, flounderBodyShade(x, y, z, -0.3));
+        } else {
+          draw.point(x, 0, z, PAL.bellyWhite);
+          draw.point(x, 1, z, ax === 0 ? PAL.tongue : PAL.bellyWhite);
+        }
+      }
+    }
   });
 
   // 4. FLEXIBLE 5-SEGMENT SPINE & TAIL CHAIN (`spine_01` -> `spine_02` -> `spine_03` -> `tail_01` -> `tail_02`)
-  part('spine_01', 'torso', [0, 4.6, 5], [-20, 0, -6], [20, 11, 7], (draw) => {
+  part('spine_01', 'torso', [0, 4.6, 5], [-20, 0, -6], [20, 11, Math.min(20, plugS1.to + 2)], (draw) => {
     plugS1.draw(draw.loft, PAL.sandBase);
     draw.loft(BODY_PROFILE, -4, 5, flounderBodyShade);
   });
 
-  part('spine_02', 'spine_01', [0, 4.4, -4], [-18, 0, -15], [18, 10, -2], (draw) => {
+  part('spine_02', 'spine_01', [0, 4.4, -4], [-18, 0, -15], [18, 10, Math.min(6, plugS2.to + 2)], (draw) => {
     plugS2.draw(draw.loft, PAL.sandBase);
     draw.loft(BODY_PROFILE, -13, -4, flounderBodyShade);
   });
 
-  part('spine_03', 'spine_02', [0, 4.2, -13], [-15, 0, -23], [15, 9, -11], (draw) => {
+  part('spine_03', 'spine_02', [0, 4.2, -13], [-15, 0, -23], [15, 9, Math.min(-3, plugS3.to + 2)], (draw) => {
     plugS3.draw(draw.loft, PAL.sandBase);
     draw.loft(BODY_PROFILE, -21, -13, flounderBodyShade);
   });
 
-  part('tail_01', 'spine_03', [0, 3.8, -21], [-10, 0, -30], [10, 8, -19], (draw) => {
+  part('tail_01', 'spine_03', [0, 3.8, -21], [-10, 0, -30], [10, 8, Math.min(-12, plugT1.to + 2)], (draw) => {
     plugT1.draw(draw.loft, PAL.sandBase);
+    draw.rod([[0, 3.8, -29, 2.8], [0, 4.0, -21, 3.2], [0, 4.0, -14, 3.2]], PAL.sandBase);
     draw.loft(BODY_PROFILE, -28, -21, flounderBodyShade);
   });
 
   // Broad rounded fan caudal fin (`tail_02`)
-  part('tail_02', 'tail_01', [0, 3.6, -28], [-12, 1, -41], [12, 7, -26], (draw) => {
+  part('tail_02', 'tail_01', [0, 3.6, -28], [-12, 0, -40], [12, 8, Math.min(-20, plugT2.to + 2)], (draw) => {
+    plugT2.draw(draw.loft, PAL.sandBase);
+    draw.rod([[0, 3.8, -28, 2.2], [0, 3.8, -22, 2.2]], PAL.sandBase);
     for (let z = -39; z <= -27; z++) {
       const u = (-27 - z) / 12; // 0 at base, 1 at trailing edge
       const halfW = Math.round(3.2 + 7.4 * Math.sin(Math.min(1, u * 0.92) * Math.PI * 0.58));
@@ -431,13 +479,18 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
     });
 
     // Posterior rippling skirt fin (parent: spine_01, z = -22..4)
-    part(`fin_skirt_${side}_rear`, 'spine_01', [s * 14.0, 3.6, -8], [s < 0 ? -26 : 5, 1, -24], [s < 0 ? -5 : 26, 7, 6], (draw) => {
+    part(`fin_skirt_${side}_rear`, 'spine_01', [s * 14.0, 3.6, -2], [s < 0 ? -26 : 2, 1, -24], [s < 0 ? -2 : 26, 7, 6], (draw) => {
+      for (let z = -4; z <= 4; z++) {
+        for (let dx = 6; dx <= 15; dx++) {
+          for (let y = 2; y <= 5; y++) draw.point(s * dx, y, z, PAL.sandBase);
+        }
+      }
       for (let z = -22; z <= 4; z++) {
         const [, rx] = BODY_PROFILE(z);
         const finW = Math.max(2, Math.round(5.2 * Math.sin(((z + 24) / 28) * Math.PI * 0.85)));
         const waveY = Math.round(Math.sin(z * 0.55 + 1.0) * 0.9);
-        for (let d = 0; d <= finW; d++) {
-          const x = Math.round(s * (rx - 1 + d));
+        for (let d = -7; d <= finW; d++) {
+          const x = Math.round(s * Math.max(3, rx - 1 + d));
           const outer = d >= finW - 1;
           const yBase = 3 + waveY;
           draw.point(x, yBase, z, skirtFinShade(x, yBase, z, outer));

@@ -127,7 +127,7 @@ export const MOTION_PROFILE = Object.freeze({
 });
 
 const BEAR_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.26, 0.34], ry: [-0.24, 0.24], rz: [-0.16, 0.16] }),
+  torso: jointLimits('torso', false, { rx: [-0.14, 0.16], ry: [-0.14, 0.14], rz: [-0.1, 0.1] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.48], ry: [-0.46, 0.46], rz: [-0.22, 0.22], bend: 0.44 }),
   head: jointLimits('head', false, { rx: [-0.44, 0.5], ry: [-0.52, 0.52], rz: [-0.24, 0.24], bend: 0.48 }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.54], ry: [0, 0], rz: [0, 0] }),
@@ -329,12 +329,12 @@ export function buildMossbackMaulBearRig(assetId = ASSET_ID, ctx = {}) {
     tongue: PAL.tongue,
   });
 
-  const plugTorsoPelvis = loftSocketPlug(body, -6, -1, 0.24, 2);
+  const plugTorsoPelvis = loftSocketPlug(body, -6, -1, 0.24, 4);
   const plugNeckTorso = loftSocketPlug(body, 15, -1, 0.28, 2);
   const plugHeadNeck = loftSocketPlug(head, 21, -1, 0.3, 2);
 
   const kernel = rig(assetId, vs, 'quadruped', ctx, {
-    oral: mouth.meta,
+    oral: { ...mouth.meta, back: 31, tip: 37 },
     limits: BEAR_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
@@ -346,7 +346,7 @@ export function buildMossbackMaulBearRig(assetId = ASSET_ID, ctx = {}) {
 function sculptorWithHeadMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -387,7 +387,7 @@ function sculptorWithHeadMat(r) {
   });
 
   // 3. Torso (towering moss-and-deadwood armored shoulder hump)
-  part('torso', 'pelvis', [0, 31, 4], [-17, 16, plugTorsoPelvis.from], [17, 51, 17], (draw) => {
+  part('torso', 'pelvis', [0, 29, -6], [-17, 16, plugTorsoPelvis.from], [17, 51, 17], (draw) => {
     plugTorsoPelvis.draw(draw.loft, evalColor(PAL.furUmber, 0, 31, -6));
     draw.loft(body, -6, 16, shadeBearCoat);
 
@@ -415,19 +415,20 @@ function sculptorWithHeadMat(r) {
   // 5. Head (broad roaring ursine skull, rounded furry ears, amber eyes & fanged upper jaw)
   part('head', 'neck_0', [0, 30, 22], [-11, 22, plugHeadNeck.from], [11, 43, 40], (draw) => {
     plugHeadNeck.draw(draw.loft, evalColor(PAL.furUmber, 0, 30, 21));
+    const bearHeadSkin = (x, y, z, ny) => {
+      if (z >= 36 && y >= 27.8) return PAL.noseDark;
+      if (z >= 31 && ny > -0.1) return evalColor(PAL.furChestnut, x, y, z);
+      return shadeBearCoat(x, y, z, ny);
+    };
     draw.loft(head, 19, 38, (x, y, z, ny, nx, depth) => {
       if (Math.abs(x) >= 5 && (z - 28) ** 2 + (y - 32) ** 2 <= 2.2) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
-    });
-
-    // Seal cranial throat wall behind oral cavity
-    for (let z = hinge[2] - 3; z <= mouth.meta.back; z++) {
-      for (let x = -4; x <= 4; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          draw.point(x, y, z, z >= hinge[2] ? PAL.throat : evalColor(PAL.furUmber, x, y, z));
-        }
+      const col = mouth.upper(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
+        return bearHeadSkin(x, y, z, ny);
       }
-    }
+      return col;
+    });
 
     // Thick mossy deadwood brow ridge on forehead
     paintMossMound(draw, 0, 38.4, 23.5, 5.4, 2.0, 3.8);
@@ -469,16 +470,65 @@ function sculptorWithHeadMat(r) {
       // Protruding upper ivory bear fangs
       fillCapsule(draw, [s * 2.8, 27.6, 35.6], [s * 3.0, 24.8, 36.4], 0.9, 0.48, PAL.fangIvory, 6);
     }
+    // Interior-only sealed throat bulkhead at z = 27 wrapped in umber bear fur
+    for (let x = -2; x <= 2; x++) {
+      for (let y = 25; y <= 29; y++) draw.point(x, y, 27, mouth.meta.throat);
+      draw.point(x, 24, 27, evalColor(PAL.furUmber, x, 24, 27));
+    }
+    for (let y = 25; y <= 29; y++) {
+      for (const sx of [-3, 3]) draw.point(sx, y, 27, evalColor(PAL.furUmber, sx, y, 27));
+    }
+    // Interior-only vaulted palate roof (z = 33..34): palate strictly at x = 0 beneath dorsal muzzle fur
+    for (let z = 33; z <= 34; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yRoof = ax <= 1 ? 30 : 28;
+        for (let y = 22; y < yRoof; y++) draw.clear(x, y, z);
+        if (ax === 0) {
+          draw.point(0, yRoof, z, PAL.palate);
+          draw.point(0, yRoof + 1, z, evalColor(PAL.furChestnut, 0, yRoof + 1, z));
+        } else {
+          for (let y = yRoof; y <= 30; y++) draw.point(x, y, z, evalColor(PAL.furUmber, x, y, z));
+        }
+      }
+    }
+    for (let z = 33; z <= 37; z++) {
+      draw.clear(0, 27, z);
+    }
   });
 
   // 6. Jaw (articulated heavy roaring lower ursine jaw via oralSculpt)
   part('jaw', 'head', hinge, [-5, 22, 25], [5, 29, 38], (draw) => {
-    draw.loft(head, 26, 37, mouth.lower);
+    draw.loft(head, 26, 37, (x, y, z, ny, nx, depth) => {
+      const col = mouth.lower(x, y, z, ny, nx, depth);
+      if (col == null) return null;
+      if (col === mouth.meta.tongue || col === mouth.meta.gum || col === mouth.meta.throat) {
+        return shadeBearCoat(x, y, z, ny);
+      }
+      return col;
+    });
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.661, 27, 27, 2], [1.661, 27, 27, 2]], mouth.meta.gum);
+    draw.rod([[-1.661, 27, 27, 2], [1.661, 27, 27, 2]], evalColor(PAL.furUmber, 0, 27, 27));
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 2.4, 26.2, 34.8], [s * 2.6, 28.4, 35.6], 0.8, 0.45, PAL.fangIvory, 6);
     }
+    // Interior-only recessed tongue trough (z = 33..34): tongue strictly at x = 0 above fur chin floor
+    for (let z = 33; z <= 34; z++) {
+      for (let x = -2; x <= 2; x++) {
+        const ax = Math.abs(x);
+        const yTop = ax <= 1 ? 24 : 26;
+        for (let y = yTop + 1; y <= 29; y++) draw.clear(x, y, z);
+        draw.point(x, 22, z, evalColor(PAL.furUmber, x, 22, z));
+        draw.point(x, 23, z, evalColor(PAL.furUmber, x, 23, z));
+        if (ax === 0) {
+          draw.point(0, yTop, z, PAL.tongue);
+        } else {
+          for (let y = 24; y <= yTop; y++) draw.point(x, y, z, evalColor(PAL.furUmber, x, y, z));
+        }
+      }
+    }
+    draw.point(0, 24, 35, evalColor(PAL.furUmber, 0, 24, 35));
+    draw.point(0, 23, 35, evalColor(PAL.furUmber, 0, 23, 35));
   });
 
   // 7. Extra-Broad Elongated Forearms with Bark-Keratin Bracers & Huge Bone Sickle Claws (flush at y = 0)

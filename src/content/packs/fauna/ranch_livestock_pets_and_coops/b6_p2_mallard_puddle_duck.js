@@ -251,9 +251,10 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
 }
 
 export function buildVisual(ctx = {}) {
-  const jawHinge = [0, 31, 24];
+  const jawHinge = [0, 31, 22];
 
   const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'avian', ctx, {
+    oral: { tip: 29, back: 23, palate: 0xc97b74, tongue: 0xd9847c, throat: 0x351d29 },
     lodStep: 2,
     limits: DUCK_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? DUCK_MOTION_FIT,
@@ -398,12 +399,11 @@ export function buildVisual(ctx = {}) {
             for (let z = 22; z <= 23; z++) clear(s * dx, y, z);
           }
         }
-        for (const dx of [5, 6]) {
-          for (let y = 35; y <= 36; y++) {
-            for (let z = 22; z <= 23; z++) {
-              const col = (y === 36 && z === 23 && dx === 6) ? PAL.eyeGlint : (z === 23 ? PAL.eyeDark : 0x3b2a1c);
-              point(s * dx, y, z, col, 'eye_cornea');
-            }
+        for (let y = 35; y <= 36; y++) {
+          for (let z = 22; z <= 23; z++) {
+            point(s * 4, y, z, 0x111014);
+            const col = (y === 36 && z === 23) ? PAL.eyeGlint : (z === 23 ? PAL.eyeDark : 0x3b2a1c);
+            point(s * 5, y, z, col, 'eye_cornea');
           }
         }
         for (const dx of [5, 6]) {
@@ -412,17 +412,41 @@ export function buildVisual(ctx = {}) {
           }
         }
       }
+      // Strictly enclosed interior throat bulkhead (z = 22..23) + interior-only vaulted palate (z = 25..26)
+      for (let z = 22; z <= 23; z++) {
+        for (let x = -2; x <= 2; x++) {
+          for (let y = 29; y <= 33; y++) point(x, y, z, 0x351d29);
+          point(x, 28, z, shadeEmeraldHead(x, 28, z));
+        }
+        for (const sx of [-3, 3]) {
+          for (let y = 29; y <= 33; y++) point(sx, y, z, shadeEmeraldHead(sx, y, z));
+        }
+      }
+      for (let z = 25; z <= 26; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yRoof = ax <= 1 ? 33 : 31;
+          for (let y = 27; y < yRoof; y++) clear(x, y, z);
+          point(x, yRoof, z, ax === 0 ? 0xc97b74 : (ax === 1 ? PAL.billBright : PAL.billYellow));
+        }
+        point(0, 34, z, shadeEmeraldHead(0, 34, z));
+      }
     });
   }
 
-  // 3. JAW: Independent hinged flat butter-yellow lower duck bill (no pink snout block)
-  part(
-    'jaw',
-    'head',
-    jawHinge,
-    [evenLo(-5), evenLo(28), evenLo(22)],
-    [5, 32, 35],
-    ({ point }) => {
+  // 3. JAW: Independent hinged flat butter-yellow lower duck bill + interior-only tongue
+  {
+    const jLo = [evenLo(-5), evenLo(26), evenLo(22)];
+    const jHi = [5, 32, 35];
+    const [ja, jb, jc] = jLo;
+    rigHandle.bone('jaw', 'head', jawHinge, jHi.map((v, i) => v - jLo[i] + 1), jawHinge.map((v, i) => v - jLo[i]), (g) => {
+      const jp = (x, y, z, col) => g.set(Math.round(x) - ja, Math.round(y) - jb, Math.round(z) - jc, col);
+      const jClr = (x, y, z) => g.clear(Math.round(x) - ja, Math.round(y) - jb, Math.round(z) - jc);
+      for (let z = 22; z <= 24; z++) {
+        for (let x = -1; x <= 1; x++) {
+          for (let y = 29; y <= 31; y++) jp(x, y, z, PAL.emeraldDark);
+        }
+      }
       for (let z = 23; z <= 34; z++) {
         const t = (z - 23) / 11;
         const halfW = t < 0.7 ? 3 : 2;
@@ -430,12 +454,29 @@ export function buildVisual(ctx = {}) {
         for (let x = -halfW; x <= halfW; x++) {
           for (let y = yBot; y <= 30; y++) {
             const col = z === 23 ? PAL.emeraldDark : y === yBot ? PAL.billShadow : PAL.billYellow;
-            point(x, y, z, col);
+            jp(x, y, z, col);
           }
         }
       }
-    }
-  );
+      for (let z = 25; z <= 26; z++) {
+        for (let x = -2; x <= 2; x++) {
+          const ax = Math.abs(x);
+          const yTop = ax <= 1 ? 29 : 31;
+          for (let y = yTop + 1; y <= 32; y++) jClr(x, y, z);
+          if (ax === 0) {
+            jp(0, 28, z, PAL.billShadow);
+            jp(0, 29, z, 0xd9847c);
+          } else if (ax === 1) {
+            jp(x, 29, z, PAL.billShadow);
+          } else {
+            jp(x, 30, z, PAL.billYellow);
+            jp(x, 31, z, PAL.billYellow);
+          }
+        }
+      }
+      jp(0, 29, 27, PAL.billShadow);
+    });
+  }
 
   // 4. MANDATORY 4-SEGMENT SOLID FOLDED WINGS: wing_L/R_shoulder -> inner -> wrist -> tip
   // Hugs the plump flanks cleanly along -Z with brown coverts and iridescent blue-violet speculum.
