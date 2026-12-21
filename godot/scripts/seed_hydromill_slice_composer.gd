@@ -29,6 +29,15 @@ const HYDRO_ANCHOR_POS: Vector3 = Vector3(-318.0, 34.0, -482.0)
 const TOMAS_POS: Vector3 = Vector3(-312.0, 34.0, -479.0)
 const BREN_POS: Vector3 = Vector3(-284.0, 34.0, -493.5)
 const HARBOR_OVERLOOK_TARGET: Vector3 = Vector3(-321.0, 34.0, -451.0)
+const HARBOR_SHIP_POS: Vector3 = Vector3(-92.0, 0.0, -168.0)
+const PANORAMA_VIEWPOINT_REF: Vector3 = Vector3(-345.0, 44.0, -482.0)
+const COASTAL_RAMP_FROM: Vector2 = Vector2(-180.0, -370.0)
+const COASTAL_RAMP_TO: Vector2 = Vector2(-270.0, -460.0)
+const COASTAL_RAMP_HALF_WIDTH_M: float = 6.0
+const BUCKET_BENCH_LOCAL_POS: Vector3 = Vector3(2.40, 0.0, 1.56)
+const BUCKET_BENCH_HEIGHT_M: float = 0.56
+const BUCKET_BENCH_SIZE: Vector3 = Vector3(1.24, 0.56, 0.84)
+const DEFAULT_TERRAIN_SEED: int = 20261221
 
 const CAPITAL_COBBLE_SHADER_PATH: String = "res://shaders/capital_cobble_relief.gdshader"
 
@@ -98,18 +107,21 @@ var _architecture_root: Node3D = null
 var _cottages_root: Node3D = null
 var _props_root: Node3D = null
 var _flora_root: Node3D = null
+var _bluff_root: Node3D = null
 var _gorge_upgrade_root: Node3D = null
 var _masonry_mat: Material = null
 
 var _placed_props: Array[Dictionary] = []
 var _placed_trees: Array[Dictionary] = []
 var _placed_cottages: Array[Dictionary] = []
+var _placed_bluff_items: Array[Dictionary] = []
 var _zone_counts: Dictionary = {
 	"spawn_forecourt": 0,
 	"artisan_bridge_lane": 0,
 	"sluice_gorge_core": 0,
 	"tomas_courtyard": 0,
 	"wilds_overlook": 0,
+	"coastal_bluff_grove": 0,
 }
 var _interactables_out: Array = []
 var _fluid_basins_out: Array = []
@@ -122,7 +134,7 @@ func _exit_tree() -> void:
 
 
 func clear_slice() -> void:
-	for child_node: Node3D in [_architecture_root, _cottages_root, _props_root, _flora_root]:
+	for child_node: Node3D in [_architecture_root, _cottages_root, _props_root, _flora_root, _bluff_root]:
 		if child_node != null and is_instance_valid(child_node):
 			if child_node.get_parent() == self:
 				remove_child(child_node)
@@ -136,11 +148,13 @@ func clear_slice() -> void:
 	_cottages_root = null
 	_props_root = null
 	_flora_root = null
+	_bluff_root = null
 	_gorge_upgrade_root = null
 	_masonry_mat = null
 	_placed_props.clear()
 	_placed_trees.clear()
 	_placed_cottages.clear()
+	_placed_bluff_items.clear()
 	_interactables_out.clear()
 	_fluid_basins_out.clear()
 	_stats.clear()
@@ -188,6 +202,35 @@ static func get_protected_sightline_corridors() -> Array[Dictionary]:
 		{"id": "lane_spawn_to_forge", "from": Vector2(-318.0, -472.0), "to": Vector2(-286.0, -492.0), "half_width": 2.4},
 		{"id": "lane_spawn_to_bridge", "from": Vector2(-331.0, -472.0), "to": Vector2(-343.0, -520.0), "half_width": 2.5},
 	]
+
+
+static func _distance_to_segment_2d(pt: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab: Vector2 = b - a
+	var len_sq: float = ab.length_squared()
+	if len_sq < 1e-4:
+		return pt.distance_to(a)
+	var t: float = clampf((pt - a).dot(ab) / len_sq, 0.0, 1.0)
+	return pt.distance_to(a + ab * t)
+
+
+## Returns true if world XZ lies inside the postcard sightline framing the 30m
+## Brigantine in Harbor Bay (`[-92, 0, -168]`) from the Overlook, Spawn, or Panorama.
+static func is_point_in_harbor_ship_sightline(px: float, pz: float, half_width_m: float = 15.0) -> bool:
+	var pt := Vector2(px, pz)
+	var ship_xz := Vector2(HARBOR_SHIP_POS.x, HARBOR_SHIP_POS.z)
+	var origins: Array[Vector2] = [
+		Vector2(HARBOR_OVERLOOK_TARGET.x, HARBOR_OVERLOOK_TARGET.z),
+		Vector2(SPAWN_POS.x, SPAWN_POS.z),
+		Vector2(PANORAMA_VIEWPOINT_REF.x, PANORAMA_VIEWPOINT_REF.z),
+	]
+	for orig: Vector2 in origins:
+		if _distance_to_segment_2d(pt, orig, ship_xz) < half_width_m:
+			return true
+	return false
+
+
+static func is_point_in_coastal_ramp(px: float, pz: float, pad_m: float = 3.5) -> bool:
+	return _distance_to_segment_2d(Vector2(px, pz), COASTAL_RAMP_FROM, COASTAL_RAMP_TO) < (COASTAL_RAMP_HALF_WIDTH_M + pad_m)
 
 
 static func point_in_protected_sightline(px: float, pz: float, pad: float = 0.0) -> bool:
@@ -262,6 +305,10 @@ func compose_slice(
 	_flora_root.name = "SliceSculptedTreesAndFlora"
 	add_child(_flora_root)
 
+	_bluff_root = Node3D.new()
+	_bluff_root.name = "CoastalBluffGrove"
+	add_child(_bluff_root)
+
 	# 1. Hydrate the 4 framing V1 cottages/workshops around Spawn Forecourt & West Bank
 	var fallback_count: int = 0
 	for b: Dictionary in EXTRA_FRAMING_BUILDINGS:
@@ -315,6 +362,12 @@ func compose_slice(
 	# 5. Place real catalog trees/shrubs (or sculpted multi-branch voxel-cluster ArrayMesh trees)
 	var flora_stats: Dictionary = _populate_slice_trees_and_shrubs(eff_h)
 
+	# 5b. Dress the South Coastal Bluff Slope (`x: -390..-170, z: -450..-330`) with a lush,
+	#     strictly terrain-grounded Coastal Bluff Grove framing the 30m Brigantine postcard vista!
+	var live_terrain: Node = _locate_terrain_streamer(world_root)
+	var bluff_stats: Dictionary = _populate_coastal_bluff_grove(eff_h, live_terrain, world_stream)
+	fallback_count += int(bluff_stats.get("fallback_count", 0))
+
 	# 6. Check sightlines & BoxMesh extinction
 	var box_count: int = _count_box_meshes_recursive(self)
 	if hydro_anchor != null:
@@ -327,8 +380,10 @@ func compose_slice(
 		"framing_cottage_count": _placed_cottages.size(),
 		"curated_prop_count": _placed_props.size(),
 		"tree_and_flora_count": _placed_trees.size(),
+		"coastal_bluff_total": _placed_bluff_items.size(),
+		"coastal_bluff_stats": bluff_stats.duplicate(true),
 		"catalog_trees_available": int(flora_stats.get("catalog_trees_available", 0)),
-		"catalog_flora_hydrated": int(flora_stats.get("catalog_hydrated", 0)),
+		"catalog_flora_hydrated": int(flora_stats.get("catalog_hydrated", 0)) + int(bluff_stats.get("total_placed", 0)),
 		"zone_counts": _zone_counts.duplicate(true),
 		"hydro_anchor_upgraded": _upgraded_hydro_anchor,
 		"fallback_count": fallback_count,
@@ -348,6 +403,14 @@ func get_placed_props() -> Array[Dictionary]:
 
 func get_placed_trees() -> Array[Dictionary]:
 	return _placed_trees
+
+
+func get_coastal_bluff_items() -> Array[Dictionary]:
+	return _placed_bluff_items
+
+
+func get_coastal_bluff_root() -> Node3D:
+	return _bluff_root
 
 
 func get_interactables() -> Array:
@@ -412,7 +475,17 @@ func _upgrade_hydro_mill_anchor_primitives(hydro_anchor: Node3D, hydrator: SeedA
 		(wheel_node as WaterwheelRig).hydrate_catalog_visual(hydrator)
 	var bucket_node: Node = hydro_anchor.get_node_or_null("BucketController")
 	if bucket_node is BucketController:
-		(bucket_node as BucketController).hydrate_catalog_visual(hydrator)
+		var bc: BucketController = bucket_node as BucketController
+		bc.hydrate_catalog_visual(hydrator)
+		_ensure_bucket_support_bench(hydro_anchor)
+		var bench_world: Vector3 = hydro_anchor.global_position + BUCKET_BENCH_LOCAL_POS
+		bc.seat_on_support_surface(Vector2(bench_world.x, bench_world.z), bench_world.y + BUCKET_BENCH_HEIGHT_M)
+
+	# Remove any stray standalone plaza door slab attached directly to HydroMillAnchor
+	var rogue_door: Node = hydro_anchor.get_node_or_null("DoorFrame_door_millhouse_main")
+	if rogue_door != null:
+		hydro_anchor.remove_child(rogue_door)
+		rogue_door.free()
 
 	# 3d. Replace bare grey `StoneTroughRoot/TroughBody` BoxMeshes with sculpted carved
 	#     bluestone plunge-trough + real catalog `c6_home_bluestone_water_trough.glb` (keeping Jolt colliders!)
@@ -831,7 +904,348 @@ func _verify_sightlines_unobstructed() -> bool:
 		var pos: Vector3 = t["pos"] as Vector3
 		if point_in_protected_sightline(pos.x, pos.z, 0.5):
 			return false
+	for bi: Dictionary in _placed_bluff_items:
+		if str(bi.get("category", "")) == "tree":
+			var bpos: Vector3 = bi["pos"] as Vector3
+			if is_point_in_harbor_ship_sightline(bpos.x, bpos.z, 14.5):
+				return false
 	return true
+
+
+# ============================================================================
+# South Coastal Bluff Grove & Terrace Escarpment (`coastal_bluff_grove`)
+# ============================================================================
+
+func _locate_terrain_streamer(world_root: Node3D) -> Node:
+	if world_root == null:
+		return null
+	var direct: Node = world_root.get_node_or_null("SeedTerrainStreamer")
+	if direct != null and direct.has_method("sample_biome_and_height"):
+		return direct
+	var cur: Node = world_root.get_parent()
+	while cur != null:
+		var direct_p: Node = cur.get_node_or_null("SeedTerrainStreamer")
+		if direct_p != null and direct_p.has_method("sample_biome_and_height"):
+			return direct_p
+		var ws_root: Node = cur.get_node_or_null("WorldStreamRoot")
+		if ws_root != null:
+			var nested: Node = ws_root.get_node_or_null("SeedTerrainStreamer")
+			if nested != null and nested.has_method("sample_biome_and_height"):
+				return nested
+		cur = cur.get_parent()
+	return null
+
+
+func _ensure_bucket_support_bench(hydro_anchor: Node3D) -> void:
+	if hydro_anchor == null or hydro_anchor.get_node_or_null("BucketSupportBench") != null:
+		return
+	var bench := StaticBody3D.new()
+	bench.name = "BucketSupportBench"
+	bench.position = BUCKET_BENCH_LOCAL_POS
+	bench.set_meta("support_top_local_y", BUCKET_BENCH_HEIGHT_M)
+	bench.set_meta("bench_size", BUCKET_BENCH_SIZE)
+	hydro_anchor.add_child(bench)
+
+	var st_stone := SurfaceTool.new()
+	st_stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var top_thick: float = 0.10
+	var leg_h: float = BUCKET_BENCH_HEIGHT_M - top_thick
+	var bw: float = BUCKET_BENCH_SIZE.x
+	var bd: float = BUCKET_BENCH_SIZE.z
+	for x_sgn: float in [-1.0, 1.0]:
+		_append_chamfered_stone(st_stone, Vector3(x_sgn * (bw * 0.5 - 0.18), leg_h * 0.5, 0.0), Vector3(0.22, leg_h, bd - 0.12), 0.025, Color(0.45, 0.44, 0.41, 1.0), Vector2(9.0, 0.50))
+	st_stone.generate_normals()
+	var stone_mi := MeshInstance3D.new()
+	stone_mi.name = "SculptedBenchStoneLegs"
+	stone_mi.mesh = st_stone.commit()
+	stone_mi.material_override = _masonry_mat
+	bench.add_child(stone_mi)
+
+	var st_oak := SurfaceTool.new()
+	st_oak.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_chamfered_stone(st_oak, Vector3(0.0, BUCKET_BENCH_HEIGHT_M - top_thick * 0.5, 0.0), Vector3(bw, top_thick, bd), 0.02, Color(0.52, 0.36, 0.21, 1.0), Vector2.ZERO)
+	_append_chamfered_stone(st_oak, Vector3(0.0, leg_h * 0.42, 0.0), Vector3(bw - 0.26, 0.10, 0.14), 0.015, Color(0.44, 0.30, 0.17, 1.0), Vector2.ZERO)
+	st_oak.generate_normals()
+	var oak_mi := MeshInstance3D.new()
+	oak_mi.name = "SculptedBenchOakDeck"
+	oak_mi.mesh = st_oak.commit()
+	oak_mi.material_override = _make_vertex_mat(0.76, 0.0)
+	bench.add_child(oak_mi)
+
+	var col := CollisionShape3D.new()
+	col.name = "BucketBenchCollider"
+	var bshape := BoxShape3D.new()
+	bshape.size = BUCKET_BENCH_SIZE
+	col.shape = bshape
+	col.position = Vector3(0.0, BUCKET_BENCH_HEIGHT_M * 0.5, 0.0)
+	bench.add_child(col)
+
+
+func _sample_bluff_ground_footprint(terrain_sampler: Node, wx: float, wz: float, fp_r: float) -> Dictionary:
+	var c_s: Dictionary = terrain_sampler.call("sample_biome_and_height", Vector3(wx, 0.0, wz)) as Dictionary
+	var h_c: float = float(c_s.get("height_m", 0.0))
+	var sl_c: float = float(c_s.get("slope_deg", 0.0))
+	var h_min: float = h_c
+	var h_max: float = h_c
+	var r: float = maxf(fp_r, 0.45)
+	for off: Vector2 in [Vector2(r, 0.0), Vector2(-r, 0.0), Vector2(0.0, r), Vector2(0.0, -r)]:
+		var es: Dictionary = terrain_sampler.call("sample_biome_and_height", Vector3(wx + off.x, 0.0, wz + off.y)) as Dictionary
+		var eh: float = float(es.get("height_m", h_c))
+		h_min = minf(h_min, eh)
+		h_max = maxf(h_max, eh)
+	return {
+		"center_y": h_c,
+		"min_edge_y": h_min,
+		"max_edge_y": h_max,
+		"slope_deg": sl_c,
+		"in_capital": bool(c_s.get("in_capital_bounds", false)),
+	}
+
+
+func _populate_coastal_bluff_grove(
+	hydrator: SeedAssetHydrator,
+	terrain_streamer: Node,
+	world_stream: Node
+) -> Dictionary:
+	if _bluff_root == null:
+		return {"ok": false, "total_placed": 0, "fallback_count": 0}
+
+	var sampler: Node = terrain_streamer
+	var created_temp_sampler: bool = false
+	if sampler == null or not sampler.has_method("sample_biome_and_height"):
+		var temp_ts := SeedTerrainStreamer.new()
+		temp_ts.name = "_TempCoastalBluffHeightSampler"
+		add_child(temp_ts)
+		var masks: Array = []
+		if world_stream != null and world_stream.has_method("get_capital_mask_rects"):
+			var raw_m: Variant = world_stream.call("get_capital_mask_rects")
+			if raw_m is Array:
+				masks = raw_m as Array
+		temp_ts.init_terrain(DEFAULT_TERRAIN_SEED, masks, "Low")
+		sampler = temp_ts
+		created_temp_sampler = true
+
+	# Curated South Coastal Bluff Grove (`x: -390..-170, z: -450..-330`):
+	# - Flanking West Bluff & East Headland groves frame the 30m Brigantine in Harbor Bay
+	#   like a postcard (ZERO tall trees in the sightline corridor, ZERO overlap on ramp!)
+	# - Central postcard meadow dressed with low wildflowers, ferns, shrubs, mossy boulders,
+	#   and weathered lichen dry-stone terrace walls so ZERO bare pale-green lawn remains!
+	var bluff_layout: Array[Dictionary] = [
+		# --- WEST BLUFF FLANK TREES (16 real catalog trees — right side of Shots 2 & 6) ---
+		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -386.0, "z": -443.0, "yaw": 18.0, "sc": 1.14, "fp": 1.4, "sink": 0.18},
+		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -374.0, "z": -437.0, "yaw": 52.0, "sc": 1.12, "fp": 1.5, "sink": 0.20},
+		{"cat": "tree", "id": "c5_flr_autumn_crimson_maple_tree", "x": -360.0, "z": -443.0, "yaw": -28.0, "sc": 1.08, "fp": 1.3, "sink": 0.18},
+		{"cat": "tree", "id": "c6_home_red_apple_tree", "x": -346.0, "z": -439.0, "yaw": 94.0, "sc": 1.04, "fp": 1.2, "sink": 0.16},
+		{"cat": "tree", "id": "c5_flr_spring_blossom_cherry_tree", "x": -334.0, "z": -444.0, "yaw": -62.0, "sc": 1.06, "fp": 1.3, "sink": 0.18},
+		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -382.0, "z": -422.0, "yaw": 135.0, "sc": 1.18, "fp": 1.4, "sink": 0.20},
+		{"cat": "tree", "id": "c5_flr_golden_ginkgo_fan_canopy", "x": -366.0, "z": -423.0, "yaw": 12.0, "sc": 1.10, "fp": 1.3, "sink": 0.18},
+		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -350.0, "z": -420.0, "yaw": -78.0, "sc": 1.15, "fp": 1.5, "sink": 0.22},
+		{"cat": "tree", "id": "c5_flr_autumn_crimson_maple_tree", "x": -377.0, "z": -405.0, "yaw": 68.0, "sc": 1.08, "fp": 1.3, "sink": 0.22},
+		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -358.0, "z": -404.0, "yaw": 145.0, "sc": 1.16, "fp": 1.5, "sink": 0.24},
+		{"cat": "tree", "id": "c10_bir_waterside_weeping_willow", "x": -342.0, "z": -408.0, "yaw": -18.0, "sc": 1.02, "fp": 1.4, "sink": 0.24},
+		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -321.0, "z": -426.0, "yaw": 34.0, "sc": 1.06, "fp": 1.4, "sink": 0.20},
+		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -311.0, "z": -405.0, "yaw": -45.0, "sc": 1.14, "fp": 1.5, "sink": 0.22},
+		{"cat": "tree", "id": "c5_flr_golden_ginkgo_fan_canopy", "x": -308.0, "z": -390.0, "yaw": 82.0, "sc": 1.06, "fp": 1.3, "sink": 0.22},
+		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -302.0, "z": -376.0, "yaw": 24.0, "sc": 1.16, "fp": 1.5, "sink": 0.28},
+		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -290.0, "z": -378.0, "yaw": -110.0, "sc": 1.10, "fp": 1.4, "sink": 0.26},
+
+		# --- EAST HEADLAND & LOWER ESCARPMENT TREES (11 real catalog trees — left flank of Brigantine) ---
+		{"cat": "tree", "id": "c6_home_red_apple_tree", "x": -282.0, "z": -444.0, "yaw": 40.0, "sc": 1.04, "fp": 1.2, "sink": 0.18},
+		{"cat": "tree", "id": "c5_flr_spring_blossom_cherry_tree", "x": -273.0, "z": -436.0, "yaw": -35.0, "sc": 1.08, "fp": 1.3, "sink": 0.18},
+		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -264.0, "z": -427.0, "yaw": 74.0, "sc": 1.12, "fp": 1.4, "sink": 0.20},
+		{"cat": "tree", "id": "c5_flr_autumn_crimson_maple_tree", "x": -256.0, "z": -417.0, "yaw": -88.0, "sc": 1.08, "fp": 1.3, "sink": 0.22},
+		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -253.0, "z": -404.0, "yaw": 120.0, "sc": 1.14, "fp": 1.5, "sink": 0.26},
+		{"cat": "tree", "id": "c5_flr_golden_ginkgo_fan_canopy", "x": -236.0, "z": -416.0, "yaw": 15.0, "sc": 1.06, "fp": 1.3, "sink": 0.22},
+		{"cat": "tree", "id": "c1_flora_summer_canopy_white_oak", "x": -230.0, "z": -402.0, "yaw": -54.0, "sc": 1.10, "fp": 1.4, "sink": 0.22},
+		{"cat": "tree", "id": "c10_bir_waterside_weeping_willow", "x": -232.0, "z": -386.0, "yaw": 92.0, "sc": 1.04, "fp": 1.4, "sink": 0.22},
+		{"cat": "tree", "id": "c6_home_red_apple_tree", "x": -228.0, "z": -372.0, "yaw": -12.0, "sc": 1.02, "fp": 1.2, "sink": 0.20},
+		{"cat": "tree", "id": "c10_alp_cliff_welcome_pine", "x": -230.0, "z": -356.0, "yaw": 160.0, "sc": 1.14, "fp": 1.5, "sink": 0.24},
+		{"cat": "tree", "id": "c5_flr_autumn_crimson_maple_tree", "x": -224.0, "z": -346.0, "yaw": 48.0, "sc": 1.04, "fp": 1.3, "sink": 0.24},
+
+		# --- SHRUBS, WILDFLOWER BEDS & FERNS (26 real catalog flora across bluff & central meadow) ---
+		{"cat": "shrub", "id": "c1_flora_dawn_briar_rose_bush", "x": -378.0, "z": -445.0, "yaw": 14.0, "sc": 1.35, "fp": 0.7, "sink": 0.14},
+		{"cat": "shrub", "id": "c10_bir_hydrangea_bloom_shrub", "x": -354.0, "z": -446.0, "yaw": 62.0, "sc": 1.22, "fp": 0.9, "sink": 0.14},
+		{"cat": "shrub", "id": "c10_bir_clover_wildflower_sward", "x": -338.0, "z": -445.0, "yaw": 28.0, "sc": 1.65, "fp": 0.8, "sink": 0.12},
+		{"cat": "shrub", "id": "c10_bir_bluebell_meadow_tuft", "x": -323.0, "z": -443.0, "yaw": -40.0, "sc": 1.55, "fp": 0.7, "sink": 0.12},
+		{"cat": "shrub", "id": "c10_bir_clover_wildflower_sward", "x": -309.0, "z": -442.0, "yaw": 110.0, "sc": 1.75, "fp": 0.8, "sink": 0.12},
+		{"cat": "shrub", "id": "c10_bir_hydrangea_bloom_shrub", "x": -294.0, "z": -444.0, "yaw": -22.0, "sc": 1.25, "fp": 0.9, "sink": 0.14},
+		{"cat": "shrub", "id": "c1_flora_dawn_briar_rose_bush", "x": -279.0, "z": -441.0, "yaw": 84.0, "sc": 1.30, "fp": 0.7, "sink": 0.14},
+		{"cat": "shrub", "id": "c10_bir_broadleaf_wood_fern_clump", "x": -370.0, "z": -430.0, "yaw": 45.0, "sc": 1.45, "fp": 0.8, "sink": 0.14},
+		{"cat": "shrub", "id": "c10_bir_bluebell_meadow_tuft", "x": -355.0, "z": -431.0, "yaw": -70.0, "sc": 1.50, "fp": 0.7, "sink": 0.12},
+		{"cat": "shrub", "id": "c10_bir_clover_wildflower_sward", "x": -315.0, "z": -434.0, "yaw": 15.0, "sc": 1.80, "fp": 0.9, "sink": 0.12},
+		{"cat": "shrub", "id": "c10_bir_bluebell_meadow_tuft", "x": -299.0, "z": -430.0, "yaw": 130.0, "sc": 1.65, "fp": 0.8, "sink": 0.12},
+		{"cat": "shrub", "id": "c1_flora_dawn_briar_rose_bush", "x": -286.0, "z": -428.0, "yaw": -18.0, "sc": 1.35, "fp": 0.7, "sink": 0.14},
+		{"cat": "shrub", "id": "c10_bir_hydrangea_bloom_shrub", "x": -270.0, "z": -422.0, "yaw": 54.0, "sc": 1.25, "fp": 0.9, "sink": 0.14},
+		{"cat": "shrub", "id": "c10_bir_broadleaf_wood_fern_clump", "x": -362.0, "z": -412.0, "yaw": -52.0, "sc": 1.50, "fp": 0.8, "sink": 0.16},
+		{"cat": "shrub", "id": "c1_flora_dawn_briar_rose_bush", "x": -348.0, "z": -414.0, "yaw": 72.0, "sc": 1.35, "fp": 0.7, "sink": 0.16},
+		{"cat": "shrub", "id": "c10_bir_clover_wildflower_sward", "x": -302.0, "z": -415.0, "yaw": -85.0, "sc": 1.85, "fp": 0.9, "sink": 0.12},
+		{"cat": "shrub", "id": "c10_bir_bluebell_meadow_tuft", "x": -288.0, "z": -412.0, "yaw": 36.0, "sc": 1.70, "fp": 0.8, "sink": 0.12},
+		{"cat": "shrub", "id": "c10_bir_hydrangea_bloom_shrub", "x": -274.0, "z": -408.0, "yaw": 115.0, "sc": 1.28, "fp": 0.9, "sink": 0.14},
+		{"cat": "shrub", "id": "c10_bir_broadleaf_wood_fern_clump", "x": -260.0, "z": -406.0, "yaw": -28.0, "sc": 1.50, "fp": 0.8, "sink": 0.16},
+		{"cat": "shrub", "id": "c10_bir_clover_wildflower_sward", "x": -294.0, "z": -396.0, "yaw": 48.0, "sc": 1.80, "fp": 0.9, "sink": 0.14},
+		{"cat": "shrub", "id": "c10_bir_bluebell_meadow_tuft", "x": -279.0, "z": -394.0, "yaw": -64.0, "sc": 1.65, "fp": 0.8, "sink": 0.14},
+		{"cat": "shrub", "id": "c1_flora_dawn_briar_rose_bush", "x": -266.0, "z": -390.0, "yaw": 22.0, "sc": 1.38, "fp": 0.7, "sink": 0.16},
+		{"cat": "shrub", "id": "c10_bir_clover_wildflower_sward", "x": -284.0, "z": -382.0, "yaw": 92.0, "sc": 1.75, "fp": 0.9, "sink": 0.16},
+		{"cat": "shrub", "id": "c10_bir_hydrangea_bloom_shrub", "x": -269.0, "z": -379.0, "yaw": -38.0, "sc": 1.25, "fp": 0.9, "sink": 0.18},
+		{"cat": "shrub", "id": "c10_bir_broadleaf_wood_fern_clump", "x": -236.0, "z": -394.0, "yaw": 124.0, "sc": 1.50, "fp": 0.8, "sink": 0.16},
+		{"cat": "shrub", "id": "c1_flora_dawn_briar_rose_bush", "x": -233.0, "z": -366.0, "yaw": -15.0, "sc": 1.40, "fp": 0.7, "sink": 0.18},
+
+		# --- MOSSY BOULDERS & DRY-STONE LICHEN FIELD WALLS (16 real catalog rocks & walls) ---
+		{"cat": "wall", "id": "c5_bio_dry_stone_lichen_field_wall", "x": -340.0, "z": -436.0, "yaw": 16.0, "sc": 1.15, "fp": 1.6, "sink": 0.24},
+		{"cat": "wall", "id": "c5_bio_dry_stone_lichen_field_wall", "x": -304.0, "z": -437.0, "yaw": -12.0, "sc": 1.12, "fp": 1.6, "sink": 0.24},
+		{"cat": "wall", "id": "c5_bio_dry_stone_lichen_field_wall", "x": -281.0, "z": -420.0, "yaw": 26.0, "sc": 1.18, "fp": 1.6, "sink": 0.26},
+		{"cat": "wall", "id": "c5_bio_dry_stone_lichen_field_wall", "x": -296.0, "z": -386.0, "yaw": -18.0, "sc": 1.15, "fp": 1.6, "sink": 0.28},
+		{"cat": "wall", "id": "c5_bio_dry_stone_lichen_field_wall", "x": -238.0, "z": -408.0, "yaw": 68.0, "sc": 1.12, "fp": 1.6, "sink": 0.28},
+		{"cat": "boulder", "id": "c8_lnd_boulder_windbreak_hollow", "x": -368.0, "z": -402.0, "yaw": 34.0, "sc": 0.92, "fp": 2.0, "sink": 0.28},
+		{"cat": "boulder", "id": "c8_lnd_boulder_windbreak_hollow", "x": -324.0, "z": -435.0, "yaw": -58.0, "sc": 0.82, "fp": 1.8, "sink": 0.24},
+		{"cat": "boulder", "id": "c8_lnd_boulder_windbreak_hollow", "x": -306.0, "z": -382.0, "yaw": 112.0, "sc": 0.95, "fp": 2.0, "sink": 0.30},
+		{"cat": "boulder", "id": "c8_lnd_boulder_windbreak_hollow", "x": -248.0, "z": -392.0, "yaw": -24.0, "sc": 0.88, "fp": 1.9, "sink": 0.30},
+		{"cat": "boulder", "id": "c10_alp_red_moss_boulder_pile", "x": -375.0, "z": -428.0, "yaw": 22.0, "sc": 2.35, "fp": 0.9, "sink": 0.18},
+		{"cat": "boulder", "id": "c10_alp_red_moss_boulder_pile", "x": -352.0, "z": -426.0, "yaw": -65.0, "sc": 2.20, "fp": 0.9, "sink": 0.18},
+		{"cat": "boulder", "id": "c10_alp_red_moss_boulder_pile", "x": -314.0, "z": -420.0, "yaw": 88.0, "sc": 2.40, "fp": 0.9, "sink": 0.18},
+		{"cat": "boulder", "id": "c10_alp_red_moss_boulder_pile", "x": -290.0, "z": -432.0, "yaw": 140.0, "sc": 2.15, "fp": 0.8, "sink": 0.18},
+		{"cat": "boulder", "id": "c10_alp_red_moss_boulder_pile", "x": -275.0, "z": -398.0, "yaw": -32.0, "sc": 2.50, "fp": 0.9, "sink": 0.20},
+		{"cat": "boulder", "id": "c10_alp_red_moss_boulder_pile", "x": -262.0, "z": -384.0, "yaw": 54.0, "sc": 2.35, "fp": 0.9, "sink": 0.22},
+		{"cat": "boulder", "id": "c10_alp_red_moss_boulder_pile", "x": -232.0, "z": -376.0, "yaw": -105.0, "sc": 2.45, "fp": 0.9, "sink": 0.22},
+	]
+
+	var tree_count: int = 0
+	var shrub_count: int = 0
+	var rock_wall_count: int = 0
+	var fallbacks: int = 0
+	var idx: int = 0
+
+	for spec: Dictionary in bluff_layout:
+		var eid: String = str(spec["id"])
+		if not _catalog_glb_exists(eid):
+			continue
+		var cat: String = str(spec["cat"])
+		var wx: float = float(spec["x"])
+		var wz: float = float(spec["z"])
+		var yaw_deg: float = float(spec.get("yaw", 0.0))
+		var sc: float = float(spec.get("sc", 1.0))
+		var fp_r: float = float(spec.get("fp", 1.0))
+		var sink_m: float = float(spec.get("sink", 0.18))
+
+		# Enforce strict coastal ramp clearance & Brigantine postcard sightline preservation
+		if is_point_in_coastal_ramp(wx, wz, 3.5):
+			continue
+		if cat == "tree" and is_point_in_harbor_ship_sightline(wx, wz, 15.0):
+			continue
+
+		var ginfo: Dictionary = _sample_bluff_ground_footprint(sampler, wx, wz, fp_r)
+		var ground_y: float = float(ginfo["center_y"])
+		var min_edge_y: float = float(ginfo["min_edge_y"])
+		# Never spawn underwater or off vertical cliff edges
+		if ground_y < 2.0 or min_edge_y < 1.0:
+			continue
+
+		var rot_y: float = deg_to_rad(yaw_deg)
+		var base_y: float = min_edge_y - sink_m
+		var xf := Transform3D(Basis(Vector3.UP, rot_y).scaled(Vector3(sc, sc, sc)), Vector3(wx, base_y, wz))
+		var hres: Dictionary = hydrator.hydrate_asset(
+			eid,
+			_bluff_root,
+			xf,
+			{
+				"node_name": "Bluff_%02d_%s_%s" % [idx, cat, eid.left(18)],
+				"collision": (cat == "tree" or cat == "boulder" or cat == "wall"),
+			}
+		)
+		var src: String = str(hres.get("hydrated_from", "fallback"))
+		var hnode: Node3D = hres.get("node", null) as Node3D
+		if src == "fallback" or hnode == null:
+			fallbacks += 1
+			if hnode != null and is_instance_valid(hnode):
+				if hnode.get_parent() != null:
+					hnode.get_parent().remove_child(hnode)
+				hnode.free()
+			continue
+
+		var b: AABB = hres.get("bounds", AABB()) as AABB
+		var bounds_min_y: float = b.position.y if b.size.length_squared() > 1e-4 else 0.0
+		# Seat strictly into min_edge_y: assets with minY >= 0 shift down by bounds_min_y*sc + sink_m;
+		# assets with built-in root flare (minY < 0) place origin at min_edge_y - sink_m so root collar grips slope.
+		var seated_y: float = min_edge_y - maxf(bounds_min_y, 0.0) * sc - sink_m
+		hnode.position.y = seated_y
+		hnode.set_meta("slice_zone", "coastal_bluff_grove")
+		hnode.set_meta("bluff_category", cat)
+
+		_placed_bluff_items.append({
+			"id": hnode.name,
+			"entry_id": eid,
+			"category": cat,
+			"zone": "coastal_bluff_grove",
+			"node": hnode,
+			"pos": Vector3(wx, seated_y, wz),
+			"x": wx,
+			"z": wz,
+			"scale": sc,
+			"yaw_deg": yaw_deg,
+			"footprint_r": fp_r,
+			"sink_m": sink_m,
+			"bounds_min_y": bounds_min_y,
+			"ground_y": ground_y,
+			"min_edge_y": min_edge_y,
+			"hydrated_from": src,
+		})
+		_zone_counts["coastal_bluff_grove"] = int(_zone_counts.get("coastal_bluff_grove", 0)) + 1
+		match cat:
+			"tree":
+				tree_count += 1
+			"shrub":
+				shrub_count += 1
+			_:
+				rock_wall_count += 1
+		idx += 1
+
+	if created_temp_sampler and sampler != null and is_instance_valid(sampler):
+		if sampler.has_method("clear_terrain"):
+			sampler.call("clear_terrain")
+		if sampler.get_parent() == self:
+			remove_child(sampler)
+		sampler.free()
+
+	return {
+		"ok": true,
+		"total_placed": _placed_bluff_items.size(),
+		"trees": tree_count,
+		"shrubs": shrub_count,
+		"rocks_and_walls": rock_wall_count,
+		"fallback_count": fallbacks,
+	}
+
+
+## Re-ground every placed coastal_bluff_grove instance against the live SeedTerrainStreamer
+## (called by SeedWorldMain immediately after Track B4 terrain boots with the active world_seed).
+func reground_coastal_bluff_grove(terrain_streamer: Node) -> Dictionary:
+	if terrain_streamer == null or not is_instance_valid(terrain_streamer) or not terrain_streamer.has_method("sample_biome_and_height"):
+		return {"ok": false, "regrounded": 0}
+	var updated: int = 0
+	for i: int in range(_placed_bluff_items.size()):
+		var rec: Dictionary = _placed_bluff_items[i]
+		var nd: Variant = rec.get("node", null)
+		if not (nd is Node3D) or not is_instance_valid(nd):
+			continue
+		var wx: float = float(rec["x"])
+		var wz: float = float(rec["z"])
+		var fp_r: float = float(rec["footprint_r"])
+		var sc: float = float(rec["scale"])
+		var sink_m: float = float(rec["sink_m"])
+		var bounds_min_y: float = float(rec["bounds_min_y"])
+		var ginfo: Dictionary = _sample_bluff_ground_footprint(terrain_streamer, wx, wz, fp_r)
+		var ground_y: float = float(ginfo["center_y"])
+		var min_edge_y: float = float(ginfo["min_edge_y"])
+		var seated_y: float = min_edge_y - maxf(bounds_min_y, 0.0) * sc - sink_m
+		var n3: Node3D = nd as Node3D
+		n3.position = Vector3(wx, seated_y, wz)
+		n3.visible = (ground_y >= 1.5 and min_edge_y >= 0.5)
+		rec["pos"] = n3.position
+		rec["ground_y"] = ground_y
+		rec["min_edge_y"] = min_edge_y
+		_placed_bluff_items[i] = rec
+		updated += 1
+	return {"ok": true, "regrounded": updated}
 
 
 # ============================================================================

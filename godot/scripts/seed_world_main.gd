@@ -51,6 +51,11 @@ const V02_WATERFALL_SHADER_PATH: String = "res://shaders/seed_waterfall_volume.g
 
 const SLUICE_LOCAL_X: float = -1.33
 const SLUICE_LOCAL_Z: float = 0.0
+const BUCKET_BENCH_LOCAL_POS: Vector3 = Vector3(2.40, 0.0, 1.56)
+const BUCKET_BENCH_HEIGHT_M: float = 0.56
+const BUCKET_BENCH_SIZE: Vector3 = Vector3(1.24, 0.56, 0.84)
+const BUCKET_WATERFALL_LOCAL_POS: Vector3 = Vector3(-0.42, 0.92, 0.0)
+const BUCKET_CARRY_LOCAL_POS: Vector3 = Vector3(2.35, 1.72, 0.98)
 
 const PLAYABLE_RACES: Array[Dictionary] = [
 	{
@@ -723,6 +728,28 @@ func _init_hydro_mill_systems() -> void:
 	if bucket_controller != null and bucket_controller.has_method("hydrate_catalog_visual") and _hydrator is SeedAssetHydrator:
 		bucket_controller.hydrate_catalog_visual(_hydrator as SeedAssetHydrator)
 
+	# Explicitly ground BucketController flush onto the sculpted oak-and-stone BucketSupportBench (0 air gap!)
+	if bucket_controller != null and hydro_anchor != null:
+		var anchor_wpos: Vector3 = hydro_anchor.global_position
+		bucket_controller.waterfall_catch_position = anchor_wpos + BUCKET_WATERFALL_LOCAL_POS
+		bucket_controller.carry_over_trough_position = anchor_wpos + BUCKET_CARRY_LOCAL_POS
+		var bench_wpos: Vector3 = anchor_wpos + BUCKET_BENCH_LOCAL_POS
+		var prev_sync: bool = bucket_controller.sync_to_physics
+		bucket_controller.sync_to_physics = false
+		if bucket_controller.has_method("seat_on_support_surface"):
+			bucket_controller.seat_on_support_surface(Vector2(bench_wpos.x, bench_wpos.z), bench_wpos.y + BUCKET_BENCH_HEIGHT_M)
+		else:
+			bucket_controller.rest_position = Vector3(bench_wpos.x, bench_wpos.y + BUCKET_BENCH_HEIGHT_M, bench_wpos.z)
+			bucket_controller.set_pose_immediate(bucket_controller.rest_position, Vector3.ZERO)
+			bucket_controller.release_manual_pose_override()
+		if bucket_controller.is_inside_tree() and bucket_controller.get_rid().is_valid():
+			PhysicsServer3D.body_set_state(
+				bucket_controller.get_rid(),
+				PhysicsServer3D.BODY_STATE_TRANSFORM,
+				bucket_controller.global_transform
+			)
+		bucket_controller.sync_to_physics = prev_sync
+
 	# Ensure SluiceGate archway & CanalCliff sculpted masonry are upgraded cleanly (0 BoxMesh!)
 	if hydro_anchor != null and sluice_gate != null:
 		if hydro_anchor.get_node_or_null("SluiceArchwayFrame") == null:
@@ -1075,14 +1102,83 @@ func _build_empty_stone_trough_and_canal() -> void:
 			Vector3(0.9, 1.5, 0.9)
 		)
 
-	# 4. Interactive hinged oak millhouse door right beside Hydro-Mill plaza (0 BoxMesh!)
-	_spawn_interactive_hinged_door(
-		hydro_anchor,
-		"door_millhouse_main",
-		"水磨坊木门",
-		Vector3(5.6, 0.0, 3.2),
-		0.0
-	)
+	# 4. Sculpted oak-and-stone BucketSupportBench right beside StoneTroughRoot (0 BoxMesh!)
+	#    Provides a solid physical bench top (`y = anchor_y + 0.56m`) so the world-placed
+	#    BucketController rests flush with zero mid-air gap beneath its base.
+	_build_sculpted_bucket_support_bench(hydro_anchor, masonry_mat)
+
+	# 5. Remove any legacy freestanding plaza door slab and bind `door_millhouse_main`
+	#    cleanly to the real L08 millhouse south doorway facade (ZERO floating door in plaza!).
+	var rogue_door: Node = hydro_anchor.get_node_or_null("DoorFrame_door_millhouse_main")
+	if rogue_door != null:
+		hydro_anchor.remove_child(rogue_door)
+		rogue_door.free()
+	var mill_door_world: Vector3 = Vector3(-312.0, 34.0, -496.0)
+	if not _using_track_a3_world:
+		mill_door_world = hydro_anchor.global_position + Vector3(6.0, 0.0, -14.0)
+	_interactive_doors["door_millhouse_main"] = {
+		"id": "door_millhouse_main",
+		"label": "水磨坊木门",
+		"pivot": null,
+		"world_position": mill_door_world,
+		"open": false,
+		"current_angle_rad": 0.0,
+		"target_angle_rad": 0.0,
+	}
+
+
+func _build_sculpted_bucket_support_bench(parent_node: Node3D, masonry_mat: Material) -> void:
+	if parent_node == null or parent_node.get_node_or_null("BucketSupportBench") != null:
+		return
+	var bench := StaticBody3D.new()
+	bench.name = "BucketSupportBench"
+	bench.position = BUCKET_BENCH_LOCAL_POS
+	bench.set_meta("support_top_local_y", BUCKET_BENCH_HEIGHT_M)
+	bench.set_meta("bench_size", BUCKET_BENCH_SIZE)
+	parent_node.add_child(bench)
+
+	var top_thick: float = 0.10
+	var leg_h: float = BUCKET_BENCH_HEIGHT_M - top_thick
+	var bw: float = BUCKET_BENCH_SIZE.x
+	var bd: float = BUCKET_BENCH_SIZE.z
+
+	# Carved bluestone trestle legs seated flush on terrace y = 0.0 (zero BoxMesh!)
+	for x_sgn: float in [-1.0, 1.0]:
+		var leg_mi := MeshInstance3D.new()
+		leg_mi.name = "SculptedBenchStoneLeg_%s" % ("W" if x_sgn < 0.0 else "E")
+		leg_mi.mesh = _build_sculpted_prism_array_mesh(Vector3(0.22, leg_h, bd - 0.12), 0.025, Color(0.45, 0.44, 0.41, 1.0), 0.7)
+		leg_mi.position = Vector3(x_sgn * (bw * 0.5 - 0.18), leg_h * 0.5, 0.0)
+		leg_mi.material_override = masonry_mat
+		bench.add_child(leg_mi)
+
+	# Heavy chamfered seasoned-oak plank tabletop whose exact top sits at y = BUCKET_BENCH_HEIGHT_M
+	var oak_mat := StandardMaterial3D.new()
+	oak_mat.vertex_color_use_as_albedo = true
+	oak_mat.albedo_color = Color(0.58, 0.42, 0.26, 1.0)
+	oak_mat.roughness = 0.76
+	var deck_mi := MeshInstance3D.new()
+	deck_mi.name = "SculptedBenchOakDeck"
+	deck_mi.mesh = _build_sculpted_prism_array_mesh(Vector3(bw, top_thick, bd), 0.02, Color(0.52, 0.36, 0.21, 1.0), 0.8)
+	deck_mi.position = Vector3(0.0, BUCKET_BENCH_HEIGHT_M - top_thick * 0.5, 0.0)
+	deck_mi.material_override = oak_mat
+	bench.add_child(deck_mi)
+
+	# Lower oak tie-stretcher beam joining the two stone trestle legs
+	var brace_mi := MeshInstance3D.new()
+	brace_mi.name = "SculptedBenchOakStretcher"
+	brace_mi.mesh = _build_sculpted_prism_array_mesh(Vector3(bw - 0.26, 0.10, 0.14), 0.015, Color(0.44, 0.30, 0.17, 1.0), 0.8)
+	brace_mi.position = Vector3(0.0, leg_h * 0.42, 0.0)
+	brace_mi.material_override = oak_mat
+	bench.add_child(brace_mi)
+
+	# Solid Jolt bench collider whose top face matches BUCKET_BENCH_HEIGHT_M exactly
+	var col := CollisionShape3D.new()
+	col.name = "BucketBenchCollider"
+	var bshape := BoxShape3D.new()
+	bshape.size = BUCKET_BENCH_SIZE
+	col.shape = bshape
+	col.position = Vector3(0.0, BUCKET_BENCH_HEIGHT_M * 0.5, 0.0)
+	bench.add_child(col)
 
 
 func _spawn_interactive_hinged_door(
@@ -1420,6 +1516,13 @@ func _init_world_and_ecology() -> void:
 
 	# 3. Dynamic binding to Track B4 SeedTerrainStreamer (procedural stepped voxel terrain)
 	_init_track_b4_terrain_streamer()
+
+	# 3b. Re-ground Hydro-Mill South Coastal Bluff Grove against live SeedTerrainStreamer heights
+	if _using_track_a3_world and _world_stream != null and is_instance_valid(_world_stream) and _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		if _world_stream.has_method("get_hydromill_slice_composer"):
+			var slice_comp: Variant = _world_stream.call("get_hydromill_slice_composer")
+			if slice_comp is Node and is_instance_valid(slice_comp) and (slice_comp as Node).has_method("reground_coastal_bluff_grove"):
+				(slice_comp as Node).call("reground_coastal_bluff_grove", _terrain_streamer)
 
 	# 4. Dynamic binding to Track A3 SeedNpcEcologyRuntime
 	if ResourceLoader.exists(TRACK_A3_ECOLOGY_PATH):
@@ -1925,18 +2028,22 @@ func _align_hydro_mill_anchor_to_world(layout: Dictionary) -> void:
 		mpm_controller.domain_min += delta_vec
 		mpm_controller.source_position += delta_vec
 
-	# 5. Shift BucketController anchors AND immediately resync pose + _target_pos + Jolt body!
+	# 5. Ground BucketController rest pose flush on top of BucketSupportBench (0 air gap!)
 	# Note: keep sync_to_physics = false BEFORE set_pose_immediate so Jolt does not
 	# overwrite BucketController back to its pre-_ready (-1.6, 1.38, -0.52) transform
 	# on the first physics flush.
 	if bucket_controller != null:
-		if delta_vec.length_squared() >= 1e-4:
-			bucket_controller.rest_position += delta_vec
-			bucket_controller.waterfall_catch_position += delta_vec
-			bucket_controller.carry_over_trough_position += delta_vec
-		bucket_controller.position = bucket_controller.rest_position - target_anchor
-		bucket_controller.set_pose_immediate(bucket_controller.rest_position, Vector3.ZERO)
-		bucket_controller.release_manual_pose_override()
+		var bench_world: Vector3 = target_anchor + BUCKET_BENCH_LOCAL_POS
+		var grounded_rest: Vector3 = Vector3(bench_world.x, bench_world.y + BUCKET_BENCH_HEIGHT_M, bench_world.z)
+		bucket_controller.rest_position = grounded_rest
+		bucket_controller.waterfall_catch_position = target_anchor + BUCKET_WATERFALL_LOCAL_POS
+		bucket_controller.carry_over_trough_position = target_anchor + BUCKET_CARRY_LOCAL_POS
+		if bucket_controller.has_method("seat_on_support_surface"):
+			bucket_controller.seat_on_support_surface(Vector2(bench_world.x, bench_world.z), bench_world.y + BUCKET_BENCH_HEIGHT_M)
+		else:
+			bucket_controller.position = grounded_rest - target_anchor
+			bucket_controller.set_pose_immediate(grounded_rest, Vector3.ZERO)
+			bucket_controller.release_manual_pose_override()
 		if bucket_controller.is_inside_tree() and bucket_controller.get_rid().is_valid():
 			PhysicsServer3D.body_set_state(
 				bucket_controller.get_rid(),
@@ -2682,7 +2789,7 @@ func _refresh_interaction_magnet_pool() -> void:
 				"node": lever,
 			})
 
-	# 4. Interactive hinged doors
+	# 4. Interactive hinged doors & real building doorway portals
 	for did: Variant in _interactive_doors.keys():
 		var drec: Dictionary = _interactive_doors[did] as Dictionary
 		var pnode: Variant = drec.get("pivot", null)
@@ -2694,6 +2801,16 @@ func _refresh_interaction_magnet_pool() -> void:
 				"interactable_hint": "按 E 开合木门",
 				"world_position": (pnode as Node3D).global_position,
 				"node": pnode,
+				"is_open": bool(drec["open"]),
+			})
+		elif drec.get("world_position", null) is Vector3:
+			pool.append({
+				"interactable_id": str(drec["id"]),
+				"interactable_kind": "door",
+				"interactable_label": str(drec["label"]),
+				"interactable_hint": "按 E 进出水磨坊木门",
+				"world_position": drec["world_position"] as Vector3,
+				"node": null,
 				"is_open": bool(drec["open"]),
 			})
 

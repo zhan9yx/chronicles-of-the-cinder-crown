@@ -26,6 +26,7 @@ const GRAVITY_M_S2: float = 9.81
 const INVERTED_NORMAL_Y_THRESHOLD: float = -0.1
 const CATALOG_BUCKET_ID: String = "pi_item_wooden_bucket"
 const WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
+const DEFAULT_REST_BENCH_HEIGHT_M: float = 0.56
 
 @export var store_id: String = "bucket"
 @export var inner_radius: float = 0.36
@@ -40,7 +41,7 @@ const WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdsh
 @export var tilt_lerp_speed: float = 5.5
 @export var auto_hydrate_catalog: bool = true
 
-@export var rest_position: Vector3 = Vector3(2.40, 1.38, 1.48)
+@export var rest_position: Vector3 = Vector3(2.40, 0.56, 1.56)
 @export var waterfall_catch_position: Vector3 = Vector3(-0.42, 0.92, 0.0)
 @export var carry_over_trough_position: Vector3 = Vector3(2.35, 1.72, 0.98)
 @export var pour_tilt_rad: float = -2.02
@@ -303,6 +304,57 @@ func set_pose_immediate(pos: Vector3, euler_rot: Vector3 = Vector3.ZERO, lin_vel
 
 func release_manual_pose_override() -> void:
 	_manual_pose_override = false
+
+
+## Compute the lowest visible mesh vertex Y in world space for the active bucket
+## visual (real catalog `pi_item_wooden_bucket.glb` or sculpted ArrayMesh fallback).
+func get_visual_bottom_world_y() -> float:
+	var active_root: Node3D = _external_visual if (_external_visual != null and is_instance_valid(_external_visual) and _external_visual.visible) else _procedural_visual
+	if active_root == null or not is_instance_valid(active_root):
+		return global_position.y if is_inside_tree() else position.y
+	var min_y: float = INF
+	var stack: Array[Node] = [active_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D and (cur as MeshInstance3D).visible:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.mesh != null:
+				var aabb: AABB = mi.mesh.get_aabb()
+				var xf: Transform3D = mi.global_transform if mi.is_inside_tree() else mi.transform
+				for ix: int in range(2):
+					for iy: int in range(2):
+						for iz: int in range(2):
+							var corner := Vector3(
+								aabb.position.x + (aabb.size.x if ix == 1 else 0.0),
+								aabb.position.y + (aabb.size.y if iy == 1 else 0.0),
+								aabb.position.z + (aabb.size.z if iz == 1 else 0.0)
+							)
+							min_y = minf(min_y, (xf * corner).y)
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	if is_inf(min_y):
+		return global_position.y if is_inside_tree() else position.y
+	return min_y
+
+
+## Seat the bucket's rest pose flush on top of a solid support surface (zero air gap).
+func seat_on_support_surface(support_world_xz: Vector2, support_top_y: float) -> Vector3:
+	var target_world := Vector3(support_world_xz.x, support_top_y, support_world_xz.y)
+	rest_position = target_world
+	if is_inside_tree() and get_parent() is Node3D:
+		position = (get_parent() as Node3D).to_local(target_world)
+	set_pose_immediate(target_world, Vector3.ZERO)
+	# Fine-adjust by any residual local mesh bottom offset so visual bottom sits flush
+	var vis_bottom_y: float = get_visual_bottom_world_y()
+	var err_y: float = vis_bottom_y - support_top_y
+	if absf(err_y) > 0.001 and absf(err_y) < 1.0:
+		target_world.y -= err_y
+		rest_position = target_world
+		if is_inside_tree() and get_parent() is Node3D:
+			position = (get_parent() as Node3D).to_local(target_world)
+		set_pose_immediate(target_world, Vector3.ZERO)
+	release_manual_pose_override()
+	return rest_position
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
