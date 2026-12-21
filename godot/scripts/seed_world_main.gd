@@ -72,11 +72,13 @@ var _last_sim_state: Dictionary = {}
 var _recent_explain_lines: Array[String] = []
 
 # Dynamic Track A3 subsystems (active automatically once Track A3 merges)
-var _hydrator: Node = null
+var _hydrator: RefCounted = null
 var _world_stream: Node = null
 var _npc_ecology: Node = null
 var _using_track_a3_world: bool = false
 var _using_track_a3_ecology: bool = false
+var _world_layout_cache: Dictionary = {}
+var _ecology_pop_cache: Dictionary = {}
 
 # Fluid compositor + hydro-mill state
 var _compositor_effect: FluidCompositorEffect = null
@@ -218,9 +220,9 @@ func _ready() -> void:
 	_is_headless = OS.has_feature("headless") or DisplayServer.get_name() == "headless"
 
 	_init_authoritative_runtime()
+	_init_world_and_ecology()
 	_init_atmosphere_and_vfx()
 	_init_hydro_mill_systems()
-	_init_world_and_ecology()
 	_wire_player_and_hud()
 	set_quality_tier(_quality_tier)
 
@@ -271,8 +273,13 @@ func cleanup() -> void:
 		atmo_ctrl.shutdown()
 	if chunk_builder != null and is_instance_valid(chunk_builder):
 		chunk_builder.clear_chunks()
-	if _hydrator != null and is_instance_valid(_hydrator) and _hydrator.has_method("clear_cache"):
+	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("clear_actors"):
+		_npc_ecology.call("clear_actors")
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("clear_world"):
+		_world_stream.call("clear_world")
+	if _hydrator != null and _hydrator.has_method("clear_cache"):
 		_hydrator.call("clear_cache")
+	_hydrator = null
 
 	if _runtime_node != null and is_instance_valid(_runtime_node):
 		if _runtime_node.has_method("close"):
@@ -314,7 +321,7 @@ func _open_runtime_world() -> void:
 		"character_id": _selected_character_id,
 	}
 	if _runtime_node.has_method("open_world"):
-		_runtime_node.call("open_world", _world_seed_id, JSON.stringify(cfg))
+		_runtime_node.call("open_world", _world_seed, JSON.stringify(cfg))
 	elif _runtime_node.has_method("open"):
 		_runtime_node.call("open", JSON.stringify(cfg).to_utf8_buffer())
 	elif _runtime_node.has_method("init_seed"):
@@ -328,9 +335,12 @@ func _init_atmosphere_and_vfx() -> void:
 		atmo_ctrl.set_weather(str(WEATHER_MODES[_weather_index]["id"]))
 
 	if weather_vol != null:
-		weather_vol.configure_valley_mist(Vector3(-4.0, 2.2, -2.0), Vector3(36.0, 10.0, 36.0), 0.06, 0.38)
-		weather_vol.register_thermal_plume("guild_forge", Vector3(-34.0, 11.2, -88.0), 260.0, true, 1.6, false)
-		weather_vol.register_thermal_plume("wilds_campfire", Vector3(64.0, 2.4, -22.0), 210.0, true, 1.2, false)
+		var mill_center: Vector3 = hydro_anchor.global_position if hydro_anchor != null else Vector3(-4.0, 0.0, -2.0)
+		var guild_pos: Vector3 = _get_district_pos("guild_terrace", Vector3(-34.0, 11.2, -88.0))
+		var wilds_pos: Vector3 = _get_district_pos("wilds_camp", Vector3(64.0, 2.4, -22.0))
+		weather_vol.configure_valley_mist(mill_center + Vector3(0.0, 2.2, 0.0), Vector3(36.0, 10.0, 36.0), 0.06, 0.38)
+		weather_vol.register_thermal_plume("guild_forge", guild_pos + Vector3(-4.0, 0.2, -4.0), 260.0, true, 1.6, false)
+		weather_vol.register_thermal_plume("wilds_campfire", wilds_pos + Vector3(2.0, 0.2, -4.0), 210.0, true, 1.2, false)
 
 	if vfx_pool != null:
 		vfx_pool.prewarm_kind("mist_spray", 2)
@@ -548,17 +558,15 @@ func _spawn_dynamic_crates() -> void:
 func _init_world_and_ecology() -> void:
 	var world_layout: Variant = {}
 
-	# 1. Dynamic binding to Track A3 SeedAssetHydrator
+	# 1. Dynamic binding to Track A3 SeedAssetHydrator (RefCounted, shared across WorldStream + NpcEcology + Hero)
 	if ResourceLoader.exists(TRACK_A3_HYDRATOR_PATH):
 		var h_res: Resource = ResourceLoader.load(TRACK_A3_HYDRATOR_PATH)
 		if h_res is Script and (h_res as Script).can_instantiate():
 			var h_inst: Variant = (h_res as Script).new()
-			if h_inst is Node:
-				_hydrator = h_inst as Node
-				_hydrator.name = "SeedAssetHydrator"
-				world_stream_root.add_child(_hydrator)
-				if _hydrator.has_method("load_catalog_manifest"):
-					_hydrator.call("load_catalog_manifest")
+			if h_inst is RefCounted:
+				_hydrator = h_inst as RefCounted
+				if _hydrator.has_method("set_catalog_manifest_path"):
+					_hydrator.call("set_catalog_manifest_path", "res://assets/catalog/catalog_manifest.json")
 
 	# 2. Dynamic binding to Track A3 SeedWorldStream
 	if ResourceLoader.exists(TRACK_A3_STREAM_PATH):
@@ -571,8 +579,11 @@ func _init_world_and_ecology() -> void:
 				world_stream_root.add_child(_world_stream)
 				if _world_stream.has_method("build_true_scale_world"):
 					world_layout = _world_stream.call("build_true_scale_world", _hydrator, _runtime_node, _quality_tier)
-					_using_track_a3_world = true
-					_merge_world_stream_districts(world_layout)
+					if world_layout is Dictionary and bool((world_layout as Dictionary).get("ok", false)):
+						_world_layout_cache = world_layout as Dictionary
+						_using_track_a3_world = true
+						_merge_world_stream_districts(_world_layout_cache)
+						_align_hydro_mill_anchor_to_world(_world_layout_cache)
 
 	# 3. Dynamic binding to Track A3 SeedNpcEcologyRuntime
 	if ResourceLoader.exists(TRACK_A3_ECOLOGY_PATH):
@@ -584,37 +595,113 @@ func _init_world_and_ecology() -> void:
 				_npc_ecology.name = "SeedNpcEcologyRuntime"
 				ecology_root.add_child(_npc_ecology)
 				if _npc_ecology.has_method("populate_world"):
-					_npc_ecology.call("populate_world", _hydrator, _runtime_node, world_layout)
+					var pop: Variant = _npc_ecology.call("populate_world", _hydrator, _runtime_node, world_layout)
+					if pop is Dictionary:
+						_ecology_pop_cache = pop as Dictionary
 					_using_track_a3_ecology = true
 
-	# 4. Build rich standalone true-scale fallback terraces + real GLB samples when Track A3 isn't merged yet
+	# 4. Hydrate real sculpted voxel Hero Avatar onto PlayerController when catalog is present
+	_hydrate_player_voxel_avatar()
+
+	# 5. Build rich standalone true-scale fallback terraces + real GLB samples when Track A3 isn't merged yet
 	if not _using_track_a3_world:
 		_build_standalone_capital_and_districts()
 	if not _using_track_a3_ecology:
 		_build_standalone_npcs_and_creatures()
 
 
+func _align_hydro_mill_anchor_to_world(layout: Dictionary) -> void:
+	if hydro_anchor == null or not layout.has("hydro_mill_anchor"):
+		return
+	var target_anchor: Vector3 = layout["hydro_mill_anchor"] as Vector3
+	var old_anchor: Vector3 = hydro_anchor.global_position
+	var delta_vec: Vector3 = target_anchor - old_anchor
+	if delta_vec.length_squared() < 1e-4:
+		return
+	hydro_anchor.global_position = target_anchor
+	if mpm_controller != null:
+		mpm_controller.domain_min += delta_vec
+		mpm_controller.source_position += delta_vec
+	if bucket_controller != null:
+		bucket_controller.rest_position += delta_vec
+		bucket_controller.waterfall_catch_position += delta_vec
+		bucket_controller.carry_over_trough_position += delta_vec
+
+
+func _hydrate_player_voxel_avatar() -> void:
+	if player == null or _hydrator == null or not _hydrator.has_method("hydrate_asset"):
+		return
+	var avatar_root: Node3D = player.get_node_or_null("AvatarVisual") as Node3D
+	if avatar_root == null:
+		return
+	var hero_entry_id: String = "hero_body_standard_100"
+	if _selected_character_id == "char_artisan":
+		hero_entry_id = "hero_body_stout_114"
+	elif _selected_character_id == "char_ranger":
+		hero_entry_id = "hero_body_petite_088"
+	var hres: Dictionary = _hydrator.call(
+		"hydrate_asset",
+		hero_entry_id,
+		avatar_root,
+		Transform3D.IDENTITY,
+		{
+			"node_name": "HeroVoxelAvatar",
+			"as_creature": true,
+			"family_id": "human",
+			"archetype": "biped",
+			"collision": false,
+		}
+	)
+	if bool(hres.get("ok", false)) and str(hres.get("hydrated_from", "fallback")) != "fallback":
+		var hero_node: Node = hres.get("node", null) as Node
+		for child: Node in avatar_root.get_children():
+			if child != hero_node:
+				avatar_root.remove_child(child)
+				child.free()
+		_loaded_glb_count += 1
+	elif hres.get("node", null) is Node:
+		var fb_node: Node = hres["node"] as Node
+		if fb_node.get_parent() == avatar_root:
+			avatar_root.remove_child(fb_node)
+		fb_node.free()
+
+
+func _get_district_pos(district_id: String, default_pos: Vector3) -> Vector3:
+	for d: Dictionary in _districts:
+		if str(d["id"]) == district_id:
+			return d["pos"] as Vector3
+	return default_pos
+
+
 func _merge_world_stream_districts(layout: Variant) -> void:
 	if not (layout is Dictionary):
 		return
 	var d: Dictionary = layout as Dictionary
-	var anchors: Variant = d.get("districts", d.get("fast_travel", {}))
-	if not (anchors is Dictionary):
-		return
-	var anchor_map: Dictionary = anchors as Dictionary
+	var spawn_info: Dictionary = d.get("district_spawn_info", {}) as Dictionary
+	var spawn_vecs: Dictionary = d.get("district_spawns", d.get("fast_travel", d.get("districts", {}))) as Dictionary
 	for i: int in range(_districts.size()):
 		var dist_id: String = str(_districts[i]["id"])
-		if anchor_map.has(dist_id):
-			var raw_pt: Variant = anchor_map[dist_id]
+		if spawn_info.has(dist_id) and spawn_info[dist_id] is Dictionary:
+			var info: Dictionary = spawn_info[dist_id] as Dictionary
+			if info.has("pos") and info["pos"] is Vector3:
+				_districts[i]["pos"] = (info["pos"] as Vector3) + Vector3(0.0, 0.15, 0.0)
+			if info.has("facing_yaw_deg"):
+				_districts[i]["yaw"] = float(info["facing_yaw_deg"])
+			elif info.has("yaw"):
+				_districts[i]["yaw"] = float(info["yaw"])
+		elif spawn_vecs.has(dist_id):
+			var raw_pt: Variant = spawn_vecs[dist_id]
 			if raw_pt is Vector3:
-				_districts[i]["pos"] = raw_pt as Vector3
+				_districts[i]["pos"] = (raw_pt as Vector3) + Vector3(0.0, 0.15, 0.0)
 			elif raw_pt is Dictionary:
 				var pd: Dictionary = raw_pt as Dictionary
 				if pd.has("pos") and pd["pos"] is Vector3:
-					_districts[i]["pos"] = pd["pos"] as Vector3
+					_districts[i]["pos"] = (pd["pos"] as Vector3) + Vector3(0.0, 0.15, 0.0)
 				elif pd.has("position") and pd["position"] is Vector3:
-					_districts[i]["pos"] = pd["position"] as Vector3
-				if pd.has("yaw"):
+					_districts[i]["pos"] = (pd["position"] as Vector3) + Vector3(0.0, 0.15, 0.0)
+				if pd.has("facing_yaw_deg"):
+					_districts[i]["yaw"] = float(pd["facing_yaw_deg"])
+				elif pd.has("yaw"):
 					_districts[i]["yaw"] = float(pd["yaw"])
 
 
@@ -1383,6 +1470,7 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 		_world_stream.call("update_streaming", cam_pos, _quality_tier, delta)
 
 	_last_sim_state = _query_runtime_state()
+	_last_sim_state["hour"] = _world_minutes / 60.0
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("step_visuals"):
 		_npc_ecology.call("step_visuals", delta, _last_sim_state, player.global_position if player != null else Vector3.ZERO)
 		return
@@ -1631,9 +1719,12 @@ func _apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, elem
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("apply_player_attack"):
 		var res: Variant = _npc_ecology.call("apply_player_attack", origin, forward, damage, element)
 		if res is Dictionary:
-			if bool((res as Dictionary).get("hit", false)):
+			var rdict: Dictionary = res as Dictionary
+			var did_hit: bool = bool(rdict.get("hit", false)) or int(rdict.get("hit_count", 0)) > 0
+			rdict["hit"] = did_hit
+			if did_hit:
 				_complete_quest("q_wilds_hunt")
-			return res as Dictionary
+			return rdict
 
 	# Fallback creature hit check
 	var best_idx: int = -1
@@ -1686,8 +1777,10 @@ func _handle_interact_key() -> void:
 	if not handled_ray and _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("interact_nearest"):
 		var res: Variant = _npc_ecology.call("interact_nearest", player.global_position if player != null else Vector3.ZERO, _get_player_forward(), 4.8)
 		if res is Dictionary and bool((res as Dictionary).get("ok", false)) and hud != null:
-			hud.push_log(str((res as Dictionary).get("dialogue", "已完成交互。")))
-			submit_runtime_command("npc_interact", res as Dictionary)
+			var rdict: Dictionary = res as Dictionary
+			var line: String = str(rdict.get("dialogue_line", rdict.get("dialogue", rdict.get("label", "已完成交互。"))))
+			hud.push_log(line)
+			submit_runtime_command("npc_interact", rdict)
 
 
 func _on_interacted(meta: Dictionary) -> void:
@@ -2124,11 +2217,11 @@ func submit_runtime_command(kind: String, body: Dictionary) -> Dictionary:
 	_cmd_seq += 1
 	var cmd_id: String = "cmd_%06d_%s" % [_cmd_seq, kind]
 	var payload: Dictionary = {"kind": kind, "body": body}
-	var reply_str: String = ""
+	var raw_reply: Variant = null
 
 	if _runtime_node != null and is_instance_valid(_runtime_node):
 		if _runtime_node.has_method("submit_command_with_id"):
-			reply_str = str(_runtime_node.call("submit_command_with_id", cmd_id, JSON.stringify(payload)))
+			raw_reply = _runtime_node.call("submit_command_with_id", cmd_id, JSON.stringify(payload))
 		elif _runtime_node.has_method("submit"):
 			var epoch: int = int(_runtime_node.call("get_epoch")) if _runtime_node.has_method("get_epoch") else 1
 			var rev: int = int(_runtime_node.call("get_revision")) if _runtime_node.has_method("get_revision") else 0
@@ -2141,16 +2234,18 @@ func submit_runtime_command(kind: String, body: Dictionary) -> Dictionary:
 				"kind": kind,
 				"body": body,
 			}
-			reply_str = str(_runtime_node.call("submit", JSON.stringify(env).to_utf8_buffer()))
+			raw_reply = _runtime_node.call("submit", JSON.stringify(env).to_utf8_buffer())
 		elif _runtime_node.has_method("dispatch_command_json"):
-			reply_str = str(_runtime_node.call("dispatch_command_json", JSON.stringify(payload)))
+			raw_reply = _runtime_node.call("dispatch_command_json", JSON.stringify(payload))
 
 	_recent_explain_lines.append("Tick %d | %s (%s)" % [get_sim_tick(), cmd_id, kind])
 	while _recent_explain_lines.size() > 8:
 		_recent_explain_lines.remove_at(0)
 
-	if not reply_str.is_empty():
-		var parsed: Variant = JSON.parse_string(reply_str)
+	if raw_reply is Dictionary:
+		return raw_reply as Dictionary
+	if raw_reply is String and not (raw_reply as String).is_empty():
+		var parsed: Variant = JSON.parse_string(raw_reply as String)
 		if parsed is Dictionary:
 			return parsed as Dictionary
 	return {"ok": true, "command_id": cmd_id, "kind": kind, "fallback": _runtime_node == null}
@@ -2174,6 +2269,31 @@ func get_runtime_status() -> Dictionary:
 		"district": _active_district_id,
 		"track_a3_world": _using_track_a3_world,
 		"track_a3_ecology": _using_track_a3_ecology,
+		"hydrator_active": _hydrator != null,
+	}
+
+
+func get_hydration_summary() -> Dictionary:
+	var counts: Dictionary = {"catalog": 0, "m1_samples": 0, "spike": 0, "fallback": 0}
+	if _hydrator != null and _hydrator.has_method("get_hydration_counts"):
+		var raw_counts: Variant = _hydrator.call("get_hydration_counts")
+		if raw_counts is Dictionary:
+			counts = (raw_counts as Dictionary).duplicate(true)
+	var world_stats: Dictionary = _world_layout_cache.get("stats", {}) as Dictionary
+	return {
+		"counts": counts,
+		"catalog": int(counts.get("catalog", 0)),
+		"m1_samples": int(counts.get("m1_samples", 0)),
+		"spike": int(counts.get("spike", 0)),
+		"fallback": int(counts.get("fallback", 0)),
+		"world_sources": (world_stats.get("hydrated_sources", {}) as Dictionary).duplicate(true),
+		"ecology_sources": (_ecology_pop_cache.get("hydrated_sources", _ecology_pop_cache.get("hydrated_stats", {})) as Dictionary).duplicate(true),
+		"landmark_count": int(world_stats.get("landmark_count", 0)),
+		"kit_placement_count": int(world_stats.get("kit_placement_count", 0)),
+		"v1_building_count": int(world_stats.get("v1_building_count", 0)),
+		"prop_count": int(world_stats.get("prop_count", 0)),
+		"npc_count": int(_ecology_pop_cache.get("npc_count", 0)),
+		"creature_count": int(_ecology_pop_cache.get("creature_count", 0)),
 	}
 
 

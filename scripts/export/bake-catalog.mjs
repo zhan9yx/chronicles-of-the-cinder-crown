@@ -539,6 +539,19 @@ export const SEED_WORLD_GROUPS = Object.freeze({
     'c7_town_housing_rowhouse_t2',
     'c1_settle_landmark_three_arch_stone_bridge',
     'c1_settle_landmark_twin_tower_barbican_gatehouse',
+    'c10_run_vine_broken_belfry',
+    'c1_prem_sunmeadow_walled_courtyard_cottage',
+    'c1_rural_creek_sawmill_lean_to_workshop',
+    'c1_rural_ruined_watchpost_charred_cottage',
+    'c3_eb_bld_canopy_herb_tea_house',
+    'c3_gh_bld_shiprib_cantilever_sailor_inn',
+    'c5_prem_emerald_retort_alchemy_apothecarion',
+    'c5_prem_golden_crust_brick_oven_bakery',
+    'c6_homeland_harbor_canvas_seafood_stall',
+    'c6_homeland_harbor_shipwood_cot',
+    'c6_homeland_human_postroad_stable',
+    'c7_town_market_stalls_t1',
+    'c9_blp_windmill_granary_estate',
   ]),
   dry_fluid_hydro_props: Object.freeze([
     'pi_item_wooden_bucket',
@@ -553,6 +566,9 @@ export const SEED_WORLD_GROUPS = Object.freeze({
     'c10_rdw_stream_timber_waterwheel',
     'c10_rdw_field_diversion_sluice',
     'c5_civ_masonry_sewer_sluice_gate_vault',
+    'c11_trp_dual_level_sluice_lock',
+    'c6_home_bluestone_water_trough',
+    'c9_exh_carved_compass_fountain',
   ]),
   option_b_creatures: Object.freeze([
     'cfam_goblin_camp_scavenger',
@@ -560,6 +576,8 @@ export const SEED_WORLD_GROUPS = Object.freeze({
     'c4_wildlife_deer',
     'c4_wildlife_red_fox',
     'c2_fauna_highland_wool_sheep',
+    'c2_fauna_forest_sika_deer',
+    'c5_fau_woodland_red_fox',
     'cfam_wolf_grey_pack',
     'c2_mon_stalactite_amber_gel_slime',
     'c6_mhe_mossback_bear',
@@ -568,10 +586,15 @@ export const SEED_WORLD_GROUPS = Object.freeze({
     'c4_ca_mon_steam_slag_furnace_golem',
     'c7_apex_redsand_frilldrake',
     'c10_amb_eave_house_swallows',
+    'c10_amb_plaza_white_doves',
     'c4_eb_pet_emerald_glade_fawn',
     'c2_rc_race_morningstar_human',
     'c2_rc_race_copperanvil_shield_dwarf',
     'c2_rc_race_wood_elf',
+    'c2_rc_race_clockwork_rock_gnome',
+    'c2_rc_race_dawn_aasimar',
+    'c2_rc_race_ironthorn_half_orc',
+    'c2_rc_race_rivervale_lightfoot_halfling',
     'c2_mon_golden_belfry_gargoyle_sentry',
     'c2_mon_sporelight_walking_myconid_guard',
     'c6_mnt_dapple_saddle_horse',
@@ -582,6 +605,14 @@ export const SEED_WORLD_GROUPS = Object.freeze({
     'hero_body_standard_100',
     'hero_body_stout_114',
   ]),
+  npc_wearables_and_weapons: Object.freeze([
+    'c2_ward_cloak_morningstar_heraldic_halfcape',
+    'c2_ward_upper_copperanvil_riveted_forgecoat',
+    'c3_ca_garment_runesmith_leather_apron_coat',
+    'c3_gh_garment_corsair_admiral_sea_coat',
+    'c3_ms_garment_suncrest_chancellor_surcoat',
+    'c9_wpn_dawn_giltridge_longsword',
+  ]),
   atomic_furnishings_and_portables: Object.freeze([
     'pi_item_lantern_small',
     'pi_item_coin_pouch',
@@ -591,11 +622,13 @@ export const SEED_WORLD_GROUPS = Object.freeze({
     'pi_item_cargo_crate',
     'c1_furn_clockwork_alchemical_workbench',
     'c4_ca_furn_double_horn_mithril_anvil_station',
+    'c1_furn_dwarven_bellows_forge_anvil',
     'c1_furn_oak_abacus_shop_counter',
     'c1_furn_ironwood_riveted_bar_counter',
     'c1_furn_trestle_feast_dining_table',
     'c1_furn_mithril_clasped_camphor_chest',
     'c1_furn_masonry_copperpot_cooking_hearth',
+    'c1_furn_roasting_spit_tavern_hearth',
     'c4_ms_furn_brick_dome_bread_oven',
     'c10_frm_latched_double_wood_gate',
     'c3_gh_furn_shipwheel_brass_lantern_chandelier',
@@ -744,8 +777,10 @@ export async function bakeCatalogBundle(options = {}) {
     const specs = listSeedWorldBundleSpecs();
     targetIds = specs.map((s) => s.entryId);
     for (const s of specs) groupById.set(s.entryId, s.sampleGroup);
-  } else if (options.bundle && options.bundle !== 'all' && options.bundle !== 'custom_ids') {
-    throw new Error(`Unknown catalog bundle "${options.bundle}" (supported: "seed_world")`);
+  } else if (options.bundle === 'all') {
+    targetIds = null;
+  } else if (options.bundle && options.bundle !== 'custom_ids') {
+    throw new Error(`Unknown catalog bundle "${options.bundle}" (supported: "seed_world", "all")`);
   } else if (Array.isArray(options.ids) && options.ids.length > 0) {
     targetIds = [...new Set(options.ids)];
   } else if (!options.all) {

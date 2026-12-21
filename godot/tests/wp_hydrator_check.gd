@@ -106,9 +106,14 @@ func _run_suite() -> void:
 		Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.0))
 	)
 	_check(bool(fountain_res.get("ok", false)), "hydrate fountain ok")
-	_check(str(fountain_res.get("hydrated_from", "")) == "m1_samples", "fountain hydrated from m1_samples")
+	var fountain_src: String = str(fountain_res.get("hydrated_from", ""))
+	_check(fountain_src in ["catalog", "m1_samples"], "fountain hydrated from real GLB (got %s)" % fountain_src)
 	_check((fountain_res.get("fluid_containers", []) as Array).size() == 3, "fountain has 3 dry fluid containers")
-	_check((fountain_res.get("fluid_sources", []) as Array).size() == 5, "fountain has 5 fluid sources")
+	var fountain_sources: Array = fountain_res.get("fluid_sources", []) as Array
+	if fountain_src == "catalog":
+		_check(fountain_sources.size() >= 1, "fountain catalog asset has >= 1 native fluid source (got %d)" % fountain_sources.size())
+	else:
+		_check(fountain_sources.size() == 5, "fountain m1_samples asset has 5 legacy fluid sources (got %d)" % fountain_sources.size())
 	_check(_find_first_static_body(fountain_res["node"] as Node) != null, "fountain has Jolt StaticBody3D collision")
 
 	var trough_res: Dictionary = hydrator.hydrate_asset(
@@ -116,7 +121,8 @@ func _run_suite() -> void:
 		test_stage,
 		Transform3D(Basis.IDENTITY, Vector3(8.0, 0.0, 0.0))
 	)
-	_check(bool(trough_res.get("ok", false)) and str(trough_res.get("hydrated_from", "")) == "m1_samples", "trough hydrated from m1_samples")
+	var trough_src: String = str(trough_res.get("hydrated_from", ""))
+	_check(bool(trough_res.get("ok", false)) and (trough_src in ["catalog", "m1_samples"]), "trough hydrated from real GLB (got %s)" % trough_src)
 	var trough_fcs: Array = trough_res.get("fluid_containers", []) as Array
 	_check(trough_fcs.size() == 1 and bool((trough_fcs[0] as Dictionary).get("watertight", false)), "trough fluid container watertight")
 
@@ -134,7 +140,8 @@ func _run_suite() -> void:
 		Transform3D(Basis.IDENTITY, Vector3(16.0, 0.0, 0.0)),
 		{"as_creature": true, "family_id": "wolf"}
 	)
-	_check(bool(wolf_res.get("ok", false)) and str(wolf_res.get("hydrated_from", "")) == "m1_samples", "wolf hydrated from m1_samples")
+	var wolf_src: String = str(wolf_res.get("hydrated_from", ""))
+	_check(bool(wolf_res.get("ok", false)) and (wolf_src in ["catalog", "m1_samples"]), "wolf hydrated from real GLB (got %s)" % wolf_src)
 	_check(wolf_res.get("animator", null) is CreatureAnimator, "wolf attached CreatureAnimator")
 	_check((wolf_res.get("eye_materials", []) as Array).size() >= 1, "wolf bound Option B eye ShaderMaterial")
 
@@ -148,7 +155,8 @@ func _run_suite() -> void:
 			"wearables": [{"entry_id": "c9_wpn_dawn_giltridge_longsword", "slot": "hand_r", "body_radius": 0.22}],
 		}
 	)
-	_check(bool(goblin_res.get("ok", false)) and str(goblin_res.get("hydrated_from", "")) == "m1_samples", "goblin hydrated from m1_samples")
+	var goblin_src: String = str(goblin_res.get("hydrated_from", ""))
+	_check(bool(goblin_res.get("ok", false)) and (goblin_src in ["catalog", "m1_samples"]), "goblin hydrated from real GLB (got %s)" % goblin_src)
 	var g_fitter: WearableFitter = goblin_res.get("wearable_fitter", null) as WearableFitter
 	_check(g_fitter != null and g_fitter.get_fitted_count() == 1, "goblin attached WearableFitter with real sword wearable")
 
@@ -216,7 +224,11 @@ func _run_suite() -> void:
 	var stats: Dictionary = layout.get("stats", {}) as Dictionary
 	_check(int(stats.get("unique_kit_types", 0)) == 20, "all 20 MC-01..MC-20 kits placed (got %d)" % int(stats.get("unique_kit_types", 0)))
 	_check(int(stats.get("v1_building_count", 0)) >= 16, "V1 district buildings populated (got %d)" % int(stats.get("v1_building_count", 0)))
-	_check(int((stats.get("hydrated_sources", {}) as Dictionary).get("m1_samples", 0)) >= 8, "real m1_samples GLBs hydrated inside capital")
+	var h_sources: Dictionary = stats.get("hydrated_sources", {}) as Dictionary
+	var real_glb_total: int = int(h_sources.get("catalog", 0)) + int(h_sources.get("m1_samples", 0))
+	_check(real_glb_total >= 8, "real catalog/m1_samples GLBs hydrated inside capital (got %d)" % real_glb_total)
+	if bool(missing_cat.get("ok", false)):
+		_check(int(h_sources.get("fallback", 0)) == 0, "baked capital has 0 fallback meshes (got %d)" % int(h_sources.get("fallback", 0)))
 
 	var spawns: Dictionary = layout.get("district_spawns", {}) as Dictionary
 	for req_key: String in ["hydro_mill", "harbor_quay", "market_plaza", "guild_terrace", "citadel_crown", "wilds_camp"]:
@@ -280,7 +292,11 @@ func _run_suite() -> void:
 			wolf_rec = c
 			break
 	_check(not wolf_rec.is_empty(), "found wild_wolf_alpha_01 in ecology roster")
-	_check(str(wolf_rec.get("hydrated_from", "")) == "m1_samples", "wild_wolf_alpha_01 hydrated from real GLB")
+	var wild_wolf_src: String = str(wolf_rec.get("hydrated_from", ""))
+	_check(wild_wolf_src in ["catalog", "m1_samples"], "wild_wolf_alpha_01 hydrated from real GLB (got %s)" % wild_wolf_src)
+	if bool(missing_cat.get("ok", false)):
+		var pop_sources: Dictionary = pop_res.get("hydrated_stats", {}) as Dictionary
+		_check(int(pop_sources.get("fallback", 0)) == 0, "baked NPC + creature ecology has 0 fallback meshes (got %d)" % int(pop_sources.get("fallback", 0)))
 
 	var wolf_pos: Vector3 = (wolf_rec["node"] as Node3D).position
 	var saw_night_glow: bool = false

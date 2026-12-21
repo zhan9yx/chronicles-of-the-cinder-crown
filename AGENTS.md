@@ -78,6 +78,7 @@
 - **核心代码库所有权锁**：`src/{core,app,domain,network,ai,features,world,save,physics,contracts}/**` 与 `src/main.js` 仅由 **Astra（`01a277a9` 及其直派席位）** 维护，非 Astra 子代理只读不改（详见 `CLAUDE.md` §2.4）。
 - **Astra 自主委派纪律**：交给 Astra 的 prompt 仅包含**用户原话 + 客观事实**，严禁替 Astra 预设 schema/阈值/硬编码架构；任务拆分与子代理派发全部由 Astra 在 Codex 内部自主完成（详见本文件 §2 与 `CLAUDE.md` §4）。
 - **字符卫生与浏览器安全**：代码与 JSON 字符串禁带空格中点 `' \u00b7 '` 与 emoji；禁止在本地内置浏览器打开重型主游戏入口 `/`（仅打开轻量展馆页与 Gemini Web）。
+- **macOS 桌面隐私与 Godot 自动化严格无头红线（2026-12-21 用户强制规范）**：所有由 Agent 执行的 Godot 自动化验证、资源导入（`--import --quit`）与测试脚本（包括 `wp_*.gd`、`live_*.gd`、`headless_*.gd` 等）**必须 100% 强制携带 `godot --headless`**，严禁在自动化运行中拉起任何带窗口/非无头 Godot 进程（零桌面弹窗、零 Dock 图标跳动）；带窗口的桌面实机游玩仅限用户本人手动运行 `./scripts/run-desktop.sh` 启动。
 - **模型政策、云端/本地分工与 `gh-pages` 延续发布**：全栈停用 `Hydrogen` 改用 `Gemini Helium`、禁耗 `claude` CLI 额度改走本地 `agy-sg` CLI（Opus 5.5）、批量资产留云端（`Session 2 / 4 new / 5`）、`Session 0` 暂停/退役且全部源码回归本地 Neon XHigh subagents、前台主控只做沟通与调度、Option B 眼部标准与 carry-forward `gh-pages` 发布详见本文件 §1.2、§4 与 [`CLAUDE.md`](CLAUDE.md) §3、§6。
 
 ---

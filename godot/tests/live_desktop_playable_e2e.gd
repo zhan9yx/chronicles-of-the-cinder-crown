@@ -27,6 +27,7 @@ var _saved_tick: int = -1
 var _saved_sha: String = ""
 var _saved_district: String = ""
 var _saved_pos: Vector3 = Vector3.ZERO
+var _hydration_summary: Dictionary = {}
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -130,11 +131,22 @@ func _phase_click_new_world_and_verify_mount() -> void:
 	_check(_world.get_node_or_null("HydroMillAnchor/WaterfallMistFog") is FogVolume, "SeedWorldMain missing WaterfallMistFog")
 	_check(_world.get_node_or_null("VfxPool") is VfxPool, "SeedWorldMain missing VfxPool")
 
-	# Verify strictly single authoritative runtime status
+	# Verify strictly single authoritative runtime status + Track A3 world/ecology convergence
 	var rt_status: Dictionary = _world.call("get_runtime_status")
 	_check(rt_status.has("tick") and rt_status.has("quality_tier"), "get_runtime_status incomplete")
+	_check(bool(rt_status.get("track_a3_world", false)), "SeedWorldStream did not converge inside SeedWorldMain")
+	_check(bool(rt_status.get("track_a3_ecology", false)), "SeedNpcEcologyRuntime did not converge inside SeedWorldMain")
+	_check(bool(rt_status.get("hydrator_active", false)), "SeedAssetHydrator not active inside SeedWorldMain")
 	if ClassDB.class_exists("SeedRuntimeNode"):
 		_check(bool(rt_status.get("runtime_loaded", false)), "SeedRuntimeNode class exists but was not mounted")
+
+	_hydration_summary = _world.call("get_hydration_summary")
+	_check(int(_hydration_summary.get("landmark_count", 0)) == 20, "SeedWorldMain must mount 20 hero landmarks")
+	_check(int(_hydration_summary.get("npc_count", 0)) >= 7, "SeedWorldMain must mount >= 7 voxel NPCs")
+	_check(int(_hydration_summary.get("creature_count", 0)) >= 14, "SeedWorldMain must mount >= 14 Option B creatures")
+	if FileAccess.file_exists("res://assets/catalog/catalog_manifest.json"):
+		_check(int(_hydration_summary.get("catalog", 0)) >= 90, "Expected >= 90 real baked catalog GLB hydrations (got %d)" % int(_hydration_summary.get("catalog", 0)))
+		_check(int(_hydration_summary.get("fallback", -1)) == 0, "Expected strictly 0 fallback meshes when catalog is baked (got %d)" % int(_hydration_summary.get("fallback", -1)))
 
 
 func _phase_exercise_gameplay_and_fast_travel() -> void:
@@ -262,7 +274,15 @@ func _phase_verify_zero_leaks_and_finish() -> void:
 	_check(orphan_delta <= 0, "Orphan node leak detected: delta=%d (before=%d after=%d)" % [orphan_delta, _orphans_baseline, orphans_after])
 
 	if _failures.is_empty():
-		print("PASS live_desktop_playable_e2e checks=%d orphan_delta=%d" % [_checks, orphan_delta])
+		print("PASS live_desktop_playable_e2e checks=%d orphan_delta=%d catalog=%d fallback=%d landmarks=%d npcs=%d creatures=%d" % [
+			_checks,
+			orphan_delta,
+			int(_hydration_summary.get("catalog", 0)),
+			int(_hydration_summary.get("fallback", 0)),
+			int(_hydration_summary.get("landmark_count", 0)),
+			int(_hydration_summary.get("npc_count", 0)),
+			int(_hydration_summary.get("creature_count", 0)),
+		])
 		quit(0)
 	else:
 		for msg: String in _failures:

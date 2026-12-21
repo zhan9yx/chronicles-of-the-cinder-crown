@@ -56,7 +56,8 @@
   - **Unified Asset Standard & Quality Regression Gate**: Follow `docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md` (dual-variant in-place enhancement at `0.0625m`, empty closed water containers, zero new `three` imports in packs) and pass `scripts/engineering/check-asset-quality-regression.mjs`.
 - **Carry-Forward `gh-pages` Deployments**: After `npm run build:pages`, always run `node scripts/build/carry-forward-pages-assets.mjs --previous <gh-pages dir> --out dist-pages --keep 2` before publishing `gh-pages` so previously opened showcase tabs do not 404 on renamed hashed chunks (paired with `StaleDeployRecovery`).
 - **Parallel Cloud Factory Hygiene**: While Session 2 (`track/web-asset-factory`) runs Voxel V3 waves, do NOT edit `src/content/packs/**`, `scripts/engineering/check-voxel-v3-admission.mjs`, or `tests/voxel-v3.test.js` locally.
-- **Browser & Permission Safety**:
+- **Browser, Desktop Privacy & Permission Safety**:
+  - **Strict `godot --headless` Only for Automated Runs (macOS Desktop Privacy Redline)**: ALL automated Godot verification, resource imports (`--import --quit`), and test scripts (`wp_*.gd`, `live_*.gd`, `headless_*.gd`) MUST ALWAYS run strictly with **`godot --headless`** (NEVER launch windowed/non-headless Godot in automated agent runs — zero desktop window popups, zero Dock icon bounce). Windowed play is exclusively launched manually by the user via `./scripts/run-desktop.sh`.
   - NEVER open the heavy main game entry `/` (`index.html`) in the local built-in browser; only open lightweight dev viewers (`preview-portal.html`, `asset-viewer.html`, `world-chronicle.html`, `3d-pilot-viewer.html`, `lighting-preview.html`, `ui-preview.html`) and Gemini Web tabs.
   - NEVER click `Allow` / `Don't allow` / `允许` / `不允许` on sandbox permission popups.
 - **Key References**:

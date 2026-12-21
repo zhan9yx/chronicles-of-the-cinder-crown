@@ -123,18 +123,35 @@ static func load_catalog_manifest(path: String = DEFAULT_CATALOG_MANIFEST_PATH) 
 	}
 
 
+static func _first_non_empty_str(dict: Dictionary, keys: Array[String], fallback: String = "") -> String:
+	for k: String in keys:
+		if dict.has(k):
+			var v: Variant = dict[k]
+			if v != null:
+				var s: String = str(v).strip_edges()
+				if not s.is_empty():
+					return s
+	return fallback
+
+
 static func _normalize_manifest_entry(item: Dictionary, base_dir: String) -> Dictionary:
-	var eid: String = str(item.get("entryId", item.get("entry_id", item.get("id", "")))).strip_edges()
+	var eid: String = _first_non_empty_str(item, ["entryId", "entry_id", "id"])
 	var files_dict: Dictionary = item.get("files", {}) if (item.get("files", null) is Dictionary) else {}
-	var glb_raw: String = str(files_dict.get("glb", item.get("glb", item.get("glb_path", "")))).strip_edges()
-	var meta_raw: String = str(files_dict.get("meta", item.get("meta", item.get("meta_path", "")))).strip_edges()
-	var cvox_raw: String = str(files_dict.get("cvox", item.get("cvox", item.get("cvox_path", "")))).strip_edges()
+	var glb_raw: String = _first_non_empty_str(files_dict, ["glb", "glbPath", "glb_path"])
+	if glb_raw.is_empty():
+		glb_raw = _first_non_empty_str(item, ["glbPath", "glb", "glb_path"])
+	var meta_raw: String = _first_non_empty_str(files_dict, ["meta", "metaPath", "meta_path"])
+	if meta_raw.is_empty():
+		meta_raw = _first_non_empty_str(item, ["metaPath", "meta", "meta_path"])
+	var cvox_raw: String = _first_non_empty_str(files_dict, ["cvox", "cvoxPath", "cvox_path"])
+	if cvox_raw.is_empty():
+		cvox_raw = _first_non_empty_str(item, ["cvoxPath", "cvox", "cvox_path"])
 
 	return {
 		"entry_id": eid,
-		"pack_id": str(item.get("packId", item.get("pack_id", ""))),
-		"name_zh": str(item.get("nameZh", item.get("name_zh", eid))),
-		"category": str(item.get("category", "unknown")),
+		"pack_id": _first_non_empty_str(item, ["packId", "pack_id"]),
+		"name_zh": _first_non_empty_str(item, ["nameZh", "name_zh", "name"], eid),
+		"category": _first_non_empty_str(item, ["category"], "unknown"),
 		"glb_path": _join_res_path(base_dir, glb_raw) if not glb_raw.is_empty() else "",
 		"meta_path": _join_res_path(base_dir, meta_raw) if not meta_raw.is_empty() else "",
 		"cvox_path": _join_res_path(base_dir, cvox_raw) if not cvox_raw.is_empty() else "",

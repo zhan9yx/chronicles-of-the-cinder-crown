@@ -173,12 +173,19 @@ if [[ "$SKIP_BAKE" -eq 0 ]]; then
   if [[ "$REBAKE" -eq 1 || ! -f "$CATALOG_MANIFEST" ]]; then
     if [[ -f "$BAKE_SCRIPT" ]] && command -v node >/dev/null 2>&1; then
       if grep -q -- "--bundle" "$BAKE_SCRIPT" 2>/dev/null; then
-        BUNDLE_NAME="seed_world"
+        BAKE_CMD=(node "$BAKE_SCRIPT")
         if [[ "$BAKE_ALL" -eq 1 ]]; then
-          BUNDLE_NAME="all"
+          echo "[run-desktop] Baking full asset catalog (--all) -> godot/assets/catalog ..."
+          BAKE_CMD+=(--all)
+        else
+          echo "[run-desktop] Baking asset catalog bundle 'seed_world' -> godot/assets/catalog ..."
+          BAKE_CMD+=(--bundle seed_world)
         fi
-        echo "[run-desktop] Baking asset catalog bundle '$BUNDLE_NAME' -> godot/assets/catalog ..."
-        node "$BAKE_SCRIPT" --bundle "$BUNDLE_NAME" --out "$CATALOG_DIR"
+        BAKE_CMD+=(--out "$CATALOG_DIR")
+        if [[ "$REBAKE" -eq 1 ]]; then
+          BAKE_CMD+=(--force)
+        fi
+        "${BAKE_CMD[@]}"
       else
         echo "[run-desktop] Notice: catalog baker CLI (--bundle) not merged yet; using bundled godot/assets/m1_samples/."
       fi

@@ -23,21 +23,22 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 const BAKER_CLI = path.join(REPO_ROOT, 'scripts', 'export', 'bake-catalog.mjs');
 
-test('SEED_WORLD_BUNDLE covers all 7 gameplay/megacity slots with 116 unique real catalog IDs', () => {
+test('SEED_WORLD_BUNDLE covers all 8 gameplay/megacity slots with 147 unique real catalog IDs matching capital_site_plan + ecology', () => {
   assert.equal(SEED_WORLD_GROUPS.megacity_landmarks.length, 20);
   assert.equal(SEED_WORLD_GROUPS.megacity_kit.length, 20);
-  assert.equal(SEED_WORLD_GROUPS.v1_buildings.length, 24);
-  assert.equal(SEED_WORLD_GROUPS.dry_fluid_hydro_props.length, 12);
-  assert.equal(SEED_WORLD_GROUPS.option_b_creatures.length, 20);
+  assert.equal(SEED_WORLD_GROUPS.v1_buildings.length, 37);
+  assert.equal(SEED_WORLD_GROUPS.dry_fluid_hydro_props.length, 15);
+  assert.equal(SEED_WORLD_GROUPS.option_b_creatures.length, 27);
   assert.equal(SEED_WORLD_GROUPS.hero_avatars.length, 4);
-  assert.equal(SEED_WORLD_GROUPS.atomic_furnishings_and_portables.length, 16);
+  assert.equal(SEED_WORLD_GROUPS.npc_wearables_and_weapons.length, 6);
+  assert.equal(SEED_WORLD_GROUPS.atomic_furnishings_and_portables.length, 18);
 
   const specs = listSeedWorldBundleSpecs();
-  assert.equal(specs.length, 116);
-  assert.equal(SEED_WORLD_BUNDLE.length, 116);
+  assert.equal(specs.length, 147);
+  assert.equal(SEED_WORLD_BUNDLE.length, 147);
 
   const unique = new Set(specs.map((s) => s.entryId));
-  assert.equal(unique.size, 116, 'SEED_WORLD_BUNDLE must contain 116 strictly unique IDs');
+  assert.equal(unique.size, 147, 'SEED_WORLD_BUNDLE must contain 147 strictly unique IDs');
 
   // Verify L01..L20 and MC01..MC20 prefix coverage
   for (let i = 1; i <= 20; i += 1) {
@@ -53,6 +54,22 @@ test('SEED_WORLD_BUNDLE covers all 7 gameplay/megacity slots with 116 unique rea
     );
   }
   assert.ok(SEED_WORLD_GROUPS.dry_fluid_hydro_props.includes('pi_item_wooden_bucket'));
+
+  // 100% reconciliation lock: every entry_id & wearable_id placed in capital_site_plan.json
+  // must exist in SEED_WORLD_BUNDLE so Godot boots with 0 fallback meshes.
+  const sitePlanPath = path.join(REPO_ROOT, 'godot', 'data', 'capital_site_plan.json');
+  if (fs.existsSync(sitePlanPath)) {
+    const plan = JSON.parse(fs.readFileSync(sitePlanPath, 'utf8'));
+    const requiredFromPlan = new Set();
+    for (const arrKey of ['landmarks', 'kit_placements', 'v1_buildings', 'fluid_and_furnishing_props', 'npc_stations']) {
+      for (const item of plan[arrKey] || []) {
+        if (item.entry_id) requiredFromPlan.add(item.entry_id);
+        if (item.wearable_id) requiredFromPlan.add(item.wearable_id);
+      }
+    }
+    const missing = [...requiredFromPlan].filter((id) => !unique.has(id));
+    assert.deepEqual(missing, [], `capital_site_plan IDs missing from SEED_WORLD_BUNDLE: ${missing.join(', ')}`);
+  }
 });
 
 test('exportSingleAsset resolves --variant v1 vs v2 cleanly for dual-variant buildings', async () => {
