@@ -16,12 +16,14 @@
 - **建筑与素材防降质铁律（2026-12-17 22:10–22:27 用户强制规范）**：严禁云端会话以“新建独立粗体素平色文件”整栋覆盖既有 `0.0625m` 精雕资产（此前 `p3b`/`p4s2` 280 栋因此被降粗至 `0.08–0.10m`、顶点数下降 70%–83% 并丢失 `ArchitecturalRelief` / `paint()` 肌理）。后续一律遵守唯一统一标准 [`docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md`](docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md) 与 **双变体原地增量调整（严禁重写）**：变体 A（原 `0.0625m` 精雕与老生物）在原文件原地补全缺失机制；变体 B（`p3b`/`p4s2`/`p5b` 285 栋等新造型）保留作独立风格变体、不覆盖变体 A 主 ID，在原文件原地升格至 `0.0625m` 并补 `ArchitecturalRelief` + `paint()` 肌理；入库门禁 `scripts/engineering/check-asset-quality-regression.mjs` 硬性拦截体素变粗、顶点/颜色数暴跌与缺肌理/浮雕；展馆默认仅展示符合最新统一标准的素材（未达标项隐藏进「设置/高级」开关）。
 - **真实入口 ID 校验**：派发前必须通过 `loadAssetCatalog()` / `manifest.json` 真实 `entry.id` 校验，绝不把 JS 文件名或子房间名（如 `mastercraftPart1`、`lower_basin`）当成资产 ID 派发。
 - **视觉与风格改动「先单件多方案出样、用户拍板再批量推进」铁律（2026-12-18 16:03 用户强制规范）**：凡涉及跨批次视觉外观、渲染风格或素材统一改造（如眼睛形态/着色、表情、材质、水体、布料、植被、建筑装饰风格等，以及 **Gemini Helium 程序化体素建模探索**），**严禁未经用户实看效果就给全库套用统一表现或直接派发云端批量改造**。必须先由本地 subagent 基于仓库真实实体素材做出 **3–4 套差异化方案**（或小批量 A/B 对比样件）并呈现清晰对比效果图/实机预览，由用户明确拍板选定方案后，再将该定版规范并入后续批量任务统一推进。其中**生物/人形眼部已锁定 Option B 为唯一规范**（凹陷眼眶 + 多层微体素眼球 + 硬边体素眼睑，纯数据 `eyeSockets[]` / 显式 `eye_cornea` 通道，零重复眼与 `SphereGeometry` 回退，见 Skill 11）。
-- **存量任务整批合单、不碎拆多轮（2026-12-18 16:03 用户强制规范）**：云端派工不要人为切成过多小波次反复派发；将当前全部可做且未受前置视觉/Delay-5 门控阻塞的存量任务一次性全量梳理、按零重叠原则直接整合分配给对应的 **4 个云端 Session**（`Session 0 / 2 / 4 new / 5`）连续推进。
+- **存量任务整批合单、不碎拆多轮（2026-12-18 16:03 用户强制规范；2026-12-21 更新云端席位边界）**：云端资产派工不要人为切成过多小波次反复派发；将当前全部可做且未受前置视觉/Delay-5 门控阻塞的存量资产任务一次性全量梳理、按零重叠原则直接整合分配给对应的 **3 个云端批量资产生产 Session**（`Session 2 / 4 new / 5`）连续推进（原云端源码实现席 `Session 0` 已自 2026-12-21 起暂停/退役，全部源码实现迁回本地 Neon XHigh subagents，见 §1.2 与 §4.3）。
 - **Delay 5 类硬性放行闸门（2026-12-17 15:32 用户强制规范）**：在用户亲自查看 `material-lab.html`（及后续水体原型 `water-lab.html`）并明确告知“哪些满意、哪些要调”之前，**严禁向任何云端 Gemini Web 会话派发 `flora`（134）、`weather_curtain`（42）、`biome_wonder`（219）、`garment`（287）、`vessel`（41）及含大水景/大布料的建筑道具**，避免材质/水体标准未定前重复返工；`creature/fauna/pet`（52）及存量 `337` 生物动作核查同样锁在 **Turn 21 涌现动作词典与族群矩阵定版**后再派。
 
-### 1.2 目标模型与防降级
-- **全栈彻底停用 `Hydrogen`（`hydr` / `gemini-4-hydrogen-*`），云端重型生产固定为 `Gemini · Neon`**（不再使用 Carbon，**严禁在任何云端或本地环节向 `Hydrogen` 派发重型或轻量任务**；轻量/只读检索统一改用 `Gemini Helium`，详见 §4 / `CLAUDE.md` §6；Gemini Web 重型生产除经立项的 Helium 建模小批量 A/B 试点外一律固定 **`Gemini · Neon`**）。
-- **独立云端实现席 `Session 0`（2026-12-17 23:53 用户强制规范）**：*The Seed* 核心引擎与 Godot 4.7 迁移的 Neon 实现任务暂时从本地 `share` subagent 转移至 **Gemini Web 专属 `Session 0`**（需开启带终端与仓库的 `Gemini · Neon` 编程沙盒，严禁纯文本会话或 `Hydrogen`）。由 Astra（单线程）出具详细实现方案，主控整理为一次性全队列 prompt 派给 `Session 0`，由 `Session 0` 内部并行开多个 subagent 分波次实现、独立复查、直接修复后打包成 **1 个整合 ZIP** 交付；因云端 Linux 沙盒通常缺少本机 `godot 4.7.2` 与 Apple Metal，涉及 Godot 无头实测、M5 Pro 渲染与 Rust `gdext` 本机编译验收的环节，由主控调度本地 **Neon XHigh subagent**（隔离 `share` worktree）收回 ZIP 在本机执行并合入。
+### 1.2 目标模型、防降级与云端/本地边界（`Session 0` 暂停/退役）
+- **全栈彻底停用 `Hydrogen`（`hydr` / `gemini-4-hydrogen-*`），云端批量资产生产固定为 `Gemini · Neon`**（不再使用 Carbon，**严禁在任何云端或本地环节向 `Hydrogen` 派发重型或轻量任务**；轻量/只读检索统一改用 `Gemini Helium`，详见 §4 / `CLAUDE.md` §6；Gemini Web 批量资产生产除经立项的 Helium 建模小批量 A/B 试点外一律固定 **`Gemini · Neon`**）。
+- **云端批量资产保留 vs. `Session 0` 暂停/退役（2026-12-21 用户强制规范，取代 2026-12-17 临时 `Session 0` 派发规则）**：
+  - **批量资产生产继续留在 Gemini Web 云端会话（`Session 2 / 4 new / 5`）**：仍按 §1.1 一次性全队列自推进、离线出图 + 识图自查直接修复、单卡合并大 ZIP 交付，收回后由本地 Neon XHigh subagent 做快速确定性入库门禁与接线。
+  - **云端 `Session 0` 现已暂停/退役**：不再向 Gemini Web `Session 0` 派发源码或核心引擎实现任务；**全部项目源码实现（*The Seed* 核心引擎、Godot 4.7 / Rust `gdext`、JS 运行时、展馆前端与工程工具脚本等）统一在本地由 Neon XHigh subagents（`Gemini Neon (XHigh)` 隔离 `share` worktree，零重叠 `writePaths`，重型全库门禁/构建串行）直接执行**；深度架构/疑难审计统一走本地 **`agy-sg --model claude-opus-5-5-high`**；信息收集/检视交本地 **Helium subagents**（详见 §4.3 与 `CLAUDE.md` §6.3）。
 - 每次提交 prompt 前必须显式核对/切换模式选择器为 **`Gemini · Neon`**。
 - 若触发配额冷却被迫降级至 `Hydrogen`，**严禁继续在 `Hydrogen` 下发单**；改为取消高频巡检、定一次性闹钟于**重置时间 +2 分钟**恢复，切回 `Gemini · Neon` 后先对在途/刚产出组件做防降级质量抽检再继续推进。
 
@@ -64,7 +66,7 @@
     - **仿真内核**：**Rust（`godot-rust` / `gdext`）**（`rust/seed_core` 纯 Rust 零 Godot 依赖 + `rust/seed_gdext` 绑定层；零 GC、多线程、世界材质体素场、MLS-MPM/PBF 计算着色器流体调度、流固耦合/水车转矩、破坏、旷野之息式化学规则、确定性联机与黄金轨迹重放）——目录 `rust/`。
     - **离线资产工厂与轻量展馆（保留）**：现有 JS 仓库 `src/content/packs/**`（`203` 万行，99.4% 与 Three.js 无关）、`world_registry/**`、`quest_packs/**`、`narrative/**` 降级为**离线中立资产工厂**（通过 `scripts/export/` 导出 `.cvox` 原始体素 + `.glb` 预网格/骨骼 + 侧车 `.meta.json`），同时继续支撑 GitHub Pages 轻量 Three.js 展馆（同源消费 `.glb` + `.meta.json`）。
   - **纯逻辑迁移策略**：现有约 28–30 万行纯 JS 逻辑层**不一次性暴力翻译、也不在 Godot 内嵌 JS 引擎**；以现有 JS 为参考实现与测试神谕，录制 JSON 黄金轨迹（`scripts/export/record-golden-traces.mjs`），由 Rust 按玩法需要渐进重建并逐条重放通过。
-  - **先做完迁移再推进新功能**：Turn 23 未启动的最后 7 项 JS/Three.js 专属接线席位（`WP-23AI/AM/AV/AW/AY/AZ/BA`）保持暂停；优先在 `Session 0` 完成 Godot 4.7 迁移与 Phase 0 最小验证（导出器 + `rust/seed_core` + `godot/` 真物理流体/水车/提桶/空槽原型），验收通过后再全面推进 *The Seed* 新功能。
+  - **先做完迁移再推进新功能**：Turn 23 未启动的最后 7 项 JS/Three.js 专属接线席位（`WP-23AI/AM/AV/AW/AY/AZ/BA`）保持暂停；优先完成 Godot 4.7 迁移与 Phase 0 最小验证（导出器 + `rust/seed_core` + `godot/` 真物理流体/水车/提桶/空槽原型；原临时 `Session 0` 已自 2026-12-21 起暂停/退役，全部源码实现由本地 **Neon XHigh subagents** 在隔离 `share` worktree 执行），验收通过后再全面推进 *The Seed* 新功能。
   - **云端资产包 4 条新增跨引擎铁律**：新/改资产模块① **严禁新增 `three` 导入**（位姿用纯 `{x,y,z}`）；② 调色板/材质写入**语义材质 ID**（不仅写裸颜色）；③ 只造**空置闭合水容器壳**（见 `21_UNIFIED_ASSET_STANDARD.md` §5.2，参考 `10_opus55_physics_fluid_vfx_review.md` §4 `fluidContainer`/`fluidSource`/`hydroRotor` 提案）；④ `socket`、`atomicSpec`、`kineticParts` 一律为纯数据侧车。
 - **核心架构参考**：[`docs/architecture_research/10_opus55_physics_fluid_vfx_review.md`](docs/architecture_research/10_opus55_physics_fluid_vfx_review.md)（物理/流体/粒子/服饰根因审计）与 [`docs/architecture_research/11_opus55_tech_stack_evaluation.md`](docs/architecture_research/11_opus55_tech_stack_evaluation.md)（6 大技术栈无约束评估与迁移方案）。
 
@@ -76,7 +78,7 @@
 - **核心代码库所有权锁**：`src/{core,app,domain,network,ai,features,world,save,physics,contracts}/**` 与 `src/main.js` 仅由 **Astra（`01a277a9` 及其直派席位）** 维护，非 Astra 子代理只读不改（详见 `CLAUDE.md` §2.4）。
 - **Astra 自主委派纪律**：交给 Astra 的 prompt 仅包含**用户原话 + 客观事实**，严禁替 Astra 预设 schema/阈值/硬编码架构；任务拆分与子代理派发全部由 Astra 在 Codex 内部自主完成（详见本文件 §2 与 `CLAUDE.md` §4）。
 - **字符卫生与浏览器安全**：代码与 JSON 字符串禁带空格中点 `' \u00b7 '` 与 emoji；禁止在本地内置浏览器打开重型主游戏入口 `/`（仅打开轻量展馆页与 Gemini Web）。
-- **模型政策、本地分工与 `gh-pages` 延续发布**：全栈停用 `Hydrogen` 改用 `Gemini Helium`、禁耗 `claude` CLI 额度改走本地 `agy-sg` CLI（Opus 5.5）、前台主控只做沟通与调度、Option B 眼部标准与 carry-forward `gh-pages` 发布详见本文件 §4 与 [`CLAUDE.md`](CLAUDE.md) §3、§6。
+- **模型政策、云端/本地分工与 `gh-pages` 延续发布**：全栈停用 `Hydrogen` 改用 `Gemini Helium`、禁耗 `claude` CLI 额度改走本地 `agy-sg` CLI（Opus 5.5）、批量资产留云端（`Session 2 / 4 new / 5`）、`Session 0` 暂停/退役且全部源码回归本地 Neon XHigh subagents、前台主控只做沟通与调度、Option B 眼部标准与 carry-forward `gh-pages` 发布详见本文件 §1.2、§4 与 [`CLAUDE.md`](CLAUDE.md) §3、§6。
 
 ---
 
@@ -85,7 +87,7 @@
 ### 4.1 全面停用 `Hydrogen`，改用 `Gemini Helium`
 - **全栈彻底停用 `Hydrogen`**（`hydr` / `gemini-4-hydrogen-{low,medium,high,xhigh}` / 原 `flash` 轻量回退）：无论是云端会话还是本地 subagent / CLI，均**严禁再向 `Hydrogen` 派发任何重型或轻量任务**。
 - 原由 `Hydrogen` 承担的轻量、信息收集、只读巡检、搜索与世界设定词条维护任务，全面替换为 **`Gemini Helium`**（subagent 使用 `Gemini Helium (High)` / `Gemini Helium (Medium)`；`agy-sg` CLI 使用 `gemini-helium-high` / `gemini-helium-medium` / `gemini-helium-xhigh` / `gemini-helium-low`）。
-- Gemini Web 重型素材与引擎生产仍固定 **`Gemini · Neon`**（不降级），仅在明确立项的 Helium 体素建模小批量 A/B 试点中按 §4.4 评测 `Gemini Helium`。
+- Gemini Web **批量资产生产（`Session 2 / 4 new / 5`）**仍固定 **`Gemini · Neon`**（不降级），仅在明确立项的 Helium 体素建模小批量 A/B 试点中按 §4.4 评测 `Gemini Helium`；原云端 **`Session 0` 现已暂停/退役**，全部源码实现迁回本地（见 §1.2 与 §4.3）。
 
 ### 4.2 停用 `claude` CLI 额度，Opus 5.5 统一走本地 `agy-sg` CLI
 - **严禁消耗 `claude` CLI 模型额度**（禁用 `claude -p` / `claude --model ...` 执行 Opus 5.5 审计、评审或编码）。
@@ -106,10 +108,12 @@
   agy-sg --model gemini-helium-high --print "<prompt>"
   ```
 
-### 4.3 本地严格角色分工
+### 4.3 本地严格角色分工与云端分工边界
+- **云端批量资产生产（Gemini Web `Session 2 / 4 new / 5`）**：大批量体素资产生产继续留在 Gemini Web 云端会话（固定 `Gemini · Neon`，按 §1.1 一次性全队列自推进、离线出图识图自查修复与单卡合并大 ZIP 交付）。
+- **云端 `Session 0` 暂停/退役 → 全部源码实现归本地**：原云端源码席 `Session 0` 现已暂停/退役，不再派发任何源码/引擎任务；**全部项目源码实现（*The Seed* 核心引擎、Godot 4.7 / Rust `gdext`、JS 运行时、展馆前端与工程工具脚本等）均在本地执行**。
 - **前台主控会话（Foreground Coordinator）**：**仅负责与用户沟通、同步决策/状态以及编排调度 subagent / 外部工具**；严禁在前台直接执行重度编码、大范围代码检索、分支/ZIP 合并、全量构建或长耗时门禁。
-- **本地编码 / 合并 / 构建 / 验收任务**：一律委派给 **Neon XHigh subagent**（`Gemini Neon (XHigh)` 隔离 `share` worktree，或 `agy-sg --model gemini-4-neon-xhigh --effort xhigh` 独立 `git worktree`），严守并发席位 **零重叠 `writePaths`** 与 **重型全库门禁/构建串行**。
-- **信息收集 / 状态检视 / 简单只读任务**：一律委派给 **Helium subagent**（`Gemini Helium (High)` / `Gemini Helium (Medium)`，或 `agy-sg --model gemini-helium-high` / `gemini-helium-medium`），严禁交给 `Hydrogen`。
+- **本地源码实现 / 合并 / 构建 / 验收任务（Neon XHigh）**：全部项目源码实现（*The Seed* 核心引擎、Godot 4.7 / Rust `gdext`、JS 运行时、工具脚本等）、ZIP/分支合并、构建与确定性验收一律委派给本地 **Neon XHigh subagent**（`Gemini Neon (XHigh)` 隔离 `share` worktree，或 `agy-sg --model gemini-4-neon-xhigh --effort xhigh` 独立 `git worktree`），严守并发席位 **零重叠 `writePaths`** 与 **重型全库门禁/构建串行**。
+- **信息收集 / 状态检视 / 简单只读任务（Helium）**：一律委派给本地 **Helium subagent**（`Gemini Helium (High)` / `Gemini Helium (Medium)`，或 `agy-sg --model gemini-helium-high` / `gemini-helium-medium`），严禁交给 `Hydrogen`。
 - **深度架构设计 / 疑难审计（Opus 5.5）**：统一通过本地 **`agy-sg` CLI**（`agy-sg --model claude-opus-5-5-high --print ...`）调用，严禁使用 `claude` CLI。
 - **核心代码库架构（Astra）**：`gpt-6.3-astra xhigh`（Codex CLI 必传 `-c 'model_auto_compact_token_limit=230000'`）继续负责核心引擎架构与 `src/{core,app,domain,network,ai,features,world,save,physics,contracts}/**` 所有权（见 §2 与 `CLAUDE.md` §1、§2.4、§4）。
 

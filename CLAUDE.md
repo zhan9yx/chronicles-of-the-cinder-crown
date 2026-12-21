@@ -28,7 +28,7 @@
      - **Stage B 入选后任务拆解与入包**：[`docs/SEED_QUEST_AUTHORING_SKILL.md`](docs/SEED_QUEST_AUTHORING_SKILL.md) + [`docs/world_bible/REGISTRY_AND_SESSION3.md`](docs/world_bible/REGISTRY_AND_SESSION3.md) + `npm run eng:world` / `eng:quests`。
    - **通用世界设定与词条维护（Gemini Helium / 设定编辑）** → `docs/world_bible/REGISTRY_AND_SESSION3.md` → `src/content/world_registry/{00..40}` + `docs/world_bible/**`（先查重再立卡，保持自然中文，零 AI 电报体/生僻词堆砌；全面以 `Gemini Helium` 取代已停用的 `Hydrogen`）。
    - **展馆前端 / 移动端画廊与批注工具（`src/dev/**`、`*.html`）** → Google 官方前端设计规范 + `src/dev/showcase/**` + `tests/wp/L10-04/*` + `npm run build:pages` + **carry-forward `gh-pages`**（`node scripts/build/carry-forward-pages-assets.mjs --previous <gh-pages dir> --out dist-pages --keep 2`）。
-   - **核心代码库架构、接口拓展与引擎重构** → **仅限 Astra 主架构师线程（`01a277a9`）及其直派 Astra 子代理**（参考 `docs/PROJECT_ARCHITECTURE_AUDIT.md`）；**2026-12-17 23:53 起锁定 `方案 C+`（Godot 4.7 + Rust `gdext` + 现有 JS 离线资产工厂与轻量展馆）**，Astra 的详细方案由 **Gemini Web 专属 `Session 0`** 并行实现后打单 ZIP 交付，本机复验合入（详见 `AGENTS.md` §1–§2 与 `docs/architecture_research/10_*.md`、`11_*.md`）。
+   - **核心代码库架构、接口拓展与引擎重构** → **仅限 Astra 主架构师线程（`01a277a9`）及其直派 Astra 子代理**（参考 `docs/PROJECT_ARCHITECTURE_AUDIT.md`）；**2026-12-17 23:53 起锁定 `方案 C+`（Godot 4.7 + Rust `gdext` + 现有 JS 离线资产工厂与轻量展馆）**；**2026-12-21 起云端 `Session 0` 暂停/退役**，全部项目源码实现（*The Seed* 核心引擎、Godot 4.7 / Rust `gdext`、JS 运行时与工程脚本等）统一由本地 **Neon XHigh subagents**（隔离 `share` worktree、零重叠 `writePaths`、重型门禁串行）直接执行，大批量资产生产继续留在 Gemini Web 云端会话（`Session 2 / 4 new / 5`）（详见 `CLAUDE.md` §6 与 `AGENTS.md` §1.2、§4、`docs/architecture_research/10_*.md`、`11_*.md`）。
 
 ### 2.2 缺口与拓展分支必须主动反馈（严禁静默硬塞）
 - 若当前任务**找不到对应的 workflow**，或**现有 workflow 缺少必要分支/工序**，subagent **不得私自凑合、跳步或另起野路子**：
@@ -73,7 +73,7 @@
 - **Self-Contained Decomposition & Codex-Native Subagents (`AGENTS.md` §2)**: Do NOT instruct Astra to stop and hand back an external `fleet.json` for the outer controller to spawn 10+ separate `codex exec` processes. Let Astra analyze, decompose, and dispatch its own subagents inside its Codex session in bounded waves (explicitly passing `-c 'agents.default_subagent_model="gpt-6.3-astra"' -c 'agents.default_subagent_reasoning_effort="xhigh"'` so subagents never silently fall back to `~/.codex/config.toml` defaults, and serializing heavy full-catalog Node test suites).
 
 ## 5. Gemini Web One-Shot Full-Queue Dispatch & Cloud Vision Self-Review (User Mandate, 2026-12-17)
-- Full rule lives in [`AGENTS.md`](AGENTS.md) §1:
+- Full rule lives in [`AGENTS.md`](AGENTS.md) §1 (**applies to active cloud batch asset sessions `Session 2 / 4 new / 5`; cloud `Session 0` is paused/retired per §6.3**):
   1. **No Automated Watchdog & Direct Dispatch**: Do **NOT** schedule automated cron/timer polling on `gemini.google.com`. Hand each session **one complete, self-paced queue** saved as `.md` and give only `file://` link + `pbcopy < ...` CLI command directly without repetitive confirmation prompts.
   2. **Anti-Drift & Single Consolidated Mega-ZIP per Turn**: Cloud sessions must ONLY sculpt IDs explicitly listed in their assigned prompt and assert `set(manifest_ids) == set(assigned_wave_ids)` after each wave. At the end of a turn (or when hitting a single-turn cap), merge **all** completed waves into **ONE** consolidated ZIP and display **1 clickable download card** (avoiding Gemini dropping middle cards), with exact filename, file count, byte size, and SHA-256.
   3. **Zero-Conflict Pure-Local Modules & Lazy Contract**: Write only standalone new modules (`laXX_<short>.js` / `fam_<id>.js` + routing manifest + evidence dir), leaving `manifest.json` and all tracked files untouched (`0` tracked edits), with **zero** eager top-level `build()` calls at module import time.
@@ -85,7 +85,7 @@
 ### 6.1 Retire `Hydrogen` -> Replace with `Gemini Helium`
 - **`Hydrogen` (`hydr` / `gemini-4-hydrogen-{low,medium,high,xhigh}` / legacy `flash` lightweight fallback) is completely retired.** Never dispatch work, search, inspection, lore editing, or visual review tasks to `Hydrogen` anywhere (local subagents, local CLI, or Gemini Web).
 - Use **Gemini Helium** (`Gemini Helium (High)` / `Gemini Helium (Medium)` for subagents; `gemini-helium-high` / `gemini-helium-medium` / `gemini-helium-xhigh` / `gemini-helium-low` in `agy-sg`) in place of `Hydrogen` for all lightweight, info-gathering, read-only inspection, search, and world-registry maintenance tasks.
-- Heavy Gemini Web cloud production remains fixed on **`Gemini · Neon`** (never downgraded to `Hydrogen`), except during scoped Helium voxel modeling A/B evaluation pilots (§6.4).
+- Heavy Gemini Web cloud **batch asset production (`Session 2 / 4 new / 5`)** remains fixed on **`Gemini · Neon`** (never downgraded to `Hydrogen`), except during scoped Helium voxel modeling A/B evaluation pilots (§6.4). Cloud **`Session 0` is paused/retired for now**; all project source-code implementation runs locally (§6.3).
 
 ### 6.2 Stop Using `claude` CLI Quota -> Route Opus 5.5 Through Local `agy-sg` CLI
 - **NEVER burn `claude` CLI model quota** (`claude -p` / `claude --model ...`) for Opus 5.5 architecture reviews, difficult audits, or engineering work.
@@ -106,10 +106,12 @@
   agy-sg --model gemini-helium-high --print "<prompt>"
   ```
 
-### 6.3 Strict Local Role Division
+### 6.3 Strict Local Role Division & Cloud/Local Boundary
+- **Cloud Batch Asset Production (`Session 2 / 4 new / 5`)**: Batch voxel asset production remains on Gemini Web (`Gemini · Neon`) following §5 and `AGENTS.md` §1 (one-shot full queues, pre-pack offline render + vision self-review, single consolidated mega-ZIP).
+- **Cloud `Session 0` Paused / Retired -> All Source-Code Implementation Runs Locally**: Cloud `Session 0` is paused/retired for now. **All project source-code implementation** (*The Seed* core engine, Godot 4.7 / Rust `gdext`, JS runtime, showcase/UI, and tooling scripts) is executed locally by **Neon XHigh subagents** (never dispatched to `Session 0`).
 - **Foreground Coordinator (Main Session)**: ONLY communicates with the user, tracks decisions/state, and orchestrates/dispatches subagents or external tools. **Do NOT execute heavy coding, multi-file searches, branch/ZIP merges, builds, or long verification gates directly in the foreground.**
-- **Local Coding / Merge / Build / Verification Tasks**: Execute via **Neon XHigh subagents** (`Gemini Neon (XHigh)` in isolated `share` worktrees via `invoke_subagent`, or `agy-sg --model gemini-4-neon-xhigh --effort xhigh` in isolated `git worktree`s), enforcing **zero overlapping `writePaths`** across concurrent seats and **serial execution of heavy full-repo verification/build gates**.
-- **Information Gathering / Inspection / Simple Read-Only Tasks**: Delegate to **Helium subagents** (`Gemini Helium (High)` or `Gemini Helium (Medium)` via `invoke_subagent`, or `agy-sg --model gemini-helium-high` / `gemini-helium-medium`). Never route to `Hydrogen`.
+- **Local Coding / Merge / Build / Verification Tasks (Neon XHigh)**: Execute all source-code implementation (*The Seed*, Godot 4.7 / Rust `gdext`, JS runtime, tooling), ZIP/branch merges, builds, and deterministic verification via **Neon XHigh subagents** (`Gemini Neon (XHigh)` in isolated `share` worktrees via `invoke_subagent`, or `agy-sg --model gemini-4-neon-xhigh --effort xhigh` in isolated `git worktree`s), enforcing **zero overlapping `writePaths`** across concurrent seats and **serial execution of heavy full-repo verification/build gates**.
+- **Information Gathering / Inspection / Simple Read-Only Tasks (Helium)**: Delegate to **Helium subagents** (`Gemini Helium (High)` or `Gemini Helium (Medium)` via `invoke_subagent`, or `agy-sg --model gemini-helium-high` / `gemini-helium-medium`). Never route to `Hydrogen`.
 - **Deep Architecture / Difficult Audit (Opus 5.5)**: Invoke via local **`agy-sg` CLI** (`agy-sg --model claude-opus-5-5-high --print ...`), strictly instead of `claude` CLI.
 - **Core Engine Ownership (Astra)**: `gpt-6.3-astra xhigh` (Codex CLI with `-c 'model_auto_compact_token_limit=230000'`) continues to own core engine architecture and `src/{core,app,domain,network,ai,features,world,save,physics,contracts}/**` per §1, §2.4, and §4.
 
