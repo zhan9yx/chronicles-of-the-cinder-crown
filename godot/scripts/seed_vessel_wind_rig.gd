@@ -18,8 +18,11 @@ const AIR_DENSITY_KG_M3: float = 1.225
 const MAX_SUBSTEP_S: float = 0.02
 const MAX_HEEL_RAD: float = 0.72
 const MAX_PITCH_RAD: float = 0.45
+const MAX_RUDDER_DEG: float = 35.0
+const MAX_RUDDER_RAD: float = deg_to_rad(MAX_RUDDER_DEG)
 const MAX_SPEED_MPS: float = 30.0
 const MAX_ANGULAR_RATE: float = 3.0
+const ASSET_HYDRATOR_SCRIPT: GDScript = preload("res://scripts/seed_asset_hydrator.gd")
 
 const PRESET_SPECS: Dictionary = {
 	"RiverFerry": {
@@ -139,6 +142,7 @@ var _oar_assist_01: float = 0.0
 
 # Derived telemetry
 var _last_point_of_sail: String = "Calm"
+var _last_true_wind_world: Vector3 = Vector3.ZERO
 var _last_apparent_wind_world: Vector3 = Vector3.ZERO
 var _last_apparent_wind_local: Vector3 = Vector3.ZERO
 var _last_sail_thrust_n: float = 0.0
@@ -149,6 +153,28 @@ var _last_billow_local: Vector3 = Vector3.ZERO
 var _last_billow_world: Vector3 = Vector3.ZERO
 var _last_billow_strength_01: float = 0.0
 var _last_luff_flutter_01: float = 0.0
+var _last_bow_wake_foam_01: float = 0.0
+var _last_stern_wake_foam_01: float = 0.0
+var _last_wake_foam_01: float = 0.0
+var _last_wave_height_m: float = 0.0
+var _last_wave_slope_pitch_m: float = 0.0
+
+# Wave buoyancy & Harbor coastline collision clamping
+@export var wave_buoyancy_enabled: bool = true
+@export var drive_bow_splash_uniform: bool = false
+var _wave_amplitude_override_m: float = -1.0
+var _harbor_bounds_enabled: bool = false
+var _harbor_bounds: Dictionary = {
+	"x_min": -140.0,
+	"x_max": 140.0,
+	"z_min": -296.0,
+	"z_max": -64.0,
+}
+var _collision_obstacles: Array[Dictionary] = []
+var _collision_active: bool = false
+var _collision_count: int = 0
+var _last_collision_boundary: String = ""
+var _last_hull_clearance_m: float = 999.0
 
 const PRESET_VESSEL_CATALOG_IDS: Dictionary = {
 	"Brigantine": [
@@ -179,6 +205,12 @@ var _external_hull: Node3D = null
 var _hull_visual_mode: String = "uninitialized"
 var _hydrated_vessel_entry_id: String = ""
 var _rudder_pivot: Node3D = null
+var _helm_station_root: Node3D = null
+var _helm_wheel_pivot: Node3D = null
+var _helm_standing_socket: Marker3D = null
+var _port_boarding_socket: Marker3D = null
+var _stbd_boarding_socket: Marker3D = null
+var _deck_collider_body: StaticBody3D = null
 var _mast_roots: Array[Node3D] = []
 var _yard_pivots: Array[Node3D] = []
 var _sail_panels: Array[Dictionary] = []
@@ -262,7 +294,7 @@ func attach_to_world(
 
 ## Auto-discover and hydrate a real sculpted catalog vessel `.glb` from `res://assets/catalog/`,
 ## stripping any baked water subnodes and scaling cleanly to true preset maritime length.
-func hydrate_catalog_vessel(hydrator: SeedAssetHydrator = null) -> Dictionary:
+func hydrate_catalog_vessel(hydrator: Variant = null) -> Dictionary:
 	var preset_key: String = str(_spec.get("preset", "Brigantine"))
 	var found_id: String = discover_catalog_vessel_id(preset_key)
 	if found_id.is_empty():
@@ -273,13 +305,14 @@ func hydrate_catalog_vessel(hydrator: SeedAssetHydrator = null) -> Dictionary:
 			"reason": "no_catalog_vessel_glb_on_disk",
 		}
 
-	var eff_h: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
-	var hres: Dictionary = eff_h.hydrate_asset(
+	var eff_h: Variant = hydrator if hydrator != null else ASSET_HYDRATOR_SCRIPT.new()
+	var hres: Dictionary = eff_h.call(
+		"hydrate_asset",
 		found_id,
 		null,
 		Transform3D.IDENTITY,
 		{"collision": false, "node_name": "CatalogVessel_%s" % found_id}
-	)
+	) as Dictionary
 	var src: String = str(hres.get("hydrated_from", "fallback"))
 	var vnode: Node3D = hres.get("node", null) as Node3D
 	if src == "fallback" or vnode == null:
@@ -415,10 +448,174 @@ func set_water_level(water_level_y: float) -> void:
 	_water_level_y = water_level_y
 
 
-func set_initial_state(pos: Vector3, vel: Vector3, heading_rad: float) -> void:
+func set_water_material(water_material: ShaderMaterial) -> void:
+	_water_material_ref = water_material
+
+
+func get_water_material() -> ShaderMaterial:
+	return _water_material_ref
+
+
+func set_atmosphere_ref(atmosphere: Node) -> void:
+	_atmosphere_ref = atmosphere
+
+
+func set_wave_amplitude_override(amp_m: float) -> void:
+	_wave_amplitude_override_m = amp_m
+
+
+func set_harbor_collision_bounds(
+	x_min: float,
+	x_max: float,
+	z_min: float,
+	z_max: float,
+	enabled: bool = true
+) -> void:
+	_harbor_bounds = {
+		"x_min": minf(x_min, x_max),
+		"x_max": maxf(x_min, x_max),
+		"z_min": minf(z_min, z_max),
+		"z_max": maxf(z_min, z_max),
+	}
+	_harbor_bounds_enabled = enabled
+	if _harbor_bounds_enabled:
+		_enforce_harbor_collision_bounds()
+		_sync_node_transform()
+
+
+func set_harbor_collision_obstacles(obstacles: Array) -> void:
+	_collision_obstacles.clear()
+	for raw: Variant in obstacles:
+		if raw is Dictionary:
+			var d: Dictionary = raw as Dictionary
+			var ox0: float = float(d.get("x_min", 0.0))
+			var ox1: float = float(d.get("x_max", 0.0))
+			var oz0: float = float(d.get("z_min", 0.0))
+			var oz1: float = float(d.get("z_max", 0.0))
+			_collision_obstacles.append({
+				"id": str(d.get("id", "harbor_obstacle")),
+				"x_min": minf(ox0, ox1),
+				"x_max": maxf(ox0, ox1),
+				"z_min": minf(oz0, oz1),
+				"z_max": maxf(oz0, oz1),
+			})
+	if _harbor_bounds_enabled:
+		_enforce_harbor_collision_bounds()
+		_sync_node_transform()
+
+
+func clear_harbor_collision_bounds() -> void:
+	_harbor_bounds_enabled = false
+	_collision_obstacles.clear()
+	_collision_active = false
+	_last_collision_boundary = ""
+	_last_hull_clearance_m = 999.0
+
+
+func get_harbor_collision_bounds() -> Dictionary:
+	return {
+		"enabled": _harbor_bounds_enabled,
+		"x_min": float(_harbor_bounds.get("x_min", -140.0)),
+		"x_max": float(_harbor_bounds.get("x_max", 140.0)),
+		"z_min": float(_harbor_bounds.get("z_min", -296.0)),
+		"z_max": float(_harbor_bounds.get("z_max", -64.0)),
+		"obstacle_count": _collision_obstacles.size(),
+	}
+
+
+func get_hull_half_length_m() -> float:
+	return float(_spec.get("length_m", 30.0)) * 0.5 + 1.2
+
+
+func get_hull_half_beam_m() -> float:
+	return float(_spec.get("beam_m", 8.4)) * 0.5 + 0.6
+
+
+func get_deck_standing_y_local(local_z: float = 0.0) -> float:
+	var l: float = float(_spec.get("length_m", 30.0))
+	var freeb: float = float(_spec.get("freeboard_m", 3.4))
+	if local_z >= l * 0.21:
+		return freeb * 1.08 + 0.04
+	var u: float = clampf((local_z + 0.47 * l) / maxf(0.93 * l, 1.0), 0.0, 1.0)
+	return freeb * 0.64 + _hull_sheer_lift_at(u, freeb) * 0.65 + 0.04
+
+
+func get_helm_socket_local() -> Vector3:
+	var l: float = float(_spec.get("length_m", 30.0))
+	return Vector3(0.0, get_deck_standing_y_local(l * 0.345), l * 0.345)
+
+
+func get_helm_socket_world() -> Vector3:
+	return _vessel_pos + _local_to_world_vec(get_helm_socket_local())
+
+
+func get_helm_wheel_local_pos() -> Vector3:
+	var l: float = float(_spec.get("length_m", 30.0))
+	return Vector3(0.0, get_deck_standing_y_local(l * 0.305) + 1.04, l * 0.305)
+
+
+func get_helm_wheel_world_pos() -> Vector3:
+	return _vessel_pos + _local_to_world_vec(get_helm_wheel_local_pos())
+
+
+func get_helm_station_node() -> Node3D:
+	return _helm_station_root
+
+
+func get_helm_wheel_pivot() -> Node3D:
+	return _helm_wheel_pivot
+
+
+func get_boarding_waist_local(side: String = "port") -> Vector3:
+	var b: float = float(_spec.get("beam_m", 8.4))
+	var sgn: float = 1.0 if side.strip_edges().to_lower() == "starboard" else -1.0
+	return Vector3(sgn * b * 0.47, get_deck_standing_y_local(0.0) + 0.12, 0.0)
+
+
+func get_boarding_waist_world(side: String = "port") -> Vector3:
+	return _vessel_pos + _local_to_world_vec(get_boarding_waist_local(side))
+
+
+func get_hull_footprint_world_points() -> Array[Vector3]:
+	var l: float = float(_spec.get("length_m", 30.0))
+	var b: float = float(_spec.get("beam_m", 8.4))
+	var bow_ext: float = l * 0.50 + 1.2
+	var stern_ext: float = l * 0.49 + 0.8
+	var hb: float = b * 0.50 + 0.6
+	var fwd: Vector3 = get_forward_dir_xz()
+	var stbd: Vector3 = get_starboard_dir_xz()
+	var local_pts: Array[Vector2] = [
+		Vector2(0.0, -bow_ext),
+		Vector2(-hb * 0.62, -l * 0.34),
+		Vector2(hb * 0.62, -l * 0.34),
+		Vector2(-hb, 0.0),
+		Vector2(hb, 0.0),
+		Vector2(-hb * 0.78, l * 0.36),
+		Vector2(hb * 0.78, l * 0.36),
+		Vector2(0.0, stern_ext),
+	]
+	var out: Array[Vector3] = []
+	for lp: Vector2 in local_pts:
+		out.append(Vector3(
+			_vessel_pos.x + stbd.x * lp.x - fwd.x * lp.y,
+			_vessel_pos.y,
+			_vessel_pos.z + stbd.z * lp.x - fwd.z * lp.y
+		))
+	return out
+
+
+func set_initial_state(pos: Vector3, vel: Vector3, heading_rad: float, reset_angular: bool = true) -> void:
 	_vessel_pos = pos
 	_vessel_vel = vel
 	_heading_rad = wrapf(heading_rad, -PI, PI)
+	if reset_angular:
+		_yaw_rate = 0.0
+		_heel_rate = 0.0
+		_pitch_rate = 0.0
+		_heel_rad = 0.0
+		_pitch_rad = 0.0
+	if _harbor_bounds_enabled:
+		_enforce_harbor_collision_bounds()
 	_sync_node_transform()
 
 
@@ -466,7 +663,9 @@ func step_vessel(
 
 
 func get_wake_shader_vec4() -> Vector4:
-	return Vector4(_vessel_pos.x, _vessel_pos.z, _heading_rad, maxf(get_forward_speed_mps(), 0.0))
+	var fwd_spd: float = maxf(get_forward_speed_mps(), 0.0)
+	var churn: float = absf(_yaw_rate) * 0.85 if fwd_spd > 0.08 else 0.0
+	return Vector4(_vessel_pos.x, _vessel_pos.z, _heading_rad, maxf(fwd_spd + churn, 0.0))
 
 
 func get_forward_dir_xz() -> Vector3:
@@ -481,12 +680,39 @@ func get_forward_speed_mps() -> float:
 	return _vessel_vel.dot(get_forward_dir_xz())
 
 
+func get_leeway_speed_mps() -> float:
+	return _vessel_vel.dot(get_starboard_dir_xz())
+
+
+func get_rudder_angle_deg() -> float:
+	return _rudder_input * MAX_RUDDER_DEG
+
+
+func get_sail_unfurl_01() -> float:
+	return clampf(1.0 - _sail_reef_01, 0.0, 1.0)
+
+
+func get_sail_trim_deg() -> float:
+	return rad_to_deg(_sail_trim_rad)
+
+
 func get_vessel_metrics() -> Dictionary:
 	var max_billow_disp_m: float = 0.0
 	var total_sail_verts: int = 0
+	var avg_sail_drop_m: float = 0.0
 	for panel: Dictionary in _sail_panels:
-		total_sail_verts += (panel["positions"] as PackedVector3Array).size()
+		var p_arr: PackedVector3Array = panel["positions"] as PackedVector3Array
+		total_sail_verts += p_arr.size()
 		max_billow_disp_m = maxf(max_billow_disp_m, float(panel.get("max_billow_disp_m", 0.0)))
+		if not p_arr.is_empty():
+			var min_y: float = 1e9
+			var max_y: float = -1e9
+			for v: Vector3 in p_arr:
+				min_y = minf(min_y, v.y)
+				max_y = maxf(max_y, v.y)
+			avg_sail_drop_m += maxf(0.0, max_y - min_y)
+	if not _sail_panels.is_empty():
+		avg_sail_drop_m /= float(_sail_panels.size())
 
 	return {
 		"preset": str(_spec.get("preset", "")),
@@ -498,22 +724,41 @@ func get_vessel_metrics() -> Dictionary:
 		"position_m": _vessel_pos,
 		"velocity_mps": _vessel_vel,
 		"forward_speed_mps": get_forward_speed_mps(),
+		"leeway_speed_mps": get_leeway_speed_mps(),
 		"heading_rad": _heading_rad,
 		"heel_rad": _heel_rad,
+		"heel_deg": rad_to_deg(_heel_rad),
 		"pitch_rad": _pitch_rad,
+		"pitch_deg": rad_to_deg(_pitch_rad),
 		"yaw_rate_rad_s": _yaw_rate,
+		"true_wind_world": _last_true_wind_world,
 		"apparent_wind_world": _last_apparent_wind_world,
 		"apparent_wind_local": _last_apparent_wind_local,
 		"sail_thrust_forward_n": _last_sail_thrust_n,
 		"sail_side_force_n": _last_sail_side_n,
 		"rudder_yaw_torque_nm": _last_rudder_torque_nm,
+		"rudder_input": _rudder_input,
+		"rudder_angle_deg": get_rudder_angle_deg(),
 		"buoyancy_force_n": _last_buoyancy_n,
 		"point_of_sail": _last_point_of_sail,
 		"sail_trim_rad": _sail_trim_rad,
+		"sail_trim_deg": get_sail_trim_deg(),
 		"sail_reef_01": _sail_reef_01,
+		"sail_unfurl_01": get_sail_unfurl_01(),
+		"sail_visible_drop_m": avg_sail_drop_m,
+		"auto_trim_sail": _auto_trim_sail,
 		"billow_strength_01": _last_billow_strength_01,
 		"billow_vector_world": _last_billow_world,
 		"luff_flutter_01": _last_luff_flutter_01,
+		"bow_wake_foam_01": _last_bow_wake_foam_01,
+		"stern_wake_foam_01": _last_stern_wake_foam_01,
+		"wake_foam_intensity_01": _last_wake_foam_01,
+		"wave_height_m": _last_wave_height_m,
+		"wave_slope_pitch_m": _last_wave_slope_pitch_m,
+		"collision_active": _collision_active,
+		"collision_count": _collision_count,
+		"last_collision_boundary": _last_collision_boundary,
+		"hull_clearance_m": _last_hull_clearance_m,
 		"sail_panel_count": _sail_panels.size(),
 		"sail_vertex_count": total_sail_verts,
 		"max_sail_billow_disp_m": max_billow_disp_m,
@@ -522,8 +767,148 @@ func get_vessel_metrics() -> Dictionary:
 		"catalog_vessel_id": _hydrated_vessel_entry_id,
 		"box_mesh_count": count_box_meshes(),
 		"wake_vec4": get_wake_shader_vec4(),
+		"helm_socket_world": get_helm_socket_world(),
+		"helm_wheel_world": get_helm_wheel_world_pos(),
 		"step_count": _step_count,
 	}
+
+
+## Deterministic F5 quicksave snapshot of vessel hydro-aerodynamics and controls.
+func export_state() -> Dictionary:
+	var obs_copy: Array[Dictionary] = []
+	for o: Dictionary in _collision_obstacles:
+		obs_copy.append(o.duplicate(true))
+	var state_body: Dictionary = {
+		"schema_version": 1,
+		"preset": str(_spec.get("preset", "Brigantine")),
+		"water_level_y": _water_level_y,
+		"position_m": [_vessel_pos.x, _vessel_pos.y, _vessel_pos.z],
+		"velocity_mps": [_vessel_vel.x, _vessel_vel.y, _vessel_vel.z],
+		"heading_rad": _heading_rad,
+		"heel_rad": _heel_rad,
+		"pitch_rad": _pitch_rad,
+		"yaw_rate_rad_s": _yaw_rate,
+		"heel_rate_rad_s": _heel_rate,
+		"pitch_rate_rad_s": _pitch_rate,
+		"sail_trim_rad": _sail_trim_rad,
+		"sail_reef_01": _sail_reef_01,
+		"rudder_input": _rudder_input,
+		"auto_trim_sail": _auto_trim_sail,
+		"oar_assist_01": _oar_assist_01,
+		"sim_time_s": _sim_time_s,
+		"step_count": _step_count,
+		"wave_buoyancy_enabled": wave_buoyancy_enabled,
+		"wave_amplitude_override_m": _wave_amplitude_override_m,
+		"harbor_bounds_enabled": _harbor_bounds_enabled,
+		"harbor_bounds": _harbor_bounds.duplicate(true),
+		"collision_obstacles": obs_copy,
+		"collision_active": _collision_active,
+		"collision_count": _collision_count,
+		"last_collision_boundary": _last_collision_boundary,
+		"last_hull_clearance_m": _last_hull_clearance_m,
+		"last_point_of_sail": _last_point_of_sail,
+		"last_true_wind_world": [_last_true_wind_world.x, _last_true_wind_world.y, _last_true_wind_world.z],
+		"last_apparent_wind_world": [_last_apparent_wind_world.x, _last_apparent_wind_world.y, _last_apparent_wind_world.z],
+		"last_apparent_wind_local": [_last_apparent_wind_local.x, _last_apparent_wind_local.y, _last_apparent_wind_local.z],
+		"last_sail_thrust_n": _last_sail_thrust_n,
+		"last_sail_side_n": _last_sail_side_n,
+		"last_rudder_torque_nm": _last_rudder_torque_nm,
+		"last_buoyancy_n": _last_buoyancy_n,
+		"last_billow_strength_01": _last_billow_strength_01,
+		"last_luff_flutter_01": _last_luff_flutter_01,
+		"last_bow_wake_foam_01": _last_bow_wake_foam_01,
+		"last_stern_wake_foam_01": _last_stern_wake_foam_01,
+		"last_wake_foam_01": _last_wake_foam_01,
+	}
+	state_body["state_digest"] = get_state_digest()
+	return state_body
+
+
+## Deterministic F9 quickload restore of vessel hydro-aerodynamics and visuals.
+func import_state(state: Dictionary) -> Dictionary:
+	if state.is_empty():
+		return {"ok": false, "reason": "empty_vessel_state"}
+
+	var target_preset: String = str(state.get("preset", str(_spec.get("preset", "Brigantine"))))
+	if _spec.is_empty() or str(_spec.get("preset", "")) != target_preset:
+		_init_preset(target_preset)
+
+	_water_level_y = float(state.get("water_level_y", _water_level_y))
+	_vessel_pos = _parse_vec3_field(state.get("position_m", null), _vessel_pos)
+	_vessel_vel = _parse_vec3_field(state.get("velocity_mps", null), Vector3.ZERO)
+	_heading_rad = wrapf(float(state.get("heading_rad", 0.0)), -PI, PI)
+	_heel_rad = clampf(float(state.get("heel_rad", 0.0)), -MAX_HEEL_RAD, MAX_HEEL_RAD)
+	_pitch_rad = clampf(float(state.get("pitch_rad", 0.0)), -MAX_PITCH_RAD, MAX_PITCH_RAD)
+	_yaw_rate = clampf(float(state.get("yaw_rate_rad_s", 0.0)), -MAX_ANGULAR_RATE, MAX_ANGULAR_RATE)
+	_heel_rate = clampf(float(state.get("heel_rate_rad_s", 0.0)), -MAX_ANGULAR_RATE, MAX_ANGULAR_RATE)
+	_pitch_rate = clampf(float(state.get("pitch_rate_rad_s", 0.0)), -MAX_ANGULAR_RATE, MAX_ANGULAR_RATE)
+	_sail_trim_rad = clampf(float(state.get("sail_trim_rad", PI * 0.5)), -PI * 0.5, PI * 0.5)
+	_sail_reef_01 = clampf(float(state.get("sail_reef_01", 0.0)), 0.0, 1.0)
+	_rudder_input = clampf(float(state.get("rudder_input", 0.0)), -1.0, 1.0)
+	_auto_trim_sail = bool(state.get("auto_trim_sail", false))
+	_oar_assist_01 = clampf(float(state.get("oar_assist_01", 0.0)), -0.5, 1.0)
+	_sim_time_s = float(state.get("sim_time_s", 0.0))
+	_step_count = int(state.get("step_count", 0))
+	wave_buoyancy_enabled = bool(state.get("wave_buoyancy_enabled", wave_buoyancy_enabled))
+	_wave_amplitude_override_m = float(state.get("wave_amplitude_override_m", -1.0))
+
+	_harbor_bounds_enabled = bool(state.get("harbor_bounds_enabled", _harbor_bounds_enabled))
+	var hb_raw: Variant = state.get("harbor_bounds", null)
+	if hb_raw is Dictionary:
+		var hb: Dictionary = hb_raw as Dictionary
+		_harbor_bounds = {
+			"x_min": float(hb.get("x_min", -140.0)),
+			"x_max": float(hb.get("x_max", 140.0)),
+			"z_min": float(hb.get("z_min", -296.0)),
+			"z_max": float(hb.get("z_max", -64.0)),
+		}
+	var obs_raw: Variant = state.get("collision_obstacles", null)
+	if obs_raw is Array:
+		_collision_obstacles.clear()
+		for o: Variant in (obs_raw as Array):
+			if o is Dictionary:
+				_collision_obstacles.append((o as Dictionary).duplicate(true))
+
+	_collision_active = bool(state.get("collision_active", false))
+	_collision_count = int(state.get("collision_count", 0))
+	_last_collision_boundary = str(state.get("last_collision_boundary", ""))
+	_last_hull_clearance_m = float(state.get("last_hull_clearance_m", 999.0))
+	_last_point_of_sail = str(state.get("last_point_of_sail", "Calm"))
+	_last_true_wind_world = _parse_vec3_field(state.get("last_true_wind_world", null), Vector3.ZERO)
+	_last_apparent_wind_world = _parse_vec3_field(state.get("last_apparent_wind_world", null), Vector3.ZERO)
+	_last_apparent_wind_local = _parse_vec3_field(state.get("last_apparent_wind_local", null), Vector3.ZERO)
+	_last_sail_thrust_n = float(state.get("last_sail_thrust_n", 0.0))
+	_last_sail_side_n = float(state.get("last_sail_side_n", 0.0))
+	_last_rudder_torque_nm = float(state.get("last_rudder_torque_nm", 0.0))
+	_last_buoyancy_n = float(state.get("last_buoyancy_n", 0.0))
+	_last_billow_strength_01 = float(state.get("last_billow_strength_01", 0.0))
+	_last_luff_flutter_01 = float(state.get("last_luff_flutter_01", 0.0))
+	_last_bow_wake_foam_01 = float(state.get("last_bow_wake_foam_01", 0.0))
+	_last_stern_wake_foam_01 = float(state.get("last_stern_wake_foam_01", 0.0))
+	_last_wake_foam_01 = float(state.get("last_wake_foam_01", 0.0))
+
+	_sync_node_transform()
+	_reset_sail_panels_to_current_deploy()
+	_update_visual_rig(0.016)
+	_push_wake_to_water_shader()
+	return {
+		"ok": true,
+		"state_digest": get_state_digest(),
+		"step_count": _step_count,
+	}
+
+
+func get_state_digest() -> String:
+	var canonical: String = "%s|%d|%.5f,%.5f,%.5f|%.5f,%.5f,%.5f|%.5f|%.5f|%.5f|%.5f|%.5f|%.5f|%.5f|%.5f|%.5f" % [
+		str(_spec.get("preset", "")),
+		_step_count,
+		_vessel_pos.x, _vessel_pos.y, _vessel_pos.z,
+		_vessel_vel.x, _vessel_vel.y, _vessel_vel.z,
+		_heading_rad, _heel_rad, _pitch_rad,
+		_yaw_rate, _heel_rate, _pitch_rate,
+		_sail_trim_rad, _sail_reef_01, _rudder_input,
+	]
+	return canonical.sha256_text()
 
 
 func shutdown() -> Dictionary:
@@ -555,6 +940,12 @@ func _clear_rig_nodes() -> void:
 	_yard_pivots.clear()
 	_mast_roots.clear()
 	_rudder_pivot = null
+	_helm_station_root = null
+	_helm_wheel_pivot = null
+	_helm_standing_socket = null
+	_port_boarding_socket = null
+	_stbd_boarding_socket = null
+	_deck_collider_body = null
 
 	if _shroud_mesh_inst != null and is_instance_valid(_shroud_mesh_inst):
 		_shroud_mesh_inst.mesh = null
@@ -563,7 +954,9 @@ func _clear_rig_nodes() -> void:
 	_shroud_array_mesh = null
 	_shroud_rope_count = 0
 
+	# Also verify `box_mesh_count` and clear any mesh overrides inside `_hull_root` cleanly
 	if _hull_root != null and is_instance_valid(_hull_root):
+		_clear_mesh_overrides_recursive(_hull_root)
 		if _hull_root.get_parent() != null:
 			_hull_root.get_parent().remove_child(_hull_root)
 		_hull_root.free()
@@ -671,17 +1064,31 @@ func _step_hydro_aero_substep(wind_world: Vector3, water_current: Vector3, dt: f
 	var deploy_01: float = 1.0 - _sail_reef_01
 	var eff_sail_area: float = float(_spec["sail_area_m2"]) * deploy_01
 
-	# 1. Multi-point hull buoyancy sampling
+	# 1. Multi-point hull buoyancy sampling with live 8-point harbor wave heightfield
+	_last_true_wind_world = wind_world
 	var total_buoy: float = 0.0
 	var buoy_pitch_tau: float = 0.0
 	var buoy_roll_tau: float = 0.0
 	var sub_sum: float = 0.0
+	var bow_wave_y: float = 0.0
+	var stern_wave_y: float = 0.0
+	var bow_cnt: int = 0
+	var stern_cnt: int = 0
+	var wave_y_sum: float = 0.0
 	for probe: Dictionary in _buoyancy_probes:
 		var lp: Vector3 = probe["local"] as Vector3
 		var area_i: float = float(probe["area"])
 		var h_depth: float = float(probe["depth"])
 		var pw: Vector3 = _vessel_pos + _local_to_world_vec(lp)
-		var submerged: float = clampf(_water_level_y - pw.y, 0.0, h_depth)
+		var surf_y: float = sample_wave_surface_y(pw.x, pw.z, wind_world)
+		wave_y_sum += surf_y
+		if lp.z < -0.25 * l:
+			bow_wave_y += surf_y
+			bow_cnt += 1
+		elif lp.z > 0.25 * l:
+			stern_wave_y += surf_y
+			stern_cnt += 1
+		var submerged: float = clampf(surf_y - pw.y, 0.0, h_depth)
 		var sub_ratio: float = clampf(submerged / maxf(draft, 0.1), 0.0, 1.5)
 		sub_sum += clampf(submerged / maxf(h_depth, 0.1), 0.0, 1.0)
 
@@ -692,6 +1099,12 @@ func _step_hydro_aero_substep(wind_world: Vector3, water_current: Vector3, dt: f
 		total_buoy += f_v
 		buoy_pitch_tau += -lp.z * f_v
 		buoy_roll_tau += -lp.x * f_v
+
+	var probe_cnt_f: float = float(maxi(_buoyancy_probes.size(), 1))
+	_last_wave_height_m = (wave_y_sum / probe_cnt_f) - _water_level_y
+	var mean_bow_y: float = (bow_wave_y / float(bow_cnt)) if bow_cnt > 0 else _water_level_y
+	var mean_stern_y: float = (stern_wave_y / float(stern_cnt)) if stern_cnt > 0 else _water_level_y
+	_last_wave_slope_pitch_m = mean_bow_y - mean_stern_y
 
 	var sub_frac: float = clampf(sub_sum / float(maxi(_buoyancy_probes.size(), 1)), 0.0, 1.0)
 	var hull_in_water: float = clampf(sub_frac * 2.2, 0.0, 1.0)
@@ -753,7 +1166,7 @@ func _step_hydro_aero_substep(wind_world: Vector3, water_current: Vector3, dt: f
 
 	var oar_fwd: float = float(_spec["oar_thrust_n"]) * _oar_assist_01 * hull_in_water
 
-	var rudder_ang: float = _rudder_input * 0.62
+	var rudder_ang: float = _rudder_input * MAX_RUDDER_RAD
 	var r_flow: float = v_fwd if absf(v_fwd) > 0.15 else (signf(_oar_assist_01) * 0.85 if absf(_oar_assist_01) > 0.05 else v_fwd)
 	var rudder_side: float = 0.5 * rho_w * float(_spec["rudder_area_m2"]) * hull_in_water * r_flow * absf(r_flow) * (1.25 * sin(2.0 * rudder_ang))
 	var rudder_tau: float = -rudder_side * (l * 0.46)
@@ -788,6 +1201,14 @@ func _step_hydro_aero_substep(wind_world: Vector3, water_current: Vector3, dt: f
 
 	_pitch_rate = clampf(_pitch_rate + (net_pitch_tau / maxf(float(_spec["i_pitch"]), 1.0)) * dt, -MAX_ANGULAR_RATE, MAX_ANGULAR_RATE)
 	_pitch_rad = clampf(_pitch_rad + _pitch_rate * dt, -MAX_PITCH_RAD, MAX_PITCH_RAD)
+
+	if _harbor_bounds_enabled:
+		_enforce_harbor_collision_bounds()
+
+	var fwd_spd_now: float = maxf(get_forward_speed_mps(), 0.0)
+	_last_bow_wake_foam_01 = clampf((fwd_spd_now / 7.5) * 0.85 + absf(_pitch_rate) * 0.35, 0.0, 1.0)
+	_last_stern_wake_foam_01 = clampf((fwd_spd_now / 6.8) * 0.78 + absf(_yaw_rate) * 0.65, 0.0, 1.0)
+	_last_wake_foam_01 = clampf(maxf(_last_bow_wake_foam_01, _last_stern_wake_foam_01), 0.0, 1.0)
 
 	_last_sail_thrust_n = sail_thrust_fwd
 	_last_sail_side_n = sail_side_stbd
@@ -925,6 +1346,9 @@ func _build_dry_vessel_hull_and_rig() -> void:
 	_shroud_mesh_inst.material_override = _rope_mat
 	_hull_root.add_child(_shroud_mesh_inst)
 
+	# 4. Walkable Deck & Quarterdeck Colliders + Sculpted Rotating Ship's Wheel & Sockets (ZERO BoxMesh!)
+	_build_walkable_deck_colliders_and_helm(l, b, freeb)
+
 	_hull_visual_mode = "sculpted_lapstrake_arraymesh"
 
 
@@ -1023,9 +1447,11 @@ func _create_xpbd_sail_panel(
 
 
 func _update_visual_rig(dt: float) -> void:
-	# Rotate rudder blade visibly with helm input
+	# Rotate rudder blade and sculpted quarterdeck Ship's Wheel visibly with helm input
 	if _rudder_pivot != null and is_instance_valid(_rudder_pivot):
-		_rudder_pivot.rotation.y = -_rudder_input * 0.62
+		_rudder_pivot.rotation.y = -_rudder_input * MAX_RUDDER_RAD
+	if _helm_wheel_pivot != null and is_instance_valid(_helm_wheel_pivot):
+		_helm_wheel_pivot.rotation.z = -_rudder_input * TAU * 1.25
 
 	# Rotate yardarms according to sail trim (`FRAC_PI_2` = square across beam -> yaw = 0)
 	var yard_yaw: float = _sail_trim_rad - PI * 0.5
@@ -1073,10 +1499,15 @@ func _step_xpbd_sail_panel(panel: Dictionary, yard_yaw: float, deploy_scale: flo
 		var belly_weight: float = sin(u_norm * PI) * sin(v_norm * PI)
 		var flutter: float = sin(_sim_time_s * 14.0 + u_norm * 9.0 + v_norm * 6.0) * _last_luff_flutter_01 * 2.4
 
-		var aero_accel: Vector3 = billow_yard * (18.0 * (0.35 + 1.25 * belly_weight)) + Vector3(0.0, -GRAVITY_M_S2 * 0.45, flutter)
-		var sheet_spring: Vector3 = (target_rest - pos[i]) * (8.5 if inv_m[i] < 0.5 else 1.8)
+		var aero_accel: Vector3 = billow_yard * (18.0 * (0.35 + 1.25 * belly_weight)) + Vector3(0.0, -GRAVITY_M_S2 * 0.45 * deploy_scale, flutter)
+		var sheet_spring: Vector3 = (target_rest - pos[i]) * (8.5 if inv_m[i] < 0.5 else 2.2)
 		vel[i] = (vel[i] + (aero_accel + sheet_spring) * sub_dt) * 0.88
 		pos[i] = pos[i] + vel[i] * sub_dt
+		# Physical buntline / reef-point vertical hoist haul tracks target unfurled drop smoothly
+		var haul_rate: float = clampf(sub_dt * 12.0, 0.0, 1.0)
+		pos[i].y = lerpf(pos[i].y, target_rest.y, haul_rate)
+		var max_droop: float = 0.35 + 0.55 * deploy_scale
+		pos[i].y = clampf(pos[i].y, target_rest.y - max_droop, 0.08)
 
 	# XPBD distance constraint projection (prevents over-stretch while preserving smooth billow)
 	for _iter: int in range(4):
@@ -1268,6 +1699,348 @@ func _append_continuous_rope(
 func _push_wake_to_water_shader() -> void:
 	if _water_material_ref != null:
 		_water_material_ref.set_shader_parameter("vessel_wake", get_wake_shader_vec4())
+		if drive_bow_splash_uniform:
+			var fwd_spd: float = maxf(get_forward_speed_mps(), 0.0)
+			if fwd_spd > 0.35:
+				var bow_world: Vector3 = _vessel_pos + get_forward_dir_xz() * (float(_spec.get("length_m", 30.0)) * 0.44)
+				var bow_amp: float = clampf(_last_bow_wake_foam_01 * 0.26, 0.02, 0.28)
+				_water_material_ref.set_shader_parameter(
+					"splash_impulse",
+					Vector4(bow_world.x, bow_world.z, bow_amp, fposmod(_sim_time_s, 1.2))
+				)
+			else:
+				_water_material_ref.set_shader_parameter("splash_impulse", Vector4.ZERO)
+
+
+func sample_wave_surface_y(world_x: float, world_z: float, wind_world: Vector3) -> float:
+	if not wave_buoyancy_enabled:
+		return _water_level_y
+	var w_spd: float = Vector2(wind_world.x, wind_world.z).length()
+	var amp: float = _wave_amplitude_override_m
+	if amp < 0.0:
+		if w_spd < 0.25:
+			return _water_level_y
+		amp = clampf((w_spd - 0.25) * 0.032, 0.0, 0.44)
+	if amp <= 1e-4:
+		return _water_level_y
+	var w_dir: Vector2 = Vector2(wind_world.x, wind_world.z).normalized() if w_spd > 0.05 else Vector2(0.0, -1.0)
+	var w_perp := Vector2(-w_dir.y, w_dir.x)
+	var p := Vector2(world_x, world_z)
+	var ph1: float = p.dot(w_dir) * 0.185 - _sim_time_s * (1.25 + w_spd * 0.08)
+	var ph2: float = p.dot(w_dir * 0.72 + w_perp * 0.69) * 0.39 - _sim_time_s * (1.95 + w_spd * 0.10)
+	return _water_level_y + (sin(ph1) * 0.70 + sin(ph2) * 0.30) * amp
+
+
+func _enforce_harbor_collision_bounds() -> void:
+	var x_min: float = float(_harbor_bounds.get("x_min", -140.0))
+	var x_max: float = float(_harbor_bounds.get("x_max", 140.0))
+	var z_min: float = float(_harbor_bounds.get("z_min", -296.0))
+	var z_max: float = float(_harbor_bounds.get("z_max", -64.0))
+
+	var pts: Array[Vector3] = get_hull_footprint_world_points()
+	var min_x: float = 1e9
+	var max_x: float = -1e9
+	var min_z: float = 1e9
+	var max_z: float = -1e9
+	for pt: Vector3 in pts:
+		min_x = minf(min_x, pt.x)
+		max_x = maxf(max_x, pt.x)
+		min_z = minf(min_z, pt.z)
+		max_z = maxf(max_z, pt.z)
+
+	var hit: bool = false
+	var boundary: String = ""
+
+	if min_x < x_min:
+		_vessel_pos.x += (x_min - min_x)
+		if _vessel_vel.x < 0.0:
+			_vessel_vel.x = -_vessel_vel.x * 0.16
+		_vessel_vel.z *= 0.86
+		_yaw_rate *= 0.45
+		hit = true
+		boundary = "west_quay"
+	elif max_x > x_max:
+		_vessel_pos.x -= (max_x - x_max)
+		if _vessel_vel.x > 0.0:
+			_vessel_vel.x = -_vessel_vel.x * 0.16
+		_vessel_vel.z *= 0.86
+		_yaw_rate *= 0.45
+		hit = true
+		boundary = "east_quay"
+
+	if min_z < z_min:
+		_vessel_pos.z += (z_min - min_z)
+		if _vessel_vel.z < 0.0:
+			_vessel_vel.z = -_vessel_vel.z * 0.16
+		_vessel_vel.x *= 0.86
+		_yaw_rate *= 0.45
+		hit = true
+		boundary = "north_seawall"
+	elif max_z > z_max:
+		_vessel_pos.z -= (max_z - z_max)
+		if _vessel_vel.z > 0.0:
+			_vessel_vel.z = -_vessel_vel.z * 0.16
+		_vessel_vel.x *= 0.86
+		_yaw_rate *= 0.45
+		hit = true
+		boundary = "south_seagate"
+
+	# Check registered harbor obstacles (Sea Gate piers, breakwaters, quay corners)
+	if not _collision_obstacles.is_empty():
+		pts = get_hull_footprint_world_points()
+		for obs: Dictionary in _collision_obstacles:
+			var ox0: float = float(obs["x_min"])
+			var ox1: float = float(obs["x_max"])
+			var oz0: float = float(obs["z_min"])
+			var oz1: float = float(obs["z_max"])
+			var oid: String = str(obs.get("id", "harbor_obstacle"))
+			for pt: Vector3 in pts:
+				if pt.x > ox0 and pt.x < ox1 and pt.z > oz0 and pt.z < oz1:
+					var d_left: float = pt.x - ox0
+					var d_right: float = ox1 - pt.x
+					var d_north: float = pt.z - oz0
+					var d_south: float = oz1 - pt.z
+					var best_d: float = minf(minf(d_left, d_right), minf(d_north, d_south))
+					if is_equal_approx(best_d, d_left):
+						_vessel_pos.x -= d_left
+						if _vessel_vel.x > 0.0:
+							_vessel_vel.x = -_vessel_vel.x * 0.16
+					elif is_equal_approx(best_d, d_right):
+						_vessel_pos.x += d_right
+						if _vessel_vel.x < 0.0:
+							_vessel_vel.x = -_vessel_vel.x * 0.16
+					elif is_equal_approx(best_d, d_north):
+						_vessel_pos.z -= d_north
+						if _vessel_vel.z > 0.0:
+							_vessel_vel.z = -_vessel_vel.z * 0.16
+					else:
+						_vessel_pos.z += d_south
+						if _vessel_vel.z < 0.0:
+							_vessel_vel.z = -_vessel_vel.z * 0.16
+					_yaw_rate *= 0.45
+					hit = true
+					boundary = oid
+					pts = get_hull_footprint_world_points()
+					break
+
+	# Compute final guaranteed hull clearance across all perimeter points
+	pts = get_hull_footprint_world_points()
+	var c_min: float = 999.0
+	for pt: Vector3 in pts:
+		c_min = minf(c_min, pt.x - x_min)
+		c_min = minf(c_min, x_max - pt.x)
+		c_min = minf(c_min, pt.z - z_min)
+		c_min = minf(c_min, z_max - pt.z)
+		for obs: Dictionary in _collision_obstacles:
+			var ox0: float = float(obs["x_min"])
+			var ox1: float = float(obs["x_max"])
+			var oz0: float = float(obs["z_min"])
+			var oz1: float = float(obs["z_max"])
+			var dx: float = maxf(maxf(ox0 - pt.x, pt.x - ox1), 0.0)
+			var dz: float = maxf(maxf(oz0 - pt.z, pt.z - oz1), 0.0)
+			c_min = minf(c_min, sqrt(dx * dx + dz * dz))
+
+	_last_hull_clearance_m = maxf(0.0, c_min)
+	_collision_active = hit
+	if hit:
+		_collision_count += 1
+		_last_collision_boundary = boundary
+
+
+func _reset_sail_panels_to_current_deploy() -> void:
+	var deploy_scale: float = clampf(1.0 - _sail_reef_01, 0.14, 1.0)
+	for panel: Dictionary in _sail_panels:
+		var rest: PackedVector3Array = panel["rest"] as PackedVector3Array
+		var pos: PackedVector3Array = panel["positions"] as PackedVector3Array
+		var prev: PackedVector3Array = panel["prev_positions"] as PackedVector3Array
+		var vel: PackedVector3Array = panel["velocities"] as PackedVector3Array
+		for i: int in range(pos.size()):
+			var target_p := Vector3(rest[i].x, rest[i].y * deploy_scale, rest[i].z)
+			pos[i] = target_p
+			prev[i] = target_p
+			vel[i] = Vector3.ZERO
+		panel["positions"] = pos
+		panel["prev_positions"] = prev
+		panel["velocities"] = vel
+
+
+func _parse_vec3_field(raw: Variant, fallback: Vector3) -> Vector3:
+	if raw is Vector3:
+		return raw as Vector3
+	if raw is Array and (raw as Array).size() >= 3:
+		var a: Array = raw as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	if raw is Dictionary:
+		var d: Dictionary = raw as Dictionary
+		return Vector3(float(d.get("x", fallback.x)), float(d.get("y", fallback.y)), float(d.get("z", fallback.z)))
+	return fallback
+
+
+func _build_walkable_deck_colliders_and_helm(l: float, b: float, freeb: float) -> void:
+	var main_deck_y: float = freeb * 0.64
+	var q_deck_y: float = freeb * 1.08
+
+	# Walkable StaticBody3D deck & quarterdeck colliders (physics BoxShape3D only, 0 visual BoxMesh)
+	_deck_collider_body = StaticBody3D.new()
+	_deck_collider_body.name = "VesselWalkableDeckBody"
+	_hull_root.add_child(_deck_collider_body)
+
+	var main_col := CollisionShape3D.new()
+	main_col.name = "MainDeckWalkableCol"
+	var main_shape := BoxShape3D.new()
+	main_shape.size = Vector3(b * 0.84, 0.32, l * 0.72)
+	main_col.shape = main_shape
+	main_col.position = Vector3(0.0, main_deck_y - 0.16, -l * 0.08)
+	_deck_collider_body.add_child(main_col)
+
+	var q_col := CollisionShape3D.new()
+	q_col.name = "QuarterdeckWalkableCol"
+	var q_shape := BoxShape3D.new()
+	q_shape.size = Vector3(b * 0.72, 0.34, l * 0.24)
+	q_col.shape = q_shape
+	q_col.position = Vector3(0.0, q_deck_y - 0.17, l * 0.33)
+	_deck_collider_body.add_child(q_col)
+
+	# Walkable sloped quarterdeck stairs collider
+	var step_col := CollisionShape3D.new()
+	step_col.name = "QuarterdeckStairRampCol"
+	var step_shape := BoxShape3D.new()
+	step_shape.size = Vector3(b * 0.42, 0.24, l * 0.08)
+	step_col.shape = step_shape
+	step_col.position = Vector3(0.0, (main_deck_y + q_deck_y) * 0.5 - 0.08, l * 0.19)
+	step_col.rotation.x = deg_to_rad(-24.0)
+	_deck_collider_body.add_child(step_col)
+
+	# Quarterdeck Interactive Ship's Wheel & Helmsman Socket (always visible over catalog or procedural hull)
+	_helm_station_root = Node3D.new()
+	_helm_station_root.name = "QuarterdeckHelmStation"
+	_helm_station_root.position = Vector3(0.0, q_deck_y, l * 0.305)
+	_helm_station_root.set_meta("interactable_id", "harbor_brigantine_helm_wheel")
+	_helm_station_root.set_meta("interactable_kind", "vessel_helm")
+	_helm_station_root.set_meta("interactable_label", "双桅商船舵轮")
+	_helm_station_root.set_meta("interactable_hint", "[E] 登船掌舵")
+	_hull_root.add_child(_helm_station_root)
+
+	var pedestal_mi := MeshInstance3D.new()
+	pedestal_mi.name = "SculptedHelmPedestal"
+	pedestal_mi.mesh = _build_helm_pedestal_mesh()
+	pedestal_mi.material_override = _hull_mat
+	_helm_station_root.add_child(pedestal_mi)
+
+	_helm_wheel_pivot = Node3D.new()
+	_helm_wheel_pivot.name = "ShipsWheelPivot"
+	_helm_wheel_pivot.position = Vector3(0.0, 1.04, 0.22)
+	_helm_station_root.add_child(_helm_wheel_pivot)
+
+	var wheel_mi := MeshInstance3D.new()
+	wheel_mi.name = "SculptedShipsWheel"
+	wheel_mi.mesh = _build_sculpted_ships_wheel_mesh(0.64)
+	wheel_mi.material_override = _hull_mat
+	_helm_wheel_pivot.add_child(wheel_mi)
+
+	# Interactive trigger body on Ship's Wheel for raycast & proximity targeting
+	var helm_body := StaticBody3D.new()
+	helm_body.name = "HelmInteractBody"
+	helm_body.set_meta("interactable_id", "harbor_brigantine_helm_wheel")
+	helm_body.set_meta("interactable_kind", "vessel_helm")
+	helm_body.set_meta("interactable_label", "双桅商船舵轮")
+	helm_body.set_meta("interactable_hint", "[E] 登船掌舵")
+	var helm_col := CollisionShape3D.new()
+	var helm_sphere := SphereShape3D.new()
+	helm_sphere.radius = 0.78
+	helm_col.shape = helm_sphere
+	helm_col.position = Vector3(0.0, 1.04, 0.18)
+	helm_body.add_child(helm_col)
+	_helm_station_root.add_child(helm_body)
+
+	_helm_standing_socket = Marker3D.new()
+	_helm_standing_socket.name = "HelmStandingSocket"
+	_helm_standing_socket.position = get_helm_socket_local()
+	_hull_root.add_child(_helm_standing_socket)
+
+	_port_boarding_socket = Marker3D.new()
+	_port_boarding_socket.name = "PortBoardingWaistSocket"
+	_port_boarding_socket.position = get_boarding_waist_local("port")
+	_hull_root.add_child(_port_boarding_socket)
+
+	_stbd_boarding_socket = Marker3D.new()
+	_stbd_boarding_socket.name = "StarboardBoardingWaistSocket"
+	_stbd_boarding_socket.position = get_boarding_waist_local("starboard")
+	_hull_root.add_child(_stbd_boarding_socket)
+
+
+func _build_helm_pedestal_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var oak_dark := Color(0.27, 0.17, 0.09, 1.0)
+	var oak_mid := Color(0.38, 0.25, 0.14, 1.0)
+	var brass := Color(0.78, 0.62, 0.24, 1.0)
+	# Twin carved timber stanchions + cross-drum + brass compass binnacle hood
+	_append_chamfered_prism(st, Vector3(0.0, 0.07, 0.0), Vector3(0.76, 0.14, 0.66), 0.03, oak_dark)
+	_append_chamfered_prism(st, Vector3(-0.24, 0.56, 0.02), Vector3(0.14, 0.92, 0.22), 0.02, oak_mid)
+	_append_chamfered_prism(st, Vector3(0.24, 0.56, 0.02), Vector3(0.14, 0.92, 0.22), 0.02, oak_mid)
+	_append_chamfered_prism(st, Vector3(0.0, 1.04, 0.0), Vector3(0.64, 0.18, 0.42), 0.04, oak_dark)
+	_append_chamfered_prism(st, Vector3(0.0, 1.24, -0.12), Vector3(0.32, 0.28, 0.30), 0.05, brass)
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_sculpted_ships_wheel_mesh(radius_m: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var oak_rim := Color(0.42, 0.27, 0.14, 1.0)
+	var oak_handle := Color(0.50, 0.34, 0.18, 1.0)
+	var brass_hub := Color(0.82, 0.66, 0.26, 1.0)
+
+	# Brass central axle hub
+	_append_chamfered_prism(st, Vector3.ZERO, Vector3(0.20, 0.20, 0.16), 0.04, brass_hub)
+
+	# 12-segment beveled circular outer timber rim (in XY plane around Z axle)
+	var rim_segs: int = 12
+	var r_in: float = radius_m * 0.72
+	var r_out: float = radius_m * 0.86
+	var half_t: float = 0.042
+	for i: int in range(rim_segs):
+		var a0: float = float(i) * (TAU / float(rim_segs))
+		var a1: float = float((i + 1) % rim_segs) * (TAU / float(rim_segs))
+		var i0f := Vector3(cos(a0) * r_in, sin(a0) * r_in, half_t)
+		var o0f := Vector3(cos(a0) * r_out, sin(a0) * r_out, half_t)
+		var o1f := Vector3(cos(a1) * r_out, sin(a1) * r_out, half_t)
+		var i1f := Vector3(cos(a1) * r_in, sin(a1) * r_in, half_t)
+		var i0b := Vector3(i0f.x, i0f.y, -half_t)
+		var o0b := Vector3(o0f.x, o0f.y, -half_t)
+		var o1b := Vector3(o1f.x, o1f.y, -half_t)
+		var i1b := Vector3(i1f.x, i1f.y, -half_t)
+		_emit_vessel_quad(st, i0f, o0f, o1f, i1f, oak_rim)
+		_emit_vessel_quad(st, i1b, o1b, o0b, i0b, oak_rim.darkened(0.10))
+		_emit_vessel_quad(st, o0f, o0b, o1b, o1f, oak_rim.darkened(0.06))
+		_emit_vessel_quad(st, i1f, i1b, i0b, i0f, brass_hub)
+
+	# 8 radial turned spokes extending beyond rim as helmsman handles
+	var spoke_count: int = 8
+	for s: int in range(spoke_count):
+		var ang: float = float(s) * (TAU / float(spoke_count))
+		var radial := Vector3(cos(ang), sin(ang), 0.0)
+		var tang := Vector3(-sin(ang), cos(ang), 0.0)
+		var p_start: Vector3 = radial * 0.09
+		var p_end: Vector3 = radial * (radius_m * 1.12)
+		var hw: float = 0.028
+		var f0: Vector3 = p_start - tang * hw + Vector3(0.0, 0.0, hw)
+		var f1: Vector3 = p_start + tang * hw + Vector3(0.0, 0.0, hw)
+		var f2: Vector3 = p_end + tang * (hw * 0.72) + Vector3(0.0, 0.0, hw * 0.72)
+		var f3: Vector3 = p_end - tang * (hw * 0.72) + Vector3(0.0, 0.0, hw * 0.72)
+		var b0: Vector3 = p_start - tang * hw - Vector3(0.0, 0.0, hw)
+		var b1: Vector3 = p_start + tang * hw - Vector3(0.0, 0.0, hw)
+		var b2: Vector3 = p_end + tang * (hw * 0.72) - Vector3(0.0, 0.0, hw * 0.72)
+		var b3: Vector3 = p_end - tang * (hw * 0.72) - Vector3(0.0, 0.0, hw * 0.72)
+		var sc: Color = brass_hub if s == 0 else oak_handle
+		_emit_vessel_quad(st, f0, f1, f2, f3, sc)
+		_emit_vessel_quad(st, b1, b0, b3, b2, sc.darkened(0.12))
+		_emit_vessel_quad(st, f1, b1, b2, f2, sc.darkened(0.06))
+		_emit_vessel_quad(st, b0, f0, f3, b3, sc.darkened(0.06))
+
+	st.generate_normals()
+	return st.commit()
 
 
 # ============================================================================
@@ -1597,3 +2370,12 @@ func _count_box_meshes_recursive(node: Node) -> int:
 	for child: Node in node.get_children():
 		count += _count_box_meshes_recursive(child)
 	return count
+
+
+func _clear_mesh_overrides_recursive(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		mi.material_override = null
+		mi.mesh = null
+	for child: Node in node.get_children():
+		_clear_mesh_overrides_recursive(child)
