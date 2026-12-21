@@ -36,6 +36,126 @@ import { validateBundleIndex, writeBundle } from './lib/asset-manifest.mjs';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DEFAULT_MAX_GLB_BYTES = 5 * 1024 * 1024;
 const DEFAULT_LOD_STEPS = Object.freeze([1, 2, 4]);
+export const EXPORT_META_SCHEMA_VERSION = 1;
+export const EXPORT_SIDECAR_REVISION = 2;
+
+let cachedManifestData = null;
+const cachedPackModules = new Map();
+
+function loadManifestCached() {
+  if (!cachedManifestData) {
+    const manifestPath = path.resolve(REPO_ROOT, 'src/content/packs/manifest.json');
+    cachedManifestData = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  }
+  return cachedManifestData;
+}
+
+async function loadPackRecordCached(packRecord) {
+  const key = packRecord.packId;
+  if (cachedPackModules.has(key)) {
+    return cachedPackModules.get(key);
+  }
+  const absPackPath = path.resolve(REPO_ROOT, 'src/content/packs', packRecord.modulePath);
+  const packMod = await import(pathToFileURL(absPackPath).href);
+  const descriptor = packMod.pack || packMod.default || packMod;
+  const entries = descriptor.entries || packMod.ENTRIES || [];
+  const entryById = new Map();
+  for (const e of entries) {
+    if (e && e.id) entryById.set(e.id, e);
+  }
+  const record = {
+    packId: packRecord.packId,
+    domain: packRecord.domain,
+    absPath: absPackPath,
+    packMod,
+    descriptor,
+    entries,
+    entryById,
+  };
+  cachedPackModules.set(key, record);
+  return record;
+}
+
+/**
+ * Resolves a dual-variant catalog entry (`entry.styleVariants.v1` / `.v2`) to its
+ * active variant entry. Defaults to `'v1'` (true Version 1 sculpted geometry).
+ * Non-dual entries report `styleVariant: 'single'`.
+ */
+export function resolveStyleVariantEntry(entry, requestedVariant = 'v1') {
+  if (!entry || typeof entry !== 'object') {
+    return { activeEntry: entry, styleVariant: 'single', isDualVariant: false };
+  }
+  const sv = entry.styleVariants;
+  if (!sv || typeof sv !== 'object' || !sv.v1 || !sv.v2) {
+    return { activeEntry: entry, styleVariant: 'single', isDualVariant: false };
+  }
+  const normalized = requestedVariant === 'v2' || requestedVariant === 'variantB' ? 'v2' : 'v1';
+  return {
+    activeEntry: sv[normalized] || entry,
+    styleVariant: normalized,
+    isDualVariant: true,
+  };
+}
+
+function clonePlainJson(value, depth = 0) {
+  if (depth > 16 || value === undefined || typeof value === 'function' || typeof value === 'symbol') {
+    return undefined;
+  }
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') {
+    return value;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (ArrayBuffer.isView(value)) {
+    return Array.from(value);
+  }
+  if (Array.isArray(value)) {
+    const out = [];
+    for (let i = 0; i < value.length; i += 1) {
+      const c = clonePlainJson(value[i], depth + 1);
+      if (c !== undefined) out.push(c);
+    }
+    return out;
+  }
+  if (typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (k === 'object3D' || k === 'handle' || k === 'buffers' || k === 'dispose') continue;
+      const c = clonePlainJson(v, depth + 1);
+      if (c !== undefined) out[k] = c;
+    }
+    return out;
+  }
+  return undefined;
+}
+
+function round4(n) {
+  return Math.round((Number(n) || 0) * 10000) / 10000;
+}
+
+function normalizeBoundsRecord(rawBounds) {
+  if (!rawBounds || typeof rawBounds !== 'object') return null;
+  const minRaw = rawBounds.min;
+  const maxRaw = rawBounds.max;
+  if (!minRaw || !maxRaw) return null;
+  const minX = Array.isArray(minRaw) ? Number(minRaw[0]) : Number(minRaw.x);
+  const minY = Array.isArray(minRaw) ? Number(minRaw[1]) : Number(minRaw.y);
+  const minZ = Array.isArray(minRaw) ? Number(minRaw[2]) : Number(minRaw.z);
+  const maxX = Array.isArray(maxRaw) ? Number(maxRaw[0]) : Number(maxRaw.x);
+  const maxY = Array.isArray(maxRaw) ? Number(maxRaw[1]) : Number(maxRaw.y);
+  const maxZ = Array.isArray(maxRaw) ? Number(maxRaw[2]) : Number(maxRaw.z);
+  if (![minX, minY, minZ, maxX, maxY, maxZ].every(Number.isFinite)) return null;
+  return {
+    min: { x: round4(minX), y: round4(minY), z: round4(minZ) },
+    max: { x: round4(maxX), y: round4(maxY), z: round4(maxZ) },
+    size: {
+      x: round4(maxX - minX),
+      y: round4(maxY - minY),
+      z: round4(maxZ - minZ),
+    },
+  };
+}
 
 export const SPIKE_ASSETS = Object.freeze([
   Object.freeze({
@@ -275,16 +395,23 @@ function normalizeVec3Array(pos) {
   return null;
 }
 
-function pickNativeSidecarArray(fieldName, handle, mod, entry) {
+function pickNativeSidecarArray(fieldName, handle, mod, entry, rawEntry = null) {
   const candidates = [
     handle?.[fieldName],
     handle?.interiorMeta?.[fieldName],
+    handle?.hydraulicSlots?.[fieldName],
     entry?.[fieldName],
     entry?.interiorMeta?.[fieldName],
+    entry?.hydraulicSlots?.[fieldName],
+    rawEntry?.[fieldName],
+    rawEntry?.interiorMeta?.[fieldName],
+    rawEntry?.hydraulicSlots?.[fieldName],
     mod?.[fieldName],
     mod?.interiorMeta?.[fieldName],
+    mod?.hydraulicSlots?.[fieldName],
     mod?.default?.[fieldName],
     mod?.default?.interiorMeta?.[fieldName],
+    mod?.default?.hydraulicSlots?.[fieldName],
   ];
   for (const list of candidates) {
     if (Array.isArray(list) && list.length > 0) {
@@ -298,20 +425,26 @@ function pickNativeSidecarArray(fieldName, handle, mod, entry) {
  * Extracts neutral `fluidContainers`, `fluidSources`, and `hydroRotors`.
  * Prioritizes native Blueprint 402B sidecars (`fluidContainers`, `fluidSources`,
  * `hydroRotors` with `closedShell: true, initialMass: 0`) on `handle`, `entry`,
- * and `mod`, keeping legacy `waterLayout` v2, `spec.waterBasin`,
- * `interiorMeta.waterCavities`, and `waterFeatures` strictly as fallback.
- * All containers initialize dry with `initialVolumeLiters: 0`.
+ * `rawEntry`, `hydraulicSlots`, and `mod`, keeping legacy `waterLayout` v2,
+ * `spec.waterBasin`, `interiorMeta.waterCavities`, and `waterFeatures` strictly
+ * as fallback. All containers initialize dry with `initialVolumeLiters: 0`.
  */
-export function extractFluidDescriptors(handle, mod, entry = null) {
+export function extractFluidDescriptors(handle, mod, entry = null, rawEntry = null) {
   const fluidContainers = [];
   const fluidSources = [];
   const hydroRotors = [];
 
   // Collect optional legacy basin/cavity geometry index to enrich matching native containers
-  const legacyWaterBasin = handle?.spec?.waterBasin || entry?.spec?.waterBasin || mod?.spec?.waterBasin || null;
+  const legacyWaterBasin =
+    handle?.spec?.waterBasin ||
+    entry?.spec?.waterBasin ||
+    rawEntry?.spec?.waterBasin ||
+    mod?.spec?.waterBasin ||
+    null;
   const legacyCavities =
     handle?.interiorMeta?.waterCavities ||
     entry?.interiorMeta?.waterCavities ||
+    rawEntry?.interiorMeta?.waterCavities ||
     mod?.interiorMeta?.waterCavities ||
     null;
   const legacyMetaById = new Map();
@@ -324,8 +457,8 @@ export function extractFluidDescriptors(handle, mod, entry = null) {
     legacyMetaById.set(legacyWaterBasin.id, legacyWaterBasin);
   }
 
-  // 1. Prioritize native Blueprint 402B sidecars on handle, entry, and module
-  const nativeContainers = pickNativeSidecarArray('fluidContainers', handle, mod, entry);
+  // 1. Prioritize native Blueprint 402B sidecars on handle, entry, rawEntry, hydraulicSlots, and module
+  const nativeContainers = pickNativeSidecarArray('fluidContainers', handle, mod, entry, rawEntry);
   if (nativeContainers) {
     const hasPrimaryBasin =
       legacyWaterBasin != null &&
@@ -399,7 +532,7 @@ export function extractFluidDescriptors(handle, mod, entry = null) {
     }
   }
 
-  const nativeSources = pickNativeSidecarArray('fluidSources', handle, mod, entry);
+  const nativeSources = pickNativeSidecarArray('fluidSources', handle, mod, entry, rawEntry);
   if (nativeSources) {
     for (const src of nativeSources) {
       if (!src || typeof src !== 'object') continue;
@@ -421,11 +554,11 @@ export function extractFluidDescriptors(handle, mod, entry = null) {
     }
   }
 
-  const nativeRotors = pickNativeSidecarArray('hydroRotors', handle, mod, entry);
+  const nativeRotors = pickNativeSidecarArray('hydroRotors', handle, mod, entry, rawEntry);
   if (nativeRotors) {
     for (const r of nativeRotors) {
       if (!r || typeof r !== 'object') continue;
-      hydroRotors.push({ ...r, sourceSchema: r.sourceSchema || 'native_hydroRotors' });
+      hydroRotors.push({ ...clonePlainJson(r), sourceSchema: r.sourceSchema || 'native_hydroRotors' });
     }
   }
 
@@ -433,7 +566,8 @@ export function extractFluidDescriptors(handle, mod, entry = null) {
   const hasNativeContainers = fluidContainers.length > 0;
   const hasNativeSources = fluidSources.length > 0;
 
-  const waterLayout = handle?.waterLayout || entry?.waterLayout || mod?.waterLayout || null;
+  const waterLayout =
+    handle?.waterLayout || entry?.waterLayout || rawEntry?.waterLayout || mod?.waterLayout || null;
   if (waterLayout && Array.isArray(waterLayout.pools)) {
     if (!hasNativeContainers) {
       for (const pool of waterLayout.pools) {
@@ -469,6 +603,7 @@ export function extractFluidDescriptors(handle, mod, entry = null) {
   const cavities =
     handle?.interiorMeta?.waterCavities ||
     entry?.interiorMeta?.waterCavities ||
+    rawEntry?.interiorMeta?.waterCavities ||
     mod?.interiorMeta?.waterCavities ||
     null;
   if (Array.isArray(cavities) && cavities.length > 0 && fluidContainers.length === 0) {
@@ -488,7 +623,12 @@ export function extractFluidDescriptors(handle, mod, entry = null) {
     }
   }
 
-  const waterBasin = handle?.spec?.waterBasin || entry?.spec?.waterBasin || mod?.spec?.waterBasin || null;
+  const waterBasin =
+    handle?.spec?.waterBasin ||
+    entry?.spec?.waterBasin ||
+    rawEntry?.spec?.waterBasin ||
+    mod?.spec?.waterBasin ||
+    null;
   if (waterBasin && fluidContainers.length === 0) {
     fluidContainers.push({
       id: waterBasin.id || 'water_basin',
@@ -504,7 +644,7 @@ export function extractFluidDescriptors(handle, mod, entry = null) {
     });
   }
 
-  const waterFeatures = handle?.waterFeatures || entry?.waterFeatures || null;
+  const waterFeatures = handle?.waterFeatures || entry?.waterFeatures || rawEntry?.waterFeatures || null;
   if (Array.isArray(waterFeatures) && waterFeatures.length > 0) {
     const hasContainersAlready = fluidContainers.length > 0;
     for (let i = 0; i < waterFeatures.length; i += 1) {
@@ -1004,13 +1144,648 @@ function summarizeAtlasStats(lod0AtlasEntry) {
 }
 
 /**
- * Resolves a pack/entry to a build function and metadata record.
+ * Extracts Wave-4/5 Option B `eyeSockets` and `eyeProfile` pure-data sidecars.
  */
-async function resolveAssetTarget({ entryId, packId, modulePath, nameZh, category }) {
+export function extractEyeSidecars(handle, activeEntry = null, rawEntry = null, mod = null) {
+  const socketCandidates = [
+    handle?.eyeSockets,
+    handle?.creatureMeta?.eyeSockets,
+    activeEntry?.eyeSockets,
+    activeEntry?.creatureMeta?.eyeSockets,
+    rawEntry?.eyeSockets,
+    rawEntry?.creatureMeta?.eyeSockets,
+    mod?.eyeSockets,
+    mod?.default?.eyeSockets,
+  ];
+  let rawSockets = null;
+  for (const list of socketCandidates) {
+    if (Array.isArray(list) && list.length > 0) {
+      rawSockets = list;
+      break;
+    }
+  }
+  const eyeSockets = rawSockets
+    ? rawSockets
+        .filter((s) => s && typeof s === 'object')
+        .map((s) => clonePlainJson(s))
+    : [];
+
+  const profileCandidates = [
+    handle?.eyeProfile,
+    handle?.creatureMeta?.eyeProfile,
+    activeEntry?.eyeProfile,
+    activeEntry?.creatureMeta?.eyeProfile,
+    rawEntry?.eyeProfile,
+    rawEntry?.creatureMeta?.eyeProfile,
+    handle?.motionProfile?.eyeProfile,
+    activeEntry?.motionProfile?.eyeProfile,
+    rawEntry?.motionProfile?.eyeProfile,
+    mod?.eyeProfile,
+    mod?.default?.eyeProfile,
+  ];
+  let eyeProfile = null;
+  for (const p of profileCandidates) {
+    if (p && typeof p === 'object') {
+      eyeProfile = clonePlainJson(p);
+      break;
+    }
+  }
+
+  return { eyeSockets, eyeProfile };
+}
+
+/**
+ * Extracts pure-data `roomKit` sidecar (plans, rooms, doors, floorHeights).
+ */
+export function extractRoomKitSidecar(handle, activeEntry = null, rawEntry = null, mod = null) {
+  const candidates = [
+    handle?.roomKit,
+    activeEntry?.roomKit,
+    rawEntry?.roomKit,
+    mod?.roomKit,
+    mod?.default?.roomKit,
+  ];
+  let raw = null;
+  for (const rk of candidates) {
+    if (rk && typeof rk === 'object') {
+      raw = rk;
+      break;
+    }
+  }
+  if (!raw) return null;
+
+  const cloned = clonePlainJson(raw);
+  const slots = Array.isArray(cloned.slots) ? cloned.slots : [];
+  const variants = Array.isArray(cloned.variants) ? cloned.variants : [];
+  const plans = variants.filter((v) => v && (v.kind === 'plan' || Array.isArray(v.rooms)));
+  const rooms = [];
+  const doors = [];
+  const floorHeightSet = new Set();
+
+  for (const plan of plans) {
+    if (!Array.isArray(plan.rooms)) continue;
+    for (const room of plan.rooms) {
+      if (!room || typeof room !== 'object') continue;
+      rooms.push({ ...room, planId: plan.id || null });
+      if (Number.isFinite(room.floorY)) floorHeightSet.add(round4(room.floorY));
+      if (Array.isArray(room.doors)) {
+        for (const d of room.doors) {
+          if (d && typeof d === 'object') {
+            doors.push({ ...d, roomId: room.roomId || null, planId: plan.id || null });
+          }
+        }
+      }
+    }
+  }
+  for (const slot of slots) {
+    if (slot && slot.kind === 'door') {
+      doors.push({
+        id: slot.id || null,
+        kind: 'door',
+        at: Array.isArray(slot.at) ? [...slot.at] : null,
+        yaw: Number.isFinite(slot.yaw) ? slot.yaw : 0,
+        sizeM: Array.isArray(slot.sizeM) ? [...slot.sizeM] : null,
+        options: Array.isArray(slot.options) ? [...slot.options] : [],
+      });
+    }
+  }
+  const metaFloors =
+    handle?.interiorMeta?.floors ||
+    handle?.buildingMeta?.floors ||
+    activeEntry?.buildingMeta?.floors ||
+    rawEntry?.buildingMeta?.floors ||
+    null;
+  if (Array.isArray(metaFloors)) {
+    for (const fl of metaFloors) {
+      if (typeof fl === 'number' && Number.isFinite(fl)) {
+        floorHeightSet.add(round4(fl));
+      } else if (fl && typeof fl === 'object') {
+        const yVal = fl.floorY ?? fl.elevationM ?? fl.y;
+        if (Number.isFinite(yVal)) floorHeightSet.add(round4(yVal));
+      }
+    }
+  }
+  const floorHeights = [...floorHeightSet].sort((a, b) => a - b);
+
+  return {
+    ...cloned,
+    plans,
+    rooms,
+    doors,
+    floorHeights,
+  };
+}
+
+/**
+ * Extracts pure-data `motionProfile` and `motionFit` sidecars.
+ */
+export function extractMotionSidecars(handle, activeEntry = null, rawEntry = null, mod = null) {
+  const mpCandidates = [
+    handle?.motionProfile,
+    activeEntry?.motionProfile,
+    rawEntry?.motionProfile,
+    mod?.motionProfile,
+    mod?.default?.motionProfile,
+  ];
+  let motionProfile = null;
+  for (const mp of mpCandidates) {
+    if (mp && typeof mp === 'object') {
+      motionProfile = clonePlainJson(mp);
+      break;
+    }
+  }
+
+  const mfCandidates = [
+    handle?.motionFit,
+    activeEntry?.motionFit,
+    rawEntry?.motionFit,
+    mod?.motionFit,
+    mod?.default?.motionFit,
+  ];
+  let motionFit = null;
+  for (const mf of mfCandidates) {
+    if (mf && typeof mf === 'object') {
+      motionFit = clonePlainJson(mf);
+      break;
+    }
+  }
+
+  return { motionProfile, motionFit };
+}
+
+function extractInteractionSockets(handle, activeEntry = null, rawEntry = null, mod = null) {
+  const sources = [
+    handle?.interactionSockets,
+    handle?.furnishingMeta?.interactionSockets,
+    handle?.buildingMeta?.interactionSockets,
+    activeEntry?.interactionSockets,
+    activeEntry?.furnishingMeta?.interactionSockets,
+    activeEntry?.buildingMeta?.interactionSockets,
+    rawEntry?.interactionSockets,
+    rawEntry?.furnishingMeta?.interactionSockets,
+    rawEntry?.buildingMeta?.interactionSockets,
+    mod?.interactionSockets,
+    mod?.default?.interactionSockets,
+  ];
+  const out = [];
+  const seenKeys = new Set();
+  for (const list of sources) {
+    if (!Array.isArray(list)) continue;
+    for (const sock of list) {
+      if (!sock || typeof sock !== 'object') continue;
+      const cloned = clonePlainJson(sock);
+      const pos = cloned.position || cloned.localPosition || cloned.localOffset || cloned.offset || null;
+      const posKey = Array.isArray(pos)
+        ? pos.map((n) => round4(n)).join(',')
+        : pos && typeof pos === 'object'
+          ? `${round4(pos.x)},${round4(pos.y)},${round4(pos.z)}`
+          : '';
+      const idKey = cloned.id || cloned.socketId || cloned.name || '';
+      const kindKey = cloned.kind || cloned.type || cloned.role || cloned.socketType || '';
+      const dedupeKey = idKey || posKey ? `${idKey}|${kindKey}|${posKey}` : `anon_${out.length}`;
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+      out.push(cloned);
+    }
+  }
+  return out;
+}
+
+function extractKineticParts(handle, activeEntry = null, rawEntry = null, mod = null) {
+  const candidates = [
+    handle?.kineticParts,
+    activeEntry?.kineticParts,
+    rawEntry?.kineticParts,
+    mod?.kineticParts,
+    mod?.default?.kineticParts,
+  ];
+  for (const list of candidates) {
+    if (Array.isArray(list) && list.length > 0) {
+      return list.filter((k) => k && typeof k === 'object').map((k) => clonePlainJson(k));
+    }
+  }
+  return [];
+}
+
+function extractAtomicSpec(handle, activeEntry = null, rawEntry = null, mod = null) {
+  const candidates = [
+    handle?.atomicSpec,
+    activeEntry?.atomicSpec,
+    rawEntry?.atomicSpec,
+    mod?.spec?.atomicSpec,
+    mod?.atomicSpec,
+    mod?.default?.atomicSpec,
+  ];
+  for (const spec of candidates) {
+    if (spec && typeof spec === 'object') {
+      return clonePlainJson(spec);
+    }
+  }
+  return null;
+}
+
+function extractColliders(handle, activeEntry = null, rawEntry = null, mod = null) {
+  const candidates = [
+    handle?.colliders,
+    activeEntry?.colliders,
+    rawEntry?.colliders,
+    mod?.colliders,
+    mod?.default?.colliders,
+  ];
+  for (const list of candidates) {
+    if (Array.isArray(list) && list.length > 0) {
+      return list.filter((c) => c && typeof c === 'object').map((c) => clonePlainJson(c));
+    }
+  }
+  return [];
+}
+
+function buildRigSummary(skel0, handle) {
+  if (!skel0) return null;
+  return {
+    archetype: skel0.archetype,
+    rigSchema: handle?.rigSchema ? clonePlainJson(handle.rigSchema) : null,
+    rootBone: skel0.rootBone,
+    boneCount: skel0.boneCount,
+    boneNames: skel0.bones.map((b) => b.name),
+    hierarchy: skel0.bones.map((b) => ({
+      name: b.name,
+      parent: b.parent,
+      pivotLocal: [...b.pivotLocal],
+      children: [...b.children],
+    })),
+    availableActions: [...skel0.availableActions],
+  };
+}
+
+function isMultiPartGroupHandle(handle) {
+  if (!handle || (handle.joints && handle.object3D?.isBone)) return false;
+  if (handle.object3D?.type !== 'Group') return false;
+  if (!Array.isArray(handle.parts) || handle.parts.length <= 1) return false;
+  return handle.parts.some((p) => {
+    const off = normalizeVec3Array(p?.localOffset);
+    return off && (Math.abs(off[0]) > 1e-6 || Math.abs(off[1]) > 1e-6 || Math.abs(off[2]) > 1e-6);
+  });
+}
+
+function hashMeshBuffers(buffers) {
+  const h = crypto.createHash('sha1');
+  for (const b of buffers || []) {
+    h.update(String(b.materialKey || 'matte_voxel'));
+    h.update('\0');
+    if (b.positions) h.update(Buffer.from(b.positions.buffer, b.positions.byteOffset, b.positions.byteLength));
+    if (b.normals) h.update(Buffer.from(b.normals.buffer, b.normals.byteOffset, b.normals.byteLength));
+    if (b.colors) h.update(Buffer.from(b.colors.buffer, b.colors.byteOffset, b.colors.byteLength));
+    if (b.indices) h.update(Buffer.from(b.indices.buffer, b.indices.byteOffset, b.indices.byteLength));
+  }
+  return h.digest('hex').slice(0, 16);
+}
+
+function getPartBuffersForGroup(handle, part, partIdx) {
+  if (Array.isArray(part?.handle?.object3D?.buffers) && part.handle.object3D.buffers.length > 0) {
+    return part.handle.object3D.buffers;
+  }
+  const kids = Array.isArray(handle?.object3D?.children) ? handle.object3D.children : [];
+  const childByName = kids.find((c) => c && c.name === part?.name && Array.isArray(c.buffers) && c.buffers.length > 0);
+  if (childByName) return childByName.buffers;
+  if (partIdx === 0 && Array.isArray(handle?.object3D?.buffers) && handle.object3D.buffers.length > 0) {
+    return handle.object3D.buffers;
+  }
+  return [];
+}
+
+function detectBufferTransformRelation(templateBuffers, targetBuffers) {
+  if (!Array.isArray(templateBuffers) || !Array.isArray(targetBuffers)) return null;
+  if (templateBuffers.length === 0 || templateBuffers.length !== targetBuffers.length) return null;
+  let allIdentity = true;
+  let allMirrorX = true;
+  const eps = 1e-4;
+  for (let bi = 0; bi < templateBuffers.length; bi += 1) {
+    const a = templateBuffers[bi];
+    const b = targetBuffers[bi];
+    if (!a?.positions || !b?.positions || a.positions.length !== b.positions.length) return null;
+    if (a.materialKey !== b.materialKey) return null;
+    const len = a.positions.length;
+    const stride = Math.max(3, Math.floor(len / 96) * 3);
+    for (let i = 0; i < len; i += stride) {
+      const ax = a.positions[i];
+      const ay = a.positions[i + 1];
+      const az = a.positions[i + 2];
+      const bx = b.positions[i];
+      const by = b.positions[i + 1];
+      const bz = b.positions[i + 2];
+      if (Math.abs(ay - by) > eps || Math.abs(az - bz) > eps) return null;
+      if (Math.abs(ax - bx) > eps) allIdentity = false;
+      if (Math.abs(ax + bx) > eps) allMirrorX = false;
+      if (!allIdentity && !allMirrorX) return null;
+    }
+  }
+  if (allIdentity) return 'identity';
+  if (allMirrorX) return 'mirrorX';
+  return null;
+}
+
+function mirrorAtlasBuffersX(buffers) {
+  return buffers.map((buf) => {
+    const positions = new Float32Array(buf.positions);
+    const normals = new Float32Array(buf.normals);
+    const uvs = buf.uvs ? new Float32Array(buf.uvs) : undefined;
+    const IndexCtor = buf.indices instanceof Uint32Array ? Uint32Array : Uint16Array;
+    const indices = new IndexCtor(buf.indices);
+    for (let i = 0; i < positions.length; i += 3) {
+      positions[i] = -positions[i];
+      normals[i] = -normals[i];
+    }
+    for (let i = 0; i < indices.length; i += 3) {
+      const tmp = indices[i + 1];
+      indices[i + 1] = indices[i + 2];
+      indices[i + 2] = tmp;
+    }
+    return {
+      ...buf,
+      positions,
+      normals,
+      ...(uvs ? { uvs } : {}),
+      indices,
+    };
+  });
+}
+
+/**
+ * Attempts to atlas-mesh a multi-part Group assembly by matching every part in `handle.parts`
+ * to a unique captured VoxelCraftGrid (supporting exact clones & mirrorX copies with glTF meshKey instancing).
+ * Returns null if any part has uncaptured grids or baked non-mirror transforms so caller falls back
+ * cleanly to instanced Group node export.
+ */
+function tryBuildMultiPartAtlasLods(handle, capturedGrids, semTable, lodSteps = DEFAULT_LOD_STEPS) {
+  assertLodStepsIncludeLod0(lodSteps);
+  const parts = handle.parts || [];
+  if (parts.length === 0 || capturedGrids.length === 0) return null;
+
+  const gridEntries = capturedGrids.map((cap, idx) => {
+    const occ = computeOccupiedBounds(cap.grid);
+    const vs = cap.grid.voxelSizeMeters;
+    return {
+      idx,
+      partName: cap.partName,
+      grid: cap.grid,
+      occ,
+      solidCount: occ.solidCount,
+      sizeM: [
+        (occ.maxX - occ.minX + 1) * vs,
+        (occ.maxY - occ.minY + 1) * vs,
+        (occ.maxZ - occ.minZ + 1) * vs,
+      ],
+    };
+  });
+
+  const templatePartByGridIdx = new Map();
+  const resolvedParts = [];
+
+  for (let pi = 0; pi < parts.length; pi += 1) {
+    const p = parts[pi];
+    const solid = p.stats?.solidVoxels;
+    const b = p.bounds;
+    if (!Number.isFinite(solid) || solid <= 0 || !b) return null;
+    const sx = b.max.x - b.min.x;
+    const sy = b.max.y - b.min.y;
+    const sz = b.max.z - b.min.z;
+
+    let matched = gridEntries.find(
+      (ge) =>
+        ge.partName === p.name &&
+        ge.solidCount === solid &&
+        Math.abs(ge.sizeM[0] - sx) <= ge.grid.voxelSizeMeters * 2.1 &&
+        Math.abs(ge.sizeM[1] - sy) <= ge.grid.voxelSizeMeters * 2.1 &&
+        Math.abs(ge.sizeM[2] - sz) <= ge.grid.voxelSizeMeters * 2.1
+    );
+    if (!matched) {
+      matched = gridEntries.find(
+        (ge) =>
+          ge.solidCount === solid &&
+          Math.abs(ge.sizeM[0] - sx) <= ge.grid.voxelSizeMeters * 2.1 &&
+          Math.abs(ge.sizeM[1] - sy) <= ge.grid.voxelSizeMeters * 2.1 &&
+          Math.abs(ge.sizeM[2] - sz) <= ge.grid.voxelSizeMeters * 2.1
+      );
+    }
+    if (!matched) return null;
+
+    const partBufs = getPartBuffersForGroup(handle, p, pi);
+    if (partBufs.length === 0) return null;
+
+    let transform = 'identity';
+    if (!templatePartByGridIdx.has(matched.idx)) {
+      templatePartByGridIdx.set(matched.idx, {
+        gridEntry: matched,
+        templatePart: p,
+        templateBuffers: partBufs,
+      });
+    } else {
+      const tpl = templatePartByGridIdx.get(matched.idx);
+      const rel = detectBufferTransformRelation(tpl.templateBuffers, partBufs);
+      if (!rel) return null;
+      transform = rel;
+    }
+
+    const translation = normalizeVec3Array(p.localOffset) || [0, 0, 0];
+    resolvedParts.push({
+      name: p.name || `part_${pi}`,
+      gridIdx: matched.idx,
+      transform,
+      translation,
+      bounds: b,
+    });
+  }
+
+  const uniqueTemplates = [...templatePartByGridIdx.values()];
+  const lodEntries = [];
+
+  for (let li = 0; li < lodSteps.length; li += 1) {
+    const lodStep = lodSteps[li];
+    const lodName = `LOD${li}`;
+    const prefix = `lod${li}_atlas`;
+
+    const partSpecs = [];
+    const partGrids = [];
+    for (const tpl of uniqueTemplates) {
+      const ge = tpl.gridEntry;
+      const dsGrid = lodStep > 1 ? downsampleVoxelGrid(ge.grid, lodStep) : ge.grid;
+      const dsOcc = computeOccupiedBounds(dsGrid);
+      const dsVs = dsGrid.voxelSizeMeters;
+      const b = tpl.templatePart.bounds;
+      const origin = [
+        dsOcc.minX - b.min.x / dsVs,
+        dsOcc.minY - b.min.y / dsVs,
+        dsOcc.minZ - b.min.z / dsVs,
+      ];
+      const tplId = `tpl_${ge.idx}`;
+      partSpecs.push({
+        id: tplId,
+        parent: null,
+        origin,
+        unitM: dsVs,
+        collisionRole: 'solid',
+      });
+      partGrids.push({ partName: tplId, grid: dsGrid });
+    }
+
+    const lodPartGraph = captureParts({ parts: partSpecs }, partGrids);
+    const batch = pageFaces(lodPartGraph, {
+      gutterPx: 1,
+      keyPrefix: prefix,
+      semTable,
+      bakePartTransform: false,
+    });
+
+    const buffersByTplId = new Map();
+    for (const surf of batch.surfaces) {
+      let list = buffersByTplId.get(surf.part);
+      if (!list) {
+        list = [];
+        buffersByTplId.set(surf.part, list);
+      }
+      list.push({
+        materialKey: surf.pageKey,
+        bucket: surf.bucket,
+        positions: surf.positions,
+        normals: surf.normals,
+        uvs: surf.uvs,
+        indices: surf.indices,
+      });
+    }
+
+    const mirroredCache = new Map();
+    const glbNodes = [];
+    for (const rp of resolvedParts) {
+      const tplId = `tpl_${rp.gridIdx}`;
+      const baseBufs = buffersByTplId.get(tplId) || [];
+      let useBufs = baseBufs;
+      if (rp.transform === 'mirrorX') {
+        if (!mirroredCache.has(tplId)) {
+          mirroredCache.set(tplId, mirrorAtlasBuffersX(baseBufs));
+        }
+        useBufs = mirroredCache.get(tplId);
+      }
+      glbNodes.push({
+        name: rp.name,
+        translation: rp.translation,
+        meshKey: `${prefix}_${tplId}_${rp.transform}`,
+        buffers: useBufs,
+        children: [],
+      });
+    }
+
+    lodEntries.push({
+      lodIndex: li,
+      name: lodName,
+      lodStep,
+      nodes: glbNodes,
+      buffers: null,
+      atlases: batch.pages,
+      batch,
+      partToBone: null,
+      stats: {
+        ...batch.stats,
+        quadCompressionRatio:
+          batch.stats.quadCount > 0
+            ? +(batch.stats.rawExposedFaceCount / batch.stats.quadCount).toFixed(4)
+            : 1,
+      },
+    });
+  }
+
+  return lodEntries;
+}
+
+/**
+ * Builds deduplicated instanced glTF nodes directly from a multi-part `Group` handle's
+ * `object3D.children` (and root `buffers` if any), sharing identical sub-meshes via `meshKey`.
+ */
+function buildInstancedGroupNodes(handle, keyPrefix = 'grp') {
+  const nodes = [];
+  const uniqueHashes = new Set();
+  let totalVerts = 0;
+  let totalTris = 0;
+  let uniqueDrawCalls = 0;
+
+  const rootBufs = Array.isArray(handle?.object3D?.buffers) ? handle.object3D.buffers : [];
+  if (rootBufs.length > 0) {
+    const h = hashMeshBuffers(rootBufs);
+    const meshKey = `${keyPrefix}_${h}`;
+    if (!uniqueHashes.has(meshKey)) {
+      uniqueHashes.add(meshKey);
+      uniqueDrawCalls += rootBufs.length;
+    }
+    for (const b of rootBufs) {
+      totalVerts += b.positions ? b.positions.length / 3 : 0;
+      totalTris += b.indices ? b.indices.length / 3 : 0;
+    }
+    nodes.push({
+      name: handle.parts?.[0]?.name || 'root_body',
+      translation: [0, 0, 0],
+      meshKey,
+      buffers: rootBufs,
+      children: [],
+    });
+  }
+
+  function convertChild(child, idx) {
+    const bufs = Array.isArray(child?.buffers) ? child.buffers : [];
+    const childNodes = Array.isArray(child?.children)
+      ? child.children.map((gc, gi) => convertChild(gc, gi)).filter(Boolean)
+      : [];
+    if (bufs.length === 0 && childNodes.length === 0) return null;
+
+    let meshKey;
+    if (bufs.length > 0) {
+      const h = hashMeshBuffers(bufs);
+      meshKey = `${keyPrefix}_${h}`;
+      if (!uniqueHashes.has(meshKey)) {
+        uniqueHashes.add(meshKey);
+        uniqueDrawCalls += bufs.length;
+      }
+      for (const b of bufs) {
+        totalVerts += b.positions ? b.positions.length / 3 : 0;
+        totalTris += b.indices ? b.indices.length / 3 : 0;
+      }
+    }
+
+    return {
+      name: String(child.name || `part_${idx}`),
+      translation: normalizeVec3Array(child.position ?? child.translation) || [0, 0, 0],
+      rotation: child.rotation ?? null,
+      scale: child.scale ?? null,
+      ...(meshKey ? { meshKey } : {}),
+      buffers: bufs,
+      children: childNodes,
+    };
+  }
+
+  const kids = Array.isArray(handle?.object3D?.children) ? handle.object3D.children : [];
+  for (let i = 0; i < kids.length; i += 1) {
+    const node = convertChild(kids[i], i);
+    if (node) nodes.push(node);
+  }
+
+  return {
+    nodes,
+    uniqueMeshCount: uniqueHashes.size,
+    totalVerts,
+    totalTris,
+    drawCalls: uniqueDrawCalls,
+  };
+}
+
+/**
+ * Resolves a pack/entry to a build function and metadata record.
+ * Supports `--variant v1|v2` (default `'v1'`) for dual-variant entries.
+ */
+async function resolveAssetTarget({ entryId, packId, modulePath, nameZh, category, variant = 'v1' }) {
   if (modulePath) {
     const absPath = path.resolve(REPO_ROOT, modulePath);
     const mod = await import(pathToFileURL(absPath).href);
-    const entry = mod.ASSET_ENTRY || mod.default || mod;
+    const rawEntry = mod.ASSET_ENTRY || mod.default || mod;
+    const { activeEntry, styleVariant } = resolveStyleVariantEntry(rawEntry, variant);
 
     let buildFn;
     if (typeof mod.buildTimberlandGreyWolfVisual === 'function') {
@@ -1018,8 +1793,8 @@ async function resolveAssetTarget({ entryId, packId, modulePath, nameZh, categor
     } else if (typeof mod.build === 'function') {
       const isTwoArg = mod.build.length >= 2 || entryId === 'c9_blp_fountain_atrium_courtyard';
       buildFn = isTwoArg ? (ctx) => mod.build(entryId, ctx) : (ctx) => mod.build(ctx);
-    } else if (typeof entry?.buildVisual === 'function') {
-      buildFn = (ctx) => entry.buildVisual(ctx);
+    } else if (typeof activeEntry?.buildVisual === 'function') {
+      buildFn = (ctx) => activeEntry.buildVisual(ctx);
     } else {
       throw new Error(`Module ${modulePath} does not export a recognized build function`);
     }
@@ -1029,17 +1804,24 @@ async function resolveAssetTarget({ entryId, packId, modulePath, nameZh, categor
       packId: packId || 'direct_module',
       absPath,
       mod,
-      entry,
-      nameZh: nameZh || mod.spec?.nameZh || entry?.name || entryId,
-      category: category || mod.spec?.category || entry?.category || 'unknown',
-      sockets: entry?.creatureMeta?.sockets || entry?.sockets || mod.spec?.sockets || [],
-      atomicSpec: entry?.atomicSpec || mod.spec?.atomicSpec || null,
+      entry: activeEntry,
+      rawEntry,
+      styleVariant,
+      nameZh: nameZh || mod.spec?.nameZh || activeEntry?.name || rawEntry?.name || entryId,
+      category: category || mod.spec?.category || activeEntry?.category || rawEntry?.category || 'unknown',
+      sockets:
+        activeEntry?.creatureMeta?.sockets ||
+        rawEntry?.creatureMeta?.sockets ||
+        activeEntry?.sockets ||
+        rawEntry?.sockets ||
+        mod.spec?.sockets ||
+        [],
+      atomicSpec: activeEntry?.atomicSpec || rawEntry?.atomicSpec || mod.spec?.atomicSpec || null,
       buildFn,
     };
   }
 
-  const manifestPath = path.resolve(REPO_ROOT, 'src/content/packs/manifest.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const manifest = loadManifestCached();
 
   let packRecord = packId ? manifest.packs.find((p) => p.packId === packId) : null;
   if (packId && !packRecord) {
@@ -1047,51 +1829,70 @@ async function resolveAssetTarget({ entryId, packId, modulePath, nameZh, categor
   }
 
   if (packRecord) {
-    const absPackPath = path.resolve(REPO_ROOT, 'src/content/packs', packRecord.modulePath);
-    const packMod = await import(pathToFileURL(absPackPath).href);
-    const descriptor = packMod.pack || packMod.default || packMod;
-    const entries = descriptor.entries || packMod.ENTRIES || [];
-    const entry = entries.find((e) => e && e.id === entryId);
-    if (!entry) {
+    const loaded = await loadPackRecordCached(packRecord);
+    const rawEntry = loaded.entryById.get(entryId);
+    if (!rawEntry) {
       throw new Error(`Entry "${entryId}" not found in pack "${packId}"`);
     }
-    if (typeof entry.buildVisual !== 'function') {
+    const { activeEntry, styleVariant } = resolveStyleVariantEntry(rawEntry, variant);
+    if (typeof activeEntry?.buildVisual !== 'function') {
       throw new Error(`Entry "${entryId}" in pack "${packId}" does not expose buildVisual(ctx)`);
     }
     return {
       entryId,
-      packId: packRecord.packId,
-      absPath: absPackPath,
-      mod: packMod,
-      entry,
-      nameZh: entry.name || entryId,
-      category: entry.category || packRecord.domain || 'unknown',
-      sockets: entry.creatureMeta?.sockets || entry.sockets || [],
-      atomicSpec: entry.atomicSpec || null,
-      buildFn: (ctx) => entry.buildVisual(ctx),
+      packId: loaded.packId,
+      absPath: loaded.absPath,
+      mod: loaded.packMod,
+      entry: activeEntry,
+      rawEntry,
+      styleVariant,
+      nameZh: activeEntry.name || rawEntry.name || entryId,
+      category: activeEntry.category || rawEntry.category || loaded.domain || 'unknown',
+      sockets:
+        activeEntry.creatureMeta?.sockets ||
+        rawEntry.creatureMeta?.sockets ||
+        activeEntry.sockets ||
+        rawEntry.sockets ||
+        [],
+      atomicSpec: activeEntry.atomicSpec || rawEntry.atomicSpec || null,
+      buildFn: (ctx) =>
+        activeEntry.buildVisual(
+          styleVariant === 'single' ? ctx : { ...ctx, styleVariant, variant: styleVariant }
+        ),
     };
   }
 
   // Fallback search across all manifest packs by entryId
   for (const p of manifest.packs) {
-    const absPackPath = path.resolve(REPO_ROOT, 'src/content/packs', p.modulePath);
-    const packMod = await import(pathToFileURL(absPackPath).href);
-    const descriptor = packMod.pack || packMod.default || packMod;
-    const entries = descriptor.entries || packMod.ENTRIES || [];
-    const entry = entries.find((e) => e && e.id === entryId);
-    if (entry && typeof entry.buildVisual === 'function') {
-      return {
-        entryId,
-        packId: p.packId,
-        absPath: absPackPath,
-        mod: packMod,
-        entry,
-        nameZh: entry.name || entryId,
-        category: entry.category || p.domain || 'unknown',
-        sockets: entry.creatureMeta?.sockets || entry.sockets || [],
-        atomicSpec: entry.atomicSpec || null,
-        buildFn: (ctx) => entry.buildVisual(ctx),
-      };
+    if (p.enabled === false) continue;
+    const loaded = await loadPackRecordCached(p);
+    const rawEntry = loaded.entryById.get(entryId);
+    if (rawEntry) {
+      const { activeEntry, styleVariant } = resolveStyleVariantEntry(rawEntry, variant);
+      if (typeof activeEntry?.buildVisual === 'function') {
+        return {
+          entryId,
+          packId: loaded.packId,
+          absPath: loaded.absPath,
+          mod: loaded.packMod,
+          entry: activeEntry,
+          rawEntry,
+          styleVariant,
+          nameZh: activeEntry.name || rawEntry.name || entryId,
+          category: activeEntry.category || rawEntry.category || loaded.domain || 'unknown',
+          sockets:
+            activeEntry.creatureMeta?.sockets ||
+            rawEntry.creatureMeta?.sockets ||
+            activeEntry.sockets ||
+            rawEntry.sockets ||
+            [],
+          atomicSpec: activeEntry.atomicSpec || rawEntry.atomicSpec || null,
+          buildFn: (ctx) =>
+            activeEntry.buildVisual(
+              styleVariant === 'single' ? ctx : { ...ctx, styleVariant, variant: styleVariant }
+            ),
+        };
+      }
     }
   }
 
@@ -1103,8 +1904,7 @@ async function resolveAssetTarget({ entryId, packId, modulePath, nameZh, categor
  */
 export async function discoverBatchTargets({ ids = null, packId = null, category = null, limit = null } = {}) {
   registerThreeShim();
-  const manifestPath = path.resolve(REPO_ROOT, 'src/content/packs/manifest.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const manifest = loadManifestCached();
 
   const idList = Array.isArray(ids) && ids.length > 0 ? ids : null;
   const remainingIds = idList ? new Set(idList) : null;
@@ -1123,22 +1923,19 @@ export async function discoverBatchTargets({ ids = null, packId = null, category
 
   if (!remainingIds || remainingIds.size > 0) {
     for (const p of manifest.packs) {
+      if (p.enabled === false) continue;
       if (packId && p.packId !== packId) continue;
       if (category && !idList) {
         const dom = String(p.domain || '').toLowerCase();
         const catLow = String(category).toLowerCase();
-        // If pack domain clearly doesn't match and isn't cultures/settlement_layouts, still check entries if needed
         if (dom && !dom.includes(catLow) && !['cultures', 'settlement_layouts', 'furnishings', 'fauna', 'weapons_tools'].includes(dom)) {
           continue;
         }
       }
 
-      const absPackPath = path.resolve(REPO_ROOT, 'src/content/packs', p.modulePath);
-      const packMod = await import(pathToFileURL(absPackPath).href);
-      const descriptor = packMod.pack || packMod.default || packMod;
-      const entries = descriptor.entries || packMod.ENTRIES || [];
+      const loaded = await loadPackRecordCached(p);
 
-      for (const e of entries) {
+      for (const e of loaded.entries) {
         if (!e || typeof e.buildVisual !== 'function') continue;
 
         if (remainingIds) {
@@ -1199,6 +1996,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   const stripStaticWater = options.stripStaticWater !== false;
   const maxGlbBytes = options.maxGlbBytes ?? DEFAULT_MAX_GLB_BYTES;
   const meshMode = options.meshMode === 'vertex' ? 'vertex' : 'atlas';
+  const requestedVariant = options.variant || targetSpec?.variant || 'v1';
   const separateLods = Boolean(options.separateLods);
   const skipCvox = Boolean(options.skipCvox);
   const maxCvoxBytes = options.maxCvoxBytes ?? Infinity;
@@ -1206,20 +2004,22 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   const outDir = path.resolve(options.outDir || path.join(REPO_ROOT, 'godot/assets/spike'));
   fs.mkdirSync(outDir, { recursive: true });
 
-  const resolved = await resolveAssetTarget(targetSpec);
+  const resolved = await resolveAssetTarget({ ...targetSpec, variant: requestedVariant });
   const sourceDigest = sha256File(resolved.absPath);
 
   const cvoxPath = path.join(outDir, `${resolved.entryId}.cvox`);
   const glbPath = path.join(outDir, `${resolved.entryId}.glb`);
   const metaPath = path.join(outDir, `${resolved.entryId}.meta.json`);
 
-  // Incremental resume check based on sourceDigest + meshMode
+  // Incremental resume check based on sourceDigest + meshMode + styleVariant + sidecarRevision
   if (resume && fs.existsSync(metaPath) && fs.existsSync(glbPath)) {
     try {
       const existingMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
       if (
         existingMeta.sourceDigest === sourceDigest &&
-        (existingMeta.meshMode || 'vertex') === meshMode
+        (existingMeta.meshMode || 'vertex') === meshMode &&
+        (existingMeta.styleVariant || 'single') === resolved.styleVariant &&
+        existingMeta.sidecarRevision === EXPORT_SIDECAR_REVISION
       ) {
         return {
           entryId: resolved.entryId,
@@ -1303,14 +2103,34 @@ export async function exportSingleAsset(targetSpec, options = {}) {
       }))
     : [];
 
+  const multiPartGroup = isMultiPartGroupHandle(lod0.handle);
+  let multiPartAtlasLods = null;
+  let usedInstancedGroupFallback = false;
+
+  if (multiPartGroup && meshMode === 'atlas') {
+    multiPartAtlasLods = tryBuildMultiPartAtlasLods(
+      lod0.handle,
+      lod0.capturedGrids,
+      semTable,
+      requestedLodSteps
+    );
+    if (!multiPartAtlasLods) {
+      usedInstancedGroupFallback = true;
+    }
+  } else if (multiPartGroup) {
+    usedInstancedGroupFallback = true;
+  }
+
   // Always compute atlas LODs so vertex vs atlas comparison stats are exact in both modes
-  const atlasLods = buildAtlasLods(
-    lod0.handle,
-    lod0.capturedGrids,
-    mergedGrid,
-    semTable,
-    requestedLodSteps
-  );
+  const atlasLods = multiPartAtlasLods
+    ? multiPartAtlasLods
+    : buildAtlasLods(
+        lod0.handle,
+        lod0.capturedGrids,
+        mergedGrid,
+        semTable,
+        usedInstancedGroupFallback ? [1] : requestedLodSteps
+      );
   const atlasLod0 = atlasLods[0];
   const atlasStats = summarizeAtlasStats(atlasLod0);
 
@@ -1334,9 +2154,47 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   let exportedVertexCount = vertexCountAtlasMode;
   let exportedTriangleCount = atlasLod0.stats.triangleCount;
   let exportedDrawCalls = atlasLod0.atlases.length;
+  let exportStrategy = skel0 ? 'rigged_atlas' : 'single_atlas';
   const separateLodPaths = [];
 
-  if (meshMode === 'atlas') {
+  if (usedInstancedGroupFallback) {
+    // True-scale multi-part Group assembly with glTF meshKey instancing and LOD0 -> LOD1 -> LOD2 budget fitting
+    exportStrategy = 'multipart_vertex_instanced';
+    let activeHandle = lod0.handle;
+    let builtGroup = buildInstancedGroupNodes(activeHandle, 'lod0');
+    glbBytes = writeGlb({
+      name: resolved.entryId,
+      nodes: builtGroup.nodes,
+      sockets,
+    });
+    lod0GlbBytes = glbBytes.byteLength;
+
+    if (glbBytes.byteLength > maxGlbBytes) {
+      for (const fallbackLod of [1, 2]) {
+        const lodCandidate = buildAtLod(fallbackLod);
+        const candidateGroup = buildInstancedGroupNodes(lodCandidate.handle, `lod${fallbackLod}`);
+        const candidateGlb = writeGlb({
+          name: resolved.entryId,
+          nodes: candidateGroup.nodes,
+          sockets,
+        });
+        lodDowngradeReason = `LOD0 instanced Group GLB (${lod0GlbBytes} bytes) exceeded ${maxGlbBytes} bytes; exported LOD${fallbackLod} instanced Group GLB (${candidateGlb.byteLength} bytes, ${candidateGroup.uniqueMeshCount} unique meshes across ${candidateGroup.nodes.length} parts)`;
+        glbBytes = candidateGlb;
+        activeHandle = lodCandidate.handle;
+        builtGroup = candidateGroup;
+        exportedLod = fallbackLod;
+        if (glbBytes.byteLength <= maxGlbBytes) break;
+      }
+      if (!options.quiet) {
+        console.error(`[export-assets] ${resolved.entryId}: ${lodDowngradeReason}`);
+      }
+    }
+
+    exportedVertexCount = builtGroup.totalVerts || (activeHandle.stats?.vertexCount ?? 0);
+    exportedTriangleCount = builtGroup.totalTris || (activeHandle.stats?.triangleCount ?? 0);
+    exportedDrawCalls = builtGroup.drawCalls || (activeHandle.stats?.drawCalls ?? 0);
+  } else if (meshMode === 'atlas') {
+    if (multiPartAtlasLods) exportStrategy = 'multipart_atlas_instanced';
     const allAtlases = [];
     for (const lod of atlasLods) {
       for (const a of lod.atlases) allAtlases.push(a);
@@ -1381,14 +2239,34 @@ export async function exportSingleAsset(targetSpec, options = {}) {
           buffers: atlasLod1.buffers || undefined,
           sockets,
         });
-        lodDowngradeReason = `LOD0 atlas GLB (${lod0OnlyGlb.byteLength} bytes) exceeded ${maxGlbBytes} bytes; exported LOD1 atlas GLB (${lod1OnlyGlb.byteLength} bytes)`;
-        glbBytes = lod1OnlyGlb;
-        exportedLod = 1;
-        exportedVertexCount = atlasLod1.stats.vertexCount;
-        exportedTriangleCount = atlasLod1.stats.triangleCount;
-        exportedDrawCalls = atlasLod1.atlases.length;
+        if (lod1OnlyGlb.byteLength <= maxGlbBytes || !atlasLods[2]) {
+          lodDowngradeReason = `LOD0 atlas GLB (${lod0OnlyGlb.byteLength} bytes) exceeded ${maxGlbBytes} bytes; exported LOD1 atlas GLB (${lod1OnlyGlb.byteLength} bytes)`;
+          glbBytes = lod1OnlyGlb;
+          exportedLod = 1;
+          exportedVertexCount = atlasLod1.stats.vertexCount;
+          exportedTriangleCount = atlasLod1.stats.triangleCount;
+          exportedDrawCalls = atlasLod1.atlases.length;
+        } else {
+          // Fallback 3: LOD2 only
+          const atlasLod2 = atlasLods[2];
+          const lod2OnlyGlb = writeGlb({
+            name: resolved.entryId,
+            atlases: atlasLod2.atlases,
+            nodes: atlasLod2.nodes || undefined,
+            buffers: atlasLod2.buffers || undefined,
+            sockets,
+          });
+          lodDowngradeReason = `LOD1 atlas GLB (${lod1OnlyGlb.byteLength} bytes) exceeded ${maxGlbBytes} bytes; exported LOD2 atlas GLB (${lod2OnlyGlb.byteLength} bytes)`;
+          glbBytes = lod2OnlyGlb;
+          exportedLod = 2;
+          exportedVertexCount = atlasLod2.stats.vertexCount;
+          exportedTriangleCount = atlasLod2.stats.triangleCount;
+          exportedDrawCalls = atlasLod2.atlases.length;
+        }
       }
-      console.log(`[export-assets] ${resolved.entryId}: ${lodDowngradeReason}`);
+      if (!options.quiet) {
+        console.error(`[export-assets] ${resolved.entryId}: ${lodDowngradeReason}`);
+      }
     }
 
     if (separateLods) {
@@ -1412,6 +2290,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     }
   } else {
     // Legacy vertex-color mode (backward compatible)
+    exportStrategy = 'vertex';
     let activeHandle = lod0.handle;
     glbBytes = writeGlb({
       name: resolved.entryId,
@@ -1434,7 +2313,9 @@ export async function exportSingleAsset(targetSpec, options = {}) {
       glbBytes = glb1;
       activeHandle = lod1.handle;
       exportedLod = 1;
-      console.log(`[export-assets] ${resolved.entryId}: ${lodDowngradeReason}`);
+      if (!options.quiet) {
+        console.error(`[export-assets] ${resolved.entryId}: ${lodDowngradeReason}`);
+      }
     }
 
     exportedVertexCount = activeHandle.stats?.vertexCount ?? 0;
@@ -1465,7 +2346,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   const bundleIndex = writeBundle(partGraph, bundleLodDescriptors, {
     pack: resolved.packId,
     entry: resolved.entryId,
-    variant: options.variant || 'default',
+    variant: resolved.styleVariant === 'single' ? 'default' : resolved.styleVariant,
     sourceSha: sourceDigest,
     meshMode,
     gutterPx: 1,
@@ -1475,8 +2356,13 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   });
   validateBundleIndex(bundleIndex, { throwOnError: true });
 
-  // Extract fluid containers/sources and run 3D BFS watertightness audit on LOD0 grid
-  const { fluidContainers, fluidSources, hydroRotors } = extractFluidDescriptors(lod0.handle, resolved.mod, resolved.entry);
+  // Extract fluid containers/sources/rotors and run 3D BFS watertightness audit on LOD0 grid
+  const { fluidContainers, fluidSources, hydroRotors } = extractFluidDescriptors(
+    lod0.handle,
+    resolved.mod,
+    resolved.entry,
+    resolved.rawEntry
+  );
   for (const container of fluidContainers) {
     const audit = auditContainerWatertightness(mergedGrid, container, lod0.handle.bounds);
     container.watertight = audit.watertight;
@@ -1489,12 +2375,65 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     };
   }
 
+  // Extract Wave-4/5 pure-data sidecars
+  const { eyeSockets, eyeProfile } = extractEyeSidecars(
+    lod0.handle,
+    resolved.entry,
+    resolved.rawEntry,
+    resolved.mod
+  );
+  const roomKit = extractRoomKitSidecar(
+    lod0.handle,
+    resolved.entry,
+    resolved.rawEntry,
+    resolved.mod
+  );
+  const { motionProfile, motionFit } = extractMotionSidecars(
+    lod0.handle,
+    resolved.entry,
+    resolved.rawEntry,
+    resolved.mod
+  );
+  const interactionSockets = extractInteractionSockets(
+    lod0.handle,
+    resolved.entry,
+    resolved.rawEntry,
+    resolved.mod
+  );
+  const kineticParts = extractKineticParts(
+    lod0.handle,
+    resolved.entry,
+    resolved.rawEntry,
+    resolved.mod
+  );
+  const atomicSpec = extractAtomicSpec(
+    lod0.handle,
+    resolved.entry,
+    resolved.rawEntry,
+    resolved.mod
+  );
+  const colliders = extractColliders(
+    lod0.handle,
+    resolved.entry,
+    resolved.rawEntry,
+    resolved.mod
+  );
+  const rig = buildRigSummary(skel0, lod0.handle);
+  const normalizedBounds = normalizeBoundsRecord(
+    lod0.handle.bounds || resolved.entry?.bounds || resolved.rawEntry?.bounds || null
+  );
+  const megacityMeta = lod0.handle.megacity || resolved.entry?.megacity || resolved.rawEntry?.megacity || null;
+
   const occ = computeOccupiedBounds({
     dimX: mergedGrid.dimX,
     dimY: mergedGrid.dimY,
     dimZ: mergedGrid.dimZ,
     cells: mergedGrid.packedCells,
   });
+  const totalSolidVoxels =
+    multiPartGroup && Number.isFinite(lod0.handle.stats?.solidVoxels) && lod0.handle.stats.solidVoxels > occ.solidCount
+      ? lod0.handle.stats.solidVoxels
+      : occ.solidCount;
 
   const writeCvoxFile = !skipCvox && cvoxBytes.byteLength <= maxCvoxBytes;
   const cvoxOmittedReason = skipCvox
@@ -1504,12 +2443,15 @@ export async function exportSingleAsset(targetSpec, options = {}) {
       : null;
 
   const meta = {
-    schemaVersion: 1,
+    schemaVersion: EXPORT_META_SCHEMA_VERSION,
+    sidecarRevision: EXPORT_SIDECAR_REVISION,
     entryId: resolved.entryId,
     packId: resolved.packId,
     nameZh: resolved.nameZh,
     category: resolved.category,
+    styleVariant: resolved.styleVariant,
     meshMode,
+    exportStrategy,
     voxelSizeMeters: mergedGrid.voxelSizeMeters,
     exportedLod,
     ...(lodDowngradeReason ? { lod0GlbBytes, lodDowngradeReason } : {}),
@@ -1525,15 +2467,22 @@ export async function exportSingleAsset(targetSpec, options = {}) {
       quadCount: lod.stats.quadCount,
       atlasPageCount: lod.atlases.length,
     })),
-    bounds: lod0.handle.bounds || null,
+    bounds: normalizedBounds,
+    colliders,
     gridDimensions: [mergedGrid.dimX, mergedGrid.dimY, mergedGrid.dimZ],
     stats: {
-      solidVoxels: occ.solidCount,
-      lod0VertexCount: meshMode === 'atlas' ? vertexCountAtlasMode : vertexCountVertexMode,
-      lod0TriangleCount: meshMode === 'atlas' ? atlasLod0.stats.triangleCount : (lod0.handle.stats?.triangleCount ?? 0),
+      solidVoxels: totalSolidVoxels,
+      vertices: exportedVertexCount,
+      triangles: exportedTriangleCount,
+      lod0VertexCount: meshMode === 'atlas' && !usedInstancedGroupFallback ? vertexCountAtlasMode : vertexCountVertexMode,
+      lod0TriangleCount:
+        meshMode === 'atlas' && !usedInstancedGroupFallback
+          ? atlasLod0.stats.triangleCount
+          : (lod0.handle.stats?.triangleCount ?? 0),
       exportedVertexCount,
       exportedTriangleCount,
       drawCalls: exportedDrawCalls,
+      voxelSizeMeters: mergedGrid.voxelSizeMeters,
       cvoxBytes: cvoxBytes.byteLength,
       cvoxWritten: writeCvoxFile,
       ...(cvoxOmittedReason ? { cvoxOmittedReason } : {}),
@@ -1541,12 +2490,20 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     },
     semanticMaterials,
     sockets,
-    atomicSpec: resolved.atomicSpec,
-    kineticParts: Array.isArray(lod0.handle.kineticParts) ? [...lod0.handle.kineticParts] : [],
+    interactionSockets,
+    atomicSpec,
+    kineticParts,
+    eyeSockets,
+    eyeProfile,
+    roomKit,
+    motionProfile,
+    motionFit,
+    rig,
     skeleton: skel0,
     fluidContainers,
     fluidSources,
     hydroRotors,
+    ...(megacityMeta ? { megacity: clonePlainJson(megacityMeta) } : {}),
     strippedStaticWaterVoxels: lod0.strippedStaticWaterVoxels,
     sourceDigest,
     bundleHash: bundleIndex.hashes.bundleHash,
@@ -1609,6 +2566,7 @@ export async function exportBatchAssets(options = {}) {
     const res = await exportSingleAsset(target, {
       outDir,
       meshMode: options.meshMode || 'atlas',
+      variant: target.variant || options.variant || 'v1',
       stripStaticWater: options.stripStaticWater !== false,
       maxGlbBytes: options.maxGlbBytes ?? DEFAULT_MAX_GLB_BYTES,
       separateLods: Boolean(options.separateLods),
@@ -1637,6 +2595,7 @@ export async function exportBatchAssets(options = {}) {
       packId: m.packId,
       nameZh: m.nameZh,
       category: m.category,
+      styleVariant: m.styleVariant || 'single',
       sampleGroup: target.sampleGroup || null,
       note: target.note || null,
       meshMode: m.meshMode,
@@ -1653,6 +2612,9 @@ export async function exportBatchAssets(options = {}) {
       cvoxOmittedReason: m.stats.cvoxOmittedReason || null,
       boneCount: m.skeleton?.boneCount ?? 0,
       fluidContainerCount: m.fluidContainers?.length ?? 0,
+      hydroRotorCount: m.hydroRotors?.length ?? 0,
+      eyeSocketCount: m.eyeSockets?.length ?? 0,
+      hasRoomKit: Boolean(m.roomKit),
       sourceDigest: m.sourceDigest,
       skipped: res.skipped,
       files: {
@@ -1697,6 +2659,7 @@ function parseCliArgs(argv) {
     checkThreeShim: false,
     stripStaticWater: true,
     meshMode: 'atlas',
+    variant: 'v1',
     id: null,
     ids: null,
     pack: null,
@@ -1732,6 +2695,12 @@ function parseCliArgs(argv) {
         throw new Error(`Invalid --mesh-mode "${mode}" (expected "atlas" or "vertex")`);
       }
       args.meshMode = mode;
+    } else if (tok === '--variant') {
+      const v = argv[++i];
+      if (v !== 'v1' && v !== 'v2' && v !== 'primary' && v !== 'variantB') {
+        throw new Error(`Invalid --variant "${v}" (expected "v1" or "v2")`);
+      }
+      args.variant = v === 'v2' || v === 'variantB' ? 'v2' : 'v1';
     } else if (tok === '--id') {
       args.id = argv[++i];
     } else if (tok === '--ids') {
@@ -1787,6 +2756,7 @@ async function main() {
       limit: args.limit,
       outDir: args.out,
       meshMode: args.meshMode,
+      variant: args.variant,
       stripStaticWater: args.stripStaticWater,
       maxGlbBytes: args.maxGlbBytes,
       separateLods: args.separateLods,
@@ -1804,6 +2774,7 @@ async function main() {
       const res = await exportSingleAsset(spec, {
         outDir: args.out,
         meshMode: args.meshMode,
+        variant: args.variant,
         stripStaticWater: args.stripStaticWater,
         maxGlbBytes: args.maxGlbBytes,
         separateLods: args.separateLods,
@@ -1813,6 +2784,7 @@ async function main() {
       });
       results.push({
         entryId: res.entryId,
+        styleVariant: res.meta.styleVariant,
         meshMode: res.meta.meshMode,
         exportedLod: res.meta.exportedLod,
         solidVoxels: res.meta.stats.solidVoxels,
@@ -1845,6 +2817,7 @@ async function main() {
       {
         outDir: args.out,
         meshMode: args.meshMode,
+        variant: args.variant,
         stripStaticWater: args.stripStaticWater,
         maxGlbBytes: args.maxGlbBytes,
         separateLods: args.separateLods,
@@ -1855,6 +2828,7 @@ async function main() {
     );
     console.log(JSON.stringify({
       entryId: res.entryId,
+      styleVariant: res.meta.styleVariant,
       outDir: path.resolve(args.out),
       meshMode: res.meta.meshMode,
       exportedLod: res.meta.exportedLod,

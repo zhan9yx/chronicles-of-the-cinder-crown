@@ -11,5 +11,7 @@ rust/target/
 godot/.godot/
 godot/assets/m1_samples/*_atlas_*.png
 godot/assets/m1_samples/*_atlas_*.png.import
+godot/assets/catalog/*
+!godot/assets/catalog/README.md
 artifacts/
 

@@ -442,10 +442,21 @@ export function captureParts(handle, grids = []) {
       });
     }
   } else if (handle?.object3D && (handle.object3D.isBone || Array.isArray(handle.object3D.children))) {
+    const isBoneTree = Boolean(handle.object3D.isBone);
     const walk = (node, parentId) => {
-      const id = String(node.name || node.id || (parentId === null ? 'root' : `node_${rawNodes.length}`));
+      const baseId = String(node.name || node.id || (parentId === null ? 'root' : `node_${rawNodes.length}`));
+      let id = baseId;
       if (seenIds.has(id)) {
-        throw new Error(`Duplicate bone/node id "${id}" in handle.object3D hierarchy`);
+        if (isBoneTree) {
+          throw new Error(`Duplicate bone/node id "${id}" in handle.object3D hierarchy`);
+        }
+        let suffix = 2;
+        const scopedBase = parentId ? `${parentId}/${baseId}` : baseId;
+        id = seenIds.has(scopedBase) ? `${scopedBase}_${suffix}` : scopedBase;
+        while (seenIds.has(id)) {
+          suffix += 1;
+          id = `${scopedBase}_${suffix}`;
+        }
       }
       seenIds.add(id);
       const matched = gridByPartName.get(id);

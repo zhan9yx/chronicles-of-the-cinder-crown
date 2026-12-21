@@ -596,6 +596,7 @@ export function writeGlb(sceneInput) {
 
   const pendingSkinRefs = [];
   const globalNodeNameMap = new Map();
+  const meshIndexByKey = new Map();
 
   function addNodeTree(nodeSpec, localNameMap) {
     const nodeIdx = gltfNodes.length;
@@ -618,7 +619,18 @@ export function writeGlb(sceneInput) {
     if (isNonUnitScale(scl)) gltfNode.scale = scl;
 
     if (Array.isArray(nodeSpec.buffers) && nodeSpec.buffers.length > 0) {
-      const meshIdx = createMeshFromBuffers(`${gltfNode.name}_mesh`, nodeSpec.buffers);
+      const meshKey = typeof nodeSpec.meshKey === 'string' && nodeSpec.meshKey.length > 0
+        ? nodeSpec.meshKey
+        : null;
+      let meshIdx;
+      if (meshKey && meshIndexByKey.has(meshKey)) {
+        meshIdx = meshIndexByKey.get(meshKey);
+      } else {
+        meshIdx = createMeshFromBuffers(`${gltfNode.name}_mesh`, nodeSpec.buffers);
+        if (meshKey && meshIdx >= 0) {
+          meshIndexByKey.set(meshKey, meshIdx);
+        }
+      }
       if (meshIdx >= 0) gltfNode.mesh = meshIdx;
     }
 
