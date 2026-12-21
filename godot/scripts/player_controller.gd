@@ -73,6 +73,8 @@ enum LocomotionState {
 @export var walk_bob_amplitude_x: float = 0.014
 @export var soft_lock_max_distance: float = 28.0
 
+const FP_GRIP_PROFILES_PATH: String = "res://data/fp_grip_profiles.json"
+
 const VIEWMODEL_SLOT_ITEMS: Dictionary = {
 	0: {"id": "empty", "name_zh": "空手"},
 	1: {"id": "sword", "name_zh": "晨曦长剑"},
@@ -152,24 +154,49 @@ var _walk_bob_phase: float = 0.0
 var _walk_bob_offset_y: float = 0.0
 var _walk_bob_offset_x: float = 0.0
 
-# First-Person Held Viewmodel Rig state
+# First-Person Real-Asset Held Viewmodel Rig state (V03-JO)
 var _fp_viewmodel_root: Node3D = null
 var _fp_viewmodel_rig: Node3D = null
+var _fp_hands_root: Node3D = null
+var _fp_hands_bones: Dictionary = {}
+var _fp_hands_source: String = ""
+var _fp_hands_asset_id: String = "fp_first_person_arms_hands"
+var _fp_hands_glb_path: String = ""
+var _fp_hands_mount_offset: Vector3 = Vector3(0.003, -0.324, -0.381)
+var _fp_right_grip_anchor: Node3D = null
+var _fp_left_grip_anchor: Node3D = null
 var _fp_viewmodel_nodes: Dictionary = {}
+var _fp_slot_resolved_assets: Dictionary = {}
+var _fp_focal_lights: Dictionary = {}
+var _fp_focal_orbs: Dictionary = {}
+var _fp_grip_profiles: Dictionary = {}
+var _fp_hydrator: SeedAssetHydrator = null
 var _fp_bucket_water_mesh: MeshInstance3D = null
 var _fp_bucket_water_mat: StandardMaterial3D = null
+var _fp_bucket_water_bottom_y: float = 0.036
+var _fp_bucket_water_top_y: float = 0.162
+var _fp_bucket_water_bottom_r: float = 0.070
+var _fp_bucket_water_top_r: float = 0.077
 var _fp_active_slot: int = 1
 var _fp_active_item_id: String = "sword"
 var _fp_active_item_name_zh: String = "晨曦长剑"
+var _fp_active_hand_pose: String = "weapon_grip"
 var _fp_bucket_liters: float = 0.0
 var _fp_bucket_max_liters: float = 28.0
 var _fp_action_kind: String = ""
 var _fp_action_timer: float = 0.0
 var _fp_action_duration: float = 0.24
+var _fp_action_elapsed: float = 0.0
+var _fp_action_phase: String = "idle"
+var _fp_action_timeline: Dictionary = {}
 var _fp_action_kick_pos: Vector3 = Vector3.ZERO
 var _fp_action_kick_rot: Vector3 = Vector3.ZERO
 var _fp_look_sway: Vector2 = Vector2.ZERO
-var _fp_rest_pos: Vector3 = Vector3(0.32, -0.27, -0.52)
+var _fp_rest_pos: Vector3 = Vector3(0.09, -0.02, -0.02)
+var _fp_idle_breath_phase: float = 0.0
+var _fp_is_sprinting: bool = false
+var _fp_sprint_blend: float = 0.0
+var _fp_viewmodel_bob_enabled: bool = true
 
 # Soft combat target lock-on state
 var _lock_target_id: String = ""
@@ -203,8 +230,20 @@ func _exit_tree() -> void:
 		if _avatar_root.child_entered_tree.is_connected(_on_avatar_child_entered):
 			_avatar_root.child_entered_tree.disconnect(_on_avatar_child_entered)
 	_fp_viewmodel_nodes.clear()
+	_fp_slot_resolved_assets.clear()
+	_fp_focal_lights.clear()
+	_fp_focal_orbs.clear()
+	_fp_hands_bones.clear()
+	_fp_grip_profiles.clear()
+	_fp_action_timeline.clear()
+	if _fp_hydrator != null:
+		_fp_hydrator.clear_cache()
+		_fp_hydrator = null
 	_fp_bucket_water_mesh = null
 	_fp_bucket_water_mat = null
+	_fp_hands_root = null
+	_fp_right_grip_anchor = null
+	_fp_left_grip_anchor = null
 	_fp_viewmodel_rig = null
 	_fp_viewmodel_root = null
 	if not _is_headless and _mouse_captured:
@@ -339,8 +378,14 @@ func start_attack_recovery(duration_sec: float = 0.22) -> void:
 			act = "scoop"
 		elif _fp_active_item_id == "water_staff" or _fp_active_item_id == "fire_staff":
 			act = "cast"
+		elif _fp_active_item_id == "pickaxe":
+			act = "mine"
 		elif _fp_active_item_id == "ration":
 			act = "eat"
+		elif _fp_active_item_id == "lantern":
+			act = "raise"
+		elif _fp_active_item_id == "map":
+			act = "inspect"
 		trigger_viewmodel_action(act)
 
 
@@ -607,6 +652,20 @@ func get_avatar_shadow_mode_summary() -> Dictionary:
 	}
 
 
+func set_viewmodel_bob_enabled(enabled: bool) -> void:
+	_fp_viewmodel_bob_enabled = enabled
+	if not enabled:
+		_walk_bob_offset_x = 0.0
+		_walk_bob_offset_y = 0.0
+		_fp_look_sway = Vector2.ZERO
+	_apply_viewmodel_transform_now()
+
+
+func get_fp_grip_profiles() -> Dictionary:
+	_ensure_fp_grip_profiles_loaded()
+	return _fp_grip_profiles.duplicate(true)
+
+
 func set_viewmodel_slot(slot_index: int) -> Dictionary:
 	var clamped: int = clampi(slot_index, 0, 8)
 	_fp_active_slot = clamped
@@ -620,11 +679,24 @@ func set_viewmodel_item(item_id: String) -> Dictionary:
 	_fp_active_item_id = norm
 	_fp_active_item_name_zh = _viewmodel_name_for_id(norm)
 
+	var slot_cfg: Dictionary = _get_slot_grip_profile(norm)
+	_fp_rest_pos = _parse_fp_vec3(slot_cfg.get("rig_rest_offset", null), Vector3(0.06, -0.02, -0.02))
+	_fp_active_hand_pose = str(slot_cfg.get("hand_pose", "open_idle"))
+
+	# Align the right grip anchor cleanly to the slot's calibrated grip socket
+	var socket_name: String = str(slot_cfg.get("grip_socket", "weapon_grip_R"))
+	var anchor_pos: Vector3 = _get_grip_socket_anchor_pos(socket_name)
+	if _fp_right_grip_anchor != null and is_instance_valid(_fp_right_grip_anchor):
+		_fp_right_grip_anchor.position = anchor_pos
+
 	for key_raw: Variant in _fp_viewmodel_nodes.keys():
 		var key: String = str(key_raw)
 		var nd: Variant = _fp_viewmodel_nodes[key]
 		if nd is Node3D and is_instance_valid(nd):
 			(nd as Node3D).visible = (key == norm)
+
+	_sync_fp_focal_lights()
+	_apply_fp_hand_pose(_fp_active_hand_pose, 0.0)
 
 	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
 		_fp_viewmodel_root.visible = is_first_person()
@@ -633,7 +705,25 @@ func set_viewmodel_item(item_id: String) -> Dictionary:
 	_fp_action_kind = "equip"
 	_fp_action_duration = 0.16
 	_fp_action_timer = 0.16
-	_fp_action_kick_pos = Vector3(0.0, -0.075, 0.04)
+	_fp_action_elapsed = 0.0
+	_fp_action_phase = "equip"
+	_fp_action_timeline = {
+		"total_duration_sec": 0.16,
+		"windup_sec": 0.02,
+		"strike_sec": 0.05,
+		"follow_through_sec": 0.03,
+		"recovery_sec": 0.06,
+		"frame0_pos": [0.0, -0.072, 0.042],
+		"frame0_rot_deg": [-14.0, 0.0, 0.0],
+		"windup_pos": [0.0, -0.065, 0.036],
+		"windup_rot_deg": [-12.0, 0.0, 0.0],
+		"strike_pos": [0.0, -0.018, 0.008],
+		"strike_rot_deg": [-3.0, 0.0, 0.0],
+		"follow_through_pos": [0.0, 0.006, -0.004],
+		"follow_through_rot_deg": [1.5, 0.0, 0.0],
+		"hand_curl_delta": 0.0,
+	}
+	_fp_action_kick_pos = Vector3(0.0, -0.072, 0.042)
 	_fp_action_kick_rot = Vector3(deg_to_rad(-14.0), 0.0, 0.0)
 	_apply_viewmodel_transform_now()
 	viewmodel_changed.emit(_fp_active_slot, _fp_active_item_id, _fp_active_item_name_zh)
@@ -646,11 +736,17 @@ func update_viewmodel_bucket_water(liters: float, max_liters: float = 28.0) -> D
 	var ratio: float = _fp_bucket_liters / _fp_bucket_max_liters
 	if _fp_bucket_water_mesh != null and is_instance_valid(_fp_bucket_water_mesh):
 		_fp_bucket_water_mesh.visible = (ratio > 0.01)
-		_fp_bucket_water_mesh.position.y = lerpf(-0.075, 0.078, ratio)
-		var rad_scale: float = lerpf(0.86, 1.0, ratio)
-		_fp_bucket_water_mesh.scale = Vector3(rad_scale, maxf(0.15, ratio), rad_scale)
+		_fp_bucket_water_mesh.position.y = lerpf(_fp_bucket_water_bottom_y, _fp_bucket_water_top_y, ratio)
+		var min_rad_ratio: float = clampf(_fp_bucket_water_bottom_r / maxf(0.001, _fp_bucket_water_top_r), 0.75, 1.0)
+		var rad_scale: float = lerpf(min_rad_ratio, 1.0, ratio)
+		_fp_bucket_water_mesh.scale = Vector3(rad_scale, 1.0, rad_scale)
 	if _fp_bucket_water_mat != null:
-		_fp_bucket_water_mat.albedo_color = Color(0.14, 0.56, 0.88, lerpf(0.72, 0.90, ratio))
+		_fp_bucket_water_mat.albedo_color = Color(
+			lerpf(0.16, 0.11, ratio),
+			lerpf(0.62, 0.54, ratio),
+			lerpf(0.92, 0.88, ratio),
+			lerpf(0.74, 0.90, ratio)
+		)
 	return get_viewmodel_state()
 
 
@@ -660,64 +756,147 @@ func trigger_viewmodel_action(action_kind: String = "swing") -> Dictionary:
 	if kind.is_empty():
 		kind = "swing"
 	_fp_action_kind = kind
-	match kind:
-		"pour":
-			_fp_action_duration = 0.30
-			_fp_action_kick_pos = Vector3(-0.09, -0.04, -0.11)
-			_fp_action_kick_rot = Vector3(deg_to_rad(-44.0), deg_to_rad(18.0), deg_to_rad(42.0))
-		"scoop":
-			_fp_action_duration = 0.26
-			_fp_action_kick_pos = Vector3(-0.04, -0.10, -0.14)
-			_fp_action_kick_rot = Vector3(deg_to_rad(28.0), deg_to_rad(10.0), deg_to_rad(-16.0))
-		"cast":
-			_fp_action_duration = 0.28
-			_fp_action_kick_pos = Vector3(-0.05, 0.035, -0.16)
-			_fp_action_kick_rot = Vector3(deg_to_rad(-22.0), deg_to_rad(14.0), deg_to_rad(-12.0))
-		"mine":
-			_fp_action_duration = 0.26
-			_fp_action_kick_pos = Vector3(-0.07, -0.08, -0.14)
-			_fp_action_kick_rot = Vector3(deg_to_rad(-62.0), deg_to_rad(12.0), deg_to_rad(18.0))
-		"eat":
-			_fp_action_duration = 0.28
-			_fp_action_kick_pos = Vector3(-0.14, 0.09, 0.08)
-			_fp_action_kick_rot = Vector3(deg_to_rad(16.0), deg_to_rad(24.0), deg_to_rad(8.0))
-		_:
-			# Crisp <1-frame diagonal sword slash kick
-			_fp_action_duration = 0.22
-			_fp_action_kick_pos = Vector3(-0.16, -0.05, -0.12)
-			_fp_action_kick_rot = Vector3(deg_to_rad(-48.0), deg_to_rad(42.0), deg_to_rad(54.0))
+	var timeline: Dictionary = _resolve_slot_action_timeline(_fp_active_item_id, kind)
+	_fp_action_timeline = timeline
+	_fp_action_duration = maxf(0.12, float(timeline.get("total_duration_sec", 0.28)))
 	_fp_action_timer = _fp_action_duration
+	_fp_action_elapsed = 0.0
+	_fp_action_phase = "frame0"
+	_fp_action_kick_pos = _parse_fp_vec3(timeline.get("frame0_pos", null), Vector3(-0.08, -0.04, -0.08))
+	var f0_rot_deg: Vector3 = _parse_fp_vec3(timeline.get("frame0_rot_deg", null), Vector3(-24.0, 20.0, 24.0))
+	_fp_action_kick_rot = Vector3(deg_to_rad(f0_rot_deg.x), deg_to_rad(f0_rot_deg.y), deg_to_rad(f0_rot_deg.z))
 	# Apply frame-0 kick synchronously right now (<1-frame latency!)
 	_apply_viewmodel_transform_now()
+	_sync_fp_focal_lights()
 	return get_viewmodel_state()
 
 
 func get_viewmodel_state() -> Dictionary:
 	var active_node: Variant = _fp_viewmodel_nodes.get(_fp_active_item_id, null)
-	var mesh_count: int = 0
-	if active_node is Node and is_instance_valid(active_node):
-		var stack: Array[Node] = [active_node as Node]
-		while not stack.is_empty():
-			var cur: Node = stack.pop_back()
-			if cur is MeshInstance3D:
-				mesh_count += 1
-			for child: Node in cur.get_children():
-				stack.append(child)
+	var item_mesh_count: int = _count_mesh_instances(active_node as Node, true)
+	var hands_mesh_count: int = _count_mesh_instances(_fp_hands_root, true)
+	var resolved: Dictionary = _fp_slot_resolved_assets.get(_fp_active_item_id, {}) as Dictionary
+	var box_count: int = _count_box_meshes(_fp_viewmodel_root)
 	return {
 		"mounted": _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root),
 		"visible": _fp_viewmodel_root.visible if (_fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root)) else false,
 		"slot": _fp_active_slot,
 		"item_id": _fp_active_item_id,
 		"item_name_zh": _fp_active_item_name_zh,
+		"asset_id": str(resolved.get("asset_id", "")),
+		"glb_path": str(resolved.get("glb_path", "")),
+		"asset_source": str(resolved.get("source", "hands_only")),
+		"used_fallback_asset": bool(resolved.get("used_fallback", false)),
+		"hand_pose": _fp_active_hand_pose,
+		"hands_source": _fp_hands_source,
+		"hands_asset_id": _fp_hands_asset_id,
 		"bucket_liters": _fp_bucket_liters,
 		"bucket_max_liters": _fp_bucket_max_liters,
 		"bucket_fill_ratio": _fp_bucket_liters / maxf(1.0, _fp_bucket_max_liters),
 		"bucket_water_visible": _fp_bucket_water_mesh.visible if (_fp_bucket_water_mesh != null and is_instance_valid(_fp_bucket_water_mesh)) else false,
 		"action_kind": _fp_action_kind,
+		"action_phase": _fp_action_phase,
 		"action_timer": _fp_action_timer,
 		"action_active": _fp_action_timer > 0.0,
-		"mesh_count": mesh_count,
+		"mesh_count": item_mesh_count + hands_mesh_count,
+		"item_mesh_count": item_mesh_count,
+		"hands_mesh_count": hands_mesh_count,
+		"box_mesh_count": box_count,
 		"rig_position": _fp_viewmodel_rig.position if (_fp_viewmodel_rig != null and is_instance_valid(_fp_viewmodel_rig)) else Vector3.ZERO,
+	}
+
+
+func get_fp_viewmodel_snapshot() -> Dictionary:
+	_ensure_fp_viewmodel_rig()
+	var slot_cfg: Dictionary = _get_slot_grip_profile(_fp_active_item_id)
+	var resolved: Dictionary = _fp_slot_resolved_assets.get(_fp_active_item_id, {}) as Dictionary
+	var active_mount: Node3D = _fp_viewmodel_nodes.get(_fp_active_item_id, null) as Node3D
+	var cam_near: float = camera.near if camera != null else 0.05
+	var cam_fov: float = get_camera_fov()
+
+	var hands_cam_xf: Transform3D = _relative_transform_to_fp_root(_fp_hands_root)
+	var hands_aabb: AABB = _compute_fp_camera_space_aabb(_fp_hands_root)
+
+	var item_cam_xf: Transform3D = _relative_transform_to_fp_root(active_mount)
+	var item_world_xf: Transform3D = active_mount.global_transform if (active_mount != null and is_instance_valid(active_mount) and active_mount.is_inside_tree()) else item_cam_xf
+	var item_aabb: AABB = _compute_fp_camera_space_aabb(active_mount)
+	if _fp_active_item_id == "empty" or item_aabb.size.length_squared() <= 1e-8:
+		item_aabb = hands_aabb
+	var item_max_z: float = item_aabb.position.z + item_aabb.size.z
+	var near_clearance: float = (-item_max_z) - cam_near
+
+	var eff_transform: Dictionary = _get_effective_asset_transform(slot_cfg, str(resolved.get("asset_id", "")))
+	var focal_light: OmniLight3D = _fp_focal_lights.get(_fp_active_item_id, null) as OmniLight3D
+	var focal_cfg: Dictionary = slot_cfg.get("focal_vfx", {}) as Dictionary if (slot_cfg.get("focal_vfx", null) is Dictionary) else {}
+
+	var rig_pos: Vector3 = _fp_viewmodel_rig.position if (_fp_viewmodel_rig != null and is_instance_valid(_fp_viewmodel_rig)) else Vector3.ZERO
+	var rig_rot_deg: Vector3 = _fp_viewmodel_rig.rotation_degrees if (_fp_viewmodel_rig != null and is_instance_valid(_fp_viewmodel_rig)) else Vector3.ZERO
+
+	return {
+		"schema": "seed_fp_viewmodel_snapshot_v1",
+		"mounted": _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root),
+		"visible": _fp_viewmodel_root.visible if (_fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root)) else false,
+		"is_first_person": is_first_person(),
+		"camera_near_m": cam_near,
+		"camera_fov_deg": cam_fov,
+		"active_slot": _fp_active_slot,
+		"active_item_id": _fp_active_item_id,
+		"active_item_name_zh": _fp_active_item_name_zh,
+		"asset_id": str(resolved.get("asset_id", "")),
+		"primary_asset_id": str(slot_cfg.get("primary_asset_id", "")),
+		"glb_path": str(resolved.get("glb_path", "")),
+		"asset_source": str(resolved.get("source", "hands_only")),
+		"used_fallback_asset": bool(resolved.get("used_fallback", false)),
+		"hand_pose": _fp_active_hand_pose,
+		"grip_socket": str(slot_cfg.get("grip_socket", "weapon_grip_R")),
+		"hands_rig": {
+			"asset_id": _fp_hands_asset_id,
+			"glb_path": _fp_hands_glb_path,
+			"source": _fp_hands_source,
+			"mount_offset": _vec3_to_arr(_fp_hands_mount_offset),
+			"camera_space_transform_12": _transform_to_arr12(hands_cam_xf),
+			"camera_space_aabb": _aabb_to_dict(hands_aabb),
+			"near_plane_clearance_m": (-(hands_aabb.position.z + hands_aabb.size.z)) - cam_near,
+		},
+		"item_transform": {
+			"local_position": _vec3_to_arr(eff_transform["position"] as Vector3),
+			"local_rotation_deg": _vec3_to_arr(eff_transform["rotation_deg"] as Vector3),
+			"local_scale": _vec3_to_arr(eff_transform["scale"] as Vector3),
+			"grip_anchor_pos": _vec3_to_arr(_fp_right_grip_anchor.position if (_fp_right_grip_anchor != null and is_instance_valid(_fp_right_grip_anchor)) else Vector3.ZERO),
+			"rig_rest_offset": _vec3_to_arr(_fp_rest_pos),
+			"camera_space_transform_12": _transform_to_arr12(item_cam_xf),
+			"world_transform_12": _transform_to_arr12(item_world_xf),
+			"camera_space_aabb": _aabb_to_dict(item_aabb),
+			"near_plane_clearance_m": near_clearance,
+		},
+		"action": {
+			"kind": _fp_action_kind,
+			"active": _fp_action_timer > 0.0,
+			"phase": _fp_action_phase,
+			"elapsed_sec": _fp_action_elapsed,
+			"duration_sec": _fp_action_duration,
+			"rig_position": _vec3_to_arr(rig_pos),
+			"rig_rotation_deg": _vec3_to_arr(rig_rot_deg),
+		},
+		"bucket_water": {
+			"liters": _fp_bucket_liters,
+			"max_liters": _fp_bucket_max_liters,
+			"fill_ratio": _fp_bucket_liters / maxf(1.0, _fp_bucket_max_liters),
+			"visible": _fp_bucket_water_mesh.visible if (_fp_bucket_water_mesh != null and is_instance_valid(_fp_bucket_water_mesh)) else false,
+			"surface_local_y": _fp_bucket_water_mesh.position.y if (_fp_bucket_water_mesh != null and is_instance_valid(_fp_bucket_water_mesh)) else _fp_bucket_water_bottom_y,
+		},
+		"focal_vfx": {
+			"enabled": focal_light != null and is_instance_valid(focal_light) and focal_light.visible,
+			"kind": str(focal_cfg.get("kind", "")),
+			"light_energy": focal_light.light_energy if (focal_light != null and is_instance_valid(focal_light)) else 0.0,
+			"color": focal_cfg.get("color", [0.0, 0.0, 0.0, 0.0]),
+		},
+		"geometry_audit": {
+			"box_mesh_count": _count_box_meshes(_fp_viewmodel_root),
+			"total_mesh_instances": _count_mesh_instances(_fp_viewmodel_root, false),
+			"active_mesh_instances": _count_mesh_instances(active_mount, true) + _count_mesh_instances(_fp_hands_root, true),
+			"collider_count": _count_colliders(_fp_viewmodel_root),
+		},
 	}
 
 
@@ -1100,14 +1279,155 @@ func _sync_avatar_shadow_mode() -> void:
 			stack.append(child)
 
 
+func _ensure_fp_grip_profiles_loaded() -> void:
+	if not _fp_grip_profiles.is_empty():
+		return
+	var raw_text: String = ""
+	if FileAccess.file_exists(FP_GRIP_PROFILES_PATH):
+		raw_text = FileAccess.get_file_as_string(FP_GRIP_PROFILES_PATH)
+	else:
+		var abs_path: String = ProjectSettings.globalize_path(FP_GRIP_PROFILES_PATH)
+		if FileAccess.file_exists(abs_path):
+			raw_text = FileAccess.get_file_as_string(abs_path)
+	if not raw_text.strip_edges().is_empty():
+		var parsed: Variant = JSON.parse_string(raw_text)
+		if parsed is Dictionary:
+			_fp_grip_profiles = parsed as Dictionary
+			return
+	_fp_grip_profiles = {"schema": "seed_fp_grip_profiles_v1", "slots": {}, "hands_rig": {}, "hand_poses": {}}
+
+
+func _get_slot_grip_profile(slot_key: String) -> Dictionary:
+	_ensure_fp_grip_profiles_loaded()
+	var slots: Dictionary = _fp_grip_profiles.get("slots", {}) as Dictionary
+	if slots.has(slot_key) and slots[slot_key] is Dictionary:
+		return slots[slot_key] as Dictionary
+	return {}
+
+
+func _get_grip_socket_anchor_pos(socket_name: String) -> Vector3:
+	_ensure_fp_grip_profiles_loaded()
+	var hands_cfg: Dictionary = _fp_grip_profiles.get("hands_rig", {}) as Dictionary
+	var sockets: Dictionary = hands_cfg.get("sockets", {}) as Dictionary
+	if sockets.has(socket_name) and sockets[socket_name] is Dictionary:
+		var sdict: Dictionary = sockets[socket_name] as Dictionary
+		return _parse_fp_vec3(sdict.get("anchor_pos", null), Vector3(0.123, -0.180, -0.556))
+	return Vector3(0.123, -0.180, -0.556)
+
+
+func _get_effective_asset_transform(slot_cfg: Dictionary, asset_id: String) -> Dictionary:
+	var pos: Vector3 = _parse_fp_vec3(slot_cfg.get("local_position", null), Vector3.ZERO)
+	var rot_deg: Vector3 = _parse_fp_vec3(slot_cfg.get("local_rotation_deg", null), Vector3.ZERO)
+	var scl: Vector3 = _parse_fp_vec3(slot_cfg.get("local_scale", null), Vector3.ONE)
+	var tip: Vector3 = _parse_fp_vec3(slot_cfg.get("tip_anchor", null), Vector3(0.0, 0.5, 0.0))
+	var focal_cfg: Dictionary = slot_cfg.get("focal_vfx", {}) as Dictionary if (slot_cfg.get("focal_vfx", null) is Dictionary) else {}
+	var focal_pos: Vector3 = _parse_fp_vec3(focal_cfg.get("socket_local", null), tip)
+
+	var overrides: Dictionary = slot_cfg.get("asset_overrides", {}) as Dictionary if (slot_cfg.get("asset_overrides", null) is Dictionary) else {}
+	if not asset_id.is_empty() and overrides.has(asset_id) and overrides[asset_id] is Dictionary:
+		var ov: Dictionary = overrides[asset_id] as Dictionary
+		if ov.has("local_position"):
+			pos = _parse_fp_vec3(ov["local_position"], pos)
+		if ov.has("local_rotation_deg"):
+			rot_deg = _parse_fp_vec3(ov["local_rotation_deg"], rot_deg)
+		if ov.has("local_scale"):
+			scl = _parse_fp_vec3(ov["local_scale"], scl)
+		if ov.has("tip_anchor"):
+			tip = _parse_fp_vec3(ov["tip_anchor"], tip)
+		if ov.has("focal_socket_local"):
+			focal_pos = _parse_fp_vec3(ov["focal_socket_local"], focal_pos)
+
+	return {
+		"position": pos,
+		"rotation_deg": rot_deg,
+		"scale": scl,
+		"tip_anchor": tip,
+		"focal_socket_local": focal_pos,
+	}
+
+
+func _resolve_slot_action_timeline(slot_key: String, action_kind: String) -> Dictionary:
+	var slot_cfg: Dictionary = _get_slot_grip_profile(slot_key)
+	var st_cfg: Dictionary = slot_cfg.get("swing_timeline", {}) as Dictionary if (slot_cfg.get("swing_timeline", null) is Dictionary) else {}
+	var actions: Dictionary = st_cfg.get("actions", {}) as Dictionary if (st_cfg.get("actions", null) is Dictionary) else {}
+	if actions.has(action_kind) and actions[action_kind] is Dictionary:
+		return actions[action_kind] as Dictionary
+	var def_act: String = str(st_cfg.get("default_action", "swing"))
+	if actions.has(def_act) and actions[def_act] is Dictionary:
+		return actions[def_act] as Dictionary
+	# Fallback action timelines for cross-slot verbs (e.g., triggering pour/cast on any slot)
+	match action_kind:
+		"pour":
+			return {
+				"total_duration_sec": 0.36, "windup_sec": 0.06, "strike_sec": 0.14, "follow_through_sec": 0.08, "recovery_sec": 0.08,
+				"frame0_pos": [-0.068, 0.020, -0.078], "frame0_rot_deg": [-22.0, 10.0, 22.0],
+				"windup_pos": [-0.082, 0.032, -0.098], "windup_rot_deg": [-34.0, 14.0, 32.0],
+				"strike_pos": [-0.115, -0.036, -0.142], "strike_rot_deg": [-56.0, 22.0, 48.0],
+				"follow_through_pos": [-0.105, -0.048, -0.125], "follow_through_rot_deg": [-62.0, 24.0, 52.0],
+				"hand_curl_delta": 0.06,
+			}
+		"scoop":
+			return {
+				"total_duration_sec": 0.32, "windup_sec": 0.07, "strike_sec": 0.10, "follow_through_sec": 0.07, "recovery_sec": 0.08,
+				"frame0_pos": [-0.042, -0.068, -0.072], "frame0_rot_deg": [18.0, 6.0, -10.0],
+				"windup_pos": [-0.038, -0.115, -0.135], "windup_rot_deg": [32.0, 10.0, -16.0],
+				"strike_pos": [-0.052, -0.088, -0.170], "strike_rot_deg": [22.0, 12.0, -12.0],
+				"follow_through_pos": [-0.028, 0.022, -0.115], "follow_through_rot_deg": [-14.0, 6.0, 6.0],
+				"hand_curl_delta": 0.04,
+			}
+		"cast":
+			return {
+				"total_duration_sec": 0.34, "windup_sec": 0.06, "strike_sec": 0.10, "follow_through_sec": 0.08, "recovery_sec": 0.10,
+				"frame0_pos": [-0.034, 0.050, -0.078], "frame0_rot_deg": [-12.0, 8.0, -6.0],
+				"windup_pos": [0.018, 0.072, 0.034], "windup_rot_deg": [16.0, -8.0, -14.0],
+				"strike_pos": [-0.070, 0.034, -0.182], "strike_rot_deg": [-28.0, 16.0, -10.0],
+				"follow_through_pos": [-0.058, 0.016, -0.148], "follow_through_rot_deg": [-20.0, 14.0, -6.0],
+				"hand_curl_delta": 0.06,
+			}
+		"mine":
+			return {
+				"total_duration_sec": 0.36, "windup_sec": 0.09, "strike_sec": 0.09, "follow_through_sec": 0.07, "recovery_sec": 0.11,
+				"frame0_pos": [0.022, 0.076, 0.036], "frame0_rot_deg": [32.0, -8.0, -12.0],
+				"windup_pos": [0.045, 0.145, 0.062], "windup_rot_deg": [52.0, -12.0, -16.0],
+				"strike_pos": [-0.088, -0.115, -0.165], "strike_rot_deg": [-68.0, 16.0, 20.0],
+				"follow_through_pos": [-0.098, -0.138, -0.140], "follow_through_rot_deg": [-74.0, 18.0, 24.0],
+				"hand_curl_delta": 0.10,
+			}
+		"eat":
+			return {
+				"total_duration_sec": 0.42, "windup_sec": 0.10, "strike_sec": 0.12, "follow_through_sec": 0.08, "recovery_sec": 0.12,
+				"frame0_pos": [-0.068, 0.048, 0.036], "frame0_rot_deg": [14.0, 18.0, 8.0],
+				"windup_pos": [-0.120, 0.095, 0.072], "windup_rot_deg": [24.0, 28.0, 12.0],
+				"strike_pos": [-0.148, 0.112, 0.092], "strike_rot_deg": [32.0, 32.0, 14.0],
+				"follow_through_pos": [-0.115, 0.082, 0.066], "follow_through_rot_deg": [18.0, 22.0, 10.0],
+				"hand_curl_delta": 0.08,
+			}
+		_:
+			return {
+				"total_duration_sec": 0.30, "windup_sec": 0.06, "strike_sec": 0.09, "follow_through_sec": 0.06, "recovery_sec": 0.09,
+				"frame0_pos": [-0.075, 0.042, -0.055], "frame0_rot_deg": [14.0, -16.0, -26.0],
+				"windup_pos": [0.055, 0.085, 0.035], "windup_rot_deg": [26.0, -22.0, -34.0],
+				"strike_pos": [-0.210, -0.075, -0.155], "strike_rot_deg": [-52.0, 44.0, 56.0],
+				"follow_through_pos": [-0.245, -0.115, -0.110], "follow_through_rot_deg": [-62.0, 54.0, 68.0],
+				"hand_curl_delta": 0.08,
+			}
+
+
 func _ensure_fp_viewmodel_rig() -> void:
 	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
 		return
+	_ensure_fp_grip_profiles_loaded()
+	if _fp_hydrator == null:
+		_fp_hydrator = SeedAssetHydrator.new()
+
 	var host: Node3D = camera if camera != null else (spring_arm if spring_arm != null else self)
 	var existing: Node = host.get_node_or_null("FirstPersonViewmodelRoot")
 	if existing is Node3D:
 		_fp_viewmodel_root = existing as Node3D
 		_fp_viewmodel_rig = _fp_viewmodel_root.get_node_or_null("ViewmodelRig") as Node3D
+		_fp_hands_root = _fp_viewmodel_rig.get_node_or_null("SculptedHandsRig") as Node3D if _fp_viewmodel_rig != null else null
+		_fp_right_grip_anchor = _fp_viewmodel_rig.get_node_or_null("RightGripAnchor") as Node3D if _fp_viewmodel_rig != null else null
+		_fp_left_grip_anchor = _fp_viewmodel_rig.get_node_or_null("LeftGripAnchor") as Node3D if _fp_viewmodel_rig != null else null
 		return
 
 	_fp_viewmodel_root = Node3D.new()
@@ -1119,172 +1439,881 @@ func _ensure_fp_viewmodel_rig() -> void:
 	_fp_viewmodel_rig.position = _fp_rest_pos
 	_fp_viewmodel_root.add_child(_fp_viewmodel_rig)
 
+	# 1. Mount Sculpted 1P Arms & Hands Rig (hydrates fp_first_person_arms_hands.glb if on disk,
+	#    otherwise builds an articulated multi-segment ArrayMesh bilateral rig -- ZERO BoxMesh!)
+	_build_fp_sculpted_hands_rig()
+
+	# 2. Calibrated right & left palm grip anchors aligned directly to the curled hand cavities
+	_fp_right_grip_anchor = Node3D.new()
+	_fp_right_grip_anchor.name = "RightGripAnchor"
+	_fp_right_grip_anchor.position = _get_grip_socket_anchor_pos("weapon_grip_R")
+	_fp_viewmodel_rig.add_child(_fp_right_grip_anchor)
+
+	_fp_left_grip_anchor = Node3D.new()
+	_fp_left_grip_anchor.name = "LeftGripAnchor"
+	_fp_left_grip_anchor.position = _get_grip_socket_anchor_pos("torch_grip_L")
+	_fp_viewmodel_rig.add_child(_fp_left_grip_anchor)
+
+	# 3. Hydrate REAL catalog .glb gear for every hotbar slot via fp_grip_profiles.json
 	_fp_viewmodel_nodes.clear()
-	_fp_viewmodel_nodes["sword"] = _build_vm_sword()
-	_fp_viewmodel_nodes["bucket"] = _build_vm_bucket()
-	_fp_viewmodel_nodes["water_staff"] = _build_vm_staff("WaterStaffModel", Color(0.36, 0.26, 0.18), Color(0.24, 0.84, 1.0))
-	_fp_viewmodel_nodes["fire_staff"] = _build_vm_staff("FireStaffModel", Color(0.24, 0.18, 0.16), Color(1.0, 0.44, 0.14))
-	_fp_viewmodel_nodes["pickaxe"] = _build_vm_pickaxe()
-	_fp_viewmodel_nodes["ration"] = _build_vm_ration()
-	_fp_viewmodel_nodes["lantern"] = _build_vm_lantern()
-	_fp_viewmodel_nodes["map"] = _build_vm_map()
-	_fp_viewmodel_nodes["empty"] = _build_vm_empty_hand()
+	_fp_slot_resolved_assets.clear()
+	_fp_focal_lights.clear()
+	_fp_focal_orbs.clear()
 
-	for key_raw: Variant in _fp_viewmodel_nodes.keys():
-		var nd: Node3D = _fp_viewmodel_nodes[key_raw] as Node3D
-		nd.visible = (str(key_raw) == _fp_active_item_id)
-		_fp_viewmodel_rig.add_child(nd)
+	var slot_order: Array[String] = [
+		"sword",
+		"bucket",
+		"water_staff",
+		"fire_staff",
+		"pickaxe",
+		"ration",
+		"lantern",
+		"map",
+		"empty",
+	]
+	for slot_key: String in slot_order:
+		var slot_node: Node3D = _build_fp_slot_mount(slot_key)
+		slot_node.visible = (slot_key == _fp_active_item_id)
+		_fp_right_grip_anchor.add_child(slot_node)
+		_fp_viewmodel_nodes[slot_key] = slot_node
 
+	_sync_fp_focal_lights()
+	_apply_fp_hand_pose(_fp_active_hand_pose, 0.0)
 	_fp_viewmodel_root.visible = is_first_person()
 
 
-func _make_vm_box(
-	node_name: String,
-	sz: Vector3,
-	pos: Vector3,
-	col: Color,
-	metallic: float = 0.0,
-	roughness: float = 0.65,
-	emission_col: Color = Color(0.0, 0.0, 0.0, 1.0),
-	emission_energy: float = 0.0
-) -> MeshInstance3D:
+func _resolve_existing_catalog_glb(asset_id: String) -> Dictionary:
+	var clean_id: String = asset_id.strip_edges()
+	if clean_id.is_empty():
+		return {"found": false}
+	var search_dirs: Array[Array] = [
+		["catalog", "res://assets/catalog"],
+		["m1_samples", "res://assets/m1_samples"],
+		["spike", "res://assets/spike"],
+	]
+	for pair: Array in search_dirs:
+		var src_name: String = str(pair[0])
+		var dir_path: String = str(pair[1])
+		var cand_glb: String = dir_path.path_join("%s.glb" % clean_id)
+		var abs_glb: String = ProjectSettings.globalize_path(cand_glb)
+		if FileAccess.file_exists(cand_glb) or FileAccess.file_exists(abs_glb) or ResourceLoader.exists(cand_glb):
+			var cand_meta: String = dir_path.path_join("%s.meta.json" % clean_id)
+			var abs_meta: String = ProjectSettings.globalize_path(cand_meta)
+			var has_meta: bool = FileAccess.file_exists(cand_meta) or FileAccess.file_exists(abs_meta)
+			return {
+				"found": true,
+				"asset_id": clean_id,
+				"source": src_name,
+				"glb_path": cand_glb,
+				"meta_path": cand_meta if has_meta else "",
+			}
+	return {"found": false}
+
+
+func _instantiate_real_fp_glb(resolved: Dictionary, node_name: String) -> Dictionary:
+	if not bool(resolved.get("found", false)):
+		return {"ok": false}
+	var asset_id: String = str(resolved.get("asset_id", ""))
+	var glb_path: String = str(resolved.get("glb_path", ""))
+	var meta_path: String = str(resolved.get("meta_path", ""))
+
+	if _fp_hydrator == null:
+		_fp_hydrator = SeedAssetHydrator.new()
+
+	var hyd: Dictionary = _fp_hydrator.hydrate_asset(asset_id, null, Transform3D.IDENTITY, {
+		"glb_path": glb_path,
+		"meta_path": meta_path,
+		"collision": false,
+		"dynamic_body": true,
+		"node_name": node_name,
+	})
+	var hyd_node: Variant = hyd.get("node", null)
+	var hyd_from: String = str(hyd.get("hydrated_from", "fallback"))
+	if bool(hyd.get("ok", false)) and hyd_node is Node3D and hyd_from != "fallback":
+		var real_root: Node3D = hyd_node as Node3D
+		_strip_fp_shadows_and_colliders(real_root)
+		return {
+			"ok": true,
+			"node": real_root,
+			"asset_id": asset_id,
+			"glb_path": glb_path,
+			"source": str(resolved.get("source", hyd_from)),
+			"meta": hyd.get("meta", {}) as Dictionary,
+			"bounds": hyd.get("bounds", AABB()) as AABB,
+		}
+	if hyd_node is Node and is_instance_valid(hyd_node):
+		(hyd_node as Node).free()
+
+	# Secondary direct ResourceLoader path for imported PackedScene GLBs
+	if ResourceLoader.exists(glb_path):
+		var loaded: Resource = ResourceLoader.load(glb_path)
+		if loaded is PackedScene:
+			var inst: Node = (loaded as PackedScene).instantiate()
+			if inst is Node3D:
+				var inst3d: Node3D = inst as Node3D
+				inst3d.name = node_name
+				_strip_fp_shadows_and_colliders(inst3d)
+				return {
+					"ok": true,
+					"node": inst3d,
+					"asset_id": asset_id,
+					"glb_path": glb_path,
+					"source": str(resolved.get("source", "catalog")),
+					"meta": {},
+					"bounds": _compute_local_aabb(inst3d),
+				}
+			if inst != null:
+				inst.free()
+
+	return {"ok": false}
+
+
+func _strip_fp_shadows_and_colliders(root_node: Node) -> void:
+	if root_node == null:
+		return
+	var to_remove: Array[Node] = []
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is CollisionObject3D or cur is CollisionShape3D:
+			to_remove.append(cur)
+			continue
+		if cur is GeometryInstance3D:
+			(cur as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for child: Node in cur.get_children():
+			stack.append(child)
+	for rm: Node in to_remove:
+		if is_instance_valid(rm):
+			if rm.get_parent() != null:
+				rm.get_parent().remove_child(rm)
+			rm.free()
+
+
+func _build_fp_sculpted_hands_rig() -> void:
+	_fp_hands_bones.clear()
+	var hands_cfg: Dictionary = _fp_grip_profiles.get("hands_rig", {}) as Dictionary
+	_fp_hands_asset_id = str(hands_cfg.get("asset_id", "fp_first_person_arms_hands"))
+	_fp_hands_mount_offset = _parse_fp_vec3(hands_cfg.get("mount_offset", null), Vector3(0.003, -0.324, -0.381))
+
+	_fp_hands_root = Node3D.new()
+	_fp_hands_root.name = "SculptedHandsRig"
+	_fp_viewmodel_rig.add_child(_fp_hands_root)
+
+	# 1. Prefer real 0.006m sculpted GLB (`fp_first_person_arms_hands.glb`) when present on disk
+	var resolved_hands: Dictionary = _resolve_existing_catalog_glb(_fp_hands_asset_id)
+	if bool(resolved_hands.get("found", false)):
+		var inst_res: Dictionary = _instantiate_real_fp_glb(resolved_hands, "FirstPersonSculptedArmsGLB")
+		if bool(inst_res.get("ok", false)):
+			var arms_glb: Node3D = inst_res["node"] as Node3D
+			var meta_d: Dictionary = inst_res.get("meta", {}) as Dictionary
+			var view_cfg: Variant = meta_d.get("viewConfig", null)
+			if view_cfg is Dictionary and (view_cfg as Dictionary).has("cameraMountOffset"):
+				_fp_hands_mount_offset = _parse_fp_vec3((view_cfg as Dictionary)["cameraMountOffset"], _fp_hands_mount_offset)
+			arms_glb.position = _fp_hands_mount_offset
+			_fp_hands_root.add_child(arms_glb)
+			_fp_hands_source = "catalog_glb"
+			_fp_hands_glb_path = str(inst_res.get("glb_path", ""))
+			_index_fp_hand_bones(arms_glb)
+			return
+
+	# 2. Clean articulated sculpted multi-segment bilateral ArrayMesh fallback (ZERO BoxMesh!)
+	_fp_hands_source = "sculpted_procedural_arraymesh"
+	_fp_hands_glb_path = ""
+	var style_cfg: Dictionary = hands_cfg.get("fallback_style", {}) as Dictionary
+	var col_sleeve: Color = _parse_fp_color(style_cfg.get("sleeve_color", null), Color(0.165, 0.263, 0.400, 1.0))
+	var col_gold: Color = _parse_fp_color(style_cfg.get("sleeve_gold_trim", null), Color(0.898, 0.733, 0.322, 1.0))
+	var col_linen: Color = _parse_fp_color(style_cfg.get("linen_cuff_color", null), Color(0.894, 0.855, 0.776, 1.0))
+	var col_leather: Color = _parse_fp_color(style_cfg.get("vambrace_leather_color", null), Color(0.424, 0.243, 0.137, 1.0))
+	var col_strap: Color = _parse_fp_color(style_cfg.get("vambrace_strap_color", null), Color(0.216, 0.114, 0.063, 1.0))
+	var col_stitch: Color = _parse_fp_color(style_cfg.get("vambrace_stitch_color", null), Color(0.843, 0.765, 0.616, 1.0))
+	var col_brass: Color = _parse_fp_color(style_cfg.get("brass_buckle_color", null), Color(0.831, 0.643, 0.243, 1.0))
+	var col_skin: Color = _parse_fp_color(style_cfg.get("skin_color", null), Color(0.890, 0.706, 0.565, 1.0))
+	var col_knuckle: Color = _parse_fp_color(style_cfg.get("skin_knuckle_color", null), Color(0.863, 0.604, 0.482, 1.0))
+
+	var mat_fabric := StandardMaterial3D.new()
+	mat_fabric.vertex_color_use_as_albedo = true
+	mat_fabric.roughness = 0.86
+	mat_fabric.metallic = 0.02
+
+	var mat_leather := StandardMaterial3D.new()
+	mat_leather.vertex_color_use_as_albedo = true
+	mat_leather.roughness = 0.72
+	mat_leather.metallic = 0.04
+
+	var mat_metal := StandardMaterial3D.new()
+	mat_metal.vertex_color_use_as_albedo = true
+	mat_metal.roughness = 0.28
+	mat_metal.metallic = 0.86
+
+	var mat_skin := StandardMaterial3D.new()
+	mat_skin.vertex_color_use_as_albedo = true
+	mat_skin.roughness = 0.60
+	mat_skin.metallic = 0.0
+
+	for side: String in ["R", "L"]:
+		var sgn: float = 1.0 if side == "R" else -1.0
+		var elbow_pos: Vector3 = Vector3(0.270 * sgn, -0.258 if side == "R" else -0.270, -0.228 if side == "R" else -0.216)
+		var wrist_pos: Vector3 = Vector3(0.180 * sgn, -0.186 if side == "R" else -0.198, -0.456 if side == "R" else -0.444)
+		var hand_pos: Vector3 = Vector3(0.168 * sgn, -0.180 if side == "R" else -0.192, -0.480 if side == "R" else -0.468)
+
+		var forearm_bone := Node3D.new()
+		forearm_bone.name = "forearm.%s" % side
+		forearm_bone.position = elbow_pos
+		_fp_hands_root.add_child(forearm_bone)
+		_fp_hands_bones["forearm.%s" % side] = forearm_bone
+		_fp_hands_bones["forearm.%s_base_pos" % side] = elbow_pos
+
+		var arm_rel: Vector3 = wrist_pos - elbow_pos
+		var arm_dir: Vector3 = arm_rel.normalized()
+		var arm_len: float = arm_rel.length()
+
+		# Tailored royal-blue sleeve + gold cuff embroidery + folded cream linen liner
+		var st_sleeve := SurfaceTool.new()
+		st_sleeve.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_sculpted_tube_segment(st_sleeve, -arm_dir * 0.020, arm_dir * (arm_len * 0.42), 0.046, 0.042, 10, col_sleeve, col_sleeve.darkened(0.12))
+		_append_sculpted_tube_segment(st_sleeve, arm_dir * (arm_len * 0.41), arm_dir * (arm_len * 0.48), 0.045, 0.043, 10, col_linen, col_linen.darkened(0.08))
+		st_sleeve.generate_normals()
+		var mi_sleeve := _make_fp_array_mesh_instance("Sleeve_%s" % side, st_sleeve.commit(), mat_fabric)
+		forearm_bone.add_child(mi_sleeve)
+
+		# Stitched boiled-leather vambrace + rolled welt rims + twin dark straps
+		var st_bracer := SurfaceTool.new()
+		st_bracer.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_sculpted_tube_segment(st_bracer, arm_dir * (arm_len * 0.47), arm_dir * (arm_len * 0.92), 0.042, 0.036, 10, col_leather, col_leather.darkened(0.16))
+		_append_sculpted_tube_segment(st_bracer, arm_dir * (arm_len * 0.47), arm_dir * (arm_len * 0.51), 0.0445, 0.044, 10, col_strap, col_strap)
+		_append_sculpted_tube_segment(st_bracer, arm_dir * (arm_len * 0.62), arm_dir * (arm_len * 0.68), 0.0435, 0.0425, 10, col_strap, col_strap)
+		_append_sculpted_tube_segment(st_bracer, arm_dir * (arm_len * 0.79), arm_dir * (arm_len * 0.85), 0.0405, 0.0395, 10, col_strap, col_strap)
+		_append_sculpted_tube_segment(st_bracer, arm_dir * (arm_len * 0.89), arm_dir * (arm_len * 0.93), 0.0385, 0.0380, 10, col_stitch, col_strap)
+		st_bracer.generate_normals()
+		var mi_bracer := _make_fp_array_mesh_instance("LeatherVambrace_%s" % side, st_bracer.commit(), mat_leather)
+		forearm_bone.add_child(mi_bracer)
+
+		# Gold cuff trim ring + twin sculpted brass strap buckles
+		var st_brass := SurfaceTool.new()
+		st_brass.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_sculpted_tube_segment(st_brass, arm_dir * (arm_len * 0.395), arm_dir * (arm_len * 0.422), 0.0448, 0.0444, 10, col_gold, col_brass)
+		var dorsal_off: Vector3 = Vector3(0.022 * sgn, 0.036, 0.004)
+		_append_faceted_octahedron(st_brass, arm_dir * (arm_len * 0.65) + dorsal_off, Vector3(0.011, 0.007, 0.013), col_brass)
+		_append_faceted_octahedron(st_brass, arm_dir * (arm_len * 0.82) + dorsal_off * 0.92, Vector3(0.010, 0.007, 0.012), col_brass)
+		st_brass.generate_normals()
+		var mi_brass := _make_fp_array_mesh_instance("BrassBuckles_%s" % side, st_brass.commit(), mat_metal)
+		forearm_bone.add_child(mi_brass)
+
+		# Anatomical wrist -> cupped palm -> articulated thumb + 4 individually sculpted 3-phalanx fingers
+		var wrist_bone := Node3D.new()
+		wrist_bone.name = "wrist.%s" % side
+		wrist_bone.position = arm_rel
+		forearm_bone.add_child(wrist_bone)
+		_fp_hands_bones["wrist.%s" % side] = wrist_bone
+
+		var hand_bone := Node3D.new()
+		hand_bone.name = "hand.%s" % side
+		hand_bone.position = hand_pos - wrist_pos
+		wrist_bone.add_child(hand_bone)
+		_fp_hands_bones["hand.%s" % side] = hand_bone
+
+		var st_palm := SurfaceTool.new()
+		st_palm.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Wrist transition & sculpted cupped palm body
+		_append_sculpted_tube_segment(st_palm, Vector3(0.0, 0.0, 0.024), Vector3(-0.012 * sgn, 0.004, -0.006), 0.028, 0.031, 10, col_skin.darkened(0.05), col_skin)
+		_append_sculpted_oval_limb(st_palm, Vector3(-0.010 * sgn, 0.002, -0.004), Vector3(-0.026 * sgn, 0.008, -0.068), Vector2(0.034, 0.021), Vector2(0.037, 0.018), 10, col_skin, col_knuckle)
+		st_palm.generate_normals()
+		var mi_palm := _make_fp_array_mesh_instance("SculptedPalm_%s" % side, st_palm.commit(), mat_skin)
+		hand_bone.add_child(mi_palm)
+
+		# Opposable 2-segment thumb
+		var thumb_bone := Node3D.new()
+		thumb_bone.name = "thumb.%s" % side
+		thumb_bone.position = Vector3(-0.030 * sgn, 0.014, -0.016)
+		hand_bone.add_child(thumb_bone)
+		_fp_hands_bones["thumb.%s" % side] = thumb_bone
+
+		var st_thumb := SurfaceTool.new()
+		st_thumb.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var th_j1 := Vector3(-0.018 * sgn, 0.012, -0.032)
+		var th_tip := Vector3(-0.008 * sgn, 0.002, -0.062)
+		_append_sculpted_tube_segment(st_thumb, Vector3.ZERO, th_j1, 0.0115, 0.0095, 8, col_skin, col_knuckle)
+		_append_sculpted_tube_segment(st_thumb, th_j1, th_tip, 0.0095, 0.0072, 8, col_knuckle, col_skin.lightened(0.06))
+		st_thumb.generate_normals()
+		var mi_thumb := _make_fp_array_mesh_instance("SculptedThumb_%s" % side, st_thumb.commit(), mat_skin)
+		thumb_bone.add_child(mi_thumb)
+
+		# 4 individually separated 3-phalanx curled fingers (Index, Middle, Ring, Pinky)
+		var fingers_bone := Node3D.new()
+		fingers_bone.name = "fingers.%s" % side
+		fingers_bone.position = Vector3(-0.024 * sgn, 0.010, -0.068)
+		hand_bone.add_child(fingers_bone)
+		_fp_hands_bones["fingers.%s" % side] = fingers_bone
+
+		var st_fingers := SurfaceTool.new()
+		st_fingers.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var finger_specs: Array[Array] = [
+			# [lateral_offset_y, radius_m, len_prox, len_mid, len_dist]
+			[0.024, 0.0086, 0.032, 0.024, 0.018], # Index
+			[0.008, 0.0088, 0.035, 0.026, 0.019], # Middle
+			[-0.008, 0.0084, 0.032, 0.024, 0.018], # Ring
+			[-0.023, 0.0074, 0.026, 0.019, 0.015], # Pinky
+		]
+		for f_idx: int in range(finger_specs.size()):
+			var fspec: Array = finger_specs[f_idx]
+			var fy: float = float(fspec[0])
+			var fr: float = float(fspec[1])
+			var l1: float = float(fspec[2])
+			var l2: float = float(fspec[3])
+			var l3: float = float(fspec[4])
+			var p0 := Vector3(0.004 * sgn * float(f_idx - 1), fy, 0.0)
+			var p1 := p0 + Vector3(-0.012 * sgn, -0.003, -l1)
+			var p2 := p1 + Vector3(-0.018 * sgn, -0.012, -l2 * 0.55)
+			var p3 := p2 + Vector3(0.004 * sgn, -0.014, l3 * 0.45)
+			_append_sculpted_tube_segment(st_fingers, p0, p1, fr, fr * 0.90, 7, col_knuckle, col_skin)
+			_append_sculpted_tube_segment(st_fingers, p1, p2, fr * 0.90, fr * 0.80, 7, col_skin, col_knuckle)
+			_append_sculpted_tube_segment(st_fingers, p2, p3, fr * 0.80, fr * 0.66, 7, col_knuckle, col_skin.lightened(0.07))
+		st_fingers.generate_normals()
+		var mi_fingers := _make_fp_array_mesh_instance("SculptedFingers_%s" % side, st_fingers.commit(), mat_skin)
+		fingers_bone.add_child(mi_fingers)
+
+
+func _index_fp_hand_bones(root_node: Node) -> void:
+	if root_node == null:
+		return
+	var wanted: Array[String] = [
+		"forearm.R", "wrist.R", "hand.R", "thumb.R", "fingers.R",
+		"forearm.L", "wrist.L", "hand.L", "thumb.L", "fingers.L",
+	]
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is Node3D and wanted.has(cur.name):
+			_fp_hands_bones[cur.name] = cur
+			_fp_hands_bones[cur.name + "_base_pos"] = (cur as Node3D).position
+		for child: Node in cur.get_children():
+			stack.append(child)
+
+
+func _apply_fp_hand_pose(pose_name: String, curl_delta: float = 0.0) -> void:
+	var poses: Dictionary = _fp_grip_profiles.get("hand_poses", {}) as Dictionary
+	var pose: Dictionary = poses.get(pose_name, poses.get("open_idle", {})) as Dictionary
+	if pose.is_empty():
+		return
+
+	var r_off: Vector3 = _parse_fp_vec3(pose.get("right_arm_offset", null), Vector3.ZERO)
+	var l_off: Vector3 = _parse_fp_vec3(pose.get("left_arm_offset", null), Vector3.ZERO)
+	var r_wrist_deg: Vector3 = _parse_fp_vec3(pose.get("right_wrist_rot_deg", null), Vector3.ZERO)
+	var l_wrist_deg: Vector3 = _parse_fp_vec3(pose.get("left_wrist_rot_deg", null), Vector3.ZERO)
+	var r_curl: float = clampf(float(pose.get("right_finger_curl", 0.5)) + curl_delta, 0.0, 1.2)
+	var l_curl: float = clampf(float(pose.get("left_finger_curl", 0.35)), 0.0, 1.2)
+	var r_thumb: float = clampf(float(pose.get("right_thumb_oppose", 0.5)) + curl_delta * 0.4, 0.0, 1.2)
+	var l_thumb: float = clampf(float(pose.get("left_thumb_oppose", 0.35)), 0.0, 1.2)
+
+	var fa_r: Node3D = _fp_hands_bones.get("forearm.R", null) as Node3D
+	if fa_r != null and is_instance_valid(fa_r):
+		var base_r: Vector3 = _fp_hands_bones.get("forearm.R_base_pos", fa_r.position) as Vector3
+		fa_r.position = base_r + r_off
+	var fa_l: Node3D = _fp_hands_bones.get("forearm.L", null) as Node3D
+	if fa_l != null and is_instance_valid(fa_l):
+		var base_l: Vector3 = _fp_hands_bones.get("forearm.L_base_pos", fa_l.position) as Vector3
+		fa_l.position = base_l + l_off
+		fa_l.visible = bool(pose.get("show_left_hand", true))
+
+	var wr_r: Node3D = _fp_hands_bones.get("wrist.R", null) as Node3D
+	if wr_r != null and is_instance_valid(wr_r):
+		wr_r.rotation_degrees = r_wrist_deg
+	var wr_l: Node3D = _fp_hands_bones.get("wrist.L", null) as Node3D
+	if wr_l != null and is_instance_valid(wr_l):
+		wr_l.rotation_degrees = l_wrist_deg
+
+	var fi_r: Node3D = _fp_hands_bones.get("fingers.R", null) as Node3D
+	if fi_r != null and is_instance_valid(fi_r):
+		fi_r.rotation_degrees = Vector3((r_curl - 0.5) * -32.0, (r_curl - 0.5) * 18.0, 0.0)
+	var fi_l: Node3D = _fp_hands_bones.get("fingers.L", null) as Node3D
+	if fi_l != null and is_instance_valid(fi_l):
+		fi_l.rotation_degrees = Vector3((l_curl - 0.5) * -32.0, (l_curl - 0.5) * -18.0, 0.0)
+
+	var th_r: Node3D = _fp_hands_bones.get("thumb.R", null) as Node3D
+	if th_r != null and is_instance_valid(th_r):
+		th_r.rotation_degrees = Vector3(0.0, (r_thumb - 0.5) * 26.0, (r_thumb - 0.5) * -16.0)
+	var th_l: Node3D = _fp_hands_bones.get("thumb.L", null) as Node3D
+	if th_l != null and is_instance_valid(th_l):
+		th_l.rotation_degrees = Vector3(0.0, (l_thumb - 0.5) * -26.0, (l_thumb - 0.5) * 16.0)
+
+
+func _build_fp_slot_mount(slot_key: String) -> Node3D:
+	var mount := Node3D.new()
+	mount.name = "SlotMount_%s" % slot_key
+	var slot_cfg: Dictionary = _get_slot_grip_profile(slot_key)
+
+	if slot_key == "empty":
+		_fp_slot_resolved_assets[slot_key] = {
+			"asset_id": _fp_hands_asset_id,
+			"glb_path": _fp_hands_glb_path,
+			"source": _fp_hands_source,
+			"used_fallback": false,
+		}
+		return mount
+
+	var candidates: Array[String] = []
+	var primary_id: String = str(slot_cfg.get("primary_asset_id", "")).strip_edges()
+	if not primary_id.is_empty():
+		candidates.append(primary_id)
+	var fb_raw: Variant = slot_cfg.get("fallback_asset_ids", [])
+	if fb_raw is Array:
+		for fb: Variant in (fb_raw as Array):
+			var fb_id: String = str(fb).strip_edges()
+			if not fb_id.is_empty() and not candidates.has(fb_id):
+				candidates.append(fb_id)
+
+	var hydrated_node: Node3D = null
+	var chosen_id: String = ""
+	var chosen_glb: String = ""
+	var chosen_source: String = ""
+	var chosen_meta: Dictionary = {}
+
+	for cand_id: String in candidates:
+		var res_info: Dictionary = _resolve_existing_catalog_glb(cand_id)
+		if not bool(res_info.get("found", false)):
+			continue
+		var inst: Dictionary = _instantiate_real_fp_glb(res_info, "RealGLB_%s" % cand_id)
+		if bool(inst.get("ok", false)):
+			hydrated_node = inst["node"] as Node3D
+			chosen_id = str(inst.get("asset_id", cand_id))
+			chosen_glb = str(inst.get("glb_path", ""))
+			chosen_source = str(inst.get("source", "catalog"))
+			chosen_meta = inst.get("meta", {}) as Dictionary
+			break
+
+	var eff: Dictionary = _get_effective_asset_transform(slot_cfg, chosen_id)
+	mount.position = eff["position"] as Vector3
+	mount.rotation_degrees = eff["rotation_deg"] as Vector3
+	mount.scale = eff["scale"] as Vector3
+
+	if hydrated_node != null:
+		mount.add_child(hydrated_node)
+		_fp_slot_resolved_assets[slot_key] = {
+			"asset_id": chosen_id,
+			"glb_path": chosen_glb,
+			"source": chosen_source,
+			"used_fallback": (chosen_id != primary_id),
+			"meta": chosen_meta,
+		}
+	else:
+		# Sculpted non-BoxMesh ArrayMesh emergency fallback (only if running without baked catalog)
+		var sculpted: Node3D = _build_fp_sculpted_arraymesh_fallback(slot_key)
+		mount.add_child(sculpted)
+		_fp_slot_resolved_assets[slot_key] = {
+			"asset_id": primary_id,
+			"glb_path": "",
+			"source": "sculpted_procedural_arraymesh",
+			"used_fallback": true,
+			"meta": {},
+		}
+
+	# Attach live runtime water meniscus strictly inside the wooden bucket's hollow cavity
+	if slot_key == "bucket":
+		_attach_fp_bucket_water_meniscus(mount, slot_cfg, chosen_meta)
+
+	# Attach subtle staff focal crystal orb + colored OmniLight3D (and lantern amber OmniLight3D)
+	if slot_cfg.has("focal_vfx") and slot_cfg["focal_vfx"] is Dictionary:
+		_attach_fp_focal_vfx(mount, slot_key, slot_cfg["focal_vfx"] as Dictionary, eff["focal_socket_local"] as Vector3)
+
+	return mount
+
+
+func _attach_fp_bucket_water_meniscus(mount: Node3D, slot_cfg: Dictionary, meta: Dictionary) -> void:
+	var bw_cfg: Dictionary = slot_cfg.get("bucket_water", {}) as Dictionary if (slot_cfg.get("bucket_water", null) is Dictionary) else {}
+	_fp_bucket_water_bottom_y = float(bw_cfg.get("bottom_y", 0.036))
+	_fp_bucket_water_top_y = float(bw_cfg.get("top_y", 0.162))
+	_fp_bucket_water_bottom_r = float(bw_cfg.get("bottom_radius_m", 0.070))
+	_fp_bucket_water_top_r = float(bw_cfg.get("top_radius_m", 0.077))
+	var segs: int = maxi(12, int(bw_cfg.get("segments", 20)))
+
+	# If pi_item_wooden_bucket.meta.json exposes live fluidContainers cavity rim/radius, respect it!
+	var fc_raw: Variant = meta.get("fluidContainers", null)
+	if fc_raw is Array and not (fc_raw as Array).is_empty():
+		var fc0: Variant = (fc_raw as Array)[0]
+		if fc0 is Dictionary:
+			var fc_dict: Dictionary = fc0 as Dictionary
+			var rim_y: float = float(fc_dict.get("rimY", _fp_bucket_water_top_y + 0.008))
+			_fp_bucket_water_top_y = clampf(rim_y - 0.008, 0.08, 0.22)
+			var ports_raw: Variant = fc_dict.get("ports", null)
+			if ports_raw is Array:
+				for p_raw: Variant in (ports_raw as Array):
+					if p_raw is Dictionary and str((p_raw as Dictionary).get("kind", "")) == "rim":
+						var rim_r: float = float((p_raw as Dictionary).get("radiusM", _fp_bucket_water_top_r + 0.003))
+						_fp_bucket_water_top_r = clampf(rim_r - 0.003, 0.055, 0.090)
+						_fp_bucket_water_bottom_r = _fp_bucket_water_top_r * 0.90
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r_outer: float = _fp_bucket_water_top_r
+	var r_inner: float = r_outer * 0.56
+	var col_center := Color(0.14, 0.62, 0.94, 0.86)
+	var col_mid := Color(0.20, 0.72, 0.98, 0.84)
+	var col_rim := Color(0.76, 0.93, 1.0, 0.88)
+	var c_pt := Vector3(0.0, 0.002, 0.0)
+	for i: int in range(segs):
+		var a0: float = TAU * float(i) / float(segs)
+		var a1: float = TAU * float(i + 1) / float(segs)
+		var m0 := Vector3(cos(a0) * r_inner, 0.0005, sin(a0) * r_inner)
+		var m1 := Vector3(cos(a1) * r_inner, 0.0005, sin(a1) * r_inner)
+		var o0 := Vector3(cos(a0) * r_outer, 0.0035, sin(a0) * r_outer)
+		var o1 := Vector3(cos(a1) * r_outer, 0.0035, sin(a1) * r_outer)
+		# Inner disc fan
+		st.set_color(col_center); st.add_vertex(c_pt)
+		st.set_color(col_mid); st.add_vertex(m1)
+		st.set_color(col_mid); st.add_vertex(m0)
+		# Outer meniscus bevel ring
+		st.set_color(col_mid); st.add_vertex(m0)
+		st.set_color(col_mid); st.add_vertex(m1)
+		st.set_color(col_rim); st.add_vertex(o1)
+		st.set_color(col_mid); st.add_vertex(m0)
+		st.set_color(col_rim); st.add_vertex(o1)
+		st.set_color(col_rim); st.add_vertex(o0)
+	st.generate_normals()
+
+	_fp_bucket_water_mat = StandardMaterial3D.new()
+	_fp_bucket_water_mat.vertex_color_use_as_albedo = true
+	_fp_bucket_water_mat.albedo_color = Color(0.16, 0.62, 0.92, 0.84)
+	_fp_bucket_water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_fp_bucket_water_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_fp_bucket_water_mat.roughness = 0.08
+	_fp_bucket_water_mat.metallic = 0.05
+	_fp_bucket_water_mat.emission_enabled = true
+	_fp_bucket_water_mat.emission = Color(0.10, 0.44, 0.72)
+	_fp_bucket_water_mat.emission_energy_multiplier = 0.42
+
+	_fp_bucket_water_mesh = _make_fp_array_mesh_instance("BucketWaterMeniscus", st.commit(), _fp_bucket_water_mat)
+	_fp_bucket_water_mesh.position = Vector3(0.0, _fp_bucket_water_bottom_y, 0.0)
+	_fp_bucket_water_mesh.visible = (_fp_bucket_liters > 0.05)
+	mount.add_child(_fp_bucket_water_mesh)
+
+
+func _attach_fp_focal_vfx(mount: Node3D, slot_key: String, focal_cfg: Dictionary, socket_local: Vector3) -> void:
+	var light_col: Color = _parse_fp_color(focal_cfg.get("color", null), Color(0.4, 0.8, 1.0, 1.0))
+	var em_col: Color = _parse_fp_color(focal_cfg.get("emission_color", null), light_col)
+	var base_light_energy: float = float(focal_cfg.get("light_energy", 0.8))
+	var light_range: float = float(focal_cfg.get("light_range_m", 3.0))
+	var orb_radius: float = float(focal_cfg.get("orb_radius_m", 0.0))
+
+	var omni := OmniLight3D.new()
+	omni.name = "FocalOmniLight_%s" % slot_key
+	omni.position = socket_local
+	omni.light_color = Color(light_col.r, light_col.g, light_col.b, 1.0)
+	omni.light_energy = base_light_energy
+	omni.omni_range = light_range
+	omni.shadow_enabled = false
+	omni.set_meta("base_light_energy", base_light_energy)
+	omni.set_meta("cast_boost_energy", float(focal_cfg.get("cast_boost_energy", base_light_energy * 2.0)))
+	mount.add_child(omni)
+	_fp_focal_lights[slot_key] = omni
+
+	if orb_radius > 0.005:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_faceted_octahedron(st, Vector3.ZERO, Vector3(orb_radius, orb_radius * 1.38, orb_radius), light_col)
+		st.generate_normals()
+		var orb_mat := StandardMaterial3D.new()
+		orb_mat.vertex_color_use_as_albedo = true
+		orb_mat.albedo_color = light_col
+		orb_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		orb_mat.roughness = 0.12
+		orb_mat.metallic = 0.10
+		orb_mat.emission_enabled = true
+		orb_mat.emission = Color(em_col.r, em_col.g, em_col.b, 1.0)
+		orb_mat.emission_energy_multiplier = float(focal_cfg.get("emission_energy", 2.2))
+		var orb_mi := _make_fp_array_mesh_instance("FocalCrystalOrb_%s" % slot_key, st.commit(), orb_mat)
+		orb_mi.position = socket_local
+		mount.add_child(orb_mi)
+		_fp_focal_orbs[slot_key] = orb_mi
+
+
+func _sync_fp_focal_lights() -> void:
+	var show_1p: bool = is_first_person()
+	var cast_boost: float = 0.0
+	if _fp_action_timer > 0.0 and (_fp_action_kind == "cast" or _fp_action_kind == "raise"):
+		cast_boost = clampf(_fp_action_timer / maxf(0.05, _fp_action_duration), 0.0, 1.0)
+	for key_raw: Variant in _fp_focal_lights.keys():
+		var key: String = str(key_raw)
+		var omni: OmniLight3D = _fp_focal_lights[key] as OmniLight3D
+		if omni == null or not is_instance_valid(omni):
+			continue
+		var active: bool = show_1p and (key == _fp_active_item_id)
+		omni.visible = active
+		if active:
+			var base_e: float = float(omni.get_meta("base_light_energy", 0.8))
+			var boost_e: float = float(omni.get_meta("cast_boost_energy", 2.0))
+			var pulse: float = 1.0 + 0.08 * sin(_fp_idle_breath_phase * 2.6)
+			omni.light_energy = lerpf(base_e * pulse, boost_e, cast_boost)
+	for okey_raw: Variant in _fp_focal_orbs.keys():
+		var okey: String = str(okey_raw)
+		var orb: MeshInstance3D = _fp_focal_orbs[okey] as MeshInstance3D
+		if orb != null and is_instance_valid(orb):
+			orb.visible = show_1p and (okey == _fp_active_item_id)
+			if orb.visible:
+				var s: float = 1.0 + 0.06 * sin(_fp_idle_breath_phase * 3.1) + cast_boost * 0.28
+				orb.scale = Vector3(s, s, s)
+
+
+func _build_fp_sculpted_arraymesh_fallback(slot_key: String) -> Node3D:
+	# Pure SurfaceTool ArrayMesh fallback (ZERO BoxMesh!) used ONLY if catalog GLBs are absent on disk
+	var root_n := Node3D.new()
+	root_n.name = "SculptedArrayFallback_%s" % slot_key
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	match slot_key:
+		"bucket":
+			_append_sculpted_tube_segment(st, Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.19, 0.0), 0.084, 0.098, 12, Color(0.46, 0.30, 0.16), Color(0.52, 0.34, 0.19))
+			_append_sculpted_tube_segment(st, Vector3(0.0, 0.04, 0.0), Vector3(0.0, 0.06, 0.0), 0.092, 0.094, 12, Color(0.24, 0.26, 0.30), Color(0.24, 0.26, 0.30))
+			_append_sculpted_tube_segment(st, Vector3(0.0, 0.14, 0.0), Vector3(0.0, 0.16, 0.0), 0.100, 0.102, 12, Color(0.24, 0.26, 0.30), Color(0.24, 0.26, 0.30))
+		"lantern":
+			_append_sculpted_tube_segment(st, Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.04, 0.0), 0.052, 0.048, 8, Color(0.22, 0.24, 0.28), Color(0.26, 0.28, 0.32))
+			_append_sculpted_tube_segment(st, Vector3(0.0, 0.04, 0.0), Vector3(0.0, 0.17, 0.0), 0.042, 0.044, 8, Color(0.96, 0.74, 0.28), Color(1.0, 0.82, 0.38))
+			_append_sculpted_tube_segment(st, Vector3(0.0, 0.17, 0.0), Vector3(0.0, 0.23, 0.0), 0.054, 0.018, 8, Color(0.22, 0.24, 0.28), Color(0.68, 0.54, 0.24))
+		"ration":
+			_append_faceted_octahedron(st, Vector3(0.0, 0.055, 0.0), Vector3(0.135, 0.058, 0.120), Color(0.78, 0.52, 0.24))
+		"map":
+			_append_sculpted_tube_segment(st, Vector3(-0.14, 0.04, 0.0), Vector3(0.14, 0.04, 0.0), 0.032, 0.032, 10, Color(0.86, 0.78, 0.60), Color(0.82, 0.72, 0.52))
+		_:
+			_append_sculpted_tube_segment(st, Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.85, 0.0), 0.018, 0.014, 8, Color(0.42, 0.28, 0.16), Color(0.78, 0.82, 0.88))
+	st.generate_normals()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.72
+	root_n.add_child(_make_fp_array_mesh_instance("SculptedFallbackMesh_%s" % slot_key, st.commit(), mat))
+	return root_n
+
+
+func _make_fp_array_mesh_instance(node_name: String, mesh: ArrayMesh, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
-	mi.position = pos
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.metallic = metallic
-	mat.roughness = roughness
-	if emission_energy > 0.01:
-		mat.emission_enabled = true
-		mat.emission = emission_col
-		mat.emission_energy_multiplier = emission_energy
+	mi.mesh = mesh
 	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
 
-func _build_vm_sword() -> Node3D:
-	var root_n := Node3D.new()
-	root_n.name = "SwordModel"
-	root_n.rotation_degrees = Vector3(-16.0, -18.0, 10.0)
-	root_n.add_child(_make_vm_box("Grip", Vector3(0.032, 0.14, 0.032), Vector3(0.0, -0.07, 0.0), Color(0.28, 0.17, 0.10), 0.05, 0.82))
-	root_n.add_child(_make_vm_box("Pommel", Vector3(0.044, 0.036, 0.044), Vector3(0.0, -0.15, 0.0), Color(0.86, 0.68, 0.28), 0.85, 0.30))
-	root_n.add_child(_make_vm_box("Crossguard", Vector3(0.18, 0.028, 0.042), Vector3(0.0, 0.01, 0.0), Color(0.88, 0.70, 0.30), 0.85, 0.28))
-	root_n.add_child(_make_vm_box("Blade", Vector3(0.052, 0.56, 0.014), Vector3(0.0, 0.30, 0.0), Color(0.82, 0.86, 0.92), 0.90, 0.22))
-	root_n.add_child(_make_vm_box("FullerRune", Vector3(0.016, 0.40, 0.018), Vector3(0.0, 0.26, 0.0), Color(1.0, 0.66, 0.22), 0.4, 0.3, Color(1.0, 0.54, 0.16), 1.4))
-	root_n.add_child(_make_vm_box("Tip", Vector3(0.034, 0.09, 0.012), Vector3(0.0, 0.61, 0.0), Color(0.88, 0.91, 0.96), 0.92, 0.20))
-	return root_n
+func _append_sculpted_tube_segment(
+	st: SurfaceTool,
+	p0: Vector3,
+	p1: Vector3,
+	r0: float,
+	r1: float,
+	sides: int,
+	col0: Color,
+	col1: Color
+) -> void:
+	_append_sculpted_oval_limb(st, p0, p1, Vector2(r0, r0), Vector2(r1, r1), sides, col0, col1)
 
 
-func _build_vm_bucket() -> Node3D:
-	var root_n := Node3D.new()
-	root_n.name = "BucketModel"
-	root_n.position = Vector3(-0.04, -0.04, -0.04)
-	root_n.rotation_degrees = Vector3(14.0, -16.0, 4.0)
-	var oak := Color(0.48, 0.31, 0.17)
-	var iron := Color(0.24, 0.26, 0.30)
-	root_n.add_child(_make_vm_box("Base", Vector3(0.18, 0.024, 0.18), Vector3(0.0, -0.095, 0.0), oak, 0.0, 0.84))
-	root_n.add_child(_make_vm_box("StaveN", Vector3(0.20, 0.21, 0.022), Vector3(0.0, 0.0, -0.095), oak, 0.0, 0.82))
-	root_n.add_child(_make_vm_box("StaveS", Vector3(0.20, 0.21, 0.022), Vector3(0.0, 0.0, 0.095), oak, 0.0, 0.82))
-	root_n.add_child(_make_vm_box("StaveW", Vector3(0.022, 0.21, 0.18), Vector3(-0.095, 0.0, 0.0), oak.darkened(0.06), 0.0, 0.82))
-	root_n.add_child(_make_vm_box("StaveE", Vector3(0.022, 0.21, 0.18), Vector3(0.095, 0.0, 0.0), oak.darkened(0.06), 0.0, 0.82))
-	root_n.add_child(_make_vm_box("HoopLow", Vector3(0.214, 0.022, 0.214), Vector3(0.0, -0.055, 0.0), iron, 0.78, 0.42))
-	root_n.add_child(_make_vm_box("HoopHigh", Vector3(0.218, 0.022, 0.218), Vector3(0.0, 0.062, 0.0), iron, 0.78, 0.42))
-	root_n.add_child(_make_vm_box("Handle", Vector3(0.22, 0.018, 0.018), Vector3(0.0, 0.145, 0.0), iron, 0.8, 0.38))
-
-	_fp_bucket_water_mesh = MeshInstance3D.new()
-	_fp_bucket_water_mesh.name = "BucketWaterFill"
-	var wbox := BoxMesh.new()
-	wbox.size = Vector3(0.165, 0.032, 0.165)
-	_fp_bucket_water_mesh.mesh = wbox
-	_fp_bucket_water_mesh.position = Vector3(0.0, -0.06, 0.0)
-	_fp_bucket_water_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_fp_bucket_water_mat = StandardMaterial3D.new()
-	_fp_bucket_water_mat.albedo_color = Color(0.16, 0.62, 0.92, 0.84)
-	_fp_bucket_water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_fp_bucket_water_mat.roughness = 0.12
-	_fp_bucket_water_mat.emission_enabled = true
-	_fp_bucket_water_mat.emission = Color(0.12, 0.48, 0.76)
-	_fp_bucket_water_mat.emission_energy_multiplier = 0.45
-	_fp_bucket_water_mesh.material_override = _fp_bucket_water_mat
-	_fp_bucket_water_mesh.visible = (_fp_bucket_liters > 0.05)
-	root_n.add_child(_fp_bucket_water_mesh)
-	return root_n
-
-
-func _build_vm_staff(node_name: String, wood_col: Color, crystal_col: Color) -> Node3D:
-	var root_n := Node3D.new()
-	root_n.name = node_name
-	root_n.rotation_degrees = Vector3(-12.0, -14.0, 8.0)
-	root_n.add_child(_make_vm_box("Shaft", Vector3(0.032, 0.64, 0.032), Vector3(0.0, 0.12, 0.0), wood_col, 0.05, 0.78))
-	root_n.add_child(_make_vm_box("BrassCollar", Vector3(0.058, 0.055, 0.058), Vector3(0.0, 0.43, 0.0), Color(0.84, 0.66, 0.28), 0.82, 0.30))
-	root_n.add_child(_make_vm_box("ProngL", Vector3(0.016, 0.10, 0.016), Vector3(-0.034, 0.49, 0.0), Color(0.84, 0.66, 0.28), 0.82, 0.30))
-	root_n.add_child(_make_vm_box("ProngR", Vector3(0.016, 0.10, 0.016), Vector3(0.034, 0.49, 0.0), Color(0.84, 0.66, 0.28), 0.82, 0.30))
-	var orb := _make_vm_box("FocusCrystal", Vector3(0.068, 0.095, 0.068), Vector3(0.0, 0.52, 0.0), crystal_col, 0.15, 0.14, crystal_col, 2.0)
-	orb.rotation_degrees = Vector3(12.0, 45.0, 12.0)
-	root_n.add_child(orb)
-	return root_n
+func _append_sculpted_oval_limb(
+	st: SurfaceTool,
+	p0: Vector3,
+	p1: Vector3,
+	rad0: Vector2,
+	rad1: Vector2,
+	sides: int,
+	col0: Color,
+	col1: Color
+) -> void:
+	var axis: Vector3 = p1 - p0
+	if axis.length_squared() < 1e-9:
+		return
+	var fwd: Vector3 = axis.normalized()
+	var ref_up: Vector3 = Vector3.UP if absf(fwd.dot(Vector3.UP)) < 0.92 else Vector3.RIGHT
+	var right: Vector3 = fwd.cross(ref_up).normalized()
+	var up: Vector3 = right.cross(fwd).normalized()
+	var segs: int = maxi(5, sides)
+	var ring0: Array[Vector3] = []
+	var ring1: Array[Vector3] = []
+	for i: int in range(segs):
+		var a: float = TAU * float(i) / float(segs)
+		var ca: float = cos(a)
+		var sa: float = sin(a)
+		ring0.append(p0 + right * (ca * rad0.x) + up * (sa * rad0.y))
+		ring1.append(p1 + right * (ca * rad1.x) + up * (sa * rad1.y))
+	for i: int in range(segs):
+		var nxt: int = (i + 1) % segs
+		var shade: float = 0.90 + 0.10 * sin(TAU * float(i) / float(segs))
+		var c0 := Color(col0.r * shade, col0.g * shade, col0.b * shade, col0.a)
+		var c1 := Color(col1.r * shade, col1.g * shade, col1.b * shade, col1.a)
+		# Side quad (2 tris)
+		st.set_color(c0); st.add_vertex(ring0[i])
+		st.set_color(c0); st.add_vertex(ring0[nxt])
+		st.set_color(c1); st.add_vertex(ring1[nxt])
+		st.set_color(c0); st.add_vertex(ring0[i])
+		st.set_color(c1); st.add_vertex(ring1[nxt])
+		st.set_color(c1); st.add_vertex(ring1[i])
+		# Start cap
+		st.set_color(col0.darkened(0.08)); st.add_vertex(p0)
+		st.set_color(c0); st.add_vertex(ring0[nxt])
+		st.set_color(c0); st.add_vertex(ring0[i])
+		# End cap
+		st.set_color(col1.lightened(0.04)); st.add_vertex(p1)
+		st.set_color(c1); st.add_vertex(ring1[i])
+		st.set_color(c1); st.add_vertex(ring1[nxt])
 
 
-func _build_vm_pickaxe() -> Node3D:
-	var root_n := Node3D.new()
-	root_n.name = "PickaxeModel"
-	root_n.rotation_degrees = Vector3(-14.0, -24.0, 10.0)
-	root_n.add_child(_make_vm_box("Handle", Vector3(0.032, 0.56, 0.032), Vector3(0.0, 0.14, 0.0), Color(0.44, 0.28, 0.15), 0.0, 0.82))
-	root_n.add_child(_make_vm_box("Socket", Vector3(0.064, 0.064, 0.058), Vector3(0.0, 0.41, 0.0), Color(0.32, 0.35, 0.40), 0.84, 0.36))
-	var spike_f := _make_vm_box("FrontPick", Vector3(0.034, 0.042, 0.22), Vector3(0.0, 0.39, -0.11), Color(0.58, 0.63, 0.70), 0.88, 0.28)
-	spike_f.rotation_degrees = Vector3(16.0, 0.0, 0.0)
-	root_n.add_child(spike_f)
-	var spike_b := _make_vm_box("BackPick", Vector3(0.038, 0.048, 0.14), Vector3(0.0, 0.40, 0.08), Color(0.50, 0.55, 0.62), 0.86, 0.32)
-	spike_b.rotation_degrees = Vector3(-12.0, 0.0, 0.0)
-	root_n.add_child(spike_b)
-	return root_n
+func _append_faceted_octahedron(st: SurfaceTool, center: Vector3, radii: Vector3, col: Color) -> void:
+	var top := center + Vector3(0.0, radii.y, 0.0)
+	var bot := center + Vector3(0.0, -radii.y, 0.0)
+	var eq: Array[Vector3] = [
+		center + Vector3(radii.x, 0.0, 0.0),
+		center + Vector3(0.0, 0.0, radii.z),
+		center + Vector3(-radii.x, 0.0, 0.0),
+		center + Vector3(0.0, 0.0, -radii.z),
+	]
+	var col_hi: Color = col.lightened(0.14)
+	var col_lo: Color = col.darkened(0.14)
+	for i: int in range(4):
+		var nxt: int = (i + 1) % 4
+		st.set_color(col_hi); st.add_vertex(top)
+		st.set_color(col); st.add_vertex(eq[nxt])
+		st.set_color(col); st.add_vertex(eq[i])
+		st.set_color(col_lo); st.add_vertex(bot)
+		st.set_color(col); st.add_vertex(eq[i])
+		st.set_color(col); st.add_vertex(eq[nxt])
 
 
-func _build_vm_ration() -> Node3D:
-	var root_n := Node3D.new()
-	root_n.name = "RationModel"
-	root_n.position = Vector3(-0.04, -0.02, -0.02)
-	root_n.add_child(_make_vm_box("WrapCloth", Vector3(0.14, 0.025, 0.14), Vector3(0.0, -0.02, 0.0), Color(0.76, 0.70, 0.56), 0.0, 0.90))
-	root_n.add_child(_make_vm_box("HearthBread", Vector3(0.12, 0.065, 0.11), Vector3(0.0, 0.025, 0.0), Color(0.78, 0.52, 0.24), 0.0, 0.78))
-	return root_n
+func _parse_fp_vec3(raw: Variant, fallback: Vector3) -> Vector3:
+	if raw is Vector3:
+		return raw as Vector3
+	if raw is Array and (raw as Array).size() >= 3:
+		var a: Array = raw as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	if raw is Dictionary:
+		var d: Dictionary = raw as Dictionary
+		return Vector3(float(d.get("x", fallback.x)), float(d.get("y", fallback.y)), float(d.get("z", fallback.z)))
+	return fallback
 
 
-func _build_vm_lantern() -> Node3D:
-	var root_n := Node3D.new()
-	root_n.name = "LanternModel"
-	root_n.position = Vector3(-0.02, -0.02, -0.04)
-	var iron := Color(0.20, 0.22, 0.25)
-	root_n.add_child(_make_vm_box("LanternBase", Vector3(0.11, 0.025, 0.11), Vector3(0.0, -0.08, 0.0), iron, 0.80, 0.42))
-	root_n.add_child(_make_vm_box("LanternCap", Vector3(0.12, 0.032, 0.12), Vector3(0.0, 0.085, 0.0), iron, 0.80, 0.42))
-	root_n.add_child(_make_vm_box("AmberCore", Vector3(0.078, 0.135, 0.078), Vector3(0.0, 0.0, 0.0), Color(1.0, 0.78, 0.34), 0.1, 0.15, Color(1.0, 0.66, 0.20), 2.2))
-	return root_n
+func _parse_fp_color(raw: Variant, fallback: Color) -> Color:
+	if raw is Color:
+		return raw as Color
+	if raw is Array and (raw as Array).size() >= 3:
+		var a: Array = raw as Array
+		var alpha: float = float(a[3]) if a.size() >= 4 else 1.0
+		return Color(float(a[0]), float(a[1]), float(a[2]), alpha)
+	return fallback
 
 
-func _build_vm_map() -> Node3D:
-	var root_n := Node3D.new()
-	root_n.name = "MapScrollModel"
-	root_n.rotation_degrees = Vector3(18.0, -14.0, 6.0)
-	root_n.add_child(_make_vm_box("Parchment", Vector3(0.22, 0.16, 0.012), Vector3(0.0, 0.02, 0.0), Color(0.88, 0.80, 0.62), 0.0, 0.88))
-	root_n.add_child(_make_vm_box("RollerL", Vector3(0.024, 0.19, 0.024), Vector3(-0.115, 0.02, 0.0), Color(0.42, 0.26, 0.14), 0.0, 0.80))
-	root_n.add_child(_make_vm_box("RollerR", Vector3(0.024, 0.19, 0.024), Vector3(0.115, 0.02, 0.0), Color(0.42, 0.26, 0.14), 0.0, 0.80))
-	root_n.add_child(_make_vm_box("WaxSeal", Vector3(0.028, 0.028, 0.018), Vector3(0.05, -0.02, 0.008), Color(0.76, 0.16, 0.14), 0.1, 0.45))
-	return root_n
+func _vec3_to_arr(v: Vector3) -> Array[float]:
+	return [snappedf(v.x, 0.0001), snappedf(v.y, 0.0001), snappedf(v.z, 0.0001)]
 
 
-func _build_vm_empty_hand() -> Node3D:
-	var root_n := Node3D.new()
-	root_n.name = "EmptyHandModel"
-	root_n.position = Vector3(0.02, -0.06, 0.04)
-	root_n.rotation_degrees = Vector3(-22.0, -18.0, 8.0)
-	root_n.add_child(_make_vm_box("ForearmSleeve", Vector3(0.085, 0.18, 0.085), Vector3(0.0, -0.08, 0.04), Color(0.24, 0.34, 0.50), 0.0, 0.82))
-	root_n.add_child(_make_vm_box("GloveCuff", Vector3(0.094, 0.045, 0.094), Vector3(0.0, 0.02, 0.02), Color(0.36, 0.22, 0.13), 0.05, 0.78))
-	root_n.add_child(_make_vm_box("GlovedFist", Vector3(0.078, 0.088, 0.082), Vector3(0.0, 0.085, 0.0), Color(0.32, 0.20, 0.12), 0.05, 0.76))
-	return root_n
+func _transform_to_arr12(xf: Transform3D) -> Array[float]:
+	return [
+		snappedf(xf.basis.x.x, 0.0001), snappedf(xf.basis.x.y, 0.0001), snappedf(xf.basis.x.z, 0.0001),
+		snappedf(xf.basis.y.x, 0.0001), snappedf(xf.basis.y.y, 0.0001), snappedf(xf.basis.y.z, 0.0001),
+		snappedf(xf.basis.z.x, 0.0001), snappedf(xf.basis.z.y, 0.0001), snappedf(xf.basis.z.z, 0.0001),
+		snappedf(xf.origin.x, 0.0001), snappedf(xf.origin.y, 0.0001), snappedf(xf.origin.z, 0.0001),
+	]
+
+
+func _aabb_to_dict(b: AABB) -> Dictionary:
+	return {
+		"min": _vec3_to_arr(b.position),
+		"max": _vec3_to_arr(b.position + b.size),
+		"size": _vec3_to_arr(b.size),
+	}
+
+
+func _relative_transform_to_fp_root(target: Node3D) -> Transform3D:
+	if target == null or not is_instance_valid(target):
+		return Transform3D.IDENTITY
+	var chain: Array[Transform3D] = []
+	var cur: Node = target
+	while cur != null and cur != _fp_viewmodel_root:
+		if cur is Node3D:
+			chain.append((cur as Node3D).transform)
+		cur = cur.get_parent()
+	var acc: Transform3D = Transform3D.IDENTITY
+	for i: int in range(chain.size() - 1, -1, -1):
+		acc = acc * chain[i]
+	return acc
+
+
+func _compute_local_aabb(root_node: Node3D) -> AABB:
+	var state: Dictionary = {"has_any": false, "aabb": AABB()}
+	_accumulate_fp_aabb(root_node, Transform3D.IDENTITY, state, false)
+	return state["aabb"] as AABB if bool(state["has_any"]) else AABB()
+
+
+func _compute_fp_camera_space_aabb(target: Node3D) -> AABB:
+	if target == null or not is_instance_valid(target):
+		return AABB()
+	var base_xf: Transform3D = _relative_transform_to_fp_root(target)
+	var state: Dictionary = {"has_any": false, "aabb": AABB()}
+	_accumulate_fp_aabb(target, base_xf, state, true)
+	return state["aabb"] as AABB if bool(state["has_any"]) else AABB()
+
+
+func _accumulate_fp_aabb(node: Node, cur_xf: Transform3D, state: Dictionary, skip_hidden: bool) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if (not skip_hidden or mi.visible) and mi.mesh != null:
+			var lb: AABB = mi.mesh.get_aabb()
+			if lb.size.length_squared() > 1e-9:
+				var wb: AABB = cur_xf * lb
+				if not bool(state["has_any"]):
+					state["aabb"] = wb
+					state["has_any"] = true
+				else:
+					state["aabb"] = (state["aabb"] as AABB).merge(wb)
+	for child: Node in node.get_children():
+		if child is Node3D:
+			var c3: Node3D = child as Node3D
+			if skip_hidden and not c3.visible:
+				continue
+			_accumulate_fp_aabb(c3, cur_xf * c3.transform, state, skip_hidden)
+		else:
+			_accumulate_fp_aabb(child, cur_xf, state, skip_hidden)
+
+
+func _count_mesh_instances(root_node: Node, visible_only: bool) -> int:
+	if root_node == null or not is_instance_valid(root_node):
+		return 0
+	var count: int = 0
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if visible_only and cur is Node3D and not (cur as Node3D).visible:
+			continue
+		if cur is MeshInstance3D:
+			count += 1
+		for child: Node in cur.get_children():
+			stack.append(child)
+	return count
+
+
+func _count_box_meshes(root_node: Node) -> int:
+	if root_node == null or not is_instance_valid(root_node):
+		return 0
+	var count: int = 0
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.mesh is BoxMesh:
+				count += 1
+		for child: Node in cur.get_children():
+			stack.append(child)
+	return count
+
+
+func _count_colliders(root_node: Node) -> int:
+	if root_node == null or not is_instance_valid(root_node):
+		return 0
+	var count: int = 0
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is CollisionObject3D or cur is CollisionShape3D:
+			count += 1
+		for child: Node in cur.get_children():
+			stack.append(child)
+	return count
 
 
 func _normalize_viewmodel_item_id(raw_id: String) -> String:
@@ -1318,18 +2347,101 @@ func _viewmodel_name_for_id(norm_id: String) -> String:
 	return "空手"
 
 
+func _sample_fp_action_timeline() -> Dictionary:
+	if _fp_action_timer <= 0.0 or _fp_action_duration <= 0.001 or _fp_action_timeline.is_empty():
+		_fp_action_phase = "idle"
+		return {"pos": Vector3.ZERO, "rot": Vector3.ZERO, "curl_delta": 0.0, "phase": "idle"}
+
+	var elapsed: float = clampf(_fp_action_duration - _fp_action_timer, 0.0, _fp_action_duration)
+	_fp_action_elapsed = elapsed
+
+	var t_wind: float = maxf(0.01, float(_fp_action_timeline.get("windup_sec", 0.06)))
+	var t_strike: float = maxf(0.01, float(_fp_action_timeline.get("strike_sec", 0.09)))
+	var t_follow: float = maxf(0.01, float(_fp_action_timeline.get("follow_through_sec", 0.06)))
+	var t_rec: float = maxf(0.01, float(_fp_action_timeline.get("recovery_sec", 0.09)))
+
+	var f0_p: Vector3 = _parse_fp_vec3(_fp_action_timeline.get("frame0_pos", null), _fp_action_kick_pos)
+	var f0_r: Vector3 = _parse_fp_vec3(_fp_action_timeline.get("frame0_rot_deg", null), Vector3.ZERO)
+	var w_p: Vector3 = _parse_fp_vec3(_fp_action_timeline.get("windup_pos", null), f0_p)
+	var w_r: Vector3 = _parse_fp_vec3(_fp_action_timeline.get("windup_rot_deg", null), f0_r)
+	var s_p: Vector3 = _parse_fp_vec3(_fp_action_timeline.get("strike_pos", null), w_p)
+	var s_r: Vector3 = _parse_fp_vec3(_fp_action_timeline.get("strike_rot_deg", null), w_r)
+	var ft_p: Vector3 = _parse_fp_vec3(_fp_action_timeline.get("follow_through_pos", null), s_p)
+	var ft_r: Vector3 = _parse_fp_vec3(_fp_action_timeline.get("follow_through_rot_deg", null), s_r)
+	var curl_max: float = float(_fp_action_timeline.get("hand_curl_delta", 0.0))
+
+	var out_p := Vector3.ZERO
+	var out_r_deg := Vector3.ZERO
+	var out_curl: float = 0.0
+
+	if elapsed <= 0.0005:
+		_fp_action_phase = "frame0"
+		out_p = f0_p
+		out_r_deg = f0_r
+		out_curl = curl_max * 0.45
+	elif elapsed <= t_wind:
+		_fp_action_phase = "windup"
+		var u: float = smoothstep(0.0, 1.0, elapsed / t_wind)
+		out_p = f0_p.lerp(w_p, u)
+		out_r_deg = f0_r.lerp(w_r, u)
+		out_curl = lerpf(curl_max * 0.45, curl_max * 0.70, u)
+	elif elapsed <= t_wind + t_strike:
+		_fp_action_phase = "strike"
+		var u: float = clampf((elapsed - t_wind) / t_strike, 0.0, 1.0)
+		var snap_u: float = 1.0 - pow(1.0 - u, 2.4)
+		out_p = w_p.lerp(s_p, snap_u)
+		out_r_deg = w_r.lerp(s_r, snap_u)
+		out_curl = lerpf(curl_max * 0.70, curl_max, snap_u)
+	elif elapsed <= t_wind + t_strike + t_follow:
+		_fp_action_phase = "follow_through"
+		var u: float = smoothstep(0.0, 1.0, (elapsed - t_wind - t_strike) / t_follow)
+		out_p = s_p.lerp(ft_p, u)
+		out_r_deg = s_r.lerp(ft_r, u)
+		out_curl = lerpf(curl_max, curl_max * 0.75, u)
+	else:
+		_fp_action_phase = "recovery"
+		var rem_t: float = clampf((elapsed - t_wind - t_strike - t_follow) / t_rec, 0.0, 1.0)
+		var u: float = smoothstep(0.0, 1.0, rem_t)
+		out_p = ft_p.lerp(Vector3.ZERO, u)
+		out_r_deg = ft_r.lerp(Vector3.ZERO, u)
+		out_curl = lerpf(curl_max * 0.75, 0.0, u)
+
+	return {
+		"pos": out_p,
+		"rot": Vector3(deg_to_rad(out_r_deg.x), deg_to_rad(out_r_deg.y), deg_to_rad(out_r_deg.z)),
+		"curl_delta": out_curl,
+		"phase": _fp_action_phase,
+	}
+
+
 func _apply_viewmodel_transform_now() -> void:
 	if _fp_viewmodel_rig == null or not is_instance_valid(_fp_viewmodel_rig):
 		return
-	var kick_t: float = 0.0
-	if _fp_action_timer > 0.0 and _fp_action_duration > 0.001:
-		# Fast frame-0 snap peaking immediately and decaying smoothly
-		var norm_rem: float = clampf(_fp_action_timer / _fp_action_duration, 0.0, 1.0)
-		kick_t = sin(norm_rem * PI * 0.5)
-	var bob_pos := Vector3(_walk_bob_offset_x * 0.85, _walk_bob_offset_y * 0.65, 0.0)
-	var sway_pos := Vector3(_fp_look_sway.x, _fp_look_sway.y, 0.0)
-	_fp_viewmodel_rig.position = _fp_rest_pos + bob_pos + sway_pos + _fp_action_kick_pos * kick_t
-	_fp_viewmodel_rig.rotation = _fp_action_kick_rot * kick_t + Vector3(_fp_look_sway.y * 2.2, _fp_look_sway.x * 2.6, -_walk_bob_offset_x * 1.4)
+	var sampled: Dictionary = _sample_fp_action_timeline()
+	var act_pos: Vector3 = sampled["pos"] as Vector3
+	var act_rot: Vector3 = sampled["rot"] as Vector3
+	var curl_delta: float = float(sampled.get("curl_delta", 0.0))
+
+	var bob_pos := Vector3.ZERO
+	var sway_pos := Vector3.ZERO
+	var breath_pos := Vector3.ZERO
+	if _fp_viewmodel_bob_enabled:
+		bob_pos = Vector3(_walk_bob_offset_x * 0.75, _walk_bob_offset_y * 0.58, 0.0)
+		sway_pos = Vector3(_fp_look_sway.x, _fp_look_sway.y, 0.0)
+		breath_pos = Vector3(
+			cos(_fp_idle_breath_phase * 0.85) * 0.0022,
+			sin(_fp_idle_breath_phase * 1.7) * 0.0032,
+			0.0
+		)
+
+	# Gently lower held weapon while sprinting without obscuring center sightline
+	var sprint_pos := Vector3(-0.022, -0.052, 0.018) * _fp_sprint_blend
+	var sprint_rot := Vector3(deg_to_rad(-10.0), deg_to_rad(14.0), deg_to_rad(10.0)) * _fp_sprint_blend
+
+	_fp_viewmodel_rig.position = _fp_rest_pos + bob_pos + sway_pos + breath_pos + sprint_pos + act_pos
+	var sway_rot := Vector3(_fp_look_sway.y * 2.0, _fp_look_sway.x * 2.4, -_walk_bob_offset_x * 1.2) if _fp_viewmodel_bob_enabled else Vector3.ZERO
+	_fp_viewmodel_rig.rotation = act_rot + sprint_rot + sway_rot
+	_apply_fp_hand_pose(_fp_active_hand_pose, curl_delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1437,6 +2549,7 @@ func _physics_process(delta: float) -> void:
 
 	var is_moving: bool = input_vec.length_squared() > 0.001
 	var wants_sprint: bool = Input.is_physical_key_pressed(KEY_SHIFT) and is_moving and _stamina > 2.0 and _locomotion_state != LocomotionState.ROLLING
+	_fp_is_sprinting = wants_sprint
 	var move_speed: float = sprint_speed if wants_sprint else walk_speed
 	if _is_turn_based:
 		move_speed *= 0.65
@@ -1597,13 +2710,20 @@ func _tick_camera_juice(delta: float) -> void:
 		var bob_x: float = _walk_bob_offset_x if is_first_person() else 0.0
 		spring_arm.position = Vector3(bob_x, base_h + _camera_step_offset_y + bob_y, 0.0)
 
+	_fp_idle_breath_phase += maxf(0.0, delta) * 1.4
+	var target_sprint: float = 1.0 if (_fp_is_sprinting and is_first_person()) else 0.0
+	_fp_sprint_blend = lerpf(_fp_sprint_blend, target_sprint, clampf(delta * 8.0, 0.0, 1.0))
+
 	if _fp_action_timer > 0.0:
 		_fp_action_timer = maxf(0.0, _fp_action_timer - delta)
 		if _fp_action_timer <= 0.0:
 			_fp_action_kind = ""
+			_fp_action_phase = "idle"
+			_fp_action_elapsed = 0.0
 	if _fp_look_sway.length_squared() > 1e-6:
 		_fp_look_sway = _fp_look_sway.lerp(Vector2.ZERO, clampf(delta * 10.0, 0.0, 1.0))
 	_apply_viewmodel_transform_now()
+	_sync_fp_focal_lights()
 
 	if _shake_intensity > 0.0:
 		_shake_phase += delta * 58.0
@@ -1734,12 +2854,13 @@ func _apply_camera_preset(index: int, emit_signal: bool) -> void:
 		spring_arm.position = Vector3(0.0, height_val + _camera_step_offset_y, 0.0)
 	if camera != null:
 		camera.fov = fov_val
-		camera.near = 0.06 if mode_val == 0 else 0.08
+		camera.near = 0.05 if mode_val == 0 else 0.08
 	if _combat_camera != null and _combat_camera.has_method("set_mode"):
 		_combat_camera.call("set_mode", mode_val)
 	_sync_avatar_shadow_mode()
 	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
 		_fp_viewmodel_root.visible = (mode_val == 0)
+	_sync_fp_focal_lights()
 	if emit_signal:
 		var pname: String = str(preset.get("name", "第一人称"))
 		camera_distance_changed.emit(pname, length_val)
