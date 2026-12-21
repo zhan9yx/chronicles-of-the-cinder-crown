@@ -22,6 +22,7 @@ pub mod golden_replay;
 pub mod hydro;
 pub mod kernel;
 pub mod material;
+pub mod micro_landscape;
 pub mod outfit;
 pub mod party;
 pub mod personality;
