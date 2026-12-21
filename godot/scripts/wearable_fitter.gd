@@ -5,6 +5,13 @@ extends Node
 ## Attaches garments and equipment to BoneAttachment3D on a target Skeleton3D
 ## (or procedural fallback anchors) and integrates damped velocity/wind swing
 ## with capsule anti-clipping constraints.
+##
+## Compatible with AvatarRig (20-bone dot-camelCase), hero_body_* (25-bone
+## snake_case), Race16 (16-bone), and fp_first_person_arms_hands (11-bone
+## bilateral foreground arm/hand rig in dot-case or snake_case) with 0 root
+## bone fallbacks.
+
+signal on_outfit_changed(summary: Dictionary)
 
 const SLOT_BONE_CANDIDATES: Dictionary = {
 	"head": ["head", "Head", "mixamorig:Head", "neck", "neck_0"],
@@ -16,38 +23,74 @@ const SLOT_BONE_CANDIDATES: Dictionary = {
 	"scarf": ["neck", "Neck", "neck_0", "mixamorig:Neck", "chest", "torso", "spine"],
 	"cape": ["chest", "Chest", "torso", "Torso", "spine_upper", "Spine2", "spine", "Spine", "neck", "neck_0"],
 	"cloak": ["chest", "Chest", "torso", "Torso", "spine_upper", "Spine2", "spine", "Spine", "neck", "neck_0"],
+	"mantle": ["chest", "Chest", "torso", "Torso", "spine_upper", "Spine2", "spine", "Spine", "neck", "neck_0"],
 	"back": ["chest", "Chest", "torso", "Torso", "spine_upper", "Spine2", "spine", "Spine"],
 	"banner": ["chest", "Chest", "torso", "Torso", "spine_upper", "Spine2", "spine", "Spine", "neck", "neck_0"],
 	"torso": ["torso", "Torso", "chest", "Chest", "Spine2", "spine", "Spine", "Spine1"],
 	"chest": ["chest", "Chest", "Spine2", "torso", "Torso", "spine", "Spine"],
+	"coat": ["chest", "Chest", "torso", "Torso", "Spine2", "spine", "Spine"],
+	"surcoat": ["chest", "Chest", "torso", "Torso", "Spine2", "spine", "Spine"],
+	"tunic": ["chest", "Chest", "torso", "Torso", "Spine2", "spine", "Spine"],
+	"vest": ["chest", "Chest", "torso", "Torso", "Spine2", "spine", "Spine"],
+	"armor": ["chest", "Chest", "torso", "Torso", "Spine2", "spine", "Spine"],
+	"chestplate": ["chest", "Chest", "torso", "Torso", "Spine2", "spine", "Spine"],
 	"spine": ["spine", "Spine", "Spine1", "torso", "Torso", "chest", "Chest", "pelvis"],
 	"pelvis": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
 	"skirt": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
 	"waist": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
 	"belt": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
 	"sash": ["pelvis", "Pelvis", "hips", "Hips", "mixamorig:Hips", "spine", "torso"],
-	"shoulder_l": ["shoulder_L", "shoulder.L", "LeftShoulder", "mixamorig:LeftShoulder", "upper_arm_L", "upperArm.L", "arm_L_upper", "LeftArm", "chest", "torso", "spine"],
-	"shoulder_r": ["shoulder_R", "shoulder.R", "RightShoulder", "mixamorig:RightShoulder", "upper_arm_R", "upperArm.R", "arm_R_upper", "RightArm", "chest", "torso", "spine"],
-	"upper_arm_l": ["upper_arm_L", "upperArm.L", "arm_L_upper", "LeftArm", "mixamorig:LeftArm", "shoulder_L", "shoulder.L", "chest", "torso", "spine"],
-	"upper_arm_r": ["upper_arm_R", "upperArm.R", "arm_R_upper", "RightArm", "mixamorig:RightArm", "shoulder_R", "shoulder.R", "chest", "torso", "spine"],
-	"arm_l_upper": ["upper_arm_L", "arm_L_upper", "upperArm.L", "LeftArm", "mixamorig:LeftArm", "shoulder_L", "shoulder.L", "chest", "torso", "spine"],
-	"arm_r_upper": ["upper_arm_R", "arm_R_upper", "upperArm.R", "RightArm", "mixamorig:RightArm", "shoulder_R", "shoulder.R", "chest", "torso", "spine"],
-	"forearm_l": ["forearm_L", "forearm.L", "arm_L_lower", "LeftForeArm", "mixamorig:LeftForeArm", "upper_arm_L", "upperArm.L", "arm_L_upper", "chest", "torso"],
-	"forearm_r": ["forearm_R", "forearm.R", "arm_R_lower", "RightForeArm", "mixamorig:RightForeArm", "upper_arm_R", "upperArm.R", "arm_R_upper", "chest", "torso"],
-	"arm_l_lower": ["forearm_L", "arm_L_lower", "forearm.L", "LeftForeArm", "mixamorig:LeftForeArm", "upper_arm_L", "arm_L_upper", "chest", "torso"],
-	"arm_r_lower": ["forearm_R", "arm_R_lower", "forearm.R", "RightForeArm", "mixamorig:RightForeArm", "upper_arm_R", "arm_R_upper", "chest", "torso"],
-	"hand_l": ["hand_L", "hand.L", "LeftHand", "mixamorig:LeftHand", "paw_FL", "forearm_L", "forearm.L", "arm_L_lower", "upper_arm_L", "arm_L_upper", "chest", "torso"],
-	"hand_r": ["hand_R", "hand.R", "RightHand", "mixamorig:RightHand", "paw_FR", "forearm_R", "forearm.R", "arm_R_lower", "upper_arm_R", "arm_R_upper", "chest", "torso"],
+	"shoulder_l": ["shoulder_L", "shoulder.L", "LeftShoulder", "mixamorig:LeftShoulder", "upper_arm_L", "upperArm.L", "arm_L_upper", "LeftArm", "chest", "torso", "spine", "forearm_L", "forearm.L"],
+	"shoulder_r": ["shoulder_R", "shoulder.R", "RightShoulder", "mixamorig:RightShoulder", "upper_arm_R", "upperArm.R", "arm_R_upper", "RightArm", "chest", "torso", "spine", "forearm_R", "forearm.R"],
+	"upper_arm_l": ["upper_arm_L", "upperArm.L", "arm_L_upper", "LeftArm", "mixamorig:LeftArm", "shoulder_L", "shoulder.L", "chest", "torso", "spine", "forearm_L", "forearm.L"],
+	"upper_arm_r": ["upper_arm_R", "upperArm.R", "arm_R_upper", "RightArm", "mixamorig:RightArm", "shoulder_R", "shoulder.R", "chest", "torso", "spine", "forearm_R", "forearm.R"],
+	"arm_l_upper": ["upper_arm_L", "arm_L_upper", "upperArm.L", "LeftArm", "mixamorig:LeftArm", "shoulder_L", "shoulder.L", "chest", "torso", "spine", "forearm_L", "forearm.L"],
+	"arm_r_upper": ["upper_arm_R", "arm_R_upper", "upperArm.R", "RightArm", "mixamorig:RightArm", "shoulder_R", "shoulder.R", "chest", "torso", "spine", "forearm_R", "forearm.R"],
+	"forearm_l": ["forearm_L", "forearm.L", "arm_L_lower", "LeftForeArm", "mixamorig:LeftForeArm", "wrist_L", "wrist.L", "upper_arm_L", "upperArm.L", "arm_L_upper", "chest", "torso"],
+	"forearm_r": ["forearm_R", "forearm.R", "arm_R_lower", "RightForeArm", "mixamorig:RightForeArm", "wrist_R", "wrist.R", "upper_arm_R", "upperArm.R", "arm_R_upper", "chest", "torso"],
+	"arm_l_lower": ["forearm_L", "arm_L_lower", "forearm.L", "LeftForeArm", "mixamorig:LeftForeArm", "wrist_L", "wrist.L", "upper_arm_L", "arm_L_upper", "chest", "torso"],
+	"arm_r_lower": ["forearm_R", "arm_R_lower", "forearm.R", "RightForeArm", "mixamorig:RightForeArm", "wrist_R", "wrist.R", "upper_arm_R", "arm_R_upper", "chest", "torso"],
+	"bracer_l": ["forearm_L", "forearm.L", "arm_L_lower", "LeftForeArm", "mixamorig:LeftForeArm", "wrist_L", "wrist.L", "hand_L", "hand.L"],
+	"bracer_r": ["forearm_R", "forearm.R", "arm_R_lower", "RightForeArm", "mixamorig:RightForeArm", "wrist_R", "wrist.R", "hand_R", "hand.R"],
+	"bracer": ["forearm_R", "forearm.R", "arm_R_lower", "forearm_L", "forearm.L", "arm_L_lower", "wrist_R", "wrist.R"],
+	"vambrace_l": ["forearm_L", "forearm.L", "arm_L_lower", "LeftForeArm", "mixamorig:LeftForeArm", "wrist_L", "wrist.L", "hand_L", "hand.L"],
+	"vambrace_r": ["forearm_R", "forearm.R", "arm_R_lower", "RightForeArm", "mixamorig:RightForeArm", "wrist_R", "wrist.R", "hand_R", "hand.R"],
+	"vambrace": ["forearm_R", "forearm.R", "arm_R_lower", "forearm_L", "forearm.L", "arm_L_lower", "wrist_R", "wrist.R"],
+	"sleeve_l": ["forearm_L", "forearm.L", "arm_L_lower", "upper_arm_L", "upperArm.L", "arm_L_upper", "wrist_L", "wrist.L"],
+	"sleeve_r": ["forearm_R", "forearm.R", "arm_R_lower", "upper_arm_R", "upperArm.R", "arm_R_upper", "wrist_R", "wrist.R"],
+	"sleeve": ["forearm_R", "forearm.R", "arm_R_lower", "forearm_L", "forearm.L", "arm_L_lower"],
+	"cuff_l": ["wrist_L", "wrist.L", "forearm_L", "forearm.L", "arm_L_lower", "hand_L", "hand.L"],
+	"cuff_r": ["wrist_R", "wrist.R", "forearm_R", "forearm.R", "arm_R_lower", "hand_R", "hand.R"],
+	"wrist_l": ["wrist_L", "wrist.L", "forearm_L", "forearm.L", "arm_L_lower", "hand_L", "hand.L"],
+	"wrist_r": ["wrist_R", "wrist.R", "forearm_R", "forearm.R", "arm_R_lower", "hand_R", "hand.R"],
+	"hand_l": ["hand_L", "hand.L", "LeftHand", "mixamorig:LeftHand", "paw_FL", "wrist_L", "wrist.L", "forearm_L", "forearm.L", "arm_L_lower", "upper_arm_L", "arm_L_upper", "chest", "torso"],
+	"hand_r": ["hand_R", "hand.R", "RightHand", "mixamorig:RightHand", "paw_FR", "wrist_R", "wrist.R", "forearm_R", "forearm.R", "arm_R_lower", "upper_arm_R", "arm_R_upper", "chest", "torso"],
+	"glove_l": ["hand_L", "hand.L", "wrist_L", "wrist.L", "forearm_L", "forearm.L", "arm_L_lower"],
+	"glove_r": ["hand_R", "hand.R", "wrist_R", "wrist.R", "forearm_R", "forearm.R", "arm_R_lower"],
+	"gauntlet_l": ["hand_L", "hand.L", "forearm_L", "forearm.L", "arm_L_lower", "wrist_L", "wrist.L"],
+	"gauntlet_r": ["hand_R", "hand.R", "forearm_R", "forearm.R", "arm_R_lower", "wrist_R", "wrist.R"],
+	"thumb_l": ["thumb_L", "thumb.L", "hand_L", "hand.L", "wrist_L", "wrist.L", "forearm_L", "forearm.L", "arm_L_lower"],
+	"thumb_r": ["thumb_R", "thumb.R", "hand_R", "hand.R", "wrist_R", "wrist.R", "forearm_R", "forearm.R", "arm_R_lower"],
+	"fingers_l": ["fingers_L", "fingers.L", "hand_L", "hand.L", "wrist_L", "wrist.L", "forearm_L", "forearm.L", "arm_L_lower"],
+	"fingers_r": ["fingers_R", "fingers.R", "hand_R", "hand.R", "wrist_R", "wrist.R", "forearm_R", "forearm.R", "arm_R_lower"],
 	"thigh_l": ["thigh_L", "thigh.L", "leg_L_upper", "LeftUpLeg", "mixamorig:LeftUpLeg", "leg_BL_upper", "pelvis", "hips"],
 	"thigh_r": ["thigh_R", "thigh.R", "leg_R_upper", "RightUpLeg", "mixamorig:RightUpLeg", "leg_BR_upper", "pelvis", "hips"],
 	"leg_l_upper": ["thigh_L", "leg_L_upper", "thigh.L", "LeftUpLeg", "mixamorig:LeftUpLeg", "leg_BL_upper", "pelvis", "hips"],
 	"leg_r_upper": ["thigh_R", "leg_R_upper", "thigh.R", "RightUpLeg", "mixamorig:RightUpLeg", "leg_BR_upper", "pelvis", "hips"],
+	"pants_l": ["thigh_L", "thigh.L", "leg_L_upper", "pelvis", "hips"],
+	"pants_r": ["thigh_R", "thigh.R", "leg_R_upper", "pelvis", "hips"],
+	"trousers_l": ["thigh_L", "thigh.L", "leg_L_upper", "pelvis", "hips"],
+	"trousers_r": ["thigh_R", "thigh.R", "leg_R_upper", "pelvis", "hips"],
 	"shin_l": ["shin_L", "shin.L", "leg_L_lower", "LeftLeg", "mixamorig:LeftLeg", "leg_BL_lower", "thigh_L", "thigh.L", "leg_L_upper", "pelvis"],
 	"shin_r": ["shin_R", "shin.R", "leg_R_lower", "RightLeg", "mixamorig:RightLeg", "leg_BR_lower", "thigh_R", "thigh.R", "leg_R_upper", "pelvis"],
 	"leg_l_lower": ["shin_L", "leg_L_lower", "shin.L", "LeftLeg", "mixamorig:LeftLeg", "leg_BL_lower", "thigh_L", "leg_L_upper", "pelvis"],
 	"leg_r_lower": ["shin_R", "leg_R_lower", "shin.R", "RightLeg", "mixamorig:RightLeg", "leg_BR_lower", "thigh_R", "leg_R_upper", "pelvis"],
+	"greaves_l": ["shin_L", "shin.L", "leg_L_lower", "thigh_L", "thigh.L", "pelvis"],
+	"greaves_r": ["shin_R", "shin.R", "leg_R_lower", "thigh_R", "thigh.R", "pelvis"],
 	"foot_l": ["foot_L", "foot.L", "LeftFoot", "mixamorig:LeftFoot", "shin_L", "shin.L", "leg_L_lower", "pelvis"],
 	"foot_r": ["foot_R", "foot.R", "RightFoot", "mixamorig:RightFoot", "shin_R", "shin.R", "leg_R_lower", "pelvis"],
+	"boots_l": ["foot_L", "foot.L", "shin_L", "shin.L", "leg_L_lower", "pelvis"],
+	"boots_r": ["foot_R", "foot.R", "shin_R", "shin.R", "leg_R_lower", "pelvis"],
 }
 
 const BODY_ARCHETYPE_SCALES: Dictionary = {
@@ -75,8 +118,20 @@ const SLOT_FALLBACK_OFFSETS: Dictionary = {
 	"upper_arm_r": Vector3(0.30, 1.22, 0.0),
 	"forearm_l": Vector3(-0.34, 1.02, 0.06),
 	"forearm_r": Vector3(0.34, 1.02, 0.06),
+	"bracer_l": Vector3(-0.34, 1.00, 0.06),
+	"bracer_r": Vector3(0.34, 1.00, 0.06),
+	"vambrace_l": Vector3(-0.34, 1.00, 0.06),
+	"vambrace_r": Vector3(0.34, 1.00, 0.06),
+	"sleeve_l": Vector3(-0.32, 1.12, 0.02),
+	"sleeve_r": Vector3(0.32, 1.12, 0.02),
+	"wrist_l": Vector3(-0.36, 0.96, 0.10),
+	"wrist_r": Vector3(0.36, 0.96, 0.10),
 	"hand_l": Vector3(-0.38, 0.92, 0.14),
 	"hand_r": Vector3(0.38, 0.92, 0.14),
+	"thumb_l": Vector3(-0.38, 0.91, 0.16),
+	"thumb_r": Vector3(0.38, 0.91, 0.16),
+	"fingers_l": Vector3(-0.39, 0.89, 0.18),
+	"fingers_r": Vector3(0.39, 0.89, 0.18),
 	"pelvis": Vector3(0.0, 0.90, 0.0),
 	"spine": Vector3(0.0, 1.04, 0.0),
 	"neck": Vector3(0.0, 1.44, 0.0),
@@ -93,6 +148,7 @@ const SLOT_FALLBACK_OFFSETS: Dictionary = {
 const CLOTH_SLOTS: Array = [
 	"cape",
 	"cloak",
+	"mantle",
 	"skirt",
 	"sash",
 	"scarf",
@@ -100,18 +156,25 @@ const CLOTH_SLOTS: Array = [
 ]
 
 var _fitted_entries: Array[Dictionary] = []
+var _suppress_outfit_signal: bool = false
+
+
+func _exit_tree() -> void:
+	_fitted_entries.clear()
+	_active_mount_leases.clear()
 
 
 func fit_wearable(
 	target_root: Node3D,
 	slot: String,
 	wearable_node: Node3D,
-	body_radius: float = 0.28
+	body_radius: float = 0.28,
+	garment_id: String = ""
 ) -> Node3D:
 	if target_root == null or wearable_node == null:
 		return null
 
-	unfit_wearable(wearable_node)
+	_unfit_wearable_internal(wearable_node, false)
 
 	var norm_slot: String = _normalize_slot_key(slot)
 	if norm_slot.is_empty():
@@ -121,11 +184,13 @@ func fit_wearable(
 	var skeleton: Skeleton3D = _find_skeleton(target_root)
 	var anchor: Node3D = null
 	var used_bone: String = ""
+	var used_root_fallback: bool = false
 
 	if skeleton != null:
 		var bone_idx: int = _resolve_bone_index(skeleton, norm_slot)
 		if bone_idx >= 0:
 			used_bone = skeleton.get_bone_name(bone_idx)
+			used_root_fallback = (bone_idx == 0 and used_bone.to_lower() == "root" and norm_slot != "root")
 			var bone_att: BoneAttachment3D = BoneAttachment3D.new()
 			bone_att.name = "WearableBone_%s" % norm_slot
 			bone_att.bone_name = used_bone
@@ -145,9 +210,17 @@ func fit_wearable(
 		wearable_node.get_parent().remove_child(wearable_node)
 	anchor.add_child(wearable_node)
 
+	var resolved_gid: String = garment_id.strip_edges()
+	if resolved_gid.is_empty():
+		resolved_gid = str(wearable_node.get_meta("garment_id", wearable_node.get_meta("entry_id", wearable_node.name))).strip_edges()
+	if not resolved_gid.is_empty():
+		wearable_node.set_meta("garment_id", resolved_gid)
+	wearable_node.set_meta("wearable_slot", norm_slot)
+	wearable_node.set_meta("attached_bone_name", used_bone)
+
 	var is_cloth: bool = CLOTH_SLOTS.has(norm_slot)
 	var rest_pos: Vector3 = wearable_node.position
-	if is_cloth and (norm_slot == "cape" or norm_slot == "cloak"):
+	if is_cloth and (norm_slot == "cape" or norm_slot == "cloak" or norm_slot == "mantle"):
 		var min_back_z: float = -maxf(clamped_radius * 0.55, 0.10)
 		if rest_pos.z > min_back_z:
 			rest_pos.z = min_back_z
@@ -158,7 +231,10 @@ func fit_wearable(
 		"anchor": anchor,
 		"wearable": wearable_node,
 		"slot": norm_slot,
+		"garment_id": resolved_gid,
 		"bone_name": used_bone,
+		"attached_to_skeleton": anchor is BoneAttachment3D,
+		"used_root_fallback": used_root_fallback,
 		"body_radius": clamped_radius,
 		"is_cloth": is_cloth,
 		"rest_position": rest_pos,
@@ -170,6 +246,7 @@ func fit_wearable(
 		"clearance_offset": 0.0,
 	}
 	_fitted_entries.append(entry)
+	_emit_outfit_changed_if_enabled()
 	return anchor
 
 
@@ -209,6 +286,8 @@ func fit_segmented_voxel_garment(
 	var radial_boost: float = clampf(1.0 + clearance_m * 2.5, 1.01, 1.25)
 	var attached: Array[Node3D] = []
 
+	var prev_suppress: bool = _suppress_outfit_signal
+	_suppress_outfit_signal = true
 	for slot_raw: Variant in segment_nodes.keys():
 		var slot_key: String = _normalize_slot_key(str(slot_raw))
 		var node_raw: Variant = segment_nodes[slot_raw]
@@ -219,6 +298,7 @@ func fit_segmented_voxel_garment(
 		var anchor: Node3D = fit_wearable(target_root, slot_key, seg_node, 0.22 * arch_scale.x)
 		if anchor != null:
 			attached.append(seg_node)
+	_suppress_outfit_signal = prev_suppress
 
 	var hidden_regions: Array[String] = []
 	for region_raw: Variant in coverage_mask:
@@ -231,6 +311,8 @@ func fit_segmented_voxel_garment(
 	result["ok"] = attached.size() > 0
 	result["attached_segments"] = attached.size()
 	result["hidden_regions"] = hidden_regions
+	if attached.size() > 0:
+		_emit_outfit_changed_if_enabled()
 	return result
 
 
@@ -244,20 +326,170 @@ func _set_body_region_visible(node: Node, region_key: String, vis: bool) -> void
 
 
 func unfit_wearable(wearable_node: Node3D) -> void:
+	_unfit_wearable_internal(wearable_node, true)
+
+
+func _unfit_wearable_internal(wearable_node: Node3D, emit_change: bool) -> bool:
 	if wearable_node == null:
-		return
+		return false
 	var kept: Array[Dictionary] = []
+	var removed: bool = false
 	for entry: Dictionary in _fitted_entries:
 		var w_obj: Variant = entry["wearable"]
 		if w_obj == wearable_node:
+			removed = true
 			var anchor_obj: Variant = entry["anchor"]
-			if wearable_node.get_parent() == anchor_obj and is_instance_valid(wearable_node):
+			if is_instance_valid(wearable_node) and wearable_node.get_parent() == anchor_obj:
 				wearable_node.get_parent().remove_child(wearable_node)
 			if anchor_obj != null and is_instance_valid(anchor_obj):
-				(anchor_obj as Node).queue_free()
+				var anchor_node: Node = anchor_obj as Node
+				if anchor_node.get_parent() != null:
+					anchor_node.get_parent().remove_child(anchor_node)
+				if not anchor_node.is_queued_for_deletion():
+					anchor_node.free()
 		else:
 			kept.append(entry)
 	_fitted_entries = kept
+	if removed and emit_change:
+		_emit_outfit_changed_if_enabled()
+	return removed
+
+
+func unfit_slot(slot: String, free_wearables: bool = false) -> int:
+	var norm_slot: String = _normalize_slot_key(slot)
+	if norm_slot.is_empty():
+		return 0
+	var to_remove: Array[Node3D] = []
+	for entry: Dictionary in _fitted_entries:
+		if str(entry.get("slot", "")) == norm_slot:
+			var w_obj: Variant = entry.get("wearable", null)
+			if w_obj is Node3D and is_instance_valid(w_obj):
+				to_remove.append(w_obj as Node3D)
+	var removed_count: int = 0
+	for w_node: Node3D in to_remove:
+		if _unfit_wearable_internal(w_node, false):
+			removed_count += 1
+		if free_wearables and is_instance_valid(w_node) and not w_node.is_queued_for_deletion():
+			w_node.free()
+	if removed_count > 0:
+		_emit_outfit_changed_if_enabled()
+	return removed_count
+
+
+func unfit_all(free_wearables: bool = false) -> int:
+	var to_remove: Array[Node3D] = []
+	for entry: Dictionary in _fitted_entries:
+		var w_obj: Variant = entry.get("wearable", null)
+		if w_obj is Node3D and is_instance_valid(w_obj):
+			to_remove.append(w_obj as Node3D)
+	var removed_count: int = 0
+	for w_node: Node3D in to_remove:
+		if _unfit_wearable_internal(w_node, false):
+			removed_count += 1
+		if free_wearables and is_instance_valid(w_node) and not w_node.is_queued_for_deletion():
+			w_node.free()
+	_fitted_entries.clear()
+	if removed_count > 0:
+		_emit_outfit_changed_if_enabled()
+	return removed_count
+
+
+func get_slot_wearables(slot: String) -> Array[Node3D]:
+	var norm_slot: String = _normalize_slot_key(slot)
+	var out: Array[Node3D] = []
+	for entry: Dictionary in _fitted_entries:
+		if str(entry.get("slot", "")) == norm_slot:
+			var w_obj: Variant = entry.get("wearable", null)
+			if w_obj is Node3D and is_instance_valid(w_obj):
+				out.append(w_obj as Node3D)
+	return out
+
+
+func resolve_slot_bone_name(target_root: Node3D, slot: String) -> String:
+	if target_root == null:
+		return ""
+	var skel: Skeleton3D = _find_skeleton(target_root)
+	if skel == null:
+		return ""
+	var norm_slot: String = _normalize_slot_key(slot)
+	if norm_slot.is_empty():
+		norm_slot = "torso"
+	var idx: int = _resolve_bone_index(skel, norm_slot)
+	if idx >= 0 and idx < skel.get_bone_count():
+		return skel.get_bone_name(idx)
+	return ""
+
+
+func get_root_fallback_count() -> int:
+	var count: int = 0
+	for entry: Dictionary in _fitted_entries:
+		if bool(entry.get("used_root_fallback", false)):
+			count += 1
+	return count
+
+
+func get_equipped_summary() -> Dictionary:
+	var slots_map: Dictionary = {}
+	var entries_list: Array[Dictionary] = []
+	var root_fallbacks: int = 0
+	var cloth_count: int = 0
+	var valid_count: int = 0
+
+	for entry: Dictionary in _fitted_entries:
+		var w_obj: Variant = entry.get("wearable", null)
+		if w_obj == null or not is_instance_valid(w_obj):
+			continue
+		valid_count += 1
+		var w_node: Node3D = w_obj as Node3D
+		var slot_key: String = str(entry.get("slot", ""))
+		var bname: String = str(entry.get("bone_name", ""))
+		var used_root_fb: bool = bool(entry.get("used_root_fallback", false))
+		var is_cl: bool = bool(entry.get("is_cloth", false))
+		if used_root_fb:
+			root_fallbacks += 1
+		if is_cl:
+			cloth_count += 1
+		var rec: Dictionary = {
+			"slot": slot_key,
+			"garment_id": str(entry.get("garment_id", "")),
+			"node_name": w_node.name if w_node != null else "",
+			"bone_name": bname,
+			"attached_to_skeleton": bool(entry.get("attached_to_skeleton", false)),
+			"used_root_fallback": used_root_fb,
+			"is_cloth": is_cl,
+			"body_radius": float(entry.get("body_radius", 0.24)),
+			"clearance_offset": float(entry.get("clearance_offset", 0.0)),
+		}
+		entries_list.append(rec)
+		slots_map[slot_key] = rec
+
+	var leases_summary: Dictionary = {}
+	for lid_raw: Variant in _active_mount_leases.keys():
+		var lid: String = str(lid_raw)
+		var ldict: Dictionary = _active_mount_leases[lid_raw] as Dictionary
+		leases_summary[lid] = {
+			"garment_id": str(ldict.get("garment_id", "")),
+			"layer": str(ldict.get("layer", "")),
+			"slot": str(ldict.get("slot", "")),
+			"active": bool(ldict.get("active", false)),
+			"soft_zone_214_active": bool(ldict.get("soft_zone_214_active", false)),
+		}
+
+	return {
+		"fitted_count": valid_count,
+		"active_lease_count": _active_mount_leases.size(),
+		"root_fallback_count": root_fallbacks,
+		"cloth_count": cloth_count,
+		"slots": slots_map,
+		"entries": entries_list,
+		"leases": leases_summary,
+	}
+
+
+func _emit_outfit_changed_if_enabled() -> void:
+	if _suppress_outfit_signal:
+		return
+	on_outfit_changed.emit(get_equipped_summary())
 
 
 func step_secondary_motion(delta: float, velocity: Vector3, wind: Vector3) -> void:
@@ -304,7 +536,7 @@ func step_secondary_motion(delta: float, velocity: Vector3, wind: Vector3) -> vo
 		var radius: float = float(entry["body_radius"])
 		var slot_name: String = str(entry["slot"])
 		var min_pitch: float = 0.04 + radius * 0.22
-		if slot_name == "cape" or slot_name == "cloak":
+		if slot_name == "cape" or slot_name == "cloak" or slot_name == "mantle":
 			if angles.x < min_pitch:
 				angles.x = min_pitch
 				if ang_vel.x < 0.0:
@@ -347,7 +579,10 @@ func get_wearable_state(wearable_node: Node3D) -> Dictionary:
 			var angles: Vector2 = entry["swing_angles"] as Vector2
 			return {
 				"slot": str(entry["slot"]),
+				"garment_id": str(entry.get("garment_id", "")),
 				"bone_name": str(entry["bone_name"]),
+				"attached_to_skeleton": bool(entry.get("attached_to_skeleton", false)),
+				"used_root_fallback": bool(entry.get("used_root_fallback", false)),
 				"body_radius": float(entry["body_radius"]),
 				"is_cloth": bool(entry["is_cloth"]),
 				"swing_pitch": angles.x,
@@ -447,15 +682,27 @@ func _resolve_bone_index(skeleton: Skeleton3D, norm_slot: String) -> int:
 	if compact_lookup.has(cslot):
 		return int(compact_lookup[cslot])
 
-	# Pass 4: generic torso/pelvis fallback for unrecognized custom slot keys.
-	if not has_slot_candidates:
-		for fb: String in ["chest", "torso", "spine", "pelvis"]:
-			var fb_idx: int = skeleton.find_bone(fb)
-			if fb_idx >= 0:
-				return fb_idx
-			var nfb: String = _normalize_bone_key(fb)
-			if norm_lookup.has(nfb):
-				return int(norm_lookup[nfb])
+	# Pass 4: structural non-root fallback (body core first, then bilateral foreground arm bones
+	# for 1P arm-only rigs such as fp_first_person_arms_hands -> strictly 0 root fallbacks!).
+	var structural_fallbacks: Array[String] = [
+		"chest", "torso", "spine", "pelvis",
+		"forearm_R", "forearm.R", "forearm_L", "forearm.L",
+		"wrist_R", "wrist.R", "wrist_L", "wrist.L",
+		"hand_R", "hand.R", "hand_L", "hand.L",
+	]
+	for fb: String in structural_fallbacks:
+		var fb_idx: int = skeleton.find_bone(fb)
+		if fb_idx >= 0:
+			return fb_idx
+		var nfb: String = _normalize_bone_key(fb)
+		if norm_lookup.has(nfb):
+			return int(norm_lookup[nfb])
+
+	# Pass 5: prefer any non-root bone if skeleton has > 1 bones.
+	if bone_count > 1:
+		for idx: int in range(bone_count):
+			if skeleton.get_bone_name(idx).to_lower() != "root":
+				return idx
 
 	return 0
 
@@ -509,8 +756,11 @@ func equip(actor: Node, fit: Dictionary, layer: String = "OuterGarment") -> Dict
 
 	var slot_name: String = str(fit.get("slot", "cloak" if layer == "OverDrape" else "torso"))
 	var anchor: Node3D = null
+	var prev_suppress: bool = _suppress_outfit_signal
+	_suppress_outfit_signal = true
 	if actor is Node3D:
-		anchor = fit_wearable(actor as Node3D, slot_name, mount_node, float(fit.get("body_radius", 0.24)))
+		anchor = fit_wearable(actor as Node3D, slot_name, mount_node, float(fit.get("body_radius", 0.24)), garment_id)
+	_suppress_outfit_signal = prev_suppress
 
 	# Coverage measurement: ONLY hide completely occluded patches (coverage >= 1.0)
 	# Never hide INNER_SHELL, NECKLINE, SEAM_*, or PROTECTED_BODY_REGIONS
@@ -549,6 +799,7 @@ func equip(actor: Node, fit: Dictionary, layer: String = "OuterGarment") -> Dict
 		"active": true,
 	}
 	_active_mount_leases[lease_id] = lease
+	_emit_outfit_changed_if_enabled()
 	return lease
 
 
@@ -560,7 +811,7 @@ func unequip(actor: Node, lease: Dictionary) -> Dictionary:
 	var lease_id: String = str(lease.get("lease_id", ""))
 	var mount_node: Variant = lease.get("mount_node", null)
 	if mount_node is Node3D and is_instance_valid(mount_node):
-		unfit_wearable(mount_node as Node3D)
+		_unfit_wearable_internal(mount_node as Node3D, false)
 		(mount_node as Node3D).free()
 
 	var restored: Array = []
@@ -572,6 +823,7 @@ func unequip(actor: Node, lease: Dictionary) -> Dictionary:
 
 	lease["active"] = false
 	_active_mount_leases.erase(lease_id)
+	_emit_outfit_changed_if_enabled()
 	var pivots_ok: bool = true
 	if actor != null and actor.has_method("verify_pivots_intact"):
 		pivots_ok = bool(actor.call("verify_pivots_intact"))
