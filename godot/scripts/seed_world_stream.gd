@@ -721,6 +721,11 @@ func build_true_scale_world(
 	return _last_layout
 
 
+func update_around(player_pos: Vector3, quality_tier: String = "", delta: float = 0.0) -> Dictionary:
+	update_streaming(player_pos, quality_tier, delta)
+	return get_streaming_metrics()
+
+
 func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -> void:
 	if not quality_tier.strip_edges().is_empty() and quality_tier != _active_quality_tier:
 		_apply_quality_tier(quality_tier)

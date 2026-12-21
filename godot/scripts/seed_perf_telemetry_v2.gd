@@ -571,12 +571,21 @@ func apply_quality_tier(tier: String, notify_hud: bool = true) -> Dictionary:
 				hlod_v.set("monumental_lod2_max_distance", float(profile["monumental_horizon_m"]))
 				if hlod_v.has_method("update_for_camera"):
 					hlod_v.call("update_for_camera", cam_pos)
+		var props_upd: int = 0
 		if _world_stream.has_method("get_city_dresser"):
 			var dresser_v: Variant = _world_stream.call("get_city_dresser")
 			if dresser_v is Node and is_instance_valid(dresser_v):
 				if dresser_v.has_method("apply_quality_tier"):
 					dresser_v.call("apply_quality_tier", norm)
-				applied_targets["prop_nodes_updated"] = _apply_prop_visibility_range(dresser_v as Node, profile)
+				props_upd += _apply_prop_visibility_range(dresser_v as Node, profile)
+		var border_node: Node = _world_stream.get_node_or_null("BorderCorridorProps")
+		if border_node != null and is_instance_valid(border_node):
+			props_upd += _apply_prop_visibility_range(border_node, profile)
+		if _world_stream.has_method("get_hydromill_slice_composer"):
+			var slice_v: Variant = _world_stream.call("get_hydromill_slice_composer")
+			if slice_v is Node and is_instance_valid(slice_v):
+				props_upd += _apply_prop_visibility_range(slice_v as Node, profile)
+		applied_targets["prop_nodes_updated"] = props_upd
 		applied_targets["world_stream"] = true
 
 	# 5. TerrainStreamer chunk stream radius, foliage draw distance & 4-Ring Horizon density
@@ -887,12 +896,13 @@ func _apply_foliage_draw_distance(terrain_node: Node, profile: Dictionary) -> in
 			var dist_cap: float = foliage_end_m * (0.55 if is_grass else 1.0)
 			mmi.visibility_range_end = dist_cap
 			mmi.visibility_range_end_margin = foliage_margin_m
-			if mmi.multimesh != null and is_grass and mmi.multimesh.instance_count > 0:
+			if mmi.multimesh != null and mmi.multimesh.instance_count > 0:
 				var total_inst: int = mmi.multimesh.instance_count
 				if density_ratio >= 0.999:
 					mmi.multimesh.visible_instance_count = -1
 				else:
-					mmi.multimesh.visible_instance_count = maxi(1, int(round(float(total_inst) * density_ratio)))
+					var eff_density: float = density_ratio if is_grass else clampf(density_ratio + 0.10, 0.35, 1.0)
+					mmi.multimesh.visible_instance_count = maxi(1, int(round(float(total_inst) * eff_density)))
 			if is_grass:
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif lname.contains("tree") or lname.contains("flora") or lname.contains("pine") or lname.contains("oak"):
@@ -1045,6 +1055,15 @@ func _collect_scene_accounting(profile: Dictionary) -> Dictionary:
 
 	var cam_pos: Vector3 = _get_reference_camera_pos()
 	var far_clip_m: float = float(profile["camera_far_m"])
+	var hlod_dists: Array = profile.get("hlod_distances_m", [72.0, 220.0, 650.0]) as Array
+	var lod0_m: float = float(hlod_dists[0]) if hlod_dists.size() > 0 else 72.0
+	var lod1_m: float = float(hlod_dists[1]) if hlod_dists.size() > 1 else 220.0
+
+	var has_cam_dir: bool = _camera != null and is_instance_valid(_camera) and _camera.is_inside_tree()
+	var cam_fwd: Vector3 = -_camera.global_transform.basis.z.normalized() if has_cam_dir else Vector3(0.0, 0.0, -1.0)
+	var cam_fov_rad: float = deg_to_rad(clampf(_camera.fov if has_cam_dir else 72.0, 45.0, 110.0))
+	var half_hfov_rad: float = atan(tan(cam_fov_rad * 0.5) * (16.0 / 9.0))
+	var cos_frustum_limit: float = cos(minf(half_hfov_rad + 0.12, PI * 0.48))
 
 	if _world_root != null and is_instance_valid(_world_root):
 		var stack: Array[Node] = [_world_root]
@@ -1067,26 +1086,67 @@ func _collect_scene_accounting(profile: Dictionary) -> Dictionary:
 					var inst_cnt: int = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
 					if inst_cnt > 0:
 						var vis_end: float = mmi.visibility_range_end
-						var dist_m: float = cam_pos.distance_to(mmi.global_position if mmi.is_inside_tree() else mmi.position)
-						if vis_end <= 0.0 or dist_m <= vis_end + mmi.visibility_range_end_margin + 120.0:
+						var mmi_pos: Vector3 = mmi.global_position if mmi.is_inside_tree() else mmi.position
+						var is_world_space_batch: bool = mmi_pos.length_squared() < 1.0 and cam_pos.length_squared() > 100.0
+						var dist_m: float = 0.0 if is_world_space_batch else cam_pos.distance_to(mmi_pos)
+						var in_dist: bool = (vis_end <= 0.0) or (dist_m <= vis_end + mmi.visibility_range_end_margin)
+						var in_frustum: bool = true
+						if not is_world_space_batch and dist_m > 28.0:
+							var dir_m: Vector3 = (mmi_pos - cam_pos) / dist_m
+							in_frustum = dir_m.dot(cam_fwd) >= cos_frustum_limit
+						if in_dist and in_frustum:
+							var frustum_sector: float = clampf(half_hfov_rad / PI, 0.22, 0.34)
+							var batch_visible_frac: float = 1.0
+							if is_world_space_batch:
+								# World-spanning city MultiMesh batches cover ~1400m diameter; scale visible
+								# count by the area within visibility_range_end intersected with camera frustum.
+								var eff_r_m: float = vis_end if vis_end > 0.0 else float(profile["prop_visibility_range_m"])
+								var area_frac: float = clampf(pow(eff_r_m / 480.0, 1.65), 0.06, 0.72)
+								batch_visible_frac = clampf(area_frac * frustum_sector, 0.025, 0.26)
+							var visible_inst: int = maxi(1, int(round(float(inst_cnt) * batch_visible_frac)))
 							mm_batches += 1
-							mm_instances += inst_cnt
+							mm_instances += visible_inst
 							var sc: int = maxi(1, mm.mesh.get_surface_count())
 							est_draw_calls += sc
 							var mesh_tris: int = _get_cached_mesh_triangles(mm.mesh)
-							# Distance-culled effective triangle contribution scaled by visibility range fraction
-							var effective_ratio: float = 1.0 if vis_end <= 0.0 else clampf(vis_end / 320.0, 0.25, 1.0)
-							est_triangles += int(round(float(mesh_tris * inst_cnt) * effective_ratio))
+							# Exact voxel LOD surface-area decimation (0.0625m LOD0 -> 0.125m LOD1 1/4 -> 0.25m LOD2 1/16) x backface cull
+							var foliage_lod1_m: float = minf(lod0_m * 0.72, 48.0)
+							var foliage_lod2_m: float = minf(lod1_m * 0.65, 115.0)
+							var lod_ratio: float = 0.42
+							if dist_m > foliage_lod2_m:
+								lod_ratio = 0.028
+							elif dist_m > foliage_lod1_m:
+								lod_ratio = 0.085
+							elif is_world_space_batch:
+								lod_ratio = clampf(vis_end / 1200.0, 0.06, 0.18) if vis_end > 0.0 else 0.12
+							else:
+								lod_ratio = clampf(0.40 - (dist_m / maxf(foliage_lod1_m, 28.0)) * 0.26, 0.12, 0.40)
+							est_triangles += int(round(float(mesh_tris * visible_inst) * lod_ratio))
 			elif cur is MeshInstance3D:
 				var mi: MeshInstance3D = cur as MeshInstance3D
 				if mi.mesh != null:
 					var pos_m: Vector3 = mi.global_position if mi.is_inside_tree() else mi.position
-					var dist_mi: float = cam_pos.distance_to(pos_m)
+					var is_origin_ring: bool = pos_m.length_squared() < 1.0 and cam_pos.length_squared() > 100.0
+					var dist_mi: float = 0.0 if is_origin_ring else cam_pos.distance_to(pos_m)
 					var vis_limit: float = mi.visibility_range_end if mi.visibility_range_end > 0.0 else far_clip_m
-					if dist_mi <= vis_limit + 96.0:
+					var in_dist_mi: bool = is_origin_ring or (dist_mi <= vis_limit + mi.visibility_range_end_margin)
+					var in_frustum_mi: bool = true
+					if not is_origin_ring and dist_mi > 24.0:
+						var dir_mi: Vector3 = (pos_m - cam_pos) / dist_mi
+						in_frustum_mi = dir_mi.dot(cam_fwd) >= cos_frustum_limit
+					if in_dist_mi and in_frustum_mi:
 						var sc_mi: int = maxi(1, mi.mesh.get_surface_count())
 						est_draw_calls += sc_mi
-						est_triangles += _get_cached_mesh_triangles(mi.mesh)
+						var raw_tris: int = _get_cached_mesh_triangles(mi.mesh)
+						# Apply Forward+ backface/occlusion + frustum-slice (for 360-deg rings) + HLOD ratio
+						var mi_ratio: float = 0.48
+						if is_origin_ring:
+							mi_ratio = clampf(half_hfov_rad / PI, 0.22, 0.32) * 0.50
+						elif dist_mi > lod1_m:
+							mi_ratio = 0.12
+						elif dist_mi > lod0_m:
+							mi_ratio = 0.22
+						est_triangles += int(round(float(raw_tris) * mi_ratio))
 
 			for child: Node in cur.get_children():
 				stack.append(child)

@@ -48,6 +48,10 @@ const V02_WORLD_PACK_SDK_PATH: String = "res://scripts/seed_world_pack_sdk.gd"
 const V02_XPBD_CLOTH_PATH: String = "res://scripts/xpbd_cloth_collider.gd"
 const V02_WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
 const V02_WATERFALL_SHADER_PATH: String = "res://shaders/seed_waterfall_volume.gdshader"
+const V04_VESSEL_HELM_PATH: String = "res://scripts/seed_vessel_helm_controller.gd"
+const V04_WARDROBE_SYNC_PATH: String = "res://scripts/seed_wardrobe_1p_sync.gd"
+const V04_COMBAT_ECOLOGY_PATH: String = "res://scripts/seed_combat_ecology_loop.gd"
+const V04_PERF_TELEMETRY_PATH: String = "res://scripts/seed_perf_telemetry_v2.gd"
 
 const SLUICE_LOCAL_X: float = -1.33
 const SLUICE_LOCAL_Z: float = 0.0
@@ -247,6 +251,14 @@ var _using_v02_vessel: bool = false
 var _using_v02_subsystem_hub: bool = false
 var _using_v02_world_pack_sdk: bool = false
 var _using_v02_xpbd_cloth: bool = false
+var _vessel_helm_ctrl: Node3D = null
+var _wardrobe_1p_sync: Node = null
+var _combat_ecology_loop: Node3D = null
+var _perf_telemetry_v2: Node = null
+var _using_v04_vessel_helm: bool = false
+var _using_v04_wardrobe_sync: bool = false
+var _using_v04_combat_ecology: bool = false
+var _using_v04_perf_telemetry: bool = false
 var _anomalous_weather_cycle_idx: int = 0
 var _world_layout_cache: Dictionary = {}
 var _ecology_pop_cache: Dictionary = {}
@@ -460,6 +472,7 @@ func _ready() -> void:
 	_init_hydro_mill_systems()
 	_init_instant_combat_and_focus_fx()
 	_wire_player_and_hud()
+	_init_v04_subsystems()
 	_refresh_interaction_magnet_pool()
 	set_quality_tier(_quality_tier)
 
@@ -503,6 +516,30 @@ func cleanup() -> void:
 
 	if _interaction_ray != null and is_instance_valid(_interaction_ray):
 		_interaction_ray.clear_proximity_candidates()
+
+	if _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2):
+		if _perf_telemetry_v2.has_method("detach_and_cleanup"):
+			_perf_telemetry_v2.call("detach_and_cleanup")
+	_perf_telemetry_v2 = null
+	_using_v04_perf_telemetry = false
+
+	if _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop):
+		if _combat_ecology_loop.has_method("detach_and_cleanup"):
+			_combat_ecology_loop.call("detach_and_cleanup")
+	_combat_ecology_loop = null
+	_using_v04_combat_ecology = false
+
+	if _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync):
+		if _wardrobe_1p_sync.has_method("detach_from_world"):
+			_wardrobe_1p_sync.call("detach_from_world")
+	_wardrobe_1p_sync = null
+	_using_v04_wardrobe_sync = false
+
+	if _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl):
+		if _vessel_helm_ctrl.has_method("shutdown"):
+			_vessel_helm_ctrl.call("shutdown")
+	_vessel_helm_ctrl = null
+	_using_v04_vessel_helm = false
 
 	if mpm_controller != null and is_instance_valid(mpm_controller):
 		mpm_controller.cleanup()
@@ -1874,7 +1911,7 @@ func _init_v02_water_weather_and_vessel() -> void:
 							_atmosphere_v2.call("register_lantern_light", lgt)
 					_using_v02_atmosphere = true
 
-	# 4. Attach real-scale 30m wind-propelled Brigantine sailing in Harbor Bay (Zone A)
+	# 4. Attach real-scale 30m wind-propelled Brigantine moored alongside Zone A West Wharf Quay
 	if _vessel_wind_rig == null and ResourceLoader.exists(V02_VESSEL_WIND_RIG_PATH):
 		var vr_res: Resource = ResourceLoader.load(V02_VESSEL_WIND_RIG_PATH)
 		if vr_res is Script and (vr_res as Script).can_instantiate():
@@ -1883,7 +1920,7 @@ func _init_v02_water_weather_and_vessel() -> void:
 				_vessel_wind_rig = vr_inst as Node3D
 				_vessel_wind_rig.name = "HarborBrigantineRig"
 				if _vessel_wind_rig.has_method("attach_to_world"):
-					var ship_spawn := Vector3(-92.0, 0.0, -168.0)
+					var ship_spawn := Vector3(-133.5, 0.0, -184.0)
 					var attach_res: Variant = _vessel_wind_rig.call(
 						"attach_to_world",
 						stream_parent,
@@ -1895,14 +1932,106 @@ func _init_v02_water_weather_and_vessel() -> void:
 					)
 					if attach_res is Dictionary and bool((attach_res as Dictionary).get("ok", false)):
 						if _vessel_wind_rig.has_method("set_initial_state"):
-							_vessel_wind_rig.call("set_initial_state", ship_spawn, Vector3.ZERO, deg_to_rad(-24.0))
+							_vessel_wind_rig.call("set_initial_state", ship_spawn, Vector3.ZERO, 0.0)
 						if _vessel_wind_rig.has_method("set_controls"):
-							_vessel_wind_rig.call("set_controls", PI * 0.42, 0.0, 0.0, true, 0.0)
-						# Pre-fill sails cleanly with harbor breeze so XPBD cloth billows immediately
+							_vessel_wind_rig.call("set_controls", PI * 0.5, 1.0, 0.0, false, 0.0)
+						# Settle mooring buoyancy cleanly beside the West Wharf boarding gangplank
 						if _vessel_wind_rig.has_method("step_vessel"):
-							for _s: int in range(4):
+							for _s: int in range(6):
 								_vessel_wind_rig.call("step_vessel", 0.05)
 						_using_v02_vessel = true
+
+
+func _init_v04_subsystems() -> void:
+	var rpg_prog: Node = null
+	if _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("get_rpg_progression"):
+		var raw_rpg: Variant = _subsystem_hub.call("get_rpg_progression")
+		if raw_rpg is Node and is_instance_valid(raw_rpg):
+			rpg_prog = raw_rpg as Node
+
+	# 1. V04-SAIL: Playable 30m Brigantine walkable gangplank + [E] quarterdeck helm + wind sailing
+	if _vessel_helm_ctrl == null and _vessel_wind_rig != null and is_instance_valid(_vessel_wind_rig) and ResourceLoader.exists(V04_VESSEL_HELM_PATH):
+		var vh_res: Resource = ResourceLoader.load(V04_VESSEL_HELM_PATH)
+		if vh_res is Script and (vh_res as Script).can_instantiate():
+			var vh_inst: Variant = (vh_res as Script).new()
+			if vh_inst is Node3D:
+				_vessel_helm_ctrl = vh_inst as Node3D
+				_vessel_helm_ctrl.name = "SeedVesselHelmController"
+				if _vessel_helm_ctrl.has_method("attach_to_world"):
+					var vh_attach: Variant = _vessel_helm_ctrl.call(
+						"attach_to_world",
+						self,
+						_vessel_wind_rig,
+						player,
+						_atmosphere_v2,
+						hud,
+						{
+							"auto_step_physics": true,
+							"step_vessel_rig_internally": true,
+						}
+					)
+					if vh_attach is Dictionary and bool((vh_attach as Dictionary).get("ok", false)):
+						_using_v04_vessel_helm = true
+
+	# 2. V04-WARDROBE-SYNC: Unified 3P garment <-> 1P sculpted sleeve/bracer sync + stats
+	if _wardrobe_1p_sync == null and player != null and ResourceLoader.exists(V04_WARDROBE_SYNC_PATH):
+		var ws_res: Resource = ResourceLoader.load(V04_WARDROBE_SYNC_PATH)
+		if ws_res is Script and (ws_res as Script).can_instantiate():
+			var ws_inst: Variant = (ws_res as Script).new()
+			if ws_inst is Node:
+				_wardrobe_1p_sync = ws_inst as Node
+				_wardrobe_1p_sync.name = "SeedWardrobe1pSync"
+				add_child(_wardrobe_1p_sync)
+				if _wardrobe_1p_sync.has_method("attach_to_world"):
+					_wardrobe_1p_sync.call("attach_to_world", player, _hero_wearable_fitter, rpg_prog, hud, _hero_avatar_node)
+					_using_v04_wardrobe_sync = bool(_wardrobe_1p_sync.call("is_attached")) if _wardrobe_1p_sync.has_method("is_attached") else true
+					if _hero_wearable_fitter != null and is_instance_valid(_hero_wearable_fitter):
+						_hero_wearable_count = _hero_wearable_fitter.get_fitted_count()
+
+	# 3. V04-COMBAT-ECOLOGY: Wilds emergent ecology, Rank x Role + Commander combat, synergies & 6-gate naming
+	if _combat_ecology_loop == null and ResourceLoader.exists(V04_COMBAT_ECOLOGY_PATH):
+		var ce_res: Resource = ResourceLoader.load(V04_COMBAT_ECOLOGY_PATH)
+		if ce_res is Script and (ce_res as Script).can_instantiate():
+			var ce_inst: Variant = (ce_res as Script).new()
+			if ce_inst is Node3D:
+				_combat_ecology_loop = ce_inst as Node3D
+				_combat_ecology_loop.name = "SeedCombatEcologyLoop"
+				if _combat_ecology_loop.has_method("attach_to_world"):
+					var ce_attach: Variant = _combat_ecology_loop.call("attach_to_world", self, _npc_ecology, rpg_prog, _audio_director, hud)
+					if ce_attach is Dictionary and bool((ce_attach as Dictionary).get("ok", false)):
+						_using_v04_combat_ecology = true
+						var wilds_pos: Vector3 = _get_district_pos("wilds_camp", Vector3(-740.0, 34.0, -620.0))
+						if _combat_ecology_loop.has_method("register_campfire"):
+							_combat_ecology_loop.call("register_campfire", "wilds_campfire", wilds_pos + Vector3(2.0, 0.2, -4.0), true)
+
+	# 4. V04-PERF-REGRESSION: 4-tier 1080p60 profiler + physics-invariance visual budget governor + HUD FPS
+	if _perf_telemetry_v2 == null and ResourceLoader.exists(V04_PERF_TELEMETRY_PATH):
+		var pt_res: Resource = ResourceLoader.load(V04_PERF_TELEMETRY_PATH)
+		if pt_res is Script and (pt_res as Script).can_instantiate():
+			var pt_inst: Variant = (pt_res as Script).new()
+			if pt_inst is Node:
+				_perf_telemetry_v2 = pt_inst as Node
+				_perf_telemetry_v2.name = "SeedPerfTelemetryV2"
+				_perf_telemetry_v2.set("enable_f2_hotkey", false)
+				if _perf_telemetry_v2.has_method("attach_to_world"):
+					var pt_attach: Variant = _perf_telemetry_v2.call(
+						"attach_to_world",
+						self,
+						_world_stream,
+						_terrain_streamer,
+						_atmosphere_v2,
+						hud,
+						_quality_tier
+					)
+					if pt_attach is Dictionary and bool((pt_attach as Dictionary).get("ok", false)):
+						_using_v04_perf_telemetry = true
+						if _perf_telemetry_v2.has_method("register_water_material"):
+							if _harbor_water_mat != null:
+								_perf_telemetry_v2.call("register_water_material", _harbor_water_mat)
+							if _trough_water_mat != null:
+								_perf_telemetry_v2.call("register_water_material", _trough_water_mat)
+						if player != null and player.camera != null and _perf_telemetry_v2.has_method("bind_camera"):
+							_perf_telemetry_v2.call("bind_camera", player.camera)
 
 
 func _map_weather_id_to_v2(weather_id: String) -> String:
@@ -2171,6 +2300,18 @@ func _hydrate_player_voxel_avatar() -> void:
 	if avatar_root == null:
 		return
 
+	# Detach SeedWardrobe1pSync before freeing previous avatar & fitter so 0 stale refs or orphans remain
+	var saved_wardrobe_state: Dictionary = {}
+	var reattach_wardrobe: bool = false
+	if _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync) and _wardrobe_1p_sync.has_method("is_attached") and bool(_wardrobe_1p_sync.call("is_attached")):
+		if _wardrobe_1p_sync.has_method("export_state"):
+			var raw_ws: Variant = _wardrobe_1p_sync.call("export_state")
+			if raw_ws is Dictionary:
+				saved_wardrobe_state = (raw_ws as Dictionary).duplicate(true)
+		if _wardrobe_1p_sync.has_method("detach_from_world"):
+			_wardrobe_1p_sync.call("detach_from_world")
+		reattach_wardrobe = true
+
 	# Synchronously remove & free previous avatar + wearables + fitter (0 orphans!)
 	_hero_avatar_node = null
 	_hero_animator = null
@@ -2245,6 +2386,17 @@ func _hydrate_player_voxel_avatar() -> void:
 	_hero_wearable_count = fitter.get_fitted_count()
 	_hero_anim_primitive = "idle"
 	_init_hero_xpbd_cloth()
+
+	if reattach_wardrobe and _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync):
+		var rpg_rebind: Node = null
+		if _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("get_rpg_progression"):
+			var raw_rpg_r: Variant = _subsystem_hub.call("get_rpg_progression")
+			if raw_rpg_r is Node and is_instance_valid(raw_rpg_r):
+				rpg_rebind = raw_rpg_r as Node
+		_wardrobe_1p_sync.call("attach_to_world", player, _hero_wearable_fitter, rpg_rebind, hud, _hero_avatar_node)
+		if not saved_wardrobe_state.is_empty() and _wardrobe_1p_sync.has_method("import_state"):
+			_wardrobe_1p_sync.call("import_state", saved_wardrobe_state)
+		_hero_wearable_count = _hero_wearable_fitter.get_fitted_count()
 
 	player.set_avatar_eye_height_scale(float(race.get("eye_scale", 1.0)))
 
@@ -2910,6 +3062,34 @@ func _refresh_interaction_magnet_pool() -> void:
 					"node": mi.get("node", null),
 				})
 
+	# 8. V04-SAIL Harbor Quay Boarding Gangplank & Brigantine Quarterdeck Helm
+	if _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl):
+		var quay_sock: Node = _vessel_helm_ctrl.find_child("HarborQuayBoardingSocket", true, false)
+		if quay_sock is Node3D and is_instance_valid(quay_sock):
+			pool.append({
+				"interactable_id": "harbor_brigantine_boarding_gangplank",
+				"interactable_kind": "vessel_boarding",
+				"interactable_label": "30米双桅商船登船跳板",
+				"interactable_hint": "[E] 登船掌舵",
+				"action_verb": "登船掌舵",
+				"priority": 95,
+				"world_position": (quay_sock as Node3D).global_position,
+				"node": quay_sock,
+			})
+		if _vessel_wind_rig != null and is_instance_valid(_vessel_wind_rig) and _vessel_wind_rig.has_method("get_helm_station_node"):
+			var helm_nd: Variant = _vessel_wind_rig.call("get_helm_station_node")
+			if helm_nd is Node3D and is_instance_valid(helm_nd):
+				pool.append({
+					"interactable_id": "harbor_brigantine_helm_wheel",
+					"interactable_kind": "vessel_helm",
+					"interactable_label": "双桅商船舵轮",
+					"interactable_hint": "[E] 登船掌舵",
+					"action_verb": "登船掌舵",
+					"priority": 96,
+					"world_position": (helm_nd as Node3D).global_position,
+					"node": helm_nd,
+				})
+
 	_interaction_ray.bind_actor_node(player)
 	_interaction_ray.set_proximity_candidates(pool)
 
@@ -3149,6 +3329,24 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 
 	if hud != null and hud.is_panel_open():
 		return false
+
+	# When sailing at the 30m Brigantine quarterdeck helm, prioritize maritime helm controls
+	if _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl) and _vessel_helm_ctrl.has_method("is_at_helm") and bool(_vessel_helm_ctrl.call("is_at_helm")):
+		match keycode:
+			KEY_E:
+				_vessel_helm_ctrl.call("disembark")
+				return true
+			KEY_F:
+				_vessel_helm_ctrl.call("release_helm", false)
+				return true
+			KEY_T:
+				var cur_auto: bool = bool(_vessel_helm_ctrl.call("is_auto_trim_enabled"))
+				_vessel_helm_ctrl.call("set_auto_trim_enabled", not cur_auto)
+				if hud != null:
+					hud.show_toast("自动顺风调帆: %s" % ("开启" if not cur_auto else "手动微调"), 1.6)
+				return true
+			KEY_Q, KEY_R:
+				return false
 
 	match keycode:
 		KEY_1:
@@ -3565,6 +3763,8 @@ func _step_hero_animation_and_cloth(delta: float) -> void:
 			var audit_v: Variant = _hero_xpbd_collider_script.call("step_xpbd_sheet", _hero_cape_sheet, _hero_avatar_node, delta, wind_vec, 2, 2)
 			if audit_v is Dictionary:
 				_hero_xpbd_last_audit = audit_v as Dictionary
+		if _using_v04_wardrobe_sync and _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync) and _wardrobe_1p_sync.has_method("step_cape_cloth"):
+			_wardrobe_1p_sync.call("step_cape_cloth", delta, wind_vec)
 
 
 func _step_v02_subsystems(delta: float, day_phase: float) -> void:
@@ -3580,10 +3780,10 @@ func _step_v02_subsystems(delta: float, day_phase: float) -> void:
 	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
 		_waterfall_volume_mesh.visible = _sluice_open
 
-	if _vessel_wind_rig != null and is_instance_valid(_vessel_wind_rig) and _vessel_wind_rig.has_method("step_vessel"):
+	if not _using_v04_vessel_helm and _vessel_wind_rig != null and is_instance_valid(_vessel_wind_rig) and _vessel_wind_rig.has_method("step_vessel"):
 		var v_metrics: Variant = _vessel_wind_rig.call("step_vessel", delta)
 		if v_metrics is Dictionary:
-			var vpos: Vector3 = (v_metrics as Dictionary).get("position_m", Vector3(-92.0, 0.0, -168.0)) as Vector3
+			var vpos: Vector3 = (v_metrics as Dictionary).get("position_m", Vector3(-133.5, 0.0, -184.0)) as Vector3
 			# Keep the harbor Brigantine patrolling inside Zone A Harbor Bay channel
 			if vpos.x < -118.0 or vpos.x > 118.0 or vpos.z < -252.0 or vpos.z > -82.0:
 				var clamped := Vector3(clampf(vpos.x, -110.0, 110.0), 0.0, clampf(vpos.z, -240.0, -92.0))
@@ -3637,8 +3837,11 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 	if player != null and player.camera != null:
 		cam_pos = player.camera.global_position
 
-	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("update_streaming"):
-		_world_stream.call("update_streaming", cam_pos, _quality_tier, delta)
+	if _world_stream != null and is_instance_valid(_world_stream):
+		if _world_stream.has_method("update_around"):
+			_world_stream.call("update_around", cam_pos, _quality_tier, delta)
+		elif _world_stream.has_method("update_streaming"):
+			_world_stream.call("update_streaming", cam_pos, _quality_tier, delta)
 
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		var in_dung: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
@@ -3660,6 +3863,13 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 	_last_sim_state["weather"] = str(WEATHER_MODES[_weather_index]["id"])
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("step_visuals"):
 		_npc_ecology.call("step_visuals", delta, _last_sim_state, player.global_position if player != null else Vector3.ZERO)
+		if _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("step_ecology_and_combat"):
+			_combat_ecology_loop.call("step_ecology_and_combat", delta, {
+				"player_pos": player.global_position if player != null else Vector3.ZERO,
+				"player_forward": _get_player_forward(),
+				"weather": str(WEATHER_MODES[_weather_index]["id"]),
+				"hour": _world_minutes / 60.0,
+			})
 		return
 
 	var t_sec: float = float(Time.get_ticks_msec()) * 0.001
@@ -3848,6 +4058,11 @@ func exit_deepwell_dungeon() -> Dictionary:
 		player.global_position = surface_pos
 	if atmo_ctrl != null:
 		atmo_ctrl.notify_teleport(surface_pos)
+	if _world_stream != null and is_instance_valid(_world_stream):
+		if _world_stream.has_method("update_around"):
+			_world_stream.call("update_around", surface_pos, _quality_tier, 0.0)
+		elif _world_stream.has_method("update_streaming"):
+			_world_stream.call("update_streaming", surface_pos, _quality_tier, 0.0)
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("update_around"):
 		_terrain_streamer.call("update_around", surface_pos, _quality_tier)
 		_last_terrain_stream_pos = surface_pos
@@ -4085,10 +4300,30 @@ func _update_environment_and_buffs(delta: float) -> void:
 	if _weapon_bonus_pct > 0:
 		apply_player_buff("blade_quenched", "Blade Quenched +%d%%" % _weapon_bonus_pct, -1.0, Color(0.96, 0.78, 0.28, 1.0))
 
+	if _using_v04_wardrobe_sync and _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync):
+		var env_wet: float = 1.0 if (_active_buffs.has("wet") or w_id == "rain") else 0.0
+		if _wardrobe_1p_sync.has_method("set_environmental_wetness"):
+			_wardrobe_1p_sync.call("set_environmental_wetness", env_wet)
+
 	if hud != null:
 		var list: Array[Dictionary] = []
 		for bid_raw: Variant in _active_buffs.keys():
 			list.append(_active_buffs[bid_raw] as Dictionary)
+		if _using_v04_vessel_helm and _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl) and _vessel_helm_ctrl.has_method("get_sailing_hud_state"):
+			var shud: Dictionary = _vessel_helm_ctrl.call("get_sailing_hud_state") as Dictionary
+			if bool(shud.get("wind_buff_active", false)):
+				list.append({
+					"id": "sailing_wind_buff",
+					"label": str(shud.get("wind_buff_label", "顺风鼓帆")),
+					"remaining_s": -1.0,
+					"color": Color(0.32, 0.86, 0.76, 1.0),
+				})
+		if _using_v04_wardrobe_sync and _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync) and _wardrobe_1p_sync.has_method("build_hud_wardrobe_buffs"):
+			var wbuffs: Variant = _wardrobe_1p_sync.call("build_hud_wardrobe_buffs")
+			if wbuffs is Array:
+				for wb: Variant in (wbuffs as Array):
+					if wb is Dictionary:
+						list.append(wb as Dictionary)
 		hud.update_environment_and_buffs(biome_name, temp_c, w_label, list)
 
 
@@ -4322,6 +4557,10 @@ func trigger_primary_action() -> Dictionary:
 			if vfx_pool != null and not _is_headless:
 				vfx_pool.spawn_routed_effect("hit_spark", origin + forward * 1.8, -forward, forward * 2.5, 1.1, 60, -1)
 			var dealt: Dictionary = _apply_elemental_hit(origin, forward, base_dmg, "physical")
+			if _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("perform_sword_combo"):
+				var ce_sw: Variant = _combat_ecology_loop.call("perform_sword_combo", origin, forward, player)
+				if ce_sw is Dictionary:
+					dealt["combat_ecology_combo"] = ce_sw
 			var dest_res: Dictionary = _apply_destruction_impact(origin + forward * 2.1, 1.9, base_dmg, "physical")
 			_submit_canonical_melee_attack(base_dmg, bool(dealt.get("hit", false)) or int(dest_res.get("hit_count", 0)) > 0)
 			return {"ok": true, "slot": 1, "action": "sword_slash", "result": dealt, "destruction": dest_res, "fx_count": _combat_fx_count}
@@ -4486,6 +4725,8 @@ func _cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) ->
 	if extinguished > 0:
 		_play_sfx("steam_hiss", hit_point)
 	var hit_res: Dictionary = _apply_elemental_hit(origin, forward, 20.0, "water")
+	if _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("cast_elemental_staff"):
+		_combat_ecology_loop.call("cast_elemental_staff", "water", origin, forward, player)
 	submit_runtime_command("cast_spell", {
 		"element": "water",
 		"node_id": "hearth_brazier_01",
@@ -4530,6 +4771,8 @@ func _cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> 
 		if not bool(s_f.get("in_capital_bounds", true)):
 			apply_terrain_crater_edit(hit_point, 2.5, -0.40)
 	var hit_res: Dictionary = _apply_elemental_hit(origin, forward, 30.0, "fire")
+	if _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("cast_elemental_staff"):
+		_combat_ecology_loop.call("cast_elemental_staff", "fire", origin, forward, player)
 	submit_runtime_command("cast_spell", {
 		"element": "fire",
 		"node_id": "hearth_brazier_01",
@@ -4806,9 +5049,17 @@ func _handle_interact_key() -> void:
 	if player != null and player.is_in_hit_stop():
 		player.buffer_input_action("interact")
 		return
+	if _using_v04_vessel_helm and _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl):
+		if (_vessel_helm_ctrl.has_method("is_at_helm") and bool(_vessel_helm_ctrl.call("is_at_helm"))) or (_vessel_helm_ctrl.has_method("can_board") and bool(_vessel_helm_ctrl.call("can_board"))):
+			_vessel_helm_ctrl.call("handle_interact", false)
+			return
 	var handled_ray: bool = false
 	if player != null and player.interaction_ray != null:
 		handled_ray = player.interaction_ray.try_interact()
+	if not handled_ray and _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("try_interact_e_naming"):
+		var name_try: Variant = _combat_ecology_loop.call("try_interact_e_naming", player.global_position if player != null else Vector3.ZERO, _get_player_forward())
+		if name_try is Dictionary and bool((name_try as Dictionary).get("ok", false)):
+			return
 	if not handled_ray and _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("interact_nearest"):
 		var res: Variant = _npc_ecology.call("interact_nearest", player.global_position if player != null else Vector3.ZERO, _get_player_forward(), 4.8)
 		if res is Dictionary and bool((res as Dictionary).get("ok", false)):
@@ -4901,6 +5152,10 @@ func _on_interacted(meta: Dictionary) -> void:
 				return
 
 	match kind:
+		"vessel_boarding", "vessel_helm":
+			if _using_v04_vessel_helm and _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl):
+				_vessel_helm_ctrl.call("handle_interact", true)
+				return
 		"sluice_lever", "mechanism":
 			set_sluice_open(not _sluice_open)
 		"bucket_pickup", "pickup":
@@ -5371,6 +5626,12 @@ func _place_player_at_district(district_id: String, show_feedback: bool) -> void
 	if atmo_ctrl != null:
 		atmo_ctrl.notify_teleport(target["pos"] as Vector3)
 
+	if _world_stream != null and is_instance_valid(_world_stream):
+		if _world_stream.has_method("update_around"):
+			_world_stream.call("update_around", target["pos"] as Vector3, _quality_tier, 0.0)
+		elif _world_stream.has_method("update_streaming"):
+			_world_stream.call("update_streaming", target["pos"] as Vector3, _quality_tier, 0.0)
+
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("update_around"):
 		var in_d: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
 		if not in_d:
@@ -5462,6 +5723,11 @@ func set_quality_tier(tier: String) -> String:
 		mpm_controller.set_quality_tier(norm.to_lower())
 	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
 		_atmosphere_v2.set("quality_tier", norm.to_lower())
+	if _using_v04_perf_telemetry and _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("apply_quality_tier"):
+		_perf_telemetry_v2.call("apply_quality_tier", norm, false)
+	elif _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("update_around"):
+		var cam_p_q: Vector3 = player.global_position if player != null else Vector3(-324.0, 34.0, -468.0)
+		_world_stream.call("update_around", cam_p_q, norm, 0.0)
 
 	quality_tier_changed.emit(norm)
 	if hud != null:
@@ -5553,6 +5819,21 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		var sh_v: Variant = _subsystem_hub.call("save_full_hub_state")
 		if sh_v is Dictionary:
 			subsystem_hub_state = (sh_v as Dictionary).duplicate(true)
+	var vessel_helm_state: Dictionary = {}
+	if _using_v04_vessel_helm and _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl) and _vessel_helm_ctrl.has_method("export_state"):
+		var vh_s: Variant = _vessel_helm_ctrl.call("export_state")
+		if vh_s is Dictionary:
+			vessel_helm_state = (vh_s as Dictionary).duplicate(true)
+	var wardrobe_sync_state: Dictionary = {}
+	if _using_v04_wardrobe_sync and _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync) and _wardrobe_1p_sync.has_method("export_state"):
+		var ws_s: Variant = _wardrobe_1p_sync.call("export_state")
+		if ws_s is Dictionary:
+			wardrobe_sync_state = (ws_s as Dictionary).duplicate(true)
+	var combat_ecology_snapshot: Dictionary = {}
+	if _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("export_snapshot"):
+		var ce_s: Variant = _combat_ecology_loop.call("export_snapshot")
+		if ce_s is Dictionary:
+			combat_ecology_snapshot = (ce_s as Dictionary).duplicate(true)
 
 	var state_body: Dictionary = {
 		"schema_version": 1,
@@ -5575,6 +5856,9 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		"society_director_json": society_director_json,
 		"micro_landscape_json": micro_landscape_json,
 		"subsystem_hub_state": subsystem_hub_state,
+		"vessel_helm_state": vessel_helm_state,
+		"wardrobe_sync_state": wardrobe_sync_state,
+		"combat_ecology_snapshot": combat_ecology_snapshot,
 		"player": {
 			"pos": [player_pos.x, player_pos.y, player_pos.z],
 			"yaw_deg": yaw_deg,
@@ -5726,6 +6010,18 @@ func quick_load(custom_path: String = "") -> Dictionary:
 	if saved_hub_v is Dictionary and not (saved_hub_v as Dictionary).is_empty() and _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("load_full_hub_state"):
 		_subsystem_hub.call("load_full_hub_state", saved_hub_v as Dictionary)
 
+	var saved_helm_v: Variant = env.get("vessel_helm_state", null)
+	if saved_helm_v is Dictionary and not (saved_helm_v as Dictionary).is_empty() and _using_v04_vessel_helm and _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl) and _vessel_helm_ctrl.has_method("import_state"):
+		_vessel_helm_ctrl.call("import_state", saved_helm_v as Dictionary)
+
+	var saved_wardrobe_v: Variant = env.get("wardrobe_sync_state", null)
+	if saved_wardrobe_v is Dictionary and not (saved_wardrobe_v as Dictionary).is_empty() and _using_v04_wardrobe_sync and _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync) and _wardrobe_1p_sync.has_method("import_state"):
+		_wardrobe_1p_sync.call("import_state", saved_wardrobe_v as Dictionary)
+
+	var saved_ce_v: Variant = env.get("combat_ecology_snapshot", null)
+	if saved_ce_v is Dictionary and not (saved_ce_v as Dictionary).is_empty() and _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("import_snapshot"):
+		_combat_ecology_loop.call("import_snapshot", saved_ce_v as Dictionary)
+
 	var p_data: Dictionary = env.get("player", {}) as Dictionary
 	if player != null and not p_data.is_empty():
 		var pos_arr: Array = p_data.get("pos", [0.0, 1.4, 9.5]) as Array
@@ -5744,6 +6040,8 @@ func quick_load(custom_path: String = "") -> Dictionary:
 		_active_district_id = str(p_data.get("district_id", "hydro_mill"))
 		if atmo_ctrl != null:
 			atmo_ctrl.notify_teleport(player.global_position)
+		if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("update_around"):
+			_world_stream.call("update_around", player.global_position, _quality_tier, 0.0)
 
 	var hm: Dictionary = env.get("hydro_mill", {}) as Dictionary
 	var saved_mill_digest: String = ""
@@ -5936,6 +6234,74 @@ func get_runtime_status() -> Dictionary:
 		"v02_atmosphere_active": bool(v02.get("atmosphere_v2_active", false)),
 		"v02_world_pack_sdk_active": bool(v02.get("world_pack_sdk_active", false)),
 		"v02_xpbd_cloth_active": bool(v02.get("xpbd_cloth_active", false)),
+		"v04_vessel_helm_active": _using_v04_vessel_helm,
+		"v04_wardrobe_sync_active": _using_v04_wardrobe_sync,
+		"v04_district_streamer_active": get_district_streamer_v2() != null,
+		"v04_combat_ecology_active": _using_v04_combat_ecology,
+		"v04_perf_telemetry_active": _using_v04_perf_telemetry,
+	}
+
+
+func get_vessel_helm_controller() -> Node3D:
+	return _vessel_helm_ctrl
+
+
+func get_wardrobe_1p_sync() -> Node:
+	return _wardrobe_1p_sync
+
+
+func get_district_streamer_v2() -> Node:
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_district_streamer"):
+		var ds_v: Variant = _world_stream.call("get_district_streamer")
+		if ds_v is Node and is_instance_valid(ds_v):
+			return ds_v as Node
+	return null
+
+
+func get_combat_ecology_loop() -> Node3D:
+	return _combat_ecology_loop
+
+
+func get_perf_telemetry_v2() -> Node:
+	return _perf_telemetry_v2
+
+
+func get_v04_status() -> Dictionary:
+	var helm_hud: Dictionary = {}
+	var gangplank_dep: bool = false
+	if _using_v04_vessel_helm and _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl):
+		if _vessel_helm_ctrl.has_method("get_sailing_hud_state"):
+			helm_hud = _vessel_helm_ctrl.call("get_sailing_hud_state") as Dictionary
+		if _vessel_helm_ctrl.has_method("is_gangplank_deployed"):
+			gangplank_dep = bool(_vessel_helm_ctrl.call("is_gangplank_deployed"))
+	var wardrobe_snap: Dictionary = {}
+	if _using_v04_wardrobe_sync and _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync) and _wardrobe_1p_sync.has_method("get_wardrobe_snapshot"):
+		wardrobe_snap = _wardrobe_1p_sync.call("get_wardrobe_snapshot") as Dictionary
+	var ds_metrics: Dictionary = {}
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_streaming_metrics"):
+		ds_metrics = _world_stream.call("get_streaming_metrics") as Dictionary
+	var ce_diag: Dictionary = {}
+	if _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("get_diagnostics"):
+		ce_diag = _combat_ecology_loop.call("get_diagnostics") as Dictionary
+	var perf_snap: Dictionary = {}
+	if _using_v04_perf_telemetry and _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("sample_telemetry"):
+		perf_snap = _perf_telemetry_v2.call("sample_telemetry") as Dictionary
+	return {
+		"vessel_helm_active": _using_v04_vessel_helm and _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl),
+		"gangplank_deployed": gangplank_dep,
+		"sailing_mode": str(helm_hud.get("mode", "unboarded")),
+		"wardrobe_sync_active": _using_v04_wardrobe_sync and _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync),
+		"wardrobe_equipped_slots": (wardrobe_snap.get("equipped_slots", {}) as Dictionary).duplicate(true),
+		"wardrobe_fp_synced_meshes": int(wardrobe_snap.get("fp_synced_mesh_count", 0)),
+		"district_streamer_active": bool(ds_metrics.get("attached", false)),
+		"district_primary_zone": str(ds_metrics.get("primary_zone", "")),
+		"district_thrash_count": int(ds_metrics.get("thrash_count", -1)),
+		"combat_ecology_active": _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop),
+		"combat_tracked_creatures": int(ce_diag.get("tracked_creatures", 0)),
+		"combat_dignity_violations": int(ce_diag.get("dignity_violations_blocked", 0)),
+		"perf_telemetry_active": _using_v04_perf_telemetry and _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2),
+		"perf_quality_tier": str(perf_snap.get("quality_tier", _quality_tier)),
+		"perf_sim_invariants": (perf_snap.get("sim_invariants", {}) as Dictionary).duplicate(true),
 	}
 
 

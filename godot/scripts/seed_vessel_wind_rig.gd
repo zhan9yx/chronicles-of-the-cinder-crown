@@ -204,6 +204,9 @@ var _procedural_hull_node: Node3D = null
 var _external_hull: Node3D = null
 var _hull_visual_mode: String = "uninitialized"
 var _hydrated_vessel_entry_id: String = ""
+var _hydrated_quarterdeck_y_override: float = -1.0
+var _hydrated_helm_station_z_override: float = -1.0
+var _hydrated_helm_socket_z_override: float = -1.0
 var _rudder_pivot: Node3D = null
 var _helm_station_root: Node3D = null
 var _helm_wheel_pivot: Node3D = null
@@ -340,6 +343,9 @@ func hydrate_catalog_vessel(hydrator: Variant = null) -> Dictionary:
 		# Rotate longest hull axis cleanly onto local -Z (bow forward)
 		rot_y = PI * 0.5
 		raw_len = bounds.size.x
+	if _detect_bow_points_positive_z(vnode, bounds, rot_y):
+		# Catalog vessel GLBs sculpted bow-toward-+Z must yaw 180 deg so bowsprit points -Z (sailing forward)
+		rot_y += PI
 
 	var scale_f: float = target_len / maxf(raw_len, 1.0)
 	var holder := Node3D.new()
@@ -355,6 +361,7 @@ func hydrate_catalog_vessel(hydrator: Variant = null) -> Dictionary:
 	holder.add_child(vnode)
 
 	attach_external_hull(holder)
+	_align_quarterdeck_helm_to_external_hull(vnode)
 	_hull_visual_mode = "catalog_vessel_glb"
 	_hydrated_vessel_entry_id = found_id
 	return {
@@ -535,6 +542,8 @@ func get_deck_standing_y_local(local_z: float = 0.0) -> float:
 	var l: float = float(_spec.get("length_m", 30.0))
 	var freeb: float = float(_spec.get("freeboard_m", 3.4))
 	if local_z >= l * 0.21:
+		if _hydrated_quarterdeck_y_override > 0.0:
+			return _hydrated_quarterdeck_y_override + 0.04
 		return freeb * 1.08 + 0.04
 	var u: float = clampf((local_z + 0.47 * l) / maxf(0.93 * l, 1.0), 0.0, 1.0)
 	return freeb * 0.64 + _hull_sheer_lift_at(u, freeb) * 0.65 + 0.04
@@ -542,7 +551,8 @@ func get_deck_standing_y_local(local_z: float = 0.0) -> float:
 
 func get_helm_socket_local() -> Vector3:
 	var l: float = float(_spec.get("length_m", 30.0))
-	return Vector3(0.0, get_deck_standing_y_local(l * 0.345), l * 0.345)
+	var sz: float = _hydrated_helm_socket_z_override if _hydrated_helm_socket_z_override > 0.0 else (l * 0.345)
+	return Vector3(0.0, get_deck_standing_y_local(sz), sz)
 
 
 func get_helm_socket_world() -> Vector3:
@@ -551,7 +561,8 @@ func get_helm_socket_world() -> Vector3:
 
 func get_helm_wheel_local_pos() -> Vector3:
 	var l: float = float(_spec.get("length_m", 30.0))
-	return Vector3(0.0, get_deck_standing_y_local(l * 0.305) + 1.04, l * 0.305)
+	var wz: float = _hydrated_helm_station_z_override if _hydrated_helm_station_z_override > 0.0 else (l * 0.305)
+	return Vector3(0.0, get_deck_standing_y_local(wz) + 1.04, wz)
 
 
 func get_helm_wheel_world_pos() -> Vector3:
@@ -965,6 +976,108 @@ func _clear_rig_nodes() -> void:
 	_external_hull = null
 	_hull_visual_mode = "uninitialized"
 	_hydrated_vessel_entry_id = ""
+	_hydrated_quarterdeck_y_override = -1.0
+	_hydrated_helm_station_z_override = -1.0
+	_hydrated_helm_socket_z_override = -1.0
+
+
+func _detect_bow_points_positive_z(vnode: Node3D, bounds: AABB, rot_y: float) -> bool:
+	var rot_basis := Basis(Vector3.UP, rot_y)
+	var center: Vector3 = bounds.get_center()
+	var half_len: float = maxf(bounds.size.x, bounds.size.z) * 0.5
+	if half_len < 0.25:
+		return false
+	var tip_thresh: float = half_len * 0.64
+	var pos_max_x: float = 0.0
+	var neg_max_x: float = 0.0
+	var pos_cnt: int = 0
+	var neg_cnt: int = 0
+
+	var stack: Array[Node] = [vnode]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.visible and mi.mesh != null:
+				var rel_xform: Transform3D = Transform3D.IDENTITY
+				var walk: Node = mi
+				while walk != null and walk != vnode:
+					if walk is Node3D:
+						rel_xform = (walk as Node3D).transform * rel_xform
+					walk = walk.get_parent()
+				for s: int in range(mi.mesh.get_surface_count()):
+					var arrs: Array = mi.mesh.surface_get_arrays(s)
+					if arrs.size() <= Mesh.ARRAY_VERTEX:
+						continue
+					var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+					var stride: int = maxi(1, verts.size() / 4096)
+					var i: int = 0
+					while i < verts.size():
+						var p: Vector3 = rot_basis * ((rel_xform * verts[i]) - center)
+						if p.z >= tip_thresh:
+							pos_max_x = maxf(pos_max_x, absf(p.x))
+							pos_cnt += 1
+						elif p.z <= -tip_thresh:
+							neg_max_x = maxf(neg_max_x, absf(p.x))
+							neg_cnt += 1
+						i += stride
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return pos_cnt > 12 and neg_cnt > 12 and pos_max_x < neg_max_x * 0.68
+
+
+func _align_quarterdeck_helm_to_external_hull(vnode: Node3D) -> void:
+	var l: float = float(_spec.get("length_m", 30.0))
+	var freeb: float = float(_spec.get("freeboard_m", 3.4))
+	var min_z: float = l * 0.30
+	var max_z: float = l * 0.45
+	var max_deck_y: float = -1e9
+	var hit_cnt: int = 0
+
+	var stack: Array[Node] = [vnode]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.visible and mi.mesh != null:
+				var rel_xform: Transform3D = Transform3D.IDENTITY
+				var walk: Node = mi
+				while walk != null and walk != vnode:
+					if walk is Node3D:
+						rel_xform = (walk as Node3D).transform * rel_xform
+					walk = walk.get_parent()
+				var to_hull: Transform3D = vnode.transform * rel_xform
+				for s: int in range(mi.mesh.get_surface_count()):
+					var arrs: Array = mi.mesh.surface_get_arrays(s)
+					if arrs.size() <= Mesh.ARRAY_VERTEX:
+						continue
+					var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+					var stride: int = maxi(1, verts.size() / 6144)
+					var i: int = 0
+					while i < verts.size():
+						var p: Vector3 = to_hull * verts[i]
+						if p.z >= min_z and p.z <= max_z and absf(p.x) <= 1.8 and p.y >= freeb * 0.85 and p.y <= 10.2:
+							max_deck_y = maxf(max_deck_y, p.y)
+							hit_cnt += 1
+						i += stride
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	if hit_cnt < 8 or max_deck_y < freeb * 1.08:
+		return
+
+	_hydrated_quarterdeck_y_override = clampf(max_deck_y, freeb * 1.08, 9.2)
+	_hydrated_helm_station_z_override = l * 0.355
+	_hydrated_helm_socket_z_override = l * 0.395
+
+	if _helm_station_root != null and is_instance_valid(_helm_station_root):
+		_helm_station_root.position = Vector3(0.0, _hydrated_quarterdeck_y_override, _hydrated_helm_station_z_override)
+	if _helm_standing_socket != null and is_instance_valid(_helm_standing_socket):
+		_helm_standing_socket.position = get_helm_socket_local()
+	if _deck_collider_body != null and is_instance_valid(_deck_collider_body):
+		var q_col: Node = _deck_collider_body.get_node_or_null("QuarterdeckWalkableCol")
+		if q_col is Node3D:
+			(q_col as Node3D).position = Vector3(0.0, _hydrated_quarterdeck_y_override - 0.17, l * 0.37)
 
 
 func _init_preset(preset_name: String) -> void:

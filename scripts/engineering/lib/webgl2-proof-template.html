@@ -1466,7 +1466,7 @@
       // 1. Load sculpted 1P hands .glb (`fp_first_person_arms_hands.glb`) at calibrated bilateral cameraMountOffset
       let handsNode = null;
       const rigOffset = (slotId === 'bucket')
-        ? new THREE.Vector3(0.05, -0.015, -0.025)
+        ? new THREE.Vector3(0.06, -0.02, -0.04)
         : new THREE.Vector3(0.05, -0.020, -0.020);
       let usesBilateralHandsGlb = false;
       if (viewmodelUrls?.hands) {
@@ -1519,32 +1519,83 @@
         wrap.add(heldNode);
 
         if (slotId === 'bucket') {
-          const targetH = 0.25;
-          const sc = targetH / Math.max(0.05, size.y);
-          wrap.scale.setScalar(sc);
-          itemHolder.add(wrap);
           if (usesBilateralHandsGlb) {
-            // Hang oak bucket cleanly forward-below right palm grip so sculpted fingers rest on upper rear rim
-            // with unobstructed view of brimming sparkling azure water meniscus inside the hollow oak cavity!
-            itemHolder.position.set(0.126 + rigOffset.x + 0.045, -0.184 + rigOffset.y - 0.185, -0.560 + rigOffset.z - 0.195);
-            itemHolder.rotation.set(0.58, -0.32, 0.04);
+            // Apply exact V04-POLISH `bucket_carry` bone pose from godot/data/fp_grip_profiles.json
+            // identically to player_controller.gd::_apply_fp_hand_pose(): right fingers curled snugly
+            // onto the outer right iron bail (0 fingers in water!), left arm lowered & relaxed.
+            // Note: Three.js GLTFLoader sanitizes dots (`forearm.R` -> `forearmR`), so match both.
+            const findBone = (n) => handsNode.getObjectByName(n) || handsNode.getObjectByName(n.replace(/\./g, ''));
+            const rArmOff = new THREE.Vector3(0.0, 0.01, -0.02);
+            const lArmOff = new THREE.Vector3(-0.06, -0.11, 0.04);
+            const faR = findBone('forearm.R');
+            if (faR) faR.position.add(rArmOff);
+            const faL = findBone('forearm.L');
+            if (faL) faL.position.add(lArmOff);
+            const wrR = findBone('wrist.R');
+            if (wrR) {
+              wrR.rotation.order = 'YXZ';
+              wrR.rotation.set(THREE.MathUtils.degToRad(12.0), THREE.MathUtils.degToRad(-6.0), THREE.MathUtils.degToRad(8.0));
+            }
+            const wrL = findBone('wrist.L');
+            if (wrL) {
+              wrL.rotation.order = 'YXZ';
+              wrL.rotation.set(THREE.MathUtils.degToRad(-8.0), THREE.MathUtils.degToRad(6.0), THREE.MathUtils.degToRad(8.0));
+            }
+            const fiR = findBone('fingers.R');
+            if (fiR) {
+              fiR.rotation.order = 'YXZ';
+              fiR.rotation.set(THREE.MathUtils.degToRad((0.96 - 0.5) * -32.0), THREE.MathUtils.degToRad((0.96 - 0.5) * 18.0), 0.0);
+            }
+            const fiL = findBone('fingers.L');
+            if (fiL) {
+              fiL.rotation.order = 'YXZ';
+              fiL.rotation.set(THREE.MathUtils.degToRad((0.35 - 0.5) * -32.0), THREE.MathUtils.degToRad((0.35 - 0.5) * -18.0), 0.0);
+            }
+            const thR = findBone('thumb.R');
+            if (thR) {
+              thR.rotation.order = 'YXZ';
+              thR.rotation.set(0.0, THREE.MathUtils.degToRad((0.72 - 0.5) * 26.0), THREE.MathUtils.degToRad((0.72 - 0.5) * -16.0));
+            }
+            const thL = findBone('thumb.L');
+            if (thL) {
+              thL.rotation.order = 'YXZ';
+              thL.rotation.set(0.0, THREE.MathUtils.degToRad((0.32 - 0.5) * -26.0), THREE.MathUtils.degToRad((0.32 - 0.5) * 16.0));
+            }
+            // Seat oak bucket directly beneath right-hand `bucket_handle_R` socket + `rArmOff`
+            wrap.scale.setScalar(0.92);
+            itemHolder.add(wrap);
+            itemHolder.position.set(
+              0.126 + rigOffset.x + rArmOff.x - 0.0840,
+              -0.184 + rigOffset.y + rArmOff.y - 0.2260,
+              -0.560 + rigOffset.z + rArmOff.z - 0.0420
+            );
+            itemHolder.rotation.order = 'YXZ';
+            itemHolder.rotation.set(
+              THREE.MathUtils.degToRad(6.0),
+              THREE.MathUtils.degToRad(-16.0),
+              THREE.MathUtils.degToRad(-4.0)
+            );
           } else {
+            const targetH = 0.25;
+            const sc = targetH / Math.max(0.05, size.y);
+            wrap.scale.setScalar(sc);
+            itemHolder.add(wrap);
             itemHolder.position.set(0.34, -0.36, -0.66);
             itemHolder.rotation.set(0.42, -0.42, 0.06);
           }
           if (fillRatio > 0.02) {
             const waterDisc = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.095, 0.086, 0.016, 24),
+              new THREE.CylinderGeometry(0.077, 0.070, 0.014, 24),
               new THREE.MeshStandardMaterial({
                 color: 0x26b4de,
                 emissive: 0x106a8a,
-                emissiveIntensity: 0.62,
+                emissiveIntensity: 0.65,
                 roughness: 0.08,
                 metalness: 0.22,
               })
             );
-            waterDisc.position.set(0, 0.052 + fillRatio * 0.155, 0);
-            itemHolder.add(waterDisc);
+            waterDisc.position.set(0, 0.036 + fillRatio * 0.122, 0);
+            wrap.add(waterDisc);
           }
         } else if (slotId === 'lantern') {
           const sc = 0.26 / Math.max(0.05, size.y);

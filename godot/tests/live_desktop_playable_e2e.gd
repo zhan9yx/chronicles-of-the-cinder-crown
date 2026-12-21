@@ -45,6 +45,7 @@ var _station_cooked_ok: bool = false
 var _naming_ritual_ok: bool = false
 var _saved_terrain_edits: int = 0
 var _v02_status: Dictionary = {}
+var _v04_status: Dictionary = {}
 
 
 func _check(cond: bool, msg: String) -> void:
@@ -276,6 +277,18 @@ func _phase_click_new_world_and_verify_mount() -> void:
 	_check(bool(_v02_status.get("atmosphere_v2_active", false)), "v0.2.0 SeedAtmosphereWeatherV2 must be active")
 	_check(bool(_v02_status.get("world_pack_sdk_active", false)), "v0.2.0 SeedWorldPackSdk must be initialized")
 	_check(bool(_v02_status.get("xpbd_cloth_active", false)), "v0.2.0 XpbdClothCollider cape sheet must be hooked")
+
+	# v0.4.0 Grand Integration live mount assertions (5 newly wired subsystems!)
+	_v04_status = _world.call("get_v04_status")
+	_check(bool(_v04_status.get("vessel_helm_active", false)), "v0.4.0 SeedVesselHelmController must be attached")
+	_check(bool(_v04_status.get("gangplank_deployed", false)), "v0.4.0 walkable Harbor Quay gangplank must be deployed to moored 30m Brigantine")
+	_check(bool(_v04_status.get("wardrobe_sync_active", false)), "v0.4.0 SeedWardrobe1pSync must be attached")
+	_check(int(_v04_status.get("wardrobe_fp_synced_meshes", 0)) >= 1, "v0.4.0 SeedWardrobe1pSync must sync 1P sculpted sleeve/bracer meshes")
+	_check(bool(_v04_status.get("district_streamer_active", false)), "v0.4.0 SeedDistrictStreamerV2 must be attached via SeedWorldStream")
+	_check(int(_v04_status.get("district_thrash_count", -1)) == 0, "v0.4.0 SeedDistrictStreamerV2 thrash_count must be 0 on boot")
+	_check(bool(_v04_status.get("combat_ecology_active", false)), "v0.4.0 SeedCombatEcologyLoop must be attached")
+	_check(int(_v04_status.get("combat_tracked_creatures", 0)) >= 10, "v0.4.0 SeedCombatEcologyLoop must track wilds creatures")
+	_check(bool(_v04_status.get("perf_telemetry_active", false)), "v0.4.0 SeedPerfTelemetryV2 must be attached")
 
 
 func _phase_exercise_gameplay_and_fast_travel() -> void:
@@ -593,6 +606,45 @@ func _phase_exercise_instant_feel_and_interactions() -> void:
 	# Return to guild_terrace for F5/F9 Save/Load verification
 	_world.call("fast_travel_to", "guild_terrace")
 
+	# 12. Exercise ALL 5 Newly Wired v0.4.0 Live Loops (Sailing, Wardrobe 1P Sync, District Streaming, Combat/Ecology, Perf V2)
+	var helm_ctrl: Node = _world.call("get_vessel_helm_controller")
+	_check(helm_ctrl != null and is_instance_valid(helm_ctrl), "v0.4.0 SeedVesselHelmController missing")
+	if helm_ctrl != null:
+		var brd_res: Dictionary = helm_ctrl.call("board_and_take_helm") as Dictionary
+		_check(bool(brd_res.get("ok", false)) and bool(helm_ctrl.call("is_at_helm")), "v0.4.0 board_and_take_helm failed: %s" % str(brd_res))
+		var sail_hud: Dictionary = helm_ctrl.call("step_sailing", 0.25, {"sail_unfurl_01": 1.0, "auto_trim": true}, Vector3(0.0, 0.0, -9.0)) as Dictionary
+		_check(float(sail_hud.get("sail_unfurl_pct", 0.0)) >= 95.0, "v0.4.0 sailing unfurl failed: %s" % str(sail_hud))
+		var dis_res: Dictionary = helm_ctrl.call("disembark") as Dictionary
+		_check(bool(dis_res.get("ok", false)) and not bool(helm_ctrl.call("is_at_helm")), "v0.4.0 disembark failed: %s" % str(dis_res))
+		# Return player to guild_terrace for F5 save test
+		_world.call("fast_travel_to", "guild_terrace")
+
+	var wsync: Node = _world.call("get_wardrobe_1p_sync")
+	_check(wsync != null and is_instance_valid(wsync), "v0.4.0 SeedWardrobe1pSync missing")
+	if wsync != null:
+		var eq_res: Dictionary = wsync.call("equip_garment", "harbor_mariner_oilskin_coat", "torso", false) as Dictionary
+		_check(bool(eq_res.get("ok", false)), "v0.4.0 wardrobe equip_garment failed: %s" % str(eq_res))
+		var w_stats: Dictionary = wsync.call("get_equipment_stats") as Dictionary
+		_check(float(w_stats.get("rain_resist", 0.0)) >= 60.0, "v0.4.0 mariner oilskin coat rain_resist stat did not update: %s" % str(w_stats))
+
+	var ce_loop: Node = _world.call("get_combat_ecology_loop")
+	_check(ce_loop != null and is_instance_valid(ce_loop), "v0.4.0 SeedCombatEcologyLoop missing")
+	if ce_loop != null:
+		var dig_audit: Dictionary = ce_loop.call("audit_clade_dignity") as Dictionary
+		_check(bool(dig_audit.get("ok", false)), "v0.4.0 combat ecology clade dignity audit failed: %s" % str(dig_audit))
+
+	var d_stream: Node = _world.call("get_district_streamer_v2")
+	_check(d_stream != null and is_instance_valid(d_stream), "v0.4.0 SeedDistrictStreamerV2 missing")
+	if d_stream != null:
+		var d_metrics: Dictionary = d_stream.call("get_metrics") as Dictionary
+		_check(int(d_metrics.get("thrash_count", -1)) == 0, "v0.4.0 SeedDistrictStreamerV2 thrash_count must remain 0 (got %d)" % int(d_metrics.get("thrash_count", -1)))
+
+	var perf_v2: Node = _world.call("get_perf_telemetry_v2")
+	_check(perf_v2 != null and is_instance_valid(perf_v2), "v0.4.0 SeedPerfTelemetryV2 missing")
+	if perf_v2 != null:
+		var psnap: Dictionary = perf_v2.call("sample_telemetry") as Dictionary
+		_check(bool((psnap.get("sim_invariants", {}) as Dictionary).get("rust_physics_invariant", false)), "v0.4.0 SeedPerfTelemetryV2 missing rust_physics_invariant")
+
 
 func _phase_exercise_quality_tiers_and_save() -> void:
 	if _world == null or not is_instance_valid(_world):
@@ -669,6 +721,13 @@ func _phase_exercise_quick_load_and_teardown() -> void:
 	_convergence_telemetry = _world.call("get_convergence_telemetry")
 	_check(int(_convergence_telemetry.get("b4_edit_count", 0)) >= _saved_terrain_edits, "F9 load lost B4 terrain crater edits")
 	_check(_count_lod_multi_vis(_world) == 0, "lod_multi_vis became non-zero after full E2E tour")
+	var wsync_post: Node = _world.call("get_wardrobe_1p_sync")
+	if wsync_post != null and is_instance_valid(wsync_post):
+		var post_slots: Dictionary = wsync_post.call("get_equipped_slots") as Dictionary
+		_check(str(post_slots.get("torso", "")) == "harbor_mariner_oilskin_coat", "F9 load lost v0.4.0 wardrobe outfit state: %s" % str(post_slots))
+	var ds_post: Node = _world.call("get_district_streamer_v2")
+	if ds_post != null and is_instance_valid(ds_post):
+		_check(int((ds_post.call("get_metrics") as Dictionary).get("thrash_count", -1)) == 0, "v0.4.0 SeedDistrictStreamerV2 thrash_count became non-zero after F9 load")
 
 	# Verify zero fallback meshes after switching across all 6 races!
 	_hydration_summary = _world.call("get_hydration_summary")
