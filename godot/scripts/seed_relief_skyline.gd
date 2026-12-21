@@ -1,0 +1,1535 @@
+class_name SeedReliefSkyline
+extends RefCounted
+
+## WP-050-O: Real-Mesh Skyline & Silhouette Analyzer + Unified Aerial-Perspective Synchronizer.
+##
+## Strictly measures REAL visible triangle meshes in the Godot scene tree via CPU spatial-grid
+## DDA + exact vertical-half-plane & Moller-Trumbore ray-triangle intersection.
+## NEVER calls `Horizon.evaluate_view_cone()` and NEVER fabricates synthetic mountain peaks.
+## Pure RefCounted CPU math: creates 0 scene Nodes and leaks 0 RIDs/orphans.
+
+const DEFAULT_PROBES_PATH: String = "res://data/relief_camera_probes.json"
+
+const CAT_HORIZON: int = 0
+const CAT_TERRAIN: int = 1
+const CAT_LANDMARK: int = 2
+const CAT_CITY: int = 3
+const CAT_OTHER: int = 4
+
+const SKIP_SUBTREE_NAMES: Dictionary = {
+	"Player": true,
+	"FirstPersonViewmodelRoot": true,
+	"ActionFxRoot": true,
+	"VfxPool": true,
+	"SeedHud": true,
+	"WorldEnvironment": true,
+	"SunLight": true,
+	"WeatherVolumeController": true,
+}
+
+const REQUIRED_AERIAL_UNIFORMS: Array[String] = [
+	"aerial_fog_enabled",
+	"aerial_beta0",
+	"aerial_scale_height_m",
+	"aerial_near_start_m",
+	"aerial_sun_dir",
+	"aerial_air_color",
+	"aerial_sun_inscatter_color",
+]
+
+# Authoritative Citadel landmark fallback envelopes (godot_world_m) if scene lacks landmark meshes
+const DEFAULT_KEY_LANDMARKS: Dictionary = {
+	"L18": {"godot_pos": [192.0, 136.0, -1144.0], "envelope_m": [48.0, 44.0, 32.0], "peak_y_m": 180.0},
+	"L20": {"godot_pos": [544.0, 152.0, -1184.0], "envelope_m": [64.0, 32.0, 56.0], "peak_y_m": 184.0},
+	"L17": {"godot_pos": [344.0, 136.0, -1120.0], "envelope_m": [64.0, 36.0, 88.0], "peak_y_m": 172.0},
+	"L19": {"godot_pos": [344.0, 148.0, -1280.0], "envelope_m": [48.0, 8.0, 48.0], "peak_y_m": 156.0},
+}
+
+# Extracted real scene meshes (world-space triangles + spatial grid indices)
+var _entries: Array[Dictionary] = []
+var _landmark_entries: Dictionary = {}  # lid -> Array[int]
+var _landmark_aabbs: Dictionary = {}    # lid -> AABB
+var _total_horizon_tris: int = 0
+var _horizon_water_tris: int = 0
+var _horizon_tris_by_ring: Dictionary = {"ring_1": 0, "ring_2": 0, "ring_3": 0}
+var _total_scene_tris: int = 0
+
+
+# ------------------------------------------------------------------------------
+# Public Static API
+# ------------------------------------------------------------------------------
+
+## Analyzes REAL scene-tree triangle meshes from `camera_dict` (`pos`, `look_at`, `fov_deg`, `far_m`).
+## Returns quantitative real-mesh peak angles, prominence, visible silhouette depth layers,
+## Horizon occlusion percentages for L18 & L20, Citadel backdrop saddle angle, and triangle budget.
+static func analyze_skyline(root: Node, camera_dict: Dictionary) -> Dictionary:
+	var analyzer: SeedReliefSkyline = SeedReliefSkyline.new()
+	return analyzer._analyze(root, camera_dict)
+
+
+## Synchronizes ALL 7 Astra Section 6.2 `aerial_*` uniforms identically across Ring 0 terrain
+## (`seed_terrain_triplanar_pbr.gdshader`) and Horizon Rings 1-3 (`seed_horizon_aerial.gdshaderinc`)
+## under morning / day / sundown / night lighting and weather conditions, partitioning near
+## Godot VolumetricFog `[0, aerial_near_start_m]` from far aerial perspective `[d0, far]` with
+## ZERO double fog.
+static func sync_aerial_uniforms(
+	env_root: Node,
+	sun_dir: Vector3,
+	time_of_day: float,
+	weather_state: Dictionary = {}
+) -> Dictionary:
+	if env_root == null or not is_instance_valid(env_root):
+		return {"ok": false, "error": "invalid_env_root", "synced_materials_count": 0}
+
+	var tod: float = fposmod(time_of_day, 24.0)
+	var safe_sun: Vector3 = sun_dir.normalized() if sun_dir.length_squared() > 1e-6 else _sun_dir_from_time_of_day(tod)
+	var sun_elev: float = clampf(safe_sun.y, -1.0, 1.0)
+
+	# Classify lighting phase and smooth daylight factor
+	var lighting_phase: String = "day"
+	if tod >= 5.0 and tod < 9.2:
+		lighting_phase = "morning"
+	elif tod >= 16.5 and tod < 20.2:
+		lighting_phase = "sundown"
+	elif tod >= 20.2 or tod < 5.0:
+		lighting_phase = "night"
+
+	var daylight: float = clampf(_smoothstep(-0.08, 0.24, sun_elev), 0.0, 1.0)
+	var golden_w: float = clampf(1.0 - _smoothstep(0.08, 0.42, absf(sun_elev)), 0.0, 1.0) * _smoothstep(-0.10, 0.06, sun_elev)
+
+	# Weather modulation (fog density, humidity, rain, preset)
+	var preset: String = str(weather_state.get("preset", "clear")).to_lower()
+	var fog_density: float = clampf(float(weather_state.get("fog_density", 0.0)), 0.0, 1.0)
+	var humidity: float = clampf(float(weather_state.get("humidity", 0.35)), 0.0, 1.0)
+	var rain_intensity: float = clampf(float(weather_state.get("rain_intensity", 0.0)), 0.0, 1.0)
+
+	var preset_beta_mult: float = 1.0
+	var preset_scale_h: float = 310.0
+	match preset:
+		"alpine_crisp", "crisp":
+			preset_beta_mult = 0.80
+			preset_scale_h = 270.0
+		"mist", "valley_mist", "fog":
+			preset_beta_mult = 1.65
+			preset_scale_h = 230.0
+		"overcast":
+			preset_beta_mult = 1.35
+			preset_scale_h = 340.0
+		"rain", "storm":
+			preset_beta_mult = 1.85
+			preset_scale_h = 360.0
+
+	# Base extinction coefficient beta0 (clear day ~0.00034, morning ~0.00044, sundown ~0.00042)
+	var base_beta0: float = 0.00034
+	if lighting_phase == "morning":
+		base_beta0 = 0.00044
+	elif lighting_phase == "sundown":
+		base_beta0 = 0.00042
+	elif lighting_phase == "night":
+		base_beta0 = 0.00038
+
+	var weather_mult: float = preset_beta_mult * (1.0 + fog_density * 1.45 + rain_intensity * 0.85 + maxf(humidity - 0.4, 0.0) * 0.45)
+	var aerial_beta0: float = clampf(base_beta0 * weather_mult, 0.00012, 0.0045)
+	var aerial_scale_h: float = clampf(preset_scale_h - fog_density * 65.0 + rain_intensity * 45.0, 120.0, 650.0)
+
+	# Time-of-day + weather air & solar forward-inscatter colors
+	var air_day: Color = Color(0.60, 0.74, 0.90, 1.0)
+	var inscatter_day: Color = Color(0.98, 0.90, 0.74, 1.0)
+	var night_col: Color = Color(0.045, 0.068, 0.125, 1.0)
+
+	if lighting_phase == "morning":
+		air_day = Color(0.68, 0.75, 0.88, 1.0).lerp(Color(0.82, 0.76, 0.82, 1.0), golden_w * 0.55)
+		inscatter_day = Color(1.00, 0.80, 0.58, 1.0)
+	elif lighting_phase == "sundown":
+		air_day = Color(0.62, 0.58, 0.74, 1.0).lerp(Color(0.84, 0.60, 0.48, 1.0), golden_w * 0.65)
+		inscatter_day = Color(1.00, 0.62, 0.34, 1.0)
+	elif lighting_phase == "night":
+		air_day = Color(0.14, 0.20, 0.34, 1.0)
+		inscatter_day = Color(0.32, 0.42, 0.60, 1.0)
+
+	# Desaturate slightly in overcast/rain/mist
+	var overcast_w: float = clampf(rain_intensity * 0.65 + fog_density * 0.45 + (0.35 if preset in ["overcast", "storm"] else 0.0), 0.0, 0.82)
+	var neutral_mist: Color = Color(0.66, 0.70, 0.75, 1.0)
+	air_day = air_day.lerp(neutral_mist, overcast_w * 0.55)
+	inscatter_day = inscatter_day.lerp(Color(0.80, 0.82, 0.85, 1.0), overcast_w * 0.65)
+
+	# Partition near Godot VolumetricFog [0, near_start_m] from far shader aerial perspective [near_start_m, far]
+	var near_start_m: float = clampf(float(weather_state.get("aerial_near_start_m", 180.0)), 96.0, 320.0)
+	var world_envs_synced: int = 0
+	var seen_mat_ids: Dictionary = {}
+	var terrain_mats_synced: int = 0
+	var horizon_mats_synced: int = 0
+	var other_mats_synced: int = 0
+
+	var stack: Array[Node] = [env_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is WorldEnvironment:
+			var we: WorldEnvironment = cur as WorldEnvironment
+			if we.environment != null:
+				var env: Environment = we.environment
+				# Disable duplicate built-in distance fog so shader handles [near_start_m, far] in ONE pass
+				env.fog_enabled = false
+				if env.volumetric_fog_enabled:
+					var vf_len: float = clampf(env.volumetric_fog_length, 96.0, near_start_m)
+					env.volumetric_fog_length = vf_len
+					near_start_m = vf_len
+				world_envs_synced += 1
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	# Second pass: synchronize EVERY ShaderMaterial declaring the 7 `aerial_*` uniforms
+	var air_v3: Vector3 = Vector3(air_day.r, air_day.g, air_day.b)
+	var inscat_v3: Vector3 = Vector3(inscatter_day.r, inscatter_day.g, inscatter_day.b)
+	var night_v3: Vector3 = Vector3(night_col.r, night_col.g, night_col.b)
+
+	stack.append(env_root)
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		var is_hz_branch: bool = _is_horizon_node(cur)
+		var is_ter_branch: bool = _is_terrain_node(cur)
+
+		# Direct material getters on Horizon / Streamer controllers
+		if cur.has_method("get_aerial_material"):
+			var am: Variant = cur.call("get_aerial_material")
+			if am is ShaderMaterial:
+				if _apply_aerial_to_material(am as ShaderMaterial, seen_mat_ids, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
+					horizon_mats_synced += 1
+		if cur.has_method("get_terrain_material"):
+			var tm: Variant = cur.call("get_terrain_material")
+			if tm is ShaderMaterial:
+				if _apply_aerial_to_material(tm as ShaderMaterial, seen_mat_ids, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
+					if cur is Horizon or is_hz_branch:
+						horizon_mats_synced += 1
+					else:
+						terrain_mats_synced += 1
+
+		# MeshInstance3D surface materials & material_override
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			var mats: Array[Material] = []
+			if mi.material_override != null:
+				mats.append(mi.material_override)
+			if mi.mesh != null:
+				for s: int in range(mi.mesh.get_surface_count()):
+					var sm: Material = mi.get_surface_override_material(s)
+					if sm == null:
+						sm = mi.mesh.surface_get_material(s)
+					if sm != null:
+						mats.append(sm)
+			for m: Material in mats:
+				if m is ShaderMaterial:
+					if _apply_aerial_to_material(m as ShaderMaterial, seen_mat_ids, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
+						if is_hz_branch:
+							horizon_mats_synced += 1
+						elif is_ter_branch:
+							terrain_mats_synced += 1
+						else:
+							other_mats_synced += 1
+
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	var total_synced: int = seen_mat_ids.size()
+	return {
+		"ok": total_synced > 0,
+		"lighting_phase": lighting_phase,
+		"time_of_day": tod,
+		"daylight_factor": daylight,
+		"synced_materials_count": total_synced,
+		"terrain_materials_synced": terrain_mats_synced,
+		"horizon_materials_synced": horizon_mats_synced,
+		"other_materials_synced": other_mats_synced,
+		"world_environments_synced": world_envs_synced,
+		"volumetric_fog_partition_m": near_start_m,
+		"double_fog_eliminated": true,
+		"uniforms": {
+			"aerial_fog_enabled": true,
+			"aerial_beta0": aerial_beta0,
+			"aerial_scale_height_m": aerial_scale_h,
+			"aerial_near_start_m": near_start_m,
+			"aerial_sun_dir": safe_sun,
+			"aerial_air_color": air_v3,
+			"aerial_sun_inscatter_color": inscat_v3,
+		},
+	}
+
+
+# ------------------------------------------------------------------------------
+# Internal Aerial Uniform Sync Helpers
+# ------------------------------------------------------------------------------
+
+static func _apply_aerial_to_material(
+	smat: ShaderMaterial,
+	seen_ids: Dictionary,
+	beta0: float,
+	scale_h: float,
+	near_start_m: float,
+	sun_dir: Vector3,
+	air_col: Vector3,
+	inscatter_col: Vector3,
+	daylight: float,
+	night_col: Vector3
+) -> bool:
+	if smat == null or smat.shader == null:
+		return false
+	var mid: int = smat.get_instance_id()
+	if seen_ids.has(mid):
+		return false
+
+	var u_names: Dictionary = {}
+	for u_v: Variant in smat.shader.get_shader_uniform_list():
+		if u_v is Dictionary:
+			u_names[str((u_v as Dictionary).get("name", ""))] = true
+
+	for req: String in REQUIRED_AERIAL_UNIFORMS:
+		if not u_names.has(req):
+			return false
+
+	smat.set_shader_parameter("aerial_fog_enabled", true)
+	smat.set_shader_parameter("aerial_beta0", beta0)
+	smat.set_shader_parameter("aerial_scale_height_m", scale_h)
+	smat.set_shader_parameter("aerial_near_start_m", near_start_m)
+	smat.set_shader_parameter("aerial_sun_dir", sun_dir)
+	smat.set_shader_parameter("aerial_air_color", air_col)
+	smat.set_shader_parameter("aerial_sun_inscatter_color", inscatter_col)
+
+	if u_names.has("daylight_factor"):
+		smat.set_shader_parameter("daylight_factor", daylight)
+	if u_names.has("night_sky_color"):
+		smat.set_shader_parameter("night_sky_color", night_col)
+	if u_names.has("sun_direction"):
+		smat.set_shader_parameter("sun_direction", sun_dir)
+
+	seen_ids[mid] = true
+	return true
+
+
+static func _sun_dir_from_time_of_day(tod: float) -> Vector3:
+	# 06:00 sunrise (+X East), 12:00 zenith (+Y, slightly south), 18:00 sunset (-X West)
+	var angle_rad: float = ((tod - 6.0) / 12.0) * PI
+	var sy: float = sin(angle_rad) * 0.85
+	var sx: float = cos(angle_rad) * 0.82
+	var sz: float = 0.42
+	return Vector3(sx, sy, sz).normalized()
+
+
+static func _is_horizon_node(node: Node) -> bool:
+	var cur: Node = node
+	while cur != null:
+		if cur is Horizon:
+			return true
+		if cur.has_meta("relief_category") and str(cur.get_meta("relief_category", "")) == "horizon":
+			return true
+		var nname: String = str(cur.name)
+		if nname == "ContinuousHorizon4Ring" or nname.begins_with("HorizonRing") or nname == "TerrainSkirtMesh":
+			return true
+		cur = cur.get_parent()
+	return false
+
+
+static func _is_terrain_node(node: Node) -> bool:
+	var cur: Node = node
+	while cur != null:
+		if cur.has_meta("relief_category") and str(cur.get_meta("relief_category", "")) == "terrain":
+			return true
+		var nname: String = str(cur.name)
+		if nname == "SeedTerrainStreamer" or nname == "ProceduralTerrainChunks" or nname.begins_with("TerrainChunk_") or nname == "VoxelSurfaceMesh":
+			return true
+		cur = cur.get_parent()
+	return false
+
+
+static func _smoothstep(e0: float, e1: float, x: float) -> float:
+	if absf(e1 - e0) <= 1e-6:
+		return 0.0 if x < e0 else 1.0
+	var t: float = clampf((x - e0) / (e1 - e0), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+
+# ------------------------------------------------------------------------------
+# Real-Mesh Skyline Analysis Pipeline
+# ------------------------------------------------------------------------------
+
+func _analyze(root: Node, camera_dict: Dictionary) -> Dictionary:
+	var t0: int = Time.get_ticks_usec()
+	_reset()
+
+	if root == null or not is_instance_valid(root):
+		return {"ok": false, "error": "invalid_root"}
+
+	# 1. Traverse live scene tree and unpack REAL triangles + 2D XZ spatial grids
+	_extract_scene_meshes(root, true, CAT_OTHER, 0, "")
+	for ei: int in range(_entries.size()):
+		_build_entry_spatial_grid(_entries[ei])
+
+	# 2. Parse camera frustum
+	var cam_id: String = str(camera_dict.get("id", "custom_cam"))
+	var cam_pos: Vector3 = _parse_vec3(camera_dict.get("pos", Vector3(-204.0, 43.62, -548.0)))
+	var look_at: Vector3 = _parse_vec3(camera_dict.get("look_at", Vector3(300.0, 148.0, -1150.0)))
+	var fov_deg: float = clampf(float(camera_dict.get("fov_deg", 72.0)), 20.0, 120.0)
+	var far_m: float = clampf(float(camera_dict.get("far_m", 4500.0)), 200.0, 10000.0)
+	var aspect: float = clampf(float(camera_dict.get("aspect", 16.0 / 9.0)), 0.5, 4.0)
+	var azimuth_bins: int = clampi(int(camera_dict.get("azimuth_bins", 72)), 24, 180)
+
+	var forward: Vector3 = (look_at - cam_pos).normalized()
+	if forward.length_squared() < 1e-6:
+		forward = Vector3(0.0, 0.0, -1.0)
+	var right: Vector3 = forward.cross(Vector3.UP)
+	right = right.normalized() if right.length_squared() > 1e-6 else Vector3.RIGHT
+	var up: Vector3 = right.cross(forward).normalized()
+
+	var tan_half_v: float = tan(deg_to_rad(fov_deg * 0.5))
+	var tan_half_h: float = tan_half_v * aspect
+	var hfov_deg: float = rad_to_deg(2.0 * atan(tan_half_h))
+
+	var horiz_fwd: Vector2 = Vector2(forward.x, -forward.z)
+	if horiz_fwd.length_squared() < 1e-6:
+		horiz_fwd = Vector2(0.0, 1.0)
+	var center_az_deg: float = rad_to_deg(atan2(horiz_fwd.x, horiz_fwd.y))
+
+	# 3. Exact Real-Mesh Azimuth Fan Elevation & Depth-Layer Profiling
+	var half_hfov: float = hfov_deg * 0.5
+	var bins_out: Array[Dictionary] = []
+
+	var real_peak_elev: float = -90.0
+	var real_peak_az: float = center_az_deg
+	var real_peak_dist: float = 0.0
+	var min_valley_elev: float = 90.0
+	var any_horizon_hit: bool = false
+
+	var near_peak_elev: float = -90.0
+	var mid_peak_elev: float = -90.0
+	var far_peak_elev: float = -90.0
+
+	var near_visible_bins: int = 0
+	var mid_visible_bins: int = 0
+	var far_visible_bins: int = 0
+	var city_visible_bins: int = 0
+
+	for b: int in range(azimuth_bins):
+		var frac: float = (float(b) + 0.5) / float(azimuth_bins)
+		var az_off: float = lerpf(-half_hfov, half_hfov, frac)
+		var world_az: float = center_az_deg + az_off
+		var az_rad: float = deg_to_rad(world_az)
+		var dir_xz: Vector2 = Vector2(sin(az_rad), -cos(az_rad))
+
+		var prof: Dictionary = _profile_azimuth_plane(cam_pos, dir_xz, far_m)
+		var hz_el: float = float(prof["horizon_elev_deg"])
+		var hz_d: float = float(prof["horizon_dist_m"])
+		var hz_hit: bool = bool(prof["horizon_hit"])
+		var n_el: float = float(prof["near_elev_deg"])
+		var m_el: float = float(prof["mid_elev_deg"])
+		var f_el: float = float(prof["far_elev_deg"])
+		var c_el: float = float(prof["city_elev_deg"])
+
+		if hz_hit:
+			any_horizon_hit = true
+			if hz_el > real_peak_elev:
+				real_peak_elev = hz_el
+				real_peak_az = world_az
+				real_peak_dist = hz_d
+			if hz_el < min_valley_elev:
+				min_valley_elev = hz_el
+
+		if bool(prof["near_hit"]):
+			near_peak_elev = maxf(near_peak_elev, n_el)
+			if n_el > 2.0:
+				near_visible_bins += 1
+		if bool(prof["mid_hit"]):
+			mid_peak_elev = maxf(mid_peak_elev, m_el)
+			# Mid layer rises strictly visible above near foreground on this azimuth
+			if m_el > (n_el + 0.4 if bool(prof["near_hit"]) else -5.0) and m_el > 2.0:
+				mid_visible_bins += 1
+		if bool(prof["far_hit"]):
+			far_peak_elev = maxf(far_peak_elev, f_el)
+			# Far peaks rise strictly visible above both near & mid layers on this azimuth
+			var front_max: float = maxf(
+				n_el if bool(prof["near_hit"]) else -90.0,
+				m_el if bool(prof["mid_hit"]) else -90.0
+			)
+			if f_el > front_max + 0.4 and f_el > 4.0:
+				far_visible_bins += 1
+		if bool(prof["city_hit"]) and c_el > 1.0:
+			city_visible_bins += 1
+
+		bins_out.append({
+			"az_offset_deg": _r2(az_off),
+			"world_az_deg": _r2(world_az),
+			"horizon_elev_deg": _r2(hz_el),
+			"horizon_dist_m": _r1(hz_d),
+			"near_elev_deg": _r2(n_el),
+			"mid_elev_deg": _r2(m_el),
+			"far_elev_deg": _r2(f_el),
+		})
+
+	if not any_horizon_hit:
+		real_peak_elev = -90.0
+		min_valley_elev = -90.0
+	var prominence_deg: float = maxf(0.0, real_peak_elev - min_valley_elev) if any_horizon_hit else 0.0
+
+	# Count genuinely visible distinct silhouette depth layers (Near headland / Mid hills / Far alpine peaks)
+	var visible_depth_layers: Array[String] = []
+	if near_visible_bins >= 1 and near_peak_elev >= 4.0:
+		visible_depth_layers.append("near_headland")
+	if mid_visible_bins >= 1 and mid_peak_elev >= 4.0:
+		visible_depth_layers.append("mid_hills")
+	if far_visible_bins >= 1 and far_peak_elev >= 8.0:
+		visible_depth_layers.append("far_alpine_peaks")
+	if city_visible_bins >= 2:
+		visible_depth_layers.append("city_silhouette")
+
+	var distinct_layers: int = visible_depth_layers.size()
+
+	# 4. Real-Mesh Horizon Occlusion of L18 & L20 (Exact 3D Moller-Trumbore Ray-Triangle Intersection)
+	var l18_occ: Dictionary = _measure_horizon_occlusion_of_landmark(
+		"L18", cam_pos, forward, right, up, tan_half_h, tan_half_v, far_m
+	)
+	var l20_occ: Dictionary = _measure_horizon_occlusion_of_landmark(
+		"L20", cam_pos, forward, right, up, tan_half_h, tan_half_v, far_m
+	)
+
+	# 5. Real-Mesh Citadel Backdrop Saddle directly behind L18 & L20
+	var l18_bg: Dictionary = _measure_backdrop_behind_landmark("L18", cam_pos, far_m)
+	var l20_bg: Dictionary = _measure_backdrop_behind_landmark("L20", cam_pos, far_m)
+	var saddle_deg: float = maxf(float(l18_bg["max_elev_deg"]), float(l20_bg["max_elev_deg"]))
+	var saddle_max_y: float = maxf(float(l18_bg["max_y_m"]), float(l20_bg["max_y_m"]))
+
+	var elapsed_ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+	return {
+		"ok": any_horizon_hit and _total_horizon_tris > 0,
+		"camera_id": cam_id,
+		"real_mesh_only": true,
+		"synthetic_peaks_used": false,
+		"real_peak_elev_deg": _r2(real_peak_elev),
+		"real_peak_az_deg": _r2(real_peak_az),
+		"real_peak_dist_m": _r1(real_peak_dist),
+		"min_valley_elev_deg": _r2(min_valley_elev),
+		"prominence_deg": _r2(prominence_deg),
+		"distinct_silhouette_layers": distinct_layers,
+		"visible_layer_names": visible_depth_layers,
+		"near_headland_elev_deg": _r2(near_peak_elev),
+		"mid_hills_elev_deg": _r2(mid_peak_elev),
+		"far_peaks_elev_deg": _r2(far_peak_elev),
+		"layer_visible_bins": {
+			"near": near_visible_bins,
+			"mid": mid_visible_bins,
+			"far": far_visible_bins,
+			"city": city_visible_bins,
+		},
+		"horizon_occludes_l18_pct": _r2(float(l18_occ["horizon_occlusion_pct"])),
+		"horizon_ring1_occludes_l18_pct": _r2(float(l18_occ["ring1_occlusion_pct"])),
+		"horizon_occludes_l20_pct": _r2(float(l20_occ["horizon_occlusion_pct"])),
+		"horizon_ring1_occludes_l20_pct": _r2(float(l20_occ["ring1_occlusion_pct"])),
+		"l18_occlusion_detail": l18_occ,
+		"l20_occlusion_detail": l20_occ,
+		"citadel_backdrop_saddle_deg": _r2(saddle_deg),
+		"citadel_backdrop_max_y_m": _r1(saddle_max_y),
+		"l18_backdrop_elev_deg": _r2(float(l18_bg["max_elev_deg"])),
+		"l20_backdrop_elev_deg": _r2(float(l20_bg["max_elev_deg"])),
+		"total_horizon_tris": _total_horizon_tris,
+		"horizon_water_tris": _horizon_water_tris,
+		"horizon_tris_by_ring": _horizon_tris_by_ring.duplicate(true),
+		"total_scene_tris": _total_scene_tris,
+		"skyline_bins": bins_out,
+		"elapsed_ms": _r2(elapsed_ms),
+	}
+
+
+func _reset() -> void:
+	_entries.clear()
+	_landmark_entries.clear()
+	_landmark_aabbs.clear()
+	_total_horizon_tris = 0
+	_horizon_water_tris = 0
+	_horizon_tris_by_ring = {"ring_1": 0, "ring_2": 0, "ring_3": 0}
+	_total_scene_tris = 0
+
+
+# ------------------------------------------------------------------------------
+# Scene Tree Real Triangle Extraction & 2D XZ Spatial Grid
+# ------------------------------------------------------------------------------
+
+func _extract_scene_meshes(
+	node: Node,
+	parent_visible: bool,
+	anc_cat: int,
+	anc_ring: int,
+	anc_lm: String
+) -> void:
+	var nname: String = str(node.name)
+	if SKIP_SUBTREE_NAMES.has(nname):
+		return
+
+	var is_vis: bool = parent_visible
+	if node is Node3D:
+		is_vis = parent_visible and (node as Node3D).visible
+	elif node is CanvasItem:
+		return
+	if not is_vis:
+		return
+
+	var cur_lm: String = anc_lm
+	if cur_lm.is_empty():
+		cur_lm = _parse_landmark_id(node, nname)
+
+	var cur_ring: int = anc_ring
+	if cur_ring == 0:
+		cur_ring = _parse_ring_index(node, nname)
+
+	var cur_cat: int = _classify_node(node, nname, anc_cat, cur_lm)
+
+	if node is MeshInstance3D:
+		_record_mesh_instance(node as MeshInstance3D, cur_cat, cur_ring, cur_lm)
+
+	for ch: Node in node.get_children():
+		_extract_scene_meshes(ch, is_vis, cur_cat, cur_ring, cur_lm)
+
+
+func _parse_landmark_id(node: Node, nname: String) -> String:
+	if node.has_meta("landmark_id"):
+		return str(node.get_meta("landmark_id", ""))
+	if nname.length() >= 3 and nname[0] == "L":
+		var d1: int = nname.unicode_at(1)
+		var d2: int = nname.unicode_at(2)
+		if d1 >= 48 and d1 <= 57 and d2 >= 48 and d2 <= 57:
+			if nname.length() == 3 or nname[3] == "_":
+				return nname.substr(0, 3)
+	return ""
+
+
+func _parse_ring_index(node: Node, nname: String) -> int:
+	if node.has_meta("horizon_ring_index"):
+		return int(node.get_meta("horizon_ring_index", 0))
+	if nname.begins_with("HorizonRing1"):
+		return 1
+	if nname.begins_with("HorizonRing2"):
+		return 2
+	if nname.begins_with("HorizonRing3"):
+		return 3
+	return 0
+
+
+func _classify_node(node: Node, nname: String, anc_cat: int, cur_lm: String) -> int:
+	if node.has_meta("relief_category"):
+		var ex: String = str(node.get_meta("relief_category", "")).to_lower()
+		if ex == "horizon":
+			return CAT_HORIZON
+		if ex == "terrain":
+			return CAT_TERRAIN
+		if ex == "landmark":
+			return CAT_LANDMARK
+		if ex in ["building", "city_slab", "plinth"]:
+			return CAT_CITY
+		if ex == "hydro":
+			return CAT_OTHER
+
+	var low: String = nname.to_lower()
+	if low.contains("water") or low.contains("baywater"):
+		return CAT_OTHER
+	if nname == "ContinuousHorizon4Ring" or nname.begins_with("HorizonRing") or nname == "TerrainSkirtMesh":
+		return CAT_HORIZON
+	if not cur_lm.is_empty() or nname == "HeroLandmarks":
+		return CAT_LANDMARK
+	if nname in ["SeedTerrainStreamer", "ProceduralTerrainChunks", "VoxelSurfaceMesh"] or nname.begins_with("TerrainChunk_"):
+		return CAT_TERRAIN
+	if nname in ["DistrictBuildingsV1", "CapitalTerraceMesh", "TerracedTerrain", "MegacityKitModules"]:
+		return CAT_CITY
+	return anc_cat
+
+
+func _is_water_mesh(mi: MeshInstance3D) -> bool:
+	var low: String = str(mi.name).to_lower()
+	if low.contains("water") or low.contains("sea"):
+		return true
+	if mi.has_meta("relief_category") and str(mi.get_meta("relief_category", "")).to_lower() == "hydro":
+		return true
+	return false
+
+
+func _record_mesh_instance(mi: MeshInstance3D, cat: int, ring_idx: int, lm_id: String) -> void:
+	if mi.mesh == null:
+		return
+
+	var tris: PackedVector3Array = PackedVector3Array()
+	var xf: Transform3D = mi.global_transform
+	var min_p: Vector3 = Vector3(INF, INF, INF)
+	var max_p: Vector3 = Vector3(-INF, -INF, -INF)
+
+	if mi.mesh is PrimitiveMesh:
+		var arrs: Array = (mi.mesh as PrimitiveMesh).get_mesh_arrays()
+		_append_surface_tris(arrs, xf, tris, min_p, max_p)
+		if not tris.is_empty():
+			var b: AABB = _compute_bounds(tris)
+			min_p = b.position
+			max_p = b.end
+	else:
+		var sc: int = mi.mesh.get_surface_count()
+		for s: int in range(sc):
+			if mi.mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var arrs: Array = mi.mesh.surface_get_arrays(s)
+			_append_surface_tris(arrs, xf, tris, min_p, max_p)
+		if not tris.is_empty():
+			var b2: AABB = _compute_bounds(tris)
+			min_p = b2.position
+			max_p = b2.end
+
+	var tri_count: int = tris.size() / 3
+	if tri_count <= 0:
+		return
+
+	if _is_water_mesh(mi):
+		if str(mi.name) == "HorizonBayWaterMesh":
+			_horizon_water_tris += tri_count
+		return
+
+	_total_scene_tris += tri_count
+	if cat == CAT_HORIZON:
+		_total_horizon_tris += tri_count
+		if ring_idx >= 1 and ring_idx <= 3:
+			var rkey: String = "ring_%d" % ring_idx
+			_horizon_tris_by_ring[rkey] = int(_horizon_tris_by_ring.get(rkey, 0)) + tri_count
+
+	var world_aabb: AABB = AABB(min_p, max_p - min_p)
+	var eidx: int = _entries.size()
+	_entries.append({
+		"idx": eidx,
+		"name": str(mi.name),
+		"category": cat,
+		"ring_index": ring_idx,
+		"landmark_id": lm_id,
+		"tris": tris,
+		"tri_count": tri_count,
+		"world_aabb": world_aabb,
+		"grid": {},
+	})
+
+	if not lm_id.is_empty():
+		if not _landmark_entries.has(lm_id):
+			_landmark_entries[lm_id] = []
+		(_landmark_entries[lm_id] as Array).append(eidx)
+		if _landmark_aabbs.has(lm_id):
+			_landmark_aabbs[lm_id] = (_landmark_aabbs[lm_id] as AABB).merge(world_aabb)
+		else:
+			_landmark_aabbs[lm_id] = world_aabb
+
+
+func _append_surface_tris(
+	arrs: Array,
+	xf: Transform3D,
+	out_tris: PackedVector3Array,
+	_min_p: Vector3,
+	_max_p: Vector3
+) -> void:
+	if arrs.size() <= Mesh.ARRAY_VERTEX or not (arrs[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+		return
+	var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	if verts.is_empty():
+		return
+	var has_idx: bool = arrs.size() > Mesh.ARRAY_INDEX and arrs[Mesh.ARRAY_INDEX] is PackedInt32Array and not (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty()
+	if has_idx:
+		var idxs: PackedInt32Array = arrs[Mesh.ARRAY_INDEX] as PackedInt32Array
+		var i: int = 0
+		var n: int = idxs.size()
+		while i + 2 < n:
+			out_tris.append(xf * verts[idxs[i]])
+			out_tris.append(xf * verts[idxs[i + 1]])
+			out_tris.append(xf * verts[idxs[i + 2]])
+			i += 3
+	else:
+		var i: int = 0
+		var n: int = verts.size()
+		while i + 2 < n:
+			out_tris.append(xf * verts[i])
+			out_tris.append(xf * verts[i + 1])
+			out_tris.append(xf * verts[i + 2])
+			i += 3
+
+
+func _compute_bounds(tris: PackedVector3Array) -> AABB:
+	var mn: Vector3 = Vector3(INF, INF, INF)
+	var mx: Vector3 = Vector3(-INF, -INF, -INF)
+	for v: Vector3 in tris:
+		if v.x < mn.x: mn.x = v.x
+		if v.y < mn.y: mn.y = v.y
+		if v.z < mn.z: mn.z = v.z
+		if v.x > mx.x: mx.x = v.x
+		if v.y > mx.y: mx.y = v.y
+		if v.z > mx.z: mx.z = v.z
+	return AABB(mn, mx - mn)
+
+
+func _build_entry_spatial_grid(entry: Dictionary) -> void:
+	var tris: PackedVector3Array = entry["tris"] as PackedVector3Array
+	var tri_n: int = int(entry["tri_count"])
+	if tri_n <= 0:
+		return
+	var waabb: AABB = entry["world_aabb"] as AABB
+	var span_xz: float = maxf(waabb.size.x, waabb.size.z)
+	var cs: float = 16.0
+	if span_xz > 3000.0:
+		cs = 160.0
+	elif span_xz > 1200.0:
+		cs = 64.0
+	elif span_xz > 400.0:
+		cs = 32.0
+
+	var inv_cs: float = 1.0 / cs
+	var cells: Dictionary = {}
+	var max_y: Dictionary = {}
+	var min_y: Dictionary = {}
+	var min_cx: int = 1 << 30
+	var max_cx: int = -(1 << 30)
+	var min_cz: int = 1 << 30
+	var max_cz: int = -(1 << 30)
+
+	for t: int in range(tri_n):
+		var b: int = t * 3
+		var v0: Vector3 = tris[b]
+		var v1: Vector3 = tris[b + 1]
+		var v2: Vector3 = tris[b + 2]
+		var tx0: float = minf(v0.x, minf(v1.x, v2.x))
+		var tx1: float = maxf(v0.x, maxf(v1.x, v2.x))
+		var ty0: float = minf(v0.y, minf(v1.y, v2.y))
+		var ty1: float = maxf(v0.y, maxf(v1.y, v2.y))
+		var tz0: float = minf(v0.z, minf(v1.z, v2.z))
+		var tz1: float = maxf(v0.z, maxf(v1.z, v2.z))
+
+		var cx0: int = int(floor(tx0 * inv_cs))
+		var cx1: int = int(floor(tx1 * inv_cs))
+		var cz0: int = int(floor(tz0 * inv_cs))
+		var cz1: int = int(floor(tz1 * inv_cs))
+		if cx0 < min_cx: min_cx = cx0
+		if cx1 > max_cx: max_cx = cx1
+		if cz0 < min_cz: min_cz = cz0
+		if cz1 > max_cz: max_cz = cz1
+
+		for cz: int in range(cz0, cz1 + 1):
+			for cx: int in range(cx0, cx1 + 1):
+				var ck: int = _cell_key(cx, cz)
+				if not cells.has(ck):
+					cells[ck] = PackedInt32Array([t])
+					max_y[ck] = ty1
+					min_y[ck] = ty0
+				else:
+					(cells[ck] as PackedInt32Array).append(t)
+					if ty1 > float(max_y[ck]):
+						max_y[ck] = ty1
+					if ty0 < float(min_y[ck]):
+						min_y[ck] = ty0
+
+	entry["grid"] = {
+		"cell_size": cs,
+		"inv_cs": inv_cs,
+		"cells": cells,
+		"max_y": max_y,
+		"min_y": min_y,
+		"min_cx": min_cx,
+		"max_cx": max_cx,
+		"min_cz": min_cz,
+		"max_cz": max_cz,
+	}
+
+
+# ------------------------------------------------------------------------------
+# Exact Vertical-Half-Plane Azimuth Profiling (Real Triangles Only!)
+# ------------------------------------------------------------------------------
+
+func _profile_azimuth_plane(cam_pos: Vector3, dir_xz: Vector2, max_t: float) -> Dictionary:
+	var ux: float = dir_xz.x
+	var uz: float = dir_xz.y
+	# Perpendicular horizontal normal to vertical azimuth half-plane
+	var nx: float = -uz
+	var nz: float = ux
+
+	var hz_hit: bool = false
+	var hz_best_el: float = -90.0
+	var hz_best_d: float = max_t
+
+	var near_hit: bool = false
+	var near_best_el: float = -90.0
+	var mid_hit: bool = false
+	var mid_best_el: float = -90.0
+	var far_hit: bool = false
+	var far_best_el: float = -90.0
+	var city_hit: bool = false
+	var city_best_el: float = -90.0
+
+	for entry: Dictionary in _entries:
+		var cat: int = int(entry["category"])
+		var waabb: AABB = entry["world_aabb"] as AABB
+		var tr: Vector2 = _ray2d_aabb_xz(
+			cam_pos.x, cam_pos.z, ux, uz,
+			waabb.position.x, waabb.position.z, waabb.end.x, waabb.end.z, max_t
+		)
+		if tr.x > tr.y:
+			continue
+
+		var grid: Dictionary = entry["grid"] as Dictionary
+		if grid.is_empty():
+			continue
+		var tris: PackedVector3Array = entry["tris"] as PackedVector3Array
+		var cs: float = float(grid["cell_size"])
+		var inv_cs: float = float(grid["inv_cs"])
+		var cells: Dictionary = grid["cells"] as Dictionary
+		var min_cx: int = int(grid["min_cx"])
+		var max_cx: int = int(grid["max_cx"])
+		var min_cz: int = int(grid["min_cz"])
+		var max_cz: int = int(grid["max_cz"])
+
+		# 2D DDA sweep over cells intersected by the horizontal azimuth ray
+		var sx: float = cam_pos.x + ux * tr.x
+		var sz: float = cam_pos.z + uz * tr.x
+		var cx: int = clampi(int(floor(sx * inv_cs)), min_cx, max_cx)
+		var cz: int = clampi(int(floor(sz * inv_cs)), min_cz, max_cz)
+		var step_x: int = 1 if ux > 0.0 else (-1 if ux < 0.0 else 0)
+		var step_z: int = 1 if uz > 0.0 else (-1 if uz < 0.0 else 0)
+		var t_dx: float = absf(cs / ux) if absf(ux) > 1e-8 else 1e18
+		var t_dz: float = absf(cs / uz) if absf(uz) > 1e-8 else 1e18
+		var next_bx: float = float(cx + (1 if step_x > 0 else 0)) * cs
+		var next_bz: float = float(cz + (1 if step_z > 0 else 0)) * cs
+		var t_max_x: float = (next_bx - cam_pos.x) / ux if step_x != 0 else 1e18
+		var t_max_z: float = (next_bz - cam_pos.z) / uz if step_z != 0 else 1e18
+		var t_cur: float = tr.x
+		var guard: int = 0
+
+		while t_cur <= tr.y and guard < 2048:
+			guard += 1
+			var ck: int = _cell_key(cx, cz)
+			if cells.has(ck):
+				var bucket: PackedInt32Array = cells[ck] as PackedInt32Array
+				for bi: int in range(bucket.size()):
+					var b: int = bucket[bi] * 3
+					var hit_res: Vector3 = _intersect_tri_vertical_plane(
+						cam_pos, ux, uz, nx, nz, max_t,
+						tris[b], tris[b + 1], tris[b + 2]
+					)
+					if hit_res.z < 0.5:
+						continue
+					var el_deg: float = hit_res.x
+					var d_m: float = hit_res.y
+
+					if cat == CAT_HORIZON or cat == CAT_TERRAIN:
+						hz_hit = true
+						if el_deg > hz_best_el:
+							hz_best_el = el_deg
+							hz_best_d = d_m
+						if d_m <= 750.0:
+							near_hit = true
+							if el_deg > near_best_el:
+								near_best_el = el_deg
+						elif d_m <= 1850.0:
+							mid_hit = true
+							if el_deg > mid_best_el:
+								mid_best_el = el_deg
+						else:
+							far_hit = true
+							if el_deg > far_best_el:
+								far_best_el = el_deg
+					elif cat == CAT_CITY or cat == CAT_LANDMARK:
+						city_hit = true
+						if el_deg > city_best_el:
+							city_best_el = el_deg
+
+			if t_max_x < t_max_z:
+				t_cur = t_max_x
+				t_max_x += t_dx
+				cx += step_x
+				if cx < min_cx or cx > max_cx:
+					break
+			else:
+				t_cur = t_max_z
+				t_max_z += t_dz
+				cz += step_z
+				if cz < min_cz or cz > max_cz:
+					break
+
+	return {
+		"horizon_hit": hz_hit,
+		"horizon_elev_deg": hz_best_el,
+		"horizon_dist_m": hz_best_d,
+		"near_hit": near_hit,
+		"near_elev_deg": near_best_el,
+		"mid_hit": mid_hit,
+		"mid_elev_deg": mid_best_el,
+		"far_hit": far_hit,
+		"far_elev_deg": far_best_el,
+		"city_hit": city_hit,
+		"city_elev_deg": city_best_el,
+	}
+
+
+## Intersects triangle `(v0, v1, v2)` with the vertical half-plane starting at `cam_pos`
+## along horizontal unit direction `(ux, uz)` with normal `(nx, nz)`.
+## Returns `Vector3(max_elev_deg, best_dist_m, 1.0)` on hit, or `Vector3(-90, max_t, 0.0)` on miss.
+func _intersect_tri_vertical_plane(
+	cam_pos: Vector3,
+	ux: float,
+	uz: float,
+	nx: float,
+	nz: float,
+	max_t: float,
+	v0: Vector3,
+	v1: Vector3,
+	v2: Vector3
+) -> Vector3:
+	var s0: float = (v0.x - cam_pos.x) * nx + (v0.z - cam_pos.z) * nz
+	var s1: float = (v1.x - cam_pos.x) * nx + (v1.z - cam_pos.z) * nz
+	var s2: float = (v2.x - cam_pos.x) * nx + (v2.z - cam_pos.z) * nz
+
+	if (s0 > 1e-6 and s1 > 1e-6 and s2 > 1e-6) or (s0 < -1e-6 and s1 < -1e-6 and s2 < -1e-6):
+		return Vector3(-90.0, max_t, 0.0)
+
+	var d0: float = (v0.x - cam_pos.x) * ux + (v0.z - cam_pos.z) * uz
+	var d1: float = (v1.x - cam_pos.x) * ux + (v1.z - cam_pos.z) * uz
+	var d2: float = (v2.x - cam_pos.x) * ux + (v2.z - cam_pos.z) * uz
+	if d0 < 0.5 and d1 < 0.5 and d2 < 0.5:
+		return Vector3(-90.0, max_t, 0.0)
+	if d0 > max_t and d1 > max_t and d2 > max_t:
+		return Vector3(-90.0, max_t, 0.0)
+
+	var best_el: float = -90.0
+	var best_d: float = max_t
+	var found: bool = false
+
+	# Check all 3 triangle edges for zero-crossing of signed perpendicular distance `s`
+	var ss: Array[float] = [s0, s1, s2]
+	var dd: Array[float] = [d0, d1, d2]
+	var yy: Array[float] = [v0.y, v1.y, v2.y]
+
+	for e: int in range(3):
+		var a: int = e
+		var b: int = (e + 1) % 3
+		var sa: float = ss[a]
+		var sb: float = ss[b]
+		if (sa > 1e-6 and sb > 1e-6) or (sa < -1e-6 and sb < -1e-6):
+			continue
+		var denom: float = sa - sb
+		var d_hit: float = 0.0
+		var y_hit: float = 0.0
+		if absf(denom) <= 1e-7:
+			# Edge lies on the plane: test both endpoints
+			for k: int in [a, b]:
+				var dk: float = dd[k]
+				if dk >= 0.5 and dk <= max_t:
+					var elk: float = rad_to_deg(atan2(yy[k] - cam_pos.y, dk))
+					if not found or elk > best_el:
+						best_el = elk
+						best_d = dk
+						found = true
+			continue
+		var t: float = clampf(sa / denom, 0.0, 1.0)
+		d_hit = dd[a] + t * (dd[b] - dd[a])
+		y_hit = yy[a] + t * (yy[b] - yy[a])
+		if d_hit >= 0.5 and d_hit <= max_t:
+			var el: float = rad_to_deg(atan2(y_hit - cam_pos.y, d_hit))
+			if not found or el > best_el:
+				best_el = el
+				best_d = d_hit
+				found = true
+
+	return Vector3(best_el, best_d, 1.0 if found else 0.0)
+
+
+# ------------------------------------------------------------------------------
+# Exact 3D Moller-Trumbore Horizon Occlusion & Citadel Backdrop Measurement
+# ------------------------------------------------------------------------------
+
+func _measure_horizon_occlusion_of_landmark(
+	lid: String,
+	cam_pos: Vector3,
+	forward: Vector3,
+	right: Vector3,
+	up: Vector3,
+	tan_half_h: float,
+	tan_half_v: float,
+	max_t: float
+) -> Dictionary:
+	var sample_pts: Array[Vector3] = []
+	var from_scene_mesh: bool = false
+
+	if _landmark_entries.has(lid) and not (_landmark_entries[lid] as Array).is_empty():
+		from_scene_mesh = true
+		sample_pts = _collect_landmark_mesh_samples(_landmark_entries[lid] as Array, cam_pos, forward, right, up, tan_half_h, tan_half_v)
+	else:
+		sample_pts = _collect_landmark_envelope_samples(lid, cam_pos, forward, right, up, tan_half_h, tan_half_v)
+
+	if sample_pts.is_empty():
+		return {
+			"id": lid,
+			"from_scene_mesh": from_scene_mesh,
+			"in_frustum": false,
+			"samples_tested": 0,
+			"horizon_occluded_samples": 0,
+			"ring1_occluded_samples": 0,
+			"horizon_occlusion_pct": 0.0,
+			"ring1_occlusion_pct": 0.0,
+		}
+
+	var hz_occ: int = 0
+	var r1_occ: int = 0
+	for sp: Vector3 in sample_pts:
+		var delta: Vector3 = sp - cam_pos
+		var dlen: float = delta.length()
+		if dlen < 1.0 or dlen > max_t:
+			continue
+		var dir: Vector3 = delta / dlen
+		var hit: Dictionary = _raycast_horizon_3d(cam_pos, dir, dlen - 0.35)
+		if bool(hit["hit"]):
+			hz_occ += 1
+			if int(hit["ring_index"]) == 1:
+				r1_occ += 1
+
+	var tested: int = sample_pts.size()
+	return {
+		"id": lid,
+		"from_scene_mesh": from_scene_mesh,
+		"in_frustum": true,
+		"samples_tested": tested,
+		"horizon_occluded_samples": hz_occ,
+		"ring1_occluded_samples": r1_occ,
+		"horizon_occlusion_pct": 100.0 * float(hz_occ) / float(maxi(tested, 1)),
+		"ring1_occlusion_pct": 100.0 * float(r1_occ) / float(maxi(tested, 1)),
+	}
+
+
+func _collect_landmark_mesh_samples(
+	eindices: Array,
+	cam_pos: Vector3,
+	forward: Vector3,
+	right: Vector3,
+	up: Vector3,
+	tan_half_h: float,
+	tan_half_v: float
+) -> Array[Vector3]:
+	var cand_pts: Array[Vector3] = []
+	var cand_u: PackedFloat32Array = PackedFloat32Array()
+	var cand_v: PackedFloat32Array = PackedFloat32Array()
+	var cand_z: PackedFloat32Array = PackedFloat32Array()
+	var min_u: float = INF
+	var max_u: float = -INF
+	var min_v: float = INF
+	var max_v: float = -INF
+
+	for ei_v: Variant in eindices:
+		var tris: PackedVector3Array = _entries[int(ei_v)]["tris"] as PackedVector3Array
+		var tri_n: int = tris.size() / 3
+		var stride: int = maxi(1, tri_n / 400)
+		var t: int = 0
+		while t < tri_n:
+			var b: int = t * 3
+			var c: Vector3 = (tris[b] + tris[b + 1] + tris[b + 2]) * (1.0 / 3.0)
+			var rel: Vector3 = c - cam_pos
+			var zc: float = rel.dot(forward)
+			if zc > 0.5:
+				var uc: float = rel.dot(right) / (zc * tan_half_h)
+				var vc: float = rel.dot(up) / (zc * tan_half_v)
+				if uc >= -1.02 and uc <= 1.02 and vc >= -1.02 and vc <= 1.02:
+					cand_pts.append(c)
+					cand_u.append(uc)
+					cand_v.append(vc)
+					cand_z.append(zc)
+					min_u = minf(min_u, uc)
+					max_u = maxf(max_u, uc)
+					min_v = minf(min_v, vc)
+					max_v = maxf(max_v, vc)
+			t += stride
+
+	if cand_pts.is_empty():
+		return []
+
+	var du: float = maxf(max_u - min_u, 1e-4)
+	var dv: float = maxf(max_v - min_v, 1e-4)
+	var best_idx: PackedInt32Array = PackedInt32Array()
+	best_idx.resize(25)
+	best_idx.fill(-1)
+	var best_z: PackedFloat32Array = PackedFloat32Array()
+	best_z.resize(25)
+	best_z.fill(INF)
+
+	for i: int in range(cand_pts.size()):
+		var bu: int = clampi(int(floor(((cand_u[i] - min_u) / du) * 5.0)), 0, 4)
+		var bv: int = clampi(int(floor(((cand_v[i] - min_v) / dv) * 5.0)), 0, 4)
+		var bi: int = bv * 5 + bu
+		if cand_z[i] < best_z[bi]:
+			best_z[bi] = cand_z[i]
+			best_idx[bi] = i
+
+	var out: Array[Vector3] = []
+	for bi: int in range(25):
+		if best_idx[bi] >= 0:
+			out.append(cand_pts[best_idx[bi]])
+	return out
+
+
+func _collect_landmark_envelope_samples(
+	lid: String,
+	cam_pos: Vector3,
+	forward: Vector3,
+	right: Vector3,
+	up: Vector3,
+	tan_half_h: float,
+	tan_half_v: float
+) -> Array[Vector3]:
+	var lm: Dictionary = _resolve_landmark_spec(lid)
+	if lm.is_empty():
+		return []
+	var gpos: Vector3 = _parse_vec3(lm.get("godot_pos", Vector3.ZERO))
+	var env: Vector3 = _parse_vec3(lm.get("envelope_m", Vector3(48.0, 40.0, 32.0)))
+
+	# Facing plane across the camera-facing front of the landmark's authoritative 3D envelope
+	var to_cam_xz: Vector2 = Vector2(cam_pos.x - gpos.x, cam_pos.z - gpos.z)
+	if to_cam_xz.length_squared() < 1e-4:
+		return []
+	to_cam_xz = to_cam_xz.normalized()
+	var tang_xz: Vector2 = Vector2(-to_cam_xz.y, to_cam_xz.x)
+	var half_w: float = minf(env.x, env.z) * 0.45
+
+	var out: Array[Vector3] = []
+	for yi: int in range(5):
+		var fy: float = lerpf(0.08, 0.96, float(yi) / 4.0)
+		var py: float = gpos.y + fy * env.y
+		for xi: int in range(5):
+			var fx: float = lerpf(-1.0, 1.0, float(xi) / 4.0)
+			var p: Vector3 = Vector3(
+				gpos.x + tang_xz.x * (fx * half_w) + to_cam_xz.x * (half_w * 0.35),
+				py,
+				gpos.z + tang_xz.y * (fx * half_w) + to_cam_xz.y * (half_w * 0.35)
+			)
+			var rel: Vector3 = p - cam_pos
+			var zc: float = rel.dot(forward)
+			if zc > 0.5:
+				var uc: float = rel.dot(right) / (zc * tan_half_h)
+				var vc: float = rel.dot(up) / (zc * tan_half_v)
+				if uc >= -1.02 and uc <= 1.02 and vc >= -1.02 and vc <= 1.02:
+					out.append(p)
+	return out
+
+
+func _measure_backdrop_behind_landmark(lid: String, cam_pos: Vector3, far_m: float) -> Dictionary:
+	var target_pos: Vector3 = Vector3.ZERO
+	if _landmark_aabbs.has(lid):
+		target_pos = (_landmark_aabbs[lid] as AABB).get_center()
+	else:
+		var lm: Dictionary = _resolve_landmark_spec(lid)
+		if lm.is_empty():
+			return {"max_elev_deg": -90.0, "max_y_m": 0.0}
+		target_pos = _parse_vec3(lm.get("godot_pos", Vector3.ZERO))
+
+	var dx: float = target_pos.x - cam_pos.x
+	var dz: float = target_pos.z - cam_pos.z
+	var dist_lm: float = sqrt(dx * dx + dz * dz)
+	if dist_lm < 10.0:
+		return {"max_elev_deg": -90.0, "max_y_m": 0.0}
+
+	var base_az: float = rad_to_deg(atan2(dx, -dz))
+	var min_bg_d: float = dist_lm + 180.0
+	var max_el: float = -90.0
+	var max_y: float = -INF
+
+	# Sweep 3 tightly spaced real-mesh vertical planes behind the landmark spire (-1.5, 0, +1.5 deg)
+	for off_deg: float in [-1.5, 0.0, 1.5]:
+		var ar: float = deg_to_rad(base_az + off_deg)
+		var ux: float = sin(ar)
+		var uz: float = -cos(ar)
+		var nx: float = -uz
+		var nz: float = ux
+
+		for entry: Dictionary in _entries:
+			if int(entry["category"]) != CAT_HORIZON:
+				continue
+			var waabb: AABB = entry["world_aabb"] as AABB
+			var tr: Vector2 = _ray2d_aabb_xz(
+				cam_pos.x, cam_pos.z, ux, uz,
+				waabb.position.x, waabb.position.z, waabb.end.x, waabb.end.z, far_m
+			)
+			if tr.x > tr.y or tr.y < min_bg_d:
+				continue
+			var grid: Dictionary = entry["grid"] as Dictionary
+			if grid.is_empty():
+				continue
+			var tris: PackedVector3Array = entry["tris"] as PackedVector3Array
+			var cs: float = float(grid["cell_size"])
+			var inv_cs: float = float(grid["inv_cs"])
+			var cells: Dictionary = grid["cells"] as Dictionary
+			var min_cx: int = int(grid["min_cx"])
+			var max_cx: int = int(grid["max_cx"])
+			var min_cz: int = int(grid["min_cz"])
+			var max_cz: int = int(grid["max_cz"])
+
+			var t_start: float = maxf(tr.x, min_bg_d)
+			var sx: float = cam_pos.x + ux * t_start
+			var sz: float = cam_pos.z + uz * t_start
+			var cx: int = clampi(int(floor(sx * inv_cs)), min_cx, max_cx)
+			var cz: int = clampi(int(floor(sz * inv_cs)), min_cz, max_cz)
+			var step_x: int = 1 if ux > 0.0 else (-1 if ux < 0.0 else 0)
+			var step_z: int = 1 if uz > 0.0 else (-1 if uz < 0.0 else 0)
+			var t_dx: float = absf(cs / ux) if absf(ux) > 1e-8 else 1e18
+			var t_dz: float = absf(cs / uz) if absf(uz) > 1e-8 else 1e18
+			var next_bx: float = float(cx + (1 if step_x > 0 else 0)) * cs
+			var next_bz: float = float(cz + (1 if step_z > 0 else 0)) * cs
+			var t_max_x: float = (next_bx - cam_pos.x) / ux if step_x != 0 else 1e18
+			var t_max_z: float = (next_bz - cam_pos.z) / uz if step_z != 0 else 1e18
+			var t_cur: float = t_start
+			var guard: int = 0
+
+			while t_cur <= tr.y and guard < 2048:
+				guard += 1
+				var ck: int = _cell_key(cx, cz)
+				if cells.has(ck):
+					var bucket: PackedInt32Array = cells[ck] as PackedInt32Array
+					for bi: int in range(bucket.size()):
+						var b: int = bucket[bi] * 3
+						var hit_res: Vector3 = _intersect_tri_vertical_plane(
+							cam_pos, ux, uz, nx, nz, far_m,
+							tris[b], tris[b + 1], tris[b + 2]
+						)
+						if hit_res.z > 0.5 and hit_res.y >= min_bg_d:
+							var el: float = hit_res.x
+							var y_m: float = cam_pos.y + tan(deg_to_rad(el)) * hit_res.y
+							if el > max_el:
+								max_el = el
+							if y_m > max_y:
+								max_y = y_m
+				if t_max_x < t_max_z:
+					t_cur = t_max_x
+					t_max_x += t_dx
+					cx += step_x
+					if cx < min_cx or cx > max_cx:
+						break
+				else:
+					t_cur = t_max_z
+					t_max_z += t_dz
+					cz += step_z
+					if cz < min_cz or cz > max_cz:
+						break
+
+	return {
+		"max_elev_deg": max_el,
+		"max_y_m": max_y if max_y > -INF else 0.0,
+	}
+
+
+func _raycast_horizon_3d(orig: Vector3, dir: Vector3, max_t: float) -> Dictionary:
+	var best_t: float = max_t
+	var hit_found: bool = false
+	var hit_ring: int = 0
+
+	var inv_dx: float = 1.0 / dir.x if absf(dir.x) > 1e-9 else 1e18
+	var inv_dy: float = 1.0 / dir.y if absf(dir.y) > 1e-9 else 1e18
+	var inv_dz: float = 1.0 / dir.z if absf(dir.z) > 1e-9 else 1e18
+
+	for entry: Dictionary in _entries:
+		if int(entry["category"]) != CAT_HORIZON:
+			continue
+		var waabb: AABB = entry["world_aabb"] as AABB
+		var tr: Vector2 = _ray3d_aabb(orig, inv_dx, inv_dy, inv_dz, waabb, best_t)
+		if tr.x > tr.y:
+			continue
+		var grid: Dictionary = entry["grid"] as Dictionary
+		if grid.is_empty():
+			continue
+		var t_hit: float = _raycast_tri_grid_2d(orig, dir, tr.x, minf(tr.y, best_t), best_t, grid, entry["tris"] as PackedVector3Array)
+		if t_hit < best_t:
+			best_t = t_hit
+			hit_found = true
+			hit_ring = int(entry["ring_index"])
+
+	return {"hit": hit_found, "t": best_t, "ring_index": hit_ring}
+
+
+func _raycast_tri_grid_2d(
+	orig: Vector3,
+	dir: Vector3,
+	t_start: float,
+	t_end: float,
+	max_t: float,
+	grid: Dictionary,
+	tris: PackedVector3Array
+) -> float:
+	var best_t: float = max_t
+	var cs: float = float(grid["cell_size"])
+	var inv_cs: float = float(grid["inv_cs"])
+	var min_cx: int = int(grid["min_cx"])
+	var max_cx: int = int(grid["max_cx"])
+	var min_cz: int = int(grid["min_cz"])
+	var max_cz: int = int(grid["max_cz"])
+	var cells: Dictionary = grid["cells"] as Dictionary
+	var max_y_map: Dictionary = grid["max_y"] as Dictionary
+	var min_y_map: Dictionary = grid["min_y"] as Dictionary
+
+	var dx: float = dir.x
+	var dy: float = dir.y
+	var dz: float = dir.z
+
+	var sx: float = orig.x + dx * t_start
+	var sz: float = orig.z + dz * t_start
+	var cx: int = clampi(int(floor(sx * inv_cs)), min_cx, max_cx)
+	var cz: int = clampi(int(floor(sz * inv_cs)), min_cz, max_cz)
+	var step_x: int = 1 if dx > 0.0 else (-1 if dx < 0.0 else 0)
+	var step_z: int = 1 if dz > 0.0 else (-1 if dz < 0.0 else 0)
+	var t_dx: float = absf(cs / dx) if absf(dx) > 1e-8 else 1e18
+	var t_dz: float = absf(cs / dz) if absf(dz) > 1e-8 else 1e18
+	var next_bx: float = float(cx + (1 if step_x > 0 else 0)) * cs
+	var next_bz: float = float(cz + (1 if step_z > 0 else 0)) * cs
+	var t_max_x: float = (next_bx - orig.x) / dx if step_x != 0 else 1e18
+	var t_max_z: float = (next_bz - orig.z) / dz if step_z != 0 else 1e18
+	var t_cur: float = t_start
+	var guard: int = 0
+
+	while t_cur <= minf(t_end, best_t) and guard < 2048:
+		guard += 1
+		var t_next: float = minf(minf(t_max_x, t_max_z), minf(t_end, best_t))
+		var ck: int = _cell_key(cx, cz)
+		if cells.has(ck):
+			var ya: float = orig.y + dy * t_cur
+			var yb: float = orig.y + dy * t_next
+			var ray_min_y: float = minf(ya, yb) - 0.5
+			var ray_max_y: float = maxf(ya, yb) + 0.5
+			if ray_min_y <= float(max_y_map[ck]) and ray_max_y >= float(min_y_map[ck]):
+				var bucket: PackedInt32Array = cells[ck] as PackedInt32Array
+				for bi: int in range(bucket.size()):
+					var b: int = bucket[bi] * 3
+					var ht: float = _moller_trumbore(orig, dir, tris[b], tris[b + 1], tris[b + 2], best_t)
+					if ht < best_t:
+						best_t = ht
+
+		if t_max_x < t_max_z:
+			t_cur = t_max_x
+			t_max_x += t_dx
+			cx += step_x
+			if cx < min_cx or cx > max_cx:
+				break
+		else:
+			t_cur = t_max_z
+			t_max_z += t_dz
+			cz += step_z
+			if cz < min_cz or cz > max_cz:
+				break
+
+	return best_t
+
+
+func _moller_trumbore(
+	orig: Vector3,
+	dir: Vector3,
+	v0: Vector3,
+	v1: Vector3,
+	v2: Vector3,
+	max_t: float
+) -> float:
+	var e1: Vector3 = v1 - v0
+	var e2: Vector3 = v2 - v0
+	var pvec: Vector3 = dir.cross(e2)
+	var det: float = e1.dot(pvec)
+	if absf(det) < 1e-7:
+		return max_t
+	var inv_det: float = 1.0 / det
+	var tvec: Vector3 = orig - v0
+	var u: float = tvec.dot(pvec) * inv_det
+	if u < -1e-5 or u > 1.00001:
+		return max_t
+	var qvec: Vector3 = tvec.cross(e1)
+	var v: float = dir.dot(qvec) * inv_det
+	if v < -1e-5 or u + v > 1.00001:
+		return max_t
+	var t: float = e2.dot(qvec) * inv_det
+	if t > 0.25 and t < max_t:
+		return t
+	return max_t
+
+
+func _ray2d_aabb_xz(
+	ox: float, oz: float, dx: float, dz: float,
+	min_x: float, min_z: float, max_x: float, max_z: float, max_t: float
+) -> Vector2:
+	var tmin: float = 0.0
+	var tmax: float = max_t
+	if absf(dx) < 1e-9:
+		if ox < min_x or ox > max_x:
+			return Vector2(1.0, -1.0)
+	else:
+		var inv_x: float = 1.0 / dx
+		var t1: float = (min_x - ox) * inv_x
+		var t2: float = (max_x - ox) * inv_x
+		if t1 > t2:
+			var tmp: float = t1
+			t1 = t2
+			t2 = tmp
+		tmin = maxf(tmin, t1)
+		tmax = minf(tmax, t2)
+		if tmin > tmax:
+			return Vector2(1.0, -1.0)
+	if absf(dz) < 1e-9:
+		if oz < min_z or oz > max_z:
+			return Vector2(1.0, -1.0)
+	else:
+		var inv_z: float = 1.0 / dz
+		var t1: float = (min_z - oz) * inv_z
+		var t2: float = (max_z - oz) * inv_z
+		if t1 > t2:
+			var tmp: float = t1
+			t1 = t2
+			t2 = tmp
+		tmin = maxf(tmin, t1)
+		tmax = minf(tmax, t2)
+		if tmin > tmax:
+			return Vector2(1.0, -1.0)
+	return Vector2(tmin, tmax)
+
+
+func _ray3d_aabb(orig: Vector3, inv_dx: float, inv_dy: float, inv_dz: float, box: AABB, max_t: float) -> Vector2:
+	var tx1: float = (box.position.x - orig.x) * inv_dx
+	var tx2: float = (box.end.x - orig.x) * inv_dx
+	var tmin: float = minf(tx1, tx2)
+	var tmax: float = maxf(tx1, tx2)
+
+	var ty1: float = (box.position.y - orig.y) * inv_dy
+	var ty2: float = (box.end.y - orig.y) * inv_dy
+	tmin = maxf(tmin, minf(ty1, ty2))
+	tmax = minf(tmax, maxf(ty1, ty2))
+
+	var tz1: float = (box.position.z - orig.z) * inv_dz
+	var tz2: float = (box.end.z - orig.z) * inv_dz
+	tmin = maxf(tmin, minf(tz1, tz2))
+	tmax = minf(tmax, maxf(tz1, tz2))
+
+	tmin = maxf(tmin, 0.0)
+	tmax = minf(tmax, max_t)
+	if tmin > tmax:
+		return Vector2(1.0, -1.0)
+	return Vector2(tmin, tmax)
+
+
+func _resolve_landmark_spec(lid: String) -> Dictionary:
+	if FileAccess.file_exists(DEFAULT_PROBES_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DEFAULT_PROBES_PATH))
+		if parsed is Dictionary:
+			var kl: Dictionary = (parsed as Dictionary).get("key_landmarks", {}) as Dictionary
+			if kl.has(lid):
+				return kl[lid] as Dictionary
+	if DEFAULT_KEY_LANDMARKS.has(lid):
+		return DEFAULT_KEY_LANDMARKS[lid] as Dictionary
+	return {}
+
+
+func _parse_vec3(v: Variant) -> Vector3:
+	if v is Vector3:
+		return v as Vector3
+	if v is Array and (v as Array).size() >= 3:
+		var a: Array = v as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	return Vector3.ZERO
+
+
+func _cell_key(cx: int, cz: int) -> int:
+	return ((cx + 0x200000) << 22) | ((cz + 0x200000) & 0x3FFFFF)
+
+
+func _r1(v: float) -> float:
+	return round(v * 10.0) * 0.1
+
+
+func _r2(v: float) -> float:
+	return round(v * 100.0) * 0.01

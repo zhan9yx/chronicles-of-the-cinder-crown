@@ -1,9 +1,14 @@
-//! Godot `Node` GDExtension bridge exposing `seed_core::micro_landscape`:
+//! Godot `Node` GDExtension bridge exposing `seed_core::micro_landscape` (v0.4)
+//! and `seed_core::relief::habitat` (v0.5 multi-tier hillside forest & ecology):
 //! - Deterministic causal placement of all 8 micro-landscape diorama archetypes
 //! - Real-Catalog Biome Scatter Planner
 //! - Continuous world-space terrain stamp delta evaluation (`sample_terrain_delta`)
 //! - Canonical catalog ID inventory (`get_diorama_catalog_ids`)
 //! - F5/F9 deterministic JSON serialization & digest verification
+//! - v0.5.0 deterministic multi-tier habitat tile sampling (`configure_habitat_v5`,
+//!   `sample_habitat_tile_v5`) directly backed by `OrographyField` & `ReliefSitePlan`
+
+use std::cell::RefCell;
 
 use godot::prelude::*;
 use seed_core::micro_landscape::{
@@ -11,13 +16,33 @@ use seed_core::micro_landscape::{
     MicroLandscapeEngine, MicroLandscapeInstance, PropAnchor, StampPrimitive, TerrainDeltaSample,
     TerrainStamp, biome_code_to_str, canonical_landform_recipes, get_all_diorama_catalog_ids,
 };
+use seed_core::relief::columns::parse_relief_site_plan_v05;
+use seed_core::relief::habitat::{
+    CANOPY_MAX_SLOPE_DEG, HabitatSamplerConfig, crown_radius_m, estimate_bounds_canopy_coverage_01,
+    instance_height_m, sample_habitat, sample_habitat_with_config,
+};
+use seed_core::relief::orography::OrographyField;
+use seed_core::relief::types::{
+    BoundaryMode, HabitatLayer, LithologyId, MacroField, ProtectedVolume, Q, ReliefMaterialId,
+    ReliefSitePlan, SolidSpan, SpanFlags, SurfaceHit, SurfaceQuery, digest_to_hex, meters_to_q,
+};
 use seed_core::serde_json;
+
+const HABITAT_OWNER_NATURAL_TERRAIN: u32 = 1;
+
+struct HabitatV5Context {
+    seed: u64,
+    plan: ReliefSitePlan,
+    plan_digest_hex: String,
+    field: OrographyField,
+}
 
 #[derive(GodotClass)]
 #[class(base=Node)]
 pub struct SeedMicroLandscapeNode {
     base: Base<Node>,
     engine: MicroLandscapeEngine,
+    habitat_v5: Option<HabitatV5Context>,
 }
 
 #[godot_api]
@@ -26,6 +51,7 @@ impl INode for SeedMicroLandscapeNode {
         Self {
             base,
             engine: MicroLandscapeEngine::new(),
+            habitat_v5: None,
         }
     }
 }
@@ -200,6 +226,515 @@ impl SeedMicroLandscapeNode {
     pub fn clear_region(&mut self) {
         self.engine.clear();
     }
+
+    // ------------------------------------------------------------------------
+    // v0.5.0 Multi-Tier Hillside Habitat Sampler Bindings (WP-050-P)
+    // ------------------------------------------------------------------------
+
+    /// Configure the v0.5.0 multi-tier habitat sampler from a world seed and
+    /// validated `ReliefSitePlan` JSON (`capital_relief_v05.json` or canonical Rust JSON).
+    /// Consumes `seed_core::relief::orography::OrographyField` directly without inventing
+    /// a separate terrain generator.
+    #[func]
+    pub fn configure_habitat_v5(&mut self, seed: i64, plan_json: GString) -> VarDictionary {
+        let mut dict = VarDictionary::new();
+        let raw = plan_json.to_string();
+        match parse_relief_site_plan_v05(&raw) {
+            Ok(plan) => {
+                let seed_u64 = seed as u64;
+                let digest_hex = digest_to_hex(&plan.canonical_digest());
+                let field = OrographyField::new(seed_u64, plan.clone());
+
+                dict.set("ok", true);
+                dict.set("seed", seed);
+                dict.set("region_id", plan.region_id.as_str());
+                dict.set("schema_version", plan.schema_version as i32);
+                dict.set("generator_version", plan.generator_version as i32);
+                dict.set("plan_digest", digest_hex.as_str());
+                dict.set("habitat_zone_count", plan.habitat_zones.len() as i32);
+                dict.set("protected_volume_count", plan.protected_volumes.len() as i32);
+                dict.set("view_corridor_count", plan.view_corridors.len() as i32);
+                dict.set("error", "");
+
+                self.habitat_v5 = Some(HabitatV5Context {
+                    seed: seed_u64,
+                    plan,
+                    plan_digest_hex: digest_hex,
+                    field,
+                });
+            }
+            Err(err) => {
+                dict.set("ok", false);
+                dict.set("seed", seed);
+                dict.set("region_id", "");
+                dict.set("schema_version", 0_i32);
+                dict.set("generator_version", 0_i32);
+                dict.set("plan_digest", "");
+                dict.set("habitat_zone_count", 0_i32);
+                dict.set("protected_volume_count", 0_i32);
+                dict.set("view_corridor_count", 0_i32);
+                dict.set("error", err.to_string().as_str());
+            }
+        }
+        dict
+    }
+
+    /// Return `true` iff `configure_habitat_v5` has successfully bound a v0.5 relief plan.
+    #[func]
+    pub fn is_habitat_v5_configured(&self) -> bool {
+        self.habitat_v5.is_some()
+    }
+
+    /// Clear the configured v0.5 habitat context.
+    #[func]
+    pub fn clear_habitat_v5(&mut self) {
+        self.habitat_v5 = None;
+    }
+
+    /// Query authoritative v0.5 ground support elevation and surface normal at `(x, z)`
+    /// from the configured `OrographyField` and `ReliefSitePlan` (used for live root grounding).
+    #[func]
+    pub fn sample_habitat_ground_support_v5(&self, x: f64, z: f64) -> VarDictionary {
+        let mut dict = VarDictionary::new();
+        let Some(ctx) = self.habitat_v5.as_ref() else {
+            dict.set("ok", false);
+            dict.set("error", "habitat_v5_not_configured");
+            return dict;
+        };
+        if !x.is_finite() || !z.is_finite() {
+            dict.set("ok", false);
+            dict.set("error", "non_finite_coordinates");
+            return dict;
+        }
+        let extra_vols = self.engine.v05_diorama_exclusion_volumes();
+        let query = OrographySurfaceQuery::new(&ctx.field, &ctx.plan, &extra_vols);
+        let macro_s = ctx.field.sample_macro(x, z);
+        if let Some(hit) = query.highest_walkable(x, z) {
+            let y_m = hit.y_m();
+            let ny = hit.normal_approx[1].clamp(-1.0, 1.0);
+            let local_slope_rad = ny.acos();
+            let macro_slope_rad = macro_s.slope_2m.max(macro_s.slope_6m).max(0.0).atan();
+            let eff_slope_rad = local_slope_rad.max(macro_slope_rad);
+            let eff_slope_deg = eff_slope_rad.to_degrees();
+            let soil_m = estimate_orography_soil_depth_m(&macro_s, hit.material, eff_slope_rad);
+            let is_prot = query.is_protected(x, y_m, z);
+            let canopy_suitable = !is_prot
+                && y_m > 0.4
+                && y_m < 158.0
+                && eff_slope_deg <= CANOPY_MAX_SLOPE_DEG
+                && !(macro_s.boundary_mode == BoundaryMode::NaturalCliff
+                    && macro_s.cliff_mask >= 0.65)
+                && macro_s.lithology != LithologyId::Scree
+                && soil_m >= 0.14;
+            dict.set("ok", true);
+            dict.set("y_m", y_m);
+            dict.set(
+                "normal",
+                Vector3::new(hit.normal_approx[0], hit.normal_approx[1], hit.normal_approx[2]),
+            );
+            dict.set("slope_rad", eff_slope_rad);
+            dict.set("macro_slope_deg", eff_slope_deg);
+            dict.set("cliff_mask", macro_s.cliff_mask);
+            dict.set("lithology", i32::from(macro_s.lithology.as_u8()));
+            dict.set("soil_depth_m", soil_m);
+            dict.set("material_id", i32::from(hit.material.raw()));
+            dict.set("is_protected", is_prot);
+            dict.set("canopy_suitable", canopy_suitable);
+            dict.set("error", "");
+        } else {
+            dict.set("ok", false);
+            dict.set("error", "no_walkable_support");
+        }
+        dict
+    }
+
+    /// Deterministically sample all 6 decoupled multi-tier habitat layers for tile
+    /// `(tile_x, tile_z)` of width `tile_size_m` tagged with `revision`.
+    ///
+    /// Strictly deterministic and 100% independent of graphics quality tier or camera LOD.
+    /// Automatically excludes any v0.4 diorama inner clearings placed in `self.engine`.
+    #[func]
+    pub fn sample_habitat_tile_v5(
+        &self,
+        tile_x: i32,
+        tile_z: i32,
+        tile_size_m: f64,
+        revision: i64,
+    ) -> VarDictionary {
+        let mut dict = VarDictionary::new();
+        let Some(ctx) = self.habitat_v5.as_ref() else {
+            populate_empty_habitat_packet(
+                &mut dict,
+                tile_x,
+                tile_z,
+                tile_size_m,
+                revision,
+                "habitat_v5_not_configured",
+            );
+            return dict;
+        };
+        if !tile_size_m.is_finite() || tile_size_m <= 0.0 || tile_size_m > 512.0 {
+            populate_empty_habitat_packet(
+                &mut dict,
+                tile_x,
+                tile_z,
+                tile_size_m,
+                revision,
+                "invalid_tile_size_m",
+            );
+            return dict;
+        }
+
+        let extra_vols = self.engine.v05_diorama_exclusion_volumes();
+        let query = OrographySurfaceQuery::new(&ctx.field, &ctx.plan, &extra_vols);
+
+        let tile = if extra_vols.is_empty() {
+            sample_habitat(
+                tile_x,
+                tile_z,
+                tile_size_m,
+                &query,
+                &ctx.field,
+                &ctx.plan,
+                ctx.seed,
+            )
+        } else {
+            let config = HabitatSamplerConfig {
+                extra_protected_volumes: extra_vols.clone(),
+                ..Default::default()
+            };
+            sample_habitat_with_config(
+                tile_x,
+                tile_z,
+                tile_size_m,
+                &query,
+                &ctx.field,
+                &ctx.plan,
+                ctx.seed,
+                &config,
+            )
+        };
+
+        let n = tile.instances.len();
+        let mut instance_ids: Vec<i64> = Vec::with_capacity(n);
+        let mut species_ids = PackedStringArray::new();
+        let mut layers: Vec<i32> = Vec::with_capacity(n);
+        let mut positions: Vec<Vector3> = Vec::with_capacity(n);
+        let mut rotations_y: Vec<f32> = Vec::with_capacity(n);
+        let mut scales: Vec<f32> = Vec::with_capacity(n);
+        let mut crown_radii: Vec<f32> = Vec::with_capacity(n);
+        let mut span_ids: Vec<i64> = Vec::with_capacity(n);
+        let mut ground_slopes_rad: Vec<f32> = Vec::with_capacity(n);
+        let mut soil_depths_m: Vec<f32> = Vec::with_capacity(n);
+        let mut instance_heights: Vec<f32> = Vec::with_capacity(n);
+
+        let mut layer_counts = [0_i32; 6];
+
+        for inst in &tile.instances {
+            let layer_code = habitat_layer_to_i32(inst.layer);
+            if (0..6).contains(&layer_code) {
+                layer_counts[layer_code as usize] += 1;
+            }
+            instance_ids.push(inst.instance_id as i64);
+            species_ids.push(&GString::from(inst.entry_id.as_str()));
+            layers.push(layer_code);
+            positions.push(Vector3::new(
+                inst.position_q[0].to_meters_f32(),
+                inst.position_q[1].to_meters_f32(),
+                inst.position_q[2].to_meters_f32(),
+            ));
+            rotations_y.push(inst.yaw_rad);
+            scales.push(inst.scale);
+            crown_radii.push(habitat_crown_radius_f32(inst.layer, &inst.entry_id, inst.scale));
+            span_ids.push(inst.span_id as i64);
+            ground_slopes_rad.push(inst.ground_slope_rad);
+            soil_depths_m.push(inst.soil_depth_m);
+            instance_heights.push(instance_height_m(inst.layer, &inst.entry_id, inst.scale) as f32);
+        }
+
+        let min_x = f64::from(tile_x) * tile_size_m;
+        let max_x = f64::from(tile_x + 1) * tile_size_m;
+        let min_z = f64::from(tile_z) * tile_size_m;
+        let max_z = f64::from(tile_z + 1) * tile_size_m;
+        let canopy_cov_01 =
+            estimate_bounds_canopy_coverage_01(&tile.instances, [min_x, min_z, max_x, max_z], 1.0);
+
+        dict.set("ok", true);
+        dict.set("error", "");
+        dict.set("tile_x", tile_x);
+        dict.set("tile_z", tile_z);
+        dict.set("tile_size_m", tile_size_m);
+        dict.set("revision", revision);
+        dict.set("plan_digest", ctx.plan_digest_hex.as_str());
+        dict.set("instance_count", n as i32);
+        dict.set("instance_ids", &PackedInt64Array::from(instance_ids.as_slice()));
+        dict.set("species_ids", &species_ids);
+        dict.set("layers", &PackedInt32Array::from(layers.as_slice()));
+        dict.set("positions", &PackedVector3Array::from(positions.as_slice()));
+        dict.set("rotations_y", &PackedFloat32Array::from(rotations_y.as_slice()));
+        dict.set("scales", &PackedFloat32Array::from(scales.as_slice()));
+        dict.set("crown_radii", &PackedFloat32Array::from(crown_radii.as_slice()));
+        dict.set("span_ids", &PackedInt64Array::from(span_ids.as_slice()));
+        dict.set(
+            "ground_slopes_rad",
+            &PackedFloat32Array::from(ground_slopes_rad.as_slice()),
+        );
+        dict.set(
+            "soil_depths_m",
+            &PackedFloat32Array::from(soil_depths_m.as_slice()),
+        );
+        dict.set(
+            "instance_heights",
+            &PackedFloat32Array::from(instance_heights.as_slice()),
+        );
+        dict.set("canopy_coverage_pct", canopy_cov_01 * 100.0);
+        dict.set("canopy_count", layer_counts[0]);
+        dict.set("sapling_count", layer_counts[1]);
+        dict.set("shrub_count", layer_counts[2]);
+        dict.set("grass_count", layer_counts[3]);
+        dict.set("boulder_count", layer_counts[4]);
+        dict.set("wildflower_count", layer_counts[5]);
+        dict
+    }
+}
+
+// ============================================================================
+// v0.5.0 OrographyField-Backed SurfaceQuery Adapter & Habitat Marshaling
+// ============================================================================
+
+struct OrographySurfaceQuery<'a> {
+    field: &'a OrographyField,
+    plan: &'a ReliefSitePlan,
+    extra_protected: &'a [ProtectedVolume],
+    last_hit: RefCell<Option<(u64, u64, SurfaceHit)>>,
+}
+
+impl<'a> OrographySurfaceQuery<'a> {
+    fn new(
+        field: &'a OrographyField,
+        plan: &'a ReliefSitePlan,
+        extra_protected: &'a [ProtectedVolume],
+    ) -> Self {
+        Self {
+            field,
+            plan,
+            extra_protected,
+            last_hit: RefCell::new(None),
+        }
+    }
+
+    fn surface_hit_at(&self, x: f64, z: f64) -> Option<SurfaceHit> {
+        let kx = x.to_bits();
+        let kz = z.to_bits();
+        if let Some((cx, cz, cached)) = *self.last_hit.borrow() {
+            if cx == kx && cz == kz {
+                return Some(cached);
+            }
+        }
+        let s = self.field.sample_macro(x, z);
+        let y_q = meters_to_q(s.elevation).ok()?;
+        let eps = 0.5_f64;
+        let h_l = self.field.sample_elevation_only(x - eps, z);
+        let h_r = self.field.sample_elevation_only(x + eps, z);
+        let h_d = self.field.sample_elevation_only(x, z - eps);
+        let h_u = self.field.sample_elevation_only(x, z + eps);
+        let gx = (h_r - h_l) / (2.0 * eps);
+        let gz = (h_u - h_d) / (2.0 * eps);
+        let len = (gx * gx + 1.0 + gz * gz).sqrt();
+        let normal = if len > 1e-9 && len.is_finite() {
+            [(-gx / len) as f32, (1.0 / len) as f32, (-gz / len) as f32]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        let material = if s.lithology == LithologyId::Scree {
+            ReliefMaterialId::SCREE
+        } else if s.cliff_mask >= 0.65 {
+            s.lithology.default_material()
+        } else if s.wetness >= 0.60 {
+            ReliefMaterialId::ALLUVIAL_SILT
+        } else {
+            ReliefMaterialId::FOREST_DUFF
+        };
+        let hit = SurfaceHit {
+            y_q,
+            span_index: 0,
+            material,
+            owner_id: HABITAT_OWNER_NATURAL_TERRAIN,
+            flags: SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN,
+            clearance_above_q: Q::MAX,
+            normal_approx: normal,
+        };
+        *self.last_hit.borrow_mut() = Some((kx, kz, hit));
+        Some(hit)
+    }
+
+    /// Fast elevation-only probe matching `surface_hit_at`'s exact `y_q` for neighbor
+    /// slope & perimeter root-drop queries without redundant 9-tap macro finite differences.
+    fn elevation_only_hit_at(&self, x: f64, z: f64) -> Option<SurfaceHit> {
+        let elev = self.field.sample_elevation_only(x, z);
+        let y_q = meters_to_q(elev).ok()?;
+        Some(SurfaceHit {
+            y_q,
+            span_index: 0,
+            material: ReliefMaterialId::FOREST_DUFF,
+            owner_id: HABITAT_OWNER_NATURAL_TERRAIN,
+            flags: SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN,
+            clearance_above_q: Q::MAX,
+            normal_approx: [0.0, 1.0, 0.0],
+        })
+    }
+}
+
+impl<'a> SurfaceQuery for OrographySurfaceQuery<'a> {
+    fn support_below(
+        &self,
+        x: f64,
+        y: f64,
+        z: f64,
+        max_drop_m: f64,
+        required_clearance_m: f64,
+    ) -> Option<SurfaceHit> {
+        if !x.is_finite()
+            || !y.is_finite()
+            || !z.is_finite()
+            || max_drop_m < 0.0
+            || required_clearance_m < 0.0
+        {
+            return None;
+        }
+        let is_cached_center = self
+            .last_hit
+            .borrow()
+            .map(|(cx, cz, _)| cx == x.to_bits() && cz == z.to_bits())
+            .unwrap_or(false);
+        let hit = if !is_cached_center && required_clearance_m <= 0.55 {
+            self.elevation_only_hit_at(x, z)?
+        } else {
+            self.surface_hit_at(x, z)?
+        };
+        let sy = hit.y_m();
+        if sy > y + 1e-6 || (y - sy) > max_drop_m + 1e-6 {
+            return None;
+        }
+        Some(hit)
+    }
+
+    fn highest_walkable(&self, x: f64, z: f64) -> Option<SurfaceHit> {
+        if !x.is_finite() || !z.is_finite() {
+            return None;
+        }
+        self.surface_hit_at(x, z)
+    }
+
+    fn spans_at(&self, x: f64, z: f64) -> Vec<SolidSpan> {
+        let Some(hit) = self.surface_hit_at(x, z) else {
+            return Vec::new();
+        };
+        match SolidSpan::new(
+            Q(hit.y_q.0.saturating_sub(20_000)),
+            hit.y_q,
+            hit.material,
+            hit.owner_id,
+            hit.flags,
+        ) {
+            Ok(span) => vec![span],
+            Err(_) => Vec::new(),
+        }
+    }
+
+    fn is_protected(&self, x: f64, y: f64, z: f64) -> bool {
+        self.plan
+            .protected_volumes
+            .iter()
+            .chain(self.extra_protected.iter())
+            .any(|v| v.contains_point(x, y, z))
+    }
+}
+
+fn estimate_orography_soil_depth_m(
+    macro_sample: &seed_core::relief::types::MacroSample,
+    surface_material: ReliefMaterialId,
+    slope_rad: f32,
+) -> f32 {
+    let base_from_mat = match surface_material {
+        ReliefMaterialId::FOREST_DUFF => 0.95_f32,
+        ReliefMaterialId::GRASS_MEADOW | ReliefMaterialId::ALLUVIAL_SILT | ReliefMaterialId::SOIL => {
+            0.85
+        }
+        ReliefMaterialId::LIMESTONE | ReliefMaterialId::SANDSTONE | ReliefMaterialId::SHALE => 0.68,
+        ReliefMaterialId::GRANITE | ReliefMaterialId::BASALT | ReliefMaterialId::STONE => 0.46,
+        ReliefMaterialId::MOSSY_ROCK => 0.32,
+        ReliefMaterialId::SCREE => 0.14,
+        ReliefMaterialId::WET_ROCK | ReliefMaterialId::SAND => 0.12,
+        ReliefMaterialId::SNOW | ReliefMaterialId::ICE => 0.06,
+        _ => 0.55,
+    };
+    let slope_deg = slope_rad.to_degrees();
+    let t = ((slope_deg - 18.0) / (44.0 - 18.0)).clamp(0.0, 1.0);
+    let slope_retention = 1.0 - (t * t * (3.0 - 2.0 * t));
+    let cliff_retention = 1.0 - 0.85 * macro_sample.cliff_mask.clamp(0.0, 1.0);
+    (base_from_mat * (0.20 + 0.80 * slope_retention) * cliff_retention).clamp(0.0, 1.5)
+}
+
+#[inline]
+fn habitat_layer_to_i32(layer: HabitatLayer) -> i32 {
+    match layer {
+        HabitatLayer::CanopyTree => 0,
+        HabitatLayer::Sapling => 1,
+        HabitatLayer::Shrub => 2,
+        HabitatLayer::GrassClump => 3,
+        HabitatLayer::Boulder => 4,
+        HabitatLayer::Wildflower => 5,
+    }
+}
+
+#[inline]
+fn habitat_crown_radius_f32(layer: HabitatLayer, entry_id: &str, scale: f32) -> f32 {
+    let sc = scale.max(0.1);
+    match layer {
+        HabitatLayer::CanopyTree => crown_radius_m(entry_id, sc) as f32,
+        HabitatLayer::Sapling => (crown_radius_m(entry_id, sc) * 0.55) as f32,
+        HabitatLayer::Shrub => 0.72 * sc,
+        HabitatLayer::Boulder => 0.85 * sc,
+        HabitatLayer::GrassClump => 0.34 * sc,
+        HabitatLayer::Wildflower => 0.30 * sc,
+    }
+}
+
+fn populate_empty_habitat_packet(
+    dict: &mut VarDictionary,
+    tile_x: i32,
+    tile_z: i32,
+    tile_size_m: f64,
+    revision: i64,
+    error: &str,
+) {
+    dict.set("ok", false);
+    dict.set("error", error);
+    dict.set("tile_x", tile_x);
+    dict.set("tile_z", tile_z);
+    dict.set("tile_size_m", tile_size_m);
+    dict.set("revision", revision);
+    dict.set("plan_digest", "");
+    dict.set("instance_count", 0_i32);
+    dict.set("instance_ids", &PackedInt64Array::new());
+    dict.set("species_ids", &PackedStringArray::new());
+    dict.set("layers", &PackedInt32Array::new());
+    dict.set("positions", &PackedVector3Array::new());
+    dict.set("rotations_y", &PackedFloat32Array::new());
+    dict.set("scales", &PackedFloat32Array::new());
+    dict.set("crown_radii", &PackedFloat32Array::new());
+    dict.set("span_ids", &PackedInt64Array::new());
+    dict.set("ground_slopes_rad", &PackedFloat32Array::new());
+    dict.set("soil_depths_m", &PackedFloat32Array::new());
+    dict.set("instance_heights", &PackedFloat32Array::new());
+    dict.set("canopy_coverage_pct", 0.0_f64);
+    dict.set("canopy_count", 0_i32);
+    dict.set("sapling_count", 0_i32);
+    dict.set("shrub_count", 0_i32);
+    dict.set("grass_count", 0_i32);
+    dict.set("boulder_count", 0_i32);
+    dict.set("wildflower_count", 0_i32);
 }
 
 // ============================================================================

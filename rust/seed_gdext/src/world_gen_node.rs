@@ -5,6 +5,14 @@
 //! Never acts as a second authoritative world ledger.
 
 use godot::prelude::*;
+use seed_core::relief::columns::{EditShape, TerrainEditKind, TerrainEditOp};
+use seed_core::relief::pipeline::{
+    CitySolutionSummary, HorizonRingOptions, NeighborLods, ReliefWorldPipeline, TileBuildOutput,
+    TileBuildRequest, parse_relief_site_plan_json,
+};
+use seed_core::relief::{
+    MeshPacket, ReliefMaterialId, SpanFlags, TerrainRevision, digest_to_hex,
+};
 use seed_core::serde_json::{self, Map, Value};
 use seed_core::terrain_blend::GroundMaterial;
 use seed_core::world_gen::{
@@ -13,6 +21,9 @@ use seed_core::world_gen::{
     sample_overhang_spec,
 };
 use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread::JoinHandle;
+use std::time::Instant;
 
 #[derive(GodotClass)]
 #[class(base=Node)]
@@ -22,6 +33,7 @@ pub struct SeedWorldGenNode {
     grading: CapitalGradingField,
     bound_epoch: u64,
     bound_revision: u64,
+    relief_v5: Option<ReliefV5Runtime>,
 }
 
 #[godot_api]
@@ -33,6 +45,7 @@ impl INode for SeedWorldGenNode {
             grading: CapitalGradingField::from_pilot_defaults(),
             bound_epoch: 0,
             bound_revision: 0,
+            relief_v5: None,
         }
     }
 }
@@ -1335,6 +1348,953 @@ impl SeedWorldGenNode {
         dict.set("water_triangle_count", water_triangle_count);
         dict
     }
+
+    // -------------------------------------------------------------------------
+    // v0.5.0 3D Relief Terrain, Hillside City & Adaptive Horizon Bindings (WP-050-M)
+    // -------------------------------------------------------------------------
+
+    /// Configure the unified v0.5.0 Rust relief pipeline (`Orography -> Watershed -> Streets ->
+    /// Parcels -> Plinths & Retaining -> DensityContext`) and start pure-Rust background tile
+    /// worker thread(s) touching ZERO Godot objects.
+    #[func]
+    pub fn configure_relief_v5(
+        &mut self,
+        seed: i64,
+        plan_json: GString,
+        options: VarDictionary,
+    ) -> VarDictionary {
+        let t0 = Instant::now();
+        let mut out = VarDictionary::new();
+        let raw_json = plan_json.to_string();
+
+        let plan = match parse_relief_site_plan_json(&raw_json) {
+            Ok(p) => p,
+            Err(err) => {
+                out.set("ok", false);
+                out.set("error", &GString::from(err.to_string().as_str()));
+                return out;
+            }
+        };
+
+        let pipeline = match ReliefWorldPipeline::new(seed as u64, plan) {
+            Ok(p) => Arc::new(p),
+            Err(err) => {
+                out.set("ok", false);
+                out.set("error", &GString::from(err.to_string().as_str()));
+                return out;
+            }
+        };
+
+        let worker_threads = dict_i64(&options, "worker_threads")
+            .map(|n| n.clamp(1, 4) as usize)
+            .unwrap_or(2);
+
+        // Drop previous runtime cleanly (joins old worker threads) before installing the new one.
+        self.relief_v5 = None;
+        let pool = ReliefWorkerPool::new(worker_threads);
+        let rev = pipeline.revision();
+        let summary = pipeline.city_solution_summary();
+        let region_id = pipeline.plan().region_id.clone();
+
+        self.relief_v5 = Some(ReliefV5Runtime {
+            pipeline,
+            pool,
+            dropped_stale_count: 0,
+        });
+
+        let configure_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        out.set("ok", true);
+        out.set("error", "");
+        out.set("seed", seed);
+        out.set("region_id", &GString::from(region_id.as_str()));
+        out.set("worker_threads", worker_threads as i32);
+        out.set("configure_ms", configure_ms);
+        out.set("revision", &revision_to_dict(rev, 0));
+        out.set("summary", &city_summary_to_dict(&summary));
+        out
+    }
+
+    /// Return `true` iff the v0.5.0 relief pipeline has been configured.
+    #[func]
+    pub fn is_relief_v5_configured(&self) -> bool {
+        self.relief_v5.is_some()
+    }
+
+    /// Return the live authoritative v0.5.0 [`TerrainRevision`] envelope and queue stats.
+    #[func]
+    pub fn get_relief_revision_v5(&self) -> VarDictionary {
+        let Some(ref rt) = self.relief_v5 else {
+            let mut d = VarDictionary::new();
+            d.set("configured", false);
+            return d;
+        };
+        let mut d = revision_to_dict(rt.pipeline.revision(), rt.dropped_stale_count);
+        d.set("configured", true);
+        d.set("edit_count", rt.pipeline.edit_count() as i64);
+        d
+    }
+
+    /// Enqueue asynchronous background Rust multi-span tile builds tagged with the current
+    /// authoritative [`TerrainRevision`].
+    ///
+    /// Each element of `tile_requests` is a Dictionary:
+    /// `{ tile_x: int, tile_z: int, lod: int, neighbor_lods?: [w, e, n, s] | {west, east, north, south} }`.
+    #[func]
+    pub fn request_relief_tiles(&mut self, tile_requests: VarArray) -> i32 {
+        let Some(ref rt) = self.relief_v5 else {
+            return 0;
+        };
+        let rev = rt.pipeline.revision();
+        let mut enqueued: i32 = 0;
+
+        for item in tile_requests.iter_shared() {
+            let Ok(req_dict) = item.try_to::<VarDictionary>() else {
+                continue;
+            };
+            let (Some(tile_x), Some(tile_z)) =
+                (dict_i64(&req_dict, "tile_x"), dict_i64(&req_dict, "tile_z"))
+            else {
+                continue;
+            };
+            let lod = dict_i64(&req_dict, "lod").unwrap_or(1).clamp(0, 3) as u8;
+            let neighbor_lods = parse_neighbor_lods_dict(&req_dict, lod);
+            let job = ReliefWorkerJob {
+                pipeline: Arc::clone(&rt.pipeline),
+                request: TileBuildRequest {
+                    tile_x: tile_x as i32,
+                    tile_z: tile_z as i32,
+                    lod,
+                    neighbor_lods,
+                },
+                submitted_revision: rev,
+            };
+            if rt.pool.enqueue(job) {
+                enqueued += 1;
+            }
+        }
+        enqueued
+    }
+
+    /// Drain up to `max_results` finished tile builds from background Rust worker thread(s),
+    /// strictly rejecting any stale-revision packets and converting `MeshPacket` -> Godot
+    /// `Packed*Array` buffers strictly on the main thread.
+    #[func]
+    pub fn poll_relief_tiles(&mut self, max_results: i32) -> VarArray {
+        let mut out = VarArray::new();
+        let Some(ref mut rt) = self.relief_v5 else {
+            return out;
+        };
+        let limit = if max_results <= 0 {
+            64_usize
+        } else {
+            (max_results as usize).min(256)
+        };
+        let current_rev = rt.pipeline.revision();
+
+        while out.len() < limit {
+            match rt.pool.rx.try_recv() {
+                Ok(res) => {
+                    if res.submitted_revision != current_rev
+                        || res.output.packet.revision != current_rev
+                    {
+                        rt.dropped_stale_count = rt.dropped_stale_count.saturating_add(1);
+                        continue;
+                    }
+                    let pkt_dict = mesh_packet_to_dict(
+                        &res.output.packet,
+                        res.output.tile_x,
+                        res.output.tile_z,
+                        res.output.build_ms,
+                    );
+                    out.push(&pkt_dict.to_variant());
+                }
+                Err(_) => break,
+            }
+        }
+        out
+    }
+
+    /// Synchronously build a single deterministic v0.5.0 chunk `MeshPacket` Dictionary for
+    /// spawn frames or deterministic tests.
+    #[func]
+    pub fn build_relief_tile_sync(&self, tile_x: i32, tile_z: i32, lod: i32) -> VarDictionary {
+        let Some(ref rt) = self.relief_v5 else {
+            let mut err = VarDictionary::new();
+            err.set("ok", false);
+            err.set("error", "relief_v5_not_configured");
+            return err;
+        };
+        let clamped_lod = lod.clamp(0, 3) as u8;
+        let output = rt.pipeline.build_tile_packet_with_timing(
+            tile_x,
+            tile_z,
+            clamped_lod,
+            NeighborLods::same(clamped_lod),
+        );
+        mesh_packet_to_dict(&output.packet, output.tile_x, output.tile_z, output.build_ms)
+    }
+
+    /// Query authoritative multi-span walkable support directly beneath `(x, y, z)` within
+    /// `max_drop_m` requiring at least `clearance_m` of headroom (never snaps upward across
+    /// arch roofs or bridge decks).
+    #[func]
+    pub fn sample_support_v5(
+        &self,
+        x: f64,
+        y: f64,
+        z: f64,
+        max_drop_m: f64,
+        clearance_m: f64,
+    ) -> VarDictionary {
+        let mut dict = VarDictionary::new();
+        let Some(ref rt) = self.relief_v5 else {
+            dict.set("ok", false);
+            dict.set("found", false);
+            dict.set("error", "relief_v5_not_configured");
+            return dict;
+        };
+        let rev = rt.pipeline.revision();
+        dict.set("ok", true);
+        dict.set("revision", &revision_to_dict(rev, rt.dropped_stale_count));
+
+        if let Some(hit) = rt.pipeline.sample_support(x, y, z, max_drop_m, clearance_m) {
+            dict.set("found", true);
+            dict.set("y_m", hit.y_m());
+            dict.set("y_q", hit.y_q.0);
+            dict.set("span_index", i32::from(hit.span_index));
+            dict.set("material_id", i32::from(hit.material.0));
+            dict.set("owner_id", i64::from(hit.owner_id));
+            dict.set("flags", i64::from(hit.flags));
+            let clear_m = if hit.clearance_above_q.0 == i64::MAX {
+                1_000_000.0_f64
+            } else {
+                hit.clearance_above_q.to_meters()
+            };
+            dict.set("clearance_above_m", clear_m);
+            dict.set("clearance_above_q", hit.clearance_above_q.0);
+            dict.set(
+                "normal",
+                Vector3::new(
+                    hit.normal_approx[0],
+                    hit.normal_approx[1],
+                    hit.normal_approx[2],
+                ),
+            );
+            dict.set("is_protected", hit.is_protected());
+        } else {
+            dict.set("found", false);
+            dict.set("y_m", 0.0_f64);
+            dict.set("y_q", 0_i64);
+            dict.set("span_index", -1_i32);
+            dict.set("material_id", 0_i32);
+            dict.set("owner_id", 0_i64);
+            dict.set("flags", 0_i64);
+            dict.set("clearance_above_m", 0.0_f64);
+            dict.set("clearance_above_q", 0_i64);
+            dict.set("normal", Vector3::UP);
+            dict.set("is_protected", false);
+        }
+        dict
+    }
+
+    /// Export the complete solved hillside city solution (`parcels`, `streets`, stairs, `plinths`,
+    /// `plinth_geometries`, `arches`, `sea_caves`, `retaining_runs`, `retaining_details`,
+    /// `legacyTerraceCuts`, `protectedVolumes`, `summary`, `revision`, `digest`, `solution_json`)
+    /// for `WP-050-N` and `WP-050-R`.
+    #[func]
+    pub fn get_relief_city_solution_v5(&self) -> VarDictionary {
+        let Some(ref rt) = self.relief_v5 else {
+            let mut err = VarDictionary::new();
+            err.set("ok", false);
+            err.set("error", "relief_v5_not_configured");
+            return err;
+        };
+
+        let json_str = rt.pipeline.city_solution_json();
+        let mut dict = match serde_json::from_str::<Value>(json_str) {
+            Ok(Value::Object(map)) => json_object_to_dict(&map),
+            _ => VarDictionary::new(),
+        };
+
+        let city = rt.pipeline.city_solution();
+        let live_rev = rt.pipeline.revision();
+
+        // Provide both snake_case (from serde) and camelCase aliases matching SitePlan schema.
+        if let Some(cuts) = dict.get("legacy_terrace_cuts") {
+            dict.set("legacyTerraceCuts", &cuts);
+        }
+        if let Some(vols) = dict.get("protected_volumes") {
+            dict.set("protectedVolumes", &vols);
+        }
+        if let Some(corrs) = dict.get("view_corridors") {
+            dict.set("viewCorridors", &corrs);
+        }
+        if let Some(habs) = dict.get("habitat_zones") {
+            dict.set("habitatZones", &habs);
+        }
+        if let Some(binds) = dict.get("building_bindings") {
+            dict.set("buildingBindings", &binds);
+        }
+
+        dict.set("ok", true);
+        dict.set("digest", &GString::from(city.digest_hex.as_str()));
+        dict.set("revision", &revision_to_dict(live_rev, rt.dropped_stale_count));
+        dict.set(
+            "summary",
+            &city_summary_to_dict(&rt.pipeline.city_solution_summary()),
+        );
+        dict.set("solution_json", &GString::from(json_str));
+        dict
+    }
+
+    /// Build an adaptive screen-error quadtree v0.5.0 Horizon ring mesh (`ring_idx` in `1..=3`)
+    /// strictly from `OrographyField` with ZERO vertex fog color baking and Ring 1 city trimming.
+    #[func]
+    pub fn build_relief_horizon(
+        &self,
+        ring_idx: i32,
+        camera_pos: Vector3,
+        options: VarDictionary,
+    ) -> VarDictionary {
+        let Some(ref rt) = self.relief_v5 else {
+            let mut err = VarDictionary::new();
+            err.set("ok", false);
+            err.set("error", "relief_v5_not_configured");
+            return err;
+        };
+
+        let t0 = Instant::now();
+        let clamped_ring = ring_idx.clamp(1, 3) as u8;
+        let opts = parse_horizon_options(&options);
+        let packet = rt.pipeline.build_horizon_ring_with_options(
+            clamped_ring,
+            [
+                f64::from(camera_pos.x),
+                f64::from(camera_pos.y),
+                f64::from(camera_pos.z),
+            ],
+            &opts,
+        );
+        let build_ms = t0.elapsed().as_secs_f64() * 1000.0;
+
+        let mut min_y = f32::INFINITY;
+        let mut max_y = f32::NEG_INFINITY;
+        for p in &packet.positions {
+            if p[1] < min_y {
+                min_y = p[1];
+            }
+            if p[1] > max_y {
+                max_y = p[1];
+            }
+        }
+
+        let mut dict = mesh_packet_to_dict(&packet, 0, 0, build_ms);
+        dict.set("ring_index", i32::from(clamped_ring));
+        dict.set("anchor_x", 0.0_f32);
+        dict.set("anchor_z", 0.0_f32);
+        dict.set("ring_center_x", packet.tile_coords[0] as f32);
+        dict.set("ring_center_z", packet.tile_coords[1] as f32);
+        dict.set("world_space", true);
+        dict.set("vertex_fog_baked", false);
+        dict.set("physics_activated", false);
+        dict.set("min_y", if min_y.is_finite() { min_y } else { 0.0_f32 });
+        dict.set("max_y", if max_y.is_finite() { max_y } else { 0.0_f32 });
+        dict
+    }
+
+    /// Validate and apply a volumetric v0.5.0 terrain edit (`carve` / `fill` / `paint`),
+    /// refusing any intrusion into locked `ProtectedVolume`s, bumping `terrain_edit_revision`,
+    /// invalidating affected cached tiles, and invalidating any stale in-flight async tile builds.
+    #[func]
+    pub fn apply_relief_edit_v5(&mut self, edit_dict: VarDictionary) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        let Some(ref rt) = self.relief_v5 else {
+            out.set("ok", false);
+            out.set("rejected", true);
+            out.set("error", "relief_v5_not_configured");
+            return out;
+        };
+
+        let op = match parse_terrain_edit_dict(&edit_dict) {
+            Ok(op) => op,
+            Err(reason) => {
+                out.set("ok", false);
+                out.set("rejected", true);
+                out.set("error", &GString::from(reason.as_str()));
+                out.set(
+                    "revision",
+                    &revision_to_dict(rt.pipeline.revision(), rt.dropped_stale_count),
+                );
+                out.set("affected_tiles", &VarArray::new());
+                return out;
+            }
+        };
+
+        let affected = rt.pipeline.affected_tiles_for_edit(&op);
+        match rt.pipeline.apply_edit(op) {
+            Ok(new_rev) => {
+                let mut tiles_arr = VarArray::new();
+                for (tx, tz) in affected {
+                    let mut td = VarDictionary::new();
+                    td.set("tile_x", tx);
+                    td.set("tile_z", tz);
+                    tiles_arr.push(&td.to_variant());
+                }
+                out.set("ok", true);
+                out.set("rejected", false);
+                out.set("error", "");
+                out.set("revision", &revision_to_dict(new_rev, rt.dropped_stale_count));
+                out.set("affected_tiles", &tiles_arr);
+            }
+            Err(err) => {
+                out.set("ok", false);
+                out.set("rejected", true);
+                out.set("error", &GString::from(err.to_string().as_str()));
+                out.set(
+                    "revision",
+                    &revision_to_dict(rt.pipeline.revision(), rt.dropped_stale_count),
+                );
+                out.set("affected_tiles", &VarArray::new());
+            }
+        }
+        out
+    }
+}
+
+// =============================================================================
+// v0.5.0 Pure-Rust Background Worker Pool & Main-Thread Godot Marshal Helpers
+// =============================================================================
+
+struct ReliefWorkerJob {
+    pipeline: Arc<ReliefWorldPipeline>,
+    request: TileBuildRequest,
+    submitted_revision: TerrainRevision,
+}
+
+struct ReliefWorkerResult {
+    output: TileBuildOutput,
+    submitted_revision: TerrainRevision,
+}
+
+struct ReliefWorkerPool {
+    tx: Option<mpsc::Sender<ReliefWorkerJob>>,
+    rx: mpsc::Receiver<ReliefWorkerResult>,
+    handles: Vec<JoinHandle<()>>,
+}
+
+impl ReliefWorkerPool {
+    fn new(worker_count: usize) -> Self {
+        let count = worker_count.clamp(1, 4);
+        let (job_tx, job_rx) = mpsc::channel::<ReliefWorkerJob>();
+        let (res_tx, res_rx) = mpsc::channel::<ReliefWorkerResult>();
+        let shared_rx = Arc::new(Mutex::new(job_rx));
+        let mut handles = Vec::with_capacity(count);
+
+        for idx in 0..count {
+            let rx_clone = Arc::clone(&shared_rx);
+            let tx_clone = res_tx.clone();
+            let builder = std::thread::Builder::new().name(format!("seed-relief-v5-{idx}"));
+            if let Ok(handle) = builder.spawn(move || {
+                // Pure Rust worker loop: touches ZERO Godot objects!
+                loop {
+                    let job = {
+                        let Ok(guard) = rx_clone.lock() else {
+                            break;
+                        };
+                        match guard.recv() {
+                            Ok(j) => j,
+                            Err(_) => break,
+                        }
+                    };
+                    if job.pipeline.revision() != job.submitted_revision {
+                        continue;
+                    }
+                    let output = job.pipeline.build_tile_packet_with_timing(
+                        job.request.tile_x,
+                        job.request.tile_z,
+                        job.request.lod,
+                        job.request.neighbor_lods,
+                    );
+                    if tx_clone
+                        .send(ReliefWorkerResult {
+                            output,
+                            submitted_revision: job.submitted_revision,
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            }) {
+                handles.push(handle);
+            }
+        }
+
+        Self {
+            tx: Some(job_tx),
+            rx: res_rx,
+            handles,
+        }
+    }
+
+    fn enqueue(&self, job: ReliefWorkerJob) -> bool {
+        self.tx.as_ref().is_some_and(|tx| tx.send(job).is_ok())
+    }
+}
+
+impl Drop for ReliefWorkerPool {
+    fn drop(&mut self) {
+        self.tx.take();
+        for handle in self.handles.drain(..) {
+            let _ = handle.join();
+        }
+    }
+}
+
+struct ReliefV5Runtime {
+    pipeline: Arc<ReliefWorldPipeline>,
+    pool: ReliefWorkerPool,
+    dropped_stale_count: u64,
+}
+
+#[inline]
+fn dict_i64(dict: &VarDictionary, key: &str) -> Option<i64> {
+    let v = dict.get(key)?;
+    if let Ok(i) = v.try_to::<i64>() {
+        return Some(i);
+    }
+    if let Ok(f) = v.try_to::<f64>() {
+        if f.is_finite() {
+            return Some(f.round() as i64);
+        }
+    }
+    None
+}
+
+#[inline]
+fn dict_bool(dict: &VarDictionary, key: &str) -> Option<bool> {
+    dict.get(key)?.try_to::<bool>().ok()
+}
+
+#[inline]
+fn dict_string(dict: &VarDictionary, key: &str) -> Option<String> {
+    dict.get(key)?.try_to::<GString>().ok().map(|s| s.to_string())
+}
+
+fn variant_to_f64_3(val: &Variant) -> Option<[f64; 3]> {
+    if let Ok(v3) = val.try_to::<Vector3>() {
+        return Some([f64::from(v3.x), f64::from(v3.y), f64::from(v3.z)]);
+    }
+    if let Ok(arr) = val.try_to::<VarArray>() {
+        if arr.len() >= 3 {
+            let x = arr.at(0).try_to::<f64>().or_else(|_| arr.at(0).try_to::<i64>().map(|i| i as f64)).ok()?;
+            let y = arr.at(1).try_to::<f64>().or_else(|_| arr.at(1).try_to::<i64>().map(|i| i as f64)).ok()?;
+            let z = arr.at(2).try_to::<f64>().or_else(|_| arr.at(2).try_to::<i64>().map(|i| i as f64)).ok()?;
+            return Some([x, y, z]);
+        }
+    }
+    None
+}
+
+fn variant_to_f64_2(val: &Variant) -> Option<[f64; 2]> {
+    if let Ok(v2) = val.try_to::<Vector2>() {
+        return Some([f64::from(v2.x), f64::from(v2.y)]);
+    }
+    if let Ok(arr) = val.try_to::<VarArray>() {
+        if arr.len() >= 2 {
+            let x = arr.at(0).try_to::<f64>().or_else(|_| arr.at(0).try_to::<i64>().map(|i| i as f64)).ok()?;
+            let z = arr.at(1).try_to::<f64>().or_else(|_| arr.at(1).try_to::<i64>().map(|i| i as f64)).ok()?;
+            return Some([x, z]);
+        }
+    }
+    None
+}
+
+fn variant_to_f64_4(val: &Variant) -> Option<[f64; 4]> {
+    let arr = val.try_to::<VarArray>().ok()?;
+    if arr.len() < 4 {
+        return None;
+    }
+    let get = |idx: usize| -> Option<f64> {
+        arr.at(idx)
+            .try_to::<f64>()
+            .or_else(|_| arr.at(idx).try_to::<i64>().map(|i| i as f64))
+            .ok()
+    };
+    Some([get(0)?, get(1)?, get(2)?, get(3)?])
+}
+
+fn parse_neighbor_lods_dict(req: &VarDictionary, default_lod: u8) -> NeighborLods {
+    let Some(nl_var) = req.get("neighbor_lods") else {
+        return NeighborLods::same(default_lod);
+    };
+    if let Ok(arr) = nl_var.try_to::<VarArray>() {
+        if arr.len() >= 4 {
+            let g = |i: usize| -> i32 {
+                arr.at(i)
+                    .try_to::<i64>()
+                    .map(|v| v as i32)
+                    .unwrap_or(i32::from(default_lod))
+            };
+            return NeighborLods::from_i32_array([g(0), g(1), g(2), g(3)]);
+        }
+    }
+    if let Ok(d) = nl_var.try_to::<VarDictionary>() {
+        let g = |k: &str| -> Option<u8> {
+            dict_i64(&d, k).and_then(|v| {
+                if v < 0 {
+                    None
+                } else {
+                    Some(v.min(3) as u8)
+                }
+            })
+        };
+        return NeighborLods {
+            west: g("west"),
+            east: g("east"),
+            north: g("north"),
+            south: g("south"),
+        };
+    }
+    NeighborLods::same(default_lod)
+}
+
+fn parse_horizon_options(options: &VarDictionary) -> HorizonRingOptions {
+    let mut opts = HorizonRingOptions::default();
+    if let Some(ex) = options
+        .get("city_exclusion_bounds")
+        .or_else(|| options.get("cityExclusionBounds"))
+        .and_then(|v| variant_to_f64_4(&v))
+    {
+        if ex.iter().all(|c| c.is_finite()) && ex[0] < ex[2] && ex[1] < ex[3] {
+            opts.city_exclusion_bounds = Some(ex);
+        }
+    }
+    if let Some(v) = dict_f64(options, "inner_radius_m") {
+        if v.is_finite() && v >= 0.0 {
+            opts.inner_radius_m = Some(v);
+        }
+    }
+    if let Some(v) = dict_f64(options, "outer_radius_m") {
+        if v.is_finite() && v > 0.0 {
+            opts.outer_radius_m = Some(v);
+        }
+    }
+    if let Some(v) = dict_f64(options, "inner_overlap_m") {
+        if v.is_finite() && v >= 0.0 {
+            opts.inner_overlap_m = Some(v);
+        }
+    }
+    if let Some(v) = dict_f64(options, "screen_height_px") {
+        if v.is_finite() && v >= 360.0 {
+            opts.screen_height_px = v;
+        }
+    }
+    if let Some(v) = dict_f64(options, "fov_y_deg") {
+        if v.is_finite() && (25.0..=120.0).contains(&v) {
+            opts.fov_y_deg = v;
+        }
+    }
+    if let Some(v) = dict_f64(options, "error_threshold_px") {
+        if v.is_finite() && v > 0.1 {
+            opts.error_threshold_px = v;
+        }
+    }
+    if let Some(b) = dict_bool(options, "include_skirts") {
+        opts.include_skirts = b;
+    }
+    if let Some(b) = dict_bool(options, "trim_city_sightline") {
+        opts.trim_city_sightline = b;
+    }
+    opts
+}
+
+fn parse_material_id_dict(dict: &VarDictionary, default_mat: ReliefMaterialId) -> ReliefMaterialId {
+    if let Some(id) = dict_i64(dict, "material_id") {
+        return ReliefMaterialId(id.clamp(0, i64::from(u16::MAX)) as u16);
+    }
+    if let Some(name) = dict_string(dict, "material") {
+        let lower = name.trim().to_ascii_lowercase();
+        return match lower.as_str() {
+            "air" => ReliefMaterialId::AIR,
+            "soil" | "dirt" => ReliefMaterialId::SOIL,
+            "grass" | "grass_meadow" => ReliefMaterialId::GRASS_MEADOW,
+            "stone" => ReliefMaterialId::STONE,
+            "limestone" => ReliefMaterialId::LIMESTONE,
+            "basalt" => ReliefMaterialId::BASALT,
+            "granite" => ReliefMaterialId::GRANITE,
+            "shale" => ReliefMaterialId::SHALE,
+            "sandstone" => ReliefMaterialId::SANDSTONE,
+            "scree" => ReliefMaterialId::SCREE,
+            "mossy_rock" => ReliefMaterialId::MOSSY_ROCK,
+            "wet_rock" => ReliefMaterialId::WET_ROCK,
+            "sand" => ReliefMaterialId::SAND,
+            "snow" => ReliefMaterialId::SNOW,
+            "cobble" => ReliefMaterialId::COBBLE,
+            "ashlar" => ReliefMaterialId::ASHLAR,
+            "retaining_masonry" => ReliefMaterialId::RETAINING_MASONRY,
+            "bridge_masonry" => ReliefMaterialId::BRIDGE_MASONRY,
+            "plinth_masonry" => ReliefMaterialId::PLINTH_MASONRY,
+            _ => default_mat,
+        };
+    }
+    default_mat
+}
+
+fn parse_terrain_edit_dict(dict: &VarDictionary) -> Result<TerrainEditOp, String> {
+    let op_id = dict_i64(dict, "op_id").unwrap_or(0).max(0) as u64;
+    let kind_str = dict_string(dict, "kind")
+        .unwrap_or_else(|| "carve".to_string())
+        .to_ascii_lowercase();
+    let kind = match kind_str.as_str() {
+        "carve" | "dig" | "excavate" => TerrainEditKind::Carve,
+        "fill" | "add" | "build" => TerrainEditKind::Fill,
+        "paint" | "repaint" => TerrainEditKind::Paint,
+        other => return Err(format!("unsupported edit kind '{other}'")),
+    };
+
+    let shape_dict_owned = dict
+        .get("shape")
+        .and_then(|v| v.try_to::<VarDictionary>().ok());
+    let shape_src = shape_dict_owned.as_ref().unwrap_or(dict);
+    let shape_name = dict_string(shape_src, "shape")
+        .or_else(|| dict_string(shape_src, "type"))
+        .or_else(|| dict_string(dict, "shape"))
+        .unwrap_or_else(|| "sphere".to_string())
+        .to_ascii_lowercase();
+
+    let shape = match shape_name.as_str() {
+        "aabb" | "box" => {
+            let min_xyz = shape_src
+                .get("min_xyz")
+                .or_else(|| shape_src.get("min"))
+                .and_then(|v| variant_to_f64_3(&v))
+                .ok_or_else(|| "aabb edit missing min_xyz".to_string())?;
+            let max_xyz = shape_src
+                .get("max_xyz")
+                .or_else(|| shape_src.get("max"))
+                .and_then(|v| variant_to_f64_3(&v))
+                .ok_or_else(|| "aabb edit missing max_xyz".to_string())?;
+            EditShape::Aabb { min_xyz, max_xyz }
+        }
+        "sphere" => {
+            let center_xyz = shape_src
+                .get("center_xyz")
+                .or_else(|| shape_src.get("center"))
+                .and_then(|v| variant_to_f64_3(&v))
+                .ok_or_else(|| "sphere edit missing center_xyz".to_string())?;
+            let radius_m = dict_f64(shape_src, "radius_m")
+                .or_else(|| dict_f64(shape_src, "radius"))
+                .ok_or_else(|| "sphere edit missing radius_m".to_string())?;
+            EditShape::Sphere {
+                center_xyz,
+                radius_m,
+            }
+        }
+        "cylinder" => {
+            let center_xz = shape_src
+                .get("center_xz")
+                .and_then(|v| variant_to_f64_2(&v))
+                .ok_or_else(|| "cylinder edit missing center_xz".to_string())?;
+            let radius_m = dict_f64(shape_src, "radius_m")
+                .ok_or_else(|| "cylinder edit missing radius_m".to_string())?;
+            let min_y = dict_f64(shape_src, "min_y")
+                .ok_or_else(|| "cylinder edit missing min_y".to_string())?;
+            let max_y = dict_f64(shape_src, "max_y")
+                .ok_or_else(|| "cylinder edit missing max_y".to_string())?;
+            EditShape::Cylinder {
+                center_xz,
+                radius_m,
+                min_y,
+                max_y,
+            }
+        }
+        "capsule" => {
+            let from_xyz = shape_src
+                .get("from_xyz")
+                .and_then(|v| variant_to_f64_3(&v))
+                .ok_or_else(|| "capsule edit missing from_xyz".to_string())?;
+            let to_xyz = shape_src
+                .get("to_xyz")
+                .and_then(|v| variant_to_f64_3(&v))
+                .ok_or_else(|| "capsule edit missing to_xyz".to_string())?;
+            let radius_m = dict_f64(shape_src, "radius_m")
+                .ok_or_else(|| "capsule edit missing radius_m".to_string())?;
+            EditShape::Capsule {
+                from_xyz,
+                to_xyz,
+                radius_m,
+            }
+        }
+        other => return Err(format!("unsupported edit shape '{other}'")),
+    };
+
+    let default_mat = match kind {
+        TerrainEditKind::Carve => ReliefMaterialId::AIR,
+        TerrainEditKind::Fill | TerrainEditKind::Paint => ReliefMaterialId::LIMESTONE,
+    };
+    let material = parse_material_id_dict(dict, default_mat);
+    let default_flags = match kind {
+        TerrainEditKind::Fill => SpanFlags::WALKABLE | SpanFlags::LOAD_BEARING,
+        TerrainEditKind::Carve | TerrainEditKind::Paint => SpanFlags::NONE,
+    };
+    let flags = dict_i64(dict, "flags")
+        .map(|v| v.max(0) as u32)
+        .unwrap_or(default_flags);
+    let owner_id = dict_i64(dict, "owner_id")
+        .map(|v| v.max(0) as u32)
+        .unwrap_or_else(|| 90_000_u32.saturating_add(op_id as u32));
+
+    Ok(TerrainEditOp {
+        op_id,
+        kind,
+        shape,
+        material,
+        flags,
+        owner_id,
+    })
+}
+
+fn revision_to_dict(rev: TerrainRevision, dropped_stale_count: u64) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("generator_version", i64::from(rev.generator_version));
+    d.set("site_plan_version", i64::from(rev.site_plan_version));
+    d.set(
+        "terrain_plan_digest",
+        &GString::from(rev.plan_digest_hex().as_str()),
+    );
+    d.set("terrain_edit_revision", rev.terrain_edit_revision as i64);
+    d.set("city_layout_revision", rev.city_layout_revision as i64);
+    d.set(
+        "revision_digest",
+        &GString::from(digest_to_hex(&rev.canonical_digest()).as_str()),
+    );
+    d.set("dropped_stale_count", dropped_stale_count as i64);
+    d
+}
+
+fn city_summary_to_dict(s: &CitySolutionSummary) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("region_id", &GString::from(s.region_id.as_str()));
+    d.set("parcel_count", s.parcel_count as i64);
+    d.set("rejected_parcel_count", s.rejected_parcel_count as i64);
+    d.set("street_node_count", s.street_node_count as i64);
+    d.set("street_edge_count", s.street_edge_count as i64);
+    d.set("stair_edge_count", s.stair_edge_count as i64);
+    d.set("bridge_edge_count", s.bridge_edge_count as i64);
+    d.set("plinth_count", s.plinth_count as i64);
+    d.set("rejected_plinth_count", s.rejected_plinth_count as i64);
+    d.set("plinth_low_count", s.plinth_low_count as i64);
+    d.set("plinth_skirt_count", s.plinth_skirt_count as i64);
+    d.set("plinth_semi_basement_count", s.plinth_semi_basement_count as i64);
+    d.set("plinth_vaulted_piers_count", s.plinth_vaulted_piers_count as i64);
+    d.set("retaining_run_count", s.retaining_run_count as i64);
+    d.set("arch_count", s.arch_count as i64);
+    d.set("sea_cave_count", s.sea_cave_count as i64);
+    d.set("legacy_terrace_cut_count", s.legacy_terrace_cut_count as i64);
+    d.set("protected_volume_count", s.protected_volume_count as i64);
+    d.set("view_corridor_count", s.view_corridor_count as i64);
+    d.set("habitat_zone_count", s.habitat_zone_count as i64);
+    d.set("total_cut_m3", s.total_cut_m3);
+    d.set("total_fill_m3", s.total_fill_m3);
+    d.set("frontage_coverage_01", f64::from(s.frontage_coverage_01));
+    d.set("digest", &GString::from(s.digest_hex.as_str()));
+    d
+}
+
+/// Convert a pure-Rust [`MeshPacket`] into Godot PackedArrays strictly on the main thread.
+fn mesh_packet_to_dict(
+    packet: &MeshPacket,
+    tile_x: i32,
+    tile_z: i32,
+    build_ms: f64,
+) -> VarDictionary {
+    let vcount = packet.positions.len();
+    let mut positions: Vec<Vector3> = Vec::with_capacity(vcount);
+    let mut normals: Vec<Vector3> = Vec::with_capacity(vcount);
+    let mut uvs: Vec<Vector2> = Vec::with_capacity(vcount);
+    let mut colors: Vec<Color> = Vec::with_capacity(vcount);
+    let mut custom0: Vec<f32> = Vec::with_capacity(vcount * 4);
+    let mut custom1: Vec<f32> = Vec::with_capacity(vcount * 4);
+
+    for i in 0..vcount {
+        let p = packet.positions[i];
+        let n = packet.normals[i];
+        let u = packet.uvs[i];
+        let c = packet.colors[i];
+        let c0 = packet.custom0[i];
+        let c1 = packet.custom1[i];
+        positions.push(Vector3::new(p[0], p[1], p[2]));
+        normals.push(Vector3::new(n[0], n[1], n[2]));
+        uvs.push(Vector2::new(u[0], u[1]));
+        colors.push(Color::from_rgba(c[0], c[1], c[2], c[3]));
+        custom0.extend_from_slice(&c0);
+        custom1.extend_from_slice(&c1);
+    }
+
+    let indices: Vec<i32> = packet.indices.iter().map(|&idx| idx as i32).collect();
+    let collider_tris: Vec<Vector3> = packet
+        .collider_tris
+        .iter()
+        .map(|p| Vector3::new(p[0], p[1], p[2]))
+        .collect();
+
+    let mut d = VarDictionary::new();
+    d.set("ok", true);
+    d.set("tile_x", tile_x);
+    d.set("tile_z", tile_z);
+    d.set("lod", i32::from(packet.lod));
+    d.set("positions", &PackedVector3Array::from(positions.as_slice()));
+    d.set("normals", &PackedVector3Array::from(normals.as_slice()));
+    d.set("uvs", &PackedVector2Array::from(uvs.as_slice()));
+    d.set("colors", &PackedColorArray::from(colors.as_slice()));
+    d.set("custom0", &PackedFloat32Array::from(custom0.as_slice()));
+    d.set("custom1", &PackedFloat32Array::from(custom1.as_slice()));
+    d.set("indices", &PackedInt32Array::from(indices.as_slice()));
+    d.set(
+        "collider_tris",
+        &PackedVector3Array::from(collider_tris.as_slice()),
+    );
+    d.set("vertex_count", vcount as i32);
+    d.set("triangle_count", (indices.len() / 3) as i32);
+    d.set("collider_triangle_count", (collider_tris.len() / 3) as i32);
+    d.set("revision", &revision_to_dict(packet.revision, 0));
+    d.set("digest", &GString::from(packet.digest_hex().as_str()));
+    d.set("build_ms", build_ms);
+    d
+}
+
+fn json_value_to_variant(val: &Value) -> Variant {
+    match val {
+        Value::Null => Variant::nil(),
+        Value::Bool(b) => (*b).to_variant(),
+        Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                i.to_variant()
+            } else if let Some(u) = n.as_u64() {
+                (u as i64).to_variant()
+            } else {
+                n.as_f64().unwrap_or(0.0).to_variant()
+            }
+        }
+        Value::String(s) => GString::from(s.as_str()).to_variant(),
+        Value::Array(arr) => {
+            let mut va = VarArray::new();
+            for item in arr {
+                va.push(&json_value_to_variant(item));
+            }
+            va.to_variant()
+        }
+        Value::Object(map) => json_object_to_dict(map).to_variant(),
+    }
+}
+
+fn json_object_to_dict(map: &Map<String, Value>) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    for (k, v) in map {
+        d.set(k.as_str(), &json_value_to_variant(v));
+    }
+    d
 }
 
 // =============================================================================

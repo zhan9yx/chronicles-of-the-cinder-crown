@@ -12,6 +12,7 @@ pub mod habitat;
 pub mod mesher;
 pub mod orography;
 pub mod parcels;
+pub mod pipeline;
 pub mod retaining;
 pub mod stitch;
 pub mod streets;

@@ -19,6 +19,7 @@ const DEFAULT_REGION_CENTER: Vector2 = Vector2(0.0, -640.0)
 const DEFAULT_REGION_RADIUS_M: float = 1650.0
 const DEFAULT_SCATTER_COUNT: int = 72
 const HYDRATOR_SCRIPT: Script = preload("res://scripts/seed_asset_hydrator.gd")
+const HABITAT_RENDERER_SCRIPT: Script = preload("res://scripts/seed_habitat_renderer.gd")
 const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
@@ -130,15 +131,25 @@ var _catalog_loaded_ids: Dictionary = {}
 var _catalog_uses_direct_mesh: Dictionary = {}
 var _foliage_sim_time_s: float = 0.0
 
+# v0.5.0 Multi-Tier Habitat Renderer Delegation State (WP-050-P)
+var _habitat_renderer: Node3D = null
+var _habitat_v5_configured: bool = false
+var _habitat_v5_plan_digest: String = ""
+var _habitat_v5_seed: int = 0
+
 
 func _process(delta: float) -> void:
-	if _dioramas_root == null or not is_instance_valid(_dioramas_root):
+	var has_dioramas: bool = _dioramas_root != null and is_instance_valid(_dioramas_root)
+	var has_habitat: bool = _habitat_renderer != null and is_instance_valid(_habitat_renderer)
+	if not has_dioramas and not has_habitat:
 		return
 	_foliage_sim_time_s += maxf(delta, 0.0)
 	if _shared_foliage_mat is ShaderMaterial:
 		(_shared_foliage_mat as ShaderMaterial).set_shader_parameter("sim_time", _foliage_sim_time_s)
 	if _shared_grass_mat is ShaderMaterial:
 		(_shared_grass_mat as ShaderMaterial).set_shader_parameter("sim_time", _foliage_sim_time_s)
+	if has_habitat and _habitat_renderer.has_method("set_wind_time"):
+		_habitat_renderer.call("set_wind_time", _foliage_sim_time_s)
 
 
 func _exit_tree() -> void:
@@ -451,7 +462,264 @@ func get_loaded_catalog_scatter_ids() -> Dictionary:
 	return _catalog_loaded_ids.duplicate(true)
 
 
+# ==============================================================================
+# v0.5.0 Multi-Tier Habitat Runtime Delegation API (WP-050-P -> WP-050-Q)
+# ==============================================================================
+
+func configure_habitat_v5(
+	world_seed: int,
+	plan_json: String,
+	hydrator: Object = null
+) -> Dictionary:
+	_ensure_rust_node()
+	_ensure_habitat_renderer()
+	if hydrator != null and _habitat_renderer != null:
+		_habitat_renderer.call("set_hydrator", hydrator)
+	if not _rust_active or _rust_node == null or not _rust_node.has_method("configure_habitat_v5"):
+		_habitat_v5_configured = false
+		return {
+			"ok": false,
+			"error": "seed_micro_landscape_node_v5_unavailable",
+		}
+	var res_v: Variant = _rust_node.call("configure_habitat_v5", world_seed, plan_json)
+	if not (res_v is Dictionary):
+		_habitat_v5_configured = false
+		return {"ok": false, "error": "configure_habitat_v5_non_dict"}
+	var res: Dictionary = res_v as Dictionary
+	_habitat_v5_configured = bool(res.get("ok", false))
+	if _habitat_v5_configured:
+		_habitat_v5_seed = world_seed
+		_habitat_v5_plan_digest = str(res.get("plan_digest", ""))
+	return res
+
+
+func is_habitat_v5_configured() -> bool:
+	return _habitat_v5_configured
+
+
+func sample_habitat_tile_v5(
+	tile_x: int,
+	tile_z: int,
+	tile_size_m: float = 32.0,
+	revision: int = 1
+) -> Dictionary:
+	if not _rust_active or _rust_node == null or not _rust_node.has_method("sample_habitat_tile_v5"):
+		return {
+			"ok": false,
+			"error": "seed_micro_landscape_node_v5_unavailable",
+			"tile_x": tile_x,
+			"tile_z": tile_z,
+			"revision": revision,
+		}
+	var res_v: Variant = _rust_node.call("sample_habitat_tile_v5", tile_x, tile_z, tile_size_m, revision)
+	return res_v as Dictionary if (res_v is Dictionary) else {"ok": false, "error": "sample_habitat_v5_non_dict"}
+
+
+func sample_habitat_ground_support_v5(x: float, z: float) -> Dictionary:
+	if not _rust_active or _rust_node == null or not _rust_node.has_method("sample_habitat_ground_support_v5"):
+		return {"ok": false, "error": "seed_micro_landscape_node_v5_unavailable"}
+	var res_v: Variant = _rust_node.call("sample_habitat_ground_support_v5", x, z)
+	return res_v as Dictionary if (res_v is Dictionary) else {"ok": false, "error": "support_non_dict"}
+
+
+func apply_habitat_tile_v5(
+	packet: Dictionary,
+	revision: int,
+	hydrator: Object = null,
+	support_fn: Callable = Callable()
+) -> Node3D:
+	_ensure_habitat_renderer()
+	if _habitat_renderer == null:
+		return null
+	var filtered_pkt: Dictionary = _filter_habitat_packet_against_dioramas(packet)
+	var node_v: Variant = _habitat_renderer.call("apply_habitat_tile", filtered_pkt, revision, hydrator, support_fn)
+	return node_v as Node3D if (node_v is Node3D) else null
+
+
+func stream_habitat_tile_v5(
+	tile_x: int,
+	tile_z: int,
+	tile_size_m: float = 32.0,
+	revision: int = 1,
+	hydrator: Object = null,
+	support_fn: Callable = Callable()
+) -> Node3D:
+	var pkt: Dictionary = sample_habitat_tile_v5(tile_x, tile_z, tile_size_m, revision)
+	if not bool(pkt.get("ok", false)):
+		return null
+	return apply_habitat_tile_v5(pkt, revision, hydrator, support_fn)
+
+
+func evict_habitat_tile_v5(tile_key: String) -> void:
+	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
+		_habitat_renderer.call("evict_tile", tile_key)
+
+
+func set_habitat_quality_tier(tier: String) -> void:
+	_ensure_habitat_renderer()
+	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
+		_habitat_renderer.call("set_quality_tier", tier)
+
+
+func set_habitat_focus_position(world_pos: Vector3) -> void:
+	_ensure_habitat_renderer()
+	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
+		_habitat_renderer.call("update_focus_position", world_pos)
+
+
+func set_habitat_support_query(support_fn: Callable) -> void:
+	_ensure_habitat_renderer()
+	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
+		_habitat_renderer.call("set_support_query", support_fn)
+
+
+func reground_habitat_tile_v5(tile_key: String, support_fn: Callable = Callable()) -> Dictionary:
+	if _habitat_renderer == null or not is_instance_valid(_habitat_renderer):
+		return {"ok": false, "error": "habitat_renderer_inactive", "tile_key": tile_key}
+	var res_v: Variant = _habitat_renderer.call("reground_tile", tile_key, support_fn)
+	return res_v as Dictionary if (res_v is Dictionary) else {"ok": false}
+
+
+func get_habitat_renderer() -> Node3D:
+	_ensure_habitat_renderer()
+	return _habitat_renderer
+
+
+func get_habitat_stats() -> Dictionary:
+	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
+		var st_v: Variant = _habitat_renderer.call("get_active_stats")
+		if st_v is Dictionary:
+			return st_v as Dictionary
+	return {
+		"tile_count": 0,
+		"authoritative_instance_count": 0,
+		"estimated_visible_triangles": 0,
+		"crown_proxy_count": 0,
+	}
+
+
+func get_diorama_clearing_volumes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for d: Dictionary in _dioramas:
+		var wpos: Vector3 = d.get("world_pos", Vector3.ZERO) as Vector3
+		var stamp: Dictionary = d.get("terrain_stamp", {}) as Dictionary
+		var inner_r: float = maxf(float(stamp.get("inner_radius_m", 6.0)) + 2.5, 3.0)
+		out.append({
+			"id": str(d.get("id", "")),
+			"archetype": str(d.get("archetype", "")),
+			"center_xz": Vector2(wpos.x, wpos.z),
+			"radius_m": inner_r,
+			"min_y": wpos.y - 8.0,
+			"max_y": wpos.y + 24.0,
+		})
+	return out
+
+
+func _ensure_habitat_renderer() -> void:
+	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
+		return
+	var inst: Variant = HABITAT_RENDERER_SCRIPT.new()
+	if inst is Node3D:
+		_habitat_renderer = inst as Node3D
+		_habitat_renderer.name = "SeedHabitatRenderer"
+		add_child(_habitat_renderer)
+
+
+func _filter_habitat_packet_against_dioramas(packet: Dictionary) -> Dictionary:
+	if _dioramas.is_empty() or packet.is_empty():
+		return packet
+	var clearings: Array[Dictionary] = get_diorama_clearing_volumes()
+	if clearings.is_empty():
+		return packet
+
+	var raw_positions_v: Variant = packet.get("positions", PackedVector3Array())
+	if not (raw_positions_v is PackedVector3Array):
+		return packet
+	var raw_positions: PackedVector3Array = raw_positions_v as PackedVector3Array
+	var n: int = raw_positions.size()
+	if n == 0:
+		return packet
+
+	var keep_indices: Array[int] = []
+	for i: int in range(n):
+		var p: Vector3 = raw_positions[i]
+		var blocked: bool = false
+		for c: Dictionary in clearings:
+			var center: Vector2 = c["center_xz"] as Vector2
+			var rad: float = float(c["radius_m"])
+			var dx: float = p.x - center.x
+			var dz: float = p.z - center.y
+			if dx * dx + dz * dz <= rad * rad:
+				blocked = true
+				break
+		if not blocked:
+			keep_indices.append(i)
+
+	if keep_indices.size() == n:
+		return packet
+
+	var out: Dictionary = packet.duplicate(false)
+	var src_ids: PackedInt64Array = packet.get("instance_ids", PackedInt64Array()) as PackedInt64Array
+	var src_sp: PackedStringArray = packet.get("species_ids", PackedStringArray()) as PackedStringArray
+	var src_lyr: PackedInt32Array = packet.get("layers", PackedInt32Array()) as PackedInt32Array
+	var src_yaw: PackedFloat32Array = packet.get("rotations_y", PackedFloat32Array()) as PackedFloat32Array
+	var src_sc: PackedFloat32Array = packet.get("scales", PackedFloat32Array()) as PackedFloat32Array
+	var src_cr: PackedFloat32Array = packet.get("crown_radii", PackedFloat32Array()) as PackedFloat32Array
+	var src_sl: PackedFloat32Array = packet.get("ground_slopes_rad", PackedFloat32Array()) as PackedFloat32Array
+
+	var m: int = keep_indices.size()
+	var dst_ids: PackedInt64Array = PackedInt64Array()
+	var dst_sp: PackedStringArray = PackedStringArray()
+	var dst_lyr: PackedInt32Array = PackedInt32Array()
+	var dst_pos: PackedVector3Array = PackedVector3Array()
+	var dst_yaw: PackedFloat32Array = PackedFloat32Array()
+	var dst_sc: PackedFloat32Array = PackedFloat32Array()
+	var dst_cr: PackedFloat32Array = PackedFloat32Array()
+	var dst_sl: PackedFloat32Array = PackedFloat32Array()
+	dst_ids.resize(m)
+	dst_sp.resize(m)
+	dst_lyr.resize(m)
+	dst_pos.resize(m)
+	dst_yaw.resize(m)
+	dst_sc.resize(m)
+	dst_cr.resize(m)
+	dst_sl.resize(m)
+
+	for oi: int in range(m):
+		var si: int = keep_indices[oi]
+		dst_ids[oi] = src_ids[si] if si < src_ids.size() else 0
+		dst_sp[oi] = src_sp[si] if si < src_sp.size() else ""
+		dst_lyr[oi] = src_lyr[si] if si < src_lyr.size() else 0
+		dst_pos[oi] = raw_positions[si]
+		dst_yaw[oi] = src_yaw[si] if si < src_yaw.size() else 0.0
+		dst_sc[oi] = src_sc[si] if si < src_sc.size() else 1.0
+		dst_cr[oi] = src_cr[si] if si < src_cr.size() else 3.2
+		dst_sl[oi] = src_sl[si] if si < src_sl.size() else 0.0
+
+	out["instance_ids"] = dst_ids
+	out["species_ids"] = dst_sp
+	out["layers"] = dst_lyr
+	out["positions"] = dst_pos
+	out["rotations_y"] = dst_yaw
+	out["scales"] = dst_sc
+	out["crown_radii"] = dst_cr
+	out["ground_slopes_rad"] = dst_sl
+	out["instance_count"] = m
+	return out
+
+
 func clear_world() -> void:
+	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
+		if _habitat_renderer.has_method("clear_all"):
+			_habitat_renderer.call("clear_all")
+		if _habitat_renderer.get_parent() == self:
+			remove_child(_habitat_renderer)
+		_habitat_renderer.free()
+	_habitat_renderer = null
+	_habitat_v5_configured = false
+	_habitat_v5_plan_digest = ""
+	_habitat_v5_seed = 0
+
 	for root_node: Node3D in [_scatter_root, _dioramas_root]:
 		if root_node != null and is_instance_valid(root_node):
 			if root_node.get_parent() == self:
