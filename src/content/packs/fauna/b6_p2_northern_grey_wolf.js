@@ -33,6 +33,7 @@ import {
   loftSocketPlug,
 } from '../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
+import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c2_fauna_northern_grey_wolf';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
@@ -124,11 +125,23 @@ function createEyeSculptor(r) {
   return { part, eyeSet, eyeClear, eyeBox };
 }
 
+export const NIGHT_EYE_STYLE = Object.freeze({
+  mode: 'luminous_iris_ring',
+  ringHex: '#f5b82e',
+  catchlightHex: '#fff4d2',
+  maxPupilFillRatio: 0.62,
+});
+
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'VerticalSlit',
   nocturnalDilate: 0.72,
   nightGlow: 0.55,
   moodTint: 'predator_gold',
+  nightEyeStyle: NIGHT_EYE_STYLE,
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -147,6 +160,7 @@ export const EYE_SOCKETS = Object.freeze([
     irisHex: '#d99b26',
     eyelidHex: '#545960',
     nocturnal: true,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
   Object.freeze({
     side: 'R',
@@ -162,9 +176,62 @@ export const EYE_SOCKETS = Object.freeze([
     irisHex: '#d99b26',
     eyelidHex: '#545960',
     nocturnal: true,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'wolf_canid',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Medium',
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.015,
+  speciesRigTarget: 'canine_wolf_fox',
+  speciesClade: 'wolf_canid',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#24272c',
+      eyelidHex: '#545960',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#545960' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#545960' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#24272c',
+      backingHex: '#161619',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.55,
+      eyeGlowHex: '#f5b82e',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
@@ -186,6 +253,8 @@ export const MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'canid',
   bendSign: 1,
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   intelligenceTier: 'Low',
   attackStyle: 'canid_lunge_bite',
   emergentActions: Object.freeze(['pack_howl', 'play_bow', 'paw_lick_groom', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
@@ -572,6 +641,9 @@ export function build(ctx = {}) {
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
+  handle.eyeSockets = EYE_SOCKETS;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
   return handle;
 }
 
@@ -623,6 +695,8 @@ const CREATURE_META = Object.freeze({
   sockets: CREATURE_SOCKETS,
   colliders: COLLIDERS,
   animateStates: AVAILABLE_ACTIONS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
 });
 
 export function buildVisual(ctx = {}) {
@@ -699,6 +773,8 @@ export const ASSET_ENTRY = Object.freeze({
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

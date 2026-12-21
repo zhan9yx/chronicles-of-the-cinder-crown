@@ -5,6 +5,7 @@ import { commitJoint, jointLimits } from '../../../core/creature_motion/JointCon
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c2_fauna_speckled_farm_hen';
 export const ITEM_ID = ASSET_ID;
@@ -98,6 +99,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.3,
   nightGlow: 0.15,
   moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -687,6 +692,56 @@ const HEN_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'poultry_waterfowl_songbird',
+  archetype: 'avian_percher_and_raptor',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'SkittishPrey',
+});
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.008,
+  speciesRigTarget: 'avian_lateral_head',
+  speciesClade: 'poultry_waterfowl_songbird',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#e8b24c',
+    },
+  },
+});
+
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ASSET_ID,
@@ -718,7 +773,11 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'speckled_farm_hen',
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    expressionSpec: EXPRESSION_SPEC,
   }),
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
   eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,

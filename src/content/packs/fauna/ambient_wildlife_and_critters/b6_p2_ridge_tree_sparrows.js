@@ -14,6 +14,7 @@ import { commitJoint, jointLimits } from '../../../../core/creature_motion/Joint
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c10_amb_ridge_tree_sparrows';
 export const ITEM_ID = ASSET_ID;
@@ -102,6 +103,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.3,
   nightGlow: 0.15,
   moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -415,13 +420,21 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
       }
     }
 
-    // Crisp glossy dark bead eyes (`eye_cornea`) with chestnut/lore orbital lids (`eyelid_skin`)
+    // Stylized avian eyes (`eye_cornea`) with chestnut/lore orbital lids (`eyelid_skin`)
+    // Near LOD0 = Option 2 (warm catchlight + dark pupil + chestnut-amber iris); Far LOD1 = Option 1
+    const isNearLod = (ctx.lodLevel ?? ctx.lod ?? 0) < 1;
     for (const s of [-1, 1]) {
       eyeBox(s * 4, 28, 14, s * 5, 29, 17, PAL.chestnutDeep, 'eyelid_skin');
       eyeBox(s * 4, 25, 14, s * 5, 25, 17, PAL.jetBlack, 'eyelid_skin');
-      eyeBox(s * 4, 26, 15, s * 5, 27, 16, (x, y, z) => (
-        Math.abs(x) === 5 && y === 27 && z === 16 ? PAL.eyeGlint : PAL.eyePupil
-      ), 'eye_cornea');
+      eyeBox(s * 4, 26, 15, s * 5, 27, 16, (x, y, z) => {
+        if (isNearLod) {
+          if (Math.abs(x) === 5 && y === 27 && z === 16) return 0xf4eee2; // warm ivory catchlight
+          if (y === 27 && z === 15) return 0x141216; // bounded dark pupil
+          if (y === 26 && z === 16) return 0x6b3e22; // warm chestnut-amber iris
+          return 0x3d2212; // shaded iris
+        }
+        return (Math.abs(x) === 5 && y === 27 && z === 16) ? PAL.eyeGlint : PAL.eyePupil;
+      }, 'eye_cornea');
     }
   });
 
@@ -717,6 +730,8 @@ export function buildVisual(ctx = {}) {
       dispose();
     };
   }
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.expressionSpec = EXPRESSION_SPEC;
   return handle;
 }
 
@@ -749,19 +764,71 @@ const SPARROW_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'poultry_waterfowl_songbird',
+  archetype: 'avian_percher_and_raptor',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'SkittishPrey',
+});
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.007,
+  speciesRigTarget: 'avian_face',
+  speciesClade: 'poultry_waterfowl_songbird',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#5c3624',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#5c3624' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#5c3624' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#6b3e22',
+    },
+  },
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+export const expressionSpec = EXPRESSION_SPEC;
+
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.035, -0.007, 0.021]),
-      max: Object.freeze([-0.021, 0.028, 0.049]),
+      min: Object.freeze([-0.035, 0, 0.028]),
+      max: Object.freeze([-0.021, 0.014, 0.042]),
     }),
     center: Object.freeze([-0.028, 0.007, 0.035]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.007,
     pupilShape: 'Round',
-    irisHex: '#1a1412',
+    irisHex: '#6b3e22',
     eyelidHex: '#5c3624',
     nocturnal: false,
   }),
@@ -769,14 +836,14 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.028, -0.007, 0.021]),
-      max: Object.freeze([0.042, 0.028, 0.049]),
+      min: Object.freeze([0.021, 0, 0.028]),
+      max: Object.freeze([0.035, 0.014, 0.042]),
     }),
-    center: Object.freeze([0.035, 0.007, 0.035]),
-    facing: Object.freeze([0, 0, 1]),
+    center: Object.freeze([0.028, 0.007, 0.035]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.007,
     pupilShape: 'Round',
-    irisHex: '#1a1412',
+    irisHex: '#6b3e22',
     eyelidHex: '#5c3624',
     nocturnal: false,
   }),
@@ -816,10 +883,14 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'ridge_tree_sparrows',
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    expressionSpec: EXPRESSION_SPEC,
   }),
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
   polymorphicInstance: SPARROW_ARCHETYPE_INSTANCE,
   buildVisual,
   createInstance,

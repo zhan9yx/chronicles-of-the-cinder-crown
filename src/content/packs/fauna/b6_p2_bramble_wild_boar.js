@@ -26,6 +26,7 @@ import {
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
+import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c2_fauna_bramble_wild_boar';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
@@ -151,6 +152,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.35,
   nightGlow: 0.12,
   moodTint: 'warm_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -187,6 +192,58 @@ export const EYE_SOCKETS = Object.freeze([
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'horse_cattle_swine',
+  archetype: 'ungulate_quadruped',
+  intelligenceTier: 'Low',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.016,
+  speciesRigTarget: 'swine_boar',
+  speciesClade: 'horse_cattle_swine',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 3,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#211814',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#463529',
+      backingHex: '#351d29',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.12,
+      eyeGlowHex: '#e8b24c',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const BOAR_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
@@ -585,7 +642,11 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return rigHandle.complete();
+  const handle = rigHandle.complete();
+  handle.eyeSockets = EYE_SOCKETS;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  return handle;
 }
 
 export function build(ctx = {}) {
@@ -629,6 +690,8 @@ export const ASSET_ENTRY = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE_M,
   tags: Object.freeze(['fauna', 'wildlife', 'boar', 'ungulate', 'forager']),
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile: BOAR_MOTION_PROFILE,
   availableActions: BOAR_AVAILABLE_ACTIONS,
   createInstance,

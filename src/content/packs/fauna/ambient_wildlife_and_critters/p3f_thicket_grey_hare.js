@@ -33,6 +33,7 @@ import {
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c10_amb_thicket_grey_hare';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -108,6 +109,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.3,
   nightGlow: 0.15,
   moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -538,6 +543,9 @@ export function buildVisual(ctx = {}) {
   }
 
   const handle = rigHandle.complete();
+  handle.eyeSockets = EYE_SOCKETS;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -562,11 +570,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.0425, 0, 0.0425]),
-      max: Object.freeze([-0.0339, 0.017, 0.0596]),
+      min: Object.freeze([-0.0425, 0.0, 0.0425]),
+      max: Object.freeze([-0.034, 0.017, 0.0595]),
     }),
     center: Object.freeze([-0.0382, 0.0085, 0.051]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.0085,
     pupilShape: 'Round',
     irisHex: '#3a2818',
@@ -577,11 +585,11 @@ export const EYE_SOCKETS = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.0425, 0, 0.0425]),
-      max: Object.freeze([0.0511, 0.017, 0.0596]),
+      min: Object.freeze([0.0425, 0.0, 0.0425]),
+      max: Object.freeze([0.051, 0.017, 0.0595]),
     }),
     center: Object.freeze([0.0468, 0.0085, 0.051]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.0085,
     pupilShape: 'Round',
     irisHex: '#3a2818',
@@ -590,6 +598,58 @@ export const EYE_SOCKETS = Object.freeze([
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'rodent_lagomorph',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.0085,
+  speciesRigTarget: 'lagomorph_hare',
+  speciesClade: 'rodent_lagomorph',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#1c1816',
+      eyelidHex: '#7d776a',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7d776a' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7d776a' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#ede8e1',
+      backingHex: '#3b2428',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#3a2818',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
@@ -611,6 +671,8 @@ export const ASSET_ENTRY = Object.freeze({
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   buildVisual,
   createInstance,
   build,

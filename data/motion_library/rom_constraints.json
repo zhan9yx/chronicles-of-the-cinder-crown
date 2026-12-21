@@ -1,0 +1,2846 @@
+{
+  "schemaVersion": 1,
+  "project": "Chronicles of the Cinder Crown",
+  "wave": "S4W7-P1-01",
+  "units": {
+    "angle": "deg",
+    "distance": "m",
+    "time": "s",
+    "scale": "ratio",
+    "phase": "normalized_0_1"
+  },
+  "engineNeutral": true,
+  "referenceSource": "src/core/creature_motion/JointConstraints.js",
+  "eulerOrder": "XYZ",
+  "angleConvention": {
+    "rx": "pitch_flexion_extension",
+    "ry": "yaw_axial_rotation",
+    "rz": "roll_abduction_adduction"
+  },
+  "joints": {
+    "leg_upper": {
+      "rx": [
+        -65,
+        38
+      ],
+      "ry": [
+        -22,
+        22
+      ],
+      "rz": [
+        -10,
+        42
+      ],
+      "bend": 65,
+      "rad": {
+        "rx": [
+          -1.1345,
+          0.6632
+        ],
+        "ry": [
+          -0.384,
+          0.384
+        ],
+        "rz": [
+          -0.1745,
+          0.733
+        ],
+        "bend": 1.1345,
+        "rz_R": [
+          -0.1745,
+          0.733
+        ],
+        "rz_L": [
+          -0.733,
+          0.1745
+        ]
+      },
+      "bellyRadiusTightening": {
+        "enabled": true,
+        "maxFlexionReductionDegPerM": 35
+      },
+      "contralateralCrossingGuard": {
+        "minAbductionDeg": -10
+      },
+      "rz_R": [
+        -10,
+        42
+      ],
+      "rz_L": [
+        -42,
+        10
+      ],
+      "mirrorSignL": -1
+    },
+    "leg_lower_plantigrade": {
+      "rx": [
+        0,
+        132
+      ],
+      "ry": [
+        -6,
+        6
+      ],
+      "rz": [
+        -4,
+        4
+      ],
+      "rad": {
+        "rx": [
+          0,
+          2.3038
+        ],
+        "ry": [
+          -0.1047,
+          0.1047
+        ],
+        "rz": [
+          -0.0698,
+          0.0698
+        ]
+      },
+      "unidirectionalLock": "positive_only",
+      "hyperextensionForbidden": true
+    },
+    "leg_lower_digitigrade": {
+      "rx": [
+        -118,
+        0
+      ],
+      "ry": [
+        -6,
+        6
+      ],
+      "rz": [
+        -4,
+        4
+      ],
+      "rad": {
+        "rx": [
+          -2.0595,
+          0
+        ],
+        "ry": [
+          -0.1047,
+          0.1047
+        ],
+        "rz": [
+          -0.0698,
+          0.0698
+        ]
+      },
+      "unidirectionalLock": "negative_only",
+      "hyperextensionForbidden": true
+    },
+    "foot_ankle": {
+      "rx": [
+        -38,
+        42
+      ],
+      "ry": [
+        -12,
+        12
+      ],
+      "rz": [
+        -15,
+        15
+      ],
+      "bend": 42,
+      "rad": {
+        "rx": [
+          -0.6632,
+          0.733
+        ],
+        "ry": [
+          -0.2094,
+          0.2094
+        ],
+        "rz": [
+          -0.2618,
+          0.2618
+        ],
+        "bend": 0.733
+      }
+    },
+    "arm_upper": {
+      "rx": [
+        -125,
+        55
+      ],
+      "ry": [
+        -45,
+        45
+      ],
+      "rz": [
+        -8,
+        95
+      ],
+      "rad": {
+        "rx": [
+          -2.1817,
+          0.9599
+        ],
+        "ry": [
+          -0.7854,
+          0.7854
+        ],
+        "rz": [
+          -0.1396,
+          1.6581
+        ],
+        "rz_R": [
+          -0.1396,
+          1.6581
+        ],
+        "rz_L": [
+          -1.6581,
+          0.1396
+        ]
+      },
+      "chestKeepOutClamp": {
+        "minAdductionDeg": -8
+      },
+      "rz_R": [
+        -8,
+        95
+      ],
+      "rz_L": [
+        -95,
+        8
+      ],
+      "mirrorSignL": -1
+    },
+    "arm_lower": {
+      "rx": [
+        -135,
+        0
+      ],
+      "ry": [
+        -15,
+        15
+      ],
+      "rz": [
+        -5,
+        5
+      ],
+      "rad": {
+        "rx": [
+          -2.3562,
+          0
+        ],
+        "ry": [
+          -0.2618,
+          0.2618
+        ],
+        "rz": [
+          -0.0873,
+          0.0873
+        ]
+      },
+      "unidirectionalLock": "negative_only",
+      "backwardElbowBendForbidden": true
+    },
+    "wing_wrist_outer": {
+      "rx": [
+        -25,
+        35
+      ],
+      "ry": [
+        -20,
+        20
+      ],
+      "rz_idle": [
+        -42,
+        42
+      ],
+      "rz_flight": [
+        -75,
+        75
+      ],
+      "rad": {
+        "rx": [
+          -0.4363,
+          0.6109
+        ],
+        "ry": [
+          -0.3491,
+          0.3491
+        ],
+        "rz_idle": [
+          -0.733,
+          0.733
+        ],
+        "rz_flight": [
+          -1.309,
+          1.309
+        ],
+        "rz_R": [
+          -1.309,
+          1.309
+        ],
+        "rz_L": [
+          -1.309,
+          1.309
+        ]
+      },
+      "rz_R": [
+        -75,
+        75
+      ],
+      "rz_L": [
+        -75,
+        75
+      ],
+      "mirrorSignL": -1
+    },
+    "wing_shoulder": {
+      "rx": [
+        -32,
+        32
+      ],
+      "ry": [
+        -46,
+        46
+      ],
+      "rz": [
+        -85,
+        85
+      ],
+      "bend": 50,
+      "rad": {
+        "rx": [
+          -0.5585,
+          0.5585
+        ],
+        "ry": [
+          -0.8029,
+          0.8029
+        ],
+        "rz": [
+          -1.4835,
+          1.4835
+        ],
+        "bend": 0.8727,
+        "rz_R": [
+          -0.2618,
+          1.6581
+        ],
+        "rz_L": [
+          -1.6581,
+          0.2618
+        ]
+      },
+      "rz_R": [
+        -15,
+        95
+      ],
+      "rz_L": [
+        -95,
+        15
+      ],
+      "mirrorSignL": -1
+    },
+    "wing_elbow": {
+      "rx": [
+        -18,
+        18
+      ],
+      "ry": [
+        -15,
+        15
+      ],
+      "rz": [
+        -95,
+        12
+      ],
+      "rad": {
+        "rx": [
+          -0.3142,
+          0.3142
+        ],
+        "ry": [
+          -0.2618,
+          0.2618
+        ],
+        "rz": [
+          -1.6581,
+          0.2094
+        ]
+      },
+      "unidirectionalLock": "negative_only"
+    },
+    "pelvis": {
+      "rx": [
+        -18,
+        16
+      ],
+      "ry": [
+        -22,
+        22
+      ],
+      "rz": [
+        -14,
+        14
+      ],
+      "bend": 22,
+      "rad": {
+        "rx": [
+          -0.3142,
+          0.2793
+        ],
+        "ry": [
+          -0.384,
+          0.384
+        ],
+        "rz": [
+          -0.2443,
+          0.2443
+        ],
+        "bend": 0.384
+      }
+    },
+    "spine": {
+      "rx": [
+        -14,
+        14
+      ],
+      "ry": [
+        -15,
+        15
+      ],
+      "rz": [
+        -8,
+        8
+      ],
+      "bend": 15,
+      "rad": {
+        "rx": [
+          -0.2443,
+          0.2443
+        ],
+        "ry": [
+          -0.2618,
+          0.2618
+        ],
+        "rz": [
+          -0.1396,
+          0.1396
+        ],
+        "bend": 0.2618
+      }
+    },
+    "torso": {
+      "rx": [
+        -14,
+        11
+      ],
+      "ry": [
+        -13,
+        13
+      ],
+      "rz": [
+        -10,
+        10
+      ],
+      "bend": 14,
+      "rad": {
+        "rx": [
+          -0.2443,
+          0.192
+        ],
+        "ry": [
+          -0.2269,
+          0.2269
+        ],
+        "rz": [
+          -0.1745,
+          0.1745
+        ],
+        "bend": 0.2443
+      }
+    },
+    "neck": {
+      "rx": [
+        -18,
+        21
+      ],
+      "ry": [
+        -20,
+        20
+      ],
+      "rz": [
+        -11,
+        11
+      ],
+      "bend": 21,
+      "rad": {
+        "rx": [
+          -0.3142,
+          0.3665
+        ],
+        "ry": [
+          -0.3491,
+          0.3491
+        ],
+        "rz": [
+          -0.192,
+          0.192
+        ],
+        "bend": 0.3665
+      }
+    },
+    "head": {
+      "rx": [
+        -20,
+        23
+      ],
+      "ry": [
+        -26,
+        26
+      ],
+      "rz": [
+        -14,
+        14
+      ],
+      "bend": 26,
+      "rad": {
+        "rx": [
+          -0.3491,
+          0.4014
+        ],
+        "ry": [
+          -0.4538,
+          0.4538
+        ],
+        "rz": [
+          -0.2443,
+          0.2443
+        ],
+        "bend": 0.4538
+      }
+    },
+    "jaw": {
+      "rx": [
+        0,
+        41
+      ],
+      "ry": [
+        0,
+        0
+      ],
+      "rz": [
+        0,
+        0
+      ],
+      "rad": {
+        "rx": [
+          0,
+          0.7156
+        ],
+        "ry": [
+          0,
+          0
+        ],
+        "rz": [
+          0,
+          0
+        ]
+      },
+      "unidirectionalLock": "positive_only"
+    },
+    "tail": {
+      "rx": [
+        -18,
+        18
+      ],
+      "ry": [
+        -24,
+        24
+      ],
+      "rz": [
+        -13,
+        13
+      ],
+      "bend": 24,
+      "rad": {
+        "rx": [
+          -0.3142,
+          0.3142
+        ],
+        "ry": [
+          -0.4189,
+          0.4189
+        ],
+        "rz": [
+          -0.2269,
+          0.2269
+        ],
+        "bend": 0.4189
+      }
+    },
+    "ear": {
+      "rx": [
+        -32,
+        32
+      ],
+      "ry": [
+        -32,
+        32
+      ],
+      "rz": [
+        -32,
+        32
+      ],
+      "bend": 35,
+      "rad": {
+        "rx": [
+          -0.5585,
+          0.5585
+        ],
+        "ry": [
+          -0.5585,
+          0.5585
+        ],
+        "rz": [
+          -0.5585,
+          0.5585
+        ],
+        "bend": 0.6109
+      }
+    },
+    "fin": {
+      "rx": [
+        -34,
+        34
+      ],
+      "ry": [
+        -34,
+        34
+      ],
+      "rz": [
+        -34,
+        34
+      ],
+      "bend": 38,
+      "rad": {
+        "rx": [
+          -0.5934,
+          0.5934
+        ],
+        "ry": [
+          -0.5934,
+          0.5934
+        ],
+        "rz": [
+          -0.5934,
+          0.5934
+        ],
+        "bend": 0.6632
+      }
+    },
+    "pincer": {
+      "rx": [
+        -35,
+        35
+      ],
+      "ry": [
+        -28,
+        28
+      ],
+      "rz": [
+        -45,
+        45
+      ],
+      "bend": 40,
+      "rad": {
+        "rx": [
+          -0.6109,
+          0.6109
+        ],
+        "ry": [
+          -0.4887,
+          0.4887
+        ],
+        "rz": [
+          -0.7854,
+          0.7854
+        ],
+        "bend": 0.6981
+      }
+    },
+    "tentacle": {
+      "rx": [
+        -48,
+        48
+      ],
+      "ry": [
+        -48,
+        48
+      ],
+      "rz": [
+        -32,
+        32
+      ],
+      "bend": 52,
+      "rad": {
+        "rx": [
+          -0.8378,
+          0.8378
+        ],
+        "ry": [
+          -0.8378,
+          0.8378
+        ],
+        "rz": [
+          -0.5585,
+          0.5585
+        ],
+        "bend": 0.9076
+      }
+    }
+  },
+  "torsoKeepOutAvoidance": {
+    "k_belly": 0.42,
+    "k_chest": 0.36,
+    "socketClearanceMinM": 0.04,
+    "bellyCircumductionGain": 0.65,
+    "chestSweepMarginM": 0.05,
+    "shoulderClearanceMinM": 0.035,
+    "archetypeOverrides": {
+      "heavy_biped": {
+        "k_belly": 0.62,
+        "k_chest": 0.52,
+        "socketClearanceMinM": 0.06,
+        "bellyCircumductionGain": 0.85,
+        "chestSweepMarginM": 0.075,
+        "shoulderClearanceMinM": 0.05
+      },
+      "agile_biped": {
+        "k_belly": 0.28,
+        "k_chest": 0.24,
+        "socketClearanceMinM": 0.03,
+        "bellyCircumductionGain": 0.45,
+        "chestSweepMarginM": 0.035,
+        "shoulderClearanceMinM": 0.025
+      }
+    },
+    "maxPenetrationToleranceM": 0.015
+  },
+  "enforcementRules": {
+    "lastWriterOrder": [
+      "1_reset_non_main_pivot_to_pivotLocal",
+      "2_apply_base_and_additive_pose_deltas",
+      "3_apply_torso_keep_out_avoidance_and_circumduction",
+      "4_clamp_rx_ry_rz_to_joint_bounds",
+      "5_apply_unidirectional_locks_zero_tolerance",
+      "6_apply_simultaneous_pitch_yaw_bend_cone_cap",
+      "7_commit_final_transform_to_runtime_node"
+    ],
+    "zeroDetachmentPivotLock": {
+      "enabled": true,
+      "appliesTo": "all_non_main_joints",
+      "rule": "position.xyz = pivotLocal.xyz before and after additive solvers; additive solvers may never translate a socket away from its parent attachment pivot"
+    },
+    "simultaneousPitchYawConeCap": {
+      "enabled": true,
+      "formula": "if hypot(rx, ry) > bend then scale = bend / hypot(rx, ry); rx *= scale; ry *= scale",
+      "appliesWhen": "joint.bend is defined and finite and strictly between 0 and 90 deg (pi/2 rad)",
+      "matchesReference": "JointConstraints.js commitJoint()"
+    }
+  },
+  "jointAliasTable": {
+    "pelvis": {
+      "romKey": "pelvis",
+      "side": "C",
+      "canonicalBone": "pelvis"
+    },
+    "spine": {
+      "romKey": "spine",
+      "side": "C",
+      "canonicalBone": "spine"
+    },
+    "torso": {
+      "romKey": "torso",
+      "side": "C",
+      "canonicalBone": "chest"
+    },
+    "neck": {
+      "romKey": "neck",
+      "side": "C",
+      "canonicalBone": "neck"
+    },
+    "head": {
+      "romKey": "head",
+      "side": "C",
+      "canonicalBone": "head"
+    },
+    "jaw": {
+      "romKey": "jaw",
+      "side": "C",
+      "canonicalBone": "jaw"
+    },
+    "ear": {
+      "romKey": "ear",
+      "side": "C",
+      "canonicalBone": "ear"
+    },
+    "arm_L": {
+      "romKey": "arm_upper",
+      "side": "L",
+      "canonicalBone": "upperArm.L",
+      "legacyName": "arm_L_upper"
+    },
+    "arm_R": {
+      "romKey": "arm_upper",
+      "side": "R",
+      "canonicalBone": "upperArm.R",
+      "legacyName": "arm_R_upper"
+    },
+    "forearm_L": {
+      "romKey": "arm_lower",
+      "side": "L",
+      "canonicalBone": "forearm.L",
+      "legacyName": "arm_L_lower"
+    },
+    "forearm_R": {
+      "romKey": "arm_lower",
+      "side": "R",
+      "canonicalBone": "forearm.R",
+      "legacyName": "arm_R_lower"
+    },
+    "leg_L": {
+      "romKey": "leg_upper",
+      "side": "L",
+      "canonicalBone": "thigh.L",
+      "legacyName": "leg_L_upper"
+    },
+    "leg_R": {
+      "romKey": "leg_upper",
+      "side": "R",
+      "canonicalBone": "thigh.R",
+      "legacyName": "leg_R_upper"
+    },
+    "leg_FL": {
+      "romKey": "leg_upper",
+      "side": "L",
+      "canonicalBone": "leg_FL_upper"
+    },
+    "leg_FR": {
+      "romKey": "leg_upper",
+      "side": "R",
+      "canonicalBone": "leg_FR_upper"
+    },
+    "leg_BL": {
+      "romKey": "leg_upper",
+      "side": "L",
+      "canonicalBone": "leg_BL_upper"
+    },
+    "leg_BR": {
+      "romKey": "leg_upper",
+      "side": "R",
+      "canonicalBone": "leg_BR_upper"
+    },
+    "knee_L": {
+      "romKey": "leg_lower_plantigrade",
+      "digitigradeRomKey": "leg_lower_digitigrade",
+      "side": "L",
+      "canonicalBone": "shin.L",
+      "legacyName": "leg_L_lower"
+    },
+    "knee_R": {
+      "romKey": "leg_lower_plantigrade",
+      "digitigradeRomKey": "leg_lower_digitigrade",
+      "side": "R",
+      "canonicalBone": "shin.R",
+      "legacyName": "leg_R_lower"
+    },
+    "foot_L": {
+      "romKey": "foot_ankle",
+      "side": "L",
+      "canonicalBone": "foot.L",
+      "legacyName": "foot_L"
+    },
+    "foot_R": {
+      "romKey": "foot_ankle",
+      "side": "R",
+      "canonicalBone": "foot.R",
+      "legacyName": "foot_R"
+    },
+    "wing_L": {
+      "romKey": "wing_shoulder",
+      "side": "L",
+      "canonicalBone": "wing_L_shoulder"
+    },
+    "wing_R": {
+      "romKey": "wing_shoulder",
+      "side": "R",
+      "canonicalBone": "wing_R_shoulder"
+    },
+    "wing_elbow_L": {
+      "romKey": "wing_elbow",
+      "side": "L",
+      "canonicalBone": "wing_L_elbow"
+    },
+    "wing_elbow_R": {
+      "romKey": "wing_elbow",
+      "side": "R",
+      "canonicalBone": "wing_R_elbow"
+    },
+    "wing_wrist_L": {
+      "romKey": "wing_wrist_outer",
+      "side": "L",
+      "canonicalBone": "wing_L_wrist"
+    },
+    "wing_wrist_R": {
+      "romKey": "wing_wrist_outer",
+      "side": "R",
+      "canonicalBone": "wing_R_wrist"
+    },
+    "tail_0": {
+      "romKey": "tail",
+      "side": "C",
+      "canonicalBone": "tail_0"
+    },
+    "tail_1": {
+      "romKey": "tail",
+      "side": "C",
+      "canonicalBone": "tail_1"
+    },
+    "tail_2": {
+      "romKey": "tail",
+      "side": "C",
+      "canonicalBone": "tail_2"
+    },
+    "pincer_L": {
+      "romKey": "pincer",
+      "side": "L",
+      "canonicalBone": "pincer_L"
+    },
+    "pincer_R": {
+      "romKey": "pincer",
+      "side": "R",
+      "canonicalBone": "pincer_R"
+    },
+    "fin_L": {
+      "romKey": "fin",
+      "side": "L",
+      "canonicalBone": "fin_L"
+    },
+    "fin_R": {
+      "romKey": "fin",
+      "side": "R",
+      "canonicalBone": "fin_R"
+    },
+    "fin_dorsal": {
+      "romKey": "fin",
+      "side": "C",
+      "canonicalBone": "fin_dorsal"
+    },
+    "tentacle_0": {
+      "romKey": "tentacle",
+      "side": "C",
+      "canonicalBone": "tentacle_0"
+    },
+    "core": {
+      "romKey": "core",
+      "side": "C",
+      "canonicalBone": "core",
+      "scaleVolumeConserved": true
+    }
+  },
+  "bendSignContract": {
+    "kneeTemplateSign": "positive_flexion_magnitude_deg",
+    "runtimeFormula": "effectiveKneeRxDeg = archetype.bendSign * templateKneeRxDeg",
+    "plantigradeBendSign": 1,
+    "plantigradeRangeDeg": [
+      0,
+      132
+    ],
+    "digitigradeBendSign": -1,
+    "digitigradeRangeDeg": [
+      -118,
+      0
+    ],
+    "elbowFormula": "forearmRxDeg is stored signed negative [-135, 0] directly across all archetypes",
+    "lateralRollMirroring": "Right side (+X) abduction is +rz; Left side (-X) abduction is -rz (mirrorSignL = -1)"
+  },
+  "perArchetypeOverrides": {
+    "heavy_biped": {
+      "pelvis": {
+        "rx": [
+          -32,
+          32
+        ],
+        "ry": [
+          -45,
+          45
+        ],
+        "rz": [
+          -20,
+          20
+        ],
+        "rad": {
+          "rx": [
+            -0.5585,
+            0.5585
+          ],
+          "ry": [
+            -0.7854,
+            0.7854
+          ],
+          "rz": [
+            -0.3491,
+            0.3491
+          ]
+        }
+      },
+      "spine": {
+        "rx": [
+          -28,
+          36
+        ],
+        "ry": [
+          -28,
+          28
+        ],
+        "rz": [
+          -22,
+          22
+        ],
+        "rad": {
+          "rx": [
+            -0.4887,
+            0.6283
+          ],
+          "ry": [
+            -0.4887,
+            0.4887
+          ],
+          "rz": [
+            -0.384,
+            0.384
+          ]
+        }
+      },
+      "torso": {
+        "rx": [
+          -32,
+          42
+        ],
+        "ry": [
+          -38,
+          38
+        ],
+        "rz": [
+          -24,
+          24
+        ],
+        "rad": {
+          "rx": [
+            -0.5585,
+            0.733
+          ],
+          "ry": [
+            -0.6632,
+            0.6632
+          ],
+          "rz": [
+            -0.4189,
+            0.4189
+          ]
+        }
+      },
+      "neck": {
+        "rx": [
+          -36,
+          36
+        ],
+        "ry": [
+          -42,
+          42
+        ],
+        "rz": [
+          -24,
+          24
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.6283
+          ],
+          "ry": [
+            -0.733,
+            0.733
+          ],
+          "rz": [
+            -0.4189,
+            0.4189
+          ]
+        }
+      },
+      "head": {
+        "rx": [
+          -38,
+          38
+        ],
+        "ry": [
+          -50,
+          50
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.6632,
+            0.6632
+          ],
+          "ry": [
+            -0.8727,
+            0.8727
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      },
+      "jaw": {
+        "rx": [
+          0,
+          62
+        ],
+        "ry": [
+          -4,
+          4
+        ],
+        "rz": [
+          -3,
+          3
+        ],
+        "rad": {
+          "rx": [
+            0,
+            1.0821
+          ],
+          "ry": [
+            -0.0698,
+            0.0698
+          ],
+          "rz": [
+            -0.0524,
+            0.0524
+          ]
+        },
+        "unidirectionalLock": "positive_only"
+      }
+    },
+    "agile_biped": {
+      "pelvis": {
+        "rx": [
+          -36,
+          36
+        ],
+        "ry": [
+          -48,
+          48
+        ],
+        "rz": [
+          -22,
+          22
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.6283
+          ],
+          "ry": [
+            -0.8378,
+            0.8378
+          ],
+          "rz": [
+            -0.384,
+            0.384
+          ]
+        }
+      },
+      "spine": {
+        "rx": [
+          -32,
+          42
+        ],
+        "ry": [
+          -34,
+          34
+        ],
+        "rz": [
+          -24,
+          24
+        ],
+        "rad": {
+          "rx": [
+            -0.5585,
+            0.733
+          ],
+          "ry": [
+            -0.5934,
+            0.5934
+          ],
+          "rz": [
+            -0.4189,
+            0.4189
+          ]
+        }
+      },
+      "torso": {
+        "rx": [
+          -36,
+          46
+        ],
+        "ry": [
+          -42,
+          42
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.8029
+          ],
+          "ry": [
+            -0.733,
+            0.733
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      },
+      "neck": {
+        "rx": [
+          -40,
+          42
+        ],
+        "ry": [
+          -52,
+          52
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.6981,
+            0.733
+          ],
+          "ry": [
+            -0.9076,
+            0.9076
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      },
+      "head": {
+        "rx": [
+          -42,
+          42
+        ],
+        "ry": [
+          -60,
+          60
+        ],
+        "rz": [
+          -30,
+          30
+        ],
+        "rad": {
+          "rx": [
+            -0.733,
+            0.733
+          ],
+          "ry": [
+            -1.0472,
+            1.0472
+          ],
+          "rz": [
+            -0.5236,
+            0.5236
+          ]
+        }
+      },
+      "jaw": {
+        "rx": [
+          0,
+          48
+        ],
+        "ry": [
+          -4,
+          4
+        ],
+        "rz": [
+          -3,
+          3
+        ],
+        "rad": {
+          "rx": [
+            0,
+            0.8378
+          ],
+          "ry": [
+            -0.0698,
+            0.0698
+          ],
+          "rz": [
+            -0.0524,
+            0.0524
+          ]
+        },
+        "unidirectionalLock": "positive_only"
+      }
+    },
+    "digitigrade_predator": {
+      "pelvis": {
+        "rx": [
+          -36,
+          38
+        ],
+        "ry": [
+          -50,
+          50
+        ],
+        "rz": [
+          -24,
+          24
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.6632
+          ],
+          "ry": [
+            -0.8727,
+            0.8727
+          ],
+          "rz": [
+            -0.4189,
+            0.4189
+          ]
+        }
+      },
+      "spine": {
+        "rx": [
+          -34,
+          42
+        ],
+        "ry": [
+          -38,
+          38
+        ],
+        "rz": [
+          -26,
+          26
+        ],
+        "rad": {
+          "rx": [
+            -0.5934,
+            0.733
+          ],
+          "ry": [
+            -0.6632,
+            0.6632
+          ],
+          "rz": [
+            -0.4538,
+            0.4538
+          ]
+        }
+      },
+      "torso": {
+        "rx": [
+          -36,
+          46
+        ],
+        "ry": [
+          -44,
+          44
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.8029
+          ],
+          "ry": [
+            -0.7679,
+            0.7679
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      },
+      "neck": {
+        "rx": [
+          -44,
+          46
+        ],
+        "ry": [
+          -58,
+          58
+        ],
+        "rz": [
+          -32,
+          32
+        ],
+        "rad": {
+          "rx": [
+            -0.7679,
+            0.8029
+          ],
+          "ry": [
+            -1.0123,
+            1.0123
+          ],
+          "rz": [
+            -0.5585,
+            0.5585
+          ]
+        }
+      },
+      "head": {
+        "rx": [
+          -44,
+          46
+        ],
+        "ry": [
+          -62,
+          62
+        ],
+        "rz": [
+          -34,
+          34
+        ],
+        "rad": {
+          "rx": [
+            -0.7679,
+            0.8029
+          ],
+          "ry": [
+            -1.0821,
+            1.0821
+          ],
+          "rz": [
+            -0.5934,
+            0.5934
+          ]
+        }
+      },
+      "jaw": {
+        "rx": [
+          0,
+          78
+        ],
+        "ry": [
+          -5,
+          5
+        ],
+        "rz": [
+          -3,
+          3
+        ],
+        "rad": {
+          "rx": [
+            0,
+            1.3614
+          ],
+          "ry": [
+            -0.0873,
+            0.0873
+          ],
+          "rz": [
+            -0.0524,
+            0.0524
+          ]
+        },
+        "unidirectionalLock": "positive_only"
+      },
+      "tail": {
+        "rx": [
+          -48,
+          56
+        ],
+        "ry": [
+          -74,
+          74
+        ],
+        "rz": [
+          -32,
+          32
+        ],
+        "rad": {
+          "rx": [
+            -0.8378,
+            0.9774
+          ],
+          "ry": [
+            -1.2915,
+            1.2915
+          ],
+          "rz": [
+            -0.5585,
+            0.5585
+          ]
+        }
+      }
+    },
+    "ungulate_quadruped": {
+      "pelvis": {
+        "rx": [
+          -30,
+          34
+        ],
+        "ry": [
+          -36,
+          36
+        ],
+        "rz": [
+          -20,
+          20
+        ],
+        "rad": {
+          "rx": [
+            -0.5236,
+            0.5934
+          ],
+          "ry": [
+            -0.6283,
+            0.6283
+          ],
+          "rz": [
+            -0.3491,
+            0.3491
+          ]
+        }
+      },
+      "spine": {
+        "rx": [
+          -26,
+          36
+        ],
+        "ry": [
+          -30,
+          30
+        ],
+        "rz": [
+          -20,
+          20
+        ],
+        "rad": {
+          "rx": [
+            -0.4538,
+            0.6283
+          ],
+          "ry": [
+            -0.5236,
+            0.5236
+          ],
+          "rz": [
+            -0.3491,
+            0.3491
+          ]
+        }
+      },
+      "torso": {
+        "rx": [
+          -28,
+          42
+        ],
+        "ry": [
+          -34,
+          34
+        ],
+        "rz": [
+          -22,
+          22
+        ],
+        "rad": {
+          "rx": [
+            -0.4887,
+            0.733
+          ],
+          "ry": [
+            -0.5934,
+            0.5934
+          ],
+          "rz": [
+            -0.384,
+            0.384
+          ]
+        }
+      },
+      "neck": {
+        "rx": [
+          -45,
+          52
+        ],
+        "ry": [
+          -52,
+          52
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.7854,
+            0.9076
+          ],
+          "ry": [
+            -0.9076,
+            0.9076
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      },
+      "head": {
+        "rx": [
+          -45,
+          48
+        ],
+        "ry": [
+          -52,
+          52
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.7854,
+            0.8378
+          ],
+          "ry": [
+            -0.9076,
+            0.9076
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      },
+      "jaw": {
+        "rx": [
+          0,
+          46
+        ],
+        "ry": [
+          -4,
+          4
+        ],
+        "rz": [
+          -3,
+          3
+        ],
+        "rad": {
+          "rx": [
+            0,
+            0.8029
+          ],
+          "ry": [
+            -0.0698,
+            0.0698
+          ],
+          "rz": [
+            -0.0524,
+            0.0524
+          ]
+        },
+        "unidirectionalLock": "positive_only"
+      },
+      "tail": {
+        "rx": [
+          -45,
+          45
+        ],
+        "ry": [
+          -60,
+          60
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.7854,
+            0.7854
+          ],
+          "ry": [
+            -1.0472,
+            1.0472
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      }
+    },
+    "avian_percher_and_raptor": {
+      "pelvis": {
+        "rx": [
+          -36,
+          36
+        ],
+        "ry": [
+          -42,
+          42
+        ],
+        "rz": [
+          -26,
+          26
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.6283
+          ],
+          "ry": [
+            -0.733,
+            0.733
+          ],
+          "rz": [
+            -0.4538,
+            0.4538
+          ]
+        }
+      },
+      "spine": {
+        "rx": [
+          -30,
+          38
+        ],
+        "ry": [
+          -34,
+          34
+        ],
+        "rz": [
+          -26,
+          26
+        ],
+        "rad": {
+          "rx": [
+            -0.5236,
+            0.6632
+          ],
+          "ry": [
+            -0.5934,
+            0.5934
+          ],
+          "rz": [
+            -0.4538,
+            0.4538
+          ]
+        }
+      },
+      "torso": {
+        "rx": [
+          -36,
+          44
+        ],
+        "ry": [
+          -40,
+          40
+        ],
+        "rz": [
+          -30,
+          30
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.7679
+          ],
+          "ry": [
+            -0.6981,
+            0.6981
+          ],
+          "rz": [
+            -0.5236,
+            0.5236
+          ]
+        }
+      },
+      "neck": {
+        "rx": [
+          -52,
+          56
+        ],
+        "ry": [
+          -72,
+          72
+        ],
+        "rz": [
+          -38,
+          38
+        ],
+        "rad": {
+          "rx": [
+            -0.9076,
+            0.9774
+          ],
+          "ry": [
+            -1.2566,
+            1.2566
+          ],
+          "rz": [
+            -0.6632,
+            0.6632
+          ]
+        }
+      },
+      "head": {
+        "rx": [
+          -52,
+          52
+        ],
+        "ry": [
+          -76,
+          76
+        ],
+        "rz": [
+          -42,
+          42
+        ],
+        "rad": {
+          "rx": [
+            -0.9076,
+            0.9076
+          ],
+          "ry": [
+            -1.3265,
+            1.3265
+          ],
+          "rz": [
+            -0.733,
+            0.733
+          ]
+        }
+      },
+      "jaw": {
+        "rx": [
+          0,
+          44
+        ],
+        "ry": [
+          -3,
+          3
+        ],
+        "rz": [
+          -2,
+          2
+        ],
+        "rad": {
+          "rx": [
+            0,
+            0.7679
+          ],
+          "ry": [
+            -0.0524,
+            0.0524
+          ],
+          "rz": [
+            -0.0349,
+            0.0349
+          ]
+        },
+        "unidirectionalLock": "positive_only"
+      },
+      "tail": {
+        "rx": [
+          -48,
+          48
+        ],
+        "ry": [
+          -52,
+          52
+        ],
+        "rz": [
+          -26,
+          26
+        ],
+        "rad": {
+          "rx": [
+            -0.8378,
+            0.8378
+          ],
+          "ry": [
+            -0.9076,
+            0.9076
+          ],
+          "rz": [
+            -0.4538,
+            0.4538
+          ]
+        }
+      }
+    },
+    "draconic_winged_apex": {
+      "pelvis": {
+        "rx": [
+          -36,
+          36
+        ],
+        "ry": [
+          -52,
+          52
+        ],
+        "rz": [
+          -24,
+          24
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.6283
+          ],
+          "ry": [
+            -0.9076,
+            0.9076
+          ],
+          "rz": [
+            -0.4189,
+            0.4189
+          ]
+        }
+      },
+      "spine": {
+        "rx": [
+          -32,
+          38
+        ],
+        "ry": [
+          -44,
+          44
+        ],
+        "rz": [
+          -26,
+          26
+        ],
+        "rad": {
+          "rx": [
+            -0.5585,
+            0.6632
+          ],
+          "ry": [
+            -0.7679,
+            0.7679
+          ],
+          "rz": [
+            -0.4538,
+            0.4538
+          ]
+        }
+      },
+      "torso": {
+        "rx": [
+          -36,
+          44
+        ],
+        "ry": [
+          -44,
+          44
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.7679
+          ],
+          "ry": [
+            -0.7679,
+            0.7679
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      },
+      "neck": {
+        "rx": [
+          -54,
+          56
+        ],
+        "ry": [
+          -72,
+          72
+        ],
+        "rz": [
+          -38,
+          38
+        ],
+        "rad": {
+          "rx": [
+            -0.9425,
+            0.9774
+          ],
+          "ry": [
+            -1.2566,
+            1.2566
+          ],
+          "rz": [
+            -0.6632,
+            0.6632
+          ]
+        }
+      },
+      "head": {
+        "rx": [
+          -48,
+          52
+        ],
+        "ry": [
+          -70,
+          70
+        ],
+        "rz": [
+          -36,
+          36
+        ],
+        "rad": {
+          "rx": [
+            -0.8378,
+            0.9076
+          ],
+          "ry": [
+            -1.2217,
+            1.2217
+          ],
+          "rz": [
+            -0.6283,
+            0.6283
+          ]
+        }
+      },
+      "jaw": {
+        "rx": [
+          0,
+          72
+        ],
+        "ry": [
+          -5,
+          5
+        ],
+        "rz": [
+          -3,
+          3
+        ],
+        "rad": {
+          "rx": [
+            0,
+            1.2566
+          ],
+          "ry": [
+            -0.0873,
+            0.0873
+          ],
+          "rz": [
+            -0.0524,
+            0.0524
+          ]
+        },
+        "unidirectionalLock": "positive_only"
+      },
+      "tail": {
+        "rx": [
+          -52,
+          56
+        ],
+        "ry": [
+          -75,
+          75
+        ],
+        "rz": [
+          -34,
+          34
+        ],
+        "rad": {
+          "rx": [
+            -0.9076,
+            0.9774
+          ],
+          "ry": [
+            -1.309,
+            1.309
+          ],
+          "rz": [
+            -0.5934,
+            0.5934
+          ]
+        }
+      }
+    },
+    "arachnid_multileg": {
+      "pelvis": {
+        "rx": [
+          -26,
+          30
+        ],
+        "ry": [
+          -38,
+          38
+        ],
+        "rz": [
+          -22,
+          22
+        ],
+        "rad": {
+          "rx": [
+            -0.4538,
+            0.5236
+          ],
+          "ry": [
+            -0.6632,
+            0.6632
+          ],
+          "rz": [
+            -0.384,
+            0.384
+          ]
+        }
+      },
+      "spine": {
+        "rx": [
+          -24,
+          30
+        ],
+        "ry": [
+          -32,
+          32
+        ],
+        "rz": [
+          -22,
+          22
+        ],
+        "rad": {
+          "rx": [
+            -0.4189,
+            0.5236
+          ],
+          "ry": [
+            -0.5585,
+            0.5585
+          ],
+          "rz": [
+            -0.384,
+            0.384
+          ]
+        }
+      },
+      "torso": {
+        "rx": [
+          -28,
+          34
+        ],
+        "ry": [
+          -36,
+          36
+        ],
+        "rz": [
+          -24,
+          24
+        ],
+        "rad": {
+          "rx": [
+            -0.4887,
+            0.5934
+          ],
+          "ry": [
+            -0.6283,
+            0.6283
+          ],
+          "rz": [
+            -0.4189,
+            0.4189
+          ]
+        }
+      },
+      "neck": {
+        "rx": [
+          -30,
+          32
+        ],
+        "ry": [
+          -42,
+          42
+        ],
+        "rz": [
+          -24,
+          24
+        ],
+        "rad": {
+          "rx": [
+            -0.5236,
+            0.5585
+          ],
+          "ry": [
+            -0.733,
+            0.733
+          ],
+          "rz": [
+            -0.4189,
+            0.4189
+          ]
+        }
+      },
+      "head": {
+        "rx": [
+          -32,
+          32
+        ],
+        "ry": [
+          -45,
+          45
+        ],
+        "rz": [
+          -26,
+          26
+        ],
+        "rad": {
+          "rx": [
+            -0.5585,
+            0.5585
+          ],
+          "ry": [
+            -0.7854,
+            0.7854
+          ],
+          "rz": [
+            -0.4538,
+            0.4538
+          ]
+        }
+      },
+      "jaw": {
+        "rx": [
+          0,
+          52
+        ],
+        "ry": [
+          -8,
+          8
+        ],
+        "rz": [
+          -6,
+          6
+        ],
+        "rad": {
+          "rx": [
+            0,
+            0.9076
+          ],
+          "ry": [
+            -0.1396,
+            0.1396
+          ],
+          "rz": [
+            -0.1047,
+            0.1047
+          ]
+        },
+        "unidirectionalLock": "positive_only"
+      },
+      "tail": {
+        "rx": [
+          -48,
+          58
+        ],
+        "ry": [
+          -65,
+          65
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.8378,
+            1.0123
+          ],
+          "ry": [
+            -1.1345,
+            1.1345
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      }
+    },
+    "serpentine_limbless": {
+      "pelvis": {
+        "rx": [
+          -40,
+          40
+        ],
+        "ry": [
+          -65,
+          65
+        ],
+        "rz": [
+          -35,
+          35
+        ],
+        "rad": {
+          "rx": [
+            -0.6981,
+            0.6981
+          ],
+          "ry": [
+            -1.1345,
+            1.1345
+          ],
+          "rz": [
+            -0.6109,
+            0.6109
+          ]
+        }
+      },
+      "spine": {
+        "rx": [
+          -42,
+          42
+        ],
+        "ry": [
+          -65,
+          65
+        ],
+        "rz": [
+          -35,
+          35
+        ],
+        "rad": {
+          "rx": [
+            -0.733,
+            0.733
+          ],
+          "ry": [
+            -1.1345,
+            1.1345
+          ],
+          "rz": [
+            -0.6109,
+            0.6109
+          ]
+        }
+      },
+      "torso": {
+        "rx": [
+          -42,
+          42
+        ],
+        "ry": [
+          -65,
+          65
+        ],
+        "rz": [
+          -35,
+          35
+        ],
+        "rad": {
+          "rx": [
+            -0.733,
+            0.733
+          ],
+          "ry": [
+            -1.1345,
+            1.1345
+          ],
+          "rz": [
+            -0.6109,
+            0.6109
+          ]
+        }
+      },
+      "neck": {
+        "rx": [
+          -52,
+          54
+        ],
+        "ry": [
+          -72,
+          72
+        ],
+        "rz": [
+          -40,
+          40
+        ],
+        "rad": {
+          "rx": [
+            -0.9076,
+            0.9425
+          ],
+          "ry": [
+            -1.2566,
+            1.2566
+          ],
+          "rz": [
+            -0.6981,
+            0.6981
+          ]
+        }
+      },
+      "head": {
+        "rx": [
+          -48,
+          48
+        ],
+        "ry": [
+          -70,
+          70
+        ],
+        "rz": [
+          -38,
+          38
+        ],
+        "rad": {
+          "rx": [
+            -0.8378,
+            0.8378
+          ],
+          "ry": [
+            -1.2217,
+            1.2217
+          ],
+          "rz": [
+            -0.6632,
+            0.6632
+          ]
+        }
+      },
+      "jaw": {
+        "rx": [
+          0,
+          78
+        ],
+        "ry": [
+          -6,
+          6
+        ],
+        "rz": [
+          -4,
+          4
+        ],
+        "rad": {
+          "rx": [
+            0,
+            1.3614
+          ],
+          "ry": [
+            -0.1047,
+            0.1047
+          ],
+          "rz": [
+            -0.0698,
+            0.0698
+          ]
+        },
+        "unidirectionalLock": "positive_only"
+      },
+      "tail": {
+        "rx": [
+          -52,
+          52
+        ],
+        "ry": [
+          -76,
+          76
+        ],
+        "rz": [
+          -38,
+          38
+        ],
+        "rad": {
+          "rx": [
+            -0.9076,
+            0.9076
+          ],
+          "ry": [
+            -1.3265,
+            1.3265
+          ],
+          "rz": [
+            -0.6632,
+            0.6632
+          ]
+        }
+      }
+    },
+    "aquatic_swimmer": {
+      "pelvis": {
+        "rx": [
+          -36,
+          36
+        ],
+        "ry": [
+          -56,
+          56
+        ],
+        "rz": [
+          -36,
+          36
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.6283
+          ],
+          "ry": [
+            -0.9774,
+            0.9774
+          ],
+          "rz": [
+            -0.6283,
+            0.6283
+          ]
+        }
+      },
+      "spine": {
+        "rx": [
+          -36,
+          36
+        ],
+        "ry": [
+          -58,
+          58
+        ],
+        "rz": [
+          -32,
+          32
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.6283
+          ],
+          "ry": [
+            -1.0123,
+            1.0123
+          ],
+          "rz": [
+            -0.5585,
+            0.5585
+          ]
+        }
+      },
+      "torso": {
+        "rx": [
+          -36,
+          36
+        ],
+        "ry": [
+          -58,
+          58
+        ],
+        "rz": [
+          -36,
+          36
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.6283
+          ],
+          "ry": [
+            -1.0123,
+            1.0123
+          ],
+          "rz": [
+            -0.6283,
+            0.6283
+          ]
+        }
+      },
+      "neck": {
+        "rx": [
+          -36,
+          36
+        ],
+        "ry": [
+          -48,
+          48
+        ],
+        "rz": [
+          -30,
+          30
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.6283
+          ],
+          "ry": [
+            -0.8378,
+            0.8378
+          ],
+          "rz": [
+            -0.5236,
+            0.5236
+          ]
+        }
+      },
+      "head": {
+        "rx": [
+          -36,
+          36
+        ],
+        "ry": [
+          -48,
+          48
+        ],
+        "rz": [
+          -30,
+          30
+        ],
+        "rad": {
+          "rx": [
+            -0.6283,
+            0.6283
+          ],
+          "ry": [
+            -0.8378,
+            0.8378
+          ],
+          "rz": [
+            -0.5236,
+            0.5236
+          ]
+        }
+      },
+      "jaw": {
+        "rx": [
+          0,
+          58
+        ],
+        "ry": [
+          -4,
+          4
+        ],
+        "rz": [
+          -3,
+          3
+        ],
+        "rad": {
+          "rx": [
+            0,
+            1.0123
+          ],
+          "ry": [
+            -0.0698,
+            0.0698
+          ],
+          "rz": [
+            -0.0524,
+            0.0524
+          ]
+        },
+        "unidirectionalLock": "positive_only"
+      },
+      "tail": {
+        "rx": [
+          -52,
+          52
+        ],
+        "ry": [
+          -76,
+          76
+        ],
+        "rz": [
+          -36,
+          36
+        ],
+        "rad": {
+          "rx": [
+            -0.9076,
+            0.9076
+          ],
+          "ry": [
+            -1.3265,
+            1.3265
+          ],
+          "rz": [
+            -0.6283,
+            0.6283
+          ]
+        }
+      }
+    },
+    "amorphous_slime": {
+      "pelvis": {
+        "rx": [
+          -30,
+          30
+        ],
+        "ry": [
+          -45,
+          45
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.5236,
+            0.5236
+          ],
+          "ry": [
+            -0.7854,
+            0.7854
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      },
+      "spine": {
+        "rx": [
+          -30,
+          30
+        ],
+        "ry": [
+          -45,
+          45
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.5236,
+            0.5236
+          ],
+          "ry": [
+            -0.7854,
+            0.7854
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      },
+      "torso": {
+        "rx": [
+          -32,
+          36
+        ],
+        "ry": [
+          -45,
+          45
+        ],
+        "rz": [
+          -28,
+          28
+        ],
+        "rad": {
+          "rx": [
+            -0.5585,
+            0.6283
+          ],
+          "ry": [
+            -0.7854,
+            0.7854
+          ],
+          "rz": [
+            -0.4887,
+            0.4887
+          ]
+        }
+      },
+      "neck": {
+        "rx": [
+          -30,
+          30
+        ],
+        "ry": [
+          -45,
+          45
+        ],
+        "rz": [
+          -25,
+          25
+        ],
+        "rad": {
+          "rx": [
+            -0.5236,
+            0.5236
+          ],
+          "ry": [
+            -0.7854,
+            0.7854
+          ],
+          "rz": [
+            -0.4363,
+            0.4363
+          ]
+        }
+      },
+      "head": {
+        "rx": [
+          -30,
+          30
+        ],
+        "ry": [
+          -45,
+          45
+        ],
+        "rz": [
+          -25,
+          25
+        ],
+        "rad": {
+          "rx": [
+            -0.5236,
+            0.5236
+          ],
+          "ry": [
+            -0.7854,
+            0.7854
+          ],
+          "rz": [
+            -0.4363,
+            0.4363
+          ]
+        }
+      }
+    }
+  }
+}

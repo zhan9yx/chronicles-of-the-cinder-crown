@@ -16,6 +16,7 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 const ASSET_ID = 'cfam_lizardfolk_marsh_hierarchy';
 const VOXEL_SIZE_METERS = 0.017;
@@ -94,20 +95,38 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'attack_claw_r',
 ]);
 
+export const NIGHT_EYE_STYLE = Object.freeze({
+  mode: 'luminous_iris_ring',
+  ringHex: '#f5b82e',
+  catchlightHex: '#fff4d2',
+  maxPupilFillRatio: 0.62,
+});
+
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'VerticalSlit',
   nocturnalDilate: true,
   nightGlow: 0.44,
   moodTint: Object.freeze([0.92, 0.76, 0.16]),
+  nightEyeStyle: NIGHT_EYE_STYLE,
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 
 export const INTELLIGENCE_TIER = 'High';
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'lizardfolk_reptile',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Medium',
+  dignityTier: 'WildPredator',
+});
 
 export const EMERGENT_ACTIONS = Object.freeze([
   'doze',
   'sleep',
   'dance',
-  'tantrum',
   'flee_panic',
 ]);
 
@@ -178,9 +197,10 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.017,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xe8be28,
+    irisHex: 0xf5b82e,
     eyelidHex: 0x3f5e36,
     nocturnal: true,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
   Object.freeze({
     side: 'R',
@@ -193,12 +213,56 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.017,
     pupilShape: 'VerticalSlit',
-    irisHex: 0xe8be28,
+    irisHex: 0xf5b82e,
     eyelidHex: 0x3f5e36,
     nocturnal: true,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.017,
+  speciesRigTarget: 'reptilian_lizardfolk',
+  speciesClade: 'lizardfolk_reptile',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 3,
+      eyeHeightV: 3,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#1c2b1d',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#1e3f33',
+      backingHex: '#2e1722',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.44,
+      eyeGlowHex: '#f5b82e',
+    },
+  },
+});
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
@@ -250,8 +314,9 @@ const PALATE_HEX = 0x863244;
 const GUM_HEX = 0x5c2030;
 const TONGUE_HEX = 0xd45668;
 const TEETH_HEX = 0xf2e4bf;
-const EYE_IRIS_HEX = 0xf2ba24;
+const EYE_IRIS_HEX = 0xf5b82e;
 const EYE_SLIT_HEX = 0x141210;
+const EYE_CATCHLIGHT_HEX = 0xfff4d2;
 
 const ORAL_META = Object.freeze({
   back: 12,
@@ -746,11 +811,12 @@ function buildLizardfolkMarshHierarchyRig(id, ctx = {}) {
         ],
         scaleRidgeMoss
       );
-      // Option B recessed reptilian elite eye socket: clear outer recess, solid dark backing, layered cornea + slit, 2-vox brow overhang & lower shutter
+      // Option B recessed reptilian elite eye socket: clear outer recess, solid dark backing, layered amber iris + slit + catchlight, 2-vox brow overhang & lower shutter
       clear(s * 7, 93, 10, s * 7, 95, 12);
       box(s * 4, 92, 9, s * 4, 96, 12, 0x141012);
       box(s * 5, 93, 10, s * 7, 95, 12, EYE_IRIS_HEX, 'eye_cornea');
       box(s * 6, 93, 11, s * 7, 95, 11, EYE_SLIT_HEX, 'eye_cornea');
+      set(s * 7, 95, 12, EYE_CATCHLIGHT_HEX, 'eye_cornea');
       box(s * 5, 96, 10, s * 7, 97, 13, scaleRidgeMoss, 'eyelid_skin');
       box(s * 5, 92, 10, s * 7, 92, 12, scaleRidgeMoss, 'eyelid_skin');
       box(s * 6, 93, 9, s * 7, 95, 9, scaleRidgeMoss, 'eyelid_skin');
@@ -1296,6 +1362,9 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
+  nightEyeStyle: NIGHT_EYE_STYLE,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   intelligenceTier: INTELLIGENCE_TIER,
   emergentActions: EMERGENT_ACTIONS,
   creatureMeta: Object.freeze({
@@ -1321,6 +1390,9 @@ export const ASSET_ENTRY = Object.freeze({
     animateStates: Object.freeze(['idle', 'walk', 'run', 'swim', 'attack', 'attack_tail_sweep', 'roar']),
     motionFit: MOTION_FIT,
     eyeProfile: EYE_PROFILE,
+    nightEyeStyle: NIGHT_EYE_STYLE,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
     intelligenceTier: INTELLIGENCE_TIER,
     emergentActions: EMERGENT_ACTIONS,
   }),

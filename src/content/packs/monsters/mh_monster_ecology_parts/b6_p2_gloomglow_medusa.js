@@ -29,6 +29,7 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ITEM_ID = 'c6_mhe_gloomglow_medusa';
 export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
@@ -57,7 +58,77 @@ export const availableActions = Object.freeze([
   'pulse',
 ]);
 
-export const EYE_PROFILE = Object.freeze({ eyeless: true, pupilShape: 'None', nocturnalDilate: 0.0, nightGlow: 0.0, moodTint: 'none' });
+export const EYELESS_REASON = 'cnidarian_medusa';
+export const EYE_SOCKETS = Object.freeze([]);
+export const EYE_PROFILE = Object.freeze({
+  eyeless: true,
+  eyelessReason: EYELESS_REASON,
+  eyeSockets: EYE_SOCKETS,
+  pupilShape: 'None',
+  nocturnalDilate: 0.0,
+  nightGlow: 0.0,
+  moodTint: 'none',
+});
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'aquatic_swimmer',
+  subClade: 'cnidarian',
+  archetype: 'aquatic_swimmer',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'WildPredator',
+});
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.02,
+  speciesRigTarget: 'bell_pulse_glow',
+  speciesClade: 'aquatic_swimmer',
+  eyeMode: 'eyeless',
+  eyelessReason: EYELESS_REASON,
+  sourceVoxelSizeMeters: VOXEL_SIZE_M,
+  bellPulseGlow: Object.freeze({
+    targetBone: 'bell_dome',
+    secondaryBones: Object.freeze(['bell_rim', 'oral_stalk']),
+    coreColorHex: '#b0fffd',
+    veinColorHex: '#3ef0eb',
+    nucleusColorHex: '#f08cff',
+    intensityRange: Object.freeze([0.25, 2.0]),
+    pulseRateHzRange: Object.freeze([0.2, 4.0]),
+    defaultHz: 1.7,
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['C'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0,
+      eyeGlowHex: '#3ef0eb',
+    },
+  },
+});
 
 export const motionProfile = Object.freeze({
   archetype: 'aquatic',
@@ -75,6 +146,7 @@ export const motionProfile = Object.freeze({
   anatomicalPreset: 'gel',
   bendSign: 1,
   eyeProfile: EYE_PROFILE,
+  speciesTaxonomy: SPECIES_TAXONOMY,
 });
 
 const UP_VEC = Object.freeze([0, 1, 0]);
@@ -468,6 +540,10 @@ export function buildVisual(ctx = {}) {
   }
   handle.availableActions = availableActions;
   handle.groundOffsetY = 0;
+  handle.eyelessReason = EYELESS_REASON;
+  handle.eyeSockets = EYE_SOCKETS;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
 
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
@@ -572,6 +648,10 @@ export const ASSET_ENTRY = Object.freeze({
   bounds: DEFAULT_BOUNDS,
   colliders: Object.freeze([DEFAULT_COLLIDER]),
   eyeProfile: EYE_PROFILE,
+  eyelessReason: EYELESS_REASON,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile,
   motionFit,
   availableActions,

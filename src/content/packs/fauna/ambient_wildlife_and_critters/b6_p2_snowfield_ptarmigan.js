@@ -14,6 +14,7 @@ import { commitJoint, jointLimits } from '../../../../core/creature_motion/Joint
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c10_amb_snowfield_ptarmigan';
 export const ITEM_ID = ASSET_ID;
@@ -102,6 +103,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.3,
   nightGlow: 0.15,
   moodTint: 'natural_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 export const eyeProfile = EYE_PROFILE;
 
@@ -390,12 +395,18 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
           draw.point(s * 3, 32, z, isCrest ? PAL.combBright : PAL.combDeep);
         }
       }
-      // Glossy dark alpine eye (`eye_cornea`) + crimson/lore orbital rim (`eyelid_skin`)
+      // Stylized RPG alpine eye (`eye_cornea`: LOD0 Option 2 / LOD1 Option 1) + crimson/lore orbital rim (`eyelid_skin`)
       eyeBox(s * 4, 30, 16, s * 5, 31, 19, PAL.combCrimson, 'eyelid_skin');
       eyeBox(s * 4, 27, 16, s * 5, 27, 19, PAL.loreBlack, 'eyelid_skin');
-      eyeBox(s * 4, 28, 17, s * 5, 29, 18, (x, y, z) => (
-        Math.abs(x) === 5 && y === 29 && z === 18 ? PAL.eyeGlint : PAL.eyePupil
-      ), 'eye_cornea');
+      eyeBox(s * 4, 28, 17, s * 5, 29, 18, (x, y, z) => {
+        const isOuter = Math.abs(x) === 5;
+        if (!isOuter) return 0xe4ded3;
+        if ((ctx?.lod ?? 0) >= 1) return y === 29 && z === 18 ? PAL.eyeGlint : PAL.eyePupil;
+        if (y === 29 && z === 18) return 0xfaf8f2;
+        if (y === 29 && z === 17) return 0x131720;
+        if (y === 28 && z === 17) return 0x4b3828;
+        return 0xe4ded3;
+      }, 'eye_cornea');
       // Black lore stripe connecting eye to beak base
       draw.point(s * 4, 29, 19, PAL.loreBlack);
       draw.point(s * 3, 28, 20, PAL.loreBlack);
@@ -699,6 +710,12 @@ function wrapPtarmiganWalkGait(handle) {
 
 export function buildVisual(ctx = {}) {
   const handle = buildPtarmiganRig(ASSET_ID, ctx);
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (handle.object3D?.userData) {
+    handle.object3D.userData.expressionSpec = EXPRESSION_SPEC;
+    handle.object3D.userData.speciesTaxonomy = SPECIES_TAXONOMY;
+  }
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -739,6 +756,58 @@ const PTARMIGAN_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'poultry_waterfowl_songbird',
+  archetype: 'avian_percher_and_raptor',
+  intelligenceTier: 'Instinct',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.009,
+  speciesRigTarget: 'avian_grouse',
+  speciesClade: 'poultry_waterfowl_songbird',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#c42c24',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#c42c24' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#c42c24' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.15,
+      eyeGlowHex: '#1c1816',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
@@ -747,8 +816,8 @@ export const EYE_SOCKETS = Object.freeze([
       min: Object.freeze([-0.045, 0, 0.027]),
       max: Object.freeze([-0.027, 0.045, 0.063]),
     }),
-    center: Object.freeze([-0.036, 0.018, 0.045]),
-    facing: Object.freeze([0, 0, 1]),
+    center: Object.freeze([-0.045, 0.018, 0.045]),
+    facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.009,
     pupilShape: 'Round',
     irisHex: '#1c1816',
@@ -763,7 +832,7 @@ export const EYE_SOCKETS = Object.freeze([
       max: Object.freeze([0.054, 0.045, 0.063]),
     }),
     center: Object.freeze([0.045, 0.018, 0.045]),
-    facing: Object.freeze([0, 0, 1]),
+    facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.009,
     pupilShape: 'Round',
     irisHex: '#1c1816',
@@ -806,7 +875,11 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'snowfield_ptarmigan',
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    expressionSpec: EXPRESSION_SPEC,
   }),
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

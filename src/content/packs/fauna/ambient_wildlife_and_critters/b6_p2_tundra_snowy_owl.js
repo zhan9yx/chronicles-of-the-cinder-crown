@@ -33,6 +33,7 @@ import {
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c10_amb_tundra_snowy_owl';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
@@ -117,13 +118,77 @@ function createEyeSculptor(r) {
   return { part, eyeSet, eyeBox, eyeClear };
 }
 
+export const NIGHT_EYE_STYLE = Object.freeze({
+  mode: 'luminous_iris_ring',
+  ringHex: '#f5b82e',
+  catchlightHex: '#fff4d2',
+  maxPupilFillRatio: 0.62,
+});
+
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'VerticalSlit',
   nocturnalDilate: 0.72,
   nightGlow: 0.55,
   moodTint: 'predator_gold',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+  nightEyeStyle: NIGHT_EYE_STYLE,
 });
 export const eyeProfile = EYE_PROFILE;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'bird_raptor',
+  archetype: 'avian_percher_and_raptor',
+  intelligenceTier: 'Medium',
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.011,
+  speciesRigTarget: 'avian_snowy_owl',
+  speciesClade: 'bird_raptor',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.55,
+      eyeGlowHex: '#f5b82e',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
@@ -141,6 +206,8 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.18,
   recovery: 0.32,
   eyeProfile: EYE_PROFILE,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
   intelligenceTier: 'Low',
   attackStyle: 'raptor_talon_dive',
   emergentActions: Object.freeze(['preen', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
@@ -866,6 +933,11 @@ export const EYE_SOCKETS = Object.freeze([
     irisHex: 0xe8b422,
     eyelidHex: 0xeeeef0,
     nocturnal: true,
+    nearLodMode: 'option_2',
+    farLodMode: 'option_1',
+    corneaMaterialId: 30,
+    eyelidMaterialId: 31,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
   Object.freeze({
     side: 'R',
@@ -881,6 +953,11 @@ export const EYE_SOCKETS = Object.freeze([
     irisHex: 0xe8b422,
     eyelidHex: 0xeeeef0,
     nocturnal: true,
+    nearLodMode: 'option_2',
+    farLodMode: 'option_1',
+    corneaMaterialId: 30,
+    eyelidMaterialId: 31,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
@@ -915,6 +992,9 @@ export const ASSET_ENTRY = Object.freeze({
   budget: BUDGET,
   iconRecipe: ICON_RECIPE,
   creatureMeta: CREATURE_META,
+  eyeProfile: EYE_PROFILE,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,

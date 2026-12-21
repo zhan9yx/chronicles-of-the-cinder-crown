@@ -14,6 +14,7 @@ import { commitJoint, jointLimits } from '../../../../core/creature_motion/Joint
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c10_amb_nightwood_longear_bat';
 export const ITEM_ID = ASSET_ID;
@@ -40,7 +41,23 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnalDilate: 0.72, nightGlow: 0.55, moodTint: 'predator_gold' });
+export const NIGHT_EYE_STYLE = Object.freeze({
+  mode: 'luminous_iris_ring',
+  ringHex: '#f5b82e',
+  catchlightHex: '#fff4d2',
+  maxPupilFillRatio: 0.62,
+});
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'VerticalSlit',
+  nocturnalDilate: 0.72,
+  nightGlow: 0.55,
+  moodTint: 'predator_gold',
+  nightEyeStyle: NIGHT_EYE_STYLE,
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+});
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
@@ -56,6 +73,7 @@ export const EYE_SOCKETS = Object.freeze([
     irisHex: '#1a1518',
     eyelidHex: '#3b3330',
     nocturnal: true,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
   Object.freeze({
     side: 'R',
@@ -71,8 +89,62 @@ export const EYE_SOCKETS = Object.freeze([
     irisHex: '#1a1518',
     eyelidHex: '#3b3330',
     nocturnal: true,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
 ]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'chiroptera_bat',
+  archetype: 'avian_percher_and_raptor',
+  intelligenceTier: 'Low',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.008,
+  speciesRigTarget: 'nightwood_longear_bat',
+  speciesClade: 'chiroptera_bat',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#3b3330',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#3b3330' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#3b3330' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.55,
+      eyeGlowHex: '#f5b82e',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'avian_winged',
@@ -90,12 +162,14 @@ export const MOTION_PROFILE = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
   intelligenceTier: 'Low',
   attackStyle: 'raptor_talon_dive',
-  emergentActions: Object.freeze(['preen', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  emergentActions: Object.freeze(['sun_bask', 'doze', 'sleep', 'flee_panic']),
   anatomicalPreset: 'avian',
   bendSign: -1,
   wingBind: 'spread',
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
 });
 
 const BAT_JOINT_LIMITS = Object.freeze({
@@ -797,6 +871,8 @@ export const ASSET_ENTRY = Object.freeze({
   }),
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   motionFit: MOTION_FIT,

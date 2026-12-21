@@ -27,6 +27,7 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c3_sk_fauna_steppe_wild_mustang';
 export const ITEM_ID = ASSET_ID;
@@ -54,6 +55,10 @@ export const EYE_PROFILE = Object.freeze({
   nocturnalDilate: 0.35,
   nightGlow: 0.12,
   moodTint: "warm_amber",
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
 
 export const EYE_SOCKETS = Object.freeze([
@@ -372,6 +377,8 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
       };
       if (boneName === 'head') {
         // Option B recessed eye socket cavity + solid dark backing (recess >= 1.0 vox)
+        // Near LOD0 = Option 2 (stylized RPG eye: warm sclera/glint + amber iris + dark pupil); Far LOD1 = Option 1
+        const isNearLod = (ctx.lodLevel ?? ctx.lod ?? 0) < 1;
         for (const s of [-1, 1]) {
           for (let oy = 0; oy <= 1; oy++) {
             for (let oz = 0; oz <= 1; oz++) {
@@ -379,8 +386,16 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
               clearSem(s * 4, 74 + oy, 35 + oz);
               clearSem(s * 5, 74 + oy, 35 + oz);
               stampSem(s * 2, 74 + oy, 35 + oz, 0x111014, 1);
-              const isGlint = oy === 1 && oz === 1;
-              stampSem(s * 3, 74 + oy, 35 + oz, isGlint ? 0xf5f0e6 : 0x261c16, 'eye_cornea');
+              let eyeCol;
+              if (isNearLod) {
+                if (oy === 1 && oz === 1) eyeCol = 0xf4eee2; // warm ivory sclera/catchlight
+                else if (oy === 1 && oz === 0) eyeCol = 0x141216; // bounded dark pupil
+                else if (oy === 0 && oz === 1) eyeCol = 0x8c5628; // vivid amber-bay iris
+                else eyeCol = 0x5a361a; // shaded iris
+              } else {
+                eyeCol = (oy === 1 && oz === 1) ? 0xf4eee2 : 0x1c1410;
+              }
+              stampSem(s * 3, 74 + oy, 35 + oz, eyeCol, 'eye_cornea');
             }
             stampSem(s * 3, 74 + oy, 34, 0x111014, 1);
           }
@@ -490,8 +505,6 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
     mouth.dentition(draw, true);
 
     for (const s of [-1, 1]) {
-      draw.point(s * 4, 75, 35, PAL.eyeDark);
-      draw.point(s * 4, 75, 36, PAL.eyeGlint);
       draw.point(s * 2, 66, 47, PAL.maneBlack);
     }
 
@@ -614,8 +627,62 @@ export function buildSteppeWildMustangRig(id = ASSET_ID, ctx = {}) {
   return handle;
 }
 
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'horse_cattle_swine',
+  archetype: 'ungulate_quadruped',
+  intelligenceTier: 'Low',
+  dignityTier: 'SkittishPrey',
+});
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.018,
+  speciesRigTarget: 'quadruped_ungulate_face',
+  speciesClade: 'horse_cattle_swine',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.12,
+      eyeGlowHex: '#e8b24c',
+    },
+  },
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+export const expressionSpec = EXPRESSION_SPEC;
+
 export function buildVisual(ctx = {}) {
   const handle = buildSteppeWildMustangRig(ASSET_ID, ctx);
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.expressionSpec = EXPRESSION_SPEC;
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
     const cancel = ctx.scope.onDispose(dispose);
@@ -659,6 +726,8 @@ const MUSTANG_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
 export const ASSET_ENTRY = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   id: ASSET_ID,
   itemId: ASSET_ID,
   packId: PACK_ID,
@@ -694,6 +763,8 @@ export const ASSET_ENTRY = Object.freeze({
     voxelSizeMeters: VOXEL_SIZE,
     plainNamingVerified: true,
     speciesId: 'steppe_wild_mustang',
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    expressionSpec: EXPRESSION_SPEC,
     animateStates: AVAILABLE_ACTIONS,
   }),
   motionProfile: MOTION_PROFILE,

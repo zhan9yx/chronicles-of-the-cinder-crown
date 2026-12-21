@@ -16,6 +16,7 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 const ASSET_ID = 'cfam_lizardfolk_marsh_stalker';
 const VOXEL_SIZE_METERS = 0.0176;
@@ -94,22 +95,85 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'attack_claw_r',
 ]);
 
+export const NIGHT_EYE_STYLE = Object.freeze({
+  mode: 'luminous_iris_ring',
+  ringHex: '#f5b82e',
+  catchlightHex: '#fff4d2',
+  maxPupilFillRatio: 0.62,
+});
+
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'VerticalSlit',
   nocturnalDilate: true,
   nightGlow: 0.40,
   moodTint: Object.freeze([0.88, 0.72, 0.16]),
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+  nightEyeStyle: NIGHT_EYE_STYLE,
 });
 
 export const INTELLIGENCE_TIER = 'Medium';
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'lizardfolk_reptile',
+  archetype: 'digitigrade_predator',
+  intelligenceTier: 'Medium',
+  dignityTier: 'WildPredator',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EMERGENT_ACTIONS = Object.freeze([
   'doze',
   'sleep',
   'dance',
-  'tantrum',
   'flee_panic',
 ]);
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.0176,
+  speciesRigTarget: 'reptilian_lizardfolk',
+  speciesClade: 'lizardfolk_reptile',
+  eyeLodModes: Object.freeze({
+    nearLod0: 'option_2',
+    farLod1: 'option_1',
+  }),
+  channels: {
+    eyelids: {
+      socketRefs: ['L', 'R'],
+      eyeWidthV: 2,
+      eyeHeightV: 2,
+      recessDepthV: 1,
+      open01: 1.0,
+      lashHex: '#221d1a',
+      eyelidHex: '#7a6654',
+      lashStyle: 'straight_wing',
+    },
+    brows: {
+      bone: 'head',
+      restOffset: { raiseV: 0, tiltDeg: 0 },
+      parts: [
+        { id: 'brow_L', side: 'L', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+        { id: 'brow_R', side: 'R', bone: 'head', widthV: 3, thicknessV: 1, reliefZ: 0, hex: '#7a6654' },
+      ],
+    },
+    mouth: {
+      bone: 'jaw',
+      defaultPose: 'neutral',
+      lipHex: '#5c3c34',
+      backingHex: '#241414',
+      preserveMustache: false,
+    },
+    overlays: {
+      cheekFlush01: 0.0,
+      cheekBounds: null,
+      eyeGlow01: 0.4,
+      eyeGlowHex: '#f5b82e',
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
 
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
@@ -181,6 +245,11 @@ export const EYE_SOCKETS = Object.freeze([
     irisHex: 0xdcb428,
     eyelidHex: 0x3f5e36,
     nocturnal: true,
+    nearLodMode: 'option_2',
+    farLodMode: 'option_1',
+    corneaMaterialId: 30,
+    eyelidMaterialId: 31,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
   Object.freeze({
     side: 'R',
@@ -196,6 +265,11 @@ export const EYE_SOCKETS = Object.freeze([
     irisHex: 0xdcb428,
     eyelidHex: 0x3f5e36,
     nocturnal: true,
+    nearLodMode: 'option_2',
+    farLodMode: 'option_1',
+    corneaMaterialId: 30,
+    eyelidMaterialId: 31,
+    nightEyeStyle: NIGHT_EYE_STYLE,
   }),
 ]);
 export const eyeSockets = EYE_SOCKETS;
@@ -206,8 +280,11 @@ export const MOTION_PROFILE = Object.freeze({
   bendSign: 1,
   attackStyle: 'tail_whip',
   intelligenceTier: INTELLIGENCE_TIER,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
+  nightEyeStyle: NIGHT_EYE_STYLE,
+  expressionSpec: EXPRESSION_SPEC,
   emergentActions: EMERGENT_ACTIONS,
   idle: 'forage',
   strideHz: 1.32,
@@ -966,8 +1043,14 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
   }
 
   const handle = r.complete();
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.nightEyeStyle = NIGHT_EYE_STYLE;
   handle.object3D.userData.voxelStats = handle.stats;
   handle.object3D.userData.familyLook = look;
+  handle.object3D.userData.expressionSpec = EXPRESSION_SPEC;
+  handle.object3D.userData.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.object3D.userData.nightEyeStyle = NIGHT_EYE_STYLE;
   return handle;
 }
 
@@ -1226,7 +1309,10 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: AVAILABLE_ACTIONS,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
+  nightEyeStyle: NIGHT_EYE_STYLE,
+  expressionSpec: EXPRESSION_SPEC,
   intelligenceTier: INTELLIGENCE_TIER,
+  speciesTaxonomy: SPECIES_TAXONOMY,
   emergentActions: EMERGENT_ACTIONS,
   creatureMeta: Object.freeze({
     rigCategory: 'biped',
@@ -1251,7 +1337,10 @@ export const ASSET_ENTRY = Object.freeze({
     animateStates: Object.freeze(['idle', 'walk', 'run', 'swim', 'attack', 'attack_tail_sweep', 'roar']),
     motionFit: MOTION_FIT,
     eyeProfile: EYE_PROFILE,
+    nightEyeStyle: NIGHT_EYE_STYLE,
+    expressionSpec: EXPRESSION_SPEC,
     intelligenceTier: INTELLIGENCE_TIER,
+    speciesTaxonomy: SPECIES_TAXONOMY,
     emergentActions: EMERGENT_ACTIONS,
   }),
   combatStats: Object.freeze({
