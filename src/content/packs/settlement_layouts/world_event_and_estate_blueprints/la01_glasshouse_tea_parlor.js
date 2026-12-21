@@ -25,7 +25,8 @@ import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
-const ID = 'c9_blp_glasshouse_tea_parlor';
+export const entryId = 'c9_blp_glasshouse_tea_parlor';
+const ID = entryId;
 const VS = 1 / 16; // 0.0625m architectural micro-voxel pitch
 const GRADE = 14; // 14 * 0.0625m = 0.875m grounded stone plinth -> minY = -0.875m
 const ORIGIN_Y = -(GRADE * VS);

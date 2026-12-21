@@ -379,11 +379,74 @@
     .asset-list-empty[hidden],
     .asset-item[hidden],
     .ann-badge[hidden],
+    .variant-badge[hidden],
     .audit-idx[hidden],
     .tier-pill[hidden],
     .hidden-entry-banner[hidden],
+    .style-variant-bar[hidden],
+    .style-variant-toggle[hidden],
     .list-header[hidden] {
       display: none;
+    }
+
+    .variant-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.02em;
+      background-color: var(--mg-accent-soft);
+      color: var(--mg-accent);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      flex-shrink: 0;
+    }
+
+    .quick-filter-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .quick-filter-btn {
+      width: 100%;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      background-color: var(--mg-paper);
+      border: 1px solid var(--mg-border);
+      border-radius: 4px;
+      color: var(--mg-ink);
+      cursor: pointer;
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      transition:
+        background-color var(--mg-dur-fast) var(--mg-ease),
+        border-color var(--mg-dur-fast) var(--mg-ease),
+        color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .quick-filter-btn:hover {
+      border-color: var(--mg-accent);
+      color: var(--mg-accent);
+    }
+
+    .quick-filter-btn.active {
+      background-color: var(--mg-accent-soft);
+      border-color: var(--mg-accent);
+      color: var(--mg-accent);
+    }
+
+    .quick-filter-count {
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.9;
     }
 
     .asset-item--replaced {
@@ -625,18 +688,106 @@
       flex-shrink: 0;
     }
 
-    /* Audit-12 floating pill & status banner */
+    /* Audit-12 floating pill, dual-variant bar & status banner */
     .floating-status-row {
       position: absolute;
       top: calc(64px + var(--mg-safe-top));
       left: 50%;
       transform: translateX(-50%);
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
+      justify-content: center;
       gap: 8px;
       z-index: 310;
       pointer-events: none;
       max-width: calc(100% - 28px);
+    }
+
+    .style-variant-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 4px 6px;
+      background-color: rgba(16, 25, 32, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 8px;
+      box-shadow: 0 6px 18px rgba(10, 24, 34, 0.28);
+      pointer-events: auto;
+      max-width: 100%;
+    }
+
+    .style-variant-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px;
+      border-radius: 5px;
+      background-color: rgba(8, 14, 19, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .style-variant-btn {
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      background-color: transparent;
+      color: var(--mg-ink-muted);
+      cursor: pointer;
+      font-size: var(--mg-text-sm);
+      font-weight: 500;
+      white-space: nowrap;
+      transition:
+        background-color var(--mg-dur-fast) var(--mg-ease),
+        border-color var(--mg-dur-fast) var(--mg-ease),
+        color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .style-variant-btn:hover {
+      color: #ffffff;
+      background-color: rgba(255, 255, 255, 0.06);
+    }
+
+    .style-variant-btn.active {
+      background-color: var(--mg-accent-soft);
+      color: var(--mg-accent);
+      border-color: var(--mg-accent);
+      font-weight: 600;
+    }
+
+    .style-variant-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 2px 9px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background-color: rgba(255, 255, 255, 0.06);
+      color: var(--mg-ink);
+    }
+
+    .style-variant-pill[data-tone="standard"] {
+      background-color: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .style-variant-pill[data-tone="pending"] {
+      background-color: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    .style-variant-pill[data-tone="variant-b"] {
+      background-color: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
     }
 
     .audit-status-pill {
@@ -1522,6 +1673,13 @@
           <option value="all">全部预览能力</option>
         </select>
 
+        <div class="quick-filter-row">
+          <button id="btn-filter-dual-variant" class="quick-filter-btn" type="button" aria-pressed="false">
+            <span>双变体建筑</span>
+            <span id="dual-variant-count" class="quick-filter-count">0</span>
+          </button>
+        </div>
+
         <details class="adv-filters">
           <summary><span>按素材包、能力与分类筛选</span><span aria-hidden="true">▾</span></summary>
           <div class="adv-filters-body">
@@ -1591,6 +1749,13 @@
       </header>
 
       <div class="floating-status-row">
+        <div id="style-variant-bar" class="style-variant-bar" role="group" aria-label="建筑风格版本切换" hidden>
+          <div id="style-variant-toggle" class="style-variant-toggle">
+            <button id="btn-style-v1" class="style-variant-btn active" type="button" data-style-variant="v1" aria-pressed="true">版本 1 (主风格)</button>
+            <button id="btn-style-v2" class="style-variant-btn" type="button" data-style-variant="v2" aria-pressed="false">版本 2 (变体 B)</button>
+          </div>
+          <span id="style-variant-pill" class="style-variant-pill" aria-live="polite"></span>
+        </div>
         <div id="audit12-pill" class="audit-status-pill" aria-live="polite">
           <span id="audit12-pill-text">抽检 01/12</span>
           <button id="btn-audit12-exit" class="audit-exit-btn" type="button" title="退出抽检" aria-label="退出抽检">
