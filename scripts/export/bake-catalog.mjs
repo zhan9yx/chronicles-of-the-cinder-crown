@@ -633,6 +633,113 @@ export const SEED_WORLD_GROUPS = Object.freeze({
     'c10_frm_latched_double_wood_gate',
     'c3_gh_furn_shipwheel_brass_lantern_chandelier',
   ]),
+  capital_street_dressing: Object.freeze([
+    // Street lanterns, promenade lamps, lantern arches & braziers (10)
+    'c10_urb_twinarm_iron_lamppost',
+    'c10_urb_bluestone_low_bollard',
+    'c10_urb_brass_windproof_lamp',
+    'c10_urb_beam_paper_lantern_row',
+    'c9_exh_castiron_promenade_lamp',
+    'c9_exh_twin_pillar_lantern_arch',
+    'c8_str_nightlamp_hitching_post',
+    'c10_rdw_night_guide_stone_lantern',
+    'c3_ca_furn_geothermal_slag_brazier_lamp',
+    'c8_war_purifying_brazier_array',
+    // Market stalls, awning booths & street vendors (14)
+    'c10_urb_striped_market_awning',
+    'c10_urb_bamboo_shade_canopy',
+    'c10_urb_slanted_veggie_stall',
+    'c10_urb_bamboo_redfruit_stand',
+    'c10_urb_clayjar_pickle_counter',
+    'c10_urb_cloth_bolt_upright_rack',
+    'c10_urb_salted_fish_drying_rack',
+    'c8_str_dawn_veggie_stalls',
+    'c8_str_used_book_curio_stall',
+    'c8_str_pottery_wicker_stall',
+    'c8_str_flatbread_soup_stall',
+    'c8_str_cobbler_tinker_rig',
+    'c10_rdw_peddler_awning_pack_stall',
+    'c8_fest_spring_tea_tasting_stall',
+    // Crates, barrels, grain sacks, cargo piles & urban clutter (12)
+    'c10_urb_oak_ale_cask_stack',
+    'c10_urb_roped_cargo_crate_pile',
+    'c10_urb_burlap_grain_pallet',
+    'c10_urb_vented_bread_hamper',
+    'c10_urb_ironband_street_bin',
+    'c10_urb_tinbucket_yoke_set',
+    'c10_urb_cobbler_repair_kitbox',
+    'c10_urb_leaning_wall_ladder',
+    'c8_str_backalley_crate_pile',
+    'c8_str_firewood_stack_corner',
+    'c8_war_ordnance_crate_stack',
+    'pi_item_ale_cask',
+    // Merchant carts, handcarts & supply wagons (8)
+    'c10_urb_twowheel_plank_handcart',
+    'c9_exh_caravan_sample_wagon',
+    'c9_exh_charcoal_chestnut_cart',
+    'c11_veh_dwarven_armored_orecart',
+    'c11_veh_birch_carved_outing_cart',
+    'c11_veh_single_axle_mail_gig',
+    'c10_cst_burlap_salt_barrow',
+    'c11_trp_expedition_two_wheel_cart',
+    // Stone benches, tavern tables, chairs & plaza seating (9)
+    'c10_urb_stoneslab_alley_bench',
+    'c9_exh_wrought_seaview_bench',
+    'c9_exh_parasol_cafe_table_set',
+    'c10_rdw_shaded_traveler_bench',
+    'c6_home_patio_tea_table',
+    'c6_home_rattan_rocking_chair',
+    'c3_it_furn_ironbound_pine_feast_bench_table',
+    'c8_fest_autumn_tasting_banquet_table',
+    'c10_urb_bootblack_footrest',
+    // Dry plaza wells, water basins, rain gutters & storm drains (8)
+    'c10_urb_windlass_street_well',
+    'c10_urb_octagonal_water_basin',
+    'c10_urb_rainwater_copper_vat',
+    'c10_urb_irongrate_storm_drain',
+    'c9_exh_stone_dove_water_basin',
+    'c8_str_barrel_rain_gutter',
+    'c10_rdw_roadside_horse_trough',
+    'c10_frm_castiron_lever_pump_well',
+    // Shop signposts, bounty boards, guild steles & civic monuments (10)
+    'c10_urb_stepped_cap_notice_pillar',
+    'c9_exh_wrought_shop_signpost',
+    'c9_exh_tavern_tankard_signrack',
+    'c9_exh_grand_guild_bounty_board',
+    'c9_exh_party_recruit_board',
+    'c9_exh_four_realms_rate_board',
+    'c9_exh_carrier_dove_post_pillar',
+    'c8_str_guild_crest_pillar',
+    'c8_str_sundial_shadow_altar',
+    'c10_rdw_fourway_wood_signpost',
+    // Planters, flowerboxes, heraldic banners & garden arches (10)
+    'c10_urb_claypot_geranium_box',
+    'c10_urb_stone_step_planter_pair',
+    'c10_urb_wicker_flower_basket',
+    'c10_urb_archway_bunting_banner',
+    'c9_exh_stepped_bloom_planter',
+    'c9_exh_vine_trellis_photo_arch',
+    'c8_str_wallbase_planter_steps',
+    'c6_home_herb_wood_planter',
+    'c5_furn_heraldic_tapestry_polearm_rack',
+    'c8_fest_spring_flower_basket_stall',
+    // Harbor moorings, bollards, hoists, forge clutter, weapon racks & barricades (15)
+    'c9_exh_quay_bronze_bollard',
+    'c9_exh_dockside_jib_hoist',
+    'c9_exh_brass_harbor_spyglass',
+    'c10_urb_alley_hitching_bollard',
+    'c6_home_mooring_wood_post',
+    'pi_item_rope_coil',
+    'c10_urb_nightwatch_brass_gong',
+    'c10_frm_stonepost_hitching_rail',
+    'c10_frm_crossed_log_corral_fence',
+    'c11_mch_twin_gear_bellows_forge',
+    'c4_it_furn_halberd_shield_armory_stand',
+    'c10_cst_bamboo_crabpot_stack',
+    'c6_home_net_drying_rack',
+    'c6_homeland_harbor_bronze_anchor_stele',
+    'c4_ms_furn_heraldic_lance_armor_rack',
+  ]),
 });
 
 export function listSeedWorldBundleSpecs() {
@@ -758,7 +865,6 @@ function buildPackSourceStatMap() {
 export async function bakeCatalogBundle(options = {}) {
   const startedAt = Date.now();
   const outDir = path.resolve(options.outDir || DEFAULT_CATALOG_OUT_DIR);
-  fs.mkdirSync(outDir, { recursive: true });
 
   const bundleName = options.bundle || (options.all ? 'all' : 'custom_ids');
   const variant = options.variant === 'v2' || options.variant === 'variantB' ? 'v2' : 'v1';
@@ -767,9 +873,14 @@ export async function bakeCatalogBundle(options = {}) {
   const maxCvoxBytes = options.maxCvoxBytes ?? DEFAULT_CATALOG_MAX_CVOX_BYTES;
   const maxGlbBytes = options.maxGlbBytes ?? DEFAULT_CATALOG_MAX_GLB_BYTES;
   const force = Boolean(options.force);
+  const dryRun = Boolean(options.dryRun);
   const mergeManifest = Boolean(options.mergeManifest);
   const quiet = Boolean(options.quiet);
   const resPrefix = deriveResPrefix(outDir, options.resPrefix || null);
+
+  if (!dryRun) {
+    fs.mkdirSync(outDir, { recursive: true });
+  }
 
   let targetIds = null;
   let groupById = new Map();
@@ -803,6 +914,36 @@ export async function bakeCatalogBundle(options = {}) {
     sampleGroup: groupById.get(t.entryId) || null,
     variant,
   }));
+
+  if (Array.isArray(targetIds)) {
+    const foundSet = new Set(targets.map((t) => t.entryId));
+    const missingIds = targetIds.filter((id) => !foundSet.has(id));
+    if (missingIds.length > 0) {
+      throw new Error(`Unresolved catalog IDs (${missingIds.length}): ${missingIds.slice(0, 10).join(', ')}`);
+    }
+  }
+
+  if (dryRun) {
+    const groupCounts = {};
+    const categoryCounts = {};
+    for (const t of targets) {
+      const g = t.sampleGroup || 'unassigned';
+      groupCounts[g] = (groupCounts[g] || 0) + 1;
+      categoryCounts[t.category] = (categoryCounts[t.category] || 0) + 1;
+    }
+    return {
+      ok: true,
+      dryRun: true,
+      bundle: bundleName,
+      outDir,
+      totalAssets: targets.length,
+      groupCounts,
+      categoryCounts,
+      missingIds: [],
+      failedCount: 0,
+      elapsedMs: Date.now() - startedAt,
+    };
+  }
 
   const packStatMap = buildPackSourceStatMap();
   const cacheIndexPath = path.join(outDir, '.bake-cache-index.json');
@@ -875,16 +1016,38 @@ export async function bakeCatalogBundle(options = {}) {
 
     if (!meta) {
       try {
-        const res = await exportSingleAsset(target, {
-          outDir,
-          meshMode,
-          variant,
-          skipCvox,
-          maxCvoxBytes,
-          maxGlbBytes,
-          resume: !force,
-          quiet,
-        });
+        let res = null;
+        try {
+          res = await exportSingleAsset(target, {
+            outDir,
+            meshMode,
+            variant,
+            skipCvox,
+            maxCvoxBytes,
+            maxGlbBytes,
+            resume: !force,
+            quiet,
+          });
+        } catch (primaryErr) {
+          const msg = String(primaryErr?.message || primaryErr);
+          if (variant === 'v1' && /no VoxelCraftGrid captured/i.test(msg)) {
+            if (!quiet) {
+              console.error(`[bake-catalog] ${id}: v1 lacks VoxelCraftGrid capture; falling back to v2 styleVariant`);
+            }
+            res = await exportSingleAsset({ ...target, variant: 'v2' }, {
+              outDir,
+              meshMode,
+              variant: 'v2',
+              skipCvox,
+              maxCvoxBytes,
+              maxGlbBytes,
+              resume: !force,
+              quiet,
+            });
+          } else {
+            throw primaryErr;
+          }
+        }
         meta = res.meta;
         skipped = Boolean(res.skipped);
         if (packStat) {
@@ -986,6 +1149,7 @@ function parseBakerCliArgs(argv) {
     maxGlbBytes: DEFAULT_CATALOG_MAX_GLB_BYTES,
     resPrefix: null,
     force: false,
+    dryRun: false,
     mergeManifest: false,
     limit: null,
     quiet: false,
@@ -1045,6 +1209,8 @@ function parseBakerCliArgs(argv) {
       args.resPrefix = argv[++i];
     } else if (tok === '--force' || tok === '--no-cache') {
       args.force = true;
+    } else if (tok === '--dry-run') {
+      args.dryRun = true;
     } else if (tok === '--merge') {
       args.mergeManifest = true;
     } else if (tok === '--limit') {
@@ -1089,6 +1255,7 @@ async function runCli() {
     maxGlbBytes: args.maxGlbBytes,
     resPrefix: args.resPrefix,
     force: args.force,
+    dryRun: args.dryRun,
     mergeManifest: args.mergeManifest,
     limit: args.limit,
     quiet: args.quiet,
