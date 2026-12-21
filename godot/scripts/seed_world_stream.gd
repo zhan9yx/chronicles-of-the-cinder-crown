@@ -58,6 +58,7 @@ var _kit_root: Node3D = null
 var _buildings_root: Node3D = null
 var _props_root: Node3D = null
 var _city_dresser: SeedCityDresser = null
+var _hydromill_composer: SeedHydromillSliceComposer = null
 var _terrace_shader_mat: ShaderMaterial = null
 
 var _active_quality_tier: String = "High"
@@ -90,6 +91,13 @@ func clear_world() -> void:
 			remove_child(_hlod)
 		_hlod.free()
 	_hlod = null
+
+	if _hydromill_composer != null and is_instance_valid(_hydromill_composer):
+		_hydromill_composer.clear_slice()
+		if _hydromill_composer.get_parent() == self:
+			remove_child(_hydromill_composer)
+		_hydromill_composer.free()
+	_hydromill_composer = null
 
 	if _city_dresser != null and is_instance_valid(_city_dresser):
 		_city_dresser.clear_dressing()
@@ -156,6 +164,10 @@ func get_hlod() -> MegacityHlod:
 
 func get_city_dresser() -> SeedCityDresser:
 	return _city_dresser
+
+
+func get_hydromill_slice_composer() -> SeedHydromillSliceComposer:
+	return _hydromill_composer
 
 
 func get_terrace_shader_material() -> ShaderMaterial:
@@ -483,6 +495,26 @@ func build_true_scale_world(
 		_record_hydrated_placement(hres, source_counts, false)
 		props_count += 1
 
+	# 7a. Compose the tight, intimate 120m x 125m Hydro-Mill Vertical Slice (5 cohesive
+	#     spatial zones, framing V1 cottages, balustrade overlook, sculpted gorge/sluice
+	#     upgrades & curated hero props — strictly zero BoxMesh & zero overlaps!)
+	_hydromill_composer = SeedHydromillSliceComposer.new()
+	_hydromill_composer.name = "HydromillVerticalSlice"
+	add_child(_hydromill_composer)
+	var slice_world_root: Node3D = get_parent() as Node3D if (get_parent() is Node3D) else self
+	var slice_stats: Dictionary = _hydromill_composer.compose_slice(slice_world_root, effective_hydrator, self)
+	for si_raw: Variant in _hydromill_composer.get_interactables():
+		_interactables.append(si_raw)
+	for sf_raw: Variant in _hydromill_composer.get_fluid_basins():
+		_fluid_basins.append(sf_raw)
+
+	var composer_exclusions: Array[Dictionary] = SeedHydromillSliceComposer.get_framing_building_exclusions()
+	var composer_occupied: Array[Dictionary] = []
+	for cp: Dictionary in _hydromill_composer.get_placed_props():
+		composer_occupied.append({"pos": cp["pos"], "radius": 1.45})
+	for ct: Dictionary in _hydromill_composer.get_placed_trees():
+		composer_occupied.append({"pos": ct["pos"], "radius": 1.85})
+
 	# 7b. Deterministically dress ALL 6 Capital districts + roads + plazas + stairs + quays
 	# with 900+ real catalog street props via SeedCityDresser (MultiMesh + interactive Node3D).
 	_city_dresser = SeedCityDresser.new()
@@ -493,7 +525,9 @@ func build_true_scale_world(
 		plan,
 		_landmarks_map,
 		_terraces_cache,
-		_connectors_cache
+		_connectors_cache,
+		composer_exclusions,
+		composer_occupied
 	)
 	for di_raw: Variant in _city_dresser.get_interactables():
 		_interactables.append(di_raw)
@@ -537,12 +571,15 @@ func build_true_scale_world(
 		"v1_building_count": v1_hydrated_count,
 		"hero_prop_count": props_count,
 		"dressed_prop_count": int(dressing_stats.get("total_props", 0)),
-		"prop_count": props_count + int(dressing_stats.get("total_props", 0)),
+		"slice_curated_prop_count": int(slice_stats.get("curated_prop_count", 0)),
+		"hydromill_slice_total_props": int(dressing_stats.get("hydromill_slice_props", 0)) + int(slice_stats.get("curated_prop_count", 0)),
+		"prop_count": props_count + int(dressing_stats.get("total_props", 0)) + int(slice_stats.get("curated_prop_count", 0)),
 		"curb_segment_count": int(terrain_stats.get("curb_segment_count", 0)),
 		"drain_grate_count": int(terrain_stats.get("drain_grate_count", 0)),
 		"stair_landing_count": int(terrain_stats.get("stair_landing_count", 0)),
 		"cobble_shader_active": bool(terrain_stats.get("cobble_shader_active", false)),
 		"city_dressing": dressing_stats.duplicate(true),
+		"hydromill_slice": slice_stats.duplicate(true),
 		"fluid_basin_count": _fluid_basins.size(),
 		"fluid_source_count": _fluid_sources.size(),
 		"waterwheel_anchor_count": _waterwheel_anchors.size(),
@@ -574,6 +611,7 @@ func build_true_scale_world(
 		"wilds_anchors": _wilds_anchors,
 		"capital_mask_rects": get_capital_mask_rects(),
 		"city_dressing": dressing_stats.duplicate(true),
+		"hydromill_slice": slice_stats.duplicate(true),
 		"stats": stats,
 	}
 	return _last_layout
