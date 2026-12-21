@@ -86,7 +86,7 @@ export const buildingMeta = Object.freeze({
   nameZh: '上台地商贾合院大旅馆',
   zoneId: 'Zone E',
   tierId: 'Tier 3',
-  floors: 4,
+  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 4.25 }), Object.freeze({ floorId: 1, floorY: 4.50, ceilingHeightM: 3.25 }), Object.freeze({ floorId: 2, floorY: 8.00, ceilingHeightM: 3.25 }), Object.freeze({ floorId: 3, floorY: 11.50, ceilingHeightM: 3.25 })]),
   storyHeightsM: Object.freeze([4.5, 3.5, 3.5, 3.5]),
   eaveHeightM: 15.0,
   peakHeightM: 20.0,
@@ -300,7 +300,7 @@ function transformPartHandle(srcHandle, newAssetId, mirrorX, mirrorZ) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},
@@ -446,8 +446,8 @@ function buildWingQuadLower(P, options) {
     g.box(lx - 1, 49, 254, lx + 1, 53, 255, PAL.lanternGlow, 'emissive_rune');
   }
 
-  return buildCraftAssetHandle(`${entryId}_wing_quad_lower`, g, {
-    lodLevel: options.lodLevel ?? 0,
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
+  return buildCraftAssetHandle(`${entryId}_wing_quad_lower`, g, { lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
 }
@@ -499,6 +499,7 @@ function buildWingQuadRoof(P, options) {
   g.box(90, 118, 208, 98, 123, 216, P.ashlarTrim, 'ashlar');
   g.box(93, 123, 211, 95, 127, 213, P.brassGold, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_wing_quad_roof`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -547,6 +548,7 @@ function buildCourtyardFountain(P, options) {
   g.box(cx - 4, 29, cz - 4, cx + 4, 40, cz + 4, P.ashlarMid, 'ashlar');
   g.box(cx - 2, 41, cz - 2, cx + 2, 46, cz + 2, P.brassGold, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_courtyard_fountain`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -598,6 +600,7 @@ function buildSouthLobbyBay(P, options) {
     g.box(62, wy, 119, 65, wy + 30, 121, P.timberMid, 'timber');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_south_lobby_bay`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -635,6 +638,7 @@ function buildNorthBathBay(P, options) {
     g.box(44, wy, 6, 83, wy + 28, 7, PAL.glassTint, 'glass');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_north_bath_bay`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -661,6 +665,7 @@ function buildCenterBayCrown(P, options) {
   g.box(0, 56, 60, 127, 59, 67, P.brassGold, 'brass');
   g.box(62, 59, 62, 65, 63, 65, P.brassGold, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_center_bay_crown`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -692,7 +697,7 @@ function computeAssembledBounds(parts) {
 }
 
 export function buildVisual(ctx = {}) {
-  const options = (ctx && typeof ctx === 'object') ? ctx : {};
+  const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
   const P = makePainters();
 

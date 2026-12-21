@@ -470,6 +470,46 @@ function buildSuspendedBatteringRam(g, pal, isLod1) {
   fillBoxPainted(g, CX - 3, ramCy + 7, 11, CX + 3, ramCy + 10, 13, pal.bronzeBright, 'metal');
 }
 
+
+function ensureKineticChildren(handle, parts) {
+  const root = handle?.object3D;
+  if (!root || !Array.isArray(parts) || parts.length === 0) return handle;
+  if (!Array.isArray(root.children)) root.children = [];
+  const existing = new Set();
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (n.name) existing.add(n.name);
+    if (Array.isArray(n.children)) {
+      for (const c of n.children) walk(c);
+    }
+  };
+  walk(root);
+  for (const p of parts) {
+    if (!p?.node || existing.has(p.node)) continue;
+    const piv = Array.isArray(p.pivot) && p.pivot.length === 3 ? p.pivot : [0, 0, 0];
+    let child;
+    if (typeof root.constructor === 'function' && root.constructor !== Object) {
+      child = new root.constructor();
+      child.name = p.node;
+      child.position.set(piv[0], piv[1], piv[2]);
+    } else {
+      child = {
+        isObject3D: true,
+        type: 'Group',
+        name: p.node,
+        position: { x: piv[0], y: piv[1], z: piv[2] },
+        rotation: { x: 0, y: 0, z: 0 },
+        scale: { x: 1, y: 1, z: 1 },
+        children: [],
+      };
+    }
+    if (typeof root.add === 'function' && child.isObject3D) root.add(child);
+    else root.children.push(child);
+    existing.add(p.node);
+  }
+  return handle;
+}
+
 export function build(idArg = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1;
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
@@ -525,7 +565,7 @@ export function build(idArg = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.kineticParts = kineticParts;
   handle.groundOffsetY = 0;
-  return handle;
+  return ensureKineticChildren(handle, kineticParts);
 }
 
 export const buildVisual = build;

@@ -1,0 +1,142 @@
+{
+  "ticket": "R02A",
+  "module": "desktop_soak_benchmark_r02a",
+  "baseline_sha": "1564dc39426ed35417f3d57844c17180fd47a985",
+  "generatedAt": "2026-12-18",
+  "provenance": "synthetic_sandbox_verification",
+  "hardwareVerified": false,
+  "status": "pending_host_rtx30_measurement",
+  "report": {
+    "provenance": "synthetic_sandbox_verification",
+    "hardwareVerified": false,
+    "status": "pending_host_rtx30_measurement",
+    "missingProofReasons": [
+      "non_host_provenance",
+      "fewer_than_3_independent_host_runs",
+      "long_thermal_soak_not_completed",
+      "gpu_timestamps_unavailable"
+    ],
+    "device": {
+      "gpu": "synthetic_sandbox_no_gpu",
+      "os": "linux-x86_64",
+      "backend": "vulkan",
+      "vramGb": null
+    },
+    "build": {
+      "tag": "v0.1.0-rc1",
+      "baseSha": "1564dc39426ed35417f3d57844c17180fd47a985",
+      "independentRunCount": 0,
+      "longSoakCompleted": false
+    },
+    "sampleCount": 16,
+    "sections": {
+      "frame_ms": {
+        "status": "ok",
+        "count": 16,
+        "unknownCount": 0,
+        "median": 12.6355,
+        "p50": 12.6355,
+        "p95": 16.886,
+        "p99": 16.886,
+        "max": 16.886,
+        "mean": 12.0583,
+        "stddev": 2.6231
+      },
+      "cpu_ms": {
+        "status": "ok",
+        "count": 16,
+        "unknownCount": 0,
+        "median": 6.993,
+        "p50": 6.993,
+        "p95": 9.056,
+        "p99": 9.056,
+        "max": 9.056,
+        "mean": 6.9495,
+        "stddev": 1.5275
+      },
+      "gpu_ms": {
+        "status": "unknown",
+        "count": 0,
+        "unknownCount": 16,
+        "median": null,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null,
+        "mean": null,
+        "stddev": null
+      },
+      "io_ms": {
+        "status": "ok",
+        "count": 16,
+        "unknownCount": 0,
+        "median": 0.4,
+        "p50": 0.4,
+        "p95": 0.95,
+        "p99": 0.95,
+        "max": 0.95,
+        "mean": 0.5375,
+        "stddev": 0.2382
+      },
+      "shader_first_compile_ms": {
+        "status": "ok",
+        "count": 16,
+        "unknownCount": 0,
+        "median": 0,
+        "p50": 0,
+        "p95": 1.8,
+        "p99": 1.8,
+        "max": 1.8,
+        "mean": 0.45,
+        "stddev": 0.7794
+      },
+      "stream_residency_mb": {
+        "status": "ok",
+        "count": 16,
+        "unknownCount": 0,
+        "median": 1810,
+        "p50": 1810,
+        "p95": 2596,
+        "p99": 2596,
+        "max": 2596,
+        "mean": 1810,
+        "stddev": 572.5906
+      },
+      "unified_memory_mb": {
+        "status": "ok",
+        "count": 16,
+        "unknownCount": 0,
+        "median": 2636,
+        "p50": 2636,
+        "p95": 3224,
+        "p99": 3224,
+        "max": 3224,
+        "mean": 2636,
+        "stddev": 429.4182
+      }
+    },
+    "thermalSteadyState": {
+      "status": "ok",
+      "earlyMedianMs": 8.226,
+      "lateMedianMs": 14.736,
+      "driftMs": 6.51,
+      "driftPct": 79.1393,
+      "throttlingDetected": true
+    },
+    "worstFrame": {
+      "frameIndex": 12,
+      "tier": "Ultra",
+      "frameMs": 16.886,
+      "spikeOver50Ms": false
+    },
+    "meets60FpsP95Budget": false,
+    "hostRtx30Commands": [
+      "godot --path godot --script res://tests/live_r02a.gd -- --run=1 --tier=High --warmup=60 --duration=180",
+      "godot --path godot --script res://tests/live_r02a.gd -- --run=2 --tier=High --warmup=60 --duration=180",
+      "godot --path godot --script res://tests/live_r02a.gd -- --run=3 --tier=High --warmup=60 --duration=180",
+      "godot --path godot --script res://tests/live_r02a.gd -- --run=soak --tier=High --duration=7200 --thermal-log"
+    ],
+    "summarySha256": "7166b6a1d3d7683e3e4b0591e12e7531e9817ade2965e0fbc3add53c6a0ac342"
+  },
+  "sha256": "49c5fd3de0c0446b2614de340c85e492a91c74e29642f6cdd5fe3a29c69f501e"
+}

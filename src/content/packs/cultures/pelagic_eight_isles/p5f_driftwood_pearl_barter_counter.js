@@ -191,7 +191,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: 'sock_pearl_display',
       at: Object.freeze([-0.58, 1.08, 0.06]),
-      accepts: Object.freeze(['pearls', 'shells', 'coral']),
+      accepts: Object.freeze(['black_pearl', 'shell_bowl', 'gold_ring', 'jade_pedestal', 'amber_display']),
       clearanceM: Object.freeze([0.46, 0.42, 0.38]),
     }),
     Object.freeze({
@@ -201,6 +201,14 @@ export const atomicSpec = Object.freeze({
       at: Object.freeze([0, 0.62, -0.26]),
       accepts: Object.freeze(['pearls', 'shells', 'coral', 'coins']),
       slots: 8,
+    }),
+    Object.freeze({
+      id: 'barter_counter_surface',
+      kind: 'surface',
+      socket: 'sock_barter_front',
+      at: Object.freeze([0.28, 1.08, 0.06]),
+      accepts: Object.freeze(['shell_bowl', 'black_pearl', 'gold_ring', 'inkwell']),
+      clearanceM: Object.freeze([0.46, 0.28, 0.36]),
     }),
     Object.freeze({
       id: 'light_shell_lantern',
@@ -546,6 +554,7 @@ function makeKineticChild(name, grid, worldPos, lodStep) {
     pivot: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     buffers,
+    stats: meshed.stats,
     children: [],
   };
 }
@@ -601,6 +610,49 @@ function buildScaleBeamChild(lodStep) {
   );
 }
 
+
+function countMeshEvidence(node) {
+  let vertexCount = 0;
+  let drawCalls = 0;
+  const seen = new Set();
+  function walk(n) {
+    if (!n || typeof n !== 'object' || seen.has(n)) return;
+    seen.add(n);
+    if (n.stats && Number.isFinite(n.stats.vertexCount) && Number.isFinite(n.stats.drawCalls)) {
+      vertexCount += n.stats.vertexCount;
+      drawCalls += n.stats.drawCalls;
+    } else if (Array.isArray(n.buffers)) {
+      for (const b of n.buffers) {
+        if (!b || typeof b !== 'object') continue;
+        const vc = typeof b.vertexCount === 'number' && b.vertexCount > 0
+          ? b.vertexCount
+          : (b.positions?.length ? Math.floor(b.positions.length / 3)
+            : (b.position?.length ? Math.floor(b.position.length / 3)
+              : (b.geometry?.attributes?.position?.count || 0)));
+        if (vc > 0) {
+          vertexCount += vc;
+          drawCalls += 1;
+        }
+      }
+    }
+    const pos = n.geometry?.attributes?.position;
+    if (pos) {
+      const cnt = typeof pos.count === 'number' && pos.count > 0
+        ? pos.count
+        : (pos.array?.length ? Math.floor(pos.array.length / (pos.itemSize || 3)) : 0);
+      if (cnt > 0) {
+        vertexCount += cnt;
+        drawCalls += 1;
+      }
+    }
+    if (Array.isArray(n.children)) {
+      for (const c of n.children) walk(c);
+    }
+  }
+  walk(node);
+  return { vertexCount, drawCalls };
+}
+
 export function build(id = entryId, ctx = {}) {
   const lod = Number(ctx?.lodLevel ?? ctx?.lod ?? 0);
   const lodStep = lod >= 1 ? 2 : 1;
@@ -632,6 +684,7 @@ export function build(id = entryId, ctx = {}) {
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     buffers: rootBuffers,
+    stats: meshed.stats,
     children,
   };
 
@@ -641,7 +694,8 @@ export function build(id = entryId, ctx = {}) {
     lod,
     groundOffsetY: 0,
     bounds: meshed.bounds,
-    stats: { voxelSizeMeters: VS * lodStep },
+    craftTier: 'v3_mastercraft',
+    stats: { voxelSizeMeters: VS * lodStep, ...countMeshEvidence(object3D) },
     spec,
     furnishingMeta,
     atomicSpec,

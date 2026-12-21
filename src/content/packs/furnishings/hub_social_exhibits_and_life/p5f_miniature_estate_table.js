@@ -224,6 +224,14 @@ export const atomicSpec = Object.freeze({
             at: Object.freeze([0, wy(52), 0]),
         }),
         Object.freeze({
+            id: 'miniature_estate_model_display',
+            kind: 'display',
+            socket: 'sock_estate_front_inspect',
+            at: Object.freeze([0, wy(52), 0]),
+            clearanceM: Object.freeze([1.60, 0.42, 0.90]),
+            accepts: Object.freeze(['compass', 'astrolabe', 'document', 'scroll', 'artisan_curio', 'trophy']),
+        }),
+        Object.freeze({
             id: 'estate_blueprint_storage',
             kind: 'storage',
             socket: 'sock_estate_blueprint_drawer',

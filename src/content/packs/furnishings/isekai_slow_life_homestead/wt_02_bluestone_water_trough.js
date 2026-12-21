@@ -117,6 +117,26 @@ export const fluidSources = Object.freeze([
   }),
 ]);
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'bluestone_trough_water',
+      kind: 'water',
+      socket: 'sock_c6_home_bluestone_water_trough_pump_fresh_water',
+      at: localPos(62, RIM_VY, 34),
+    }),
+    Object.freeze({
+      id: 'bluestone_trough_supply_storage',
+      kind: 'storage',
+      socket: 'sock_c6_home_bluestone_water_trough_pump_fresh_water',
+      at: localPos(62, RIM_VY, 34),
+      slots: 2,
+      accepts: Object.freeze(['bowl', 'cup', 'bottle']),
+    }),
+  ]),
+});
+
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   waterCavities: Object.freeze([WATER_BASIN]),

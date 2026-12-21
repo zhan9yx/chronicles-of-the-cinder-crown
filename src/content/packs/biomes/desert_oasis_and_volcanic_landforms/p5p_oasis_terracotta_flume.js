@@ -172,7 +172,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_c10_dsv_flume_cistern',
             at: Object.freeze([wx(49.5), wy(39), wz(25)]),
             clearanceM: Object.freeze([0.4, 0.35, 0.35]),
-            accepts: Object.freeze(['clay_jug', 'gourd_flask', 'bronze_dipper']),
+            accepts: Object.freeze(['clay_jug', 'gourd_flask', 'bronze_dipper', 'pitcher', 'carafe', 'flask', 'wooden_bucket', 'watering_can']),
         }),
         Object.freeze({
             id: 'oasis_sluice_gate_control',

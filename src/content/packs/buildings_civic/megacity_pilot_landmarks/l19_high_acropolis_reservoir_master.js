@@ -72,7 +72,7 @@ export const buildingMeta = Object.freeze({
   nameZh: '上城高位蓄水池与总放水闸房',
   zoneId: 'Zone F',
   tierId: 'Tier 5',
-  floors: 1,
+  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 6.25 })]),
   storyHeightsM: Object.freeze([6.5]),
   eaveHeightM: 6.5,
   peakHeightM: 8.0,
@@ -281,7 +281,7 @@ function transformPartHandle(srcHandle, newAssetId, mirrorX, mirrorZ) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},
@@ -372,8 +372,8 @@ function buildReservoirBasinQuad(P, options) {
   g.box(64, 105, 64, 95, 114, 255, P.ashlarBright, 'ashlar');
   g.box(96, 105, 64, 255, 114, 95, P.ashlarBright, 'ashlar');
 
-  return buildCraftAssetHandle(`${entryId}_basin_quad_nw`, g, {
-    lodLevel: options.lodLevel ?? 0,
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
+  return buildCraftAssetHandle(`${entryId}_basin_quad_nw`, g, { lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
 }
@@ -401,6 +401,7 @@ function buildOuterRampartSide(P, options) {
     g.box(0, 115, z, 18, 122, z + 18, P.ashlarBright, 'ashlar');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_outer_rampart_side`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -424,6 +425,7 @@ function buildOuterRampartCorner(P, options) {
   g.box(52, 117, 52, 75, 121, 75, P.ironDark, 'iron');
   g.box(56, 122, 56, 71, 127, 71, PAL.beaconGlow, 'emissive_rune');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_outer_rampart_corner`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -460,6 +462,7 @@ function buildNorthSpringIntake(P, options) {
   }
   g.box(92, 125, 60, 163, 127, 67, P.brassGold, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_north_spring_intake`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -502,6 +505,7 @@ function buildSouthMasterSluiceHouse(P, options) {
   }
   g.box(24, 125, 60, 231, 127, 67, P.brassGold, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_south_master_sluice_house`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -524,6 +528,7 @@ function buildMasterSluiceGate(P, options) {
   // Central lifting rack stem
   g.box(29, 58, 6, 34, 63, 9, P.brassGold, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_kp_master_reservoir_sluice_gate`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -556,6 +561,7 @@ function buildSluiceGovernorRotor(P, options) {
     }
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_hr_reservoir_sluice_governor`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -587,7 +593,7 @@ function computeAssembledBounds(parts) {
 }
 
 export function buildVisual(ctx = {}) {
-  const options = (ctx && typeof ctx === 'object') ? ctx : {};
+  const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
   const P = makePainters();
 

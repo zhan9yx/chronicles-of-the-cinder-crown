@@ -112,6 +112,25 @@ export const facilities = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'brick_dome_bread_oven_station',
+      kind: 'station',
+      domain: 'baking',
+      socket: 'c4_ms_furn_brick_dome_bread_oven_sock_baker_peel_front',
+      at: localPos(OCX, 40, 74),
+    }),
+    Object.freeze({
+      id: 'brick_dome_bread_oven_light',
+      kind: 'light',
+      socket: 'c4_ms_furn_brick_dome_bread_oven_sock_baker_peel_front',
+      at: localPos(OCX, 45, 56),
+    }),
+  ]),
+});
+
 export const ovenSpec = Object.freeze({
   id: ITEM_ID,
   kind: 'woodfired_bread_oven',

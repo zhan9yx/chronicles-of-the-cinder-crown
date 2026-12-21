@@ -75,6 +75,25 @@ const FLUE_CHANNEL = Object.freeze({
   }),
 });
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'tavern_roasting_hearth_station',
+      kind: 'station',
+      domain: 'cooking',
+      socket: 'sock_c1_furn_roasting_spit_tavern_hearth_turn_spit',
+      at: localPos(CX, SPIT_VY, SPIT_VZ),
+    }),
+    Object.freeze({
+      id: 'tavern_roasting_hearth_light',
+      kind: 'light',
+      socket: 'sock_c1_furn_roasting_spit_tavern_hearth_warm_hands',
+      at: localPos(CX, 20, 29),
+    }),
+  ]),
+});
+
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   flueChannels: Object.freeze([FLUE_CHANNEL]),

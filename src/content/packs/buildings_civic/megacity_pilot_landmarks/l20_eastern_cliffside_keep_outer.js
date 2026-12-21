@@ -76,7 +76,7 @@ export const buildingMeta = Object.freeze({
   nameZh: '东悬崖主堡要塞与外山脊城防',
   zoneId: 'Zone F',
   tierId: 'Tier 5',
-  floors: 4,
+  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 7.25 }), Object.freeze({ floorId: 1, floorY: 7.50, ceilingHeightM: 6.75 }), Object.freeze({ floorId: 2, floorY: 14.50, ceilingHeightM: 6.75 }), Object.freeze({ floorId: 3, floorY: 21.50, ceilingHeightM: 10.25 })]),
   storyHeightsM: Object.freeze([7.5, 7.0, 7.0, 10.5]),
   eaveHeightM: 24.0,
   peakHeightM: 32.0,
@@ -264,7 +264,7 @@ function transformPartHandle(srcHandle, newAssetId, mirrorX, mirrorZ) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},
@@ -370,8 +370,8 @@ function buildDonjonLower(P, options) {
     g.clearBox(220, 144, uz - 2, 244, 196, uz + 2);
   }
 
-  return buildCraftAssetHandle(`${entryId}_donjon_lower`, g, {
-    lodLevel: options.lodLevel ?? 0,
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
+  return buildCraftAssetHandle(`${entryId}_donjon_lower`, g, { lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
 }
@@ -424,6 +424,7 @@ function buildDonjonUpper(P, options) {
   g.box(124, 242, 124, 132, 255, 132, P.brassGold, 'brass');
   g.box(126, 246, 126, 130, 251, 130, PAL.beaconGlow, 'emissive_rune');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_donjon_upper`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -462,6 +463,7 @@ function buildBaileyCisternCourt(P, options) {
   g.box(cx - 28, 46, cz - 4, cx + 28, 52, cz + 4, P.timberDark, 'timber');
   g.box(cx - 20, 34, cz - 2, cx + 20, 38, cz + 2, P.ironDark, 'iron');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_bailey_cistern_court`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -507,6 +509,7 @@ function buildSouthGatehouse(P, options) {
   }
   g.box(114, 136, 125, 142, 168, 127, P.brassGold, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_south_gatehouse`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -540,6 +543,7 @@ function buildOuterCornerBastion(P, options) {
   }
   g.box(117, 251, 117, 123, 255, 123, P.brassGold, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_outer_bastion_nw`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -571,6 +575,7 @@ function buildOuterCurtainWallSide(P, options) {
     g.box(0, 207, z, 20, 223, z + 20, P.ashlarBright, 'ashlar');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_outer_curtain_wall_w`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -602,6 +607,7 @@ function buildOuterCurtainWallNorth(P, options) {
     g.box(x, 207, 0, x + 20, 223, 20, P.ashlarBright, 'ashlar');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_outer_curtain_wall_n`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -628,6 +634,7 @@ function buildKeepPortcullis(P, options) {
     }
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_kp_keep_gatehouse_portcullis`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -659,7 +666,7 @@ function computeAssembledBounds(parts) {
 }
 
 export function buildVisual(ctx = {}) {
-  const options = (ctx && typeof ctx === 'object') ? ctx : {};
+  const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
   const P = makePainters();
 

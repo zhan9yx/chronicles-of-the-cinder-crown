@@ -161,7 +161,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_net_rack_front',
       at: Object.freeze([0.0, BEAM_BOTTOM_Y, 0.0]),
       clearanceM: Object.freeze([1.8, 0.96, 0.42]),
-      accepts: Object.freeze(['fishing_net', 'hemp_rope', 'float_line', 'drying_kelp']),
+      accepts: Object.freeze(['fish', 'seafood', 'anchor', 'nautical', 'crab', 'clam']),
     }),
     Object.freeze({
       id: 'surface_mending_bench',

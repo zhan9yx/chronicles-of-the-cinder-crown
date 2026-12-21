@@ -112,6 +112,32 @@ export const machineSpec = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'cooking_hearth',
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'c8_fest_summer_bonfire_dance_arena_sock_main',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.2 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.5, z: 1.1 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.4 }) }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'bonfire_hearth_station',
+      kind: 'station',
+      domain: 'bonfire_hearth',
+      socket: 'c8_fest_summer_bonfire_dance_arena_sock_main',
+      at: Object.freeze([0, 0.5, 0]),
+    }),
+  ]),
+});
+
+
 export const spec = Object.freeze({
   id: ITEM_ID,
   name: '篝火舞会圈',
@@ -527,6 +553,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     facilities,
     clothParts,
     kineticParts,
+    furnishingMeta,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
@@ -539,6 +567,8 @@ export default Object.freeze({
   facilities,
   machineSpec,
   kineticParts,
+  furnishingMeta,
+  atomicSpec,
   spec,
   build,
 });

@@ -226,7 +226,7 @@ export const atomicSpec = Object.freeze({
       socket: 'socket_stow_gear',
       at: Object.freeze([wx(26), wy(88), wz(13)]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['cloak', 'cape', 'coat', 'hat', 'scarf', 'satchel']),
+      accepts: Object.freeze(['pouch', 'lantern', 'lantern_small', 'key', 'badge', 'emblem']),
       clearanceM: Object.freeze([0.36, 0.86, 0.22]),
     }),
     Object.freeze({
@@ -235,7 +235,7 @@ export const atomicSpec = Object.freeze({
       socket: 'socket_stow_gear',
       at: Object.freeze([wx(56), wy(88), wz(13)]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['cloak', 'cape', 'coat', 'hat', 'scarf', 'satchel']),
+      accepts: Object.freeze(['pouch', 'lantern', 'lantern_small', 'key', 'badge', 'emblem']),
       clearanceM: Object.freeze([0.36, 0.86, 0.22]),
     }),
     Object.freeze({

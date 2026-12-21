@@ -51,6 +51,26 @@ export function computeMassScale(heightM, lengthM) {
   return round3(Math.max(0.5, Math.min(2.2, (h * l) ** 0.28)));
 }
 
+/** Deterministic biological clade taxonomy for attack kinematic differentiation. */
+export function inferClade(id = '', rigType = '', archetype = '') {
+  const s = String(id || '').toLowerCase();
+  const rawArch = String(rigType || archetype || '');
+  if (/(?:wolf|fox|hound|dog|warg)/.test(s)) return 'canid';
+  if (/(?:bear|strigibear)/.test(s)) return 'ursine';
+  if (/(?:deer|stag|elk|moose)/.test(s)) return 'cervid';
+  if (/(?:boar|piglet)/.test(s) || /(?:^|_)pig(?:_|$)/.test(s)) return 'suine';
+  if (/(?:cattle|buffalo|bison|sheep|goat|rhino)/.test(s) || /(?:^|_)(?:cow|ox|bull|ram)(?:_|$)/.test(s)) return 'bovid_caprine';
+  if (/(?:horse|donkey|pony|mule)/.test(s)) return 'equine';
+  if (/(?:duck|crane|sparrow|chicken|goose|owl|eagle|hawk|falcon|bird|harpy|wyvern)/.test(s) ||
+      /(?:^|_)hen(?:_|$)/.test(s) || rawArch === 'avian' || rawArch === 'avian_winged') return 'avian';
+  if (/(?:frog|toad)/.test(s)) return 'amphibian';
+  if (/(?:spider|crab|scorpion|mantis|beetle)/.test(s) || rawArch === 'arachnid' || rawArch === 'crustacean_arachnid') return 'arachnid';
+  if (/(?:ogre|troll|cyclops|colossus|giant)/.test(s)) return 'brute_colossus';
+  if (/(?:goblin|kobold|orc|boarfolk|bandit|human|elf|dwarf|skeleton)/.test(s) || rawArch === 'biped') return 'humanoid';
+  if (/(?:slime|ghost|elemental)/.test(s) || rawArch === 'floating_ethereal' || rawArch === 'slime_elemental') return 'slime_ethereal';
+  return rawArch || 'other';
+}
+
 /** Deterministic clade-to-AttackStyle inference when an entry does not explicitly set attackStyle. */
 export function inferAttackStyle(id = '', archetype = '', preset = '', idle = '', massScale = 1.0) {
   const s = String(id || '').toLowerCase();
@@ -132,7 +152,8 @@ export function motionDNA(profile = {}, rigType, meta = null) {
   const idHint = meta?.id ?? meta?.assetId ?? profile.assetId ?? profile.id ?? '';
   const presetHint = meta?.preset ?? profile.preset ?? '';
   const idleHint = profile.idle ?? baseLoc.idle ?? defaults.idle;
-  const attackStyle = profile.attackStyle ?? inferAttackStyle(idHint, type, presetHint, idleHint, massScale);
+  const inferArch = rigType === 'winged_drake' ? 'winged_drake' : type;
+  const attackStyle = profile.attackStyle ?? inferAttackStyle(idHint, inferArch, presetHint, idleHint, massScale);
 
   const styleKin = attackStyle ? ATTACK_STYLES[attackStyle] : null;
   const dna = { ...defaults, ...baseLoc, ...profile, archetype: type, massScale };
@@ -140,6 +161,7 @@ export function motionDNA(profile = {}, rigType, meta = null) {
   if (heightM !== null) dna.heightM = heightM;
   if (lengthM !== null) dna.lengthM = lengthM;
   if (attackStyle) dna.attackStyle = attackStyle;
+  dna.clade = inferClade(idHint, rigType, type);
 
   // Apply bounded massScale timing modulation across both default and explicit pack timings.
   const clampTime = v => round3(Math.max(0.12, Math.min(1.25, v)));

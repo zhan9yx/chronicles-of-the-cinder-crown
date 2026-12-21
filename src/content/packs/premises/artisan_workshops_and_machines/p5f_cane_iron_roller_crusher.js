@@ -125,6 +125,8 @@ export const kineticParts = Object.freeze([
     Object.freeze({
         node: GEAR_NODE,
         mode: 'gear',
+        source: FLYWHEEL_NODE,
+        ratio: -1.0,
         axis: Object.freeze([1, 0, 0]),
         speed: -1.1,
         teeth: 12,

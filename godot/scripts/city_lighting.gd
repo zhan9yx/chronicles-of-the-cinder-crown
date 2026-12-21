@@ -1,0 +1,500 @@
+class_name CityLighting
+extends Node
+
+## Ticket 409B: Megacity lighting, platform GI backend selection, height-stratified
+## aerial perspective (distance_haze.gdshader), and water reflection profile controller.
+## Anchored to docs/city_bibles/pilot/site_plan_metrics.json (Zones A..F, Tiers 0..5,
+## 7 view cones V1..V7, landmarks L01..L20 up to 184m crown elevation).
+
+const MAX_HAZE_OPACITY_HARD_LIMIT: float = 0.715
+const DISTANCE_HAZE_SHADER_PATH: String = "res://shaders/distance_haze.gdshader"
+
+const ZONE_PROFILES: Dictionary = {
+	"A": {
+		"zone": "A",
+		"name": "Sea Gate, Harbor Bay and West Ship Locks",
+		"datum_y_m": 0.0,
+		"base_humidity": 0.58,
+		"ambient_tint": Color(0.66, 0.76, 0.86, 1.0),
+		"sun_tint_mul": Color(1.00, 0.98, 0.95, 1.0),
+		"water_wall_reflection": 0.68,
+		"water_sky_reflection": 0.82,
+		"landmarks": ["L01", "L02", "L03", "L04"],
+		"silhouette_boost": 0.62,
+	},
+	"B": {
+		"zone": "B",
+		"name": "Port Market and Customs Quays",
+		"datum_y_m": 12.0,
+		"base_humidity": 0.48,
+		"ambient_tint": Color(0.76, 0.74, 0.70, 1.0),
+		"sun_tint_mul": Color(1.00, 0.96, 0.90, 1.0),
+		"water_wall_reflection": 0.72,
+		"water_sky_reflection": 0.74,
+		"landmarks": ["L05", "L06", "L07"],
+		"silhouette_boost": 0.64,
+	},
+	"C": {
+		"zone": "C",
+		"name": "West-NW River Gorge, Twin Aqueducts and Hydro-Mill Belt",
+		"datum_y_m": 38.0,
+		"base_humidity": 0.62,
+		"ambient_tint": Color(0.62, 0.72, 0.78, 1.0),
+		"sun_tint_mul": Color(0.96, 0.97, 1.00, 1.0),
+		"water_wall_reflection": 0.80,
+		"water_sky_reflection": 0.58,
+		"landmarks": ["L08", "L09", "L10", "L11"],
+		"silhouette_boost": 0.68,
+	},
+	"D": {
+		"zone": "D",
+		"name": "Terraced Artisan and Guild Town",
+		"datum_y_m": 58.0,
+		"base_humidity": 0.36,
+		"ambient_tint": Color(0.80, 0.76, 0.70, 1.0),
+		"sun_tint_mul": Color(1.00, 0.97, 0.92, 1.0),
+		"water_wall_reflection": 0.54,
+		"water_sky_reflection": 0.64,
+		"landmarks": ["L12", "L13", "L14"],
+		"silhouette_boost": 0.66,
+	},
+	"E": {
+		"zone": "E",
+		"name": "Inner Rampart and Merchant Upper Terrace",
+		"datum_y_m": 78.0,
+		"base_humidity": 0.28,
+		"ambient_tint": Color(0.74, 0.78, 0.84, 1.0),
+		"sun_tint_mul": Color(1.00, 0.99, 0.96, 1.0),
+		"water_wall_reflection": 0.48,
+		"water_sky_reflection": 0.76,
+		"landmarks": ["L15", "L16"],
+		"silhouette_boost": 0.70,
+	},
+	"F": {
+		"zone": "F",
+		"name": "Acropolis Civic Plaza, Domed Hall, Spires and High Reservoir",
+		"datum_y_m": 136.0,
+		"base_humidity": 0.22,
+		"ambient_tint": Color(0.72, 0.80, 0.92, 1.0),
+		"sun_tint_mul": Color(1.00, 1.00, 0.98, 1.0),
+		"water_wall_reflection": 0.62,
+		"water_sky_reflection": 0.88,
+		"landmarks": ["L17", "L18", "L19", "L20"],
+		"silhouette_boost": 0.76,
+	},
+}
+
+const WEATHER_PROFILES: Dictionary = {
+	"clear": {
+		"sun_elevation_deg": 48.0,
+		"sun_azimuth_deg": 138.0,
+		"sun_energy": 1.35,
+		"sun_color": Color(1.00, 0.96, 0.88, 1.0),
+		"ambient_energy": 0.42,
+		"humidity_add": 0.0,
+		"density_base": 0.00042,
+		"height_falloff": 0.015,
+		"mie_g": 0.74,
+		"max_haze_opacity": 0.56,
+		"rayleigh_color": Color(0.50, 0.70, 0.92, 1.0),
+		"mie_color": Color(0.98, 0.88, 0.72, 1.0),
+		"horizon_tint": Color(0.68, 0.80, 0.92, 1.0),
+	},
+	"overcast": {
+		"sun_elevation_deg": 40.0,
+		"sun_azimuth_deg": 145.0,
+		"sun_energy": 0.72,
+		"sun_color": Color(0.84, 0.87, 0.92, 1.0),
+		"ambient_energy": 0.62,
+		"humidity_add": 0.22,
+		"density_base": 0.00062,
+		"height_falloff": 0.013,
+		"mie_g": 0.64,
+		"max_haze_opacity": 0.64,
+		"rayleigh_color": Color(0.58, 0.64, 0.72, 1.0),
+		"mie_color": Color(0.76, 0.78, 0.82, 1.0),
+		"horizon_tint": Color(0.66, 0.70, 0.76, 1.0),
+	},
+	"rain": {
+		"sun_elevation_deg": 32.0,
+		"sun_azimuth_deg": 152.0,
+		"sun_energy": 0.54,
+		"sun_color": Color(0.76, 0.82, 0.90, 1.0),
+		"ambient_energy": 0.58,
+		"humidity_add": 0.36,
+		"density_base": 0.00078,
+		"height_falloff": 0.011,
+		"mie_g": 0.68,
+		"max_haze_opacity": 0.68,
+		"rayleigh_color": Color(0.46, 0.54, 0.64, 1.0),
+		"mie_color": Color(0.68, 0.74, 0.80, 1.0),
+		"horizon_tint": Color(0.56, 0.63, 0.70, 1.0),
+	},
+	"mist": {
+		"sun_elevation_deg": 24.0,
+		"sun_azimuth_deg": 112.0,
+		"sun_energy": 0.82,
+		"sun_color": Color(0.95, 0.91, 0.84, 1.0),
+		"ambient_energy": 0.56,
+		"humidity_add": 0.40,
+		"density_base": 0.00086,
+		"height_falloff": 0.018,
+		"mie_g": 0.80,
+		"max_haze_opacity": 0.70,
+		"rayleigh_color": Color(0.62, 0.72, 0.82, 1.0),
+		"mie_color": Color(0.92, 0.86, 0.76, 1.0),
+		"horizon_tint": Color(0.72, 0.78, 0.84, 1.0),
+	},
+	"storm": {
+		"sun_elevation_deg": 22.0,
+		"sun_azimuth_deg": 168.0,
+		"sun_energy": 0.38,
+		"sun_color": Color(0.64, 0.72, 0.84, 1.0),
+		"ambient_energy": 0.44,
+		"humidity_add": 0.44,
+		"density_base": 0.00092,
+		"height_falloff": 0.010,
+		"mie_g": 0.62,
+		"max_haze_opacity": 0.71,
+		"rayleigh_color": Color(0.32, 0.39, 0.48, 1.0),
+		"mie_color": Color(0.54, 0.60, 0.68, 1.0),
+		"horizon_tint": Color(0.40, 0.46, 0.54, 1.0),
+	},
+	"dusk": {
+		"sun_elevation_deg": 11.0,
+		"sun_azimuth_deg": 248.0,
+		"sun_energy": 0.92,
+		"sun_color": Color(1.00, 0.64, 0.38, 1.0),
+		"ambient_energy": 0.34,
+		"humidity_add": 0.14,
+		"density_base": 0.00058,
+		"height_falloff": 0.014,
+		"mie_g": 0.84,
+		"max_haze_opacity": 0.63,
+		"rayleigh_color": Color(0.38, 0.46, 0.68, 1.0),
+		"mie_color": Color(1.00, 0.58, 0.30, 1.0),
+		"horizon_tint": Color(0.76, 0.52, 0.44, 1.0),
+	},
+}
+
+var _last_profile: Dictionary = {}
+
+
+static func normalize_zone(zone: String) -> String:
+	var s: String = zone.strip_edges().to_upper()
+	if s.begins_with("ZONE "):
+		s = s.substr(5).strip_edges()
+	if ZONE_PROFILES.has(s):
+		return s
+	return "A"
+
+
+static func normalize_weather(weather: String) -> String:
+	var s: String = weather.strip_edges().to_lower()
+	if WEATHER_PROFILES.has(s):
+		return s
+	return "clear"
+
+
+static func normalize_platform(platform: String) -> String:
+	var s: String = platform.strip_edges().to_lower()
+	if s in ["vulkan", "d3d12", "metal"]:
+		return s
+	return "vulkan"
+
+
+static func quality_tier_to_int(tier: String) -> int:
+	var norm: String = ShadowZones.normalize_tier(tier)
+	match norm:
+		"low":
+			return 0
+		"med":
+			return 1
+		"high":
+			return 2
+		"ultra":
+			return 3
+		_:
+			return 2
+
+
+func compare_gi_backends(platform: String, tier: String) -> Dictionary:
+	var plat: String = normalize_platform(platform)
+	var norm_tier: String = ShadowZones.normalize_tier(tier)
+	var tier_idx: int = quality_tier_to_int(norm_tier)
+
+	var sdfgi_supported: bool = (plat == "vulkan" or plat == "d3d12") and tier_idx >= 2
+	var voxelgi_supported: bool = tier_idx >= 1
+	var lightmap_supported: bool = true
+	var probe_supported: bool = true
+
+	var sdfgi_score: float = 0.0
+	if sdfgi_supported:
+		sdfgi_score = 92.0 if (plat == "vulkan" and tier_idx == 3) else (84.0 if plat == "vulkan" else 76.0)
+	var voxelgi_score: float = 0.0
+	if voxelgi_supported:
+		voxelgi_score = 86.0 if (plat == "d3d12" and tier_idx >= 2) else (80.0 if tier_idx >= 2 else 74.0)
+	var lightmap_score: float = 82.0 if (plat == "metal" or tier_idx == 0) else 72.0
+	var probe_score: float = 78.0
+
+	var candidates: Array = [
+		{
+			"backend": "SDFGI",
+			"supported": sdfgi_supported,
+			"gi_leak_risk": "low_with_cascade_clamp",
+			"temporal_ghosting_risk": "moderate_on_fast_pan",
+			"estimated_gpu_ms": 2.4 if tier_idx == 3 else 1.8,
+			"recommended_role": "dynamic_exterior_megacity_bounce",
+			"score": sdfgi_score,
+		},
+		{
+			"backend": "VoxelGI",
+			"supported": voxelgi_supported,
+			"gi_leak_risk": "low_in_bounded_interiors",
+			"temporal_ghosting_risk": "very_low",
+			"estimated_gpu_ms": 1.6 if tier_idx >= 2 else 1.1,
+			"recommended_role": "interior_halls_and_gorge_canyons",
+			"score": voxelgi_score,
+		},
+		{
+			"backend": "LightmapGI",
+			"supported": lightmap_supported,
+			"gi_leak_risk": "minimal",
+			"temporal_ghosting_risk": "none",
+			"estimated_gpu_ms": 0.35,
+			"recommended_role": "static_terraces_and_low_or_metal_primary",
+			"score": lightmap_score,
+		},
+		{
+			"backend": "ReflectionProbe+LightProbe",
+			"supported": probe_supported,
+			"gi_leak_risk": "minimal_box_projected",
+			"temporal_ghosting_risk": "none",
+			"estimated_gpu_ms": 0.45,
+			"recommended_role": "harbor_water_walls_and_sky_specular_fallback",
+			"score": probe_score,
+		},
+	]
+
+	var selected_primary: String = "LightmapGI"
+	var selected_fallback: String = "ReflectionProbe+LightProbe"
+	if plat == "metal":
+		selected_primary = "LightmapGI"
+		selected_fallback = "VoxelGI" if voxelgi_supported else "ReflectionProbe+LightProbe"
+	elif tier_idx == 0:
+		selected_primary = "LightmapGI"
+		selected_fallback = "ReflectionProbe+LightProbe"
+	elif plat == "vulkan" and tier_idx >= 2:
+		selected_primary = "SDFGI"
+		selected_fallback = "VoxelGI"
+	elif plat == "d3d12" and tier_idx >= 2:
+		selected_primary = "VoxelGI"
+		selected_fallback = "LightmapGI"
+	else:
+		selected_primary = "VoxelGI"
+		selected_fallback = "LightmapGI"
+
+	return {
+		"platform": plat,
+		"tier": norm_tier,
+		"candidates": candidates,
+		"selected_primary": selected_primary,
+		"selected_fallback": selected_fallback,
+		"probe_policy": {
+			"reflection_probe_enabled": true,
+			"light_probe_enabled": true,
+			"water_wall_and_sky_capture": true,
+		},
+		"gameplay_invariant": true,
+	}
+
+
+func evaluate_haze_at_distance(
+	haze_params: Dictionary,
+	distance_m: float,
+	altitude_m: float,
+	is_silhouette_edge: bool = true
+) -> Dictionary:
+	var start_m: float = float(haze_params.get("start_distance_m", 45.0))
+	var max_m: float = float(haze_params.get("max_distance_m", 2500.0))
+	var eff_dist: float = clamp(distance_m - start_m, 0.0, max_m)
+	var base_elev: float = float(haze_params.get("base_elevation_m", 0.0))
+	var falloff: float = max(float(haze_params.get("height_falloff", 0.014)), 0.0001)
+	var cam_y: float = float(haze_params.get("camera_altitude_m", base_elev + 2.0))
+	var h0: float = max(cam_y - base_elev, 0.0)
+	var h1: float = max(altitude_m - base_elev, 0.0)
+	var dh: float = h1 - h0
+	var opt_depth: float = 0.0
+	if abs(dh) < 0.05:
+		opt_depth = exp(-h0 * falloff) * eff_dist
+	else:
+		opt_depth = max((exp(-h0 * falloff) - exp(-h1 * falloff)) / (dh * falloff), 0.0) * eff_dist
+
+	var humidity: float = clamp(float(haze_params.get("humidity_01", 0.35)), 0.0, 1.0)
+	var density: float = float(haze_params.get("density_base", 0.00055))
+	var humid_scale: float = lerp(0.75, 1.65, humidity)
+	var raw_ext: float = 1.0 - exp(-opt_depth * density * humid_scale)
+
+	var landmark_alt: float = float(haze_params.get("landmark_altitude_m", 136.0))
+	var elev_relief: float = clamp((altitude_m - landmark_alt * 0.5) / max(landmark_alt * 0.5, 1.0), 0.0, 1.0)
+	var edge_sig: float = 1.0 if is_silhouette_edge else 0.0
+	var sil_pres: float = clamp(float(haze_params.get("silhouette_preservation", 0.62)), 0.0, 1.0)
+	var sil_factor: float = clamp(sil_pres * (0.45 + 0.55 * max(edge_sig, elev_relief)), 0.0, 0.85)
+
+	var hard_cap: float = min(float(haze_params.get("max_haze_opacity", 0.66)), MAX_HAZE_OPACITY_HARD_LIMIT)
+	var haze_opacity: float = clamp(raw_ext * (1.0 - sil_factor * 0.35), 0.0, hard_cap)
+	var rim_boost: float = float(haze_params.get("silhouette_rim_boost", 0.24)) * edge_sig
+	var silhouette_contrast: float = clamp((1.0 - haze_opacity) + rim_boost * 0.35, 0.0, 1.0)
+
+	return {
+		"distance_m": distance_m,
+		"altitude_m": altitude_m,
+		"haze_opacity": haze_opacity,
+		"max_haze_cap": hard_cap,
+		"silhouette_contrast": silhouette_contrast,
+		"washes_out_to_grey": haze_opacity >= 0.72 or silhouette_contrast <= 0.25,
+	}
+
+
+func apply_light_profile(zone: String, weather: String, view: Dictionary) -> Dictionary:
+	var z_key: String = normalize_zone(zone)
+	var w_key: String = normalize_weather(weather)
+	var z_prof: Dictionary = ZONE_PROFILES[z_key]
+	var w_prof: Dictionary = WEATHER_PROFILES[w_key]
+
+	var tier: String = ShadowZones.normalize_tier(str(view.get("quality_tier", "High")))
+	var platform: String = normalize_platform(str(view.get("platform", "vulkan")))
+	var cam_alt: float = float(view.get("camera_altitude_m", float(z_prof["datum_y_m"]) + 2.0))
+	var view_cone_id: String = str(view.get("view_cone_id", "V1"))
+	var interior_ratio: float = clamp(float(view.get("interior_ratio_01", 0.0)), 0.0, 1.0)
+
+	var sun_elev: float = float(w_prof["sun_elevation_deg"])
+	var sun_azim: float = float(w_prof["sun_azimuth_deg"])
+	var elev_rad: float = deg_to_rad(sun_elev)
+	var azim_rad: float = deg_to_rad(sun_azim)
+	var sun_dir: Vector3 = Vector3(
+		cos(elev_rad) * sin(azim_rad),
+		sin(elev_rad),
+		-cos(elev_rad) * cos(azim_rad)
+	).normalized()
+
+	var sz: ShadowZones = ShadowZones.new()
+	var shadow_cfg: Dictionary = sz.build_shadow_config(tier, sun_elev)
+	sz.free()
+
+	var gi_plan: Dictionary = compare_gi_backends(platform, tier)
+
+	var humidity: float = clamp(float(z_prof["base_humidity"]) + float(w_prof["humidity_add"]), 0.05, 0.98)
+	var clamped_max_haze: float = min(float(w_prof["max_haze_opacity"]), MAX_HAZE_OPACITY_HARD_LIMIT)
+	var sil_pres: float = clamp(float(z_prof["silhouette_boost"]) + (0.04 if view_cone_id in ["V1", "V3", "V6", "V7"] else 0.0), 0.50, 0.90)
+
+	var haze_params: Dictionary = {
+		"shader_path": DISTANCE_HAZE_SHADER_PATH,
+		"sun_direction": sun_dir,
+		"rayleigh_color": w_prof["rayleigh_color"],
+		"mie_color": w_prof["mie_color"],
+		"horizon_tint": w_prof["horizon_tint"],
+		"density_base": float(w_prof["density_base"]) * lerp(1.0, 0.25, interior_ratio),
+		"height_falloff": float(w_prof["height_falloff"]),
+		"base_elevation_m": float(z_prof["datum_y_m"]),
+		"camera_altitude_m": cam_alt,
+		"humidity_01": humidity,
+		"start_distance_m": 45.0,
+		"max_distance_m": 2500.0,
+		"mie_g": float(w_prof["mie_g"]),
+		"max_haze_opacity": clamped_max_haze,
+		"silhouette_preservation": sil_pres,
+		"silhouette_rim_boost": 0.24,
+		"landmark_altitude_m": 136.0,
+		"quality_tier": quality_tier_to_int(tier),
+	}
+
+	var sun_color: Color = (w_prof["sun_color"] as Color) * (z_prof["sun_tint_mul"] as Color)
+	var water_reflection: Dictionary = {
+		"reflects_city_walls": true,
+		"reflects_sky": true,
+		"wall_reflection_weight": float(z_prof["water_wall_reflection"]),
+		"sky_reflection_weight": float(z_prof["water_sky_reflection"]),
+		"roughness_wind_boost": 0.18 if w_key == "storm" else (0.10 if w_key == "rain" else 0.02),
+	}
+
+	var profile: Dictionary = {
+		"zone": z_key,
+		"zone_name": str(z_prof["name"]),
+		"datum_y_m": float(z_prof["datum_y_m"]),
+		"landmarks": z_prof["landmarks"],
+		"weather": w_key,
+		"view_cone_id": view_cone_id,
+		"camera_altitude_m": cam_alt,
+		"interior_ratio_01": interior_ratio,
+		"quality_tier": tier,
+		"platform": platform,
+		"sun": {
+			"direction": sun_dir,
+			"elevation_deg": sun_elev,
+			"azimuth_deg": sun_azim,
+			"energy": float(w_prof["sun_energy"]) * lerp(1.0, 0.35, interior_ratio),
+			"color": sun_color,
+		},
+		"ambient": {
+			"energy": float(w_prof["ambient_energy"]),
+			"color": z_prof["ambient_tint"],
+		},
+		"shadow_config": shadow_cfg,
+		"gi_plan": gi_plan,
+		"haze_params": haze_params,
+		"water_reflection": water_reflection,
+		"landmark_2500m_check": evaluate_haze_at_distance(haze_params, 2500.0, 184.0, true),
+	}
+
+	_last_profile = profile
+	return profile
+
+
+func apply_to_scene(
+	sun_light: DirectionalLight3D,
+	haze_material: ShaderMaterial,
+	profile: Dictionary
+) -> Dictionary:
+	var light_res: Dictionary = {"applied": false}
+	if sun_light != null and profile.has("sun") and profile.has("shadow_config"):
+		var sun: Dictionary = profile["sun"]
+		sun_light.light_color = sun["color"]
+		sun_light.light_energy = float(sun["energy"])
+		var sz: ShadowZones = ShadowZones.new()
+		light_res = sz.apply_to_light(sun_light, profile["shadow_config"])
+		sz.free()
+
+	var shader_applied: bool = false
+	if haze_material != null and profile.has("haze_params"):
+		var hp: Dictionary = profile["haze_params"]
+		for key in [
+			"sun_direction",
+			"rayleigh_color",
+			"mie_color",
+			"horizon_tint",
+			"density_base",
+			"height_falloff",
+			"base_elevation_m",
+			"humidity_01",
+			"start_distance_m",
+			"max_distance_m",
+			"mie_g",
+			"max_haze_opacity",
+			"silhouette_preservation",
+			"silhouette_rim_boost",
+			"landmark_altitude_m",
+			"quality_tier",
+		]:
+			if hp.has(key):
+				haze_material.set_shader_parameter(key, hp[key])
+		shader_applied = true
+
+	return {
+		"light": light_res,
+		"haze_shader_applied": shader_applied,
+	}
+
+
+func get_last_profile() -> Dictionary:
+	return _last_profile

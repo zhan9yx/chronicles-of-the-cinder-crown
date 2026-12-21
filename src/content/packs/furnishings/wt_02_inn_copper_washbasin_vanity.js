@@ -108,6 +108,34 @@ export const interiorMeta = Object.freeze({
   fluidContainers,
 });
 
+
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'storage_chest',
+  storageProfile: Object.freeze({ kind: 'vanity_cabinet', slots: 10 }),
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'c5_furn_inn_copper_washbasin_mirror_vanity_socket_freshen_up_front',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.92 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.84, z: 0.36 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.04 }) }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'vanity_cabinet_storage',
+      kind: 'storage',
+      socket: 'c5_furn_inn_copper_washbasin_mirror_vanity_socket_freshen_up_front',
+      at: Object.freeze([0, 0.42, 0.12]),
+      slots: 10,
+      accepts: Object.freeze(['bowl', 'cup', 'pouch', 'parchment_sheet', 'potion_bottle']),
+    }),
+  ]),
+});
+
 export const spec = Object.freeze({
   id: entryId,
   name: '旅店客房铜脸盆水壶毛巾架与梳妆镜台',
@@ -124,7 +152,6 @@ export const spec = Object.freeze({
   footprintD: r4(56 * VOXEL_SIZE),
   totalHeightM: r4(112 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: COPPER_WASHBASIN,
   fluidContainers,
   tags: Object.freeze(['furnishing', 'inn', 'vanity', 'washbasin', 'mirror', 'water_feature']),
 });
@@ -401,6 +428,8 @@ export function build(ctx = {}) {
     glassPanes,
     clothParts,
     kineticParts: Object.freeze([]),
+    furnishingMeta,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
@@ -410,6 +439,8 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   fluidContainers,
+  furnishingMeta,
+  atomicSpec,
   spec,
   build,
 });

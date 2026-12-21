@@ -76,7 +76,7 @@ export const buildingMeta = Object.freeze({
   category,
   zoneId: megacity.zoneId,
   tierId: megacity.tierId,
-  floors: 3,
+  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 3.75 }), Object.freeze({ floorId: 1, floorY: 4.00, ceilingHeightM: 3.75 }), Object.freeze({ floorId: 2, floorY: 8.00, ceilingHeightM: 3.75 })]),
   interiorDepth: megacity.interiorDepth,
   envelopeM: megacity.envelopeM,
   footprintM: Object.freeze({ w: 40.0, d: 32.0 }),
@@ -413,7 +413,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
         }
       }
       if (flipWinding) {
-        for (let i = 0; i < indices.length; i += 3) {
+        if (indices && indices.length) for (let i = 0; i < indices.length; i += 3) {
           const tmp = indices[i + 1];
           indices[i + 1] = indices[i + 2];
           indices[i + 2] = tmp;
@@ -443,7 +443,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},
@@ -560,6 +560,7 @@ function buildGroundArcadeBay(P, options, capWest = false, capEast = false) {
   }
 
   const tag = capEast ? 'ground_arcade_wing' : (capWest ? 'ground_arcade_end' : 'ground_arcade_bay');
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_${tag}`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -621,6 +622,7 @@ function buildUpperTimberBay(P, options, capWest = false, capEast = false) {
   if (capEast) addSideTimberWall(116, 127, 124, 127, 120, 122);
 
   const tag = capEast ? 'upper_timber_wing' : (capWest ? 'upper_timber_end' : 'upper_timber_bay');
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_${tag}`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -679,6 +681,7 @@ function buildRoofCupolaBay(P, options, capWest = false, capEast = false) {
   }
 
   const tag = capEast ? 'roof_cupola_wing' : (capWest ? 'roof_cupola_end' : 'roof_cupola_bay');
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_${tag}`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -703,6 +706,7 @@ function buildCourtyardCistern(P, options) {
   g.box(62, 40, 46, 66, 44, 66, P.ironForged, 'iron');
   g.box(61, 8, 41, 67, 12, 44, P.brassAssay, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_courtyard_cistern`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -735,6 +739,7 @@ function buildCourtyardPavingTile(P, options) {
   g.box(6, 6, 6, 18, 8, 18, P.ashlarLight, 'ashlar');
   g.box(109, 6, 45, 121, 8, 57, P.ashlarLight, 'ashlar');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_courtyard_paving`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -766,7 +771,7 @@ function computeAssembledBounds(parts) {
 }
 
 export function buildVisual(ctx = {}) {
-  const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
+  const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
   const P = makePainters();
 

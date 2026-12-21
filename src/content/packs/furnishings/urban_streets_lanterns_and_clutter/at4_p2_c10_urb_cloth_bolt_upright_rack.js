@@ -223,7 +223,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: SOCK_FRONT,
       at: Object.freeze([0, toLocalY(88), toLocalZ(30)]),
-      accepts: Object.freeze(['cloth_bolt', 'silk_bolt', 'linen_roll', 'fabric_bolt', 'tapestry_roll']),
+      accepts: Object.freeze(['ribbon', 'scroll', 'rope_coil', 'parchment_sheet']),
       clearanceM: Object.freeze([1.14, 0.26, 0.24]),
     }),
     Object.freeze({
@@ -231,7 +231,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: SOCK_FRONT,
       at: Object.freeze([0, toLocalY(62), toLocalZ(34)]),
-      accepts: Object.freeze(['cloth_bolt', 'silk_bolt', 'linen_roll', 'fabric_bolt', 'tapestry_roll']),
+      accepts: Object.freeze(['ribbon', 'scroll', 'rope_coil', 'parchment_sheet']),
       clearanceM: Object.freeze([1.14, 0.26, 0.24]),
     }),
     Object.freeze({
@@ -239,7 +239,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: SOCK_FRONT,
       at: Object.freeze([0, toLocalY(36), toLocalZ(38)]),
-      accepts: Object.freeze(['cloth_bolt', 'silk_bolt', 'linen_roll', 'fabric_bolt', 'tapestry_roll']),
+      accepts: Object.freeze(['ribbon', 'scroll', 'rope_coil', 'parchment_sheet']),
       clearanceM: Object.freeze([1.14, 0.26, 0.24]),
     }),
     Object.freeze({

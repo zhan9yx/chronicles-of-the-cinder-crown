@@ -67,6 +67,25 @@ const FLUE_CHANNELS = Object.freeze([
   }),
 ]);
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'smithy_coal_forge_station',
+      kind: 'station',
+      domain: 'smithing',
+      socket: 'sock_c5_furn_smithy_leather_bellows_coal_forge_tend_coal_trough',
+      at: localNominal(95, 44, 44),
+    }),
+    Object.freeze({
+      id: 'smithy_coal_forge_light',
+      kind: 'light',
+      socket: 'sock_c5_furn_smithy_leather_bellows_coal_forge_lever_bellows_front',
+      at: localNominal(95, 44, 44),
+    }),
+  ]),
+});
+
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   storyHeightsMeters: Object.freeze([r3(66 * VOXEL_SIZE)]),

@@ -1,0 +1,256 @@
+{
+  "ticket": "412B",
+  "module": "perf_capture_412b",
+  "baseline_sha": "1564dc39426ed35417f3d57844c17180fd47a985",
+  "generatedAt": "2026-12-18",
+  "provenance": "synthetic_sandbox_verification",
+  "hostMeasured": false,
+  "hardwareGateEligible": false,
+  "frameBudgetMs": 16.67,
+  "hostRtx30MeasurementCommands": [
+    "godot --headless --path godot --script res://tests/live_412b.gd -- --case 412b",
+    "godot --path godot res://scenes/capital_slice.tscn -- --perf-route harbor_to_acropolis --warmup 60 --frames 180",
+    "node scripts/engineering/measure-seed-frame.mjs --input <host_trace.json>"
+  ],
+  "syntheticSummary": {
+    "ok": true,
+    "errors": [],
+    "provenance": "synthetic_sandbox_verification",
+    "hostMeasured": false,
+    "hardwareGateEligible": false,
+    "scene": "res://scenes/capital_slice.tscn",
+    "route": "harbor_to_acropolis_synthetic",
+    "warmupStripped": 5,
+    "sampleCount": 60,
+    "frameBudgetMs": 16.67,
+    "frameDropCount": 0,
+    "frameDropRate": 0,
+    "sections": {
+      "frame_ms": {
+        "status": "ok",
+        "count": 60,
+        "unknownCount": 0,
+        "median": 9.18,
+        "p50": 9.18,
+        "p95": 9.9,
+        "p99": 12.2,
+        "max": 12.2,
+        "mean": 9.1433,
+        "stddev": 0.6523
+      },
+      "sim_ms": {
+        "status": "ok",
+        "count": 60,
+        "unknownCount": 0,
+        "median": 2.46,
+        "p50": 2.46,
+        "p95": 2.748,
+        "p99": 3.188,
+        "max": 3.188,
+        "mean": 2.4373,
+        "stddev": 0.2287
+      },
+      "render_thread_ms": {
+        "status": "ok",
+        "count": 60,
+        "unknownCount": 0,
+        "median": 3.94,
+        "p50": 3.94,
+        "p95": 4.372,
+        "p99": 5.272,
+        "max": 5.272,
+        "mean": 3.91,
+        "stddev": 0.3572
+      },
+      "gpu_ms": {
+        "status": "unknown",
+        "count": 0,
+        "unknownCount": 60,
+        "median": null,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null,
+        "mean": null,
+        "stddev": null
+      },
+      "alloc_kb": {
+        "status": "ok",
+        "count": 60,
+        "unknownCount": 0,
+        "median": 21.75,
+        "p50": 21.75,
+        "p95": 25.5,
+        "p99": 25.5,
+        "max": 25.5,
+        "mean": 21.75,
+        "stddev": 2.7951
+      },
+      "io_load_ms": {
+        "status": "ok",
+        "count": 60,
+        "unknownCount": 0,
+        "median": 0.05,
+        "p50": 0.05,
+        "p95": 0.4,
+        "p99": 0.4,
+        "max": 0.4,
+        "mean": 0.0733,
+        "stddev": 0.0873
+      },
+      "collision_ms": {
+        "status": "ok",
+        "count": 60,
+        "unknownCount": 0,
+        "median": 0.65,
+        "p50": 0.65,
+        "p95": 0.75,
+        "p99": 0.75,
+        "max": 0.75,
+        "mean": 0.65,
+        "stddev": 0.0707
+      },
+      "net_ms": {
+        "status": "ok",
+        "count": 60,
+        "unknownCount": 0,
+        "median": 0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0,
+        "mean": 0,
+        "stddev": 0
+      },
+      "residency_mb": {
+        "status": "ok",
+        "count": 60,
+        "unknownCount": 0,
+        "median": 1430.5,
+        "p50": 1430.5,
+        "p95": 1441,
+        "p99": 1441,
+        "max": 1441,
+        "mean": 1430.5,
+        "stddev": 7.1443
+      },
+      "sampling_overhead_ms": {
+        "status": "ok",
+        "count": 60,
+        "unknownCount": 0,
+        "median": 0.08,
+        "p50": 0.08,
+        "p95": 0.08,
+        "p99": 0.08,
+        "max": 0.08,
+        "mean": 0.08,
+        "stddev": 0
+      }
+    }
+  },
+  "selfComparison": {
+    "passed": true,
+    "hostMeasured": false,
+    "regressions": [],
+    "deltas": {
+      "frame_ms": {
+        "status": "ok",
+        "p50Delta": 0,
+        "p50DeltaPct": 0,
+        "p95Delta": 0,
+        "p95DeltaPct": 0,
+        "p99Delta": 0,
+        "p99DeltaPct": 0,
+        "maxDelta": 0
+      },
+      "sim_ms": {
+        "status": "ok",
+        "p50Delta": 0,
+        "p50DeltaPct": 0,
+        "p95Delta": 0,
+        "p95DeltaPct": 0,
+        "p99Delta": 0,
+        "p99DeltaPct": 0,
+        "maxDelta": 0
+      },
+      "render_thread_ms": {
+        "status": "ok",
+        "p50Delta": 0,
+        "p50DeltaPct": 0,
+        "p95Delta": 0,
+        "p95DeltaPct": 0,
+        "p99Delta": 0,
+        "p99DeltaPct": 0,
+        "maxDelta": 0
+      },
+      "gpu_ms": {
+        "status": "unknown"
+      },
+      "alloc_kb": {
+        "status": "ok",
+        "p50Delta": 0,
+        "p50DeltaPct": 0,
+        "p95Delta": 0,
+        "p95DeltaPct": 0,
+        "p99Delta": 0,
+        "p99DeltaPct": 0,
+        "maxDelta": 0
+      },
+      "io_load_ms": {
+        "status": "ok",
+        "p50Delta": 0,
+        "p50DeltaPct": 0,
+        "p95Delta": 0,
+        "p95DeltaPct": 0,
+        "p99Delta": 0,
+        "p99DeltaPct": 0,
+        "maxDelta": 0
+      },
+      "collision_ms": {
+        "status": "ok",
+        "p50Delta": 0,
+        "p50DeltaPct": 0,
+        "p95Delta": 0,
+        "p95DeltaPct": 0,
+        "p99Delta": 0,
+        "p99DeltaPct": 0,
+        "maxDelta": 0
+      },
+      "net_ms": {
+        "status": "ok",
+        "p50Delta": 0,
+        "p50DeltaPct": 0,
+        "p95Delta": 0,
+        "p95DeltaPct": 0,
+        "p99Delta": 0,
+        "p99DeltaPct": 0,
+        "maxDelta": 0
+      },
+      "residency_mb": {
+        "status": "ok",
+        "p50Delta": 0,
+        "p50DeltaPct": 0,
+        "p95Delta": 0,
+        "p95DeltaPct": 0,
+        "p99Delta": 0,
+        "p99DeltaPct": 0,
+        "maxDelta": 0
+      },
+      "sampling_overhead_ms": {
+        "status": "ok",
+        "p50Delta": 0,
+        "p50DeltaPct": 0,
+        "p95Delta": 0,
+        "p95DeltaPct": 0,
+        "p99Delta": 0,
+        "p99DeltaPct": 0,
+        "maxDelta": 0
+      }
+    }
+  },
+  "negativeGuards": {
+    "missingSamplesRejected": true,
+    "gpuUnavailableMarkedUnknown": true
+  },
+  "sha256": "c059c0ac1c90367252df5d4d02c9b6c3e8fff45ba4f53bdc1ea7349adbd888d9"
+}

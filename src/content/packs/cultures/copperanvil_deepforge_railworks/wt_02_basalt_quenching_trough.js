@@ -106,6 +106,26 @@ export const interiorMeta = Object.freeze({
   ]),
 });
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'quenching_trough_water',
+      kind: 'water',
+      socket: 'sock_c4_ca_furn_basalt_quenching_oil_trough_front',
+      at: Object.freeze([-0.232, r4(RIM_VY * VOXEL_SIZE), -0.056]),
+    }),
+    Object.freeze({
+      id: 'quenching_ingot_rack_storage',
+      kind: 'storage',
+      socket: 'sock_c4_ca_furn_basalt_quenching_oil_trough_front',
+      slots: 14,
+      accepts: Object.freeze(['smith_hammer', 'tongs', 'crafting_tool', 'mithril', 'copperanvil']),
+      at: Object.freeze([0.52, 0.48, 0]),
+    }),
+  ]),
+});
+
 export const spec = Object.freeze({
   id: entryId,
   name: '玄武岩黄铜箍淬火油槽架',

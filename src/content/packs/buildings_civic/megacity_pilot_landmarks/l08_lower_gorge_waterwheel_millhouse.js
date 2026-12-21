@@ -343,7 +343,7 @@ function cloneHandle(srcHandle, newAssetId) {
         normal: { array: buf.normals, itemSize: 3, count: buf.vertexCount },
         color: { array: buf.colors, itemSize: 3, count: buf.vertexCount },
       },
-      index: { array: buf.indices, count: buf.indices.length },
+      index: buf.indices ? { array: buf.indices, count: buf.indices.length } : null,
       vertexCount: buf.vertexCount,
       quadCount: buf.quadCount,
       dispose() {},

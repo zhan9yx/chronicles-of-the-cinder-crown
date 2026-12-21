@@ -213,7 +213,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_dovecote_grain_trough',
             at: Object.freeze([0, wy(84), wz(60)]),
             clearanceM: Object.freeze([0.24, 0.16, 0.14]),
-            accepts: Object.freeze(['millet_grain', 'carrier_note', 'birdseed_pouch']),
+            accepts: Object.freeze(['herb_bundle', 'small_prop', 'portable']),
         }),
         Object.freeze({
             id: 'control_rooster_weathervane',

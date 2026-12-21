@@ -1,0 +1,129 @@
+{
+  "ticket": "410B",
+  "module": "save_corpus_vectors_410b",
+  "baseline_sha": "1564dc39426ed35417f3d57844c17180fd47a985",
+  "generatedAt": "2026-12-18",
+  "rawOriginalsIsolated": true,
+  "supportedFormats": [
+    "v1_web_json",
+    "v2_compact_json",
+    "v3_seed_envelope"
+  ],
+  "coveredSchemaVersions": [
+    1,
+    19,
+    20
+  ],
+  "missingSchemaVersions": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+  ],
+  "vectors": [
+    {
+      "tag": "v0.9.1-web",
+      "platform": "web",
+      "format": "v1_web_json",
+      "sha256": "238e6dec1c5bf51dc0a61a41237b28173300028e65eb7b25811d70bf64930ff3",
+      "sizeBytes": 630,
+      "encoding": "utf8",
+      "schemaVersion": 1,
+      "redacted": true,
+      "rawOriginalIsolated": true,
+      "vectorId": "vec_v1_web_harbor_start",
+      "expectedTargetSchemaVersion": 20,
+      "irreversibleFields": [
+        "legacyClientBuildHash"
+      ],
+      "notes": "V1 web JSON save with zero-gold/empty-inventory falsy edge values and redacted host email/path.",
+      "redactedFieldsCount": 2,
+      "dualSliceExpected": true,
+      "envelope": {
+        "magic": "CCSV1",
+        "format": "v1_web_json",
+        "schemaVersion": 1,
+        "encoding": "utf8",
+        "payloadSizeBytes": 360,
+        "payloadSha256": "1ce464487134b4be399746a3a37ecad0b793d53730c7e9431baa5764e963a764",
+        "redacted": true,
+        "payloadEncoded": "{\"character\":{\"equipment\":{\"mainHand\":null,\"offHand\":null},\"gold\":0,\"hp\":0,\"isCursed\":false,\"name\":\"Alden\"},\"extensions\":{\"mod_custom_marker\":{\"count\":0,\"enabled\":true}},\"inventory\":[],\"localPath\":\"[REDACTED_PATH]\",\"playerEmail\":\"[REDACTED_EMAIL]\",\"saveId\":\"save_v1_harbor_001\",\"schemaVersion\":1,\"world\":{\"day\":1,\"generatorVersion\":1,\"mapId\":\"harbor_town_v1\"}}"
+      },
+      "envelopeJson": "{\"encoding\":\"utf8\",\"format\":\"v1_web_json\",\"magic\":\"CCSV1\",\"payloadEncoded\":\"{\\\"character\\\":{\\\"equipment\\\":{\\\"mainHand\\\":null,\\\"offHand\\\":null},\\\"gold\\\":0,\\\"hp\\\":0,\\\"isCursed\\\":false,\\\"name\\\":\\\"Alden\\\"},\\\"extensions\\\":{\\\"mod_custom_marker\\\":{\\\"count\\\":0,\\\"enabled\\\":true}},\\\"inventory\\\":[],\\\"localPath\\\":\\\"[REDACTED_PATH]\\\",\\\"playerEmail\\\":\\\"[REDACTED_EMAIL]\\\",\\\"saveId\\\":\\\"save_v1_harbor_001\\\",\\\"schemaVersion\\\":1,\\\"world\\\":{\\\"day\\\":1,\\\"generatorVersion\\\":1,\\\"mapId\\\":\\\"harbor_town_v1\\\"}}\",\"payloadSha256\":\"1ce464487134b4be399746a3a37ecad0b793d53730c7e9431baa5764e963a764\",\"payloadSizeBytes\":360,\"redacted\":true,\"schemaVersion\":1}"
+    },
+    {
+      "tag": "v1.4.0-steam-win64",
+      "platform": "windows-x64",
+      "format": "v2_compact_json",
+      "sha256": "7154bdefcdbcf9bde2fb4b30ed96e404324a39fa93239ac283ae56af10e47916",
+      "sizeBytes": 956,
+      "encoding": "utf8",
+      "schemaVersion": 19,
+      "redacted": true,
+      "rawOriginalIsolated": true,
+      "vectorId": "vec_v2_compact_v19_four_domains",
+      "expectedTargetSchemaVersion": 20,
+      "irreversibleFields": [
+        "steamCloudEtag"
+      ],
+      "notes": "V19 compact JSON carrying all 4 fidelity domains (Appearance, Wardrobe, Maritime, Leases) and unknown extensions.",
+      "redactedFieldsCount": 1,
+      "dualSliceExpected": true,
+      "envelope": {
+        "magic": "CCSV2",
+        "format": "v2_compact_json",
+        "schemaVersion": 19,
+        "encoding": "utf8",
+        "payloadSizeBytes": 649,
+        "payloadSha256": "b579cc9f5a5d01793f85d29ae54a524947d77aaaa274fba660612efedbd34fdf",
+        "redacted": true,
+        "payloadEncoded": "{\"authToken\":\"[REDACTED_TOKEN]\",\"character\":{\"appearanceMorph\":{\"hairstyle\":\"braid_07\",\"heightScale\":1.02,\"jawShape\":\"oval_02\"},\"gold\":4820,\"hp\":140,\"name\":\"Seraphina\"},\"extensions\":{\"_v19LegacyConflictBackups\":[],\"community_blueprint_notes\":\"preserve_verbatim\"},\"saveId\":\"save_v19_capital_002\",\"schemaVersion\":19,\"systems\":{\"leasedPremises\":{\"premisesId\":\"guild_shop_tier2_04\",\"staffCount\":3},\"maritime\":{\"islandId\":\"isle_ash_harbor\",\"vesselClass\":\"brigantine_02\"},\"wardrobe\":{\"dyes\":[\"cinder_red\",\"indigo_deep\"],\"equippedSlot\":\"cloak\"}},\"world\":{\"generatorVersion\":19,\"mapId\":\"pilot_port_hydro_megacity\",\"precisionCoordM\":1234.5625,\"tick\":184200}}"
+      },
+      "envelopeJson": "{\"encoding\":\"utf8\",\"format\":\"v2_compact_json\",\"magic\":\"CCSV2\",\"payloadEncoded\":\"{\\\"authToken\\\":\\\"[REDACTED_TOKEN]\\\",\\\"character\\\":{\\\"appearanceMorph\\\":{\\\"hairstyle\\\":\\\"braid_07\\\",\\\"heightScale\\\":1.02,\\\"jawShape\\\":\\\"oval_02\\\"},\\\"gold\\\":4820,\\\"hp\\\":140,\\\"name\\\":\\\"Seraphina\\\"},\\\"extensions\\\":{\\\"_v19LegacyConflictBackups\\\":[],\\\"community_blueprint_notes\\\":\\\"preserve_verbatim\\\"},\\\"saveId\\\":\\\"save_v19_capital_002\\\",\\\"schemaVersion\\\":19,\\\"systems\\\":{\\\"leasedPremises\\\":{\\\"premisesId\\\":\\\"guild_shop_tier2_04\\\",\\\"staffCount\\\":3},\\\"maritime\\\":{\\\"islandId\\\":\\\"isle_ash_harbor\\\",\\\"vesselClass\\\":\\\"brigantine_02\\\"},\\\"wardrobe\\\":{\\\"dyes\\\":[\\\"cinder_red\\\",\\\"indigo_deep\\\"],\\\"equippedSlot\\\":\\\"cloak\\\"}},\\\"world\\\":{\\\"generatorVersion\\\":19,\\\"mapId\\\":\\\"pilot_port_hydro_megacity\\\",\\\"precisionCoordM\\\":1234.5625,\\\"tick\\\":184200}}\",\"payloadSha256\":\"b579cc9f5a5d01793f85d29ae54a524947d77aaaa274fba660612efedbd34fdf\",\"payloadSizeBytes\":649,\"redacted\":true,\"schemaVersion\":19}"
+    },
+    {
+      "tag": "v2.0.0-seed-rc1",
+      "platform": "linux-x64",
+      "format": "v3_seed_envelope",
+      "sha256": "15c59107c137edddddcd6c7a328e17b7d8e5fbe4ebde1a132ba0ab71f9c983d8",
+      "sizeBytes": 730,
+      "encoding": "base64",
+      "schemaVersion": 20,
+      "redacted": true,
+      "rawOriginalIsolated": true,
+      "vectorId": "vec_v3_seed_dual_slice_v20",
+      "expectedTargetSchemaVersion": 20,
+      "irreversibleFields": [
+        "externalReceiptWatermark"
+      ],
+      "notes": "V20 Seed dual-slice envelope (passport + worldInstance) base64 encoded with deterministic key ordering.",
+      "redactedFieldsCount": 1,
+      "dualSliceExpected": true,
+      "envelope": {
+        "magic": "SEED3",
+        "format": "v3_seed_envelope",
+        "schemaVersion": 20,
+        "encoding": "base64",
+        "payloadSizeBytes": 376,
+        "payloadSha256": "f90362886911a6f1ade6eb344788d1294b803c0676fcb55db08fe6a5a39b4bbe",
+        "redacted": true,
+        "payloadEncoded": "eyJleHRlbnNpb25zIjp7ImZ1dHVyZV9wbHVnaW5faGludCI6eyJ2IjoxfX0sImhvc3RQYXRoIjoiW1JFREFDVEVEX1BBVEhdIiwicGFzc3BvcnQiOnsiY2VydGlmaWVkU2Vhc29uIjpmYWxzZSwiY29tcGFuaW9ucyI6WyJ3b2xmX2dyZXlfMDEiXSwicGFzc3BvcnRJZCI6InBhc3NfZGV0XzAwMDMiLCJwcm9maWxlSWQiOiJwcm9mX2RldF8wMDAzIn0sInNhdmVJZCI6InNhdmVfdjIwX3NlZWRfMDAzIiwic2NoZW1hVmVyc2lvbiI6MjAsIndvcmxkSW5zdGFuY2UiOnsiZXBvY2giOjQsImdlbmVyYXRvclZlcnNpb24iOjIwLCJyZWdpb25JZCI6InBpbG90X3BvcnRfaHlkcm9fbWVnYWNpdHkiLCJ0aWNrIjo1MTIwMDAsIndvcmxkSWQiOiJ3b3JsZF9kZXRfMDAwMyJ9fQ=="
+      },
+      "envelopeJson": "{\"encoding\":\"base64\",\"format\":\"v3_seed_envelope\",\"magic\":\"SEED3\",\"payloadEncoded\":\"eyJleHRlbnNpb25zIjp7ImZ1dHVyZV9wbHVnaW5faGludCI6eyJ2IjoxfX0sImhvc3RQYXRoIjoiW1JFREFDVEVEX1BBVEhdIiwicGFzc3BvcnQiOnsiY2VydGlmaWVkU2Vhc29uIjpmYWxzZSwiY29tcGFuaW9ucyI6WyJ3b2xmX2dyZXlfMDEiXSwicGFzc3BvcnRJZCI6InBhc3NfZGV0XzAwMDMiLCJwcm9maWxlSWQiOiJwcm9mX2RldF8wMDAzIn0sInNhdmVJZCI6InNhdmVfdjIwX3NlZWRfMDAzIiwic2NoZW1hVmVyc2lvbiI6MjAsIndvcmxkSW5zdGFuY2UiOnsiZXBvY2giOjQsImdlbmVyYXRvclZlcnNpb24iOjIwLCJyZWdpb25JZCI6InBpbG90X3BvcnRfaHlkcm9fbWVnYWNpdHkiLCJ0aWNrIjo1MTIwMDAsIndvcmxkSWQiOiJ3b3JsZF9kZXRfMDAwMyJ9fQ==\",\"payloadSha256\":\"f90362886911a6f1ade6eb344788d1294b803c0676fcb55db08fe6a5a39b4bbe\",\"payloadSizeBytes\":376,\"redacted\":true,\"schemaVersion\":20}"
+    }
+  ],
+  "sha256": "ed27d59796a6a3cab81b535bde539423866fe55e28c3d5d2ddb07fff08e76a75"
+}

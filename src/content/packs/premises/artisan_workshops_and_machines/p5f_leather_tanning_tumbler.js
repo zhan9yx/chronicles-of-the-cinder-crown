@@ -166,7 +166,7 @@ export const atomicSpec = Object.freeze({
       kind: 'surface',
       socket: 'sock_hide_drape_surface',
       at: staticVec3(13, 21, 40),
-      accepts: Object.freeze(['raw_hide', 'tanned_leather', 'oak_bark_sack']),
+      accepts: Object.freeze(['burlap_sack', 'horn', 'bowl', 'apothecary_jar', 'herb_bundle']),
       clearanceM: Object.freeze([0.46, 0.28, 0.42]),
     }),
     Object.freeze({

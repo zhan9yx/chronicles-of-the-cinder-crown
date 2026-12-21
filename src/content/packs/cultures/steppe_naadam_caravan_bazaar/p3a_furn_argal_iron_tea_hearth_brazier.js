@@ -121,6 +121,32 @@ export const brazierSpec = Object.freeze({
   ]),
 });
 
+
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'cooking_hearth',
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'c4_sk_furn_argal_iron_tea_hearth_brazier_socket_brew_steppe_milk_tea',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.95 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.6, z: 0.42 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.05 }) }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'tea_hearth_station',
+      kind: 'station',
+      domain: 'tea_hearth',
+      socket: 'c4_sk_furn_argal_iron_tea_hearth_brazier_socket_brew_steppe_milk_tea',
+      at: Object.freeze([0, 0.6, 0]),
+    }),
+  ]),
+});
+
 export const spec = Object.freeze({
   id: ITEM_ID,
   name: '雕花铜圈草原熬奶茶铁火撑灶',
@@ -604,6 +630,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     interiorMeta,
     facilities,
     kineticParts,
+    furnishingMeta,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }

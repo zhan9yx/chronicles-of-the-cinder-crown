@@ -144,6 +144,9 @@ export const furnishingMeta = Object.freeze({
       role: 'stoke_firebox',
       position: localPos(KCX, 0, KCZ + 34),
       facing: Object.freeze([0, 0, -1]),
+      approachLocal: Object.freeze({ position: Object.freeze({ x: r4((KCX - CX) * VOXEL_SIZE), y: 0, z: r4((KCZ + 44 - CZ) * VOXEL_SIZE) }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: r4((KCX - CX) * VOXEL_SIZE), y: 0, z: r4((KCZ + 34 - CZ) * VOXEL_SIZE) }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: r4((KCX - CX) * VOXEL_SIZE), y: 0, z: r4((KCZ + 52 - CZ) * VOXEL_SIZE) }) }),
     }),
     Object.freeze({
       id: 'malt_cooling_tray_side',
@@ -262,6 +265,19 @@ function addCylinderRing(g, cx, cz, y0, y1, rOut, rIn, color, mat = 1) {
     }
   }
 }
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'station_malt_roast_kiln',
+      kind: 'station',
+      domain: 'malt_roasting',
+      socket: 'stoking_firebox_front',
+      at: Object.freeze([0, 0.85, 0.55]),
+    }),
+  ]),
+});
 
 export function build(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
@@ -614,6 +630,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     furnishingMeta,
     kineticMetadata,
     kineticParts,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
@@ -623,6 +640,7 @@ export default Object.freeze({
   entryId,
   spec,
   machineSpec,
+  atomicSpec,
   facadePlan,
   interiorMeta,
   facilities,

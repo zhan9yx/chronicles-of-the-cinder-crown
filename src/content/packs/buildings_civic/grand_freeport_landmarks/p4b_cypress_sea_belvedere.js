@@ -819,9 +819,9 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
 export default spec;
 
 // [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
-const _ROOMKIT_FLOORS = Object.freeze([0,3.25]);
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
 const _ROOMKIT_STATUS = "enterable";
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10,8.875,8.125],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"hall","x":0,"z":0,"hx":4,"hz":3.25,"floorY":0,"ceiling":7.5438}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10,9.75,8.125],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.194,0,0],"yaw":0,"sizeM":[1.8,1.8,0.4],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.882,0,0],"yaw":0,"sizeM":[0.99,4.1,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-2.194,0,0],"yaw":0,"sizeM":[0.99,4.1,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.9,1.14]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_foyer_hall","floorId":0,"kind":"hall","x":-1.882,"z":0,"hx":2.018,"hz":3.0063,"floorY":0,"ceiling":3.72},{"roomId":"f0_hearth_parlor","floorId":0,"kind":"living","x":2.038,"z":-1.3929,"hx":1.862,"hz":1.6134,"floorY":0,"ceiling":3.72},{"roomId":"f0_pantry_kitchen","floorId":0,"kind":"kitchen","x":2.038,"z":1.6334,"hx":1.862,"hz":1.3729,"floorY":0,"ceiling":3.72},{"roomId":"f1_landing_hall","floorId":1,"kind":"corridor","x":-1.882,"z":0,"hx":2.018,"hz":3.0063,"floorY":3.9,"ceiling":3.72},{"roomId":"f1_master_bedroom","floorId":1,"kind":"bedroom","x":2.038,"z":0,"hx":1.862,"hz":3.0063,"floorY":3.9,"ceiling":3.72}],"connectors":[{"id":"door_plan_primary_f0_0_1","kind":"doorway","from":"f0_foyer_hall","to":"f0_hearth_parlor","points":[[-0.6712,0,-1.3929],[0.9208,0,-1.3929]]},{"id":"door_plan_primary_f0_1_2","kind":"doorway","from":"f0_hearth_parlor","to":"f0_pantry_kitchen","points":[[2.038,0,-0.4249],[2.038,0,0.8097]]},{"id":"door_plan_primary_f1_0_1","kind":"doorway","from":"f1_landing_hall","to":"f1_master_bedroom","points":[[-0.6712,3.9,0],[0.9208,3.9,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_foyer_hall","to":"f1_landing_hall"}],"targets":[{"id":"target_f0_foyer_hall","kind":"room","at":[-1.882,0,0]},{"id":"target_f0_hearth_parlor","kind":"room","at":[2.038,0,-1.3929]},{"id":"target_f0_pantry_kitchen","kind":"room","at":[2.038,0,1.6334]},{"id":"target_f1_landing_hall","kind":"room","at":[-1.882,3.9,0]},{"id":"target_f1_master_bedroom","kind":"room","at":[2.038,3.9,0]}],"parts":[{"id":"finish_trim","roomId":"f0_foyer_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.9,1.14]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_foyer_hall","floorId":0,"kind":"hall","x":-2.194,"z":0,"hx":1.706,"hz":3.0063,"floorY":0,"ceiling":3.72},{"roomId":"f0_hearth_parlor","floorId":0,"kind":"living","x":1.726,"z":-1.6333,"hx":2.174,"hz":1.3729,"floorY":0,"ceiling":3.72},{"roomId":"f0_pantry_kitchen","floorId":0,"kind":"kitchen","x":1.726,"z":1.3929,"hx":2.174,"hz":1.6134,"floorY":0,"ceiling":3.72},{"roomId":"f1_landing_hall","floorId":1,"kind":"corridor","x":-2.194,"z":0,"hx":1.706,"hz":3.0063,"floorY":3.9,"ceiling":3.72},{"roomId":"f1_master_bedroom","floorId":1,"kind":"bedroom","x":1.726,"z":0,"hx":2.174,"hz":3.0063,"floorY":3.9,"ceiling":3.72}],"connectors":[{"id":"door_plan_alt_f0_0_1","kind":"doorway","from":"f0_foyer_hall","to":"f0_hearth_parlor","points":[[-1.1704,0,-1.6333],[0.4216,0,-1.6333]]},{"id":"door_plan_alt_f0_1_2","kind":"doorway","from":"f0_hearth_parlor","to":"f0_pantry_kitchen","points":[[1.726,0,-0.8096],[1.726,0,0.4249]]},{"id":"door_plan_alt_f1_0_1","kind":"doorway","from":"f1_landing_hall","to":"f1_master_bedroom","points":[[-1.1704,3.9,0],[0.4216,3.9,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_foyer_hall","to":"f1_landing_hall"}],"targets":[{"id":"target_f0_foyer_hall","kind":"room","at":[-2.194,0,0]},{"id":"target_f0_hearth_parlor","kind":"room","at":[1.726,0,-1.6333]},{"id":"target_f0_pantry_kitchen","kind":"room","at":[1.726,0,1.3929]},{"id":"target_f1_landing_hall","kind":"room","at":[-2.194,3.9,0]},{"id":"target_f1_master_bedroom","kind":"room","at":[1.726,3.9,0]}],"parts":[{"id":"finish_trim","roomId":"f0_foyer_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -829,8 +829,9 @@ export function build(...args) {
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
     const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altTrim) {
+    if (altPlan || altTrim) {
       const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
         ? handle.object3D.buffers
         : Array.isArray(handle.buffers) && handle.buffers.length
@@ -838,9 +839,12 @@ export function build(...args) {
           : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
       for (const b of bufs) {
         if (b?.colors && b.colors.length >= 3) {
-          b.colors[0] = Math.max(0, b.colors[0] * 0.94);
-          b.colors[1] = Math.max(0, b.colors[1] * 0.96);
-          b.colors[2] = Math.min(1, b.colors[2] * 1.02);
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
           break;
         }
       }

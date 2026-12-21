@@ -213,6 +213,19 @@ function addBraidedLoaf(g, cx, baseY, cz, halfLenX, P) {
   }
 }
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'station_brick_bread_oven',
+      kind: 'station',
+      domain: 'baking',
+      socket: 'sock_c8_shop_furn_brick_bread_oven_front',
+      at: Object.freeze([0, 0.86, 0.52]),
+    }),
+  ]),
+});
+
 export function build(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -458,6 +471,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     interiorMeta,
     facilities,
     kineticParts: Object.freeze([]),
+    atomicSpec,
     groundOffsetY: 0,
   });
 }

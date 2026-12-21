@@ -1,0 +1,129 @@
+{
+  "ticket": "R04B",
+  "module": "independent_release_review_r04b",
+  "baseline_sha": "1564dc39426ed35417f3d57844c17180fd47a985",
+  "generatedAt": "2026-12-18",
+  "candidateSha256": "6a7c9451df4a2e8436586fd7da87964d5f64394c3750ac1c299af50fa2e9cea6",
+  "recommendation": "Hold",
+  "publishAuthority": false,
+  "tamperDetected": false,
+  "blockingReasons": [
+    "Missing physical NVIDIA RTX 30-series desktop soak (R02A hardwareVerified=false)",
+    "Missing external release-holder code signing / notarization receipts (R01A signingCompleted=false)",
+    "Missing physical host cargo test / cargo build --release execution",
+    "Missing physical host godot --headless verification"
+  ],
+  "review": {
+    "ticket": "R04B",
+    "reviewerRole": "independent_release_gate_reviewer",
+    "publishAuthority": false,
+    "recommendation": "Hold",
+    "tamperDetected": false,
+    "tamperReasons": [],
+    "blockingReasons": [
+      "Missing physical NVIDIA RTX 30-series desktop soak (R02A hardwareVerified=false)",
+      "Missing external release-holder code signing / notarization receipts (R01A signingCompleted=false)",
+      "Missing physical host cargo test / cargo build --release execution",
+      "Missing physical host godot --headless verification"
+    ],
+    "checks": {
+      "upstreamReceiptsChecked": 9,
+      "requiredUpstreamCount": 9,
+      "platformsVerified": true,
+      "contentIntegrityOk": true,
+      "complianceOk": true,
+      "deferredMultiplayerBoundaryOk": true,
+      "deferredMultiplayerSeats": [
+        "314B",
+        "315A",
+        "315B",
+        "316A",
+        "316B",
+        "317B",
+        "318B",
+        "319A",
+        "R02B"
+      ],
+      "hardwareVerified": false,
+      "signingCompleted": false,
+      "hostCargoVerified": false,
+      "hostGodotVerified": false
+    },
+    "recomputedReceipts": [
+      {
+        "key": "410b",
+        "ticket": "410B",
+        "present": true,
+        "declaredSha256": "ed27d59796a6a3cab81b535bde539423866fe55e28c3d5d2ddb07fff08e76a75",
+        "recomputedJsonSha256": "bac3d8217582b656fb200e267b7b2e27677f9226d1298235a9c62d8b14cf445d",
+        "fileSha256": "f65ac2de22fcd3041d2af89b3c361e27564d5de39e8ad954cd444b4c5a788472"
+      },
+      {
+        "key": "412b",
+        "ticket": "412B",
+        "present": true,
+        "declaredSha256": "c059c0ac1c90367252df5d4d02c9b6c3e8fff45ba4f53bdc1ea7349adbd888d9",
+        "recomputedJsonSha256": "c059c0ac1c90367252df5d4d02c9b6c3e8fff45ba4f53bdc1ea7349adbd888d9",
+        "fileSha256": "cabea44be94dea4c4a93382a80d1916797554d53ad120c054a09714fff805a09"
+      },
+      {
+        "key": "413b",
+        "ticket": "413B",
+        "present": true,
+        "declaredSha256": "aa82f797a49bc3c52abfc850da540fe0759b7f1baf36a02c3f734fc3bd244afa",
+        "recomputedJsonSha256": "aa82f797a49bc3c52abfc850da540fe0759b7f1baf36a02c3f734fc3bd244afa",
+        "fileSha256": "94322010ba8ba33038dcd1a0ca475052e5bd0f7b5241300e67caf80e400cf458"
+      },
+      {
+        "key": "414b",
+        "ticket": "414B",
+        "present": true,
+        "declaredSha256": "e8ddbd9f3004416cae12edb9d49f4441f29d1e3f77190b08e2b9ddaf1be84d75",
+        "recomputedJsonSha256": "e8ddbd9f3004416cae12edb9d49f4441f29d1e3f77190b08e2b9ddaf1be84d75",
+        "fileSha256": "a91bfbf71498b8cc3fccf3499b2704a72a66d0442b0e8db68b6b60fd6e2eae41"
+      },
+      {
+        "key": "r01a",
+        "ticket": "R01A",
+        "present": true,
+        "declaredSha256": "0180efcfb55af4124ecf90b376b8577f15ed8be904b042c1b4aa1cbdebc1beba",
+        "recomputedJsonSha256": "0180efcfb55af4124ecf90b376b8577f15ed8be904b042c1b4aa1cbdebc1beba",
+        "fileSha256": "569713cd7f6d002bda380a2af1d5b9034b0258d1ea67b1db4322e352e5ff17f7"
+      },
+      {
+        "key": "r01b",
+        "ticket": "R01B",
+        "present": true,
+        "declaredSha256": "f291ce0f83c7c00cac5e203cbffb102ab3434c77b74773888b5150b60e9fd597",
+        "recomputedJsonSha256": "f291ce0f83c7c00cac5e203cbffb102ab3434c77b74773888b5150b60e9fd597",
+        "fileSha256": "874d60e7c7942860849bcb9fc097b3c3a4f66b032d5cadbf464743c80753e8b2"
+      },
+      {
+        "key": "r02a",
+        "ticket": "R02A",
+        "present": true,
+        "declaredSha256": "49c5fd3de0c0446b2614de340c85e492a91c74e29642f6cdd5fe3a29c69f501e",
+        "recomputedJsonSha256": "49c5fd3de0c0446b2614de340c85e492a91c74e29642f6cdd5fe3a29c69f501e",
+        "fileSha256": "e850ef7c003ff53012aff14139394c22eeb5be40e7fa9e86fce44e63bdb96959"
+      },
+      {
+        "key": "r03a",
+        "ticket": "R03A",
+        "present": true,
+        "declaredSha256": "399801e7eb0e58547488fef44d200167dc3ea476eb4f5393e092e9a80e2a17e1",
+        "recomputedJsonSha256": "64290a0a3a8a9612288d008d3a8f6013cabf55ae5930cb6eee90f09088bf44b5",
+        "fileSha256": "a011969eec683fc6954018d37367be684873be954fce98415a55af4fdc5f779a"
+      },
+      {
+        "key": "r03b",
+        "ticket": "R03B",
+        "present": true,
+        "declaredSha256": "e576f3afdbb6b095b4c9836e55f035cbce2101e56b845c4acc08b4c82a939b6c",
+        "recomputedJsonSha256": "e576f3afdbb6b095b4c9836e55f035cbce2101e56b845c4acc08b4c82a939b6c",
+        "fileSha256": "b08459ec950265f02f540189f24f5c0aeb4d6bf4671ec149665d7a4f0320ef1c"
+      }
+    ],
+    "reviewSha256": "2014dd83332e77f5cc99ef5e3285cd028905741ae68c42296eb8d2f7172ce724"
+  },
+  "sha256": "e802a031c7d33b0a8ac65d8220b02e4e7ece7cdf0faf16c78ef067570a160336"
+}

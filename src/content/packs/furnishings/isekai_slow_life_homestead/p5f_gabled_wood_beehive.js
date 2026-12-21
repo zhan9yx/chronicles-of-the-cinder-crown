@@ -178,7 +178,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_beehive_side_shelf',
             at: Object.freeze([wx(66), wy(21), wz(34)]),
             clearanceM: Object.freeze([0.28, 0.36, 0.40]),
-            accepts: Object.freeze(['honey_jar', 'bee_smoker', 'honeycomb_frame']),
+            accepts: Object.freeze(['honey', 'honeycomb', 'wax', 'apothecary_jar', 'mead']),
         }),
         Object.freeze({
             id: 'control_beehive_gable_lid',

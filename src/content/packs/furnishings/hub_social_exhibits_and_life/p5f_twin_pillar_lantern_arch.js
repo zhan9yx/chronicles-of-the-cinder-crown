@@ -94,10 +94,6 @@ export const furnishingMeta = Object.freeze({
   variantId: 'p5f_twin_pillar_lantern_arch',
   functionalSlotType: 'lighting',
   surfaceTopY: r4(84 * VS),
-  storageProfile: Object.freeze({
-    slots: 0,
-    kind: 'none',
-  }),
   interactionSockets: INTERACTION_SOCKETS,
 });
 

@@ -123,6 +123,13 @@ export const kineticParts = Object.freeze([]);
 export const atomicSpec = Object.freeze(
   hostSpec(
     Object.freeze({
+      id: 'parlor_hearth_station',
+      kind: 'station',
+      domain: 'heating',
+      socket: 'front_parlor_hearth',
+      at: localNominal(CX, 13, 28),
+    }),
+    Object.freeze({
       id: 'parlor_hearth_light',
       kind: 'light',
       socket: 'front_parlor_hearth',

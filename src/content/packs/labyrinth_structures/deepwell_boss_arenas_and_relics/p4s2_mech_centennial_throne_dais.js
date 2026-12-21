@@ -211,7 +211,7 @@ export const kineticParts = Object.freeze([
     id: GEAR_DISC_NODE,
     node: GEAR_DISC_NODE,
     label: '王座后壁机关齿轮盘',
-    mode: 'gear',
+    mode: 'rotate',
     axis: Object.freeze([0, 0, 1]),
     amplitude: 1.0,
     speed: -0.68,

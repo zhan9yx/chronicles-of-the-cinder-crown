@@ -1,0 +1,43 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/desktop_main.gd" id="1_desktop_main"]
+[ext_resource type="Script" path="res://scripts/desktop_services.gd" id="2_desktop_services"]
+[ext_resource type="Script" path="res://scripts/quality_policy.gd" id="3_quality_policy"]
+[ext_resource type="Script" path="res://scripts/stream_budget.gd" id="4_stream_budget"]
+[ext_resource type="Script" path="res://scripts/accessibility_video.gd" id="5_accessibility_video"]
+[ext_resource type="Script" path="res://scripts/save_slots.gd" id="6_save_slots"]
+[ext_resource type="Script" path="res://scripts/cloud_sync.gd" id="7_cloud_sync"]
+
+[node name="DesktopMain" type="Node"]
+script = ExtResource("1_desktop_main")
+
+[node name="DesktopServices" type="Node" parent="."]
+script = ExtResource("2_desktop_services")
+
+[node name="QualityPolicy" type="Node" parent="."]
+script = ExtResource("3_quality_policy")
+
+[node name="StreamBudget" type="Node" parent="."]
+script = ExtResource("4_stream_budget")
+
+[node name="AccessibilityVideo" type="Node" parent="."]
+script = ExtResource("5_accessibility_video")
+
+[node name="SaveSlots" type="Node" parent="."]
+script = ExtResource("6_save_slots")
+
+[node name="CloudSync" type="Node" parent="."]
+script = ExtResource("7_cloud_sync")
+
+[node name="GameMount" type="Node" parent="."]
+
+[node name="CityMount" type="Node3D" parent="."]
+
+[node name="DiagnosticLayer" type="CanvasLayer" parent="."]
+
+[node name="DiagnosticBanner" type="Label" parent="DiagnosticLayer"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 760.0
+offset_bottom = 48.0
+text = "DesktopMain: Booting official single-player desktop entry"

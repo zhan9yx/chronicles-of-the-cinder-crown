@@ -69,7 +69,7 @@ export const buildingMeta = Object.freeze({
   category,
   zoneId: megacity.zoneId,
   tierId: megacity.tierId,
-  floors: 2,
+  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 3.75 }), Object.freeze({ floorId: 1, floorY: 4.00, ceilingHeightM: 3.75 })]),
   interiorDepth: megacity.interiorDepth,
   envelopeM: megacity.envelopeM,
   footprintM: Object.freeze({ w: 160.0, d: 32.0 }),
@@ -325,7 +325,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
         }
       }
       if (flipWinding) {
-        for (let i = 0; i < indices.length; i += 3) {
+        if (indices && indices.length) for (let i = 0; i < indices.length; i += 3) {
           const tmp = indices[i + 1];
           indices[i + 1] = indices[i + 2];
           indices[i + 2] = tmp;
@@ -355,7 +355,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},
@@ -455,6 +455,7 @@ function buildAqueductLowerHalf(P, options) {
   // Service walkway deck slab reaching full Z edge (z = 63)
   g.box(0, 186, 0, 127, 191, 63, P.ashlarLight, 'ashlar');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_aqueduct_lower_half`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -503,6 +504,7 @@ function buildAqueductUpperHalf(P, options) {
   }
   g.box(0, 156, 41, 127, 159, 43, P.ironForged, 'iron');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_aqueduct_upper_half`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -539,6 +541,7 @@ function buildCoveBridgeHalf(P, options) {
   g.box(62, 177, 88, 66, 187, 92, P.ironForged, 'iron');
   g.box(61, 187, 87, 67, 191, 93, P.brassValve, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_cove_bridge_half`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -562,6 +565,7 @@ function buildCatchBasinHalf(P, options) {
   g.clearBox(108, 12, 0, 127, 34, 28);
   g.box(108, 41, 78, 124, 56, 92, P.ashlarLight, 'ashlar');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_catch_basin_half`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -593,7 +597,7 @@ function computeAssembledBounds(parts) {
 }
 
 export function buildVisual(ctx = {}) {
-  const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
+  const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
   const P = makePainters();
 

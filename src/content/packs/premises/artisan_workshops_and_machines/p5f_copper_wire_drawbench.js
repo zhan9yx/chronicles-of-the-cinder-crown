@@ -114,7 +114,7 @@ export const kineticParts = Object.freeze([
     Object.freeze({
         node: FLYWHEEL_NODE,
         mode: 'gear',
-        driver: CAPSTAN_NODE,
+        source: CAPSTAN_NODE,
         ratio: -2.0,
         axis: Object.freeze([0, 0, 1]),
         pivot: Object.freeze([wx(88), wy(45), wz(38)]),

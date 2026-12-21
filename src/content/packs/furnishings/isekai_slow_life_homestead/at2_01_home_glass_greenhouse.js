@@ -252,7 +252,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_tend_seedlings_center',
       at: Object.freeze([-1.0, SURFACE_TOP_Y, -0.04]),
       clearanceM: Object.freeze([0.34, 0.62, 1.52]),
-      accepts: Object.freeze(['potted_plant', 'flower_pot', 'herb_pot', 'seedling_tray']),
+      accepts: Object.freeze(['botanical', 'herb', 'herb_bundle', 'claypot', 'elderflower']),
     }),
     Object.freeze({
       id: 'display_east_upper_tier',
@@ -260,7 +260,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_tend_seedlings_center',
       at: Object.freeze([1.0, SURFACE_TOP_Y, -0.04]),
       clearanceM: Object.freeze([0.34, 0.62, 1.52]),
-      accepts: Object.freeze(['potted_plant', 'flower_pot', 'herb_pot', 'seedling_tray']),
+      accepts: Object.freeze(['botanical', 'herb', 'herb_bundle', 'claypot', 'elderflower']),
     }),
     Object.freeze({
       id: 'storage_west_under_rack',

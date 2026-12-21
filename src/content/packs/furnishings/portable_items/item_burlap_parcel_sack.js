@@ -26,7 +26,7 @@ export const ATOMIC_SPEC = Object.freeze({
 export function buildVisual(ctx = {}) {
   const grid = new VoxelCraftGrid(26, 18, 16, {
     voxelSizeMeters: VOXEL_SIZE_M,
-    materialKeys: ['thatch', 'endgrain', 'glaze', 'plaster', 'matte_voxel'],
+    materialKeys: ['thatch', 'endgrain', 'glaze', 'plaster'],
   });
 
   const cx = 12.5;
@@ -102,7 +102,7 @@ export function buildVisual(ctx = {}) {
   for (let z = 4; z <= 10; z++) {
     for (let x = 16; x <= 22; x++) {
       const isInk = (z === 6 || z === 8) && x >= 17 && x <= 21 && ((x + z) % 2 === 0);
-      grid.set(x, 15, z, isInk ? 0x2c241d : 0xf0e4c8, isInk ? 'matte_voxel' : 'plaster');
+      grid.set(x, 15, z, isInk ? 0x2c241d : 0xf0e4c8, 'plaster');
     }
   }
 

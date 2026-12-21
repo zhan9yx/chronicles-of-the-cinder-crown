@@ -167,6 +167,48 @@ export const clothParts = Object.freeze([
 
 export const kineticParts = Object.freeze([]);
 
+export const furnishingMeta = Object.freeze({
+  category: 'furnishing',
+  functionalSlotType: 'cooking_hearth',
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_stall_hearth',
+      role: 'station',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.05 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.92, z: 0.56 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.18 }) }),
+    }),
+    Object.freeze({
+      id: 'sock_stall_counter',
+      role: 'display',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0.25, y: 0, z: 1.05 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0.25, y: 0.96, z: 0.42 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 0.25, y: 0, z: 1.18 }) }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'flatbread_soup_station',
+      kind: 'station',
+      domain: 'hearth_cooking',
+      socket: 'sock_stall_hearth',
+      at: Object.freeze([0, 0.92, 0.56]),
+    }),
+    Object.freeze({
+      id: 'flatbread_soup_display',
+      kind: 'display',
+      socket: 'sock_stall_counter',
+      at: Object.freeze([0.25, 0.96, 0.42]),
+      clearanceM: Object.freeze([1.4, 0.45, 0.5]),
+      accepts: Object.freeze(['soup', 'bread', 'bowl', 'dish', 'stew', 'flatbread', 'plate']),
+    }),
+  ]),
+});
+
 export const machineSpec = Object.freeze({
   id: ITEM_ID,
   seat: 'P3A09-neon04',
@@ -563,6 +605,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     interiorMeta,
     facilities,
     clothParts,
+    furnishingMeta,
+    atomicSpec,
     kineticParts,
     groundOffsetY: 0,
   });
@@ -577,6 +621,8 @@ export default Object.freeze({
   interiorMeta,
   facilities,
   clothParts,
+  furnishingMeta,
+  atomicSpec,
   kineticParts,
   build,
 });

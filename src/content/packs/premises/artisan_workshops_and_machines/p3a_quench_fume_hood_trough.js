@@ -444,11 +444,25 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   );
 }
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'station_quench_trough',
+      kind: 'station',
+      domain: 'metal_quenching',
+      socket: 'sock_c11_mch_quench_fume_hood_trough_operator',
+      at: Object.freeze([0, 0.86, 0.45]),
+    }),
+  ]),
+});
+
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   spec,
+  atomicSpec,
   build,
 });
 
@@ -457,6 +471,7 @@ export function build(...args) {
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.atomicSpec = atomicSpec;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }

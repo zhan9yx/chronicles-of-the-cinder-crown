@@ -221,7 +221,6 @@ export const spec = Object.freeze({
   footprintD: r3(112 * VOXEL_SIZE),
   totalHeightM: r3(88 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
   fluidContainers,
   fluidSources,
   tags: Object.freeze(['furnishing', 'urban', 'water_basin', 'fountain', 'bluestone', 'water_feature']),

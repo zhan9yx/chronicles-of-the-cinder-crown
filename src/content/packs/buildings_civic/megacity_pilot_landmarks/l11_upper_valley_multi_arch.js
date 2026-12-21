@@ -69,7 +69,7 @@ export const buildingMeta = Object.freeze({
   category,
   zoneId: megacity.zoneId,
   tierId: megacity.tierId,
-  floors: 2,
+  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 3.75 }), Object.freeze({ floorId: 1, floorY: 4.00, ceilingHeightM: 3.75 })]),
   interiorDepth: megacity.interiorDepth,
   envelopeM: megacity.envelopeM,
   footprintM: Object.freeze({ w: 288.0, d: 16.0 }),
@@ -350,7 +350,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
         }
       }
       if (flipWinding) {
-        for (let i = 0; i < indices.length; i += 3) {
+        if (indices && indices.length) for (let i = 0; i < indices.length; i += 3) {
           const tmp = indices[i + 1];
           indices[i + 1] = indices[i + 2];
           indices[i + 2] = tmp;
@@ -380,7 +380,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},
@@ -484,6 +484,7 @@ function buildLowerArchBay(P, options) {
   // Cascade bridge cornice slab y = 186..191
   g.box(0, 186, 0, 127, 191, 61, P.ashlarLight, 'ashlar');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_lower_arch_bay`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -540,6 +541,7 @@ function buildUpperFlumeBay(P, options) {
   g.box(0, 188, 41, 127, 191, 43, P.ironForged, 'iron');
   g.box(62, 138, 22, 65, 164, 23, P.brassGauge, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_upper_flume_bay`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -565,6 +567,7 @@ function buildHeadworksBasinHalf(P, options) {
   // Corner ashlar cap bollards
   g.box(4, 41, 110, 18, 56, 124, P.ashlarLight, 'ashlar');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_headworks_basin_half`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -589,6 +592,7 @@ function buildValvePavilionCap(P, options) {
   }
   g.box(36, 60, 58, 92, 63, 66, P.tileRidge, 'tile');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_valve_pavilion_cap`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -620,7 +624,7 @@ function computeAssembledBounds(parts) {
 }
 
 export function buildVisual(ctx = {}) {
-  const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
+  const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
   const P = makePainters();
 

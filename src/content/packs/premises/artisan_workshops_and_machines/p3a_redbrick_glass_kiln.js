@@ -493,6 +493,19 @@ function buildCrucibleShelf(g) {
   boxSafe(g, 13, 42, 35, 17, 48, 39, PAL.glassAqua, 'ice_crystal');
 }
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'station_glass_kiln',
+      kind: 'station',
+      domain: 'glassmaking',
+      socket: 'sock_c11_mch_redbrick_glass_kiln_operator',
+      at: Object.freeze([0, 0.9, 0.56]),
+    }),
+  ]),
+});
+
 export function build(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -520,6 +533,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     interiorMeta,
     facilities,
     kineticParts,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
@@ -529,6 +543,7 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
+  atomicSpec,
   facilities,
   machineSpec,
   kineticParts,

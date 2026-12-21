@@ -159,7 +159,7 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_rostrum_auctioneer',
             at: Object.freeze([wx(38), wy(63), wz(41)]),
             clearanceM: Object.freeze([0.42, 0.28, 0.30]),
-            accepts: Object.freeze(['auction_ledger', 'seal_stamp', 'curio_lot']),
+            accepts: Object.freeze(['auction_ledger', 'seal_stamp', 'curio_lot', 'ledger_book', 'wax_seal_kit', 'inkwell', 'parchment_sheet', 'coin_pouch', 'artisan_curio']),
         }),
         Object.freeze({
             id: 'control_auction_gavel',

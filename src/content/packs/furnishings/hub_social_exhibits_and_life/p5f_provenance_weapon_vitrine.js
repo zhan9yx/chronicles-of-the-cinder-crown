@@ -197,7 +197,7 @@ export const atomicSpec = Object.freeze({
       kind: 'display',
       socket: 'sock_weapon_display',
       at: Object.freeze([0, 1.38, -0.10]),
-      accepts: Object.freeze(['weapons', 'shields', 'relics', 'scrolls']),
+      accepts: Object.freeze(['weapon', 'sword', 'shield', 'relic', 'signature_relic', 'trophy']),
       clearanceM: Object.freeze([1.36, 1.24, 0.44]),
     }),
     Object.freeze({
@@ -388,6 +388,7 @@ function makeKineticChild(name, grid, worldPos, lodStep) {
     pivot: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     buffers,
+    stats: meshed.stats,
     children: [],
   };
 }
@@ -448,16 +449,20 @@ export function build(id = entryId, ctx = {}) {
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     buffers: rootBuffers,
+    stats: meshed.stats,
     children,
   };
+
+  const meshStats = computeMeshStats(object3D);
 
   return {
     id,
     entryId: id,
     lod,
     groundOffsetY: 0,
+    craftTier: 'v3_mastercraft',
     bounds: meshed.bounds,
-    stats: { voxelSizeMeters: VS * lodStep },
+    stats: { voxelSizeMeters: VS * lodStep, vertexCount: meshStats.vertexCount, drawCalls: meshStats.drawCalls },
     spec,
     furnishingMeta,
     atomicSpec,
@@ -477,3 +482,30 @@ export default {
   glassPanes,
   build,
 };
+
+function computeMeshStats(node) {
+  let vertexCount = 0;
+  let drawCalls = 0;
+  if (!node) return { vertexCount, drawCalls };
+  if (node.stats && Number.isFinite(node.stats.vertexCount) && Number.isFinite(node.stats.drawCalls)) {
+    vertexCount += node.stats.vertexCount;
+    drawCalls += node.stats.drawCalls;
+  } else if (Array.isArray(node.buffers)) {
+    for (const buf of node.buffers) {
+      const pos = buf?.positions || buf?.geometry?.attributes?.position?.array;
+      const vc = pos ? Math.floor(pos.length / 3) : 0;
+      if (vc > 0) {
+        vertexCount += vc;
+        drawCalls += 1;
+      }
+    }
+  }
+  if (Array.isArray(node.children)) {
+    for (const child of node.children) {
+      const cs = computeMeshStats(child);
+      vertexCount += cs.vertexCount;
+      drawCalls += cs.drawCalls;
+    }
+  }
+  return { vertexCount, drawCalls };
+}

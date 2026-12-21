@@ -191,6 +191,19 @@ function buildGlazedBowl(op, step, cx, baseY, cz, bodyCol, rimCol) {
   }
 }
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'station_pottery_kiln',
+      kind: 'station',
+      domain: 'pottery_kiln',
+      socket: 'sock_c6_home_brick_wood_pottery_kiln_stoke_pottery_kiln',
+      at: Object.freeze([-0.12, 0.85, 0.55]),
+    }),
+  ]),
+});
+
 export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -445,6 +458,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     interiorMeta,
     facilities,
     kineticParts,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
@@ -455,6 +469,7 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   facilities,
+  atomicSpec,
   kineticParts,
   kilnSpec,
   spec,

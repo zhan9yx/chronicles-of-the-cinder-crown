@@ -73,7 +73,7 @@ export const kineticParts = Object.freeze([
     mode: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     speed: 0.9,
-    pivot: Object.freeze([0, 2.12, 0]),
+    pivot: Object.freeze([0, Number((118 * VS).toFixed(4)), 0]),
   }),
 ]);
 
@@ -151,12 +151,8 @@ export function build(id = entryId, ctx = {}) {
   g.box(CX - 19, 20, CZ + 8, CX - 14, 36, CZ + 10, P.navyBanner, 'fabric');
   g.box(CX + 14, 20, CZ + 8, CX + 19, 36, CZ + 10, P.navyBanner, 'fabric');
 
-  // 5. Brass astral starburst crown atop the obelisk (y = 109..126)
+  // 5. Brass astral starburst crown base collar atop the obelisk (y = 109..113)
   g.box(CX - 13, 109, CZ - 9, CX + 13, 113, CZ + 9, P.brass, 'brass');
-  g.ellipsoid(CX, 118, CZ, 6.5, 6.5, 4.5, P.brass, 'brass');
-  g.ellipsoid(CX, 118, CZ, 3.5, 3.5, 5.2, P.starGold, 'emissive_lamp');
-  strand(g, [[CX - 11, 118, CZ], [CX + 11, 118, CZ]], P.brass, 1.4, 'brass');
-  strand(g, [[CX, 111, CZ], [CX, 126, CZ]], P.brass, 1.5, 'brass');
 
   rawCtx?.inspectGrid?.(g, 'root');
 
@@ -169,6 +165,50 @@ export function build(id = entryId, ctx = {}) {
     kineticParts,
     groundOffsetY: 0,
   });
+
+  // Movable kinetic child: astral_starburst_crown (rotates around obelisk vertical axis)
+  const crownG = grid(28, 20, 16, VS);
+  const ccx = 14;
+  const ccy = 10;
+  const ccz = 8;
+  crownG.ellipsoid(ccx, ccy, ccz, 6.5, 6.5, 4.5, P.brass, 'brass');
+  crownG.ellipsoid(ccx, ccy, ccz, 3.5, 3.5, 5.2, P.starGold, 'emissive_lamp');
+  strand(crownG, [[ccx - 11, ccy, ccz], [ccx + 11, ccy, ccz]], P.brass, 1.4, 'brass');
+  strand(crownG, [[ccx, ccy - 7, ccz], [ccx, ccy + 8, ccz]], P.brass, 1.5, 'brass');
+  rawCtx?.inspectGrid?.(crownG, 'astral_starburst_crown');
+  const crownMesh = crownG.meshWithBakedAO({
+    lodStep: lod >= 1 ? 2 : 1,
+    aoStrength: 0.72,
+    heightGroundShade: 0,
+    pivotOrigin: 'center',
+  });
+  const crownPivotY = Number((118 * VS).toFixed(4));
+  const crownNode = {
+    isObject3D: true,
+    type: 'Group',
+    name: 'astral_starburst_crown',
+    position: { x: 0, y: crownPivotY, z: 0 },
+    pivot: { x: 0, y: 0, z: 0 },
+    rotation: { x: 0, y: 0, z: 0 },
+    scale: { x: 1, y: 1, z: 1 },
+    buffers: crownMesh.buffers.map((b) => ({ ...b, name: b.materialKey || b.name || 'brass', materialKey: b.materialKey || 'brass' })),
+    children: [],
+  };
+  if (handle.object3D && Array.isArray(handle.object3D.children)) {
+    handle.object3D.children.push(crownNode);
+  }
+  if (handle.stats && Number.isFinite(handle.stats.vertexCount) && Number.isFinite(handle.stats.drawCalls)) {
+    let cv = 0;
+    let cd = 0;
+    for (const buf of crownNode.buffers) {
+      const pos = buf?.positions;
+      if (pos && pos.length > 0) {
+        cv += Math.floor(pos.length / 3);
+        cd += 1;
+      }
+    }
+    handle.stats = { ...handle.stats, vertexCount: handle.stats.vertexCount + cv, drawCalls: handle.stats.drawCalls + cd };
+  }
 
   handle.entryId = resolvedId;
   handle.spec = spec;

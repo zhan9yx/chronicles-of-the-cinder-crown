@@ -1,0 +1,577 @@
+{
+  "ticket": "R01A",
+  "module": "desktop_release_plan_r01a",
+  "baseline_sha": "1564dc39426ed35417f3d57844c17180fd47a985",
+  "generatedAt": "2026-12-18",
+  "releaseTag": "v0.1.0-rc1",
+  "engine": {
+    "godotVersion": "4.7.2",
+    "exportTemplateTag": "4.7.2-stable",
+    "physicsEngine": "Jolt Physics",
+    "gdextCrateVersion": "0.5",
+    "gdextAbi": "godot-rust-0.5-api-4-7",
+    "entrySymbol": "gdext_rust_init",
+    "mainScene": "res://scenes/desktop_main.tscn"
+  },
+  "cargoLockSha256": "b2a26a4291556d8a462131d352c9103e2b3588706eaeb787310399dd82e9b37f",
+  "declaredPlatforms": [
+    "windows-x86_64",
+    "linux-x86_64",
+    "macos-arm64"
+  ],
+  "intelMacDeclared": false,
+  "signingPolicy": {
+    "performedBy": "release_holder_external",
+    "allSigningCompleted": false,
+    "allNotarizationCompleted": false
+  },
+  "stagePlans": [
+    {
+      "tag": "v0.1.0-rc1",
+      "platform": "windows-x86_64",
+      "os": "windows",
+      "arch": "x86_64",
+      "rustTriple": "x86_64-pc-windows-msvc",
+      "engine": {
+        "godotVersion": "4.7.2",
+        "exportTemplateTag": "4.7.2-stable",
+        "physicsEngine": "Jolt Physics",
+        "gdextCrateVersion": "0.5",
+        "gdextAbi": "godot-rust-0.5-api-4-7",
+        "entrySymbol": "gdext_rust_init",
+        "mainScene": "res://scenes/desktop_main.tscn"
+      },
+      "lock": {
+        "baseSha": "1564dc39426ed35417f3d57844c17180fd47a985",
+        "cargoLockSha256": "b2a26a4291556d8a462131d352c9103e2b3588706eaeb787310399dd82e9b37f",
+        "declareIntelMac": false
+      },
+      "staging": {
+        "presetName": "Windows Desktop",
+        "executableName": "the_seed.exe",
+        "gdextLibrary": "seed_gdext.dll",
+        "stagedLibraryPath": "bin/windows-x86_64/seed_gdext.dll",
+        "relocatedOutsideTarget": true
+      },
+      "symbolSeparation": {
+        "separated": true,
+        "strippedFromDistribution": true,
+        "symbolsDir": "symbols/windows-x86_64",
+        "symbolExt": ".pdb",
+        "symbolFiles": [
+          "the_seed.pdb",
+          "seed_gdext.pdb"
+        ]
+      },
+      "sbom": {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.5",
+        "spdxCompatible": true,
+        "releaseTag": "v0.1.0-rc1",
+        "targetId": "windows-x86_64",
+        "rustTriple": "x86_64-pc-windows-msvc",
+        "componentCount": 8,
+        "components": [
+          {
+            "name": "the-seed-core",
+            "version": "v0.1.0-rc1",
+            "type": "application",
+            "purl": "pkg:generic/the-seed-core@v0.1.0-rc1?arch=x86_64&os=windows",
+            "spdxLicense": "MIT",
+            "sha256": "1564dc39426ed35417f3d57844c17180fd47a985"
+          },
+          {
+            "name": "Godot Engine",
+            "version": "4.7.2",
+            "type": "library",
+            "spdxLicense": "MIT",
+            "role": "runtime_export_template"
+          },
+          {
+            "name": "Jolt Physics",
+            "version": "5.2.0",
+            "type": "library",
+            "spdxLicense": "MIT",
+            "role": "physics_engine"
+          },
+          {
+            "name": "godot-rust (gdext)",
+            "version": "0.5",
+            "type": "library",
+            "spdxLicense": "MPL-2.0",
+            "role": "native_extension_binding"
+          },
+          {
+            "name": "serde",
+            "version": "1.0",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "serialization"
+          },
+          {
+            "name": "serde_json",
+            "version": "1.0",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "json_codec"
+          },
+          {
+            "name": "crc32fast",
+            "version": "1.4",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "checksum"
+          },
+          {
+            "name": "thiserror",
+            "version": "2.0",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "error_types"
+          }
+        ],
+        "sbomSha256": "9327897a810351ec922d11f164327637ec57e8eafb31eea8fffca89c1bc9e553"
+      },
+      "licenses": [
+        {
+          "name": "Godot Engine",
+          "version": "4.7.2",
+          "spdxLicense": "MIT",
+          "role": "runtime_export_template",
+          "noticeRequired": true
+        },
+        {
+          "name": "Jolt Physics",
+          "version": "5.2.0",
+          "spdxLicense": "MIT",
+          "role": "physics_engine",
+          "noticeRequired": true
+        },
+        {
+          "name": "godot-rust (gdext)",
+          "version": "0.5",
+          "spdxLicense": "MPL-2.0",
+          "role": "native_extension_binding",
+          "noticeRequired": true
+        },
+        {
+          "name": "serde",
+          "version": "1.0",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "serialization",
+          "noticeRequired": true
+        },
+        {
+          "name": "serde_json",
+          "version": "1.0",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "json_codec",
+          "noticeRequired": true
+        },
+        {
+          "name": "crc32fast",
+          "version": "1.4",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "checksum",
+          "noticeRequired": true
+        },
+        {
+          "name": "thiserror",
+          "version": "2.0",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "error_types",
+          "noticeRequired": true
+        }
+      ],
+      "signing": {
+        "completed": false,
+        "performedBy": "release_holder_external",
+        "method": "authenticode_sha256",
+        "receiptId": null,
+        "preSignSha256": null,
+        "postSignSha256": null
+      },
+      "notarization": {
+        "required": false,
+        "completed": false,
+        "performedBy": "release_holder_external",
+        "ticketId": null
+      },
+      "prePostSignMap": {
+        "artifact": "the_seed.exe",
+        "preSignSha256": null,
+        "postSignSha256": null,
+        "signingCompleted": false,
+        "notarizationCompleted": false
+      },
+      "hostCompiledVerified": false,
+      "readyForDistribution": false,
+      "stagePlanSha256": "2ee5025a58238a7a4eac08080f0c280b175cba6fda2565c40b95a65f4aff6825"
+    },
+    {
+      "tag": "v0.1.0-rc1",
+      "platform": "linux-x86_64",
+      "os": "linux",
+      "arch": "x86_64",
+      "rustTriple": "x86_64-unknown-linux-gnu",
+      "engine": {
+        "godotVersion": "4.7.2",
+        "exportTemplateTag": "4.7.2-stable",
+        "physicsEngine": "Jolt Physics",
+        "gdextCrateVersion": "0.5",
+        "gdextAbi": "godot-rust-0.5-api-4-7",
+        "entrySymbol": "gdext_rust_init",
+        "mainScene": "res://scenes/desktop_main.tscn"
+      },
+      "lock": {
+        "baseSha": "1564dc39426ed35417f3d57844c17180fd47a985",
+        "cargoLockSha256": "b2a26a4291556d8a462131d352c9103e2b3588706eaeb787310399dd82e9b37f",
+        "declareIntelMac": false
+      },
+      "staging": {
+        "presetName": "Linux/X11",
+        "executableName": "the_seed.x86_64",
+        "gdextLibrary": "libseed_gdext.so",
+        "stagedLibraryPath": "bin/linux-x86_64/libseed_gdext.so",
+        "relocatedOutsideTarget": true
+      },
+      "symbolSeparation": {
+        "separated": true,
+        "strippedFromDistribution": true,
+        "symbolsDir": "symbols/linux-x86_64",
+        "symbolExt": ".debug",
+        "symbolFiles": [
+          "the_seed.x86_64.debug",
+          "libseed_gdext.so.debug"
+        ]
+      },
+      "sbom": {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.5",
+        "spdxCompatible": true,
+        "releaseTag": "v0.1.0-rc1",
+        "targetId": "linux-x86_64",
+        "rustTriple": "x86_64-unknown-linux-gnu",
+        "componentCount": 8,
+        "components": [
+          {
+            "name": "the-seed-core",
+            "version": "v0.1.0-rc1",
+            "type": "application",
+            "purl": "pkg:generic/the-seed-core@v0.1.0-rc1?arch=x86_64&os=linux",
+            "spdxLicense": "MIT",
+            "sha256": "1564dc39426ed35417f3d57844c17180fd47a985"
+          },
+          {
+            "name": "Godot Engine",
+            "version": "4.7.2",
+            "type": "library",
+            "spdxLicense": "MIT",
+            "role": "runtime_export_template"
+          },
+          {
+            "name": "Jolt Physics",
+            "version": "5.2.0",
+            "type": "library",
+            "spdxLicense": "MIT",
+            "role": "physics_engine"
+          },
+          {
+            "name": "godot-rust (gdext)",
+            "version": "0.5",
+            "type": "library",
+            "spdxLicense": "MPL-2.0",
+            "role": "native_extension_binding"
+          },
+          {
+            "name": "serde",
+            "version": "1.0",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "serialization"
+          },
+          {
+            "name": "serde_json",
+            "version": "1.0",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "json_codec"
+          },
+          {
+            "name": "crc32fast",
+            "version": "1.4",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "checksum"
+          },
+          {
+            "name": "thiserror",
+            "version": "2.0",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "error_types"
+          }
+        ],
+        "sbomSha256": "110c24dbaa2a8b89b99cb1183fdaf8da68bc4264ac473fba4a0336f9d5e1b214"
+      },
+      "licenses": [
+        {
+          "name": "Godot Engine",
+          "version": "4.7.2",
+          "spdxLicense": "MIT",
+          "role": "runtime_export_template",
+          "noticeRequired": true
+        },
+        {
+          "name": "Jolt Physics",
+          "version": "5.2.0",
+          "spdxLicense": "MIT",
+          "role": "physics_engine",
+          "noticeRequired": true
+        },
+        {
+          "name": "godot-rust (gdext)",
+          "version": "0.5",
+          "spdxLicense": "MPL-2.0",
+          "role": "native_extension_binding",
+          "noticeRequired": true
+        },
+        {
+          "name": "serde",
+          "version": "1.0",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "serialization",
+          "noticeRequired": true
+        },
+        {
+          "name": "serde_json",
+          "version": "1.0",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "json_codec",
+          "noticeRequired": true
+        },
+        {
+          "name": "crc32fast",
+          "version": "1.4",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "checksum",
+          "noticeRequired": true
+        },
+        {
+          "name": "thiserror",
+          "version": "2.0",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "error_types",
+          "noticeRequired": true
+        }
+      ],
+      "signing": {
+        "completed": false,
+        "performedBy": "release_holder_external",
+        "method": "gpg_detached_sig",
+        "receiptId": null,
+        "preSignSha256": null,
+        "postSignSha256": null
+      },
+      "notarization": {
+        "required": false,
+        "completed": false,
+        "performedBy": "release_holder_external",
+        "ticketId": null
+      },
+      "prePostSignMap": {
+        "artifact": "the_seed.x86_64",
+        "preSignSha256": null,
+        "postSignSha256": null,
+        "signingCompleted": false,
+        "notarizationCompleted": false
+      },
+      "hostCompiledVerified": false,
+      "readyForDistribution": false,
+      "stagePlanSha256": "fd747ab24fad47ec1e1568faabae1b3aed918b10f11254b7b33556fe8d738fbc"
+    },
+    {
+      "tag": "v0.1.0-rc1",
+      "platform": "macos-arm64",
+      "os": "macos",
+      "arch": "arm64",
+      "rustTriple": "aarch64-apple-darwin",
+      "engine": {
+        "godotVersion": "4.7.2",
+        "exportTemplateTag": "4.7.2-stable",
+        "physicsEngine": "Jolt Physics",
+        "gdextCrateVersion": "0.5",
+        "gdextAbi": "godot-rust-0.5-api-4-7",
+        "entrySymbol": "gdext_rust_init",
+        "mainScene": "res://scenes/desktop_main.tscn"
+      },
+      "lock": {
+        "baseSha": "1564dc39426ed35417f3d57844c17180fd47a985",
+        "cargoLockSha256": "b2a26a4291556d8a462131d352c9103e2b3588706eaeb787310399dd82e9b37f",
+        "declareIntelMac": false
+      },
+      "staging": {
+        "presetName": "macOS",
+        "executableName": "TheSeed.app",
+        "gdextLibrary": "libseed_gdext.dylib",
+        "stagedLibraryPath": "bin/macos-arm64/libseed_gdext.dylib",
+        "relocatedOutsideTarget": true
+      },
+      "symbolSeparation": {
+        "separated": true,
+        "strippedFromDistribution": true,
+        "symbolsDir": "symbols/macos-arm64",
+        "symbolExt": ".dSYM",
+        "symbolFiles": [
+          "TheSeed.app.dSYM",
+          "libseed_gdext.dylib.dSYM"
+        ]
+      },
+      "sbom": {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.5",
+        "spdxCompatible": true,
+        "releaseTag": "v0.1.0-rc1",
+        "targetId": "macos-arm64",
+        "rustTriple": "aarch64-apple-darwin",
+        "componentCount": 8,
+        "components": [
+          {
+            "name": "the-seed-core",
+            "version": "v0.1.0-rc1",
+            "type": "application",
+            "purl": "pkg:generic/the-seed-core@v0.1.0-rc1?arch=arm64&os=macos",
+            "spdxLicense": "MIT",
+            "sha256": "1564dc39426ed35417f3d57844c17180fd47a985"
+          },
+          {
+            "name": "Godot Engine",
+            "version": "4.7.2",
+            "type": "library",
+            "spdxLicense": "MIT",
+            "role": "runtime_export_template"
+          },
+          {
+            "name": "Jolt Physics",
+            "version": "5.2.0",
+            "type": "library",
+            "spdxLicense": "MIT",
+            "role": "physics_engine"
+          },
+          {
+            "name": "godot-rust (gdext)",
+            "version": "0.5",
+            "type": "library",
+            "spdxLicense": "MPL-2.0",
+            "role": "native_extension_binding"
+          },
+          {
+            "name": "serde",
+            "version": "1.0",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "serialization"
+          },
+          {
+            "name": "serde_json",
+            "version": "1.0",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "json_codec"
+          },
+          {
+            "name": "crc32fast",
+            "version": "1.4",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "checksum"
+          },
+          {
+            "name": "thiserror",
+            "version": "2.0",
+            "type": "library",
+            "spdxLicense": "MIT OR Apache-2.0",
+            "role": "error_types"
+          }
+        ],
+        "sbomSha256": "b12b6a795d13e56e54c8b2eb587dc237447e6d8aedc9d3dc48ae5d75a95347df"
+      },
+      "licenses": [
+        {
+          "name": "Godot Engine",
+          "version": "4.7.2",
+          "spdxLicense": "MIT",
+          "role": "runtime_export_template",
+          "noticeRequired": true
+        },
+        {
+          "name": "Jolt Physics",
+          "version": "5.2.0",
+          "spdxLicense": "MIT",
+          "role": "physics_engine",
+          "noticeRequired": true
+        },
+        {
+          "name": "godot-rust (gdext)",
+          "version": "0.5",
+          "spdxLicense": "MPL-2.0",
+          "role": "native_extension_binding",
+          "noticeRequired": true
+        },
+        {
+          "name": "serde",
+          "version": "1.0",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "serialization",
+          "noticeRequired": true
+        },
+        {
+          "name": "serde_json",
+          "version": "1.0",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "json_codec",
+          "noticeRequired": true
+        },
+        {
+          "name": "crc32fast",
+          "version": "1.4",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "checksum",
+          "noticeRequired": true
+        },
+        {
+          "name": "thiserror",
+          "version": "2.0",
+          "spdxLicense": "MIT OR Apache-2.0",
+          "role": "error_types",
+          "noticeRequired": true
+        }
+      ],
+      "signing": {
+        "completed": false,
+        "performedBy": "release_holder_external",
+        "method": "apple_developer_id_application",
+        "receiptId": null,
+        "preSignSha256": null,
+        "postSignSha256": null
+      },
+      "notarization": {
+        "required": true,
+        "completed": false,
+        "performedBy": "release_holder_external",
+        "ticketId": null
+      },
+      "prePostSignMap": {
+        "artifact": "TheSeed-arm64.dmg",
+        "preSignSha256": null,
+        "postSignSha256": null,
+        "signingCompleted": false,
+        "notarizationCompleted": false
+      },
+      "hostCompiledVerified": false,
+      "readyForDistribution": false,
+      "stagePlanSha256": "c38dff881b070d3cbad6f8818002f162072b89ebc0c0120415ed0865757a2c8f"
+    }
+  ],
+  "sha256": "0180efcfb55af4124ecf90b376b8577f15ed8be904b042c1b4aa1cbdebc1beba"
+}

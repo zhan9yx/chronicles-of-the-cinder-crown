@@ -132,7 +132,7 @@ export const atomicSpec = Object.freeze({
       socket: 'rack_rear',
       at: Object.freeze([-0.4, 1.656, -0.08]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['laundry_garment', 'linen_sheet', 'tunic_cloth', 'towel_cloth', 'cloak_cloth']),
+      accepts: Object.freeze(['pouch', 'emblem', 'badge', 'lantern', 'scroll', 'parchment']),
       clearanceM: Object.freeze([0.72, 0.78, 0.24]),
     }),
     Object.freeze({
@@ -141,7 +141,7 @@ export const atomicSpec = Object.freeze({
       socket: 'rack_rear',
       at: Object.freeze([0.4, 1.656, -0.08]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['laundry_garment', 'linen_sheet', 'tunic_cloth', 'towel_cloth', 'cloak_cloth']),
+      accepts: Object.freeze(['pouch', 'emblem', 'badge', 'lantern', 'scroll', 'parchment']),
       clearanceM: Object.freeze([0.72, 0.78, 0.24]),
     }),
     Object.freeze({
@@ -150,7 +150,7 @@ export const atomicSpec = Object.freeze({
       socket: 'rack_front',
       at: Object.freeze([-0.4, 1.314, 0.12]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['laundry_garment', 'linen_sheet', 'tunic_cloth', 'towel_cloth', 'apron_cloth']),
+      accepts: Object.freeze(['pouch', 'emblem', 'badge', 'lantern', 'scroll', 'parchment']),
       clearanceM: Object.freeze([0.72, 0.68, 0.24]),
     }),
     Object.freeze({
@@ -159,7 +159,7 @@ export const atomicSpec = Object.freeze({
       socket: 'rack_front',
       at: Object.freeze([0.4, 1.314, 0.12]),
       rotation: Object.freeze([0, 0, 0, 1]),
-      accepts: Object.freeze(['laundry_garment', 'linen_sheet', 'tunic_cloth', 'towel_cloth', 'apron_cloth']),
+      accepts: Object.freeze(['pouch', 'emblem', 'badge', 'lantern', 'scroll', 'parchment']),
       clearanceM: Object.freeze([0.72, 0.68, 0.24]),
     }),
     Object.freeze({

@@ -86,7 +86,7 @@ export const kineticParts = Object.freeze([
     id: 'clockdrive_main_gear',
     node: 'clockdrive_main_gear',
     label: '发条主传动黄铜齿轮',
-    mode: 'gear',
+    mode: 'rotate',
     axis: Object.freeze([0, 0, 1]),
     speed: 0.85,
     teeth: 12,

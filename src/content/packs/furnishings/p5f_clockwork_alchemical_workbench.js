@@ -138,7 +138,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_perfumery_balance_surface',
       at: staticVec3(65, 44, 26),
       clearanceM: Object.freeze([0.56, 0.34, 0.44]),
-      accepts: Object.freeze(['alchemy_flask', 'herb_mortar', 'reagent_vial', 'essence_jar']),
+      accepts: Object.freeze(['alchemy_flask', 'herb_mortar', 'reagent_vial', 'essence_jar', 'apothecary_jar', 'flask', 'potion_vial', 'mortar_pestle', 'herb_bundle', 'alchemical_tool']),
     }),
     Object.freeze({
       id: 'clockwork_agitator_control',

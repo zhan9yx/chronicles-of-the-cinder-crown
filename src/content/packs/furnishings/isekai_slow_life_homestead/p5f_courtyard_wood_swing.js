@@ -204,6 +204,14 @@ export const atomicSpec = Object.freeze({
             socket: 'sock_swing_lanterns',
             at: Object.freeze([wx(22), wy(74), wz(60)]),
         }),
+        Object.freeze({
+            id: 'surface_swing_bench_rest',
+            kind: 'surface',
+            socket: 'sock_swing_seat_west',
+            at: Object.freeze([0.009, 0.63, 0.009]),
+            clearanceM: Object.freeze([0.48, 0.32, 0.48]),
+            accepts: Object.freeze(['bowl', 'cup', 'teapot', 'tea', 'lantern']),
+        }),
     ]),
 });
 

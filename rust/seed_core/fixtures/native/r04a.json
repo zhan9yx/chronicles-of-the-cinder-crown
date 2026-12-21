@@ -1,0 +1,420 @@
+{
+  "ticket": "R04A",
+  "module": "release_candidate_index_r04a",
+  "baseline_sha": "1564dc39426ed35417f3d57844c17180fd47a985",
+  "generatedAt": "2026-12-18",
+  "releaseTag": "v0.1.0-rc1",
+  "scope": "single_player_rc",
+  "status": "candidate_pending_host_signoff",
+  "hardwareVerified": false,
+  "signingCompleted": false,
+  "publishPermissions": {
+    "steamPushAllowed": false,
+    "pagesPushAllowed": false,
+    "gitPushAllowed": false,
+    "independentReviewRequired": "R04B"
+  },
+  "verifiedArtifacts": [
+    {
+      "id": "413B_desktop_packaging",
+      "ticket": "413B",
+      "path": "rust/seed_core/fixtures/native/413b.json",
+      "kind": "packaging_manifest",
+      "sha256": "aa82f797a49bc3c52abfc850da540fe0759b7f1baf36a02c3f734fc3bd244afa",
+      "verified": true
+    },
+    {
+      "id": "414B_package_integrity",
+      "ticket": "414B",
+      "path": "rust/seed_core/fixtures/native/414b.json",
+      "kind": "integrity_manifest",
+      "sha256": "e8ddbd9f3004416cae12edb9d49f4441f29d1e3f77190b08e2b9ddaf1be84d75",
+      "verified": true
+    },
+    {
+      "id": "R01A_release_plan",
+      "ticket": "R01A",
+      "path": "rust/seed_core/fixtures/native/r01a.json",
+      "kind": "release_stage_plan",
+      "sha256": "0180efcfb55af4124ecf90b376b8577f15ed8be904b042c1b4aa1cbdebc1beba",
+      "verified": true
+    },
+    {
+      "id": "R01B_steam_capabilities",
+      "ticket": "R01B",
+      "path": "rust/seed_core/fixtures/native/r01b.json",
+      "kind": "platform_capabilities",
+      "sha256": "f291ce0f83c7c00cac5e203cbffb102ab3434c77b74773888b5150b60e9fd597",
+      "verified": true
+    },
+    {
+      "id": "R02A_soak_benchmark_contract",
+      "ticket": "R02A",
+      "path": "rust/seed_core/fixtures/native/r02a.json",
+      "kind": "soak_contract_fixture",
+      "sha256": "49c5fd3de0c0446b2614de340c85e492a91c74e29642f6cdd5fe3a29c69f501e",
+      "verified": true
+    },
+    {
+      "id": "R03A_update_rollback_rehearsal",
+      "ticket": "R03A",
+      "path": "rust/seed_core/fixtures/native/r03a.json",
+      "kind": "update_rollback_rehearsal",
+      "sha256": "399801e7eb0e58547488fef44d200167dc3ea476eb4f5393e092e9a80e2a17e1",
+      "verified": true
+    }
+  ],
+  "platforms": [
+    {
+      "platform": "windows-x86_64",
+      "minimumSpecs": {
+        "baselineProfile": "NVIDIA RTX 30-series desktop baseline",
+        "gpu": "NVIDIA GeForce RTX 3060 (12 GB VRAM) or equivalent",
+        "cpu": "6-core / 12-thread x86_64 or Apple Silicon arm64 desktop CPU",
+        "memoryGb": 16,
+        "storage": "NVMe SSD with 12 GB free headroom for dual-branch delta staging",
+        "graphicsApi": "Vulkan 1.3 (Forward+)",
+        "qualityTiers": [
+          {
+            "tier": "Low",
+            "targetFps": 60,
+            "resolutionScale": 0.75,
+            "shadowDistanceM": 45
+          },
+          {
+            "tier": "Med",
+            "targetFps": 60,
+            "resolutionScale": 0.85,
+            "shadowDistanceM": 75
+          },
+          {
+            "tier": "High",
+            "targetFps": 60,
+            "resolutionScale": 1,
+            "shadowDistanceM": 120
+          },
+          {
+            "tier": "Ultra",
+            "targetFps": 60,
+            "resolutionScale": 1,
+            "shadowDistanceM": 180
+          }
+        ]
+      },
+      "platformCapabilities": {
+        "available": false,
+        "sdk_loaded": false,
+        "offline_degradation": true,
+        "launch": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "overlay": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "invites": {
+          "available": false,
+          "blocked": true,
+          "status": "multiplayer_tbd_unavailable"
+        },
+        "multiplayer": {
+          "available": false,
+          "blocked": true,
+          "status": "multiplayer_tbd_unavailable"
+        },
+        "achievements": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "cloud_saves": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "ticket_storage_policy": "memory_only_ephemeral"
+      },
+      "signingStatus": {
+        "signed": false,
+        "notarized": null,
+        "performedBy": "release_holder_external"
+      },
+      "supportLogLocation": "%APPDATA%\\TheSeed\\logs\\seed_runtime.log",
+      "reproductionCommands": {
+        "unitAndContractTests": [
+          "node --test tests/seed-413b.test.js tests/seed-414b.test.js tests/seed-r01b.test.js tests/seed-r03a.test.js tests/seed-r04a.test.js"
+        ],
+        "rustBuildAndTest": [
+          "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core",
+          "cargo build --locked --manifest-path rust/Cargo.toml -p seed_gdext --release"
+        ],
+        "godotHeadlessImportAndTests": [
+          "godot --headless --path godot --import",
+          "godot --headless --path godot --script res://tests/wp_413b.gd",
+          "godot --headless --path godot --script res://tests/wp_r01b.gd",
+          "godot --headless --path godot --script res://tests/live_r01b.gd"
+        ],
+        "rtx30SoakBenchmark": [
+          "node scripts/engineering/run-desktop-soak.mjs",
+          "godot --path godot --script res://tests/release_benchmark.gd"
+        ],
+        "updateRollbackRehearsal": [
+          "node scripts/engineering/rehearse-seed-update.mjs"
+        ]
+      }
+    },
+    {
+      "platform": "linux-x86_64",
+      "minimumSpecs": {
+        "baselineProfile": "NVIDIA RTX 30-series desktop baseline",
+        "gpu": "NVIDIA GeForce RTX 3060 (12 GB VRAM) or equivalent",
+        "cpu": "6-core / 12-thread x86_64 or Apple Silicon arm64 desktop CPU",
+        "memoryGb": 16,
+        "storage": "NVMe SSD with 12 GB free headroom for dual-branch delta staging",
+        "graphicsApi": "Vulkan 1.3 (Forward+)",
+        "qualityTiers": [
+          {
+            "tier": "Low",
+            "targetFps": 60,
+            "resolutionScale": 0.75,
+            "shadowDistanceM": 45
+          },
+          {
+            "tier": "Med",
+            "targetFps": 60,
+            "resolutionScale": 0.85,
+            "shadowDistanceM": 75
+          },
+          {
+            "tier": "High",
+            "targetFps": 60,
+            "resolutionScale": 1,
+            "shadowDistanceM": 120
+          },
+          {
+            "tier": "Ultra",
+            "targetFps": 60,
+            "resolutionScale": 1,
+            "shadowDistanceM": 180
+          }
+        ]
+      },
+      "platformCapabilities": {
+        "available": false,
+        "sdk_loaded": false,
+        "offline_degradation": true,
+        "launch": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "overlay": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "invites": {
+          "available": false,
+          "blocked": true,
+          "status": "multiplayer_tbd_unavailable"
+        },
+        "multiplayer": {
+          "available": false,
+          "blocked": true,
+          "status": "multiplayer_tbd_unavailable"
+        },
+        "achievements": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "cloud_saves": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "ticket_storage_policy": "memory_only_ephemeral"
+      },
+      "signingStatus": {
+        "signed": false,
+        "notarized": null,
+        "performedBy": "release_holder_external"
+      },
+      "supportLogLocation": "~/.local/share/the_seed/logs/seed_runtime.log",
+      "reproductionCommands": {
+        "unitAndContractTests": [
+          "node --test tests/seed-413b.test.js tests/seed-414b.test.js tests/seed-r01b.test.js tests/seed-r03a.test.js tests/seed-r04a.test.js"
+        ],
+        "rustBuildAndTest": [
+          "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core",
+          "cargo build --locked --manifest-path rust/Cargo.toml -p seed_gdext --release"
+        ],
+        "godotHeadlessImportAndTests": [
+          "godot --headless --path godot --import",
+          "godot --headless --path godot --script res://tests/wp_413b.gd",
+          "godot --headless --path godot --script res://tests/wp_r01b.gd",
+          "godot --headless --path godot --script res://tests/live_r01b.gd"
+        ],
+        "rtx30SoakBenchmark": [
+          "node scripts/engineering/run-desktop-soak.mjs",
+          "godot --path godot --script res://tests/release_benchmark.gd"
+        ],
+        "updateRollbackRehearsal": [
+          "node scripts/engineering/rehearse-seed-update.mjs"
+        ]
+      }
+    },
+    {
+      "platform": "macos-arm64",
+      "minimumSpecs": {
+        "baselineProfile": "NVIDIA RTX 30-series desktop baseline",
+        "gpu": "NVIDIA GeForce RTX 3060 (12 GB VRAM) or equivalent",
+        "cpu": "6-core / 12-thread x86_64 or Apple Silicon arm64 desktop CPU",
+        "memoryGb": 16,
+        "storage": "NVMe SSD with 12 GB free headroom for dual-branch delta staging",
+        "graphicsApi": "Metal 3 (Apple Silicon)",
+        "qualityTiers": [
+          {
+            "tier": "Low",
+            "targetFps": 60,
+            "resolutionScale": 0.75,
+            "shadowDistanceM": 45
+          },
+          {
+            "tier": "Med",
+            "targetFps": 60,
+            "resolutionScale": 0.85,
+            "shadowDistanceM": 75
+          },
+          {
+            "tier": "High",
+            "targetFps": 60,
+            "resolutionScale": 1,
+            "shadowDistanceM": 120
+          },
+          {
+            "tier": "Ultra",
+            "targetFps": 60,
+            "resolutionScale": 1,
+            "shadowDistanceM": 180
+          }
+        ]
+      },
+      "platformCapabilities": {
+        "available": false,
+        "sdk_loaded": false,
+        "offline_degradation": true,
+        "launch": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "overlay": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "invites": {
+          "available": false,
+          "blocked": true,
+          "status": "multiplayer_tbd_unavailable"
+        },
+        "multiplayer": {
+          "available": false,
+          "blocked": true,
+          "status": "multiplayer_tbd_unavailable"
+        },
+        "achievements": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "cloud_saves": {
+          "available": false,
+          "blocked": true,
+          "reason": "steam_library_absent"
+        },
+        "ticket_storage_policy": "memory_only_ephemeral"
+      },
+      "signingStatus": {
+        "signed": false,
+        "notarized": false,
+        "performedBy": "release_holder_external"
+      },
+      "supportLogLocation": "~/Library/Application Support/TheSeed/logs/seed_runtime.log",
+      "reproductionCommands": {
+        "unitAndContractTests": [
+          "node --test tests/seed-413b.test.js tests/seed-414b.test.js tests/seed-r01b.test.js tests/seed-r03a.test.js tests/seed-r04a.test.js"
+        ],
+        "rustBuildAndTest": [
+          "cargo test --locked --manifest-path rust/Cargo.toml -p seed_core",
+          "cargo build --locked --manifest-path rust/Cargo.toml -p seed_gdext --release"
+        ],
+        "godotHeadlessImportAndTests": [
+          "godot --headless --path godot --import",
+          "godot --headless --path godot --script res://tests/wp_413b.gd",
+          "godot --headless --path godot --script res://tests/wp_r01b.gd",
+          "godot --headless --path godot --script res://tests/live_r01b.gd"
+        ],
+        "rtx30SoakBenchmark": [
+          "node scripts/engineering/run-desktop-soak.mjs",
+          "godot --path godot --script res://tests/release_benchmark.gd"
+        ],
+        "updateRollbackRehearsal": [
+          "node scripts/engineering/rehearse-seed-update.mjs"
+        ]
+      }
+    }
+  ],
+  "rollbackAvailability": {
+    "available": true,
+    "ticket": "R03A",
+    "oldVersion": "0.1.0-rc1",
+    "newVersion": "0.1.0-rc2",
+    "oldRootSha256": "1778bf89be6270cbd5162c892ed9d6a287dba9057e8e779fc0bc2243f3596f62",
+    "newRootSha256": "a8d9206096bdee7d42395538d0d95e257afc246e304ae83ca13c017101becc96",
+    "futureSaveRejected": true,
+    "branchesPreserved": {
+      "oldRoot": true,
+      "newRoot": true
+    },
+    "runbookPath": "docs/architecture_research/seed_release_runbook.md"
+  },
+  "backupAndRestore": {
+    "saveAtomicRestoreTicket": "412A",
+    "worldRollbackLedgerTicket": "411B",
+    "procedures": [
+      "Snapshot active save directory and release_manifest.json before staging any delta update.",
+      "Verify delta signature and chunk digests strictly before unpack (R03A).",
+      "On failed boot or validation, switch active root pointer back to preserved oldRoot without deleting staged branch.",
+      "Reject loading any save created by a newer release schema after rollback."
+    ]
+  },
+  "knownGaps": [
+    {
+      "id": "missing_host_cargo_godot_runtime",
+      "severity": "blocking_host_verification",
+      "summary": "Host cargo test, cargo build --release, and godot --headless native test execution must run on physical target OS hosts (not installed in sandbox)."
+    },
+    {
+      "id": "missing_host_rtx30_soak_measurement",
+      "severity": "blocking_hardware_signoff",
+      "summary": "R02A desktop soak fixture is currently synthetic_sandbox_verification (hardwareVerified=false); 3 independent runs and long thermal soak on NVIDIA RTX 30-series hardware are pending."
+    },
+    {
+      "id": "unsigned_release_binaries",
+      "severity": "blocking_external_signing",
+      "summary": "Windows Authenticode signing and macOS codesign/notarization must be completed by the external release holder (R01A signingPolicy)."
+    },
+    {
+      "id": "multiplayer_deferred_9_seats",
+      "severity": "out_of_scope_single_player_rc",
+      "summary": "9 multiplayer seats are deferred (multiplayer_tbd_unavailable); invites and multiplayer networking remain disabled for this Single-Player RC."
+    }
+  ],
+  "ok": true,
+  "sha256": "6a7c9451df4a2e8436586fd7da87964d5f64394c3750ac1c299af50fa2e9cea6"
+}

@@ -145,7 +145,7 @@ export const atomicSpec = Object.freeze({
       kind: 'surface',
       socket: 'sock_copper_feed_table',
       at: staticVec3(34, 33, 41),
-      accepts: Object.freeze(['copper_sheet', 'brass_plate', 'steel_ingot', 'tin_sheet']),
+      accepts: Object.freeze(['copper', 'brass', 'cast_iron', 'plate', 'copperanvil']),
       clearanceM: Object.freeze([0.56, 0.24, 0.36]),
     }),
     Object.freeze({

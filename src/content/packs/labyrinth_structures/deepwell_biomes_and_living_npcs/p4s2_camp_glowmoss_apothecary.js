@@ -211,7 +211,7 @@ export const kineticParts = Object.freeze([
   }),
   Object.freeze({
     node: VENT_NODE,
-    mode: 'gear',
+    mode: 'rotate',
     axis: Object.freeze([0, 0, 1]),
     speed: 0.68,
     pivot: Object.freeze([toLocalX(VENT_GX), toLocalY(VENT_GY + 8), toLocalZ(VENT_GZ)]),

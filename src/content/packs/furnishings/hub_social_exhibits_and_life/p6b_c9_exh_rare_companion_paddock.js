@@ -11,6 +11,7 @@
  */
 
 import { grid, paint, strand, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 
 export const entryId = 'c9_exh_rare_companion_paddock';
 
@@ -164,10 +165,7 @@ export function build(id = entryId, ctx = {}) {
     g.box(8, 9, z, 10, 24, z + 1, P.birchFence, 'timber');
     g.box(127, 9, z, 129, 24, z + 1, P.birchFence, 'timber');
   }
-  // Swung-open carved birch wicket gate leaf
-  strand(g, [[56, 13, 104], [74, 13, 109]], P.birchFence, 1.5, 'timber');
-  strand(g, [[56, 22, 104], [74, 22, 109]], P.birchFence, 1.5, 'timber');
-  g.box(73, 9, 108, 75, 25, 110, P.birchFence, 'timber');
+  // Carved birch wicket gate leaf is built as a separate hinged child node around its left hinge post
 
   // 3. Rear-left pitched timber sun-canopy pavilion & plush coral-fleece nest bed (y = 9..67)
   for (const [cx, cz] of [[16, 16], [64, 16], [16, 56], [64, 56]]) {
@@ -212,6 +210,66 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   handle.kineticParts = kineticParts;
   handle.groundOffsetY = 0;
+
+  const gateGrid = grid(24, 20, 12, VS);
+  strand(gateGrid, [[1, 5, 2], [19, 5, 7]], P.birchFence, 1.5, 'timber');
+  strand(gateGrid, [[1, 14, 2], [19, 14, 7]], P.birchFence, 1.5, 'timber');
+  gateGrid.box(1, 1, 1, 3, 17, 3, P.birchFence, 'timber');
+  gateGrid.box(9, 2, 3, 11, 16, 5, P.birchFence, 'timber');
+  gateGrid.box(18, 1, 6, 20, 17, 8, P.birchFence, 'timber');
+  const gateHandle = buildCraftAssetHandle(`${resolvedId}__birch_wicket_gate`, gateGrid, {
+    voxelSizeMeters: VS,
+    lodLevel: lod,
+    autoCenter: false,
+    groundOffsetY: 0,
+    roughness: 0.54,
+    metalness: 0.08,
+  });
+  const gateBuffers = gateHandle.object3D?.buffers ?? [];
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const buf of gateBuffers) {
+    const pos = buf.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      if (pos[i] < minX) minX = pos[i];
+      if (pos[i] > maxX) maxX = pos[i];
+      if (pos[i + 1] < minY) minY = pos[i + 1];
+      if (pos[i + 1] > maxY) maxY = pos[i + 1];
+      if (pos[i + 2] < minZ) minZ = pos[i + 2];
+      if (pos[i + 2] > maxZ) maxZ = pos[i + 2];
+    }
+  }
+  const ox = Number.isFinite(minX) ? minX : 0;
+  const oy = Number.isFinite(minY) ? (minY + maxY) * 0.5 : 0;
+  const oz = Number.isFinite(minZ) ? minZ : 0;
+  for (const buf of gateBuffers) {
+    const pos = buf.positions;
+    if (!pos) continue;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] = Math.round((pos[i] - ox) * 10000) / 10000;
+      pos[i + 1] = Math.round((pos[i + 1] - oy) * 10000) / 10000;
+      pos[i + 2] = Math.round((pos[i + 2] - oz) * 10000) / 10000;
+    }
+    if (!buf.materialKey) buf.materialKey = 'timber';
+    buf.name = buf.materialKey;
+  }
+  const gatePivot = kineticParts[0].pivot;
+  const gateNode = {
+    name: 'birch_wicket_gate',
+    isBone: true,
+    position: { x: gatePivot[0], y: gatePivot[1], z: gatePivot[2] },
+    pivot: [gatePivot[0], gatePivot[1], gatePivot[2]],
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    buffers: gateBuffers,
+    children: [],
+  };
+  handle.object3D.children = [...(handle.object3D.children ?? []), gateNode];
+  const prevGetByName = handle.object3D.getObjectByName?.bind(handle.object3D);
+  handle.object3D.getObjectByName = (targetName) => {
+    if (targetName === 'birch_wicket_gate') return gateNode;
+    return prevGetByName ? prevGetByName(targetName) : null;
+  };
 
   return handle;
 }

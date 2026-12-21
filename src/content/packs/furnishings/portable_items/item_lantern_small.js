@@ -31,16 +31,16 @@ function hash3(x, y, z) {
 export function buildVisual(ctx = {}) {
   const grid = new VoxelCraftGrid(16, 32, 16, {
     voxelSizeMeters: VOXEL_SIZE_M,
-    materialKeys: ['iron', 'forged_metal', 'glass', 'emissive_rune', 'brass'],
+    materialKeys: ['iron', 'glass', 'emissive_rune', 'brass'],
   });
 
   // Stepped forged-iron octagonal base (y = 0..5)
   grid.box(1, 0, 1, 14, 1, 14, 0x262c33, 'iron');
-  grid.box(2, 2, 2, 13, 4, 13, 0x323942, 'forged_metal');
+  grid.box(2, 2, 2, 13, 4, 13, 0x323942, 'iron');
   grid.box(3, 5, 3, 12, 5, 12, 0xb8892c, 'brass');
   // 4 forged-iron corner cage posts (y = 6..20)
   for (const [px, pz] of [[2, 2], [12, 2], [2, 12], [12, 12]]) {
-    grid.box(px, 6, pz, px + 1, 20, pz + 1, 0x2c333b, 'forged_metal');
+    grid.box(px, 6, pz, px + 1, 20, pz + 1, 0x2c333b, 'iron');
   }
   // Warm amber glass lantern panes (y = 6..19)
   for (let y = 6; y <= 19; y++) {
@@ -54,7 +54,7 @@ export function buildVisual(ctx = {}) {
   grid.box(7, 11, 7, 8, 14, 8, 0xffc845, 'emissive_rune');
   // Stepped vented pagoda iron cap (y = 20..26)
   grid.box(1, 20, 1, 14, 21, 14, 0x2c333b, 'iron');
-  grid.box(3, 22, 3, 12, 23, 12, 0x38404a, 'forged_metal');
+  grid.box(3, 22, 3, 12, 23, 12, 0x38404a, 'iron');
   grid.box(5, 24, 5, 10, 25, 10, 0x2c333b, 'iron');
   grid.box(6, 26, 6, 9, 26, 9, 0xd4a134, 'brass');
   // Top forged brass carry ring (y = 27..31)

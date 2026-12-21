@@ -1,0 +1,35 @@
+{
+  "ticket": "R03B",
+  "module": "release_compliance_audit_r03b",
+  "baseline_sha": "1564dc39426ed35417f3d57844c17180fd47a985",
+  "generatedAt": "2026-12-18",
+  "repoAudit": {
+    "ok": true,
+    "blocked": false,
+    "evidenceStatesSupported": [
+      "unauthorized",
+      "demo",
+      "enabled",
+      "measured",
+      "released"
+    ],
+    "stateCounts": {
+      "unauthorized": 1,
+      "demo": 1,
+      "enabled": 2,
+      "measured": 0,
+      "released": 0
+    },
+    "checkedAssets": 4,
+    "checkedLicenses": 7,
+    "errors": [],
+    "auditSha256": "52e7ec725f2c668812a5d4049f495d45f1bc86241d09e7470fc6e667030e7d60"
+  },
+  "negativeGuards": {
+    "missingLicenseBlocked": true,
+    "leakedCredentialBlocked": true,
+    "unredactedCrashPiiBlocked": true,
+    "unauthorizedUnknownAssetBlocked": true
+  },
+  "sha256": "e576f3afdbb6b095b4c9836e55f035cbce2101e56b845c4acc08b4c82a939b6c"
+}

@@ -287,6 +287,8 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
   });
 
   const object3D = {
+    craftTier: 'v3_mastercraft',
+    userData: { craftTier: 'v3_mastercraft' },
     isObject3D: true,
     type: 'Group',
     name: `${id}_p6_root`,
@@ -294,6 +296,7 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     buffers: rootBuffers,
+    stats: meshed.stats,
     children: [],
   };
 
@@ -308,7 +311,27 @@ export function build(idOrCtx = {}, maybeCtx = {}) {
     lod,
     groundOffsetY: 0,
     bounds: meshed.bounds,
-    stats: { voxelSizeMeters: VS * lodStep },
+    craftTier: 'v3_mastercraft',
+    stats: (() => {
+      let vc = 0;
+      let dc = 0;
+      const walk = (n) => {
+        if (!n) return;
+        if (n.stats && Number.isFinite(n.stats.vertexCount) && Number.isFinite(n.stats.drawCalls)) {
+          vc += n.stats.vertexCount;
+          dc += n.stats.drawCalls;
+        } else {
+          for (const buf of n.buffers || []) {
+            const p = buf?.positions || buf?.geometry?.attributes?.position?.array;
+            vc += p ? Math.floor(p.length / 3) : 0;
+            dc += 1;
+          }
+        }
+        for (const c of n.children || []) walk(c);
+      };
+      walk(object3D);
+      return { voxelSizeMeters: VS * lodStep, vertexCount: vc, drawCalls: dc };
+    })(),
     ASSET_META,
     spec,
     atomicSpec,

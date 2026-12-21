@@ -249,7 +249,7 @@ export const atomicSpec = Object.freeze({
       node: 'assay_balance_beam',
       at: Object.freeze([toWorldX(56), toWorldY(58), toWorldZ(23)]),
       clearanceM: Object.freeze([0.34, 0.24, 0.2]),
-      accepts: Object.freeze(['gold_ingot', 'silver_ingot', 'bullion_bar', 'gemstone', 'coin_stack']),
+      accepts: Object.freeze(['veinsilver', 'brass', 'copper', 'copperanvil', 'relic']),
     }),
     Object.freeze({
       id: 'slate_assay_surface',
@@ -257,7 +257,7 @@ export const atomicSpec = Object.freeze({
       socket: 'sock_assay_front',
       at: Object.freeze([toWorldX(24), toWorldY(TOP_Y), toWorldZ(32)]),
       clearanceM: Object.freeze([0.38, 0.32, 0.44]),
-      accepts: Object.freeze(['touchstone', 'reagent_vial', 'assay_needle', 'gold_ingot', 'silver_ingot', 'loupe']),
+      accepts: Object.freeze(['veinsilver', 'brass', 'copper', 'alchemical_tool', 'apothecary_bottle', 'jewelry']),
     }),
     Object.freeze({
       id: 'baize_counting_surface',

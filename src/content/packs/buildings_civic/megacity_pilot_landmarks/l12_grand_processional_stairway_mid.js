@@ -67,7 +67,7 @@ export const buildingMeta = Object.freeze({
   category,
   zoneId: megacity.zoneId,
   tierId: megacity.tierId,
-  floors: 2,
+  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 3.75 }), Object.freeze({ floorId: 1, floorY: 4.00, ceilingHeightM: 3.75 })]),
   interiorDepth: megacity.interiorDepth,
   envelopeM: megacity.envelopeM,
   footprintM: Object.freeze({ w: 48.0, d: 64.0 }),
@@ -304,7 +304,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
         }
       }
       if (flipWinding) {
-        for (let i = 0; i < indices.length; i += 3) {
+        if (indices && indices.length) for (let i = 0; i < indices.length; i += 3) {
           const tmp = indices[i + 1];
           indices[i + 1] = indices[i + 2];
           indices[i + 2] = tmp;
@@ -334,7 +334,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},
@@ -426,6 +426,7 @@ function buildMc09SubFlightHalf(P, options) {
   g.box(1, 50, 92, 6, 58, 97, P.ironRail, 'iron');
   g.box(1, 59, 92, 6, 63, 97, P.brassLantern, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_mc09_subflight_half`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -466,6 +467,7 @@ function buildOverlookPlazaQuad(P, options) {
   // Outer balustrade curb
   g.box(0, 65, 0, 10, 82, 127, P.ashlarLight, 'ashlar');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_overlook_plaza_quad`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -501,6 +503,7 @@ function buildFlankArcadeModule(P, options) {
   g.clearBox(0, 78, 28, 12, 90, 100);
   g.box(4, 78, 60, 8, 90, 68, P.ironRail, 'iron');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_flank_arcade_module`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -516,6 +519,7 @@ function buildSupportPlinth(P, options) {
     materialKeys: MATERIAL_KEYS,
   });
   g.box(0, 0, 0, 127, 63, 127, P.ashlarBase, 'ashlar');
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_support_plinth`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -547,7 +551,7 @@ function computeAssembledBounds(parts) {
 }
 
 export function buildVisual(ctx = {}) {
-  const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
+  const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
   const P = makePainters();
 

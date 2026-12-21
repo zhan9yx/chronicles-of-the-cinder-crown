@@ -903,5 +903,19 @@ export function build(...args) {
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
   }
+  _dedupKineticMeshNames(handle?.object3D);
   return handle;
+}
+
+function _dedupKineticMeshNames(node) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node.buffers) && node.name) {
+    for (let i = 0; i < node.buffers.length; i++) {
+      const b = node.buffers[i];
+      if (b && (!b.name || b.name === node.name)) b.name = `${node.name}_mesh_${i}`;
+    }
+  }
+  if (Array.isArray(node.children)) {
+    for (const c of node.children) _dedupKineticMeshNames(c);
+  }
 }

@@ -1,0 +1,127 @@
+{
+  "ticket": "413B",
+  "module": "desktop_packaging_413b",
+  "baseline_sha": "1564dc39426ed35417f3d57844c17180fd47a985",
+  "generatedAt": "2026-12-18",
+  "engine": {
+    "godotVersion": "4.7.2",
+    "compatibilityMinimum": "4.7",
+    "physicsEngine": "Jolt Physics",
+    "gdextCrateVersion": "0.5",
+    "gdextAbi": "godot-rust-0.5-api-4-7",
+    "entrySymbol": "gdext_rust_init",
+    "mainScene": "res://scenes/desktop_main.tscn"
+  },
+  "configParityOk": true,
+  "errors": [],
+  "targets": [
+    {
+      "engine": {
+        "godotVersion": "4.7.2",
+        "compatibilityMinimum": "4.7",
+        "physicsEngine": "Jolt Physics",
+        "gdextCrateVersion": "0.5",
+        "gdextAbi": "godot-rust-0.5-api-4-7",
+        "entrySymbol": "gdext_rust_init",
+        "mainScene": "res://scenes/desktop_main.tscn"
+      },
+      "platform": "windows",
+      "arch": "x86_64",
+      "profile": "release",
+      "rustTriple": "x86_64-pc-windows-msvc",
+      "presetName": "Windows Desktop",
+      "libraryName": "seed_gdext.dll",
+      "gdextKey": "windows.release.x86_64",
+      "devLibraryPath": "res://../rust/target/release/seed_gdext.dll",
+      "stagedLibraryPath": "res://bin/windows-x86_64/seed_gdext.dll",
+      "relocatedOutsideTarget": true,
+      "executableName": "the_seed.exe",
+      "mainScene": "res://scenes/desktop_main.tscn",
+      "excludeFilter": ".git/*,node_modules/*,target/*,tests/*,fixtures/*,*.test.js",
+      "signingEnabled": false,
+      "notarizationEnabled": false,
+      "binaryPresent": false,
+      "binaryPathChecked": "rust/target/release/seed_gdext.dll",
+      "binarySha256": null,
+      "missingBinaries": [
+        "rust/target/release/seed_gdext.dll"
+      ],
+      "readyForDistribution": false,
+      "manifestSha256": "cc4a5abdc880e4605675220e63e186fbfa572f48396c6591386d3d84ce5e2a77"
+    },
+    {
+      "engine": {
+        "godotVersion": "4.7.2",
+        "compatibilityMinimum": "4.7",
+        "physicsEngine": "Jolt Physics",
+        "gdextCrateVersion": "0.5",
+        "gdextAbi": "godot-rust-0.5-api-4-7",
+        "entrySymbol": "gdext_rust_init",
+        "mainScene": "res://scenes/desktop_main.tscn"
+      },
+      "platform": "linux",
+      "arch": "x86_64",
+      "profile": "release",
+      "rustTriple": "x86_64-unknown-linux-gnu",
+      "presetName": "Linux/X11",
+      "libraryName": "libseed_gdext.so",
+      "gdextKey": "linux.release.x86_64",
+      "devLibraryPath": "res://../rust/target/release/libseed_gdext.so",
+      "stagedLibraryPath": "res://bin/linux-x86_64/libseed_gdext.so",
+      "relocatedOutsideTarget": true,
+      "executableName": "the_seed.x86_64",
+      "mainScene": "res://scenes/desktop_main.tscn",
+      "excludeFilter": ".git/*,node_modules/*,target/*,tests/*,fixtures/*,*.test.js",
+      "signingEnabled": false,
+      "notarizationEnabled": false,
+      "binaryPresent": false,
+      "binaryPathChecked": "rust/target/release/libseed_gdext.so",
+      "binarySha256": null,
+      "missingBinaries": [
+        "rust/target/release/libseed_gdext.so"
+      ],
+      "readyForDistribution": false,
+      "manifestSha256": "1445997bdcdbfe2dd001112761c6298363dd35128b9fca78470d6a4adeef5391"
+    },
+    {
+      "engine": {
+        "godotVersion": "4.7.2",
+        "compatibilityMinimum": "4.7",
+        "physicsEngine": "Jolt Physics",
+        "gdextCrateVersion": "0.5",
+        "gdextAbi": "godot-rust-0.5-api-4-7",
+        "entrySymbol": "gdext_rust_init",
+        "mainScene": "res://scenes/desktop_main.tscn"
+      },
+      "platform": "macos",
+      "arch": "arm64",
+      "profile": "release",
+      "rustTriple": "aarch64-apple-darwin",
+      "presetName": "macOS",
+      "libraryName": "libseed_gdext.dylib",
+      "gdextKey": "macos.release",
+      "devLibraryPath": "res://../rust/target/release/libseed_gdext.dylib",
+      "stagedLibraryPath": "res://bin/macos-arm64/libseed_gdext.dylib",
+      "relocatedOutsideTarget": true,
+      "executableName": "TheSeed.dmg",
+      "mainScene": "res://scenes/desktop_main.tscn",
+      "excludeFilter": ".git/*,node_modules/*,target/*,tests/*,fixtures/*,*.test.js",
+      "signingEnabled": false,
+      "notarizationEnabled": false,
+      "binaryPresent": false,
+      "binaryPathChecked": "rust/target/release/libseed_gdext.dylib",
+      "binarySha256": null,
+      "missingBinaries": [
+        "rust/target/release/libseed_gdext.dylib"
+      ],
+      "readyForDistribution": false,
+      "manifestSha256": "b648934bfa5cbb1aaac493155581e730b8c48903ba989a990b921e46524ee945"
+    }
+  ],
+  "missingNativeBinaries": [
+    "rust/target/release/seed_gdext.dll",
+    "rust/target/release/libseed_gdext.so",
+    "rust/target/release/libseed_gdext.dylib"
+  ],
+  "sha256": "aa82f797a49bc3c52abfc850da540fe0759b7f1baf36a02c3f734fc3bd244afa"
+}

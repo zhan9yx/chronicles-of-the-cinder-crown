@@ -241,6 +241,19 @@ function buildLeatherBellows(op, step, baseY, P) {
   op.box(35, baseY + 2, 31, 41, baseY + 3, 35, P.brassDark, 'brass');
 }
 
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'station_bellows_forge',
+      kind: 'station',
+      domain: 'blacksmithing',
+      socket: 'sock_c11_mch_twin_gear_bellows_forge_operator',
+      at: Object.freeze([0, 0.88, 0.55]),
+    }),
+  ]),
+});
+
 export function build(idOrCtx = {}, maybeCtx) {
   const ctx = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -466,6 +479,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     facilities,
     kineticParts,
     kineticMetadata,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
@@ -475,6 +489,7 @@ export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
+  atomicSpec,
   facilities,
   kineticParts,
   kineticMetadata,

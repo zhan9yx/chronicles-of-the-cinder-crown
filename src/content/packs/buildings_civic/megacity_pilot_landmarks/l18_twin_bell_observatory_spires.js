@@ -70,7 +70,7 @@ export const buildingMeta = Object.freeze({
   nameZh: '上城双钟楼与天文观星尖塔',
   zoneId: 'Zone F',
   tierId: 'Tier 4',
-  floors: 4,
+  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 7.75 }), Object.freeze({ floorId: 1, floorY: 8.00, ceilingHeightM: 7.75 }), Object.freeze({ floorId: 2, floorY: 16.00, ceilingHeightM: 15.75 }), Object.freeze({ floorId: 3, floorY: 32.00, ceilingHeightM: 11.75 })]),
   storyHeightsM: Object.freeze([8.0, 8.0, 16.0, 12.0]),
   eaveHeightM: 32.0,
   peakHeightM: 44.0,
@@ -268,7 +268,7 @@ function transformPartHandle(srcHandle, newAssetId, mirrorX, mirrorZ) {
           normal: { array: normals, itemSize: 3, count: buf.vertexCount },
           color: { array: colors, itemSize: 3, count: buf.vertexCount },
         },
-        index: { array: indices, count: indices.length },
+        index: indices ? { array: indices, count: indices.length } : null,
         vertexCount: buf.vertexCount,
         quadCount: buf.quadCount,
         dispose() {},
@@ -393,8 +393,8 @@ function buildSpireBase(P, options) {
   g.box(10, 244, 10, 245, 255, 245, P.ashlarBright, 'ashlar');
   g.box(12, 248, 12, 243, 251, 243, P.brassGold, 'brass');
 
-  return buildCraftAssetHandle(`${entryId}_spire_base`, g, {
-    lodLevel: options.lodLevel ?? 0,
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
+  return buildCraftAssetHandle(`${entryId}_spire_base`, g, { lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
 }
@@ -447,6 +447,7 @@ function buildSpireBelfry(P, options) {
     g.box(px - 3, 250, pz - 3, px + 3, 255, pz + 3, P.brassGold, 'brass');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_spire_belfry`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -497,6 +498,7 @@ function buildSpireCrown(P, options) {
   g.box(cx - 2, 182, cz - 2, cx + 2, 191, cz + 2, P.brassGold, 'brass');
   g.box(cx - 1, 186, cz - 1, cx + 1, 189, cz + 1, PAL.lanternGlow, 'emissive_rune');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_spire_crown`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -565,6 +567,7 @@ function buildClepsydraBridge(P, options) {
   }
   g.box(0, 229, 124, 255, 232, 131, P.brassGold, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_clepsydra_bridge`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -591,6 +594,7 @@ function buildTerraceApron(P, options) {
     g.box(bx - 2, 45, 116, bx + 2, 50, 121, PAL.lanternGlow, 'emissive_rune');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_terrace_apron`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -627,6 +631,7 @@ function buildBelfryBell(P, options) {
   g.box(cx - 2, 6, cz - 2, cx + 2, 42, cz + 2, P.ironDark, 'iron');
   g.box(cx - 4, 4, cz - 4, cx + 4, 12, cz + 4, P.brassGold, 'brass');
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_kp_belfry_bronze_bell`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -656,6 +661,7 @@ function buildArmillaryRing(P, options) {
     g.box(c - 2, c + u - 2, c + v - 2, c + 2, c + u + 2, c + v + 2, P.brassGold, 'brass');
   }
 
+  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_kp_observatory_armillary_ring`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -687,7 +693,7 @@ function computeAssembledBounds(parts) {
 }
 
 export function buildVisual(ctx = {}) {
-  const options = (ctx && typeof ctx === 'object') ? ctx : {};
+  const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
   const P = makePainters();
 
