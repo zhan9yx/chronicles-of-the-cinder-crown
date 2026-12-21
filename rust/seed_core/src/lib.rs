@@ -28,6 +28,7 @@ pub mod party;
 pub mod personality;
 pub mod profession;
 pub mod quest;
+pub mod relief;
 pub mod resident_protocol;
 pub mod rng;
 pub mod seed_session;
@@ -135,6 +136,11 @@ pub use profession::{
 pub use quest::{
     QuestEngine, QuestError, QuestLayer, QuestNode, QuestState, QuestTimeoutOutcome,
     QuestTriggerEvent, QuestTriggerKind, VERTICAL_SLICE_QUEST_ID,
+};
+pub use relief::{
+    BoundaryMode, ColumnSpans, ColumnTile, LithologyId, MacroField, MacroSample, MeshPacket, Q,
+    ReliefError, ReliefMaterialId, ReliefSitePlan, SolidSpan, SpanFlags, SparseColumnWorld,
+    SurfaceHit, SurfaceMaterialSample, SurfaceQuery, TerrainRevision,
 };
 pub use resident_protocol::{
     ApplyResult, PublishResult, RegionKey, ResidentAuthority, ResidentCursor, ResidentIntent,
