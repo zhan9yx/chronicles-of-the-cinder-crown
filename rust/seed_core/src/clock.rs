@@ -15,6 +15,20 @@ pub const DEFAULT_BASE_AMBIENT_TEMP_C: f32 = 20.0;
 /// Default fixed physics frequency (60 Hz -> 1/60 s per step).
 pub const DEFAULT_FIXED_HZ: u64 = 60;
 
+/// Exact integer sub-tick base resolution (`720,000,000` units per second).
+///
+/// Divisible evenly by 1, 10, 20, 24, 25, 30, 50, 60, 72, 90, 100, 120, 144,
+/// 180, 240, 360, 1000, and 1,000,000 Hz so `step(1000)`, `20 x step(50)`,
+/// `1000 x step(1)`, `60 x step(16/17)`, and `advance_fixed(60)` at 60 Hz all
+/// produce exact bit-identical logical tick sequences with zero ceil-rounding drift.
+pub const SUBTICK_UNITS_PER_SECOND: u64 = 720_000_000;
+
+/// Exact sub-tick units per millisecond (`720,000` units = 1 ms).
+pub const SUBTICK_UNITS_PER_MS: u64 = 720_000;
+
+/// Exact sub-tick units per microsecond (`720` units = 1 us).
+pub const SUBTICK_UNITS_PER_US: u64 = 720;
+
 /// Seconds in one in-game minute.
 pub const SECONDS_PER_MINUTE: u64 = 60;
 
@@ -633,7 +647,11 @@ impl CombatClock {
     }
 }
 
-/// Legacy M1 fixed-tick world clock retained for full backwards compatibility.
+/// Authoritative fixed-tick world clock with exact integer sub-tick accumulation.
+///
+/// Retains 100% backwards compatibility with all M1 `WorldClock` fields and methods
+/// while ensuring any time-slicing of elapsed time produces the exact same sequence
+/// of discrete logical ticks and remainder carry across save/restore.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WorldClock {
     pub tick: u64,
@@ -642,6 +660,10 @@ pub struct WorldClock {
     pub day: u64,
     pub season: Season,
     pub base_ambient_temp_c: f32,
+    /// Exact sub-tick remainder in `1 / SUBTICK_UNITS_PER_SECOND` second units
+    /// (`0 <= subtick_accum_units < dt_ms * SUBTICK_UNITS_PER_MS`).
+    #[serde(default)]
+    pub subtick_accum_units: u64,
 }
 
 impl Default for WorldClock {
@@ -660,7 +682,87 @@ impl WorldClock {
             day: 0,
             season: Season::Spring,
             base_ambient_temp_c: DEFAULT_BASE_AMBIENT_TEMP_C,
+            subtick_accum_units: 0,
         }
+    }
+
+    /// Exact sub-tick units corresponding to one logical tick (`dt_ms` milliseconds).
+    pub fn units_per_tick(&self) -> u64 {
+        u64::from(self.dt_ms.max(1)).saturating_mul(SUBTICK_UNITS_PER_MS)
+    }
+
+    /// Fixed duration of one discrete logical tick in seconds.
+    pub fn tick_dt_seconds(&self) -> f64 {
+        f64::from(self.dt_ms.max(1)) / 1000.0
+    }
+
+    /// Accumulate exact sub-tick units (`1 / SUBTICK_UNITS_PER_SECOND` s) and return
+    /// how many whole logical ticks have matured, keeping the exact remainder.
+    ///
+    /// Does NOT advance `self.tick` directly so callers (e.g. `SeedSession`) can
+    /// step each matured logical tick one-by-one in order.
+    pub fn accumulate_units(&mut self, delta_units: u128) -> u64 {
+        if delta_units == 0 {
+            return 0;
+        }
+        let per_tick = u128::from(self.units_per_tick().max(1));
+        let total = u128::from(self.subtick_accum_units).saturating_add(delta_units);
+        let whole_ticks = (total / per_tick).min(u128::from(u64::MAX)) as u64;
+        self.subtick_accum_units = (total % per_tick) as u64;
+        whole_ticks
+    }
+
+    /// Accumulate an integer millisecond slice and return the number of matured whole ticks.
+    pub fn accumulate_ms(&mut self, dt_ms: u32) -> u64 {
+        if dt_ms == 0 {
+            return 0;
+        }
+        let units = u128::from(dt_ms).saturating_mul(u128::from(SUBTICK_UNITS_PER_MS));
+        self.accumulate_units(units)
+    }
+
+    /// Accumulate an exact rational duration `dt_num_s / dt_den_s` seconds (for example,
+    /// `steps / 60` for fixed 60 Hz steps) and return the number of matured whole ticks.
+    pub fn accumulate_rational_seconds(
+        &mut self,
+        dt_num_s: u64,
+        dt_den_s: u64,
+    ) -> Result<u64, ClockError> {
+        if dt_den_s == 0 {
+            return Err(ClockError::InvalidDenominator);
+        }
+        if dt_num_s == 0 {
+            return Ok(0);
+        }
+        let scaled = u128::from(dt_num_s).saturating_mul(u128::from(SUBTICK_UNITS_PER_SECOND));
+        let units = scaled / u128::from(dt_den_s);
+        Ok(self.accumulate_units(units))
+    }
+
+    /// Accumulate a floating-point millisecond slice safely into exact sub-tick units.
+    /// Non-finite or non-positive inputs are ignored cleanly (`0` ticks).
+    pub fn accumulate_ms_f64(&mut self, delta_ms: f64) -> u64 {
+        if !delta_ms.is_finite() || delta_ms <= 0.0 {
+            return 0;
+        }
+        let raw_units = (delta_ms * (SUBTICK_UNITS_PER_MS as f64)).round();
+        if !raw_units.is_finite() || raw_units <= 0.0 {
+            return 0;
+        }
+        let clamped = raw_units.min(u128::MAX as f64) as u128;
+        self.accumulate_units(clamped)
+    }
+
+    /// Exact total simulated time in seconds including any sub-tick remainder.
+    pub fn total_sim_seconds(&self) -> f64 {
+        let whole_s = (self.tick as f64) * self.tick_dt_seconds();
+        let rem_s = (self.subtick_accum_units as f64) / (SUBTICK_UNITS_PER_SECOND as f64);
+        whole_s + rem_s
+    }
+
+    /// Time of day in hours `[0.0, 24.0)`.
+    pub fn time_of_day_hours(&self) -> f64 {
+        f64::from(self.day_phase01()) * 24.0
     }
 
     /// Advance the clock by `steps` fixed ticks, updating day and season counters.

@@ -1008,3 +1008,862 @@ pub fn review(
 
     Ok(agreement)
 }
+
+// ============================================================================
+// Executable Declarative RulePlan, Proposal Evaluation & Conflict Arbitration
+// ============================================================================
+
+/// Conflict resolution policy for competing rule proposals targeting the same resource key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RuleConflictPolicy {
+    /// Only the highest-precedence winning proposal targeting `resource_key` may commit.
+    Exclusive,
+    /// Proposals may accumulate additively as long as resource budgets remain satisfied.
+    Additive,
+    /// Highest precedence winner overrides lower-precedence writers for the same `resource_key`.
+    HighestPriority,
+}
+
+impl Default for RuleConflictPolicy {
+    fn default() -> Self {
+        Self::Additive
+    }
+}
+
+/// Numeric comparison operator used in compiled declarative rule predicates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MetricCmpOp {
+    Gt,
+    Gte,
+    Lt,
+    Lte,
+    Eq,
+    Ne,
+}
+
+impl MetricCmpOp {
+    fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "gt" | ">" => Some(Self::Gt),
+            "gte" | ">=" => Some(Self::Gte),
+            "lt" | "<" => Some(Self::Lt),
+            "lte" | "<=" => Some(Self::Lte),
+            "eq" | "==" => Some(Self::Eq),
+            "ne" | "!=" => Some(Self::Ne),
+            _ => None,
+        }
+    }
+
+    fn eval(self, lhs: f64, rhs: f64) -> bool {
+        if !lhs.is_finite() || !rhs.is_finite() {
+            return false;
+        }
+        match self {
+            Self::Gt => lhs > rhs,
+            Self::Gte => lhs >= rhs,
+            Self::Lt => lhs < rhs,
+            Self::Lte => lhs <= rhs,
+            Self::Eq => (lhs - rhs).abs() <= 1e-9,
+            Self::Ne => (lhs - rhs).abs() > 1e-9,
+        }
+    }
+}
+
+/// Typed, pure read-only predicate compiled from [`DeclarativeRule::condition`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum RulePredicate {
+    Always,
+    MetricCmp {
+        key: String,
+        op: MetricCmpOp,
+        value: f64,
+    },
+    MinTempC(f64),
+    MaxTempC(f64),
+    MinFluidLiters {
+        container: String,
+        liters: f64,
+    },
+    MinPowerJ(u64),
+    EveryTicks(u64),
+    TagEquals {
+        key: String,
+        value: String,
+    },
+    HasStatus {
+        entity_id: u64,
+        status_id: String,
+    },
+    All(Vec<RulePredicate>),
+    Any(Vec<RulePredicate>),
+}
+
+/// Typed candidate effect operation compiled from [`DeclarativeRule::effect`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum RuleEffectOp {
+    SetMetric {
+        key: String,
+        value: f64,
+    },
+    DeltaMetric {
+        key: String,
+        delta: f64,
+        min: Option<f64>,
+        max: Option<f64>,
+    },
+    SetTag {
+        key: String,
+        value: String,
+    },
+    ApplyStatus {
+        entity_id: u64,
+        status_id: String,
+        duration_ticks: Option<u64>,
+        potency: f32,
+    },
+    ClaimPower {
+        consumer_id: String,
+        amount_j: u64,
+        source_id: Option<String>,
+    },
+    FluidAdjust {
+        container_id: String,
+        delta_liters: f64,
+        fluid_kind: String,
+    },
+    EmitEvent {
+        domain: String,
+        kind: String,
+        payload: Value,
+    },
+    Batch(Vec<RuleEffectOp>),
+}
+
+/// Single compiled declarative rule ready for deterministic read-only evaluation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CompiledRule {
+    pub id: String,
+    pub namespace: String,
+    pub layer: RuleLayer,
+    pub trigger: String,
+    pub priority: i32,
+    pub resource_key: Option<String>,
+    pub conflict_policy: RuleConflictPolicy,
+    pub predicate: RulePredicate,
+    pub effect: RuleEffectOp,
+    pub refs: Vec<String>,
+}
+
+/// Read-only frozen snapshot of world state evaluated by [`CompiledRulePlan::propose`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FrozenRuleView {
+    pub tick: u64,
+    pub day: u64,
+    pub ambient_temp_c: f64,
+    pub available_power_j: u64,
+    pub metrics: BTreeMap<String, f64>,
+    pub tags: BTreeMap<String, String>,
+    pub fluid_levels_liters: BTreeMap<String, f64>,
+    pub fluid_capacities_liters: BTreeMap<String, f64>,
+    pub active_statuses: BTreeSet<(u64, String)>,
+}
+
+/// Candidate effect emitted by a compiled declarative rule prior to arbitration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RuleCandidateProposal {
+    pub rule_id: String,
+    pub namespace: String,
+    pub layer: RuleLayer,
+    pub trigger: String,
+    pub priority: i32,
+    pub resource_key: Option<String>,
+    pub conflict_policy: RuleConflictPolicy,
+    pub effect: RuleEffectOp,
+    pub reason: String,
+}
+
+/// Structured audit record for a rule proposal rejected during arbitration.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RuleRejectedProposal {
+    pub rule_id: String,
+    pub namespace: String,
+    pub reason_code: String,
+    pub detail: String,
+}
+
+/// Final arbitrated outcome for a single tick/trigger evaluation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RuleArbitrationResult {
+    pub tick: u64,
+    pub bundle_digest: String,
+    pub accepted: Vec<RuleCandidateProposal>,
+    pub rejected: Vec<RuleRejectedProposal>,
+    pub reserved_power_j: u64,
+}
+
+/// Sealed, deterministic execution plan compiled from a verified [`RuleBundle`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CompiledRulePlan {
+    pub bundle_namespace: String,
+    pub bundle_version: String,
+    pub bundle_digest: String,
+    pub rules: Vec<CompiledRule>,
+}
+
+impl CompiledRulePlan {
+    /// Compile every [`DeclarativeRule`] in `bundle` into typed predicates and effects.
+    /// Rejects tampered bundle digests, non-read-only bundles, and unknown/malformed
+    /// condition or effect ops fail-closed at compile time.
+    pub fn compile(bundle: &RuleBundle) -> Result<Self, RulePackError> {
+        if !bundle.permissions.read_only || bundle.permissions.allow_foreign_code {
+            return Err(RulePackError::ExecutableCodeRejected {
+                path: "bundle.permissions".to_string(),
+                detail: "CompiledRulePlan requires read_only=true and allow_foreign_code=false"
+                    .to_string(),
+            });
+        }
+        let expected_digest = compute_bundle_digest(bundle)?;
+        if bundle.content_digest != expected_digest {
+            return Err(RulePackError::DigestMismatch {
+                namespace: bundle.namespace.clone(),
+            });
+        }
+
+        let mut compiled = Vec::with_capacity(bundle.rules.len());
+        for rule in &bundle.rules {
+            if !rule.read_only {
+                return Err(RulePackError::ExecutableCodeRejected {
+                    path: format!("rule({})", rule.id),
+                    detail: "non-read-only rule rejected".to_string(),
+                });
+            }
+            validate_no_executable_code(&rule.condition, &format!("rule({}).condition", rule.id))?;
+            validate_no_executable_code(&rule.effect, &format!("rule({}).effect", rule.id))?;
+
+            let predicate = compile_predicate(&rule.id, &rule.condition)?;
+            let (effect, priority, resource_key, conflict_policy) =
+                compile_effect_envelope(&rule.id, &rule.effect)?;
+
+            let trigger = if rule.trigger.trim().is_empty() {
+                "on_tick".to_string()
+            } else {
+                rule.trigger.trim().to_string()
+            };
+
+            compiled.push(CompiledRule {
+                id: rule.id.clone(),
+                namespace: rule.namespace.clone(),
+                layer: rule.layer,
+                trigger,
+                priority,
+                resource_key,
+                conflict_policy,
+                predicate,
+                effect,
+                refs: rule.refs.clone(),
+            });
+        }
+
+        // Deterministic evaluation order: higher layer precedence first, higher priority first,
+        // then lexicographical rule ID.
+        compiled.sort_by(|a, b| {
+            b.layer
+                .order()
+                .cmp(&a.layer.order())
+                .then_with(|| b.priority.cmp(&a.priority))
+                .then_with(|| a.id.cmp(&b.id))
+        });
+
+        Ok(Self {
+            bundle_namespace: bundle.namespace.clone(),
+            bundle_version: bundle.version.clone(),
+            bundle_digest: bundle.content_digest.clone(),
+            rules: compiled,
+        })
+    }
+
+    /// Read-only proposal phase: evaluate all rules matching `trigger` against the
+    /// frozen `view` without mutating any world state.
+    pub fn propose(&self, trigger: &str, view: &FrozenRuleView) -> Vec<RuleCandidateProposal> {
+        let mut proposals = Vec::new();
+        for rule in &self.rules {
+            if rule.trigger != trigger && rule.trigger != "*" {
+                continue;
+            }
+            if eval_predicate(&rule.predicate, view) {
+                proposals.push(RuleCandidateProposal {
+                    rule_id: rule.id.clone(),
+                    namespace: rule.namespace.clone(),
+                    layer: rule.layer,
+                    trigger: trigger.to_string(),
+                    priority: rule.priority,
+                    resource_key: rule.resource_key.clone(),
+                    conflict_policy: rule.conflict_policy,
+                    effect: rule.effect.clone(),
+                    reason: format!("rule '{}' matched trigger '{}' at tick {}", rule.id, trigger, view.tick),
+                });
+            }
+        }
+        proposals
+    }
+
+    /// Evaluate and arbitrate all proposals for `trigger` against `view`.
+    pub fn evaluate_and_arbitrate(
+        &self,
+        trigger: &str,
+        view: &FrozenRuleView,
+    ) -> RuleArbitrationResult {
+        let proposals = self.propose(trigger, view);
+        arbitrate_rule_proposals(view.tick, &self.bundle_digest, proposals, view)
+    }
+}
+
+/// Arbitrate candidate rule proposals for conflicts, resource budgets, and permissions.
+///
+/// Guarantees:
+/// - Deterministic ordering by `(layer DESC, priority DESC, rule_id ASC)` regardless of input order.
+/// - Exclusive / HighestPriority `resource_key` locks reject losing competing proposals cleanly.
+/// - Finite `ClaimPower` and negative `FluidAdjust` budgets fail closed without partial deductions.
+pub fn arbitrate_rule_proposals(
+    tick: u64,
+    bundle_digest: &str,
+    mut proposals: Vec<RuleCandidateProposal>,
+    view: &FrozenRuleView,
+) -> RuleArbitrationResult {
+    proposals.sort_by(|a, b| {
+        b.layer
+            .order()
+            .cmp(&a.layer.order())
+            .then_with(|| b.priority.cmp(&a.priority))
+            .then_with(|| a.rule_id.cmp(&b.rule_id))
+    });
+
+    let mut accepted = Vec::new();
+    let mut rejected = Vec::new();
+    let mut claimed_exclusive_keys: BTreeMap<String, String> = BTreeMap::new();
+    let mut remaining_power_j = view.available_power_j;
+    let mut remaining_fluid_l = view.fluid_levels_liters.clone();
+    let mut reserved_power_j: u64 = 0;
+
+    for prop in proposals {
+        // 1. Check exclusive / highest-priority resource lock.
+        if matches!(
+            prop.conflict_policy,
+            RuleConflictPolicy::Exclusive | RuleConflictPolicy::HighestPriority
+        ) {
+            if let Some(ref key) = prop.resource_key {
+                if let Some(winner) = claimed_exclusive_keys.get(key) {
+                    rejected.push(RuleRejectedProposal {
+                        rule_id: prop.rule_id,
+                        namespace: prop.namespace,
+                        reason_code: "exclusive_conflict".to_string(),
+                        detail: format!(
+                            "resource_key '{key}' already claimed by higher-precedence rule '{winner}'"
+                        ),
+                    });
+                    continue;
+                }
+            }
+        }
+
+        // 2. Dry-run finite resource requirements (all-or-nothing per proposal).
+        let mut need_power_j: u64 = 0;
+        let mut fluid_drains: BTreeMap<String, f64> = BTreeMap::new();
+        collect_effect_resource_needs(&prop.effect, &mut need_power_j, &mut fluid_drains);
+
+        if need_power_j > remaining_power_j {
+            rejected.push(RuleRejectedProposal {
+                rule_id: prop.rule_id,
+                namespace: prop.namespace,
+                reason_code: "insufficient_power".to_string(),
+                detail: format!(
+                    "requires {need_power_j} J, only {remaining_power_j} J unspent"
+                ),
+            });
+            continue;
+        }
+
+        let mut fluid_shortfall: Option<(String, f64, f64)> = None;
+        for (cid, need_l) in &fluid_drains {
+            let avail = remaining_fluid_l.get(cid).copied().unwrap_or(0.0);
+            if avail + 1e-9 < *need_l {
+                fluid_shortfall = Some((cid.clone(), *need_l, avail));
+                break;
+            }
+        }
+        if let Some((cid, need_l, avail)) = fluid_shortfall {
+            rejected.push(RuleRejectedProposal {
+                rule_id: prop.rule_id,
+                namespace: prop.namespace,
+                reason_code: "insufficient_fluid".to_string(),
+                detail: format!(
+                    "container '{cid}' requires {need_l:.3} L, only {avail:.3} L available"
+                ),
+            });
+            continue;
+        }
+
+        // 3. Commit resource reservation into arbitration ledger and accept proposal.
+        remaining_power_j = remaining_power_j.saturating_sub(need_power_j);
+        reserved_power_j = reserved_power_j.saturating_add(need_power_j);
+        for (cid, need_l) in fluid_drains {
+            if let Some(entry) = remaining_fluid_l.get_mut(&cid) {
+                *entry = (*entry - need_l).max(0.0);
+            }
+        }
+        if matches!(
+            prop.conflict_policy,
+            RuleConflictPolicy::Exclusive | RuleConflictPolicy::HighestPriority
+        ) {
+            if let Some(ref key) = prop.resource_key {
+                claimed_exclusive_keys.insert(key.clone(), prop.rule_id.clone());
+            }
+        }
+        accepted.push(prop);
+    }
+
+    RuleArbitrationResult {
+        tick,
+        bundle_digest: bundle_digest.to_string(),
+        accepted,
+        rejected,
+        reserved_power_j,
+    }
+}
+
+fn collect_effect_resource_needs(
+    effect: &RuleEffectOp,
+    power_j: &mut u64,
+    fluid_drains: &mut BTreeMap<String, f64>,
+) {
+    match effect {
+        RuleEffectOp::ClaimPower { amount_j, .. } => {
+            *power_j = power_j.saturating_add(*amount_j);
+        }
+        RuleEffectOp::FluidAdjust {
+            container_id,
+            delta_liters,
+            ..
+        } if *delta_liters < 0.0 => {
+            let entry = fluid_drains.entry(container_id.clone()).or_insert(0.0);
+            *entry += delta_liters.abs();
+        }
+        RuleEffectOp::Batch(ops) => {
+            for op in ops {
+                collect_effect_resource_needs(op, power_j, fluid_drains);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn eval_predicate(pred: &RulePredicate, view: &FrozenRuleView) -> bool {
+    match pred {
+        RulePredicate::Always => true,
+        RulePredicate::MetricCmp { key, op, value } => {
+            let lhs = view.metrics.get(key).copied().unwrap_or(0.0);
+            op.eval(lhs, *value)
+        }
+        RulePredicate::MinTempC(min_c) => view.ambient_temp_c >= *min_c,
+        RulePredicate::MaxTempC(max_c) => view.ambient_temp_c <= *max_c,
+        RulePredicate::MinFluidLiters { container, liters } => {
+            view.fluid_levels_liters
+                .get(container)
+                .copied()
+                .unwrap_or(0.0)
+                >= *liters
+        }
+        RulePredicate::MinPowerJ(min_j) => view.available_power_j >= *min_j,
+        RulePredicate::EveryTicks(period) => *period > 0 && view.tick > 0 && view.tick % *period == 0,
+        RulePredicate::TagEquals { key, value } => {
+            view.tags.get(key).map(String::as_str) == Some(value.as_str())
+        }
+        RulePredicate::HasStatus {
+            entity_id,
+            status_id,
+        } => view.active_statuses.contains(&(*entity_id, status_id.clone())),
+        RulePredicate::All(items) => items.iter().all(|p| eval_predicate(p, view)),
+        RulePredicate::Any(items) => items.iter().any(|p| eval_predicate(p, view)),
+    }
+}
+
+fn compile_predicate(rule_id: &str, value: &Value) -> Result<RulePredicate, RulePackError> {
+    match value {
+        Value::Null => Ok(RulePredicate::Always),
+        Value::Bool(true) => Ok(RulePredicate::Always),
+        Value::Bool(false) => Ok(RulePredicate::Any(Vec::new())),
+        Value::Object(map) => {
+            if map.is_empty() {
+                return Ok(RulePredicate::Always);
+            }
+            if let Some(all_arr) = map.get("all").and_then(Value::as_array) {
+                let mut preds = Vec::with_capacity(all_arr.len());
+                for item in all_arr {
+                    preds.push(compile_predicate(rule_id, item)?);
+                }
+                return Ok(RulePredicate::All(preds));
+            }
+            if let Some(any_arr) = map.get("any").and_then(Value::as_array) {
+                let mut preds = Vec::with_capacity(any_arr.len());
+                for item in any_arr {
+                    preds.push(compile_predicate(rule_id, item)?);
+                }
+                return Ok(RulePredicate::Any(preds));
+            }
+            if let Some(metric) = map.get("metric").and_then(Value::as_str) {
+                let op_str = map.get("op").and_then(Value::as_str).unwrap_or("gte");
+                let op = MetricCmpOp::parse(op_str).ok_or_else(|| RulePackError::InvalidPack {
+                    reason: format!("rule '{rule_id}': unknown metric comparison op '{op_str}'"),
+                })?;
+                let val = map.get("value").and_then(Value::as_f64).ok_or_else(|| {
+                    RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': metric predicate requires numeric value"),
+                    }
+                })?;
+                return Ok(RulePredicate::MetricCmp {
+                    key: metric.to_string(),
+                    op,
+                    value: val,
+                });
+            }
+
+            let mut preds = Vec::new();
+            if let Some(v) = map
+                .get("minTempC")
+                .or_else(|| map.get("min_temp_c"))
+                .and_then(Value::as_f64)
+            {
+                preds.push(RulePredicate::MinTempC(v));
+            }
+            if let Some(v) = map
+                .get("maxTempC")
+                .or_else(|| map.get("max_temp_c"))
+                .and_then(Value::as_f64)
+            {
+                preds.push(RulePredicate::MaxTempC(v));
+            }
+            if let Some(v) = map
+                .get("minPowerJ")
+                .or_else(|| map.get("min_power_j"))
+                .and_then(Value::as_u64)
+            {
+                preds.push(RulePredicate::MinPowerJ(v));
+            }
+            if let Some(v) = map
+                .get("everyTicks")
+                .or_else(|| map.get("every_ticks"))
+                .and_then(Value::as_u64)
+            {
+                if v == 0 {
+                    return Err(RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': everyTicks must be > 0"),
+                    });
+                }
+                preds.push(RulePredicate::EveryTicks(v));
+            }
+            if let Some(obj) = map
+                .get("minFluidLiters")
+                .or_else(|| map.get("min_fluid_liters"))
+                .and_then(Value::as_object)
+            {
+                let container = obj
+                    .get("container")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': minFluidLiters requires container"),
+                    })?;
+                let liters = obj.get("liters").and_then(Value::as_f64).ok_or_else(|| {
+                    RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': minFluidLiters requires numeric liters"),
+                    }
+                })?;
+                preds.push(RulePredicate::MinFluidLiters {
+                    container: container.to_string(),
+                    liters,
+                });
+            }
+            if let Some(obj) = map
+                .get("tagEquals")
+                .or_else(|| map.get("tag_equals"))
+                .and_then(Value::as_object)
+            {
+                let key = obj.get("key").and_then(Value::as_str).ok_or_else(|| {
+                    RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': tagEquals requires key"),
+                    }
+                })?;
+                let val = obj.get("value").and_then(Value::as_str).ok_or_else(|| {
+                    RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': tagEquals requires string value"),
+                    }
+                })?;
+                preds.push(RulePredicate::TagEquals {
+                    key: key.to_string(),
+                    value: val.to_string(),
+                });
+            }
+            if let Some(obj) = map
+                .get("hasStatus")
+                .or_else(|| map.get("has_status"))
+                .and_then(Value::as_object)
+            {
+                let entity_id = obj.get("entity_id").and_then(Value::as_u64).unwrap_or(1);
+                let status_id =
+                    obj.get("status_id")
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| RulePackError::InvalidPack {
+                            reason: format!("rule '{rule_id}': hasStatus requires status_id"),
+                        })?;
+                preds.push(RulePredicate::HasStatus {
+                    entity_id,
+                    status_id: status_id.to_string(),
+                });
+            }
+
+            if preds.is_empty() {
+                return Err(RulePackError::InvalidPack {
+                    reason: format!("rule '{rule_id}': unsupported condition structure"),
+                });
+            }
+            if preds.len() == 1 {
+                Ok(preds.remove(0))
+            } else {
+                Ok(RulePredicate::All(preds))
+            }
+        }
+        _ => Err(RulePackError::InvalidPack {
+            reason: format!("rule '{rule_id}': condition must be null, bool, or JSON object"),
+        }),
+    }
+}
+
+fn compile_effect_envelope(
+    rule_id: &str,
+    value: &Value,
+) -> Result<(RuleEffectOp, i32, Option<String>, RuleConflictPolicy), RulePackError> {
+    let Some(obj) = value.as_object() else {
+        return Err(RulePackError::InvalidPack {
+            reason: format!("rule '{rule_id}': effect must be a JSON object"),
+        });
+    };
+
+    let priority = obj
+        .get("priority")
+        .and_then(Value::as_i64)
+        .unwrap_or(0)
+        .clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
+
+    let explicit_key = obj
+        .get("resourceKey")
+        .or_else(|| obj.get("resource_key"))
+        .and_then(Value::as_str)
+        .map(str::to_string);
+
+    let explicit_policy = obj
+        .get("conflictPolicy")
+        .or_else(|| obj.get("conflict_policy"))
+        .and_then(Value::as_str)
+        .map(|s| match s.trim().to_ascii_lowercase().as_str() {
+            "exclusive" => Ok(RuleConflictPolicy::Exclusive),
+            "additive" => Ok(RuleConflictPolicy::Additive),
+            "highest_priority" | "highestpriority" => Ok(RuleConflictPolicy::HighestPriority),
+            other => Err(RulePackError::InvalidPack {
+                reason: format!("rule '{rule_id}': unknown conflictPolicy '{other}'"),
+            }),
+        })
+        .transpose()?;
+
+    let op = compile_effect_op(rule_id, value)?;
+
+    let derived_key = explicit_key.or_else(|| match &op {
+        RuleEffectOp::SetMetric { key, .. } => Some(format!("metric:{key}")),
+        RuleEffectOp::SetTag { key, .. } => Some(format!("tag:{key}")),
+        _ => None,
+    });
+    let policy = explicit_policy.unwrap_or_else(|| match &op {
+        RuleEffectOp::SetMetric { .. } | RuleEffectOp::SetTag { .. } => {
+            RuleConflictPolicy::HighestPriority
+        }
+        _ => RuleConflictPolicy::Additive,
+    });
+
+    Ok((op, priority, derived_key, policy))
+}
+
+fn compile_effect_op(rule_id: &str, value: &Value) -> Result<RuleEffectOp, RulePackError> {
+    let Some(obj) = value.as_object() else {
+        return Err(RulePackError::InvalidPack {
+            reason: format!("rule '{rule_id}': effect must be a JSON object"),
+        });
+    };
+
+    if let Some(ops_arr) = obj.get("ops").and_then(Value::as_array) {
+        let mut compiled_ops = Vec::with_capacity(ops_arr.len());
+        for sub in ops_arr {
+            compiled_ops.push(compile_effect_op(rule_id, sub)?);
+        }
+        return Ok(RuleEffectOp::Batch(compiled_ops));
+    }
+
+    if let Some(op_name) = obj.get("op").and_then(Value::as_str) {
+        return match op_name.trim().to_ascii_lowercase().as_str() {
+            "set_metric" => {
+                let key = obj.get("key").and_then(Value::as_str).ok_or_else(|| {
+                    RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': set_metric requires key"),
+                    }
+                })?;
+                let val = obj.get("value").and_then(Value::as_f64).ok_or_else(|| {
+                    RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': set_metric requires numeric value"),
+                    }
+                })?;
+                Ok(RuleEffectOp::SetMetric {
+                    key: key.to_string(),
+                    value: val,
+                })
+            }
+            "delta_metric" => {
+                let key = obj.get("key").and_then(Value::as_str).ok_or_else(|| {
+                    RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': delta_metric requires key"),
+                    }
+                })?;
+                let delta = obj.get("delta").and_then(Value::as_f64).ok_or_else(|| {
+                    RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': delta_metric requires numeric delta"),
+                    }
+                })?;
+                Ok(RuleEffectOp::DeltaMetric {
+                    key: key.to_string(),
+                    delta,
+                    min: obj.get("min").and_then(Value::as_f64),
+                    max: obj.get("max").and_then(Value::as_f64),
+                })
+            }
+            "set_tag" => {
+                let key = obj.get("key").and_then(Value::as_str).ok_or_else(|| {
+                    RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': set_tag requires key"),
+                    }
+                })?;
+                let val = obj.get("value").and_then(Value::as_str).ok_or_else(|| {
+                    RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': set_tag requires string value"),
+                    }
+                })?;
+                Ok(RuleEffectOp::SetTag {
+                    key: key.to_string(),
+                    value: val.to_string(),
+                })
+            }
+            "apply_status" => {
+                let entity_id = obj.get("entity_id").and_then(Value::as_u64).unwrap_or(1);
+                let status_id =
+                    obj.get("status_id")
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| RulePackError::InvalidPack {
+                            reason: format!("rule '{rule_id}': apply_status requires status_id"),
+                        })?;
+                let duration_ticks = obj.get("duration_ticks").and_then(Value::as_u64);
+                let potency = obj.get("potency").and_then(Value::as_f64).unwrap_or(1.0) as f32;
+                Ok(RuleEffectOp::ApplyStatus {
+                    entity_id,
+                    status_id: status_id.to_string(),
+                    duration_ticks,
+                    potency,
+                })
+            }
+            "claim_power" => {
+                let consumer_id = obj
+                    .get("consumer_id")
+                    .or_else(|| obj.get("consumerId"))
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': claim_power requires consumer_id"),
+                    })?;
+                let amount_j = obj
+                    .get("amount_j")
+                    .or_else(|| obj.get("amountJ"))
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': claim_power requires amount_j"),
+                    })?;
+                let source_id = obj
+                    .get("source_id")
+                    .or_else(|| obj.get("sourceId"))
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                Ok(RuleEffectOp::ClaimPower {
+                    consumer_id: consumer_id.to_string(),
+                    amount_j,
+                    source_id,
+                })
+            }
+            "fluid_adjust" => {
+                let container_id = obj
+                    .get("container_id")
+                    .or_else(|| obj.get("containerId"))
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': fluid_adjust requires container_id"),
+                    })?;
+                let delta_liters = obj
+                    .get("delta_liters")
+                    .or_else(|| obj.get("deltaLiters"))
+                    .and_then(Value::as_f64)
+                    .ok_or_else(|| RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': fluid_adjust requires delta_liters"),
+                    })?;
+                let fluid_kind = obj
+                    .get("fluid_kind")
+                    .or_else(|| obj.get("fluidKind"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("water")
+                    .to_string();
+                Ok(RuleEffectOp::FluidAdjust {
+                    container_id: container_id.to_string(),
+                    delta_liters,
+                    fluid_kind,
+                })
+            }
+            "emit_event" => {
+                let domain = obj
+                    .get("domain")
+                    .and_then(Value::as_str)
+                    .unwrap_or("rule_pack")
+                    .to_string();
+                let kind = obj
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| RulePackError::InvalidPack {
+                        reason: format!("rule '{rule_id}': emit_event requires kind"),
+                    })?
+                    .to_string();
+                let payload = obj.get("payload").cloned().unwrap_or(Value::Null);
+                Ok(RuleEffectOp::EmitEvent {
+                    domain,
+                    kind,
+                    payload,
+                })
+            }
+            other => Err(RulePackError::InvalidPack {
+                reason: format!("rule '{rule_id}': unknown effect op '{other}'"),
+            }),
+        };
+    }
+
+    // Backwards-compatible shorthand from 301B rules: `{ "state": "ignited" }`.
+    if let Some(state_val) = obj.get("state").and_then(Value::as_str) {
+        return Ok(RuleEffectOp::SetTag {
+            key: "state".to_string(),
+            value: state_val.to_string(),
+        });
+    }
+
+    Err(RulePackError::InvalidPack {
+        reason: format!("rule '{rule_id}': effect requires explicit 'op', 'ops', or 'state'"),
+    })
+}

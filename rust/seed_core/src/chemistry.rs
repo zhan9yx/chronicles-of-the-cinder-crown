@@ -50,7 +50,7 @@ pub struct StatusEffect {
     pub intensity01: f32,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum ChemistryEvent {
     Ignited {
         node_id: String,
@@ -73,7 +73,7 @@ pub enum ChemistryEvent {
     },
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChemistryNode {
     pub id: String,
     pub material_id: u16,
@@ -105,7 +105,7 @@ impl ChemistryNode {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ChemistryWorld {
     nodes: BTreeMap<String, ChemistryNode>,
     ambient_temp_c: f32,
@@ -129,6 +129,10 @@ impl ChemistryWorld {
 
     pub fn get_node_mut(&mut self, id: &str) -> Option<&mut ChemistryNode> {
         self.nodes.get_mut(id)
+    }
+
+    pub fn nodes(&self) -> &BTreeMap<String, ChemistryNode> {
+        &self.nodes
     }
 
     /// Apply fire/heat to a node: thaws ice, dries moisture, and ignites flammable materials.

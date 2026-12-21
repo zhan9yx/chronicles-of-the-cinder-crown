@@ -32,6 +32,11 @@ pub enum FluidError {
         existing: FluidKind,
         incoming: FluidKind,
     },
+    #[error("fluid conservation violation on restore: injected {injected_liters} L vs accounted {accounted_liters} L")]
+    ConservationViolation {
+        injected_liters: f64,
+        accounted_liters: f64,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -279,15 +284,36 @@ pub struct StepOutcome {
     pub drained_liters: f64,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FluidLedger {
     containers: BTreeMap<String, FluidContainer>,
+    #[serde(default)]
     sources: BTreeMap<String, FluidSource>,
+    #[serde(default)]
     sinks: BTreeMap<String, FluidSink>,
+    #[serde(default)]
+    port_bindings: BTreeMap<String, String>,
     total_injected_liters: f64,
     overflow_liters: f64,
     drained_liters: f64,
     evaporated_liters: f64,
+}
+
+/// Complete serializable snapshot of [`FluidLedger`] preserving all containers,
+/// active/inactive sources, sinks, port bindings, and cumulative mass-conservation accounts.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FluidLedgerStateSnapshot {
+    pub containers: Vec<FluidContainer>,
+    #[serde(default)]
+    pub sources: Vec<FluidSource>,
+    #[serde(default)]
+    pub sinks: Vec<FluidSink>,
+    #[serde(default)]
+    pub port_bindings: BTreeMap<String, String>,
+    pub total_injected_liters: f64,
+    pub overflow_liters: f64,
+    pub drained_liters: f64,
+    pub evaporated_liters: f64,
 }
 
 impl FluidLedger {
@@ -326,8 +352,154 @@ impl FluidLedger {
         self.sources.insert(source.id.clone(), source);
     }
 
+    pub fn remove_source(&mut self, source_id: &str) -> Option<FluidSource> {
+        self.sources.remove(source_id)
+    }
+
+    pub fn get_source(&self, source_id: &str) -> Option<&FluidSource> {
+        self.sources.get(source_id)
+    }
+
+    pub fn get_source_mut(&mut self, source_id: &str) -> Option<&mut FluidSource> {
+        self.sources.get_mut(source_id)
+    }
+
+    pub fn sources(&self) -> &BTreeMap<String, FluidSource> {
+        &self.sources
+    }
+
     pub fn register_sink(&mut self, sink: FluidSink) {
         self.sinks.insert(sink.id.clone(), sink);
+    }
+
+    pub fn remove_sink(&mut self, sink_id: &str) -> Option<FluidSink> {
+        self.sinks.remove(sink_id)
+    }
+
+    pub fn get_sink(&self, sink_id: &str) -> Option<&FluidSink> {
+        self.sinks.get(sink_id)
+    }
+
+    pub fn get_sink_mut(&mut self, sink_id: &str) -> Option<&mut FluidSink> {
+        self.sinks.get_mut(sink_id)
+    }
+
+    pub fn sinks(&self) -> &BTreeMap<String, FluidSink> {
+        &self.sinks
+    }
+
+    pub fn bind_port(
+        &mut self,
+        port_id: impl Into<String>,
+        container_id: impl Into<String>,
+    ) -> Result<(), FluidError> {
+        let cid = container_id.into();
+        if !self.containers.contains_key(&cid) {
+            return Err(FluidError::ContainerNotFound(cid));
+        }
+        self.port_bindings.insert(port_id.into(), cid);
+        Ok(())
+    }
+
+    pub fn unbind_port(&mut self, port_id: &str) -> Option<String> {
+        self.port_bindings.remove(port_id)
+    }
+
+    pub fn port_bindings(&self) -> &BTreeMap<String, String> {
+        &self.port_bindings
+    }
+
+    pub fn container_id_for_port(&self, port_id: &str) -> Option<&str> {
+        self.port_bindings.get(port_id).map(String::as_str)
+    }
+
+    /// Capture a lossless snapshot of every container, source, sink, port binding,
+    /// and cumulative conservation account.
+    pub fn to_state_snapshot(&self) -> FluidLedgerStateSnapshot {
+        FluidLedgerStateSnapshot {
+            containers: self.containers.values().cloned().collect(),
+            sources: self.sources.values().cloned().collect(),
+            sinks: self.sinks.values().cloned().collect(),
+            port_bindings: self.port_bindings.clone(),
+            total_injected_liters: self.total_injected_liters,
+            overflow_liters: self.overflow_liters,
+            drained_liters: self.drained_liters,
+            evaporated_liters: self.evaporated_liters,
+        }
+    }
+
+    /// Losslessly restore a [`FluidLedger`] from a [`FluidLedgerStateSnapshot`],
+    /// preserving all sources, sinks, port bindings, and exact cumulative accounts
+    /// without resetting `total_injected_liters` to current container stock.
+    pub fn from_state_snapshot(snapshot: FluidLedgerStateSnapshot) -> Result<Self, FluidError> {
+        validate_non_negative(snapshot.total_injected_liters)?;
+        validate_non_negative(snapshot.overflow_liters)?;
+        validate_non_negative(snapshot.drained_liters)?;
+        validate_non_negative(snapshot.evaporated_liters)?;
+
+        let mut containers = BTreeMap::new();
+        for container in snapshot.containers {
+            if !container.capacity_liters.is_finite() || container.capacity_liters <= 0.0 {
+                return Err(FluidError::InvalidCapacity(container.capacity_liters));
+            }
+            if !container.volume_liters.is_finite()
+                || container.volume_liters < 0.0
+                || !container.frozen_liters.is_finite()
+                || container.frozen_liters < 0.0
+            {
+                return Err(FluidError::InvalidAmount(container.volume_liters));
+            }
+            let initial = container.total_liters();
+            if initial > container.capacity_liters + 1e-9 {
+                return Err(FluidError::InitialVolumeExceedsCapacity {
+                    initial,
+                    capacity: container.capacity_liters,
+                });
+            }
+            if containers.contains_key(&container.id) {
+                return Err(FluidError::DuplicateContainer(container.id));
+            }
+            containers.insert(container.id.clone(), container);
+        }
+
+        let mut sources = BTreeMap::new();
+        for source in snapshot.sources {
+            if !source.flow_rate_lps.is_finite() || source.flow_rate_lps < 0.0 {
+                return Err(FluidError::InvalidAmount(source.flow_rate_lps));
+            }
+            sources.insert(source.id.clone(), source);
+        }
+
+        let mut sinks = BTreeMap::new();
+        for sink in snapshot.sinks {
+            if !sink.max_drain_rate_lps.is_finite() || sink.max_drain_rate_lps < 0.0 {
+                return Err(FluidError::InvalidAmount(sink.max_drain_rate_lps));
+            }
+            sinks.insert(sink.id.clone(), sink);
+        }
+
+        let ledger = Self {
+            containers,
+            sources,
+            sinks,
+            port_bindings: snapshot.port_bindings,
+            total_injected_liters: snapshot.total_injected_liters,
+            overflow_liters: snapshot.overflow_liters,
+            drained_liters: snapshot.drained_liters,
+            evaporated_liters: snapshot.evaporated_liters,
+        };
+
+        // Guard against corrupted conservation totals in tampered/invalid snapshots.
+        let accounted = ledger.total_accounted_liters();
+        let diff = (accounted - ledger.total_injected_liters).abs();
+        if diff > 1e-6 * (1.0 + ledger.total_injected_liters.abs()) {
+            return Err(FluidError::ConservationViolation {
+                injected_liters: ledger.total_injected_liters,
+                accounted_liters: accounted,
+            });
+        }
+
+        Ok(ledger)
     }
 
     pub fn get_container(&self, id: &str) -> Option<&FluidContainer> {

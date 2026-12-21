@@ -1,14 +1,19 @@
 //! Godot `Node` wrapper exposing the sole authoritative `SeedSession` writer boundary:
 //! lifecycle state machine (`Cold -> Checking -> Prepared -> Running -> Quiescing -> Closed`),
-//! epoch fence, monotonic revision and sequence numbers, re-entrancy protection,
-//! idempotent command submission, fixed 60 Hz stepping, incremental delta polling,
-//! and controlled M1 backwards-compatible wrappers.
+//! epoch fence, single authoritative monotonic `revision` and `tick` from `SeedSession`,
+//! unified exact logical clock stepping (`advance_fixed`, `step_ms`, `step_sim_ms`),
+//! re-entrancy protection, idempotent command submission (`submit`, `submit_command_with_id`,
+//! `dispatch_command_json`), incremental delta polling (`poll_since`), continuity-safe
+//! full snapshot save/restore (`capture_full_snapshot_json`, `restore_full_snapshot_json`),
+//! causal journal inspection (`explain_last_ticks`), and 100% backwards-compatible M0/M1/204B APIs.
 
 use godot::prelude::*;
 use seed_core::clock::{RationalClock, Season};
-use seed_core::seed_session::SeedSession;
+use seed_core::rule_pack::RulePack;
+use seed_core::seed_session::{SeedSession, SessionStepReport};
 use seed_core::serde_json::{self, Map, Value};
-use std::collections::{BTreeMap, VecDeque};
+use seed_core::session_tx::{Command, Principal};
+use std::collections::VecDeque;
 
 const MAX_OPEN_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
 const MAX_COMMAND_PAYLOAD_BYTES: usize = 256 * 1024;
@@ -40,12 +45,6 @@ impl LifecycleState {
 }
 
 #[derive(Debug, Clone)]
-struct DedupRecord {
-    payload_digest: String,
-    receipt_map: Map<String, Value>,
-}
-
-#[derive(Debug, Clone)]
 struct DeltaEntry {
     seq: u64,
     rev: u64,
@@ -74,17 +73,15 @@ impl DeltaEntry {
 #[class(base=Node)]
 pub struct SeedRuntimeNode {
     base: Base<Node>,
+    /// Sole authoritative simulation state, logical clock, revision counter, and dedup ledger.
     session: SeedSession,
     rational_clock: RationalClock,
-    fixed_ms_accum_num: u64,
     lifecycle: LifecycleState,
     epoch: u64,
-    rev: u64,
     seq: u64,
     world_id: String,
     paused: bool,
     reentry_locked: bool,
-    dedup_receipts: BTreeMap<String, DedupRecord>,
     delta_log: VecDeque<DeltaEntry>,
 }
 
@@ -95,15 +92,12 @@ impl INode for SeedRuntimeNode {
             base,
             session: SeedSession::new_from_seed(1),
             rational_clock: RationalClock::new_60hz(),
-            fixed_ms_accum_num: 0,
             lifecycle: LifecycleState::Cold,
             epoch: 0,
-            rev: 0,
             seq: 0,
             world_id: "default".to_string(),
             paused: false,
             reentry_locked: false,
-            dedup_receipts: BTreeMap::new(),
             delta_log: VecDeque::new(),
         }
     }
@@ -111,6 +105,225 @@ impl INode for SeedRuntimeNode {
 
 #[godot_api]
 impl SeedRuntimeNode {
+    // -------------------------------------------------------------------------
+    // Unified Playable Desktop World Contract (Authoritative SeedSession Bridge)
+    // -------------------------------------------------------------------------
+
+    /// Open a playable authoritative world from `seed_id` and optional JSON config
+    /// (`world_id`, `dt_ms`, `ticks_per_day`, `bootstrap_playable`, `rule_packs`, or `snapshot`).
+    #[func]
+    pub fn open_world(&mut self, seed_id: i64, config_json: GString) -> bool {
+        if self.reentry_locked {
+            return false;
+        }
+        self.reentry_locked = true;
+        let ok = self.open_world_inner(seed_id, &config_json.to_string());
+        self.reentry_locked = false;
+        ok
+    }
+
+    /// Advance the authoritative simulation by `delta_ms` milliseconds through the SINGLE
+    /// exact logical clock accumulator and return a structured Godot `Dictionary` with live
+    /// simulation telemetry (`ok`, `tick`, `revision`, `sim_time_s`, `waterwheel_joules`,
+    /// `mill_output_count`, `fluid_total_liters`, `weather`, `time_of_day_hours`,
+    /// `player_coins`, `active_quest_count`, `creature_count`, `last_events`).
+    #[func]
+    pub fn step_sim_ms(&mut self, delta_ms: f64) -> VarDictionary {
+        if self.reentry_locked {
+            return self.build_step_dict(false, None, Some("reentrancy_rejected"));
+        }
+        if matches!(
+            self.lifecycle,
+            LifecycleState::Quiescing | LifecycleState::Closed
+        ) {
+            return self.build_step_dict(false, None, Some("session_closed"));
+        }
+        if self.paused {
+            return self.build_step_dict(true, None, None);
+        }
+        if !delta_ms.is_finite() || delta_ms < 0.0 {
+            return self.build_step_dict(false, None, Some("invalid_delta_ms"));
+        }
+
+        self.reentry_locked = true;
+        self.ensure_running_if_cold();
+        let res = self.session.try_step_f64_ms(delta_ms);
+        let out = match res {
+            Ok(report) => {
+                if report.ticks_advanced > 0 {
+                    self.seq = self.seq.saturating_add(report.ticks_advanced);
+                    let mut summary = Map::new();
+                    summary.insert("delta_ms".to_string(), Value::from(delta_ms));
+                    summary.insert("ticks_advanced".to_string(), Value::from(report.ticks_advanced));
+                    summary.insert("tick".to_string(), Value::from(report.tick));
+                    summary.insert("revision".to_string(), Value::from(report.revision));
+                    self.push_delta("step_sim_ms", None, Value::Object(summary));
+                }
+                self.build_step_dict(true, Some(&report), None)
+            }
+            Err(rej) => self.build_step_dict(false, None, Some(rej.code.as_str())),
+        };
+        self.reentry_locked = false;
+        out
+    }
+
+    /// Execute an idempotent command identified by `cmd_id` and JSON body `cmd_json`
+    /// through the single authoritative `SeedSession` transaction pipeline.
+    /// Supports bucket scoop/pour, hydro/fire/ice spell cast, melee/turn combat,
+    /// quest accept/turn-in, trade/craft, waterwheel/mill sync, weather/buff trigger,
+    /// and door/chest interaction.
+    #[func]
+    pub fn submit_command_with_id(&mut self, cmd_id: GString, cmd_json: GString) -> VarDictionary {
+        let mut dict = VarDictionary::new();
+        if self.reentry_locked {
+            dict.set("ok", false);
+            dict.set("code", "reentrancy_rejected");
+            dict.set("revision", self.session.revision as i64);
+            dict.set("error", "re-entrant call rejected");
+            return dict;
+        }
+        if matches!(
+            self.lifecycle,
+            LifecycleState::Quiescing | LifecycleState::Closed
+        ) {
+            dict.set("ok", false);
+            dict.set("code", "unavailable");
+            dict.set("revision", self.session.revision as i64);
+            dict.set("error", "runtime session is closed");
+            return dict;
+        }
+
+        let cid = cmd_id.to_string();
+        let raw_cmd = cmd_json.to_string();
+        if cid.trim().is_empty() || cid.trim().len() > MAX_COMMAND_ID_LEN {
+            dict.set("ok", false);
+            dict.set("code", "invalid_schema");
+            dict.set("revision", self.session.revision as i64);
+            dict.set("error", "cmd_id must be 1..=128 non-empty chars");
+            return dict;
+        }
+        if raw_cmd.len() > MAX_COMMAND_PAYLOAD_BYTES {
+            dict.set("ok", false);
+            dict.set("code", "invalid_schema");
+            dict.set("revision", self.session.revision as i64);
+            dict.set("error", "cmd_json exceeds size limit");
+            return dict;
+        }
+
+        self.reentry_locked = true;
+        self.ensure_running_if_cold();
+        let reply_str = self
+            .session
+            .dispatch_command_with_id(cid.trim(), &raw_cmd);
+
+        if let Ok(Value::Object(ref map)) = serde_json::from_str::<Value>(&reply_str) {
+            let ok = map.get("ok").and_then(Value::as_bool).unwrap_or(false);
+            let replayed = map
+                .get("replayed")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            if ok && !replayed {
+                self.seq = self.seq.saturating_add(1);
+                self.push_delta(
+                    "command_committed",
+                    Some(cid.trim().to_string()),
+                    Value::Object(map.clone()),
+                );
+            }
+            for (k, v) in map {
+                let gv = json_to_variant(v);
+                dict.set(k.as_str(), &gv);
+            }
+            dict.set("seq", self.seq as i64);
+            dict.set("raw_json", reply_str.as_str());
+        } else {
+            dict.set("ok", false);
+            dict.set("code", "internal_error");
+            dict.set("revision", self.session.revision as i64);
+            dict.set("raw_json", reply_str.as_str());
+        }
+
+        self.reentry_locked = false;
+        dict
+    }
+
+    /// Return the full structured JSON world state for HUD, quests, inventory,
+    /// ecology creatures, fluid basins, waterwheel/mill progress, weather/buffs,
+    /// interactables, active rules, and causal trace tail.
+    #[func]
+    pub fn get_world_state_json(&self) -> GString {
+        let json = self.session.world_state_json();
+        GString::from(json.as_str())
+    }
+
+    /// Capture a continuity-safe, save-guarded, CRC32-verified full JSON snapshot
+    /// (including logical clock sub-tick remainder, fluid sources/sinks/port bindings/totals,
+    /// single-spend power ledger, active rule packs, dedup receipts, and causal journal).
+    #[func]
+    pub fn capture_full_snapshot_json(&mut self) -> GString {
+        if self.reentry_locked {
+            return GString::from("{\"ok\":false,\"code\":\"reentrancy_rejected\"}");
+        }
+        self.reentry_locked = true;
+        let guard_entered = self.session.begin_save_guard().is_ok();
+        let out = match self.session.snapshot_json() {
+            Ok(json) => GString::from(json.as_str()),
+            Err(err) => {
+                godot_error!("SeedRuntimeNode::capture_full_snapshot_json failed: {}", err);
+                let mut map = Map::new();
+                map.insert("ok".to_string(), Value::Bool(false));
+                map.insert("error".to_string(), Value::String(err.to_string()));
+                GString::from(Value::Object(map).to_string().as_str())
+            }
+        };
+        if guard_entered {
+            self.session.end_save_guard();
+        }
+        self.reentry_locked = false;
+        out
+    }
+
+    /// Validate and atomically restore a full continuity-safe snapshot JSON without
+    /// mutating the live session if verification fails.
+    #[func]
+    pub fn restore_full_snapshot_json(&mut self, snapshot_json: GString) -> bool {
+        if self.reentry_locked {
+            return false;
+        }
+        self.reentry_locked = true;
+        let raw = snapshot_json.to_string();
+        let prev_lifecycle = self.lifecycle;
+        self.lifecycle = LifecycleState::Checking;
+        let ok = match self.session.restore_candidate(&raw) {
+            Ok(restored) => {
+                self.lifecycle = LifecycleState::Prepared;
+                let world_id = if !restored.scope.world.trim().is_empty() {
+                    restored.scope.world.clone()
+                } else {
+                    format!("world_{}", restored.world_seed)
+                };
+                self.commit_opened_session(restored, world_id);
+                true
+            }
+            Err(err) => {
+                self.lifecycle = prev_lifecycle;
+                godot_error!("SeedRuntimeNode::restore_full_snapshot_json failed: {}", err);
+                false
+            }
+        };
+        self.reentry_locked = false;
+        ok
+    }
+
+    /// Return the most recent `limit` causal journal / `explain()` records as JSON
+    /// for debugging and HUD inspection.
+    #[func]
+    pub fn explain_last_ticks(&self, limit: i32) -> GString {
+        let clamped = limit.clamp(1, 512) as usize;
+        let json = self.session.explain_json(clamped);
+        GString::from(json.as_str())
+    }
+
     // -------------------------------------------------------------------------
     // Blueprint 3.1 / 204B Authoritative Byte-Boundary Interface
     // -------------------------------------------------------------------------
@@ -127,7 +340,7 @@ impl SeedRuntimeNode {
                 "reentrancy_rejected",
                 "re-entrant call to SeedRuntimeNode::open rejected",
                 self.epoch,
-                self.rev,
+                self.session.revision,
                 self.seq,
                 self.lifecycle,
             );
@@ -139,17 +352,15 @@ impl SeedRuntimeNode {
     }
 
     /// Submit a UTF-8 JSON command envelope (`Command{v,scope,commandId,expectedRev,kind,body}`).
-    /// Validates length, UTF-8, schema, epoch/world scope, expectedRev, and commandId
-    /// idempotency (replaying identical payload without mutating state, rejecting
-    /// same commandId with different payload as `payload_conflict`).
-    /// Returns a `Receipt` or `Reject` JSON string.
+    /// Routes directly through the single authoritative `SeedSession` transaction pipeline,
+    /// preserving exact 204B camelCase Receipt/Reject JSON fields and idempotency semantics.
     #[func]
     pub fn submit(&mut self, command_bytes: PackedByteArray) -> GString {
         if self.reentry_locked {
             return reject_json(
                 "reentrancy_rejected",
                 "runtime",
-                self.rev,
+                self.session.revision,
                 true,
                 "re-entrant call to SeedRuntimeNode::submit rejected",
             );
@@ -160,9 +371,9 @@ impl SeedRuntimeNode {
         out
     }
 
-    /// Advance the authoritative simulation by `steps` fixed 60 Hz ticks and return
-    /// the new monotonic `seq`. Does not advance when paused, closed, not Running,
-    /// re-entered, or when `steps <= 0`.
+    /// Advance the authoritative simulation by `steps` fixed 60 Hz steps through the SAME
+    /// exact logical clock accumulator as `step_ms` and `step_sim_ms`, returning the
+    /// updated monotonic projection `seq`.
     #[func]
     pub fn advance_fixed(&mut self, steps: i32) -> i64 {
         if self.reentry_locked {
@@ -192,7 +403,7 @@ impl SeedRuntimeNode {
             "lifecycle_state".to_string(),
             Value::String(self.lifecycle.as_str().to_string()),
         );
-        map.insert("rev".to_string(), Value::from(self.rev));
+        map.insert("rev".to_string(), Value::from(self.session.revision));
         map.insert("seq".to_string(), Value::from(self.seq));
         map.insert("tick".to_string(), Value::from(self.session.clock.tick));
         map.insert("since_seq".to_string(), Value::from(cursor));
@@ -221,10 +432,10 @@ impl SeedRuntimeNode {
         self.epoch as i64
     }
 
-    /// Return the current authoritative world revision within the active epoch.
+    /// Return the single authoritative monotonic world revision directly from `SeedSession`.
     #[func]
     pub fn get_revision(&self) -> i64 {
-        self.rev as i64
+        self.session.revision as i64
     }
 
     /// Return the current monotonic projection sequence number.
@@ -304,7 +515,8 @@ impl SeedRuntimeNode {
         true
     }
 
-    /// Advance the deterministic simulation by `dt_ms` milliseconds.
+    /// Advance the deterministic simulation by `dt_ms` milliseconds through the exact
+    /// unified logical clock accumulator (identical to `advance_fixed` & `step_sim_ms`).
     #[func]
     pub fn step_ms(&mut self, dt_ms: i32) {
         if self.reentry_locked || dt_ms <= 0 || self.paused {
@@ -317,34 +529,36 @@ impl SeedRuntimeNode {
             return;
         }
         self.reentry_locked = true;
-        if self.lifecycle == LifecycleState::Cold {
-            self.epoch = self.epoch.saturating_add(1);
-            self.lifecycle = LifecycleState::Running;
+        self.ensure_running_if_cold();
+        if let Ok(report) = self.session.try_step(dt_ms as u32) {
+            if report.ticks_advanced > 0 {
+                self.seq = self.seq.saturating_add(report.ticks_advanced);
+                let mut summary = Map::new();
+                summary.insert("dt_ms".to_string(), Value::from(dt_ms));
+                summary.insert("ticks_advanced".to_string(), Value::from(report.ticks_advanced));
+                summary.insert("tick".to_string(), Value::from(report.tick));
+                summary.insert("revision".to_string(), Value::from(report.revision));
+                self.push_delta("step_ms", None, Value::Object(summary));
+            }
         }
-        self.session.step(dt_ms as u32);
-        self.rev = self.rev.saturating_add(1);
-        self.seq = self.seq.saturating_add(1);
-        let mut summary = Map::new();
-        summary.insert("dt_ms".to_string(), Value::from(dt_ms));
-        summary.insert("tick".to_string(), Value::from(self.session.clock.tick));
-        self.push_delta("step_ms", None, Value::Object(summary));
         self.reentry_locked = false;
     }
 
-    /// Return the current deterministic simulation tick.
+    /// Return the current deterministic simulation tick directly from `SeedSession`.
     #[func]
     pub fn get_tick(&self) -> i64 {
         self.session.clock.tick as i64
     }
 
-    /// Dispatch a JSON-encoded session command and return the JSON response envelope.
+    /// Dispatch a JSON-encoded session command through the single authoritative
+    /// `SeedSession` transaction pipeline and return the JSON response envelope.
     #[func]
     pub fn dispatch_command_json(&mut self, cmd_json: GString) -> GString {
         if self.reentry_locked {
             return reject_json(
                 "reentrancy_rejected",
                 "runtime",
-                self.rev,
+                self.session.revision,
                 true,
                 "re-entrant call to dispatch_command_json rejected",
             );
@@ -356,22 +570,27 @@ impl SeedRuntimeNode {
             return reject_json(
                 "unavailable",
                 "lifecycle",
-                self.rev,
+                self.session.revision,
                 false,
                 "runtime session is closed",
             );
         }
         self.reentry_locked = true;
-        if self.lifecycle == LifecycleState::Cold {
-            self.epoch = self.epoch.saturating_add(1);
-            self.lifecycle = LifecycleState::Running;
-        }
+        self.ensure_running_if_cold();
         let reply = self.session.dispatch_command_json(&cmd_json.to_string());
         if let Ok(Value::Object(ref map)) = serde_json::from_str::<Value>(&reply) {
-            if map.get("ok").and_then(Value::as_bool).unwrap_or(false) {
-                self.rev = self.rev.saturating_add(1);
+            let ok = map.get("ok").and_then(Value::as_bool).unwrap_or(false);
+            let replayed = map
+                .get("replayed")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            if ok && !replayed {
                 self.seq = self.seq.saturating_add(1);
-                self.push_delta("legacy_command", None, Value::Object(map.clone()));
+                let cmd_id = map
+                    .get("command_id")
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+                self.push_delta("legacy_command", cmd_id, Value::Object(map.clone()));
             }
         }
         self.reentry_locked = false;
@@ -398,28 +617,7 @@ impl SeedRuntimeNode {
     /// Preserves the existing session untouched if validation fails.
     #[func]
     pub fn restore_snapshot_json(&mut self, snapshot: GString) -> bool {
-        if self.reentry_locked {
-            return false;
-        }
-        self.reentry_locked = true;
-        let raw = snapshot.to_string();
-        let prev_lifecycle = self.lifecycle;
-        self.lifecycle = LifecycleState::Checking;
-        let ok = match SeedSession::restore_snapshot_json(&raw) {
-            Ok(restored) => {
-                self.lifecycle = LifecycleState::Prepared;
-                let world_id = format!("world_{}", restored.world_seed);
-                self.commit_opened_session(restored, world_id);
-                true
-            }
-            Err(err) => {
-                self.lifecycle = prev_lifecycle;
-                godot_error!("SeedRuntimeNode::restore_snapshot_json failed: {}", err);
-                false
-            }
-        };
-        self.reentry_locked = false;
-        ok
+        self.restore_full_snapshot_json(snapshot)
     }
 
     /// Return a compact JSON summary for Godot HUD display.
@@ -434,7 +632,8 @@ impl SeedRuntimeNode {
         let mut map = Map::new();
         map.insert("ok".to_string(), Value::Bool(true));
         map.insert("epoch".to_string(), Value::from(self.epoch));
-        map.insert("rev".to_string(), Value::from(self.rev));
+        map.insert("rev".to_string(), Value::from(self.session.revision));
+        map.insert("revision".to_string(), Value::from(self.session.revision));
         map.insert("seq".to_string(), Value::from(self.seq));
         map.insert(
             "lifecycle_state".to_string(),
@@ -447,6 +646,41 @@ impl SeedRuntimeNode {
         map.insert(
             "season".to_string(),
             Value::String(season_str.to_string()),
+        );
+        map.insert(
+            "sim_time_s".to_string(),
+            Value::from(self.session.clock.total_sim_seconds()),
+        );
+        map.insert(
+            "time_of_day_hours".to_string(),
+            Value::from(self.session.clock.time_of_day_hours()),
+        );
+        map.insert(
+            "weather".to_string(),
+            Value::String(self.session.current_weather_label()),
+        );
+        map.insert(
+            "waterwheel_joules".to_string(),
+            Value::from(self.session.fluid_exchange.cumulative_load_work_j),
+        );
+        map.insert(
+            "mill_output_count".to_string(),
+            Value::from(self.session.mill_output_count),
+        );
+        map.insert(
+            "fluid_total_liters".to_string(),
+            Value::from(
+                self.session.fluid_ledger.total_liquid_liters()
+                    + self.session.fluid_ledger.total_frozen_liters(),
+            ),
+        );
+        map.insert(
+            "player_coins".to_string(),
+            Value::from(self.session.player_coins),
+        );
+        map.insert(
+            "creature_count".to_string(),
+            Value::from(self.session.ecology_creatures.len() as u64),
         );
         map.insert(
             "active_statuses".to_string(),
@@ -474,13 +708,183 @@ impl SeedRuntimeNode {
 }
 
 impl SeedRuntimeNode {
+    fn ensure_running_if_cold(&mut self) {
+        if self.lifecycle == LifecycleState::Cold {
+            self.epoch = self.epoch.saturating_add(1);
+            self.session.scope.epoch = self.epoch;
+            self.session.scope.world = self.world_id.clone();
+            self.lifecycle = LifecycleState::Running;
+        }
+    }
+
+    fn open_world_inner(&mut self, seed_id: i64, config_str: &str) -> bool {
+        if config_str.len() > MAX_OPEN_PAYLOAD_BYTES {
+            return false;
+        }
+        let cfg_obj = if config_str.trim().is_empty() {
+            Map::new()
+        } else {
+            match serde_json::from_str::<Value>(config_str) {
+                Ok(Value::Object(m)) => m,
+                _ => return false,
+            }
+        };
+
+        let prev_lifecycle = self.lifecycle;
+        self.lifecycle = LifecycleState::Checking;
+
+        let explicit_world_id = cfg_obj
+            .get("world_id")
+            .or_else(|| cfg_obj.get("world"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.len() <= 128)
+            .map(str::to_string);
+
+        let mut next_session = if let Some(snap_val) = cfg_obj.get("snapshot") {
+            let snap_str = match snap_val {
+                Value::String(s) => s.clone(),
+                Value::Object(_) => snap_val.to_string(),
+                _ => {
+                    self.lifecycle = prev_lifecycle;
+                    return false;
+                }
+            };
+            match SeedSession::restore_snapshot_json(&snap_str) {
+                Ok(restored) => restored,
+                Err(_) => {
+                    self.lifecycle = prev_lifecycle;
+                    return false;
+                }
+            }
+        } else {
+            let mut s = SeedSession::new_from_seed(seed_id as u64);
+            if let Some(dt_ms) = cfg_obj
+                .get("dt_ms")
+                .and_then(parse_non_negative_u64)
+                .filter(|&v| v > 0 && v <= 1000)
+            {
+                s.clock.dt_ms = dt_ms as u32;
+            }
+            if let Some(tpd) = cfg_obj
+                .get("ticks_per_day")
+                .and_then(parse_non_negative_u64)
+                .filter(|&v| v > 0)
+            {
+                s.clock.ticks_per_day = tpd;
+            }
+            let should_bootstrap = cfg_obj
+                .get("bootstrap_playable")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            if should_bootstrap {
+                let cfg_val = Value::Object(cfg_obj.clone());
+                s.bootstrap_playable_world(Some(&cfg_val));
+            }
+            s
+        };
+
+        if let Some(packs_val) = cfg_obj.get("rule_packs") {
+            let packs: Vec<RulePack> = match serde_json::from_value(packs_val.clone()) {
+                Ok(p) => p,
+                Err(_) => {
+                    self.lifecycle = prev_lifecycle;
+                    return false;
+                }
+            };
+            if next_session.install_rule_packs(&packs).is_err() {
+                self.lifecycle = prev_lifecycle;
+                return false;
+            }
+        }
+
+        self.lifecycle = LifecycleState::Prepared;
+        let world_id = explicit_world_id
+            .or_else(|| {
+                if !next_session.scope.world.trim().is_empty() {
+                    Some(next_session.scope.world.clone())
+                } else {
+                    None
+                }
+            })
+            .unwrap_or_else(|| format!("world_{}", next_session.world_seed));
+        self.commit_opened_session(next_session, world_id);
+        true
+    }
+
+    fn build_step_dict(
+        &self,
+        ok: bool,
+        report: Option<&SessionStepReport>,
+        err: Option<&str>,
+    ) -> VarDictionary {
+        let mut dict = VarDictionary::new();
+        dict.set("ok", ok);
+        dict.set("tick", self.session.clock.tick as i64);
+        dict.set("revision", self.session.revision as i64);
+        dict.set("sim_time_s", self.session.clock.total_sim_seconds());
+        dict.set(
+            "waterwheel_joules",
+            self.session.fluid_exchange.cumulative_load_work_j,
+        );
+        dict.set("mill_output_count", self.session.mill_output_count as i64);
+        dict.set(
+            "fluid_total_liters",
+            self.session.fluid_ledger.total_liquid_liters()
+                + self.session.fluid_ledger.total_frozen_liters(),
+        );
+        let weather_label = self.session.current_weather_label();
+        dict.set("weather", weather_label.as_str());
+        dict.set("time_of_day_hours", self.session.clock.time_of_day_hours());
+        dict.set("player_coins", self.session.player_coins as i64);
+        dict.set(
+            "active_quest_count",
+            self.session.quest_engine.active_quests().len() as i64,
+        );
+        dict.set(
+            "creature_count",
+            self.session.ecology_creatures.len() as i64,
+        );
+
+        let mut events_arr = Array::<GString>::new();
+        if let Some(rep) = report {
+            for ev in &rep.emitted_events {
+                let gs = GString::from(ev.as_str());
+                events_arr.push(&gs);
+            }
+            dict.set("ticks_advanced", rep.ticks_advanced as i64);
+        } else {
+            dict.set("ticks_advanced", 0_i64);
+        }
+        dict.set("last_events", &events_arr);
+        dict.set("seq", self.seq as i64);
+        dict.set("day", self.session.clock.day as i64);
+        dict.set(
+            "ambient_temp_c",
+            self.session
+                .last_weather
+                .as_ref()
+                .map(|w| f64::from(w.temperature_c))
+                .unwrap_or_else(|| f64::from(self.session.clock.ambient_temp_c())),
+        );
+        dict.set(
+            "available_power_j",
+            self.session.power_ledger.available_j() as f64,
+        );
+        if let Some(msg) = err {
+            dict.set("error", msg);
+        }
+        dict
+    }
+
     fn open_inner(&mut self, bytes: &[u8]) -> GString {
+        let rev_now = self.session.revision;
         if bytes.is_empty() || bytes.len() > MAX_OPEN_PAYLOAD_BYTES {
             return open_error_json(
                 "invalid_schema",
                 "open payload length out of bounds",
                 self.epoch,
-                self.rev,
+                rev_now,
                 self.seq,
                 self.lifecycle,
             );
@@ -492,7 +896,7 @@ impl SeedRuntimeNode {
                     "invalid_schema",
                     "open payload is not valid UTF-8",
                     self.epoch,
-                    self.rev,
+                    rev_now,
                     self.seq,
                     self.lifecycle,
                 );
@@ -505,7 +909,7 @@ impl SeedRuntimeNode {
                     "invalid_schema",
                     &format!("open payload JSON parse failed: {err}"),
                     self.epoch,
-                    self.rev,
+                    rev_now,
                     self.seq,
                     self.lifecycle,
                 );
@@ -518,7 +922,7 @@ impl SeedRuntimeNode {
                     "invalid_schema",
                     "open payload must be a JSON object",
                     self.epoch,
-                    self.rev,
+                    rev_now,
                     self.seq,
                     self.lifecycle,
                 );
@@ -528,7 +932,6 @@ impl SeedRuntimeNode {
         let prev_lifecycle = self.lifecycle;
         self.lifecycle = LifecycleState::Checking;
 
-        // Enforce optional expectedEpoch / expected_epoch fence before mutating anything.
         let expected_epoch_val = obj
             .get("expectedEpoch")
             .or_else(|| obj.get("expected_epoch"));
@@ -544,7 +947,7 @@ impl SeedRuntimeNode {
                                 self.epoch
                             ),
                             self.epoch,
-                            self.rev,
+                            rev_now,
                             self.seq,
                             self.lifecycle,
                         );
@@ -556,7 +959,7 @@ impl SeedRuntimeNode {
                         "invalid_schema",
                         "expectedEpoch must be a non-negative integer",
                         self.epoch,
-                        self.rev,
+                        rev_now,
                         self.seq,
                         self.lifecycle,
                     );
@@ -564,7 +967,6 @@ impl SeedRuntimeNode {
             }
         }
 
-        // Optional world_id / world validation.
         let explicit_world_id = match obj.get("world_id").or_else(|| obj.get("world")) {
             Some(Value::String(s)) => {
                 let trimmed = s.trim();
@@ -574,7 +976,7 @@ impl SeedRuntimeNode {
                         "invalid_schema",
                         "world_id must be a non-empty string up to 128 chars",
                         self.epoch,
-                        self.rev,
+                        rev_now,
                         self.seq,
                         self.lifecycle,
                     );
@@ -587,7 +989,7 @@ impl SeedRuntimeNode {
                     "invalid_schema",
                     "world_id must be a string",
                     self.epoch,
-                    self.rev,
+                    rev_now,
                     self.seq,
                     self.lifecycle,
                 );
@@ -595,12 +997,11 @@ impl SeedRuntimeNode {
             None => None,
         };
 
-        // Branch 1: Direct versioned SeedSession snapshot envelope.
         let staged_session = if obj.contains_key("schema_version")
             || obj.contains_key("digest_crc32")
             || obj.contains_key("payload")
         {
-            match SeedSession::restore_snapshot_json(raw_str) {
+            match self.session.restore_candidate(raw_str) {
                 Ok(restored) => restored,
                 Err(err) => {
                     self.lifecycle = prev_lifecycle;
@@ -608,14 +1009,13 @@ impl SeedRuntimeNode {
                         "invalid_schema",
                         &format!("snapshot pre-check failed: {err}"),
                         self.epoch,
-                        self.rev,
+                        rev_now,
                         self.seq,
                         self.lifecycle,
                     );
                 }
             }
         } else if let Some(snap_val) = obj.get("snapshot") {
-            // Branch 2: Config envelope carrying an embedded snapshot string or object.
             let snap_str = match snap_val {
                 Value::String(s) => s.clone(),
                 Value::Object(_) => snap_val.to_string(),
@@ -625,13 +1025,13 @@ impl SeedRuntimeNode {
                         "invalid_schema",
                         "snapshot field must be a JSON string or object",
                         self.epoch,
-                        self.rev,
+                        rev_now,
                         self.seq,
                         self.lifecycle,
                     );
                 }
             };
-            match SeedSession::restore_snapshot_json(&snap_str) {
+            match self.session.restore_candidate(&snap_str) {
                 Ok(restored) => restored,
                 Err(err) => {
                     self.lifecycle = prev_lifecycle;
@@ -639,14 +1039,13 @@ impl SeedRuntimeNode {
                         "invalid_schema",
                         &format!("embedded snapshot pre-check failed: {err}"),
                         self.epoch,
-                        self.rev,
+                        rev_now,
                         self.seq,
                         self.lifecycle,
                     );
                 }
             }
         } else if let Some(seed_val) = obj.get("seed").or_else(|| obj.get("world_seed")) {
-            // Branch 3: Fresh session config with seed.
             let mode_str = obj
                 .get("mode")
                 .and_then(Value::as_str)
@@ -657,20 +1056,30 @@ impl SeedRuntimeNode {
                     "invalid_schema",
                     "restore mode requires a valid snapshot payload",
                     self.epoch,
-                    self.rev,
+                    rev_now,
                     self.seq,
                     self.lifecycle,
                 );
             }
             match parse_non_negative_u64(seed_val) {
-                Some(seed) => SeedSession::new_from_seed(seed),
+                Some(seed) => {
+                    let mut s = SeedSession::new_from_seed(seed);
+                    if obj
+                        .get("bootstrap_playable")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false)
+                    {
+                        s.bootstrap_playable_world(Some(&parsed));
+                    }
+                    s
+                }
                 None => {
                     self.lifecycle = prev_lifecycle;
                     return open_error_json(
                         "invalid_schema",
                         "seed must be a non-negative u64 integer",
                         self.epoch,
-                        self.rev,
+                        rev_now,
                         self.seq,
                         self.lifecycle,
                     );
@@ -682,7 +1091,7 @@ impl SeedRuntimeNode {
                 "invalid_schema",
                 "open payload requires seed, world_seed, or valid snapshot",
                 self.epoch,
-                self.rev,
+                rev_now,
                 self.seq,
                 self.lifecycle,
             );
@@ -690,6 +1099,13 @@ impl SeedRuntimeNode {
 
         self.lifecycle = LifecycleState::Prepared;
         let world_id = explicit_world_id
+            .or_else(|| {
+                if !staged_session.scope.world.trim().is_empty() {
+                    Some(staged_session.scope.world.clone())
+                } else {
+                    None
+                }
+            })
             .unwrap_or_else(|| format!("world_{}", staged_session.world_seed));
         self.commit_opened_session(staged_session, world_id);
 
@@ -697,7 +1113,8 @@ impl SeedRuntimeNode {
         map.insert("ok".to_string(), Value::Bool(true));
         map.insert("code".to_string(), Value::String("ok".to_string()));
         map.insert("epoch".to_string(), Value::from(self.epoch));
-        map.insert("rev".to_string(), Value::from(self.rev));
+        map.insert("rev".to_string(), Value::from(self.session.revision));
+        map.insert("revision".to_string(), Value::from(self.session.revision));
         map.insert("seq".to_string(), Value::from(self.seq));
         map.insert("world_id".to_string(), Value::String(self.world_id.clone()));
         map.insert("world_seed".to_string(), Value::from(self.session.world_seed));
@@ -710,16 +1127,15 @@ impl SeedRuntimeNode {
         GString::from(json.as_str())
     }
 
-    fn commit_opened_session(&mut self, next_session: SeedSession, world_id: String) {
+    fn commit_opened_session(&mut self, mut next_session: SeedSession, world_id: String) {
         self.epoch = self.epoch.saturating_add(1);
+        next_session.scope.epoch = self.epoch;
+        next_session.scope.world = world_id.clone();
         self.session = next_session;
         self.rational_clock = RationalClock::new_60hz();
-        self.fixed_ms_accum_num = 0;
         self.paused = false;
         self.world_id = world_id;
-        self.rev = 1;
         self.seq = 1;
-        self.dedup_receipts.clear();
         self.delta_log.clear();
         self.lifecycle = LifecycleState::Running;
 
@@ -727,15 +1143,17 @@ impl SeedRuntimeNode {
         summary.insert("world_id".to_string(), Value::String(self.world_id.clone()));
         summary.insert("world_seed".to_string(), Value::from(self.session.world_seed));
         summary.insert("epoch".to_string(), Value::from(self.epoch));
+        summary.insert("rev".to_string(), Value::from(self.session.revision));
         self.push_delta("session_opened", None, Value::Object(summary));
     }
 
     fn submit_inner(&mut self, bytes: &[u8]) -> GString {
+        let rev_now = self.session.revision;
         if self.lifecycle != LifecycleState::Running {
             return reject_json(
                 "unavailable",
                 "lifecycle",
-                self.rev,
+                rev_now,
                 false,
                 &format!(
                     "cannot submit command in lifecycle state {}",
@@ -747,7 +1165,7 @@ impl SeedRuntimeNode {
             return reject_json(
                 "invalid_schema",
                 "command",
-                self.rev,
+                rev_now,
                 false,
                 "command payload length out of bounds",
             );
@@ -758,7 +1176,7 @@ impl SeedRuntimeNode {
                 return reject_json(
                     "invalid_schema",
                     "command",
-                    self.rev,
+                    rev_now,
                     false,
                     "command payload is not valid UTF-8",
                 );
@@ -770,7 +1188,7 @@ impl SeedRuntimeNode {
                 return reject_json(
                     "invalid_schema",
                     "command",
-                    self.rev,
+                    rev_now,
                     false,
                     &format!("command JSON parse failed: {err}"),
                 );
@@ -782,14 +1200,13 @@ impl SeedRuntimeNode {
                 return reject_json(
                     "invalid_schema",
                     "command",
-                    self.rev,
+                    rev_now,
                     false,
                     "command payload must be a JSON object",
                 );
             }
         };
 
-        // Required commandId (or command_id).
         let command_id = match obj
             .get("commandId")
             .or_else(|| obj.get("command_id"))
@@ -801,7 +1218,7 @@ impl SeedRuntimeNode {
                     return reject_json(
                         "invalid_schema",
                         "commandId",
-                        self.rev,
+                        rev_now,
                         false,
                         "commandId must be 1..=128 non-empty chars",
                     );
@@ -812,14 +1229,13 @@ impl SeedRuntimeNode {
                 return reject_json(
                     "invalid_schema",
                     "commandId",
-                    self.rev,
+                    rev_now,
                     false,
                     "missing required string field commandId",
                 );
             }
         };
 
-        // Optional scope validation (epoch / world).
         if let Some(scope_val) = obj.get("scope") {
             let scope_obj = match scope_val.as_object() {
                 Some(m) => m,
@@ -827,7 +1243,7 @@ impl SeedRuntimeNode {
                     return reject_json(
                         "invalid_schema",
                         "scope",
-                        self.rev,
+                        rev_now,
                         false,
                         "scope must be a JSON object",
                     );
@@ -840,7 +1256,7 @@ impl SeedRuntimeNode {
                             return reject_json(
                                 "stale_epoch",
                                 "scope.epoch",
-                                self.rev,
+                                rev_now,
                                 false,
                                 &format!(
                                     "command epoch {cmd_epoch} does not match active epoch {}",
@@ -853,7 +1269,7 @@ impl SeedRuntimeNode {
                         return reject_json(
                             "invalid_schema",
                             "scope.epoch",
-                            self.rev,
+                            rev_now,
                             false,
                             "scope.epoch must be a non-negative integer",
                         );
@@ -867,7 +1283,7 @@ impl SeedRuntimeNode {
                         return reject_json(
                             "scope_mismatch",
                             "scope.world",
-                            self.rev,
+                            rev_now,
                             false,
                             "command scope.world does not match active world",
                         );
@@ -876,7 +1292,7 @@ impl SeedRuntimeNode {
                         return reject_json(
                             "invalid_schema",
                             "scope.world",
-                            self.rev,
+                            rev_now,
                             false,
                             "scope.world must be a string",
                         );
@@ -885,7 +1301,6 @@ impl SeedRuntimeNode {
             }
         }
 
-        // Required kind (or cmd).
         let kind = match obj
             .get("kind")
             .or_else(|| obj.get("cmd"))
@@ -896,7 +1311,7 @@ impl SeedRuntimeNode {
                 return reject_json(
                     "invalid_schema",
                     "kind",
-                    self.rev,
+                    rev_now,
                     false,
                     "missing required string field kind",
                 );
@@ -908,170 +1323,111 @@ impl SeedRuntimeNode {
             .cloned()
             .unwrap_or_else(|| Value::Object(Map::new()));
 
-        // Compute canonical payload digest over (kind, body) for idempotency / conflict check.
-        let payload_digest = canonical_command_digest(&kind, &body);
-
-        // Idempotency / same-ID-different-payload check BEFORE expectedRev or mutation.
-        if let Some(existing) = self.dedup_receipts.get(&command_id) {
-            if existing.payload_digest == payload_digest {
-                let mut replay = existing.receipt_map.clone();
-                replay.insert("replayed".to_string(), Value::Bool(true));
-                let json = Value::Object(replay).to_string();
-                return GString::from(json.as_str());
-            }
-            return reject_json(
-                "payload_conflict",
-                "commandId",
-                self.rev,
-                false,
-                "commandId already committed with a different payload digest",
-            );
-        }
-
-        // Optional expectedRev (or expected_rev) check.
-        if let Some(rev_val) = obj
+        let expected_rev = match obj
             .get("expectedRev")
             .or_else(|| obj.get("expected_rev"))
         {
-            match parse_non_negative_u64(rev_val) {
-                Some(expected_rev) => {
-                    if expected_rev != self.rev {
-                        return reject_json(
-                            "stale_revision",
-                            "expectedRev",
-                            self.rev,
-                            true,
-                            &format!(
-                                "expectedRev {expected_rev} does not match active rev {}",
-                                self.rev
-                            ),
-                        );
-                    }
-                }
+            Some(rev_val) => match parse_non_negative_u64(rev_val) {
+                Some(r) => r,
                 None => {
                     return reject_json(
                         "invalid_schema",
                         "expectedRev",
-                        self.rev,
+                        rev_now,
                         false,
                         "expectedRev must be a non-negative integer",
                     );
                 }
-            }
-        }
+            },
+            None => rev_now,
+        };
 
-        // Execute against the sole authoritative SeedSession.
-        let private_payload = match self.execute_authoritative_command(&kind, &body) {
-            Ok(v) => v,
-            Err((code, path, detail)) => {
-                return reject_json(code, path, self.rev, false, &detail);
+        let actor_id = obj
+            .get("actorId")
+            .or_else(|| obj.get("actor_id"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("host")
+            .to_string();
+        let role = obj
+            .get("role")
+            .and_then(Value::as_str)
+            .unwrap_or("host")
+            .to_string();
+
+        // Sync scope before executing through the SINGLE authoritative SeedSession tx pipeline.
+        self.session.scope.epoch = self.epoch;
+        self.session.scope.world = self.world_id.clone();
+
+        let principal = Principal::new(actor_id, role, self.epoch, vec!["*".to_string()]);
+        let cmd = Command {
+            v: 1,
+            scope: self.session.scope.clone(),
+            command_id: command_id.clone(),
+            expected_rev,
+            kind: kind.clone(),
+            body,
+        };
+
+        let prepared = match self.session.prepare(&principal, &cmd) {
+            Ok(p) => p,
+            Err(rej) => {
+                return reject_json(
+                    rej.code.as_str(),
+                    &rej.path,
+                    rej.scope_rev,
+                    rej.retryable,
+                    &rej.to_string(),
+                );
+            }
+        };
+        let was_replay = prepared.events.iter().any(|e| e == "tx_replay");
+
+        let committed = match self.session.commit(prepared) {
+            Ok(r) => r,
+            Err(rej) => {
+                return reject_json(
+                    rej.code.as_str(),
+                    &rej.path,
+                    rej.scope_rev,
+                    rej.retryable,
+                    &rej.to_string(),
+                );
             }
         };
 
-        let before_rev = self.rev;
-        self.rev = self.rev.saturating_add(1);
-        let after_rev = self.rev;
-        self.seq = self.seq.saturating_add(1);
-        let public_seq = self.seq;
-
-        let mut delta_summary = Map::new();
-        delta_summary.insert("kind".to_string(), Value::String(kind.clone()));
-        delta_summary.insert("beforeRev".to_string(), Value::from(before_rev));
-        delta_summary.insert("afterRev".to_string(), Value::from(after_rev));
-        self.push_delta("command_committed", Some(command_id.clone()), Value::Object(delta_summary));
+        if !was_replay {
+            self.seq = self.seq.saturating_add(1);
+            let mut delta_summary = Map::new();
+            delta_summary.insert("kind".to_string(), Value::String(kind));
+            delta_summary.insert("beforeRev".to_string(), Value::from(committed.before_rev));
+            delta_summary.insert("afterRev".to_string(), Value::from(committed.after_rev));
+            self.push_delta(
+                "command_committed",
+                Some(command_id),
+                Value::Object(delta_summary),
+            );
+        }
 
         let mut receipt = Map::new();
         receipt.insert("ok".to_string(), Value::Bool(true));
-        receipt.insert("id".to_string(), Value::String(command_id.clone()));
-        receipt.insert("epoch".to_string(), Value::from(self.epoch));
-        receipt.insert("beforeRev".to_string(), Value::from(before_rev));
-        receipt.insert("afterRev".to_string(), Value::from(after_rev));
-        receipt.insert("code".to_string(), Value::String("ok".to_string()));
-        receipt.insert("publicSeq".to_string(), Value::from(public_seq));
-        receipt.insert("replayed".to_string(), Value::Bool(false));
-        receipt.insert("privatePayload".to_string(), private_payload);
-
-        self.dedup_receipts.insert(
-            command_id,
-            DedupRecord {
-                payload_digest,
-                receipt_map: receipt.clone(),
-            },
+        receipt.insert("id".to_string(), Value::String(committed.id));
+        receipt.insert("epoch".to_string(), Value::from(committed.epoch));
+        receipt.insert("beforeRev".to_string(), Value::from(committed.before_rev));
+        receipt.insert("afterRev".to_string(), Value::from(committed.after_rev));
+        receipt.insert("code".to_string(), Value::String(committed.code));
+        receipt.insert("publicSeq".to_string(), Value::from(committed.public_seq));
+        receipt.insert("replayed".to_string(), Value::Bool(was_replay));
+        receipt.insert(
+            "privatePayload".to_string(),
+            committed
+                .private_payload
+                .unwrap_or_else(|| Value::Object(Map::new())),
         );
 
         let json = Value::Object(receipt).to_string();
         GString::from(json.as_str())
-    }
-
-    fn execute_authoritative_command(
-        &mut self,
-        kind: &str,
-        body: &Value,
-    ) -> Result<Value, (&'static str, &'static str, String)> {
-        match kind {
-            "query_summary"
-            | "step"
-            | "apply_status"
-            | "record_dining"
-            | "accept_quest"
-            | "trigger_quest_event"
-            | "long_rest" => {
-                let mut cmd_map = match body {
-                    Value::Object(m) => m.clone(),
-                    Value::Null => Map::new(),
-                    _ => {
-                        return Err((
-                            "invalid_schema",
-                            "body",
-                            "command body must be a JSON object".to_string(),
-                        ));
-                    }
-                };
-                cmd_map.insert("cmd".to_string(), Value::String(kind.to_string()));
-                let inner_json = Value::Object(cmd_map).to_string();
-                let reply_str = self.session.dispatch_command_json(&inner_json);
-                let reply_val: Value = serde_json::from_str(&reply_str).map_err(|err| {
-                    (
-                        "unavailable",
-                        "session",
-                        format!("failed to parse session reply: {err}"),
-                    )
-                })?;
-                let ok = reply_val
-                    .get("ok")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false);
-                if !ok {
-                    let msg = reply_val
-                        .get("error")
-                        .and_then(Value::as_str)
-                        .unwrap_or("session command rejected")
-                        .to_string();
-                    return Err(("invalid_schema", "body", msg));
-                }
-                Ok(reply_val)
-            }
-            "combat_action" | "npc_intent" | "world_gen_query" | "world_patch" | "noop" => {
-                let payload_str = body.to_string();
-                let bus_seq = self.session.event_bus.push(
-                    self.session.clock.tick,
-                    kind,
-                    None,
-                    payload_str,
-                );
-                let mut out = Map::new();
-                out.insert("ok".to_string(), Value::Bool(true));
-                out.insert("kind".to_string(), Value::String(kind.to_string()));
-                out.insert("event_bus_seq".to_string(), Value::from(bus_seq));
-                out.insert("tick".to_string(), Value::from(self.session.clock.tick));
-                Ok(Value::Object(out))
-            }
-            _ => Err((
-                "invalid_schema",
-                "kind",
-                format!("unsupported command kind '{kind}'"),
-            )),
-        }
     }
 
     fn advance_fixed_inner(&mut self, steps: i32) -> i64 {
@@ -1081,23 +1437,18 @@ impl SeedRuntimeNode {
         let clamped_steps = steps.min(MAX_FIXED_STEPS_PER_CALL) as u64;
         let _ = self.rational_clock.advance_steps(clamped_steps);
 
-        for _ in 0..clamped_steps {
-            self.fixed_ms_accum_num = self.fixed_ms_accum_num.saturating_add(1000);
-            let step_ms = (self.fixed_ms_accum_num / 60) as u32;
-            self.fixed_ms_accum_num %= 60;
-            if step_ms > 0 {
-                self.session.step(step_ms);
+        if let Ok(report) = self.session.try_step_fixed_60hz(clamped_steps) {
+            if report.ticks_advanced > 0 {
+                self.seq = self.seq.saturating_add(report.ticks_advanced);
+                let mut summary = Map::new();
+                summary.insert("steps".to_string(), Value::from(clamped_steps));
+                summary.insert("ticks_advanced".to_string(), Value::from(report.ticks_advanced));
+                summary.insert("tick".to_string(), Value::from(report.tick));
+                summary.insert("revision".to_string(), Value::from(report.revision));
+                summary.insert("day".to_string(), Value::from(self.session.clock.day));
+                self.push_delta("fixed_step", None, Value::Object(summary));
             }
         }
-
-        self.rev = self.rev.saturating_add(1);
-        self.seq = self.seq.saturating_add(clamped_steps);
-
-        let mut summary = Map::new();
-        summary.insert("steps".to_string(), Value::from(clamped_steps));
-        summary.insert("tick".to_string(), Value::from(self.session.clock.tick));
-        summary.insert("day".to_string(), Value::from(self.session.clock.day));
-        self.push_delta("fixed_step", None, Value::Object(summary));
 
         self.seq as i64
     }
@@ -1118,7 +1469,6 @@ impl SeedRuntimeNode {
         self.lifecycle = LifecycleState::Quiescing;
         self.paused = true;
         self.rational_clock.set_paused(true);
-        self.dedup_receipts.clear();
         self.delta_log.clear();
         self.lifecycle = LifecycleState::Closed;
         true
@@ -1130,12 +1480,47 @@ impl SeedRuntimeNode {
         }
         self.delta_log.push_back(DeltaEntry {
             seq: self.seq,
-            rev: self.rev,
+            rev: self.session.revision,
             tick: self.session.clock.tick,
             kind: kind.to_string(),
             command_id,
             summary,
         });
+    }
+}
+
+fn json_to_variant(val: &Value) -> Variant {
+    match val {
+        Value::Null => Variant::nil(),
+        Value::Bool(b) => b.to_variant(),
+        Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                i.to_variant()
+            } else if let Some(u) = n.as_u64() {
+                (u as i64).to_variant()
+            } else if let Some(f) = n.as_f64() {
+                f.to_variant()
+            } else {
+                Variant::nil()
+            }
+        }
+        Value::String(s) => GString::from(s.as_str()).to_variant(),
+        Value::Array(items) => {
+            let mut arr = VarArray::new();
+            for item in items {
+                let v = json_to_variant(item);
+                arr.push(&v);
+            }
+            arr.to_variant()
+        }
+        Value::Object(map) => {
+            let mut dict = VarDictionary::new();
+            for (k, v) in map {
+                let gv = json_to_variant(v);
+                dict.set(k.as_str(), &gv);
+            }
+            dict.to_variant()
+        }
     }
 }
 
@@ -1147,68 +1532,6 @@ fn parse_non_negative_u64(val: &Value) -> Option<u64> {
         return s.trim().parse::<u64>().ok();
     }
     None
-}
-
-fn canonical_command_digest(kind: &str, body: &Value) -> String {
-    let mut normalized = String::new();
-    normalized.push_str(kind);
-    normalized.push('|');
-    append_canonical_json(body, &mut normalized);
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in normalized.as_bytes() {
-        hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    format!("{hash:016x}")
-}
-
-fn append_canonical_json(val: &Value, out: &mut String) {
-    match val {
-        Value::Null => out.push_str("null"),
-        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Value::Number(n) => out.push_str(&n.to_string()),
-        Value::String(s) => {
-            if let Ok(encoded) = serde_json::to_string(s) {
-                out.push_str(&encoded);
-            } else {
-                out.push('"');
-                out.push_str(s);
-                out.push('"');
-            }
-        }
-        Value::Array(items) => {
-            out.push('[');
-            for (idx, item) in items.iter().enumerate() {
-                if idx > 0 {
-                    out.push(',');
-                }
-                append_canonical_json(item, out);
-            }
-            out.push(']');
-        }
-        Value::Object(map) => {
-            let mut sorted: BTreeMap<&str, &Value> = BTreeMap::new();
-            for (k, v) in map {
-                sorted.insert(k.as_str(), v);
-            }
-            out.push('{');
-            for (idx, (k, v)) in sorted.iter().enumerate() {
-                if idx > 0 {
-                    out.push(',');
-                }
-                if let Ok(encoded_k) = serde_json::to_string(k) {
-                    out.push_str(&encoded_k);
-                } else {
-                    out.push('"');
-                    out.push_str(k);
-                    out.push('"');
-                }
-                out.push(':');
-                append_canonical_json(v, out);
-            }
-            out.push('}');
-        }
-    }
 }
 
 fn open_error_json(

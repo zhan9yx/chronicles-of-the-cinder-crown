@@ -90,6 +90,22 @@ impl CausalTrace {
         self.buffer.iter().cloned().collect()
     }
 
+    /// Returns up to the most recent `limit` entries in chronological order.
+    pub fn recent(&self, limit: usize) -> Vec<CausalEntry> {
+        let len = self.buffer.len();
+        let skip = len.saturating_sub(limit);
+        self.buffer.iter().skip(skip).cloned().collect()
+    }
+
+    /// Returns all retained entries recorded at `tick` in chronological order.
+    pub fn entries_for_tick(&self, tick: u64) -> Vec<CausalEntry> {
+        self.buffer
+            .iter()
+            .filter(|e| e.tick == tick)
+            .cloned()
+            .collect()
+    }
+
     /// Serializes all retained entries to a deterministic JSON array string.
     pub fn to_json_string(&self) -> Result<String, CausalTraceError> {
         serde_json::to_string(&self.buffer)
@@ -248,4 +264,27 @@ impl CausalTraceRecorder {
     pub fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
+}
+
+/// Unified causal explanation record returned by `SeedSession::explain()` and
+/// `SeedRuntimeNode::explain_last_ticks()`, linking events, rule provenance,
+/// arbitration outcomes, and chained `SimLog` integrity hashes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExplainRecord {
+    pub tick: u64,
+    pub seq: u64,
+    pub source: String,
+    pub domain: String,
+    pub actor_id: String,
+    pub kind: String,
+    pub outcome: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bundle_digest: Option<String>,
+    #[serde(default)]
+    pub reason_tags: Vec<String>,
+    pub detail_json: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_hash: Option<String>,
 }
