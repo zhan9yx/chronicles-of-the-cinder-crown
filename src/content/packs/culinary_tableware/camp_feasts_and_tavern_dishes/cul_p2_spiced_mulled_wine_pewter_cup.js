@@ -266,3 +266,53 @@ export function build(id = entryId, ctx = {}) {
   handle.kineticParts = [];
   return handle;
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c6_feast_spiced_mulled_wine_pewter_cup_vessel",
+    "kind": "wine_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 0.926,
+    "floorY": 0.031,
+    "rimY": 0.148,
+    "innerBoundsM": {
+      "min": [
+        -0.056,
+        0.031,
+        -0.045
+      ],
+      "max": [
+        0.056,
+        0.148,
+        0.045
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.148,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.038
+    },
+    "pourPort": {
+      "localPos": [
+        0.05,
+        0.148,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.016
+    }
+  }),
+]);

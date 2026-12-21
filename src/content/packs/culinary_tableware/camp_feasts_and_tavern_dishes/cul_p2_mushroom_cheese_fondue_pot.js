@@ -567,3 +567,54 @@ export function build(id = entryId, ctx = {}) {
   handle.kineticParts = [];
   return handle;
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c6_feast_mushroom_cheese_fondue_pot_broth_cavity",
+    "kind": "culinary_broth_cavity",
+    "fluidRole": "culinary_broth_cavity",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 4.345,
+    "floorY": 0.04,
+    "rimY": 0.189,
+    "innerBoundsM": {
+      "min": [
+        -0.108,
+        0.04,
+        -0.086
+      ],
+      "max": [
+        0.108,
+        0.189,
+        0.086
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.189,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.073
+    },
+    "pourPort": {
+      "localPos": [
+        0.097,
+        0.189,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.03
+    }
+  }),
+]);

@@ -338,3 +338,53 @@ export default {
   kineticParts,
   build,
 };
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c11_sty_lost_ale_yeast_crock_vessel",
+    "kind": "ale_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 16.437,
+    "floorY": 0.093,
+    "rimY": 0.439,
+    "innerBoundsM": {
+      "min": [
+        -0.123,
+        0.093,
+        -0.123
+      ],
+      "max": [
+        0.123,
+        0.439,
+        0.123
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.439,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.105
+    },
+    "pourPort": {
+      "localPos": [
+        0.111,
+        0.439,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.043
+    }
+  }),
+]);

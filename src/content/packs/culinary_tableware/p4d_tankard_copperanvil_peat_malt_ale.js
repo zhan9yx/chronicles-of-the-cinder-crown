@@ -418,3 +418,53 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c2_dish_tankard_copperanvil_peat_malt_ale_vessel",
+    "kind": "ale_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 2.336,
+    "floorY": 0.032,
+    "rimY": 0.153,
+    "innerBoundsM": {
+      "min": [
+        -0.106,
+        0.032,
+        -0.058
+      ],
+      "max": [
+        0.106,
+        0.153,
+        0.058
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.153,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.049
+    },
+    "pourPort": {
+      "localPos": [
+        0.095,
+        0.153,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.02
+    }
+  }),
+]);

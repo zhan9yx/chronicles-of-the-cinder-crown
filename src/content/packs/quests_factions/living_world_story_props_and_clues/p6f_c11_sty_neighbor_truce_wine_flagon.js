@@ -350,3 +350,53 @@ export default {
   kineticParts,
   build,
 };
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c11_sty_neighbor_truce_wine_flagon_vessel",
+    "kind": "wine_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 11.777,
+    "floorY": 0.063,
+    "rimY": 0.298,
+    "innerBoundsM": {
+      "min": [
+        -0.133,
+        0.063,
+        -0.12
+      ],
+      "max": [
+        0.133,
+        0.298,
+        0.12
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.298,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.102
+    },
+    "pourPort": {
+      "localPos": [
+        0.12,
+        0.298,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.042
+    }
+  }),
+]);

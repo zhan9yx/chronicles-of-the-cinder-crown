@@ -182,3 +182,4 @@ export function buildTownLanternNightWatchman(idOrCtx = ASSET_ID, maybeCtx = {})
 
 export const build = buildTownLanternNightWatchman;
 export default buildTownLanternNightWatchman;
+export const kineticParts = Object.freeze([]);

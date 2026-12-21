@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/monsters/mh_apex_monsters_and_gear/p4w_gear_avalanche_sabertooth.js
- * Phase 4 Part B 便携武器精雕：雪崩剑齿虎霸主装备·寒牙双刺刃（c7_apex_gear_avalanche_sabertooth）
+ * Phase 4 Part B 便携武器精雕：雪崩剑齿虎霸主装备-寒牙双刺刃（c7_apex_gear_avalanche_sabertooth）
  * 1.75m 人类双持反握刺刃比例（单刃全长约 0.80m，双刃以雪原兽皮束带、白毛护箍与寒铁扣锁交叉固定为一体便携组，VS = 1/80m），无底座/陈列台。
  * 结构包含：寒铁爪首与冰晶尾核、冻原暗蓝兽皮银线缠绕反握柄与白毛虎鬃护腕箍、
  * 掠食者颚骨形寒铁刀格（metallic_forged）、弧弯象牙霜齿主刃（附中空冰髓血槽 emissive_rune 与半透冰晶棱 translucent_crystal）。
@@ -9,8 +9,7 @@
 import {
   MASTER,
   finish,
-  grid,
-} from '../../../../core/VoxelV3SurfaceCraft.js';
+  grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export { MASTER };
 
@@ -313,7 +312,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=56 (0.70m), Y=76 (0.95m), Z=20 (0.25m)
-  const g = grid(56, 76, 20, VS);
+  const g = _w7CraftPaint(grid(56, 76, 20, VS));
   const cx = 28;
   const cyPivot = 18.8; // 令两把交叉寒牙刃的寒铁爪首下沿精准贴合 y = 0
   const cz = 10;
@@ -363,3 +362,64 @@ export function build(idOrCtx = {}, maybeCtx) {
     { atomicSpec, furnishingMeta }
   );
 }
+
+function _w7CraftPaint(g, defaultPreset = 'metal') {
+  if (!g || g._w7CraftPainted) return g;
+  g._w7CraftPainted = true;
+  const cache = new Map();
+  const pickPreset = (matKey) => {
+    const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
+    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
+    if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
+    if (/endgrain/.test(k)) return 'endgrain';
+    if (/timber|wood|oak|birch|bark|bamboo|walnut/.test(k)) return 'timber';
+    if (/ashlar|stone|granite|slate|marble|obsidian|basalt|rock/.test(k)) return 'ashlar';
+    if (/plaster|clay|terracotta|bone|ivory|horn|chalk|parchment/.test(k)) return 'plaster';
+    if (/tile|brick/.test(k)) return 'tile';
+    if (/thatch|straw|rope|hemp|wicker|rattan|burlap/.test(k)) return 'thatch';
+    if (/silk|cloth|fabric|velvet|linen|banner|tapestry/.test(k)) return 'silk';
+    if (/fur|hide|leather|pelt/.test(k)) return 'fur';
+    if (/feather|plume/.test(k)) return 'feather';
+    if (/scale|chitin|shell|carapace/.test(k)) return 'scale';
+    if (/glaze|ceramic|porcelain|glass|crystal|gem|amber|jade/.test(k)) return 'glaze';
+    return defaultPreset;
+  };
+  const sampler = (preset, hex) => {
+    const key = preset + ':' + (hex >>> 0);
+    let fn = cache.get(key);
+    if (!fn) {
+      fn = paint(preset, hex);
+      cache.set(key, fn);
+    }
+    return fn;
+  };
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  const origEllipsoid = g.ellipsoid.bind(g);
+  g.set = (x, y, z, colorHex, matKey = 1) => {
+    if (typeof colorHex === 'number') {
+      const preset = pickPreset(matKey);
+      if (preset) return origSet(x, y, z, sampler(preset, colorHex), matKey);
+    }
+    return origSet(x, y, z, colorHex, matKey);
+  };
+  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+    if (typeof colorHex === 'number') {
+      const preset = pickPreset(matKey);
+      if (preset) return origBox(x0, y0, z0, x1, y1, z1, sampler(preset, colorHex), matKey);
+    }
+    return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+  };
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 1) => {
+    if (typeof colorHex === 'number') {
+      const preset = pickPreset(matKey);
+      if (preset) return origEllipsoid(cx, cy, cz, rx, ry, rz, sampler(preset, colorHex), matKey);
+    }
+    return origEllipsoid(cx, cy, cz, rx, ry, rz, colorHex, matKey);
+  };
+  return g;
+}
+
+export const entryId = 'c7_apex_gear_avalanche_sabertooth';
+export const kineticParts = Object.freeze([]);

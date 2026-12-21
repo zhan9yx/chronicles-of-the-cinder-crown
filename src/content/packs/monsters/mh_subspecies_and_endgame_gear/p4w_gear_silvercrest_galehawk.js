@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/monsters/mh_subspecies_and_endgame_gear/p4w_gear_silvercrest_galehawk.js
- * Phase 4 Part B 便携武器精雕：银冠疾风鹰终局装备·裂风复合弓（c8_end_gear_silvercrest_galehawk）
+ * Phase 4 Part B 便携武器精雕：银冠疾风鹰终局装备-裂风复合弓（c8_end_gear_silvercrest_galehawk）
  * 1.75m 人类双手重复合弓比例（全高约 1.325m，深约 0.38m，宽约 0.14m，VS = 1/80m），纯便携无底座/无陈列台。
  * 结构包含：上下锻钢鎏金偏心滑轮组（metallic_forged，下轮底沿平稳落于 y = 0）、
  * 四层银冠破风翎叠合弧形弓臂（iridescent_scale 银灰翎甲 + translucent_crystal 破风冰蓝羽刃）、
@@ -10,8 +10,7 @@
 import {
   MASTER,
   finish,
-  grid,
-} from '../../../../core/VoxelV3SurfaceCraft.js';
+  grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export { MASTER };
 
@@ -120,7 +119,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   // 网格尺寸：X=24 (0.30m), Y=110 (1.375m), Z=42 (0.525m)
-  const g = grid(24, 110, 42, VS);
+  const g = _w7CraftPaint(grid(24, 110, 42, VS));
   const cx = 12;
   const yMid = 52.5;
 
@@ -325,3 +324,64 @@ export function build(idOrCtx = {}, maybeCtx) {
     { atomicSpec, furnishingMeta }
   );
 }
+
+function _w7CraftPaint(g, defaultPreset = 'metal') {
+  if (!g || g._w7CraftPainted) return g;
+  g._w7CraftPainted = true;
+  const cache = new Map();
+  const pickPreset = (matKey) => {
+    const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
+    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
+    if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
+    if (/endgrain/.test(k)) return 'endgrain';
+    if (/timber|wood|oak|birch|bark|bamboo|walnut/.test(k)) return 'timber';
+    if (/ashlar|stone|granite|slate|marble|obsidian|basalt|rock/.test(k)) return 'ashlar';
+    if (/plaster|clay|terracotta|bone|ivory|horn|chalk|parchment/.test(k)) return 'plaster';
+    if (/tile|brick/.test(k)) return 'tile';
+    if (/thatch|straw|rope|hemp|wicker|rattan|burlap/.test(k)) return 'thatch';
+    if (/silk|cloth|fabric|velvet|linen|banner|tapestry/.test(k)) return 'silk';
+    if (/fur|hide|leather|pelt/.test(k)) return 'fur';
+    if (/feather|plume/.test(k)) return 'feather';
+    if (/scale|chitin|shell|carapace/.test(k)) return 'scale';
+    if (/glaze|ceramic|porcelain|glass|crystal|gem|amber|jade/.test(k)) return 'glaze';
+    return defaultPreset;
+  };
+  const sampler = (preset, hex) => {
+    const key = preset + ':' + (hex >>> 0);
+    let fn = cache.get(key);
+    if (!fn) {
+      fn = paint(preset, hex);
+      cache.set(key, fn);
+    }
+    return fn;
+  };
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  const origEllipsoid = g.ellipsoid.bind(g);
+  g.set = (x, y, z, colorHex, matKey = 1) => {
+    if (typeof colorHex === 'number') {
+      const preset = pickPreset(matKey);
+      if (preset) return origSet(x, y, z, sampler(preset, colorHex), matKey);
+    }
+    return origSet(x, y, z, colorHex, matKey);
+  };
+  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+    if (typeof colorHex === 'number') {
+      const preset = pickPreset(matKey);
+      if (preset) return origBox(x0, y0, z0, x1, y1, z1, sampler(preset, colorHex), matKey);
+    }
+    return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+  };
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 1) => {
+    if (typeof colorHex === 'number') {
+      const preset = pickPreset(matKey);
+      if (preset) return origEllipsoid(cx, cy, cz, rx, ry, rz, sampler(preset, colorHex), matKey);
+    }
+    return origEllipsoid(cx, cy, cz, rx, ry, rz, colorHex, matKey);
+  };
+  return g;
+}
+
+export const entryId = 'c8_end_gear_silvercrest_galehawk';
+export const kineticParts = Object.freeze([]);

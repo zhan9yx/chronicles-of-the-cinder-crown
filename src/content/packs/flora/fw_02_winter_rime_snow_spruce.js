@@ -374,3 +374,82 @@ export function build(options = {}) {
 }
 
 export default build;
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  item: Object.freeze({
+    tags: Object.freeze(['flora', 'opt3']),
+    mounts: Object.freeze([
+      Object.freeze({
+        kind: 'surface',
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: Object.freeze([4.6,7.85,4.6]),
+      }),
+      Object.freeze({
+        kind: 'display',
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: Object.freeze([4.6,7.85,4.6]),
+      }),
+    ]),
+  }),
+});
+
+export const windSwaySpec = Object.freeze({
+  mode: 'botanical_sway',
+  tier: 'opt3',
+  stiffness: 0.42,
+  amplitudeM: 0.14,
+  freqHz: 0.65,
+  gustResponse: 0.85,
+  phaseSeed: 405,
+});
+
+function _buildLeafSprigCards() {
+  let s = 2478004405 >>> 0;
+  const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const tints = ['#eef6fa', '#b8d4e0', '#5c8572', '#2f5246'];
+  const variants = ['needle_sprig_a', 'needle_sprig_b', 'needle_rime_tip'];
+  const cards = [];
+  const total = 620;
+  for (let i = 0; i < total; i++) {
+    const u = rnd();
+    const v = rnd();
+    const theta = u * Math.PI * 2;
+    const layer = i % 3; // 0: outer shell, 1: mid crown, 2: interior boughs
+    const layerScale = layer === 0 ? 1.0 : layer === 1 ? 0.78 : 0.56;
+    const hNorm = 0.16 + Math.pow(v, 0.85) * 0.82;
+    const crownH = 7.75;
+    const y = Number((hNorm * crownH).toFixed(3));
+    const maxR = Math.max(0.28, (1.0 - (hNorm - 0.14) / 0.88) * 2.25);
+    const r = maxR * layerScale * (0.82 + rnd() * 0.28);
+    const x = Number((Math.cos(theta) * r).toFixed(3));
+    const z = Number((Math.sin(theta) * r).toFixed(3));
+    // 3D outward crown dome normal with organic pitch strictly in [15, 75] deg (NEVER 90 deg vertical!)
+    const pitchDeg = Number((18 + (1 - hNorm) * 42 + (rnd() - 0.5) * 14).toFixed(1));
+    const clampedPitch = Math.max(15, Math.min(75, pitchDeg));
+    const yawDeg = Number((rnd() * 360).toFixed(1));
+    const rollDeg = Number(((rnd() - 0.5) * 48).toFixed(1));
+    const pRad = (clampedPitch * Math.PI) / 180;
+    const ny = Number(Math.cos(pRad).toFixed(4));
+    const nh = Math.sin(pRad);
+    const nx = Number((Math.cos(theta) * nh).toFixed(4));
+    const nz = Number((Math.sin(theta) * nh).toFixed(4));
+    const tintIdx = hNorm > 0.76 ? 0 : hNorm > 0.56 ? 1 : layer === 2 ? 3 : 2;
+    cards.push(Object.freeze({
+      pos: Object.freeze([x, y, z]),
+      normal: Object.freeze([nx, ny, nz]),
+      pitchDeg: clampedPitch,
+      yawDeg,
+      rollDeg,
+      scaleM: Number((0.42 + rnd() * 0.34).toFixed(3)),
+      cardVariant: variants[i % variants.length],
+      tintHex: tints[tintIdx],
+      windPhase: Number((rnd() * Math.PI * 2).toFixed(3)),
+    }));
+  }
+  return Object.freeze(cards);
+}
+
+export const leafSprigCards = _buildLeafSprigCards();

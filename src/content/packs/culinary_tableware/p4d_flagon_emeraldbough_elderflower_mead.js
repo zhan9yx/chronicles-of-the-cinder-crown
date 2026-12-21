@@ -492,3 +492,53 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c2_dish_flagon_emeraldbough_elderflower_mead_vessel",
+    "kind": "wine_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 2.318,
+    "floorY": 0.045,
+    "rimY": 0.212,
+    "innerBoundsM": {
+      "min": [
+        -0.085,
+        0.045,
+        -0.052
+      ],
+      "max": [
+        0.085,
+        0.212,
+        0.052
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.212,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.044
+    },
+    "pourPort": {
+      "localPos": [
+        0.077,
+        0.212,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.018
+    }
+  }),
+]);

@@ -462,3 +462,53 @@ export function build(id = entryId, ctx = {}) {
 
   return handle;
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c10_urb_oak_ale_cask_stack_vessel",
+    "kind": "ale_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 240,
+    "floorY": 0.187,
+    "rimY": 0.884,
+    "innerBoundsM": {
+      "min": [
+        -0.49,
+        0.187,
+        -0.288
+      ],
+      "max": [
+        0.49,
+        0.884,
+        0.288
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.884,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.245
+    },
+    "pourPort": {
+      "localPos": [
+        0.441,
+        0.884,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.101
+    }
+  }),
+]);

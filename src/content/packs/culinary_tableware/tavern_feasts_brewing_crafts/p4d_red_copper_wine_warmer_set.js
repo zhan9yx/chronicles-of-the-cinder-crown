@@ -232,15 +232,7 @@ function buildCopperBasinAndWineFlask(g, pal) {
               g.set(x, y, z, col, 'metallic_forged');
             }
           }
-        } else if (y >= 5 && y <= 21) {
-          // Warm hot-water bath ring surrounding the nested flask (`translucent_crystal`)
-          const rFlask = flaskProfile(y);
-          if (r > rFlask + 0.15) {
-            const col = y === 21
-              ? (hash3D(x, y, z, 37) > 0.65 ? pal.waterSheen(x, y, z) : pal.waterSurface(x, y, z))
-              : pal.waterDeep(x, y, z);
-            g.set(x, y, z, col, 'translucent_crystal');
-          }
+        // Dry hollow copper warming basin (zero baked static water; runtime fluidContainers)
         }
       }
     }
@@ -491,3 +483,53 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c7_tav_red_copper_wine_warmer_set_vessel",
+    "kind": "wine_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 2.781,
+    "floorY": 0.042,
+    "rimY": 0.2,
+    "innerBoundsM": {
+      "min": [
+        -0.095,
+        0.042,
+        -0.059
+      ],
+      "max": [
+        0.095,
+        0.2,
+        0.059
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.2,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.05
+    },
+    "pourPort": {
+      "localPos": [
+        0.086,
+        0.2,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.021
+    }
+  }),
+]);

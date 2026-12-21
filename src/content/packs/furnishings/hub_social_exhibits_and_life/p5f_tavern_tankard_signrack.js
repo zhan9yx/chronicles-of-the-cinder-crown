@@ -660,3 +660,53 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c9_exh_tavern_tankard_signrack_vessel",
+    "kind": "ale_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 240,
+    "floorY": 0.479,
+    "rimY": 2.263,
+    "innerBoundsM": {
+      "min": [
+        -0.586,
+        0.479,
+        -0.301
+      ],
+      "max": [
+        0.586,
+        2.263,
+        0.301
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        2.263,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.256
+    },
+    "pourPort": {
+      "localPos": [
+        0.527,
+        2.263,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.105
+    }
+  }),
+]);

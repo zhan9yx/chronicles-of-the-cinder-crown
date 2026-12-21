@@ -406,3 +406,49 @@ export function build(options = {}) {
 
 export const buildFw02StreamsideCattailReeds = build;
 export default build;
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  item: Object.freeze({
+    tags: Object.freeze(['flora', 'opt1']),
+    mounts: Object.freeze([
+      Object.freeze({
+        kind: 'surface',
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: Object.freeze([4,3.68,3.2]),
+      }),
+      Object.freeze({
+        kind: 'display',
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: Object.freeze([4,3.68,3.2]),
+      }),
+    ]),
+  }),
+});
+
+export const windSwaySpec = Object.freeze({
+  mode: 'botanical_sway',
+  tier: 'opt1',
+  stiffness: 0.65,
+  amplitudeM: 0.08,
+  freqHz: 0.9,
+  gustResponse: 0.85,
+  phaseSeed: 58,
+});
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'c5_flr_streamside_cattail_reed_bed_bed',
+    kind: 'aquatic_flora_bed',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 48.0,
+    floorY: 0.045,
+    rimY: 0.18,
+    innerBoundsM: { min: [-0.85, 0.045, -0.85], max: [0.85, 0.18, 0.85] },
+    fillPort: { localPos: [0, 0.18, 0], normal: [0, 1, 0], radiusM: 0.72 },
+    pourPort: { localPos: [0.78, 0.18, 0], normal: [0.707, 0.707, 0], radiusM: 0.28 },
+  }),
+]);

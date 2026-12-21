@@ -503,3 +503,54 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c7_tav_red_wine_braised_brisket_broth_cavity",
+    "kind": "culinary_broth_cavity",
+    "fluidRole": "culinary_broth_cavity",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 3.147,
+    "floorY": 0.037,
+    "rimY": 0.173,
+    "innerBoundsM": {
+      "min": [
+        -0.11,
+        0.037,
+        -0.067
+      ],
+      "max": [
+        0.11,
+        0.173,
+        0.067
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.173,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.057
+    },
+    "pourPort": {
+      "localPos": [
+        0.099,
+        0.173,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.023
+    }
+  }),
+]);

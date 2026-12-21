@@ -442,3 +442,53 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c5_cul_ruby_claret_carafe_twin_goblets_vessel",
+    "kind": "wine_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 3.713,
+    "floorY": 0.041,
+    "rimY": 0.194,
+    "innerBoundsM": {
+      "min": [
+        -0.112,
+        0.041,
+        -0.069
+      ],
+      "max": [
+        0.112,
+        0.194,
+        0.069
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.194,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.059
+    },
+    "pourPort": {
+      "localPos": [
+        0.101,
+        0.194,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.024
+    }
+  }),
+]);

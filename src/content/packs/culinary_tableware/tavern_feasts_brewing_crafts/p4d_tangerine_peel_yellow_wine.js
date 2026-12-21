@@ -487,3 +487,53 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c7_tav_tangerine_peel_yellow_wine_vessel",
+    "kind": "wine_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 3.267,
+    "floorY": 0.039,
+    "rimY": 0.184,
+    "innerBoundsM": {
+      "min": [
+        -0.104,
+        0.039,
+        -0.069
+      ],
+      "max": [
+        0.104,
+        0.184,
+        0.069
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.184,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.059
+    },
+    "pourPort": {
+      "localPos": [
+        0.094,
+        0.184,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.024
+    }
+  }),
+]);

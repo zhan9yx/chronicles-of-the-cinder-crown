@@ -15,7 +15,7 @@
  *   and two empty side work-bench surfaces
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const VS = 0.016;
 const W = 112;
@@ -290,7 +290,7 @@ function pickBluestone(x, y, z, coarse) {
 
 function buildDyeVatVoxels(lodLevel) {
   const coarse = lodLevel >= 1;
-  const g = grid(W, H, D, VS);
+  const g = _w7CraftPaint(grid(W, H, D, VS));
   const stoneFn = (x, y, z) => pickBluestone(x, y, z, coarse);
 
   // 1. Grounded Bluestone Dyehouse Drainage Apron & Front Slatted Duckboard (Y: 0..5 -> flush Y = 0.0m)
@@ -471,4 +471,62 @@ export function build(id = entryId, ctx = {}) {
   handle.kineticMetadata = kineticMetadata;
 
   return handle;
+}
+
+function _w7CraftPaint(g, defaultPreset = 'ashlar') {
+  if (!g || g._w7CraftPainted) return g;
+  g._w7CraftPainted = true;
+  const cache = new Map();
+  const pickPreset = (matKey) => {
+    const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
+    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
+    if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
+    if (/endgrain/.test(k)) return 'endgrain';
+    if (/timber|wood|oak|birch|bark|bamboo|walnut/.test(k)) return 'timber';
+    if (/ashlar|stone|granite|slate|marble|obsidian|basalt|rock/.test(k)) return 'ashlar';
+    if (/plaster|clay|terracotta|bone|ivory|horn|chalk|parchment/.test(k)) return 'plaster';
+    if (/tile|brick/.test(k)) return 'tile';
+    if (/thatch|straw|rope|hemp|wicker|rattan|burlap/.test(k)) return 'thatch';
+    if (/silk|cloth|fabric|velvet|linen|banner|tapestry/.test(k)) return 'silk';
+    if (/fur|hide|leather|pelt/.test(k)) return 'fur';
+    if (/feather|plume/.test(k)) return 'feather';
+    if (/scale|chitin|shell|carapace/.test(k)) return 'scale';
+    if (/glaze|ceramic|porcelain|glass|crystal|gem|amber|jade/.test(k)) return 'glaze';
+    return defaultPreset;
+  };
+  const sampler = (preset, hex) => {
+    const key = preset + ':' + (hex >>> 0);
+    let fn = cache.get(key);
+    if (!fn) {
+      fn = paint(preset, hex);
+      cache.set(key, fn);
+    }
+    return fn;
+  };
+  const origSet = g.set.bind(g);
+  const origBox = g.box.bind(g);
+  const origEllipsoid = g.ellipsoid.bind(g);
+  g.set = (x, y, z, colorHex, matKey = 1) => {
+    if (typeof colorHex === 'number') {
+      const preset = pickPreset(matKey);
+      if (preset) return origSet(x, y, z, sampler(preset, colorHex), matKey);
+    }
+    return origSet(x, y, z, colorHex, matKey);
+  };
+  g.box = (x0, y0, z0, x1, y1, z1, colorHex, matKey = 1) => {
+    if (typeof colorHex === 'number') {
+      const preset = pickPreset(matKey);
+      if (preset) return origBox(x0, y0, z0, x1, y1, z1, sampler(preset, colorHex), matKey);
+    }
+    return origBox(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+  };
+  g.ellipsoid = (cx, cy, cz, rx, ry, rz, colorHex, matKey = 1) => {
+    if (typeof colorHex === 'number') {
+      const preset = pickPreset(matKey);
+      if (preset) return origEllipsoid(cx, cy, cz, rx, ry, rz, sampler(preset, colorHex), matKey);
+    }
+    return origEllipsoid(cx, cy, cz, rx, ry, rz, colorHex, matKey);
+  };
+  return g;
 }

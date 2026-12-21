@@ -501,3 +501,53 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c11_snk_birchsap_clear_carafe_vessel",
+    "kind": "beverage_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 4.993,
+    "floorY": 0.045,
+    "rimY": 0.214,
+    "innerBoundsM": {
+      "min": [
+        -0.097,
+        0.045,
+        -0.097
+      ],
+      "max": [
+        0.097,
+        0.214,
+        0.097
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        0.214,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.082
+    },
+    "pourPort": {
+      "localPos": [
+        0.087,
+        0.214,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.034
+    }
+  }),
+]);

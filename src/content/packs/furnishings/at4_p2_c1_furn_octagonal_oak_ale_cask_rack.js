@@ -437,3 +437,53 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   return handle;
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    "id": "c1_furn_octagonal_oak_ale_cask_rack_vessel",
+    "kind": "ale_vessel",
+    "closedShell": true,
+    "initialMass": 0,
+    "capacityLiters": 240,
+    "floorY": 0.276,
+    "rimY": 1.306,
+    "innerBoundsM": {
+      "min": [
+        -0.386,
+        0.276,
+        -0.386
+      ],
+      "max": [
+        0.386,
+        1.306,
+        0.386
+      ]
+    },
+    "fillPort": {
+      "localPos": [
+        0,
+        1.306,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "radiusM": 0.328
+    },
+    "pourPort": {
+      "localPos": [
+        0.347,
+        1.306,
+        0
+      ],
+      "normal": [
+        0.707,
+        0.707,
+        0
+      ],
+      "radiusM": 0.135
+    }
+  }),
+]);
