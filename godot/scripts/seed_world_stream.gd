@@ -84,12 +84,37 @@ var _border_placed_props: Array[Dictionary] = []
 var _stream_clock: float = 0.0
 var _last_layout: Dictionary = {}
 
+# WP-050-R v0.5 Hillside-City Relief & Geometric Terrace Difference state
+# (inactive by default -> 100% v0.4 legacy behavior preserved!)
+var _relief_v5_active: bool = false
+var _relief_v5_plan: Dictionary = {}
+var _relief_v5_city_solution: Dictionary = {}
+var _relief_v5_options: Dictionary = {}
+var _relief_v5_hydrator_ref: SeedAssetHydrator = null
+var _relief_v5_world_gen: Object = null
+var _relief_v5_support_fn: Callable = Callable()
+var _relief_v5_bounds_xz: Array[float] = []
+var _legacy_terrace_cuts_cache: Array[Dictionary] = []
+var _protected_volumes_cache: Array[Dictionary] = []
+var _mountain_city_patch: Node3D = null
+var _pilot_buildings_v5_records: Array[Dictionary] = []
+var _relief_v5_city_stats: Dictionary = {}
+
+const V05_LOCKED_LANDMARK_IDS: Array[String] = [
+	"L05",
+	"L08",
+	"L17",
+	"L18",
+	"L19",
+	"L20",
+]
+
 
 func _exit_tree() -> void:
-	clear_world()
+	clear_world(true)
 
 
-func clear_world() -> void:
+func clear_world(reset_relief_v5: bool = false) -> void:
 	var ds: SeedDistrictStreamerV2 = _district_streamer
 	var ds_owned: bool = _owns_district_streamer
 	_district_streamer = null
@@ -112,18 +137,25 @@ func clear_world() -> void:
 	_hlod = null
 
 	if _hydromill_composer != null and is_instance_valid(_hydromill_composer):
-		_hydromill_composer.clear_slice()
+		_hydromill_composer.clear_slice(true)
 		if _hydromill_composer.get_parent() == self:
 			remove_child(_hydromill_composer)
 		_hydromill_composer.free()
 	_hydromill_composer = null
 
 	if _city_dresser != null and is_instance_valid(_city_dresser):
-		_city_dresser.clear_dressing()
+		_city_dresser.clear_dressing(true)
 		if _city_dresser.get_parent() == self:
 			remove_child(_city_dresser)
 		_city_dresser.free()
 	_city_dresser = null
+
+	if _mountain_city_patch != null and is_instance_valid(_mountain_city_patch):
+		if _mountain_city_patch.get_parent() == self:
+			remove_child(_mountain_city_patch)
+		_mountain_city_patch.free()
+	_mountain_city_patch = null
+
 	_terrace_shader_mat = null
 
 	var roots: Array[Node3D] = [
@@ -164,7 +196,98 @@ func clear_world() -> void:
 	_wilds_anchors.clear()
 	_border_corridor_stats.clear()
 	_border_placed_props.clear()
+	_pilot_buildings_v5_records.clear()
+	_relief_v5_city_stats.clear()
 	_last_layout.clear()
+
+	if reset_relief_v5:
+		_relief_v5_active = false
+		_relief_v5_plan.clear()
+		_relief_v5_city_solution.clear()
+		_relief_v5_options.clear()
+		_relief_v5_hydrator_ref = null
+		_relief_v5_world_gen = null
+		_relief_v5_support_fn = Callable()
+		_relief_v5_bounds_xz.clear()
+		_legacy_terrace_cuts_cache.clear()
+		_protected_volumes_cache.clear()
+
+
+func configure_relief_v5(
+	plan_dict: Dictionary,
+	city_solution: Dictionary,
+	hydrator: Object = null,
+	options: Dictionary = {}
+) -> Dictionary:
+	_relief_v5_plan = plan_dict.duplicate(true) if plan_dict != null else {}
+	_relief_v5_city_solution = city_solution.duplicate(true) if city_solution != null else {}
+	_relief_v5_options = options.duplicate(false) if options != null else {}
+	if hydrator is SeedAssetHydrator:
+		_relief_v5_hydrator_ref = hydrator as SeedAssetHydrator
+
+	_relief_v5_world_gen = _relief_v5_options.get("world_gen_node", null)
+	var opt_support: Variant = _relief_v5_options.get("support_fn", Callable())
+	if opt_support is Callable and (opt_support as Callable).is_valid():
+		_relief_v5_support_fn = opt_support as Callable
+	elif _relief_v5_world_gen != null and is_instance_valid(_relief_v5_world_gen) and _relief_v5_world_gen.has_method("sample_support_v5"):
+		_relief_v5_support_fn = Callable(self, "_sample_relief_v5_support_from_world_gen")
+	else:
+		_relief_v5_support_fn = Callable()
+
+	_relief_v5_active = (not _relief_v5_plan.is_empty()) or (not _relief_v5_city_solution.is_empty())
+	_v5_parse_plan_metadata()
+
+	var should_rebuild: bool = _relief_v5_active and (
+		_terrain_root != null
+		or bool(_relief_v5_options.get("auto_build", false))
+	)
+	if should_rebuild:
+		var q_tier: String = str(_relief_v5_options.get("quality_tier", _active_quality_tier))
+		var rt_node: Object = _relief_v5_options.get("runtime_node", null) as Object
+		build_true_scale_world(_relief_v5_hydrator_ref, rt_node, q_tier)
+		var out_stats: Dictionary = _relief_v5_city_stats.duplicate(true)
+		out_stats["rebuilt"] = true
+		return out_stats
+
+	return {
+		"ok": true,
+		"rebuilt": false,
+		"relief_v5_active": _relief_v5_active,
+		"cut_count": _legacy_terrace_cuts_cache.size(),
+		"protected_volume_count": _protected_volumes_cache.size(),
+		"bounds_xz": _relief_v5_bounds_xz.duplicate(),
+		"has_support_fn": _relief_v5_support_fn.is_valid(),
+	}
+
+
+func is_relief_v5_active() -> bool:
+	return _relief_v5_active
+
+
+func get_relief_v5_city_stats() -> Dictionary:
+	return _relief_v5_city_stats.duplicate(true)
+
+
+func get_mountain_city_patch() -> Node3D:
+	return _mountain_city_patch
+
+
+func get_pilot_buildings_v5() -> Array[Dictionary]:
+	return _pilot_buildings_v5_records.duplicate(true)
+
+
+func disable_relief_v5() -> void:
+	_relief_v5_active = false
+	_relief_v5_plan.clear()
+	_relief_v5_city_solution.clear()
+	_relief_v5_options.clear()
+	_relief_v5_hydrator_ref = null
+	_relief_v5_world_gen = null
+	_relief_v5_support_fn = Callable()
+	_relief_v5_bounds_xz.clear()
+	_legacy_terrace_cuts_cache.clear()
+	_protected_volumes_cache.clear()
+	_relief_v5_city_stats.clear()
 
 
 func load_site_plan(path: String = "") -> Dictionary:
@@ -300,6 +423,10 @@ func _get_coplanar_lift_y(pos: Vector3) -> float:
 
 
 func get_ground_height_at(world_xz: Vector2) -> float:
+	if _relief_v5_active and _v5_point_in_bounds_xz(world_xz.x, world_xz.y, 0.0):
+		var sup: Dictionary = _sample_relief_v5_support(world_xz.x, 120.0, world_xz.y, 160.0, 1.5)
+		if bool(sup.get("found", false)):
+			return float(sup.get("y_m", 0.0))
 	var best_y: float = -INF
 	var found: bool = false
 	for t_raw: Variant in _terraces_cache:
@@ -368,8 +495,20 @@ func build_true_scale_world(
 	_apply_quality_tier(quality_tier)
 
 	# 1. Build true-scale terraced Jolt ground, sealed canal masonry, paving inlays & walkable ramps
-	_terraces_cache = (plan.get("terraces", []) as Array).duplicate(true)
-	_connectors_cache = (plan.get("connectors", []) as Array).duplicate(true)
+	#    In v0.5 mode, perform exact geometric difference against `legacyTerraceCuts` and clip/omit
+	#    legacy connectors inside the mountain pilot BEFORE emitting CapitalTerraceMesh & colliders!
+	var raw_terraces: Array = (plan.get("terraces", []) as Array).duplicate(true)
+	var raw_connectors: Array = (plan.get("connectors", []) as Array).duplicate(true)
+	var cut_report: Dictionary = {}
+	var conn_cut_report: Dictionary = {}
+	if _relief_v5_active:
+		cut_report = _apply_legacy_terrace_cuts(raw_terraces, _legacy_terrace_cuts_cache)
+		_terraces_cache = cut_report.get("terraces", []) as Array
+		conn_cut_report = _apply_legacy_connector_cuts(raw_connectors, _legacy_terrace_cuts_cache, _relief_v5_bounds_xz)
+		_connectors_cache = conn_cut_report.get("connectors", []) as Array
+	else:
+		_terraces_cache = raw_terraces
+		_connectors_cache = raw_connectors
 	var terrain_stats: Dictionary = _build_terraced_terrain(_terraces_cache, _connectors_cache, plan)
 
 	# 2. Populate district registry & fast-travel spawns
@@ -422,7 +561,7 @@ func build_true_scale_world(
 		var pos: Vector3 = _vec3_from_array(lm.get("godot_pos", [0.0, 0.0, 0.0]))
 		var env_size: Vector3 = _vec3_from_array(lm.get("envelope_m", [24.0, 16.0, 24.0]))
 		var hslots: Dictionary = lm.get("hydraulic_slots", {}) if (lm.get("hydraulic_slots", null) is Dictionary) else {}
-		var lift_y: float = _get_coplanar_lift_y(pos)
+		var lift_y: float = 0.0 if (_relief_v5_active and V05_LOCKED_LANDMARK_IDS.has(lid)) else _get_coplanar_lift_y(pos)
 		var xform: Transform3D = Transform3D(Basis.IDENTITY, pos + Vector3(0.0, lift_y, 0.0))
 
 		var hres: Dictionary = effective_hydrator.hydrate_asset(
@@ -463,6 +602,7 @@ func build_true_scale_world(
 	# 5. Hydrate ALL MC-01..MC-20 Megacity Architectural Kit placements
 	var kit_ids_present: Dictionary = {}
 	var kit_arr: Array = plan.get("kit_placements", []) as Array
+	var suppressed_legacy_kit_count: int = 0
 	for k_raw: Variant in kit_arr:
 		if not (k_raw is Dictionary):
 			continue
@@ -470,6 +610,9 @@ func build_true_scale_world(
 		var kid: String = str(k.get("kit_id", ""))
 		var entry_id: String = str(k.get("entry_id", ""))
 		var pos: Vector3 = _vec3_from_array(k.get("pos", [0.0, 0.0, 0.0]))
+		if _relief_v5_active and (_v5_point_in_bounds_xz(pos.x, pos.z, 0.0) or _v5_point_in_cut_polygons(pos.x, pos.z, 0.0)):
+			suppressed_legacy_kit_count += 1
+			continue
 		var rot_y: float = deg_to_rad(float(k.get("rot_y_deg", 0.0)))
 		var sz: Vector3 = _vec3_from_array(k.get("size_m", [16.0, 12.0, 12.0]))
 		var lift_y: float = _get_coplanar_lift_y(pos)
@@ -493,12 +636,16 @@ func build_true_scale_world(
 	# 6. Hydrate V1 District Buildings (Harbor, Market, Hydro-Mill, Guild, Frontier Ruins)
 	var v1_arr: Array = plan.get("v1_buildings", []) as Array
 	var v1_hydrated_count: int = 0
+	var suppressed_legacy_v1_count: int = 0
 	for b_raw: Variant in v1_arr:
 		if not (b_raw is Dictionary):
 			continue
 		var b: Dictionary = b_raw as Dictionary
 		var entry_id: String = str(b.get("entry_id", ""))
 		var pos: Vector3 = _vec3_from_array(b.get("pos", [0.0, 0.0, 0.0]))
+		if _relief_v5_active and (_v5_point_in_bounds_xz(pos.x, pos.z, 0.0) or _v5_point_in_cut_polygons(pos.x, pos.z, 0.0)):
+			suppressed_legacy_v1_count += 1
+			continue
 		var rot_y: float = deg_to_rad(float(b.get("rot_y_deg", 0.0)))
 		var sz: Vector3 = _vec3_from_array(b.get("size_m", [12.0, 9.0, 10.0]))
 		var lift_y: float = _get_coplanar_lift_y(pos)
@@ -529,6 +676,30 @@ func build_true_scale_world(
 		)
 		_record_hydrated_placement(hres, source_counts, true, false, _resolve_zone_for_pos(pos))
 		v1_hydrated_count += 1
+
+	# 6b. WP-050-R Mount SeedMountainCity patch (plinths, retaining walls, climbing streets & vaulted bridges)
+	#     and hydrate all solved multi-tier pilot buildingBindings onto their solved plinth floor decks!
+	var enriched_v5_solution: Dictionary = {}
+	var pilot_buildings_stats: Dictionary = {}
+	var patch_stats: Dictionary = {}
+	var v5_underpass_clearances: Array = []
+	if _relief_v5_active:
+		enriched_v5_solution = _build_enriched_relief_v5_solution()
+		_mountain_city_patch = SeedMountainCity.build_city_patch(
+			enriched_v5_solution,
+			effective_hydrator,
+			{"node_name": "MountainCityPatch"}
+		)
+		if _mountain_city_patch != null:
+			add_child(_mountain_city_patch)
+			patch_stats = SeedMountainCity.query_patch_stats(_mountain_city_patch)
+			v5_underpass_clearances = SeedMountainCity.get_underpass_clearances(_mountain_city_patch)
+			enriched_v5_solution["underpass_clearances"] = v5_underpass_clearances
+		pilot_buildings_stats = _place_relief_v5_pilot_buildings(
+			enriched_v5_solution,
+			effective_hydrator,
+			source_counts
+		)
 
 	# 7. Hydrate Dry Fluid Containers, Hydro-Mill Props & Atomic Furnishings (incl. Wooden Bucket Pickup)
 	var props_arr: Array = plan.get("fluid_and_furnishing_props", []) as Array
@@ -577,6 +748,9 @@ func build_true_scale_world(
 	_hydromill_composer = SeedHydromillSliceComposer.new()
 	_hydromill_composer.name = "HydromillVerticalSlice"
 	add_child(_hydromill_composer)
+	var v5_support_cb: Callable = _get_effective_relief_v5_support_callable()
+	if _relief_v5_active:
+		_hydromill_composer.configure_relief_v5(_relief_v5_plan, enriched_v5_solution, v5_support_cb)
 	var slice_world_root: Node3D = get_parent() as Node3D if (get_parent() is Node3D) else self
 	var slice_stats: Dictionary = _hydromill_composer.compose_slice(slice_world_root, effective_hydrator, self)
 	for si_raw: Variant in _hydromill_composer.get_interactables():
@@ -584,7 +758,7 @@ func build_true_scale_world(
 	for sf_raw: Variant in _hydromill_composer.get_fluid_basins():
 		_fluid_basins.append(sf_raw)
 
-	var composer_exclusions: Array[Dictionary] = SeedHydromillSliceComposer.get_framing_building_exclusions()
+	var composer_exclusions: Array[Dictionary] = _hydromill_composer.get_active_framing_building_exclusions()
 	var composer_occupied: Array[Dictionary] = []
 	for cp: Dictionary in _hydromill_composer.get_placed_props():
 		composer_occupied.append({"pos": cp["pos"], "radius": 1.45})
@@ -611,6 +785,8 @@ func build_true_scale_world(
 	_city_dresser = SeedCityDresser.new()
 	_city_dresser.name = "CapitalCityDresser"
 	add_child(_city_dresser)
+	if _relief_v5_active:
+		_city_dresser.configure_relief_v5(_relief_v5_plan, enriched_v5_solution, v5_support_cb)
 	var dressing_stats: Dictionary = _city_dresser.dress_capital(
 		effective_hydrator,
 		plan,
@@ -657,15 +833,61 @@ func build_true_scale_world(
 	update_streaming(player_spawn, quality_tier, 0.0)
 
 	var border_prop_total: int = int(_border_corridor_stats.get("total_placed", 0))
+	if _relief_v5_active:
+		_relief_v5_city_stats = {
+			"ok": true,
+			"relief_v5_active": true,
+			"bounds_xz": _relief_v5_bounds_xz.duplicate(),
+			"cut_terrace_ids": (cut_report.get("cut_terrace_ids", []) as Array).duplicate(),
+			"full_removed_terrace_ids": (cut_report.get("full_removed_terrace_ids", []) as Array).duplicate(),
+			"partial_clipped_terrace_ids": (cut_report.get("partial_clipped_terrace_ids", []) as Array).duplicate(),
+			"clipped_terrace_pieces": int(cut_report.get("clipped_terrace_pieces", 0)),
+			"removed_slab_area_m2": float(cut_report.get("removed_slab_area_m2", 0.0)),
+			"removed_hydromill_y34_area_m2": float(cut_report.get("removed_hydromill_y34_area_m2", 0.0)),
+			"residual_pilot_flat_slab_m2": float(cut_report.get("residual_pilot_flat_slab_m2", 0.0)),
+			"omitted_legacy_connector_ids": (conn_cut_report.get("omitted_connector_ids", []) as Array).duplicate(),
+			"clipped_legacy_connector_ids": (conn_cut_report.get("clipped_connector_ids", []) as Array).duplicate(),
+			"suppressed_legacy_v1_count": suppressed_legacy_v1_count,
+			"suppressed_legacy_kit_count": suppressed_legacy_kit_count,
+			"mountain_city_patch_mounted": _mountain_city_patch != null,
+			"plinth_count": int(patch_stats.get("plinth_count", 0)),
+			"retaining_run_count": int(patch_stats.get("retaining_wall_count", patch_stats.get("retaining_run_count", 0))),
+			"street_edge_count": int(patch_stats.get("street_edge_count", 0)),
+			"bridge_edge_count": int(patch_stats.get("bridge_edge_count", 0)),
+			"underpass_clearance_count": v5_underpass_clearances.size(),
+			"mountain_city_patch_stats": patch_stats.duplicate(true),
+			"pilot_building_count": int(pilot_buildings_stats.get("placed_count", 0)),
+			"pilot_locked_count": int(pilot_buildings_stats.get("locked_count", 0)),
+			"pilot_fallback_count": int(pilot_buildings_stats.get("fallback_count", 0)),
+			"distinct_pilot_tier_count": int(pilot_buildings_stats.get("distinct_tier_count", 0)),
+			"distinct_pilot_elevations_m": (pilot_buildings_stats.get("distinct_elevations_m", []) as Array).duplicate(),
+			"pilot_elevation_min_m": float(pilot_buildings_stats.get("min_elevation_m", 0.0)),
+			"pilot_elevation_max_m": float(pilot_buildings_stats.get("max_elevation_m", 0.0)),
+			"pilot_elevation_p10_m": float(pilot_buildings_stats.get("p10_elevation_m", 0.0)),
+			"pilot_elevation_p90_m": float(pilot_buildings_stats.get("p90_elevation_m", 0.0)),
+			"pilot_elevation_p90_minus_p10_m": float(pilot_buildings_stats.get("p90_minus_p10_m", 0.0)),
+			"max_building_gap_mm": float(pilot_buildings_stats.get("max_gap_mm", 0.0)),
+			"hydromill_slice_v5": slice_stats.duplicate(true),
+			"city_dresser_v5": {
+				"v05_regrounded_props": int(dressing_stats.get("v05_regrounded_props", 0)),
+				"v05_skipped_cut_props": int(dressing_stats.get("v05_skipped_cut_props", 0)),
+				"v05_max_grounding_gap_mm": float(dressing_stats.get("v05_max_grounding_gap_mm", 0.0)),
+				"building_overlap_count": int(dressing_stats.get("building_overlap_count", 0)),
+			},
+		}
+	else:
+		_relief_v5_city_stats.clear()
+
 	var stats: Dictionary = {
 		"tier_count": (plan.get("tiers", []) as Array).size(),
 		"district_count": _districts_map.size(),
 		"terrace_count": int(terrain_stats.get("terrace_count", 0)),
 		"connector_count": int(terrain_stats.get("connector_count", 0)),
 		"landmark_count": _landmarks_map.size(),
-		"kit_placement_count": kit_arr.size(),
+		"kit_placement_count": kit_arr.size() - suppressed_legacy_kit_count,
 		"unique_kit_types": kit_ids_present.size(),
 		"v1_building_count": v1_hydrated_count,
+		"pilot_v5_building_count": int(pilot_buildings_stats.get("placed_count", 0)),
 		"hero_prop_count": props_count,
 		"dressed_prop_count": int(dressing_stats.get("total_props", 0)),
 		"border_corridor_prop_count": border_prop_total,
@@ -692,6 +914,8 @@ func build_true_scale_world(
 		"quality_tier": _active_quality_tier,
 		"runtime_epoch": runtime_epoch,
 		"runtime_rev": runtime_rev,
+		"relief_v5_active": _relief_v5_active,
+		"relief_v5": _relief_v5_city_stats.duplicate(true),
 	}
 
 	_last_layout = {
@@ -716,6 +940,7 @@ func build_true_scale_world(
 		"hydromill_slice": slice_stats.duplicate(true),
 		"border_corridors": _border_corridor_stats.duplicate(true),
 		"district_streaming": get_streaming_metrics(),
+		"relief_v5": _relief_v5_city_stats.duplicate(true),
 		"stats": stats,
 	}
 	return _last_layout
@@ -981,6 +1206,8 @@ func _build_terraced_terrain(
 				var end_pt: Vector3 = p_from if end_i == 0 else p_to
 				var out_sgn: float = -1.0 if end_i == 0 else 1.0
 				var apron_ctr: Vector3 = end_pt + flat_fwd * (out_sgn * 1.4) + Vector3(0.0, 0.010, 0.0)
+				if _relief_v5_active and _v5_point_in_cut_polygons(apron_ctr.x, apron_ctr.z, maxf(width_m * 0.5 + 1.2, 2.6)):
+					continue
 				_append_oriented_box(
 					st,
 					Transform3D(land_basis, apron_ctr),
@@ -990,6 +1217,8 @@ func _build_terraced_terrain(
 				)
 				for side_sgn: float in [-1.0, 1.0]:
 					var plinth_ctr: Vector3 = end_pt + flat_fwd * (out_sgn * 1.1) + flat_right * (side_sgn * (width_m * 0.5 + 0.38)) + Vector3(0.0, 0.44, 0.0)
+					if _relief_v5_active and _v5_point_in_cut_polygons(plinth_ctr.x, plinth_ctr.z, 1.0):
+						continue
 					_append_oriented_box(
 						st,
 						Transform3D(land_basis, plinth_ctr),
@@ -1622,6 +1851,8 @@ func _append_corridor_retaining_stairs_and_piers(
 			var out_sgn: float = -1.0 if end_i == 0 else 1.0
 			for side_sgn: float in [-1.0, 1.0]:
 				var wing_ctr: Vector3 = end_pt + flat_fwd * (out_sgn * 2.2) + flat_right * (side_sgn * (width_m * 0.5 + 1.45)) + Vector3(0.0, 0.58, 0.0)
+				if _relief_v5_active and _v5_point_in_cut_polygons(wing_ctr.x, wing_ctr.z, 2.4):
+					continue
 				_append_oriented_box(
 					st,
 					Transform3D(land_basis, wing_ctr),
@@ -1673,14 +1904,16 @@ func _append_adjacent_border_retaining_masonry(st: SurfaceTool, _terraces: Array
 	buttresses += 3
 
 	# 2. Port Market (Zone B, y=12) <-> Hydro-Mill (Zone C, y=34) East Cliff Retaining Buttresses (`x = -210`, `z = -592..-456`)
-	var cz: float = -588.0
-	while cz <= -458.0:
-		# Two-tier stepped masonry cliff buttress breaking up the 22m drop seam
-		_append_terrace_box(st, Vector3(-209.2, 22.8, cz), Vector3(2.8, 22.4, 3.2), warm_stone.darkened(0.12), Vector2(9.0, 0.50))
-		_append_terrace_box(st, Vector3(-208.0, 17.5, cz), Vector3(3.4, 11.2, 4.0), warm_stone.darkened(0.20), Vector2(9.0, 0.50))
-		_append_terrace_box(st, Vector3(-209.5, 34.16, cz), Vector3(3.2, 0.36, 3.6), cap_stone, Vector2(9.0, 0.50))
-		buttresses += 1
-		cz += 22.0
+	#    In v0.5 mode, replaced by SeedMountainCity contour-following retaining runs & vaulted climbing streets!
+	if not _relief_v5_active:
+		var cz: float = -588.0
+		while cz <= -458.0:
+			# Two-tier stepped masonry cliff buttress breaking up the 22m drop seam
+			_append_terrace_box(st, Vector3(-209.2, 22.8, cz), Vector3(2.8, 22.4, 3.2), warm_stone.darkened(0.12), Vector2(9.0, 0.50))
+			_append_terrace_box(st, Vector3(-208.0, 17.5, cz), Vector3(3.4, 11.2, 4.0), warm_stone.darkened(0.20), Vector2(9.0, 0.50))
+			_append_terrace_box(st, Vector3(-209.5, 34.16, cz), Vector3(3.2, 0.36, 3.6), cap_stone, Vector2(9.0, 0.50))
+			buttresses += 1
+			cz += 22.0
 
 	# 3. Harbor Quay (Zone A) Waterfront Bullnose Coping & Stepped Tidal Mooring Stairs
 	#    West Wharf inner basin edge (`x = -140`, `z = -256..-76`, `y = 2m`) & East Quay edge (`x = 140`)
@@ -2573,6 +2806,10 @@ func _try_queue_border_prop(
 	var radius: float = float(spec.get("radius", 1.0))
 	var on_corbel: bool = bool(spec.get("on_corbel", false))
 
+	if _relief_v5_active:
+		if _v5_point_in_cut_polygons(pos.x, pos.z, radius + 0.35) or _v5_point_in_bounds_xz(pos.x, pos.z, radius):
+			return false
+
 	if not on_corbel:
 		# Terrace-seated border props must sit cleanly inside a walkable terrace
 		var host_t: Dictionary = _find_walkable_terrace_for_border(pos.x, pos.z, pos.y, terraces)
@@ -2667,3 +2904,700 @@ func _find_walkable_terrace_for_border(px: float, pz: float, ref_y: float, terra
 func _sanitize_border_name(raw: String) -> String:
 	var out: String = raw.replace("/", "_").replace(":", "_").replace(" ", "_").replace(".", "_")
 	return out if not out.is_empty() else "border"
+
+
+# ============================================================================
+# WP-050-R v0.5 Geometric Legacy Slab Difference, Mountain City Patch & Multi-Tier Pilot Wiring
+# ============================================================================
+
+func _v5_parse_plan_metadata() -> void:
+	_relief_v5_bounds_xz.clear()
+	_legacy_terrace_cuts_cache.clear()
+	_protected_volumes_cache.clear()
+
+	if not _relief_v5_active:
+		return
+
+	var b_raw: Variant = _relief_v5_plan.get("boundsXZ", _relief_v5_city_solution.get("bounds_xz", []))
+	if b_raw is Array and (b_raw as Array).size() >= 4:
+		var ba: Array = b_raw as Array
+		_relief_v5_bounds_xz = [float(ba[0]), float(ba[1]), float(ba[2]), float(ba[3])]
+	else:
+		_relief_v5_bounds_xz = [-460.0, -610.0, -140.0, -310.0]
+
+	var raw_cuts: Variant = _relief_v5_plan.get("legacyTerraceCuts", null)
+	if not (raw_cuts is Array) or (raw_cuts as Array).is_empty():
+		raw_cuts = _relief_v5_city_solution.get("legacy_terrace_cuts", _relief_v5_city_solution.get("legacyTerraceCuts", []))
+	if raw_cuts is Array:
+		for c_raw: Variant in (raw_cuts as Array):
+			if not (c_raw is Dictionary):
+				continue
+			var cd: Dictionary = c_raw as Dictionary
+			var poly_raw: Variant = cd.get("polygonXZ", cd.get("polygon_xz", []))
+			var pts: Array[Vector2] = []
+			var x0: float = INF
+			var x1: float = -INF
+			var z0: float = INF
+			var z1: float = -INF
+			if poly_raw is Array:
+				for p_raw: Variant in (poly_raw as Array):
+					if p_raw is Array and (p_raw as Array).size() >= 2:
+						var px: float = float((p_raw as Array)[0])
+						var pz: float = float((p_raw as Array)[1])
+						pts.append(Vector2(px, pz))
+						x0 = minf(x0, px)
+						x1 = maxf(x1, px)
+						z0 = minf(z0, pz)
+						z1 = maxf(z1, pz)
+			if pts.size() >= 3 and x1 > x0 and z1 > z0:
+				var is_axis_rect: bool = _v5_polygon_is_axis_aligned_rect(pts, x0, x1, z0, z1)
+				_legacy_terrace_cuts_cache.append({
+					"id": str(cd.get("id", cd.get("terraceId", "cut"))),
+					"terrace_id": str(cd.get("terraceId", cd.get("terrace_id", ""))),
+					"cut_mode": str(cd.get("cutMode", cd.get("cut_mode", "boolean_subtract"))),
+					"legacy_top_y": float(cd.get("legacyTopYM", cd.get("legacy_top_y_m", NAN))),
+					"pts": pts,
+					"x0": x0,
+					"x1": x1,
+					"z0": z0,
+					"z1": z1,
+					"is_rect": is_axis_rect,
+				})
+
+	var raw_pvs: Variant = _relief_v5_plan.get("protectedVolumes", null)
+	if not (raw_pvs is Array) or (raw_pvs as Array).is_empty():
+		raw_pvs = _relief_v5_city_solution.get("protected_volumes", _relief_v5_city_solution.get("protectedVolumes", []))
+	if raw_pvs is Array:
+		for pv_raw: Variant in (raw_pvs as Array):
+			if pv_raw is Dictionary:
+				_protected_volumes_cache.append((pv_raw as Dictionary).duplicate(true))
+
+
+func _v5_polygon_is_axis_aligned_rect(pts: Array[Vector2], x0: float, x1: float, z0: float, z1: float) -> bool:
+	if pts.size() != 4:
+		return false
+	for p: Vector2 in pts:
+		var on_x: bool = absf(p.x - x0) <= 1e-3 or absf(p.x - x1) <= 1e-3
+		var on_z: bool = absf(p.y - z0) <= 1e-3 or absf(p.y - z1) <= 1e-3
+		if not (on_x and on_z):
+			return false
+	return true
+
+
+func _apply_legacy_terrace_cuts(terraces: Array, cuts: Array[Dictionary]) -> Dictionary:
+	var out_terraces: Array = []
+	var cut_terrace_ids: Array[String] = []
+	var full_removed_ids: Array[String] = []
+	var partial_clipped_ids: Array[String] = []
+	var clipped_pieces_count: int = 0
+	var removed_area_m2: float = 0.0
+	var removed_hydromill_y34_m2: float = 0.0
+
+	for t_raw: Variant in terraces:
+		if not (t_raw is Dictionary):
+			continue
+		var t: Dictionary = (t_raw as Dictionary).duplicate(true)
+		var tid: String = str(t.get("id", ""))
+		var top_y: float = float(t.get("top_y", 0.0))
+		var tx0: float = float(t.get("x_min", 0.0))
+		var tx1: float = float(t.get("x_max", 0.0))
+		var tz0: float = float(t.get("z_min", 0.0))
+		var tz1: float = float(t.get("z_max", 0.0))
+		var orig_area: float = maxf(tx1 - tx0, 0.0) * maxf(tz1 - tz0, 0.0)
+
+		# Seabed basin lies underwater beneath harbor; never cut unless explicitly targeted by terraceId.
+		var matching_cuts: Array[Dictionary] = []
+		for c: Dictionary in cuts:
+			var c_tid: String = str(c["terrace_id"])
+			var matches: bool = false
+			if not c_tid.is_empty():
+				matches = (c_tid == tid)
+			elif tid != "seabed_harbor_basin":
+				var ly: float = float(c.get("legacy_top_y", NAN))
+				if is_nan(ly) or absf(top_y - ly) <= 2.0:
+					matches = true
+			if not matches:
+				continue
+			if float(c["x1"]) > tx0 + 1e-4 and float(c["x0"]) < tx1 - 1e-4 and float(c["z1"]) > tz0 + 1e-4 and float(c["z0"]) < tz1 - 1e-4:
+				matching_cuts.append(c)
+
+		if matching_cuts.is_empty():
+			out_terraces.append(t)
+			continue
+
+		var active_rects: Array[Dictionary] = [{"x0": tx0, "x1": tx1, "z0": tz0, "z1": tz1}]
+		for c: Dictionary in matching_cuts:
+			var next_rects: Array[Dictionary] = []
+			for r: Dictionary in active_rects:
+				if bool(c["is_rect"]):
+					var subs: Array[Dictionary] = _subtract_rect_from_rect(r, float(c["x0"]), float(c["x1"]), float(c["z0"]), float(c["z1"]))
+					for sr: Dictionary in subs:
+						next_rects.append(sr)
+				else:
+					var subs_poly: Array[Dictionary] = _subtract_polygon_from_rect(r, c["pts"] as Array[Vector2], float(c["x0"]), float(c["x1"]), float(c["z0"]), float(c["z1"]))
+					for sp_r: Dictionary in subs_poly:
+						next_rects.append(sp_r)
+			active_rects = next_rects
+			if active_rects.is_empty():
+				break
+
+		var kept_area: float = 0.0
+		for r: Dictionary in active_rects:
+			kept_area += maxf(float(r["x1"]) - float(r["x0"]), 0.0) * maxf(float(r["z1"]) - float(r["z0"]), 0.0)
+		var delta_removed: float = maxf(orig_area - kept_area, 0.0)
+		if delta_removed > 1e-3:
+			removed_area_m2 += delta_removed
+			if tid.begins_with("t2_hydro_mill_") and absf(top_y - 34.0) <= 0.5:
+				removed_hydromill_y34_m2 += delta_removed
+			if not cut_terrace_ids.has(tid):
+				cut_terrace_ids.append(tid)
+			if active_rects.is_empty():
+				full_removed_ids.append(tid)
+			else:
+				partial_clipped_ids.append(tid)
+
+		var piece_idx: int = 0
+		for r: Dictionary in active_rects:
+			var piece: Dictionary = t.duplicate(true)
+			piece["x_min"] = float(r["x0"])
+			piece["x_max"] = float(r["x1"])
+			piece["z_min"] = float(r["z0"])
+			piece["z_max"] = float(r["z1"])
+			if active_rects.size() > 1 or delta_removed > 1e-3:
+				piece["source_terrace_id"] = tid
+				piece["id"] = "%s_cutp%d" % [tid, piece_idx]
+				clipped_pieces_count += 1
+			out_terraces.append(piece)
+			piece_idx += 1
+
+	# Independent geometric residual verification: confirm 0.0 m2 of kept non-seabed slab overlaps any cut!
+	var residual_m2: float = 0.0
+	for kt_raw: Variant in out_terraces:
+		var kt: Dictionary = kt_raw as Dictionary
+		var ktid: String = str(kt.get("source_terrace_id", kt.get("id", "")))
+		if ktid == "seabed_harbor_basin":
+			continue
+		var kx0: float = float(kt["x_min"])
+		var kx1: float = float(kt["x_max"])
+		var kz0: float = float(kt["z_min"])
+		var kz1: float = float(kt["z_max"])
+		for c: Dictionary in cuts:
+			var c_tid: String = str(c["terrace_id"])
+			if not c_tid.is_empty() and c_tid != ktid:
+				continue
+			var ox0: float = maxf(kx0, float(c["x0"]))
+			var ox1: float = minf(kx1, float(c["x1"]))
+			var oz0: float = maxf(kz0, float(c["z0"]))
+			var oz1: float = minf(kz1, float(c["z1"]))
+			if ox1 > ox0 + 1e-4 and oz1 > oz0 + 1e-4:
+				residual_m2 += (ox1 - ox0) * (oz1 - oz0)
+
+	return {
+		"terraces": out_terraces,
+		"cut_terrace_ids": cut_terrace_ids,
+		"full_removed_terrace_ids": full_removed_ids,
+		"partial_clipped_terrace_ids": partial_clipped_ids,
+		"clipped_terrace_pieces": clipped_pieces_count,
+		"removed_slab_area_m2": removed_area_m2,
+		"removed_hydromill_y34_area_m2": removed_hydromill_y34_m2,
+		"residual_pilot_flat_slab_m2": residual_m2,
+	}
+
+
+func _subtract_rect_from_rect(r: Dictionary, cx0: float, cx1: float, cz0: float, cz1: float) -> Array[Dictionary]:
+	var rx0: float = float(r["x0"])
+	var rx1: float = float(r["x1"])
+	var rz0: float = float(r["z0"])
+	var rz1: float = float(r["z1"])
+	var ix0: float = maxf(rx0, cx0)
+	var ix1: float = minf(rx1, cx1)
+	var iz0: float = maxf(rz0, cz0)
+	var iz1: float = minf(rz1, cz1)
+	if ix1 <= ix0 + 1e-4 or iz1 <= iz0 + 1e-4:
+		return [r]
+
+	var out: Array[Dictionary] = []
+	# West strip (full Z span)
+	if ix0 - rx0 > 0.25:
+		out.append({"x0": rx0, "x1": ix0, "z0": rz0, "z1": rz1})
+	# East strip (full Z span)
+	if rx1 - ix1 > 0.25:
+		out.append({"x0": ix1, "x1": rx1, "z0": rz0, "z1": rz1})
+	# North strip (clamped to [ix0, ix1])
+	if iz0 - rz0 > 0.25:
+		out.append({"x0": ix0, "x1": ix1, "z0": rz0, "z1": iz0})
+	# South strip (clamped to [ix0, ix1])
+	if rz1 - iz1 > 0.25:
+		out.append({"x0": ix0, "x1": ix1, "z0": iz1, "z1": rz1})
+	return out
+
+
+func _subtract_polygon_from_rect(
+	r: Dictionary,
+	poly_pts: Array[Vector2],
+	px0: float,
+	px1: float,
+	pz0: float,
+	pz1: float
+) -> Array[Dictionary]:
+	# First split off outer non-overlapping strips cleanly, then subdivide only the polygon bbox overlap.
+	var outer: Array[Dictionary] = _subtract_rect_from_rect(r, px0, px1, pz0, pz1)
+	var ix0: float = maxf(float(r["x0"]), px0)
+	var ix1: float = minf(float(r["x1"]), px1)
+	var iz0: float = maxf(float(r["z0"]), pz0)
+	var iz1: float = minf(float(r["z1"]), pz1)
+	if ix1 <= ix0 + 0.25 or iz1 <= iz0 + 0.25:
+		return [r]
+	var step_m: float = 4.0
+	var gx: float = ix0
+	while gx < ix1 - 0.05:
+		var nx: float = minf(gx + step_m, ix1)
+		var gz: float = iz0
+		while gz < iz1 - 0.05:
+			var nz: float = minf(gz + step_m, iz1)
+			var mid := Vector2((gx + nx) * 0.5, (gz + nz) * 0.5)
+			if not _v5_point_in_polygon_xz(mid, poly_pts):
+				outer.append({"x0": gx, "x1": nx, "z0": gz, "z1": nz})
+			gz = nz
+		gx = nx
+	return outer
+
+
+func _apply_legacy_connector_cuts(
+	connectors: Array,
+	cuts: Array[Dictionary],
+	bounds_xz: Array[float]
+) -> Dictionary:
+	var out: Array = []
+	var omitted_ids: Array[String] = []
+	var clipped_ids: Array[String] = []
+	var has_bounds: bool = bounds_xz.size() >= 4
+	var bx0: float = bounds_xz[0] if has_bounds else -460.0
+	var bz0: float = bounds_xz[1] if has_bounds else -610.0
+	var bx1: float = bounds_xz[2] if has_bounds else -140.0
+	var bz1: float = bounds_xz[3] if has_bounds else -310.0
+
+	for c_raw: Variant in connectors:
+		if not (c_raw is Dictionary):
+			continue
+		var c: Dictionary = (c_raw as Dictionary).duplicate(true)
+		var cid: String = str(c.get("id", ""))
+		var p_from: Vector3 = _vec3_from_array(c.get("from", [0.0, 0.0, 0.0]))
+		var p_to: Vector3 = _vec3_from_array(c.get("to", [0.0, 0.0, 0.0]))
+		var from_in: bool = _v5_point_in_bounds_xz(p_from.x, p_from.z, 0.0) or _v5_point_in_cut_polygons(p_from.x, p_from.z, 0.0)
+		var to_in: bool = _v5_point_in_bounds_xz(p_to.x, p_to.z, 0.0) or _v5_point_in_cut_polygons(p_to.x, p_to.z, 0.0)
+
+		if from_in and to_in:
+			omitted_ids.append(cid)
+			continue
+
+		if from_in or to_in:
+			# Clip the segment strictly outside pilot bounds with 2.2 m pullback so connector end-padding stays clear
+			var inside_pt: Vector3 = p_from if from_in else p_to
+			var outside_pt: Vector3 = p_to if from_in else p_from
+			var dir_xz := Vector2(outside_pt.x - inside_pt.x, outside_pt.z - inside_pt.z)
+			var total_xz: float = dir_xz.length()
+			if total_xz < 4.0:
+				omitted_ids.append(cid)
+				continue
+			# Find first t in (0, 1] exiting expanded pilot bounds [bx0-2.2, bx1+2.2] x [bz0-2.2, bz1+2.2]
+			var margin: float = 2.2
+			var t_exit: float = 1.0
+			var steps: int = 128
+			for s: int in range(1, steps + 1):
+				var ts: float = float(s) / float(steps)
+				var sp: Vector3 = inside_pt.lerp(outside_pt, ts)
+				var still_inside: bool = (
+					sp.x >= bx0 - margin
+					and sp.x <= bx1 + margin
+					and sp.z >= bz0 - margin
+					and sp.z <= bz1 + margin
+				)
+				if not still_inside:
+					t_exit = ts
+					break
+			var clipped_pt: Vector3 = inside_pt.lerp(outside_pt, t_exit)
+			if clipped_pt.distance_to(outside_pt) < 4.0:
+				omitted_ids.append(cid)
+				continue
+			if from_in:
+				c["from"] = [clipped_pt.x, clipped_pt.y, clipped_pt.z]
+			else:
+				c["to"] = [clipped_pt.x, clipped_pt.y, clipped_pt.z]
+			clipped_ids.append(cid)
+			out.append(c)
+			continue
+
+		# Check midpoint against cut polygons just in case a long ramp grazes a cut
+		var mid_p: Vector3 = (p_from + p_to) * 0.5
+		if _v5_point_in_cut_polygons(mid_p.x, mid_p.z, 0.0):
+			omitted_ids.append(cid)
+			continue
+		out.append(c)
+
+	return {
+		"connectors": out,
+		"omitted_connector_ids": omitted_ids,
+		"clipped_connector_ids": clipped_ids,
+	}
+
+
+func _build_enriched_relief_v5_solution() -> Dictionary:
+	var sol: Dictionary = _relief_v5_city_solution.duplicate(true)
+	if not sol.has("streets") or not (sol["streets"] is Dictionary):
+		sol["streets"] = {}
+	var streets: Dictionary = sol["streets"] as Dictionary
+
+	# Collect cliffEdges[].passageways from plan_dict so SeedStreetBuilder aligns hollow vaulted bridges
+	var passages: Array = []
+	if streets.has("passages") and streets["passages"] is Array:
+		passages = (streets["passages"] as Array).duplicate(true)
+	if passages.is_empty():
+		var cliff_edges: Variant = _relief_v5_plan.get("cliffEdges", [])
+		if cliff_edges is Array:
+			for ce_raw: Variant in (cliff_edges as Array):
+				if not (ce_raw is Dictionary):
+					continue
+				var pws: Variant = (ce_raw as Dictionary).get("passageways", [])
+				if pws is Array:
+					for pw_raw: Variant in (pws as Array):
+						if pw_raw is Dictionary:
+							passages.append((pw_raw as Dictionary).duplicate(true))
+	if not passages.is_empty():
+		streets["passages"] = passages
+
+	if not sol.has("buildingBindings") and _relief_v5_plan.has("buildingBindings"):
+		sol["buildingBindings"] = (_relief_v5_plan["buildingBindings"] as Array).duplicate(true)
+	if not sol.has("protectedVolumes") and _relief_v5_plan.has("protectedVolumes"):
+		sol["protectedVolumes"] = (_relief_v5_plan["protectedVolumes"] as Array).duplicate(true)
+	if not sol.has("legacyTerraceCuts") and _relief_v5_plan.has("legacyTerraceCuts"):
+		sol["legacyTerraceCuts"] = (_relief_v5_plan["legacyTerraceCuts"] as Array).duplicate(true)
+	return sol
+
+
+func _place_relief_v5_pilot_buildings(
+	city_solution: Dictionary,
+	hydrator: SeedAssetHydrator,
+	source_counts: Dictionary
+) -> Dictionary:
+	_pilot_buildings_v5_records.clear()
+
+	# Index solved parcels and plinths for exact multi-tier floor elevation and orientation
+	var parcels_by_id: Dictionary = {}
+	var sol_parcels: Variant = city_solution.get("parcels", null)
+	var parcels_arr: Array = []
+	if sol_parcels is Dictionary:
+		parcels_arr = (sol_parcels as Dictionary).get("parcels", []) as Array
+	elif sol_parcels is Array:
+		parcels_arr = sol_parcels as Array
+	elif _relief_v5_plan.get("parcels", null) is Array:
+		parcels_arr = _relief_v5_plan.get("parcels", []) as Array
+	for p_raw: Variant in parcels_arr:
+		if p_raw is Dictionary:
+			var pd: Dictionary = p_raw as Dictionary
+			var pid: String = str(pd.get("id", ""))
+			if not pid.is_empty():
+				parcels_by_id[pid] = pd
+
+	var plinth_by_parcel: Dictionary = {}
+	var plinth_by_placement: Dictionary = {}
+	var plinths_raw: Variant = city_solution.get("plinths", [])
+	if plinths_raw is Array:
+		for pl_raw: Variant in (plinths_raw as Array):
+			if pl_raw is Dictionary:
+				var pl: Dictionary = pl_raw as Dictionary
+				var pl_pid: String = str(pl.get("parcel_id", ""))
+				var pl_bid: String = str(pl.get("placement_id", ""))
+				if not pl_pid.is_empty():
+					plinth_by_parcel[pl_pid] = pl
+				if not pl_bid.is_empty():
+					plinth_by_placement[pl_bid] = pl
+
+	var bindings_raw: Variant = city_solution.get("buildingBindings", city_solution.get("building_bindings", []))
+	if not (bindings_raw is Array) or (bindings_raw as Array).is_empty():
+		bindings_raw = _relief_v5_plan.get("buildingBindings", [])
+	var bindings_arr: Array = bindings_raw as Array if (bindings_raw is Array) else []
+
+	var placed_count: int = 0
+	var locked_count: int = 0
+	var fallback_count: int = 0
+	var max_gap_mm: float = 0.0
+	var elevations: Array[float] = []
+	var distinct_tier_bins: Dictionary = {}
+	var distinct_exact_elevs: Dictionary = {}
+
+	for b_raw: Variant in bindings_arr:
+		if not (b_raw is Dictionary):
+			continue
+		var bd: Dictionary = b_raw as Dictionary
+		var placement_id: String = str(bd.get("placementId", bd.get("placement_id", "")))
+		var entry_id: String = str(bd.get("entryId", bd.get("entry_id", "")))
+		var parcel_id: String = str(bd.get("parcelId", bd.get("parcel_id", "")))
+		var is_locked: bool = bool(bd.get("locked", bd.get("is_locked", false)))
+		if entry_id.is_empty():
+			continue
+
+		var p_dict: Dictionary = parcels_by_id.get(parcel_id, {}) as Dictionary
+		var pl_dict: Dictionary = plinth_by_placement.get(placement_id, plinth_by_parcel.get(parcel_id, {})) as Dictionary
+
+		# Authoritative solved coordinates: prefer solved plinth/parcel floor_y_m & center_xz
+		var cx: float = 0.0
+		var cz: float = 0.0
+		var c_raw: Variant = p_dict.get("center_xz", p_dict.get("centerXZ", null))
+		if c_raw is Array and (c_raw as Array).size() >= 2:
+			cx = float((c_raw as Array)[0])
+			cz = float((c_raw as Array)[1])
+		elif bd.has("centerXZ") and (bd["centerXZ"] is Array) and (bd["centerXZ"] as Array).size() >= 2:
+			cx = float((bd["centerXZ"] as Array)[0])
+			cz = float((bd["centerXZ"] as Array)[1])
+
+		var floor_y: float = float(bd.get("floorElevationYM", bd.get("floor_elevation_y_m", 34.0)))
+		if not p_dict.is_empty():
+			if p_dict.has("floor_y_m"):
+				floor_y = float(p_dict["floor_y_m"])
+			elif p_dict.has("floor_y_q"):
+				floor_y = float(p_dict["floor_y_q"]) * 0.0005
+		if not pl_dict.is_empty():
+			if pl_dict.has("floor_y_m"):
+				floor_y = float(pl_dict["floor_y_m"])
+			elif pl_dict.has("floor_y_q"):
+				floor_y = float(pl_dict["floor_y_q"]) * 0.0005
+
+		var rot_deg: float = float(p_dict.get("rotation_deg", bd.get("rotationDeg", bd.get("rotation_deg", 0.0))))
+		var rot_y: float = deg_to_rad(rot_deg)
+		var env_sz: Vector3 = _vec3_from_array(bd.get("footprintSizeM", bd.get("footprint_size_m", [10.0, 8.0, 10.0])))
+		var plinth_kind: String = str(pl_dict.get("kind", "low_plinth"))
+
+		# Locked L08 Hydro-Mill core: bind directly to locked HeroLandmarks/L08 (0 duplicate, 0.000 m drift!)
+		if is_locked and (placement_id == "bld_l08_hydro_mill_core" or entry_id == "l08_lower_gorge_waterwheel_millhouse"):
+			var l08_rec: Dictionary = _landmarks_map.get("L08", {}) as Dictionary
+			var l08_node: Node3D = l08_rec.get("node", null) as Node3D
+			var l08_pos: Vector3 = l08_rec.get("pos", Vector3(-312.0, 34.0, -520.0)) as Vector3
+			var l08_src: String = str(l08_rec.get("hydrated_from", "catalog"))
+			if l08_src == "fallback":
+				fallback_count += 1
+			if l08_node != null and is_instance_valid(l08_node):
+				l08_node.set_meta("relief_v5_pilot", true)
+				l08_node.set_meta("placement_id", placement_id)
+				l08_node.set_meta("parcel_id", parcel_id)
+				l08_node.set_meta("floor_y_m", l08_pos.y)
+				l08_node.set_meta("plinth_kind", plinth_kind)
+			_pilot_buildings_v5_records.append({
+				"placement_id": placement_id,
+				"entry_id": entry_id,
+				"parcel_id": parcel_id,
+				"pos": l08_pos,
+				"floor_y_m": l08_pos.y,
+				"rot_deg": 0.0,
+				"locked": true,
+				"plinth_kind": plinth_kind,
+				"hydrated_from": l08_src,
+				"gap_mm": 0.0,
+				"node": l08_node,
+			})
+			placed_count += 1
+			locked_count += 1
+			elevations.append(l08_pos.y)
+			distinct_tier_bins[int(round(l08_pos.y))] = true
+			distinct_exact_elevs[snappedf(l08_pos.y, 0.125)] = true
+			continue
+
+		# Unlocked multi-tier pilot building: hydrate REAL baked catalog .glb seated flush on plinth deck
+		var xform := Transform3D(Basis(Vector3.UP, rot_y), Vector3(cx, floor_y, cz))
+		var hres: Dictionary = hydrator.hydrate_asset(
+			entry_id,
+			_buildings_root,
+			xform,
+			{
+				"node_name": "PilotV5_%s" % placement_id,
+				"fallback_size": env_sz,
+				"collision": true,
+			}
+		)
+		var src: String = str(hres.get("hydrated_from", "fallback"))
+		if src == "fallback":
+			fallback_count += 1
+		var bnode: Node3D = hres.get("node", null) as Node3D
+		var bounds: AABB = hres.get("bounds", AABB()) as AABB
+		var gap_mm: float = 0.0
+		if bnode != null and is_instance_valid(bnode):
+			if bounds.size.y > 0.05 and absf(bounds.position.y) <= 2.5:
+				bnode.position.y = floor_y - bounds.position.y
+			var actual_bottom_y: float = bnode.position.y + (bounds.position.y if bounds.size.y > 0.05 else 0.0)
+			gap_mm = absf(actual_bottom_y - floor_y) * 1000.0
+			bnode.set_meta("relief_v5_pilot", true)
+			bnode.set_meta("placement_id", placement_id)
+			bnode.set_meta("parcel_id", parcel_id)
+			bnode.set_meta("floor_y_m", floor_y)
+			bnode.set_meta("plinth_kind", plinth_kind)
+			bnode.set_meta("grounding_gap_mm", gap_mm)
+			bnode.set_meta("hydrated_from", src)
+		_record_hydrated_placement(hres, source_counts, true, false, "Zone C")
+		max_gap_mm = maxf(max_gap_mm, gap_mm)
+		_pilot_buildings_v5_records.append({
+			"placement_id": placement_id,
+			"entry_id": entry_id,
+			"parcel_id": parcel_id,
+			"pos": bnode.position if bnode != null else Vector3(cx, floor_y, cz),
+			"floor_y_m": floor_y,
+			"rot_deg": rot_deg,
+			"locked": is_locked,
+			"plinth_kind": plinth_kind,
+			"hydrated_from": src,
+			"gap_mm": gap_mm,
+			"node": bnode,
+		})
+		placed_count += 1
+		elevations.append(floor_y)
+		distinct_tier_bins[int(round(floor_y))] = true
+		distinct_exact_elevs[snappedf(floor_y, 0.125)] = true
+
+	elevations.sort()
+	var min_elev: float = elevations[0] if not elevations.is_empty() else 0.0
+	var max_elev: float = elevations[elevations.size() - 1] if not elevations.is_empty() else 0.0
+	var p10_elev: float = _percentile_sorted(elevations, 0.10)
+	var p90_elev: float = _percentile_sorted(elevations, 0.90)
+	var distinct_elevs_sorted: Array = distinct_exact_elevs.keys()
+	distinct_elevs_sorted.sort()
+
+	return {
+		"placed_count": placed_count,
+		"locked_count": locked_count,
+		"fallback_count": fallback_count,
+		"distinct_tier_count": distinct_tier_bins.size(),
+		"distinct_elevations_m": distinct_elevs_sorted,
+		"min_elevation_m": min_elev,
+		"max_elevation_m": max_elev,
+		"p10_elevation_m": p10_elev,
+		"p90_elevation_m": p90_elev,
+		"p90_minus_p10_m": p90_elev - p10_elev,
+		"max_gap_mm": max_gap_mm,
+	}
+
+
+func _percentile_sorted(vals: Array[float], q: float) -> float:
+	if vals.is_empty():
+		return 0.0
+	if vals.size() == 1:
+		return vals[0]
+	var idx_f: float = clampf(q, 0.0, 1.0) * float(vals.size() - 1)
+	var lo: int = int(floor(idx_f))
+	var hi: int = mini(lo + 1, vals.size() - 1)
+	var frac: float = idx_f - float(lo)
+	return lerpf(vals[lo], vals[hi], frac)
+
+
+func _get_effective_relief_v5_support_callable() -> Callable:
+	if _relief_v5_support_fn.is_valid():
+		return _relief_v5_support_fn
+	if _relief_v5_world_gen != null and is_instance_valid(_relief_v5_world_gen) and _relief_v5_world_gen.has_method("sample_support_v5"):
+		return Callable(self, "_sample_relief_v5_support_from_world_gen")
+	return Callable()
+
+
+func _sample_relief_v5_support_from_world_gen(
+	x: float,
+	y: float,
+	z: float,
+	max_drop_m: float = 24.0,
+	clearance_m: float = 1.6
+) -> Dictionary:
+	if _relief_v5_world_gen == null or not is_instance_valid(_relief_v5_world_gen):
+		return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP}
+	var res_var: Variant = _relief_v5_world_gen.call("sample_support_v5", x, y, z, max_drop_m, clearance_m)
+	if res_var is Dictionary:
+		var d: Dictionary = res_var as Dictionary
+		var found: bool = bool(d.get("found", false))
+		var ym: float = float(d.get("y_m", 0.0))
+		return {
+			"ok": found,
+			"found": found,
+			"y_m": ym,
+			"y": ym,
+			"normal": d.get("normal", Vector3.UP),
+			"clearance_above_m": float(d.get("clearance_above_m", 0.0)),
+		}
+	return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP}
+
+
+func _sample_relief_v5_support(
+	x: float,
+	y: float,
+	z: float,
+	max_drop_m: float = 24.0,
+	clearance_m: float = 1.6
+) -> Dictionary:
+	var cb: Callable = _get_effective_relief_v5_support_callable()
+	if not cb.is_valid():
+		return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP}
+	var argc: int = cb.get_argument_count()
+	var res: Variant = null
+	if argc == 1:
+		res = cb.call(Vector3(x, y, z))
+	elif argc == 2:
+		res = cb.call(x, z)
+	elif argc == 3:
+		res = cb.call(x, y, z)
+	else:
+		res = cb.call(x, y, z, max_drop_m, clearance_m)
+	if res is Dictionary:
+		var d: Dictionary = res as Dictionary
+		var found: bool = bool(d.get("found", d.get("ok", false)))
+		var ym: float = float(d.get("y_m", d.get("y", d.get("height_m", 0.0))))
+		return {"ok": found, "found": found, "y_m": ym, "y": ym, "normal": d.get("normal", Vector3.UP)}
+	if res is float or res is int:
+		var yf: float = float(res)
+		return {"ok": true, "found": true, "y_m": yf, "y": yf, "normal": Vector3.UP}
+	return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP}
+
+
+func _v5_point_in_bounds_xz(px: float, pz: float, pad: float = 0.0) -> bool:
+	if _relief_v5_bounds_xz.size() < 4:
+		return false
+	return (
+		px >= _relief_v5_bounds_xz[0] - pad
+		and px <= _relief_v5_bounds_xz[2] + pad
+		and pz >= _relief_v5_bounds_xz[1] - pad
+		and pz <= _relief_v5_bounds_xz[3] + pad
+	)
+
+
+func _v5_point_in_cut_polygons(px: float, pz: float, margin: float = 0.0) -> bool:
+	for c: Dictionary in _legacy_terrace_cuts_cache:
+		if (
+			px < float(c["x0"]) - margin
+			or px > float(c["x1"]) + margin
+			or pz < float(c["z0"]) - margin
+			or pz > float(c["z1"]) + margin
+		):
+			continue
+		var pts: Array[Vector2] = c["pts"] as Array[Vector2]
+		if _v5_point_in_polygon_xz(Vector2(px, pz), pts):
+			return true
+		if margin > 0.0:
+			var n: int = pts.size()
+			var p2 := Vector2(px, pz)
+			for i: int in range(n):
+				var a: Vector2 = pts[i]
+				var b: Vector2 = pts[(i + 1) % n]
+				var ab: Vector2 = b - a
+				var lsq: float = ab.length_squared()
+				var t: float = 0.0 if lsq < 1e-8 else clampf((p2 - a).dot(ab) / lsq, 0.0, 1.0)
+				if p2.distance_to(a + ab * t) <= margin:
+					return true
+	return false
+
+
+func _v5_point_in_polygon_xz(p: Vector2, pts: Array[Vector2]) -> bool:
+	var n: int = pts.size()
+	if n < 3:
+		return false
+	var inside: bool = false
+	var j: int = n - 1
+	for i: int in range(n):
+		var pi: Vector2 = pts[i]
+		var pj: Vector2 = pts[j]
+		if ((pi.y > p.y) != (pj.y > p.y)) and (p.x < (pj.x - pi.x) * (p.y - pi.y) / ((pj.y - pi.y) + 1e-12) + pi.x):
+			inside = not inside
+		j = i
+	return inside

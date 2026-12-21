@@ -1,10 +1,29 @@
 class_name CityNavigation
 extends Node
 
+const Q_PER_METER: float = 2000.0
+const METERS_PER_Q: float = 0.0005
+const V5_CART_MAX_GRADE: float = 0.15
+const V5_ACCESSIBLE_MAX_GRADE: float = 0.085
+const V5_MIN_PEDESTRIAN_CLEARANCE_M: float = 2.0
+const V5_MIN_CART_CLEARANCE_M: float = 2.8
+const V5_MIN_CART_WIDTH_M: float = 2.4
+const V5_BRIDGE_DECK_THICKNESS_M: float = 1.25
+const V5_GRADE_EPS: float = 1.0e-4
+
 var rev: int = 1
 var _nodes: Dictionary = {}
 var _edges: Dictionary = {}
 var _sealed_tiers: Dictionary = {}
+
+# v0.5.0 Multi-Layer Hillside Street Navigation State (WP-050-R)
+var _v5_active: bool = false
+var _v5_revision: Dictionary = {}
+var _v5_nodes: Dictionary = {}
+var _v5_edges: Dictionary = {}
+var _v5_adj: Dictionary = {}
+var _v5_multilayer_crossings: Array[Dictionary] = []
+var _v5_stats: Dictionary = {}
 
 
 func _init() -> void:
@@ -198,3 +217,783 @@ func schedule_urban_services(shift: String, demands: Array) -> Dictionary:
 				"shift": shift,
 			})
 	return {"ok": true, "shift": shift, "orders": orders}
+
+
+# ============================================================================
+# v0.5.0 Multi-Layer Hillside Street Navigation (WP-050-R)
+# ============================================================================
+
+func is_relief_v5_active() -> bool:
+	return _v5_active
+
+
+func get_relief_v5_stats() -> Dictionary:
+	return _v5_stats.duplicate(true)
+
+
+func get_multilayer_crossings_v5() -> Array[Dictionary]:
+	return _v5_multilayer_crossings.duplicate(true)
+
+
+func has_spurious_cross_layer_links_v5() -> bool:
+	return int(_v5_stats.get("spurious_cross_layer_links", 0)) > 0
+
+
+## Configure the v0.5.0 multi-layer navigation graph strictly from `city_solution.streets`
+## (also accepts `city_solution.street_graph`, raw `{nodes, edges}`, or raw `plan.roadGraph`).
+##
+## Hard invariants enforced:
+## - Bridge-over / alley-under edges at identical `(x, z)` carry distinct `layer` IDs and
+##   NEVER auto-connect.
+## - `pedestrian` routes cleanly across streets, ramps, stairs, and bridges (`clearance >= 2.0m`).
+## - `cart` strictly rejects `stair_street` edges, any edge with `stair_flights`, and any
+##   segment with horizontal grade `> 15%`.
+func configure_relief_v5(city_solution: Dictionary) -> Dictionary:
+	_v5_nodes.clear()
+	_v5_edges.clear()
+	_v5_adj.clear()
+	_v5_multilayer_crossings.clear()
+	_v5_stats.clear()
+	_v5_revision.clear()
+	_v5_active = false
+
+	var street_graph: Dictionary = _extract_v5_street_graph(city_solution)
+	if street_graph.is_empty():
+		return {
+			"ok": false,
+			"error": "missing_v5_street_graph",
+			"node_count": 0,
+			"edge_count": 0,
+		}
+
+	if street_graph.get("revision", null) is Dictionary:
+		_v5_revision = (street_graph["revision"] as Dictionary).duplicate(true)
+	elif city_solution.get("revision", null) is Dictionary:
+		_v5_revision = (city_solution["revision"] as Dictionary).duplicate(true)
+
+	# 1. Parse all StreetNodes preserving exact layer & span_id (NO cross-layer merging!)
+	var raw_nodes: Array = street_graph.get("nodes", []) as Array if (street_graph.get("nodes", null) is Array) else []
+	var layer_counts: Dictionary = {}
+	for n_raw: Variant in raw_nodes:
+		if not (n_raw is Dictionary):
+			continue
+		var nd: Dictionary = n_raw as Dictionary
+		var nid: String = str(nd.get("id", "")).strip_edges()
+		if nid.is_empty():
+			continue
+		var pos: Vector3 = _v5_parse_point3(nd)
+		var layer: int = int(nd.get("layer", 0))
+		var tier: int = _v5_parse_tier(nd.get("tier", 1))
+		var span_id: int = int(nd.get("span_id", 0))
+		var is_landing: bool = bool(nd.get("is_landing", true))
+		_v5_nodes[nid] = {
+			"id": nid,
+			"pos": pos,
+			"layer": layer,
+			"tier": tier,
+			"span_id": span_id,
+			"is_landing": is_landing,
+		}
+		_v5_adj[nid] = []
+		layer_counts[layer] = int(layer_counts.get(layer, 0)) + 1
+
+	# 2. Parse all explicit StreetEdges (ONLY explicit edges populate adjacency; zero XZ auto-links!)
+	var raw_edges: Array = street_graph.get("edges", []) as Array if (street_graph.get("edges", null) is Array) else []
+	var stair_edge_count: int = 0
+	var cart_edge_count: int = 0
+	var bridge_edge_count: int = 0
+	var edge_order: Array[String] = []
+
+	for e_raw: Variant in raw_edges:
+		if not (e_raw is Dictionary):
+			continue
+		var ed: Dictionary = e_raw as Dictionary
+		var eid: String = str(ed.get("id", "")).strip_edges()
+		var from_id: String = str(ed.get("from_node", ed.get("from", ""))).strip_edges()
+		var to_id: String = str(ed.get("to_node", ed.get("to", ""))).strip_edges()
+		if eid.is_empty() or not _v5_nodes.has(from_id) or not _v5_nodes.has(to_id):
+			continue
+
+		var p_from: Vector3 = (_v5_nodes[from_id] as Dictionary)["pos"] as Vector3
+		var p_to: Vector3 = (_v5_nodes[to_id] as Dictionary)["pos"] as Vector3
+		var waypoints: Array[Vector3] = _v5_parse_edge_waypoints(ed, p_from, p_to)
+
+		var horiz_len: float = float(ed.get("horizontal_length_m", -1.0))
+		if horiz_len <= 0.0:
+			horiz_len = _v5_polyline_horiz_length(waypoints)
+		var elev_delta: float = float(ed.get("elevation_delta_m", p_to.y - p_from.y))
+		var grade: float = float(ed.get("grade", -1.0))
+		if grade < 0.0:
+			grade = absf(elev_delta) / maxf(horiz_len, 0.001)
+
+		var layer: int = int(ed.get("layer", 0))
+		var raw_kind: String = str(ed.get("kind", "normal_street"))
+		var kind: String = _v5_normalize_street_kind(raw_kind, grade, eid, layer)
+		var width_m: float = _v5_read_q_or_m(ed, "width_q", "width_m", float(ed.get("widthM", 6.5)))
+
+		var stair_flights: Array = ed.get("stair_flights", []) as Array if (ed.get("stair_flights", null) is Array) else []
+		var has_stairs: bool = (kind == "stair_street") or (not stair_flights.is_empty())
+
+		var clearance_m: float = _v5_read_clearance_m(ed)
+		var modes_raw: Variant = ed.get("modes", null)
+		var allows_ped: bool = true
+		var allows_cart: bool = false
+		if ed.has("allows_pedestrian"):
+			allows_ped = bool(ed["allows_pedestrian"])
+		elif modes_raw is Array:
+			allows_ped = (modes_raw as Array).has("pedestrian")
+
+		if ed.has("allows_cart"):
+			allows_cart = bool(ed["allows_cart"])
+		elif modes_raw is Array:
+			allows_cart = (modes_raw as Array).has("cart")
+		else:
+			allows_cart = (not has_stairs) and (grade <= V5_CART_MAX_GRADE + V5_GRADE_EPS)
+
+		# Hard cart invariants: NEVER allow cart on StairStreet, stair_flights, or grade > 15%
+		if has_stairs or kind == "stair_street" or grade > V5_CART_MAX_GRADE + V5_GRADE_EPS or width_m < V5_MIN_CART_WIDTH_M - 1.0e-3:
+			allows_cart = false
+
+		var edge_rec: Dictionary = {
+			"id": eid,
+			"from_node": from_id,
+			"to_node": to_id,
+			"kind": kind,
+			"layer": layer,
+			"width_m": width_m,
+			"horizontal_length_m": maxf(horiz_len, 0.05),
+			"elevation_delta_m": elev_delta,
+			"grade": grade,
+			"allows_pedestrian": allows_ped,
+			"allows_cart": allows_cart,
+			"clearance_above_m": clearance_m,
+			"waypoints": waypoints,
+			"stair_flights": stair_flights.duplicate(true),
+			"has_stairs": has_stairs,
+			"disabled": false,
+		}
+		_v5_edges[eid] = edge_rec
+		edge_order.append(eid)
+		(_v5_adj[from_id] as Array).append(eid)
+		(_v5_adj[to_id] as Array).append(eid)
+
+	# 3. Analyze true interior multi-layer XZ crossings (bridge-over / alley-under isolation!)
+	#    Reconcile shared-endpoint-only clearance artifacts without ever linking stacked layers.
+	_reconcile_v5_multilayer_crossings(edge_order)
+
+	# Recompute summary counts & audit zero spurious cross-layer links
+	var spurious_cross_layer: int = 0
+	for eid: String in edge_order:
+		var er: Dictionary = _v5_edges[eid] as Dictionary
+		if bool(er["has_stairs"]):
+			stair_edge_count += 1
+		if bool(er["allows_cart"]):
+			cart_edge_count += 1
+		if int(er["layer"]) > 0 or str(er["kind"]) == "switchback_bridge":
+			bridge_edge_count += 1
+
+	for cr: Dictionary in _v5_multilayer_crossings:
+		if bool(cr.get("shares_node", false)):
+			spurious_cross_layer += 1
+
+	# Verify no edge links stacked nodes at nearly identical (x, z) on different layers
+	for eid: String in edge_order:
+		var er: Dictionary = _v5_edges[eid] as Dictionary
+		var nf: Dictionary = _v5_nodes[str(er["from_node"])] as Dictionary
+		var nt: Dictionary = _v5_nodes[str(er["to_node"])] as Dictionary
+		if int(nf["layer"]) != int(nt["layer"]):
+			var pf: Vector3 = nf["pos"] as Vector3
+			var pt: Vector3 = nt["pos"] as Vector3
+			var hdist: float = Vector2(pt.x - pf.x, pt.z - pf.z).length()
+			if hdist < 1.5 and absf(pt.y - pf.y) >= 2.5:
+				spurious_cross_layer += 1
+
+	_v5_active = not _v5_nodes.is_empty() and not _v5_edges.is_empty()
+	_v5_stats = {
+		"ok": _v5_active,
+		"node_count": _v5_nodes.size(),
+		"edge_count": _v5_edges.size(),
+		"layer_counts": layer_counts,
+		"stair_edge_count": stair_edge_count,
+		"cart_edge_count": cart_edge_count,
+		"bridge_edge_count": bridge_edge_count,
+		"multilayer_crossing_count": _v5_multilayer_crossings.size(),
+		"spurious_cross_layer_links": spurious_cross_layer,
+	}
+	return _v5_stats.duplicate(true)
+
+
+## Find a multi-layer route between two 3D world positions on the v0.5.0 hillside street graph.
+## Mode may be `"pedestrian"`, `"cart"` (alias `"freight"`), or `"accessible"`.
+func find_route_v5(
+	start_pos: Vector3,
+	goal_pos: Vector3,
+	mode: String = "pedestrian"
+) -> Dictionary:
+	if not _v5_active:
+		return {
+			"ok": false,
+			"reason": "relief_v5_not_configured",
+			"mode": mode,
+			"nodes": [],
+			"edges": [],
+			"waypoints": [],
+		}
+
+	var norm_mode: String = _v5_normalize_mode(mode)
+	var start_res: Dictionary = resolve_nearest_node_v5(start_pos, norm_mode)
+	var goal_res: Dictionary = resolve_nearest_node_v5(goal_pos, norm_mode)
+	if not bool(start_res.get("found", false)) or not bool(goal_res.get("found", false)):
+		return {
+			"ok": false,
+			"reason": "no_nearby_street_node",
+			"mode": norm_mode,
+			"start_pos": start_pos,
+			"goal_pos": goal_pos,
+			"nodes": [],
+			"edges": [],
+			"waypoints": [],
+		}
+
+	var start_id: String = str(start_res["node_id"])
+	var goal_id: String = str(goal_res["node_id"])
+	var route_res: Dictionary = find_route_between_nodes_v5(start_id, goal_id, norm_mode)
+	route_res["start_pos"] = start_pos
+	route_res["goal_pos"] = goal_pos
+	route_res["start_layer"] = int(start_res.get("layer", 0))
+	route_res["goal_layer"] = int(goal_res.get("layer", 0))
+	route_res["start_snap_dist_m"] = float(start_res.get("dist_m", 0.0))
+	route_res["goal_snap_dist_m"] = float(goal_res.get("dist_m", 0.0))
+	return route_res
+
+
+## Resolve a 3D world position to the closest layer-consistent street node without ever
+## jumping vertically onto an overpass bridge or underpass alley at identical `(x, z)`.
+func resolve_nearest_node_v5(world_pos: Vector3, mode: String = "pedestrian") -> Dictionary:
+	if not _v5_active or _v5_nodes.is_empty():
+		return {"found": false, "node_id": "", "layer": 0, "dist_m": INF}
+
+	var norm_mode: String = _v5_normalize_mode(mode)
+
+	# 1. Exact / near-exact node match in 3D first (strict vertical separation weight 4x)
+	var best_node_id: String = ""
+	var best_node_score: float = INF
+	var best_node_dist: float = INF
+	var best_node_layer: int = 0
+	var node_ids: Array = _v5_nodes.keys()
+	node_ids.sort()
+
+	for nid_v: Variant in node_ids:
+		var nid: String = str(nid_v)
+		var nd: Dictionary = _v5_nodes[nid] as Dictionary
+		var p: Vector3 = nd["pos"] as Vector3
+		var hd: float = Vector2(p.x - world_pos.x, p.z - world_pos.z).length()
+		var vd: float = absf(p.y - world_pos.y)
+		var score: float = hd + vd * 4.5
+		if score < best_node_score:
+			best_node_score = score
+			best_node_id = nid
+			best_node_dist = p.distance_to(world_pos)
+			best_node_layer = int(nd["layer"])
+
+	if best_node_dist <= 1.75:
+		return {
+			"found": true,
+			"node_id": best_node_id,
+			"layer": best_node_layer,
+			"dist_m": best_node_dist,
+			"matched_via": "node_exact",
+		}
+
+	# 2. Check mid-edge projection (e.g. under a bridge/arch mid-span!) so a point at
+	#    (-324, 15, -389) under rock arch snaps to layer 0 edge endpoint rather than
+	#    snapping +7.5m upward to layer 1 crown node (-324, 22.5, -389)!
+	var best_edge_node: String = ""
+	var best_edge_score: float = INF
+	var best_edge_dist: float = INF
+	var best_edge_layer: int = 0
+
+	var edge_ids: Array = _v5_edges.keys()
+	edge_ids.sort()
+	for eid_v: Variant in edge_ids:
+		var eid: String = str(eid_v)
+		var er: Dictionary = _v5_edges[eid] as Dictionary
+		var wps: Array = er["waypoints"] as Array
+		if wps.size() < 2:
+			continue
+		var closest_pt: Vector3 = _v5_closest_point_on_polyline3(world_pos, wps)
+		var hd: float = Vector2(closest_pt.x - world_pos.x, closest_pt.z - world_pos.z).length()
+		var vd: float = absf(closest_pt.y - world_pos.y)
+		var score: float = hd + vd * 4.5
+		if score < best_edge_score:
+			var from_id: String = str(er["from_node"])
+			var to_id: String = str(er["to_node"])
+			var pf: Vector3 = (_v5_nodes[from_id] as Dictionary)["pos"] as Vector3
+			var pt: Vector3 = (_v5_nodes[to_id] as Dictionary)["pos"] as Vector3
+			var chosen: String = from_id if world_pos.distance_to(pf) <= world_pos.distance_to(pt) else to_id
+			best_edge_score = score
+			best_edge_node = chosen
+			best_edge_dist = closest_pt.distance_to(world_pos)
+			best_edge_layer = int(er["layer"])
+
+	# Prefer mid-edge layer match whenever it is meaningfully closer in weighted 3D score
+	if not best_edge_node.is_empty() and best_edge_score + 0.5 < best_node_score:
+		var _unused_mode: String = norm_mode
+		return {
+			"found": true,
+			"node_id": best_edge_node,
+			"layer": best_edge_layer,
+			"dist_m": best_edge_dist,
+			"matched_via": "edge_layer_projection",
+		}
+
+	return {
+		"found": not best_node_id.is_empty(),
+		"node_id": best_node_id,
+		"layer": best_node_layer,
+		"dist_m": best_node_dist,
+		"matched_via": "node_nearest",
+	}
+
+
+## Deterministic A* shortest-path search over the v0.5.0 multi-layer StreetGraph.
+func find_route_between_nodes_v5(
+	start_node_id: String,
+	goal_node_id: String,
+	mode: String = "pedestrian"
+) -> Dictionary:
+	var norm_mode: String = _v5_normalize_mode(mode)
+	if not _v5_active:
+		return {"ok": false, "reason": "relief_v5_not_configured", "mode": norm_mode, "nodes": [], "edges": [], "waypoints": []}
+	if not _v5_nodes.has(start_node_id) or not _v5_nodes.has(goal_node_id):
+		return {"ok": false, "reason": "unknown_endpoint", "mode": norm_mode, "nodes": [], "edges": [], "waypoints": []}
+
+	if start_node_id == goal_node_id:
+		var n0: Dictionary = _v5_nodes[start_node_id] as Dictionary
+		var p0: Vector3 = n0["pos"] as Vector3
+		var single_nodes: Array[String] = [start_node_id]
+		var empty_edges: Array[String] = []
+		var single_wps: Array[Vector3] = [p0]
+		var single_layers: Array[int] = [int(n0["layer"])]
+		return {
+			"ok": true,
+			"mode": norm_mode,
+			"start_node": start_node_id,
+			"goal_node": goal_node_id,
+			"nodes": single_nodes,
+			"edges": empty_edges,
+			"waypoints": single_wps,
+			"layers_traversed": single_layers,
+			"total_horizontal_m": 0.0,
+			"total_climb_m": 0.0,
+			"total_descent_m": 0.0,
+			"max_grade": 0.0,
+			"uses_stairs": false,
+			"stair_edge_count": 0,
+			"bridge_edge_count": 0,
+		}
+
+	var goal_pos: Vector3 = (_v5_nodes[goal_node_id] as Dictionary)["pos"] as Vector3
+	var g_score: Dictionary = {start_node_id: 0.0}
+	var f_score: Dictionary = {start_node_id: _v5_heuristic((_v5_nodes[start_node_id] as Dictionary)["pos"] as Vector3, goal_pos)}
+	var prev: Dictionary = {}
+	var closed: Dictionary = {}
+	var open_set: Dictionary = {start_node_id: true}
+
+	while not open_set.is_empty():
+		var best_nid: String = ""
+		var best_f: float = INF
+		for cand_v: Variant in open_set.keys():
+			var cid: String = str(cand_v)
+			var cf: float = float(f_score.get(cid, INF))
+			if cf < best_f - 1.0e-9 or (absf(cf - best_f) <= 1.0e-9 and (best_nid.is_empty() or cid < best_nid)):
+				best_f = cf
+				best_nid = cid
+		if best_nid.is_empty() or best_nid == goal_node_id:
+			break
+		open_set.erase(best_nid)
+		closed[best_nid] = true
+
+		var cur_g: float = float(g_score[best_nid])
+		var inc_edges: Array = _v5_adj.get(best_nid, []) as Array
+		for eid_v: Variant in inc_edges:
+			var eid: String = str(eid_v)
+			var er: Dictionary = _v5_edges[eid] as Dictionary
+			if not _v5_edge_allowed(er, norm_mode):
+				continue
+			var next_id: String = str(er["to_node"]) if str(er["from_node"]) == best_nid else str(er["from_node"])
+			if closed.has(next_id):
+				continue
+			var step_cost: float = float(er["horizontal_length_m"]) + absf(float(er["elevation_delta_m"])) * 1.35
+			if norm_mode == "pedestrian" and bool(er["has_stairs"]):
+				step_cost *= 1.08
+			var cand_g: float = cur_g + step_cost
+			if not g_score.has(next_id) or cand_g < float(g_score[next_id]) - 1.0e-9:
+				g_score[next_id] = cand_g
+				var np: Vector3 = (_v5_nodes[next_id] as Dictionary)["pos"] as Vector3
+				f_score[next_id] = cand_g + _v5_heuristic(np, goal_pos)
+				prev[next_id] = {"from": best_nid, "edge": eid}
+				open_set[next_id] = true
+
+	if not prev.has(goal_node_id):
+		var reason: String = "no_viable_route"
+		if norm_mode == "cart":
+			var ped_probe: Dictionary = find_route_between_nodes_v5(start_node_id, goal_node_id, "pedestrian")
+			if bool(ped_probe.get("ok", false)):
+				reason = "cart_rejected_stairs_or_steep_grade"
+		return {
+			"ok": false,
+			"reason": reason,
+			"mode": norm_mode,
+			"start_node": start_node_id,
+			"goal_node": goal_node_id,
+			"nodes": [],
+			"edges": [],
+			"waypoints": [],
+			"layers_traversed": [],
+			"uses_stairs": false,
+		}
+
+	var path_nodes: Array[String] = []
+	var path_edges: Array[String] = []
+	var cur: String = goal_node_id
+	path_nodes.append(cur)
+	while cur != start_node_id:
+		var step: Dictionary = prev[cur] as Dictionary
+		path_edges.append(str(step["edge"]))
+		cur = str(step["from"])
+		path_nodes.append(cur)
+	path_nodes.reverse()
+	path_edges.reverse()
+
+	var waypoints: Array[Vector3] = []
+	var layers_seen: Dictionary = {}
+	var layers_traversed: Array[int] = []
+	var total_horiz: float = 0.0
+	var total_climb: float = 0.0
+	var total_descent: float = 0.0
+	var max_grade: float = 0.0
+	var uses_stairs: bool = false
+	var stair_cnt: int = 0
+	var bridge_cnt: int = 0
+
+	for i: int in range(path_edges.size()):
+		var eid: String = path_edges[i]
+		var er: Dictionary = _v5_edges[eid] as Dictionary
+		var from_step: String = path_nodes[i]
+		var forward: bool = (str(er["from_node"]) == from_step)
+		var ewps: Array = er["waypoints"] as Array
+		var seg_pts: Array[Vector3] = []
+		for wp_v: Variant in ewps:
+			seg_pts.append(wp_v as Vector3)
+		if not forward:
+			seg_pts.reverse()
+		for pt: Vector3 in seg_pts:
+			if waypoints.is_empty() or waypoints[waypoints.size() - 1].distance_to(pt) > 0.02:
+				waypoints.append(pt)
+
+		total_horiz += float(er["horizontal_length_m"])
+		var dy: float = float(er["elevation_delta_m"]) if forward else -float(er["elevation_delta_m"])
+		if dy > 0.0:
+			total_climb += dy
+		else:
+			total_descent += -dy
+		max_grade = maxf(max_grade, float(er["grade"]))
+		if bool(er["has_stairs"]):
+			uses_stairs = true
+			stair_cnt += 1
+		var elayer: int = int(er["layer"])
+		if elayer > 0 or str(er["kind"]) == "switchback_bridge":
+			bridge_cnt += 1
+		if not layers_seen.has(elayer):
+			layers_seen[elayer] = true
+			layers_traversed.append(elayer)
+
+	return {
+		"ok": true,
+		"mode": norm_mode,
+		"start_node": start_node_id,
+		"goal_node": goal_node_id,
+		"nodes": path_nodes,
+		"edges": path_edges,
+		"waypoints": waypoints,
+		"layers_traversed": layers_traversed,
+		"total_horizontal_m": total_horiz,
+		"total_climb_m": total_climb,
+		"total_descent_m": total_descent,
+		"max_grade": max_grade,
+		"uses_stairs": uses_stairs,
+		"stair_edge_count": stair_cnt,
+		"bridge_edge_count": bridge_cnt,
+	}
+
+
+func _v5_edge_allowed(er: Dictionary, norm_mode: String) -> bool:
+	if bool(er.get("disabled", false)):
+		return false
+	var kind: String = str(er["kind"])
+	var grade: float = float(er["grade"])
+	var clr: float = float(er["clearance_above_m"])
+	var w_m: float = float(er["width_m"])
+	var has_stairs: bool = bool(er["has_stairs"])
+
+	if norm_mode == "pedestrian":
+		return bool(er["allows_pedestrian"]) and clr >= V5_MIN_PEDESTRIAN_CLEARANCE_M - 1.0e-3
+	if norm_mode == "cart":
+		if has_stairs or kind == "stair_street":
+			return false
+		if not bool(er["allows_cart"]):
+			return false
+		if grade > V5_CART_MAX_GRADE + V5_GRADE_EPS:
+			return false
+		if w_m < V5_MIN_CART_WIDTH_M - 1.0e-3 or clr < V5_MIN_CART_CLEARANCE_M - 1.0e-3:
+			return false
+		return true
+	if norm_mode == "accessible":
+		if has_stairs or kind == "stair_street" or not bool(er["allows_pedestrian"]):
+			return false
+		return grade <= V5_ACCESSIBLE_MAX_GRADE + V5_GRADE_EPS and clr >= V5_MIN_PEDESTRIAN_CLEARANCE_M - 1.0e-3
+	return false
+
+
+func _reconcile_v5_multilayer_crossings(edge_order: Array[String]) -> void:
+	_v5_multilayer_crossings.clear()
+	var interior_min_clr: Dictionary = {}
+	for eid: String in edge_order:
+		interior_min_clr[eid] = 1.0e6
+
+	var n: int = edge_order.size()
+	for i: int in range(n):
+		var ei: Dictionary = _v5_edges[edge_order[i]] as Dictionary
+		var li: int = int(ei["layer"])
+		var fi: String = str(ei["from_node"])
+		var ti: String = str(ei["to_node"])
+		var wi: Array = ei["waypoints"] as Array
+		for j: int in range(i + 1, n):
+			var ej: Dictionary = _v5_edges[edge_order[j]] as Dictionary
+			var lj: int = int(ej["layer"])
+			if li == lj:
+				continue
+			var fj: String = str(ej["from_node"])
+			var tj: String = str(ej["to_node"])
+			# Skip edges that intentionally meet at a shared ramp/bridge abutment junction node
+			var shares_node: bool = (fi == fj or fi == tj or ti == fj or ti == tj)
+			var wj: Array = ej["waypoints"] as Array
+			var hit: Dictionary = _v5_find_interior_xz_crossing(wi, wj)
+			if not bool(hit.get("found", false)):
+				continue
+			var yi: float = float(hit["ya"])
+			var yj: float = float(hit["yb"])
+			var under_id: String = edge_order[i] if yi <= yj else edge_order[j]
+			var over_id: String = edge_order[j] if yi <= yj else edge_order[i]
+			var under_l: int = li if yi <= yj else lj
+			var over_l: int = lj if yi <= yj else li
+			var under_y: float = minf(yi, yj)
+			var over_y: float = maxf(yi, yj)
+			var headroom: float = maxf(over_y - V5_BRIDGE_DECK_THICKNESS_M - under_y, 0.0)
+			if headroom < float(interior_min_clr[under_id]):
+				interior_min_clr[under_id] = headroom
+			_v5_multilayer_crossings.append({
+				"under_edge_id": under_id,
+				"over_edge_id": over_id,
+				"under_layer": under_l,
+				"over_layer": over_l,
+				"crossing_xz": hit["pt"],
+				"under_y_m": under_y,
+				"over_y_m": over_y,
+				"clear_headroom_m": headroom,
+				"shares_node": shares_node,
+			})
+
+	# Reconcile edges whose clearance was zeroed purely by a shared-endpoint junction check
+	# (i.e. NO interior higher-layer overpass blocks them). Never relax cart grade/stair locks!
+	for eid: String in edge_order:
+		var er: Dictionary = _v5_edges[eid] as Dictionary
+		var reported_clr: float = float(er["clearance_above_m"])
+		var true_int_clr: float = float(interior_min_clr.get(eid, 1.0e6))
+		if reported_clr < 0.05 and true_int_clr >= V5_MIN_PEDESTRIAN_CLEARANCE_M:
+			er["clearance_above_m"] = true_int_clr
+			er["allows_pedestrian"] = true
+
+
+static func _v5_find_interior_xz_crossing(wa: Array, wb: Array) -> Dictionary:
+	var best := {"found": false}
+	for i: int in range(wa.size() - 1):
+		var a0: Vector3 = wa[i] as Vector3
+		var a1: Vector3 = wa[i + 1] as Vector3
+		var p1 := Vector2(a0.x, a0.z)
+		var p2 := Vector2(a1.x, a1.z)
+		for j: int in range(wb.size() - 1):
+			var b0: Vector3 = wb[j] as Vector3
+			var b1: Vector3 = wb[j + 1] as Vector3
+			var q1 := Vector2(b0.x, b0.z)
+			var q2 := Vector2(b1.x, b1.z)
+			var d1: Vector2 = p2 - p1
+			var d2: Vector2 = q2 - q1
+			var denom: float = d1.x * d2.y - d1.y * d2.x
+			if absf(denom) < 1.0e-7:
+				continue
+			var qp: Vector2 = q1 - p1
+			var ta: float = (qp.x * d2.y - qp.y * d2.x) / denom
+			var tb: float = (qp.x * d1.y - qp.y * d1.x) / denom
+			# Exclude shared endpoints at t==0 or t==1 on first/last segment
+			var ta_lo: float = 0.04 if i == 0 else -0.001
+			var ta_hi: float = 0.96 if i == wa.size() - 2 else 1.001
+			var tb_lo: float = 0.04 if j == 0 else -0.001
+			var tb_hi: float = 0.96 if j == wb.size() - 2 else 1.001
+			if ta >= ta_lo and ta <= ta_hi and tb >= tb_lo and tb <= tb_hi:
+				var pt2: Vector2 = p1 + d1 * ta
+				return {
+					"found": true,
+					"pt": pt2,
+					"ya": lerpf(a0.y, a1.y, clampf(ta, 0.0, 1.0)),
+					"yb": lerpf(b0.y, b1.y, clampf(tb, 0.0, 1.0)),
+				}
+	return best
+
+
+static func _extract_v5_street_graph(city_solution: Dictionary) -> Dictionary:
+	if city_solution.is_empty():
+		return {}
+	if city_solution.get("streets", null) is Dictionary:
+		return city_solution["streets"] as Dictionary
+	if city_solution.get("street_graph", null) is Dictionary:
+		return city_solution["street_graph"] as Dictionary
+	if city_solution.get("roadGraph", null) is Dictionary:
+		return city_solution["roadGraph"] as Dictionary
+	if city_solution.get("nodes", null) is Array and city_solution.get("edges", null) is Array:
+		return city_solution
+	return {}
+
+
+static func _v5_normalize_mode(mode: String) -> String:
+	var m: String = mode.strip_edges().to_lower()
+	if m == "freight" or m == "wagon":
+		return "cart"
+	if m in ["pedestrian", "cart", "accessible"]:
+		return m
+	return "pedestrian"
+
+
+static func _v5_normalize_street_kind(raw_kind: String, grade: float, edge_id: String, layer: int) -> String:
+	var k: String = raw_kind.strip_edges().to_lower()
+	if k in ["main_axis", "mainaxis", "main_spine", "ceremonial_axis"]:
+		return "main_axis"
+	if k in ["stair_street", "stairstreet", "pedestrian_stair", "switchback_stair", "stair"]:
+		return "stair_street"
+	if k in ["switchback_bridge", "switchbackbridge", "bridge", "viaduct"]:
+		return "switchback_bridge"
+	if k in ["steep_street", "steepstreet"]:
+		return "steep_street"
+	if k in ["normal_street", "normalstreet", "cobble_street", "vaulted_passage", "rock_arch_trail"]:
+		if layer > 0 or edge_id.to_lower().contains("bridge"):
+			return "switchback_bridge"
+		return "normal_street"
+	if layer > 0:
+		return "switchback_bridge"
+	if grade > 0.50:
+		return "switchback_bridge"
+	if grade > V5_CART_MAX_GRADE + V5_GRADE_EPS:
+		return "stair_street"
+	if grade > 0.08 + V5_GRADE_EPS:
+		return "steep_street"
+	return "normal_street"
+
+
+static func _v5_parse_point3(nd: Dictionary) -> Vector3:
+	if nd.has("position_q") and nd["position_q"] is Array and (nd["position_q"] as Array).size() >= 3:
+		var a: Array = nd["position_q"] as Array
+		return Vector3(float(a[0]) * METERS_PER_Q, float(a[1]) * METERS_PER_Q, float(a[2]) * METERS_PER_Q)
+	for k: String in ["posXYZ", "positionXYZ", "pos", "position"]:
+		if nd.has(k):
+			var v: Variant = nd[k]
+			if v is Vector3:
+				return v as Vector3
+			if v is Array and (v as Array).size() >= 3:
+				var a2: Array = v as Array
+				return Vector3(float(a2[0]), float(a2[1]), float(a2[2]))
+	return Vector3.ZERO
+
+
+static func _v5_parse_edge_waypoints(ed: Dictionary, p_from: Vector3, p_to: Vector3) -> Array[Vector3]:
+	var pts: Array[Vector3] = []
+	if ed.has("waypoints_q") and ed["waypoints_q"] is Array:
+		for wp_raw: Variant in (ed["waypoints_q"] as Array):
+			if wp_raw is Array and (wp_raw as Array).size() >= 3:
+				var a: Array = wp_raw as Array
+				pts.append(Vector3(float(a[0]) * METERS_PER_Q, float(a[1]) * METERS_PER_Q, float(a[2]) * METERS_PER_Q))
+	elif ed.has("controlPoints") and ed["controlPoints"] is Array:
+		pts.append(p_from)
+		for cp_raw: Variant in (ed["controlPoints"] as Array):
+			if cp_raw is Array and (cp_raw as Array).size() >= 3:
+				var a2: Array = cp_raw as Array
+				var cp3 := Vector3(float(a2[0]), float(a2[1]), float(a2[2]))
+				if pts[pts.size() - 1].distance_to(cp3) > 0.05:
+					pts.append(cp3)
+		if pts[pts.size() - 1].distance_to(p_to) > 0.05:
+			pts.append(p_to)
+	if pts.size() < 2:
+		pts = [p_from, p_to]
+	return pts
+
+
+static func _v5_read_q_or_m(d: Dictionary, key_q: String, key_m: String, fallback: float) -> float:
+	if d.has(key_q):
+		return float(d[key_q]) * METERS_PER_Q
+	if d.has(key_m):
+		return float(d[key_m])
+	return fallback
+
+
+static func _v5_read_clearance_m(ed: Dictionary) -> float:
+	if ed.has("clearance_above_q"):
+		var cq: int = int(ed["clearance_above_q"])
+		if cq > 2000000000:
+			return 1.0e6
+		return float(cq) * METERS_PER_Q
+	if ed.has("clearance_above_m"):
+		return float(ed["clearance_above_m"])
+	return 1.0e6
+
+
+static func _v5_parse_tier(raw: Variant) -> int:
+	if raw is int:
+		return int(raw)
+	var s: String = str(raw).strip_edges().to_lower()
+	if s.begins_with("tier "):
+		return int(s.substr(5).to_int())
+	return int(s.to_int())
+
+
+static func _v5_polyline_horiz_length(pts: Array[Vector3]) -> float:
+	var acc: float = 0.0
+	for i: int in range(pts.size() - 1):
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		acc += Vector2(b.x - a.x, b.z - a.z).length()
+	return acc
+
+
+static func _v5_closest_point_on_polyline3(p: Vector3, pts: Array) -> Vector3:
+	var best_pt: Vector3 = pts[0] as Vector3
+	var best_score: float = INF
+	for i: int in range(pts.size() - 1):
+		var a: Vector3 = pts[i] as Vector3
+		var b: Vector3 = pts[i + 1] as Vector3
+		var ab: Vector3 = b - a
+		var l2: float = ab.length_squared()
+		var proj: Vector3 = a
+		if l2 > 1.0e-6:
+			var t: float = clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+			proj = a + ab * t
+		var hd: float = Vector2(proj.x - p.x, proj.z - p.z).length()
+		var vd: float = absf(proj.y - p.y)
+		var sc: float = hd + vd * 4.5
+		if sc < best_score:
+			best_score = sc
+			best_pt = proj
+	return best_pt
+
+
+static func _v5_heuristic(a: Vector3, b: Vector3) -> float:
+	return Vector2(b.x - a.x, b.z - a.z).length() + absf(b.y - a.y) * 1.0

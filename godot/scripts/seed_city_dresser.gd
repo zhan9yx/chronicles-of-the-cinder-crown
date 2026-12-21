@@ -543,12 +543,27 @@ var _placed_catalog_trees_count: int = 0
 var _hydromill_slice_prop_count: int = 0
 var _stats: Dictionary = {}
 
+# WP-050-R v0.5 Hillside-City Relief & Re-Grounding state (inactive by default -> 100% v0.4 legacy)
+var _relief_v5_active: bool = false
+var _relief_v5_plan: Dictionary = {}
+var _relief_v5_city_solution: Dictionary = {}
+var _relief_v5_support_fn: Callable = Callable()
+var _v5_bounds_xz: Array[float] = []
+var _v5_cut_polygons: Array[Dictionary] = []
+var _v5_protected_volumes: Array[Dictionary] = []
+var _v5_parcel_exclusions: Array[Dictionary] = []
+var _v5_street_edges: Array[Dictionary] = []
+var _v5_underpass_clearances: Array[Dictionary] = []
+var _v5_regrounded_props: int = 0
+var _v5_skipped_cut_props: int = 0
+var _v5_max_grounding_gap_mm: float = 0.0
+
 
 func _exit_tree() -> void:
-	clear_dressing()
+	clear_dressing(true)
 
 
-func clear_dressing() -> void:
+func clear_dressing(reset_relief_v5: bool = false) -> void:
 	for root_child: Node in [_multimesh_root, _interactive_root, _collision_body]:
 		if root_child != null and is_instance_valid(root_child):
 			if root_child.get_parent() == self:
@@ -577,7 +592,63 @@ func clear_dressing() -> void:
 	_available_catalog_shrubs.clear()
 	_placed_catalog_trees_count = 0
 	_hydromill_slice_prop_count = 0
+	_v5_regrounded_props = 0
+	_v5_skipped_cut_props = 0
+	_v5_max_grounding_gap_mm = 0.0
 	_stats.clear()
+
+	if reset_relief_v5:
+		_relief_v5_active = false
+		_relief_v5_plan.clear()
+		_relief_v5_city_solution.clear()
+		_relief_v5_support_fn = Callable()
+		_v5_bounds_xz.clear()
+		_v5_cut_polygons.clear()
+		_v5_protected_volumes.clear()
+		_v5_parcel_exclusions.clear()
+		_v5_street_edges.clear()
+		_v5_underpass_clearances.clear()
+
+
+func configure_relief_v5(
+	plan_dict: Dictionary,
+	city_solution: Dictionary,
+	support_fn: Callable = Callable()
+) -> Dictionary:
+	_relief_v5_plan = plan_dict.duplicate(true) if plan_dict != null else {}
+	_relief_v5_city_solution = city_solution.duplicate(true) if city_solution != null else {}
+	_relief_v5_support_fn = support_fn
+	_relief_v5_active = (not _relief_v5_plan.is_empty()) or (not _relief_v5_city_solution.is_empty())
+
+	_v5_bounds_xz.clear()
+	_v5_cut_polygons.clear()
+	_v5_protected_volumes.clear()
+	_v5_parcel_exclusions.clear()
+	_v5_street_edges.clear()
+	_v5_underpass_clearances.clear()
+
+	if _relief_v5_active:
+		_v5_parse_bounds()
+		_v5_parse_cut_polygons()
+		_v5_parse_protected_volumes()
+		_v5_parse_parcel_exclusions()
+		_v5_parse_street_edges()
+		_v5_parse_underpass_clearances()
+
+	return {
+		"ok": true,
+		"relief_v5_active": _relief_v5_active,
+		"cut_polygon_count": _v5_cut_polygons.size(),
+		"protected_volume_count": _v5_protected_volumes.size(),
+		"parcel_exclusion_count": _v5_parcel_exclusions.size(),
+		"street_edge_count": _v5_street_edges.size(),
+		"underpass_clearance_count": _v5_underpass_clearances.size(),
+		"has_support_fn": _relief_v5_support_fn.is_valid(),
+	}
+
+
+func is_relief_v5_active() -> bool:
+	return _relief_v5_active
 
 
 func get_stats() -> Dictionary:
@@ -688,9 +759,12 @@ func dress_capital(
 		_dress_single_terrace(t, terraces, rng)
 
 	# 2d. High-craft hero-zone dressing pass inside the 120m x 125m Hydro-Mill vertical slice
-	#     (guarantees rich living density around Spawn Forecourt, Artisan Lane, Forge & Overlook
-	#      with zero building/NPC/spawn/sightline overlaps and zero fallbacks!)
-	_dress_hydromill_vertical_slice_hero_zone(terraces, rng)
+	#     In v0.5 mode, skip legacy flat y=34 grid dressing and instead re-ground hillside street
+	#     props onto solved v0.5 climbing streets/parcels via support_fn (<= 25 mm gap, 0 archway blocks).
+	if _relief_v5_active:
+		_dress_relief_v5_hillside_streets(rng)
+	else:
+		_dress_hydromill_vertical_slice_hero_zone(terraces, rng)
 
 	# 2e. Gracefully plant real catalog trees & shrubs along avenues and plazas when baked on disk
 	if not _available_catalog_trees.is_empty():
@@ -863,6 +937,10 @@ func dress_capital(
 		"building_overlap_count": int(overlap_audit.get("overlap_count", 0)),
 		"interactables_added": _interactables_out.size(),
 		"fluid_basins_added": _fluid_basins_out.size(),
+		"relief_v5_active": _relief_v5_active,
+		"v05_regrounded_props": _v5_regrounded_props,
+		"v05_skipped_cut_props": _v5_skipped_cut_props,
+		"v05_max_grounding_gap_mm": _v5_max_grounding_gap_mm,
 	}
 	return _stats
 
@@ -944,6 +1022,8 @@ func _build_exclusion_volumes(
 			continue
 		var k: Dictionary = k_raw as Dictionary
 		var pos: Vector3 = _vec3(k.get("pos", [0.0, 0.0, 0.0]))
+		if _relief_v5_active and _v5_point_in_cut_polygons(pos.x, pos.z, 0.0):
+			continue
 		var sz: Vector3 = _vec3(k.get("size_m", [16.0, 12.0, 12.0]))
 		var rot_y: float = deg_to_rad(float(k.get("rot_y_deg", 0.0)))
 		var ext: Vector2 = _rotated_xz_half_extents(sz.x * 0.5, sz.z * 0.5, rot_y)
@@ -968,6 +1048,8 @@ func _build_exclusion_volumes(
 			continue
 		var b: Dictionary = b_raw as Dictionary
 		var pos: Vector3 = _vec3(b.get("pos", [0.0, 0.0, 0.0]))
+		if _relief_v5_active and _v5_point_in_cut_polygons(pos.x, pos.z, 0.0):
+			continue
 		var sz: Vector3 = _vec3(b.get("size_m", [12.0, 9.0, 10.0]))
 		var rot_y: float = deg_to_rad(float(b.get("rot_y_deg", 0.0)))
 		var ext: Vector2 = _rotated_xz_half_extents(sz.x * 0.5, sz.z * 0.5, rot_y)
@@ -985,6 +1067,11 @@ func _build_exclusion_volumes(
 			"z1": pos.z + ext.y + pad,
 			"y": pos.y,
 		})
+
+	# 3b. v0.5 solved mountain-city parcels/plinths (exact rotated XZ footprint)
+	if _relief_v5_active:
+		for pe: Dictionary in _v5_parcel_exclusions:
+			_building_exclusions.append(pe.duplicate(true))
 
 	# 4. Soft exclusions: existing hero props, NPC stations, district spawns, player spawn, hydro focal
 	for p_raw: Variant in (plan.get("fluid_and_furnishing_props", []) as Array):
@@ -1639,6 +1726,17 @@ func _try_place_prop(
 	):
 		return false
 
+	# 1b. v0.5 hard gate: skip any legacy terrace prop falling inside cut-out old flat slabs,
+	#     protected volumes, or open under-bridge/archway clearances
+	if _relief_v5_active:
+		if _v5_point_in_cut_polygons(pos.x, pos.z, radius + 0.35):
+			_v5_skipped_cut_props += 1
+			return false
+		if _v5_point_in_protected_volumes(pos, radius):
+			return false
+		if _v5_point_in_underpass_clearances(pos, radius):
+			return false
+
 	# 2. Must NOT be buried under an overlapping higher terrace (e.g. East Bastion Pad over Seawall Apron)
 	if _has_strictly_higher_terrace_at(pos.x, pos.z, pos.y, all_terraces):
 		return false
@@ -2047,3 +2145,830 @@ func _vec3(raw: Variant) -> Vector3:
 		var d: Dictionary = raw as Dictionary
 		return Vector3(float(d.get("x", 0.0)), float(d.get("y", 0.0)), float(d.get("z", 0.0)))
 	return Vector3.ZERO
+
+
+# ============================================================================
+# WP-050-R v0.5 Relief Hillside Street Dressing & Re-Grounding Helpers
+# ============================================================================
+
+func _v5_parse_bounds() -> void:
+	var raw: Variant = _relief_v5_plan.get("boundsXZ", _relief_v5_city_solution.get("bounds_xz", []))
+	if raw is Array and (raw as Array).size() >= 4:
+		var arr: Array = raw as Array
+		_v5_bounds_xz = [float(arr[0]), float(arr[1]), float(arr[2]), float(arr[3])]
+	else:
+		_v5_bounds_xz = [-460.0, -610.0, -140.0, -310.0]
+
+
+func _v5_parse_cut_polygons() -> void:
+	var raw_cuts: Variant = _relief_v5_plan.get("legacyTerraceCuts", null)
+	if not (raw_cuts is Array) or (raw_cuts as Array).is_empty():
+		raw_cuts = _relief_v5_city_solution.get("legacy_terrace_cuts", _relief_v5_city_solution.get("legacyTerraceCuts", []))
+	if not (raw_cuts is Array):
+		return
+	for c_raw: Variant in (raw_cuts as Array):
+		if not (c_raw is Dictionary):
+			continue
+		var cd: Dictionary = c_raw as Dictionary
+		var poly_raw: Variant = cd.get("polygonXZ", cd.get("polygon_xz", []))
+		var pts: Array[Vector2] = []
+		var x0: float = INF
+		var x1: float = -INF
+		var z0: float = INF
+		var z1: float = -INF
+		if poly_raw is Array:
+			for p_raw: Variant in (poly_raw as Array):
+				if p_raw is Array and (p_raw as Array).size() >= 2:
+					var px: float = float((p_raw as Array)[0])
+					var pz: float = float((p_raw as Array)[1])
+					pts.append(Vector2(px, pz))
+					x0 = minf(x0, px)
+					x1 = maxf(x1, px)
+					z0 = minf(z0, pz)
+					z1 = maxf(z1, pz)
+		if pts.size() >= 3:
+			_v5_cut_polygons.append({
+				"id": str(cd.get("id", cd.get("terraceId", ""))),
+				"terrace_id": str(cd.get("terraceId", cd.get("terrace_id", ""))),
+				"pts": pts,
+				"x0": x0,
+				"x1": x1,
+				"z0": z0,
+				"z1": z1,
+			})
+
+
+func _v5_parse_protected_volumes() -> void:
+	var raw_pvs: Variant = _relief_v5_plan.get("protectedVolumes", null)
+	if not (raw_pvs is Array) or (raw_pvs as Array).is_empty():
+		raw_pvs = _relief_v5_city_solution.get("protected_volumes", _relief_v5_city_solution.get("protectedVolumes", []))
+	if not (raw_pvs is Array):
+		return
+	for pv_raw: Variant in (raw_pvs as Array):
+		if not (pv_raw is Dictionary):
+			continue
+		var pv: Dictionary = pv_raw as Dictionary
+		var geom_raw: Variant = pv.get("geometry", {})
+		if not (geom_raw is Dictionary):
+			continue
+		var geom: Dictionary = geom_raw as Dictionary
+		var min_y: float = float(pv.get("minY", pv.get("min_y_m", -1e6)))
+		var max_y: float = float(pv.get("maxY", pv.get("max_y_m", 1e6)))
+		if pv.has("min_y_q"):
+			min_y = float(pv["min_y_q"]) * 0.0005
+		if pv.has("max_y_q"):
+			max_y = float(pv["max_y_q"]) * 0.0005
+		var clearance: float = float(pv.get("clearanceM", pv.get("clearance_m", 0.5)))
+		if pv.has("clearance_q"):
+			clearance = float(pv["clearance_q"]) * 0.0005
+		var shape: String = str(geom.get("shape", geom.get("type", ""))).to_lower()
+		var entry: Dictionary = {
+			"id": str(pv.get("id", "")),
+			"shape": shape,
+			"min_y": min_y,
+			"max_y": max_y,
+			"clearance": maxf(clearance, 0.0),
+		}
+		if shape in ["aabb_xz", "aabb"]:
+			var min_xz: Variant = geom.get("minXZ", null)
+			var max_xz: Variant = geom.get("maxXZ", null)
+			var b_xz: Variant = geom.get("boundsXZ", geom.get("bounds_xz", null))
+			if min_xz is Array and max_xz is Array and (min_xz as Array).size() >= 2 and (max_xz as Array).size() >= 2:
+				entry["x0"] = float((min_xz as Array)[0])
+				entry["z0"] = float((min_xz as Array)[1])
+				entry["x1"] = float((max_xz as Array)[0])
+				entry["z1"] = float((max_xz as Array)[1])
+				_v5_protected_volumes.append(entry)
+			elif b_xz is Array and (b_xz as Array).size() >= 4:
+				entry["x0"] = float((b_xz as Array)[0])
+				entry["z0"] = float((b_xz as Array)[1])
+				entry["x1"] = float((b_xz as Array)[2])
+				entry["z1"] = float((b_xz as Array)[3])
+				_v5_protected_volumes.append(entry)
+		elif shape in ["cylinder_xz", "cylinder"]:
+			var ctr: Variant = geom.get("centerXZ", geom.get("center_xz", null))
+			if ctr is Array and (ctr as Array).size() >= 2:
+				entry["cx"] = float((ctr as Array)[0])
+				entry["cz"] = float((ctr as Array)[1])
+				entry["radius"] = float(geom.get("radiusM", geom.get("radius_m", 2.0)))
+				_v5_protected_volumes.append(entry)
+		elif shape in ["corridor_xz", "capsule"]:
+			var pts: Array[Vector2] = []
+			var poly_raw: Variant = geom.get("polylineXZ", geom.get("polyline_xz", null))
+			if poly_raw is Array:
+				for p_raw: Variant in (poly_raw as Array):
+					if p_raw is Array and (p_raw as Array).size() >= 2:
+						pts.append(Vector2(float((p_raw as Array)[0]), float((p_raw as Array)[1])))
+			elif geom.has("aXZ") and geom.has("bXZ"):
+				var axz: Array = geom["aXZ"] as Array
+				var bxz: Array = geom["bXZ"] as Array
+				if axz.size() >= 2 and bxz.size() >= 2:
+					pts.append(Vector2(float(axz[0]), float(axz[1])))
+					pts.append(Vector2(float(bxz[0]), float(bxz[1])))
+			if pts.size() >= 2:
+				entry["pts"] = pts
+				entry["half_width"] = float(geom.get("halfWidthM", geom.get("half_width_m", geom.get("radiusM", 2.0))))
+				_v5_protected_volumes.append(entry)
+		elif shape == "polygon":
+			var pts: Array[Vector2] = []
+			var poly_raw: Variant = geom.get("pointsXZ", geom.get("polygonXZ", []))
+			if poly_raw is Array:
+				for p_raw: Variant in (poly_raw as Array):
+					if p_raw is Array and (p_raw as Array).size() >= 2:
+						pts.append(Vector2(float((p_raw as Array)[0]), float((p_raw as Array)[1])))
+			if pts.size() >= 3:
+				entry["pts"] = pts
+				_v5_protected_volumes.append(entry)
+
+
+func _v5_parse_parcel_exclusions() -> void:
+	var plinth_by_parcel: Dictionary = {}
+	var plinths_raw: Variant = _relief_v5_city_solution.get("plinths", [])
+	if plinths_raw is Array:
+		for pl_raw: Variant in (plinths_raw as Array):
+			if pl_raw is Dictionary:
+				var pl: Dictionary = pl_raw as Dictionary
+				plinth_by_parcel[str(pl.get("parcel_id", ""))] = pl
+
+	var parcels_arr: Array = []
+	var sol_parcels: Variant = _relief_v5_city_solution.get("parcels", null)
+	if sol_parcels is Dictionary:
+		parcels_arr = (sol_parcels as Dictionary).get("parcels", []) as Array
+	elif sol_parcels is Array:
+		parcels_arr = sol_parcels as Array
+	elif _relief_v5_plan.get("parcels", null) is Array:
+		parcels_arr = _relief_v5_plan.get("parcels", []) as Array
+
+	for p_raw: Variant in parcels_arr:
+		if not (p_raw is Dictionary):
+			continue
+		var pd: Dictionary = p_raw as Dictionary
+		var pid: String = str(pd.get("id", ""))
+		var cx: float = 0.0
+		var cz: float = 0.0
+		var c_raw: Variant = pd.get("center_xz", pd.get("centerXZ", null))
+		if c_raw is Array and (c_raw as Array).size() >= 2:
+			cx = float((c_raw as Array)[0])
+			cz = float((c_raw as Array)[1])
+		else:
+			continue
+		var sz_raw: Variant = pd.get("footprint_m", pd.get("footprintSizeM", [10.0, 10.0]))
+		var sx: float = 10.0
+		var sz: float = 10.0
+		if sz_raw is Array and (sz_raw as Array).size() >= 2:
+			sx = float((sz_raw as Array)[0])
+			sz = float((sz_raw as Array)[(sz_raw as Array).size() - 1])
+		var rot_rad: float = deg_to_rad(float(pd.get("rotation_deg", pd.get("rotationDeg", 0.0))))
+		var py: float = float(pd.get("floor_y_m", pd.get("floorElevationYM", 34.0)))
+		if plinth_by_parcel.has(pid):
+			var pl: Dictionary = plinth_by_parcel[pid] as Dictionary
+			if pl.has("floor_y_m"):
+				py = float(pl["floor_y_m"])
+			elif pl.has("floor_y_q"):
+				py = float(pl["floor_y_q"]) * 0.0005
+		var ext: Vector2 = _rotated_xz_half_extents(sx * 0.5, sz * 0.5, rot_rad)
+		var pad: float = 1.85
+		_v5_parcel_exclusions.append({
+			"id": pid,
+			"kind": "v05_parcel",
+			"raw_x0": cx - ext.x,
+			"raw_x1": cx + ext.x,
+			"raw_z0": cz - ext.y,
+			"raw_z1": cz + ext.y,
+			"x0": cx - ext.x - pad,
+			"x1": cx + ext.x + pad,
+			"z0": cz - ext.y - pad,
+			"z1": cz + ext.y + pad,
+			"y": py,
+		})
+
+
+func _v5_parse_street_edges() -> void:
+	var streets_raw: Variant = _relief_v5_city_solution.get("streets", _relief_v5_city_solution.get("street_graph", {}))
+	if not (streets_raw is Dictionary):
+		return
+	var streets: Dictionary = streets_raw as Dictionary
+	var nodes_by_id: Dictionary = {}
+	for n_raw: Variant in (streets.get("nodes", []) as Array):
+		if not (n_raw is Dictionary):
+			continue
+		var nd: Dictionary = n_raw as Dictionary
+		var nid: String = str(nd.get("id", ""))
+		if nid.is_empty():
+			continue
+		if nd.has("position_q") and nd["position_q"] is Array and (nd["position_q"] as Array).size() >= 3:
+			var pq: Array = nd["position_q"] as Array
+			nodes_by_id[nid] = Vector3(float(pq[0]) * 0.0005, float(pq[1]) * 0.0005, float(pq[2]) * 0.0005)
+			continue
+		var found_p3: bool = false
+		for pk: String in ["posXYZ", "positionXYZ", "pos", "position"]:
+			if nd.has(pk) and nd[pk] is Array and (nd[pk] as Array).size() >= 3:
+				var p3a: Array = nd[pk] as Array
+				nodes_by_id[nid] = Vector3(float(p3a[0]), float(p3a[1]), float(p3a[2]))
+				found_p3 = true
+				break
+		if found_p3:
+			continue
+		var xz: Variant = nd.get("position_xz", nd.get("positionXZ", null))
+		var elev: float = float(nd.get("elevation_m", nd.get("elevationM", 0.0)))
+		if nd.has("elevation_q"):
+			elev = float(nd["elevation_q"]) * 0.0005
+		if xz is Array and (xz as Array).size() >= 2:
+			nodes_by_id[nid] = Vector3(float((xz as Array)[0]), elev, float((xz as Array)[1]))
+
+	for e_raw: Variant in (streets.get("edges", []) as Array):
+		if not (e_raw is Dictionary):
+			continue
+		var ed: Dictionary = e_raw as Dictionary
+		var pts: Array[Vector3] = []
+		var wq_raw: Variant = ed.get("waypoints_q", null)
+		if wq_raw is Array:
+			for wp_raw: Variant in (wq_raw as Array):
+				if wp_raw is Array and (wp_raw as Array).size() >= 3:
+					var wa: Array = wp_raw as Array
+					pts.append(Vector3(float(wa[0]) * 0.0005, float(wa[1]) * 0.0005, float(wa[2]) * 0.0005))
+		if pts.size() < 2:
+			var poly_raw: Variant = ed.get("polyline", ed.get("polyline_xyz", ed.get("waypoints", [])))
+			if poly_raw is Array:
+				for p_raw: Variant in (poly_raw as Array):
+					if p_raw is Array and (p_raw as Array).size() >= 3:
+						pts.append(Vector3(float((p_raw as Array)[0]), float((p_raw as Array)[1]), float((p_raw as Array)[2])))
+		if pts.size() < 2:
+			var fn: String = str(ed.get("from_node", ed.get("from_node_id", ed.get("fromNodeId", ed.get("from", "")))))
+			var tn: String = str(ed.get("to_node", ed.get("to_node_id", ed.get("toNodeId", ed.get("to", "")))))
+			if nodes_by_id.has(fn) and nodes_by_id.has(tn):
+				pts.append(nodes_by_id[fn] as Vector3)
+				pts.append(nodes_by_id[tn] as Vector3)
+		if pts.size() < 2:
+			continue
+		var width_m: float = float(ed.get("width_m", ed.get("widthM", 6.0)))
+		if ed.has("width_q"):
+			width_m = float(ed["width_q"]) * 0.0005
+		var kind: String = str(ed.get("kind", "normal_street")).to_lower()
+		var layer: int = int(ed.get("layer", 0))
+		var eid: String = str(ed.get("id", ""))
+		_v5_street_edges.append({
+			"id": eid,
+			"kind": kind,
+			"layer": layer,
+			"width_m": maxf(width_m, 2.4),
+			"grade": float(ed.get("grade", 0.0)),
+			"pts": pts,
+		})
+
+
+func _v5_parse_underpass_clearances() -> void:
+	# 1. Explicit underpass clearances computed by SeedMountainCity / SeedStreetBuilder
+	var u_raw: Variant = _relief_v5_city_solution.get("underpass_clearances", [])
+	if u_raw is Array:
+		for item_raw: Variant in (u_raw as Array):
+			if not (item_raw is Dictionary):
+				continue
+			var u: Dictionary = item_raw as Dictionary
+			var ctr: Vector3 = _vec3(u.get("center", u.get("position", Vector3.ZERO)))
+			var span: float = maxf(float(u.get("clear_width_m", u.get("width_m", 6.0))), 3.5)
+			var length_m: float = maxf(float(u.get("length_m", u.get("depth_m", 12.0))), 6.0)
+			var floor_y: float = float(u.get("floor_y_m", ctr.y - 1.0))
+			var ceil_y: float = float(u.get("ceiling_y_m", floor_y + float(u.get("clear_height_m", 4.5))))
+			_v5_underpass_clearances.append({
+				"id": str(u.get("id", u.get("edge_id", "underpass"))),
+				"kind": "box",
+				"x0": ctr.x - maxf(span, length_m) * 0.5 - 1.5,
+				"x1": ctr.x + maxf(span, length_m) * 0.5 + 1.5,
+				"z0": ctr.z - maxf(span, length_m) * 0.5 - 1.5,
+				"z1": ctr.z + maxf(span, length_m) * 0.5 + 1.5,
+				"min_y": floor_y - 1.5,
+				"max_y": ceil_y + 1.5,
+			})
+
+	# 2. Plan cliffEdges[].passageways (exact archways & vaulted underpasses)
+	var cliff_edges: Variant = _relief_v5_plan.get("cliffEdges", [])
+	if cliff_edges is Array:
+		for ce_raw: Variant in (cliff_edges as Array):
+			if not (ce_raw is Dictionary):
+				continue
+			var pws: Variant = (ce_raw as Dictionary).get("passageways", [])
+			if not (pws is Array):
+				continue
+			for pw_raw: Variant in (pws as Array):
+				if not (pw_raw is Dictionary):
+					continue
+				var pw: Dictionary = pw_raw as Dictionary
+				var pts: Array[Vector2] = []
+				var cl_raw: Variant = pw.get("centerlineXYZ", [])
+				if cl_raw is Array:
+					for pt_raw: Variant in (cl_raw as Array):
+						if pt_raw is Array and (pt_raw as Array).size() >= 3:
+							pts.append(Vector2(float((pt_raw as Array)[0]), float((pt_raw as Array)[2])))
+				if pts.size() >= 2:
+					var cw: float = float(pw.get("clearWidthM", 6.0))
+					var fy: float = float(pw.get("walkableFloorYM", 15.0))
+					var ch: float = float(pw.get("clearHeightM", 4.5))
+					var uy: float = float(pw.get("upperDeckYM", fy + ch + 2.5))
+					_v5_underpass_clearances.append({
+						"id": str(pw.get("id", "passageway")),
+						"kind": "corridor",
+						"pts": pts,
+						"half_width": cw * 0.5 + 2.2,
+						"min_y": fy - 1.5,
+						"max_y": maxf(fy + ch, uy) + 1.5,
+					})
+
+	# 3. Rust solved arches
+	var arches_raw: Variant = _relief_v5_city_solution.get("arches", [])
+	if arches_raw is Array:
+		for a_raw: Variant in (arches_raw as Array):
+			if not (a_raw is Dictionary):
+				continue
+			var a: Dictionary = a_raw as Dictionary
+			var ctr: Variant = a.get("center_xz", a.get("centerXZ", null))
+			if ctr is Array and (ctr as Array).size() >= 2:
+				var cx: float = float((ctr as Array)[0])
+				var cz: float = float((ctr as Array)[1])
+				var span: float = maxf(float(a.get("span_m", a.get("clear_width_m", 6.0))), 4.0)
+				var thick: float = maxf(float(a.get("thickness_m", 10.0)), 6.0)
+				var fy: float = float(a.get("floor_y_m", 15.0))
+				var cy: float = float(a.get("crown_y_m", fy + 6.0))
+				var r_box: float = maxf(span, thick) * 0.5 + 2.5
+				_v5_underpass_clearances.append({
+					"id": str(a.get("id", "arch")),
+					"kind": "box",
+					"x0": cx - r_box,
+					"x1": cx + r_box,
+					"z0": cz - r_box,
+					"z1": cz + r_box,
+					"min_y": fy - 1.5,
+					"max_y": cy + 2.0,
+				})
+
+	# 4. Underpass & bridge edges from street graph (keep under-bridge corridors open!)
+	for se: Dictionary in _v5_street_edges:
+		var sid: String = str(se["id"]).to_lower()
+		var kind: String = str(se["kind"])
+		if sid.find("under") != -1 or sid.find("arch") != -1 or sid.find("vault") != -1 or kind == "switchback_bridge":
+			var pts3: Array[Vector3] = se["pts"] as Array[Vector3]
+			var pts2: Array[Vector2] = []
+			var min_y: float = INF
+			var max_y: float = -INF
+			for p3: Vector3 in pts3:
+				pts2.append(Vector2(p3.x, p3.z))
+				min_y = minf(min_y, p3.y)
+				max_y = maxf(max_y, p3.y)
+			if pts2.size() >= 2:
+				_v5_underpass_clearances.append({
+					"id": "edge_%s" % str(se["id"]),
+					"kind": "corridor",
+					"pts": pts2,
+					"half_width": float(se["width_m"]) * 0.5 + 1.8,
+					"min_y": min_y - 9.0,
+					"max_y": max_y + 3.5,
+				})
+
+
+func _v5_point_in_cut_polygons(px: float, pz: float, margin: float = 0.0) -> bool:
+	for cp: Dictionary in _v5_cut_polygons:
+		if (
+			px < float(cp["x0"]) - margin
+			or px > float(cp["x1"]) + margin
+			or pz < float(cp["z0"]) - margin
+			or pz > float(cp["z1"]) + margin
+		):
+			continue
+		var pts: Array[Vector2] = cp["pts"] as Array[Vector2]
+		if _v5_point_in_polygon_xz(Vector2(px, pz), pts):
+			return true
+		if margin > 0.0 and _v5_distance_to_polygon_edges_xz(Vector2(px, pz), pts) <= margin:
+			return true
+	return false
+
+
+func _v5_point_in_protected_volumes(pos: Vector3, radius: float = 0.0) -> bool:
+	var p2 := Vector2(pos.x, pos.z)
+	for pv: Dictionary in _v5_protected_volumes:
+		if pos.y + 2.5 < float(pv["min_y"]) or pos.y > float(pv["max_y"]) + 0.5:
+			continue
+		var pad: float = radius + float(pv.get("clearance", 0.0))
+		var shape: String = str(pv["shape"])
+		if shape in ["aabb_xz", "aabb"]:
+			if (
+				pos.x >= float(pv["x0"]) - pad
+				and pos.x <= float(pv["x1"]) + pad
+				and pos.z >= float(pv["z0"]) - pad
+				and pos.z <= float(pv["z1"]) + pad
+			):
+				return true
+		elif shape in ["cylinder_xz", "cylinder"]:
+			var r: float = float(pv["radius"]) + pad
+			if p2.distance_squared_to(Vector2(float(pv["cx"]), float(pv["cz"]))) <= r * r:
+				return true
+		elif shape in ["corridor_xz", "capsule"]:
+			var hw: float = float(pv["half_width"]) + pad
+			var pts: Array[Vector2] = pv["pts"] as Array[Vector2]
+			if _v5_distance_to_polyline_xz(p2, pts) <= hw:
+				return true
+		elif shape == "polygon":
+			var pts: Array[Vector2] = pv["pts"] as Array[Vector2]
+			if _v5_point_in_polygon_xz(p2, pts) or _v5_distance_to_polygon_edges_xz(p2, pts) <= pad:
+				return true
+	return false
+
+
+func _v5_point_in_underpass_clearances(pos: Vector3, radius: float = 0.0) -> bool:
+	var p2 := Vector2(pos.x, pos.z)
+	for u: Dictionary in _v5_underpass_clearances:
+		if pos.y + 2.5 < float(u["min_y"]) or pos.y > float(u["max_y"]):
+			continue
+		if str(u["kind"]) == "box":
+			if (
+				pos.x >= float(u["x0"]) - radius
+				and pos.x <= float(u["x1"]) + radius
+				and pos.z >= float(u["z0"]) - radius
+				and pos.z <= float(u["z1"]) + radius
+			):
+				return true
+		else:
+			var pts: Array[Vector2] = u["pts"] as Array[Vector2]
+			if _v5_distance_to_polyline_xz(p2, pts) <= float(u["half_width"]) + radius:
+				return true
+	return false
+
+
+func _v5_point_on_any_street_carriageway(pos: Vector3, radius: float, allow_wide_sidewalk: bool = false) -> bool:
+	var p2 := Vector2(pos.x, pos.z)
+	for se: Dictionary in _v5_street_edges:
+		var pts3: Array[Vector3] = se["pts"] as Array[Vector3]
+		var w_m: float = float(se["width_m"])
+		var half_w: float = w_m * 0.5
+		var clear_hw: float = half_w + radius + 0.15
+		if allow_wide_sidewalk and w_m >= 6.5 and radius <= 0.80:
+			# Preserve at least 4.6 m central cart/pedestrian carriageway while allowing sidewalk lanterns/planters
+			clear_hw = maxf(half_w - 1.10, 2.30) + radius
+		for i: int in range(pts3.size() - 1):
+			var a: Vector3 = pts3[i]
+			var b: Vector3 = pts3[i + 1]
+			var seg_min_y: float = minf(a.y, b.y) - 4.0
+			var seg_max_y: float = maxf(a.y, b.y) + 4.5
+			if pos.y < seg_min_y or pos.y > seg_max_y:
+				continue
+			var a2 := Vector2(a.x, a.z)
+			var b2 := Vector2(b.x, b.z)
+			var ab: Vector2 = b2 - a2
+			var len_sq: float = ab.length_squared()
+			var t: float = 0.0 if len_sq < 1e-6 else clampf((p2 - a2).dot(ab) / len_sq, 0.0, 1.0)
+			var closest: Vector2 = a2 + ab * t
+			if p2.distance_squared_to(closest) < clear_hw * clear_hw:
+				return true
+	return false
+
+
+func _v5_query_support(px: float, pz: float, ref_y: float, max_drop_m: float = 8.0, clearance_m: float = 1.6) -> Dictionary:
+	if not _relief_v5_support_fn.is_valid():
+		return {"ok": false, "found": false, "y": ref_y, "y_m": ref_y}
+	var query_y: float = ref_y + 2.2
+	var argc: int = _relief_v5_support_fn.get_argument_count()
+	var res: Variant = null
+	if argc == 1:
+		res = _relief_v5_support_fn.call(Vector3(px, query_y, pz))
+	elif argc == 2:
+		res = _relief_v5_support_fn.call(px, pz)
+	elif argc == 3:
+		res = _relief_v5_support_fn.call(px, query_y, pz)
+	else:
+		res = _relief_v5_support_fn.call(px, query_y, pz, max_drop_m, clearance_m)
+	if res is Dictionary:
+		var d: Dictionary = res as Dictionary
+		var found: bool = bool(d.get("found", d.get("ok", false)))
+		if found:
+			var sy: float = float(d.get("y_m", d.get("y", d.get("support_y_m", d.get("height_m", ref_y)))))
+			if is_finite(sy):
+				return {"ok": true, "found": true, "y": sy, "y_m": sy, "normal": d.get("normal", Vector3.UP)}
+		return {"ok": false, "found": false, "y": ref_y, "y_m": ref_y}
+	if res is float or res is int:
+		var sy_f: float = float(res)
+		if is_finite(sy_f):
+			return {"ok": true, "found": true, "y": sy_f, "y_m": sy_f, "normal": Vector3.UP}
+	return {"ok": false, "found": false, "y": ref_y, "y_m": ref_y}
+
+
+func _dress_relief_v5_hillside_streets(rng: RandomNumberGenerator) -> void:
+	if not _relief_v5_support_fn.is_valid() or _v5_street_edges.is_empty():
+		return
+
+	var street_lamps: Array[String] = [
+		"c10_urb_brass_windproof_lamp",
+		"c10_rdw_night_guide_stone_lantern",
+		"c10_urb_bluestone_low_bollard",
+		"c8_str_nightlamp_hitching_post",
+	]
+	var street_benches: Array[String] = [
+		"c10_urb_stoneslab_alley_bench",
+		"c9_exh_wrought_seaview_bench",
+		"c10_rdw_shaded_traveler_bench",
+	]
+	var street_planters: Array[String] = [
+		"c10_urb_claypot_geranium_box",
+		"c10_urb_stone_step_planter_pair",
+		"c6_home_herb_wood_planter",
+		"c10_urb_wicker_flower_basket",
+	]
+	var street_clutter: Array[String] = [
+		"c10_urb_burlap_grain_pallet",
+		"c10_urb_oak_ale_cask_stack",
+		"c10_urb_roped_cargo_crate_pile",
+		"c8_str_firewood_stack_corner",
+		"c10_urb_ironband_street_bin",
+	]
+	var street_interactive: Array[String] = [
+		"c10_urb_stepped_cap_notice_pillar",
+		"c9_exh_wrought_shop_signpost",
+		"c10_rdw_fourway_wood_signpost",
+		"c10_urb_twowheel_plank_handcart",
+		"c10_urb_windlass_street_well",
+	]
+
+	var edge_idx: int = 0
+	for se: Dictionary in _v5_street_edges:
+		var kind: String = str(se["kind"])
+		var layer: int = int(se["layer"])
+		var eid_edge: String = str(se["id"]).to_lower()
+		# Never place props on elevated bridges, stair flights, or underpass throats
+		if kind == "switchback_bridge" or kind == "stair_street" or layer > 0:
+			edge_idx += 1
+			continue
+		if eid_edge.find("bridge") != -1 or eid_edge.find("under") != -1 or eid_edge.find("arch") != -1 or eid_edge.find("vault") != -1:
+			edge_idx += 1
+			continue
+
+		var pts: Array[Vector3] = se["pts"] as Array[Vector3]
+		var w_m: float = float(se["width_m"])
+		var half_w: float = w_m * 0.5
+		var seg_sample_i: int = 0
+		for i: int in range(pts.size() - 1):
+			var a: Vector3 = pts[i]
+			var b: Vector3 = pts[i + 1]
+			var delta_xz := Vector2(b.x - a.x, b.z - a.z)
+			var seg_len: float = delta_xz.length()
+			if seg_len < 5.0:
+				continue
+			var dir2: Vector2 = delta_xz / seg_len
+			var perp2 := Vector2(-dir2.y, dir2.x)
+			var dist: float = 2.8
+			while dist <= seg_len - 2.8:
+				var t: float = dist / seg_len
+				var mid_p: Vector3 = a.lerp(b, t)
+				for side_sgn: float in [-1.0, 1.0]:
+					var face_yaw: float = atan2(-perp2.x * side_sgn, -perp2.y * side_sgn)
+					var pat: int = (edge_idx * 3 + seg_sample_i * 5 + (0 if side_sgn < 0.0 else 2)) % 9
+					var prop_eid: String = ""
+					var mode: String = "multimesh"
+					if pat == 0:
+						prop_eid = street_interactive[(edge_idx + seg_sample_i) % street_interactive.size()]
+						mode = "interactive"
+					elif pat in [1, 4, 7]:
+						prop_eid = street_lamps[(edge_idx + seg_sample_i) % street_lamps.size()]
+					elif pat in [2, 6]:
+						prop_eid = street_planters[(edge_idx + seg_sample_i) % street_planters.size()]
+					elif pat == 3:
+						prop_eid = street_benches[(edge_idx + seg_sample_i) % street_benches.size()]
+					else:
+						prop_eid = street_clutter[(edge_idx + seg_sample_i) % street_clutter.size()]
+
+					var est_r: float = _estimate_prop_radius(prop_eid, mode)
+					var offsets: Array[float] = [half_w + est_r + 0.45, half_w + est_r + 1.25]
+					var allow_sw: Array[bool] = [false, false]
+					if w_m >= 6.5 and est_r <= 0.80:
+						offsets.append(half_w - 0.55)
+						allow_sw.append(true)
+					for oi: int in range(offsets.size()):
+						var lateral: float = offsets[oi]
+						var cx: float = mid_p.x + perp2.x * side_sgn * lateral
+						var cz: float = mid_p.z + perp2.y * side_sgn * lateral
+						if _try_place_prop_v5_regrounded(
+							prop_eid,
+							"Zone C",
+							"v05_street_%s" % str(se["id"]),
+							"v05_hillside_street_flank",
+							mode,
+							cx,
+							cz,
+							mid_p.y,
+							face_yaw + rng.randf_range(-0.10, 0.10),
+							allow_sw[oi]
+						):
+							break
+				dist += 6.5
+				seg_sample_i += 1
+		edge_idx += 1
+
+	# Also place re-grounded lanterns, planters, benches & cargo clusters around stepped v0.5 parcel terraces
+	var p_idx: int = 0
+	for pe: Dictionary in _v5_parcel_exclusions:
+		var px0: float = float(pe["x0"])
+		var px1: float = float(pe["x1"])
+		var pz0: float = float(pe["z0"])
+		var pz1: float = float(pe["z1"])
+		var py: float = float(pe["y"])
+		var mid_x: float = (px0 + px1) * 0.5
+		var mid_z: float = (pz0 + pz1) * 0.5
+		var perim_spots: Array[Dictionary] = [
+			{"x": mid_x, "z": pz1 + 1.15, "yaw": 0.0},
+			{"x": mid_x, "z": pz0 - 1.15, "yaw": PI},
+			{"x": px1 + 1.15, "z": mid_z, "yaw": PI * 0.5},
+			{"x": px0 - 1.15, "z": mid_z, "yaw": -PI * 0.5},
+		]
+		var s_idx: int = 0
+		for sp: Dictionary in perim_spots:
+			var eid_p: String = street_lamps[(p_idx + s_idx) % street_lamps.size()] if (s_idx % 2 == 0) else street_planters[(p_idx + s_idx) % street_planters.size()]
+			if (p_idx + s_idx) % 5 == 0:
+				eid_p = street_benches[p_idx % street_benches.size()]
+			elif (p_idx + s_idx) % 7 == 0:
+				eid_p = street_clutter[p_idx % street_clutter.size()]
+			_try_place_prop_v5_regrounded(
+				eid_p,
+				"Zone C",
+				"v05_parcel_%s" % str(pe["id"]),
+				"v05_parcel_terrace_prop",
+				"multimesh",
+				float(sp["x"]),
+				float(sp["z"]),
+				py,
+				float(sp["yaw"]),
+				false
+			)
+			s_idx += 1
+		p_idx += 1
+
+
+func _try_place_prop_v5_regrounded(
+	entry_id: String,
+	zone_id: String,
+	terrace_id: String,
+	role: String,
+	mode: String,
+	px: float,
+	pz: float,
+	ref_y: float,
+	rot_y: float,
+	allow_wide_sidewalk: bool = false
+) -> bool:
+	var radius: float = _estimate_prop_radius(entry_id, mode)
+	if _v5_bounds_xz.size() >= 4:
+		if (
+			px < _v5_bounds_xz[0] + radius + 1.5
+			or px > _v5_bounds_xz[2] - radius - 1.5
+			or pz < _v5_bounds_xz[1] + radius + 1.5
+			or pz > _v5_bounds_xz[3] - radius - 1.5
+		):
+			return false
+
+	# Query real v0.5 support surface & reject cliff drop-offs or ungrounded spots
+	var sup: Dictionary = _v5_query_support(px, pz, ref_y)
+	if not bool(sup.get("ok", false)):
+		return false
+	var sup_y: float = float(sup["y"])
+	if absf(sup_y - ref_y) > 1.60:
+		return false
+
+	# Verify gentle local slope beneath the prop footprint so base corners never overhang a cliff
+	var probe_r: float = clampf(radius * 0.45, 0.28, 0.50)
+	for off: Vector2 in [
+		Vector2(probe_r, 0.0),
+		Vector2(-probe_r, 0.0),
+		Vector2(0.0, probe_r),
+		Vector2(0.0, -probe_r),
+	]:
+		var s_nb: Dictionary = _v5_query_support(px + off.x, pz + off.y, sup_y)
+		if not bool(s_nb.get("ok", false)):
+			return false
+		if absf(float(s_nb["y"]) - sup_y) > 0.32:
+			return false
+
+	var pos := Vector3(px, sup_y, pz)
+
+	# Must not intrude into protected volumes, underpass/archway clearances, street carriageways, or buildings
+	if _v5_point_in_protected_volumes(pos, radius + 0.35):
+		return false
+	if _v5_point_in_underpass_clearances(pos, radius + 0.35):
+		return false
+	if _v5_point_on_any_street_carriageway(pos, radius, allow_wide_sidewalk):
+		return false
+
+	for br: Dictionary in _building_exclusions:
+		if absf(pos.y - float(br["y"])) > HEIGHT_OVERLAP_TOLERANCE_M:
+			continue
+		if (
+			pos.x >= float(br["x0"]) - radius
+			and pos.x <= float(br["x1"]) + radius
+			and pos.z >= float(br["z0"]) - radius
+			and pos.z <= float(br["z1"]) + radius
+		):
+			return false
+
+	for sr: Dictionary in _soft_exclusions:
+		if absf(pos.y - float(sr["y"])) > HEIGHT_OVERLAP_TOLERANCE_M:
+			continue
+		if (
+			pos.x >= float(sr["x0"]) - radius
+			and pos.x <= float(sr["x1"]) + radius
+			and pos.z >= float(sr["z0"]) - radius
+			and pos.z <= float(sr["z1"]) + radius
+		):
+			return false
+
+	# Spatial hash anti-overlap
+	var cx: int = int(floor(pos.x / SPATIAL_CELL_SIZE_M))
+	var cz: int = int(floor(pos.z / SPATIAL_CELL_SIZE_M))
+	for dx: int in range(-1, 2):
+		for dz: int in range(-1, 2):
+			var key: Vector2i = Vector2i(cx + dx, cz + dz)
+			if not _spatial_grid.has(key):
+				continue
+			var bucket: Array = _spatial_grid[key] as Array
+			for other_raw: Variant in bucket:
+				var other: Dictionary = other_raw as Dictionary
+				var opos: Vector3 = other["pos"] as Vector3
+				if absf(pos.y - opos.y) > 4.0:
+					continue
+				var min_d: float = radius + float(other["radius"]) + 0.45
+				var ddx: float = pos.x - opos.x
+				var ddz: float = pos.z - opos.z
+				if ddx * ddx + ddz * ddz < min_d * min_d:
+					return false
+
+	var prop_idx: int = _placed_props.size()
+	var prop_id: String = "sd_v05_%04d_%s" % [prop_idx, _sanitize_name(entry_id).left(24)]
+	var gap_mm: float = PROP_SURFACE_LIFT_M * 1000.0
+	var rec: Dictionary = {
+		"id": prop_id,
+		"entry_id": entry_id,
+		"zone_id": zone_id,
+		"terrace_id": terrace_id,
+		"role": role,
+		"mode": mode,
+		"pos": pos,
+		"rot_y": rot_y,
+		"scale": 1.0,
+		"footprint_radius": radius,
+		"hydrated_from": "pending",
+		"regrounded_v5": true,
+		"support_y": sup_y,
+		"grounding_gap_mm": gap_mm,
+	}
+	_placed_props.append(rec)
+	_district_counts[zone_id] = int(_district_counts.get(zone_id, 0)) + 1
+	_unique_entry_ids[entry_id] = int(_unique_entry_ids.get(entry_id, 0)) + 1
+	_v5_regrounded_props += 1
+	_v5_max_grounding_gap_mm = maxf(_v5_max_grounding_gap_mm, gap_mm)
+	if (
+		pos.x >= HYDROMILL_SLICE_X_MIN
+		and pos.x <= HYDROMILL_SLICE_X_MAX
+		and pos.z >= HYDROMILL_SLICE_Z_MIN
+		and pos.z <= HYDROMILL_SLICE_Z_MAX
+	):
+		_hydromill_slice_prop_count += 1
+
+	var cell_key: Vector2i = Vector2i(cx, cz)
+	if not _spatial_grid.has(cell_key):
+		_spatial_grid[cell_key] = []
+	(_spatial_grid[cell_key] as Array).append({"pos": pos, "radius": radius})
+	return true
+
+
+func _v5_point_in_polygon_xz(p: Vector2, pts: Array[Vector2]) -> bool:
+	var n: int = pts.size()
+	if n < 3:
+		return false
+	var inside: bool = false
+	var j: int = n - 1
+	for i: int in range(n):
+		var pi: Vector2 = pts[i]
+		var pj: Vector2 = pts[j]
+		if ((pi.y > p.y) != (pj.y > p.y)) and (p.x < (pj.x - pi.x) * (p.y - pi.y) / ((pj.y - pi.y) + 1e-12) + pi.x):
+			inside = not inside
+		j = i
+	return inside
+
+
+func _v5_distance_to_polyline_xz(p: Vector2, pts: Array[Vector2]) -> float:
+	var best: float = INF
+	for i: int in range(pts.size() - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var ab: Vector2 = b - a
+		var len_sq: float = ab.length_squared()
+		var t: float = 0.0 if len_sq < 1e-8 else clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
+		best = minf(best, p.distance_to(a + ab * t))
+	return best
+
+
+func _v5_distance_to_polygon_edges_xz(p: Vector2, pts: Array[Vector2]) -> float:
+	var n: int = pts.size()
+	var best: float = INF
+	for i: int in range(n):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[(i + 1) % n]
+		var ab: Vector2 = b - a
+		var len_sq: float = ab.length_squared()
+		var t: float = 0.0 if len_sq < 1e-8 else clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
+		best = minf(best, p.distance_to(a + ab * t))
+	return best

@@ -37,10 +37,16 @@ const SIM_INVARIANTS: Dictionary = {
 	"fluid_mass_conserved": true,
 	"power_ledger_invariant": true,
 	"authored_lod0_preserved": true,
+	"generator_version_locked": true,
+	"terrain_revision_locked": true,
+	"hydro_mill_state_locked": true,
 }
 
 ## Strictly monotonic visual budgets across Low -> Medium -> High -> Ultra.
 ## High is calibrated for NVIDIA RTX 3060/3070 1080p >= 60 FPS (p95 <= 16.67 ms).
+## Single authoritative source of truth for unified `camera_far_m` (WP-050-S):
+##   Low = 1400m, Medium = 2600m, High = 4000m (>= 3800m Ring 3), Ultra = 4800m (>= 4500m Cordillera).
+## Expanding far clip ONLY reveals cheap distant Horizon rings; building/foliage/shadow budgets stay locked.
 const TIER_PROFILES: Dictionary = {
 	"Low": {
 		"tier_index": 0,
@@ -52,9 +58,9 @@ const TIER_PROFILES: Dictionary = {
 		"shadow_small_prop_cutoff_m": 18.0,
 		"horizon_ring_density": 0.40,
 		"horizon_max_distance_m": 1600.0,
-		"camera_far_m": 650.0,
+		"camera_far_m": 1400.0,
 		"hlod_distances_m": [40.0, 110.0, 280.0],
-		"monumental_horizon_m": 950.0,
+		"monumental_horizon_m": 650.0,
 		"terrain_stream_radius_chunks": 4,
 		"foliage_draw_distance_m": 65.0,
 		"foliage_density_scale": 0.45,
@@ -77,6 +83,9 @@ const TIER_PROFILES: Dictionary = {
 		"prop_scale_mult": 0.58,
 		"max_draw_calls_budget": 550,
 		"max_active_triangles_budget": 700000,
+		"max_near_terrain_triangles_budget": 140000,
+		"max_horizon_triangles_budget": 65000,
+		"max_foliage_triangles_budget": 120000,
 		"p95_budget_ms": 14.5,
 	},
 	"Medium": {
@@ -89,7 +98,7 @@ const TIER_PROFILES: Dictionary = {
 		"shadow_small_prop_cutoff_m": 28.0,
 		"horizon_ring_density": 0.68,
 		"horizon_max_distance_m": 2600.0,
-		"camera_far_m": 1350.0,
+		"camera_far_m": 2600.0,
 		"hlod_distances_m": [56.0, 160.0, 420.0],
 		"monumental_horizon_m": 1300.0,
 		"terrain_stream_radius_chunks": 6,
@@ -114,6 +123,9 @@ const TIER_PROFILES: Dictionary = {
 		"prop_scale_mult": 0.80,
 		"max_draw_calls_budget": 950,
 		"max_active_triangles_budget": 1050000,
+		"max_near_terrain_triangles_budget": 195000,
+		"max_horizon_triangles_budget": 95000,
+		"max_foliage_triangles_budget": 185000,
 		"p95_budget_ms": 16.0,
 	},
 	"High": {
@@ -126,7 +138,7 @@ const TIER_PROFILES: Dictionary = {
 		"shadow_small_prop_cutoff_m": 42.0,
 		"horizon_ring_density": 1.00,
 		"horizon_max_distance_m": 3800.0,
-		"camera_far_m": 2400.0,
+		"camera_far_m": 4000.0,
 		"hlod_distances_m": [72.0, 220.0, 650.0],
 		"monumental_horizon_m": 1650.0,
 		"terrain_stream_radius_chunks": 8,
@@ -151,6 +163,9 @@ const TIER_PROFILES: Dictionary = {
 		"prop_scale_mult": 1.00,
 		"max_draw_calls_budget": 1500,
 		"max_active_triangles_budget": 1500000,
+		"max_near_terrain_triangles_budget": 250000,
+		"max_horizon_triangles_budget": 120000,
+		"max_foliage_triangles_budget": 250000,
 		"p95_budget_ms": 16.67,
 	},
 	"Ultra": {
@@ -163,7 +178,7 @@ const TIER_PROFILES: Dictionary = {
 		"shadow_small_prop_cutoff_m": 64.0,
 		"horizon_ring_density": 1.35,
 		"horizon_max_distance_m": 4500.0,
-		"camera_far_m": 4500.0,
+		"camera_far_m": 4800.0,
 		"hlod_distances_m": [110.0, 320.0, 1100.0],
 		"monumental_horizon_m": 2200.0,
 		"terrain_stream_radius_chunks": 10,
@@ -188,6 +203,9 @@ const TIER_PROFILES: Dictionary = {
 		"prop_scale_mult": 1.35,
 		"max_draw_calls_budget": 2600,
 		"max_active_triangles_budget": 2600000,
+		"max_near_terrain_triangles_budget": 340000,
+		"max_horizon_triangles_budget": 120000,
+		"max_foliage_triangles_budget": 340000,
 		"p95_budget_ms": 22.0,
 	},
 }
@@ -411,6 +429,18 @@ static func get_all_tier_profiles() -> Dictionary:
 	return out
 
 
+static func get_camera_far_for_tier(tier: String) -> float:
+	var norm: String = normalize_quality_tier(tier)
+	return float((TIER_PROFILES[norm] as Dictionary)["camera_far_m"])
+
+
+static func get_unified_camera_far_table() -> Dictionary:
+	var table: Dictionary = {}
+	for t: String in QUALITY_TIERS:
+		table[t] = float((TIER_PROFILES[t] as Dictionary)["camera_far_m"])
+	return table
+
+
 ## Verifies that every visual quality budget scales monotonically from Low -> Medium -> High -> Ultra.
 static func verify_tier_budget_monotonicity() -> Dictionary:
 	var strict_increasing_keys: Array[String] = [
@@ -434,6 +464,8 @@ static func verify_tier_budget_monotonicity() -> Dictionary:
 		"prop_scale_mult",
 		"max_draw_calls_budget",
 		"max_active_triangles_budget",
+		"max_near_terrain_triangles_budget",
+		"max_foliage_triangles_budget",
 	]
 	var non_decreasing_keys: Array[String] = [
 		"shadow_atlas_size",
@@ -442,6 +474,7 @@ static func verify_tier_budget_monotonicity() -> Dictionary:
 		"shadow_soft_quality",
 		"water_refraction_strength_scale",
 		"msaa_3d",
+		"max_horizon_triangles_budget",
 	]
 
 	var violations: Array[String] = []
@@ -477,11 +510,20 @@ static func verify_tier_budget_monotonicity() -> Dictionary:
 			if not (db > da):
 				violations.append("hlod_distances_m[%d] not strictly increasing: %s(%.1f) -> %s(%.1f)" % [ring_i, ta, da, tb, db])
 
+	# Verify v0.5.0 unified far plane covers Ring 3 alpine mountains on High (>= 3800m) and Cordillera on Ultra (>= 4500m)
+	var high_far: float = float((TIER_PROFILES["High"] as Dictionary)["camera_far_m"])
+	var ultra_far: float = float((TIER_PROFILES["Ultra"] as Dictionary)["camera_far_m"])
+	if high_far < 3800.0:
+		violations.append("High camera_far_m(%.1f) must be >= 3800.0" % high_far)
+	if ultra_far < 4500.0:
+		violations.append("Ultra camera_far_m(%.1f) must be >= 4500.0" % ultra_far)
+
 	return {
 		"ok": violations.is_empty(),
 		"violations": violations,
 		"checked_strict_keys": strict_increasing_keys.size() + 3,
 		"checked_non_decreasing_keys": non_decreasing_keys.size(),
+		"camera_far_table": get_unified_camera_far_table(),
 	}
 
 
@@ -589,17 +631,39 @@ func apply_quality_tier(tier: String, notify_hud: bool = true) -> Dictionary:
 		applied_targets["world_stream"] = true
 
 	# 5. TerrainStreamer chunk stream radius, foliage draw distance & 4-Ring Horizon density
+	var horizon_applied: bool = false
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		var cam_pos_t: Vector3 = _get_reference_camera_pos()
-		if _terrain_streamer.has_method("update_around"):
+		var v5_terrain_active: bool = (
+			_terrain_streamer.has_method("is_relief_v5_active")
+			and bool(_terrain_streamer.call("is_relief_v5_active"))
+		)
+		if v5_terrain_active:
+			if _terrain_streamer.has_method("set_relief_quality_tier"):
+				_terrain_streamer.call("set_relief_quality_tier", norm)
+			elif _terrain_streamer.has_method("set_quality_tier"):
+				_terrain_streamer.call("set_quality_tier", norm)
+		elif _terrain_streamer.has_method("update_around"):
 			_terrain_streamer.call("update_around", cam_pos_t, norm)
 		applied_targets["foliage_nodes_updated"] = _apply_foliage_draw_distance(_terrain_streamer, profile)
 		if _terrain_streamer.has_method("get_horizon"):
 			var hor_v: Variant = _terrain_streamer.call("get_horizon")
 			if hor_v is Node and is_instance_valid(hor_v):
 				_apply_horizon_visual_budget(hor_v as Node, profile)
-				applied_targets["horizon"] = true
+				horizon_applied = true
 		applied_targets["terrain_streamer"] = true
+	if not horizon_applied and _world_root != null and is_instance_valid(_world_root) and _world_root.has_method("get_v5_horizon"):
+		var v5_hor_v: Variant = _world_root.call("get_v5_horizon")
+		if v5_hor_v is Node and is_instance_valid(v5_hor_v):
+			_apply_horizon_visual_budget(v5_hor_v as Node, profile)
+			horizon_applied = true
+	applied_targets["horizon"] = horizon_applied
+
+	# 5b. Optional v0.5 Habitat visual LOD/density scaling (strictly preserves authoritative instance IDs)
+	if _world_root != null and is_instance_valid(_world_root):
+		var ml_node: Node = _world_root.find_child("SeedMicroLandscapeRuntime", true, false)
+		if ml_node != null and is_instance_valid(ml_node) and ml_node.has_method("set_habitat_quality_tier"):
+			ml_node.call("set_habitat_quality_tier", norm)
 
 	# 6. Atmosphere / Weather controller volumetric fog & precipitation particle ratio
 	if _atmosphere_weather != null and is_instance_valid(_atmosphere_weather):
@@ -712,6 +776,10 @@ func sample_telemetry(opts: Dictionary = {}) -> Dictionary:
 		"engine_render_triangles": engine_triangles,
 		"scene_estimated_draw_calls": est_draw_calls,
 		"scene_estimated_triangles": est_triangles,
+		"near_terrain_triangles": int(scene_counts["near_terrain_triangles"]),
+		"horizon_triangles": int(scene_counts["horizon_triangles"]),
+		"foliage_triangles": int(scene_counts["foliage_triangles"]),
+		"camera_far_m": float(profile["camera_far_m"]),
 		"active_chunks": int(scene_counts["active_chunks"]),
 		"hydrated_glbs": int(scene_counts["hydrated_glbs"]),
 		"multimesh_instances": int(scene_counts["multimesh_instances"]),
@@ -725,6 +793,9 @@ func sample_telemetry(opts: Dictionary = {}) -> Dictionary:
 			"draw_calls_limit": max_draws,
 			"active_triangles_ok": tris_ok,
 			"active_triangles_limit": max_tris,
+			"near_terrain_triangles_limit": int(profile.get("max_near_terrain_triangles_budget", 250000)),
+			"horizon_triangles_limit": int(profile.get("max_horizon_triangles_budget", 120000)),
+			"foliage_triangles_limit": int(profile.get("max_foliage_triangles_budget", 250000)),
 			"frame_ms_p95_ok": frame_ok,
 			"frame_ms_p95_limit": p95_budget_ms,
 			"orphan_delta_ok": orphans_ok,
@@ -944,6 +1015,8 @@ func _apply_prop_visibility_range(dresser_node: Node, profile: Dictionary) -> in
 
 func _apply_horizon_visual_budget(horizon_node: Node, profile: Dictionary) -> void:
 	var h_max_m: float = float(profile["horizon_max_distance_m"])
+	var far_m: float = float(profile["camera_far_m"])
+	var eff_vis_end_m: float = maxf(h_max_m, far_m)
 	var h_root_v: Variant = horizon_node.call("get_horizon_root") if horizon_node.has_method("get_horizon_root") else horizon_node
 	if not (h_root_v is Node) or not is_instance_valid(h_root_v):
 		return
@@ -954,8 +1027,8 @@ func _apply_horizon_visual_budget(horizon_node: Node, profile: Dictionary) -> vo
 			continue
 		if cur is GeometryInstance3D:
 			var gi: GeometryInstance3D = cur as GeometryInstance3D
-			gi.visibility_range_end = h_max_m
-			gi.visibility_range_end_margin = 96.0
+			gi.visibility_range_end = eff_vis_end_m
+			gi.visibility_range_end_margin = 128.0
 			# Ring 3 is ultra-far alpine range (1600m..4500m); toggle cleanly if beyond Low budget
 			if cur.name.contains("Ring3") or (cur.get_parent() != null and cur.get_parent().name.contains("Ring3")):
 				gi.visible = (h_max_m > 1600.0)
@@ -1038,6 +1111,53 @@ static func _percentile_sorted(sorted_vals: Array[float], p: float) -> float:
 	return sorted_vals[idx]
 
 
+func _is_horizon_mesh_node(node: Node) -> bool:
+	var cur: Node = node
+	while cur != null:
+		if cur.has_meta("relief_category") and str(cur.get_meta("relief_category", "")) == "horizon":
+			return true
+		var nname: String = str(cur.name)
+		if nname == "ContinuousHorizon4Ring" or nname.begins_with("HorizonRing") or nname == "TerrainSkirtMesh":
+			return true
+		cur = cur.get_parent()
+	return false
+
+
+func _is_near_terrain_mesh_node(node: Node) -> bool:
+	var cur: Node = node
+	while cur != null:
+		if cur.has_meta("relief_category") and str(cur.get_meta("relief_category", "")) == "terrain":
+			return true
+		var nname: String = str(cur.name)
+		if nname == "SeedTerrainStreamer" or nname == "ProceduralTerrainChunks" or nname.begins_with("TerrainChunk_") or nname == "VoxelSurfaceMesh":
+			return true
+		cur = cur.get_parent()
+	return false
+
+
+func _is_foliage_mesh_node(node: Node) -> bool:
+	var cur: Node = node
+	while cur != null:
+		if cur.has_meta("relief_category") and str(cur.get_meta("relief_category", "")) == "foliage":
+			return true
+		var lname: String = str(cur.name).to_lower()
+		if lname.contains("habitat") or lname.contains("foliage") or lname.contains("tree") or lname.contains("grass") or lname.contains("shrub") or lname.contains("flora") or lname.contains("canopy"):
+			return true
+		cur = cur.get_parent()
+	return false
+
+
+func _is_skyline_or_monumental_node(node: Node) -> bool:
+	var cur: Node = node
+	while cur != null:
+		if bool(cur.get_meta("skyline_silhouette_protected", false)) or bool(cur.get_meta("hlod_monumental", false)):
+			return true
+		if str(cur.name) == "HeroLandmarks":
+			return true
+		cur = cur.get_parent()
+	return false
+
+
 func _collect_scene_accounting(profile: Dictionary) -> Dictionary:
 	var active_chunks: int = 0
 	var hydrated_glbs: int = 0
@@ -1045,6 +1165,9 @@ func _collect_scene_accounting(profile: Dictionary) -> Dictionary:
 	var mm_instances: int = 0
 	var est_draw_calls: int = 0
 	var est_triangles: int = 0
+	var near_terrain_triangles: int = 0
+	var horizon_triangles: int = 0
+	var foliage_triangles: int = 0
 
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		if _terrain_streamer.has_method("get_chunk_count"):
@@ -1055,9 +1178,11 @@ func _collect_scene_accounting(profile: Dictionary) -> Dictionary:
 
 	var cam_pos: Vector3 = _get_reference_camera_pos()
 	var far_clip_m: float = float(profile["camera_far_m"])
+	var monumental_far_m: float = float(profile["monumental_horizon_m"])
 	var hlod_dists: Array = profile.get("hlod_distances_m", [72.0, 220.0, 650.0]) as Array
 	var lod0_m: float = float(hlod_dists[0]) if hlod_dists.size() > 0 else 72.0
 	var lod1_m: float = float(hlod_dists[1]) if hlod_dists.size() > 1 else 220.0
+	var lod2_m: float = float(hlod_dists[2]) if hlod_dists.size() > 2 else 650.0
 
 	var has_cam_dir: bool = _camera != null and is_instance_valid(_camera) and _camera.is_inside_tree()
 	var cam_fwd: Vector3 = -_camera.global_transform.basis.z.normalized() if has_cam_dir else Vector3(0.0, 0.0, -1.0)
@@ -1121,14 +1246,19 @@ func _collect_scene_accounting(profile: Dictionary) -> Dictionary:
 								lod_ratio = clampf(vis_end / 1200.0, 0.06, 0.18) if vis_end > 0.0 else 0.12
 							else:
 								lod_ratio = clampf(0.40 - (dist_m / maxf(foliage_lod1_m, 28.0)) * 0.26, 0.12, 0.40)
-							est_triangles += int(round(float(mesh_tris * visible_inst) * lod_ratio))
+							var added_mm_tris: int = int(round(float(mesh_tris * visible_inst) * lod_ratio))
+							est_triangles += added_mm_tris
+							if _is_foliage_mesh_node(mmi):
+								foliage_triangles += added_mm_tris
 			elif cur is MeshInstance3D:
 				var mi: MeshInstance3D = cur as MeshInstance3D
 				if mi.mesh != null:
 					var pos_m: Vector3 = mi.global_position if mi.is_inside_tree() else mi.position
 					var is_origin_ring: bool = pos_m.length_squared() < 1.0 and cam_pos.length_squared() > 100.0
 					var dist_mi: float = 0.0 if is_origin_ring else cam_pos.distance_to(pos_m)
-					var vis_limit: float = mi.visibility_range_end if mi.visibility_range_end > 0.0 else far_clip_m
+					var is_hz_mi: bool = _is_horizon_mesh_node(mi)
+					var default_vis_limit: float = far_clip_m if is_hz_mi else (monumental_far_m if _is_skyline_or_monumental_node(mi) else lod2_m)
+					var vis_limit: float = mi.visibility_range_end if mi.visibility_range_end > 0.0 else default_vis_limit
 					var in_dist_mi: bool = is_origin_ring or (dist_mi <= vis_limit + mi.visibility_range_end_margin)
 					var in_frustum_mi: bool = true
 					if not is_origin_ring and dist_mi > 24.0:
@@ -1142,11 +1272,20 @@ func _collect_scene_accounting(profile: Dictionary) -> Dictionary:
 						var mi_ratio: float = 0.48
 						if is_origin_ring:
 							mi_ratio = clampf(half_hfov_rad / PI, 0.22, 0.32) * 0.50
+						elif dist_mi > lod2_m:
+							mi_ratio = 0.06
 						elif dist_mi > lod1_m:
 							mi_ratio = 0.12
 						elif dist_mi > lod0_m:
 							mi_ratio = 0.22
-						est_triangles += int(round(float(raw_tris) * mi_ratio))
+						var added_mi_tris: int = int(round(float(raw_tris) * mi_ratio))
+						est_triangles += added_mi_tris
+						if is_hz_mi:
+							horizon_triangles += added_mi_tris
+						elif _is_near_terrain_mesh_node(mi):
+							near_terrain_triangles += added_mi_tris
+						elif _is_foliage_mesh_node(mi):
+							foliage_triangles += added_mi_tris
 
 			for child: Node in cur.get_children():
 				stack.append(child)
@@ -1158,6 +1297,9 @@ func _collect_scene_accounting(profile: Dictionary) -> Dictionary:
 		"multimesh_instances": mm_instances,
 		"estimated_draw_calls": est_draw_calls,
 		"estimated_triangles": est_triangles,
+		"near_terrain_triangles": near_terrain_triangles,
+		"horizon_triangles": horizon_triangles,
+		"foliage_triangles": foliage_triangles,
 	}
 
 

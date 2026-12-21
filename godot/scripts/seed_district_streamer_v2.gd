@@ -56,9 +56,10 @@ const THRASH_REVERSAL_WINDOW_S: float = 2.5
 const HORIZON_DETAIL_CULL_EXTENT_M: float = 6.5
 const HORIZON_SILHOUETTE_MIN_PARTS: int = 3
 const HORIZON_SILHOUETTE_MAX_PARTS: int = 5
+const SKYLINE_PROTECTED_HORIZON_M: float = 2600.0
 
 const QUALITY_HORIZON_MAX_M: Dictionary = {
-	"Low": 950.0,
+	"Low": 650.0,
 	"Medium": 1300.0,
 	"High": 1650.0,
 	"Ultra": 2200.0,
@@ -88,6 +89,7 @@ var _hydrator: RefCounted = null
 var _attached: bool = false
 var _initialized_pass: bool = false
 var _quality_tier: String = "High"
+var _tier_just_changed: bool = false
 var _horizon_max_m: float = 1650.0
 var _sim_clock_s: float = 0.0
 var _last_camera_pos: Vector3 = Vector3.ZERO
@@ -112,6 +114,9 @@ var _loaded_props: int = 0
 var _active_colliders: int = 0
 var _active_fixtures: int = 0
 var _monumental_visible: int = 0
+var _skyline_protected_total: int = 0
+var _skyline_protected_visible: int = 0
+var _skyline_protected_ids: Array[String] = []
 var _stream_switches: int = 0
 var _thrash_count: int = 0
 var _current_draw_calls: int = 0
@@ -144,6 +149,7 @@ func detach_and_clear() -> void:
 	_hydrator = null
 	_attached = false
 	_initialized_pass = false
+	_tier_just_changed = false
 	_sim_clock_s = 0.0
 	_last_camera_pos = Vector3.ZERO
 	_primary_zone = "Zone C"
@@ -161,6 +167,9 @@ func detach_and_clear() -> void:
 	_active_colliders = 0
 	_active_fixtures = 0
 	_monumental_visible = 0
+	_skyline_protected_total = 0
+	_skyline_protected_visible = 0
+	_skyline_protected_ids.clear()
 	_stream_switches = 0
 	_thrash_count = 0
 	_current_draw_calls = 0
@@ -232,7 +241,10 @@ func attach_to_world(
 
 
 func set_quality_tier(quality_tier: String) -> String:
+	var prev_tier: String = _quality_tier
 	_apply_quality_tier(quality_tier)
+	if _quality_tier != prev_tier:
+		_tier_just_changed = true
 	if _attached and _initialized_pass:
 		update_streaming(_last_camera_pos, _quality_tier, 0.0)
 	return _quality_tier
@@ -258,6 +270,72 @@ func get_zone_state(zone_id: String) -> Dictionary:
 
 func get_switch_history() -> Array[Dictionary]:
 	return _switch_history.duplicate(true)
+
+
+## Audits all Citadel skyline-protected landmarks (L17-L20, twin bell spires, crown towers,
+## outer keep silhouettes) and their protected spire/tower sub-meshes in the live scene tree.
+func get_skyline_protected_audit() -> Dictionary:
+	var records_out: Array[Dictionary] = []
+	var total_landmarks: int = 0
+	var visible_landmarks: int = 0
+	var protected_meshes_total: int = 0
+	var protected_meshes_visible: int = 0
+	var missing_ids: Array[String] = []
+
+	for rec: Dictionary in _building_records:
+		if not bool(rec.get("is_skyline_protected", false)):
+			continue
+		var bnode_var: Variant = rec.get("node", null)
+		if bnode_var == null or not is_instance_valid(bnode_var):
+			continue
+		var bnode: Node3D = bnode_var as Node3D
+		var lid: String = str(rec.get("landmark_id", ""))
+		total_landmarks += 1
+		var is_vis: bool = bnode.visible
+		if is_vis:
+			visible_landmarks += 1
+		else:
+			missing_ids.append(lid if not lid.is_empty() else str(bnode.name))
+
+		var chosen_tier: int = int(rec.get("active_tier", 0))
+		var part_dict: Dictionary = {}
+		if bool(rec.get("has_explicit_lods", false)):
+			var dmap: Dictionary = rec.get("detail_by_tier", {}) as Dictionary
+			part_dict = dmap.get(chosen_tier, {}) as Dictionary
+		else:
+			part_dict = rec.get("fallback_detail", {}) as Dictionary
+
+		var pnodes: Array = part_dict.get("protected_nodes", []) as Array
+		var lm_pm_total: int = 0
+		var lm_pm_vis: int = 0
+		for pm_raw: Variant in pnodes:
+			if pm_raw is MeshInstance3D and is_instance_valid(pm_raw):
+				lm_pm_total += 1
+				protected_meshes_total += 1
+				if (pm_raw as MeshInstance3D).visible and is_vis:
+					lm_pm_vis += 1
+					protected_meshes_visible += 1
+
+		records_out.append({
+			"name": str(bnode.name),
+			"landmark_id": lid,
+			"zone_id": str(rec.get("zone_id", "")),
+			"visible": is_vis,
+			"active_tier": chosen_tier,
+			"protected_meshes_total": lm_pm_total,
+			"protected_meshes_visible": lm_pm_vis,
+		})
+
+	return {
+		"total_landmarks": total_landmarks,
+		"visible_landmarks": visible_landmarks,
+		"all_landmarks_visible": total_landmarks > 0 and visible_landmarks == total_landmarks,
+		"protected_meshes_total": protected_meshes_total,
+		"protected_meshes_visible": protected_meshes_visible,
+		"all_protected_meshes_visible": protected_meshes_total == protected_meshes_visible,
+		"missing_ids": missing_ids,
+		"records": records_out,
+	}
 
 
 func get_metrics() -> Dictionary:
@@ -293,6 +371,9 @@ func get_metrics() -> Dictionary:
 		"active_colliders": _active_colliders,
 		"active_fixtures": _active_fixtures,
 		"monumental_visible": _monumental_visible,
+		"skyline_protected_total": _skyline_protected_total,
+		"skyline_protected_visible": _skyline_protected_visible,
+		"skyline_protected_ids": _skyline_protected_ids.duplicate(),
 		"stream_switches": _stream_switches,
 		"thrash_count": _thrash_count,
 		"current_draw_calls": _current_draw_calls,
@@ -356,8 +437,11 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 		return get_metrics()
 
 	var clean_tier: String = quality_tier.strip_edges()
+	var tier_changed: bool = _tier_just_changed
 	if not clean_tier.is_empty() and clean_tier != _quality_tier:
 		_apply_quality_tier(clean_tier)
+		tier_changed = true
+	_tier_just_changed = false
 
 	var dt: float = clampf(delta, 0.0, 0.25)
 	_sim_clock_s += dt
@@ -403,12 +487,13 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 
 			# Boundary thrashing = reversing residency direction on the same zone without
 			# traveling at least the 35m hysteresis band distance since the prior switch.
-			if prev_dir != 0 and new_dir == -prev_dir and path_travel_m < HYSTERESIS_BAND_M - 0.5:
+			# User-initiated quality tier changes alter _horizon_max_m and are NOT spatial thrashing.
+			if not tier_changed and prev_dir != 0 and new_dir == -prev_dir and path_travel_m < HYSTERESIS_BAND_M - 0.5:
 				_thrash_count += 1
 
 			z["residency"] = next_res
 			z["last_switch_time_s"] = _sim_clock_s
-			z["last_switch_dir"] = new_dir
+			z["last_switch_dir"] = 0 if tier_changed else new_dir
 			z["last_switch_pos"] = camera_pos
 			z["path_travel_since_switch_m"] = 0.0
 			z["switch_count"] = int(z.get("switch_count", 0)) + 1
@@ -437,11 +522,13 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 	# 2. Apply single-LOD visibility & collider residency to all indexed buildings
 	var vis_buildings: int = 0
 	var vis_monumental: int = 0
+	var vis_skyline_protected: int = 0
 	var active_cols: int = 0
 	var dc_terrain: int = 1 # CapitalTerraceMesh is strictly 1 batched draw call
 	var dc_buildings: int = 0
 	var dc_props: int = 0
 	var dc_multimesh: int = 0
+	var skyline_limit_m: float = maxf(_horizon_max_m + HYSTERESIS_BAND_M, SKYLINE_PROTECTED_HORIZON_M)
 
 	for rec: Dictionary in _building_records:
 		var bnode_var: Variant = rec.get("node", null)
@@ -452,6 +539,7 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 		var z: Dictionary = _zones.get(zid, {}) as Dictionary
 		var z_res: int = int(z.get("residency", RESIDENCY_HORIZON))
 		var is_mon: bool = bool(rec.get("is_monumental", false))
+		var is_skyline: bool = bool(rec.get("is_skyline_protected", false))
 		var bpos: Vector3 = rec.get("pos", bnode.position) as Vector3
 		var dist_3d: float = camera_pos.distance_to(bpos)
 
@@ -468,7 +556,7 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 					target_lod = 1
 					silhouette_only = true
 					enable_col = dist_3d <= ACTIVE_RADIUS_M + HYSTERESIS_BAND_M
-				elif is_mon and dist_3d <= _horizon_max_m + HYSTERESIS_BAND_M:
+				elif (is_mon and dist_3d <= _horizon_max_m + HYSTERESIS_BAND_M) or (is_skyline and dist_3d <= skyline_limit_m):
 					target_lod = 2
 					silhouette_only = true
 					enable_col = false
@@ -481,7 +569,7 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 					target_lod = 1
 					silhouette_only = dist_3d > ACTIVE_RADIUS_M
 					enable_col = dist_3d <= ACTIVE_RADIUS_M + HYSTERESIS_BAND_M
-				elif is_mon and dist_3d <= _horizon_max_m + HYSTERESIS_BAND_M:
+				elif (is_mon and dist_3d <= _horizon_max_m + HYSTERESIS_BAND_M) or (is_skyline and dist_3d <= skyline_limit_m):
 					target_lod = 2
 					silhouette_only = true
 					enable_col = false
@@ -489,14 +577,14 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 					target_lod = -1
 					enable_col = false
 			RESIDENCY_HORIZON:
-				if is_mon and dist_3d <= _horizon_max_m + HYSTERESIS_BAND_M:
+				if (is_mon and dist_3d <= _horizon_max_m + HYSTERESIS_BAND_M) or (is_skyline and dist_3d <= skyline_limit_m):
 					target_lod = 2
 					silhouette_only = true
 				else:
 					target_lod = -1
 				enable_col = false
 			_:
-				if is_mon and dist_3d <= _horizon_max_m:
+				if (is_mon and dist_3d <= _horizon_max_m) or (is_skyline and dist_3d <= skyline_limit_m):
 					target_lod = 2
 					silhouette_only = true
 				else:
@@ -512,6 +600,8 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 			if is_mon:
 				vis_monumental += 1
 				z["monumental_visible"] = int(z.get("monumental_visible", 0)) + 1
+			if is_skyline:
+				vis_skyline_protected += 1
 			z["buildings_visible"] = int(z.get("buildings_visible", 0)) + 1
 			dc_buildings += _estimate_building_draw_calls(rec, chosen_tier, silhouette_only)
 		z["colliders_active"] = int(z.get("colliders_active", 0)) + cols_enabled_now
@@ -603,6 +693,7 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 	_active_colliders = active_cols
 	_active_fixtures = active_fix
 	_monumental_visible = vis_monumental
+	_skyline_protected_visible = vis_skyline_protected
 	_current_draw_calls = est_draw_calls
 	_last_draw_call_breakdown = {
 		"terrain": dc_terrain,
@@ -793,6 +884,9 @@ func _index_world_stream_scene_graph() -> void:
 	_prop_records.clear()
 	_multimesh_records.clear()
 	_fixture_zone_map.clear()
+	_skyline_protected_total = 0
+	_skyline_protected_visible = 0
+	_skyline_protected_ids.clear()
 
 	# 1. Hero Landmarks (L01..L20) — all monumental skyline silhouettes!
 	var landmarks_root: Node = _world_stream.get_node_or_null("HeroLandmarks")
@@ -897,6 +991,16 @@ func _register_building_node(bnode: Node3D, is_monumental: bool, zone_override: 
 	if zid.is_empty() or not _zones.has(zid):
 		zid = resolve_zone_for_position(pos)
 
+	var landmark_id: String = MegacityHlod.extract_landmark_id(bnode)
+	var is_skyline_protected: bool = MegacityHlod.is_skyline_protected_landmark(bnode)
+	if is_skyline_protected:
+		MegacityHlod.tag_skyline_protected_node(bnode, landmark_id)
+		is_monumental = true
+		_skyline_protected_total += 1
+		var tag_id: String = landmark_id if not landmark_id.is_empty() else str(bnode.name)
+		if not _skyline_protected_ids.has(tag_id):
+			_skyline_protected_ids.append(tag_id)
+
 	var lod_map: Dictionary = _extract_lod_groups(bnode)
 	var has_explicit_lods: bool = (
 		not (lod_map[0] as Array).is_empty()
@@ -913,17 +1017,19 @@ func _register_building_node(bnode: Node3D, is_monumental: bool, zone_override: 
 	}
 	var fallback_dc: int = maxi(_count_mesh_draw_calls_recursive(bnode), 1)
 	var detail_meshes_by_tier: Dictionary = {
-		0: _partition_horizon_detail_meshes(lod_map[0] as Array),
-		1: _partition_horizon_detail_meshes(lod_map[1] as Array),
-		2: _partition_horizon_detail_meshes(lod_map[2] as Array),
+		0: _partition_horizon_detail_meshes(lod_map[0] as Array, is_skyline_protected),
+		1: _partition_horizon_detail_meshes(lod_map[1] as Array, is_skyline_protected),
+		2: _partition_horizon_detail_meshes(lod_map[2] as Array, is_skyline_protected),
 	}
-	var fallback_detail: Dictionary = _partition_horizon_detail_meshes([bnode])
+	var fallback_detail: Dictionary = _partition_horizon_detail_meshes([bnode], is_skyline_protected)
 
 	_building_records.append({
 		"node": bnode,
 		"zone_id": zid,
 		"pos": pos,
 		"is_monumental": is_monumental,
+		"is_skyline_protected": is_skyline_protected,
+		"landmark_id": landmark_id,
 		"lod0": lod_map[0],
 		"lod1": lod_map[1],
 		"lod2": lod_map[2],
@@ -1183,11 +1289,29 @@ func _estimate_building_draw_calls(rec: Dictionary, chosen_tier: int, silhouette
 	return int(rec.get("fallback_dc", 1))
 
 
-func _partition_horizon_detail_meshes(roots: Array) -> Dictionary:
+func _partition_horizon_detail_meshes(roots: Array, is_skyline_protected: bool = false) -> Dictionary:
 	var all_meshes: Array[Dictionary] = []
 	for r_raw: Variant in roots:
 		if r_raw is Node and is_instance_valid(r_raw):
 			_collect_mesh_extent_entries(r_raw as Node, all_meshes)
+
+	var max_top_y: float = 0.0
+	for entry: Dictionary in all_meshes:
+		var ty: float = float(entry.get("top_y", 0.0))
+		if ty > max_top_y:
+			max_top_y = ty
+
+	var protected_nodes: Array[MeshInstance3D] = []
+	for entry: Dictionary in all_meshes:
+		var mi: MeshInstance3D = entry["node"] as MeshInstance3D
+		var is_prot: bool = (
+			bool(mi.get_meta("skyline_silhouette_protected", false))
+			or bool(mi.get_meta("citadel_spire_protected", false))
+			or (is_skyline_protected and MegacityHlod.is_skyline_critical_mesh(mi, true, max_top_y))
+		)
+		entry["skyline_protected"] = is_prot
+		if is_prot:
+			protected_nodes.append(mi)
 
 	if all_meshes.size() <= HORIZON_SILHOUETTE_MIN_PARTS:
 		var total_dc: int = 0
@@ -1195,6 +1319,7 @@ func _partition_horizon_detail_meshes(roots: Array) -> Dictionary:
 			total_dc += int(entry["surfaces"])
 		return {
 			"detail_nodes": [],
+			"protected_nodes": protected_nodes,
 			"silhouette_dc": maxi(total_dc, 1 if not all_meshes.is_empty() else 0),
 		}
 
@@ -1209,13 +1334,15 @@ func _partition_horizon_detail_meshes(roots: Array) -> Dictionary:
 		var mi: MeshInstance3D = entry["node"] as MeshInstance3D
 		var ext: float = float(entry["extent"])
 		var surf_c: int = int(entry["surfaces"])
-		if idx < HORIZON_SILHOUETTE_MIN_PARTS or (idx < HORIZON_SILHOUETTE_MAX_PARTS and ext >= HORIZON_DETAIL_CULL_EXTENT_M):
+		var keep_skyline: bool = bool(entry.get("skyline_protected", false))
+		if keep_skyline or idx < HORIZON_SILHOUETTE_MIN_PARTS or (idx < HORIZON_SILHOUETTE_MAX_PARTS and ext >= HORIZON_DETAIL_CULL_EXTENT_M):
 			sil_dc += surf_c
 		else:
 			detail_nodes.append(mi)
 
 	return {
 		"detail_nodes": detail_nodes,
+		"protected_nodes": protected_nodes,
 		"silhouette_dc": maxi(sil_dc, 1),
 	}
 
@@ -1224,11 +1351,13 @@ func _collect_mesh_extent_entries(node: Node, out: Array[Dictionary]) -> void:
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null:
-			var sz: Vector3 = mi.mesh.get_aabb().size
+			var aabb: AABB = mi.mesh.get_aabb()
+			var sz: Vector3 = aabb.size
 			var ext: float = maxf(sz.x, maxf(sz.y, sz.z))
 			out.append({
 				"node": mi,
 				"extent": ext,
+				"top_y": mi.position.y + aabb.end.y,
 				"surfaces": maxi(mi.mesh.get_surface_count(), 1),
 			})
 	for child: Node in node.get_children():
@@ -1237,11 +1366,17 @@ func _collect_mesh_extent_entries(node: Node, out: Array[Dictionary]) -> void:
 
 func _apply_detail_mesh_cull(partition: Dictionary, hide_detail: bool) -> void:
 	var details_raw: Variant = partition.get("detail_nodes", [])
-	if not (details_raw is Array):
-		return
-	var want_vis: bool = not hide_detail
-	for m_raw: Variant in (details_raw as Array):
-		if m_raw is MeshInstance3D and is_instance_valid(m_raw):
-			var mi: MeshInstance3D = m_raw as MeshInstance3D
-			if mi.visible != want_vis:
-				mi.visible = want_vis
+	if details_raw is Array:
+		var want_vis: bool = not hide_detail
+		for m_raw: Variant in (details_raw as Array):
+			if m_raw is MeshInstance3D and is_instance_valid(m_raw):
+				var mi: MeshInstance3D = m_raw as MeshInstance3D
+				if mi.visible != want_vis:
+					mi.visible = want_vis
+	var prot_raw: Variant = partition.get("protected_nodes", [])
+	if prot_raw is Array:
+		for p_raw: Variant in (prot_raw as Array):
+			if p_raw is MeshInstance3D and is_instance_valid(p_raw):
+				var pmi: MeshInstance3D = p_raw as MeshInstance3D
+				if not pmi.visible:
+					pmi.visible = true

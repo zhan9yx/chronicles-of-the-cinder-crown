@@ -26,6 +26,30 @@ const PREWARM_LEAD_RATIO: float = 0.18
 const DEFAULT_PHYSICS_RADIUS_M: float = 75.0
 const MAX_RING_INDEX: int = 4
 
+# v0.5.0 Citadel Spire & Skyline Silhouette Protection (WP-050-S)
+const SKYLINE_PROTECTED_LANDMARK_IDS: Array[String] = [
+	"L17",
+	"L18",
+	"L19",
+	"L20",
+]
+const SKYLINE_PART_KEYWORDS: Array[String] = [
+	"spire",
+	"belfry",
+	"bell_tower",
+	"observatory",
+	"crown",
+	"pinnacle",
+	"finial",
+	"crest",
+	"turret",
+	"dome",
+	"lantern_crown",
+	"roof_spire",
+	"outer_keep",
+]
+const SKYLINE_PROTECTED_HORIZON_MIN_M: float = 2600.0
+
 # M1 backwards-compatible per-building HLOD tier constants & state
 const TIER_LOD0: int = 0
 const TIER_LOD1: int = 1
@@ -36,6 +60,7 @@ const TIER_IMPOSTOR: int = 3
 @export var lod1_max_distance: float = 128.0
 @export var lod2_max_distance: float = 320.0
 @export var monumental_lod2_max_distance: float = 0.0
+@export var skyline_protected_max_distance: float = SKYLINE_PROTECTED_HORIZON_MIN_M
 @export var auto_update_active_camera: bool = true
 
 var _cell_states: Dictionary = {}
@@ -47,8 +72,105 @@ var _last_stats: Dictionary = {
 	"lod1": 0,
 	"lod2": 0,
 	"impostor": 0,
+	"skyline_protected_total": 0,
+	"skyline_protected_visible": 0,
 	"thresholds_m": [48.0, 128.0, 320.0],
 }
+
+
+static func extract_landmark_id(node: Node) -> String:
+	if node == null:
+		return ""
+	if node.has_meta("landmark_id"):
+		var raw_id: String = str(node.get_meta("landmark_id", "")).strip_edges().to_upper()
+		if not raw_id.is_empty():
+			return raw_id
+	var nname: String = str(node.name).strip_edges().to_upper()
+	if nname.length() >= 3 and nname[0] == "L":
+		var d1: int = nname.unicode_at(1)
+		var d2: int = nname.unicode_at(2)
+		if d1 >= 48 and d1 <= 57 and d2 >= 48 and d2 <= 57:
+			if nname.length() == 3 or nname[3] == "_" or nname[3] == "-":
+				return nname.substr(0, 3)
+	return ""
+
+
+static func is_skyline_protected_landmark(node: Node) -> bool:
+	if node == null:
+		return false
+	if bool(node.get_meta("skyline_silhouette_protected", false)) or bool(node.get_meta("citadel_spire_protected", false)):
+		return true
+	var lid: String = extract_landmark_id(node)
+	if SKYLINE_PROTECTED_LANDMARK_IDS.has(lid):
+		return true
+	var low_name: String = str(node.name).to_lower()
+	for kw: String in ["twin_bell", "bell_spire", "observatory_spire", "crown_tower", "citadel_keep", "outer_keep", "acropolis_plaza", "citadel_crown", "spire_tower"]:
+		if low_name.contains(kw):
+			return true
+	if str(node.get_meta("district_zone", "")) == "Zone F" and bool(node.get_meta("hlod_monumental", false)):
+		return true
+	return false
+
+
+static func is_skyline_critical_mesh(mi: MeshInstance3D, parent_protected: bool = false, parent_top_y: float = 0.0) -> bool:
+	if mi == null or mi.mesh == null:
+		return false
+	if bool(mi.get_meta("skyline_silhouette_protected", false)) or bool(mi.get_meta("citadel_spire_protected", false)):
+		return true
+	var lname: String = str(mi.name).to_lower()
+	for kw: String in SKYLINE_PART_KEYWORDS:
+		if lname.contains(kw):
+			return true
+	if parent_protected:
+		var aabb: AABB = mi.mesh.get_aabb()
+		var sz: Vector3 = aabb.size
+		var horiz_max: float = maxf(sz.x, sz.z)
+		# Protect slender vertical spires, belfries, crown finials, and uppermost keep crests
+		# without disabling small-prop/interior-trim culling on lower wall/courtyard clutter.
+		if sz.y >= 3.5 and sz.y >= horiz_max * 1.10:
+			return true
+		var local_top_y: float = mi.position.y + aabb.end.y
+		if parent_top_y > 8.0 and local_top_y >= parent_top_y * 0.80 and sz.y >= 2.5:
+			return true
+	return false
+
+
+static func tag_skyline_protected_node(node: Node3D, landmark_id: String = "") -> int:
+	if node == null or not is_instance_valid(node):
+		return 0
+	var resolved_id: String = landmark_id.strip_edges().to_upper()
+	if resolved_id.is_empty():
+		resolved_id = extract_landmark_id(node)
+	node.set_meta("skyline_silhouette_protected", true)
+	node.set_meta("citadel_spire_protected", true)
+	node.set_meta("hlod_monumental", true)
+	if not resolved_id.is_empty() and not node.has_meta("landmark_id"):
+		node.set_meta("landmark_id", resolved_id)
+
+	var meshes: Array[MeshInstance3D] = []
+	var top_y: float = -INF
+	var stack: Array[Node] = [node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.mesh != null:
+				meshes.append(mi)
+				var aabb_top: float = mi.position.y + mi.mesh.get_aabb().end.y
+				if aabb_top > top_y:
+					top_y = aabb_top
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	if top_y < 0.0:
+		top_y = 0.0
+	var tagged: int = 0
+	for mi: MeshInstance3D in meshes:
+		if is_skyline_critical_mesh(mi, true, top_y):
+			mi.set_meta("skyline_silhouette_protected", true)
+			mi.set_meta("citadel_spire_protected", true)
+			tagged += 1
+	return tagged
 
 
 func reset_cell_state(cell_id: String = "") -> void:
@@ -146,7 +268,8 @@ func _is_ring_ready(residency: Dictionary, ring_idx: int) -> bool:
 func choose_ring(projected_error: float, distance: float, residency: Dictionary) -> Dictionary:
 	var safe_res: Dictionary = residency if residency is Dictionary else {}
 	var cell_id: String = str(safe_res.get("cell_id", "default"))
-	var occluded: bool = bool(safe_res.get("occluded", false))
+	var skyline_protected: bool = bool(safe_res.get("skyline_protected", false))
+	var occluded: bool = false if skyline_protected else bool(safe_res.get("occluded", false))
 	var d: float = maxf(0.0, distance)
 	var err: float = maxf(0.0, projected_error)
 
@@ -170,6 +293,9 @@ func choose_ring(projected_error: float, distance: float, residency: Dictionary)
 	if not has_prev:
 		desired_ring = active_ring
 		hysteresis_held = false
+	if skyline_protected:
+		active_ring = mini(active_ring, 3)
+		desired_ring = mini(desired_ring, 3)
 
 	var target_ready: bool = _is_ring_ready(safe_res, desired_ring)
 	var swapped: bool = false
@@ -268,11 +394,13 @@ func _process(_delta: float) -> void:
 		update_for_camera(cam.global_position)
 
 
-func register_building(node: Node3D, is_monumental: bool = false) -> void:
+func register_building(node: Node3D, is_monumental: bool = false, is_skyline_protected: bool = false) -> void:
 	if node == null or not is_instance_valid(node):
 		return
 	var inst_id: int = node.get_instance_id()
 	if _registered_ids.has(inst_id):
+		if is_skyline_protected or is_skyline_protected_landmark(node):
+			protect_skyline_landmark(node)
 		return
 
 	var lod0_nodes: Array[Node3D] = []
@@ -287,7 +415,11 @@ func register_building(node: Node3D, is_monumental: bool = false) -> void:
 		or not lod2_nodes.is_empty()
 		or not impostor_nodes.is_empty()
 	)
-	var monumental_flag: bool = is_monumental or bool(node.get_meta("hlod_monumental", false))
+	var skyline_flag: bool = is_skyline_protected or is_skyline_protected_landmark(node)
+	var landmark_id: String = extract_landmark_id(node)
+	if skyline_flag:
+		tag_skyline_protected_node(node, landmark_id)
+	var monumental_flag: bool = is_monumental or skyline_flag or bool(node.get_meta("hlod_monumental", false))
 
 	var entry: Dictionary = {
 		"id": inst_id,
@@ -298,12 +430,60 @@ func register_building(node: Node3D, is_monumental: bool = false) -> void:
 		"impostor": impostor_nodes,
 		"has_explicit_lods": has_explicit_lods,
 		"is_monumental": monumental_flag,
+		"is_skyline_protected": skyline_flag,
+		"landmark_id": landmark_id,
 		"active_tier": TIER_LOD0,
 	}
 	_entries.append(entry)
 	_registered_ids[inst_id] = true
 	_apply_tier_to_entry(entry, TIER_LOD0)
 	_recompute_stats()
+
+
+func protect_skyline_landmark(node: Node3D, landmark_id: String = "") -> bool:
+	if node == null or not is_instance_valid(node):
+		return false
+	tag_skyline_protected_node(node, landmark_id)
+	var inst_id: int = node.get_instance_id()
+	for entry: Dictionary in _entries:
+		if int(entry["id"]) == inst_id:
+			entry["is_monumental"] = true
+			entry["is_skyline_protected"] = true
+			var lid: String = landmark_id.strip_edges().to_upper()
+			if not lid.is_empty():
+				entry["landmark_id"] = lid
+			_recompute_stats()
+			return true
+	return false
+
+
+func get_skyline_protected_status() -> Dictionary:
+	var total: int = 0
+	var visible_cnt: int = 0
+	var items: Array[Dictionary] = []
+	for entry: Dictionary in _entries:
+		if not bool(entry.get("is_skyline_protected", false)):
+			continue
+		var node_obj: Variant = entry.get("node", null)
+		if node_obj == null or not is_instance_valid(node_obj):
+			continue
+		var bnode: Node3D = node_obj as Node3D
+		total += 1
+		if bnode.visible:
+			visible_cnt += 1
+		items.append({
+			"name": str(bnode.name),
+			"landmark_id": str(entry.get("landmark_id", "")),
+			"visible": bnode.visible,
+			"active_tier": int(entry.get("active_tier", TIER_LOD0)),
+		})
+	return {
+		"total": total,
+		"visible": visible_cnt,
+		"all_visible": total == visible_cnt,
+		"max_distance_m": skyline_protected_max_distance,
+		"items": items,
+	}
 
 
 func unregister_building(node: Node3D) -> void:
@@ -333,6 +513,8 @@ func update_for_camera(cam_pos: Vector3) -> void:
 	var count_lod1: int = 0
 	var count_lod2: int = 0
 	var count_impostor: int = 0
+	var count_skyline_total: int = 0
+	var count_skyline_visible: int = 0
 
 	for entry: Dictionary in _entries:
 		var node_obj: Variant = entry["node"]
@@ -347,12 +529,15 @@ func update_for_camera(cam_pos: Vector3) -> void:
 
 		var bpos: Vector3 = bnode.global_position if bnode.is_inside_tree() else bnode.position
 		var dist: float = cam_pos.distance_to(bpos)
+		var is_skyline: bool = bool(entry.get("is_skyline_protected", false))
 		var effective_lod2_max: float = lod2_max_distance
 		if bool(entry.get("is_monumental", false)) and monumental_lod2_max_distance > effective_lod2_max:
 			effective_lod2_max = monumental_lod2_max_distance
+		if is_skyline:
+			effective_lod2_max = maxf(effective_lod2_max, maxf(skyline_protected_max_distance, SKYLINE_PROTECTED_HORIZON_MIN_M))
 		var tier: int = _classify_distance_with_limit(dist, effective_lod2_max)
 
-		if int(entry["active_tier"]) != tier:
+		if int(entry["active_tier"]) != tier or (is_skyline and not bnode.visible):
 			_apply_tier_to_entry(entry, tier)
 			entry["active_tier"] = tier
 
@@ -366,6 +551,11 @@ func update_for_camera(cam_pos: Vector3) -> void:
 			_:
 				count_impostor += 1
 
+		if is_skyline:
+			count_skyline_total += 1
+			if bnode.visible:
+				count_skyline_visible += 1
+
 		valid_entries.append(entry)
 
 	_entries = valid_entries
@@ -375,6 +565,8 @@ func update_for_camera(cam_pos: Vector3) -> void:
 		"lod1": count_lod1,
 		"lod2": count_lod2,
 		"impostor": count_impostor,
+		"skyline_protected_total": count_skyline_total,
+		"skyline_protected_visible": count_skyline_visible,
 		"thresholds_m": [lod0_max_distance, lod1_max_distance, lod2_max_distance],
 	}
 
@@ -432,12 +624,15 @@ func _collect_lod_children(
 
 func _apply_tier_to_entry(entry: Dictionary, tier: int) -> void:
 	var has_explicit: bool = bool(entry["has_explicit_lods"])
+	var is_skyline: bool = bool(entry.get("is_skyline_protected", false))
 	var bnode: Node3D = entry["node"] as Node3D
 	if bnode == null or not is_instance_valid(bnode):
 		return
 
 	if not has_explicit:
-		bnode.visible = (tier != TIER_IMPOSTOR)
+		bnode.visible = true if is_skyline else (tier != TIER_IMPOSTOR)
+		if is_skyline:
+			_ensure_protected_spire_meshes_visible(bnode)
 		return
 
 	var lod0_list: Array[Node3D] = entry["lod0"] as Array[Node3D]
@@ -475,12 +670,38 @@ func _apply_tier_to_entry(entry: Dictionary, tier: int) -> void:
 		_:
 			if not imp_list.is_empty():
 				show_imp = true
+			elif is_skyline:
+				# Protected Citadel spires & crown silhouettes NEVER vanish when no impostor mesh exists.
+				if not lod2_list.is_empty():
+					show_lod2 = true
+				elif not lod1_list.is_empty():
+					show_lod1 = true
+				elif not lod0_list.is_empty():
+					show_lod0 = true
 
 	_set_nodes_visible(lod0_list, show_lod0)
 	_set_nodes_visible(lod1_list, show_lod1)
 	_set_nodes_visible(lod2_list, show_lod2)
 	_set_nodes_visible(imp_list, show_imp)
 	bnode.visible = show_lod0 or show_lod1 or show_lod2 or show_imp
+	if is_skyline and bnode.visible:
+		var active_group: Array[Node3D] = lod0_list if show_lod0 else (lod1_list if show_lod1 else (lod2_list if show_lod2 else imp_list))
+		for n3: Node3D in active_group:
+			if n3 != null and is_instance_valid(n3):
+				_ensure_protected_spire_meshes_visible(n3)
+
+
+func _ensure_protected_spire_meshes_visible(root_n: Node) -> void:
+	var stack: Array[Node] = [root_n]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if bool(mi.get_meta("skyline_silhouette_protected", false)) or bool(mi.get_meta("citadel_spire_protected", false)):
+				if not mi.visible:
+					mi.visible = true
+		for ch: Node in cur.get_children():
+			stack.append(ch)
 
 
 func _set_nodes_visible(nodes: Array[Node3D], is_vis: bool) -> void:
@@ -494,6 +715,8 @@ func _recompute_stats() -> void:
 	var count_lod1: int = 0
 	var count_lod2: int = 0
 	var count_impostor: int = 0
+	var count_skyline_total: int = 0
+	var count_skyline_visible: int = 0
 	for entry: Dictionary in _entries:
 		match int(entry["active_tier"]):
 			TIER_LOD0:
@@ -504,11 +727,18 @@ func _recompute_stats() -> void:
 				count_lod2 += 1
 			_:
 				count_impostor += 1
+		if bool(entry.get("is_skyline_protected", false)):
+			count_skyline_total += 1
+			var nobj: Variant = entry.get("node", null)
+			if nobj is Node3D and is_instance_valid(nobj) and (nobj as Node3D).visible:
+				count_skyline_visible += 1
 	_last_stats = {
 		"total": _entries.size(),
 		"lod0": count_lod0,
 		"lod1": count_lod1,
 		"lod2": count_lod2,
 		"impostor": count_impostor,
+		"skyline_protected_total": count_skyline_total,
+		"skyline_protected_visible": count_skyline_visible,
 		"thresholds_m": [lod0_max_distance, lod1_max_distance, lod2_max_distance],
 	}

@@ -52,6 +52,15 @@ const V04_VESSEL_HELM_PATH: String = "res://scripts/seed_vessel_helm_controller.
 const V04_WARDROBE_SYNC_PATH: String = "res://scripts/seed_wardrobe_1p_sync.gd"
 const V04_COMBAT_ECOLOGY_PATH: String = "res://scripts/seed_combat_ecology_loop.gd"
 const V04_PERF_TELEMETRY_PATH: String = "res://scripts/seed_perf_telemetry_v2.gd"
+const RELIEF_V5_PLAN_PATH: String = "res://data/capital_relief_v05.json"
+const LEGACY_SITE_PLAN_PATH: String = "res://data/capital_site_plan.json"
+const CITY_NAVIGATION_PATH: String = "res://scripts/city_navigation.gd"
+const HORIZON_SCRIPT_PATH: String = "res://scripts/horizon.gd"
+const DEFAULT_GENERATOR_VERSION: int = 5
+const LEGACY_GENERATOR_VERSION: int = 4
+const RELIEF_V5_SITE_PLAN_VERSION: int = 2
+const LEGACY_SITE_PLAN_VERSION: int = 1
+const V5_SAVE_DIGEST_VERSION: int = 2
 
 const SLUICE_LOCAL_X: float = -1.33
 const SLUICE_LOCAL_Z: float = 0.0
@@ -199,6 +208,28 @@ var _world_seed: int = DEFAULT_WORLD_SEED
 var _world_seed_id: String = "cinder_crown_20261221"
 var _selected_character_id: String = "race_morningstar_human"
 var _save_path: String = QUICKSAVE_DEFAULT_PATH
+
+# v0.5.0 Dual-Version Relief Generator & Versioned Save State (WP-050-S)
+var _generator_version: int = DEFAULT_GENERATOR_VERSION
+var _site_plan_version: int = RELIEF_V5_SITE_PLAN_VERSION
+var _terrain_plan_digest: String = ""
+var _terrain_edit_revision: int = 0
+var _city_layout_revision: int = 1
+var _v5_relief_active: bool = false
+var _v5_plan_json: String = ""
+var _v5_plan_dict: Dictionary = {}
+var _v5_city_solution: Dictionary = {}
+var _v5_protected_volumes: Array = []
+var _v5_relief_edits: Array[Dictionary] = []
+var _world_gen_node: Node = null
+var _v5_horizon: Horizon = null
+var _owns_v5_horizon: bool = false
+var _city_navigation: Node = null
+var _owns_city_navigation: bool = false
+var _v5_aerial_sync_report: Dictionary = {}
+var _v5_aerial_sync_accum: float = 0.0
+var _player_input_enabled: bool = false
+var _v5_init_order_trace: Array[String] = []
 
 # Single authoritative GDExtension runtime + save codec (strictly untyped)
 var _runtime_node: Node = null
@@ -461,10 +492,35 @@ func configure_launch(opts: Dictionary) -> void:
 		_selected_character_id = _normalize_race_id(str(opts["selected_character_id"]))
 	if opts.has("save_path") and not str(opts["save_path"]).is_empty():
 		_save_path = str(opts["save_path"])
+	if opts.has("generator_version"):
+		var gv: int = int(opts["generator_version"])
+		if gv == LEGACY_GENERATOR_VERSION or gv == DEFAULT_GENERATOR_VERSION:
+			_generator_version = gv
+	elif opts.has("generatorVersion"):
+		var gv2: int = int(opts["generatorVersion"])
+		if gv2 == LEGACY_GENERATOR_VERSION or gv2 == DEFAULT_GENERATOR_VERSION:
+			_generator_version = gv2
 
 
 func _ready() -> void:
 	_is_headless = OS.has_feature("headless") or DisplayServer.get_name() == "headless"
+	_player_input_enabled = false
+	_v5_init_order_trace.clear()
+
+	# Step 1 (Frozen Order): Resolve world generator version BEFORE building terrain or city.
+	# If booting directly into a saved game, peek its version header so legacy v0.4 saves
+	# (missing generatorVersion or generatorVersion == 4) strictly stay on the v0.4 path.
+	if bool(_launch_config.get("load_save", false)) and FileAccess.file_exists(_save_path):
+		var peeked: Dictionary = _peek_save_header(_save_path)
+		if bool(peeked.get("ok", false)):
+			var peek_gv: int = int(peeked.get("generatorVersion", LEGACY_GENERATOR_VERSION))
+			if peek_gv == LEGACY_GENERATOR_VERSION or peek_gv == DEFAULT_GENERATOR_VERSION:
+				_generator_version = peek_gv
+			var peek_seed: int = int(peeked.get("world_seed", 0))
+			if peek_seed > 0:
+				_world_seed = peek_seed
+				_world_seed_id = str(peeked.get("world_seed_id", "cinder_crown_%d" % _world_seed))
+	_v5_init_order_trace.append("generator_version_resolved:%d" % _generator_version)
 
 	_init_authoritative_runtime()
 	_init_world_and_ecology()
@@ -485,13 +541,21 @@ func _ready() -> void:
 
 	if bool(_launch_config.get("load_save", false)):
 		var load_res: Dictionary = quick_load(_save_path)
-		if not bool(load_res.get("ok", false)) and hud != null:
-			hud.show_toast("未找到有效存档, 已启动全新世界")
+		if not bool(load_res.get("ok", false)):
+			_place_player_at_district("hydro_mill", false)
+			if hud != null:
+				hud.show_toast("未找到有效存档, 已启动全新世界")
 	else:
 		_place_player_at_district("hydro_mill", false)
+	_v5_init_order_trace.append("quests_characters_edits_restored")
+
+	if _v5_relief_active:
+		_sync_v5_aerial_atmosphere()
 
 	_refresh_hud_panels()
 	_update_environment_and_buffs(0.0)
+	_player_input_enabled = true
+	_v5_init_order_trace.append("player_input_enabled")
 
 
 func _exit_tree() -> void:
@@ -556,6 +620,32 @@ func cleanup() -> void:
 			_terrain_streamer.call("clear_terrain")
 		elif _terrain_streamer.has_method("cleanup"):
 			_terrain_streamer.call("cleanup")
+	if _owns_v5_horizon and _v5_horizon != null and is_instance_valid(_v5_horizon):
+		_v5_horizon.detach_from_world()
+		if _v5_horizon.get_parent() != null:
+			_v5_horizon.get_parent().remove_child(_v5_horizon)
+		_v5_horizon.free()
+	_v5_horizon = null
+	_owns_v5_horizon = false
+	if _owns_city_navigation and _city_navigation != null and is_instance_valid(_city_navigation):
+		if _city_navigation.get_parent() != null:
+			_city_navigation.get_parent().remove_child(_city_navigation)
+		_city_navigation.free()
+	_city_navigation = null
+	_owns_city_navigation = false
+	if _world_gen_node != null and is_instance_valid(_world_gen_node):
+		if _world_gen_node.get_parent() != null:
+			_world_gen_node.get_parent().remove_child(_world_gen_node)
+		_world_gen_node.free()
+	_world_gen_node = null
+	_v5_relief_active = false
+	_v5_plan_dict.clear()
+	_v5_city_solution.clear()
+	_v5_protected_volumes.clear()
+	_v5_relief_edits.clear()
+	_v5_aerial_sync_report.clear()
+	_v5_init_order_trace.clear()
+	_player_input_enabled = false
 	if _audio_director != null and is_instance_valid(_audio_director) and _audio_director.has_method("clear_audio"):
 		_audio_director.call("clear_audio")
 	if _dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("clear_delve"):
@@ -714,6 +804,8 @@ func _init_atmosphere_and_vfx() -> void:
 		vfx_pool.prewarm_kind("hit_spark", 2)
 
 	_init_v02_water_weather_and_vessel()
+	if _v5_relief_active:
+		_sync_v5_aerial_atmosphere()
 
 
 func _init_hydro_mill_systems() -> void:
@@ -1523,6 +1615,11 @@ func _step_combat_and_focus_fx(delta: float) -> void:
 
 func _init_world_and_ecology() -> void:
 	var world_layout: Variant = {}
+	_v5_relief_active = false
+	_v5_plan_dict.clear()
+	_v5_city_solution.clear()
+	_v5_protected_volumes.clear()
+	_v5_relief_edits.clear()
 
 	# 1. Dynamic binding to Track A3 SeedAssetHydrator
 	if ResourceLoader.exists(TRACK_A3_HYDRATOR_PATH):
@@ -1534,7 +1631,56 @@ func _init_world_and_ecology() -> void:
 				if _hydrator.has_method("set_catalog_manifest_path"):
 					_hydrator.call("set_catalog_manifest_path", "res://assets/catalog/catalog_manifest.json")
 
-	# 2. Dynamic binding to Track A3 SeedWorldStream
+	if _generator_version == DEFAULT_GENERATOR_VERSION:
+		world_layout = _init_world_v5_relief_frozen_order()
+	else:
+		world_layout = _init_world_v4_legacy_order()
+
+	# Dynamic binding to Track A3 SeedNpcEcologyRuntime
+	if ResourceLoader.exists(TRACK_A3_ECOLOGY_PATH):
+		var e_res: Resource = ResourceLoader.load(TRACK_A3_ECOLOGY_PATH)
+		if e_res is Script and (e_res as Script).can_instantiate():
+			var e_inst: Variant = (e_res as Script).new()
+			if e_inst is Node:
+				_npc_ecology = e_inst as Node
+				_npc_ecology.name = "SeedNpcEcologyRuntime"
+				ecology_root.add_child(_npc_ecology)
+				if _npc_ecology.has_method("populate_world"):
+					var pop: Variant = _npc_ecology.call("populate_world", _hydrator, _runtime_node, world_layout)
+					if pop is Dictionary:
+						_ecology_pop_cache = pop as Dictionary
+					_using_track_a3_ecology = true
+
+	# Dynamic binding to Track B6-B9 converged living-world runtimes
+	_init_track_b6_audio_director()
+	_init_track_b7_dungeon_delve()
+	_init_track_b8_destruction_and_economy()
+	_init_track_b9_society_director()
+
+	# Dynamic binding to v0.2.0 converged runtimes (Micro-Landscapes, SubsystemHub 39+30, WorldPackSdk)
+	_init_v02_micro_landscape()
+	_init_v02_subsystem_hub()
+	_init_v02_world_pack_sdk()
+
+	# Hydrate & CLOTHE real sculpted voxel Hero Avatar onto PlayerController
+	_hydrate_player_voxel_avatar()
+
+	# Build standalone fallback capital/NPCs only when Track A3 is absent
+	if not _using_track_a3_world:
+		_build_standalone_capital_and_districts()
+	if not _using_track_a3_ecology:
+		_build_standalone_npcs_and_creatures()
+
+
+func _init_world_v4_legacy_order() -> Variant:
+	_site_plan_version = LEGACY_SITE_PLAN_VERSION
+	_terrain_plan_digest = _compute_legacy_site_plan_digest()
+	_terrain_edit_revision = 0
+	_city_layout_revision = 1
+	_v5_relief_active = false
+	var world_layout: Variant = {}
+
+	# 2. Dynamic binding to Track A3 SeedWorldStream (strictly legacy v0.4 path)
 	if ResourceLoader.exists(TRACK_A3_STREAM_PATH):
 		var s_res: Resource = ResourceLoader.load(TRACK_A3_STREAM_PATH)
 		if s_res is Script and (s_res as Script).can_instantiate():
@@ -1550,51 +1696,358 @@ func _init_world_and_ecology() -> void:
 						_using_track_a3_world = true
 						_merge_world_stream_districts(_world_layout_cache)
 						_align_hydro_mill_anchor_to_world(_world_layout_cache)
+						_protect_citadel_skyline_landmarks()
 
-	# 3. Dynamic binding to Track B4 SeedTerrainStreamer (procedural stepped voxel terrain)
+	# 3. Dynamic binding to Track B4 SeedTerrainStreamer (legacy v0.4 stepped voxel terrain)
 	_init_track_b4_terrain_streamer()
 
-	# 3b. Re-ground Hydro-Mill South Coastal Bluff Grove against live SeedTerrainStreamer heights
+	# 3b. Legacy v0.4 post-terrain coastal bluff re-grounding (retained strictly for v0.4 saves)
 	if _using_track_a3_world and _world_stream != null and is_instance_valid(_world_stream) and _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		if _world_stream.has_method("get_hydromill_slice_composer"):
 			var slice_comp: Variant = _world_stream.call("get_hydromill_slice_composer")
 			if slice_comp is Node and is_instance_valid(slice_comp) and (slice_comp as Node).has_method("reground_coastal_bluff_grove"):
 				(slice_comp as Node).call("reground_coastal_bluff_grove", _terrain_streamer)
 
-	# 4. Dynamic binding to Track A3 SeedNpcEcologyRuntime
-	if ResourceLoader.exists(TRACK_A3_ECOLOGY_PATH):
-		var e_res: Resource = ResourceLoader.load(TRACK_A3_ECOLOGY_PATH)
-		if e_res is Script and (e_res as Script).can_instantiate():
-			var e_inst: Variant = (e_res as Script).new()
-			if e_inst is Node:
-				_npc_ecology = e_inst as Node
-				_npc_ecology.name = "SeedNpcEcologyRuntime"
-				ecology_root.add_child(_npc_ecology)
-				if _npc_ecology.has_method("populate_world"):
-					var pop: Variant = _npc_ecology.call("populate_world", _hydrator, _runtime_node, world_layout)
-					if pop is Dictionary:
-						_ecology_pop_cache = pop as Dictionary
-					_using_track_a3_ecology = true
+	return world_layout
 
-	# 5. Dynamic binding to Track B6-B9 converged living-world runtimes
-	_init_track_b6_audio_director()
-	_init_track_b7_dungeon_delve()
-	_init_track_b8_destruction_and_economy()
-	_init_track_b9_society_director()
 
-	# 5b. Dynamic binding to v0.2.0 converged runtimes (Micro-Landscapes, SubsystemHub 39+30, WorldPackSdk)
-	_init_v02_micro_landscape()
-	_init_v02_subsystem_hub()
-	_init_v02_world_pack_sdk()
+## Frozen v0.5.0 Initialization Order (Astra Section 9 Wave 4 / WP-050-S):
+##   1. Load & validate res://data/capital_relief_v05.json (schemaVersion == 2, generatorVersion == 5)
+##   2. Configure shared Rust relief context ONCE (SeedWorldGenNode + MicroLandscape Habitat)
+##   3. Retrieve authoritative city solution ONCE (get_relief_city_solution_v5)
+##   4. Configure city & hydro nodes BEFORE streaming terrain with shared support_fn
+##   5. Configure & stream terrain + install collision + bind Habitat + bind Horizon
+##   6. Sync unified aerial perspective via SeedReliefSkyline.sync_aerial_uniforms (0 double fog)
+func _init_world_v5_relief_frozen_order() -> Variant:
+	var plan_check: Dictionary = _load_and_validate_relief_v5_plan(RELIEF_V5_PLAN_PATH)
+	if not bool(plan_check.get("ok", false)):
+		push_warning("SeedWorldMain: v0.5 relief plan validation failed (%s), falling back to v0.4" % str(plan_check.get("reason", "unknown")))
+		_generator_version = LEGACY_GENERATOR_VERSION
+		return _init_world_v4_legacy_order()
+	_v5_init_order_trace.append("site_plan_validated")
 
-	# 6. Hydrate & CLOTHE real sculpted voxel Hero Avatar onto PlayerController
-	_hydrate_player_voxel_avatar()
+	# 2. Configure shared Rust relief context ONCE (SeedWorldGenNode + MicroLandscape Habitat)
+	var rust_ctx_ok: bool = _init_shared_rust_relief_context_v5()
+	var support_fn: Callable = Callable(self, "sample_relief_support_v5")
+	_init_v5_micro_landscape_habitat(support_fn)
+	_v5_init_order_trace.append("rust_relief_context_configured:%s" % ("ok" if rust_ctx_ok else "fallback"))
 
-	# 7. Build standalone fallback capital/NPCs only when Track A3 is absent
-	if not _using_track_a3_world:
-		_build_standalone_capital_and_districts()
-	if not _using_track_a3_ecology:
-		_build_standalone_npcs_and_creatures()
+	# 3. Retrieve authoritative city solution ONCE
+	_v5_city_solution = {}
+	if _world_gen_node != null and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("get_relief_city_solution_v5"):
+		var raw_sol: Variant = _world_gen_node.call("get_relief_city_solution_v5")
+		if raw_sol is Dictionary:
+			_v5_city_solution = raw_sol as Dictionary
+	_v5_init_order_trace.append("city_solution_retrieved:%s" % ("ok" if bool(_v5_city_solution.get("ok", false)) else "empty"))
+
+	# 4. Configure city & hydro nodes BEFORE streaming terrain (eliminating old city->terrain->resnap hack)
+	var world_layout: Variant = {}
+	if ResourceLoader.exists(TRACK_A3_STREAM_PATH):
+		var s_res: Resource = ResourceLoader.load(TRACK_A3_STREAM_PATH)
+		if s_res is Script and (s_res as Script).can_instantiate():
+			var s_inst: Variant = (s_res as Script).new()
+			if s_inst is Node:
+				_world_stream = s_inst as Node
+				_world_stream.name = "SeedWorldStream"
+				world_stream_root.add_child(_world_stream)
+				var ws_built_by_v5: bool = false
+				if _world_stream.has_method("configure_relief_v5"):
+					var v5_ws_res: Variant = _world_stream.call(
+						"configure_relief_v5",
+						_v5_plan_dict,
+						_v5_city_solution,
+						_hydrator,
+						{
+							"world_gen_node": _world_gen_node,
+							"support_fn": support_fn,
+						}
+					)
+					if v5_ws_res is Dictionary and bool((v5_ws_res as Dictionary).get("ok", false)) and (v5_ws_res as Dictionary).has("hydro_mill_anchor"):
+						world_layout = v5_ws_res
+						ws_built_by_v5 = true
+				if not ws_built_by_v5 and _world_stream.has_method("build_true_scale_world"):
+					world_layout = _world_stream.call("build_true_scale_world", _hydrator, _runtime_node, _quality_tier)
+				if world_layout is Dictionary and bool((world_layout as Dictionary).get("ok", false)):
+					_world_layout_cache = world_layout as Dictionary
+					_using_track_a3_world = true
+					_merge_world_stream_districts(_world_layout_cache)
+					_align_hydro_mill_anchor_to_world(_world_layout_cache)
+
+				# Wire WP-050-R hydro composer, city dresser, and navigation contracts via safe has_method guards
+				# (only configure composer/dresser here if SeedWorldStream did not already configure them with enriched_v5_solution during build)
+				if _world_stream.has_method("get_hydromill_slice_composer"):
+					var hcomp_v: Variant = _world_stream.call("get_hydromill_slice_composer")
+					if hcomp_v is Node and is_instance_valid(hcomp_v) and (hcomp_v as Node).has_method("configure_relief_v5"):
+						var hcomp_already: bool = (hcomp_v as Node).has_method("is_relief_v5_active") and bool((hcomp_v as Node).call("is_relief_v5_active"))
+						if not hcomp_already:
+							(hcomp_v as Node).call("configure_relief_v5", _v5_plan_dict, _v5_city_solution, support_fn)
+				if _world_stream.has_method("get_city_dresser"):
+					var cd_v: Variant = _world_stream.call("get_city_dresser")
+					if cd_v is Node and is_instance_valid(cd_v) and (cd_v as Node).has_method("configure_relief_v5"):
+						var cd_already: bool = (cd_v as Node).has_method("is_relief_v5_active") and bool((cd_v as Node).call("is_relief_v5_active"))
+						if not cd_already:
+							(cd_v as Node).call("configure_relief_v5", _v5_plan_dict, _v5_city_solution, support_fn)
+				_ensure_city_navigation_v5()
+				_protect_citadel_skyline_landmarks()
+	_v5_init_order_trace.append("city_and_hydro_nodes_configured")
+
+	# 5. Configure & stream terrain + install collision + bind Habitat + bind Horizon
+	_init_relief_v5_terrain_and_horizon()
+	_v5_relief_active = true
+	_v5_init_order_trace.append("terrain_habitat_horizon_bound")
+
+	return world_layout
+
+
+func _load_and_validate_relief_v5_plan(plan_path: String) -> Dictionary:
+	if not FileAccess.file_exists(plan_path):
+		return {"ok": false, "reason": "relief_plan_not_found", "path": plan_path}
+	var raw_json: String = FileAccess.get_file_as_string(plan_path)
+	if raw_json.strip_edges().is_empty():
+		return {"ok": false, "reason": "relief_plan_empty", "path": plan_path}
+	var parsed: Variant = JSON.parse_string(raw_json)
+	if not (parsed is Dictionary):
+		return {"ok": false, "reason": "relief_plan_invalid_json", "path": plan_path}
+	var plan: Dictionary = parsed as Dictionary
+	var schema_ver: int = int(plan.get("schemaVersion", 0))
+	var gen_ver: int = int(plan.get("generatorVersion", 0))
+	if schema_ver != RELIEF_V5_SITE_PLAN_VERSION:
+		return {"ok": false, "reason": "invalid_schema_version:%d" % schema_ver}
+	if gen_ver != DEFAULT_GENERATOR_VERSION:
+		return {"ok": false, "reason": "invalid_generator_version:%d" % gen_ver}
+	if not (plan.get("protectedVolumes", null) is Array):
+		return {"ok": false, "reason": "missing_protected_volumes"}
+	var bounds_v: Variant = plan.get("boundsXZ", null)
+	if not (bounds_v is Array) or (bounds_v as Array).size() < 4:
+		return {"ok": false, "reason": "invalid_bounds_xz"}
+
+	_v5_plan_json = raw_json
+	_v5_plan_dict = plan
+	_v5_protected_volumes = (plan.get("protectedVolumes", []) as Array).duplicate(true)
+	_site_plan_version = schema_ver
+	_terrain_plan_digest = _sha256_str(raw_json)
+	_terrain_edit_revision = 0
+	_city_layout_revision = 1
+	return {
+		"ok": true,
+		"schemaVersion": schema_ver,
+		"generatorVersion": gen_ver,
+		"terrainPlanDigest": _terrain_plan_digest,
+		"protected_volume_count": _v5_protected_volumes.size(),
+	}
+
+
+func _compute_legacy_site_plan_digest() -> String:
+	if FileAccess.file_exists(LEGACY_SITE_PLAN_PATH):
+		return _sha256_str(FileAccess.get_file_as_string(LEGACY_SITE_PLAN_PATH))
+	return ""
+
+
+func _init_shared_rust_relief_context_v5() -> bool:
+	var host: Node = runtime_host if runtime_host != null else self
+	if _world_gen_node == null or not is_instance_valid(_world_gen_node):
+		if ClassDB.class_exists(&"SeedWorldGenNode"):
+			var raw_wg: Variant = ClassDB.instantiate(&"SeedWorldGenNode")
+			if raw_wg is Node:
+				_world_gen_node = raw_wg as Node
+				_world_gen_node.name = "SharedSeedWorldGenNode"
+				host.add_child(_world_gen_node)
+	if _world_gen_node == null or not is_instance_valid(_world_gen_node):
+		return false
+	if not _world_gen_node.has_method("configure_relief_v5"):
+		return false
+
+	var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": 2})
+	if not (cfg_v is Dictionary) or not bool((cfg_v as Dictionary).get("ok", false)):
+		push_warning("SeedWorldMain: SeedWorldGenNode.configure_relief_v5 failed: %s" % str(cfg_v))
+		return false
+
+	var cfg: Dictionary = cfg_v as Dictionary
+	var rev_v: Variant = cfg.get("revision", null)
+	if rev_v is Dictionary:
+		var rev_d: Dictionary = rev_v as Dictionary
+		var rust_digest: String = str(rev_d.get("terrain_plan_digest", "")).strip_edges()
+		if rust_digest.length() == 64:
+			_terrain_plan_digest = rust_digest
+		_terrain_edit_revision = int(rev_d.get("terrain_edit_revision", 0))
+		_city_layout_revision = maxi(1, int(rev_d.get("city_layout_revision", 1)))
+	return true
+
+
+func _init_v5_micro_landscape_habitat(support_fn: Callable) -> void:
+	var host: Node3D = world_stream_root if world_stream_root != null else self
+	if _micro_landscape == null or not is_instance_valid(_micro_landscape):
+		var existing: Node = host.get_node_or_null("SeedMicroLandscapeRuntime")
+		if existing is Node3D and is_instance_valid(existing):
+			_micro_landscape = existing as Node3D
+		elif ResourceLoader.exists(V02_MICRO_LANDSCAPE_PATH):
+			var ml_res: Resource = ResourceLoader.load(V02_MICRO_LANDSCAPE_PATH)
+			if ml_res is Script and (ml_res as Script).can_instantiate():
+				var ml_inst: Variant = (ml_res as Script).new()
+				if ml_inst is Node3D:
+					_micro_landscape = ml_inst as Node3D
+					_micro_landscape.name = "SeedMicroLandscapeRuntime"
+					host.add_child(_micro_landscape)
+	if _micro_landscape != null and is_instance_valid(_micro_landscape):
+		if _micro_landscape.has_method("configure_habitat_v5"):
+			_micro_landscape.call("configure_habitat_v5", _world_seed, _v5_plan_json, _hydrator)
+		if _micro_landscape.has_method("set_habitat_support_query") and support_fn.is_valid():
+			_micro_landscape.call("set_habitat_support_query", support_fn)
+		_using_v02_micro_landscape = true
+
+
+func _ensure_city_navigation_v5() -> void:
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_city_navigation"):
+		var nav_v: Variant = _world_stream.call("get_city_navigation")
+		if nav_v is Node and is_instance_valid(nav_v):
+			_city_navigation = nav_v as Node
+			_owns_city_navigation = false
+	if (_city_navigation == null or not is_instance_valid(_city_navigation)) and ResourceLoader.exists(CITY_NAVIGATION_PATH):
+		var nav_res: Resource = ResourceLoader.load(CITY_NAVIGATION_PATH)
+		if nav_res is Script and (nav_res as Script).can_instantiate():
+			var nav_inst: Variant = (nav_res as Script).new()
+			if nav_inst is Node:
+				_city_navigation = nav_inst as Node
+				_city_navigation.name = "CityNavigation"
+				if world_stream_root != null:
+					world_stream_root.add_child(_city_navigation)
+				else:
+					add_child(_city_navigation)
+				_owns_city_navigation = true
+	if _city_navigation != null and is_instance_valid(_city_navigation) and _city_navigation.has_method("configure_relief_v5"):
+		_city_navigation.call("configure_relief_v5", _v5_city_solution)
+
+
+func _protect_citadel_skyline_landmarks() -> void:
+	if _world_stream == null or not is_instance_valid(_world_stream):
+		return
+	var hlod_v: Variant = _world_stream.call("get_hlod") if _world_stream.has_method("get_hlod") else null
+	var hlod: MegacityHlod = hlod_v as MegacityHlod if (hlod_v is MegacityHlod) else null
+	var lms_root: Node = _world_stream.get_node_or_null("HeroLandmarks")
+	if lms_root != null:
+		for ch: Node in lms_root.get_children():
+			if ch is Node3D and MegacityHlod.is_skyline_protected_landmark(ch):
+				var n3: Node3D = ch as Node3D
+				var lid: String = MegacityHlod.extract_landmark_id(n3)
+				if hlod != null:
+					hlod.protect_skyline_landmark(n3, lid)
+				else:
+					MegacityHlod.tag_skyline_protected_node(n3, lid)
+
+
+func _init_relief_v5_terrain_and_horizon() -> void:
+	var spawn_pos: Vector3 = _get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	var host: Node3D = world_stream_root if world_stream_root != null else self
+
+	if ResourceLoader.exists(TRACK_B4_TERRAIN_STREAMER_PATH):
+		var t_res: Resource = ResourceLoader.load(TRACK_B4_TERRAIN_STREAMER_PATH)
+		if t_res is Script and (t_res as Script).can_instantiate():
+			var t_inst: Variant = (t_res as Script).new()
+			if t_inst is Node:
+				_terrain_streamer = t_inst as Node
+				_terrain_streamer.name = "SeedTerrainStreamer"
+				host.add_child(_terrain_streamer)
+
+	var v5_streamer_configured: bool = false
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("configure_relief_v5"):
+		if _v5_horizon == null or not is_instance_valid(_v5_horizon):
+			_v5_horizon = Horizon.new()
+			_v5_horizon.name = "HorizonV5Controller"
+			host.add_child(_v5_horizon)
+			_owns_v5_horizon = true
+		var cfg_t: Variant = _terrain_streamer.call(
+			"configure_relief_v5",
+			_world_gen_node,
+			_v5_plan_dict,
+			_v5_horizon,
+			_micro_landscape,
+			_hydrator,
+			{
+				"seed": _world_seed,
+				"quality_tier": _quality_tier,
+				"plan_json": _v5_plan_json,
+				"env_root": self,
+			}
+		)
+		v5_streamer_configured = (cfg_t is Dictionary and bool((cfg_t as Dictionary).get("ok", false))) or (cfg_t is bool and bool(cfg_t))
+		if v5_streamer_configured:
+			if _terrain_streamer.has_method("stream_relief_around"):
+				_terrain_streamer.call("stream_relief_around", spawn_pos, 1, 2.0)
+			_last_terrain_stream_pos = spawn_pos
+			_last_terrain_tier = _quality_tier
+			_using_track_b4_terrain = true
+			return
+
+	# Fallback when WP-050-Q (`SeedTerrainStreamer.configure_relief_v5`) is not yet merged:
+	# keep near-field terrain collision alive via init_terrain and upgrade Horizon directly
+	# to v0.5 adaptive quadtree relief rings via configure_relief_v5 + rebuild_relief_rings_atomic.
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		var capital_masks: Array = []
+		if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_capital_mask_rects"):
+			var raw_masks: Variant = _world_stream.call("get_capital_mask_rects")
+			if raw_masks is Array:
+				capital_masks = raw_masks as Array
+		if _terrain_streamer.has_method("init_terrain"):
+			_terrain_streamer.call("init_terrain", _world_seed, capital_masks, _quality_tier)
+			if _terrain_streamer.has_method("update_around"):
+				_terrain_streamer.call("update_around", spawn_pos, _quality_tier)
+		_last_terrain_stream_pos = spawn_pos
+		_last_terrain_tier = _quality_tier
+		_using_track_b4_terrain = true
+
+		if _terrain_streamer.has_method("get_horizon"):
+			var hz_v: Variant = _terrain_streamer.call("get_horizon")
+			if hz_v is Horizon and is_instance_valid(hz_v):
+				_v5_horizon = hz_v as Horizon
+				_owns_v5_horizon = false
+
+	if _v5_horizon == null or not is_instance_valid(_v5_horizon):
+		_v5_horizon = Horizon.new()
+		_v5_horizon.name = "HorizonV5Controller"
+		host.add_child(_v5_horizon)
+		_owns_v5_horizon = true
+
+	var hz_parent: Node = _terrain_streamer if (not _owns_v5_horizon and _terrain_streamer != null and is_instance_valid(_terrain_streamer)) else host
+	_v5_horizon.configure_relief_v5(_v5_plan_dict, _world_gen_node, {
+		"seed": _world_seed,
+		"world_root": hz_parent,
+	})
+	_v5_horizon.rebuild_relief_rings_atomic(spawn_pos)
+
+
+func sample_relief_support_v5(x: float, y: float, z: float, max_drop_m: float = 24.0, clearance_m: float = 2.0) -> Dictionary:
+	if _world_gen_node != null and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("sample_support_v5"):
+		if _world_gen_node.has_method("is_relief_v5_configured") and bool(_world_gen_node.call("is_relief_v5_configured")):
+			var res_v: Variant = _world_gen_node.call("sample_support_v5", x, y, z, max_drop_m, clearance_m)
+			if res_v is Dictionary:
+				var res: Dictionary = res_v as Dictionary
+				if not bool(res.get("found", false)):
+					res["ok"] = false
+				return res
+	return {"ok": false, "found": false, "y_m": y}
+
+
+func _sync_v5_aerial_atmosphere() -> Dictionary:
+	var tod_hours: float = fposmod(_world_minutes / 60.0, 24.0)
+	var sun_dir: Vector3 = Vector3(0.42, 0.78, 0.46).normalized()
+	if sun_light != null and is_instance_valid(sun_light):
+		var raw_s: Vector3 = sun_light.global_transform.basis.z
+		if raw_s.length_squared() > 1e-6:
+			sun_dir = raw_s.normalized()
+	var w_mode: Dictionary = WEATHER_MODES[clampi(_weather_index, 0, WEATHER_MODES.size() - 1)]
+	var w_id: String = str(w_mode.get("id", "clear"))
+	var near_start_m: float = 180.0
+	if world_env != null and is_instance_valid(world_env) and world_env.environment != null:
+		if world_env.environment.volumetric_fog_enabled and world_env.environment.volumetric_fog_length > 0.0:
+			near_start_m = clampf(world_env.environment.volumetric_fog_length, 96.0, 320.0)
+	var weather_state: Dictionary = {
+		"preset": "storm" if w_id == "ash_storm" else w_id,
+		"rain_intensity": clampf(float(w_mode.get("rain_rate", 0.0)) * 40.0, 0.0, 1.0),
+		"fog_density": 0.35 if w_id == "ash_storm" else (0.20 if w_id == "rain" else 0.05),
+		"aerial_near_start_m": near_start_m,
+	}
+	_v5_aerial_sync_report = SeedReliefSkyline.sync_aerial_uniforms(self, sun_dir, tod_hours, weather_state)
+	return _v5_aerial_sync_report
 
 
 func _init_track_b4_terrain_streamer() -> void:
@@ -3204,7 +3657,7 @@ func _disconnect_signals() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _cleaned_up:
+	if _cleaned_up or not _player_input_enabled:
 		return
 
 	if event is InputEventMouseMotion and _cursor_locked and player != null and not player.is_ui_focused():
@@ -3777,6 +4230,12 @@ func _step_v02_subsystems(delta: float, day_phase: float) -> void:
 		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
 			world_env.environment.volumetric_fog_enabled = false
 
+	if _v5_relief_active:
+		_v5_aerial_sync_accum += maxf(delta, 0.0)
+		if _v5_aerial_sync_accum >= 0.5:
+			_v5_aerial_sync_accum = 0.0
+			_sync_v5_aerial_atmosphere()
+
 	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
 		_waterfall_volume_mesh.visible = _sluice_open
 
@@ -3847,7 +4306,19 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 		var in_dung: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
 		if not in_dung:
 			var p_pos_t: Vector3 = player.global_position if player != null else cam_pos
-			if p_pos_t.distance_to(_last_terrain_stream_pos) >= 8.0 or _quality_tier != _last_terrain_tier:
+			var moved_far: bool = p_pos_t.distance_to(_last_terrain_stream_pos) >= 8.0 or _quality_tier != _last_terrain_tier
+			if _v5_relief_active and _terrain_streamer.has_method("stream_relief_around"):
+				if _quality_tier != _last_terrain_tier and _terrain_streamer.has_method("set_relief_quality_tier"):
+					_terrain_streamer.call("set_relief_quality_tier", _quality_tier)
+				var need_async_pump: bool = false
+				if not moved_far and _terrain_streamer.has_method("get_relief_streaming_stats"):
+					var rst: Dictionary = _terrain_streamer.call("get_relief_streaming_stats") as Dictionary
+					need_async_pump = int(rst.get("pending_tiles", 0)) > 0 or int(rst.get("staging_tiles", 0)) > 0 or int(rst.get("ready_to_commit", 0)) > 0
+				if moved_far or need_async_pump:
+					_terrain_streamer.call("stream_relief_around", p_pos_t, 1 if moved_far else 0, 2.0)
+					_last_terrain_stream_pos = p_pos_t
+					_last_terrain_tier = _quality_tier
+			elif moved_far:
 				if _terrain_streamer.has_method("update_around"):
 					_terrain_streamer.call("update_around", p_pos_t, _quality_tier)
 					_last_terrain_stream_pos = p_pos_t
@@ -4001,10 +4472,57 @@ func _step_society_schedules(delta: float) -> void:
 			npc["home_yaw"] = float(t_rec.get("target_yaw", npc.get("home_yaw", 0.0)))
 
 
+func apply_relief_edit_v5(edit_dict: Dictionary) -> Dictionary:
+	if _generator_version != DEFAULT_GENERATOR_VERSION or not _v5_relief_active:
+		return {"ok": false, "rejected": true, "reason": "relief_v5_not_active"}
+	var normalized_edit: Dictionary = _normalize_relief_edit_dict(edit_dict)
+	if not bool(normalized_edit.get("ok", false)):
+		return {"ok": false, "rejected": true, "reason": str(normalized_edit.get("reason", "invalid_relief_edit"))}
+	var canonical: Dictionary = normalized_edit["edit"] as Dictionary
+	var rust_arg: Dictionary = _relief_edit_to_rust_arg(canonical)
+
+	var res_v: Variant = null
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("apply_relief_edit_v5"):
+		res_v = _terrain_streamer.call("apply_relief_edit_v5", rust_arg)
+	elif _world_gen_node != null and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("apply_relief_edit_v5"):
+		res_v = _world_gen_node.call("apply_relief_edit_v5", rust_arg)
+	else:
+		return {"ok": false, "rejected": true, "reason": "relief_edit_backend_unavailable"}
+
+	if not (res_v is Dictionary):
+		return {"ok": false, "rejected": true, "reason": "relief_edit_non_dict"}
+	var res: Dictionary = res_v as Dictionary
+	if bool(res.get("ok", false)) and not bool(res.get("rejected", false)):
+		_v5_relief_edits.append(canonical)
+		var rev_v: Variant = res.get("revision", null)
+		if rev_v is Dictionary:
+			_terrain_edit_revision = int((rev_v as Dictionary).get("terrain_edit_revision", _terrain_edit_revision + 1))
+		else:
+			_terrain_edit_revision += 1
+	return res
+
+
 func apply_terrain_crater_edit(world_pos: Vector3, radius_m: float = 2.6, delta_y: float = -0.45) -> Dictionary:
+	if _generator_version == DEFAULT_GENERATOR_VERSION and _v5_relief_active:
+		var v5_edit: Dictionary = {
+			"op_id": _v5_relief_edits.size() + 1,
+			"kind": "fill" if delta_y > 0.0 else "carve",
+			"shape": "sphere",
+			"center_xyz": [world_pos.x, world_pos.y, world_pos.z],
+			"radius_m": maxf(radius_m, 0.5),
+		}
+		var v5_res: Dictionary = apply_relief_edit_v5(v5_edit)
+		if not bool(v5_res.get("ok", false)):
+			return v5_res
+		if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and not _terrain_streamer.has_method("apply_relief_edit_v5") and _terrain_streamer.has_method("apply_terrain_edit"):
+			_terrain_streamer.call("apply_terrain_edit", world_pos, radius_m, delta_y)
+		return v5_res
 	if _terrain_streamer == null or not is_instance_valid(_terrain_streamer) or not _terrain_streamer.has_method("apply_terrain_edit"):
 		return {"ok": false, "reason": "terrain_streamer_unavailable"}
-	return _terrain_streamer.call("apply_terrain_edit", world_pos, radius_m, delta_y) as Dictionary
+	var legacy_res: Dictionary = _terrain_streamer.call("apply_terrain_edit", world_pos, radius_m, delta_y) as Dictionary
+	if bool(legacy_res.get("ok", false)):
+		_terrain_edit_revision = int(legacy_res.get("rev", _terrain_edit_revision + 1))
+	return legacy_res
 
 
 func enter_deepwell_dungeon(floor_index: int = 1) -> Dictionary:
@@ -5632,12 +6150,17 @@ func _place_player_at_district(district_id: String, show_feedback: bool) -> void
 		elif _world_stream.has_method("update_streaming"):
 			_world_stream.call("update_streaming", target["pos"] as Vector3, _quality_tier, 0.0)
 
-	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("update_around"):
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		var in_d: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
 		if not in_d:
-			_terrain_streamer.call("update_around", target["pos"] as Vector3, _quality_tier)
-			_last_terrain_stream_pos = target["pos"] as Vector3
-			_last_terrain_tier = _quality_tier
+			if _v5_relief_active and _terrain_streamer.has_method("stream_relief_around"):
+				_terrain_streamer.call("stream_relief_around", target["pos"] as Vector3, 1, 2.0)
+				_last_terrain_stream_pos = target["pos"] as Vector3
+				_last_terrain_tier = _quality_tier
+			elif _terrain_streamer.has_method("update_around"):
+				_terrain_streamer.call("update_around", target["pos"] as Vector3, _quality_tier)
+				_last_terrain_stream_pos = target["pos"] as Vector3
+				_last_terrain_tier = _quality_tier
 
 	if show_feedback and hud != null:
 		var msg: String = "已快速传送至 %s (%s)" % [str(target["name"]), str(target["subtitle"])]
@@ -5655,63 +6178,41 @@ func _get_district_label(district_id: String) -> String:
 func set_quality_tier(tier: String) -> String:
 	var norm: String = _normalize_tier(tier)
 	_quality_tier = norm
+	# Single authoritative source of truth for camera.far, shadow cascades, and visual budgets (WP-050-S).
+	# Strictly NEVER mutates _generator_version, terrain revision, hydro-mill state, or Rust physics!
+	var profile: Dictionary = SeedPerfTelemetryV2.get_tier_profile(norm)
 
 	if world_env != null and world_env.environment != null:
 		var env: Environment = world_env.environment
-		match norm:
-			"Low":
-				env.ssao_enabled = false
-				env.ssil_enabled = false
-				env.sdfgi_enabled = false
-				env.glow_enabled = false
-				env.volumetric_fog_enabled = false
-			"Medium":
-				env.ssao_enabled = true
-				env.ssil_enabled = false
-				env.sdfgi_enabled = false
-				env.glow_enabled = true
-				env.volumetric_fog_enabled = true
-				env.volumetric_fog_density = 0.010
-			"High":
-				env.ssao_enabled = true
-				env.ssil_enabled = true
-				env.sdfgi_enabled = false
-				env.glow_enabled = true
-				env.volumetric_fog_enabled = true
-				env.volumetric_fog_density = 0.014
-			"Ultra":
-				env.ssao_enabled = true
-				env.ssil_enabled = true
-				env.sdfgi_enabled = not _is_headless
-				env.glow_enabled = true
-				env.volumetric_fog_enabled = true
-				env.volumetric_fog_density = 0.018
+		env.ssao_enabled = bool(profile["ssao_enabled"])
+		env.ssil_enabled = bool(profile["ssil_enabled"])
+		env.sdfgi_enabled = bool(profile["sdfgi_enabled"]) and not _is_headless
+		env.glow_enabled = bool(profile["glow_enabled"])
+		var vf_enabled: bool = bool(profile["volumetric_fog_enabled"])
+		env.volumetric_fog_enabled = vf_enabled
+		if vf_enabled:
+			env.volumetric_fog_length = float(profile["volumetric_fog_length_m"])
+			env.volumetric_fog_detail_spread = float(profile["volumetric_fog_detail_spread"])
+			match norm:
+				"Medium":
+					env.volumetric_fog_density = 0.010
+				"High":
+					env.volumetric_fog_density = 0.014
+				"Ultra":
+					env.volumetric_fog_density = 0.018
 
 	if sun_light != null:
-		match norm:
-			"Low":
-				sun_light.directional_shadow_max_distance = 80.0
-				sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			"Medium":
-				sun_light.directional_shadow_max_distance = 160.0
-				sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			"High":
-				sun_light.directional_shadow_max_distance = 280.0
-				sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-			"Ultra":
-				sun_light.directional_shadow_max_distance = 460.0
-				sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun_light.directional_shadow_max_distance = float(profile["directional_shadow_max_distance_m"])
+		var splits: int = int(profile["directional_shadow_splits"])
+		if splits <= 1:
+			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		elif splits == 2:
+			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		else:
+			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 
 	if player != null and player.camera != null:
-		match norm:
-			"Low":
-				player.camera.far = 420.0
-			"Medium":
-				player.camera.far = 900.0
-			"High":
-				player.camera.far = 1800.0
-			"Ultra":
-				player.camera.far = 3200.0
+		player.camera.far = float(profile["camera_far_m"])
 
 	if waterfall_fog != null:
 		waterfall_fog.visible = (norm != "Low")
@@ -5725,9 +6226,16 @@ func set_quality_tier(tier: String) -> String:
 		_atmosphere_v2.set("quality_tier", norm.to_lower())
 	if _using_v04_perf_telemetry and _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("apply_quality_tier"):
 		_perf_telemetry_v2.call("apply_quality_tier", norm, false)
-	elif _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("update_around"):
-		var cam_p_q: Vector3 = player.global_position if player != null else Vector3(-324.0, 34.0, -468.0)
-		_world_stream.call("update_around", cam_p_q, norm, 0.0)
+	else:
+		if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("update_around"):
+			var cam_p_q: Vector3 = player.global_position if player != null else Vector3(-324.0, 34.0, -468.0)
+			_world_stream.call("update_around", cam_p_q, norm, 0.0)
+		if _v5_relief_active and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("set_relief_quality_tier"):
+			_terrain_streamer.call("set_relief_quality_tier", norm)
+
+	# Re-assert single-pass unified aerial perspective (0 double fog) after tier env update
+	if _v5_relief_active:
+		_sync_v5_aerial_atmosphere()
 
 	quality_tier_changed.emit(norm)
 	if hud != null:
@@ -5835,8 +6343,21 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		if ce_s is Dictionary:
 			combat_ecology_snapshot = (ce_s as Dictionary).duplicate(true)
 
+	var save_gen_ver: int = _generator_version
+	var save_site_ver: int = RELIEF_V5_SITE_PLAN_VERSION if save_gen_ver == DEFAULT_GENERATOR_VERSION else LEGACY_SITE_PLAN_VERSION
+	var save_plan_digest: String = get_terrain_plan_digest()
+	var save_edit_rev: int = get_terrain_edit_revision()
+	var save_city_rev: int = _city_layout_revision
+
 	var state_body: Dictionary = {
-		"schema_version": 1,
+		"schema_version": 2 if save_gen_ver == DEFAULT_GENERATOR_VERSION else 1,
+		"digest_version": V5_SAVE_DIGEST_VERSION,
+		"generatorVersion": save_gen_ver,
+		"sitePlanVersion": save_site_ver,
+		"terrainPlanDigest": save_plan_digest,
+		"terrainEditRevision": save_edit_rev,
+		"cityLayoutRevision": save_city_rev,
+		"relief_edits_v5": _v5_relief_edits.duplicate(true) if save_gen_ver == DEFAULT_GENERATOR_VERSION else [],
 		"world_seed": _world_seed,
 		"world_seed_id": _world_seed_id,
 		"selected_character_id": _selected_character_id,
@@ -5889,7 +6410,7 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		"quality_tier": _quality_tier,
 	}
 
-	var payload_sha: String = _sha256_str(JSON.stringify(state_body))
+	var payload_sha: String = _compute_canonical_save_digest(state_body)
 	var envelope: Dictionary = state_body.duplicate(true)
 	envelope["payload_sha256"] = payload_sha
 	envelope["saved_at_unix"] = int(Time.get_unix_time_from_system())
@@ -5911,14 +6432,20 @@ func quick_save(custom_path: String = "") -> Dictionary:
 
 	if hud != null:
 		hud.show_toast("F5 快速保存成功 (Tick %d | 校验 %s)" % [sim_tick, payload_sha.substr(0, 8)], 2.4)
-		hud.push_log("已保存至 %s (Tick %d, 0 校验错误)。" % [target_path, sim_tick])
+		hud.push_log("已保存至 %s (Tick %d, Gen v%d, 0 校验错误)。" % [target_path, sim_tick, save_gen_ver])
 
 	return {
 		"ok": true,
 		"path": target_path,
+		"generatorVersion": save_gen_ver,
+		"sitePlanVersion": save_site_ver,
+		"terrainPlanDigest": save_plan_digest,
+		"terrainEditRevision": save_edit_rev,
+		"cityLayoutRevision": save_city_rev,
 		"sim_tick": sim_tick,
 		"snapshot_sha256": rt_sha,
 		"payload_sha256": payload_sha,
+		"mill_state_digest": str((state_body["hydro_mill"] as Dictionary).get("mill_state_digest", "")),
 	}
 
 
@@ -5927,22 +6454,60 @@ func quick_load(custom_path: String = "") -> Dictionary:
 	if not FileAccess.file_exists(target_path):
 		if hud != null:
 			hud.show_toast("未找到快速存档: " + target_path)
-		return {"ok": false, "reason": "save_not_found", "path": target_path}
+		return {
+			"ok": false,
+			"rolled_back": false,
+			"reason": "save_not_found",
+			"path": target_path,
+			"preserved_generator_version": _generator_version,
+		}
 
 	var raw_text: String = FileAccess.get_file_as_string(target_path)
-	var parsed: Variant = JSON.parse_string(raw_text)
-	if not (parsed is Dictionary):
-		return {"ok": false, "reason": "corrupt_save_json", "path": target_path}
+	var jp := JSON.new()
+	if jp.parse(raw_text) != OK or not (jp.data is Dictionary):
+		return _make_rollback_failure("corrupt_save_json", "Save file is not a valid JSON object", target_path)
 
-	var env: Dictionary = parsed as Dictionary
+	var env: Dictionary = jp.data as Dictionary
+
+	# Phase 1: ATOMIC CANDIDATE VALIDATION BEFORE MUTATING ANY LIVE WORLD STATE!
+	var cand: Dictionary = _validate_save_candidate(env)
+	if not bool(cand.get("ok", false)):
+		var fail_reason: String = str(cand.get("reason", "candidate_validation_failed"))
+		var fail_detail: String = str(cand.get("error", fail_reason))
+		if hud != null:
+			hud.show_toast("读档校验失败已回滚: " + fail_reason, 2.8)
+		return _make_rollback_failure(fail_reason, fail_detail, target_path)
+
+	# Phase 2: COMMIT VALIDATED CANDIDATE TO LIVE WORLD
+	var target_gen_ver: int = int(cand.get("generatorVersion", LEGACY_GENERATOR_VERSION))
+	var target_seed: int = int(cand.get("world_seed", _world_seed))
+	var validated_v5_edits: Array = cand.get("validated_v5_edits", []) as Array
 	var saved_rt_snap: String = str(env.get("runtime_snapshot_json", ""))
 	var saved_rt_sha: String = str(env.get("runtime_snapshot_sha256", ""))
 	var saved_tick: int = int(env.get("sim_tick", 0))
 
+	# Switch generator version cleanly (5 <-> 4) when target save uses a different generator
+	if target_gen_ver != _generator_version:
+		_switch_world_generator_version(target_gen_ver, target_seed)
+	elif target_gen_ver == DEFAULT_GENERATOR_VERSION:
+		# Reset shared Rust relief pipeline cleanly to revision 0 (only when seed or revision differs) and replay validated edits
+		var seed_changed: bool = (target_seed != _world_seed)
+		_world_seed = target_seed
+		_world_seed_id = str(env.get("world_seed_id", _world_seed_id))
+		_replay_v5_relief_edits_clean(validated_v5_edits, seed_changed)
+	else:
+		_world_seed = target_seed
+		_world_seed_id = str(env.get("world_seed_id", _world_seed_id))
+
+	if target_gen_ver == DEFAULT_GENERATOR_VERSION and target_gen_ver == _generator_version:
+		# If _switch_world_generator_version ran above, replay edits on the fresh v5 pipeline too
+		if get_terrain_edit_revision() != validated_v5_edits.size() and not validated_v5_edits.is_empty():
+			_replay_v5_relief_edits_clean(validated_v5_edits, false)
+
 	if not saved_rt_snap.is_empty():
 		var restored_ok: bool = _restore_runtime_snapshot(saved_rt_snap)
 		if not restored_ok:
-			return {"ok": false, "reason": "runtime_snapshot_restore_failed", "path": target_path}
+			return _make_rollback_failure("runtime_snapshot_restore_failed", "Live runtime snapshot restore failed", target_path)
 	else:
 		_sim_tick_fallback = saved_tick
 
@@ -5952,8 +6517,9 @@ func quick_load(custom_path: String = "") -> Dictionary:
 	var tick_divergence: int = absi(post_tick - saved_tick)
 	var snap_match: bool = saved_rt_snap.is_empty() or (post_rt_sha == saved_rt_sha) or (tick_divergence == 0)
 
-	_world_seed = int(env.get("world_seed", _world_seed))
+	_world_seed = target_seed
 	_world_seed_id = str(env.get("world_seed_id", _world_seed_id))
+	_city_layout_revision = maxi(1, int(env.get("cityLayoutRevision", _city_layout_revision)))
 	var saved_char: String = _normalize_race_id(str(env.get("selected_character_id", _selected_character_id)))
 	if saved_char != _selected_character_id:
 		_selected_character_id = saved_char
@@ -5977,7 +6543,7 @@ func quick_load(custom_path: String = "") -> Dictionary:
 			world_env.environment.volumetric_fog_enabled = false
 
 	var saved_terrain_json: String = str(env.get("terrain_edits_json", ""))
-	if not saved_terrain_json.is_empty() and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("restore_edits_json"):
+	if _generator_version == LEGACY_GENERATOR_VERSION and not saved_terrain_json.is_empty() and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("restore_edits_json"):
 		_terrain_streamer.call("restore_edits_json", saved_terrain_json)
 
 	var saved_dungeon_json: String = str(env.get("dungeon_director_json", ""))
@@ -6004,7 +6570,8 @@ func quick_load(custom_path: String = "") -> Dictionary:
 
 	var saved_ml_json: String = str(env.get("micro_landscape_json", ""))
 	if not saved_ml_json.is_empty() and _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("restore_state_json"):
-		_micro_landscape.call("restore_state_json", saved_ml_json, world_stream_root if world_stream_root != null else self, _hydrator, true)
+		if _generator_version == LEGACY_GENERATOR_VERSION:
+			_micro_landscape.call("restore_state_json", saved_ml_json, world_stream_root if world_stream_root != null else self, _hydrator, true)
 
 	var saved_hub_v: Variant = env.get("subsystem_hub_state", null)
 	if saved_hub_v is Dictionary and not (saved_hub_v as Dictionary).is_empty() and _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("load_full_hub_state"):
@@ -6042,6 +6609,8 @@ func quick_load(custom_path: String = "") -> Dictionary:
 			atmo_ctrl.notify_teleport(player.global_position)
 		if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("update_around"):
 			_world_stream.call("update_around", player.global_position, _quality_tier, 0.0)
+		if _v5_relief_active and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("stream_relief_around"):
+			_terrain_streamer.call("stream_relief_around", player.global_position, 1, 2.0)
 
 	var hm: Dictionary = env.get("hydro_mill", {}) as Dictionary
 	var saved_mill_digest: String = ""
@@ -6052,10 +6621,10 @@ func quick_load(custom_path: String = "") -> Dictionary:
 		if not saved_mill_json.is_empty() and _runtime_node != null and is_instance_valid(_runtime_node) and _runtime_node.has_method("mill_restore_state_json"):
 			var mill_ok: bool = bool(_runtime_node.call("mill_restore_state_json", saved_mill_json))
 			if not mill_ok:
-				return {"ok": false, "reason": "mill_state_restore_failed", "path": target_path}
+				return _make_rollback_failure("mill_state_restore_failed", "Live mill restore failed", target_path)
 			post_mill_digest = str(_runtime_node.call("mill_get_digest")) if _runtime_node.has_method("mill_get_digest") else ""
 			if not saved_mill_digest.is_empty() and post_mill_digest != saved_mill_digest:
-				return {"ok": false, "reason": "mill_digest_mismatch", "path": target_path}
+				return _make_rollback_failure("mill_digest_mismatch", "Post-restore mill digest mismatch", target_path)
 			_sync_mill_state_from_rust()
 		else:
 			_sluice_open = bool(hm.get("sluice_open", false))
@@ -6103,14 +6672,23 @@ func quick_load(custom_path: String = "") -> Dictionary:
 					lg.light_energy = 1.6 if is_lit else 0.0
 				_braziers[i] = b
 
+	if _v5_relief_active:
+		_sync_v5_aerial_atmosphere()
+
 	_refresh_hud_panels()
 	if hud != null:
-		hud.show_toast("F9 读档成功 (Tick %d | 偏差 %d)" % [post_tick, tick_divergence], 2.4)
-		hud.push_log("已恢复快速存档 (Tick %d, 零偏差校验: %s)。" % [post_tick, "通过" if snap_match else "已同步"])
+		hud.show_toast("F9 读档成功 (Tick %d | Gen v%d | 偏差 %d)" % [post_tick, _generator_version, tick_divergence], 2.4)
+		hud.push_log("已恢复快速存档 (Tick %d, Gen v%d, 零偏差校验: %s)。" % [post_tick, _generator_version, "通过" if snap_match else "已同步"])
 
 	return {
 		"ok": true,
+		"rolled_back": false,
 		"path": target_path,
+		"generatorVersion": _generator_version,
+		"sitePlanVersion": _site_plan_version,
+		"terrainPlanDigest": get_terrain_plan_digest(),
+		"terrainEditRevision": get_terrain_edit_revision(),
+		"cityLayoutRevision": _city_layout_revision,
 		"sim_tick": post_tick,
 		"saved_tick": saved_tick,
 		"divergence": tick_divergence,
@@ -6119,6 +6697,585 @@ func quick_load(custom_path: String = "") -> Dictionary:
 		"mill_digest_match": saved_mill_digest.is_empty() or (post_mill_digest == saved_mill_digest),
 		"mill_state_digest": post_mill_digest,
 	}
+
+
+# ==============================================================================
+# v0.5.0 Versioned Save Candidate Validation, Rollback & Generator Switching
+# ==============================================================================
+
+func _peek_save_header(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"ok": false}
+	var raw: String = FileAccess.get_file_as_string(path)
+	var jp := JSON.new()
+	if jp.parse(raw) != OK or not (jp.data is Dictionary):
+		return {"ok": false}
+	var env: Dictionary = jp.data as Dictionary
+	var gv: int = _detect_save_generator_version(env)
+	if gv != LEGACY_GENERATOR_VERSION and gv != DEFAULT_GENERATOR_VERSION:
+		return {"ok": false}
+	return {
+		"ok": true,
+		"generatorVersion": gv,
+		"world_seed": int(env.get("world_seed", _world_seed)),
+		"world_seed_id": str(env.get("world_seed_id", _world_seed_id)),
+	}
+
+
+func _detect_save_generator_version(env: Dictionary) -> int:
+	if env.has("generatorVersion"):
+		return int(env["generatorVersion"])
+	if env.has("generator_version"):
+		return int(env["generator_version"])
+	# Missing generatorVersion field => strictly legacy v0.4 save!
+	return LEGACY_GENERATOR_VERSION
+
+
+func _is_valid_sha256_hex(s: String) -> bool:
+	if s.length() != 64:
+		return false
+	for i: int in range(64):
+		var c: int = s.unicode_at(i)
+		var is_hex: bool = (c >= 48 and c <= 57) or (c >= 97 and c <= 102) or (c >= 65 and c <= 70)
+		if not is_hex:
+			return false
+	return true
+
+
+func _canonicalize_for_digest(v: Variant) -> Variant:
+	var t: int = typeof(v)
+	if t == TYPE_FLOAT:
+		var f: float = float(v)
+		if is_nan(f) or is_inf(f):
+			return 0
+		if absf(f - round(f)) < 1e-9 and absf(f) < 9.0e15:
+			return int(round(f))
+		return snappedf(f, 1e-6)
+	if t == TYPE_ARRAY:
+		var out_arr: Array = []
+		for item: Variant in (v as Array):
+			out_arr.append(_canonicalize_for_digest(item))
+		return out_arr
+	if t == TYPE_DICTIONARY:
+		var d: Dictionary = v as Dictionary
+		var keys: Array = d.keys()
+		keys.sort_custom(func(a: Variant, b: Variant) -> bool: return str(a) < str(b))
+		var out_d: Dictionary = {}
+		for k: Variant in keys:
+			out_d[str(k)] = _canonicalize_for_digest(d[k])
+		return out_d
+	return v
+
+
+func _compute_canonical_save_digest(body: Dictionary) -> String:
+	var clean: Dictionary = body.duplicate(true)
+	clean.erase("payload_sha256")
+	clean.erase("saved_at_unix")
+	return _sha256_str(JSON.stringify(_canonicalize_for_digest(clean)))
+
+
+func _normalize_relief_edit_dict(raw_edit: Dictionary) -> Dictionary:
+	var kind: String = str(raw_edit.get("kind", "carve")).strip_edges().to_lower()
+	if kind != "carve" and kind != "fill" and kind != "paint":
+		return {"ok": false, "reason": "invalid_relief_edit_kind:" + kind}
+	var shape: String = str(raw_edit.get("shape", "sphere")).strip_edges().to_lower()
+	if shape != "sphere" and shape != "cylinder" and shape != "box":
+		return {"ok": false, "reason": "invalid_relief_edit_shape:" + shape}
+
+	var cx: float = 0.0
+	var cy: float = 0.0
+	var cz: float = 0.0
+	var c_raw: Variant = raw_edit.get("center_xyz", null)
+	if c_raw is Vector3:
+		var cv: Vector3 = c_raw as Vector3
+		cx = cv.x
+		cy = cv.y
+		cz = cv.z
+	elif c_raw is Array and (c_raw as Array).size() >= 3:
+		var ca: Array = c_raw as Array
+		cx = float(ca[0])
+		cy = float(ca[1])
+		cz = float(ca[2])
+	elif raw_edit.has("x") and raw_edit.has("z"):
+		cx = float(raw_edit["x"])
+		cy = float(raw_edit.get("y", 0.0))
+		cz = float(raw_edit["z"])
+	else:
+		return {"ok": false, "reason": "missing_relief_edit_center"}
+
+	var radius_m: float = float(raw_edit.get("radius_m", 2.0))
+	if is_nan(cx) or is_inf(cx) or is_nan(cy) or is_inf(cy) or is_nan(cz) or is_inf(cz) or is_nan(radius_m) or is_inf(radius_m) or radius_m <= 0.0 or radius_m > 128.0:
+		return {"ok": false, "reason": "invalid_relief_edit_bounds"}
+
+	var out: Dictionary = {
+		"op_id": maxi(1, int(raw_edit.get("op_id", 1))),
+		"kind": kind,
+		"shape": shape,
+		"center_xyz": [cx, cy, cz],
+		"radius_m": radius_m,
+	}
+	if raw_edit.has("half_height_m"):
+		out["half_height_m"] = maxf(0.25, float(raw_edit["half_height_m"]))
+	if raw_edit.has("material_id"):
+		out["material_id"] = int(raw_edit["material_id"])
+	return {"ok": true, "edit": out}
+
+
+func _relief_edit_to_rust_arg(canonical: Dictionary) -> Dictionary:
+	var c_arr: Array = canonical["center_xyz"] as Array
+	var arg: Dictionary = {
+		"op_id": int(canonical.get("op_id", 1)),
+		"kind": str(canonical.get("kind", "carve")),
+		"shape": str(canonical.get("shape", "sphere")),
+		"center_xyz": Vector3(float(c_arr[0]), float(c_arr[1]), float(c_arr[2])),
+		"radius_m": float(canonical.get("radius_m", 2.0)),
+	}
+	if canonical.has("half_height_m"):
+		arg["half_height_m"] = float(canonical["half_height_m"])
+	if canonical.has("material_id"):
+		arg["material_id"] = int(canonical["material_id"])
+	return arg
+
+
+func _edit_intrudes_protected_volumes_gd(center: Vector3, radius_m: float) -> String:
+	var vols: Array = _v5_protected_volumes
+	if vols.is_empty() and FileAccess.file_exists(RELIEF_V5_PLAN_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(RELIEF_V5_PLAN_PATH))
+		if parsed is Dictionary and (parsed as Dictionary).get("protectedVolumes", null) is Array:
+			vols = (parsed as Dictionary)["protectedVolumes"] as Array
+	for pv_raw: Variant in vols:
+		if not (pv_raw is Dictionary):
+			continue
+		var pv: Dictionary = pv_raw as Dictionary
+		if not bool(pv.get("locked", true)):
+			continue
+		var clr: float = maxf(0.0, float(pv.get("clearanceM", 0.5)))
+		var eff_r: float = radius_m + clr
+		var min_y: float = float(pv.get("minY", -1e6))
+		var max_y: float = float(pv.get("maxY", 1e6))
+		if center.y + eff_r < min_y or center.y - eff_r > max_y:
+			continue
+		var geom: Dictionary = pv.get("geometry", {}) as Dictionary
+		var shape: String = str(geom.get("shape", ""))
+		if shape == "aabb_xz":
+			var mn: Array = geom.get("minXZ", [0.0, 0.0]) as Array
+			var mx: Array = geom.get("maxXZ", [0.0, 0.0]) as Array
+			var qx: float = clampf(center.x, float(mn[0]), float(mx[0]))
+			var qz: float = clampf(center.z, float(mn[1]), float(mx[1]))
+			if Vector2(center.x - qx, center.z - qz).length() <= eff_r:
+				return str(pv.get("id", "protected_volume"))
+		elif shape == "cylinder_xz":
+			var ctr: Array = geom.get("centerXZ", [0.0, 0.0]) as Array
+			var vr: float = float(geom.get("radiusM", 1.0))
+			if Vector2(center.x - float(ctr[0]), center.z - float(ctr[1])).length() <= vr + eff_r:
+				return str(pv.get("id", "protected_volume"))
+		elif shape == "corridor_xz":
+			var pts: Array = geom.get("polylineXZ", []) as Array
+			var hw: float = float(geom.get("halfWidthM", 1.5))
+			for pi: int in range(pts.size() - 1):
+				var a_arr: Array = pts[pi] as Array
+				var b_arr: Array = pts[pi + 1] as Array
+				var a2 := Vector2(float(a_arr[0]), float(a_arr[1]))
+				var b2 := Vector2(float(b_arr[0]), float(b_arr[1]))
+				var p2 := Vector2(center.x, center.z)
+				var ab: Vector2 = b2 - a2
+				var len2: float = ab.length_squared()
+				var t: float = clampf((p2 - a2).dot(ab) / len2, 0.0, 1.0) if len2 > 1e-6 else 0.0
+				var closest: Vector2 = a2 + ab * t
+				if p2.distance_to(closest) <= hw + eff_r:
+					return str(pv.get("id", "protected_volume"))
+	return ""
+
+
+func _validate_save_candidate(env: Dictionary) -> Dictionary:
+	# 1. Validate envelope payload SHA-256 integrity
+	if env.has("payload_sha256"):
+		var claimed_sha: String = str(env.get("payload_sha256", "")).strip_edges()
+		if not _is_valid_sha256_hex(claimed_sha):
+			return {"ok": false, "reason": "corrupt_payload_digest_format", "error": "payload_sha256 is not a valid 64-char hex SHA-256"}
+		if int(env.get("digest_version", 1)) >= V5_SAVE_DIGEST_VERSION:
+			var recomputed_sha: String = _compute_canonical_save_digest(env)
+			if claimed_sha.to_lower() != recomputed_sha.to_lower():
+				return {
+					"ok": false,
+					"reason": "payload_digest_mismatch",
+					"error": "Save payload SHA-256 mismatch (expected %s, got %s)" % [recomputed_sha, claimed_sha],
+				}
+
+	# 2. Validate runtime snapshot SHA-256 when both snapshot and digest are present
+	var saved_rt_snap: String = str(env.get("runtime_snapshot_json", ""))
+	var saved_rt_sha: String = str(env.get("runtime_snapshot_sha256", "")).strip_edges()
+	if not saved_rt_snap.is_empty() and not saved_rt_sha.is_empty():
+		if _sha256_str(saved_rt_snap).to_lower() != saved_rt_sha.to_lower():
+			return {"ok": false, "reason": "runtime_snapshot_digest_mismatch", "error": "runtime_snapshot_json does not match runtime_snapshot_sha256"}
+
+	# 3. Validate generatorVersion compatibility
+	var target_gen_ver: int = _detect_save_generator_version(env)
+	if target_gen_ver != LEGACY_GENERATOR_VERSION and target_gen_ver != DEFAULT_GENERATOR_VERSION:
+		return {"ok": false, "reason": "unsupported_generator_version", "error": "Unsupported generatorVersion=%d" % target_gen_ver}
+
+	var target_seed: int = int(env.get("world_seed", _world_seed))
+	if target_seed <= 0:
+		return {"ok": false, "reason": "invalid_world_seed", "error": "world_seed must be positive"}
+
+	# 4. Validate player position bounds if present
+	var p_raw: Variant = env.get("player", null)
+	if p_raw is Dictionary:
+		var pd: Dictionary = p_raw as Dictionary
+		if pd.has("pos"):
+			var pa_v: Variant = pd.get("pos", null)
+			if not (pa_v is Array) or (pa_v as Array).size() < 3:
+				return {"ok": false, "reason": "invalid_player_pos", "error": "player.pos must be a 3-element array"}
+			var pa: Array = pa_v as Array
+			for idx: int in range(3):
+				var v_num: float = float(pa[idx])
+				if is_nan(v_num) or is_inf(v_num):
+					return {"ok": false, "reason": "invalid_player_pos", "error": "player.pos contains NaN/Inf"}
+
+	# 5. Validate legacy terrain_edits_json syntax if non-empty
+	var saved_terrain_json: String = str(env.get("terrain_edits_json", "")).strip_edges()
+	var parsed_legacy_edits: Array = []
+	if not saved_terrain_json.is_empty():
+		var t_parsed: Variant = JSON.parse_string(saved_terrain_json)
+		if not (t_parsed is Dictionary) or not ((t_parsed as Dictionary).get("edits", null) is Array):
+			return {"ok": false, "reason": "corrupt_terrain_edits_json", "error": "terrain_edits_json failed schema validation"}
+		parsed_legacy_edits = (t_parsed as Dictionary)["edits"] as Array
+
+	# 6. Validate v0.5.0 relief schema, authoritative plan digest, and protected-volume edits
+	var validated_v5_edits: Array = []
+	if target_gen_ver == DEFAULT_GENERATOR_VERSION:
+		var site_ver: int = int(env.get("sitePlanVersion", 0))
+		if site_ver != RELIEF_V5_SITE_PLAN_VERSION:
+			return {"ok": false, "reason": "incompatible_site_plan_version", "error": "v0.5 save requires sitePlanVersion == 2 (got %d)" % site_ver}
+		var saved_plan_digest: String = str(env.get("terrainPlanDigest", "")).strip_edges()
+		if not _is_valid_sha256_hex(saved_plan_digest):
+			return {"ok": false, "reason": "corrupt_terrain_plan_digest", "error": "v0.5 save terrainPlanDigest must be 64-char SHA-256 hex"}
+		var saved_edit_rev: int = int(env.get("terrainEditRevision", -1))
+		if saved_edit_rev < 0:
+			return {"ok": false, "reason": "invalid_terrain_edit_revision", "error": "terrainEditRevision must be >= 0"}
+		var saved_city_rev: int = int(env.get("cityLayoutRevision", 0))
+		if saved_city_rev < 1:
+			return {"ok": false, "reason": "invalid_city_layout_revision", "error": "cityLayoutRevision must be >= 1"}
+
+		# Ensure we have the authoritative v0.5 plan text loaded to compare against
+		var expected_plan_json: String = _v5_plan_json
+		if expected_plan_json.is_empty() and FileAccess.file_exists(RELIEF_V5_PLAN_PATH):
+			expected_plan_json = FileAccess.get_file_as_string(RELIEF_V5_PLAN_PATH)
+		if expected_plan_json.is_empty():
+			return {"ok": false, "reason": "relief_plan_missing", "error": "capital_relief_v05.json missing"}
+
+		# Normalize all v0.5 edits from `relief_edits_v5`
+		var raw_v5_edits: Variant = env.get("relief_edits_v5", [])
+		if not (raw_v5_edits is Array):
+			return {"ok": false, "reason": "invalid_relief_edits_v5", "error": "relief_edits_v5 must be an Array"}
+		for raw_e: Variant in (raw_v5_edits as Array):
+			if not (raw_e is Dictionary):
+				return {"ok": false, "reason": "invalid_relief_edit_entry", "error": "relief_edits_v5 item is not a Dictionary"}
+			var ne: Dictionary = _normalize_relief_edit_dict(raw_e as Dictionary)
+			if not bool(ne.get("ok", false)):
+				return {"ok": false, "reason": str(ne.get("reason", "invalid_relief_edit")), "error": "Invalid v0.5 terrain edit"}
+			var canon: Dictionary = ne["edit"] as Dictionary
+			var ca: Array = canon["center_xyz"] as Array
+			var gd_hit: String = _edit_intrudes_protected_volumes_gd(Vector3(float(ca[0]), float(ca[1]), float(ca[2])), float(canon["radius_m"]))
+			if not gd_hit.is_empty():
+				return {
+					"ok": false,
+					"reason": "protected_volume_edit_intrusion",
+					"error": "Edit intrudes locked protected volume '%s'" % gd_hit,
+				}
+			validated_v5_edits.append(canon)
+
+		# Also verify any legacy terrain_edits_json entries do not intrude into v0.5 protected volumes
+		for le_raw: Variant in parsed_legacy_edits:
+			if le_raw is Dictionary:
+				var le: Dictionary = le_raw as Dictionary
+				var lpos := Vector3(float(le.get("x", 0.0)), float(le.get("y", 34.0)), float(le.get("z", 0.0)))
+				var lrad: float = maxf(0.5, float(le.get("radius_m", 2.0)))
+				var lhit: String = _edit_intrudes_protected_volumes_gd(lpos, lrad)
+				if not lhit.is_empty():
+					return {
+						"ok": false,
+						"reason": "protected_volume_edit_intrusion",
+						"error": "Legacy terrain edit intrudes locked protected volume '%s'" % lhit,
+					}
+
+		# Fast fail on terrainPlanDigest mismatch against already-configured authoritative Rust relief context
+		if _v5_relief_active:
+			var live_plan_digest: String = get_terrain_plan_digest()
+			if live_plan_digest.length() == 64 and saved_plan_digest.to_lower() != live_plan_digest.to_lower():
+				return {
+					"ok": false,
+					"reason": "terrain_plan_digest_mismatch",
+					"error": "terrainPlanDigest mismatch (expected %s, got %s)" % [live_plan_digest, saved_plan_digest],
+				}
+
+	# 7. Validate runtime snapshot + hydro-mill state/digest on a scratch SeedRuntimeNode (0 live mutation!)
+	#    Run before scratch SeedWorldGenNode instantiation so corrupt runtime/mill saves fail fast cleanly.
+	var hm_v: Variant = env.get("hydro_mill", null)
+	var saved_mill_json: String = ""
+	var saved_mill_digest: String = ""
+	if hm_v is Dictionary:
+		saved_mill_json = str((hm_v as Dictionary).get("mill_state_json", ""))
+		saved_mill_digest = str((hm_v as Dictionary).get("mill_state_digest", "")).strip_edges()
+
+	if (not saved_rt_snap.is_empty() or not saved_mill_json.is_empty()) and ClassDB.class_exists(&"SeedRuntimeNode"):
+		var cand_rt: Node = ClassDB.instantiate(&"SeedRuntimeNode") as Node
+		if cand_rt != null:
+			if not saved_rt_snap.is_empty():
+				var rt_ok: bool = false
+				if cand_rt.has_method("restore_full_snapshot_json"):
+					var r_v: Variant = cand_rt.call("restore_full_snapshot_json", saved_rt_snap)
+					if r_v is bool:
+						rt_ok = bool(r_v)
+					elif r_v is String:
+						var rp: Variant = JSON.parse_string(r_v as String)
+						rt_ok = rp is Dictionary and bool((rp as Dictionary).get("ok", false))
+					else:
+						rt_ok = true
+				elif cand_rt.has_method("restore_snapshot_json"):
+					rt_ok = bool(cand_rt.call("restore_snapshot_json", saved_rt_snap))
+				if not rt_ok:
+					cand_rt.free()
+					return {"ok": false, "reason": "candidate_runtime_snapshot_failed", "error": "Candidate runtime snapshot restore failed"}
+			if not saved_mill_json.is_empty() and cand_rt.has_method("mill_restore_state_json"):
+				var m_ok: bool = bool(cand_rt.call("mill_restore_state_json", saved_mill_json))
+				if not m_ok:
+					cand_rt.free()
+					return {"ok": false, "reason": "candidate_mill_state_failed", "error": "Candidate hydro-mill state rejected"}
+				if not saved_mill_digest.is_empty() and cand_rt.has_method("mill_get_digest"):
+					var cand_md: String = str(cand_rt.call("mill_get_digest"))
+					if cand_md != saved_mill_digest:
+						cand_rt.free()
+						return {
+							"ok": false,
+							"reason": "mill_digest_mismatch",
+							"error": "Candidate mill digest %s != saved %s" % [cand_md, saved_mill_digest],
+						}
+			cand_rt.free()
+
+	# 8. Validate v0.5.0 plan digest and terrain edits against a scratch SeedWorldGenNode (0 live mutation!)
+	if target_gen_ver == DEFAULT_GENERATOR_VERSION:
+		var saved_plan_digest_v5: String = str(env.get("terrainPlanDigest", "")).strip_edges()
+		var saved_edit_rev_v5: int = int(env.get("terrainEditRevision", -1))
+		var expected_plan_json_v5: String = _v5_plan_json
+		if expected_plan_json_v5.is_empty() and FileAccess.file_exists(RELIEF_V5_PLAN_PATH):
+			expected_plan_json_v5 = FileAccess.get_file_as_string(RELIEF_V5_PLAN_PATH)
+		var live_digest_verified: bool = (
+			_v5_relief_active
+			and get_terrain_plan_digest().length() == 64
+			and saved_plan_digest_v5.to_lower() == get_terrain_plan_digest().to_lower()
+		)
+		var need_scratch_wg: bool = (not live_digest_verified) or (not validated_v5_edits.is_empty())
+		if need_scratch_wg and ClassDB.class_exists(&"SeedWorldGenNode"):
+			var cand_wg: Node = ClassDB.instantiate(&"SeedWorldGenNode") as Node
+			if cand_wg != null:
+				var c_cfg_v: Variant = cand_wg.call("configure_relief_v5", target_seed, expected_plan_json_v5, {"worker_threads": 1})
+				if not (c_cfg_v is Dictionary) or not bool((c_cfg_v as Dictionary).get("ok", false)):
+					cand_wg.free()
+					return {"ok": false, "reason": "candidate_relief_configure_failed", "error": "Candidate SeedWorldGenNode configure failed"}
+				var c_rev: Dictionary = (c_cfg_v as Dictionary).get("revision", {}) as Dictionary
+				var auth_plan_digest: String = str(c_rev.get("terrain_plan_digest", ""))
+				if auth_plan_digest.length() == 64 and saved_plan_digest_v5.to_lower() != auth_plan_digest.to_lower():
+					cand_wg.free()
+					return {
+						"ok": false,
+						"reason": "terrain_plan_digest_mismatch",
+						"error": "terrainPlanDigest mismatch (expected %s, got %s)" % [auth_plan_digest, saved_plan_digest_v5],
+					}
+				for ve: Dictionary in validated_v5_edits:
+					var apply_v: Variant = cand_wg.call("apply_relief_edit_v5", _relief_edit_to_rust_arg(ve))
+					if not (apply_v is Dictionary) or not bool((apply_v as Dictionary).get("ok", false)) or bool((apply_v as Dictionary).get("rejected", false)):
+						var err_msg: String = str((apply_v as Dictionary).get("error", "edit_rejected")) if (apply_v is Dictionary) else "edit_rejected"
+						cand_wg.free()
+						return {
+							"ok": false,
+							"reason": "protected_volume_edit_intrusion",
+							"error": "Rust relief candidate rejected edit: %s" % err_msg,
+						}
+				var post_c_rev: Dictionary = cand_wg.call("get_relief_revision_v5") as Dictionary
+				var cand_edit_rev: int = int(post_c_rev.get("terrain_edit_revision", 0))
+				cand_wg.free()
+				if saved_edit_rev_v5 > 0 and validated_v5_edits.size() > 0 and cand_edit_rev != saved_edit_rev_v5:
+					return {
+						"ok": false,
+						"reason": "terrain_edit_revision_mismatch",
+						"error": "Candidate edit revision %d != saved %d" % [cand_edit_rev, saved_edit_rev_v5],
+					}
+		elif not live_digest_verified:
+			var expected_digest: String = _sha256_str(expected_plan_json_v5)
+			if saved_plan_digest_v5.to_lower() != expected_digest.to_lower():
+				return {"ok": false, "reason": "terrain_plan_digest_mismatch", "error": "terrainPlanDigest mismatch"}
+
+	return {
+		"ok": true,
+		"generatorVersion": target_gen_ver,
+		"world_seed": target_seed,
+		"validated_v5_edits": validated_v5_edits,
+	}
+
+
+func _make_rollback_failure(reason: String, detail: String, target_path: String) -> Dictionary:
+	var live_md: String = ""
+	if _runtime_node != null and is_instance_valid(_runtime_node) and _runtime_node.has_method("mill_get_digest"):
+		live_md = str(_runtime_node.call("mill_get_digest"))
+	return {
+		"ok": false,
+		"rolled_back": true,
+		"reason": reason,
+		"error": detail,
+		"path": target_path,
+		"preserved_generator_version": _generator_version,
+		"preserved_site_plan_version": _site_plan_version,
+		"preserved_terrain_plan_digest": get_terrain_plan_digest(),
+		"preserved_terrain_edit_revision": get_terrain_edit_revision(),
+		"preserved_mill_digest": live_md,
+		"preserved_sim_tick": get_sim_tick(),
+	}
+
+
+func _replay_v5_relief_edits_clean(validated_edits: Array, force_reconfigure: bool = false) -> void:
+	_v5_relief_edits.clear()
+	if _world_gen_node == null or not is_instance_valid(_world_gen_node):
+		_terrain_edit_revision = 0
+		return
+	var wg_already_cfg: bool = (
+		_world_gen_node.has_method("is_relief_v5_configured")
+		and bool(_world_gen_node.call("is_relief_v5_configured"))
+	)
+	var cur_rev: int = get_terrain_edit_revision() if wg_already_cfg else -1
+	var need_reconfigure: bool = force_reconfigure or (not wg_already_cfg) or (cur_rev != 0)
+	_terrain_edit_revision = 0
+	var reconfigured_wg: bool = false
+	if need_reconfigure and _world_gen_node.has_method("configure_relief_v5") and not _v5_plan_json.is_empty():
+		var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": 2})
+		if cfg_v is Dictionary and bool((cfg_v as Dictionary).get("ok", false)):
+			reconfigured_wg = true
+			var rev_d: Dictionary = (cfg_v as Dictionary).get("revision", {}) as Dictionary
+			var rd: String = str(rev_d.get("terrain_plan_digest", ""))
+			if rd.length() == 64:
+				_terrain_plan_digest = rd
+			_terrain_edit_revision = int(rev_d.get("terrain_edit_revision", 0))
+
+	var ts_v5_active: bool = (
+		_terrain_streamer != null
+		and is_instance_valid(_terrain_streamer)
+		and _terrain_streamer.has_method("is_relief_v5_active")
+		and bool(_terrain_streamer.call("is_relief_v5_active"))
+	)
+	if reconfigured_wg and ts_v5_active and _terrain_streamer.has_method("configure_relief_v5"):
+		_terrain_streamer.call(
+			"configure_relief_v5",
+			_world_gen_node,
+			_v5_plan_dict,
+			_v5_horizon,
+			_micro_landscape,
+			_hydrator,
+			{
+				"seed": _world_seed,
+				"quality_tier": _quality_tier,
+				"plan_json": _v5_plan_json,
+				"env_root": self,
+			}
+		)
+
+	for ve_raw: Variant in validated_edits:
+		if ve_raw is Dictionary:
+			var ve: Dictionary = (ve_raw as Dictionary).duplicate(true)
+			var rust_arg: Dictionary = _relief_edit_to_rust_arg(ve)
+			var res_v: Variant = null
+			if ts_v5_active and _terrain_streamer.has_method("apply_relief_edit_v5"):
+				res_v = _terrain_streamer.call("apply_relief_edit_v5", rust_arg)
+			else:
+				res_v = _world_gen_node.call("apply_relief_edit_v5", rust_arg)
+			if res_v is Dictionary and bool((res_v as Dictionary).get("ok", false)):
+				_v5_relief_edits.append(ve)
+				var rev_d2: Dictionary = (res_v as Dictionary).get("revision", {}) as Dictionary
+				_terrain_edit_revision = int(rev_d2.get("terrain_edit_revision", _terrain_edit_revision + 1))
+
+
+## Cleanly switches the live world between generatorVersion 5 (v0.5 relief) and 4 (legacy v0.4)
+## during versioned save load with strictly 0 orphan node leaks.
+func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> void:
+	# 1. Detach telemetry temporarily so no stale subsystem refs linger during rebuild
+	if _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("detach_and_cleanup"):
+		_perf_telemetry_v2.call("detach_and_cleanup")
+
+	# 2. Tear down terrain, horizon, micro-landscape, city navigation, world_gen_node, and world_stream cleanly
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		if _terrain_streamer.has_method("clear_terrain"):
+			_terrain_streamer.call("clear_terrain")
+		if _terrain_streamer.get_parent() != null:
+			_terrain_streamer.get_parent().remove_child(_terrain_streamer)
+		_terrain_streamer.free()
+	_terrain_streamer = null
+	_using_track_b4_terrain = false
+
+	if _owns_v5_horizon and _v5_horizon != null and is_instance_valid(_v5_horizon):
+		_v5_horizon.detach_from_world()
+		if _v5_horizon.get_parent() != null:
+			_v5_horizon.get_parent().remove_child(_v5_horizon)
+		_v5_horizon.free()
+	_v5_horizon = null
+	_owns_v5_horizon = false
+
+	if _owns_city_navigation and _city_navigation != null and is_instance_valid(_city_navigation):
+		if _city_navigation.get_parent() != null:
+			_city_navigation.get_parent().remove_child(_city_navigation)
+		_city_navigation.free()
+	_city_navigation = null
+	_owns_city_navigation = false
+
+	if _micro_landscape != null and is_instance_valid(_micro_landscape):
+		if _micro_landscape.has_method("clear_world"):
+			_micro_landscape.call("clear_world")
+		if _micro_landscape.get_parent() != null:
+			_micro_landscape.get_parent().remove_child(_micro_landscape)
+		_micro_landscape.free()
+	_micro_landscape = null
+	_using_v02_micro_landscape = false
+
+	if _world_stream != null and is_instance_valid(_world_stream):
+		if _world_stream.has_method("clear_world"):
+			_world_stream.call("clear_world")
+		if _world_stream.get_parent() != null:
+			_world_stream.get_parent().remove_child(_world_stream)
+		_world_stream.free()
+	_world_stream = null
+	_using_track_a3_world = false
+
+	if _world_gen_node != null and is_instance_valid(_world_gen_node):
+		if _world_gen_node.get_parent() != null:
+			_world_gen_node.get_parent().remove_child(_world_gen_node)
+		_world_gen_node.free()
+	_world_gen_node = null
+
+	_v5_relief_active = false
+	_v5_plan_dict.clear()
+	_v5_city_solution.clear()
+	_v5_protected_volumes.clear()
+	_v5_relief_edits.clear()
+	_v5_aerial_sync_report.clear()
+
+	# 3. Rebuild strictly on the target generator path
+	_generator_version = target_gen_ver
+	_world_seed = target_seed
+	if _generator_version == DEFAULT_GENERATOR_VERSION:
+		_init_world_v5_relief_frozen_order()
+	else:
+		_init_world_v4_legacy_order()
+		_init_v02_micro_landscape()
+
+	# 4. Re-attach SeedPerfTelemetryV2 & re-assert unified quality tier without changing _generator_version
+	if _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("attach_to_world"):
+		_perf_telemetry_v2.call("attach_to_world", self, _world_stream, _terrain_streamer, _atmosphere_v2, hud, _quality_tier)
+		if _perf_telemetry_v2.has_method("register_water_material"):
+			if _harbor_water_mat != null:
+				_perf_telemetry_v2.call("register_water_material", _harbor_water_mat)
+			if _trough_water_mat != null:
+				_perf_telemetry_v2.call("register_water_material", _trough_water_mat)
+		if player != null and player.camera != null and _perf_telemetry_v2.has_method("bind_camera"):
+			_perf_telemetry_v2.call("bind_camera", player.camera)
+	set_quality_tier(_quality_tier)
 
 
 func submit_runtime_command(kind: String, body: Dictionary) -> Dictionary:
@@ -6239,6 +7396,90 @@ func get_runtime_status() -> Dictionary:
 		"v04_district_streamer_active": get_district_streamer_v2() != null,
 		"v04_combat_ecology_active": _using_v04_combat_ecology,
 		"v04_perf_telemetry_active": _using_v04_perf_telemetry,
+		"generatorVersion": _generator_version,
+		"sitePlanVersion": _site_plan_version,
+		"terrainPlanDigest": get_terrain_plan_digest(),
+		"terrainEditRevision": get_terrain_edit_revision(),
+		"cityLayoutRevision": _city_layout_revision,
+		"v5_relief_active": _v5_relief_active,
+		"player_input_enabled": _player_input_enabled,
+	}
+
+
+func get_generator_version() -> int:
+	return _generator_version
+
+
+func get_site_plan_version() -> int:
+	return _site_plan_version
+
+
+func get_terrain_plan_digest() -> String:
+	if _generator_version == DEFAULT_GENERATOR_VERSION and _world_gen_node != null and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("get_relief_revision_v5"):
+		var rv: Variant = _world_gen_node.call("get_relief_revision_v5")
+		if rv is Dictionary and bool((rv as Dictionary).get("configured", false)):
+			var d: String = str((rv as Dictionary).get("terrain_plan_digest", "")).strip_edges()
+			if d.length() == 64:
+				_terrain_plan_digest = d
+	return _terrain_plan_digest
+
+
+func get_terrain_edit_revision() -> int:
+	if _generator_version == DEFAULT_GENERATOR_VERSION and _world_gen_node != null and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("get_relief_revision_v5"):
+		var rv: Variant = _world_gen_node.call("get_relief_revision_v5")
+		if rv is Dictionary and bool((rv as Dictionary).get("configured", false)):
+			_terrain_edit_revision = int((rv as Dictionary).get("terrain_edit_revision", _terrain_edit_revision))
+	return _terrain_edit_revision
+
+
+func get_city_layout_revision() -> int:
+	return _city_layout_revision
+
+
+func get_world_gen_node() -> Node:
+	return _world_gen_node
+
+
+func get_v5_horizon() -> Horizon:
+	return _v5_horizon
+
+
+func get_city_navigation() -> Node:
+	return _city_navigation
+
+
+func get_v5_relief_status() -> Dictionary:
+	var wg_cfg: bool = (
+		_world_gen_node != null
+		and is_instance_valid(_world_gen_node)
+		and _world_gen_node.has_method("is_relief_v5_configured")
+		and bool(_world_gen_node.call("is_relief_v5_configured"))
+	)
+	var hab_cfg: bool = (
+		_micro_landscape != null
+		and is_instance_valid(_micro_landscape)
+		and _micro_landscape.has_method("is_habitat_v5_configured")
+		and bool(_micro_landscape.call("is_habitat_v5_configured"))
+	)
+	var cam_far: float = player.camera.far if (player != null and player.camera != null) else 0.0
+	return {
+		"generatorVersion": _generator_version,
+		"sitePlanVersion": _site_plan_version,
+		"terrainPlanDigest": get_terrain_plan_digest(),
+		"terrainEditRevision": get_terrain_edit_revision(),
+		"cityLayoutRevision": _city_layout_revision,
+		"v5_relief_active": _v5_relief_active,
+		"world_gen_configured": wg_cfg,
+		"habitat_v5_configured": hab_cfg,
+		"city_solution_ok": bool(_v5_city_solution.get("ok", false)),
+		"horizon_v5_active": _v5_horizon != null and is_instance_valid(_v5_horizon),
+		"aerial_sync_ok": bool(_v5_aerial_sync_report.get("ok", false)),
+		"double_fog_eliminated": bool(_v5_aerial_sync_report.get("double_fog_eliminated", false)),
+		"camera_far_m": cam_far,
+		"expected_camera_far_m": SeedPerfTelemetryV2.get_camera_far_for_tier(_quality_tier),
+		"quality_tier": _quality_tier,
+		"player_input_enabled": _player_input_enabled,
+		"init_order_trace": _v5_init_order_trace.duplicate(),
 	}
 
 
@@ -6698,6 +7939,8 @@ func _on_weather_cycle() -> void:
 			float(w["rain_rate"]),
 			"water"
 		)
+	if _v5_relief_active:
+		_sync_v5_aerial_atmosphere()
 	submit_runtime_command("set_weather", {"weather": str(w["id"])})
 	if hud != null:
 		hud.show_toast("天气已切换为: %s" % str(w["label"]), 1.8)
@@ -6715,6 +7958,8 @@ func _on_day_night_jump() -> void:
 		_atmosphere_v2.call("set_day_phase", _world_minutes / (24.0 * 60.0))
 		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
 			world_env.environment.volumetric_fog_enabled = false
+	if _v5_relief_active:
+		_sync_v5_aerial_atmosphere()
 	if hud != null:
 		var label: String = "静谧夜晚 (生物微光眼瞳与城灯亮起)" if int(_world_minutes / 60.0) >= 18 else "晨光晴昼"
 		hud.show_toast("昼夜切换: " + label, 2.2)
