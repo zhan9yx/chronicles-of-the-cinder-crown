@@ -1,0 +1,50 @@
+{
+  "ticket": "R01B",
+  "module": "steam_capabilities_r01b",
+  "baseline_sha": "1564dc39426ed35417f3d57844c17180fd47a985",
+  "generatedAt": "2026-12-18",
+  "auditOk": true,
+  "errors": [],
+  "sandboxExpectedCaps": {
+    "available": false,
+    "sdk_loaded": false,
+    "offline_degradation": true,
+    "launch": {
+      "available": false,
+      "blocked": true,
+      "reason": "steam_library_absent"
+    },
+    "overlay": {
+      "available": false,
+      "blocked": true,
+      "reason": "steam_library_absent"
+    },
+    "invites": {
+      "available": false,
+      "blocked": true,
+      "status": "multiplayer_tbd_unavailable"
+    },
+    "multiplayer": {
+      "available": false,
+      "blocked": true,
+      "status": "multiplayer_tbd_unavailable"
+    },
+    "achievements": {
+      "available": false,
+      "blocked": true,
+      "reason": "steam_library_absent"
+    },
+    "cloud_saves": {
+      "available": false,
+      "blocked": true,
+      "reason": "steam_library_absent"
+    },
+    "ticket_storage_policy": "memory_only_ephemeral"
+  },
+  "negativeGuards": {
+    "testAppId480Rejected": true,
+    "privateKeyRejected": true,
+    "devHostPathRejected": true
+  },
+  "sha256": "f291ce0f83c7c00cac5e203cbffb102ab3434c77b74773888b5150b60e9fd597"
+}

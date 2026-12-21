@@ -1,0 +1,99 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cloud_sync.gd" id="1_cloud_sync"]
+
+[node name="SaveConflicts" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CloudSync" type="Node" parent="."]
+script = ExtResource("1_cloud_sync")
+
+[node name="Layout" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = -24.0
+
+[node name="TitleLabel" type="Label" parent="Layout"]
+layout_mode = 2
+text = "Save Branch Conflict Resolution"
+
+[node name="CloudStatusLabel" type="Label" parent="Layout"]
+layout_mode = 2
+text = "Steam Cloud: Unavailable (offline_singleplayer_tbd)"
+
+[node name="BranchesRow" type="HBoxContainer" parent="Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LocalBranchPanel" type="VBoxContainer" parent="Layout/BranchesRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LocalHeaderLabel" type="Label" parent="Layout/BranchesRow/LocalBranchPanel"]
+layout_mode = 2
+text = "Local Save Branch"
+
+[node name="LocalTimestampLabel" type="Label" parent="Layout/BranchesRow/LocalBranchPanel"]
+layout_mode = 2
+text = "Timestamp: --"
+
+[node name="LocalTickLabel" type="Label" parent="Layout/BranchesRow/LocalBranchPanel"]
+layout_mode = 2
+text = "World Tick: --"
+
+[node name="LocalEpochLabel" type="Label" parent="Layout/BranchesRow/LocalBranchPanel"]
+layout_mode = 2
+text = "Epoch: --"
+
+[node name="LocalChecksumLabel" type="Label" parent="Layout/BranchesRow/LocalBranchPanel"]
+layout_mode = 2
+text = "Checksum: --"
+
+[node name="IncomingBranchPanel" type="VBoxContainer" parent="Layout/BranchesRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="IncomingHeaderLabel" type="Label" parent="Layout/BranchesRow/IncomingBranchPanel"]
+layout_mode = 2
+text = "Incoming Save Branch"
+
+[node name="IncomingTimestampLabel" type="Label" parent="Layout/BranchesRow/IncomingBranchPanel"]
+layout_mode = 2
+text = "Timestamp: --"
+
+[node name="IncomingTickLabel" type="Label" parent="Layout/BranchesRow/IncomingBranchPanel"]
+layout_mode = 2
+text = "World Tick: --"
+
+[node name="IncomingEpochLabel" type="Label" parent="Layout/BranchesRow/IncomingBranchPanel"]
+layout_mode = 2
+text = "Epoch: --"
+
+[node name="IncomingChecksumLabel" type="Label" parent="Layout/BranchesRow/IncomingBranchPanel"]
+layout_mode = 2
+text = "Checksum: --"
+
+[node name="ActionBar" type="HBoxContainer" parent="Layout"]
+layout_mode = 2
+
+[node name="KeepLocalButton" type="Button" parent="Layout/ActionBar"]
+layout_mode = 2
+text = "Keep Local"
+
+[node name="KeepIncomingButton" type="Button" parent="Layout/ActionBar"]
+layout_mode = 2
+text = "Keep Incoming"
+
+[node name="ForkBothButton" type="Button" parent="Layout/ActionBar"]
+layout_mode = 2
+text = "Fork Both Branches"

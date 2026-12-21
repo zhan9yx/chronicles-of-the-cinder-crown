@@ -154,6 +154,11 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
   const preset = handle.motionFit?.preset ?? null;
   const heightM = Math.max(0.05, Number(handle.bounds?.max?.y ?? 1.0) - Number(handle.bounds?.min?.y ?? 0.0));
   const lengthM = Math.max(0.05, Number(handle.bounds?.max?.z ?? 1.0) - Number(handle.bounds?.min?.z ?? 0.0));
+  // W500A: Upright bipeds have narrow sagittal chest depth along Z (~0.15-0.25 H);
+  // normalize horizontal lunge reference to max(lengthM, 0.60 * heightM) without altering quadrupeds or other clades.
+  const lungeRefM = archetype === 'biped' && heightM > lengthM * 1.5
+    ? Math.max(lengthM, 0.6 * heightM)
+    : lengthM;
   const windupSec = Number(handle.motionProfile?.windup ?? 0.40);
   const available = new Set(Array.isArray(handle.availableActions) ? handle.availableActions : []);
   const clade = inferCladeBucket(entryId, archetype);
@@ -423,7 +428,7 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
         const dy = mainJoint.position.y - mainJoint.pivotLocal.y;
         const dz = mainJoint.position.z - mainJoint.pivotLocal.z;
         minAttackDropFrac = Math.min(minAttackDropFrac, dy / heightM);
-        maxAttackLungeFrac = Math.max(maxAttackLungeFrac, Math.abs(dz) / lengthM);
+        maxAttackLungeFrac = Math.max(maxAttackLungeFrac, Math.abs(dz) / lungeRefM);
       }
       if (clip === 'attack_charge') {
         for (const l of legJoints) {

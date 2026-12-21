@@ -1,0 +1,47 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/capital_slice.gd" id="1_capital_slice"]
+[ext_resource type="Script" path="res://scripts/city_viewpoints.gd" id="2_city_viewpoints"]
+[ext_resource type="Script" path="res://scripts/megacity_hlod.gd" id="3_megacity_hlod"]
+[ext_resource type="Script" path="res://scripts/city_lighting.gd" id="4_city_lighting"]
+[ext_resource type="Script" path="res://scripts/city_navigation.gd" id="5_city_navigation"]
+
+[node name="CapitalSlice" type="Node3D"]
+script = ExtResource("1_capital_slice")
+
+[node name="CityViewpoints" type="Node" parent="."]
+script = ExtResource("2_city_viewpoints")
+
+[node name="MegacityHlod" type="Node3D" parent="."]
+script = ExtResource("3_megacity_hlod")
+
+[node name="CityLighting" type="Node" parent="."]
+script = ExtResource("4_city_lighting")
+
+[node name="CityNavigation" type="Node" parent="."]
+script = ExtResource("5_city_navigation")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 220, 0)
+
+[node name="MainCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -420, 85, 480)
+fov = 65.0
+
+[node name="ZoneA_Harbor" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -100, 0, -160)
+
+[node name="ZoneB_PortMarket" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 280, 12, -410)
+
+[node name="ZoneC_RiverGorge" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -510, 42, -655)
+
+[node name="ZoneD_GuildTown" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 280, 42, -660)
+
+[node name="ZoneE_InnerRampart" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 280, 82, -975)
+
+[node name="ZoneF_Acropolis" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 370, 144, -1165)

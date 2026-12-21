@@ -1,0 +1,55 @@
+{
+  "ticket": "414B",
+  "module": "package_integrity_414b",
+  "baseline_sha": "1564dc39426ed35417f3d57844c17180fd47a985",
+  "generatedAt": "2026-12-18",
+  "gdextEntrySymbol": "gdext_rust_init",
+  "gdextCompatibilityMinimum": "4.7",
+  "contentIntegrity": {
+    "ok": true,
+    "packCount": 109,
+    "checkedCount": 110,
+    "chunkCount": 14,
+    "integritySha256": "1199f2a81ceee7985489b797ae302a66a5cdc7981943e0bcb47c65b5a4a2f4d1"
+  },
+  "platformCleanRoomVerifications": [
+    {
+      "platform": "windows",
+      "arch": "x86_64",
+      "ok": true,
+      "visitedCount": 5,
+      "chunkCount": 2,
+      "deltaUpgradeCount": 2,
+      "rollbackCount": 2,
+      "errors": []
+    },
+    {
+      "platform": "linux",
+      "arch": "x86_64",
+      "ok": true,
+      "visitedCount": 5,
+      "chunkCount": 2,
+      "deltaUpgradeCount": 2,
+      "rollbackCount": 2,
+      "errors": []
+    },
+    {
+      "platform": "macos",
+      "arch": "arm64",
+      "ok": true,
+      "visitedCount": 5,
+      "chunkCount": 2,
+      "deltaUpgradeCount": 2,
+      "rollbackCount": 2,
+      "errors": []
+    }
+  ],
+  "negativeGuards": {
+    "missingDynamicLibRejected": true,
+    "brokenResLinkRejected": true,
+    "caseMismatchRejected": true,
+    "debugEntryRejected": true,
+    "checksumCorruptionRejected": true
+  },
+  "sha256": "e8ddbd9f3004416cae12edb9d49f4441f29d1e3f77190b08e2b9ddaf1be84d75"
+}

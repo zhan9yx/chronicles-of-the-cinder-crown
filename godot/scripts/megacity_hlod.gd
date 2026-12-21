@@ -1,11 +1,32 @@
 class_name MegacityHlod
 extends Node3D
 
-## Megacity multi-tier HLOD manager.
-## Switches registered building nodes between LOD0, LOD1, LOD2, and IMPOSTOR
-## based on camera distance, auto-discovering LOD0/LOD1/LOD2/IMPOSTOR child
-## subtrees inside exported GLB assets.
+## Megacity HLOD ring selector with bidirectional hysteresis, prewarm,
+## double-buffered residency swap, occlusion culling, and entity-driven
+## physics activation (Blueprint section 3.5 Seat 409A).
+##
+## Iron rules:
+## - Ring thresholds start at 60 / 180 / 600 / 2500 m.
+## - Double-buffered swap commits pending_ring -> active_ring ONLY when residency ready == true.
+## - Physics activation is driven strictly by real entity proximity (player / NPC / vehicle),
+##   NEVER by camera zoom or FOV narrowing.
 
+const RING_DISTANCES_M: Array[float] = [60.0, 180.0, 600.0, 2500.0]
+const RING_ERROR_THRESHOLDS_PX: Array[float] = [1.5, 4.0, 10.0, 24.0]
+const RING_NAMES: Array[String] = [
+	"hero_lod0",
+	"mid_lod1",
+	"district_hlod",
+	"skyline_proxy",
+	"horizon",
+]
+
+const HYSTERESIS_RATIO: float = 0.10
+const PREWARM_LEAD_RATIO: float = 0.18
+const DEFAULT_PHYSICS_RADIUS_M: float = 75.0
+const MAX_RING_INDEX: int = 4
+
+# M1 backwards-compatible per-building HLOD tier constants & state
 const TIER_LOD0: int = 0
 const TIER_LOD1: int = 1
 const TIER_LOD2: int = 2
@@ -16,6 +37,7 @@ const TIER_IMPOSTOR: int = 3
 @export var lod2_max_distance: float = 320.0
 @export var auto_update_active_camera: bool = true
 
+var _cell_states: Dictionary = {}
 var _entries: Array[Dictionary] = []
 var _registered_ids: Dictionary = {}
 var _last_stats: Dictionary = {
@@ -27,6 +49,212 @@ var _last_stats: Dictionary = {
 	"thresholds_m": [48.0, 128.0, 320.0],
 }
 
+
+func reset_cell_state(cell_id: String = "") -> void:
+	if cell_id.is_empty():
+		_cell_states.clear()
+	else:
+		_cell_states.erase(cell_id)
+
+
+func get_cell_state(cell_id: String) -> Dictionary:
+	if not _cell_states.has(cell_id):
+		return {}
+	return (_cell_states[cell_id] as Dictionary).duplicate(true)
+
+
+func _ring_from_distance(distance: float) -> int:
+	var d: float = maxf(0.0, distance)
+	for i: int in range(RING_DISTANCES_M.size()):
+		if d <= RING_DISTANCES_M[i]:
+			return i
+	return MAX_RING_INDEX
+
+
+func _ring_from_projected_error(projected_error: float) -> int:
+	var err: float = maxf(0.0, projected_error)
+	if err >= RING_ERROR_THRESHOLDS_PX[3]:
+		return 0
+	if err >= RING_ERROR_THRESHOLDS_PX[2]:
+		return 1
+	if err >= RING_ERROR_THRESHOLDS_PX[1]:
+		return 2
+	if err >= RING_ERROR_THRESHOLDS_PX[0]:
+		return 3
+	return MAX_RING_INDEX
+
+
+func _apply_hysteresis(current_ring: int, distance: float, projected_error: float) -> Dictionary:
+	var clamped_current: int = clampi(current_ring, 0, MAX_RING_INDEX)
+	var dist_ring: int = _ring_from_distance(distance)
+	var err_ring: int = _ring_from_projected_error(projected_error)
+	var raw_target: int = mini(dist_ring, err_ring)
+	var held: bool = false
+	var target: int = raw_target
+
+	if raw_target > clamped_current:
+		# Demoting to a coarser ring requires clearing the upper hysteresis band (+10%).
+		var upper_bound_idx: int = mini(clamped_current, RING_DISTANCES_M.size() - 1)
+		var demote_dist: float = RING_DISTANCES_M[upper_bound_idx] * (1.0 + HYSTERESIS_RATIO)
+		var demote_err: float = RING_ERROR_THRESHOLDS_PX[upper_bound_idx] * (1.0 - HYSTERESIS_RATIO)
+		if distance <= demote_dist or projected_error >= demote_err:
+			target = clamped_current
+			held = true
+	elif raw_target < clamped_current:
+		# Promoting to a finer ring requires clearing the lower hysteresis band (-10%).
+		var lower_bound_idx: int = maxi(0, clamped_current - 1)
+		var promote_dist: float = RING_DISTANCES_M[lower_bound_idx] * (1.0 - HYSTERESIS_RATIO)
+		var promote_err: float = RING_ERROR_THRESHOLDS_PX[lower_bound_idx] * (1.0 + HYSTERESIS_RATIO)
+		if distance >= promote_dist and projected_error <= promote_err:
+			target = clamped_current
+			held = true
+
+	return {
+		"raw_target": raw_target,
+		"desired_ring": target,
+		"hysteresis_held": held,
+	}
+
+
+func _compute_prewarm_ring(active_ring: int, desired_ring: int, distance: float) -> int:
+	if desired_ring != active_ring:
+		return desired_ring
+	# Check proximity to finer ring boundary (approaching).
+	if active_ring > 0:
+		var inner_boundary: float = RING_DISTANCES_M[active_ring - 1]
+		if distance <= inner_boundary * (1.0 + PREWARM_LEAD_RATIO):
+			return active_ring - 1
+	# Check proximity to coarser ring boundary (receding).
+	if active_ring < MAX_RING_INDEX:
+		var outer_boundary: float = RING_DISTANCES_M[active_ring]
+		if distance >= outer_boundary * (1.0 - PREWARM_LEAD_RATIO):
+			return active_ring + 1
+	return active_ring
+
+
+func _is_ring_ready(residency: Dictionary, ring_idx: int) -> bool:
+	if residency.has("ready_rings") and residency["ready_rings"] is Array:
+		var rr: Array = residency["ready_rings"]
+		if rr.has(ring_idx):
+			return true
+	if residency.has("ready"):
+		return bool(residency["ready"])
+	return false
+
+
+func choose_ring(projected_error: float, distance: float, residency: Dictionary) -> Dictionary:
+	var safe_res: Dictionary = residency if residency is Dictionary else {}
+	var cell_id: String = str(safe_res.get("cell_id", "default"))
+	var occluded: bool = bool(safe_res.get("occluded", false))
+	var d: float = maxf(0.0, distance)
+	var err: float = maxf(0.0, projected_error)
+
+	var has_prev: bool = _cell_states.has(cell_id) or safe_res.has("current_ring")
+	var active_ring: int = 0
+	var last_committed_ring: int = -1
+	if safe_res.has("current_ring"):
+		active_ring = clampi(int(safe_res["current_ring"]), 0, MAX_RING_INDEX)
+		last_committed_ring = active_ring
+	elif _cell_states.has(cell_id):
+		var prev: Dictionary = _cell_states[cell_id]
+		active_ring = clampi(int(prev.get("active_ring", 0)), 0, MAX_RING_INDEX)
+		last_committed_ring = int(prev.get("last_committed_ring", active_ring))
+	else:
+		active_ring = mini(_ring_from_distance(d), _ring_from_projected_error(err))
+		last_committed_ring = active_ring
+
+	var hyst: Dictionary = _apply_hysteresis(active_ring, d, err)
+	var desired_ring: int = int(hyst["desired_ring"])
+	var hysteresis_held: bool = bool(hyst["hysteresis_held"])
+	if not has_prev:
+		desired_ring = active_ring
+		hysteresis_held = false
+
+	var target_ready: bool = _is_ring_ready(safe_res, desired_ring)
+	var swapped: bool = false
+	var pending_ring: int = active_ring
+	var stale_flash: bool = false
+
+	if desired_ring != active_ring:
+		if target_ready:
+			# Double-buffered atomic commit: only switch once residency reports ready.
+			last_committed_ring = active_ring
+			active_ring = desired_ring
+			pending_ring = desired_ring
+			swapped = true
+		else:
+			# Hold active_ring until pending_ring residency completes upload.
+			pending_ring = desired_ring
+			swapped = false
+	else:
+		pending_ring = active_ring
+
+	var prewarm_ring: int = _compute_prewarm_ring(active_ring, desired_ring, d)
+	var visible: bool = not occluded
+
+	var state: Dictionary = {
+		"cell_id": cell_id,
+		"active_ring": active_ring,
+		"active_ring_name": RING_NAMES[active_ring],
+		"desired_ring": desired_ring,
+		"pending_ring": pending_ring,
+		"prewarm_ring": prewarm_ring,
+		"last_committed_ring": last_committed_ring,
+		"swapped": swapped,
+		"ready": target_ready,
+		"occluded": occluded,
+		"visible": visible,
+		"hysteresis_held": hysteresis_held,
+		"ghost_count": 0,
+		"stale_flash": stale_flash,
+		"projected_error": err,
+		"distance": d,
+	}
+	_cell_states[cell_id] = state.duplicate(true)
+	return state
+
+
+func should_activate_physics(
+	cell_pos: Vector3,
+	entity_positions: Array,
+	_camera_fov: float = 70.0,
+	activation_radius_m: float = DEFAULT_PHYSICS_RADIUS_M
+) -> Dictionary:
+	# Physics activation is strictly driven by real player/NPC/vehicle proximity.
+	# Camera FOV / zoom is intentionally ignored so telephoto zooming never wakes distant physics.
+	var radius: float = maxf(0.0, activation_radius_m)
+	var min_dist: float = INF
+	var trigger_idx: int = -1
+
+	for i: int in range(entity_positions.size()):
+		var raw_pos = entity_positions[i]
+		var pos: Vector3 = Vector3.ZERO
+		if raw_pos is Vector3:
+			pos = raw_pos
+		elif raw_pos is Dictionary:
+			pos = Vector3(
+				float(raw_pos.get("x", 0.0)),
+				float(raw_pos.get("y", 0.0)),
+				float(raw_pos.get("z", 0.0))
+			)
+		else:
+			continue
+		var dist: float = cell_pos.distance_to(pos)
+		if dist < min_dist:
+			min_dist = dist
+			trigger_idx = i
+
+	var active: bool = trigger_idx >= 0 and min_dist <= radius
+	return {
+		"active": active,
+		"min_entity_distance_m": min_dist if trigger_idx >= 0 else -1.0,
+		"activation_radius_m": radius,
+		"camera_fov_ignored": true,
+		"triggering_entity_index": trigger_idx if active else -1,
+	}
+
+
+# --- M1 backwards-compatible building node HLOD API ---
 
 func _process(_delta: float) -> void:
 	if not auto_update_active_camera or _entries.is_empty():

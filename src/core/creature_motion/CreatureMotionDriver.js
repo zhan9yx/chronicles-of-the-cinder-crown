@@ -1,7 +1,7 @@
 import { commitJoint, jointLimits } from './JointConstraints.js';
-import { ActionPose, actionKey } from './CreatureActions.js';
+import { ActionPose, actionKey, applyCladeAttackDifferentiation } from './CreatureActions.js';
 import { animationDue } from '../asset_runtime/AssetCadence.js';
-import { motionDNA, phaseFor } from './CreatureMotionDNA.js';
+import { motionDNA, phaseFor, inferClade } from './CreatureMotionDNA.js';
 import {
   resolveMotionClip,
   hearingPose,
@@ -956,6 +956,15 @@ export class CreatureMotionDriver {
     this.base = handle.animate.bind(handle);
     this._profile = isPlainRecord(profile) ? profile : empty;
     this.dna = motionDNA(profile ?? empty, handle.archetype);
+    this._clade = inferClade(handle.assetId, handle.archetype, this.dna.archetype);
+    const _bMin = handle.bounds?.min;
+    const _bMax = handle.bounds?.max;
+    this._dims = (_bMin && _bMax)
+      ? Object.freeze({
+          heightM: Math.max(0.05, (Number(_bMax.y) - Number(_bMin.y)) || 1.0),
+          lengthM: Math.max(0.05, (Number(_bMax.z) - Number(_bMin.z)) || 1.0),
+        })
+      : null;
     const rawValues = Object.values(handle.joints);
     this.joints = rawValues.map((joint, idx) => classify(joint, idx));
     this.action = new ActionPose();
@@ -996,13 +1005,22 @@ export class CreatureMotionDriver {
         cur = handle.joints[cur.parentId];
       }
     }
+    this._hasFreeTorso = this.joints.some(
+      (b) => b.body && !b.rear && !b.main && !this._loadedBones.has(b.joint.name),
+    );
+    this._hasIdleAppendage = this.joints.some(
+      (b) => !b.isDuplicate && (b.role === 'arm' || b.role === 'claw' || b.role === 'pincer' || b.role === 'antenna'),
+    );
+    this._hasHeadOrTail = this.joints.some(
+      (b) => !b.isDuplicate && (b.role === 'head' || b.role === 'neck' || b.role === 'tail' || b.role === 'ear' || b.role === 'crest' || b.role === 'wing'),
+    );
     this.wingBind = inferWingBind(this._profile, this.dna, handle, this.joints);
-    const wingRest = this.wingBind === 'folded' ? [0.06, 0.0, -0.22, 0.04] : [0.62, -0.15, -0.68, 0.16];
-    const wingTuck = this.wingBind === 'folded' ? 0.08 : 0.48;
+    const wingRest = this.wingBind === 'folded' ? [0.06, 0.0, -0.22, 0.04] : [0.78, -0.35, -0.72, 0.16];
+    const wingTuck = this.wingBind === 'folded' ? [0.08, 0, 0, 0] : [0.76, 0.42, 0.24, 0];
     const wingStroke = this.wingBind === 'folded' ? [0.68, 0.30, 0.28, 0.20] : [0.58, 0.24, 0.24, 0.18];
     for (const b of this.joints) {
       if (b.role === 'wing') {
-        b.tuck = b.fold === 0 ? wingTuck : 0;
+        b.tuck = wingTuck[b.fold] ?? 0;
         b.rest = wingRest[b.fold] ?? wingRest[0];
         b.stroke = wingStroke[b.fold] ?? wingStroke[0];
       }
@@ -3984,6 +4002,9 @@ export class CreatureMotionDriver {
           if (!groundedIdle) {
             p.y += d.breath * breath;
             p.x += d.lateral * wave;
+          } else if (!this._hasFreeTorso && !this._hasIdleAppendage && !this._hasHeadOrTail && !this.handle.fitted && !bone.rear) {
+            // W500A: Last-resort bounded breathing when an unfitted grounded rig has only a single body bone.
+            p.y += Math.min(d.breath, 0.0015) * breath;
           }
           if (type === 'floating_ethereal') p.y += 0.09 * sin(beat);
           if (type === 'colossal_boss') p.y += 0.065 * motion * (1 - Math.abs(cos(beat)));
@@ -4003,6 +4024,12 @@ export class CreatureMotionDriver {
           }
         }
         if (clip === 'attack') r.x += (-0.29 * this.action.load + 0.16 * this.action.force) * bone.share;
+      }
+      if (groundedIdle && !this._hasFreeTorso && !this._hasHeadOrTail && !this.handle.fitted &&
+          (role === 'arm' || role === 'claw' || role === 'pincer' || role === 'antenna')) {
+        // W500A: Fallback idle respiration on non-load-bearing appendages when rig lacks a separate torso bone (e.g. sand_crab).
+        r.x += 0.026 * breath;
+        r.z += side * 0.016 * breath;
       }
       if (bone.limb && type === 'crustacean_arachnid') {
         r.z += side * motion * 0.29 * sin(beat + segment * 1.7);
@@ -4066,6 +4093,16 @@ export class CreatureMotionDriver {
       }
       this.handle.fitted.finish(t, clip, effectiveParams, d, attackTime, this.phase / tau, this._finishOptions);
       this._finishOptions.applyOverlays = null;
+      if (clip === 'attack' && !runOverlayPass) {
+        applyCladeAttackDifferentiation(this.joints, this._clade, d, attackTime, this._dims, commitJoint);
+      }
+      if (clip === 'run' && variants?.handAction && !hand && !runOverlayPass) {
+        const armRLower = this.handle.joints?.arm_R_lower;
+        if (armRLower && Number.isFinite(armRLower.rotation?.x) && armRLower.rotation.x < -0.22) {
+          armRLower.rotation.x = Math.max(-0.22, armRLower.rotation.x * 0.68);
+          commitJoint(armRLower);
+        }
+      }
       this.motionState = this.handle.fitted.state;
       return true;
     }
@@ -4085,6 +4122,9 @@ export class CreatureMotionDriver {
       });
     }
 
+    if (clip === 'attack' && !runOverlayPass) {
+      applyCladeAttackDifferentiation(this.joints, this._clade, d, attackTime, this._dims, null);
+    }
     // Single final commit per unique bone per frame; root never moves or rotates.
     for (let i = 0; i < this._uniqueJoints.length; i += 1) {
       const joint = this._uniqueJoints[i];

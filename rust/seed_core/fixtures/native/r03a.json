@@ -1,0 +1,49 @@
+{
+  "ticket": "R03A",
+  "module": "release_update_rehearsal_r03a",
+  "baseline_sha": "1564dc39426ed35417f3d57844c17180fd47a985",
+  "generatedAt": "2026-12-18",
+  "happyPath": {
+    "oldVersion": "0.1.0-rc1",
+    "newVersion": "0.1.0-rc2",
+    "verifiedBeforeUnpack": true,
+    "stagedOk": true,
+    "validatedOk": true,
+    "switchedOk": true,
+    "activeBranchAfterSwitch": "new",
+    "activeVersionAfterSwitch": "0.1.0-rc2",
+    "oldRootSha256": "1778bf89be6270cbd5162c892ed9d6a287dba9057e8e779fc0bc2243f3596f62",
+    "newRootSha256": "a8d9206096bdee7d42395538d0d95e257afc246e304ae83ca13c017101becc96",
+    "deltaCounts": {
+      "added": 0,
+      "modified": 3,
+      "removed": 0,
+      "unchanged": 1
+    },
+    "branchesPreserved": {
+      "oldRoot": true,
+      "newRoot": true
+    }
+  },
+  "rollbackRehearsal": {
+    "rolledBackOk": true,
+    "activeBranchAfterRollback": "old",
+    "activeVersionAfterRollback": "0.1.0-rc1",
+    "oldRootVerified": true,
+    "branchesPreserved": {
+      "oldRoot": true,
+      "newRoot": true
+    },
+    "futureSaveRejected": true
+  },
+  "negativeGuards": {
+    "outOfSpaceRejectedBeforeUnpack": true,
+    "invalidVersionJumpRejected": true,
+    "badSignatureRejectedBeforeUnpack": true,
+    "corruptChunkRejectedBeforeUnpack": true,
+    "bootInterruptAutoRolledBack": true,
+    "incompatibleSaveRejected": true
+  },
+  "ok": true,
+  "sha256": "399801e7eb0e58547488fef44d200167dc3ea476eb4f5393e092e9a80e2a17e1"
+}

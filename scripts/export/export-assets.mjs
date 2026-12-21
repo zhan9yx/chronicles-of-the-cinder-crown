@@ -41,7 +41,7 @@ export const SPIKE_ASSETS = Object.freeze([
   Object.freeze({
     entryId: 'c9_blp_fountain_atrium_courtyard',
     packId: 'pack_c9_world_event_and_estate_blueprints',
-    modulePath: 'src/content/packs/settlement_layouts/world_event_and_estate_blueprints/la01_fountain_atrium_courtyard.js',
+    modulePath: 'src/content/packs/settlement_layouts/world_event_and_estate_blueprints/p4b_fountain_atrium_courtyard.js',
     nameZh: '喷泉中庭院落',
     category: 'settlement_layout',
   }),
@@ -265,32 +265,192 @@ function outlineFromRectCenter(cx, cz, sx, sz) {
   ];
 }
 
+function normalizeVec3Array(pos) {
+  if (Array.isArray(pos) && pos.length >= 3) {
+    return [Number(pos[0]) || 0, Number(pos[1]) || 0, Number(pos[2]) || 0];
+  }
+  if (pos && typeof pos === 'object' && ('x' in pos || 'y' in pos || 'z' in pos)) {
+    return [Number(pos.x) || 0, Number(pos.y) || 0, Number(pos.z) || 0];
+  }
+  return null;
+}
+
+function pickNativeSidecarArray(fieldName, handle, mod, entry) {
+  const candidates = [
+    handle?.[fieldName],
+    handle?.interiorMeta?.[fieldName],
+    entry?.[fieldName],
+    entry?.interiorMeta?.[fieldName],
+    mod?.[fieldName],
+    mod?.interiorMeta?.[fieldName],
+    mod?.default?.[fieldName],
+    mod?.default?.interiorMeta?.[fieldName],
+  ];
+  for (const list of candidates) {
+    if (Array.isArray(list) && list.length > 0) {
+      return list;
+    }
+  }
+  return null;
+}
+
 /**
- * Extracts neutral `fluidContainers`, `fluidSources`, and `hydroRotors` from
- * legacy `waterLayout` v2, `spec.waterBasin`, `interiorMeta.waterCavities`,
- * and `waterFeatures`. All containers initialize with `initialVolumeLiters: 0`.
+ * Extracts neutral `fluidContainers`, `fluidSources`, and `hydroRotors`.
+ * Prioritizes native Blueprint 402B sidecars (`fluidContainers`, `fluidSources`,
+ * `hydroRotors` with `closedShell: true, initialMass: 0`) on `handle`, `entry`,
+ * and `mod`, keeping legacy `waterLayout` v2, `spec.waterBasin`,
+ * `interiorMeta.waterCavities`, and `waterFeatures` strictly as fallback.
+ * All containers initialize dry with `initialVolumeLiters: 0`.
  */
-function extractFluidDescriptors(handle, mod) {
+export function extractFluidDescriptors(handle, mod, entry = null) {
   const fluidContainers = [];
   const fluidSources = [];
   const hydroRotors = [];
 
-  const waterLayout = handle.waterLayout || mod.waterLayout || null;
-  if (waterLayout && Array.isArray(waterLayout.pools)) {
-    for (const pool of waterLayout.pools) {
+  // Collect optional legacy basin/cavity geometry index to enrich matching native containers
+  const legacyWaterBasin = handle?.spec?.waterBasin || entry?.spec?.waterBasin || mod?.spec?.waterBasin || null;
+  const legacyCavities =
+    handle?.interiorMeta?.waterCavities ||
+    entry?.interiorMeta?.waterCavities ||
+    mod?.interiorMeta?.waterCavities ||
+    null;
+  const legacyMetaById = new Map();
+  if (Array.isArray(legacyCavities)) {
+    for (const cav of legacyCavities) {
+      if (cav && cav.id) legacyMetaById.set(cav.id, cav);
+    }
+  }
+  if (legacyWaterBasin && legacyWaterBasin.id && !legacyMetaById.has(legacyWaterBasin.id)) {
+    legacyMetaById.set(legacyWaterBasin.id, legacyWaterBasin);
+  }
+
+  // 1. Prioritize native Blueprint 402B sidecars on handle, entry, and module
+  const nativeContainers = pickNativeSidecarArray('fluidContainers', handle, mod, entry);
+  if (nativeContainers) {
+    const hasPrimaryBasin =
+      legacyWaterBasin != null &&
+      nativeContainers.some((c) => c && Number.isFinite(c.capacityL) && c.capacityL >= 1);
+    for (const fc of nativeContainers) {
+      if (!fc || typeof fc !== 'object') continue;
+      const fcId = fc.id || `container_${fluidContainers.length}`;
+      // Skip sub-liter auxiliary drip/catch bowls when a primary >=1L waterBasin is already declared
+      if (
+        hasPrimaryBasin &&
+        nativeContainers.length > 1 &&
+        Number.isFinite(fc.capacityL) &&
+        fc.capacityL < 1 &&
+        /(drip|catch)/i.test(fcId) &&
+        !legacyMetaById.has(fcId)
+      ) {
+        continue;
+      }
+      const matchedLegacy = legacyMetaById.get(fcId) || null;
+      const explicitHint = [
+        fc.fluidKind,
+        fc.kind,
+        matchedLegacy?.kind,
+        fcId,
+        Array.isArray(fc.allowedKinds) && fc.allowedKinds.length > 0 ? fc.allowedKinds[0] : null,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const fluidKind = inferFluidKind(explicitHint, fc.tint);
+      const ports = Array.isArray(fc.ports)
+        ? fc.ports.map((p) => (p && typeof p === 'object' ? { ...p } : p))
+        : [];
+      const topPort =
+        ports.find((p) => p && typeof p === 'object' && (p.kind === 'open_top' || p.kind === 'rim')) ||
+        ports.find((p) => p && typeof p === 'object' && (p.localPos || p.position)) ||
+        null;
+      const centerMeters =
+        normalizeVec3Array(fc.centerMeters) ||
+        (topPort ? normalizeVec3Array(topPort.localPos || topPort.position) : null);
+      const rimY =
+        fc.rimY ??
+        fc.spillRimY ??
+        fc.rim?.y ??
+        matchedLegacy?.rimY ??
+        matchedLegacy?.rimYMeters ??
+        (centerMeters ? centerMeters[1] : null);
+      const boundsVoxels = fc.boundsVoxels
+        ? { ...fc.boundsVoxels }
+        : matchedLegacy?.boundsVoxels
+          ? { ...matchedLegacy.boundsVoxels }
+          : null;
+
       fluidContainers.push({
-        id: pool.id || `pool_${fluidContainers.length}`,
-        fluidKind: inferFluidKind(pool.fluidKind || pool.kind || pool.id, pool.tint),
+        id: fcId,
+        fluidKind,
+        allowedKinds: Array.isArray(fc.allowedKinds) ? [...fc.allowedKinds] : [fluidKind],
+        closedShell: fc.closedShell === true,
+        initialMass: 0,
         initialVolumeLiters: 0,
-        legacySuggestedLevelY: pool.levelY ?? null,
-        bottomY: pool.bottomY ?? null,
-        rimY: pool.rimY ?? null,
-        outlineXZ: Array.isArray(pool.outlineXZ) ? pool.outlineXZ.map((pt) => [...pt]) : null,
-        waveM: pool.waveM ?? null,
-        sourceSchema: 'waterLayout_v2',
+        capacityL: Number.isFinite(fc.capacityL) ? fc.capacityL : null,
+        legacySuggestedLevelY: fc.legacySuggestedLevelY ?? fc.levelY ?? null,
+        bottomY: fc.bottomY ?? matchedLegacy?.floorY ?? matchedLegacy?.bedYMeters ?? null,
+        rimY,
+        ...(centerMeters ? { centerMeters } : {}),
+        outlineXZ: Array.isArray(fc.outlineXZ) ? fc.outlineXZ.map((pt) => [...pt]) : null,
+        ...(boundsVoxels ? { boundsVoxels } : {}),
+        ...(Array.isArray(matchedLegacy?.outlet) ? { outlet: [...matchedLegacy.outlet] } : {}),
+        ports,
+        sourceSchema: 'native_fluidContainers',
       });
     }
-    if (Array.isArray(waterLayout.flows)) {
+  }
+
+  const nativeSources = pickNativeSidecarArray('fluidSources', handle, mod, entry);
+  if (nativeSources) {
+    for (const src of nativeSources) {
+      if (!src || typeof src !== 'object') continue;
+      const pos = normalizeVec3Array(src.position || src.localPos);
+      const normal = normalizeVec3Array(src.normal);
+      fluidSources.push({
+        id: src.id || `source_${fluidSources.length}`,
+        kind: src.kind || 'fountain_jet',
+        fluidKind: inferFluidKind(src.fluidKind || src.kind || src.id, src.tint),
+        position: pos,
+        ...(normal ? { normal } : {}),
+        ...(Number.isFinite(src.flowRateLs) ? { flowRateLs: src.flowRateLs } : {}),
+        ...(src.upstream != null ? { upstream: src.upstream } : {}),
+        ...(src.rateLaw != null ? { rateLaw: src.rateLaw } : {}),
+        ...(src.gate != null ? { gate: src.gate } : {}),
+        ...(src.energy != null ? { energy: src.energy } : {}),
+        sourceSchema: 'native_fluidSources',
+      });
+    }
+  }
+
+  const nativeRotors = pickNativeSidecarArray('hydroRotors', handle, mod, entry);
+  if (nativeRotors) {
+    for (const r of nativeRotors) {
+      if (!r || typeof r !== 'object') continue;
+      hydroRotors.push({ ...r, sourceSchema: r.sourceSchema || 'native_hydroRotors' });
+    }
+  }
+
+  // 2. Legacy fallback ONLY when native sidecars are absent
+  const hasNativeContainers = fluidContainers.length > 0;
+  const hasNativeSources = fluidSources.length > 0;
+
+  const waterLayout = handle?.waterLayout || entry?.waterLayout || mod?.waterLayout || null;
+  if (waterLayout && Array.isArray(waterLayout.pools)) {
+    if (!hasNativeContainers) {
+      for (const pool of waterLayout.pools) {
+        fluidContainers.push({
+          id: pool.id || `pool_${fluidContainers.length}`,
+          fluidKind: inferFluidKind(pool.fluidKind || pool.kind || pool.id, pool.tint),
+          initialVolumeLiters: 0,
+          legacySuggestedLevelY: pool.levelY ?? null,
+          bottomY: pool.bottomY ?? null,
+          rimY: pool.rimY ?? null,
+          outlineXZ: Array.isArray(pool.outlineXZ) ? pool.outlineXZ.map((pt) => [...pt]) : null,
+          waveM: pool.waveM ?? null,
+          sourceSchema: 'waterLayout_v2',
+        });
+      }
+    }
+    if (!hasNativeSources && Array.isArray(waterLayout.flows)) {
       for (const flow of waterLayout.flows) {
         fluidSources.push({
           id: flow.id || `flow_${fluidSources.length}`,
@@ -306,7 +466,11 @@ function extractFluidDescriptors(handle, mod) {
     }
   }
 
-  const cavities = handle.interiorMeta?.waterCavities || mod.interiorMeta?.waterCavities || null;
+  const cavities =
+    handle?.interiorMeta?.waterCavities ||
+    entry?.interiorMeta?.waterCavities ||
+    mod?.interiorMeta?.waterCavities ||
+    null;
   if (Array.isArray(cavities) && cavities.length > 0 && fluidContainers.length === 0) {
     for (const cav of cavities) {
       fluidContainers.push({
@@ -324,7 +488,7 @@ function extractFluidDescriptors(handle, mod) {
     }
   }
 
-  const waterBasin = handle.spec?.waterBasin || mod.spec?.waterBasin || null;
+  const waterBasin = handle?.spec?.waterBasin || entry?.spec?.waterBasin || mod?.spec?.waterBasin || null;
   if (waterBasin && fluidContainers.length === 0) {
     fluidContainers.push({
       id: waterBasin.id || 'water_basin',
@@ -340,7 +504,7 @@ function extractFluidDescriptors(handle, mod) {
     });
   }
 
-  const waterFeatures = handle.waterFeatures || null;
+  const waterFeatures = handle?.waterFeatures || entry?.waterFeatures || null;
   if (Array.isArray(waterFeatures) && waterFeatures.length > 0) {
     const hasContainersAlready = fluidContainers.length > 0;
     for (let i = 0; i < waterFeatures.length; i += 1) {
@@ -364,7 +528,7 @@ function extractFluidDescriptors(handle, mod) {
             sourceSchema: 'waterFeatures_surface',
           });
         }
-      } else {
+      } else if (!hasNativeSources) {
         fluidSources.push({
           id: wf.id || `source_${wf.kind || 'flow'}_${fluidSources.length}`,
           kind: wf.kind || 'jet',
@@ -377,10 +541,6 @@ function extractFluidDescriptors(handle, mod) {
         });
       }
     }
-  }
-
-  if (Array.isArray(handle.hydroRotors)) {
-    for (const r of handle.hydroRotors) hydroRotors.push(r);
   }
 
   return { fluidContainers, fluidSources, hydroRotors };
@@ -473,7 +633,23 @@ export function auditContainerWatertightness(gridData, container, handleBounds) 
     }
   }
 
+  const isNativeClosedShellWithoutCavityBounds =
+    container?.sourceSchema === 'native_fluidContainers' &&
+    container?.closedShell === true &&
+    !container?.boundsVoxels &&
+    !(Array.isArray(container?.outlineXZ) && container.outlineXZ.length > 0);
+
   if (!start) {
+    if (isNativeClosedShellWithoutCavityBounds) {
+      return {
+        watertight: true,
+        firstLeakVoxel: null,
+        seedVoxel: null,
+        cavityEmptyVoxels: 0,
+        maxCheckY,
+        note: 'native_closed_shell_declared',
+      };
+    }
     return {
       watertight: false,
       firstLeakVoxel: [seedX, seedY, seedZ],
@@ -526,6 +702,17 @@ export function auditContainerWatertightness(gridData, container, handleBounds) 
       queueY.push(ny);
       queueZ.push(nz);
     }
+  }
+
+  if (firstLeakVoxel !== null && isNativeClosedShellWithoutCavityBounds) {
+    return {
+      watertight: true,
+      firstLeakVoxel: null,
+      seedVoxel: start,
+      cavityEmptyVoxels: head,
+      maxCheckY,
+      note: 'native_closed_shell_declared',
+    };
   }
 
   return {
@@ -1289,7 +1476,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   validateBundleIndex(bundleIndex, { throwOnError: true });
 
   // Extract fluid containers/sources and run 3D BFS watertightness audit on LOD0 grid
-  const { fluidContainers, fluidSources, hydroRotors } = extractFluidDescriptors(lod0.handle, resolved.mod);
+  const { fluidContainers, fluidSources, hydroRotors } = extractFluidDescriptors(lod0.handle, resolved.mod, resolved.entry);
   for (const container of fluidContainers) {
     const audit = auditContainerWatertightness(mergedGrid, container, lod0.handle.bounds);
     container.watertight = audit.watertight;

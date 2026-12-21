@@ -58,8 +58,9 @@ const extended=new Set(['dive','surface','bank','roar','hit_flinch','stagger','s
 const smooth=v=>v<=0?0:v>=1?1:v*v*(3-2*v);
 const {sin,PI}=Math;
 
-// S6: attack_charge is excluded from bites; herbivores and humanoids do not bite-gape on generic attack/charge.
-const bites=new Set(['attack','attack_bite','attack_breach_slam']);
+// S6/W500A: Whales (aquatic) and biting predators/dragons open jaw on attack and attack_charge;
+// herbivores, humanoids, beaked birds, and slimes stay closed on generic attack/charge.
+const bites=new Set(['attack','attack_bite','attack_breach_slam','attack_charge']);
 const nonBitingStyles=new Set([
   'antler_gore','horn_butt','hoof_kick','tusk_gore','beak_peck_spur',
   'club_overhead','nimble_stab','shield_bash','slime_body_slam','tail_whip',
@@ -76,7 +77,8 @@ export function jawAngle(key,t,max,rest,dna=legacy) {
   } else if(key==='attack_breath') {
     open=smooth(t/w)*(1-smooth((t-w-s)/r));
   } else if(bites.has(key)) {
-    if (key==='attack' && (
+    const isAquatic = dna.archetype==='aquatic' || dna.archetype==='serpentine_aquatic';
+    if ((key==='attack' || key==='attack_charge') && !isAquatic && (
       (dna.attackStyle && nonBitingStyles.has(dna.attackStyle)) ||
       dna.idle==='graze' ||
       dna.archetype==='biped'
@@ -84,6 +86,7 @@ export function jawAngle(key,t,max,rest,dna=legacy) {
     const u=(t-w)/s,v=(t-w-s)/r;
     open=smooth(Math.max(0,t/w)**.7)*(1-smooth(Math.max(0,u)**1.9));
     if(v>0 && v<1) open+=.09*sin(PI*v)**2*(1-v);
+    if(key==='attack_charge') open*=.65;
   } else return rest;
   return rest+(max-rest)*open;
 }
@@ -380,6 +383,130 @@ export class ActionPose {
 
     if(d.archetype==='serpentine' && d.rooted===true && joint.pivotLocal) {
       p.x=joint.pivotLocal.x;p.y=joint.pivotLocal.y;p.z=joint.pivotLocal.z;
+    }
+  }
+}
+
+/**
+ * W500A: Physically grounded cross-clade attack differentiation layer.
+ * Runs only on primary 'attack' clip so fitted presets (heavy/gel/avian/ungulate)
+ * and shared AttackStyle fallbacks never collapse distinct biological clades onto
+ * identical kinematic trajectories. Never mutates jaw, elbow, knee lower-leg, or
+ * non-attack clips, and strictly clamps main-body vertical sink and forward lunge.
+ */
+export function applyCladeAttackDifferentiation(bones, clade, dna, elapsed, dims, commitFn = null) {
+  if (!bones || !bones.length || !clade || !dna) return;
+  const w = dna.windup || 0.4;
+  const s = dna.strike || 0.19;
+  const rec = dna.recovery || 0.48;
+  const t = elapsed - w;
+  const strike = smooth(t / s);
+  const load = smooth(elapsed / w) * (1 - strike);
+  const f = strike * (1 - smooth((t - s) / rec));
+  if (load <= 1e-6 && f <= 1e-6) return;
+
+  const H = Math.max(0.05, dims?.heightM ?? dna.heightM ?? 1.0);
+  const L = Math.max(0.05, dims?.lengthM ?? dna.lengthM ?? H);
+
+  for (let i = 0; i < bones.length; i += 1) {
+    const b = bones[i];
+    if (!b || b.isDuplicate) continue;
+    const { joint, role } = b;
+    if (!joint || joint.name === 'root') continue;
+    const r = joint.rotation;
+    const p = joint.position;
+    const body = Boolean(b.main);
+    const torso = Boolean(b.body) || /^(?:torso|chest|pelvis|body)$/.test(joint.name);
+    const neck = role === 'neck' || role === 'head';
+    const tail = role === 'tail' || /^tail_/.test(joint.name);
+    const upperLeg = (role === 'leg' || /^leg_/.test(joint.name)) && !b.lower && !joint.name.endsWith('_lower');
+    const share = b.share ?? 1;
+    const pivotY = joint.pivotLocal?.y ?? 0;
+    const pivotZ = joint.pivotLocal?.z ?? 0;
+    let touched = false;
+
+    switch (clade) {
+      case 'bovid_caprine':
+        if (torso) { r.x += (0.26 * load + 0.22 * f) * share; touched = true; }
+        if (neck) { r.x += (0.52 * load + 0.20 * f) * share; r.y += (-0.06 * load + 0.06 * f) * share; touched = true; }
+        if (tail) { r.y += -0.25 * f; touched = true; }
+        if (body) { p.y -= 0.04 * H * load; touched = true; }
+        break;
+      case 'quadruped':
+        if (torso) { r.x += (-0.28 * load + 0.16 * f) * share; r.y += (-0.46 * load + 0.64 * f) * share; touched = true; }
+        if (neck) { r.x += (0.18 * load - 0.52 * f) * share; r.y += (0.48 * load - 0.68 * f) * share; touched = true; }
+        if (tail) { r.y += 0.50 * load - 0.70 * f; touched = true; }
+        if (body) { p.y += 0.05 * H * f - 0.04 * H * load; touched = true; }
+        break;
+      case 'canid':
+        if (torso) { r.x += (0.24 * load - 0.36 * f) * share; r.y += (0.40 * load - 0.54 * f) * share; touched = true; }
+        if (neck) { r.x += (-0.36 * load + 0.48 * f) * share; r.y += (-0.44 * load + 0.60 * f) * share; touched = true; }
+        if (tail) { r.y += -0.54 * load + 0.72 * f; touched = true; }
+        break;
+      case 'equine':
+        if (torso) { r.x += (-0.42 * load + 0.48 * f) * share; r.y += (0.48 * load - 0.66 * f) * share; touched = true; }
+        if (neck) { r.x += (-0.44 * load - 0.20 * f) * share; r.y += (-0.54 * load + 0.42 * f) * share; touched = true; }
+        if (tail) { r.y += 0.68 * f; touched = true; }
+        if (body) { p.y += 0.09 * H * load - 0.03 * H * f; touched = true; }
+        break;
+      case 'avian':
+        if (torso) { r.x += (-0.20 * load + 0.34 * f) * share; touched = true; }
+        if (neck) { r.x += (-0.24 * load + 0.46 * f) * share; touched = true; }
+        if (body) { p.y += 0.12 * H * load + 0.06 * H * f; touched = true; }
+        break;
+      case 'winged_drake':
+        if (torso) { r.x += (0.32 * load - 0.44 * f) * share; r.y += (-0.64 * load + 0.86 * f) * share; touched = true; }
+        if (neck) { r.x += (-0.42 * load + 0.36 * f) * share; r.y += (0.72 * load - 0.94 * f) * share; touched = true; }
+        if (tail) { r.y += -0.82 * load + 1.05 * f; touched = true; }
+        if (upperLeg) { r.x = -0.35 * load + 0.45 * f; touched = true; }
+        break;
+      case 'arachnid':
+        if (torso) { r.x += (-0.54 * load + 0.64 * f) * share; r.y += (0.64 * load - 0.80 * f) * share; touched = true; }
+        if (neck) { r.x += (-0.34 * load + 0.58 * f) * share; r.y += (-0.48 * load + 0.64 * f) * share; touched = true; }
+        if (tail) { r.y += 0.54 * load - 0.68 * f; touched = true; }
+        if (body) { p.y += 0.07 * H * load - 0.05 * H * f; touched = true; }
+        break;
+      case 'serpentine_aquatic':
+        if (body) {
+          p.y = pivotY - 0.06 * H * load + 0.02 * H * f;
+          p.z += 0.16 * L * f;
+          r.y += 0.64 * load - 0.88 * f;
+          touched = true;
+        } else if (torso) {
+          r.y += (0.56 * load - 0.78 * f) * share;
+          touched = true;
+        }
+        if (neck) { r.y += (-0.56 * load + 0.74 * f) * share; touched = true; }
+        if (tail) { r.y += 0.86 * load - 1.16 * f; touched = true; }
+        break;
+      case 'aquatic':
+        if (body) {
+          p.y += 0.14 * H * f - 0.05 * H * load;
+          r.x += -0.48 * load + 0.64 * f;
+          r.y *= 0.2;
+          touched = true;
+        } else if (torso) {
+          r.x += (-0.42 * load + 0.56 * f) * share;
+          touched = true;
+        }
+        if (neck) { r.x += (0.46 * load - 0.60 * f) * share; r.y *= 0.2; touched = true; }
+        break;
+      case 'brute_colossus':
+        if (torso) { r.x += (-0.52 * load + 0.68 * f) * share; r.y += (-0.36 * load + 0.52 * f) * share; touched = true; }
+        if (neck) { r.x += (-0.48 * load + 0.58 * f) * share; r.y += (0.30 * load - 0.42 * f) * share; touched = true; }
+        if (body) { p.y += 0.08 * H * load - 0.08 * H * f; touched = true; }
+        break;
+      default:
+        break;
+    }
+
+    if (touched) {
+      if (body) {
+        if (p.y - pivotY < -0.14 * H) p.y = pivotY - 0.14 * H;
+        const dz = p.z - pivotZ;
+        if (Math.abs(dz) > 0.50 * L) p.z = pivotZ + Math.sign(dz) * 0.50 * L;
+      }
+      if (commitFn) commitFn(joint);
     }
   }
 }
