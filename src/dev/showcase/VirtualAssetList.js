@@ -12,8 +12,8 @@
  */
 
 const DEFAULT_ROW_HEIGHT_COMPACT = 44;
-const DEFAULT_ROW_HEIGHT_DETAILS = 66;
-const DEFAULT_ROW_GAP = 2;
+const DEFAULT_ROW_HEIGHT_DETAILS = 58;
+const DEFAULT_ROW_GAP = 4;
 const DEFAULT_OVERSCAN = 8;
 
 export class VirtualAssetList {
@@ -330,7 +330,7 @@ export class VirtualAssetList {
 
     if (vm.variantBadgeLabel) {
       slot.variantBadge.textContent = vm.variantBadgeLabel;
-      slot.variantBadge.title = vm.variantBadgeTitle || '含版本 1 主风格与版本 2 变体';
+      slot.variantBadge.title = vm.variantBadgeTitle || '含主风格与风格变体';
       slot.variantBadge.hidden = false;
     } else {
       slot.variantBadge.hidden = true;

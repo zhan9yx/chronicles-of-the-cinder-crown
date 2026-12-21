@@ -3863,6 +3863,14 @@ export class LivingEyeController {
     return this._hostileOverride;
   }
 
+  triggerBlink(durationSec = 0.22) {
+    if (this._disposed) return false;
+    this._manualBlinkRemaining = Math.max(0.08, Math.min(0.6, Number(durationSec) || 0.22));
+    this._manualBlinkDuration = this._manualBlinkRemaining;
+    this.update(0, { lightPresetId: this._lightPresetId, paused: true });
+    return true;
+  }
+
   getState() {
     return this._lastState;
   }
@@ -3872,11 +3880,12 @@ export class LivingEyeController {
     if (options.lightPresetId) {
       this._lightPresetId = String(options.lightPresetId);
     }
-    if (!options.paused && Number.isFinite(dt) && dt > 0) {
-      this._clock += Math.min(dt, 0.1);
+    const safeDt = !options.paused && Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
+    if (safeDt > 0) {
+      this._clock += safeDt;
     }
 
-    const state = sampleCreatureEyeState({
+    const baseState = sampleCreatureEyeState({
       subject: this.subject,
       primitive: options.primitive || 'idle',
       ambientLight01: this.getEffectiveAmbientLight(),
@@ -3885,6 +3894,27 @@ export class LivingEyeController {
       seed: this.seed,
       forceMood: this._hostileOverride ? 'hostile_crimson' : null,
     });
+
+    let state = baseState;
+    if (this._manualBlinkRemaining > 0) {
+      const dur = this._manualBlinkDuration || 0.22;
+      const progress =
+        safeDt === 0 && this._manualBlinkRemaining === dur
+          ? 0.5
+          : clamp(1 - this._manualBlinkRemaining / dur, 0, 1);
+      const pulse = Math.sin(progress * Math.PI);
+      const mergedBlink = Math.max(baseState.blinkClosed, clamp(pulse, 0, 1));
+      if (safeDt > 0) {
+        this._manualBlinkRemaining = Math.max(0, this._manualBlinkRemaining - safeDt);
+      }
+      if (mergedBlink !== baseState.blinkClosed) {
+        state = Object.freeze({
+          ...baseState,
+          blinkClosed: Math.round(mergedBlink * 1000) / 1000,
+          catchlightGain: mergedBlink > 0.7 ? 0 : baseState.catchlightGain,
+        });
+      }
+    }
     this._lastState = state;
 
     if (!this.mounted) return state;

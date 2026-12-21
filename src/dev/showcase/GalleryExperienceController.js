@@ -79,13 +79,33 @@ export class GalleryExperienceController {
     }).mount();
     if (this.annotationDock?.store && !this._unsubAnnotations) {
       this._unsubAnnotations = this.annotationDock.store.subscribe(() => {
+        this._syncDockAnnotationBadge();
         this.viewer?.onAnnotationsChanged?.();
       });
     }
+    this._syncDockAnnotationBadge();
   }
 
   onViewerContextChanged() {
     this.annotationDock?.refreshContext();
+    this._syncDockAnnotationBadge();
+  }
+
+  _syncDockAnnotationBadge() {
+    if (typeof document === 'undefined') return;
+    const badgeEl = document.getElementById('dock-annotate-count');
+    const store = this.annotationDock?.store;
+    if (!badgeEl || !store) return;
+    const assetId = this.viewer?.currentItem?.entry?.id || 'asset-viewer';
+    const summary = store.getTargetStatusSummary('asset', assetId);
+    const openCount = summary?.open || 0;
+    if (openCount > 0) {
+      badgeEl.textContent = String(openCount);
+      badgeEl.hidden = false;
+    } else {
+      badgeEl.textContent = '0';
+      badgeEl.hidden = true;
+    }
   }
 
   _applyDeviceRenderBudget({ skipResize = false } = {}) {
@@ -143,6 +163,18 @@ export class GalleryExperienceController {
     }
     if (sheet) {
       sheet.setAttribute('aria-hidden', String(!this.detailsOpen));
+      if (sheet.hasAttribute?.('popover')) {
+        try {
+          const isNativeOpen = typeof sheet.matches === 'function' && sheet.matches(':popover-open');
+          if (this.detailsOpen && !isNativeOpen && typeof sheet.showPopover === 'function') {
+            sheet.showPopover();
+          } else if (!this.detailsOpen && isNativeOpen && typeof sheet.hidePopover === 'function') {
+            sheet.hidePopover();
+          }
+        } catch (_err) {
+          // Graceful fallback when running in non-Popover engines or synthetic DOMs.
+        }
+      }
     }
     if (this.detailsOpen && this.isMobileViewport() && !this.viewer.sidebarCollapsed) {
       this.viewer.setSidebarCollapsed(true);
@@ -175,9 +207,12 @@ export class GalleryExperienceController {
   _bindGalleryChrome() {
     const toggleBtn = document.getElementById('btn-toggle-details');
     const closeSheetBtn = document.getElementById('btn-sheet-close');
+    const sheetEl = document.getElementById('gallery-control-sheet');
     const backdrop = document.getElementById('gallery-backdrop');
     const openCatalogBtn = document.getElementById('btn-sidebar-open');
     const clearCacheBtn = document.getElementById('btn-gallery-clear-cache');
+    const dockAnnotateBtn = document.getElementById('btn-dock-annotate');
+    const dockLedgerBtn = document.getElementById('btn-dock-ledger');
     const inspName = document.getElementById('insp-name');
     const dockTitle = document.getElementById('dock-asset-title');
 
@@ -190,6 +225,28 @@ export class GalleryExperienceController {
     if (closeSheetBtn) {
       closeSheetBtn.addEventListener('click', () => {
         this.setDetailsOpen(false);
+        toggleBtn?.focus?.();
+      });
+    }
+
+    if (sheetEl) {
+      sheetEl.addEventListener('toggle', (event) => {
+        const nextOpen = event.newState === 'open';
+        if (nextOpen !== this.detailsOpen) {
+          this.setDetailsOpen(nextOpen);
+        }
+      });
+    }
+
+    if (dockAnnotateBtn) {
+      dockAnnotateBtn.addEventListener('click', () => {
+        this.annotationDock?.openSheet('compose');
+      });
+    }
+
+    if (dockLedgerBtn) {
+      dockLedgerBtn.addEventListener('click', () => {
+        this.annotationDock?.openSheet('ledger');
       });
     }
 
