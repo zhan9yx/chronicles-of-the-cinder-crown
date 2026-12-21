@@ -475,10 +475,47 @@ function buildNamedBoxSubmesh(name, boxes) {
     colors: colArr,
     indices: idxArr,
   };
+  const makeVec3 = (x = 0, y = 0, z = 0) => ({
+    x, y, z,
+    clone() { return makeVec3(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, sc) { this.x += v.x * sc; this.y += v.y * sc; this.z += v.z * sc; return this; },
+    applyQuaternion(q) {
+      const vx = this.x, vy = this.y, vz = this.z;
+      const qx = q.x, qy = q.y, qz = q.z, qw = q.w;
+      const ix = qw * vx + qy * vz - qz * vy;
+      const iy = qw * vy + qz * vx - qx * vz;
+      const iz = qw * vz + qx * vy - qy * vx;
+      const iw = -qx * vx - qy * vy - qz * vz;
+      this.x = ix * qw + iw * -qx + iy * -qz - iz * -qy;
+      this.y = iy * qw + iw * -qy + iz * -qx - ix * -qz;
+      this.z = iz * qw + iw * -qz + ix * -qy - iy * -qx;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  });
+  const makeQuat = (x = 0, y = 0, z = 0, w = 1) => ({
+    x, y, z, w,
+    clone() { return makeQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      const bx = q.x, by = q.y, bz = q.z, bw = q.w;
+      this.x = ax * bw + aw * bx + ay * bz - az * by;
+      this.y = ay * bw + aw * by + az * bx - ax * bz;
+      this.z = az * bw + aw * bz + ax * by - ay * bx;
+      this.w = aw * bw - ax * bx - ay * by - az * bz;
+      return this;
+    },
+  });
   return {
     name,
     type: 'Group',
-    position: Object.freeze([0, 0, 0]),
+    position: makeVec3(0, 0, 0),
+    quaternion: makeQuat(0, 0, 0, 1),
+    updateMatrix() {},
     buffers: [rawBuf],
     children: [],
     getObjectByName(query) {
@@ -1068,3 +1105,21 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'wharf_depot_cargo_crane',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([0, 7.625, 3.375]),
+    amplitude: 0.42,
+    speed: 1.05,
+  }),
+  Object.freeze({
+    node: 'wharf_depot_hoist_drum',
+    mode: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([0, 6.25, 2.25]),
+    speed: 0.85,
+  }),
+]);

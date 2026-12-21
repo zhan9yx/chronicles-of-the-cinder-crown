@@ -394,9 +394,9 @@ function buildIronGratedWindow(g, face, cx, y0, y1, halfW, glassList, opts = {})
     }
 
     glassList.push({
-      center: [toX(cx), toY((y0 + y1) * 0.5), toZ(zMid)],
-      size: [+(halfW * 2 * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4), 0.04],
-      normal: [0, 0, dir],
+      position: [toX(cx), toY((y0 + y1) * 0.5), toZ(zMid)],
+      rotation: [0, dir > 0 ? 0 : Math.PI, 0],
+      size: [+(halfW * 2 * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4)],
       tint: 0xd0e2eb,
       opacity: 0.44,
     });
@@ -423,9 +423,9 @@ function buildIronGratedWindow(g, face, cx, y0, y1, halfW, glassList, opts = {})
     }
 
     glassList.push({
-      center: [toX(xMid), toY((y0 + y1) * 0.5), toZ(cx)],
-      size: [0.04, +((y1 - y0) * VS).toFixed(4), +(halfW * 2 * VS).toFixed(4)],
-      normal: [dir, 0, 0],
+      position: [toX(xMid), toY((y0 + y1) * 0.5), toZ(cx)],
+      rotation: [0, dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
+      size: [+(halfW * 2 * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4)],
       tint: 0xd0e2eb,
       opacity: 0.44,
     });
@@ -549,21 +549,21 @@ function buildSmokedLarchWallsPorchAndLeanTo(g, glassList, clothList) {
   clothList.push(
     {
       id: 'ironthorn_porch_banner_west',
-      origin: [toX(MID_X - 22), toY(GRADE + 38), toZ(134)],
-      width: 0.56,
-      height: 0.96,
-      color: PAL.crimsonBanner,
-      accentColor: PAL.brass,
+      position: [toX(MID_X - 22), toY(GRADE + 38), toZ(134)],
+      rotation: [0, 0, 0],
+      size: [0.56, 0.96],
+      tint: PAL.crimsonBanner,
       pin: 'top',
+      amplitude: 0.05,
     },
     {
       id: 'ironthorn_porch_banner_east',
-      origin: [toX(MID_X + 22), toY(GRADE + 38), toZ(134)],
-      width: 0.56,
-      height: 0.96,
-      color: PAL.crimsonBanner,
-      accentColor: PAL.brass,
+      position: [toX(MID_X + 22), toY(GRADE + 38), toZ(134)],
+      rotation: [0, 0, 0],
+      size: [0.56, 0.96],
+      tint: PAL.crimsonBanner,
       pin: 'top',
+      amplitude: 0.05,
     },
   );
 
@@ -624,12 +624,12 @@ function buildSmokedLarchWallsPorchAndLeanTo(g, glassList, clothList) {
   // Hanging wolf-pelt curing hide on East lean-to drying rail (pin: 'top')
   clothList.push({
     id: 'east_leanto_wolf_pelt_hide',
-    origin: [toX(174), toY(GRADE + 32), toZ(74)],
-    width: 0.68,
-    height: 0.92,
-    color: PAL.wolfLight,
-    accentColor: PAL.wolfMid,
+    position: [toX(174), toY(GRADE + 32), toZ(74)],
+    rotation: [0, Math.PI * 0.5, 0],
+    size: [0.68, 0.92],
+    tint: PAL.wolfLight,
     pin: 'top',
+    amplitude: 0.04,
   });
 }
 
@@ -734,7 +734,59 @@ function buildQuartermasterInterior(g) {
   fillBox(g, 60, FL1_Y + 14, 34, 130, FL1_Y + 20, 42, sWolfLight);
 }
 
-export function build(id = entryId, ctx = {}) {
+
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'east_pelt_tanning_stone_trough',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 180,
+    spillRimY: 0.5625,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'tanning_trough_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 4.5, y: 0.5625, z: 1.625 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.5,
+      }),
+    ]),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'south_quartermaster_cargo_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.4 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.2 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.6 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'quartermaster_pelt_storehouse',
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'quartermaster_entry_station',
+      kind: 'station',
+      domain: 'storehouse_receiving',
+      socket: 'south_quartermaster_cargo_portal',
+      at: Object.freeze([0, 0, 3.2]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11.2,9.25,8.4],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-0.5,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"main_pelt_receiving_hall","floorId":0,"floorY":0,"ceiling":2.75,"kind":"storehouse_hall","x":-0.5,"z":0,"hx":3.2,"hz":2.4},{"roomId":"east_drying_rack_lean_to","floorId":0,"floorY":0,"ceiling":2.5,"kind":"lean_to_shed","x":3.6,"z":0,"hx":0.9,"hz":2.2}],"connectors":[{"id":"east_lean_to_door","kind":"door","from":"main_pelt_receiving_hall","to":"east_drying_rack_lean_to","points":[[2.5,0,0],[2.9,0,0]]}],"targets":[{"id":"target_main_hall","kind":"receiving","at":[-0.5,0,0]},{"id":"target_east_shed","kind":"drying","at":[3.6,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_pelt_receiving_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"main_pelt_receiving_hall","floorId":0,"floorY":0,"ceiling":2.75,"kind":"storehouse_hall","x":0.5,"z":0,"hx":3.2,"hz":2.4},{"roomId":"east_drying_rack_lean_to","floorId":0,"floorY":0,"ceiling":2.5,"kind":"lean_to_shed","x":-3.6,"z":0,"hx":0.9,"hz":2.2}],"connectors":[{"id":"east_lean_to_door_alt","kind":"door","from":"main_pelt_receiving_hall","to":"east_drying_rack_lean_to","points":[[-2.5,0,0],[-2.9,0,0]]}],"targets":[{"id":"target_main_hall","kind":"receiving","at":[0.5,0,0]},{"id":"target_east_shed","kind":"drying","at":[-3.6,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_pelt_receiving_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(GX, GY, GZ, VS);
   const glassList = [];
   const clothList = [];
@@ -805,7 +857,12 @@ export function build(id = entryId, ctx = {}) {
   h.interiorMeta = interiorMeta;
   h.glassPanes = Object.freeze(glassList);
   h.clothParts = Object.freeze(clothList);
-  h.kineticParts = Object.freeze([]);
+  h.kineticParts = kineticParts;
+  h.fluidContainers = fluidContainers;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
   h.kineticMetadata = Object.freeze([
     Object.freeze({
       id: 'gable_hoist_pulley_bale',
@@ -835,3 +892,43 @@ export function build(id = entryId, ctx = {}) {
 
   return h;
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

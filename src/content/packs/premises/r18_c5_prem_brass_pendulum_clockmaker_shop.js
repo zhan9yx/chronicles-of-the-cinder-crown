@@ -17,6 +17,7 @@
  */
 
 import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier, archRing } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_prem_brass_pendulum_clockmaker_shop';
 
@@ -929,6 +930,19 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   buildPlinthAndFloors(g, isHighDetail);
   buildMainTwoStoryShell(g, isHighDetail);
+  const wfFront = wallFrame(g, 'front', D);
+  const wfRear = wallFrame(g, 'rear', C);
+  const wfLeft = wallFrame(g, 'left', A);
+  const wfRight = wallFrame(g, 'right', B);
+  for (const px of [A + 12, B - 12]) {
+    steppedPier(wfFront, { center: px, base: GRADE, spring: FLOOR2 - 2, half: 2, stone: 0xb9aa92, trim: 0x7a7064 });
+    steppedPier(wfRear, { center: px, base: GRADE, spring: FLOOR2 - 2, half: 2, stone: 0xb9aa92, trim: 0x7a7064 });
+  }
+  for (const pz of [C + 14, MID_Z, D - 14]) {
+    steppedPier(wfLeft, { center: pz, base: GRADE, spring: FLOOR2 - 2, half: 2, stone: 0xb9aa92, trim: 0x7a7064 });
+    steppedPier(wfRight, { center: pz, base: GRADE, spring: FLOOR2 - 2, half: 2, stone: 0xb9aa92, trim: 0x7a7064 });
+  }
+  archRing(wfRear, { center: MID_X, spring: GRADE + 30, radius: 12, thickness: 3, depth: 2, stone: 0xb9aa92, joint: 0x7a7064, key: 0xc99b3b });
   buildFrontFacadeAndClockDrive(g, glassSpecs, clothSpecs, isHighDetail);
   buildHighReliefRightFacade(g, glassSpecs, clothSpecs, isHighDetail);
   buildLeftAndRearFacades(g, glassSpecs, isHighDetail);

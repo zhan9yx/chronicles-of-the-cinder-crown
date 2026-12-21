@@ -37,6 +37,45 @@ import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRel
 
 export const entryId = 'c1_rural_ironthorn_larch_snowroof_cabin';
 
+function _makeVec3(x = 0, y = 0, z = 0) {
+  return {
+    x, y, z,
+    clone() { return _makeVec3(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; },
+    applyQuaternion(q) {
+      const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+      const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+      const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+      const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+      this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+      this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+      this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  };
+}
+
+function _makeQuat(x = 0, y = 0, z = 0, w = 1) {
+  return {
+    x, y, z, w,
+    clone() { return _makeQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      this.x = ax * q.w + aw * q.x + ay * q.z - az * q.y;
+      this.y = ay * q.w + aw * q.y + az * q.x - ax * q.z;
+      this.z = az * q.w + aw * q.z + ax * q.y - ay * q.x;
+      this.w = aw * q.w - ax * q.x - ay * q.y - az * q.z;
+      return this;
+    },
+  };
+}
+
+
 const OLD_VS = 0.10; // 100mm baseline scale
 const VS = 0.0625; // 62.5mm unified fine-carve voxel scale
 const SCALE_S = OLD_VS / VS; // 1.6
@@ -851,13 +890,21 @@ function _buildDryRaw(id = entryId, ctx = {}) {
 
   // Bind named movable submesh buffers & children so getObjectByName(node) hits 100%
   if (Array.isArray(handle.object3D?.buffers)) {
+    if (!Array.isArray(handle.object3D.children)) handle.object3D.children = [];
     for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
       const buf = handle.object3D.buffers[i];
       if (buf && (buf.materialKey === FLUE_CAP_KEY || buf.materialKey === LANTERN_KEY)) {
-        buf.name = buf.materialKey;
-        if (handle.object3D.children?.[i]) {
-          handle.object3D.children[i].name = buf.materialKey;
+        buf.name = `${buf.materialKey}_mesh`;
+        let ch = handle.object3D.children[i];
+        if (!ch) {
+          ch = { name: buf.materialKey, type: 'Group', buffers: [buf], children: [] };
+          handle.object3D.children.push(ch);
+        } else {
+          ch.name = buf.materialKey;
         }
+        if (!ch.position || typeof ch.position.clone !== 'function') ch.position = _makeVec3(0, 0, 0);
+        if (!ch.quaternion || typeof ch.quaternion.clone !== 'function') ch.quaternion = _makeQuat(0, 0, 0, 1);
+        if (typeof ch.updateMatrix !== 'function') ch.updateMatrix = () => {};
       }
     }
   }
@@ -885,6 +932,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   handle.interiorMeta = interiorMeta;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
+  handle.kineticParts = kineticParts;
   return handle;
 }
 
@@ -934,3 +982,5 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([Object.freeze({ "node": "snowroof_cabin_flue_cap", "mode": "oscillate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([0, 9.6, -4.7]), "amplitude": 0.65, "speed": 0.42 }), Object.freeze({ "node": "snowroof_cabin_porch_lantern", "mode": "oscillate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([2.4, 3.3, 3.9]), "amplitude": 0.24, "speed": 0.78 })]);

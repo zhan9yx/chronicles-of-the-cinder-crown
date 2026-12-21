@@ -347,7 +347,7 @@ function addWallBrazier(g, cx, y, cz, P) {
   clampBox(g, cx - 1, y + 4, cz - 1, cx + 1, y + 6, cz + 1, P.hearthGlow, 'emissive_glass');
 }
 
-export function build(ctx = {}) {
+function _buildRoomKitBase(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d, grade, plate } = facadePlan;
 
@@ -1066,10 +1066,103 @@ export function build(ctx = {}) {
   });
 }
 
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_renewed_tower_entry',
+    role: 'enter_watchtower_guardroom',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.4 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.75, z: 2.5625 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.7 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_renewed_tower_belfry',
+    role: 'ring_watchtower_belfry_bell',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 9.563, z: 1.0 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 9.563, z: 0.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 9.563, z: 1.2 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([8.875, 8.5]),
+  heightM: 14.25,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'renewed_tower_door',
+      kind: 'door',
+      socket: 'sock_renewed_tower_entry',
+      at: Object.freeze([0, 0.75, 2.5625]),
+    }),
+    Object.freeze({
+      id: 'renewed_tower_bell_control',
+      kind: 'control',
+      socket: 'sock_renewed_tower_belfry',
+      at: Object.freeze([0, 9.563, 0.0]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9,14.5,8.5],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0.75,2.5625],"yaw":0,"sizeM":[1.75,2.5,0.5],"options":["tower_portal"]},{"id":"stair_1_2","kind":"stair","at":[1.5,0.75,0],"yaw":0,"sizeM":[1,3.2,3.6],"options":["flight_1_2"]},{"id":"stair_2_3","kind":"stair","at":[-1.5,3.688,0],"yaw":0,"sizeM":[1,3.2,3.6],"options":["flight_2_3"]},{"id":"stair_3_4","kind":"stair","at":[1.5,6.625,0],"yaw":0,"sizeM":[1,3.2,3.6],"options":["flight_3_4"]},{"id":"finish_trim","kind":"wall","at":[0,0.75,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_guardroom","floorId":0,"kind":"guardroom","x":0,"z":0,"hx":2.75,"hz":2.5625,"floorY":0.75,"ceiling":2.75},{"roomId":"second_armory_gallery","floorId":1,"kind":"armory","x":0,"z":0,"hx":2.75,"hz":2.5625,"floorY":3.688,"ceiling":2.75},{"roomId":"third_watch_quarters","floorId":2,"kind":"quarters","x":0,"z":0,"hx":2.75,"hz":2.5625,"floorY":6.625,"ceiling":2.75},{"roomId":"fourth_battlement_belfry","floorId":3,"kind":"belfry","x":0,"z":0,"hx":3.1875,"hz":3,"floorY":9.563,"ceiling":2.75}],"connectors":[{"id":"stair_1_2","kind":"stair","from":"ground_guardroom","to":"second_armory_gallery"},{"id":"stair_2_3","kind":"stair","from":"second_armory_gallery","to":"third_watch_quarters"},{"id":"stair_3_4","kind":"stair","from":"third_watch_quarters","to":"fourth_battlement_belfry"}],"targets":[{"id":"guard_target","kind":"room","at":[0,0.75,0]},{"id":"armory_target","kind":"room","at":[0,3.688,0]},{"id":"quarters_target","kind":"room","at":[0,6.625,0]},{"id":"belfry_target","kind":"room","at":[0,9.563,0]}],"parts":[{"id":"entry_door","roomId":"ground_guardroom"},{"id":"finish_trim","roomId":"ground_guardroom"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_guardroom","floorId":0,"kind":"guardroom","x":0,"z":0,"hx":2.625,"hz":2.5625,"floorY":0.75,"ceiling":2.75},{"roomId":"second_armory_gallery","floorId":1,"kind":"armory","x":0,"z":0,"hx":2.75,"hz":2.5625,"floorY":3.688,"ceiling":2.75},{"roomId":"third_watch_quarters","floorId":2,"kind":"quarters","x":0,"z":0,"hx":2.75,"hz":2.5625,"floorY":6.625,"ceiling":2.75},{"roomId":"fourth_battlement_belfry","floorId":3,"kind":"belfry","x":0,"z":0,"hx":3.1875,"hz":3,"floorY":9.563,"ceiling":2.75}],"connectors":[{"id":"stair_1_2","kind":"stair","from":"ground_guardroom","to":"second_armory_gallery"},{"id":"stair_2_3","kind":"stair","from":"second_armory_gallery","to":"third_watch_quarters"},{"id":"stair_3_4","kind":"stair","from":"third_watch_quarters","to":"fourth_battlement_belfry"}],"targets":[{"id":"guard_target","kind":"room","at":[0.25,0.75,0]},{"id":"armory_target","kind":"room","at":[0,3.688,0]},{"id":"quarters_target","kind":"room","at":[0,6.625,0]},{"id":"belfry_target","kind":"room","at":[0,9.563,0]}],"parts":[{"id":"entry_door","roomId":"ground_guardroom"},{"id":"finish_trim","roomId":"ground_guardroom"}]},{"id":"tower_portal","kind":"door","frame":"stone_arch","sizeM":[1.75,2.5,0.5]},{"id":"flight_1_2","kind":"stair","widthM":0.6,"points":[[0,0,1.2],[0,2.938,-1.2]]},{"id":"flight_2_3","kind":"stair","widthM":0.6,"points":[[0,0,-1.2],[0,2.937,1.2]]},{"id":"flight_3_4","kind":"stair","widthM":0.6,"points":[[0,0,1.2],[0,2.938,-1.2]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   spec,
+  kineticParts,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  roomKit,
   build,
 });
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1,2,3]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

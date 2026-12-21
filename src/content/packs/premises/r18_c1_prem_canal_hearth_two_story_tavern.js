@@ -20,7 +20,8 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_prem_canal_hearth_two_story_tavern';
 
@@ -254,25 +255,22 @@ export const atomicSpec = Object.freeze({
 const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'canal_tavern_swing_sign',
-    mode: 'hinge',
-    axis: 'z',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 0, 1]),
     pivot: Object.freeze([wx(SIGN_BRACKET_X), wy(SIGN_PIVOT_Y), wz(SIGN_PIVOT_Z)]),
-    minAngleRad: -0.28,
-    maxAngleRad: 0.28,
-    defaultAngleRad: 0,
-    speedRadPerSec: 0.9,
+    amplitude: 0.28,
+    speed: 0.9,
   }),
   Object.freeze({
     node: 'canal_tavern_chimney_vane',
-    mode: 'hinge',
-    axis: 'y',
+    mode: 'wind',
+    axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([wx(CHIM_CX), wy(CHIM_TOP_Y), wz(CHIM_CZ)]),
-    minAngleRad: -Math.PI,
-    maxAngleRad: Math.PI,
-    defaultAngleRad: 0.4,
-    speedRadPerSec: 0.65,
+    phase: 0.4,
+    speed: 0.65,
   }),
 ]);
+export const kineticParts = KINETIC_PARTS;
 
 function alignBuffersToY(buffers, targetMinY = 0) {
   if (!Array.isArray(buffers) || buffers.length === 0) return 0;
@@ -930,6 +928,21 @@ function _buildDryRaw(id = entryId, ctx = {}) {
       amplitude: 0.06,
     },
   ];
+
+  // ArchitecturalRelief portal framing with procedural masonry paint within footprint
+  {
+    const stonePaint = paint('ashlar', 0x9a9286);
+    const quoinPaint = paint('ashlar', 0x82878f);
+    const darkJoint = paint('ashlar', 0x5c5750);
+    const wfFront = wallFrame(g, 'front', D_WALL);
+    steppedPier(wfFront, { center: MID - 18, base: FLOOR1_TOP, spring: FLOOR1_TOP + 24, half: 3, stone: stonePaint, trim: quoinPaint });
+    steppedPier(wfFront, { center: MID + 18, base: FLOOR1_TOP, spring: FLOOR1_TOP + 24, half: 3, stone: stonePaint, trim: quoinPaint });
+    archRing(wfFront, { center: MID, spring: FLOOR1_TOP + 24, radius: 15, thickness: 3, depth: 2, stone: quoinPaint, joint: darkJoint, key: mat.brass });
+    const wfRear = wallFrame(g, 'rear', C);
+    steppedPier(wfRear, { center: 134 - 14, base: FLOOR1_TOP, spring: FLOOR1_TOP + 25, half: 3, stone: stonePaint, trim: quoinPaint });
+    steppedPier(wfRear, { center: 134 + 14, base: FLOOR1_TOP, spring: FLOOR1_TOP + 25, half: 3, stone: stonePaint, trim: quoinPaint });
+    archRing(wfRear, { center: 134, spring: FLOOR1_TOP + 25, radius: 11, thickness: 3, depth: 2, stone: quoinPaint, joint: darkJoint, key: mat.brass });
+  }
 
   ctx.inspectGrid?.(g, 'root');
 

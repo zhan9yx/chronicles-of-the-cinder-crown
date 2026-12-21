@@ -210,7 +210,7 @@ export const interiorMeta = Object.freeze({
 export const kineticParts = Object.freeze([
   Object.freeze({
     node: MAT_LANTERN,
-    mode: 'hinge',
+    mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([toX(MID_X), toY(47), toZ(120)]),
     amplitude: 0.14,
@@ -741,9 +741,9 @@ function buildUpperDryingLoftAndRoof(g, isLod1) {
   // Slatted herb & apricot/raisin drying racks (`x = 36..54, z = 79..110`)
   g.box(36, FLOOR2_TOP, 79, 54, 79, 110, MAT_PAINTS.timberDark);
   g.clearBox(38, FLOOR2_TOP, 81, 52, 77, 108);
-  g.box(37, 61, 80, 53, 63, 109, PAL.spiceTurmeric);
-  g.box(37, 70, 80, 53, 72, 109, PAL.spicePaprika);
-  g.box(37, 78, 80, 53, 79, 109, PAL.spicePistachio);
+  g.box(37, 61, 80, 53, 63, 109, paint('plaster', PAL.spiceTurmeric));
+  g.box(37, 70, 80, 53, 72, 109, paint('plaster', PAL.spicePaprika));
+  g.box(37, 78, 80, 53, 79, 109, paint('plaster', PAL.spicePistachio));
   // Merchant Ledger Desk with warm brass lamp (`x = 123..151, z = 92..105`)
   g.box(123, FLOOR2_TOP, 92, 151, 64, 105, MAT_PAINTS.timberDark);
   g.box(122, 65, 91, 152, 67, 106, MAT_PAINTS.crateWood);

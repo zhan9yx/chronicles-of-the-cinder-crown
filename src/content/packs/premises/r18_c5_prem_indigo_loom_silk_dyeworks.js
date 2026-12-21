@@ -18,6 +18,7 @@
  */
 
 import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c5_prem_indigo_loom_silk_dyeworks';
 
@@ -776,6 +777,50 @@ function alignBuffersGroundZero(handle) {
   handle.groundOffsetY = 0;
 }
 
+
+function makeKineticTransform() {
+  const mkVec = (x = 0, y = 0, z = 0) => {
+    const v = {
+      x, y, z,
+      clone() { return mkVec(this.x, this.y, this.z); },
+      copy(o) { this.x = o.x; this.y = o.y; this.z = o.z; return this; },
+      sub(o) { this.x -= o.x; this.y -= o.y; this.z -= o.z; return this; },
+      add(o) { this.x += o.x; this.y += o.y; this.z += o.z; return this; },
+      addScaledVector(o, s) { this.x += o.x * s; this.y += o.y * s; this.z += o.z * s; return this; },
+      applyQuaternion(q) {
+        const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+        const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+        const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+        const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+        this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+        this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+        this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+        return this;
+      },
+      toArray() { return [this.x, this.y, this.z]; },
+    };
+    return v;
+  };
+  const mkQuat = (x = 0, y = 0, z = 0, w = 1) => {
+    const q = {
+      x, y, z, w,
+      clone() { return mkQuat(this.x, this.y, this.z, this.w); },
+      copy(o) { this.x = o.x; this.y = o.y; this.z = o.z; this.w = o.w; return this; },
+      multiply(b) {
+        const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+        const bx = b.x, by = b.y, bz = b.z, bw = b.w;
+        this.x = ax * bw + aw * bx + ay * bz - az * by;
+        this.y = ay * bw + aw * by + az * bx - ax * bz;
+        this.z = az * bw + aw * bz + ax * by - ay * bx;
+        this.w = aw * bw - ax * bx - ay * by - az * bz;
+        return this;
+      },
+    };
+    return q;
+  };
+  return { position: mkVec(0, 0, 0), quaternion: mkQuat(0, 0, 0, 1), updateMatrix() {} };
+}
+
 function bindNamedKineticNodes(handle, kineticParts) {
   const obj = handle?.object3D;
   if (!obj) return;
@@ -794,7 +839,7 @@ function bindNamedKineticNodes(handle, kineticParts) {
       buf.name = `${partName}_mesh`;
       const groupNode = {
         name: partName,
-        position: Object.freeze([0, 0, 0]),
+        ...makeKineticTransform(),
         buffers: [buf],
         children: [],
         getObjectByName(query) {
@@ -905,6 +950,18 @@ function _buildDryRaw(id = entryId, ctx = {}) {
     }),
   ]);
 
+  // ArchitecturalRelief portal framing on front and rear facades within footprint
+  {
+    const wfFront = wallFrame(g, 'front', D);
+    steppedPier(wfFront, { center: MID_X - 20, base: GRADE, spring: GRADE + 34, half: 3, stone: M.plinthMain, trim: M.corniceStone });
+    steppedPier(wfFront, { center: MID_X + 20, base: GRADE, spring: GRADE + 34, half: 3, stone: M.plinthMain, trim: M.corniceStone });
+    archRing(wfFront, { center: MID_X, spring: GRADE + 34, radius: 17, thickness: 3, depth: 2, stone: M.corniceStone, joint: M.plinthDark, key: M.brassGold });
+    const wfRear = wallFrame(g, 'rear', C);
+    steppedPier(wfRear, { center: MID_X - 16, base: GRADE, spring: GRADE + 30, half: 3, stone: M.plinthMain, trim: M.corniceStone });
+    steppedPier(wfRear, { center: MID_X + 16, base: GRADE, spring: GRADE + 30, half: 3, stone: M.plinthMain, trim: M.corniceStone });
+    archRing(wfRear, { center: MID_X, spring: GRADE + 30, radius: 13, thickness: 3, depth: 2, stone: M.corniceStone, joint: M.plinthDark, key: M.brassGold });
+  }
+
   ctx.inspectGrid?.(g, 'root');
 
   const handle = finish(id, g, { ...ctx, lodLevel: lod }, {
@@ -982,3 +1039,32 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'dyeworks_drying_hoist_bar',
+    mode: 'actuator',
+    travel: 'slide',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([2.4688, 6, 3.9375]),
+    amplitude: 0.24,
+    speed: 1.2,
+  }),
+  Object.freeze({
+    node: 'dyeworks_swing_sign',
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([-2.0938, 5.375, 3.75]),
+    amplitude: 0.22,
+    speed: 1.6,
+  }),
+  Object.freeze({
+    node: 'dyeworks_shop_door',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([-0.7188, 0.4375, 2.6875]),
+    amplitude: 0.5,
+    speed: 0.9,
+  }),
+]);

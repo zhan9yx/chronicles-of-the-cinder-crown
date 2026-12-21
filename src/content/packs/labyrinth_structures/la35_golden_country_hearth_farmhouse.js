@@ -244,7 +244,37 @@ function buildWarmSconce(g, cx, cy, cz) {
   g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.ironDark, 'metal');
 }
 
-export function build(id, ctx = {}) {
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'farmhouse_hearth_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.75 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.75 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.75 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'hearth_farmhouse_entry',
+      kind: 'station',
+      domain: 'shelter',
+      socket: 'farmhouse_hearth_station',
+      at: Object.freeze([0, 0, 3.75]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.25,11.0625,9.9376],"options":["plan_primary","plan_alt"]},{"id":"loft_stair","kind":"stair","at":[-2.5,0,0],"yaw":0,"sizeM":[1.5,3.5,4.5],"options":["stair_oak"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_stone","trim_weathered"]},{"id":"loft_stair_alt","kind":"stair","at":[2.5,0,0],"yaw":0,"sizeM":[1.5,3.5,4.5],"options":["stair_oak_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_hearth_living_and_pantry","floorId":0,"kind":"hall","x":-0.094,"z":0,"hx":3.719,"hz":3.438,"floorY":0,"ceiling":3.25},{"roomId":"upper_golden_loft_bedroom","floorId":1,"kind":"gallery","x":-0.094,"z":0,"hx":3.719,"hz":3.438,"floorY":3.25,"ceiling":2.75}],"connectors":[{"id":"loft_stair","kind":"stair","from":"ground_hearth_living_and_pantry","to":"upper_golden_loft_bedroom"}],"targets":[{"id":"hearth_living_focus","kind":"room","at":[-0.094,0,0]},{"id":"upper_loft_focus","kind":"room","at":[-0.094,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"ground_hearth_living_and_pantry"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_hearth_living_and_pantry","floorId":0,"kind":"hall","x":0.094,"z":0,"hx":3.719,"hz":3.438,"floorY":0,"ceiling":3.25},{"roomId":"upper_golden_loft_bedroom","floorId":1,"kind":"gallery","x":0.094,"z":0,"hx":3.719,"hz":3.438,"floorY":3.25,"ceiling":2.75}],"connectors":[{"id":"loft_stair_alt","kind":"stair","from":"ground_hearth_living_and_pantry","to":"upper_golden_loft_bedroom"}],"targets":[{"id":"hearth_living_focus","kind":"room","at":[0.094,0,0]},{"id":"upper_loft_focus","kind":"room","at":[0.094,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"ground_hearth_living_and_pantry"}]},{"id":"stair_oak","kind":"stair","widthM":0.75,"points":[[0,0,-1.75],[0,3.25,1.75]]},{"id":"trim_stone","kind":"wall","material":"ashlar"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"stair_oak_alt","kind":"stair","widthM":0.75,"points":[[0,0,-1.75],[0,3.25,1.75]]}]};
+
+function _buildRoomKitBase(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
   const g = grid(W, H, D, VS);
   const paneRecords = [];
@@ -698,5 +728,48 @@ export function build(id, ctx = {}) {
   handle.interiorMeta = interiorMeta;
   handle.kineticParts = [];
 
+  handle.interactionSockets = interactionSockets;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return shiftHandleY(handle, MIN_Y);
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

@@ -182,7 +182,7 @@ export const interiorMeta = Object.freeze({
 export const kineticParts = Object.freeze([
   Object.freeze({
     node: MAT_BELL,
-    mode: 'hinge',
+    mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([toX(MID_X), toY(161), toZ(MID_Z)]),
     amplitude: 0.16,
@@ -646,7 +646,7 @@ function buildUpperCouncilAndRoof(g, isLod1) {
   g.box(97, FLOOR2_TOP, 64, 101, 64, 82, P_TIMBER_DARK);
   g.box(132, FLOOR2_TOP, 64, 136, 64, 82, P_TIMBER_DARK);
   g.box(95, 65, 61, 138, 67, 84, P_FLOOR_OAK_B);
-  g.box(108, 68, 68, 125, 68, 78, PAL.parchment);
+  g.box(108, 68, 68, 125, 68, 78, paint('plaster', PAL.parchment));
   g.box(115, 68, 72, 118, 72, 74, P_BRONZE_GOLD, MAT_METAL);
   g.box(116, 73, 73, 117, 74, 73, PAL.lampWarm, MAT_LAMP);
   g.box(97, FLOOR2_TOP, 35, 151, 87, 40, P_TIMBER_DARK);

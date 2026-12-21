@@ -662,7 +662,7 @@ function buildRoofAndClerestoryGallery(g, glassPanes) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const glassPanes = [];
   const clothParts = [];
@@ -696,7 +696,7 @@ export function build(id = entryId, ctx = {}) {
 
   ctx.inspectGrid?.(g, 'root');
 
-  const kineticParts = Object.freeze([
+  const kineticMetadata = Object.freeze([
     Object.freeze({
       id: 'west_gear_stone_saw_flywheel',
       kind: 'gear_spin',
@@ -721,7 +721,8 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     glassPanes: Object.freeze(glassPanes),
     clothParts: Object.freeze(clothParts),
-    kineticParts,
+    kineticParts: Object.freeze([]),
+    kineticMetadata,
   });
 
   // Shift vertex buffers directly by ORIGIN_Y so bufMinY aligns with bounds.min.y (< 0.01m)
@@ -735,5 +736,96 @@ export function build(id = entryId, ctx = {}) {
   h.bounds.min.y = ORIGIN_Y;
   h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
   h.object3D.bounds = h.bounds;
+  h.kineticParts = kineticParts;
+  h.kineticMetadata = kineticMetadata;
+  h.fluidContainers = fluidContainers;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
   return h;
 }
+
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: COOLING_WATER_BASIN.id,
+    kind: COOLING_WATER_BASIN.kind,
+    closedShell: true,
+    initialMass: 0,
+    floorY: COOLING_WATER_BASIN.floorY,
+    rimY: COOLING_WATER_BASIN.rimY,
+    maxFillY: COOLING_WATER_BASIN.waterLevelY,
+    bounds: COOLING_WATER_BASIN.bounds,
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'quarry_hall_south_entry',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.4 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.8 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'town_quarry_hall',
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'quarry_station',
+      kind: 'station',
+      domain: 'quarry',
+      socket: 'quarry_hall_south_entry',
+      at: Object.freeze([0, 0, 3.0]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.44,10.94,7.44],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_stone_cutting_hall","floorId":0,"floorY":0,"ceiling":3.5,"kind":"quarry","x":0,"z":0,"hx":3.6,"hz":2.6}],"connectors":[],"targets":[{"id":"target_quarry_hall","kind":"quarry","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_stone_cutting_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_stone_cutting_hall","floorId":0,"floorY":0,"ceiling":3.5,"kind":"quarry","x":-1.6465,"z":0,"hx":1.9535,"hz":2.6},{"roomId":"ground_stone_cutting_hall_alcove","floorId":0,"floorY":0,"ceiling":3.5,"kind":"alcove","x":2.0785,"z":0,"hx":1.5215,"hz":2.6}],"connectors":[{"id":"door_alt_ground_stone_cutting_hall_alcove","kind":"doorway","from":"ground_stone_cutting_hall","to":"ground_stone_cutting_hall_alcove","points":[[-0.4744,0,0],[1.1656,0,0]]}],"targets":[{"id":"target_quarry_hall","kind":"quarry","at":[-1.6465,0,0]},{"id":"ground_stone_cutting_hall_alcove_target","kind":"room","at":[2.0785,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_stone_cutting_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

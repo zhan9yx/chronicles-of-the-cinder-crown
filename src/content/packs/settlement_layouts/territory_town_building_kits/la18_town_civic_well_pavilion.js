@@ -222,6 +222,13 @@ const PAL = Object.freeze({
 const dressedGranite = paint('ashlar', PAL.graniteMid);
 const plazaPaver = paint('ashlar', PAL.paverLight);
 const blueSlateTile = paint('tile', PAL.slateTileA);
+const pGraniteDeep = paint('ashlar', PAL.graniteDeep);
+const pGraniteCap = paint('ashlar', PAL.graniteCap);
+const pPaverLight = paint('ashlar', PAL.paverLight);
+const pOakDark = paint('timber', PAL.oakDark);
+const pOakMid = paint('timber', PAL.oakMid);
+const pBronzeMid = paint('metal', PAL.bronzeMid);
+const pSlateRidge = paint('tile', PAL.slateRidge);
 
 /**
  * 1. Deep Solid Stepped Granite Plaza Plinth (`minY = -1.0m`), Four Cardinal Staircases,
@@ -229,27 +236,27 @@ const blueSlateTile = paint('tile', PAL.slateTileA);
  */
 function buildPlazaPlinthAndSteps(g) {
   // Deep solid sub-grade granite footing descending continuously to `gy = 0` (`minY = -1.0m`)
-  g.box(10, 0, 10, DIM_X - 10, 12, DIM_Z - 10, PAL.graniteDeep);
+  g.box(10, 0, 10, DIM_X - 10, 12, DIM_Z - 10, pGraniteDeep);
   g.box(10, 13, 10, DIM_X - 10, 16, DIM_Z - 10, dressedGranite);
 
   // Two-stepped dressed granite civic plaza terrace (`y = 17..22`)
   g.box(14, 17, 14, DIM_X - 14, 19, DIM_Z - 14, dressedGranite);
-  g.box(14, 19, 14, DIM_X - 14, 19, DIM_Z - 14, PAL.graniteCap);
+  g.box(14, 19, 14, DIM_X - 14, 19, DIM_Z - 14, pGraniteCap);
   g.box(PLAN_A, 20, PLAN_C, PLAN_B, FLOOR_1_Y, PLAN_D, dressedGranite);
   g.box(PLAN_A + 1, FLOOR_1_Y, PLAN_C + 1, PLAN_B - 1, FLOOR_1_Y, PLAN_D - 1, plazaPaver);
 
   // Four wide cardinal entry staircases ascending smoothly from `y = 16` to `y = 22` (`width = 34`)
   const stepHalf = 17;
   // South & North stairs
-  g.box(MID_X - stepHalf, 16, PLAN_D + 1, MID_X + stepHalf, 18, PLAN_D + 8, PAL.graniteCap);
-  g.box(MID_X - stepHalf, 19, PLAN_D + 1, MID_X + stepHalf, 20, PLAN_D + 4, PAL.paverLight);
-  g.box(MID_X - stepHalf, 16, PLAN_C - 8, MID_X + stepHalf, 18, PLAN_C - 1, PAL.graniteCap);
-  g.box(MID_X - stepHalf, 19, PLAN_C - 4, MID_X + stepHalf, 20, PLAN_C - 1, PAL.paverLight);
+  g.box(MID_X - stepHalf, 16, PLAN_D + 1, MID_X + stepHalf, 18, PLAN_D + 8, pGraniteCap);
+  g.box(MID_X - stepHalf, 19, PLAN_D + 1, MID_X + stepHalf, 20, PLAN_D + 4, pPaverLight);
+  g.box(MID_X - stepHalf, 16, PLAN_C - 8, MID_X + stepHalf, 18, PLAN_C - 1, pGraniteCap);
+  g.box(MID_X - stepHalf, 19, PLAN_C - 4, MID_X + stepHalf, 20, PLAN_C - 1, pPaverLight);
   // West & East stairs
-  g.box(PLAN_A - 8, 16, MID_Z - stepHalf, PLAN_A - 1, 18, MID_Z + stepHalf, PAL.graniteCap);
-  g.box(PLAN_A - 4, 19, MID_Z - stepHalf, PLAN_A - 1, 20, MID_Z + stepHalf, PAL.paverLight);
-  g.box(PLAN_B + 1, 16, MID_Z - stepHalf, PLAN_B + 8, 18, MID_Z + stepHalf, PAL.graniteCap);
-  g.box(PLAN_B + 1, 19, MID_Z - stepHalf, PLAN_B + 4, 20, MID_Z + stepHalf, PAL.paverLight);
+  g.box(PLAN_A - 8, 16, MID_Z - stepHalf, PLAN_A - 1, 18, MID_Z + stepHalf, pGraniteCap);
+  g.box(PLAN_A - 4, 19, MID_Z - stepHalf, PLAN_A - 1, 20, MID_Z + stepHalf, pPaverLight);
+  g.box(PLAN_B + 1, 16, MID_Z - stepHalf, PLAN_B + 8, 18, MID_Z + stepHalf, pGraniteCap);
+  g.box(PLAN_B + 1, 19, MID_Z - stepHalf, PLAN_B + 4, 20, MID_Z + stepHalf, pPaverLight);
 
   // Carved low granite corner balustrades & stone corner bollards flanking all 4 entry stairs
   const segs = [
@@ -259,14 +266,14 @@ function buildPlazaPlinthAndSteps(g) {
   for (const [s0, s1] of segs) {
     // South & North balustrades
     g.box(s0, 23, PLAN_D - 3, s1, 32, PLAN_D, dressedGranite);
-    g.box(s0 - 1, 32, PLAN_D - 4, s1 + 1, 34, PLAN_D + 1, PAL.graniteCap);
+    g.box(s0 - 1, 32, PLAN_D - 4, s1 + 1, 34, PLAN_D + 1, pGraniteCap);
     g.box(s0, 23, PLAN_C, s1, 32, PLAN_C + 3, dressedGranite);
-    g.box(s0 - 1, 32, PLAN_C - 1, s1 + 1, 34, PLAN_C + 4, PAL.graniteCap);
+    g.box(s0 - 1, 32, PLAN_C - 1, s1 + 1, 34, PLAN_C + 4, pGraniteCap);
     // West & East balustrades
     g.box(PLAN_A, 23, s0, PLAN_A + 3, 32, s1, dressedGranite);
-    g.box(PLAN_A - 1, 32, s0 - 1, PLAN_A + 4, 34, s1 + 1, PAL.graniteCap);
+    g.box(PLAN_A - 1, 32, s0 - 1, PLAN_A + 4, 34, s1 + 1, pGraniteCap);
     g.box(PLAN_B - 3, 23, s0, PLAN_B, 32, s1, dressedGranite);
-    g.box(PLAN_B - 4, 32, s0 - 1, PLAN_B + 1, 34, s1 + 1, PAL.graniteCap);
+    g.box(PLAN_B - 4, 32, s0 - 1, PLAN_B + 1, 34, s1 + 1, pGraniteCap);
 
     // Carved open balustrade spindle slots for crisp stone-relief depth
     for (let k = s0 + 5; k <= s1 - 5; k += 6) {
@@ -285,8 +292,8 @@ function buildPlazaPlinthAndSteps(g) {
     [PLAN_B - 4, PLAN_D - 4],
   ]) {
     g.box(bx - 1, 22, bz - 1, bx + 5, 37, bz + 5, dressedGranite);
-    g.box(bx - 2, 37, bz - 2, bx + 6, 39, bz + 6, PAL.graniteCap);
-    g.box(bx + 1, 39, bz + 1, bx + 3, 42, bz + 3, PAL.bronzeMid, MAT_METAL);
+    g.box(bx - 2, 37, bz - 2, bx + 6, 39, bz + 6, pGraniteCap);
+    g.box(bx + 1, 39, bz + 1, bx + 3, 42, bz + 3, pBronzeMid, MAT_METAL);
   }
 }
 
@@ -309,7 +316,7 @@ function buildWellWindlassAndCivicFurnishings(g) {
         // Deep lined stone well masonry wall (`y = 6..38`)
         g.box(gx, 6, gz, gx, 36, gz, dressedGranite);
         // Projecting molded coping rim (`y = 36..38`)
-        g.box(gx, 36, gz, gx, 38, gz, PAL.graniteCap);
+        g.box(gx, 36, gz, gx, 38, gz, pGraniteCap);
       } else if (octInner) {
         // Strictly hollow dry-masonry shaft down to `y = 6` (ZERO baked water voxels!)
         g.box(gx, 4, gz, gx, 5, gz, PAL.wellLining);
@@ -323,14 +330,14 @@ function buildWellWindlassAndCivicFurnishings(g) {
       const adx = Math.abs(dx);
       const adz = Math.abs(dz);
       if (Math.max(adx, adz) <= 16 && (adx + adz) <= 23 && !(Math.max(adx, adz) <= 8 && (adx + adz) <= 12)) {
-        g.box(MID_X + dx, 22, MID_Z + dz, MID_X + dx, 24, MID_Z + dz, PAL.graniteCap);
+        g.box(MID_X + dx, 22, MID_Z + dz, MID_X + dx, 24, MID_Z + dz, pGraniteCap);
       }
     }
   }
 
   // 100% 6-Connected Carved Oak Windlass Standards anchored solidly into North & South well curb
   for (const wz of [MID_Z - 13, MID_Z + 10]) {
-    g.box(MID_X - 2, 37, wz, MID_X + 2, 59, wz + 3, PAL.oakDark);
+    g.box(MID_X - 2, 37, wz, MID_X + 2, 59, wz + 3, pOakDark);
     g.box(MID_X - 3, 38, wz, MID_X + 3, 41, wz + 3, PAL.ironDark, MAT_METAL); // anchor collar
     g.box(MID_X - 2, 55, wz - 1, MID_X + 2, 58, wz + 4, PAL.ironMid, MAT_METAL); // bearing pillow-block
   }
@@ -349,29 +356,29 @@ function buildWellWindlassAndCivicFurnishings(g) {
   }
   // Iron bucket bail & suspended iron-hooped oak water bucket (`y = 37..45`, 100% 6-connected!)
   g.box(MID_X - 3, 43, MID_Z - 1, MID_X + 2, 44, MID_Z, PAL.ironDark, MAT_METAL);
-  g.box(MID_X - 3, 37, MID_Z - 3, MID_X + 2, 43, MID_Z + 2, PAL.oakMid);
+  g.box(MID_X - 3, 37, MID_Z - 3, MID_X + 2, 43, MID_Z + 2, pOakMid);
   g.box(MID_X - 3, 38, MID_Z - 3, MID_X + 2, 39, MID_Z + 2, PAL.ironDark, MAT_METAL);
   g.box(MID_X - 3, 41, MID_Z - 3, MID_X + 2, 42, MID_Z + 2, PAL.ironDark, MAT_METAL);
   g.clear(MID_X - 2, 39, MID_Z - 2, MID_X + 1, 43, MID_Z + 1); // hollow dry bucket interior
 
   // East-Side Dry-Masonry Carved Granite Horse-Watering Trough (`x = 106..122, z = 58..90, y = 23..33`)
   g.box(106, 23, 58, 122, 33, 90, dressedGranite);
-  g.box(105, 32, 57, 123, 33, 91, PAL.graniteCap);
+  g.box(105, 32, 57, 123, 33, 91, pGraniteCap);
   // Carve trough basin 100% hollow & dry (`y = 25..34`, ZERO baked water voxels!)
   g.clear(108, 25, 60, 120, 34, 88);
   // Carved bronze gargoyle water spout on west rim of trough (`x = 104..108, y = 32..36, z = 72..76`)
   g.box(104, 23, 71, 108, 37, 77, dressedGranite);
-  g.box(106, 33, 73, 110, 35, 75, PAL.bronzeMid, MAT_METAL);
+  g.box(106, 33, 73, 110, 35, 75, pBronzeMid, MAT_METAL);
 
   // Carved Granite & Oak Resting Benches on West (`x = 27..35`) and North (`z = 27..35`) Plaza Wings
   // West bench (`z = 58..90`)
   g.box(28, 23, 60, 34, 27, 64, dressedGranite);
   g.box(28, 23, 84, 34, 27, 88, dressedGranite);
-  g.box(27, 28, 58, 35, 29, 90, PAL.oakMid);
+  g.box(27, 28, 58, 35, 29, 90, pOakMid);
   // North bench (`x = 58..90`, flanking north path? Place in NW & SW corners to keep north stair 100% clear!)
   g.box(28, 23, 38, 34, 27, 42, dressedGranite);
   g.box(28, 23, 50, 34, 27, 54, dressedGranite);
-  g.box(27, 28, 37, 35, 29, 55, PAL.oakMid);
+  g.box(27, 28, 37, 35, 29, 55, pOakMid);
 }
 
 /**
@@ -390,20 +397,20 @@ function buildPavilionColumnsAndDoubleRoof(g, frames, isLod1, panesRaw, clothRaw
   for (const [cx, cz] of cols) {
     // Stepped dressed-granite column plinth (`y = 23..35`)
     g.box(cx - 3, 23, cz - 3, cx + 7, 33, cz + 7, dressedGranite);
-    g.box(cx - 2, 33, cz - 2, cx + 6, 35, cz + 6, PAL.graniteCap);
+    g.box(cx - 2, 33, cz - 2, cx + 6, 35, cz + 6, pGraniteCap);
     // Heavy chamfered oak main column (`y = 35..PLATE`)
-    g.box(cx, 35, cz, cx + 4, PLATE, cz + 4, PAL.oakDark);
-    g.box(cx + 1, 35, cz - 1, cx + 3, PLATE, cz + 5, PAL.oakMid);
-    g.box(cx - 1, 35, cz + 1, cx + 5, PLATE, cz + 3, PAL.oakMid);
+    g.box(cx, 35, cz, cx + 4, PLATE, cz + 4, pOakDark);
+    g.box(cx + 1, 35, cz - 1, cx + 3, PLATE, cz + 5, pOakMid);
+    g.box(cx - 1, 35, cz + 1, cx + 5, PLATE, cz + 3, pOakMid);
     // Forged-bronze decorative collar bands at base & mid-shaft
     g.box(cx - 1, 36, cz - 1, cx + 5, 38, cz + 5, PAL.bronzeDark, MAT_METAL);
-    g.box(cx - 1, 60, cz - 1, cx + 5, 62, cz + 5, PAL.bronzeMid, MAT_METAL);
+    g.box(cx - 1, 60, cz - 1, cx + 5, 62, cz + 5, pBronzeMid, MAT_METAL);
 
     // 4-Way stepped carved timber corbel brackets (`dougong`-style knee braces, `y = 62..75`)
     for (let k = 0; k < 10; k++) {
       const y = 64 + k;
-      g.box(cx - 1 - k, y, cz + 1, cx + 5 + k, y + 1, cz + 3, PAL.oakMid);
-      g.box(cx + 1, y, cz - 1 - k, cx + 3, y + 1, cz + 5 + k, PAL.oakMid);
+      g.box(cx - 1 - k, y, cz + 1, cx + 5 + k, y + 1, cz + 3, pOakMid);
+      g.box(cx + 1, y, cz - 1 - k, cx + 3, y + 1, cz + 5 + k, pOakMid);
     }
   }
 
@@ -414,12 +421,12 @@ function buildPavilionColumnsAndDoubleRoof(g, frames, isLod1, panesRaw, clothRaw
   }
 
   // Heavy perimeter tie-beams & carved timber lintel frieze (`y = 70..76`)
-  g.box(32, 71, 33, 116, PLATE, 39, PAL.oakDark);
-  g.box(32, 71, 109, 116, PLATE, 115, PAL.oakDark);
-  g.box(33, 71, 32, 39, PLATE, 116, PAL.oakDark);
-  g.box(109, 71, 32, 115, PLATE, 116, PAL.oakDark);
+  g.box(32, 71, 33, 116, PLATE, 39, pOakDark);
+  g.box(32, 71, 109, 116, PLATE, 115, pOakDark);
+  g.box(33, 71, 32, 39, PLATE, 116, pOakDark);
+  g.box(109, 71, 32, 115, PLATE, 116, pOakDark);
   // Bronze eaves frieze molding strip
-  g.box(31, 74, 32, 117, 75, 116, PAL.bronzeMid, MAT_METAL);
+  g.box(31, 74, 32, 117, 75, 116, pBronzeMid, MAT_METAL);
   g.clear(40, 70, 40, 108, 76, 108);
 
   // Decorative four-sided carved timber portal spandrel arches (`archRing` on inner beam plane)
@@ -457,7 +464,7 @@ function buildPavilionColumnsAndDoubleRoof(g, frames, isLod1, panesRaw, clothRaw
 
     // Bronze corner hip ridges running diagonally up all 4 corners
     for (const [hx, hz] of [[minC, minC], [maxC - 2, minC], [minC, maxC - 2], [maxC - 2, maxC - 2]]) {
-      g.box(hx, y + 1, hz, hx + 2, y + 2, hz + 2, PAL.bronzeMid, MAT_METAL);
+      g.box(hx, y + 1, hz, hx + 2, y + 2, hz + 2, pBronzeMid, MAT_METAL);
     }
   }
 
@@ -469,17 +476,17 @@ function buildPavilionColumnsAndDoubleRoof(g, frames, isLod1, panesRaw, clothRaw
 
   // Exposed Carved Rafter Tails under Lower Eaves on all 4 sides (`every 8 voxels`)
   for (let r = 26; r <= 122; r += 8) {
-    g.box(r, 73, 22, r + 1, 75, 34, PAL.oakDark);
-    g.box(r, 73, 114, r + 1, 75, 126, PAL.oakDark);
-    g.box(22, 73, r, 34, 75, r + 1, PAL.oakDark);
-    g.box(114, 73, r, 126, 75, r + 1, PAL.oakDark);
+    g.box(r, 73, 22, r + 1, 75, 34, pOakDark);
+    g.box(r, 73, 114, r + 1, 75, 126, pOakDark);
+    g.box(22, 73, r, 34, 75, r + 1, pOakDark);
+    g.box(114, 73, r, 126, 75, r + 1, pOakDark);
   }
 
   // Recessed Timber Clerestory Louver Lantern Drum (`x = 46..102, z = 46..102, y = 100..112`)
-  g.box(46, 100, 46, 102, 112, 49, PAL.oakDark);
-  g.box(46, 100, 99, 102, 112, 102, PAL.oakDark);
-  g.box(46, 100, 46, 49, 112, 102, PAL.oakDark);
-  g.box(99, 100, 46, 102, 112, 102, PAL.oakDark);
+  g.box(46, 100, 46, 102, 112, 49, pOakDark);
+  g.box(46, 100, 99, 102, 112, 102, pOakDark);
+  g.box(46, 100, 46, 49, 112, 102, pOakDark);
+  g.box(99, 100, 46, 102, 112, 102, pOakDark);
   // Clerestory louver vents around the drum
   for (let v = 52; v <= 94; v += 6) {
     g.clear(v, 103, 45, v + 3, 109, 50);
@@ -498,7 +505,7 @@ function buildPavilionColumnsAndDoubleRoof(g, frames, isLod1, panesRaw, clothRaw
     const maxC = 112 - inset;
     if (minC > maxC) break;
     if (maxC - minC <= 6) {
-      g.box(minC, y, minC, maxC, y + 1, maxC, PAL.slateRidge);
+      g.box(minC, y, minC, maxC, y + 1, maxC, pSlateRidge);
     } else {
       g.box(minC, y, minC, maxC, y + 1, minC + 2, blueSlateTile);
       g.box(minC, y, maxC - 2, maxC, y + 1, maxC, blueSlateTile);
@@ -513,7 +520,7 @@ function buildPavilionColumnsAndDoubleRoof(g, frames, isLod1, panesRaw, clothRaw
   // Sculpted Bronze Lotus Finial & Weathervane Spire (`y = 136..153`)
   g.box(71, 136, 71, 77, 139, 77, PAL.bronzeDark, MAT_METAL);
   g.box(72, 139, 72, 76, 143, 76, PAL.bronzeBright, MAT_METAL);
-  g.box(73, 143, 73, 75, 152, 75, PAL.bronzeMid, MAT_METAL);
+  g.box(73, 143, 73, 75, 152, 75, pBronzeMid, MAT_METAL);
   // Weathervane arrow crossbar (`y = 148..150`)
   g.box(66, 148, 73, 82, 149, 75, PAL.bronzeBright, MAT_METAL);
   g.box(73, 148, 68, 75, 149, 80, PAL.bronzeDark, MAT_METAL);
@@ -521,8 +528,8 @@ function buildPavilionColumnsAndDoubleRoof(g, frames, isLod1, panesRaw, clothRaw
   // Four Warm-Glow Forged-Iron Corner Hanging Lanterns under Lower Eaves (`16 glassPanes`)
   for (const [lx, lz] of [[28, 28], [118, 28], [28, 118], [118, 118]]) {
     g.box(lx, 63, lz, lx + 2, 75, lz + 2, PAL.ironDark, MAT_METAL); // suspension rod & frame
-    g.box(lx - 1, 63, lz - 1, lx + 3, 64, lz + 3, PAL.bronzeMid, MAT_METAL); // base cap
-    g.box(lx - 1, 69, lz - 1, lx + 3, 70, lz + 3, PAL.bronzeMid, MAT_METAL); // top cap
+    g.box(lx - 1, 63, lz - 1, lx + 3, 64, lz + 3, pBronzeMid, MAT_METAL); // base cap
+    g.box(lx - 1, 69, lz - 1, lx + 3, 70, lz + 3, pBronzeMid, MAT_METAL); // top cap
     g.box(lx, 65, lz, lx + 2, 68, lz + 2, PAL.lampGlow, MAT_LAMP);
     if (!isLod1) {
       const cy = toY(66.5);
@@ -547,7 +554,7 @@ function buildPavilionColumnsAndDoubleRoof(g, frames, isLod1, panesRaw, clothRaw
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const frames = {
@@ -599,3 +606,134 @@ export function build(id = entryId, ctx = {}) {
 
   return h;
 }
+
+
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: WELL_BASIN.id,
+    kind: 'well_shaft',
+    shape: WELL_BASIN.shape,
+    closedShell: true,
+    initialMass: 0,
+    center: WELL_BASIN.center,
+    radius: WELL_BASIN.radius,
+    floorY: WELL_BASIN.floorY,
+    rimY: WELL_BASIN.rimY,
+    waterLevelY: WELL_BASIN.waterLevelY,
+    bounds: WELL_BASIN.bounds,
+  }),
+  Object.freeze({
+    id: TROUGH_BASIN.id,
+    kind: 'watering_trough',
+    shape: TROUGH_BASIN.shape,
+    closedShell: true,
+    initialMass: 0,
+    center: TROUGH_BASIN.center,
+    floorY: TROUGH_BASIN.floorY,
+    rimY: TROUGH_BASIN.rimY,
+    waterLevelY: TROUGH_BASIN.waterLevelY,
+    bounds: TROUGH_BASIN.bounds,
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_well_pavilion_south_stair',
+    role: 'enter_civic_well_pavilion',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.7 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.375, z: 3.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.0 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_well_pavilion_windlass',
+    role: 'draw_water_from_well',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.375, z: 1.5 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.375, z: 0.8 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.375, z: 1.7 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([9.25, 9.25]),
+  heightM: 9.625,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'well_pavilion_entry',
+      kind: 'door',
+      socket: 'sock_well_pavilion_south_stair',
+      at: Object.freeze([0, 0.375, 3.0]),
+    }),
+    Object.freeze({
+      id: 'well_pavilion_water',
+      kind: 'water',
+      socket: 'sock_well_pavilion_windlass',
+      at: Object.freeze([0, 0.375, 0.8]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.25,9.625,9.25],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0.375,3],"yaw":0,"sizeM":[2.125,3,0.5],"options":["pavilion_stair_entry"]},{"id":"finish_trim","kind":"wall","at":[0,0.375,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"well_pavilion_ambulatory","floorId":0,"kind":"pavilion","x":0,"z":0,"hx":3,"hz":3,"floorY":0.375,"ceiling":3.375}],"connectors":[],"targets":[{"id":"pavilion_target","kind":"room","at":[0,0.375,1.5]}],"parts":[{"id":"entry_door","roomId":"well_pavilion_ambulatory"},{"id":"finish_trim","roomId":"well_pavilion_ambulatory"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"well_pavilion_ambulatory","floorId":0,"kind":"pavilion","x":0,"z":0,"hx":2.875,"hz":3,"floorY":0.375,"ceiling":3.375}],"connectors":[],"targets":[{"id":"pavilion_target","kind":"room","at":[0.25,0.375,0]}],"parts":[{"id":"entry_door","roomId":"well_pavilion_ambulatory"},{"id":"finish_trim","roomId":"well_pavilion_ambulatory"}]},{"id":"pavilion_stair_entry","kind":"door","frame":"timber_arch","sizeM":[2.125,3,0.5]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+export default Object.freeze({
+  entryId,
+  facadePlan,
+  interiorMeta,
+  spec,
+  kineticParts,
+  fluidContainers,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  roomKit,
+  build,
+});
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

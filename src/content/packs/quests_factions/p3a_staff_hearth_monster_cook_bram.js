@@ -18,7 +18,7 @@
  * - Left-flank oak-and-iron cleaver and bone-saw rack plus front-right glazed spice jars.
  */
 
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const ITEM_ID = 'c2_qf_staff_hearth_monster_cook_bram';
 export const entryId = ITEM_ID;
@@ -188,6 +188,21 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(x, y, z, col, mat);
 }
 
+
+const PAINT_PAL = Object.freeze({
+  [PAL.oakDeep]: paint('timber', PAL.oakDeep),
+  [PAL.oakMid]: paint('timber', PAL.oakMid),
+  [PAL.oakWarm]: paint('timber', PAL.oakWarm),
+  [PAL.oakLight]: paint('timber', PAL.oakLight),
+  [PAL.walnutDark]: paint('timber', PAL.walnutDark),
+  [PAL.stoneTileDark]: paint('ashlar', PAL.stoneTileDark),
+  [PAL.stoneTileMid]: paint('ashlar', PAL.stoneTileMid),
+  [PAL.ironDark]: paint('metal', PAL.ironDark),
+  [PAL.ironMid]: paint('metal', PAL.ironMid),
+  [PAL.brassDark]: paint('metal', PAL.brassDark),
+  [PAL.brassBright]: paint('metal', PAL.brassBright),
+});
+
 function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
@@ -196,7 +211,8 @@ function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
   const az = Math.max(0, Math.floor(Math.min(z0, z1)));
   const bz = Math.min(DIM_Z - 1, Math.floor(Math.max(z0, z1)));
   if (ax > bx || ay > by || az > bz) return;
-  g.box(ax, ay, az, bx, by, bz, col, mat);
+  const painted = typeof col === 'number' && PAINT_PAL[col] ? PAINT_PAL[col] : col;
+  g.box(ax, ay, az, bx, by, bz, painted, mat);
 }
 
 /**
@@ -437,10 +453,41 @@ export function build(idOrCtx = {}, maybeCtx) {
     facadePlan,
     interiorMeta,
     facilities,
+    interactionSockets,
+    furnishingMeta,
+    atomicSpec,
     kineticParts,
     groundOffsetY: 0,
   });
 }
+
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'bram_hearth_contract_station',
+    role: 'station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.62 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.192, z: 0.3 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.78 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'hearth_contract_station',
+      kind: 'station',
+      domain: 'quest_contract',
+      socket: 'bram_hearth_contract_station',
+      at: Object.freeze([0, 0.192, 0.3]),
+    }),
+  ]),
+});
 
 export default Object.freeze({
   ITEM_ID,
@@ -450,6 +497,9 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   facilities,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
   kineticParts,
   build,
 });

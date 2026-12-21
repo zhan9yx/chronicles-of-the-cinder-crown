@@ -232,7 +232,7 @@ function buildPalaceLantern(g, cx, cy, cz) {
   g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.harvestGold, 'metal');
 }
 
-export function build(id, ctx = {}) {
+function _buildRoomKitBase(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
   const g = grid(W, H, D, VS);
   const paneRecords = [];
@@ -668,7 +668,93 @@ export function build(id, ctx = {}) {
   handle.spec = spec;
   handle.facadePlan = facadePlan;
   handle.interiorMeta = interiorMeta;
-  handle.kineticParts = [];
+  handle.kineticParts = kineticParts;
+  handle.furnishingMeta = furnishingMeta;
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
 
   return shiftHandleY(handle, MIN_Y);
 }
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_grandstand_entry_front',
+    role: 'enter_grandstand',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.438 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.0 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_grandstand_royal_box',
+    role: 'observe_tourney',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 3.25, z: 0.75 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 3.25, z: 0.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 3.25, z: 1.5 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([10.0, 8.0]),
+  heightM: 8.0,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'grandstand_viewing_station',
+      kind: 'station',
+      domain: 'gathering',
+      socket: 'sock_grandstand_royal_box',
+      at: Object.freeze([0.0, 3.25, 0.0]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10,8,8],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0,3.438],"yaw":0,"sizeM":[1.5,2.25,0.5],"options":["royal_arch_entry"]},{"id":"stair_1_2","kind":"stair","at":[0,0,0],"yaw":0,"sizeM":[2,3.5,5],"options":["grandstand_stair"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_knight_marshalling_arcade_and_tier_seats","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.063,"hz":3.438,"floorY":0,"ceiling":3.25},{"roomId":"upper_royal_viewing_box_and_canopy_loggia","floorId":1,"kind":"loggia","x":0,"z":0,"hx":4.063,"hz":3.438,"floorY":3.25,"ceiling":3}],"connectors":[{"id":"stair_1_2","kind":"stair","from":"ground_knight_marshalling_arcade_and_tier_seats","to":"upper_royal_viewing_box_and_canopy_loggia"}],"targets":[{"id":"arcade_target","kind":"room","at":[0,0,0]},{"id":"loggia_target","kind":"room","at":[0,3.25,0]}],"parts":[{"id":"entry_door","roomId":"ground_knight_marshalling_arcade_and_tier_seats"},{"id":"finish_trim","roomId":"ground_knight_marshalling_arcade_and_tier_seats"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_knight_marshalling_arcade_and_tier_seats","floorId":0,"kind":"hall","x":0,"z":0,"hx":3.938,"hz":3.438,"floorY":0,"ceiling":3.25},{"roomId":"upper_royal_viewing_box_and_canopy_loggia","floorId":1,"kind":"loggia","x":0,"z":0,"hx":4.063,"hz":3.438,"floorY":3.25,"ceiling":3}],"connectors":[{"id":"stair_1_2","kind":"stair","from":"ground_knight_marshalling_arcade_and_tier_seats","to":"upper_royal_viewing_box_and_canopy_loggia"}],"targets":[{"id":"arcade_target","kind":"room","at":[0.25,0,0]},{"id":"loggia_target","kind":"room","at":[0,3.25,0]}],"parts":[{"id":"entry_door","roomId":"ground_knight_marshalling_arcade_and_tier_seats"},{"id":"finish_trim","roomId":"ground_knight_marshalling_arcade_and_tier_seats"}]},{"id":"royal_arch_entry","kind":"door","frame":"stone_arch","sizeM":[1.5,2.25,0.5]},{"id":"grandstand_stair","kind":"stair","widthM":1,"points":[[0,0,1.5],[0,3.25,-1.5]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

@@ -265,9 +265,9 @@ function autumnShingle(x, y, z) {
  * 1. Deep Solid Autumn-Sandstone Foundation (`minY = -1.0m`) & Harvest Cobble Promenade.
  */
 function buildFoundation(g) {
-  g.box(8, 0, 10, DIM_X - 8, 11, DIM_Z - 8, PAL.plinthDark);
-  g.box(8, 12, 10, DIM_X - 8, 15, DIM_Z - 8, PAL.plinthMid);
-  g.box(10, 16, 12, DIM_X - 10, 17, DIM_Z - 10, PAL.plinthLight);
+  g.box(8, 0, 10, DIM_X - 8, 11, DIM_Z - 8, paint('ashlar', PAL.plinthDark));
+  g.box(8, 12, 10, DIM_X - 8, 15, DIM_Z - 8, paint('ashlar', PAL.plinthMid));
+  g.box(10, 16, 12, DIM_X - 10, 17, DIM_Z - 10, paint('ashlar', PAL.plinthLight));
   g.box(12, 18, 14, DIM_X - 10, 18, DIM_Z - 10, (x, y, z) =>
     (((x >> 2) + (z >> 2)) & 1) === 0 ? PAL.paverA : PAL.paverB
   );
@@ -290,8 +290,8 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
   }
 
   // Heavy oak horizontal pergola beams & vine-draped stringcourses (`y = 62..66` & `y = 89..94`)
-  g.box(PLAN_A - 3, 62, PLAN_C - 3, PLAN_B + 3, 66, PLAN_D + 3, PAL.timberOak);
-  g.box(PLAN_A - 3, 89, PLAN_C - 3, PLAN_B + 3, 94, PLAN_D + 3, PAL.timberDark);
+  g.box(PLAN_A - 3, 62, PLAN_C - 3, PLAN_B + 3, 66, PLAN_D + 3, paint('timber', PAL.timberOak));
+  g.box(PLAN_A - 3, 89, PLAN_C - 3, PLAN_B + 3, 94, PLAN_D + 3, paint('timber', PAL.timberDark));
 
   // Hollow out walkable harvest promenade & upper lantern gallery
   g.clear(PLAN_A + 4, 19, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
@@ -368,24 +368,24 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
   }
 
   // --- DRY-CARVED STONE APPLE & HARVEST-PRODUCE WASHING TROUGH (ZERO STATIC WATER VOXELS) ---
-  g.box(144, 19, 84, 156, 27, 106, PAL.plinthLight);
+  g.box(144, 19, 84, 156, 27, 106, paint('ashlar', PAL.plinthLight));
   g.clear(146, 21, 86, 154, 29, 104); // clean dry hollow stone basin
 
   // --- WEST-REAR ROASTED-CHESTNUT & SPICED-CIDER HEARTH + TRUE UNOBSTRUCTED CHIMNEY ---
-  g.box(22, 18, 22, 34, 66, 34, PAL.plinthMid);
+  g.box(22, 18, 22, 34, 66, 34, paint('ashlar', PAL.plinthMid));
   g.box(23, 67, 23, 33, CIDER_FLUE.topY, 33, PAL.brickWarm);
   g.box(22, CIDER_FLUE.topY - 2, 22, 34, CIDER_FLUE.topY, 34, PAL.ironDark, MAT_METAL);
   g.clear(25, 20, 27, 31, 32, 36); // open roasting firebox facing south into promenade
   g.box(26, 20, 26, 30, 22, 30, PAL.hearthEmber, MAT_LAMP);
 
   // --- WALKABLE INTERIOR STALLS, 2F LANTERN GALLERY & SOLID OAK STAIR ---
-  g.box(46, 19, 64, 62, 28, 76, PAL.timberOak); // spiced cider tasting barrel counter
-  g.box(102, 19, 64, 118, 28, 76, PAL.timberOak); // carved pumpkin showcase counter
+  g.box(46, 19, 64, 62, 28, 76, paint('timber', PAL.timberOak)); // spiced cider tasting barrel counter
+  g.box(102, 19, 64, 118, 28, 76, paint('timber', PAL.timberOak)); // carved pumpkin showcase counter
   g.box(104, 29, 66, 110, 34, 72, PAL.pumpkinOrange);
   g.box(112, 29, 66, 116, 33, 72, PAL.pumpkinGlow, MAT_LAMP);
 
   // 2F wrap-around autumn lantern gallery (`LOFT_Y = 66`) with central open promenade atrium
-  g.box(24, LOFT_Y, 26, 140, LOFT_Y + 2, 114, PAL.timberLight);
+  g.box(24, LOFT_Y, 26, 140, LOFT_Y + 2, 114, paint('timber', PAL.timberLight));
   g.clear(56, LOFT_Y - 1, 48, 108, LOFT_Y + 4, 92);
   g.box(54, LOFT_Y + 3, 46, 110, LOFT_Y + 11, 94, PAL.timberDark);
   g.clear(57, LOFT_Y + 2, 49, 107, LOFT_Y + 12, 91);
@@ -412,13 +412,11 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
       const um = (u0 + u1) >> 1;
       g.box(um, y0, wallPos, um, y1, wallPos, PAL.timberLight);
       panesRaw.push({
-        cx: toX((u0 + u1) * 0.5),
-        cy: toY((y0 + y1) * 0.5),
-        cz: toZ(wallPos + (outwardSign > 0 ? -0.5 : 0.5)),
-        w: +((u1 - u0) * VS).toFixed(4),
-        h: +((y1 - y0) * VS).toFixed(4),
-        rotY: outwardSign > 0 ? 0 : Math.PI,
-        tintHex: PAL.windowWarm,
+        position: [toX((u0 + u1) * 0.5), toY((y0 + y1) * 0.5), toZ(wallPos + (outwardSign > 0 ? -0.5 : 0.5))],
+        rotation: [0, outwardSign > 0 ? 0 : Math.PI, 0],
+        size: [+((u1 - u0) * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4)],
+        tint: PAL.windowWarm,
+        opacity: 0.48,
       });
     } else {
       const xMin = outwardSign > 0 ? wallPos - 2 : wallPos;
@@ -431,13 +429,11 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
       const um = (u0 + u1) >> 1;
       g.box(wallPos, y0, um, wallPos, y1, um, PAL.timberLight);
       panesRaw.push({
-        cx: toX(wallPos + (outwardSign > 0 ? -0.5 : 0.5)),
-        cy: toY((y0 + y1) * 0.5),
-        cz: toZ((u0 + u1) * 0.5),
-        w: +((u1 - u0) * VS).toFixed(4),
-        h: +((y1 - y0) * VS).toFixed(4),
-        rotY: outwardSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
-        tintHex: PAL.windowWarm,
+        position: [toX(wallPos + (outwardSign > 0 ? -0.5 : 0.5)), toY((y0 + y1) * 0.5), toZ((u0 + u1) * 0.5)],
+        rotation: [0, outwardSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
+        size: [+((u1 - u0) * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4)],
+        tint: PAL.windowWarm,
+        opacity: 0.48,
       });
     }
   };
@@ -456,14 +452,12 @@ function buildPumpkinArcadeBody(g, frames, isLod1, panesRaw, clothRaw) {
   // --- STRIPED HARVEST FESTIVAL AWNINGS & BANNERS (`clothParts`, STRICT `pin: 'top'`) ---
   const addCloth = (gx, gy, gz, wVox, hVox, rotY, colorHex) => {
     clothRaw.push({
-      cx: toX(gx),
-      cy: toY(gy),
-      cz: toZ(gz),
-      w: +(wVox * VS).toFixed(4),
-      h: +(hVox * VS).toFixed(4),
-      rotY,
-      colorHex,
+      position: [toX(gx), toY(gy), toZ(gz)],
+      rotation: [0, rotY, 0],
+      size: [+(wVox * VS).toFixed(4), +(hVox * VS).toFixed(4)],
+      tint: colorHex,
       pin: 'top',
+      amplitude: 0.05,
     });
   };
   addCloth(38, 56, PLAN_D + 3, 18, 7, 0, PAL.awningCrimson);
@@ -510,12 +504,12 @@ function buildHarvestRoofAndCarveFlue(g) {
   g.box(PLAN_A - 6, 129, MID_Z - 14, PLAN_B + 6, 132, MID_Z + 14, PAL.roofRidge);
 
   // Central Glowing Harvest Cupola Lantern (`x = 70..94, z = 58..82, y = 130..146`)
-  g.box(70, 130, 58, 94, 140, 82, PAL.timberDark);
+  g.box(70, 130, 58, 94, 140, 82, paint('timber', PAL.timberDark));
   g.clear(73, 132, 57, 91, 138, 83);
   g.clear(69, 132, 61, 95, 138, 79);
   g.box(78, 132, 66, 86, 138, 74, PAL.pumpkinGlow, MAT_LAMP);
   g.box(68, 140, 56, 96, 143, 84, autumnShingle);
-  g.box(74, 144, 62, 90, 147, 78, PAL.pumpkinOrange);
+  g.box(74, 144, 62, 90, 147, 78, paint('timber', PAL.pumpkinOrange));
   g.box(81, 148, 69, 83, 150, 71, PAL.pumpkinStem);
 
   // Re-assert West-Rear brick cider chimney cleanly above the roof slope
@@ -526,7 +520,7 @@ function buildHarvestRoofAndCarveFlue(g) {
   g.clear(CIDER_FLUE.x0, 23, CIDER_FLUE.z0, CIDER_FLUE.x1, CIDER_FLUE.topY + 4, CIDER_FLUE.z1);
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = ctx.lodLevel === 1 || ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const frames = {
@@ -585,7 +579,12 @@ export function build(id = entryId, ctx = {}) {
   h.spec = spec;
   h.facadePlan = facadePlan;
   h.interiorMeta = interiorMeta;
-  h.kineticParts = [];
+  h.kineticParts = kineticParts;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.fluidContainers = fluidContainers;
+  h.roomKit = roomKit;
   h.kineticMetadata = [
     {
       id: 'front_hanging_pumpkin_lantern_row',
@@ -597,3 +596,107 @@ export function build(id = entryId, ctx = {}) {
 
   return h;
 }
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_pumpkin_arcade_entry',
+    role: 'entry',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: 0, z: toZ(PLAN_D) + 1.1 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: 0, z: toZ(PLAN_D) }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: toX(MID_X), y: 0, z: toZ(PLAN_D) + 1.4 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_pumpkin_arcade_station',
+    role: 'station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: toX(28), y: 0, z: toZ(28) + 1.2 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: toX(28), y: toY(24), z: toZ(28) + 0.5 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: toX(28), y: 0, z: toZ(28) + 1.5 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  category: 'building',
+  functionalSlotType: 'cooking_hearth',
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'autumn_pumpkin_arcade_station',
+      kind: 'station',
+      domain: 'harvest_festival',
+      socket: 'sock_pumpkin_arcade_station',
+      at: Object.freeze([toX(28), toY(24), toZ(28) + 0.5]),
+    }),
+  ]),
+});
+
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: PRODUCE_TROUGH_BASIN.id,
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 90,
+    spillRimY: PRODUCE_TROUGH_BASIN.rimY,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: PRODUCE_TROUGH_BASIN.id + '_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({
+          x: +((PRODUCE_TROUGH_BASIN.bounds.min.x + PRODUCE_TROUGH_BASIN.bounds.max.x) * 0.5).toFixed(4),
+          y: PRODUCE_TROUGH_BASIN.rimY,
+          z: +((PRODUCE_TROUGH_BASIN.bounds.min.z + PRODUCE_TROUGH_BASIN.bounds.max.z) * 0.5).toFixed(4),
+        }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.28,
+      }),
+    ]),
+  }),
+]);
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.5,9,9],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"harvest_lantern_promenade","floorId":0,"kind":"hall","x":0,"z":0,"hx":3.6,"hz":2.8,"floorY":0,"ceiling":4.75}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"harvest_lantern_promenade"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"harvest_lantern_promenade","floorId":0,"kind":"hall","x":-1.6465,"z":0,"hx":1.9535,"hz":2.8,"floorY":0,"ceiling":4.75},{"roomId":"harvest_lantern_promenade_alcove","floorId":0,"floorY":0,"ceiling":4.75,"kind":"alcove","x":2.0785,"z":0,"hx":1.5215,"hz":2.8}],"connectors":[{"id":"door_alt_harvest_lantern_promenade_alcove","kind":"doorway","from":"harvest_lantern_promenade","to":"harvest_lantern_promenade_alcove","points":[[-0.4744,0,0],[1.1656,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.6465,0,0]},{"id":"harvest_lantern_promenade_alcove_target","kind":"room","at":[2.0785,0,0]}],"parts":[{"id":"finish_trim","roomId":"harvest_lantern_promenade"}]},{"id":"trim_standard","kind":"wall","material":"timber"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

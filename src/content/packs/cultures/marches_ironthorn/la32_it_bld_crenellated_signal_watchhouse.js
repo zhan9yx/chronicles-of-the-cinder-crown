@@ -871,7 +871,7 @@ function shiftBuffersY(handle, deltaY) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? 0;
   const { g, glassPanes, clothParts } = buildWatchhouseVoxels(lodLevel);
   ctx.inspectGrid?.(g, 'root');
@@ -916,6 +916,113 @@ export function build(id = entryId, ctx = {}) {
   handle.interiorMeta = interiorMeta;
   handle.kineticParts = Object.freeze([]);
   handle.kineticMetadata = kineticMetadata;
+  handle.furnishingMeta = furnishingMeta;
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.fluidContainers = fluidContainers;
+  handle.roomKit = roomKit;
 
   return handle;
 }
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_watchhouse_guardroom_hearth',
+    role: 'warm_at_hearth',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.125, y: 0.375, z: 1.5 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.125, y: 0.375, z: 0.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.125, y: 0.375, z: 2.25 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_watchhouse_quench_cistern',
+    role: 'draw_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 3.5625, y: 0.375, z: 2.25 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 3.5625, y: 0.375, z: 1.5 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 3.5625, y: 0.375, z: 2.75 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([10.5, 8.5]),
+  heightM: 12.25,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'watchhouse_hearth_station',
+      kind: 'station',
+      domain: 'heating',
+      socket: 'sock_watchhouse_guardroom_hearth',
+      at: Object.freeze([-1.125, 0.375, 0.0]),
+    }),
+    Object.freeze({
+      id: 'watchhouse_quench_water',
+      kind: 'water',
+      socket: 'sock_watchhouse_quench_cistern',
+      at: Object.freeze([3.5625, 0.375, 1.5]),
+    }),
+  ]),
+});
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: WATER_BASIN_SPEC.id,
+    kind: WATER_BASIN_SPEC.kind,
+    closedShell: true,
+    initialMass: 0,
+    floorY: WATER_BASIN_SPEC.floorY,
+    rimY: WATER_BASIN_SPEC.rimY,
+    maxLevelY: WATER_BASIN_SPEC.waterLevelY,
+    bounds: WATER_BASIN_SPEC.bounds,
+    inlet: WATER_BASIN_SPEC.inlet,
+    outlet: WATER_BASIN_SPEC.outlet,
+  }),
+]);
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.5,12.25,8.5],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0.375,3.1875],"yaw":0,"sizeM":[2,2.875,0.5],"options":["gate_arch"]},{"id":"yard_door","kind":"door","at":[2.1875,0.375,1.5],"yaw":1.5707963267948966,"sizeM":[1.5,2.25,0.625],"options":["yard_arch"]},{"id":"stair_1_2","kind":"stair","at":[-1.25,0.375,0],"yaw":0,"sizeM":[2.25,3.5,4.75],"options":["larch_stair_1_2"]},{"id":"stair_2_3","kind":"stair","at":[2,3.75,-2],"yaw":0,"sizeM":[3,6,2],"options":["turret_stair_2_3"]},{"id":"finish_trim","kind":"wall","at":[-1.125,0.375,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_1_2_alt","kind":"stair","at":[1.25,0.375,0],"yaw":0,"sizeM":[2.25,3.5,4.75],"options":["larch_stair_1_2_alt"]},{"id":"stair_2_3_alt","kind":"stair","at":[-2,3.75,-2],"yaw":0,"sizeM":[3,6,2],"options":["turret_stair_2_3_alt"]},{"id":"yard_door_alt","kind":"door","at":[-2.1875,0.375,1.5],"yaw":-1.5708,"sizeM":[1.5,2.25,0.625],"options":["yard_arch_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"garrison_guardroom_1f","floorId":0,"kind":"guardroom","x":-1.125,"z":0,"hx":3.3125,"hz":3.1875,"floorY":0.375,"ceiling":3.25},{"roomId":"officer_watch_gallery_2f","floorId":1,"kind":"gallery","x":-1.125,"z":0,"hx":3.3125,"hz":3.1875,"floorY":3.75,"ceiling":2.625},{"roomId":"beacon_turret_crown_deck","floorId":2,"kind":"deck","x":3.4375,"z":-2.0625,"hx":1.1875,"hz":1.5625,"floorY":9.375,"ceiling":2.25},{"roomId":"southeast_quench_supply_yard","floorId":0,"kind":"yard","x":3.5625,"z":1.5,"hx":1.0625,"hz":1.75,"floorY":0.375,"ceiling":2.25}],"connectors":[{"id":"guardroom_to_yard","kind":"door","from":"garrison_guardroom_1f","to":"southeast_quench_supply_yard","points":[[1.75,0.375,1.5],[2.75,0.375,1.5]]},{"id":"stair_1_2","kind":"stair","from":"garrison_guardroom_1f","to":"officer_watch_gallery_2f"},{"id":"stair_2_3","kind":"stair","from":"officer_watch_gallery_2f","to":"beacon_turret_crown_deck"}],"targets":[{"id":"guardroom_target","kind":"room","at":[-1.125,0.375,0]},{"id":"gallery_target","kind":"room","at":[-1.125,3.75,0]},{"id":"beacon_target","kind":"room","at":[3.4375,9.375,-2.0625]},{"id":"yard_target","kind":"room","at":[3.5625,0.375,1.5]}],"parts":[{"id":"entry_door","roomId":"garrison_guardroom_1f"},{"id":"yard_door","roomId":"garrison_guardroom_1f"},{"id":"finish_trim","roomId":"garrison_guardroom_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"garrison_guardroom_1f","floorId":0,"kind":"guardroom","x":1.125,"z":0,"hx":3.3125,"hz":3.1875,"floorY":0.375,"ceiling":3.25},{"roomId":"officer_watch_gallery_2f","floorId":1,"kind":"gallery","x":1.125,"z":0,"hx":3.3125,"hz":3.1875,"floorY":3.75,"ceiling":2.625},{"roomId":"beacon_turret_crown_deck","floorId":2,"kind":"deck","x":-3.4375,"z":-2.0625,"hx":1.1875,"hz":1.5625,"floorY":9.375,"ceiling":2.25},{"roomId":"southeast_quench_supply_yard","floorId":0,"kind":"yard","x":-3.5625,"z":1.5,"hx":1.0625,"hz":1.75,"floorY":0.375,"ceiling":2.25}],"connectors":[{"id":"guardroom_to_yard_alt","kind":"door","from":"garrison_guardroom_1f","to":"southeast_quench_supply_yard","points":[[-1.75,0.375,1.5],[-2.75,0.375,1.5]]},{"id":"stair_1_2_alt","kind":"stair","from":"garrison_guardroom_1f","to":"officer_watch_gallery_2f"},{"id":"stair_2_3_alt","kind":"stair","from":"officer_watch_gallery_2f","to":"beacon_turret_crown_deck"}],"targets":[{"id":"guardroom_target","kind":"room","at":[1.125,0.375,0]},{"id":"gallery_target","kind":"room","at":[1.125,3.75,0]},{"id":"beacon_target","kind":"room","at":[-3.4375,9.375,-2.0625]},{"id":"yard_target","kind":"room","at":[-3.5625,0.375,1.5]}],"parts":[{"id":"entry_door","roomId":"garrison_guardroom_1f"},{"id":"yard_door_alt","roomId":"garrison_guardroom_1f"},{"id":"finish_trim","roomId":"garrison_guardroom_1f"}]},{"id":"gate_arch","kind":"door","frame":"granite_arch","sizeM":[2,2.875,0.5]},{"id":"yard_arch","kind":"door","frame":"timber_door","sizeM":[1.5,2.25,0.625]},{"id":"larch_stair_1_2","kind":"stair","widthM":1,"points":[[0,0,1.5],[0,3.375,-1.5]]},{"id":"turret_stair_2_3","kind":"stair","widthM":0.9,"points":[[-0.5,0,0],[0.875,5.625,0]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"larch_stair_1_2_alt","kind":"stair","widthM":1,"points":[[0,0,1.5],[0,3.375,-1.5]]},{"id":"turret_stair_2_3_alt","kind":"stair","widthM":0.9,"points":[[0.5,0,0],[-0.875,5.625,0]]},{"id":"yard_arch_alt","kind":"door","frame":"timber_door","sizeM":[1.5,2.25,0.625]}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1,2]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

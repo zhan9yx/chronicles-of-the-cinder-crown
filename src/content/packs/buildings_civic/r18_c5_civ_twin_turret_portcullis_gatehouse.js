@@ -245,22 +245,23 @@ const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'gatehouse_iron_portcullis',
     label: '城门楼垂直升降锻铁吊闸栅门',
-    mode: 'slide',
+    mode: 'actuator',
+    travel: 'slide',
     axis: Object.freeze([0, -1, 0]),
     pivot: Object.freeze([wx(MID), wy(46), wz(112)]),
-    minOffsetM: 0,
-    maxOffsetM: 2.9,
+    amplitude: 2.9,
+    speed: 0.65,
   }),
   Object.freeze({
     node: 'portcullis_winch_drum',
     label: '二层吊闸铁链绞盘卷筒',
-    mode: 'hinge',
+    mode: 'rotate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([wx(MID), wy(60), wz(106)]),
-    minAngleRad: 0,
-    maxAngleRad: round4(Math.PI * 2),
+    speed: 0.45,
   }),
 ]);
+export const kineticParts = KINETIC_PARTS;
 
 export const atomicSpec = Object.freeze({
   version: 1,

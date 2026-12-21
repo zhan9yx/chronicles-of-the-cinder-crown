@@ -875,8 +875,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       const buf = handle.object3D.buffers[i];
       if (buf && (buf.materialKey === CROWN_KEY || buf.materialKey === CHIME_KEY)) {
         buf.name = buf.materialKey;
+        _attachKineticTransform(buf);
         if (handle.object3D.children?.[i]) {
           handle.object3D.children[i].name = buf.materialKey;
+          _attachKineticTransform(handle.object3D.children[i]);
         }
       }
     }
@@ -911,6 +913,81 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 // [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
 const _ROOMKIT_FLOORS = Object.freeze([0,1,2]);
 const _ROOMKIT_STATUS = "enterable";
+function _makeKineticVec3(x = 0, y = 0, z = 0) {
+  return {
+    x, y, z,
+    clone() { return _makeKineticVec3(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; },
+    applyQuaternion(q) {
+      const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+      const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+      const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+      const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+      this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+      this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+      this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  };
+}
+function _makeKineticQuat(x = 0, y = 0, z = 0, w = 1) {
+  return {
+    x, y, z, w,
+    clone() { return _makeKineticQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      const bx = q.x, by = q.y, bz = q.z, bw = q.w;
+      this.x = ax * bw + aw * bx + ay * bz - az * by;
+      this.y = ay * bw + aw * by + az * bx - ax * bz;
+      this.z = az * bw + aw * bz + ax * by - ay * bx;
+      this.w = aw * bw - ax * bx - ay * by - az * bz;
+      return this;
+    },
+  };
+}
+function _attachKineticTransform(node) {
+  if (!node || typeof node !== 'object') return node;
+  if (!node.position || typeof node.position.clone !== 'function') {
+    const p = node.position;
+    const x = Array.isArray(p) ? (p[0] || 0) : (p?.x || 0);
+    const y = Array.isArray(p) ? (p[1] || 0) : (p?.y || 0);
+    const z = Array.isArray(p) ? (p[2] || 0) : (p?.z || 0);
+    node.position = _makeKineticVec3(x, y, z);
+  }
+  if (!node.quaternion || typeof node.quaternion.clone !== 'function') {
+    const q = node.quaternion;
+    node.quaternion = _makeKineticQuat(q?.x || 0, q?.y || 0, q?.z || 0, q?.w ?? 1);
+  }
+  if (typeof node.updateMatrix !== 'function') {
+    node.updateMatrix = function updateMatrix() {};
+  }
+  return node;
+}
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'rootwoven_spire_crown_vane',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([0, 13.75, 0]),
+    amplitude: 3.1416,
+    speed: 0.32,
+  }),
+  Object.freeze({
+    node: 'rootwoven_spire_chime_bell',
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([0, 2.5, 4.125]),
+    amplitude: 0.22,
+    speed: 0.72,
+  }),
+]);
+
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.375,19,11],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-1.972,0,-2.474],"yaw":0,"sizeM":[1.8,1.8,0.4],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.972,0,0],"yaw":0,"sizeM":[0.99,4.4,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_primary_f1_f2","kind":"stair","at":[-1.972,4.2,0],"yaw":0,"sizeM":[0.99,4.4,3.27],"options":["stair_plan_primary_f1_f2_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[0,0,-2.474],"yaw":0,"sizeM":[3.27,4.4,0.99],"options":["stair_plan_alt_f0_f1_flight"]},{"id":"stair_plan_alt_f1_f2","kind":"stair","at":[0,4.2,-2.474],"yaw":0,"sizeM":[3.27,4.4,0.99],"options":["stair_plan_alt_f1_f2_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.2,1.14]]},{"id":"stair_plan_primary_f1_f2_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,4.2,1.14]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_entry_vestibule","floorId":0,"kind":"hall","x":-1.972,"z":0,"hx":2.1155,"hz":4.4,"floorY":0,"ceiling":4.02},{"roomId":"f0_archive_study","floorId":0,"kind":"office","x":2.1355,"z":0,"hx":1.952,"hz":4.4,"floorY":0,"ceiling":4.02},{"roomId":"f1_mechanism_chamber","floorId":1,"kind":"workshop","x":-1.972,"z":0,"hx":2.1155,"hz":4.4,"floorY":4.2,"ceiling":4.02},{"roomId":"f1_chart_room","floorId":1,"kind":"office","x":2.1355,"z":0,"hx":1.952,"hz":4.4,"floorY":4.2,"ceiling":4.02},{"roomId":"f2_dome_gallery","floorId":2,"kind":"observatory","x":-1.972,"z":0,"hx":2.1155,"hz":4.4,"floorY":8.4,"ceiling":4.02},{"roomId":"f2_instrument_bay","floorId":2,"kind":"storage","x":2.1355,"z":0,"hx":1.952,"hz":4.4,"floorY":8.4,"ceiling":4.02}],"connectors":[{"id":"door_plan_primary_f0_0_1","kind":"doorway","from":"f0_entry_vestibule","to":"f0_archive_study","points":[[-0.7027,0,0],[0.9643,0,0]]},{"id":"door_plan_primary_f1_0_1","kind":"doorway","from":"f1_mechanism_chamber","to":"f1_chart_room","points":[[-0.7027,4.2,0],[0.9643,4.2,0]]},{"id":"door_plan_primary_f2_0_1","kind":"doorway","from":"f2_dome_gallery","to":"f2_instrument_bay","points":[[-0.7027,8.4,0],[0.9643,8.4,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_entry_vestibule","to":"f1_mechanism_chamber"},{"id":"stair_plan_primary_f1_f2","kind":"stair","from":"f1_mechanism_chamber","to":"f2_dome_gallery"}],"targets":[{"id":"target_f0_entry_vestibule","kind":"room","at":[-1.972,0,0]},{"id":"target_f0_archive_study","kind":"room","at":[2.1355,0,0]},{"id":"target_f1_mechanism_chamber","kind":"room","at":[-1.972,4.2,0]},{"id":"target_f1_chart_room","kind":"room","at":[2.1355,4.2,0]},{"id":"target_f2_dome_gallery","kind":"room","at":[-1.972,8.4,0]},{"id":"target_f2_instrument_bay","kind":"room","at":[2.1355,8.4,0]}],"parts":[{"id":"finish_trim","roomId":"f0_entry_vestibule"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[-1.14,0,0],[1.14,4.2,0]]},{"id":"stair_plan_alt_f1_f2_flight","kind":"stair","widthM":0.95,"points":[[-1.14,0,0],[1.14,4.2,0]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_entry_vestibule","floorId":0,"kind":"hall","x":0,"z":-2.474,"hx":4.0875,"hz":1.926,"floorY":0,"ceiling":4.02},{"roomId":"f0_archive_study","floorId":0,"kind":"office","x":0,"z":1.946,"hx":4.0875,"hz":2.454,"floorY":0,"ceiling":4.02},{"roomId":"f1_mechanism_chamber","floorId":1,"kind":"workshop","x":0,"z":-2.474,"hx":4.0875,"hz":1.926,"floorY":4.2,"ceiling":4.02},{"roomId":"f1_chart_room","floorId":1,"kind":"office","x":0,"z":1.946,"hx":4.0875,"hz":2.454,"floorY":4.2,"ceiling":4.02},{"roomId":"f2_dome_gallery","floorId":2,"kind":"observatory","x":0,"z":-2.474,"hx":4.0875,"hz":1.926,"floorY":8.4,"ceiling":4.02},{"roomId":"f2_instrument_bay","floorId":2,"kind":"storage","x":0,"z":1.946,"hx":4.0875,"hz":2.454,"floorY":8.4,"ceiling":4.02}],"connectors":[{"id":"door_plan_alt_f0_0_1","kind":"doorway","from":"f0_entry_vestibule","to":"f0_archive_study","points":[[0,0,-1.3184],[0,0,0.4736]]},{"id":"door_plan_alt_f1_0_1","kind":"doorway","from":"f1_mechanism_chamber","to":"f1_chart_room","points":[[0,4.2,-1.3184],[0,4.2,0.4736]]},{"id":"door_plan_alt_f2_0_1","kind":"doorway","from":"f2_dome_gallery","to":"f2_instrument_bay","points":[[0,8.4,-1.3184],[0,8.4,0.4736]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_entry_vestibule","to":"f1_mechanism_chamber"},{"id":"stair_plan_alt_f1_f2","kind":"stair","from":"f1_mechanism_chamber","to":"f2_dome_gallery"}],"targets":[{"id":"target_f0_entry_vestibule","kind":"room","at":[0,0,-2.474]},{"id":"target_f0_archive_study","kind":"room","at":[0,0,1.946]},{"id":"target_f1_mechanism_chamber","kind":"room","at":[0,4.2,-2.474]},{"id":"target_f1_chart_room","kind":"room","at":[0,4.2,1.946]},{"id":"target_f2_dome_gallery","kind":"room","at":[0,8.4,-2.474]},{"id":"target_f2_instrument_bay","kind":"room","at":[0,8.4,1.946]}],"parts":[{"id":"finish_trim","roomId":"f0_entry_vestibule"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export function build(...args) {

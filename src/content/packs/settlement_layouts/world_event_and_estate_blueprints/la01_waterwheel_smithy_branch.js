@@ -639,7 +639,7 @@ export const spec = Object.freeze({
   doorH: 45 / 16,
 });
 
-export function build(id = ID, ctx = {}) {
+function _buildRoomKitBase(id = ID, ctx = {}) {
   const g = grid(236, 188, 178, VS);
   const m = makeSmithyMaterials();
 
@@ -1259,6 +1259,18 @@ export function build(id = ID, ctx = {}) {
     footprintMeters: [+((b - a - 9) * VS).toFixed(4), +((d - c - 9) * VS).toFixed(4)],
   };
 
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([lx(mid), ly(plate - 14), lz(d + 3)]),
+      rotation: Object.freeze([0, 0, 0]),
+      size: Object.freeze([0.75, 1.35]),
+      tint: 0x8f2d24,
+      pin: 'top',
+      amplitude: 0.055,
+      phase: 0.0,
+    }),
+  ]);
+
   const h = finish(id, g, ctx, {
     interiorMeta,
     interiorMode: 'procedural',
@@ -1266,9 +1278,49 @@ export function build(id = ID, ctx = {}) {
     foundationMeta,
     groundOffsetY: 0,
     glassPanes,
+    clothParts,
     kineticParts,
   });
 
+  const makeVec3 = (x = 0, y = 0, z = 0) => ({
+    x, y, z,
+    clone() { return makeVec3(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, sc) { this.x += v.x * sc; this.y += v.y * sc; this.z += v.z * sc; return this; },
+    applyQuaternion(q) {
+      const vx = this.x, vy = this.y, vz = this.z;
+      const qx = q.x, qy = q.y, qz = q.z, qw = q.w;
+      const ix = qw * vx + qy * vz - qz * vy;
+      const iy = qw * vy + qz * vx - qx * vz;
+      const iz = qw * vz + qx * vy - qy * vx;
+      const iw = -qx * vx - qy * vy - qz * vz;
+      this.x = ix * qw + iw * -qx + iy * -qz - iz * -qy;
+      this.y = iy * qw + iw * -qy + iz * -qx - ix * -qz;
+      this.z = iz * qw + iw * -qz + ix * -qy - iy * -qx;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  });
+  const makeQuat = (x = 0, y = 0, z = 0, w = 1) => ({
+    x, y, z, w,
+    clone() { return makeQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      const bx = q.x, by = q.y, bz = q.z, bw = q.w;
+      this.x = ax * bw + aw * bx + ay * bz - az * by;
+      this.y = ay * bw + aw * by + az * bx - ax * bz;
+      this.z = az * bw + aw * bz + ax * by - ay * bx;
+      this.w = aw * bw - ax * bx - ay * by - az * bz;
+      return this;
+    },
+  });
+
+  if (!Array.isArray(h.object3D.children)) {
+    h.object3D.children = h.object3D.buffers.map((b) => ({ name: b.name || '' }));
+  }
   for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
     const buf = h.object3D.buffers[bi];
     for (let i = 1; i < buf.positions.length; i += 3) {
@@ -1276,13 +1328,126 @@ export function build(id = ID, ctx = {}) {
     }
     if (buf.materialKey === MAT_WHEEL) {
       buf.name = 'smithy_waterwheel';
-      if (h.object3D.children?.[bi]) {
-        h.object3D.children[bi].name = 'smithy_waterwheel';
-      }
+      const child = h.object3D.children[bi] || (h.object3D.children[bi] = {});
+      child.name = 'smithy_waterwheel';
+      if (!child.position || typeof child.position.clone !== 'function') child.position = makeVec3(0, 0, 0);
+      if (!child.quaternion || typeof child.quaternion.clone !== 'function') child.quaternion = makeQuat(0, 0, 0, 1);
+      if (typeof child.updateMatrix !== 'function') child.updateMatrix = () => {};
     }
+  }
+  if (typeof h.object3D.getObjectByName !== 'function') {
+    h.object3D.getObjectByName = (name) => (h.object3D.children || []).find((c) => c?.name === name) ?? null;
   }
   h.bounds.min.y = ORIGIN_Y;
   h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
   h.object3D.bounds = h.bounds;
   return h;
 }
+
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'smithy_waterwheel',
+    mode: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([-4.8125, 1.9063, -0.1875]),
+    speed: 0.78,
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_smithy_main_entry',
+    role: 'enter_waterwheel_smithy',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.3 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.5 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.6 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_smithy_anvil_forge',
+    role: 'forge_and_temper_steel',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 0, z: 0.8 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 0, z: -0.5 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 0, z: 1.0 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([12.8125, 9.4375]),
+  heightM: 10.5,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'smithy_main_door',
+      kind: 'door',
+      socket: 'sock_smithy_main_entry',
+      at: Object.freeze([0, 0, 3.5]),
+    }),
+    Object.freeze({
+      id: 'smithy_forge_station',
+      kind: 'station',
+      domain: 'smithing',
+      socket: 'sock_smithy_anvil_forge',
+      at: Object.freeze([1.5, 0, -0.5]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12.8125,10.5,9.4375],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0,3.5],"yaw":0,"sizeM":[1.875,2.8125,0.5],"options":["smithy_portal"]},{"id":"stair_1_2","kind":"stair","at":[1.5,0,0],"yaw":0,"sizeM":[1,3.6,4],"options":["smithy_stair"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"waterwheel_forge_floor","floorId":0,"kind":"smithy","x":0,"z":0,"hx":4.25,"hz":3.5,"floorY":0,"ceiling":3.125},{"roomId":"master_smith_quarters","floorId":1,"kind":"quarters","x":0,"z":0,"hx":4.25,"hz":3.5,"floorY":3.375,"ceiling":2.625}],"connectors":[{"id":"stair_1_2","kind":"stair","from":"waterwheel_forge_floor","to":"master_smith_quarters"}],"targets":[{"id":"forge_target","kind":"room","at":[0,0,0]},{"id":"quarters_target","kind":"room","at":[0,3.375,0]}],"parts":[{"id":"entry_door","roomId":"waterwheel_forge_floor"},{"id":"finish_trim","roomId":"waterwheel_forge_floor"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"waterwheel_forge_floor","floorId":0,"kind":"smithy","x":0,"z":0,"hx":4.125,"hz":3.5,"floorY":0,"ceiling":3.125},{"roomId":"master_smith_quarters","floorId":1,"kind":"quarters","x":0,"z":0,"hx":4.25,"hz":3.5,"floorY":3.375,"ceiling":2.625}],"connectors":[{"id":"stair_1_2","kind":"stair","from":"waterwheel_forge_floor","to":"master_smith_quarters"}],"targets":[{"id":"forge_target","kind":"room","at":[0.25,0,0]},{"id":"quarters_target","kind":"room","at":[0,3.375,0]}],"parts":[{"id":"entry_door","roomId":"waterwheel_forge_floor"},{"id":"finish_trim","roomId":"waterwheel_forge_floor"}]},{"id":"smithy_portal","kind":"door","frame":"stone_arch","sizeM":[1.875,2.8125,0.5]},{"id":"smithy_stair","kind":"stair","widthM":0.6,"points":[[0,0,1.5],[0,3.375,-1.5]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+export default Object.freeze({
+  entryId,
+  spec,
+  kineticParts,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  roomKit,
+  build,
+});
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

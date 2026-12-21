@@ -19,7 +19,8 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier, archRing } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_rural_creek_sawmill_lean_to_workshop';
 
@@ -252,22 +253,22 @@ export const atomicSpec = Object.freeze({
 const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'creek_sawmill_waterwheel',
-    mode: 'spin',
-    axis: 'x',
+    mode: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([wx(WHEEL_CX), wy(WHEEL_CY), wz(WHEEL_CZ)]),
-    speedRadPerSec: 0.72,
+    speed: 0.72,
   }),
   Object.freeze({
     node: 'creek_sawmill_log_hoist',
-    mode: 'slide',
-    axis: 'z',
+    mode: 'actuator',
+    travel: 'slide',
+    axis: Object.freeze([0, 0, 1]),
     pivot: Object.freeze([wx(HOIST_X), wy(HOIST_Y), wz(HOIST_Z)]),
-    minOffset: -1.6,
-    maxOffset: 1.6,
-    defaultOffset: 0,
-    speedMetersPerSec: 0.55,
+    amplitude: 1.6,
+    speed: 0.55,
   }),
 ]);
+export const kineticParts = KINETIC_PARTS;
 
 function alignBuffersToY(buffers, targetMinY = 0) {
   if (!Array.isArray(buffers) || buffers.length === 0) return 0;
@@ -481,21 +482,21 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
 
   const mat = {
-    riverStone: shadeColorHex(0x5b6268, 1.0),
-    riverDark: shadeColorHex(0x454c52, 1.0),
-    mossStone: shadeColorHex(0x4e5f4b, 1.0),
-    stoneTrim: shadeColorHex(0x7e8388, 1.0),
-    plankMain: shadeColorHex(0x826040, 1.0),
-    plankWeathered: shadeColorHex(0x6e5237, 1.0),
-    timber: shadeColorHex(0x5a3d26, 1.0),
-    timberDark: shadeColorHex(0x3f2918, 1.0),
-    timberLight: shadeColorHex(0x94704a, 1.0),
-    shingle: shadeColorHex(0x5e4635, 1.0),
-    shingleDark: shadeColorHex(0x473326, 1.0),
-    iron: shadeColorHex(0x2b3036, 1.0),
-    brass: shadeColorHex(0xc99a38, 1.0),
-    floorStone: shadeColorHex(0x76726b, 1.0),
-    floorWood: shadeColorHex(0x7a593a, 1.0),
+    riverStone: paint('ashlar', 0x5b6268),
+    riverDark: paint('ashlar', 0x454c52),
+    mossStone: paint('ashlar', 0x4e5f4b),
+    stoneTrim: paint('ashlar', 0x7e8388),
+    plankMain: paint('timber', 0x826040),
+    plankWeathered: paint('timber', 0x6e5237),
+    timber: paint('timber', 0x5a3d26),
+    timberDark: paint('timber', 0x3f2918),
+    timberLight: paint('timber', 0x94704a),
+    shingle: paint('tile', 0x5e4635),
+    shingleDark: paint('tile', 0x473326),
+    iron: paint('metal', 0x2b3036),
+    brass: paint('metal', 0xc99a38),
+    floorStone: paint('ashlar', 0x76726b),
+    floorWood: paint('timber', 0x7a593a),
     lampGlow: shadeColorHex(0xffd270, 1.0),
   };
 
@@ -506,6 +507,21 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   g.box(A - 4, 0, C - 4, B + 4, FLOOR1_TOP, D_WALL + 4, mat.riverStone);
   g.box(A - 5, 0, C - 5, B + 5, 1, D_WALL + 5, mat.riverDark);
   g.box(A - 4, FLOOR1_TOP, C - 4, B + 4, FLOOR1_TOP, D_WALL + 4, mat.stoneTrim);
+
+  // ArchitecturalRelief pilasters on workshop masonry facades (within plinth footprint)
+  const wfFront = wallFrame(g, 'front', D_WALL);
+  const wfRear = wallFrame(g, 'rear', C);
+  const wfLeft = wallFrame(g, 'left', A);
+  const wfRight = wallFrame(g, 'right', B);
+  for (const px of [A + 14, A + 56, B - 56, B - 14]) {
+    steppedPier(wfFront, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 6, half: 2, stone: 0x5b6268, trim: 0x7e8388 });
+    steppedPier(wfRear, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 6, half: 2, stone: 0x5b6268, trim: 0x7e8388 });
+  }
+  for (const pz of [C + 16, Math.floor((C + D_WALL) * 0.5), D_WALL - 16]) {
+    steppedPier(wfLeft, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE - 6, half: 2, stone: 0x5b6268, trim: 0x7e8388 });
+    steppedPier(wfRight, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE - 6, half: 2, stone: 0x5b6268, trim: 0x7e8388 });
+  }
+  archRing(wfRear, { center: Math.floor((A + B) * 0.5), spring: FLOOR1_TOP + 34, radius: 14, thickness: 3, depth: 2, stone: 0x7e8388, joint: 0x454c52, key: 0xc99a38 });
 
   // South cobble log-yard apron & entry step grounded flush to Y = 0
   g.box(A + 16, 0, D_WALL + 1, B - 2, FLOOR1_TOP, D_WALL + 10, mat.riverStone);

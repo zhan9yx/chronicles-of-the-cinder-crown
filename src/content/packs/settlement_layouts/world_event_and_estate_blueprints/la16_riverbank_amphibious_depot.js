@@ -242,13 +242,13 @@ function slateRoof(_x, y, _z) {
  */
 function buildRiverQuayAndFoundation(g) {
   // Deep underwater riverbed slab across full footprint (`y = 0..4`)
-  g.box(6, 0, 18, 180, 4, 140, PAL.riverBedA);
+  g.box(6, 0, 18, 180, 4, 140, paint('ashlar', 0x3a434a));
 
   // Main warehouse & landward cobblestone wagon apron solid foundation (`x = 44..180, y = 5..19`)
-  g.box(44, 5, 22, 180, 13, 140, PAL.riverBedB);
-  g.box(44, 14, 22, 180, 15, 140, PAL.tideMossA);
+  g.box(44, 5, 22, 180, 13, 140, paint('ashlar', PAL.riverBedB));
+  g.box(44, 14, 22, 180, 15, 140, paint('scale', 0x2f5a44));
   g.box(44, 16, 22, 180, 18, 140, quayStone);
-  g.box(44, 19, 22, 180, 19, 140, PAL.quayLight);
+  g.box(44, 19, 22, 180, 19, 140, paint('ashlar', 0x959ca1));
 
   // Main 1F warehouse flagstone deck (`y = 20`)
   g.box(PLAN_A, 20, PLAN_C, PLAN_B, 20, PLAN_D, PAL.ashlarB);
@@ -283,9 +283,9 @@ function buildRiverQuayAndFoundation(g) {
 
   // Waterside Quay Timber Fender Wall & Unloading Apron (`x = 40..48, z = 36..110`)
   g.box(44, 5, 36, 48, 19, 110, quayStone);
-  g.box(43, 10, 38, 43, 18, 108, PAL.timberDark); // vertical oak rubbing strake
+  g.box(43, 10, 38, 43, 18, 108, paint('timber', 0x4a3220)); // vertical oak rubbing strake
   // Cantilevered timber unloading boardwalk overhanging slip (`x = 39..48, y = 20`)
-  g.box(39, 20, 36, 48, 20, 110, PAL.plankDeck);
+  g.box(39, 20, 36, 48, 20, 110, paint('timber', 0x9c724c));
   for (let gz = 40; gz <= 106; gz += 12) {
     g.box(40, 16, gz, 44, 19, gz + 2, PAL.timberMid); // under-deck knee struts
   }
@@ -296,7 +296,7 @@ function buildRiverQuayAndFoundation(g) {
   }
 
   // Landward Cobblestone Wagon Apron & Wheel-Guard Curbs (`z = 115..138`)
-  g.box(50, 20, 115, 150, 20, 138, PAL.quayMid);
+  g.box(50, 20, 115, 150, 20, 138, paint('ashlar', 0x767d82));
   for (let gx = 54; gx <= 146; gx += 6) {
     g.box(gx, 20, 118, gx + 3, 20, 135, PAL.quayLight);
   }
@@ -621,7 +621,7 @@ function buildRoofAndWatersideCrane(g, isLod1) {
   g.box(26, ropeBot - 6, MID_Z - 2, 30, ropeBot - 4, MID_Z + 2, PAL.brassBright, MAT_METAL);
 
   // Ridge Dispatch Bell Cupola (`x = 92..108, z = 63..79, y = 152..172`)
-  g.box(92, 152, 63, 108, 155, 79, PAL.timberDark);
+  g.box(92, 152, 63, 108, 155, 79, paint('timber', 0x4a3220));
   for (const [px, pz] of [[92, 63], [106, 63], [92, 77], [106, 77]]) {
     g.box(px, 155, pz, px + 2, 165, pz + 2, PAL.timberDark);
   }
@@ -696,7 +696,7 @@ function buildLandwardCanopyAndEastPorch(g, isLod1, clothRaw) {
   });
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const panesRaw = [];
@@ -773,5 +773,102 @@ export function build(id = entryId, ctx = {}) {
   h.bounds.min.y = ORIGIN_Y;
   h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
   h.object3D.bounds = h.bounds;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.kineticParts = kineticParts;
+  h.fluidContainers = fluidContainers;
+  h.roomKit = roomKit;
   return h;
 }
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_amphibious_depot_entry',
+    role: 'entry',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.8 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.6 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.2 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_amphibious_depot_station',
+    role: 'station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.8 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 1.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.2 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  category: 'building',
+  functionalSlotType: 'workbench_anvil',
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'riverbank_amphibious_depot_station',
+      kind: 'station',
+      domain: 'amphibious_depot',
+      socket: 'sock_amphibious_depot_station',
+      at: Object.freeze([0, 0.9, 1.0]),
+    }),
+  ]),
+});
+
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'west_river_barge_slip',
+    closedShell: true,
+    initialMass: 0,
+    shape: 'river_barge_dock_channel',
+    floorY: -0.75,
+    rimY: 0.25,
+  }),
+]);
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12,9.5,10],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"freight_transit_hall","floorId":0,"kind":"hall","x":0,"z":0,"hx":4,"hz":3,"floorY":0,"ceiling":3.6}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"freight_transit_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"freight_transit_hall","floorId":0,"kind":"hall","x":-1.8225,"z":0,"hx":2.1775,"hz":3,"floorY":0,"ceiling":3.6},{"roomId":"freight_transit_hall_alcove","floorId":0,"floorY":0,"ceiling":3.6,"kind":"alcove","x":2.3025,"z":0,"hx":1.6975,"hz":3}],"connectors":[{"id":"door_alt_freight_transit_hall_alcove","kind":"doorway","from":"freight_transit_hall","to":"freight_transit_hall_alcove","points":[[-0.516,0,0],[1.284,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.8225,0,0]},{"id":"freight_transit_hall_alcove_target","kind":"room","at":[2.3025,0,0]}],"parts":[{"id":"finish_trim","roomId":"freight_transit_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

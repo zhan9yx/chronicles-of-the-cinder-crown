@@ -849,6 +849,50 @@ function alignBuffersGroundZero(handle) {
   handle.groundOffsetY = 0;
 }
 
+
+function makeKineticTransform() {
+  const mkVec = (x = 0, y = 0, z = 0) => {
+    const v = {
+      x, y, z,
+      clone() { return mkVec(this.x, this.y, this.z); },
+      copy(o) { this.x = o.x; this.y = o.y; this.z = o.z; return this; },
+      sub(o) { this.x -= o.x; this.y -= o.y; this.z -= o.z; return this; },
+      add(o) { this.x += o.x; this.y += o.y; this.z += o.z; return this; },
+      addScaledVector(o, s) { this.x += o.x * s; this.y += o.y * s; this.z += o.z * s; return this; },
+      applyQuaternion(q) {
+        const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+        const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+        const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+        const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+        this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+        this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+        this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+        return this;
+      },
+      toArray() { return [this.x, this.y, this.z]; },
+    };
+    return v;
+  };
+  const mkQuat = (x = 0, y = 0, z = 0, w = 1) => {
+    const q = {
+      x, y, z, w,
+      clone() { return mkQuat(this.x, this.y, this.z, this.w); },
+      copy(o) { this.x = o.x; this.y = o.y; this.z = o.z; this.w = o.w; return this; },
+      multiply(b) {
+        const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+        const bx = b.x, by = b.y, bz = b.z, bw = b.w;
+        this.x = ax * bw + aw * bx + ay * bz - az * by;
+        this.y = ay * bw + aw * by + az * bx - ax * bz;
+        this.z = az * bw + aw * bz + ax * by - ay * bx;
+        this.w = aw * bw - ax * bx - ay * by - az * bz;
+        return this;
+      },
+    };
+    return q;
+  };
+  return { position: mkVec(0, 0, 0), quaternion: mkQuat(0, 0, 0, 1), updateMatrix() {} };
+}
+
 function bindNamedKineticNodes(handle, kineticParts) {
   const obj = handle?.object3D;
   if (!obj) return;
@@ -866,7 +910,7 @@ function bindNamedKineticNodes(handle, kineticParts) {
       buf.name = `${partName}_mesh`;
       const groupNode = {
         name: partName,
-        position: Object.freeze([0, 0, 0]),
+        ...makeKineticTransform(),
         buffers: [buf],
         children: [],
         getObjectByName(query) {
@@ -1109,3 +1153,31 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'waystation_inn_swing_sign',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([4.3887, 5.52, 4.3012]),
+    amplitude: 0.24,
+    speed: 1.35,
+  }),
+  Object.freeze({
+    node: 'waystation_inn_weathervane',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([0.0688, 11.2, -0.4188]),
+    amplitude: 6.2832,
+    speed: 0.65,
+  }),
+  Object.freeze({
+    node: 'waystation_inn_front_door',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([-0.9712, 0.56, 2.8613]),
+    amplitude: 0.45,
+    speed: 0.8,
+  }),
+]);

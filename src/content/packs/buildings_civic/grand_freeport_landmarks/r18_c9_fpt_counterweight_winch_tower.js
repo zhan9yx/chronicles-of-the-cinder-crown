@@ -221,22 +221,23 @@ const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'winch_tower_cable_drum',
     label: '二层锻铁重型缆绳绞盘卷筒',
-    mode: 'hinge',
+    mode: 'rotate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([wx(MID), wy(sc(56)), wz(sc(84))]),
-    minAngleRad: 0,
-    maxAngleRad: round4(Math.PI * 2),
+    speed: 0.45,
   }),
   Object.freeze({
     node: 'winch_tower_counterweight_block',
     label: '北侧外置竖井升降配重石块',
-    mode: 'slide',
+    mode: 'actuator',
+    travel: 'slide',
     axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([wx(MID), wy(sc(74)), wz(sc(23))]),
-    minOffsetM: -4.0,
-    maxOffsetM: 3.4,
+    amplitude: 3.4,
+    speed: 0.6,
   }),
 ]);
+export const kineticParts = KINETIC_PARTS;
 
 export const atomicSpec = Object.freeze({
   version: 1,

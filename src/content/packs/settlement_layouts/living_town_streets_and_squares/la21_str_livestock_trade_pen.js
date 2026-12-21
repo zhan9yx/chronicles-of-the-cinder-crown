@@ -201,6 +201,17 @@ const PAL = Object.freeze({
   brassScale: paint('metal', 0xb88b3a),
   lampGlow: 0xfff0c2,
 });
+const pStoneDeep = PAL.stoneDeep;
+const pStoneMid = PAL.stoneMid;
+const pStoneCap = PAL.stoneCap;
+const pStoneLight = PAL.stoneLight;
+const pPlasterWarm = PAL.plasterWarm;
+const pOakDark = PAL.oakDark;
+const pOakMid = PAL.oakMid;
+const pPlankWarm = PAL.plankWarm;
+const pStrawGold = PAL.strawGold;
+const pStrawShade = PAL.strawShade;
+const pShingleRidge = PAL.shingleRidge;
 
 function fieldstone(x, y, z) {
   const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
@@ -223,17 +234,17 @@ function woodShingle(x, y, z) {
  */
 function buildFoundationAndPaddockFloor(g) {
   // Deep solid fieldstone sub-grade footing descending continuously to `gy = 0`
-  g.box(12, 0, 12, DIM_X - 12, 11, DIM_Z - 12, PAL.stoneDeep);
+  g.box(12, 0, 12, DIM_X - 12, 11, DIM_Z - 12, pStoneDeep);
   g.box(12, 12, 12, DIM_X - 12, 15, DIM_Z - 12, fieldstone);
-  g.box(14, 16, 14, DIM_X - 14, 17, DIM_Z - 14, PAL.stoneCap);
+  g.box(14, 16, 14, DIM_X - 14, 17, DIM_Z - 14, pStoneCap);
 
   // West cobble floor under hay barn & appraisal stage (`y = 18`)
-  g.box(PLAN_A, 18, PLAN_C, SHED_SPLIT_X, 18, PLAN_D, PAL.stoneMid);
+  g.box(PLAN_A, 18, PLAN_C, SHED_SPLIT_X, 18, PLAN_D, pStoneMid);
   // East compacted paddock earth floor (`y = 18`)
   g.box(SHED_SPLIT_X, 18, PLAN_C, PLAN_B, 18, PLAN_D, paddockEarth);
   // Scattered golden straw bedding patches inside corral (`y = 19`)
-  g.box(76, 19, 44, 102, 19, 68, PAL.strawGold);
-  g.box(116, 19, 62, 134, 19, 86, PAL.strawShade);
+  g.box(76, 19, 44, 102, 19, 68, pStrawGold);
+  g.box(116, 19, 62, 134, 19, 86, pStrawShade);
 }
 
 /**
@@ -244,12 +255,12 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
   // West & Rear fieldstone barn lower walls (`y = 18..48`)
   g.box(PLAN_A, 18, PLAN_C, PLAN_A + 3, 48, 76, fieldstone);
   g.box(PLAN_A, 18, PLAN_C, SHED_SPLIT_X, 48, PLAN_C + 3, fieldstone);
-  g.box(PLAN_A - 1, 47, PLAN_C - 1, SHED_SPLIT_X + 1, 49, 77, PAL.stoneCap);
+  g.box(PLAN_A - 1, 47, PLAN_C - 1, SHED_SPLIT_X + 1, 49, 77, pStoneCap);
   g.clear(PLAN_A + 4, 19, PLAN_C + 4, SHED_SPLIT_X, 49, 75);
 
   // Upper half-timber mortar-plaster barn walls (`y = 49..PLATE`)
-  g.box(PLAN_A, 49, PLAN_C, PLAN_A + 3, PLATE, 76, PAL.plasterWarm);
-  g.box(PLAN_A, 49, PLAN_C, SHED_SPLIT_X, PLATE, PLAN_C + 3, PAL.plasterWarm);
+  g.box(PLAN_A, 49, PLAN_C, PLAN_A + 3, PLATE, 76, pPlasterWarm);
+  g.box(PLAN_A, 49, PLAN_C, SHED_SPLIT_X, PLATE, PLAN_C + 3, pPlasterWarm);
 
   // Heavy oak posts & eaves beams framing barn & appraisal stage (`x = 20..68, z = 20..112`)
   const shedPosts = [
@@ -263,16 +274,16 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
   ];
   for (const [px, pz] of shedPosts) {
     g.box(px - 1, 18, pz - 1, px + 4, 28, pz + 4, fieldstone);
-    g.box(px, 28, pz, px + 3, PLATE, pz + 3, PAL.oakDark);
+    g.box(px, 28, pz, px + 3, PLATE, pz + 3, pOakDark);
     for (let k = 0; k < 8; k++) {
-      g.box(px + 1, PLATE - 10 + k, pz + 3 + k, px + 2, PLATE - 8 + k, pz + 4 + k, PAL.oakMid);
+      g.box(px + 1, PLATE - 10 + k, pz + 3 + k, px + 2, PLATE - 8 + k, pz + 4 + k, pOakMid);
     }
   }
   // Eaves wall-plate beams
-  g.box(PLAN_A - 1, PLATE - 3, PLAN_C - 1, PLAN_A + 4, PLATE, PLAN_D + 1, PAL.oakDark);
-  g.box(SHED_SPLIT_X - 4, PLATE - 3, PLAN_C - 1, SHED_SPLIT_X + 1, PLATE, PLAN_D + 1, PAL.oakDark);
-  g.box(PLAN_A - 1, PLATE - 3, PLAN_C - 1, SHED_SPLIT_X + 1, PLATE, PLAN_C + 4, PAL.oakDark);
-  g.box(PLAN_A - 1, PLATE - 3, PLAN_D - 4, SHED_SPLIT_X + 1, PLATE, PLAN_D + 1, PAL.oakDark);
+  g.box(PLAN_A - 1, PLATE - 3, PLAN_C - 1, PLAN_A + 4, PLATE, PLAN_D + 1, pOakDark);
+  g.box(SHED_SPLIT_X - 4, PLATE - 3, PLAN_C - 1, SHED_SPLIT_X + 1, PLATE, PLAN_D + 1, pOakDark);
+  g.box(PLAN_A - 1, PLATE - 3, PLAN_C - 1, SHED_SPLIT_X + 1, PLATE, PLAN_C + 4, pOakDark);
+  g.box(PLAN_A - 1, PLATE - 3, PLAN_D - 4, SHED_SPLIT_X + 1, PLATE, PLAN_D + 1, pOakDark);
 
   // West & Rear barn `steppedPier` pilasters, blind stone arches & projecting timber buttresses
   for (const cz of [28, 52, 76, 104]) {
@@ -282,27 +293,27 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
   steppedPier(frames.rear, { center: 56, base: 18, spring: 54, half: 3, stone: PAL.stoneLight, trim: PAL.stoneCap });
   // Rear barn exterior hayloft loading door, projecting hoist beam & lower fodder bin for strong rear relief
   g.clear(38, 52, PLAN_C - 2, 50, 66, PLAN_C + 4);
-  g.box(36, 50, PLAN_C - 3, 52, 52, PLAN_C + 2, PAL.stoneCap);
-  g.box(36, 66, PLAN_C - 3, 52, 68, PLAN_C + 2, PAL.oakDark);
-  g.box(34, 52, PLAN_C - 3, 37, 66, PLAN_C, PAL.oakMid);
-  g.box(51, 52, PLAN_C - 3, 54, 66, PLAN_C, PAL.oakMid);
-  g.box(43, 68, PLAN_C - 7, 45, 71, PLAN_C + 2, PAL.oakDark); // projecting hay-hoist beam
+  g.box(36, 50, PLAN_C - 3, 52, 52, PLAN_C + 2, pStoneCap);
+  g.box(36, 66, PLAN_C - 3, 52, 68, PLAN_C + 2, pOakDark);
+  g.box(34, 52, PLAN_C - 3, 37, 66, PLAN_C, pOakMid);
+  g.box(51, 52, PLAN_C - 3, 54, 66, PLAN_C, pOakMid);
+  g.box(43, 68, PLAN_C - 7, 45, 71, PLAN_C + 2, pOakDark); // projecting hay-hoist beam
   g.box(43, 62, PLAN_C - 6, 45, 68, PLAN_C - 5, PAL.ironDark, MAT_METAL); // hoist hook
-  g.box(34, 18, PLAN_C - 5, 54, 27, PLAN_C - 1, PAL.oakDark); // rear exterior fodder bin
-  g.box(35, 27, PLAN_C - 4, 53, 31, PLAN_C - 1, PAL.strawGold);
+  g.box(34, 18, PLAN_C - 5, 54, 27, PLAN_C - 1, pOakDark); // rear exterior fodder bin
+  g.box(35, 27, PLAN_C - 4, 53, 31, PLAN_C - 1, pStrawGold);
   for (let k = 0; k < 14; k++) {
-    g.box(24 + k, 50 + k, PLAN_C - 2, 26 + k, 52 + k, PLAN_C, PAL.oakDark);
-    g.box(62 - k, 50 + k, PLAN_C - 2, 64 - k, 52 + k, PLAN_C, PAL.oakDark);
+    g.box(24 + k, 50 + k, PLAN_C - 2, 26 + k, 52 + k, PLAN_C, pOakDark);
+    g.box(62 - k, 50 + k, PLAN_C - 2, 64 - k, 52 + k, PLAN_C, pOakDark);
   }
   // West exterior blind relieving arch (`z = 40`) & projecting timber hay-cart lean-to rack
   g.clear(PLAN_A, 24, 34, PLAN_A + 1, 42, 46);
   archRing(frames.left, { center: 40, spring: 38, radius: 7, thickness: 2, depth: 2, stone: PAL.stoneCap, joint: PAL.stoneDeep });
   // West wall shuttered hayloft window (`z = 64, y = 52..66`) with `glassPanes`
   g.clear(PLAN_A - 2, 52, 58, PLAN_A + 4, 66, 70);
-  g.box(PLAN_A - 3, 50, 56, PLAN_A + 2, 52, 72, PAL.stoneCap);
-  g.box(PLAN_A - 3, 66, 56, PLAN_A + 2, 68, 72, PAL.oakDark);
-  g.box(PLAN_A - 2, 52, 54, PLAN_A, 66, 57, PAL.oakMid); // open left shutter
-  g.box(PLAN_A - 2, 52, 71, PLAN_A, 66, 74, PAL.oakMid); // open right shutter
+  g.box(PLAN_A - 3, 50, 56, PLAN_A + 2, 52, 72, pStoneCap);
+  g.box(PLAN_A - 3, 66, 56, PLAN_A + 2, 68, 72, pOakDark);
+  g.box(PLAN_A - 2, 52, 54, PLAN_A, 66, 57, pOakMid); // open left shutter
+  g.box(PLAN_A - 2, 52, 71, PLAN_A, 66, 74, pOakMid); // open right shutter
   g.box(PLAN_A + 1, 52, 64, PLAN_A + 2, 66, 64, PAL.ironDark, MAT_METAL);
   g.box(PLAN_A + 1, 59, 58, PLAN_A + 2, 59, 70, PAL.ironDark, MAT_METAL);
   if (!isLod1) {
@@ -311,41 +322,41 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
   }
   // West exterior diagonal timber braces & stacked hay-wagon spares (`x = 15..19, z = 78..102`)
   for (let k = 0; k < 14; k++) {
-    g.box(PLAN_A - 2, 52 + k, 26 + k, PLAN_A, 54 + k, 28 + k, PAL.oakDark);
-    g.box(PLAN_A - 2, 52 + k, 50 - k, PLAN_A, 54 + k, 52 - k, PAL.oakDark);
+    g.box(PLAN_A - 2, 52 + k, 26 + k, PLAN_A, 54 + k, 28 + k, pOakDark);
+    g.box(PLAN_A - 2, 52 + k, 50 - k, PLAN_A, 54 + k, 52 - k, pOakDark);
   }
-  g.box(15, 18, 80, 19, 26, 98, PAL.oakMid); // west side timber loading bench
-  g.box(15, 27, 82, 19, 34, 96, PAL.strawGold); // spare hay bales stacked outside west stage
+  g.box(15, 18, 80, 19, 26, 98, pOakMid); // west side timber loading bench
+  g.box(15, 27, 82, 19, 34, 96, pStrawGold); // spare hay bales stacked outside west stage
 
   // Interior Stacked Golden Hay Bales & Elevated Hayloft Deck inside Barn (`x = 25..62, z = 25..70`)
-  g.box(26, 19, 26, 56, 31, 44, PAL.strawGold);
-  g.box(28, 32, 27, 50, 41, 41, PAL.strawShade);
-  g.box(26, 19, 46, 42, 29, 64, PAL.strawShade);
+  g.box(26, 19, 26, 56, 31, 44, pStrawGold);
+  g.box(28, 32, 27, 50, 41, 41, pStrawShade);
+  g.box(26, 19, 46, 42, 29, 64, pStrawShade);
   // Hayloft plank deck (`y = 50..52, z = 24..52`)
-  g.box(24, 50, 24, 65, 52, 52, PAL.plankWarm);
-  g.box(28, 53, 28, 54, 63, 48, PAL.strawGold);
+  g.box(24, 50, 24, 65, 52, 52, pPlankWarm);
+  g.box(28, 53, 28, 54, 63, 48, pStrawGold);
 
   // Raised Livestock Appraisal & Auction High Platform (`x = 20..68, z = 76..112, y = 18..26`)
   g.box(PLAN_A, 18, 76, SHED_SPLIT_X, STAGE_Y - 1, PLAN_D, fieldstone);
-  g.box(PLAN_A, STAGE_Y - 1, 76, SHED_SPLIT_X, STAGE_Y, PLAN_D, PAL.plankWarm);
+  g.box(PLAN_A, STAGE_Y - 1, 76, SHED_SPLIT_X, STAGE_Y, PLAN_D, pPlankWarm);
   // Front wide street steps ascending to appraisal stage (`x = 30..58, z = PLAN_D + 1..PLAN_D + 6`)
-  g.box(30, 18, PLAN_D + 1, 58, 20, PLAN_D + 6, PAL.stoneCap);
-  g.box(30, 21, PLAN_D + 1, 58, 23, PLAN_D + 3, PAL.stoneLight);
+  g.box(30, 18, PLAN_D + 1, 58, 20, PLAN_D + 6, pStoneCap);
+  g.box(30, 21, PLAN_D + 1, 58, 23, PLAN_D + 3, pStoneLight);
   // Timber safety railings along west & east edges of appraisal platform (`y = 27..40`)
-  g.box(PLAN_A, 38, 78, PLAN_A + 2, 40, PLAN_D - 4, PAL.oakDark);
+  g.box(PLAN_A, 38, 78, PLAN_A + 2, 40, PLAN_D - 4, pOakDark);
   for (let rz = 80; rz <= PLAN_D - 6; rz += 6) {
-    g.box(PLAN_A, 27, rz, PLAN_A + 2, 39, rz + 1, PAL.oakMid);
+    g.box(PLAN_A, 27, rz, PLAN_A + 2, 39, rz + 1, pOakMid);
   }
   // Auctioneer's Appraisal Lectern & Forged-Iron Branding-Iron Rack (`x = 38..50, z = 88..98`)
-  g.box(39, STAGE_Y + 1, 89, 49, STAGE_Y + 13, 96, PAL.oakDark);
-  g.box(38, STAGE_Y + 13, 88, 50, STAGE_Y + 15, 97, PAL.plankWarm);
+  g.box(39, STAGE_Y + 1, 89, 49, STAGE_Y + 13, 96, pOakDark);
+  g.box(38, STAGE_Y + 13, 88, 50, STAGE_Y + 15, 97, pPlankWarm);
   g.box(41, STAGE_Y + 16, 91, 47, STAGE_Y + 18, 94, PAL.brassScale, MAT_METAL); // brass appraisal tally scale
 
   // Hanging Livestock Weighing Scale & Price-Tally Signboard on Front Eave (`x = 36..52, y = 55..67, z = PLAN_D + 2`)
   g.box(36, 66, PLAN_D + 1, 52, 67, PLAN_D + 3, PAL.ironDark, MAT_METAL);
   g.box(39, 64, PLAN_D + 2, 40, 66, PLAN_D + 2, PAL.ironDark, MAT_METAL);
   g.box(48, 64, PLAN_D + 2, 49, 66, PLAN_D + 2, PAL.ironDark, MAT_METAL);
-  g.box(37, 56, PLAN_D + 1, 51, 64, PLAN_D + 3, PAL.oakDark);
+  g.box(37, 56, PLAN_D + 1, 51, 64, PLAN_D + 3, pOakDark);
   g.box(38, 57, PLAN_D + 2, 50, 63, PLAN_D + 3, PAL.guildRust);
   // Brass balance-scale beam emblem on signboard
   g.box(40, 60, PLAN_D + 3, 48, 61, PLAN_D + 3, PAL.brassScale, MAT_METAL);
@@ -373,18 +384,18 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
     g.box(xE, ry, PLAN_C - 5, xE, ry + 2, PLAN_D + 5, woodShingle);
     // North & South gable wall timber infill
     if (dx < halfSpanX - 4) {
-      g.box(xW, PLATE, PLAN_C, xW, ry, PLAN_C + 3, PAL.plasterWarm);
-      g.box(xE, PLATE, PLAN_C, xE, ry, PLAN_C + 3, PAL.plasterWarm);
+      g.box(xW, PLATE, PLAN_C, xW, ry, PLAN_C + 3, pPlasterWarm);
+      g.box(xE, PLATE, PLAN_C, xE, ry, PLAN_C + 3, pPlasterWarm);
     }
     // Heavy oak gable bargeboards at front & rear
-    g.box(xW, ry - 1, PLAN_C - 6, xW, ry + 3, PLAN_C - 4, PAL.oakDark);
-    g.box(xE, ry - 1, PLAN_C - 6, xE, ry + 3, PLAN_C - 4, PAL.oakDark);
-    g.box(xW, ry - 1, PLAN_D + 4, xW, ry + 3, PLAN_D + 6, PAL.oakDark);
-    g.box(xE, ry - 1, PLAN_D + 4, xE, ry + 3, PLAN_D + 6, PAL.oakDark);
+    g.box(xW, ry - 1, PLAN_C - 6, xW, ry + 3, PLAN_C - 4, pOakDark);
+    g.box(xE, ry - 1, PLAN_C - 6, xE, ry + 3, PLAN_C - 4, pOakDark);
+    g.box(xW, ry - 1, PLAN_D + 4, xW, ry + 3, PLAN_D + 6, pOakDark);
+    g.box(xE, ry - 1, PLAN_D + 4, xE, ry + 3, PLAN_D + 6, pOakDark);
   }
   // Open front king-post gable truss & ridge cap beam
-  g.box(shedMidX - 1, PLATE, PLAN_D - 3, shedMidX + 1, PLATE + ridgeRise - 1, PLAN_D, PAL.oakDark);
-  g.box(shedMidX - 2, PLATE + ridgeRise + 1, PLAN_C - 6, shedMidX + 2, PLATE + ridgeRise + 4, PLAN_D + 6, PAL.shingleRidge);
+  g.box(shedMidX - 1, PLATE, PLAN_D - 3, shedMidX + 1, PLATE + ridgeRise - 1, PLAN_D, pOakDark);
+  g.box(shedMidX - 2, PLATE + ridgeRise + 1, PLAN_C - 6, shedMidX + 2, PLATE + ridgeRise + 4, PLAN_D + 6, pShingleRidge);
 
   // Striped Livestock-Guild Sun Awnings & Broker Banners (`clothParts`)
   if (!isLod1) {
@@ -401,13 +412,13 @@ function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
 function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRaw) {
   // Rear stone windbreak wall (`z = PLAN_C..PLAN_C + 3, x = SHED_SPLIT_X..PLAN_B, y = 18..44`)
   g.box(SHED_SPLIT_X, 18, PLAN_C, PLAN_B, 44, PLAN_C + 3, fieldstone);
-  g.box(SHED_SPLIT_X, 44, PLAN_C - 1, PLAN_B, 45, PLAN_C + 4, PAL.stoneCap);
+  g.box(SHED_SPLIT_X, 44, PLAN_C - 1, PLAN_B, 45, PLAN_C + 4, pStoneCap);
   // Upper timber rail fence atop rear wall (`y = 46..58`)
   for (let rx = SHED_SPLIT_X + 6; rx <= PLAN_B - 4; rx += 14) {
-    g.box(rx, 45, PLAN_C, rx + 3, 58, PLAN_C + 3, PAL.oakDark);
+    g.box(rx, 45, PLAN_C, rx + 3, 58, PLAN_C + 3, pOakDark);
   }
-  g.box(SHED_SPLIT_X, 50, PLAN_C + 1, PLAN_B, 52, PLAN_C + 2, PAL.oakMid);
-  g.box(SHED_SPLIT_X, 55, PLAN_C + 1, PLAN_B, 57, PLAN_C + 2, PAL.oakMid);
+  g.box(SHED_SPLIT_X, 50, PLAN_C + 1, PLAN_B, 52, PLAN_C + 2, pOakMid);
+  g.box(SHED_SPLIT_X, 55, PLAN_C + 1, PLAN_B, 57, PLAN_C + 2, pOakMid);
   // Rear `steppedPier` pilasters & blind relieving arches for strong rear relief
   for (const cx of [84, 112, 140]) {
     steppedPier(frames.rear, { center: cx, base: 18, spring: 48, half: 3, stone: PAL.stoneLight, trim: PAL.stoneCap });
@@ -419,7 +430,7 @@ function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRa
 
   // East wall stone retaining base (`x = PLAN_B - 3..PLAN_B, z = PLAN_C..PLAN_D, y = 18..42`)
   g.box(PLAN_B - 3, 18, PLAN_C, PLAN_B, 42, PLAN_D, fieldstone);
-  g.box(PLAN_B - 4, 42, PLAN_C, PLAN_B + 1, 43, PLAN_D, PAL.stoneCap);
+  g.box(PLAN_B - 4, 42, PLAN_C, PLAN_B + 1, 43, PLAN_D, pStoneCap);
   for (const cz of [32, 62, 92, 108]) {
     steppedPier(frames.right, { center: cz, base: 18, spring: 52, half: 3, stone: PAL.stoneLight, trim: PAL.stoneCap });
   }
@@ -431,8 +442,8 @@ function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRa
 
   // East Shaded Hay-Manger Feed Lean-To Canopy (`x = 132..149, z = 28..96, y = 43..68`)
   for (const pz of [30, 62, 94]) {
-    g.box(133, 18, pz, 136, 56, pz + 3, PAL.oakDark);
-    g.box(PLAN_B - 3, 43, pz, PLAN_B, 66, pz + 3, PAL.oakDark);
+    g.box(133, 18, pz, 136, 56, pz + 3, pOakDark);
+    g.box(PLAN_B - 3, 43, pz, PLAN_B, 66, pz + 3, pOakDark);
   }
   // Sloped wood-shingle lean-to canopy roof projecting slightly past east wall for rich right-face depth
   for (let dx = 0; dx <= 19; dx++) {
@@ -441,20 +452,20 @@ function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRa
     g.box(rx, ry, 26, rx, ry + 2, 98, woodShingle);
   }
   // Timber hay-manger feeder trough filled with golden hay beneath east canopy (`x = 138..145, z = 48..88`)
-  g.box(138, 19, 48, 145, 29, 88, PAL.oakMid);
-  g.box(139, 28, 50, 144, 33, 86, PAL.strawGold);
+  g.box(138, 19, 48, 145, 29, 88, pOakMid);
+  g.box(139, 28, 50, 144, 33, 86, pStrawGold);
 
   // Front Heavy-Timber Triple-Rail Corral Fencing flanking the Double Gate (`z = PLAN_D - 3..PLAN_D`)
   const frontPosts = [72, 88, 126, 144];
   for (const px of frontPosts) {
     g.box(px - 1, 18, PLAN_D - 4, px + 4, 26, PLAN_D + 1, fieldstone);
-    g.box(px, 26, PLAN_D - 3, px + 3, 52, PLAN_D, PAL.oakDark);
+    g.box(px, 26, PLAN_D - 3, px + 3, 52, PLAN_D, pOakDark);
     g.box(px, 34, PLAN_D - 3, px + 3, 36, PLAN_D, PAL.ironDark, MAT_METAL);
   }
   // Triple horizontal corral rails (`west segment 70..89`, `east segment 127..146`)
   for (const ry of [27, 36, 45]) {
-    g.box(68, ry, PLAN_D - 2, 90, ry + 2, PLAN_D - 1, PAL.oakMid);
-    g.box(126, ry, PLAN_D - 2, PLAN_B, ry + 2, PLAN_D - 1, PAL.oakMid);
+    g.box(68, ry, PLAN_D - 2, 90, ry + 2, PLAN_D - 1, pOakMid);
+    g.box(126, ry, PLAN_D - 2, PLAN_B, ry + 2, PLAN_D - 1, pOakMid);
   }
 
   // Front Wide Double-Leaf Corral Gate Archway (`x = 90..126`, `clearWidth = 32 voxels = 2.0m`)
@@ -464,11 +475,11 @@ function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRa
     g.box(gx - 1, 44, PLAN_D - 4, gx + 4, 46, PLAN_D + 1, PAL.ironDark, MAT_METAL);
   }
   // Overhead gate arch lintel beam & miniature shingle ridge cap (`y = 65..74`)
-  g.box(86, 65, PLAN_D - 4, 131, 69, PLAN_D + 1, PAL.oakDark);
+  g.box(86, 65, PLAN_D - 4, 131, 69, PLAN_D + 1, pOakDark);
   g.box(85, 69, PLAN_D - 5, 132, 72, PLAN_D + 2, woodShingle);
   // Twin Heavy Timber Corral Gate Leaves swung wide open inward (`x = 92..94` & `x = 122..124`)
   for (const gx of [92, 122]) {
-    g.box(gx, 20, PLAN_D - 18, gx + 2, 47, PLAN_D - 3, PAL.oakMid);
+    g.box(gx, 20, PLAN_D - 18, gx + 2, 47, PLAN_D - 3, pOakMid);
     g.clear(gx, 25, PLAN_D - 16, gx + 2, 31, PLAN_D - 5);
     g.clear(gx, 36, PLAN_D - 16, gx + 2, 42, PLAN_D - 5);
     g.box(gx, 22, PLAN_D - 4, gx + 2, 24, PLAN_D - 2, PAL.ironDark, MAT_METAL);
@@ -496,15 +507,15 @@ function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRa
   // Dry-Masonry Carved Granite Livestock Watering Trough (`x = 104..128, z = 33..43, y = 19..30`)
   // STRICTLY ZERO BAKED WATER VOXELS INSIDE CAVITY!
   g.box(104, 19, 33, 128, 30, 43, fieldstone);
-  g.box(103, 29, 32, 129, 30, 44, PAL.stoneCap);
+  g.box(103, 29, 32, 129, 30, 44, pStoneCap);
   g.clear(106, 22, 35, 126, 31, 41); // 100% hollow dry stone trough cavity
   // Timber-and-iron hand water pump at west end of trough (`x = 99..103, y = 19..38, z = 36..40`)
-  g.box(99, 19, 36, 103, 38, 40, PAL.oakDark);
+  g.box(99, 19, 36, 103, 38, 40, pOakDark);
   g.box(100, 32, 37, 107, 34, 39, PAL.ironDark, MAT_METAL); // spout projecting over dry trough
   g.box(96, 34, 37, 100, 36, 39, PAL.ironMid, MAT_METAL); // pump handle lever
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const frames = {
@@ -554,5 +565,113 @@ export function build(id = entryId, ctx = {}) {
     if (h.object3D) h.object3D.bounds = h.bounds;
   }
 
+  h.kineticParts = kineticParts;
+  h.furnishingMeta = furnishingMeta;
+  h.interactionSockets = interactionSockets;
+  h.atomicSpec = atomicSpec;
+  h.fluidContainers = fluidContainers;
+  h.roomKit = roomKit;
+
   return h;
 }
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_paddock_gate_entry',
+    role: 'enter_livestock_paddock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 0, z: 3.8 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 0.125, z: 2.625 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 0, z: 4.4 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_paddock_watering_trough',
+    role: 'draw_trough_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.0, y: 0.125, z: -0.9 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 2.0, y: 0.75, z: -1.75 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 2.0, y: 0.125, z: -0.5 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([8.0, 5.75]),
+  heightM: 4.5,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'paddock_main_gate',
+      kind: 'door',
+      socket: 'sock_paddock_gate_entry',
+      at: Object.freeze([1.5, 0.125, 2.625]),
+    }),
+    Object.freeze({
+      id: 'paddock_trough_water',
+      kind: 'water',
+      socket: 'sock_paddock_watering_trough',
+      at: Object.freeze([2.0, 0.75, -1.75]),
+    }),
+  ]),
+});
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: spec.waterBasin.id,
+    kind: spec.waterBasin.shape,
+    closedShell: true,
+    initialMass: 0,
+    floorY: spec.waterBasin.floorY,
+    rimY: spec.waterBasin.rimY,
+    waterLevelY: spec.waterBasin.waterLevelY,
+    bounds: spec.waterBasin.bounds,
+  }),
+]);
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[8.5,5,6.5],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[1.5,0.125,2.625],"yaw":0,"sizeM":[2,2.5,0.5],"options":["corral_gate"]},{"id":"stage_stair","kind":"stair","at":[-1.05,0.125,1.5],"yaw":0,"sizeM":[2,1,1.5],"options":["stage_steps"]},{"id":"finish_trim","kind":"wall","at":[1.4375,0.125,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stage_stair_alt","kind":"stair","at":[1.05,0.125,1.5],"yaw":0,"sizeM":[2,1,1.5],"options":["stage_steps_alt"]},{"id":"entry_door_alt","kind":"door","at":[-1.5,0.125,2.625],"yaw":0,"sizeM":[2,2.5,0.5],"options":["corral_gate_alt"]},{"id":"finish_trim_alt","kind":"wall","at":[-1.4375,0.125,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"livestock_corral_paddock","floorId":0,"kind":"paddock","x":1.4375,"z":0,"hx":2.3125,"hz":2.625,"floorY":0.125,"ceiling":3.375},{"roomId":"fodder_hay_barn","floorId":0,"kind":"barn","x":-2.4375,"z":-1.0625,"hx":1.3125,"hz":1.5625,"floorY":0.125,"ceiling":3.375},{"roomId":"livestock_appraisal_stage","floorId":0,"kind":"stage","x":-2.4375,"z":1.625,"hx":1.3125,"hz":1,"floorY":0.625,"ceiling":2.875}],"connectors":[{"id":"paddock_to_barn","kind":"door","from":"livestock_corral_paddock","to":"fodder_hay_barn","points":[[-0.6,0.125,-1],[-1.5,0.125,-1]]},{"id":"stage_stair","kind":"stair","from":"livestock_corral_paddock","to":"livestock_appraisal_stage"}],"targets":[{"id":"paddock_target","kind":"room","at":[1.4375,0.125,0]},{"id":"barn_target","kind":"room","at":[-2.4375,0.125,-1.0625]},{"id":"stage_target","kind":"room","at":[-2.4375,0.625,1.625]}],"parts":[{"id":"entry_door","roomId":"livestock_corral_paddock"},{"id":"finish_trim","roomId":"livestock_corral_paddock"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"livestock_corral_paddock","floorId":0,"kind":"paddock","x":-1.4375,"z":0,"hx":2.3125,"hz":2.625,"floorY":0.125,"ceiling":3.375},{"roomId":"fodder_hay_barn","floorId":0,"kind":"barn","x":2.4375,"z":-1.0625,"hx":1.3125,"hz":1.5625,"floorY":0.125,"ceiling":3.375},{"roomId":"livestock_appraisal_stage","floorId":0,"kind":"stage","x":2.4375,"z":1.625,"hx":1.3125,"hz":1,"floorY":0.625,"ceiling":2.875}],"connectors":[{"id":"paddock_to_barn_alt","kind":"door","from":"livestock_corral_paddock","to":"fodder_hay_barn","points":[[0.6,0.125,-1],[1.5,0.125,-1]]},{"id":"stage_stair_alt","kind":"stair","from":"livestock_corral_paddock","to":"livestock_appraisal_stage"}],"targets":[{"id":"paddock_target","kind":"room","at":[-1.4375,0.125,0]},{"id":"barn_target","kind":"room","at":[2.4375,0.125,-1.0625]},{"id":"stage_target","kind":"room","at":[2.4375,0.625,1.625]}],"parts":[{"id":"entry_door_alt","roomId":"livestock_corral_paddock"},{"id":"finish_trim_alt","roomId":"livestock_corral_paddock"}]},{"id":"corral_gate","kind":"door","frame":"timber_arch","sizeM":[2,2.5,0.5]},{"id":"stage_steps","kind":"stair","widthM":0.6,"points":[[0.65,0,0],[-0.55,0.5,0]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"stage_steps_alt","kind":"stair","widthM":0.6,"points":[[-0.65,0,0],[0.55,0.5,0]]},{"id":"corral_gate_alt","kind":"door","frame":"timber_arch","sizeM":[2,2.5,0.5]}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

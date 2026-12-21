@@ -443,33 +443,33 @@ export const atomicSpec = Object.freeze({
 
 const GLASS_PANES = Object.freeze([
   // 1F South lodge windows flanking main antler portal
-  Object.freeze({ position: Object.freeze([lx(40), ly(17), lz(PLAN_D)]), size: Object.freeze([1.4, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffba4a }),
-  Object.freeze({ position: Object.freeze([lx(104), ly(17), lz(PLAN_D)]), size: Object.freeze([1.4, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffba4a }),
+  Object.freeze({ position: Object.freeze([lx(40), ly(17), lz(PLAN_D)]), size: Object.freeze([1.4, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xffba4a }),
+  Object.freeze({ position: Object.freeze([lx(104), ly(17), lz(PLAN_D)]), size: Object.freeze([1.4, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xffba4a }),
   // 1F North workshop windows
-  Object.freeze({ position: Object.freeze([lx(42), ly(17), lz(PLAN_C)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb242 }),
-  Object.freeze({ position: Object.freeze([lx(100), ly(17), lz(PLAN_C)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffb242 }),
+  Object.freeze({ position: Object.freeze([lx(42), ly(17), lz(PLAN_C)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xffb242 }),
+  Object.freeze({ position: Object.freeze([lx(100), ly(17), lz(PLAN_C)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xffb242 }),
   // 2F South flanking balcony windows
-  Object.freeze({ position: Object.freeze([lx(36), ly(FLOOR2 + 15), lz(PLAN_D + 1)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc460 }),
-  Object.freeze({ position: Object.freeze([lx(108), ly(FLOOR2 + 15), lz(PLAN_D + 1)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc460 }),
+  Object.freeze({ position: Object.freeze([lx(36), ly(FLOOR2 + 15), lz(PLAN_D + 1)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc460 }),
+  Object.freeze({ position: Object.freeze([lx(108), ly(FLOOR2 + 15), lz(PLAN_D + 1)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xffc460 }),
   // 2F North trophy gallery windows
-  Object.freeze({ position: Object.freeze([lx(44), ly(FLOOR2 + 15), lz(PLAN_C - 1)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffba4a }),
-  Object.freeze({ position: Object.freeze([lx(100), ly(FLOOR2 + 15), lz(PLAN_C - 1)]), size: Object.freeze([1.2, 1.2, 0.08]), rotation: Object.freeze([0, 0, 0]), tint: 0xffba4a }),
+  Object.freeze({ position: Object.freeze([lx(44), ly(FLOOR2 + 15), lz(PLAN_C - 1)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xffba4a }),
+  Object.freeze({ position: Object.freeze([lx(100), ly(FLOOR2 + 15), lz(PLAN_C - 1)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, Math.PI, 0]), tint: 0xffba4a }),
   // 2F West & East gable-side loft windows
-  Object.freeze({ position: Object.freeze([lx(PLAN_A - 1), ly(FLOOR2 + 15), lz(72)]), size: Object.freeze([0.08, 1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xffbe54 }),
-  Object.freeze({ position: Object.freeze([lx(PLAN_B + 1), ly(FLOOR2 + 15), lz(72)]), size: Object.freeze([0.08, 1.2, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: 0xffbe54 }),
+  Object.freeze({ position: Object.freeze([lx(PLAN_A - 1), ly(FLOOR2 + 15), lz(72)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, -Math.PI * 0.5, 0]), tint: 0xffbe54 }),
+  Object.freeze({ position: Object.freeze([lx(PLAN_B + 1), ly(FLOOR2 + 15), lz(72)]), size: Object.freeze([1.2, 1.2]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0xffbe54 }),
 ]);
 
 const CLOTH_PARTS = Object.freeze([
   // South West porch stretched pelts on drying frame
-  Object.freeze({ position: Object.freeze([lx(30), ly(13), lz(95)]), size: Object.freeze([1.1, 1.3, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.peltTan, pin: 'top' }),
-  Object.freeze({ position: Object.freeze([lx(40), ly(13), lz(95)]), size: Object.freeze([1.0, 1.2, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.peltCream, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(30), ly(13), lz(95)]), size: Object.freeze([1.1, 1.3]), rotation: Object.freeze([0, 0, 0]), tint: PAL.peltTan, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(40), ly(13), lz(95)]), size: Object.freeze([1.0, 1.2]), rotation: Object.freeze([0, 0, 0]), tint: PAL.peltCream, pin: 'top' }),
   // North rear yard drying pelt
-  Object.freeze({ position: Object.freeze([lx(48), ly(13), lz(15)]), size: Object.freeze([1.2, 1.3, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.peltTan, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(48), ly(13), lz(15)]), size: Object.freeze([1.2, 1.3]), rotation: Object.freeze([0, Math.PI, 0]), tint: PAL.peltTan, pin: 'top' }),
   // South 2F hunter guild woodland banners flanking balcony
-  Object.freeze({ position: Object.freeze([lx(52), ly(54), lz(PLAN_D + 3)]), size: Object.freeze([0.75, 1.5, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerGreen, pin: 'top' }),
-  Object.freeze({ position: Object.freeze([lx(92), ly(54), lz(PLAN_D + 3)]), size: Object.freeze([0.75, 1.5, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerGreen, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(52), ly(54), lz(PLAN_D + 3)]), size: Object.freeze([0.75, 1.5]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerGreen, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(92), ly(54), lz(PLAN_D + 3)]), size: Object.freeze([0.75, 1.5]), rotation: Object.freeze([0, 0, 0]), tint: PAL.bannerGreen, pin: 'top' }),
   // 2F Interior hung trophy hide tapestry on North wall
-  Object.freeze({ position: Object.freeze([lx(72), ly(52), lz(PLAN_C + 3)]), size: Object.freeze([1.4, 1.5, 0.06]), rotation: Object.freeze([0, 0, 0]), tint: PAL.peltTan, pin: 'top' }),
+  Object.freeze({ position: Object.freeze([lx(72), ly(52), lz(PLAN_C + 3)]), size: Object.freeze([1.4, 1.5]), rotation: Object.freeze([0, 0, 0]), tint: PAL.peltTan, pin: 'top' }),
 ]);
 
 function hash3(x, y, z) {
@@ -480,7 +480,7 @@ function hash3(x, y, z) {
 
 function buildFoundationAndYard(g) {
   // Continuous ground-level rough-fieldstone foundation & porch deck (y = 0)
-  g.box(12, 0, 12, 132, 0, 104, PAL.foundMid);
+  g.box(12, 0, 12, 132, 0, 104, paint('ashlar', PAL.foundMid));
   for (let x = 12; x <= 132; x += 6) {
     for (let z = 88; z <= 104; z += 6) {
       const n = hash3(x >> 2, 0, z >> 2);
@@ -572,7 +572,7 @@ function buildLogWallsPorchAndOutbuildings(g) {
   g.box(13, 1, 42, 14, 16, 43, PAL.timberDark);
   g.box(13, 1, 67, 14, 16, 68, PAL.timberDark);
   g.box(13, 16, 42, PLAN_A, 18, 68, PAL.roofDark);
-  g.box(15, 1, 45, 19, 10, 65, PAL.logLight); // stacked split firewood logs
+  g.box(15, 1, 45, 19, 10, 65, paint('timber', PAL.logLight)); // stacked split firewood logs
 
   // Carve 1F South & North Shuttered Window Openings
   for (const wx of [40, 104]) {
@@ -671,7 +671,7 @@ function buildSecondFloorRoofAndChimney(g) {
   }
 
   // Great East Battered Fieldstone Fireplace & Continuous Hollow Chimney Flue (x = 118..128, z = 48..60)
-  g.box(118, 1, 48, 128, 36, 60, PAL.foundMid);
+  g.box(118, 1, 48, 128, 36, 60, paint('ashlar', PAL.foundMid));
   g.box(119, 37, 49, 127, CHIM_TOP, 59, PAL.stoneQuoin);
   g.box(118, CHIM_TOP - 2, 48, 128, CHIM_TOP, 60, PAL.stoneLight);
   // Carve West-facing lodge hearth firebox & continuous hollow flue up to crown
@@ -733,20 +733,20 @@ function carvePortalsAndBuildStairs(g) {
 function buildInteriorFurnishingsAndLighting(g) {
   // --- 1F Taxidermy Prep Workbench, Commission Counter & Weapon Rack ---
   // Central Taxidermy Workbench (x = 64..80, z = 46..54, y = 1..10)
-  g.box(64, 1, 46, 80, 9, 54, PAL.timberDark);
-  g.box(63, 10, 45, 81, 10, 55, PAL.floorOakA);
+  g.box(64, 1, 46, 80, 9, 54, paint('timber', PAL.timberDark));
+  g.box(63, 10, 45, 81, 10, 55, paint('timber', PAL.floorOakA));
   // Taxidermy tools, antler specimen & warm brass bench lamp
   g.box(67, 11, 48, 72, 13, 52, PAL.antlerBone);
   g.box(76, 11, 49, 78, 12, 51, PAL.brassGold, MAT_METAL);
   g.box(76, 13, 49, 78, 15, 51, PAL.lanternGlow, MAT_LAMP);
 
   // Reception & Commission Counter (East-South bay, x = 92..98, z = 64..80)
-  g.box(92, 1, 64, 98, 9, 80, PAL.timberDark);
-  g.box(91, 10, 63, 99, 10, 81, PAL.logLight);
+  g.box(92, 1, 64, 98, 9, 80, paint('timber', PAL.timberDark));
+  g.box(91, 10, 63, 99, 10, 81, paint('timber', PAL.logLight));
   g.box(93, 11, 70, 96, 11, 75, PAL.peltCream); // commission ledger
 
   // North Wall Bow & Hunting Spear Rack (x = 84..104, z = 23..26)
-  g.box(84, 1, 23, 104, 16, 25, PAL.timberDark);
+  g.box(84, 1, 23, 104, 16, 25, paint('timber', PAL.timberDark));
   for (const sx of [88, 94, 100]) {
     g.box(sx, 2, 25, sx, 18, 25, PAL.logLight);
     g.box(sx, 19, 25, sx, 21, 25, PAL.ironSteel, MAT_METAL);

@@ -379,10 +379,41 @@ export function build(idOrCtx = {}, maybeCtx) {
     interiorMeta,
     fluidContainers,
     fluidSources,
+    interactionSockets,
+    furnishingMeta,
+    atomicSpec,
     kineticParts,
     groundOffsetY: 0,
   });
 }
+
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'old_well_inspect_station',
+    role: 'station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.78 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.36, z: 0.42 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.96 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'old_well_encounter_station',
+      kind: 'station',
+      domain: 'well_encounter',
+      socket: 'old_well_inspect_station',
+      at: Object.freeze([0, 0.36, 0.42]),
+    }),
+  ]),
+});
 
 export default Object.freeze({
   entryId,
@@ -390,6 +421,9 @@ export default Object.freeze({
   interiorMeta,
   fluidContainers,
   fluidSources,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
   spec,
   kineticParts,
   build,

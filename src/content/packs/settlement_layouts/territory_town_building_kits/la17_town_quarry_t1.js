@@ -229,12 +229,12 @@ function buildFoundationAndQuarryBench(g) {
   g.box(CABIN_SPLIT_X, 18, PLAN_C, PLAN_B, 18, PLAN_D, PAL.graniteLight);
 
   // Pale stone-chip dust patch around the central banker bench
-  g.box(50, 18, 42, 78, 18, 66, PAL.stoneDust);
-  g.box(56, 19, 48, 72, 19, 60, PAL.stoneDust);
+  g.box(50, 18, 42, 78, 18, 66, (x, y, z) => PAL.stoneDust(x, y, z));
+  g.box(56, 19, 48, 72, 19, 60, (x, y, z) => PAL.stoneDust(x, y, z));
 
   // West stepped quarry rock-cut bench (`x = 5..21, z = 22..44`) with iron splitting wedges
   g.box(5, 18, 22, 21, 24, 42, quarryGranite);
-  g.box(5, 25, 22, 21, 25, 42, PAL.graniteCap);
+  g.box(5, 25, 22, 21, 25, 42, (x, y, z) => PAL.graniteCap(x, y, z));
   g.box(5, 26, 22, 15, 32, 34, quarryGranite);
   g.box(5, 33, 22, 15, 33, 34, PAL.ashlarFresh);
   // Forged-iron splitting wedges driven into the upper rock-cut seam
@@ -433,7 +433,7 @@ function buildStonecuttingShed(g, frames, isLod1, panesRaw, clothRaw) {
   for (const [bx, bz] of [[53, 47], [71, 47], [53, 57], [71, 57]]) {
     g.box(bx, 18, bz, bx + 4, 28, bz + 4, quarryGranite);
   }
-  g.box(51, 29, 46, 77, 31, 62, PAL.oakMid);
+  g.box(51, 29, 46, 77, 31, 62, (x, y, z) => PAL.oakMid(x, y, z));
   // Half-dressed relief stone block on the banker bench
   g.box(56, 32, 49, 70, 41, 59, PAL.ashlarFresh);
   g.box(58, 36, 51, 68, 41, 57, PAL.graniteCap);
@@ -443,8 +443,8 @@ function buildStonecuttingShed(g, frames, isLod1, panesRaw, clothRaw) {
   g.box(53, 32, 52, 54, 33, 58, PAL.steelEdge, MAT_METAL);
 
   // Stepped cut-stone ashlar block stacks inside front-south shed bay (`x = 38..56, z = 82..94`)
-  g.box(38, 18, 82, 56, 24, 94, PAL.graniteLight);
-  g.box(39, 25, 83, 54, 31, 92, PAL.ashlarFresh);
+  g.box(38, 18, 82, 56, 24, 94, (x, y, z) => PAL.graniteLight(x, y, z));
+  g.box(39, 25, 83, 54, 31, 92, (x, y, z) => PAL.ashlarFresh(x, y, z));
   g.box(41, 32, 85, 50, 36, 90, PAL.graniteCap);
 
   // Heavy wooden stone-barrow / hand-cart parked near shed entrance (`x = 70..84, z = 78..90`)
@@ -710,8 +710,8 @@ function buildMasonToolCabin(g, frames, isLod1, panesRaw, clothRaw) {
   }
 
   // Interior mason's tool bench & water quench barrel
-  g.box(126, 19, 56, 138, 28, 78, PAL.oakMid);
-  g.box(125, 28, 55, 139, 30, 79, PAL.plankWarm);
+  g.box(126, 19, 56, 138, 28, 78, (x, y, z) => PAL.oakMid(x, y, z));
+  g.box(125, 28, 55, 139, 30, 79, (x, y, z) => PAL.plankWarm(x, y, z));
   g.box(128, 31, 60, 134, 34, 65, PAL.ironMid, MAT_METAL); // small bench anvil
   // Wooden water quench barrel beside forge (`x = 104..110, y = 19..30, z = 34..40`)
   g.box(104, 19, 34, 110, 30, 40, PAL.oakDark);
@@ -785,7 +785,38 @@ function buildRoofAndCarveFlue(g) {
   g.clear(FORGE_FLUE.x0, 28, FORGE_FLUE.z0, FORGE_FLUE.x1, FORGE_FLUE.topY + 4, FORGE_FLUE.z1);
 }
 
-export function build(id = entryId, ctx = {}) {
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'quarry_mason_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: toX(64), y: FLOOR1_M, z: toZ(PLAN_D) + 1.25 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: toX(64), y: FLOOR1_M, z: toZ(PLAN_D) }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: toX(64), y: FLOOR1_M, z: toZ(PLAN_D) + 1.25 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'quarry_stonecutting_bench',
+      kind: 'station',
+      domain: 'crafting',
+      socket: 'quarry_mason_station',
+      at: Object.freeze([toX(64), FLOOR1_M, toZ(PLAN_D)]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12,8,9],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-1.375,0.125,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_stone","trim_weathered"]},{"id":"finish_trim_alt","kind":"wall","at":[1.375,0.125,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_stone","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"open_stonecutting_shed","floorId":0,"kind":"hall","x":-1.375,"z":0,"hx":1.875,"hz":2.25,"floorY":0.125,"ceiling":3.375},{"roomId":"mason_tool_cabin","floorId":0,"kind":"hall","x":2.1875,"z":0.25,"hx":1.3125,"hz":2,"floorY":0.125,"ceiling":3.375}],"connectors":[{"id":"shed_to_cabin_passage","kind":"door","from":"open_stonecutting_shed","to":"mason_tool_cabin","points":[[0,0.125,0.25],[1.375,0.125,0.25]]}],"targets":[{"id":"stonecutting_focus","kind":"room","at":[-1.375,0.125,0]},{"id":"mason_cabin_focus","kind":"room","at":[2.1875,0.125,0.25]}],"parts":[{"id":"finish_trim","roomId":"open_stonecutting_shed"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"open_stonecutting_shed","floorId":0,"kind":"hall","x":1.375,"z":0,"hx":1.875,"hz":2.25,"floorY":0.125,"ceiling":3.375},{"roomId":"mason_tool_cabin","floorId":0,"kind":"hall","x":-2.1875,"z":0.25,"hx":1.3125,"hz":2,"floorY":0.125,"ceiling":3.375}],"connectors":[{"id":"shed_to_cabin_passage_alt","kind":"door","from":"open_stonecutting_shed","to":"mason_tool_cabin","points":[[0,0.125,0.25],[-1.375,0.125,0.25]]}],"targets":[{"id":"stonecutting_focus","kind":"room","at":[1.375,0.125,0]},{"id":"mason_cabin_focus","kind":"room","at":[-2.1875,0.125,0.25]}],"parts":[{"id":"finish_trim_alt","roomId":"open_stonecutting_shed"}]},{"id":"trim_stone","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const frames = {
@@ -837,5 +868,49 @@ export function build(id = entryId, ctx = {}) {
     if (h.object3D) h.object3D.bounds = h.bounds;
   }
 
+  h.kineticParts = kineticParts;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
   return h;
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

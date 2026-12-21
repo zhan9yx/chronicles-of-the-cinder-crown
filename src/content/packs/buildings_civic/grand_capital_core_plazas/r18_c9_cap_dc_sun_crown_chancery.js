@@ -19,6 +19,44 @@
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js';
+
+function makeKineticTransform() {
+  const mkVec = (x = 0, y = 0, z = 0) => ({
+    x, y, z,
+    clone() { return mkVec(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; },
+    applyQuaternion(q) {
+      const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+      const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+      const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+      const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+      this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+      this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+      this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  });
+  const mkQuat = (x = 0, y = 0, z = 0, w = 1) => ({
+    x, y, z, w,
+    clone() { return mkQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      this.x = ax * q.w + aw * q.x + ay * q.z - az * q.y;
+      this.y = ay * q.w + aw * q.y + az * q.x - ax * q.z;
+      this.z = az * q.w + aw * q.z + ax * q.y - ay * q.x;
+      this.w = aw * q.w - ax * q.x - ay * q.y - az * q.z;
+      return this;
+    },
+  });
+  return { position: mkVec(0, 0, 0), quaternion: mkQuat(0, 0, 0, 1), updateMatrix() {} };
+}
+
 
 export const entryId = 'c9_cap_dc_sun_crown_chancery';
 
@@ -869,7 +907,7 @@ function bindNamedKineticNodes(handle, kineticParts) {
       const groupNode = {
         name: partName,
         type: 'Group',
-        position: Object.freeze([0, 0, 0]),
+        ...makeKineticTransform(),
         buffers: [buf],
         children: [],
         getObjectByName(query) {
@@ -1044,6 +1082,12 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     }),
   ]);
 
+  const wfSouth = wallFrame(g, 'front', PLAN_D);
+  const reliefMarble = paint('ashlar', C.marbleMain);
+  const reliefTrim = paint('ashlar', C.plinthTrim);
+  steppedPier(wfSouth, { center: PLAN_A + 6, base: GRADE, spring: FLOOR2 - 4, half: 2, stone: reliefMarble, trim: reliefTrim });
+  steppedPier(wfSouth, { center: PLAN_B - 6, base: GRADE, spring: FLOOR2 - 4, half: 2, stone: reliefMarble, trim: reliefTrim });
+
   ctx.inspectGrid?.(g, 'root');
 
   const handle = finish(id, g, { ...ctx, lodLevel: lod }, {
@@ -1117,3 +1161,5 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([Object.freeze({ "node": "sun_crown_chancery_finial", "mode": "oscillate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([0, 14.72, -0.12]), "amplitude": 6.2832, "speed": 0.5 }), Object.freeze({ "node": "sun_crown_chancery_bell", "mode": "oscillate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([0, 11.12, 3.96]), "amplitude": 0.34, "speed": 1.65 }), Object.freeze({ "node": "sun_crown_chancery_front_door", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([-1.36, 0.72, 3.32]), "amplitude": 0.45, "speed": 0.75 })]);

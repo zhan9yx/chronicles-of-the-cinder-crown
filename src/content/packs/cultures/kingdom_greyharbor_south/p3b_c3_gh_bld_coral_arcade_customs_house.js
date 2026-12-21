@@ -279,7 +279,7 @@ export const interiorMeta = Object.freeze({
 export const kineticParts = Object.freeze([
   Object.freeze({
     node: BELL_NODE,
-    mode: 'hinge',
+    mode: 'oscillate',
     axis: Object.freeze([1, 0, 0]),
     pivot: Object.freeze([lx(121.5), ly(114), lz(31.5)]),
     amplitude: 0.14,
@@ -287,7 +287,7 @@ export const kineticParts = Object.freeze([
   }),
   Object.freeze({
     node: VANE_NODE,
-    mode: 'spin',
+    mode: 'rotate',
     axis: Object.freeze([0, 1, 0]),
     pivot: Object.freeze([lx(121.5), ly(135), lz(31.5)]),
     speed: 0.32,
@@ -518,7 +518,7 @@ function addCoastalWindow(g, face, cPos, y0, y1, halfW, rawPanes) {
 
 function buildPlinthAndQuay(g) {
   // Flush coastal seawall courtyard slab seated at y = 0..1 (x = 8..160, z = 12..132)
-  g.box(8, 0, 12, 160, 0, 132, PAL.seawall);
+  g.box(8, 0, 12, 160, 0, 132, paint('ashlar', PAL.seawall));
   fillFn(g, 10, 1, 14, 158, 1, 130, mosaicFn);
   // Coral coping apron rim around seawall perimeter
   g.box(8, 1, 12, 160, 1, 13, PAL.coping);

@@ -19,7 +19,8 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_deepwell_collar_plaza';
 
@@ -763,6 +764,12 @@ function _buildDryRaw(id = entryId, ctx = {}) {
     )
   );
 
+  const wfPlazaSouth = wallFrame(g, 'front', D_WALL);
+  const reliefGranite = paint('ashlar', 0x7e8388);
+  const reliefTrim = paint('ashlar', 0x63686d);
+  steppedPier(wfPlazaSouth, { center: A + 8, base: 2, spring: 44, half: 2, stone: reliefGranite, trim: reliefTrim });
+  steppedPier(wfPlazaSouth, { center: B - 8, base: 2, spring: 44, half: 2, stone: reliefGranite, trim: reliefTrim });
+
   const handle = finish(buildId, g, effectiveCtx, {
     interiorMode: 'procedural',
     spec,
@@ -884,3 +891,5 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([Object.freeze({ "node": "deepwell_collar_hoist_drum", "mode": "rotate", "axis": Object.freeze([0, 0, 1]), "pivot": Object.freeze([0, 10.7813, 0]), "speed": 0.7 }), Object.freeze({ "node": "deepwell_collar_signal_bell", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([2.0313, 2.6563, 2.0313]), "amplitude": 0.45, "speed": 1.5 })]);

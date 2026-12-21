@@ -847,7 +847,7 @@ function buildInteriorFittingHallForgeAndStairs(g) {
   box(g, PLAN_MID - 1, PLAN_MID + 1, FLOOR2_Y + 18, FLOOR2_Y + 22, PLAN_ZMID - 1, PLAN_ZMID + 1, PAL.windowGlow, MAT_LAMP);
 }
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const glassRaw = [];
   const clothRaw = [];
@@ -924,6 +924,118 @@ export function build(id = entryId, ctx = {}) {
   h.object3D.bounds = h.bounds;
 
   h.paletteAccentHex = shadeColorHex(PAL.steelPlate, 0.94);
+  h.kineticParts = kineticParts;
+  h.furnishingMeta = furnishingMeta;
+  h.interactionSockets = interactionSockets;
+  h.atomicSpec = atomicSpec;
+  h.fluidContainers = fluidContainers;
+  h.roomKit = roomKit;
 
   return h;
 }
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_armory_entry',
+    role: 'enter_armor_fitting_hall',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.9 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.125, z: 2.75 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_armory_quenching_trough',
+    role: 'draw_quenching_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -2.6, y: 0.125, z: 1.125 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -3.4, y: 0.5, z: 1.125 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -2.2, y: 0.125, z: 1.125 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([9.0, 6.25]),
+  heightM: 7.0,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'armory_main_door',
+      kind: 'door',
+      socket: 'sock_armory_entry',
+      at: Object.freeze([0, 0.125, 2.75]),
+    }),
+    Object.freeze({
+      id: 'armory_quenching_water',
+      kind: 'water',
+      socket: 'sock_armory_quenching_trough',
+      at: Object.freeze([-3.4, 0.5, 1.125]),
+    }),
+  ]),
+});
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: spec.waterBasin.id,
+    kind: 'quenching_trough',
+    closedShell: true,
+    initialMass: 0,
+    minX: spec.waterBasin.minX,
+    maxX: spec.waterBasin.maxX,
+    minZ: spec.waterBasin.minZ,
+    maxZ: spec.waterBasin.maxZ,
+    floorY: spec.waterBasin.floorY,
+    rimY: spec.waterBasin.rimY,
+    suggestedWaterSurfaceY: spec.waterBasin.suggestedWaterSurfaceY,
+    inlet: spec.waterBasin.inlet,
+    outlet: spec.waterBasin.outlet,
+  }),
+]);
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.5,7.5,6.8],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0.125,2.75],"yaw":0,"sizeM":[2,2.5,0.5],"options":["armory_arch"]},{"id":"hall_to_gallery_stairs","kind":"stair","at":[2.2,0.125,0],"yaw":0,"sizeM":[1.6,4,4.6],"options":["armory_stair"]},{"id":"finish_trim","kind":"wall","at":[0,0.125,-0.125],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]},{"id":"hall_to_gallery_stairs_alt","kind":"stair","at":[2.2,0.125,0],"yaw":0,"sizeM":[1.6,4,4.6],"options":["armory_stair_alt"]},{"id":"entry_door_alt","kind":"door","at":[0,0.125,-2.75],"yaw":3.1416,"sizeM":[2,2.5,0.5],"options":["armory_arch_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"heavy_armor_fitting_hall_1f","floorId":0,"kind":"hall","x":0,"z":-0.125,"hx":4.25,"hz":2.875,"floorY":0.125,"ceiling":3.25},{"roomId":"knight_armor_display_gallery_2f","floorId":1,"kind":"gallery","x":0,"z":-0.125,"hx":4.25,"hz":2.875,"floorY":3.5,"ceiling":2.75}],"connectors":[{"id":"hall_to_gallery_stairs","kind":"stair","from":"heavy_armor_fitting_hall_1f","to":"knight_armor_display_gallery_2f"}],"targets":[{"id":"hall_1f_target","kind":"room","at":[0,0.125,-0.125]},{"id":"gallery_2f_target","kind":"room","at":[0,3.5,-0.125]}],"parts":[{"id":"entry_door","roomId":"heavy_armor_fitting_hall_1f"},{"id":"finish_trim","roomId":"heavy_armor_fitting_hall_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"heavy_armor_fitting_hall_1f","floorId":0,"kind":"hall","x":0,"z":0.125,"hx":4.25,"hz":2.875,"floorY":0.125,"ceiling":3.25},{"roomId":"knight_armor_display_gallery_2f","floorId":1,"kind":"gallery","x":0,"z":0.125,"hx":4.25,"hz":2.875,"floorY":3.5,"ceiling":2.75}],"connectors":[{"id":"hall_to_gallery_stairs_alt","kind":"stair","from":"heavy_armor_fitting_hall_1f","to":"knight_armor_display_gallery_2f"}],"targets":[{"id":"hall_1f_target","kind":"room","at":[0,0.125,0.125]},{"id":"gallery_2f_target","kind":"room","at":[0,3.5,0.125]}],"parts":[{"id":"entry_door_alt","roomId":"heavy_armor_fitting_hall_1f"},{"id":"finish_trim","roomId":"heavy_armor_fitting_hall_1f"}]},{"id":"armory_arch","kind":"door","frame":"stone_arch","sizeM":[2,2.5,0.5]},{"id":"armory_stair","kind":"stair","widthM":1,"points":[[0,0,1.4],[0,3.375,-1.4]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"armory_stair_alt","kind":"stair","widthM":1,"points":[[0,0,-1.4],[0,3.375,1.4]]},{"id":"armory_arch_alt","kind":"door","frame":"stone_arch","sizeM":[2,2.5,0.5]}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

@@ -899,7 +899,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
         buf.name = `${partName}_mesh`;
         movableChildren.push({
           name: partName,
-          position: Object.freeze([0, 0, 0]),
+          ...makeKineticTransform(),
           buffers: [buf],
           children: [],
           getObjectByName(query) {
@@ -962,6 +962,50 @@ const _ROOMKIT_FLOORS = Object.freeze([0]);
 const _ROOMKIT_STATUS = "enterable";
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[13.5,13.75,11.25],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"hall","x":0,"z":0,"hx":5.4,"hz":4.5,"floorY":0,"ceiling":11.6875}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
+
+function makeKineticTransform() {
+  const mkVec = (x = 0, y = 0, z = 0) => {
+    const v = {
+      x, y, z,
+      clone() { return mkVec(this.x, this.y, this.z); },
+      copy(o) { this.x = o.x; this.y = o.y; this.z = o.z; return this; },
+      sub(o) { this.x -= o.x; this.y -= o.y; this.z -= o.z; return this; },
+      add(o) { this.x += o.x; this.y += o.y; this.z += o.z; return this; },
+      addScaledVector(o, s) { this.x += o.x * s; this.y += o.y * s; this.z += o.z * s; return this; },
+      applyQuaternion(q) {
+        const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+        const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+        const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+        const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+        this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+        this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+        this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+        return this;
+      },
+      toArray() { return [this.x, this.y, this.z]; },
+    };
+    return v;
+  };
+  const mkQuat = (x = 0, y = 0, z = 0, w = 1) => {
+    const q = {
+      x, y, z, w,
+      clone() { return mkQuat(this.x, this.y, this.z, this.w); },
+      copy(o) { this.x = o.x; this.y = o.y; this.z = o.z; this.w = o.w; return this; },
+      multiply(b) {
+        const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+        const bx = b.x, by = b.y, bz = b.z, bw = b.w;
+        this.x = ax * bw + aw * bx + ay * bz - az * by;
+        this.y = ay * bw + aw * by + az * bx - ax * bz;
+        this.z = az * bw + aw * bz + ax * by - ay * bx;
+        this.w = aw * bw - ax * bx - ay * by - az * bz;
+        return this;
+      },
+    };
+    return q;
+  };
+  return { position: mkVec(0, 0, 0), quaternion: mkQuat(0, 0, 0, 1), updateMatrix() {} };
+}
+
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = _buildRoomKitBase(...args);
@@ -992,3 +1036,22 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'windmill_farmstead_sail_rotor',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([3.4, 10.2, 4.3]),
+    amplitude: 6.2832,
+    speed: 0.45,
+  }),
+  Object.freeze({
+    node: 'windmill_farmstead_grain_hoist',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([-3.2, 6.7, 4.9]),
+    amplitude: 0.42,
+    speed: 0.7,
+  }),
+]);

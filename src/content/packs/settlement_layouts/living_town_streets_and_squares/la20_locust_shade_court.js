@@ -326,7 +326,38 @@ function addGoTableSet(g, cx, cz, P, withTeapot = false) {
   }
 }
 
-export function build(ctx = {}) {
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'locust_court_tea_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.375, z: 5.5 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.375, z: 4.25 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.375, z: 5.5 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'locust_court_tea_rest',
+      kind: 'station',
+      domain: 'rest',
+      socket: 'locust_court_tea_station',
+      at: Object.freeze([0, 0.375, 4.25]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[13,8.5,12],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0.375,0.625],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_timber","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"central_locust_tea_courtyard","floorId":0,"kind":"courtyard","x":0,"z":0.625,"hx":4,"hz":4.1875,"floorY":0.375,"ceiling":6.5625},{"roomId":"north_tea_pergola_gallery","floorId":0,"kind":"gallery","x":0,"z":-4.25,"hx":5.5,"hz":0.8125,"floorY":0.375,"ceiling":3.5},{"roomId":"west_chess_pergola_gallery","floorId":0,"kind":"gallery","x":-4.8125,"z":0.625,"hx":0.8125,"hz":4.1875,"floorY":0.375,"ceiling":3.5},{"roomId":"east_chess_pergola_gallery","floorId":0,"kind":"gallery","x":4.8125,"z":0.625,"hx":0.8125,"hz":4.1875,"floorY":0.375,"ceiling":3.5}],"connectors":[{"id":"arch_north_gallery","kind":"door","from":"central_locust_tea_courtyard","to":"north_tea_pergola_gallery","points":[[0,0.375,-2.5],[0,0.375,-4.25]]},{"id":"arch_west_gallery","kind":"door","from":"central_locust_tea_courtyard","to":"west_chess_pergola_gallery","points":[[-3,0.375,0.625],[-4.8125,0.375,0.625]]},{"id":"arch_east_gallery","kind":"door","from":"central_locust_tea_courtyard","to":"east_chess_pergola_gallery","points":[[3,0.375,0.625],[4.8125,0.375,0.625]]}],"targets":[{"id":"courtyard_focus","kind":"room","at":[0,0.375,0.625]},{"id":"north_gallery_focus","kind":"room","at":[0,0.375,-4.25]},{"id":"west_gallery_focus","kind":"room","at":[-4.8125,0.375,0.625]},{"id":"east_gallery_focus","kind":"room","at":[4.8125,0.375,0.625]}],"parts":[{"id":"finish_trim","roomId":"central_locust_tea_courtyard"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"central_locust_tea_courtyard","floorId":0,"kind":"courtyard","x":0,"z":0.625,"hx":4,"hz":4.1875,"floorY":0.375,"ceiling":6.5625},{"roomId":"north_tea_pergola_gallery","floorId":0,"kind":"gallery","x":0,"z":-4.25,"hx":5.5,"hz":0.8125,"floorY":0.375,"ceiling":3.5},{"roomId":"west_chess_pergola_gallery","floorId":0,"kind":"gallery","x":4.8125,"z":0.625,"hx":0.8125,"hz":4.1875,"floorY":0.375,"ceiling":3.5},{"roomId":"east_chess_pergola_gallery","floorId":0,"kind":"gallery","x":-4.8125,"z":0.625,"hx":0.8125,"hz":4.1875,"floorY":0.375,"ceiling":3.5}],"connectors":[{"id":"arch_north_gallery_alt","kind":"door","from":"central_locust_tea_courtyard","to":"north_tea_pergola_gallery","points":[[0,0.375,-2.5],[0,0.375,-4.25]]},{"id":"arch_west_gallery_alt","kind":"door","from":"central_locust_tea_courtyard","to":"west_chess_pergola_gallery","points":[[3,0.375,0.625],[4.8125,0.375,0.625]]},{"id":"arch_east_gallery_alt","kind":"door","from":"central_locust_tea_courtyard","to":"east_chess_pergola_gallery","points":[[-3,0.375,0.625],[-4.8125,0.375,0.625]]}],"targets":[{"id":"courtyard_focus","kind":"room","at":[0,0.375,0.625]},{"id":"north_gallery_focus","kind":"room","at":[0,0.375,-4.25]},{"id":"west_gallery_focus","kind":"room","at":[4.8125,0.375,0.625]},{"id":"east_gallery_focus","kind":"room","at":[-4.8125,0.375,0.625]}],"parts":[{"id":"finish_trim","roomId":"central_locust_tea_courtyard"}]},{"id":"trim_timber","kind":"wall","material":"timber"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+function _buildRoomKitBase(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d } = facadePlan;
 
@@ -709,12 +740,41 @@ export function build(ctx = {}) {
     })
   );
 
-  return finish(entryId, g, ctx, {
+  const glassSpecs = [];
+  for (const [lxPier, lzPier] of [[a + 2, c + 2], [b - 2, c + 2], [a + 2, d - 2], [b - 2, d - 2]]) {
+    const pw = r4(5 * VOXEL_SIZE);
+    const ph = r4(8 * VOXEL_SIZE);
+    glassSpecs.push({ x: lxPier, y: 54, z: lzPier + 3.15, w: pw, h: ph, rotY: 0 });
+    glassSpecs.push({ x: lxPier, y: 54, z: lzPier - 3.15, w: pw, h: ph, rotY: Math.PI });
+    glassSpecs.push({ x: lxPier + 3.15, y: 54, z: lzPier, w: pw, h: ph, rotY: Math.PI * 0.5 });
+    glassSpecs.push({ x: lxPier - 3.15, y: 54, z: lzPier, w: pw, h: ph, rotY: -Math.PI * 0.5 });
+  }
+  const glassPanes = Object.freeze(
+    glassSpecs.map((gs) =>
+      Object.freeze({
+        position: local(gs.x, gs.y, gs.z),
+        size: Object.freeze([gs.w, gs.h]),
+        rotation: Object.freeze([0, r4(gs.rotY), 0]),
+        tint: P.lanternGlow,
+        emissive: true,
+      })
+    )
+  );
+
+  const h = finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,
+    glassPanes,
     clothParts,
     groundOffsetY: 0,
   });
+  h.kineticParts = kineticParts;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
+  h.glassPanes = glassPanes;
+  return h;
 }
 
 export default Object.freeze({
@@ -722,5 +782,49 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   spec,
+  kineticParts,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  roomKit,
   build,
 });
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

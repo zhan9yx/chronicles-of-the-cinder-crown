@@ -640,7 +640,7 @@ function stampInteriorGear(g, cx, cy, cz, radius, axis, color, P) {
 /**
  * Builds the Corner Horology Branch mastercraft building handle.
  */
-export function build(ctx = {}) {
+function _buildRoomKitBase(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const P = buildPalette();
   const glassSpecs = [];
@@ -1208,10 +1208,104 @@ export function build(ctx = {}) {
   });
 }
 
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_horology_main_entry',
+    role: 'enter_horology_showroom',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.3 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.5, z: 3.5625 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.6 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_horology_workbench',
+    role: 'assemble_clockwork_chronometers',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 4.0, z: 0.8 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 4.0, z: 0.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 4.0, z: 1.0 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([12.5, 9.0]),
+  heightM: 12.4,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'horology_main_door',
+      kind: 'door',
+      socket: 'sock_horology_main_entry',
+      at: Object.freeze([0, 0.5, 3.5625]),
+    }),
+    Object.freeze({
+      id: 'horology_bench_station',
+      kind: 'station',
+      domain: 'clockmaking',
+      socket: 'sock_horology_workbench',
+      at: Object.freeze([1.5, 4.0, 0.0]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[13,12.875,9.5],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0.5,3.5625],"yaw":0,"sizeM":[2.375,3,0.5],"options":["horology_portal"]},{"id":"stair_1_2","kind":"stair","at":[1.5,0.5,0],"yaw":0,"sizeM":[1,3.75,4],"options":["showroom_stair"]},{"id":"stair_2_3","kind":"stair","at":[-4,4,2.15625],"yaw":0,"sizeM":[1,3.75,2.6],"options":["clocktower_stair"]},{"id":"finish_trim","kind":"wall","at":[0,0.5,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_1_2_alt","kind":"stair","at":[-1.5,0.5,0],"yaw":0,"sizeM":[1,3.75,4],"options":["showroom_stair_alt"]},{"id":"stair_2_3_alt","kind":"stair","at":[4,4,2.1563],"yaw":0,"sizeM":[1,3.75,2.6],"options":["clocktower_stair_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_horology_showroom","floorId":0,"kind":"shop","x":0,"z":0,"hx":5.4375,"hz":3.5625,"floorY":0.5,"ceiling":3.25},{"roomId":"second_watchmaker_workshop","floorId":1,"kind":"workshop","x":1.65625,"z":0,"hx":3.78125,"hz":3.5625,"floorY":4,"ceiling":3.25},{"roomId":"second_corner_gear_chamber","floorId":1,"kind":"chamber","x":-3.90625,"z":2.09375,"hx":1.53125,"hz":1.46875,"floorY":4,"ceiling":3.25},{"roomId":"tower_clockwork_loft","floorId":2,"kind":"loft","x":-4.03125,"z":2.15625,"hx":1.40625,"hz":1.40625,"floorY":7.5,"ceiling":3}],"connectors":[{"id":"stair_1_2","kind":"stair","from":"ground_horology_showroom","to":"second_watchmaker_workshop"},{"id":"workshop_to_gear","kind":"door","from":"second_watchmaker_workshop","to":"second_corner_gear_chamber","points":[[-1.8,4,2],[-2.7,4,2]]},{"id":"stair_2_3","kind":"stair","from":"second_corner_gear_chamber","to":"tower_clockwork_loft"}],"targets":[{"id":"showroom_target","kind":"room","at":[0,0.5,0]},{"id":"workshop_target","kind":"room","at":[1.65625,4,0]},{"id":"gear_target","kind":"room","at":[-3.90625,4,2.09375]},{"id":"loft_target","kind":"room","at":[-4.03125,7.5,2.15625]}],"parts":[{"id":"entry_door","roomId":"ground_horology_showroom"},{"id":"finish_trim","roomId":"ground_horology_showroom"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_horology_showroom","floorId":0,"kind":"shop","x":0,"z":0,"hx":5.4375,"hz":3.5625,"floorY":0.5,"ceiling":3.25},{"roomId":"second_watchmaker_workshop","floorId":1,"kind":"workshop","x":-1.6562,"z":0,"hx":3.78125,"hz":3.5625,"floorY":4,"ceiling":3.25},{"roomId":"second_corner_gear_chamber","floorId":1,"kind":"chamber","x":3.9063,"z":2.09375,"hx":1.53125,"hz":1.46875,"floorY":4,"ceiling":3.25},{"roomId":"tower_clockwork_loft","floorId":2,"kind":"loft","x":4.0313,"z":2.15625,"hx":1.40625,"hz":1.40625,"floorY":7.5,"ceiling":3}],"connectors":[{"id":"stair_1_2_alt","kind":"stair","from":"ground_horology_showroom","to":"second_watchmaker_workshop"},{"id":"workshop_to_gear_alt","kind":"door","from":"second_watchmaker_workshop","to":"second_corner_gear_chamber","points":[[1.8,4,2],[2.7,4,2]]},{"id":"stair_2_3_alt","kind":"stair","from":"second_corner_gear_chamber","to":"tower_clockwork_loft"}],"targets":[{"id":"showroom_target","kind":"room","at":[0,0.5,0]},{"id":"workshop_target","kind":"room","at":[-1.6562,4,0]},{"id":"gear_target","kind":"room","at":[3.9063,4,2.0938]},{"id":"loft_target","kind":"room","at":[4.0313,7.5,2.1563]}],"parts":[{"id":"entry_door","roomId":"ground_horology_showroom"},{"id":"finish_trim","roomId":"ground_horology_showroom"}]},{"id":"horology_portal","kind":"door","frame":"timber_arch","sizeM":[2.375,3,0.5]},{"id":"showroom_stair","kind":"stair","widthM":0.6,"points":[[0,0,1.5],[0,3.5,-1.5]]},{"id":"clocktower_stair","kind":"stair","widthM":0.5,"points":[[0,0,0.8],[0,3.5,-0.8]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"showroom_stair_alt","kind":"stair","widthM":0.6,"points":[[0,0,1.5],[0,3.5,-1.5]]},{"id":"clocktower_stair_alt","kind":"stair","widthM":0.5,"points":[[0,0,0.8],[0,3.5,-0.8]]}]};
+
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   spec,
+  kineticParts,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  roomKit,
   build,
 });
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1,2]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

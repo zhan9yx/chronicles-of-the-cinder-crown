@@ -241,7 +241,37 @@ function carveIronSentryWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords
   });
 }
 
-export function build(id = entryId, ctx = {}) {
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'portcullis_gate_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.25 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.3125, z: 3.25 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.25 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'portcullis_passage',
+      kind: 'station',
+      domain: 'traversal',
+      socket: 'portcullis_gate_station',
+      at: Object.freeze([0, 0.3125, 3.25]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.6876,9.125,7.4376],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0.3125,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_iron_stone","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"central_portcullis_passage","floorId":0,"kind":"hall","x":0,"z":0,"hx":1.25,"hz":3.25,"floorY":0.3125,"ceiling":3.4375},{"roomId":"west_winch_guardroom","floorId":0,"kind":"gallery","x":-3.0625,"z":0,"hx":1.5,"hz":2.9375,"floorY":0.3125,"ceiling":3.4375},{"roomId":"east_winch_guardroom","floorId":0,"kind":"gallery","x":3.0625,"z":0,"hx":1.5,"hz":2.9375,"floorY":0.3125,"ceiling":3.4375}],"connectors":[{"id":"west_winch_door","kind":"doorway","from":"central_portcullis_passage","to":"west_winch_guardroom","points":[[-1,0.3125,0],[-1.75,0.3125,0]]},{"id":"east_winch_door","kind":"doorway","from":"central_portcullis_passage","to":"east_winch_guardroom","points":[[1,0.3125,0],[1.75,0.3125,0]]}],"targets":[{"id":"passage_focus","kind":"room","at":[0,0.3125,0]},{"id":"west_winch_focus","kind":"room","at":[-3.0625,0.3125,0]},{"id":"east_winch_focus","kind":"room","at":[3.0625,0.3125,0]}],"parts":[{"id":"finish_trim","roomId":"central_portcullis_passage"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"central_portcullis_passage","floorId":0,"kind":"hall","x":0,"z":0,"hx":1.25,"hz":3.25,"floorY":0.3125,"ceiling":3.4375},{"roomId":"west_winch_guardroom","floorId":0,"kind":"gallery","x":3.0625,"z":0,"hx":1.5,"hz":2.9375,"floorY":0.3125,"ceiling":3.4375},{"roomId":"east_winch_guardroom","floorId":0,"kind":"gallery","x":-3.0625,"z":0,"hx":1.5,"hz":2.9375,"floorY":0.3125,"ceiling":3.4375}],"connectors":[{"id":"west_winch_door_alt","kind":"doorway","from":"central_portcullis_passage","to":"west_winch_guardroom","points":[[1,0.3125,0],[1.75,0.3125,0]]},{"id":"east_winch_door_alt","kind":"doorway","from":"central_portcullis_passage","to":"east_winch_guardroom","points":[[-1,0.3125,0],[-1.75,0.3125,0]]}],"targets":[{"id":"passage_focus","kind":"room","at":[0,0.3125,0]},{"id":"west_winch_focus","kind":"room","at":[3.0625,0.3125,0]},{"id":"east_winch_focus","kind":"room","at":[-3.0625,0.3125,0]}],"parts":[{"id":"finish_trim","roomId":"central_portcullis_passage"}]},{"id":"trim_iron_stone","kind":"wall","material":"ashlar"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel) === 1;
   const g = grid(W, H, D, VS);
   const paneRecords = [];
@@ -589,5 +619,48 @@ export function build(id = entryId, ctx = {}) {
     winchAssembly: 'overhead_counterweight_windlass_and_chains',
   });
 
+  handle.interactionSockets = interactionSockets;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return shiftHandleY(handle, MIN_Y);
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

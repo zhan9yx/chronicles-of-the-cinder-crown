@@ -263,7 +263,7 @@ export const interiorMeta = buildInteriorMeta({
   toZ: (c) => +((c - MIDZ) * VS).toFixed(4),
 });
 
-export function build(id = entryId, ctx = {}) {
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VS);
   const glassSpecs = [];
 
@@ -776,6 +776,99 @@ export function build(id = entryId, ctx = {}) {
   };
   h.bounds = shiftedBounds;
   h.object3D.bounds = shiftedBounds;
+  h.kineticParts = kineticParts;
+  h.furnishingMeta = furnishingMeta;
+  h.interactionSockets = interactionSockets;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
 
   return h;
 }
+
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_clockmaker_entry',
+    role: 'enter_clockmaker_shop',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.1 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.9375 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.7 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_clockmaker_bench',
+    role: 'repair_brass_clockwork',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 3.25, z: 0.9 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 4.0, z: 0.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 3.25, z: 1.4 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  category: 'building',
+  placement: 'floor',
+  footprintM: Object.freeze([9.5, 6.5]),
+  heightM: 7.25,
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'clockmaker_main_door',
+      kind: 'door',
+      socket: 'sock_clockmaker_entry',
+      at: Object.freeze([0, 0, 2.9375]),
+    }),
+    Object.freeze({
+      id: 'clockmaker_repair_station',
+      kind: 'station',
+      domain: 'clockmaking',
+      socket: 'sock_clockmaker_bench',
+      at: Object.freeze([0, 4.0, 0.0]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.5,7.25,6.5],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[0,0,2.9375],"yaw":0,"sizeM":[1.6,2.3,0.5],"options":["shop_door"]},{"id":"showroom_to_workshop_stairs","kind":"stair","at":[-2.4,0,0],"yaw":0,"sizeM":[1.6,4,4.6],"options":["shop_stair"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"clockmaker_showroom_1f","floorId":0,"kind":"showroom","x":0,"z":0,"hx":4.4375,"hz":2.9375,"floorY":0,"ceiling":3.125},{"roomId":"clockmaker_workshop_2f","floorId":1,"kind":"workshop","x":0,"z":0,"hx":4.4375,"hz":2.9375,"floorY":3.25,"ceiling":3.125}],"connectors":[{"id":"showroom_to_workshop_stairs","kind":"stair","from":"clockmaker_showroom_1f","to":"clockmaker_workshop_2f"}],"targets":[{"id":"showroom_target","kind":"room","at":[0,0,0]},{"id":"workshop_target","kind":"room","at":[0,3.25,0]}],"parts":[{"id":"entry_door","roomId":"clockmaker_showroom_1f"},{"id":"finish_trim","roomId":"clockmaker_showroom_1f"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"clockmaker_showroom_1f","floorId":0,"kind":"showroom","x":0,"z":0,"hx":4.3125,"hz":2.9375,"floorY":0,"ceiling":3.125},{"roomId":"clockmaker_workshop_2f","floorId":1,"kind":"workshop","x":0,"z":0,"hx":4.4375,"hz":2.9375,"floorY":3.25,"ceiling":3.125}],"connectors":[{"id":"showroom_to_workshop_stairs","kind":"stair","from":"clockmaker_showroom_1f","to":"clockmaker_workshop_2f"}],"targets":[{"id":"showroom_target","kind":"room","at":[0.25,0,0]},{"id":"workshop_target","kind":"room","at":[0,3.25,0]}],"parts":[{"id":"entry_door","roomId":"clockmaker_showroom_1f"},{"id":"finish_trim","roomId":"clockmaker_showroom_1f"}]},{"id":"shop_door","kind":"door","frame":"timber_arch","sizeM":[1.6,2.3,0.5]},{"id":"shop_stair","kind":"stair","widthM":1,"points":[[0,0,1.4],[0,3.25,-1.4]]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+const _ROOMKIT_FLOORS = Object.freeze([0,1]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

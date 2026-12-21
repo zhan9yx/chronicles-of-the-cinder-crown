@@ -409,7 +409,7 @@ function addHoweTrussBay(stamp, u0, u1, vBot, vTop, P) {
   stamp(uMid - 2, vTop - 1, 2, uMid + 2, vTop, 4, P.iron, 'forged_metal');
 }
 
-export function build(ctx = {}) {
+function _buildRoomKitBase(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d, plate } = facadePlan;
 
@@ -889,19 +889,120 @@ export function build(ctx = {}) {
     })
   );
 
-  return finish(entryId, g, ctx, {
+  const h = finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,
     glassPanes,
     clothParts,
     groundOffsetY: 0,
   });
+  h.kineticParts = kineticParts;
+  h.fluidContainers = fluidContainers;
+  h.interactionSockets = interactionSockets;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.roomKit = roomKit;
+  return h;
 }
+
+
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: STREAM_CHANNEL_BASIN.id,
+    kind: STREAM_CHANNEL_BASIN.kind,
+    closedShell: true,
+    initialMass: 0,
+    floorY: STREAM_CHANNEL_BASIN.bedYMeters,
+    rimY: STREAM_CHANNEL_BASIN.rimYMeters,
+    maxFillY: STREAM_CHANNEL_BASIN.surfaceYMeters,
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -5.0, y: STREAM_CHANNEL_BASIN.bedYMeters, z: -3.2 }),
+      max: Object.freeze({ x: 5.0, y: STREAM_CHANNEL_BASIN.rimYMeters, z: 3.2 }),
+    }),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'covered_bridge_west_entry',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -7.8, y: 0, z: 0 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -6.0, y: 0, z: 0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -8.2, y: 0, z: 0 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'covered_bridge',
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'covered_bridge_station',
+      kind: 'station',
+      domain: 'bridge',
+      socket: 'covered_bridge_west_entry',
+      at: Object.freeze([-6.0, 0, 0]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[14.5,9.25,7.25],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"covered_bridge_plank_deck","floorId":0,"floorY":0,"ceiling":3.5,"kind":"bridge_deck","x":0,"z":0,"hx":5.5,"hz":2.2}],"connectors":[],"targets":[{"id":"target_covered_bridge","kind":"bridge","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"covered_bridge_plank_deck"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"covered_bridge_plank_deck","floorId":0,"floorY":0,"ceiling":3.5,"kind":"bridge_deck","x":-2.4825,"z":0,"hx":3.0175,"hz":2.2},{"roomId":"covered_bridge_plank_deck_alcove","floorId":0,"floorY":0,"ceiling":3.5,"kind":"alcove","x":3.1425,"z":0,"hx":2.3575,"hz":2.2}],"connectors":[{"id":"door_alt_covered_bridge_plank_deck_alcove","kind":"doorway","from":"covered_bridge_plank_deck","to":"covered_bridge_plank_deck_alcove","points":[[-0.672,0,0],[1.728,0,0]]}],"targets":[{"id":"target_covered_bridge","kind":"bridge","at":[-2.4825,0,0]},{"id":"covered_bridge_plank_deck_alcove_target","kind":"room","at":[3.1425,0,0]}],"parts":[{"id":"finish_trim","roomId":"covered_bridge_plank_deck"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   spec,
+  kineticParts,
+  fluidContainers,
+  interactionSockets,
+  furnishingMeta,
+  atomicSpec,
+  roomKit,
   build,
 });
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
+  }
+  return handle;
+}
+export const buildVisual = build;

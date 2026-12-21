@@ -200,7 +200,37 @@ function buildIronCageLantern(g, cx, cy, cz) {
   g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.ironDark, 'metal');
 }
 
-export function build(id, ctx = {}) {
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'granary_cabin_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.75 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.5, z: 3.6875 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.75 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'granary_storage_entry',
+      kind: 'station',
+      domain: 'storage',
+      socket: 'granary_cabin_station',
+      at: Object.freeze([0, 0.5, 3.6875]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.3126,9.25,9.6876],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0.5,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_timber","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"raised_orcish_granary_storage_hall","floorId":0,"kind":"hall","x":0,"z":0,"hx":3.813,"hz":3.375,"floorY":0.5,"ceiling":3.75}],"connectors":[],"targets":[{"id":"granary_hall_focus","kind":"room","at":[0,0.5,0]}],"parts":[{"id":"finish_trim","roomId":"raised_orcish_granary_storage_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"raised_orcish_granary_storage_hall","floorId":0,"kind":"hall","x":-1.7402,"z":0,"hx":2.0728,"hz":3.375,"floorY":0.5,"ceiling":3.75},{"roomId":"raised_orcish_granary_storage_hall_alcove","floorId":0,"floorY":0.5,"ceiling":3.75,"kind":"alcove","x":2.1978,"z":0,"hx":1.6152,"hz":3.375}],"connectors":[{"id":"door_alt_raised_orcish_granary_storage_hall_alcove","kind":"doorway","from":"raised_orcish_granary_storage_hall","to":"raised_orcish_granary_storage_hall_alcove","points":[[-0.4965,0.5,0],[1.2287,0.5,0]]}],"targets":[{"id":"granary_hall_focus","kind":"room","at":[-1.7402,0.5,0]},{"id":"raised_orcish_granary_storage_hall_alcove_target","kind":"room","at":[2.1978,0.5,0]}],"parts":[{"id":"finish_trim","roomId":"raised_orcish_granary_storage_hall"}]},{"id":"trim_timber","kind":"wall","material":"timber"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+function _buildRoomKitBase(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
   const g = grid(W, H, D, VS);
   const paneRecords = [];
@@ -557,5 +587,48 @@ export function build(id, ctx = {}) {
   handle.interiorMeta = interiorMeta;
   handle.kineticParts = [];
 
+  handle.interactionSockets = interactionSockets;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return shiftHandleY(handle, MIN_Y);
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

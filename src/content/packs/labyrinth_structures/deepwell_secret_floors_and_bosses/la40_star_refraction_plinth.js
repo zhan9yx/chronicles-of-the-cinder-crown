@@ -234,7 +234,37 @@ function carvePrismWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   });
 }
 
-export function build(id = entryId, ctx = {}) {
+export const kineticParts = Object.freeze([]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'star_refraction_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.25 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.5625, z: 3.9375 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.25 }) }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'star_refraction_observation',
+      kind: 'station',
+      domain: 'observatory',
+      socket: 'star_refraction_station',
+      at: Object.freeze([0, 0.5625, 3.9375]),
+    }),
+  ]),
+});
+
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.8126,10.6875,10.8126],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0.5625,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_star_stone","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"central_star_plinth_hall","floorId":0,"kind":"hall","x":0,"z":0,"hx":1.75,"hz":1.75,"floorY":0.5625,"ceiling":4.3125},{"roomId":"annular_observation_gallery","floorId":0,"kind":"gallery","x":0,"z":2.8438,"hx":3.9375,"hz":1.0938,"floorY":0.5625,"ceiling":4.3125}],"connectors":[{"id":"plinth_gallery_link","kind":"archway","from":"central_star_plinth_hall","to":"annular_observation_gallery","points":[[0,0.5625,1.5],[0,0.5625,2]]}],"targets":[{"id":"star_plinth_focus","kind":"room","at":[0,0.5625,0]},{"id":"observation_gallery_focus","kind":"room","at":[0,0.5625,2.8438]}],"parts":[{"id":"finish_trim","roomId":"central_star_plinth_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"central_star_plinth_hall","floorId":0,"kind":"hall","x":0,"z":0,"hx":1.75,"hz":1.75,"floorY":0.5625,"ceiling":4.3125},{"roomId":"annular_observation_gallery","floorId":0,"kind":"gallery","x":0,"z":-2.8438,"hx":3.9375,"hz":1.0938,"floorY":0.5625,"ceiling":4.3125}],"connectors":[{"id":"plinth_gallery_link_alt","kind":"archway","from":"central_star_plinth_hall","to":"annular_observation_gallery","points":[[0,0.5625,-1.5],[0,0.5625,-2]]}],"targets":[{"id":"star_plinth_focus","kind":"room","at":[0,0.5625,0]},{"id":"observation_gallery_focus","kind":"room","at":[0,0.5625,-2.8438]}],"parts":[{"id":"finish_trim","roomId":"central_star_plinth_hall"}]},{"id":"trim_star_stone","kind":"wall","material":"ashlar"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+function _buildRoomKitBase(id = entryId, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel) === 1;
   const g = grid(W, H, D, VS);
   const paneRecords = [];
@@ -640,5 +670,48 @@ export function build(id = entryId, ctx = {}) {
   handle.kineticParts = [];
   handle.kineticMetadata = KINETIC_METADATA;
 
+  handle.interactionSockets = interactionSockets;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return shiftHandleY(handle, MIN_Y);
 }
+
+const _ROOMKIT_FLOORS = Object.freeze([0]);
+export function build(...args) {
+  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
+  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
+  if (handle && typeof handle === 'object') {
+    const layout = ctx?.layout;
+    const variantKey = layout?.variantKey ?? null;
+    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
+    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
+    if (altPlan || altTrim) {
+      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
+        ? handle.object3D.buffers
+        : Array.isArray(handle.buffers) && handle.buffers.length
+          ? handle.buffers
+          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
+      for (const b of bufs) {
+        if (b?.colors && b.colors.length >= 3) {
+          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
+          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
+          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
+          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
+          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
+          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
+          break;
+        }
+      }
+    }
+    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
+    if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
+    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
+    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
+  }
+  return handle;
+}
+export const buildVisual = build;

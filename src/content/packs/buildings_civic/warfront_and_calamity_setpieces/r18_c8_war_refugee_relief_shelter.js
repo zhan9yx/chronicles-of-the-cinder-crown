@@ -26,6 +26,43 @@ import {
 
 export const entryId = 'c8_war_refugee_relief_shelter';
 
+function makeKineticTransform() {
+  const mkVec = (x = 0, y = 0, z = 0) => ({
+    x, y, z,
+    clone() { return mkVec(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; },
+    applyQuaternion(q) {
+      const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+      const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+      const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+      const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+      this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+      this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+      this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  });
+  const mkQuat = (x = 0, y = 0, z = 0, w = 1) => ({
+    x, y, z, w,
+    clone() { return mkQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      this.x = ax * q.w + aw * q.x + ay * q.z - az * q.y;
+      this.y = ay * q.w + aw * q.y + az * q.x - ax * q.z;
+      this.z = az * q.w + aw * q.z + ax * q.y - ay * q.x;
+      this.w = aw * q.w - ax * q.x - ay * q.y - az * q.z;
+      return this;
+    },
+  });
+  return { position: mkVec(0, 0, 0), quaternion: mkQuat(0, 0, 0, 1), updateMatrix() {} };
+}
+
+
 const VS = 0.0625; // 62.5mm Track B voxel scale (S = 1.28 from 0.08m)
 const S = 0.08 / VS; // 1.28
 const sc = (n) => Math.round(n * S);
@@ -615,6 +652,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
         buf.name = buf.materialKey;
         if (handle.object3D.children?.[i]) {
           handle.object3D.children[i].name = buf.materialKey;
+          Object.assign(handle.object3D.children[i], makeKineticTransform());
         }
       }
     }
@@ -666,3 +704,22 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'relief_shelter_lantern_arm',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([-1.5938, 2.75, 3.5313]),
+    amplitude: 0.65,
+    speed: 0.45,
+  }),
+  Object.freeze({
+    node: 'relief_shelter_vent_shutter',
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([3.1563, 3.125, 2.7813]),
+    amplitude: 0.55,
+    speed: 0.38,
+  }),
+]);

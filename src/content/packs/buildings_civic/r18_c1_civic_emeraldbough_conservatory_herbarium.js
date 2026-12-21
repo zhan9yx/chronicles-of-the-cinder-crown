@@ -14,7 +14,8 @@
  */
 
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier, archRing } from '../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c1_civic_emeraldbough_conservatory_herbarium';
 
@@ -207,22 +208,25 @@ const KINETIC_PARTS = Object.freeze([
   Object.freeze({
     node: 'conservatory_dome_vent_east',
     label: '穹顶东侧铸铁通风天窗扇',
-    mode: 'hinge',
+    mode: 'actuator',
+    travel: 'rotate',
     axis: Object.freeze([0, 0, 1]),
     pivot: Object.freeze([wx(MID + 30), wy(126), wz(80)]),
-    minAngleRad: 0,
-    maxAngleRad: round4(Math.PI / 5),
+    amplitude: round4(Math.PI / 5),
+    speed: 0.4,
   }),
   Object.freeze({
     node: 'conservatory_dome_vent_west',
     label: '穹顶西侧铸铁通风天窗扇',
-    mode: 'hinge',
-    axis: Object.freeze([0, 0, 1]),
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([0, 0, -1]),
     pivot: Object.freeze([wx(MID - 30), wy(126), wz(80)]),
-    minAngleRad: round4(-Math.PI / 5),
-    maxAngleRad: 0,
+    amplitude: round4(Math.PI / 5),
+    speed: 0.4,
   }),
 ]);
+export const kineticParts = KINETIC_PARTS;
 
 export const atomicSpec = Object.freeze({
   version: 1,
@@ -420,13 +424,13 @@ function _buildRoomKitBase(idOrThree = entryId, ctx = {}) {
 
   const g = grid(W, H, D, VS);
 
-  const plinthStone = coursedStone(0x6e736b, 0x898f84);
-  const limestone = coursedStone(0xc9c4b4, 0xddd7c7);
-  const floorStone = flatBand(0xb8b2a2);
+  const plinthStone = paint('ashlar', 0x7b8077);
+  const limestone = paint('ashlar', 0xd3cebe);
+  const floorStone = paint('ashlar', 0xb8b2a2);
   const emeraldInlay = 0x3b6e56;
   const castIron = 0x2c3a36;
-  const verdigris = flatBand(0x4f8772);
-  const copperRoof = flatBand(0x3f7562);
+  const verdigris = paint('plaster', 0x4f8772);
+  const copperRoof = paint('tile', 0x3f7562);
   const timberGallery = 0x6e5237;
   const brassAccent = 0xc99c42;
 
@@ -447,6 +451,21 @@ function _buildRoomKitBase(idOrThree = entryId, ctx = {}) {
       }
     }
   }
+
+  // ArchitecturalRelief pilasters on all 4 facades (within existing plinth footprint)
+  const wfFront = wallFrame(g, 'front', D_WALL);
+  const wfRear = wallFrame(g, 'rear', C);
+  const wfLeft = wallFrame(g, 'left', A);
+  const wfRight = wallFrame(g, 'right', B);
+  for (const px of [A + 14, MID - 26, MID + 26, B - 14]) {
+    steppedPier(wfFront, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0xd3cebe, trim: 0x7b8077 });
+    steppedPier(wfRear, { center: px, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0xd3cebe, trim: 0x7b8077 });
+  }
+  for (const pz of [C + 16, 80, D_WALL - 16]) {
+    steppedPier(wfLeft, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0xd3cebe, trim: 0x7b8077 });
+    steppedPier(wfRight, { center: pz, base: FLOOR1_TOP + 1, spring: PLATE - 4, half: 2, stone: 0xd3cebe, trim: 0x7b8077 });
+  }
+  archRing(wfFront, { center: MID, spring: FLOOR1_TOP + 34, radius: 18, thickness: 3, depth: 3, stone: 0xd3cebe, joint: 0x7b8077, key: 0xc99c42 });
 
   // 2. Perimeter structural walls: coursed limestone dwarf wall (y=0..18) + upper conservatory framing (y=18..PLATE)
   const wallT = 4;
