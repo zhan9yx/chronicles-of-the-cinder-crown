@@ -42,39 +42,16 @@ export const facadePlan = Object.freeze({
   plate: 56,
 });
 
-const WATER_BASIN = Object.freeze({
-  id: 'saltflat_mirror_brine_cavity',
-  kind: 'saltflat_mirror_brine_basin',
-  floorY: r4(FLOOR_VY * VOXEL_SIZE),
-  rimY: r4(RIM_VY * VOXEL_SIZE),
-  waterY: r4(WATER_VY * VOXEL_SIZE),
-  freeboard: r4((RIM_VY - WATER_VY) * VOXEL_SIZE),
-  outlet: Object.freeze([r4(22 * VOXEL_SIZE), r4(WATER_VY * VOXEL_SIZE), r4(52 * VOXEL_SIZE)]),
-  boundsVoxels: Object.freeze({ x0: 24, x1: 124, y0: FLOOR_VY, y1: RIM_VY, z0: 24, z1: 124 }),
-});
-
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  waterCavities: Object.freeze([
-    Object.freeze({
-      id: WATER_BASIN.id,
-      kind: WATER_BASIN.kind,
-      bedYMeters: WATER_BASIN.floorY,
-      rimYMeters: WATER_BASIN.rimY,
-      surfaceYMeters: WATER_BASIN.waterY,
-      freeboardMeters: WATER_BASIN.freeboard,
-      outlet: WATER_BASIN.outlet,
-      boundsVoxels: WATER_BASIN.boundsVoxels,
-    }),
-  ]),
 });
 
 export const spec = Object.freeze({
   id: entryId,
-  name: '南风盐晶镜面棱柱盆地',
+  name: 'Southwind Saltflat Mirror and Halite Prism Basin',
   nameZh: '南风盐晶镜面棱柱盆地',
   nameEn: 'Southwind Saltflat Mirror and Halite Prism Basin',
-  lore: '六边形龟裂盐壳与阶梯石灰华堤围出浅镜盐卤盆地，四周簇生青白与淡粉岩盐棱柱晶塔，风化浮木标桩立于干盐滩缘。',
+  lore: 'Hexagonal cracked salt-crust and stepped travertine terrace enclosing a dry mirror-basin cavity ringed by pale halite prism towers.',
   category: 'biome_wonder',
   archetype: 'BiomeAndLandformBase',
   baseClass: 'BiomeAndLandformBase',
@@ -85,7 +62,7 @@ export const spec = Object.freeze({
   wallHeightM: r3(82 * VOXEL_SIZE),
   voxelSize: VOXEL_SIZE,
   voxelSizeMeters: VOXEL_SIZE,
-  waterBasin: WATER_BASIN,
+  hasStaticWaterVoxels: false,
 });
 
 function measureOccupiedBounds(g) {
@@ -323,16 +300,89 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
+    fluidSources,
+    weatherCurtainSpec,
+    interactionSockets,
+    atomicSpec,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,
   });
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'saltflat_mirror_dry_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 16500,
+    spillRimY: 0.56,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([Object.freeze({ id: 'open_top', kind: 'open_top', localPos: Object.freeze({ x: 0, y: 0.56, z: 0 }) })]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'saltflat_brine_seep_sheet',
+    kind: 'shallow_mirror_sheet',
+    thicknessM: 0.55,
+    aeratedCore: true,
+    flowVelocityMps: 0.35,
+    causticDepthAbsorption: 0.32,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ x: -1.1, y: 0.48, z: -0.6 }),
+      Object.freeze({ x: 1.0, y: 0.48, z: 0.5 }),
+    ]),
+  }),
+]);
+
+export const weatherCurtainSpec = Object.freeze({
+  everydayProfile: Object.freeze({
+    fogDensity: 0.008,
+    mistLayerHeightM: 0.65,
+    sprayIntensity: 0.12,
+    windDriftMps: 2.2,
+  }),
+  anomalyOverrideSpec: Object.freeze({
+    eventGated: true,
+    defaultActive: false,
+    anomalyKind: 'saltflat_mirage_inversion',
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_saltflat_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.56, z: 1.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.48, z: 0.8 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.56, z: 1.8 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_halite_resource',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.3, y: 0.56, z: -1.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.8, y: 0.9, z: -1.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.0, y: 0.56, z: -1.0 }), yaw: -Math.PI / 2 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'saltflat_water', kind: 'water', socket: 'sock_saltflat_water', at: Object.freeze([0, 0.48, 0.8]) }),
+    Object.freeze({ id: 'halite_resource', kind: 'resource', socket: 'sock_halite_resource', at: Object.freeze([1.8, 0.9, -1.0]) }),
+  ]),
+});
 
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   spec,
+  fluidContainers,
+  fluidSources,
+  weatherCurtainSpec,
+  interactionSockets,
+  atomicSpec,
   build,
 });

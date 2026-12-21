@@ -141,6 +141,58 @@ export const kineticParts = Object.freeze([
   }),
 ]);
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_gate_south_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 11.6 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 10.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 11.8 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_gate_north_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -11.6 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -10.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -11.8 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_portcullis_winch_control',
+    part: 'kp_inner_gate_portcullis',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 8.5, z: 1.8 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 8.5, z: 0.4 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 8.5, z: 2.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_east_customs_counter',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 12.6, y: 0.0, z: 0.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 14.0, y: 0.0, z: 0.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 12.2, y: 0.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_garrison_mezz_rest',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -14.0, y: 4.5, z: -3.6 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -14.0, y: 4.5, z: -5.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -14.0, y: 4.5, z: -3.4 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_storm_culvert_grate',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -4.6, y: 0.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -6.0, y: 0.75, z: 0.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -4.2, y: 0.0, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'gate_south_door', kind: 'door', socket: 'sock_gate_south_door', at: Object.freeze([0.0, 0.0, 10.0]) }),
+    Object.freeze({ id: 'gate_north_door', kind: 'door', socket: 'sock_gate_north_door', at: Object.freeze([0.0, 0.0, -10.0]) }),
+    Object.freeze({ id: 'portcullis_winch_control', kind: 'control', socket: 'sock_portcullis_winch_control', node: 'kp_inner_gate_portcullis', at: Object.freeze([0.0, 8.5, 0.0]) }),
+    Object.freeze({ id: 'east_customs_counter', kind: 'counter', socket: 'sock_east_customs_counter', at: Object.freeze([14.0, 0.0, 0.0]) }),
+    Object.freeze({ id: 'garrison_mezz_rest', kind: 'rest', socket: 'sock_garrison_mezz_rest', at: Object.freeze([-14.0, 4.5, -5.0]) }),
+    Object.freeze({ id: 'storm_culvert_grate', kind: 'water', socket: 'sock_storm_culvert_grate', at: Object.freeze([-6.0, 0.75, 0.0]) }),
+  ]),
+});
+
 export const roomKit = {
   slots: [
     {
@@ -826,6 +878,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     interiorMeta,
     glassPanes: [],
     clothParts: [],
@@ -854,6 +908,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
   build,

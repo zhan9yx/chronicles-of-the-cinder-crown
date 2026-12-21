@@ -11,8 +11,78 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ID = 'cx_palace_precinct_hall';
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_hall_bay_north',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -2.4 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -3.2 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -2.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_hall_bay_south',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 2.4 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 3.2 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 2.0 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_hall_bay_east',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.4, y: 0.2, z: 0.0 }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 3.2, y: 0.2, z: 0.0 }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 2.0, y: 0.2, z: 0.0 }), yaw: -Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_hall_center_medallion',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 1.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 0.4 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 1.2 }), yaw: 0 }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'port_hall_bay_north', kind: 'door', socket: 'sock_hall_bay_north', at: Object.freeze([0.0, 0.2, -3.7]) }),
+    Object.freeze({ id: 'port_hall_bay_south', kind: 'door', socket: 'sock_hall_bay_south', at: Object.freeze([0.0, 0.2, 3.7]) }),
+    Object.freeze({ id: 'port_hall_bay_east', kind: 'door', socket: 'sock_hall_bay_east', at: Object.freeze([3.7, 0.2, 0.0]) }),
+    Object.freeze({
+      id: 'port_hall_center_medallion',
+      kind: 'display',
+      socket: 'sock_hall_center_medallion',
+      at: Object.freeze([0.0, 0.2, 0.0]),
+      accepts: Object.freeze(['artifact']),
+      clearanceM: Object.freeze([0.6, 0.6, 0.6]),
+    }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['trim_standard']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'main_zone', floorId: 0, kind: 'hall', x: 0, z: 0, hx: 3.5, hz: 3.5, floorY: 0, ceiling: 3.5 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'main_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'ashlar' }),
+  ]),
+});
 
 export const complexMeta = Object.freeze({
   planId: 'palace_precinct',
@@ -368,6 +438,38 @@ function build(options = {}) {
   boxM(-0.24, 3.5, -0.24, 0.24, 3.64, 0.24, pal.bronzeDark, 1);
   }
 
+  if (lod === 0) {
+    const proxy = {
+      dimX: g.dimX,
+      dimY: g.dimY,
+      dimZ: g.dimZ,
+      box(ax, ay, az, bx, by, bz, col) {
+        const x0 = Math.max(0, Math.min(ax, bx));
+        const x1 = Math.min(g.dimX - 1, Math.max(ax, bx));
+        const y0 = Math.max(0, Math.min(ay, by));
+        const y1 = Math.min(g.dimY - 1, Math.max(ay, by));
+        const z0 = Math.max(0, Math.min(az, bz));
+        const z1 = Math.min(g.dimZ - 1, Math.max(az, bz));
+        for (let y = y0; y <= y1; y += 1) {
+          for (let z = z0; z <= z1; z += 1) {
+            for (let x = x0; x <= x1; x += 1) {
+              if (g.get(x, y, z) !== 0) g.set(x, y, z, col, 1);
+            }
+          }
+        }
+      },
+    };
+    const stamp = wallFrame(proxy, 'rear', 5);
+    steppedPier(stamp, {
+      center: 6,
+      base: 7,
+      spring: 29,
+      half: 2,
+      stone: pal.stonePlinth,
+      trim: pal.goldMain,
+    });
+  }
+
   options?.inspectGrid?.(g, 'root');
 
   const handle = buildCraftAssetHandle(ID, g, { lodLevel: 0 });
@@ -375,6 +477,9 @@ function build(options = {}) {
   handle.groundOffsetY = 0;
   handle.complexMeta = complexMeta;
   handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return handle;
 }
 
@@ -385,5 +490,8 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build,
 });

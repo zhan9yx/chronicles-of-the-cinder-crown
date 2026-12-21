@@ -64,36 +64,92 @@ export const hydraulicSlots = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
+  zoneId: 'Zone F',
+  landmarkRef: 'L17',
+  tierRange: Object.freeze(['Tier 4']),
+  structuralBayM: 4.0,
+  nominalFootprintM: Object.freeze({ width: 64, depth: 48, height: 12 }),
+  origin: 'bottom_center',
+  dryHydraulic: true,
+  hasKineticParts: false,
+  closedShellDryBasins: true,
+  hasStaticWaterVoxels: false,
+  uniqueTemplateCount: 5,
+  instanceCount: 15,
+  basinContainers: Object.freeze({
+    port_plaza_basin_west: 'fc_civic_plaza_reflecting_basin_w',
+    port_plaza_basin_east: 'fc_civic_plaza_reflecting_basin_e',
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_plaza_south_approach',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 25.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 24.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 25.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_plaza_center_rostrum',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.25, z: -1.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.25, z: 0.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.25, z: -1.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_plaza_basin_west',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -16.0, y: 2.0, z: 5.8 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -16.0, y: 2.25, z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -16.0, y: 2.0, z: 5.8 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_plaza_basin_east',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 2.0, z: 5.8 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 2.25, z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 2.0, z: 5.8 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_plaza_north_temple_dais',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.5, z: -22.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.5, z: -24.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.5, z: -22.5 }), yaw: Math.PI }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'port_plaza_south_approach',
-      kind: 'approach',
+      kind: 'clue',
+      socket: 'sock_plaza_south_approach',
       at: Object.freeze([0.0, 0.0, 24.0]),
     }),
     Object.freeze({
       id: 'port_plaza_center_rostrum',
-      kind: 'rostrum',
+      kind: 'station',
+      domain: 'civic_oratory',
+      socket: 'sock_plaza_center_rostrum',
       at: Object.freeze([0.0, 3.25, 0.0]),
     }),
     Object.freeze({
       id: 'port_plaza_basin_west',
-      kind: 'hydraulic_basin',
-      containerId: 'fc_civic_plaza_reflecting_basin_w',
+      kind: 'water',
+      socket: 'sock_plaza_basin_west',
       at: Object.freeze([-16.0, 2.25, 0.0]),
     }),
     Object.freeze({
       id: 'port_plaza_basin_east',
-      kind: 'hydraulic_basin',
-      containerId: 'fc_civic_plaza_reflecting_basin_e',
+      kind: 'water',
+      socket: 'sock_plaza_basin_east',
       at: Object.freeze([16.0, 2.25, 0.0]),
     }),
     Object.freeze({
       id: 'port_plaza_north_temple_dais',
-      kind: 'approach',
+      kind: 'clue',
+      socket: 'sock_plaza_north_temple_dais',
       at: Object.freeze([0.0, 3.5, -24.0]),
     }),
   ]),
@@ -159,6 +215,11 @@ export const moduleMeta = Object.freeze({
     brass: 'Entablature frieze inlay, ridge finials, reflecting basin inlet spouts, and compass mosaic rings',
     emissive_rune: 'Warm amber ceremonial braziers and recessed colonnade arcade lanterns',
   }),
+  hydraulicSlots,
+  kineticParts,
+  interactionSockets,
+  megacitySpec,
+  atomicSpec,
 });
 
 export const spec = Object.freeze({
@@ -182,6 +243,8 @@ export const spec = Object.freeze({
   hasKineticParts: false,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
   moduleMeta,
 });
@@ -923,6 +986,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
       dryHydraulic: true,
       hydraulicSlots,
       kineticParts,
+      interactionSockets,
+      megacitySpec,
       atomicSpec,
       moduleMeta,
       stats,
@@ -972,6 +1037,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     moduleMeta,
     glassPanes: [],

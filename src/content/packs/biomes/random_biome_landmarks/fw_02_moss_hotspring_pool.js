@@ -66,26 +66,6 @@ const POOL_CAVITY = Object.freeze({
   }),
   min: localPos(36, FLOOR_VY, 34),
   max: localPos(93, RIM_VY, 83),
-  liveShaderWater: true,
-});
-
-const WATER_CAVITIES = Object.freeze([POOL_CAVITY]);
-
-const WATER_BASIN = Object.freeze({
-  id: 'moss_hotspring_travertine_basin',
-  kind: 'geothermal_hot_pool',
-  floorY: r4(FLOOR_VY * VOXEL_SIZE),
-  rimY: r4(RIM_VY * VOXEL_SIZE),
-  waterY: r4(WATER_VY * VOXEL_SIZE),
-  freeboard: r4((RIM_VY - WATER_VY) * VOXEL_SIZE),
-  outlet: localPos(CX, WATER_VY, 102),
-  bedY: r4(FLOOR_VY * VOXEL_SIZE),
-  lipY: r4(RIM_VY * VOXEL_SIZE),
-  surfaceY: r4(WATER_VY * VOXEL_SIZE),
-  boundsVoxels: POOL_CAVITY.boundsVoxels,
-  min: POOL_CAVITY.min,
-  max: POOL_CAVITY.max,
-  liveShaderWater: true,
 });
 
 export const interiorMeta = Object.freeze({
@@ -95,7 +75,6 @@ export const interiorMeta = Object.freeze({
     r3((58 - RIM_VY) * VOXEL_SIZE),
   ]),
   rooms: Object.freeze([]),
-  waterCavities: WATER_CAVITIES,
   hasSubmergedPebbleBenches: true,
   hasGeothermalSteamFissures: true,
 });
@@ -121,7 +100,7 @@ export const kineticMetadata = Object.freeze([
 
 export const spec = Object.freeze({
   id: ITEM_ID,
-  name: '苔石温泉池',
+  name: 'Moss-Rimmed Travertine Hot Pool',
   nameZh: '苔石温泉池',
   nameEn: 'Moss-Rimmed Travertine Hot Pool',
   archetype: 'BiomeAndLandformBase',
@@ -129,7 +108,7 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   grade: 0,
   standard: 'flora_and_landforms',
-  waterBasin: WATER_BASIN,
+  hasStaticWaterVoxels: false,
   dimensionsMeters: Object.freeze({
     width: r3(120 * VOXEL_SIZE),
     height: r3(60 * VOXEL_SIZE),
@@ -452,12 +431,84 @@ export function build(options = {}) {
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
+    fluidContainers,
+    fluidSources,
+    weatherCurtainSpec,
+    interactionSockets,
+    atomicSpec,
     kineticParts,
     kineticMetadata,
     groundOffsetY: 0,
   });
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'moss_hotspring_dry_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 8600,
+    spillRimY: 0.95,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([Object.freeze({ id: 'open_top', kind: 'open_top', localPos: Object.freeze({ x: 0, y: 0.95, z: 0 }) })]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'hotspring_bamboo_spout_inlet',
+    kind: 'geothermal_spout',
+    thicknessM: 0.65,
+    aeratedCore: true,
+    flowVelocityMps: 1.85,
+    causticDepthAbsorption: 0.42,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ x: 0, y: 0.8, z: -0.9 }),
+      Object.freeze({ x: 0.35, y: 0.8, z: -0.4 }),
+    ]),
+  }),
+]);
+
+export const weatherCurtainSpec = Object.freeze({
+  everydayProfile: Object.freeze({
+    fogDensity: 0.032,
+    mistLayerHeightM: 2.1,
+    sprayIntensity: 0.48,
+    windDriftMps: 0.8,
+  }),
+  anomalyOverrideSpec: Object.freeze({
+    eventGated: true,
+    defaultActive: false,
+    anomalyKind: 'geothermal_sulfur_surge',
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_hotspring_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.95, z: 1.4 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.8, z: 0.6 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.95, z: 1.7 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_hotspring_rest_bench',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.9, y: 0.95, z: 0.2 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.25, y: 0.65, z: 0.2 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.6, y: 0.95, z: 0.2 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'hotspring_water', kind: 'water', socket: 'sock_hotspring_water', at: Object.freeze([0, 0.8, 0.6]) }),
+    Object.freeze({ id: 'hotspring_rest_bench', kind: 'rest', socket: 'sock_hotspring_rest_bench', at: Object.freeze([-1.25, 0.65, 0.2]) }),
+  ]),
+});
 
 export const buildFw02MossHotspringPool = build;
 export default build;

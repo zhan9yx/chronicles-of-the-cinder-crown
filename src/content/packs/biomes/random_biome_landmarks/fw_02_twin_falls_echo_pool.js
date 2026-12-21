@@ -58,7 +58,6 @@ const PLUNGE_POOL_BASIN = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 36, y0: 5, z0: 54, x1: 148, y1: 15, z1: 102 }),
   min: localPos(36, 5, 54),
   max: localPos(149, 16, 103),
-  liveShaderWater: true,
 });
 
 const WEST_CASCADE_CHUTE = Object.freeze({
@@ -70,7 +69,6 @@ const WEST_CASCADE_CHUTE = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 50, y0: 14, z0: 38, x1: 62, y1: 102, z1: 52 }),
   min: localPos(50, 14, 38),
   max: localPos(63, 103, 53),
-  liveShaderWater: true,
 });
 
 const EAST_CASCADE_CHUTE = Object.freeze({
@@ -82,7 +80,6 @@ const EAST_CASCADE_CHUTE = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 122, y0: 14, z0: 38, x1: 134, y1: 102, z1: 52 }),
   min: localPos(122, 14, 38),
   max: localPos(135, 103, 53),
-  liveShaderWater: true,
 });
 
 export const interiorMeta = Object.freeze({
@@ -91,11 +88,6 @@ export const interiorMeta = Object.freeze({
   rooms: Object.freeze([]),
   stairs: Object.freeze([]),
   doors: Object.freeze([]),
-  waterCavities: Object.freeze([
-    PLUNGE_POOL_BASIN,
-    WEST_CASCADE_CHUTE,
-    EAST_CASCADE_CHUTE,
-  ]),
 });
 
 export const kineticMetadata = Object.freeze({
@@ -108,10 +100,10 @@ export const kineticMetadata = Object.freeze({
 
 export const spec = Object.freeze({
   id: ITEM_ID,
-  name: '双瀑回音潭',
+  name: 'Twin-Cascade Echo Plunge Pool',
   nameZh: '双瀑回音潭',
   nameEn: 'Twin-Cascade Echo Plunge Pool',
-  lore: '层叠青板岩与挂苔灰岩构成的半圆剧场式崖壁，左右深凿双道跌水岩槽夹峙中央钟乳回音石窟，下承干凿新月形深潭与湿滑河卵巨石，潭口泄水岩槛铺设风化汀步石，崖畔簇生雾润蕨丛与峭壁盘松。',
+  lore: 'Amphitheater cliff of mossy slate framing twin carved cascade chutes and a central stalactite echo grotto above a dry crescent plunge-pool basin.',
   category: 'biome_wonder',
   archetype: 'BiomeAndLandformBase',
   baseClass: 'BiomeAndLandformBase',
@@ -123,7 +115,7 @@ export const spec = Object.freeze({
   voxelSize: VOXEL_SIZE,
   voxelSizeMeters: VOXEL_SIZE,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: PLUNGE_POOL_BASIN,
+  hasStaticWaterVoxels: false,
   tags: Object.freeze(['biome_wonder', 'waterfall', 'plunge_pool', 'echo_grotto', 'cliff', 'landmark']),
 });
 
@@ -419,11 +411,95 @@ export function build(options = {}) {
     spec,
     facadePlan,
     interiorMeta,
+    fluidContainers,
+    fluidSources,
+    weatherCurtainSpec,
+    interactionSockets,
+    atomicSpec,
     kineticMetadata,
     kineticParts: Object.freeze([]),
-    waterFeatures,
     groundOffsetY: 0,
   });
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'twin_falls_dry_plunge_pool',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 24500,
+    spillRimY: 0.75,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([Object.freeze({ id: 'open_top', kind: 'open_top', localPos: Object.freeze({ x: 0, y: 0.75, z: 0.9 }) })]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'west_echo_waterfall_sheet',
+    kind: 'waterfall_sheet',
+    thicknessM: 0.95,
+    aeratedCore: true,
+    flowVelocityMps: 3.6,
+    causticDepthAbsorption: 0.56,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ x: -1.8, y: 0.61, z: -0.4 }),
+      Object.freeze({ x: -1.4, y: 0.61, z: 0.2 }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'east_echo_waterfall_sheet',
+    kind: 'waterfall_sheet',
+    thicknessM: 0.95,
+    aeratedCore: true,
+    flowVelocityMps: 3.6,
+    causticDepthAbsorption: 0.56,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ x: 1.8, y: 0.61, z: -0.4 }),
+      Object.freeze({ x: 1.4, y: 0.61, z: 0.2 }),
+    ]),
+  }),
+]);
+
+export const weatherCurtainSpec = Object.freeze({
+  everydayProfile: Object.freeze({
+    fogDensity: 0.028,
+    mistLayerHeightM: 2.6,
+    sprayIntensity: 0.78,
+    windDriftMps: 1.6,
+  }),
+  anomalyOverrideSpec: Object.freeze({
+    eventGated: true,
+    defaultActive: false,
+    anomalyKind: 'echo_grotto_resonance_surge',
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_plunge_pool_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.75, z: 1.9 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.61, z: 1.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.75, z: 2.2 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_echo_grotto_clue',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.75, z: -0.3 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 1.25, z: -0.9 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.75, z: 0.1 }), yaw: 0 }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'plunge_pool_water', kind: 'water', socket: 'sock_plunge_pool_water', at: Object.freeze([0, 0.61, 1.0]) }),
+    Object.freeze({ id: 'echo_grotto_clue', kind: 'clue', socket: 'sock_echo_grotto_clue', at: Object.freeze([0, 1.25, -0.9]) }),
+  ]),
+});
 
 export default build;

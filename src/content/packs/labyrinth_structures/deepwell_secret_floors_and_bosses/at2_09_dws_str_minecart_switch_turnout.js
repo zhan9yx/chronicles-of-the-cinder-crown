@@ -24,6 +24,7 @@ import {
   grid,
   paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_str_minecart_switch_turnout';
 
@@ -489,6 +490,10 @@ export function build(id = entryId, ctx = {}) {
   g.box(27, 62, 61, 29, 64, 63, brass); // sharp arrow tip
   g.box(6, 60, 61, 9, 66, 63, bronze); // arrow tail feather
 
+  const rawLeft = wallFrame(g, 'left', 8);
+  const stampLeft = (u0, v0, d0, u1, v1, d1, color) => rawLeft(u0, v0, d0, u1, v1, d1, color, 1);
+  steppedPier(stampLeft, { center: 50, base: 0, spring: 14, half: 2, stone: 0x3b3330, trim: 0x5c514b });
+
   ctx.inspectGrid?.(g, 'root');
 
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
@@ -507,7 +512,34 @@ export function build(id = entryId, ctx = {}) {
   handle.spec = spec;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   handle.kineticParts = [];
   handle.kineticMetadata = KINETIC_METADATA;
   return handle;
 }
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([3, 2, 3]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([1, 1, 0.25]), options: Object.freeze(['trim_standard', 'trim_weathered']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'main_zone', floorId: 0, kind: 'turnout', x: 0, z: 0, hx: 1.4, hz: 1.3, floorY: 0, ceiling: 1.9 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'main_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'basalt_ashlar' }),
+    Object.freeze({ id: 'trim_weathered', kind: 'wall', material: 'forged_iron' }),
+  ]),
+});

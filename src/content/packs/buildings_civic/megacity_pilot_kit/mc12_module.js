@@ -64,35 +64,74 @@ export const hydraulicSlots = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
+  tierRange: Object.freeze(['Tier 1', 'Tier 2', 'Tier 3']),
+  zoneIds: Object.freeze(['Zone B', 'Zone D', 'Zone E']),
+  landmarkIds: Object.freeze(['L06', 'L07', 'L13', 'L16']),
+  nominalFootprintM: Object.freeze({ width: 16, depth: 16, height: 16 }),
+  origin: 'bottom_center',
+  dryHydraulic: true,
+  hasKineticParts: false,
+  hasStaticWaterVoxels: false,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_inn_south_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 3.5, y: 0.5, z: 6.75 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 3.5, y: 0.5, z: 6.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 3.5, y: 0.5, z: 7.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_courtyard_service_gate',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.5, z: -6.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.5, z: -7.25 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.5, z: -6.25 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_courtyard_assay_basin',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.5, z: -2.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.5, z: -2.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.5, z: -1.75 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_inn_taproom_counter',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -2.25, y: 0.5, z: -1.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -3.0, y: 0.5, z: -1.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -2.0, y: 0.5, z: -1.0 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'port_inn_south_portal',
       kind: 'door',
+      socket: 'sock_inn_south_portal',
       at: Object.freeze([3.5, 0.5, 5.5]),
     }),
     Object.freeze({
       id: 'port_courtyard_service_gate',
       kind: 'door',
+      socket: 'sock_courtyard_service_gate',
       at: Object.freeze([4.0, 0.5, -7.75]),
     }),
     Object.freeze({
       id: 'port_courtyard_assay_basin',
-      kind: 'hydraulic_inlet',
-      slotId: 'fc_guildhouse_courtyard_basin',
+      kind: 'water',
+      socket: 'sock_courtyard_assay_basin',
       at: Object.freeze([4.0, 1.1, -4.0]),
     }),
     Object.freeze({
       id: 'port_inn_taproom_counter',
       kind: 'counter',
+      socket: 'sock_inn_taproom_counter',
       at: Object.freeze([-3.5, 0.5, -1.0]),
     }),
   ]),
-  hydraulicSlots,
-  kineticParts,
 });
 
 export const moduleMeta = Object.freeze({
@@ -110,6 +149,9 @@ export const moduleMeta = Object.freeze({
   semanticMaterials: SEMANTIC_MATERIAL_IDS,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
+  atomicSpec,
 });
 
 export const spec = Object.freeze({
@@ -128,6 +170,8 @@ export const spec = Object.freeze({
   hasKineticParts: false,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
 });
 
@@ -568,6 +612,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
     hasKineticParts: false,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     moduleMeta,
     metadata: moduleMeta,
@@ -575,6 +621,10 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
     glassPanes: Object.freeze([]),
     clothParts: Object.freeze([]),
   });
+
+  handle.interactionSockets = interactionSockets;
+  handle.megacitySpec = megacitySpec;
+  handle.atomicSpec = atomicSpec;
 
   handle.parts = Object.freeze([
     Object.freeze({

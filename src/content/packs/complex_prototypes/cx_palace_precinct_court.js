@@ -12,6 +12,7 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const MODULE_ID = 'cx_palace_precinct_court';
 
@@ -365,8 +366,83 @@ function buildCourtGrid(lodLevel) {
   const clearX1 = Math.min(dimX - 1, Math.round(6.8 / vs) - 1);
   g.clearBox(clearX0, floorTopY + 1, 0, clearX1, dimY - 1, dimZ - 1);
 
+  // LOD0 portal-safe ArchitecturalRelief pilasters flanking the east/west side dwarf walls (mat = 1)
+  if (lod === 0) {
+    const stoneCol = paint('ashlar', 0xd2c7b4);
+    const trimCol = paint('ashlar', 0xebe5da);
+    const westStamp = wallFrame(g, 'left', 4);
+    const eastStamp = wallFrame(g, 'right', 75);
+    for (const c of [20, 60]) {
+      steppedPier(westStamp, { center: c, base: 5, spring: 20, half: 2, stone: stoneCol, trim: trimCol });
+      steppedPier(eastStamp, { center: c, base: 5, spring: 20, half: 2, stone: stoneCol, trim: trimCol });
+    }
+  }
+
   return g;
 }
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_north_court_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -2.2 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -3.8 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -1.8 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_south_court_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 2.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 3.8 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 1.8 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_west_ceremonial_urn',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -2.2, y: 0.2, z: 0.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -3.36, y: 0.54, z: 0.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.8, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_east_ceremonial_urn',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.2, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 3.36, y: 0.54, z: 0.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.8, y: 0.2, z: 0.0 }), yaw: -Math.PI / 2 }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'north_court_portal', kind: 'door', socket: 'sock_north_court_portal', at: Object.freeze([0.0, 0.2, -3.8]) }),
+    Object.freeze({ id: 'south_court_portal', kind: 'door', socket: 'sock_south_court_portal', at: Object.freeze([0.0, 0.2, 3.8]) }),
+    Object.freeze({ id: 'west_ceremonial_urn', kind: 'clue', socket: 'sock_west_ceremonial_urn', at: Object.freeze([-3.36, 0.54, 0.0]) }),
+    Object.freeze({ id: 'east_ceremonial_urn', kind: 'clue', socket: 'sock_east_ceremonial_urn', at: Object.freeze([3.36, 0.54, 0.0]) }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['court_axis_plan']) }),
+    Object.freeze({ id: 'court_balustrade_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['marble_relief', 'sandstone_relief']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'court_axis_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'ceremonial_court', floorId: 0, kind: 'court', x: 0, z: 0, hx: 3.5, hz: 3.5, floorY: 0, ceiling: 3.6 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'target_court', kind: 'court', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'court_balustrade_trim', roomId: 'ceremonial_court' }),
+      ]),
+    }),
+    Object.freeze({ id: 'marble_relief', kind: 'wall', material: 'marble_relief' }),
+    Object.freeze({ id: 'sandstone_relief', kind: 'wall', material: 'sandstone_relief' }),
+  ]),
+});
 
 export default Object.freeze({
   id: MODULE_ID,
@@ -375,6 +451,9 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta: COMPLEX_META,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build(options = {}) {
     const rawLod = options?.lod ?? options?.lodLevel ?? 0;
     const lod = Number.isFinite(rawLod) ? (rawLod >= 2 ? 2 : rawLod >= 1 ? 1 : 0) : 0;
@@ -384,6 +463,10 @@ export default Object.freeze({
     const handle = buildCraftAssetHandle(MODULE_ID, g, { lodLevel: 0 });
     handle.groundOffsetY = 0;
     handle.complexMeta = COMPLEX_META;
+    handle.kineticParts = Object.freeze([]);
+    handle.interactionSockets = interactionSockets;
+    handle.atomicSpec = atomicSpec;
+    handle.roomKit = roomKit;
     return handle;
   },
 });

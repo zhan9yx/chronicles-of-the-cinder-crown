@@ -176,6 +176,57 @@ export const fluidSources = Object.freeze([]);
 export const hydroRotors = Object.freeze([]);
 export const kineticParts = Object.freeze([]);
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_hotel_main_portal_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 16.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 15.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 16.8 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_courtyard_fountain_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 2.6 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.25, z: 1.6 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 2.8 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_fountain_drain_valve',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 2.7 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.25, z: 1.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 2.9 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_bath_cistern_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -9.8 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.5, z: -12.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -9.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_west_shop_counter',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -10.6, y: 0.0, z: 6.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -12.0, y: 0.0, z: 6.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -10.2, y: 0.0, z: 6.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_merchant_suite_rest',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 8.0, z: 1.6 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 8.0, z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 8.0, z: 1.8 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'hotel_main_portal_door', kind: 'door', socket: 'sock_hotel_main_portal_door', at: Object.freeze([0.0, 0.0, 15.0]) }),
+    Object.freeze({ id: 'courtyard_fountain_water', kind: 'water', socket: 'sock_courtyard_fountain_water', at: Object.freeze([0.0, 1.25, 0.0]) }),
+    Object.freeze({ id: 'fountain_drain_valve', kind: 'control', socket: 'sock_fountain_drain_valve', at: Object.freeze([0.0, 0.25, 1.5]) }),
+    Object.freeze({ id: 'bath_cistern_water', kind: 'water', socket: 'sock_bath_cistern_water', at: Object.freeze([0.0, 1.5, -12.0]) }),
+    Object.freeze({ id: 'west_shop_counter', kind: 'counter', socket: 'sock_west_shop_counter', at: Object.freeze([-12.0, 0.0, 6.0]) }),
+    Object.freeze({ id: 'merchant_suite_rest', kind: 'rest', socket: 'sock_merchant_suite_rest', at: Object.freeze([0.0, 8.0, 0.0]) }),
+  ]),
+});
+
 export const roomKit = {
   slots: [
     { id: 'shell', kind: 'plan', at: [0, 0, 0], yaw: 0, sizeM: [40, 20, 32], options: ['courtyard_hotel_plan'] },
@@ -813,6 +864,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     glassPanes: [],
     clothParts: [],
     get disposed() { return disposed; },
@@ -837,6 +890,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
   build,

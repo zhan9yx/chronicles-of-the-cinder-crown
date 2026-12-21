@@ -51,29 +51,73 @@ export const hydraulicSlots = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
+  tierRange: Object.freeze(['Tier 1', 'Tier 2']),
+  zoneIds: Object.freeze(['Zone B', 'Zone C', 'Zone D']),
+  landmarkRef: 'L07',
+  structuralBayM: 4.0,
+  nominalFootprintM: Object.freeze({ width: 12, depth: 10, height: 12 }),
+  origin: 'bottom_center',
+  interiorDepth: 'FULL_INTERIOR',
+  dryHydraulic: false,
+  hasKineticParts: false,
+  hasStaticWaterVoxels: false,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_shophouse_front_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.25, z: 3.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.25, z: 2.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.25, z: 3.75 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_shophouse_west_counter',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -3.625, y: 0.25, z: 4.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -3.625, y: 0.25, z: 3.25 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -3.625, y: 0.25, z: 4.25 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_shophouse_east_counter',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 3.625, y: 0.25, z: 4.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 3.625, y: 0.25, z: 3.25 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 3.625, y: 0.25, z: 4.25 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_shophouse_sign_plaque',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -2.0, y: 0.25, z: 4.875 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -2.0, y: 0.25, z: 4.625 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -2.0, y: 0.25, z: 5.0 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'port_shophouse_front_door',
       kind: 'door',
+      socket: 'sock_shophouse_front_door',
       at: Object.freeze([0.0, 0.25, 2.25]),
     }),
     Object.freeze({
       id: 'port_shophouse_west_counter',
       kind: 'counter',
+      socket: 'sock_shophouse_west_counter',
       at: Object.freeze([-3.625, 0.25, 2.75]),
     }),
     Object.freeze({
       id: 'port_shophouse_east_counter',
       kind: 'counter',
+      socket: 'sock_shophouse_east_counter',
       at: Object.freeze([3.625, 0.25, 2.75]),
     }),
     Object.freeze({
       id: 'port_shophouse_sign_plaque',
       kind: 'text',
+      socket: 'sock_shophouse_sign_plaque',
       at: Object.freeze([-2.0, 4.75, 4.875]),
     }),
   ]),
@@ -118,6 +162,9 @@ export const moduleMeta = Object.freeze({
     brass: 'Hanging shop sign emblem, arcade lantern cap, and ridge finial',
     emissive_rune: 'Warm amber lit shopfront windows, 2F shuttered windows, dormer glass, and hanging arcade lantern',
   }),
+  interactionSockets,
+  megacitySpec,
+  atomicSpec,
 });
 
 export const spec = Object.freeze({
@@ -141,6 +188,8 @@ export const spec = Object.freeze({
   hasKineticParts: false,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
   moduleMeta,
 });
@@ -539,6 +588,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
     dryHydraulic: false,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     moduleMeta,
   };
@@ -581,6 +632,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     moduleMeta,
     glassPanes: [],

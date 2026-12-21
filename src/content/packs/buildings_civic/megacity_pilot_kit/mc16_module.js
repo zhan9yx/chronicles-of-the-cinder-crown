@@ -48,29 +48,65 @@ export const hydraulicSlots = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
+  zoneIds: Object.freeze(['Zone F']),
+  landmarkIds: Object.freeze(['L17']),
+  tierRange: Object.freeze(['Tier 4']),
+  nominalFootprintM: Object.freeze({ width: 40, depth: 32, height: 36 }),
+  origin: 'bottom_center',
+  uniqueSubGrids: 4,
+  instancedParts: 14,
+  dryHydraulic: false,
+  hasKineticParts: false,
+  hasStaticWaterVoxels: false,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_civic_hall_south_portico',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 16.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 15.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 13.0 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_civic_hall_north_portico',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -16.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: -15.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: -13.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_civic_hall_rotunda_dais',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 1.8 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 1.8 }), yaw: Math.PI }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'port_civic_hall_south_portico',
       kind: 'door',
+      socket: 'sock_civic_hall_south_portico',
       at: Object.freeze([0.0, 1.0, 15.0]),
     }),
     Object.freeze({
       id: 'port_civic_hall_north_portico',
       kind: 'door',
+      socket: 'sock_civic_hall_north_portico',
       at: Object.freeze([0.0, 1.0, -15.0]),
     }),
     Object.freeze({
       id: 'port_civic_hall_rotunda_dais',
       kind: 'station',
+      domain: 'civic_assembly',
+      socket: 'sock_civic_hall_rotunda_dais',
       at: Object.freeze([0.0, 1.0, 0.0]),
     }),
   ]),
-  hydraulicSlots,
-  kineticParts,
 });
 
 export const moduleMeta = Object.freeze({
@@ -88,6 +124,9 @@ export const moduleMeta = Object.freeze({
   semanticMaterials: SEMANTIC_MATERIAL_IDS,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
+  atomicSpec,
 });
 
 export const spec = Object.freeze({
@@ -106,6 +145,8 @@ export const spec = Object.freeze({
   hasKineticParts: false,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
 });
 
@@ -816,6 +857,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
     hasKineticParts: false,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: Object.freeze([]),
     clothParts: Object.freeze([]),

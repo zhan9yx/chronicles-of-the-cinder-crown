@@ -60,13 +60,20 @@ export const hydraulicSlots = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
+  zone: 'Outer Perimeter',
+  landmarkSlot: 'L20',
+  tierRange: Object.freeze(['Tier 0', 'Tier 2', 'Tier 3', 'Tier 5']),
+  structuralBayM: 4.0,
+  bayCountX: 8,
+  nominalFootprintM: Object.freeze({ width: 32, depth: 6, height: 14 }),
+  origin: 'bottom_center',
   dryHydraulic: false,
   hasKineticParts: false,
-  ports: Object.freeze([
+  hasStaticWaterVoxels: false,
+  mateSockets: Object.freeze([
     Object.freeze({
       id: 'port_ridge_wall_mate_west',
       kind: 'wall_mate',
@@ -79,24 +86,78 @@ export const atomicSpec = Object.freeze({
       axis: '+x',
       at: Object.freeze([16.0, 9.5, 0.0]),
     }),
+  ]),
+  hydraulicSlots,
+  kineticParts,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_watchtower_signal_brazier',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 4.375, y: 12.9375, z: 1.4 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.375, y: 13.4375, z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.375, y: 12.9375, z: 1.8 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_farmstead_annex_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 11.5, y: 0.0, z: 4.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 11.5, y: 1.0, z: 2.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 11.5, y: 0.0, z: 4.6 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_bastion_postern_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 4.375, y: 0.0, z: 4.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.375, y: 1.0, z: 2.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.375, y: 0.0, z: 4.6 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_ridge_wall_mate_west',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -14.5, y: 9.5, z: 0.0 }), yaw: -Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -16.0, y: 9.5, z: 0.0 }), yaw: -Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -14.0, y: 9.5, z: 0.0 }), yaw: Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_ridge_wall_mate_east',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 14.5, y: 9.5, z: 0.0 }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 16.0, y: 9.5, z: 0.0 }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 14.0, y: 9.5, z: 0.0 }), yaw: -Math.PI * 0.5 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'port_ridge_wall_mate_west',
+      kind: 'clue',
+      socket: 'sock_ridge_wall_mate_west',
+      at: Object.freeze([-16.0, 9.5, 0.0]),
+    }),
+    Object.freeze({
+      id: 'port_ridge_wall_mate_east',
+      kind: 'clue',
+      socket: 'sock_ridge_wall_mate_east',
+      at: Object.freeze([16.0, 9.5, 0.0]),
+    }),
     Object.freeze({
       id: 'port_watchtower_signal_brazier',
       kind: 'light',
+      socket: 'sock_watchtower_signal_brazier',
       at: Object.freeze([4.375, 13.4375, 0.0]),
     }),
     Object.freeze({
       id: 'port_farmstead_annex_door',
       kind: 'door',
+      socket: 'sock_farmstead_annex_door',
       at: Object.freeze([11.5, 1.0, 2.75]),
     }),
     Object.freeze({
       id: 'port_bastion_postern_door',
       kind: 'door',
+      socket: 'sock_bastion_postern_door',
       at: Object.freeze([4.375, 1.0, 2.5]),
     }),
   ]),
-  hydraulicSlots,
-  kineticParts,
 });
 
 export const moduleMeta = Object.freeze({
@@ -136,6 +197,11 @@ export const moduleMeta = Object.freeze({
     brass: 'Cast brass watchtower beacon collar, rain-hood trim, and ridge finial',
     emissive_rune: 'Warm amber glowing signal brazier fire, watchtower lookout glow, and shuttered farmstead windows',
   }),
+  hydraulicSlots,
+  kineticParts,
+  interactionSockets,
+  megacitySpec,
+  atomicSpec,
 });
 
 export const spec = Object.freeze({
@@ -160,6 +226,8 @@ export const spec = Object.freeze({
   hasKineticParts: false,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
   moduleMeta,
 });
@@ -924,6 +992,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
       dryHydraulic: false,
       hydraulicSlots,
       kineticParts,
+      interactionSockets,
+      megacitySpec,
       atomicSpec,
       moduleMeta,
       stats,
@@ -972,6 +1042,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     moduleMeta,
     glassPanes: [],

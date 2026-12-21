@@ -85,37 +85,84 @@ export const kineticParts = Object.freeze([
   }),
 ]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
+  zone: 'Zone F',
+  landmarkSlot: 'L20',
+  tier: 'Tier 5',
+  peakElevationMSL: 184.0,
+  nominalFootprintM: Object.freeze({ width: 48, depth: 40, height: 32 }),
+  origin: 'bottom_center',
+  dryHydraulic: true,
+  hasKineticParts: true,
+  closedShellDryCistern: true,
+  hasStaticWaterVoxels: false,
+  hydraulicRefs: Object.freeze({
+    port_keep_siege_cistern_catch: Object.freeze({ containerId: 'fc_keep_siege_cistern' }),
+    port_keep_siege_cistern_well: Object.freeze({ containerId: 'fc_keep_siege_cistern' }),
+  }),
+  hydraulicSlots,
+  kineticParts,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_keep_south_gatehouse',
+    part: 'kp_keep_gatehouse_portcullis',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.5, z: 18.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.5, z: 16.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.5, z: 18.6 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_keep_siege_cistern_catch',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 4.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.5, z: 2.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 4.4 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_keep_siege_cistern_well',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 3.6 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.5, z: 1.8 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 4.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_keep_donjon_hall_entry',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 2.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 0.2 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 2.4 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'port_keep_south_gatehouse',
-      kind: 'gate',
+      kind: 'door',
+      socket: 'sock_keep_south_gatehouse',
       node: 'kp_keep_gatehouse_portcullis',
       at: Object.freeze([0.0, 0.5, 16.0]),
     }),
     Object.freeze({
       id: 'port_keep_siege_cistern_catch',
-      kind: 'hydraulic_inlet',
-      containerId: 'fc_keep_siege_cistern',
+      kind: 'water',
+      socket: 'sock_keep_siege_cistern_catch',
       at: Object.freeze([0.0, 1.5, 2.5]),
     }),
     Object.freeze({
       id: 'port_keep_siege_cistern_well',
-      kind: 'hydraulic_draw',
-      containerId: 'fc_keep_siege_cistern',
+      kind: 'water',
+      socket: 'sock_keep_siege_cistern_well',
       at: Object.freeze([0.0, 1.5, 1.8]),
     }),
     Object.freeze({
       id: 'port_keep_donjon_hall_entry',
       kind: 'door',
+      socket: 'sock_keep_donjon_hall_entry',
       at: Object.freeze([0.0, 1.0, 0.2]),
     }),
   ]),
-  hydraulicSlots,
-  kineticParts,
 });
 
 export const moduleMeta = Object.freeze({
@@ -138,6 +185,9 @@ export const moduleMeta = Object.freeze({
   semanticMaterials: SEMANTIC_MATERIAL_IDS,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
+  atomicSpec,
 });
 
 export const spec = Object.freeze({
@@ -162,6 +212,8 @@ export const spec = Object.freeze({
   hasKineticParts: true,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
   moduleMeta,
 });
@@ -1219,6 +1271,12 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
       hasBakedAO: true,
       dryHydraulic: true,
       hasKineticParts: true,
+      hydraulicSlots,
+      kineticParts,
+      interactionSockets,
+      megacitySpec,
+      atomicSpec,
+      moduleMeta,
     },
     disposed: false,
     getObjectByName(targetName) {
@@ -1257,6 +1315,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
     hasKineticParts: true,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: Object.freeze([]),
     clothParts: Object.freeze([]),

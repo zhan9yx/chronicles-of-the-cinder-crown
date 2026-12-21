@@ -11,6 +11,7 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ID = 'cx_palace_precinct_arcade';
 
@@ -324,7 +325,76 @@ function buildArcadeDetailed(g, W, H, D, vs, lod) {
   // Stepped carved limestone courtyard cornice molding along +X eaves (x = 3.45..4.0m)
   boxM(3.45, 3.66, -4.0, 4.0, 3.84, 4.0, pal.stoneLight, 1);
   boxM(3.65, 3.84, -4.0, 4.0, 4.0, 4.0, pal.stoneWarm, 1);
+
+  if (lod === 0) {
+    const leftRelief = wallFrame(g, 'left', 4);
+    steppedPier(leftRelief, { center: 4, base: 2, spring: 30, half: 2, stone: pal.stoneBase, trim: pal.stoneLight });
+    steppedPier(leftRelief, { center: 75, base: 2, spring: 30, half: 2, stone: pal.stoneBase, trim: pal.stoneLight });
+  }
 }
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_arcade_walk_south',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 3.1 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 4.0 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 4.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_arcade_walk_north',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -3.1 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -4.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -4.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_arcade_courtyard_east',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 3.1, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.5, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_arcade_bronze_sconce',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.8, y: 0.2, z: -1.2 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -2.72, y: 2.38, z: -1.2 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.6, y: 0.2, z: -1.2 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'arcade_walk_south', kind: 'door', socket: 'sock_arcade_walk_south', at: Object.freeze([0.0, 0.2, 4.0]) }),
+    Object.freeze({ id: 'arcade_walk_north', kind: 'door', socket: 'sock_arcade_walk_north', at: Object.freeze([0.0, 0.2, -4.0]) }),
+    Object.freeze({ id: 'arcade_courtyard_east', kind: 'door', socket: 'sock_arcade_courtyard_east', at: Object.freeze([4.0, 0.2, 0.0]) }),
+    Object.freeze({ id: 'arcade_bronze_sconce', kind: 'light', socket: 'sock_arcade_bronze_sconce', at: Object.freeze([-2.72, 2.38, -1.2]) }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['trim_standard', 'trim_weathered']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'palace_arcade_zone', floorId: 0, kind: 'corridor', x: 0, z: 0, hx: 3.25, hz: 3.5, floorY: 0, ceiling: 3.55 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'palace_arcade_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'ashlar_stone' }),
+    Object.freeze({ id: 'trim_weathered', kind: 'wall', material: 'weathered_stone' }),
+  ]),
+});
 
 /**
  * Builds the 8m x 4m x 8m stackable palace courtyard arcade bay at the requested LOD.
@@ -347,6 +417,9 @@ function build(options = {}) {
   handle.groundOffsetY = 0;
   handle.complexMeta = complexMeta;
   handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return handle;
 }
 
@@ -357,5 +430,8 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build,
 });

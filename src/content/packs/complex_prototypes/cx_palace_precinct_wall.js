@@ -13,6 +13,7 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ENTRY_ID = 'cx_palace_precinct_wall';
 
@@ -276,17 +277,76 @@ function build(options = {}) {
     buildInnerParapetAndGuardRack(m, pal, lod);
   }
 
+  if (lod === 0) {
+    const rawFront = wallFrame(g, 'front', 35);
+    const stampFront = (u0, v0, d0, u1, v1, d1, color) => rawFront(u0, v0, d0, u1, v1, d1, color, 1);
+    steppedPier(stampFront, { center: 14, base: 3, spring: 23, half: 2, stone: pal.sandstoneAshlar, trim: pal.limestoneLight });
+    steppedPier(stampFront, { center: 65, base: 3, spring: 23, half: 2, stone: pal.sandstoneAshlar, trim: pal.limestoneLight });
+  }
+
   options?.inspectGrid?.(g, 'root');
 
   const handle = buildCraftAssetHandle(ENTRY_ID, g, { lodLevel: 0 });
   handle.groundOffsetY = 0;
   handle.complexMeta = COMPLEX_META;
   handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   if (handle.object3D) {
     handle.object3D.name = ENTRY_ID;
   }
   return handle;
 }
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'wall_west_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -4.5, y: 0.3, z: 0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -4.0, y: 0.3, z: 0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -3.0, y: 0.3, z: 0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'wall_east_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 3.0, y: 0.3, z: 0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 4.0, y: 0.3, z: 0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 4.5, y: 0.3, z: 0 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'wall_west_portal', kind: 'door', socket: 'wall_west_portal', at: Object.freeze([-4.0, 0.3, 0]) }),
+    Object.freeze({ id: 'wall_east_portal', kind: 'door', socket: 'wall_east_portal', at: Object.freeze([4.0, 0.3, 0]) }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 4]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['trim_standard', 'trim_weathered']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'main_zone', floorId: 0, kind: 'wall', x: 0, z: 0, hx: 3.5, hz: 1.5, floorY: 0, ceiling: 3.6 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'main_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'sandstone_ashlar' }),
+    Object.freeze({ id: 'trim_weathered', kind: 'wall', material: 'granite_ashlar' }),
+  ]),
+});
 
 export default Object.freeze({
   id: ENTRY_ID,
@@ -295,5 +355,8 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta: COMPLEX_META,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build,
 });

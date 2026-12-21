@@ -13,6 +13,7 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, archRing } from '../../../core/ArchitecturalRelief.js';
 
 const ENTRY_ID = 'cx_palace_precinct_corner';
 
@@ -381,8 +382,97 @@ function buildCornerTowerGrid(lod) {
     boxM(g, vs, 6.12, 1.97, 7.12, 6.28, 2.13, 7.22, pal.brassMuted);
   }
 
+  // LOD0 portal-safe ArchitecturalRelief framing +X and +Z rampart-link portals (mat = 1)
+  if (lod === 0) {
+    const eastStamp = wallFrame(g, 'right', 75);
+    archRing(eastStamp, {
+      center: 40,
+      spring: 18,
+      radius: 11,
+      thickness: 2,
+      depth: 2,
+      stone: pal.sandstoneWarm,
+      joint: pal.ashlarDark,
+      key: pal.sandstoneLight,
+    });
+    const southStamp = wallFrame(g, 'front', 75);
+    archRing(southStamp, {
+      center: 40,
+      spring: 18,
+      radius: 11,
+      thickness: 2,
+      depth: 2,
+      stone: pal.sandstoneWarm,
+      joint: pal.ashlarDark,
+      key: pal.sandstoneLight,
+    });
+  }
+
   return g;
 }
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_rampart_link_east',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.2, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 3.6, y: 0.2, z: 0.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.8, y: 0.2, z: 0.0 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_rampart_link_south',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 2.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 3.6 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 1.8 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_guard_duty_bench',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.15, y: 0.2, z: -1.6 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 2.15, y: 0.2, z: -2.7 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 2.15, y: 0.2, z: -1.4 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_arrow_supply_chest',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.4, y: 0.2, z: 2.3 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -2.35, y: 0.2, z: 2.3 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.2, y: 0.2, z: 2.3 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'rampart_link_east', kind: 'door', socket: 'sock_rampart_link_east', at: Object.freeze([3.6, 0.2, 0.0]) }),
+    Object.freeze({ id: 'rampart_link_south', kind: 'door', socket: 'sock_rampart_link_south', at: Object.freeze([0.0, 0.2, 3.6]) }),
+    Object.freeze({ id: 'guard_duty_bench', kind: 'seat', socket: 'sock_guard_duty_bench', at: Object.freeze([2.15, 0.2, -2.7]) }),
+    Object.freeze({ id: 'arrow_supply_chest', kind: 'storage', socket: 'sock_arrow_supply_chest', at: Object.freeze([-2.35, 0.2, 2.3]), accepts: Object.freeze(['weapon', 'tool']), slots: 4 }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['corner_tower_plan']) }),
+    Object.freeze({ id: 'corner_wall_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['ashlar_stone', 'sandstone_quoin']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'corner_tower_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'guard_room', floorId: 0, kind: 'tower', x: 0, z: 0, hx: 3.5, hz: 3.5, floorY: 0, ceiling: 3.6 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'target_guard_room', kind: 'tower', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'corner_wall_trim', roomId: 'guard_room' }),
+      ]),
+    }),
+    Object.freeze({ id: 'ashlar_stone', kind: 'wall', material: 'ashlar_stone' }),
+    Object.freeze({ id: 'sandstone_quoin', kind: 'wall', material: 'sandstone_quoin' }),
+  ]),
+});
 
 export default Object.freeze({
   id: ENTRY_ID,
@@ -391,6 +481,9 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build(options = {}) {
     const rawLod = options?.lod ?? options?.lodLevel ?? 0;
     const lod = rawLod === 1 ? 1 : rawLod >= 2 ? 2 : 0;
@@ -400,6 +493,9 @@ export default Object.freeze({
     handle.groundOffsetY = 0;
     handle.complexMeta = complexMeta;
     handle.kineticParts = Object.freeze([]);
+    handle.interactionSockets = interactionSockets;
+    handle.atomicSpec = atomicSpec;
+    handle.roomKit = roomKit;
     return handle;
   },
 });

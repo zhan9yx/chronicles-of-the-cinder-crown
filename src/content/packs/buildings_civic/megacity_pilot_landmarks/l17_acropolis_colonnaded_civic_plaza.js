@@ -737,6 +737,57 @@ function computeAssembledBounds(parts) {
   };
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_hall_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -1.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -4.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -1.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_reflecting_basin_w',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 0.0, z: 24.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 1.0, z: 22.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -8.0, y: 0.0, z: 24.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_reflecting_basin_e',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 0.0, z: 24.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 1.0, z: 22.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 8.0, y: 0.0, z: 24.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_civic_hall_rostrum',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -17.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -19.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -17.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_senate_gallery_bench',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.0, z: -18.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.0, z: -19.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 10.0, z: -17.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_west_colonnade_brazier',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -16.5, y: 0.0, z: 8.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -18.0, y: 0.0, z: 8.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -16.0, y: 0.0, z: 8.0 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'hall_portal', kind: 'door', socket: 'sock_hall_portal', at: Object.freeze([0.0, 0.0, -4.0]) }),
+    Object.freeze({ id: 'reflecting_basin_w', kind: 'water', socket: 'sock_reflecting_basin_w', at: Object.freeze([-8.0, 1.0, 16.0]) }),
+    Object.freeze({ id: 'reflecting_basin_e', kind: 'water', socket: 'sock_reflecting_basin_e', at: Object.freeze([8.0, 1.0, 16.0]) }),
+    Object.freeze({ id: 'civic_hall_rostrum', kind: 'text', socket: 'sock_civic_hall_rostrum', at: Object.freeze([0.0, 0.0, -20.0]) }),
+    Object.freeze({ id: 'senate_gallery_bench', kind: 'seat', socket: 'sock_senate_gallery_bench', at: Object.freeze([0.0, 10.0, -20.0]) }),
+    Object.freeze({ id: 'west_colonnade_brazier', kind: 'light', socket: 'sock_west_colonnade_brazier', at: Object.freeze([-18.0, 0.0, 8.0]) }),
+  ]),
+});
+
 export function buildVisual(ctx = {}) {
   const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
@@ -869,6 +920,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     glassPanes: [],
     clothParts: [],
     get disposed() { return disposed; },
@@ -893,6 +946,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
   build,

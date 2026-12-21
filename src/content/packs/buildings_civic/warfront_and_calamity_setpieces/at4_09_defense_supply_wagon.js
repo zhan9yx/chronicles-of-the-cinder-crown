@@ -51,6 +51,71 @@ export const atomicSpec = hostSpec({
   accepts: ['ration_crate', 'arrow_bundle', 'medical_pack', 'water_cask'],
 });
 
+export const interactionSockets = furnishingMeta.interactionSockets;
+export const kineticParts = Object.freeze([]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: `${entryId}_dry_bed`,
+    kind: 'cargo_bed',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 1100,
+    boundsLocal: Object.freeze({
+      min: Object.freeze([-0.54, 0.66, -0.82]),
+      max: Object.freeze([0.54, 1.48, 1.06]),
+    }),
+  }),
+]);
+
+export const clothParts = Object.freeze([
+  Object.freeze({
+    id: 'defense_supply_wagon_tarp_xpbd',
+    kind: 'tarp',
+    material: 'canvas',
+    colorHex: 0xc5b89a,
+    widthM: 1.32,
+    lengthM: 1.62,
+    anchorHeightM: 1.92,
+    pin: 'corners',
+    stiffness: 0.9,
+    damping: 0.18,
+  }),
+]);
+
+export const riggingLines = Object.freeze([
+  Object.freeze({ id: 'wagon_tarp_tie_l', material: 'rope', from: Object.freeze([-0.6, 1.12, -0.4]), to: Object.freeze([-0.6, 1.12, 0.9]), radiusM: 0.012 }),
+  Object.freeze({ id: 'wagon_tarp_tie_r', material: 'rope', from: Object.freeze([0.6, 1.12, -0.4]), to: Object.freeze([0.6, 1.12, 0.9]), radiusM: 0.012 }),
+  Object.freeze({ id: 'wagon_trace_l', material: 'rope', from: Object.freeze([-0.34, 0.48, -1.36]), to: Object.freeze([-0.34, 0.48, -2.5]), radiusM: 0.016 }),
+  Object.freeze({ id: 'wagon_trace_r', material: 'rope', from: Object.freeze([0.34, 0.48, -1.36]), to: Object.freeze([0.34, 0.48, -2.5]), radiusM: 0.016 }),
+]);
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([1.82, 2.0, 2.88]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0.66, 0.1]), yaw: 0, sizeM: Object.freeze([1.0, 0.9, 0.1]), options: Object.freeze(['trim_oak', 'trim_iron']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'wagon_bed', floorId: 0, kind: 'bed', x: 0, z: 0.1, hx: 0.65, hz: 0.95, floorY: 0.66, ceiling: 1.3 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'wagon_bed_focus', kind: 'room', at: Object.freeze([0, 0.66, 0.1]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'wagon_bed' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_oak', kind: 'wall', material: 'timber' }),
+    Object.freeze({ id: 'trim_iron', kind: 'wall', material: 'metal' }),
+  ]),
+});
+
 function oakPlankShader(baseHex, seamHex) {
   const hi = shadeColorHex(baseHex, 1.08);
   return (x, y, z) => {
@@ -452,7 +517,7 @@ export function build(id = entryId, ctx = {}) {
   const toY = (gy) => +((gy + 0.5) * VS).toFixed(4);
   const toZ = (gz) => +((gz + 0.5 - cz) * VS).toFixed(4);
 
-  const clothParts = Object.freeze([
+  const localClothParts = Object.freeze([
     // Rear-left tied-back windproof canvas canopy curtain
     Object.freeze({
       position: Object.freeze([toX(14.5), toY(50.0), toZ(81.4)]),
@@ -495,13 +560,44 @@ export function build(id = entryId, ctx = {}) {
     }),
   ]);
 
+  const combinedCloth = Object.freeze([...clothParts, ...localClothParts]);
   const h = finish(id, g, ctx, {
     spec,
     furnishingMeta,
     atomicSpec,
-    clothParts,
-    kineticParts: Object.freeze([]),
+    clothParts: combinedCloth,
+    kineticParts,
+    fluidContainers,
+    riggingLines,
+    interactionSockets,
+    roomKit,
   });
+  h.spec = spec;
+  h.furnishingMeta = furnishingMeta;
+  h.atomicSpec = atomicSpec;
+  h.interactionSockets = interactionSockets;
+  h.kineticParts = kineticParts;
+  h.fluidContainers = fluidContainers;
+  h.clothParts = combinedCloth;
+  h.riggingLines = riggingLines;
+  h.roomKit = roomKit;
   h.groundOffsetY = 0;
   return h;
 }
+
+export const buildVisual = build;
+
+export default Object.freeze({
+  entryId,
+  spec,
+  furnishingMeta,
+  atomicSpec,
+  interactionSockets,
+  kineticParts,
+  fluidContainers,
+  clothParts,
+  riggingLines,
+  roomKit,
+  build,
+  buildVisual,
+});

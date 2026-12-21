@@ -16,6 +16,7 @@
  */
 
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const ITEM_ID = 'c9_dws_str_counterweight_secret_lift';
 export const entryId = ITEM_ID;
@@ -107,37 +108,76 @@ export const spec = Object.freeze({
   tags: Object.freeze(['labyrinth', 'deepwell', 'elevator', 'counterweight', 'mechanism', 'masonry']),
 });
 
-const ATOMIC_SPEC = Object.freeze({
-  itemId: ITEM_ID,
-  archetype: 'LabyrinthInhabitedStructureBase',
-  category: 'building',
-  voxelSizeMeters: VOXEL_SIZE,
-  grade: 0,
-  mechanisms: Object.freeze([
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_lift_boarding_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.24, z: -1.12 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.24, z: -0.52 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.24, z: -1.24 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_lift_cage_control',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.68, z: -0.1 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.2, z: -0.36 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.68, z: 0.1 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_east_brake_lever',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.44, y: 0.24, z: -0.78 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.44, y: 0.96, z: -0.16 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.44, y: 0.24, z: -0.92 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_lift_depth_gauge_text',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.68, z: 0.3 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.28, z: 0.72 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.68, z: 0.18 }), yaw: Math.PI }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'lift_boarding_door', kind: 'door', socket: 'sock_lift_boarding_door', at: localNominal(LIFT_CX, 6, 35) }),
+    Object.freeze({ id: 'lift_cage_control', kind: 'control', socket: 'sock_lift_cage_control', at: localNominal(LIFT_CX, 30, 39) }),
+    Object.freeze({ id: 'east_brake_lever', kind: 'control', socket: 'sock_east_brake_lever', at: localNominal(92, 24, 44) }),
+    Object.freeze({ id: 'lift_depth_gauge_text', kind: 'text', socket: 'sock_lift_depth_gauge_text', at: localNominal(56, 32, 66) }),
+  ]),
+});
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([4.48, 5.6, 3.84]), options: Object.freeze(['hm04_lift_plan']) }),
+    Object.freeze({ id: 'trim_slot', kind: 'wall', at: Object.freeze([0, 0, -1.0]), yaw: 0, sizeM: Object.freeze([1.0, 2.0, 0.2]), options: Object.freeze(['basalt_trim']) }),
+  ]),
+  variants: Object.freeze([
     Object.freeze({
-      id: 'counterweight_lift_cage',
-      kind: 'vertical_counterweight_lift',
-      axis: Object.freeze([0, 1, 0]),
-      pivot: localNominal(LIFT_CX, 16, LIFT_CZ),
-      travelRangeMeters: Object.freeze([r3(14 * VOXEL_SIZE), r3(82 * VOXEL_SIZE)]),
-      counterweightTravelMeters: Object.freeze([r3(82 * VOXEL_SIZE), r3(14 * VOXEL_SIZE)]),
+      id: 'hm04_lift_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'deepwell_lift_landing', floorId: 0, floorY: 0, ceiling: 4.5, kind: 'lobby', x: 0, z: -1.0, hx: 1.6, hz: 0.6 }),
+        Object.freeze({ roomId: 'lift_cage_bay', floorId: 0, floorY: 0, ceiling: 4.5, kind: 'shaft', x: 0, z: 0.2, hx: 0.6, hz: 0.5 }),
+      ]),
+      connectors: Object.freeze([
+        Object.freeze({
+          id: 'lift_gate_entry',
+          kind: 'doorway',
+          from: 'deepwell_lift_landing',
+          to: 'lift_cage_bay',
+          points: Object.freeze([Object.freeze([0, 0, -0.5]), Object.freeze([0, 0, -0.1])]),
+        }),
+      ]),
+      targets: Object.freeze([
+        Object.freeze({ id: 't_lift_board', kind: 'board', at: Object.freeze([0, 0, -1.0]) }),
+        Object.freeze({ id: 't_lift_cage', kind: 'room', at: Object.freeze([0, 0, 0.2]) }),
+        Object.freeze({ id: 't_brake_console', kind: 'operate', at: Object.freeze([1.44, 0, -0.78]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'trim_slot', roomId: 'deepwell_lift_landing' }),
+      ]),
     }),
-    Object.freeze({
-      id: 'crown_bronze_pulley_and_ratchet',
-      kind: 'pulley_sheave_ratchet',
-      axis: Object.freeze([0, 0, 1]),
-      pivot: localNominal(LIFT_CX, CROWN_Y, LIFT_CZ),
-      counterweightSheavePivot: localNominal(CW_CX, CROWN_Y, LIFT_CZ),
-      ratchetBrakePivot: localNominal(77, CROWN_Y, LIFT_CZ),
-      gearRatio: 1.0,
-    }),
-    Object.freeze({
-      id: 'east_landing_brake_lever',
-      kind: 'ratchet_brake_console',
-      axis: Object.freeze([0, 0, 1]),
-      pivot: localNominal(92, 24, 44),
-      throwAngleDegrees: 42,
-    }),
+    Object.freeze({ id: 'basalt_trim', kind: 'wall', material: 'basalt_ashlar' }),
   ]),
 });
 
@@ -493,9 +533,16 @@ export function build(options = {}) {
   addBeam(g, [95, 25, 48], [89, 36, 50], 1, P.ironLight, 'forged_metal');
   clampBox(g, 88, 36, 49, 90, 38, 51, P.bronzeBright, 'forged_metal');
 
+  // Rear buttress masonry pilasters framed via ArchitecturalRelief inside [0..111, 0..139, 0..95]
+  const rearRelief = wallFrame(g, 'front', 78);
+  steppedPier(rearRelief, { center: 34, base: 6, spring: 42, half: 2, stone: P.basaltMid, trim: P.limestoneLight });
+  steppedPier(rearRelief, { center: 68, base: 6, spring: 42, half: 2, stone: P.basaltMid, trim: P.limestoneLight });
+
   return finish(ITEM_ID, g, options, {
     spec,
-    atomicSpec: ATOMIC_SPEC,
+    atomicSpec,
+    interactionSockets,
+    roomKit,
     facadePlan,
     interiorMeta,
     kineticMetadata: KINETIC_METADATA,

@@ -60,7 +60,6 @@ const SPILLWAY_PLUNGE_CAVITY = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 34, y0: 4, z0: 54, x1: 82, y1: 11, z1: 98 }),
   min: localNominal(34, 4, 54),
   max: localNominal(83, 12, 99),
-  liveShaderWater: true,
 });
 
 const SLUICE_FLUME_CAVITY = Object.freeze({
@@ -72,10 +71,99 @@ const SLUICE_FLUME_CAVITY = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 90, y0: 71, z0: 14, x1: 98, y1: 77, z1: 75 }),
   min: localNominal(90, 71, 14),
   max: localNominal(99, 78, 76),
-  liveShaderWater: true,
 });
 
 const WATER_CAVITIES = Object.freeze([SPILLWAY_PLUNGE_CAVITY, SLUICE_FLUME_CAVITY]);
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'rotted_dam_spillway_plunge_pool',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 1850,
+    spillRimY: r4(12 * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'spillway_plunge_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: r4((58 - NOMINAL_CX) * VOXEL_SIZE), y: r4(12 * VOXEL_SIZE), z: r4((76 - NOMINAL_CZ) * VOXEL_SIZE) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.45,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'leaning_mill_sluice_flume',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 420,
+    spillRimY: r4(78 * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'sluice_flume_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: r4((94 - NOMINAL_CX) * VOXEL_SIZE), y: r4(78 * VOXEL_SIZE), z: r4((44 - NOMINAL_CZ) * VOXEL_SIZE) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.25,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'rotted_dam_spillway_fall',
+    kind: 'spillway_cascade',
+    thicknessM: 0.72,
+    aeratedCore: true,
+    flowVelocityMps: Object.freeze([0.0, -2.6, 1.4]),
+    causticDepthAbsorption: 0.58,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze([r4((58 - NOMINAL_CX) * VOXEL_SIZE), r4(9.5 * VOXEL_SIZE), r4((68 - NOMINAL_CZ) * VOXEL_SIZE)]),
+      Object.freeze([r4((64 - NOMINAL_CX) * VOXEL_SIZE), r4(9.5 * VOXEL_SIZE), r4((78 - NOMINAL_CZ) * VOXEL_SIZE)]),
+    ]),
+    targetContainerId: 'rotted_dam_spillway_plunge_pool',
+  }),
+]);
+
+export const weatherCurtainSpec = Object.freeze({
+  everydayProfile: Object.freeze({
+    fogDensity: 0.018,
+    mistLayerHeightM: 1.65,
+    sprayIntensity: 0.54,
+    windDriftMps: Object.freeze([0.35, 0.0, 0.22]),
+  }),
+  anomalyOverrideSpec: Object.freeze({
+    eventGated: true,
+    defaultActive: false,
+    anomalyKind: 'flood_surge_mist',
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_dam_wheel_hub',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: r4((WHEEL_X - NOMINAL_CX) * VOXEL_SIZE), y: 0.0, z: r4((WHEEL_Z + 18 - NOMINAL_CZ) * VOXEL_SIZE) }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: r4((WHEEL_X - NOMINAL_CX) * VOXEL_SIZE), y: 0.0, z: r4((WHEEL_Z + 10 - NOMINAL_CZ) * VOXEL_SIZE) }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: r4((WHEEL_X - NOMINAL_CX) * VOXEL_SIZE), y: 0.0, z: r4((WHEEL_Z + 22 - NOMINAL_CZ) * VOXEL_SIZE) }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_dam_spillway_rim',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: r4((58 - NOMINAL_CX) * VOXEL_SIZE), y: 0.0, z: r4((102 - NOMINAL_CZ) * VOXEL_SIZE) }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: r4((58 - NOMINAL_CX) * VOXEL_SIZE), y: 0.0, z: r4((96 - NOMINAL_CZ) * VOXEL_SIZE) }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: r4((58 - NOMINAL_CX) * VOXEL_SIZE), y: 0.0, z: r4((106 - NOMINAL_CZ) * VOXEL_SIZE) }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'port_dam_wheel_control', kind: 'control', socket: 'sock_dam_wheel_hub', at: localNominal(WHEEL_X, WHEEL_Y, WHEEL_Z) }),
+    Object.freeze({ id: 'port_dam_spillway_clue', kind: 'clue', socket: 'sock_dam_spillway_rim', at: localNominal(58, 12, 94) }),
+  ]),
+});
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
@@ -104,29 +192,10 @@ export const spec = Object.freeze({
   voxelSize: VOXEL_SIZE,
   voxelSizeMeters: VOXEL_SIZE,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: SPILLWAY_PLUNGE_CAVITY,
   tags: Object.freeze(['landmark', 'decay', 'waterwheel', 'timber_dam', 'moss', 'ruin']),
 });
 
-const ATOMIC_SPEC = Object.freeze({
-  itemId: ITEM_ID,
-  archetype: 'ArchitecturalMassingAndDecayBase',
-  category: 'biome_wonder',
-  voxelSizeMeters: VOXEL_SIZE,
-  grade: 0,
-  mechanisms: Object.freeze([
-    Object.freeze({
-      id: 'rotted_overshot_waterwheel',
-      kind: 'overshot_waterwheel',
-      axis: Object.freeze([1, 0, 0]),
-      pivot: localNominal(WHEEL_X, WHEEL_Y, WHEEL_Z),
-      radiusMeters: r3(WHEEL_R * VOXEL_SIZE),
-      paddleCount: 14,
-      intactPaddleCount: 11,
-      condition: 'rotted_partial',
-    }),
-  ]),
-});
+const ATOMIC_SPEC = atomicSpec;
 
 const KINETIC_METADATA = Object.freeze({
   waterwheelAxis: Object.freeze([1, 0, 0]),
@@ -221,12 +290,18 @@ export function build(options = {}) {
   // =========================================================================
   // Grounded cobble bed at y = 0..3 (x = 4..143, z = 4..107)
   clampBox(g, 4, 0, 4, 143, 3, 107, P.cobbleDark);
-  // Scattered dry river cobbles & rounded stream boulders across streambed
-  for (let x = 10; x <= 136; x += 11) {
-    for (let z = 10; z <= 100; z += 13) {
-      const h = 3 + ((x * 3 + z * 5) % 4);
-      const r = 2 + ((x + z) % 3);
-      clampBox(g, x - r, 3, z - r, x + r, h, z + r, (x + z) % 2 === 0 ? P.cobbleMid : P.cobbleLight);
+  // Scattered organic river cobbles & rounded stream boulders across streambed (zero periodic grid!)
+  for (let gx = 0; gx < 11; gx += 1) {
+    for (let gz = 0; gz < 8; gz += 1) {
+      let h1 = Math.imul(gx * 37 + 13, 374761393) ^ Math.imul(gz * 53 + 29, 668265263);
+      h1 = ((Math.imul(h1 ^ (h1 >>> 13), 1274126177) ^ (h1 >>> 16)) >>> 0) / 4294967296;
+      let h2 = Math.imul(gx * 71 + 7, 668265263) ^ Math.imul(gz * 19 + 43, 374761393);
+      h2 = ((Math.imul(h2 ^ (h2 >>> 13), 1274126177) ^ (h2 >>> 16)) >>> 0) / 4294967296;
+      const x = Math.round(12 + gx * 11.5 + (h1 - 0.5) * 8);
+      const z = Math.round(12 + gz * 11.5 + (h2 - 0.5) * 8);
+      const h = 3 + Math.floor(h1 * 3.2);
+      const r = 1 + Math.floor(h2 * 2.5);
+      clampBox(g, x - r, 3, z - r, x + r, h, z + r, h1 > 0.52 ? P.cobbleLight : P.cobbleMid);
     }
   }
   // West & East mossy cobblestone stream banks (y = 4..14)
@@ -432,6 +507,10 @@ export function build(options = {}) {
   return finish(ITEM_ID, g, options, {
     spec,
     atomicSpec: ATOMIC_SPEC,
+    interactionSockets,
+    fluidContainers,
+    fluidSources,
+    weatherCurtainSpec,
     facadePlan,
     interiorMeta,
     kineticMetadata: KINETIC_METADATA,

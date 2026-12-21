@@ -46,7 +46,7 @@ function toLocalZ(gz) {
   return +((gz - DIM_Z * 0.5) * VS).toFixed(4);
 }
 
-const CLOTH_PARTS = Object.freeze([
+export const clothParts = Object.freeze([
   Object.freeze({
     position: Object.freeze([toLocalX(68), toLocalY(95), toLocalZ(50)]),
     size: Object.freeze([1.32, 0.24]),
@@ -66,6 +66,101 @@ const CLOTH_PARTS = Object.freeze([
     phase: 0.9,
   }),
 ]);
+const CLOTH_PARTS = clothParts;
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'potion_cart_dry_bed',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 25,
+    note: 'Dry sealed lower walnut cabinet void under vending counter.',
+  }),
+]);
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({
+      id: 'plan',
+      kind: 'plan',
+      at: Object.freeze([0, 0, 0]),
+      yaw: 0,
+      sizeM: Object.freeze([1.56, 2.28, 2.16]),
+      options: Object.freeze(['potion_cart_plan']),
+    }),
+    Object.freeze({
+      id: 'awning_post_slot',
+      kind: 'wall',
+      at: Object.freeze([0, 0, 0.15]),
+      yaw: 0,
+      sizeM: Object.freeze([1.0, 1.8, 0.2]),
+      options: Object.freeze(['walnut_awning_frame']),
+    }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'potion_cart_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({
+          roomId: 'cart_vending_bay',
+          floorId: 0,
+          floorY: 0,
+          ceiling: 1.95,
+          kind: 'counter',
+          x: 0,
+          z: 0.15,
+          hx: 0.65,
+          hz: 0.55,
+        }),
+        Object.freeze({
+          roomId: 'cart_handle_aisle',
+          floorId: 0,
+          floorY: 0,
+          ceiling: 1.95,
+          kind: 'aisle',
+          x: 0,
+          z: -0.65,
+          hx: 0.55,
+          hz: 0.25,
+        }),
+      ]),
+      connectors: Object.freeze([
+        Object.freeze({
+          id: 'aisle_to_vending',
+          kind: 'doorway',
+          from: 'cart_handle_aisle',
+          to: 'cart_vending_bay',
+          points: Object.freeze([
+            Object.freeze([0, 0, -0.55]),
+            Object.freeze([0, 0, -0.1]),
+          ]),
+        }),
+      ]),
+      targets: Object.freeze([
+        Object.freeze({
+          id: 't_vending_counter',
+          kind: 'display',
+          at: Object.freeze([0, 0, 0.15]),
+        }),
+        Object.freeze({
+          id: 't_handle_stance',
+          kind: 'operate',
+          at: Object.freeze([0, 0, -0.65]),
+        }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'awning_post_slot', roomId: 'cart_vending_bay' }),
+      ]),
+    }),
+    Object.freeze({
+      id: 'walnut_awning_frame',
+      kind: 'wall',
+      material: 'walnut_timber',
+    }),
+  ]),
+});
 
 const KINETIC_METADATA = Object.freeze([
   Object.freeze({
@@ -94,6 +189,10 @@ const KINETIC_METADATA = Object.freeze([
   }),
 ]);
 
+export const kineticParts = Object.freeze(
+  KINETIC_METADATA.filter((p) => p.kind === 'spoked_cart_wheel')
+);
+
 export const spec = Object.freeze({
   id: entryId,
   name: '游商药剂贩售推车',
@@ -118,6 +217,86 @@ export const spec = Object.freeze({
   ]),
 });
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_display_front_east',
+    role: 'potion_display_rack',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(84), y: 0, z: toLocalZ(42) }),
+      facingRad: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(72), y: 0, z: toLocalZ(42) }),
+      facingRad: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(86), y: 0, z: toLocalZ(42) }),
+      facingRad: -Math.PI * 0.5,
+      yaw: -Math.PI * 0.5,
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_counter_front',
+    role: 'vending_counter_surface',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(98) }),
+      facingRad: Math.PI,
+      yaw: Math.PI,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(88) }),
+      facingRad: Math.PI,
+      yaw: Math.PI,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(100) }),
+      facingRad: Math.PI,
+      yaw: Math.PI,
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_herb_cabinet_rear',
+    role: 'herb_storage_cabinet',
+    part: 'door_herb_cabinet_rear',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-2) }),
+      facingRad: 0,
+      yaw: 0,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(10) }),
+      facingRad: 0,
+      yaw: 0,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-4) }),
+      facingRad: 0,
+      yaw: 0,
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_price_plaque_front',
+    role: 'price_list_plaque',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(96) }),
+      facingRad: Math.PI,
+      yaw: Math.PI,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(86) }),
+      facingRad: Math.PI,
+      yaw: Math.PI,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(98) }),
+      facingRad: Math.PI,
+      yaw: Math.PI,
+    }),
+  }),
+]);
+
 export const furnishingMeta = Object.freeze({
   entryId,
   surfaceTopY: SURFACE_TOP_Y,
@@ -134,73 +313,7 @@ export const furnishingMeta = Object.freeze({
       pivot: Object.freeze([toLocalX(20), toLocalY(32), toLocalZ(20)]),
     }),
   ]),
-  interactionSockets: Object.freeze([
-    Object.freeze({
-      id: 'sock_display_front_east',
-      role: 'potion_display_rack',
-      approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(84), y: 0, z: toLocalZ(42) }),
-        facingRad: -Math.PI * 0.5,
-      }),
-      contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(72), y: 0, z: toLocalZ(42) }),
-        facingRad: -Math.PI * 0.5,
-      }),
-      exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(86), y: 0, z: toLocalZ(42) }),
-        facingRad: -Math.PI * 0.5,
-      }),
-    }),
-    Object.freeze({
-      id: 'sock_counter_front',
-      role: 'vending_counter_surface',
-      approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(98) }),
-        facingRad: Math.PI,
-      }),
-      contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(88) }),
-        facingRad: Math.PI,
-      }),
-      exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(100) }),
-        facingRad: Math.PI,
-      }),
-    }),
-    Object.freeze({
-      id: 'sock_herb_cabinet_rear',
-      role: 'herb_storage_cabinet',
-      part: 'door_herb_cabinet_rear',
-      approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-2) }),
-        facingRad: 0,
-      }),
-      contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(10) }),
-        facingRad: 0,
-      }),
-      exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-4) }),
-        facingRad: 0,
-      }),
-    }),
-    Object.freeze({
-      id: 'sock_price_plaque_front',
-      role: 'price_list_plaque',
-      approachLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(96) }),
-        facingRad: Math.PI,
-      }),
-      contactLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(86) }),
-        facingRad: Math.PI,
-      }),
-      exitLocal: Object.freeze({
-        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(98) }),
-        facingRad: Math.PI,
-      }),
-    }),
-  ]),
+  interactionSockets,
   supportRects: Object.freeze([
     Object.freeze({
       x: toLocalX(CX),
@@ -515,10 +628,13 @@ export function build(id = entryId, ctx = {}) {
     spec,
     furnishingMeta,
     atomicSpec,
+    interactionSockets,
+    roomKit,
+    fluidContainers,
     groundOffsetY: 0,
     glassPanes: [],
-    clothParts: CLOTH_PARTS,
-    kineticParts: [],
+    clothParts,
+    kineticParts,
     kineticMetadata: KINETIC_METADATA,
   });
 
@@ -526,8 +642,14 @@ export function build(id = entryId, ctx = {}) {
   handle.spec = spec;
   handle.furnishingMeta = furnishingMeta;
   handle.atomicSpec = atomicSpec;
-  handle.clothParts = CLOTH_PARTS;
-  handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.roomKit = roomKit;
+  handle.fluidContainers = fluidContainers;
+  handle.clothParts = clothParts;
+  handle.kineticParts = kineticParts;
   handle.kineticMetadata = KINETIC_METADATA;
   return handle;
 }
+
+export const buildVisual = build;
+export default build;

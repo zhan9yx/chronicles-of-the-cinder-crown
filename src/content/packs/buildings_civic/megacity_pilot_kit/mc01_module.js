@@ -75,7 +75,7 @@ export const kineticParts = Object.freeze([
   }),
 ]);
 
-export const atomicSpec = Object.freeze({
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
   zone: 'Zone A',
@@ -97,7 +97,69 @@ export const atomicSpec = Object.freeze({
     'kp_seagate_portcullis_e',
   ]),
   dryHydraulic: false,
+  hasKineticParts: true,
   hasStaticWaterVoxels: false,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_portcullis_winch_w',
+    part: 'kp_seagate_portcullis_w',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -7.0, y: 16.0, z: 2.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -7.0, y: 16.0, z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -7.0, y: 16.0, z: 3.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_portcullis_winch_e',
+    part: 'kp_seagate_portcullis_e',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 7.0, y: 16.0, z: 2.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 7.0, y: 16.0, z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 7.0, y: 16.0, z: 3.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_west_beacon_brazier',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -14.0, y: 20.625, z: 5.3125 }), yaw: -Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -15.125, y: 22.0, z: 5.3125 }), yaw: -Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -13.5, y: 20.625, z: 5.3125 }), yaw: Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_east_beacon_brazier',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 14.0, y: 20.625, z: 5.3125 }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 15.125, y: 22.0, z: 5.3125 }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 13.5, y: 20.625, z: 5.3125 }), yaw: -Math.PI * 0.5 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'port_portcullis_winch_w',
+      kind: 'control',
+      socket: 'sock_portcullis_winch_w',
+      node: 'kp_seagate_portcullis_w',
+      at: Object.freeze([-7.0, 16.0, 0.0]),
+    }),
+    Object.freeze({
+      id: 'port_portcullis_winch_e',
+      kind: 'control',
+      socket: 'sock_portcullis_winch_e',
+      node: 'kp_seagate_portcullis_e',
+      at: Object.freeze([7.0, 16.0, 0.0]),
+    }),
+    Object.freeze({
+      id: 'port_west_beacon_brazier',
+      kind: 'light',
+      socket: 'sock_west_beacon_brazier',
+      at: Object.freeze([-15.125, 22.0, 5.3125]),
+    }),
+    Object.freeze({
+      id: 'port_east_beacon_brazier',
+      kind: 'light',
+      socket: 'sock_east_beacon_brazier',
+      at: Object.freeze([15.125, 22.0, 5.3125]),
+    }),
+  ]),
 });
 
 export const moduleMeta = Object.freeze({
@@ -130,6 +192,8 @@ export const moduleMeta = Object.freeze({
   ]),
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
 });
 
@@ -871,6 +935,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: [],
     clothParts: [],

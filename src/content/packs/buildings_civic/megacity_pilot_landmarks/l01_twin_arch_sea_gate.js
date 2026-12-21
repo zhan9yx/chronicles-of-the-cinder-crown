@@ -814,6 +814,59 @@ function computeAssembledBounds(parts) {
   };
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_west_portcullis_winch',
+    part: 'kp_seagate_portcullis_w',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -7.0, y: 16.0, z: 2.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -7.0, y: 16.0, z: 0.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -7.0, y: 16.0, z: 2.2 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_east_portcullis_winch',
+    part: 'kp_seagate_portcullis_e',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 7.0, y: 16.0, z: 2.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 7.0, y: 16.0, z: 0.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 7.0, y: 16.0, z: 2.2 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_west_watch_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -9.5, y: 16.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -10.5, y: 16.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -9.0, y: 16.0, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_east_watch_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 9.5, y: 16.0, z: 0.0 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 10.5, y: 16.0, z: 0.0 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 9.0, y: 16.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_winch_gallery_station',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 16.0, z: 2.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 16.0, z: 0.6 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 16.0, z: 2.4 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_harbor_beacon_light',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -12.5, y: 20.5, z: -5.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -14.0, y: 21.5, z: -5.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -12.0, y: 20.5, z: -5.0 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'west_portcullis_winch', kind: 'control', socket: 'sock_west_portcullis_winch', node: 'kp_seagate_portcullis_w', at: Object.freeze([-7.0, 16.0, 0.0]) }),
+    Object.freeze({ id: 'east_portcullis_winch', kind: 'control', socket: 'sock_east_portcullis_winch', node: 'kp_seagate_portcullis_e', at: Object.freeze([7.0, 16.0, 0.0]) }),
+    Object.freeze({ id: 'west_watch_door', kind: 'door', socket: 'sock_west_watch_door', at: Object.freeze([-10.5, 16.0, 0.0]) }),
+    Object.freeze({ id: 'east_watch_door', kind: 'door', socket: 'sock_east_watch_door', at: Object.freeze([10.5, 16.0, 0.0]) }),
+    Object.freeze({ id: 'winch_gallery_station', kind: 'station', socket: 'sock_winch_gallery_station', at: Object.freeze([0.0, 16.0, 0.0]), domain: 'gate_winch' }),
+    Object.freeze({ id: 'harbor_beacon_light', kind: 'light', socket: 'sock_harbor_beacon_light', at: Object.freeze([-14.0, 22.0, -5.0]) }),
+  ]),
+});
+
 export function buildVisual(ctx = {}) {
   const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
   const useAlt = isAlternateFinish(options.layout);
@@ -903,6 +956,8 @@ export function buildVisual(ctx = {}) {
     fluidSources,
     hydroRotors,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     megacity,
     glassPanes: [],
     clothParts: [],
@@ -929,6 +984,8 @@ export const entry = Object.freeze({
   fluidSources,
   hydroRotors,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   megacity,
   buildVisual,
 });

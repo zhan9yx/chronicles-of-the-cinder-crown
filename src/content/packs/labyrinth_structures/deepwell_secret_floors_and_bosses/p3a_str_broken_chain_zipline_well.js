@@ -4,20 +4,21 @@
  * `c9_dws_str_broken_chain_zipline_well` (断链滑索井口 / Broken-Chain Zipline Bypass Shaft).
  *
  * Reworked deepwell secret-floor octagonal stone bypass shaft and zipline gantry
- * with Turn 14 3D `waterLayout` v2:
+ * with dry closed-shell `fluidContainers`:
  * - Grounded at y = 0 on a stepped subterranean basalt plinth and drainage apron.
  * - Coursed octagonal basalt-and-slate shaft walls with chipped beveled coping,
- *   stout riveted iron safety stanchions & guard rails, and a deep hollow sump cavity.
+ *   stout riveted iron safety stanchions & guard rails, and a deep dry hollow sump cavity.
  * - Heavy riveted steel-and-oak A-frame zipline anchor gantry with grooved brass
  *   pulley drum, toothed brass brake ratchet wheel, and forged-iron locking pawl.
  * - LOD1-solid wrought-iron haul-chain hanging from the pulley drum into the shaft
  *   plus coiled broken chain tail on the landing deck and matte glazed-amber expedition
  *   warning lantern post.
- * - High-amplitude subterranean sump pool (`waveM: 0.034`, `levelY: 0.945 < rimY: 1.260`)
- *   paired with an inner-wall seepage `pour` and active center upwelling `jet`.
+ * - Dry closed-shell sump container (`deepwell_bypass_sump_pool`, `closedShell: true`,
+ *   `initialMass: 0`, `spillRimY: 1.260`) with zero baked static water voxels.
  */
 
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_str_broken_chain_zipline_well';
 
@@ -33,7 +34,6 @@ const SHAFT_CZ = 54;
 
 const FLOOR_V = 5; // 0.175m
 const RIM_V = 36; // 1.260m
-const WATER_V = 27; // 0.945m (clearly visible inside shaft, 0.315m freeboard below rim)
 
 export const facadePlan = Object.freeze({
   a: 12,
@@ -54,56 +54,9 @@ const localNominal = (x, y, z) =>
     r4((z - CZ) * VOXEL_SIZE),
   ]);
 
-// Shaft center in recentered local meters (occupied X = 2..113 -> cx=58, Z = 2..129 -> cz=66)
-const SHAFT_LOCAL_X = r4((SHAFT_CX - CX) * VOXEL_SIZE); // 0.0m
-const SHAFT_LOCAL_Z = r4((SHAFT_CZ - CZ) * VOXEL_SIZE); // -0.420m
-const POOL_RADIUS_M = r4(19.5 * VOXEL_SIZE); // 0.6825m (fits inside R_IN = 21 -> 0.735m)
-
-const POOL_OUTLINE_XZ = Object.freeze(
-  Array.from({ length: 8 }, (_, i) => {
-    const ang = (i * Math.PI) / 4 + Math.PI / 8;
-    return Object.freeze([
-      r4(SHAFT_LOCAL_X + Math.cos(ang) * POOL_RADIUS_M),
-      r4(SHAFT_LOCAL_Z + Math.sin(ang) * POOL_RADIUS_M),
-    ]);
-  }),
-);
-
-// Turn 14 3D WaterLayout v2: high-amplitude sump pool + seepage pour + upwelling jet
-
-
-const SHAFT_SUMP_CAVITY = Object.freeze({
-  id: 'deepwell_bypass_shaft_sump',
-  kind: 'octagonal_shaft_sump',
-  floorY: r4(FLOOR_V * VOXEL_SIZE),
-  bedY: r4(FLOOR_V * VOXEL_SIZE),
-  rimY: r4(RIM_V * VOXEL_SIZE),
-  lipY: r4(RIM_V * VOXEL_SIZE),
-  waterY: r4(WATER_V * VOXEL_SIZE),
-  surfaceY: r4(WATER_V * VOXEL_SIZE),
-  freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
-  boundsVoxels: Object.freeze({ x0: 46, y0: FLOOR_V + 1, z0: 43, x1: 70, y1: RIM_V, z1: 65 }),
-  min: localNominal(46, FLOOR_V + 1, 43),
-  max: localNominal(70, RIM_V, 65),
-  liveShaderWater: true,
-});
-
-const WATER_BASIN = Object.freeze({
-  id: 'broken_chain_zipline_well_sump',
-  kind: 'subterranean_bypass_shaft',
-  floorY: r4(FLOOR_V * VOXEL_SIZE),
-  rimY: r4(RIM_V * VOXEL_SIZE),
-  waterY: r4(WATER_V * VOXEL_SIZE),
-  freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
-  outlet: localNominal(SHAFT_CX, 6, 128),
-  cavities: Object.freeze([SHAFT_SUMP_CAVITY]),
-  liveShaderWater: true,
-});
-
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   rooms: Object.freeze([]),
-  waterCavities: Object.freeze([SHAFT_SUMP_CAVITY]),
 });
 
 export const kineticMetadata = Object.freeze([
@@ -132,7 +85,7 @@ export const spec = Object.freeze({
   name: '断链滑索井口',
   nameZh: '断链滑索井口',
   nameEn: 'Broken-Chain Zipline Bypass Shaft',
-  lore: '深井秘层边缘的八角石砌捷径竖井，粗重铆铁橡木滑索龙门架横跨井口，黄铜绞盘鼓轮与棘轮制动闸已被锁死，一条崩断的锻铁牵引链垂入涌动渗水的八角蓄水井腔，井旁立着琥珀玻璃探险警示灯柱。',
+  lore: '深井秘层边缘的八角石砌捷径竖井，粗重铆铁橡木滑索龙门架横跨井口，黄铜绞盘鼓轮与棘轮制动闸已被锁死，一条崩断的锻铁牵引链垂入干燥封闭壳八角蓄水井腔，井旁立着琥珀玻璃探险警示灯柱。',
   category: 'building',
   archetype: 'SubterraneanSparseEnclaveBase',
   baseClass: 'SubterraneanSparseEnclaveBase',
@@ -143,8 +96,8 @@ export const spec = Object.freeze({
   footprintD: r3(128 * VOXEL_SIZE),
   totalHeightM: r3(108 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
-  tags: Object.freeze(['labyrinth', 'deepwell', 'building', 'zipline', 'shaft', 'water_feature']),
+  hasStaticWaterVoxels: false,
+  tags: Object.freeze(['labyrinth', 'deepwell', 'building', 'zipline', 'shaft', 'dry_basin']),
 });
 
 function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
@@ -499,7 +452,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   );
   // Solid inner chain spine (2x2 core from y = 32..82) ensuring zero LOD1 detachment
   clampBox(g, SHAFT_CX - 1, 32, 39, SHAFT_CX, 82, 40, P.steelDark, 'forged_metal');
-  // Articulated alternating oval iron chain link flanges (y = 34..80, safely above WATER_V = 27)
+  // Articulated alternating oval iron chain link flanges (y = 34..80, safely inside dry shaft)
   for (let ly = 80; ly >= 34; ly -= 6) {
     const rotX = ((80 - ly) / 6) % 2 === 0;
     const col = ly < 46 ? P.steelRust : P.steelMid;
@@ -550,6 +503,15 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   clampBox(g, 20, 5, 84, 30, 8, 94, P.ropeTan);
   clampClear(g, 23, 5, 87, 27, 8, 91);
 
+  // ---------------------------------------------------------------------------
+  // 8. Painted ArchitecturalRelief pilasters on rear anchor block (z = 121..125, inside outer ledge z = 129)
+  // ---------------------------------------------------------------------------
+  const rearAnchorStamp = wallFrame(g, 'front', 121);
+  const ashlarStone = paint('ashlar', P.basaltMid);
+  const ashlarTrim = paint('ashlar', P.slateTrim);
+  steppedPier(rearAnchorStamp, { center: 44, base: 4, spring: 20, half: 2, stone: ashlarStone, trim: ashlarTrim });
+  steppedPier(rearAnchorStamp, { center: 72, base: 4, spring: 20, half: 2, stone: ashlarStone, trim: ashlarTrim });
+
   return finish(entryId, g, { ...ctx, lodLevel: lod }, {
     spec,
     facadePlan,
@@ -560,6 +522,69 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   });
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_zipline_pulley_control',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.175, z: 0.95 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 3.185, z: -0.42 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.175, z: 1.15 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_sump_well_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.175, z: 0.65 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.26, z: -0.42 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.175, z: 0.85 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_warning_lantern_light',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.085, y: 0.175, z: -1.25 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.085, y: 1.96, z: -1.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.085, y: 0.175, z: -1.05 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_expedition_supply_crate',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.65, y: 0.175, z: 1.33 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.26, y: 0.35, z: 1.33 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.45, y: 0.175, z: 1.33 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'zipline_pulley_control',
+      kind: 'control',
+      socket: 'sock_zipline_pulley_control',
+      at: Object.freeze([0.0, 3.185, -0.42]),
+    }),
+    Object.freeze({
+      id: 'sump_well_water',
+      kind: 'water',
+      socket: 'sock_sump_well_water',
+      at: Object.freeze([0.0, 1.26, -0.42]),
+    }),
+    Object.freeze({
+      id: 'warning_lantern_light',
+      kind: 'light',
+      socket: 'sock_warning_lantern_light',
+      at: Object.freeze([-1.085, 1.96, -1.75]),
+    }),
+    Object.freeze({
+      id: 'expedition_supply_crate',
+      kind: 'storage',
+      socket: 'sock_expedition_supply_crate',
+      at: Object.freeze([-1.26, 0.35, 1.33]),
+      accepts: Object.freeze(['tool', 'rope']),
+      slots: 4,
+    }),
+  ]),
+});
+
 export default Object.freeze({
   entryId,
   spec,
@@ -567,6 +592,10 @@ export default Object.freeze({
   interiorMeta,
   kineticMetadata,
   kineticParts,
+  fluidContainers,
+  fluidSources,
+  interactionSockets,
+  atomicSpec,
   build,
 });
 
@@ -575,6 +604,8 @@ function _buildRoomKitBase(...args) {
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }
@@ -612,6 +643,9 @@ export function build(...args) {
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    handle.fluidContainers = fluidContainers;
+    handle.interactionSockets = interactionSockets;
+    handle.atomicSpec = atomicSpec;
     if (!handle.roomKit) handle.roomKit = roomKit;
   }
   return handle;

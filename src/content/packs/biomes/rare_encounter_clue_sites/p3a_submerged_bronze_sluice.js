@@ -13,7 +13,7 @@
  *   lintel keystone, and sunken west-bank clue shard so runes stay bright in both LOD0 and LOD1.
  * - Broken spoked bronze ratchet wheel, winch drum, and reinforced hoist chains on the east pier,
  *   plus marsh reed clusters, mossy boulders, and waterlogged driftwood snag.
- * - Turn 14 3D `waterLayout` v2 (`pools` + `flows`) with high ripple amplitude (`waveM: 0.032..0.035`),
+ * - Dry hollow shell with Phase 3 `fluidContainers`, volumetric `fluidSources`, and `weatherCurtainSpec`,
  *   upstream headwater pool, downstream plunge pool, sluice spill `cascade`, and turbulent `jet`.
  */
 
@@ -45,95 +45,117 @@ export const facadePlan = Object.freeze({
   plate: 74,
 });
 
-const WATER_BASIN = Object.freeze({
+const SLUICE_CAVITY = Object.freeze({
   id: 'shoal_bronze_sluice_channel_cavity',
   kind: 'shoal_sluice_channel',
-  floorY: r4(FLOOR_VY * VOXEL_SIZE),
-  rimY: r4(RIM_VY * VOXEL_SIZE),
-  waterY: r4(WATER_VY * VOXEL_SIZE),
-  freeboard: r4((RIM_VY - WATER_VY) * VOXEL_SIZE),
+  bedYMeters: r4(FLOOR_VY * VOXEL_SIZE),
+  rimYMeters: r4(RIM_VY * VOXEL_SIZE),
+  surfaceYMeters: r4(WATER_VY * VOXEL_SIZE),
+  freeboardMeters: r4((RIM_VY - WATER_VY) * VOXEL_SIZE),
   outlet: Object.freeze([0, r4(WATER_VY * VOXEL_SIZE), r4((104 - CZ) * VOXEL_SIZE)]),
   boundsVoxels: Object.freeze({ x0: 36, x1: 96, y0: FLOOR_VY, y1: RIM_VY, z0: 10, z1: 106 }),
 });
 
-export const waterLayout = Object.freeze({
-  version: 2,
-  pools: Object.freeze([
-    Object.freeze({
-      id: 'upstream_shoal_channel',
-      outlineXZ: Object.freeze([
-        Object.freeze([-0.54, -1.54]),
-        Object.freeze([0.54, -1.54]),
-        Object.freeze([0.62, -0.78]),
-        Object.freeze([0.52, -0.22]),
-        Object.freeze([-0.52, -0.22]),
-        Object.freeze([-0.62, -0.78]),
-      ]),
-      bottomY: 0.28,
-      levelY: 0.585,
-      rimY: 0.77,
-      waveM: 0.032,
-    }),
-    Object.freeze({
-      id: 'downstream_sluice_plunge_pool',
-      outlineXZ: Object.freeze([
-        Object.freeze([-0.52, -0.02]),
-        Object.freeze([0.52, -0.02]),
-        Object.freeze([0.78, 0.86]),
-        Object.freeze([0.64, 1.58]),
-        Object.freeze([-0.64, 1.58]),
-        Object.freeze([-0.78, 0.86]),
-      ]),
-      bottomY: 0.28,
-      levelY: 0.545,
-      rimY: 0.77,
-      waveM: 0.035,
-    }),
-  ]),
-  flows: Object.freeze([
-    Object.freeze({
-      id: 'sluice_gate_spill_cascade',
-      kind: 'cascade',
-      source: Object.freeze([0, 0.665, -0.04]),
-      receiver: 'downstream_sluice_plunge_pool',
-      landingXZ: Object.freeze([0, 0.36]),
-      widthM: 0.78,
-      spanXZ: Object.freeze([1, 0]),
-    }),
-    Object.freeze({
-      id: 'sluice_plunge_upwelling',
-      kind: 'jet',
-      source: Object.freeze([0, 0.56, 0.44]),
-      receiver: 'downstream_sluice_plunge_pool',
-      landingXZ: Object.freeze([0, 0.72]),
-      widthM: 0.14,
-      apexY: 0.71,
-    }),
-    Object.freeze({
-      id: 'upstream_shoal_inflow',
-      kind: 'pour',
-      source: Object.freeze([-0.22, 0.70, -1.56]),
-      receiver: 'upstream_shoal_channel',
-      landingXZ: Object.freeze([-0.14, -1.24]),
-      widthM: 0.12,
-    }),
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'upstream_shoal_channel',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 640,
+    spillRimY: 0.77,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'upstream_shoal_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0.0, y: 0.77, z: -0.88 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.42,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'downstream_sluice_plunge_pool',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 920,
+    spillRimY: 0.77,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'downstream_plunge_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0.0, y: 0.77, z: 0.78 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.48,
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'sluice_gate_spill_cascade',
+    kind: 'spillway_cascade',
+    thicknessM: 0.68,
+    aeratedCore: true,
+    flowVelocityMps: Object.freeze([0.0, -2.1, 1.35]),
+    causticDepthAbsorption: 0.56,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze([0.0, 0.545, 0.36]),
+      Object.freeze([0.0, 0.545, 0.72]),
+    ]),
+    targetContainerId: 'downstream_sluice_plunge_pool',
+  }),
+]);
+
+export const weatherCurtainSpec = Object.freeze({
+  everydayProfile: Object.freeze({
+    fogDensity: 0.015,
+    mistLayerHeightM: 1.25,
+    sprayIntensity: 0.44,
+    windDriftMps: Object.freeze([0.28, 0.0, 0.18]),
+  }),
+  anomalyOverrideSpec: Object.freeze({
+    eventGated: true,
+    defaultActive: false,
+    anomalyKind: 'rune_tidal_surge_mist',
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_sluice_ratchet_wheel',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.65, y: 0.0, z: 0.45 }), yaw: -Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.25, y: 0.0, z: 0.25 }), yaw: -Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.95, y: 0.0, z: 0.65 }), yaw: Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_sluice_clue_tablet',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.45, y: 0.0, z: 0.75 }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.12, y: 0.0, z: 0.48 }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.78, y: 0.0, z: 0.92 }), yaw: -Math.PI * 0.5 }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+// Preserved null named export for baseline export-surface parity (superseded by fluidContainers + fluidSources)
+export const waterLayout = null;
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'port_sluice_ratchet', kind: 'control', socket: 'sock_sluice_ratchet_wheel', at: Object.freeze([1.05, 0.95, 0.0]) }),
+    Object.freeze({ id: 'port_sluice_tablet', kind: 'clue', socket: 'sock_sluice_clue_tablet', at: Object.freeze([-1.32, 0.88, 0.40]) }),
   ]),
 });
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  waterCavities: Object.freeze([
-    Object.freeze({
-      id: WATER_BASIN.id,
-      kind: WATER_BASIN.kind,
-      bedYMeters: WATER_BASIN.floorY,
-      rimYMeters: WATER_BASIN.rimY,
-      surfaceYMeters: WATER_BASIN.waterY,
-      freeboardMeters: WATER_BASIN.freeboard,
-      outlet: WATER_BASIN.outlet,
-      boundsVoxels: WATER_BASIN.boundsVoxels,
-    }),
-  ]),
+  waterCavities: Object.freeze([SLUICE_CAVITY]),
 });
 
 export const kineticMetadata = Object.freeze([
@@ -170,8 +192,6 @@ export const spec = Object.freeze({
   wallHeightM: r3(78 * VOXEL_SIZE),
   voxelSize: VOXEL_SIZE,
   voxelSizeMeters: VOXEL_SIZE,
-  waterBasin: WATER_BASIN,
-  waterLayout,
 });
 
 function resolveColor(col, x, y, z) {
@@ -641,9 +661,13 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   return finish(entryId, g, { ...ctx, lodLevel: lod }, {
     spec,
+    atomicSpec,
+    interactionSockets,
+    fluidContainers,
+    fluidSources,
+    weatherCurtainSpec,
     facadePlan,
     interiorMeta,
-    waterLayout,
     kineticParts: Object.freeze([]),
     kineticMetadata,
     groundOffsetY: 0,
@@ -655,7 +679,11 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   kineticMetadata,
-  waterLayout,
+  atomicSpec,
+  interactionSockets,
+  fluidContainers,
+  fluidSources,
+  weatherCurtainSpec,
   spec,
   build,
 });

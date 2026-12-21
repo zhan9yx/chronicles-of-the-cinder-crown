@@ -14,6 +14,7 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const ENTRY_ID = 'cx_palace_precinct_gate';
 
@@ -377,6 +378,16 @@ function build(options = {}) {
 
     // 5. Ceremonial bronze heraldic shields & unlit iron sconce brackets
     buildHeraldicShieldsAndSconces(m, pal, lod);
+
+    // LOD0 portal-safe ArchitecturalRelief pilasters flanking the +/-Z gate portals (mat = 1)
+    if (lod === 0) {
+      const frontStamp = wallFrame(g, 'front', 75);
+      const rearStamp = wallFrame(g, 'rear', 4);
+      for (const c of [14, 66]) {
+        steppedPier(frontStamp, { center: c, base: 2, spring: 22, half: 2, stone: pal.sandstoneAshlar, trim: pal.sandstoneLight });
+        steppedPier(rearStamp, { center: c, base: 2, spring: 22, half: 2, stone: pal.sandstoneAshlar, trim: pal.sandstoneLight });
+      }
+    }
   }
 
   options?.inspectGrid?.(g, 'root');
@@ -385,11 +396,77 @@ function build(options = {}) {
   handle.groundOffsetY = 0;
   handle.complexMeta = COMPLEX_META;
   handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   if (handle.object3D) {
     handle.object3D.name = ENTRY_ID;
   }
   return handle;
 }
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_south_gate_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 2.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 3.8 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 1.8 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_north_gate_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -2.2 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -3.8 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -1.8 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_west_guard_bench',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -2.3, y: 0.2, z: -0.5 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -3.2, y: 0.2, z: -0.5 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -2.1, y: 0.2, z: -0.5 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_east_guard_bench',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.3, y: 0.2, z: -0.5 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 3.2, y: 0.2, z: -0.5 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 2.1, y: 0.2, z: -0.5 }), yaw: -Math.PI / 2 }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'south_gate_portal', kind: 'door', socket: 'sock_south_gate_portal', at: Object.freeze([0.0, 0.2, 3.8]) }),
+    Object.freeze({ id: 'north_gate_portal', kind: 'door', socket: 'sock_north_gate_portal', at: Object.freeze([0.0, 0.2, -3.8]) }),
+    Object.freeze({ id: 'west_guard_bench', kind: 'seat', socket: 'sock_west_guard_bench', at: Object.freeze([-3.2, 0.2, -0.5]) }),
+    Object.freeze({ id: 'east_guard_bench', kind: 'seat', socket: 'sock_east_guard_bench', at: Object.freeze([3.2, 0.2, -0.5]) }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['gate_vault_plan']) }),
+    Object.freeze({ id: 'gate_pier_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['sandstone_voussoir', 'granite_rusticated']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'gate_vault_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'gate_vault', floorId: 0, kind: 'gate', x: 0, z: 0, hx: 3.5, hz: 3.5, floorY: 0, ceiling: 3.6 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'target_gate_vault', kind: 'gate', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'gate_pier_trim', roomId: 'gate_vault' }),
+      ]),
+    }),
+    Object.freeze({ id: 'sandstone_voussoir', kind: 'wall', material: 'sandstone_voussoir' }),
+    Object.freeze({ id: 'granite_rusticated', kind: 'wall', material: 'granite_rusticated' }),
+  ]),
+});
 
 export default Object.freeze({
   id: ENTRY_ID,
@@ -398,5 +475,8 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta: COMPLEX_META,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build,
 });

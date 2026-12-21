@@ -59,12 +59,60 @@ export const hydraulicSlots = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   moduleId: entryId,
   kitId,
+  entryId,
+  tierRange: Object.freeze(['Tier 1', 'Tier 2', 'Tier 3']),
+  structuralBayM: 4.0,
+  nominalFootprintM: Object.freeze({ width: 16, depth: 16, height: 8 }),
+  origin: 'bottom_center',
   dryHydraulic: true,
   hasKineticParts: false,
+  hasStaticWaterVoxels: false,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_overlook_drinking_basin',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.25, z: 2.75 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.25, z: 3.5 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.25, z: 2.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_perimeter_gutter_drain',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.25, z: -5.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.25, z: -6.25 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 6.25, z: -5.25 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_corner_lantern_nw',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -6.0, y: 6.25, z: -6.0 }), yaw: -Math.PI * 0.75 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -6.625, y: 6.25, z: -6.625 }), yaw: -Math.PI * 0.75 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.75, y: 6.25, z: -5.75 }), yaw: Math.PI * 0.25 }),
+  }),
+  Object.freeze({
+    id: 'sock_corner_lantern_ne',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 6.25, z: -6.0 }), yaw: Math.PI * 0.75 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 6.625, y: 6.25, z: -6.625 }), yaw: Math.PI * 0.75 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 5.75, y: 6.25, z: -5.75 }), yaw: -Math.PI * 0.25 }),
+  }),
+  Object.freeze({
+    id: 'sock_corner_lantern_sw',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -6.0, y: 6.25, z: 6.0 }), yaw: -Math.PI * 0.25 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -6.625, y: 6.25, z: 6.625 }), yaw: -Math.PI * 0.25 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.75, y: 6.25, z: 5.75 }), yaw: Math.PI * 0.75 }),
+  }),
+  Object.freeze({
+    id: 'sock_corner_lantern_se',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 6.0, y: 6.25, z: 6.0 }), yaw: Math.PI * 0.25 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 6.625, y: 6.25, z: 6.625 }), yaw: Math.PI * 0.25 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 5.75, y: 6.25, z: 5.75 }), yaw: -Math.PI * 0.75 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'mc10_overlook_drinking_basin',
@@ -74,7 +122,7 @@ export const atomicSpec = Object.freeze({
     }),
     Object.freeze({
       id: 'mc10_perimeter_gutter_drain',
-      kind: 'drain',
+      kind: 'water',
       socket: 'sock_perimeter_gutter_drain',
       at: Object.freeze([0.0, 6.25, -6.875]),
     }),
@@ -205,6 +253,8 @@ export const moduleMeta = Object.freeze({
   ]),
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
 });
 
@@ -649,6 +699,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: [],
     clothParts: [],
@@ -676,6 +728,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: [],
     clothParts: [],

@@ -111,33 +111,79 @@ export const kineticParts = Object.freeze([
   }),
 ]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
+  zoneId: 'Zone C',
+  landmarkRefs: Object.freeze(['L08', 'L10']),
+  tierRange: Object.freeze(['Tier 2']),
+  nominalFootprintM: Object.freeze({ width: 16, depth: 16, height: 14 }),
+  origin: 'bottom_center',
+  subParts: Object.freeze(['millhouse_structure', 'kp_mill_waterwheel', 'kp_mill_crown_gear']),
+  dryHydraulic: true,
+  hasKineticParts: true,
+  closedShellDryPit: true,
+  hasStaticWaterVoxels: false,
+  hasBakedWaterVoxels: false,
+  interiorDepth: 'FULL_INTERIOR',
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_mill_south_entry',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.25, y: 1.0, z: 7.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.25, y: 1.0, z: 5.75 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.25, y: 1.0, z: 7.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_mill_sluice_gate',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -6.3125, y: 7.75, z: -2.5 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -6.3125, y: 7.75, z: -1.5 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -6.3125, y: 7.75, z: -2.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_mill_waterwheel_rotor',
+    part: 'kp_mill_waterwheel',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -6.3125, y: 2.5, z: 3.5 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: WHEEL_PIVOT.x, y: WHEEL_PIVOT.y, z: WHEEL_PIVOT.z }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -6.3125, y: 2.5, z: 3.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_mill_grind_station',
+    part: 'kp_mill_crown_gear',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.2, y: 1.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.2, y: 1.0, z: 0.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.2, y: 1.0, z: 0.0 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'port_mill_south_entry',
       kind: 'door',
+      socket: 'sock_mill_south_entry',
       at: Object.freeze([1.25, 1.0, 5.75]),
     }),
     Object.freeze({
       id: 'port_mill_sluice_gate',
-      kind: 'hydraulic_valve',
-      containerId: 'fc_mill_headrace_chute',
-      sourceId: 'fs_mill_sluice_gate',
+      kind: 'control',
+      socket: 'sock_mill_sluice_gate',
       at: Object.freeze([-6.3125, 7.75, -1.5]),
     }),
     Object.freeze({
       id: 'port_mill_waterwheel_rotor',
-      kind: 'hydro_rotor',
+      kind: 'clue',
+      socket: 'sock_mill_waterwheel_rotor',
       node: 'kp_mill_waterwheel',
-      rotorId: 'hr_mill_overshot_wheel',
       at: Object.freeze([WHEEL_PIVOT.x, WHEEL_PIVOT.y, WHEEL_PIVOT.z]),
     }),
     Object.freeze({
       id: 'port_mill_grind_station',
       kind: 'station',
+      domain: 'milling',
+      socket: 'sock_mill_grind_station',
       node: 'kp_mill_crown_gear',
       at: Object.freeze([-1.2, 1.0, 0.0]),
     }),
@@ -182,6 +228,9 @@ export const moduleMeta = Object.freeze({
     brass: 'Sluice lift screw, crown gear teeth, axle collars, and ridge weathervane finial',
     emissive_rune: 'Warm amber lit milling-loft windows and courtyard entry lantern',
   }),
+  interactionSockets,
+  megacitySpec,
+  atomicSpec,
 });
 
 export const spec = Object.freeze({
@@ -205,6 +254,8 @@ export const spec = Object.freeze({
   hasKineticParts: true,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
   moduleMeta,
 });
@@ -1001,6 +1052,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     moduleMeta,
     glassPanes: [],

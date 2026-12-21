@@ -66,7 +66,6 @@ const WEST_TIDEPOOL_CAVITY = Object.freeze({
   }),
   min: localPos(16, POOL_FLOOR_VY, 68),
   max: localPos(41, POOL_RIM_VY, 89),
-  liveShaderWater: true,
 });
 
 const EAST_TIDEPOOL_CAVITY = Object.freeze({
@@ -85,26 +84,107 @@ const EAST_TIDEPOOL_CAVITY = Object.freeze({
   }),
   min: localPos(108, POOL_FLOOR_VY, 18),
   max: localPos(133, POOL_RIM_VY, 39),
-  liveShaderWater: true,
 });
 
 const WATER_CAVITIES = Object.freeze([WEST_TIDEPOOL_CAVITY, EAST_TIDEPOOL_CAVITY]);
 
-const WATER_BASIN = Object.freeze({
-  id: 'greyharbor_tidal_coral_tidepools',
-  kind: 'intertidal_karst_tidepools',
-  floorY: r4(POOL_FLOOR_VY * VOXEL_SIZE),
-  rimY: r4(POOL_RIM_VY * VOXEL_SIZE),
-  waterY: r4(POOL_WATER_VY * VOXEL_SIZE),
-  freeboard: r4((POOL_RIM_VY - POOL_WATER_VY) * VOXEL_SIZE),
-  outlet: localPos(CX, POOL_WATER_VY, CZ + 44),
-  bedY: r4(POOL_FLOOR_VY * VOXEL_SIZE),
-  lipY: r4(POOL_RIM_VY * VOXEL_SIZE),
-  surfaceY: r4(POOL_WATER_VY * VOXEL_SIZE),
-  boundsVoxels: WEST_TIDEPOOL_CAVITY.boundsVoxels,
-  min: WEST_TIDEPOOL_CAVITY.min,
-  max: WEST_TIDEPOOL_CAVITY.max,
-  liveShaderWater: true,
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'greyharbor_west_tidepool_hollow',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 3200,
+    bedY: r4(POOL_FLOOR_VY * VOXEL_SIZE),
+    lipY: r4(POOL_RIM_VY * VOXEL_SIZE),
+  }),
+  Object.freeze({
+    id: 'greyharbor_east_tidepool_hollow',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 3200,
+    bedY: r4(POOL_FLOOR_VY * VOXEL_SIZE),
+    lipY: r4(POOL_RIM_VY * VOXEL_SIZE),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: 'coral_arch_tidal_channel',
+    thicknessM: 0.65,
+    aeratedCore: true,
+    flowVelocityMps: 1.75,
+    causticDepthAbsorption: 0.48,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: localPos(28, POOL_WATER_VY, 78), radiusM: 0.6 }),
+      Object.freeze({ position: localPos(120, POOL_WATER_VY, 28), radiusM: 0.6 }),
+    ]),
+  }),
+]);
+
+export const weatherCurtainSpec = Object.freeze({
+  everydayProfile: Object.freeze({
+    fogDensity: 0.014,
+    mistLayerHeightM: 0.9,
+    sprayIntensity: 0.32,
+    windDriftMps: 2.2,
+  }),
+  anomalyOverrideSpec: Object.freeze({
+    eventGated: true,
+    defaultActive: false,
+    anomalyKind: 'king_tide_sea_spray_veil',
+  }),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_west_tidepool',
+    role: 'tidepool_survey',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: localPos(28, POOL_RIM_VY, 62)[0], y: r4(POOL_RIM_VY * VOXEL_SIZE), z: localPos(28, POOL_RIM_VY, 62)[2] }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: localPos(28, POOL_WATER_VY, 74)[0], y: r4(POOL_WATER_VY * VOXEL_SIZE), z: localPos(28, POOL_WATER_VY, 74)[2] }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: localPos(28, POOL_RIM_VY, 58)[0], y: r4(POOL_RIM_VY * VOXEL_SIZE), z: localPos(28, POOL_RIM_VY, 58)[2] }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_east_tidepool',
+    role: 'tidepool_survey',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: localPos(120, POOL_RIM_VY, 44)[0], y: r4(POOL_RIM_VY * VOXEL_SIZE), z: localPos(120, POOL_RIM_VY, 44)[2] }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: localPos(120, POOL_WATER_VY, 32)[0], y: r4(POOL_WATER_VY * VOXEL_SIZE), z: localPos(120, POOL_WATER_VY, 32)[2] }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: localPos(120, POOL_RIM_VY, 48)[0], y: r4(POOL_RIM_VY * VOXEL_SIZE), z: localPos(120, POOL_RIM_VY, 48)[2] }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_arch_driftwood',
+    role: 'resource_inspect',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: localPos(100, 14, 52)[0], y: r4(14 * VOXEL_SIZE), z: localPos(100, 14, 52)[2] }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: localPos(108, 14, 52)[0], y: r4(14 * VOXEL_SIZE), z: localPos(108, 14, 52)[2] }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: localPos(96, 14, 52)[0], y: r4(14 * VOXEL_SIZE), z: localPos(96, 14, 52)[2] }), yaw: -Math.PI * 0.5 }),
+  }),
+]);
+
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'water_west_tidepool',
+      kind: 'water',
+      socket: 'sock_west_tidepool',
+      at: localPos(28, POOL_WATER_VY, 78),
+    }),
+    Object.freeze({
+      id: 'water_east_tidepool',
+      kind: 'water',
+      socket: 'sock_east_tidepool',
+      at: localPos(120, POOL_WATER_VY, 28),
+    }),
+    Object.freeze({
+      id: 'resource_wedged_driftwood',
+      kind: 'resource',
+      socket: 'sock_arch_driftwood',
+      at: localPos(108, 14, 52),
+    }),
+  ]),
 });
 
 export const interiorMeta = Object.freeze({
@@ -129,7 +209,6 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   grade: 0,
   standard: 'flora_and_landforms',
-  waterBasin: WATER_BASIN,
   dimensionsMeters: Object.freeze({
     width: r3(140 * VOXEL_SIZE),
     height: r3(106 * VOXEL_SIZE),
@@ -253,7 +332,11 @@ function buildKarstSeaArchAndReef(g) {
       for (let y = 0; y <= shelfH; y++) {
         let col = pickKarstStratum(x, y, z);
         if ((wPoolD <= 1.0 || ePoolD <= 1.0) && y === shelfH) {
-          col = ((x >> 2) + (z >> 2)) % 2 === 0 ? PAL.sandBed : PAL.rockWetMid;
+          const nPool =
+            Math.sin(x * 0.23 + z * 0.17) * 0.45 +
+            Math.cos(x * 0.13 - z * 0.29) * 0.35 +
+            Math.sin((x + z) * 0.41) * 0.2;
+          col = nPool > 0.05 ? PAL.sandBed : PAL.rockWetMid;
         }
         g.set(x, y, z, col, 'matte');
       }
@@ -514,6 +597,11 @@ export function build(options = {}) {
     interiorMeta,
     waterFeatures,
     kineticParts,
+    fluidContainers,
+    fluidSources,
+    weatherCurtainSpec,
+    interactionSockets,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }

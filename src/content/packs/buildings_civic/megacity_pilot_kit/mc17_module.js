@@ -101,52 +101,120 @@ export const kineticParts = Object.freeze([
   }),
 ]);
 
-export const atomicSpec = Object.freeze({
-  version: 1,
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
+  zone: 'Zone F',
+  landmarkSlot: 'L18',
+  tier: 'Tier 4',
+  nominalFootprintM: Object.freeze({ width: 16, depth: 16, height: 44 }),
+  origin: 'bottom_center',
+  dryHydraulic: true,
+  hasKineticParts: true,
+  closedShellDryClepsydra: true,
+  hasStaticWaterVoxels: false,
+  hydraulicRefs: Object.freeze({
+    port_clepsydra_basin: Object.freeze({ containerId: 'fc_observatory_clepsydra_basin' }),
+  }),
+  hydraulicSlots,
+  kineticParts,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_spire_south_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 9.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 7.5 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: 9.5 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_spire_north_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -9.2 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: -7.5 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.0, z: -9.5 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_spire_east_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 9.2, y: 0.0, z: 0.0 }), yaw: -Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 7.5, y: 1.0, z: 0.0 }), yaw: -Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 9.5, y: 0.0, z: 0.0 }), yaw: Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_spire_west_portal',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -9.2, y: 0.0, z: 0.0 }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -7.5, y: 1.0, z: 0.0 }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -9.5, y: 0.0, z: 0.0 }), yaw: -Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_clepsydra_basin',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 2.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.4, z: 0.0 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 1.0, z: 2.4 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_observatory_armillary',
+    part: 'kp_observatory_armillary_ring',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 32.5, z: 2.4 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: ARMILLARY_PIVOT.x, y: ARMILLARY_PIVOT.y, z: ARMILLARY_PIVOT.z }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 32.5, z: 2.8 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_belfry_bronze_bell',
+    part: 'kp_belfry_bronze_bell',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 23.75, z: 2.6 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: BELL_PIVOT.x, y: BELL_PIVOT.y, z: BELL_PIVOT.z }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 23.75, z: 3.0 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
   ports: Object.freeze([
     Object.freeze({
       id: 'port_spire_south_portal',
       kind: 'door',
+      socket: 'sock_spire_south_portal',
       at: Object.freeze([0.0, 1.0, 7.5]),
     }),
     Object.freeze({
       id: 'port_spire_north_portal',
       kind: 'door',
+      socket: 'sock_spire_north_portal',
       at: Object.freeze([0.0, 1.0, -7.5]),
     }),
     Object.freeze({
       id: 'port_spire_east_portal',
       kind: 'door',
+      socket: 'sock_spire_east_portal',
       at: Object.freeze([7.5, 1.0, 0.0]),
     }),
     Object.freeze({
       id: 'port_spire_west_portal',
       kind: 'door',
+      socket: 'sock_spire_west_portal',
       at: Object.freeze([-7.5, 1.0, 0.0]),
     }),
     Object.freeze({
       id: 'port_clepsydra_basin',
-      kind: 'hydraulic_container',
-      containerId: 'fc_observatory_clepsydra_basin',
+      kind: 'water',
+      socket: 'sock_clepsydra_basin',
       at: Object.freeze([0.0, 1.4, 0.0]),
     }),
     Object.freeze({
       id: 'port_observatory_armillary',
-      kind: 'kinetic_clockwork',
+      kind: 'control',
+      socket: 'sock_observatory_armillary',
       node: 'kp_observatory_armillary_ring',
       at: Object.freeze([ARMILLARY_PIVOT.x, ARMILLARY_PIVOT.y, ARMILLARY_PIVOT.z]),
     }),
     Object.freeze({
       id: 'port_belfry_bronze_bell',
-      kind: 'kinetic_bell',
+      kind: 'control',
+      socket: 'sock_belfry_bronze_bell',
       node: 'kp_belfry_bronze_bell',
       at: Object.freeze([BELL_PIVOT.x, BELL_PIVOT.y, BELL_PIVOT.z]),
     }),
   ]),
-  hydraulicSlots,
-  kineticParts,
 });
 
 export const moduleMeta = Object.freeze({
@@ -193,6 +261,9 @@ export const moduleMeta = Object.freeze({
   ]),
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
+  atomicSpec,
 });
 
 export const spec = Object.freeze({
@@ -217,6 +288,8 @@ export const spec = Object.freeze({
   hasKineticParts: true,
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
   moduleMeta,
 });
@@ -1260,6 +1333,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
       dryHydraulic: true,
       hydraulicSlots,
       kineticParts,
+      interactionSockets,
+      megacitySpec,
       atomicSpec,
       moduleMeta,
       stats,
@@ -1308,6 +1383,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     moduleMeta,
     glassPanes: [],

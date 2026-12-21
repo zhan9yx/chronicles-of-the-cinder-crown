@@ -12,8 +12,93 @@
 
 import { grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 import { buildCraftAssetHandle } from '../../../core/VoxelCraftKernel.js';
+import { wallFrame, steppedPier } from '../../../core/ArchitecturalRelief.js';
 
 const MODULE_ID = 'cx_courtyard_hotel_landing';
+
+const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_landing_stair_link',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -2.4 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -3.2 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: -2.2 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_landing_directory_plaque',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 2.1 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 2.8 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.2, z: 1.9 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_landing_bench',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.6, y: 0.2, z: 1.7 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.6, y: 0.2, z: 2.35 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.6, y: 0.2, z: 1.55 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_landing_console',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.7, y: 0.2, z: 1.8 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.7, y: 0.2, z: 2.35 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.7, y: 0.2, z: 1.65 }), yaw: Math.PI }),
+  }),
+]);
+
+const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'port_landing_stair_link',
+      kind: 'door',
+      socket: 'sock_landing_stair_link',
+      at: Object.freeze([0.0, 0.2, -3.5]),
+    }),
+    Object.freeze({
+      id: 'port_landing_directory_plaque',
+      kind: 'text',
+      socket: 'sock_landing_directory_plaque',
+      at: Object.freeze([0.0, 2.05, 3.25]),
+    }),
+    Object.freeze({
+      id: 'port_landing_bench',
+      kind: 'seat',
+      socket: 'sock_landing_bench',
+      at: Object.freeze([-1.6, 1.0, 2.95]),
+    }),
+    Object.freeze({
+      id: 'port_landing_console',
+      kind: 'surface',
+      socket: 'sock_landing_console',
+      at: Object.freeze([1.7, 1.2, 3.0]),
+      accepts: Object.freeze(['vase', 'lantern', 'book']),
+      clearanceM: Object.freeze([0.8, 0.8, 0.5]),
+    }),
+  ]),
+});
+
+const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([8, 4, 8]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2, 2, 0.25]), options: Object.freeze(['trim_standard']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'main_zone', floorId: 0, kind: 'landing', x: 0, z: 0, hx: 3.5, hz: 3.5, floorY: 0, ceiling: 3.5 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'main_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'ashlar' }),
+  ]),
+});
 
 const COMPLEX_META = Object.freeze({
   planId: 'courtyard_hotel',
@@ -369,11 +454,28 @@ function buildLanding(options = {}) {
     }
   }
 
+  if (lod === 0) {
+    const stamp = wallFrame(g, 'rear', 4);
+    for (const center of [18, 62]) {
+      steppedPier(stamp, {
+        center,
+        base: 2,
+        spring: 26,
+        half: 2,
+        stone: pal.stone,
+        trim: pal.carvedStone,
+      });
+    }
+  }
+
   options?.inspectGrid?.(g, 'root');
   const handle = buildCraftAssetHandle(MODULE_ID, g, { lodLevel: 0 });
   handle.groundOffsetY = 0;
   handle.complexMeta = COMPLEX_META;
   handle.kineticParts = [];
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
   return handle;
 }
 
@@ -384,5 +486,8 @@ export default Object.freeze({
   category: 'complex_prototype',
   groundOffsetY: 0,
   complexMeta: COMPLEX_META,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build: buildLanding,
 });

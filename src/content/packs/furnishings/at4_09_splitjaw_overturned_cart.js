@@ -48,13 +48,116 @@ export const furnishingMeta = Object.freeze({
   ]),
 });
 
-export const atomicSpec = hostSpec({
-  id: 'overturned_cart_cargo_cache',
-  kind: 'cargo',
-  socket: 'hide_under_cart_bed',
-  at: [0, 0.56, 0.08],
-  clearanceM: [0.96, 0.68, 1.24],
-  accepts: ['wool_bale', 'provision_sack', 'milk_churn', 'shepherd_pack'],
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'hide_under_cart_bed',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.48 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.62, z: 0.86 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.58 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'overturned_cart_cargo_cache',
+      kind: 'cargo',
+      socket: 'hide_under_cart_bed',
+      at: Object.freeze([0, 0.56, 0.08]),
+      clearanceM: Object.freeze([0.96, 0.68, 1.24]),
+      accepts: Object.freeze(['wool_bale', 'provision_sack', 'milk_churn', 'shepherd_pack']),
+    }),
+  ]),
+});
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'overturned_cart_dry_bed',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 650,
+    spillRimY: 0.55,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'overturned_cart_dry_bed_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: 0.55, z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.35,
+      }),
+    ]),
+  }),
+]);
+
+export const kineticParts = Object.freeze([
+  Object.freeze({ id: 'upper_front_wheel', node: 'upper_front_wheel', kind: 'wheel', axis: 'x', pivot: Object.freeze([0.22, 1.12, -0.5]) }),
+  Object.freeze({ id: 'upper_rear_wheel', node: 'upper_rear_wheel', kind: 'wheel', axis: 'x', pivot: Object.freeze([0.22, 1.15, 0.5]) }),
+]);
+
+export const clothParts = Object.freeze([
+  Object.freeze({
+    id: 'cart_tarp_front',
+    kind: 'canopy_tarp',
+    material: 'silk',
+    color: PALETTE.canvasClean,
+    anchors: Object.freeze([
+      Object.freeze([-0.52, 0.95, -0.68]),
+      Object.freeze([-0.24, 1.24, -0.68]),
+    ]),
+    thicknessM: 0.014,
+    windResponse: 0.72,
+  }),
+  Object.freeze({
+    id: 'cart_tarp_mid',
+    kind: 'canopy_tarp',
+    material: 'silk',
+    color: PALETTE.canvasWeathered,
+    anchors: Object.freeze([
+      Object.freeze([0.0, 1.10, -0.10]),
+      Object.freeze([0.32, 1.22, -0.10]),
+    ]),
+    thicknessM: 0.014,
+    windResponse: 0.75,
+  }),
+  Object.freeze({
+    id: 'cart_tarp_rear',
+    kind: 'canopy_tarp',
+    material: 'silk',
+    color: PALETTE.canvasMud,
+    anchors: Object.freeze([
+      Object.freeze([-0.30, 0.98, 0.52]),
+      Object.freeze([0.02, 1.08, 0.52]),
+    ]),
+    thicknessM: 0.014,
+    windResponse: 0.78,
+  }),
+]);
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([2.4, 2.2, 3.2]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'bed_board', kind: 'wall', at: Object.freeze([0, 0.0, 0]), yaw: 0, sizeM: Object.freeze([0.12, 0.9, 1.6]), options: Object.freeze(['oak_board']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'cart_shelter', floorId: 0, kind: 'hall', x: 0, z: 0, hx: 0.75, hz: 1.05, floorY: 0.0, ceiling: 1.1 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'shelter_center', kind: 'room', at: Object.freeze([0, 0.0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'bed_board', roomId: 'cart_shelter' }),
+      ]),
+    }),
+    Object.freeze({ id: 'oak_board', kind: 'wall', material: 'timber' }),
+  ]),
 });
 
 function measureOccupiedCenter(g) {
@@ -408,16 +511,30 @@ export function build(id = entryId, ctx = {}) {
 
   handle.spec = spec;
   handle.furnishingMeta = furnishingMeta;
+  handle.interactionSockets = interactionSockets;
   handle.atomicSpec = atomicSpec;
+  handle.roomKit = roomKit;
+  handle.fluidContainers = fluidContainers;
   handle.groundOffsetY = 0;
-  handle.kineticParts = [];
+  handle.kineticParts = kineticParts;
+  if (!handle.clothParts || handle.clothParts.length === 0) {
+    handle.clothParts = clothParts;
+  }
   return handle;
 }
+
+export const buildVisual = build;
 
 export default {
   entryId,
   spec,
   furnishingMeta,
+  interactionSockets,
   atomicSpec,
+  roomKit,
+  fluidContainers,
+  kineticParts,
+  clothParts,
   build,
+  buildVisual,
 };

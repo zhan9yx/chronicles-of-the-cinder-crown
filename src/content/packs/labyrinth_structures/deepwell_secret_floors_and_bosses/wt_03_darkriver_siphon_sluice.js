@@ -14,7 +14,8 @@
  *   flanged bronze siphon intake pipes curving into the canal.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_str_darkriver_siphon_sluice';
 
@@ -26,7 +27,7 @@ const CX = 62;
 const CZ = 64;
 
 const FLOOR_VY = 8; // 0.28m recessed dark-river canal bed
-const WATER_VY = 22; // 0.77m live dark-river surface
+const CHANNEL_MARK_VY = 22; // 0.77m masonry high-water mark band (dry shell)
 const RIM_VY = 30; // 1.05m quay / catwalk lip
 
 export const facadePlan = Object.freeze({
@@ -51,10 +52,9 @@ const localPos = (x, y, z) =>
 
 const CANAL_CAVITY = Object.freeze({
   id: 'darkriver_siphon_canal_channel',
-  kind: 'subterranean_river_canal',
+  kind: 'dry_canal_shell',
   bedY: r4(FLOOR_VY * VOXEL_SIZE),
   lipY: r4(RIM_VY * VOXEL_SIZE),
-  surfaceY: r4(WATER_VY * VOXEL_SIZE),
   boundsVoxels: Object.freeze({
     x0: 38,
     y0: FLOOR_VY,
@@ -65,26 +65,6 @@ const CANAL_CAVITY = Object.freeze({
   }),
   min: localPos(38, FLOOR_VY, 4),
   max: localPos(87, RIM_VY, 124),
-  liveShaderWater: true,
-});
-
-const WATER_CAVITIES = Object.freeze([CANAL_CAVITY]);
-
-const WATER_BASIN = Object.freeze({
-  id: 'darkriver_siphon_sluice_basin',
-  kind: 'subterranean_siphon_canal',
-  floorY: r4(FLOOR_VY * VOXEL_SIZE),
-  rimY: r4(RIM_VY * VOXEL_SIZE),
-  waterY: r4(WATER_VY * VOXEL_SIZE),
-  freeboard: r4((RIM_VY - WATER_VY) * VOXEL_SIZE),
-  outlet: localPos(CX, WATER_VY, 124),
-  bedY: r4(FLOOR_VY * VOXEL_SIZE),
-  lipY: r4(RIM_VY * VOXEL_SIZE),
-  surfaceY: r4(WATER_VY * VOXEL_SIZE),
-  boundsVoxels: CANAL_CAVITY.boundsVoxels,
-  min: CANAL_CAVITY.min,
-  max: CANAL_CAVITY.max,
-  liveShaderWater: true,
 });
 
 export const interiorMeta = Object.freeze({
@@ -95,9 +75,9 @@ export const interiorMeta = Object.freeze({
     r3((99 - 78) * VOXEL_SIZE),
   ]),
   rooms: Object.freeze([]),
-  waterCavities: WATER_CAVITIES,
   hasWalkableCatwalks: true,
   hasHollowCanalChannel: true,
+  dryShell: true,
 });
 
 export const spec = Object.freeze({
@@ -109,7 +89,6 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   grade: 0,
   standard: 'vehicles_ships_and_mechanisms',
-  waterBasin: WATER_BASIN,
   dimensionsMeters: Object.freeze({
     width: r3(120 * VOXEL_SIZE),
     height: r3(100 * VOXEL_SIZE),
@@ -181,19 +160,22 @@ function buildCanalAndCatwalks(g) {
     }
   }
 
+  const basaltWetBrush = paint('ashlar', PAL.basaltWet);
+  const basaltDeepBrush = paint('ashlar', PAL.basaltDeep);
+  const basaltMidBrush = paint('ashlar', PAL.basaltMid);
   // West quay (x = 2..37) & East quay (x = 87..121), coursed masonry up to RIM_VY = 30
   for (const [qx0, qx1, innerX] of [[2, 37, 37], [87, 121, 87]]) {
-    // Wet lower quay wall (y = FLOOR_VY..WATER_VY + 2)
-    boxSafe(g, qx0, FLOOR_VY, 2, qx1, WATER_VY + 1, 125, PAL.basaltWet, 'matte');
-    // Mossy waterline band (y = WATER_VY + 2..WATER_VY + 4)
-    boxSafe(g, qx0, WATER_VY + 2, 2, qx1, WATER_VY + 4, 125, PAL.basaltDeep, 'matte');
+    // Lower quay wall (y = FLOOR_VY..CHANNEL_MARK_VY + 1)
+    boxSafe(g, qx0, FLOOR_VY, 2, qx1, CHANNEL_MARK_VY + 1, 125, basaltWetBrush, 'matte');
+    // Mossy high-water mark band (y = CHANNEL_MARK_VY + 2..CHANNEL_MARK_VY + 4)
+    boxSafe(g, qx0, CHANNEL_MARK_VY + 2, 2, qx1, CHANNEL_MARK_VY + 4, 125, basaltDeepBrush, 'matte');
     for (let z = 6; z <= 120; z += 10) {
       const mh = hash2(innerX, z);
       const mCol = mh < 0.5 ? PAL.mossDeep : PAL.mossMid;
-      boxSafe(g, innerX - (innerX === 37 ? 1 : 0), WATER_VY + 2, z, innerX + (innerX === 87 ? 1 : 0), WATER_VY + 4, z + 5, mCol, 'matte');
+      boxSafe(g, innerX - (innerX === 37 ? 1 : 0), CHANNEL_MARK_VY + 2, z, innerX + (innerX === 87 ? 1 : 0), CHANNEL_MARK_VY + 4, z + 5, mCol, 'matte');
     }
-    // Upper ashlar quay & coping lip (y = WATER_VY + 5..RIM_VY)
-    boxSafe(g, qx0, WATER_VY + 5, 2, qx1, RIM_VY - 2, 125, PAL.basaltMid, 'matte');
+    // Upper ashlar quay & coping lip (y = CHANNEL_MARK_VY + 5..RIM_VY)
+    boxSafe(g, qx0, CHANNEL_MARK_VY + 5, 2, qx1, RIM_VY - 2, 125, basaltMidBrush, 'matte');
     boxSafe(g, qx0, RIM_VY - 1, 2, qx1, RIM_VY, 125, PAL.ashlarMid, 'matte');
     // Dressed pale coping edge along inner canal lip
     const lipX0 = innerX === 37 ? 34 : 87;
@@ -532,8 +514,11 @@ function _buildDryRaw(ctx = {}) {
     CANAL_CAVITY.boundsVoxels.z1
   );
 
-  // Live runtime procedural water surface + twin siphon discharge cascades
-  
+  // 8. Architectural masonry relief pilasters inside existing south portal bbox
+  const rawFront = wallFrame(g, 'front', 80);
+  const stampFront = (u0, v0, d0, u1, v1, d1, color) => rawFront(u0, v0, d0, u1, v1, d1, color, 'matte');
+  steppedPier(stampFront, { center: 20, base: 31, spring: 73, half: 2, stone: PAL.basaltMid, trim: PAL.ashlarLight });
+  steppedPier(stampFront, { center: 103, base: 31, spring: 73, half: 2, stone: PAL.basaltMid, trim: PAL.ashlarLight });
 
   const kineticParts = Object.freeze([]);
 
@@ -582,11 +567,72 @@ function _buildDryRaw(ctx = {}) {
   });
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sluice_bridge_wheel',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 2.87, z: 0.42 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 3.115, z: 0.21 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 2.87, z: 0.42 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sluice_south_catwalk_door',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.05, y: 1.05, z: 2.25 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.05, y: 1.05, z: 1.96 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.05, y: 1.05, z: 1.4 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sluice_depth_gauge_text',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.91, y: 1.05, z: 1.0 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.91, y: 1.365, z: 0.63 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.91, y: 1.05, z: 1.1 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'sluice_bridge_wheel', kind: 'control', socket: 'sluice_bridge_wheel', at: Object.freeze([0, 3.115, 0.21]) }),
+    Object.freeze({ id: 'sluice_south_catwalk_door', kind: 'door', socket: 'sluice_south_catwalk_door', at: Object.freeze([-1.05, 1.05, 1.96]) }),
+    Object.freeze({ id: 'sluice_depth_gauge_text', kind: 'text', socket: 'sluice_depth_gauge_text', at: Object.freeze([-0.91, 1.365, 0.63]) }),
+  ]),
+});
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([4.34, 3.64, 4.48]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([1.5, 1.5, 0.25]), options: Object.freeze(['trim_standard', 'trim_weathered']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'main_zone', floorId: 0, kind: 'sluice', x: 0, z: 0, hx: 2.0, hz: 2.0, floorY: 0, ceiling: 3.4 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, 0]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'main_zone' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'basalt_ashlar' }),
+    Object.freeze({ id: 'trim_weathered', kind: 'wall', material: 'aged_bronze' }),
+  ]),
+});
+
 export default {
   entryId,
   spec,
   facadePlan,
   interiorMeta,
+  fluidContainers,
+  fluidSources,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
   build,
 };
 
@@ -595,6 +641,9 @@ export function build(...args) {
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
+    h.roomKit = roomKit;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }

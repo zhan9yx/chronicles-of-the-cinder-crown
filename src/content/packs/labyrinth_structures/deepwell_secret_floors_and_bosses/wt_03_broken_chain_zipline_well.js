@@ -16,11 +16,12 @@
  *   hollow vertical shaft, with a coiled broken chain tail on the landing deck.
  * - Expedition warning lantern post with glowing amber caged lantern (`emissive_glass`)
  *   and hazard sign board.
- * - Clean recessed shaft sump cavity recorded in `spec.waterBasin` and
- *   `interiorMeta.waterCavities`, paired with runtime procedural `waterFeatures` surface.
+ * - Clean recessed dry-stone shaft sump cavity with pure-data dry closed-shell
+ *   `fluidContainers` sidecar (100% dry hollow shell, zero static water voxels).
  */
 
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_dws_str_broken_chain_zipline_well';
 
@@ -36,7 +37,6 @@ const SHAFT_CZ = 54;
 
 const FLOOR_V = 5;
 const RIM_V = 36;
-const WATER_V = 15.0;
 
 export const facadePlan = Object.freeze({
   a: 12,
@@ -63,34 +63,100 @@ const SHAFT_SUMP_CAVITY = Object.freeze({
   id: 'deepwell_bypass_shaft_sump',
   kind: 'octagonal_shaft_sump',
   floorY: r4(FLOOR_V * VOXEL_SIZE),
-  bedY: r4(FLOOR_V * VOXEL_SIZE),
   rimY: r4(RIM_V * VOXEL_SIZE),
-  lipY: r4(RIM_V * VOXEL_SIZE),
-  waterY: r4(WATER_V * VOXEL_SIZE),
-  surfaceY: r4(WATER_V * VOXEL_SIZE),
-  freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
   boundsVoxels: Object.freeze({ x0: 46, y0: FLOOR_V + 1, z0: 43, x1: 70, y1: RIM_V, z1: 65 }),
   min: localNominal(46, FLOOR_V + 1, 43),
   max: localNominal(70, RIM_V, 65),
-  liveShaderWater: true,
-});
-
-const WATER_BASIN = Object.freeze({
-  id: 'broken_chain_zipline_well_sump',
-  kind: 'subterranean_bypass_shaft',
-  floorY: r4(FLOOR_V * VOXEL_SIZE),
-  rimY: r4(RIM_V * VOXEL_SIZE),
-  waterY: r4(WATER_V * VOXEL_SIZE),
-  freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
-  outlet: localNominal(SHAFT_CX, 6, 128),
-  cavities: Object.freeze([SHAFT_SUMP_CAVITY]),
-  liveShaderWater: true,
 });
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
   rooms: Object.freeze([]),
-  waterCavities: Object.freeze([SHAFT_SUMP_CAVITY]),
+  dryCavities: Object.freeze([SHAFT_SUMP_CAVITY]),
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_well_pulley_brake',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.6, y: 0.175, z: -0.9 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.6, y: 0.175, z: -0.45 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.6, y: 0.175, z: -1.1 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_well_hazard_sign',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.47, y: 0.175, z: -2.2 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.47, y: 0.175, z: -1.95 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.47, y: 0.175, z: -2.35 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_well_supply_crate',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.26, y: 0.175, z: 0.9 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.26, y: 0.175, z: 1.15 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.26, y: 0.175, z: 0.75 }), yaw: Math.PI }),
+  }),
+  Object.freeze({
+    id: 'sock_well_sump_rim',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.175, z: -1.6 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.175, z: -1.3 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.0, y: 0.175, z: -1.8 }), yaw: Math.PI }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'port_well_pulley_brake',
+      kind: 'control',
+      socket: 'sock_well_pulley_brake',
+      at: Object.freeze([0.595, 3.185, -0.42]),
+    }),
+    Object.freeze({
+      id: 'port_well_hazard_sign',
+      kind: 'text',
+      socket: 'sock_well_hazard_sign',
+      at: Object.freeze([-1.47, 1.575, -1.89]),
+    }),
+    Object.freeze({
+      id: 'port_well_supply_crate',
+      kind: 'storage',
+      socket: 'sock_well_supply_crate',
+      at: Object.freeze([-1.26, 0.35, 1.33]),
+      accepts: Object.freeze(['supply', 'rope', 'tool']),
+      slots: 4,
+    }),
+    Object.freeze({
+      id: 'port_well_sump_rim',
+      kind: 'water',
+      socket: 'sock_well_sump_rim',
+      at: Object.freeze([0.0, 1.26, -0.42]),
+    }),
+  ]),
+});
+
+export const roomKit = Object.freeze({
+  slots: Object.freeze([
+    Object.freeze({ id: 'plan', kind: 'plan', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([4.06, 3.92, 4.62]), options: Object.freeze(['primary_plan']) }),
+    Object.freeze({ id: 'finish_trim', kind: 'wall', at: Object.freeze([0, 0, 0]), yaw: 0, sizeM: Object.freeze([1.2, 1.0, 0.25]), options: Object.freeze(['trim_standard']) }),
+  ]),
+  variants: Object.freeze([
+    Object.freeze({
+      id: 'primary_plan',
+      kind: 'plan',
+      use: 'landmark',
+      rooms: Object.freeze([
+        Object.freeze({ roomId: 'shaft_deck', floorId: 0, kind: 'hall', x: 0, z: 0, hx: 1.8, hz: 2.0, floorY: 0, ceiling: 3.6 }),
+      ]),
+      connectors: Object.freeze([]),
+      targets: Object.freeze([
+        Object.freeze({ id: 'primary_focus', kind: 'room', at: Object.freeze([0, 0, -0.42]) }),
+      ]),
+      parts: Object.freeze([
+        Object.freeze({ id: 'finish_trim', roomId: 'shaft_deck' }),
+      ]),
+    }),
+    Object.freeze({ id: 'trim_standard', kind: 'wall', material: 'ashlar' }),
+  ]),
 });
 
 export const kineticMetadata = Object.freeze([
@@ -128,8 +194,8 @@ export const spec = Object.freeze({
   footprintD: r3(128 * VOXEL_SIZE),
   totalHeightM: r3(108 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
-  tags: Object.freeze(['labyrinth', 'deepwell', 'building', 'zipline', 'shaft', 'water_feature']),
+  dryHydraulic: true,
+  tags: Object.freeze(['labyrinth', 'deepwell', 'building', 'zipline', 'shaft', 'dry_container']),
 });
 
 function measureOccupiedBounds(g) {
@@ -560,25 +626,50 @@ function _buildDryRaw(ctx = {}) {
   clampBox(g, 23, 5, 87, 27, 8, 91, 0);
 
   // ---------------------------------------------------------------------------
-  // 8. Compute exact occupied bounds & runtime procedural waterFeatures
+  // 8. Architectural relief on rear tension-anchor block (occupied-only, mat=1)
   // ---------------------------------------------------------------------------
-  const occ = measureOccupiedBounds(g);
-  const centerX = (occ.minVX + occ.maxVX + 1) * 0.5;
-  const centerZ = (occ.minVZ + occ.maxVZ + 1) * 0.5;
-  const toLocal = (vx, vy, vz) => [
-    r4((vx - centerX) * VOXEL_SIZE),
-    r4((vy - occ.minVY) * VOXEL_SIZE),
-    r4((vz - centerZ) * VOXEL_SIZE),
-  ];
+  const proxy = {
+    dimX: g.dimX,
+    dimY: g.dimY,
+    dimZ: g.dimZ,
+    box(ax, ay, az, bx, by, bz, col) {
+      const x0 = Math.max(0, Math.min(ax, bx));
+      const x1 = Math.min(g.dimX - 1, Math.max(ax, bx));
+      const y0 = Math.max(0, Math.min(ay, by));
+      const y1 = Math.min(g.dimY - 1, Math.max(ay, by));
+      const z0 = Math.max(0, Math.min(az, bz));
+      const z1 = Math.min(g.dimZ - 1, Math.max(az, bz));
+      for (let y = y0; y <= y1; y += 1) {
+        for (let z = z0; z <= z1; z += 1) {
+          for (let x = x0; x <= x1; x += 1) {
+            if (g.get(x, y, z) !== 0) g.set(x, y, z, col, 1);
+          }
+        }
+      }
+    },
+  };
+  const anchorStamp = wallFrame(proxy, 'rear', 102);
+  steppedPier(anchorStamp, {
+    center: SHAFT_CX,
+    base: 4,
+    spring: 28,
+    half: 2,
+    stone: P.basaltMid,
+    trim: P.slateTrim,
+  });
 
-  // Calm dark subterranean sump water plane inside the hollow octagonal shaft
-  const sumpSpan = r4((R_IN * 2 - 2) * VOXEL_SIZE);
-  
+  // Measure occupied bounds for clean framing
+  measureOccupiedBounds(g);
 
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
+    interactionSockets,
+    atomicSpec,
+    roomKit,
+    fluidContainers,
+    fluidSources,
     kineticParts: [],
     kineticMetadata,
     groundOffsetY: 0,
@@ -590,6 +681,11 @@ export default {
   spec,
   facadePlan,
   interiorMeta,
+  interactionSockets,
+  atomicSpec,
+  roomKit,
+  fluidContainers,
+  fluidSources,
   kineticMetadata,
   build,
 };
@@ -599,6 +695,9 @@ export function build(...args) {
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
+    h.roomKit = roomKit;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }

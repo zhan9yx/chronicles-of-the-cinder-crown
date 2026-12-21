@@ -62,7 +62,7 @@ export const hydraulicSlots = Object.freeze({
 
 export const kineticParts = Object.freeze([]);
 
-export const atomicSpec = Object.freeze({
+export const megacitySpec = Object.freeze({
   kitId,
   entryId,
   zones: Object.freeze(['Zone D', 'Zone E']),
@@ -89,7 +89,89 @@ export const atomicSpec = Object.freeze({
   }),
   subParts: Object.freeze(['processional_stair_spine']),
   dryHydraulic: true,
+  hasKineticParts: false,
   hasStaticWaterVoxels: false,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_lower_lamp_west',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 0.0, z: -7.375 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -6.25, y: 0.0, z: -7.375 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.25, y: 0.0, z: -7.375 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_lower_lamp_east',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 5.5, y: 0.0, z: -7.375 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 6.25, y: 0.0, z: -7.375 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 5.25, y: 0.0, z: -7.375 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_mid_lamp_west',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -5.5, y: 2.0, z: -1.25 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -6.25, y: 2.0, z: -1.25 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -5.25, y: 2.0, z: -1.25 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_mid_lamp_east',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 5.5, y: 2.0, z: -1.25 }), yaw: Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 6.25, y: 2.0, z: -1.25 }), yaw: Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 5.25, y: 2.0, z: -1.25 }), yaw: -Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_lower_drain_grate_west',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -5.0, y: 0.0, z: -7.0 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -5.75, y: 0.0, z: -7.0 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -4.75, y: 0.0, z: -7.0 }), yaw: Math.PI / 2 }),
+  }),
+  Object.freeze({
+    id: 'sock_upper_runoff_in',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -5.0, y: 4.0, z: 7.5 }), yaw: -Math.PI / 2 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -5.75, y: 4.0, z: 7.75 }), yaw: -Math.PI / 2 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -4.75, y: 4.0, z: 7.25 }), yaw: Math.PI / 2 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'port_lower_lamp_west',
+      kind: 'light',
+      socket: 'sock_lower_lamp_west',
+      at: Object.freeze([-6.75, 2.375, -7.375]),
+    }),
+    Object.freeze({
+      id: 'port_lower_lamp_east',
+      kind: 'light',
+      socket: 'sock_lower_lamp_east',
+      at: Object.freeze([6.6875, 2.375, -7.375]),
+    }),
+    Object.freeze({
+      id: 'port_mid_lamp_west',
+      kind: 'light',
+      socket: 'sock_mid_lamp_west',
+      at: Object.freeze([-6.75, 3.5, -1.25]),
+    }),
+    Object.freeze({
+      id: 'port_mid_lamp_east',
+      kind: 'light',
+      socket: 'sock_mid_lamp_east',
+      at: Object.freeze([6.6875, 3.5, -1.25]),
+    }),
+    Object.freeze({
+      id: 'port_lower_drain_grate_west',
+      kind: 'water',
+      socket: 'sock_lower_drain_grate_west',
+      at: Object.freeze([-6.25, 0.0625, -7.0]),
+    }),
+    Object.freeze({
+      id: 'port_upper_runoff_in',
+      kind: 'water',
+      socket: 'sock_upper_runoff_in',
+      at: Object.freeze([-6.25, 3.625, 7.75]),
+    }),
+  ]),
 });
 
 export const moduleMeta = Object.freeze({
@@ -118,6 +200,8 @@ export const moduleMeta = Object.freeze({
   ]),
   hydraulicSlots,
   kineticParts,
+  interactionSockets,
+  megacitySpec,
   atomicSpec,
 });
 
@@ -452,6 +536,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     metadata: moduleMeta,
     hydraulicSlots,
     kineticParts,
+    interactionSockets,
+    megacitySpec,
     atomicSpec,
     glassPanes: [],
     clothParts: [],
