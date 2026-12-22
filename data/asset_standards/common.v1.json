@@ -1,0 +1,1609 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "contractVersion": 1,
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "versioningPolicy": {
+    "major": "Breaking contract, rig, slot, or sidecar interface changes.",
+    "minor": "New capabilities, composable feature standards, or new-asset admission rules.",
+    "patch": "Detector precision fixes or non-breaking specification clarifications.",
+    "newAssetRule": "latest_required",
+    "historicalAssetRule": "recheck_affected_capabilities_only",
+    "reverseDependencyRecheck": true,
+    "banWholeCategoryPermanentExemptions": true,
+    "requireExplicitExemptionMetadata": [
+      "exemptionId",
+      "scopeType",
+      "targetIds",
+      "category",
+      "exemptRuleIds",
+      "reason",
+      "owner",
+      "expiresAt",
+      "exitCondition"
+    ]
+  },
+  "unitsAndCoordinates": {
+    "lengthUnit": "meter",
+    "timeUnit": "second",
+    "angleUnit": "radian",
+    "handedness": "right-handed",
+    "upAxis": "+Y",
+    "forwardAxis": "+Z",
+    "rightAxis": "+X",
+    "pivotOrigin": "feet_bottom_center",
+    "pivotY": 0,
+    "referenceHumanHeightMeters": 1.76,
+    "architectureHumanScaleMeters": 1.75,
+    "creatureReferenceScaleMeters": 1.8
+  },
+  "crossEngineIronLaws": {
+    "targetRuntimeStack": "Godot 4.7 + Rust (gdext) + Neutral JS Asset Factory",
+    "forbidNewPackThreeImports": true,
+    "forbidTopLevelEagerBuild": true,
+    "forbidTopLevelCalls": [
+      "build",
+      "buildVisual",
+      "meshWithBakedAO",
+      "new VoxelCraftGrid",
+      "grid"
+    ],
+    "forbidSmoothPrimitives": [
+      "SphereGeometry",
+      "CylinderGeometry",
+      "ConeGeometry",
+      "TorusGeometry",
+      "TorusKnotGeometry",
+      "IcosahedronGeometry",
+      "DodecahedronGeometry",
+      "OctahedronGeometry",
+      "TetrahedronGeometry",
+      "CapsuleGeometry",
+      "LatheGeometry",
+      "TubeGeometry",
+      "RingGeometry",
+      "CircleGeometry"
+    ],
+    "forbidPreBakedStaticWaterVoxels": true,
+    "forbidSpacedMiddleDot": true,
+    "forbidUnicodeEmoji": true,
+    "requireSemanticMaterialKeys": true,
+    "requirePureDataSidecars": true,
+    "forbidRegexCategoryInferenceForNewAssets": true,
+    "forbidImplicitDefaultCategoryFallback": true
+  },
+  "diagnosticContract": {
+    "statuses": [
+      "passed",
+      "failed",
+      "unverified",
+      "blocked"
+    ],
+    "severities": [
+      "error",
+      "warning",
+      "info"
+    ],
+    "unverifiedCannotPass": true,
+    "blockedCannotPass": true,
+    "gates": [
+      {
+        "id": "S0",
+        "code": "identity",
+        "label": "Identity, path, standard version, delivery set, and hostSlot lock"
+      },
+      {
+        "id": "S1",
+        "code": "static",
+        "label": "Pure-data sidecars, zero top-level build, semantic materials, and zero forbidden imports"
+      },
+      {
+        "id": "S2",
+        "code": "build",
+        "label": "LOD0/LOD1 buildability, occupied voxel span, six-face winding, and connectivity"
+      },
+      {
+        "id": "S3",
+        "code": "mechanics",
+        "label": "Atomic ports, garment descriptors, motion bindings, fluid shells, and colliders with real consumers"
+      },
+      {
+        "id": "S4",
+        "code": "dynamic",
+        "label": "Final posed bone transforms, foot contact residuals, wearable fit, and equip/unequip restoration"
+      },
+      {
+        "id": "S5",
+        "code": "anti_clone",
+        "label": "Exact 3D voxel occupancy fingerprint, six-view silhouette IoU, and structural zone comparison"
+      },
+      {
+        "id": "S6",
+        "code": "cross_engine",
+        "label": "JS, Rust, Godot, and exported cvox/glb/meta semantic parity"
+      },
+      {
+        "id": "S7",
+        "code": "visual",
+        "label": "Offline multi-angle contact sheets and human benchmark sign-off records"
+      }
+    ]
+  },
+  "semanticMaterials": {
+    "tableRef": "docs/architecture_research/semantic_material_table.json",
+    "requiredFaceChannels": {
+      "eye_cornea": 30,
+      "eyelid_skin": 31,
+      "skin_living": 32
+    },
+    "forbiddenFallbackKeysForNewAssets": [
+      "matte_voxel",
+      "unknown_solid"
+    ],
+    "allowedKeys": [
+      "unknown_solid",
+      "stone",
+      "ashlar",
+      "plaster",
+      "timber",
+      "tile",
+      "thatch",
+      "metal",
+      "forged_metal",
+      "brass",
+      "iron",
+      "fabric",
+      "silk",
+      "fur",
+      "feather",
+      "scale",
+      "glass",
+      "emissive_rune",
+      "water",
+      "oil",
+      "magma",
+      "foliage",
+      "soil",
+      "sand",
+      "ice",
+      "snow",
+      "glaze",
+      "endgrain",
+      "matte_voxel",
+      "eye_cornea",
+      "eyelid_skin",
+      "skin_living"
+    ],
+    "surfaceCraftPaintPresets": [
+      "ashlar",
+      "plaster",
+      "timber",
+      "endgrain",
+      "tile",
+      "thatch",
+      "metal",
+      "silk",
+      "fur",
+      "feather",
+      "scale",
+      "glaze"
+    ]
+  },
+  "rigProfiles": {
+    "static_voxel": {
+      "id": "static_voxel",
+      "boneCount": 0,
+      "consumerId": "voxel_mesh_hydrator",
+      "description": "Non-skeletal static or kineticParts-driven voxel asset."
+    },
+    "avatar20": {
+      "id": "avatar20",
+      "aliasOf": "avatar20_face5_v2",
+      "bodyBoneCount": 20,
+      "faceBoneCount": 5,
+      "consumerId": "character_assembler_v2",
+      "description": "Short alias for the 20-body-bone + 5-face-bone humanoid avatar rig used by garment descriptors."
+    },
+    "avatar20_face5_v2": {
+      "id": "avatar20_face5_v2",
+      "bodyBoneCount": 20,
+      "faceBoneCount": 5,
+      "bodyBones": [
+        "root",
+        "pelvis",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "shoulder.L",
+        "shoulder.R",
+        "upperArm.L",
+        "upperArm.R",
+        "forearm.L",
+        "forearm.R",
+        "hand.L",
+        "hand.R",
+        "thigh.L",
+        "thigh.R",
+        "shin.L",
+        "shin.R",
+        "foot.L",
+        "foot.R"
+      ],
+      "faceBones": [
+        "jaw",
+        "eyelid.L",
+        "eyelid.R",
+        "brow.L",
+        "brow.R"
+      ],
+      "baseSockets": [
+        "grip.L",
+        "grip.R",
+        "belt.L",
+        "belt.R",
+        "back.high",
+        "back.low",
+        "cape.root",
+        "head.crown",
+        "head.face"
+      ],
+      "extendedComponentAnchors": [
+        "head.scalp",
+        "head.beard",
+        "head.ear.L",
+        "head.ear.R",
+        "head.horn.L",
+        "head.horn.R",
+        "face.cheek.L",
+        "face.cheek.R"
+      ],
+      "bodyRegions": [
+        "CHEST",
+        "BACK",
+        "ABDOMEN",
+        "PELVIS",
+        "UPPER_ARM_L",
+        "UPPER_ARM_R",
+        "FOREARM_L",
+        "FOREARM_R",
+        "THIGH_L",
+        "THIGH_R",
+        "SHIN_L",
+        "SHIN_R",
+        "FOOT_L",
+        "FOOT_R",
+        "NECK",
+        "HAND_L",
+        "HAND_R",
+        "HEAD"
+      ],
+      "protectedBodyRegions": [
+        "HEAD",
+        "NECK",
+        "HAND_L",
+        "HAND_R"
+      ],
+      "bodyScaleTiers": [
+        0.88,
+        1.0,
+        1.14
+      ],
+      "consumerId": "character_assembler_v2",
+      "description": "Frozen Skill 22 + ReusableHumanoidAnatomyCore 20+5 bone humanoid rig."
+    },
+    "quadruped_v2": {
+      "id": "quadruped_v2",
+      "coreModule": "QuadrupedAnatomyCore",
+      "requiredPrimitives": [
+        "loftAnatomical",
+        "sweepFrenetTube",
+        "sculptQuadrupedLimb",
+        "sculptQuadrupedHoof",
+        "sculptOptionBLateralEyes"
+      ],
+      "minCannonVoxelsByClass": {
+        "equine_bovid_camelid": 8,
+        "medium_large_quadruped": 6,
+        "small_mammal": 5
+      },
+      "consumerId": "quadruped_motion_v2",
+      "description": "Approved QuadrupedAnatomyCore V2 anti-ellipsoid anatomical quadruped rig."
+    },
+    "avian_v2": {
+      "id": "avian_v2",
+      "maxRestVisibleTibiaRatio": 0.15,
+      "forbidFeetAheadOfChestInRest": true,
+      "forbidHumanoidSitFallback": true,
+      "consumerId": "avian_motion_v2",
+      "description": "Avian winged and waterfowl rig with tucked rest and sternal posture contract."
+    },
+    "aquatic_v2": {
+      "id": "aquatic_v2",
+      "allowHonestlyEyeless": true,
+      "consumerId": "aquatic_motion_v2",
+      "description": "Aquatic swimmer and benthic creature rig."
+    },
+    "serpentine_v2": {
+      "id": "serpentine_v2",
+      "minBoneCount": 7,
+      "fifthSlotKey": "special",
+      "consumerId": "serpentine_motion_v2",
+      "description": "Independent serpentine spine chain with at least 7 bones from root."
+    },
+    "floating_ethereal_v2": {
+      "id": "floating_ethereal_v2",
+      "minBoneCount": 3,
+      "fifthSlotKey": "special",
+      "consumerId": "floating_motion_v2",
+      "description": "Floating core rig with at least 3 bones including independent secondary animated node."
+    },
+    "monster_articulated_v1": {
+      "id": "monster_articulated_v1",
+      "cladeCount": 26,
+      "archetypes": [
+        "heavy_biped",
+        "agile_biped",
+        "digitigrade_predator",
+        "ungulate_quadruped",
+        "avian_percher_and_raptor",
+        "draconic_winged_apex",
+        "arachnid_multileg",
+        "serpentine_limbless",
+        "aquatic_swimmer",
+        "amorphous_slime"
+      ],
+      "intelligenceTiers": [
+        "Instinct",
+        "Low",
+        "Medium",
+        "High"
+      ],
+      "consumerId": "creature_motion_driver",
+      "description": "General articulated creature and monster rig governed by the 26-clade matrix."
+    }
+  },
+  "garmentContractV2": {
+    "canonicalHostSlots": [
+      "headwear_hat",
+      "face_accessory",
+      "upper_outfit",
+      "lower_outfit",
+      "footwear_shoes",
+      "cloak_backpiece",
+      "waist_ornament"
+    ],
+    "hostSlotToMountSlots": {
+      "headwear_hat": [
+        "hair",
+        "hat",
+        "helmet",
+        "crown"
+      ],
+      "face_accessory": [
+        "eyes",
+        "mask",
+        "ear.L",
+        "ear.R",
+        "horn.L",
+        "horn.R"
+      ],
+      "upper_outfit": [
+        "under_top",
+        "outer_top",
+        "armor_chest"
+      ],
+      "lower_outfit": [
+        "under_bottom",
+        "outer_bottom",
+        "skirt",
+        "greaves"
+      ],
+      "waist_ornament": [
+        "belt",
+        "belt.L",
+        "belt.R",
+        "apron"
+      ],
+      "cloak_backpiece": [
+        "cape",
+        "shawl",
+        "back_accessory"
+      ],
+      "footwear_shoes": [
+        "foot.L",
+        "foot.R"
+      ]
+    },
+    "additionalRuntimeMountSlots": [
+      "bracer",
+      "glove"
+    ],
+    "optTiers": [
+      "G-OPT1",
+      "G-OPT12",
+      "G-OPT13",
+      "G-OPT123"
+    ],
+    "shellLayers": {
+      "L1": {
+        "name": "underlayer",
+        "minClearanceMeters": 0.008,
+        "maxClearanceMeters": 0.015
+      },
+      "L2": {
+        "name": "outerwear",
+        "minClearanceMeters": 0.018,
+        "maxClearanceMeters": 0.03
+      },
+      "L3": {
+        "name": "heavy_armor",
+        "minClearanceMeters": 0.032,
+        "maxClearanceMeters": 0.05
+      },
+      "L4": {
+        "name": "drape_and_backpiece",
+        "minClearanceMeters": 0.052,
+        "maxClearanceMeters": 0.09
+      }
+    },
+    "fitTolerances": {
+      "maxPivotDriftMeters": 0.0001,
+      "minHemThicknessMeters": 0.006,
+      "maxWeightSumError": 0.0001,
+      "maxAdjacentWeightDelta": 0.65,
+      "maxStaticVisiblePenetrationMeters": 0.003
+    },
+    "xpbdClothContract": {
+      "minClearanceMeters": 0.025,
+      "maxBackwardPenetrationMeters": 0,
+      "requiredPinnedEdge": "top",
+      "requiredFields": [
+        "socketId",
+        "anchorBones",
+        "anchorOffset",
+        "widthM",
+        "heightM",
+        "pinnedEdge",
+        "gridSize",
+        "thicknessM",
+        "minClearanceM",
+        "maxBackwardPenetrationM",
+        "collisionCapsules",
+        "stiffness",
+        "damping",
+        "windDrag",
+        "materialId"
+      ]
+    },
+    "antiCloneThresholds": {
+      "minWaveUniqueShapeRatio": 0.9,
+      "pilotNormalizedVoxelIoUReviewThreshold": 0.97,
+      "pilotMultiViewIoUReviewThreshold": 0.98,
+      "pilotMultiViewCountRequired": 4
+    }
+  },
+  "qualityGuardrails": {
+    "maxBoundsDriftRatio": 0.08,
+    "minVertexRetentionRatio": 0.85,
+    "minColorRetentionRatio": 0.7,
+    "coarsePaintSoftGuidanceMaxFraction": 0.25,
+    "coarsePaintGuidanceEnforcement": "art_guidance_non_blocking",
+    "separateVertexAndDetailReporting": true,
+    "motionAcceptanceTargets": {
+      "maxSupportResidualMeters": 0.001,
+      "maxFootSlipMetersPerStance": 0.002,
+      "maxJointHyperextensionCount": 0,
+      "maxRomOverflowCount": 0,
+      "maxReevalDriftMeters": 0.0001,
+      "maxCrossEngineAngleDeltaDeg": 0.5,
+      "maxCrossEngineContactDeltaMeters": 0.001
+    }
+  },
+  "approvedBenchmarks": {
+    "quadrupedAnatomyV2": {
+      "core": "QuadrupedAnatomyCore",
+      "status": "approved_frozen",
+      "approvedAt": "2026-12-22",
+      "sourceDocument": "QUADRUPED_ANATOMY_V2_BENCHMARK.md",
+      "flagshipEntryIds": [
+        "c6_mnt_dapple_saddle_horse",
+        "c2_fauna_forest_sika_deer",
+        "c2_fauna_highland_wool_sheep"
+      ]
+    },
+    "modularHumanoidV2": {
+      "core": "ReusableHumanoidAnatomyCore",
+      "voxelSizeMeters": 0.01,
+      "status": "approved_frozen",
+      "approvedAt": "2026-12-22",
+      "sourceDocument": "STEPPE_NOMAD_HUMANOID_PROTOTYPE.md",
+      "flagshipEntryId": "c2_rc_race_steppe_nomad_human",
+      "approvedOutfitPlans": [
+        "steppe_plan_a_classic_deel",
+        "steppe_plan_b_falconer_light_armor"
+      ]
+    }
+  },
+  "globalRules": [
+    {
+      "ruleId": "COMMON.ZERO_PACK_THREE_IMPORT",
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "neutral_pack_admission_gate",
+      "description": "New or updated asset pack modules must not import three or three/*."
+    },
+    {
+      "ruleId": "COMMON.ZERO_TOP_LEVEL_EAGER_BUILD",
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "pack_lazy_loader",
+      "description": "Modules must not call build(), buildVisual(), meshWithBakedAO(), new VoxelCraftGrid(), or grid() at top level."
+    },
+    {
+      "ruleId": "COMMON.SEMANTIC_MATERIAL_DECLARED",
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "semantic_material_exporter",
+      "description": "Every 3D voxel asset must bind canonical semantic material keys and avoid matte_voxel fallback."
+    },
+    {
+      "ruleId": "COMMON.PURE_DATA_SIDECARS",
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "cross_engine_meta_exporter",
+      "description": "All sockets, atomicSpec, kineticParts, garmentMeta, clothParts, and expressionSpec sidecars must be pure JSON-serializable data."
+    },
+    {
+      "ruleId": "COMMON.ZERO_SMOOTH_PRIMITIVES",
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "voxel_mesh_verifier",
+      "description": "Smooth geometry primitives such as SphereGeometry and CylinderGeometry are forbidden."
+    },
+    {
+      "ruleId": "COMMON.SIX_FACE_WINDING_VALID",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "voxel_craft_kernel_mesher",
+      "description": "All six voxel face directions must emit outward-facing winding with zero NaN or non-finite floats."
+    },
+    {
+      "ruleId": "COMMON.TEXT_AND_COPY_HYGIENE",
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "copy_and_ip_gate",
+      "description": "Zero spaced middle-dot characters, zero Unicode emoji, and zero forbidden external IP references."
+    },
+    {
+      "ruleId": "COMMON.VISUAL_SIGN_OFF",
+      "gate": "S7",
+      "severity": "error",
+      "consumerId": "offline_multiview_review_pipeline",
+      "description": "Multi-angle contact sheet inspection and required human visual sign-off must be recorded."
+    }
+  ],
+  "features": {
+    "wearable": {
+      "id": "wearable",
+      "description": "Wearable garment or armor shell mountable onto the avatar skeleton.",
+      "consumerId": "wearable_fitter_and_avatar_mount",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "allowedCategories": [
+        "garment",
+        "appearance_component"
+      ],
+      "requiredFields": [
+        "hostSlot",
+        "garmentMeta",
+        "wearableSpec"
+      ],
+      "forbiddenFields": [
+        "staticMannequinStand"
+      ],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "dual_signature_build_lod0_lod1",
+        "wearable_slot_and_silhouette_match",
+        "equip_unequip_clean_restore"
+      ],
+      "incompatibleFeatures": [
+        "weather_shader_surface",
+        "enterable_interior"
+      ],
+      "thresholds": {
+        "maxStaticVisiblePenetrationMeters": {
+          "max": 0.003,
+          "unit": "m"
+        },
+        "maxPivotDriftMeters": {
+          "max": 0.0001,
+          "unit": "m"
+        },
+        "minHemThicknessMeters": {
+          "min": 0.006,
+          "unit": "m"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "FEATURE.WEARABLE.HOST_SLOT_MATCH",
+          "gate": "S0",
+          "severity": "error",
+          "consumerId": "wearable_fitter_and_avatar_mount",
+          "description": "garmentMeta.slot must exactly match canonical hostSlot."
+        },
+        {
+          "ruleId": "FEATURE.WEARABLE.STATIC_PENETRATION_MAX",
+          "gate": "S4",
+          "severity": "error",
+          "consumerId": "wearable_fitter_and_avatar_mount",
+          "metric": "static_visible_penetration",
+          "max": 0.003,
+          "unit": "m",
+          "description": "Static visible penetration against target BodyCage must not exceed 3 mm."
+        }
+      ]
+    },
+    "body_mask": {
+      "id": "body_mask",
+      "description": "18-partition body mask culling with permanent protection of HEAD, NECK, HAND_L, and HAND_R.",
+      "consumerId": "body_mask_culler",
+      "allowedCategories": [
+        "garment",
+        "humanoid_body",
+        "humanoid_npc",
+        "appearance_component"
+      ],
+      "requiredFields": [
+        "coverageMask",
+        "preserveMask"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S3",
+        "S4"
+      ],
+      "requiredChecks": [
+        "protected_body_regions_preserved",
+        "body_mask_full_restore_on_unequip"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.BODY_MASK.PROTECTED_REGIONS",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "body_mask_culler",
+          "description": "HEAD, NECK, HAND_L, and HAND_R must never be culled by coverageMask."
+        }
+      ]
+    },
+    "split_skirt": {
+      "id": "split_skirt",
+      "description": "Opt 2 pelvis-derived front/back split skirt, coat, or tasset panels (skirt_F and skirt_B).",
+      "consumerId": "pelvis_skirt_secondary_rig",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "allowedCategories": [
+        "garment"
+      ],
+      "requiredFields": [
+        "requiredBones",
+        "boneMap"
+      ],
+      "forbiddenFields": [
+        "closedTubularSkirtCylinder"
+      ],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "requiredChecks": [
+        "split_skirt_open_lateral_slits",
+        "split_skirt_3d_pleat_relief",
+        "split_skirt_crouch_ride_sprint_clearance"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {
+        "kneeClearanceMeters": {
+          "max": 0.003,
+          "unit": "m"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "GARMENT.KNEE_CLEARANCE",
+          "gate": "S4",
+          "severity": "error",
+          "consumerId": "pelvis_skirt_secondary_rig",
+          "metric": "knee_penetration",
+          "max": 0.003,
+          "unit": "m",
+          "description": "Split skirt front/back panels must stay separated without welded cylinders or knee clipping."
+        }
+      ]
+    },
+    "xpbd_cloth": {
+      "id": "xpbd_cloth",
+      "description": "Opt 3 thin single-sheet XPBD dynamic cloth panel sidecar contract.",
+      "consumerId": "xpbd_cloth_solver",
+      "allowedCategories": [
+        "garment",
+        "building",
+        "furnishing",
+        "vessel",
+        "vehicle",
+        "prop"
+      ],
+      "requiredFields": [
+        "clothParts"
+      ],
+      "forbiddenFields": [
+        "rotationY",
+        "rotY",
+        "pinnedEdgeLegacy"
+      ],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S1",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "xpbd_cloth_required_fields_complete",
+        "xpbd_cloth_clearance_and_zero_back_penetration"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {
+        "clothMinClearanceMeters": {
+          "min": 0.025,
+          "unit": "m"
+        },
+        "clothMaxBackwardPenetrationMeters": {
+          "equals": 0,
+          "unit": "m"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "FEATURE.XPBD_CLOTH.MIN_CLEARANCE",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "xpbd_cloth_solver",
+          "metric": "cloth_min_clearance",
+          "min": 0.025,
+          "unit": "m",
+          "description": "XPBD clothParts must enforce minClearanceM >= 0.025 m and maxBackwardPenetrationM === 0."
+        }
+      ]
+    },
+    "option_b_eyes": {
+      "id": "option_b_eyes",
+      "description": "Recessed 1v Option B micro-voxel eye sockets with eye_cornea (30) and eyelid_skin (31).",
+      "consumerId": "living_eye_and_shutter_blink",
+      "allowedCategories": [
+        "quadruped",
+        "wildlife",
+        "mount",
+        "avian",
+        "aquatic",
+        "monster",
+        "creature",
+        "fauna",
+        "pet",
+        "humanoid_body",
+        "humanoid_head",
+        "humanoid_npc"
+      ],
+      "requiredFields": [
+        "eyeSockets"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [
+        "eye_cornea",
+        "eyelid_skin"
+      ],
+      "requiredGates": [
+        "S1",
+        "S2",
+        "S3",
+        "S7"
+      ],
+      "requiredChecks": [
+        "option_b_recessed_cornea_voxels_present",
+        "option_b_iris_luminance_and_pupil_bounds",
+        "zero_duplicate_or_smooth_eyes"
+      ],
+      "incompatibleFeatures": [
+        "honestly_eyeless"
+      ],
+      "thresholds": {
+        "eyeRecessDepthVoxels": {
+          "equals": 1,
+          "unit": "voxel"
+        },
+        "irisMinRelativeLuminance": {
+          "min": 0.35,
+          "max": 1,
+          "unit": "ratio"
+        },
+        "pupilMaxFillRatio": {
+          "min": 0.05,
+          "max": 0.62,
+          "unit": "ratio"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "FEATURE.OPTION_B_EYES.REAL_CORNEA_VOXELS",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "living_eye_and_shutter_blink",
+          "description": "Sighted creatures and humanoids must carve real 1v recessed eye_cornea (30) and eyelid_skin (31) voxels."
+        }
+      ]
+    },
+    "honestly_eyeless": {
+      "id": "honestly_eyeless",
+      "description": "Biologically blind or eyeless species declaring empty eyeSockets and explicit eyelessReason.",
+      "consumerId": "species_anatomy_contract",
+      "allowedCategories": [
+        "aquatic",
+        "creature",
+        "fauna",
+        "pet",
+        "monster"
+      ],
+      "requiredFields": [
+        "eyeSockets",
+        "eyelessReason"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S1",
+        "S3"
+      ],
+      "requiredChecks": [
+        "eyeless_empty_socket_array_and_reason"
+      ],
+      "incompatibleFeatures": [
+        "option_b_eyes",
+        "rev_c3_face"
+      ],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.HONESTLY_EYELESS.EXPLICIT_REASON",
+          "gate": "S1",
+          "severity": "error",
+          "consumerId": "species_anatomy_contract",
+          "description": "Biologically eyeless species must export empty eyeSockets[] and a non-empty eyelessReason."
+        }
+      ]
+    },
+    "expression_spec_v1": {
+      "id": "expression_spec_v1",
+      "description": "Decoupled pure-data FacialExpressionContract v1 sidecar.",
+      "consumerId": "facial_expression_driver",
+      "allowedCategories": [
+        "quadruped",
+        "wildlife",
+        "mount",
+        "avian",
+        "aquatic",
+        "monster",
+        "creature",
+        "fauna",
+        "pet",
+        "humanoid_body",
+        "humanoid_head",
+        "humanoid_npc"
+      ],
+      "requiredFields": [
+        "expressionSpec"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S1",
+        "S3",
+        "S6"
+      ],
+      "requiredChecks": [
+        "validate_expression_spec_v1",
+        "expression_spec_decoupled_from_motion_fit"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.EXPRESSION_SPEC.VALID_V1",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "facial_expression_driver",
+          "description": "expressionSpec must pass FacialExpressionContract v1 validation without embedding eyeSockets or motionFit."
+        }
+      ]
+    },
+    "rev_c3_face": {
+      "id": "rev_c3_face",
+      "description": "Rev C3 dual-exponent full-cheek humanoid head with 4x2 flush shutter blink and skin_living (32).",
+      "consumerId": "humanoid_head_module",
+      "maxVoxelSizeMeters": 0.012,
+      "minVoxelSizeMeters": 0.005,
+      "allowedCategories": [
+        "humanoid_body",
+        "humanoid_head",
+        "humanoid_npc"
+      ],
+      "requiredFields": [
+        "expressionSpec",
+        "eyeSockets"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "skin_living"
+      ],
+      "requiredGates": [
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S7"
+      ],
+      "requiredChecks": [
+        "rev_c3_dual_exponent_cheek_loft",
+        "rev_c3_three_state_shutter_zero_iris_leak",
+        "rev_c3_single_connected_head_mesh"
+      ],
+      "incompatibleFeatures": [
+        "honestly_eyeless"
+      ],
+      "thresholds": {
+        "eyeWidthVoxels": {
+          "equals": 4,
+          "unit": "voxel"
+        },
+        "eyeHeightVoxels": {
+          "equals": 2,
+          "unit": "voxel"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "FEATURE.REV_C3_FACE.ZERO_CLOSED_IRIS_LEAK",
+          "gate": "S4",
+          "severity": "error",
+          "consumerId": "humanoid_head_module",
+          "description": "Closed shutter blink state must seal the 4x2 socket flush with zero leaked iris voxels."
+        }
+      ]
+    },
+    "quadruped_anatomy_v2": {
+      "id": "quadruped_anatomy_v2",
+      "description": "Approved QuadrupedAnatomyCore V2 anti-ellipsoid torso, Frenet neck, and anatomical limb standard.",
+      "consumerId": "quadruped_motion_v2",
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "allowedCategories": [
+        "quadruped",
+        "wildlife",
+        "mount",
+        "creature",
+        "fauna",
+        "pet"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "quadruped_v2_anti_ellipsoid_cross_section",
+        "quadruped_v2_frenet_neck_no_pinch",
+        "quadruped_v2_cannon_bone_voxel_floor",
+        "quadruped_v2_withers_belly_ratio"
+      ],
+      "incompatibleFeatures": [
+        "modular_humanoid_core",
+        "weather_shader_surface"
+      ],
+      "thresholds": {
+        "minCannonBoneVoxels": {
+          "min": 5,
+          "unit": "voxel"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "FEATURE.QUADRUPED_V2.ANTI_ELLIPSOID_LOFT",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "quadruped_motion_v2",
+          "description": "Quadruped torso and neck must use QuadrupedAnatomyCore V2 superellipse loft and Bishop Frenet sweep."
+        }
+      ]
+    },
+    "modular_humanoid_core": {
+      "id": "modular_humanoid_core",
+      "description": "Approved 0.010m ReusableHumanoidAnatomyCore shared body cage, 20+5 bones, 9 sockets, and 18 regions.",
+      "consumerId": "character_assembler_v2",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "allowedCategories": [
+        "humanoid_body",
+        "humanoid_head",
+        "humanoid_npc"
+      ],
+      "requiredFields": [
+        "rigProfile",
+        "bodyRegions",
+        "sockets"
+      ],
+      "forbiddenFields": [
+        "hardWeldedOuterCloak",
+        "hardWeldedWeapon"
+      ],
+      "requiredMaterialKeys": [
+        "skin_living"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "humanoid_core_neck_and_crotch_anatomy",
+        "humanoid_core_20_plus_5_bones_and_9_sockets",
+        "humanoid_core_zero_floating_voxels"
+      ],
+      "incompatibleFeatures": [
+        "quadruped_anatomy_v2",
+        "weather_shader_surface"
+      ],
+      "thresholds": {
+        "referenceHeightMeters": {
+          "min": 1.3,
+          "max": 2.2,
+          "unit": "m"
+        },
+        "maxNeckSwallowWidthMeters": {
+          "max": 0.16,
+          "unit": "m"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "FEATURE.HUMANOID_CORE.NO_NECK_SWALLOW_OR_DIAPER_CROTCH",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "character_assembler_v2",
+          "description": "Vertical torso and neck must use thin-slice lofting with clean neck separation and anatomical crotch clearance."
+        }
+      ]
+    },
+    "hair_hat_compat": {
+      "id": "hair_hat_compat",
+      "description": "Hairstyle coexistence contract supporting default, under_hat, under_helmet, and hidden regions.",
+      "consumerId": "hair_headwear_coexistence",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "allowedCategories": [
+        "appearance_component",
+        "garment"
+      ],
+      "requiredFields": [
+        "hairVariants",
+        "hiddenRegionsUnderHat"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [
+        "fur"
+      ],
+      "requiredGates": [
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5"
+      ],
+      "requiredChecks": [
+        "anti_checkerboard_hair_sculpt",
+        "hair_grid_edge_padding_2v",
+        "hat_remove_restores_hair"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {
+        "minGridEdgePaddingVoxels": {
+          "min": 2,
+          "unit": "voxel"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "FEATURE.HAIR_HAT_COMPAT.GRID_EDGE_PADDING",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "hair_headwear_coexistence",
+          "metric": "grid_edge_padding",
+          "min": 2,
+          "unit": "voxel",
+          "description": "Hair voxel grids must preserve at least 2 empty padding voxels on all 6 faces with zero checkerboard banding."
+        }
+      ]
+    },
+    "atomic_host": {
+      "id": "atomic_host",
+      "description": "Static pure-data atomicSpec host ports referencing interactionSockets with approach, contact, and exit.",
+      "consumerId": "atomic_interaction_runtime",
+      "requiredFields": [
+        "atomicSpec"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S1",
+        "S3",
+        "S6"
+      ],
+      "requiredChecks": [
+        "static_read_atomic_spec",
+        "host_port_interaction_socket_triplets"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.ATOMIC_HOST.STATIC_HOST_SPEC",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "atomic_interaction_runtime",
+          "description": "Host atomicSpec must be readable without invoking build() and match declared interactionSockets."
+        }
+      ]
+    },
+    "atomic_item": {
+      "id": "atomic_item",
+      "description": "Static pure-data atomicSpec portable or pickupable item descriptor.",
+      "consumerId": "atomic_interaction_runtime",
+      "requiredFields": [
+        "atomicSpec"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S1",
+        "S3",
+        "S6"
+      ],
+      "requiredChecks": [
+        "static_read_atomic_spec",
+        "item_pickup_instance_identity"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.ATOMIC_ITEM.STATIC_ITEM_SPEC",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "atomic_interaction_runtime",
+          "description": "Portable item atomicSpec must be statically readable without calling build()."
+        }
+      ]
+    },
+    "dry_fluid_container": {
+      "id": "dry_fluid_container",
+      "description": "Empty closed-wall fluid basin, well, trough, or bilge shell filled dynamically by the physics fluid solver.",
+      "consumerId": "seed_fluid_physics_solver",
+      "requiredFields": [
+        "fluidContainers"
+      ],
+      "forbiddenFields": [
+        "bakedStaticWaterVoxels"
+      ],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S1",
+        "S2",
+        "S3",
+        "S6"
+      ],
+      "requiredChecks": [
+        "zero_static_baked_water_voxels",
+        "closed_container_bottom_and_walls",
+        "fluid_port_volume_declared"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.DRY_FLUID_CONTAINER.NO_BAKED_WATER",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "seed_fluid_physics_solver",
+          "description": "Water-bearing containers must be sculpted empty with closed walls and fluidContainers metadata; baked static water voxels are forbidden."
+        }
+      ]
+    },
+    "hydro_rotor": {
+      "id": "hydro_rotor",
+      "description": "Separable rigid hydro rotor, waterwheel, or sluice valve driven by physical fluid impulse torque.",
+      "consumerId": "seed_hydro_torque_solver",
+      "requiredFields": [
+        "kineticParts",
+        "hydroRotor"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "separable_rotor_mesh_and_axis",
+        "hydro_torque_port_declared"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.HYDRO_ROTOR.SEPARABLE_AXIS",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "seed_hydro_torque_solver",
+          "description": "Hydro rotors must expose separable rotating geometry and hinge axis for fluid torque coupling."
+        }
+      ]
+    },
+    "kinetic_parts": {
+      "id": "kinetic_parts",
+      "description": "Separable articulated rotating or oscillating mechanisms with canonical mode and speed fields.",
+      "consumerId": "kinetic_parts_driver",
+      "requiredFields": [
+        "kineticParts"
+      ],
+      "forbiddenFields": [
+        "periodSec"
+      ],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S1",
+        "S2",
+        "S3"
+      ],
+      "requiredChecks": [
+        "kinetic_parts_named_nodes_exist",
+        "kinetic_parts_canonical_mode_contract"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.KINETIC_PARTS.CANONICAL_MODE",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "kinetic_parts_driver",
+          "description": "Continuous rotation uses mode='rotate' with speed; bounded oscillation uses mode='oscillate'; legacy periodSec is forbidden."
+        }
+      ]
+    },
+    "standard_glass": {
+      "id": "standard_glass",
+      "description": "Canonical translucent glass panes with XYZ radian rotation, numeric tint, opacity, and clear aperture behind.",
+      "consumerId": "standard_surface_glass_renderer",
+      "requiredFields": [
+        "glassPanes"
+      ],
+      "forbiddenFields": [
+        "rotationY",
+        "rotY"
+      ],
+      "requiredMaterialKeys": [
+        "glass"
+      ],
+      "requiredGates": [
+        "S1",
+        "S2",
+        "S3"
+      ],
+      "requiredChecks": [
+        "glass_pane_canonical_fields",
+        "no_solid_wall_behind_glass",
+        "no_glass_in_walkable_passage"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {
+        "glassFrameOffsetMeters": {
+          "min": 0.01,
+          "unit": "m"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "FEATURE.STANDARD_GLASS.CANONICAL_SCHEMA",
+          "gate": "S1",
+          "severity": "error",
+          "consumerId": "standard_surface_glass_renderer",
+          "description": "glassPanes must use rotation:[rx,ry,rz], numeric tint, opacity in [0,1], and >=0.01m frame offset."
+        }
+      ]
+    },
+    "architectural_relief": {
+      "id": "architectural_relief",
+      "description": "ArchitecturalRelief masonry framing paired with VoxelV3SurfaceCraft.paint surface texture.",
+      "consumerId": "building_craft_gate",
+      "allowedCategories": [
+        "building",
+        "complex",
+        "megacity_module"
+      ],
+      "requiredFields": [],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S1",
+        "S2",
+        "S7"
+      ],
+      "requiredChecks": [
+        "architectural_relief_imported_and_called",
+        "surface_craft_paint_imported_and_called",
+        "no_large_flat_color_box"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "BUILDING.EXPLICIT_SURFACE_CRAFT_PAINT_IMPORT",
+          "gate": "S1",
+          "severity": "error",
+          "consumerId": "building_craft_gate",
+          "description": "New or upgraded buildings must import and call ArchitecturalRelief and VoxelV3SurfaceCraft.paint()."
+        }
+      ]
+    },
+    "enterable_interior": {
+      "id": "enterable_interior",
+      "description": "Enterable building interior with RoomKit shellSpec, connected multi-floor stairs, and clear doorways.",
+      "consumerId": "roomkit_navigation_and_interior",
+      "allowedCategories": [
+        "building",
+        "complex",
+        "megacity_module",
+        "vessel"
+      ],
+      "requiredFields": [
+        "shellSpec"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "requiredChecks": [
+        "levels_disconnected_zero",
+        "stair_step_and_headroom_clearance",
+        "doorway_cut_through_wall_thickness"
+      ],
+      "incompatibleFeatures": [
+        "wearable",
+        "weather_shader_surface"
+      ],
+      "thresholds": {
+        "minCeilingHeightMeters": {
+          "min": 2.6,
+          "unit": "m"
+        },
+        "minDoorWidthMeters": {
+          "min": 1.25,
+          "unit": "m"
+        },
+        "minDoorHeightMeters": {
+          "min": 2.25,
+          "unit": "m"
+        },
+        "maxStairRiserMeters": {
+          "max": 0.21,
+          "unit": "m"
+        },
+        "minStairTreadMeters": {
+          "min": 0.24,
+          "unit": "m"
+        },
+        "minStairWidthMeters": {
+          "min": 0.9,
+          "unit": "m"
+        },
+        "minStairHeadroomMeters": {
+          "min": 2.0,
+          "unit": "m"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "FEATURE.ENTERABLE_INTERIOR.ZERO_DISCONNECTED_LEVELS",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "roomkit_navigation_and_interior",
+          "metric": "levels_disconnected",
+          "equals": 0,
+          "unit": "count",
+          "description": "Every enterable floor must connect cleanly via walkable stairs and full-thickness doorways."
+        }
+      ]
+    },
+    "wind_response": {
+      "id": "wind_response",
+      "description": "Runtime wind-field bending and flutter response parameters for foliage, sails, or weather curtains.",
+      "consumerId": "wind_field_runtime",
+      "requiredFields": [
+        "windResponse"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S3",
+        "S6"
+      ],
+      "requiredChecks": [
+        "wind_response_schema_valid"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.WIND_RESPONSE.VALID_PARAMS",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "wind_field_runtime",
+          "description": "Wind-responsive assets must declare numeric windResponse stiffness and sway envelope."
+        }
+      ]
+    },
+    "weather_shader_surface": {
+      "id": "weather_shader_surface",
+      "description": "Volumetric, GPU-particle, or atmospheric weather curtain driven by the weather runtime without fake solid blocks.",
+      "consumerId": "volumetric_weather_runtime",
+      "allowedCategories": [
+        "weather_curtain",
+        "biome_wonder"
+      ],
+      "requiredFields": [
+        "weatherProfile"
+      ],
+      "forbiddenFields": [
+        "solidStaticRainSlab"
+      ],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S1",
+        "S3",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "weather_runtime_consumer_active",
+        "no_fake_static_curtain_block"
+      ],
+      "incompatibleFeatures": [
+        "wearable",
+        "enterable_interior",
+        "quadruped_anatomy_v2",
+        "modular_humanoid_core"
+      ],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.WEATHER_SHADER.RUNTIME_CONSUMER",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "volumetric_weather_runtime",
+          "description": "Weather curtains must bind directly to volumetric or GPU particle runtime profiles."
+        }
+      ]
+    },
+    "first_person_view": {
+      "id": "first_person_view",
+      "description": "First-person arm, glove, and weapon grip scale and camera framing contract.",
+      "consumerId": "first_person_equipment_rig",
+      "allowedCategories": [
+        "weapon_tool",
+        "garment",
+        "humanoid_body",
+        "prop"
+      ],
+      "requiredFields": [
+        "firstPersonAnchor"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S3",
+        "S4",
+        "S7"
+      ],
+      "requiredChecks": [
+        "first_person_grip_and_scale_parity"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.FIRST_PERSON.GRIP_PARITY",
+          "gate": "S4",
+          "severity": "error",
+          "consumerId": "first_person_equipment_rig",
+          "description": "First-person equipment must align with grip.L/grip.R and match third-person world scale."
+        }
+      ]
+    },
+    "palette_instance": {
+      "id": "palette_instance",
+      "description": "Per-instance linear-space semantic palette remapping without mutating shared base assets.",
+      "consumerId": "character_palette_instancer",
+      "requiredFields": [
+        "paletteSlots"
+      ],
+      "forbiddenFields": [],
+      "requiredMaterialKeys": [],
+      "requiredGates": [
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "palette_instance_isolation"
+      ],
+      "incompatibleFeatures": [],
+      "thresholds": {},
+      "rules": [
+        {
+          "ruleId": "FEATURE.PALETTE_INSTANCE.ISOLATION",
+          "gate": "S4",
+          "severity": "error",
+          "consumerId": "character_palette_instancer",
+          "description": "Mutating palette parameters on one actor instance must never mutate sibling instances."
+        }
+      ]
+    }
+  }
+}

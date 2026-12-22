@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "exemptionsVersion": "1.0.0",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "policy": {
+    "forbidWholeCategoryExemptions": true,
+    "forbidPermanentExemptions": true,
+    "forbidWildcardTargets": true,
+    "requireOwnerAndExitCondition": true
+  },
+  "entries": [
+    {
+      "exemptionId": "EX-THREE-PACK-ALLOWLIST-001",
+      "scopeType": "file",
+      "targetIds": [
+        "src/content/packs/buildings_civic/grand_freeport_landmarks/mastercraftPart1.js",
+        "src/content/packs/buildings_civic/mastercraftPart1.js",
+        "src/content/packs/settlement_layouts/mastercraftPart1.js"
+      ],
+      "category": "building",
+      "exemptRuleIds": [
+        "COMMON.ZERO_PACK_THREE_IMPORT"
+      ],
+      "reason": "Final 3 pre-C+ pack files listed in docs/architecture_research/pack_three_allowlist.json importing three namespace; scheduled for in-place replacement in Wave-8D Phase 1.",
+      "owner": "Wave-8D Session 2",
+      "expiresAt": "2027-01-15",
+      "exitCondition": "Wave-8D Phase 1 merged, three imports replaced with copyVoxelGeometry, and pack_three_allowlist.json totalCount equals 0."
+    },
+    {
+      "exemptionId": "EX-STUB-WEARABLE-EXEMPLAR-001",
+      "scopeType": "entry",
+      "targetIds": [
+        "exemplar_wearable_avatar"
+      ],
+      "category": "humanoid_body",
+      "exemptRuleIds": [
+        "HUMANOID.VOXEL_SIZE_MAX",
+        "HUMANOID.REV_C3_FACE",
+        "COMMON.VISUAL_SIGN_OFF"
+      ],
+      "reason": "Early engineering attachment and rig test stub (WearableAvatarExemplar.js), hidden under showcase Advanced/Legacy toggle and not a sculpted production character.",
+      "owner": "WP-AC13 Modular Humanoid Core",
+      "expiresAt": "2027-02-01",
+      "exitCondition": "Superseded by ReusableHumanoidAnatomyCore 0.010m exemplar and confined strictly to internal test fixtures."
+    },
+    {
+      "exemptionId": "EX-HERO-EXEMPLAR-T24-001",
+      "scopeType": "entry",
+      "targetIds": [
+        "hero_head_standard",
+        "hero_body_petite_088",
+        "hero_body_standard_100",
+        "hero_body_stout_114"
+      ],
+      "category": "humanoid_body",
+      "exemptRuleIds": [
+        "HUMANOID.VOXEL_SIZE_MAX"
+      ],
+      "reason": "Turn-24 sculpted 0.018m hero avatar exemplars retained as transition references while WP-AC13/AC14 promotes the approved 0.010m ReusableHumanoidAnatomyCore.",
+      "owner": "WP-AC13 / WP-AC14",
+      "expiresAt": "2027-02-15",
+      "exitCondition": "Replaced in showcase and fit harness by 0.010m ReusableHumanoidAnatomyCore modular benchmarks across 0.88/1.00/1.14 scale tiers."
+    },
+    {
+      "exemptionId": "EX-LEGACY-FIT-RESOLVER-CONSTANTS-001",
+      "scopeType": "file",
+      "targetIds": [
+        "src/physics/GarmentFitResolver.js"
+      ],
+      "category": "garment",
+      "exemptRuleIds": [
+        "GARMENT.VOXEL_SIZE_MAX"
+      ],
+      "reason": "Retains legacy HEROIC_SKELETON_VOXEL_M=0.036 and GARMENT_SOURCE_VOXEL_M=0.030 constants strictly for historical save/fit adapter compatibility (Astra Plan Section 1.2).",
+      "owner": "WP-AC19 / WP-AC20",
+      "expiresAt": "2027-02-28",
+      "exitCondition": "Legacy 0.030m/0.036m constants isolated behind legacy adapter path after Rust wearable_fit_v2 migration completes."
+    },
+    {
+      "exemptionId": "EX-VARIANT-A-PROCEDURAL-GRAIN-001",
+      "scopeType": "file",
+      "targetIds": [
+        "src/content/packs/buildings_civic/mastercraftPart1.js",
+        "src/content/packs/buildings_rural/mastercraftPart1.js"
+      ],
+      "category": "building",
+      "exemptRuleIds": [
+        "BUILDING.EXPLICIT_SURFACE_CRAFT_PAINT_IMPORT"
+      ],
+      "reason": "Historical Variant A 0.0625m mastercraft buildings using ArchitecturalRelief with file-local procedural (x,y,z) granite grain callbacks (Skill 21 Section 2).",
+      "owner": "Building Craft Maintenance",
+      "expiresAt": "2027-03-31",
+      "exitCondition": "In-place migration to VoxelV3SurfaceCraft.paint() presets or recorded per-entry Variant A archival evidence hashes."
+    },
+    {
+      "exemptionId": "EX-VESSEL-OVER-BUDGET-W8D-001",
+      "scopeType": "entry",
+      "targetIds": [
+        "c2_sea_vessel_copperanvil_paddlewheel_ironclad",
+        "c2_sea_vessel_morningstar_royal_square_brig"
+      ],
+      "category": "vessel",
+      "exemptRuleIds": [
+        "VEHICLE.LOD0_VERTICES_MAX"
+      ],
+      "reason": "Two legacy watercraft exceeding 350k LOD0 vertices (498,064 and 363,888) currently queued in active Wave-8D Phase 2 to hollow unseen solid internal fill down to <=320,000 vertices.",
+      "owner": "Wave-8D Session 2",
+      "expiresAt": "2027-01-15",
+      "exitCondition": "Wave-8D Phase 2 merged with both vessels <=320,000 LOD0 vertices while retaining exterior craft, walkable decks, and dry bilges."
+    },
+    {
+      "exemptionId": "EX-GARMENT-LEGACY-SLOT-ALIASES-W8B-001",
+      "scopeType": "entry",
+      "targetIds": [
+        "c11_wda_hum_winter_thick_scarf",
+        "c6_rc_scarf_chunky_wool",
+        "c7_cloth_sash_knight_shoulder_baldric",
+        "c9_sig_shawl_moondew_velvet",
+        "c4_cw_garment_oilcloth_gear_pocket_coat",
+        "c7_wzone_fish_tungoil_slicker"
+      ],
+      "category": "garment",
+      "exemptRuleIds": [
+        "GARMENT.HOST_SLOT_SILHOUETTE_STRICT_CORRESPONDENCE"
+      ],
+      "reason": "Preserves verbatim live catalog hostSlot save compatibility during Wave-8B: scarves/shawls/baldrics keep hostSlot='upper_outfit' and weather slicker coats keep hostSlot='cloak_backpiece' while sculpted as true physical silhouettes.",
+      "owner": "Wave-8B Session 5 + WP-AC02/AC07",
+      "expiresAt": "2027-03-01",
+      "exitCondition": "CharacterAssembler V2 (WP-AC14/AC19) mounts all entries via explicit mountSlots while preserving hostSlot save compatibility."
+    }
+  ]
+}

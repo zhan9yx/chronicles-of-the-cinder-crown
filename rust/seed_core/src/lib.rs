@@ -23,6 +23,8 @@ pub mod hydro;
 pub mod kernel;
 pub mod material;
 pub mod micro_landscape;
+pub mod character_v2;
+pub mod motion_v2;
 pub mod outfit;
 pub mod party;
 pub mod personality;

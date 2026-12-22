@@ -1,0 +1,631 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chronicles-of-the-cinder-crown.local/schemas/characters/appearance.v2.schema.json",
+  "title": "AppearanceRecipeV2",
+  "description": "Cross-engine modular character appearance recipe, equipment loadout, hair-vs-headwear coexistence, and public replication contracts for Chronicles of the Cinder Crown (WP-AC02).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "actorId",
+    "raceId",
+    "rigVersion",
+    "bodyProfile",
+    "heightScale",
+    "heightCm",
+    "facePresetId",
+    "hairstyleId",
+    "eyebrowId",
+    "beardId",
+    "earHornAttachmentId",
+    "skinToneHex",
+    "hairColorHex",
+    "eyeIrisHex",
+    "eyePupilStyle",
+    "eyebrowColorHex",
+    "tattooScarId",
+    "culturalWardrobeSeed",
+    "generatorVersion",
+    "revision"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 2,
+      "description": "Schema version fixed to 2 for modular character contracts."
+    },
+    "actorId": {
+      "$ref": "#/$defs/SlugId",
+      "description": "Stable persistent character identifier shared across save, network, and NPC generation."
+    },
+    "raceId": {
+      "$ref": "#/$defs/SlugId",
+      "description": "Canonical playable race ID (for example c2_rc_race_steppe_nomad_human) or parent race identifier."
+    },
+    "subraceId": {
+      "oneOf": [
+        { "$ref": "#/$defs/SlugId" },
+        { "type": "null" }
+      ],
+      "description": "Optional canonical subrace identifier."
+    },
+    "rigVersion": {
+      "const": "avatar20_face5_v2",
+      "description": "Frozen 20-body + 5-facial dot-camelCase rig version."
+    },
+    "rigProfileId": {
+      "$ref": "#/$defs/SlugId",
+      "description": "Optional explicit reference to a profile key in data/characters/rig_profiles.json."
+    },
+    "bodyProfile": {
+      "$ref": "#/$defs/BodyProfileV2"
+    },
+    "heightScale": {
+      "type": "number",
+      "minimum": 0.88,
+      "maximum": 1.14,
+      "description": "Continuous height scale within [0.88, 1.14]; must agree with bodyProfile.heightPermille / 1000 within 0.005."
+    },
+    "heightCm": {
+      "type": "integer",
+      "minimum": 80,
+      "maximum": 260,
+      "description": "Quantized physical standing stature in centimeters (for example 176 for 1.76m Standard human)."
+    },
+    "facePresetId": {
+      "$ref": "#/$defs/SlugId",
+      "description": "Modular Rev C3 head/face contour preset ID (0.010m Tier C or 0.012m Tier B)."
+    },
+    "hairstyleId": {
+      "$ref": "#/$defs/SlugId",
+      "description": "Dedicated modular hair part ID (for example steppe_braid_03 or c6_rc_hair_twin_braids), strictly decoupled from headwear_hat."
+    },
+    "eyebrowId": {
+      "$ref": "#/$defs/SlugId",
+      "description": "Modular brow preset ID bound to brow.L / brow.R preserving adjacent_dy_le_1 expression connectivity."
+    },
+    "beardId": {
+      "oneOf": [
+        { "$ref": "#/$defs/SlugId" },
+        { "type": "null" }
+      ],
+      "description": "Optional modular beard preset ID anchored to jaw and head.beard; null when clean-shaven."
+    },
+    "earHornAttachmentId": {
+      "oneOf": [
+        { "$ref": "#/$defs/SlugId" },
+        { "type": "null" }
+      ],
+      "description": "Primary racial ear or horn attachment ID anchored to head.ear.L/R or head.horn.L/R; null when default human/none."
+    },
+    "speciesAttachments": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "$ref": "#/$defs/SpeciesAttachmentSpec"
+      },
+      "description": "Optional full list of species-specific modular attachments (ears, horns, tails, wings, snouts, auras)."
+    },
+    "skinToneHex": {
+      "$ref": "#/$defs/HexColor",
+      "description": "Per-instance base skin sRGB hex color blended in linear space onto skin_living (ID 32)."
+    },
+    "hairColorHex": {
+      "$ref": "#/$defs/HexColor",
+      "description": "Per-instance base hair sRGB hex color."
+    },
+    "eyeIrisHex": {
+      "$ref": "#/$defs/HexColor",
+      "description": "Per-instance iris sRGB hex color rendered inside the 4x2 recessDepthV=1 Option B eye_cornea (ID 30) socket."
+    },
+    "eyePupilStyle": {
+      "$ref": "#/$defs/EyePupilStyle"
+    },
+    "eyebrowColorHex": {
+      "$ref": "#/$defs/HexColor",
+      "description": "Per-instance eyebrow sRGB hex color."
+    },
+    "beardColorHex": {
+      "oneOf": [
+        { "$ref": "#/$defs/HexColor" },
+        { "type": "null" }
+      ],
+      "description": "Optional per-instance beard sRGB hex color; defaults to hairColorHex when omitted or null."
+    },
+    "tattooScarId": {
+      "oneOf": [
+        { "$ref": "#/$defs/SlugId" },
+        { "type": "null" }
+      ],
+      "description": "Primary facial or body tattoo/scar preset ID; null when unmarked."
+    },
+    "marks": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/SurfaceMarkSpec"
+      },
+      "description": "Optional multi-mark list (scars, tattoos, freckles, warpaints) anchored to face/body surface anchors."
+    },
+    "paletteIds": {
+      "$ref": "#/$defs/PaletteIdBundle"
+    },
+    "paletteChannels": {
+      "$ref": "#/$defs/PerInstancePaletteChannels"
+    },
+    "culturalWardrobeSeed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Dedicated deterministic 53-bit safe integer seed for isolated cultural wardrobe and accessory streams."
+    },
+    "generatorVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Monotonic appearance generator version to prevent retroactive NPC re-randomization."
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Authoritative monotonically increasing appearance revision for transactions and multiplayer sync."
+    }
+  },
+  "$defs": {
+    "SlugId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.:-]{1,95}$"
+    },
+    "HexColor": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "BodyArchetype": {
+      "type": "string",
+      "enum": ["petite", "standard", "stout"]
+    },
+    "EyePupilStyle": {
+      "type": "string",
+      "enum": ["round", "vertical_slit", "horizontal_rect", "glowing_core"]
+    },
+    "ExtensionAnchorId": {
+      "type": "string",
+      "enum": [
+        "head.scalp",
+        "head.beard",
+        "head.ear.L",
+        "head.ear.R",
+        "head.horn.L",
+        "head.horn.R",
+        "face.cheek.L",
+        "face.cheek.R",
+        "head.crown",
+        "head.face",
+        "back.high",
+        "back.low",
+        "pelvis"
+      ]
+    },
+    "BodyProfileV2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profileId",
+        "archetype",
+        "heightPermille",
+        "shoulderPermille",
+        "waistPermille",
+        "musclePermille"
+      ],
+      "properties": {
+        "profileId": {
+          "$ref": "#/$defs/SlugId",
+          "description": "Body shape preset ID (for example steppe_standard)."
+        },
+        "archetype": {
+          "$ref": "#/$defs/BodyArchetype"
+        },
+        "heightPermille": {
+          "type": "integer",
+          "minimum": 880,
+          "maximum": 1140,
+          "description": "Quantized height multiplier in permille (1000 = 1.00x)."
+        },
+        "shoulderPermille": {
+          "type": "integer",
+          "minimum": 750,
+          "maximum": 1350,
+          "description": "Quantized shoulder breadth multiplier in permille."
+        },
+        "waistPermille": {
+          "type": "integer",
+          "minimum": 750,
+          "maximum": 1350,
+          "description": "Quantized waist breadth multiplier in permille."
+        },
+        "hipPermille": {
+          "type": "integer",
+          "minimum": 750,
+          "maximum": 1350,
+          "description": "Optional quantized hip breadth multiplier in permille (defaults to 1000)."
+        },
+        "musclePermille": {
+          "type": "integer",
+          "minimum": 750,
+          "maximum": 1350,
+          "description": "Quantized muscular fullness multiplier in permille."
+        }
+      }
+    },
+    "SpeciesAttachmentSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "anchor"],
+      "properties": {
+        "id": { "$ref": "#/$defs/SlugId" },
+        "kind": {
+          "type": "string",
+          "enum": ["ear", "horn", "tail", "wing", "snout", "aura"]
+        },
+        "anchor": { "$ref": "#/$defs/ExtensionAnchorId" },
+        "colorHex": {
+          "oneOf": [
+            { "$ref": "#/$defs/HexColor" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "SurfaceMarkSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "anchor", "colorId"],
+      "properties": {
+        "id": { "$ref": "#/$defs/SlugId" },
+        "kind": {
+          "type": "string",
+          "enum": ["tattoo", "scar", "freckle", "paint"]
+        },
+        "anchor": { "$ref": "#/$defs/ExtensionAnchorId" },
+        "colorId": { "$ref": "#/$defs/SlugId" },
+        "colorHex": {
+          "oneOf": [
+            { "$ref": "#/$defs/HexColor" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "PaletteIdBundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["skin", "hair", "iris", "brow"],
+      "properties": {
+        "skin": { "$ref": "#/$defs/SlugId" },
+        "hair": { "$ref": "#/$defs/SlugId" },
+        "iris": { "$ref": "#/$defs/SlugId" },
+        "brow": { "$ref": "#/$defs/SlugId" }
+      }
+    },
+    "PerInstancePaletteChannels": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Canonical 15 per-instance linear-space palette channels (C_final = C_palette * C_localDetail * AO).",
+      "properties": {
+        "skin_base": { "$ref": "#/$defs/HexColor" },
+        "skin_warm": { "$ref": "#/$defs/HexColor" },
+        "skin_shadow": { "$ref": "#/$defs/HexColor" },
+        "hair_base": { "$ref": "#/$defs/HexColor" },
+        "hair_highlight": { "$ref": "#/$defs/HexColor" },
+        "iris_dark": { "$ref": "#/$defs/HexColor" },
+        "iris_bright": { "$ref": "#/$defs/HexColor" },
+        "brow": { "$ref": "#/$defs/HexColor" },
+        "beard": { "$ref": "#/$defs/HexColor" },
+        "tattoo": { "$ref": "#/$defs/HexColor" },
+        "scar": { "$ref": "#/$defs/HexColor" },
+        "fabric_primary": { "$ref": "#/$defs/HexColor" },
+        "fabric_trim": { "$ref": "#/$defs/HexColor" },
+        "leather": { "$ref": "#/$defs/HexColor" },
+        "metal": { "$ref": "#/$defs/HexColor" }
+      }
+    },
+    "HostSlotId": {
+      "type": "string",
+      "enum": [
+        "upper_outfit",
+        "lower_outfit",
+        "cloak_backpiece",
+        "headwear_hat",
+        "waist_ornament",
+        "face_accessory",
+        "footwear_shoes",
+        "gloves",
+        "hair"
+      ]
+    },
+    "MountSlotId": {
+      "type": "string",
+      "enum": [
+        "hair",
+        "hat",
+        "helmet",
+        "crown",
+        "eyes",
+        "mask",
+        "ear.L",
+        "ear.R",
+        "horn.L",
+        "horn.R",
+        "under_top",
+        "outer_top",
+        "armor_chest",
+        "under_bottom",
+        "outer_bottom",
+        "skirt",
+        "greaves",
+        "belt",
+        "belt.L",
+        "belt.R",
+        "apron",
+        "cape",
+        "shawl",
+        "back_accessory",
+        "foot.L",
+        "foot.R",
+        "bracer.L",
+        "bracer.R",
+        "glove.L",
+        "glove.R"
+      ]
+    },
+    "HairRenderVariant": {
+      "type": "string",
+      "enum": [
+        "hair.default",
+        "hair.under_hat",
+        "hair.under_helmet",
+        "hair.hidden_regions"
+      ]
+    },
+    "HairCoexistenceState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "activeHairstyleId",
+        "renderVariant",
+        "hiddenRegions",
+        "activeHeadwearItemId"
+      ],
+      "properties": {
+        "activeHairstyleId": { "$ref": "#/$defs/SlugId" },
+        "renderVariant": { "$ref": "#/$defs/HairRenderVariant" },
+        "hiddenRegions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/SlugId" }
+        },
+        "activeHeadwearItemId": {
+          "oneOf": [
+            { "$ref": "#/$defs/SlugId" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "EquippedItemRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "itemInstanceId",
+        "garmentId",
+        "hostSlot",
+        "mountSlots",
+        "layer"
+      ],
+      "properties": {
+        "itemInstanceId": { "$ref": "#/$defs/SlugId" },
+        "garmentId": { "$ref": "#/$defs/SlugId" },
+        "hostSlot": { "$ref": "#/$defs/HostSlotId" },
+        "mountSlots": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/MountSlotId" }
+        },
+        "layer": {
+          "type": "integer",
+          "enum": [1, 2, 3, 4]
+        },
+        "dyeChannels": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/HexColor" }
+        },
+        "hiddenByOverride": {
+          "type": "boolean"
+        }
+      }
+    },
+    "CosmeticOverrideSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hideSlot"],
+      "properties": {
+        "garmentId": {
+          "oneOf": [
+            { "$ref": "#/$defs/SlugId" },
+            { "type": "null" }
+          ]
+        },
+        "dyeChannels": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/HexColor" }
+        },
+        "hideSlot": {
+          "type": "boolean"
+        }
+      }
+    },
+    "WornLayerSlotMap": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/MountSlotId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/EquippedItemRef"
+      }
+    },
+    "EquipmentLoadout": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Separates inventory/save hostSlots from the 4 physical concentric shell layers (L1..L4) and dedicated hair coexistence state.",
+      "required": [
+        "schemaVersion",
+        "actorId",
+        "revision",
+        "inventorySlots",
+        "wornLayers",
+        "hairState"
+      ],
+      "properties": {
+        "schemaVersion": { "const": 2 },
+        "actorId": { "$ref": "#/$defs/SlugId" },
+        "revision": { "type": "integer", "minimum": 0 },
+        "inventorySlots": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "headwear_hat": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "face_accessory": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "upper_outfit": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "lower_outfit": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "footwear_shoes": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "cloak_backpiece": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "waist_ornament": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "gloves": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "hair": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "bracer": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "main_hand": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "off_hand": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "ranged": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+            "armor": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] }
+          }
+        },
+        "wornLayers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["L1", "L2", "L3", "L4"],
+          "properties": {
+            "L1": { "$ref": "#/$defs/WornLayerSlotMap" },
+            "L2": { "$ref": "#/$defs/WornLayerSlotMap" },
+            "L3": { "$ref": "#/$defs/WornLayerSlotMap" },
+            "L4": { "$ref": "#/$defs/WornLayerSlotMap" }
+          }
+        },
+        "hairState": {
+          "$ref": "#/$defs/HairCoexistenceState"
+        },
+        "cosmeticOverrides": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/MountSlotId" },
+          "additionalProperties": { "$ref": "#/$defs/CosmeticOverrideSpec" }
+        }
+      }
+    },
+    "AppearanceSignature": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "12-field visible identity signature used for regional NPC deduplication.",
+      "required": [
+        "race",
+        "face",
+        "hair",
+        "brow",
+        "beard",
+        "skinPalette",
+        "irisPalette",
+        "bodyShape",
+        "outfitSilhouette",
+        "primaryDye",
+        "headAccessory",
+        "visibleMarks"
+      ],
+      "properties": {
+        "race": { "$ref": "#/$defs/SlugId" },
+        "face": { "$ref": "#/$defs/SlugId" },
+        "hair": { "$ref": "#/$defs/SlugId" },
+        "brow": { "$ref": "#/$defs/SlugId" },
+        "beard": { "type": "string" },
+        "skinPalette": { "type": "string" },
+        "irisPalette": { "type": "string" },
+        "bodyShape": { "type": "string" },
+        "outfitSilhouette": { "type": "string" },
+        "primaryDye": { "type": "string" },
+        "headAccessory": { "type": "string" },
+        "visibleMarks": { "type": "string" }
+      }
+    },
+    "PublicAppearanceState": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Strict multiplayer public replication envelope; private credentials, full inventory, and server RNG state are forbidden.",
+      "required": [
+        "actorPublicId",
+        "appearanceRevision",
+        "appearanceRecipe",
+        "visibleEquipmentIds",
+        "dyeParameters",
+        "rigVersion",
+        "catalogVersion"
+      ],
+      "properties": {
+        "actorPublicId": { "$ref": "#/$defs/SlugId" },
+        "appearanceRevision": { "type": "integer", "minimum": 0 },
+        "appearanceRecipe": { "$ref": "#" },
+        "visibleEquipmentIds": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/MountSlotId" },
+          "additionalProperties": { "$ref": "#/$defs/SlugId" }
+        },
+        "dyeParameters": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/HexColor" }
+        },
+        "rigVersion": { "const": "avatar20_face5_v2" },
+        "catalogVersion": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    },
+    "HeadRevC3Standard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "voxelSizeMeters",
+        "recessDepthV",
+        "eyeWidthV",
+        "eyeHeightV",
+        "eyeCorneaMaterialId",
+        "eyelidSkinMaterialId",
+        "skinLivingMaterialId",
+        "blinkStates",
+        "expressionSpecVersion"
+      ],
+      "properties": {
+        "voxelSizeMeters": { "type": "number", "enum": [0.01, 0.012] },
+        "recessDepthV": { "const": 1 },
+        "eyeWidthV": { "const": 4 },
+        "eyeHeightV": { "const": 2 },
+        "eyeCorneaMaterialId": { "const": 30 },
+        "eyelidSkinMaterialId": { "const": 31 },
+        "skinLivingMaterialId": { "const": 32 },
+        "blinkStates": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "prefixItems": [
+            { "const": "open" },
+            { "const": "half" },
+            { "const": "closed" }
+          ]
+        },
+        "expressionSpecVersion": { "const": 1 }
+      }
+    }
+  }
+}

@@ -1,0 +1,3074 @@
+{
+  "schemaVersion": 1,
+  "registryVersion": "1.0.0",
+  "standardVersion": "1.0.0",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "commonFile": "common.v1.json",
+  "exemptionsFile": "exemptions.v1.json",
+  "releaseScopeFile": "release_scope.v1.json",
+  "resolutionPolicy": {
+    "rejectUnknownCategory": true,
+    "rejectUnknownStandardId": true,
+    "rejectUnknownFeature": true,
+    "rejectDuplicateRules": true,
+    "rejectContradictoryThresholds": true,
+    "rejectImplicitDefaultFallback": true,
+    "forbidRegexCategoryInferenceForNewAssets": true,
+    "requireExplicitConsumerForCapabilities": true,
+    "legacyMigrationRequiresExplicitOptIn": true
+  },
+  "ruleFiles": [
+    {
+      "file": "buildings.v1.json",
+      "ownerWp": "WP-AC06",
+      "wave": 1,
+      "status": "slot_reserved_wave1",
+      "categories": [
+        "building",
+        "complex",
+        "megacity_module"
+      ],
+      "standardIds": [
+        "building.standard",
+        "building.complex",
+        "megacity.module"
+      ],
+      "requiredSchemaKeys": [
+        "schemaVersion",
+        "standardVersion",
+        "categories",
+        "standards",
+        "rules"
+      ]
+    },
+    {
+      "file": "props.v1.json",
+      "ownerWp": "WP-AC06",
+      "wave": 1,
+      "status": "slot_reserved_wave1",
+      "categories": [
+        "prop",
+        "dish_tableware",
+        "relic"
+      ],
+      "standardIds": [
+        "prop.small",
+        "prop.dish_tableware",
+        "prop.relic"
+      ],
+      "requiredSchemaKeys": [
+        "schemaVersion",
+        "standardVersion",
+        "categories",
+        "standards",
+        "rules"
+      ]
+    },
+    {
+      "file": "furnishings.v1.json",
+      "ownerWp": "WP-AC06",
+      "wave": 1,
+      "status": "slot_reserved_wave1",
+      "categories": [
+        "furnishing"
+      ],
+      "standardIds": [
+        "furnishing.interior"
+      ],
+      "requiredSchemaKeys": [
+        "schemaVersion",
+        "standardVersion",
+        "categories",
+        "standards",
+        "rules"
+      ]
+    },
+    {
+      "file": "creatures.v1.json",
+      "ownerWp": "WP-AC06",
+      "wave": 1,
+      "status": "slot_reserved_wave1",
+      "categories": [
+        "quadruped",
+        "wildlife",
+        "mount",
+        "avian",
+        "aquatic",
+        "monster",
+        "creature",
+        "fauna",
+        "pet"
+      ],
+      "standardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount",
+        "creature.wildlife",
+        "creature.avian",
+        "creature.aquatic",
+        "creature.monster",
+        "creature.colossal",
+        "creature.serpentine",
+        "creature.floating_ethereal",
+        "creature.fauna",
+        "creature.pet"
+      ],
+      "requiredSchemaKeys": [
+        "schemaVersion",
+        "standardVersion",
+        "categories",
+        "standards",
+        "rules"
+      ]
+    },
+    {
+      "file": "flora.v1.json",
+      "ownerWp": "WP-AC06",
+      "wave": 1,
+      "status": "slot_reserved_wave1",
+      "categories": [
+        "flora",
+        "biome_wonder"
+      ],
+      "standardIds": [
+        "flora.botany",
+        "flora.biome_wonder"
+      ],
+      "requiredSchemaKeys": [
+        "schemaVersion",
+        "standardVersion",
+        "categories",
+        "standards",
+        "rules"
+      ]
+    },
+    {
+      "file": "weapons.v1.json",
+      "ownerWp": "WP-AC06",
+      "wave": 1,
+      "status": "slot_reserved_wave1",
+      "categories": [
+        "weapon_tool"
+      ],
+      "standardIds": [
+        "weapon.melee",
+        "weapon.ranged",
+        "weapon.staff",
+        "weapon.tool"
+      ],
+      "requiredSchemaKeys": [
+        "schemaVersion",
+        "standardVersion",
+        "categories",
+        "standards",
+        "rules"
+      ]
+    },
+    {
+      "file": "vehicles.v1.json",
+      "ownerWp": "WP-AC06",
+      "wave": 1,
+      "status": "slot_reserved_wave1",
+      "categories": [
+        "vessel",
+        "vehicle"
+      ],
+      "standardIds": [
+        "vehicle.vessel",
+        "vehicle.land",
+        "vehicle.airship",
+        "vehicle.mechanism"
+      ],
+      "requiredSchemaKeys": [
+        "schemaVersion",
+        "standardVersion",
+        "categories",
+        "standards",
+        "rules"
+      ]
+    },
+    {
+      "file": "surfaces.v1.json",
+      "ownerWp": "WP-AC06",
+      "wave": 1,
+      "status": "slot_reserved_wave1",
+      "categories": [
+        "weather_curtain",
+        "narrative"
+      ],
+      "standardIds": [
+        "surface.weather_curtain",
+        "surface.non_physical"
+      ],
+      "requiredSchemaKeys": [
+        "schemaVersion",
+        "standardVersion",
+        "categories",
+        "standards",
+        "rules"
+      ]
+    },
+    {
+      "file": "humanoids.v1.json",
+      "ownerWp": "WP-AC07",
+      "wave": 1,
+      "status": "slot_reserved_wave1",
+      "categories": [
+        "humanoid_body",
+        "humanoid_head",
+        "humanoid_npc"
+      ],
+      "standardIds": [
+        "humanoid.body",
+        "humanoid.head",
+        "humanoid.npc.tier_c",
+        "humanoid.npc.tier_b"
+      ],
+      "requiredSchemaKeys": [
+        "schemaVersion",
+        "standardVersion",
+        "categories",
+        "standards",
+        "rules"
+      ]
+    },
+    {
+      "file": "garments.v1.json",
+      "ownerWp": "WP-AC07",
+      "wave": 1,
+      "status": "slot_reserved_wave1",
+      "categories": [
+        "garment"
+      ],
+      "standardIds": [
+        "garment.headwear",
+        "garment.face_accessory",
+        "garment.upper",
+        "garment.lower",
+        "garment.lower.split",
+        "garment.footwear",
+        "garment.cloak",
+        "garment.waist"
+      ],
+      "requiredSchemaKeys": [
+        "schemaVersion",
+        "standardVersion",
+        "categories",
+        "standards",
+        "rules"
+      ]
+    },
+    {
+      "file": "components.v1.json",
+      "ownerWp": "WP-AC07",
+      "wave": 1,
+      "status": "slot_reserved_wave1",
+      "categories": [
+        "appearance_component"
+      ],
+      "standardIds": [
+        "component.hair",
+        "component.brow",
+        "component.beard",
+        "component.face_mark",
+        "component.species_part"
+      ],
+      "requiredSchemaKeys": [
+        "schemaVersion",
+        "standardVersion",
+        "categories",
+        "standards",
+        "rules"
+      ]
+    }
+  ],
+  "categories": {
+    "building": {
+      "category": "building",
+      "legacyV3Bucket": "buildings_and_architecture",
+      "ruleFile": "buildings.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "building.standard",
+      "allowedStandardIds": [
+        "building.standard"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "complex": {
+      "category": "complex",
+      "legacyV3Bucket": "buildings_and_architecture",
+      "ruleFile": "buildings.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "building.complex",
+      "allowedStandardIds": [
+        "building.complex"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "megacity_module": {
+      "category": "megacity_module",
+      "legacyV3Bucket": "buildings_and_architecture",
+      "ruleFile": "buildings.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "megacity.module",
+      "allowedStandardIds": [
+        "megacity.module"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "prop": {
+      "category": "prop",
+      "legacyV3Bucket": "small_props_culinary_relics",
+      "ruleFile": "props.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "prop.small",
+      "allowedStandardIds": [
+        "prop.small"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "dish_tableware": {
+      "category": "dish_tableware",
+      "legacyV3Bucket": "small_props_culinary_relics",
+      "ruleFile": "props.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "prop.dish_tableware",
+      "allowedStandardIds": [
+        "prop.dish_tableware"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "relic": {
+      "category": "relic",
+      "legacyV3Bucket": "small_props_culinary_relics",
+      "ruleFile": "props.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "prop.relic",
+      "allowedStandardIds": [
+        "prop.relic"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "furnishing": {
+      "category": "furnishing",
+      "legacyV3Bucket": "furnishings_and_interiors",
+      "ruleFile": "furnishings.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "furnishing.interior",
+      "allowedStandardIds": [
+        "furnishing.interior"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "quadruped": {
+      "category": "quadruped",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "creatures.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "creature.quadruped",
+      "allowedStandardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount",
+        "creature.colossal"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "wildlife": {
+      "category": "wildlife",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "creatures.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "creature.wildlife",
+      "allowedStandardIds": [
+        "creature.wildlife",
+        "creature.quadruped",
+        "creature.avian",
+        "creature.aquatic"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "mount": {
+      "category": "mount",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "creatures.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "creature.quadruped.mount",
+      "allowedStandardIds": [
+        "creature.quadruped.mount",
+        "creature.quadruped"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "avian": {
+      "category": "avian",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "creatures.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "creature.avian",
+      "allowedStandardIds": [
+        "creature.avian"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "aquatic": {
+      "category": "aquatic",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "creatures.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "creature.aquatic",
+      "allowedStandardIds": [
+        "creature.aquatic"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "monster": {
+      "category": "monster",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "creatures.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "creature.monster",
+      "allowedStandardIds": [
+        "creature.monster",
+        "creature.colossal",
+        "creature.serpentine",
+        "creature.floating_ethereal"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "creature": {
+      "category": "creature",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "creatures.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "creature.monster",
+      "allowedStandardIds": [
+        "creature.monster",
+        "creature.quadruped",
+        "creature.quadruped.mount",
+        "creature.wildlife",
+        "creature.avian",
+        "creature.aquatic",
+        "creature.colossal",
+        "creature.serpentine",
+        "creature.floating_ethereal"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "fauna": {
+      "category": "fauna",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "creatures.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "creature.fauna",
+      "allowedStandardIds": [
+        "creature.fauna",
+        "creature.quadruped",
+        "creature.wildlife",
+        "creature.avian",
+        "creature.aquatic",
+        "creature.colossal"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "pet": {
+      "category": "pet",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "creatures.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "creature.pet",
+      "allowedStandardIds": [
+        "creature.pet",
+        "creature.quadruped",
+        "creature.quadruped.mount",
+        "creature.avian",
+        "creature.aquatic"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "flora": {
+      "category": "flora",
+      "legacyV3Bucket": "flora_and_landforms",
+      "ruleFile": "flora.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "flora.botany",
+      "allowedStandardIds": [
+        "flora.botany"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "biome_wonder": {
+      "category": "biome_wonder",
+      "legacyV3Bucket": "flora_and_landforms",
+      "ruleFile": "flora.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "flora.biome_wonder",
+      "allowedStandardIds": [
+        "flora.biome_wonder"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "weapon_tool": {
+      "category": "weapon_tool",
+      "legacyV3Bucket": "weapons_tools_and_wardrobe",
+      "ruleFile": "weapons.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "weapon.melee",
+      "allowedStandardIds": [
+        "weapon.melee",
+        "weapon.ranged",
+        "weapon.staff",
+        "weapon.tool"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "vessel": {
+      "category": "vessel",
+      "legacyV3Bucket": "vehicles_ships_and_mechanisms",
+      "ruleFile": "vehicles.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "vehicle.vessel",
+      "allowedStandardIds": [
+        "vehicle.vessel",
+        "vehicle.land",
+        "vehicle.airship"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "vehicle": {
+      "category": "vehicle",
+      "legacyV3Bucket": "vehicles_ships_and_mechanisms",
+      "ruleFile": "vehicles.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "vehicle.land",
+      "allowedStandardIds": [
+        "vehicle.land",
+        "vehicle.vessel",
+        "vehicle.airship",
+        "vehicle.mechanism"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "weather_curtain": {
+      "category": "weather_curtain",
+      "legacyV3Bucket": "flora_and_landforms",
+      "ruleFile": "surfaces.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "surface.weather_curtain",
+      "allowedStandardIds": [
+        "surface.weather_curtain"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "narrative": {
+      "category": "narrative",
+      "legacyV3Bucket": null,
+      "ruleFile": "surfaces.v1.json",
+      "ownerWp": "WP-AC06",
+      "defaultStandardId": "surface.non_physical",
+      "allowedStandardIds": [
+        "surface.non_physical"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "humanoid_body": {
+      "category": "humanoid_body",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "humanoids.v1.json",
+      "ownerWp": "WP-AC07",
+      "defaultStandardId": "humanoid.body",
+      "allowedStandardIds": [
+        "humanoid.body"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "humanoid_head": {
+      "category": "humanoid_head",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "humanoids.v1.json",
+      "ownerWp": "WP-AC07",
+      "defaultStandardId": "humanoid.head",
+      "allowedStandardIds": [
+        "humanoid.head"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "humanoid_npc": {
+      "category": "humanoid_npc",
+      "legacyV3Bucket": "creatures_fauna_and_pets",
+      "ruleFile": "humanoids.v1.json",
+      "ownerWp": "WP-AC07",
+      "defaultStandardId": "humanoid.npc.tier_c",
+      "allowedStandardIds": [
+        "humanoid.npc.tier_c",
+        "humanoid.npc.tier_b"
+      ],
+      "requiresExplicitHostSlot": false
+    },
+    "garment": {
+      "category": "garment",
+      "legacyV3Bucket": "weapons_tools_and_wardrobe",
+      "ruleFile": "garments.v1.json",
+      "ownerWp": "WP-AC07",
+      "defaultStandardId": null,
+      "requiresExplicitHostSlot": true,
+      "hostSlotToStandardId": {
+        "headwear_hat": "garment.headwear",
+        "face_accessory": "garment.face_accessory",
+        "upper_outfit": "garment.upper",
+        "lower_outfit": "garment.lower",
+        "footwear_shoes": "garment.footwear",
+        "cloak_backpiece": "garment.cloak",
+        "waist_ornament": "garment.waist"
+      },
+      "allowedStandardIds": [
+        "garment.headwear",
+        "garment.face_accessory",
+        "garment.upper",
+        "garment.lower",
+        "garment.lower.split",
+        "garment.footwear",
+        "garment.cloak",
+        "garment.waist"
+      ]
+    },
+    "appearance_component": {
+      "category": "appearance_component",
+      "legacyV3Bucket": "weapons_tools_and_wardrobe",
+      "ruleFile": "components.v1.json",
+      "ownerWp": "WP-AC07",
+      "defaultStandardId": null,
+      "requiresExplicitStandardId": true,
+      "requiresExplicitHostSlot": false,
+      "allowedStandardIds": [
+        "component.hair",
+        "component.brow",
+        "component.beard",
+        "component.face_mark",
+        "component.species_part"
+      ]
+    }
+  },
+  "standards": {
+    "building.standard": {
+      "standardId": "building.standard",
+      "standardVersion": "1.0.0",
+      "category": "building",
+      "ruleFile": "buildings.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.0625,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [120, 90, 96],
+      "minVisibleBaseColors": 24,
+      "minBakedUniqueColors": 2000,
+      "minVerticesSmallLod0": 35000,
+      "minVerticesStandardLod0": 95000,
+      "warnVerticesLod0": 335000,
+      "maxVerticesLod0": 340000,
+      "galleryMaxVerticesLod0": 400000,
+      "maxDrawCalls": 6,
+      "geometryProfile": "building_62p5mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "building_multiview",
+      "defaultFeatures": [
+        "architectural_relief"
+      ],
+      "requiredFields": [
+        "bounds",
+        "colliders"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "building_voxel_size_exact_00625",
+        "building_lod_chain_present",
+        "building_entry_and_collider_valid"
+      ],
+      "rules": [
+        {
+          "ruleId": "BUILDING.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "building_craft_gate",
+          "metric": "voxel_size",
+          "min": 0.005,
+          "max": 0.0625,
+          "unit": "m",
+          "description": "Standard buildings must sculpt at 0.0625m (1/16m) voxel precision."
+        },
+        {
+          "ruleId": "BUILDING.LOD0_VERTICES_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "building_craft_gate",
+          "metric": "lod0_vertices",
+          "warn": 335000,
+          "max": 340000,
+          "unit": "count",
+          "description": "LOD0 vertices must respect Tier B cap while tracking artistic detail separately."
+        }
+      ]
+    },
+    "building.complex": {
+      "standardId": "building.complex",
+      "standardVersion": "1.0.0",
+      "category": "complex",
+      "ruleFile": "buildings.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.08,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [120, 90, 96],
+      "minVisibleBaseColors": 24,
+      "minBakedUniqueColors": 2000,
+      "warnVerticesLod0": 360000,
+      "maxVerticesLod0": 400000,
+      "maxDrawCalls": 6,
+      "geometryProfile": "complex_80mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "building_multiview",
+      "defaultFeatures": [
+        "architectural_relief"
+      ],
+      "requiredFields": [
+        "bounds",
+        "colliders"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "complex_voxel_size_ceiling_008",
+        "complex_footprint_and_navigation_valid"
+      ],
+      "rules": [
+        {
+          "ruleId": "COMPLEX.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "building_craft_gate",
+          "metric": "voxel_size",
+          "min": 0.005,
+          "max": 0.08,
+          "unit": "m",
+          "description": "Monumental landmark complexes must not exceed 0.08m voxel step."
+        }
+      ]
+    },
+    "megacity.module": {
+      "standardId": "megacity.module",
+      "standardVersion": "1.0.0",
+      "category": "megacity_module",
+      "ruleFile": "buildings.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.08,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [64, 32, 64],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 400000,
+      "maxDrawCalls": 6,
+      "geometryProfile": "megacity_module_80mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "megacity_precinct_review",
+      "defaultFeatures": [
+        "architectural_relief"
+      ],
+      "requiredFields": [
+        "moduleSizeM",
+        "seamPorts",
+        "footprint",
+        "hlodBudget"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "megacity_module_seam_alignment",
+        "megacity_module_cross_port_navigation",
+        "megacity_module_hlod_budget"
+      ],
+      "thresholds": {
+        "maxStepUpMeters": {
+          "max": 0.3,
+          "unit": "m"
+        },
+        "capsuleRadiusMeters": {
+          "equals": 0.3,
+          "unit": "m"
+        },
+        "capsuleHeightMeters": {
+          "equals": 1.75,
+          "unit": "m"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "MEGACITY.SEAM_AND_HLOD_CONTRACT",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "complex_precinct_assembler",
+          "description": "Megacity modules must declare exact moduleSizeM seam alignment, cross-module ports, and independent HLOD budget."
+        }
+      ]
+    },
+    "prop.small": {
+      "standardId": "prop.small",
+      "standardVersion": "1.0.0",
+      "category": "prop",
+      "ruleFile": "props.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.008,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [24, 12, 20],
+      "minVisibleBaseColors": 16,
+      "maxVerticesLod0": 80000,
+      "maxDrawCalls": 3,
+      "geometryProfile": "prop_8mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "prop_closeup",
+      "defaultFeatures": [
+        "atomic_item"
+      ],
+      "requiredFields": [
+        "bounds"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S6"
+      ],
+      "requiredChecks": [
+        "prop_real_physical_scale",
+        "prop_grip_or_placement_origin"
+      ],
+      "rules": [
+        {
+          "ruleId": "PROP.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "prop_standard_gate",
+          "metric": "voxel_size",
+          "min": 0.005,
+          "max": 0.008,
+          "unit": "m",
+          "description": "Small props must meet the 0.008m micro-voxel precision ceiling."
+        }
+      ]
+    },
+    "prop.dish_tableware": {
+      "standardId": "prop.dish_tableware",
+      "standardVersion": "1.0.0",
+      "category": "dish_tableware",
+      "ruleFile": "props.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.008,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [24, 12, 20],
+      "minVisibleBaseColors": 16,
+      "maxVerticesLod0": 80000,
+      "maxDrawCalls": 3,
+      "geometryProfile": "tableware_8mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "prop_closeup",
+      "defaultFeatures": [
+        "atomic_item"
+      ],
+      "requiredFields": [
+        "bounds"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S6"
+      ],
+      "requiredChecks": [
+        "prop_real_physical_scale",
+        "tableware_serving_origin"
+      ],
+      "rules": [
+        {
+          "ruleId": "TABLEWARE.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "prop_standard_gate",
+          "metric": "voxel_size",
+          "min": 0.005,
+          "max": 0.008,
+          "unit": "m",
+          "description": "Food and tableware assets must meet the 0.008m precision ceiling."
+        }
+      ]
+    },
+    "prop.relic": {
+      "standardId": "prop.relic",
+      "standardVersion": "1.0.0",
+      "category": "relic",
+      "ruleFile": "props.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.008,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [24, 12, 20],
+      "minVisibleBaseColors": 16,
+      "maxVerticesLod0": 80000,
+      "maxDrawCalls": 3,
+      "geometryProfile": "relic_8mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "prop_closeup",
+      "defaultFeatures": [
+        "atomic_item"
+      ],
+      "requiredFields": [
+        "bounds"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S6"
+      ],
+      "requiredChecks": [
+        "prop_real_physical_scale",
+        "relic_pickup_and_display_origin"
+      ],
+      "rules": [
+        {
+          "ruleId": "RELIC.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "prop_standard_gate",
+          "metric": "voxel_size",
+          "min": 0.005,
+          "max": 0.008,
+          "unit": "m",
+          "description": "Relics and artifacts must meet the 0.008m precision ceiling."
+        }
+      ]
+    },
+    "furnishing.interior": {
+      "standardId": "furnishing.interior",
+      "standardVersion": "1.0.0",
+      "category": "furnishing",
+      "ruleFile": "furnishings.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.02,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [32, 28, 32],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 210000,
+      "galleryMaxVerticesLod0": 250000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "furnishing_20mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "furnishing_multiview",
+      "defaultFeatures": [
+        "atomic_host"
+      ],
+      "requiredFields": [
+        "bounds",
+        "colliders",
+        "furnishingMeta"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "furnishing_sit_sleep_and_open_anchors",
+        "furnishing_support_surface_and_rug_orientation"
+      ],
+      "rules": [
+        {
+          "ruleId": "FURNISHING.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "furnishing_standard_gate",
+          "metric": "voxel_size",
+          "min": 0.005,
+          "max": 0.02,
+          "unit": "m",
+          "description": "Interior furnishings must not exceed 0.020m voxel size."
+        }
+      ]
+    },
+    "creature.quadruped": {
+      "standardId": "creature.quadruped",
+      "standardVersion": "1.0.0",
+      "category": "quadruped",
+      "compatibleCategories": [
+        "wildlife",
+        "mount",
+        "creature",
+        "fauna",
+        "pet"
+      ],
+      "ruleFile": "creatures.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "minGrid": [16, 22, 20],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "geometryProfile": "quadruped_v2_micro",
+      "rigProfile": "quadruped_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "creature_6angle_scale",
+      "defaultFeatures": [
+        "quadruped_anatomy_v2",
+        "option_b_eyes",
+        "expression_spec_v1"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit",
+        "availableActions"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "creature_four_limb_phase_and_contact",
+        "creature_independent_clone_isolation",
+        "creature_joint_limits_and_rom"
+      ],
+      "rules": [
+        {
+          "ruleId": "QUADRUPED.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "quadruped_motion_v2",
+          "metric": "voxel_size",
+          "min": 0.008,
+          "max": 0.025,
+          "unit": "m",
+          "description": "Quadrupeds follow QuadrupedAnatomyCore V2 with max voxel size 0.025m (flagship ungulates 0.011-0.015m)."
+        }
+      ]
+    },
+    "creature.quadruped.mount": {
+      "standardId": "creature.quadruped.mount",
+      "standardVersion": "1.0.0",
+      "category": "mount",
+      "compatibleCategories": [
+        "quadruped",
+        "creature",
+        "pet"
+      ],
+      "ruleFile": "creatures.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.016,
+      "minVoxelSizeMeters": 0.008,
+      "minGrid": [24, 24, 32],
+      "minVisibleBaseColors": 14,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "geometryProfile": "quadruped_mount_v2",
+      "rigProfile": "quadruped_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "creature_6angle_scale",
+      "defaultFeatures": [
+        "quadruped_anatomy_v2",
+        "option_b_eyes",
+        "expression_spec_v1"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit",
+        "availableActions",
+        "riderSeatSocket"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "mount_rider_seat_clearance",
+        "quadruped_v2_equine_cannon_8v",
+        "creature_four_limb_phase_and_contact"
+      ],
+      "thresholds": {
+        "minCannonBoneVoxels": {
+          "min": 8,
+          "unit": "voxel"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "MOUNT.RIDER_SEAT_AND_CANNON_FLOOR",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "quadruped_motion_v2",
+          "metric": "cannon_bone_voxels",
+          "min": 8,
+          "unit": "voxel",
+          "description": "Rideable quadruped mounts require >=8v cannon bones and a valid riderSeatSocket."
+        }
+      ]
+    },
+    "creature.wildlife": {
+      "standardId": "creature.wildlife",
+      "standardVersion": "1.0.0",
+      "category": "wildlife",
+      "compatibleCategories": [
+        "creature",
+        "fauna"
+      ],
+      "ruleFile": "creatures.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "minGrid": [16, 22, 20],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "geometryProfile": "creature_25mm",
+      "rigProfile": "monster_articulated_v1",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "creature_6angle_scale",
+      "defaultFeatures": [
+        "expression_spec_v1"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit",
+        "availableActions"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "creature_26_clade_taxonomy_valid",
+        "creature_independent_clone_isolation"
+      ],
+      "rules": [
+        {
+          "ruleId": "WILDLIFE.TAXONOMY_AND_MOTION_FIT",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "creature_motion_driver",
+          "description": "Wildlife entries must declare canonical 26-clade speciesTaxonomy and valid motionFit."
+        }
+      ]
+    },
+    "creature.avian": {
+      "standardId": "creature.avian",
+      "standardVersion": "1.0.0",
+      "category": "avian",
+      "compatibleCategories": [
+        "wildlife",
+        "creature",
+        "fauna",
+        "pet"
+      ],
+      "ruleFile": "creatures.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "minGrid": [16, 18, 18],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "geometryProfile": "avian_micro",
+      "rigProfile": "avian_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "creature_6angle_scale",
+      "defaultFeatures": [
+        "option_b_eyes",
+        "expression_spec_v1"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit",
+        "availableActions"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "avian_tuck_rest_no_feet_ahead_of_chest",
+        "avian_tibia_exposure_le_15pct",
+        "avian_lateral_eye_facing"
+      ],
+      "thresholds": {
+        "maxRestVisibleTibiaRatio": {
+          "max": 0.15,
+          "unit": "ratio"
+        }
+      },
+      "rules": [
+        {
+          "ruleId": "AVIAN.REST_TUCK_CONFORMANCE",
+          "gate": "S4",
+          "severity": "error",
+          "consumerId": "avian_motion_v2",
+          "metric": "avian_rest_visible_tibia_ratio",
+          "max": 0.15,
+          "unit": "ratio",
+          "description": "Avian ground/water rest must tuck legs beneath sternum with zero feet ahead of chest and no humanoid sit fallback."
+        }
+      ]
+    },
+    "creature.aquatic": {
+      "standardId": "creature.aquatic",
+      "standardVersion": "1.0.0",
+      "category": "aquatic",
+      "compatibleCategories": [
+        "wildlife",
+        "creature",
+        "fauna",
+        "pet"
+      ],
+      "ruleFile": "creatures.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.006,
+      "minGrid": [16, 14, 20],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "geometryProfile": "aquatic_micro",
+      "rigProfile": "aquatic_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "creature_6angle_scale",
+      "defaultFeatures": [
+        "expression_spec_v1"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit",
+        "availableActions"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "aquatic_swim_cycle_and_eye_or_eyeless_contract",
+        "creature_26_clade_taxonomy_valid"
+      ],
+      "rules": [
+        {
+          "ruleId": "AQUATIC.EYE_OR_EYELESS_EXPLICIT",
+          "gate": "S1",
+          "severity": "error",
+          "consumerId": "aquatic_motion_v2",
+          "description": "Aquatic creatures must declare either option_b_eyes or honestly_eyeless feature explicitly."
+        }
+      ]
+    },
+    "creature.monster": {
+      "standardId": "creature.monster",
+      "standardVersion": "1.0.0",
+      "category": "monster",
+      "compatibleCategories": [
+        "creature"
+      ],
+      "ruleFile": "creatures.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "minGrid": [16, 22, 20],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "geometryProfile": "creature_25mm",
+      "rigProfile": "monster_articulated_v1",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "creature_6angle_scale",
+      "defaultFeatures": [
+        "expression_spec_v1"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit",
+        "availableActions"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "creature_26_clade_taxonomy_valid",
+        "creature_combat_attack_and_rom_valid",
+        "creature_independent_clone_isolation"
+      ],
+      "rules": [
+        {
+          "ruleId": "MONSTER.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "creature_motion_driver",
+          "metric": "voxel_size",
+          "min": 0.008,
+          "max": 0.025,
+          "unit": "m",
+          "description": "Standard articulated monsters must not exceed 0.025m voxel size."
+        }
+      ]
+    },
+    "creature.colossal": {
+      "standardId": "creature.colossal",
+      "standardVersion": "1.0.0",
+      "category": "monster",
+      "compatibleCategories": [
+        "creature",
+        "quadruped",
+        "fauna"
+      ],
+      "ruleFile": "creatures.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.036,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [24, 24, 24],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "geometryProfile": "colossal_36mm",
+      "rigProfile": "monster_articulated_v1",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "creature_6angle_scale",
+      "defaultFeatures": [
+        "expression_spec_v1"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit",
+        "availableActions",
+        "colossalSupportFeet"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "colossal_support_foot_terrain_contact",
+        "creature_26_clade_taxonomy_valid"
+      ],
+      "rules": [
+        {
+          "ruleId": "COLOSSAL.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "creature_motion_driver",
+          "metric": "voxel_size",
+          "min": 0.01,
+          "max": 0.036,
+          "unit": "m",
+          "description": "Colossal megafauna and bosses may sculpt up to 0.036m voxel step."
+        }
+      ]
+    },
+    "creature.serpentine": {
+      "standardId": "creature.serpentine",
+      "standardVersion": "1.0.0",
+      "category": "monster",
+      "compatibleCategories": [
+        "creature"
+      ],
+      "ruleFile": "creatures.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "minGrid": [16, 16, 28],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "geometryProfile": "creature_25mm",
+      "rigProfile": "serpentine_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "creature_6angle_scale",
+      "defaultFeatures": [
+        "option_b_eyes",
+        "expression_spec_v1"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit",
+        "availableActions"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "serpentine_min_7_bones_and_special_slot"
+      ],
+      "rules": [
+        {
+          "ruleId": "SERPENTINE.CHAIN_MIN_BONES",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "serpentine_motion_v2",
+          "metric": "spine_bone_count",
+          "min": 7,
+          "unit": "count",
+          "description": "Serpentine creatures require >=7 continuous bones from root and literal fifth slot 'special'."
+        }
+      ]
+    },
+    "creature.floating_ethereal": {
+      "standardId": "creature.floating_ethereal",
+      "standardVersion": "1.0.0",
+      "category": "monster",
+      "compatibleCategories": [
+        "creature"
+      ],
+      "ruleFile": "creatures.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "minGrid": [16, 20, 16],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "geometryProfile": "creature_25mm",
+      "rigProfile": "floating_ethereal_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "creature_6angle_scale",
+      "defaultFeatures": [
+        "expression_spec_v1"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit",
+        "availableActions"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "floating_min_3_bones_and_special_slot"
+      ],
+      "rules": [
+        {
+          "ruleId": "FLOATING.CORE_MIN_BONES",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "floating_motion_v2",
+          "metric": "bone_count",
+          "min": 3,
+          "unit": "count",
+          "description": "Floating ethereal creatures require >=3 bones (root, core, secondary node) and fifth slot 'special'."
+        }
+      ]
+    },
+    "creature.fauna": {
+      "standardId": "creature.fauna",
+      "standardVersion": "1.0.0",
+      "category": "fauna",
+      "ruleFile": "creatures.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "minGrid": [16, 22, 20],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "geometryProfile": "creature_25mm",
+      "rigProfile": "monster_articulated_v1",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "creature_6angle_scale",
+      "defaultFeatures": [
+        "expression_spec_v1"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit",
+        "availableActions"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "creature_26_clade_taxonomy_valid",
+        "creature_independent_clone_isolation"
+      ],
+      "rules": [
+        {
+          "ruleId": "FAUNA.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "creature_motion_driver",
+          "metric": "voxel_size",
+          "min": 0.008,
+          "max": 0.025,
+          "unit": "m",
+          "description": "Fauna entries must not exceed 0.025m voxel precision."
+        }
+      ]
+    },
+    "creature.pet": {
+      "standardId": "creature.pet",
+      "standardVersion": "1.0.0",
+      "category": "pet",
+      "ruleFile": "creatures.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.006,
+      "minGrid": [16, 18, 18],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "geometryProfile": "creature_25mm",
+      "rigProfile": "monster_articulated_v1",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "creature_6angle_scale",
+      "defaultFeatures": [
+        "expression_spec_v1"
+      ],
+      "requiredFields": [
+        "speciesTaxonomy",
+        "motionFit",
+        "availableActions"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "creature_26_clade_taxonomy_valid",
+        "creature_independent_clone_isolation"
+      ],
+      "rules": [
+        {
+          "ruleId": "PET.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "creature_motion_driver",
+          "metric": "voxel_size",
+          "min": 0.006,
+          "max": 0.025,
+          "unit": "m",
+          "description": "Companion pet entries must not exceed 0.025m voxel precision."
+        }
+      ]
+    },
+    "flora.botany": {
+      "standardId": "flora.botany",
+      "standardVersion": "1.0.0",
+      "category": "flora",
+      "ruleFile": "flora.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.05,
+      "minVoxelSizeMeters": 0.008,
+      "minGrid": [24, 22, 20],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 360000,
+      "galleryMaxVerticesLod0": 400000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "flora_50mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "flora_multiview",
+      "defaultFeatures": [
+        "wind_response"
+      ],
+      "requiredFields": [
+        "bounds",
+        "rootAnchor",
+        "biomeType"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "flora_real_growth_scale_and_root_anchor",
+        "flora_lod_chain_present"
+      ],
+      "rules": [
+        {
+          "ruleId": "FLORA.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "flora_standard_gate",
+          "metric": "voxel_size",
+          "min": 0.008,
+          "max": 0.05,
+          "unit": "m",
+          "description": "Botanical flora entries must not exceed 0.050m voxel size."
+        }
+      ]
+    },
+    "flora.biome_wonder": {
+      "standardId": "flora.biome_wonder",
+      "standardVersion": "1.0.0",
+      "category": "biome_wonder",
+      "ruleFile": "flora.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.05,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [24, 22, 20],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 360000,
+      "galleryMaxVerticesLod0": 400000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "biome_wonder_50mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "biome_wonder_multiview",
+      "defaultFeatures": [],
+      "requiredFields": [
+        "bounds",
+        "biomeType"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "biome_wonder_landform_grounding",
+        "biome_wonder_lod_chain_present"
+      ],
+      "rules": [
+        {
+          "ruleId": "BIOME_WONDER.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "flora_standard_gate",
+          "metric": "voxel_size",
+          "min": 0.01,
+          "max": 0.05,
+          "unit": "m",
+          "description": "Biome wonders must not exceed 0.050m voxel size unless explicitly split into modular megastructures."
+        }
+      ]
+    },
+    "weapon.melee": {
+      "standardId": "weapon.melee",
+      "standardVersion": "1.0.0",
+      "category": "weapon_tool",
+      "ruleFile": "weapons.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [6, 20, 6],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "weapon_10mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "weapon_scale_and_grip",
+      "defaultFeatures": [
+        "atomic_item",
+        "first_person_view"
+      ],
+      "requiredFields": [
+        "gripSocket",
+        "tipPoint",
+        "attackClass"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "weapon_grip_and_secondary_grip_valid",
+        "weapon_first_and_third_person_scale"
+      ],
+      "rules": [
+        {
+          "ruleId": "WEAPON.MELEE.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "combat_weapon_driver",
+          "metric": "voxel_size",
+          "min": 0.005,
+          "max": 0.01,
+          "unit": "m",
+          "description": "Melee weapons must sculpt at <=0.010m precision with gripSocket, tipPoint, and attackClass."
+        }
+      ]
+    },
+    "weapon.ranged": {
+      "standardId": "weapon.ranged",
+      "standardVersion": "1.0.0",
+      "category": "weapon_tool",
+      "ruleFile": "weapons.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [6, 20, 6],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "weapon_10mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "weapon_scale_and_grip",
+      "defaultFeatures": [
+        "atomic_item",
+        "first_person_view"
+      ],
+      "requiredFields": [
+        "gripSocket",
+        "secondaryGripSocket",
+        "launchOrigin",
+        "attackClass"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "weapon_ranged_launch_origin_valid",
+        "weapon_first_and_third_person_scale"
+      ],
+      "rules": [
+        {
+          "ruleId": "WEAPON.RANGED.LAUNCH_ORIGIN",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "combat_weapon_driver",
+          "description": "Ranged weapons must declare primary/secondary grip sockets and projectile launchOrigin."
+        }
+      ]
+    },
+    "weapon.staff": {
+      "standardId": "weapon.staff",
+      "standardVersion": "1.0.0",
+      "category": "weapon_tool",
+      "ruleFile": "weapons.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [6, 36, 6],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "weapon_10mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "weapon_scale_and_grip",
+      "defaultFeatures": [
+        "atomic_item",
+        "first_person_view"
+      ],
+      "requiredFields": [
+        "gripSocket",
+        "castOrigin",
+        "attackClass"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "weapon_staff_physical_and_spell_origin_valid"
+      ],
+      "rules": [
+        {
+          "ruleId": "WEAPON.STAFF.CAST_ORIGIN",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "combat_weapon_driver",
+          "description": "Magic staves must declare gripSocket and spell castOrigin supporting physical and spell attacks."
+        }
+      ]
+    },
+    "weapon.tool": {
+      "standardId": "weapon.tool",
+      "standardVersion": "1.0.0",
+      "category": "weapon_tool",
+      "ruleFile": "weapons.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [6, 16, 6],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "tool_10mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "weapon_scale_and_grip",
+      "defaultFeatures": [
+        "atomic_item",
+        "first_person_view"
+      ],
+      "requiredFields": [
+        "gripSocket",
+        "toolActionPoint"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "tool_action_point_and_scale_valid"
+      ],
+      "rules": [
+        {
+          "ruleId": "WEAPON.TOOL.ACTION_POINT",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "combat_weapon_driver",
+          "description": "Craft and gathering tools must declare gripSocket and toolActionPoint."
+        }
+      ]
+    },
+    "vehicle.vessel": {
+      "standardId": "vehicle.vessel",
+      "standardVersion": "1.0.0",
+      "category": "vessel",
+      "compatibleCategories": [
+        "vehicle"
+      ],
+      "ruleFile": "vehicles.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.04,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [42, 36, 64],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 320000,
+      "galleryMaxVerticesLod0": 350000,
+      "maxDrawCalls": 10,
+      "geometryProfile": "vessel_40mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "vessel_multiview",
+      "defaultFeatures": [
+        "dry_fluid_container",
+        "atomic_host"
+      ],
+      "requiredFields": [
+        "bounds",
+        "seatAnchors",
+        "propulsionPort"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "vessel_walkable_deck_and_dry_bilge",
+        "vessel_dual_signature_build_and_stats"
+      ],
+      "rules": [
+        {
+          "ruleId": "VEHICLE.LOD0_VERTICES_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "vehicle_standard_gate",
+          "metric": "lod0_vertices",
+          "max": 320000,
+          "unit": "count",
+          "description": "Watercraft vessels must keep LOD0 vertices <= 320,000 while preserving walkable decks and dry bilges."
+        }
+      ]
+    },
+    "vehicle.land": {
+      "standardId": "vehicle.land",
+      "standardVersion": "1.0.0",
+      "category": "vehicle",
+      "compatibleCategories": [
+        "vessel"
+      ],
+      "ruleFile": "vehicles.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.04,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [24, 24, 32],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 180000,
+      "maxDrawCalls": 10,
+      "geometryProfile": "vehicle_40mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "vessel_multiview",
+      "defaultFeatures": [
+        "kinetic_parts"
+      ],
+      "requiredFields": [
+        "bounds",
+        "wheelPivots",
+        "seatAnchors"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "vehicle_wheel_pivot_and_ground_contact"
+      ],
+      "rules": [
+        {
+          "ruleId": "VEHICLE.LAND.WHEEL_PIVOTS",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "vehicle_standard_gate",
+          "description": "Land carts, wagons, and carriages must declare real wheel pivots and seat anchors."
+        }
+      ]
+    },
+    "vehicle.airship": {
+      "standardId": "vehicle.airship",
+      "standardVersion": "1.0.0",
+      "category": "vessel",
+      "compatibleCategories": [
+        "vehicle"
+      ],
+      "ruleFile": "vehicles.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.04,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [42, 36, 64],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 320000,
+      "maxDrawCalls": 10,
+      "geometryProfile": "airship_40mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "vessel_multiview",
+      "defaultFeatures": [
+        "kinetic_parts",
+        "atomic_host"
+      ],
+      "requiredFields": [
+        "bounds",
+        "seatAnchors",
+        "propulsionPort"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "airship_deck_and_propulsion_valid"
+      ],
+      "rules": [
+        {
+          "ruleId": "VEHICLE.AIRSHIP.PROPULSION",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "vehicle_standard_gate",
+          "description": "Airships and skybarges must declare propulsion ports, kinetic rotors or sails, and walkable decks."
+        }
+      ]
+    },
+    "vehicle.mechanism": {
+      "standardId": "vehicle.mechanism",
+      "standardVersion": "1.0.0",
+      "category": "vehicle",
+      "ruleFile": "vehicles.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.04,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [20, 20, 20],
+      "minVisibleBaseColors": 14,
+      "maxVerticesLod0": 180000,
+      "maxDrawCalls": 10,
+      "geometryProfile": "mechanism_40mm",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "vessel_multiview",
+      "defaultFeatures": [
+        "kinetic_parts"
+      ],
+      "requiredFields": [
+        "bounds",
+        "driveInput"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "mechanism_drive_consumer_valid"
+      ],
+      "rules": [
+        {
+          "ruleId": "VEHICLE.MECHANISM.REAL_DRIVE",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "kinetic_parts_driver",
+          "description": "Lifts, switches, sluices, and winches must bind kineticParts to a real drive input."
+        }
+      ]
+    },
+    "surface.weather_curtain": {
+      "standardId": "surface.weather_curtain",
+      "standardVersion": "1.0.0",
+      "category": "weather_curtain",
+      "ruleFile": "surfaces.v1.json",
+      "voxelGridRequired": false,
+      "maxVerticesLod0": 120000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "weather_volumetric_v1",
+      "rigProfile": "static_voxel",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "weather_runtime_preview",
+      "defaultFeatures": [
+        "weather_shader_surface",
+        "wind_response"
+      ],
+      "requiredFields": [
+        "weatherProfile",
+        "previewAdapter"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S3",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "weather_curtain_non_solid_runtime_binding"
+      ],
+      "rules": [
+        {
+          "ruleId": "SURFACE.WEATHER.ADAPTER_REQUIRED",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "volumetric_weather_runtime",
+          "description": "Weather curtains must declare a dedicated weatherProfile and previewAdapter without fake solid blocks."
+        }
+      ]
+    },
+    "surface.non_physical": {
+      "standardId": "surface.non_physical",
+      "standardVersion": "1.0.0",
+      "category": "narrative",
+      "ruleFile": "surfaces.v1.json",
+      "voxelGridRequired": false,
+      "maxVerticesLod0": 0,
+      "maxDrawCalls": 0,
+      "geometryProfile": "procedural_data_only",
+      "rigProfile": "static_voxel",
+      "materialProfile": "none",
+      "reviewProfile": "data_only_contract",
+      "defaultFeatures": [],
+      "requiredFields": [
+        "previewAdapter",
+        "executableState"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S3",
+        "S6"
+      ],
+      "requiredChecks": [
+        "non_physical_no_fake_solid_model"
+      ],
+      "rules": [
+        {
+          "ruleId": "SURFACE.NON_PHYSICAL.NO_FAKE_MESH",
+          "gate": "S1",
+          "severity": "error",
+          "consumerId": "narrative_preview_adapter",
+          "description": "Non-physical narrative records must declare a previewAdapter and executableState without fabricating fake physical geometry."
+        }
+      ]
+    },
+    "humanoid.body": {
+      "standardId": "humanoid.body",
+      "standardVersion": "1.0.0",
+      "category": "humanoid_body",
+      "ruleFile": "humanoids.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [40, 120, 20],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 135000,
+      "galleryMaxVerticesLod0": 160000,
+      "maxDrawCalls": 24,
+      "geometryProfile": "humanoid_core_10mm",
+      "rigProfile": "avatar20_face5_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "humanoid_4col_3view",
+      "defaultFeatures": [
+        "modular_humanoid_core",
+        "body_mask",
+        "rev_c3_face",
+        "option_b_eyes",
+        "expression_spec_v1",
+        "palette_instance"
+      ],
+      "requiredFields": [
+        "raceId",
+        "bodyProfile",
+        "bodyRegions",
+        "sockets"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "humanoid_bare_under_tunic_base",
+        "humanoid_five_finger_hands",
+        "humanoid_steppe_benchmark_parity"
+      ],
+      "rules": [
+        {
+          "ruleId": "HUMANOID.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "character_assembler_v2",
+          "metric": "voxel_size",
+          "min": 0.005,
+          "max": 0.01,
+          "unit": "m",
+          "description": "Playable and modular humanoid bases follow ReusableHumanoidAnatomyCore at 0.010m."
+        },
+        {
+          "ruleId": "HUMANOID.REV_C3_FACE",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "humanoid_head_module",
+          "description": "Humanoid bases must implement Rev C3 dual-exponent cheeks, 4x2 Option B eyes, and expressionSpec v1."
+        }
+      ]
+    },
+    "humanoid.head": {
+      "standardId": "humanoid.head",
+      "standardVersion": "1.0.0",
+      "category": "humanoid_head",
+      "ruleFile": "humanoids.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [18, 22, 18],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 45000,
+      "maxDrawCalls": 8,
+      "geometryProfile": "humanoid_head_10mm",
+      "rigProfile": "avatar20_face5_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "humanoid_face_closeup",
+      "defaultFeatures": [
+        "rev_c3_face",
+        "option_b_eyes",
+        "expression_spec_v1",
+        "palette_instance"
+      ],
+      "requiredFields": [
+        "neckSeamRing",
+        "hairlineAnchor",
+        "eyeSockets",
+        "expressionSpec"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "head_module_neck_collar_fit",
+        "head_module_brow_and_jaw_articulation"
+      ],
+      "rules": [
+        {
+          "ruleId": "HUMANOID.HEAD.NECK_SEAM",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "humanoid_head_module",
+          "description": "Standalone humanoid HeadModules must expose standard neckSeamRing and hairlineAnchor."
+        }
+      ]
+    },
+    "humanoid.npc.tier_c": {
+      "standardId": "humanoid.npc.tier_c",
+      "standardVersion": "1.0.0",
+      "category": "humanoid_npc",
+      "ruleFile": "humanoids.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [40, 120, 20],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 135000,
+      "galleryMaxVerticesLod0": 160000,
+      "maxDrawCalls": 24,
+      "geometryProfile": "humanoid_tier_c_10mm",
+      "rigProfile": "avatar20_face5_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "humanoid_4col_3view",
+      "defaultFeatures": [
+        "modular_humanoid_core",
+        "rev_c3_face",
+        "option_b_eyes",
+        "expression_spec_v1",
+        "palette_instance"
+      ],
+      "requiredFields": [
+        "raceId",
+        "sockets",
+        "expressionSpec"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "humanoid_tier_c_flagship_budget"
+      ],
+      "rules": [
+        {
+          "ruleId": "HUMANOID.NPC.TIER_C_BUDGET",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "character_assembler_v2",
+          "metric": "lod0_vertices",
+          "max": 135000,
+          "unit": "count",
+          "description": "Tier C flagship heroes, companions, and key named NPCs target 0.010m and <=135k LOD0 vertices."
+        }
+      ]
+    },
+    "humanoid.npc.tier_b": {
+      "standardId": "humanoid.npc.tier_b",
+      "standardVersion": "1.0.0",
+      "category": "humanoid_npc",
+      "ruleFile": "humanoids.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.012,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [32, 100, 16],
+      "minVisibleBaseColors": 16,
+      "maxVerticesLod0": 80000,
+      "maxDrawCalls": 20,
+      "geometryProfile": "humanoid_tier_b_12mm",
+      "rigProfile": "avatar20_face5_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "humanoid_4col_3view",
+      "defaultFeatures": [
+        "rev_c3_face",
+        "option_b_eyes",
+        "expression_spec_v1",
+        "palette_instance"
+      ],
+      "requiredFields": [
+        "raceId",
+        "sockets",
+        "expressionSpec"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "humanoid_tier_b_crowd_budget"
+      ],
+      "rules": [
+        {
+          "ruleId": "HUMANOID.NPC.TIER_B_BUDGET",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "character_assembler_v2",
+          "metric": "lod0_vertices",
+          "max": 80000,
+          "unit": "count",
+          "description": "Tier B guards, merchants, and crowd NPCs sculpt at 0.012m with ~65k-75k target (<=80k max) LOD0 vertices."
+        }
+      ]
+    },
+    "garment.headwear": {
+      "standardId": "garment.headwear",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "headwear_hat",
+      "ruleFile": "garments.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [10, 6, 10],
+      "minVisibleBaseColors": 8,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "garment_10mm",
+      "rigProfile": "avatar20",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "wearable_multiview",
+      "defaultFeatures": [
+        "wearable",
+        "body_mask"
+      ],
+      "requiredFields": [
+        "hostSlot",
+        "garmentMeta",
+        "wearableSpec",
+        "atomicSpec"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "headwear_no_mannequin_head_core",
+        "headwear_brow_and_eye_clearance"
+      ],
+      "rules": [
+        {
+          "ruleId": "GARMENT.VOXEL_SIZE_MAX",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "wearable_fitter_and_avatar_mount",
+          "metric": "voxel_size",
+          "min": 0.005,
+          "max": 0.01,
+          "unit": "m",
+          "description": "All wearable garments must sculpt at 0.010m or finer."
+        },
+        {
+          "ruleId": "GARMENT.HEADWEAR.NO_JACKET_BOTCH",
+          "gate": "S5",
+          "severity": "error",
+          "consumerId": "wearable_fitter_and_avatar_mount",
+          "description": "headwear_hat entries must sculpt true hat, helm, crown, or hair geometry and never a sleeved torso jacket."
+        }
+      ]
+    },
+    "garment.face_accessory": {
+      "standardId": "garment.face_accessory",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "face_accessory",
+      "ruleFile": "garments.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [2, 2, 2],
+      "minVisibleBaseColors": 4,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "garment_accessory_10mm",
+      "rigProfile": "avatar20",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "wearable_multiview",
+      "defaultFeatures": [
+        "wearable",
+        "body_mask"
+      ],
+      "requiredFields": [
+        "hostSlot",
+        "garmentMeta",
+        "wearableSpec",
+        "atomicSpec"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "face_accessory_micro_scale_allowed",
+        "face_accessory_no_sunglasses_clone"
+      ],
+      "rules": [
+        {
+          "ruleId": "GARMENT.FACE_ACCESSORY.COMPACT_BOUNDS",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "wearable_fitter_and_avatar_mount",
+          "description": "Ear studs, horn cuffs, eyewear, and masks use dedicated compact bounds instead of the legacy 16x48x8 grid floor."
+        }
+      ]
+    },
+    "garment.upper": {
+      "standardId": "garment.upper",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "upper_outfit",
+      "ruleFile": "garments.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [16, 16, 8],
+      "minVisibleBaseColors": 8,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "garment_10mm",
+      "rigProfile": "avatar20",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "wearable_multiview",
+      "defaultFeatures": [
+        "wearable",
+        "body_mask"
+      ],
+      "requiredFields": [
+        "hostSlot",
+        "garmentMeta",
+        "wearableSpec",
+        "atomicSpec"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "upper_outfit_contoured_torso_no_barrel",
+        "upper_outfit_apron_straps_anchored"
+      ],
+      "rules": [
+        {
+          "ruleId": "GARMENT.HOST_SLOT_SILHOUETTE_STRICT_CORRESPONDENCE",
+          "gate": "S5",
+          "severity": "error",
+          "consumerId": "wearable_fitter_and_avatar_mount",
+          "description": "Upper outfits must sculpt contoured anatomy matching the named garment silhouette."
+        }
+      ]
+    },
+    "garment.lower": {
+      "standardId": "garment.lower",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "lower_outfit",
+      "ruleFile": "garments.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [14, 16, 8],
+      "minVisibleBaseColors": 8,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "garment_10mm",
+      "rigProfile": "avatar20",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "wearable_multiview",
+      "defaultFeatures": [
+        "wearable",
+        "body_mask"
+      ],
+      "requiredFields": [
+        "hostSlot",
+        "garmentMeta",
+        "wearableSpec",
+        "atomicSpec"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "lower_outfit_closed_pelvis_crotch_gusset"
+      ],
+      "rules": [
+        {
+          "ruleId": "GARMENT.LOWER.CLOSED_CROTCH_GUSSET",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "wearable_fitter_and_avatar_mount",
+          "description": "Trousers, breeches, and overalls must close the pelvis/crotch bridge completely in 3D."
+        }
+      ]
+    },
+    "garment.lower.split": {
+      "standardId": "garment.lower.split",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "lower_outfit",
+      "ruleFile": "garments.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [14, 16, 8],
+      "minVisibleBaseColors": 8,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "garment_10mm",
+      "rigProfile": "avatar20",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "wearable_multiview",
+      "defaultFeatures": [
+        "wearable",
+        "body_mask",
+        "split_skirt"
+      ],
+      "requiredFields": [
+        "hostSlot",
+        "garmentMeta",
+        "wearableSpec",
+        "atomicSpec"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "split_skirt_pelvis_front_back_partition"
+      ],
+      "rules": [
+        {
+          "ruleId": "GARMENT.LOWER_SPLIT.FRONT_BACK_BONES",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "pelvis_skirt_secondary_rig",
+          "description": "Split lower outfits must bind front and back panels onto skirt_F and skirt_B derived from pelvis."
+        }
+      ]
+    },
+    "garment.footwear": {
+      "standardId": "garment.footwear",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "footwear_shoes",
+      "ruleFile": "garments.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [8, 8, 12],
+      "minVisibleBaseColors": 6,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "garment_10mm",
+      "rigProfile": "avatar20",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "wearable_multiview",
+      "defaultFeatures": [
+        "wearable",
+        "body_mask"
+      ],
+      "requiredFields": [
+        "hostSlot",
+        "garmentMeta",
+        "wearableSpec",
+        "atomicSpec"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "footwear_anatomical_toe_instep_heel_no_bricks",
+        "footwear_no_floating_straps"
+      ],
+      "rules": [
+        {
+          "ruleId": "GARMENT.FOOTWEAR.ANATOMICAL_LAST",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "wearable_fitter_and_avatar_mount",
+          "description": "Footwear must sculpt tapered toe box, raised instep, and defined heel without rectangular brick clones."
+        }
+      ]
+    },
+    "garment.cloak": {
+      "standardId": "garment.cloak",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "ruleFile": "garments.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [10, 6, 8],
+      "minVisibleBaseColors": 6,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "garment_10mm",
+      "rigProfile": "avatar20",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "wearable_multiview",
+      "defaultFeatures": [
+        "wearable",
+        "body_mask"
+      ],
+      "requiredFields": [
+        "hostSlot",
+        "garmentMeta",
+        "wearableSpec",
+        "atomicSpec"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "cloak_backpiece_no_rigid_brick_cape"
+      ],
+      "rules": [
+        {
+          "ruleId": "GARMENT.CLOAK.DRAPE_OR_MANTLE",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "wearable_fitter_and_avatar_mount",
+          "description": "Cloak backpieces must sculpt ornate yoke/clasp with Opt 3 XPBD clothParts or true shoulder-mantle form."
+        }
+      ]
+    },
+    "garment.waist": {
+      "standardId": "garment.waist",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "waist_ornament",
+      "ruleFile": "garments.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [8, 4, 8],
+      "minVisibleBaseColors": 6,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "garment_10mm",
+      "rigProfile": "avatar20",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "wearable_multiview",
+      "defaultFeatures": [
+        "wearable",
+        "body_mask"
+      ],
+      "requiredFields": [
+        "hostSlot",
+        "garmentMeta",
+        "wearableSpec",
+        "atomicSpec"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "waist_ornament_belt_anchor_continuous"
+      ],
+      "rules": [
+        {
+          "ruleId": "GARMENT.WAIST.ANCHOR_CONTINUOUS",
+          "gate": "S2",
+          "severity": "error",
+          "consumerId": "wearable_fitter_and_avatar_mount",
+          "description": "Waist ornaments, belts, sashes, and waist aprons must wrap cleanly with zero floating detached bibs."
+        }
+      ]
+    },
+    "component.hair": {
+      "standardId": "component.hair",
+      "standardVersion": "1.0.0",
+      "category": "appearance_component",
+      "ruleFile": "components.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [10, 8, 10],
+      "minVisibleBaseColors": 4,
+      "maxVerticesLod0": 45000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "component_10mm",
+      "rigProfile": "avatar20_face5_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "humanoid_face_closeup",
+      "defaultFeatures": [
+        "hair_hat_compat",
+        "palette_instance"
+      ],
+      "requiredFields": [
+        "anchorId",
+        "scalpBoundary"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7"
+      ],
+      "requiredChecks": [
+        "component_hair_brow_eye_clearance"
+      ],
+      "rules": [
+        {
+          "ruleId": "COMPONENT.HAIR.SCALP_BOUNDARY",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "hair_headwear_coexistence",
+          "description": "Hair modules must bind to head.scalp, preserve brow/eye clearance, and support under_hat variants."
+        }
+      ]
+    },
+    "component.brow": {
+      "standardId": "component.brow",
+      "standardVersion": "1.0.0",
+      "category": "appearance_component",
+      "ruleFile": "components.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [3, 1, 1],
+      "minVisibleBaseColors": 1,
+      "maxVerticesLod0": 5000,
+      "maxDrawCalls": 2,
+      "geometryProfile": "component_10mm",
+      "rigProfile": "avatar20_face5_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "humanoid_face_closeup",
+      "defaultFeatures": [
+        "palette_instance"
+      ],
+      "requiredFields": [
+        "anchorBones"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "component_brow_expression_motion_preserved"
+      ],
+      "rules": [
+        {
+          "ruleId": "COMPONENT.BROW.BONE_BINDING",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "facial_expression_driver",
+          "description": "Brow components must bind to brow.L and brow.R without blocking shutter eyelids."
+        }
+      ]
+    },
+    "component.beard": {
+      "standardId": "component.beard",
+      "standardVersion": "1.0.0",
+      "category": "appearance_component",
+      "ruleFile": "components.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [4, 3, 2],
+      "minVisibleBaseColors": 2,
+      "maxVerticesLod0": 20000,
+      "maxDrawCalls": 2,
+      "geometryProfile": "component_10mm",
+      "rigProfile": "avatar20_face5_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "humanoid_face_closeup",
+      "defaultFeatures": [
+        "palette_instance"
+      ],
+      "requiredFields": [
+        "anchorId",
+        "jawWeightBinding"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "component_beard_jaw_and_face_dual_binding"
+      ],
+      "rules": [
+        {
+          "ruleId": "COMPONENT.BEARD.DUAL_BINDING",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "humanoid_head_module",
+          "description": "Beard components must bind to head.beard with explicit head/jaw weight split."
+        }
+      ]
+    },
+    "component.face_mark": {
+      "standardId": "component.face_mark",
+      "standardVersion": "1.0.0",
+      "category": "appearance_component",
+      "ruleFile": "components.v1.json",
+      "voxelGridRequired": false,
+      "maxVerticesLod0": 2000,
+      "maxDrawCalls": 2,
+      "geometryProfile": "surface_mark_mask_v1",
+      "rigProfile": "avatar20_face5_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "humanoid_face_closeup",
+      "defaultFeatures": [
+        "palette_instance"
+      ],
+      "requiredFields": [
+        "anchorId",
+        "colorId"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S3",
+        "S6"
+      ],
+      "requiredChecks": [
+        "component_mark_anchor_valid"
+      ],
+      "rules": [
+        {
+          "ruleId": "COMPONENT.FACE_MARK.SURFACE_MASK",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "character_palette_instancer",
+          "description": "Tattoos and scars must target valid facial/body anchors without swapping the head mesh."
+        }
+      ]
+    },
+    "component.species_part": {
+      "standardId": "component.species_part",
+      "standardVersion": "1.0.0",
+      "category": "appearance_component",
+      "ruleFile": "components.v1.json",
+      "voxelGridRequired": true,
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [3, 3, 3],
+      "minVisibleBaseColors": 2,
+      "maxVerticesLod0": 35000,
+      "maxDrawCalls": 4,
+      "geometryProfile": "component_10mm",
+      "rigProfile": "avatar20_face5_v2",
+      "materialProfile": "semantic_v1",
+      "reviewProfile": "humanoid_4col_3view",
+      "defaultFeatures": [
+        "palette_instance"
+      ],
+      "requiredFields": [
+        "anchorId",
+        "speciesTopology"
+      ],
+      "requiredGates": [
+        "S0",
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S6"
+      ],
+      "requiredChecks": [
+        "component_species_part_accommodation_tags"
+      ],
+      "rules": [
+        {
+          "ruleId": "COMPONENT.SPECIES_PART.TOPOLOGY",
+          "gate": "S3",
+          "severity": "error",
+          "consumerId": "character_assembler_v2",
+          "description": "Horns, ears, tails, and wings must declare real speciesTopology and wearable accommodation hooks."
+        }
+      ]
+    }
+  },
+  "legacyMappings": {
+    "c11_veh_legacy_minecart_switch": {
+      "category": "vehicle",
+      "standardId": "vehicle.mechanism",
+      "migratedFrom": "building",
+      "reason": "Explicit frozen mapping replacing legacy regex ID match for mechanical track switches.",
+      "frozen": true
+    }
+  }
+}

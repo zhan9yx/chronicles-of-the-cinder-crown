@@ -1,0 +1,704 @@
+{
+  "schemaVersion": 2,
+  "contractId": "motion_v2_joint_aliases",
+  "humanoidCanonicalBones20": [
+    "root",
+    "pelvis",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "shoulder.L",
+    "shoulder.R",
+    "upperArm.L",
+    "upperArm.R",
+    "forearm.L",
+    "forearm.R",
+    "hand.L",
+    "hand.R",
+    "thigh.L",
+    "thigh.R",
+    "shin.L",
+    "shin.R",
+    "foot.L",
+    "foot.R"
+  ],
+  "humanoidFacialBones5": [
+    "jaw",
+    "eyelid.L",
+    "eyelid.R",
+    "brow.L",
+    "brow.R"
+  ],
+  "humanoidStandardSockets9": [
+    "grip.L",
+    "grip.R",
+    "belt.L",
+    "belt.R",
+    "back.high",
+    "back.low",
+    "cape.root",
+    "head.crown",
+    "head.face"
+  ],
+  "canonicalJoints": [
+    {
+      "canonicalName": "root",
+      "side": "center",
+      "region": "root",
+      "mirrorPartner": null,
+      "romKey": "pelvis",
+      "aliases": ["root", "Root", "rootgroup", "actor_root"]
+    },
+    {
+      "canonicalName": "pelvis",
+      "side": "center",
+      "region": "pelvis",
+      "mirrorPartner": null,
+      "romKey": "pelvis",
+      "aliases": ["pelvis", "Pelvis", "hips", "Hips", "hip", "mixamorig:Hips", "torsomesh"]
+    },
+    {
+      "canonicalName": "spine",
+      "side": "center",
+      "region": "spine",
+      "mirrorPartner": null,
+      "romKey": "spine",
+      "aliases": ["spine", "Spine", "Spine1", "spine_lower", "lower_spine", "abdomen", "waist"]
+    },
+    {
+      "canonicalName": "chest",
+      "side": "center",
+      "region": "chest",
+      "mirrorPartner": null,
+      "romKey": "torso",
+      "aliases": ["chest", "Chest", "Spine2", "spine_upper", "upper_spine", "ribcage", "thorax"]
+    },
+    {
+      "canonicalName": "torso",
+      "side": "center",
+      "region": "chest",
+      "mirrorPartner": null,
+      "romKey": "torso",
+      "aliases": ["torso", "Torso", "body"]
+    },
+    {
+      "canonicalName": "neck",
+      "side": "center",
+      "region": "neck",
+      "mirrorPartner": null,
+      "romKey": "neck",
+      "aliases": ["neck", "Neck", "neck_joint", "mixamorig:Neck"]
+    },
+    {
+      "canonicalName": "neck_0",
+      "side": "center",
+      "region": "neck",
+      "mirrorPartner": null,
+      "romKey": "neck",
+      "aliases": ["neck_0", "neck_base"]
+    },
+    {
+      "canonicalName": "neck_1",
+      "side": "center",
+      "region": "neck",
+      "mirrorPartner": null,
+      "romKey": "neck",
+      "aliases": ["neck_1", "neck_mid"]
+    },
+    {
+      "canonicalName": "neck_2",
+      "side": "center",
+      "region": "neck",
+      "mirrorPartner": null,
+      "romKey": "neck",
+      "aliases": ["neck_2", "neck_upper"]
+    },
+    {
+      "canonicalName": "head",
+      "side": "center",
+      "region": "head",
+      "mirrorPartner": null,
+      "romKey": "head",
+      "aliases": ["head", "Head", "headpivot", "head_joint", "skull", "mixamorig:Head"]
+    },
+    {
+      "canonicalName": "jaw",
+      "side": "center",
+      "region": "face",
+      "mirrorPartner": null,
+      "romKey": "jaw",
+      "aliases": ["jaw", "Jaw", "beak_lower", "mouth_jaw"]
+    },
+    {
+      "canonicalName": "eyelid.L",
+      "side": "left",
+      "region": "face",
+      "mirrorPartner": "eyelid.R",
+      "romKey": "head",
+      "aliases": ["eyelid.L", "eyelid_L", "eyelid_l"]
+    },
+    {
+      "canonicalName": "eyelid.R",
+      "side": "right",
+      "region": "face",
+      "mirrorPartner": "eyelid.L",
+      "romKey": "head",
+      "aliases": ["eyelid.R", "eyelid_R", "eyelid_r"]
+    },
+    {
+      "canonicalName": "brow.L",
+      "side": "left",
+      "region": "face",
+      "mirrorPartner": "brow.R",
+      "romKey": "head",
+      "aliases": ["brow.L", "brow_L", "brow_l"]
+    },
+    {
+      "canonicalName": "brow.R",
+      "side": "right",
+      "region": "face",
+      "mirrorPartner": "brow.L",
+      "romKey": "head",
+      "aliases": ["brow.R", "brow_R", "brow_r"]
+    },
+    {
+      "canonicalName": "ear_L",
+      "side": "left",
+      "region": "head",
+      "mirrorPartner": "ear_R",
+      "romKey": "ear",
+      "aliases": ["ear_L", "ear_l", "ear.L"]
+    },
+    {
+      "canonicalName": "ear_R",
+      "side": "right",
+      "region": "head",
+      "mirrorPartner": "ear_L",
+      "romKey": "ear",
+      "aliases": ["ear_R", "ear_r", "ear.R"]
+    },
+    {
+      "canonicalName": "shoulder.L",
+      "side": "left",
+      "region": "arm_left",
+      "mirrorPartner": "shoulder.R",
+      "romKey": "arm_upper",
+      "aliases": ["shoulder.L", "shoulder_L", "shoulder_l", "clavicle_l", "clavicle.L", "LeftShoulder", "mixamorig:LeftShoulder"]
+    },
+    {
+      "canonicalName": "shoulder.R",
+      "side": "right",
+      "region": "arm_right",
+      "mirrorPartner": "shoulder.L",
+      "romKey": "arm_upper",
+      "aliases": ["shoulder.R", "shoulder_R", "shoulder_r", "clavicle_r", "clavicle.R", "RightShoulder", "mixamorig:RightShoulder"]
+    },
+    {
+      "canonicalName": "upperArm.L",
+      "side": "left",
+      "region": "arm_left",
+      "mirrorPartner": "upperArm.R",
+      "romKey": "arm_upper",
+      "aliases": ["upperArm.L", "upper_arm_L", "upper_arm_l", "upperarm_l", "arm_L_upper", "arm_l_upper", "arm_L", "arm_l", "leftarmpivot", "LeftArm", "mixamorig:LeftArm"]
+    },
+    {
+      "canonicalName": "upperArm.R",
+      "side": "right",
+      "region": "arm_right",
+      "mirrorPartner": "upperArm.L",
+      "romKey": "arm_upper",
+      "aliases": ["upperArm.R", "upper_arm_R", "upper_arm_r", "upperarm_r", "arm_R_upper", "arm_r_upper", "arm_R", "arm_r", "rightarmpivot", "RightArm", "mixamorig:RightArm"]
+    },
+    {
+      "canonicalName": "forearm.L",
+      "side": "left",
+      "region": "arm_left",
+      "mirrorPartner": "forearm.R",
+      "romKey": "arm_lower",
+      "aliases": ["forearm.L", "forearm_L", "forearm_l", "arm_L_lower", "arm_l_lower", "lower_arm_l", "elbow_l", "LeftForeArm", "mixamorig:LeftForeArm"]
+    },
+    {
+      "canonicalName": "forearm.R",
+      "side": "right",
+      "region": "arm_right",
+      "mirrorPartner": "forearm.L",
+      "romKey": "arm_lower",
+      "aliases": ["forearm.R", "forearm_R", "forearm_r", "arm_R_lower", "arm_r_lower", "lower_arm_r", "elbow_r", "RightForeArm", "mixamorig:RightForeArm"]
+    },
+    {
+      "canonicalName": "hand.L",
+      "side": "left",
+      "region": "arm_left",
+      "mirrorPartner": "hand.R",
+      "romKey": "arm_lower",
+      "aliases": ["hand.L", "hand_L", "hand_l", "left_hand", "wrist_L", "wrist.L", "wrist_l", "LeftHand", "mixamorig:LeftHand"]
+    },
+    {
+      "canonicalName": "hand.R",
+      "side": "right",
+      "region": "arm_right",
+      "mirrorPartner": "hand.L",
+      "romKey": "arm_lower",
+      "aliases": ["hand.R", "hand_R", "hand_r", "right_hand", "wrist_R", "wrist.R", "wrist_r", "RightHand", "mixamorig:RightHand"]
+    },
+    {
+      "canonicalName": "thigh.L",
+      "side": "left",
+      "region": "leg_left",
+      "mirrorPartner": "thigh.R",
+      "romKey": "leg_upper",
+      "aliases": ["thigh.L", "thigh_L", "thigh_l", "upper_leg_l", "leftlegpivot", "LeftUpLeg", "mixamorig:LeftUpLeg"]
+    },
+    {
+      "canonicalName": "thigh.R",
+      "side": "right",
+      "region": "leg_right",
+      "mirrorPartner": "thigh.L",
+      "romKey": "leg_upper",
+      "aliases": ["thigh.R", "thigh_R", "thigh_r", "upper_leg_r", "rightlegpivot", "RightUpLeg", "mixamorig:RightUpLeg"]
+    },
+    {
+      "canonicalName": "shin.L",
+      "side": "left",
+      "region": "leg_left",
+      "mirrorPartner": "shin.R",
+      "romKey": "leg_lower_plantigrade",
+      "aliases": ["shin.L", "shin_L", "shin_l", "calf_l", "lower_leg_l", "LeftLeg", "mixamorig:LeftLeg"]
+    },
+    {
+      "canonicalName": "shin.R",
+      "side": "right",
+      "region": "leg_right",
+      "mirrorPartner": "shin.L",
+      "romKey": "leg_lower_plantigrade",
+      "aliases": ["shin.R", "shin_R", "shin_r", "calf_r", "lower_leg_r", "RightLeg", "mixamorig:RightLeg"]
+    },
+    {
+      "canonicalName": "foot.L",
+      "side": "left",
+      "region": "leg_left",
+      "mirrorPartner": "foot.R",
+      "romKey": "foot_ankle",
+      "aliases": ["foot.L", "ankle_l", "left_foot", "LeftFoot", "mixamorig:LeftFoot"]
+    },
+    {
+      "canonicalName": "foot.R",
+      "side": "right",
+      "region": "leg_right",
+      "mirrorPartner": "foot.L",
+      "romKey": "foot_ankle",
+      "aliases": ["foot.R", "ankle_r", "right_foot", "RightFoot", "mixamorig:RightFoot"]
+    },
+    {
+      "canonicalName": "leg_L_upper",
+      "side": "left",
+      "region": "leg_left",
+      "mirrorPartner": "leg_R_upper",
+      "romKey": "leg_upper",
+      "aliases": ["leg_L_upper", "leg_l_upper", "leg_L", "leg_l"]
+    },
+    {
+      "canonicalName": "leg_R_upper",
+      "side": "right",
+      "region": "leg_right",
+      "mirrorPartner": "leg_L_upper",
+      "romKey": "leg_upper",
+      "aliases": ["leg_R_upper", "leg_r_upper", "leg_R", "leg_r"]
+    },
+    {
+      "canonicalName": "leg_L_lower",
+      "side": "left",
+      "region": "leg_left",
+      "mirrorPartner": "leg_R_lower",
+      "romKey": "leg_lower_digitigrade",
+      "aliases": ["leg_L_lower", "leg_l_lower", "knee_L", "knee_l"]
+    },
+    {
+      "canonicalName": "leg_R_lower",
+      "side": "right",
+      "region": "leg_right",
+      "mirrorPartner": "leg_L_lower",
+      "romKey": "leg_lower_digitigrade",
+      "aliases": ["leg_R_lower", "leg_r_lower", "knee_R", "knee_r"]
+    },
+    {
+      "canonicalName": "foot_L",
+      "side": "left",
+      "region": "leg_left",
+      "mirrorPartner": "foot_R",
+      "romKey": "foot_ankle",
+      "aliases": ["foot_L", "foot_l", "leg_L_foot", "paw_L", "paw_l", "pad_L"]
+    },
+    {
+      "canonicalName": "foot_R",
+      "side": "right",
+      "region": "leg_right",
+      "mirrorPartner": "foot_L",
+      "romKey": "foot_ankle",
+      "aliases": ["foot_R", "foot_r", "leg_R_foot", "paw_R", "paw_r", "pad_R"]
+    },
+    {
+      "canonicalName": "leg_FL_upper",
+      "side": "left",
+      "region": "foreleg_left",
+      "mirrorPartner": "leg_FR_upper",
+      "romKey": "leg_upper",
+      "aliases": ["leg_FL_upper", "leg_fl_upper", "leg_FL", "leg_fl"]
+    },
+    {
+      "canonicalName": "leg_FR_upper",
+      "side": "right",
+      "region": "foreleg_right",
+      "mirrorPartner": "leg_FL_upper",
+      "romKey": "leg_upper",
+      "aliases": ["leg_FR_upper", "leg_fr_upper", "leg_FR", "leg_fr"]
+    },
+    {
+      "canonicalName": "leg_FL_lower",
+      "side": "left",
+      "region": "foreleg_left",
+      "mirrorPartner": "leg_FR_lower",
+      "romKey": "leg_lower_plantigrade",
+      "aliases": ["leg_FL_lower", "leg_fl_lower", "carpus_FL", "knee_FL"]
+    },
+    {
+      "canonicalName": "leg_FR_lower",
+      "side": "right",
+      "region": "foreleg_right",
+      "mirrorPartner": "leg_FL_lower",
+      "romKey": "leg_lower_plantigrade",
+      "aliases": ["leg_FR_lower", "leg_fr_lower", "carpus_FR", "knee_FR"]
+    },
+    {
+      "canonicalName": "foot_FL",
+      "side": "left",
+      "region": "foreleg_left",
+      "mirrorPartner": "foot_FR",
+      "romKey": "foot_ankle",
+      "aliases": ["foot_FL", "foot_fl", "hoof_FL", "hoof_fl", "leg_FL_hoof", "paw_FL", "paw_fl", "leg_FL_paw", "pad_FL"]
+    },
+    {
+      "canonicalName": "foot_FR",
+      "side": "right",
+      "region": "foreleg_right",
+      "mirrorPartner": "foot_FL",
+      "romKey": "foot_ankle",
+      "aliases": ["foot_FR", "foot_fr", "hoof_FR", "hoof_fr", "leg_FR_hoof", "paw_FR", "paw_fr", "leg_FR_paw", "pad_FR"]
+    },
+    {
+      "canonicalName": "leg_BL_upper",
+      "side": "left",
+      "region": "hindleg_left",
+      "mirrorPartner": "leg_BR_upper",
+      "romKey": "leg_upper",
+      "aliases": ["leg_BL_upper", "leg_bl_upper", "leg_BL", "leg_bl"]
+    },
+    {
+      "canonicalName": "leg_BR_upper",
+      "side": "right",
+      "region": "hindleg_right",
+      "mirrorPartner": "leg_BL_upper",
+      "romKey": "leg_upper",
+      "aliases": ["leg_BR_upper", "leg_br_upper", "leg_BR", "leg_br"]
+    },
+    {
+      "canonicalName": "leg_BL_lower",
+      "side": "left",
+      "region": "hindleg_left",
+      "mirrorPartner": "leg_BR_lower",
+      "romKey": "leg_lower_digitigrade",
+      "aliases": ["leg_BL_lower", "leg_bl_lower", "hock_BL", "knee_BL"]
+    },
+    {
+      "canonicalName": "leg_BR_lower",
+      "side": "right",
+      "region": "hindleg_right",
+      "mirrorPartner": "leg_BL_lower",
+      "romKey": "leg_lower_digitigrade",
+      "aliases": ["leg_BR_lower", "leg_br_lower", "hock_BR", "knee_BR"]
+    },
+    {
+      "canonicalName": "foot_BL",
+      "side": "left",
+      "region": "hindleg_left",
+      "mirrorPartner": "foot_BR",
+      "romKey": "foot_ankle",
+      "aliases": ["foot_BL", "foot_bl", "hoof_BL", "hoof_bl", "leg_BL_hoof", "paw_BL", "paw_bl", "leg_BL_paw", "pad_BL"]
+    },
+    {
+      "canonicalName": "foot_BR",
+      "side": "right",
+      "region": "hindleg_right",
+      "mirrorPartner": "foot_BL",
+      "romKey": "foot_ankle",
+      "aliases": ["foot_BR", "foot_br", "hoof_BR", "hoof_br", "leg_BR_hoof", "paw_BR", "paw_br", "leg_BR_paw", "pad_BR"]
+    },
+    {
+      "canonicalName": "wing_L_shoulder",
+      "side": "left",
+      "region": "wing_left",
+      "mirrorPartner": "wing_R_shoulder",
+      "romKey": "wing_shoulder",
+      "aliases": ["wing_L_shoulder", "wing_l_shoulder", "wing_L", "wing_l"]
+    },
+    {
+      "canonicalName": "wing_R_shoulder",
+      "side": "right",
+      "region": "wing_right",
+      "mirrorPartner": "wing_L_shoulder",
+      "romKey": "wing_shoulder",
+      "aliases": ["wing_R_shoulder", "wing_r_shoulder", "wing_R", "wing_r"]
+    },
+    {
+      "canonicalName": "wing_L_elbow",
+      "side": "left",
+      "region": "wing_left",
+      "mirrorPartner": "wing_R_elbow",
+      "romKey": "wing_elbow",
+      "aliases": ["wing_L_elbow", "wing_l_elbow", "wing_elbow_L", "wing_elbow_l", "wing_L_inner", "wing_l_inner"]
+    },
+    {
+      "canonicalName": "wing_R_elbow",
+      "side": "right",
+      "region": "wing_right",
+      "mirrorPartner": "wing_L_elbow",
+      "romKey": "wing_elbow",
+      "aliases": ["wing_R_elbow", "wing_r_elbow", "wing_elbow_R", "wing_elbow_r", "wing_R_inner", "wing_r_inner"]
+    },
+    {
+      "canonicalName": "wing_L_wrist",
+      "side": "left",
+      "region": "wing_left",
+      "mirrorPartner": "wing_R_wrist",
+      "romKey": "wing_wrist_outer",
+      "aliases": ["wing_L_wrist", "wing_l_wrist", "wing_wrist_L", "wing_wrist_l", "wing_L_outer", "wing_l_outer", "wing_L_tip", "wing_l_tip"]
+    },
+    {
+      "canonicalName": "wing_R_wrist",
+      "side": "right",
+      "region": "wing_right",
+      "mirrorPartner": "wing_L_wrist",
+      "romKey": "wing_wrist_outer",
+      "aliases": ["wing_R_wrist", "wing_r_wrist", "wing_wrist_R", "wing_wrist_r", "wing_R_outer", "wing_r_outer", "wing_R_tip", "wing_r_tip"]
+    },
+    {
+      "canonicalName": "tail_0",
+      "side": "center",
+      "region": "tail",
+      "mirrorPartner": null,
+      "romKey": "tail",
+      "aliases": ["tail_0", "tail", "tail_base"]
+    },
+    {
+      "canonicalName": "tail_1",
+      "side": "center",
+      "region": "tail",
+      "mirrorPartner": null,
+      "romKey": "tail",
+      "aliases": ["tail_1", "tail_mid"]
+    },
+    {
+      "canonicalName": "tail_2",
+      "side": "center",
+      "region": "tail",
+      "mirrorPartner": null,
+      "romKey": "tail",
+      "aliases": ["tail_2", "tail_tip"]
+    },
+    {
+      "canonicalName": "tail_3",
+      "side": "center",
+      "region": "tail",
+      "mirrorPartner": null,
+      "romKey": "tail",
+      "aliases": ["tail_3"]
+    },
+    {
+      "canonicalName": "fin_L",
+      "side": "left",
+      "region": "fin",
+      "mirrorPartner": "fin_R",
+      "romKey": "fin",
+      "aliases": ["fin_L", "fin_l"]
+    },
+    {
+      "canonicalName": "fin_R",
+      "side": "right",
+      "region": "fin",
+      "mirrorPartner": "fin_L",
+      "romKey": "fin",
+      "aliases": ["fin_R", "fin_r"]
+    },
+    {
+      "canonicalName": "fin_dorsal",
+      "side": "center",
+      "region": "fin",
+      "mirrorPartner": null,
+      "romKey": "fin",
+      "aliases": ["fin_dorsal"]
+    },
+    {
+      "canonicalName": "pincer_L",
+      "side": "left",
+      "region": "pincer",
+      "mirrorPartner": "pincer_R",
+      "romKey": "pincer",
+      "aliases": ["pincer_L", "pincer_l"]
+    },
+    {
+      "canonicalName": "pincer_R",
+      "side": "right",
+      "region": "pincer",
+      "mirrorPartner": "pincer_L",
+      "romKey": "pincer",
+      "aliases": ["pincer_R", "pincer_r"]
+    },
+    {
+      "canonicalName": "tentacle_0",
+      "side": "center",
+      "region": "tail",
+      "mirrorPartner": null,
+      "romKey": "tentacle",
+      "aliases": ["tentacle_0"]
+    },
+    {
+      "canonicalName": "core",
+      "side": "center",
+      "region": "core",
+      "mirrorPartner": null,
+      "romKey": "torso",
+      "aliases": ["core", "slime_core"]
+    }
+  ],
+  "topologyScopedAliases": {
+    "humanoid": {
+      "torso": "chest",
+      "leg_L": "thigh.L",
+      "leg_R": "thigh.R",
+      "leg_L_upper": "thigh.L",
+      "leg_R_upper": "thigh.R",
+      "knee_L": "shin.L",
+      "knee_R": "shin.R",
+      "leg_L_lower": "shin.L",
+      "leg_R_lower": "shin.R",
+      "foot_L": "foot.L",
+      "foot_R": "foot.R",
+      "arm_L": "upperArm.L",
+      "arm_R": "upperArm.R",
+      "arm_L_upper": "upperArm.L",
+      "arm_R_upper": "upperArm.R",
+      "arm_L_lower": "forearm.L",
+      "arm_R_lower": "forearm.R"
+    },
+    "avian": {
+      "thigh.L": "leg_L_upper",
+      "thigh.R": "leg_R_upper",
+      "shin.L": "leg_L_lower",
+      "shin.R": "leg_R_lower",
+      "foot.L": "foot_L",
+      "foot.R": "foot_R",
+      "chest": "torso"
+    },
+    "equine": {
+      "chest": "torso",
+      "hoof_FL": "foot_FL",
+      "hoof_FR": "foot_FR",
+      "hoof_BL": "foot_BL",
+      "hoof_BR": "foot_BR"
+    },
+    "ruminant": {
+      "chest": "torso",
+      "hoof_FL": "foot_FL",
+      "hoof_FR": "foot_FR",
+      "hoof_BL": "foot_BL",
+      "hoof_BR": "foot_BR"
+    },
+    "canid_felid": {
+      "chest": "torso",
+      "paw_FL": "foot_FL",
+      "paw_FR": "foot_FR",
+      "paw_BL": "foot_BL",
+      "paw_BR": "foot_BR"
+    },
+    "swine_bear": {
+      "chest": "torso",
+      "hoof_FL": "foot_FL",
+      "hoof_FR": "foot_FR",
+      "hoof_BL": "foot_BL",
+      "hoof_BR": "foot_BR",
+      "paw_FL": "foot_FL",
+      "paw_FR": "foot_FR",
+      "paw_BL": "foot_BL",
+      "paw_BR": "foot_BR"
+    },
+    "serpentine": {
+      "chest": "torso"
+    },
+    "aquatic": {
+      "chest": "torso"
+    },
+    "arachnid": {
+      "chest": "torso"
+    },
+    "winged_drake": {
+      "chest": "torso"
+    },
+    "slime_amorphous": {
+      "chest": "torso"
+    }
+  },
+  "forbiddenCollapses": [
+    {
+      "id": "forbid_quadruped_left_fore_hind_collapse",
+      "sourceAliases": ["leg_FL", "leg_FL_upper", "leg_FL_lower", "hoof_FL", "paw_FL", "leg_BL", "leg_BL_upper", "leg_BL_lower", "hoof_BL", "paw_BL"],
+      "forbiddenTargets": ["leg_L", "leg_L_upper", "leg_L_lower", "knee_L", "foot_L", "thigh.L", "shin.L", "foot.L"],
+      "appliesToTopologies": ["equine", "ruminant", "canid_felid", "swine_bear", "winged_drake"],
+      "reason": "Quadruped fore and hind limbs on the left side have opposite lower-joint bendSign (+1 carpus vs -1 hock) and independent gait phases; collapsing them into biped left-leg channels causes rocking-horse lockstep."
+    },
+    {
+      "id": "forbid_quadruped_right_fore_hind_collapse",
+      "sourceAliases": ["leg_FR", "leg_FR_upper", "leg_FR_lower", "hoof_FR", "paw_FR", "leg_BR", "leg_BR_upper", "leg_BR_lower", "hoof_BR", "paw_BR"],
+      "forbiddenTargets": ["leg_R", "leg_R_upper", "leg_R_lower", "knee_R", "foot_R", "thigh.R", "shin.R", "foot.R"],
+      "appliesToTopologies": ["equine", "ruminant", "canid_felid", "swine_bear", "winged_drake"],
+      "reason": "Quadruped fore and hind limbs on the right side have opposite lower-joint bendSign (+1 carpus vs -1 hock) and independent gait phases; collapsing them into biped right-leg channels causes rocking-horse lockstep."
+    },
+    {
+      "id": "forbid_biped_arm_driving_quadruped_foreleg",
+      "sourceAliases": ["arm_L", "arm_R", "forearm_L", "forearm_R", "upperArm.L", "upperArm.R"],
+      "forbiddenTargets": ["leg_FL_upper", "leg_FR_upper", "leg_FL_lower", "leg_FR_lower"],
+      "appliesToTopologies": ["equine", "ruminant", "canid_felid", "swine_bear"],
+      "reason": "Biped arm templates must never silently alias onto quadruped forelegs."
+    }
+  ],
+  "socketAliases": {
+    "grip.L": ["grip.L", "grip_L", "hand_l", "weapon_l", "shield_l", "offhand"],
+    "grip.R": ["grip.R", "grip_R", "hand_r", "weapon_r", "mainhand"],
+    "belt.L": ["belt.L", "belt_L", "hip_L"],
+    "belt.R": ["belt.R", "belt_R", "hip_R"],
+    "back.high": ["back.high", "back_high", "upper_back"],
+    "back.low": ["back.low", "back_low", "lower_back"],
+    "cape.root": ["cape.root", "cape_root", "cloak_root"],
+    "head.crown": ["head.crown", "head_crown", "crown"],
+    "head.face": ["head.face", "head_face", "face"]
+  },
+  "anchorAliases": {
+    "snout": "muzzle",
+    "snout_tip": "muzzle",
+    "muzzle_tip": "muzzle",
+    "nose_tip": "muzzle",
+    "beak": "muzzle",
+    "beak_tip": "muzzle",
+    "mouth": "muzzle",
+    "mouth_origin": "muzzle",
+    "mouth_front": "muzzle",
+    "spore_mouth": "muzzle"
+  },
+  "disallowedAnchorAliases": [
+    {
+      "alias": "saddle",
+      "forbiddenTarget": "seat",
+      "reason": "Mount saddle anchor must never alias to a humanoid seated-furniture anchor."
+    }
+  ]
+}

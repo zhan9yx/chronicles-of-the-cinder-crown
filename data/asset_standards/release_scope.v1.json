@@ -1,0 +1,334 @@
+{
+  "schemaVersion": 1,
+  "scopeVersion": "1.0.0",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "recordedAt": "2026-12-22",
+  "policy": {
+    "preserveInFlightCloudContracts": true,
+    "forbidUnilateralScopeExpansionOrCancellation": true,
+    "newCategoryRequiresRegisteredStandardBeforeBatch": true,
+    "cloudBatchModelLock": "Gemini Neon",
+    "localSourceModelLock": "Gemini Neon (XHigh)",
+    "forbiddenModels": [
+      "Gemini Hydrogen",
+      "Gemini Helium (cloud batch)"
+    ],
+    "zeroOverlapEnforced": true,
+    "unverifiedDeliveryCannotPass": true
+  },
+  "approvedFrozenBenchmarks": {
+    "quadrupedAnatomyV2": {
+      "core": "QuadrupedAnatomyCore",
+      "status": "approved_frozen",
+      "approvedAt": "2026-12-22",
+      "benchmarkDocument": "QUADRUPED_ANATOMY_V2_BENCHMARK.md",
+      "standardId": "creature.quadruped",
+      "flagshipEntries": [
+        {
+          "entryId": "c6_mnt_dapple_saddle_horse",
+          "voxelSizeMeters": 0.014,
+          "withersHeightMeters": 1.568,
+          "bellyToWithersRatio": 0.5,
+          "cannonBoneVoxels": 9,
+          "lod0Vertices": 206744,
+          "lod1Vertices": 58840
+        },
+        {
+          "entryId": "c2_fauna_forest_sika_deer",
+          "voxelSizeMeters": 0.011,
+          "withersHeightMeters": 0.957,
+          "bellyToWithersRatio": 0.529,
+          "cannonBoneVoxels": 7,
+          "lod0Vertices": 115488,
+          "lod1Vertices": 34268
+        },
+        {
+          "entryId": "c2_fauna_highland_wool_sheep",
+          "voxelSizeMeters": 0.011,
+          "withersHeightMeters": 0.792,
+          "bellyToWithersRatio": 0.403,
+          "cannonBoneVoxels": 8,
+          "lod0Vertices": 148148,
+          "lod1Vertices": 40068
+        }
+      ],
+      "rolloutQueue": {
+        "p0Total": 67,
+        "p0RemainingAfterFlagships": 64,
+        "p1Total": 79,
+        "status": "queued_after_wp_ac05_core_integration"
+      }
+    },
+    "modularHumanoidV2": {
+      "core": "ReusableHumanoidAnatomyCore",
+      "voxelSizeMeters": 0.01,
+      "status": "approved_frozen",
+      "approvedAt": "2026-12-22",
+      "benchmarkDocument": "STEPPE_NOMAD_HUMANOID_PROTOTYPE.md",
+      "standardId": "humanoid.body",
+      "flagshipEntryId": "c2_rc_race_steppe_nomad_human",
+      "baseAnatomyMetrics": {
+        "referenceHeightMeters": 1.76,
+        "neckWidthAt146Meters": 0.11,
+        "crotchClearanceMeters": 0.83,
+        "lod0Vertices": 68832,
+        "floatingVoxels": 0
+      },
+      "approvedOutfitPlans": {
+        "planA": {
+          "planId": "steppe_plan_a_classic_deel",
+          "status": "approved_frozen",
+          "lod0Vertices": 118808,
+          "distinctColors": 185,
+          "floatingVoxels": 0,
+          "modularPartIds": [
+            "steppe_deel_inner",
+            "steppe_deel_outer",
+            "steppe_deel_belt",
+            "steppe_deel_boots",
+            "steppe_fur_felt_hat",
+            "steppe_deel_accessories"
+          ]
+        },
+        "planB": {
+          "planId": "steppe_plan_b_falconer_light_armor",
+          "status": "approved_frozen",
+          "lod0Vertices": 130096,
+          "distinctColors": 228,
+          "floatingVoxels": 0,
+          "modularPartIds": [
+            "steppe_falconer_inner",
+            "steppe_falconer_breeches",
+            "steppe_falconer_vest",
+            "steppe_falconer_cap",
+            "steppe_falconer_halfcape",
+            "steppe_falconer_bracers",
+            "steppe_falconer_boots"
+          ]
+        }
+      },
+      "playableRaceTargetCount": 17,
+      "bodyScaleTiers": [
+        0.88,
+        1.0,
+        1.14
+      ]
+    }
+  },
+  "activeCloudWaves": [
+    {
+      "waveId": "Wave-8A",
+      "session": "Session 4",
+      "status": "active_in_flight",
+      "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+      "deliveryMode": "in_place_targeted_patch",
+      "intakeVerificationStatus": "unverified",
+      "totalFiles": 160,
+      "totalWaves": 14,
+      "maxFilesPerWave": 12,
+      "categories": [
+        "creature",
+        "fauna",
+        "pet"
+      ],
+      "deliveryManifestPath": "docs/voxel_v3/s4_wave8a_delivery_manifest.json",
+      "megaZipFilename": "wave8a_s4_creatures_20261222.zip",
+      "contract": {
+        "humanoidMonsterBodyResculptsExcluded": true,
+        "preserveVoxelSize": true,
+        "minVertexRetentionRatio": 0.95,
+        "minColorRetentionRatio": 0.95,
+        "maxBoundsDriftRatio": 0.04,
+        "sightedCount": 157,
+        "eyelessCount": 3,
+        "honestlyEyelessEntryIds": [
+          "c7_life_blind_cave_whitefish",
+          "c7_life_greenshell_river_mussel",
+          "c9_pet_starspot_float_jelly"
+        ],
+        "lateralSideEyedCount": 114,
+        "slitNocturnalPredatorCount": 25,
+        "requireRealEyeCorneaAndEyelidVoxels": true,
+        "requireExpressionSpecV1": true,
+        "requireCanonical26CladeTaxonomy": true,
+        "stripInvalidTantrumAndPreen": true,
+        "activeNonHeroRaceCreaturesCoverageTarget": 377
+      }
+    },
+    {
+      "waveId": "Wave-8B",
+      "session": "Session 5",
+      "status": "active_in_flight",
+      "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+      "deliveryMode": "new_standalone_replacement_resculpt",
+      "replacesWave": "Wave-7B Session 5 (rejected)",
+      "intakeVerificationStatus": "unverified",
+      "totalFiles": 287,
+      "totalGarments": 287,
+      "totalWaves": 24,
+      "maxFilesPerWave": 12,
+      "categories": [
+        "garment"
+      ],
+      "targetPathPattern": "src/content/packs/<packDir>/standalone/w7_garment_<entryId>.js",
+      "deliveryManifestPath": "docs/voxel_v3/s5_wave8b_delivery_manifest.json",
+      "megaZipFilename": "wave8b_s5_garments_287_20261222.zip",
+      "contract": {
+        "preserveOriginalIdsPathsHostSlotsAndOptTiers": true,
+        "voxelSizeMeters": 0.01,
+        "dualSignatureBuildRequired": true,
+        "lod1StrictlyFewerVerticesThanLod0": true,
+        "forbidMatteVoxelFallback": true,
+        "forbidPlasterOnFabricOrLeather": true,
+        "protectedBodyRegions": [
+          "HEAD",
+          "NECK",
+          "HAND_L",
+          "HAND_R"
+        ],
+        "hostSlotCounts": {
+          "upper_outfit": 78,
+          "cloak_backpiece": 64,
+          "headwear_hat": 49,
+          "lower_outfit": 41,
+          "waist_ornament": 24,
+          "face_accessory": 19,
+          "footwear_shoes": 12
+        },
+        "hairstylesWithinHeadwearHatCount": 16,
+        "optTierCounts": {
+          "G-OPT1": 133,
+          "G-OPT12": 71,
+          "G-OPT13": 82,
+          "G-OPT123": 1
+        },
+        "splitSkirtCount": 72,
+        "xpbdClothCount": 83,
+        "optDefinitions": {
+          "Opt1": "Per-bone segmented 0.010m voxel garment shell with joint clearance and rigid armor/emblem preservation.",
+          "Opt2": "Pelvis-derived split skirt, coat, or tasset panels (skirt_F / skirt_B) with open lateral slits and 3D pleat relief.",
+          "Opt3": "Thin single-sheet XPBD dynamic cloth panels (clothParts[]) enforcing minClearanceM >= 0.025, maxBackwardPenetrationM === 0, and pinnedEdge === 'top'."
+        },
+        "antiCloneGates": {
+          "minWaveUniqueShapeRatio": 0.9,
+          "globalMinUniqueShapes": 259,
+          "globalTotalGarments": 287,
+          "pilotNormalizedVoxelIoUReviewThreshold": 0.97,
+          "pilotMultiViewIoUReviewThreshold": 0.98,
+          "pilotMultiViewCountRequired": 4
+        },
+        "crossRaceFitMatrixTarget": {
+          "garments": 287,
+          "races": 17,
+          "baseCombinations": 4879,
+          "heightTiers": [
+            0.88,
+            1.0,
+            1.14
+          ],
+          "fullCombinations": 14637
+        }
+      }
+    },
+    {
+      "waveId": "Wave-8D",
+      "session": "Session 2",
+      "status": "active_in_flight",
+      "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+      "deliveryMode": "mixed_inplace_and_new_standalone",
+      "intakeVerificationStatus": "unverified",
+      "totalFiles": 134,
+      "totalWaves": 14,
+      "maxFilesPerWave": 12,
+      "categories": [
+        "building",
+        "vessel",
+        "furnishing",
+        "prop",
+        "relic"
+      ],
+      "deliveryManifestPath": "docs/voxel_v3/s2_wave8d_delivery_manifest.json",
+      "megaZipFilename": "wave8d_s2_atomic_vessels_zerothree_20261222.zip",
+      "contract": {
+        "phase1ZeroThreeCleanup": {
+          "count": 3,
+          "mode": "in_place",
+          "clearsAllowlist": "docs/architecture_research/pack_three_allowlist.json"
+        },
+        "phase2VesselPolish": {
+          "count": 20,
+          "mode": "in_place",
+          "over350kTrimTo320kCount": 2,
+          "missingHandleStatsCount": 3,
+          "matteVoxelSemanticUpgradeCount": 15
+        },
+        "phase3InplaceAtomicSpec": {
+          "count": 14,
+          "mode": "in_place",
+          "dryWaterShellCount": 8
+        },
+        "phase4NewStandaloneAtomicSpec": {
+          "count": 97,
+          "mode": "new_standalone",
+          "byCategory": {
+            "furnishing": 22,
+            "prop": 64,
+            "relic": 11
+          },
+          "dryWaterShellCount": 20
+        }
+      }
+    }
+  ],
+  "completedReferenceWaves": [
+    {
+      "waveId": "Wave-7B-Session2",
+      "session": "Session 2",
+      "status": "completed",
+      "totalFiles": 258,
+      "categories": [
+        "biome_wonder",
+        "weather_curtain"
+      ]
+    },
+    {
+      "waveId": "Wave-7B-Session4",
+      "session": "Session 4",
+      "status": "completed",
+      "totalFiles": 201,
+      "categories": [
+        "creature",
+        "fauna",
+        "pet"
+      ]
+    }
+  ],
+  "deferredAndGatedScopes": [
+    {
+      "scopeId": "Wave-8C-Playable-Races-And-Human-NPCs",
+      "status": "gated_on_wp_ac13_ac14_core_promotion",
+      "categories": [
+        "humanoid_body",
+        "humanoid_head",
+        "humanoid_npc",
+        "appearance_component"
+      ],
+      "benchmarkRef": "modularHumanoidV2",
+      "note": "17 playable races and 17 c7_face_* modules adopt the approved 0.010m ReusableHumanoidAnatomyCore + Steppe Plan A/B modular standard once WP-AC13/AC14 lands."
+    },
+    {
+      "scopeId": "Quadruped-V2-Cloud-Rollout",
+      "status": "gated_on_wp_ac05_core_integration",
+      "categories": [
+        "quadruped",
+        "wildlife",
+        "mount"
+      ],
+      "benchmarkRef": "quadrupedAnatomyV2",
+      "note": "67 P0 (64 after 3 flagships) + 79 P1 quadrupeds adopt QuadrupedAnatomyCore V2 once WP-AC05 promotes the primitives into AnatomyLoft.js."
+    }
+  ],
+  "supersededFreezeNotes": {
+    "legacyDelay5": "Historical Delay-5 blanket freeze in docs/PRODUCTION_WORKFLOW.md is superseded by this machine-readable release_scope.v1.json; per-wave authorizations (Wave-7B S2, Wave-8A, Wave-8B, Wave-8D) remain authoritative and must not be silently cancelled or expanded."
+  }
+}

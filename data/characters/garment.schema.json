@@ -1,0 +1,829 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chronicles-of-the-cinder-crown.local/schemas/characters/garment.v2.schema.json",
+  "title": "GarmentDescriptorV2",
+  "description": "Cross-engine wearable garment descriptor, XPBD cloth panel contract, FitReport, and PreparedLoadout transaction schemas supporting 100% lossless Wave-8B ingestion (WP-AC02).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "hostSlot",
+    "mountSlots",
+    "layer",
+    "optTier",
+    "requiredBones",
+    "requiredSockets",
+    "coverageMask",
+    "preserveMask",
+    "clearanceByRegionM",
+    "shellOffsetMeters",
+    "compatibleRigProfiles",
+    "excludedTraits",
+    "accommodationIds",
+    "garmentParts",
+    "clothParts",
+    "paletteSlots"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "id": {
+      "$ref": "#/$defs/SlugId",
+      "description": "Exact live catalog entry.id (preserved verbatim for all 287 Wave-8B garments)."
+    },
+    "entryId": {
+      "$ref": "#/$defs/SlugId",
+      "description": "Optional Wave-8B dual identifier; when provided must equal id."
+    },
+    "hostSlot": {
+      "$ref": "#/$defs/HostSlotId",
+      "description": "Catalog and save compatibility slot (7 live Wave-8B slots plus gloves/hair extension hooks)."
+    },
+    "mountSlots": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/MountSlotId"
+      },
+      "description": "Physical assembly mount slots decoupled from hostSlot (for example misfiled hairstyles mount to [\"hair\"] while keeping hostSlot=\"headwear_hat\")."
+    },
+    "layer": {
+      "type": "integer",
+      "enum": [1, 2, 3, 4],
+      "description": "Concentric shell hierarchy: 1=underlayer (8-15mm), 2=outer garment (18-30mm), 3=heavy armor (32-50mm), 4=over-drape/cloak (52-90mm)."
+    },
+    "optTier": {
+      "$ref": "#/$defs/OptTier"
+    },
+    "voxelSizeMeters": {
+      "type": "number",
+      "minimum": 0.005,
+      "maximum": 0.01,
+      "description": "Authoring micro-voxel step size in meters (Tier A wearable cap 0.010m)."
+    },
+    "requiredBones": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/GarmentBoneId"
+      },
+      "description": "Canonical 20+5 AvatarRig bones (plus skirt_F / skirt_B on G-OPT12 and G-OPT123)."
+    },
+    "requiredSockets": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/CanonicalSocketOrAnchorId"
+      },
+      "description": "Required 9 base sockets and/or 8 versioned extension anchors."
+    },
+    "coverageMask": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/CullableBodyMaskRegion"
+      },
+      "description": "Body mask regions eligible for ref-counted hiding when covered; HEAD, NECK, HAND_L, and HAND_R are permanently forbidden."
+    },
+    "preserveMask": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/BodyMaskRegion"
+      },
+      "description": "Explicitly preserved body mask regions (must never omit permanently protected regions HEAD, NECK, HAND_L, HAND_R when applicable)."
+    },
+    "clearanceByRegionM": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/BodyMaskRegion"
+      },
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0.008,
+        "maximum": 0.09
+      },
+      "description": "Target local shell clearance in meters keyed by canonical 18-zone bodyMask region."
+    },
+    "shellOffsetMeters": {
+      "type": "number",
+      "minimum": 0.008,
+      "maximum": 0.09,
+      "description": "Nominal shell offset in meters; strictly bounded by layer clearance band."
+    },
+    "compatibleRigProfiles": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/SlugId"
+      }
+    },
+    "excludedTraits": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/SlugId"
+      }
+    },
+    "accommodationIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/SlugId"
+      },
+      "description": "Conversion or accommodation variant IDs for special anatomy (horns, tall ears, snouts, fungal caps)."
+    },
+    "garmentParts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/GarmentPart"
+      }
+    },
+    "clothParts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ClothPanel"
+      }
+    },
+    "paletteSlots": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/SlugId"
+      }
+    },
+    "hairInteraction": {
+      "$ref": "#/$defs/HairInteractionSpec"
+    },
+    "gloveStyle": {
+      "type": "string",
+      "enum": ["none", "half_finger", "full_leather"]
+    },
+    "firstPersonViewmodel": {
+      "$ref": "#/$defs/FirstPersonViewmodelSpec"
+    },
+    "hasSplitSkirt": {
+      "type": "boolean"
+    },
+    "hasDynamicCloth": {
+      "type": "boolean"
+    },
+    "wave8bMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "packId": { "$ref": "#/$defs/SlugId" },
+        "archetypeKey": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "silhouetteCue": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "materialId": { "$ref": "#/$defs/GarmentSemanticMaterialKey" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "layer": { "const": 1 } } },
+      "then": { "properties": { "shellOffsetMeters": { "minimum": 0.008, "maximum": 0.015 } } }
+    },
+    {
+      "if": { "properties": { "layer": { "const": 2 } } },
+      "then": { "properties": { "shellOffsetMeters": { "minimum": 0.018, "maximum": 0.03 } } }
+    },
+    {
+      "if": { "properties": { "layer": { "const": 3 } } },
+      "then": { "properties": { "shellOffsetMeters": { "minimum": 0.032, "maximum": 0.05 } } }
+    },
+    {
+      "if": { "properties": { "layer": { "const": 4 } } },
+      "then": { "properties": { "shellOffsetMeters": { "minimum": 0.052, "maximum": 0.09 } } }
+    },
+    {
+      "if": { "properties": { "optTier": { "enum": ["G-OPT13", "G-OPT123"] } } },
+      "then": { "properties": { "clothParts": { "minItems": 1 } } }
+    },
+    {
+      "if": { "properties": { "optTier": { "enum": ["G-OPT12", "G-OPT123"] } } },
+      "then": {
+        "properties": {
+          "requiredBones": {
+            "allOf": [
+              { "contains": { "const": "pelvis" } },
+              { "contains": { "const": "skirt_F" } },
+              { "contains": { "const": "skirt_B" } }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "SlugId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.:-]{1,95}$"
+    },
+    "HexColor": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "Vec3Array": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "number" }
+    },
+    "HostSlotId": {
+      "type": "string",
+      "enum": [
+        "upper_outfit",
+        "lower_outfit",
+        "cloak_backpiece",
+        "headwear_hat",
+        "waist_ornament",
+        "face_accessory",
+        "footwear_shoes",
+        "gloves",
+        "hair"
+      ]
+    },
+    "MountSlotId": {
+      "type": "string",
+      "enum": [
+        "hair",
+        "hat",
+        "helmet",
+        "crown",
+        "eyes",
+        "mask",
+        "ear.L",
+        "ear.R",
+        "horn.L",
+        "horn.R",
+        "under_top",
+        "outer_top",
+        "armor_chest",
+        "under_bottom",
+        "outer_bottom",
+        "skirt",
+        "greaves",
+        "belt",
+        "belt.L",
+        "belt.R",
+        "apron",
+        "cape",
+        "shawl",
+        "back_accessory",
+        "foot.L",
+        "foot.R",
+        "bracer.L",
+        "bracer.R",
+        "glove.L",
+        "glove.R"
+      ]
+    },
+    "OptTier": {
+      "type": "string",
+      "enum": ["G-OPT1", "G-OPT12", "G-OPT13", "G-OPT123"]
+    },
+    "GarmentBoneId": {
+      "type": "string",
+      "enum": [
+        "root",
+        "pelvis",
+        "spine",
+        "chest",
+        "neck",
+        "head",
+        "shoulder.L",
+        "shoulder.R",
+        "upperArm.L",
+        "upperArm.R",
+        "forearm.L",
+        "forearm.R",
+        "hand.L",
+        "hand.R",
+        "thigh.L",
+        "thigh.R",
+        "shin.L",
+        "shin.R",
+        "foot.L",
+        "foot.R",
+        "jaw",
+        "eyelid.L",
+        "eyelid.R",
+        "brow.L",
+        "brow.R",
+        "skirt_F",
+        "skirt_B"
+      ]
+    },
+    "CanonicalSocketOrAnchorId": {
+      "type": "string",
+      "enum": [
+        "grip.L",
+        "grip.R",
+        "belt.L",
+        "belt.R",
+        "back.high",
+        "back.low",
+        "cape.root",
+        "head.crown",
+        "head.face",
+        "head.scalp",
+        "head.beard",
+        "head.ear.L",
+        "head.ear.R",
+        "head.horn.L",
+        "head.horn.R",
+        "face.cheek.L",
+        "face.cheek.R",
+        "pelvis",
+        "neck"
+      ]
+    },
+    "ClothSocketId": {
+      "type": "string",
+      "enum": [
+        "cape.root",
+        "belt.L",
+        "belt.R",
+        "pelvis",
+        "neck",
+        "back.high",
+        "back.low",
+        "head.crown",
+        "head.face"
+      ]
+    },
+    "CullableBodyMaskRegion": {
+      "type": "string",
+      "enum": [
+        "CHEST",
+        "BACK",
+        "ABDOMEN",
+        "PELVIS",
+        "UPPER_ARM_L",
+        "UPPER_ARM_R",
+        "FOREARM_L",
+        "FOREARM_R",
+        "THIGH_L",
+        "THIGH_R",
+        "SHIN_L",
+        "SHIN_R",
+        "FOOT_L",
+        "FOOT_R"
+      ]
+    },
+    "BodyMaskRegion": {
+      "type": "string",
+      "enum": [
+        "HEAD",
+        "NECK",
+        "CHEST",
+        "BACK",
+        "ABDOMEN",
+        "PELVIS",
+        "UPPER_ARM_L",
+        "UPPER_ARM_R",
+        "FOREARM_L",
+        "FOREARM_R",
+        "HAND_L",
+        "HAND_R",
+        "THIGH_L",
+        "THIGH_R",
+        "SHIN_L",
+        "SHIN_R",
+        "FOOT_L",
+        "FOOT_R"
+      ]
+    },
+    "GarmentSemanticMaterialKey": {
+      "type": "string",
+      "enum": [
+        "fabric",
+        "leather",
+        "silk",
+        "forged_metal",
+        "brass",
+        "iron",
+        "metal",
+        "fur",
+        "scale",
+        "glass",
+        "glaze",
+        "emissive_rune",
+        "timber",
+        "feather",
+        "bone"
+      ]
+    },
+    "ClothSemanticMaterialKey": {
+      "type": "string",
+      "enum": ["fabric", "silk", "fur", "leather", "feather"]
+    },
+    "GarmentPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "partId",
+        "bone",
+        "rigidity",
+        "layer",
+        "clearanceM",
+        "voxelSizeMeters",
+        "materialId"
+      ],
+      "properties": {
+        "partId": { "$ref": "#/$defs/SlugId" },
+        "bone": { "$ref": "#/$defs/GarmentBoneId" },
+        "rigidity": {
+          "type": "string",
+          "enum": ["rigid", "semi_rigid", "soft"]
+        },
+        "layer": {
+          "type": "integer",
+          "enum": [1, 2, 3, 4]
+        },
+        "clearanceM": {
+          "type": "number",
+          "minimum": 0.008,
+          "maximum": 0.09
+        },
+        "voxelSizeMeters": {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 0.01
+        },
+        "materialId": {
+          "$ref": "#/$defs/GarmentSemanticMaterialKey"
+        },
+        "cuffThicknessM": {
+          "oneOf": [
+            { "type": "number", "minimum": 0.006, "maximum": 0.08 },
+            { "type": "null" }
+          ]
+        },
+        "requiresClosedCrown": {
+          "type": "boolean"
+        },
+        "declaredOpenings": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/SlugId" }
+        },
+        "splitSkirtSide": {
+          "oneOf": [
+            { "type": "string", "enum": ["front", "back"] },
+            { "type": "null" }
+          ]
+        },
+        "firstPersonVisible": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ClothPanel": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Opt 3 XPBD dynamic cloth panel specification preserving all 16 Wave-8B and Section 16.5 fields.",
+      "required": [
+        "id",
+        "socketId",
+        "anchorBones",
+        "anchorOffset",
+        "widthM",
+        "heightM",
+        "pinnedEdge",
+        "gridSize",
+        "thicknessM",
+        "minClearanceM",
+        "maxBackwardPenetrationM",
+        "collisionCapsules",
+        "stiffness",
+        "damping",
+        "windDrag",
+        "materialId"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/SlugId" },
+        "socketId": { "$ref": "#/$defs/ClothSocketId" },
+        "anchorBones": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/GarmentBoneId" }
+        },
+        "anchorOffset": { "$ref": "#/$defs/Vec3Array" },
+        "widthM": { "type": "number", "exclusiveMinimum": 0, "maximum": 2.5 },
+        "heightM": { "type": "number", "exclusiveMinimum": 0, "maximum": 2.5 },
+        "pinnedEdge": { "const": "top" },
+        "gridSize": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+            { "type": "integer", "minimum": 6, "maximum": 10 },
+            { "type": "integer", "minimum": 8, "maximum": 12 }
+          ]
+        },
+        "thicknessM": { "type": "number", "minimum": 0.004, "maximum": 0.03 },
+        "minClearanceM": { "type": "number", "minimum": 0.025, "maximum": 0.15 },
+        "maxBackwardPenetrationM": { "const": 0 },
+        "collisionCapsules": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "stiffness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "damping": { "type": "number", "minimum": 0, "maximum": 1 },
+        "windDrag": { "type": "number", "minimum": 0, "maximum": 2 },
+        "materialId": { "$ref": "#/$defs/ClothSemanticMaterialKey" },
+        "primaryHex": { "$ref": "#/$defs/HexColor" },
+        "trimHex": { "$ref": "#/$defs/HexColor" }
+      }
+    },
+    "HairInteractionSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["hair.default", "hair.under_hat", "hair.under_helmet", "hair.hidden_regions"]
+        },
+        "hiddenRegions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/SlugId" }
+        },
+        "hatBrimYM": {
+          "type": "number",
+          "minimum": 1.45,
+          "maximum": 1.85
+        }
+      }
+    },
+    "FirstPersonViewmodelSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["offset", "euler", "scale", "swayGain"],
+      "properties": {
+        "offset": { "$ref": "#/$defs/Vec3Array" },
+        "euler": { "$ref": "#/$defs/Vec3Array" },
+        "scale": { "type": "number", "exclusiveMinimum": 0, "maximum": 4 },
+        "swayGain": { "type": "number", "minimum": 0, "maximum": 2 }
+      }
+    },
+    "CompatibilityStatus": {
+      "type": "string",
+      "enum": [
+        "native_fit",
+        "adapted_fit",
+        "requires_accommodation",
+        "incompatible_anatomy",
+        "unverified"
+      ]
+    },
+    "FitEvidenceLevel": {
+      "type": "string",
+      "enum": [
+        "unverified",
+        "static_cage_clearance",
+        "posed_dynamic_intersection"
+      ]
+    },
+    "FitViolation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "path", "message"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "path": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "measuredValue": { "type": "number" },
+        "thresholdValue": { "type": "number" }
+      }
+    },
+    "FitReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Measured garment-to-body-cage fitting verification report (never uses clamped expected clearance as measured clearance).",
+      "required": [
+        "schemaVersion",
+        "garmentId",
+        "raceId",
+        "rigProfileId",
+        "archetype",
+        "heightPermille",
+        "layer",
+        "compatibilityStatus",
+        "evidenceLevel",
+        "measuredMinClearanceM",
+        "measuredMaxPenetrationM",
+        "maxPivotDriftM",
+        "maxWeightSumError",
+        "maxSoftWeightStep",
+        "protectedRegionsIntact",
+        "interLayerCollisions",
+        "evaluatedPoses",
+        "accommodationUsedId",
+        "violations",
+        "passed"
+      ],
+      "properties": {
+        "schemaVersion": { "const": 2 },
+        "garmentId": { "$ref": "#/$defs/SlugId" },
+        "raceId": { "$ref": "#/$defs/SlugId" },
+        "rigProfileId": { "$ref": "#/$defs/SlugId" },
+        "archetype": { "type": "string", "enum": ["petite", "standard", "stout"] },
+        "heightPermille": { "type": "integer", "minimum": 880, "maximum": 1140 },
+        "layer": { "type": "integer", "enum": [1, 2, 3, 4] },
+        "compatibilityStatus": { "$ref": "#/$defs/CompatibilityStatus" },
+        "evidenceLevel": { "$ref": "#/$defs/FitEvidenceLevel" },
+        "measuredMinClearanceM": { "type": "number" },
+        "measuredMaxPenetrationM": { "type": "number", "minimum": 0 },
+        "maxPivotDriftM": { "type": "number", "minimum": 0 },
+        "maxWeightSumError": { "type": "number", "minimum": 0 },
+        "maxSoftWeightStep": { "type": "number", "minimum": 0 },
+        "minCuffThicknessM": {
+          "oneOf": [
+            { "type": "number", "minimum": 0 },
+            { "type": "null" }
+          ]
+        },
+        "protectedRegionsIntact": { "type": "boolean" },
+        "interLayerCollisions": { "type": "integer", "minimum": 0 },
+        "evaluatedPoses": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SlugId" }
+        },
+        "accommodationUsedId": {
+          "oneOf": [
+            { "$ref": "#/$defs/SlugId" },
+            { "type": "null" }
+          ]
+        },
+        "violations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FitViolation" }
+        },
+        "passed": { "type": "boolean" }
+      }
+    },
+    "EquipTransactionState": {
+      "type": "string",
+      "enum": [
+        "Requested",
+        "Validated",
+        "Prepared",
+        "Committed",
+        "Mounted",
+        "Rejected",
+        "Aborted",
+        "ProjectionFailed"
+      ]
+    },
+    "PreparedGarmentMount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "itemInstanceId",
+        "garmentId",
+        "hostSlot",
+        "mountSlots",
+        "layer",
+        "optTier",
+        "shellOffsetMeters",
+        "boneBindings",
+        "activeClothZones",
+        "fitReport"
+      ],
+      "properties": {
+        "itemInstanceId": { "$ref": "#/$defs/SlugId" },
+        "garmentId": { "$ref": "#/$defs/SlugId" },
+        "hostSlot": { "$ref": "#/$defs/HostSlotId" },
+        "mountSlots": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/MountSlotId" }
+        },
+        "layer": { "type": "integer", "enum": [1, 2, 3, 4] },
+        "optTier": { "$ref": "#/$defs/OptTier" },
+        "shellOffsetMeters": { "type": "number", "minimum": 0.008, "maximum": 0.09 },
+        "boneBindings": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/GarmentBoneId" },
+          "additionalProperties": { "type": "number", "minimum": 0.008, "maximum": 0.09 }
+        },
+        "activeClothZones": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/SlugId" }
+        },
+        "fitReport": { "$ref": "#/$defs/FitReport" }
+      }
+    },
+    "FirstPersonSyncPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["torsoItemId", "cloakItemId", "bracerItemId", "gloveItemId", "gloveStyle"],
+      "properties": {
+        "torsoItemId": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+        "cloakItemId": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+        "bracerItemId": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+        "gloveItemId": { "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }] },
+        "gloveStyle": { "type": "string", "enum": ["none", "half_finger", "full_leather"] },
+        "sleevePrimaryHex": { "oneOf": [{ "$ref": "#/$defs/HexColor" }, { "type": "null" }] },
+        "sleeveTrimHex": { "oneOf": [{ "$ref": "#/$defs/HexColor" }, { "type": "null" }] }
+      }
+    },
+    "PreparedLoadout": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Validated, fit-checked loadout transaction plan ready for atomic Rust commit and Godot/JS mounting.",
+      "required": [
+        "schemaVersion",
+        "commandId",
+        "actorId",
+        "expectedRevision",
+        "targetRevision",
+        "transactionState",
+        "rigVersion",
+        "rigProfileId",
+        "activeGarments",
+        "hiddenBodyRegions",
+        "bodyMaskRefCounts",
+        "hairState",
+        "firstPersonSync",
+        "replacedItemInstanceIds",
+        "fitReports",
+        "allFitsPassed"
+      ],
+      "properties": {
+        "schemaVersion": { "const": 2 },
+        "commandId": { "$ref": "#/$defs/SlugId" },
+        "actorId": { "$ref": "#/$defs/SlugId" },
+        "expectedRevision": { "type": "integer", "minimum": 0 },
+        "targetRevision": { "type": "integer", "minimum": 0 },
+        "transactionState": { "$ref": "#/$defs/EquipTransactionState" },
+        "rigVersion": { "const": "avatar20_face5_v2" },
+        "rigProfileId": { "$ref": "#/$defs/SlugId" },
+        "activeGarments": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PreparedGarmentMount" }
+        },
+        "hiddenBodyRegions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/CullableBodyMaskRegion" }
+        },
+        "bodyMaskRefCounts": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/CullableBodyMaskRegion" },
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        },
+        "hairState": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "activeHairstyleId",
+            "renderVariant",
+            "hiddenRegions",
+            "activeHeadwearItemId"
+          ],
+          "properties": {
+            "activeHairstyleId": { "$ref": "#/$defs/SlugId" },
+            "renderVariant": {
+              "type": "string",
+              "enum": ["hair.default", "hair.under_hat", "hair.under_helmet", "hair.hidden_regions"]
+            },
+            "hiddenRegions": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/SlugId" }
+            },
+            "activeHeadwearItemId": {
+              "oneOf": [{ "$ref": "#/$defs/SlugId" }, { "type": "null" }]
+            }
+          }
+        },
+        "firstPersonSync": { "$ref": "#/$defs/FirstPersonSyncPlan" },
+        "replacedItemInstanceIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/SlugId" }
+        },
+        "fitReports": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FitReport" }
+        },
+        "allFitsPassed": { "type": "boolean" }
+      }
+    }
+  }
+}

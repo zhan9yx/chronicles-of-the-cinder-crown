@@ -1,0 +1,315 @@
+{
+  "schemaVersion": 2,
+  "description": "Authoritative separation between inventory/catalog hostSlot and physical assembly mountSlot across the 4-layer concentric shell hierarchy, including explicit hair-vs-headwear separation for the 16 misfiled Wave-8B hairstyles (WP-AC02).",
+  "wave8bDistribution": {
+    "totalGarments": 287,
+    "byHostSlot": {
+      "upper_outfit": 78,
+      "cloak_backpiece": 64,
+      "headwear_hat": 49,
+      "lower_outfit": 41,
+      "waist_ornament": 24,
+      "face_accessory": 19,
+      "footwear_shoes": 12
+    },
+    "headwearTrueHatCount": 33,
+    "headwearMisfiledHairCount": 16,
+    "byOptTier": {
+      "G-OPT1": 133,
+      "G-OPT12": 71,
+      "G-OPT13": 82,
+      "G-OPT123": 1
+    },
+    "totalSplitSkirtCount": 72,
+    "totalDynamicClothCount": 83,
+    "matrixBenchmarks": {
+      "playableRaces": 17,
+      "statureTiers": 3,
+      "garments": 287,
+      "baseRaceMatrixCount": 4879,
+      "fullStatureMatrixCount": 14637
+    }
+  },
+  "shellLayers": {
+    "1": {
+      "token": "L1",
+      "name": "underlayer",
+      "minClearanceM": 0.008,
+      "maxClearanceM": 0.015,
+      "defaultClearanceM": 0.012,
+      "recommendedVoxelOffset": 1
+    },
+    "2": {
+      "token": "L2",
+      "name": "inner_tunic_outer_garment",
+      "minClearanceM": 0.018,
+      "maxClearanceM": 0.03,
+      "defaultClearanceM": 0.023,
+      "recommendedVoxelOffset": 2
+    },
+    "3": {
+      "token": "L3",
+      "name": "outer_coat_armor",
+      "minClearanceM": 0.032,
+      "maxClearanceM": 0.05,
+      "defaultClearanceM": 0.04,
+      "recommendedVoxelOffset": 4
+    },
+    "4": {
+      "token": "L4",
+      "name": "cloak_accessories",
+      "minClearanceM": 0.052,
+      "maxClearanceM": 0.09,
+      "defaultClearanceM": 0.064,
+      "recommendedVoxelOffset": 6
+    }
+  },
+  "optTiers": {
+    "G-OPT1": {
+      "id": "G-OPT1",
+      "wave8bCount": 133,
+      "requiresSplitSkirtBones": false,
+      "requiresClothParts": false,
+      "description": "Bone-segmented rigid or semi-rigid micro-voxel shell reusing the body skeleton directly."
+    },
+    "G-OPT12": {
+      "id": "G-OPT12",
+      "wave8bCount": 71,
+      "requiresSplitSkirtBones": true,
+      "requiresClothParts": false,
+      "splitSkirtBones": ["pelvis", "skirt_F", "skirt_B"],
+      "description": "Opt 1 bone-segmented shell plus Opt 2 open-slit articulated front/back skirt panels."
+    },
+    "G-OPT13": {
+      "id": "G-OPT13",
+      "wave8bCount": 82,
+      "requiresSplitSkirtBones": false,
+      "requiresClothParts": true,
+      "clothInvariants": {
+        "pinnedEdge": "top",
+        "minClearanceM": 0.025,
+        "maxBackwardPenetrationM": 0
+      },
+      "description": "Opt 1 rigid hardware/clasp/yoke anchor plus Opt 3 thin XPBD dynamic cloth panel."
+    },
+    "G-OPT123": {
+      "id": "G-OPT123",
+      "wave8bCount": 1,
+      "requiresSplitSkirtBones": true,
+      "requiresClothParts": true,
+      "splitSkirtBones": ["pelvis", "skirt_F", "skirt_B"],
+      "clothInvariants": {
+        "pinnedEdge": "top",
+        "minClearanceM": 0.025,
+        "maxBackwardPenetrationM": 0
+      },
+      "description": "Combined Opt 1 rigid anchor, Opt 2 articulated split skirt/apron, and Opt 3 XPBD cloth streamers."
+    }
+  },
+  "hostSlotMappings": {
+    "headwear_hat": {
+      "hostSlot": "headwear_hat",
+      "inWave8bDistribution": true,
+      "liveWave8bCount": 49,
+      "allowedMountSlots": ["hair", "hat", "helmet", "crown"],
+      "defaultMountSlots": ["hat"],
+      "allowedLayers": [1, 2, 3],
+      "defaultLayer": 2,
+      "primarySockets": ["head.crown", "head.scalp"],
+      "defaultBones": ["head"],
+      "archetypeMountRouting": {
+        "A02_HAIR": ["hair"],
+        "A03_HEADWEAR_HELMS_HATS": ["hat"]
+      }
+    },
+    "face_accessory": {
+      "hostSlot": "face_accessory",
+      "inWave8bDistribution": true,
+      "liveWave8bCount": 19,
+      "allowedMountSlots": ["eyes", "mask", "ear.L", "ear.R", "horn.L", "horn.R"],
+      "defaultMountSlots": ["mask"],
+      "allowedLayers": [1, 2, 3],
+      "defaultLayer": 2,
+      "primarySockets": ["head.face", "head.ear.L", "head.ear.R", "head.horn.L", "head.horn.R"],
+      "defaultBones": ["head"],
+      "archetypeMountRouting": {
+        "A04_FACE_EAR_HORN": ["mask"]
+      }
+    },
+    "upper_outfit": {
+      "hostSlot": "upper_outfit",
+      "inWave8bDistribution": true,
+      "liveWave8bCount": 78,
+      "allowedMountSlots": ["under_top", "outer_top", "armor_chest", "shawl"],
+      "defaultMountSlots": ["outer_top"],
+      "allowedLayers": [1, 2, 3, 4],
+      "defaultLayer": 2,
+      "primarySockets": ["cape.root"],
+      "defaultBones": ["spine", "chest", "shoulder.L", "shoulder.R", "upperArm.L", "upperArm.R", "forearm.L", "forearm.R"],
+      "archetypeMountRouting": {
+        "A08_UPPER_ARMOR_REGALIA": ["armor_chest"],
+        "A09_UPPER_SCARVES_BALDRICS": ["shawl"],
+        "A10_UPPER_APRONS_BIBS": ["outer_top"],
+        "A11_UPPER_COATS_ROBES": ["outer_top"],
+        "A11_UPPER_TUNICS_DOUBLETS": ["outer_top"]
+      }
+    },
+    "lower_outfit": {
+      "hostSlot": "lower_outfit",
+      "inWave8bDistribution": true,
+      "liveWave8bCount": 41,
+      "allowedMountSlots": ["under_bottom", "outer_bottom", "skirt", "greaves"],
+      "defaultMountSlots": ["outer_bottom"],
+      "allowedLayers": [1, 2, 3],
+      "defaultLayer": 2,
+      "primarySockets": ["pelvis"],
+      "defaultBones": ["pelvis", "thigh.L", "thigh.R", "shin.L", "shin.R"],
+      "archetypeMountRouting": {
+        "A06_LOWER_TROUSERS_GREAVES": ["outer_bottom"],
+        "A07_LOWER_SKIRTS_KILTS": ["skirt"]
+      }
+    },
+    "waist_ornament": {
+      "hostSlot": "waist_ornament",
+      "inWave8bDistribution": true,
+      "liveWave8bCount": 24,
+      "allowedMountSlots": ["belt", "belt.L", "belt.R", "apron"],
+      "defaultMountSlots": ["belt"],
+      "allowedLayers": [2, 3, 4],
+      "defaultLayer": 3,
+      "primarySockets": ["belt.L", "belt.R", "pelvis"],
+      "defaultBones": ["pelvis"],
+      "archetypeMountRouting": {
+        "A05_WAIST_BELT_SASH_APRON": ["belt"]
+      }
+    },
+    "cloak_backpiece": {
+      "hostSlot": "cloak_backpiece",
+      "inWave8bDistribution": true,
+      "liveWave8bCount": 64,
+      "allowedMountSlots": ["cape", "shawl", "back_accessory", "outer_top"],
+      "defaultMountSlots": ["cape"],
+      "allowedLayers": [2, 3, 4],
+      "defaultLayer": 4,
+      "primarySockets": ["cape.root", "back.high", "back.low"],
+      "defaultBones": ["chest", "shoulder.L", "shoulder.R"],
+      "archetypeMountRouting": {
+        "A12_CLOAK_PACKS_PAULDRONS": ["back_accessory"],
+        "A13_CLOAK_WEATHER_COATS": ["outer_top"],
+        "A14_CLOAK_MANTLES_STOLES": ["shawl"],
+        "A15_CLOAK_FULL_CAPES": ["cape"]
+      }
+    },
+    "footwear_shoes": {
+      "hostSlot": "footwear_shoes",
+      "inWave8bDistribution": true,
+      "liveWave8bCount": 12,
+      "allowedMountSlots": ["foot.L", "foot.R"],
+      "defaultMountSlots": ["foot.L", "foot.R"],
+      "allowedLayers": [1, 2, 3],
+      "defaultLayer": 2,
+      "primarySockets": [],
+      "defaultBones": ["shin.L", "foot.L", "shin.R", "foot.R"],
+      "archetypeMountRouting": {
+        "A01_FOOTWEAR": ["foot.L", "foot.R"]
+      }
+    },
+    "gloves": {
+      "hostSlot": "gloves",
+      "inWave8bDistribution": false,
+      "liveWave8bCount": 0,
+      "allowedMountSlots": ["glove.L", "glove.R", "bracer.L", "bracer.R"],
+      "defaultMountSlots": ["glove.L", "glove.R"],
+      "allowedLayers": [1, 2, 3],
+      "defaultLayer": 2,
+      "primarySockets": [],
+      "defaultBones": ["forearm.L", "hand.L", "forearm.R", "hand.R"],
+      "neverCulls": ["HAND_L", "HAND_R"]
+    },
+    "hair": {
+      "hostSlot": "hair",
+      "inWave8bDistribution": false,
+      "liveWave8bCount": 0,
+      "allowedMountSlots": ["hair"],
+      "defaultMountSlots": ["hair"],
+      "allowedLayers": [1, 2],
+      "defaultLayer": 1,
+      "primarySockets": ["head.scalp"],
+      "defaultBones": ["head"],
+      "neverCulls": ["HEAD"]
+    }
+  },
+  "mountSlots": {
+    "hair": { "exclusiveGroup": "scalp_hair", "allowedLayers": [1, 2], "primarySocket": "head.scalp", "firstPersonChannel": null },
+    "hat": { "exclusiveGroup": "head_crown_wear", "allowedLayers": [2, 3], "primarySocket": "head.crown", "firstPersonChannel": null },
+    "helmet": { "exclusiveGroup": "head_crown_wear", "allowedLayers": [2, 3], "primarySocket": "head.crown", "firstPersonChannel": null },
+    "crown": { "exclusiveGroup": "head_crown_wear", "allowedLayers": [2, 3], "primarySocket": "head.crown", "firstPersonChannel": null },
+    "eyes": { "exclusiveGroup": "face_eyes", "allowedLayers": [1, 2, 3], "primarySocket": "head.face", "firstPersonChannel": null },
+    "mask": { "exclusiveGroup": "face_lower_mask", "allowedLayers": [1, 2, 3], "primarySocket": "head.face", "firstPersonChannel": null },
+    "ear.L": { "exclusiveGroup": "ear_L", "allowedLayers": [1, 2], "primarySocket": "head.ear.L", "firstPersonChannel": null },
+    "ear.R": { "exclusiveGroup": "ear_R", "allowedLayers": [1, 2], "primarySocket": "head.ear.R", "firstPersonChannel": null },
+    "horn.L": { "exclusiveGroup": "horn_L", "allowedLayers": [1, 2, 3], "primarySocket": "head.horn.L", "firstPersonChannel": null },
+    "horn.R": { "exclusiveGroup": "horn_R", "allowedLayers": [1, 2, 3], "primarySocket": "head.horn.R", "firstPersonChannel": null },
+    "under_top": { "exclusiveGroup": "torso_L1", "allowedLayers": [1], "primarySocket": null, "firstPersonChannel": "torso" },
+    "outer_top": { "exclusiveGroup": "torso_L2", "allowedLayers": [2, 3], "primarySocket": null, "firstPersonChannel": "torso" },
+    "armor_chest": { "exclusiveGroup": "torso_L3", "allowedLayers": [3], "primarySocket": null, "firstPersonChannel": "torso" },
+    "under_bottom": { "exclusiveGroup": "legs_L1", "allowedLayers": [1], "primarySocket": "pelvis", "firstPersonChannel": null },
+    "outer_bottom": { "exclusiveGroup": "legs_L2", "allowedLayers": [2, 3], "primarySocket": "pelvis", "firstPersonChannel": null },
+    "skirt": { "exclusiveGroup": "pelvis_skirt", "allowedLayers": [2, 3], "primarySocket": "pelvis", "firstPersonChannel": null },
+    "greaves": { "exclusiveGroup": "legs_L3_greaves", "allowedLayers": [3], "primarySocket": null, "firstPersonChannel": null },
+    "belt": { "exclusiveGroup": "waist_center", "allowedLayers": [2, 3, 4], "primarySocket": "pelvis", "firstPersonChannel": null },
+    "belt.L": { "exclusiveGroup": "waist_L", "allowedLayers": [2, 3, 4], "primarySocket": "belt.L", "firstPersonChannel": null },
+    "belt.R": { "exclusiveGroup": "waist_R", "allowedLayers": [2, 3, 4], "primarySocket": "belt.R", "firstPersonChannel": null },
+    "apron": { "exclusiveGroup": "waist_apron", "allowedLayers": [2, 3, 4], "primarySocket": "pelvis", "firstPersonChannel": null },
+    "cape": { "exclusiveGroup": "back_cape", "allowedLayers": [4], "primarySocket": "cape.root", "firstPersonChannel": "cloak" },
+    "shawl": { "exclusiveGroup": "shoulder_shawl", "allowedLayers": [2, 3, 4], "primarySocket": "cape.root", "firstPersonChannel": "cloak" },
+    "back_accessory": { "exclusiveGroup": "back_pack", "allowedLayers": [3, 4], "primarySocket": "back.high", "firstPersonChannel": null },
+    "foot.L": { "exclusiveGroup": "foot_L", "allowedLayers": [1, 2, 3], "primarySocket": null, "firstPersonChannel": null },
+    "foot.R": { "exclusiveGroup": "foot_R", "allowedLayers": [1, 2, 3], "primarySocket": null, "firstPersonChannel": null },
+    "bracer.L": { "exclusiveGroup": "bracer_L", "allowedLayers": [2, 3], "primarySocket": null, "firstPersonChannel": "bracer" },
+    "bracer.R": { "exclusiveGroup": "bracer_R", "allowedLayers": [2, 3], "primarySocket": null, "firstPersonChannel": "bracer" },
+    "glove.L": { "exclusiveGroup": "glove_L", "allowedLayers": [1, 2, 3], "primarySocket": null, "firstPersonChannel": "glove" },
+    "glove.R": { "exclusiveGroup": "glove_R", "allowedLayers": [1, 2, 3], "primarySocket": null, "firstPersonChannel": "glove" }
+  },
+  "hairVsHeadwearPolicy": {
+    "dedicatedHairMountSlot": "hair",
+    "headwearMountSlots": ["hat", "helmet", "crown"],
+    "coexistsWithHeadwear": true,
+    "neverMutatesRecipeHairstyleId": true,
+    "renderVariants": [
+      "hair.default",
+      "hair.under_hat",
+      "hair.under_helmet",
+      "hair.hidden_regions"
+    ],
+    "defaultVariantByHeadwearMount": {
+      "crown": "hair.default",
+      "hat": "hair.under_hat",
+      "helmet": "hair.under_helmet"
+    },
+    "misfiledWave8bHairIds": [
+      "c6_rc_hair_fluffy_curled_bun",
+      "c6_rc_hair_high_ponytail",
+      "c6_rc_hair_shoulder_long",
+      "c6_rc_hair_sidepart_fringe",
+      "c6_rc_hair_twin_braids",
+      "c6_rc_hair_wavy_short",
+      "c6_rc_hair_wolftail_shag",
+      "c6_rc_hair_woodpin_updo",
+      "c7_cloth_hair_braided_silk_plait",
+      "c7_cloth_hair_choppy_bangs_long",
+      "c7_cloth_hair_high_long_ponytail",
+      "c7_cloth_hair_high_swordsman_topknot",
+      "c7_cloth_hair_shoulder_twin_braids",
+      "c7_cloth_hair_straight_back_long",
+      "c7_cloth_hair_twin_loop_ear_plaits",
+      "c7_cloth_hair_wavy_flowing_locks"
+    ]
+  },
+  "legacyRuntimeSlotMigrations": {
+    "torso": { "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "defaultLayer": 2 },
+    "cloak": { "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "defaultLayer": 4 },
+    "bracer": { "hostSlot": "gloves", "mountSlots": ["bracer.L", "bracer.R"], "defaultLayer": 3 },
+    "glove": { "hostSlot": "gloves", "mountSlots": ["glove.L", "glove.R"], "defaultLayer": 2 }
+  }
+}
