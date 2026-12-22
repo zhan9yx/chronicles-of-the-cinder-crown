@@ -17,6 +17,14 @@
  * Strict hygiene: zero Unicode Emoji, zero spaced middle-dot, zero smooth Three.js primitives.
  */
 
+import {
+  sweepProfile as runSpineProfileSweep,
+  loftY as runSpineLoftY,
+  loftYM as runSpineLoftYM,
+  sweepCapsule as runSpineSweepCapsule,
+  validateExplicitThreeAxisRadii,
+} from './SpineProfileSweep.js';
+
 const AO_CURVE = Object.freeze([0.44, 0.65, 0.84, 1.0]);
 
 // Directional hemisphere tint multipliers for 6 axis-aligned face normals
@@ -29,6 +37,17 @@ const FACE_SHADE = Object.freeze({
   nz: [0.82, 0.85, 0.91], // -Z cool back
 });
 
+function computeDirFlipWinding(uAxis, vAxis, normal) {
+  const eu = [0, 0, 0];
+  const ev = [0, 0, 0];
+  eu[uAxis] = 1;
+  ev[vAxis] = 1;
+  const gx = eu[1] * ev[2] - eu[2] * ev[1];
+  const gy = eu[2] * ev[0] - eu[0] * ev[2];
+  const gz = eu[0] * ev[1] - eu[1] * ev[0];
+  return (gx * normal[0] + gy * normal[1] + gz * normal[2]) < 0;
+}
+
 const DIR_SPECS = Object.freeze([
   { id: 'px', axis: 0, sign: 1, u: 2, v: 1, n: [1, 0, 0], shade: FACE_SHADE.px },
   { id: 'nx', axis: 0, sign: -1, u: 2, v: 1, n: [-1, 0, 0], shade: FACE_SHADE.nx },
@@ -36,7 +55,11 @@ const DIR_SPECS = Object.freeze([
   { id: 'ny', axis: 1, sign: -1, u: 0, v: 2, n: [0, -1, 0], shade: FACE_SHADE.ny },
   { id: 'pz', axis: 2, sign: 1, u: 0, v: 1, n: [0, 0, 1], shade: FACE_SHADE.pz },
   { id: 'nz', axis: 2, sign: -1, u: 0, v: 1, n: [0, 0, -1], shade: FACE_SHADE.nz },
-]);
+].map((spec) => Object.freeze({
+  ...spec,
+  n: Object.freeze(spec.n),
+  flipWinding: computeDirFlipWinding(spec.u, spec.v, spec.n),
+})));
 
 function clamp01(v) {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -309,8 +332,21 @@ export class VoxelCraftGrid {
   /**
    * Sculpt a smooth curved, tapered organic body/neck/tail/trunk along a polyline of
    * control points `[{ x, y, z, rx, ry?, rz?, color? }]`.
+   *
+   * Legacy default behavior preserves implicit `r` / `rx` fallback for existing assets.
+   * Opt-in `options.frame`, `options.section`, `options.mode === 'profile_sweep'`, or
+   * `options.requireExplicitRadii === true` enforces explicit cross-section/3-axis radii.
    */
   sculptTaperedSpine(points, options = {}) {
+    if (options && (options.mode === 'profile_sweep' || options.frame !== undefined || options.section !== undefined)) {
+      return runSpineProfileSweep(this, points, {
+        ...options,
+        requireExplicitRadii: options.requireExplicitRadii ?? true,
+      });
+    }
+    if (options && options.requireExplicitRadii === true) {
+      validateExplicitThreeAxisRadii(points);
+    }
     if (!Array.isArray(points) || points.length < 2) return;
     const matKey = options.matKey ?? 1;
     const stepsPerSeg = Math.max(4, clampInt(options.stepsPerSeg ?? 14, 4, 48));
@@ -344,6 +380,36 @@ export class VoxelCraftGrid {
         );
       }
     }
+  }
+
+  /**
+   * Sweep explicit cross-sections along a 3D centerline using a rotation-minimizing
+   * (parallel_transport), Frenet, or horizontal world_y frame. Enforces explicit radii
+   * by default so wide torsos never vertically swallow slender necks.
+   */
+  sweepProfile(path, options = {}) {
+    return runSpineProfileSweep(this, path, options);
+  }
+
+  /**
+   * Strict 1-voxel-thick horizontal cross-section loft along Y (zero vertical ry bloat).
+   */
+  loftY(y0, y1, profileFn, options = {}) {
+    return runSpineLoftY(this, y0, y1, profileFn, options);
+  }
+
+  /**
+   * Meter-space strict 1-voxel-thick horizontal cross-section loft along Y.
+   */
+  loftYM(y0M, y1M, profileFn, options = {}) {
+    return runSpineLoftYM(this, y0M, y1M, profileFn, options);
+  }
+
+  /**
+   * True 3D perpendicular-disk swept tapered capsule along p0 -> p1.
+   */
+  sculptCapsule(p0, p1, r0, r1, options = {}) {
+    return runSpineSweepCapsule(this, p0, p1, r0, r1, options);
   }
 
   /**
@@ -1013,10 +1079,8 @@ export class VoxelCraftGrid {
               );
             }
 
-            // Determine outward-facing winding + AO diagonal flip to eliminate shading artifacts
-            const flipWinding = (dir.axis === 0 && dir.sign > 0) ||
-              (dir.axis === 1 && dir.sign < 0) ||
-              (dir.axis === 2 && dir.sign < 0);
+            // Precomputed outward-facing CCW winding (dot(cross(e_u, e_v), n) < 0) + AO diagonal flip
+            const flipWinding = dir.flipWinding;
             const flipDiag = aoVals[0] + aoVals[2] > aoVals[1] + aoVals[3];
 
             if (!flipWinding) {

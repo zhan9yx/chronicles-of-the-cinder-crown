@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "ruleFile": "flora.v1.json",
+  "ownerWp": "WP-AC06",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "categories": [
+    "flora",
+    "biome_wonder"
+  ],
+  "humanReferenceHeightMeters": 1.75,
+  "growthScaleBounds": {
+    "adult_tree": {
+      "heightMeters": [4.0, 14.0],
+      "rejectBonsaiBelowMeters": 3.0,
+      "requireRootBurialMaxMinYMeters": -0.15
+    },
+    "ancient_tree": {
+      "heightMeters": [14.0, 24.0],
+      "requireRootBurialMaxMinYMeters": -0.15
+    },
+    "shrub": {
+      "heightMeters": [0.5, 1.8]
+    },
+    "crop_herb": {
+      "heightMeters": [0.25, 1.6]
+    },
+    "flower_detail": {
+      "heightMeters": [0.12, 1.2],
+      "recommendedVoxelSizeMeters": [0.008, 0.025]
+    },
+    "biome_wonder": {
+      "minHeightOrSpanMeters": 4.0,
+      "requireRootBurialMaxMinYMeters": -0.15
+    }
+  },
+  "antiPrimitiveContract": {
+    "banLollipopSpheres": {
+      "enabled": true,
+      "minCrownVoidRatio": 0.15,
+      "thinTrunkFillThreshold": 0.09,
+      "thinTrunkMinCrownVoidRatio": 0.32,
+      "maxSphereCanopyIoU": 0.84,
+      "requireAsymmetricMultiClusterCanopy": true
+    },
+    "banVerticalFlatLeafSheets": {
+      "enabled": true,
+      "maxSheetThicknessVoxels": 2,
+      "minCrossPlaneSpanRatio": 0.6,
+      "maxCrossPlaneOccupancyShare": 0.78,
+      "banCrossPlaneCardboardFoliage": true,
+      "banFlatPancakeCanopyBands": 3
+    },
+    "banFlatOvalGroundDisks": {
+      "enabled": true,
+      "minSpanVoxels": 16,
+      "minAxisRatio": 0.8,
+      "minCoverage": 0.13,
+      "maxInscribedEllipseIoU": 0.94,
+      "maxAboveAreaRatio": 0.52
+    },
+    "banSlicedHalfCylinderCliffs": {
+      "enabled": true,
+      "maxVerticalPlanarCutRatio": 0.82,
+      "minCliffHeightVoxels": 16
+    }
+  },
+  "standards": {
+    "flora.botany": {
+      "standardId": "flora.botany",
+      "category": "flora",
+      "maxVoxelSizeMeters": 0.05,
+      "minVoxelSizeMeters": 0.008,
+      "minGrid": [24, 22, 20],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 360000,
+      "galleryMaxVerticesLod0": 400000,
+      "maxDrawCalls": 4,
+      "banLollipopSpheres": true,
+      "banVerticalFlatLeafSheets": true,
+      "banFlatOvalGroundDisks": true,
+      "requireWindResponse": true,
+      "forbidMatteVoxelFallback": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "FLORA.NO_LOLLIPOP_SPHERE_CANOPY",
+        "FLORA.NO_VERTICAL_FLAT_LEAF_SHEETS",
+        "FLORA.NO_FLAT_OVAL_GROUND_DISK",
+        "FLORA.GROWTH_SCALE_VS_HUMAN",
+        "FLORA.ROOT_SLOPE_GROUNDING",
+        "FLORA.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "FLORA.ZERO_FLOATING_VOXELS",
+        "FLORA.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "flora.biome_wonder": {
+      "standardId": "flora.biome_wonder",
+      "category": "biome_wonder",
+      "maxVoxelSizeMeters": 0.05,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [24, 22, 20],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 360000,
+      "galleryMaxVerticesLod0": 400000,
+      "maxDrawCalls": 4,
+      "banFlatOvalGroundDisks": true,
+      "banSlicedHalfCylinderCliffs": true,
+      "forbidStaticBakedWater": true,
+      "forbidMatteVoxelFallback": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "FLORA.NO_FLAT_OVAL_GROUND_DISK",
+        "FLORA.GROWTH_SCALE_VS_HUMAN",
+        "FLORA.ROOT_SLOPE_GROUNDING",
+        "BIOME_WONDER.NO_SLICED_HALF_CYLINDER_CLIFF",
+        "BIOME_WONDER.DRY_WATER_PORTS_ONLY",
+        "FLORA.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "FLORA.ZERO_FLOATING_VOXELS",
+        "FLORA.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "ruleId": "FLORA.NO_LOLLIPOP_SPHERE_CANOPY",
+      "standardIds": [
+        "flora.botany"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "flora_standard_gate",
+      "checkId": "flora_no_lollipop_sphere",
+      "metric": "canopy_sphere_iou",
+      "max": 0.84,
+      "unit": "ratio",
+      "description": "Trees and shrubs must sculpt natural branching trunks and multi-cluster asymmetric foliage with open canopy voids; lollipop spheres on straight sticks are forbidden."
+    },
+    {
+      "ruleId": "FLORA.NO_VERTICAL_FLAT_LEAF_SHEETS",
+      "standardIds": [
+        "flora.botany"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "flora_standard_gate",
+      "checkId": "flora_no_flat_leaf_sheets",
+      "metric": "cross_plane_sheet_share",
+      "max": 0.78,
+      "unit": "ratio",
+      "description": "Intersecting vertical flat leaf sheets, X-cross cardboard foliage planes, and pancake-stacked uniform foliage slabs are forbidden."
+    },
+    {
+      "ruleId": "FLORA.NO_FLAT_OVAL_GROUND_DISK",
+      "standardIds": [
+        "flora.botany",
+        "flora.biome_wonder"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "flora_standard_gate",
+      "checkId": "flora_no_oval_ground_disk",
+      "metric": "ground_disk_ellipse_iou",
+      "max": 0.94,
+      "unit": "ratio",
+      "description": "Flora and biome wonders must not sit on flat oval/circular coaster base disks."
+    },
+    {
+      "ruleId": "FLORA.GROWTH_SCALE_VS_HUMAN",
+      "standardIds": [
+        "flora.botany",
+        "flora.biome_wonder"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "flora_standard_gate",
+      "checkId": "flora_real_growth_scale",
+      "description": "Botanical growth must match real-world scales vs 1.75 m human (adult trees 4-14 m, ancient trees 14-24 m, shrubs 0.5-1.8 m, crops 0.25-1.6 m, wonders >= 4 m)."
+    },
+    {
+      "ruleId": "FLORA.ROOT_SLOPE_GROUNDING",
+      "standardIds": [
+        "flora.botany",
+        "flora.biome_wonder"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "flora_standard_gate",
+      "checkId": "flora_root_grounding",
+      "metric": "root_burial_min_y",
+      "max": -0.15,
+      "unit": "m",
+      "description": "Trees, rocks, and cliffs must bury root flares or bedrock bases <= -0.15 m below local ground or declare an explicit buried rootAnchor for slope seating."
+    },
+    {
+      "ruleId": "BIOME_WONDER.NO_SLICED_HALF_CYLINDER_CLIFF",
+      "standardIds": [
+        "flora.biome_wonder"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "flora_standard_gate",
+      "checkId": "biome_wonder_no_sliced_cliff",
+      "metric": "cliff_planar_cut_ratio",
+      "max": 0.82,
+      "unit": "ratio",
+      "description": "Biome wonders must sculpt terraced strata and buttressed rock faces instead of straight guillotine-sliced half-cylinder cliffs."
+    },
+    {
+      "ruleId": "BIOME_WONDER.DRY_WATER_PORTS_ONLY",
+      "standardIds": [
+        "flora.biome_wonder"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "seed_fluid_physics_solver",
+      "checkId": "dry_fluid_container_no_static_water",
+      "description": "Waterfalls, springs, and oasis biome wonders must declare dry fluidContainers/fluidSource ports and contain zero baked static blue water blocks."
+    },
+    {
+      "ruleId": "FLORA.SEMANTIC_MATERIALS_NO_FALLBACK",
+      "standardIds": [
+        "flora.botany",
+        "flora.biome_wonder"
+      ],
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "semantic_material_exporter",
+      "checkId": "semantic_materials_strict",
+      "description": "Flora and biome wonders must bind canonical semantic material keys (timber, foliage, stone, soil, sand, ice, snow) with zero matte_voxel fallback."
+    },
+    {
+      "ruleId": "FLORA.ZERO_FLOATING_VOXELS",
+      "standardIds": [
+        "flora.botany",
+        "flora.biome_wonder"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "flora_standard_gate",
+      "checkId": "connected_26_floating_voxel_hygiene",
+      "metric": "floating_voxels",
+      "max": 0,
+      "unit": "count",
+      "description": "26-connected voxel topology must contain zero detached floating voxels."
+    },
+    {
+      "ruleId": "FLORA.ANTI_CLONE_WAVE_UNIQUENESS",
+      "standardIds": [
+        "flora.botany",
+        "flora.biome_wonder"
+      ],
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "category_anti_clone_gate",
+      "checkId": "wave_anti_clone_uniqueness",
+      "metric": "wave_unique_shape_ratio",
+      "min": 0.9,
+      "unit": "ratio",
+      "description": "Flora and biome wonder waves must achieve >= 90% unique color-blind 3D occupancy hashes."
+    }
+  ]
+}

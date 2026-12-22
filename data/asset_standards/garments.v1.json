@@ -1,0 +1,699 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "ownerWp": "WP-AC07",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "categories": [
+    "garment"
+  ],
+  "standards": {
+    "garment.headwear": {
+      "standardId": "garment.headwear",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "headwear_hat",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 90000,
+      "allowedLayers": [1, 2, 3],
+      "defaultLayer": 2,
+      "maxConnectedComponents": 1,
+      "requiresHollowHeadCavityForHats": true
+    },
+    "garment.face_accessory": {
+      "standardId": "garment.face_accessory",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "face_accessory",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 90000,
+      "allowedLayers": [1, 2, 3],
+      "defaultLayer": 2,
+      "maxConnectedComponents": 1,
+      "pairedMaxConnectedComponents": 2,
+      "pairedMountSlots": ["ear.L", "ear.R", "horn.L", "horn.R"]
+    },
+    "garment.upper": {
+      "standardId": "garment.upper",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "upper_outfit",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 90000,
+      "allowedLayers": [1, 2, 3, 4],
+      "defaultLayer": 2,
+      "maxConnectedComponents": 1
+    },
+    "garment.lower": {
+      "standardId": "garment.lower",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "lower_outfit",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 90000,
+      "allowedLayers": [1, 2, 3],
+      "defaultLayer": 2,
+      "maxConnectedComponents": 1,
+      "pairedMaxConnectedComponents": 2,
+      "pairedMountSlots": ["greaves"],
+      "requiresClosedTrouserCrotchGusset": true
+    },
+    "garment.lower.split": {
+      "standardId": "garment.lower.split",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "lower_outfit",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 90000,
+      "allowedLayers": [1, 2, 3],
+      "defaultLayer": 2,
+      "maxConnectedComponents": 1,
+      "requiresOpt2SplitSkirt": true
+    },
+    "garment.footwear": {
+      "standardId": "garment.footwear",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "footwear_shoes",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 90000,
+      "allowedLayers": [1, 2, 3],
+      "defaultLayer": 2,
+      "maxConnectedComponents": 2,
+      "requiresPairedBilateralFootwear": true,
+      "forbidRectangularBrickBoots": true
+    },
+    "garment.cloak": {
+      "standardId": "garment.cloak",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "cloak_backpiece",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 90000,
+      "allowedLayers": [2, 3, 4],
+      "defaultLayer": 4,
+      "maxConnectedComponents": 1
+    },
+    "garment.waist": {
+      "standardId": "garment.waist",
+      "standardVersion": "1.0.0",
+      "category": "garment",
+      "hostSlot": "waist_ornament",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 90000,
+      "allowedLayers": [2, 3, 4],
+      "defaultLayer": 3,
+      "maxConnectedComponents": 1
+    }
+  },
+  "concentricShellLayers": {
+    "1": {
+      "token": "L1",
+      "name": "underlayer",
+      "minClearanceMeters": 0.008,
+      "maxClearanceMeters": 0.015,
+      "defaultClearanceMeters": 0.012
+    },
+    "2": {
+      "token": "L2",
+      "name": "outerwear",
+      "minClearanceMeters": 0.018,
+      "maxClearanceMeters": 0.03,
+      "defaultClearanceMeters": 0.023
+    },
+    "3": {
+      "token": "L3",
+      "name": "heavy_armor",
+      "minClearanceMeters": 0.032,
+      "maxClearanceMeters": 0.05,
+      "defaultClearanceMeters": 0.04
+    },
+    "4": {
+      "token": "L4",
+      "name": "drape_and_backpiece",
+      "minClearanceMeters": 0.052,
+      "maxClearanceMeters": 0.09,
+      "defaultClearanceMeters": 0.064
+    }
+  },
+  "hostSlotContracts": {
+    "upper_outfit": {
+      "hostSlot": "upper_outfit",
+      "inWave8bDistribution": true,
+      "expectedWave8bCount": 78,
+      "allowedMountSlots": ["under_top", "outer_top", "armor_chest", "shawl"],
+      "allowedLayers": [1, 2, 3, 4],
+      "maxConnectedComponents": 1,
+      "allowPairedComponents": false,
+      "envelopeM": {
+        "minWidth": 0.16,
+        "maxWidth": 0.92,
+        "minHeight": 0.14,
+        "maxHeight": 1.45,
+        "minDepth": 0.1,
+        "maxDepth": 0.65
+      }
+    },
+    "cloak_backpiece": {
+      "hostSlot": "cloak_backpiece",
+      "inWave8bDistribution": true,
+      "expectedWave8bCount": 64,
+      "allowedMountSlots": ["cape", "shawl", "back_accessory", "outer_top"],
+      "allowedLayers": [2, 3, 4],
+      "maxConnectedComponents": 1,
+      "allowPairedComponents": false,
+      "legacyAliasExemptionId": "EX-GARMENT-LEGACY-SLOT-ALIASES-W8B-001",
+      "envelopeM": {
+        "minWidth": 0.16,
+        "maxWidth": 0.86,
+        "minHeight": 0.08,
+        "maxHeight": 1.45,
+        "minDepth": 0.08,
+        "maxDepth": 0.65
+      }
+    },
+    "headwear_hat": {
+      "hostSlot": "headwear_hat",
+      "inWave8bDistribution": true,
+      "expectedWave8bCount": 49,
+      "expectedTrueHatCount": 33,
+      "expectedMisfiledHairCount": 16,
+      "allowedMountSlots": ["hair", "hat", "helmet", "crown"],
+      "allowedLayers": [1, 2, 3],
+      "maxConnectedComponents": 1,
+      "allowPairedComponents": false,
+      "forbidSleevedJacketSilhouette": true,
+      "envelopeM": {
+        "minWidth": 0.1,
+        "maxWidth": 0.48,
+        "minHeight": 0.04,
+        "maxHeight": 0.54,
+        "minDepth": 0.1,
+        "maxDepth": 0.48
+      }
+    },
+    "lower_outfit": {
+      "hostSlot": "lower_outfit",
+      "inWave8bDistribution": true,
+      "expectedWave8bCount": 41,
+      "allowedMountSlots": ["under_bottom", "outer_bottom", "skirt", "greaves"],
+      "allowedLayers": [1, 2, 3],
+      "maxConnectedComponents": 1,
+      "allowPairedComponents": true,
+      "pairedOnlyWhenMountSlots": ["greaves"],
+      "forbidSleevedJacketSilhouette": true,
+      "envelopeM": {
+        "minWidth": 0.14,
+        "maxWidth": 0.56,
+        "minHeight": 0.18,
+        "maxHeight": 1.15,
+        "minDepth": 0.1,
+        "maxDepth": 0.52
+      }
+    },
+    "waist_ornament": {
+      "hostSlot": "waist_ornament",
+      "inWave8bDistribution": true,
+      "expectedWave8bCount": 24,
+      "allowedMountSlots": ["belt", "belt.L", "belt.R", "apron"],
+      "allowedLayers": [2, 3, 4],
+      "maxConnectedComponents": 1,
+      "allowPairedComponents": false,
+      "forbidSleevedJacketSilhouette": true,
+      "envelopeM": {
+        "minWidth": 0.08,
+        "maxWidth": 0.48,
+        "minHeight": 0.04,
+        "maxHeight": 0.72,
+        "minDepth": 0.06,
+        "maxDepth": 0.42
+      }
+    },
+    "face_accessory": {
+      "hostSlot": "face_accessory",
+      "inWave8bDistribution": true,
+      "expectedWave8bCount": 19,
+      "allowedMountSlots": ["eyes", "mask", "ear.L", "ear.R", "horn.L", "horn.R"],
+      "allowedLayers": [1, 2, 3],
+      "maxConnectedComponents": 1,
+      "allowPairedComponents": true,
+      "pairedOnlyWhenMountSlots": ["ear.L", "ear.R", "horn.L", "horn.R"],
+      "forbidSleevedJacketSilhouette": true,
+      "envelopeM": {
+        "minWidth": 0.02,
+        "maxWidth": 0.34,
+        "minHeight": 0.02,
+        "maxHeight": 0.32,
+        "minDepth": 0.02,
+        "maxDepth": 0.32
+      }
+    },
+    "footwear_shoes": {
+      "hostSlot": "footwear_shoes",
+      "inWave8bDistribution": true,
+      "expectedWave8bCount": 12,
+      "allowedMountSlots": ["foot.L", "foot.R"],
+      "allowedLayers": [1, 2, 3],
+      "maxConnectedComponents": 2,
+      "allowPairedComponents": true,
+      "pairedOnlyWhenMountSlots": ["foot.L", "foot.R"],
+      "forbidSleevedJacketSilhouette": true,
+      "envelopeM": {
+        "minWidth": 0.14,
+        "maxWidth": 0.46,
+        "minHeight": 0.06,
+        "maxHeight": 0.52,
+        "minDepth": 0.12,
+        "maxDepth": 0.36
+      }
+    },
+    "gloves": {
+      "hostSlot": "gloves",
+      "inWave8bDistribution": false,
+      "expectedWave8bCount": 0,
+      "allowedMountSlots": ["glove.L", "glove.R", "bracer.L", "bracer.R"],
+      "allowedLayers": [1, 2, 3],
+      "maxConnectedComponents": 2,
+      "allowPairedComponents": true,
+      "pairedOnlyWhenMountSlots": ["glove.L", "glove.R", "bracer.L", "bracer.R"],
+      "forbidSleevedJacketSilhouette": true,
+      "neverCulls": ["HAND_L", "HAND_R"],
+      "envelopeM": {
+        "minWidth": 0.08,
+        "maxWidth": 0.72,
+        "minHeight": 0.06,
+        "maxHeight": 0.32,
+        "minDepth": 0.06,
+        "maxDepth": 0.24
+      }
+    },
+    "hair": {
+      "hostSlot": "hair",
+      "inWave8bDistribution": false,
+      "expectedWave8bCount": 0,
+      "allowedMountSlots": ["hair"],
+      "allowedLayers": [1, 2],
+      "maxConnectedComponents": 1,
+      "allowPairedComponents": false,
+      "forbidSleevedJacketSilhouette": true,
+      "neverCulls": ["HEAD"],
+      "minGridEdgePaddingVoxels": 2,
+      "envelopeM": {
+        "minWidth": 0.12,
+        "maxWidth": 0.44,
+        "minHeight": 0.08,
+        "maxHeight": 0.52,
+        "minDepth": 0.12,
+        "maxDepth": 0.44
+      }
+    }
+  },
+  "optTierContracts": {
+    "G-OPT1": {
+      "id": "G-OPT1",
+      "expectedWave8bCount": 133,
+      "requiresSplitSkirt": false,
+      "requiresXpbdCloth": false
+    },
+    "G-OPT12": {
+      "id": "G-OPT12",
+      "expectedWave8bCount": 71,
+      "requiresSplitSkirt": true,
+      "requiresXpbdCloth": false,
+      "requiredSkirtBones": ["pelvis", "skirt_F", "skirt_B"]
+    },
+    "G-OPT13": {
+      "id": "G-OPT13",
+      "expectedWave8bCount": 82,
+      "requiresSplitSkirt": false,
+      "requiresXpbdCloth": true
+    },
+    "G-OPT123": {
+      "id": "G-OPT123",
+      "expectedWave8bCount": 1,
+      "requiresSplitSkirt": true,
+      "requiresXpbdCloth": true,
+      "requiredSkirtBones": ["pelvis", "skirt_F", "skirt_B"]
+    }
+  },
+  "xpbdClothContract": {
+    "requiredFields": [
+      "id",
+      "socketId",
+      "anchorBones",
+      "anchorOffset",
+      "widthM",
+      "heightM",
+      "pinnedEdge",
+      "gridSize",
+      "thicknessM",
+      "minClearanceM",
+      "maxBackwardPenetrationM",
+      "collisionCapsules",
+      "stiffness",
+      "damping",
+      "windDrag",
+      "materialId"
+    ],
+    "forbiddenLegacyFields": [
+      "rotationY",
+      "rotY",
+      "pinnedEdgeLegacy"
+    ],
+    "requiredPinnedEdge": "top",
+    "minClearanceMeters": 0.025,
+    "maxClearanceMeters": 0.15,
+    "maxBackwardPenetrationMeters": 0,
+    "gridSizeColsRange": [6, 10],
+    "gridSizeRowsRange": [8, 12],
+    "thicknessRangeMeters": [0.004, 0.03],
+    "allowedSockets": [
+      "cape.root",
+      "belt.L",
+      "belt.R",
+      "pelvis",
+      "neck",
+      "back.high",
+      "back.low",
+      "head.crown",
+      "head.face"
+    ],
+    "allowedMaterials": [
+      "fabric",
+      "silk",
+      "fur",
+      "leather",
+      "feather"
+    ]
+  },
+  "materialPolicy": {
+    "allowedSemanticMaterials": [
+      "fabric",
+      "leather",
+      "silk",
+      "forged_metal",
+      "brass",
+      "iron",
+      "metal",
+      "fur",
+      "scale",
+      "glass",
+      "glaze",
+      "emissive_rune",
+      "timber",
+      "feather",
+      "bone"
+    ],
+    "forbiddenMaterials": [
+      "matte_voxel",
+      "unknown_solid",
+      "plaster",
+      "ashlar",
+      "stone",
+      "soil",
+      "sand",
+      "thatch"
+    ]
+  },
+  "permanentProtectedBodyRegions": [
+    "HEAD",
+    "NECK",
+    "HAND_L",
+    "HAND_R"
+  ],
+  "antiCloneAndTopologyGates": {
+    "exactColorBlindOccupancySha256": {
+      "stripColor": true,
+      "stripMaterialId": true,
+      "normalizeOrigin": true,
+      "minWaveUniqueRatio": 0.9,
+      "globalDeliveryUniqueRatio": 1.0,
+      "maxGlobalDuplicatePairs": 0,
+      "forbidTwoColorIdenticalMesh": true
+    },
+    "coarseNormalizedOccupancyCosine": {
+      "gridDims": [6, 6, 6],
+      "maxCosineSimilarity": 0.985,
+      "blocksOneVoxelSaltCheats": true
+    },
+    "normalizedAstTokenNgramJaccard": {
+      "shingleSize": 10,
+      "maxJaccardSimilarity": 0.75,
+      "maxStyleBranchCountPerStandaloneFile": 4,
+      "bansCopyPastedUberTemplates": true
+    },
+    "pilotMultiViewAntiClone": {
+      "normalizedVoxelIoUReviewThreshold": 0.97,
+      "sixViewSilhouetteIoUReviewThreshold": 0.98,
+      "sixViewCountRequired": 4
+    },
+    "connectedComponents26": {
+      "connectivity": 26,
+      "singlePieceMaxComponents": 1,
+      "pairedPieceMaxComponents": 2,
+      "pairedMinSecondaryMassRatio": 0.15,
+      "pairedMinSecondaryVoxels": 8,
+      "zeroFloatingDebris": true
+    },
+    "silhouetteChecks": {
+      "wrongSlotJacket": {
+        "minWidthMeters": 0.44,
+        "minHeightMeters": 0.36,
+        "minTopToMidWidthRatio": 1.25,
+        "minLateralWingExtensionMeters": 0.16
+      },
+      "hollowPipeMouthSleeves": {
+        "minLateralExtensionRatio": 0.72,
+        "maxHollowEndCapRingRatio": 0.65
+      },
+      "hairAntiWaffleAndCheckerboard": {
+        "minGridEdgePaddingVoxels": 2,
+        "maxColorCheckerboardRatio": 0.38,
+        "maxForeheadWaffleAlternationRatio": 0.35
+      },
+      "visorRearStrap": {
+        "minWrapDepthVoxels": 12,
+        "maxRearBandGapVoxels": 1
+      },
+      "closedTrouserCrotch": {
+        "minCrotchBridgeRows": 2,
+        "minCenterBridgeFillRatio": 0.35
+      },
+      "opt2SplitSkirt": {
+        "minSideSlitOpenRowRatio": 0.35,
+        "minFrontBackPanelVoxels": 16
+      },
+      "footwearAnatomicalLast": {
+        "maxBrickFillRatio": 0.85,
+        "minInstepOrToeTaperDiffVoxels": 2
+      },
+      "fakeHatCavity": {
+        "maxLowerCoreSolidFillRatio": 0.8,
+        "minHatHeightMeters": 0.04
+      }
+    }
+  },
+  "wave8bDeliveryScope": {
+    "waveId": "Wave-8B",
+    "expectedTotal": 287,
+    "intakeVerificationStatus": "unverified",
+    "expectedByHostSlot": {
+      "upper_outfit": 78,
+      "cloak_backpiece": 64,
+      "headwear_hat": 49,
+      "lower_outfit": 41,
+      "waist_ornament": 24,
+      "face_accessory": 19,
+      "footwear_shoes": 12
+    },
+    "expectedHeadwearTrueHatCount": 33,
+    "expectedHeadwearMisfiledHairCount": 16,
+    "expectedByOptTier": {
+      "G-OPT1": 133,
+      "G-OPT12": 71,
+      "G-OPT13": 82,
+      "G-OPT123": 1
+    },
+    "expectedSplitSkirtCount": 72,
+    "expectedXpbdClothCount": 83,
+    "crossRaceFitMatrix": {
+      "garments": 287,
+      "playableRaces": 17,
+      "statureTiers": 3,
+      "baseCombinations": 4879,
+      "fullCombinations": 14637
+    }
+  },
+  "rules": [
+    {
+      "ruleId": "GARMENT.ANTI_CLONE.EXACT_3D_HASH_WAVE_MIN",
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "metric": "wave_unique_shape_ratio",
+      "min": 0.9,
+      "max": 1,
+      "unit": "ratio",
+      "description": "Color-blind exact 3D occupancy SHA-256 uniqueness must be >= 90% within every production wave."
+    },
+    {
+      "ruleId": "GARMENT.ANTI_CLONE.EXACT_3D_HASH_GLOBAL_ZERO_DUP",
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "metric": "global_duplicate_shape_count",
+      "equals": 0,
+      "unit": "count",
+      "description": "Color-blind exact 3D occupancy SHA-256 must be 100% unique across global delivery with zero cross-wave duplicates."
+    },
+    {
+      "ruleId": "GARMENT.ANTI_CLONE.COARSE_6X6X6_COSINE_MAX",
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "metric": "coarse_6x6x6_cosine",
+      "min": 0,
+      "max": 0.985,
+      "unit": "ratio",
+      "description": "Coarse 6x6x6 normalized occupancy cosine similarity between any two garments must stay <= 0.985 to block 1-voxel-salt cheats."
+    },
+    {
+      "ruleId": "GARMENT.ANTI_CLONE.AST_10GRAM_JACCARD_MAX",
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "metric": "ast_10gram_jaccard",
+      "min": 0,
+      "max": 0.75,
+      "unit": "ratio",
+      "description": "Normalized AST/token 10-gram Jaccard similarity between any two garment source modules must stay strictly < 0.75."
+    },
+    {
+      "ruleId": "GARMENT.ANTI_CLONE.NO_UBER_TEMPLATE_BRANCHES",
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "description": "Standalone garment modules must not embed copy-pasted if (style === ...) uber-template macro ladders."
+    },
+    {
+      "ruleId": "GARMENT.ANTI_CLONE.NO_TWO_COLOR_IDENTICAL_MESH",
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "description": "Two garments with identical 3D occupancy geometry differing only in RGB palette or material colors are rejected."
+    },
+    {
+      "ruleId": "GARMENT.TOPOLOGY.CONNECTED_COMPONENTS_SINGLE",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "metric": "single_piece_components",
+      "equals": 1,
+      "unit": "count",
+      "description": "Single-piece garments, hair, visors, hats, coats, aprons, belts, and capes must have exactly 1 26-connected component."
+    },
+    {
+      "ruleId": "GARMENT.TOPOLOGY.CONNECTED_COMPONENTS_PAIRED",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "metric": "paired_piece_components",
+      "min": 1,
+      "max": 2,
+      "unit": "count",
+      "description": "Only paired footwear, gloves, earrings, horns, and greaves may have up to 2 balanced 26-connected components."
+    },
+    {
+      "ruleId": "GARMENT.TOPOLOGY.ZERO_FLOATING_DEBRIS",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "description": "Detached floating voxel debris, unanchored straps, or micro-fragments are strictly rejected across all garment slots."
+    },
+    {
+      "ruleId": "GARMENT.SILHOUETTE.NO_WRONG_SLOT_JACKET",
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "description": "Rejects sleeved torso jackets masquerading as headwear, face accessories, footwear, kilts, waist ornaments, or capes."
+    },
+    {
+      "ruleId": "GARMENT.SILHOUETTE.FAKE_HAT_HOLLOW_CAVITY",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "description": "Hats and helmets must provide a real hollow head cavity rather than a solid block or flat pancake disk."
+    },
+    {
+      "ruleId": "GARMENT.SILHOUETTE.NO_HOLLOW_PIPE_MOUTH_SLEEVES",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "description": "Upper-outfit coats must sculpt contoured draped sleeves rather than rigid horizontal hollow pipe-mouth tubes glued onto sides."
+    },
+    {
+      "ruleId": "GARMENT.SILHOUETTE.VISOR_REAR_STRAP_CONTINUOUS",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "description": "Wrap-around visors, goggles, and masks must maintain continuous unbroken rear straps."
+    },
+    {
+      "ruleId": "GARMENT.SILHOUETTE.APRON_STRAPS_CONTINUOUS",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "description": "Aprons, bibs, and overalls must connect upper bibs to waistbands via continuous unbroken straps."
+    },
+    {
+      "ruleId": "GARMENT.SILHOUETTE.HAIR_NO_WAFFLE_OR_CHECKERBOARD",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "description": "Hairstyles must never exhibit checkerboard voxel shading or perforated waffle-grid forehead visors."
+    },
+    {
+      "ruleId": "GARMENT.OPT2.SPLIT_SKIRT_REAL_SIDE_SLITS",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "pelvis_skirt_secondary_rig",
+      "description": "Opt 2 split skirts must carve real open lateral slits separating front and back panels instead of closed tubular cylinders."
+    },
+    {
+      "ruleId": "GARMENT.OPT3.XPBD_ALL_REQUIRED_FIELDS",
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "xpbd_cloth_solver",
+      "description": "Opt 3 clothParts[] must supply all 16 fields with widthM, heightM, anchorOffset, minClearanceM >= 0.025, maxBackwardPenetrationM === 0, and pinnedEdge === top."
+    },
+    {
+      "ruleId": "GARMENT.LAYERS.SHELL_OFFSET_IN_BAND",
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "wearable_fitter_and_avatar_mount",
+      "description": "Garment shellOffsetMeters must fall strictly inside its declared concentric shell layer band (L1..L4)."
+    },
+    {
+      "ruleId": "GARMENT.BODY_MASK.PROTECTED_REGIONS_UNTOUCHED",
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "body_mask_culler",
+      "description": "HEAD, NECK, HAND_L, and HAND_R must never be listed in coverageMask and must stay protected in preserveMask."
+    },
+    {
+      "ruleId": "GARMENT.WAVE8B.UNVERIFIED_UNTIL_DELIVERY_AUDITED",
+      "gate": "S0",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "description": "Wave-8B expected 287-garment distribution stays unverified until actual delivery arrives and passes all 5 anti-clone and topology gates."
+    }
+  ]
+}

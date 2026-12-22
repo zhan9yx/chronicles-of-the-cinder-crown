@@ -1,0 +1,450 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "ownerWp": "WP-AC07",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "categories": [
+    "humanoid_body",
+    "humanoid_head",
+    "humanoid_npc"
+  ],
+  "standards": {
+    "humanoid.body": {
+      "standardId": "humanoid.body",
+      "standardVersion": "1.0.0",
+      "category": "humanoid_body",
+      "tier": "tier_c_flagship",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "lodSteps": [1, 2, 4],
+      "targetLod0Vertices": [65000, 135000],
+      "maxVerticesLod0": 135000,
+      "galleryMaxVerticesLod0": 160000,
+      "bareUnderTunicRequired": true,
+      "forbidHardWeldedOuterEquipment": true,
+      "rigVersion": "avatar20_face5_v2"
+    },
+    "humanoid.head": {
+      "standardId": "humanoid.head",
+      "standardVersion": "1.0.0",
+      "category": "humanoid_head",
+      "tier": "tier_c_flagship",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "lodSteps": [1, 2, 4],
+      "maxVerticesLod0": 45000,
+      "requiredSeamContracts": [
+        "neckSeamRing",
+        "hairlineAnchor",
+        "eyeSockets",
+        "expressionSpec"
+      ],
+      "rigVersion": "avatar20_face5_v2"
+    },
+    "humanoid.npc.tier_c": {
+      "standardId": "humanoid.npc.tier_c",
+      "standardVersion": "1.0.0",
+      "category": "humanoid_npc",
+      "tier": "tier_c_flagship",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "lodSteps": [1, 2, 4],
+      "targetLod0Vertices": [95000, 130000],
+      "maxVerticesLod0": 135000,
+      "galleryMaxVerticesLod0": 160000,
+      "allowBakedSignatureOutfit": true,
+      "rigVersion": "avatar20_face5_v2"
+    },
+    "humanoid.npc.tier_b": {
+      "standardId": "humanoid.npc.tier_b",
+      "standardVersion": "1.0.0",
+      "category": "humanoid_npc",
+      "tier": "tier_b_crowd",
+      "maxVoxelSizeMeters": 0.012,
+      "minVoxelSizeMeters": 0.005,
+      "lodSteps": [1, 2, 4],
+      "targetLod0Vertices": [65000, 75000],
+      "maxVerticesLod0": 80000,
+      "allowBakedSignatureOutfit": true,
+      "rigVersion": "avatar20_face5_v2"
+    }
+  },
+  "anatomyCoreContract": {
+    "coreModule": "ReusableHumanoidAnatomyCore",
+    "status": "approved_frozen",
+    "approvedAt": "2026-12-22",
+    "voxelSizeMeters": 0.01,
+    "tierBMaxVoxelSizeMeters": 0.012,
+    "referenceStatureMeters": 1.76,
+    "standardHumanStatureRangeMeters": [1.68, 1.86],
+    "playableRaceStatureRangeMeters": [1.0, 2.25],
+    "footPlaneY": 0,
+    "bodyScaleTiers": [0.88, 1.0, 1.14],
+    "headRatio": {
+      "target": 7.1,
+      "min": 6.4,
+      "max": 7.8,
+      "smallRaceMin": 4.4,
+      "stoutRaceMin": 5.2
+    },
+    "sculptedNeck": {
+      "maxWidthMeters": 0.12,
+      "targetWidthMeters": 0.11,
+      "minWidthMeters": 0.06,
+      "sampleHeightMeters": 1.46,
+      "minClearHeightMeters": 0.055,
+      "forbidSwallowedNeck": true
+    },
+    "anatomicalCrotch": {
+      "minClearanceMeters": 0.8,
+      "targetClearanceMeters": 0.83,
+      "maxClearanceMeters": 1.05,
+      "minRatioToStature": 0.44,
+      "forbidDiaperCrotch": true
+    },
+    "torsoDepth": {
+      "minDepthMeters": 0.3,
+      "targetDepthMeters": 0.32,
+      "maxDepthMeters": 0.65,
+      "forbidFlatCardboardProfile": true
+    },
+    "loftingPolicy": {
+      "forbidOmittedRyTaperedSpine": true,
+      "maxVerticalSliceThicknessVoxels": 1.2,
+      "requirePerpendicularLimbSweep": true
+    },
+    "hands": {
+      "fiveFingerArticulated": true,
+      "thumbPlusFourDigits": true
+    },
+    "topology": {
+      "connectivity": 26,
+      "bareBaseMaxComponents": 1,
+      "zeroFloatingVoxels": true
+    },
+    "referenceLandmarksM": {
+      "soleY": 0,
+      "ankleY": 0.095,
+      "calfPeakY": 0.31,
+      "kneeY": 0.475,
+      "crotchY": 0.835,
+      "pelvisY": 0.9,
+      "waistY": 1.025,
+      "chestPeakY": 1.28,
+      "shoulderY": 1.338,
+      "clavicleY": 1.434,
+      "neckBaseY": 1.425,
+      "chinY": 1.498,
+      "eyeCenterY": 1.608,
+      "headCrownY": 1.738,
+      "hairCrownY": 1.768,
+      "faceFrontZ": 0.1
+    },
+    "steppeBenchmark": {
+      "flagshipEntryId": "c2_rc_race_steppe_nomad_human",
+      "baseLod0Vertices": 68832,
+      "baseDimensionsMeters": [0.63, 1.78, 0.32],
+      "silhouetteIouMin": 0.96,
+      "maxPivotDriftMeters": 0.0001,
+      "approvedPlans": {
+        "steppe_plan_a_classic_deel": {
+          "lod0Vertices": 118808,
+          "distinctColors": 185,
+          "modularParts": [
+            "steppe_deel_inner",
+            "steppe_deel_outer",
+            "steppe_deel_belt",
+            "steppe_deel_boots",
+            "steppe_fur_felt_hat",
+            "steppe_deel_accessories"
+          ]
+        },
+        "steppe_plan_b_falconer_light_armor": {
+          "lod0Vertices": 130096,
+          "distinctColors": 228,
+          "modularParts": [
+            "steppe_falconer_inner",
+            "steppe_falconer_breeches",
+            "steppe_falconer_vest",
+            "steppe_falconer_cap",
+            "steppe_falconer_halfcape",
+            "steppe_falconer_bracers",
+            "steppe_falconer_boots"
+          ]
+        }
+      }
+    }
+  },
+  "revC3HeadAndEyes": {
+    "standardName": "Rev C3 Non-Skull Full-Cheek + 4x2 Option B Eyes",
+    "dualExponentCheeks": {
+      "jawExpFrontRange": [2.5, 3.45],
+      "midfaceExpFrontRange": [3.45, 3.7],
+      "crownExpFrontRange": [2.05, 3.65],
+      "expBack": 2.05,
+      "forbidConcaveSkullCheeks": true,
+      "forbidPointedSkullChin": true
+    },
+    "optionBEyes": {
+      "recessDepthV": 1,
+      "eyeWidthV": 4,
+      "eyeHeightV": 2,
+      "bridgeHalfV": 2,
+      "solidOpaqueBackingDepthV": 2,
+      "irisMinRelativeLuminance": 0.35,
+      "pupilMaxFillRatio": 0.62,
+      "forbid2vDeepSkullPit": true,
+      "forbid5x4DisneyEye": true,
+      "forbidDarkGoggleFrameBan2": true,
+      "forbidSmoothPrimitives": true,
+      "forbidDuplicateEyes": true,
+      "forbidMetadataOnlyDummyEyes": true
+    },
+    "semanticMaterialChannels": {
+      "eye_cornea": 30,
+      "eyelid_skin": 31,
+      "skin_living": 32
+    },
+    "skinCraft": {
+      "blendBaseRange": [0.88, 0.94],
+      "forbidBlackNostrilHoles": true,
+      "forbidPlasterCheekBlotches": true,
+      "forbidExteriorPinkGumBleedBan1": true,
+      "forbidDetachedBoxJawGap": true
+    },
+    "shutterBlink": {
+      "shutterMode": "flush_upper_shutter",
+      "states": ["open", "half", "closed"],
+      "openMinThreshold": 0.75,
+      "halfMinThreshold": 0.25,
+      "zeroClosedIrisLeak": true,
+      "singleConnectedHeadMesh": true
+    },
+    "expressionSpecContract": {
+      "version": 1,
+      "rigTarget": "humanoid_face",
+      "canonicalMouthPosesCount": 9,
+      "canonicalPresetsCount": 12,
+      "extendedPresetsTarget": 17,
+      "browQuantizeConnectivity": "adjacent_dy_le_1",
+      "browMaxReliefZV": 2,
+      "forbidCouplingKeys": [
+        "eyeSockets",
+        "motionFit",
+        "gait",
+        "locomotion",
+        "footsteps"
+      ]
+    }
+  },
+  "rigAndMaskContract": {
+    "rigVersion": "avatar20_face5_v2",
+    "playableRaceCount": 17,
+    "bodyBones": [
+      "root",
+      "pelvis",
+      "spine",
+      "chest",
+      "neck",
+      "head",
+      "shoulder.L",
+      "shoulder.R",
+      "upperArm.L",
+      "upperArm.R",
+      "forearm.L",
+      "forearm.R",
+      "hand.L",
+      "hand.R",
+      "thigh.L",
+      "thigh.R",
+      "shin.L",
+      "shin.R",
+      "foot.L",
+      "foot.R"
+    ],
+    "facialBones": [
+      "jaw",
+      "eyelid.L",
+      "eyelid.R",
+      "brow.L",
+      "brow.R"
+    ],
+    "baseSockets": [
+      "grip.L",
+      "grip.R",
+      "belt.L",
+      "belt.R",
+      "back.high",
+      "back.low",
+      "cape.root",
+      "head.crown",
+      "head.face"
+    ],
+    "extensionAnchors": [
+      "head.scalp",
+      "head.beard",
+      "head.ear.L",
+      "head.ear.R",
+      "head.horn.L",
+      "head.horn.R",
+      "face.cheek.L",
+      "face.cheek.R"
+    ],
+    "bodyRegions": [
+      "HEAD",
+      "CHEST",
+      "BACK",
+      "ABDOMEN",
+      "PELVIS",
+      "UPPER_ARM_L",
+      "UPPER_ARM_R",
+      "FOREARM_L",
+      "FOREARM_R",
+      "THIGH_L",
+      "THIGH_R",
+      "SHIN_L",
+      "SHIN_R",
+      "NECK",
+      "HAND_L",
+      "HAND_R",
+      "FOOT_L",
+      "FOOT_R"
+    ],
+    "permanentlyProtectedBodyRegions": [
+      "HEAD",
+      "NECK",
+      "HAND_L",
+      "HAND_R"
+    ],
+    "perInstancePaletteChannels": [
+      "skin_base",
+      "skin_warm",
+      "skin_shadow",
+      "hair_base",
+      "hair_highlight",
+      "iris_dark",
+      "iris_bright",
+      "brow",
+      "beard",
+      "tattoo",
+      "scar",
+      "fabric_primary",
+      "fabric_trim",
+      "leather",
+      "metal"
+    ]
+  },
+  "rules": [
+    {
+      "ruleId": "HUMANOID.ANATOMY.HEAD_RATIO_RANGE",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "character_assembler_v2",
+      "metric": "head_ratio",
+      "min": 6.4,
+      "max": 7.8,
+      "unit": "ratio",
+      "description": "Standard ReusableHumanoidAnatomyCore human proportions target 7.1 heads tall within [6.4, 7.8]."
+    },
+    {
+      "ruleId": "HUMANOID.ANATOMY.SCULPTED_NECK_MAX",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "character_assembler_v2",
+      "metric": "neck_width",
+      "min": 0.06,
+      "max": 0.12,
+      "unit": "m",
+      "description": "Sculpted neck width at collarbone-to-jawline transition must stay <= 0.12 m with zero ry=rx swallowed neck."
+    },
+    {
+      "ruleId": "HUMANOID.ANATOMY.CROTCH_CLEARANCE_MIN",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "character_assembler_v2",
+      "metric": "crotch_clearance",
+      "min": 0.8,
+      "max": 1.05,
+      "unit": "m",
+      "description": "Standard humanoid anatomical crotch clearance must be >= 0.80 m (target 0.83 m) with zero diaper crotch."
+    },
+    {
+      "ruleId": "HUMANOID.ANATOMY.TORSO_DEPTH_MIN",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "character_assembler_v2",
+      "metric": "torso_depth",
+      "min": 0.3,
+      "max": 0.65,
+      "unit": "m",
+      "description": "Adult humanoid front-to-back torso depth must be >= 0.30 m to forbid flat cardboard profiles."
+    },
+    {
+      "ruleId": "HUMANOID.ANATOMY.ZERO_FLOATING_DEBRIS",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "character_assembler_v2",
+      "metric": "bare_base_components",
+      "equals": 1,
+      "unit": "count",
+      "description": "Bare humanoid anatomy base must form a single 26-connected voxel volume with zero floating debris."
+    },
+    {
+      "ruleId": "HUMANOID.ANATOMY.BARE_UNDER_TUNIC_NO_WELDED_GEAR",
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "character_assembler_v2",
+      "description": "Playable humanoid bases must sculpt a bare/under-tunic body without hard-welded cloaks, weapons, or quivers."
+    },
+    {
+      "ruleId": "HUMANOID.REV_C3.OPTION_B_4X2_EYES",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "humanoid_head_module",
+      "description": "Rev C3 heads must sculpt real 1v-recessed 4x2 Option B eye_cornea (30) and flush eyelid_skin (31) voxels with iris luminance >= 0.35."
+    },
+    {
+      "ruleId": "HUMANOID.REV_C3.DUAL_EXPONENT_CHEEKS",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "humanoid_head_module",
+      "description": "Rev C3 head lofting must preserve full dual-exponent cheeks (midface expFront ~ 3.55-3.6, expBack ~ 2.05) with zero concave skull hollowing."
+    },
+    {
+      "ruleId": "HUMANOID.REV_C3.SKIN_MATERIAL_CHANNELS",
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "humanoid_head_module",
+      "description": "Humanoid heads must declare canonical semantic channels eye_cornea (30), eyelid_skin (31), and skin_living (32)."
+    },
+    {
+      "ruleId": "HUMANOID.REV_C3.ORAL_AND_GOGGLE_BAN",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "humanoid_head_module",
+      "description": "Forbids BAN #1 exterior pink gum bleed, BAN #2 dark protruding goggle frames, 5x4 Disney eyes, 2v skull pits, and detached box jaws."
+    },
+    {
+      "ruleId": "HUMANOID.RIG.BONES_20_PLUS_5",
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "character_assembler_v2",
+      "description": "Humanoid skeletons must declare all 20 canonical dot-camelCase body bones plus 5 facial bones without mixed legacy snake_case."
+    },
+    {
+      "ruleId": "HUMANOID.RIG.SOCKETS_9_PLUS_8",
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "character_assembler_v2",
+      "description": "Humanoid rigs must expose the 9 canonical base sockets and support the 8 versioned pure-data extension anchors."
+    },
+    {
+      "ruleId": "HUMANOID.BODY_MASK.PROTECTED_4_ZONES",
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "body_mask_culler",
+      "description": "Humanoid 18-zone bodyMask must permanently protect HEAD, NECK, HAND_L, and HAND_R from culling."
+    }
+  ]
+}

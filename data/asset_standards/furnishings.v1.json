@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "ruleFile": "furnishings.v1.json",
+  "ownerWp": "WP-AC06",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "categories": [
+    "furnishing"
+  ],
+  "humanReferenceHeightMeters": 1.75,
+  "ergonomicScaleBounds": {
+    "chairOrBenchSeatHeightMeters": {
+      "target": 0.45,
+      "recommended": [0.42, 0.48],
+      "hardMin": 0.38,
+      "hardMax": 0.52,
+      "rejectToyStoolBelow": 0.3
+    },
+    "tableOrDeskSurfaceHeightMeters": {
+      "target": 0.75,
+      "recommended": [0.72, 0.8],
+      "hardMin": 0.68,
+      "hardMax": 0.85,
+      "rejectGiantTableAbove": 1.05
+    },
+    "bedLengthMeters": {
+      "recommended": [1.95, 2.2],
+      "hardMin": 1.85
+    },
+    "cabinetOrBookshelfHeightMeters": {
+      "recommended": [1.6, 2.4],
+      "hardMin": 0.7,
+      "hardMax": 3.2
+    },
+    "rugFlatOrientation": {
+      "maxHeightMeters": 0.08,
+      "maxHeightToShortSideRatio": 0.15,
+      "rolledStateTag": "rolled"
+    },
+    "generalBoundsMeters": {
+      "minLongestSpan": 0.35,
+      "maxLongestSpan": 4.0
+    },
+    "supportSurfaceClearHeadroomMeters": 0.25,
+    "approachFrontClearanceMeters": 0.3
+  },
+  "standards": {
+    "furnishing.interior": {
+      "standardId": "furnishing.interior",
+      "category": "furnishing",
+      "maxVoxelSizeMeters": 0.02,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [32, 28, 32],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 210000,
+      "galleryMaxVerticesLod0": 250000,
+      "maxDrawCalls": 4,
+      "requireInteractionSocketTriplets": true,
+      "requireSupportRectsForTables": true,
+      "requireDryFluidContainers": true,
+      "forbidStaticBakedWater": true,
+      "forbidMatteVoxelFallback": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "FURNISHING.SEAT_HEIGHT_ERGONOMICS",
+        "FURNISHING.TABLE_SURFACE_HEIGHT",
+        "FURNISHING.BED_MIN_LENGTH",
+        "FURNISHING.INTERACTION_ANCHOR_TRIPLETS",
+        "FURNISHING.RUG_FLAT_ORIENTATION",
+        "FURNISHING.SUPPORT_SURFACE_CLUTTER_META",
+        "FURNISHING.DRY_BASIN_CONTAINER",
+        "FURNISHING.ZERO_FLOATING_VOXELS",
+        "FURNISHING.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "ruleId": "FURNISHING.SEAT_HEIGHT_ERGONOMICS",
+      "standardIds": [
+        "furnishing.interior"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "furnishing_standard_gate",
+      "checkId": "furnishing_ergonomic_scale",
+      "metric": "seat_height",
+      "min": 0.38,
+      "max": 0.52,
+      "unit": "m",
+      "description": "Chairs, benches, and stools must place seat surfaces in [0.38, 0.52] m (target 0.45 m) for 1.75 m human seating."
+    },
+    {
+      "ruleId": "FURNISHING.TABLE_SURFACE_HEIGHT",
+      "standardIds": [
+        "furnishing.interior"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "furnishing_standard_gate",
+      "checkId": "furnishing_table_surface_height",
+      "metric": "table_surface_height",
+      "min": 0.68,
+      "max": 0.85,
+      "unit": "m",
+      "description": "Tables, counters, desks, and workbenches must set tabletop surfaceTopY in [0.68, 0.85] m (target 0.72-0.80 m)."
+    },
+    {
+      "ruleId": "FURNISHING.BED_MIN_LENGTH",
+      "standardIds": [
+        "furnishing.interior"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "furnishing_standard_gate",
+      "checkId": "furnishing_bed_length",
+      "metric": "bed_length",
+      "min": 1.85,
+      "unit": "m",
+      "description": "Beds and sleeping cots must provide sleeping length >= 1.85 m (target 1.95-2.20 m) for a 1.75 m human."
+    },
+    {
+      "ruleId": "FURNISHING.INTERACTION_ANCHOR_TRIPLETS",
+      "standardIds": [
+        "furnishing.interior"
+      ],
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "atomic_interaction_runtime",
+      "checkId": "furnishing_interaction_sockets",
+      "description": "Interactive furnishings must declare furnishingMeta.interactionSockets with finite approachLocal, contactLocal, and exitLocal triplets referenced by atomicSpec."
+    },
+    {
+      "ruleId": "FURNISHING.RUG_FLAT_ORIENTATION",
+      "standardIds": [
+        "furnishing.interior"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "furnishing_standard_gate",
+      "checkId": "furnishing_rug_orientation",
+      "metric": "rug_height",
+      "max": 0.08,
+      "unit": "m",
+      "description": "Floor rugs and mats must lie flat in the XZ plane (height <= 0.08 m and <= 15% of short side) unless explicitly marked rolled."
+    },
+    {
+      "ruleId": "FURNISHING.SUPPORT_SURFACE_CLUTTER_META",
+      "standardIds": [
+        "furnishing.interior"
+      ],
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "furnishing_standard_gate",
+      "checkId": "furnishing_support_surface_meta",
+      "description": "Clutter-supporting tables, counters, desks, and shelves must declare valid surfaceTopY and supportRects within horizontal footprint."
+    },
+    {
+      "ruleId": "FURNISHING.DRY_BASIN_CONTAINER",
+      "standardIds": [
+        "furnishing.interior"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "seed_fluid_physics_solver",
+      "checkId": "dry_fluid_container_no_static_water",
+      "description": "Washstands, tubs, troughs, and basins must sculpt dry closed-wall cavities with fluidContainers (initialMass: 0) and zero baked static blue water."
+    },
+    {
+      "ruleId": "FURNISHING.ZERO_FLOATING_VOXELS",
+      "standardIds": [
+        "furnishing.interior"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "furnishing_standard_gate",
+      "checkId": "connected_26_floating_voxel_hygiene",
+      "metric": "floating_voxels",
+      "max": 0,
+      "unit": "count",
+      "description": "26-connected voxel topology must contain zero floating disconnected voxels."
+    },
+    {
+      "ruleId": "FURNISHING.ANTI_CLONE_WAVE_UNIQUENESS",
+      "standardIds": [
+        "furnishing.interior"
+      ],
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "category_anti_clone_gate",
+      "checkId": "wave_anti_clone_uniqueness",
+      "metric": "wave_unique_shape_ratio",
+      "min": 0.9,
+      "unit": "ratio",
+      "description": "Furnishing waves must achieve >= 90% unique color-blind 3D occupancy hashes and zero recolor-only template clones."
+    }
+  ]
+}

@@ -1,0 +1,752 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "ruleFile": "creatures.v1.json",
+  "ownerWp": "WP-AC06",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "categories": [
+    "quadruped",
+    "wildlife",
+    "mount",
+    "avian",
+    "aquatic",
+    "monster",
+    "creature",
+    "fauna",
+    "pet"
+  ],
+  "humanReferenceHeightMeters": 1.75,
+  "creatureReferenceHeightMeters": 1.8,
+  "quadrupedAnatomyV2Lock": {
+    "coreModule": "QuadrupedAnatomyCore",
+    "status": "approved_frozen",
+    "approvedAt": "2026-12-22",
+    "benchmarkDocument": "QUADRUPED_ANATOMY_V2_BENCHMARK.md",
+    "requiredPrimitives": [
+      "loftAnatomical",
+      "sweepFrenetTube",
+      "sculptQuadrupedLimb",
+      "sculptQuadrupedHoof",
+      "sculptOptionBLateralEyes"
+    ],
+    "forbidPureEllipsoidRingLoft": true,
+    "forbidSteepNeckWorldZSlice": true,
+    "steepNeckAngleRangeDeg": [50, 75],
+    "minCannonVoxelsByClass": {
+      "equine_bovid_camelid": 8,
+      "medium_large_quadruped": 6,
+      "small_mammal": 5
+    },
+    "toothpickLimbRejectAtOrBelowVoxels": 4,
+    "flagshipBenchmarks": {
+      "c6_mnt_dapple_saddle_horse": {
+        "speciesClass": "horse",
+        "voxelSizeMeters": 0.014,
+        "withersHeightMeters": 1.568,
+        "bellyToWithersRatio": 0.5,
+        "cannonBoneVoxels": 9,
+        "lod0Vertices": 206744,
+        "lod1Vertices": 58840
+      },
+      "c2_fauna_forest_sika_deer": {
+        "speciesClass": "sika_deer",
+        "voxelSizeMeters": 0.011,
+        "withersHeightMeters": 0.957,
+        "bellyToWithersRatio": 0.529,
+        "cannonBoneVoxels": 7,
+        "lod0Vertices": 115488,
+        "lod1Vertices": 34268
+      },
+      "c2_fauna_highland_wool_sheep": {
+        "speciesClass": "sheep",
+        "voxelSizeMeters": 0.011,
+        "withersHeightMeters": 0.792,
+        "bellyToWithersRatio": 0.403,
+        "cannonBoneVoxels": 8,
+        "lod0Vertices": 148148,
+        "lod1Vertices": 40068
+      }
+    }
+  },
+  "realWorldSpeciesScales": {
+    "horse": {
+      "withersMeters": [1.45, 1.65],
+      "targetWithersMeters": [1.5, 1.62],
+      "bellyToWithersRatio": [0.46, 0.55],
+      "cannonWidthMeters": [0.1, 0.14],
+      "minCannonVoxels": 8,
+      "limbClass": "equine_bovid_camelid",
+      "eyeFacing": "lateral",
+      "restPolicy": "standing_doze_primary"
+    },
+    "sika_deer": {
+      "withersMeters": [0.85, 1.05],
+      "bellyToWithersRatio": [0.5, 0.58],
+      "minCannonVoxels": 6,
+      "limbClass": "medium_large_quadruped",
+      "eyeFacing": "lateral",
+      "restPolicy": "sternal_rest"
+    },
+    "stag": {
+      "withersMeters": [1.25, 1.4],
+      "bellyToWithersRatio": [0.48, 0.58],
+      "minCannonVoxels": 6,
+      "limbClass": "medium_large_quadruped",
+      "eyeFacing": "lateral",
+      "restPolicy": "sternal_rest"
+    },
+    "moose_elk": {
+      "withersMeters": [1.45, 1.6],
+      "bellyToWithersRatio": [0.48, 0.58],
+      "minCannonVoxels": 8,
+      "limbClass": "equine_bovid_camelid",
+      "eyeFacing": "lateral",
+      "restPolicy": "sternal_rest"
+    },
+    "sheep": {
+      "withersMeters": [0.72, 0.85],
+      "bellyToWithersRatio": [0.38, 0.46],
+      "minCannonVoxels": 6,
+      "limbClass": "medium_large_quadruped",
+      "eyeFacing": "lateral",
+      "restPolicy": "sternal_rest"
+    },
+    "ram": {
+      "withersMeters": [0.9, 1.15],
+      "bellyToWithersRatio": [0.4, 0.5],
+      "minCannonVoxels": 6,
+      "limbClass": "medium_large_quadruped",
+      "eyeFacing": "lateral",
+      "restPolicy": "sternal_rest"
+    },
+    "goat": {
+      "withersMeters": [0.65, 0.8],
+      "bellyToWithersRatio": [0.42, 0.54],
+      "minCannonVoxels": 6,
+      "limbClass": "medium_large_quadruped",
+      "eyeFacing": "lateral",
+      "restPolicy": "sternal_rest"
+    },
+    "cattle": {
+      "withersMeters": [1.35, 1.55],
+      "bellyToWithersRatio": [0.42, 0.52],
+      "minCannonVoxels": 8,
+      "limbClass": "equine_bovid_camelid",
+      "eyeFacing": "lateral",
+      "restPolicy": "sternal_rest"
+    },
+    "yak": {
+      "withersMeters": [1.5, 1.7],
+      "bellyToWithersRatio": [0.38, 0.5],
+      "minCannonVoxels": 8,
+      "limbClass": "equine_bovid_camelid",
+      "eyeFacing": "lateral",
+      "restPolicy": "sternal_rest"
+    },
+    "donkey": {
+      "withersMeters": [0.95, 1.15],
+      "bellyToWithersRatio": [0.45, 0.55],
+      "minCannonVoxels": 8,
+      "limbClass": "equine_bovid_camelid",
+      "eyeFacing": "lateral",
+      "restPolicy": "standing_doze_primary"
+    },
+    "mule": {
+      "withersMeters": [1.25, 1.4],
+      "bellyToWithersRatio": [0.46, 0.55],
+      "minCannonVoxels": 8,
+      "limbClass": "equine_bovid_camelid",
+      "eyeFacing": "lateral",
+      "restPolicy": "standing_doze_primary"
+    },
+    "camel": {
+      "withersMeters": [1.8, 2.0],
+      "bellyToWithersRatio": [0.48, 0.58],
+      "minCannonVoxels": 8,
+      "limbClass": "equine_bovid_camelid",
+      "eyeFacing": "lateral",
+      "restPolicy": "sternal_rest"
+    },
+    "wolf_canid": {
+      "withersMeters": [0.55, 0.9],
+      "minCannonVoxels": 6,
+      "limbClass": "medium_large_quadruped",
+      "eyeFacing": "forward",
+      "restPolicy": "curl_sleep"
+    },
+    "cat_felid": {
+      "withersMeters": [0.22, 0.95],
+      "minCannonVoxels": 5,
+      "limbClass": "small_mammal",
+      "eyeFacing": "forward",
+      "restPolicy": "loaf_and_curl_sleep"
+    },
+    "bear": {
+      "withersMeters": [1.0, 1.6],
+      "minCannonVoxels": 8,
+      "limbClass": "medium_large_quadruped",
+      "eyeFacing": "forward",
+      "restPolicy": "curl_sleep"
+    },
+    "songbird_sparrow": {
+      "heightMeters": [0.14, 0.22],
+      "eyeFacing": "lateral",
+      "restPolicy": "perch_sleep"
+    },
+    "chicken": {
+      "heightMeters": [0.32, 0.48],
+      "eyeFacing": "lateral",
+      "restPolicy": "ground_brood_sit"
+    },
+    "duck": {
+      "heightMeters": [0.32, 0.48],
+      "eyeFacing": "lateral",
+      "restPolicy": "ground_brood_and_water_float"
+    },
+    "goose": {
+      "heightMeters": [0.55, 0.78],
+      "eyeFacing": "lateral",
+      "restPolicy": "ground_brood_and_water_float"
+    },
+    "crane_eagle": {
+      "heightMeters": [0.75, 1.25],
+      "eyeFacing": "lateral",
+      "restPolicy": "perch_sleep"
+    },
+    "owl": {
+      "heightMeters": [0.35, 0.95],
+      "eyeFacing": "forward",
+      "restPolicy": "perch_sleep"
+    },
+    "fantasy_winged": {
+      "heightMeters": [1.6, 4.5],
+      "wingspanMeters": [4.5, 9.0],
+      "eyeFacing": "forward"
+    },
+    "aquatic_fish": {
+      "lengthMeters": [0.25, 1.2],
+      "eyeFacing": "lateral"
+    },
+    "aquatic_whale": {
+      "lengthMeters": [14.0, 24.0],
+      "eyeFacing": "lateral"
+    }
+  },
+  "optionBEyeContract": {
+    "recessDepthVoxels": 1,
+    "requiredMaterialKeys": [
+      "eye_cornea",
+      "eyelid_skin"
+    ],
+    "materialIds": {
+      "eye_cornea": 30,
+      "eyelid_skin": 31
+    },
+    "irisMinRelativeLuminance": 0.35,
+    "pupilMaxFillRatio": 0.62,
+    "requireCatchlight": true,
+    "forbidMetadataOnlyDummyEyes": true,
+    "forbidDuplicateEyes": true,
+    "forbidBuriedEyes": true,
+    "forbidGoggleFramesBan2": true,
+    "forbidFloatingDetachedEyes": true,
+    "forbidExteriorPinkGumBleedBan1": true,
+    "forbidDetachedBoxJawGap": true,
+    "lateralFacingSpeciesGroups": [
+      "avian",
+      "waterfowl",
+      "fish",
+      "whale",
+      "turtle",
+      "frog",
+      "deer",
+      "sheep",
+      "cattle",
+      "horse",
+      "donkey",
+      "mule",
+      "camel",
+      "swine",
+      "rhino",
+      "rabbit",
+      "squirrel",
+      "hedgehog",
+      "crab",
+      "insect"
+    ],
+    "forwardFacingSpeciesGroups": [
+      "wolf",
+      "canid",
+      "cat",
+      "felid",
+      "bear",
+      "owl",
+      "humanoid_monster",
+      "primate"
+    ],
+    "honestlyEyelessEntryIds": [
+      "c7_life_blind_cave_whitefish",
+      "c7_life_greenshell_river_mussel",
+      "c9_pet_starspot_float_jelly"
+    ]
+  },
+  "avianBiomechanicsContract": {
+    "restLegFoldDirection": "backward_z_fold",
+    "maxFeetAheadOfChestFrames": 0,
+    "maxRestVisibleTibiaRatio": 0.15,
+    "forbidHumanoidSitFallback": true,
+    "maxFeatherCompressionMeters": 0.005,
+    "idleWingWristMaxAbsDeg": 45.0,
+    "flyFlapMinAmpDeg": 25.0,
+    "preenMinWingDeltaDeg": 10.0,
+    "preenMinHeadNeckDeltaDeg": 15.0,
+    "forbidPreenOnNonAvian": true
+  },
+  "quadrupedMotionContract": {
+    "requiredIndependentLimbs": ["FL", "FR", "BL", "BR"],
+    "ungulateGallopBaselinePhases": {
+      "FL": 0.0,
+      "FR": 0.12,
+      "BL": 0.375,
+      "BR": 0.505
+    },
+    "forbidLockstepGallop": true,
+    "minPairPhaseSeparation": 0.05,
+    "idleLegJitterMaxDeg": 4.0,
+    "idleLegAngVelMaxDegPerSec": 25.0,
+    "kneeSignFlipMaxCount": 0,
+    "rootFloatSinkMaxMeters": 0.003,
+    "elbowHyperextensionMaxDeg": 3.0,
+    "forbidTantrumOutsideMischievousSocial": true,
+    "forbidHumanoidHeavyStrikeOnHornedUngulates": true
+  },
+  "standards": {
+    "creature.quadruped": {
+      "standardId": "creature.quadruped",
+      "category": "quadruped",
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "requireQuadrupedAnatomyV2": true,
+      "requireOptionBEyes": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "CREATURE.QUADRUPED.REAL_WORLD_SCALE",
+        "CREATURE.QUADRUPED.CANNON_MIN_VOXELS",
+        "CREATURE.QUADRUPED.NON_ELLIPTICAL_AND_FRENET_NECK",
+        "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+        "CREATURE.EYE.LATERAL_VS_PREDATOR_FACING",
+        "CREATURE.ORAL.NO_GUM_BLEED_OR_BOX_JAW",
+        "CREATURE.QUADRUPED.NO_LOCKSTEP_GALLOP",
+        "CREATURE.SPECIES_REST_POLICY_MATCH",
+        "CREATURE.ZERO_FLOATING_VOXELS",
+        "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "creature.quadruped.mount": {
+      "standardId": "creature.quadruped.mount",
+      "category": "mount",
+      "maxVoxelSizeMeters": 0.016,
+      "minVoxelSizeMeters": 0.008,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "minCannonBoneVoxels": 8,
+      "requireQuadrupedAnatomyV2": true,
+      "requireOptionBEyes": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "CREATURE.QUADRUPED.REAL_WORLD_SCALE",
+        "CREATURE.QUADRUPED.CANNON_MIN_VOXELS",
+        "CREATURE.QUADRUPED.NON_ELLIPTICAL_AND_FRENET_NECK",
+        "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+        "CREATURE.EYE.LATERAL_VS_PREDATOR_FACING",
+        "CREATURE.ORAL.NO_GUM_BLEED_OR_BOX_JAW",
+        "CREATURE.QUADRUPED.NO_LOCKSTEP_GALLOP",
+        "CREATURE.SPECIES_REST_POLICY_MATCH",
+        "CREATURE.ZERO_FLOATING_VOXELS",
+        "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "creature.wildlife": {
+      "standardId": "creature.wildlife",
+      "category": "wildlife",
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "CREATURE.QUADRUPED.REAL_WORLD_SCALE",
+        "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+        "CREATURE.EYE.LATERAL_VS_PREDATOR_FACING",
+        "CREATURE.ORAL.NO_GUM_BLEED_OR_BOX_JAW",
+        "CREATURE.SPECIES_REST_POLICY_MATCH",
+        "CREATURE.ZERO_FLOATING_VOXELS",
+        "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "creature.avian": {
+      "standardId": "creature.avian",
+      "category": "avian",
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "requireOptionBEyes": true,
+      "requireAvianZFoldRest": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "CREATURE.QUADRUPED.REAL_WORLD_SCALE",
+        "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+        "CREATURE.EYE.LATERAL_VS_PREDATOR_FACING",
+        "CREATURE.AVIAN.Z_FOLD_REST_BIOMECHANICS",
+        "CREATURE.AVIAN.PREEN_AND_WING_CONTRACT",
+        "CREATURE.SPECIES_REST_POLICY_MATCH",
+        "CREATURE.ZERO_FLOATING_VOXELS",
+        "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "creature.aquatic": {
+      "standardId": "creature.aquatic",
+      "category": "aquatic",
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.006,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "allowHonestlyEyeless": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "CREATURE.QUADRUPED.REAL_WORLD_SCALE",
+        "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+        "CREATURE.EYE.LATERAL_VS_PREDATOR_FACING",
+        "CREATURE.ZERO_FLOATING_VOXELS",
+        "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "creature.monster": {
+      "standardId": "creature.monster",
+      "category": "monster",
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+        "CREATURE.EYE.LATERAL_VS_PREDATOR_FACING",
+        "CREATURE.ORAL.NO_GUM_BLEED_OR_BOX_JAW",
+        "CREATURE.AVIAN.PREEN_AND_WING_CONTRACT",
+        "CREATURE.ZERO_FLOATING_VOXELS",
+        "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "creature.colossal": {
+      "standardId": "creature.colossal",
+      "category": "monster",
+      "maxVoxelSizeMeters": 0.036,
+      "minVoxelSizeMeters": 0.01,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+        "CREATURE.ORAL.NO_GUM_BLEED_OR_BOX_JAW",
+        "CREATURE.ZERO_FLOATING_VOXELS",
+        "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "creature.serpentine": {
+      "standardId": "creature.serpentine",
+      "category": "monster",
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "minBoneCount": 7,
+      "fifthSlotKey": "special",
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+        "CREATURE.EYE.LATERAL_VS_PREDATOR_FACING",
+        "CREATURE.ORAL.NO_GUM_BLEED_OR_BOX_JAW",
+        "CREATURE.ZERO_FLOATING_VOXELS",
+        "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "creature.floating_ethereal": {
+      "standardId": "creature.floating_ethereal",
+      "category": "monster",
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "minBoneCount": 3,
+      "fifthSlotKey": "special",
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+        "CREATURE.ZERO_FLOATING_VOXELS",
+        "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "creature.fauna": {
+      "standardId": "creature.fauna",
+      "category": "fauna",
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.008,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "CREATURE.QUADRUPED.REAL_WORLD_SCALE",
+        "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+        "CREATURE.EYE.LATERAL_VS_PREDATOR_FACING",
+        "CREATURE.ORAL.NO_GUM_BLEED_OR_BOX_JAW",
+        "CREATURE.SPECIES_REST_POLICY_MATCH",
+        "CREATURE.ZERO_FLOATING_VOXELS",
+        "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "creature.pet": {
+      "standardId": "creature.pet",
+      "category": "pet",
+      "maxVoxelSizeMeters": 0.025,
+      "minVoxelSizeMeters": 0.006,
+      "maxVerticesLod0": 300000,
+      "galleryMaxVerticesLod0": 360000,
+      "maxDrawCalls": 36,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "CREATURE.QUADRUPED.REAL_WORLD_SCALE",
+        "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+        "CREATURE.EYE.LATERAL_VS_PREDATOR_FACING",
+        "CREATURE.ORAL.NO_GUM_BLEED_OR_BOX_JAW",
+        "CREATURE.SPECIES_REST_POLICY_MATCH",
+        "CREATURE.ZERO_FLOATING_VOXELS",
+        "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "ruleId": "CREATURE.QUADRUPED.REAL_WORLD_SCALE",
+      "standardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount",
+        "creature.wildlife",
+        "creature.avian",
+        "creature.aquatic",
+        "creature.fauna",
+        "creature.pet"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "quadruped_motion_v2",
+      "checkId": "creature_real_world_scale",
+      "description": "Creatures must satisfy real-world species scale bounds vs 1.75 m human (horses 1.45-1.65 m withers, sika deer 0.85-1.05 m, sheep 0.72-0.85 m, geese 0.55-0.78 m)."
+    },
+    {
+      "ruleId": "CREATURE.QUADRUPED.CANNON_MIN_VOXELS",
+      "standardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "quadruped_motion_v2",
+      "checkId": "quadruped_cannon_min_voxels",
+      "metric": "quadruped_cannon_voxels",
+      "min": 5,
+      "unit": "voxel",
+      "description": "Quadruped cannon bones must meet class voxel floors (>= 8v equine/bovid/camelid, >= 6v medium/large, >= 5v small mammal) and reject <= 4v toothpick legs."
+    },
+    {
+      "ruleId": "CREATURE.QUADRUPED.NON_ELLIPTICAL_AND_FRENET_NECK",
+      "standardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount"
+      ],
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "quadruped_motion_v2",
+      "checkId": "quadruped_non_elliptical_and_frenet",
+      "description": "Quadruped torsos and steep necks (50-75 deg) must use non-elliptical anatomical superellipse lofts and Frenet/Bishop transport sweeps instead of concentric egg rings or cos(theta) world-Z neck slices."
+    },
+    {
+      "ruleId": "CREATURE.EYE.OPTION_B_CORNEA_AND_LUMINANCE",
+      "standardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount",
+        "creature.wildlife",
+        "creature.avian",
+        "creature.aquatic",
+        "creature.monster",
+        "creature.colossal",
+        "creature.serpentine",
+        "creature.floating_ethereal",
+        "creature.fauna",
+        "creature.pet"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "living_eye_and_shutter_blink",
+      "checkId": "creature_option_b_eyes_and_luminance",
+      "metric": "iris_relative_luminance",
+      "min": 0.35,
+      "max": 1.0,
+      "unit": "ratio",
+      "description": "Sighted creatures must carve real 1v recessed eye_cornea (30) + eyelid_skin (31) voxels with iris luminance >= 0.35, pupil fill <= 0.62, and catchlight; eyeless species must declare empty eyeSockets and eyelessReason."
+    },
+    {
+      "ruleId": "CREATURE.EYE.LATERAL_VS_PREDATOR_FACING",
+      "standardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount",
+        "creature.wildlife",
+        "creature.avian",
+        "creature.aquatic",
+        "creature.monster",
+        "creature.serpentine",
+        "creature.fauna",
+        "creature.pet"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "living_eye_and_shutter_blink",
+      "checkId": "creature_eye_facing_polarity",
+      "description": "Prey, ungulates, birds (except owls), fish, and aquatic species must place eyes laterally [-1,0,0]/[+1,0,0]; predators and owls use forward-facing sockets."
+    },
+    {
+      "ruleId": "CREATURE.ORAL.NO_GUM_BLEED_OR_BOX_JAW",
+      "standardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount",
+        "creature.wildlife",
+        "creature.monster",
+        "creature.colossal",
+        "creature.serpentine",
+        "creature.fauna",
+        "creature.pet"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "species_anatomy_contract",
+      "checkId": "creature_oral_and_jaw_hygiene",
+      "description": "Closed jawlines must have zero exterior pink gum bleed (BAN #1), zero detached box-jaw gap, and zero raised goggle eye frames (BAN #2)."
+    },
+    {
+      "ruleId": "CREATURE.AVIAN.Z_FOLD_REST_BIOMECHANICS",
+      "standardIds": [
+        "creature.avian"
+      ],
+      "gate": "S4",
+      "severity": "error",
+      "consumerId": "avian_motion_v2",
+      "checkId": "avian_z_fold_rest_biomechanics",
+      "metric": "avian_feet_ahead_of_chest_frames",
+      "equals": 0,
+      "unit": "count",
+      "description": "Avian sit/sleep/rest must Z-fold legs backward beneath the sternum with 0 frames of feet kicked ahead of the chest, <= 15% tibia exposure, and zero humanoid sit fallback."
+    },
+    {
+      "ruleId": "CREATURE.AVIAN.PREEN_AND_WING_CONTRACT",
+      "standardIds": [
+        "creature.avian",
+        "creature.monster"
+      ],
+      "gate": "S4",
+      "severity": "error",
+      "consumerId": "avian_motion_v2",
+      "checkId": "avian_preen_and_wing_contract",
+      "description": "Avian idle wing wrists must keep |rz| <= 45 deg, fly_flap >= 25 deg, preen >= 10 deg wing + >= 15 deg head/neck; non-avian species must never bind preen."
+    },
+    {
+      "ruleId": "CREATURE.QUADRUPED.NO_LOCKSTEP_GALLOP",
+      "standardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount"
+      ],
+      "gate": "S4",
+      "severity": "error",
+      "consumerId": "quadruped_motion_v2",
+      "checkId": "quadruped_independent_gait_phases",
+      "description": "Quadruped locomotion must preserve independent FL/FR/BL/BR phases (no lockstep rocking-horse gallop), <= 4 deg idle leg jitter, 0 knee flips, and <= 3 mm root float."
+    },
+    {
+      "ruleId": "CREATURE.SPECIES_REST_POLICY_MATCH",
+      "standardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount",
+        "creature.wildlife",
+        "creature.avian",
+        "creature.fauna",
+        "creature.pet"
+      ],
+      "gate": "S4",
+      "severity": "error",
+      "consumerId": "creature_motion_driver",
+      "checkId": "creature_species_rest_policy",
+      "description": "Rest postures must obey species biomechanics: equine standing_doze_primary (no curl sleep), ruminant sternal_rest, avian Z-fold brood/float/perch, canid/felid curl_sleep."
+    },
+    {
+      "ruleId": "CREATURE.ZERO_FLOATING_VOXELS",
+      "standardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount",
+        "creature.wildlife",
+        "creature.avian",
+        "creature.aquatic",
+        "creature.monster",
+        "creature.colossal",
+        "creature.serpentine",
+        "creature.floating_ethereal",
+        "creature.fauna",
+        "creature.pet"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "creature_motion_driver",
+      "checkId": "connected_26_floating_voxel_hygiene",
+      "metric": "floating_voxels",
+      "max": 0,
+      "unit": "count",
+      "description": "Each creature bone grid must pass 26-connected voxel hygiene with zero floating stray voxels."
+    },
+    {
+      "ruleId": "CREATURE.ANTI_CLONE_WAVE_UNIQUENESS",
+      "standardIds": [
+        "creature.quadruped",
+        "creature.quadruped.mount",
+        "creature.wildlife",
+        "creature.avian",
+        "creature.aquatic",
+        "creature.monster",
+        "creature.colossal",
+        "creature.serpentine",
+        "creature.floating_ethereal",
+        "creature.fauna",
+        "creature.pet"
+      ],
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "category_anti_clone_gate",
+      "checkId": "wave_anti_clone_uniqueness",
+      "metric": "wave_unique_shape_ratio",
+      "min": 0.9,
+      "unit": "ratio",
+      "description": "Creature delivery waves must achieve >= 90% unique 3D occupancy hashes and zero palette-swap clone submissions."
+    }
+  ]
+}

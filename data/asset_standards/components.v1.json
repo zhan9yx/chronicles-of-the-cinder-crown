@@ -1,0 +1,363 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "ownerWp": "WP-AC07",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "categories": [
+    "appearance_component"
+  ],
+  "standards": {
+    "component.hair": {
+      "standardId": "component.hair",
+      "standardVersion": "1.0.0",
+      "category": "appearance_component",
+      "componentKind": "hair",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 45000,
+      "anchorId": "head.scalp",
+      "maxConnectedComponents": 1
+    },
+    "component.brow": {
+      "standardId": "component.brow",
+      "standardVersion": "1.0.0",
+      "category": "appearance_component",
+      "componentKind": "eyebrow",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 5000,
+      "anchorBones": ["brow.L", "brow.R"],
+      "maxConnectedComponents": 2
+    },
+    "component.beard": {
+      "standardId": "component.beard",
+      "standardVersion": "1.0.0",
+      "category": "appearance_component",
+      "componentKind": "beard",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 20000,
+      "anchorId": "head.beard",
+      "maxConnectedComponents": 2
+    },
+    "component.face_mark": {
+      "standardId": "component.face_mark",
+      "standardVersion": "1.0.0",
+      "category": "appearance_component",
+      "componentKind": "tattoo_scar",
+      "voxelGridRequired": false,
+      "maxVerticesLod0": 2000,
+      "allowedAnchors": [
+        "face.cheek.L",
+        "face.cheek.R",
+        "head.face",
+        "head.crown",
+        "back.high",
+        "back.low",
+        "pelvis"
+      ]
+    },
+    "component.species_part": {
+      "standardId": "component.species_part",
+      "standardVersion": "1.0.0",
+      "category": "appearance_component",
+      "componentKind": "ear_horn",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "maxVerticesLod0": 35000,
+      "allowedAnchors": [
+        "head.ear.L",
+        "head.ear.R",
+        "head.horn.L",
+        "head.horn.R",
+        "back.high",
+        "back.low",
+        "pelvis"
+      ],
+      "maxConnectedComponents": 2
+    }
+  },
+  "modularComponentContracts": {
+    "face": {
+      "componentType": "face",
+      "linkedStandardId": "humanoid.head",
+      "ownerCategory": "humanoid_head",
+      "voxelSizeMeters": [0.01, 0.012],
+      "requiredFields": [
+        "facePresetId",
+        "neckSeamRing",
+        "hairlineAnchor",
+        "eyeSockets",
+        "expressionSpec",
+        "paletteSlots"
+      ],
+      "requiredMaterialKeys": [
+        "eye_cornea",
+        "eyelid_skin",
+        "skin_living"
+      ],
+      "requiredPaletteSlots": [
+        "skin_base",
+        "skin_warm",
+        "skin_shadow",
+        "iris_dark",
+        "iris_bright"
+      ],
+      "forbidHeadMeshSwapFor": [
+        "blink",
+        "iris_color",
+        "brow_color",
+        "skin_tint",
+        "tattoo_scar"
+      ],
+      "requireExpressionCollisionRecheckOnSwap": true
+    },
+    "hair": {
+      "componentType": "hair",
+      "linkedStandardId": "component.hair",
+      "ownerCategory": "appearance_component",
+      "maxVoxelSizeMeters": 0.01,
+      "anchorId": "head.scalp",
+      "mountSlot": "hair",
+      "requiredFields": [
+        "anchorId",
+        "scalpBoundary",
+        "hairVariants",
+        "hiddenRegionsUnderHat",
+        "paletteSlots"
+      ],
+      "requiredRenderVariants": [
+        "hair.default",
+        "hair.under_hat",
+        "hair.under_helmet",
+        "hair.hidden_regions"
+      ],
+      "requiredMaterialKeys": [
+        "fur"
+      ],
+      "requiredPaletteSlots": [
+        "hair_base",
+        "hair_highlight"
+      ],
+      "minGridEdgePaddingVoxels": 2,
+      "minBrowClearanceYMeters": 1.645,
+      "maxConnectedComponents": 1,
+      "forbidCheckerboardAndWaffleVisor": true,
+      "neverMutatesRecipeHairstyleIdOnHatEquip": true
+    },
+    "eyebrow": {
+      "componentType": "eyebrow",
+      "linkedStandardId": "component.brow",
+      "ownerCategory": "appearance_component",
+      "maxVoxelSizeMeters": 0.01,
+      "requiredAnchorBones": [
+        "brow.L",
+        "brow.R"
+      ],
+      "requiredFields": [
+        "anchorBones",
+        "quantizeConnectivity",
+        "reliefZ",
+        "paletteSlots"
+      ],
+      "requiredQuantizeConnectivity": "adjacent_dy_le_1",
+      "maxAdjacentDyVoxels": 1,
+      "reliefZRangeVoxels": [0, 2],
+      "maxConnectedComponents": 2,
+      "requiredPaletteSlots": [
+        "brow"
+      ],
+      "mustPreserveShutterEyelidClearance": true
+    },
+    "beard": {
+      "componentType": "beard",
+      "linkedStandardId": "component.beard",
+      "ownerCategory": "appearance_component",
+      "maxVoxelSizeMeters": 0.01,
+      "anchorId": "head.beard",
+      "requiredFields": [
+        "anchorId",
+        "jawWeightBinding",
+        "preserveMustacheWindow",
+        "paletteSlots"
+      ],
+      "jawWeightBindingContract": {
+        "requiredBones": ["head", "jaw"],
+        "weightSum": 1.0,
+        "tolerance": 0.001,
+        "minJawWeight": 0.1
+      },
+      "requiredMaterialKeys": [
+        "fur"
+      ],
+      "requiredPaletteSlots": [
+        "beard"
+      ],
+      "maxConnectedComponents": 2
+    },
+    "ear_horn": {
+      "componentType": "ear_horn",
+      "linkedStandardId": "component.species_part",
+      "ownerCategory": "appearance_component",
+      "maxVoxelSizeMeters": 0.01,
+      "allowedKinds": [
+        "ear",
+        "horn",
+        "tail",
+        "wing",
+        "snout",
+        "aura"
+      ],
+      "allowedAnchors": [
+        "head.ear.L",
+        "head.ear.R",
+        "head.horn.L",
+        "head.horn.R",
+        "back.high",
+        "back.low",
+        "pelvis"
+      ],
+      "bilateralAnchorPairs": [
+        ["head.ear.L", "head.ear.R"],
+        ["head.horn.L", "head.horn.R"]
+      ],
+      "requiredFields": [
+        "anchorId",
+        "kind",
+        "speciesTopology",
+        "accommodationTags",
+        "paletteSlots"
+      ],
+      "knownAccommodationTags": [
+        "ear_slit_hood_or_helm",
+        "horn_cutout_helm",
+        "beard_collar_clearance",
+        "jaw_tusk_mask_clearance",
+        "halo_crown_offset",
+        "tail_hem_vent",
+        "snout_open_visor",
+        "fungal_cap_crown_adapter",
+        "small_hem_taper",
+        "heavy_frame_shoulder_expansion"
+      ],
+      "maxConnectedComponents": 2
+    },
+    "tattoo_scar": {
+      "componentType": "tattoo_scar",
+      "linkedStandardId": "component.face_mark",
+      "ownerCategory": "appearance_component",
+      "voxelGridRequired": false,
+      "allowedKinds": [
+        "tattoo",
+        "scar",
+        "freckle",
+        "paint"
+      ],
+      "allowedAnchors": [
+        "face.cheek.L",
+        "face.cheek.R",
+        "head.face",
+        "head.crown",
+        "back.high",
+        "back.low",
+        "pelvis"
+      ],
+      "requiredFields": [
+        "anchorId",
+        "kind",
+        "colorId",
+        "surfaceMaskMode",
+        "paletteSlots"
+      ],
+      "allowedSurfaceMaskModes": [
+        "local_uv_overlay",
+        "voxel_surface_semantic_mask"
+      ],
+      "forbidHeadMeshReplacement": true,
+      "requiredPaletteSlots": [
+        "tattoo",
+        "scar"
+      ]
+    }
+  },
+  "paletteIsolationPolicy": {
+    "linearSpaceBlendingFormula": "C_final = C_palette * C_localDetail * AO",
+    "forbidUniformWholeBodyMultiply": true,
+    "requirePerInstanceBufferIsolation": true,
+    "forbidCrossNpcPalettePollution": true
+  },
+  "rules": [
+    {
+      "ruleId": "COMPONENT.SWAP.NO_FULL_HEAD_SWAP_FOR_COLOR_OR_BLINK",
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "humanoid_head_module",
+      "description": "Blink states, iris color, brow color, skin tint, and scars must never be implemented by swapping an entire head mesh."
+    },
+    {
+      "ruleId": "COMPONENT.HAIR.COEXISTENCE_4_VARIANTS",
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "hair_headwear_coexistence",
+      "description": "Modular hair components must support hair.default, hair.under_hat, hair.under_helmet, and hair.hidden_regions without mutating recipe hairstyleId."
+    },
+    {
+      "ruleId": "COMPONENT.HAIR.NO_WAFFLE_CHECKERBOARD_DEBRIS",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "garment_shape_auditor",
+      "description": "Modular hair meshes must have 1 connected component, >= 2v padding on all 6 faces, and zero waffle or checkerboard artifacts."
+    },
+    {
+      "ruleId": "COMPONENT.BROW.ADJACENT_DY_LE_1",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "facial_expression_driver",
+      "metric": "brow_adjacent_dy",
+      "min": 0,
+      "max": 1,
+      "unit": "voxel",
+      "description": "Eyebrow voxel quantization must keep adjacent column delta-Y <= 1 to prevent floating detached brow bricks."
+    },
+    {
+      "ruleId": "COMPONENT.BROW.MAX_RELIEF_Z_2V",
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "facial_expression_driver",
+      "metric": "brow_relief_z",
+      "min": 0,
+      "max": 2,
+      "unit": "voxel",
+      "description": "Eyebrow forward relief must remain within [0, 2] voxels to prevent cliff-like brow overhangs."
+    },
+    {
+      "ruleId": "COMPONENT.BEARD.JAW_WEIGHT_SPLIT_VALID",
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "humanoid_head_module",
+      "description": "Beard components must declare dual head and jaw skinning weights summing to 1.0 with explicit mouth-plate clearance."
+    },
+    {
+      "ruleId": "COMPONENT.EAR_HORN.BILATERAL_ANCHORS_AND_ACCOMMODATION",
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "character_assembler_v2",
+      "description": "Ear and horn attachments must bind to canonical extension anchors and declare wearable accommodation tags."
+    },
+    {
+      "ruleId": "COMPONENT.TATTOO_SCAR.VALID_SURFACE_ANCHOR",
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "character_palette_instancer",
+      "description": "Tattoos and scars must use surface overlay or semantic surface mask anchors without replacing the head geometry."
+    },
+    {
+      "ruleId": "COMPONENT.PALETTE.PER_INSTANCE_ISOLATION",
+      "gate": "S4",
+      "severity": "error",
+      "consumerId": "character_palette_instancer",
+      "description": "Modular appearance components must declare paletteSlots for per-instance linear shading without cross-NPC color pollution."
+    }
+  ]
+}

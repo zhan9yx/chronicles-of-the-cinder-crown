@@ -1,0 +1,298 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "ruleFile": "buildings.v1.json",
+  "ownerWp": "WP-AC06",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "categories": [
+    "building",
+    "complex",
+    "megacity_module"
+  ],
+  "humanReferenceHeightMeters": 1.75,
+  "realWorldScaleBounds": {
+    "doorwayClearHeightMeters": {
+      "min": 2.2,
+      "canonical": 2.25
+    },
+    "doorwayClearWidthMeters": {
+      "min": 1.25
+    },
+    "storyHeightMeters": {
+      "min": 3.0
+    },
+    "interiorCeilingHeightMeters": {
+      "min": 2.6
+    },
+    "stairWidthMeters": {
+      "min": 0.9
+    },
+    "stairRiserMeters": {
+      "max": 0.21
+    },
+    "stairTreadMeters": {
+      "min": 0.24
+    },
+    "stairHeadroomMeters": {
+      "min": 2.0
+    },
+    "stairMinStepsMultiStorey": 12,
+    "residentialMinFootprintMeters": [7.5, 6.0],
+    "civicHallMinFootprintMeters": [10.0, 8.0]
+  },
+  "surfaceCraftPolicy": {
+    "requiredReliefExports": [
+      "wallFrame",
+      "archRing",
+      "steppedPier"
+    ],
+    "requiredPaintPresets": [
+      "ashlar",
+      "plaster",
+      "timber",
+      "endgrain",
+      "tile",
+      "thatch",
+      "metal",
+      "silk",
+      "glaze"
+    ],
+    "forbidLargeFlatColorBox": true,
+    "coarsePaintArtGuidanceMaxFraction": 0.25,
+    "coarsePaintGuidanceBlocking": false,
+    "antiRegression": {
+      "minVertexRetentionRatio": 0.85,
+      "inPlacePatchMinVertexRetentionRatio": 0.95,
+      "minColorRetentionRatio": 0.7,
+      "maxBoundsDriftRatio": 0.08,
+      "forbidVoxelCoarsening": true,
+      "forbidSilentVariantAOverwrite": true
+    }
+  },
+  "standards": {
+    "building.standard": {
+      "standardId": "building.standard",
+      "category": "building",
+      "maxVoxelSizeMeters": 0.0625,
+      "minVoxelSizeMeters": 0.005,
+      "targetVoxelSizeMeters": 0.0625,
+      "voxelToleranceMeters": 0.000001,
+      "minGrid": [120, 90, 96],
+      "minVisibleBaseColors": 24,
+      "minBakedUniqueColors": 2000,
+      "minVerticesSmallLod0": 35000,
+      "minVerticesStandardLod0": 95000,
+      "warnVerticesLod0": 335000,
+      "maxVerticesLod0": 340000,
+      "galleryMaxVerticesLod0": 400000,
+      "maxDrawCalls": 6,
+      "requireLod1LighterThanLod0": true,
+      "requireArchitecturalRelief": true,
+      "requireSurfaceCraftPaint": true,
+      "requireDryFluidContainers": true,
+      "forbidStaticBakedWater": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "BUILDING.DOORWAY_CLEARANCE",
+        "BUILDING.STORY_AND_CEILING_HEIGHT",
+        "BUILDING.STAIR_GEOMETRY_CONFORMANCE",
+        "BUILDING.NO_FLAT_PAINTED_BOX",
+        "BUILDING.LOD1_STRICTLY_LIGHTER",
+        "BUILDING.DRY_WATER_BASIN_SHELL",
+        "BUILDING.ZERO_FLOATING_VOXELS",
+        "BUILDING.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "building.complex": {
+      "standardId": "building.complex",
+      "category": "complex",
+      "maxVoxelSizeMeters": 0.08,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [120, 90, 96],
+      "minVisibleBaseColors": 24,
+      "minBakedUniqueColors": 2000,
+      "warnVerticesLod0": 360000,
+      "maxVerticesLod0": 400000,
+      "maxDrawCalls": 6,
+      "requireLod1LighterThanLod0": true,
+      "requireArchitecturalRelief": true,
+      "requireSurfaceCraftPaint": true,
+      "requireDryFluidContainers": true,
+      "forbidStaticBakedWater": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "BUILDING.DOORWAY_CLEARANCE",
+        "BUILDING.STORY_AND_CEILING_HEIGHT",
+        "BUILDING.STAIR_GEOMETRY_CONFORMANCE",
+        "BUILDING.NO_FLAT_PAINTED_BOX",
+        "BUILDING.LOD1_STRICTLY_LIGHTER",
+        "BUILDING.DRY_WATER_BASIN_SHELL",
+        "BUILDING.ZERO_FLOATING_VOXELS",
+        "BUILDING.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "megacity.module": {
+      "standardId": "megacity.module",
+      "category": "megacity_module",
+      "maxVoxelSizeMeters": 0.08,
+      "minVoxelSizeMeters": 0.01,
+      "prototypeLodVoxelStepsMeters": [0.1, 0.2, 0.25],
+      "minGrid": [64, 32, 64],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 400000,
+      "maxDrawCalls": 6,
+      "capsuleContract": {
+        "radiusMeters": 0.3,
+        "heightMeters": 1.75,
+        "maxStepUpMeters": 0.3
+      },
+      "requireExactModuleSizeDivisibility": true,
+      "requireLod1LighterThanLod0": true,
+      "requireDryFluidContainers": true,
+      "forbidStaticBakedWater": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "BUILDING.DOORWAY_CLEARANCE",
+        "BUILDING.STORY_AND_CEILING_HEIGHT",
+        "BUILDING.NO_FLAT_PAINTED_BOX",
+        "BUILDING.LOD1_STRICTLY_LIGHTER",
+        "BUILDING.DRY_WATER_BASIN_SHELL",
+        "BUILDING.ZERO_FLOATING_VOXELS",
+        "BUILDING.MEGACITY_CAPSULE_AND_SEAM_DIVISIBILITY",
+        "BUILDING.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "ruleId": "BUILDING.DOORWAY_CLEARANCE",
+      "standardIds": [
+        "building.standard",
+        "building.complex",
+        "megacity.module"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "roomkit_navigation_and_interior",
+      "checkId": "building_doorway_clearance",
+      "metric": "doorway_clear_height",
+      "min": 2.2,
+      "unit": "m",
+      "description": "Every walkable doorway cutout must provide clear height >= 2.20 m (target 2.25 m) and clear width >= 1.25 m without glass or voxel obstruction."
+    },
+    {
+      "ruleId": "BUILDING.STORY_AND_CEILING_HEIGHT",
+      "standardIds": [
+        "building.standard",
+        "building.complex",
+        "megacity.module"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "roomkit_navigation_and_interior",
+      "checkId": "building_story_ceiling_height",
+      "metric": "interior_ceiling_height",
+      "min": 2.6,
+      "unit": "m",
+      "description": "Enterable building rooms must keep clear interior ceiling height >= 2.60 m and standard story height >= 3.00 m for 1.75 m human clearance."
+    },
+    {
+      "ruleId": "BUILDING.STAIR_GEOMETRY_CONFORMANCE",
+      "standardIds": [
+        "building.standard",
+        "building.complex"
+      ],
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "roomkit_navigation_and_interior",
+      "checkId": "building_stair_geometry",
+      "metric": "stair_riser_height",
+      "max": 0.21,
+      "unit": "m",
+      "description": "Multi-storey stairs must satisfy riser <= 0.21 m, tread >= 0.24 m, width >= 0.90 m, headroom >= 2.00 m, and levels_disconnected === 0."
+    },
+    {
+      "ruleId": "BUILDING.NO_FLAT_PAINTED_BOX",
+      "standardIds": [
+        "building.standard",
+        "building.complex",
+        "megacity.module"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "building_craft_gate",
+      "checkId": "building_relief_and_paint_craft",
+      "description": "Buildings must sculpt 3D ArchitecturalRelief trim and VoxelV3SurfaceCraft.paint surface texture rather than flat single-color g.box facades."
+    },
+    {
+      "ruleId": "BUILDING.LOD1_STRICTLY_LIGHTER",
+      "standardIds": [
+        "building.standard",
+        "building.complex",
+        "megacity.module"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "building_craft_gate",
+      "checkId": "lod1_strictly_lighter_than_lod0",
+      "description": "LOD1 vertex count must be positive and strictly fewer than LOD0 vertex count."
+    },
+    {
+      "ruleId": "BUILDING.DRY_WATER_BASIN_SHELL",
+      "standardIds": [
+        "building.standard",
+        "building.complex",
+        "megacity.module"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "seed_fluid_physics_solver",
+      "checkId": "dry_fluid_container_no_static_water",
+      "description": "Architectural fountains, pools, wells, and channels must sculpt dry watertight shells with fluidContainers (initialMass: 0) and zero baked static water slabs."
+    },
+    {
+      "ruleId": "BUILDING.ZERO_FLOATING_VOXELS",
+      "standardIds": [
+        "building.standard",
+        "building.complex",
+        "megacity.module"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "building_craft_gate",
+      "checkId": "connected_26_floating_voxel_hygiene",
+      "metric": "floating_voxels",
+      "max": 0,
+      "unit": "count",
+      "description": "26-connected voxel topology must contain zero detached floating voxels or stray disconnected specks."
+    },
+    {
+      "ruleId": "BUILDING.MEGACITY_CAPSULE_AND_SEAM_DIVISIBILITY",
+      "standardIds": [
+        "megacity.module"
+      ],
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "complex_precinct_assembler",
+      "checkId": "megacity_seam_and_capsule_bounds",
+      "description": "Megacity modules must divide moduleSizeM cleanly by voxelSizeMeters, declare seamPorts and hlodBudget, and honor the 0.30m/1.75m KinematicCapsule."
+    },
+    {
+      "ruleId": "BUILDING.ANTI_CLONE_WAVE_UNIQUENESS",
+      "standardIds": [
+        "building.standard",
+        "building.complex",
+        "megacity.module"
+      ],
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "category_anti_clone_gate",
+      "checkId": "wave_anti_clone_uniqueness",
+      "metric": "wave_unique_shape_ratio",
+      "min": 0.9,
+      "unit": "ratio",
+      "description": "Delivery waves must achieve >= 90% unique color-blind 3D occupancy hashes and pass structural AST anti-clone inspection."
+    }
+  ]
+}

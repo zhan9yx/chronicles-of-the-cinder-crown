@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "ruleFile": "props.v1.json",
+  "ownerWp": "WP-AC06",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "categories": [
+    "prop",
+    "dish_tableware",
+    "relic"
+  ],
+  "humanReferenceHeightMeters": 1.75,
+  "realWorldScaleEnvelopes": {
+    "mug_cup": {
+      "heightMeters": [0.09, 0.17],
+      "targetHeightMeters": [0.11, 0.15],
+      "maxSpanMeters": 0.22,
+      "rejectAboveMeters": 0.25
+    },
+    "bowl": {
+      "diameterMeters": [0.12, 0.24],
+      "targetDiameterMeters": [0.14, 0.22],
+      "maxHeightMeters": 0.16
+    },
+    "plate_dish": {
+      "diameterMeters": [0.18, 0.32],
+      "targetDiameterMeters": [0.22, 0.28],
+      "maxHeightMeters": 0.12
+    },
+    "bottle_flask": {
+      "heightMeters": [0.18, 0.36],
+      "targetHeightMeters": [0.22, 0.32],
+      "maxWidthMeters": 0.18
+    },
+    "lantern": {
+      "heightMeters": [0.22, 0.45],
+      "targetHeightMeters": [0.25, 0.4],
+      "maxWidthMeters": 0.32
+    },
+    "bucket_vessel_prop": {
+      "heightMeters": [0.22, 0.55],
+      "maxSpanMeters": 0.55,
+      "requireHollowDryShell": true
+    },
+    "small_prop_general": {
+      "minHorizontalSpanMeters": 0.06,
+      "maxSpanMeters": 1.2
+    },
+    "dish_tableware_general": {
+      "minHorizontalSpanMeters": 0.06,
+      "maxSpanMeters": 0.9
+    },
+    "relic_general": {
+      "minHorizontalSpanMeters": 0.03,
+      "maxSpanMeters": 1.2
+    }
+  },
+  "groundingToleranceMeters": 0.001,
+  "standards": {
+    "prop.small": {
+      "standardId": "prop.small",
+      "category": "prop",
+      "maxVoxelSizeMeters": 0.008,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [24, 12, 20],
+      "minVisibleBaseColors": 16,
+      "maxDominantColorShare": 0.82,
+      "maxVerticesLod0": 80000,
+      "maxDrawCalls": 3,
+      "requireStaticAtomicSpec": true,
+      "requireSemanticMaterials": true,
+      "forbidMatteVoxelFallback": true,
+      "forbidStaticBakedWater": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "PROP.REAL_WORLD_SCALE_BOUNDS",
+        "PROP.GROUNDING_PIVOT_ZERO",
+        "PROP.HOLLOW_DRY_CONTAINER",
+        "PROP.ATOMIC_SPEC_PORTS_IN_BOUNDS",
+        "PROP.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "PROP.ZERO_FLOATING_VOXELS",
+        "PROP.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "prop.dish_tableware": {
+      "standardId": "prop.dish_tableware",
+      "category": "dish_tableware",
+      "maxVoxelSizeMeters": 0.008,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [24, 12, 20],
+      "minVisibleBaseColors": 16,
+      "maxDominantColorShare": 0.82,
+      "maxVerticesLod0": 80000,
+      "maxDrawCalls": 3,
+      "requireStaticAtomicSpec": true,
+      "requireSemanticMaterials": true,
+      "forbidMatteVoxelFallback": true,
+      "forbidStaticBakedWater": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "PROP.REAL_WORLD_SCALE_BOUNDS",
+        "PROP.TABLEWARE_SCALE_ENVELOPE",
+        "PROP.GROUNDING_PIVOT_ZERO",
+        "PROP.HOLLOW_DRY_CONTAINER",
+        "PROP.ATOMIC_SPEC_PORTS_IN_BOUNDS",
+        "PROP.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "PROP.ZERO_FLOATING_VOXELS",
+        "PROP.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "prop.relic": {
+      "standardId": "prop.relic",
+      "category": "relic",
+      "maxVoxelSizeMeters": 0.008,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [24, 12, 20],
+      "minVisibleBaseColors": 16,
+      "maxDominantColorShare": 0.82,
+      "maxVerticesLod0": 80000,
+      "maxDrawCalls": 3,
+      "requireStaticAtomicSpec": true,
+      "requireSemanticMaterials": true,
+      "forbidMatteVoxelFallback": true,
+      "forbidStaticBakedWater": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "PROP.REAL_WORLD_SCALE_BOUNDS",
+        "PROP.GROUNDING_PIVOT_ZERO",
+        "PROP.HOLLOW_DRY_CONTAINER",
+        "PROP.ATOMIC_SPEC_PORTS_IN_BOUNDS",
+        "PROP.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "PROP.ZERO_FLOATING_VOXELS",
+        "PROP.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "ruleId": "PROP.REAL_WORLD_SCALE_BOUNDS",
+      "standardIds": [
+        "prop.small",
+        "prop.dish_tableware",
+        "prop.relic"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "prop_standard_gate",
+      "checkId": "prop_real_world_scale",
+      "metric": "prop_max_span",
+      "min": 0.03,
+      "max": 1.2,
+      "unit": "m",
+      "description": "Props, dishes, and relics must conform to real-world hand/tabletop dimensions against the 1.75 m human reference."
+    },
+    {
+      "ruleId": "PROP.TABLEWARE_SCALE_ENVELOPE",
+      "standardIds": [
+        "prop.dish_tableware"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "prop_standard_gate",
+      "checkId": "tableware_real_world_scale",
+      "metric": "tableware_max_span",
+      "min": 0.06,
+      "max": 0.9,
+      "unit": "m",
+      "description": "Tableware (mugs 0.11-0.15 m, bowls 0.14-0.22 m, plates 0.22-0.28 m, bottles 0.22-0.32 m) must reject oversized giant-mug and washtub-plate anomalies."
+    },
+    {
+      "ruleId": "PROP.GROUNDING_PIVOT_ZERO",
+      "standardIds": [
+        "prop.small",
+        "prop.dish_tableware",
+        "prop.relic"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "prop_standard_gate",
+      "checkId": "grounding_pivot_origin",
+      "metric": "base_grounding_offset",
+      "max": 0.001,
+      "unit": "m",
+      "description": "Resting props must align their support base to local y = 0 within 1 mm tolerance."
+    },
+    {
+      "ruleId": "PROP.HOLLOW_DRY_CONTAINER",
+      "standardIds": [
+        "prop.small",
+        "prop.dish_tableware",
+        "prop.relic"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "seed_fluid_physics_solver",
+      "checkId": "dry_fluid_container_no_static_water",
+      "description": "Fluid-bearing buckets, bowls, jugs, and basins must carve hollow watertight interiors with dry fluidContainers (initialMass: 0) and zero baked static water."
+    },
+    {
+      "ruleId": "PROP.ATOMIC_SPEC_PORTS_IN_BOUNDS",
+      "standardIds": [
+        "prop.small",
+        "prop.dish_tableware",
+        "prop.relic"
+      ],
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "atomic_interaction_runtime",
+      "checkId": "atomic_spec_ports_in_bounds",
+      "description": "Static atomicSpec ports must contain valid interaction channels whose local coordinates fall within the asset bounds."
+    },
+    {
+      "ruleId": "PROP.SEMANTIC_MATERIALS_NO_FALLBACK",
+      "standardIds": [
+        "prop.small",
+        "prop.dish_tableware",
+        "prop.relic"
+      ],
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "semantic_material_exporter",
+      "checkId": "semantic_materials_strict",
+      "description": "All prop voxels must bind canonical semantic material keys without matte_voxel or unknown_solid fallbacks."
+    },
+    {
+      "ruleId": "PROP.ZERO_FLOATING_VOXELS",
+      "standardIds": [
+        "prop.small",
+        "prop.dish_tableware",
+        "prop.relic"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "prop_standard_gate",
+      "checkId": "connected_26_floating_voxel_hygiene",
+      "metric": "floating_voxels",
+      "max": 0,
+      "unit": "count",
+      "description": "26-connected voxel topology must contain zero floating disconnected voxels."
+    },
+    {
+      "ruleId": "PROP.ANTI_CLONE_WAVE_UNIQUENESS",
+      "standardIds": [
+        "prop.small",
+        "prop.dish_tableware",
+        "prop.relic"
+      ],
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "category_anti_clone_gate",
+      "checkId": "wave_anti_clone_uniqueness",
+      "metric": "wave_unique_shape_ratio",
+      "min": 0.9,
+      "unit": "ratio",
+      "description": "Prop waves must achieve >= 90% unique color-blind 3D occupancy hashes and zero recolor-only template cloning."
+    }
+  ]
+}

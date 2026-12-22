@@ -1,0 +1,290 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "ruleFile": "vehicles.v1.json",
+  "ownerWp": "WP-AC06",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "categories": [
+    "vessel",
+    "vehicle"
+  ],
+  "humanReferenceHeightMeters": 1.75,
+  "realWorldScaleBounds": {
+    "vessel_ship_standard": {
+      "hullLengthMeters": [10.0, 35.0],
+      "minDeckWalkwayWidthMeters": 0.9,
+      "minDeckHeadroomMeters": 2.0,
+      "railHeightMeters": [0.85, 1.25]
+    },
+    "vessel_skiff_riverboat": {
+      "hullLengthMeters": [6.0, 10.0],
+      "minDeckWalkwayWidthMeters": 0.75
+    },
+    "vessel_flagship_ocean": {
+      "hullLengthMeters": [35.0, 48.0],
+      "minDeckWalkwayWidthMeters": 1.1,
+      "minDeckHeadroomMeters": 2.2
+    },
+    "rejectToyVesselBelowMeters": 6.0,
+    "land_carriage_wagon": {
+      "lengthMeters": [1.6, 4.8],
+      "minWidthMeters": 1.5,
+      "minHeightMeters": 1.5,
+      "maxWheelGroundGapMeters": 0.04
+    },
+    "airship": {
+      "hullLengthMeters": [12.0, 48.0],
+      "minDeckWalkwayWidthMeters": 0.9,
+      "minDeckHeadroomMeters": 2.0
+    },
+    "mechanism": {
+      "minLongestSpanMeters": 0.8
+    }
+  },
+  "vesselEngineeringContract": {
+    "requireWalkableDeck": true,
+    "requireMultiDeckStairsWhenMultiDeck": true,
+    "requireDryHollowBilge": true,
+    "forbidStaticBakedBilgeWater": true,
+    "maxSolidBilgeFillRatio": 0.45,
+    "requireXpbdClothSailsWhenRigged": true,
+    "xpbdSailMinClearanceMeters": 0.025,
+    "xpbdSailMaxBackwardPenetrationMeters": 0,
+    "forbidPerforatedBrickSails": true,
+    "requireDualSignatureBuild": true,
+    "requireLod1LighterThanLod0": true
+  },
+  "standards": {
+    "vehicle.vessel": {
+      "standardId": "vehicle.vessel",
+      "category": "vessel",
+      "maxVoxelSizeMeters": 0.04,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [42, 36, 64],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 320000,
+      "galleryMaxVerticesLod0": 350000,
+      "maxDrawCalls": 10,
+      "requireDryHollowBilge": true,
+      "requireWalkableDeck": true,
+      "requireXpbdSailsWhenSailing": true,
+      "forbidMatteVoxelFallback": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "VEHICLE.VESSEL.REAL_WORLD_HULL_LENGTH",
+        "VEHICLE.VESSEL.WALKABLE_DECK_CLEARANCE",
+        "VEHICLE.VESSEL.DRY_HOLLOW_BILGE",
+        "VEHICLE.VESSEL.XPBD_SAIL_CONTRACT",
+        "VEHICLE.VESSEL.WATERLINE_INSIDE_HULL",
+        "VEHICLE.LOD1_STRICTLY_LIGHTER",
+        "VEHICLE.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "VEHICLE.ZERO_FLOATING_VOXELS",
+        "VEHICLE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "vehicle.land": {
+      "standardId": "vehicle.land",
+      "category": "vehicle",
+      "maxVoxelSizeMeters": 0.04,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [24, 24, 32],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 180000,
+      "maxDrawCalls": 10,
+      "forbidMatteVoxelFallback": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "VEHICLE.LAND.REAL_WORLD_SCALE_AND_GROUNDING",
+        "VEHICLE.LOD1_STRICTLY_LIGHTER",
+        "VEHICLE.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "VEHICLE.ZERO_FLOATING_VOXELS",
+        "VEHICLE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "vehicle.airship": {
+      "standardId": "vehicle.airship",
+      "category": "vessel",
+      "maxVoxelSizeMeters": 0.04,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [42, 36, 64],
+      "minVisibleBaseColors": 18,
+      "maxVerticesLod0": 320000,
+      "maxDrawCalls": 10,
+      "requireWalkableDeck": true,
+      "forbidMatteVoxelFallback": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "VEHICLE.VESSEL.REAL_WORLD_HULL_LENGTH",
+        "VEHICLE.VESSEL.WALKABLE_DECK_CLEARANCE",
+        "VEHICLE.VESSEL.XPBD_SAIL_CONTRACT",
+        "VEHICLE.LOD1_STRICTLY_LIGHTER",
+        "VEHICLE.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "VEHICLE.ZERO_FLOATING_VOXELS",
+        "VEHICLE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "vehicle.mechanism": {
+      "standardId": "vehicle.mechanism",
+      "category": "vehicle",
+      "maxVoxelSizeMeters": 0.04,
+      "minVoxelSizeMeters": 0.01,
+      "minGrid": [20, 20, 20],
+      "minVisibleBaseColors": 14,
+      "maxVerticesLod0": 180000,
+      "maxDrawCalls": 10,
+      "forbidMatteVoxelFallback": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "VEHICLE.LOD1_STRICTLY_LIGHTER",
+        "VEHICLE.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "VEHICLE.ZERO_FLOATING_VOXELS",
+        "VEHICLE.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "ruleId": "VEHICLE.VESSEL.REAL_WORLD_HULL_LENGTH",
+      "standardIds": [
+        "vehicle.vessel",
+        "vehicle.airship"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "vehicle_standard_gate",
+      "checkId": "vessel_hull_length_bounds",
+      "metric": "vessel_hull_length",
+      "min": 6.0,
+      "max": 48.0,
+      "unit": "m",
+      "description": "Ships and airships must sculpt real-world hull lengths (standard ships 10-35 m, skiffs 6-10 m, ocean flagships 35-48 m); < 6 m toy ships are rejected."
+    },
+    {
+      "ruleId": "VEHICLE.VESSEL.WALKABLE_DECK_CLEARANCE",
+      "standardIds": [
+        "vehicle.vessel",
+        "vehicle.airship"
+      ],
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "vehicle_standard_gate",
+      "checkId": "vessel_walkable_deck_clearance",
+      "metric": "deck_walkway_width",
+      "min": 0.9,
+      "unit": "m",
+      "description": "Walkable single- and multi-deck vessels must provide >= 0.90 m deck corridor width, >= 2.00 m cabin headroom, and inter-deck access for 1.75 m humanoids."
+    },
+    {
+      "ruleId": "VEHICLE.VESSEL.DRY_HOLLOW_BILGE",
+      "standardIds": [
+        "vehicle.vessel"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "seed_fluid_physics_solver",
+      "checkId": "vessel_dry_hollow_bilge",
+      "description": "Watercraft hulls must carve dry hollow bilge shells declaring fluidContainers (closedShell: true, initialMass: 0) with zero solid unseen core fill and zero baked static water."
+    },
+    {
+      "ruleId": "VEHICLE.VESSEL.XPBD_SAIL_CONTRACT",
+      "standardIds": [
+        "vehicle.vessel",
+        "vehicle.airship"
+      ],
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "xpbd_cloth_solver",
+      "checkId": "vessel_xpbd_sails_contract",
+      "description": "Sailing ships and rigged airships must bind sails via thin single-sheet XPBD clothParts (minClearanceM >= 0.025, maxBackwardPenetrationM === 0) rather than perforated voxel bricks."
+    },
+    {
+      "ruleId": "VEHICLE.VESSEL.WATERLINE_INSIDE_HULL",
+      "standardIds": [
+        "vehicle.vessel"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "vehicle_standard_gate",
+      "checkId": "vessel_waterline_bounds",
+      "description": "Vessel waterlineY must lie strictly between hull bottom minY and gunwale maxY with hullProfile length/beam consistent with bounds."
+    },
+    {
+      "ruleId": "VEHICLE.LAND.REAL_WORLD_SCALE_AND_GROUNDING",
+      "standardIds": [
+        "vehicle.land"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "vehicle_standard_gate",
+      "checkId": "land_vehicle_scale_and_grounding",
+      "metric": "land_vehicle_length",
+      "min": 1.5,
+      "max": 4.8,
+      "unit": "m",
+      "description": "Land carts, wagons, and carriages must span 1.6-4.8 m with wheel contacts grounded within 4 cm (footGap <= 0.04 m)."
+    },
+    {
+      "ruleId": "VEHICLE.LOD1_STRICTLY_LIGHTER",
+      "standardIds": [
+        "vehicle.vessel",
+        "vehicle.land",
+        "vehicle.airship",
+        "vehicle.mechanism"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "vehicle_standard_gate",
+      "checkId": "lod1_strictly_lighter_than_lod0",
+      "description": "LOD1 vertex count must be positive and strictly fewer than LOD0 vertex count."
+    },
+    {
+      "ruleId": "VEHICLE.SEMANTIC_MATERIALS_NO_FALLBACK",
+      "standardIds": [
+        "vehicle.vessel",
+        "vehicle.land",
+        "vehicle.airship",
+        "vehicle.mechanism"
+      ],
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "semantic_material_exporter",
+      "checkId": "semantic_materials_strict",
+      "description": "All vehicles and vessels must bind canonical semantic material keys (timber, brass, iron, fabric, silk) with zero matte_voxel fallback."
+    },
+    {
+      "ruleId": "VEHICLE.ZERO_FLOATING_VOXELS",
+      "standardIds": [
+        "vehicle.vessel",
+        "vehicle.land",
+        "vehicle.airship",
+        "vehicle.mechanism"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "vehicle_standard_gate",
+      "checkId": "connected_26_floating_voxel_hygiene",
+      "metric": "floating_voxels",
+      "max": 0,
+      "unit": "count",
+      "description": "26-connected voxel topology must contain zero floating disconnected voxels."
+    },
+    {
+      "ruleId": "VEHICLE.ANTI_CLONE_WAVE_UNIQUENESS",
+      "standardIds": [
+        "vehicle.vessel",
+        "vehicle.land",
+        "vehicle.airship",
+        "vehicle.mechanism"
+      ],
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "category_anti_clone_gate",
+      "checkId": "wave_anti_clone_uniqueness",
+      "metric": "wave_unique_shape_ratio",
+      "min": 0.9,
+      "unit": "ratio",
+      "description": "Vehicle and vessel waves must achieve >= 90% unique color-blind 3D occupancy hashes."
+    }
+  ]
+}

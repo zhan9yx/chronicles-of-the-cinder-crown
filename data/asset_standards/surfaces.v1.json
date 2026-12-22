@@ -1,0 +1,284 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "ruleFile": "surfaces.v1.json",
+  "ownerWp": "WP-AC06",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "categories": [
+    "weather_curtain",
+    "narrative"
+  ],
+  "dryFluidContainerContract": {
+    "requiredFields": [
+      "id",
+      "closedShell",
+      "initialMass",
+      "capacityLiters",
+      "rimHeightM",
+      "innerBounds"
+    ],
+    "requireClosedShellTrue": true,
+    "requiredInitialMassKg": 0,
+    "forbidStaticBakedWaterSlabs": true,
+    "forbiddenFluidPlaceholderMaterialKeys": [
+      "water",
+      "oil",
+      "magma",
+      "water_surface",
+      "water_surface_jet",
+      "brine",
+      "quenching_oil",
+      "tar",
+      "lava",
+      "molten"
+    ]
+  },
+  "weatherCurtainContract": {
+    "allowedRuntimeModes": [
+      "volumetric_fog",
+      "gpu_particles",
+      "shader_curtain",
+      "hybrid_atmospheric"
+    ],
+    "forbidCardboardCurtainWall": true,
+    "forbidSolidStaticRainSlab": true,
+    "maxSolidFillRatio": 0.35,
+    "maxOpacity": 0.85,
+    "requireWindCoupled": true,
+    "requirePreviewAdapter": true
+  },
+  "semanticMaterialContract": {
+    "tableRef": "docs/architecture_research/semantic_material_table.json",
+    "canonicalKeys": [
+      "unknown_solid",
+      "stone",
+      "ashlar",
+      "plaster",
+      "timber",
+      "tile",
+      "thatch",
+      "metal",
+      "forged_metal",
+      "brass",
+      "iron",
+      "fabric",
+      "silk",
+      "fur",
+      "feather",
+      "scale",
+      "glass",
+      "emissive_rune",
+      "water",
+      "oil",
+      "magma",
+      "foliage",
+      "soil",
+      "sand",
+      "ice",
+      "snow",
+      "glaze",
+      "endgrain",
+      "matte_voxel",
+      "eye_cornea",
+      "eyelid_skin",
+      "skin_living"
+    ],
+    "forbiddenFallbackKeysForProduction": [
+      "matte_voxel",
+      "unknown_solid"
+    ],
+    "forbiddenCrossCategoryPaintPairs": [
+      {
+        "surfaceClass": "fabric_or_leather",
+        "forbiddenPaintPresets": ["plaster", "ashlar", "tile", "thatch"]
+      },
+      {
+        "surfaceClass": "metal_weapon",
+        "forbiddenPaintPresets": ["plaster", "thatch", "fur", "feather"]
+      },
+      {
+        "surfaceClass": "organic_skin_or_fur",
+        "forbiddenPaintPresets": ["plaster", "ashlar", "tile"]
+      }
+    ]
+  },
+  "glassAndClothSidecarContract": {
+    "glassRequiredFields": [
+      "rotation",
+      "tint",
+      "opacity"
+    ],
+    "glassForbiddenLegacyFields": [
+      "rotationY",
+      "rotY",
+      "color"
+    ],
+    "glassMinFrameOffsetMeters": 0.01,
+    "clothRequiredFields": [
+      "socketId",
+      "anchorBones",
+      "anchorOffset",
+      "widthM",
+      "heightM",
+      "pinnedEdge",
+      "gridSize",
+      "thicknessM",
+      "minClearanceM",
+      "maxBackwardPenetrationM",
+      "collisionCapsules",
+      "stiffness",
+      "damping",
+      "windDrag",
+      "materialId"
+    ],
+    "clothForbiddenLegacyFields": [
+      "rotationY",
+      "rotY",
+      "pinnedEdgeLegacy"
+    ],
+    "clothMinClearanceMeters": 0.025,
+    "clothMaxBackwardPenetrationMeters": 0
+  },
+  "standards": {
+    "surface.weather_curtain": {
+      "standardId": "surface.weather_curtain",
+      "category": "weather_curtain",
+      "voxelGridRequired": false,
+      "maxVerticesLod0": 120000,
+      "maxDrawCalls": 4,
+      "forbidCardboardCurtain": true,
+      "forbidStaticBakedWater": true,
+      "requireCanonicalSemanticMaterials": true,
+      "ruleIds": [
+        "SURFACE.FLUID.DRY_CONTAINER_INITIAL_MASS_ZERO",
+        "SURFACE.FLUID.ZERO_STATIC_WATER_SLABS",
+        "SURFACE.WEATHER.NO_CARDBOARD_CURTAIN",
+        "SURFACE.MATERIAL.CANONICAL_SEMANTIC_KEYS",
+        "SURFACE.MATERIAL.NO_CROSS_CATEGORY_PAINT_MISMATCH",
+        "SURFACE.GLASS.CANONICAL_ROTATION_AND_OFFSET",
+        "SURFACE.CLOTH.CANONICAL_XPBD_FIELDS"
+      ]
+    },
+    "surface.non_physical": {
+      "standardId": "surface.non_physical",
+      "category": "narrative",
+      "voxelGridRequired": false,
+      "maxVerticesLod0": 0,
+      "maxDrawCalls": 0,
+      "requirePreviewAdapter": true,
+      "requireExecutableState": true,
+      "ruleIds": [
+        "SURFACE.NON_PHYSICAL.ZERO_FABRICATED_GEOMETRY"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "ruleId": "SURFACE.FLUID.DRY_CONTAINER_INITIAL_MASS_ZERO",
+      "standardIds": [
+        "surface.weather_curtain"
+      ],
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "seed_fluid_physics_solver",
+      "checkId": "surface_dry_fluid_container_schema",
+      "metric": "fluid_container_initial_mass",
+      "equals": 0,
+      "unit": "kg",
+      "description": "Every declared fluidContainer shell must specify closedShell: true, initialMass: 0, positive capacityLiters, rimHeightM, and valid innerBounds."
+    },
+    {
+      "ruleId": "SURFACE.FLUID.ZERO_STATIC_WATER_SLABS",
+      "standardIds": [
+        "surface.weather_curtain"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "seed_fluid_physics_solver",
+      "checkId": "dry_fluid_container_no_static_water",
+      "metric": "static_baked_water_voxels",
+      "equals": 0,
+      "unit": "count",
+      "description": "Zero pre-baked static blue water slabs or fluid placeholder material voxels (water, oil, magma) may appear inside sculpted voxel meshes."
+    },
+    {
+      "ruleId": "SURFACE.WEATHER.NO_CARDBOARD_CURTAIN",
+      "standardIds": [
+        "surface.weather_curtain"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "volumetric_weather_runtime",
+      "checkId": "surface_no_cardboard_weather_curtain",
+      "metric": "weather_curtain_solid_fill_ratio",
+      "max": 0.35,
+      "unit": "ratio",
+      "description": "Weather curtains must bind volumetric/GPU-particle/shader profiles (opacity <= 0.85, fill <= 0.35) and never emit opaque cardboard striped walls or solid rain slabs."
+    },
+    {
+      "ruleId": "SURFACE.MATERIAL.CANONICAL_SEMANTIC_KEYS",
+      "standardIds": [
+        "surface.weather_curtain"
+      ],
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "semantic_material_exporter",
+      "checkId": "semantic_materials_strict",
+      "description": "All surface materialKeys must belong to the 32 canonical semantic_material_table.json keys with zero matte_voxel or unknown_solid fallbacks."
+    },
+    {
+      "ruleId": "SURFACE.MATERIAL.NO_CROSS_CATEGORY_PAINT_MISMATCH",
+      "standardIds": [
+        "surface.weather_curtain"
+      ],
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "semantic_material_exporter",
+      "checkId": "surface_no_paint_material_mismatch",
+      "description": "Surface paint() presets must match material families (e.g., plaster, ashlar, and tile are forbidden on fabric, leather, fur, or forged metal)."
+    },
+    {
+      "ruleId": "SURFACE.GLASS.CANONICAL_ROTATION_AND_OFFSET",
+      "standardIds": [
+        "surface.weather_curtain"
+      ],
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "standard_surface_glass_renderer",
+      "checkId": "surface_glass_panes_canonical",
+      "metric": "glass_frame_offset",
+      "min": 0.01,
+      "unit": "m",
+      "description": "glassPanes must use rotation: [rx,ry,rz], numeric tint, opacity in [0,1], and >= 0.01 m frame offset without legacy rotationY or rotY."
+    },
+    {
+      "ruleId": "SURFACE.CLOTH.CANONICAL_XPBD_FIELDS",
+      "standardIds": [
+        "surface.weather_curtain"
+      ],
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "xpbd_cloth_solver",
+      "checkId": "surface_xpbd_cloth_canonical",
+      "metric": "cloth_min_clearance",
+      "min": 0.025,
+      "unit": "m",
+      "description": "XPBD clothParts must supply all required simulation parameters with minClearanceM >= 0.025 m, maxBackwardPenetrationM === 0, and zero legacy rotationY/rotY."
+    },
+    {
+      "ruleId": "SURFACE.NON_PHYSICAL.ZERO_FABRICATED_GEOMETRY",
+      "standardIds": [
+        "surface.non_physical"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "narrative_preview_adapter",
+      "checkId": "surface_non_physical_zero_mesh",
+      "metric": "non_physical_vertex_count",
+      "equals": 0,
+      "unit": "count",
+      "description": "Non-physical narrative records must emit zero fabricated voxel geometry while declaring a real previewAdapter and executableState."
+    }
+  ]
+}

@@ -1,0 +1,428 @@
+{
+  "schemaVersion": 1,
+  "standardVersion": "1.0.0",
+  "ruleFile": "weapons.v1.json",
+  "ownerWp": "WP-AC06",
+  "baselineSha": "079a33e5cc3e33bf76a9a8cb3e70297cf223e34d",
+  "frozenAt": "2026-12-22",
+  "categories": [
+    "weapon_tool"
+  ],
+  "humanReferenceHeightMeters": 1.75,
+  "combatClassTaxonomy": {
+    "weaponClasses": [
+      "unarmed",
+      "dagger",
+      "sword_1h",
+      "sword_2h",
+      "spear",
+      "polearm",
+      "axe_1h",
+      "axe_2h",
+      "hammer_1h",
+      "hammer_2h",
+      "staff",
+      "wand",
+      "bow",
+      "crossbow",
+      "shield",
+      "dual_blade",
+      "tool_gather",
+      "tool_craft"
+    ],
+    "gripModes": [
+      "unarmed",
+      "one_hand",
+      "two_hand",
+      "dual",
+      "bow"
+    ],
+    "deliveryKinds": [
+      "physical",
+      "magic",
+      "hybrid"
+    ],
+    "allowedTechniques": [
+      "slash",
+      "thrust",
+      "sweep",
+      "cleave",
+      "smash",
+      "block",
+      "bash",
+      "draw_release",
+      "cast_bolt",
+      "channel",
+      "aoe_cast",
+      "enchant_strike",
+      "gather",
+      "craft"
+    ],
+    "canonicalHostGripSockets": [
+      "grip.R",
+      "grip.L",
+      "hand.R",
+      "hand.L",
+      "weapon_r",
+      "weapon_l",
+      "shield.L",
+      "back.high",
+      "belt.L",
+      "belt.R"
+    ]
+  },
+  "realWorldWeaponLengthsMeters": {
+    "dagger": {
+      "lengthMeters": [0.28, 0.45],
+      "defaultGripMode": "one_hand",
+      "maxBladeThicknessMeters": 0.035
+    },
+    "sword_1h": {
+      "lengthMeters": [0.95, 1.25],
+      "rejectStubbyBelowMeters": 0.6,
+      "defaultGripMode": "one_hand",
+      "maxBladeThicknessMeters": 0.045
+    },
+    "sword_2h": {
+      "lengthMeters": [1.45, 2.1],
+      "defaultGripMode": "two_hand",
+      "requireSecondaryGrip": true,
+      "maxBladeThicknessMeters": 0.055
+    },
+    "spear": {
+      "lengthMeters": [1.6, 2.4],
+      "defaultGripMode": "two_hand",
+      "requireSecondaryGrip": true,
+      "maxShaftDiameterMeters": 0.05
+    },
+    "polearm": {
+      "lengthMeters": [1.6, 2.4],
+      "defaultGripMode": "two_hand",
+      "requireSecondaryGrip": true,
+      "maxShaftDiameterMeters": 0.055
+    },
+    "axe_1h": {
+      "lengthMeters": [0.65, 1.05],
+      "defaultGripMode": "one_hand"
+    },
+    "axe_2h": {
+      "lengthMeters": [1.2, 1.85],
+      "defaultGripMode": "two_hand",
+      "requireSecondaryGrip": true
+    },
+    "hammer_1h": {
+      "lengthMeters": [0.65, 1.05],
+      "defaultGripMode": "one_hand"
+    },
+    "hammer_2h": {
+      "lengthMeters": [1.25, 1.9],
+      "defaultGripMode": "two_hand",
+      "requireSecondaryGrip": true
+    },
+    "staff": {
+      "lengthMeters": [1.55, 2.15],
+      "defaultGripMode": "two_hand",
+      "requireSecondaryGrip": true,
+      "maxShaftDiameterMeters": 0.05
+    },
+    "wand": {
+      "lengthMeters": [0.28, 0.55],
+      "defaultGripMode": "one_hand"
+    },
+    "bow": {
+      "lengthMeters": [1.1, 1.85],
+      "defaultGripMode": "bow",
+      "requireSecondaryGrip": true
+    },
+    "crossbow": {
+      "lengthMeters": [0.7, 1.15],
+      "defaultGripMode": "two_hand",
+      "requireSecondaryGrip": true
+    },
+    "shield": {
+      "lengthMeters": [0.5, 1.25],
+      "thicknessMeters": [0.02, 0.14],
+      "defaultGripMode": "one_hand"
+    },
+    "dual_blade": {
+      "lengthMeters": [0.45, 0.95],
+      "defaultGripMode": "dual"
+    },
+    "tool_gather": {
+      "lengthMeters": [0.35, 1.6],
+      "defaultGripMode": "one_hand"
+    },
+    "tool_craft": {
+      "lengthMeters": [0.25, 0.9],
+      "defaultGripMode": "one_hand"
+    }
+  },
+  "gripContract": {
+    "handleDiameterMeters": {
+      "target": [0.03, 0.045],
+      "hardMin": 0.025,
+      "hardMax": 0.05
+    },
+    "minSecondaryGripSeparationMeters": 0.12,
+    "maxQuaternionNormError": 0.001,
+    "maxMatrixTranslationErrorMeters": 0.02,
+    "firstToThirdPersonScaleRatio": [0.95, 1.05]
+  },
+  "standards": {
+    "weapon.melee": {
+      "standardId": "weapon.melee",
+      "category": "weapon_tool",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [6, 20, 6],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "allowedWeaponClasses": [
+        "dagger",
+        "sword_1h",
+        "sword_2h",
+        "spear",
+        "polearm",
+        "axe_1h",
+        "axe_2h",
+        "hammer_1h",
+        "hammer_2h",
+        "shield",
+        "dual_blade"
+      ],
+      "requireTipPoint": true,
+      "forbidMatteVoxelFallback": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "WEAPON.REAL_WORLD_LENGTH_VS_HUMAN",
+        "WEAPON.GRIP_HANDLE_DIAMETER",
+        "WEAPON.GRIP_SOCKET_TRANSFORM_VALID",
+        "WEAPON.TWO_HAND_SECONDARY_GRIP_REQUIRED",
+        "WEAPON.COMBAT_CLASS_TAG_CANONICAL",
+        "WEAPON.NO_BRICK_BLADE_PROFILE",
+        "WEAPON.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "WEAPON.ZERO_FLOATING_VOXELS",
+        "WEAPON.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "weapon.ranged": {
+      "standardId": "weapon.ranged",
+      "category": "weapon_tool",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [6, 20, 6],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "allowedWeaponClasses": [
+        "bow",
+        "crossbow"
+      ],
+      "requireLaunchOrigin": true,
+      "requireSecondaryGrip": true,
+      "forbidMatteVoxelFallback": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "WEAPON.REAL_WORLD_LENGTH_VS_HUMAN",
+        "WEAPON.GRIP_HANDLE_DIAMETER",
+        "WEAPON.GRIP_SOCKET_TRANSFORM_VALID",
+        "WEAPON.TWO_HAND_SECONDARY_GRIP_REQUIRED",
+        "WEAPON.COMBAT_CLASS_TAG_CANONICAL",
+        "WEAPON.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "WEAPON.ZERO_FLOATING_VOXELS",
+        "WEAPON.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "weapon.staff": {
+      "standardId": "weapon.staff",
+      "category": "weapon_tool",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [6, 36, 6],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "allowedWeaponClasses": [
+        "staff",
+        "wand"
+      ],
+      "requireCastOrigin": true,
+      "forbidMatteVoxelFallback": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "WEAPON.REAL_WORLD_LENGTH_VS_HUMAN",
+        "WEAPON.GRIP_HANDLE_DIAMETER",
+        "WEAPON.GRIP_SOCKET_TRANSFORM_VALID",
+        "WEAPON.TWO_HAND_SECONDARY_GRIP_REQUIRED",
+        "WEAPON.COMBAT_CLASS_TAG_CANONICAL",
+        "WEAPON.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "WEAPON.ZERO_FLOATING_VOXELS",
+        "WEAPON.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    },
+    "weapon.tool": {
+      "standardId": "weapon.tool",
+      "category": "weapon_tool",
+      "maxVoxelSizeMeters": 0.01,
+      "minVoxelSizeMeters": 0.005,
+      "minGrid": [6, 16, 6],
+      "minVisibleBaseColors": 12,
+      "maxVerticesLod0": 90000,
+      "maxDrawCalls": 4,
+      "allowedWeaponClasses": [
+        "tool_gather",
+        "tool_craft"
+      ],
+      "requireToolActionPoint": true,
+      "forbidMatteVoxelFallback": true,
+      "maxFloatingVoxels": 0,
+      "ruleIds": [
+        "WEAPON.REAL_WORLD_LENGTH_VS_HUMAN",
+        "WEAPON.GRIP_HANDLE_DIAMETER",
+        "WEAPON.GRIP_SOCKET_TRANSFORM_VALID",
+        "WEAPON.COMBAT_CLASS_TAG_CANONICAL",
+        "WEAPON.SEMANTIC_MATERIALS_NO_FALLBACK",
+        "WEAPON.ZERO_FLOATING_VOXELS",
+        "WEAPON.ANTI_CLONE_WAVE_UNIQUENESS"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "ruleId": "WEAPON.REAL_WORLD_LENGTH_VS_HUMAN",
+      "standardIds": [
+        "weapon.melee",
+        "weapon.ranged",
+        "weapon.staff",
+        "weapon.tool"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "combat_weapon_driver",
+      "checkId": "weapon_real_world_length",
+      "description": "Weapons and tools must satisfy real-world physical lengths vs 1.75 m human (daggers 0.28-0.45 m, 1H swords 0.95-1.25 m, polearms/2H swords 1.45-2.40 m, staves 1.55-2.15 m)."
+    },
+    {
+      "ruleId": "WEAPON.GRIP_HANDLE_DIAMETER",
+      "standardIds": [
+        "weapon.melee",
+        "weapon.ranged",
+        "weapon.staff",
+        "weapon.tool"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "combat_weapon_driver",
+      "checkId": "weapon_grip_diameter",
+      "metric": "grip_handle_diameter",
+      "min": 0.025,
+      "max": 0.05,
+      "unit": "m",
+      "description": "Weapon and tool grip handles must measure within [0.025, 0.050] m diameter (target 0.030-0.045 m) so 1P and 3P hands clasp cleanly."
+    },
+    {
+      "ruleId": "WEAPON.GRIP_SOCKET_TRANSFORM_VALID",
+      "standardIds": [
+        "weapon.melee",
+        "weapon.ranged",
+        "weapon.staff",
+        "weapon.tool"
+      ],
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "combat_weapon_driver",
+      "checkId": "weapon_grip_socket_valid",
+      "description": "Primary gripSocket must declare finite position, unit quaternion rotation (|norm - 1| <= 0.001), canonical parent socket, and action/tip/cast/launch marker."
+    },
+    {
+      "ruleId": "WEAPON.TWO_HAND_SECONDARY_GRIP_REQUIRED",
+      "standardIds": [
+        "weapon.melee",
+        "weapon.ranged",
+        "weapon.staff"
+      ],
+      "gate": "S3",
+      "severity": "error",
+      "consumerId": "combat_weapon_driver",
+      "checkId": "weapon_two_hand_secondary_grip",
+      "metric": "secondary_grip_separation",
+      "min": 0.12,
+      "unit": "m",
+      "description": "Two-handed weapons, polearms, staves, and bows must declare a distinct secondaryGripSocket separated by >= 0.12 m for off-hand IK."
+    },
+    {
+      "ruleId": "WEAPON.COMBAT_CLASS_TAG_CANONICAL",
+      "standardIds": [
+        "weapon.melee",
+        "weapon.ranged",
+        "weapon.staff",
+        "weapon.tool"
+      ],
+      "gate": "S0",
+      "severity": "error",
+      "consumerId": "combat_weapon_driver",
+      "checkId": "weapon_combat_class_tag",
+      "description": "Every weapon or tool must declare a canonical weaponClass/attackClass tag, gripMode, and delivery classification compatible with its standardId."
+    },
+    {
+      "ruleId": "WEAPON.NO_BRICK_BLADE_PROFILE",
+      "standardIds": [
+        "weapon.melee"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "combat_weapon_driver",
+      "checkId": "weapon_no_brick_blade",
+      "description": "Bladed melee weapons must taper toward the cutting edge and tip rather than forming thick rectangular stone-brick clubs."
+    },
+    {
+      "ruleId": "WEAPON.SEMANTIC_MATERIALS_NO_FALLBACK",
+      "standardIds": [
+        "weapon.melee",
+        "weapon.ranged",
+        "weapon.staff",
+        "weapon.tool"
+      ],
+      "gate": "S1",
+      "severity": "error",
+      "consumerId": "semantic_material_exporter",
+      "checkId": "semantic_materials_strict",
+      "description": "Weapons and tools must bind canonical semantic material keys (forged_metal, iron, brass, timber, fur, emissive_rune) with zero matte_voxel fallback."
+    },
+    {
+      "ruleId": "WEAPON.ZERO_FLOATING_VOXELS",
+      "standardIds": [
+        "weapon.melee",
+        "weapon.ranged",
+        "weapon.staff",
+        "weapon.tool"
+      ],
+      "gate": "S2",
+      "severity": "error",
+      "consumerId": "combat_weapon_driver",
+      "checkId": "connected_26_floating_voxel_hygiene",
+      "metric": "floating_voxels",
+      "max": 0,
+      "unit": "count",
+      "description": "26-connected voxel topology must contain zero floating disconnected voxels."
+    },
+    {
+      "ruleId": "WEAPON.ANTI_CLONE_WAVE_UNIQUENESS",
+      "standardIds": [
+        "weapon.melee",
+        "weapon.ranged",
+        "weapon.staff",
+        "weapon.tool"
+      ],
+      "gate": "S5",
+      "severity": "error",
+      "consumerId": "category_anti_clone_gate",
+      "checkId": "wave_anti_clone_uniqueness",
+      "metric": "wave_unique_shape_ratio",
+      "min": 0.9,
+      "unit": "ratio",
+      "description": "Weapon and tool waves must achieve >= 90% unique color-blind 3D occupancy hashes."
+    }
+  ]
+}
