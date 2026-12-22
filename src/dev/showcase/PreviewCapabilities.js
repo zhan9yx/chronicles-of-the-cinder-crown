@@ -369,7 +369,7 @@ export const CAPABILITY_FILTER_OPTIONS = Object.freeze([
   Object.freeze({ id: 'wearable', label: '人体试穿', mask: CAPABILITY_FLAGS.WEARABLE }),
   Object.freeze({ id: 'animated', label: '骨骼动作', mask: CAPABILITY_FLAGS.ANIMATED_RIG }),
   Object.freeze({ id: 'building', label: '建筑剖切', mask: CAPABILITY_FLAGS.CUTAWAY_BUILDING }),
-  Object.freeze({ id: 'dual_variant', label: '双变体建筑', mask: CAPABILITY_FLAGS.DUAL_VARIANT }),
+  Object.freeze({ id: 'dual_variant', label: '双风格变体', mask: CAPABILITY_FLAGS.DUAL_VARIANT }),
   Object.freeze({ id: 'static', label: '静态展品', mask: 0 }),
   Object.freeze({
     id: 'replacement_stub',
@@ -394,7 +394,7 @@ const CAPABILITY_BADGE_LABELS = Object.freeze([
   Object.freeze([CAPABILITY_FLAGS.ACTUATOR, '可动开合']),
   Object.freeze([CAPABILITY_FLAGS.ANIMATED_RIG, '骨骼动作']),
   Object.freeze([CAPABILITY_FLAGS.CUTAWAY_BUILDING, '建筑剖切']),
-  Object.freeze([CAPABILITY_FLAGS.DUAL_VARIANT, '双变体建筑']),
+  Object.freeze([CAPABILITY_FLAGS.DUAL_VARIANT, '双风格变体']),
   Object.freeze([CAPABILITY_FLAGS.DYNAMIC_SURFACE, '动态材质']),
   Object.freeze([CAPABILITY_FLAGS.DEFERRED_MECHANISM, '待拆件标注']),
   Object.freeze([CAPABILITY_FLAGS.HIDDEN_REPLACEMENT, '静态替代占位']),
@@ -628,10 +628,45 @@ export function hasLiveWeatherAdapter(entry, system = null) {
   return false;
 }
 
+function isValidStandaloneExpressionSpecObject(spec) {
+  if (!isPlainObject(spec)) return false;
+  const containerKeys = ['presets', 'expressions', 'states', 'emotions', 'channels'];
+  for (let i = 0; i < containerKeys.length; i += 1) {
+    const prop = readOwnData(spec, containerKeys[i]);
+    if (!prop.ok) return false;
+    if (!prop.exists || prop.value == null) continue;
+    if (Array.isArray(prop.value) && prop.value.length > 0) return true;
+    if (isPlainObject(prop.value) && Object.keys(prop.value).length > 0) return true;
+  }
+  return false;
+}
+
+function hasStandaloneExpressionSpec(entry) {
+  if (!isPlainObject(entry)) return false;
+  const flagProp = readOwnData(entry, 'hasExpressionSpec');
+  if (!flagProp.ok) return false;
+  if (flagProp.exists && flagProp.value === true) return true;
+
+  const specProp = readOwnData(entry, 'expressionSpec');
+  if (!specProp.ok) return false;
+  if (specProp.exists && isValidStandaloneExpressionSpecObject(specProp.value)) return true;
+
+  const metaProp = readOwnData(entry, 'creatureMeta');
+  if (metaProp.ok && metaProp.exists && isPlainObject(metaProp.value)) {
+    const nestedProp = readOwnData(metaProp.value, 'expressionSpec');
+    if (nestedProp.ok && nestedProp.exists && isValidStandaloneExpressionSpecObject(nestedProp.value)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
- * Verify whether an `avatar_expression` catalog entry belongs to the 17 paired
- * C7 racial facial entries and supplies complete, accessor-free metadata that
- * matches its expected morphology (never inferring from asset names alone).
+ * Verify whether a catalog entry supports live expression preview:
+ *   1. Any non-replaced creature/character entry exposing a valid standalone
+ *      `expressionSpec` (or serialized `hasExpressionSpec === true`), OR
+ *   2. An `avatar_expression` catalog entry belonging to the 17 paired C7 racial
+ *      facial entries supplying complete, accessor-free `facialExpressionMeta`.
  */
 export function hasLiveExpressionAdapter(entry, system = null) {
   if (!isPlainObject(entry)) return false;
@@ -644,11 +679,7 @@ export function hasLiveExpressionAdapter(entry, system = null) {
     return false;
   }
   const entryPackId = packIdProp.exists && packIdProp.value !== undefined ? packIdProp.value : '';
-  if (entryPackId !== null && entryPackId !== '' && entryPackId !== LIVE_EXPRESSION_PACK_ID) {
-    return false;
-  }
   const id = typeof idProp.value === 'string' ? idProp.value : '';
-  if (!id) return false;
 
   const summary = {
     id,
@@ -657,6 +688,16 @@ export function hasLiveExpressionAdapter(entry, system = null) {
   };
   const resolved =
     system === null ? replacementSystem(typeof entryPackId === 'string' ? entryPackId : '', summary) : system;
+
+  // Standalone expressionSpec / hasExpressionSpec on non-replaced assets (creatures, races, heroes)
+  if (!resolved && hasStandaloneExpressionSpec(entry)) {
+    return true;
+  }
+
+  if (entryPackId !== null && entryPackId !== '' && entryPackId !== LIVE_EXPRESSION_PACK_ID) {
+    return false;
+  }
+  if (!id) return false;
   if (resolved !== 'avatar_expression') return false;
   if (!hasOwn(LIVE_EXPRESSION_SPECS, id)) return false;
 

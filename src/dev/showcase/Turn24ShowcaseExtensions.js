@@ -440,7 +440,112 @@ export const CUE_SPEC_REGISTRY = Object.freeze({
   // Ungulate / Prey ecology
   grazing_alert: freezeAction({ key: 'grazing_alert', label: '低头觅食骤警', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 1.7 }),
   stotting_flee: freezeAction({ key: 'stotting_flee', label: '四足跃腾逃逸', category: 'life', minTier: INTELLIGENCE_TIERS.Instinct, freq: 3.6 }),
+
+  // Canonical 16 ATTACK_STYLES parity (matching CreatureMotionDNA.js & Godot action_vocab.rs)
+  horn_butt: freezeAction({
+    key: 'horn_butt',
+    label: '重角顶撞',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 2.2,
+    windupSec: 0.46,
+    strikeSec: 0.20,
+    recoverySec: 0.48,
+  }),
+  hoof_kick: freezeAction({
+    key: 'hoof_kick',
+    label: '后蹄猛踢',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 2.5,
+    windupSec: 0.34,
+    strikeSec: 0.16,
+    recoverySec: 0.40,
+  }),
+  spider_fang_stab: freezeAction({
+    key: 'spider_fang_stab',
+    label: '螯牙迅刺',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 2.8,
+    windupSec: 0.26,
+    strikeSec: 0.14,
+    recoverySec: 0.30,
+  }),
+  tongue_snap: freezeAction({
+    key: 'tongue_snap',
+    label: '弹舌迅击',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 3.0,
+    windupSec: 0.22,
+    strikeSec: 0.11,
+    recoverySec: 0.26,
+  }),
+  slime_body_slam: freezeAction({
+    key: 'slime_body_slam',
+    label: '凝胶猛撞',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 2.0,
+    windupSec: 0.44,
+    strikeSec: 0.22,
+    recoverySec: 0.46,
+  }),
+  tail_whip: freezeAction({
+    key: 'tail_whip',
+    label: '长尾鞭击',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 2.3,
+    windupSec: 0.38,
+    strikeSec: 0.20,
+    recoverySec: 0.42,
+  }),
+  club_overhead: freezeAction({
+    key: 'club_overhead',
+    label: '重锤砸击',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 1.5,
+    windupSec: 0.56,
+    strikeSec: 0.24,
+    recoverySec: 0.58,
+  }),
+  shield_bash: freezeAction({
+    key: 'shield_bash',
+    label: '盾击冲撞',
+    category: 'combat',
+    minTier: INTELLIGENCE_TIERS.Instinct,
+    freq: 2.3,
+    windupSec: 0.36,
+    strikeSec: 0.18,
+    recoverySec: 0.38,
+  }),
 });
+
+/**
+ * Exact 16 canonical combat AttackStyle keys matching `CreatureMotionDNA.js`
+ * and `rust/seed_core/src/action_vocab.rs` (100% Godot / Showcase parity).
+ */
+export const CANONICAL_ATTACK_STYLES = Object.freeze([
+  'antler_gore',
+  'horn_butt',
+  'hoof_kick',
+  'bear_maul',
+  'canid_lunge_bite',
+  'feline_pounce_rake',
+  'tusk_gore',
+  'beak_peck_spur',
+  'raptor_talon_dive',
+  'spider_fang_stab',
+  'tongue_snap',
+  'slime_body_slam',
+  'tail_whip',
+  'club_overhead',
+  'nimble_stab',
+  'shield_bash',
+]);
 
 /**
  * Curated per-clade action rosters and legacy clip overrides across all 22
@@ -3553,7 +3658,7 @@ export class ExtendedCreatureCueDriver {
       else if (n === 'fin_r') this.bones.finR = node;
       else if (n === 'tail' || n.indexOf('tail_') === 0) this.bones.tails.push(node);
       else if (n.indexOf('wing_l') === 0 || n === 'wingl') {
-        if (n.indexOf('shoulder') >= 0 || n === 'wingl') this.bones.wingL.shoulder = node;
+        if (n.indexOf('shoulder') >= 0 || n === 'wingl' || n === 'wing_l') this.bones.wingL.shoulder = node;
         else if (n.indexOf('inner') >= 0) {
           this.bones.wingL.inner = node;
           wingAxisX += Math.abs(node.position.x);
@@ -3567,7 +3672,7 @@ export class ExtendedCreatureCueDriver {
         } else if (n.indexOf('tip') >= 0) this.bones.wingL.tip = node;
         else this.bones.wingL.extra.push(node);
       } else if (n.indexOf('wing_r') === 0 || n === 'wingr') {
-        if (n.indexOf('shoulder') >= 0 || n === 'wingr') this.bones.wingR.shoulder = node;
+        if (n.indexOf('shoulder') >= 0 || n === 'wingr' || n === 'wing_r') this.bones.wingR.shoulder = node;
         else if (n.indexOf('inner') >= 0) {
           this.bones.wingR.inner = node;
           wingAxisX += Math.abs(node.position.x);
@@ -4492,19 +4597,20 @@ export class ExtendedCreatureCueDriver {
       headYaw = 0.26 * (Math.abs(scan) > 0.6 ? Math.sign(scan) : 0);
       earPitch = 0.42;
       earRoll = 0.16 * scan;
-    } else if (cueKey === 'horn_headbutt') {
+    } else if (cueKey === 'horn_headbutt' || cueKey === 'horn_butt') {
       const env = this._attackEnvelope(t, timing);
-      rootDy = (-0.05 * env.wind + 0.03 * env.strike) * H;
-      rootDz = (-0.08 * env.wind + 0.18 * env.strike) * L;
-      torsoRx = 0.18 * env.wind + 0.24 * env.strike;
-      neckPitchExtra = 0.46 * env.wind + 0.34 * env.strike;
-      headPitch = 0.54 * env.wind + 0.26 * env.strike;
+      rootDy = (-0.09 * env.wind + 0.03 * env.strike) * H;
+      rootDz = (-0.10 * env.wind + 0.30 * env.strike) * L;
+      torsoRx = 0.26 * env.wind + 0.22 * env.strike;
+      neckPitchExtra = 0.56 * env.wind + 0.28 * env.strike;
+      headPitch = 0.58 * env.wind + 0.20 * env.strike;
       jawOpen = 0.0; // STRICTLY closed jaw - never bites!
       earPitch = -0.32 * (env.wind + env.strike);
-      legFLx = 0.26 * env.wind - 0.36 * env.strike;
-      legFRx = 0.26 * env.wind - 0.36 * env.strike;
-      legBLx = -0.24 * env.wind + 0.32 * env.strike;
-      legBRx = -0.24 * env.wind + 0.32 * env.strike;
+      legFLx = 0.25 * env.wind - 0.34 * env.strike;
+      legFRx = 0.25 * env.wind - 0.34 * env.strike;
+      legBLx = -0.22 * env.wind + 0.30 * env.strike;
+      legBRx = -0.22 * env.wind + 0.30 * env.strike;
+      tailPitch = -0.25 * env.wind;
     } else if (cueKey === 'antler_gore') {
       const env = this._attackEnvelope(t, timing);
       rootDz = (-0.06 * env.wind + 0.16 * env.strike) * L;
@@ -4516,19 +4622,24 @@ export class ExtendedCreatureCueDriver {
       jawOpen = 0.0; // STRICTLY closed jaw - never bites!
       legFLx = 0.22 * env.wind - 0.32 * env.strike;
       legFRx = 0.22 * env.wind - 0.28 * env.strike;
-    } else if (cueKey === 'rear_kick' || cueKey === 'rear_double_kick') {
+    } else if (cueKey === 'rear_kick' || cueKey === 'rear_double_kick' || cueKey === 'hoof_kick') {
       const env = this._attackEnvelope(t, timing);
-      const dbl = cueKey === 'rear_double_kick' ? 1.0 : 0.72;
-      rootDy = (0.04 * env.strike) * H;
-      rootRx = 0.12 * env.wind + 0.26 * env.strike;
-      torsoRx = 0.12 * env.strike;
-      headPitch = 0.24 * env.strike;
+      const dbl = cueKey === 'rear_double_kick' || cueKey === 'hoof_kick' ? 1.0 : 0.72;
+      rootDy = (-0.05 * env.wind + 0.04 * env.strike) * H;
+      rootDz = (-0.12 * env.wind + 0.16 * env.strike) * L;
+      rootRx = 0.22 * env.wind + 0.28 * env.strike;
+      torsoRx = 0.16 * env.wind + 0.14 * env.strike;
+      headPitch = 0.25 * env.wind + 0.14 * env.strike;
+      headYaw = -0.28 * env.strike;
       jawOpen = 0.0;
-      legBLx = -0.45 * env.wind + 1.05 * env.strike;
-      legBLLx = -0.68 * env.wind - 0.12 * env.strike;
-      legBRx = (-0.45 * env.wind + 1.05 * env.strike) * dbl;
-      legBRLx = (-0.68 * env.wind - 0.12 * env.strike) * dbl;
-      tailPitch = 0.36 * env.strike;
+      legFLx = -0.18 * env.wind;
+      legFRx = -0.18 * env.wind;
+      legBLx = -0.42 * env.wind + 0.96 * env.strike;
+      legBLLx = -0.64 * env.wind - 0.12 * env.strike;
+      legBRx = (-0.42 * env.wind + 0.96 * env.strike) * dbl;
+      legBRLx = (-0.64 * env.wind - 0.12 * env.strike) * dbl;
+      tailPitch = 0.45 * env.strike;
+      tailWag = 0.35 * env.strike;
 
     // --- 8. Bears ---
     } else if (cueKey === 'bipedal_stand_roar') {
@@ -4635,17 +4746,20 @@ export class ExtendedCreatureCueDriver {
       armLUz = 0.42 * threat;
       armRUz = -0.42 * threat;
       tailPitch = 0.18 * threat;
-    } else if (cueKey === 'venom_fang_strike') {
+    } else if (cueKey === 'venom_fang_strike' || cueKey === 'spider_fang_stab') {
       const env = this._attackEnvelope(t, timing);
       arachMode = env.stage === 'windup' ? 'threat' : 'strike';
-      rootDy = (0.08 * env.wind - 0.04 * env.strike) * H;
-      rootDz = (-0.06 * env.wind + 0.16 * env.strike) * L;
-      torsoRx = -0.34 * env.wind + 0.36 * env.strike;
-      jawOpen = 0.48 * env.wind + 0.16 * env.strike;
-      armLUx = -0.82 * env.wind + 0.32 * env.strike;
-      armRUx = -0.82 * env.wind + 0.32 * env.strike;
+      rootDy = (0.14 * env.wind - 0.08 * env.strike) * H;
+      rootDz = (-0.09 * env.wind + 0.28 * env.strike) * L;
+      rootRy = 0.45 * env.wind - 0.52 * env.strike;
+      torsoRx = -0.42 * env.wind + 0.48 * env.strike;
+      headPitch = -0.24 * env.wind + 0.46 * env.strike;
+      jawOpen = 0.48 * env.wind + 0.18 * env.strike;
+      armLUx = -0.84 * env.wind + 0.42 * env.strike;
+      armRUx = -0.84 * env.wind + 0.42 * env.strike;
       armLUz = 0.44 * env.wind;
       armRUz = -0.44 * env.wind;
+      tailPitch = -0.36 * env.wind + 0.26 * env.strike;
     } else if (cueKey === 'throat_sac_croak') {
       const croak = Math.pow(Math.max(0, Math.sin(ph)), 1.6);
       torsoRx = -0.12 * croak;
@@ -4654,13 +4768,13 @@ export class ExtendedCreatureCueDriver {
       headPitch = -0.22 * croak;
       jawOpen = 0.12 * croak;
       sacScale = 1 + 0.62 * croak;
-    } else if (cueKey === 'tongue_snap_lunge') {
+    } else if (cueKey === 'tongue_snap_lunge' || cueKey === 'tongue_snap') {
       // Strictly height-scaled so 0.12m frog NEVER sinks underground!
       const env = this._attackEnvelope(t, timing);
-      rootDy = (-0.09 * env.wind + 0.16 * env.strike) * H;
+      rootDy = (-0.08 * env.wind + 0.14 * env.strike) * H;
       rootDz = (-0.05 * env.wind + 0.16 * env.strike) * L;
-      torsoRx = 0.14 * env.wind - 0.24 * env.strike;
-      headPitch = -0.10 * env.wind + 0.16 * env.strike;
+      torsoRx = 0.14 * env.wind - 0.22 * env.strike;
+      headPitch = -0.16 * env.wind + 0.24 * env.strike;
       jawOpen = 0.56 * env.strike;
       sacScale = 1 + 0.25 * env.wind;
       legBLx = -0.42 * env.wind + 0.55 * env.strike;
@@ -4684,7 +4798,7 @@ export class ExtendedCreatureCueDriver {
       coreDy = 0.03 * H * s2;
       coreRy = ph * 0.9;
       crestRz = 0.22 * s;
-    } else if (cueKey === 'gel_wobble_slam') {
+    } else if (cueKey === 'gel_wobble_slam' || cueKey === 'slime_body_slam') {
       const env = this._attackEnvelope(t, timing);
       const squash = env.wind * 0.26 + (env.stage === 'recovery' ? Math.sin(env.u * Math.PI) * 0.22 : 0);
       const stretch = env.strike * 0.30;
@@ -4692,8 +4806,9 @@ export class ExtendedCreatureCueDriver {
       const inv = 1 / Math.sqrt(torsoSy);
       torsoSx = inv;
       torsoSz = inv;
-      rootDy = Math.max(0, 0.22 * env.strike) * H; // NEVER sinks underground!
-      rootDz = (-0.06 * env.wind + 0.18 * env.strike) * L;
+      rootDy = Math.max(0, 0.26 * env.strike - 0.08 * env.wind) * H; // NEVER sinks underground!
+      rootDz = (-0.06 * env.wind + 0.24 * env.strike) * L;
+      torsoRx = -0.34 * env.wind + 0.52 * env.strike;
       coreDz = -0.05 * L * env.strike;
       coreDy = 0.06 * H * env.strike;
       crestRz = 0.28 * (env.wind - env.strike);
@@ -4705,12 +4820,13 @@ export class ExtendedCreatureCueDriver {
       headPitch = -0.16;
       headRoll = 0.14 * Math.sin(ph * 0.5);
       tailWag = 0.14 * s;
-    } else if (cueKey === 'tail_whip_sweep') {
+    } else if (cueKey === 'tail_whip_sweep' || cueKey === 'tail_whip') {
       const env = this._attackEnvelope(t, timing);
-      rootRy = -0.52 * env.wind + 0.64 * env.strike;
-      torsoRy = -0.34 * env.wind + 0.42 * env.strike;
+      rootDz = 0.14 * L * env.strike;
+      rootRy = -0.54 * env.wind + 0.72 * env.strike;
+      torsoRy = -0.34 * env.wind + 0.44 * env.strike;
       headYaw = 0.45 * env.wind - 0.36 * env.strike;
-      tailWag = -0.78 * env.wind + 0.92 * env.strike;
+      tailWag = -0.86 * env.wind + 1.12 * env.strike;
       armLUx = -0.38 * env.strike;
       armRUx = 0.38 * env.strike;
       armLLx = -0.45;
@@ -4728,24 +4844,44 @@ export class ExtendedCreatureCueDriver {
       armRUz = -0.38;
       armLLx = -1.25 - 0.25 * beat;
       armRLx = -1.25 + 0.25 * beat;
-    } else if (cueKey === 'colossal_overhead_smash') {
-      // Heavy 0.72s windup (>= 1.45x slower than goblin's 0.22s!)
+    } else if (cueKey === 'colossal_overhead_smash' || cueKey === 'club_overhead') {
+      // Heavy windup overhead smash (matches CreatureActions club_overhead)
       const env = this._attackEnvelope(t, timing);
-      rootDy = (0.04 * env.wind - 0.13 * env.strike) * H;
-      rootDz = (-0.06 * env.wind + 0.14 * env.strike) * L;
-      torsoRx = -0.28 * env.wind + 0.52 * env.strike;
-      headPitch = -0.32 * env.wind + 0.28 * env.strike;
-      jawOpen = 0.48 * env.wind + 0.28 * env.strike;
-      armLUx = -2.18 * env.wind + 0.88 * env.strike;
-      armRUx = -2.18 * env.wind + 0.88 * env.strike;
-      armLUz = 0.24 * env.wind;
-      armRUz = -0.24 * env.wind;
-      armLLx = -0.58 * env.wind - 0.22 * env.strike;
-      armRLx = -0.58 * env.wind - 0.22 * env.strike;
-      legLUx = -0.28 * env.strike;
-      legRUx = -0.22 * env.strike;
-      legLLx = 0.46 * env.strike;
-      legRLx = 0.36 * env.strike;
+      rootDy = (0.06 * env.wind - 0.11 * env.strike) * H;
+      rootDz = (-0.06 * env.wind + 0.20 * env.strike) * L;
+      torsoRx = -0.34 * env.wind + 0.54 * env.strike;
+      headPitch = -0.30 * env.wind + 0.30 * env.strike;
+      jawOpen = cueKey === 'club_overhead' ? 0.0 : 0.48 * env.wind + 0.28 * env.strike;
+      armLUx = -1.92 * env.wind + 0.92 * env.strike;
+      armRUx = -1.92 * env.wind + 0.92 * env.strike;
+      armLUz = 0.22 * env.wind;
+      armRUz = -0.22 * env.wind;
+      armLLx = -0.52 * env.wind - 0.18 * env.strike;
+      armRLx = -0.52 * env.wind - 0.18 * env.strike;
+      legLUx = -0.24 * env.strike;
+      legRUx = -0.20 * env.strike;
+      legLLx = 0.42 * env.strike * bipedKneeSign;
+      legRLx = 0.34 * env.strike * bipedKneeSign;
+    } else if (cueKey === 'shield_bash') {
+      // Heavy bracing off-hand forward bash (matches CreatureActions shield_bash)
+      const env = this._attackEnvelope(t, timing);
+      rootDy = (-0.06 * env.wind) * H;
+      rootDz = (-0.05 * env.wind + 0.24 * env.strike) * L;
+      rootRy = -0.44 * env.wind + 0.54 * env.strike;
+      rootRz = -0.18 * env.strike;
+      torsoRy = -0.30 * env.wind + 0.40 * env.strike;
+      headPitch = 0.22 * env.wind + 0.14 * env.strike;
+      headYaw = 0.24 * env.wind - 0.28 * env.strike;
+      jawOpen = 0.0;
+      armLUx = -0.72 * env.wind - 0.48 * env.strike;
+      armLUz = 0.26 * env.wind - 0.16 * env.strike;
+      armLLx = -0.55 * (env.wind + env.strike);
+      armRUx = 0.25 * env.wind - 0.35 * env.strike;
+      armRLx = -0.48 * (env.wind + env.strike);
+      legLUx = -0.32 * env.strike;
+      legRUx = 0.24 * env.strike;
+      legLLx = 0.36 * env.strike * bipedKneeSign;
+      legRLx = 0.22 * env.wind * bipedKneeSign;
     } else if (cueKey === 'heroic_slash') {
       const env = this._attackEnvelope(t, timing);
       rootDz = (-0.05 * env.wind + 0.12 * env.strike) * L;

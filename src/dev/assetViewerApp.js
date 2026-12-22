@@ -50,6 +50,7 @@ import {
   attachLivingEyeController,
   getCladeShowcaseActions,
 } from './showcase/Turn24ShowcaseExtensions.js';
+import { ShowcaseSoftIkRig } from './showcase/ShowcaseSoftIk.js';
 import {
   loadNeutral,
   loadNeutralIndex,
@@ -605,6 +606,33 @@ export function describeStyleVariantStatus(entry, styleVariant = 'v1') {
   const isDual = Boolean(sv && typeof sv === 'object' && sv.v1 && sv.v2);
   if (isDual) {
     const active = styleVariant === 'v2' || styleVariant === 'variantB' ? 'v2' : 'v1';
+    const isDualCreature = Boolean(
+      entry.motionProfile ||
+        entry.creatureFamily ||
+        entry.creatureMeta ||
+        sv.v1?.motionProfile ||
+        sv.v2?.isLegacyRetrofitted
+    );
+    if (isDualCreature) {
+      if (active === 'v1') {
+        return Object.freeze({
+          isDualVariant: true,
+          activeVariant: 'v1',
+          fullStandard: true,
+          pillTone: 'standard',
+          pillText: '主风格精雕 | 现役骨骼 + Soft-IK',
+          detailLabel: '主风格',
+        });
+      }
+      return Object.freeze({
+        isDualVariant: true,
+        activeVariant: 'v2',
+        fullStandard: true,
+        pillTone: 'variant-b',
+        pillText: '风格变体 | 经典造型 + 骨骼/Soft-IK适配',
+        detailLabel: '风格变体',
+      });
+    }
     if (active === 'v1') {
       const v1 = sv.v1;
       const hasAtomic = Boolean(v1?.atomicSpec && v1.atomicSpec.version === 1);
@@ -1124,7 +1152,7 @@ function makeMaterialForKey(materialKey = '', hasVertexColors = true, wireframe 
 
 function buildBufferGeometryFromRaw(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  if (raw.isBufferGeometry) return raw.clone();
+  if (raw.isBufferGeometry && typeof raw.clone === 'function') return raw.clone();
   const positions=raw.attributes?.position?.array??raw.positions??raw.position;
   const src=raw.attributes?.color?.array??raw.colors??raw.color;
   const colors=normalizeColorArray(src,(positions?.length??0)/3);
@@ -1441,6 +1469,7 @@ export class AssetMuseumViewer {
     this._creatureCrossfader = null;
     this._creatureCueDriver = null;
     this._anatomicalStabilizer = null;
+    this._softIkRig = null;
     this._curatedClipOverrides = null;
     this._livingEyeController = null;
     this._expressionSpecController = null;
@@ -3453,6 +3482,9 @@ export class AssetMuseumViewer {
     const stabilizer = this._anatomicalStabilizer;
     this._anatomicalStabilizer = null;
     stabilizer?.dispose?.();
+    const softIk = this._softIkRig;
+    this._softIkRig = null;
+    softIk?.dispose?.();
     const driver = this._creatureCueDriver;
     this._creatureCueDriver = null;
     driver?.dispose?.();
@@ -3538,6 +3570,7 @@ export class AssetMuseumViewer {
     this._creatureCrossfader = null;
     this._creatureCueDriver = null;
     this._anatomicalStabilizer = null;
+    this._softIkRig = null;
     this._curatedClipOverrides = null;
     this._livingEyeController = null;
     this._activeClipIsExtended = false;
@@ -4622,10 +4655,12 @@ export class AssetMuseumViewer {
         this._activeClipIsExtended = false;
 
         const creatureGroup = this.activeConverted?.group || null;
-        const creatureSubject = { entry: this.currentItem?.entry, handle };
+        const activeVariantEntry = resolveStyleVariantEntry(this.currentItem?.entry, this.activeStyleVariant);
+        const creatureSubject = { entry: activeVariantEntry, handle };
         if (creatureGroup) {
           this._creatureCrossfader = new CreaturePoseCrossfader(creatureGroup);
           this._anatomicalStabilizer = new ShowcaseAnatomicalStabilizer(creatureGroup, creatureSubject);
+          this._softIkRig = new ShowcaseSoftIkRig(creatureGroup, creatureSubject);
           this._creatureCueDriver = new ExtendedCreatureCueDriver(
             creatureGroup,
             this._creatureCrossfader,
@@ -4955,6 +4990,7 @@ export class AssetMuseumViewer {
       }
       if (!handle.avatar) {
         this._anatomicalStabilizer?.stabilize(effectiveClipKey, dt, this.clipTime);
+        this._softIkRig?.applySoftIk(converted?.group, this.clipTime, effectiveClipKey, dt, 0);
       }
       this._creatureCrossfader?.applyBlend(dt);
       this._expressionSpecController?.applyOverlay?.();

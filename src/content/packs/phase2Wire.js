@@ -10,6 +10,7 @@ import { locomotors, motionDNA } from '../../core/creature_motion/CreatureMotion
 import { creatureVocabulary } from '../../core/creature_motion/CreatureVocabulary.js';
 import { readWaterLayout } from '../../core/water/WaterLayout.js';
 import { BASE_CLASS_REGISTRY_METHODS } from './PackLoader.js';
+import { retrofitLegacyCreatureEntry } from './legacyCreatureRetrofit.js';
 
 const hasOwn = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
 const LEGACY_SLOT_SET = new Set(creatureVocabulary.legacySlots);
@@ -435,6 +436,11 @@ function normalizeSheetParts(parts, isCloth) {
   for (const p of parts) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) {
       changed = true;
+      continue;
+    }
+    // Preserve XPBD wearable garment clothParts verbatim without stripping XPBD keys.
+    if (isCloth && ('socketId' in p || 'anchorBones' in p || 'minClearanceM' in p)) {
+      out.push(p);
       continue;
     }
     const keys = Object.keys(p);
@@ -1579,6 +1585,35 @@ function wireCreatureEntry(entry, cfg) {
       ])
     : null;
 
+  const buildPrimaryVisual = (ctx = {}) => {
+    const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
+    if (safeCtx.contractBudget && typeof baseEntry.buildVisual === 'function') {
+      return baseEntry.buildVisual(safeCtx);
+    }
+    let nextCtx = safeCtx;
+    if (Array.isArray(safeCtx.availableActions)) {
+      const sanitized = filterBaseActionsForRig(safeCtx.availableActions, rigAllowedBase);
+      if (!sameStringArray(safeCtx.availableActions, sanitized)) {
+        nextCtx = { ...safeCtx, availableActions: Object.freeze(sanitized) };
+      }
+    } else if (!hasModActions && plan.baseActions.length > 0) {
+      nextCtx = { ...safeCtx, availableActions: plan.baseActions };
+    }
+    const handle = rawBuildVisual.call(rawBuildOwner, nextCtx);
+    if (handle && typeof handle === 'object' && Object.isExtensible(handle)) {
+      for (const k of ['eyeSockets', 'expressionSpec', 'bodyMask', 'speciesTaxonomy']) {
+        if (creatureSidecars[k] !== undefined && handle[k] === undefined) {
+          handle[k] = creatureSidecars[k];
+        }
+      }
+      if (creatureMotionFit && handle.motionFit === undefined) {
+        handle.motionFit = creatureMotionFit;
+      }
+    }
+    reconcileHandleActions(handle, { entry, mod, def, cfg, useMotion, safeCtx, plan });
+    return bindScopeDispose(handle, safeCtx);
+  };
+
   const out = {
     ...entry,
     ...creatureSidecars,
@@ -1602,34 +1637,7 @@ function wireCreatureEntry(entry, cfg) {
     ...(def.variantMatrix ?? mod.VARIANT_MATRIX ? { variantMatrix: def.variantMatrix ?? mod.VARIANT_MATRIX } : {}),
     ...(modPolymorphic ? { polymorphicInstance: modPolymorphic } : {}),
     ...(createInstance ? { createInstance } : {}),
-    buildVisual(ctx = {}) {
-      const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
-      if (safeCtx.contractBudget && typeof baseEntry.buildVisual === 'function') {
-        return baseEntry.buildVisual(safeCtx);
-      }
-      let nextCtx = safeCtx;
-      if (Array.isArray(safeCtx.availableActions)) {
-        const sanitized = filterBaseActionsForRig(safeCtx.availableActions, rigAllowedBase);
-        if (!sameStringArray(safeCtx.availableActions, sanitized)) {
-          nextCtx = { ...safeCtx, availableActions: Object.freeze(sanitized) };
-        }
-      } else if (!hasModActions && plan.baseActions.length > 0) {
-        nextCtx = { ...safeCtx, availableActions: plan.baseActions };
-      }
-      const handle = rawBuildVisual.call(rawBuildOwner, nextCtx);
-      if (handle && typeof handle === 'object' && Object.isExtensible(handle)) {
-        for (const k of ['eyeSockets', 'expressionSpec', 'bodyMask', 'speciesTaxonomy']) {
-          if (creatureSidecars[k] !== undefined && handle[k] === undefined) {
-            handle[k] = creatureSidecars[k];
-          }
-        }
-        if (creatureMotionFit && handle.motionFit === undefined) {
-          handle.motionFit = creatureMotionFit;
-        }
-      }
-      reconcileHandleActions(handle, { entry, mod, def, cfg, useMotion, safeCtx, plan });
-      return bindScopeDispose(handle, safeCtx);
-    },
+    buildVisual: buildPrimaryVisual,
   };
 
   if (plan.actions !== undefined) {
@@ -1641,6 +1649,59 @@ function wireCreatureEntry(entry, cfg) {
     out.actionAliases = plan.aliases;
   } else {
     delete out.actionAliases;
+  }
+
+  // Dual-Variant Creature Architecture:
+  // Expose all 320 legacy creature versions (`baseEntry`) alongside the active mastercraft
+  // creature (`v1`) as `styleVariants: { v1, v2 }` without rewriting legacy models.
+  const canExposeDualCreature = Boolean(
+    baseEntry &&
+      typeof baseEntry.buildVisual === 'function' &&
+      !plan.isWagon &&
+      (useMotion || (Array.isArray(plan.actions) && plan.actions.length > 0))
+  );
+  if (canExposeDualCreature) {
+    const v1Base = { ...out };
+    delete v1Base.styleVariants;
+    delete v1Base.variantB;
+    delete v1Base.defaultStyleVariant;
+    delete v1Base.hasDualVariant;
+    const v1Descriptor = Object.freeze({
+      ...v1Base,
+      styleVariant: 'v1',
+      styleLabel: '版本 1 (主风格)',
+      isPrimaryStyle: true,
+      buildVisual: buildPrimaryVisual,
+    });
+    const v2Descriptor = retrofitLegacyCreatureEntry(baseEntry, v1Descriptor, {
+      cfg,
+      useMotion,
+      creatureMotionFit,
+      creatureSidecars,
+      plan,
+    });
+    const styleVariants = Object.freeze({
+      v1: v1Descriptor,
+      v2: v2Descriptor,
+    });
+    out.defaultStyleVariant = 'v1';
+    out.hasDualVariant = true;
+    out.styleVariants = styleVariants;
+    out.variantB = v2Descriptor;
+    out.buildVisual = function buildDualCreatureVisual(ctx = {}) {
+      const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
+      if (safeCtx.contractBudget && typeof baseEntry.buildVisual === 'function') {
+        return baseEntry.buildVisual(safeCtx);
+      }
+      const requested = safeCtx.styleVariant ?? safeCtx.variant;
+      if (requested === 'v2' || requested === 'variantB') {
+        return bindScopeDispose(v2Descriptor.buildVisual(safeCtx), safeCtx);
+      }
+      return buildPrimaryVisual(safeCtx);
+    };
+    if (plan.provenWrappers) {
+      ENTRY_PROVEN_WRAPPERS.set(v1Descriptor, plan.provenWrappers);
+    }
   }
 
   const frozen = Object.freeze(out);
