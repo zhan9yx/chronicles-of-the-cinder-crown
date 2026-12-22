@@ -1545,6 +1545,14 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_as_relic_meteor_glass_chronicle_prism: Object.freeze({ mod: _p45Mod4, vs: 0.01, span: Object.freeze([54, 68, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.215, y: 0.0, z: -0.215 }), max: Object.freeze({ x: 0.215, y: 0.65, z: 0.215 }) }) }),
   c3_as_weather_zenith_meteor_mana_curtain: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([57, 52, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -1.425, y: 0, z: -1.4 }), max: Object.freeze({ x: 1.425, y: 2.6, z: 1.4 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave15cV2Pack } from '../../wardrobe/wave15c_v2/wire.js';
+import * as _w15cMod0 from '../../wardrobe/wave15c_v2/c3_as_garment_prism_astrolabe_visor.js';
+const _WAVE15C_V2_OVERRIDES = Object.freeze({
+  c3_as_garment_prism_astrolabe_visor: _w15cMod0,
+});
+export const pack = applyWave15cV2Pack(
+  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+  _WAVE15C_V2_OVERRIDES
+);
 
 export default pack;

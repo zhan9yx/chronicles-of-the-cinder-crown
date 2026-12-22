@@ -662,9 +662,37 @@ import * as _w11cMod0 from '../../wardrobe/wave11c_v2/c8_end_gear_starfall_prism
 const _WAVE11C_V2_OVERRIDES = Object.freeze({
   c8_end_gear_starfall_prismdrake: _w11cMod0,
 });
-export const pack = applyWave11cV2Pack(
-  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
-  _WAVE11C_V2_OVERRIDES
+import { applyWave15aV2Pack } from '../../wardrobe/wave15a_v2/wire.js';
+import * as _w15aMod0 from '../../wardrobe/wave15a_v2/c8_end_gear_abyssjaw_lanternwhale.js';
+import * as _w15aMod1 from '../../wardrobe/wave15a_v2/c8_end_gear_galewing_dunefish.js';
+import * as _w15aMod2 from '../../wardrobe/wave15a_v2/c8_end_gear_rimefeather_nightstrigid.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c8_end_gear_abyssjaw_lanternwhale: _w15aMod0,
+  c8_end_gear_galewing_dunefish: _w15aMod1,
+  c8_end_gear_rimefeather_nightstrigid: _w15aMod2,
+});
+import { applyWave15bV2Pack } from '../../wardrobe/wave15b_v2/wire.js';
+import * as _w15bMod0 from '../../wardrobe/wave15b_v2/c8_end_gear_embermane_flamelion.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c8_end_gear_embermane_flamelion: _w15bMod0,
+});
+import { applyWave15cV2Pack } from '../../wardrobe/wave15c_v2/wire.js';
+import * as _w15cMod0 from '../../wardrobe/wave15c_v2/c8_end_gear_obsidian_magmaape.js';
+const _WAVE15C_V2_OVERRIDES = Object.freeze({
+  c8_end_gear_obsidian_magmaape: _w15cMod0,
+});
+export const pack = applyWave15cV2Pack(
+  applyWave15bV2Pack(
+  applyWave15aV2Pack(
+  applyWave11cV2Pack(
+    applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+    _WAVE11C_V2_OVERRIDES
+  ),
+  _WAVE15A_V2_OVERRIDES
+),
+  _WAVE15B_V2_OVERRIDES
+),
+  _WAVE15C_V2_OVERRIDES
 );
 
 export default pack;

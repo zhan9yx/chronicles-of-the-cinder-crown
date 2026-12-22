@@ -881,6 +881,14 @@ import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c4_mf_garment_herb_pouch_s
 const _WAVE10C_V2_OVERRIDES = Object.freeze({
   c4_mf_garment_herb_pouch_sash_apron: _w10cMod0,
 });
-export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
+import { applyWave15aV2Pack } from '../../wardrobe/wave15a_v2/wire.js';
+import * as _w15aMod0 from '../../wardrobe/wave15a_v2/c4_mf_garment_veiled_bamboo_apothecary_hat.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c4_mf_garment_veiled_bamboo_apothecary_hat: _w15aMod0,
+});
+export const pack = applyWave15aV2Pack(
+  applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES),
+  _WAVE15A_V2_OVERRIDES
+);
 
 export default pack;

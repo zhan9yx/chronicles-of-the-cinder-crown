@@ -772,15 +772,44 @@ const _WAVE10C_V2_OVERRIDES = Object.freeze({
   c7_wzone_farm_straw_sunhat: _w10cMod11,
 });
 
-export const LEGACY_WARDROBE_PACK_ENTRIES = applyWave10cV2Entries(
-  applyWave9cV2Entries(
-  [
-  ...ZONE_ATLAS_NARRATIVE_ENTRIES,
-  ...DAILY_WORKWEAR_GARMENT_ENTRIES,
-],
-  _WAVE9C_V2_OVERRIDES
+import { applyWave15aV2Entries } from '../wave15a_v2/wire.js';
+import * as _w15aMod0 from '../wave15a_v2/c7_wzone_farm_felt_shepherd_vest.js';
+import * as _w15aMod1 from '../wave15a_v2/c7_wzone_alch_splashguard_bib.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c7_wzone_farm_felt_shepherd_vest: _w15aMod0,
+  c7_wzone_alch_splashguard_bib: _w15aMod1,
+});
+
+import { applyWave15bGarments } from '../wave15b_v2/wire.js';
+import * as _w15bMod0 from '../wave15b_v2/c7_wzone_farm_hemp_shirt.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c7_wzone_farm_hemp_shirt: _w15bMod0,
+});
+
+import { applyWave15cV2Entries } from '../wave15c_v2/wire.js';
+import * as _w15cMod0 from '../wave15c_v2/c7_wzone_cook_cellar_dampcoat.js';
+const _WAVE15C_V2_OVERRIDES = Object.freeze({
+  c7_wzone_cook_cellar_dampcoat: _w15cMod0,
+});
+
+export const LEGACY_WARDROBE_PACK_ENTRIES = applyWave15cV2Entries(
+  applyWave15bGarments(
+  applyWave15aV2Entries(
+  applyWave10cV2Entries(
+    applyWave9cV2Entries(
+      [
+        ...ZONE_ATLAS_NARRATIVE_ENTRIES,
+        ...DAILY_WORKWEAR_GARMENT_ENTRIES,
+      ],
+      _WAVE9C_V2_OVERRIDES
+    ),
+    _WAVE10C_V2_OVERRIDES
+  ),
+  _WAVE15A_V2_OVERRIDES
 ),
-  _WAVE10C_V2_OVERRIDES
+  _WAVE15B_V2_OVERRIDES
+),
+  _WAVE15C_V2_OVERRIDES
 );
 
 if (DESCRIPTOR_METRICS_BY_ID.size !== LEGACY_WARDROBE_PACK_ENTRIES.length) {

@@ -742,9 +742,55 @@ const _WAVE11C_V2_OVERRIDES = Object.freeze({
   c9_sig_waist_compass_utility_sash: _w11cMod3,
   c9_sig_waist_medal_honor_sash: _w11cMod4,
 });
-export const pack = applyWave11cV2Pack(
-  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
-  _WAVE11C_V2_OVERRIDES
+import { applyWave15aV2Pack } from '../wave15a_v2/wire.js';
+import * as _w15aMod0 from '../wave15a_v2/c9_sig_cloak_silvermoon_feather.js';
+import * as _w15aMod1 from '../wave15a_v2/c9_sig_cloak_deepcrystal_explorer.js';
+import * as _w15aMod2 from '../wave15a_v2/c9_sig_upper_goldbuckle_forgemaster_robe.js';
+import * as _w15aMod3 from '../wave15a_v2/c9_sig_upper_frontier_fur_huntcoat.js';
+import * as _w15aMod4 from '../wave15a_v2/c9_sig_shawl_moondew_velvet.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c9_sig_cloak_silvermoon_feather: _w15aMod0,
+  c9_sig_cloak_deepcrystal_explorer: _w15aMod1,
+  c9_sig_upper_goldbuckle_forgemaster_robe: _w15aMod2,
+  c9_sig_upper_frontier_fur_huntcoat: _w15aMod3,
+  c9_sig_shawl_moondew_velvet: _w15aMod4,
+});
+import { applyWave15bV2Pack } from '../wave15b_v2/wire.js';
+import * as _w15bMod0 from '../wave15b_v2/c9_sig_cape_captain_scarlet_broadcloth.js';
+import * as _w15bMod1 from '../wave15b_v2/c9_sig_cape_frostwolf_boneplume.js';
+import * as _w15bMod2 from '../wave15b_v2/c9_sig_upper_syndicate_tailcoat.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c9_sig_cape_captain_scarlet_broadcloth: _w15bMod0,
+  c9_sig_cape_frostwolf_boneplume: _w15bMod1,
+  c9_sig_upper_syndicate_tailcoat: _w15bMod2,
+});
+import { applyWave15cV2Pack } from '../wave15c_v2/wire.js';
+import * as _w15cMod0 from '../wave15c_v2/c9_sig_cape_goldthread_star.js';
+import * as _w15cMod1 from '../wave15c_v2/c9_sig_cloak_copperanvil_scales.js';
+import * as _w15cMod2 from '../wave15c_v2/c9_sig_lower_forestweave_shimmer_skirt.js';
+import * as _w15cMod3 from '../wave15c_v2/c9_sig_lower_wavecrest_pleated_skirt.js';
+import * as _w15cMod4 from '../wave15c_v2/c9_sig_scarf_starlight_longwrap.js';
+import * as _w15cMod5 from '../wave15c_v2/c9_sig_upper_dawncrest_regalia.js';
+const _WAVE15C_V2_OVERRIDES = Object.freeze({
+  c9_sig_cape_goldthread_star: _w15cMod0,
+  c9_sig_cloak_copperanvil_scales: _w15cMod1,
+  c9_sig_lower_forestweave_shimmer_skirt: _w15cMod2,
+  c9_sig_lower_wavecrest_pleated_skirt: _w15cMod3,
+  c9_sig_scarf_starlight_longwrap: _w15cMod4,
+  c9_sig_upper_dawncrest_regalia: _w15cMod5,
+});
+export const pack = applyWave15cV2Pack(
+  applyWave15bV2Pack(
+  applyWave15aV2Pack(
+  applyWave11cV2Pack(
+    applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+    _WAVE11C_V2_OVERRIDES
+  ),
+  _WAVE15A_V2_OVERRIDES
+),
+  _WAVE15B_V2_OVERRIDES
+),
+  _WAVE15C_V2_OVERRIDES
 );
 
 export default pack;

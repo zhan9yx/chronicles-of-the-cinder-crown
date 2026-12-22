@@ -1581,6 +1581,22 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_ms_relic_golden_sheaf_champion_chalice: Object.freeze({ mod: _p45Mod3, vs: 0.00625, span: Object.freeze([60, 72, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1688, y: 0.0, z: -0.1094 }), max: Object.freeze({ x: 0.1688, y: 0.425, z: 0.1094 }) }) }),
   c4_ms_saga_oath_of_the_cinder_lists: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([56, 76, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6406, y: 0, z: -0.6094 }), max: Object.freeze({ x: 0.6406, y: 2.3125, z: 0.6094 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave15aV2Pack } from '../../wardrobe/wave15a_v2/wire.js';
+import * as _w15aMod0 from '../../wardrobe/wave15a_v2/c4_ms_garment_tourney_champion_plate_cuirass.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c4_ms_garment_tourney_champion_plate_cuirass: _w15aMod0,
+});
+import { applyWave15cV2Pack } from '../../wardrobe/wave15c_v2/wire.js';
+import * as _w15cMod0 from '../../wardrobe/wave15c_v2/c4_ms_garment_harvest_wheat_ribbon_breeches.js';
+const _WAVE15C_V2_OVERRIDES = Object.freeze({
+  c4_ms_garment_harvest_wheat_ribbon_breeches: _w15cMod0,
+});
+export const pack = applyWave15cV2Pack(
+  applyWave15aV2Pack(
+  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+  _WAVE15A_V2_OVERRIDES
+),
+  _WAVE15C_V2_OVERRIDES
+);
 
 export default pack;

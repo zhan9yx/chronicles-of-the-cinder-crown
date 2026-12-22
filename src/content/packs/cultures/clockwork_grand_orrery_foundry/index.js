@@ -140,6 +140,14 @@ import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c4_cw_garment_oilcloth_gea
 const _WAVE10C_V2_OVERRIDES = Object.freeze({
   c4_cw_garment_oilcloth_gear_pocket_coat: _w10cMod0,
 });
-export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
+import { applyWave15bV2Pack } from '../../wardrobe/wave15b_v2/wire.js';
+import * as _w15bMod0 from '../../wardrobe/wave15b_v2/c4_cw_garment_flip_loupe_artificer_monocle.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c4_cw_garment_flip_loupe_artificer_monocle: _w15bMod0,
+});
+export const pack = applyWave15bV2Pack(
+  applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES),
+  _WAVE15B_V2_OVERRIDES
+);
 
 export default pack;

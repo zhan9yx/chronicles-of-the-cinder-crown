@@ -653,9 +653,35 @@ const _WAVE11C_V2_OVERRIDES = Object.freeze({
   c7_apex_gear_gloomfungus_scythebug: _w11cMod0,
   c7_apex_gear_magmacrown_tyrant: _w11cMod1,
 });
-export const pack = applyWave11cV2Pack(
-  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
-  _WAVE11C_V2_OVERRIDES
+import { applyWave15aV2Pack } from '../../wardrobe/wave15a_v2/wire.js';
+import * as _w15aMod0 from '../../wardrobe/wave15a_v2/c7_apex_gear_ashplume_firebird.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c7_apex_gear_ashplume_firebird: _w15aMod0,
+});
+import { applyWave15bV2Pack } from '../../wardrobe/wave15b_v2/wire.js';
+import * as _w15bMod0 from '../../wardrobe/wave15b_v2/c7_apex_gear_redsand_frilldrake.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c7_apex_gear_redsand_frilldrake: _w15bMod0,
+});
+import { applyWave15cV2Pack } from '../../wardrobe/wave15c_v2/wire.js';
+import * as _w15cMod0 from '../../wardrobe/wave15c_v2/c7_apex_gear_coralback_seaturtle.js';
+import * as _w15cMod1 from '../../wardrobe/wave15c_v2/c7_apex_gear_crystalcluster_blinddrake.js';
+const _WAVE15C_V2_OVERRIDES = Object.freeze({
+  c7_apex_gear_coralback_seaturtle: _w15cMod0,
+  c7_apex_gear_crystalcluster_blinddrake: _w15cMod1,
+});
+export const pack = applyWave15cV2Pack(
+  applyWave15bV2Pack(
+  applyWave15aV2Pack(
+  applyWave11cV2Pack(
+    applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+    _WAVE11C_V2_OVERRIDES
+  ),
+  _WAVE15A_V2_OVERRIDES
+),
+  _WAVE15B_V2_OVERRIDES
+),
+  _WAVE15C_V2_OVERRIDES
 );
 
 export default pack;

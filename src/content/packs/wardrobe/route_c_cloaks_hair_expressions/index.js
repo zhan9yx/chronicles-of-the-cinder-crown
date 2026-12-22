@@ -259,18 +259,76 @@ const _WAVE10C_V2_OVERRIDES = Object.freeze({
   c6_rc_ear_brass_drop: _w10cMod3,
 });
 
-export const ROUTE_C_ENTRIES = applyWave10cV2Entries(
-  applyWave9cV2Entries(
-  Object.freeze(
-  ALL_ROUTE_C_SPECS.map((spec) =>
-    upgradeRouteCPart2Entry(
-      upgradeRouteCPart1Entry(createRouteCWardrobeEntry(spec), spec),
-      spec
-    )
-  )),
-  _WAVE9C_V2_OVERRIDES
+import { applyWave15aV2Entries } from '../wave15a_v2/wire.js';
+import * as _w15aMod0 from '../wave15a_v2/c6_rc_cloak_oilskin_cape.js';
+import * as _w15aMod1 from '../wave15a_v2/c6_rc_cloak_ironclasp_travel.js';
+import * as _w15aMod2 from '../wave15a_v2/c6_rc_scarf_plaid_wrap.js';
+import * as _w15aMod3 from '../wave15a_v2/c6_rc_pack_oxhide_rucksack.js';
+import * as _w15aMod4 from '../wave15a_v2/c6_rc_mask_half_carved_wood.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c6_rc_cloak_oilskin_cape: _w15aMod0,
+  c6_rc_cloak_ironclasp_travel: _w15aMod1,
+  c6_rc_scarf_plaid_wrap: _w15aMod2,
+  c6_rc_pack_oxhide_rucksack: _w15aMod3,
+  c6_rc_mask_half_carved_wood: _w15aMod4,
+});
+
+import { applyWave15bGarments } from '../wave15b_v2/wire.js';
+import * as _w15bMod0 from '../wave15b_v2/c6_rc_cloak_ash_wool.js';
+import * as _w15bMod1 from '../wave15b_v2/c6_rc_cloak_short_hunt_cape.js';
+import * as _w15bMod2 from '../wave15b_v2/c6_rc_cloak_snowguard_great.js';
+import * as _w15bMod3 from '../wave15b_v2/c6_rc_gorget_boiled_leather.js';
+import * as _w15bMod4 from '../wave15b_v2/c6_rc_mask_crowbeak_leather.js';
+import * as _w15bMod5 from '../wave15b_v2/c6_rc_scarf_chunky_wool.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c6_rc_cloak_ash_wool: _w15bMod0,
+  c6_rc_cloak_short_hunt_cape: _w15bMod1,
+  c6_rc_cloak_snowguard_great: _w15bMod2,
+  c6_rc_gorget_boiled_leather: _w15bMod3,
+  c6_rc_mask_crowbeak_leather: _w15bMod4,
+  c6_rc_scarf_chunky_wool: _w15bMod5,
+});
+
+import { applyWave15cV2Entries } from '../wave15c_v2/wire.js';
+import * as _w15cMod0 from '../wave15c_v2/c6_rc_cloak_double_capelet.js';
+import * as _w15cMod1 from '../wave15c_v2/c6_rc_cloak_fur_collar_mantle.js';
+import * as _w15cMod2 from '../wave15c_v2/c6_rc_cloak_starweave_mage.js';
+import * as _w15cMod3 from '../wave15c_v2/c6_rc_ear_cyan_crystal_stud.js';
+import * as _w15cMod4 from '../wave15c_v2/c6_rc_mask_ironmesh_guard.js';
+import * as _w15cMod5 from '../wave15c_v2/c6_rc_pack_march_bedroll.js';
+import * as _w15cMod6 from '../wave15c_v2/c6_rc_pauldron_hide_mantle.js';
+const _WAVE15C_V2_OVERRIDES = Object.freeze({
+  c6_rc_cloak_double_capelet: _w15cMod0,
+  c6_rc_cloak_fur_collar_mantle: _w15cMod1,
+  c6_rc_cloak_starweave_mage: _w15cMod2,
+  c6_rc_ear_cyan_crystal_stud: _w15cMod3,
+  c6_rc_mask_ironmesh_guard: _w15cMod4,
+  c6_rc_pack_march_bedroll: _w15cMod5,
+  c6_rc_pauldron_hide_mantle: _w15cMod6,
+});
+
+export const ROUTE_C_ENTRIES = applyWave15cV2Entries(
+  applyWave15bGarments(
+  applyWave15aV2Entries(
+  applyWave10cV2Entries(
+    applyWave9cV2Entries(
+      Object.freeze(
+        ALL_ROUTE_C_SPECS.map((spec) =>
+          upgradeRouteCPart2Entry(
+            upgradeRouteCPart1Entry(createRouteCWardrobeEntry(spec), spec),
+            spec
+          )
+        )
+      ),
+      _WAVE9C_V2_OVERRIDES
+    ),
+    _WAVE10C_V2_OVERRIDES
+  ),
+  _WAVE15A_V2_OVERRIDES
 ),
-  _WAVE10C_V2_OVERRIDES
+  _WAVE15B_V2_OVERRIDES
+),
+  _WAVE15C_V2_OVERRIDES
 );
 
 export { ROUTE_C_SHARED_MATERIAL_KEYS, parseDyeHex };

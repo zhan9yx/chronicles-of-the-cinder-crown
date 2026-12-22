@@ -353,11 +353,52 @@ const _WAVE11C_V2_OVERRIDES = Object.freeze({
   c11_wdb_tiefling_hornwrap_headscarf: _w11cMod17,
 });
 
-export const WARDROBE_17RACE_B_ENTRIES = applyWave11cGarments(
-  Object.freeze(
-    WARDROBE_17RACE_B_SPECS.map((spec) => createWardrobe17RaceBEntry(spec))
+import { applyWave15aV2Entries } from '../wave15a_v2/wire.js';
+import * as _w15aMod0 from '../wave15a_v2/c11_wdb_duergar_obsidian_workcoat.js';
+import * as _w15aMod1 from '../wave15a_v2/c11_wdb_tiefling_crimson_festshawl.js';
+import * as _w15aMod2 from '../wave15a_v2/c11_wdb_lizardfolk_fishskin_jerkin.js';
+import * as _w15aMod3 from '../wave15a_v2/c11_wdb_ridgeborn_snowpeak_furmantle.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c11_wdb_duergar_obsidian_workcoat: _w15aMod0,
+  c11_wdb_tiefling_crimson_festshawl: _w15aMod1,
+  c11_wdb_lizardfolk_fishskin_jerkin: _w15aMod2,
+  c11_wdb_ridgeborn_snowpeak_furmantle: _w15aMod3,
+});
+
+import { applyWave15bGarments } from '../wave15b_v2/wire.js';
+import * as _w15bMod0 from '../wave15b_v2/c11_wdb_clifferry_cloudknot_tunic.js';
+import * as _w15bMod1 from '../wave15b_v2/c11_wdb_tiefling_starbias_waycoat.js';
+import * as _w15bMod2 from '../wave15b_v2/c11_wdb_woodgiant_mossweave_tunic.js';
+import * as _w15bMod3 from '../wave15b_v2/c11_wdb_woodgiant_vineblossom_cape.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c11_wdb_clifferry_cloudknot_tunic: _w15bMod0,
+  c11_wdb_tiefling_starbias_waycoat: _w15bMod1,
+  c11_wdb_woodgiant_mossweave_tunic: _w15bMod2,
+  c11_wdb_woodgiant_vineblossom_cape: _w15bMod3,
+});
+
+import { applyWave15cGarments } from '../wave15c_v2/wire.js';
+import * as _w15cMod0 from '../wave15c_v2/c11_wdb_dragonborn_scaleweave_robe.js';
+import * as _w15cMod1 from '../wave15c_v2/c11_wdb_drow_nightcap_tunic.js';
+const _WAVE15C_V2_OVERRIDES = Object.freeze({
+  c11_wdb_dragonborn_scaleweave_robe: _w15cMod0,
+  c11_wdb_drow_nightcap_tunic: _w15cMod1,
+});
+
+export const WARDROBE_17RACE_B_ENTRIES = applyWave15cGarments(
+  applyWave15bGarments(
+  applyWave15aV2Entries(
+  applyWave11cGarments(
+    Object.freeze(
+      WARDROBE_17RACE_B_SPECS.map((spec) => createWardrobe17RaceBEntry(spec))
+    ),
+    _WAVE11C_V2_OVERRIDES
   ),
-  _WAVE11C_V2_OVERRIDES
+  _WAVE15A_V2_OVERRIDES
+),
+  _WAVE15B_V2_OVERRIDES
+),
+  _WAVE15C_V2_OVERRIDES
 );
 
 export { WDB_SHARED_MATERIAL_KEYS, parseDyeHex };

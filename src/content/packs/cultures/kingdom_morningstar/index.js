@@ -1641,6 +1641,14 @@ import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c3_ms_garment_suncrest_cha
 const _WAVE10C_V2_OVERRIDES = Object.freeze({
   c3_ms_garment_suncrest_chancellor_surcoat: _w10cMod0,
 });
-export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
+import { applyWave15aV2Pack } from '../../wardrobe/wave15a_v2/wire.js';
+import * as _w15aMod0 from '../../wardrobe/wave15a_v2/c3_ms_garment_griffin_coronet_circlet.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c3_ms_garment_griffin_coronet_circlet: _w15aMod0,
+});
+export const pack = applyWave15aV2Pack(
+  applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES),
+  _WAVE15A_V2_OVERRIDES
+);
 
 export default pack;

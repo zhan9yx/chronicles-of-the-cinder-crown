@@ -371,16 +371,26 @@ const _WAVE11C_V2_OVERRIDES = Object.freeze({
   c11_wda_hum_innkeeper_plaid_skirt: _w11cMod15,
 });
 
-export const CIVILIAN_WARDROBE_A_ENTRIES = applyWave11cGarments(
-  applyWave10cV2Entries(
-  applyWave9cV2Entries(
-  Object.freeze(
-  ALL_36_SPECS.map((spec) => createCivilianGarmentEntry(spec))),
-  _WAVE9C_V2_OVERRIDES
-),
-  _WAVE10C_V2_OVERRIDES
-),
-  _WAVE11C_V2_OVERRIDES
+import { applyWave15bGarments } from '../wave15b_v2/wire.js';
+import * as _w15bMod0 from '../wave15b_v2/c11_wda_hum_winter_thick_scarf.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c11_wda_hum_winter_thick_scarf: _w15bMod0,
+});
+
+export const CIVILIAN_WARDROBE_A_ENTRIES = applyWave15bGarments(
+  applyWave11cGarments(
+    applyWave10cV2Entries(
+      applyWave9cV2Entries(
+        Object.freeze(
+          ALL_36_SPECS.map((spec) => createCivilianGarmentEntry(spec))
+        ),
+        _WAVE9C_V2_OVERRIDES
+      ),
+      _WAVE10C_V2_OVERRIDES
+    ),
+    _WAVE11C_V2_OVERRIDES
+  ),
+  _WAVE15B_V2_OVERRIDES
 );
 
 export { CIV_SHARED_MATERIAL_KEYS, parseDyeHex };

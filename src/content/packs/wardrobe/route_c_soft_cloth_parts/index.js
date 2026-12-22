@@ -294,15 +294,77 @@ const _WAVE11C_V2_OVERRIDES = Object.freeze({
   c7_cloth_sash_twin_waist_ribbons: _w11cMod3,
 });
 
-export const SOFT_CLOTH_ENTRIES = applyWave11cGarments(
-  applyWave9cV2Entries(
-    Object.freeze(
-    ALL_SOFT_CLOTH_SPECS.map((spec) =>
-      upgradeSoftClothPart2Entry(upgradeSoftClothPart1Entry(createSoftClothWardrobeEntry(spec)))
-    )),
-    _WAVE9C_V2_OVERRIDES
+import { applyWave15aV2Entries } from '../wave15a_v2/wire.js';
+import * as _w15aMod0 from '../wave15a_v2/c7_cloth_cloak_ash_linen.js';
+import * as _w15aMod1 from '../wave15a_v2/c7_cloth_cape_twin_clasp_cavalry.js';
+import * as _w15aMod2 from '../wave15a_v2/c7_cloth_tail_brocade_formal_train.js';
+import * as _w15aMod3 from '../wave15a_v2/c7_cloth_hem_wrapped_linen_sarong.js';
+import * as _w15aMod4 from '../wave15a_v2/c7_cloth_scarf_hemp_sandwrap.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c7_cloth_cloak_ash_linen: _w15aMod0,
+  c7_cloth_cape_twin_clasp_cavalry: _w15aMod1,
+  c7_cloth_tail_brocade_formal_train: _w15aMod2,
+  c7_cloth_hem_wrapped_linen_sarong: _w15aMod3,
+  c7_cloth_scarf_hemp_sandwrap: _w15aMod4,
+});
+
+import { applyWave15bGarments } from '../wave15b_v2/wire.js';
+import * as _w15bMod0 from '../wave15b_v2/c7_cloth_cape_crimson_velvet.js';
+import * as _w15bMod1 from '../wave15b_v2/c7_cloth_cloak_homespun_hunter.js';
+import * as _w15bMod2 from '../wave15b_v2/c7_cloth_cloak_rainproof_oilskin.js';
+import * as _w15bMod3 from '../wave15b_v2/c7_cloth_hem_traveler_short_kirtle.js';
+import * as _w15bMod4 from '../wave15b_v2/c7_cloth_sash_knight_shoulder_baldric.js';
+import * as _w15bMod5 from '../wave15b_v2/c7_cloth_scarf_plaid_neckwarmer.js';
+import * as _w15bMod6 from '../wave15b_v2/c7_cloth_tail_huntcoat_split_hem.js';
+import * as _w15bMod7 from '../wave15b_v2/c7_cloth_tail_twin_slit_robe.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c7_cloth_cape_crimson_velvet: _w15bMod0,
+  c7_cloth_cloak_homespun_hunter: _w15bMod1,
+  c7_cloth_cloak_rainproof_oilskin: _w15bMod2,
+  c7_cloth_hem_traveler_short_kirtle: _w15bMod3,
+  c7_cloth_sash_knight_shoulder_baldric: _w15bMod4,
+  c7_cloth_scarf_plaid_neckwarmer: _w15bMod5,
+  c7_cloth_tail_huntcoat_split_hem: _w15bMod6,
+  c7_cloth_tail_twin_slit_robe: _w15bMod7,
+});
+
+import { applyWave15cGarments } from '../wave15c_v2/wire.js';
+import * as _w15cMod0 from '../wave15c_v2/c7_cloth_cape_furtrim_snowfield.js';
+import * as _w15cMod1 from '../wave15c_v2/c7_cloth_cape_goldtassel_ceremonial.js';
+import * as _w15cMod2 from '../wave15c_v2/c7_cloth_cloak_shadowweave_night.js';
+import * as _w15cMod3 from '../wave15c_v2/c7_cloth_hem_heavy_armor_underskirt.js';
+import * as _w15cMod4 from '../wave15c_v2/c7_cloth_hem_pleated_battle_skirt.js';
+import * as _w15cMod5 from '../wave15c_v2/c7_cloth_sash_apothecary_sleeve_ties.js';
+import * as _w15cMod6 from '../wave15c_v2/c7_cloth_scarf_long_wool.js';
+const _WAVE15C_V2_OVERRIDES = Object.freeze({
+  c7_cloth_cape_furtrim_snowfield: _w15cMod0,
+  c7_cloth_cape_goldtassel_ceremonial: _w15cMod1,
+  c7_cloth_cloak_shadowweave_night: _w15cMod2,
+  c7_cloth_hem_heavy_armor_underskirt: _w15cMod3,
+  c7_cloth_hem_pleated_battle_skirt: _w15cMod4,
+  c7_cloth_sash_apothecary_sleeve_ties: _w15cMod5,
+  c7_cloth_scarf_long_wool: _w15cMod6,
+});
+
+export const SOFT_CLOTH_ENTRIES = applyWave15cGarments(
+  applyWave15bGarments(
+  applyWave15aV2Entries(
+  applyWave11cGarments(
+    applyWave9cV2Entries(
+      Object.freeze(
+        ALL_SOFT_CLOTH_SPECS.map((spec) =>
+          upgradeSoftClothPart2Entry(upgradeSoftClothPart1Entry(createSoftClothWardrobeEntry(spec)))
+        )
+      ),
+      _WAVE9C_V2_OVERRIDES
+    ),
+    _WAVE11C_V2_OVERRIDES
   ),
-  _WAVE11C_V2_OVERRIDES
+  _WAVE15A_V2_OVERRIDES
+),
+  _WAVE15B_V2_OVERRIDES
+),
+  _WAVE15C_V2_OVERRIDES
 );
 
 export { SOFT_CLOTH_SHARED_MATERIAL_KEYS, parseDyeHex };

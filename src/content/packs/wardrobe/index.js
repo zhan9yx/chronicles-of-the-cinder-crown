@@ -165,14 +165,49 @@ const _WAVE10C_V2_OVERRIDES = Object.freeze({
   c2_ward_hat_greyharbor_admiral_tricorn: _w10cMod8,
 });
 
-export const WARDROBE_GARMENT_ENTRIES = applyWave10cV2Entries(
-  applyWave9cV2Entries(
-  RAW_WARDROBE_GARMENT_ENTRIES.map((entry) =>
-    hardenUpgradedEntryScope(upgradeWardrobePart2Entry(upgradeWardrobePart1Entry(entry)))
+import { applyWave15aV2Entries } from './wave15a_v2/wire.js';
+import * as _w15aMod0 from './wave15a_v2/c2_ward_face_ironthorn_windproof_goggles.js';
+import * as _w15aMod1 from './wave15a_v2/c5_wrd_face_embroidered_dust_bandana_kerchief.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c2_ward_face_ironthorn_windproof_goggles: _w15aMod0,
+  c5_wrd_face_embroidered_dust_bandana_kerchief: _w15aMod1,
+});
+
+import { applyWave15bGarments } from './wave15b_v2/wire.js';
+import * as _w15bMod0 from './wave15b_v2/c2_ward_face_emerald_moonveil_halfmask.js';
+import * as _w15bMod1 from './wave15b_v2/c2_ward_waist_mistfen_apothecary_vial_girdle.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c2_ward_face_emerald_moonveil_halfmask: _w15bMod0,
+  c2_ward_waist_mistfen_apothecary_vial_girdle: _w15bMod1,
+});
+
+import { applyWave15cV2Entries } from './wave15c_v2/wire.js';
+import * as _w15cMod0 from './wave15c_v2/c2_ward_upper_emeraldbough_leafvein_tunic.js';
+import * as _w15cMod1 from './wave15c_v2/c5_wrd_cloak_bedroll_lantern_ranger_pack_cape.js';
+import * as _w15cMod2 from './wave15c_v2/c5_wrd_cloak_clasped_wool_shoulder_capelet.js';
+const _WAVE15C_V2_OVERRIDES = Object.freeze({
+  c2_ward_upper_emeraldbough_leafvein_tunic: _w15cMod0,
+  c5_wrd_cloak_bedroll_lantern_ranger_pack_cape: _w15cMod1,
+  c5_wrd_cloak_clasped_wool_shoulder_capelet: _w15cMod2,
+});
+
+export const WARDROBE_GARMENT_ENTRIES = applyWave15cV2Entries(
+  applyWave15bGarments(
+  applyWave15aV2Entries(
+  applyWave10cV2Entries(
+    applyWave9cV2Entries(
+      RAW_WARDROBE_GARMENT_ENTRIES.map((entry) =>
+        hardenUpgradedEntryScope(upgradeWardrobePart2Entry(upgradeWardrobePart1Entry(entry)))
+      ),
+      _WAVE9C_V2_OVERRIDES
+    ),
+    _WAVE10C_V2_OVERRIDES
   ),
-  _WAVE9C_V2_OVERRIDES
+  _WAVE15A_V2_OVERRIDES
 ),
-  _WAVE10C_V2_OVERRIDES
+  _WAVE15B_V2_OVERRIDES
+),
+  _WAVE15C_V2_OVERRIDES
 );
 
 export {

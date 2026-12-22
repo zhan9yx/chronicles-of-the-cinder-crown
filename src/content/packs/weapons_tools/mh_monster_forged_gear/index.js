@@ -648,9 +648,31 @@ const _WAVE11C_V2_OVERRIDES = Object.freeze({
   c6_mhg_arm_frosthorn_helm: _w11cMod0,
   c6_mhg_arm_prism_greaves: _w11cMod1,
 });
-export const pack = applyWave11cV2Pack(
-  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
-  _WAVE11C_V2_OVERRIDES
+import { applyWave15aV2Pack } from '../../wardrobe/wave15a_v2/wire.js';
+import * as _w15aMod0 from '../../wardrobe/wave15a_v2/c6_mhg_arm_cragback_pauldrons.js';
+import * as _w15aMod1 from '../../wardrobe/wave15a_v2/c6_mhg_arm_magmacore_heavy_plate.js';
+import * as _w15aMod2 from '../../wardrobe/wave15a_v2/c6_mhg_arm_strigibear_plume_cloak.js';
+const _WAVE15A_V2_OVERRIDES = Object.freeze({
+  c6_mhg_arm_cragback_pauldrons: _w15aMod0,
+  c6_mhg_arm_magmacore_heavy_plate: _w15aMod1,
+  c6_mhg_arm_strigibear_plume_cloak: _w15aMod2,
+});
+import { applyWave15bV2Pack } from '../../wardrobe/wave15b_v2/wire.js';
+import * as _w15bMod0 from '../../wardrobe/wave15b_v2/c6_mhg_arm_redscale_cuirass.js';
+import * as _w15bMod1 from '../../wardrobe/wave15b_v2/c6_mhg_arm_thundermane_cape.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c6_mhg_arm_redscale_cuirass: _w15bMod0,
+  c6_mhg_arm_thundermane_cape: _w15bMod1,
+});
+export const pack = applyWave15bV2Pack(
+  applyWave15aV2Pack(
+  applyWave11cV2Pack(
+    applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+    _WAVE11C_V2_OVERRIDES
+  ),
+  _WAVE15A_V2_OVERRIDES
+),
+  _WAVE15B_V2_OVERRIDES
 );
 export const entries = pack.entries;
 

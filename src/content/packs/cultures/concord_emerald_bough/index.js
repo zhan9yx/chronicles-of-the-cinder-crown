@@ -199,6 +199,16 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_eb_relic_ancient_bough_seed_lantern: Object.freeze({ mod: _p45Mod2, vs: 0.015, span: Object.freeze([36, 52, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1875, y: 0.0, z: -0.1725 }), max: Object.freeze({ x: 0.1875, y: 0.75, z: 0.1725 }) }) }),
   c3_eb_furn_moonstone_lotus_hanging_lamp: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([34, 92, 25]), bounds: Object.freeze({ min: Object.freeze({ x: -0.34, y: 0, z: -0.25 }), max: Object.freeze({ x: 0.34, y: 1.84, z: 0.25 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave15bV2Pack } from '../../wardrobe/wave15b_v2/wire.js';
+import * as _w15bMod0 from '../../wardrobe/wave15b_v2/c3_eb_garment_antler_blossom_diadem.js';
+import * as _w15bMod1 from '../../wardrobe/wave15b_v2/c3_eb_garment_silverleaf_evening_mantle.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c3_eb_garment_antler_blossom_diadem: _w15bMod0,
+  c3_eb_garment_silverleaf_evening_mantle: _w15bMod1,
+});
+export const pack = applyWave15bV2Pack(
+  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+  _WAVE15B_V2_OVERRIDES
+);
 
 export default pack;

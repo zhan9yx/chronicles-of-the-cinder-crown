@@ -2133,6 +2133,14 @@ import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c4_it_garment_tattered_march
 const _WAVE9C_V2_OVERRIDES = Object.freeze({
   c4_it_garment_tattered_marchwarden_fur_cloak: _w9cMod0,
 });
-export const pack = applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES);
+import { applyWave15bV2Pack } from '../../wardrobe/wave15b_v2/wire.js';
+import * as _w15bMod0 from '../../wardrobe/wave15b_v2/c4_it_garment_bearskin_earflap_ushanka_helm.js';
+const _WAVE15B_V2_OVERRIDES = Object.freeze({
+  c4_it_garment_bearskin_earflap_ushanka_helm: _w15bMod0,
+});
+export const pack = applyWave15bV2Pack(
+  applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES),
+  _WAVE15B_V2_OVERRIDES
+);
 
 export default pack;

@@ -148,6 +148,14 @@ import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c3_pi_garment_shell_beaded
 const _WAVE10C_V2_OVERRIDES = Object.freeze({
   c3_pi_garment_shell_beaded_voyager_tunic: _w10cMod0,
 });
-export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
+import { applyWave15cV2Pack } from '../../wardrobe/wave15c_v2/wire.js';
+import * as _w15cMod0 from '../../wardrobe/wave15c_v2/c3_pi_garment_sea_hawk_feather_headband.js';
+const _WAVE15C_V2_OVERRIDES = Object.freeze({
+  c3_pi_garment_sea_hawk_feather_headband: _w15cMod0,
+});
+export const pack = applyWave15cV2Pack(
+  applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES),
+  _WAVE15C_V2_OVERRIDES
+);
 
 export default pack;
