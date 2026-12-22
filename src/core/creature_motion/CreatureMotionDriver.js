@@ -17,6 +17,14 @@ import { sampleHabitPose } from './HabitPose.js';
 import { poseWorldByBone } from './ContactSolve.js';
 import { readSocketBindings } from './SocketBindings.js';
 import { resolveAppendages } from './AppendageChains.js';
+import {
+  applyPoseFrameV2,
+  compileRigBindPose,
+  createMotionRuntimeStateV2,
+  evaluateMotionPoseV2,
+  isMigratedV2Action,
+  resolveMotionV2,
+} from './MotionProgramRuntime.js';
 
 const tau = 2 * Math.PI;
 const { sin, cos } = Math;
@@ -1231,9 +1239,230 @@ export class CreatureMotionDriver {
       anchorAliases: undefined,
       composition: undefined,
     };
+    this._motionProgramV2 = profile?.motionProgram ?? handle?.motionProgram ?? null;
+    this._motionStateV2 = null;
+    this._bindPoseV2 = null;
+    this.lastMotionRoute = null;
 
     if (handle.bodyBinding) this.setBodyBinding(handle.bodyBinding);
     else this._rebuildCapabilities();
+  }
+
+  setMotionProgram(program) {
+    this._motionProgramV2 = program ?? null;
+    this._bindPoseV2 = null;
+    this._motionStateV2 = null;
+    return this;
+  }
+
+  get motionProgram() {
+    return this._motionProgramV2 ?? this.handle.motionProgram ?? null;
+  }
+
+  _buildV2Request(requested, params) {
+    const preset = this._profile?.anatomicalPreset ?? this.dna?.anatomicalPreset ?? this.handle.motionFit?.preset ?? null;
+    const speciesId =
+      params.speciesId ??
+      this._profile?.speciesId ??
+      this.handle.speciesId ??
+      this.handle.assetId ??
+      this._capabilities?.entryId ??
+      undefined;
+    const topology = params.topology ?? this._profile?.topology ?? this.handle.topology ?? undefined;
+    const rawEnv = params.environment && typeof params.environment === 'object' ? params.environment : {};
+    const availableAnchors = Array.isArray(rawEnv.availableAnchors)
+      ? rawEnv.availableAnchors
+      : Array.isArray(this._capabilities?.anchors)
+        ? [...this._capabilities.anchors]
+        : [];
+    const environment = {
+      ...rawEnv,
+      availableAnchors,
+      ...(this._anchorAliases && !rawEnv.anchorAliases ? { anchorAliases: this._anchorAliases } : {}),
+      ...(params.surface && typeof params.surface === 'string' && !rawEnv.surface ? { surface: params.surface } : {}),
+      ...(params.surface?.at && rawEnv.groundYM === undefined ? { groundYM: params.surface.at[1] } : {}),
+      ...(params.alerted !== undefined && rawEnv.alerted === undefined ? { alerted: Boolean(params.alerted) } : {}),
+    };
+    const equipment = params.equipment && typeof params.equipment === 'object' && !Array.isArray(params.equipment)
+      ? params.equipment
+      : {
+          weaponClass: params.weaponClass ?? this.handle.variants?.handAction ?? null,
+          hasShield: Boolean(params.hasShield ?? this.handle.variants?.shield),
+          canCastMagic: Boolean(params.canCastMagic ?? (this.handle.variants?.handAction === 'staff')),
+          silenced: Boolean(params.silenced),
+          armLIntact: !hasBrokenArm(params.brokenParts, 'arm_L'),
+          armRIntact: !hasBrokenArm(params.brokenParts, 'arm_R'),
+          grip: params.grip ?? 'unarmed',
+          dominantHand: params.dominantHand ?? 'R',
+        };
+    return {
+      topology,
+      speciesId,
+      assetId: this.handle.assetId ?? undefined,
+      preset,
+      archetype: this.dna?.archetype,
+      clade: this._clade ?? undefined,
+      activity: requested,
+      combatSetId: params.combatSetId ?? undefined,
+      presentationMode: params.presentationMode ?? undefined,
+      equipment,
+      environment,
+      action: params.action ?? params.timeline ?? undefined,
+      simMs: params.simMs,
+      speedMps: params.speedMps,
+      distanceDeltaM: params.distanceDeltaM,
+      lead: params.lead,
+      slopePitchRad: params.slopePitchRad,
+      phaseOverride: params.phaseOverride,
+      stage: params.stage,
+      stageProgress01: params.stageProgress01 ?? params.u,
+      restIntent: params.restIntent,
+      facial: params.facial,
+      additive: params.additive,
+      contactConstraints: params.contactConstraints,
+      collapseInput: params.collapseInput,
+      crossfadeDurationMs: params.crossfadeDurationMs,
+      variantSeed: params.variantSeed ?? 0,
+      bodyScale: params.bodyScale,
+      technique: params.technique,
+      strictTimeline: params.strictTimeline,
+      activeOtherLayers: params.activeOtherLayers,
+      preferV2Posture: params.preferV2Posture,
+      preserveAllSolverBones: true,
+    };
+  }
+
+  _tryUpdateMotionV2(t, requested, safeParams) {
+    const activeProgram = safeParams.motionProgram ?? this._motionProgramV2 ?? this.handle.motionProgram ?? null;
+    if (!activeProgram || typeof activeProgram !== 'object') return null;
+
+    const v2Req = this._buildV2Request(requested, safeParams);
+    const shouldCheckV2 =
+      safeParams.useMotionV2 === true ||
+      Boolean(safeParams.combatSetId) ||
+      isMigratedV2Action(activeProgram, requested, v2Req);
+    if (!shouldCheckV2) return null;
+
+    const resolved = resolveMotionV2(activeProgram, v2Req);
+    if (resolved.route === 'legacy') {
+      return null;
+    }
+
+    // Migrated V2 action rejected by capability/topology gate: strictly block legacy fallback!
+    if (!resolved.ok) {
+      this.lastMotionRoute = Object.freeze({
+        route: 'v2',
+        ok: false,
+        isV2Migrated: true,
+        legacyOverrideSkipped: true,
+        activityId: resolved.activityId ?? null,
+        requestedClip: requested,
+        reason: resolved.reason,
+        approvedFallback: resolved.approvedFallback ?? null,
+      });
+      this.motionState = {
+        t,
+        clip: this.clip,
+        requestedClip: requested,
+        phase: this.phase,
+        route: 'v2',
+        ok: false,
+        isV2Migrated: true,
+        legacyOverrideSkipped: true,
+        reason: resolved.reason,
+        approvedFallback: resolved.approvedFallback ?? null,
+        composition: idleComposition,
+      };
+      return false;
+    }
+
+    if (!this._bindPoseV2 || this._bindPoseV2.topology !== resolved.resolvedTopology) {
+      this._bindPoseV2 = compileRigBindPose(
+        {
+          rigId: this.handle.assetId ?? 'driver_rig_v2',
+          topology: resolved.resolvedTopology,
+          joints: this._uniqueJoints,
+          motionFit: this.handle.motionFit ?? undefined,
+          anchors: this._capabilities?.anchors ?? [],
+        },
+        activeProgram,
+      );
+    }
+    if (!this._motionStateV2) {
+      this._motionStateV2 = createMotionRuntimeStateV2({
+        simMs: Number.isFinite(safeParams.simMs) ? safeParams.simMs : Math.max(0, Math.round(t * 1000)),
+        presentationMode: resolved.presentationMode,
+      });
+    }
+
+    const dt = Number.isFinite(this.last) && t >= this.last ? t - this.last : 0;
+    const simMs = Number.isFinite(safeParams.simMs) ? safeParams.simMs : Math.max(0, Math.round(t * 1000));
+    const evalRes = evaluateMotionPoseV2(activeProgram, this._bindPoseV2, this._motionStateV2, dt, {
+      ...v2Req,
+      simMs,
+      __resolvedV2: true,
+      ...resolved,
+    });
+    if (!evalRes.ok) {
+      this.lastMotionRoute = Object.freeze({
+        route: 'v2',
+        ok: false,
+        isV2Migrated: true,
+        legacyOverrideSkipped: true,
+        activityId: resolved.activityId,
+        requestedClip: requested,
+        reason: evalRes.reason,
+      });
+      this.motionState = {
+        t,
+        clip: this.clip,
+        requestedClip: requested,
+        phase: this.phase,
+        route: 'v2',
+        ok: false,
+        isV2Migrated: true,
+        legacyOverrideSkipped: true,
+        reason: evalRes.reason,
+        composition: idleComposition,
+      };
+      return false;
+    }
+
+    // Single atomic commit to skeleton; ZERO legacy base()/ActionPose/MotionVariants/overlay double-writes!
+    applyPoseFrameV2(this._uniqueJoints, evalRes.poseFrame, {
+      mainBoneName: this._mainName,
+    });
+
+    if (this.clip !== resolved.activityId || t < this.last) this.start = t;
+    this.last = t;
+    this.clip = resolved.activityId;
+    this.requestedClip = requested;
+    this.lastMotionRoute = Object.freeze({
+      route: 'v2',
+      ok: true,
+      isV2Migrated: true,
+      legacyOverrideSkipped: true,
+      activityId: resolved.activityId,
+      requestedClip: requested,
+      presentationMode: resolved.presentationMode,
+    });
+    this.motionState = {
+      t,
+      clip: resolved.activityId,
+      requestedClip: requested,
+      phase: this.phase,
+      route: 'v2',
+      ok: true,
+      isV2Migrated: true,
+      legacyOverrideSkipped: true,
+      poseFrame: evalRes.poseFrame,
+      diagnostics: evalRes.diagnostics,
+      metrics: evalRes.metrics,
+      secondaryFollows: evalRes.secondaryFollows,
+      facialOutputs: evalRes.facialOutputs,
+      composition: idleComposition,
+    };
+    return true;
   }
 
   get compileCount() {
@@ -3805,6 +4034,11 @@ export class CreatureMotionDriver {
     this._syncHandleReferences();
     const safeParams = params && typeof params === 'object' ? params : empty;
     const requested = typeof clip === 'string' ? clip : 'idle';
+
+    // Motion Program v2 direct dispatch: migrated actions strictly bypass legacy override chains!
+    const v2Handled = this._tryUpdateMotionV2(t, requested, safeParams);
+    if (v2Handled !== null) return v2Handled;
+
     const special = this.handle.special;
     clip = actionKey(requested, special);
     const aliased = this.actionAliases.get(requested) ?? this.actionAliases.get(clip);
@@ -4103,7 +4337,20 @@ export class CreatureMotionDriver {
           commitJoint(armRLower);
         }
       }
-      this.motionState = this.handle.fitted.state;
+      this.lastMotionRoute = Object.freeze({
+        route: 'legacy',
+        ok: true,
+        isV2Migrated: false,
+        legacyOverrideSkipped: false,
+        activityId: null,
+        requestedClip: trackKey,
+      });
+      this.motionState = {
+        ...this.handle.fitted.state,
+        route: 'legacy',
+        isV2Migrated: false,
+        legacyOverrideSkipped: false,
+      };
       return true;
     }
 
@@ -4144,11 +4391,22 @@ export class CreatureMotionDriver {
       commitJoint(joint);
     }
 
+    this.lastMotionRoute = Object.freeze({
+      route: 'legacy',
+      ok: true,
+      isV2Migrated: false,
+      legacyOverrideSkipped: false,
+      activityId: null,
+      requestedClip: trackKey,
+    });
     this.motionState = {
       t,
       clip,
       requestedClip: trackKey,
       phase: this.phase,
+      route: 'legacy',
+      isV2Migrated: false,
+      legacyOverrideSkipped: false,
       composition,
     };
     return true;

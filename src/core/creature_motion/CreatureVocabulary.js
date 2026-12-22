@@ -3114,6 +3114,109 @@ function listSupported(binding, context = EMPTY_OBJECT) {
   });
 }
 
+const V2_MIGRATED_CANONICAL_SET = new Set([
+  'avian_tucked_rest',
+  'avian_perch_sleep',
+  'avian_water_float_rest',
+  'equine_standing_rest',
+  'equine_deep_sleep',
+  'ruminant_sternal_rest',
+  'canid_curled_rest',
+  'swine_bear_sternal_rest',
+  'humanoid_seated_rest',
+  'humanoid_bed_sleep',
+  'serpentine_coiled_rest',
+  'aquatic_drift_rest',
+  'arthropod_low_tuck_rest',
+  'draconic_roost_rest',
+  'amorphous_settle_rest',
+  'collapse_loss_of_support',
+  'death_terminal',
+  'quadruped_walk',
+  'quadruped_trot',
+  'quadruped_gallop_transverse',
+  'quadruped_gallop_rotary',
+  'humanoid_walk',
+  'humanoid_run',
+  'avian_stride_walk',
+  'unarmed',
+  '1h_sword',
+  'sword_shield',
+  '2h_greatsword',
+  '2h_cleave',
+  '2h_hammer',
+  'polearm_spear',
+  '1h_axe',
+  'dagger_dual',
+  'bow_ranged',
+  'bow_draw',
+  'shield_bash',
+  'magic_staff',
+  'magic_staff_channel',
+  'staff_melee',
+  'magic_wand',
+  'magic_wand_flick',
+  'magic_hands',
+  'magic_hands_chant',
+  'hybrid_spellsword',
+]);
+
+const V2_MIGRATED_REST_KEYS = new Set(['sleep', 'rest', 'doze', 'collapse', 'death']);
+const V2_MIGRATED_QUADRUPED_GAITS = new Set(['walk', 'trot', 'run', 'gallop', 'canter', 'gallop_bound']);
+const V2_MIGRATED_HUMANOID_COMBAT = new Set([
+  'attack_cleave',
+  'attack_thrust',
+  'attack_smash',
+  'attack_cast',
+  'attack_sweep',
+]);
+const V2_QUADRUPED_TOPO_SET = new Set(['equine', 'ruminant', 'canid_felid', 'swine_bear', 'quadruped', 'ungulate', 'canid', 'heavy']);
+const V2_MIGRATED_ACTIONS_TABLE = freeze({
+  canonical: freeze([...V2_MIGRATED_CANONICAL_SET]),
+  rest: freeze([...V2_MIGRATED_REST_KEYS]),
+  quadrupedGaits: freeze([...V2_MIGRATED_QUADRUPED_GAITS]),
+  humanoidCombat: freeze([...V2_MIGRATED_HUMANOID_COMBAT]),
+});
+
+function isV2MigratedAction(key, context = EMPTY_OBJECT) {
+  if (!isSafeKey(key)) return false;
+  if (V2_MIGRATED_CANONICAL_SET.has(key)) return true;
+  if (V2_MIGRATED_REST_KEYS.has(key)) return true;
+  const ctx = isPlainRecord(context) ? context : EMPTY_OBJECT;
+  const topo = typeof ctx.topology === 'string' ? ctx.topology : typeof ctx.archetype === 'string' ? ctx.archetype : typeof ctx.preset === 'string' ? ctx.preset : '';
+  if (V2_QUADRUPED_TOPO_SET.has(topo) && V2_MIGRATED_QUADRUPED_GAITS.has(key)) return true;
+  if ((topo === 'humanoid' || topo === 'biped') && V2_MIGRATED_HUMANOID_COMBAT.has(key)) return true;
+  return false;
+}
+
+function resolveMotionRoute(request) {
+  if (!isPlainRecord(request) || hasDangerousOwnKey(request)) {
+    return freeze({ route: 'legacy', isV2Migrated: false, legacyOverrideSkipped: false, reason: 'invalid_request' });
+  }
+  const key = request.key;
+  if (!isSafeKey(key)) {
+    return freeze({ route: 'legacy', isV2Migrated: false, legacyOverrideSkipped: false, reason: 'invalid_key' });
+  }
+  const hasProgram = Boolean(request.hasMotionProgram);
+  const migrated = isV2MigratedAction(key, request);
+  if (hasProgram && migrated) {
+    return freeze({
+      route: 'v2',
+      isV2Migrated: true,
+      legacyOverrideSkipped: true,
+      key,
+      reason: 'migrated_v2_action',
+    });
+  }
+  return freeze({
+    route: 'legacy',
+    isV2Migrated: false,
+    legacyOverrideSkipped: false,
+    key,
+    reason: migrated ? 'no_motion_program_attached' : 'unmigrated_legacy_action',
+  });
+}
+
 export const creatureVocabulary = freeze({
   version: 1,
   legacySlots: LEGACY_SLOTS,
@@ -3133,6 +3236,9 @@ export const creatureVocabulary = freeze({
   anchorAliases: ANCHOR_ALIASES,
   hearingHabits: HEARING_HABITS,
   handActionClips: HAND_ACTION_CLIPS,
+  v2MigratedActions: V2_MIGRATED_ACTIONS_TABLE,
+  isV2MigratedAction,
+  resolveMotionRoute,
   resolve,
   resolveAppendages,
   get,

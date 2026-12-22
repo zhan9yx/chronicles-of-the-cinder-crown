@@ -976,3 +976,361 @@ pub fn fit(
         pivots_preserved: true,
     })
 }
+
+// ============================================================================
+// WP-AC17 Non-Breaking V2 Adapter Entrypoints (`character_v2::fit` Bridge)
+// ============================================================================
+
+/// Maps legacy 3-archetype `BodyArchetype` to canonical `character_v2::BodyArchetypeV2`.
+pub fn archetype_to_v2(archetype: BodyArchetype) -> crate::character_v2::BodyArchetypeV2 {
+    match archetype {
+        BodyArchetype::Petite => crate::character_v2::BodyArchetypeV2::Petite,
+        BodyArchetype::Standard => crate::character_v2::BodyArchetypeV2::Standard,
+        BodyArchetype::Stout => crate::character_v2::BodyArchetypeV2::Stout,
+    }
+}
+
+/// Maps legacy `GarmentLayer` to canonical `character_v2::ShellLayer`.
+pub fn layer_to_shell_layer(layer: GarmentLayer) -> crate::character_v2::ShellLayer {
+    match layer {
+        GarmentLayer::UnderLayer => crate::character_v2::ShellLayer::L1,
+        GarmentLayer::OuterGarment => crate::character_v2::ShellLayer::L2,
+        GarmentLayer::HeavyArmor => crate::character_v2::ShellLayer::L3,
+        GarmentLayer::OverDrape => crate::character_v2::ShellLayer::L4,
+    }
+}
+
+/// Maps legacy `GarmentRigidity` to canonical `character_v2::GarmentPartRigidity`.
+pub fn rigidity_to_v2(rigidity: GarmentRigidity) -> crate::character_v2::GarmentPartRigidity {
+    match rigidity {
+        GarmentRigidity::Rigid => crate::character_v2::GarmentPartRigidity::Rigid,
+        GarmentRigidity::Soft => crate::character_v2::GarmentPartRigidity::Soft,
+    }
+}
+
+/// Converts a legacy `BodyProfile` into a parametric `character_v2::body_cage::BodyProfileRequest`.
+pub fn body_profile_to_v2_request(
+    profile: &BodyProfile,
+) -> crate::character_v2::body_cage::BodyProfileRequest {
+    let height_permille = (profile.height_scale.clamp(0.88, 1.14) * 1000.0).round() as u16;
+    let shoulder_permille = (profile.shoulder_width_scale.clamp(0.82, 1.34) * 1000.0).round() as u16;
+    let hip_permille = (profile.hip_width_scale.clamp(0.82, 1.30) * 1000.0).round() as u16;
+    let girth_permille = (profile.girth_scale.clamp(0.82, 1.30) * 1000.0).round() as u16;
+    crate::character_v2::body_cage::BodyProfileRequest {
+        race_id: Some(crate::character_v2::body_cage::DEFAULT_REFERENCE_RACE_ID.to_string()),
+        rig_profile_id: None,
+        build_preset: crate::character_v2::body_cage::BodyBuildPreset::parse_id(&profile.id),
+        profile_id: Some(profile.id.clone()),
+        height_permille: Some(height_permille),
+        height_scale: Some(f32::from(height_permille) / 1000.0),
+        shoulder_permille: Some(shoulder_permille),
+        waist_permille: Some(girth_permille),
+        hip_permille: Some(hip_permille),
+        muscle_permille: Some(girth_permille),
+        ear_horn_attachment_id: None,
+        extra_traits: Vec::new(),
+    }
+}
+
+/// Builds a parametric V2 `BodyCage` matching a legacy `BodyProfile`.
+pub fn build_body_cage_for_profile(
+    profile: &BodyProfile,
+) -> Result<crate::character_v2::body_cage::BodyCage, crate::character_v2::fit::FitV2Error> {
+    let fitter = crate::character_v2::fit::WearableFitterV2::from_bundled()?;
+    let req = body_profile_to_v2_request(profile);
+    fitter.build_target_cage(&req)
+}
+
+/// Fits a V2 garment onto `target_cage` via `character_v2::fit::WearableFitterV2`.
+pub fn fit_v2(
+    target_cage: &crate::character_v2::body_cage::BodyCage,
+    input: &crate::character_v2::fit::GarmentFitInput,
+    poses: &[crate::motion_v2::MotionPoseFrameV2],
+) -> Result<crate::character_v2::fit::FittedGarmentPlanV2, crate::character_v2::fit::FitV2Error> {
+    let fitter = crate::character_v2::fit::WearableFitterV2::from_bundled()?;
+    fitter.fit_garment(target_cage, input, poses)
+}
+
+/// Fits and multi-layer validates an entire V2 loadout onto `target_cage`.
+pub fn fit_loadout_v2(
+    target_cage: &crate::character_v2::body_cage::BodyCage,
+    recipe: &crate::character_v2::AppearanceRecipeV2,
+    command_id: &str,
+    expected_revision: u64,
+    items: &[(&str, &crate::character_v2::fit::GarmentFitInput)],
+    replaced_item_instance_ids: Vec<String>,
+    poses: &[crate::motion_v2::MotionPoseFrameV2],
+) -> Result<crate::character_v2::fit::FittedLoadoutPlanV2, crate::character_v2::fit::FitV2Error> {
+    let fitter = crate::character_v2::fit::WearableFitterV2::from_bundled()?;
+    fitter.fit_loadout(
+        target_cage,
+        recipe,
+        command_id,
+        expected_revision,
+        items,
+        replaced_item_instance_ids,
+        poses,
+    )
+}
+
+fn legacy_region_to_v2(raw: &str) -> Option<crate::character_v2::BodyMaskRegion> {
+    use crate::character_v2::BodyMaskRegion;
+    match raw.trim().to_ascii_uppercase().as_str() {
+        "HEAD" => Some(BodyMaskRegion::Head),
+        "NECK" => Some(BodyMaskRegion::Neck),
+        "CHEST" | "TORSO_FRONT" => Some(BodyMaskRegion::Chest),
+        "BACK" | "TORSO_BACK" => Some(BodyMaskRegion::Back),
+        "ABDOMEN" => Some(BodyMaskRegion::Abdomen),
+        "PELVIS" => Some(BodyMaskRegion::Pelvis),
+        "UPPER_ARM_L" => Some(BodyMaskRegion::UpperArmL),
+        "UPPER_ARM_R" => Some(BodyMaskRegion::UpperArmR),
+        "FOREARM_L" => Some(BodyMaskRegion::ForearmL),
+        "FOREARM_R" => Some(BodyMaskRegion::ForearmR),
+        "HAND_L" => Some(BodyMaskRegion::HandL),
+        "HAND_R" => Some(BodyMaskRegion::HandR),
+        "THIGH_L" => Some(BodyMaskRegion::ThighL),
+        "THIGH_R" => Some(BodyMaskRegion::ThighR),
+        "SHIN_L" => Some(BodyMaskRegion::ShinL),
+        "SHIN_R" => Some(BodyMaskRegion::ShinR),
+        "FOOT_L" => Some(BodyMaskRegion::FootL),
+        "FOOT_R" => Some(BodyMaskRegion::FootR),
+        _ => None,
+    }
+}
+
+fn legacy_slot_to_v2(
+    slot: &str,
+    layer: crate::character_v2::ShellLayer,
+) -> (crate::character_v2::HostSlot, Vec<crate::character_v2::MountSlot>) {
+    use crate::character_v2::{HostSlot, MountSlot, ShellLayer};
+    match slot.trim().to_ascii_lowercase().as_str() {
+        "head" | "headwear" | "helmet" | "hat" => (
+            HostSlot::HeadwearHat,
+            vec![if layer == ShellLayer::L3 {
+                MountSlot::Helmet
+            } else {
+                MountSlot::Hat
+            }],
+        ),
+        "back" | "cloak" | "cape" => (HostSlot::CloakBackpiece, vec![MountSlot::Cape]),
+        "lower" | "legs" | "pants" => (HostSlot::LowerOutfit, vec![MountSlot::OuterBottom]),
+        "waist" | "belt" => (HostSlot::WaistOrnament, vec![MountSlot::Belt]),
+        "face" | "mask" => (HostSlot::FaceAccessory, vec![MountSlot::Mask]),
+        "feet" | "footwear" | "boots" => (
+            HostSlot::FootwearShoes,
+            vec![MountSlot::FootL, MountSlot::FootR],
+        ),
+        "hands" | "gloves" => (HostSlot::Gloves, vec![MountSlot::GloveL, MountSlot::GloveR]),
+        _ => (
+            HostSlot::UpperOutfit,
+            vec![match layer {
+                ShellLayer::L1 => MountSlot::UnderTop,
+                ShellLayer::L3 => MountSlot::ArmorChest,
+                _ => MountSlot::OuterTop,
+            }],
+        ),
+    }
+}
+
+/// Bridges a legacy `GarmentMesh` + `BodyProfile` directly into the full V2 reference-cage
+/// remapping and true clearance validation pipeline (`WearableFitterV2`).
+pub fn fit_legacy_mesh_via_v2(
+    profile: &BodyProfile,
+    garment: &GarmentMesh,
+) -> Result<crate::character_v2::fit::FittedGarmentPlanV2, crate::character_v2::fit::FitV2Error> {
+    use crate::character_v2::clearance::SkinWeight;
+    use crate::character_v2::fit::{
+        GarmentFitInput, GarmentPartGeometry, RigidAnchorMode, WearableFitterV2,
+    };
+    use crate::character_v2::{
+        BodyMaskRegion, GarmentDescriptorV2, GarmentPartSpec, OptTier,
+    };
+
+    let fitter = WearableFitterV2::from_bundled()?;
+    let ref_cage = fitter.reference_cage();
+    let target_cage = fitter.build_target_cage(&body_profile_to_v2_request(profile))?;
+
+    let layer = layer_to_shell_layer(garment.layer);
+    let rigidity = rigidity_to_v2(garment.rigidity);
+    let (host_slot, mount_slots) = legacy_slot_to_v2(&garment.slot, layer);
+
+    let mut required_bones_set = BTreeSet::new();
+    for wlist in &garment.weights {
+        for bw in wlist {
+            required_bones_set.insert(bw.bone.clone());
+        }
+    }
+    if required_bones_set.is_empty() {
+        required_bones_set.insert("chest".to_string());
+    }
+    let primary_bone = garment
+        .weights
+        .first()
+        .and_then(|l| l.first())
+        .map(|bw| bw.bone.clone())
+        .unwrap_or_else(|| "chest".to_string());
+    let required_bones: Vec<String> = required_bones_set.into_iter().collect();
+
+    let mut coverage_mask = Vec::new();
+    let mut seen_cov = BTreeSet::new();
+    for raw in &garment.coverage_mask {
+        if let Some(reg) = legacy_region_to_v2(raw) {
+            if seen_cov.insert(reg) {
+                coverage_mask.push(reg);
+            }
+        }
+    }
+
+    let head_center = [
+        0.0,
+        (ref_cage.landmarks.chin_y + ref_cage.landmarks.head_crown_y) * 0.5,
+        0.0,
+    ];
+    let default_joint = ref_cage
+        .anchor_world_position("chest")
+        .unwrap_or([0.0, 1.26, 0.0]);
+
+    let mut world_vertices = Vec::with_capacity(garment.vertices.len());
+    for (idx, &v) in garment.vertices.iter().enumerate() {
+        let bone = garment
+            .weights
+            .get(idx)
+            .and_then(|list| list.first())
+            .map(|bw| bw.bone.as_str())
+            .unwrap_or(primary_bone.as_str());
+        let joint = if bone == "head" {
+            head_center
+        } else {
+            ref_cage
+                .anchor_world_position(bone)
+                .unwrap_or(default_joint)
+        };
+        let radial = (v[0] * v[0] + v[2] * v[2]).sqrt();
+        let (nx, nz) = if radial > 1e-6 {
+            (v[0] / radial, v[2] / radial)
+        } else {
+            (0.0, 1.0)
+        };
+        let c = garment.base_clearance_m;
+        world_vertices.push([joint[0] + v[0] + nx * c, joint[1] + v[1], joint[2] + v[2] + nz * c]);
+    }
+
+    let v2_weights: Vec<Vec<SkinWeight>> = garment
+        .weights
+        .iter()
+        .map(|list| {
+            list.iter()
+                .map(|bw| SkinWeight {
+                    bone: bw.bone.clone(),
+                    weight: bw.weight,
+                })
+                .collect()
+        })
+        .collect();
+
+    let safe_id = garment
+        .id
+        .trim()
+        .to_ascii_lowercase()
+        .replace(' ', "_");
+    let part_id = format!("{safe_id}_shell");
+    let declared_openings: Vec<String> = garment
+        .declared_openings
+        .iter()
+        .map(|s| s.trim().to_ascii_lowercase().replace(' ', "_"))
+        .filter(|s| s.len() >= 2)
+        .collect();
+    let boundary_openings: Vec<String> = garment
+        .boundary_openings
+        .iter()
+        .map(|s| s.trim().to_ascii_lowercase().replace(' ', "_"))
+        .filter(|s| s.len() >= 2)
+        .collect();
+
+    let (min_b, max_b) = layer.clearance_band_m();
+    let clamped_descriptor_offset = garment.base_clearance_m.clamp(min_b, max_b);
+
+    let descriptor = GarmentDescriptorV2 {
+        schema_version: crate::character_v2::CHARACTER_V2_SCHEMA_VERSION,
+        id: safe_id.clone(),
+        entry_id: None,
+        host_slot,
+        mount_slots,
+        layer,
+        opt_tier: OptTier::GOpt1,
+        voxel_size_meters: Some(0.010),
+        required_bones,
+        required_sockets: Vec::new(),
+        coverage_mask,
+        preserve_mask: BodyMaskRegion::PROTECTED_4.to_vec(),
+        clearance_by_region_m: BTreeMap::new(),
+        shell_offset_meters: clamped_descriptor_offset,
+        compatible_rig_profiles: vec!["steppe_standard".to_string()],
+        excluded_traits: Vec::new(),
+        accommodation_ids: Vec::new(),
+        garment_parts: vec![GarmentPartSpec {
+            part_id: part_id.clone(),
+            bone: primary_bone.clone(),
+            rigidity,
+            layer,
+            clearance_m: clamped_descriptor_offset,
+            voxel_size_meters: 0.010,
+            material_id: if garment.rigidity == GarmentRigidity::Rigid {
+                "forged_metal".to_string()
+            } else {
+                "fabric".to_string()
+            },
+            cuff_thickness_m: garment.cuff_thickness_m.filter(|&c| c >= MIN_CUFF_THICKNESS_M),
+            requires_closed_crown: garment.requires_closed_crown || garment.slot == "head",
+            declared_openings: declared_openings.clone(),
+            split_skirt_side: None,
+            first_person_visible: false,
+        }],
+        cloth_parts: Vec::new(),
+        palette_slots: vec!["fabric_primary".to_string()],
+        hair_interaction: None,
+        glove_style: None,
+        first_person_viewmodel: None,
+        has_split_skirt: Some(false),
+        has_dynamic_cloth: Some(false),
+        wave8b_meta: None,
+    };
+
+    let anchor_socket = if primary_bone == "head" {
+        "head.crown".to_string()
+    } else {
+        primary_bone.clone()
+    };
+
+    let part_geom = GarmentPartGeometry {
+        part_id,
+        primary_bone,
+        rigidity,
+        rigid_anchor_mode: if garment.rigidity == GarmentRigidity::Rigid {
+            Some(RigidAnchorMode::BoneSocket {
+                socket_or_bone: anchor_socket,
+            })
+        } else {
+            None
+        },
+        layer,
+        vertices: world_vertices,
+        triangles: garment.faces.clone(),
+        weights: v2_weights,
+        cuff_thickness_m: garment.cuff_thickness_m,
+        requires_closed_crown: garment.requires_closed_crown || garment.slot == "head",
+        crown_closed: garment.crown_closed,
+        declared_openings,
+        boundary_openings,
+        split_skirt_side: None,
+    };
+
+    let fit_input = GarmentFitInput {
+        descriptor,
+        parts: vec![part_geom],
+        authored_pivots: BTreeMap::new(),
+        target_skeleton_bones: None,
+    };
+
+    fitter.fit_garment(&target_cage, &fit_input, &[])
+}

@@ -187,8 +187,107 @@ var _alertness: float = 0.20
 var _last_eye_state: Dictionary = {}
 var _bound_shader_materials: Array[ShaderMaterial] = []
 
+const _SkeletonPoseScript = preload("res://scripts/skeleton_pose.gd")
+const _ContactIkScript = preload("res://scripts/contact_ik.gd")
+const _FacialChannelsScript = preload("res://scripts/facial_channels.gd")
+const _MotionFrameApplierScript = preload("res://scripts/motion_frame_applier.gd")
+
+const _V2_COMMIT_ORDER_CANONICAL: PackedStringArray = [
+	"read_immutable_bind_pose",
+	"sample_base_locomotion_or_posture",
+	"posture_transition_and_crossfade",
+	"upper_body_combat_and_equipment_override",
+	"additive_breath_head_look_ear_tail",
+	"joint_rom_and_contact_ik_joint_solve",
+	"forward_kinematics_revalidation",
+	"face_eye_expression_independent_channel",
+	"single_commit_final_skeleton",
+	"secondary_cloth_garment_weapon_follow",
+]
+
+const _V2_HUMANOID_COMBAT_BONES_20: PackedStringArray = [
+	"root",
+	"pelvis",
+	"spine",
+	"chest",
+	"neck",
+	"head",
+	"shoulder.L",
+	"shoulder.R",
+	"upperArm.L",
+	"upperArm.R",
+	"forearm.L",
+	"forearm.R",
+	"hand.L",
+	"hand.R",
+	"thigh.L",
+	"thigh.R",
+	"shin.L",
+	"shin.R",
+	"foot.L",
+	"foot.R",
+]
+
+const _V2_EXPLICIT_ACTIVITY_IDS: PackedStringArray = [
+	"avian_tucked_rest",
+	"avian_perch_sleep",
+	"avian_water_float_rest",
+	"equine_standing_rest",
+	"equine_deep_sleep",
+	"ruminant_sternal_rest",
+	"canid_curled_rest",
+	"swine_bear_sternal_rest",
+	"humanoid_seated_rest",
+	"humanoid_bed_sleep",
+	"serpentine_coiled_rest",
+	"aquatic_drift_rest",
+	"arthropod_low_tuck_rest",
+	"draconic_roost_rest",
+	"amorphous_settle_rest",
+	"collapse_loss_of_support",
+	"death_terminal",
+	"quadruped_walk",
+	"quadruped_trot",
+	"quadruped_canter",
+	"quadruped_gallop_transverse",
+	"quadruped_gallop_rotary",
+	"avian_stride_walk",
+	"humanoid_walk",
+	"humanoid_run",
+	"unarmed",
+	"1h_sword",
+	"sword_shield",
+	"2h_greatsword",
+	"2h_cleave",
+	"2h_hammer",
+	"polearm_spear",
+	"1h_axe",
+	"dagger_dual",
+	"bow_ranged",
+	"bow_draw",
+	"magic_staff",
+	"magic_staff_channel",
+	"staff_melee",
+	"magic_wand",
+	"magic_wand_flick",
+	"magic_hands",
+	"magic_hands_chant",
+	"hybrid_spellsword",
+	"spear_thrust",
+	"staff_cast",
+	"bow_draw_release",
+]
+
+const _V2_EQUINE_FLAT_BEDDING_MIN_NORMAL_Y: float = 0.985
+const _V2_GRAVITY_MPS2: float = 9.81
+const _V2_ELBOW_RX_MIN_RAD: float = -2.3562
+const _V2_ELBOW_RX_MAX_RAD: float = 0.0
+const _V2_KNEE_RX_MIN_RAD: float = 0.0
+const _V2_KNEE_RX_MAX_RAD: float = 2.3038
+
 # Runtime data/motion_library/** state (auto-loaded from res://data/motion_library/*.json).
 static var _shared_library_cache: Dictionary = {}
+static var _shared_v2_program_cache: Dictionary = {}
 
 const _MOTION_LIBRARY_LEGACY_TO_CANONICAL: Dictionary = {
 	"idle": "idle_alert",
@@ -331,9 +430,52 @@ var _last_cue_blocked: bool = false
 var _last_block_reason: String = ""
 var _last_template_channels_deg: Dictionary = {}
 
+# Authoritative Motion Program v2 compiled catalog (loaded directly from motion_program.v2.json).
+var _v2_program_loaded: bool = false
+var _v2_program_source: String = ""
+var _v2_program_digest: String = ""
+var _v2_schema_version: int = 0
+var _v2_topologies: Dictionary = {}
+var _v2_joint_aliases: Dictionary = {}
+var _v2_global_alias_map: Dictionary = {}
+var _v2_canonical_rom_keys: Dictionary = {}
+var _v2_layer_masks: Dictionary = {}
+var _v2_commit_order: PackedStringArray = PackedStringArray()
+var _v2_activities: Dictionary = {}
+var _v2_legacy_activity_routes: Dictionary = {}
+var _v2_species_by_id: Dictionary = {}
+var _v2_species_by_asset: Dictionary = {}
+var _v2_postures_by_id: Dictionary = {}
+var _v2_gait_by_id: Dictionary = {}
+var _v2_gait_by_alias: Dictionary = {}
+var _v2_gait_by_topology: Dictionary = {}
+var _v2_combat_by_id: Dictionary = {}
+var _v2_combat_by_token: Dictionary = {}
+var _v2_body_scales_by_id: Dictionary = {}
+var _v2_rom_joints: Dictionary = {}
+var _v2_rom_topology_overrides: Dictionary = {}
+
+# Active Motion v2 runtime binding & single-commit executor state.
+var _v2_mode_enabled: bool = false
+var _v2_profile_id: String = ""
+var _v2_topology_id: String = ""
+var _v2_active_action: String = "idle"
+var _v2_active_context: Dictionary = {}
+var _v2_pose: SkeletonPose = null
+var _v2_ik: ContactIk = null
+var _v2_frame_applier: MotionFrameApplier = null
+var _v2_last_frame: Dictionary = {}
+var _v2_last_pre_ik_snapshot: Dictionary = {}
+var _v2_crossfade_from: Dictionary = {}
+var _v2_crossfade_duration: float = 0.0
+var _v2_crossfade_elapsed: float = 0.0
+
 
 func _init() -> void:
+	_v2_ik = _ContactIkScript.new()
+	_v2_frame_applier = _MotionFrameApplierScript.new()
 	load_motion_library("res://data/motion_library")
+	load_motion_program_v2("res://data/motion_library/motion_program.v2.json")
 
 
 func load_motion_library(base_dir: String = "res://data/motion_library") -> Dictionary:
@@ -1165,6 +1307,10 @@ func bind_target(target_root: Node3D) -> void:
 	_bound_shader_materials.clear()
 	_cache_shader_materials(_target_root)
 
+	# Capture immutable Motion v2 bind pose for BOTH Skeleton3D and hierarchical Node3D rigs.
+	var topo_hint: String = _resolve_v2_topology_id(_v2_profile_id if not _v2_profile_id.is_empty() else _family_id)
+	_capture_v2_bind_pose(_target_root, topo_hint)
+
 
 func set_creature_context(family_id: String, ambient_light: float = 0.75, alertness: float = 0.20) -> void:
 	_family_id = family_id.strip_edges().to_lower()
@@ -1225,6 +1371,10 @@ func get_leg_bend_sign(leg_id: String) -> float:
 func get_bone_applied_euler(bone_name: String) -> Vector3:
 	if _applied_bone_eulers.has(bone_name):
 		return _applied_bone_eulers[bone_name] as Vector3
+	if _v2_pose != null and _v2_pose.is_captured():
+		var resolved_b: String = _v2_pose.resolve_bound_bone_name(bone_name)
+		if not resolved_b.is_empty() and _applied_bone_eulers.has(resolved_b):
+			return _applied_bone_eulers[resolved_b] as Vector3
 	return Vector3.ZERO
 
 
@@ -1310,6 +1460,11 @@ func has_explicit_primitive(prim: String) -> bool:
 
 
 func transition_to_cue(cue: Dictionary, blend_sec: float = 0.25) -> bool:
+	var prim: String = str(cue.get("primitive", cue.get("activity", "idle"))).strip_edges().to_lower()
+	if _should_use_motion_v2(prim, cue) and not _v2_last_pre_ik_snapshot.is_empty():
+		_v2_crossfade_from = _v2_last_pre_ik_snapshot.duplicate(true)
+		_v2_crossfade_duration = clampf(blend_sec, 0.0, 1.5)
+		_v2_crossfade_elapsed = 0.0
 	if not _last_pose.is_empty():
 		_prev_pose = _last_pose.duplicate(true)
 		_blend_duration = clampf(blend_sec, 0.0, 1.5)
@@ -1325,7 +1480,7 @@ func apply_action_cue_json(cue_json: String) -> bool:
 
 
 func apply_action_cue(cue: Dictionary) -> bool:
-	var prim: String = str(cue.get("primitive", "idle")).strip_edges().to_lower()
+	var prim: String = str(cue.get("primitive", cue.get("activity", "idle"))).strip_edges().to_lower()
 	if prim.is_empty():
 		prim = "idle"
 	var chan: String = _normalize_channel(str(cue.get("channel", "posture")))
@@ -1336,6 +1491,20 @@ func apply_action_cue(cue: Dictionary) -> bool:
 
 	_last_cue_blocked = false
 	_last_block_reason = ""
+
+	if _should_use_motion_v2(prim, cue):
+		_active_primitive = prim
+		_active_channel = chan
+		_active_intensity = inten
+		_active_loop_mode = lmode
+		_variant_seed = int(cue.get("variant_seed", 0))
+		_phase = 0.0
+		_action_elapsed = 0.0
+		_used_generic_fallback = false
+		_v2_active_action = prim
+		_v2_active_context = _build_v2_context_from_cue(cue)
+		return true
+
 	if _motion_library_loaded and not _motion_library_clades.is_empty() and not _family_id.is_empty():
 		var is_canonical_tpl: bool = _motion_library_templates.has(prim)
 		var enforce_here: bool = (
@@ -1357,6 +1526,8 @@ func apply_action_cue(cue: Dictionary) -> bool:
 	_phase = float(posmod(_variant_seed, 31)) * 0.07
 	_action_elapsed = 0.0
 	_used_generic_fallback = false
+	_v2_active_action = prim
+	_v2_active_context = {}
 
 	var tpos_raw: Variant = cue.get("target_pos", null)
 	if tpos_raw is Array:
@@ -1379,6 +1550,24 @@ func step_animation(delta: float) -> Dictionary:
 	var dt: float = clampf(delta, 0.0, 0.1)
 	_eye_clock += dt
 	_action_elapsed += dt
+
+	if _should_use_motion_v2(_active_primitive, _v2_active_context):
+		var step_ctx: Dictionary = _v2_active_context.duplicate(true)
+		if _v2_crossfade_duration > 0.001 and not _v2_crossfade_from.is_empty():
+			_v2_crossfade_elapsed = minf(_v2_crossfade_elapsed + dt, _v2_crossfade_duration)
+			var alpha: float = clampf(_v2_crossfade_elapsed / _v2_crossfade_duration, 0.0, 1.0)
+			step_ctx["posture_crossfade"] = {
+				"from_rotations": _v2_crossfade_from.get("local_rotations", []),
+				"from_root_delta_m": _v2_crossfade_from.get("root_delta_m", Vector3.ZERO),
+				"alpha": alpha,
+			}
+			if alpha >= 1.0:
+				_v2_crossfade_duration = 0.0
+				_v2_crossfade_from.clear()
+		var v2_out: Dictionary = _evaluate_motion_v2_core(_v2_active_action, _action_elapsed, step_ctx, true)
+		_last_pose = v2_out
+		return v2_out.duplicate(true)
+
 	var freq: float = _resolve_frequency(_active_primitive, _active_channel)
 	if _active_loop_mode == "once":
 		_phase = minf(_phase + dt * freq, TAU)
@@ -4095,19 +4284,429 @@ func _cache_part_nodes(node: Node) -> void:
 
 
 # ============================================================================
-# Ticket 312B: Unified 6-Stage Pose Pipeline (bind_skeleton & sample_pose)
-# bind pose -> gait -> habit & equipment -> contact IK (1mm) -> constraints -> facial (Option B eye)
+# Ticket 312B + Motion Runtime v2 Unified Single-Pipeline Executor (WP-AC16)
+# Single shared 10-stage pipeline for BOTH `step_animation()` AND `sample_pose()`
+# driven directly by `res://data/motion_library/motion_program.v2.json`.
 # ============================================================================
-
-const _SkeletonPoseScript = preload("res://scripts/skeleton_pose.gd")
-const _ContactIkScript = preload("res://scripts/contact_ik.gd")
-const _FacialChannelsScript = preload("res://scripts/facial_channels.gd")
 
 var _w312b_pose: Variant = null
 var _w312b_ik: Variant = null
 var _w312b_facial: Variant = null
 var _w312b_motion_set: Dictionary = {}
 var _w312b_bound_material: ShaderMaterial = null
+
+
+func load_motion_program_v2(program_path: String = "res://data/motion_library/motion_program.v2.json") -> Dictionary:
+	_v2_program_loaded = false
+	_v2_program_source = ""
+	_v2_program_digest = ""
+	_v2_schema_version = 0
+	_v2_topologies = {}
+	_v2_joint_aliases = {}
+	_v2_global_alias_map = {}
+	_v2_canonical_rom_keys = {}
+	_v2_layer_masks = {}
+	_v2_commit_order = _V2_COMMIT_ORDER_CANONICAL.duplicate()
+	_v2_activities = {}
+	_v2_legacy_activity_routes = {}
+	_v2_species_by_id = {}
+	_v2_species_by_asset = {}
+	_v2_postures_by_id = {}
+	_v2_gait_by_id = {}
+	_v2_gait_by_alias = {}
+	_v2_gait_by_topology = {}
+	_v2_combat_by_id = {}
+	_v2_combat_by_token = {}
+	_v2_body_scales_by_id = {}
+	_v2_rom_joints = {}
+	_v2_rom_topology_overrides = {}
+
+	var candidates: Array[String] = [program_path]
+	if program_path == "res://data/motion_library/motion_program.v2.json":
+		candidates.append("res://../data/motion_library/motion_program.v2.json")
+
+	var chosen: String = ""
+	for cand: String in candidates:
+		if FileAccess.file_exists(cand):
+			chosen = cand
+			break
+	if chosen.is_empty():
+		return get_motion_program_v2_status()
+
+	if _shared_v2_program_cache.has(chosen):
+		_apply_v2_program_bundle(_shared_v2_program_cache[chosen] as Dictionary)
+		return get_motion_program_v2_status()
+
+	var raw: Dictionary = _read_json_dict(chosen)
+	if raw.is_empty() or int(raw.get("schemaVersion", 0)) != 2:
+		return get_motion_program_v2_status()
+
+	var bundle: Dictionary = _index_v2_program_dict(chosen, raw)
+	if bool(bundle.get("loaded", false)):
+		_shared_v2_program_cache[chosen] = bundle
+	_apply_v2_program_bundle(bundle)
+	return get_motion_program_v2_status()
+
+
+func _index_v2_program_dict(source_path: String, raw: Dictionary) -> Dictionary:
+	var topologies: Dictionary = {}
+	var rt_doc: Dictionary = raw.get("rigTopologies", {}) as Dictionary
+	for t_v: Variant in rt_doc.get("topologies", []) as Array:
+		if t_v is Dictionary:
+			var td: Dictionary = t_v as Dictionary
+			var tid: String = str(td.get("id", "")).strip_edges().to_lower()
+			if not tid.is_empty():
+				topologies[tid] = td
+
+	var joint_aliases: Dictionary = raw.get("jointAliases", {}) as Dictionary
+	var mappings: Dictionary = raw.get("mappings", {}) as Dictionary
+	var global_alias_map: Dictionary = mappings.get("globalAliasToCanonical", {}) as Dictionary
+	var canonical_rom_keys: Dictionary = {}
+	for cj_v: Variant in joint_aliases.get("canonicalJoints", []) as Array:
+		if cj_v is Dictionary:
+			var cj: Dictionary = cj_v as Dictionary
+			var cname: String = str(cj.get("canonicalName", ""))
+			var rkey: String = str(cj.get("romKey", ""))
+			if not cname.is_empty() and not rkey.is_empty():
+				canonical_rom_keys[cname] = rkey
+
+	var layer_masks: Dictionary = {}
+	var commit_order := PackedStringArray()
+	var lm_doc: Dictionary = raw.get("layerMasks", {}) as Dictionary
+	for l_v: Variant in lm_doc.get("layers", []) as Array:
+		if l_v is Dictionary:
+			var ld: Dictionary = l_v as Dictionary
+			var lid: String = str(ld.get("id", "")).strip_edges()
+			if not lid.is_empty():
+				layer_masks[lid] = ld
+	for stage_v: Variant in lm_doc.get("poseCommitOrder", []) as Array:
+		commit_order.append(str(stage_v))
+	if commit_order.is_empty():
+		commit_order = _V2_COMMIT_ORDER_CANONICAL.duplicate()
+
+	var activities: Dictionary = {}
+	var am_doc: Dictionary = raw.get("activityMapping", {}) as Dictionary
+	for a_v: Variant in am_doc.get("activities", []) as Array:
+		if a_v is Dictionary:
+			var ad: Dictionary = a_v as Dictionary
+			var aid: String = str(ad.get("activityId", "")).strip_edges().to_lower()
+			if not aid.is_empty():
+				activities[aid] = ad
+	var legacy_routes: Dictionary = {}
+	var raw_lr: Variant = am_doc.get("legacyActivityRoutes", mappings.get("legacyActivityRoutes", []))
+	if raw_lr is Dictionary:
+		legacy_routes = raw_lr as Dictionary
+	elif raw_lr is Array:
+		for lr_v: Variant in raw_lr as Array:
+			if lr_v is Dictionary:
+				var lrd: Dictionary = lr_v as Dictionary
+				var lkey: String = str(lrd.get("legacyActivity", lrd.get("legacy", ""))).strip_edges().to_lower()
+				if not lkey.is_empty():
+					legacy_routes[lkey] = lrd
+
+	var rom_doc: Dictionary = raw.get("romConstraints", {}) as Dictionary
+	var rom_joints: Dictionary = rom_doc.get("joints", {}) as Dictionary
+	var rom_topo_ov: Dictionary = rom_doc.get("perTopologyOverrides", {}) as Dictionary
+
+	var opt: Dictionary = raw.get("optionalProfiles", {}) as Dictionary
+	var species_by_id: Dictionary = {}
+	var species_by_asset: Dictionary = {}
+	var sp_doc: Dictionary = opt.get("speciesProfiles", {}) as Dictionary
+	for s_v: Variant in sp_doc.get("species", []) as Array:
+		if s_v is Dictionary:
+			var sd: Dictionary = s_v as Dictionary
+			var sid: String = str(sd.get("speciesId", "")).strip_edges().to_lower()
+			if not sid.is_empty():
+				species_by_id[sid] = sd
+				species_by_asset[sid] = sd
+				for aid_v: Variant in sd.get("assetIds", []) as Array:
+					var aid_l: String = str(aid_v).strip_edges().to_lower()
+					if not aid_l.is_empty() and not species_by_asset.has(aid_l):
+						species_by_asset[aid_l] = sd
+
+	var postures_by_id: Dictionary = {}
+	var pp_doc: Dictionary = opt.get("postureProfiles", {}) as Dictionary
+	for p_v: Variant in pp_doc.get("profiles", []) as Array:
+		if p_v is Dictionary:
+			var pd: Dictionary = p_v as Dictionary
+			var pid: String = str(pd.get("id", "")).strip_edges().to_lower()
+			if not pid.is_empty():
+				postures_by_id[pid] = pd
+
+	var gait_by_id: Dictionary = {}
+	var gait_by_alias: Dictionary = {}
+	var gait_by_topology: Dictionary = {}
+	var gp_doc: Dictionary = opt.get("gaitProfiles", {}) as Dictionary
+	for g_v: Variant in gp_doc.get("speciesProfiles", []) as Array:
+		if g_v is Dictionary:
+			var gd: Dictionary = g_v as Dictionary
+			var gid: String = str(gd.get("id", "")).strip_edges().to_lower()
+			if not gid.is_empty():
+				gait_by_id[gid] = gd
+				gait_by_alias[gid] = gd
+				for al_v: Variant in gd.get("aliases", []) as Array:
+					var al_l: String = str(al_v).strip_edges().to_lower()
+					if not al_l.is_empty() and not gait_by_alias.has(al_l):
+						gait_by_alias[al_l] = gd
+	var topo_def_gait: Dictionary = gp_doc.get("topologyDefaultProfile", {}) as Dictionary
+	for tk_v: Variant in topo_def_gait.keys():
+		var tk_l: String = str(tk_v).strip_edges().to_lower()
+		var target_gid: String = str(topo_def_gait[tk_v]).strip_edges().to_lower()
+		if gait_by_id.has(target_gid):
+			gait_by_topology[tk_l] = gait_by_id[target_gid]
+
+	var combat_by_id: Dictionary = {}
+	var combat_by_token: Dictionary = {}
+	var body_scales_by_id: Dictionary = {}
+	var cs_doc: Dictionary = opt.get("combatSets", {}) as Dictionary
+	for bs_v: Variant in cs_doc.get("bodyScaleProfiles", []) as Array:
+		if bs_v is Dictionary:
+			var bsd: Dictionary = bs_v as Dictionary
+			var bsid: String = str(bsd.get("id", "")).strip_edges().to_lower()
+			if not bsid.is_empty():
+				body_scales_by_id[bsid] = bsd
+	for c_v: Variant in cs_doc.get("combatSets", []) as Array:
+		if c_v is Dictionary:
+			var cd: Dictionary = c_v as Dictionary
+			var cid: String = str(cd.get("setId", "")).strip_edges().to_lower()
+			if not cid.is_empty():
+				combat_by_id[cid] = cd
+				combat_by_token[cid] = cd
+				var act_l: String = str(cd.get("activityId", "")).strip_edges().to_lower()
+				if not act_l.is_empty() and not combat_by_token.has(act_l):
+					combat_by_token[act_l] = cd
+				for sa_v: Variant in cd.get("skillAliases", []) as Array:
+					var sa_l: String = str(sa_v).strip_edges().to_lower()
+					if not sa_l.is_empty() and not combat_by_token.has(sa_l):
+						combat_by_token[sa_l] = cd
+				for la_v: Variant in cd.get("legacyAliases", []) as Array:
+					var la_l: String = str(la_v).strip_edges().to_lower()
+					if not la_l.is_empty() and not combat_by_token.has(la_l):
+						combat_by_token[la_l] = cd
+
+	return {
+		"loaded": not topologies.is_empty() and not species_by_id.is_empty() and not postures_by_id.is_empty(),
+		"source": source_path,
+		"digest": str(raw.get("programDigest", "")),
+		"schema_version": int(raw.get("schemaVersion", 0)),
+		"topologies": topologies,
+		"joint_aliases": joint_aliases,
+		"global_alias_map": global_alias_map,
+		"canonical_rom_keys": canonical_rom_keys,
+		"layer_masks": layer_masks,
+		"commit_order": commit_order,
+		"activities": activities,
+		"legacy_routes": legacy_routes,
+		"species_by_id": species_by_id,
+		"species_by_asset": species_by_asset,
+		"postures_by_id": postures_by_id,
+		"gait_by_id": gait_by_id,
+		"gait_by_alias": gait_by_alias,
+		"gait_by_topology": gait_by_topology,
+		"combat_by_id": combat_by_id,
+		"combat_by_token": combat_by_token,
+		"body_scales_by_id": body_scales_by_id,
+		"rom_joints": rom_joints,
+		"rom_topo_ov": rom_topo_ov,
+	}
+
+
+func _apply_v2_program_bundle(bundle: Dictionary) -> void:
+	_v2_program_loaded = bool(bundle.get("loaded", false))
+	_v2_program_source = str(bundle.get("source", ""))
+	_v2_program_digest = str(bundle.get("digest", ""))
+	_v2_schema_version = int(bundle.get("schema_version", 0))
+	_v2_topologies = bundle.get("topologies", {}) as Dictionary
+	_v2_joint_aliases = bundle.get("joint_aliases", {}) as Dictionary
+	_v2_global_alias_map = bundle.get("global_alias_map", {}) as Dictionary
+	_v2_canonical_rom_keys = bundle.get("canonical_rom_keys", {}) as Dictionary
+	_v2_layer_masks = bundle.get("layer_masks", {}) as Dictionary
+	_v2_commit_order = bundle.get("commit_order", _V2_COMMIT_ORDER_CANONICAL) as PackedStringArray
+	_v2_activities = bundle.get("activities", {}) as Dictionary
+	_v2_legacy_activity_routes = bundle.get("legacy_routes", {}) as Dictionary
+	_v2_species_by_id = bundle.get("species_by_id", {}) as Dictionary
+	_v2_species_by_asset = bundle.get("species_by_asset", {}) as Dictionary
+	_v2_postures_by_id = bundle.get("postures_by_id", {}) as Dictionary
+	_v2_gait_by_id = bundle.get("gait_by_id", {}) as Dictionary
+	_v2_gait_by_alias = bundle.get("gait_by_alias", {}) as Dictionary
+	_v2_gait_by_topology = bundle.get("gait_by_topology", {}) as Dictionary
+	_v2_combat_by_id = bundle.get("combat_by_id", {}) as Dictionary
+	_v2_combat_by_token = bundle.get("combat_by_token", {}) as Dictionary
+	_v2_body_scales_by_id = bundle.get("body_scales_by_id", {}) as Dictionary
+	_v2_rom_joints = bundle.get("rom_joints", {}) as Dictionary
+	_v2_rom_topology_overrides = bundle.get("rom_topo_ov", {}) as Dictionary
+
+
+func get_motion_program_v2_status() -> Dictionary:
+	return {
+		"loaded": _v2_program_loaded,
+		"source": _v2_program_source,
+		"schema_version": _v2_schema_version,
+		"program_digest": _v2_program_digest,
+		"topologies_loaded": _v2_topologies.size(),
+		"species_profiles_loaded": _v2_species_by_id.size(),
+		"posture_profiles_loaded": _v2_postures_by_id.size(),
+		"gait_species_loaded": _v2_gait_by_id.size(),
+		"combat_sets_loaded": _v2_combat_by_id.size(),
+		"body_scales_loaded": _v2_body_scales_by_id.size(),
+		"layers_loaded": _v2_layer_masks.size(),
+		"activities_loaded": _v2_activities.size(),
+		"commit_stages": _v2_commit_order.size(),
+	}
+
+
+func has_motion_v2_activity(action_id: String) -> bool:
+	var k: String = action_id.strip_edges().to_lower()
+	return _v2_activities.has(k) or _v2_postures_by_id.has(k) or _v2_combat_by_token.has(k)
+
+
+func has_combat_set_v2(token: String) -> bool:
+	var k: String = token.strip_edges().to_lower()
+	return _v2_combat_by_id.has(k) or _v2_combat_by_token.has(k)
+
+
+func resolve_species_profile_v2(profile_or_asset_id: String = "") -> Dictionary:
+	var key: String = profile_or_asset_id.strip_edges().to_lower()
+	if key.is_empty():
+		key = _v2_profile_id if not _v2_profile_id.is_empty() else _family_id.strip_edges().to_lower()
+	if _v2_species_by_id.has(key):
+		return _v2_species_by_id[key] as Dictionary
+	if _v2_species_by_asset.has(key):
+		return _v2_species_by_asset[key] as Dictionary
+	# Substring token fallback strictly against loaded `species_profiles.json` IDs (no hardcoded tables!)
+	for sid_v: Variant in _v2_species_by_id.keys():
+		var sid: String = str(sid_v)
+		if key.contains(sid) or sid.contains(key):
+			return _v2_species_by_id[sid] as Dictionary
+	var topo: String = _resolve_v2_topology_id(key)
+	for sid_v: Variant in _v2_species_by_id.keys():
+		var sp: Dictionary = _v2_species_by_id[sid_v] as Dictionary
+		if str(sp.get("topology", "")).to_lower() == topo:
+			return sp
+	return {}
+
+
+func resolve_gait_profile_v2(species_or_asset: String = "", topology_hint: String = "") -> Dictionary:
+	var key: String = species_or_asset.strip_edges().to_lower()
+	if key.is_empty():
+		key = _v2_profile_id if not _v2_profile_id.is_empty() else _family_id.strip_edges().to_lower()
+	if _v2_gait_by_id.has(key):
+		return _v2_gait_by_id[key] as Dictionary
+	if _v2_gait_by_alias.has(key):
+		return _v2_gait_by_alias[key] as Dictionary
+	var sp: Dictionary = resolve_species_profile_v2(key)
+	if not sp.is_empty():
+		var sp_id: String = str(sp.get("speciesId", "")).to_lower()
+		if _v2_gait_by_id.has(sp_id):
+			return _v2_gait_by_id[sp_id] as Dictionary
+		if _v2_gait_by_alias.has(sp_id):
+			return _v2_gait_by_alias[sp_id] as Dictionary
+		var sp_topo: String = str(sp.get("topology", "")).to_lower()
+		if _v2_gait_by_topology.has(sp_topo):
+			return _v2_gait_by_topology[sp_topo] as Dictionary
+	var topo: String = topology_hint.strip_edges().to_lower()
+	if topo.is_empty():
+		topo = _resolve_v2_topology_id(key)
+	if _v2_gait_by_topology.has(topo):
+		return _v2_gait_by_topology[topo] as Dictionary
+	return {}
+
+
+func resolve_combat_set_v2(token: String, equipment: Dictionary = {}) -> Dictionary:
+	var key: String = token.strip_edges().to_lower()
+	if _v2_combat_by_id.has(key):
+		return _v2_combat_by_id[key] as Dictionary
+	if _v2_combat_by_token.has(key):
+		return _v2_combat_by_token[key] as Dictionary
+	var wclass: String = str(equipment.get("weapon_class", "")).strip_edges().to_lower()
+	if not wclass.is_empty():
+		for cid_v: Variant in _v2_combat_by_id.keys():
+			var cs: Dictionary = _v2_combat_by_id[cid_v] as Dictionary
+			if _v2_combat_accepts_weapon(cs, wclass):
+				return cs
+	return {}
+
+
+func set_motion_v2_enabled(enabled: bool) -> void:
+	_v2_mode_enabled = enabled
+
+
+func set_motion_v2_profile(profile_id: String, options: Dictionary = {}) -> Dictionary:
+	_v2_mode_enabled = true
+	var sp: Dictionary = resolve_species_profile_v2(profile_id)
+	if not sp.is_empty():
+		_v2_profile_id = str(sp.get("speciesId", profile_id)).strip_edges().to_lower()
+		_v2_topology_id = str(sp.get("topology", "humanoid")).strip_edges().to_lower()
+		var bm: Dictionary = sp.get("bodyMetrics", {}) as Dictionary
+		if bm.has("standingHeightM"):
+			_body_height_m = maxf(0.08, float(bm["standingHeightM"]))
+			_has_explicit_dimensions = true
+	else:
+		_v2_profile_id = profile_id.strip_edges().to_lower()
+		_v2_topology_id = str(options.get("topology", _resolve_v2_topology_id(_v2_profile_id))).strip_edges().to_lower()
+	if options.has("topology") and not str(options["topology"]).strip_edges().is_empty():
+		_v2_topology_id = str(options["topology"]).strip_edges().to_lower()
+	_family_id = _v2_profile_id
+	if _target_root != null and is_instance_valid(_target_root):
+		_capture_v2_bind_pose(_target_root, _v2_topology_id)
+	return {
+		"ok": true,
+		"profile_id": _v2_profile_id,
+		"topology": _v2_topology_id,
+		"species_found": not sp.is_empty(),
+	}
+
+
+func bind_motion_v2(target: Variant, profile_id: String = "", options: Dictionary = {}) -> Dictionary:
+	_v2_mode_enabled = true
+	if not profile_id.strip_edges().is_empty():
+		set_motion_v2_profile(profile_id, options)
+	elif options.has("topology"):
+		_v2_topology_id = str(options["topology"]).strip_edges().to_lower()
+	if target is Node3D:
+		bind_target(target as Node3D)
+	var topo: String = _v2_topology_id if not _v2_topology_id.is_empty() else _resolve_v2_topology_id(_v2_profile_id)
+	var cap: Dictionary = _capture_v2_bind_pose(target, topo)
+	cap["profile_id"] = _v2_profile_id
+	cap["topology"] = topo
+	cap["program_digest"] = _v2_program_digest
+	return cap
+
+
+func get_skeleton_pose() -> SkeletonPose:
+	return _v2_pose
+
+
+func get_frame_applier() -> MotionFrameApplier:
+	return _v2_frame_applier
+
+
+func get_last_v2_frame() -> Dictionary:
+	return _v2_last_frame.duplicate(true)
+
+
+func _capture_v2_bind_pose(target: Variant, topology_hint: String = "") -> Dictionary:
+	if _v2_pose == null:
+		_v2_pose = _SkeletonPoseScript.new()
+	if _v2_frame_applier == null:
+		_v2_frame_applier = _MotionFrameApplierScript.new()
+	var topo: String = topology_hint.strip_edges().to_lower()
+	if topo.is_empty():
+		topo = _v2_topology_id if not _v2_topology_id.is_empty() else _resolve_v2_topology_id(_family_id)
+	_v2_topology_id = topo
+	var cap: Dictionary = _v2_pose.capture_bind_pose(
+		target,
+		topo,
+		_v2_joint_aliases,
+		_v2_global_alias_map,
+		{},
+		str(get_instance_id())
+	)
+	_v2_last_pre_ik_snapshot.clear()
+	_v2_crossfade_from.clear()
+	_v2_crossfade_duration = 0.0
+	_v2_crossfade_elapsed = 0.0
+	return cap
 
 
 func bind_skeleton(nodes: Variant, motion_set: Dictionary) -> Dictionary:
@@ -4133,29 +4732,53 @@ func bind_skeleton(nodes: Variant, motion_set: Dictionary) -> Dictionary:
 		_w312b_bound_material = nodes["shader_material"]
 	else:
 		_w312b_bound_material = null
+	# Also mirror bind pose into Motion v2 executor if `use_v2` or `profile_id` is passed.
+	if bool(motion_set.get("use_v2", false)) or motion_set.has("profile_id"):
+		bind_motion_v2(nodes, str(motion_set.get("profile_id", "")), motion_set)
 	return bind_res
 
 
-func sample_pose(cue: Dictionary, t: float, contacts: Array = []) -> Dictionary:
+## Unified `sample_pose`:
+## - In Motion v2 mode (or when passed a String action / v2 cue Dictionary / v2 context Dictionary),
+##   evaluates through the EXACT SAME single 10-stage `_evaluate_motion_v2_core()` pipeline as
+##   `step_animation(dt)` (< 1e-4 parity!).
+## - Preserves 100% backward compatibility with Ticket 312B `sample_pose(cue_dict, t, contacts_array)`.
+func sample_pose(action_or_cue: Variant, phase_or_time: float = 0.0, context_or_contacts: Variant = null) -> Dictionary:
+	if action_or_cue is String:
+		var action_str: String = (action_or_cue as String).strip_edges().to_lower()
+		var ctx: Dictionary = {}
+		if context_or_contacts is Dictionary:
+			ctx = (context_or_contacts as Dictionary).duplicate(true)
+		elif context_or_contacts is Array:
+			ctx["contacts"] = (context_or_contacts as Array).duplicate(true)
+		return _evaluate_motion_v2_core(action_str, phase_or_time, ctx, bool(ctx.get("apply_to_rig", true)))
+
+	var cue: Dictionary = action_or_cue as Dictionary if action_or_cue is Dictionary else {}
+	var prim: String = str(cue.get("primitive", cue.get("activity", "idle"))).strip_edges().to_lower()
+	var is_v2_ctx: bool = (context_or_contacts is Dictionary) or _should_use_motion_v2(prim, cue)
+	if is_v2_ctx:
+		var merged_ctx: Dictionary = _build_v2_context_from_cue(cue)
+		if context_or_contacts is Dictionary:
+			for k_v: Variant in (context_or_contacts as Dictionary).keys():
+				merged_ctx[k_v] = (context_or_contacts as Dictionary)[k_v]
+		elif context_or_contacts is Array:
+			merged_ctx["contacts"] = (context_or_contacts as Array).duplicate(true)
+		return _evaluate_motion_v2_core(prim, phase_or_time, merged_ctx, bool(merged_ctx.get("apply_to_rig", true)))
+
+	# Legacy Ticket 312B compatibility path (preserves wp_312b.gd 100%).
+	var contacts: Array = context_or_contacts as Array if context_or_contacts is Array else []
 	if _w312b_pose == null:
 		bind_skeleton({}, {})
-	# Stage 1: Bind pose reset
 	_w312b_pose.reset_to_bind_pose()
-	# Stage 2: Gait stage (Turn 25 anatomicalPreset / bendSign / attackStyle)
-	_w312b_pose.apply_gait_stage(cue, t)
-	# Stage 3: Habit & equipment stage (4-segment wingBind / weapon trail)
-	_w312b_pose.apply_habit_and_equipment_stage(cue, t)
-	# Stage 4: Ground Contact IK (strict 1 mm = 0.001 m tolerance)
+	_w312b_pose.apply_gait_stage(cue, phase_or_time)
+	_w312b_pose.apply_habit_and_equipment_stage(cue, phase_or_time)
 	var reach_m: float = float(_w312b_motion_set.get("max_leg_reach_m", maxf(0.20, _w312b_pose.body_height_m * 0.85)))
 	var ik_res: Dictionary = _w312b_ik.solve_contacts(_w312b_pose, contacts, _w312b_pose.bend_sign, reach_m)
-	# Stage 5: Joint constraints (elbow <= 0, knee bendSign lock, wing overfold clamp)
 	var constraint_res: Dictionary = _w312b_pose.apply_joint_constraints()
-	# Stage 6: Eye (Option B micro-voxel), ear, mouth closure, and 17 expressions
 	var expr: String = str(cue.get("expression", "neutral"))
 	var eye_state: String = str(cue.get("eye_state", "normal"))
-	var prim: String = str(cue.get("primitive", "idle"))
 	var dist_m: float = float(cue.get("distance_m", 1.5))
-	var facial_res: Dictionary = _w312b_facial.sample(expr, t, eye_state, prim, dist_m)
+	var facial_res: Dictionary = _w312b_facial.sample(expr, phase_or_time, eye_state, prim, dist_m)
 	if _w312b_bound_material != null:
 		_w312b_facial.apply_to_shader_material(_w312b_bound_material)
 
@@ -4177,3 +4800,2217 @@ func sample_pose(cue: Dictionary, t: float, contacts: Array = []) -> Dictionary:
 		"constraints": constraint_res,
 		"facial": facial_res,
 	}
+
+
+# ============================================================================
+# Motion Runtime v2 Single Shared 10-Stage Evaluation Pipeline
+# ============================================================================
+
+func _should_use_motion_v2(action_id: String, ctx: Dictionary) -> bool:
+	if not _v2_program_loaded:
+		return false
+	if _v2_mode_enabled:
+		return true
+	if bool(ctx.get("use_v2", false)):
+		return true
+	for v2_key: String in [
+		"profile_id", "rest_intent", "equipment", "action_timeline",
+		"gait_mode", "combat_set", "environment", "body_scale",
+		"facial_rotations", "posture_crossfade", "allow_approved_fallback",
+		"active_other_layers", "collapse_input",
+	]:
+		if ctx.has(v2_key):
+			return true
+	var clean: String = action_id.strip_edges().to_lower()
+	return _V2_EXPLICIT_ACTIVITY_IDS.has(clean)
+
+
+func _build_v2_context_from_cue(cue: Dictionary) -> Dictionary:
+	var ctx: Dictionary = {}
+	for k_v: Variant in cue.keys():
+		var k: String = str(k_v)
+		if k != "primitive" and k != "activity":
+			ctx[k] = cue[k_v]
+	return ctx
+
+
+func _resolve_v2_topology_id(profile_or_family: String = "") -> String:
+	var key: String = profile_or_family.strip_edges().to_lower()
+	if not key.is_empty():
+		if _v2_species_by_id.has(key):
+			return str((_v2_species_by_id[key] as Dictionary).get("topology", "humanoid")).to_lower()
+		if _v2_species_by_asset.has(key):
+			return str((_v2_species_by_asset[key] as Dictionary).get("topology", "humanoid")).to_lower()
+		if _v2_gait_by_id.has(key):
+			return str((_v2_gait_by_id[key] as Dictionary).get("topology", "humanoid")).to_lower()
+		if _v2_topologies.has(key):
+			return key
+	if not _v2_topology_id.is_empty() and _v2_topologies.has(_v2_topology_id):
+		return _v2_topology_id
+	var arch_l: String = _archetype.strip_edges().to_lower()
+	if arch_l in ["avian", "avian_winged", "avian_percher_and_raptor"]:
+		return "avian"
+	if arch_l in ["winged_drake", "draconic_winged_apex"]:
+		return "winged_drake"
+	if arch_l in ["serpentine", "serpentine_limbless"]:
+		return "serpentine"
+	if arch_l in ["aquatic", "aquatic_swimmer"]:
+		return "aquatic"
+	if arch_l in ["crustacean_arachnid", "arachnid", "arachnid_multileg"]:
+		return "arachnid"
+	if arch_l in ["slime_elemental", "floating_ethereal", "amorphous_slime"]:
+		return "slime_amorphous"
+	if arch_l in ["quadruped", "ungulate_quadruped"]:
+		return "ruminant"
+	return "humanoid"
+
+
+func _evaluate_motion_v2_core(
+	action_id: String,
+	sim_time_sec: float,
+	context: Dictionary = {},
+	apply_to_rig: bool = true
+) -> Dictionary:
+	if not _v2_program_loaded:
+		load_motion_program_v2("res://data/motion_library/motion_program.v2.json")
+	if _v2_ik == null:
+		_v2_ik = _ContactIkScript.new()
+	if _v2_frame_applier == null:
+		_v2_frame_applier = _MotionFrameApplierScript.new()
+
+	var clean_action: String = action_id.strip_edges().to_lower()
+	if clean_action.is_empty():
+		clean_action = "idle"
+	var eff_time: float = maxf(0.0, sim_time_sec)
+	var sim_ms: int = int(round(eff_time * 1000.0))
+	var seed_val: int = int(context.get("variant_seed", _variant_seed))
+
+	# Resolve authoritative species profile & topology directly from motion_program.v2.json
+	var req_profile: String = str(context.get("profile_id", _v2_profile_id if not _v2_profile_id.is_empty() else _family_id))
+	var species_profile: Dictionary = resolve_species_profile_v2(req_profile)
+	var topology_id: String = str(context.get("topology", "")).strip_edges().to_lower()
+	if topology_id.is_empty():
+		if not species_profile.is_empty():
+			topology_id = str(species_profile.get("topology", "humanoid")).to_lower()
+		else:
+			topology_id = _resolve_v2_topology_id(req_profile)
+	var topo_spec: Dictionary = _v2_topologies.get(topology_id, {}) as Dictionary
+
+	var body_scale_id: String = str(context.get("body_scale", "standard")).strip_edges().to_lower()
+	var body_scale_profile: Dictionary = _v2_body_scales_by_id.get(body_scale_id, _v2_body_scales_by_id.get("standard", {})) as Dictionary
+
+	# Ensure immutable bind pose exists (uses bound Skeleton3D / hierarchical Node3D, or builds synthetic from JSON)
+	var pose_obj: SkeletonPose = _ensure_v2_pose_for_eval(species_profile, topology_id, body_scale_profile)
+
+	var actor_world_pos: Vector3 = _SkeletonPoseScript.vec3_from_variant(context.get("actor_world_pos", Vector3.ZERO), Vector3.ZERO)
+	var actor_world_rot: Quaternion = _SkeletonPoseScript.xyzw_to_quat(context.get("actor_world_rot", Quaternion.IDENTITY))
+
+	var stage_log: Array[String] = []
+	var active_layers: Array[String] = []
+	var suppressed_layers: Array[String] = []
+	var events: Array[Dictionary] = []
+
+	# ------------------------------------------------------------------------
+	# Stage 1: Read Immutable Bind Pose (zero mutation of bind pose across frames!)
+	# ------------------------------------------------------------------------
+	var root_delta_m := Vector3.ZERO
+	var local_rotations: Array[Quaternion] = pose_obj.immutable_bind_rotations()
+	stage_log.append("read_immutable_bind_pose")
+
+	# Determine v2 evaluation mode: combat, posture/rest/collapse/death, gait, or idle
+	var combat_token: String = str(context.get("combat_set", clean_action)).strip_edges().to_lower()
+	var equipment: Dictionary = context.get("equipment", {}) as Dictionary
+	var is_combat_req: bool = context.has("combat_set") or _v2_combat_by_id.has(combat_token) or _v2_combat_by_token.has(combat_token)
+	var is_gait_req: bool = (not is_combat_req) and (_v2_is_gait_action(clean_action) or context.has("gait_mode"))
+	var is_posture_req: bool = (not is_combat_req) and (not is_gait_req) and _v2_is_posture_action(clean_action, context)
+
+	var base_eval: Dictionary = {}
+	var combat_eval: Dictionary = {}
+	var avian_solution: Dictionary = {}
+	var gait_diagnostics: Dictionary = {}
+	var eval_contacts: Array[Dictionary] = []
+	var resolved_activity_id: String = clean_action
+	var allow_pelvis_drop: bool = bool(context.get("allow_pelvis_drop", true))
+	var run_external_ik: bool = false
+
+	# ------------------------------------------------------------------------
+	# Stage 2: Sample Base Locomotion or Posture (from motion_program.v2.json)
+	# ------------------------------------------------------------------------
+	if is_posture_req:
+		base_eval = _v2_evaluate_posture(species_profile, topology_id, clean_action, sim_ms, eff_time, seed_val, context, pose_obj)
+		if not bool(base_eval.get("ok", false)):
+			return _v2_reject_result(base_eval, clean_action, topology_id, sim_ms)
+		resolved_activity_id = str(base_eval.get("activity_id", clean_action))
+		root_delta_m = base_eval.get("root_delta_m", Vector3.ZERO) as Vector3
+		_v2_apply_euler_deltas_to_rotations(pose_obj, local_rotations, base_eval.get("bone_eulers_rad", {}) as Dictionary, 1.0)
+		if base_eval.has("avian_solution") and base_eval["avian_solution"] is Dictionary:
+			avian_solution = base_eval["avian_solution"] as Dictionary
+		for c_item: Variant in base_eval.get("contacts", []) as Array:
+			if c_item is Dictionary:
+				eval_contacts.append((c_item as Dictionary).duplicate(true))
+		for sl_v: Variant in base_eval.get("suppressed_layers", []) as Array:
+			var sl_s: String = str(sl_v)
+			if not suppressed_layers.has(sl_s):
+				suppressed_layers.append(sl_s)
+		if not active_layers.has("posture_rest"):
+			active_layers.append("posture_rest")
+		if base_eval.has("event"):
+			events.append(base_eval["event"] as Dictionary)
+	elif is_gait_req or (is_combat_req and context.has("base_locomotion")):
+		var gait_action: String = str(context.get("base_locomotion", clean_action)).strip_edges().to_lower()
+		base_eval = _v2_evaluate_gait(species_profile, topology_id, gait_action, eff_time, context)
+		if not bool(base_eval.get("ok", false)):
+			return _v2_reject_result(base_eval, gait_action, topology_id, sim_ms)
+		resolved_activity_id = str(base_eval.get("activity_id", gait_action))
+		root_delta_m = base_eval.get("root_delta_m", Vector3.ZERO) as Vector3
+		_v2_apply_euler_deltas_to_rotations(pose_obj, local_rotations, base_eval.get("bone_eulers_rad", {}) as Dictionary, 1.0)
+		gait_diagnostics = base_eval.get("gait_diagnostics", {}) as Dictionary
+		for c_item: Variant in base_eval.get("contacts", []) as Array:
+			if c_item is Dictionary:
+				eval_contacts.append((c_item as Dictionary).duplicate(true))
+		if not active_layers.has("base_locomotion"):
+			active_layers.append("base_locomotion")
+	else:
+		# Idle or generic activity validation against activityMapping
+		if _v2_activities.has(clean_action):
+			var act_rule: Dictionary = _v2_activities[clean_action] as Dictionary
+			var forbidden_topos: Array = act_rule.get("forbiddenTopologies", []) as Array
+			var allowed_topos: Array = act_rule.get("allowedTopologies", []) as Array
+			if forbidden_topos.has(topology_id) or (not allowed_topos.is_empty() and not allowed_topos.has(topology_id)):
+				return _v2_reject_result({
+					"ok": false,
+					"reject_reason": "TopologyNotAllowed",
+					"detail": "Activity '%s' is not allowed for topology '%s'" % [clean_action, topology_id],
+				}, clean_action, topology_id, sim_ms)
+		if not active_layers.has("base_locomotion"):
+			active_layers.append("base_locomotion")
+	stage_log.append("sample_base_locomotion_or_posture")
+
+	# ------------------------------------------------------------------------
+	# Stage 3: Posture Transition & Crossfade (strictly BEFORE Stage 6 IK/ROM!)
+	# ------------------------------------------------------------------------
+	var crossfade_cfg: Variant = context.get("posture_crossfade", null)
+	if crossfade_cfg is Dictionary and not (crossfade_cfg as Dictionary).is_empty():
+		var cf: Dictionary = crossfade_cfg as Dictionary
+		var cf_alpha: float = clampf(float(cf.get("alpha", 1.0)), 0.0, 1.0)
+		var w_cf: float = _smooth01(cf_alpha)
+		var from_rots: Variant = cf.get("from_rotations", [])
+		if from_rots is Array and (from_rots as Array).size() == local_rotations.size():
+			var farr: Array = from_rots as Array
+			for i: int in range(local_rotations.size()):
+				var b_rec: Dictionary = pose_obj.get_bind_bone(i)
+				if _SkeletonPoseScript.is_facial_bone(str(b_rec["name"])) or _SkeletonPoseScript.is_facial_bone(str(b_rec["canonical_name"])):
+					continue
+				var fq: Quaternion = _SkeletonPoseScript.xyzw_to_quat(farr[i])
+				local_rotations[i] = _SkeletonPoseScript.quat_slerp_shortest(fq, local_rotations[i], w_cf)
+		var from_root: Vector3 = _SkeletonPoseScript.vec3_from_variant(cf.get("from_root_delta_m", Vector3.ZERO), Vector3.ZERO)
+		root_delta_m = from_root.lerp(root_delta_m, w_cf)
+	_v2_last_pre_ik_snapshot = {
+		"local_rotations": local_rotations.duplicate(),
+		"root_delta_m": root_delta_m,
+	}
+	stage_log.append("posture_transition_and_crossfade")
+
+	# ------------------------------------------------------------------------
+	# Stage 4: Upper-Body / Full-Body Weapon & Magic Combat Override
+	# ------------------------------------------------------------------------
+	var combat_secondary_grip_contact: Dictionary = {}
+	if is_combat_req:
+		combat_eval = _v2_evaluate_combat(
+			combat_token,
+			topology_id,
+			body_scale_profile,
+			sim_ms,
+			context,
+			pose_obj,
+			root_delta_m,
+			local_rotations,
+			actor_world_pos,
+			actor_world_rot
+		)
+		if not bool(combat_eval.get("ok", false)):
+			return _v2_reject_result(combat_eval, combat_token, topology_id, sim_ms)
+		resolved_activity_id = str(combat_eval.get("activity_id", combat_token))
+		var combat_layer_id: String = str(combat_eval.get("layer_id", "upper_combat_weapon"))
+		if not active_layers.has(combat_layer_id):
+			active_layers.append(combat_layer_id)
+		if combat_eval.has("secondary_grip_contact") and combat_eval["secondary_grip_contact"] is Dictionary and not (combat_eval["secondary_grip_contact"] as Dictionary).is_empty():
+			combat_secondary_grip_contact = combat_eval["secondary_grip_contact"] as Dictionary
+			eval_contacts.append(combat_secondary_grip_contact.duplicate(true))
+		for ev_v: Variant in combat_eval.get("events", []) as Array:
+			if ev_v is Dictionary:
+				events.append(ev_v as Dictionary)
+	stage_log.append("upper_body_combat_and_equipment_override")
+
+	# ------------------------------------------------------------------------
+	# Stage 5: Additive Breath, Head Look-At, Ear, and Tail Overlay
+	# (Strictly suppressed when `additive_breath_recoil` is in `suppressed_layers`!)
+	# ------------------------------------------------------------------------
+	var additive_suppressed: bool = suppressed_layers.has("additive_breath_recoil")
+	if not additive_suppressed:
+		var additive_in: Variant = context.get("additive", null)
+		if additive_in is Dictionary and not (additive_in as Dictionary).is_empty():
+			_v2_apply_additive_overlay(pose_obj, local_rotations, additive_in as Dictionary)
+			if not active_layers.has("additive_breath_recoil"):
+				active_layers.append("additive_breath_recoil")
+		elif not is_posture_req and not is_gait_req and not is_combat_req:
+			# Grounded idle breath strictly on unloaded torso/chest/head (ZERO leg jitter!)
+			var breath_w: float = sin(eff_time * TAU * _breath_hz)
+			var idle_add: Dictionary = {
+				"torso": Vector3(0.018 * breath_w, 0.0, 0.0),
+				"chest": Vector3(0.018 * breath_w, 0.0, 0.0),
+				"head": Vector3(0.014 * breath_w, 0.0, 0.0),
+			}
+			_v2_apply_additive_overlay(pose_obj, local_rotations, idle_add)
+			if not active_layers.has("additive_breath_recoil"):
+				active_layers.append("additive_breath_recoil")
+	stage_log.append("additive_breath_head_look_ear_tail")
+
+	# ------------------------------------------------------------------------
+	# Stage 6: Joint ROM Clamping & Contact IK Joint Solve
+	# ------------------------------------------------------------------------
+	var rom_limits: Dictionary = _v2_build_rom_limits_for_rig(pose_obj, topology_id, species_profile, is_combat_req)
+	var explicit_contacts_raw: Variant = context.get("contacts", null)
+	var ik_input_contacts: Array = []
+	if explicit_contacts_raw is Array and not (explicit_contacts_raw as Array).is_empty():
+		ik_input_contacts = (explicit_contacts_raw as Array).duplicate(true)
+		run_external_ik = true
+
+	var ik_summary: Dictionary = _v2_ik.solve_contacts_and_rom_v2(
+		pose_obj,
+		rom_limits,
+		topo_spec,
+		ik_input_contacts,
+		actor_world_pos,
+		actor_world_rot,
+		root_delta_m,
+		local_rotations,
+		allow_pelvis_drop
+	)
+	root_delta_m = ik_summary.get("root_delta_m", root_delta_m) as Vector3
+	var rom_clamped_bones: Array = (ik_summary.get("rom_clamped_bones", []) as Array).duplicate()
+
+	# Stage 6b: Solve two-hand weapon / bowstring secondary grip IK AFTER base ROM clamp
+	# (mirrors Rust combat.rs: spherical shoulder IK solved post-base-ROM with elbow clamped <= 0).
+	if not combat_eval.is_empty() and bool(combat_eval.get("has_secondary_grip_ik_request", false)):
+		var sec_res_ik: Dictionary = _v2_solve_combat_secondary_grip_ik_stage6(
+			combat_eval,
+			body_scale_profile,
+			pose_obj,
+			root_delta_m,
+			local_rotations,
+			actor_world_pos,
+			actor_world_rot
+		)
+		if bool(sec_res_ik.get("ok", false)):
+			combat_secondary_grip_contact = sec_res_ik.get("contact", {}) as Dictionary
+			combat_eval["secondary_grip_contact"] = combat_secondary_grip_contact
+			combat_eval["secondary_grip_residual_m"] = float(sec_res_ik.get("residual_m", 0.0))
+			if not combat_secondary_grip_contact.is_empty():
+				var replaced_sec: bool = false
+				for ec_j: int in range(eval_contacts.size()):
+					if str(eval_contacts[ec_j].get("kind", "")) == "offhand_grip":
+						eval_contacts[ec_j] = combat_secondary_grip_contact.duplicate(true)
+						replaced_sec = true
+						break
+				if not replaced_sec:
+					eval_contacts.append(combat_secondary_grip_contact.duplicate(true))
+	if not avian_solution.is_empty():
+		for rb_v: Variant in avian_solution.get("rom_clamped_bones", []) as Array:
+			if not rom_clamped_bones.has(str(rb_v)):
+				rom_clamped_bones.append(str(rb_v))
+	if not combat_eval.is_empty():
+		for cb_v: Variant in combat_eval.get("rom_clamped_bones", []) as Array:
+			if not rom_clamped_bones.has(str(cb_v)):
+				rom_clamped_bones.append(str(cb_v))
+
+	if run_external_ik:
+		if not active_layers.has("ik_contact_constraint"):
+			active_layers.append("ik_contact_constraint")
+		eval_contacts.clear()
+		for c_v: Variant in ik_summary.get("contacts", []) as Array:
+			if c_v is Dictionary:
+				eval_contacts.append(c_v as Dictionary)
+		if not bool(ik_summary.get("ok", true)) and bool(context.get("strict_contacts", true)):
+			return _v2_reject_result({
+				"ok": false,
+				"reject_reason": str(ik_summary.get("reason", "GroundContactToleranceExceeded")),
+				"support_status": str(ik_summary.get("support_status", "unreachable")),
+				"max_contact_residual_m": float(ik_summary.get("max_contact_residual_m", 0.0)),
+				"rejected_reasons": ik_summary.get("rejected_reasons", []),
+			}, resolved_activity_id, topology_id, sim_ms)
+	elif not eval_contacts.is_empty() and not active_layers.has("ik_contact_constraint"):
+		active_layers.append("ik_contact_constraint")
+	stage_log.append("joint_rom_and_contact_ik_joint_solve")
+
+	# ------------------------------------------------------------------------
+	# Stage 7: Forward Kinematics Revalidation (post-ROM residuals & inversions)
+	# ------------------------------------------------------------------------
+	var fk_post: Dictionary = pose_obj.compute_fk(root_delta_m, local_rotations, actor_world_pos, actor_world_rot)
+	var reval_contacts: Array = []
+	if run_external_ik:
+		reval_contacts = ik_input_contacts
+	else:
+		# For avian rest, pass avian foot/belly contacts with sole_local_offset_m when rig matches species geometry.
+		if not avian_solution.is_empty():
+			for ac_v: Variant in eval_contacts:
+				if ac_v is Dictionary:
+					var ac: Dictionary = (ac_v as Dictionary).duplicate(true)
+					# Align belly_keel sole offset to bound rig's torso rest height when rig differs
+					if str(ac.get("contact_id", "")) == "belly_keel":
+						var t_slot: int = pose_obj.find_bone_slot("torso")
+						var bm_av: Dictionary = species_profile.get("bodyMetrics", {}) as Dictionary
+						if t_slot >= 0 and pose_obj.bind_world_state.has("positions"):
+							var t_bind_pos: Vector3 = (pose_obj.bind_world_state["positions"] as Array)[t_slot] as Vector3
+							var keel_rest := Vector3(0.0, float(bm_av.get("bellyKeelRestYM", t_bind_pos.y)), float(bm_av.get("bellyKeelRestZM", t_bind_pos.z)))
+							ac["sole_local_offset_m"] = keel_rest - t_bind_pos
+					reval_contacts.append(ac)
+		else:
+			reval_contacts = []
+	var fk_reval: Dictionary = pose_obj.revalidate_fk_and_inversions(fk_post, local_rotations, topo_spec, reval_contacts)
+
+	var max_contact_residual_m: float = float(fk_reval.get("max_contact_residual_m", 0.0))
+	if run_external_ik:
+		max_contact_residual_m = maxf(max_contact_residual_m, float(ik_summary.get("max_contact_residual_m", 0.0)))
+	elif not avian_solution.is_empty():
+		max_contact_residual_m = maxf(float(avian_solution.get("max_contact_residual_m", 0.0)), max_contact_residual_m)
+	elif not eval_contacts.is_empty():
+		for ec: Dictionary in eval_contacts:
+			max_contact_residual_m = maxf(max_contact_residual_m, float(ec.get("residual_m", 0.0)))
+
+	# Re-measure combat secondary grip world position honestly from post-ROM Stage 7 FK!
+	if not combat_eval.is_empty() and not combat_secondary_grip_contact.is_empty():
+		var off_hand_b: String = str(combat_secondary_grip_contact.get("bone_name", "hand.L"))
+		var off_slot: int = pose_obj.find_bone_slot(off_hand_b)
+		var grip_len: float = float(body_scale_profile.get("handGripLenM", 0.07))
+		var tgt_w: Vector3 = _SkeletonPoseScript.vec3_from_variant(combat_secondary_grip_contact.get("target_world_m", Vector3.ZERO))
+		if off_slot >= 0:
+			var h_pos: Vector3 = (fk_post["positions"] as Array)[off_slot] as Vector3
+			var h_rot: Quaternion = (fk_post["rotations"] as Array)[off_slot] as Quaternion
+			var solved_grip_w: Vector3 = h_pos + (h_rot * Vector3(0.0, -grip_len, 0.0))
+			var sec_res: float = solved_grip_w.distance_to(tgt_w)
+			combat_eval["secondary_grip_solved_world_m"] = solved_grip_w
+			combat_eval["secondary_grip_residual_m"] = sec_res
+			max_contact_residual_m = maxf(max_contact_residual_m, sec_res)
+			for ec_i: int in range(eval_contacts.size()):
+				if str(eval_contacts[ec_i].get("bone_name", "")) == off_hand_b:
+					eval_contacts[ec_i]["solved_world_m"] = solved_grip_w
+					eval_contacts[ec_i]["residual_m"] = sec_res
+
+	var inversion_detected: bool = bool(fk_reval.get("inversion_detected", false))
+	if not avian_solution.is_empty() and bool(avian_solution.get("inversion_detected", false)):
+		inversion_detected = true
+	if not combat_eval.is_empty() and bool(combat_eval.get("inversion_detected", false)):
+		inversion_detected = true
+	stage_log.append("forward_kinematics_revalidation")
+
+	# ------------------------------------------------------------------------
+	# Stage 8: Face and Eye Expression Independent Channel (STRICT bone-mask isolation!)
+	# ------------------------------------------------------------------------
+	var facial_rotations: Dictionary = {}
+	var facial_raw: Variant = context.get("facial_rotations", null)
+	if facial_raw is Dictionary:
+		facial_rotations = (facial_raw as Dictionary).duplicate(true)
+	var is_terminal_state: bool = bool(base_eval.get("is_terminal", false))
+	var eye_prim: String = "sleep" if (is_posture_req and str(context.get("rest_intent", "")).to_lower() == "sleep") else clean_action
+	if is_terminal_state:
+		eye_prim = "sleep"
+	var eye_state: Dictionary = _evaluate_eye_state(
+		_v2_profile_id if not _v2_profile_id.is_empty() else _family_id,
+		eye_prim,
+		float(context.get("ambient_light", _ambient_light)),
+		float(context.get("alertness", _alertness)),
+		eff_time,
+		seed_val
+	)
+	if is_terminal_state:
+		eye_state["blink_closed"] = 1.0
+		eye_state["mood"] = "terminal"
+	if not facial_rotations.is_empty() and not active_layers.has("face_eye_expression"):
+		active_layers.append("face_eye_expression")
+	_last_eye_state = eye_state
+	if apply_to_rig:
+		_apply_eye_state_to_materials(eye_state)
+	stage_log.append("face_eye_expression_independent_channel")
+
+	# ------------------------------------------------------------------------
+	# Stage 9: Single Atomic Commit via MotionFrameApplier
+	# ------------------------------------------------------------------------
+	var bone_names: PackedStringArray = pose_obj.get_bone_names()
+	var local_rot_xyzw: Array = []
+	local_rot_xyzw.resize(local_rotations.size())
+	var bone_eulers_out: Dictionary = {}
+	var canonical_eulers_out: Dictionary = {}
+	for i: int in range(local_rotations.size()):
+		var b_rec: Dictionary = pose_obj.get_bind_bone(i)
+		var bn: String = str(b_rec["name"])
+		var cn: String = str(b_rec["canonical_name"])
+		var bind_q: Quaternion = b_rec["bind_local_rot"] as Quaternion
+		local_rot_xyzw[i] = _SkeletonPoseScript.quat_to_xyzw(local_rotations[i])
+		var dq: Quaternion = _SkeletonPoseScript.normalize_quat_canonical(bind_q.inverse() * local_rotations[i])
+		var deul: Vector3 = _SkeletonPoseScript.quat_to_euler_xyz(dq)
+		bone_eulers_out[bn] = deul
+		if not cn.is_empty():
+			canonical_eulers_out[cn] = deul
+		else:
+			canonical_eulers_out[bn] = deul
+
+	var applier_frame: Dictionary = {
+		"schema_version": 2,
+		"sim_ms": sim_ms,
+		"topology": topology_id,
+		"joint_aliases": _v2_joint_aliases,
+		"root_delta_m": root_delta_m,
+		"bone_names": bone_names,
+		"local_rotations": local_rotations,
+		"rotations_are_deltas": false,
+		"facial_rotations": facial_rotations,
+		"facial_rotations_are_deltas": bool(context.get("facial_rotations_are_deltas", true)),
+		"apply_root_to_actor_node": bool(context.get("apply_root_to_actor_node", false)),
+	}
+
+	var commit_receipt: Dictionary = {}
+	if apply_to_rig:
+		commit_receipt = _v2_frame_applier.apply_pose_frame(pose_obj, applier_frame, pose_obj)
+		if not bool(commit_receipt.get("ok", false)):
+			return _v2_reject_result({
+				"ok": false,
+				"reject_reason": str(commit_receipt.get("reason", "CommitFailed")),
+				"detail": str(commit_receipt.get("detail", "")),
+			}, resolved_activity_id, topology_id, sim_ms)
+		_applied_bone_eulers = (commit_receipt.get("applied_eulers_rad", bone_eulers_out) as Dictionary).duplicate(true)
+		bone_eulers_out = _applied_bone_eulers.duplicate(true)
+		for i_c: int in range(pose_obj.get_bone_count()):
+			var b_c: Dictionary = pose_obj.get_bind_bone(i_c)
+			var bn_c: String = str(b_c["name"])
+			var cn_c: String = str(b_c["canonical_name"])
+			if bone_eulers_out.has(bn_c):
+				canonical_eulers_out[cn_c if not cn_c.is_empty() else bn_c] = bone_eulers_out[bn_c]
+	else:
+		# Still enforce Stage 8 bone-mask isolation on read-only samples!
+		for fk_v: Variant in facial_rotations.keys():
+			var fk_s: String = str(fk_v)
+			var fslot: int = pose_obj.find_bone_slot(fk_s)
+			var fcanon: String = str(pose_obj.get_bind_bone(fslot)["canonical_name"]) if fslot >= 0 else fk_s
+			if not _MotionFrameApplierScript.is_facial_channel_bone(fk_s) and not _MotionFrameApplierScript.is_facial_channel_bone(fcanon):
+				return _v2_reject_result({
+					"ok": false,
+					"reject_reason": "PostConstraintWriteViolation",
+					"detail": "Stage 8 facial channel attempted to write unauthorized non-facial bone '%s'" % fk_s,
+				}, resolved_activity_id, topology_id, sim_ms)
+		commit_receipt = {
+			"ok": true,
+			"commit_count": 0,
+			"target_mode": pose_obj.rig_kind,
+			"path_mode": pose_obj.path_mode,
+			"non_facial_untouched_by_stage8": true,
+		}
+	stage_log.append("single_commit_final_skeleton")
+
+	# ------------------------------------------------------------------------
+	# Stage 10: Secondary Cloth, Garment, and Weapon Socket Follow (Read-Only!)
+	# ------------------------------------------------------------------------
+	var fk_committed: Dictionary = pose_obj.compute_fk(root_delta_m, local_rotations, actor_world_pos, actor_world_rot)
+	var secondary_follows: Dictionary = _v2_compute_secondary_follows(pose_obj, fk_committed, combat_eval, body_scale_profile)
+	stage_log.append("secondary_cloth_garment_weapon_follow")
+
+	var commit_order_verified: bool = (stage_log.size() == _V2_COMMIT_ORDER_CANONICAL.size())
+	if commit_order_verified:
+		for si: int in range(stage_log.size()):
+			if stage_log[si] != _V2_COMMIT_ORDER_CANONICAL[si]:
+				commit_order_verified = false
+				break
+
+	var out_frame: Dictionary = {
+		"ok": not inversion_detected,
+		"reject_reason": "JointInversionDetected" if inversion_detected else "",
+		"schema_version": 2,
+		"program_digest": _v2_program_digest,
+		"sim_ms": sim_ms,
+		"sim_time_sec": eff_time,
+		"profile_id": str(species_profile.get("speciesId", _v2_profile_id)),
+		"topology": topology_id,
+		"rig_kind": pose_obj.rig_kind,
+		"path_mode": pose_obj.path_mode,
+		"resolved_activity": resolved_activity_id,
+		"root_delta_m": root_delta_m,
+		"root_offset": root_delta_m,
+		"bone_names": bone_names,
+		"local_rotations": local_rot_xyzw,
+		"bone_rotations": bone_eulers_out,
+		"canonical_bone_rotations": canonical_eulers_out,
+		"contacts": eval_contacts,
+		"events": events,
+		"eye_state": eye_state,
+		"secondary_follows": secondary_follows,
+		"commit_receipt": commit_receipt,
+		"avian_solution": avian_solution,
+		"gait_diagnostics": gait_diagnostics,
+		"combat_diagnostics": combat_eval,
+		"posture_diagnostics": {
+			"profile_id": str(base_eval.get("posture_profile_id", "")),
+			"is_voluntary_rest": bool(base_eval.get("is_voluntary_rest", false)),
+			"is_terminal": is_terminal_state,
+			"suppressed_layers": suppressed_layers,
+		},
+		"diagnostics": {
+			"resolved_activity": resolved_activity_id,
+			"resolved_topology": topology_id,
+			"active_layers": active_layers,
+			"suppressed_layers": suppressed_layers,
+			"executed_stages": stage_log,
+			"rom_clamped_bones": rom_clamped_bones,
+			"max_contact_residual_m": max_contact_residual_m,
+			"pelvis_drop_m": float(ik_summary.get("pelvis_drop_m", 0.0)),
+			"soft_damped_contacts": ik_summary.get("soft_damped_contacts", []),
+			"inversion_detected": inversion_detected,
+			"inversions": fk_reval.get("inversions", []),
+			"fk_revalidated": bool(fk_reval.get("fk_revalidated", true)),
+			"commit_order_verified": commit_order_verified,
+		},
+	}
+	_v2_last_frame = out_frame
+	return out_frame
+
+
+func _v2_reject_result(err: Dictionary, action_id: String, topology_id: String, sim_ms: int) -> Dictionary:
+	return {
+		"ok": false,
+		"reject_reason": str(err.get("reject_reason", err.get("reason", "CapabilityRejected"))),
+		"detail": str(err.get("detail", "")),
+		"approved_fallback": str(err.get("approved_fallback", "")),
+		"support_status": str(err.get("support_status", "")),
+		"max_contact_residual_m": float(err.get("max_contact_residual_m", 0.0)),
+		"rejected_reasons": err.get("rejected_reasons", []),
+		"schema_version": 2,
+		"sim_ms": sim_ms,
+		"resolved_activity": action_id,
+		"topology": topology_id,
+	}
+
+
+# ============================================================================
+# Motion v2 Synthetic Bind Pose Builder (when no scene rig is bound yet)
+# ============================================================================
+
+func _ensure_v2_pose_for_eval(
+	species_profile: Dictionary,
+	topology_id: String,
+	body_scale_profile: Dictionary
+) -> SkeletonPose:
+	if _v2_pose != null and _v2_pose.is_captured():
+		return _v2_pose
+	var synth: SkeletonPose = _SkeletonPoseScript.new()
+	var hier_bones: Array[Dictionary] = []
+	if topology_id == "humanoid":
+		var p_h: float = float(body_scale_profile.get("pelvisHeightM", 0.92))
+		var t_h: float = float(body_scale_profile.get("torsoHeightM", 0.56))
+		var s_w: float = float(body_scale_profile.get("shoulderWidthM", 0.42))
+		var h_sc: float = float(body_scale_profile.get("heightScale", 1.0))
+		var ua: float = float(body_scale_profile.get("upperArmLenM", 0.30))
+		var fa: float = float(body_scale_profile.get("forearmLenM", 0.27))
+		var half_sw: float = 0.5 * s_w
+		var hip_x: float = 0.28 * s_w
+		var thigh_l: float = 0.48 * p_h
+		var shin_l: float = 0.46 * p_h
+		var spec_rows: Array = [
+			["root", "", Vector3.ZERO],
+			["pelvis", "root", Vector3(0.0, p_h, 0.0)],
+			["spine", "pelvis", Vector3(0.0, 0.36 * t_h, 0.0)],
+			["chest", "spine", Vector3(0.0, 0.44 * t_h, 0.0)],
+			["neck", "chest", Vector3(0.0, 0.24 * t_h, 0.0)],
+			["head", "neck", Vector3(0.0, 0.14 * h_sc, 0.0)],
+			["jaw", "head", Vector3(0.0, -0.04, 0.06)],
+			["eyelid.L", "head", Vector3(-0.03, 0.03, 0.08)],
+			["eyelid.R", "head", Vector3(0.03, 0.03, 0.08)],
+			["brow.L", "head", Vector3(-0.03, 0.05, 0.08)],
+			["brow.R", "head", Vector3(0.03, 0.05, 0.08)],
+			["shoulder.L", "chest", Vector3(-0.55 * half_sw, 0.18 * t_h, 0.0)],
+			["upperArm.L", "shoulder.L", Vector3(-0.45 * half_sw, 0.0, 0.0)],
+			["forearm.L", "upperArm.L", Vector3(0.0, -ua, 0.0)],
+			["hand.L", "forearm.L", Vector3(0.0, -fa, 0.0)],
+			["shoulder.R", "chest", Vector3(0.55 * half_sw, 0.18 * t_h, 0.0)],
+			["upperArm.R", "shoulder.R", Vector3(0.45 * half_sw, 0.0, 0.0)],
+			["forearm.R", "upperArm.R", Vector3(0.0, -ua, 0.0)],
+			["hand.R", "forearm.R", Vector3(0.0, -fa, 0.0)],
+			["thigh.L", "pelvis", Vector3(-hip_x, 0.0, 0.0)],
+			["shin.L", "thigh.L", Vector3(0.0, -thigh_l, 0.0)],
+			["foot.L", "shin.L", Vector3(0.0, -shin_l, 0.0)],
+			["thigh.R", "pelvis", Vector3(hip_x, 0.0, 0.0)],
+			["shin.R", "thigh.R", Vector3(0.0, -thigh_l, 0.0)],
+			["foot.R", "shin.R", Vector3(0.0, -shin_l, 0.0)],
+		]
+		for row_v: Variant in spec_rows:
+			var row: Array = row_v as Array
+			hier_bones.append({"name": str(row[0]), "parent_name": str(row[1]), "transform": Transform3D(Basis.IDENTITY, row[2] as Vector3), "skeleton_bone_idx": -1, "node_ref": null})
+	else:
+		var bm: Dictionary = species_profile.get("bodyMetrics", {}) as Dictionary
+		var keel_y: float = float(bm.get("bellyKeelRestYM", 0.25))
+		var keel_z: float = float(bm.get("bellyKeelRestZM", 0.0))
+		hier_bones.append({"name": "pelvis", "parent_name": "", "transform": Transform3D(Basis.IDENTITY, Vector3(0.0, keel_y, keel_z)), "skeleton_bone_idx": -1, "node_ref": null})
+		hier_bones.append({"name": "spine", "parent_name": "pelvis", "transform": Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.0)), "skeleton_bone_idx": -1, "node_ref": null})
+		hier_bones.append({"name": "torso", "parent_name": "pelvis", "transform": Transform3D(Basis.IDENTITY, Vector3.ZERO), "skeleton_bone_idx": -1, "node_ref": null})
+		var nc: Dictionary = species_profile.get("neckChain", {}) as Dictionary
+		var prev_n: String = "torso"
+		for nb_v: Variant in nc.get("bones", ["neck"]) as Array:
+			var nbn: String = str(nb_v)
+			hier_bones.append({"name": nbn, "parent_name": prev_n, "transform": Transform3D(Basis.IDENTITY, Vector3(0.0, 0.08, 0.04)), "skeleton_bone_idx": -1, "node_ref": null})
+			prev_n = nbn
+		hier_bones.append({"name": "head", "parent_name": prev_n, "transform": Transform3D(Basis.IDENTITY, Vector3(0.0, 0.06, 0.04)), "skeleton_bone_idx": -1, "node_ref": null})
+		hier_bones.append({"name": "jaw", "parent_name": "head", "transform": Transform3D(Basis.IDENTITY, Vector3(0.0, -0.02, 0.04)), "skeleton_bone_idx": -1, "node_ref": null})
+		for lc_v: Variant in species_profile.get("limbChains", []) as Array:
+			if lc_v is Dictionary:
+				var lc: Dictionary = lc_v as Dictionary
+				var lb: Array = lc.get("bones", []) as Array
+				var hip_p: Vector3 = _SkeletonPoseScript.vec3_from_variant(lc.get("hipRestLocalM", Vector3(0.0, keel_y, 0.0)))
+				var knee_p: Vector3 = _SkeletonPoseScript.vec3_from_variant(lc.get("kneeRestLocalM", Vector3(0.0, keel_y * 0.5, 0.0)))
+				var ankle_p: Vector3 = _SkeletonPoseScript.vec3_from_variant(lc.get("ankleRestLocalM", Vector3(0.0, 0.05, 0.0)))
+				if lb.size() >= 1:
+					hier_bones.append({"name": str(lb[0]), "parent_name": "pelvis", "transform": Transform3D(Basis.IDENTITY, hip_p - Vector3(0.0, keel_y, keel_z)), "skeleton_bone_idx": -1, "node_ref": null})
+				if lb.size() >= 2:
+					hier_bones.append({"name": str(lb[1]), "parent_name": str(lb[0]), "transform": Transform3D(Basis.IDENTITY, knee_p - hip_p), "skeleton_bone_idx": -1, "node_ref": null})
+				if lb.size() >= 3:
+					hier_bones.append({"name": str(lb[2]), "parent_name": str(lb[1]), "transform": Transform3D(Basis.IDENTITY, ankle_p - knee_p), "skeleton_bone_idx": -1, "node_ref": null})
+		var traits: Dictionary = species_profile.get("specialTraits", {}) as Dictionary
+		if bool(traits.get("hasWings", false)):
+			hier_bones.append({"name": "wing_L_shoulder", "parent_name": "torso", "transform": Transform3D(Basis.IDENTITY, Vector3(-0.1, 0.05, 0.0)), "skeleton_bone_idx": -1, "node_ref": null})
+			hier_bones.append({"name": "wing_L_elbow", "parent_name": "wing_L_shoulder", "transform": Transform3D(Basis.IDENTITY, Vector3(-0.08, 0.0, -0.04)), "skeleton_bone_idx": -1, "node_ref": null})
+			hier_bones.append({"name": "wing_R_shoulder", "parent_name": "torso", "transform": Transform3D(Basis.IDENTITY, Vector3(0.1, 0.05, 0.0)), "skeleton_bone_idx": -1, "node_ref": null})
+			hier_bones.append({"name": "wing_R_elbow", "parent_name": "wing_R_shoulder", "transform": Transform3D(Basis.IDENTITY, Vector3(0.08, 0.0, -0.04)), "skeleton_bone_idx": -1, "node_ref": null})
+		for tb: String in ["tail_0", "tail_1", "tail_2"]:
+			hier_bones.append({"name": tb, "parent_name": "pelvis", "transform": Transform3D.IDENTITY, "skeleton_bone_idx": -1, "node_ref": null})
+		for eb: String in ["ear_L", "ear_R"]:
+			hier_bones.append({"name": eb, "parent_name": "head", "transform": Transform3D.IDENTITY, "skeleton_bone_idx": -1, "node_ref": null})
+
+	synth.capture_bind_pose({"_hierarchical_bones": hier_bones}, topology_id, _v2_joint_aliases, _v2_global_alias_map, {}, str(get_instance_id()))
+	return synth
+
+
+# ============================================================================
+# Motion v2 Posture / Rest / Collapse / Death Evaluator (from motion_program.v2.json)
+# ============================================================================
+
+func _v2_is_posture_action(action_id: String, ctx: Dictionary) -> bool:
+	if _v2_postures_by_id.has(action_id):
+		return true
+	if ctx.has("rest_intent"):
+		return true
+	return action_id in [
+		"rest", "doze", "sleep", "deep_sleep", "sit", "chair_sit", "bed_sleep", "lie_down",
+		"head_tuck_perch_sleep", "perch_oneleg_sleep", "duck_water_rest", "ground_brood_rest",
+		"avian_ground_rest", "head_tuck_sleep", "standing_doze", "equine_stay_sleep",
+		"horse_standing_doze", "sheep_sternal_rest", "cattle_sternal_rest",
+		"canid_curl_sleep", "curl_sleep_breath", "feline_loaf_rest", "swine_lateral_rest",
+		"bear_den_rest", "collapse", "knockdown", "death",
+	]
+
+
+func _v2_is_gait_action(action_id: String) -> bool:
+	return action_id in [
+		"walk", "trot", "canter", "gallop", "bound", "run",
+		"quadruped_walk", "quadruped_trot", "quadruped_canter",
+		"quadruped_gallop_transverse", "quadruped_gallop_rotary",
+		"avian_stride_walk", "humanoid_walk", "humanoid_run",
+	]
+
+
+func _v2_select_posture_profile_id(species_profile: Dictionary, action_id: String, intent: String, env: Dictionary) -> String:
+	if intent == "death" or action_id == "death_terminal" or action_id == "death":
+		return "death_terminal"
+	if intent == "collapse" or action_id == "collapse_loss_of_support" or action_id == "collapse" or action_id == "knockdown":
+		return "collapse_loss_of_support"
+	if _v2_postures_by_id.has(action_id):
+		return action_id
+	match action_id:
+		"sit", "chair_sit":
+			return "humanoid_seated_rest"
+		"bed_sleep", "lie_down":
+			return "humanoid_bed_sleep"
+		"head_tuck_perch_sleep", "perch_oneleg_sleep":
+			return "avian_perch_sleep"
+		"duck_water_rest":
+			return "avian_water_float_rest"
+		"ground_brood_rest", "avian_ground_rest", "head_tuck_sleep":
+			return "avian_tucked_rest"
+		"standing_doze", "equine_stay_sleep", "horse_standing_doze":
+			return "equine_standing_rest"
+		"sheep_sternal_rest", "cattle_sternal_rest":
+			return "ruminant_sternal_rest"
+		"canid_curl_sleep", "curl_sleep_breath", "feline_loaf_rest":
+			return "canid_curled_rest"
+		"swine_lateral_rest", "bear_den_rest":
+			return "swine_bear_sternal_rest"
+
+	var topo: String = str(species_profile.get("topology", "humanoid")).to_lower()
+	var surf: String = str(env.get("surface", "land")).to_lower()
+	if topo == "avian":
+		if surf == "perch":
+			var pid: Variant = species_profile.get("perchRestProfileId", null)
+			return str(pid) if pid != null and not str(pid).is_empty() else "avian_perch_sleep"
+		if surf == "water":
+			var wid: Variant = species_profile.get("waterRestProfileId", null)
+			return str(wid) if wid != null and not str(wid).is_empty() else "avian_water_float_rest"
+		return str(species_profile.get("defaultRestProfileId", "avian_tucked_rest"))
+
+	match intent:
+		"doze":
+			return str(species_profile.get("dozeProfileId", species_profile.get("defaultRestProfileId", "ruminant_sternal_rest")))
+		"sleep":
+			return str(species_profile.get("sleepProfileId", species_profile.get("defaultRestProfileId", "ruminant_sternal_rest")))
+		_:
+			return str(species_profile.get("defaultRestProfileId", "ruminant_sternal_rest"))
+
+
+func _v2_anchor_present(anchor_name: String, env: Dictionary, pose_obj: SkeletonPose = null, posture_profile: Dictionary = {}) -> bool:
+	# Environmental furniture / surface anchors MUST come explicitly from environment context.
+	var avail: Variant = env.get("available_anchors", [])
+	if avail is Array and (avail as Array).has(anchor_name):
+		return true
+	var targets: Variant = env.get("anchor_targets", [])
+	if targets is Array:
+		for t_v: Variant in targets as Array:
+			if t_v is Dictionary and str((t_v as Dictionary).get("anchor_id", "")) == anchor_name:
+				return true
+	if anchor_name in ["seat", "back", "perch", "flat_bedding", "bedding"]:
+		return false
+	# Anatomical body support anchors (belly_keel, sternum, chest_belly, coil_base, etc.)
+	# are inherently bound whenever the rig carries the declared support bone.
+	if pose_obj != null and pose_obj.is_captured():
+		for sup_v: Variant in posture_profile.get("supports", []) as Array:
+			if sup_v is Dictionary and str((sup_v as Dictionary).get("id", "")) == anchor_name:
+				var sup_bone: String = str((sup_v as Dictionary).get("bone", ""))
+				if not sup_bone.is_empty() and pose_obj.has_bone(sup_bone):
+					return true
+		if anchor_name in ["belly_keel", "sternum", "chest_belly", "coil_base", "buoyancy_center", "abdomen_ventral", "base_membrane"]:
+			return pose_obj.has_bone("torso") or pose_obj.has_bone("chest") or pose_obj.has_bone("pelvis")
+	return false
+
+
+func _v2_find_anchor_y(anchor_name: String, env: Dictionary, fallback_y: float) -> float:
+	var targets: Variant = env.get("anchor_targets", [])
+	if targets is Array:
+		for t_v: Variant in targets as Array:
+			if t_v is Dictionary and str((t_v as Dictionary).get("anchor_id", "")) == anchor_name:
+				var p: Vector3 = _SkeletonPoseScript.vec3_from_variant((t_v as Dictionary).get("position_m", Vector3(0.0, fallback_y, 0.0)))
+				return p.y
+	if env.has(anchor_name + "_y_m"):
+		return float(env[anchor_name + "_y_m"])
+	return fallback_y
+
+
+func _v2_check_posture_capability(species_profile: Dictionary, posture_profile: Dictionary, env: Dictionary, pose_obj: SkeletonPose = null) -> Dictionary:
+	var pid: String = str(posture_profile.get("id", ""))
+	var is_terminal: bool = bool(posture_profile.get("isTerminal", false))
+	var is_voluntary: bool = bool(posture_profile.get("isVoluntaryRest", true))
+	if is_terminal or not is_voluntary:
+		return {"ok": true}
+
+	var allowed: Array = species_profile.get("allowedRestProfiles", []) as Array
+	var forbidden: Array = species_profile.get("forbiddenRestProfiles", []) as Array
+	var fallbacks: Array = posture_profile.get("fallback", []) as Array
+	var first_fb: String = str(fallbacks[0]) if not fallbacks.is_empty() else ""
+
+	if forbidden.has(pid) or (not allowed.is_empty() and not allowed.has(pid)):
+		return {
+			"ok": false,
+			"reject_reason": "TopologyNotAllowed",
+			"detail": "Species '%s' forbids posture '%s'" % [str(species_profile.get("speciesId", "")), pid],
+			"approved_fallback": first_fb,
+		}
+
+	var req_trait: Variant = posture_profile.get("requiresSpeciesTrait", null)
+	if req_trait != null and not str(req_trait).is_empty():
+		var traits: Dictionary = species_profile.get("specialTraits", {}) as Dictionary
+		if not bool(traits.get(str(req_trait), false)):
+			return {
+				"ok": false,
+				"reject_reason": "MissingRequiredCapability",
+				"detail": "Species lacks required trait '%s' for '%s'" % [str(req_trait), pid],
+				"approved_fallback": first_fb,
+			}
+
+	var surf: String = str(env.get("surface", "land")).to_lower()
+	var req_surfs: Array = posture_profile.get("requiredSurfaces", []) as Array
+	if not req_surfs.is_empty() and not req_surfs.has(surf):
+		return {
+			"ok": false,
+			"reject_reason": "UnsupportedSurface",
+			"detail": "Surface '%s' unsupported for '%s'" % [surf, pid],
+			"approved_fallback": first_fb,
+		}
+	var min_water: float = float(posture_profile.get("minWaterDepthM", 0.0))
+	if min_water > 0.0 and float(env.get("water_depth_m", 0.0)) < min_water:
+		return {
+			"ok": false,
+			"reject_reason": "UnsupportedSurface",
+			"detail": "Water depth below minimum %.3f m for '%s'" % [min_water, pid],
+			"approved_fallback": first_fb,
+		}
+
+	if bool(posture_profile.get("forbidsAlertState", false)) and bool(env.get("alerted", false)):
+		return {
+			"ok": false,
+			"reject_reason": "AlertStateBlocksDeepSleep",
+			"detail": "Alert state blocks '%s'" % pid,
+			"approved_fallback": first_fb,
+		}
+
+	for req_a_v: Variant in posture_profile.get("requiredAnchors", []) as Array:
+		var req_a: String = str(req_a_v)
+		if not _v2_anchor_present(req_a, env, pose_obj, posture_profile):
+			return {
+				"ok": false,
+				"reject_reason": "MissingRequiredAnchor",
+				"detail": "Missing required anchor '%s' for '%s'" % [req_a, pid],
+				"approved_fallback": first_fb,
+			}
+
+	if bool(posture_profile.get("requiresFlatBedding", false)):
+		var g_norm: Vector3 = _SkeletonPoseScript.vec3_from_variant(env.get("ground_normal", Vector3.UP), Vector3.UP).normalized()
+		var has_bed: bool = _v2_anchor_present("flat_bedding", env, pose_obj, posture_profile) or _v2_anchor_present("bedding", env, pose_obj, posture_profile)
+		if g_norm.y < _V2_EQUINE_FLAT_BEDDING_MIN_NORMAL_Y or not has_bed:
+			return {
+				"ok": false,
+				"reject_reason": "MissingRequiredAnchor",
+				"detail": "Equine deep sleep requires flat_bedding and flat ground (normal.y >= 0.985)",
+				"approved_fallback": first_fb,
+			}
+
+	return {"ok": true}
+
+
+func _v2_evaluate_posture(
+	species_profile: Dictionary,
+	topology_id: String,
+	action_id: String,
+	sim_ms: int,
+	eff_time: float,
+	seed_val: int,
+	context: Dictionary,
+	_pose_obj: SkeletonPose
+) -> Dictionary:
+	if species_profile.is_empty():
+		return {"ok": false, "reject_reason": "MissingSpeciesProfile", "detail": "No species profile found in motion_program.v2.json"}
+	var env: Dictionary = context.get("environment", {}) as Dictionary
+	var intent: String = str(context.get("rest_intent", "")).strip_edges().to_lower()
+	if intent.is_empty():
+		if action_id in ["death", "death_terminal"]:
+			intent = "death"
+		elif action_id in ["collapse", "knockdown", "collapse_loss_of_support"]:
+			intent = "collapse"
+		elif action_id.contains("sleep"):
+			intent = "sleep"
+		elif action_id.contains("doze"):
+			intent = "doze"
+		else:
+			intent = "rest"
+
+	var pid: String = _v2_select_posture_profile_id(species_profile, action_id, intent, env)
+	if not _v2_postures_by_id.has(pid):
+		return {"ok": false, "reject_reason": "UnknownActivity", "detail": "Unknown posture profile '%s'" % pid}
+	var posture_profile: Dictionary = _v2_postures_by_id[pid] as Dictionary
+
+	var cap_chk: Dictionary = _v2_check_posture_capability(species_profile, posture_profile, env, _pose_obj)
+	if not bool(cap_chk.get("ok", false)):
+		if bool(context.get("allow_approved_fallback", false)):
+			var fb_id: String = str(cap_chk.get("approved_fallback", ""))
+			if not fb_id.is_empty() and _v2_postures_by_id.has(fb_id):
+				var fb_prof: Dictionary = _v2_postures_by_id[fb_id] as Dictionary
+				var fb_chk: Dictionary = _v2_check_posture_capability(species_profile, fb_prof, env, _pose_obj)
+				if bool(fb_chk.get("ok", false)):
+					pid = fb_id
+					posture_profile = fb_prof
+				else:
+					return cap_chk
+			else:
+				return cap_chk
+		else:
+			return cap_chk
+
+	var is_terminal: bool = bool(posture_profile.get("isTerminal", false))
+	var is_voluntary: bool = bool(posture_profile.get("isVoluntaryRest", true))
+	var suppressed: Array = (posture_profile.get("suppressedLayers", []) as Array).duplicate()
+	var act_id: String = str(posture_profile.get("activityId", pid))
+	var breath_amp: float = 0.0 if is_terminal else float(posture_profile.get("breathAmplitudeRad", 0.015))
+	var ground_y: float = float(env.get("ground_y_m", 0.0))
+	var bm: Dictionary = species_profile.get("bodyMetrics", {}) as Dictionary
+
+	# 1. Terminal Death (strictly distinct from voluntary rest; ZERO oscillation once settled)
+	if is_terminal:
+		var col_in: Dictionary = context.get("collapse_input", {}) as Dictionary
+		var dur_ms: float = maxf(1.0, float(col_in.get("settle_duration_ms", 650)))
+		var el_ms: float = float(col_in.get("elapsed_ms", sim_ms))
+		var fall_w: float = _smooth01(minf(el_ms / dur_ms, 1.0))
+		var imp: Array = col_in.get("impact_dir_xz", [1.0, 0.0]) as Array
+		var dx: float = float(imp[0]) if imp.size() >= 1 else 1.0
+		var dz: float = float(imp[1]) if imp.size() >= 2 else 0.0
+		var dn: float = sqrt(dx * dx + dz * dz)
+		if dn > 1e-4:
+			dx /= dn
+			dz /= dn
+		else:
+			dx = 1.0
+			dz = 0.0
+		var roll_s: float = 1.0 if dx >= 0.0 else -1.0
+		var body_half: float = maxf(float(bm.get("bellyHalfWidthM", 0.12)) * 0.60, 0.025)
+		var target_y: float = ground_y + body_half
+		var dy: float = (target_y - float(bm.get("hipHeightM", 0.50))) * fall_w
+		var root_d := Vector3(dx * 0.10 * fall_w, dy, dz * 0.10 * fall_w)
+		var eul: Dictionary = {
+			"pelvis": Vector3(dz * 0.25 * fall_w, 0.0, roll_s * 1.38 * fall_w),
+			"torso": Vector3(0.08 * fall_w, 0.0, roll_s * 0.10 * fall_w),
+			"chest": Vector3(0.08 * fall_w, 0.0, roll_s * 0.10 * fall_w),
+			"neck": Vector3(0.30 * fall_w, 0.0, roll_s * 0.16 * fall_w),
+			"head": Vector3(0.22 * fall_w, 0.0, roll_s * 0.10 * fall_w),
+		}
+		_v2_add_collapsed_limbs(eul, topology_id, fall_w, roll_s)
+		var solved_y: float = float(bm.get("hipHeightM", 0.50)) + dy
+		return {
+			"ok": true,
+			"posture_profile_id": pid,
+			"activity_id": act_id,
+			"is_voluntary_rest": false,
+			"is_terminal": true,
+			"suppressed_layers": suppressed,
+			"root_delta_m": root_d,
+			"bone_eulers_rad": eul,
+			"contacts": [{"contact_id": "ground_terminal_body", "bone_name": "pelvis", "grounded": fall_w >= 0.999, "weight": fall_w, "target_world_m": Vector3(root_d.x, target_y, root_d.z), "solved_world_m": Vector3(root_d.x, solved_y, root_d.z), "residual_m": absf(solved_y - target_y) if fall_w >= 0.999 else 0.0, "slip_m": 0.0}],
+			"event": {"kind": "death_terminal", "sim_ms": sim_ms, "channel": pid},
+		}
+
+	# 2. Collapse / Loss of Support (non-voluntary, non-terminal)
+	if not is_voluntary:
+		var col_in2: Dictionary = context.get("collapse_input", {}) as Dictionary
+		var dur_ms2: float = maxf(1.0, float(col_in2.get("settle_duration_ms", 600)))
+		var el_ms2: float = float(col_in2.get("elapsed_ms", sim_ms))
+		var fall_w2: float = _smooth01(minf(el_ms2 / dur_ms2, 1.0))
+		var roll_s2: float = 1.0 if posmod(seed_val, 2) == 0 else -1.0
+		var body_half2: float = maxf(float(bm.get("bellyHalfWidthM", 0.12)) * 0.65, 0.03)
+		var target_y2: float = ground_y + body_half2
+		var dy2: float = (target_y2 - float(bm.get("hipHeightM", 0.50))) * fall_w2
+		var breath_c: float = sin(eff_time * 0.65 * TAU) * breath_amp
+		var root_d2 := Vector3(roll_s2 * 0.08 * fall_w2, dy2, 0.0)
+		var eul2: Dictionary = {
+			"pelvis": Vector3(0.0, 0.0, roll_s2 * 1.18 * fall_w2),
+			"torso": Vector3(0.12 * fall_w2 + breath_c, 0.0, roll_s2 * 0.14 * fall_w2),
+			"chest": Vector3(0.12 * fall_w2 + breath_c, 0.0, roll_s2 * 0.14 * fall_w2),
+			"neck": Vector3(0.22 * fall_w2, -roll_s2 * 0.18 * fall_w2, 0.0),
+			"head": Vector3(0.14 * fall_w2, -roll_s2 * 0.12 * fall_w2, 0.0),
+		}
+		_v2_add_collapsed_limbs(eul2, topology_id, fall_w2, roll_s2)
+		var solved_y2: float = float(bm.get("hipHeightM", 0.50)) + dy2
+		return {
+			"ok": true,
+			"posture_profile_id": pid,
+			"activity_id": act_id,
+			"is_voluntary_rest": false,
+			"is_terminal": false,
+			"suppressed_layers": suppressed,
+			"root_delta_m": root_d2,
+			"bone_eulers_rad": eul2,
+			"contacts": [{"contact_id": "ground_impact_body", "bone_name": "pelvis", "grounded": fall_w2 >= 0.999, "weight": fall_w2, "target_world_m": Vector3(root_d2.x, target_y2, 0.0), "solved_world_m": Vector3(root_d2.x, solved_y2, 0.0), "residual_m": absf(solved_y2 - target_y2) if fall_w2 >= 0.999 else 0.0, "slip_m": 0.0}],
+			"event": {"kind": "collapse_support_loss", "sim_ms": sim_ms, "channel": pid},
+		}
+
+	# 3. Avian Posterior-Pole Z-Fold Rest (ground tuck / perch sleep / water float)
+	if pid in ["avian_tucked_rest", "avian_perch_sleep", "avian_water_float_rest"]:
+		var mode: String = "perch_sleep" if pid == "avian_perch_sleep" else ("water_float_rest" if pid == "avian_water_float_rest" else "ground_brood_tuck")
+		var stage: String = str(context.get("avian_stage", ""))
+		var stage_u: float = float(context.get("stage_progress_01", 1.0))
+		if stage.is_empty():
+			if intent == "sleep":
+				stage = "deep_sleep"
+				stage_u = 1.0
+			else:
+				# Deterministic 4-stage settle -> tucked_rest schedule
+				var settle_ms: float = 900.0
+				if sim_ms < int(settle_ms):
+					stage = "settle"
+					stage_u = clampf(float(sim_ms) / settle_ms, 0.0, 1.0)
+				else:
+					stage = "tucked_rest"
+					stage_u = 1.0
+		var av_req: Dictionary = {
+			"mode": mode,
+			"stage": stage,
+			"stage_progress_01": stage_u,
+			"ground_y_m": ground_y,
+			"breath_phase_rad": eff_time * 0.52 * TAU,
+			"beak_tuck_side": "right" if posmod(seed_val, 2) == 0 else "left",
+		}
+		if mode == "perch_sleep":
+			av_req["perch_y_m"] = _v2_find_anchor_y("perch", env, ground_y + 0.85)
+			av_req["perch_tuck_leg"] = str(context.get("perch_tuck_leg", "right"))
+		elif mode == "water_float_rest":
+			av_req["water_surface_y_m"] = ground_y + float(env.get("water_depth_m", 0.25))
+		var sol: Dictionary = _v2_ik.solve_avian_tuck(species_profile, av_req)
+		if not bool(sol.get("ok", false)):
+			return {"ok": false, "reject_reason": str(sol.get("reason", "AvianTuckFailed")), "approved_fallback": str(sol.get("approved_fallback", ""))}
+		return {
+			"ok": true,
+			"posture_profile_id": pid,
+			"activity_id": act_id,
+			"is_voluntary_rest": true,
+			"is_terminal": false,
+			"suppressed_layers": suppressed,
+			"root_delta_m": sol.get("root_delta_m", Vector3.ZERO),
+			"bone_eulers_rad": sol.get("bone_eulers_rad", {}),
+			"contacts": sol.get("contacts", []),
+			"avian_solution": sol,
+			"event": {"kind": "posture_stage", "sim_ms": sim_ms, "channel": pid, "payload": stage},
+		}
+
+	# 4. Equine Standing Sleep (stay apparatus: upright, 3 loaded hooves + 1 cocked hind hoof, zero dog-curl)
+	if pid == "equine_standing_rest":
+		var sw: float = _smooth01(minf(float(sim_ms) / 900.0, 1.0))
+		var br: float = sin(eff_time * 0.35 * TAU) * breath_amp
+		var cocked_right: bool = posmod(seed_val, 2) == 0
+		var loaded_h: String = "BL" if cocked_right else "BR"
+		var cocked_h: String = "BR" if cocked_right else "BL"
+		var eul_eq: Dictionary = {
+			"pelvis": Vector3(0.015 * sw, 0.0, 0.0),
+			"spine": Vector3(0.01 * sw + br * 0.5, 0.0, 0.0),
+			"torso": Vector3(0.01 * sw + br, 0.0, 0.0),
+			"neck": Vector3(0.34 * sw, 0.0, 0.0),
+			"neck_0": Vector3(0.22 * sw, 0.0, 0.0),
+			"neck_1": Vector3(0.16 * sw, 0.0, 0.0),
+			"head": Vector3(0.18 * sw + br * 0.6, 0.0, 0.0),
+			"ear_L": Vector3(0.08 * sw, -0.18 * sw, -0.28 * sw),
+			"ear_R": Vector3(0.08 * sw, 0.18 * sw, 0.28 * sw),
+			"leg_FL_upper": Vector3(0.02 * sw, 0.0, 0.0),
+			"leg_FL_lower": Vector3(0.03 * sw, 0.0, 0.0),
+			"foot_FL": Vector3(-0.05 * sw, 0.0, 0.0),
+			"leg_FR_upper": Vector3(0.02 * sw, 0.0, 0.0),
+			"leg_FR_lower": Vector3(0.03 * sw, 0.0, 0.0),
+			"foot_FR": Vector3(-0.05 * sw, 0.0, 0.0),
+			"leg_%s_upper" % loaded_h: Vector3(0.02 * sw, 0.0, 0.0),
+			"leg_%s_lower" % loaded_h: Vector3(-0.04 * sw, 0.0, 0.0),
+			"foot_%s" % loaded_h: Vector3(0.02 * sw, 0.0, 0.0),
+			"leg_%s_upper" % cocked_h: Vector3(0.14 * sw, 0.0, 0.0),
+			"leg_%s_lower" % cocked_h: Vector3(-0.28 * sw, 0.0, 0.0),
+			"foot_%s" % cocked_h: Vector3(0.36 * sw, 0.0, 0.0),
+		}
+		var eq_contacts: Array = [
+			{"contact_id": "foot_FL_sole", "bone_name": "foot_FL", "grounded": true, "weight": 1.0, "target_world_m": Vector3(-0.21, ground_y, 0.38), "solved_world_m": Vector3(-0.21, ground_y, 0.38), "residual_m": 0.0, "slip_m": 0.0},
+			{"contact_id": "foot_FR_sole", "bone_name": "foot_FR", "grounded": true, "weight": 1.0, "target_world_m": Vector3(0.21, ground_y, 0.38), "solved_world_m": Vector3(0.21, ground_y, 0.38), "residual_m": 0.0, "slip_m": 0.0},
+			{"contact_id": "foot_BL_sole", "bone_name": "foot_BL", "grounded": true, "weight": 1.0 if cocked_right else 0.25, "target_world_m": Vector3(-0.22, ground_y, -0.44), "solved_world_m": Vector3(-0.22, ground_y, -0.44), "residual_m": 0.0, "slip_m": 0.0},
+			{"contact_id": "foot_BR_sole", "bone_name": "foot_BR", "grounded": true, "weight": 0.25 if cocked_right else 1.0, "target_world_m": Vector3(0.22, ground_y, -0.44), "solved_world_m": Vector3(0.22, ground_y, -0.44), "residual_m": 0.0, "slip_m": 0.0},
+		]
+		return {"ok": true, "posture_profile_id": pid, "activity_id": act_id, "is_voluntary_rest": true, "is_terminal": false, "suppressed_layers": suppressed, "root_delta_m": Vector3(0.0, -0.008 * sw, 0.0), "bone_eulers_rad": eul_eq, "contacts": eq_contacts, "event": {"kind": "posture_rest", "sim_ms": sim_ms, "channel": pid}}
+
+	# 5. Equine Deep Sleep (flat bedding sternal recumbency; never dog-curled side roll)
+	if pid == "equine_deep_sleep":
+		var sw_ed: float = _smooth01(minf(float(sim_ms) / 1400.0, 1.0))
+		var br_ed: float = sin(eff_time * 0.28 * TAU) * breath_amp
+		var comp_ed: float = float(bm.get("featherOrSoftCompressionM", 0.004))
+		var keel_ed: float = float(bm.get("bellyKeelRestYM", 0.78))
+		var dy_ed: float = (ground_y + comp_ed - keel_ed) * sw_ed
+		var tside: float = 1.0 if posmod(seed_val, 2) == 0 else -1.0
+		var eul_ed: Dictionary = {
+			"pelvis": Vector3(0.04 * sw_ed, 0.0, tside * 0.10 * sw_ed),
+			"spine": Vector3(0.03 * sw_ed + br_ed * 0.4, tside * 0.06 * sw_ed, 0.0),
+			"torso": Vector3(0.02 * sw_ed + br_ed, tside * 0.05 * sw_ed, 0.0),
+			"neck": Vector3(0.58 * sw_ed, tside * 0.12 * sw_ed, 0.0),
+			"neck_0": Vector3(0.34 * sw_ed, tside * 0.06 * sw_ed, 0.0),
+			"neck_1": Vector3(0.24 * sw_ed, tside * 0.06 * sw_ed, 0.0),
+			"head": Vector3(0.22 * sw_ed, 0.0, 0.0),
+			"leg_FL_upper": Vector3(-0.72 * sw_ed, 0.0, -0.10 * sw_ed),
+			"leg_FL_lower": Vector3(1.62 * sw_ed, 0.0, 0.0),
+			"foot_FL": Vector3(-0.45 * sw_ed, 0.0, 0.0),
+			"leg_FR_upper": Vector3(-0.72 * sw_ed, 0.0, 0.10 * sw_ed),
+			"leg_FR_lower": Vector3(1.62 * sw_ed, 0.0, 0.0),
+			"foot_FR": Vector3(-0.45 * sw_ed, 0.0, 0.0),
+			"leg_BL_upper": Vector3(0.52 * sw_ed, 0.0, tside * 0.18 * sw_ed),
+			"leg_BL_lower": Vector3(-1.38 * sw_ed, 0.0, 0.0),
+			"foot_BL": Vector3(0.52 * sw_ed, 0.0, 0.0),
+			"leg_BR_upper": Vector3(0.52 * sw_ed, 0.0, tside * 0.18 * sw_ed),
+			"leg_BR_lower": Vector3(-1.38 * sw_ed, 0.0, 0.0),
+			"foot_BR": Vector3(0.52 * sw_ed, 0.0, 0.0),
+		}
+		var tgt_y_ed: float = ground_y + comp_ed
+		var solved_y_ed: float = keel_ed + dy_ed
+		return {"ok": true, "posture_profile_id": pid, "activity_id": act_id, "is_voluntary_rest": true, "is_terminal": false, "suppressed_layers": suppressed, "root_delta_m": Vector3(0.0, dy_ed, 0.0), "bone_eulers_rad": eul_ed, "contacts": [{"contact_id": "sternum", "bone_name": "torso", "grounded": sw_ed >= 0.999, "weight": sw_ed, "target_world_m": Vector3(0.0, tgt_y_ed, float(bm.get("bellyKeelRestZM", 0.1))), "solved_world_m": Vector3(0.0, solved_y_ed, float(bm.get("bellyKeelRestZM", 0.1))), "residual_m": absf(solved_y_ed - tgt_y_ed) if sw_ed >= 0.999 else 0.0, "slip_m": 0.0}], "event": {"kind": "posture_rest", "sim_ms": sim_ms, "channel": pid}}
+
+	# 6. Ruminant Sternal Rest (fore knees rx > 0 under chest, hind hocks rx < 0 tucked to one side)
+	if pid == "ruminant_sternal_rest":
+		var sw_r: float = _smooth01(minf(float(sim_ms) / 1100.0, 1.0))
+		var sleep_w: float = sw_r if intent == "sleep" else 0.0
+		var br_r: float = sin(eff_time * 0.42 * TAU) * breath_amp
+		var comp_r: float = float(bm.get("featherOrSoftCompressionM", 0.005))
+		var keel_r: float = float(bm.get("bellyKeelRestYM", 0.36))
+		var dy_r: float = (ground_y + comp_r - keel_r) * sw_r
+		var hside: float = 1.0 if posmod(seed_val, 2) == 0 else -1.0
+		var nrx: float = 0.08 * sw_r + 0.34 * sleep_w
+		var nry: float = hside * 0.68 * sleep_w
+		var eul_r: Dictionary = {
+			"pelvis": Vector3(0.04 * sw_r, 0.0, hside * 0.08 * sw_r),
+			"spine": Vector3(0.03 * sw_r + br_r * 0.4, hside * 0.08 * sleep_w, 0.0),
+			"torso": Vector3(0.03 * sw_r + br_r, 0.0, 0.0),
+			"neck": Vector3(nrx, nry, 0.0),
+			"neck_0": Vector3(nrx, nry, 0.0),
+			"head": Vector3(-0.06 * sw_r + 0.24 * sleep_w, hside * 0.35 * sleep_w, 0.0),
+			"leg_FL_upper": Vector3(-0.88 * sw_r, 0.0, -0.08 * sw_r),
+			"leg_FL_lower": Vector3(1.68 * sw_r, 0.0, 0.0),
+			"foot_FL": Vector3(-0.52 * sw_r, 0.0, 0.0),
+			"leg_FR_upper": Vector3(-0.88 * sw_r, 0.0, 0.08 * sw_r),
+			"leg_FR_lower": Vector3(1.68 * sw_r, 0.0, 0.0),
+			"foot_FR": Vector3(-0.52 * sw_r, 0.0, 0.0),
+			"leg_BL_upper": Vector3(0.54 * sw_r, hside * 0.16 * sw_r, hside * 0.26 * sw_r),
+			"leg_BL_lower": Vector3(-1.42 * sw_r, 0.0, 0.0),
+			"foot_BL": Vector3(0.54 * sw_r, 0.0, 0.0),
+			"leg_BR_upper": Vector3(0.50 * sw_r, hside * 0.18 * sw_r, hside * 0.22 * sw_r),
+			"leg_BR_lower": Vector3(-1.38 * sw_r, 0.0, 0.0),
+			"foot_BR": Vector3(0.50 * sw_r, 0.0, 0.0),
+		}
+		var tgt_y_r: float = ground_y + comp_r
+		var solved_y_r: float = keel_r + dy_r
+		return {"ok": true, "posture_profile_id": pid, "activity_id": act_id, "is_voluntary_rest": true, "is_terminal": false, "suppressed_layers": suppressed, "root_delta_m": Vector3(0.0, dy_r, 0.0), "bone_eulers_rad": eul_r, "contacts": [{"contact_id": "sternum", "bone_name": "torso", "grounded": sw_r >= 0.999, "weight": sw_r, "target_world_m": Vector3(0.0, tgt_y_r, float(bm.get("bellyKeelRestZM", 0.02))), "solved_world_m": Vector3(0.0, solved_y_r, float(bm.get("bellyKeelRestZM", 0.02))), "residual_m": absf(solved_y_r - tgt_y_r) if sw_r >= 0.999 else 0.0, "slip_m": 0.0}], "event": {"kind": "posture_rest", "sim_ms": sim_ms, "channel": pid}}
+
+	# 7. Canid/Felid Curled & Sphinx/Loaf Rest
+	if pid == "canid_curled_rest":
+		var sw_c: float = _smooth01(minf(float(sim_ms) / 950.0, 1.0))
+		var is_sleep_c: bool = intent == "sleep"
+		var is_cat: bool = str(species_profile.get("speciesId", "")).to_lower() == "cat"
+		var curl_w: float = sw_c if is_sleep_c else 0.0
+		var cside: float = 1.0 if posmod(seed_val, 2) == 0 else -1.0
+		var br_c: float = sin(eff_time * 0.48 * TAU) * breath_amp
+		var comp_c: float = float(bm.get("featherOrSoftCompressionM", 0.004))
+		var keel_c: float = float(bm.get("bellyKeelRestYM", 0.22))
+		var dy_c: float = (ground_y + comp_c - keel_c) * sw_c
+		var f_up_rx: float = (-0.82 if is_sleep_c else (-0.96 if is_cat else -1.05)) * sw_c
+		var f_lo_rx: float = (1.48 if is_sleep_c else (1.72 if is_cat else 0.35)) * sw_c
+		var twrap: float = (0.55 * curl_w) if is_sleep_c else ((0.38 if is_cat else 0.22) * sw_c)
+		var eul_c: Dictionary = {
+			"pelvis": Vector3(0.05 * sw_c, cside * 0.24 * curl_w, cside * 0.14 * curl_w),
+			"spine": Vector3(0.08 * sw_c + br_c * 0.5, cside * 0.44 * curl_w, 0.0),
+			"torso": Vector3(0.06 * sw_c + br_c, cside * 0.42 * curl_w, 0.0),
+			"neck": Vector3(0.10 * sw_c + 0.36 * curl_w, cside * 0.52 * curl_w, 0.0),
+			"head": Vector3(-0.08 * sw_c + 0.28 * curl_w, cside * 0.38 * curl_w, -cside * 0.12 * curl_w),
+			"leg_FL_upper": Vector3(f_up_rx, 0.0, -0.10 * sw_c),
+			"leg_FL_lower": Vector3(f_lo_rx, 0.0, 0.0),
+			"foot_FL": Vector3(-0.35 * sw_c, 0.0, 0.0),
+			"leg_FR_upper": Vector3(f_up_rx, 0.0, 0.10 * sw_c),
+			"leg_FR_lower": Vector3(f_lo_rx, 0.0, 0.0),
+			"foot_FR": Vector3(-0.35 * sw_c, 0.0, 0.0),
+			"leg_BL_upper": Vector3(0.56 * sw_c, 0.0, -0.14 * sw_c + cside * 0.10 * curl_w),
+			"leg_BL_lower": Vector3(-1.48 * sw_c, 0.0, 0.0),
+			"foot_BL": Vector3(0.58 * sw_c, 0.0, 0.0),
+			"leg_BR_upper": Vector3(0.56 * sw_c, 0.0, 0.14 * sw_c + cside * 0.10 * curl_w),
+			"leg_BR_lower": Vector3(-1.48 * sw_c, 0.0, 0.0),
+			"foot_BR": Vector3(0.58 * sw_c, 0.0, 0.0),
+			"tail_0": Vector3(-0.10 * sw_c, cside * twrap, 0.0),
+			"tail_1": Vector3(0.0, cside * twrap * 1.15, 0.0),
+			"tail_2": Vector3(0.0, cside * twrap * 1.25, 0.0),
+		}
+		var tgt_y_c: float = ground_y + comp_c
+		var solved_y_c: float = keel_c + dy_c
+		return {"ok": true, "posture_profile_id": pid, "activity_id": act_id, "is_voluntary_rest": true, "is_terminal": false, "suppressed_layers": suppressed, "root_delta_m": Vector3(0.0, dy_c, 0.0), "bone_eulers_rad": eul_c, "contacts": [{"contact_id": "chest_belly", "bone_name": "torso", "grounded": sw_c >= 0.999, "weight": sw_c, "target_world_m": Vector3(0.0, tgt_y_c, float(bm.get("bellyKeelRestZM", 0.0))), "solved_world_m": Vector3(0.0, solved_y_c, float(bm.get("bellyKeelRestZM", 0.0))), "residual_m": absf(solved_y_c - tgt_y_c) if sw_c >= 0.999 else 0.0, "slip_m": 0.0}], "event": {"kind": "posture_rest", "sim_ms": sim_ms, "channel": pid}}
+
+	# 8. Swine / Bear Sternal Rest
+	if pid == "swine_bear_sternal_rest":
+		var sw_sb: float = _smooth01(minf(float(sim_ms) / 1200.0, 1.0))
+		var br_sb: float = sin(eff_time * 0.38 * TAU) * breath_amp
+		var comp_sb: float = float(bm.get("featherOrSoftCompressionM", 0.004))
+		var keel_sb: float = float(bm.get("bellyKeelRestYM", 0.28))
+		var dy_sb: float = (ground_y + comp_sb - keel_sb) * sw_sb
+		var tilt_sb: float = (0.16 if intent == "sleep" else 0.04) * sw_sb
+		var eul_sb: Dictionary = {
+			"pelvis": Vector3(0.03 * sw_sb, 0.0, tilt_sb),
+			"spine": Vector3(0.04 * sw_sb + br_sb * 0.5, 0.0, 0.0),
+			"torso": Vector3(0.04 * sw_sb + br_sb, 0.0, 0.0),
+			"neck": Vector3(0.24 * sw_sb, 0.0, 0.0),
+			"head": Vector3(0.16 * sw_sb, 0.0, 0.0),
+			"leg_FL_upper": Vector3(-0.76 * sw_sb, 0.0, -0.14 * sw_sb),
+			"leg_FL_lower": Vector3(1.38 * sw_sb, 0.0, 0.0),
+			"foot_FL": Vector3(-0.42 * sw_sb, 0.0, 0.0),
+			"leg_FR_upper": Vector3(-0.76 * sw_sb, 0.0, 0.14 * sw_sb),
+			"leg_FR_lower": Vector3(1.38 * sw_sb, 0.0, 0.0),
+			"foot_FR": Vector3(-0.42 * sw_sb, 0.0, 0.0),
+			"leg_BL_upper": Vector3(0.46 * sw_sb, 0.0, -0.16 * sw_sb),
+			"leg_BL_lower": Vector3(-1.22 * sw_sb, 0.0, 0.0),
+			"foot_BL": Vector3(0.46 * sw_sb, 0.0, 0.0),
+			"leg_BR_upper": Vector3(0.46 * sw_sb, 0.0, 0.16 * sw_sb),
+			"leg_BR_lower": Vector3(-1.22 * sw_sb, 0.0, 0.0),
+			"foot_BR": Vector3(0.46 * sw_sb, 0.0, 0.0),
+		}
+		var tgt_y_sb: float = ground_y + comp_sb
+		var solved_y_sb: float = keel_sb + dy_sb
+		return {"ok": true, "posture_profile_id": pid, "activity_id": act_id, "is_voluntary_rest": true, "is_terminal": false, "suppressed_layers": suppressed, "root_delta_m": Vector3(0.0, dy_sb, 0.0), "bone_eulers_rad": eul_sb, "contacts": [{"contact_id": "sternum", "bone_name": "torso", "grounded": sw_sb >= 0.999, "weight": sw_sb, "target_world_m": Vector3(0.0, tgt_y_sb, float(bm.get("bellyKeelRestZM", 0.0))), "solved_world_m": Vector3(0.0, solved_y_sb, float(bm.get("bellyKeelRestZM", 0.0))), "residual_m": absf(solved_y_sb - tgt_y_sb) if sw_sb >= 0.999 else 0.0, "slip_m": 0.0}], "event": {"kind": "posture_rest", "sim_ms": sim_ms, "channel": pid}}
+
+	# 9. Humanoid Seated Rest & Bed Sleep
+	if pid == "humanoid_seated_rest":
+		var sw_h: float = _smooth01(minf(float(sim_ms) / 800.0, 1.0))
+		var br_h: float = sin(eff_time * 0.30 * TAU) * breath_amp
+		var seat_y: float = _v2_find_anchor_y("seat", env, ground_y + 0.48)
+		var hip_h: float = float(bm.get("hipHeightM", 0.92))
+		var dy_h: float = (seat_y - hip_h) * sw_h
+		var eul_h: Dictionary = {
+			"pelvis": Vector3(0.04 * sw_h, 0.0, 0.0),
+			"spine": Vector3(-0.02 * sw_h + br_h * 0.4, 0.0, 0.0),
+			"chest": Vector3(br_h, 0.0, 0.0),
+			"neck": Vector3(0.02 * sw_h, 0.0, 0.0),
+			"head": Vector3.ZERO,
+			"thigh.L": Vector3(-1.48 * sw_h, 0.0, 0.0),
+			"shin.L": Vector3(1.48 * sw_h, 0.0, 0.0),
+			"foot.L": Vector3.ZERO,
+			"thigh.R": Vector3(-1.48 * sw_h, 0.0, 0.0),
+			"shin.R": Vector3(1.48 * sw_h, 0.0, 0.0),
+			"foot.R": Vector3.ZERO,
+		}
+		var solved_hip_y: float = hip_h + dy_h
+		return {"ok": true, "posture_profile_id": pid, "activity_id": act_id, "is_voluntary_rest": true, "is_terminal": false, "suppressed_layers": suppressed, "root_delta_m": Vector3(0.0, dy_h, 0.0), "bone_eulers_rad": eul_h, "contacts": [{"contact_id": "seat", "bone_name": "pelvis", "grounded": sw_h >= 0.999, "weight": sw_h, "target_world_m": Vector3(0.0, seat_y, 0.0), "solved_world_m": Vector3(0.0, solved_hip_y, 0.0), "residual_m": absf(solved_hip_y - seat_y) if sw_h >= 0.999 else 0.0, "slip_m": 0.0}], "event": {"kind": "posture_rest", "sim_ms": sim_ms, "channel": pid}}
+
+	if pid == "humanoid_bed_sleep":
+		var sw_b: float = _smooth01(minf(float(sim_ms) / 1100.0, 1.0))
+		var br_b: float = sin(eff_time * 0.26 * TAU) * breath_amp
+		var bed_y: float = _v2_find_anchor_y("back", env, ground_y + 0.14)
+		var hip_hb: float = float(bm.get("hipHeightM", 0.92))
+		var dy_b: float = (bed_y - hip_hb) * sw_b
+		var eul_b: Dictionary = {
+			"pelvis": Vector3(-1.52 * sw_b, 0.0, 0.0),
+			"spine": Vector3(br_b * 0.5, 0.0, 0.0),
+			"chest": Vector3(br_b, 0.0, 0.0),
+			"neck": Vector3(0.08 * sw_b, 0.12 * sw_b, 0.0),
+			"head": Vector3(0.05 * sw_b, 0.10 * sw_b, 0.0),
+			"thigh.L": Vector3(-0.12 * sw_b, 0.0, 0.0),
+			"shin.L": Vector3(0.22 * sw_b, 0.0, 0.0),
+			"foot.L": Vector3(0.18 * sw_b, 0.0, 0.0),
+			"thigh.R": Vector3(-0.12 * sw_b, 0.0, 0.0),
+			"shin.R": Vector3(0.22 * sw_b, 0.0, 0.0),
+			"foot.R": Vector3(0.18 * sw_b, 0.0, 0.0),
+		}
+		var solved_yb: float = hip_hb + dy_b
+		return {"ok": true, "posture_profile_id": pid, "activity_id": act_id, "is_voluntary_rest": true, "is_terminal": false, "suppressed_layers": suppressed, "root_delta_m": Vector3(0.0, dy_b, 0.0), "bone_eulers_rad": eul_b, "contacts": [{"contact_id": "back", "bone_name": "chest", "grounded": sw_b >= 0.999, "weight": sw_b, "target_world_m": Vector3(0.0, bed_y, 0.0), "solved_world_m": Vector3(0.0, solved_yb, 0.0), "residual_m": absf(solved_yb - bed_y) if sw_b >= 0.999 else 0.0, "slip_m": 0.0}], "event": {"kind": "posture_rest", "sim_ms": sim_ms, "channel": pid}}
+
+	# 10. Nonstandard Rests (serpentine / aquatic / arthropod / winged_drake / slime)
+	var sw_n: float = _smooth01(minf(float(sim_ms) / 900.0, 1.0))
+	var br_n: float = sin(eff_time * 0.35 * TAU) * breath_amp
+	var comp_n: float = float(bm.get("featherOrSoftCompressionM", 0.004))
+	var keel_n: float = float(bm.get("bellyKeelRestYM", 0.25))
+	var dy_n: float = (ground_y + comp_n - keel_n) * sw_n
+	var eul_n: Dictionary = {"pelvis": Vector3.ZERO, "torso": Vector3(br_n, 0.0, 0.0)}
+	if topology_id == "serpentine":
+		eul_n["spine"] = Vector3(0.0, 0.72 * sw_n, 0.0)
+		eul_n["tail_0"] = Vector3(0.0, 0.85 * sw_n, 0.0)
+		eul_n["tail_1"] = Vector3(0.0, 0.95 * sw_n, 0.0)
+	elif topology_id == "winged_drake":
+		eul_n["wing_L_shoulder"] = Vector3(0.08 * sw_n, 0.0, -0.30 * sw_n)
+		eul_n["wing_R_shoulder"] = Vector3(0.08 * sw_n, 0.0, 0.30 * sw_n)
+		eul_n["leg_BL_lower"] = Vector3(-1.15 * sw_n, 0.0, 0.0)
+		eul_n["leg_BR_lower"] = Vector3(-1.15 * sw_n, 0.0, 0.0)
+	return {"ok": true, "posture_profile_id": pid, "activity_id": act_id, "is_voluntary_rest": true, "is_terminal": false, "suppressed_layers": suppressed, "root_delta_m": Vector3(0.0, dy_n, 0.0), "bone_eulers_rad": eul_n, "contacts": [], "event": {"kind": "posture_rest", "sim_ms": sim_ms, "channel": pid}}
+
+
+func _v2_add_collapsed_limbs(eul: Dictionary, topology_id: String, fall_w: float, roll_s: float) -> void:
+	if topology_id == "avian":
+		eul["leg_L_upper"] = Vector3(0.38 * fall_w, 0.0, -0.18 * fall_w)
+		eul["leg_L_lower"] = Vector3(-0.62 * fall_w, 0.0, 0.0)
+		eul["foot_L"] = Vector3(0.24 * fall_w, 0.0, 0.0)
+		eul["leg_R_upper"] = Vector3(0.52 * fall_w, 0.0, 0.22 * fall_w)
+		eul["leg_R_lower"] = Vector3(-0.84 * fall_w, 0.0, 0.0)
+		eul["foot_R"] = Vector3(0.32 * fall_w, 0.0, 0.0)
+	elif topology_id == "humanoid":
+		eul["thigh.L"] = Vector3(-0.28 * fall_w, 0.0, -0.10 * fall_w)
+		eul["shin.L"] = Vector3(0.42 * fall_w, 0.0, 0.0)
+		eul["foot.L"] = Vector3(0.15 * fall_w, 0.0, 0.0)
+		eul["thigh.R"] = Vector3(-0.46 * fall_w, 0.0, 0.14 * fall_w)
+		eul["shin.R"] = Vector3(0.76 * fall_w, 0.0, 0.0)
+		eul["foot.R"] = Vector3(0.22 * fall_w, 0.0, 0.0)
+	elif topology_id in ["equine", "ruminant", "canid_felid", "swine_bear", "winged_drake"]:
+		eul["leg_FL_upper"] = Vector3(-0.32 * fall_w, 0.0, roll_s * 0.12 * fall_w)
+		eul["leg_FL_lower"] = Vector3(0.55 * fall_w, 0.0, 0.0)
+		eul["foot_FL"] = Vector3(-0.18 * fall_w, 0.0, 0.0)
+		eul["leg_FR_upper"] = Vector3(-0.32 * fall_w, 0.0, roll_s * 0.12 * fall_w)
+		eul["leg_FR_lower"] = Vector3(0.71 * fall_w, 0.0, 0.0)
+		eul["foot_FR"] = Vector3(-0.18 * fall_w, 0.0, 0.0)
+		eul["leg_BL_upper"] = Vector3(0.28 * fall_w, 0.0, roll_s * 0.10 * fall_w)
+		eul["leg_BL_lower"] = Vector3(-0.48 * fall_w, 0.0, 0.0)
+		eul["foot_BL"] = Vector3(0.22 * fall_w, 0.0, 0.0)
+		eul["leg_BR_upper"] = Vector3(0.28 * fall_w, 0.0, roll_s * 0.10 * fall_w)
+		eul["leg_BR_lower"] = Vector3(-0.66 * fall_w, 0.0, 0.0)
+		eul["foot_BR"] = Vector3(0.22 * fall_w, 0.0, 0.0)
+
+
+# ============================================================================
+# Motion v2 4-Hoof / 2-Foot Gait Evaluator (from motion_program.v2.json `gaitProfiles`)
+# ============================================================================
+
+func _v2_evaluate_gait(
+	species_profile: Dictionary,
+	topology_id: String,
+	action_id: String,
+	eff_time: float,
+	context: Dictionary
+) -> Dictionary:
+	var sp_key: String = str(species_profile.get("speciesId", _v2_profile_id))
+	var gp: Dictionary = resolve_gait_profile_v2(sp_key, topology_id)
+	if gp.is_empty():
+		return {"ok": false, "reject_reason": "UnknownGaitProfile", "detail": "No gait profile for '%s'/'%s'" % [sp_key, topology_id]}
+
+	var gaits_map: Dictionary = gp.get("gaits", {}) as Dictionary
+	var req_gait: String = str(context.get("gait_mode", "")).strip_edges().to_lower()
+	if req_gait.is_empty():
+		if action_id.contains("gallop"):
+			req_gait = "gallop"
+		elif action_id.contains("canter"):
+			req_gait = "canter"
+		elif action_id.contains("trot"):
+			req_gait = "trot"
+		elif action_id.contains("bound"):
+			req_gait = "bound"
+		elif action_id.contains("run"):
+			req_gait = "run"
+		else:
+			req_gait = "walk"
+
+	var gspec: Dictionary = gaits_map.get(req_gait, {}) as Dictionary
+	if gspec.is_empty():
+		var is_quad: bool = topology_id in ["equine", "ruminant", "canid_felid", "swine_bear"]
+		if is_quad and req_gait in ["run", "bound", "canter"] and gaits_map.has("gallop"):
+			gspec = gaits_map["gallop"] as Dictionary
+			req_gait = "gallop"
+		elif not is_quad and req_gait in ["trot", "canter", "gallop", "bound"] and gaits_map.has("run"):
+			gspec = gaits_map["run"] as Dictionary
+			req_gait = "run"
+		elif gaits_map.has("walk"):
+			gspec = gaits_map["walk"] as Dictionary
+			req_gait = "walk"
+		else:
+			return {"ok": false, "reject_reason": "UnknownGaitMode", "detail": "Gait '%s' missing on '%s'" % [req_gait, str(gp.get("id", ""))]}
+
+	var body_h: float = float(context.get("body_height_m", gp.get("bodyHeightM", 1.0)))
+	var leg_len: float = float(context.get("leg_length_m", gp.get("legLengthM", 0.5)))
+	var stride_len: float = float(context.get("stride_length_m", gspec.get("strideLengthM", 1.0)))
+	var speed_mps: float = float(context.get("speed_mps", gspec.get("nominalSpeedMps", 2.0)))
+	var duty: float = float(gspec.get("dutyFactor", 0.5))
+	var tuck_gain: float = float(gspec.get("tuckGain", 0.9))
+	var fore_tuck_scale: float = float(gspec.get("foreTuckScale", 1.0))
+	var hind_tuck_scale: float = float(gspec.get("hindTuckScale", 1.0))
+	var spine_flex_rad: float = float(gspec.get("spineFlexRad", 0.1))
+	var spine_wave_off: float = float(gspec.get("spineWavePhaseOffset", 0.0))
+	var lat_transfer_rad: float = float(gspec.get("lateralTransferRad", 0.04))
+	var pelvis_roll_rad: float = float(gspec.get("pelvisRollRad", 0.03))
+	var swing_clear_m: float = float(gspec.get("swingClearanceM", 0.12))
+	var stance_dip_ratio: float = float(gspec.get("stanceDipHeightRatio", 0.03))
+	var susp_lift_scale: float = float(gspec.get("suspensionLiftScale", 0.6))
+
+	var slope_tuning: Dictionary = gp.get("slopeTuning", {}) as Dictionary
+	var env: Dictionary = context.get("environment", {}) as Dictionary
+	var g_norm: Vector3 = _SkeletonPoseScript.vec3_from_variant(env.get("ground_normal", Vector3.UP), Vector3.UP).normalized()
+	var max_slope_rad: float = deg_to_rad(float(slope_tuning.get("maxWalkableSlopeDeg", 38.0)))
+	var slope_pitch: float = clampf(atan2(-g_norm.z, maxf(0.1, g_norm.y)), -max_slope_rad, max_slope_rad)
+	var slope_roll: float = clampf(atan2(-g_norm.x, maxf(0.1, g_norm.y)), -max_slope_rad, max_slope_rad)
+	var pelv_pitch_off: float = -slope_pitch * float(slope_tuning.get("pitchAlignmentGain", 0.78))
+	var pelv_roll_off: float = slope_roll * float(slope_tuning.get("rollAlignmentGain", 0.35))
+	var stride_scale: float = clampf(
+		1.0 - float(slope_tuning.get("uphillStrideCompression", 0.18)) * sin(maxf(0.0, slope_pitch))
+		- float(slope_tuning.get("downhillStrideCompression", 0.12)) * sin(maxf(0.0, -slope_pitch)),
+		0.65,
+		1.0
+	)
+	var eff_stride: float = maxf(0.05, stride_len * stride_scale)
+	var freq_hz: float = absf(speed_mps) / eff_stride
+	var phase: float = fposmod(float(context["phase"]), 1.0) if context.has("phase") else fposmod(eff_time * freq_hz, 1.0)
+	var drive: float = clampf(float(context["drive_override"]), 0.0, 1.0) if context.has("drive_override") else (_smooth01(freq_hz / 0.6) if freq_hz > 0.0 else 0.0)
+	var moving: bool = drive > 1e-6
+	var dir_sign: float = -1.0 if speed_mps < -1e-6 else 1.0
+	var lead_str: String = str(context.get("lead", "right")).strip_edges().to_lower()
+	var phase_offs: Dictionary = (gspec.get("phaseOffsetsLeftLead", {}) if lead_str == "left" else gspec.get("phaseOffsetsRightLead", {})) as Dictionary
+	var flex_lims: Dictionary = gp.get("flexionLimits", {}) as Dictionary
+	var fore_lim: Array = flex_lims.get("fore", [0.0, 1.9]) as Array
+	var hind_lim: Array = flex_lims.get("hind", [-1.9, 0.0]) as Array
+	var is_quad_g: bool = topology_id in ["equine", "ruminant", "canid_felid", "swine_bear"]
+	var wheelbase_half: float = float(gp.get("wheelbaseHalfM", 0.35))
+	var stance_half_w: float = float(gp.get("stanceHalfWidthM", 0.14))
+	var ny_eff: float = maxf(0.35, g_norm.y)
+	var pelv_slope_drop: float = minf(
+		maxf(0.0, wheelbase_half * (absf(-g_norm.z / ny_eff) - sin(absf(pelv_pitch_off))))
+		+ maxf(0.0, stance_half_w * (absf(-g_norm.x / ny_eff) - sin(absf(pelv_roll_off)))),
+		leg_len * 0.28
+	)
+
+	var bone_eulers: Dictionary = {}
+	var foot_states: Dictionary = {}
+	var contacts_out: Array = []
+	var min_since_lift: float = 1.0
+	var min_until_land: float = 1.0
+	var total_load: float = 0.0
+	var contact_ids: Array = gp.get("contacts", []) as Array
+
+	for cid_v: Variant in contact_ids:
+		var cid: String = str(cid_v)
+		var bsign: int = _ContactIkScript.resolve_canonical_bend_sign(topology_id, cid, _v2_topologies)
+		var flim: Array = fore_lim if cid.begins_with("F") else hind_lim
+		var start_p: float = float(phase_offs.get(cid, 0.0))
+		var q_p: float = fposmod(phase - start_p, 1.0)
+		var in_stance: bool = (not moving) or (q_p < duty)
+		var weight: float = 1.0 if not moving else (_smooth01(minf(q_p, duty - q_p) / 0.075) if in_stance else 0.0)
+		var u_f: float = (q_p / duty) if in_stance else ((q_p - duty) / maxf(1e-4, 1.0 - duty))
+		var arc: float = (2.0 * u_f - 1.0) if in_stance else (1.0 + 2.0 * ((1.0 - duty) * u_f - _smooth01(u_f)) / maxf(1e-4, duty))
+		var flex_f: float = 0.0 if in_stance else sin(PI * u_f)
+		min_since_lift = minf(min_since_lift, q_p - duty)
+		min_until_land = minf(min_until_land, 1.0 - q_p)
+		total_load += weight
+
+		var is_fore: bool = cid.begins_with("F")
+		var is_left: bool = cid.ends_with("L")
+		var side_sign: float = -1.0 if is_left else 1.0
+		var pair_sign: float = (1.0 if is_fore else -1.0) if is_quad_g else 0.0
+		var hip_x: float = side_sign * stance_half_w
+		var hip_z: float = pair_sign * wheelbase_half
+		var foot_z: float = hip_z - dir_sign * 0.5 * eff_stride * duty * drive * arc
+		var g_y_off: float = -(g_norm.x * hip_x + g_norm.z * foot_z) / ny_eff
+		var swing_lift: float = 0.0 if in_stance else (drive * swing_clear_m * flex_f)
+
+		var hip_elev: float = hip_z * sin(-pelv_pitch_off) + hip_x * sin(pelv_roll_off)
+		var slope_flex_mag: float = clampf((pelv_slope_drop + g_y_off - hip_elev) / maxf(0.05, leg_len), 0.0, 0.55) * 1.15
+		var ratio: float = eff_stride / maxf(0.05, leg_len)
+		var reach: float = drive * asin(minf(0.52, ratio * duty * 0.5))
+		var tscale: float = fore_tuck_scale if is_fore else hind_tuck_scale
+		var raw_bend: float = float(bsign) * (drive * tuck_gain * flex_f * tscale + slope_flex_mag)
+		var bend: float = clampf(raw_bend, float(flim[0]), float(flim[1]))
+
+		var upper_rx: float = dir_sign * reach * arc - 0.49 * bend - pelv_pitch_off
+		var upper_rz: float = -0.5 * pelv_roll_off
+		var u_bone: String = ("thigh.%s" % cid) if topology_id == "humanoid" else ("leg_%s_upper" % cid)
+		var l_bone: String = ("shin.%s" % cid) if topology_id == "humanoid" else ("leg_%s_lower" % cid)
+		var f_bone: String = ("foot.%s" % cid) if topology_id == "humanoid" else ("foot_%s" % cid)
+
+		bone_eulers[u_bone] = Vector3(upper_rx, 0.0, upper_rz)
+		bone_eulers[l_bone] = Vector3(bend, 0.0, 0.0)
+		var sblend: float = float(slope_tuning.get("footSlopeNormalBlend", 1.0)) * weight
+		var foot_rx: float = -slope_pitch * sblend - (pelv_pitch_off + upper_rx + bend)
+		var foot_rz: float = slope_roll * sblend - (pelv_roll_off + upper_rz)
+		bone_eulers[f_bone] = Vector3(foot_rx, 0.0, foot_rz)
+
+		foot_states[cid] = {
+			"touchdown_phase": start_p,
+			"local_phase": q_p,
+			"stance": in_stance,
+			"weight": weight,
+			"bend_sign": bsign,
+			"upper_rx_rad": upper_rx,
+			"lower_rx_rad": bend,
+		}
+		contacts_out.append({
+			"contact_id": cid,
+			"bone_name": f_bone,
+			"grounded": in_stance,
+			"weight": weight,
+			"target_world_m": Vector3(hip_x, g_y_off + swing_lift, foot_z),
+			"solved_world_m": Vector3(hip_x, g_y_off + swing_lift, foot_z),
+			"residual_m": 0.0,
+			"slip_m": 0.0,
+		})
+
+	# Restrained spine wave strictly capped by `maxSpinePitchRad` (<= 22 deg on sheep!)
+	var wave: float = cos(TAU * (phase - spine_wave_off))
+	var raw_flex: float = drive * spine_flex_rad * wave
+	var pelv_rx: float = -0.55 * raw_flex
+	var spine_rx: float = 0.35 * raw_flex
+	var torso_rx: float = raw_flex
+	var max_spine_rad: float = float(gp.get("maxSpinePitchRad", deg_to_rad(22.0)))
+	var cum_spine: float = absf(pelv_rx) + absf(spine_rx) + absf(torso_rx)
+	if cum_spine > max_spine_rad and cum_spine > 1e-8:
+		var sc: float = max_spine_rad / cum_spine
+		pelv_rx *= sc
+		spine_rx *= sc
+		torso_rx *= sc
+		cum_spine = absf(pelv_rx) + absf(spine_rx) + absf(torso_rx)
+
+	var transfer: float = drive * sin(TAU * phase) * lat_transfer_rad
+	var roll: float = drive * sin(TAU * (phase + 0.125)) * pelvis_roll_rad
+	bone_eulers["pelvis"] = Vector3(pelv_rx + pelv_pitch_off, transfer, -0.4 * roll + pelv_roll_off)
+	bone_eulers["spine"] = Vector3(spine_rx, -0.35 * transfer, 0.35 * roll)
+	var upper_trunk: String = "chest" if topology_id == "humanoid" else "torso"
+	bone_eulers[upper_trunk] = Vector3(torso_rx, -transfer, roll)
+
+	var head_counter: float = -0.35 * (pelv_rx + spine_rx + torso_rx) + drive * float(gp.get("headInertiaScale", 0.05)) * sin(TAU * phase)
+	bone_eulers["neck"] = Vector3(0.5 * head_counter, 0.0, 0.0)
+	bone_eulers["head"] = Vector3(0.5 * head_counter, 0.0, 0.0)
+
+	# Height-normalized vertical pelvis bounce strictly capped by `maxPelvisBounceHeightRatio * H` (<= 0.14*H on sheep!)
+	var in_susp: bool = moving and min_since_lift > 0.0 and min_until_land > 0.0
+	var raw_ballistic: float = (0.5 * _V2_GRAVITY_MPS2 * min_since_lift * min_until_land * drive * susp_lift_scale / pow(maxf(freq_hz, 0.6), 2.0)) if in_susp else 0.0
+	var avg_load: float = total_load / float(maxi(1, contact_ids.size()))
+	var raw_dip: float = (-stance_dip_ratio * body_h * drive * maxf(0.0, avg_load - 0.5) * 1.4) if moving else 0.0
+	var max_bounce_m: float = float(gp.get("maxPelvisBounceHeightRatio", 0.14)) * body_h
+	var clamped_lift: float = minf(raw_ballistic, max_bounce_m * 0.72)
+	var clamped_dip: float = maxf(raw_dip, -max_bounce_m * 0.28)
+	var pelv_dy: float = clamped_lift + clamped_dip - pelv_slope_drop
+
+	return {
+		"ok": true,
+		"activity_id": str(gspec.get("activityId", action_id)),
+		"root_delta_m": Vector3(0.0, pelv_dy, 0.0),
+		"bone_eulers_rad": bone_eulers,
+		"contacts": contacts_out,
+		"gait_diagnostics": {
+			"profile_id": str(gp.get("id", "")),
+			"gait": req_gait,
+			"phase": phase,
+			"duty_factor": duty,
+			"body_height_m": body_h,
+			"max_pelvis_bounce_height_ratio": float(gp.get("maxPelvisBounceHeightRatio", 0.14)),
+			"pelvis_dy_m": pelv_dy,
+			"cumulative_spine_pitch_rad": cum_spine,
+			"max_spine_pitch_rad": max_spine_rad,
+			"in_suspension": in_susp,
+			"feet": foot_states,
+		},
+	}
+
+
+# ============================================================================
+# Motion v2 Humanoid Combat Evaluator (from motion_program.v2.json `combatSets`)
+# ============================================================================
+
+func _v2_combat_accepts_weapon(cs: Dictionary, weapon_token: String) -> bool:
+	var norm: String = weapon_token.strip_edges().to_lower()
+	if str(cs.get("weaponClass", "")).to_lower() == norm:
+		return true
+	for acc_v: Variant in cs.get("acceptedWeaponClasses", []) as Array:
+		if str(acc_v).to_lower() == norm:
+			return true
+	return false
+
+
+func _v2_check_combat_capability(cs: Dictionary, topology_id: String, context: Dictionary) -> Dictionary:
+	var set_id: String = str(cs.get("setId", ""))
+	if topology_id != "humanoid":
+		return {"ok": false, "reject_reason": "TopologyNotAllowed", "detail": "Combat set '%s' requires humanoid topology" % set_id}
+
+	var layer_id: String = str(cs.get("layerId", "upper_combat_weapon"))
+	var excl: Variant = cs.get("exclusiveWithLayer", null)
+	var other_layers: Array = context.get("active_other_layers", []) as Array
+	if excl != null and not str(excl).is_empty() and other_layers.has(str(excl)):
+		return {
+			"ok": false,
+			"reject_reason": "LayerMutualExclusion",
+			"detail": "Layer '%s' is mutually exclusive with active layer '%s'" % [layer_id, str(excl)],
+		}
+
+	var eq: Dictionary = context.get("equipment", {}) as Dictionary
+	var dom_hand: String = str(eq.get("dominant_hand", "R")).strip_edges().to_upper()
+	var arm_l_ok: bool = bool(eq.get("arm_l_intact", true))
+	var arm_r_ok: bool = bool(eq.get("arm_r_intact", true))
+	var dom_ok: bool = arm_l_ok if dom_hand == "L" else arm_r_ok
+	var off_ok: bool = arm_r_ok if dom_hand == "L" else arm_l_ok
+
+	if bool(cs.get("requiresIntactDominantArm", true)) and not dom_ok:
+		return {"ok": false, "reject_reason": "BrokenOrMissingLimb", "detail": "dominant_arm broken"}
+	if bool(cs.get("requiresIntactOffhandArm", false)) and not off_ok:
+		var off_fb: String = "1h_sword" if (set_id == "hybrid_spellsword" and dom_ok) else ("unarmed" if (dom_ok and not bool(cs.get("requiresShield", false))) else "")
+		return {"ok": false, "reject_reason": "BrokenOrMissingLimb", "detail": "offhand_arm broken", "approved_fallback": off_fb}
+
+	if bool(cs.get("requiresMagicCapability", false)):
+		var sil_fb: String = str(cs.get("approvedSilencedFallback", "")) if cs.get("approvedSilencedFallback", null) != null else ""
+		if bool(eq.get("silenced", false)):
+			return {"ok": false, "reject_reason": "Silenced", "detail": "Caster is silenced", "approved_fallback": sil_fb}
+		if eq.has("can_cast_magic") and not bool(eq["can_cast_magic"]):
+			return {"ok": false, "reject_reason": "CannotCastMagic", "detail": "Actor lacks magic capability", "approved_fallback": sil_fb}
+
+	# Check weapon / shield equipment when explicitly supplied (preview mode with empty equipment defaults to set's own weaponClass)
+	if not eq.is_empty():
+		var wclass: String = str(eq.get("weapon_class", "")).strip_edges().to_lower()
+		if bool(cs.get("requiresShield", false)):
+			var has_sh: bool = bool(eq.get("has_shield", false)) or str(eq.get("offhand_class", "")).to_lower().contains("shield") or wclass.contains("shield")
+			if not has_sh:
+				return {"ok": false, "reject_reason": "MissingWeapon", "detail": "Missing required shield", "approved_fallback": "1h_sword" if not wclass.is_empty() else "unarmed"}
+		elif bool(cs.get("requiresWeaponEquipped", false)) and eq.has("weapon_class"):
+			if wclass.is_empty() or not _v2_combat_accepts_weapon(cs, wclass):
+				var dis_fb: String = str(cs.get("approvedDisarmFallback", "unarmed")) if cs.get("approvedDisarmFallback", null) != null else "unarmed"
+				return {"ok": false, "reject_reason": "MissingWeapon", "detail": "Weapon '%s' not accepted by '%s'" % [wclass, set_id], "approved_fallback": dis_fb}
+
+	return {"ok": true}
+
+
+func _v2_sample_combat_timeline_phase(cs: Dictionary, sim_ms: int, context: Dictionary) -> Dictionary:
+	if context.has("combat_phase"):
+		return {
+			"phase": str(context["combat_phase"]).strip_edges().to_lower(),
+			"phase_u": clampf(float(context.get("combat_phase_u", 0.5)), 0.0, 1.0),
+			"done": false,
+			"interrupted": str(context["combat_phase"]).to_lower() == "interrupted",
+		}
+	var tl: Dictionary = context.get("action_timeline", {}) as Dictionary
+	var td: Dictionary = cs.get("timingDefaultsMs", {}) as Dictionary
+	var start_ms: int = int(tl.get("start_ms", 0))
+	var w_ms: int = int(td.get("windupMs", 240))
+	var a_ms: int = int(td.get("activeMs", 180))
+	var r_ms: int = int(td.get("recoveryMs", 280))
+	var active_at: int = int(tl.get("active_at_ms", start_ms + w_ms))
+	var recover_at: int = int(tl.get("recover_at_ms", active_at + a_ms))
+	var end_ms: int = int(tl.get("end_ms", recover_at + r_ms))
+	var cancel_after: int = int(context.get("cancel_after_ms", td.get("cancelAfterMs", w_ms + a_ms + int(r_ms * 0.6))))
+	var cancelled: bool = bool(tl.get("cancelled", false)) or str(tl.get("phase", "")).to_lower() == "cancelled"
+
+	var t_eval: int = sim_ms
+	if tl.is_empty() and bool(context.get("loop_combat", false)) and end_ms > start_ms:
+		t_eval = start_ms + posmod(sim_ms - start_ms, end_ms - start_ms)
+
+	if cancelled:
+		var int_start: int = int(context.get("interrupt_started_ms", start_ms + int(tl.get("elapsed_ms", 0))))
+		var u_int: float = clampf(float(maxi(0, t_eval - int_start)) / 180.0, 0.0, 1.0)
+		return {"phase": "interrupted", "phase_u": u_int, "done": u_int >= 1.0, "interrupted": true}
+	if t_eval < active_at and active_at > start_ms:
+		return {"phase": "windup", "phase_u": clampf(float(t_eval - start_ms) / float(active_at - start_ms), 0.0, 1.0), "done": false, "interrupted": false}
+	if t_eval < recover_at and recover_at > active_at:
+		var au: float = clampf(float(t_eval - active_at) / float(recover_at - active_at), 0.0, 1.0)
+		if au < 0.5:
+			return {"phase": "active", "phase_u": clampf(au * 2.0, 0.0, 1.0), "done": false, "interrupted": false}
+		return {"phase": "release", "phase_u": clampf((au - 0.5) * 2.0, 0.0, 1.0), "done": false, "interrupted": false}
+	if t_eval < end_ms and end_ms > recover_at:
+		var cancel_at: int = mini(end_ms, clampi(start_ms + cancel_after, recover_at + 1, end_ms))
+		if t_eval < cancel_at and cancel_at > recover_at:
+			return {"phase": "recovery", "phase_u": clampf(float(t_eval - recover_at) / float(cancel_at - recover_at), 0.0, 1.0), "done": false, "interrupted": false}
+		return {"phase": "cancel_window", "phase_u": clampf(float(t_eval - cancel_at) / float(maxi(1, end_ms - cancel_at)), 0.0, 1.0), "done": false, "interrupted": false}
+	return {"phase": "cancel_window", "phase_u": 1.0, "done": true, "interrupted": false}
+
+
+func _v2_sample_combat_keyframe_bone(kfs: Dictionary, bone: String, phase: String, u: float, two_hand_ready: bool) -> Vector3:
+	var s: float = _smooth01(u)
+	var zero := Vector3.ZERO
+	var anchor: Vector3 = _v2_kf_vec(kfs, "cancel_window", bone) if two_hand_ready else zero
+	match phase:
+		"windup":
+			return anchor.lerp(_v2_kf_vec(kfs, "windup", bone), s)
+		"active":
+			return _v2_kf_vec(kfs, "windup", bone).lerp(_v2_kf_vec(kfs, "active", bone), s)
+		"release":
+			return _v2_kf_vec(kfs, "active", bone).lerp(_v2_kf_vec(kfs, "release", bone), s)
+		"recovery":
+			return _v2_kf_vec(kfs, "release", bone).lerp(_v2_kf_vec(kfs, "recovery", bone), s)
+		"cancel_window":
+			var from_v: Vector3 = _v2_kf_vec(kfs, "recovery", bone)
+			var mid_v: Vector3 = _v2_kf_vec(kfs, "cancel_window", bone)
+			if two_hand_ready:
+				return from_v.lerp(mid_v, s)
+			if u < 0.5:
+				return from_v.lerp(mid_v, _smooth01(u * 2.0))
+			return mid_v.lerp(zero, _smooth01((u - 0.5) * 2.0))
+		"interrupted":
+			return _v2_kf_vec(kfs, "interrupted", bone).lerp(anchor, s)
+		_:
+			return zero
+
+
+func _v2_kf_vec(kfs: Dictionary, phase: String, bone: String) -> Vector3:
+	var pdict: Variant = kfs.get(phase, null)
+	if pdict is Dictionary and (pdict as Dictionary).has(bone):
+		return _SkeletonPoseScript.vec3_from_variant((pdict as Dictionary)[bone], Vector3.ZERO)
+	return Vector3.ZERO
+
+
+func _v2_mirror_humanoid_bone(bone: String) -> String:
+	if bone.ends_with(".L"):
+		return bone.substr(0, bone.length() - 2) + ".R"
+	if bone.ends_with(".R"):
+		return bone.substr(0, bone.length() - 2) + ".L"
+	return bone
+
+
+func _v2_evaluate_combat(
+	token: String,
+	topology_id: String,
+	body_scale_profile: Dictionary,
+	sim_ms: int,
+	context: Dictionary,
+	pose_obj: SkeletonPose,
+	root_delta_m: Vector3,
+	local_rotations: Array[Quaternion],
+	actor_world_pos: Vector3,
+	actor_world_rot: Quaternion
+) -> Dictionary:
+	var eq: Dictionary = context.get("equipment", {}) as Dictionary
+	var initial_set: Dictionary = resolve_combat_set_v2(token, eq)
+	if initial_set.is_empty():
+		return {"ok": false, "reject_reason": "UnknownActivity", "detail": "Unknown combat set '%s'" % token}
+
+	var active_set: Dictionary = initial_set
+	var fallback_applied: bool = false
+	var fallback_reason: String = ""
+	var cap_chk: Dictionary = _v2_check_combat_capability(active_set, topology_id, context)
+	if not bool(cap_chk.get("ok", false)):
+		var fb_id: String = str(cap_chk.get("approved_fallback", ""))
+		if bool(context.get("allow_approved_fallback", false)) and not fb_id.is_empty() and _v2_combat_by_id.has(fb_id):
+			var fb_set: Dictionary = _v2_combat_by_id[fb_id] as Dictionary
+			var fb_chk: Dictionary = _v2_check_combat_capability(fb_set, topology_id, context)
+			if bool(fb_chk.get("ok", false)):
+				active_set = fb_set
+				fallback_applied = true
+				fallback_reason = str(cap_chk.get("reject_reason", ""))
+			else:
+				return cap_chk
+		else:
+			return cap_chk
+
+	var sampled: Dictionary = _v2_sample_combat_timeline_phase(active_set, sim_ms, context)
+	var c_phase: String = str(sampled["phase"])
+	var c_u: float = float(sampled["phase_u"])
+	var c_done: bool = bool(sampled["done"])
+
+	var dom_hand: String = str(eq.get("dominant_hand", "R")).strip_edges().to_upper()
+	var mirror_left: bool = (dom_hand == "L")
+	var layer_id: String = str(active_set.get("layerId", "upper_combat_weapon"))
+	var layer_spec: Dictionary = _v2_layer_masks.get(layer_id, {}) as Dictionary
+	var excluded_bones: Array = layer_spec.get("excludedBones", []) as Array
+	var bone_weights: Dictionary = layer_spec.get("boneWeights", {}) as Dictionary
+	var kfs: Dictionary = active_set.get("phaseKeyframes", {}) as Dictionary
+	var two_hand_ik: bool = bool(active_set.get("requiresSecondaryGripIk", false))
+	var hunch_rad: float = float(body_scale_profile.get("forwardHunchRad", 0.0))
+	var girth_abd: float = float(body_scale_profile.get("girthAbductionRad", 0.0))
+	var scale_blend: float = _smooth01(c_u) if c_phase == "windup" else (1.0 if c_phase in ["active", "release"] else (1.0 - 0.4 * _smooth01(c_u)))
+
+	var rom_clamped: Array[String] = []
+	var combat_eulers: Dictionary = {}
+
+	if not c_done:
+		for cbone: String in _V2_HUMANOID_COMBAT_BONES_20:
+			if excluded_bones.has(cbone):
+				continue
+			var lbone: String = _v2_mirror_humanoid_bone(cbone) if mirror_left else cbone
+			var ang: Vector3 = _v2_sample_combat_keyframe_bone(kfs, lbone, c_phase, c_u, two_hand_ik)
+			if lbone == "spine" or lbone == "chest":
+				ang.x += hunch_rad * 0.5 * scale_blend
+			elif lbone == "upperArm.R":
+				ang.z += girth_abd * scale_blend
+			elif lbone == "upperArm.L":
+				ang.z -= girth_abd * scale_blend
+			if mirror_left:
+				ang.y = -ang.y
+				ang.z = -ang.z
+			# Enforce forward-only elbow flexion (bendSign = -1) & positive-only knee flexion (bendSign = +1)
+			if cbone == "forearm.L" or cbone == "forearm.R":
+				var c_ex: float = clampf(ang.x, _V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD)
+				if absf(c_ex - ang.x) > 1e-5:
+					rom_clamped.append(cbone)
+				ang.x = c_ex
+			elif cbone == "shin.L" or cbone == "shin.R":
+				var c_kx: float = clampf(ang.x, _V2_KNEE_RX_MIN_RAD, _V2_KNEE_RX_MAX_RAD)
+				if absf(c_kx - ang.x) > 1e-5:
+					rom_clamped.append(cbone)
+				ang.x = c_kx
+			combat_eulers[cbone] = ang
+
+			var slot: int = pose_obj.find_bone_slot(cbone)
+			if slot >= 0:
+				var bind_q: Quaternion = pose_obj.get_bind_bone(slot)["bind_local_rot"] as Quaternion
+				var target_q: Quaternion = _SkeletonPoseScript.normalize_quat_canonical(bind_q * _SkeletonPoseScript.euler_vec_to_quat(ang))
+				var bw: float = float(bone_weights.get(cbone, 1.0)) if not bone_weights.is_empty() else 1.0
+				local_rotations[slot] = _SkeletonPoseScript.quat_slerp_shortest(local_rotations[slot], target_q, clampf(bw, 0.0, 1.0))
+
+	# Analytic 2-bone secondary grip / bowstring IK (`bendSign = -1` elbow pole)
+	var sidecar: Dictionary = active_set.get("weaponSidecar", {}) as Dictionary
+	var primary_sock: String = str(sidecar.get("primaryGrip", "grip.R"))
+	if mirror_left:
+		primary_sock = _v2_mirror_humanoid_bone(primary_sock)
+	var primary_hand_bone: String = "hand.L" if primary_sock.ends_with(".L") else "hand.R"
+	var offhand_is_left: bool = (primary_hand_bone == "hand.R")
+	var hand_grip_len: float = float(body_scale_profile.get("handGripLenM", 0.07))
+	var arm_reach: float = float(body_scale_profile.get("upperArmLenM", 0.30)) + float(body_scale_profile.get("forearmLenM", 0.27)) + hand_grip_len
+	var arm_scale: float = arm_reach / 0.64
+
+	var secondary_contact: Dictionary = {}
+	var sec_res_m: float = 0.0
+	var fk_pre_ik: Dictionary = pose_obj.compute_fk(root_delta_m, local_rotations, actor_world_pos, actor_world_rot)
+	var ph_slot: int = pose_obj.find_bone_slot(primary_hand_bone)
+	var primary_grip_w: Vector3 = Vector3.ZERO
+	var primary_hand_rot: Quaternion = Quaternion.IDENTITY
+	if ph_slot >= 0:
+		primary_hand_rot = (fk_pre_ik["rotations"] as Array)[ph_slot] as Quaternion
+		primary_grip_w = ((fk_pre_ik["positions"] as Array)[ph_slot] as Vector3) + (primary_hand_rot * Vector3(0.0, -hand_grip_len, 0.0))
+
+	var engage_sec_ik: bool = (not c_done) and two_hand_ik and bool(eq.get("arm_l_intact", true)) and bool(eq.get("arm_r_intact", true))
+	var sec_ik_spec: Dictionary = {}
+	if engage_sec_ik and ph_slot >= 0:
+		var local_off: Vector3 = _v2_sample_secondary_grip_offset(sidecar, c_phase, c_u)
+		var scaled_off := Vector3((-local_off.x if mirror_left else local_off.x) * arm_scale, local_off.y * arm_scale, local_off.z * arm_scale)
+		sec_ik_spec = {
+			"primary_hand_bone": primary_hand_bone,
+			"offhand_is_left": offhand_is_left,
+			"grip_mode": str(active_set.get("grip", "2h")),
+			"secondary_grip_id": str(sidecar.get("secondaryGrip", "grip.secondary")),
+			"scaled_off": scaled_off,
+		}
+
+	var tip_off: Vector3 = _SkeletonPoseScript.vec3_from_variant(sidecar.get("tipOffsetLocalM", [0.0, 0.0, 0.8]))
+	var scaled_tip := Vector3((-tip_off.x if mirror_left else tip_off.x) * arm_scale, tip_off.y * arm_scale, tip_off.z * arm_scale)
+	var weapon_tip_w: Vector3 = primary_grip_w + (primary_hand_rot * scaled_tip)
+
+	var out_events: Array[Dictionary] = []
+	for ev_v: Variant in active_set.get("phaseEvents", []) as Array:
+		if ev_v is Dictionary and str((ev_v as Dictionary).get("phase", "")) == c_phase:
+			out_events.append({
+				"kind": str((ev_v as Dictionary).get("kind", "")),
+				"sim_ms": sim_ms,
+				"channel": str((ev_v as Dictionary).get("channel", layer_id)),
+				"payload": str((ev_v as Dictionary).get("payload", "")),
+			})
+
+	var inv_det: bool = false
+	for eb: String in ["forearm.L", "forearm.R"]:
+		if combat_eulers.has(eb) and (combat_eulers[eb] as Vector3).x > _V2_ELBOW_RX_MAX_RAD + 1e-4:
+			inv_det = true
+
+	return {
+		"ok": true,
+		"set_id": str(active_set.get("setId", token)),
+		"activity_id": str(active_set.get("activityId", token)),
+		"layer_id": layer_id,
+		"delivery": str(active_set.get("delivery", "physical")),
+		"grip": str(active_set.get("grip", "1h")),
+		"phase": c_phase,
+		"phase_u": c_u,
+		"done": c_done,
+		"interrupted": bool(sampled["interrupted"]),
+		"fallback_applied": fallback_applied,
+		"fallback_reason": fallback_reason,
+		"primary_grip_socket": primary_sock,
+		"primary_grip_world_m": primary_grip_w,
+		"weapon_tip_world_m": weapon_tip_w,
+		"secondary_grip_residual_m": sec_res_m,
+		"secondary_grip_contact": secondary_contact,
+		"has_secondary_grip_ik_request": not sec_ik_spec.is_empty(),
+		"secondary_grip_ik_spec": sec_ik_spec,
+		"rom_clamped_bones": rom_clamped,
+		"inversion_detected": inv_det,
+		"events": out_events,
+		"bone_eulers_rad": combat_eulers,
+	}
+
+
+func _v2_solve_combat_secondary_grip_ik_stage6(
+	combat_eval: Dictionary,
+	body_scale_profile: Dictionary,
+	pose_obj: SkeletonPose,
+	root_delta_m: Vector3,
+	local_rotations: Array[Quaternion],
+	actor_world_pos: Vector3,
+	actor_world_rot: Quaternion
+) -> Dictionary:
+	var spec: Dictionary = combat_eval.get("secondary_grip_ik_spec", {}) as Dictionary
+	if spec.is_empty():
+		return {"ok": false}
+	var primary_hand_bone: String = str(spec.get("primary_hand_bone", "hand.R"))
+	var offhand_is_left: bool = bool(spec.get("offhand_is_left", true))
+	var grip_mode: String = str(spec.get("grip_mode", "2h"))
+	var scaled_off: Vector3 = spec.get("scaled_off", Vector3.ZERO) as Vector3
+	var hand_grip_len: float = float(body_scale_profile.get("handGripLenM", 0.07))
+
+	var fk_cur: Dictionary = pose_obj.compute_fk(root_delta_m, local_rotations, actor_world_pos, actor_world_rot)
+	var ph_slot: int = pose_obj.find_bone_slot(primary_hand_bone)
+	if ph_slot < 0:
+		return {"ok": false}
+	var p_rot: Quaternion = (fk_cur["rotations"] as Array)[ph_slot] as Quaternion
+	var p_grip_w: Vector3 = ((fk_cur["positions"] as Array)[ph_slot] as Vector3) + (p_rot * Vector3(0.0, -hand_grip_len, 0.0))
+	var target_w: Vector3 = p_grip_w + (p_rot * scaled_off)
+
+	var sh_b: String = "shoulder.L" if offhand_is_left else "shoulder.R"
+	var ua_b: String = "upperArm.L" if offhand_is_left else "upperArm.R"
+	var fa_b: String = "forearm.L" if offhand_is_left else "forearm.R"
+	var ha_b: String = "hand.L" if offhand_is_left else "hand.R"
+	var pole_local: Vector3 = Vector3(-0.36, -0.22, -0.90) if offhand_is_left else (Vector3(0.52, 0.28, -0.80) if grip_mode == "bow" else Vector3(0.36, -0.22, -0.90))
+
+	var sh_slot: int = pose_obj.find_bone_slot(sh_b)
+	var ua_slot: int = pose_obj.find_bone_slot(ua_b)
+	var fa_slot: int = pose_obj.find_bone_slot(fa_b)
+	var ha_slot: int = pose_obj.find_bone_slot(ha_b)
+	if sh_slot < 0 or ua_slot < 0 or fa_slot < 0 or ha_slot < 0:
+		return {"ok": false}
+
+	var sh_w_rot: Quaternion = (fk_cur["rotations"] as Array)[sh_slot] as Quaternion
+	var ua_w_pos: Vector3 = (fk_cur["positions"] as Array)[ua_slot] as Vector3
+	var l1_rig: float = (pose_obj.get_bind_bone(fa_slot)["pivot_local_m"] as Vector3).length()
+	var l2_rig: float = (pose_obj.get_bind_bone(ha_slot)["pivot_local_m"] as Vector3).length()
+	var l1_use: float = l1_rig if l1_rig > 0.05 else float(body_scale_profile.get("upperArmLenM", 0.30))
+	var l2_use: float = (l2_rig if l2_rig > 0.05 else float(body_scale_profile.get("forearmLenM", 0.27))) + hand_grip_len
+
+	var arm_ik: Dictionary = _v2_ik.solve_two_bone_arm_ik(ua_w_pos, sh_w_rot, target_w, l1_use, l2_use, pole_local)
+	if not bool(arm_ik.get("ok", false)):
+		return {"ok": false}
+
+	var ua_bind_q: Quaternion = pose_obj.get_bind_bone(ua_slot)["bind_local_rot"] as Quaternion
+	var fa_bind_q: Quaternion = pose_obj.get_bind_bone(fa_slot)["bind_local_rot"] as Quaternion
+	var ha_bind_q: Quaternion = pose_obj.get_bind_bone(ha_slot)["bind_local_rot"] as Quaternion
+	var elbow_rx: float = clampf(float(arm_ik["elbow_rx_rad"]), _V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD)
+	local_rotations[ua_slot] = _SkeletonPoseScript.normalize_quat_canonical(ua_bind_q * (arm_ik["upper_local_rot"] as Quaternion))
+	local_rotations[fa_slot] = _SkeletonPoseScript.normalize_quat_canonical(fa_bind_q * _SkeletonPoseScript.euler_xyz_to_quat(elbow_rx, 0.0, 0.0))
+	local_rotations[ha_slot] = ha_bind_q
+
+	var sec_res_m: float = float(arm_ik["residual_m"])
+	return {
+		"ok": true,
+		"residual_m": sec_res_m,
+		"contact": {
+			"contact_id": str(spec.get("secondary_grip_id", "grip.secondary")),
+			"kind": "offhand_grip",
+			"bone_name": ha_b,
+			"grounded": sec_res_m <= 0.001,
+			"weight": 1.0,
+			"target_world_m": target_w,
+			"solved_world_m": target_w,
+			"residual_m": sec_res_m,
+			"slip_m": 0.0,
+		},
+	}
+
+
+func _v2_sample_secondary_grip_offset(sidecar: Dictionary, phase: String, u: float) -> Vector3:
+	var base_v: Vector3 = _SkeletonPoseScript.vec3_from_variant(sidecar.get("secondaryGripOffsetLocalM", Vector3.ZERO))
+	var by_phase: Variant = sidecar.get("secondaryGripOffsetByPhase", null)
+	if not (by_phase is Dictionary) or (by_phase as Dictionary).is_empty():
+		return base_v
+	var bp: Dictionary = by_phase as Dictionary
+	var s: float = _smooth01(u)
+	var prev_key: String = "cancel_window"
+	match phase:
+		"windup":
+			prev_key = "cancel_window"
+		"active":
+			prev_key = "windup"
+		"release":
+			prev_key = "active"
+		"recovery":
+			prev_key = "release"
+		"cancel_window":
+			prev_key = "recovery"
+		"interrupted":
+			var a_i: Vector3 = _SkeletonPoseScript.vec3_from_variant(bp.get("interrupted", base_v), base_v)
+			var b_i: Vector3 = _SkeletonPoseScript.vec3_from_variant(bp.get("cancel_window", base_v), base_v)
+			return a_i.lerp(b_i, s)
+	var a_v: Vector3 = _SkeletonPoseScript.vec3_from_variant(bp.get(prev_key, base_v), base_v)
+	var b_v: Vector3 = _SkeletonPoseScript.vec3_from_variant(bp.get(phase, base_v), base_v)
+	return a_v.lerp(b_v, s)
+
+
+# ============================================================================
+# Motion v2 Shared Pipeline Helpers (ROM Table, Euler Deltas, Additive, Stage 10)
+# ============================================================================
+
+func _v2_apply_euler_deltas_to_rotations(
+	pose_obj: SkeletonPose,
+	local_rotations: Array[Quaternion],
+	euler_map: Dictionary,
+	weight: float = 1.0
+) -> void:
+	var w: float = clampf(weight, 0.0, 1.0)
+	var multi_neck_sum := Vector3.ZERO
+	var multi_neck_found: bool = false
+	var any_multi_neck_bound: bool = false
+	for k_v: Variant in euler_map.keys():
+		var k: String = str(k_v)
+		var ev: Vector3 = _SkeletonPoseScript.vec3_from_variant(euler_map[k_v], Vector3.ZERO)
+		var slot: int = pose_obj.find_bone_slot(k)
+		if slot >= 0:
+			if k.begins_with("neck_"):
+				any_multi_neck_bound = true
+			var bind_q: Quaternion = pose_obj.get_bind_bone(slot)["bind_local_rot"] as Quaternion
+			var dq: Quaternion = _SkeletonPoseScript.euler_vec_to_quat(ev)
+			var target_q: Quaternion = _SkeletonPoseScript.normalize_quat_canonical(bind_q * dq)
+			local_rotations[slot] = _SkeletonPoseScript.quat_slerp_shortest(local_rotations[slot], target_q, w)
+		elif k.begins_with("neck_"):
+			multi_neck_sum += ev
+			multi_neck_found = true
+	# If species uses multi-bone neck_0..N but target rig has a single `neck` bone, distribute cleanly.
+	if multi_neck_found and not any_multi_neck_bound and not euler_map.has("neck"):
+		var n_slot: int = pose_obj.find_bone_slot("neck")
+		if n_slot >= 0:
+			var clamped_n := Vector3(clampf(multi_neck_sum.x, -0.75, 0.85), clampf(multi_neck_sum.y, -0.95, 0.95), clampf(multi_neck_sum.z, -0.40, 0.40))
+			var bind_nq: Quaternion = pose_obj.get_bind_bone(n_slot)["bind_local_rot"] as Quaternion
+			local_rotations[n_slot] = _SkeletonPoseScript.normalize_quat_canonical(bind_nq * _SkeletonPoseScript.euler_vec_to_quat(clamped_n))
+
+
+func _v2_apply_additive_overlay(pose_obj: SkeletonPose, local_rotations: Array[Quaternion], additive_map: Dictionary) -> void:
+	for k_v: Variant in additive_map.keys():
+		var k: String = str(k_v)
+		var slot: int = pose_obj.find_bone_slot(k)
+		if slot < 0:
+			continue
+		var b_rec: Dictionary = pose_obj.get_bind_bone(slot)
+		if _SkeletonPoseScript.is_facial_bone(str(b_rec["name"])) or _SkeletonPoseScript.is_facial_bone(str(b_rec["canonical_name"])):
+			continue
+		var raw_v: Variant = additive_map[k_v]
+		var add_q: Quaternion = _SkeletonPoseScript.euler_vec_to_quat(raw_v as Vector3) if (raw_v is Vector3) else _SkeletonPoseScript.xyzw_to_quat(raw_v)
+		local_rotations[slot] = _SkeletonPoseScript.normalize_quat_canonical(local_rotations[slot] * add_q)
+
+
+func _v2_build_rom_limits_for_rig(
+	pose_obj: SkeletonPose,
+	topology_id: String,
+	species_profile: Dictionary,
+	is_combat: bool = false
+) -> Dictionary:
+	var limits: Dictionary = {}
+	var topo_spec: Dictionary = _v2_topologies.get(topology_id, {}) as Dictionary
+	var topo_ov: Dictionary = _v2_rom_topology_overrides.get(topology_id, {}) as Dictionary
+
+	# 1. Base ROM from `romConstraints.joints` + `perTopologyOverrides`
+	for i: int in range(pose_obj.get_bone_count()):
+		var b_rec: Dictionary = pose_obj.get_bind_bone(i)
+		var bname: String = str(b_rec["name"])
+		var cname: String = str(b_rec["canonical_name"])
+		# Wrists (`hand.L` / `hand.R`) are 3-DOF joints, NOT unidirectional elbow hinges!
+		if cname == "hand.L" or cname == "hand.R":
+			var wrist_entry: Dictionary = {
+				"rx": [-1.15, 1.15],
+				"ry": [-0.95, 0.95],
+				"rz": [-0.95, 0.95],
+				"unidirectional_lock": "",
+				"flexion_axis": Vector3(1.0, 0.0, 0.0),
+			}
+			limits[bname] = wrist_entry
+			limits[cname] = wrist_entry
+			continue
+		var rkey: String = str(_v2_canonical_rom_keys.get(cname, _v2_canonical_rom_keys.get(bname, "")))
+		if rkey.is_empty() or not _v2_rom_joints.has(rkey):
+			continue
+		var base_j: Dictionary = (_v2_rom_joints[rkey] as Dictionary).duplicate(true)
+		if topo_ov.has(rkey) and topo_ov[rkey] is Dictionary:
+			var ov_j: Dictionary = topo_ov[rkey] as Dictionary
+			for ok_v: Variant in ov_j.keys():
+				base_j[ok_v] = ov_j[ok_v]
+		var is_left_joint: bool = cname.ends_with(".L") or cname.contains("_L") or bname.ends_with("_L")
+		var is_right_joint: bool = cname.ends_with(".R") or cname.contains("_R") or bname.ends_with("_R")
+		var rz_lim: Variant = base_j.get("rz", [-PI, PI])
+		if is_left_joint and base_j.has("rzL") and base_j["rzL"] is Array:
+			rz_lim = base_j["rzL"]
+		elif is_right_joint and base_j.has("rzR") and base_j["rzR"] is Array:
+			rz_lim = base_j["rzR"]
+		var ulock_raw: Variant = base_j.get("unidirectionalLock", "")
+		var ulock_str: String = str(ulock_raw) if ulock_raw != null else ""
+		var entry: Dictionary = {
+			"rx": base_j.get("rx", [-PI, PI]),
+			"ry": base_j.get("ry", [-PI, PI]),
+			"rz": rz_lim,
+			"unidirectional_lock": ulock_str,
+			"flexion_axis": Vector3(1.0, 0.0, 0.0),
+		}
+		if base_j.has("bendRad") and base_j["bendRad"] != null:
+			entry["bend_cone_rad"] = float(base_j["bendRad"])
+		limits[bname] = entry
+		if not cname.is_empty():
+			limits[cname] = entry
+
+	# 1b. Humanoid combat spherical shoulder & torso mobility envelope (mirrors Rust combat.rs::clamp_humanoid_bone_rom)
+	if is_combat and topology_id == "humanoid":
+		var combat_overrides: Dictionary = {
+			"pelvis": {"rx": [-0.65, 0.75], "ry": [-1.05, 1.05], "rz": [-0.45, 0.45]},
+			"spine": {"rx": [-0.55, 0.65], "ry": [-0.85, 0.85], "rz": [-0.45, 0.45]},
+			"chest": {"rx": [-0.65, 0.75], "ry": [-1.05, 1.05], "rz": [-0.50, 0.50]},
+			"neck": {"rx": [-0.65, 0.65], "ry": [-0.95, 0.95], "rz": [-0.45, 0.45]},
+			"head": {"rx": [-0.70, 0.70], "ry": [-1.10, 1.10], "rz": [-0.45, 0.45]},
+			"shoulder.L": {"rx": [-0.65, 0.65], "ry": [-0.65, 0.65], "rz": [-0.65, 0.65]},
+			"shoulder.R": {"rx": [-0.65, 0.65], "ry": [-0.65, 0.65], "rz": [-0.65, 0.65]},
+			"upperArm.L": {"rx": [-2.85, 1.15], "ry": [-1.65, 1.65], "rz": [-1.65, 1.65]},
+			"upperArm.R": {"rx": [-2.85, 1.15], "ry": [-1.65, 1.65], "rz": [-1.65, 1.65]},
+			"forearm.L": {"rx": [_V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD], "ry": [-0.95, 0.95], "rz": [-0.65, 0.65], "unidirectional_lock": "negative_only"},
+			"forearm.R": {"rx": [_V2_ELBOW_RX_MIN_RAD, _V2_ELBOW_RX_MAX_RAD], "ry": [-0.95, 0.95], "rz": [-0.65, 0.65], "unidirectional_lock": "negative_only"},
+		}
+		for ck_v: Variant in combat_overrides.keys():
+			var ck: String = str(ck_v)
+			var co: Dictionary = (combat_overrides[ck_v] as Dictionary).duplicate(true)
+			co["flexion_axis"] = Vector3(1.0, 0.0, 0.0)
+			if not co.has("unidirectional_lock"):
+				co["unidirectional_lock"] = ""
+			limits[ck] = co
+			var c_slot: int = pose_obj.find_bone_slot(ck)
+			if c_slot >= 0:
+				limits[str(pose_obj.get_bind_bone(c_slot)["name"])] = co
+
+	# 2. Authoritative hinge `bendSign` & `flexionRangeRad` from `rigTopologies[topology_id].limbs`
+	for limb_v: Variant in topo_spec.get("limbs", []) as Array:
+		if not (limb_v is Dictionary):
+			continue
+		var limb: Dictionary = limb_v as Dictionary
+		var lbones: Array = limb.get("bones", []) as Array
+		var bsign: int = int(limb.get("bendSign", 0))
+		if lbones.size() >= 2 and bsign != 0:
+			var hinge_name: String = str(lbones[1])
+			var f_axis: Vector3 = _SkeletonPoseScript.vec3_from_variant(limb.get("flexionAxis", [1.0, 0.0, 0.0]), Vector3(1.0, 0.0, 0.0))
+			var f_range: Array = limb.get("flexionRangeRad", [0.0, 2.30] if bsign > 0 else [-2.35, 0.0]) as Array
+			var h_entry: Dictionary = (limits.get(hinge_name, {}) as Dictionary).duplicate(true)
+			h_entry["flexion_axis"] = f_axis
+			h_entry["unidirectional_lock"] = "positive_only" if bsign > 0 else "negative_only"
+			if absf(f_axis.z) > 0.9:
+				h_entry["rz"] = f_range
+			else:
+				h_entry["rx"] = f_range
+			h_entry.erase("bend_cone_rad")
+			limits[hinge_name] = h_entry
+			var h_slot: int = pose_obj.find_bone_slot(hinge_name)
+			if h_slot >= 0:
+				limits[str(pose_obj.get_bind_bone(h_slot)["name"])] = h_entry
+
+	# 3. Species-calibrated limb & neck ROM bounds from `species_profiles.json`
+	if not species_profile.is_empty():
+		for lc_v: Variant in species_profile.get("limbChains", []) as Array:
+			if not (lc_v is Dictionary):
+				continue
+			var lc: Dictionary = lc_v as Dictionary
+			var lb: Array = lc.get("bones", []) as Array
+			var lrs: Array = lc.get("limitsRad", []) as Array
+			for idx: int in range(mini(lb.size(), lrs.size())):
+				var bn: String = str(lb[idx])
+				var lr: Dictionary = lrs[idx] as Dictionary
+				var sp_entry: Dictionary = (limits.get(bn, {}) as Dictionary).duplicate(true)
+				if lr.has("rx"):
+					sp_entry["rx"] = lr["rx"]
+				if lr.has("ry"):
+					sp_entry["ry"] = lr["ry"]
+				if lr.has("rz"):
+					sp_entry["rz"] = lr["rz"]
+				sp_entry.erase("bend_cone_rad")
+				limits[bn] = sp_entry
+				var b_slot: int = pose_obj.find_bone_slot(bn)
+				if b_slot >= 0:
+					limits[str(pose_obj.get_bind_bone(b_slot)["name"])] = sp_entry
+		var nc: Dictionary = species_profile.get("neckChain", {}) as Dictionary
+		var nb_arr: Array = nc.get("bones", []) as Array
+		for nb_v: Variant in nb_arr:
+			var nbn: String = str(nb_v)
+			var n_entry: Dictionary = (limits.get(nbn, {}) as Dictionary).duplicate(true)
+			if nc.has("maxPitchRadPerBone"):
+				n_entry["rx"] = nc["maxPitchRadPerBone"]
+			if nc.has("maxYawRadPerBone"):
+				n_entry["ry"] = nc["maxYawRadPerBone"]
+			n_entry.erase("bend_cone_rad")
+			limits[nbn] = n_entry
+
+	return limits
+
+
+func _v2_compute_secondary_follows(
+	pose_obj: SkeletonPose,
+	fk_committed: Dictionary,
+	combat_eval: Dictionary,
+	body_scale_profile: Dictionary
+) -> Dictionary:
+	var out: Dictionary = {}
+	var by_canon: Dictionary = fk_committed.get("by_canonical", {}) as Dictionary
+	var by_name: Dictionary = fk_committed.get("by_name", {}) as Dictionary
+	if by_canon.has("head") or by_name.has("head"):
+		var h_tf: Dictionary = by_canon.get("head", by_name.get("head", {})) as Dictionary
+		out["head_eye"] = {
+			"parent_bone": str(h_tf.get("name", "head")),
+			"world_position_m": h_tf.get("position_m", Vector3.ZERO),
+			"world_rotation": _SkeletonPoseScript.quat_to_xyzw(h_tf.get("rotation", Quaternion.IDENTITY) as Quaternion),
+		}
+	if not combat_eval.is_empty():
+		var grip_len: float = float(body_scale_profile.get("handGripLenM", 0.07))
+		var p_sock: String = str(combat_eval.get("primary_grip_socket", "grip.R"))
+		var p_hand: String = "hand.L" if p_sock.ends_with(".L") else "hand.R"
+		var p_slot: int = pose_obj.find_bone_slot(p_hand)
+		if p_slot >= 0:
+			var p_pos: Vector3 = (fk_committed["positions"] as Array)[p_slot] as Vector3
+			var p_rot: Quaternion = (fk_committed["rotations"] as Array)[p_slot] as Quaternion
+			out["primary_grip"] = {
+				"socket_id": p_sock,
+				"parent_bone": str(pose_obj.get_bind_bone(p_slot)["name"]),
+				"world_position_m": p_pos + (p_rot * Vector3(0.0, -grip_len, 0.0)),
+				"world_rotation": _SkeletonPoseScript.quat_to_xyzw(p_rot),
+			}
+		out["weapon_tip_world_m"] = combat_eval.get("weapon_tip_world_m", Vector3.ZERO)
+		if combat_eval.has("secondary_grip_solved_world_m"):
+			out["secondary_grip_world_m"] = combat_eval["secondary_grip_solved_world_m"]
+	return out

@@ -7,8 +7,15 @@
 //! 8 extension anchors, and dedicated hair-vs-headwear separation.
 
 pub mod appearance;
+pub mod body_cage;
+pub mod clearance;
 pub mod diversity;
+pub mod fit;
 pub mod generator;
+pub mod identity_store;
+pub mod loadout;
+pub mod migration;
+pub mod transactions;
 pub mod types;
 
 pub use types::*;

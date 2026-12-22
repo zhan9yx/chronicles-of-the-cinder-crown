@@ -1,0 +1,590 @@
+{
+  "schemaVersion": 2,
+  "catalogVersion": "2026.12.22-ac19",
+  "ownerWp": "WP-AC19",
+  "raceId": "c2_rc_race_steppe_nomad_human",
+  "rigVersion": "avatar20_face5_v2",
+  "voxelSizeMeters": 0.01,
+  "supportedBodyBuilds": ["petite", "standard", "stout", "tall"],
+  "scaleTiers": [0.88, 1.0, 1.14],
+  "bodyModule": "src/avatar/SteppeNomadBody.js",
+  "standaloneShowcaseModule": "src/content/packs/races_classes/standalone/race_steppe_nomad_human.js",
+  "description": "Declarative manifest for user-approved Steppe Nomad Plan A Classic Deel (steppe_deel_a) and Plan B Falconer Light Armor (steppe_falconer_b) modular wearables, cross-referenced to data/characters/cultural_wardrobes.json and data/characters/palette_sets.json.",
+  "outfitPresets": {
+    "steppe_deel_a": {
+      "outfitId": "steppe_deel_a",
+      "plan": "A",
+      "label": "Classic Steppe Deel",
+      "labelZh": "经典金帐游牧袍",
+      "silhouetteTag": "steppe_deel_classic",
+      "culturalWardrobeRef": "steppe_deel_a",
+      "modulePath": "src/avatar/SteppeNomadDeel.js",
+      "isDefaultShowcase": true,
+      "pieces": [
+        "steppe_deel_coat_a",
+        "steppe_deel_sash_a",
+        "steppe_deel_hat_a",
+        "steppe_deel_boots_a",
+        "steppe_deel_bracers_a"
+      ],
+      "optionalPieces": [
+        "steppe_deel_quiver_a"
+      ],
+      "defaultPaletteSetId": "steppe_blue",
+      "defaultDyePalette": {
+        "primary": "#264666",
+        "secondary": "#9b2c26",
+        "accent": "#dca846",
+        "metal": "#e0ae4b",
+        "leather": "#3a2417",
+        "fur": "#764c2d"
+      },
+      "defaultAppearanceRecipe": {
+        "facePresetId": "steppe_heroic_01",
+        "hairstyleId": "steppe_braid_03",
+        "eyebrowId": "straight_02",
+        "beardId": null,
+        "earHornAttachmentId": "human_default",
+        "skinToneHex": "#dca57c",
+        "hairColorHex": "#201916",
+        "eyeIrisHex": "#a16220"
+      },
+      "culturalWardrobeCrossRefs": [
+        "steppe_deel_inner",
+        "steppe_deel_outer",
+        "c2_ward_lower_steppe_embroidered_riding_trousers",
+        "steppe_deel_belt",
+        "steppe_deel_boots",
+        "steppe_fur_felt_hat",
+        "steppe_deel_accessories"
+      ]
+    },
+    "steppe_falconer_b": {
+      "outfitId": "steppe_falconer_b",
+      "plan": "B",
+      "label": "Falconer Light Armor",
+      "labelZh": "猎鹰骑手轻甲",
+      "silhouetteTag": "steppe_falconer_light",
+      "culturalWardrobeRef": "steppe_falconer_b",
+      "modulePath": "src/avatar/SteppeNomadFalconer.js",
+      "isDefaultShowcase": false,
+      "pieces": [
+        "steppe_falconer_brigandine_b",
+        "steppe_falconer_cloak_b",
+        "steppe_falconer_gauntlet_b",
+        "steppe_falconer_headband_b",
+        "steppe_falconer_boots_b",
+        "steppe_falconer_belt_b"
+      ],
+      "optionalPieces": [],
+      "defaultPaletteSetId": "steppe_umber",
+      "defaultDyePalette": {
+        "primary": "#7c4324",
+        "secondary": "#7a2722",
+        "accent": "#e7decb",
+        "metal": "#e2b14d",
+        "leather": "#2e1c12",
+        "fur": "#a89d8e"
+      },
+      "defaultAppearanceRecipe": {
+        "facePresetId": "steppe_heroic_01",
+        "hairstyleId": "steppe_braid_03",
+        "eyebrowId": "straight_02",
+        "beardId": null,
+        "earHornAttachmentId": "human_default",
+        "skinToneHex": "#dca57c",
+        "hairColorHex": "#201916",
+        "eyeIrisHex": "#a16220"
+      },
+      "culturalWardrobeCrossRefs": [
+        "steppe_falconer_inner",
+        "steppe_falconer_breeches",
+        "steppe_falconer_vest",
+        "steppe_falconer_bracers",
+        "steppe_falconer_boots",
+        "steppe_falconer_halfcape",
+        "steppe_falconer_cap"
+      ]
+    }
+  },
+  "wearablePieces": {
+    "steppe_deel_coat_a": {
+      "itemId": "steppe_deel_coat_a",
+      "planId": "steppe_deel_a",
+      "label": "Golden Tent Overlapping Deel Coat",
+      "labelZh": "金帐斜襟游牧长袍",
+      "modulePath": "src/avatar/SteppeNomadDeel.js",
+      "hostSlot": "upper_outfit",
+      "mountSlots": ["outer_top"],
+      "layer": 2,
+      "layerToken": "L2",
+      "shellOffsetMeters": 0.02,
+      "optTier": "G-OPT12",
+      "hasSplitSkirt": true,
+      "hasDynamicCloth": false,
+      "requiredBones": [
+        "pelvis",
+        "spine",
+        "chest",
+        "shoulder.L",
+        "shoulder.R",
+        "upperArm.L",
+        "upperArm.R",
+        "forearm.L",
+        "forearm.R",
+        "skirt_F",
+        "skirt_B"
+      ],
+      "requiredSockets": ["cape.root"],
+      "bodyMask": {
+        "coverageMask": ["CHEST", "BACK", "ABDOMEN", "PELVIS", "UPPER_ARM_L", "UPPER_ARM_R"],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": false,
+        "mountSlot": null,
+        "renderVariant": null,
+        "supportedVariants": [],
+        "hiddenHairRegions": [],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_deel_outer", "steppe_deel_inner"],
+      "expectedConnectedComponents": 1,
+      "clothParts": []
+    },
+    "steppe_deel_sash_a": {
+      "itemId": "steppe_deel_sash_a",
+      "planId": "steppe_deel_a",
+      "label": "Crimson-Gold Woven Waist Sash",
+      "labelZh": "朱金织锦腰带",
+      "modulePath": "src/avatar/SteppeNomadDeel.js",
+      "hostSlot": "waist_ornament",
+      "mountSlots": ["belt"],
+      "layer": 3,
+      "layerToken": "L3",
+      "shellOffsetMeters": 0.036,
+      "optTier": "G-OPT1",
+      "hasSplitSkirt": false,
+      "hasDynamicCloth": false,
+      "requiredBones": ["pelvis", "spine"],
+      "requiredSockets": ["pelvis", "belt.L", "belt.R"],
+      "bodyMask": {
+        "coverageMask": ["ABDOMEN"],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": false,
+        "mountSlot": null,
+        "renderVariant": null,
+        "supportedVariants": [],
+        "hiddenHairRegions": [],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_deel_belt", "steppe_deel_accessories"],
+      "expectedConnectedComponents": 1,
+      "clothParts": []
+    },
+    "steppe_deel_hat_a": {
+      "itemId": "steppe_deel_hat_a",
+      "planId": "steppe_deel_a",
+      "label": "Fox-Fur Brimmed Steppe Conical Cap",
+      "labelZh": "狐毛边圆毡帽",
+      "modulePath": "src/avatar/SteppeNomadDeel.js",
+      "hostSlot": "headwear_hat",
+      "mountSlots": ["hat"],
+      "layer": 2,
+      "layerToken": "L2",
+      "shellOffsetMeters": 0.024,
+      "optTier": "G-OPT1",
+      "hasSplitSkirt": false,
+      "hasDynamicCloth": false,
+      "requiredBones": ["head"],
+      "requiredSockets": ["head.crown"],
+      "bodyMask": {
+        "coverageMask": [],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": true,
+        "mountSlot": "hat",
+        "renderVariant": "hair.under_hat",
+        "supportedVariants": ["hair.under_hat", "hair.hidden_regions"],
+        "hiddenHairRegions": ["scalp_crown", "upper_crest_locks"],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_fur_felt_hat"],
+      "expectedConnectedComponents": 1,
+      "clothParts": []
+    },
+    "steppe_deel_boots_a": {
+      "itemId": "steppe_deel_boots_a",
+      "planId": "steppe_deel_a",
+      "label": "Upturned-Toe Steppe Riding Boots",
+      "labelZh": "翘尖草原骑马靴",
+      "modulePath": "src/avatar/SteppeNomadDeel.js",
+      "hostSlot": "footwear_shoes",
+      "mountSlots": ["foot.L", "foot.R"],
+      "layer": 2,
+      "layerToken": "L2",
+      "shellOffsetMeters": 0.02,
+      "optTier": "G-OPT1",
+      "hasSplitSkirt": false,
+      "hasDynamicCloth": false,
+      "requiredBones": ["shin.L", "foot.L", "shin.R", "foot.R"],
+      "requiredSockets": [],
+      "bodyMask": {
+        "coverageMask": ["SHIN_L", "SHIN_R", "FOOT_L", "FOOT_R"],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": false,
+        "mountSlot": null,
+        "renderVariant": null,
+        "supportedVariants": [],
+        "hiddenHairRegions": [],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_deel_boots"],
+      "expectedConnectedComponents": 2,
+      "clothParts": []
+    },
+    "steppe_deel_bracers_a": {
+      "itemId": "steppe_deel_bracers_a",
+      "planId": "steppe_deel_a",
+      "label": "Stitched Leather Archery Cuffs",
+      "labelZh": "缝线皮射艺护袖",
+      "modulePath": "src/avatar/SteppeNomadDeel.js",
+      "hostSlot": "gloves",
+      "mountSlots": ["bracer.L", "bracer.R"],
+      "layer": 3,
+      "layerToken": "L3",
+      "shellOffsetMeters": 0.036,
+      "optTier": "G-OPT1",
+      "hasSplitSkirt": false,
+      "hasDynamicCloth": false,
+      "requiredBones": ["forearm.L", "forearm.R"],
+      "requiredSockets": [],
+      "bodyMask": {
+        "coverageMask": ["FOREARM_L", "FOREARM_R"],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": false,
+        "mountSlot": null,
+        "renderVariant": null,
+        "supportedVariants": [],
+        "hiddenHairRegions": [],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_deel_outer"],
+      "expectedConnectedComponents": 2,
+      "clothParts": []
+    },
+    "steppe_deel_quiver_a": {
+      "itemId": "steppe_deel_quiver_a",
+      "planId": "steppe_deel_a",
+      "label": "Back-Slung Nomad Quiver and Baldric",
+      "labelZh": "斜挂游牧皮箭囊",
+      "modulePath": "src/avatar/SteppeNomadDeel.js",
+      "hostSlot": "cloak_backpiece",
+      "mountSlots": ["back_accessory"],
+      "layer": 4,
+      "layerToken": "L4",
+      "shellOffsetMeters": 0.06,
+      "optTier": "G-OPT1",
+      "hasSplitSkirt": false,
+      "hasDynamicCloth": false,
+      "requiredBones": ["chest", "spine"],
+      "requiredSockets": ["back.high", "back.low"],
+      "bodyMask": {
+        "coverageMask": [],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": false,
+        "mountSlot": null,
+        "renderVariant": null,
+        "supportedVariants": [],
+        "hiddenHairRegions": [],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_deel_accessories"],
+      "expectedConnectedComponents": 1,
+      "clothParts": []
+    },
+    "steppe_falconer_brigandine_b": {
+      "itemId": "steppe_falconer_brigandine_b",
+      "planId": "steppe_falconer_b",
+      "label": "Falconer Lamellar Scout Brigandine",
+      "labelZh": "猎鹰札甲游骑马甲",
+      "modulePath": "src/avatar/SteppeNomadFalconer.js",
+      "hostSlot": "upper_outfit",
+      "mountSlots": ["armor_chest"],
+      "layer": 3,
+      "layerToken": "L3",
+      "shellOffsetMeters": 0.035,
+      "optTier": "G-OPT1",
+      "hasSplitSkirt": false,
+      "hasDynamicCloth": false,
+      "requiredBones": [
+        "pelvis",
+        "spine",
+        "chest",
+        "shoulder.L",
+        "shoulder.R",
+        "upperArm.L",
+        "upperArm.R"
+      ],
+      "requiredSockets": ["cape.root"],
+      "bodyMask": {
+        "coverageMask": ["CHEST", "BACK", "ABDOMEN", "UPPER_ARM_L", "UPPER_ARM_R"],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": false,
+        "mountSlot": null,
+        "renderVariant": null,
+        "supportedVariants": [],
+        "hiddenHairRegions": [],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_falconer_vest", "steppe_falconer_inner"],
+      "expectedConnectedComponents": 1,
+      "clothParts": []
+    },
+    "steppe_falconer_cloak_b": {
+      "itemId": "steppe_falconer_cloak_b",
+      "planId": "steppe_falconer_b",
+      "label": "Wolf-Fur Mantled Asymmetric Wind Cloak",
+      "labelZh": "狼毛领半幅风斗篷",
+      "modulePath": "src/avatar/SteppeNomadFalconer.js",
+      "hostSlot": "cloak_backpiece",
+      "mountSlots": ["cape"],
+      "layer": 4,
+      "layerToken": "L4",
+      "shellOffsetMeters": 0.062,
+      "optTier": "G-OPT13",
+      "hasSplitSkirt": false,
+      "hasDynamicCloth": true,
+      "requiredBones": ["chest", "shoulder.L", "shoulder.R"],
+      "requiredSockets": ["cape.root"],
+      "bodyMask": {
+        "coverageMask": ["BACK"],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": false,
+        "mountSlot": null,
+        "renderVariant": null,
+        "supportedVariants": [],
+        "hiddenHairRegions": [],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_falconer_halfcape"],
+      "expectedConnectedComponents": 1,
+      "clothParts": [
+        {
+          "id": "steppe_falconer_wind_cloak_panel",
+          "socketId": "cape.root",
+          "anchorBones": ["chest", "shoulder.L"],
+          "anchorOffset": [-0.04, 0.04, -0.04],
+          "widthM": 0.44,
+          "heightM": 0.76,
+          "pinnedEdge": "top",
+          "gridSize": [8, 10],
+          "thicknessM": 0.016,
+          "minClearanceM": 0.036,
+          "maxBackwardPenetrationM": 0,
+          "collisionCapsules": ["chest", "upper_back", "pelvis", "shoulder.L", "thigh.L"],
+          "stiffness": 0.62,
+          "damping": 0.24,
+          "windDrag": 0.78,
+          "materialId": "fabric"
+        }
+      ]
+    },
+    "steppe_falconer_gauntlet_b": {
+      "itemId": "steppe_falconer_gauntlet_b",
+      "planId": "steppe_falconer_b",
+      "label": "Falconer Perch Gauntlet and Archer Bracer",
+      "labelZh": "驯鹰栖臂护手",
+      "modulePath": "src/avatar/SteppeNomadFalconer.js",
+      "hostSlot": "gloves",
+      "mountSlots": ["bracer.L", "bracer.R"],
+      "layer": 3,
+      "layerToken": "L3",
+      "shellOffsetMeters": 0.038,
+      "optTier": "G-OPT1",
+      "hasSplitSkirt": false,
+      "hasDynamicCloth": false,
+      "gloveStyle": "half_finger",
+      "requiredBones": ["forearm.L", "hand.L", "forearm.R", "hand.R"],
+      "requiredSockets": [],
+      "bodyMask": {
+        "coverageMask": ["FOREARM_L", "FOREARM_R"],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": false,
+        "mountSlot": null,
+        "renderVariant": null,
+        "supportedVariants": [],
+        "hiddenHairRegions": [],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_falconer_bracers"],
+      "expectedConnectedComponents": 2,
+      "clothParts": []
+    },
+    "steppe_falconer_headband_b": {
+      "itemId": "steppe_falconer_headband_b",
+      "planId": "steppe_falconer_b",
+      "label": "Braided Leather and Bronze Falconer Brow Circlet",
+      "labelZh": "编皮铜鹰额环羽饰",
+      "modulePath": "src/avatar/SteppeNomadFalconer.js",
+      "hostSlot": "headwear_hat",
+      "mountSlots": ["hat"],
+      "layer": 2,
+      "layerToken": "L2",
+      "shellOffsetMeters": 0.022,
+      "optTier": "G-OPT1",
+      "hasSplitSkirt": false,
+      "hasDynamicCloth": false,
+      "requiredBones": ["head"],
+      "requiredSockets": ["head.crown"],
+      "bodyMask": {
+        "coverageMask": [],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": true,
+        "mountSlot": "crown",
+        "renderVariant": "hair.default",
+        "supportedVariants": ["hair.default", "hair.under_hat"],
+        "hiddenHairRegions": [],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_falconer_cap"],
+      "expectedConnectedComponents": 1,
+      "clothParts": []
+    },
+    "steppe_falconer_boots_b": {
+      "itemId": "steppe_falconer_boots_b",
+      "planId": "steppe_falconer_b",
+      "label": "Strapped Lamellar Greave Riding Boots",
+      "labelZh": "绑带札片胫甲骑靴",
+      "modulePath": "src/avatar/SteppeNomadFalconer.js",
+      "hostSlot": "footwear_shoes",
+      "mountSlots": ["foot.L", "foot.R"],
+      "layer": 2,
+      "layerToken": "L2",
+      "shellOffsetMeters": 0.022,
+      "optTier": "G-OPT1",
+      "hasSplitSkirt": false,
+      "hasDynamicCloth": false,
+      "requiredBones": ["shin.L", "foot.L", "shin.R", "foot.R"],
+      "requiredSockets": [],
+      "bodyMask": {
+        "coverageMask": ["SHIN_L", "SHIN_R", "FOOT_L", "FOOT_R"],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": false,
+        "mountSlot": null,
+        "renderVariant": null,
+        "supportedVariants": [],
+        "hiddenHairRegions": [],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_falconer_boots"],
+      "expectedConnectedComponents": 2,
+      "clothParts": []
+    },
+    "steppe_falconer_belt_b": {
+      "itemId": "steppe_falconer_belt_b",
+      "planId": "steppe_falconer_b",
+      "label": "Scout Quiver and Falcon-Lure Harness Belt",
+      "labelZh": "斥候箭壶驯鹰腰带",
+      "modulePath": "src/avatar/SteppeNomadFalconer.js",
+      "hostSlot": "waist_ornament",
+      "mountSlots": ["belt"],
+      "layer": 3,
+      "layerToken": "L3",
+      "shellOffsetMeters": 0.038,
+      "optTier": "G-OPT1",
+      "hasSplitSkirt": false,
+      "hasDynamicCloth": false,
+      "requiredBones": ["pelvis", "spine"],
+      "requiredSockets": ["pelvis", "belt.L", "belt.R"],
+      "bodyMask": {
+        "coverageMask": ["PELVIS"],
+        "preserveMask": ["HEAD", "NECK", "HAND_L", "HAND_R"]
+      },
+      "hairCoexistence": {
+        "affectsHair": false,
+        "mountSlot": null,
+        "renderVariant": null,
+        "supportedVariants": [],
+        "hiddenHairRegions": [],
+        "mutatesRecipeHairstyleId": false
+      },
+      "paletteChannels": ["primary", "secondary", "accent", "metal", "leather"],
+      "culturalWardrobeCrossRefs": ["steppe_falconer_breeches", "steppe_falconer_vest"],
+      "expectedConnectedComponents": 1,
+      "clothParts": []
+    }
+  },
+  "regionalDyePalettes": {
+    "steppe_blue": {
+      "paletteSetId": "steppe_blue",
+      "primary": "#284c7a",
+      "secondary": "#9b2c26",
+      "accent": "#d9a441",
+      "metal": "#b8bfc9",
+      "leather": "#593b25"
+    },
+    "steppe_umber": {
+      "paletteSetId": "steppe_umber",
+      "primary": "#7d4b2d",
+      "secondary": "#459c94",
+      "accent": "#e2d4b7",
+      "metal": "#c49448",
+      "leather": "#4a301e"
+    },
+    "steppe_crimson": {
+      "paletteSetId": "steppe_crimson",
+      "primary": "#8c2c2c",
+      "secondary": "#264666",
+      "accent": "#dfb14c",
+      "metal": "#c89d4c",
+      "leather": "#523522"
+    },
+    "steppe_jade": {
+      "paletteSetId": "steppe_jade",
+      "primary": "#2f6b5d",
+      "secondary": "#8d3428",
+      "accent": "#e2d4b7",
+      "metal": "#b4bcc7",
+      "leather": "#614129"
+    },
+    "steppe_ochre": {
+      "paletteSetId": "steppe_ochre",
+      "primary": "#b57e32",
+      "secondary": "#263c5c",
+      "accent": "#e4c47a",
+      "metal": "#8c949e",
+      "leather": "#4d321f"
+    }
+  }
+}

@@ -138,17 +138,36 @@ function lowerToReach(frame,legs) {
   if (correction>eps) frame.move(down);
 }
 
-// Pick the anatomical flexion sign in the proximal parent's frame. Explicit
-// bendSign or avian/digitigrade preset takes precedence over geometry heuristics.
-function legacyPoleSign({chain,links,id,bendSign,preset}) {
+// Pick the anatomical flexion sign in the proximal parent's frame, unified with
+// `data/motion_library/v2/rig_topologies.json`:
+// - Quadruped foreleg carpus (FL, FR): +1 (poleLocal = [0, 0, +1], rx >= 0)
+// - Quadruped hindleg hock (BL, BR): -1 (poleLocal = [0, 0, -1], rx <= 0)
+// - Avian / digitigrade intertarsal (L, R): -1 (poleLocal = [0, 0, -1], rx <= 0)
+// - Humanoid knee (L, R): +1 (poleLocal = [0, 0, +1], rx >= 0)
+function resolveCanonicalBendSign({chain,links,id,bendSign,preset}) {
   if (bendSign===-1 || bendSign===1) return bendSign;
   if (preset==='avian' || preset==='digitigrade_biped') return -1;
+  if (preset==='humanoid') return 1;
+  if (typeof id==='string') {
+    if (id==='FL' || id==='FR' || id.startsWith('F')) return 1;
+    if (id==='BL' || id==='BR' || id.startsWith('B')) return -1;
+  }
   const [a,b]=links;
   const rest=a.z*(-b.y)-b.z*(-a.y);
-  let sign=Math.abs(rest)>eps ? Math.sign(rest) : id.startsWith('F') ? -1 : 1;
+  let sign=Math.abs(rest)>eps ? Math.sign(rest) : 1;
   if (chain[1].limits.rx[0]===0) sign=1;
   if (chain[1].limits.rx[1]===0) sign=-1;
   return sign;
+}
+
+function isLockedAnatomicalPole({bendSign,preset,id}) {
+  if (bendSign===-1 || bendSign===1) return true;
+  if (preset==='avian' || preset==='digitigrade_biped' || preset==='humanoid') return true;
+  if (preset==='ungulate' || preset==='equine' || preset==='ruminant' ||
+      preset==='canid' || preset==='canid_felid' || preset==='swine_bear' ||
+      preset==='heavy' || preset==='plantigrade') return true;
+  if (typeof id==='string' && (id==='FL' || id==='FR' || id==='BL' || id==='BR')) return true;
+  return false;
 }
 
 function poleVector(chain,axis,sign,archedUp=false) {
@@ -293,15 +312,14 @@ function solveLeg(frame,leg) {
     if (before) blendChain(frame,chain,before,weight);
     return;
   }
-  // Evaluate the anatomical primary pole first. Never flip to -primary when an
-  // explicit bendSign or avian/digitigrade preset locks polarity, and never flip
-  // on sub-millimeter (0.3 nm) residuals or ankle-only clamps.
+  // Evaluate the canonical anatomical primary pole first. Never flip to -primary
+  // when unified bendSign / rig topology locks polarity, preventing knee/hock/intertarsal inversion.
   const base=snapshot(frame,chain);
-  const primary=legacyPoleSign(leg);
+  const primary=resolveCanonicalBendSign(leg);
   const first=tryPole(frame,leg,primary,base);
   const reach=lengths.reduce((a,b)=>a+b,0);
   const distTol=Math.max(eps,reach*1e-9);
-  const lockedPole=bendSign===-1 || bendSign===1 || preset==='avian' || preset==='digitigrade_biped';
+  const lockedPole=isLockedAnatomicalPole(leg);
   const flipFloor=Math.max(distTol,1e-4);
   const needsAlternate=!lockedPole && (
     !Number.isFinite(first.distanceM) ||

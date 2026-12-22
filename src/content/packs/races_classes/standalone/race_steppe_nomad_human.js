@@ -1,83 +1,79 @@
 /**
  * @file src/content/packs/races_classes/standalone/race_steppe_nomad_human.js
- * Standalone Tier C (0.010m) Rev C3 playable race module for
+ * Official Modular Tier C (0.010 m) Rev C3 playable race showcase module for
  * Golden Tent Steppe Nomad Human (`c2_rc_race_steppe_nomad_human`, ref `c7_face_human`).
  *
- * Self-contained pure-JS micro-voxel sculptor with zero external engine imports,
- * zero top-level build calls, and zero edits to legacy pack files.
+ * Upgraded in-place (`WP-AC19`) to assemble cleanly from:
+ *   - `src/avatar/SteppeNomadBody.js`     (reusable bare/under-tunic 0.010 m modular body)
+ *   - `src/avatar/SteppeNomadDeel.js`     (user-approved Plan A: Classic Steppe Deel `steppe_deel_a`)
+ *   - `src/avatar/SteppeNomadFalconer.js` (user-approved Plan B: Falconer Light Armor `steppe_falconer_b`)
+ *   - `data/characters/steppe_outfits.json`
+ *
+ * Preserves exact original catalog ID (`c2_rc_race_steppe_nomad_human`) and all legacy
+ * descriptor/pack exports while supporting live switching between Plan A, Plan B,
+ * hat-off hair restoration (`showHat: false`), bare customizable body, mixed Plan A+B
+ * piece loadouts, per-instance dye palettes, and arbitrary `appearanceRecipe` morphs.
+ *
+ * ZERO `three` imports. ZERO top-level voxel/mesh build calls. ZERO other races touched.
  */
 
+import steppeOutfitsManifest from '../../../../../data/characters/steppe_outfits.json' with { type: 'json' };
 import {
+  HUMANOID_MATERIAL_KEYS,
+  PROTECTED_BODY_REGIONS,
+  VOXEL_SIZE_METERS as CORE_VOXEL_SIZE_METERS,
   VoxelCraftGrid,
+  analyzeConnectivity26,
+  buildBodyCage,
   buildCraftAssetHandle,
-  lerpColorHex,
-} from '../../../../core/VoxelCraftKernel.js';
-import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
+  createHumanoidContracts,
+  createMeterVoxelBrush,
+} from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import {
+  createPerInstancePaletteChannels,
+} from '../../../../avatar/HumanoidBodyCage.js';
+import {
+  createHumanoid17ExpressionSpec,
+} from '../../../../avatar/HeadModule.js';
+import {
+  STEPPE_NOMAD_RACE_ID,
+  attachHeadBoneAnchor,
+  buildSteppeNomadBody,
+  computeSteppeCanvasLayout,
+  resolveSteppeAppearanceRecipe,
+  sculptSteppeNomadBody,
+} from '../../../../avatar/SteppeNomadBody.js';
+import {
+  STEPPE_DEEL_OUTFIT_ID,
+  STEPPE_DEEL_PIECES,
+  assembleSteppeDeelCharacter,
+  resolveDeelDyePalette,
+  resolveDeelPieceId,
+  sculptDeelBoots,
+  sculptDeelBracers,
+  sculptDeelCoat,
+  sculptDeelHat,
+  sculptDeelQuiver,
+  sculptDeelSash,
+} from '../../../../avatar/SteppeNomadDeel.js';
+import {
+  FALCONER_CLOAK_XPBD_PARTS,
+  STEPPE_FALCONER_OUTFIT_ID,
+  STEPPE_FALCONER_PIECES,
+  assembleSteppeFalconerCharacter,
+  resolveFalconerDyePalette,
+  resolveFalconerPieceId,
+  sculptFalconerBelt,
+  sculptFalconerBoots,
+  sculptFalconerBrigandine,
+  sculptFalconerCloak,
+  sculptFalconerGauntlet,
+  sculptFalconerHeadband,
+} from '../../../../avatar/SteppeNomadFalconer.js';
 
 export const ASSET_ID = 'c2_rc_race_steppe_nomad_human';
 export const PACK_ID = 'pack_c2_races_classes_builds';
-export const VOXEL_SIZE_METERS = 0.010;
-
-// Reserve slots so eye_cornea = 30, eyelid_skin = 31, skin_living = 32 (1-indexed IDs).
-const MATERIAL_KEYS = Object.freeze([
-  'voxel_character_attire_shared', // 1
-  'voxel_character_trim_shared',   // 2
-  'voxel_character_leather',       // 3
-  'voxel_character_hair',          // 4
-  'voxel_character_metal',         // 5
-  'matte_voxel',                   // 6
-  'mat_slot_07', 'mat_slot_08', 'mat_slot_09', 'mat_slot_10',
-  'mat_slot_11', 'mat_slot_12', 'mat_slot_13', 'mat_slot_14',
-  'mat_slot_15', 'mat_slot_16', 'mat_slot_17', 'mat_slot_18',
-  'mat_slot_19', 'mat_slot_20', 'mat_slot_21', 'mat_slot_22',
-  'mat_slot_23', 'mat_slot_24', 'mat_slot_25', 'mat_slot_26',
-  'mat_slot_27', 'mat_slot_28', 'mat_slot_29',
-  'eye_cornea',  // 30
-  'eyelid_skin', // 31
-  'skin_living', // 32
-]);
-
-const PALETTE = Object.freeze({
-  skin: 0xc99368,
-  skinShadow: 0xb17b52,
-  skinHighlight: 0xdba67c,
-  skinLip: 0xb87856,
-  skinLipCorner: 0xa16447,
-  eyelid: 0xb57b52,
-  lash: 0x1b1411,
-  hair: 0x1f1a17,
-  hairShadow: 0x14100e,
-  hairHighlight: 0x352c26,
-  brow: 0x1c1512,
-  beadTurquoise: 0x2a9d8f,
-  sclera: 0xe4ded3,
-  pupil: 0x131720,
-  iris: 0x5c381c,
-  irisDark: 0x3e2410,
-  irisGlint: 0xcfe8ff,
-  eyeBacking: 0x121016,
-  attirePrimary: 0x9c452b,
-  attirePrimaryDark: 0x76321d,
-  attireSecondary: 0xe0b079,
-  trouser: 0x5c4033,
-  trouserDark: 0x422d23,
-  boot: 0x2d1e14,
-  bootSole: 0x1a110b,
-  belt: 0x3d281a,
-  buckle: 0xd9a441,
-});
-
-// Grid layout (1 voxel = 0.010m). Stature 1.76m -> crown around y=176.
-const GRID_X = 72;
-const GRID_Y = 196;
-const GRID_Z = 56;
-const CX = 36;
-const CZ = 28;
-const HEAD_ORIGIN_Y = 149;
-const HEAD_CENTER_Y = 162;
-const HEAD_CENTER_Z = CZ;
-const FACE_EYE_Z = HEAD_CENTER_Z + 9;
-const EYE_Y0 = 160; // eye occupies y = 160..161 (2v tall)
+export const VOXEL_SIZE_METERS = CORE_VOXEL_SIZE_METERS;
 
 export const SPECIES_TAXONOMY = Object.freeze({
   clade: 'humanoid',
@@ -94,18 +90,23 @@ export const ASSET_META = Object.freeze({
   tier: 'C',
   revision: 'Rev C3',
   voxelSizeMeters: VOXEL_SIZE_METERS,
-  statureMeters: 1.76,
+  statureMeters: 1.78,
   footPlaneY: 0,
   fittedUnderTunic: true,
   hasWeldedGear: false,
+  defaultOutfitId: STEPPE_DEEL_OUTFIT_ID,
+  modularOutfits: Object.freeze([STEPPE_DEEL_OUTFIT_ID, STEPPE_FALCONER_OUTFIT_ID]),
   materialChannelRefs: Object.freeze({
     eyeCornea: 30,
     eyelidSkin: 31,
     skinLiving: 32,
   }),
   speciesTaxonomy: SPECIES_TAXONOMY,
-  tags: Object.freeze(['race', 'human', 'steppe_nomad', 'tier_c', 'rev_c3', 'standalone']),
+  tags: Object.freeze(['race', 'human', 'steppe_nomad', 'tier_c', 'rev_c3', 'standalone', 'modular_wearables']),
 });
+
+// Pure-data canonical contracts (zero top-level voxel grid / mesh allocation)
+const _DEFAULT_BODY_CAGE = buildBodyCage({ raceId: STEPPE_NOMAD_RACE_ID, heightScale: 1.0 });
 
 export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
@@ -116,15 +117,17 @@ export const EYE_SOCKETS = Object.freeze([
     recessDepthV: 1,
     eyeWidthV: 4,
     eyeHeightV: 2,
-    center: Object.freeze([-0.045, 1.61, 0.11]),
+    irisHex: '#a16220',
+    eyelidHex: '#3b2920',
+    center: Object.freeze([-0.035, 1.608, 0.10]),
     bounds: Object.freeze({
-      min: Object.freeze([-0.065, 1.6, 0.11]),
-      max: Object.freeze([-0.025, 1.62, 0.11]),
-      minX: -0.065,
-      maxX: -0.025,
-      minY: 1.6,
-      maxY: 1.62,
-      minZ: 0.11,
+      min: Object.freeze([-0.055, 1.598, 0.09]),
+      max: Object.freeze([-0.015, 1.618, 0.11]),
+      minX: -0.055,
+      maxX: -0.015,
+      minY: 1.598,
+      maxY: 1.618,
+      minZ: 0.09,
       maxZ: 0.11,
     }),
   }),
@@ -136,427 +139,325 @@ export const EYE_SOCKETS = Object.freeze([
     recessDepthV: 1,
     eyeWidthV: 4,
     eyeHeightV: 2,
-    center: Object.freeze([0.035, 1.61, 0.11]),
+    irisHex: '#a16220',
+    eyelidHex: '#3b2920',
+    center: Object.freeze([0.035, 1.608, 0.10]),
     bounds: Object.freeze({
-      min: Object.freeze([0.015, 1.6, 0.11]),
-      max: Object.freeze([0.055, 1.62, 0.11]),
+      min: Object.freeze([0.015, 1.598, 0.09]),
+      max: Object.freeze([0.055, 1.618, 0.11]),
       minX: 0.015,
       maxX: 0.055,
-      minY: 1.6,
-      maxY: 1.62,
-      minZ: 0.11,
+      minY: 1.598,
+      maxY: 1.618,
+      minZ: 0.09,
       maxZ: 0.11,
     }),
   }),
 ]);
 
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+export const EXPRESSION_SPEC = createHumanoid17ExpressionSpec({
+  facePresetId: 'steppe_heroic_01',
   voxelSizeMeters: VOXEL_SIZE_METERS,
-  channels: {
-    eyelids: {
-      socketRefs: ['L', 'R'],
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      recessDepthV: 1,
-      open01: 1.0,
-      shutterMode: 'flush_upper_shutter',
-      lashHex: '#1b1411',
-      eyelidHex: '#b57b52',
-      lashStyle: 'straight_wing',
-    },
-    brows: {
-      bone: 'head',
-      restOffset: { raiseV: 0, tiltDeg: 0 },
-      parts: [
-        {
-          id: 'brow_L',
-          side: 'L',
-          bone: 'head',
-          anchor: [-0.04, 0.15, 0.09],
-          bounds: { min: [-0.06, 0.145, 0.085], max: [-0.02, 0.16, 0.10] },
-          widthV: 4,
-          thicknessV: 1,
-          reliefZ: 0,
-          hex: '#1c1512',
-          raiseV: 0,
-          tiltDeg: 0,
-        },
-        {
-          id: 'brow_R',
-          side: 'R',
-          bone: 'head',
-          anchor: [0.04, 0.15, 0.09],
-          bounds: { min: [0.02, 0.145, 0.085], max: [0.06, 0.16, 0.10] },
-          widthV: 4,
-          thicknessV: 1,
-          reliefZ: 0,
-          hex: '#1c1512',
-          raiseV: 0,
-          tiltDeg: 0,
-        },
-      ],
-    },
-    mouth: {
-      bone: 'head',
-      anchor: [0.0, 0.06, 0.09],
-      bounds: { min: [-0.02, 0.05, 0.08], max: [0.02, 0.07, 0.10] },
-      defaultPose: 'neutral',
-      lipHex: '#b87856',
-      lipCornerHex: '#a16447',
-      backingHex: '#2f1512',
-      teethHex: '#e4ded3',
-      preserveMustache: false,
-    },
-    overlays: {
-      cheekFlush01: 0.0,
-      cheekFlushHex: '#d46b52',
-      cheekBounds: {
-        L: { min: [-0.07, 0.08, 0.07], max: [-0.03, 0.105, 0.10] },
-        R: { min: [0.03, 0.08, 0.07], max: [0.07, 0.105, 0.10] },
-      },
-      eyeGlow01: 0.0,
-      eyeGlowHex: '#e0b079',
-    },
-  },
 });
 
-export const BONES = Object.freeze({
-  root: Object.freeze({ parent: null, pos: Object.freeze([0, 0, 0]) }),
-  pelvis: Object.freeze({ parent: 'root', pos: Object.freeze([0, 0.87, 0]) }),
-  spine: Object.freeze({ parent: 'pelvis', pos: Object.freeze([0, 0.14, 0]) }),
-  chest: Object.freeze({ parent: 'spine', pos: Object.freeze([0, 0.21, 0]) }),
-  neck: Object.freeze({ parent: 'chest', pos: Object.freeze([0, 0.19, 0]) }),
-  head: Object.freeze({ parent: 'neck', pos: Object.freeze([0, 0.08, 0]) }),
-  'shoulder.L': Object.freeze({ parent: 'chest', pos: Object.freeze([-0.14, 0.16, 0]) }),
-  'shoulder.R': Object.freeze({ parent: 'chest', pos: Object.freeze([0.14, 0.16, 0]) }),
-  'upperArm.L': Object.freeze({ parent: 'shoulder.L', pos: Object.freeze([-0.08, -0.02, 0]) }),
-  'upperArm.R': Object.freeze({ parent: 'shoulder.R', pos: Object.freeze([0.08, -0.02, 0]) }),
-  'forearm.L': Object.freeze({ parent: 'upperArm.L', pos: Object.freeze([-0.02, -0.28, 0]) }),
-  'forearm.R': Object.freeze({ parent: 'upperArm.R', pos: Object.freeze([0.02, -0.28, 0]) }),
-  'hand.L': Object.freeze({ parent: 'forearm.L', pos: Object.freeze([-0.01, -0.26, 0.01]) }),
-  'hand.R': Object.freeze({ parent: 'forearm.R', pos: Object.freeze([0.01, -0.26, 0.01]) }),
-  'thigh.L': Object.freeze({ parent: 'pelvis', pos: Object.freeze([-0.10, -0.04, 0]) }),
-  'thigh.R': Object.freeze({ parent: 'pelvis', pos: Object.freeze([0.10, -0.04, 0]) }),
-  'shin.L': Object.freeze({ parent: 'thigh.L', pos: Object.freeze([0, -0.39, 0]) }),
-  'shin.R': Object.freeze({ parent: 'thigh.R', pos: Object.freeze([0, -0.39, 0]) }),
-  'foot.L': Object.freeze({ parent: 'shin.L', pos: Object.freeze([0, -0.36, 0.02]) }),
-  'foot.R': Object.freeze({ parent: 'shin.R', pos: Object.freeze([0, -0.36, 0.02]) }),
-  jaw: Object.freeze({ parent: 'head', pos: Object.freeze([0, 0.05, 0.05]) }),
-  'eyelid.L': Object.freeze({ parent: 'head', pos: Object.freeze([-0.04, 0.13, 0.09]) }),
-  'eyelid.R': Object.freeze({ parent: 'head', pos: Object.freeze([0.04, 0.13, 0.09]) }),
-  'brow.L': Object.freeze({ parent: 'head', pos: Object.freeze([-0.04, 0.15, 0.09]) }),
-  'brow.R': Object.freeze({ parent: 'head', pos: Object.freeze([0.04, 0.15, 0.09]) }),
-});
-
-export const SOCKETS = Object.freeze({
-  'grip.L': Object.freeze({ bone: 'hand.L', pos: Object.freeze([0, -0.05, 0.03]), rot: Object.freeze([0, 0, 0]) }),
-  'grip.R': Object.freeze({ bone: 'hand.R', pos: Object.freeze([0, -0.05, 0.03]), rot: Object.freeze([0, 0, 0]) }),
-  'belt.L': Object.freeze({ bone: 'pelvis', pos: Object.freeze([-0.18, 0.04, 0.0]), rot: Object.freeze([0, 0, 0]) }),
-  'belt.R': Object.freeze({ bone: 'pelvis', pos: Object.freeze([0.18, 0.04, 0.0]), rot: Object.freeze([0, 0, 0]) }),
-  'back.high': Object.freeze({ bone: 'chest', pos: Object.freeze([0, 0.12, -0.13]), rot: Object.freeze([0, 0, 0]) }),
-  'back.low': Object.freeze({ bone: 'spine', pos: Object.freeze([0, 0.04, -0.12]), rot: Object.freeze([0, 0, 0]) }),
-  'cape.root': Object.freeze({ bone: 'chest', pos: Object.freeze([0, 0.18, -0.11]), rot: Object.freeze([0, 0, 0]) }),
-  'head.crown': Object.freeze({ bone: 'head', pos: Object.freeze([0, 0.26, 0.0]), rot: Object.freeze([0, 0, 0]) }),
-  'head.face': Object.freeze({ bone: 'head', pos: Object.freeze([0, 0.11, 0.11]), rot: Object.freeze([0, 0, 0]) }),
-});
-
-export const BODY_MASK = Object.freeze({
-  CHEST: Object.freeze({ id: 'CHEST', protected: false, bone: 'chest', bounds: Object.freeze({ min: Object.freeze([-0.19, 1.20, -0.12]), max: Object.freeze([0.19, 1.42, 0.12]) }) }),
-  BACK: Object.freeze({ id: 'BACK', protected: false, bone: 'chest', bounds: Object.freeze({ min: Object.freeze([-0.19, 1.10, -0.13]), max: Object.freeze([0.19, 1.42, -0.02]) }) }),
-  ABDOMEN: Object.freeze({ id: 'ABDOMEN', protected: false, bone: 'spine', bounds: Object.freeze({ min: Object.freeze([-0.16, 0.98, -0.11]), max: Object.freeze([0.16, 1.20, 0.11]) }) }),
-  PELVIS: Object.freeze({ id: 'PELVIS', protected: false, bone: 'pelvis', bounds: Object.freeze({ min: Object.freeze([-0.18, 0.84, -0.11]), max: Object.freeze([0.18, 0.98, 0.11]) }) }),
-  UPPER_ARM_L: Object.freeze({ id: 'UPPER_ARM_L', protected: false, bone: 'upperArm.L', bounds: Object.freeze({ min: Object.freeze([-0.28, 1.11, -0.07]), max: Object.freeze([-0.17, 1.40, 0.07]) }) }),
-  UPPER_ARM_R: Object.freeze({ id: 'UPPER_ARM_R', protected: false, bone: 'upperArm.R', bounds: Object.freeze({ min: Object.freeze([0.17, 1.11, -0.07]), max: Object.freeze([0.28, 1.40, 0.07]) }) }),
-  FOREARM_L: Object.freeze({ id: 'FOREARM_L', protected: false, bone: 'forearm.L', bounds: Object.freeze({ min: Object.freeze([-0.30, 0.86, -0.06]), max: Object.freeze([-0.20, 1.11, 0.06]) }) }),
-  FOREARM_R: Object.freeze({ id: 'FOREARM_R', protected: false, bone: 'forearm.R', bounds: Object.freeze({ min: Object.freeze([0.20, 0.86, -0.06]), max: Object.freeze([0.30, 1.11, 0.06]) }) }),
-  THIGH_L: Object.freeze({ id: 'THIGH_L', protected: false, bone: 'thigh.L', bounds: Object.freeze({ min: Object.freeze([-0.17, 0.44, -0.09]), max: Object.freeze([-0.02, 0.84, 0.09]) }) }),
-  THIGH_R: Object.freeze({ id: 'THIGH_R', protected: false, bone: 'thigh.R', bounds: Object.freeze({ min: Object.freeze([0.02, 0.44, -0.09]), max: Object.freeze([0.17, 0.84, 0.09]) }) }),
-  SHIN_L: Object.freeze({ id: 'SHIN_L', protected: false, bone: 'shin.L', bounds: Object.freeze({ min: Object.freeze([-0.16, 0.12, -0.08]), max: Object.freeze([-0.03, 0.44, 0.08]) }) }),
-  SHIN_R: Object.freeze({ id: 'SHIN_R', protected: false, bone: 'shin.R', bounds: Object.freeze({ min: Object.freeze([0.03, 0.12, -0.08]), max: Object.freeze([0.16, 0.44, 0.08]) }) }),
-  FOOT_L: Object.freeze({ id: 'FOOT_L', protected: false, bone: 'foot.L', bounds: Object.freeze({ min: Object.freeze([-0.16, 0.0, -0.08]), max: Object.freeze([-0.03, 0.12, 0.14]) }) }),
-  FOOT_R: Object.freeze({ id: 'FOOT_R', protected: false, bone: 'foot.R', bounds: Object.freeze({ min: Object.freeze([0.03, 0.0, -0.08]), max: Object.freeze([0.16, 0.12, 0.14]) }) }),
-  NECK: Object.freeze({ id: 'NECK', protected: true, bone: 'neck', bounds: Object.freeze({ min: Object.freeze([-0.07, 1.41, -0.06]), max: Object.freeze([0.07, 1.50, 0.06]) }) }),
-  HAND_L: Object.freeze({ id: 'HAND_L', protected: true, bone: 'hand.L', bounds: Object.freeze({ min: Object.freeze([-0.31, 0.76, -0.05]), max: Object.freeze([-0.21, 0.86, 0.06]) }) }),
-  HAND_R: Object.freeze({ id: 'HAND_R', protected: true, bone: 'hand.R', bounds: Object.freeze({ min: Object.freeze([0.21, 0.76, -0.05]), max: Object.freeze([0.31, 0.86, 0.06]) }) }),
-  HEAD: Object.freeze({ id: 'HEAD', protected: true, bone: 'head', bounds: Object.freeze({ min: Object.freeze([-0.14, 1.49, -0.14]), max: Object.freeze([0.14, 1.76, 0.13]) }) }),
-});
+export const BONES = _DEFAULT_BODY_CAGE.skeletonBind;
+export const SOCKETS = _DEFAULT_BODY_CAGE.sockets;
+export const EXTENSION_ANCHORS = _DEFAULT_BODY_CAGE.extensionAnchors;
+export const BODY_MASK = _DEFAULT_BODY_CAGE.bodyMask;
 
 export const MOTION_FIT = Object.freeze({
   preset: 'humanoid',
   archetype: 'agile_biped',
-  statureMeters: 1.76,
+  statureMeters: 1.78,
   strideLengthMeters: 0.74,
   contacts: Object.freeze({
-    L: Object.freeze({ bone: 'foot.L', offset: Object.freeze([-0.095, 0, 0.02]) }),
-    R: Object.freeze({ bone: 'foot.R', offset: Object.freeze([0.095, 0, 0.02]) }),
+    L: Object.freeze({ bone: 'foot.L', offset: Object.freeze([-0.106, 0, 0.02]) }),
+    R: Object.freeze({ bone: 'foot.R', offset: Object.freeze([0.106, 0, 0.02]) }),
   }),
 });
 
-function sculptRevC3Head(grid, open01 = 1.0) {
-  const yChin = HEAD_ORIGIN_Y;
-  const yCrown = HEAD_ORIGIN_Y + 24; // 173
-  const hrx = 10.6;
-  const hry = 12.2;
-  const hrz = 10.2;
+export const OUTFITS_MANIFEST = steppeOutfitsManifest;
 
-  for (let y = yChin; y <= yCrown; y += 1) {
-    const t = (y - yChin) / (yCrown - yChin);
-    const dy = (y - HEAD_CENTER_Y) / hry;
-    const jawTaper = t < 0.24 ? (0.78 + (t / 0.24) * 0.22) : 1.0;
-    const rowRx = Math.max(4.0, hrx * jawTaper);
+const MIXED_PIECE_REGISTRY = Object.freeze({
+  steppe_deel_coat_a: Object.freeze({ plan: 'A', desc: STEPPE_DEEL_PIECES.steppe_deel_coat_a, sculpt: sculptDeelCoat }),
+  steppe_deel_sash_a: Object.freeze({ plan: 'A', desc: STEPPE_DEEL_PIECES.steppe_deel_sash_a, sculpt: sculptDeelSash }),
+  steppe_deel_hat_a: Object.freeze({ plan: 'A', desc: STEPPE_DEEL_PIECES.steppe_deel_hat_a, sculpt: sculptDeelHat }),
+  steppe_deel_boots_a: Object.freeze({ plan: 'A', desc: STEPPE_DEEL_PIECES.steppe_deel_boots_a, sculpt: sculptDeelBoots }),
+  steppe_deel_bracers_a: Object.freeze({ plan: 'A', desc: STEPPE_DEEL_PIECES.steppe_deel_bracers_a, sculpt: sculptDeelBracers }),
+  steppe_deel_quiver_a: Object.freeze({ plan: 'A', desc: STEPPE_DEEL_PIECES.steppe_deel_quiver_a, sculpt: sculptDeelQuiver }),
+  steppe_falconer_brigandine_b: Object.freeze({ plan: 'B', desc: STEPPE_FALCONER_PIECES.steppe_falconer_brigandine_b, sculpt: sculptFalconerBrigandine }),
+  steppe_falconer_cloak_b: Object.freeze({ plan: 'B', desc: STEPPE_FALCONER_PIECES.steppe_falconer_cloak_b, sculpt: sculptFalconerCloak }),
+  steppe_falconer_gauntlet_b: Object.freeze({ plan: 'B', desc: STEPPE_FALCONER_PIECES.steppe_falconer_gauntlet_b, sculpt: sculptFalconerGauntlet }),
+  steppe_falconer_headband_b: Object.freeze({ plan: 'B', desc: STEPPE_FALCONER_PIECES.steppe_falconer_headband_b, sculpt: sculptFalconerHeadband }),
+  steppe_falconer_boots_b: Object.freeze({ plan: 'B', desc: STEPPE_FALCONER_PIECES.steppe_falconer_boots_b, sculpt: sculptFalconerBoots }),
+  steppe_falconer_belt_b: Object.freeze({ plan: 'B', desc: STEPPE_FALCONER_PIECES.steppe_falconer_belt_b, sculpt: sculptFalconerBelt }),
+});
 
-    for (let z = HEAD_CENTER_Z - 12; z <= HEAD_CENTER_Z + 12; z += 1) {
-      const dz = (z - HEAD_CENTER_Z) / hrz;
-      const isFront = dz >= 0;
-      const exp = isFront
-        ? (t >= 0.16 && t < 0.60 ? 3.6 : 2.35)
-        : 2.05;
+function resolveAnySteppePieceId(idOrAlias) {
+  return resolveDeelPieceId(idOrAlias) || resolveFalconerPieceId(idOrAlias);
+}
 
-      for (let x = CX - 13; x <= CX + 13; x += 1) {
-        const dx = (x - CX) / rowRx;
-        const val = Math.pow(Math.abs(dx), exp)
-          + Math.pow(Math.abs(dy), 2.3)
-          + Math.pow(Math.abs(dz), exp);
-        if (val > 1.0) continue;
+/**
+ * Resolves a requested outfit or showcase variant token to a canonical build mode.
+ */
+export function resolveSteppeOutfitMode(ctx = {}) {
+  const safe = ctx && typeof ctx === 'object' ? ctx : {};
+  const raw = String(safe.outfitId ?? safe.styleVariant ?? safe.variant ?? STEPPE_DEEL_OUTFIT_ID).trim().toLowerCase();
+  if (raw === 'base_body' || raw === 'bare' || raw === 'base' || raw === 'anatomy') {
+    return { mode: 'base_body', showHat: false, headwearMode: null };
+  }
+  if (raw === 'steppe_falconer_b_cap' || raw === 'plan_b_cap') {
+    return {
+      mode: STEPPE_FALCONER_OUTFIT_ID,
+      showHat: safe.showHat !== false,
+      headwearMode: safe.headwearMode ?? 'fur_cap',
+    };
+  }
+  if (raw === 'steppe_falconer_b' || raw === 'plan_b' || raw === 'falconer') {
+    return {
+      mode: STEPPE_FALCONER_OUTFIT_ID,
+      showHat: safe.showHat !== false,
+      headwearMode: safe.headwearMode ?? 'headband',
+    };
+  }
+  if (raw === 'steppe_deel_a_hat_off' || raw === 'plan_a_hat_off') {
+    return {
+      mode: STEPPE_DEEL_OUTFIT_ID,
+      showHat: false,
+      headwearMode: null,
+    };
+  }
+  return {
+    mode: STEPPE_DEEL_OUTFIT_ID,
+    showHat: safe.showHat !== false,
+    headwearMode: safe.headwearMode ?? null,
+  };
+}
 
-        let col = PALETTE.skin;
-        if (t < 0.12 && dz < 0.25) col = PALETTE.skinShadow;
-        else if (t > 0.72 && dz > 0.15) col = PALETTE.skinHighlight;
-        else if (Math.abs(dx) > 0.66 && dz > 0.2 && t > 0.28 && t < 0.50) {
-          col = lerpColorHex(PALETTE.skin, PALETTE.skinHighlight, 0.38);
+/**
+ * Assembles a Steppe Nomad Human character with arbitrary modular piece lists
+ * (Plan A, Plan B, mixed Plan A + Plan B pieces, or bare customizable base body).
+ */
+export function assembleModularSteppeNomad(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const explicitPieces = Array.isArray(opts.pieces)
+    ? opts.pieces
+    : Array.isArray(opts.equippedPieces)
+      ? opts.equippedPieces
+      : null;
+
+  // Custom mixed Plan A + Plan B modular assembly path
+  if (explicitPieces) {
+    const resolvedIds = [...new Set(explicitPieces.map(resolveAnySteppePieceId).filter(Boolean))];
+    const filteredIds = opts.showHat === false
+      ? resolvedIds.filter((id) => MIXED_PIECE_REGISTRY[id].desc.hostSlot !== 'headwear_hat')
+      : resolvedIds;
+    filteredIds.sort((a, b) => MIXED_PIECE_REGISTRY[a].desc.layer - MIXED_PIECE_REGISTRY[b].desc.layer);
+
+    if (filteredIds.length === 0) {
+      return buildSteppeNomadBody({ ...opts, actorId: opts.actorId || ASSET_ID });
+    }
+
+    const activeHeadId = filteredIds.find((id) => MIXED_PIECE_REGISTRY[id].desc.hostSlot === 'headwear_hat') || null;
+    const isDeelHat = activeHeadId === 'steppe_deel_hat_a';
+    const isWinterCap = activeHeadId === 'steppe_falconer_headband_b' && opts.headwearMode === 'fur_cap';
+    const needsUnderHat = isDeelHat || isWinterCap;
+    const headwearMountSlot = !activeHeadId ? null : needsUnderHat ? 'hat' : 'crown';
+    const hasBoots = filteredIds.some((id) => MIXED_PIECE_REGISTRY[id].desc.hostSlot === 'footwear_shoes');
+    const hasCloak = filteredIds.includes('steppe_falconer_cloak_b');
+
+    const recipe = resolveSteppeAppearanceRecipe({
+      ...opts,
+      headwearMountSlot,
+      activeHeadwearItemId: activeHeadId,
+    });
+    const bodyProfile = recipe.bodyProfile;
+    const bodyCage = buildBodyCage(bodyProfile);
+    const lm = bodyCage.landmarks;
+    const layout = computeSteppeCanvasLayout(bodyProfile, opts);
+
+    const grid = new VoxelCraftGrid(layout.dimX, layout.dimY, layout.dimZ, {
+      voxelSizeMeters: layout.voxelSizeMeters,
+      materialKeys: [...HUMANOID_MATERIAL_KEYS],
+    });
+    const brush = createMeterVoxelBrush(grid, layout.cx, layout.cz, layout.voxelSizeMeters);
+
+    const headH = Math.max(0.18, lm.headCrownY - lm.chinY);
+    const body = sculptSteppeNomadBody(brush, {
+      ...opts,
+      bodyProfile,
+      bodyCage,
+      attireMode: 'under_layer',
+      hideBaseBoots: hasBoots,
+      headwearMountSlot,
+      activeHeadwearItemId: activeHeadId,
+      underHat: needsUnderHat,
+      hatBrimY: lm.chinY + 0.725 * headH,
+    });
+
+    const dyeA = resolveDeelDyePalette(opts);
+    const dyeB = resolveFalconerDyePalette(opts);
+    const equippedDescriptors = [];
+    for (const id of filteredIds) {
+      const rec = MIXED_PIECE_REGISTRY[id];
+      rec.sculpt(brush, {
+        ...opts,
+        fillInnerSeam: true,
+        bodyProfile,
+        bodyCage,
+        landmarks: lm,
+        resolvedDye: rec.plan === 'A' ? dyeA : dyeB,
+      });
+      equippedDescriptors.push(rec.desc);
+    }
+
+    const connectivity26 = analyzeConnectivity26(grid);
+    const entryId = opts.actorId || opts.entryId || ASSET_ID;
+    const clothParts = hasCloak ? FALCONER_CLOAK_XPBD_PARTS : Object.freeze([]);
+    const paletteChannels = createPerInstancePaletteChannels({
+      skinToneHex: recipe.skinToneHex,
+      hairColorHex: recipe.hairColorHex,
+      eyeIrisHex: recipe.eyeIrisHex,
+      eyebrowColorHex: recipe.eyebrowColorHex,
+      beardColorHex: recipe.beardColorHex,
+      fabricPrimaryHex: dyeA.primary,
+      fabricTrimHex: dyeA.accent,
+      leatherHex: dyeB.leather,
+      metalHex: dyeB.metal,
+    });
+    const contracts = createHumanoidContracts(entryId, body.eyeSockets, body.palette, {
+      voxelSizeMeters: layout.voxelSizeMeters,
+      bodyProfile,
+      bodyCage,
+      expressionSpec: body.headMeta.expressionSpec,
+      paletteChannels,
+      preserveMustache: Boolean(body.components.beard),
+      components: body.components,
+      hairCoexistence: body.hairCoexistence,
+      expressionCollision: body.expressionCollision,
+      connectivity26,
+      outfitId: 'steppe_mixed_modular',
+      equippedPieces: Object.freeze(filteredIds),
+      clothParts,
+      protectedRegions: PROTECTED_BODY_REGIONS,
+    });
+
+    return {
+      entryId,
+      outfitId: 'steppe_mixed_modular',
+      grid,
+      cx: layout.cx,
+      cz: layout.cz,
+      voxelSizeMeters: layout.voxelSizeMeters,
+      appearanceRecipe: recipe,
+      bodyProfile,
+      bodyCage,
+      landmarks: lm,
+      body,
+      equippedPieces: Object.freeze(filteredIds),
+      equippedDescriptors: Object.freeze(equippedDescriptors),
+      hairCoexistence: body.hairCoexistence,
+      connectivity26,
+      clothParts,
+      contracts,
+      toAssetHandle(handleOpts = {}) {
+        const lod = Math.max(0, Math.min(2, Number(handleOpts.lod ?? handleOpts.lodLevel ?? 0) | 0));
+        const handle = buildCraftAssetHandle(entryId, grid, {
+          lodLevel: lod,
+          aoStrength: handleOpts.aoStrength ?? 0.90,
+          heightGroundShade: handleOpts.heightGroundShade ?? 0.06,
+          pivotOrigin: 'feet_bottom_center',
+        });
+        if (handle && typeof handle === 'object' && Object.isExtensible(handle)) {
+          handle.eyeSockets = body.eyeSockets;
+          handle.expressionSpec = body.headMeta.expressionSpec;
+          handle.bodyMask = bodyCage.bodyMask;
+          handle.bones = bodyCage.skeletonBind;
+          handle.sockets = bodyCage.sockets;
+          handle.extensionAnchors = bodyCage.extensionAnchors;
+          handle.clothParts = clothParts;
+          handle.outfitId = 'steppe_mixed_modular';
+          handle.equippedPieces = Object.freeze(filteredIds);
+          handle.hairCoexistence = body.hairCoexistence;
         }
-        grid.set(x, y, z, col, 'skin_living');
-      }
-    }
+        attachHeadBoneAnchor(handle, lm, body.eyeSockets);
+        return handle;
+      },
+    };
   }
 
-  // Smooth human ears flanking temples.
-  for (const sgn of [-1, 1]) {
-    const ex = CX + sgn * 10;
-    grid.box(ex, 159, HEAD_CENTER_Z - 2, ex + sgn, 163, HEAD_CENTER_Z + 1, PALETTE.skin, 'skin_living');
-    grid.set(ex + sgn, 160, HEAD_CENTER_Z - 1, PALETTE.skinShadow, 'skin_living');
-    grid.set(ex + sgn, 161, HEAD_CENTER_Z - 1, PALETTE.skinShadow, 'skin_living');
+  const resolved = resolveSteppeOutfitMode(opts);
+  if (resolved.mode === 'base_body') {
+    return buildSteppeNomadBody({
+      ...opts,
+      actorId: opts.actorId || ASSET_ID,
+    });
   }
-
-  // Warm protruding 1v nose bridge and tip (no dark nose holes).
-  grid.box(CX - 1, 157, FACE_EYE_Z, CX, 160, FACE_EYE_Z, PALETTE.skinHighlight, 'skin_living');
-  grid.box(CX - 1, 157, FACE_EYE_Z + 1, CX, 158, FACE_EYE_Z + 1, PALETTE.skin, 'skin_living');
-  grid.set(CX - 1, 156, FACE_EYE_Z, PALETTE.skinShadow, 'skin_living');
-  grid.set(CX, 156, FACE_EYE_Z, PALETTE.skinShadow, 'skin_living');
-
-  // Soft neutral mouth plate (flush).
-  grid.box(CX - 2, 153, FACE_EYE_Z, CX + 1, 153, FACE_EYE_Z, PALETTE.skinLip, 'skin_living');
-  grid.set(CX - 2, 153, FACE_EYE_Z, PALETTE.skinLipCorner, 'skin_living');
-  grid.set(CX + 1, 153, FACE_EYE_Z, PALETTE.skinLipCorner, 'skin_living');
-
-  // Rev C3 4x2 Crisp RPG Voxel Eyes (recessDepthV = 1) with flush eyelid shutter.
-  const eyeStarts = [CX - 6, CX + 2];
-  for (let sideIdx = 0; sideIdx < 2; sideIdx += 1) {
-    const x0 = eyeStarts[sideIdx];
-    const isLeft = sideIdx === 0;
-    const outerX = isLeft ? x0 - 1 : x0 + 4;
-
-    // Clear any protruding front skin in front of the 4x2 eye aperture (recessDepthV = 1)
-    grid.clearBox(x0, EYE_Y0, FACE_EYE_Z + 1, x0 + 3, EYE_Y0 + 1, FACE_EYE_Z + 2);
-
-    grid.box(x0, EYE_Y0, FACE_EYE_Z - 1, x0 + 3, EYE_Y0 + 1, FACE_EYE_Z - 1, PALETTE.eyeBacking, 'matte_voxel');
-
-    for (let ix = 0; ix < 4; ix += 1) {
-      const gx = x0 + ix;
-      let topCol = PALETTE.sclera;
-      let botCol = PALETTE.sclera;
-      if (ix === 1) {
-        topCol = PALETTE.pupil;
-        botCol = PALETTE.irisDark;
-      } else if (ix === 2) {
-        topCol = PALETTE.irisGlint;
-        botCol = PALETTE.iris;
-      }
-      grid.set(gx, EYE_Y0 + 1, FACE_EYE_Z, topCol, 'eye_cornea');
-      grid.set(gx, EYE_Y0, FACE_EYE_Z, botCol, 'eye_cornea');
-    }
-
-    grid.box(x0, EYE_Y0 - 1, FACE_EYE_Z, x0 + 3, EYE_Y0 - 1, FACE_EYE_Z, PALETTE.eyelid, 'eyelid_skin');
-    grid.box(x0, EYE_Y0 + 2, FACE_EYE_Z, x0 + 3, EYE_Y0 + 2, FACE_EYE_Z, PALETTE.eyelid, 'eyelid_skin');
-    grid.set(outerX, EYE_Y0 + 2, FACE_EYE_Z, PALETTE.lash, 'eyelid_skin');
-
-    if (open01 < 0.75) {
-      grid.box(x0, EYE_Y0 + 1, FACE_EYE_Z, x0 + 3, EYE_Y0 + 1, FACE_EYE_Z, PALETTE.eyelid, 'eyelid_skin');
-      grid.set(outerX, EYE_Y0 + 1, FACE_EYE_Z, PALETTE.lash, 'eyelid_skin');
-    }
-    if (open01 < 0.25) {
-      grid.box(x0, EYE_Y0, FACE_EYE_Z, x0 + 3, EYE_Y0, FACE_EYE_Z, PALETTE.lash, 'eyelid_skin');
-      grid.set(outerX, EYE_Y0, FACE_EYE_Z, PALETTE.lash, 'eyelid_skin');
-    }
-
-    grid.box(x0, EYE_Y0 + 3, FACE_EYE_Z, x0 + 3, EYE_Y0 + 3, FACE_EYE_Z, PALETTE.brow, 'voxel_character_hair');
+  if (resolved.mode === STEPPE_FALCONER_OUTFIT_ID) {
+    return assembleSteppeFalconerCharacter({
+      ...opts,
+      actorId: opts.actorId || ASSET_ID,
+      showHat: resolved.showHat,
+      headwearMode: resolved.headwearMode,
+    });
   }
-
-  // Dark wind-swept hair cap + steppe rear braid with leather tie & turquoise beads.
-  for (let y = 165; y <= 176; y += 1) {
-    const t = (y - 165) / 11;
-    const hr = 11.2 - t * 2.2;
-    for (let z = HEAD_CENTER_Z - 12; z <= HEAD_CENTER_Z + 9; z += 1) {
-      const dz = (z - (HEAD_CENTER_Z - 1)) / 11.5;
-      for (let x = CX - 12; x <= CX + 12; x += 1) {
-        const dx = (x - CX) / hr;
-        if (dx * dx + dz * dz > 1.0) continue;
-        if (z > HEAD_CENTER_Z + 5 && y < 169) continue;
-        const col = (x + z) % 6 === 0 ? PALETTE.hairHighlight : (y < 167 ? PALETTE.hairShadow : PALETTE.hair);
-        grid.set(x, y, z, col, 'voxel_character_hair');
-      }
-    }
-  }
-  // Skull-hugging curved leather hair cord across upper forehead (zero protruding wings)
-  for (let x = CX - 9; x <= CX + 9; x += 1) {
-    let zSurf = -1;
-    for (let z = HEAD_CENTER_Z + 11; z >= HEAD_CENTER_Z - 2; z -= 1) {
-      if (grid.isSolid(x, 169, z)) { zSurf = z; break; }
-    }
-    if (zSurf >= HEAD_CENTER_Z) {
-      grid.set(x, 169, zSurf, PALETTE.attireSecondary, 'voxel_character_leather');
-      if (Math.abs(x - CX) <= 6) {
-        grid.set(x, 169, zSurf + 1, PALETTE.attireSecondary, 'voxel_character_leather');
-      }
-    }
-  }
-  let beadZ = HEAD_CENTER_Z + 8;
-  for (let z = HEAD_CENTER_Z + 11; z >= HEAD_CENTER_Z; z -= 1) {
-    if (grid.isSolid(CX, 169, z)) { beadZ = z; break; }
-  }
-  grid.set(CX, 169, beadZ, PALETTE.beadTurquoise, 'voxel_character_trim_shared');
-  // Rear steppe braid flowing down back of neck
-  grid.sculptTaperedSpine(
-    [
-      { x: CX, y: 162, z: HEAD_CENTER_Z - 10, rx: 3.0, rz: 2.5, color: PALETTE.hair },
-      { x: CX, y: 150, z: HEAD_CENTER_Z - 12, rx: 2.2, rz: 2.0, color: PALETTE.hairShadow },
-      { x: CX, y: 138, z: HEAD_CENTER_Z - 12, rx: 1.6, rz: 1.6, color: PALETTE.hair },
-    ],
-    { matKey: 'voxel_character_hair', stepsPerSeg: 8 }
-  );
-  // Braid rings
-  grid.box(CX - 2, 149, HEAD_CENTER_Z - 14, CX + 2, 150, HEAD_CENTER_Z - 10, PALETTE.beadTurquoise, 'voxel_character_trim_shared');
-  grid.box(CX - 2, 141, HEAD_CENTER_Z - 14, CX + 2, 142, HEAD_CENTER_Z - 10, PALETTE.attireSecondary, 'voxel_character_metal');
-}
-
-function sculptSteppeNomadGrid(open01 = 1.0) {
-  const grid = new VoxelCraftGrid(GRID_X, GRID_Y, GRID_Z, {
-    voxelSizeMeters: VOXEL_SIZE_METERS,
-    materialKeys: [...MATERIAL_KEYS],
+  return assembleSteppeDeelCharacter({
+    ...opts,
+    actorId: opts.actorId || ASSET_ID,
+    showHat: resolved.showHat,
   });
-
-  // 1. Grounded Riding Boots (y = 0..15)
-  for (const sgn of [-1, 1]) {
-    const lx = CX + sgn * 9;
-    grid.box(lx - 4, 0, CZ - 6, lx + 4, 2, CZ + 11, PALETTE.bootSole, 'voxel_character_leather');
-    grid.box(lx - 4, 3, CZ - 6, lx + 4, 9, CZ + 9, PALETTE.boot, 'voxel_character_leather');
-    grid.box(lx - 4, 10, CZ - 5, lx + 4, 16, CZ + 4, PALETTE.boot, 'voxel_character_leather');
-    grid.box(lx - 5, 15, CZ - 6, lx + 5, 17, CZ + 5, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-  }
-
-  // 2. Fitted Riding Trousers (y = 17..83)
-  for (const sgn of [-1, 1]) {
-    const lx = CX + sgn * 9;
-    grid.sculptTaperedSpine(
-      [
-        { x: lx, y: 17, z: CZ, rx: 4.5, rz: 4.8, color: PALETTE.trouserDark },
-        { x: lx, y: 44, z: CZ, rx: 5.5, rz: 5.8, color: PALETTE.trouser },
-        { x: lx, y: 83, z: CZ, rx: 6.8, rz: 6.8, color: PALETTE.trouser },
-      ],
-      { matKey: 'voxel_character_attire_shared', stepsPerSeg: 10 }
-    );
-  }
-
-  // 3. Pelvis & Fitted Deel Under-Tunic Base (y = 82..98)
-  grid.sculptTaperedSpine(
-    [
-      { x: CX, y: 83, z: CZ, rx: 14.5, rz: 10.8, color: PALETTE.trouserDark },
-      { x: CX, y: 92, z: CZ, rx: 13.8, rz: 11.0, color: PALETTE.attirePrimaryDark },
-      { x: CX, y: 98, z: CZ, rx: 12.8, rz: 10.8, color: PALETTE.attirePrimary },
-    ],
-    { matKey: 'voxel_character_attire_shared', stepsPerSeg: 8 }
-  );
-
-  // Curved elliptic woven sash belt (hugs waist contour cleanly)
-  grid.sculptTaperedSpine(
-    [
-      { x: CX, y: 94, z: CZ, rx: 14.1, rz: 11.3, color: PALETTE.belt },
-      { x: CX, y: 98, z: CZ, rx: 13.4, rz: 11.1, color: PALETTE.belt },
-    ],
-    { matKey: 'voxel_character_leather', stepsPerSeg: 5 }
-  );
-  grid.box(CX - 3, 94, CZ + 11, CX + 3, 98, CZ + 12, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-
-  // 4. Fitted Torso Under-Tunic with diagonal nomad wrap trim (~0.26m chest depth)
-  grid.sculptTaperedSpine(
-    [
-      { x: CX, y: 98, z: CZ, rx: 12.8, rz: 10.8, color: PALETTE.attirePrimary },
-      { x: CX, y: 118, z: CZ, rx: 14.8, rz: 12.2, color: PALETTE.attirePrimary },
-      { x: CX, y: 137, z: CZ, rx: 18.0, rz: 12.8, color: PALETTE.attirePrimary },
-      { x: CX, y: 141, z: CZ, rx: 14.0, rz: 10.0, color: PALETTE.attirePrimaryDark },
-    ],
-    { matKey: 'voxel_character_attire_shared', stepsPerSeg: 12 }
-  );
-  // Diagonal lapel trim & collar band
-  for (let i = 0; i <= 14; i += 1) {
-    const ty = 122 + i;
-    const tx = CX + 4 - Math.round((i / 14) * 8);
-    grid.box(tx - 1, ty, CZ + 12, tx + 1, ty, CZ + 12, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-  }
-  grid.box(CX - 6, 139, CZ - 6, CX + 6, 141, CZ + 8, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-
-  // 5. Fitted Arms & Sculpted Hands
-  for (const sgn of [-1, 1]) {
-    const sx = CX + sgn * 19;
-    const ex = CX + sgn * 22;
-    const hx = CX + sgn * 23;
-    grid.sculptTaperedSpine(
-      [
-        { x: sx, y: 137, z: CZ, rx: 4.5, rz: 4.5, color: PALETTE.attirePrimary },
-        { x: ex, y: 111, z: CZ, rx: 3.7, rz: 3.7, color: PALETTE.attirePrimaryDark },
-        { x: hx, y: 87, z: CZ + 1, rx: 3.1, rz: 3.1, color: PALETTE.attirePrimary },
-      ],
-      { matKey: 'voxel_character_attire_shared', stepsPerSeg: 10 }
-    );
-    grid.box(hx - 3, 86, CZ - 2, hx + 3, 89, CZ + 4, PALETTE.attireSecondary, 'voxel_character_trim_shared');
-    grid.box(hx - 2, 80, CZ - 1, hx + 2, 85, CZ + 3, PALETTE.skin, 'skin_living');
-    grid.box(hx - 2, 76, CZ, hx + 2, 79, CZ + 3, PALETTE.skinShadow, 'skin_living');
-    grid.set(hx - sgn * 3, 81, CZ + 3, PALETTE.skin, 'skin_living');
-    grid.set(hx - sgn * 3, 80, CZ + 4, PALETTE.skin, 'skin_living');
-  }
-
-  // 6. Neck column
-  grid.sculptTaperedSpine(
-    [
-      { x: CX, y: 140, z: CZ, rx: 5.5, rz: 5.2, color: PALETTE.skinShadow },
-      { x: CX, y: 150, z: CZ, rx: 4.8, rz: 4.8, color: PALETTE.skin },
-    ],
-    { matKey: 'skin_living', stepsPerSeg: 6 }
-  );
-
-  // 7. Rev C3 Dual-Exponent Head + 4x2 RPG Eyes
-  sculptRevC3Head(grid, open01);
-
-  grid.pruneFloatingVoxels({ policy: 'ground' });
-  return grid;
 }
 
+/**
+ * Lazy showcase entry builder preserving `c2_rc_race_steppe_nomad_human` catalog contract.
+ * Defaults to Plan A (`steppe_deel_a`) with live switching to Plan B (`steppe_falconer_b`),
+ * hat-off hair restoration (`showHat: false`), bare customizable base, mixed modular pieces,
+ * dye palettes, and arbitrary `appearanceRecipe`.
+ */
 export function buildVisual(ctx = {}) {
-  const lod = Math.max(0, Math.min(2, Number(ctx.lod ?? ctx.lodLevel ?? 0) | 0));
-  const open01 = Number.isFinite(ctx.open01)
-    ? ctx.open01
-    : Number.isFinite(ctx.eyelidOpen01)
-      ? ctx.eyelidOpen01
-      : 1.0;
-  const grid = sculptSteppeNomadGrid(open01);
-  ctx?.inspectGrid?.(grid, 'root');
-  return buildCraftAssetHandle(ASSET_ID, grid, {
-    lodLevel: lod,
-    aoStrength: 0.92,
-    heightGroundShade: 0.08,
-    pivotOrigin: 'feet_bottom_center',
-  });
+  const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
+  const built = assembleModularSteppeNomad(safeCtx);
+  safeCtx?.inspectGrid?.(built.grid, 'root');
+  return built.toAssetHandle(safeCtx);
 }
+
+export const STYLE_VARIANTS = Object.freeze({
+  steppe_deel_a: Object.freeze({
+    id: STEPPE_DEEL_OUTFIT_ID,
+    label: 'Plan A: Classic Steppe Deel',
+    labelZh: '方案A 经典金帐游牧袍',
+    isDefault: true,
+    buildVisual: (ctx = {}) => buildVisual({ ...ctx, outfitId: STEPPE_DEEL_OUTFIT_ID }),
+  }),
+  steppe_falconer_b: Object.freeze({
+    id: STEPPE_FALCONER_OUTFIT_ID,
+    label: 'Plan B: Falconer Light Armor',
+    labelZh: '方案B 猎鹰骑手轻甲',
+    isDefault: false,
+    buildVisual: (ctx = {}) => buildVisual({ ...ctx, outfitId: STEPPE_FALCONER_OUTFIT_ID }),
+  }),
+  steppe_falconer_b_cap: Object.freeze({
+    id: 'steppe_falconer_b_cap',
+    label: 'Plan B: Falconer Fur Cap',
+    labelZh: '方案B 雕花皮帽猎鹰甲',
+    isDefault: false,
+    buildVisual: (ctx = {}) => buildVisual({ ...ctx, outfitId: STEPPE_FALCONER_OUTFIT_ID, headwearMode: 'fur_cap' }),
+  }),
+  steppe_deel_a_hat_off: Object.freeze({
+    id: 'steppe_deel_a_hat_off',
+    label: 'Plan A: Hat Off (Hair Restored)',
+    labelZh: '方案A 脱帽全发还原',
+    isDefault: false,
+    buildVisual: (ctx = {}) => buildVisual({ ...ctx, outfitId: STEPPE_DEEL_OUTFIT_ID, showHat: false }),
+  }),
+  base_body: Object.freeze({
+    id: 'base_body',
+    label: 'Base Modular Anatomy Body',
+    labelZh: '通用模块化素模基体',
+    isDefault: false,
+    buildVisual: (ctx = {}) => buildVisual({ ...ctx, outfitId: 'base_body' }),
+  }),
+});
 
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
@@ -569,6 +470,10 @@ export const ASSET_ENTRY = Object.freeze({
   bodyMask: BODY_MASK,
   bones: BONES,
   sockets: SOCKETS,
+  extensionAnchors: EXTENSION_ANCHORS,
+  styleVariants: STYLE_VARIANTS,
+  outfitsManifest: OUTFITS_MANIFEST,
+  materialKeys: HUMANOID_MATERIAL_KEYS,
   buildVisual,
 });
 

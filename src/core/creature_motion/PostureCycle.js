@@ -1,6 +1,16 @@
 import { Euler, Matrix4, Vector3 } from 'three';
 import { bipedLegs } from './BipedSwing.js';
 import { commitJoint } from './JointConstraints.js';
+import {
+  createMotionRuntimeStateV2,
+  evaluateMotionPoseV2,
+  isMigratedV2Action,
+  resolveMotionV2,
+} from './MotionProgramRuntime.js';
+
+const NON_HUMANOID_PRESETS=new Set([
+  'avian','digitigrade_biped','equine','ruminant','ungulate','canid','canid_felid','swine_bear','heavy','plantigrade','winged_drake',
+]);
 
 const zero=[0,0,0];
 const neutral={mainDelta:zero,rotation:{}};
@@ -131,7 +141,97 @@ export function samplePosture({
   allowPreviewGauge=false,
   maxResidualM,
   allowMain=true,
+  motionProgram=null,
+  topology=null,
+  speciesId=null,
+  simMs=1000,
+  restIntent=null,
+  environment=null,
+  motionState=null,
+  dt=0,
 }) {
+  // Motion Program v2 delegation: migrated posture profiles execute strictly through
+  // MotionProgramRuntime with zero legacy humanoid chair-sit override double-writes.
+  if (motionProgram && typeof motionProgram==='object' && isMigratedV2Action(motionProgram,key,{
+    topology:topology??undefined,
+    speciesId:speciesId??undefined,
+    preset:fit?.preset,
+    preferV2Posture:true,
+  })) {
+    const envInput={
+      ...(environment && typeof environment==='object' ? environment : {}),
+      ...(surface?.at ? { groundYM: surface.at[1] } : {}),
+      ...(anchorAliases ? { anchorAliases } : {}),
+    };
+    if (!envInput.availableAnchors && Array.isArray(fit?.anchors)) {
+      envInput.availableAnchors=fit.anchors.map(a=>typeof a==='string'?a:a?.id).filter(Boolean);
+    }
+    if (surface?.at && (key==='sit' || key==='humanoid_seated_rest' || key==='lie_down' || key==='humanoid_bed_sleep')) {
+      const aId=(key==='sit' || key==='humanoid_seated_rest')?'seat':'back';
+      envInput.anchorTargets=[
+        ...(Array.isArray(envInput.anchorTargets)?envInput.anchorTargets:[]),
+        { anchorId:aId, positionM:surface.at, normal:surface.normal??[0,1,0], toleranceM:maxResidualM??0.001 },
+      ];
+    }
+    const req={
+      topology:topology??undefined,
+      speciesId:speciesId??undefined,
+      preset:fit?.preset,
+      activity:key,
+      restIntent:restIntent??undefined,
+      simMs,
+      stage:stage??undefined,
+      stageProgress01:Number.isFinite(u)?u:1,
+      environment:envInput,
+      preferV2Posture:true,
+      preserveAllSolverBones:true,
+    };
+    const resolved=resolveMotionV2(motionProgram,req);
+    if (!resolved.ok) {
+      return {
+        ok:false,
+        route:'v2',
+        isV2Migrated:true,
+        legacyOverrideSkipped:true,
+        reason:resolved.reason,
+        approvedFallback:resolved.approvedFallback??null,
+      };
+    }
+    if (resolved.route==='v2') {
+      const rigDesc={
+        rigId:speciesId??'posture_v2',
+        topology:resolved.resolvedTopology,
+        joints:joints??{},
+        motionFit:fit??undefined,
+      };
+      const evalRes=evaluateMotionPoseV2(motionProgram,rigDesc,motionState??createMotionRuntimeStateV2({simMs}),dt,req);
+      if (!evalRes.ok) {
+        return {
+          ok:false,
+          route:'v2',
+          isV2Migrated:true,
+          legacyOverrideSkipped:true,
+          reason:evalRes.reason,
+          approvedFallback:evalRes.approvedFallback??null,
+        };
+      }
+      return {
+        ok:true,
+        route:'v2',
+        isV2Migrated:true,
+        legacyOverrideSkipped:true,
+        pose:evalRes.poseEuler,
+        poseFrame:evalRes.poseFrame,
+        diagnostics:evalRes.diagnostics,
+        supports:evalRes.poseFrame.contacts,
+        metrics:evalRes.metrics,
+      };
+    }
+  }
+  // Never silently fold non-humanoid species into humanoid chair sit or bed sleep.
+  if (NON_HUMANOID_PRESETS.has(String(fit?.preset??'').toLowerCase()) && (key==='sit' || key==='lie_down')) {
+    return {ok:false,reason:'topology_explicitly_forbidden'};
+  }
   const legs=bipedLegs(fit);
   if (!Object.hasOwn(flex,key) || !['enter','hold','exit'].includes(stage) ||
       !Number.isFinite(u) || u<0 || u>1) throw RangeError('Invalid posture transition');
