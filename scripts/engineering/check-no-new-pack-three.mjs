@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * @file scripts/engineering/check-no-new-pack-three.mjs
  * Cross-engine anti-regression gate: forbids any new `three` imports inside
