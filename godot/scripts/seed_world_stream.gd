@@ -100,6 +100,12 @@ var _mountain_city_patch: Node3D = null
 var _pilot_buildings_v5_records: Array[Dictionary] = []
 var _relief_v5_city_stats: Dictionary = {}
 
+# WP-060-T v0.6.0 Capital Composition supersession state (skips superseded legacy flat terraces)
+var _v6_composition_active: bool = false
+var _v6_superseded_legacy_terraces: Dictionary = {}
+var _v6_extra_legacy_cuts: Array[Dictionary] = []
+var _v6_skip_legacy_mountain_city_patch: bool = false
+
 const V05_LOCKED_LANDMARK_IDS: Array[String] = [
 	"L05",
 	"L08",
@@ -211,6 +217,55 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 		_relief_v5_bounds_xz.clear()
 		_legacy_terrace_cuts_cache.clear()
 		_protected_volumes_cache.clear()
+		_v6_composition_active = false
+		_v6_superseded_legacy_terraces.clear()
+		_v6_extra_legacy_cuts.clear()
+		_v6_skip_legacy_mountain_city_patch = false
+
+
+func configure_composition_v6(
+	superseded_terraces: Array,
+	extra_legacy_cuts: Array = [],
+	options: Dictionary = {}
+) -> void:
+	_v6_superseded_legacy_terraces.clear()
+	_v6_extra_legacy_cuts.clear()
+	for tid_v: Variant in superseded_terraces:
+		var tid: String = str(tid_v).strip_edges()
+		if not tid.is_empty():
+			_v6_superseded_legacy_terraces[tid] = true
+	for c_v: Variant in extra_legacy_cuts:
+		if c_v is Dictionary:
+			_v6_extra_legacy_cuts.append((c_v as Dictionary).duplicate(true))
+	_v6_skip_legacy_mountain_city_patch = bool(options.get("skip_legacy_mountain_city_patch", false))
+	_v6_composition_active = (not _v6_superseded_legacy_terraces.is_empty()) or (not _v6_extra_legacy_cuts.is_empty())
+	if _relief_v5_active:
+		_v5_parse_plan_metadata()
+
+
+func is_composition_v6_active() -> bool:
+	return _v6_composition_active
+
+
+func get_superseded_legacy_terraces() -> Array[String]:
+	var out: Array[String] = []
+	var keys: Array = _v6_superseded_legacy_terraces.keys()
+	keys.sort()
+	for k: Variant in keys:
+		out.append(str(k))
+	return out
+
+
+func get_active_terrace_ids() -> Array[String]:
+	var out: Array[String] = []
+	for t_raw: Variant in _terraces_cache:
+		if t_raw is Dictionary:
+			var t: Dictionary = t_raw as Dictionary
+			var tid: String = str(t.get("source_terrace_id", t.get("id", "")))
+			if not tid.is_empty() and not out.has(tid):
+				out.append(tid)
+	out.sort()
+	return out
 
 
 func configure_relief_v5(
@@ -235,7 +290,16 @@ func configure_relief_v5(
 		_relief_v5_support_fn = Callable()
 
 	_relief_v5_active = (not _relief_v5_plan.is_empty()) or (not _relief_v5_city_solution.is_empty())
-	_v5_parse_plan_metadata()
+	if _relief_v5_options.has("superseded_legacy_terraces") or _relief_v5_options.has("extra_legacy_terrace_cuts"):
+		var raw_sup_opt: Variant = _relief_v5_options.get("superseded_legacy_terraces", [])
+		var raw_cuts_opt: Variant = _relief_v5_options.get("extra_legacy_terrace_cuts", [])
+		configure_composition_v6(
+			raw_sup_opt as Array if (raw_sup_opt is Array) else [],
+			raw_cuts_opt as Array if (raw_cuts_opt is Array) else [],
+			_relief_v5_options
+		)
+	else:
+		_v5_parse_plan_metadata()
 
 	var should_rebuild: bool = _relief_v5_active and (
 		_terrain_root != null
@@ -288,6 +352,10 @@ func disable_relief_v5() -> void:
 	_legacy_terrace_cuts_cache.clear()
 	_protected_volumes_cache.clear()
 	_relief_v5_city_stats.clear()
+	_v6_composition_active = false
+	_v6_superseded_legacy_terraces.clear()
+	_v6_extra_legacy_cuts.clear()
+	_v6_skip_legacy_mountain_city_patch = false
 
 
 func load_site_plan(path: String = "") -> Dictionary:
@@ -685,16 +753,17 @@ func build_true_scale_world(
 	var v5_underpass_clearances: Array = []
 	if _relief_v5_active:
 		enriched_v5_solution = _build_enriched_relief_v5_solution()
-		_mountain_city_patch = SeedMountainCity.build_city_patch(
-			enriched_v5_solution,
-			effective_hydrator,
-			{"node_name": "MountainCityPatch"}
-		)
-		if _mountain_city_patch != null:
-			add_child(_mountain_city_patch)
-			patch_stats = SeedMountainCity.query_patch_stats(_mountain_city_patch)
-			v5_underpass_clearances = SeedMountainCity.get_underpass_clearances(_mountain_city_patch)
-			enriched_v5_solution["underpass_clearances"] = v5_underpass_clearances
+		if not _v6_skip_legacy_mountain_city_patch:
+			_mountain_city_patch = SeedMountainCity.build_city_patch(
+				enriched_v5_solution,
+				effective_hydrator,
+				{"node_name": "MountainCityPatch"}
+			)
+			if _mountain_city_patch != null:
+				add_child(_mountain_city_patch)
+				patch_stats = SeedMountainCity.query_patch_stats(_mountain_city_patch)
+				v5_underpass_clearances = SeedMountainCity.get_underpass_clearances(_mountain_city_patch)
+				enriched_v5_solution["underpass_clearances"] = v5_underpass_clearances
 		pilot_buildings_stats = _place_relief_v5_pilot_buildings(
 			enriched_v5_solution,
 			effective_hydrator,
@@ -2925,44 +2994,50 @@ func _v5_parse_plan_metadata() -> void:
 	else:
 		_relief_v5_bounds_xz = [-460.0, -610.0, -140.0, -310.0]
 
+	var combined_raw_cuts: Array = []
 	var raw_cuts: Variant = _relief_v5_plan.get("legacyTerraceCuts", null)
 	if not (raw_cuts is Array) or (raw_cuts as Array).is_empty():
 		raw_cuts = _relief_v5_city_solution.get("legacy_terrace_cuts", _relief_v5_city_solution.get("legacyTerraceCuts", []))
 	if raw_cuts is Array:
-		for c_raw: Variant in (raw_cuts as Array):
-			if not (c_raw is Dictionary):
-				continue
-			var cd: Dictionary = c_raw as Dictionary
-			var poly_raw: Variant = cd.get("polygonXZ", cd.get("polygon_xz", []))
-			var pts: Array[Vector2] = []
-			var x0: float = INF
-			var x1: float = -INF
-			var z0: float = INF
-			var z1: float = -INF
-			if poly_raw is Array:
-				for p_raw: Variant in (poly_raw as Array):
-					if p_raw is Array and (p_raw as Array).size() >= 2:
-						var px: float = float((p_raw as Array)[0])
-						var pz: float = float((p_raw as Array)[1])
-						pts.append(Vector2(px, pz))
-						x0 = minf(x0, px)
-						x1 = maxf(x1, px)
-						z0 = minf(z0, pz)
-						z1 = maxf(z1, pz)
-			if pts.size() >= 3 and x1 > x0 and z1 > z0:
-				var is_axis_rect: bool = _v5_polygon_is_axis_aligned_rect(pts, x0, x1, z0, z1)
-				_legacy_terrace_cuts_cache.append({
-					"id": str(cd.get("id", cd.get("terraceId", "cut"))),
-					"terrace_id": str(cd.get("terraceId", cd.get("terrace_id", ""))),
-					"cut_mode": str(cd.get("cutMode", cd.get("cut_mode", "boolean_subtract"))),
-					"legacy_top_y": float(cd.get("legacyTopYM", cd.get("legacy_top_y_m", NAN))),
-					"pts": pts,
-					"x0": x0,
-					"x1": x1,
-					"z0": z0,
-					"z1": z1,
-					"is_rect": is_axis_rect,
-				})
+		for rc_v: Variant in (raw_cuts as Array):
+			combined_raw_cuts.append(rc_v)
+	if _v6_composition_active and not _v6_extra_legacy_cuts.is_empty():
+		for vc_d: Dictionary in _v6_extra_legacy_cuts:
+			combined_raw_cuts.append(vc_d)
+	for c_raw: Variant in combined_raw_cuts:
+		if not (c_raw is Dictionary):
+			continue
+		var cd: Dictionary = c_raw as Dictionary
+		var poly_raw: Variant = cd.get("polygonXZ", cd.get("polygon_xz", []))
+		var pts: Array[Vector2] = []
+		var x0: float = INF
+		var x1: float = -INF
+		var z0: float = INF
+		var z1: float = -INF
+		if poly_raw is Array:
+			for p_raw: Variant in (poly_raw as Array):
+				if p_raw is Array and (p_raw as Array).size() >= 2:
+					var px: float = float((p_raw as Array)[0])
+					var pz: float = float((p_raw as Array)[1])
+					pts.append(Vector2(px, pz))
+					x0 = minf(x0, px)
+					x1 = maxf(x1, px)
+					z0 = minf(z0, pz)
+					z1 = maxf(z1, pz)
+		if pts.size() >= 3 and x1 > x0 and z1 > z0:
+			var is_axis_rect: bool = _v5_polygon_is_axis_aligned_rect(pts, x0, x1, z0, z1)
+			_legacy_terrace_cuts_cache.append({
+				"id": str(cd.get("id", cd.get("terraceId", "cut"))),
+				"terrace_id": str(cd.get("terraceId", cd.get("terrace_id", ""))),
+				"cut_mode": str(cd.get("cutMode", cd.get("cut_mode", "boolean_subtract"))),
+				"legacy_top_y": float(cd.get("legacyTopYM", cd.get("legacy_top_y_m", NAN))),
+				"pts": pts,
+				"x0": x0,
+				"x1": x1,
+				"z0": z0,
+				"z1": z1,
+				"is_rect": is_axis_rect,
+			})
 
 	var raw_pvs: Variant = _relief_v5_plan.get("protectedVolumes", null)
 	if not (raw_pvs is Array) or (raw_pvs as Array).is_empty():
@@ -3004,6 +3079,14 @@ func _apply_legacy_terrace_cuts(terraces: Array, cuts: Array[Dictionary]) -> Dic
 		var tz0: float = float(t.get("z_min", 0.0))
 		var tz1: float = float(t.get("z_max", 0.0))
 		var orig_area: float = maxf(tx1 - tx0, 0.0) * maxf(tz1 - tz0, 0.0)
+
+		# WP-060-T: Completely omit any legacy flat terrace superseded by v0.6.0 composition
+		if _v6_composition_active and _v6_superseded_legacy_terraces.has(tid):
+			removed_area_m2 += orig_area
+			if not cut_terrace_ids.has(tid):
+				cut_terrace_ids.append(tid)
+			full_removed_ids.append(tid)
+			continue
 
 		# Seabed basin lies underwater beneath harbor; never cut unless explicitly targeted by terraceId.
 		var matching_cuts: Array[Dictionary] = []

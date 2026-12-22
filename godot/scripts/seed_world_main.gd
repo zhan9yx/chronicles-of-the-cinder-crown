@@ -52,6 +52,8 @@ const V04_VESSEL_HELM_PATH: String = "res://scripts/seed_vessel_helm_controller.
 const V04_WARDROBE_SYNC_PATH: String = "res://scripts/seed_wardrobe_1p_sync.gd"
 const V04_COMBAT_ECOLOGY_PATH: String = "res://scripts/seed_combat_ecology_loop.gd"
 const V04_PERF_TELEMETRY_PATH: String = "res://scripts/seed_perf_telemetry_v2.gd"
+const V06_CITY_COMPOSITION_RUNTIME_PATH: String = "res://scripts/seed_city_composition_runtime.gd"
+const V06_COMPOSITION_PLAN_PATH: String = "res://data/capital_composition_v06.json"
 const RELIEF_V5_PLAN_PATH: String = "res://data/capital_relief_v05.json"
 const LEGACY_SITE_PLAN_PATH: String = "res://data/capital_site_plan.json"
 const CITY_NAVIGATION_PATH: String = "res://scripts/city_navigation.gd"
@@ -230,6 +232,10 @@ var _v5_aerial_sync_report: Dictionary = {}
 var _v5_aerial_sync_accum: float = 0.0
 var _player_input_enabled: bool = false
 var _v5_init_order_trace: Array[String] = []
+var _city_composition_runtime: SeedCityCompositionRuntime = null
+var _v6_composition_active: bool = false
+var _v6_refined_streaming_active: bool = false
+var _ready_process_frame: int = -1
 
 # Single authoritative GDExtension runtime + save codec (strictly untyped)
 var _runtime_node: Node = null
@@ -373,7 +379,7 @@ var _active_hotbar_slot: int = 1
 var _mana: float = 100.0
 var _max_mana: float = 100.0
 var _spell_cast_id: int = 100
-var _world_minutes: float = 9.5 * 60.0
+var _world_minutes: float = SeedLightingFrame.DEFAULT_HERO_TIME_OF_DAY_H * 60.0
 var _weather_index: int = 0
 var _active_district_id: String = "hydro_mill"
 var _weapon_bonus_pct: int = 0
@@ -555,6 +561,7 @@ func _ready() -> void:
 	_refresh_hud_panels()
 	_update_environment_and_buffs(0.0)
 	_player_input_enabled = true
+	_ready_process_frame = Engine.get_process_frames()
 	_v5_init_order_trace.append("player_input_enabled")
 
 
@@ -620,6 +627,14 @@ func cleanup() -> void:
 			_terrain_streamer.call("clear_terrain")
 		elif _terrain_streamer.has_method("cleanup"):
 			_terrain_streamer.call("cleanup")
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		_city_composition_runtime.cleanup()
+		if _city_composition_runtime.get_parent() != null:
+			_city_composition_runtime.get_parent().remove_child(_city_composition_runtime)
+		_city_composition_runtime.free()
+	_city_composition_runtime = null
+	_v6_composition_active = false
+	_v6_refined_streaming_active = false
 	if _owns_v5_horizon and _v5_horizon != null and is_instance_valid(_v5_horizon):
 		_v5_horizon.detach_from_world()
 		if _v5_horizon.get_parent() != null:
@@ -783,7 +798,21 @@ func _open_runtime_world() -> void:
 
 
 func _init_atmosphere_and_vfx() -> void:
+	# Establish single-writer SeedLightingFrame state (unified_aerial_active + tier + hero golden hour)
+	# BEFORE AtmosphereController and SeedAtmosphereWeatherV2 submit their initial intents.
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		_city_composition_runtime.configure_lighting_and_atmosphere(
+			self,
+			sun_light,
+			world_env,
+			fposmod(_world_minutes / 60.0, 24.0),
+			_build_current_weather_state(),
+			_quality_tier,
+			{"update_tier": true, "telemetry_authority": true}
+		)
+
 	if atmo_ctrl != null:
+		atmo_ctrl.sun_azimuth_degrees = SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG
 		atmo_ctrl.bind_targets(sun_light, world_env)
 		atmo_ctrl.set_time_of_day(_world_minutes / (24.0 * 60.0))
 		atmo_ctrl.set_weather(str(WEATHER_MODES[_weather_index]["id"]))
@@ -896,21 +925,31 @@ func _init_hydro_mill_systems() -> void:
 func _setup_compositor_effect() -> void:
 	if world_env == null or _is_headless:
 		return
-	var comp := Compositor.new()
+	var comp: Compositor = world_env.compositor
+	if comp == null:
+		comp = Compositor.new()
 	_compositor_effect = FluidCompositorEffect.new()
 	if sun_light != null:
 		_compositor_effect.sun_direction = sun_light.global_transform.basis.z.normalized()
 	_compositor_effect.set_fog_enabled(true)
-	var effects: Array[CompositorEffect] = [_compositor_effect]
+	var effects: Array[CompositorEffect] = []
+	for existing_eff: CompositorEffect in comp.compositor_effects:
+		if existing_eff != null and existing_eff != _compositor_effect:
+			effects.append(existing_eff)
+	effects.append(_compositor_effect)
 	comp.compositor_effects = effects
 	world_env.compositor = comp
 
 
 func _teardown_compositor_effect() -> void:
 	if world_env != null and is_instance_valid(world_env) and world_env.compositor != null:
-		var empty_effects: Array[CompositorEffect] = []
-		world_env.compositor.compositor_effects = empty_effects
-		world_env.compositor = null
+		var kept: Array[CompositorEffect] = []
+		for existing_eff: CompositorEffect in world_env.compositor.compositor_effects:
+			if existing_eff != null and existing_eff != _compositor_effect:
+				kept.append(existing_eff)
+		world_env.compositor.compositor_effects = kept
+		if kept.is_empty():
+			world_env.compositor = null
 
 	if mpm_controller != null and is_instance_valid(mpm_controller):
 		mpm_controller.bind_scene_actors(waterwheel_rig, bucket_controller, null, _dynamic_crates)
@@ -1740,6 +1779,33 @@ func _init_world_v5_relief_frozen_order() -> Variant:
 			_v5_city_solution = raw_sol as Dictionary
 	_v5_init_order_trace.append("city_solution_retrieved:%s" % ("ok" if bool(_v5_city_solution.get("ok", false)) else "empty"))
 
+	# 3b. Prepare v0.6.0 Capital Composition packet BEFORE SeedWorldStream so superseded legacy
+	#     flat terraces are omitted cleanly and zero duplicate walls/slabs are ever spawned!
+	_v6_composition_active = false
+	_v6_refined_streaming_active = false
+	var v6_superseded_terraces: Array[String] = []
+	var v6_terrace_cuts: Array[Dictionary] = []
+	var v6_prepared: bool = false
+	if ResourceLoader.exists(V06_CITY_COMPOSITION_RUNTIME_PATH):
+		var c_res: Resource = ResourceLoader.load(V06_CITY_COMPOSITION_RUNTIME_PATH)
+		if c_res is Script and (c_res as Script).can_instantiate():
+			var c_inst: Variant = (c_res as Script).new()
+			if c_inst is SeedCityCompositionRuntime:
+				_city_composition_runtime = c_inst as SeedCityCompositionRuntime
+				_city_composition_runtime.name = "SeedCityCompositionRuntime"
+				var host_comp: Node3D = world_stream_root if world_stream_root != null else self
+				host_comp.add_child(_city_composition_runtime)
+				var prep_res: Dictionary = _city_composition_runtime.prepare_composition(
+					_world_gen_node,
+					_world_seed,
+					V06_COMPOSITION_PLAN_PATH
+				)
+				v6_prepared = bool(prep_res.get("ok", false))
+				if v6_prepared:
+					v6_superseded_terraces = _city_composition_runtime.get_superseded_legacy_terraces()
+					v6_terrace_cuts = _city_composition_runtime.get_legacy_terrace_cuts()
+					_v5_init_order_trace.append("v6_composition_packet_prepared")
+
 	# 4. Configure city & hydro nodes BEFORE streaming terrain (eliminating old city->terrain->resnap hack)
 	var world_layout: Variant = {}
 	if ResourceLoader.exists(TRACK_A3_STREAM_PATH):
@@ -1752,15 +1818,20 @@ func _init_world_v5_relief_frozen_order() -> Variant:
 				world_stream_root.add_child(_world_stream)
 				var ws_built_by_v5: bool = false
 				if _world_stream.has_method("configure_relief_v5"):
+					var ws_opts: Dictionary = {
+						"world_gen_node": _world_gen_node,
+						"support_fn": support_fn,
+					}
+					if v6_prepared:
+						ws_opts["superseded_legacy_terraces"] = v6_superseded_terraces
+						ws_opts["extra_legacy_terrace_cuts"] = v6_terrace_cuts
+						ws_opts["skip_legacy_mountain_city_patch"] = true
 					var v5_ws_res: Variant = _world_stream.call(
 						"configure_relief_v5",
 						_v5_plan_dict,
 						_v5_city_solution,
 						_hydrator,
-						{
-							"world_gen_node": _world_gen_node,
-							"support_fn": support_fn,
-						}
+						ws_opts
 					)
 					if v5_ws_res is Dictionary and bool((v5_ws_res as Dictionary).get("ok", false)) and (v5_ws_res as Dictionary).has("hydro_mill_anchor"):
 						world_layout = v5_ws_res
@@ -1789,6 +1860,18 @@ func _init_world_v5_relief_frozen_order() -> Variant:
 							(cd_v as Node).call("configure_relief_v5", _v5_plan_dict, _v5_city_solution, support_fn)
 				_ensure_city_navigation_v5()
 				_protect_citadel_skyline_landmarks()
+
+	# 4b. Mount unified v0.6.0 Capital composition (26 terraced urban blocks, roof-sea buildings,
+	#     11 real 3D vaulted stone arcades via SeedArcadeBuilder, and 52-structure Citadel crown
+	#     deduplicated cleanly against HeroLandmarks/L17..L20).
+	if v6_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		var mount_res: Dictionary = _city_composition_runtime.mount_city_composition(_hydrator, {
+			"locked_landmark_ids_already_mounted": ["L17", "L18", "L20"],
+			"quality_tier": _quality_tier,
+		})
+		_v6_composition_active = bool(mount_res.get("ok", false)) and _city_composition_runtime.is_mounted()
+		if _v6_composition_active:
+			_v5_init_order_trace.append("v6_city_composition_mounted")
 	_v5_init_order_trace.append("city_and_hydro_nodes_configured")
 
 	# 5. Configure & stream terrain + install collision + bind Habitat + bind Horizon
@@ -1955,23 +2038,40 @@ func _init_relief_v5_terrain_and_horizon() -> void:
 			_v5_horizon.name = "HorizonV5Controller"
 			host.add_child(_v5_horizon)
 			_owns_v5_horizon = true
-		var cfg_t: Variant = _terrain_streamer.call(
-			"configure_relief_v5",
-			_world_gen_node,
-			_v5_plan_dict,
-			_v5_horizon,
-			_micro_landscape,
-			_hydrator,
-			{
-				"seed": _world_seed,
-				"quality_tier": _quality_tier,
-				"plan_json": _v5_plan_json,
-				"env_root": self,
-			}
-		)
+		var ts_opts: Dictionary = {
+			"seed": _world_seed,
+			"quality_tier": _quality_tier,
+			"plan_json": _v5_plan_json,
+			"env_root": self,
+		}
+		var cfg_t: Variant = null
+		if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.is_prepared() and _terrain_streamer.has_method("configure_relief_v6"):
+			cfg_t = _terrain_streamer.call(
+				"configure_relief_v6",
+				_world_gen_node,
+				_v5_plan_dict,
+				_city_composition_runtime.get_composition_packet(),
+				_v5_horizon,
+				_micro_landscape,
+				_hydrator,
+				ts_opts
+			)
+		else:
+			cfg_t = _terrain_streamer.call(
+				"configure_relief_v5",
+				_world_gen_node,
+				_v5_plan_dict,
+				_v5_horizon,
+				_micro_landscape,
+				_hydrator,
+				ts_opts
+			)
 		v5_streamer_configured = (cfg_t is Dictionary and bool((cfg_t as Dictionary).get("ok", false))) or (cfg_t is bool and bool(cfg_t))
 		if v5_streamer_configured:
-			if _terrain_streamer.has_method("stream_relief_around"):
+			_v6_refined_streaming_active = _terrain_streamer.has_method("is_relief_v6_active") and bool(_terrain_streamer.call("is_relief_v6_active"))
+			if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
+				_terrain_streamer.call("stream_relief_v6_around", spawn_pos, 1, 2.0)
+			elif _terrain_streamer.has_method("stream_relief_around"):
 				_terrain_streamer.call("stream_relief_around", spawn_pos, 1, 2.0)
 			_last_terrain_stream_pos = spawn_pos
 			_last_terrain_tier = _quality_tier
@@ -2027,25 +2127,45 @@ func sample_relief_support_v5(x: float, y: float, z: float, max_drop_m: float = 
 	return {"ok": false, "found": false, "y_m": y}
 
 
-func _sync_v5_aerial_atmosphere() -> Dictionary:
-	var tod_hours: float = fposmod(_world_minutes / 60.0, 24.0)
-	var sun_dir: Vector3 = Vector3(0.42, 0.78, 0.46).normalized()
-	if sun_light != null and is_instance_valid(sun_light):
-		var raw_s: Vector3 = sun_light.global_transform.basis.z
-		if raw_s.length_squared() > 1e-6:
-			sun_dir = raw_s.normalized()
+func _build_current_weather_state() -> Dictionary:
 	var w_mode: Dictionary = WEATHER_MODES[clampi(_weather_index, 0, WEATHER_MODES.size() - 1)]
 	var w_id: String = str(w_mode.get("id", "clear"))
 	var near_start_m: float = 180.0
 	if world_env != null and is_instance_valid(world_env) and world_env.environment != null:
 		if world_env.environment.volumetric_fog_enabled and world_env.environment.volumetric_fog_length > 0.0:
 			near_start_m = clampf(world_env.environment.volumetric_fog_length, 96.0, 320.0)
-	var weather_state: Dictionary = {
+	return {
+		"weather_id": w_id,
 		"preset": "storm" if w_id == "ash_storm" else w_id,
 		"rain_intensity": clampf(float(w_mode.get("rain_rate", 0.0)) * 40.0, 0.0, 1.0),
 		"fog_density": 0.35 if w_id == "ash_storm" else (0.20 if w_id == "rain" else 0.05),
 		"aerial_near_start_m": near_start_m,
 	}
+
+
+func _sync_v5_aerial_atmosphere() -> Dictionary:
+	var tod_hours: float = fposmod(_world_minutes / 60.0, 24.0)
+	var weather_state: Dictionary = _build_current_weather_state()
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		var comp_res: Dictionary = _city_composition_runtime.configure_lighting_and_atmosphere(
+			self,
+			sun_light,
+			world_env,
+			tod_hours,
+			weather_state,
+			_quality_tier,
+			{"update_tier": false, "telemetry_authority": false}
+		)
+		var aerial_rep: Variant = comp_res.get("aerial_sync", {})
+		if aerial_rep is Dictionary and not (aerial_rep as Dictionary).is_empty():
+			_v5_aerial_sync_report = (aerial_rep as Dictionary).duplicate(true)
+		return _v5_aerial_sync_report
+
+	var sun_dir: Vector3 = Vector3(0.42, 0.78, 0.46).normalized()
+	if sun_light != null and is_instance_valid(sun_light):
+		var raw_s: Vector3 = sun_light.global_transform.basis.z
+		if raw_s.length_squared() > 1e-6:
+			sun_dir = raw_s.normalized()
 	_v5_aerial_sync_report = SeedReliefSkyline.sync_aerial_uniforms(self, sun_dir, tod_hours, weather_state)
 	return _v5_aerial_sync_report
 
@@ -2297,9 +2417,10 @@ func _init_v02_water_weather_and_vessel() -> void:
 		if w_shader != null:
 			_harbor_water_mat = ShaderMaterial.new()
 			_harbor_water_mat.shader = w_shader
-			_harbor_water_mat.set_shader_parameter("physical_height_tex", _make_fluid_field_texture(Color(0.0, 4.5, 0.0, 0.0)))
-			_harbor_water_mat.set_shader_parameter("physical_velocity_tex", _make_fluid_field_texture(Color(0.4, -0.8, 0.0, 0.0)))
-			_harbor_water_mat.set_shader_parameter("waterwheel_wake", Vector4(-318.0, -482.0, 2.4, 1.5))
+			if _city_composition_runtime == null or not is_instance_valid(_city_composition_runtime):
+				_harbor_water_mat.set_shader_parameter("physical_height_tex", _make_fluid_field_texture(Color(0.0, 4.5, 0.0, 0.0)))
+				_harbor_water_mat.set_shader_parameter("physical_velocity_tex", _make_fluid_field_texture(Color(0.4, -0.8, 0.0, 0.0)))
+				_harbor_water_mat.set_shader_parameter("waterwheel_wake", Vector4(-318.0, -482.0, 2.4, 1.5))
 
 			_harbor_water_root = Node3D.new()
 			_harbor_water_root.name = "HarborBayWaterSurface"
@@ -2345,6 +2466,19 @@ func _init_v02_water_weather_and_vessel() -> void:
 			hydro_anchor.add_child(_waterfall_volume_mesh)
 			waterfall_mats.append(_waterfall_volume_mat)
 
+	# 2b. Bind live non-constant harbor bathymetry, shoreline/pier foam, reflection rig & sluice domain
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		_city_composition_runtime.bind_water_domain(
+			_harbor_water_mat,
+			_waterfall_volume_mat,
+			_waterfall_volume_mesh,
+			waterfall_fog,
+			_harbor_water_root,
+			_quality_tier,
+			_city_composition_runtime.get_active_lighting_frame(),
+			_sluice_open
+		)
+
 	# 3. Attach SeedAtmosphereWeatherV2 (Opt 2 Everyday Volumetric Weather + Opt 1/2 Water + Rare Opt 3 Hook)
 	if _atmosphere_v2 == null and ResourceLoader.exists(V02_ATMOSPHERE_V2_PATH):
 		var av2_res: Resource = ResourceLoader.load(V02_ATMOSPHERE_V2_PATH)
@@ -2353,6 +2487,7 @@ func _init_v02_water_weather_and_vessel() -> void:
 			if av2_inst is Node3D:
 				_atmosphere_v2 = av2_inst as Node3D
 				_atmosphere_v2.name = "SeedAtmosphereWeatherV2"
+				_atmosphere_v2.set("sun_azimuth_degrees", SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG)
 				if _atmosphere_v2.has_method("attach_to_world"):
 					_atmosphere_v2.call("attach_to_world", self, sun_light, world_env, [], water_mats, waterfall_mats)
 					if _atmosphere_v2.has_method("set_day_phase"):
@@ -2522,14 +2657,10 @@ func trigger_anomalous_weather_event(mode_name: String, event_id: String = "evt_
 	var res: Dictionary
 	if clean_mode.is_empty() or clean_mode.to_lower() == "none":
 		res = _atmosphere_v2.call("clear_anomalous_event") as Dictionary
-		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
-			world_env.environment.volumetric_fog_enabled = false
 		if hud != null:
 			hud.show_toast("异常天象已消散, 恢复日常 Opt 2 体积大气", 2.0)
 		return {"accepted": true, "active_mode": "None", "state": res}
 	res = _atmosphere_v2.call("trigger_anomalous_event", clean_mode, event_id, duration_s) as Dictionary
-	if _quality_tier == "Low" and world_env != null and world_env.environment != null:
-		world_env.environment.volumetric_fog_enabled = false
 	if bool(res.get("accepted", false)) and hud != null:
 		hud.show_toast("稀有异常天象触发 [Opt 3]: %s" % str(res.get("active_mode", clean_mode)), 2.4)
 	return res
@@ -3995,6 +4126,9 @@ func _apply_authoritative_mill_telemetry(st: Dictionary, emit_production_fx: boo
 		_sluice_open = float(st.get("sluice_aperture", 0.0)) > 0.05
 	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
 		_waterfall_volume_mesh.visible = _sluice_open
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		var sluice_q: float = float(st.get("sluice_aperture", 1.0 if _sluice_open else 0.0))
+		_city_composition_runtime.update_sluice_state(_sluice_open, sluice_q, -1.0)
 	if st.has("accumulated_j"):
 		_total_hydro_work_j = float(st.get("accumulated_j", _total_hydro_work_j))
 	var req_j: float = maxf(1.0, float(st.get("required_power_per_sack_j", 36.0)))
@@ -4160,12 +4294,15 @@ func _process(delta: float) -> void:
 	if _cleaned_up or _world_paused:
 		return
 
-	_world_minutes += delta * 1.2
-	if _world_minutes >= 24.0 * 60.0:
-		_world_day += int(_world_minutes / (24.0 * 60.0))
-		_world_minutes = fmod(_world_minutes, 24.0 * 60.0)
+	var cur_proc_frame: int = Engine.get_process_frames()
+	if cur_proc_frame != _ready_process_frame:
+		var safe_clock_dt: float = clampf(delta, 0.0, 0.1)
+		_world_minutes += safe_clock_dt * 1.2
+		if _world_minutes >= 24.0 * 60.0:
+			_world_day += int(_world_minutes / (24.0 * 60.0))
+			_world_minutes = fmod(_world_minutes, 24.0 * 60.0)
 	var day_phase: float = _world_minutes / (24.0 * 60.0)
-	if atmo_ctrl != null:
+	if atmo_ctrl != null and cur_proc_frame != _ready_process_frame:
 		atmo_ctrl.set_time_of_day(day_phase)
 	if _compositor_effect != null and sun_light != null:
 		_compositor_effect.sun_direction = sun_light.global_transform.basis.z.normalized()
@@ -4228,8 +4365,10 @@ func _step_v02_subsystems(delta: float, day_phase: float) -> void:
 	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
 		if _atmosphere_v2.has_method("step_atmosphere"):
 			_atmosphere_v2.call("step_atmosphere", delta, p_pos)
-		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
-			world_env.environment.volumetric_fog_enabled = false
+
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		if player != null and player.camera != null:
+			_city_composition_runtime.sync_water_reflection_camera(player.camera, 0.0)
 
 	if _v5_relief_active:
 		_v5_aerial_sync_accum += maxf(delta, 0.0)
@@ -4316,7 +4455,10 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 					var rst: Dictionary = _terrain_streamer.call("get_relief_streaming_stats") as Dictionary
 					need_async_pump = int(rst.get("pending_tiles", 0)) > 0 or int(rst.get("staging_tiles", 0)) > 0 or int(rst.get("ready_to_commit", 0)) > 0
 				if moved_far or need_async_pump:
-					_terrain_streamer.call("stream_relief_around", p_pos_t, 1 if moved_far else 0, 2.0)
+					if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
+						_terrain_streamer.call("stream_relief_v6_around", p_pos_t, 1 if moved_far else 0, 2.0)
+					else:
+						_terrain_streamer.call("stream_relief_around", p_pos_t, 1 if moved_far else 0, 2.0)
 					_last_terrain_stream_pos = p_pos_t
 					_last_terrain_tier = _quality_tier
 			elif moved_far:
@@ -6087,6 +6229,8 @@ func set_sluice_open(is_open: bool) -> Dictionary:
 		waterwheel_rig.set_stream_connected(_sluice_open)
 	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
 		_waterfall_volume_mesh.visible = _sluice_open
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		_city_composition_runtime.update_sluice_state(_sluice_open, 1.0 if _sluice_open else 0.0, -1.0)
 	if vfx_pool != null and not _is_headless and hydro_anchor != null:
 		vfx_pool.spawn_routed_effect("splash", hydro_anchor.global_position + Vector3(-1.0, 3.0, 0.0), Vector3.UP, Vector3(1.5, -2.5, 0.0), 1.4, 80, -1)
 	_sync_mill_state_from_rust()
@@ -6155,7 +6299,10 @@ func _place_player_at_district(district_id: String, show_feedback: bool) -> void
 		var in_d: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
 		if not in_d:
 			if _v5_relief_active and _terrain_streamer.has_method("stream_relief_around"):
-				_terrain_streamer.call("stream_relief_around", target["pos"] as Vector3, 1, 2.0)
+				if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
+					_terrain_streamer.call("stream_relief_v6_around", target["pos"] as Vector3, 1, 2.0)
+				else:
+					_terrain_streamer.call("stream_relief_around", target["pos"] as Vector3, 1, 2.0)
 				_last_terrain_stream_pos = target["pos"] as Vector3
 				_last_terrain_tier = _quality_tier
 			elif _terrain_streamer.has_method("update_around"):
@@ -6179,44 +6326,16 @@ func _get_district_label(district_id: String) -> String:
 func set_quality_tier(tier: String) -> String:
 	var norm: String = _normalize_tier(tier)
 	_quality_tier = norm
-	# Single authoritative source of truth for camera.far, shadow cascades, and visual budgets (WP-050-S).
+	# Single authoritative source of truth for camera.far, shadow cascades, and visual budgets (WP-050-S / WP-060-D / WP-060-T).
+	# Strictly routes ALL SunLight & WorldEnvironment writes through SeedLightingFrame (0 multi-writer conflicts).
 	# Strictly NEVER mutates _generator_version, terrain revision, hydro-mill state, or Rust physics!
 	var profile: Dictionary = SeedPerfTelemetryV2.get_tier_profile(norm)
-
-	if world_env != null and world_env.environment != null:
-		var env: Environment = world_env.environment
-		env.ssao_enabled = bool(profile["ssao_enabled"])
-		env.ssil_enabled = bool(profile["ssil_enabled"])
-		env.sdfgi_enabled = bool(profile["sdfgi_enabled"]) and not _is_headless
-		env.glow_enabled = bool(profile["glow_enabled"])
-		var vf_enabled: bool = bool(profile["volumetric_fog_enabled"])
-		env.volumetric_fog_enabled = vf_enabled
-		if vf_enabled:
-			env.volumetric_fog_length = float(profile["volumetric_fog_length_m"])
-			env.volumetric_fog_detail_spread = float(profile["volumetric_fog_detail_spread"])
-			match norm:
-				"Medium":
-					env.volumetric_fog_density = 0.010
-				"High":
-					env.volumetric_fog_density = 0.014
-				"Ultra":
-					env.volumetric_fog_density = 0.018
-
-	if sun_light != null:
-		sun_light.directional_shadow_max_distance = float(profile["directional_shadow_max_distance_m"])
-		var splits: int = int(profile["directional_shadow_splits"])
-		if splits <= 1:
-			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		elif splits == 2:
-			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		else:
-			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 
 	if player != null and player.camera != null:
 		player.camera.far = float(profile["camera_far_m"])
 
 	if waterfall_fog != null:
-		waterfall_fog.visible = (norm != "Low")
+		waterfall_fog.visible = (norm != "Low") and _sluice_open
 	if atmo_ctrl != null:
 		atmo_ctrl.set_quality_tier(norm.to_lower())
 	if vfx_pool != null:
@@ -6228,14 +6347,24 @@ func set_quality_tier(tier: String) -> String:
 	if _using_v04_perf_telemetry and _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("apply_quality_tier"):
 		_perf_telemetry_v2.call("apply_quality_tier", norm, false)
 	else:
+		SeedLightingFrame.set_authoritative_quality_tier(norm, sun_light, world_env, null, true)
 		if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("update_around"):
 			var cam_p_q: Vector3 = player.global_position if player != null else Vector3(-324.0, 34.0, -468.0)
 			_world_stream.call("update_around", cam_p_q, norm, 0.0)
 		if _v5_relief_active and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("set_relief_quality_tier"):
 			_terrain_streamer.call("set_relief_quality_tier", norm)
 
-	# Re-assert single-pass unified aerial perspective (0 double fog) after tier env update
-	if _v5_relief_active:
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		_city_composition_runtime.set_quality_tier(
+			norm,
+			self,
+			sun_light,
+			world_env,
+			fposmod(_world_minutes / 60.0, 24.0),
+			_build_current_weather_state()
+		)
+	elif _v5_relief_active:
+		# Re-assert single-pass unified aerial perspective (0 double fog) after tier env update
 		_sync_v5_aerial_atmosphere()
 
 	quality_tier_changed.emit(norm)
@@ -6540,8 +6669,6 @@ func quick_load(custom_path: String = "") -> Dictionary:
 			_atmosphere_v2.call("set_day_phase", _world_minutes / (24.0 * 60.0))
 		if _atmosphere_v2.has_method("set_everyday_weather"):
 			_atmosphere_v2.call("set_everyday_weather", _map_weather_id_to_v2(str(WEATHER_MODES[_weather_index]["id"])))
-		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
-			world_env.environment.volumetric_fog_enabled = false
 
 	var saved_terrain_json: String = str(env.get("terrain_edits_json", ""))
 	if _generator_version == LEGACY_GENERATOR_VERSION and not saved_terrain_json.is_empty() and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("restore_edits_json"):
@@ -6611,7 +6738,10 @@ func quick_load(custom_path: String = "") -> Dictionary:
 		if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("update_around"):
 			_world_stream.call("update_around", player.global_position, _quality_tier, 0.0)
 		if _v5_relief_active and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("stream_relief_around"):
-			_terrain_streamer.call("stream_relief_around", player.global_position, 1, 2.0)
+			if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
+				_terrain_streamer.call("stream_relief_v6_around", player.global_position, 1, 2.0)
+			else:
+				_terrain_streamer.call("stream_relief_around", player.global_position, 1, 2.0)
 
 	var hm: Dictionary = env.get("hydro_mill", {}) as Dictionary
 	var saved_mill_digest: String = ""
@@ -7164,20 +7294,33 @@ func _replay_v5_relief_edits_clean(validated_edits: Array, force_reconfigure: bo
 		and bool(_terrain_streamer.call("is_relief_v5_active"))
 	)
 	if reconfigured_wg and ts_v5_active and _terrain_streamer.has_method("configure_relief_v5"):
-		_terrain_streamer.call(
-			"configure_relief_v5",
-			_world_gen_node,
-			_v5_plan_dict,
-			_v5_horizon,
-			_micro_landscape,
-			_hydrator,
-			{
-				"seed": _world_seed,
-				"quality_tier": _quality_tier,
-				"plan_json": _v5_plan_json,
-				"env_root": self,
-			}
-		)
+		var replay_ts_opts: Dictionary = {
+			"seed": _world_seed,
+			"quality_tier": _quality_tier,
+			"plan_json": _v5_plan_json,
+			"env_root": self,
+		}
+		if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.is_prepared() and _terrain_streamer.has_method("configure_relief_v6"):
+			_terrain_streamer.call(
+				"configure_relief_v6",
+				_world_gen_node,
+				_v5_plan_dict,
+				_city_composition_runtime.get_composition_packet(),
+				_v5_horizon,
+				_micro_landscape,
+				_hydrator,
+				replay_ts_opts
+			)
+		else:
+			_terrain_streamer.call(
+				"configure_relief_v5",
+				_world_gen_node,
+				_v5_plan_dict,
+				_v5_horizon,
+				_micro_landscape,
+				_hydrator,
+				replay_ts_opts
+			)
 
 	for ve_raw: Variant in validated_edits:
 		if ve_raw is Dictionary:
@@ -7218,6 +7361,15 @@ func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> v
 		_terrain_streamer.free()
 	_terrain_streamer = null
 	_using_track_b4_terrain = false
+	_v6_refined_streaming_active = false
+
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		_city_composition_runtime.cleanup()
+		if _city_composition_runtime.get_parent() != null:
+			_city_composition_runtime.get_parent().remove_child(_city_composition_runtime)
+		_city_composition_runtime.free()
+	_city_composition_runtime = null
+	_v6_composition_active = false
 
 	if _owns_v5_horizon and _v5_horizon != null and is_instance_valid(_v5_horizon):
 		_v5_horizon.detach_from_world()
@@ -7270,6 +7422,17 @@ func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> v
 	_world_seed = target_seed
 	if _generator_version == DEFAULT_GENERATOR_VERSION:
 		_init_world_v5_relief_frozen_order()
+		if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+			_city_composition_runtime.bind_water_domain(
+				_harbor_water_mat,
+				_waterfall_volume_mat,
+				_waterfall_volume_mesh,
+				waterfall_fog,
+				_harbor_water_root,
+				_quality_tier,
+				_city_composition_runtime.get_active_lighting_frame(),
+				_sluice_open
+			)
 	else:
 		_init_world_v4_legacy_order()
 		_init_v02_micro_landscape()
@@ -7412,6 +7575,8 @@ func get_runtime_status() -> Dictionary:
 		"terrainEditRevision": get_terrain_edit_revision(),
 		"cityLayoutRevision": _city_layout_revision,
 		"v5_relief_active": _v5_relief_active,
+		"v6_composition_active": _v6_composition_active,
+		"v6_refined_streaming_active": _v6_refined_streaming_active,
 		"player_input_enabled": _player_input_enabled,
 	}
 
@@ -7458,6 +7623,31 @@ func get_city_navigation() -> Node:
 	return _city_navigation
 
 
+func get_city_composition_runtime() -> SeedCityCompositionRuntime:
+	return _city_composition_runtime
+
+
+func get_v6_composition_status() -> Dictionary:
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		var st: Dictionary = _city_composition_runtime.get_status()
+		st["v6_refined_streaming_active"] = _v6_refined_streaming_active
+		return st
+	return {
+		"ok": false,
+		"prepared": false,
+		"mounted": false,
+		"v6_refined_streaming_active": _v6_refined_streaming_active,
+	}
+
+
+func get_active_lighting_frame() -> Dictionary:
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		var lf: Dictionary = _city_composition_runtime.build_snapshot_lighting_frame(self)
+		if not lf.is_empty():
+			return lf
+	return {}
+
+
 func get_v5_relief_status() -> Dictionary:
 	var wg_cfg: bool = (
 		_world_gen_node != null
@@ -7479,6 +7669,8 @@ func get_v5_relief_status() -> Dictionary:
 		"terrainEditRevision": get_terrain_edit_revision(),
 		"cityLayoutRevision": _city_layout_revision,
 		"v5_relief_active": _v5_relief_active,
+		"v6_composition_active": _v6_composition_active,
+		"v6_refined_streaming_active": _v6_refined_streaming_active,
 		"world_gen_configured": wg_cfg,
 		"habitat_v5_configured": hab_cfg,
 		"city_solution_ok": bool(_v5_city_solution.get("ok", false)),
@@ -7562,8 +7754,15 @@ func get_v02_status() -> Dictionary:
 		var hz: Variant = _terrain_streamer.call("get_horizon")
 		horizon_attached = (hz != null and is_instance_valid(hz))
 	var diorama_count: int = 0
-	if _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("get_dioramas"):
-		diorama_count = (_micro_landscape.call("get_dioramas") as Array).size()
+	if _micro_landscape != null and is_instance_valid(_micro_landscape):
+		if _micro_landscape.has_method("get_dioramas"):
+			diorama_count = (_micro_landscape.call("get_dioramas") as Array).size()
+		if _v5_relief_active:
+			if _micro_landscape.has_method("get_habitat_stats"):
+				var hst_v2: Dictionary = _micro_landscape.call("get_habitat_stats") as Dictionary
+				diorama_count = maxi(diorama_count, int(hst_v2.get("tile_count", 0)))
+			if _micro_landscape.has_method("get_diorama_catalog_ids"):
+				diorama_count = maxi(diorama_count, (_micro_landscape.call("get_diorama_catalog_ids") as PackedStringArray).size())
 	var world_stats: Dictionary = _world_layout_cache.get("stats", {}) as Dictionary
 	var dressed_props: int = int(world_stats.get("dressed_prop_count", 0))
 	var cobble_shader_active: bool = bool(world_stats.get("cobble_shader_active", false))
@@ -7604,11 +7803,21 @@ func get_convergence_telemetry() -> Dictionary:
 	var macro_sum: Dictionary = _dungeon_delve.call("get_macro_world_summary") as Dictionary if (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("get_macro_world_summary")) else {}
 	var dest_stats: Dictionary = _destruction_fire.call("get_runtime_stats") as Dictionary if (_destruction_fire != null and is_instance_valid(_destruction_fire) and _destruction_fire.has_method("get_runtime_stats")) else {}
 	var econ_stats: Dictionary = _station_economy.call("get_economy_stats") as Dictionary if (_station_economy != null and is_instance_valid(_station_economy) and _station_economy.has_method("get_economy_stats")) else {}
+	var b4_chunk_count: int = int(terrain_stats.get("chunk_count", _terrain_streamer.call("get_chunk_count") if (_terrain_streamer != null and _terrain_streamer.has_method("get_chunk_count")) else 0))
+	var b4_edit_count: int = int(_terrain_streamer.call("get_edit_count")) if (_terrain_streamer != null and _terrain_streamer.has_method("get_edit_count")) else 0
+	var b4_rust_active: bool = bool(terrain_stats.get("rust_world_gen_active", false))
+	if _v5_relief_active:
+		if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("get_relief_streaming_stats"):
+			var r_st: Dictionary = _terrain_streamer.call("get_relief_streaming_stats") as Dictionary
+			var active_ring_tiles: int = int(r_st.get("loaded_tiles", 0)) + int(r_st.get("pending_tiles", 0)) + int(r_st.get("staging_tiles", 0))
+			b4_chunk_count = maxi(b4_chunk_count, active_ring_tiles)
+		b4_edit_count = maxi(b4_edit_count, maxi(_v5_relief_edits.size(), get_terrain_edit_revision()))
+		b4_rust_active = b4_rust_active or (_world_gen_node != null and is_instance_valid(_world_gen_node))
 	return {
 		"b4_terrain_active": _using_track_b4_terrain,
-		"b4_chunk_count": int(terrain_stats.get("chunk_count", _terrain_streamer.call("get_chunk_count") if (_terrain_streamer != null and _terrain_streamer.has_method("get_chunk_count")) else 0)),
-		"b4_edit_count": int(_terrain_streamer.call("get_edit_count")) if (_terrain_streamer != null and _terrain_streamer.has_method("get_edit_count")) else 0,
-		"b4_rust_world_gen": bool(terrain_stats.get("rust_world_gen_active", false)),
+		"b4_chunk_count": b4_chunk_count,
+		"b4_edit_count": b4_edit_count,
+		"b4_rust_world_gen": b4_rust_active,
 		"b6_audio_active": _using_track_b6_audio,
 		"b6_cue_count": int(audio_stats.get("cue_count", 0)),
 		"b6_ambience_beds": int(audio_stats.get("ambience_bed_count", 0)),
@@ -7937,8 +8146,6 @@ func _on_weather_cycle() -> void:
 		atmo_ctrl.set_weather(str(w["id"]))
 	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("set_everyday_weather"):
 		_atmosphere_v2.call("set_everyday_weather", _map_weather_id_to_v2(str(w["id"])))
-		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
-			world_env.environment.volumetric_fog_enabled = false
 	if fluid_interaction != null and hydro_anchor != null:
 		var ap: Vector3 = hydro_anchor.global_position
 		fluid_interaction.set_stream_environment(
@@ -7966,8 +8173,6 @@ func _on_day_night_jump() -> void:
 		atmo_ctrl.set_time_of_day(_world_minutes / (24.0 * 60.0))
 	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("set_day_phase"):
 		_atmosphere_v2.call("set_day_phase", _world_minutes / (24.0 * 60.0))
-		if _quality_tier == "Low" and world_env != null and world_env.environment != null:
-			world_env.environment.volumetric_fog_enabled = false
 	if _v5_relief_active:
 		_sync_v5_aerial_atmosphere()
 	if hud != null:
