@@ -311,8 +311,20 @@ const ALL_36_SPECS = Object.freeze([
   ...DWARF_GNOME_HALFORC_SPECS,
 ]);
 
-export const CIVILIAN_WARDROBE_A_ENTRIES = Object.freeze(
-  ALL_36_SPECS.map((spec) => createCivilianGarmentEntry(spec))
+import { applyWave9cV2Entries } from '../wave9c_v2/wire.js';
+import * as _w9cMod0 from '../wave9c_v2/c11_wda_hum_harbor_striped_shirt.js';
+import * as _w9cMod1 from '../wave9c_v2/c11_wda_hum_linen_farmer_tunic.js';
+import * as _w9cMod2 from '../wave9c_v2/c11_wda_hum_newsboy_soft_cap.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c11_wda_hum_harbor_striped_shirt: _w9cMod0,
+  c11_wda_hum_linen_farmer_tunic: _w9cMod1,
+  c11_wda_hum_newsboy_soft_cap: _w9cMod2,
+});
+
+export const CIVILIAN_WARDROBE_A_ENTRIES = applyWave9cV2Entries(
+  Object.freeze(
+  ALL_36_SPECS.map((spec) => createCivilianGarmentEntry(spec))),
+  _WAVE9C_V2_OVERRIDES
 );
 
 export { CIV_SHARED_MATERIAL_KEYS, parseDyeHex };

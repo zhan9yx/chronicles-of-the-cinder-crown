@@ -732,10 +732,25 @@ export const DAILY_WORKWEAR_GARMENT_ENTRIES = Object.freeze(
   C7_DAILY_WORKWEAR_SPECS.map((spec) => upgradeLegacyWardrobeEntry(createWorkwearGarmentEntry(spec)))
 );
 
-export const LEGACY_WARDROBE_PACK_ENTRIES = Object.freeze([
+import { applyWave9cV2Entries } from '../wave9c_v2/wire.js';
+import * as _w9cMod0 from '../wave9c_v2/c7_wzone_trade_silk_collar_coat.js';
+import * as _w9cMod1 from '../wave9c_v2/c7_wzone_trade_courier_short_jacket.js';
+import * as _w9cMod2 from '../wave9c_v2/c7_wzone_fish_highwaist_waders.js';
+import * as _w9cMod3 from '../wave9c_v2/c7_wzone_trade_caravan_windrobe.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c7_wzone_trade_silk_collar_coat: _w9cMod0,
+  c7_wzone_trade_courier_short_jacket: _w9cMod1,
+  c7_wzone_fish_highwaist_waders: _w9cMod2,
+  c7_wzone_trade_caravan_windrobe: _w9cMod3,
+});
+
+export const LEGACY_WARDROBE_PACK_ENTRIES = applyWave9cV2Entries(
+  [
   ...ZONE_ATLAS_NARRATIVE_ENTRIES,
   ...DAILY_WORKWEAR_GARMENT_ENTRIES,
-]);
+],
+  _WAVE9C_V2_OVERRIDES
+);
 
 if (DESCRIPTOR_METRICS_BY_ID.size !== LEGACY_WARDROBE_PACK_ENTRIES.length) {
   const knownIds = new Set(LEGACY_WARDROBE_PACK_ENTRIES.map((entry) => entry.id));

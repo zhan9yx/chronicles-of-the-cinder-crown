@@ -25,6 +25,18 @@ import {
 } from '../../../../contracts/validators.js';
 import { TameablePetArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  loftAnatomical,
+  loftAnatomicalPlug,
+  sculptOptionBLateralEyes,
+  sculptQuadrupedHoof,
+  sculptQuadrupedLimb,
+  sweepTransportTube,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   axialProfile,
@@ -186,7 +198,7 @@ function _w8aWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c4_eb_pet_emerald_glade_fawn';
 export const PACK_ID = 'pack_c4_culture_emerald_bough_starlight_sanctum';
-const VOXEL_SIZE = 0.0115; // 11.5mm per voxel (small gentle fawn ~0.68m tall, ~0.82m long)
+const VOXEL_SIZE = 0.009; // 11.5mm per voxel (small gentle fawn ~0.68m tall, ~0.82m long)
 
 /* ============================================================================
  * 1. Chestnut Fawn Coat, Creamy Dapples, Verdigris Silk Collar & Gold Bell
@@ -277,7 +289,6 @@ export const MOTION_PROFILE = Object.freeze({
   attackStyle: 'antler_gore',
   emergentActions: Object.freeze(['antler_display', 'ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
   anatomicalPreset: 'ungulate',
-  bendSign: 1,
   eyeProfile: EYE_PROFILE,
 });
 
@@ -294,7 +305,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 // Delicate dark cloven hooves pivot at y = 3 voxels, soles strictly at y = 0 (-3 * 0.0115 = -0.0345m)
-const SOLE_Y_M = Number((-3 * VOXEL_SIZE).toFixed(5));
+const SOLE_Y_M = Number((-8 * VOXEL_SIZE).toFixed(5));
 const SOLE_Z_M = Number((1.5 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
@@ -553,264 +564,182 @@ function fillFawnClovenHoof(point, footX, footZ) {
  * ========================================================================== */
 
 function _w8aOrig_build(ctx = {}) {
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 46.0, 34],
-    lip: MOUTH_LIP,
-    tip: 42,
-    skin: shadeSpottedFawn,
-    gum: ORAL_GUM,
-    palate: ORAL_PALATE,
-    tongue: ORAL_TONGUE,
-  });
-
-  // Seamless socket plugs across pelvis -> torso -> neck -> head
-  const pelvisToTorsoPlug = loftSocketPlug(BODY_PROFILE, -6, 1, 0.2, 2);
-  const torsoToPelvisPlug = loftSocketPlug(BODY_PROFILE, -6, -1, 0.2, 2);
-  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 15, 1, 0.2, 2);
-  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 15, -1, 0.2, 2);
-  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 28, 1, 0.2, 2);
-  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 28, -1, 0.2, 2);
-
-  const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
-    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+  const vs = VOXEL_SIZE;
+  const builder = rig(ASSET_ID, vs, 'quadruped', ctx, {
+    lodStep: 2,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: { ...mouth.meta, back: 35, tip: 42 },
-    solve(n, t, clip) {
-      const isSpecial = clip === 'special' || clip === 'roar';
-      const isNibble = clip === 'attack_bite';
-
-      if (n.name === 'jaw') {
-        n.rotation.x += isNibble || isSpecial
-          ? 0.3 * (0.5 + 0.5 * Math.sin(t * 7.0))
-          : 0.04 * (0.5 + 0.5 * Math.sin(t * 2.0));
-      } else if (n.name === 'neck' && isNibble) {
-        n.rotation.x += 0.35 * (0.5 + 0.5 * Math.sin(t * 3.0));
-      } else if (n.name === 'head') {
-        // Curious woodland fawn head tilt
-        n.rotation.z += 0.1 * Math.sin(t * 1.9);
-      } else if (n.name === 'ear_L' || n.name === 'ear_R') {
-        const s = n.name.endsWith('_R') ? 1 : -1;
-        n.rotation.z += s * (0.14 * Math.sin(t * 3.2 + (s > 0 ? 0.8 : 0)));
-      } else if (n.name === 'tail_0') {
-        n.rotation.x += 0.16 + 0.1 * Math.sin(t * 4.5);
-      } else if (n.name === 'tail_1') {
-        n.rotation.y += 0.32 * Math.sin(t * 5.2);
-      }
-    },
+    motionProfile: { ...MOTION_PROFILE, attackStyle: 'hoof_kick' },
+    availableActions: AVAILABLE_ACTIONS,
   });
 
-  const add = sculptor(builder);
-  const addEye = (name, parent, pivot, lo, hi, fn) =>
-    builder.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
-      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
-      const setMat = (x, y, z, col, mat) => {
-        const c = typeof col === 'function' ? col(x, y, z) : col;
-        const ix = Math.round(x) - lo[0];
-        const iy = Math.round(y) - lo[1];
-        const iz = Math.round(z) - lo[2];
-        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          if (c) g.set(ix, iy, iz, c, mat);
-          else g.clear(ix, iy, iz);
-        }
-      };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
-    });
+  const moss = 0x7b965f;
+  const mossLight = 0x99b378;
+  const mossDeep = 0x526b3d;
+  const fawnCream = 0xe9e6d0;
+  const spotMint = 0xdff7d4;
+  const collarHex = 0x3b725e;
+  const brassHex = 0xd4a644;
+  const hoofDark = 0x26241f;
 
-  // 1. Slender Spotted Fawn Haunches (`pelvis`, z = -22..-6)
-  add('pelvis', 'root', [0, 29, -14], [-11, 21, -24], [11, 39, -3], ({ loft }) => {
-    loft(BODY_PROFILE, -22, -6, shadeSpottedFawn);
-    pelvisToTorsoPlug.draw(loft, FUR_CHESTNUT);
-  });
+  const fawnProfile = anatomicalProfile([
+    { z: -26, cy: 48, rx: 4.8, ryTop: 6.2, ryBot: 6.8, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -18, cy: 48, rx: 9.8, ryTop: 11.4, ryBot: 12.2, ...ANATOMY_STATIONS.muscular_croup, croupGroove: 0.14 },
+    { z: -5, cy: 47, rx: 10.6, ryTop: 11.8, ryBot: 13.4, ...ANATOMY_STATIONS.tucked_flank, flankFlat: 0.32 },
+    { z: 7, cy: 47, rx: 10.8, ryTop: 12.6, ryBot: 14.2, ...ANATOMY_STATIONS.deep_ribcage, flankFlat: 0.38 },
+    { z: 16, cy: 48, rx: 9.6, ryTop: 13.4, ryBot: 13.4, ...ANATOMY_STATIONS.withers_crest },
+    { z: 24, cy: 48, rx: 6.4, ryTop: 8.6, ryBot: 9.2, ...ANATOMY_STATIONS.chest_keel },
+  ]);
 
-  // 2. Dappled Woodland Fawn Torso (`torso`, z = -6..15)
-  add('torso', 'pelvis', [0, 30, -6], [-11, 20, -9], [11, 42, 18], ({ loft }) => {
-    loft(BODY_PROFILE, -6, 15, shadeSpottedFawn);
-    torsoToPelvisPlug.draw(loft, FUR_CHESTNUT);
-    torsoToNeckPlug.draw(loft, FUR_CHESTNUT);
-  });
-
-  // 3. Slender Upright Neck with Woven Verdigris Silk Collar & Golden Bell (`neck`, z = 15..28)
-  add('neck', 'torso', [0, 34, 15], [-9, 26, 11], [9, 53, 30], ({ point, loft }) => {
-    loft(BODY_PROFILE, 15, 28, shadeSpottedFawn);
-    neckToTorsoPlug.draw(loft, FUR_CHESTNUT);
-    neckToHeadPlug.draw(loft, FUR_FAWN_GOLD);
-    addVerdigrisCollarAndBell(point);
-  });
-
-  // 4. Gentle Fawn Head, Glossy Doe Eyes & Soft Muzzle (`head`, z = 28..43)
-  addEye('head', 'neck', [0, 49, 28], [-9, 42, 25], [9, 56, 45], ({ point, loft }, setMat) => {
-    loft(BODY_PROFILE, 28, 43, mouth.upper);
-    mouth.dentition({ point }, true);
-    headToNeckPlug.draw(loft, FUR_FAWN_GOLD);
-
-    // Option B recessed glossy dark doe eyes seated 1 voxel inside the |x|=4 fawn skull contour (zero boxy goggles)
-    for (const sx of [-1, 1]) {
-      for (let y = 50; y <= 51; y++) {
-        for (let z = 35; z <= 36; z++) {
-          setMat(sx * 5, y, z, 0, 0);
-          setMat(sx * 4, y, z, 0, 0);
-          setMat(sx * 2, y, z, 0x111014, 1);
-          const col = (y === 51 && z === 36) ? EYE_SPARKLE : EYE_DOE;
-          setMat(sx * 3, y, z, col, 'eye_cornea');
-        }
-      }
-      // Flush upper brow & lower orbital rim strictly at |x| = 3..4 in natural fawn fur (zero |x|=5 protrusion)
-      for (let z = 35; z <= 36; z++) {
-        setMat(sx * 4, 52, z, FUR_FAWN_GOLD(sx * 4, 52, z), 'eyelid_skin');
-        setMat(sx * 3, 52, z, FUR_CHESTNUT(sx * 3, 52, z), 'eyelid_skin');
-        setMat(sx * 4, 49, z, FUR_FAWN_GOLD(sx * 4, 49, z), 'eyelid_skin');
-      }
-      for (let y = 49; y <= 52; y++) {
-        setMat(sx * 4, y, 34, FUR_FAWN_GOLD(sx * 4, y, 34), 1);
-        setMat(sx * 4, y, 37, FUR_FAWN_GOLD(sx * 4, y, 37), 1);
-      }
-    }
-    // Sealed interior throat bulkhead (z = 34..35) + interior-only vaulted palate roof (z = 37..39)
-    for (let x = -2; x <= 2; x++) {
-      for (let y = 44; y <= 48; y++) {
-        for (let z = 34; z <= 35; z++) setMat(x, y, z, mouth.meta.throat, 1);
-      }
-    }
-    for (const sx of [-1, 1]) {
-      for (let z = 34; z <= 35; z++) {
-        setMat(sx * 3, 44, z, BELLY_CREAM(sx * 3, 44, z), 1);
-        setMat(sx * 3, 45, z, BELLY_CREAM(sx * 3, 45, z), 1);
-      }
-    }
-    for (let z = 37; z <= 39; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = ax === 0 ? 49 : ax === 1 ? 47 : 46;
-        for (let y = 42; y < yRoof; y++) setMat(x, y, z, 0, 0);
-        if (ax === 0) {
-          setMat(x, yRoof, z, ORAL_PALATE, 1);
-          setMat(x, yRoof + 1, z, FUR_FAWN_GOLD(x, yRoof + 1, z), 1);
-        } else {
-          setMat(x, yRoof, z, FUR_FAWN_GOLD(x, yRoof, z), 1);
-        }
-      }
-    }
-    // Soft cream crown tuft between ears (no antlers yet on young fawn)
-    point(0, 54, 33, SPOT_CREAM);
-    point(0, 54, 34, FUR_FAWN_GOLD(0, 54, 34));
-  });
-
-  // 5. Delicate Lower Jaw (`jaw`) — closed exterior fur chin/sides with interior-only cupped tongue trough
-  addEye('jaw', 'head', [0, 46, 34], [-4, 43, 33], [4, 47, 43], ({ rod, loft }, setMat) => {
-    loft(BODY_PROFILE, 34, 42, mouth.lower);
-    // Keep solid cream chin underside (y = 43) and outer fawn lip walls (|x| = 2) intact; carve interior tongue trough at |x| <= 1
-    for (let z = 34; z <= 36; z++) {
-      for (let x = -2; x <= 2; x++) {
-        setMat(x, 43, z, BELLY_CREAM(x, 43, z), 1);
-        if (Math.abs(x) === 2) setMat(x, 44, z, BELLY_CREAM(x, 44, z), 1);
-      }
-    }
-    for (let z = 37; z <= 39; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yTop = ax === 2 ? 46 : 44;
-        for (let y = yTop + 1; y <= 47; y++) setMat(x, y, z, 0, 0);
-        setMat(x, 43, z, BELLY_CREAM(x, 43, z), 1);
-        if (ax === 2) {
-          for (let y = 44; y <= 46; y++) setMat(x, y, z, FUR_FAWN_GOLD(x, y, z), 1);
-        } else {
-          setMat(x, 44, z, ORAL_TONGUE, 1);
-        }
-      }
-    }
-    // Keep closed cream/fawn lower lip at z = 40..42 so zero pink protrudes at rest
-    for (let z = 40; z <= 42; z++) {
-      const hw = z <= 41 ? 2 : 1;
-      for (let x = -hw; x <= hw; x++) {
-        setMat(x, 43, z, BELLY_CREAM(x, 43, z), 1);
-        setMat(x, 44, z, BELLY_CREAM(x, 44, z), 1);
-        if (Math.abs(x) === hw || z === 42) setMat(x, 45, z, FUR_FAWN_GOLD(x, 45, z), 1);
-      }
-    }
-  });
-
-  // 6. Wide Soft Leaf-Shaped Fawn Ears (`ear_L`, `ear_R`)
-  for (const [sideName, sx] of [
-    ['L', -1],
-    ['R', 1],
-  ]) {
-    const ex = sx * 5;
-    add(
-      `ear_${sideName}`,
-      'head',
-      [ex, 52, 30],
-      [Math.min(ex, ex + sx * 10) - 2, 49, 24],
-      [Math.max(ex, ex + sx * 10) + 2, 61, 33],
-      ({ point }) => {
-        fillLeafFawnEar(point, sx, ex, 52, 30);
-      },
-    );
-  }
-
-  // 7. 2-Segment Fluffy White-Tufted Wagging Fawn Tail (`tail_0..tail_1`)
-  add('tail_0', 'pelvis', [0, 30, -22], [-4, 26, -29], [4, 34, -20], ({ point }) => {
-    fillTaperedTube(point, 0, 30, -21, 0, 31, -27, 2.2, 2.0, (x, y, z) =>
-      y > 30 ? FUR_CHESTNUT(x, y, z) : TAIL_WHITE(x, y, z),
-    );
-  });
-
-  add('tail_1', 'tail_0', [0, 31, -27], [-4, 28, -35], [4, 36, -25], ({ point }) => {
-    fillTaperedTube(point, 0, 31, -26, 0, 33, -33, 2.2, 0.8, (x, y, z) =>
-      TAIL_WHITE(x, y, z),
-    );
-  });
-
-  // 8. Slender Graceful Fawn Limbs with Dark Cloven Hooves (Grounded strictly at y = 0)
-  const legDefs = [
-    { key: 'FL', parent: 'torso', sx: -1, hipX: -6, hipY: 27, hipZ: 10, kneeX: -6, kneeY: 14, kneeZ: 11, footX: -6, footZ: 11 },
-    { key: 'FR', parent: 'torso', sx: 1, hipX: 6, hipY: 27, hipZ: 10, kneeX: 6, kneeY: 14, kneeZ: 11, footX: 6, footZ: 11 },
-    { key: 'BL', parent: 'pelvis', sx: -1, hipX: -6, hipY: 27, hipZ: -14, kneeX: -6, kneeY: 14, kneeZ: -17, footX: -6, footZ: -15 },
-    { key: 'BR', parent: 'pelvis', sx: 1, hipX: 6, hipY: 27, hipZ: -14, kneeX: 6, kneeY: 14, kneeZ: -17, footX: 6, footZ: -15 },
+  const fawnSpots = [
+    [-16, 52, 7], [-10, 54, 8], [-3, 53, 9], [4, 54, 9], [10, 51, 8],
+    [-18, 47, 8], [-11, 47, 9], [-4, 48, 10], [3, 47, 10], [11, 48, 9],
   ];
 
-  for (const l of legDefs) {
-    add(
-      `leg_${l.key}_upper`,
-      l.parent,
-      [l.hipX, l.hipY, l.hipZ],
-      [l.hipX - 4, l.kneeY - 2, Math.min(l.hipZ, l.kneeZ) - 4],
-      [l.hipX + 4, l.hipY + 4, Math.max(l.hipZ, l.kneeZ) + 4],
-      ({ point }) => {
-        fillTaperedTube(point, l.hipX, l.hipY, l.hipZ, l.kneeX, l.kneeY, l.kneeZ, 3.0, 1.9, (x, y, z) =>
-          y > l.kneeY + 5 ? FUR_FAWN_GOLD(x, y, z) : FUR_LIMB_TAN(x, y, z),
-        );
-      },
-    );
+  const fawnShade = (x, y, z, vNorm) => {
+    const ax = Math.abs(x);
+    if (z <= -21 && y >= 42 && y <= 52 && ax <= 4.5) return { color: fawnCream, mat: 'fur' };
+    if (vNorm < -0.45) return { color: fawnCream, mat: 'fur' };
+    for (const [sz, sy, minX] of fawnSpots) {
+      if (ax >= minX - 2.2 && Math.hypot(z - sz, y - sy) <= 1.8) return { color: spotMint, mat: 'fur' };
+    }
+    const flow = coatFlowRelief(x, y, z, 0.42, 0.14, 17);
+    if (flow > 0.24) return { color: mossLight, mat: 'fur' };
+    if (flow < -0.24) return { color: mossDeep, mat: 'fur' };
+    return { color: moss, mat: 'fur' };
+  };
 
-    add(
-      `leg_${l.key}_lower`,
-      `leg_${l.key}_upper`,
-      [l.kneeX, l.kneeY, l.kneeZ],
-      [l.kneeX - 3, 2, Math.min(l.kneeZ, l.footZ) - 3],
-      [l.kneeX + 3, l.kneeY + 2, Math.max(l.kneeZ, l.footZ) + 3],
-      ({ point }) => {
-        fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ, l.footX, 3, l.footZ, 1.7, 1.4, (x, y, z) =>
-          y < 7 ? BELLY_CREAM(x, y, z) : FUR_LIMB_TAN(x, y, z),
-        );
-      },
-    );
+  const bone = createAnatomicalSculptor(builder);
+  const HEAD_PIVOT = [0, 68, 28];
+  const EYE_X_ABS = 4.2;
+  const EYE_Y = 69;
+  const EYE_Z = 33;
 
-    add(
-      `foot_${l.key}`,
-      `leg_${l.key}_lower`,
-      [l.footX, 3, l.footZ],
-      [l.footX - 3, 0, l.footZ - 3],
-      [l.footX + 3, 4, l.footZ + 4],
-      ({ point }) => {
-        fillFawnClovenHoof(point, l.footX, l.footZ);
-      },
-    );
+  bone('torso', 'root', [0, 48, 0], [-16, 28, -34], [16, 70, 32], ({ loft }) => {
+    loft(fawnProfile, -26, 24, fawnShade, { capStart: true, capEnd: true });
+  });
+
+  bone('neck', 'torso', [0, 50, 17], [-9, 40, 10], [9, 76, 36], ({ sweep, point }) => {
+    sweep([
+      { x: 0, y: 50, z: 16, rx: 6.2, ryTop: 8.2, ryBot: 8.0, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 58, z: 21, rx: 5.0, ryTop: 6.2, ryBot: 6.0, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 68, z: 28, rx: 4.4, ryTop: 5.2, ryBot: 4.8, ...ANATOMY_STATIONS.head_cranium },
+    ], (x, y, z, vNorm) => {
+      if (y >= 54 && y <= 58) return { color: collarHex, mat: 'fabric' };
+      return { color: vNorm < -0.42 ? fawnCream : moss, mat: 'fur' };
+    }, { capStart: true, capEnd: true });
+    // Small brass glade bell hanging from front collar
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = 0; dy <= 2; dy++) {
+        point(dx, 50 + dy, 25, brassHex, 'brass');
+      }
+    }
+  });
+
+  let builtSockets = EYE_SOCKETS;
+  bone('head', 'neck', HEAD_PIVOT, [-9, 59, 24], [9, 80, 44], ({ sweep, point, clear }) => {
+    sweep([
+      { x: 0, y: 68, z: 27, rx: 4.8, ryTop: 5.2, ryBot: 5.0, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 68, z: 32, rx: 4.9, ryTop: 5.2, ryBot: 5.1, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 66, z: 37, rx: 3.1, ryTop: 3.4, ryBot: 3.0, ...ANATOMY_STATIONS.head_muzzle },
+      { x: 0, y: 65, z: 40, rx: 2.3, ryTop: 2.5, ryBot: 2.1, ...ANATOMY_STATIONS.head_muzzle },
+    ], (x, y, z, vNorm) => ({
+      color: z >= 39 ? 0x26221c : (vNorm < -0.40 ? fawnCream : moss),
+      mat: z >= 39 ? 'hide' : 'fur',
+    }), { capStart: true, capEnd: 'dome' });
+    builtSockets = sculptOptionBLateralEyes({
+      point, clear, headPivot: HEAD_PIVOT, voxelSize: vs,
+      eyeXAbs: EYE_X_ABS, eyeY: EYE_Y, eyeZ: EYE_Z, bone: 'head',
+      halfLenZ: 2, halfH: 1, pupilShape: 'HorizontalRect',
+      irisHex: 0x458f5c, irisBrightHex: 0x86d99a, pupilHex: 0x101114,
+      scleraHex: 0xeaf0e4, catchlightHex: 0xf7ffff, eyelidHex: mossDeep, browHex: mossDeep, nocturnal: false,
+    });
+  });
+
+  bone('jaw', 'head', [0, 64, 32], [-4, 60, 29], [4, 66, 41], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 64.5, z: 31, rx: 2.9, ryTop: 1.4, ryBot: 1.8 },
+      { x: 0, y: 63.6, z: 36, rx: 2.2, ryTop: 1.2, ryBot: 1.5 },
+      { x: 0, y: 62.8, z: 39, rx: 1.7, ryTop: 1.0, ryBot: 1.2 },
+    ], (x, y, z) => ({ color: z >= 38 ? 0x26221c : fawnCream, mat: z >= 38 ? 'hide' : 'fur' }), { capStart: true, capEnd: 'dome' });
+  });
+
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    bone(`ear_${tag}`, 'head', [s * 3.5, 72, 27], [s < 0 ? -13 : 2, 70, 23], [s < 0 ? -2 : 13, 84, 31], ({ sweep }) => {
+      sweep([
+        { x: s * 3.5, y: 71, z: 27, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+        { x: s * 6.5, y: 76, z: 26, rx: 2.2, ryTop: 1.8, ryBot: 1.6 },
+        { x: s * 9.0, y: 81, z: 25, rx: 1.1, ryTop: 1.1, ryBot: 1.1 },
+      ], (x, y, z) => ({ color: z > 26.2 ? fawnCream : mossDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+    });
+  }
+
+  bone('tail_0', 'torso', [0, 48, -25], [-5, 42, -32], [5, 55, -22], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 48, z: -24, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+      { x: 0, y: 50, z: -28, rx: 2.3, ryTop: 2.0, ryBot: 2.3 },
+    ], (x, y, z) => ({ color: z > -27 ? spotMint : mossDeep, mat: 'fur' }), { capStart: true, capEnd: true });
+  });
+  bone('tail_1', 'tail_0', [0, 50, -28], [-5, 44, -34], [5, 56, -26], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 50, z: -28, rx: 2.3, ryTop: 2.0, ryBot: 2.3 },
+      { x: 0, y: 53, z: -31, rx: 1.5, ryTop: 1.4, ryBot: 1.5 },
+    ], (x, y, z) => ({ color: z > -29 ? spotMint : mossDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+  });
+
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const fx = s * 6.2;
+    const hx = s * 6.4;
+    bone(`leg_F${side}_upper`, 'torso', [fx, 40, 15], [fx - 8, 18, 6], [fx + 8, 52, 24], ({ limb }) => {
+      limb([
+        { x: fx, y: 48, z: 14, rxLat: 4.0, rxMed: 4.0, rFront: 5.0, rBack: 4.8 },
+        { x: fx, y: 34, z: 15, rxLat: 3.5, rxMed: 3.5, rFront: 4.0, rBack: 4.2 },
+        { x: fx, y: 20, z: 15, rxLat: 3.2, rxMed: 3.1, rFront: 3.4, rBack: 3.6 },
+      ], (x, y, z, vNorm) => (y < 26 ? { color: mossDeep, mat: 'fur' } : fawnShade(x, y, z, vNorm)), { sideSign: s });
+    });
+    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 20, 15], [fx - 7, 7, 8], [fx + 7, 23, 22], ({ limb }) => {
+      limb([
+        { x: fx, y: 21, z: 15, rxLat: 3.2, rxMed: 3.1, rFront: 3.4, rBack: 3.5 },
+        { x: fx, y: 14, z: 15, rxLat: 3.1, rxMed: 3.1, rFront: 3.1, rBack: 3.3 },
+        { x: fx, y: 8, z: 15.5, rxLat: 3.2, rxMed: 3.2, rFront: 3.2, rBack: 3.4 },
+      ], () => ({ color: mossDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`foot_F${side}`, `leg_F${side}_lower`, [fx, 8, 15.5], [fx - 7, 0, 8], [fx + 7, 11, 24], ({ hoof }) => {
+      hoof({
+        cx: fx, cz: 15.5, fetlockY: 8, pasternR: 3.0, hoofRadiusX: 3.4, hoofLenBack: 3.4, hoofLenFront: 4.0,
+        hoofHeight: 5, pasternFwd: 1.2, cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: false, sideSign: s,
+        colors: { pastern: mossDeep, coronet: 0x383a2d, hoofRim: 0x2d2b24, hoofMid: hoofDark, hoofDark: 0x161512, fetlockHair: mossDeep },
+      });
+    });
+
+    bone(`leg_B${side}_upper`, 'torso', [hx, 42, -16], [hx - 8, 18, -28], [hx + 8, 56, -6], ({ limb }) => {
+      limb([
+        { x: hx, y: 50, z: -15, rxLat: 4.6, rxMed: 4.6, rFront: 6.2, rBack: 5.8 },
+        { x: hx, y: 34, z: -19, rxLat: 3.8, rxMed: 3.8, rFront: 4.8, rBack: 5.0 },
+        { x: hx, y: 20, z: -20, rxLat: 3.2, rxMed: 3.1, rFront: 3.5, rBack: 3.7 },
+      ], (x, y, z, vNorm) => (y < 26 ? { color: mossDeep, mat: 'fur' } : fawnShade(x, y, z, vNorm)), { sideSign: s });
+    });
+    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 20, -20], [hx - 7, 7, -27], [hx + 7, 23, -12], ({ limb }) => {
+      limb([
+        { x: hx, y: 21, z: -20, rxLat: 3.2, rxMed: 3.1, rFront: 3.4, rBack: 3.6 },
+        { x: hx, y: 14, z: -19.2, rxLat: 3.1, rxMed: 3.1, rFront: 3.1, rBack: 3.3 },
+        { x: hx, y: 8, z: -18.5, rxLat: 3.2, rxMed: 3.2, rFront: 3.2, rBack: 3.4 },
+      ], () => ({ color: mossDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`foot_B${side}`, `leg_B${side}_lower`, [hx, 8, -18.5], [hx - 7, 0, -26], [hx + 7, 11, -10], ({ hoof }) => {
+      hoof({
+        cx: hx, cz: -18.5, fetlockY: 8, pasternR: 3.0, hoofRadiusX: 3.4, hoofLenBack: 3.4, hoofLenFront: 4.0,
+        hoofHeight: 5, pasternFwd: 1.2, cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: false, sideSign: s,
+        colors: { pastern: mossDeep, coronet: 0x383a2d, hoofRim: 0x2d2b24, hoofMid: hoofDark, hoofDark: 0x161512, fetlockHair: mossDeep },
+      });
+    });
   }
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
-  return handle;
+  handle.eyeSockets = builtSockets;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  return _w8aAttachContracts(handle);
 }
 
 /* ============================================================================

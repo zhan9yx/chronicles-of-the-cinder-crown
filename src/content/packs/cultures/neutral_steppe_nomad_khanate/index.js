@@ -92,6 +92,13 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_sk_furn_carved_eagle_falcon_perch_chest: Object.freeze({ mod: _p45Mod1, vs: 0.018, span: Object.freeze([100, 90, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.828, y: 0.0, z: -0.45 }), max: Object.freeze({ x: 0.828, y: 1.53, z: 0.45 }) }) }),
   c3_sk_relic_skywolf_golden_paiza_tally: Object.freeze({ mod: _p45Mod2, vs: 0.005, span: Object.freeze([50, 58, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.0925, y: 0.0, z: -0.0625 }), max: Object.freeze({ x: 0.0925, y: 0.27, z: 0.0625 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave9cV2Pack } from '../../wardrobe/wave9c_v2/wire.js';
+import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c3_sk_garment_sable_trim_brocade_deel.js';
+import * as _w9cMod1 from '../../wardrobe/wave9c_v2/c3_sk_garment_upturned_steppe_riding_boots.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c3_sk_garment_sable_trim_brocade_deel: _w9cMod0,
+  c3_sk_garment_upturned_steppe_riding_boots: _w9cMod1,
+});
+export const pack = applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES);
 
 export default pack;

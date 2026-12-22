@@ -201,7 +201,14 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_eb_weather_moonblossom_pollen_drift: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([65, 35, 65]), bounds: Object.freeze({ min: Object.freeze({ x: -1.625, y: 0, z: -1.625 }), max: Object.freeze({ x: 1.625, y: 1.75, z: 1.625 }) }) }),
   c4_eb_furn_moss_canopy_cradle_daybed: Object.freeze({ mod: _w8aMod0, vs: 0.028, span: Object.freeze([65, 80, 35]), bounds: Object.freeze({ min: Object.freeze({ x: -0.91, y: 0, z: -0.49 }), max: Object.freeze({ x: 0.91, y: 2.24, z: 0.49 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave9cV2Pack } from '../../wardrobe/wave9c_v2/wire.js';
+import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c4_eb_garment_starweave_ranger_tunic.js';
+import * as _w9cMod1 from '../../wardrobe/wave9c_v2/c4_eb_garment_mossstep_soft_calf_boots.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c4_eb_garment_starweave_ranger_tunic: _w9cMod0,
+  c4_eb_garment_mossstep_soft_calf_boots: _w9cMod1,
+});
+export const pack = applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES);
 
 export default pack;
 

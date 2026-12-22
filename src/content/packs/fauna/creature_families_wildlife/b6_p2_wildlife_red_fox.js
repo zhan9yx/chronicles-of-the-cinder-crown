@@ -31,6 +31,18 @@ import {
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  loftAnatomical,
+  loftAnatomicalPlug,
+  sculptOptionBLateralEyes,
+  sculptQuadrupedHoof,
+  sculptQuadrupedLimb,
+  sweepTransportTube,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   axialProfile,
@@ -189,7 +201,7 @@ function _w7bWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c4_wildlife_red_fox';
 export const PACK_ID = 'pack_fauna_creature_families_wildlife';
-const VOXEL_SIZE = 0.011; // 1.1cm per voxel (~0.57m tall at ear tips, ~1.06m nose-to-tail)
+const VOXEL_SIZE = 0.009; // 1.1cm per voxel (~0.57m tall at ear tips, ~1.06m nose-to-tail)
 
 /* ============================================================================
  * 1. Coherent Red Fox Coat & Anatomy Palettes
@@ -276,7 +288,6 @@ export const MOTION_PROFILE = Object.freeze({
   breath: 0.014,
   curiosity: 0.34,
   anatomicalPreset: 'canid',
-  bendSign: 1,
   attackStyle: 'canid_lunge_bite',
   intelligenceTier: 'Low',
   windup: 0.26,
@@ -303,7 +314,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 // All four canid paw pivots sit at y = 4 voxels, soles strictly at y = 0 (-4 * 0.011 = -0.044m)
-const SOLE_Y_M = Number((-4 * VOXEL_SIZE).toFixed(5));
+const SOLE_Y_M = Number((-5 * VOXEL_SIZE).toFixed(5));
 const SOLE_Z_M = Number((2 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
@@ -494,317 +505,188 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
 }
 
 function _w7b_orig_build(ctx = {}) {
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 32.4, 26],
-    lip: MOUTH_LIP,
-    tip: 36,
-    skin: shadeFoxCoat,
-    gum: ORAL_GUM,
-    palate: ORAL_PALATE,
-    tongue: ORAL_TONGUE,
-  });
-
-  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 15, 1, 0.26, 2);
-  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 15, -1, 0.26, 2);
-  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 22, 1, 0.26, 2);
-  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 22, -1, 0.26, 2);
-  const tail1ToTorsoPlug = loftSocketPlug(BODY_PROFILE, -21, 1, 0.26, 2);
-
-  const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
-    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+  const vs = VOXEL_SIZE;
+  const builder = rig(ASSET_ID, vs, 'quadruped', ctx, {
+    lodStep: 2,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
-    solve(n, t, clip) {
-      const isPounce = clip === 'attack_pounce' || clip === 'special';
-      const isBite = clip === 'attack_bite' || clip === 'roar';
+    motionProfile: MOTION_PROFILE,
+    availableActions: AVAILABLE_ACTIONS,
+  });
 
-      if (n.name === 'ear_L' || n.name === 'ear_R') {
-        const s = n.name === 'ear_R' ? 1 : -1;
-        n.rotation.y += s * 0.16 * Math.sin(t * 2.2 + (s > 0 ? 0 : 1.1));
-        if (isPounce) n.rotation.x += 0.18;
-      } else if (n.name === 'tail_1') {
-        n.rotation.y += (isPounce ? 0.22 : 0.14) * Math.sin(t * 3.1);
-      } else if (n.name === 'tail_2') {
-        n.rotation.y += (isPounce ? 0.3 : 0.18) * Math.sin(t * 3.1 - 0.8);
-      } else if (n.name === 'jaw' && isBite) {
-        n.rotation.x += 0.42 * Math.max(0, Math.sin(t * 7.0));
+  const russet = 0xc95a22;
+  const russetLight = 0xe07538;
+  const russetDeep = 0x8a3412;
+  const cream = 0xf7f1e6;
+  const sockBlack = 0x1e1918;
+
+  const foxProf = anatomicalProfile([
+    { z: -28, cy: 31, rx: 4.8, ryTop: 6.0, ryBot: 6.4, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -18, cy: 32, rx: 9.2, ryTop: 9.8, ryBot: 10.6, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -5, cy: 31, rx: 9.4, ryTop: 9.6, ryBot: 10.8, ...ANATOMY_STATIONS.tucked_flank },
+    { z: 8, cy: 31, rx: 10.2, ryTop: 10.8, ryBot: 12.6, ...ANATOMY_STATIONS.deep_ribcage },
+    { z: 18, cy: 32, rx: 9.6, ryTop: 11.8, ryBot: 12.2, ...ANATOMY_STATIONS.withers_crest },
+    { z: 25, cy: 31, rx: 6.4, ryTop: 7.8, ryBot: 8.6, ...ANATOMY_STATIONS.chest_keel },
+  ]);
+
+  const foxShade = (x, y, z, vNorm) => {
+    if (vNorm < -0.35 || (z >= 16 && Math.abs(x) <= 3.5)) return { color: cream, mat: 'fur' };
+    const f = coatFlowRelief(x, y, z, 0.44, 0.14, 157);
+    if (f > 0.24) return { color: russetLight, mat: 'fur' };
+    if (f < -0.24) return { color: russetDeep, mat: 'fur' };
+    return { color: russet, mat: 'fur' };
+  };
+
+  const bone = createAnatomicalSculptor(builder);
+  const HEAD_PIVOT = [0, 41, 26];
+
+  bone('torso', 'root', [0, 31, 0], [-16, 15, -34], [16, 50, 31], ({ loft }) => {
+    loft(foxProf, -28, 25, foxShade, { capStart: true, capEnd: true });
+  });
+
+  bone('neck_0', 'torso', [0, 34, 19], [-10, 24, 12], [10, 49, 31], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 34, z: 17, rx: 7.4, ryTop: 7.8, ryBot: 7.8 },
+      { x: 0, y: 38, z: 22, rx: 6.4, ryTop: 6.8, ryBot: 6.6 },
+      { x: 0, y: 41, z: 26, rx: 5.8, ryTop: 6.0, ryBot: 5.8 },
+    ], (x, y, z, vNorm) => ({ color: vNorm < -0.22 ? cream : russet, mat: 'fur' }), { capStart: true, capEnd: true });
+  });
+
+  let eyeSocketsOut = EYE_SOCKETS;
+  bone('head', 'neck_0', HEAD_PIVOT, [-10, 32, 21], [10, 52, 46], ({ sweep, point, clear }) => {
+    sweep([
+      { x: 0, y: 41, z: 25, rx: 7.0, ryTop: 6.6, ryBot: 6.2 },
+      { x: 0, y: 41, z: 30, rx: 6.8, ryTop: 6.4, ryBot: 6.0 },
+      { x: 0, y: 39, z: 36, rx: 3.6, ryTop: 3.3, ryBot: 2.8 },
+      { x: 0, y: 38, z: 42, rx: 2.2, ryTop: 2.0, ryBot: 1.7 },
+    ], (x, y, z, vNorm) => {
+      if (z >= 41) return { color: sockBlack, mat: 'hide' };
+      if (vNorm < -0.22 || (z >= 30 && Math.abs(x) >= 3 && y < 41)) return { color: cream, mat: 'fur' };
+      return { color: russet, mat: 'fur' };
+    }, { capStart: true, capEnd: 'dome' });
+    const builtSockets = [];
+    for (const [side, s] of [['L', -1], ['R', 1]]) {
+      const ex = s * 4;
+      const ey = 42;
+      const ez = 34;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          clear(ex + dx, ey + dy, ez + 2);
+          clear(ex + dx, ey + dy, ez + 1);
+          clear(ex + dx, ey + dy, ez);
+        }
       }
-    },
-  });
-
-  const add = sculptor(builder);
-
-  // 1. Torso: Sleek Russet Fox Body with Fluffy White Chest Ruff
-  add('torso', 'root', [0, 26, -3], [-10, 15, -25], [10, 36, 20], ({ loft }) => {
-    loft(BODY_PROFILE, -22, 15, shadeFoxCoat);
-    torsoToNeckPlug.draw(loft, FUR_RUSSET);
-  });
-
-  // 2. Neck: Lithe Alert Fox Neck with Crisp White Throat Bib
-  add('neck', 'torso', [0, 29, 15], [-8, 21, 10], [8, 41, 27], ({ loft }) => {
-    loft(BODY_PROFILE, 15, 22, shadeFoxCoat);
-    neckToTorsoPlug.draw(loft, FUR_RUSSET);
-    neckToHeadPlug.draw(loft, FUR_RUSSET);
-  });
-
-  // 3. Head: Triangular White-Cheeked Fox Skull, Golden Eyes & Sharp Upper Muzzle
-  sculptMatBone(builder, 'head', 'neck', [0, 35, 22], [-8, 29, 17], [8, 43, 39], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 22, 37, (x, y, z, v, u, depth) => {
-      const col = mouth.upper(x, y, z, v, u, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.throat || col === ORAL_PALATE || col === ORAL_GUM) {
-        return shadeFoxCoat(x, y, z, v, u, depth);
+      for (let dx = -1; dx <= 1; dx++) {
+        point(ex + dx, ey + 1, ez, 0x8a3412, 'eyelid_skin');
+        point(ex + dx, ey - 1, ez, 0x8a3412, 'eyelid_skin');
       }
-      return col;
-    });
-    mouth.dentition({ point }, true);
-    headToNeckPlug.draw(loft, FUR_RUSSET);
-
-    // Sharp amber fox eyes (eye_cornea) with vertical slit pupils & orbital rims (eyelid_skin)
-    for (const sx of [-1, 1]) {
-      const ex = sx * 4;
-      point(ex, 38, 27, FUR_SIENNA(ex, 38, 27), 'eyelid_skin');
-      point(ex, 38, 28, FUR_SIENNA(ex, 38, 28), 'eyelid_skin');
-      point(ex + sx, 38, 27, FUR_SIENNA(ex + sx, 38, 27), 'eyelid_skin');
-      point(ex, 35, 28, FUR_WHITE(ex, 35, 28), 'eyelid_skin');
-      point(ex + sx, 36, 27, FUR_WHITE(ex + sx, 36, 27), 'eyelid_skin');
-      point(ex, 37, 27, EYE_AMBER, 'eye_cornea');
-      point(ex + sx, 37, 27, EYE_AMBER, 'eye_cornea');
-      point(ex, 37, 28, EYE_PUPIL, 'eye_cornea');
-      point(ex, 36, 28, EYE_PUPIL, 'eye_cornea');
-    }
-
-    // Glossy black pointed fox nose & slender upper canines
-    for (let dx = -1; dx <= 1; dx += 1) {
-      point(dx, 34, 37, NOSE_BLACK);
-    }
-    point(0, 33, 38, NOSE_BLACK);
-    point(-2, 32, 34, FANG_WHITE);
-    point(2, 32, 34, FANG_WHITE);
-  
-    for (const s of [-1, 1]) {
-      carveOptionBEyeSocket({ point, clear }, {
-        s, ex: 4, ey: 37, ez: 27,
-        irisHex: 0xe49d28, pupilHex: 0x141014,
-        glintHex: 0xf8fbff, eyelidHex: 0x9e4820,
+      point(ex + s, ey, ez, 0x8a3412, 'eyelid_skin');
+      point(ex - s, ey, ez, 0xd97706, 'eye_cornea');
+      point(ex, ey, ez, 0x0e1014, 'eye_cornea');
+      point(ex - s, ey - 1, ez, 0xfde047, 'eye_cornea');
+      point(ex, ey - 1, ez, 0xd97706, 'eye_cornea');
+      point(ex, ey + 1, ez, 0xf7fbff, 'eye_cornea');
+      builtSockets.push({
+        side, bone: 'head',
+        center: [+(ex * vs).toFixed(4), +((ey - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+        facing: [0, 0, 1],
+        bounds: {
+          min: [+((ex - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          max: [+((ex + 1) * vs).toFixed(4), +((ey + 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+        },
+        voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#d97706', eyelidHex: '#8a3412', nocturnal: true,
       });
     }
-    // Interior-only throat bulkhead (z = 26..27) wrapped in exterior white/russet cheek & chin fur
-    for (let z = 26; z <= 27; z += 1) {
-      for (let x = -3; x <= 3; x += 1) point(x, 29, z, FUR_WHITE(x, 29, z));
-      for (let y = 30; y <= 34; y += 1) {
-        for (const sx of [-3, 3]) point(sx, y, z, FUR_WHITE(sx, y, z));
-        for (let x = -2; x <= 2; x += 1) point(x, y, z, mouth.meta.throat);
-      }
-    }
-    // Interior-only vaulted canid palate roof (z = 32..33) flanked by russet/white muzzle walls
-    for (let z = 32; z <= 33; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        const ax = Math.abs(x);
-        const yRoof = ax <= 1 ? 35 : 33;
-        for (let y = 29; y < yRoof; y += 1) clear(x, y, z);
-        if (ax === 2) {
-          for (let y = 33; y <= 35; y += 1) point(x, y, z, FUR_RUSSET(x, y, z));
-        } else {
-          point(x, 35, z, ax === 0 ? ORAL_PALATE : FUR_RUSSET(x, 35, z));
-          point(x, 36, z, FUR_RUSSET(x, 36, z));
-        }
-      }
-    }
+    eyeSocketsOut = builtSockets;
   });
 
-  // 4. Jaw: Articulated Biting Lower Fox Jaw
-  sculptMatBone(builder, 'jaw', 'head', [0, 32, 26], [-5, 28, 25], [5, 34, 36], ({ point, clear, rod, loft }) => {
-    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-1.473, 32.4, 26, 1], [1.473, 32.4, 26, 1]], FUR_WHITE);
-    loft(BODY_PROFILE, 26, 36, (x, y, z, v, u, depth) => {
-      const col = mouth.lower(x, y, z, v, u, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.throat || col === ORAL_TONGUE || col === ORAL_GUM) {
-        return shadeFoxCoat(x, y, z, v, u, depth);
-      }
-      return col;
+  bone('jaw', 'head', [0, 38, 30], [-4, 34, 28], [4, 40, 42], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 38.4, z: 29, rx: 3.4, ryTop: 1.5, ryBot: 1.7 },
+      { x: 0, y: 37.5, z: 35, rx: 2.3, ryTop: 1.1, ryBot: 1.3 },
+      { x: 0, y: 36.8, z: 40, rx: 1.6, ryTop: 0.9, ryBot: 1.0 },
+    ], () => ({ color: cream, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+  });
+
+  // Alert black-backed fox ears
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    bone(`ear_${tag}`, 'head', [s * 4.4, 46, 26], [s < 0 ? -12 : 2, 44, 22], [s < 0 ? -2 : 12, 59, 31], ({ sweep }) => {
+      sweep([
+        { x: s * 4.4, y: 45, z: 26, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+        { x: s * 6.0, y: 51, z: 26, rx: 2.0, ryTop: 1.8, ryBot: 1.6 },
+        { x: s * 6.8, y: 56, z: 26, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+      ], (x, y, z) => ({ color: z > 26.5 ? cream : sockBlack, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
     });
-    mouth.dentition({ point }, false);
-    point(-2, 33, 33, FANG_WHITE);
-    point(2, 33, 33, FANG_WHITE);
-    // Interior-only cupped lower canid tongue trough (z = 32..33) with solid white chin & closed front lower lip
-    for (let z = 32; z <= 33; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        const ax = Math.abs(x);
-        const yTop = ax === 2 ? 32 : 30;
-        for (let y = yTop + 1; y <= 34; y += 1) clear(x, y, z);
-        if (ax === 2) {
-          for (let y = 29; y <= 32; y += 1) point(x, y, z, FUR_WHITE(x, y, z));
-        } else {
-          point(x, 29, z, FUR_WHITE(x, 29, z));
-          point(x, 30, z, ax === 0 ? ORAL_TONGUE : FUR_WHITE(x, 30, z));
-        }
-      }
-    }
-    for (let z = 34; z <= 35; z += 1) {
-      for (let x = -1; x <= 1; x += 1) {
-        point(x, 30, z, FUR_WHITE(x, 30, z));
-        point(x, 31, z, FUR_WHITE(x, 31, z));
-      }
-    }
-  });
-
-  // 5. Pointed Black-Backed Fox Ears (`ear_L`, `ear_R`)
-  for (const [sideName, sx] of [
-    ['L', -1],
-    ['R', 1],
-  ]) {
-    const bx = sx * 4;
-    add(
-      `ear_${sideName}`,
-      'head',
-      [bx, 40, 24],
-      [bx - 4, 39, 20],
-      [bx + 4, 53, 27],
-      ({ point }) => {
-        const steps = 14;
-        for (let i = 0; i <= steps; i += 1) {
-          const t = i / steps;
-          const cy = 40 + t * 11.5;
-          const cx = bx + sx * (t * 1.4);
-          const cz = 24 - t * 1.5;
-          const halfW = 2.6 * (1 - t * 0.78);
-          const depthZ = 1.6 * (1 - t * 0.62);
-          for (let dx = -Math.ceil(halfW); dx <= Math.ceil(halfW); dx += 1) {
-            for (let dz = -Math.ceil(depthZ); dz <= Math.ceil(depthZ); dz += 1) {
-              const nx = dx / Math.max(0.5, halfW);
-              const nz = dz / Math.max(0.5, depthZ);
-              if (nx * nx + nz * nz > 1.05) continue;
-              const px = Math.round(cx + dx);
-              const py = Math.round(cy);
-              const pz = Math.round(cz + dz);
-              // Iconic jet-black outer/rear ear backs, white inner ear tufts
-              let col;
-              if (t > 0.72 || dz < 0) {
-                col = FUR_SOCK_BLACK(px, py, pz);
-              } else if (dz > 0 && Math.abs(nx) < 0.65 && t < 0.68) {
-                col = FUR_WHITE(px, py, pz);
-              } else {
-                col = FUR_RUSSET(px, py, pz);
-              }
-              point(px, py, pz, col);
-            }
-          }
-        }
-      },
-    );
   }
 
-  // 6. Bushy 2-Segment White-Tipped Brush Tail (`tail_1 -> tail_2`)
-  add('tail_1', 'torso', [0, 25, -21], [-7, 15, -42], [7, 32, -16], ({ point, loft }) => {
-    tail1ToTorsoPlug.draw(loft, FUR_RUSSET);
-    fillTaperedLimb(point, 0, 25, -21, 0, 21, -40, 3.6, 5.2, (x, y, z) =>
-      y < 20 ? FUR_BRIGHT(x, y, z) : FUR_RUSSET(x, y, z),
-    );
+  // Huge fluffy white-tipped red fox brush tail!
+  bone('tail_0', 'torso', [0, 32, -26], [-9, 18, -62], [9, 40, -23], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 32, z: -25, rx: 3.6, ryTop: 3.6, ryBot: 3.6 },
+      { x: 0, y: 29, z: -35, rx: 6.2, ryTop: 5.8, ryBot: 5.8 },
+      { x: 0, y: 26, z: -46, rx: 6.6, ryTop: 6.2, ryBot: 6.2 },
+      { x: 0, y: 24, z: -56, rx: 3.4, ryTop: 3.2, ryBot: 3.2 },
+    ], (x, y, z) => ({ color: z <= -49 ? cream : (z >= -29 ? russetDeep : russet), mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
-  add('tail_2', 'tail_1', [0, 21, -40], [-7, 12, -60], [7, 27, -37], ({ point }) => {
-    fillTaperedLimb(point, 0, 21, -40, 0, 17, -58, 5.0, 1.8, (x, y, z, t) => {
-      // Crisp snow-white brush tail tip
-      if (t >= 0.48) return FUR_WHITE(x, y, z);
-      if (t >= 0.36) return FUR_SIENNA(x, y, z);
-      return FUR_RUSSET(x, y, z);
+  // 4 Fox legs with signature black stockings (>= 5v)
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const fx = s * 6.2;
+    const hx = s * 6.4;
+    bone(`leg_F${side}_upper`, 'torso', [fx, 26, 16], [fx - 7, 12, 8], [fx + 7, 36, 24], ({ limb }) => {
+      limb([
+        { x: fx, y: 32, z: 14, rxLat: 4.0, rxMed: 4.0, rFront: 4.8, rBack: 4.6 },
+        { x: fx, y: 22, z: 16, rxLat: 3.4, rxMed: 3.4, rFront: 3.8, rBack: 4.0 },
+        { x: fx, y: 13, z: 16, rxLat: 3.0, rxMed: 3.0, rFront: 3.2, rBack: 3.4 },
+      ], (x, y) => ({ color: y < 20 ? sockBlack : russet, mat: 'fur' }), { sideSign: s });
     });
-  });
-
-  // 7. Four Slender 3-Segment Canid Legs with Signature Black Stockings (`leg_* -> paw_*`)
-  const legSpecs = [
-    ['FL', -1, 10, 21, 10, 12, 9, 4, 11],
-    ['FR', 1, 10, 21, 10, 12, 9, 4, 11],
-    ['BL', -1, -15, 22, -15, 13, -18, 4, -15],
-    ['BR', 1, -15, 22, -15, 13, -18, 4, -15],
-  ];
-
-  for (const [sideName, sx, hipZ, hipY, kneeZ, kneeY, ankZ, ankY, pawZ] of legSpecs) {
-    const isFront = sideName.startsWith('F');
-    const lx = sx * (isFront ? 6 : 7);
-
-    add(
-      `leg_${sideName}_upper`,
-      'torso',
-      [lx, hipY, hipZ],
-      [lx - 4, kneeY - 2, Math.min(hipZ, kneeZ) - 5],
-      [lx + 4, hipY + 5, Math.max(hipZ, kneeZ) + 5],
-      ({ point }) => {
-        fillTaperedLimb(
-          point,
-          lx,
-          hipY + 1,
-          hipZ,
-          lx,
-          kneeY,
-          isFront ? hipZ - 1 : hipZ - 3,
-          isFront ? 2.7 : 3.6,
-          2.0,
-          (x, y, z, t) => (t > 0.78 ? FUR_SOCK_DARK(x, y, z) : FUR_RUSSET(x, y, z)),
-        );
-      },
-    );
-
-    add(
-      `leg_${sideName}_lower`,
-      `leg_${sideName}_upper`,
-      [lx, kneeY, isFront ? hipZ - 1 : hipZ - 3],
-      [lx - 3, ankY - 2, Math.min(ankZ, pawZ) - 4],
-      [lx + 3, kneeY + 2, Math.max(ankZ, pawZ) + 4],
-      ({ point }) => {
-        // Signature jet-black lower fox stocking
-        fillTaperedLimb(
-          point,
-          lx,
-          kneeY,
-          isFront ? hipZ - 1 : hipZ - 3,
-          lx,
-          ankY,
-          pawZ,
-          1.9,
-          1.4,
-          (x, y, z) => FUR_SOCK_BLACK(x, y, z),
-        );
-      },
-    );
-
-    add(
-      `paw_${sideName}`,
-      `leg_${sideName}_lower`,
-      [lx, ankY, pawZ],
-      [lx - 3, 0, pawZ - 2],
-      [lx + 3, ankY + 3, pawZ + 6],
-      ({ point }) => {
-        // Neat dark-furred canid paw pad resting strictly on y = 0 + ankle overlap sleeve for LOD1
-        for (let y = 0; y <= 3; y += 1) {
-          for (let z = pawZ - 1; z <= pawZ + 4; z += 1) {
-            for (let dx = -2; dx <= 2; dx += 1) {
-              if (Math.abs(dx) === 2 && (y >= 2 || z === pawZ + 4)) continue;
-              const col =
-                z === pawZ + 4 && y <= 1
-                  ? CLAW_DARK(lx + dx, y, z)
-                  : FUR_SOCK_BLACK(lx + dx, y, z);
-              point(lx + dx, y, z, col);
-            }
+    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 13, 16], [fx - 6, 4, 9], [fx + 6, 16, 23], ({ limb }) => {
+      limb([
+        { x: fx, y: 14, z: 16, rxLat: 3.0, rxMed: 3.0, rFront: 3.2, rBack: 3.4 },
+        { x: fx, y: 9, z: 16, rxLat: 2.9, rxMed: 2.9, rFront: 3.0, rBack: 3.1 },
+        { x: fx, y: 5, z: 16.5, rxLat: 3.0, rxMed: 3.0, rFront: 3.0, rBack: 3.2 },
+      ], () => ({ color: sockBlack, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`paw_F${side}`, `leg_F${side}_lower`, [fx, 5, 16.5], [fx - 6, 0, 9], [fx + 6, 7, 24], ({ point }) => {
+      for (let x = -3; x <= 3; x++) {
+        for (let z = -3; z <= 4; z++) {
+          if (x * x / 11 + z * z / 18 <= 1) {
+            for (let y = 0; y <= 5; y++) point(fx + x, y, 17 + z, sockBlack, y === 0 ? 'hide' : 'fur');
           }
         }
-        for (let y = 3; y <= ankY + 2; y += 1) {
-          for (let dx = -1; dx <= 1; dx += 1) {
-            for (let dz = -1; dz <= 1; dz += 1) {
-              point(lx + dx, y, pawZ + dz, FUR_SOCK_BLACK(lx + dx, y, pawZ + dz));
-            }
+      }
+    });
+
+    bone(`leg_B${side}_upper`, 'torso', [hx, 27, -16], [hx - 8, 12, -30], [hx + 8, 38, -6], ({ limb }) => {
+      limb([
+        { x: hx, y: 34, z: -15, rxLat: 4.6, rxMed: 4.6, rFront: 5.8, rBack: 5.6 },
+        { x: hx, y: 22, z: -19, rxLat: 3.7, rxMed: 3.7, rFront: 4.4, rBack: 4.6 },
+        { x: hx, y: 13, z: -20, rxLat: 3.0, rxMed: 3.0, rFront: 3.3, rBack: 3.5 },
+      ], (x, y) => ({ color: y < 20 ? sockBlack : russet, mat: 'fur' }), { sideSign: s });
+    });
+    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 13, -20], [hx - 6, 4, -27], [hx + 6, 16, -12], ({ limb }) => {
+      limb([
+        { x: hx, y: 14, z: -20, rxLat: 3.0, rxMed: 3.0, rFront: 3.3, rBack: 3.5 },
+        { x: hx, y: 9, z: -19.0, rxLat: 2.9, rxMed: 2.9, rFront: 3.0, rBack: 3.1 },
+        { x: hx, y: 5, z: -18.2, rxLat: 3.0, rxMed: 3.0, rFront: 3.0, rBack: 3.2 },
+      ], () => ({ color: sockBlack, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`paw_B${side}`, `leg_B${side}_lower`, [hx, 5, -18.2], [hx - 6, 0, -25], [hx + 6, 7, -10], ({ point }) => {
+      for (let x = -3; x <= 3; x++) {
+        for (let z = -3; z <= 4; z++) {
+          if (x * x / 11 + z * z / 18 <= 1) {
+            for (let y = 0; y <= 5; y++) point(hx + x, y, -18 + z, sockBlack, y === 0 ? 'hide' : 'fur');
           }
         }
-      },
-    );
+      }
+    });
   }
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
-  return handle;
+  handle.eyeSockets = eyeSocketsOut;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  return _w7bAttachContracts(handle);
 }
 
 /* ============================================================================

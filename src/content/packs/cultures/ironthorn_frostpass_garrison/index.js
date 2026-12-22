@@ -2128,6 +2128,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_it_dish_pine_needle_butter_hot_broth: Object.freeze({ mod: _p45Mod0, vs: 0.006, span: Object.freeze([48, 34, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.126, y: 0.0, z: -0.105 }), max: Object.freeze({ x: 0.126, y: 0.198, z: 0.105 }) }) }),
   c4_it_faction_frostspine_beacon_patrol: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([56, 78, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5781, y: 0, z: -0.5781 }), max: Object.freeze({ x: 0.5781, y: 2.4063, z: 0.5781 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave9cV2Pack } from '../../wardrobe/wave9c_v2/wire.js';
+import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c4_it_garment_tattered_marchwarden_fur_cloak.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c4_it_garment_tattered_marchwarden_fur_cloak: _w9cMod0,
+});
+export const pack = applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES);
 
 export default pack;

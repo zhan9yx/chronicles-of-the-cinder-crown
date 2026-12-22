@@ -587,6 +587,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_ca_lab_minecart_turntable_switchhouse: Object.freeze({ mod: _p45Mod3, vs: 0.08, span: Object.freeze([128, 120, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -4.68, y: 0.0, z: -4.56 }), max: Object.freeze({ x: 4.68, y: 9.6, z: 4.56 }) }) }),
   c4_ca_staff_master_assay_forgesmith: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([62, 56, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8594, y: 0, z: -0.5156 }), max: Object.freeze({ x: 0.8594, y: 1.625, z: 0.5156 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave9cV2Pack } from '../../wardrobe/wave9c_v2/wire.js';
+import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c4_ca_garment_steelcap_foundry_sabaton_boots.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c4_ca_garment_steelcap_foundry_sabaton_boots: _w9cMod0,
+});
+export const pack = applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES);
 
 export default pack;

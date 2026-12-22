@@ -24,6 +24,18 @@ import {
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  loftAnatomical,
+  loftAnatomicalPlug,
+  sculptOptionBLateralEyes,
+  sculptQuadrupedHoof,
+  sculptQuadrupedLimb,
+  sweepTransportTube,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import {
   axialProfile,
   sculptor,
   loftSocketPlug,
@@ -183,7 +195,7 @@ function _w7bWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c4_wildlife_deer';
 export const PACK_ID = 'pack_fauna_creature_families_wildlife';
-const VOXEL_SIZE_M = 0.018;
+const VOXEL_SIZE_M = 0.011;
 
 function hash3(x, y, z) {
   let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
@@ -327,7 +339,6 @@ export const DEER_MOTION_PROFILE = Object.freeze({
   breath: 0.008,
   curiosity: 0.28,
   anatomicalPreset: 'ungulate',
-  bendSign: -1,
   attackStyle: 'antler_gore',
   intelligenceTier: 'Low',
   windup: 0.36,
@@ -389,25 +400,25 @@ export const DEER_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.01]),
+      at: Object.freeze([0, -9 * VOXEL_SIZE_M, 0.01]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.01]),
+      at: Object.freeze([0, -9 * VOXEL_SIZE_M, 0.01]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.01]),
+      at: Object.freeze([0, -9 * VOXEL_SIZE_M, 0.01]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.01]),
+      at: Object.freeze([0, -9 * VOXEL_SIZE_M, 0.01]),
       ...FIT_FRAME,
     }),
   ]),
@@ -502,341 +513,235 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
 }
 
 function _w7b_orig_buildVisual(ctx = {}) {
-  const jawHinge = [0, 62, 26];
-  const mouth = oralSculpt(DEER_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 63,
-    tip: 43,
-    baleen: false,
-    skin: shadeDeerHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+  const vs = typeof VOXEL_SIZE_M === 'number' ? VOXEL_SIZE_M : 0.011;
+  const r = rig(ASSET_ID, vs, 'quadruped', ctx, {
     lodStep: 2,
-    oral: mouth.meta,
-    limits: DEER_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? DEER_MOTION_FIT,
-    motionProfile: ctx.motionProfile ?? DEER_MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? DEER_AVAILABLE_ACTIONS,
-    solve(n, t, clip) {
-      // Alert leaf-shaped ear swivel
-      if (n.name === 'ear_L' || n.name === 'ear_R') {
-        const s = n.name === 'ear_L' ? -1 : 1;
-        n.rotation.y = s * (0.14 * Math.sin(t * 2.4 + s * 0.8));
-        n.rotation.z = s * (0.06 * Math.cos(t * 1.9));
-      }
-      // Graceful neck lowering during grazing & antler lowering on charge
-      if (clip === 'graze') {
-        if (n.name === 'neck_0') n.rotation.x += 0.36;
-        if (n.name === 'neck_1') n.rotation.x += 0.24;
-        if (n.name === 'jaw') n.rotation.x = 0.14 * Math.max(0, Math.sin(t * 5.2));
-      } else if (clip === 'attack' || clip === 'attack_charge') {
-        const thrust = Math.max(0, Math.sin(t * 5.5));
-        if (n.name === 'neck_0' || n.name === 'neck_1') n.rotation.x += 0.22 * thrust;
-      }
-    },
+    motionProfile: { ...DEER_MOTION_PROFILE, attackStyle: 'hoof_kick' },
+    availableActions: DEER_AVAILABLE_ACTIONS,
   });
 
-  const part = sculptor(rigHandle);
+  const fawn = 0xb2895b;
+  const fawnLight = 0xcaa478;
+  const fawnDeep = 0x84613b;
+  const bellyWhite = 0xf2ece0;
+  const noseDark = 0x261f1b;
+  const tailBrown = 0x6b4b2a;
+  const hoofDark = 0x1e1a17;
 
-  // 1. AXIAL UNGULATE BODY: pelvis -> torso -> neck_0 -> neck_1 + short pale-underside tail_0
-  const axialSpecs = [
-    { name: 'pelvis', parent: 'root', from: -27, to: -4, pivot: -16, bend: 0.26 },
-    { name: 'torso', parent: 'pelvis', from: -4, to: 15, pivot: -4, bend: 0.26 },
-    { name: 'neck_0', parent: 'torso', from: 15, to: 21, pivot: 15, bend: 0.4 },
-    { name: 'neck_1', parent: 'neck_0', from: 21, to: 27, pivot: 21, bend: 0.42 },
-    { name: 'tail_0', parent: 'pelvis', from: -35, to: -27, pivot: -27, bend: 0.42 },
-  ];
+  const doeProfile = anatomicalProfile([
+    { z: -36, cy: 71, rx: 5.5, ryTop: 8.0, ryBot: 8.5, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -27, cy: 72, rx: 11.8, ryTop: 14.5, ryBot: 16.2, ...ANATOMY_STATIONS.muscular_croup, croupGroove: 0.16 },
+    { z: -2, cy: 70, rx: 12.4, ryTop: 15.0, ryBot: 17.2, ...ANATOMY_STATIONS.tucked_flank, flankFlat: 0.36 },
+    { z: 8, cy: 69, rx: 12.6, ryTop: 16.5, ryBot: 18.2, ...ANATOMY_STATIONS.deep_ribcage, flankFlat: 0.42 },
+    { z: 21, cy: 71, rx: 11.2, ryTop: 18.7, ryBot: 17.4, ...ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.22 },
+    { z: 31, cy: 71, rx: 6.8, ryTop: 10.7, ryBot: 11.8, ...ANATOMY_STATIONS.chest_keel },
+  ]);
 
-  for (const { name, parent, from, to, pivot, bend } of axialSpecs) {
-    const isTail = name === 'tail_0';
-    const isNeck = name.startsWith('neck_');
-    const plug =
-      parent === 'root'
-        ? null
-        : loftSocketPlug(DEER_SECTIONS, pivot, isTail ? 1 : -1, bend, 2);
-    const [pivotCy] = DEER_SECTIONS(pivot);
-    const zLo = evenLo(Math.min(from - 4, plug?.from ?? from));
-    const zHi = Math.max(to + 4, plug?.to ?? to);
-    const [cyFrom] = DEER_SECTIONS(from);
-    const [cyTo] = DEER_SECTIONS(to);
-    const yLo = evenLo(Math.min(cyFrom, cyTo, pivotCy) - 12);
-    const yHi = Math.ceil(Math.max(cyFrom, cyTo, pivotCy) + 12);
+  const doeShade = (x, y, z, vNorm) => {
+    const ax = Math.abs(x);
+    if (z <= -30 && y >= 62 && y <= 76 && ax <= 5.5) return { color: bellyWhite, mat: 'fur' };
+    if (vNorm < -0.46) return { color: bellyWhite, mat: 'fur' };
+    const flow = coatFlowRelief(x, y, z, 0.45, 0.14, 59);
+    if (vNorm > 0.72) return { color: fawnDeep, mat: 'fur' };
+    if (flow > 0.24) return { color: fawnLight, mat: 'fur' };
+    if (flow < -0.24) return { color: fawnDeep, mat: 'fur' };
+    return { color: fawn, mat: 'fur' };
+  };
 
-    part(
-      name,
-      parent,
-      [0, Math.round(pivotCy), pivot],
-      [evenLo(-13), Math.max(30, yLo), zLo],
-      [13, Math.min(74, yHi), zHi],
-      ({ loft, rod }) => {
-        plug?.draw(loft, PAL.underCore);
-        if (parent !== 'root') {
-          const [cy, w, h] = DEER_SECTIONS(pivot);
-          const hubR = Math.max(2.2, Math.min(w, h) - 0.8);
-          const dir = isTail ? 1 : -1;
-          const pZ = Math.max(-35, Math.min(44, pivot + dir * 3));
-          const [pCy] = DEER_SECTIONS(pZ);
-          rod(
-            [
-              [0, cy, pivot, hubR],
-              [0, pCy, pZ, hubR * 0.9],
-            ],
-            PAL.underCore
-          );
-        }
+  const bone = createAnatomicalSculptor(r);
+  const HEAD_PIVOT = [0, 100, 40];
+  const EYE_X_ABS = 4.4;
+  const EYE_Y = 101;
+  const EYE_Z = 46;
 
-        loft(DEER_SECTIONS, from, to, (x, y, z, v) => {
-          if (isTail) {
-            return v < 0.1 ? PAL.rumpWhite : PAL.spineDark;
-          }
-          if (isNeck) {
-            if (v < -0.45) return PAL.bellyCream;
-            if (v > 0.7 && Math.abs(x) <= 2) return PAL.spineDark;
-            return PAL.coatMid;
-          }
-          return shadeDeerBody(x, y, z, v);
-        });
-      }
-    );
+  bone('torso', 'root', [0, 70, 0], [-20, 44, -44], [20, 98, 39], ({ loft }) => {
+    loft(doeProfile, -36, 31, doeShade, {
+      capStart: true,
+      capEnd: true,
+      relief: (x, y, z) => coatFlowRelief(x, y, z, 0.28, 0.16, 61),
+      maxReliefPad: 1,
+    });
+  });
+
+  // Graceful slender doe neck (parallel-transport)
+  bone('neck_0', 'torso', [0, 72, 23], [-9, 60, 15], [9, 106, 46], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 72, z: 22, rx: 6.8, ryTop: 9.6, ryBot: 9.4, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 82, z: 28, rx: 5.3, ryTop: 7.2, ryBot: 6.8, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 92, z: 34, rx: 4.5, ryTop: 5.8, ryBot: 5.4, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 100, z: 40, rx: 4.1, ryTop: 5.0, ryBot: 4.7, ...ANATOMY_STATIONS.head_cranium },
+    ], (x, y, z, vNorm) => ({
+      color: vNorm < -0.40 ? bellyWhite : (vNorm > 0.72 ? fawnDeep : fawn),
+      mat: 'fur',
+    }), {
+      capStart: true,
+      capEnd: true,
+      startCollar: { bendRad: 0.34, color: { color: fawnDeep, mat: 'fur' } },
+    });
+  });
+
+  let builtSockets = EYE_SOCKETS;
+  bone('head', 'neck_0', HEAD_PIVOT, [-9, 89, 36], [9, 112, 60], ({ sweep, point, clear }) => {
+    sweep([
+      { x: 0, y: 100, z: 39, rx: 4.7, ryTop: 5.1, ryBot: 5.1, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 99, z: 45, rx: 4.8, ryTop: 5.2, ryBot: 5.3, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 96, z: 51, rx: 3.2, ryTop: 3.5, ryBot: 3.1, ...ANATOMY_STATIONS.head_muzzle },
+      { x: 0, y: 94, z: 56, rx: 2.3, ryTop: 2.5, ryBot: 2.2, ...ANATOMY_STATIONS.head_muzzle },
+    ], (x, y, z, vNorm) => ({
+      color: z >= 55 ? noseDark : (vNorm < -0.42 ? bellyWhite : (vNorm > 0.60 ? fawnDeep : fawn)),
+      mat: z >= 55 ? 'hide' : 'fur',
+    }), { capStart: true, capEnd: 'dome' });
+    builtSockets = sculptOptionBLateralEyes({
+      point,
+      clear,
+      headPivot: HEAD_PIVOT,
+      voxelSize: vs,
+      eyeXAbs: EYE_X_ABS,
+      eyeY: EYE_Y,
+      eyeZ: EYE_Z,
+      bone: 'head',
+      halfLenZ: 2,
+      halfH: 1,
+      pupilShape: 'HorizontalRect',
+      irisHex: 0x5c361a,
+      irisBrightHex: 0xa66f3a,
+      pupilHex: 0x101114,
+      scleraHex: 0xe6dfd3,
+      catchlightHex: 0xf7faff,
+      eyelidHex: fawnDeep,
+      browHex: tailBrown,
+      nocturnal: false,
+    });
+  });
+
+  bone('jaw', 'head', [0, 95, 44], [-4, 89, 42], [4, 97, 57], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 95.2, z: 43, rx: 3.1, ryTop: 1.6, ryBot: 2.0 },
+      { x: 0, y: 93.8, z: 50, rx: 2.3, ryTop: 1.3, ryBot: 1.6 },
+      { x: 0, y: 92.6, z: 55, rx: 1.8, ryTop: 1.1, ryBot: 1.3 },
+    ], (x, y, z) => ({ color: z >= 53 ? noseDark : bellyWhite, mat: z >= 53 ? 'hide' : 'fur' }), { capStart: true, capEnd: 'dome' });
+  });
+
+  // Signature large alert white-tail doe ears
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    bone(`ear_${tag}`, 'head', [s * 3.5, 104, 40], [s < 0 ? -14 : 2, 102, 35], [s < 0 ? -2 : 14, 119, 44], ({ sweep }) => {
+      sweep([
+        { x: s * 3.5, y: 103, z: 40, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+        { x: s * 6.8, y: 109, z: 39, rx: 2.1, ryTop: 1.8, ryBot: 1.6 },
+        { x: s * 9.5, y: 115, z: 38, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+      ], (x, y, z) => ({ color: z > 39.2 ? bellyWhite : fawnDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+    });
   }
 
-  // 2. HEAD: Slender woodland deer skull, dark eyes, articulated grazing upper muzzle (`oralSculpt.upper`)
-  const headPlug = loftSocketPlug(DEER_SECTIONS, 26, -1, 0.36, 2);
-  sculptBoneWithMat(
-    rigHandle,
-    'head',
-    'neck_1',
-    [0, 63, 26],
-    [evenLo(-11), evenLo(54), evenLo(Math.min(18, headPlug.from))],
-    [11, 74, 46],
-    ({ point, clear, loft }) => {
-      headPlug.draw(loft, PAL.coatDeep);
-      // Compact cranial throat housing strictly clipped inside skull/neck envelope (zero protrusion)
-      fillEllipsoid(point, 0, 62.5, 25, 5.2, 5.0, 5.0, (x, y, z) => {
-        if (z > jawHinge[2]) return null;
-        const [scy, srx, sry] = DEER_SECTIONS(z);
-        const nx = x / Math.max(1, srx - 0.5);
-        const ny = (y - scy) / Math.max(1, sry - 0.5);
-        if (nx * nx + ny * ny > 1) return null;
-        return Math.abs(x) <= 3 && z >= 23 && y >= 59 && y <= 65 ? PAL.throat : PAL.coatDeep;
+  // White-tail deer flared flag tail
+  bone('tail_0', 'torso', [0, 72, -35], [-6, 62, -48], [6, 86, -32], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 72, z: -34, rx: 2.4, ryTop: 2.4, ryBot: 2.4 },
+      { x: 0, y: 76, z: -41, rx: 3.1, ryTop: 2.2, ryBot: 3.0 },
+      { x: 0, y: 82, z: -43, rx: 2.0, ryTop: 1.5, ryBot: 2.0 },
+    ], (x, y, z) => ({ color: z > -39.5 ? bellyWhite : tailBrown, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+  });
+
+  // 4 Articulated limbs matching motionFit 3-segment chains (grounded flush at y=0)
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const fx = s * 7.1;
+    const hx = s * 7.3;
+    bone(`leg_F${side}_upper`, 'torso', [fx, 60, 21], [fx - 9, 24, 11], [fx + 9, 76, 31], ({ limb }) => {
+      limb([
+        { x: fx, y: 72, z: 19, rxLat: 4.8, rxMed: 5.0, rFront: 6.4, rBack: 6.0 },
+        { x: fx, y: 56, z: 21, rxLat: 4.3, rxMed: 4.3, rFront: 5.4, rBack: 5.6 },
+        { x: fx, y: 40, z: 20, rxLat: 3.7, rxMed: 3.6, rFront: 4.2, rBack: 4.6 },
+        { x: fx, y: 26, z: 21, rxLat: 3.4, rxMed: 3.3, rFront: 3.6, rBack: 3.8 },
+      ], (x, y, z, vNorm) => (y < 36 ? { color: 0x84613b, mat: 'fur' } : doeShade(x, y, z, vNorm)), { sideSign: s });
+    });
+    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 26, 21], [fx - 8, 7, 13], [fx + 8, 30, 30], ({ limb }) => {
+      limb([
+        { x: fx, y: 27, z: 21, rxLat: 3.4, rxMed: 3.4, rFront: 3.6, rBack: 3.8 },
+        { x: fx, y: 18, z: 21, rxLat: 3.2, rxMed: 3.2, rFront: 3.2, rBack: 3.4000000000000004 },
+        { x: fx, y: 9, z: 21.5, rxLat: 3.4000000000000004, rxMed: 3.4000000000000004, rFront: 3.4000000000000004, rBack: 3.6 },
+      ], () => ({ color: 0x84613b, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`hoof_F${side}`, `leg_F${side}_lower`, [fx, 9, 21.5], [fx - 8, 0, 14], [fx + 8, 12, 30], ({ hoof }) => {
+      hoof({
+        cx: fx,
+        cz: 21.5,
+        fetlockY: 9,
+        pasternR: 3.1,
+        hoofRadiusX: 3.5,
+        hoofLenBack: 3.5,
+        hoofLenFront: 4.1,
+        hoofHeight: 6,
+        pasternFwd: 1.4,
+        cloven: true,
+        dewclaws: true,
+        horseshoe: false,
+        fetlockTuft: false,
+        sideSign: s,
+        colors: {
+          pastern: 0x84613b,
+          coronet: 0x35281f,
+          hoofRim: 0x2a231e,
+          hoofMid: 0x1e1a17,
+          hoofDark: 0x141210,
+          
+          fetlockHair: 0x84613b,
+        },
       });
+    });
 
-      loft(DEER_SECTIONS, 26, 44, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 43) {
-          const c = mouth.upper(x, y, z, v, u, depth);
-          if (c === PAL.gum) {
-            const [, srx] = DEER_SECTIONS(z);
-            if (Math.abs(x) >= srx - 1.2) return shadeDeerHead(x, y, z);
-          }
-          return c;
-        }
-        return shadeDeerHead(x, y, z);
+    bone(`leg_B${side}_upper`, 'torso', [hx, 64, -21], [hx - 10, 24, -40], [hx + 10, 82, -10], ({ limb }) => {
+      limb([
+        { x: hx, y: 74, z: -20, rxLat: 5.5, rxMed: 5.7, rFront: 7.6, rBack: 7.2 },
+        { x: hx, y: 58, z: -24, rxLat: 4.8, rxMed: 4.8, rFront: 6.2, rBack: 6.2 },
+        { x: hx, y: 42, z: -30, rxLat: 4.0, rxMed: 3.8, rFront: 4.6, rBack: 5.2 },
+        { x: hx, y: 27, z: -27, rxLat: 3.4, rxMed: 3.3, rFront: 3.7, rBack: 3.9 },
+      ], (x, y, z, vNorm) => (y < 36 ? { color: 0x84613b, mat: 'fur' } : doeShade(x, y, z, vNorm)), { sideSign: s });
+    });
+    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 27, -27], [hx - 8, 7, -34], [hx + 8, 31, -17], ({ limb }) => {
+      limb([
+        { x: hx, y: 28, z: -27, rxLat: 3.4, rxMed: 3.4, rFront: 3.6, rBack: 4.0 },
+        { x: hx, y: 18, z: -25.5, rxLat: 3.2, rxMed: 3.2, rFront: 3.2, rBack: 3.4000000000000004 },
+        { x: hx, y: 9, z: -24.8, rxLat: 3.4000000000000004, rxMed: 3.4000000000000004, rFront: 3.4000000000000004, rBack: 3.6 },
+      ], () => ({ color: 0x84613b, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`hoof_B${side}`, `leg_B${side}_lower`, [hx, 9, -24.8], [hx - 8, 0, -33], [hx + 8, 12, -16], ({ hoof }) => {
+      hoof({
+        cx: hx,
+        cz: -24.8,
+        fetlockY: 9,
+        pasternR: 3.1,
+        hoofRadiusX: 3.5,
+        hoofLenBack: 3.5,
+        hoofLenFront: 4.1,
+        hoofHeight: 6,
+        pasternFwd: 1.4,
+        cloven: true,
+        dewclaws: true,
+        horseshoe: false,
+        fetlockTuft: false,
+        sideSign: s,
+        colors: {
+          pastern: 0x84613b,
+          coronet: 0x35281f,
+          hoofRim: 0x2a231e,
+          hoofMid: 0x1e1a17,
+          hoofDark: 0x141210,
+          
+          fetlockHair: 0x84613b,
+        },
       });
-
-      mouth.dentition({ point }, true);
-
-      // Option B recessed luminous warm-amber woodland deer eyes (3x2 eye_cornea + bounded horizontal pupil + catchlight)
-      for (const s of [-1, 1]) {
-        for (let dy = 66; dy <= 67; dy += 1) {
-          for (let dz = 31; dz <= 33; dz += 1) {
-            clear(s * 6, dy, dz);
-            clear(s * 7, dy, dz);
-            point(s * 4, dy, dz, 0x161214);
-            const col = (dy === 67 && dz === 33) ? 0xf8fbff : (dy === 66 && dz === 32) ? PAL.eyeDark : 0xd9a452;
-            point(s * 5, dy, dz, col, 'eye_cornea');
-          }
-        }
-        for (let dz = 31; dz <= 33; dz += 1) {
-          point(s * 5, 68, dz, PAL.coatDeep, 'eyelid_skin');
-          point(s * 6, 68, dz, PAL.coatDeep, 'eyelid_skin');
-          point(s * 5, 65, dz, PAL.coatDeep, 'eyelid_skin');
-          point(s * 6, 65, dz, PAL.coatDeep, 'eyelid_skin');
-        }
-      }
-    }
-  );
-
-  // 3. JAW: Independent hinged grazing lower jaw (`oralSculpt.lower` + condyle)
-  part(
-    'jaw',
-    'head',
-    jawHinge,
-    [evenLo(-9), evenLo(54), evenLo(21)],
-    [9, 67, 45],
-    ({ point, loft, rod }) => {
-      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-1.345, 62, 26, 3.5], [1.345, 62, 26, 3.5]], mouth.meta.gum);
-      loft(DEER_SECTIONS, jawHinge[2], 43, (x, y, z, v, u, depth) => {
-        const c = mouth.lower(x, y, z, v, u, depth);
-        if (c === PAL.gum) {
-          const [, srx] = DEER_SECTIONS(z);
-          if (Math.abs(x) >= srx - 1.2) return shadeDeerHead(x, y, z);
-        }
-        return c;
-      });
-      mouth.dentition({ point }, false);
-    }
-  );
-
-  // 4. ALERT LEAF-SHAPED EARS (`ear_L`, `ear_R`)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const ex = s * 5;
-    part(
-      `ear_${side}`,
-      'head',
-      [ex, 69, 27],
-      [evenLo(ex - 5), evenLo(64), evenLo(22)],
-      [ex + 5, 79, 31],
-      ({ point, rod }) => {
-        rod([[s * 3.5, 66.2, 26.5, 2.2], [ex, 69.2, 26.5, 1.8]], PAL.coatMid);
-        for (let dy = 0; dy <= 8; dy++) {
-          const y = 69 + dy;
-          const cx = ex + s * Math.round(dy * 0.45);
-          const halfW = dy <= 1 || dy >= 7 ? 1 : 2;
-          for (let dx = -halfW; dx <= halfW; dx++) {
-            point(cx + dx, y, 25, PAL.coatDeep);
-            point(cx + dx, y, 26, PAL.coatMid);
-            if (dy <= 6 && Math.abs(dx) < halfW) {
-              point(cx + dx, y, 27, PAL.earInner);
-            }
-          }
-        }
-      }
-    );
+    });
   }
 
-  // 5. BRANCHED FORKED STAG ANTLERS (`antler_L`, `antler_R`)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const ax = s * 3;
-    part(
-      `antler_${side}`,
-      'head',
-      [ax, 69, 30],
-      [evenLo(Math.min(ax, s * 16) - 3), evenLo(68), evenLo(19)],
-      [Math.max(ax, s * 16) + 3, 88, 39],
-      ({ rod }) => {
-        const antlerCol = (x, y) => {
-          if (y <= 71) return PAL.antlerBase;
-          return y >= 82 ? PAL.antlerTip : PAL.antlerBone;
-        };
-        // Sweeping main beam curving outward, backward and upward
-        rod(
-          [
-            [ax, 69, 30, 1.4],
-            [s * 7, 75, 28, 1.2],
-            [s * 12, 81, 25, 1.0],
-            [s * 14, 86, 22, 0.8],
-          ],
-          antlerCol
-        );
-        // Forward brow tine
-        rod(
-          [
-            [s * 6, 74, 29, 1.0],
-            [s * 8, 77, 35, 0.8],
-          ],
-          antlerCol
-        );
-        // Upper royal fork tine
-        rod(
-          [
-            [s * 11, 80, 26, 0.95],
-            [s * 15, 85, 31, 0.75],
-          ],
-          antlerCol
-        );
-      }
-    );
-  }
-
-  // 6. DELICATE FOUR UNGULATE LEGS & CLOVEN HOOVES:
-  // leg_{FL,FR,BL,BR}_upper -> lower -> hoof_{FL,FR,BL,BR} (grounded flush at y = 0)
-  const legSpecs = [
-    { id: 'FL', parent: 'torso', sx: -7, z: 10 },
-    { id: 'FR', parent: 'torso', sx: 7, z: 10 },
-    { id: 'BL', parent: 'pelvis', sx: -7, z: -18 },
-    { id: 'BR', parent: 'pelvis', sx: 7, z: -18 },
-  ];
-
-  for (const { id, parent, sx, z } of legSpecs) {
-    const isRear = id.startsWith('B');
-    const kneeZ = isRear ? z - 3 : z - 1;
-    const hoofZ = isRear ? z - 1 : z;
-
-    // Upper limb (muscular shoulder / haunch tapering to knee/hock)
-    part(
-      `leg_${id}_upper`,
-      parent,
-      [sx, 40, z],
-      [evenLo(sx - 5), evenLo(20), evenLo(Math.min(z, kneeZ) - 5)],
-      [sx + 5, 45, Math.max(z, kneeZ) + 5],
-      ({ rod }) => {
-        rod(
-          [
-            [sx, 42, z, isRear ? 3.8 : 3.2],
-            [sx, 32, z - (isRear ? 1 : 0), 2.7],
-            [sx, 22, kneeZ, 2.1],
-          ],
-          (x, y) => (y >= 30 ? PAL.coatMid : PAL.coatLight)
-        );
-      }
-    );
-
-    // Slender lower cannon bone (solid overlap into hoof socket for LOD0/LOD1)
-    part(
-      `leg_${id}_lower`,
-      `leg_${id}_upper`,
-      [sx, 22, kneeZ],
-      [evenLo(sx - 4), evenLo(2), evenLo(Math.min(kneeZ, hoofZ) - 4)],
-      [sx + 4, 25, Math.max(kneeZ, hoofZ) + 4],
-      ({ rod }) => {
-        rod(
-          [
-            [sx, 23, kneeZ, 2.2],
-            [sx, 12, hoofZ, 2.05],
-            [sx, 3.5, hoofZ, 2.05],
-          ],
-          PAL.coatLight
-        );
-      }
-    );
-
-    // Dark cloven deer hoof resting flush at y = 0..1 (survives LOD1 step=2 at y = 0)
-    part(
-      `hoof_${id}`,
-      `leg_${id}_lower`,
-      [sx, 5, hoofZ],
-      [evenLo(sx - 4), 0, evenLo(hoofZ - 4)],
-      [sx + 4, 8, hoofZ + 5],
-      ({ point, rod }) => {
-        rod(
-          [
-            [sx, 6.5, hoofZ, 2.05],
-            [sx, 2, hoofZ, 2.05],
-          ],
-          (x, y) => (y >= 4 ? PAL.coatDeep : PAL.hoofDark)
-        );
-        // Compact cloven dark hoof base at y = 0..1 with subtle front cleft highlight
-        for (let dz = -2; dz <= 3; dz++) {
-          for (let dx = -2; dx <= 2; dx++) {
-            const isCleft = dz === 3 && dx === 0;
-            const col = isCleft ? PAL.hoofEdge : PAL.hoofDark;
-            point(sx + dx, 0, hoofZ + dz, col);
-            point(sx + dx, 1, hoofZ + dz, col);
-          }
-        }
-      }
-    );
-  }
-
-  return rigHandle.complete();
+  const handle = r.complete();
+  handle.groundOffsetY = 0;
+  handle.eyeSockets = builtSockets;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  return _w7bAttachContracts(handle);
 }
+
 
 function _w7b_orig_build(ctx = {}) {
   return buildVisual(ctx);

@@ -262,10 +262,32 @@ function createSoftClothWardrobeEntry(spec) {
 
 const ALL_SOFT_CLOTH_SPECS = [...CAPES_AND_HEMS_SPECS, ...SCARVES_AND_HAIR_SPECS];
 
-export const SOFT_CLOTH_ENTRIES = Object.freeze(
+import { applyWave9cV2Entries } from '../wave9c_v2/wire.js';
+import * as _w9cMod0 from '../wave9c_v2/c7_cloth_hair_braided_silk_plait.js';
+import * as _w9cMod1 from '../wave9c_v2/c7_cloth_hair_choppy_bangs_long.js';
+import * as _w9cMod2 from '../wave9c_v2/c7_cloth_hair_high_long_ponytail.js';
+import * as _w9cMod3 from '../wave9c_v2/c7_cloth_hair_high_swordsman_topknot.js';
+import * as _w9cMod4 from '../wave9c_v2/c7_cloth_hair_shoulder_twin_braids.js';
+import * as _w9cMod5 from '../wave9c_v2/c7_cloth_hair_straight_back_long.js';
+import * as _w9cMod6 from '../wave9c_v2/c7_cloth_hair_twin_loop_ear_plaits.js';
+import * as _w9cMod7 from '../wave9c_v2/c7_cloth_hair_wavy_flowing_locks.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c7_cloth_hair_braided_silk_plait: _w9cMod0,
+  c7_cloth_hair_choppy_bangs_long: _w9cMod1,
+  c7_cloth_hair_high_long_ponytail: _w9cMod2,
+  c7_cloth_hair_high_swordsman_topknot: _w9cMod3,
+  c7_cloth_hair_shoulder_twin_braids: _w9cMod4,
+  c7_cloth_hair_straight_back_long: _w9cMod5,
+  c7_cloth_hair_twin_loop_ear_plaits: _w9cMod6,
+  c7_cloth_hair_wavy_flowing_locks: _w9cMod7,
+});
+
+export const SOFT_CLOTH_ENTRIES = applyWave9cV2Entries(
+  Object.freeze(
   ALL_SOFT_CLOTH_SPECS.map((spec) =>
     upgradeSoftClothPart2Entry(upgradeSoftClothPart1Entry(createSoftClothWardrobeEntry(spec)))
-  )
+  )),
+  _WAVE9C_V2_OVERRIDES
 );
 
 export { SOFT_CLOTH_SHARED_MATERIAL_KEYS, parseDyeHex };

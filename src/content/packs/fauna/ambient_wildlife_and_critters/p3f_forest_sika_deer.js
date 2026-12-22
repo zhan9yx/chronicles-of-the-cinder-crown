@@ -21,6 +21,18 @@
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  loftAnatomical,
+  loftAnatomicalPlug,
+  sculptOptionBLateralEyes,
+  sculptQuadrupedHoof,
+  sculptQuadrupedLimb,
+  sweepTransportTube,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import {
   axialProfile,
   sculptor,
   loftSocketPlug,
@@ -187,7 +199,7 @@ function _w8aWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c10_amb_forest_sika_deer';
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
-export const VOXEL_SIZE = 0.018;
+export const VOXEL_SIZE = 0.011;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
   'idle',
@@ -261,7 +273,6 @@ export const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(['antler_display', 'ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'ungulate',
-  bendSign: 1,
   eyeSockets: EYE_SOCKETS,
 });
 
@@ -362,28 +373,28 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
+      at: Object.freeze([0, -9 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
+      at: Object.freeze([0, -9 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_paw']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
+      at: Object.freeze([0, -9 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_paw']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
+      at: Object.freeze([0, -9 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -418,300 +429,267 @@ function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn) {
 }
 
 function _w8aOrig_buildVisual(ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const normalizedCtx = { ...ctx, lodLevel };
-
-  const mouth = oralSculpt(DEER_PROFILE, {
-    hinge: [0, 58, 35],
-    lip: (z) => 58.6 - Math.max(0, (z - 36) * 0.08),
-    tip: 46,
-    baleen: false,
-    skin: (x, y, z) => (z >= 41 ? PAL.cream : shadeDeerCoat(x, y, z, 0)),
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', normalizedCtx, {
-    motionProfile: MOTION_PROFILE,
-    availableActions: AVAILABLE_ACTIONS,
-    limits: JOINT_LIMITS,
-    motionFit: MOTION_FIT,
-    oral: mouth.meta,
+  const vs = VOXEL_SIZE;
+  const r = rig(ASSET_ID, vs, 'quadruped', ctx, {
     lodStep: 2,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    motionProfile: { ...MOTION_PROFILE, attackStyle: 'hoof_kick' },
+    availableActions: AVAILABLE_ACTIONS,
   });
 
-  const part = sculptor(rigHandle);
-  const partEye = (name, parent, pivot, lo, hi, fn) =>
-    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
-      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
-      const setMat = (x, y, z, col, mat) => {
-        const c = typeof col === 'function' ? col(x, y, z) : col;
-        const ix = Math.round(x) - lo[0];
-        const iy = Math.round(y) - lo[1];
-        const iz = Math.round(z) - lo[2];
-        if (c && ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.set(ix, iy, iz, c, mat);
-        }
-      };
-      const clearMat = (x, y, z) => {
-        const ix = Math.round(x) - lo[0];
-        const iy = Math.round(y) - lo[1];
-        const iz = Math.round(z) - lo[2];
-        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          g.clear(ix, iy, iz);
-        }
-      };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat, clearMat));
+  const tawny = 0x9b6434;
+  const tawnyWarm = 0xb47942;
+  const tawnyDeep = 0x6f4320;
+  const bellyCream = 0xe8ddc6;
+  const spotWhite = 0xf4efe4;
+  const dorsalDark = 0x4b2f19;
+  const hoofDark = 0x1d1916;
+  const antlerBone = 0xb8a382;
+  const antlerTip = 0xdfd0b4;
+
+  const sikaProfile = anatomicalProfile([
+    { z: -38, cy: 73, rx: 5.5, ryTop: 8.0, ryBot: 8.5, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -29, cy: 74, rx: 12.6, ryTop: 15.5, ryBot: 17.5, ...ANATOMY_STATIONS.muscular_croup, croupGroove: 0.16 },
+    { z: -2, cy: 72, rx: 13.2, ryTop: 16.0, ryBot: 18.5, ...ANATOMY_STATIONS.tucked_flank, flankFlat: 0.36 },
+    { z: 8, cy: 71, rx: 13.4, ryTop: 17.5, ryBot: 19.5, ...ANATOMY_STATIONS.deep_ribcage, flankFlat: 0.42 },
+    { z: 22, cy: 73, rx: 12.0, ryTop: 19.7, ryBot: 18.7, ...ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.22 },
+    { z: 32, cy: 73, rx: 7.3, ryTop: 11.4, ryBot: 12.7, ...ANATOMY_STATIONS.chest_keel },
+  ]);
+
+  const spotCoords = [
+    [-22, 78, 8], [-15, 81, 10], [-7, 79, 12], [2, 81, 11], [10, 77, 10],
+    [-26, 72, 11], [-18, 72, 12], [-9, 71, 13], [0, 72, 13], [9, 71, 12], [17, 74, 11],
+    [-12, 65, 11], [-3, 66, 12], [6, 65, 12],
+  ];
+
+  const sikaShade = (x, y, z, vNorm) => {
+    const ax = Math.abs(x);
+    if (z <= -31 && y >= 63 && y <= 78 && ax <= 5.5) return { color: spotWhite, mat: 'fur' };
+    if (vNorm > 0.78 && ax <= 1.6) return { color: dorsalDark, mat: 'fur' };
+    if (vNorm < -0.48) return { color: bellyCream, mat: 'fur' };
+    for (const [sz, sy, minX] of spotCoords) {
+      if (ax >= minX - 2.2 && Math.hypot(z - sz, y - sy) <= 1.9) {
+        return { color: spotWhite, mat: 'fur' };
+      }
+    }
+    const flow = coatFlowRelief(x, y, z, 0.48, 0.14, 23);
+    if (flow > 0.25) return { color: tawnyWarm, mat: 'fur' };
+    if (flow < -0.25) return { color: tawnyDeep, mat: 'fur' };
+    return { color: tawny, mat: 'fur' };
+  };
+
+  const bone = createAnatomicalSculptor(r);
+  const HEAD_PIVOT = [0, 102, 42];
+  const EYE_X_ABS = 4.6;
+  const EYE_Y = 103;
+  const EYE_Z = 48;
+
+  bone('torso', 'root', [0, 72, 0], [-20, 46, -46], [20, 100, 40], ({ loft }) => {
+    loft(sikaProfile, -38, 32, sikaShade, {
+      capStart: true,
+      capEnd: true,
+      relief: (x, y, z) => coatFlowRelief(x, y, z, 0.30, 0.18, 31),
+      maxReliefPad: 1,
     });
-
-  const plugTorso = loftSocketPlug(DEER_PROFILE, -6, -1, 0.26, 2);
-  const plugNeck = loftSocketPlug(DEER_PROFILE, 17, -1, 0.34, 2);
-  const plugHead = loftSocketPlug(DEER_PROFILE, 29, -1, 0.36, 2);
-
-  // 1. PELVIS: Spotted chestnut hindquarters + iconic white heart-shaped rump patch
-  part('pelvis', 'root', [0, 44, -18], [-12, 34, -33], [12, 57, -4], ({ loft }) => {
-    loft(DEER_PROFILE, -31, -6, (x, y, z, v) => shadeDeerCoat(x, y, z, v));
   });
 
-  // 2. TORSO: Slender summer-spotted chestnut barrel + cream underbelly
-  part('torso', 'pelvis', [0, 45, -6], [-12, 34, -11], [12, 58, 20], ({ loft }) => {
-    plugTorso.draw(loft, (x, y, z) => shadeDeerCoat(x, y, z, 0));
-    loft(DEER_PROFILE, -6, 17, (x, y, z, v) => shadeDeerCoat(x, y, z, v));
-  });
-
-  // 3. NECK_0: Graceful upright cervid neck with pale cream throat bib
-  part('neck_0', 'torso', [0, 49, 17], [-9, 40, 12], [9, 68, 32], ({ loft }) => {
-    plugNeck.draw(loft, (x, y, z) => shadeDeerCoat(x, y, z, 0));
-    loft(DEER_PROFILE, 17, 29, (x, y, z, v) => {
-      if (v < -0.18) return PAL.cream;
-      if (v > 0.62 && Math.abs(x) <= 2) return PAL.coatDeep;
-      return shadeDeerCoat(x, y, z, v);
+  // Slender upright parallel-transport cervid neck
+  bone('neck_0', 'torso', [0, 74, 24], [-10, 62, 16], [10, 108, 48], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 74, z: 23, rx: 7.4, ryTop: 10.2, ryBot: 10.2, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 84, z: 29, rx: 5.8, ryTop: 7.8, ryBot: 7.4, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 94, z: 36, rx: 4.8, ryTop: 6.2, ryBot: 5.8, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 102, z: 42, rx: 4.4, ryTop: 5.4, ryBot: 5.0, ...ANATOMY_STATIONS.head_cranium },
+    ], (x, y, z, vNorm) => ({
+      color: vNorm < -0.45 ? bellyCream : (vNorm > 0.72 ? dorsalDark : tawny),
+      mat: 'fur',
+    }), {
+      capStart: true,
+      capEnd: true,
+      startCollar: { bendRad: 0.35, color: { color: tawnyDeep, mat: 'fur' } },
     });
   });
 
-  // 4. HEAD: Tapered deer head, dark nose leather, gentle eyes & slender 4-point branching antlers
-  partEye('head', 'neck_0', [0, 62, 29], [-16, 54, 23], [16, 86, 49], ({ point, rod, loft }, setMat, clearMat) => {
-    plugHead.draw(loft, (x, y, z) => shadeDeerCoat(x, y, z, 0));
-    loft(DEER_PROFILE, 29, 47, (x, y, z, v, u, depth) => {
-      if (z >= 35) {
-        const oral = mouth.upper(x, y, z, v, u, depth);
-        if (oral === null) return null;
-      }
-      if (z >= 45 && v >= -0.05 && Math.abs(x) <= 2) return PAL.hoofDark;
-      if (z >= 42 && v < 0.2) return PAL.cream;
-      return shadeDeerCoat(x, y, z, v);
+  let builtSockets = EYE_SOCKETS;
+  bone('head', 'neck_0', HEAD_PIVOT, [-9, 90, 38], [9, 114, 62], ({ sweep, point, clear }) => {
+    sweep([
+      { x: 0, y: 102, z: 41, rx: 5.0, ryTop: 5.4, ryBot: 5.4, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 101, z: 47, rx: 5.1, ryTop: 5.5, ryBot: 5.6, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 98, z: 53, rx: 3.4, ryTop: 3.8, ryBot: 3.4, ...ANATOMY_STATIONS.head_muzzle },
+      { x: 0, y: 96, z: 58, rx: 2.5, ryTop: 2.7, ryBot: 2.4, ...ANATOMY_STATIONS.head_muzzle },
+    ], (x, y, z, vNorm) => ({
+      color: z >= 57 ? 0x241d1a : (vNorm < -0.4 ? bellyCream : (vNorm > 0.6 ? tawnyDeep : tawny)),
+      mat: z >= 57 ? 'hide' : 'fur',
+    }), { capStart: true, capEnd: 'dome' });
+    builtSockets = sculptOptionBLateralEyes({
+      point,
+      clear,
+      headPivot: HEAD_PIVOT,
+      voxelSize: vs,
+      eyeXAbs: EYE_X_ABS,
+      eyeY: EYE_Y,
+      eyeZ: EYE_Z,
+      bone: 'head',
+      halfLenZ: 2,
+      halfH: 1,
+      pupilShape: 'HorizontalRect',
+      irisHex: 0x7a4920,
+      irisBrightHex: 0xc88a3e,
+      pupilHex: 0x101114,
+      scleraHex: 0xe3dcd0,
+      catchlightHex: 0xf6f9ff,
+      eyelidHex: tawnyDeep,
+      browHex: dorsalDark,
+      nocturnal: false,
     });
-
-    mouth.dentition({ point }, true);
-
-    // Option B recessed glossy dark doe eyes seated 1 voxel inside the |x|=5 sika skull contour (zero cream goggle box)
-    for (const s of [-1, 1]) {
-      for (let y = 61; y <= 64; y++) {
-        for (let z = 35; z <= 38; z++) clearMat(s * 6, y, z);
-      }
-      for (let y = 62; y <= 63; y++) {
-        for (let z = 36; z <= 37; z++) {
-          clearMat(s * 5, y, z);
-          setMat(s * 3, y, z, 0x111014, 1);
-          const col = (y === 63 && z === 37) ? PAL.eyeGlint : PAL.eyeDark;
-          setMat(s * 4, y, z, col, 'eye_cornea');
-        }
-      }
-      // Flush warm brown sika fur brow & lower orbital rim strictly at |x| = 4..5
-      for (let z = 36; z <= 37; z++) {
-        setMat(s * 5, 64, z, PAL.coatWarm, 'eyelid_skin');
-        setMat(s * 4, 64, z, PAL.coatDark, 'eyelid_skin');
-        setMat(s * 5, 61, z, PAL.coatWarm, 'eyelid_skin');
-      }
-      for (let y = 61; y <= 64; y++) {
-        setMat(s * 5, y, 35, shadeDeerCoat(s * 5, y, 35, 0.1), 1);
-        setMat(s * 5, y, 38, shadeDeerCoat(s * 5, y, 38, 0.1), 1);
-      }
-
-      // Slender branching 4-point sika antlers rising gracefully above the crown
-      rod(
-        [
-          [s * 2.5, 67, 32, 1.2],
-          [s * 5.5, 73, 30, 1.0],
-          [s * 9.5, 79, 29, 0.9],
-          [s * 12, 84, 31, 0.7],
-        ],
-        (x, y, z) => (y >= 80 ? PAL.spotWhite : PAL.antlerBone)
-      );
-      // Forward brow tine
-      rod(
-        [
-          [s * 4.5, 71, 31, 0.9],
-          [s * 5.5, 74, 36, 0.7],
-        ],
-        PAL.spotWhite
-      );
-      // Upper trez tine
-      rod(
-        [
-          [s * 8.5, 77, 29.5, 0.8],
-          [s * 7.5, 82, 34, 0.6],
-        ],
-        PAL.spotWhite
-      );
-    }
-    // Interior-only sealed throat bulkhead (z = 35..36) wrapped in cream/warm coat + vaulted upper palate (z = 42..43)
-    for (let z = 35; z <= 36; z++) {
-      for (let x = -2; x <= 2; x++) point(x, 55, z, PAL.cream);
-      for (let y = 56; y <= 60; y++) {
-        for (const sx of [-3, 3]) point(sx, y, z, PAL.coatWarm);
-        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
-      }
-    }
-    for (let z = 42; z <= 43; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = ax <= 1 ? 60 : 58;
-        for (let y = 54; y < roofY; y++) clearMat(x, y, z);
-        if (ax === 2) {
-          for (let y = 58; y <= 60; y++) point(x, y, z, PAL.cream);
-        } else {
-          point(x, 60, z, ax === 0 ? PAL.palate : PAL.cream);
-          point(x, 61, z, PAL.coatWarm);
-        }
-      }
-    }
   });
 
-  // 5. JAW: Articulated slender lower cervid jaw via oralSculpt
-  partEye('jaw', 'head', [0, 58, 35], [-5, 55, 36], [5, 61, 47], ({ point, rod, loft }, _setMat, clearMat) => {
-    loft(DEER_PROFILE, 36, 46, (x, y, z, v, u, depth) => {
-      const col = mouth.lower(x, y, z, v, u, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) return PAL.cream;
-      return col;
-    });
-    mouth.dentition({ point }, false);
-    for (let z = 37; z <= 41; z++) {
-      for (let x = -2; x <= 2; x++) {
-        point(x, 56, z, PAL.cream);
-        point(x, 57, z, PAL.cream);
-      }
-    }
-    for (let z = 42; z <= 43; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const topY = ax === 2 ? 59 : 57;
-        for (let y = topY + 1; y <= 61; y++) clearMat(x, y, z);
-        if (ax === 2) {
-          for (let y = 56; y <= 59; y++) point(x, y, z, PAL.cream);
-        } else {
-          point(x, 56, z, PAL.cream);
-          point(x, 57, z, ax === 0 ? PAL.tongue : PAL.cream);
-        }
-      }
-    }
-    for (let z = 44; z <= 45; z++) {
-      for (let x = -1; x <= 1; x++) {
-        point(x, 56, z, PAL.cream);
-        point(x, 57, z, PAL.cream);
-      }
-    }
+  bone('jaw', 'head', [0, 97, 46], [-5, 91, 44], [5, 99, 59], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 97.2, z: 45, rx: 3.4, ryTop: 1.8, ryBot: 2.2 },
+      { x: 0, y: 95.8, z: 52, rx: 2.5, ryTop: 1.4, ryBot: 1.7 },
+      { x: 0, y: 94.6, z: 57, rx: 1.9, ryTop: 1.2, ryBot: 1.4 },
+    ], (x, y, z) => ({ color: z >= 55 ? 0x241d1a : bellyCream, mat: z >= 55 ? 'hide' : 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
-  // 6 & 7. EAR_L / EAR_R: Large alert leaf-shaped sika ears
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const loX = s < 0 ? -12 : 2;
-    const hiX = s < 0 ? -2 : 12;
-    part(`ear_${side}`, 'head', [s * 5, 67, 30], [loX, 64, 27], [hiX, 77, 33], ({ point }) => {
-      for (let dy = 0; dy <= 9; dy++) {
-        const w = Math.max(1, Math.round(2.4 * Math.sin(((dy + 1) / 10) * Math.PI)));
-        const cx = Math.round(s * (5 + dy * 0.45));
-        const cz = Math.round(30 - dy * 0.15);
-        for (let ox = -w; ox <= w; ox++) {
-          point(cx + ox, 67 + dy, cz - 1, dy > 6 ? PAL.coatDeep : PAL.coatChestnut);
-          point(cx + ox, 67 + dy, cz, Math.abs(ox) < w ? PAL.cream : PAL.coatWarm);
-        }
-      }
+  // Alert cupped sika ears + 4-point forked antlers
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    bone(`ear_${tag}`, 'head', [s * 3.8, 106, 42], [s < 0 ? -12 : 2, 104, 38], [s < 0 ? -2 : 12, 118, 46], ({ sweep }) => {
+      sweep([
+        { x: s * 3.8, y: 105, z: 42, rx: 1.8, ryTop: 1.8, ryBot: 1.8 },
+        { x: s * 6.4, y: 110, z: 41.2, rx: 1.9, ryTop: 1.6, ryBot: 1.4 },
+        { x: s * 8.4, y: 115, z: 40.4, rx: 0.9, ryTop: 0.9, ryBot: 0.9 },
+      ], (x, y, z) => ({ color: z > 41.4 ? bellyCream : tawnyDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+    });
+    bone(`antler_${tag}`, 'head', [s * 2.2, 108, 45], [s < 0 ? -16 : 0, 106, 36], [s < 0 ? 0 : 16, 134, 52], ({ sweep }) => {
+      // Main beam
+      sweep([
+        { x: s * 2.2, y: 107, z: 45, rx: 1.1, ryTop: 1.1, ryBot: 1.1 },
+        { x: s * 5.2, y: 115, z: 42, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+        { x: s * 7.8, y: 123, z: 41, rx: 0.9, ryTop: 0.9, ryBot: 0.9 },
+        { x: s * 8.6, y: 130, z: 43, rx: 0.7, ryTop: 0.7, ryBot: 0.7 },
+      ], (x, y) => ({ color: y > 125 ? antlerTip : antlerBone, mat: 'bone' }), { capStart: true, capEnd: 'dome' });
+      // Brow tine
+      sweep([
+        { x: s * 4.4, y: 113, z: 43, rx: 0.8, ryTop: 0.8, ryBot: 0.8 },
+        { x: s * 5.4, y: 117, z: 48, rx: 0.6, ryTop: 0.6, ryBot: 0.6 },
+      ], () => ({ color: antlerTip, mat: 'bone' }), { capStart: true, capEnd: 'dome' });
+      // Upper fork tine
+      sweep([
+        { x: s * 7.4, y: 121, z: 41, rx: 0.8, ryTop: 0.8, ryBot: 0.8 },
+        { x: s * 10.6, y: 126, z: 39, rx: 0.6, ryTop: 0.6, ryBot: 0.6 },
+      ], () => ({ color: antlerTip, mat: 'bone' }), { capStart: true, capEnd: 'dome' });
     });
   }
 
-  // 8. TAIL_0: Short sika flag tail (dark chestnut dorsal, bright white underside)
-  part('tail_0', 'pelvis', [0, 46, -30], [-4, 38, -36], [4, 50, -28], ({ rod }) => {
-    rod(
-      [
-        [0, 46, -30, 2.2],
-        [0, 43, -33, 2.0],
-        [0, 40, -34, 1.4],
-      ],
-      (x, y, z) => (z <= -33 || y >= 45 ? PAL.coatDeep : PAL.spotWhite)
-    );
+  // Short sika white-underside tail
+  bone('tail_0', 'torso', [0, 74, -37], [-5, 58, -46], [5, 78, -34], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 74, z: -36, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+      { x: 0, y: 67, z: -41, rx: 2.5, ryTop: 2.0, ryBot: 2.4 },
+      { x: 0, y: 61, z: -42, rx: 1.8, ryTop: 1.6, ryBot: 1.8 },
+    ], (x, y, z) => ({ color: z > -39.5 ? spotWhite : dorsalDark, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
-  // 9..20. FOUR SLENDER 3-SEGMENT UNGULATE LEGS (FL, FR, BL, BR: upper -> lower -> paw/hoof)
-  // Every cloven hoof rests strictly flush at y = 0..2 so LOD0 & LOD1 lock min.y === 0.
-  const legSpecs = [
-    { id: 'FL', sx: -7, hipZ: 13, kneeZ: 12, ankleZ: 13, isRear: false },
-    { id: 'FR', sx: 7, hipZ: 13, kneeZ: 12, ankleZ: 13, isRear: false },
-    { id: 'BL', sx: -7, hipZ: -21, kneeZ: -25, ankleZ: -22, isRear: true },
-    { id: 'BR', sx: 7, hipZ: -21, kneeZ: -25, ankleZ: -22, isRear: true },
-  ];
-
-  for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
-    const uLo = [sx - 5, 20, Math.min(hipZ, kneeZ) - 5];
-    const uHi = [sx + 5, 47, Math.max(hipZ, kneeZ) + 5];
-    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 42, hipZ], uLo, uHi, ({ rod }) => {
-      rod(
-        [
-          [sx, 43, hipZ, isRear ? 3.8 : 3.4],
-          [sx, 33, Math.round((hipZ + kneeZ) * 0.5), isRear ? 2.8 : 2.5],
-          [sx, 23, kneeZ, 2.0],
-        ],
-        (x, y, z) => (y >= 34 ? PAL.coatChestnut : PAL.coatTan)
-      );
+  // 4 Articulated limbs matching motionFit 3-segment chains (grounded flush at y=0)
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const fx = s * 7.6;
+    const hx = s * 7.8;
+    bone(`leg_F${side}_upper`, 'torso', [fx, 60, 22], [fx - 9, 24, 12], [fx + 9, 76, 32], ({ limb }) => {
+      limb([
+        { x: fx, y: 72, z: 20, rxLat: 4.8, rxMed: 5.0, rFront: 6.4, rBack: 6.0 },
+        { x: fx, y: 56, z: 22, rxLat: 4.3, rxMed: 4.3, rFront: 5.4, rBack: 5.6 },
+        { x: fx, y: 40, z: 21, rxLat: 3.7, rxMed: 3.6, rFront: 4.2, rBack: 4.6 },
+        { x: fx, y: 26, z: 22, rxLat: 3.4, rxMed: 3.3, rFront: 3.6, rBack: 3.8 },
+      ], (x, y, z, vNorm) => (y < 36 ? { color: 0x6f4320, mat: 'fur' } : sikaShade(x, y, z, vNorm)), { sideSign: s });
+    });
+    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 26, 22], [fx - 8, 7, 14], [fx + 8, 30, 31], ({ limb }) => {
+      limb([
+        { x: fx, y: 27, z: 22, rxLat: 3.4, rxMed: 3.4, rFront: 3.6, rBack: 3.8 },
+        { x: fx, y: 18, z: 22, rxLat: 3.2, rxMed: 3.2, rFront: 3.2, rBack: 3.4000000000000004 },
+        { x: fx, y: 9, z: 22.5, rxLat: 3.4000000000000004, rxMed: 3.4000000000000004, rFront: 3.4000000000000004, rBack: 3.6 },
+      ], () => ({ color: 0x6f4320, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`leg_F${side}_paw`, `leg_F${side}_lower`, [fx, 9, 22.5], [fx - 8, 0, 15], [fx + 8, 12, 31], ({ hoof }) => {
+      hoof({
+        cx: fx,
+        cz: 22.5,
+        fetlockY: 9,
+        pasternR: 3.1,
+        hoofRadiusX: 3.5,
+        hoofLenBack: 3.5,
+        hoofLenFront: 4.1,
+        hoofHeight: 6,
+        pasternFwd: 1.4,
+        cloven: true,
+        dewclaws: true,
+        horseshoe: false,
+        fetlockTuft: false,
+        sideSign: s,
+        colors: {
+          pastern: 0x6f4320,
+          coronet: 0x35281f,
+          hoofRim: 0x2c2520,
+          hoofMid: 0x1d1916,
+          hoofDark: 0x141210,
+          
+          fetlockHair: 0x6f4320,
+        },
+      });
     });
 
-    const lLo = [sx - 3, 4, Math.min(kneeZ, ankleZ) - 3];
-    const lHi = [sx + 3, 25, Math.max(kneeZ, ankleZ) + 3];
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 23, kneeZ], lLo, lHi, ({ rod }) => {
-      rod(
-        [
-          [sx, 23, kneeZ, 1.9],
-          [sx, 14, Math.round((kneeZ + ankleZ) * 0.5), 1.5],
-          [sx, 6, ankleZ, 1.4],
-        ],
-        (x, y, z) => (y <= 12 ? PAL.cream : PAL.coatTan)
-      );
+    bone(`leg_B${side}_upper`, 'torso', [hx, 64, -22], [hx - 10, 24, -41], [hx + 10, 82, -11], ({ limb }) => {
+      limb([
+        { x: hx, y: 74, z: -21, rxLat: 5.5, rxMed: 5.7, rFront: 7.6, rBack: 7.2 },
+        { x: hx, y: 58, z: -25, rxLat: 4.8, rxMed: 4.8, rFront: 6.2, rBack: 6.2 },
+        { x: hx, y: 42, z: -31, rxLat: 4.0, rxMed: 3.8, rFront: 4.6, rBack: 5.2 },
+        { x: hx, y: 27, z: -28, rxLat: 3.4, rxMed: 3.3, rFront: 3.7, rBack: 3.9 },
+      ], (x, y, z, vNorm) => (y < 36 ? { color: 0x6f4320, mat: 'fur' } : sikaShade(x, y, z, vNorm)), { sideSign: s });
     });
-
-    const pLo = [sx - 3, 0, ankleZ - 3];
-    const pHi = [sx + 3, 8, ankleZ + 4];
-    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 6, ankleZ], pLo, pHi, ({ point, rod }) => {
-      rod(
-        [
-          [sx, 6, ankleZ, 1.4],
-          [sx, 3.5, ankleZ + 0.5, 1.5],
-          [sx, 2, ankleZ + 0.8, 1.6],
-        ],
-        PAL.coatDark
-      );
-      // Grounded cloven dark hoof sitting flush at y = 0..2 (survives LOD1 step=2)
-      fillBox(point, sx - 2, 0, ankleZ - 1, sx + 2, 2, ankleZ + 3, (x, y, z) => {
-        if (Math.abs(x - sx) === 2 && (z === ankleZ - 1 || z === ankleZ + 3)) return null;
-        if (x === sx && z === ankleZ + 3 && y <= 1) return null; // Cloven hoof cleft
-        return PAL.hoofDark;
+    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 27, -28], [hx - 8, 7, -35], [hx + 8, 31, -18], ({ limb }) => {
+      limb([
+        { x: hx, y: 28, z: -28, rxLat: 3.4, rxMed: 3.4, rFront: 3.6, rBack: 4.0 },
+        { x: hx, y: 18, z: -26.5, rxLat: 3.2, rxMed: 3.2, rFront: 3.2, rBack: 3.4000000000000004 },
+        { x: hx, y: 9, z: -25.8, rxLat: 3.4000000000000004, rxMed: 3.4000000000000004, rFront: 3.4000000000000004, rBack: 3.6 },
+      ], () => ({ color: 0x6f4320, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`leg_B${side}_paw`, `leg_B${side}_lower`, [hx, 9, -25.8], [hx - 8, 0, -34], [hx + 8, 12, -17], ({ hoof }) => {
+      hoof({
+        cx: hx,
+        cz: -25.8,
+        fetlockY: 9,
+        pasternR: 3.1,
+        hoofRadiusX: 3.5,
+        hoofLenBack: 3.5,
+        hoofLenFront: 4.1,
+        hoofHeight: 6,
+        pasternFwd: 1.4,
+        cloven: true,
+        dewclaws: true,
+        horseshoe: false,
+        fetlockTuft: false,
+        sideSign: s,
+        colors: {
+          pastern: 0x6f4320,
+          coronet: 0x35281f,
+          hoofRim: 0x2c2520,
+          hoofMid: 0x1d1916,
+          hoofDark: 0x141210,
+          
+          fetlockHair: 0x6f4320,
+        },
       });
     });
   }
 
-  const handle = rigHandle.complete();
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return handle;
+  const handle = r.complete();
+  handle.groundOffsetY = 0;
+  handle.eyeSockets = builtSockets;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  return _w8aAttachContracts(handle);
 }
+
 
 function _w8aOrig_createInstance(ctx = {}) {
   return buildVisual(ctx);

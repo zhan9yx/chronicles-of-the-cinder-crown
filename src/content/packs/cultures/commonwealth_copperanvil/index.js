@@ -744,6 +744,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_ca_relic_ancestral_anvil_charter_tablet: Object.freeze({ mod: _p45Mod4, vs: 0.012, span: Object.freeze([56, 62, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.288, y: 0.0, z: -0.15 }), max: Object.freeze({ x: 0.288, y: 0.696, z: 0.15 }) }) }),
   c3_ca_quest_deepvein_pressure_valve_crisis: Object.freeze({ mod: _p6aMod0, vs: 0.025, span: Object.freeze([68, 64, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7625, y: 0, z: -0.5125 }), max: Object.freeze({ x: 0.7625, y: 1.575, z: 0.5125 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave9cV2Pack } from '../../wardrobe/wave9c_v2/wire.js';
+import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c3_ca_garment_runesmith_leather_apron_coat.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c3_ca_garment_runesmith_leather_apron_coat: _w9cMod0,
+});
+export const pack = applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES);
 
 export default pack;

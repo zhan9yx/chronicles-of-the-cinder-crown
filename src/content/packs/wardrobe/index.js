@@ -115,10 +115,39 @@ function hardenUpgradedEntryScope(entry) {
   });
 }
 
-export const WARDROBE_GARMENT_ENTRIES = Object.freeze(
+import { applyWave9cV2Entries } from './wave9c_v2/wire.js';
+import * as _w9cMod0 from './wave9c_v2/c2_ward_upper_morningstar_brocade_doublet.js';
+import * as _w9cMod1 from './wave9c_v2/c5_wrd_upper_pauldron_belted_adventurer_doublet.js';
+import * as _w9cMod2 from './wave9c_v2/c2_ward_upper_copperanvil_riveted_forgecoat.js';
+import * as _w9cMod3 from './wave9c_v2/c2_ward_lower_steppe_embroidered_riding_trousers.js';
+import * as _w9cMod4 from './wave9c_v2/c5_wrd_lower_buckled_knee_riding_breeches.js';
+import * as _w9cMod5 from './wave9c_v2/c5_wrd_lower_wrapped_puttee_artisan_trousers.js';
+import * as _w9cMod6 from './wave9c_v2/c2_ward_waist_steppe_jade_falcon_belt.js';
+import * as _w9cMod7 from './wave9c_v2/c5_wrd_foot_cross_strapped_calfskin_boots.js';
+import * as _w9cMod8 from './wave9c_v2/c2_ward_shoe_morningstar_buckled_cavalier_boots.js';
+import * as _w9cMod9 from './wave9c_v2/c5_wrd_head_pleated_linen_traveler_hood.js';
+import * as _w9cMod10 from './wave9c_v2/c2_ward_cloak_greyharbor_storm_oilskin_cape.js';
+import * as _w9cMod11 from './wave9c_v2/c2_ward_cloak_morningstar_heraldic_halfcape.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c2_ward_upper_morningstar_brocade_doublet: _w9cMod0,
+  c5_wrd_upper_pauldron_belted_adventurer_doublet: _w9cMod1,
+  c2_ward_upper_copperanvil_riveted_forgecoat: _w9cMod2,
+  c2_ward_lower_steppe_embroidered_riding_trousers: _w9cMod3,
+  c5_wrd_lower_buckled_knee_riding_breeches: _w9cMod4,
+  c5_wrd_lower_wrapped_puttee_artisan_trousers: _w9cMod5,
+  c2_ward_waist_steppe_jade_falcon_belt: _w9cMod6,
+  c5_wrd_foot_cross_strapped_calfskin_boots: _w9cMod7,
+  c2_ward_shoe_morningstar_buckled_cavalier_boots: _w9cMod8,
+  c5_wrd_head_pleated_linen_traveler_hood: _w9cMod9,
+  c2_ward_cloak_greyharbor_storm_oilskin_cape: _w9cMod10,
+  c2_ward_cloak_morningstar_heraldic_halfcape: _w9cMod11,
+});
+
+export const WARDROBE_GARMENT_ENTRIES = applyWave9cV2Entries(
   RAW_WARDROBE_GARMENT_ENTRIES.map((entry) =>
     hardenUpgradedEntryScope(upgradeWardrobePart2Entry(upgradeWardrobePart1Entry(entry)))
-  )
+  ),
+  _WAVE9C_V2_OVERRIDES
 );
 
 export {

@@ -26,6 +26,18 @@ import {
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  loftAnatomical,
+  loftAnatomicalPlug,
+  sculptOptionBLateralEyes,
+  sculptQuadrupedHoof,
+  sculptQuadrupedLimb,
+  sweepTransportTube,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   axialProfile,
@@ -187,7 +199,7 @@ function _w8aWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c8_end_thunderhoof_violetstag';
 export const PACK_ID = 'pack_c8_mh_subspecies_and_endgame_gear';
-const VOXEL_SIZE = 0.024; // 24mm per voxel (S-tier ancient stag ~2.0m tall to antlers, ~2.25m long)
+const VOXEL_SIZE = 0.014; // 24mm per voxel (S-tier ancient stag ~2.0m tall to antlers, ~2.25m long)
 
 /* ============================================================================
  * 1. Imperial-Violet Coat, Silver-Lavender Mane, Crystal Antler & Arc Palettes
@@ -311,7 +323,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 // Cloven thunder-hooves pivot at y = 3 voxels, soles strictly at y = 0 (-3 * 0.024 = -0.072m)
-const SOLE_Y_M = Number((-3 * VOXEL_SIZE).toFixed(5));
+const SOLE_Y_M = Number((-10 * VOXEL_SIZE).toFixed(5));
 const SOLE_Z_M = Number((1.5 * VOXEL_SIZE).toFixed(5));
 const UP_AXIS = Object.freeze([0, 1, 0]);
 const FWD_AXIS = Object.freeze([0, 0, 1]);
@@ -536,282 +548,179 @@ function fillThunderHoof(point, footX, footZ) {
  * ========================================================================== */
 
 function _w8aOrig_build(ctx = {}) {
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 52.8, 40],
-    lip: MOUTH_LIP,
-    tip: 49,
-    skin: shadeVioletStag,
-    gum: ORAL_GUM,
-    palate: ORAL_PALATE,
-    tongue: ORAL_TONGUE,
-  });
-
-  // Seamless socket plugs across pelvis -> torso -> neck -> head
-  const pelvisToTorsoPlug = loftSocketPlug(BODY_PROFILE, -8, 1, 0.2, 2);
-  const torsoToPelvisPlug = loftSocketPlug(BODY_PROFILE, -8, -1, 0.2, 2);
-  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 19, 1, 0.2, 2);
-  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 19, -1, 0.2, 2);
-  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 34, 1, 0.2, 2);
-  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 34, -1, 0.2, 2);
-
-  const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
-    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+  const vs = VOXEL_SIZE;
+  const builder = rig(ASSET_ID, vs, 'quadruped', ctx, {
+    lodStep: 2,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: { ...mouth.meta, back: 43, tip: 49 },
-    solve(n, t, clip) {
-      const isCharge = clip === 'attack_charge' || clip === 'run';
-      const isRoar = clip === 'roar' || clip === 'special';
-      const isStomp = clip === 'attack_stomp';
-
-      if (n.name === 'jaw') {
-        n.rotation.x += isRoar
-          ? 0.44 * (0.5 + 0.5 * Math.sin(t * 5.8))
-          : 0.04 * (0.5 + 0.5 * Math.sin(t * 1.6));
-      } else if (n.name === 'neck') {
-        if (isCharge) {
-          // Lower antlers forward for thunder-charge gore
-          n.rotation.x += 0.34;
-        } else if (isRoar || isStomp) {
-          n.rotation.x -= 0.2 * (0.5 + 0.5 * Math.sin(t * 4.2));
-        }
-      } else if (n.name === 'ear_L' || n.name === 'ear_R') {
-        const s = n.name.endsWith('_R') ? 1 : -1;
-        n.rotation.z += s * (isCharge ? -0.26 : 0.1 * Math.sin(t * 2.8 + (s > 0 ? 0.5 : 0)));
-      } else if (n.name === 'tail_0') {
-        n.rotation.x += 0.12 + 0.08 * Math.sin(t * 3.0);
-      } else if (n.name === 'tail_1') {
-        n.rotation.y += 0.22 * Math.sin(t * 3.0 - 0.5);
-      }
-    },
+    motionProfile: { ...MOTION_PROFILE, attackStyle: 'hoof_kick' },
+    availableActions: AVAILABLE_ACTIONS,
   });
 
-  const add = sculptor(builder);
+  const violet = 0x522e73;
+  const violetLight = 0x7c4fa6;
+  const violetDeep = 0x2f1847;
+  const lavender = 0xcbb0f2;
+  const sparkGold = 0xf5c842;
+  const antlerDark = 0x452b63;
+  const hoofDark = 0x1b1224;
 
-  // 1. Agile Stag Haunches (`pelvis`, z = -28..-8)
-  add('pelvis', 'root', [0, 36, -18], [-12, 26, -31], [12, 47, -4], ({ loft }) => {
-    loft(BODY_PROFILE, -28, -8, shadeVioletStag);
-    pelvisToTorsoPlug.draw(loft, FUR_VIOLET);
+  const prof = anatomicalProfile([
+    { z: -40, cy: 76, rx: 6.4, ryTop: 8.6, ryBot: 9.4, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -29, cy: 78, rx: 14.4, ryTop: 18.4, ryBot: 20.0, ...ANATOMY_STATIONS.muscular_croup, croupGroove: 0.22 },
+    { z: -12, cy: 76, rx: 14.8, ryTop: 18.8, ryBot: 21.0, ...ANATOMY_STATIONS.tucked_flank, flankFlat: 0.42 },
+    { z: 7, cy: 75, rx: 15.8, ryTop: 21.4, ryBot: 23.4, ...ANATOMY_STATIONS.deep_ribcage, flankFlat: 0.46 },
+    { z: 22, cy: 77, rx: 14.8, ryTop: 23.6, ryBot: 22.0, ...ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.28 },
+    { z: 36, cy: 77, rx: 8.8, ryTop: 13.4, ryBot: 14.6, ...ANATOMY_STATIONS.chest_keel },
+  ]);
+
+  const vShade = (x, y, z, vNorm) => {
+    const ax = Math.abs(x);
+    if (z <= -33 && y >= 66 && y <= 84 && ax <= 5.8) return { color: lavender, mat: 'fur' };
+    if (vNorm > 0.72 && ax <= 2.2) return { color: lavender, mat: 'fur' };
+    if (vNorm < -0.46) return { color: violetDeep, mat: 'fur' };
+    const f = coatFlowRelief(x, y, z, 0.52, 0.16, 101);
+    if (f > 0.30 && Math.abs((z + y) % 14) <= 1.2) return { color: sparkGold, mat: 'horn' };
+    if (f > 0.18) return { color: violetLight, mat: 'fur' };
+    if (f < -0.22) return { color: violetDeep, mat: 'fur' };
+    return { color: violet, mat: 'fur' };
+  };
+
+  const bone = createAnatomicalSculptor(builder);
+  const HEAD_PIVOT = [0, 112, 46];
+  const EYE_X_ABS = 5.1;
+  const EYE_Y = 113;
+  const EYE_Z = 53;
+
+  bone('torso', 'root', [0, 76, 0], [-22, 46, -48], [22, 112, 44], ({ loft }) => {
+    loft(prof, -40, 36, vShade, { capStart: true, capEnd: true });
   });
 
-  // 2. Deep Athletic Stag Chest & Silver-Violet Breast Mane (`torso`, z = -8..19)
-  add('torso', 'pelvis', [0, 37, -8], [-14, 23, -12], [14, 52, 24], ({ point, loft }) => {
-    loft(BODY_PROFILE, -8, 19, shadeVioletStag);
-    torsoToPelvisPlug.draw(loft, FUR_VIOLET);
-    torsoToNeckPlug.draw(loft, MANE_LILAC);
-
-    // Lush cascading silver-lavender chest mane plume
-    fillTaperedTube(point, 0, 32, 18, 0, 26, 22, 4.4, 1.4, (x, y, z, t) =>
-      t > 0.6 ? MANE_SILVER_LAVENDER(x, y, z) : MANE_LILAC(x, y, z),
-    );
-    for (const sx of [-1, 1]) {
-      fillTaperedTube(point, sx * 4, 34, 17, sx * 6, 28, 19, 2.8, 1.0, (x, y, z, t) =>
-        t > 0.5 ? MANE_SILVER_LAVENDER(x, y, z) : MANE_ORCHID(x, y, z),
-      );
-    }
+  bone('neck', 'torso', [0, 79, 26], [-14, 64, 16], [14, 118, 52], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 79, z: 25, rx: 10.6, ryTop: 14.0, ryBot: 14.2, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 90, z: 32, rx: 8.6, ryTop: 11.2, ryBot: 10.8, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 102, z: 40, rx: 6.8, ryTop: 8.4, ryBot: 8.0, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 112, z: 46, rx: 5.5, ryTop: 6.4, ryBot: 6.0, ...ANATOMY_STATIONS.head_cranium },
+    ], (x, y, z, vNorm) => ({
+      color: vNorm < -0.32 ? lavender : (vNorm > 0.68 ? violetLight : violet),
+      mat: 'fur',
+    }), { capStart: true, capEnd: true });
   });
 
-  // 3. Regal Upright Stag Neck with Flowing Violet-Silver Mane (`neck`, z = 19..34)
-  add('neck', 'torso', [0, 42, 19], [-12, 28, 14], [12, 62, 37], ({ point, loft }) => {
-    loft(BODY_PROFILE, 19, 34, shadeVioletStag);
-    neckToTorsoPlug.draw(loft, MANE_LILAC);
-    neckToHeadPlug.draw(loft, FUR_VIOLET);
-
-    // Swept dorsal & ventral silver-lavender neck mane
-    fillTaperedTube(point, 0, 46, 21, 0, 56, 27, 3.0, 2.0, (x, y, z, t) =>
-      t > 0.55 ? MANE_SILVER_LAVENDER(x, y, z) : MANE_LILAC(x, y, z),
-    );
-    fillTaperedTube(point, 0, 38, 25, 0, 48, 33, 3.8, 2.0, (x, y, z, t) =>
-      t > 0.4 ? MANE_SILVER_LAVENDER(x, y, z) : MANE_LILAC(x, y, z),
-    );
-  });
-
-  // 4. Noble Stag Head, Glowing Gold Eyes & Towering Branched Lightning Antlers (`head`, z = 34..50)
-  sculptMatBone(builder, 'head', 'neck', [0, 56, 34], [-27, 48, 20], [27, 87, 52], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 34, 50, (x, y, z, v, u, depth) => {
-      const col = mouth.upper(x, y, z, v, u, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.throat || col === ORAL_PALATE || col === ORAL_GUM) {
-        return shadeVioletStag(x, y, z, v, u, depth);
-      }
-      return col;
+  let builtSockets = EYE_SOCKETS;
+  bone('head', 'neck', HEAD_PIVOT, [-11, 98, 42], [11, 124, 68], ({ sweep, point, clear }) => {
+    sweep([
+      { x: 0, y: 112, z: 45, rx: 5.6, ryTop: 6.2, ryBot: 6.0, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 111, z: 52, rx: 5.7, ryTop: 6.2, ryBot: 6.2, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 108, z: 59, rx: 3.9, ryTop: 4.3, ryBot: 3.9, ...ANATOMY_STATIONS.head_muzzle },
+      { x: 0, y: 106, z: 64, rx: 2.9, ryTop: 3.1, ryBot: 2.8, ...ANATOMY_STATIONS.head_muzzle },
+    ], (x, y, z, vNorm) => ({
+      color: z >= 63 ? 0x1a1222 : (vNorm < -0.40 ? lavender : (vNorm > 0.55 ? violetLight : violet)),
+      mat: z >= 63 ? 'hide' : 'fur',
+    }), { capStart: true, capEnd: 'dome' });
+    builtSockets = sculptOptionBLateralEyes({
+      point, clear, headPivot: HEAD_PIVOT, voxelSize: vs,
+      eyeXAbs: EYE_X_ABS, eyeY: EYE_Y, eyeZ: EYE_Z, bone: 'head',
+      halfLenZ: 2, halfH: 1, pupilShape: 'HorizontalRect',
+      irisHex: 0xd99b08, irisBrightHex: 0xffe45e, pupilHex: 0x100c14,
+      scleraHex: 0xf4edff, catchlightHex: 0xffffff, eyelidHex: violetDeep, browHex: lavender, nocturnal: true,
     });
-    mouth.dentition({ point }, true);
-    headToNeckPlug.draw(loft, FUR_VIOLET);
-
-    // Option B micro-recessed glowing gold stag eyes with horizontal pupil
-    for (const sx of [-1, 1]) {
-      for (let ey = 56; ey <= 59; ey += 1) {
-        for (let ez = 40; ez <= 43; ez += 1) {
-          clear(sx * 5, ey, ez);
-          clear(sx * 4, ey, ez);
-        }
-      }
-      for (let ey = 56; ey <= 57; ey += 1) {
-        for (let ez = 40; ez <= 43; ez += 1) {
-          point(sx * 3, ey, ez, 0x0f172a);
-          const isPupil = ey === 57 && (ez === 41 || ez === 42);
-          const isGlint = ey === 57 && ez === 43;
-          const col = isGlint ? 0xffffff : isPupil ? EYE_PUPIL : EYE_GOLD;
-          point(sx * 4, ey, ez, col, 'eye_cornea');
-        }
-      }
-      for (let ez = 40; ez <= 43; ez += 1) {
-        point(sx * 4, 58, ez, 0x3b0764, 'eyelid_skin');
-        point(sx * 5, 58, ez, 0x3b0764, 'eyelid_skin');
-        point(sx * 4, 59, ez, 0x3b0764, 'eyelid_skin');
-        point(sx * 5, 59, ez, 0x3b0764, 'eyelid_skin');
-      }
-      // Towering branched violet-crystal & gold-cyan lightning antlers
-      addLightningAntler(point, sx);
-    }
-
-    // Subtle glowing fulgurite forehead diamond crest
-    point(0, 59, 43, ARC_CYAN);
-    point(0, 60, 42, ARC_WHITE_GOLD);
-    // Interior-only sealed throat bulkhead (z = 40..41) wrapped below/sides in violet-indigo coat
-    for (let z = 40; z <= 41; z++) {
-      for (let x = -3; x <= 3; x++) point(x, 50, z, FUR_DEEP_INDIGO(x, 50, z));
-      for (let y = 51; y <= 55; y++) {
-        for (const sx of [-3, 3]) point(sx, y, z, FUR_VIOLET(sx, y, z));
-        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
-      }
-    }
-    // Interior-only vaulted palate roof (z = 45..46)
-    for (let z = 45; z <= 46; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = ax <= 1 ? 55 : 53;
-        for (let y = 48; y < yRoof; y++) clear(x, y, z);
-        if (ax === 2) {
-          for (let y = 53; y <= 55; y++) point(x, y, z, FUR_VIOLET(x, y, z));
-        } else {
-          point(x, 55, z, ax === 0 ? ORAL_PALATE : FUR_VIOLET(x, 55, z));
-          point(x, 56, z, FUR_VIOLET(x, 56, z));
-        }
-      }
-    }
-    for (let z = 47; z <= 50; z++) {
-      for (let x = -1; x <= 1; x++) clear(x, 52, z);
-    }
   });
 
-  // 5. Articulated Slender Lower Jaw (`jaw`)
-  sculptMatBone(builder, 'jaw', 'head', [0, 53, 40], [-4, 49, 39], [4, 54, 50], ({ point, clear, rod, loft }) => {
-    loft(BODY_PROFILE, 40, 49, (x, y, z, v, u, depth) => {
-      const col = mouth.lower(x, y, z, v, u, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.throat || col === ORAL_TONGUE || col === ORAL_GUM) {
-        return shadeVioletStag(x, y, z, v, u, depth);
-      }
-      return col;
+  bone('jaw', 'head', [0, 106, 51], [-5, 100, 48], [5, 109, 65], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 106.5, z: 50, rx: 3.7, ryTop: 1.9, ryBot: 2.3 },
+      { x: 0, y: 105.0, z: 57, rx: 2.8, ryTop: 1.5, ryBot: 1.8 },
+      { x: 0, y: 104.0, z: 63, rx: 2.2, ryTop: 1.3, ryBot: 1.5 },
+    ], (x, y, z) => ({ color: z >= 61 ? 0x1a1222 : lavender, mat: z >= 61 ? 'hide' : 'fur' }), { capStart: true, capEnd: 'dome' });
+  });
+
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    bone(`ear_${tag}`, 'head', [s * 4.2, 116, 46], [s < 0 ? -14 : 2, 114, 41], [s < 0 ? -2 : 14, 128, 50], ({ sweep }) => {
+      sweep([
+        { x: s * 4.2, y: 115, z: 46, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+        { x: s * 7.4, y: 120, z: 45, rx: 2.1, ryTop: 1.8, ryBot: 1.6 },
+        { x: s * 9.5, y: 125, z: 44, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+      ], (x, y, z) => ({ color: z > 45.2 ? lavender : violetDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
     });
-    mouth.dentition({ point }, false);
-    fillTaperedTube(point, 0, 51, 44, 0, 49, 42, 1.3, 0.6, (x, y, z) =>
-      MANE_SILVER_LAVENDER(x, y, z),
-    );
-    for (let z = 45; z <= 46; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yTop = ax === 2 ? 53 : 51;
-        for (let y = yTop + 1; y <= 54; y++) clear(x, y, z);
-        if (ax === 2) {
-          for (let y = 50; y <= 53; y++) point(x, y, z, FUR_VIOLET(x, y, z));
-        } else {
-          point(x, 50, z, FUR_DEEP_INDIGO(x, 50, z));
-          point(x, 51, z, ax === 0 ? ORAL_TONGUE : FUR_VIOLET(x, 51, z));
-        }
-      }
-    }
-  });
-
-  // 6. Alert Tall Stag Ears (`ear_L`, `ear_R`)
-  for (const [sideName, sx] of [
-    ['L', -1],
-    ['R', 1],
-  ]) {
-    const ex = sx * 5;
-    add(
-      `ear_${sideName}`,
-      'head',
-      [ex, 59, 35],
-      [Math.min(ex, ex + sx * 7) - 2, 57, 30],
-      [Math.max(ex, ex + sx * 7) + 2, 66, 38],
-      ({ point }) => {
-        fillTaperedTube(point, ex, 59, 35, ex + sx * 6, 64, 32, 1.7, 0.7, (x, y, z, t) =>
-          t > 0.65 ? MANE_SILVER_LAVENDER(x, y, z) : FUR_VIOLET(x, y, z),
-        );
-      },
-    );
+    bone(`antler_${tag}`, 'head', [s * 2.5, 118, 49], [s < 0 ? -34 : 0, 116, 30], [s < 0 ? 0 : 34, 162, 62], ({ sweep }) => {
+      sweep([
+        { x: s * 2.5, y: 117, z: 49, rx: 1.5, ryTop: 1.5, ryBot: 1.5 },
+        { x: s * 8.5, y: 127, z: 44, rx: 1.4, ryTop: 1.4, ryBot: 1.4 },
+        { x: s * 14.5, y: 138, z: 42, rx: 1.2, ryTop: 1.2, ryBot: 1.2 },
+        { x: s * 19.5, y: 151, z: 45, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+        { x: s * 22.0, y: 158, z: 48, rx: 0.7, ryTop: 0.7, ryBot: 0.7 },
+      ], (x, y) => ({ color: y > 143 ? sparkGold : antlerDark, mat: 'horn' }), { capStart: true, capEnd: 'dome' });
+      sweep([{ x: s * 6.5, y: 125, z: 45, rx: 1.1, ryTop: 1.1, ryBot: 1.1 }, { x: s * 9.2, y: 132, z: 54, rx: 0.7, ryTop: 0.7, ryBot: 0.7 }], () => ({ color: sparkGold, mat: 'horn' }), { capStart: true, capEnd: 'dome' });
+      sweep([{ x: s * 12.2, y: 134, z: 43, rx: 1.0, ryTop: 1.0, ryBot: 1.0 }, { x: s * 17.8, y: 141, z: 50, rx: 0.7, ryTop: 0.7, ryBot: 0.7 }], () => ({ color: sparkGold, mat: 'horn' }), { capStart: true, capEnd: 'dome' });
+      sweep([{ x: s * 16.5, y: 142, z: 42, rx: 0.9, ryTop: 0.9, ryBot: 0.9 }, { x: s * 24.5, y: 149, z: 38, rx: 0.7, ryTop: 0.7, ryBot: 0.7 }], () => ({ color: sparkGold, mat: 'horn' }), { capStart: true, capEnd: 'dome' });
+    });
   }
 
-  // 7. 2-Segment Tufted Silver-Violet Stag Tail (`tail_0..tail_1`)
-  add('tail_0', 'pelvis', [0, 36, -28], [-4, 31, -38], [4, 40, -26], ({ point }) => {
-    fillTaperedTube(point, 0, 36, -27, 0, 35, -36, 2.2, 1.8, (x, y, z) =>
-      FUR_DEEP_INDIGO(x, y, z),
-    );
+  bone('tail_0', 'torso', [0, 77, -39], [-5, 62, -48], [5, 81, -36], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 77, z: -38, rx: 2.6, ryTop: 2.6, ryBot: 2.6 },
+      { x: 0, y: 70, z: -43, rx: 2.9, ryTop: 2.3, ryBot: 2.7 },
+      { x: 0, y: 64, z: -44, rx: 2.1, ryTop: 1.8, ryBot: 2.1 },
+    ], (x, y, z) => ({ color: z > -41.5 ? lavender : violetDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
-  add('tail_1', 'tail_0', [0, 35, -36], [-5, 30, -47], [5, 40, -34], ({ point }) => {
-    fillTaperedTube(point, 0, 35, -35, 0, 36, -45, 2.2, 0.8, (x, y, z, t) =>
-      t > 0.6 ? ARC_CYAN : MANE_SILVER_LAVENDER(x, y, z),
-    );
-  });
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const fx = s * 9.0;
+    const hx = s * 9.4;
+    bone(`leg_F${side}_upper`, 'torso', [fx, 66, 23], [fx - 10, 26, 12], [fx + 10, 84, 34], ({ limb }) => {
+      limb([
+        { x: fx, y: 78, z: 21, rxLat: 5.8, rxMed: 6.0, rFront: 7.6, rBack: 7.2 },
+        { x: fx, y: 60, z: 23, rxLat: 5.2, rxMed: 5.2, rFront: 6.4, rBack: 6.6 },
+        { x: fx, y: 42, z: 22, rxLat: 4.5, rxMed: 4.4, rFront: 5.0, rBack: 5.4 },
+        { x: fx, y: 28, z: 23, rxLat: 4.0, rxMed: 3.9, rFront: 4.2, rBack: 4.4 },
+      ], (x, y, z, vNorm) => (y < 38 ? { color: violetDeep, mat: 'fur' } : vShade(x, y, z, vNorm)), { sideSign: s });
+    });
+    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 28, 23], [fx - 8, 8, 15], [fx + 8, 32, 32], ({ limb }) => {
+      limb([
+        { x: fx, y: 29, z: 23, rxLat: 4.0, rxMed: 3.9, rFront: 4.2, rBack: 4.4 },
+        { x: fx, y: 19, z: 23, rxLat: 3.8, rxMed: 3.8, rFront: 3.9, rBack: 4.1 },
+        { x: fx, y: 10, z: 23.5, rxLat: 4.1, rxMed: 4.1, rFront: 4.1, rBack: 4.3 },
+      ], () => ({ color: violetDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`foot_F${side}`, `leg_F${side}_lower`, [fx, 10, 23.5], [fx - 8, 0, 15], [fx + 8, 13, 33], ({ hoof }) => {
+      hoof({
+        cx: fx, cz: 23.5, fetlockY: 10, pasternR: 3.7, hoofRadiusX: 4.2, hoofLenBack: 4.1, hoofLenFront: 4.9,
+        hoofHeight: 6, pasternFwd: 1.5, cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: true, sideSign: s,
+        colors: { pastern: violetDeep, coronet: sparkGold, hoofRim: 0x3b2a4d, hoofMid: hoofDark, hoofDark: 0x120a18, fetlockHair: lavender },
+      });
+    });
 
-  // 8. Long Agile Ungulate Limbs with Glowing Thunder-Hooves (Grounded strictly at y = 0)
-  const legDefs = [
-    { key: 'FL', parent: 'torso', isFront: true, sx: -1, hipX: -8, hipY: 33, hipZ: 14, kneeX: -8, kneeY: 17, kneeZ: 15, footX: -8, footZ: 15 },
-    { key: 'FR', parent: 'torso', isFront: true, sx: 1, hipX: 8, hipY: 33, hipZ: 14, kneeX: 8, kneeY: 17, kneeZ: 15, footX: 8, footZ: 15 },
-    { key: 'BL', parent: 'pelvis', isFront: false, sx: -1, hipX: -8, hipY: 33, hipZ: -17, kneeX: -8, kneeY: 17, kneeZ: -21, footX: -8, footZ: -18 },
-    { key: 'BR', parent: 'pelvis', isFront: false, sx: 1, hipX: 8, hipY: 33, hipZ: -17, kneeX: 8, kneeY: 17, kneeZ: -21, footX: 8, footZ: -18 },
-  ];
-
-  for (const l of legDefs) {
-    add(
-      `leg_${l.key}_upper`,
-      l.parent,
-      [l.hipX, l.hipY, l.hipZ],
-      [l.hipX - 5, l.kneeY - 3, Math.min(l.hipZ, l.kneeZ) - 5],
-      [l.hipX + 5, l.hipY + 5, Math.max(l.hipZ, l.kneeZ) + 5],
-      ({ point }) => {
-        fillTaperedTube(point, l.hipX, l.hipY, l.hipZ, l.kneeX, l.kneeY, l.kneeZ, 3.8, 2.4, (x, y, z) =>
-          y > l.kneeY + 7 ? FUR_VIOLET(x, y, z) : FUR_LIMB_VIOLET(x, y, z),
-        );
-      },
-    );
-
-    add(
-      `leg_${l.key}_lower`,
-      `leg_${l.key}_upper`,
-      [l.kneeX, l.kneeY, l.kneeZ],
-      [l.kneeX - 4, 2, Math.min(l.kneeZ, l.footZ) - 5],
-      [l.kneeX + 4, l.kneeY + 3, Math.max(l.kneeZ, l.footZ) + 4],
-      ({ point }) => {
-        fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ, l.footX, 3, l.footZ, 2.2, 1.8, (x, y, z) =>
-          y < 8 ? FUR_DEEP_INDIGO(x, y, z) : FUR_LIMB_VIOLET(x, y, z),
-        );
-        // Swept lavender knee/hock plume
-        fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ - 1, l.kneeX, l.kneeY - 3, l.kneeZ - 4, 1.3, 0.55, (x, y, z, t) =>
-          t > 0.55 ? ARC_CYAN : MANE_LILAC(x, y, z),
-        );
-      },
-    );
-
-    add(
-      `foot_${l.key}`,
-      `leg_${l.key}_lower`,
-      [l.footX, 3, l.footZ],
-      [l.footX - 4, 0, l.footZ - 6],
-      [l.footX + 4, 7, l.footZ + 5],
-      ({ point }) => {
-        fillThunderHoof(point, l.footX, l.footZ);
-      },
-    );
+    bone(`leg_B${side}_upper`, 'torso', [hx, 68, -24], [hx - 11, 26, -44], [hx + 11, 88, -11], ({ limb }) => {
+      limb([
+        { x: hx, y: 80, z: -23, rxLat: 6.6, rxMed: 6.8, rFront: 9.0, rBack: 8.6 },
+        { x: hx, y: 62, z: -27, rxLat: 5.7, rxMed: 5.7, rFront: 7.4, rBack: 7.4 },
+        { x: hx, y: 44, z: -33, rxLat: 4.8, rxMed: 4.6, rFront: 5.4, rBack: 6.0 },
+        { x: hx, y: 29, z: -31, rxLat: 4.0, rxMed: 3.9, rFront: 4.3, rBack: 4.5 },
+      ], (x, y, z, vNorm) => (y < 38 ? { color: violetDeep, mat: 'fur' } : vShade(x, y, z, vNorm)), { sideSign: s });
+    });
+    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 29, -31], [hx - 8, 8, -39], [hx + 8, 33, -22], ({ limb }) => {
+      limb([
+        { x: hx, y: 30, z: -31, rxLat: 4.0, rxMed: 3.9, rFront: 4.2, rBack: 4.5 },
+        { x: hx, y: 19, z: -29.5, rxLat: 3.8, rxMed: 3.8, rFront: 3.9, rBack: 4.1 },
+        { x: hx, y: 10, z: -28.8, rxLat: 4.1, rxMed: 4.1, rFront: 4.1, rBack: 4.3 },
+      ], () => ({ color: violetDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`foot_B${side}`, `leg_B${side}_lower`, [hx, 10, -28.8], [hx - 8, 0, -38], [hx + 8, 13, -20], ({ hoof }) => {
+      hoof({
+        cx: hx, cz: -28.8, fetlockY: 10, pasternR: 3.7, hoofRadiusX: 4.2, hoofLenBack: 4.1, hoofLenFront: 4.9,
+        hoofHeight: 6, pasternFwd: 1.5, cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: true, sideSign: s,
+        colors: { pastern: violetDeep, coronet: sparkGold, hoofRim: 0x3b2a4d, hoofMid: hoofDark, hoofDark: 0x120a18, fetlockHair: lavender },
+      });
+    });
   }
 
   const handle = builder.complete();
   handle.groundOffsetY = 0;
-  return handle;
+  handle.eyeSockets = builtSockets;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  return _w8aAttachContracts(handle);
 }
 
 /* ============================================================================

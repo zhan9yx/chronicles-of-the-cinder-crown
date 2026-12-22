@@ -95,6 +95,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_sk_furn_embroidered_felt_wall_divan: Object.freeze({ mod: _w8aMod0, vs: 0.028, span: Object.freeze([68, 72, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.952, y: 0, z: -0.518 }), max: Object.freeze({ x: 0.952, y: 2.016, z: 0.518 }) }), interactionSockets: _w8aMod0.interactionSockets }),
   c4_sk_quest_great_sky_eagle_relay_race: Object.freeze({ mod: _w8aMod1, vs: 0.02, span: Object.freeze([118, 141, 29]), bounds: Object.freeze({ min: Object.freeze({ x: -1.18, y: 0, z: -0.29 }), max: Object.freeze({ x: 1.18, y: 2.82, z: 0.29 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave9cV2Pack } from '../../wardrobe/wave9c_v2/wire.js';
+import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c4_sk_garment_wrestler_studded_zodog_vest.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c4_sk_garment_wrestler_studded_zodog_vest: _w9cMod0,
+});
+export const pack = applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES);
 
 export default pack;

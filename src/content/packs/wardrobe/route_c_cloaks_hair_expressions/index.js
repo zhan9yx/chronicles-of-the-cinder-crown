@@ -221,13 +221,41 @@ function createRouteCWardrobeEntry(spec) {
 
 const ALL_ROUTE_C_SPECS = [...CLOAKS_AND_GEAR_SPECS, ...FACE_AND_HAIR_SPECS];
 
-export const ROUTE_C_ENTRIES = Object.freeze(
+import { applyWave9cV2Entries } from '../wave9c_v2/wire.js';
+import * as _w9cMod0 from '../wave9c_v2/c6_rc_hair_fluffy_curled_bun.js';
+import * as _w9cMod1 from '../wave9c_v2/c6_rc_hair_high_ponytail.js';
+import * as _w9cMod2 from '../wave9c_v2/c6_rc_hair_shoulder_long.js';
+import * as _w9cMod3 from '../wave9c_v2/c6_rc_hair_sidepart_fringe.js';
+import * as _w9cMod4 from '../wave9c_v2/c6_rc_hair_twin_braids.js';
+import * as _w9cMod5 from '../wave9c_v2/c6_rc_hair_wavy_short.js';
+import * as _w9cMod6 from '../wave9c_v2/c6_rc_hair_wolftail_shag.js';
+import * as _w9cMod7 from '../wave9c_v2/c6_rc_hair_woodpin_updo.js';
+import * as _w9cMod8 from '../wave9c_v2/c6_rc_hem_slit_robe_skirt.js';
+import * as _w9cMod9 from '../wave9c_v2/c6_rc_hem_pleated_battle_kilt.js';
+import * as _w9cMod10 from '../wave9c_v2/c6_rc_hat_feathered_hunter.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c6_rc_hair_fluffy_curled_bun: _w9cMod0,
+  c6_rc_hair_high_ponytail: _w9cMod1,
+  c6_rc_hair_shoulder_long: _w9cMod2,
+  c6_rc_hair_sidepart_fringe: _w9cMod3,
+  c6_rc_hair_twin_braids: _w9cMod4,
+  c6_rc_hair_wavy_short: _w9cMod5,
+  c6_rc_hair_wolftail_shag: _w9cMod6,
+  c6_rc_hair_woodpin_updo: _w9cMod7,
+  c6_rc_hem_slit_robe_skirt: _w9cMod8,
+  c6_rc_hem_pleated_battle_kilt: _w9cMod9,
+  c6_rc_hat_feathered_hunter: _w9cMod10,
+});
+
+export const ROUTE_C_ENTRIES = applyWave9cV2Entries(
+  Object.freeze(
   ALL_ROUTE_C_SPECS.map((spec) =>
     upgradeRouteCPart2Entry(
       upgradeRouteCPart1Entry(createRouteCWardrobeEntry(spec), spec),
       spec
     )
-  )
+  )),
+  _WAVE9C_V2_OVERRIDES
 );
 
 export { ROUTE_C_SHARED_MATERIAL_KEYS, parseDyeHex };

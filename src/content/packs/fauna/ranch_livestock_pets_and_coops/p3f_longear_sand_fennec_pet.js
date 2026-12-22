@@ -23,6 +23,18 @@ import {
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  loftAnatomical,
+  loftAnatomicalPlug,
+  sculptOptionBLateralEyes,
+  sculptQuadrupedHoof,
+  sculptQuadrupedLimb,
+  sweepTransportTube,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import {
   axialProfile,
   sculptor,
   loftSocketPlug,
@@ -220,7 +232,6 @@ const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'canid',
-  bendSign: 1,
   attackStyle: 'feline_pounce_rake',
   intelligenceTier: 'Medium',
   eyeProfile: EYE_PROFILE,
@@ -319,28 +330,28 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw']),
-      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw']),
-      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_paw']),
-      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_paw']),
-      at: Object.freeze([0, -3 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -4 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -413,308 +424,194 @@ function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
 }
 
 function _w7b_orig_buildVisual(ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const normalizedCtx = { ...ctx, lodLevel };
-
-  const mouth = oralSculpt(FENNEC_PROFILE, {
-    hinge: [0, 23.8, 22],
-    lip: () => 24.4,
-    tip: 29,
-    baleen: false,
-    skin: (x, y, z) => (z >= 25 ? PAL.creamBelly : shadeFennecCoat(x, y, z, 0)),
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', normalizedCtx, {
+  const vs = VOXEL_SIZE;
+  const rigHandle = rig(ASSET_ID, vs, 'quadruped', ctx, {
+    lodStep: 2,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: MOTION_PROFILE,
     availableActions: AVAILABLE_ACTIONS,
-    limits: JOINT_LIMITS,
-    motionFit: MOTION_FIT,
-    oral: { ...mouth.meta, back: 22, tip: 28 },
-    lodStep: 2,
   });
 
-  const part = sculptor(rigHandle);
-  const partMat = createMaterialPart(rigHandle);
+  const champ = 0xebcfa3;
+  const champLight = 0xf7e7ca;
+  const champDeep = 0xc49f6e;
+  const cream = 0xfef8ec;
+  const turqCollar = 0x268d8c;
+  const brass = 0xdcb44a;
+  const earPink = 0xebb9a6;
+  const padDark = 0x3b2f26;
 
-  const plugTorso = loftSocketPlug(FENNEC_PROFILE, -4, -1, 0.28, 2);
-  const plugNeck = loftSocketPlug(FENNEC_PROFILE, 11, -1, 0.34, 2);
-  const plugHead = loftSocketPlug(FENNEC_PROFILE, 17, -1, 0.36, 2);
+  const prof = anatomicalProfile([
+    { z: -22, cy: 25, rx: 4.5, ryTop: 5.5, ryBot: 5.8, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -14, cy: 26, rx: 8.6, ryTop: 8.8, ryBot: 9.8, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -4, cy: 25, rx: 9.2, ryTop: 9.0, ryBot: 10.6, ...ANATOMY_STATIONS.tucked_flank },
+    { z: 6, cy: 25, rx: 9.5, ryTop: 9.6, ryBot: 11.2, ...ANATOMY_STATIONS.deep_ribcage },
+    { z: 14, cy: 26, rx: 8.6, ryTop: 10.0, ryBot: 10.2, ...ANATOMY_STATIONS.withers_crest },
+    { z: 20, cy: 26, rx: 5.8, ryTop: 7.0, ryBot: 7.6, ...ANATOMY_STATIONS.chest_keel },
+  ]);
 
-  // 1. PELVIS: Slender desert fox hindquarters
-  part('pelvis', 'root', [0, 20, -11], [-9, 13, -20], [9, 28, -2], ({ loft }) => {
-    loft(FENNEC_PROFILE, -18, -4, (x, y, z, v) => shadeFennecCoat(x, y, z, v));
+  const shade = (x, y, z, vNorm) => {
+    if (vNorm < -0.40) return { color: cream, mat: 'fur' };
+    const f = coatFlowRelief(x, y, z, 0.42, 0.14, 173);
+    if (f > 0.24) return { color: champLight, mat: 'fur' };
+    if (f < -0.24) return { color: champDeep, mat: 'fur' };
+    return { color: champ, mat: 'fur' };
+  };
+
+  const bone = createAnatomicalSculptor(rigHandle);
+  const HEAD_PIVOT = [0, 34, 22];
+
+  bone('torso', 'root', [0, 25, 0], [-14, 12, -28], [14, 42, 26], ({ loft }) => {
+    loft(prof, -22, 20, shade, { capStart: true, capEnd: true });
   });
 
-  // 2. TORSO: Lithe pale sand-gold body with soft cream chest & belly
-  part('torso', 'pelvis', [0, 20, -4], [-9, 13, -7], [9, 29, 14], ({ loft }) => {
-    plugTorso.draw(loft, (x, y, z) => shadeFennecCoat(x, y, z, 0));
-    loft(FENNEC_PROFILE, -4, 11, (x, y, z, v) => shadeFennecCoat(x, y, z, v));
+  bone('neck_0', 'torso', [0, 27, 16], [-9, 20, 10], [9, 40, 26], ({ sweep, point }) => {
+    sweep([
+      { x: 0, y: 27, z: 14, rx: 6.4, ryTop: 6.8, ryBot: 6.6 },
+      { x: 0, y: 31, z: 18, rx: 5.6, ryTop: 6.0, ryBot: 5.8 },
+      { x: 0, y: 34, z: 22, rx: 5.4, ryTop: 5.6, ryBot: 5.4 },
+    ], (x, y, z, vNorm) => {
+      if (y >= 28 && y <= 31 && z >= 15 && z <= 22) return { color: turqCollar, mat: 'fabric' };
+      return { color: vNorm < -0.35 ? cream : champ, mat: 'fur' };
+    }, { capStart: true, capEnd: true });
+    point(0, 27, 23, brass, 'brass');
+    point(0, 26, 23, brass, 'brass');
   });
 
-  // 3. NECK_0: Slender upright neck wearing warm turquoise-beaded leather pet collar + brass charm
-  partMat('neck_0', 'torso', [0, 23, 11], [-8, 16, 8], [8, 33, 20], ({ point, loft }) => {
-    plugNeck.draw(loft, (x, y, z) => shadeFennecCoat(x, y, z, 0));
-    loft(FENNEC_PROFILE, 11, 17, (x, y, z, v) => shadeFennecCoat(x, y, z, v));
-
-    // Turquoise-beaded leather collar wrapping neck around z = 12..14
-    for (let a = 0; a < 36; a++) {
-      const ang = (a / 36) * Math.PI * 2;
-      const cx = Math.round(Math.cos(ang) * 5.6);
-      const cy = Math.round(24.4 + Math.sin(ang) * 5.2);
-      const cz = 13 + Math.round(Math.sin(ang) * 1.1);
-      const isBead = a % 3 === 0;
-      if (isBead) {
-        point(cx, cy, cz, PAL.turquoiseBright);
-        point(cx, cy, cz + 1, PAL.turquoise);
-      } else {
-        point(cx, cy, cz, PAL.collarLeather);
-        point(cx, cy, cz + 1, PAL.collarLeather);
+  let eyeSocketsOut = EYE_SOCKETS;
+  bone('head', 'neck_0', HEAD_PIVOT, [-10, 26, 17], [10, 44, 38], ({ sweep, point, clear }) => {
+    sweep([
+      { x: 0, y: 34, z: 21, rx: 6.8, ryTop: 6.6, ryBot: 6.2 },
+      { x: 0, y: 34, z: 26, rx: 6.9, ryTop: 6.6, ryBot: 6.2 },
+      { x: 0, y: 32, z: 31, rx: 3.8, ryTop: 3.5, ryBot: 3.0 },
+      { x: 0, y: 31, z: 35, rx: 2.2, ryTop: 2.1, ryBot: 1.8 },
+    ], (x, y, z, vNorm) => {
+      if (z >= 34) return { color: 0x26201b, mat: 'hide' };
+      if (vNorm < -0.30 || (z >= 26 && Math.abs(x) >= 3 && y < 34)) return { color: cream, mat: 'fur' };
+      return { color: champ, mat: 'fur' };
+    }, { capStart: true, capEnd: 'dome' });
+    const builtSockets = [];
+    for (const [side, s] of [['L', -1], ['R', 1]]) {
+      const ex = s * 4;
+      const ey = 35;
+      const ez = 30;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          clear(ex + dx, ey + dy, ez + 2);
+          clear(ex + dx, ey + dy, ez + 1);
+          clear(ex + dx, ey + dy, ez);
+        }
       }
+      for (let dx = -1; dx <= 1; dx++) {
+        point(ex + dx, ey + 1, ez, 0xc49f6e, 'eyelid_skin');
+        point(ex + dx, ey - 1, ez, 0xc49f6e, 'eyelid_skin');
+      }
+      point(ex + s, ey, ez, 0xc49f6e, 'eyelid_skin');
+      point(ex - s, ey, ez, 0xa86424, 'eye_cornea');
+      point(ex, ey, ez, 0x0e1014, 'eye_cornea');
+      point(ex - s, ey - 1, ez, 0xf2aa4b, 'eye_cornea');
+      point(ex, ey - 1, ez, 0xa86424, 'eye_cornea');
+      point(ex, ey + 1, ez, 0xf7fbff, 'eye_cornea');
+      builtSockets.push({
+        side, bone: 'head',
+        center: [+(ex * vs).toFixed(4), +((ey - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+        facing: [0, 0, 1],
+        bounds: {
+          min: [+((ex - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          max: [+((ex + 1) * vs).toFixed(4), +((ey + 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+        },
+        voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#a86424', eyelidHex: '#c49f6e', nocturnal: true,
+      });
     }
-    // Small gleaming brass charm pendant hanging below the collar (default material for draw-call budget)
-    fillBox(point, -1, 17, 14, 1, 19, 16, (x, y, z) => {
-      if (Math.abs(x) === 1 && y === 17 && z === 14) return null;
-      return PAL.brassCharm;
-    });
+    eyeSocketsOut = builtSockets;
   });
 
-  // 4. HEAD: Petite fennec skull, cream cheeks, dark button nose & expressive dark amber eyes
-  partMat('head', 'neck_0', [0, 27, 17], [-8, 21, 14], [8, 34, 32], ({ point, loft, clear }) => {
-    plugHead.draw(loft, (x, y, z) => shadeFennecCoat(x, y, z, 0));
-    loft(FENNEC_PROFILE, 17, 30, (x, y, z, v, u, depth) => {
-      if (z >= 22) {
-        const oral = mouth.upper(x, y, z, v, u, depth);
-        if (oral === null) return null;
-        if (Math.abs(x) <= 2 && z <= 25 && (oral === PAL.throat || oral === PAL.palate || oral === PAL.gum)) return oral;
-      }
-      // Petite dark wet fox nose tip
-      if (z >= 29 && Math.abs(x) <= 1 && v >= -0.1) return PAL.noseDark;
-      // Soft cream cheek mask & bridge highlights
-      if (z >= 23 && v < 0.12) return PAL.creamBelly;
-      return shadeFennecCoat(x, y, z, v);
-    });
-
-    // Internal throat bulkhead (z=20..22) wrapped on outer cheeks in soft cream fur (zero dark burgundy side nub)
-    for (let z = 20; z <= 22; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 21; y <= 26; y++) {
-          point(x, y, z, z === 22 ? mouth.meta.throat : PAL.creamBelly);
-        }
-      }
-      for (let y = 21; y <= 24; y++) {
-        point(-3, y, z, PAL.creamBelly);
-        point(3, y, z, PAL.creamBelly);
-      }
-    }
-    for (let z = 24; z <= 25; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = 24 + (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = 21; y < roofY; y++) clear(x, y, z);
-        point(x, roofY, z, PAL.palate);
-      }
-    }
-    for (let z = 26; z <= 28; z++) {
-      clear(0, 24, z);
-    }
-    mouth.dentition({ point }, true);
-
-    // Option B Living Eyes at exact original coordinates
-    for (const s of [-1, 1]) {
-      for (const dx of [4, 5, 6]) {
-        for (let y = 27; y <= 30; y++) {
-          for (let z = 22; z <= 24; z++) clear(s * dx, y, z);
-        }
-      }
-      for (const dx of [3, 4]) {
-        for (let y = 27; y <= 28; y++) {
-          for (let z = 22; z <= 24; z++) {
-            const col = (y === 28 && z === 24 && dx === 4) ? PAL.eyeGlint : (z === 23 ? PAL.eyeDark : PAL.eyeAmber);
-            point(s * dx, y, z, col, 'eye_cornea');
-          }
-        }
-      }
-      for (const dx of [3, 4]) {
-        for (let y = 29; y <= 30; y++) {
-          for (let z = 22; z <= 24; z++) point(s * dx, y, z, PAL.sandMid, 'eyelid_skin');
-        }
-      }
-    }
+  bone('jaw', 'head', [0, 31, 26], [-4, 27, 24], [4, 33, 35], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 31.2, z: 25, rx: 3.4, ryTop: 1.5, ryBot: 1.7 },
+      { x: 0, y: 30.4, z: 30, rx: 2.3, ryTop: 1.1, ryBot: 1.3 },
+      { x: 0, y: 29.8, z: 34, rx: 1.6, ryTop: 0.9, ryBot: 1.0 },
+    ], () => ({ color: cream, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
-  // 5. JAW: Articulated petite lower vulpine jaw + internal tongue trough (zero exterior pink bleed)
-  partMat('jaw', 'head', [0, 23.8, 22], [-4, 20, 21], [4, 26, 30], ({ point, clear, loft }) => {
-    loft(FENNEC_PROFILE, 22, 29, (x, y, z, v, u, depth) => {
-      const c = mouth.lower(x, y, z, v, u, depth);
-      if (c == null) return null;
-      if ((Math.abs(x) >= 3 || z >= 26) && (c === PAL.tongue || c === PAL.gum || c === PAL.palate)) return PAL.creamBelly;
-      return c;
-    });
-    // Contoured internal tongue trough strictly inside jaw (z=24..25, x=-2..2), enclosed by cream chin
-    for (let z = 24; z <= 25; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const floorY = 24 - (ax === 0 ? 3 : ax === 1 ? 1 : 0);
-        for (let y = floorY + 1; y <= 26; y++) clear(x, y, z);
-        point(x, floorY, z, PAL.tongue);
-        for (let y = 20; y < floorY; y++) point(x, y, z, PAL.creamBelly);
-      }
-    }
-    // Solid cream chin front cap at z=26..29
-    for (let z = 26; z <= 29; z++) {
-      for (let x = -2; x <= 2; x++) {
-        if (Math.abs(x) <= (z >= 28 ? 1 : 2)) {
-          point(x, 22, z, PAL.creamBelly);
-          point(x, 23, z, PAL.creamBelly);
-        }
-      }
-    }
-    mouth.dentition({ point }, false);
-  });
-
-  // 6 & 7. EAR_L / EAR_R: Iconic oversized flared cream-and-peach desert radar ears
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const loX = s < 0 ? -17 : 2;
-    const hiX = s < 0 ? -2 : 17;
-    part(`ear_${side}`, 'head', [s * 4, 30, 19], [loX, 29, 15], [hiX, 48, 23], ({ point }) => {
-      // Sculpt tall flared triangular fennec pinna with concave peach inner shell & cream fur rim
-      for (let h = 0; h <= 17; h++) {
-        const t = h / 17;
-        const cx = s * (4.5 + t * 9.5);
-        const cy = 30 + h;
-        const cz = 19 - t * 1.4;
-        const halfW = Math.max(1.0, (1.0 - t * 0.78) * 3.6 + Math.sin(t * Math.PI) * 1.6);
-        const halfD = Math.max(1.0, (1.0 - t * 0.65) * 2.2);
-        const x0 = Math.round(cx - halfW);
-        const x1 = Math.round(cx + halfW);
-        const z0 = Math.round(cz - halfD);
-        const z1 = Math.round(cz + halfD);
-        for (let z = z0; z <= z1; z++) {
-          for (let x = x0; x <= x1; x++) {
-            const dx = (x - cx) / halfW;
-            const dz = (z - cz) / halfD;
-            if (dx * dx + dz * dz > 1.05) continue;
-            // Front concave face: soft warm peach inner ear framed by fluffy cream edge tufts
-            if (z >= Math.round(cz)) {
-              const isEdge = Math.abs(dx) > 0.62 || h < 2 || h > 14;
-              if (isEdge) {
-                point(x, cy, z, PAL.creamBelly);
-              } else {
-                point(x, cy, z, h > 8 ? PAL.earPeachSoft : PAL.earPeach);
-              }
-            } else {
-              // Outer rear pinna in sleek pale sand-gold fur
-              point(x, cy, z, h > 12 ? PAL.sandMid : PAL.sandGold);
-            }
-          }
-        }
-      }
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    bone(`ear_${tag}`, 'head', [s * 4.5, 39, 22], [s < 0 ? -18 : 2, 37, 16], [s < 0 ? -2 : 18, 63, 28], ({ sweep }) => {
+      sweep([
+        { x: s * 4.5, y: 38, z: 22, rx: 2.8, ryTop: 2.6, ryBot: 2.6 },
+        { x: s * 8.4, y: 45, z: 21.5, rx: 3.5, ryTop: 2.8, ryBot: 2.2 },
+        { x: s * 11.8, y: 53, z: 21.0, rx: 2.9, ryTop: 2.2, ryBot: 1.8 },
+        { x: s * 13.4, y: 59, z: 20.5, rx: 1.3, ryTop: 1.2, ryBot: 1.1 },
+      ], (x, y, z) => ({ color: z > 21.6 ? (Math.abs(x) < 11 ? earPink : cream) : (y > 55 ? champDeep : champ), mat: 'fur' }), { capStart: true, capEnd: 'dome' });
     });
   }
 
-  // 8, 9, 10. TAIL_0 -> TAIL_1 -> TAIL_2: Plush fluffy sand-gold brush tail with dark umber tip
-  part('tail_0', 'pelvis', [0, 20, -17], [-6, 12, -29], [6, 25, -15], ({ rod }) => {
-    rod(
-      [
-        [0, 20, -17, 3.6],
-        [0, 18.5, -22, 4.4],
-        [0, 17, -27, 4.6],
-      ],
-      (x, y) => (y <= 15 ? PAL.creamBelly : PAL.sandGold)
-    );
+  bone('tail_0', 'torso', [0, 26, -21], [-8, 16, -48], [8, 34, -18], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 26, z: -20, rx: 3.4, ryTop: 3.4, ryBot: 3.4 },
+      { x: 0, y: 23, z: -28, rx: 5.0, ryTop: 4.8, ryBot: 4.8 },
+      { x: 0, y: 20, z: -36, rx: 5.4, ryTop: 5.0, ryBot: 5.0 },
+      { x: 0, y: 18, z: -44, rx: 2.8, ryTop: 2.6, ryBot: 2.6 },
+    ], (x, y, z) => ({ color: z <= -38 ? 0x8f6b42 : (z >= -24 ? champDeep : champLight), mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
-  part('tail_1', 'tail_0', [0, 17, -27], [-6, 11, -38], [6, 24, -25], ({ rod }) => {
-    rod(
-      [
-        [0, 17, -27, 4.5],
-        [0, 16.5, -32, 4.2],
-        [0, 17.5, -36, 3.6],
-      ],
-      (x, y, z) => (z <= -34 ? PAL.sandDeep : y <= 14 ? PAL.creamWarm : PAL.sandGold)
-    );
-  });
-
-  part('tail_2', 'tail_1', [0, 17.5, -36], [-5, 13, -46], [5, 25, -34], ({ rod }) => {
-    rod(
-      [
-        [0, 17.5, -36, 3.5],
-        [0, 19.2, -40, 2.8],
-        [0, 21.0, -44, 1.5],
-      ],
-      (x, y, z) => (z <= -41 ? PAL.tailAbyss : PAL.tailDark)
-    );
-  });
-
-  // 11..22. FOUR SLENDER 3-SEGMENT CANID LEGS WITH CREAM PAWS STRICTLY FLUSH AT Y = 0
-  const legSpecs = [
-    { id: 'FL', sx: -5, hipZ: 8, kneeZ: 7, ankleZ: 8, isRear: false },
-    { id: 'FR', sx: 5, hipZ: 8, kneeZ: 7, ankleZ: 8, isRear: false },
-    { id: 'BL', sx: -5, hipZ: -12, kneeZ: -15, ankleZ: -13, isRear: true },
-    { id: 'BR', sx: 5, hipZ: -12, kneeZ: -15, ankleZ: -13, isRear: true },
-  ];
-
-  for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
-    const uLo = [sx - 4, 8, Math.min(hipZ, kneeZ) - 4];
-    const uHi = [sx + 4, 22, Math.max(hipZ, kneeZ) + 4];
-    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 19, hipZ], uLo, uHi, ({ rod }) => {
-      rod(
-        [
-          [sx, 19, hipZ, isRear ? 2.8 : 2.4],
-          [sx, 14.5, Math.round((hipZ + kneeZ) * 0.5), 2.1],
-          [sx, 10, kneeZ, 1.8],
-        ],
-        (x, y) => (y <= 12 ? PAL.sandLight : PAL.sandGold)
-      );
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const fx = s * 5.6;
+    const hx = s * 5.8;
+    bone(`leg_F${side}_upper`, 'torso', [fx, 21, 13], [fx - 7, 10, 6], [fx + 7, 30, 20], ({ limb }) => {
+      limb([
+        { x: fx, y: 26, z: 12, rxLat: 3.6, rxMed: 3.6, rFront: 4.4, rBack: 4.2 },
+        { x: fx, y: 18, z: 13, rxLat: 3.1, rxMed: 3.1, rFront: 3.5, rBack: 3.6 },
+        { x: fx, y: 11, z: 13, rxLat: 2.8, rxMed: 2.8, rFront: 3.0, rBack: 3.1 },
+      ], (x, y, z, vNorm) => shade(x, y, z, vNorm), { sideSign: s });
+    });
+    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 11, 13], [fx - 6, 4, 7], [fx + 6, 14, 19], ({ limb }) => {
+      limb([
+        { x: fx, y: 12, z: 13, rxLat: 2.8, rxMed: 2.8, rFront: 3.0, rBack: 3.1 },
+        { x: fx, y: 8, z: 13, rxLat: 2.7, rxMed: 2.7, rFront: 2.8, rBack: 2.9 },
+        { x: fx, y: 4, z: 13.5, rxLat: 2.8, rxMed: 2.8, rFront: 2.8, rBack: 3.0 },
+      ], () => ({ color: cream, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`leg_F${side}_paw`, `leg_F${side}_lower`, [fx, 4, 13.5], [fx - 6, 0, 8], [fx + 6, 6, 20], ({ point }) => {
+      for (let x = -3; x <= 3; x++) {
+        for (let z = -3; z <= 4; z++) {
+          if (x * x / 10 + z * z / 17 <= 1) {
+            for (let y = 0; y <= 4; y++) point(fx + x, y, 14 + z, y === 0 ? padDark : cream, y === 0 ? 'hide' : 'fur');
+          }
+        }
+      }
     });
 
-    const lLo = [sx - 3, 2, Math.min(kneeZ, ankleZ) - 3];
-    const lHi = [sx + 3, 12, Math.max(kneeZ, ankleZ) + 3];
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 10, kneeZ], lLo, lHi, ({ rod }) => {
-      rod(
-        [
-          [sx, 10, kneeZ, 1.7],
-          [sx, 6.5, Math.round((kneeZ + ankleZ) * 0.5), 1.5],
-          [sx, 3, ankleZ, 1.5],
-        ],
-        (x, y) => (y <= 7 ? PAL.creamBelly : PAL.sandLight)
-      );
+    bone(`leg_B${side}_upper`, 'torso', [hx, 22, -13], [hx - 8, 10, -24], [hx + 8, 32, -5], ({ limb }) => {
+      limb([
+        { x: hx, y: 27, z: -12, rxLat: 4.2, rxMed: 4.2, rFront: 5.4, rBack: 5.2 },
+        { x: hx, y: 18, z: -15, rxLat: 3.4, rxMed: 3.4, rFront: 4.2, rBack: 4.4 },
+        { x: hx, y: 11, z: -16, rxLat: 2.8, rxMed: 2.8, rFront: 3.1, rBack: 3.2 },
+      ], (x, y, z, vNorm) => shade(x, y, z, vNorm), { sideSign: s });
     });
-
-    const pLo = [sx - 3, 0, ankleZ - 2];
-    const pHi = [sx + 3, 5, ankleZ + 5];
-    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 3, ankleZ], pLo, pHi, ({ point, rod }) => {
-      rod(
-        [
-          [sx, 3, ankleZ, 1.5],
-          [sx, 1.6, ankleZ + 1.5, 1.6],
-        ],
-        PAL.creamBelly
-      );
-      // Petite desert-furred fennec paw resting flush at y = 0..2 (survives LOD1 step=2)
-      fillBox(point, sx - 2, 0, ankleZ - 1, sx + 2, 2, ankleZ + 3, (x, y, z) => {
-        if (Math.abs(x - sx) === 2 && (z === ankleZ - 1 || z === ankleZ + 3)) return null;
-        if (y === 0) return PAL.pawPad;
-        return PAL.creamBelly;
-      });
+    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 11, -16], [hx - 6, 4, -22], [hx + 6, 14, -10], ({ limb }) => {
+      limb([
+        { x: hx, y: 12, z: -16, rxLat: 2.8, rxMed: 2.8, rFront: 3.0, rBack: 3.2 },
+        { x: hx, y: 8, z: -15.2, rxLat: 2.7, rxMed: 2.7, rFront: 2.8, rBack: 2.9 },
+        { x: hx, y: 4, z: -14.5, rxLat: 2.8, rxMed: 2.8, rFront: 2.8, rBack: 3.0 },
+      ], () => ({ color: cream, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`leg_B${side}_paw`, `leg_B${side}_lower`, [hx, 4, -14.5], [hx - 6, 0, -20], [hx + 6, 6, -8], ({ point }) => {
+      for (let x = -3; x <= 3; x++) {
+        for (let z = -3; z <= 4; z++) {
+          if (x * x / 10 + z * z / 17 <= 1) {
+            for (let y = 0; y <= 4; y++) point(hx + x, y, -14 + z, y === 0 ? padDark : cream, y === 0 ? 'hide' : 'fur');
+          }
+        }
+      }
     });
   }
 
   const handle = rigHandle.complete();
-  handle.motionFit = MOTION_FIT;
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return handle;
+  handle.groundOffsetY = 0;
+  handle.eyeSockets = eyeSocketsOut;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  return _w7bAttachContracts(handle);
 }
 
 function _w7b_orig_createInstance(ctx = {}) {

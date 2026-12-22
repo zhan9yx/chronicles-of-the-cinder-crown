@@ -26,6 +26,18 @@ import {
 } from '../../../../contracts/validators.js';
 import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  loftAnatomical,
+  loftAnatomicalPlug,
+  sculptOptionBLateralEyes,
+  sculptQuadrupedHoof,
+  sculptQuadrupedLimb,
+  sweepTransportTube,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   axialProfile,
@@ -188,7 +200,7 @@ function _w8aWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c6_mhe_frosthorn_stag';
 export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
-const VOXEL_SIZE_M = 0.024; // 2.4cm per voxel (~1.4m shoulder, ~2.2m antler crown)
+const VOXEL_SIZE_M = 0.014; // 2.4cm per voxel (~1.4m shoulder, ~2.2m antler crown)
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
 
@@ -282,7 +294,6 @@ export const FROSTHORN_MOTION_PROFILE = Object.freeze({
   attackStyle: 'antler_gore',
   emergentActions: Object.freeze(['antler_display', 'ruminate_cud', 'hoof_paw_ground', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
   anatomicalPreset: 'ungulate',
-  bendSign: 1,
   eyeProfile: EYE_PROFILE,
 });
 
@@ -340,25 +351,25 @@ export const FROSTHORN_MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.024]),
+      at: Object.freeze([0, -10 * VOXEL_SIZE_M, 0.024]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.024]),
+      at: Object.freeze([0, -10 * VOXEL_SIZE_M, 0.024]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.024]),
+      at: Object.freeze([0, -10 * VOXEL_SIZE_M, 0.024]),
       ...FIT_FRAME,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.024]),
+      at: Object.freeze([0, -10 * VOXEL_SIZE_M, 0.024]),
       ...FIT_FRAME,
     }),
   ]),
@@ -471,424 +482,181 @@ const CREATURE_META = Object.freeze({
  * ========================================================================== */
 
 function _w8aOrig_buildVisual(ctx = {}) {
-  const jawHinge = [0, 56, 30];
-  const mouth = oralSculpt(STAG_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 57,
-    tip: 47,
-    baleen: false,
-    skin: shadeStagHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+  const vs = VOXEL_SIZE_M;
+  const rigHandle = rig(ASSET_ID, vs, 'quadruped', ctx, {
     lodStep: 2,
-    oral: { ...mouth.meta, back: 33, tip: 41 },
-    limits: FROSTHORN_JOINT_LIMITS,
     motionFit: ctx.motionFit ?? FROSTHORN_MOTION_FIT,
-    motionProfile: ctx.motionProfile ?? FROSTHORN_MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? FROSTHORN_AVAILABLE_ACTIONS,
-    solve(n, t, clip) {
-      const isCharge = clip === 'attack' || clip === 'attack_charge';
-      const isRoar = clip === 'special' || clip === 'roar';
-
-      // Dramatic antler-gore charge lowering frost antlers forward
-      if (isCharge && n.name === 'neck_0') {
-        n.rotation.x = 0.42 + 0.08 * Math.sin(t * 7.0);
-      }
-      if (isCharge && n.name === 'neck_1') {
-        n.rotation.x = 0.36 + 0.06 * Math.sin(t * 7.0);
-      }
-      if (isCharge && n.name === 'head') {
-        n.rotation.x = 0.25;
-      }
-
-      // Boreal frost-breath roar rearing head high
-      if (isRoar && n.name === 'neck_0') {
-        n.rotation.x = -0.24 + 0.06 * Math.sin(t * 4.5);
-      }
-      if (isRoar && n.name === 'head') {
-        n.rotation.x = -0.22 + 0.08 * Math.sin(t * 4.5);
-      }
-      if (isRoar && n.name === 'jaw') {
-        n.rotation.x = 0.36 * Math.max(0, Math.sin(t * 4.5));
-      }
-
-      // Alert ear & frost-white tail motion
-      if (n.name === 'ear_L' || n.name === 'ear_R') {
-        const s = n.name === 'ear_L' ? -1 : 1;
-        n.rotation.z = s * (isCharge ? -0.25 : 0.08 * Math.sin(t * 3.0 + s));
-      }
-      if (n.name === 'tail_0') {
-        n.rotation.x = clip === 'run' || isCharge ? 0.35 : 0.08 * Math.sin(t * 2.5);
-      }
-    },
+    motionProfile: { ...FROSTHORN_MOTION_PROFILE, attackStyle: 'hoof_kick' },
+    availableActions: FROSTHORN_AVAILABLE_ACTIONS,
   });
 
-  const part = sculptor(rigHandle);
-  const partEye = (name, parent, pivot, lo, hi, fn) =>
-    rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
-      const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
-      const setMat = (x, y, z, col, mat) => {
-        const c = typeof col === 'function' ? col(x, y, z) : col;
-        const ix = Math.round(x) - lo[0];
-        const iy = Math.round(y) - lo[1];
-        const iz = Math.round(z) - lo[2];
-        if (ix >= 0 && iy >= 0 && iz >= 0 && ix <= hi[0] - lo[0] && iy <= hi[1] - lo[1] && iz <= hi[2] - lo[2]) {
-          if (!c) g.clear(ix, iy, iz);
-          else g.set(ix, iy, iz, c, mat);
-        }
-      };
-      rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
-    });
+  const slate = 0x5c6e7e;
+  const slateLight = 0x8ca2b5;
+  const slateDeep = 0x394652;
+  const frostWhite = 0xdcebf5;
+  const iceMid = 0x6ec3e8;
+  const iceGlow = 0x9be6ff;
+  const hoofFrost = 0x26323d;
 
-  // --------------------------------------------------------------------------
-  // 1. AXIAL BODY CHAIN: tail_0 <- pelvis -> torso -> neck_0 -> neck_1
-  // --------------------------------------------------------------------------
-  const axialSpecs = [
-    { name: 'pelvis', parent: 'root', pivot: -16, from: -24, to: -7, plugDir: 0 },
-    { name: 'tail_0', parent: 'pelvis', pivot: -24, from: -33, to: -24, plugDir: 1, isTail: true },
-    { name: 'torso', parent: 'pelvis', pivot: -7, from: -7, to: 14, plugDir: -1 },
-    { name: 'neck_0', parent: 'torso', pivot: 14, from: 14, to: 22, plugDir: -1 },
-    { name: 'neck_1', parent: 'neck_0', pivot: 22, from: 22, to: 29, plugDir: -1 },
-  ];
+  const frostProf = anatomicalProfile([
+    { z: -40, cy: 76, rx: 6.4, ryTop: 8.6, ryBot: 9.4, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -29, cy: 78, rx: 14.2, ryTop: 18.2, ryBot: 19.8, ...ANATOMY_STATIONS.muscular_croup, croupGroove: 0.20 },
+    { z: -12, cy: 76, rx: 14.8, ryTop: 18.8, ryBot: 21.0, ...ANATOMY_STATIONS.tucked_flank, flankFlat: 0.40 },
+    { z: 7, cy: 75, rx: 15.8, ryTop: 21.2, ryBot: 23.2, ...ANATOMY_STATIONS.deep_ribcage, flankFlat: 0.44 },
+    { z: 22, cy: 77, rx: 14.8, ryTop: 23.6, ryBot: 22.0, ...ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.28 },
+    { z: 36, cy: 77, rx: 8.8, ryTop: 13.4, ryBot: 14.6, ...ANATOMY_STATIONS.chest_keel },
+  ]);
 
-  for (const { name, parent, pivot, from, to, plugDir, isTail } of axialSpecs) {
-    const plug = plugDir !== 0 ? loftSocketPlug(STAG_SECTIONS, pivot, plugDir, 0.36, 2) : null;
-    const zLo = evenLo(Math.min(from, plug ? plug.from : from) - 2);
-    const zHi = Math.max(to, plug ? plug.to : to) + 2;
-    const [py] = STAG_SECTIONS(pivot);
-
-    part(
-      name,
-      parent,
-      [0, Math.round(py), pivot],
-      [evenLo(-14), evenLo(24), zLo],
-      [14, 66, zHi],
-      ({ loft, rod }) => {
-        plug?.draw(loft, isTail ? PAL.maneSnow : PAL.underCore);
-        if (parent !== 'root') {
-          const [cy, w, h] = STAG_SECTIONS(pivot);
-          const hubR = Math.max(2.0, Math.min(w, h) - 0.8);
-          const dir = isTail ? 1 : -1;
-          const pZ = Math.max(-33, Math.min(48, pivot + dir * 3));
-          const [pCy] = STAG_SECTIONS(pZ);
-          rod(
-            [
-              [0, cy, pivot, hubR],
-              [0, pCy, pZ, hubR * 0.9],
-            ],
-            isTail ? PAL.maneSnow : PAL.underCore
-          );
-        }
-
-        loft(STAG_SECTIONS, from, to, (x, y, z, v) => {
-          if (isTail) {
-            // Frost-white tufted short boreal stag tail with dark dorsal streak
-            return v >= 0.45 && Math.abs(x) <= 1 ? PAL.coatDeep : PAL.maneSnow;
-          }
-          return shadeStagBody(x, y, z, v);
-        });
-
-        // Thick sculpted hoarfrost chest & shoulder mane tufts on torso
-        if (name === 'torso') {
-          for (const mx of [-6, -3, 0, 3, 6]) {
-            rod(
-              [
-                [mx, 34.0, 12.0, 3.0],
-                [mx * 0.85, 29.0, 14.5, 2.4],
-                [mx * 0.7, 26.5, 13.0, 1.8],
-              ],
-              (x, y) => (y <= 29 ? PAL.maneIceTint : PAL.maneSnow)
-            );
-          }
-        }
-      }
-    );
-  }
-
-  // --------------------------------------------------------------------------
-  // 2. HEAD: Boreal Elder Stag Skull, Glowing Ice Eyes & Upper Muzzle
-  // --------------------------------------------------------------------------
-  const headPlug = loftSocketPlug(STAG_SECTIONS, 29, -1, 0.36, 2);
-  partEye(
-    'head',
-    'neck_1',
-    [0, 57, 29],
-    [evenLo(-12), evenLo(48), evenLo(Math.min(24, headPlug.from))],
-    [12, 72, 50],
-    ({ point, loft, rod }, setMat) => {
-      const isOral = (c) => c === mouth.meta.throat || c === PAL.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
-      headPlug.draw(loft, PAL.coatSlate);
-
-      loft(STAG_SECTIONS, 29, 48, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 47) {
-          const c = mouth.upper(x, y, z, v, u, depth);
-          if (c == null) return null;
-          return isOral(c) ? shadeStagHead(x, y, z) : c;
-        }
-        return shadeStagHead(x, y, z);
-      });
-
-      mouth.dentition({ point }, true);
-
-      // Interior-only throat bulkhead at z = 30 enclosed strictly inside slate skull/neck (zero maroon collar)
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 54; y <= 58; y++) point(x, y, 30, mouth.meta.throat);
-        point(x, 53, 30, PAL.coatSlate);
-      }
-      for (const s of [-1, 1]) {
-        for (let y = 53; y <= 58; y++) point(s * 3, y, 30, PAL.coatSlate);
-      }
-      // Vaulted interior palate (z = 35..38) enclosed inside thicker stag muzzle cheeks
-      for (let z = 35; z <= 38; z++) {
-        for (let x = -2; x <= 2; x++) {
-          const ax = Math.abs(x);
-          const yRoof = ax === 0 ? 59 : ax === 1 ? 57 : 56;
-          for (let y = 50; y < yRoof; y++) setMat(x, y, z, 0, 0);
-          if (ax === 0) {
-            point(0, yRoof, z, PAL.palate);
-            point(0, yRoof + 1, z, shadeStagHead(0, yRoof + 1, z));
-          } else {
-            for (let y = yRoof; y <= 59; y++) point(x, y, z, shadeStagHead(x, y, z));
-          }
-        }
-      }
-      for (let z = 39; z <= 41; z++) {
-        point(0, 59, z, shadeStagHead(0, 59, z));
-      }
-
-      // Alert pointed ears folded onto head (keeps drawCalls <= 24)
-      for (const s of [-1, 1]) {
-        rod(
-          [
-            [s * 4.2, 63.0, 30.0, 1.8],
-            [s * 7.8, 66.5, 28.5, 1.5],
-            [s * 10.2, 69.5, 27.5, 0.9],
-          ],
-          (x, y, z) => (z >= 29 && y >= 65 ? PAL.earInner : PAL.coatSlate)
-        );
-      }
-
-      // Luminous ice-blue boreal stag eyes recessed behind orbital eyelid rim (Option B)
-      for (const s of [-1, 1]) {
-        for (let y = 58; y <= 62; y++) {
-          for (let z = 35; z <= 38; z++) {
-            const isCore = y >= 59 && y <= 61 && z >= 36 && z <= 37;
-            if (isCore) {
-              setMat(s * 5, y, z, 0, 0);
-              const col = (y === 61 && z === 36) ? PAL.eyeGlint
-                : (y === 60 && z === 37 ? PAL.eyeCore : PAL.eyeIceGlow);
-              setMat(s * 4, y, z, col, 'eye_cornea');
-            } else if (y === 62 || y === 58 || z === 35 || z === 38) {
-              setMat(s * 4, y, z, PAL.coatSlate, 'eyelid_skin');
-              setMat(s * 5, y, z, PAL.coatSlate, 'eyelid_skin');
-            }
-          }
-        }
-      }
-    }
-  );
-
-  // --------------------------------------------------------------------------
-  // 3. JAW: Articulated Lower Jaw (`oralSculpt.lower` + condyle)
-  // --------------------------------------------------------------------------
-  partEye(
-    'jaw',
-    'head',
-    jawHinge,
-    [evenLo(-8), evenLo(50), evenLo(26)],
-    [8, 60, 49],
-    ({ point, loft, rod }, setMat) => {
-      const isOral = (c) => c === mouth.meta.throat || c === PAL.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
-      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-1.491, 56, 30, 2.25], [1.491, 56, 30, 2.25]], PAL.coatSlate);
-      loft(STAG_SECTIONS, jawHinge[2], 47, (x, y, z, v, u, depth) => {
-        const c = mouth.lower(x, y, z, v, u, depth);
-        if (c == null) return null;
-        return isOral(c) ? shadeStagHead(x, y, z) : c;
-      });
-      mouth.dentition({ point }, false);
-      // Interior-only cupped tongue trough (z = 35..38) strictly enclosed by stag chin & lower jaw walls
-      for (let z = 35; z <= 38; z++) {
-        for (let x = -2; x <= 2; x++) {
-          const ax = Math.abs(x);
-          const yTop = ax === 0 ? 54 : ax === 1 ? 55 : 57;
-          for (let y = yTop + 1; y <= 60; y++) setMat(x, y, z, 0, 0);
-          point(x, 53, z, PAL.coatSlate);
-          if (ax === 0) {
-            point(0, yTop, z, PAL.tongue);
-          } else {
-            for (let y = 54; y <= yTop; y++) point(x, y, z, shadeStagHead(x, y, z));
-          }
-        }
-      }
-      for (let z = 39; z <= 41; z++) {
-        point(0, 54, z, PAL.coatSlate);
-      }
-    }
-  );
-
-  // 4. Alert pointed ears are sculpted onto `head` above to keep draw calls <= 24.
-
-  // --------------------------------------------------------------------------
-  // 5. MAJESTIC MULTI-BRANCHED CRYSTALLINE FROST ANTLERS (`antler_L`, `antler_R`)
-  // --------------------------------------------------------------------------
-  const shadeCrystalAntler = (x, y, z) => {
-    if (y <= 67) return PAL.iceBaseBone;
-    if (y >= 86 || Math.abs(x) >= 22) return PAL.iceBright;
-    return (Math.abs(x + y + z) % 3 === 0) ? PAL.iceDeep : PAL.iceCore;
+  const frostShade = (x, y, z, vNorm) => {
+    const ax = Math.abs(x);
+    if (z <= -33 && y >= 66 && y <= 84 && ax <= 5.8) return { color: frostWhite, mat: 'fur' };
+    if (vNorm > 0.68 && ax <= 2.4) return { color: frostWhite, mat: 'fur' };
+    if (vNorm < -0.46) return { color: slateLight, mat: 'fur' };
+    const f = coatFlowRelief(x, y, z, 0.50, 0.16, 97);
+    if (f > 0.26) return { color: frostWhite, mat: 'fur' };
+    if (f > 0.04) return { color: slateLight, mat: 'fur' };
+    if (f < -0.24) return { color: slateDeep, mat: 'fur' };
+    return { color: slate, mat: 'fur' };
   };
 
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    part(
-      `antler_${side}`,
-      'head',
-      [s * 3, 64, 33],
-      [evenLo(s < 0 ? -30 : 0), evenLo(62), evenLo(16)],
-      [s < 0 ? 0 : 30, 96, 48],
-      ({ rod }) => {
-        // Main sweeping crystalline beam rising outward, back, and high into a regal crown
-        rod(
-          [
-            [s * 3.0, 64.0, 33.0, 2.2],
-            [s * 9.5, 70.5, 31.0, 1.9],
-            [s * 17.5, 78.5, 27.5, 1.65],
-            [s * 24.0, 86.5, 25.0, 1.3],
-            [s * 26.5, 92.5, 24.0, 0.9],
-          ],
-          shadeCrystalAntler
-        );
-        // Forward-thrusting crystal brow tine (weaponized for antler charge)
-        rod(
-          [
-            [s * 7.5, 68.5, 32.0, 1.5],
-            [s * 10.5, 72.0, 38.5, 1.25],
-            [s * 11.5, 76.5, 44.0, 0.85],
-          ],
-          shadeCrystalAntler
-        );
-        // Mid bez/trez crystal tine sweeping forward-upward
-        rod(
-          [
-            [s * 14.5, 75.5, 29.0, 1.45],
-            [s * 17.5, 82.0, 34.5, 1.15],
-            [s * 18.5, 88.5, 38.0, 0.85],
-          ],
-          shadeCrystalAntler
-        );
-        // Rear upper royal crown fork
-        rod(
-          [
-            [s * 20.5, 82.0, 26.5, 1.35],
-            [s * 23.0, 88.0, 21.0, 1.05],
-            [s * 22.0, 93.0, 18.5, 0.8],
-          ],
-          shadeCrystalAntler
-        );
-        // Inner crown spike
-        rod(
-          [
-            [s * 18.5, 80.0, 27.0, 1.2],
-            [s * 14.5, 87.5, 26.5, 0.9],
-          ],
-          shadeCrystalAntler
-        );
-      }
-    );
+  const bone = createAnatomicalSculptor(rigHandle);
+  const HEAD_PIVOT = [0, 112, 46];
+  const EYE_X_ABS = 5.1;
+  const EYE_Y = 113;
+  const EYE_Z = 53;
+
+  bone('torso', 'root', [0, 76, 0], [-22, 46, -48], [22, 112, 44], ({ loft }) => {
+    loft(frostProf, -40, 36, frostShade, { capStart: true, capEnd: true });
+  });
+
+  // Heavy frosted winter ruff neck
+  bone('neck_0', 'torso', [0, 79, 26], [-14, 64, 16], [14, 118, 52], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 79, z: 25, rx: 10.6, ryTop: 14.0, ryBot: 14.2, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 90, z: 32, rx: 8.6, ryTop: 11.2, ryBot: 10.8, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 102, z: 40, rx: 6.8, ryTop: 8.4, ryBot: 8.0, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 112, z: 46, rx: 5.5, ryTop: 6.4, ryBot: 6.0, ...ANATOMY_STATIONS.head_cranium },
+    ], (x, y, z, vNorm) => ({
+      color: vNorm < -0.28 || (y < 94 && Math.abs(x) > 6) ? frostWhite : (vNorm > 0.65 ? slateLight : slate),
+      mat: 'fur',
+    }), { capStart: true, capEnd: true });
+  });
+
+  let builtSockets = EYE_SOCKETS;
+  bone('head', 'neck_0', HEAD_PIVOT, [-11, 98, 42], [11, 124, 68], ({ sweep, point, clear }) => {
+    sweep([
+      { x: 0, y: 112, z: 45, rx: 5.6, ryTop: 6.2, ryBot: 6.0, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 111, z: 52, rx: 5.7, ryTop: 6.2, ryBot: 6.2, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 108, z: 59, rx: 3.9, ryTop: 4.3, ryBot: 3.9, ...ANATOMY_STATIONS.head_muzzle },
+      { x: 0, y: 106, z: 64, rx: 2.9, ryTop: 3.1, ryBot: 2.8, ...ANATOMY_STATIONS.head_muzzle },
+    ], (x, y, z, vNorm) => ({
+      color: z >= 63 ? 0x1a232b : (vNorm < -0.40 ? frostWhite : (vNorm > 0.50 ? slateLight : slate)),
+      mat: z >= 63 ? 'hide' : 'fur',
+    }), { capStart: true, capEnd: 'dome' });
+    builtSockets = sculptOptionBLateralEyes({
+      point, clear, headPivot: HEAD_PIVOT, voxelSize: vs,
+      eyeXAbs: EYE_X_ABS, eyeY: EYE_Y, eyeZ: EYE_Z, bone: 'head',
+      halfLenZ: 2, halfH: 1, pupilShape: 'HorizontalRect',
+      irisHex: 0x2c89c9, irisBrightHex: 0x8be2ff, pupilHex: 0x0c131c,
+      scleraHex: 0xe6f2f8, catchlightHex: 0xffffff, eyelidHex: slateDeep, browHex: frostWhite, nocturnal: true,
+    });
+  });
+
+  bone('jaw', 'head', [0, 106, 51], [-5, 100, 48], [5, 109, 65], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 106.5, z: 50, rx: 3.7, ryTop: 1.9, ryBot: 2.3 },
+      { x: 0, y: 105.0, z: 57, rx: 2.8, ryTop: 1.5, ryBot: 1.8 },
+      { x: 0, y: 104.0, z: 63, rx: 2.2, ryTop: 1.3, ryBot: 1.5 },
+    ], (x, y, z) => ({ color: z >= 61 ? 0x1a232b : frostWhite, mat: z >= 61 ? 'hide' : 'fur' }), { capStart: true, capEnd: 'dome' });
+  });
+
+  // Glacial crystalline ice-blue 8-point crown antlers
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    bone(`ear_${tag}`, 'head', [s * 4.2, 116, 46], [s < 0 ? -14 : 2, 114, 41], [s < 0 ? -2 : 14, 128, 50], ({ sweep }) => {
+      sweep([
+        { x: s * 4.2, y: 115, z: 46, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+        { x: s * 7.4, y: 120, z: 45, rx: 2.1, ryTop: 1.8, ryBot: 1.6 },
+        { x: s * 9.5, y: 125, z: 44, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+      ], (x, y, z) => ({ color: z > 45.2 ? frostWhite : slateDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+    });
+    bone(`antler_${tag}`, 'head', [s * 2.5, 118, 49], [s < 0 ? -32 : 0, 116, 30], [s < 0 ? 0 : 32, 160, 62], ({ sweep }) => {
+      sweep([
+        { x: s * 2.5, y: 117, z: 49, rx: 1.5, ryTop: 1.5, ryBot: 1.5 },
+        { x: s * 7.8, y: 126, z: 44, rx: 1.4, ryTop: 1.4, ryBot: 1.4 },
+        { x: s * 14.0, y: 138, z: 42, rx: 1.2, ryTop: 1.2, ryBot: 1.2 },
+        { x: s * 18.8, y: 150, z: 44, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+        { x: s * 20.0, y: 156, z: 47, rx: 0.7, ryTop: 0.7, ryBot: 0.7 },
+      ], (x, y) => ({ color: y > 144 ? iceGlow : iceMid, mat: 'horn' }), { capStart: true, capEnd: 'dome' });
+      sweep([{ x: s * 6.2, y: 124, z: 45, rx: 1.1, ryTop: 1.1, ryBot: 1.1 }, { x: s * 8.4, y: 131, z: 54, rx: 0.7, ryTop: 0.7, ryBot: 0.7 }], () => ({ color: iceGlow, mat: 'horn' }), { capStart: true, capEnd: 'dome' });
+      sweep([{ x: s * 11.0, y: 132, z: 43, rx: 1.0, ryTop: 1.0, ryBot: 1.0 }, { x: s * 15.8, y: 139, z: 50, rx: 0.7, ryTop: 0.7, ryBot: 0.7 }], () => ({ color: iceGlow, mat: 'horn' }), { capStart: true, capEnd: 'dome' });
+      sweep([{ x: s * 15.5, y: 141, z: 42, rx: 0.9, ryTop: 0.9, ryBot: 0.9 }, { x: s * 22.8, y: 147, z: 38, rx: 0.7, ryTop: 0.7, ryBot: 0.7 }], () => ({ color: iceGlow, mat: 'horn' }), { capStart: true, capEnd: 'dome' });
+    });
   }
 
-  // --------------------------------------------------------------------------
-  // 6. FOUR TALL UNGULATE LEGS & CLOVEN OBSIDIAN HOOVES (Flush at y = 0)
-  // --------------------------------------------------------------------------
-  const LEG_SPECS = [
-    { key: 'FL', parent: 'torso', hx: -7, hy: 31, hz: 10, kx: -7, ky: 17, kz: 11, px: -7, py: 5, pz: 11 },
-    { key: 'FR', parent: 'torso', hx: 7, hy: 31, hz: 10, kx: 7, ky: 17, kz: 11, px: 7, py: 5, pz: 11 },
-    { key: 'BL', parent: 'pelvis', hx: -7, hy: 30, hz: -16, kx: -7, ky: 17, kz: -19, px: -7, py: 5, pz: -17 },
-    { key: 'BR', parent: 'pelvis', hx: 7, hy: 30, hz: -16, kx: 7, ky: 17, kz: -19, px: 7, py: 5, pz: -17 },
-  ];
+  bone('tail_0', 'torso', [0, 77, -39], [-5, 62, -48], [5, 81, -36], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 77, z: -38, rx: 2.6, ryTop: 2.6, ryBot: 2.6 },
+      { x: 0, y: 70, z: -43, rx: 2.9, ryTop: 2.3, ryBot: 2.7 },
+      { x: 0, y: 64, z: -44, rx: 2.1, ryTop: 1.8, ryBot: 2.1 },
+    ], (x, y, z) => ({ color: z > -41.5 ? frostWhite : slateDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+  });
 
-  for (const lg of LEG_SPECS) {
-    const isFront = lg.key.startsWith('F');
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const fx = s * 9.0;
+    const hx = s * 9.4;
+    bone(`leg_F${side}_upper`, 'torso', [fx, 66, 23], [fx - 10, 26, 12], [fx + 10, 84, 34], ({ limb }) => {
+      limb([
+        { x: fx, y: 78, z: 21, rxLat: 5.8, rxMed: 6.0, rFront: 7.6, rBack: 7.2 },
+        { x: fx, y: 60, z: 23, rxLat: 5.2, rxMed: 5.2, rFront: 6.4, rBack: 6.6 },
+        { x: fx, y: 42, z: 22, rxLat: 4.5, rxMed: 4.4, rFront: 5.0, rBack: 5.4 },
+        { x: fx, y: 28, z: 23, rxLat: 4.0, rxMed: 3.9, rFront: 4.2, rBack: 4.4 },
+      ], (x, y, z, vNorm) => (y < 38 ? { color: slateDeep, mat: 'fur' } : frostShade(x, y, z, vNorm)), { sideSign: s });
+    });
+    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 28, 23], [fx - 8, 8, 15], [fx + 8, 32, 32], ({ limb }) => {
+      limb([
+        { x: fx, y: 29, z: 23, rxLat: 4.0, rxMed: 3.9, rFront: 4.2, rBack: 4.4 },
+        { x: fx, y: 19, z: 23, rxLat: 3.8, rxMed: 3.8, rFront: 3.9, rBack: 4.1 },
+        { x: fx, y: 10, z: 23.5, rxLat: 4.1, rxMed: 4.1, rFront: 4.1, rBack: 4.3 },
+      ], () => ({ color: slateDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`hoof_F${side}`, `leg_F${side}_lower`, [fx, 10, 23.5], [fx - 8, 0, 15], [fx + 8, 13, 33], ({ hoof }) => {
+      hoof({
+        cx: fx, cz: 23.5, fetlockY: 10, pasternR: 3.7, hoofRadiusX: 4.2, hoofLenBack: 4.1, hoofLenFront: 4.9,
+        hoofHeight: 6, pasternFwd: 1.5, cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: true, sideSign: s,
+        colors: { pastern: slateDeep, coronet: 0x628099, hoofRim: 0x3b4e5e, hoofMid: hoofFrost, hoofDark: 0x162028, fetlockHair: frostWhite },
+      });
+    });
 
-    part(
-      `leg_${lg.key}_upper`,
-      lg.parent,
-      [lg.hx, lg.hy, lg.hz],
-      [evenLo(lg.hx - 5), evenLo(lg.ky - 2), evenLo(Math.min(lg.hz, lg.kz) - 5)],
-      [lg.hx + 5, lg.hy + 6, Math.max(lg.hz, lg.kz) + 5],
-      ({ rod }) => {
-        rod(
-          [
-            [lg.hx, lg.hy + 2.0, lg.hz, isFront ? 3.5 : 4.2],
-            [lg.kx, lg.ky, lg.kz, isFront ? 2.3 : 2.5],
-          ],
-          (x, y) => (y >= 24 ? PAL.coatSlate : PAL.legSlate)
-        );
-      }
-    );
-
-    part(
-      `leg_${lg.key}_lower`,
-      `leg_${lg.key}_upper`,
-      [lg.kx, lg.ky, lg.kz],
-      [evenLo(lg.kx - 4), evenLo(3), evenLo(Math.min(lg.kz, lg.pz) - 4)],
-      [lg.kx + 4, lg.ky + 3, Math.max(lg.kz, lg.pz) + 4],
-      ({ rod }) => {
-        rod(
-          [
-            [lg.kx, lg.ky, lg.kz, 2.2],
-            [lg.px, lg.py, lg.pz, 1.85],
-          ],
-          (x, y) => (y <= 8 ? PAL.fetlockFrost : PAL.legSlate)
-        );
-      }
-    );
-
-    // Cloven obsidian ungulate hoof strictly flush at y = 0..2
-    part(
-      `hoof_${lg.key}`,
-      `leg_${lg.key}_lower`,
-      [lg.px, lg.py, lg.pz],
-      [evenLo(lg.px - 4), 0, evenLo(lg.pz - 4)],
-      [lg.px + 4, 7, lg.pz + 6],
-      ({ point, rod }) => {
-        rod(
-          [
-            [lg.px, lg.py, lg.pz, 1.85],
-            [lg.px, 2.5, lg.pz + 0.5, 2.0],
-          ],
-          (x, y) => (y >= 4 ? PAL.fetlockFrost : PAL.hoofRim)
-        );
-        // Cloven split hoof grounded at y = 0..2
-        for (let dz = -1; dz <= 3; dz++) {
-          for (let dx = -2; dx <= 2; dx++) {
-            if (dx === 0 && dz >= 2) continue; // cloven front cleft
-            const col = dz === 3 ? PAL.hoofObsidian : PAL.hoofRim;
-            point(lg.px + dx, 0, lg.pz + dz, PAL.hoofObsidian);
-            point(lg.px + dx, 1, lg.pz + dz, col);
-            if (Math.abs(dx) <= 1 && dz <= 2) {
-              point(lg.px + dx, 2, lg.pz + dz, PAL.hoofRim);
-            }
-          }
-        }
-      }
-    );
+    bone(`leg_B${side}_upper`, 'torso', [hx, 68, -24], [hx - 11, 26, -44], [hx + 11, 88, -11], ({ limb }) => {
+      limb([
+        { x: hx, y: 80, z: -23, rxLat: 6.6, rxMed: 6.8, rFront: 9.0, rBack: 8.6 },
+        { x: hx, y: 62, z: -27, rxLat: 5.7, rxMed: 5.7, rFront: 7.4, rBack: 7.4 },
+        { x: hx, y: 44, z: -33, rxLat: 4.8, rxMed: 4.6, rFront: 5.4, rBack: 6.0 },
+        { x: hx, y: 29, z: -31, rxLat: 4.0, rxMed: 3.9, rFront: 4.3, rBack: 4.5 },
+      ], (x, y, z, vNorm) => (y < 38 ? { color: slateDeep, mat: 'fur' } : frostShade(x, y, z, vNorm)), { sideSign: s });
+    });
+    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 29, -31], [hx - 8, 8, -39], [hx + 8, 33, -22], ({ limb }) => {
+      limb([
+        { x: hx, y: 30, z: -31, rxLat: 4.0, rxMed: 3.9, rFront: 4.2, rBack: 4.5 },
+        { x: hx, y: 19, z: -29.5, rxLat: 3.8, rxMed: 3.8, rFront: 3.9, rBack: 4.1 },
+        { x: hx, y: 10, z: -28.8, rxLat: 4.1, rxMed: 4.1, rFront: 4.1, rBack: 4.3 },
+      ], () => ({ color: slateDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`hoof_B${side}`, `leg_B${side}_lower`, [hx, 10, -28.8], [hx - 8, 0, -38], [hx + 8, 13, -20], ({ hoof }) => {
+      hoof({
+        cx: hx, cz: -28.8, fetlockY: 10, pasternR: 3.7, hoofRadiusX: 4.2, hoofLenBack: 4.1, hoofLenFront: 4.9,
+        hoofHeight: 6, pasternFwd: 1.5, cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: true, sideSign: s,
+        colors: { pastern: slateDeep, coronet: 0x628099, hoofRim: 0x3b4e5e, hoofMid: hoofFrost, hoofDark: 0x162028, fetlockHair: frostWhite },
+      });
+    });
   }
 
   const handle = rigHandle.complete();
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return handle;
+  handle.groundOffsetY = 0;
+  handle.eyeSockets = builtSockets;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  return _w8aAttachContracts(handle);
 }
 
 function _w8aOrig_build(ctx = {}) {

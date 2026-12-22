@@ -2320,6 +2320,13 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_it_relic_unyielding_bastion_iron_seal: Object.freeze({ mod: _p45Mod4, vs: 0.008, span: Object.freeze([48, 38, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.164, y: 0.0, z: -0.1 }), max: Object.freeze({ x: 0.164, y: 0.296, z: 0.1 }) }) }),
   c3_it_furn_wolfpelt_bunk_alcove_bed: Object.freeze({ mod: _w8aMod0, vs: 0.024, span: Object.freeze([72, 94, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -0.864, y: 0, z: -0.96 }), max: Object.freeze({ x: 0.864, y: 2.256, z: 0.96 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave9cV2Pack } from '../../wardrobe/wave9c_v2/wire.js';
+import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c3_it_garment_frostwolf_collar_greatcoat.js';
+import * as _w9cMod1 from '../../wardrobe/wave9c_v2/c3_it_garment_ironthorn_brigandine_greaves.js';
+const _WAVE9C_V2_OVERRIDES = Object.freeze({
+  c3_it_garment_frostwolf_collar_greatcoat: _w9cMod0,
+  c3_it_garment_ironthorn_brigandine_greaves: _w9cMod1,
+});
+export const pack = applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES);
 
 export default pack;

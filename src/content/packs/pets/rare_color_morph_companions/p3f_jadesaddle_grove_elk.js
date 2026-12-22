@@ -21,6 +21,18 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  loftAnatomical,
+  loftAnatomicalPlug,
+  sculptOptionBLateralEyes,
+  sculptQuadrupedHoof,
+  sculptQuadrupedLimb,
+  sweepTransportTube,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
@@ -186,7 +198,7 @@ function _w8aWrapAssetEntry(entry) {
 export const ASSET_ID = 'c9_pet_jadesaddle_grove_elk';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c9_rare_color_morph_companions';
-export const VOXEL_SIZE = 0.022;
+export const VOXEL_SIZE = 0.014;
 
 export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: false, nightGlow: 0.16, moodTint: Object.freeze([0.70, 0.33, 0.04]) });
 const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
@@ -282,28 +294,28 @@ export const motionFit = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -11 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -11 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -11 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
+      at: Object.freeze([0, -11 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
       up: UP_VEC,
       forward: FWD_VEC,
     }),
@@ -484,370 +496,190 @@ function buildJointLimits() {
 }
 
 function buildElkRig(id = ASSET_ID, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const rigCtx = { ...ctx, lodLevel };
-
-  // Articulated elk mouth with herbivore molars & tongue via oralSculpt
-  const hinge = [0, 64, 46];
-  const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge,
-    lip: (z) => Math.round(64.0 - Math.max(0, z - 46) * 0.42),
-    tip: 66,
-    skin: shadeElkHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  const torsoPlug = loftSocketPlug(TRUNK_PROFILE, -2, -1, 0.26, 3);
-  const neck0Plug = loftSocketPlug(NECK_PROFILE, 22, -1, 0.36, 3);
-  const neck1Plug = loftSocketPlug(NECK_PROFILE, 34, -1, 0.36, 3);
-  const headPlug = loftSocketPlug(HEAD_PROFILE, 42, -1, 0.4, 3);
-  const tail0Plug = loftSocketPlug(TAIL_PROFILE, -30, 1, 0.36, 2);
-  const tail1Plug = loftSocketPlug(TAIL_PROFILE, -34, 1, 0.4, 2);
-
-  const model = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
-    oral: mouth.meta,
-    limits: buildJointLimits(),
-    motionFit,
-    motionProfile,
-    availableActions,
+  const vs = VOXEL_SIZE;
+  const model = rig(id, vs, 'quadruped', ctx, {
     lodStep: 2,
+    motionFit: ctx.motionFit ?? motionFit,
+    motionProfile: { ...motionProfile, attackStyle: 'hoof_kick' },
+    availableActions,
   });
 
-  const part = sculptor(model);
+  const elkMain = 0x7c6e4b;
+  const elkLight = 0x9b8e67;
+  const elkDeep = 0x4c422a;
+  const maneBuff = 0xd6caa8;
+  const jadeSaddle = 0x207a5f;
+  const goldTrim = 0xdab048;
+  const antlerBone = 0xb59f7a;
+  const antlerTip = 0xeadec3;
+  const hoofDark = 0x1d1b16;
 
-  // 1. PELVIS (moss-brown dappled hindquarters with silver-cream rump patch, z = -32..0)
-  part('pelvis', 'root', [0, 51, -16], [-14, 36, -34], [14, 66, 2], (draw) => {
-    draw.loft(TRUNK_PROFILE, -32, 0, shadeElkCoat);
-  });
+  const elkProf = anatomicalProfile([
+    { z: -44, cy: 82, rx: 6.8, ryTop: 9.4, ryBot: 10.2, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -32, cy: 84, rx: 15.2, ryTop: 19.8, ryBot: 21.4, ...ANATOMY_STATIONS.muscular_croup, croupGroove: 0.22 },
+    { z: -14, cy: 82, rx: 16.0, ryTop: 20.6, ryBot: 23.0, ...ANATOMY_STATIONS.tucked_flank, flankFlat: 0.44 },
+    { z: 6, cy: 81, rx: 17.0, ryTop: 22.8, ryBot: 25.0, ...ANATOMY_STATIONS.deep_ribcage, flankFlat: 0.48 },
+    { z: 24, cy: 84, rx: 15.8, ryTop: 26.2, ryBot: 23.6, ...ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.28 },
+    { z: 38, cy: 83, rx: 9.6, ryTop: 14.4, ryBot: 15.4, ...ANATOMY_STATIONS.chest_keel },
+  ]);
 
-  // 2. TORSO (athletic ribcage + emerald-green embossed gold-trimmed woodland riding saddle & herb satchel)
-  part('torso', 'pelvis', [0, 51, -2], [-17, 36, torsoPlug.from - 1], [17, 72, 30], (draw) => {
-    torsoPlug.draw(draw.loft, () => PAL.coatMoss);
-    draw.loft(TRUNK_PROFILE, -2, 28, shadeElkCoat);
-
-    // Emerald-green embossed gold-trimmed leather woodland riding saddle (z = -11..+11)
-    for (let z = -11; z <= 11; z++) {
-      const [yc, rx, ry] = TRUNK_PROFILE(z);
-      for (let x = -13; x <= 13; x++) {
-        const normX = x / Math.max(1, rx);
-        if (Math.abs(normX) > 0.94) continue;
-        const ySurf = Math.round(yc + ry * Math.sqrt(Math.max(0.03, 1 - normX * normX)));
-        const ax = Math.abs(x);
-        const isBorder = Math.abs(z) >= 10 || ax >= 11;
-        const isFiligree = !isBorder && ((x + z) % 4 === 0 || (x - z) % 4 === 0) && ax >= 4;
-        const col = isBorder
-          ? (x + z) % 2 === 0
-            ? PAL.goldHighlight
-            : PAL.saddleGold
-          : isFiligree
-            ? PAL.saddleBright
-            : ax <= 5
-              ? PAL.saddleDeep
-              : PAL.saddleJade;
-        draw.point(x, ySurf + 1, z, col);
-        if (ax <= 7 && Math.abs(z) <= 8) {
-          draw.point(x, ySurf + 2, z, Math.abs(z) === 8 ? PAL.saddleGold : PAL.saddleJade);
-        }
-      }
-      // Leather girth strap & embossed emerald side flaps
-      for (const s of [-1, 1]) {
-        const xFlap = Math.round(s * (rx + 0.5));
-        if (z >= -6 && z <= 6) {
-          for (let y = 44; y <= 55; y++) {
-            const isRim = y === 44 || Math.abs(z) === 6;
-            const isGoldLeaf = y === 49 && Math.abs(z) <= 2;
-            draw.point(xFlap, y, z, isRim ? PAL.saddleGold : isGoldLeaf ? PAL.goldHighlight : PAL.saddleJade);
-          }
-        }
-        // Leather girth cinch belt (z = 1..3)
-        if (z >= 1 && z <= 3) {
-          for (let y = 39; y <= 44; y++) {
-            draw.point(xFlap, y, z, y === 42 && z === 2 ? PAL.goldHighlight : PAL.strapBrown);
-          }
-        }
-      }
+  const elkShade = (x, y, z, vNorm) => {
+    const ax = Math.abs(x);
+    if (z >= -12 && z <= 14 && y >= 82 && ax >= 7) {
+      if (z <= -10 || z >= 12 || y <= 85) return { color: goldTrim, mat: 'brass' };
+      return { color: jadeSaddle, mat: 'fabric' };
     }
-    // High sculpted woodland-leaf pommel (z = 8..9) and cantle (z = -9..-8) with gold trim
-    for (let x = -5; x <= 5; x++) {
-      const arch = Math.round(3.0 * (1 - (x / 6) * (x / 6)));
-      for (let dy = 0; dy <= arch; dy++) {
-        const col = dy === arch ? PAL.goldHighlight : PAL.saddleDeep;
-        draw.point(x, 66 + dy, 9, col);
-        draw.point(x, 65 + dy, -9, col);
+    if (z <= -36 && y >= 72 && y <= 90 && ax <= 6.2) return { color: maneBuff, mat: 'fur' };
+    if (vNorm < -0.50) return { color: elkDeep, mat: 'fur' };
+    const f = coatFlowRelief(x, y, z, 0.50, 0.14, 109);
+    if (f > 0.25) return { color: elkLight, mat: 'fur' };
+    if (f < -0.24) return { color: elkDeep, mat: 'fur' };
+    return { color: elkMain, mat: 'fur' };
+  };
+
+  const bone = createAnatomicalSculptor(model);
+  const HEAD_PIVOT = [0, 118, 49];
+  const EYE_X_ABS = 5.4;
+  const EYE_Y = 119;
+  const EYE_Z = 56;
+
+  bone('torso', 'root', [0, 82, 0], [-23, 50, -52], [23, 120, 47], ({ loft, point }) => {
+    loft(elkProf, -44, 38, elkShade, { capStart: true, capEnd: true });
+    for (let x = -7; x <= 7; x++) {
+      for (let h = 0; h <= 3; h++) {
+        point(x, 105 + h, -10, 0x3b2a19, 'leather');
+        point(x, 104 + h, 11, 0x3b2a19, 'leather');
       }
-    }
-    // Small woven emerald herb-satchel strapped behind saddle on right flank
-    for (let z = -14; z <= -9; z++) {
-      for (let y = 49; y <= 55; y++) {
-        for (let dx = 0; dx <= 2; dx++) {
-          const isBuckle = y === 53 && z === -11 && dx === 2;
-          draw.point(13 + dx, y, z, isBuckle ? PAL.goldHighlight : y === 55 ? PAL.strapBrown : PAL.saddleDeep);
-        }
-      }
+      point(x, 109, -10, goldTrim, 'brass');
     }
   });
 
-  // 3. NECK_0 (lower stately elk neck wrapped in thick fluffy pale-cream mane, z = 22..35)
-  part('neck_0', 'torso', [0, 53, 22], [-10, 40, neck0Plug.from - 1], [10, 68, 37], (draw) => {
-    neck0Plug.draw(draw.loft, () => PAL.maneCream);
-    draw.loft(NECK_PROFILE, 22, 35, shadeElkCoat);
-    // Thick fluffy pale-cream ventral chest & neck mane cascading along throat
-    draw.rod(
-      [
-        [0, 45.0, 22, 4.8],
-        [0, 47.0, 28, 4.4],
-        [0, 51.5, 34, 3.8],
-      ],
-      (x, y, z) => (hash3(x, y, z) > 0.55 ? PAL.maneBright : PAL.maneCream),
-    );
-    // Soft dorsal neck mane crest
-    draw.rod(
-      [
-        [0, 62.5, 24, 2.6],
-        [0, 65.0, 32, 2.2],
-      ],
-      () => PAL.maneShade,
-    );
+  bone('neck_0', 'torso', [0, 85, 29], [-15, 68, 18], [15, 125, 56], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 85, z: 28, rx: 11.4, ryTop: 15.0, ryBot: 15.2, ...ANATOMY_STATIONS.chest_keel },
+      { x: 0, y: 97, z: 35, rx: 9.2, ryTop: 12.0, ryBot: 11.6, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 109, z: 42, rx: 7.2, ryTop: 9.0, ryBot: 8.6, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 118, z: 49, rx: 5.8, ryTop: 6.8, ryBot: 6.4, ...ANATOMY_STATIONS.head_cranium },
+    ], (x, y, z, vNorm) => ({
+      color: vNorm < -0.25 ? maneBuff : (y < 100 ? elkDeep : elkMain),
+      mat: 'fur',
+    }), { capStart: true, capEnd: true });
   });
 
-  // 4. NECK_1 (upper elk neck with pale-cream ruff meeting the skull, z = 34..43)
-  part('neck_1', 'neck_0', [0, 58, 34], [-9, 49, neck1Plug.from - 1], [9, 73, 45], (draw) => {
-    neck1Plug.draw(draw.loft, () => PAL.maneCream);
-    draw.loft(NECK_PROFILE, 34, 43, shadeElkCoat);
-    draw.rod(
-      [
-        [0, 55.0, 36, 3.4],
-        [0, 60.0, 41, 2.8],
-      ],
-      (x, y, z) => ((y + z) % 2 === 0 ? PAL.maneBright : PAL.maneCream),
-    );
-  });
-
-  // 5. HEAD (noble elk skull, magnificent branching ivory-white giant antlers with emerald leaves & silk ribbons)
-  partMatOptB(model.bone, 'head', 'neck_1', [0, 66, 42], [-26, 52, 26], [26, 102, 70], (draw) => {
-    // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
-    draw.rod([[-6.6, 64.5, 44.0, 4.4], [6.6, 64.5, 44.0, 4.4]], () => PAL.coatMoss);
-    headPlug.draw(draw.loft, () => PAL.coatMoss);
-    const isOral = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
-    draw.loft(HEAD_PROFILE, 38, 68, (x, y, z, v, u, depth) => {
-      const c = mouth.upper(x, y, z, v, u, depth);
-      if (c == null) return null;
-      if (isOral(c) && (Math.abs(u) >= 0.55 || z >= 63)) return shadeElkHead(x, y, z, v, u);
-      return c;
+  let builtSockets = EYE_SOCKETS;
+  bone('head', 'neck_0', HEAD_PIVOT, [-11, 104, 45], [11, 130, 72], ({ sweep, point, clear }) => {
+    sweep([
+      { x: 0, y: 118, z: 48, rx: 5.8, ryTop: 6.4, ryBot: 6.2, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 117, z: 55, rx: 5.9, ryTop: 6.4, ryBot: 6.4, ...ANATOMY_STATIONS.head_cranium },
+      { x: 0, y: 114, z: 62, rx: 4.2, ryTop: 4.6, ryBot: 4.2, ...ANATOMY_STATIONS.head_muzzle },
+      { x: 0, y: 112, z: 68, rx: 3.1, ryTop: 3.3, ryBot: 2.9, ...ANATOMY_STATIONS.head_muzzle },
+    ], (x, y, z, vNorm) => ({
+      color: z >= 67 ? 0x201c17 : (vNorm < -0.42 ? maneBuff : elkMain),
+      mat: z >= 67 ? 'hide' : 'fur',
+    }), { capStart: true, capEnd: 'dome' });
+    builtSockets = sculptOptionBLateralEyes({
+      point, clear, headPivot: HEAD_PIVOT, voxelSize: vs,
+      eyeXAbs: EYE_X_ABS, eyeY: EYE_Y, eyeZ: EYE_Z, bone: 'head',
+      halfLenZ: 2, halfH: 1, pupilShape: 'HorizontalRect',
+      irisHex: 0xb45309, irisBrightHex: 0xf5a623, pupilHex: 0x101114,
+      scleraHex: 0xeae2d2, catchlightHex: 0xf9fcff, eyelidHex: elkDeep, browHex: elkDeep, nocturnal: false,
     });
-
-    // Option B locked living elk eyes at exact original coordinates (s*6..7, y=68..70, z=48..49)
-    for (const s of [-1, 1]) {
-      for (let dz = 48; dz <= 49; dz++) {
-        for (let dy = 68; dy <= 70; dy++) {
-          draw.clear(s * 7, dy, dz);
-          draw.clear(s * 8, dy, dz);
-        }
-      }
-      for (let dz = 48; dz <= 49; dz++) {
-        for (let dy = 68; dy <= 69; dy++) {
-          draw.point(s * 5, dy, dz, 0x100d0a);
-          const isGlint = dy === 69 && dz === 49;
-          const isIris = dy === 68 && dz === 49;
-          draw.point(s * 6, dy, dz, isGlint ? PAL.eyeGlint : isIris ? PAL.eyeAmber : PAL.eyeDark, 'eye_cornea');
-          draw.point(s * 7, dy, dz, isGlint ? PAL.eyeGlint : isIris ? PAL.eyeAmber : PAL.eyeDark, 'eye_cornea');
-        }
-        draw.point(s * 6, 70, dz, 0x4b5c3b, 'eyelid_skin');
-        draw.point(s * 7, 70, dz, 0x4b5c3b, 'eyelid_skin');
-        draw.point(s * 6, 71, dz, 0x3b4a2e, 'eyelid_skin');
-      }
-    }
-
-    // Magnificent branching ivory-white giant elk antlers entwined with emerald leaves & silk ribbons
-    for (const s of [-1, 1]) {
-      // Sweeping main ivory beam curving outward, backward, and soaring skyward
-      draw.rod(
-        [
-          [s * 3.5, 74.0, 43.0, 1.8],
-          [s * 9.0, 79.0, 41.0, 1.6],
-          [s * 16.0, 85.0, 37.0, 1.4],
-          [s * 21.0, 92.0, 32.0, 1.15],
-          [s * 23.0, 99.0, 29.0, 0.85],
-        ],
-        (x, y) => (y < 77 ? PAL.antlerBase : y > 92 ? PAL.antlerIvory : PAL.antlerWarm),
-      );
-      // Tine 1: Forward-curving brow tine
-      draw.rod(
-        [
-          [s * 7.0, 77.5, 41.5, 1.2],
-          [s * 9.5, 81.0, 47.0, 1.0],
-          [s * 10.5, 85.5, 50.5, 0.75],
-        ],
-        () => PAL.antlerIvory,
-      );
-      // Tine 2: Upright mid-beam bez tine
-      draw.rod(
-        [
-          [s * 13.5, 83.0, 38.5, 1.15],
-          [s * 15.5, 89.0, 42.0, 0.95],
-          [s * 16.0, 95.0, 44.0, 0.7],
-        ],
-        () => PAL.antlerIvory,
-      );
-      // Tine 3: Rear-sweeping crown fork tine
-      draw.rod(
-        [
-          [s * 18.5, 88.5, 34.5, 1.1],
-          [s * 23.0, 94.0, 37.0, 0.9],
-          [s * 24.5, 99.0, 39.0, 0.7],
-        ],
-        () => PAL.antlerIvory,
-      );
-
-      // Fresh emerald-jade woodland leaves entwined along the antler beams
-      for (const [lx, ly, lz] of [
-        [s * 10, 80, 41],
-        [s * 14, 84, 38],
-        [s * 18, 89, 34],
-        [s * 10, 83, 48],
-      ]) {
-        draw.point(lx, ly + 1, lz, PAL.leafBright);
-        draw.point(lx + s, ly, lz + 1, PAL.leafDeep);
-        draw.point(lx, ly - 1, lz - 1, PAL.leafBright);
-      }
-
-      // Fine flowing jade-and-gold silk ribbon streaming gracefully from mid-antler
-      draw.rod(
-        [
-          [s * 15.0, 84.0, 37.5, 0.75],
-          [s * 16.5, 79.0, 34.0, 0.7],
-          [s * 17.5, 73.5, 30.5, 0.65],
-        ],
-        (x, y) => (Math.round(y) % 3 === 0 ? PAL.ribbonGold : PAL.ribbonJade),
-      );
-    }
   });
 
-  // 6. JAW (articulated lower elk jaw with herbivore molars & tongue via oralSculpt)
-  part('jaw', 'head', hinge, [-9, 51, 42], [9, 68, 67], (draw) => {
-    const isOralJaw = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
-    draw.loft(HEAD_PROFILE, 45, 67, (x, y, z, v, u, depth) => {
-      const c = mouth.lower(x, y, z, v, u, depth);
-      if (c == null) return null;
-      if (isOralJaw(c) && (Math.abs(u) >= 0.55 || depth <= 1.2 || z >= 63)) return shadeElkHead(x, y, z, v, u);
-      return c;
-    });
-    for (const s of [-1, 1]) {
-      for (const zm of [54, 57, 60]) {
-        draw.point(s * 3, 57, zm, PAL.molarIvory);
-      }
-    }
+  bone('jaw', 'head', [0, 112, 54], [-5, 106, 51], [5, 115, 69], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 112.5, z: 53, rx: 3.9, ryTop: 2.0, ryBot: 2.4 },
+      { x: 0, y: 111.0, z: 60, rx: 3.0, ryTop: 1.6, ryBot: 1.9 },
+      { x: 0, y: 110.0, z: 67, rx: 2.3, ryTop: 1.3, ryBot: 1.6 },
+    ], (x, y, z) => ({ color: z >= 65 ? 0x201c17 : elkDeep, mat: z >= 65 ? 'hide' : 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
-  // 7-8. ALERT POINTED WOODLAND ELK EARS (`ear_L`, `ear_R`)
   for (const [tag, s] of [['L', -1], ['R', 1]]) {
-    const x0 = s < 0 ? -15 : 4;
-    const x1 = s < 0 ? -4 : 15;
-    part(`ear_${tag}`, 'head', [s * 6, 71, 39], [x0, 69, 35], [x1, 79, 42], (draw) => {
-      draw.rod(
-        [
-          [s * 6.0, 71.5, 39.0, 1.9],
-          [s * 10.0, 74.5, 38.2, 1.7],
-          [s * 13.2, 77.2, 37.6, 1.0],
-        ],
-        (x, y, z) => (z > 39 ? PAL.earInner : PAL.coatMoss),
-      );
+    bone(`ear_${tag}`, 'head', [s * 4.4, 122, 49], [s < 0 ? -15 : 2, 120, 44], [s < 0 ? -2 : 15, 134, 53], ({ sweep }) => {
+      sweep([
+        { x: s * 4.4, y: 121, z: 49, rx: 2.1, ryTop: 2.1, ryBot: 2.1 },
+        { x: s * 7.8, y: 126, z: 48, rx: 2.2, ryTop: 1.9, ryBot: 1.7 },
+        { x: s * 10.2, y: 131, z: 47, rx: 1.1, ryTop: 1.1, ryBot: 1.1 },
+      ], (x, y, z) => ({ color: z > 48.2 ? maneBuff : elkDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+    });
+    bone(`antler_${tag}`, 'head', [s * 2.8, 124, 52], [s < 0 ? -36 : 0, 122, 30], [s < 0 ? 0 : 36, 168, 66], ({ sweep }) => {
+      sweep([
+        { x: s * 2.8, y: 123, z: 52, rx: 1.5, ryTop: 1.5, ryBot: 1.5 },
+        { x: s * 9.5, y: 133, z: 46, rx: 1.4, ryTop: 1.4, ryBot: 1.4 },
+        { x: s * 16.5, y: 145, z: 42, rx: 1.3, ryTop: 1.3, ryBot: 1.3 },
+        { x: s * 22.0, y: 157, z: 44, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+        { x: s * 24.5, y: 164, z: 47, rx: 0.7, ryTop: 0.7, ryBot: 0.7 },
+      ], (x, y) => ({ color: y > 152 ? antlerTip : antlerBone, mat: 'bone' }), { capStart: true, capEnd: 'dome' });
+      sweep([{ x: s * 7.2, y: 130, z: 47, rx: 1.1, ryTop: 1.1, ryBot: 1.1 }, { x: s * 10.2, y: 137, z: 57, rx: 0.8, ryTop: 0.8, ryBot: 0.8 }], () => ({ color: antlerTip, mat: 'bone' }), { capStart: true, capEnd: 'dome' });
+      sweep([{ x: s * 12.8, y: 138, z: 44, rx: 1.1, ryTop: 1.1, ryBot: 1.1 }, { x: s * 18.8, y: 146, z: 52, rx: 0.8, ryTop: 0.8, ryBot: 0.8 }], () => ({ color: antlerTip, mat: 'bone' }), { capStart: true, capEnd: 'dome' });
+      sweep([{ x: s * 18.0, y: 148, z: 42, rx: 1.0, ryTop: 1.0, ryBot: 1.0 }, { x: s * 26.5, y: 155, z: 38, rx: 0.7, ryTop: 0.7, ryBot: 0.7 }], () => ({ color: antlerTip, mat: 'bone' }), { capStart: true, capEnd: 'dome' });
     });
   }
 
-  // 9-11. SHORT FLUFFY WOODLAND ELK TAIL (`tail_0` -> `tail_1` -> `tail_2`)
-  part('tail_0', 'pelvis', [0, 50, -30], [-4, 46, -36], [4, 54, tail0Plug.to + 2], (draw) => {
-    tail0Plug.draw(draw.loft, () => PAL.bellyCream);
-    draw.loft(TAIL_PROFILE, -34, -30, () => PAL.bellyCream);
+  bone('tail_0', 'torso', [0, 82, -43], [-5, 68, -52], [5, 86, -40], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 82, z: -42, rx: 2.6, ryTop: 2.6, ryBot: 2.6 },
+      { x: 0, y: 76, z: -47, rx: 2.8, ryTop: 2.2, ryBot: 2.6 },
+      { x: 0, y: 71, z: -48, rx: 2.1, ryTop: 1.8, ryBot: 2.1 },
+    ], (x, y, z) => ({ color: z > -45.5 ? maneBuff : elkDeep, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
   });
 
-  part('tail_1', 'tail_0', [0, 49, -34], [-4, 38, -44], [4, 52, tail1Plug.to + 2], (draw) => {
-    tail1Plug.draw(draw.loft, () => PAL.bellyCream);
-    draw.loft(TAIL_PROFILE, -42, -34, (x, y, z) => (z <= -38 && y < 42 ? PAL.coatDeep : PAL.bellyCream));
-  });
-
-  // 12-23. FOUR LONG ATHLETIC ELK LEGS WITH DARK CLOVEN HOOVES FLUSH AT y = 0
-  const legs = [
-    ['FL', 'torso', -1, 14, 15],
-    ['FR', 'torso', 1, 14, 15],
-    ['BL', 'pelvis', -1, -20, -21],
-    ['BR', 'pelvis', 1, -20, -21],
-  ];
-
-  for (const [idTag, parentBone, s, zHip, zFoot] of legs) {
-    const xHip = s * 9;
-    const xMin = xHip - 5;
-    const xMax = xHip + 5;
-    const zMin = Math.min(zHip, zFoot) - 5;
-    const zMax = Math.max(zHip, zFoot) + 6;
-
-    // Upper athletic stag leg (y = 22..49)
-    part(`leg_${idTag}_upper`, parentBone, [xHip, 45, zHip], [xMin, 20, zMin], [xMax, 52, zMax], (draw) => {
-      draw.rod(
-        [
-          [xHip, 49.0, zHip, 4.3],
-          [xHip, 38.0, zHip, 3.4],
-          [xHip, 29.0, zHip - 0.5, 2.7],
-          [xHip, 22.0, zFoot, 2.4],
-        ],
-        shadeElkLeg,
-      );
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const fx = s * 9.8;
+    const hx = s * 10.2;
+    bone(`leg_F${side}_upper`, 'torso', [fx, 70, 25], [fx - 11, 28, 13], [fx + 11, 90, 37], ({ limb }) => {
+      limb([
+        { x: fx, y: 84, z: 23, rxLat: 6.4, rxMed: 6.6, rFront: 8.4, rBack: 8.0 },
+        { x: fx, y: 66, z: 25, rxLat: 5.6, rxMed: 5.6, rFront: 7.0, rBack: 7.2 },
+        { x: fx, y: 46, z: 24, rxLat: 4.8, rxMed: 4.7, rFront: 5.4, rBack: 5.8 },
+        { x: fx, y: 30, z: 25, rxLat: 4.4, rxMed: 4.3, rFront: 4.6, rBack: 4.8 },
+      ], (x, y, z, vNorm) => (y < 42 ? { color: elkDeep, mat: 'fur' } : elkShade(x, y, z, vNorm)), { sideSign: s });
+    });
+    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 30, 25], [fx - 9, 9, 16], [fx + 9, 34, 34], ({ limb }) => {
+      limb([
+        { x: fx, y: 31, z: 25, rxLat: 4.4, rxMed: 4.3, rFront: 4.6, rBack: 4.8 },
+        { x: fx, y: 20, z: 25, rxLat: 4.2, rxMed: 4.2, rFront: 4.2, rBack: 4.4 },
+        { x: fx, y: 11, z: 25.5, rxLat: 4.4, rxMed: 4.4, rFront: 4.4, rBack: 4.6 },
+      ], () => ({ color: elkDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`hoof_F${side}`, `leg_F${side}_lower`, [fx, 11, 25.5], [fx - 9, 0, 16], [fx + 9, 14, 35], ({ hoof }) => {
+      hoof({
+        cx: fx, cz: 25.5, fetlockY: 11, pasternR: 4.0, hoofRadiusX: 4.5, hoofLenBack: 4.4, hoofLenFront: 5.2,
+        hoofHeight: 6, pasternFwd: 1.5, cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: true, sideSign: s,
+        colors: { pastern: elkDeep, coronet: 0x3b3322, hoofRim: 0x2d2920, hoofMid: hoofDark, hoofDark: 0x13110e, fetlockHair: elkDeep },
+      });
     });
 
-    // Lower lean powerful cannon leg (y = 5..24)
-    part(`leg_${idTag}_lower`, `leg_${idTag}_upper`, [xHip, 22, zFoot], [xMin, 4, zMin], [xMax, 26, zMax], (draw) => {
-      draw.rod(
-        [
-          [xHip, 23.5, zFoot, 2.5],
-          [xHip, 14.0, zFoot, 2.0],
-          [xHip, 6.0, zFoot, 2.2],
-        ],
-        shadeElkLeg,
-      );
+    bone(`leg_B${side}_upper`, 'torso', [hx, 72, -26], [hx - 12, 28, -46], [hx + 12, 94, -12], ({ limb }) => {
+      limb([
+        { x: hx, y: 86, z: -25, rxLat: 7.2, rxMed: 7.4, rFront: 9.8, rBack: 9.4 },
+        { x: hx, y: 66, z: -29, rxLat: 6.2, rxMed: 6.2, rFront: 8.0, rBack: 8.0 },
+        { x: hx, y: 48, z: -35, rxLat: 5.0, rxMed: 4.8, rFront: 5.8, rBack: 6.4 },
+        { x: hx, y: 31, z: -33, rxLat: 4.4, rxMed: 4.3, rFront: 4.6, rBack: 4.8 },
+      ], (x, y, z, vNorm) => (y < 42 ? { color: elkDeep, mat: 'fur' } : elkShade(x, y, z, vNorm)), { sideSign: s });
     });
-
-    // Crisp dark cloven ungulate hoof resting strictly flush at y = 0 (y = 0..7)
-    part(`hoof_${idTag}`, `leg_${idTag}_lower`, [xHip, 6, zFoot], [xMin, 0, zMin], [xMax, 8, zMax + 2], (draw) => {
-      draw.rod(
-        [
-          [xHip, 7.0, zFoot, 2.2],
-          [xHip, 4.2, zFoot + 0.5, 2.3],
-          [xHip, 2.4, zFoot + 1.0, 2.4],
-        ],
-        () => PAL.fetlockDark,
-      );
-      // Cloven twin hoof toes resting flush at y = 0
-      for (const toeS of [-1, 1]) {
-        draw.rod(
-          [
-            [xHip + toeS * 1.1, 2.8, zFoot + 0.4, 1.35],
-            [xHip + toeS * 1.2, 1.2, zFoot + 2.2, 1.3],
-            [xHip + toeS * 1.15, 0.8, zFoot + 3.2, 1.05],
-          ],
-          () => PAL.hoofDark,
-        );
-        for (let dx = -1; dx <= 1; dx++) {
-          for (let dz = -1; dz <= 3; dz++) {
-            draw.point(
-              Math.round(xHip + toeS * 1.1) + dx,
-              0,
-              zFoot + dz,
-              dz === 3 ? PAL.hoofRim : PAL.hoofDark,
-            );
-          }
-        }
-      }
+    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 31, -33], [hx - 9, 9, -42], [hx + 9, 35, -23], ({ limb }) => {
+      limb([
+        { x: hx, y: 32, z: -33, rxLat: 4.4, rxMed: 4.3, rFront: 4.6, rBack: 4.8 },
+        { x: hx, y: 20, z: -31.5, rxLat: 4.2, rxMed: 4.2, rFront: 4.2, rBack: 4.4 },
+        { x: hx, y: 11, z: -30.8, rxLat: 4.4, rxMed: 4.4, rFront: 4.4, rBack: 4.6 },
+      ], () => ({ color: elkDeep, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`hoof_B${side}`, `leg_B${side}_lower`, [hx, 11, -30.8], [hx - 9, 0, -40], [hx + 9, 14, -21], ({ hoof }) => {
+      hoof({
+        cx: hx, cz: -30.8, fetlockY: 11, pasternR: 4.0, hoofRadiusX: 4.5, hoofLenBack: 4.4, hoofLenFront: 5.2,
+        hoofHeight: 6, pasternFwd: 1.5, cloven: true, dewclaws: true, horseshoe: false, fetlockTuft: true, sideSign: s,
+        colors: { pastern: elkDeep, coronet: 0x3b3322, hoofRim: 0x2d2920, hoofMid: hoofDark, hoofDark: 0x13110e, fetlockHair: elkDeep },
+      });
     });
   }
 
   const handle = model.complete();
   handle.groundOffsetY = 0;
-  handle.lodLevel = lodLevel;
-  handle.lodStep = lodLevel >= 1 ? 2 : 1;
-  handle.availableActions = availableActions;
-  return handle;
+  handle.eyeSockets = builtSockets;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  return _w8aAttachContracts(handle);
 }
 
 function _w8aOrig_buildVisual(ctx = {}) {

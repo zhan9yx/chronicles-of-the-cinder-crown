@@ -24,6 +24,18 @@ import {
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  loftAnatomical,
+  loftAnatomicalPlug,
+  sculptOptionBLateralEyes,
+  sculptQuadrupedHoof,
+  sculptQuadrupedLimb,
+  sweepTransportTube,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import {
   axialProfile,
   sculptor,
   loftSocketPlug,
@@ -189,7 +201,7 @@ function _w7bWrapAssetEntry(entry) {
 export const ASSET_ID = 'c11_mhb_mon_frostfang_tundra_wolf';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c11_mh_ecosystem_mid_tier_beasts';
-export const VOXEL_SIZE = 0.023;
+export const VOXEL_SIZE = 0.013;
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
 
@@ -258,7 +270,6 @@ export const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(['pack_howl', 'play_bow', 'paw_lick_groom', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'canid',
-  bendSign: -1,
   eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'guard',
@@ -294,28 +305,28 @@ export const MOTION_FIT = Object.freeze({
     Object.freeze({
       id: 'FL',
       chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
-      at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'FR',
       chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
-      at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BL',
       chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
-      at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
     Object.freeze({
       id: 'BR',
       chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
-      at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
+      at: Object.freeze([0, -6 * VOXEL_SIZE, 2 * VOXEL_SIZE]),
       up: Object.freeze([0, 1, 0]),
       forward: Object.freeze([0, 0, 1]),
     }),
@@ -474,351 +485,186 @@ function buildProfiles() {
 }
 
 export function buildFrostfangTundraWolfRig(assetId = ASSET_ID, ctx = {}) {
-  const { body, head, tail } = buildProfiles();
-  const lodLevel = ctx.lodLevel ?? 0;
-  const vs = ctx.voxelSizeMeters ?? VOXEL_SIZE;
-
-  // Predatory fanged lupine jaws articulated via oralSculpt
-  const hinge = [0, 35, 29];
-  const wolfHeadSkin = (x, y, z, ny) => {
-    if (z >= 42 && y >= 35.6) return PAL.noseDark;
-    if (ny < -0.15) return evalColor(PAL.furSnow, x, y, z);
-    if (ny > 0.45) return evalColor(PAL.furSlateBack, x, y, z);
-    return evalColor(PAL.furSilverGrey, x, y, z);
-  };
-  const mouth = oralSculpt(head, {
-    hinge,
-    lip: (z) => 35.8 - 0.06 * Math.max(0, z - 29),
-    tip: 43,
-    baleen: false,
-    skin: wolfHeadSkin,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-  const isOral = (c) => c === mouth.meta.throat || c === PAL.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
-
-  const plugTorsoPelvis = loftSocketPlug(body, -6, -1, 0.24, 4);
-  const plugNeckTorso = loftSocketPlug(body, 15, -1, 0.28, 2);
-  const plugHeadNeck = loftSocketPlug(head, 22, -1, 0.3, 2);
-  const plugTailPelvis = loftSocketPlug(tail, -24, 1, 0.26, 2);
-  const plugTail1 = loftSocketPlug(tail, -35, 1, 0.26, 2);
-
-  const kernel = rig(assetId, vs, 'quadruped', ctx, {
-    oral: mouth.meta,
-    limits: WOLF_JOINT_LIMITS,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
-    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+  const vs = VOXEL_SIZE;
+  const model = rig(assetId, vs, 'quadruped', ctx, {
     lodStep: 2,
-  });
-
-
-function sculptorWithHeadMat(r) {
-  const base = sculptor(r);
-  return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, draw);
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
-      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
-        { color, material: mat, stepsPerSeg: 44 },
-      );
-      function loft(profile, start, end, shade) {
-        for (let z = start; z <= end; z++) {
-          const [cy, rx, ry] = profile(z);
-          for (let x = -Math.floor(rx); x <= rx; x++) {
-            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (color != null) point(x, y, z, color);
-            }
-          }
-        }
-      }
-      draw({ point, rod, loft, clear });
-    });
-  };
-}
-
-  const part = sculptorWithHeadMat(kernel);
-
-  // 1. Pelvis (lean muscular hindquarters & tucked loin)
-  part('pelvis', 'root', [0, 26, -15], [-10, 17, -26], [10, 36, -4], (draw) => {
-    draw.loft(body, -24, -5, shadeWolfCoat);
-  });
-
-  // 2. Torso (deep athletic chest & thick shaggy frost-blue shoulder ruff)
-  part('torso', 'pelvis', [0, 27, -6], [-12, 17, plugTorsoPelvis.from], [12, 43, 17], (draw) => {
-    plugTorsoPelvis.draw(draw.loft, evalColor(PAL.furSilverGrey, 0, 28, -6));
-    draw.loft(body, -6, 16, shadeWolfCoat);
-
-    // Swept-back shaggy frost-blue & snow-white shoulder mane tufts
-    for (let i = -2; i <= 2; i++) {
-      const mx = i * 3.4;
-      fillCapsule(
-        draw,
-        [mx, 36.5 - Math.abs(i) * 1.4, 12.5],
-        [mx * 1.15, 39.2 - Math.abs(i) * 1.6, 3.0],
-        2.5,
-        1.1,
-        i === 0 ? PAL.furSnow : PAL.maneFrostBlue,
-        10
-      );
-    }
-  });
-
-  // 3. Neck_0 (muscular upright direwolf neck wrapped in frost-blue ruff)
-  part('neck_0', 'torso', [0, 34, 16], [-10, 25, plugNeckTorso.from], [10, 46, 26], (draw) => {
-    plugNeckTorso.draw(draw.loft, evalColor(PAL.maneFrostBlue, 0, 34, 15));
-    draw.loft(body, 14, 25, (x, y, z, ny) =>
-      ny < -0.1 ? evalColor(PAL.furSnow, x, y, z) : evalColor(PAL.maneFrostBlue, x, y, z)
-    );
-    // Shaggy frost ruff spikes fanning behind ears
-    for (const s of [-1, 1]) {
-      fillCapsule(draw, [s * 5.0, 38.0, 20.0], [s * 8.4, 41.0, 14.5], 2.2, 0.9, PAL.maneFrostBlue, 8);
-    }
-  });
-
-  // 4. Head (lupine skull, tall ears, frost-crystal brow ridges, ice-cyan eyes & long ice saber fangs)
-  part('head', 'neck_0', [0, 38, 24], [-10, 30, plugHeadNeck.from], [10, 52, 46], (draw) => {
-    plugHeadNeck.draw(draw.loft, evalColor(PAL.furSilverGrey, 0, 38, 22));
-    draw.loft(head, 20, 44, (x, y, z, ny, nx, depth) => {
-      if (Math.abs(x) >= 4 && (z - 31) ** 2 + (y - 39) ** 2 <= 2.0) return null;
-      const c = mouth.upper(x, y, z, ny, nx, depth);
-      if (c == null) return null;
-      return isOral(c) ? wolfHeadSkin(x, y, z, ny) : c;
-    });
-
-    // Seal cranial neck transition behind jaw hinge in natural wolf fur
-    for (let z = hinge[2] - 3; z < hinge[2]; z++) {
-      for (let x = -3; x <= 3; x++) {
-        for (let y = hinge[1] - 2; y <= hinge[1] + 2; y++) {
-          draw.point(x, y, z, evalColor(PAL.furSilverGrey, x, y, z));
-        }
-      }
-    }
-
-    for (const s of [-1, 1]) {
-      // Tall alert pointed tundra wolf ears
-      fillCapsule(draw, [s * 4.2, 42.8, 22.8], [s * 6.4, 50.6, 21.4], 2.2, 0.75, PAL.furSlateBack, 10);
-      draw.point(s * 5, 46, 23, evalColor(PAL.earInner, s * 5, 46, 23));
-
-      // Swept crystalline ice-blue frost brow ridges above eyes
-      paintIceCrystal(draw, [s * 3.8, 41.2, 32.8], [s * 6.6, 44.6, 26.2], 1.25);
-
-      // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
-      for (const _es of [s]) {
-        for (let _ey = 38; _ey <= 40; _ey++) {
-          for (let _ez = 30; _ez <= 32; _ez++) {
-            for (let _ex = 4; _ex <= 5; _ex++) draw.clear(_es * _ex, _ey, _ez);
-            draw.point(_es * 3, _ey, _ez, 0x111014);
-          }
-          draw.point(_es * 4, _ey, 29, 0x111014);
-        }
-        for (let _ex = 4; _ex <= 5; _ex++) {
-          for (let _ez = 30; _ez <= 32; _ez++) {
-            draw.point(_es * _ex, 41, _ez, 0x566474, 'eyelid_skin');
-          }
-        }
-      }
-      // Orbital eyelid rim ('eyelid_skin') & piercing glowing ice-cyan direwolf eyes ('eye_cornea')
-      for (let z = 30; z <= 32; z++) {
-        for (let dx = 4; dx <= 5; dx++) {
-          draw.point(s * dx, 41, z, PAL.furSlateBack, 'eyelid_skin');
-          draw.point(s * dx, 37, z, PAL.furSlateBack, 'eyelid_skin');
-        }
-      }
-      fillEllipsoid(draw, s * 4.5, 39.2, 31.2, 1.2, 1.2, 1.3, PAL.eyeIceCyan, 'eye_cornea');
-      draw.point(s * 5, 39, 32, PAL.eyePupil, 'eye_cornea');
-      draw.point(s * 5, 40, 32, PAL.eyeGlint, 'eye_cornea');
-
-      // Shaggy white cheek ruffs
-      fillCapsule(draw, [s * 5.2, 36.8, 26.5], [s * 8.2, 35.4, 21.5], 2.0, 0.9, PAL.furSnow, 8);
-
-      // Signature long crystalline ice-blue frostfangs protruding from upper jaw corners!
-      paintIceCrystal(draw, [s * 2.5, 35.8, 38.6], [s * 3.0, 30.8, 40.4], 1.15);
-      // Secondary rear frost fang
-      paintIceCrystal(draw, [s * 2.9, 35.8, 34.4], [s * 3.2, 33.2, 35.2], 0.85);
-    }
-    // Interior-only throat bulkhead (z = 29, enclosed beneath snow-white throat fur at y = 32 and |x| = 3)
-    for (let x = -2; x <= 2; x++) {
-      for (let y = 33; y <= 37; y++) draw.point(x, y, 29, mouth.meta.throat);
-      draw.point(x, 32, 29, evalColor(PAL.furSnow, x, 32, 29));
-    }
-    for (const s of [-1, 1]) {
-      for (let y = 33; y <= 37; y++) draw.point(s * 3, y, 29, evalColor(PAL.furSnow, s * 3, y, 29));
-    }
-    // Vaulted interior palate (z = 36..40) enclosed under slate snout bridge (y = 39..40) and cheek walls
-    for (let z = 36; z <= 40; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = ax === 0 ? 38 : ax === 1 ? 36 : 35;
-        for (let y = 30; y < yRoof; y++) draw.clear(x, y, z);
-        if (ax === 0) {
-          draw.point(0, yRoof, z, PAL.palate);
-          draw.point(0, yRoof + 1, z, evalColor(PAL.furSlateBack, 0, yRoof + 1, z));
-        } else {
-          draw.point(x, yRoof, z, evalColor(PAL.furSilverGrey, x, yRoof, z));
-          for (let y = yRoof + 1; y <= 38; y++) draw.point(x, y, z, evalColor(PAL.furSilverGrey, x, y, z));
-        }
-      }
-    }
-    // Closed snout front nose bridge at z = 41..42 covers y = 38 while leaving y = 34..35 open airway
-    for (let z = 41; z <= 42; z++) {
-      draw.point(0, 38, z, evalColor(PAL.furSlateBack, 0, 38, z));
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 34; y <= 35; y++) draw.clear(x, y, z);
-      }
-    }
-  });
-
-  // 5. Jaw (articulated predatory lower lupine jaw with ice-blue lower canines via oralSculpt)
-  part('jaw', 'head', hinge, [-4, 31, 27], [4, 37, 43], (draw) => {
-    draw.loft(head, 28, 42, (x, y, z, ny, nx, depth) => {
-      const c = mouth.lower(x, y, z, ny, nx, depth);
-      if (c == null) return null;
-      return isOral(c) ? wolfHeadSkin(x, y, z, ny) : c;
-    });
-    for (const s of [-1, 1]) {
-      paintIceCrystal(draw, [s * 1.9, 34.6, 37.6], [s * 2.2, 36.8, 38.6], 0.75);
-    }
-    // Interior-only cupped tongue trough (z = 36..40) strictly enclosed by snow-white chin (y = 32) and jaw walls
-    for (let z = 36; z <= 40; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yTop = ax === 0 ? 33 : ax === 1 ? 34 : 36;
-        for (let y = yTop + 1; y <= 37; y++) draw.clear(x, y, z);
-        draw.point(x, 32, z, evalColor(PAL.furSnow, x, 32, z));
-        if (ax === 0) {
-          draw.point(0, yTop, z, PAL.tongue);
-        } else {
-          for (let y = 33; y <= yTop; y++) draw.point(x, y, z, evalColor(ax === 2 ? PAL.furSilverGrey : PAL.furSnow, x, y, z));
-        }
-      }
-    }
-    // Closed snow-white lower chin lip at z = 41..42 covers y = 33 in bind pose
-    for (let z = 41; z <= 42; z++) {
-      for (let x = -1; x <= 1; x++) {
-        draw.point(x, 32, z, evalColor(PAL.furSnow, x, 32, z));
-        draw.point(x, 33, z, evalColor(PAL.furSnow, x, 33, z));
-      }
-    }
-  });
-
-  // 6. Lush Bushy Frosted Plume Tail (tail_0 -> tail_1)
-  part('tail_0', 'pelvis', [0, 26, -24], [-6, 20, -37], [6, 33, plugTailPelvis.to ?? -18], (draw) => {
-    plugTailPelvis.draw(draw.loft, evalColor(PAL.furSilverGrey, 0, 26, -24));
-    draw.loft(tail, -36, -23, (x, y, z, ny) =>
-      ny > 0.3 ? evalColor(PAL.furSlateBack, x, y, z) : evalColor(PAL.furSilverGrey, x, y, z)
-    );
-  });
-
-  part('tail_1', 'tail_0', [0, 26, -35], [-6, 21, -52], [6, 35, plugTail1.to ?? -29], (draw) => {
-    plugTail1.draw(draw.loft, evalColor(PAL.maneFrostBlue, 0, 26, -35));
-    draw.loft(tail, -50, -34, (x, y, z) =>
-      z < -43 ? evalColor(PAL.furSnow, x, y, z) : evalColor(PAL.maneFrostBlue, x, y, z)
-    );
-    // Crystalline frost plume tip
-    paintIceCrystal(draw, [0, 29.0, -48.5], [0, 30.8, -51.5], 1.1);
-  });
-
-  // 7. Four Lean Athletic Digitigrade Canine Legs & Clawed Paws (strictly flush at y = 0)
-  const legSpecs = [
-    { side: 'FL', parent: 'torso', sx: evenLo(-7), sz: 9, kneeZ: 7, footZ: 10 },
-    { side: 'FR', parent: 'torso', sx: evenLo(7), sz: 9, kneeZ: 7, footZ: 10 },
-    { side: 'BL', parent: 'pelvis', sx: evenLo(-7), sz: -16, kneeZ: -20, footZ: -16 },
-    { side: 'BR', parent: 'pelvis', sx: evenLo(7), sz: -16, kneeZ: -20, footZ: -16 },
-  ];
-
-  for (const lg of legSpecs) {
-    const isFront = lg.side.startsWith('F');
-    const px = lg.sx;
-    const fz = evenLo(lg.footZ);
-
-    // Muscular shoulder/thigh
-    part(
-      `leg_${lg.side}_upper`,
-      lg.parent,
-      [px, 24, lg.sz],
-      [px - 5, 11, Math.min(lg.sz, lg.kneeZ) - 5],
-      [px + 5, 31, Math.max(lg.sz, lg.kneeZ) + 5],
-      (draw) => {
-        fillCapsule(
-          draw,
-          [px, 25.5, lg.sz],
-          [px, 13.0, lg.kneeZ],
-          isFront ? 3.8 : 4.2,
-          2.4,
-          (x, y, z) =>
-            y > 20 ? shadeWolfCoat(x, y, z, 0.2) : evalColor(PAL.furSilverGrey, x, y, z)
-        );
-      }
-    );
-
-    // Lean agile lower leg with frosty ankle feathering
-    part(
-      `leg_${lg.side}_lower`,
-      `leg_${lg.side}_upper`,
-      [px, 13, lg.kneeZ],
-      [px - 4, 2, Math.min(lg.kneeZ, fz) - 4],
-      [px + 4, 15, Math.max(lg.kneeZ, fz) + 4],
-      (draw) => {
-        fillCapsule(draw, [px, 13.0, lg.kneeZ], [px, 3.6, fz], 2.2, 1.8, (x, y, z) =>
-          y < 8 ? PAL.furSnow(x, y, z) : PAL.furSilverGrey(x, y, z)
-        );
-        // Rear frost tuft at ankle
-        fillCapsule(draw, [px, 7.0, lg.kneeZ], [px, 5.0, lg.kneeZ - 2.6], 1.2, 0.6, PAL.maneFrostBlue, 6);
-      }
-    );
-
-    // 4-toed lupine paw with obsidian claws strictly flush at y = 0 on both LOD0 and LOD1
-    part(
-      `paw_${lg.side}`,
-      `leg_${lg.side}_lower`,
-      [px, 3, fz],
-      [px - 4, 0, fz - 3],
-      [px + 4, 5, fz + 6],
-      (draw) => {
-        // Paw cushion grounded at y = 0..2
-        for (let y = 0; y <= 2; y++) {
-          for (let dx = -2; dx <= 2; dx++) {
-            for (let dz = -2; dz <= 2; dz++) {
-              const col = y === 0 ? evalColor(PAL.pawPad, px + dx, y, fz + dz) : evalColor(PAL.furSnow, px + dx, y, fz + dz);
-              draw.point(px + dx, y, fz + dz, col);
-            }
-          }
-        }
-        // 3 forward clawed toes grounded at y = 0
-        for (const tdx of [-2, 0, 2]) {
-          draw.point(px + tdx, 0, fz + 3, evalColor(PAL.furSnow, px + tdx, 0, fz + 3));
-          draw.point(px + tdx, 1, fz + 3, evalColor(PAL.furSnow, px + tdx, 1, fz + 3));
-          draw.point(px + tdx, 0, fz + 4, evalColor(PAL.clawObsidian, px + tdx, 0, fz + 4));
-          draw.point(px + tdx, 0, fz + 5, evalColor(PAL.iceFang, px + tdx, 0, fz + 5));
-        }
-      }
-    );
-  }
-
-  const handle = kernel.complete();
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return Object.assign(handle, {
-    oral: mouth.meta,
-    availableActions: AVAILABLE_ACTIONS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: MOTION_PROFILE,
-    motionFit: MOTION_FIT,
-    lodLevel,
+    availableActions: AVAILABLE_ACTIONS,
   });
+
+  const snow = 0xdfe7ef;
+  const snowWhite = 0xf4f8fc;
+  const mantle = 0x6f7f91;
+  const mantleDark = 0x4b5866;
+  const padDark = 0x22272e;
+
+  const wolfProf = anatomicalProfile([
+    { z: -34, cy: 48, rx: 5.5, ryTop: 7.4, ryBot: 7.8, ...ANATOMY_STATIONS.muscular_croup },
+    { z: -24, cy: 50, rx: 11.8, ryTop: 12.8, ryBot: 13.6, ...ANATOMY_STATIONS.muscular_croup, croupGroove: 0.16 },
+    { z: -8, cy: 48, rx: 11.6, ryTop: 12.4, ryBot: 13.2, ...ANATOMY_STATIONS.tucked_flank, flankFlat: 0.34 },
+    { z: 8, cy: 47, rx: 13.4, ryTop: 15.2, ryBot: 17.8, ...ANATOMY_STATIONS.deep_ribcage, flankFlat: 0.36 },
+    { z: 22, cy: 49, rx: 13.8, ryTop: 17.8, ryBot: 18.2, ...ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.20 },
+    { z: 32, cy: 48, rx: 9.2, ryTop: 11.2, ryBot: 12.0, ...ANATOMY_STATIONS.chest_keel },
+  ]);
+
+  const wolfShade = (x, y, z, vNorm) => {
+    const f = coatFlowRelief(x, y, z, 0.48, 0.16, 131);
+    if (vNorm > 0.42 && z < 20) return { color: f > 0.20 ? mantle : mantleDark, mat: 'fur' };
+    if (vNorm < -0.35) return { color: snowWhite, mat: 'fur' };
+    if (f > 0.24) return { color: snowWhite, mat: 'fur' };
+    if (f < -0.24) return { color: mantle, mat: 'fur' };
+    return { color: snow, mat: 'fur' };
+  };
+
+  const bone = createAnatomicalSculptor(model);
+  const HEAD_PIVOT = [0, 62, 34];
+
+  bone('torso', 'root', [0, 48, 0], [-20, 24, -40], [20, 74, 38], ({ loft }) => {
+    loft(wolfProf, -34, 32, wolfShade, { capStart: true, capEnd: true });
+  });
+
+  bone('neck_0', 'torso', [0, 52, 24], [-14, 38, 15], [14, 72, 40], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 52, z: 22, rx: 11.6, ryTop: 13.0, ryBot: 13.2 },
+      { x: 0, y: 57, z: 28, rx: 10.2, ryTop: 11.2, ryBot: 11.0 },
+      { x: 0, y: 62, z: 34, rx: 8.4, ryTop: 8.8, ryBot: 8.4 },
+    ], (x, y, z, vNorm) => ({ color: vNorm < -0.2 ? snowWhite : (vNorm > 0.55 ? mantleDark : snow), mat: 'fur' }), { capStart: true, capEnd: true });
+  });
+
+  let eyeSocketsOut = EYE_SOCKETS;
+  bone('head', 'neck_0', HEAD_PIVOT, [-12, 50, 28], [12, 74, 58], ({ sweep, point, clear }) => {
+    sweep([
+      { x: 0, y: 62, z: 33, rx: 8.6, ryTop: 8.2, ryBot: 7.8 },
+      { x: 0, y: 62, z: 39, rx: 8.4, ryTop: 8.0, ryBot: 7.6 },
+      { x: 0, y: 59, z: 47, rx: 4.8, ryTop: 4.4, ryBot: 3.8 },
+      { x: 0, y: 57, z: 54, rx: 3.2, ryTop: 3.0, ryBot: 2.5 },
+    ], (x, y, z, vNorm) => {
+      if (z >= 52) return { color: 0x1a1e24, mat: 'hide' };
+      if (vNorm < -0.30) return { color: snowWhite, mat: 'fur' };
+      return { color: vNorm > 0.50 ? mantle : snow, mat: 'fur' };
+    }, { capStart: true, capEnd: 'dome' });
+    const builtSockets = [];
+    for (const [side, s] of [['L', -1], ['R', 1]]) {
+      const ex = s * 5;
+      const ey = 63;
+      const ez = 44;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          clear(ex + dx, ey + dy, ez + 2);
+          clear(ex + dx, ey + dy, ez + 1);
+          clear(ex + dx, ey + dy, ez);
+        }
+      }
+      for (let dx = -1; dx <= 1; dx++) {
+        point(ex + dx, ey + 1, ez, 0x4b5866, 'eyelid_skin');
+        point(ex + dx, ey - 1, ez, 0x4b5866, 'eyelid_skin');
+      }
+      point(ex + s, ey, ez, 0x4b5866, 'eyelid_skin');
+      point(ex - s, ey, ez, 0x38bdf8, 'eye_cornea');
+      point(ex, ey, ez, 0x0e1014, 'eye_cornea');
+      point(ex - s, ey - 1, ez, 0xa8e8ff, 'eye_cornea');
+      point(ex, ey - 1, ez, 0x38bdf8, 'eye_cornea');
+      point(ex, ey + 1, ez, 0xf7fbff, 'eye_cornea');
+      builtSockets.push({
+        side, bone: 'head',
+        center: [+(ex * vs).toFixed(4), +((ey - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+        facing: [0, 0, 1],
+        bounds: {
+          min: [+((ex - 1) * vs).toFixed(4), +((ey - 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - 1 - HEAD_PIVOT[2]) * vs).toFixed(4)],
+          max: [+((ex + 1) * vs).toFixed(4), +((ey + 1 - HEAD_PIVOT[1]) * vs).toFixed(4), +((ez - HEAD_PIVOT[2]) * vs).toFixed(4)],
+        },
+        voxelSize: vs, pupilShape: 'VerticalSlit', irisHex: '#38bdf8', eyelidHex: '#4b5866', nocturnal: true,
+      });
+    }
+    eyeSocketsOut = builtSockets;
+  });
+
+  bone('jaw', 'head', [0, 57, 39], [-6, 51, 36], [6, 60, 54], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 57.5, z: 38, rx: 4.8, ryTop: 2.0, ryBot: 2.4 },
+      { x: 0, y: 56.2, z: 46, rx: 3.2, ryTop: 1.5, ryBot: 1.9 },
+      { x: 0, y: 55.2, z: 52, rx: 2.3, ryTop: 1.3, ryBot: 1.5 },
+    ], (x, y, z) => ({ color: z >= 50 ? 0x1a1e24 : snowWhite, mat: z >= 50 ? 'hide' : 'fur' }), { capStart: true, capEnd: 'dome' });
+  });
+
+  for (const [tag, s] of [['L', -1], ['R', 1]]) {
+    bone(`ear_${tag}`, 'head', [s * 5.2, 68, 34], [s < 0 ? -12 : 2, 66, 29], [s < 0 ? -2 : 12, 80, 39], ({ sweep }) => {
+      sweep([
+        { x: s * 5.2, y: 67, z: 34, rx: 2.5, ryTop: 2.4, ryBot: 2.4 },
+        { x: s * 6.4, y: 73, z: 34, rx: 2.0, ryTop: 1.8, ryBot: 1.6 },
+        { x: s * 6.8, y: 78, z: 34, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+      ], (x, y, z) => ({ color: z > 34.4 ? snowWhite : mantleDark, mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+    });
+  }
+
+  bone('tail_0', 'torso', [0, 50, -32], [-8, 30, -64], [8, 56, -29], ({ sweep }) => {
+    sweep([
+      { x: 0, y: 50, z: -31, rx: 3.8, ryTop: 3.8, ryBot: 3.8 },
+      { x: 0, y: 44, z: -41, rx: 5.2, ryTop: 4.8, ryBot: 4.8 },
+      { x: 0, y: 38, z: -51, rx: 4.8, ryTop: 4.4, ryBot: 4.4 },
+      { x: 0, y: 35, z: -59, rx: 2.6, ryTop: 2.5, ryBot: 2.5 },
+    ], (x, y, z, vNorm) => ({ color: z <= -54 ? mantleDark : (vNorm > 0.4 ? mantle : snowWhite), mat: 'fur' }), { capStart: true, capEnd: 'dome' });
+  });
+
+  for (const [side, s] of [['L', -1], ['R', 1]]) {
+    const fx = s * 8.4;
+    const hx = s * 8.8;
+    bone(`leg_F${side}_upper`, 'torso', [fx, 40, 20], [fx - 9, 16, 10], [fx + 9, 54, 30], ({ limb }) => {
+      limb([
+        { x: fx, y: 50, z: 18, rxLat: 5.2, rxMed: 5.2, rFront: 6.4, rBack: 6.2 },
+        { x: fx, y: 34, z: 20, rxLat: 4.5, rxMed: 4.5, rFront: 5.2, rBack: 5.4 },
+        { x: fx, y: 18, z: 20, rxLat: 3.9, rxMed: 3.9, rFront: 4.2, rBack: 4.4 },
+      ], (x, y, z, vNorm) => wolfShade(x, y, z, vNorm), { sideSign: s });
+    });
+    bone(`leg_F${side}_lower`, `leg_F${side}_upper`, [fx, 18, 20], [fx - 8, 5, 12], [fx + 8, 21, 28], ({ limb }) => {
+      limb([
+        { x: fx, y: 19, z: 20, rxLat: 3.9, rxMed: 3.9, rFront: 4.2, rBack: 4.4 },
+        { x: fx, y: 12, z: 20, rxLat: 3.8, rxMed: 3.8, rFront: 3.9, rBack: 4.1 },
+        { x: fx, y: 6, z: 20.5, rxLat: 4.0, rxMed: 4.0, rFront: 4.0, rBack: 4.2 },
+      ], () => ({ color: snowWhite, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`paw_F${side}`, `leg_F${side}_lower`, [fx, 6, 20.5], [fx - 8, 0, 12], [fx + 8, 8, 30], ({ point }) => {
+      for (let x = -4; x <= 4; x++) {
+        for (let z = -4; z <= 6; z++) {
+          if (x * x / 18 + z * z / 32 <= 1) {
+            for (let y = 0; y <= 6; y++) point(fx + x, y, 21 + z, y === 0 ? padDark : snowWhite, y === 0 ? 'hide' : 'fur');
+          }
+        }
+      }
+    });
+
+    bone(`leg_B${side}_upper`, 'torso', [hx, 42, -20], [hx - 10, 16, -38], [hx + 10, 56, -8], ({ limb }) => {
+      limb([
+        { x: hx, y: 52, z: -19, rxLat: 6.0, rxMed: 6.0, rFront: 7.8, rBack: 7.4 },
+        { x: hx, y: 34, z: -24, rxLat: 4.8, rxMed: 4.8, rFront: 6.0, rBack: 6.0 },
+        { x: hx, y: 18, z: -26, rxLat: 4.0, rxMed: 4.0, rFront: 4.4, rBack: 4.6 },
+      ], (x, y, z, vNorm) => wolfShade(x, y, z, vNorm), { sideSign: s });
+    });
+    bone(`leg_B${side}_lower`, `leg_B${side}_upper`, [hx, 18, -26], [hx - 8, 5, -34], [hx + 8, 21, -17], ({ limb }) => {
+      limb([
+        { x: hx, y: 19, z: -26, rxLat: 4.0, rxMed: 4.0, rFront: 4.4, rBack: 4.6 },
+        { x: hx, y: 12, z: -24.5, rxLat: 3.8, rxMed: 3.8, rFront: 3.9, rBack: 4.1 },
+        { x: hx, y: 6, z: -23.5, rxLat: 4.0, rxMed: 4.0, rFront: 4.0, rBack: 4.2 },
+      ], () => ({ color: snowWhite, mat: 'fur' }), { sideSign: s, capStart: true, capEnd: true });
+    });
+    bone(`paw_B${side}`, `leg_B${side}_lower`, [hx, 6, -23.5], [hx - 8, 0, -32], [hx + 8, 8, -14], ({ point }) => {
+      for (let x = -4; x <= 4; x++) {
+        for (let z = -4; z <= 6; z++) {
+          if (x * x / 18 + z * z / 32 <= 1) {
+            for (let y = 0; y <= 6; y++) point(hx + x, y, -23 + z, y === 0 ? padDark : snowWhite, y === 0 ? 'hide' : 'fur');
+          }
+        }
+      }
+    });
+  }
+
+  const handle = model.complete();
+  handle.groundOffsetY = 0;
+  handle.eyeSockets = eyeSocketsOut;
+  handle.expressionSpec = EXPRESSION_SPEC;
+  handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  return _w7bAttachContracts(handle);
 }
 
 function _w7b_orig_buildVisual(ctx = {}) {
