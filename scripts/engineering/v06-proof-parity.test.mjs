@@ -238,9 +238,10 @@ test('Generated WebGL2 shader pipeline injects aerial haze BEFORE tonemapping_fr
   assert.equal(html.includes('0x6d9cd2'), false, 'Legacy cool directional fill light color must be removed');
   assert.equal(html.includes('vec3(0.42, 0.48, -0.77)'), false, 'Hardcoded opposite envMap sunD must be removed');
 
-  // Horizon silhouettes, foliage cards, and instanced GLBs all cast shadows
-  assert.ok(html.includes("if (kind === 'horizon_v5' || am.category === 'horizon')"), 'Horizon material branch present');
-  assert.ok(html.includes('im.castShadow = true;'), 'Instanced meshes & foliage cards must cast shadows');
+  // Horizon silhouettes, foliage cards, and instanced GLBs route through v0.7 resolveProofMaterial
+  assert.ok(html.includes("if (resolved.kind === 'horizon_v5')"), 'Horizon material branch present');
+  assert.ok(html.includes('im.castShadow = castShadow;'), 'Foliage cards honor resolveProofMaterial castShadow contract');
+  assert.ok(html.includes('im.castShadow = batchCast;'), 'Instanced GLB batches honor explicit castShadow contract');
 
   // Honest provenance tag present in HTML
   assert.ok(html.includes('WebGL2 Reconstruction (Chromium)'));

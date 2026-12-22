@@ -21,7 +21,28 @@ extends RefCounted
 ##   across subsequent weather ticks (`0` tier clobbers, `0` conflicting overwrites).
 
 const SCHEMA_VERSION: String = "seed_lighting_frame_v1"
+const CALIBRATION_SCHEMA_VERSION: String = "seed_lighting_calibration_v07_v1"
+const CALIBRATION_CONFIG_PATH: String = "res://data/lighting_calibration_v07.json"
 const WRITER_ID: String = "SeedLightingFrame"
+
+const CALIBRATION_PRESET_IDS: Array[String] = [
+	"A_crisp_daylight",
+	"B_warm_sun_cool_sky",
+	"C_soft_overcast_wet_stone",
+]
+
+const ABLATION_PROFILE_IDS: Array[String] = [
+	"sun_sky_base",
+	"plus_shadows",
+	"plus_ssao_ao",
+	"plus_ssil_sdfgi_volfog",
+]
+
+const SHADOW_EXPERIMENT_IDS: Array[String] = [
+	"240m",
+	"420m",
+	"600m",
+]
 
 const DEFAULT_PRESET_ID: String = "sundown_golden"
 const DEFAULT_HERO_TIME_OF_DAY_H: float = 16.5
@@ -168,6 +189,8 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 	"Low": {
 		"quality_tier": "Low",
 		"directional_shadow_size": 1024,
+		"directional_atlas_16_bits": false,
+		"positional_shadow_atlas_size": 1024,
 		"directional_shadow_max_distance_m": 120.0,
 		"directional_shadow_splits": 1,
 		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL,
@@ -179,6 +202,7 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 		"shadow_bias": 0.035,
 		"shadow_normal_bias": 1.4,
 		"shadow_blur": 1.0,
+		"shadow_pancake_size": 20.0,
 		"shadow_soft_quality": 0,
 		"volumetric_fog_enabled": false,
 		"volumetric_fog_density_scale": 0.80,
@@ -220,6 +244,8 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 	"Medium": {
 		"quality_tier": "Medium",
 		"directional_shadow_size": 2048,
+		"directional_atlas_16_bits": true,
+		"positional_shadow_atlas_size": 2048,
 		"directional_shadow_max_distance_m": 260.0,
 		"directional_shadow_splits": 2,
 		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
@@ -231,6 +257,7 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 		"shadow_bias": 0.03,
 		"shadow_normal_bias": 1.3,
 		"shadow_blur": 1.1,
+		"shadow_pancake_size": 22.0,
 		"shadow_soft_quality": 1,
 		"volumetric_fog_enabled": true,
 		"volumetric_fog_density_scale": 0.88,
@@ -272,6 +299,8 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 	"High": {
 		"quality_tier": "High",
 		"directional_shadow_size": 4096,
+		"directional_atlas_16_bits": true,
+		"positional_shadow_atlas_size": 2048,
 		"directional_shadow_max_distance_m": 600.0,
 		"directional_shadow_splits": 4,
 		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
@@ -283,6 +312,7 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 		"shadow_bias": 0.03,
 		"shadow_normal_bias": 1.2,
 		"shadow_blur": 1.2,
+		"shadow_pancake_size": 24.0,
 		"shadow_soft_quality": 3,
 		"volumetric_fog_enabled": true,
 		"volumetric_fog_density_scale": 1.0,
@@ -324,6 +354,8 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 	"Ultra": {
 		"quality_tier": "Ultra",
 		"directional_shadow_size": 4096,
+		"directional_atlas_16_bits": true,
+		"positional_shadow_atlas_size": 4096,
 		"directional_shadow_max_distance_m": 900.0,
 		"directional_shadow_splits": 4,
 		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
@@ -335,6 +367,7 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 		"shadow_bias": 0.03,
 		"shadow_normal_bias": 1.2,
 		"shadow_blur": 1.2,
+		"shadow_pancake_size": 28.0,
 		"shadow_soft_quality": 4,
 		"volumetric_fog_enabled": true,
 		"volumetric_fog_density_scale": 1.12,
@@ -441,6 +474,19 @@ static var _target_states: Dictionary = {}
 static var _explicit_tick_id: int = -1
 static var _last_target_key: int = 0
 static var _global_apply_count: int = 0
+static var _calibration_config_cache: Dictionary = {}
+static var _calibration_config_cache_path: String = ""
+static var _last_sun_light_ref: WeakRef = null
+static var _last_world_env_ref: WeakRef = null
+static var _last_env_root_ref: WeakRef = null
+
+# Instance weak bindings for `capture_effective_lighting_state()` and calibrated application
+# (strictly WeakRef, NEVER strong Node/Resource references -> 0 orphan leaks).
+var _bound_sun_ref: WeakRef = null
+var _bound_env_ref: WeakRef = null
+var _bound_root_ref: WeakRef = null
+var _bound_viewport_ref: WeakRef = null
+var _bound_target_key: int = 0
 
 
 # ------------------------------------------------------------------------------
@@ -831,9 +877,12 @@ static func resolve_lighting_frame(
 			"shadow_bias": float(tier_profile["shadow_bias"]),
 			"shadow_normal_bias": float(tier_profile["shadow_normal_bias"]),
 			"shadow_blur": float(tier_profile["shadow_blur"]),
+			"shadow_pancake_size": float(tier_profile.get("shadow_pancake_size", 24.0)),
 			"shadow_mode": int(tier_profile["shadow_mode"]),
 			"shadow_splits": int(tier_profile["directional_shadow_splits"]),
 			"shadow_size": int(tier_profile["directional_shadow_size"]),
+			"directional_atlas_16_bits": bool(tier_profile.get("directional_atlas_16_bits", true)),
+			"positional_shadow_atlas_size": int(tier_profile.get("positional_shadow_atlas_size", 2048)),
 			"shadow_max_distance_m": float(tier_profile["directional_shadow_max_distance_m"]),
 			"shadow_split_1": float(tier_profile["shadow_split_1"]),
 			"shadow_split_2": float(tier_profile["shadow_split_2"]),
@@ -841,6 +890,9 @@ static func resolve_lighting_frame(
 			"shadow_blend_splits": bool(tier_profile["shadow_blend_splits"]),
 			"shadow_fade_start": float(tier_profile["shadow_fade_start"]),
 			"shadow_soft_quality": int(tier_profile["shadow_soft_quality"]),
+			"contact_shadows_enabled": norm_tier != "Low",
+			"contact_shadow_range_m": 28.0 if norm_tier == "High" else (40.0 if norm_tier == "Ultra" else (18.0 if norm_tier == "Medium" else 0.0)),
+			"contact_shadow_strength": 0.72 if norm_tier == "High" else (0.78 if norm_tier == "Ultra" else (0.55 if norm_tier == "Medium" else 0.0)),
 		},
 		"ambient": {
 			"source": Environment.AMBIENT_SOURCE_SKY,
@@ -918,6 +970,7 @@ static func resolve_lighting_frame(
 			"sdfgi_cascades": int(tier_profile["sdfgi_cascades"]),
 			"sdfgi_min_cell_size": float(tier_profile["sdfgi_min_cell_size"]),
 			"sdfgi_use_occlusion": bool(tier_profile["sdfgi_use_occlusion"]),
+			"sdfgi_read_sky_light": true,
 			"sdfgi_energy": float(tier_profile["sdfgi_energy"]),
 			"sdfgi_bounce_feedback": float(tier_profile["sdfgi_bounce_feedback"]),
 			"ssr_enabled": bool(tier_profile["ssr_enabled"]),
@@ -925,6 +978,7 @@ static func resolve_lighting_frame(
 			"ssr_fade_in": float(tier_profile["ssr_fade_in"]),
 			"ssr_fade_out": float(tier_profile["ssr_fade_out"]),
 			"ssr_depth_tolerance": float(tier_profile["ssr_depth_tolerance"]),
+			"material_ao_enabled": true,
 		},
 		"cloud_budget": {
 			"cloud_steps": int(tier_profile["cloud_steps"]),
@@ -955,9 +1009,1286 @@ static func resolve_lighting_frame(
 			"anomalous_active": anomalous_active,
 			"anomalous_mode": anomalous_mode,
 		},
+		"calibration": {
+			"schema_version": CALIBRATION_SCHEMA_VERSION,
+			"active": false,
+			"preset_id": "",
+			"base_preset_id": preset_id,
+			"ablation_profile_id": "plus_ssil_sdfgi_volfog",
+			"shadow_experiment_id": "tier_default",
+			"near_detail_band_m": [0.0, 80.0],
+			"cascade_distances_m": _compute_cascade_distances_m(
+				float(tier_profile["directional_shadow_max_distance_m"]),
+				int(tier_profile["directional_shadow_splits"]),
+				float(tier_profile["shadow_split_1"]),
+				float(tier_profile["shadow_split_2"]),
+				float(tier_profile["shadow_split_3"])
+			),
+			"contact_shadows_enabled": norm_tier != "Low",
+			"contact_shadow_range_m": 28.0 if norm_tier == "High" else (40.0 if norm_tier == "Ultra" else (18.0 if norm_tier == "Medium" else 0.0)),
+			"contact_shadow_strength": 0.72 if norm_tier == "High" else (0.78 if norm_tier == "Ultra" else (0.55 if norm_tier == "Medium" else 0.0)),
+			"material_ao_enabled": true,
+			"aerial_scatter_active": unified_aerial_active,
+			"sdfgi_override_applied": false,
+			"surface_calibration": {
+				"wetness_bias": 0.0,
+				"material_roughness_bias": 0.0,
+				"material_specular_scale": 1.0,
+			},
+			"aerial_calibration": {
+				"beta0_scale": 1.0,
+				"cerulean_tint": [0.30, 0.52, 0.88],
+			},
+		},
 	}
 	frame["frame_signature"] = _compute_frame_signature(frame)
 	return frame
+
+
+# ------------------------------------------------------------------------------
+# v0.7 Native Lighting Calibration & Ablation API (`WP-070-M`)
+# ------------------------------------------------------------------------------
+
+static func load_calibration_config(
+	path: String = CALIBRATION_CONFIG_PATH,
+	force_reload: bool = false
+) -> Dictionary:
+	var target: String = path.strip_edges()
+	if target.is_empty():
+		target = CALIBRATION_CONFIG_PATH
+	if not force_reload and not _calibration_config_cache.is_empty() and _calibration_config_cache_path == target:
+		return _calibration_config_cache.duplicate(true)
+	if not FileAccess.file_exists(target):
+		return {"ok": false, "error": "calibration_config_not_found:" + target}
+	var raw: String = FileAccess.get_file_as_string(target)
+	if raw.strip_edges().is_empty():
+		return {"ok": false, "error": "calibration_config_empty:" + target}
+	var parsed: Variant = JSON.parse_string(raw)
+	if not (parsed is Dictionary):
+		return {"ok": false, "error": "calibration_config_invalid_json:" + target}
+	var cfg: Dictionary = (parsed as Dictionary).duplicate(true)
+	cfg["ok"] = true
+	cfg["_source_path"] = target
+	_calibration_config_cache = cfg.duplicate(true)
+	_calibration_config_cache_path = target
+	return cfg
+
+
+static func get_calibration_preset_names() -> Array[String]:
+	return CALIBRATION_PRESET_IDS.duplicate()
+
+
+static func get_ablation_profile_names() -> Array[String]:
+	return ABLATION_PROFILE_IDS.duplicate()
+
+
+static func get_shadow_experiment_names() -> Array[String]:
+	return SHADOW_EXPERIMENT_IDS.duplicate()
+
+
+static func normalize_calibration_preset_id(raw_id: String) -> String:
+	var clean: String = raw_id.strip_edges().to_lower()
+	match clean:
+		"a", "a_crisp_daylight", "crisp_daylight", "preset_a":
+			return "A_crisp_daylight"
+		"b", "b_warm_sun_cool_sky", "warm_sun_cool_sky", "preset_b":
+			return "B_warm_sun_cool_sky"
+		"c", "c_soft_overcast_wet_stone", "soft_overcast_wet_stone", "preset_c":
+			return "C_soft_overcast_wet_stone"
+		_:
+			return ""
+
+
+static func normalize_ablation_profile_id(raw_id: String) -> String:
+	var clean: String = raw_id.strip_edges().to_lower()
+	match clean:
+		"sun_sky_base", "stage_1", "stage1", "base":
+			return "sun_sky_base"
+		"plus_shadows", "stage_2", "stage2", "shadows":
+			return "plus_shadows"
+		"plus_ssao_ao", "stage_3", "stage3", "ssao_ao":
+			return "plus_ssao_ao"
+		"plus_ssil_sdfgi_volfog", "stage_4", "stage4", "full", "":
+			return "plus_ssil_sdfgi_volfog"
+		_:
+			return "plus_ssil_sdfgi_volfog"
+
+
+static func normalize_shadow_experiment_id(raw_val: Variant) -> String:
+	if raw_val is int or raw_val is float:
+		var iv: int = int(round(float(raw_val)))
+		if iv == 240:
+			return "240m"
+		if iv == 420:
+			return "420m"
+		if iv == 600:
+			return "600m"
+		return ""
+	var clean: String = str(raw_val).strip_edges().to_lower()
+	match clean:
+		"240", "240m":
+			return "240m"
+		"420", "420m":
+			return "420m"
+		"600", "600m":
+			return "600m"
+		_:
+			return ""
+
+
+static func get_calibration_preset(preset_id: String, config: Dictionary = {}) -> Dictionary:
+	var norm: String = normalize_calibration_preset_id(preset_id)
+	if norm.is_empty():
+		return {}
+	var cfg: Dictionary = config if not config.is_empty() else load_calibration_config()
+	var presets: Dictionary = cfg.get("presets", {}) as Dictionary
+	if presets.has(norm) and presets[norm] is Dictionary:
+		return (presets[norm] as Dictionary).duplicate(true)
+	return {}
+
+
+static func get_ablation_profile(profile_id: String, config: Dictionary = {}) -> Dictionary:
+	var norm: String = normalize_ablation_profile_id(profile_id)
+	var cfg: Dictionary = config if not config.is_empty() else load_calibration_config()
+	var profiles: Dictionary = cfg.get("ablation_profiles", {}) as Dictionary
+	if profiles.has(norm) and profiles[norm] is Dictionary:
+		return (profiles[norm] as Dictionary).duplicate(true)
+	return {
+		"profile_id": "plus_ssil_sdfgi_volfog",
+		"stage": 4,
+		"shadow_enabled": true,
+		"contact_shadows_enabled": true,
+		"ssao_enabled": true,
+		"material_ao_enabled": true,
+		"ssil_enabled": true,
+		"sdfgi_enabled": true,
+		"volumetric_fog_enabled": true,
+		"ssr_enabled": true,
+		"aerial_scatter_enabled": true,
+	}
+
+
+static func get_reference_materials(config: Dictionary = {}) -> Dictionary:
+	var cfg: Dictionary = config if not config.is_empty() else load_calibration_config()
+	var mats: Variant = cfg.get("reference_materials", {})
+	if mats is Dictionary:
+		return (mats as Dictionary).duplicate(true)
+	return {}
+
+
+static func get_target_calibration_windows(config: Dictionary = {}) -> Dictionary:
+	var cfg: Dictionary = config if not config.is_empty() else load_calibration_config()
+	var wins: Variant = cfg.get("target_windows", {})
+	if wins is Dictionary:
+		return (wins as Dictionary).duplicate(true)
+	return {}
+
+
+## Pure deterministic v0.7 calibrated lighting frame resolver (`WP-070-M`).
+## Completely self-contained per call (reads ZERO residual state from prior presets).
+static func resolve_calibrated_frame(
+	time_hours: float,
+	weather: Dictionary = {},
+	tier: String = "High",
+	calibration: Dictionary = {}
+) -> Dictionary:
+	var cfg: Dictionary = {}
+	if calibration.has("calibration_config") and calibration["calibration_config"] is Dictionary:
+		cfg = (calibration["calibration_config"] as Dictionary).duplicate(true)
+	else:
+		cfg = load_calibration_config()
+
+	var norm_tier: String = normalize_quality_tier(tier)
+	var raw_cal_preset: String = str(calibration.get(
+		"preset_id",
+		calibration.get("preset", calibration.get("calibration_preset", ""))
+	))
+	var cal_preset_id: String = normalize_calibration_preset_id(raw_cal_preset)
+	var cal_preset: Dictionary = get_calibration_preset(cal_preset_id, cfg) if not cal_preset_id.is_empty() else {}
+	var has_cal_preset: bool = not cal_preset.is_empty()
+
+	var raw_ablation: String = str(calibration.get(
+		"ablation_profile",
+		calibration.get("ablation_profile_id", calibration.get("ablation", "plus_ssil_sdfgi_volfog"))
+	))
+	var ablation_id: String = normalize_ablation_profile_id(raw_ablation)
+	var ablation_cfg: Dictionary = get_ablation_profile(ablation_id, cfg)
+
+	# Build fresh weather copy without mutating caller state
+	var eff_weather: Dictionary = weather.duplicate(true)
+	if has_cal_preset:
+		if not eff_weather.has("weather_id") and not eff_weather.has("everyday_weather"):
+			eff_weather["weather_id"] = str(cal_preset.get("default_weather_id", "clear"))
+		if not eff_weather.has("cloud_cover") and not eff_weather.has("cloud_cover_01"):
+			eff_weather["cloud_cover"] = float(cal_preset.get("cloud_cover", 0.18))
+		if not eff_weather.has("wetness") and not eff_weather.has("wet_gloss_01"):
+			eff_weather["wetness"] = float(cal_preset.get("wetness_bias", 0.0))
+
+	var eff_time_h: float = DEFAULT_HERO_TIME_OF_DAY_H
+	if time_hours >= 0.0:
+		eff_time_h = fposmod(time_hours, 24.0)
+	elif has_cal_preset:
+		eff_time_h = float(cal_preset.get("default_time_hours", DEFAULT_HERO_TIME_OF_DAY_H))
+
+	var azimuth_deg: float = DEFAULT_SUN_AZIMUTH_DEG
+	if calibration.has("sun_azimuth_degrees"):
+		azimuth_deg = float(calibration["sun_azimuth_degrees"])
+	elif eff_weather.has("sun_azimuth_degrees"):
+		azimuth_deg = float(eff_weather["sun_azimuth_degrees"])
+	elif has_cal_preset:
+		azimuth_deg = float(cal_preset.get("sun_azimuth_deg", DEFAULT_SUN_AZIMUTH_DEG))
+
+	var want_aerial: bool = bool(ablation_cfg.get("aerial_scatter_enabled", true)) and bool(calibration.get("unified_aerial_active", true))
+	var base_opts: Dictionary = {
+		"unified_aerial_active": true,
+		"sun_azimuth_degrees": azimuth_deg,
+		"enable_volumetric_fog": bool(ablation_cfg.get("volumetric_fog_enabled", true)) and bool(calibration.get("enable_volumetric_fog", true)),
+		"temporal_reprojection_reset": bool(calibration.get("temporal_reprojection_reset", false)),
+	}
+	if has_cal_preset:
+		base_opts["preset"] = str(cal_preset.get("base_preset_id", DEFAULT_PRESET_ID))
+	elif calibration.has("base_preset") and not str(calibration["base_preset"]).strip_edges().is_empty():
+		base_opts["preset"] = str(calibration["base_preset"])
+	if calibration.has("use_physical_sky"):
+		base_opts["use_physical_sky"] = bool(calibration["use_physical_sky"])
+
+	var frame: Dictionary = resolve_lighting_frame(eff_time_h, eff_weather, norm_tier, base_opts)
+	var sun_d: Dictionary = frame["sun"] as Dictionary
+	var amb_d: Dictionary = frame["ambient"] as Dictionary
+	var sky_d: Dictionary = frame["sky"] as Dictionary
+	var tm_d: Dictionary = frame["tonemap"] as Dictionary
+	var fog_d: Dictionary = frame["fog"] as Dictionary
+	var glow_d: Dictionary = frame["glow"] as Dictionary
+	var fx_d: Dictionary = frame["post_fx"] as Dictionary
+	var metrics_d: Dictionary = frame["metrics"] as Dictionary
+	var intent_d: Dictionary = frame["intent"] as Dictionary
+
+	var anomalous_active: bool = bool(metrics_d.get("anomalous_active", false))
+
+	# 1. Apply full v0.7 calibrated preset block (complete overwrite -> 0 residual across A/B/C)
+	var wetness_bias: float = 0.0
+	var mat_roughness_bias: float = 0.0
+	var mat_specular_scale: float = 1.0
+	var aerial_beta0_scale: float = 1.0
+	var aerial_cerulean_tint: Array = [0.30, 0.52, 0.88]
+	var preset_ssao_scale: float = 1.0
+	var preset_ssil_scale: float = 1.0
+	var preset_sdfgi_scale: float = 1.0
+	var preset_ssao_light_affect: float = -1.0
+
+	if has_cal_preset and not anomalous_active:
+		var use_preset_elev: bool = (
+			not (eff_weather.has("solar_elevation_rad") and bool(eff_weather.get("has_explicit_solar_elevation", true)))
+			and (
+				time_hours < 0.0
+				or bool(calibration.get("use_preset_sun_elevation", false))
+				or absf(eff_time_h - float(cal_preset.get("default_time_hours", -999.0))) < 0.01
+			)
+		)
+		var elev_rad: float = deg_to_rad(float(cal_preset.get("sun_elevation_deg", 30.0))) if use_preset_elev else float(sun_d.get("solar_elevation_rad", compute_solar_elevation_rad_from_hour(eff_time_h)))
+		if calibration.has("sun_elevation_deg"):
+			elev_rad = deg_to_rad(clampf(float(calibration["sun_elevation_deg"]), -78.0, 78.0))
+		var sun_dir: Vector3 = compute_sun_direction(elev_rad, azimuth_deg)
+		var sun_rot_deg: Vector3 = compute_sun_rotation_degrees(elev_rad, azimuth_deg)
+
+		sun_d["direction"] = sun_dir
+		sun_d["elevation_rad"] = elev_rad
+		sun_d["elevation_deg"] = rad_to_deg(elev_rad)
+		sun_d["solar_elevation_rad"] = elev_rad
+		sun_d["azimuth_deg"] = azimuth_deg
+		sun_d["rotation_degrees"] = sun_rot_deg
+		sun_d["color"] = _extract_color(cal_preset.get("sun_color", [1.0, 0.9, 0.8]), sun_d["color"] as Color)
+		sun_d["energy"] = float(cal_preset.get("sun_energy", sun_d["energy"]))
+		sun_d["angular_distance_deg"] = float(cal_preset.get("sun_angular_distance_deg", sun_d["angular_distance_deg"]))
+		var tier_p: Dictionary = get_tier_lighting_profile(norm_tier)
+		sun_d["volumetric_fog_energy"] = float(cal_preset.get("god_ray_energy", 1.0)) if bool(tier_p["secondary_god_rays_enabled"]) else 0.0
+
+		amb_d["source"] = Environment.AMBIENT_SOURCE_SKY
+		amb_d["reflected_source"] = Environment.REFLECTION_SOURCE_SKY
+		amb_d["color"] = _extract_color(cal_preset.get("ambient_color", [0.36, 0.56, 0.84]), amb_d["color"] as Color)
+		amb_d["energy"] = float(cal_preset.get("ambient_energy", amb_d["energy"]))
+		amb_d["sky_contribution"] = float(cal_preset.get("ambient_sky_contribution", amb_d["sky_contribution"]))
+
+		sky_d["top_color"] = _extract_color(cal_preset.get("sky_top_color", [0.13, 0.30, 0.62]), sky_d["top_color"] as Color)
+		sky_d["horizon_color"] = _extract_color(cal_preset.get("sky_horizon_color", [0.85, 0.78, 0.70]), sky_d["horizon_color"] as Color)
+		sky_d["ground_bottom_color"] = _extract_color(cal_preset.get("ground_bottom_color", [0.12, 0.12, 0.12]), sky_d["ground_bottom_color"] as Color)
+		sky_d["ground_horizon_color"] = _extract_color(cal_preset.get("ground_horizon_color", [0.42, 0.42, 0.42]), sky_d["ground_horizon_color"] as Color)
+		sky_d["energy_multiplier"] = float(cal_preset.get("sky_energy_multiplier", sky_d["energy_multiplier"]))
+		sky_d["sun_angle_max"] = float(cal_preset.get("sun_angle_max", 30.0))
+		sky_d["sun_curve"] = float(cal_preset.get("sun_curve", 0.12))
+
+		var pref_tm: int = get_preferred_tonemap_mode()
+		tm_d["mode"] = pref_tm
+		tm_d["mode_name"] = get_tonemap_mode_name(pref_tm)
+		tm_d["exposure"] = float(cal_preset.get("tonemap_exposure", 1.03))
+		tm_d["white"] = float(cal_preset.get("tonemap_white", 6.0))
+		tm_d["adjustment_enabled"] = bool(cal_preset.get("adjustment_enabled", true))
+		tm_d["brightness"] = float(cal_preset.get("adjustment_brightness", 1.0))
+		tm_d["contrast"] = float(cal_preset.get("adjustment_contrast", 1.06))
+		tm_d["saturation"] = float(cal_preset.get("adjustment_saturation", 1.02))
+
+		var vf_dens: float = clampf(float(cal_preset.get("volumetric_fog_density", 0.0026)), VOLUMETRIC_FOG_DENSITY_MIN, VOLUMETRIC_FOG_DENSITY_MAX)
+		if norm_tier == "High":
+			vf_dens = minf(vf_dens, 0.0032)
+		fog_d["volumetric_fog_density"] = vf_dens
+		fog_d["volumetric_fog_albedo"] = _extract_color(cal_preset.get("volumetric_fog_albedo", [0.85, 0.88, 0.92]), fog_d["volumetric_fog_albedo"] as Color)
+		fog_d["volumetric_fog_anisotropy"] = clampf(float(cal_preset.get("volumetric_fog_anisotropy", 0.62)), 0.0, 0.85)
+		fog_d["volumetric_fog_gi_inject"] = float(cal_preset.get("volumetric_fog_gi_inject", 0.40))
+		fog_d["volumetric_fog_ambient_inject"] = float(cal_preset.get("volumetric_fog_ambient_inject", 0.18))
+		fog_d["volumetric_fog_sky_affect"] = float(cal_preset.get("volumetric_fog_sky_affect", 0.20))
+		fog_d["fog_light_color"] = fog_d["volumetric_fog_albedo"]
+
+		glow_d["bloom"] = float(cal_preset.get("glow_bloom", 0.0))
+		glow_d["hdr_threshold"] = float(cal_preset.get("glow_hdr_threshold", 1.18))
+		glow_d["intensity"] = float(cal_preset.get("glow_intensity", 0.32))
+
+		wetness_bias = clampf(float(cal_preset.get("wetness_bias", 0.0)), 0.0, 1.0)
+		mat_roughness_bias = clampf(float(cal_preset.get("material_roughness_bias", 0.0)), -0.5, 0.5)
+		mat_specular_scale = clampf(float(cal_preset.get("material_specular_scale", 1.0)), 0.25, 2.0)
+		aerial_beta0_scale = clampf(float(cal_preset.get("aerial_beta0_scale", 1.0)), 0.25, 2.5)
+		if cal_preset.get("aerial_cerulean_tint", null) is Array:
+			aerial_cerulean_tint = (cal_preset["aerial_cerulean_tint"] as Array).duplicate(true)
+		preset_ssao_scale = float(cal_preset.get("ssao_intensity_scale", 1.0))
+		preset_ssil_scale = float(cal_preset.get("ssil_intensity_scale", 1.0))
+		preset_sdfgi_scale = float(cal_preset.get("sdfgi_energy_scale", 1.0))
+		if cal_preset.has("ssao_light_affect"):
+			preset_ssao_light_affect = float(cal_preset["ssao_light_affect"])
+
+		intent_d["cloud_cover"] = clampf(float(eff_weather.get("cloud_cover", cal_preset.get("cloud_cover", 0.18))), 0.0, 1.0)
+		intent_d["wetness"] = clampf(maxf(float(eff_weather.get("wetness", 0.0)), wetness_bias), 0.0, 1.0)
+		frame["preset_id"] = cal_preset_id
+		frame["base_preset_id"] = str(cal_preset.get("base_preset_id", DEFAULT_PRESET_ID))
+	else:
+		frame["base_preset_id"] = str(frame.get("preset_id", DEFAULT_PRESET_ID))
+
+	# 2. Apply v0.7 Shadow Cascade & Indirect Calibration Matrix (0-80m focus, 4 cascades, 240/420/600m experiments)
+	var shadow_cal: Dictionary = cfg.get("shadow_calibration", {}) as Dictionary
+	var tier_overrides: Dictionary = shadow_cal.get("tier_overrides", {}) as Dictionary
+	var t_ov: Dictionary = tier_overrides.get(norm_tier, {}) as Dictionary
+	var dist_exps: Dictionary = shadow_cal.get("distance_experiments", {}) as Dictionary
+	var eff_shadow_exp_id: String = str(t_ov.get("default_experiment_id", "tier_default"))
+
+	if not t_ov.is_empty():
+		var splits_n: int = int(t_ov.get("directional_shadow_splits", sun_d["shadow_splits"]))
+		sun_d["shadow_splits"] = splits_n
+		sun_d["shadow_mode"] = _splits_to_shadow_mode(splits_n)
+		sun_d["shadow_size"] = int(t_ov.get("directional_shadow_size", sun_d["shadow_size"]))
+		sun_d["directional_atlas_16_bits"] = bool(t_ov.get("directional_atlas_16_bits", true))
+		sun_d["positional_shadow_atlas_size"] = int(t_ov.get("positional_shadow_atlas_size", sun_d.get("positional_shadow_atlas_size", 2048)))
+		sun_d["shadow_max_distance_m"] = float(t_ov.get("directional_shadow_max_distance_m", sun_d["shadow_max_distance_m"]))
+		sun_d["shadow_split_1"] = float(t_ov.get("shadow_split_1", sun_d["shadow_split_1"]))
+		sun_d["shadow_split_2"] = float(t_ov.get("shadow_split_2", sun_d["shadow_split_2"]))
+		sun_d["shadow_split_3"] = float(t_ov.get("shadow_split_3", sun_d["shadow_split_3"]))
+		sun_d["shadow_blend_splits"] = bool(t_ov.get("shadow_blend_splits", sun_d["shadow_blend_splits"]))
+		sun_d["shadow_fade_start"] = float(t_ov.get("shadow_fade_start", sun_d["shadow_fade_start"]))
+		sun_d["shadow_bias"] = float(t_ov.get("shadow_bias", sun_d["shadow_bias"]))
+		sun_d["shadow_normal_bias"] = float(t_ov.get("shadow_normal_bias", sun_d["shadow_normal_bias"]))
+		sun_d["shadow_blur"] = float(t_ov.get("shadow_blur", sun_d["shadow_blur"]))
+		sun_d["shadow_pancake_size"] = float(t_ov.get("shadow_pancake_size", 24.0))
+		sun_d["shadow_soft_quality"] = int(t_ov.get("shadow_soft_quality", sun_d["shadow_soft_quality"]))
+		sun_d["contact_shadows_enabled"] = bool(t_ov.get("contact_shadows_enabled", norm_tier != "Low"))
+		sun_d["contact_shadow_range_m"] = float(t_ov.get("contact_shadow_range_m", 0.0))
+		sun_d["contact_shadow_strength"] = float(t_ov.get("contact_shadow_strength", 0.0))
+
+		fx_d["ssao_enabled"] = bool(t_ov.get("ssao_enabled", fx_d["ssao_enabled"]))
+		fx_d["ssao_radius"] = float(t_ov.get("ssao_radius", fx_d["ssao_radius"]))
+		fx_d["ssao_intensity"] = snappedf(float(t_ov.get("ssao_intensity", fx_d["ssao_intensity"])) * preset_ssao_scale, 0.001)
+		var eff_ssao_la: float = float(t_ov.get("ssao_light_affect", 0.06))
+		if preset_ssao_light_affect >= 0.0:
+			eff_ssao_la = preset_ssao_light_affect
+		fx_d["ssao_light_affect"] = clampf(eff_ssao_la, 0.0, 0.12)
+		fx_d["ssao_ao_channel_affect"] = float(t_ov.get("ssao_ao_channel_affect", fx_d["ssao_ao_channel_affect"]))
+
+		fx_d["ssil_enabled"] = bool(t_ov.get("ssil_enabled", fx_d["ssil_enabled"]))
+		fx_d["ssil_radius"] = float(t_ov.get("ssil_radius", fx_d["ssil_radius"]))
+		fx_d["ssil_intensity"] = snappedf(float(t_ov.get("ssil_intensity", fx_d["ssil_intensity"])) * preset_ssil_scale, 0.001)
+
+		fx_d["sdfgi_enabled"] = bool(t_ov.get("sdfgi_enabled", fx_d["sdfgi_enabled"]))
+		fx_d["sdfgi_cascades"] = int(t_ov.get("sdfgi_cascades", fx_d["sdfgi_cascades"]))
+		fx_d["sdfgi_min_cell_size"] = float(t_ov.get("sdfgi_min_cell_size", fx_d["sdfgi_min_cell_size"]))
+		fx_d["sdfgi_energy"] = snappedf(float(t_ov.get("sdfgi_energy", fx_d["sdfgi_energy"])) * preset_sdfgi_scale, 0.001)
+		fx_d["sdfgi_bounce_feedback"] = float(t_ov.get("sdfgi_bounce_feedback", fx_d["sdfgi_bounce_feedback"]))
+
+	# Explicit 240m / 420m / 600m shadow distance experiment override
+	var req_shadow_exp: String = normalize_shadow_experiment_id(
+		calibration.get("shadow_experiment_id", calibration.get("shadow_distance_m", ""))
+	)
+	if not req_shadow_exp.is_empty() and dist_exps.has(req_shadow_exp):
+		var exp_d: Dictionary = dist_exps[req_shadow_exp] as Dictionary
+		var exp_dist: float = float(exp_d.get("max_distance_m", 420.0))
+		sun_d["shadow_max_distance_m"] = exp_dist
+		if int(sun_d["shadow_splits"]) >= 4:
+			sun_d["shadow_split_1"] = float(exp_d.get("shadow_split_1", sun_d["shadow_split_1"]))
+			sun_d["shadow_split_2"] = float(exp_d.get("shadow_split_2", sun_d["shadow_split_2"]))
+			sun_d["shadow_split_3"] = float(exp_d.get("shadow_split_3", sun_d["shadow_split_3"]))
+		sun_d["shadow_blend_splits"] = bool(exp_d.get("shadow_blend_splits", true))
+		sun_d["shadow_fade_start"] = float(exp_d.get("shadow_fade_start", 0.86))
+		sun_d["shadow_bias"] = float(exp_d.get("shadow_bias", sun_d["shadow_bias"]))
+		sun_d["shadow_normal_bias"] = float(exp_d.get("shadow_normal_bias", sun_d["shadow_normal_bias"]))
+		sun_d["shadow_blur"] = float(exp_d.get("shadow_blur", sun_d["shadow_blur"]))
+		sun_d["shadow_pancake_size"] = float(exp_d.get("shadow_pancake_size", sun_d["shadow_pancake_size"]))
+		eff_shadow_exp_id = req_shadow_exp
+	elif calibration.has("shadow_distance_m"):
+		var custom_dist: float = clampf(float(calibration["shadow_distance_m"]), 80.0, 1200.0)
+		sun_d["shadow_max_distance_m"] = custom_dist
+		if int(sun_d["shadow_splits"]) >= 4:
+			sun_d["shadow_split_1"] = clampf(22.0 / custom_dist, 0.02, 0.25)
+			sun_d["shadow_split_2"] = clampf(80.0 / custom_dist, sun_d["shadow_split_1"] + 0.04, 0.55)
+			sun_d["shadow_split_3"] = clampf(minf(custom_dist * 0.55, maxf(160.0, custom_dist * 0.42)) / custom_dist, sun_d["shadow_split_2"] + 0.08, 0.82)
+		eff_shadow_exp_id = "custom_%dm" % int(round(custom_dist))
+
+	# Explicit calibrated overrides (optional High SDFGI experiment, SSAO light_affect, contact shadows)
+	var sdfgi_override_applied: bool = false
+	if calibration.has("sdfgi_enabled"):
+		var want_sdfgi: bool = bool(calibration["sdfgi_enabled"])
+		var allow_opt_sdfgi: bool = bool(t_ov.get("sdfgi_optional_allowed", norm_tier in ["High", "Ultra"]))
+		if want_sdfgi and allow_opt_sdfgi:
+			fx_d["sdfgi_enabled"] = true
+			sdfgi_override_applied = true
+		elif not want_sdfgi:
+			fx_d["sdfgi_enabled"] = false
+			sdfgi_override_applied = true
+
+	if calibration.has("ssao_light_affect"):
+		fx_d["ssao_light_affect"] = clampf(float(calibration["ssao_light_affect"]), 0.0, 0.25)
+
+	if calibration.has("contact_shadows_enabled"):
+		sun_d["contact_shadows_enabled"] = bool(calibration["contact_shadows_enabled"])
+
+	# 3. Apply Ablation Profile Mask (strictly isolates stages 1..4 with zero leftover fog/FX)
+	var ab_shadows: bool = bool(ablation_cfg.get("shadow_enabled", true))
+	var ab_contact: bool = bool(ablation_cfg.get("contact_shadows_enabled", true))
+	var ab_ssao: bool = bool(ablation_cfg.get("ssao_enabled", true))
+	var ab_mat_ao: bool = bool(ablation_cfg.get("material_ao_enabled", true))
+	var ab_ssil: bool = bool(ablation_cfg.get("ssil_enabled", true))
+	var ab_sdfgi: bool = bool(ablation_cfg.get("sdfgi_enabled", true))
+	var ab_volfog: bool = bool(ablation_cfg.get("volumetric_fog_enabled", true))
+	var ab_ssr: bool = bool(ablation_cfg.get("ssr_enabled", true))
+
+	sun_d["shadow_enabled"] = ab_shadows
+	sun_d["contact_shadows_enabled"] = bool(sun_d.get("contact_shadows_enabled", false)) and ab_shadows and ab_contact
+	if not bool(sun_d["contact_shadows_enabled"]):
+		sun_d["contact_shadow_range_m"] = 0.0
+		sun_d["contact_shadow_strength"] = 0.0
+
+	fx_d["ssao_enabled"] = bool(fx_d["ssao_enabled"]) and ab_ssao
+	if not bool(fx_d["ssao_enabled"]):
+		fx_d["ssao_intensity"] = 0.0
+	fx_d["material_ao_enabled"] = ab_mat_ao
+	if not ab_mat_ao:
+		fx_d["ssao_ao_channel_affect"] = 0.0
+
+	fx_d["ssil_enabled"] = bool(fx_d["ssil_enabled"]) and ab_ssil
+	if not bool(fx_d["ssil_enabled"]):
+		fx_d["ssil_intensity"] = 0.0
+
+	fx_d["sdfgi_enabled"] = bool(fx_d["sdfgi_enabled"]) and ab_sdfgi
+	fx_d["ssr_enabled"] = bool(fx_d["ssr_enabled"]) and ab_ssr
+
+	# Keep legacy distance fog permanently OFF during v0.7 calibration/ablation (0 double fog)
+	fog_d["fog_enabled"] = false
+	fog_d["fog_density"] = 0.0
+	var final_vf_enabled: bool = bool(fog_d["volumetric_fog_enabled"]) and ab_volfog
+	fog_d["volumetric_fog_enabled"] = final_vf_enabled
+	if not final_vf_enabled:
+		fog_d["volumetric_fog_density"] = 0.0
+		fog_d["volumetric_fog_length_m"] = 0.0
+		fog_d["volumetric_fog_temporal_reprojection_enabled"] = false
+		fog_d["volumetric_fog_temporal_reprojection_amount"] = 0.0
+		sun_d["volumetric_fog_energy"] = 0.0
+
+	frame["unified_aerial_active"] = want_aerial
+
+	# 4. Enforce single-writer tonemap & exposure provenance metadata
+	tm_d["authoritative_writer"] = WRITER_ID
+	tm_d["exposure_locked_by_writer"] = WRITER_ID
+
+	# 5. Recompute deterministic metrics & calibration metadata block
+	var cascades_m: Array[float] = _compute_cascade_distances_m(
+		float(sun_d["shadow_max_distance_m"]),
+		int(sun_d["shadow_splits"]),
+		float(sun_d["shadow_split_1"]),
+		float(sun_d["shadow_split_2"]),
+		float(sun_d["shadow_split_3"])
+	)
+	var ratio: float = float(sun_d["energy"]) / maxf(float(amb_d["energy"]), 0.001)
+	var vf_d_eff: float = float(fog_d["volumetric_fog_density"])
+	var transmittance_150m: float = exp(-vf_d_eff * 150.0) if final_vf_enabled else 1.0
+	metrics_d["sun_to_ambient_ratio"] = snappedf(ratio, 0.001)
+	metrics_d["fog_transmittance_150m"] = snappedf(transmittance_150m, 0.0001)
+
+	var backend_info: Dictionary = probe_rendering_backend()
+	var ref_mats: Dictionary = get_reference_materials(cfg)
+	var target_wins: Dictionary = get_target_calibration_windows(cfg)
+
+	frame["calibration"] = {
+		"schema_version": CALIBRATION_SCHEMA_VERSION,
+		"active": true,
+		"preset_id": cal_preset_id,
+		"base_preset_id": str(frame.get("base_preset_id", DEFAULT_PRESET_ID)),
+		"ablation_profile_id": ablation_id,
+		"ablation_stage": int(ablation_cfg.get("stage", 4)),
+		"shadow_experiment_id": eff_shadow_exp_id,
+		"near_detail_band_m": [0.0, 80.0],
+		"near_detail_cascades": _count_cascades_within_m(cascades_m, 80.5),
+		"cascade_distances_m": cascades_m,
+		"contact_shadows_enabled": bool(sun_d.get("contact_shadows_enabled", false)),
+		"contact_shadow_range_m": float(sun_d.get("contact_shadow_range_m", 0.0)),
+		"contact_shadow_strength": float(sun_d.get("contact_shadow_strength", 0.0)),
+		"material_ao_enabled": ab_mat_ao,
+		"aerial_scatter_active": want_aerial,
+		"sdfgi_policy": "optional_high_default_ultra",
+		"sdfgi_override_applied": sdfgi_override_applied,
+		"surface_calibration": {
+			"wetness_bias": wetness_bias,
+			"material_roughness_bias": mat_roughness_bias,
+			"material_specular_scale": mat_specular_scale,
+		},
+		"aerial_calibration": {
+			"beta0_scale": aerial_beta0_scale,
+			"cerulean_tint": aerial_cerulean_tint,
+		},
+		"reference_materials_count": ref_mats.size(),
+		"target_windows": target_wins,
+		"visual_signoff_scope": "native_forward_plus_ready" if bool(backend_info.get("native_forward_plus_active", false)) else "parameter_state_only",
+	}
+
+	var grey_eval: Dictionary = evaluate_grey_card_response(frame, cfg)
+	metrics_d["grey_card_horizontal_lit_shadow_ratio"] = float(grey_eval.get("horizontal_lit_to_shadow_ratio", 0.0))
+	metrics_d["grey_card_normal_lit_shadow_ratio"] = float(grey_eval.get("sun_facing_lit_to_shadow_ratio", 0.0))
+
+	frame["frame_signature"] = _compute_frame_signature(frame)
+	return frame
+
+
+static func evaluate_grey_card_response(frame: Dictionary, config: Dictionary = {}) -> Dictionary:
+	var cfg: Dictionary = config if not config.is_empty() else load_calibration_config()
+	var ref_mats: Dictionary = get_reference_materials(cfg)
+	var grey_card: Dictionary = ref_mats.get("mid_grey_18_card", {}) as Dictionary
+	var rho: float = float(grey_card.get("linear_reflectance", 0.18))
+	var wins: Dictionary = get_target_calibration_windows(cfg)
+	var ratio_win: Dictionary = wins.get("lit_to_shadow_linear_luma_ratio", {"min": 3.0, "max": 8.0}) as Dictionary
+	var r_min: float = float(ratio_win.get("min", 3.0))
+	var r_max: float = float(ratio_win.get("max", 8.0))
+
+	var sun_d: Dictionary = frame.get("sun", {}) as Dictionary
+	var amb_d: Dictionary = frame.get("ambient", {}) as Dictionary
+	var sky_d: Dictionary = frame.get("sky", {}) as Dictionary
+	var sun_e: float = maxf(float(sun_d.get("energy", 0.0)), 0.0)
+	var elev_rad: float = float(sun_d.get("elevation_rad", deg_to_rad(30.0)))
+	var sin_elev: float = clampf(sin(elev_rad), 0.0, 1.0)
+	var amb_e: float = maxf(float(amb_d.get("energy", 0.45)), 0.01)
+	var sky_contrib: float = clampf(float(amb_d.get("sky_contribution", 0.75)), 0.0, 1.0)
+	var sky_mult: float = maxf(float(sky_d.get("energy_multiplier", 1.0)), 0.05)
+
+	# Open sky hemisphere irradiance for shadowed reference card (sky_vis ~ 0.85)
+	var shadow_irrad: float = amb_e * (sky_contrib * sky_mult * 0.85 + (1.0 - sky_contrib))
+	shadow_irrad = maxf(shadow_irrad, 0.01)
+	var shadow_luma: float = rho * shadow_irrad
+	var horiz_lit_luma: float = rho * (sun_e * sin_elev + shadow_irrad)
+	var normal_lit_luma: float = rho * (sun_e + shadow_irrad)
+	var horiz_ratio: float = horiz_lit_luma / maxf(shadow_luma, 1e-5)
+	var normal_ratio: float = normal_lit_luma / maxf(shadow_luma, 1e-5)
+
+	return {
+		"material_id": "mid_grey_18_card",
+		"linear_reflectance": rho,
+		"shadow_linear_luma": snappedf(shadow_luma, 0.0001),
+		"horizontal_lit_linear_luma": snappedf(horiz_lit_luma, 0.0001),
+		"sun_facing_lit_linear_luma": snappedf(normal_lit_luma, 0.0001),
+		"horizontal_lit_to_shadow_ratio": snappedf(horiz_ratio, 0.001),
+		"sun_facing_lit_to_shadow_ratio": snappedf(normal_ratio, 0.001),
+		"target_window_min": r_min,
+		"target_window_max": r_max,
+		"within_provisional_window": (horiz_ratio >= r_min and horiz_ratio <= r_max and normal_ratio >= r_min and normal_ratio <= r_max),
+		"analytical_estimate_only": true,
+		"signoff_scope": "parameter_state_only",
+	}
+
+
+static func probe_rendering_backend() -> Dictionary:
+	var ver: Dictionary = Engine.get_version_info()
+	var engine_version: String = "Godot %d.%d.%d" % [
+		int(ver.get("major", 4)),
+		int(ver.get("minor", 7)),
+		int(ver.get("patch", 0)),
+	]
+	var disp_name: String = DisplayServer.get_name()
+	var is_headless: bool = OS.has_feature("headless") or disp_name.to_lower() == "headless"
+	var rd: RenderingDevice = RenderingServer.get_rendering_device()
+
+	var rendering_method: String = ""
+	if RenderingServer.has_method("get_current_rendering_method"):
+		rendering_method = str(RenderingServer.call("get_current_rendering_method")).strip_edges()
+	if rendering_method.is_empty():
+		rendering_method = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "")).strip_edges()
+
+	var rendering_driver: String = ""
+	if RenderingServer.has_method("get_current_rendering_driver_name"):
+		rendering_driver = str(RenderingServer.call("get_current_rendering_driver_name")).strip_edges()
+
+	var gpu_device: String = "Dummy/Headless"
+	var gpu_vendor: String = "None"
+	var gpu_api_version: String = ""
+	if not is_headless and rd != null:
+		var adapter_name: String = RenderingServer.get_video_adapter_name()
+		if not adapter_name.is_empty():
+			gpu_device = adapter_name
+		var adapter_vendor: String = RenderingServer.get_video_adapter_vendor()
+		if not adapter_vendor.is_empty():
+			gpu_vendor = adapter_vendor
+		var api_ver: String = RenderingServer.get_video_adapter_api_version()
+		if not api_ver.is_empty():
+			gpu_api_version = api_ver
+
+	var driver_low: String = rendering_driver.to_lower()
+	var method_low: String = rendering_method.to_lower()
+	var is_dummy: bool = (
+		is_headless
+		or rd == null
+		or driver_low.contains("dummy")
+		or method_low == "dummy"
+	)
+	var is_forward_plus: bool = (not is_dummy) and (method_low == "forward_plus" or method_low.is_empty())
+	var backend_class: String = "godot_native_forward_plus" if is_forward_plus else (
+		"dummy_headless" if is_dummy else ("non_forward_plus_" + method_low)
+	)
+
+	return {
+		"is_headless": is_headless,
+		"display_server": disp_name,
+		"rendering_method": rendering_method if not rendering_method.is_empty() else ("dummy" if is_dummy else "forward_plus"),
+		"rendering_driver": rendering_driver if not rendering_driver.is_empty() else "dummy",
+		"has_rendering_device": rd != null,
+		"gpu_device": gpu_device,
+		"gpu_vendor": gpu_vendor,
+		"gpu_api_version": gpu_api_version,
+		"backend_class": backend_class,
+		"native_forward_plus_active": is_forward_plus,
+		"engine_version": engine_version,
+	}
+
+
+# ------------------------------------------------------------------------------
+# Instance Controller Binding & Live Effective State Readback (`WP-070-M`)
+# ------------------------------------------------------------------------------
+
+func bind_targets(
+	sun_light: DirectionalLight3D,
+	world_env: WorldEnvironment,
+	env_root: Node = null,
+	viewport: Viewport = null
+) -> void:
+	_bound_sun_ref = weakref(sun_light) if (sun_light != null and is_instance_valid(sun_light)) else null
+	_bound_env_ref = weakref(world_env) if (world_env != null and is_instance_valid(world_env)) else null
+	_bound_root_ref = weakref(env_root) if (env_root != null and is_instance_valid(env_root)) else null
+	_bound_viewport_ref = weakref(viewport) if (viewport != null and is_instance_valid(viewport)) else null
+	_bound_target_key = _resolve_target_key(world_env, sun_light)
+
+
+func unbind_targets() -> void:
+	_bound_sun_ref = null
+	_bound_env_ref = null
+	_bound_root_ref = null
+	_bound_viewport_ref = null
+	_bound_target_key = 0
+
+
+func apply_frame(frame: Dictionary, allow_calibration_transition: bool = false) -> Dictionary:
+	var sun: DirectionalLight3D = _resolve_weak_node(_bound_sun_ref) as DirectionalLight3D
+	var wenv: WorldEnvironment = _resolve_weak_node(_bound_env_ref) as WorldEnvironment
+	var root_n: Node = _resolve_weak_node(_bound_root_ref)
+	var target_key: int = _resolve_target_key(wenv, sun)
+	var state: Dictionary = _ensure_target_state(target_key)
+	var prev_flag: bool = bool(state.get("_allow_calibration_transition_this_apply", false))
+	if allow_calibration_transition:
+		state["_allow_calibration_transition_this_apply"] = true
+	var res: Dictionary = apply_lighting_frame(frame, sun, wenv, root_n)
+	state["_allow_calibration_transition_this_apply"] = prev_flag
+	if target_key != 0:
+		_bound_target_key = target_key
+	return res
+
+
+func apply_calibrated_frame(
+	time_hours: float,
+	weather: Dictionary = {},
+	tier: String = "High",
+	calibration: Dictionary = {}
+) -> Dictionary:
+	var frame: Dictionary = resolve_calibrated_frame(time_hours, weather, tier, calibration)
+	return apply_frame(frame, true)
+
+
+func enforce_single_writer_targets() -> Dictionary:
+	var sun: DirectionalLight3D = _resolve_weak_node(_bound_sun_ref) as DirectionalLight3D
+	var wenv: WorldEnvironment = _resolve_weak_node(_bound_env_ref) as WorldEnvironment
+	var root_n: Node = _resolve_weak_node(_bound_root_ref)
+	return enforce_single_writer(sun, wenv, root_n)
+
+
+## Captures ACTUAL effective live lighting state from bound DirectionalLight3D,
+## WorldEnvironment, SkyMaterial, Viewport/RenderingServer, and SeedLightingFrame state.
+func capture_effective_lighting_state() -> Dictionary:
+	var sun: DirectionalLight3D = _resolve_weak_node(_bound_sun_ref) as DirectionalLight3D
+	var wenv: WorldEnvironment = _resolve_weak_node(_bound_env_ref) as WorldEnvironment
+	var root_n: Node = _resolve_weak_node(_bound_root_ref)
+	var vp: Viewport = _resolve_weak_node(_bound_viewport_ref) as Viewport
+	if sun == null and wenv == null:
+		sun = _resolve_weak_node(_last_sun_light_ref) as DirectionalLight3D
+		wenv = _resolve_weak_node(_last_world_env_ref) as WorldEnvironment
+		if root_n == null:
+			root_n = _resolve_weak_node(_last_env_root_ref)
+	return capture_effective_lighting_state_for_targets(sun, wenv, root_n, vp)
+
+
+static func capture_effective_lighting_state_for_targets(
+	sun_light: DirectionalLight3D = null,
+	world_env: WorldEnvironment = null,
+	env_root: Node = null,
+	viewport: Viewport = null
+) -> Dictionary:
+	var backend: Dictionary = probe_rendering_backend()
+	var target_key: int = _resolve_target_key(world_env, sun_light)
+	if target_key == 0 and _last_target_key != 0:
+		target_key = _last_target_key
+	var has_state: bool = _target_states.has(target_key)
+	var state: Dictionary = (_target_states[target_key] as Dictionary) if has_state else {}
+	var last_frame: Dictionary = (state.get("last_applied_frame", {}) as Dictionary) if has_state else {}
+	var lf_sun: Dictionary = last_frame.get("sun", {}) as Dictionary
+	var lf_amb: Dictionary = last_frame.get("ambient", {}) as Dictionary
+	var lf_sky: Dictionary = last_frame.get("sky", {}) as Dictionary
+	var lf_tm: Dictionary = last_frame.get("tonemap", {}) as Dictionary
+	var lf_fog: Dictionary = last_frame.get("fog", {}) as Dictionary
+	var lf_glow: Dictionary = last_frame.get("glow", {}) as Dictionary
+	var lf_fx: Dictionary = last_frame.get("post_fx", {}) as Dictionary
+	var lf_cloud: Dictionary = last_frame.get("cloud_budget", {}) as Dictionary
+	var lf_intent: Dictionary = last_frame.get("intent", {}) as Dictionary
+	var lf_cal: Dictionary = last_frame.get("calibration", {}) as Dictionary
+
+	var has_live_sun: bool = sun_light != null and is_instance_valid(sun_light)
+	var has_live_env: bool = world_env != null and is_instance_valid(world_env) and world_env.environment != null
+	var eff_vp: Viewport = viewport if (viewport != null and is_instance_valid(viewport)) else null
+	if eff_vp == null and has_live_env and world_env.is_inside_tree():
+		eff_vp = world_env.get_viewport()
+	if eff_vp == null and has_live_sun and sun_light.is_inside_tree():
+		eff_vp = sun_light.get_viewport()
+
+	var quality_tier: String = str(state.get("quality_tier", last_frame.get("quality_tier", "High")))
+	var preset_id: String = str(last_frame.get("preset_id", ""))
+	var cal_preset_id: String = str(lf_cal.get("preset_id", ""))
+	var base_preset_id: String = str(lf_cal.get("base_preset_id", preset_id))
+	var ablation_id: String = str(lf_cal.get("ablation_profile_id", "plus_ssil_sdfgi_volfog"))
+	var shadow_exp_id: String = str(lf_cal.get("shadow_experiment_id", "tier_default"))
+
+	# 1. Sun live readback
+	var live_sun_dir: Vector3 = _extract_vector3(lf_sun.get("direction", compute_sun_direction(deg_to_rad(19.0))))
+	var resolved_sun_dir: Vector3 = live_sun_dir.normalized() if live_sun_dir.length_squared() > 1e-8 else Vector3(0.0, 1.0, 0.0)
+	var live_sun_rot: Vector3 = _extract_vector3(lf_sun.get("rotation_degrees", Vector3.ZERO))
+	var live_sun_col: Color = lf_sun.get("color", Color.WHITE) as Color
+	var live_sun_energy: float = float(lf_sun.get("energy", 0.0))
+	var live_sun_ang: float = float(lf_sun.get("angular_distance_deg", 0.0))
+	var live_sun_vf_e: float = float(lf_sun.get("volumetric_fog_energy", 0.0))
+
+	var sh_enabled: bool = bool(lf_sun.get("shadow_enabled", false))
+	var sh_max_dist: float = float(lf_sun.get("shadow_max_distance_m", 0.0))
+	var sh_mode: int = int(lf_sun.get("shadow_mode", DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS))
+	var sh_split_1: float = float(lf_sun.get("shadow_split_1", 0.06))
+	var sh_split_2: float = float(lf_sun.get("shadow_split_2", 0.16))
+	var sh_split_3: float = float(lf_sun.get("shadow_split_3", 0.40))
+	var sh_blend: bool = bool(lf_sun.get("shadow_blend_splits", true))
+	var sh_fade: float = float(lf_sun.get("shadow_fade_start", 0.85))
+	var sh_bias: float = float(lf_sun.get("shadow_bias", 0.03))
+	var sh_nbias: float = float(lf_sun.get("shadow_normal_bias", 1.2))
+	var sh_blur: float = float(lf_sun.get("shadow_blur", 1.2))
+	var sh_pancake: float = float(lf_sun.get("shadow_pancake_size", 24.0))
+
+	if has_live_sun:
+		var xf: Transform3D = sun_light.global_transform if sun_light.is_inside_tree() else sun_light.transform
+		live_sun_dir = xf.basis.z.normalized() if xf.basis.z.length_squared() > 1e-8 else Vector3(0.0, 1.0, 0.0)
+		live_sun_rot = sun_light.rotation_degrees
+		live_sun_col = sun_light.light_color
+		live_sun_energy = sun_light.light_energy
+		live_sun_ang = sun_light.light_angular_distance
+		live_sun_vf_e = sun_light.light_volumetric_fog_energy
+		sh_enabled = sun_light.shadow_enabled
+		sh_max_dist = sun_light.directional_shadow_max_distance
+		sh_mode = sun_light.directional_shadow_mode
+		sh_split_1 = sun_light.directional_shadow_split_1
+		sh_split_2 = sun_light.directional_shadow_split_2
+		sh_split_3 = sun_light.directional_shadow_split_3
+		sh_blend = sun_light.directional_shadow_blend_splits
+		sh_fade = sun_light.directional_shadow_fade_start
+		sh_bias = sun_light.shadow_bias
+		sh_nbias = sun_light.shadow_normal_bias
+		sh_blur = sun_light.shadow_blur
+		sh_pancake = sun_light.directional_shadow_pancake_size
+
+	var cross_sun_drift_deg: float = _angle_deg_between(live_sun_dir, resolved_sun_dir) if (has_live_sun and not lf_sun.is_empty()) else 0.0
+	var aerial_scatter_active: bool = bool(lf_cal.get("aerial_scatter_active", last_frame.get("unified_aerial_active", false)))
+	if env_root != null and is_instance_valid(env_root) and has_live_sun:
+		var atmo_audit: Dictionary = SeedReliefSkyline.audit_scene_atmosphere_sync(env_root, live_sun_dir, aerial_scatter_active)
+		if atmo_audit.has("max_sun_divergence_deg"):
+			cross_sun_drift_deg = maxf(cross_sun_drift_deg, float(atmo_audit["max_sun_divergence_deg"]))
+
+	var sh_cascades: int = _shadow_mode_to_splits(sh_mode)
+	var sh_cascade_dists: Array[float] = _compute_cascade_distances_m(sh_max_dist, sh_cascades, sh_split_1, sh_split_2, sh_split_3)
+	var proj_dir_atlas: int = int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 2048))
+	var eff_dir_atlas: int = int(state.get("applied_directional_atlas_size", lf_sun.get("shadow_size", proj_dir_atlas)))
+	var eff_dir_atlas_16: bool = bool(state.get("applied_directional_atlas_16_bits", lf_sun.get("directional_atlas_16_bits", true)))
+	var eff_pos_atlas: int = int(state.get("applied_positional_atlas_size", lf_sun.get("positional_shadow_atlas_size", 2048)))
+	if eff_vp != null and eff_vp.positional_shadow_atlas_size > 0:
+		eff_pos_atlas = eff_vp.positional_shadow_atlas_size
+	var eff_soft_q: int = int(state.get("applied_soft_shadow_quality", lf_sun.get("shadow_soft_quality", 3)))
+	var hw_atlas_applied: bool = bool(state.get("hardware_atlas_applied", false))
+
+	var elev_deg: float = rad_to_deg(asin(clampf(live_sun_dir.y, -1.0, 1.0)))
+	var az_deg: float = fposmod(rad_to_deg(atan2(live_sun_dir.x, live_sun_dir.z)), 360.0)
+
+	# 2. Environment live readback (Ambient, Indirect, Tonemap, Sky, Fog)
+	var amb_source: int = int(lf_amb.get("source", Environment.AMBIENT_SOURCE_SKY))
+	var refl_source: int = int(lf_amb.get("reflected_source", Environment.REFLECTION_SOURCE_SKY))
+	var amb_col: Color = lf_amb.get("color", Color(0.36, 0.56, 0.84, 1.0)) as Color
+	var amb_energy: float = float(lf_amb.get("energy", 0.0))
+	var amb_sky_contrib: float = float(lf_amb.get("sky_contribution", 0.0))
+
+	var ssao_en: bool = bool(lf_fx.get("ssao_enabled", false))
+	var ssao_rad: float = float(lf_fx.get("ssao_radius", 0.0))
+	var ssao_int: float = float(lf_fx.get("ssao_intensity", 0.0))
+	var ssao_pow: float = float(lf_fx.get("ssao_power", 1.5))
+	var ssao_det: float = float(lf_fx.get("ssao_detail", 0.5))
+	var ssao_hor: float = float(lf_fx.get("ssao_horizon", 0.06))
+	var ssao_shrp: float = float(lf_fx.get("ssao_sharpness", 0.98))
+	var ssao_la: float = float(lf_fx.get("ssao_light_affect", 0.0))
+	var ssao_ao_ch: float = float(lf_fx.get("ssao_ao_channel_affect", 0.0))
+
+	var ssil_en: bool = bool(lf_fx.get("ssil_enabled", false))
+	var ssil_rad: float = float(lf_fx.get("ssil_radius", 0.0))
+	var ssil_int: float = float(lf_fx.get("ssil_intensity", 0.0))
+	var ssil_shrp: float = float(lf_fx.get("ssil_sharpness", 0.98))
+	var ssil_nrej: float = float(lf_fx.get("ssil_normal_rejection", 1.0))
+
+	var sdfgi_en: bool = bool(lf_fx.get("sdfgi_enabled", false))
+	var sdfgi_casc: int = int(lf_fx.get("sdfgi_cascades", 6))
+	var sdfgi_cell: float = float(lf_fx.get("sdfgi_min_cell_size", 0.4))
+	var sdfgi_occ: bool = bool(lf_fx.get("sdfgi_use_occlusion", true))
+	var sdfgi_sky: bool = bool(lf_fx.get("sdfgi_read_sky_light", true))
+	var sdfgi_eng: float = float(lf_fx.get("sdfgi_energy", 0.0))
+	var sdfgi_bnc: float = float(lf_fx.get("sdfgi_bounce_feedback", 0.0))
+
+	var ssr_en: bool = bool(lf_fx.get("ssr_enabled", false))
+	var ssr_steps: int = int(lf_fx.get("ssr_max_steps", 0))
+
+	var tm_mode: int = int(lf_tm.get("mode", get_preferred_tonemap_mode()))
+	var tm_exp: float = float(lf_tm.get("exposure", 1.0))
+	var tm_white: float = float(lf_tm.get("white", 6.0))
+	var adj_en: bool = bool(lf_tm.get("adjustment_enabled", false))
+	var adj_bri: float = float(lf_tm.get("brightness", 1.0))
+	var adj_con: float = float(lf_tm.get("contrast", 1.0))
+	var adj_sat: float = float(lf_tm.get("saturation", 1.0))
+
+	var glow_en: bool = bool(lf_glow.get("enabled", false))
+	var glow_blm: float = float(lf_glow.get("bloom", 0.0))
+	var glow_int: float = float(lf_glow.get("intensity", 0.0))
+	var glow_thr: float = float(lf_glow.get("hdr_threshold", 1.15))
+
+	var bg_mode: int = Environment.BG_SKY
+	var sky_active: bool = false
+	var sky_mat_type: String = "None"
+	var sky_top: Color = lf_sky.get("top_color", Color.BLACK) as Color
+	var sky_hor: Color = lf_sky.get("horizon_color", Color.BLACK) as Color
+	var gnd_bot: Color = lf_sky.get("ground_bottom_color", Color.BLACK) as Color
+	var gnd_hor: Color = lf_sky.get("ground_horizon_color", Color.BLACK) as Color
+	var sky_emult: float = float(lf_sky.get("energy_multiplier", 0.0))
+
+	var leg_fog_en: bool = bool(lf_fog.get("fog_enabled", false))
+	var leg_fog_dens: float = float(lf_fog.get("fog_density", 0.0))
+	var fog_sun_sc: float = float(lf_fog.get("fog_sun_scatter", 0.0))
+	var fog_aer_p: float = float(lf_fog.get("fog_aerial_perspective", 0.0))
+	var vf_en: bool = bool(lf_fog.get("volumetric_fog_enabled", false))
+	var vf_dens: float = float(lf_fog.get("volumetric_fog_density", 0.0))
+	var vf_len: float = float(lf_fog.get("volumetric_fog_length_m", 0.0))
+	var vf_spread: float = float(lf_fog.get("volumetric_fog_detail_spread", 1.0))
+	var vf_aniso: float = float(lf_fog.get("volumetric_fog_anisotropy", 0.0))
+	var vf_albedo: Color = lf_fog.get("volumetric_fog_albedo", Color.WHITE) as Color
+	var vf_reproj_en: bool = bool(lf_fog.get("volumetric_fog_temporal_reprojection_enabled", false))
+	var vf_reproj_amt: float = float(lf_fog.get("volumetric_fog_temporal_reprojection_amount", 0.0))
+
+	if has_live_env:
+		var env: Environment = world_env.environment
+		amb_source = env.ambient_light_source
+		refl_source = env.reflected_light_source
+		amb_col = env.ambient_light_color
+		amb_energy = env.ambient_light_energy
+		amb_sky_contrib = env.ambient_light_sky_contribution
+
+		ssao_en = env.ssao_enabled
+		ssao_rad = env.ssao_radius
+		ssao_int = env.ssao_intensity
+		ssao_pow = env.ssao_power
+		ssao_det = env.ssao_detail
+		ssao_hor = env.ssao_horizon
+		ssao_shrp = env.ssao_sharpness
+		ssao_la = env.ssao_light_affect
+		ssao_ao_ch = env.ssao_ao_channel_affect
+
+		ssil_en = env.ssil_enabled
+		ssil_rad = env.ssil_radius
+		ssil_int = env.ssil_intensity
+		ssil_shrp = env.ssil_sharpness
+		ssil_nrej = env.ssil_normal_rejection
+
+		sdfgi_en = env.sdfgi_enabled
+		sdfgi_casc = env.sdfgi_cascades
+		sdfgi_cell = env.sdfgi_min_cell_size
+		sdfgi_occ = env.sdfgi_use_occlusion
+		sdfgi_sky = env.sdfgi_read_sky_light
+		sdfgi_eng = env.sdfgi_energy
+		sdfgi_bnc = env.sdfgi_bounce_feedback
+
+		ssr_en = env.ssr_enabled
+		ssr_steps = env.ssr_max_steps
+
+		tm_mode = env.tonemap_mode
+		tm_exp = env.tonemap_exposure
+		tm_white = env.tonemap_white
+		adj_en = env.adjustment_enabled
+		adj_bri = env.adjustment_brightness
+		adj_con = env.adjustment_contrast
+		adj_sat = env.adjustment_saturation
+
+		glow_en = env.glow_enabled
+		glow_blm = env.glow_bloom
+		glow_int = env.glow_intensity
+		glow_thr = env.glow_hdr_threshold
+
+		bg_mode = env.background_mode
+		sky_active = (env.background_mode == Environment.BG_SKY and env.sky != null and env.sky.sky_material != null)
+		if sky_active:
+			var smat: Material = env.sky.sky_material
+			if smat is ProceduralSkyMaterial:
+				var psm: ProceduralSkyMaterial = smat as ProceduralSkyMaterial
+				sky_mat_type = "ProceduralSkyMaterial"
+				sky_top = psm.sky_top_color
+				sky_hor = psm.sky_horizon_color
+				gnd_bot = psm.ground_bottom_color
+				gnd_hor = psm.ground_horizon_color
+				sky_emult = psm.sky_energy_multiplier
+			elif smat is PhysicalSkyMaterial:
+				var phm: PhysicalSkyMaterial = smat as PhysicalSkyMaterial
+				sky_mat_type = "PhysicalSkyMaterial"
+				gnd_bot = phm.ground_color
+				sky_emult = phm.energy_multiplier
+			else:
+				sky_mat_type = smat.get_class()
+
+		leg_fog_en = env.fog_enabled
+		leg_fog_dens = env.fog_density
+		fog_sun_sc = env.fog_sun_scatter
+		fog_aer_p = env.fog_aerial_perspective
+		vf_en = env.volumetric_fog_enabled
+		vf_dens = env.volumetric_fog_density if vf_en else 0.0
+		vf_len = env.volumetric_fog_length if vf_en else 0.0
+		vf_spread = env.volumetric_fog_detail_spread
+		vf_aniso = env.volumetric_fog_anisotropy
+		vf_albedo = env.volumetric_fog_albedo
+		vf_reproj_en = env.volumetric_fog_temporal_reprojection_enabled
+		vf_reproj_amt = env.volumetric_fog_temporal_reprojection_amount
+
+	var integrity: Dictionary = audit_single_writer_integrity(sun_light, world_env)
+	var native_fp: bool = bool(backend.get("native_forward_plus_active", false))
+	var signoff_scope: String = "native_forward_plus_ready" if native_fp else "parameter_state_only"
+	var readback_source: String = "live_scene_nodes" if (has_live_sun or has_live_env) else (
+		"last_applied_frame_only" if not last_frame.is_empty() else "unbound_defaults"
+	)
+
+	var cloud_steps: int = int(lf_cloud.get("cloud_steps", 0))
+	var cloud_cover: float = float(lf_intent.get("cloud_cover", 0.0))
+	var cloud_active: bool = (cloud_steps > 0 and cloud_cover > 0.001)
+	var surface_cal: Dictionary = (lf_cal.get("surface_calibration", {}) as Dictionary).duplicate(true)
+	if surface_cal.is_empty():
+		surface_cal = {
+			"wetness_bias": 0.0,
+			"material_roughness_bias": 0.0,
+			"material_specular_scale": 1.0,
+		}
+
+	return {
+		"schema_version": CALIBRATION_SCHEMA_VERSION,
+		"readback_source": readback_source,
+		"bound_targets": has_live_sun or has_live_env,
+		"quality_tier": quality_tier,
+		"preset_id": preset_id,
+		"calibration_preset_id": cal_preset_id,
+		"base_preset_id": base_preset_id,
+		"ablation_profile_id": ablation_id,
+		"shadow_experiment_id": shadow_exp_id,
+		"frame_signature": str(state.get("last_frame_signature", "")),
+		"sun": {
+			"direction": _vec3_to_array(live_sun_dir),
+			"resolved_direction": _vec3_to_array(resolved_sun_dir),
+			"rotation_degrees": _vec3_to_array(live_sun_rot),
+			"elevation_deg": snappedf(elev_deg, 0.001),
+			"azimuth_deg": snappedf(az_deg, 0.001),
+			"color": _color_to_rgb_array(live_sun_col),
+			"energy": snappedf(live_sun_energy, 0.0001),
+			"angular_distance_deg": snappedf(live_sun_ang, 0.001),
+			"volumetric_fog_energy": snappedf(live_sun_vf_e, 0.001),
+			"cross_module_sun_drift_deg": snappedf(cross_sun_drift_deg, 0.0001),
+		},
+		"shadow": {
+			"enabled": sh_enabled,
+			"max_distance_m": snappedf(sh_max_dist, 0.01),
+			"mode": sh_mode,
+			"mode_name": _shadow_mode_to_name(sh_mode),
+			"cascades": sh_cascades,
+			"split_1": snappedf(sh_split_1, 0.000001),
+			"split_2": snappedf(sh_split_2, 0.000001),
+			"split_3": snappedf(sh_split_3, 0.000001),
+			"cascade_distances_m": sh_cascade_dists,
+			"near_detail_band_m": [0.0, 80.0],
+			"near_detail_cascades": _count_cascades_within_m(sh_cascade_dists, 80.5),
+			"blend_splits": sh_blend,
+			"fade_start": snappedf(sh_fade, 0.001),
+			"bias": snappedf(sh_bias, 0.0001),
+			"normal_bias": snappedf(sh_nbias, 0.001),
+			"blur": snappedf(sh_blur, 0.001),
+			"pancake_size": snappedf(sh_pancake, 0.01),
+			"directional_atlas_size": eff_dir_atlas,
+			"directional_atlas_16_bits": eff_dir_atlas_16,
+			"project_default_directional_atlas_size": proj_dir_atlas,
+			"hardware_atlas_applied": hw_atlas_applied,
+			"positional_atlas_size": eff_pos_atlas,
+			"soft_shadow_quality": eff_soft_q,
+			"contact_shadows_enabled": bool(lf_sun.get("contact_shadows_enabled", false)) and sh_enabled,
+			"contact_shadow_range_m": snappedf(float(lf_sun.get("contact_shadow_range_m", 0.0)) if sh_enabled else 0.0, 0.01),
+			"contact_shadow_strength": snappedf(float(lf_sun.get("contact_shadow_strength", 0.0)) if sh_enabled else 0.0, 0.001),
+			"distance_experiment_id": shadow_exp_id,
+		},
+		"ambient": {
+			"source": amb_source,
+			"reflected_source": refl_source,
+			"color": _color_to_rgb_array(amb_col),
+			"energy": snappedf(amb_energy, 0.0001),
+			"sky_contribution": snappedf(amb_sky_contrib, 0.0001),
+		},
+		"indirect": {
+			"ssao": {
+				"enabled": ssao_en,
+				"radius": snappedf(ssao_rad, 0.001),
+				"intensity": snappedf(ssao_int, 0.001),
+				"effective_intensity": snappedf(ssao_int if ssao_en else 0.0, 0.001),
+				"power": snappedf(ssao_pow, 0.001),
+				"detail": snappedf(ssao_det, 0.001),
+				"horizon": snappedf(ssao_hor, 0.001),
+				"sharpness": snappedf(ssao_shrp, 0.001),
+				"light_affect": snappedf(ssao_la, 0.001),
+				"ao_channel_affect": snappedf(ssao_ao_ch, 0.001),
+			},
+			"ssil": {
+				"enabled": ssil_en,
+				"radius": snappedf(ssil_rad, 0.001),
+				"intensity": snappedf(ssil_int, 0.001),
+				"effective_intensity": snappedf(ssil_int if ssil_en else 0.0, 0.001),
+				"sharpness": snappedf(ssil_shrp, 0.001),
+				"normal_rejection": snappedf(ssil_nrej, 0.001),
+			},
+			"sdfgi": {
+				"enabled": sdfgi_en,
+				"cascades": sdfgi_casc,
+				"min_cell_size": snappedf(sdfgi_cell, 0.001),
+				"use_occlusion": sdfgi_occ,
+				"read_sky_light": sdfgi_sky,
+				"energy": snappedf(sdfgi_eng, 0.001),
+				"effective_energy": snappedf(sdfgi_eng if sdfgi_en else 0.0, 0.001),
+				"bounce_feedback": snappedf(sdfgi_bnc, 0.001),
+			},
+			"ssr": {
+				"enabled": ssr_en,
+				"max_steps": ssr_steps,
+			},
+			"material_ao_enabled": bool(lf_fx.get("material_ao_enabled", true)),
+			"contact_shadows_enabled": bool(lf_sun.get("contact_shadows_enabled", false)) and sh_enabled,
+		},
+		"tonemap": {
+			"mode": tm_mode,
+			"mode_name": get_tonemap_mode_name(tm_mode),
+			"exposure": snappedf(tm_exp, 0.0001),
+			"white": snappedf(tm_white, 0.001),
+			"adjustment_enabled": adj_en,
+			"brightness": snappedf(adj_bri, 0.001),
+			"contrast": snappedf(adj_con, 0.001),
+			"saturation": snappedf(adj_sat, 0.001),
+			"glow_enabled": glow_en,
+			"glow_bloom": snappedf(glow_blm, 0.001),
+			"glow_intensity": snappedf(glow_int, 0.001),
+			"glow_hdr_threshold": snappedf(glow_thr, 0.001),
+			"authoritative_writer": WRITER_ID,
+			"single_writer_intact": bool(integrity.get("tonemap_single_writer_ok", true)) and bool(integrity.get("exposure_single_writer_ok", true)),
+		},
+		"atmosphere": {
+			"background_mode": bg_mode,
+			"sky_active": sky_active,
+			"sky_material_type": sky_mat_type,
+			"sky_top_color": _color_to_rgb_array(sky_top),
+			"sky_horizon_color": _color_to_rgb_array(sky_hor),
+			"ground_bottom_color": _color_to_rgb_array(gnd_bot),
+			"ground_horizon_color": _color_to_rgb_array(gnd_hor),
+			"sky_energy_multiplier": snappedf(sky_emult, 0.001),
+			"cloud_active": cloud_active,
+			"cloud_cover": snappedf(cloud_cover, 0.001),
+			"cloud_steps": cloud_steps,
+			"cloud_shadow_quality": int(lf_cloud.get("cloud_shadow_quality", 0)),
+			"legacy_fog_enabled": leg_fog_en,
+			"legacy_fog_density": snappedf(leg_fog_dens, 0.00001),
+			"volumetric_fog_enabled": vf_en,
+			"volumetric_fog_density": snappedf(vf_dens, 0.00001),
+			"volumetric_fog_length_m": snappedf(vf_len, 0.01),
+			"volumetric_fog_detail_spread": snappedf(vf_spread, 0.001),
+			"volumetric_fog_anisotropy": snappedf(vf_aniso, 0.001),
+			"volumetric_fog_albedo": _color_to_rgb_array(vf_albedo),
+			"volumetric_fog_temporal_reprojection_enabled": vf_reproj_en,
+			"volumetric_fog_temporal_reprojection_amount": snappedf(vf_reproj_amt, 0.001),
+			"aerial_scatter_active": aerial_scatter_active,
+			"fog_sun_scatter": snappedf(fog_sun_sc, 0.001),
+			"fog_aerial_perspective": snappedf(fog_aer_p, 0.001),
+			"double_fog_prevented": not leg_fog_en,
+		},
+		"surface_calibration": surface_cal,
+		"rendering": backend,
+		"verification": {
+			"signoff_scope": signoff_scope,
+			"headless_visual_signoff_allowed": false,
+			"native_visual_verification_complete": false,
+			"visual_signoff_requires_native_capture": true,
+			"reason": (
+				"Native Forward+ GPU renderer detected; visual approval still requires captured native frames and human inspection."
+				if native_fp
+				else "Headless/Dummy backend validates parameter resolution and live node state only; final visual sign-off requires native Forward+ GPU captures."
+			),
+		},
+		"single_writer": integrity,
+	}
+
+
+## Audits whether live DirectionalLight3D and WorldEnvironment tonemap/exposure/sun
+## values still strictly match the last authoritative LightingFrame written by SeedLightingFrame.
+static func audit_single_writer_integrity(
+	sun_light: DirectionalLight3D,
+	world_env: WorldEnvironment
+) -> Dictionary:
+	var target_key: int = _resolve_target_key(world_env, sun_light)
+	if target_key == 0 and _last_target_key != 0:
+		target_key = _last_target_key
+	var has_state: bool = _target_states.has(target_key)
+	var state: Dictionary = (_target_states[target_key] as Dictionary) if has_state else {}
+	var last_frame: Dictionary = (state.get("last_applied_frame", {}) as Dictionary) if has_state else {}
+	var mutated: Array[String] = []
+	var tonemap_ok: bool = true
+	var exposure_ok: bool = true
+	var sun_ok: bool = true
+
+	if not last_frame.is_empty():
+		var sun_d: Dictionary = last_frame.get("sun", {}) as Dictionary
+		var tm_d: Dictionary = last_frame.get("tonemap", {}) as Dictionary
+
+		if world_env != null and is_instance_valid(world_env) and world_env.environment != null:
+			var env: Environment = world_env.environment
+			if env.tonemap_mode != int(tm_d.get("mode", get_preferred_tonemap_mode())):
+				tonemap_ok = false
+				mutated.append("environment.tonemap_mode")
+			if absf(env.tonemap_exposure - float(tm_d.get("exposure", 1.0))) > 0.001:
+				exposure_ok = false
+				mutated.append("environment.tonemap_exposure")
+			if absf(env.tonemap_white - float(tm_d.get("white", 6.0))) > 0.005:
+				tonemap_ok = false
+				mutated.append("environment.tonemap_white")
+			if env.adjustment_enabled != bool(tm_d.get("adjustment_enabled", true)):
+				tonemap_ok = false
+				mutated.append("environment.adjustment_enabled")
+			if absf(env.adjustment_contrast - float(tm_d.get("contrast", 1.0))) > 0.002:
+				tonemap_ok = false
+				mutated.append("environment.adjustment_contrast")
+			if absf(env.adjustment_saturation - float(tm_d.get("saturation", 1.0))) > 0.002:
+				tonemap_ok = false
+				mutated.append("environment.adjustment_saturation")
+
+		if sun_light != null and is_instance_valid(sun_light):
+			var want_rot: Vector3 = _extract_vector3(sun_d.get("rotation_degrees", Vector3.ZERO))
+			if sun_light.rotation_degrees.distance_to(want_rot) > 0.01:
+				sun_ok = false
+				mutated.append("sun_light.rotation_degrees")
+			if absf(sun_light.light_energy - float(sun_d.get("energy", 0.0))) > 0.002:
+				sun_ok = false
+				mutated.append("sun_light.light_energy")
+			if sun_light.shadow_enabled != bool(sun_d.get("shadow_enabled", true)):
+				sun_ok = false
+				mutated.append("sun_light.shadow_enabled")
+
+	return {
+		"ok": tonemap_ok and exposure_ok and sun_ok and mutated.is_empty(),
+		"authoritative_writer": WRITER_ID,
+		"last_writer": str(state.get("last_writer", "")),
+		"tonemap_single_writer_ok": tonemap_ok,
+		"exposure_single_writer_ok": exposure_ok,
+		"sun_single_writer_ok": sun_ok,
+		"external_mutation_detected": not mutated.is_empty(),
+		"external_mutation_fields": mutated,
+		"conflicting_overwrite_count": int(state.get("conflicting_overwrite_count", 0)),
+		"tier_clobber_count": int(state.get("tier_clobber_count", 0)),
+		"external_tamper_count": int(state.get("external_tamper_count", 0)),
+	}
+
+
+## Enforces single-writer authority for tonemap, exposure, and sun lighting by
+## detecting any unauthorized external mutation and restoring the authoritative frame.
+static func enforce_single_writer(
+	sun_light: DirectionalLight3D,
+	world_env: WorldEnvironment,
+	env_root: Node = null
+) -> Dictionary:
+	var audit: Dictionary = audit_single_writer_integrity(sun_light, world_env)
+	var target_key: int = _resolve_target_key(world_env, sun_light)
+	if not _target_states.has(target_key):
+		return {
+			"ok": false,
+			"restored": false,
+			"error": "no_authoritative_frame_for_target",
+			"audit_before": audit,
+		}
+	var state: Dictionary = _target_states[target_key] as Dictionary
+	if bool(audit.get("ok", false)):
+		return {
+			"ok": true,
+			"restored": false,
+			"external_mutation_detected": false,
+			"audit_before": audit,
+			"audit_after": audit,
+		}
+
+	state["external_tamper_count"] = int(state.get("external_tamper_count", 0)) + 1
+	var auth_frame: Dictionary = (state.get("last_applied_frame", {}) as Dictionary).duplicate(true)
+	if auth_frame.is_empty():
+		return {
+			"ok": false,
+			"restored": false,
+			"error": "empty_authoritative_frame",
+			"audit_before": audit,
+		}
+	var prev_cal_flag: bool = bool(state.get("_allow_calibration_transition_this_apply", false))
+	state["_allow_calibration_transition_this_apply"] = true
+	var apply_res: Dictionary = apply_lighting_frame(auth_frame, sun_light, world_env, env_root)
+	state["_allow_calibration_transition_this_apply"] = prev_cal_flag
+	var after_audit: Dictionary = audit_single_writer_integrity(sun_light, world_env)
+	return {
+		"ok": bool(apply_res.get("ok", false)) and bool(after_audit.get("ok", false)),
+		"restored": true,
+		"external_mutation_detected": true,
+		"restored_fields": audit.get("external_mutation_fields", []),
+		"external_tamper_count": int(state.get("external_tamper_count", 0)),
+		"audit_before": audit,
+		"audit_after": after_audit,
+	}
 
 
 # ------------------------------------------------------------------------------
@@ -995,8 +2326,10 @@ static func apply_lighting_frame(
 	var incoming_sig: String = str(frame.get("frame_signature", _compute_frame_signature(frame)))
 	var incoming_sun_dir: Vector3 = _extract_vector3(sun_d.get("direction", compute_sun_direction(deg_to_rad(19.0))))
 
+	var is_cal_transition: bool = bool(state.get("_allow_calibration_transition_this_apply", false))
+
 	# Check tier clobber guard: if telemetry locked a tier, verify incoming frame matches it
-	if bool(state["tier_locked_by_telemetry"]) and incoming_tier != str(state["quality_tier"]):
+	if bool(state["tier_locked_by_telemetry"]) and incoming_tier != str(state["quality_tier"]) and not is_cal_transition:
 		state["tier_clobber_count"] = int(state["tier_clobber_count"]) + 1
 
 	# Idempotent deduplication: if target already has this exact LightingFrame, avoid duplicate hardware writes
@@ -1020,7 +2353,7 @@ static func apply_lighting_frame(
 		}
 
 	# Conflict accounting if a second distinct write occurs in the exact same tick
-	if int(state["frame_apply_count_per_tick"]) > 0:
+	if int(state["frame_apply_count_per_tick"]) > 0 and not is_cal_transition:
 		var prev_sun_dir: Vector3 = state["tick_first_sun_dir"] as Vector3
 		if prev_sun_dir.length_squared() > 1e-6:
 			var div_deg: float = _angle_deg_between(prev_sun_dir, incoming_sun_dir)
@@ -1050,7 +2383,33 @@ static func apply_lighting_frame(
 		sun_light.directional_shadow_split_3 = float(sun_d.get("shadow_split_3", 0.40))
 		sun_light.directional_shadow_blend_splits = bool(sun_d.get("shadow_blend_splits", true))
 		sun_light.directional_shadow_fade_start = float(sun_d.get("shadow_fade_start", 0.85))
+		sun_light.directional_shadow_pancake_size = float(sun_d.get("shadow_pancake_size", 24.0))
 		sun_applied = true
+
+	# 1b. Authoritative directional / positional shadow atlas & soft filter quality
+	var dir_atlas_sz: int = int(sun_d.get("shadow_size", 4096))
+	var dir_atlas_16: bool = bool(sun_d.get("directional_atlas_16_bits", true))
+	var pos_atlas_sz: int = int(sun_d.get("positional_shadow_atlas_size", 2048))
+	var soft_q: int = int(sun_d.get("shadow_soft_quality", 3))
+	var is_headless_now: bool = OS.has_feature("headless") or DisplayServer.get_name().to_lower() == "headless"
+	state["applied_directional_atlas_size"] = dir_atlas_sz
+	state["applied_directional_atlas_16_bits"] = dir_atlas_16
+	state["applied_positional_atlas_size"] = pos_atlas_sz
+	state["applied_soft_shadow_quality"] = soft_q
+	if not is_headless_now and RenderingServer.get_rendering_device() != null:
+		RenderingServer.directional_shadow_atlas_set_size(dir_atlas_sz, dir_atlas_16)
+		RenderingServer.directional_soft_shadow_filter_set_quality(soft_q)
+		RenderingServer.positional_soft_shadow_filter_set_quality(soft_q)
+		state["hardware_atlas_applied"] = true
+	else:
+		state["hardware_atlas_applied"] = false
+	var target_vp: Viewport = null
+	if world_env != null and is_instance_valid(world_env) and world_env.is_inside_tree():
+		target_vp = world_env.get_viewport()
+	elif sun_light != null and is_instance_valid(sun_light) and sun_light.is_inside_tree():
+		target_vp = sun_light.get_viewport()
+	if target_vp != null and pos_atlas_sz > 0:
+		target_vp.positional_shadow_atlas_size = pos_atlas_sz
 
 	# 2. Mutate WorldEnvironment (Sky, Ambient, Tonemap, Fog, VolumetricFog, Glow, SSAO/SSIL/SDFGI/SSR)
 	var env_applied: bool = false
@@ -1097,11 +2456,13 @@ static func apply_lighting_frame(
 		env.volumetric_fog_ambient_inject = float(fog_d.get("volumetric_fog_ambient_inject", 0.15))
 		env.volumetric_fog_sky_affect = float(fog_d.get("volumetric_fog_sky_affect", 0.20))
 		if vf_enabled:
-			env.volumetric_fog_length = float(fog_d.get("volumetric_fog_length_m", 192.0))
-			env.volumetric_fog_detail_spread = float(fog_d.get("volumetric_fog_detail_spread", 2.0))
+			env.volumetric_fog_length = maxf(float(fog_d.get("volumetric_fog_length_m", 192.0)), 0.01)
+			env.volumetric_fog_detail_spread = maxf(float(fog_d.get("volumetric_fog_detail_spread", 2.0)), 0.5)
 			env.volumetric_fog_temporal_reprojection_enabled = bool(fog_d.get("volumetric_fog_temporal_reprojection_enabled", true))
 			env.volumetric_fog_temporal_reprojection_amount = float(fog_d.get("volumetric_fog_temporal_reprojection_amount", 0.88))
 		else:
+			env.volumetric_fog_length = 64.0
+			env.volumetric_fog_detail_spread = 1.0
 			env.volumetric_fog_temporal_reprojection_enabled = false
 			env.volumetric_fog_temporal_reprojection_amount = 0.0
 
@@ -1135,6 +2496,7 @@ static func apply_lighting_frame(
 		env.sdfgi_cascades = int(fx_d.get("sdfgi_cascades", 6))
 		env.sdfgi_min_cell_size = float(fx_d.get("sdfgi_min_cell_size", 0.4))
 		env.sdfgi_use_occlusion = bool(fx_d.get("sdfgi_use_occlusion", true))
+		env.sdfgi_read_sky_light = bool(fx_d.get("sdfgi_read_sky_light", true))
 		env.sdfgi_energy = float(fx_d.get("sdfgi_energy", 0.9))
 		env.sdfgi_bounce_feedback = float(fx_d.get("sdfgi_bounce_feedback", 0.4))
 
@@ -1164,7 +2526,7 @@ static func apply_lighting_frame(
 		)
 
 	# 4. Update single-writer tracking & telemetry counters
-	if int(state["frame_apply_count_per_tick"]) == 0:
+	if int(state["frame_apply_count_per_tick"]) == 0 or is_cal_transition:
 		state["tick_first_sun_dir"] = incoming_sun_dir
 		state["tick_first_tier"] = incoming_tier
 	state["frame_apply_count_per_tick"] = int(state["frame_apply_count_per_tick"]) + 1
@@ -1176,6 +2538,9 @@ static func apply_lighting_frame(
 	state["quality_tier"] = incoming_tier
 	state["unified_aerial_active"] = bool(frame.get("unified_aerial_active", true))
 	_last_target_key = target_key
+	_last_sun_light_ref = weakref(sun_light) if (sun_light != null and is_instance_valid(sun_light)) else null
+	_last_world_env_ref = weakref(world_env) if (world_env != null and is_instance_valid(world_env)) else null
+	_last_env_root_ref = weakref(env_root) if (env_root != null and is_instance_valid(env_root)) else null
 
 	return {
 		"ok": sun_applied or env_applied,
@@ -1477,6 +2842,9 @@ static func clear_target_state(
 		_target_states.erase(target_key)
 	if _last_target_key == target_key:
 		_last_target_key = 0
+		_last_sun_light_ref = null
+		_last_world_env_ref = null
+		_last_env_root_ref = null
 
 
 static func reset_diagnostics() -> void:
@@ -1484,6 +2852,9 @@ static func reset_diagnostics() -> void:
 	_explicit_tick_id = -1
 	_last_target_key = 0
 	_global_apply_count = 0
+	_last_sun_light_ref = null
+	_last_world_env_ref = null
+	_last_env_root_ref = null
 
 
 # ------------------------------------------------------------------------------
@@ -1538,10 +2909,17 @@ static func _ensure_target_state(target_key: int) -> Dictionary:
 			"total_apply_count": 0,
 			"conflicting_overwrite_count": 0,
 			"tier_clobber_count": 0,
+			"external_tamper_count": 0,
 			"max_sun_dir_divergence_deg": 0.0,
 			"tick_first_sun_dir": Vector3.ZERO,
 			"tick_first_tier": "",
 			"_allow_tier_transition_this_apply": false,
+			"_allow_calibration_transition_this_apply": false,
+			"applied_directional_atlas_size": 4096,
+			"applied_directional_atlas_16_bits": true,
+			"applied_positional_atlas_size": 2048,
+			"applied_soft_shadow_quality": 3,
+			"hardware_atlas_applied": false,
 		}
 	return _target_states[target_key] as Dictionary
 
@@ -1584,6 +2962,7 @@ static func _live_targets_match_frame(
 ) -> bool:
 	var sun_d: Dictionary = frame.get("sun", {}) as Dictionary
 	var amb_d: Dictionary = frame.get("ambient", {}) as Dictionary
+	var sky_d: Dictionary = frame.get("sky", {}) as Dictionary
 	var tm_d: Dictionary = frame.get("tonemap", {}) as Dictionary
 	var fog_d: Dictionary = frame.get("fog", {}) as Dictionary
 	var glow_d: Dictionary = frame.get("glow", {}) as Dictionary
@@ -1593,11 +2972,28 @@ static func _live_targets_match_frame(
 		var want_rot: Vector3 = _extract_vector3(sun_d.get("rotation_degrees", Vector3.ZERO))
 		if sun_light.rotation_degrees.distance_to(want_rot) > 0.005:
 			return false
+		var want_sun_col: Color = sun_d.get("color", Color.WHITE) as Color
+		if not _colors_close(sun_light.light_color, want_sun_col, 0.002):
+			return false
 		if absf(sun_light.light_energy - float(sun_d.get("energy", 0.0))) > 0.001:
+			return false
+		if absf(sun_light.light_angular_distance - float(sun_d.get("angular_distance_deg", 0.8))) > 0.002:
+			return false
+		if sun_light.shadow_enabled != bool(sun_d.get("shadow_enabled", true)):
 			return false
 		if absf(sun_light.directional_shadow_max_distance - float(sun_d.get("shadow_max_distance_m", 0.0))) > 0.05:
 			return false
 		if sun_light.directional_shadow_mode != int(sun_d.get("shadow_mode", DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)):
+			return false
+		if absf(sun_light.directional_shadow_split_1 - float(sun_d.get("shadow_split_1", 0.06))) > 0.0005:
+			return false
+		if absf(sun_light.directional_shadow_split_2 - float(sun_d.get("shadow_split_2", 0.16))) > 0.0005:
+			return false
+		if absf(sun_light.directional_shadow_split_3 - float(sun_d.get("shadow_split_3", 0.40))) > 0.0005:
+			return false
+		if absf(sun_light.shadow_bias - float(sun_d.get("shadow_bias", 0.03))) > 0.0005:
+			return false
+		if absf(sun_light.shadow_normal_bias - float(sun_d.get("shadow_normal_bias", 1.2))) > 0.002:
 			return false
 
 	if world_env != null and is_instance_valid(world_env):
@@ -1605,6 +3001,16 @@ static func _live_targets_match_frame(
 		if env == null:
 			return false
 		if env.tonemap_mode != int(tm_d.get("mode", get_preferred_tonemap_mode())):
+			return false
+		if absf(env.tonemap_exposure - float(tm_d.get("exposure", 1.05))) > 0.001:
+			return false
+		if absf(env.tonemap_white - float(tm_d.get("white", 6.0))) > 0.005:
+			return false
+		if env.adjustment_enabled != bool(tm_d.get("adjustment_enabled", true)):
+			return false
+		if absf(env.adjustment_contrast - float(tm_d.get("contrast", 1.08))) > 0.002:
+			return false
+		if absf(env.adjustment_saturation - float(tm_d.get("saturation", 1.05))) > 0.002:
 			return false
 		if env.fog_enabled != bool(fog_d.get("fog_enabled", false)):
 			return false
@@ -1616,16 +3022,38 @@ static func _live_targets_match_frame(
 			return false
 		if absf(env.ambient_light_energy - float(amb_d.get("energy", 0.42))) > 0.001:
 			return false
+		if absf(env.ambient_light_sky_contribution - float(amb_d.get("sky_contribution", 0.72))) > 0.001:
+			return false
+		if not _colors_close(env.ambient_light_color, amb_d.get("color", Color.WHITE) as Color, 0.002):
+			return false
 		if absf(env.glow_bloom - float(glow_d.get("bloom", 0.0))) > 0.001:
 			return false
 		if env.ssao_enabled != bool(fx_d.get("ssao_enabled", true)):
 			return false
+		if absf(env.ssao_intensity - float(fx_d.get("ssao_intensity", 1.8))) > 0.002:
+			return false
+		if absf(env.ssao_light_affect - float(fx_d.get("ssao_light_affect", 0.15))) > 0.002:
+			return false
+		if absf(env.ssao_ao_channel_affect - float(fx_d.get("ssao_ao_channel_affect", 0.6))) > 0.002:
+			return false
 		if env.ssil_enabled != bool(fx_d.get("ssil_enabled", true)):
+			return false
+		if absf(env.ssil_intensity - float(fx_d.get("ssil_intensity", 1.2))) > 0.002:
 			return false
 		if env.sdfgi_enabled != bool(fx_d.get("sdfgi_enabled", false)):
 			return false
+		if absf(env.sdfgi_energy - float(fx_d.get("sdfgi_energy", 0.9))) > 0.002:
+			return false
 		if env.ssr_enabled != bool(fx_d.get("ssr_enabled", true)):
 			return false
+		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
+			var psm: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
+			if not _colors_close(psm.sky_top_color, sky_d.get("top_color", Color.BLACK) as Color, 0.002):
+				return false
+			if not _colors_close(psm.sky_horizon_color, sky_d.get("horizon_color", Color.BLACK) as Color, 0.002):
+				return false
+			if absf(psm.sky_energy_multiplier - float(sky_d.get("energy_multiplier", 1.0))) > 0.002:
+				return false
 
 	return true
 
@@ -1633,25 +3061,47 @@ static func _live_targets_match_frame(
 static func _compute_frame_signature(frame: Dictionary) -> String:
 	var sun_d: Dictionary = frame.get("sun", {}) as Dictionary
 	var amb_d: Dictionary = frame.get("ambient", {}) as Dictionary
+	var sky_d: Dictionary = frame.get("sky", {}) as Dictionary
 	var tm_d: Dictionary = frame.get("tonemap", {}) as Dictionary
 	var fog_d: Dictionary = frame.get("fog", {}) as Dictionary
 	var glow_d: Dictionary = frame.get("glow", {}) as Dictionary
 	var fx_d: Dictionary = frame.get("post_fx", {}) as Dictionary
+	var cal_d: Dictionary = frame.get("calibration", {}) as Dictionary
 	var srot: Vector3 = _extract_vector3(sun_d.get("rotation_degrees", Vector3.ZERO))
 	var scol: Color = sun_d.get("color", Color.WHITE) as Color
-	return "%s|%s|rot=%.3f,%.3f|se=%.3f|sc=%.3f,%.3f,%.3f|ae=%.3f|asc=%.3f|tm=%d,%.3f|fog=%d|vf=%d,%.5f,%.1f,%.2f,%.2f|gl=%d,%.3f,%.3f|fx=%d,%d,%d,%d|sh=%.1f,%d" % [
+	var acol: Color = amb_d.get("color", Color.WHITE) as Color
+	var stop: Color = sky_d.get("top_color", Color.BLACK) as Color
+	var shor: Color = sky_d.get("horizon_color", Color.BLACK) as Color
+	return "%s|%s|cal=%s,%s,%s|rot=%.3f,%.3f|se=%.3f,%.3f|sc=%.3f,%.3f,%.3f|ae=%.3f,%.3f|ac=%.3f,%.3f,%.3f|sky=%.3f,%.3f,%.3f/%.3f,%.3f,%.3f/%.3f|tm=%d,%.3f,%.2f,%.3f,%.3f|fog=%d|vf=%d,%.5f,%.1f,%.2f,%.2f|gl=%d,%.3f,%.3f,%.3f|fx=%d,%.3f,%.3f,%.3f|%d,%.3f|%d,%.3f|%d|mao=%d|sh=%d,%.1f,%d,%d,%.4f,%.4f,%.4f,%.3f,%.3f|cs=%d,%.1f" % [
 		str(frame.get("preset_id", "")),
 		str(frame.get("quality_tier", "")),
+		str(cal_d.get("preset_id", "")),
+		str(cal_d.get("ablation_profile_id", "")),
+		str(cal_d.get("shadow_experiment_id", "")),
 		srot.x,
 		srot.y,
 		float(sun_d.get("energy", 0.0)),
+		float(sun_d.get("angular_distance_deg", 0.0)),
 		scol.r,
 		scol.g,
 		scol.b,
 		float(amb_d.get("energy", 0.0)),
 		float(amb_d.get("sky_contribution", 0.0)),
+		acol.r,
+		acol.g,
+		acol.b,
+		stop.r,
+		stop.g,
+		stop.b,
+		shor.r,
+		shor.g,
+		shor.b,
+		float(sky_d.get("energy_multiplier", 1.0)),
 		int(tm_d.get("mode", 0)),
 		float(tm_d.get("exposure", 1.0)),
+		float(tm_d.get("white", 6.0)),
+		float(tm_d.get("contrast", 1.0)),
+		float(tm_d.get("saturation", 1.0)),
 		1 if bool(fog_d.get("fog_enabled", false)) else 0,
 		1 if bool(fog_d.get("volumetric_fog_enabled", false)) else 0,
 		float(fog_d.get("volumetric_fog_density", 0.0)),
@@ -1661,13 +3111,129 @@ static func _compute_frame_signature(frame: Dictionary) -> String:
 		1 if bool(glow_d.get("enabled", false)) else 0,
 		float(glow_d.get("bloom", 0.0)),
 		float(glow_d.get("intensity", 0.0)),
+		float(glow_d.get("hdr_threshold", 1.15)),
 		1 if bool(fx_d.get("ssao_enabled", false)) else 0,
+		float(fx_d.get("ssao_intensity", 0.0)),
+		float(fx_d.get("ssao_light_affect", 0.0)),
+		float(fx_d.get("ssao_ao_channel_affect", 0.0)),
 		1 if bool(fx_d.get("ssil_enabled", false)) else 0,
+		float(fx_d.get("ssil_intensity", 0.0)),
 		1 if bool(fx_d.get("sdfgi_enabled", false)) else 0,
+		float(fx_d.get("sdfgi_energy", 0.0)),
 		1 if bool(fx_d.get("ssr_enabled", false)) else 0,
+		1 if bool(fx_d.get("material_ao_enabled", true)) else 0,
+		1 if bool(sun_d.get("shadow_enabled", true)) else 0,
 		float(sun_d.get("shadow_max_distance_m", 0.0)),
 		int(sun_d.get("shadow_mode", 0)),
+		int(sun_d.get("shadow_size", 0)),
+		float(sun_d.get("shadow_split_1", 0.0)),
+		float(sun_d.get("shadow_split_2", 0.0)),
+		float(sun_d.get("shadow_split_3", 0.0)),
+		float(sun_d.get("shadow_bias", 0.0)),
+		float(sun_d.get("shadow_normal_bias", 0.0)),
+		1 if bool(sun_d.get("contact_shadows_enabled", false)) else 0,
+		float(sun_d.get("contact_shadow_range_m", 0.0)),
 	]
+
+
+static func _compute_cascade_distances_m(
+	max_dist_m: float,
+	cascades: int,
+	split_1: float,
+	split_2: float,
+	split_3: float
+) -> Array[float]:
+	var d: float = maxf(max_dist_m, 0.0)
+	if cascades <= 1:
+		return [snappedf(d, 0.01)]
+	if cascades == 2:
+		return [snappedf(d * clampf(split_1, 0.01, 0.99), 0.01), snappedf(d, 0.01)]
+	return [
+		snappedf(d * clampf(split_1, 0.01, 0.95), 0.01),
+		snappedf(d * clampf(split_2, 0.02, 0.97), 0.01),
+		snappedf(d * clampf(split_3, 0.03, 0.99), 0.01),
+		snappedf(d, 0.01),
+	]
+
+
+static func _count_cascades_within_m(cascade_dists: Array[float], limit_m: float) -> int:
+	var n: int = 0
+	for cd: float in cascade_dists:
+		if cd <= limit_m:
+			n += 1
+	return n
+
+
+static func _splits_to_shadow_mode(splits: int) -> int:
+	if splits <= 1:
+		return DirectionalLight3D.SHADOW_ORTHOGONAL
+	if splits <= 2:
+		return DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	return DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+
+
+static func _shadow_mode_to_splits(mode: int) -> int:
+	match mode:
+		DirectionalLight3D.SHADOW_ORTHOGONAL:
+			return 1
+		DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS:
+			return 2
+		DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS:
+			return 4
+		_:
+			return 4
+
+
+static func _shadow_mode_to_name(mode: int) -> String:
+	match mode:
+		DirectionalLight3D.SHADOW_ORTHOGONAL:
+			return "SHADOW_ORTHOGONAL"
+		DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS:
+			return "SHADOW_PARALLEL_2_SPLITS"
+		DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS:
+			return "SHADOW_PARALLEL_4_SPLITS"
+		_:
+			return "UNKNOWN"
+
+
+static func _extract_color(raw: Variant, fallback: Color) -> Color:
+	if raw is Color:
+		return raw as Color
+	if raw is Array:
+		var arr: Array = raw as Array
+		if arr.size() >= 3:
+			var a: float = float(arr[3]) if arr.size() >= 4 else 1.0
+			return Color(float(arr[0]), float(arr[1]), float(arr[2]), a)
+	if raw is String:
+		var s: String = (raw as String).strip_edges()
+		if not s.is_empty():
+			return Color.from_string(s, fallback)
+	return fallback
+
+
+static func _colors_close(a: Color, b: Color, eps: float = 0.002) -> bool:
+	return (
+		absf(a.r - b.r) <= eps
+		and absf(a.g - b.g) <= eps
+		and absf(a.b - b.b) <= eps
+	)
+
+
+static func _vec3_to_array(v: Vector3) -> Array[float]:
+	return [snappedf(v.x, 0.0001), snappedf(v.y, 0.0001), snappedf(v.z, 0.0001)]
+
+
+static func _color_to_rgb_array(c: Color) -> Array[float]:
+	return [snappedf(c.r, 0.0001), snappedf(c.g, 0.0001), snappedf(c.b, 0.0001)]
+
+
+static func _resolve_weak_node(wref: WeakRef) -> Node:
+	if wref == null:
+		return null
+	var obj: Variant = wref.get_ref()
+	if obj is Node and is_instance_valid(obj):
+		return obj as Node
+	return null
 
 
 static func _angle_deg_between(a: Vector3, b: Vector3) -> float:

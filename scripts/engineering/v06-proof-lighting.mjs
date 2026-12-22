@@ -1,19 +1,47 @@
 /**
- * v0.6.0 WebGL2 Proof Lighting, 3-Cascade CSM, Screen-Space Depth AO,
- * Linear HDR Pre-Tonemap Aerial Perspective, Planar-Reflective Water,
- * and 6-Channel Diagnostic AOV Pipeline (WP-060-B).
+ * v0.7.0 / v0.6.0 WebGL2 Diagnostic Proof Lighting, 3-Cascade CSM, Screen-Space Depth AO,
+ * Linear HDR Pre-Tonemap Aerial Perspective, Multi-Domain Water,
+ * and 6-Channel Diagnostic AOV Pipeline (WP-060-B / WP-070-F).
  *
  * Isomorphic ES module:
- *  - Pure math / preset / frustum / aerial transmittance helpers run directly in Node.js
- *    (consumed by render-v05-desktop-proof.mjs and v06-proof-parity.test.mjs).
+ *  - Pure math / lighting / frustum / aerial transmittance helpers run directly in Node.js
+ *    (consumed by render-v05-desktop-proof.mjs, v06-proof-parity.test.mjs, and v07-proof-fidelity.test.js).
  *  - Three.js GPU rig, shader patchers, and post-processing builders accept `THREE`
  *    and run directly inside the headless Chromium WebGL2 harness.
  *
  * Honest Provenance: Every proof render using this module MUST label its backend as
- * `WebGL2 Reconstruction (Chromium)` alongside the live `GL_RENDERER` string.
+ * `WebGL2 Reconstruction (Chromium)` alongside the live `GL_RENDERER` string and NEVER
+ * claim equivalence to native Godot Forward+.
  */
 
-export const PROOF_BACKEND_LABEL = 'WebGL2 Reconstruction (Chromium)';
+import {
+  PROOF_BACKEND_LABEL as V07_PROOF_BACKEND_LABEL,
+  PROOF_SEMANTIC_CLASSES,
+  WATER_DOMAIN_PROFILES,
+  FORWARD_PLUS_UNSUPPORTED_FEATURES,
+  ProofMaterialError,
+  resolveProofMaterial,
+  collectFidelityWarnings,
+  extractUnsupportedFeatures,
+  computeMaterialContrastTelemetry,
+} from './v07-proof-materials.mjs';
+
+export {
+  WATER_DOMAIN_PROFILES,
+  FORWARD_PLUS_UNSUPPORTED_FEATURES,
+  ProofMaterialError,
+  resolveProofMaterial,
+  collectFidelityWarnings,
+  extractUnsupportedFeatures,
+  computeMaterialContrastTelemetry,
+};
+
+export const PROOF_BACKEND_LABEL = V07_PROOF_BACKEND_LABEL;
+
+export const PROOF_LIGHTING_MODES = Object.freeze([
+  'diagnostic',
+  'art_preview',
+]);
 
 export const DIAGNOSTIC_MODES = Object.freeze([
   'beauty',
@@ -278,114 +306,455 @@ export const GOLDEN_HOUR_LIGHTING_PRESET = Object.freeze({
   }),
 });
 
+function srgbRgbToHex(rgb) {
+  const clampByte = (v) => Math.max(0, Math.min(255, Math.round((Number(v) || 0) * 255)));
+  const r = clampByte(rgb[0]).toString(16).padStart(2, '0');
+  const g = clampByte(rgb[1]).toString(16).padStart(2, '0');
+  const b = clampByte(rgb[2]).toString(16).padStart(2, '0');
+  return `#${r}${g}${b}`;
+}
+
+function parseRgbSrgb(raw, fallback) {
+  if (typeof raw === 'string' && raw.trim().startsWith('#')) {
+    return hexToSrgbRgb(raw);
+  }
+  if (Array.isArray(raw) && raw.length >= 3) {
+    const vals = [Number(raw[0]), Number(raw[1]), Number(raw[2])];
+    if (vals.every((v) => Number.isFinite(v))) {
+      return vals.map((v) => Math.max(0, Math.min(1, v)));
+    }
+  }
+  if (raw && typeof raw === 'object' && Number.isFinite(raw.r) && Number.isFinite(raw.g) && Number.isFinite(raw.b)) {
+    return [
+      Math.max(0, Math.min(1, Number(raw.r))),
+      Math.max(0, Math.min(1, Number(raw.g))),
+      Math.max(0, Math.min(1, Number(raw.b))),
+    ];
+  }
+  return [...fallback];
+}
+
+function mapGodotTonemapOperator(rawMode, rawOperator) {
+  if (typeof rawOperator === 'string' && rawOperator.trim()) {
+    const op = rawOperator.trim();
+    if (/agx/i.test(op)) return 'AgX';
+    if (/aces/i.test(op)) return 'ACES';
+    if (/linear/i.test(op)) return 'Linear';
+    if (/filmic/i.test(op)) return 'Filmic';
+    if (/reinhard/i.test(op)) return 'Reinhard';
+    return op;
+  }
+  if (Number.isFinite(Number(rawMode))) {
+    const m = Number(rawMode);
+    if (m === 0) return 'Linear';
+    if (m === 1) return 'Reinhard';
+    if (m === 2) return 'Filmic';
+    if (m === 3) return 'ACES';
+    if (m === 4) return 'AgX';
+  }
+  return 'AgX';
+}
+
+function computeDiagnosticSplitsFromMaxDist(maxDistM) {
+  const farDist = Math.max(60, Math.min(1200, Number(maxDistM) || 750));
+  const nearDist = Math.max(20, Math.min(60, Math.round(farDist * 0.06)));
+  const midDist = Math.max(nearDist + 40, Math.min(240, Math.round(farDist * 0.24)));
+  return [nearDist, midDist, farDist];
+}
+
 /**
- * Resolves a concrete LightingFrame for a shot, reconciling canonical golden-hour
- * defaults with optional WP-060-A/D snapshot metadata while enforcing:
- *   1. ZERO behind-camera flat front-lighting (sun_cam_dot >= -0.28 when camera provided).
- *   2. Exact sunDir == envMapSunDir alignment (angular delta === 0.0 deg <= 0.01 deg).
- *   3. Zero third shadow-killing fillLight.
+ * Authoritative v0.7.0 Proof Lighting Resolver (WP-070-F).
+ *
+ * Modes:
+ *  - `diagnostic` (DEFAULT): Inherits actual snapshot `effective_lighting` (or legacy
+ *    `lighting_frame` / `sun_dir`) UNMODIFIED. Strictly FORBIDS auto-rotating the sun
+ *    or imposing golden-hour artistic overrides.
+ *  - `art_preview` (EXPLICIT ONLY): Applies the fixed golden-hour artistic preset and
+ *    explicitly tags the output as artistic preview (`isArtPreview: true`).
  */
-export function resolveLightingFrame(options = {}) {
+export function resolveProofLighting(snapshot = {}, mode = 'diagnostic', options = {}) {
+  const normalizedMode = (mode === undefined || mode === null || mode === '')
+    ? 'diagnostic'
+    : String(mode).trim().toLowerCase();
+  if (!PROOF_LIGHTING_MODES.includes(normalizedMode)) {
+    throw new Error(
+      `Invalid proof lighting mode "${mode}"; expected one of: ${PROOF_LIGHTING_MODES.join(', ')}`
+    );
+  }
+
+  const snap = (snapshot && typeof snapshot === 'object') ? snapshot : {};
+  const opts = (options && typeof options === 'object') ? options : {};
   const base = GOLDEN_HOUR_LIGHTING_PRESET;
-  const snapLight = options.snapshotLighting || null;
-  const snapAerial = options.snapshotAerial || null;
-  const camPos = options.camPos || null;
-  const camTarget = options.camTarget || null;
-  const honorSnapshotSun = Boolean(options.honorSnapshotSun);
+  const unsupportedFeatures = extractUnsupportedFeatures(snap);
 
-  let sunDir = [...base.sun.dir];
-  let sunSource = 'canonical_golden_hour';
+  const snapCam = snap.camera || snap.camera_pose || null;
+  const camPos = opts.camPos || snapCam?.pos || snapCam?.position || null;
+  const camTarget = opts.camTarget || snapCam?.look_at || snapCam?.target || snapCam?.lookAt || null;
 
-  if (Array.isArray(options.sunDirOverride) && options.sunDirOverride.length === 3) {
-    sunDir = normalizeVec3(options.sunDirOverride);
-    sunSource = 'explicit_override';
-  } else if (honorSnapshotSun && Array.isArray(snapLight?.sun_dir) && snapLight.sun_dir.length === 3) {
-    sunDir = normalizeVec3(snapLight.sun_dir);
-    sunSource = 'snapshot_lighting_frame';
-  } else if (Array.isArray(snapLight?.sun_dir) && snapLight.sun_dir.length === 3) {
-    // Accept WP-060-D golden-hour sun_dir directly if it is low-angle (10..28 deg)
-    // and not behind the camera; otherwise keep canonical golden-hour sun.
-    const cand = normalizeVec3(snapLight.sun_dir);
-    const candElevDeg = (Math.asin(Math.max(-1, Math.min(1, cand[1]))) * 180) / Math.PI;
-    const candDot = (camPos && camTarget) ? computeSunCameraDot(camPos, camTarget, cand) : 0.2;
-    if (candElevDeg >= 10.0 && candElevDeg <= 28.0 && candDot >= -0.28 && candDot <= 0.72) {
-      sunDir = cand;
-      sunSource = 'snapshot_lighting_frame_golden';
+  const effLight = snap.effective_lighting || null;
+  const legacyLight = snap.lighting_frame || snap.lighting || snap.capture_provenance?.lighting_frame || snap.lighting_and_atmosphere || null;
+  const rawLight = effLight || legacyLight || {};
+  const rawAerial = snap.aerial_uniforms || rawLight.aerial_uniforms || rawLight.aerial || rawLight.fog || null;
+
+  // --------------------------------------------------------------------------
+  // Mode 1: EXPLICIT Artistic Preview (`art_preview`)
+  // --------------------------------------------------------------------------
+  if (normalizedMode === 'art_preview') {
+    const honorSnapshotSun = Boolean(opts.honorSnapshotSun);
+    const snapSunRaw = rawLight.sun_dir || rawLight.sun?.dir || snap.sun_dir || null;
+    let sunDir = [...base.sun.dir];
+    let sunSource = 'art_preview_golden_hour';
+    let sunAutoRotated = false;
+
+    if (Array.isArray(opts.sunDirOverride) && opts.sunDirOverride.length === 3) {
+      sunDir = normalizeVec3(opts.sunDirOverride);
+      sunSource = 'explicit_override';
+    } else if (honorSnapshotSun && Array.isArray(snapSunRaw) && snapSunRaw.length === 3) {
+      sunDir = normalizeVec3(snapSunRaw);
+      sunSource = 'snapshot_lighting_frame';
+    } else if (Array.isArray(snapSunRaw) && snapSunRaw.length === 3) {
+      const cand = normalizeVec3(snapSunRaw);
+      const candElevDeg = (Math.asin(Math.max(-1, Math.min(1, cand[1]))) * 180) / Math.PI;
+      const candDot = (camPos && camTarget) ? computeSunCameraDot(camPos, camTarget, cand) : 0.2;
+      if (candElevDeg >= 10.0 && candElevDeg <= 28.0 && candDot >= -0.28 && candDot <= 0.72) {
+        sunDir = cand;
+        sunSource = 'snapshot_lighting_frame_golden';
+      }
     }
+
+    // Camera-raking sun rotation is strictly restricted to art_preview mode!
+    if (camPos && camTarget && !honorSnapshotSun && !opts.sunDirOverride) {
+      const dot = computeSunCameraDot(camPos, camTarget, sunDir);
+      if (dot < -0.28 || dot > 0.76) {
+        sunDir = computeGoldenHourRakingSun(camPos, camTarget, {
+          azimuthOffsetDeg: 76,
+          elevationDeg: base.sun.elevationDeg,
+        });
+        sunSource = 'art_preview_camera_raking_guardrail';
+        sunAutoRotated = true;
+      }
+    }
+
+    const sunElevDeg = (Math.asin(Math.max(-1, Math.min(1, sunDir[1]))) * 180) / Math.PI;
+    const sunAzDeg = ((Math.atan2(sunDir[0], -sunDir[2]) * 180) / Math.PI + 360) % 360;
+    const sunCamDot = (camPos && camTarget) ? computeSunCameraDot(camPos, camTarget, sunDir) : null;
+
+    const aerialBeta0 = Number.isFinite(opts.aerialBeta0)
+      ? Number(opts.aerialBeta0)
+      : (Number.isFinite(rawAerial?.aerial_beta0 ?? rawAerial?.beta0)
+        ? Math.min(Number(rawAerial.aerial_beta0 ?? rawAerial.beta0), 0.00034)
+        : base.aerial.beta0);
+    const aerialNearStartM = Number.isFinite(opts.aerialNearStartM)
+      ? Number(opts.aerialNearStartM)
+      : (Number.isFinite(rawAerial?.aerial_near_start_m ?? rawAerial?.near_start_m)
+        ? Number(rawAerial.aerial_near_start_m ?? rawAerial.near_start_m)
+        : base.aerial.nearStartM);
+    const aerialScaleHeightM = Number.isFinite(opts.aerialScaleHeightM)
+      ? Number(opts.aerialScaleHeightM)
+      : (Number.isFinite(rawAerial?.aerial_scale_height_m ?? rawAerial?.scale_height_m)
+        ? Number(rawAerial.aerial_scale_height_m ?? rawAerial.scale_height_m)
+        : base.aerial.scaleHeightM);
+    const airColorSrgb = parseRgbSrgb(rawAerial?.aerial_air_color || rawAerial?.air_color, base.aerial.airColorSrgb);
+    const sunInscatterSrgb = parseRgbSrgb(rawAerial?.aerial_sun_inscatter_color || rawAerial?.sun_inscatter_color, base.aerial.sunInscatterSrgb);
+
+    return {
+      id: base.id,
+      schemaVersion: 2,
+      mode: 'art_preview',
+      isArtPreview: true,
+      artPreviewLabel: 'Artistic Preview (Golden-Hour Override - NOT diagnostic snapshot lighting)',
+      backend: PROOF_BACKEND_LABEL,
+      isNativeGodotForwardPlus: false,
+      forwardPlusEquivalent: false,
+      lightingSource: 'art_preview_preset',
+      sunSource,
+      sunAutoRotated,
+      autoRotateForbidden: false,
+      sunCamDot,
+      sun: {
+        ...base.sun,
+        dir: sunDir,
+        azimuthDeg: sunAzDeg,
+        elevationDeg: sunElevDeg,
+        colorLinear: srgbToLinearRgb(base.sun.colorSrgb),
+      },
+      hemisphere: {
+        ...base.hemisphere,
+        skyColorLinear: srgbToLinearRgb(base.hemisphere.skyColorSrgb),
+        groundColorLinear: srgbToLinearRgb(base.hemisphere.groundColorSrgb),
+      },
+      fillLight: { ...base.fillLight },
+      environment: {
+        ...base.environment,
+        sunDir: [...sunDir],
+        skyHorizonLinear: srgbToLinearRgb(base.environment.skyHorizonSrgb),
+        skyMidLinear: srgbToLinearRgb(base.environment.skyMidSrgb),
+        skyZenithLinear: srgbToLinearRgb(base.environment.skyZenithSrgb),
+        groundBounceLinear: srgbToLinearRgb(base.environment.groundBounceSrgb),
+      },
+      shadows: {
+        ...base.shadows,
+        enabled: true,
+        splitsM: [...base.shadows.splitsM],
+        blendMarginsM: [...base.shadows.blendMarginsM],
+        biases: [...base.shadows.biases],
+        normalBiases: [...base.shadows.normalBiases],
+        radii: [...base.shadows.radii],
+        casterPullBackM: [...base.shadows.casterPullBackM],
+      },
+      ao: { ...base.ao },
+      aerial: {
+        ...base.aerial,
+        beta0: aerialBeta0,
+        nearStartM: aerialNearStartM,
+        scaleHeightM: aerialScaleHeightM,
+        airColorSrgb,
+        airColorLinear: srgbToLinearRgb(airColorSrgb),
+        sunInscatterSrgb,
+        sunInscatterLinear: srgbToLinearRgb(sunInscatterSrgb),
+      },
+      tonemap: {
+        ...base.tonemap,
+        exposure: Number.isFinite(opts.exposure) ? Number(opts.exposure) : base.tonemap.exposure,
+      },
+      water: {
+        ...base.water,
+        shallowLinear: srgbToLinearRgb(base.water.shallowSrgb),
+        deepLinear: srgbToLinearRgb(base.water.deepSrgb),
+      },
+      unsupportedFeatures,
+      warnings: [
+        {
+          code: 'ART_PREVIEW_MODE_ACTIVE',
+          severity: 'warning',
+          message: 'art_preview mode overrides snapshot lighting with fixed golden-hour preset.',
+        },
+      ],
+    };
   }
 
-  // Anti-front-lit guardrail: never allow sun directly behind the camera unless explicitly forced
-  if (camPos && camTarget && !honorSnapshotSun && !options.sunDirOverride) {
-    const dot = computeSunCameraDot(camPos, camTarget, sunDir);
-    if (dot < -0.28 || dot > 0.76) {
-      sunDir = computeGoldenHourRakingSun(camPos, camTarget, {
-        azimuthOffsetDeg: 76,
-        elevationDeg: base.sun.elevationDeg,
-      });
-      sunSource = 'camera_raking_guardrail';
-    }
+  // --------------------------------------------------------------------------
+  // Mode 2: Honest Diagnostic Mode (`diagnostic`, DEFAULT)
+  // Inherits snapshot effective_lighting unmodified; NEVER auto-rotates sun!
+  // --------------------------------------------------------------------------
+  const warnings = [];
+  let lightingSource = 'diagnostic_missing_lighting_fallback';
+  if (effLight) {
+    lightingSource = 'snapshot_effective_lighting';
+  } else if (legacyLight) {
+    lightingSource = 'snapshot_lighting_frame';
+    warnings.push({
+      code: 'LEGACY_SNAPSHOT_MISSING_EFFECTIVE_LIGHTING',
+      severity: 'warning',
+      message: 'Snapshot lacks v0.7 effective_lighting; inheriting legacy lighting_frame.',
+    });
+  } else if (Array.isArray(snap.sun_dir) && snap.sun_dir.length === 3) {
+    lightingSource = 'snapshot_top_level_sun_dir';
+    warnings.push({
+      code: 'LEGACY_SNAPSHOT_MISSING_EFFECTIVE_LIGHTING',
+      severity: 'warning',
+      message: 'Snapshot only provided top-level sun_dir; inheriting sun_dir with neutral diagnostic defaults.',
+    });
+  } else {
+    warnings.push({
+      code: 'MISSING_SNAPSHOT_LIGHTING',
+      severity: 'warning',
+      message: 'Snapshot provided no lighting metadata; using neutral diagnostic fallback.',
+    });
   }
 
+  const sunObj = (rawLight.sun && typeof rawLight.sun === 'object') ? rawLight.sun : {};
+  const ambObj = (rawLight.ambient && typeof rawLight.ambient === 'object') ? rawLight.ambient : {};
+  const skyObj = (rawLight.sky && typeof rawLight.sky === 'object') ? rawLight.sky : {};
+  const fogObj = (rawLight.fog && typeof rawLight.fog === 'object') ? rawLight.fog : {};
+  const shadowObj = (rawLight.shadows && typeof rawLight.shadows === 'object') ? rawLight.shadows : {};
+  const giObj = (rawLight.gi && typeof rawLight.gi === 'object') ? rawLight.gi : {};
+  const tmObj = (rawLight.tonemap && typeof rawLight.tonemap === 'object') ? rawLight.tonemap : {};
+
+  // Sun direction: strictly inherited unmodified from snapshot (NEVER auto-rotated!)
+  const rawSunDir = sunObj.dir || rawLight.sun_dir || snap.sun_dir || null;
+  const sunDir = (Array.isArray(rawSunDir) && rawSunDir.length === 3)
+    ? normalizeVec3(rawSunDir)
+    : normalizeVec3([0.5, 0.7, 0.5]);
   const sunElevDeg = (Math.asin(Math.max(-1, Math.min(1, sunDir[1]))) * 180) / Math.PI;
   const sunAzDeg = ((Math.atan2(sunDir[0], -sunDir[2]) * 180) / Math.PI + 360) % 360;
   const sunCamDot = (camPos && camTarget) ? computeSunCameraDot(camPos, camTarget, sunDir) : null;
 
-  const aerialBeta0 = Number.isFinite(options.aerialBeta0)
-    ? options.aerialBeta0
-    : (Number.isFinite(snapAerial?.aerial_beta0) ? Math.min(Number(snapAerial.aerial_beta0), 0.00034) : base.aerial.beta0);
-  const aerialNearStartM = Number.isFinite(options.aerialNearStartM)
-    ? options.aerialNearStartM
-    : (Number.isFinite(snapAerial?.aerial_near_start_m) ? Number(snapAerial.aerial_near_start_m) : base.aerial.nearStartM);
-  const aerialScaleHeightM = Number.isFinite(options.aerialScaleHeightM)
-    ? options.aerialScaleHeightM
-    : (Number.isFinite(snapAerial?.aerial_scale_height_m) ? Number(snapAerial.aerial_scale_height_m) : base.aerial.scaleHeightM);
+  // Cross-check aerial_sun_dir divergence (> 0.1 deg)
+  const rawAerialSunDir = rawAerial?.aerial_sun_dir || rawAerial?.sun_dir || null;
+  if (Array.isArray(rawAerialSunDir) && rawAerialSunDir.length === 3) {
+    const errDeg = vectorAngleDeg(sunDir, rawAerialSunDir);
+    if (errDeg > 0.1) {
+      warnings.push({
+        code: 'AERIAL_SUN_DIR_MISMATCH',
+        severity: 'warning',
+        message: `Snapshot aerial_sun_dir differs from main sun_dir by ${errDeg.toFixed(2)} deg; diagnostic mode enforces single authoritative sun_dir.`,
+        angleDeg: Number(errDeg.toFixed(3)),
+      });
+    }
+  }
 
-  const airColorSrgb = (Array.isArray(snapAerial?.aerial_air_color) && snapAerial.aerial_air_color.length >= 3)
-    ? [Number(snapAerial.aerial_air_color[0]), Number(snapAerial.aerial_air_color[1]), Number(snapAerial.aerial_air_color[2])]
-    : [...base.aerial.airColorSrgb];
-  const sunInscatterSrgb = (Array.isArray(snapAerial?.aerial_sun_inscatter_color) && snapAerial.aerial_sun_inscatter_color.length >= 3)
-    ? [Number(snapAerial.aerial_sun_inscatter_color[0]), Number(snapAerial.aerial_sun_inscatter_color[1]), Number(snapAerial.aerial_sun_inscatter_color[2])]
-    : [...base.aerial.sunInscatterSrgb];
+  // Sun color & intensity directly from snapshot
+  const sunColorSrgb = parseRgbSrgb(sunObj.color || rawLight.sun_color, [1.0, 0.96, 0.90]);
+  const sunColorHex = srgbRgbToHex(sunColorSrgb);
+  const rawSunEnergy = sunObj.energy ?? sunObj.intensity ?? rawLight.sun_energy ?? rawLight.sun_intensity;
+  const sunIntensity = Number.isFinite(Number(rawSunEnergy)) ? Math.max(0, Number(rawSunEnergy)) : 2.6;
+
+  // Ambient / Hemisphere / Sky directly from snapshot
+  const skyTopSrgb = parseRgbSrgb(skyObj.top_color || rawLight.sky_top_color, [0.16, 0.34, 0.65]);
+  const skyHorizonSrgb = parseRgbSrgb(skyObj.horizon_color || rawLight.sky_horizon_color, [0.68, 0.76, 0.86]);
+  const skyMidSrgb = parseRgbSrgb(
+    skyObj.mid_color || rawLight.sky_mid_color,
+    [
+      skyTopSrgb[0] * 0.55 + skyHorizonSrgb[0] * 0.45,
+      skyTopSrgb[1] * 0.55 + skyHorizonSrgb[1] * 0.45,
+      skyTopSrgb[2] * 0.55 + skyHorizonSrgb[2] * 0.45,
+    ]
+  );
+  const groundBottomSrgb = parseRgbSrgb(skyObj.ground_bottom_color || rawLight.ground_bottom_color, [0.14, 0.13, 0.12]);
+  const groundHorizonSrgb = parseRgbSrgb(skyObj.ground_horizon_color || rawLight.ground_horizon_color, [0.40, 0.36, 0.31]);
+  const ambientColorSrgb = parseRgbSrgb(ambObj.color || rawLight.ambient_color, skyMidSrgb);
+
+  const rawAmbEnergy = ambObj.energy ?? rawLight.ambient_energy;
+  const ambientEnergy = Number.isFinite(Number(rawAmbEnergy)) ? Math.max(0, Number(rawAmbEnergy)) : 0.42;
+  const rawSkyContrib = ambObj.sky_contribution ?? skyObj.sky_contribution ?? rawLight.ambient_sky_contribution;
+  const skyContribution = Number.isFinite(Number(rawSkyContrib)) ? Math.max(0, Math.min(1, Number(rawSkyContrib))) : 0.72;
+  const envIntensity = Math.max(0.05, Number((ambientEnergy * Math.max(0.25, skyContribution)).toFixed(4)));
+
+  // Fog / Aerial directly from snapshot (no silent beta0 clamp!)
+  const hasExplicitAerialEnabled = (rawAerial?.aerial_fog_enabled !== undefined || rawAerial?.enabled !== undefined);
+  const snapshotAerialFogEnabled = hasExplicitAerialEnabled
+    ? Boolean(rawAerial.aerial_fog_enabled ?? rawAerial.enabled)
+    : Boolean(fogObj.enabled ?? rawLight.fog_enabled ?? true);
+  const volumetricFogEnabled = Boolean(fogObj.volumetric_enabled ?? rawLight.volumetric_fog_enabled ?? false);
+  const fogEnabled = Boolean(fogObj.enabled ?? rawLight.fog_enabled ?? false);
+  const aerialBeta0 = Number.isFinite(Number(rawAerial?.aerial_beta0 ?? rawAerial?.beta0 ?? rawLight.fog_density))
+    ? Math.max(0, Number(rawAerial?.aerial_beta0 ?? rawAerial?.beta0 ?? rawLight.fog_density))
+    : 0.00026;
+  const aerialNearStartM = Number.isFinite(Number(rawAerial?.aerial_near_start_m ?? rawAerial?.near_start_m))
+    ? Math.max(0, Number(rawAerial.aerial_near_start_m ?? rawAerial.near_start_m))
+    : 180.0;
+  const aerialScaleHeightM = Number.isFinite(Number(rawAerial?.aerial_scale_height_m ?? rawAerial?.scale_height_m))
+    ? Math.max(10, Number(rawAerial.aerial_scale_height_m ?? rawAerial.scale_height_m))
+    : 320.0;
+  const airColorSrgb = parseRgbSrgb(rawAerial?.aerial_air_color || rawAerial?.air_color || fogObj.color || rawLight.fog_color, skyHorizonSrgb);
+  const sunInscatterSrgb = parseRgbSrgb(rawAerial?.aerial_sun_inscatter_color || rawAerial?.sun_inscatter_color, sunColorSrgb);
+  const daylight = Number.isFinite(Number(rawLight.daylight_factor ?? rawAerial?.daylight))
+    ? Math.max(0, Math.min(1, Number(rawLight.daylight_factor ?? rawAerial?.daylight)))
+    : 1.0;
+
+  // Shadows directly from snapshot
+  const shadowsEnabled = (shadowObj.enabled ?? rawLight.sun_shadow_enabled) !== undefined
+    ? Boolean(shadowObj.enabled ?? rawLight.sun_shadow_enabled)
+    : true;
+  const nativeShadowMaxDistM = Number.isFinite(Number(shadowObj.max_distance_m ?? rawLight.sun_shadow_max_distance_m))
+    ? Number(shadowObj.max_distance_m ?? rawLight.sun_shadow_max_distance_m)
+    : 750;
+  const splitsM = computeDiagnosticSplitsFromMaxDist(nativeShadowMaxDistM);
+  const nativeShadowAtlasSize = Number(shadowObj.atlas_size ?? rawLight.directional_shadow_size ?? 2048);
+  const proxyShadowMapSize = Math.min(2048, Math.max(512, nativeShadowAtlasSize || 2048));
+
+  // AO & GI flags from snapshot
+  const ssaoEnabled = (giObj.ssao_enabled ?? rawLight.ssao_enabled) !== undefined
+    ? Boolean(giObj.ssao_enabled ?? rawLight.ssao_enabled)
+    : true;
+
+  // Tonemap directly from snapshot
+  const tonemapOperator = mapGodotTonemapOperator(
+    tmObj.mode ?? rawLight.tonemap_mode,
+    tmObj.operator ?? rawLight.tonemap_operator
+  );
+  const exposure = Number.isFinite(Number(tmObj.exposure ?? rawLight.tonemap_exposure))
+    ? Number(tmObj.exposure ?? rawLight.tonemap_exposure)
+    : 1.0;
+  const contrast = Number.isFinite(Number(tmObj.contrast ?? rawLight.adjustment_contrast))
+    ? Number(tmObj.contrast ?? rawLight.adjustment_contrast)
+    : 1.0;
+  const saturation = Number.isFinite(Number(tmObj.saturation ?? rawLight.adjustment_saturation))
+    ? Number(tmObj.saturation ?? rawLight.adjustment_saturation)
+    : 1.0;
 
   return {
-    id: base.id,
-    schemaVersion: base.schemaVersion,
+    id: 'diagnostic_snapshot_inherited',
+    schemaVersion: 2,
+    mode: 'diagnostic',
+    isArtPreview: false,
+    artPreviewLabel: null,
     backend: PROOF_BACKEND_LABEL,
-    sunSource,
+    isNativeGodotForwardPlus: false,
+    forwardPlusEquivalent: false,
+    lightingSource,
+    sunSource: lightingSource,
+    sunAutoRotated: false,
+    autoRotateForbidden: true,
     sunCamDot,
+    snapshotPresetId: rawLight.preset_id || null,
+    qualityTier: rawLight.quality_tier || snap.camera?.expected_tier || snap.provenance?.quality_tier || null,
     sun: {
-      ...base.sun,
-      dir: sunDir,
       azimuthDeg: sunAzDeg,
       elevationDeg: sunElevDeg,
-      colorLinear: srgbToLinearRgb(base.sun.colorSrgb),
+      dir: sunDir,
+      colorHex: sunColorHex,
+      colorSrgb: sunColorSrgb,
+      colorLinear: srgbToLinearRgb(sunColorSrgb),
+      intensity: sunIntensity,
     },
     hemisphere: {
-      ...base.hemisphere,
-      skyColorLinear: srgbToLinearRgb(base.hemisphere.skyColorSrgb),
-      groundColorLinear: srgbToLinearRgb(base.hemisphere.groundColorSrgb),
+      skyColorHex: srgbRgbToHex(ambientColorSrgb),
+      skyColorSrgb: ambientColorSrgb,
+      skyColorLinear: srgbToLinearRgb(ambientColorSrgb),
+      groundColorHex: srgbRgbToHex(groundHorizonSrgb),
+      groundColorSrgb: groundHorizonSrgb,
+      groundColorLinear: srgbToLinearRgb(groundHorizonSrgb),
+      intensity: ambientEnergy,
+      skyContribution,
     },
-    fillLight: { ...base.fillLight },
+    fillLight: {
+      enabled: false,
+      intensity: 0.0,
+    },
     environment: {
-      ...base.environment,
-      sunDir: [...sunDir], // Guaranteed identical to sun.dir (<= 0.0001 deg)
-      skyHorizonLinear: srgbToLinearRgb(base.environment.skyHorizonSrgb),
-      skyMidLinear: srgbToLinearRgb(base.environment.skyMidSrgb),
-      skyZenithLinear: srgbToLinearRgb(base.environment.skyZenithSrgb),
-      groundBounceLinear: srgbToLinearRgb(base.environment.groundBounceSrgb),
+      intensity: envIntensity,
+      sunDir: [...sunDir],
+      skyHorizonSrgb,
+      skyMidSrgb,
+      skyZenithSrgb: skyTopSrgb,
+      groundBounceSrgb: groundBottomSrgb,
+      skyHorizonLinear: srgbToLinearRgb(skyHorizonSrgb),
+      skyMidLinear: srgbToLinearRgb(skyMidSrgb),
+      skyZenithLinear: srgbToLinearRgb(skyTopSrgb),
+      groundBounceLinear: srgbToLinearRgb(groundBottomSrgb),
     },
     shadows: {
       ...base.shadows,
-      splitsM: [...base.shadows.splitsM],
-      blendMarginsM: [...base.shadows.blendMarginsM],
+      enabled: shadowsEnabled,
+      cascades: 3,
+      splitsM,
+      blendMarginsM: [
+        Number((splitsM[0] * 0.12).toFixed(2)),
+        Number((splitsM[1] * 0.10).toFixed(2)),
+        Number((splitsM[2] * 0.10).toFixed(2)),
+      ],
+      mapSize: proxyShadowMapSize,
+      nativeShadowMaxDistanceM: nativeShadowMaxDistM,
+      nativeShadowAtlasSize,
+      nativeShadowSplits: Number(shadowObj.cascades ?? rawLight.directional_shadow_splits ?? (Number(rawLight.sun_shadow_mode) === 2 ? 4 : 1)),
       biases: [...base.shadows.biases],
       normalBiases: [...base.shadows.normalBiases],
       radii: [...base.shadows.radii],
       casterPullBackM: [...base.shadows.casterPullBackM],
     },
-    ao: { ...base.ao },
+    ao: {
+      ...base.ao,
+      enabled: ssaoEnabled,
+    },
     aerial: {
       ...base.aerial,
+      enabled: snapshotAerialFogEnabled,
+      snapshotAerialFogEnabled,
+      snapshotFogEnabled: fogEnabled,
+      snapshotVolumetricFogEnabled: volumetricFogEnabled,
+      snapshotVolumetricFogDensity: Number(fogObj.volumetric_density ?? rawLight.volumetric_fog_density ?? 0),
       beta0: aerialBeta0,
       nearStartM: aerialNearStartM,
       scaleHeightM: aerialScaleHeightM,
@@ -393,17 +762,51 @@ export function resolveLightingFrame(options = {}) {
       airColorLinear: srgbToLinearRgb(airColorSrgb),
       sunInscatterSrgb,
       sunInscatterLinear: srgbToLinearRgb(sunInscatterSrgb),
+      daylight,
     },
     tonemap: {
-      ...base.tonemap,
-      exposure: Number.isFinite(options.exposure) ? Number(options.exposure) : base.tonemap.exposure,
+      operator: tonemapOperator,
+      exposure,
+      contrast,
+      saturation,
     },
     water: {
       ...base.water,
       shallowLinear: srgbToLinearRgb(base.water.shallowSrgb),
       deepLinear: srgbToLinearRgb(base.water.deepSrgb),
     },
+    nativeFeatures: {
+      ssao_enabled: ssaoEnabled,
+      ssil_enabled: Boolean(giObj.ssil_enabled ?? rawLight.ssil_enabled ?? false),
+      sdfgi_enabled: Boolean(giObj.sdfgi_enabled ?? rawLight.sdfgi_enabled ?? false),
+      volumetric_fog_enabled: volumetricFogEnabled,
+      ssr_enabled: Boolean(giObj.ssr_enabled ?? rawLight.ssr_enabled ?? false),
+      glow_enabled: Boolean(rawLight.glow_enabled ?? false),
+    },
+    unsupportedFeatures,
+    warnings,
   };
+}
+
+/**
+ * Legacy v0.6 compatibility wrapper.
+ * - When `options.mode === 'diagnostic'`, delegates directly to `resolveProofLighting(snapshot, 'diagnostic')`.
+ * - Otherwise preserves v0.6 art-preview golden-hour behavior for legacy tests.
+ */
+export function resolveLightingFrame(options = {}) {
+  if (options && options.mode === 'diagnostic') {
+    const snap = options.snapshot || {
+      effective_lighting: options.effectiveLighting || null,
+      lighting_frame: options.snapshotLighting || null,
+      aerial_uniforms: options.snapshotAerial || null,
+    };
+    return resolveProofLighting(snap, 'diagnostic', options);
+  }
+  const snap = options.snapshot || {
+    lighting_frame: options.snapshotLighting || null,
+    aerial_uniforms: options.snapshotAerial || null,
+  };
+  return resolveProofLighting(snap, 'art_preview', options);
 }
 
 /**
@@ -1011,6 +1414,10 @@ export const V06_PRETONEMAP_AERIAL_AND_DIAG_CHUNK = /* glsl */`
 export function createV06SharedUniforms(THREE, frame) {
   const airLin = frame.aerial.airColorLinear || srgbToLinearRgb(frame.aerial.airColorSrgb);
   const inscLin = frame.aerial.sunInscatterLinear || srgbToLinearRgb(frame.aerial.sunInscatterSrgb);
+  const skyHorLin = frame.environment.skyHorizonLinear || srgbToLinearRgb(frame.environment.skyHorizonSrgb);
+  const skyMidLin = frame.environment.skyMidLinear || srgbToLinearRgb(frame.environment.skyMidSrgb);
+  const skyZenLin = frame.environment.skyZenithLinear || srgbToLinearRgb(frame.environment.skyZenithSrgb);
+  const gndLin = frame.environment.groundBounceLinear || srgbToLinearRgb(frame.environment.groundBounceSrgb);
   return {
     uAerialEnabled: { value: frame.aerial.enabled ? 1.0 : 0.0 },
     uAerialBeta0: { value: frame.aerial.beta0 },
@@ -1021,6 +1428,10 @@ export function createV06SharedUniforms(THREE, frame) {
     uAerialSunDir: { value: new THREE.Vector3(...frame.sun.dir).normalize() },
     uAerialAirColor: { value: new THREE.Color(airLin[0], airLin[1], airLin[2]) },
     uAerialSunInscatter: { value: new THREE.Color(inscLin[0], inscLin[1], inscLin[2]) },
+    uSkyHorizonColor: { value: new THREE.Color(skyHorLin[0], skyHorLin[1], skyHorLin[2]) },
+    uSkyMidColor: { value: new THREE.Color(skyMidLin[0], skyMidLin[1], skyMidLin[2]) },
+    uSkyZenithColor: { value: new THREE.Color(skyZenLin[0], skyZenLin[1], skyZenLin[2]) },
+    uGroundBounceColor: { value: new THREE.Color(gndLin[0], gndLin[1], gndLin[2]) },
     uDaylight: { value: frame.aerial.daylight },
     uTime: { value: 2.6 },
     uV06CsmSplits: { value: new THREE.Vector3(...frame.shadows.splitsM) },
@@ -1033,6 +1444,10 @@ export function createV06SharedUniforms(THREE, frame) {
 export function syncSharedUniformsFromFrame(sharedUniforms, frame) {
   const airLin = frame.aerial.airColorLinear || srgbToLinearRgb(frame.aerial.airColorSrgb);
   const inscLin = frame.aerial.sunInscatterLinear || srgbToLinearRgb(frame.aerial.sunInscatterSrgb);
+  const skyHorLin = frame.environment.skyHorizonLinear || srgbToLinearRgb(frame.environment.skyHorizonSrgb);
+  const skyMidLin = frame.environment.skyMidLinear || srgbToLinearRgb(frame.environment.skyMidSrgb);
+  const skyZenLin = frame.environment.skyZenithLinear || srgbToLinearRgb(frame.environment.skyZenithSrgb);
+  const gndLin = frame.environment.groundBounceLinear || srgbToLinearRgb(frame.environment.groundBounceSrgb);
   sharedUniforms.uAerialEnabled.value = frame.aerial.enabled ? 1.0 : 0.0;
   sharedUniforms.uAerialBeta0.value = frame.aerial.beta0;
   sharedUniforms.uAerialScaleHeight.value = frame.aerial.scaleHeightM;
@@ -1042,6 +1457,10 @@ export function syncSharedUniformsFromFrame(sharedUniforms, frame) {
   sharedUniforms.uAerialSunDir.value.set(frame.sun.dir[0], frame.sun.dir[1], frame.sun.dir[2]).normalize();
   sharedUniforms.uAerialAirColor.value.setRGB(airLin[0], airLin[1], airLin[2]);
   sharedUniforms.uAerialSunInscatter.value.setRGB(inscLin[0], inscLin[1], inscLin[2]);
+  if (sharedUniforms.uSkyHorizonColor) sharedUniforms.uSkyHorizonColor.value.setRGB(skyHorLin[0], skyHorLin[1], skyHorLin[2]);
+  if (sharedUniforms.uSkyMidColor) sharedUniforms.uSkyMidColor.value.setRGB(skyMidLin[0], skyMidLin[1], skyMidLin[2]);
+  if (sharedUniforms.uSkyZenithColor) sharedUniforms.uSkyZenithColor.value.setRGB(skyZenLin[0], skyZenLin[1], skyZenLin[2]);
+  if (sharedUniforms.uGroundBounceColor) sharedUniforms.uGroundBounceColor.value.setRGB(gndLin[0], gndLin[1], gndLin[2]);
   sharedUniforms.uDaylight.value = frame.aerial.daylight;
   sharedUniforms.uV06CsmSplits.value.set(frame.shadows.splitsM[0], frame.shadows.splitsM[1], frame.shadows.splitsM[2]);
   sharedUniforms.uV06CsmBlends.value.set(frame.shadows.blendMarginsM[0], frame.shadows.blendMarginsM[1], frame.shadows.blendMarginsM[2]);
@@ -1151,6 +1570,9 @@ export function buildGoldenHourEnvMap(THREE, renderer, lightingFrame) {
   const sunDir = normalizeVec3(lightingFrame.sun.dir);
   const airLin = lightingFrame.aerial.airColorLinear || srgbToLinearRgb(lightingFrame.aerial.airColorSrgb);
   const inscLin = lightingFrame.aerial.sunInscatterLinear || srgbToLinearRgb(lightingFrame.aerial.sunInscatterSrgb);
+  const skyHorLin = lightingFrame.environment.skyHorizonLinear || srgbToLinearRgb(lightingFrame.environment.skyHorizonSrgb);
+  const skyMidLin = lightingFrame.environment.skyMidLinear || srgbToLinearRgb(lightingFrame.environment.skyMidSrgb);
+  const skyZenLin = lightingFrame.environment.skyZenithLinear || srgbToLinearRgb(lightingFrame.environment.skyZenithSrgb);
   const gndLin = lightingFrame.environment.groundBounceLinear || srgbToLinearRgb(lightingFrame.environment.groundBounceSrgb);
 
   const envScene = new THREE.Scene();
@@ -1162,6 +1584,9 @@ export function buildGoldenHourEnvMap(THREE, renderer, lightingFrame) {
       uSunDir: { value: new THREE.Vector3(...sunDir) },
       uAirColor: { value: new THREE.Color(airLin[0], airLin[1], airLin[2]) },
       uSunInscatter: { value: new THREE.Color(inscLin[0], inscLin[1], inscLin[2]) },
+      uSkyHorizon: { value: new THREE.Color(skyHorLin[0], skyHorLin[1], skyHorLin[2]) },
+      uSkyMid: { value: new THREE.Color(skyMidLin[0], skyMidLin[1], skyMidLin[2]) },
+      uSkyZenith: { value: new THREE.Color(skyZenLin[0], skyZenLin[1], skyZenLin[2]) },
       uGroundBounce: { value: new THREE.Color(gndLin[0], gndLin[1], gndLin[2]) },
     },
     vertexShader: `
@@ -1175,6 +1600,9 @@ export function buildGoldenHourEnvMap(THREE, renderer, lightingFrame) {
       uniform vec3 uSunDir;
       uniform vec3 uAirColor;
       uniform vec3 uSunInscatter;
+      uniform vec3 uSkyHorizon;
+      uniform vec3 uSkyMid;
+      uniform vec3 uSkyZenith;
       uniform vec3 uGroundBounce;
       varying vec3 vD;
       void main() {
@@ -1182,12 +1610,10 @@ export function buildGoldenHourEnvMap(THREE, renderer, lightingFrame) {
         vec3 s = normalize(uSunDir);
         float sd = max(dot(d, s), 0.0);
         float up = clamp(d.y, 0.0, 1.0);
-        vec3 horBase = mix(uAirColor, uSunInscatter, clamp(pow(sd, 2.4) * 0.62 + 0.14, 0.0, 0.80));
-        vec3 lowSky = mix(horBase, vec3(0.20, 0.39, 0.64), smoothstep(0.0, 0.18, up));
-        vec3 midSky = vec3(0.085, 0.23, 0.49);
-        vec3 zenSky = vec3(0.032, 0.105, 0.30);
-        vec3 sky = mix(lowSky, midSky, smoothstep(0.14, 0.48, up));
-        sky = mix(sky, zenSky, smoothstep(0.42, 0.92, up));
+        vec3 horTint = mix(uAirColor, uSkyHorizon, 0.50);
+        vec3 horBase = mix(horTint, uSunInscatter, clamp(pow(sd, 2.4) * 0.56 + 0.12, 0.0, 0.78));
+        vec3 lowSky = mix(horBase, uSkyMid, smoothstep(0.0, 0.24, up));
+        vec3 sky = mix(lowSky, uSkyZenith, smoothstep(0.28, 0.90, up));
         vec3 gnd = mix(uGroundBounce * 1.15, uGroundBounce * 0.45, clamp(-d.y * 2.5, 0.0, 1.0));
         vec3 col = d.y >= 0.0 ? sky : gnd;
         col += uSunInscatter * (pow(sd, 6.0) * 0.38 + pow(sd, 64.0) * 1.25);
@@ -1224,6 +1650,9 @@ export function createV06SkyDome(THREE, sharedUniforms) {
       uAerialSunDir: sharedUniforms.uAerialSunDir,
       uAerialAirColor: sharedUniforms.uAerialAirColor,
       uAerialSunInscatter: sharedUniforms.uAerialSunInscatter,
+      uSkyHorizonColor: sharedUniforms.uSkyHorizonColor,
+      uSkyMidColor: sharedUniforms.uSkyMidColor,
+      uSkyZenithColor: sharedUniforms.uSkyZenithColor,
       uV06DiagMode: sharedUniforms.uV06DiagMode,
     },
     vertexShader: `
@@ -1237,6 +1666,9 @@ export function createV06SkyDome(THREE, sharedUniforms) {
       uniform vec3 uAerialSunDir;
       uniform vec3 uAerialAirColor;
       uniform vec3 uAerialSunInscatter;
+      uniform vec3 uSkyHorizonColor;
+      uniform vec3 uSkyMidColor;
+      uniform vec3 uSkyZenithColor;
       uniform float uV06DiagMode;
       varying vec3 vDir;
 
@@ -1263,7 +1695,8 @@ export function createV06SkyDome(THREE, sharedUniforms) {
         vec3 s = normalize(uAerialSunDir);
         float sunDot = max(dot(d, s), 0.0);
 
-        vec3 horBase = mix(uAerialAirColor, uAerialSunInscatter, clamp(pow(sunDot, 2.4) * 0.62 + 0.14, 0.0, 0.80));
+        vec3 horTint = mix(uAerialAirColor, uSkyHorizonColor, 0.50);
+        vec3 horBase = mix(horTint, uAerialSunInscatter, clamp(pow(sunDot, 2.4) * 0.56 + 0.12, 0.0, 0.78));
         if (d.y < 0.0) {
           vec3 seaDeep = vec3(0.025, 0.085, 0.155);
           vec3 col = mix(horBase * 0.90, seaDeep, pow(clamp(-d.y * 5.0, 0.0, 1.0), 0.65));
@@ -1272,11 +1705,8 @@ export function createV06SkyDome(THREE, sharedUniforms) {
         }
 
         float up = clamp(d.y, 0.0, 1.0);
-        vec3 lowSky = mix(horBase, vec3(0.20, 0.39, 0.64), smoothstep(0.0, 0.18, up));
-        vec3 midSky = vec3(0.085, 0.23, 0.49);
-        vec3 zenSky = vec3(0.032, 0.105, 0.30);
-        vec3 sky = mix(lowSky, midSky, smoothstep(0.14, 0.48, up));
-        sky = mix(sky, zenSky, smoothstep(0.42, 0.92, up));
+        vec3 lowSky = mix(horBase, uSkyMidColor, smoothstep(0.0, 0.24, up));
+        vec3 sky = mix(lowSky, uSkyZenithColor, smoothstep(0.28, 0.90, up));
 
         float mie = pow(sunDot, 5.0) * 0.36 + pow(sunDot, 28.0) * 0.56;
         float disc = smoothstep(0.9985, 0.9996, sunDot) * 2.6;
@@ -1358,6 +1788,7 @@ export function createV06CascadedShadowRig(THREE, scene, lightingFrame) {
     for (let i = 0; i < lights.length; i += 1) {
       const l = lights[i];
       const c = cascades[i];
+      l.castShadow = activeFrame.shadows.enabled !== false;
       l.color.copy(sunColorUpdated);
       l.intensity = activeFrame.sun.intensity;
       l.position.set(c.lightPos[0], c.lightPos[1], c.lightPos[2]);
@@ -1402,7 +1833,38 @@ export function createV06CascadedShadowRig(THREE, scene, lightingFrame) {
  *  - 3-Cascade CSM Shadow Receiving on the water surface (attenuating sun glint & water brightness in shadows)
  *  - TRUE Linear HDR Pre-Tonemap Aerial Perspective + 6-mode Diagnostic routing
  */
-export function createV06WaterMaterial(THREE, sharedUniforms, waterUniforms) {
+export function createV06WaterMaterial(THREE, sharedUniforms, waterUniforms, domainOverrides = null) {
+  const ov = domainOverrides || {};
+  const waveAmp = Number.isFinite(ov.waveAmplitude) ? Number(ov.waveAmplitude) : 0.055;
+  const waveFreq = Number.isFinite(ov.waveFrequency) ? Number(ov.waveFrequency) : 0.28;
+  const flowSpeed = Array.isArray(ov.flowSpeed) ? ov.flowSpeed : [0.22, -0.17];
+  const aerationBoost = Number.isFinite(ov.aerationBoost) ? Number(ov.aerationBoost) : 0.0;
+  const opacityBase = Number.isFinite(ov.opacityBase) ? Number(ov.opacityBase) : 0.86;
+  const allowPlanarRefl = ov.planarReflectionEnabled !== undefined ? (ov.planarReflectionEnabled ? 1.0 : 0.0) : 1.0;
+
+  const perDomainUniforms = {
+    uWaterWaveAmp: { value: waveAmp },
+    uWaterWaveFreq: { value: waveFreq },
+    uWaterFlowVel: { value: new THREE.Vector2(flowSpeed[0], flowSpeed[1]) },
+    uWaterAeration: { value: aerationBoost },
+    uWaterOpacityBase: { value: opacityBase },
+    uWaterAllowPlanarRefl: { value: allowPlanarRefl },
+  };
+  if (Array.isArray(ov.absorptionRgb) && ov.absorptionRgb.length >= 3) {
+    perDomainUniforms.uWaterAbsorption = { value: new THREE.Vector3(ov.absorptionRgb[0], ov.absorptionRgb[1], ov.absorptionRgb[2]) };
+  }
+  if (Array.isArray(ov.shallowSrgb) && ov.shallowSrgb.length >= 3) {
+    const sl = srgbToLinearRgb(ov.shallowSrgb);
+    perDomainUniforms.uWaterShallowCol = { value: new THREE.Color(sl[0], sl[1], sl[2]) };
+  }
+  if (Array.isArray(ov.deepSrgb) && ov.deepSrgb.length >= 3) {
+    const dl = srgbToLinearRgb(ov.deepSrgb);
+    perDomainUniforms.uWaterDeepCol = { value: new THREE.Color(dl[0], dl[1], dl[2]) };
+  }
+  if (Number.isFinite(ov.foamDepthM)) {
+    perDomainUniforms.uWaterFoamDepthM = { value: Number(ov.foamDepthM) };
+  }
+
   return new THREE.ShaderMaterial({
     transparent: true,
     depthTest: false,
@@ -1412,9 +1874,12 @@ export function createV06WaterMaterial(THREE, sharedUniforms, waterUniforms) {
     uniforms: {
       ...sharedUniforms,
       ...waterUniforms,
+      ...perDomainUniforms,
     },
     vertexShader: `
       uniform float uTime;
+      uniform float uWaterWaveAmp;
+      uniform float uWaterWaveFreq;
       varying vec3 vWPos;
       varying vec2 vUv;
       varying float vWave;
@@ -1422,9 +1887,11 @@ export function createV06WaterMaterial(THREE, sharedUniforms, waterUniforms) {
       void main() {
         vUv = uv;
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        float w = sin(wp.x * 0.28 + wp.z * 0.22 + uTime * 1.9) * 0.055
-                + cos(wp.x * 0.58 - wp.z * 0.41 - uTime * 1.4) * 0.032
-                + sin(wp.x * 1.12 + wp.z * 0.88 + uTime * 2.4) * 0.014;
+        float ampScale = uWaterWaveAmp / 0.055;
+        float freqScale = uWaterWaveFreq / 0.28;
+        float w = (sin(wp.x * 0.28 * freqScale + wp.z * 0.22 * freqScale + uTime * 1.9) * 0.055
+                + cos(wp.x * 0.58 * freqScale - wp.z * 0.41 * freqScale - uTime * 1.4) * 0.032
+                + sin(wp.x * 1.12 * freqScale + wp.z * 0.88 * freqScale + uTime * 2.4) * 0.014) * ampScale;
         wp.y += w;
         vWave = w;
         vWPos = wp.xyz;
@@ -1449,6 +1916,12 @@ export function createV06WaterMaterial(THREE, sharedUniforms, waterUniforms) {
       uniform vec3 uWaterShallowCol;
       uniform vec3 uWaterDeepCol;
       uniform float uWaterFoamDepthM;
+      uniform float uWaterWaveAmp;
+      uniform float uWaterWaveFreq;
+      uniform vec2 uWaterFlowVel;
+      uniform float uWaterAeration;
+      uniform float uWaterOpacityBase;
+      uniform float uWaterAllowPlanarRefl;
       uniform vec3 uSunColorLin;
       uniform float uSunIntensity;
 
@@ -1529,10 +2002,12 @@ export function createV06WaterMaterial(THREE, sharedUniforms, waterUniforms) {
         float waterColumnDist = max(opaqueLinearZ - vViewZ, 0.0);
 
         vec2 xz = vWPos.xz;
-        vec2 ruv1 = xz * 0.42 + vec2(uTime * 0.22, -uTime * 0.17);
-        vec2 ruv2 = xz * 1.15 + vec2(-uTime * 0.28, uTime * 0.19);
-        float nx = (wN(ruv1) - 0.5) * 0.13 + (wN(ruv2) - 0.5) * 0.065 + (wN(xz * 3.1 + uTime * 0.4) - 0.5) * 0.025;
-        float nz = (wN(ruv1 * 1.29 + 5.1) - 0.5) * 0.13 + (wN(ruv2 * 1.43 - 3.7) - 0.5) * 0.065 + (wN(xz * 3.3 - uTime * 0.35) - 0.5) * 0.025;
+        float freqK = max(uWaterWaveFreq / 0.28, 0.35);
+        vec2 ruv1 = xz * (0.42 * freqK) + uWaterFlowVel * uTime;
+        vec2 ruv2 = xz * (1.15 * freqK) - uWaterFlowVel.yx * (uTime * 1.15);
+        float ripGain = clamp(uWaterWaveAmp / 0.055, 0.25, 1.8);
+        float nx = ((wN(ruv1) - 0.5) * 0.13 + (wN(ruv2) - 0.5) * 0.065 + (wN(xz * 3.1 + uTime * 0.4) - 0.5) * 0.025) * ripGain;
+        float nz = ((wN(ruv1 * 1.29 + 5.1) - 0.5) * 0.13 + (wN(ruv2 * 1.43 - 3.7) - 0.5) * 0.065 + (wN(xz * 3.3 - uTime * 0.35) - 0.5) * 0.025) * ripGain;
         vec3 n = normalize(vec3(nx, 1.0, nz));
 
         if (uV06DiagMode >= 0.5 && uV06DiagMode < 1.5) {
@@ -1570,11 +2045,11 @@ export function createV06WaterMaterial(THREE, sharedUniforms, waterUniforms) {
         vec3 scatterBody = mix(uWaterShallowCol, uWaterDeepCol, deepT) * (0.36 + 0.64 * shVis);
         vec3 waterBody = mix(scatterBody, seabedCol * transmittanceRgb + scatterBody * (1.0 - transmittanceRgb), (1.0 - isSkyBehind) * 0.72);
 
-        // Reflection: Physical Sky + Projective Planar Coastal Reflection (for sea-level harbor bay)
+        // Reflection: Physical Sky + Projective Planar Coastal Reflection (only when domain enables planar reflection)
         vec3 reflDir = reflect(-viewToCam, n);
         vec3 skyRefl = seedEvalPhysicalSkyRadiance(vec3(reflDir.x, max(reflDir.y, 0.01), reflDir.z), sunN);
         vec3 envRefl = skyRefl;
-        if (uPlanarReflValid > 0.5 && abs(vWPos.y - uPlanarWaterY) < 1.5) {
+        if (uWaterAllowPlanarRefl > 0.5 && uPlanarReflValid > 0.5 && abs(vWPos.y - uPlanarWaterY) < 1.5) {
           vec4 projRefl = uPlanarReflMatrix * vec4(vWPos, 1.0);
           if (projRefl.w > 0.01) {
             vec2 reflUv = (projRefl.xy / projRefl.w) * 0.5 + 0.5;
@@ -1588,30 +2063,47 @@ export function createV06WaterMaterial(THREE, sharedUniforms, waterUniforms) {
           }
         }
 
-        // Crisp golden-hour sun glint attenuated by 3-cascade shadow maps!
+        // Crisp sun glint attenuated by 3-cascade shadow maps!
         float sunReflDot = max(dot(reflDir, sunN), 0.0);
         float specTight = pow(sunReflDot, 220.0) * 2.4;
         float specBroad = pow(sunReflDot, 28.0) * 0.24;
         vec3 sunGlint = uSunColorLin * (specTight + specBroad) * (0.28 * uSunIntensity) * shVis;
 
-        // Real shoreline foam (where terrain/piers/rocks meet water) + wave crest foam
-        float foamNoise = wN(xz * 1.1 + vec2(uTime * 0.35, -uTime * 0.25)) * 0.65 + wN(xz * 2.9 - uTime * 0.45) * 0.35;
-        float shoreBand = (1.0 - isSkyBehind) * (1.0 - smoothstep(0.05, uWaterFoamDepthM, vertDepth));
+        // Domain-specific shoreline foam + wave crest foam + turbulent aeration (flume/river)
+        float foamNoise = wN(xz * (1.1 * freqK) + uWaterFlowVel * (uTime * 1.4)) * 0.65 + wN(xz * (2.9 * freqK) - uTime * 0.45) * 0.35;
+        float shoreBand = (1.0 - isSkyBehind) * (1.0 - smoothstep(0.05, max(uWaterFoamDepthM, 0.06), vertDepth));
         float shoreRipple = smoothstep(0.28, 0.72, sin(vertDepth * 7.5 - uTime * 2.6 + foamNoise * 4.0) * 0.5 + 0.5);
         float shoreFoam = clamp(shoreBand * (0.55 + 0.45 * shoreRipple) * smoothstep(0.26, 0.68, foamNoise + shoreBand * 0.35), 0.0, 0.90);
-        float crestFoam = smoothstep(0.055, 0.088, vWave) * smoothstep(0.48, 0.84, foamNoise) * 0.35;
-        float totalFoam = clamp(shoreFoam + crestFoam, 0.0, 0.92);
+        float crestFoam = smoothstep(0.055, 0.088, abs(vWave)) * smoothstep(0.48, 0.84, foamNoise) * 0.35;
+        float aerFoam = clamp(uWaterAeration * smoothstep(0.32, 0.78, foamNoise), 0.0, 0.75);
+        float totalFoam = clamp(shoreFoam + crestFoam + aerFoam, 0.0, 0.94);
         vec3 foamLin = vec3(0.76, 0.82, 0.88) * (0.35 + 0.65 * shVis);
 
         vec3 col = mix(waterBody, envRefl, fres * 0.86) + sunGlint;
         col = mix(col, foamLin, totalFoam);
         col = seedApplyUnifiedAerial(col, vWPos, n);
 
-        float alpha = clamp(0.86 + fres * 0.12 + totalFoam * 0.12, 0.84, 0.99);
+        float alpha = clamp(uWaterOpacityBase + fres * 0.12 + totalFoam * 0.12, 0.68, 0.99);
         gl_FragColor = vec4(col, alpha);
       }
     `,
   });
+}
+
+/**
+ * Creates a distinct WebGL2 water ShaderMaterial for a resolved water domain profile
+ * (`water_harbor`, `water_canal`, `water_flume`, `water_ocean`, `water_trough`, `water_bucket`,
+ * or custom manifest water key) so distinct water meshes NEVER collapse onto one material.
+ */
+export function createV07WaterMaterialForProfile(THREE, sharedUniforms, waterUniforms, resolvedMaterial) {
+  if (resolvedMaterial?.kind === 'waterfall') {
+    return createV06WaterfallMaterial(THREE, sharedUniforms, waterUniforms);
+  }
+  const mat = createV06WaterMaterial(THREE, sharedUniforms, waterUniforms, resolvedMaterial?.params || {});
+  mat.userData.materialKey = resolvedMaterial?.materialKey || 'water_unknown';
+  mat.userData.waterDomain = resolvedMaterial?.domain || 'unknown';
+  mat.userData.planarReflectionEnabled = Boolean(resolvedMaterial?.params?.planarReflectionEnabled);
+  return mat;
 }
 
 /**
@@ -1747,12 +2239,14 @@ export function createV06PostPipeline(THREE, renderer, width, height, sharedUnif
   let diagColorTarget = makeColorRT(curW, curH, THREE.UnsignedByteType, true);
   let waterReflTarget = makeColorRT(Math.max(256, (curW >> 1)), Math.max(144, (curH >> 1)), hdrType, true);
 
-  // Small 320x180 probe targets for fast exact GPU metric readback (lit_to_shadow_ratio, shadow_pixel_pct, luma histogram)
+  // Small 320x180 probe targets for fast exact GPU metric readback (same-material contrast, crushed blacks, luma histogram)
   const PROBE_W = 320;
   const PROBE_H = 180;
   const probeBeautyTarget = makeColorRT(PROBE_W, PROBE_H, THREE.UnsignedByteType, false);
   const probeShadowTarget = makeColorRT(PROBE_W, PROBE_H, THREE.UnsignedByteType, false);
   const probeLinearLumaTarget = makeColorRT(PROBE_W, PROBE_H, THREE.UnsignedByteType, false);
+  const probeSemanticTarget = makeColorRT(PROBE_W, PROBE_H, THREE.UnsignedByteType, true);
+  const probeAlbedoTarget = makeColorRT(PROBE_W, PROBE_H, THREE.UnsignedByteType, true);
 
   const fsScene = new THREE.Scene();
   const fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -2075,8 +2569,8 @@ export function createV06PostPipeline(THREE, renderer, width, height, sharedUnif
 
       void main() {
         vec3 hdr = texture2D(tHdr, vUv).rgb;
-        vec3 mapped = (uUseAgX > 0.5) ? applyAgX(hdr) : applyACES(hdr);
-        // Subtle filmic contrast & saturation matching Opus U2
+        vec3 mapped = (uUseAgX > 0.5) ? applyAgX(hdr) : ((uUseAgX < -0.5) ? clamp(max(hdr, vec3(0.0)) * uExposure, 0.0, 1.0) : applyACES(hdr));
+        // Subtle filmic contrast & saturation matching snapshot tonemap
         vec3 srgb = linToSrgb(mapped);
         srgb = clamp((srgb - 0.5) * uContrast + 0.5, 0.0, 1.0);
         float lum = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
@@ -2285,12 +2779,18 @@ export function createV06PostPipeline(THREE, renderer, width, height, sharedUnif
     runFullScreenPass(aoCompositeMat, beautyHdrTarget);
   }
 
+  function tonemapModeUniform(operator) {
+    if (operator === 'AgX') return 1.0;
+    if (operator === 'Linear') return -1.0;
+    return 0.0;
+  }
+
   function renderTonemapToScreen(frame) {
     tonemapOutputMat.uniforms.tHdr.value = beautyHdrTarget.texture;
     tonemapOutputMat.uniforms.uExposure.value = frame.tonemap.exposure;
     tonemapOutputMat.uniforms.uContrast.value = frame.tonemap.contrast;
     tonemapOutputMat.uniforms.uSaturation.value = frame.tonemap.saturation;
-    tonemapOutputMat.uniforms.uUseAgX.value = frame.tonemap.operator === 'AgX' ? 1.0 : 0.0;
+    tonemapOutputMat.uniforms.uUseAgX.value = tonemapModeUniform(frame.tonemap.operator);
     runFullScreenPass(tonemapOutputMat, null);
   }
 
@@ -2307,13 +2807,13 @@ export function createV06PostPipeline(THREE, renderer, width, height, sharedUnif
     runFullScreenPass(shadowAoVizMat, null);
   }
 
-  function measureMetrics(frame) {
+  function measureMetrics(frame, opts = {}) {
     // 1. Render downsampled tonemapped beauty to probeBeautyTarget
     tonemapOutputMat.uniforms.tHdr.value = beautyHdrTarget.texture;
     tonemapOutputMat.uniforms.uExposure.value = frame.tonemap.exposure;
     tonemapOutputMat.uniforms.uContrast.value = frame.tonemap.contrast;
     tonemapOutputMat.uniforms.uSaturation.value = frame.tonemap.saturation;
-    tonemapOutputMat.uniforms.uUseAgX.value = frame.tonemap.operator === 'AgX' ? 1.0 : 0.0;
+    tonemapOutputMat.uniforms.uUseAgX.value = tonemapModeUniform(frame.tonemap.operator);
     runFullScreenPass(tonemapOutputMat, probeBeautyTarget);
 
     // 2. Downsample shadowDiagTarget -> probeShadowTarget
@@ -2333,92 +2833,43 @@ export function createV06PostPipeline(THREE, renderer, width, height, sharedUnif
     renderer.readRenderTargetPixels(probeBeautyTarget, 0, 0, PROBE_W, PROBE_H, beautyBuf);
     renderer.readRenderTargetPixels(probeShadowTarget, 0, 0, PROBE_W, PROBE_H, shadowBuf);
     renderer.readRenderTargetPixels(probeLinearLumaTarget, 0, 0, PROBE_W, PROBE_H, linBuf);
+
+    let semanticBuf = null;
+    if (opts.hasSemanticProbe) {
+      semanticBuf = new Uint8Array(nPix * 4);
+      renderer.readRenderTargetPixels(probeSemanticTarget, 0, 0, PROBE_W, PROBE_H, semanticBuf);
+    }
+    let albedoBuf = null;
+    if (opts.hasAlbedoProbe) {
+      albedoBuf = new Uint8Array(nPix * 4);
+      renderer.readRenderTargetPixels(probeAlbedoTarget, 0, 0, PROBE_W, PROBE_H, albedoBuf);
+    }
     renderer.setRenderTarget(null);
 
-    const nonSkyLumas = [];
-    const litLinearSamples = [];
-    const shadowLinearSamples = [];
-    const litDisplaySamples = [];
-    const shadowDisplaySamples = [];
-    let nonSkyCount = 0;
-    let shadowedCount = 0;
-    let sunFacingCount = 0;
-    let castShadowBlockedCount = 0;
-    let overexposedCount = 0;
-    let ssaoSum = 0;
-
-    for (let i = 0; i < nPix; i += 1) {
-      const o = i * 4;
-      const isGeom = shadowBuf[o + 3] >= 128;
-      if (!isGeom) continue;
-      nonSkyCount += 1;
-
-      const csmVis = shadowBuf[o] / 255.0;
-      const sunNdl = shadowBuf[o + 1] / 255.0;
-      const sR = beautyBuf[o] / 255.0;
-      const sG = beautyBuf[o + 1] / 255.0;
-      const sB = beautyBuf[o + 2] / 255.0;
-      const dispLuma = 0.2126 * sR + 0.7152 * sG + 0.0722 * sB;
-      nonSkyLumas.push(dispLuma);
-      if (dispLuma >= 0.98) overexposedCount += 1;
-
-      const linNorm = (linBuf[o] + linBuf[o + 1] / 256.0) / 255.0;
-      const linLuma = linNorm * 4.0;
-      const ssao = linBuf[o + 2] / 255.0;
-      ssaoSum += ssao;
-
-      if (sunNdl > 0.12) {
-        sunFacingCount += 1;
-        if (csmVis < 0.48) castShadowBlockedCount += 1;
+    const telemetry = computeMaterialContrastTelemetry(
+      {
+        beautyBuf,
+        shadowBuf,
+        linearLumaBuf: linBuf,
+        materialIdBuf: semanticBuf,
+        albedoBuf,
+      },
+      {
+        pixelCount: nPix,
+        semanticClasses: SEMANTIC_CLASSES,
+        minSamplesPerBucket: 12,
       }
+    );
 
-      const directLit = csmVis * Math.min(1.0, sunNdl / 0.14);
-      if (directLit < 0.28) {
-        shadowedCount += 1;
-        if (linLuma > 0.002) {
-          shadowLinearSamples.push(linLuma);
-          shadowDisplaySamples.push(dispLuma);
-        }
-      } else if (csmVis > 0.78 && sunNdl > 0.22) {
-        litLinearSamples.push(linLuma);
-        litDisplaySamples.push(dispLuma);
-      }
-    }
-
-    const percentile = (arr, q) => {
-      if (!arr.length) return 0;
-      arr.sort((a, b) => a - b);
-      const idx = Math.min(arr.length - 1, Math.max(0, Math.floor((arr.length - 1) * q)));
-      return arr[idx];
-    };
-
-    const p5Luma = percentile(nonSkyLumas, 0.05);
-    const p50Luma = percentile(nonSkyLumas, 0.50);
-    const p95Luma = percentile(nonSkyLumas, 0.95);
-
-    const litLinP75 = percentile(litLinearSamples, 0.75);
-    const shdLinP25 = percentile(shadowLinearSamples, 0.25);
-    const litToShadowLinear = (litLinearSamples.length >= 20 && shadowLinearSamples.length >= 20)
-      ? litLinP75 / Math.max(shdLinP25, 0.004)
-      : estimateLitToShadowRatio(frame, [0, 1, 0]).ratio;
-
-    const litDispP75 = percentile(litDisplaySamples, 0.75);
-    const shdDispP25 = percentile(shadowDisplaySamples, 0.25);
-    const litToShadowDisplay = (litDisplaySamples.length >= 20 && shadowDisplaySamples.length >= 20)
-      ? litDispP75 / Math.max(shdDispP25, 0.01)
-      : 0;
-
+    const fallbackLitRatio = estimateLitToShadowRatio(frame, [0, 1, 0]).ratio;
     return {
-      non_sky_pixel_pct: Number(((nonSkyCount / Math.max(1, nPix)) * 100).toFixed(2)),
-      shadow_pixel_pct: Number(((shadowedCount / Math.max(1, nonSkyCount)) * 100).toFixed(2)),
-      cast_shadow_pixel_pct: Number(((castShadowBlockedCount / Math.max(1, sunFacingCount)) * 100).toFixed(2)),
-      lit_to_shadow_ratio: Number(litToShadowLinear.toFixed(2)),
-      lit_to_shadow_display_ratio: Number(litToShadowDisplay.toFixed(2)),
-      mean_ssao: Number((ssaoSum / Math.max(1, nonSkyCount)).toFixed(4)),
-      p5_luma: Number(p5Luma.toFixed(4)),
-      p50_luma: Number(p50Luma.toFixed(4)),
-      p95_luma: Number(p95Luma.toFixed(4)),
-      overexposed_pct: Number(((overexposedCount / Math.max(1, nonSkyCount)) * 100).toFixed(2)),
+      ...telemetry,
+      lit_to_shadow_ratio: telemetry.lit_to_shadow_ratio !== null
+        ? telemetry.lit_to_shadow_ratio
+        : Number(fallbackLitRatio.toFixed(2)),
+      lit_to_shadow_display_ratio: telemetry.lit_to_shadow_display_ratio !== null
+        ? telemetry.lit_to_shadow_display_ratio
+        : 0,
       hdr_render_target_type: hasHalfFloatRT ? 'RGBA16F' : 'RGBA8',
     };
   }
@@ -2430,6 +2881,8 @@ export function createV06PostPipeline(THREE, renderer, width, height, sharedUnif
     get shadowDiagTarget() { return shadowDiagTarget; },
     get diagColorTarget() { return diagColorTarget; },
     get waterReflTarget() { return waterReflTarget; },
+    get probeSemanticTarget() { return probeSemanticTarget; },
+    get probeAlbedoTarget() { return probeAlbedoTarget; },
     resize,
     blitTextureToScreen,
     renderDepthAoPasses,
@@ -2464,6 +2917,7 @@ export function queryHonestGlProvenance(renderer) {
   return {
     backend: PROOF_BACKEND_LABEL,
     is_native_godot_forward_plus: false,
+    forward_plus_equivalent: false,
     gl_renderer: glRenderer,
     gl_vendor: glVendor,
     gl_version: glVersion,

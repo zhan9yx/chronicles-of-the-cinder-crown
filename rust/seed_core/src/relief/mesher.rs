@@ -10,7 +10,8 @@
 //! - Hard face normals with 4-corner voxel contact ambient occlusion and anisotropic quad-diagonal
 //!   flipping to eliminate interpolation banding.
 //! - Packed semantic surface channels in `custom0` (`[lithology_norm, wetness, macro_slope_norm,
-//!   soil_depth_norm]`) and `custom1` (`weights: [f32; 4]`) for `WP-050-L`'s triplanar PBR shader.
+//!   soil_depth_norm]`) and `custom1` (`[grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow]`)
+//!   encoded exclusively via [`super::surface::encode_surface`] for the triplanar PBR shader.
 //! - Single-source-of-truth `collider_tris` emitted directly from the exact same solid span geometry
 //!   (never a separate heightfield collider, never visual-only skirts).
 //! - Deterministic Godot 4 clockwise front-face winding (`dot(cross(v1 - v0, v2 - v0), normal) < 0`)
@@ -27,9 +28,12 @@ pub use refined_surface::{
     evaluate_surface_error_field, refine_surface, refine_surface_with_report,
 };
 
+use super::surface::{
+    canonicalize_packed_channels, default_surface_sample, encode_surface,
+};
 use super::types::{
-    ColumnSpans, ColumnTile, LithologyId, MeshPacket, Q, ReliefError, ReliefMaterialId, SolidSpan,
-    SpanFlags, SparseColumnWorld, SurfaceMaterialSample,
+    ColumnSpans, ColumnTile, MeshPacket, Q, ReliefError, ReliefMaterialId, SolidSpan, SpanFlags,
+    SparseColumnWorld, SurfaceMaterialSample,
 };
 
 /// Number of quantization buckets per `[0, 1]` semantic channel used in greedy merge keys.
@@ -165,149 +169,53 @@ impl MesherStats {
     }
 }
 
-/// Pack a [`SurfaceMaterialSample`] into shader-ready `(custom0, custom1)` vertex attributes.
+/// Pack a [`SurfaceMaterialSample`] into shader-ready `(custom0, custom1)` vertex attributes
+/// via the single authoritative [`super::surface::encode_surface`] channel constructor.
 ///
 /// - `custom0 = [lithology_norm, wetness, macro_slope_norm, soil_depth_norm]` (all in `[0, 1]`).
-/// - `custom1 = normalized weights [w0, w1, w2, w3]` (non-negative, finite, summing to `1.0`).
-///
-/// If the caller (e.g. `WP-050-L`) already populated finite non-zero `sample.custom0` or
-/// `sample.custom1`, those explicitly packed values are preserved verbatim.
+/// - `custom1 = [grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow]`
+///   (non-negative, finite, strictly summing to `1.0` with error `< 1e-5`).
+#[inline]
 pub fn pack_surface_material_channels(sample: &SurfaceMaterialSample) -> ([f32; 4], [f32; 4]) {
-    let mut normalized = *sample;
-    normalized.normalize_weights();
-
-    let custom0_is_explicit = normalized.custom0.iter().all(|v| v.is_finite())
-        && normalized.custom0.iter().any(|&v| v.abs() > 1e-6);
-    let custom0 = if custom0_is_explicit {
-        normalized.custom0
-    } else {
-        let lithology_norm = (f32::from(normalized.lithology.as_u8()) / 7.0).clamp(0.0, 1.0);
-        let wetness = if normalized.wetness.is_finite() {
-            normalized.wetness.clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let macro_slope_norm = if normalized.macro_slope_rad.is_finite() {
-            (normalized.macro_slope_rad.abs() / std::f32::consts::FRAC_PI_2).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let soil_depth_norm = if normalized.soil_depth_m.is_finite() {
-            (normalized.soil_depth_m.max(0.0) / 2.0).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        [lithology_norm, wetness, macro_slope_norm, soil_depth_norm]
-    };
-
-    let c1_sum: f32 = normalized
-        .custom1
-        .iter()
-        .copied()
-        .filter(|v| v.is_finite() && *v > 0.0)
-        .sum();
-    let custom1 = if normalized.custom1.iter().all(|v| v.is_finite() && *v >= 0.0) && c1_sum > 1e-6
-    {
-        if (c1_sum - 1.0).abs() <= 1e-3 {
-            normalized.custom1
-        } else {
-            [
-                normalized.custom1[0] / c1_sum,
-                normalized.custom1[1] / c1_sum,
-                normalized.custom1[2] / c1_sum,
-                normalized.custom1[3] / c1_sum,
-            ]
-        }
-    } else {
-        normalized.weights
-    };
-
-    (custom0, custom1)
+    encode_surface(sample).as_tuple()
 }
 
 /// Synthesize a default deterministic [`SurfaceMaterialSample`] when no external `material_fn`
 /// callback is supplied, honoring `ReliefMaterialId`, face orientation, and macro terrain slope.
+///
+/// Delegates to [`super::surface::default_surface_sample`] so coarse base meshes, fallback paths,
+/// LOD transition skirts, and refined sub-voxel faces share the exact same canonical channel order
+/// `[grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow]`.
+#[inline]
 pub fn default_surface_material_sample(
     material: ReliefMaterialId,
     face_normal: [f32; 3],
     macro_slope_rad: f32,
 ) -> SurfaceMaterialSample {
-    let is_steep_wall = face_normal[1].abs() < 0.5;
-    let is_underside = face_normal[1] < -0.5;
-    let slope = if is_steep_wall {
-        macro_slope_rad.max(1.22) // >= ~70 deg on vertical faces
-    } else {
-        macro_slope_rad.clamp(0.0, std::f32::consts::FRAC_PI_2)
-    };
+    default_surface_sample(material, face_normal, macro_slope_rad)
+}
 
-    // Weight channels: [rock, turf_or_duff, sediment_or_snow, masonry].
-    let (lithology, wetness, soil_depth_m, exposure, weights) = match material {
-        ReliefMaterialId::LIMESTONE => (LithologyId::Limestone, 0.12, 0.05, 0.75, [1.0, 0.0, 0.0, 0.0]),
-        ReliefMaterialId::BASALT => (LithologyId::Basalt, 0.15, 0.02, 0.85, [1.0, 0.0, 0.0, 0.0]),
-        ReliefMaterialId::GRANITE => (LithologyId::Granite, 0.10, 0.04, 0.90, [1.0, 0.0, 0.0, 0.0]),
-        ReliefMaterialId::SHALE => (LithologyId::Shale, 0.20, 0.12, 0.65, [0.85, 0.0, 0.15, 0.0]),
-        ReliefMaterialId::SANDSTONE => (LithologyId::Sandstone, 0.08, 0.08, 0.75, [0.90, 0.0, 0.10, 0.0]),
-        ReliefMaterialId::SCREE => (LithologyId::Scree, 0.12, 0.18, 0.70, [0.65, 0.0, 0.35, 0.0]),
-        ReliefMaterialId::MOSSY_ROCK => (LithologyId::Limestone, 0.55, 0.25, 0.35, [0.60, 0.40, 0.0, 0.0]),
-        ReliefMaterialId::WET_ROCK => (LithologyId::CoastalCliff, 0.88, 0.02, 0.80, [0.92, 0.0, 0.08, 0.0]),
-        ReliefMaterialId::FOREST_DUFF => {
-            if is_steep_wall || is_underside {
-                (LithologyId::Limestone, 0.30, 0.25, 0.50, [0.75, 0.10, 0.15, 0.0])
-            } else {
-                (LithologyId::Alluvium, 0.42, 1.15, 0.15, [0.08, 0.62, 0.30, 0.0])
-            }
+/// Re-canonicalize every vertex's `(custom0, custom1)` channels in `packet` through
+/// [`super::surface::canonicalize_packed_channels`] (backed by [`super::surface::encode_surface`])
+/// so inherited and T-junction-interpolated vertices strictly uphold the canonical layout and
+/// `< 1e-5` weight-sum invariant. Re-seals `packet.digest` whenever any vertex attribute changes.
+pub fn canonicalize_packet_surface_channels(packet: &mut MeshPacket) -> usize {
+    let mut updated = 0usize;
+    let n = packet.custom0.len().min(packet.custom1.len());
+    for i in 0..n {
+        let orig_c0 = packet.custom0[i];
+        let orig_c1 = packet.custom1[i];
+        let packed = canonicalize_packed_channels(orig_c0, orig_c1);
+        if packed.custom0 != orig_c0 || packed.custom1 != orig_c1 {
+            packet.custom0[i] = packed.custom0;
+            packet.custom1[i] = packed.custom1;
+            updated += 1;
         }
-        ReliefMaterialId::GRASS_MEADOW | ReliefMaterialId::FOLIAGE => {
-            if is_steep_wall || is_underside {
-                // Expose stratified cliff rock on vertical faces even under grassy turf tops.
-                (LithologyId::Limestone, 0.18, 0.15, 0.65, [0.85, 0.05, 0.10, 0.0])
-            } else {
-                (LithologyId::Alluvium, 0.30, 0.95, 0.20, [0.05, 0.90, 0.05, 0.0])
-            }
-        }
-        ReliefMaterialId::SOIL => {
-            if is_steep_wall || is_underside {
-                (LithologyId::Shale, 0.25, 0.35, 0.55, [0.65, 0.05, 0.30, 0.0])
-            } else {
-                (LithologyId::Alluvium, 0.35, 1.30, 0.20, [0.15, 0.25, 0.60, 0.0])
-            }
-        }
-        ReliefMaterialId::ALLUVIAL_SILT | ReliefMaterialId::SAND => {
-            (LithologyId::Alluvium, 0.62, 0.80, 0.30, [0.10, 0.05, 0.85, 0.0])
-        }
-        ReliefMaterialId::SNOW | ReliefMaterialId::ICE => {
-            (LithologyId::Granite, 0.22, 0.10, 0.90, [0.15, 0.0, 0.85, 0.0])
-        }
-        ReliefMaterialId::COBBLE
-        | ReliefMaterialId::ASHLAR
-        | ReliefMaterialId::RETAINING_MASONRY
-        | ReliefMaterialId::BRIDGE_MASONRY
-        | ReliefMaterialId::PLINTH_MASONRY
-        | ReliefMaterialId::PLASTER
-        | ReliefMaterialId::TIMBER
-        | ReliefMaterialId::TILE => (LithologyId::Limestone, 0.10, 0.0, 0.45, [0.10, 0.0, 0.0, 0.90]),
-        ReliefMaterialId::WATER_CHANNEL_STONE => {
-            (LithologyId::Basalt, 0.72, 0.0, 0.40, [0.20, 0.0, 0.0, 0.80])
-        }
-        _ => (LithologyId::Limestone, 0.15, 0.10, 0.60, [1.0, 0.0, 0.0, 0.0]),
-    };
-
-    let mut sample = SurfaceMaterialSample {
-        lithology,
-        wetness,
-        macro_slope_rad: slope,
-        soil_depth_m,
-        exposure,
-        curvature: 0.0,
-        strata_phase: 0.0,
-        weights,
-        custom0: [0.0; 4],
-        custom1: [0.0; 4],
-    };
-    let (c0, c1) = pack_surface_material_channels(&sample);
-    sample.custom0 = c0;
-    sample.custom1 = c1;
-    sample
+    }
+    if updated > 0 {
+        packet.seal();
+    }
+    updated
 }
 
 /// Deterministic base RGB albedo per [`ReliefMaterialId`] and face orientation.
@@ -738,7 +646,8 @@ pub fn mesh_tile_refined(
     if let Some(mat_cb) = material_fn {
         topology = topology.with_material_fn(mat_cb);
     }
-    let (refined_packet, report) = refine_surface_with_report(&base_packet, budget, &topology);
+    let (mut refined_packet, report) = refine_surface_with_report(&base_packet, budget, &topology);
+    canonicalize_packet_surface_channels(&mut refined_packet);
     (refined_packet, stats, report)
 }
 

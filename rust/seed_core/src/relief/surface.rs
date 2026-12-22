@@ -1,8 +1,10 @@
-//! Geological strata, wetness, soil depth, and semantic surface material sampler (`WP-050-L`).
+//! Geological strata, wetness, soil depth, and semantic surface material sampler (`WP-050-L`,
+//! unified under `WP-070-H`).
 //!
 //! Replaces v0.4 vertex-color green inference with physically grounded multi-scale surface
-//! attributes packed into `CUSTOM0`/`CUSTOM1` vertex channels for `WP-050-J`'s `mesher::mesh_tile`
-//! and `godot/shaders/seed_terrain_triplanar_pbr.gdshader`:
+//! attributes packed via the single authoritative [`encode_surface`] constructor into
+//! `CUSTOM0`/`CUSTOM1` vertex channels for `mesher::mesh_tile`, `refined_surface::refine_surface`,
+//! `stitch::stitch_lod_border`, and `godot/shaders/seed_terrain_triplanar_pbr.gdshader`:
 //! - `custom0 = [lithology_norm, wetness, macro_slope_norm, soil_depth_norm]` (all in `[0.0, 1.0]`)
 //! - `custom1 = weights = [grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow]`
 //!   (all finite, non-negative, summing to `1.0 +/- 1e-5`)
@@ -19,9 +21,10 @@ use serde::{Deserialize, Serialize};
 
 pub use super::orography::rock_formation::bedding_normal_deviation_deg;
 use super::orography::rock_formation::RockFormationField;
+use super::site_contract::{GroundCover, SiteError, SurfaceClass};
+pub use super::types::SurfaceMaterialSample;
 use super::types::{
     BasinTile, BoundaryMode, LithologyId, MacroField, MacroSample, ReliefMaterialId,
-    SurfaceMaterialSample,
 };
 
 // ---------------------------------------------------------------------------
@@ -54,6 +57,1017 @@ pub const CLIFF_SLOPE_EXPOSURE_DEG: f32 = 38.0;
 
 /// Macro `cliff_mask` threshold (`0.45`) where horizontal ledges expose bare stratified cliff rock.
 pub const CLIFF_MASK_EXPOSURE_THRESHOLD: f32 = 0.45;
+
+/// Hard maximum permitted weight-sum deviation `|sum(custom1) - 1.0| < 1e-5` (WP-070-H contract).
+pub const SURFACE_WEIGHT_SUM_TOLERANCE: f32 = 1e-5;
+
+/// Canonical safe fallback weight vector (`100% rock_strata`, matching `seed_terrain_triplanar_pbr.gdshader`).
+pub const CANONICAL_FALLBACK_WEIGHTS: [f32; 4] = [0.0, 1.0, 0.0, 0.0];
+
+// ---------------------------------------------------------------------------
+// Canonical Channel Contracts, Diagnostics, Single-Source Encoder & Decoder
+// ---------------------------------------------------------------------------
+
+/// Authoritative semantic weight channel index matching `CUSTOM1` in
+/// `godot/shaders/seed_terrain_triplanar_pbr.gdshader`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SurfaceWeightChannel {
+    /// `custom1[0]` / `custom1.x`: dry or lush meadow grass and upland turf.
+    GrassTurf = 0,
+    /// `custom1[1]` / `custom1.y`: exposed stratified bedrock, cliffs, granite, scree.
+    RockStrata = 1,
+    /// `custom1[2]` / `custom1.z`: damp forest understory/duff, soil, velvet moss, riparian silt.
+    DampEarthMoss = 2,
+    /// `custom1[3]` / `custom1.w`: dressed cobble/ashlar masonry, coastal beach sand, or alpine snow.
+    CobbleSandSnow = 3,
+}
+
+impl SurfaceWeightChannel {
+    /// Canonical `CUSTOM1` channel ordering shared by Rust meshing and Godot triplanar shaders.
+    pub const CANONICAL_ORDER: [Self; 4] = [
+        Self::GrassTurf,
+        Self::RockStrata,
+        Self::DampEarthMoss,
+        Self::CobbleSandSnow,
+    ];
+
+    /// Zero-based index into `SurfaceMaterialSample::weights` and `PackedSurfaceChannels::custom1`.
+    #[inline]
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
+    /// Decode a channel index (`0..=3`) into a [`SurfaceWeightChannel`].
+    #[inline]
+    pub const fn from_index(idx: usize) -> Option<Self> {
+        match idx {
+            0 => Some(Self::GrassTurf),
+            1 => Some(Self::RockStrata),
+            2 => Some(Self::DampEarthMoss),
+            3 => Some(Self::CobbleSandSnow),
+            _ => None,
+        }
+    }
+}
+
+/// Disambiguated sub-layer of `custom1[3]` (`CobbleSandSnow`), matching shader disambiguation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SurfaceSpecialKind {
+    MasonryCobble,
+    CoastalSand,
+    AlpineSnow,
+}
+
+/// High-level diagnostic status emitted by [`encode_surface`] and [`canonicalize_packed_channels`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SurfaceEncodeStatus {
+    /// All input attributes were finite, within contract bounds, and normalized within `1e-5`.
+    Clean,
+    /// Input contained out-of-range/non-finite scalars or non-unit/invalid weights that were
+    /// clamped or renormalized while preserving valid positive weight mass.
+    Sanitized,
+    /// Input weights had zero positive finite mass (e.g. all zero, negative, or NaN/Inf) and
+    /// fell back deterministically to [`CANONICAL_FALLBACK_WEIGHTS`] (`[0.0, 1.0, 0.0, 0.0]`).
+    FallbackBedrock,
+}
+
+/// Bitmask recording exact sanitization/fallback actions performed during surface channel encoding.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
+)]
+pub struct SurfaceSanitizeFlags(pub u32);
+
+impl SurfaceSanitizeFlags {
+    pub const NONE: Self = Self(0);
+    pub const NON_FINITE_SCALAR: Self = Self(1 << 0);
+    pub const OUT_OF_RANGE_SCALAR: Self = Self(1 << 1);
+    pub const NON_FINITE_WEIGHT: Self = Self(1 << 2);
+    pub const NEGATIVE_WEIGHT: Self = Self(1 << 3);
+    pub const WEIGHTS_RENORMALIZED: Self = Self(1 << 4);
+    pub const FALLBACK_WEIGHTS_APPLIED: Self = Self(1 << 5);
+    pub const NON_FINITE_AUXILIARY: Self = Self(1 << 6);
+    pub const OUT_OF_RANGE_CUSTOM0: Self = Self(1 << 7);
+
+    #[inline]
+    pub const fn bits(self) -> u32 {
+        self.0
+    }
+
+    #[inline]
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    #[inline]
+    pub const fn contains(self, other: Self) -> bool {
+        (self.0 & other.0) == other.0
+    }
+
+    #[inline]
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    #[inline]
+    pub fn insert(&mut self, other: Self) {
+        self.0 |= other.0;
+    }
+}
+
+/// Authoritative GPU-ready vertex channels produced exclusively by [`encode_surface`] (and
+/// [`canonicalize_packed_channels`]).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PackedSurfaceChannels {
+    /// `[lithology_norm, wetness, macro_slope_norm, soil_depth_norm]` (all finite in `[0.0, 1.0]`).
+    pub custom0: [f32; 4],
+    /// `[grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow]`
+    /// (all finite in `[0.0, 1.0]`, summing to `1.0` with error `< 1e-5`).
+    pub custom1: [f32; 4],
+    /// Encoding diagnostic status (`Clean`, `Sanitized`, or `FallbackBedrock`).
+    pub status: SurfaceEncodeStatus,
+    /// Exact diagnostic bitmask describing every clamp, renormalization, or fallback performed.
+    pub sanitize_flags: SurfaceSanitizeFlags,
+}
+
+impl PackedSurfaceChannels {
+    /// Return raw `(custom0, custom1)` pair for direct insertion into [`super::types::MeshPacket`].
+    #[inline]
+    pub const fn as_tuple(&self) -> ([f32; 4], [f32; 4]) {
+        (self.custom0, self.custom1)
+    }
+
+    /// Fetch the packed weight for a specific semantic [`SurfaceWeightChannel`].
+    #[inline]
+    pub const fn weight(&self, channel: SurfaceWeightChannel) -> f32 {
+        self.custom1[channel.index()]
+    }
+
+    /// Exact `f32` sum of all 4 packed weight channels.
+    #[inline]
+    pub fn weight_sum(&self) -> f32 {
+        self.custom1[0] + self.custom1[1] + self.custom1[2] + self.custom1[3]
+    }
+
+    /// Absolute deviation `|sum(custom1) - 1.0|`.
+    #[inline]
+    pub fn weight_sum_error(&self) -> f32 {
+        (self.weight_sum() - 1.0).abs()
+    }
+
+    /// Return the dominant semantic [`SurfaceWeightChannel`] (ties break deterministically by index).
+    #[inline]
+    pub fn dominant_channel(&self) -> SurfaceWeightChannel {
+        dominant_channel_from_weights(self.custom1)
+    }
+
+    /// True iff no sanitization or fallback was required during encoding.
+    #[inline]
+    pub const fn is_clean(&self) -> bool {
+        matches!(self.status, SurfaceEncodeStatus::Clean)
+    }
+
+    /// True iff degenerate weights required falling back to bare bedrock.
+    #[inline]
+    pub const fn used_fallback(&self) -> bool {
+        matches!(self.status, SurfaceEncodeStatus::FallbackBedrock)
+    }
+
+    /// Decode packed channels back into physical units and named semantic weights.
+    #[inline]
+    pub fn decode(&self) -> DecodedSurfaceChannels {
+        decode_surface(self.custom0, self.custom1)
+    }
+}
+
+/// Decoded physical surface attributes and named semantic weights matching
+/// `godot/shaders/seed_terrain_triplanar_pbr.gdshader:439-488`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DecodedSurfaceChannels {
+    pub lithology: LithologyId,
+    pub wetness: f32,
+    pub macro_slope_rad: f32,
+    pub soil_depth_m: f32,
+    pub grass_turf: f32,
+    pub rock_strata: f32,
+    pub damp_earth_moss: f32,
+    pub cobble_sand_snow: f32,
+}
+
+impl DecodedSurfaceChannels {
+    /// Return canonical weight array `[grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow]`.
+    #[inline]
+    pub const fn weights(&self) -> [f32; 4] {
+        [
+            self.grass_turf,
+            self.rock_strata,
+            self.damp_earth_moss,
+            self.cobble_sand_snow,
+        ]
+    }
+
+    /// Fetch weight for a named [`SurfaceWeightChannel`].
+    #[inline]
+    pub const fn weight(&self, channel: SurfaceWeightChannel) -> f32 {
+        match channel {
+            SurfaceWeightChannel::GrassTurf => self.grass_turf,
+            SurfaceWeightChannel::RockStrata => self.rock_strata,
+            SurfaceWeightChannel::DampEarthMoss => self.damp_earth_moss,
+            SurfaceWeightChannel::CobbleSandSnow => self.cobble_sand_snow,
+        }
+    }
+
+    /// Exact `f32` sum of all 4 decoded semantic weights.
+    #[inline]
+    pub fn weight_sum(&self) -> f32 {
+        self.grass_turf + self.rock_strata + self.damp_earth_moss + self.cobble_sand_snow
+    }
+
+    /// Absolute deviation `|sum(weights) - 1.0|`.
+    #[inline]
+    pub fn weight_sum_error(&self) -> f32 {
+        (self.weight_sum() - 1.0).abs()
+    }
+
+    /// Dominant semantic channel in canonical shader order.
+    #[inline]
+    pub fn dominant_channel(&self) -> SurfaceWeightChannel {
+        dominant_channel_from_weights(self.weights())
+    }
+
+    /// Reconstruct a canonical, packed [`SurfaceMaterialSample`] via [`encode_surface`].
+    pub fn to_surface_sample(&self) -> SurfaceMaterialSample {
+        let mut sample = SurfaceMaterialSample {
+            lithology: self.lithology,
+            wetness: self.wetness,
+            macro_slope_rad: self.macro_slope_rad,
+            soil_depth_m: self.soil_depth_m,
+            exposure: 0.0,
+            curvature: 0.0,
+            strata_phase: 0.0,
+            weights: self.weights(),
+            custom0: [0.0; 4],
+            custom1: [0.0; 4],
+        };
+        let packed = encode_surface(&sample);
+        sample.weights = packed.custom1;
+        sample.custom0 = packed.custom0;
+        sample.custom1 = packed.custom1;
+        sample
+    }
+
+    /// Disambiguate `cobble_sand_snow` into `(w_snow, w_sand, w_cobble)` using the exact shader
+    /// elevation, aspect, macro slope, and soil-depth selector (`seed_terrain_triplanar_pbr.gdshader:472-488`).
+    pub fn disambiguate_special(
+        &self,
+        world_y_m: f32,
+        face_normal: [f32; 3],
+        alpine_snowline_m: f32,
+    ) -> (f32, f32, f32) {
+        let wn = sanitize_normal(face_normal);
+        let y = if world_y_m.is_finite() { world_y_m } else { 0.0 };
+        let snowline = if alpine_snowline_m.is_finite() {
+            alpine_snowline_m
+        } else {
+            SurfaceSamplerConfig::default().alpine_snowline_m
+        };
+        let sem_macro_slope = (self.macro_slope_rad / MACRO_SLOPE_MAX_RAD).clamp(0.0, 1.0);
+        let sem_soil_depth = (self.soil_depth_m / SOIL_DEPTH_MAX_M).clamp(0.0, 1.0);
+        let north_aspect = (-wn[2]).clamp(0.0, 1.0);
+        let eff_snowline = snowline - north_aspect * 24.0 + sem_macro_slope * 36.0;
+        let snow_sel = smoothstep_f32(eff_snowline - 18.0, eff_snowline + 26.0, y)
+            * smoothstep_f32(
+                0.03,
+                0.14,
+                sem_soil_depth + smoothstep_f32(200.0, 240.0, y),
+            );
+        let snow_sel = snow_sel.clamp(0.0, 1.0);
+        let sand_sel = (1.0 - smoothstep_f32(2.6, 7.2, y))
+            * smoothstep_f32(0.10, 0.26, sem_soil_depth)
+            * (1.0 - snow_sel);
+        let cobble_sel = (1.0 - snow_sel - sand_sel).clamp(0.0, 1.0);
+        (
+            self.cobble_sand_snow * snow_sel,
+            self.cobble_sand_snow * sand_sel,
+            self.cobble_sand_snow * cobble_sel,
+        )
+    }
+
+    /// Classify the dominant disambiguated sub-kind of `cobble_sand_snow`.
+    pub fn classify_special(
+        &self,
+        world_y_m: f32,
+        face_normal: [f32; 3],
+        alpine_snowline_m: f32,
+    ) -> SurfaceSpecialKind {
+        let (w_snow, w_sand, w_cobble) =
+            self.disambiguate_special(world_y_m, face_normal, alpine_snowline_m);
+        if w_snow >= w_sand && w_snow >= w_cobble {
+            SurfaceSpecialKind::AlpineSnow
+        } else if w_sand >= w_cobble {
+            SurfaceSpecialKind::CoastalSand
+        } else {
+            SurfaceSpecialKind::MasonryCobble
+        }
+    }
+}
+
+#[inline]
+fn dominant_channel_from_weights(w: [f32; 4]) -> SurfaceWeightChannel {
+    let mut best_idx = 0usize;
+    let mut best_val = w[0];
+    for (i, &val) in w.iter().enumerate().skip(1) {
+        if val > best_val {
+            best_val = val;
+            best_idx = i;
+        }
+    }
+    SurfaceWeightChannel::from_index(best_idx).unwrap_or(SurfaceWeightChannel::RockStrata)
+}
+
+#[inline]
+fn normalize_signed_zero(v: f32) -> f32 {
+    if v == 0.0 { 0.0 } else { v }
+}
+
+fn normalize_weights_with_diagnostics(raw: [f32; 4]) -> ([f32; 4], SurfaceSanitizeFlags) {
+    let mut flags = SurfaceSanitizeFlags::NONE;
+    let mut w = [0.0_f32; 4];
+    let mut sum = 0.0_f64;
+    for i in 0..4 {
+        let v = raw[i];
+        if !v.is_finite() {
+            flags.insert(SurfaceSanitizeFlags::NON_FINITE_WEIGHT);
+        } else if v < 0.0 {
+            flags.insert(SurfaceSanitizeFlags::NEGATIVE_WEIGHT);
+        } else if v > 0.0 {
+            w[i] = v;
+            sum += f64::from(v);
+        }
+    }
+    if sum <= 1e-9 {
+        flags.insert(SurfaceSanitizeFlags::FALLBACK_WEIGHTS_APPLIED);
+        return (CANONICAL_FALLBACK_WEIGHTS, flags);
+    }
+    if (sum - 1.0).abs() >= f64::from(SURFACE_WEIGHT_SUM_TOLERANCE) {
+        flags.insert(SurfaceSanitizeFlags::WEIGHTS_RENORMALIZED);
+    }
+    let inv = 1.0 / sum;
+    let mut out = [0.0_f32; 4];
+    let mut best_idx = 0usize;
+    let mut best_val = -1.0_f32;
+    let mut f32_sum = 0.0_f32;
+    for i in 0..4 {
+        let norm = normalize_signed_zero((f64::from(w[i]) * inv).clamp(0.0, 1.0) as f32);
+        out[i] = norm;
+        f32_sum += norm;
+        if norm > best_val {
+            best_val = norm;
+            best_idx = i;
+        }
+    }
+    // Absorb any 1-2 ULP rounding residual into the dominant channel so `sum == 1.0` tightly.
+    let residual = 1.0_f32 - f32_sum;
+    if residual.is_finite() {
+        out[best_idx] = normalize_signed_zero((out[best_idx] + residual).clamp(0.0, 1.0));
+    }
+    (out, flags)
+}
+
+/// Strictly validate a [`SurfaceMaterialSample`] against v0.7.0 surface channel invariants,
+/// rejecting any non-finite, negative, out-of-range scalar, negative/non-finite weight, or
+/// zero-mass weight vector with [`SiteError`].
+pub fn validate_surface_sample(sample: &SurfaceMaterialSample) -> Result<(), SiteError> {
+    for (field, val) in [
+        ("surface_sample.wetness", sample.wetness),
+        ("surface_sample.macro_slope_rad", sample.macro_slope_rad),
+        ("surface_sample.soil_depth_m", sample.soil_depth_m),
+        ("surface_sample.exposure", sample.exposure),
+        ("surface_sample.curvature", sample.curvature),
+        ("surface_sample.strata_phase", sample.strata_phase),
+    ] {
+        if !val.is_finite() {
+            return Err(SiteError::NonFiniteValue {
+                field: field.to_string(),
+            });
+        }
+    }
+    if !(0.0..=1.0).contains(&sample.wetness) {
+        return Err(SiteError::OutOfBounds {
+            field: "surface_sample.wetness".to_string(),
+            reason: format!("wetness {} must be within [0.0, 1.0]", sample.wetness),
+        });
+    }
+    if sample.macro_slope_rad < 0.0 || sample.macro_slope_rad > MACRO_SLOPE_MAX_RAD + 1e-5 {
+        return Err(SiteError::OutOfBounds {
+            field: "surface_sample.macro_slope_rad".to_string(),
+            reason: format!(
+                "macro_slope_rad {} must be within [0.0, pi/2]",
+                sample.macro_slope_rad
+            ),
+        });
+    }
+    if sample.soil_depth_m < 0.0 || sample.soil_depth_m > SOIL_DEPTH_MAX_M + 1e-5 {
+        return Err(SiteError::OutOfBounds {
+            field: "surface_sample.soil_depth_m".to_string(),
+            reason: format!(
+                "soil_depth_m {} must be within [0.0, {SOIL_DEPTH_MAX_M}]",
+                sample.soil_depth_m
+            ),
+        });
+    }
+    if !(0.0..=1.0).contains(&sample.exposure) {
+        return Err(SiteError::OutOfBounds {
+            field: "surface_sample.exposure".to_string(),
+            reason: format!("exposure {} must be within [0.0, 1.0]", sample.exposure),
+        });
+    }
+    if !(-1.0..=1.0).contains(&sample.curvature) {
+        return Err(SiteError::OutOfBounds {
+            field: "surface_sample.curvature".to_string(),
+            reason: format!("curvature {} must be within [-1.0, 1.0]", sample.curvature),
+        });
+    }
+    if !(0.0..=1.0).contains(&sample.strata_phase) {
+        return Err(SiteError::OutOfBounds {
+            field: "surface_sample.strata_phase".to_string(),
+            reason: format!(
+                "strata_phase {} must be within [0.0, 1.0]",
+                sample.strata_phase
+            ),
+        });
+    }
+
+    let mut sum = 0.0_f64;
+    for (i, &w) in sample.weights.iter().enumerate() {
+        if !w.is_finite() {
+            return Err(SiteError::NonFiniteValue {
+                field: format!("surface_sample.weights[{i}]"),
+            });
+        }
+        if w < 0.0 {
+            return Err(SiteError::OutOfBounds {
+                field: format!("surface_sample.weights[{i}]"),
+                reason: format!("weight {w} must be >= 0.0"),
+            });
+        }
+        sum += f64::from(w);
+    }
+    if sum <= 1e-9 {
+        return Err(SiteError::OutOfBounds {
+            field: "surface_sample.weights".to_string(),
+            reason: "weight vector must have strictly positive finite sum".to_string(),
+        });
+    }
+    Ok(())
+}
+
+/// Strictly validate packed `(custom0, custom1)` GPU vertex attributes against v0.7.0 channel
+/// bounds (`[0.0, 1.0]`) and weight-sum tolerance (`|sum(custom1) - 1.0| < 1e-5`).
+pub fn validate_packed_channels(custom0: [f32; 4], custom1: [f32; 4]) -> Result<(), SiteError> {
+    for (i, &v) in custom0.iter().enumerate() {
+        if !v.is_finite() {
+            return Err(SiteError::NonFiniteValue {
+                field: format!("packed.custom0[{i}]"),
+            });
+        }
+        if !(0.0..=1.0).contains(&v) {
+            return Err(SiteError::OutOfBounds {
+                field: format!("packed.custom0[{i}]"),
+                reason: format!("custom0[{i}] = {v} must be within [0.0, 1.0]"),
+            });
+        }
+    }
+    let mut sum = 0.0_f64;
+    for (i, &v) in custom1.iter().enumerate() {
+        if !v.is_finite() {
+            return Err(SiteError::NonFiniteValue {
+                field: format!("packed.custom1[{i}]"),
+            });
+        }
+        if !(0.0..=1.0).contains(&v) {
+            return Err(SiteError::OutOfBounds {
+                field: format!("packed.custom1[{i}]"),
+                reason: format!("custom1[{i}] = {v} must be within [0.0, 1.0]"),
+            });
+        }
+        sum += f64::from(v);
+    }
+    if (sum - 1.0).abs() >= f64::from(SURFACE_WEIGHT_SUM_TOLERANCE) {
+        return Err(SiteError::OutOfBounds {
+            field: "packed.custom1".to_string(),
+            reason: format!(
+                "custom1 weight sum {sum} deviates from 1.0 by >= {SURFACE_WEIGHT_SUM_TOLERANCE}"
+            ),
+        });
+    }
+    Ok(())
+}
+
+/// Single authoritative surface material channel encoder (`WP-070-H`).
+///
+/// Always encodes from the semantic attributes of `sample` into canonical shader order:
+/// - `custom0 = [lithology_norm, wetness, macro_slope_norm, soil_depth_norm]` (all in `[0.0, 1.0]`)
+/// - `custom1 = [grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow]`
+///   (all finite in `[0.0, 1.0]`, strictly summing to `1.0` with `|sum - 1.0| < 1e-5`)
+///
+/// Non-finite, negative, or out-of-range attributes never leak into GPU vertex buffers; they are
+/// clamped or replaced with the documented bare-bedrock fallback (`[0.0, 1.0, 0.0, 0.0]`) and
+/// recorded in [`PackedSurfaceChannels::status`] and [`PackedSurfaceChannels::sanitize_flags`].
+pub fn encode_surface(sample: &SurfaceMaterialSample) -> PackedSurfaceChannels {
+    let mut flags = SurfaceSanitizeFlags::NONE;
+
+    let lithology_norm =
+        normalize_signed_zero((f32::from(sample.lithology.as_u8()) / LITHOLOGY_MAX_CODE).clamp(0.0, 1.0));
+
+    let wetness = if !sample.wetness.is_finite() {
+        flags.insert(SurfaceSanitizeFlags::NON_FINITE_SCALAR);
+        0.0
+    } else if !(0.0..=1.0).contains(&sample.wetness) {
+        flags.insert(SurfaceSanitizeFlags::OUT_OF_RANGE_SCALAR);
+        normalize_signed_zero(sample.wetness.clamp(0.0, 1.0))
+    } else {
+        normalize_signed_zero(sample.wetness)
+    };
+
+    let slope_norm = if !sample.macro_slope_rad.is_finite() {
+        flags.insert(SurfaceSanitizeFlags::NON_FINITE_SCALAR);
+        0.0
+    } else if sample.macro_slope_rad < 0.0 || sample.macro_slope_rad > MACRO_SLOPE_MAX_RAD + 1e-5 {
+        flags.insert(SurfaceSanitizeFlags::OUT_OF_RANGE_SCALAR);
+        normalize_signed_zero(
+            (sample.macro_slope_rad.clamp(0.0, MACRO_SLOPE_MAX_RAD) / MACRO_SLOPE_MAX_RAD)
+                .clamp(0.0, 1.0),
+        )
+    } else {
+        normalize_signed_zero((sample.macro_slope_rad / MACRO_SLOPE_MAX_RAD).clamp(0.0, 1.0))
+    };
+
+    let soil_norm = if !sample.soil_depth_m.is_finite() {
+        flags.insert(SurfaceSanitizeFlags::NON_FINITE_SCALAR);
+        0.0
+    } else if sample.soil_depth_m < 0.0 || sample.soil_depth_m > SOIL_DEPTH_MAX_M + 1e-5 {
+        flags.insert(SurfaceSanitizeFlags::OUT_OF_RANGE_SCALAR);
+        normalize_signed_zero(
+            (sample.soil_depth_m.clamp(0.0, SOIL_DEPTH_MAX_M) / SOIL_DEPTH_MAX_M).clamp(0.0, 1.0),
+        )
+    } else {
+        normalize_signed_zero((sample.soil_depth_m / SOIL_DEPTH_MAX_M).clamp(0.0, 1.0))
+    };
+
+    if !sample.exposure.is_finite()
+        || !sample.curvature.is_finite()
+        || !sample.strata_phase.is_finite()
+    {
+        flags.insert(SurfaceSanitizeFlags::NON_FINITE_AUXILIARY);
+    }
+
+    let (custom1, w_flags) = normalize_weights_with_diagnostics(sample.weights);
+    flags.insert(w_flags);
+
+    let status = if flags.contains(SurfaceSanitizeFlags::FALLBACK_WEIGHTS_APPLIED) {
+        SurfaceEncodeStatus::FallbackBedrock
+    } else if !flags.is_empty() {
+        SurfaceEncodeStatus::Sanitized
+    } else {
+        SurfaceEncodeStatus::Clean
+    };
+
+    PackedSurfaceChannels {
+        custom0: [lithology_norm, wetness, slope_norm, soil_norm],
+        custom1,
+        status,
+        sanitize_flags: flags,
+    }
+}
+
+/// Strict validating wrapper over [`encode_surface`] that rejects invalid / NaN / negative /
+/// out-of-range attributes or zero-mass weight vectors with [`SiteError`].
+pub fn try_encode_surface(
+    sample: &SurfaceMaterialSample,
+) -> Result<PackedSurfaceChannels, SiteError> {
+    validate_surface_sample(sample)?;
+    Ok(encode_surface(sample))
+}
+
+/// Decode GPU vertex attributes `(custom0, custom1)` into physical surface parameters and named
+/// semantic weights matching `godot/shaders/seed_terrain_triplanar_pbr.gdshader:439-488`.
+pub fn decode_surface(custom0: [f32; 4], custom1: [f32; 4]) -> DecodedSurfaceChannels {
+    let lith_code = (clamp01(custom0[0]) * LITHOLOGY_MAX_CODE)
+        .round()
+        .clamp(0.0, LITHOLOGY_MAX_CODE) as u8;
+    let lithology = LithologyId::from_u8(lith_code).unwrap_or(LithologyId::Limestone);
+    let wetness = normalize_signed_zero(clamp01(custom0[1]));
+    let macro_slope_rad = normalize_signed_zero(clamp01(custom0[2]) * MACRO_SLOPE_MAX_RAD);
+    let soil_depth_m = normalize_signed_zero(clamp01(custom0[3]) * SOIL_DEPTH_MAX_M);
+    let weights = normalize_weights_strict(custom1);
+    DecodedSurfaceChannels {
+        lithology,
+        wetness,
+        macro_slope_rad,
+        soil_depth_m,
+        grass_turf: weights[WEIGHT_GRASS_TURF],
+        rock_strata: weights[WEIGHT_ROCK_STRATA],
+        damp_earth_moss: weights[WEIGHT_DAMP_EARTH_MOSS],
+        cobble_sand_snow: weights[WEIGHT_COBBLE_SAND_SNOW],
+    }
+}
+
+/// Convenience decoder accepting a [`PackedSurfaceChannels`] directly.
+#[inline]
+pub fn decode_packed_surface(packed: &PackedSurfaceChannels) -> DecodedSurfaceChannels {
+    decode_surface(packed.custom0, packed.custom1)
+}
+
+/// Route inherited or interpolated `(custom0, custom1)` vertex attributes back through
+/// [`encode_surface`] so coarse, fallback, and refined meshes share identical sanitized encoding.
+pub fn canonicalize_packed_channels(
+    custom0: [f32; 4],
+    custom1: [f32; 4],
+) -> PackedSurfaceChannels {
+    let mut pre_flags = SurfaceSanitizeFlags::NONE;
+    let mut sanitize_c0 = |v: f32| -> f32 {
+        if !v.is_finite() {
+            pre_flags.insert(SurfaceSanitizeFlags::NON_FINITE_SCALAR);
+            0.0
+        } else if !(0.0..=1.0).contains(&v) {
+            pre_flags.insert(SurfaceSanitizeFlags::OUT_OF_RANGE_CUSTOM0);
+            normalize_signed_zero(v.clamp(0.0, 1.0))
+        } else {
+            normalize_signed_zero(v)
+        }
+    };
+
+    let c0_lith = sanitize_c0(custom0[0]);
+    let c0_wet = sanitize_c0(custom0[1]);
+    let c0_slope = sanitize_c0(custom0[2]);
+    let c0_soil = sanitize_c0(custom0[3]);
+
+    let lith_code = (c0_lith * LITHOLOGY_MAX_CODE)
+        .round()
+        .clamp(0.0, LITHOLOGY_MAX_CODE) as u8;
+    let lithology = LithologyId::from_u8(lith_code).unwrap_or(LithologyId::Limestone);
+
+    let sample = SurfaceMaterialSample {
+        lithology,
+        wetness: c0_wet,
+        macro_slope_rad: c0_slope * MACRO_SLOPE_MAX_RAD,
+        soil_depth_m: c0_soil * SOIL_DEPTH_MAX_M,
+        exposure: 0.0,
+        curvature: 0.0,
+        strata_phase: 0.0,
+        weights: custom1,
+        custom0: [0.0; 4],
+        custom1: [0.0; 4],
+    };
+
+    let mut packed = encode_surface(&sample);
+    packed.sanitize_flags.insert(pre_flags);
+    if packed
+        .sanitize_flags
+        .contains(SurfaceSanitizeFlags::FALLBACK_WEIGHTS_APPLIED)
+    {
+        packed.status = SurfaceEncodeStatus::FallbackBedrock;
+    } else if !packed.sanitize_flags.is_empty() {
+        packed.status = SurfaceEncodeStatus::Sanitized;
+    }
+    packed
+}
+
+/// Synthesize a deterministic fallback [`SurfaceMaterialSample`] in canonical shader channel order
+/// `[grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow]` packed via [`encode_surface`].
+///
+/// Shared as the single fallback source of truth across `mesher::mesh_tile`,
+/// `refined_surface::refine_surface`, and `stitch::stitch_lod_border`.
+pub fn default_surface_sample(
+    material: ReliefMaterialId,
+    face_normal: [f32; 3],
+    macro_slope_rad: f32,
+) -> SurfaceMaterialSample {
+    let normal = sanitize_normal(face_normal);
+    let face_up = normal[1].clamp(-1.0, 1.0);
+    let is_underside = face_up < -0.25;
+    let is_steep_wall = face_up.abs() < 0.55;
+    let base_slope = if macro_slope_rad.is_finite() {
+        macro_slope_rad.clamp(0.0, MACRO_SLOPE_MAX_RAD)
+    } else {
+        0.0
+    };
+    let slope = if is_underside {
+        base_slope.max(1.38).clamp(0.0, MACRO_SLOPE_MAX_RAD)
+    } else if is_steep_wall {
+        base_slope.max(1.22).clamp(0.0, MACRO_SLOPE_MAX_RAD)
+    } else {
+        base_slope
+    };
+    let is_steep_slope = slope >= CLIFF_SLOPE_EXPOSURE_DEG.to_radians();
+
+    // Canonical weight channels: [grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow].
+    let (lithology, wetness, soil_depth_m, exposure, raw_weights) = match material {
+        ReliefMaterialId::LIMESTONE => (
+            LithologyId::Limestone,
+            0.12,
+            0.05,
+            0.75,
+            [0.0, 1.0, 0.0, 0.0],
+        ),
+        ReliefMaterialId::BASALT => (
+            LithologyId::Basalt,
+            0.15,
+            0.02,
+            0.85,
+            [0.0, 1.0, 0.0, 0.0],
+        ),
+        ReliefMaterialId::GRANITE => (
+            LithologyId::Granite,
+            0.10,
+            0.04,
+            0.90,
+            [0.0, 1.0, 0.0, 0.0],
+        ),
+        ReliefMaterialId::SHALE => (
+            LithologyId::Shale,
+            0.20,
+            0.12,
+            0.65,
+            [0.0, 0.88, 0.12, 0.0],
+        ),
+        ReliefMaterialId::SANDSTONE => (
+            LithologyId::Sandstone,
+            0.08,
+            0.08,
+            0.75,
+            [0.0, 0.94, 0.06, 0.0],
+        ),
+        ReliefMaterialId::SCREE => (
+            LithologyId::Scree,
+            0.12,
+            0.18,
+            0.70,
+            [0.0, 0.86, 0.14, 0.0],
+        ),
+        ReliefMaterialId::MOSSY_ROCK => (
+            LithologyId::Limestone,
+            0.55,
+            0.25,
+            0.35,
+            [0.0, 0.58, 0.42, 0.0],
+        ),
+        ReliefMaterialId::WET_ROCK => (
+            LithologyId::CoastalCliff,
+            0.88,
+            0.02,
+            0.80,
+            [0.0, 0.78, 0.22, 0.0],
+        ),
+        ReliefMaterialId::FOREST_DUFF => {
+            if is_steep_wall || is_underside || is_steep_slope {
+                (
+                    LithologyId::Limestone,
+                    0.30,
+                    0.15,
+                    0.50,
+                    [0.0, 0.78, 0.22, 0.0],
+                )
+            } else {
+                (
+                    LithologyId::Alluvium,
+                    0.42,
+                    1.15,
+                    0.15,
+                    [0.18, 0.08, 0.74, 0.0],
+                )
+            }
+        }
+        ReliefMaterialId::GRASS_MEADOW | ReliefMaterialId::FOLIAGE => {
+            if is_steep_wall || is_underside || is_steep_slope {
+                // Expose stratified cliff rock on vertical walls, undersides, and steep cliffs.
+                (
+                    LithologyId::Limestone,
+                    0.18,
+                    0.08,
+                    0.65,
+                    [0.0, 0.90, 0.10, 0.0],
+                )
+            } else {
+                (
+                    LithologyId::Alluvium,
+                    0.30,
+                    0.95,
+                    0.20,
+                    [0.85, 0.05, 0.10, 0.0],
+                )
+            }
+        }
+        ReliefMaterialId::SOIL => {
+            if is_steep_wall || is_underside || is_steep_slope {
+                (
+                    LithologyId::Shale,
+                    0.25,
+                    0.20,
+                    0.55,
+                    [0.0, 0.74, 0.26, 0.0],
+                )
+            } else {
+                (
+                    LithologyId::Alluvium,
+                    0.35,
+                    1.30,
+                    0.20,
+                    [0.16, 0.14, 0.70, 0.0],
+                )
+            }
+        }
+        ReliefMaterialId::ALLUVIAL_SILT => (
+            LithologyId::Alluvium,
+            0.62,
+            0.95,
+            0.25,
+            [0.0, 0.18, 0.68, 0.14],
+        ),
+        ReliefMaterialId::SAND => (
+            LithologyId::Alluvium,
+            0.32,
+            0.85,
+            0.30,
+            [0.0, 0.10, 0.08, 0.82],
+        ),
+        ReliefMaterialId::SNOW | ReliefMaterialId::ICE => {
+            if is_steep_wall || is_underside {
+                (
+                    LithologyId::Granite,
+                    0.22,
+                    0.35,
+                    0.90,
+                    [0.0, 0.78, 0.0, 0.22],
+                )
+            } else {
+                // Non-zero snowpack depth distinguishes snow from zero-soil masonry in shader.
+                (
+                    LithologyId::Granite,
+                    0.22,
+                    0.80,
+                    0.90,
+                    [0.0, 0.12, 0.0, 0.88],
+                )
+            }
+        }
+        ReliefMaterialId::COBBLE
+        | ReliefMaterialId::ASHLAR
+        | ReliefMaterialId::RETAINING_MASONRY
+        | ReliefMaterialId::BRIDGE_MASONRY
+        | ReliefMaterialId::PLINTH_MASONRY
+        | ReliefMaterialId::PLASTER
+        | ReliefMaterialId::TIMBER
+        | ReliefMaterialId::TILE => (
+            LithologyId::Limestone,
+            0.10,
+            0.0,
+            0.45,
+            [0.0, 0.10, 0.04, 0.86],
+        ),
+        ReliefMaterialId::WATER_CHANNEL_STONE => (
+            LithologyId::Basalt,
+            0.74,
+            0.0,
+            0.40,
+            [0.0, 0.10, 0.18, 0.72],
+        ),
+        _ => (
+            LithologyId::Limestone,
+            0.15,
+            0.08,
+            0.60,
+            [0.0, 1.0, 0.0, 0.0],
+        ),
+    };
+
+    let mut sample = SurfaceMaterialSample {
+        lithology,
+        wetness,
+        macro_slope_rad: slope,
+        soil_depth_m,
+        exposure,
+        curvature: 0.0,
+        strata_phase: 0.0,
+        weights: raw_weights,
+        custom0: [0.0; 4],
+        custom1: [0.0; 4],
+    };
+    let packed = encode_surface(&sample);
+    sample.weights = packed.custom1;
+    sample.custom0 = packed.custom0;
+    sample.custom1 = packed.custom1;
+    sample
+}
+
+/// Synthesize a canonical [`SurfaceMaterialSample`] from a v0.7 [`SurfaceClass`] (aligned with
+/// `site_contract.rs`).
+#[inline]
+pub fn surface_sample_from_class(
+    class: SurfaceClass,
+    face_normal: [f32; 3],
+    macro_slope_rad: f32,
+) -> SurfaceMaterialSample {
+    default_surface_sample(class.to_relief_material(), face_normal, macro_slope_rad)
+}
+
+/// Convert a validated v0.7 [`GroundCover`] environmental surface record (`site_contract.rs`,
+/// Astra Plan Section 5.4) into a canonical [`SurfaceMaterialSample`] encoded through
+/// [`encode_surface`].
+pub fn surface_sample_from_ground_cover(
+    cover: &GroundCover,
+    face_normal: [f32; 3],
+    macro_slope_rad: f32,
+) -> Result<SurfaceMaterialSample, SiteError> {
+    cover.validate()?;
+    if !macro_slope_rad.is_finite() {
+        return Err(SiteError::NonFiniteValue {
+            field: "ground_cover.macro_slope_rad".to_string(),
+        });
+    }
+    if macro_slope_rad < 0.0 || macro_slope_rad > MACRO_SLOPE_MAX_RAD + 1e-5 {
+        return Err(SiteError::OutOfBounds {
+            field: "ground_cover.macro_slope_rad".to_string(),
+            reason: format!("macro_slope_rad {macro_slope_rad} must be within [0.0, pi/2]"),
+        });
+    }
+    let lithology = LithologyId::from_u8(cover.substrate).ok_or_else(|| SiteError::OutOfBounds {
+        field: "ground_cover.substrate".to_string(),
+        reason: format!("substrate code {} is not a valid LithologyId (0..=7)", cover.substrate),
+    })?;
+
+    let normal = sanitize_normal(face_normal);
+    let is_underside = normal[1] < -0.25;
+    let is_vertical_wall = normal[1].abs() < 0.55;
+    let eff_slope = if is_underside {
+        macro_slope_rad.max(1.38).clamp(0.0, MACRO_SLOPE_MAX_RAD)
+    } else if is_vertical_wall {
+        macro_slope_rad.max(1.22).clamp(0.0, MACRO_SLOPE_MAX_RAD)
+    } else {
+        macro_slope_rad.clamp(0.0, MACRO_SLOPE_MAX_RAD)
+    };
+    let is_steep =
+        is_underside || is_vertical_wall || eff_slope >= CLIFF_SLOPE_EXPOSURE_DEG.to_radians();
+
+    let wetness = (cover.runoff * 0.85 + cover.moss * 0.25).clamp(0.0, 1.0);
+    let special_w = cover.paving.max(cover.snow).clamp(0.0, 1.0);
+    let paving_dominant = cover.paving > cover.snow && cover.paving >= 0.45;
+    let soil_depth_m = if paving_dominant {
+        0.0
+    } else if cover.snow >= 0.45 {
+        (0.40 + 0.65 * cover.snow).clamp(0.25, SOIL_DEPTH_MAX_M)
+    } else {
+        (cover.soil * 1.60 + cover.moss * 0.25).clamp(0.0, SOIL_DEPTH_MAX_M)
+            * if is_steep { 0.08 } else { 1.0 }
+    };
+
+    let damp_earth_w = (cover.soil * 0.45 + cover.moss * 0.95 + cover.runoff * 0.20)
+        * (1.0 - special_w * 0.75);
+    let rock_w = (cover.gravel * 0.85
+        + cover.wear * 0.35
+        + if is_steep { 0.85 } else { 0.15 })
+        * (1.0 - special_w * 0.70);
+    let grass_w = if is_steep || paving_dominant {
+        0.0
+    } else {
+        ((1.0 - special_w - cover.gravel * 0.80 - cover.wear * 0.65).max(0.0))
+            * smoothstep_f32(0.08, 0.35, soil_depth_m)
+            * (1.0 - smoothstep_f32(0.55, 0.95, cover.soil) * 0.75)
+            * (1.0 - cover.moss * 0.85)
+    };
+
+    let mut sample = SurfaceMaterialSample {
+        lithology,
+        wetness,
+        macro_slope_rad: eff_slope,
+        soil_depth_m,
+        exposure: if is_steep { 0.80 } else { (0.25 + 0.55 * cover.wear).clamp(0.0, 1.0) },
+        curvature: 0.0,
+        strata_phase: 0.0,
+        weights: [grass_w, rock_w, damp_earth_w, special_w],
+        custom0: [0.0; 4],
+        custom1: [0.0; 4],
+    };
+    let packed = encode_surface(&sample);
+    sample.weights = packed.custom1;
+    sample.custom0 = packed.custom0;
+    sample.custom1 = packed.custom1;
+    Ok(sample)
+}
+
+/// Validate and pack a v0.7 [`GroundCover`] directly into [`PackedSurfaceChannels`] via
+/// [`encode_surface`].
+pub fn encode_ground_cover(
+    cover: &GroundCover,
+    face_normal: [f32; 3],
+    macro_slope_rad: f32,
+) -> Result<PackedSurfaceChannels, SiteError> {
+    let sample = surface_sample_from_ground_cover(cover, face_normal, macro_slope_rad)?;
+    Ok(encode_surface(&sample))
+}
 
 // ---------------------------------------------------------------------------
 // Configuration & Channel Packing Helpers
@@ -99,41 +1113,11 @@ impl Default for SurfaceSamplerConfig {
 /// and `|sum - 1.0| < 1e-6` (well inside the `1e-5` contract tolerance).
 #[inline]
 pub fn normalize_weights_strict(raw: [f32; 4]) -> [f32; 4] {
-    let mut w = [0.0_f32; 4];
-    let mut sum = 0.0_f64;
-    for i in 0..4 {
-        let v = raw[i];
-        if v.is_finite() && v > 0.0 {
-            w[i] = v;
-            sum += f64::from(v);
-        }
-    }
-    if sum <= 1e-9 {
-        return [0.0, 1.0, 0.0, 0.0];
-    }
-    let inv = 1.0 / sum;
-    let mut out = [0.0_f32; 4];
-    let mut best_idx = 0usize;
-    let mut best_val = -1.0_f32;
-    let mut f32_sum = 0.0_f32;
-    for i in 0..4 {
-        let norm = (f64::from(w[i]) * inv).clamp(0.0, 1.0) as f32;
-        out[i] = norm;
-        f32_sum += norm;
-        if norm > best_val {
-            best_val = norm;
-            best_idx = i;
-        }
-    }
-    // Absorb any 1-2 ULP rounding residual into the dominant channel so `sum == 1.0` tightly.
-    let residual = 1.0_f32 - f32_sum;
-    if residual.is_finite() {
-        out[best_idx] = (out[best_idx] + residual).clamp(0.0, 1.0);
-    }
-    out
+    normalize_weights_with_diagnostics(raw).0
 }
 
-/// Pack geological surface attributes into shader-ready `(custom0, custom1)` matching `WP-050-J`:
+/// Pack geological surface attributes into shader-ready `(custom0, custom1)` via the single
+/// authoritative [`encode_surface`] constructor:
 /// - `custom0 = [lithology_norm, wetness, macro_slope_norm, soil_depth_norm]`
 /// - `custom1 = [grass_turf, rock_strata, damp_earth_moss, cobble_sand_snow]`
 #[inline]
@@ -144,20 +1128,19 @@ pub fn pack_custom_channels(
     soil_depth_m: f32,
     weights: [f32; 4],
 ) -> ([f32; 4], [f32; 4]) {
-    let lithology_norm = (f32::from(lithology.as_u8()) / LITHOLOGY_MAX_CODE).clamp(0.0, 1.0);
-    let wet = clamp01(wetness);
-    let slope_norm = if macro_slope_rad.is_finite() {
-        (macro_slope_rad.abs() / MACRO_SLOPE_MAX_RAD).clamp(0.0, 1.0)
-    } else {
-        0.0
+    let sample = SurfaceMaterialSample {
+        lithology,
+        wetness,
+        macro_slope_rad,
+        soil_depth_m,
+        exposure: 0.0,
+        curvature: 0.0,
+        strata_phase: 0.0,
+        weights,
+        custom0: [0.0; 4],
+        custom1: [0.0; 4],
     };
-    let soil_norm = if soil_depth_m.is_finite() {
-        (soil_depth_m.max(0.0) / SOIL_DEPTH_MAX_M).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let norm_weights = normalize_weights_strict(weights);
-    ([lithology_norm, wet, slope_norm, soil_norm], norm_weights)
+    encode_surface(&sample).as_tuple()
 }
 
 // ---------------------------------------------------------------------------

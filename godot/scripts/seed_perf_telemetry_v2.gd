@@ -19,6 +19,7 @@ extends Node
 
 signal quality_tier_changed(tier: String, visual_budget: Dictionary)
 signal telemetry_sampled(snapshot: Dictionary)
+signal lighting_calibration_changed(effective_state: Dictionary)
 
 const TELEMETRY_SCHEMA: String = "seed_perf_telemetry_v2"
 const HARDWARE_BASELINE: String = "nvidia_rtx_3060_3070_1080p60"
@@ -257,6 +258,15 @@ var _last_snapshot: Dictionary = {}
 var _last_apply_report: Dictionary = {}
 var _mesh_tri_cache: Dictionary = {}
 
+# WP-070-M: Zero-orphan RefCounted SeedLightingFrame controller & active calibration tracking
+var _lighting_frame_controller: SeedLightingFrame = SeedLightingFrame.new()
+var _active_calibration_request: Dictionary = {}
+var _active_calibration_time_hours: float = -1.0
+var _active_calibration_weather: Dictionary = {}
+var _lighting_preset_switch_count: int = 0
+var _last_lighting_preset_sig: String = ""
+var _last_effective_lighting_state: Dictionary = {}
+
 
 func _init() -> void:
 	_frame_ring_ms.resize(RING_BUFFER_CAPACITY)
@@ -318,10 +328,18 @@ func attach_to_world(
 		_world_root.add_child(self)
 
 	_discover_visual_targets()
+	_active_calibration_request.clear()
+	_active_calibration_weather.clear()
+	_active_calibration_time_hours = -1.0
+	_lighting_preset_switch_count = 0
+	_last_lighting_preset_sig = ""
+	_last_effective_lighting_state.clear()
+	_bind_lighting_controller()
 	reset_frame_samples()
 	_attached = true
 
 	var apply_res: Dictionary = apply_quality_tier(initial_tier, false)
+	var eff_lighting: Dictionary = capture_effective_lighting_state()
 	return {
 		"ok": true,
 		"attached": true,
@@ -338,6 +356,7 @@ func attach_to_world(
 		"has_camera": _camera != null and is_instance_valid(_camera),
 		"registered_water_materials": _water_materials.size(),
 		"visual_budget": get_tier_profile(_active_tier),
+		"lighting_state": eff_lighting,
 		"sim_invariants": SIM_INVARIANTS.duplicate(true),
 		"apply_report": apply_res,
 	}
@@ -345,6 +364,8 @@ func attach_to_world(
 
 func detach_and_cleanup() -> Dictionary:
 	_attached = false
+	if _lighting_frame_controller != null:
+		_lighting_frame_controller.unbind_targets()
 	SeedLightingFrame.clear_target_state(_world_env, _sun_light)
 	_world_root = null
 	_world_stream = null
@@ -359,6 +380,12 @@ func detach_and_cleanup() -> Dictionary:
 	_last_snapshot.clear()
 	_last_apply_report.clear()
 	_mesh_tri_cache.clear()
+	_active_calibration_request.clear()
+	_active_calibration_weather.clear()
+	_active_calibration_time_hours = -1.0
+	_lighting_preset_switch_count = 0
+	_last_lighting_preset_sig = ""
+	_last_effective_lighting_state.clear()
 	reset_frame_samples()
 	return {
 		"ok": true,
@@ -419,6 +446,99 @@ func get_quality_tier() -> String:
 
 func get_tier_switch_count() -> int:
 	return _tier_switch_count
+
+
+## WP-070-M: Applies a v0.7 calibrated lighting preset / ablation / shadow experiment
+## strictly through SeedLightingFrame with ZERO residual state across switches.
+func apply_lighting_calibration(
+	calibration: Dictionary,
+	time_hours: float = -1.0,
+	weather: Dictionary = {},
+	notify_hud: bool = false
+) -> Dictionary:
+	_active_calibration_request = calibration.duplicate(true)
+	_active_calibration_time_hours = time_hours
+	_active_calibration_weather = weather.duplicate(true)
+	_bind_lighting_controller()
+
+	var apply_res: Dictionary = _lighting_frame_controller.apply_calibrated_frame(
+		_active_calibration_time_hours,
+		_active_calibration_weather,
+		_active_tier,
+		_active_calibration_request
+	)
+	var eff_state: Dictionary = capture_effective_lighting_state()
+	var preset_sig: String = "%s|%s|%s|%s" % [
+		str(eff_state.get("preset_id", "")),
+		str(eff_state.get("calibration_preset_id", "")),
+		str(eff_state.get("ablation_profile_id", "")),
+		str(eff_state.get("shadow_experiment_id", "")),
+	]
+	if preset_sig != _last_lighting_preset_sig:
+		if not _last_lighting_preset_sig.is_empty():
+			_lighting_preset_switch_count += 1
+		_last_lighting_preset_sig = preset_sig
+
+	if notify_hud and _hud != null and is_instance_valid(_hud) and _hud.has_method("show_toast"):
+		_hud.call(
+			"show_toast",
+			"Lighting: %s | %s (%s)" % [
+				str(eff_state.get("preset_id", "")),
+				str(eff_state.get("ablation_profile_id", "")),
+				_active_tier,
+			],
+			1.8
+		)
+
+	lighting_calibration_changed.emit(eff_state.duplicate(true))
+	return {
+		"ok": bool(apply_res.get("ok", false)),
+		"quality_tier": _active_tier,
+		"preset_id": str(eff_state.get("preset_id", "")),
+		"calibration_preset_id": str(eff_state.get("calibration_preset_id", "")),
+		"ablation_profile_id": str(eff_state.get("ablation_profile_id", "")),
+		"shadow_experiment_id": str(eff_state.get("shadow_experiment_id", "")),
+		"preset_switch_count": _lighting_preset_switch_count,
+		"lighting_writer": str(apply_res.get("last_writer", SeedLightingFrame.WRITER_ID)),
+		"lighting_apply": apply_res,
+		"effective_lighting_state": eff_state,
+	}
+
+
+## Clears active v0.7 calibration overrides and restores clean tier defaults with ZERO residual state.
+func clear_lighting_calibration() -> Dictionary:
+	_active_calibration_request.clear()
+	_active_calibration_weather.clear()
+	_active_calibration_time_hours = -1.0
+	_last_lighting_preset_sig = ""
+	var tier_res: Dictionary = apply_quality_tier(_active_tier, false)
+	var eff_state: Dictionary = capture_effective_lighting_state()
+	return {
+		"ok": bool(tier_res.get("ok", false)),
+		"quality_tier": _active_tier,
+		"calibration_cleared": true,
+		"effective_lighting_state": eff_state,
+	}
+
+
+func capture_effective_lighting_state() -> Dictionary:
+	_bind_lighting_controller()
+	_last_effective_lighting_state = _lighting_frame_controller.capture_effective_lighting_state()
+	return _last_effective_lighting_state.duplicate(true)
+
+
+func get_active_lighting_preset_id() -> String:
+	var st: Dictionary = _last_effective_lighting_state if not _last_effective_lighting_state.is_empty() else capture_effective_lighting_state()
+	return str(st.get("preset_id", ""))
+
+
+func get_active_ablation_profile_id() -> String:
+	var st: Dictionary = _last_effective_lighting_state if not _last_effective_lighting_state.is_empty() else capture_effective_lighting_state()
+	return str(st.get("ablation_profile_id", "plus_ssil_sdfgi_volfog"))
+
+
+func get_lighting_preset_switch_count() -> int:
+	return _lighting_preset_switch_count
 
 
 static func normalize_quality_tier(tier: String) -> String:
@@ -572,26 +692,33 @@ func apply_quality_tier(tier: String, notify_hud: bool = true) -> Dictionary:
 	}
 
 	# 1 & 2. Route ALL SunLight + WorldEnvironment lighting/shadow/SSAO/SSIL/SDFGI/SSR/VolumetricFog
-	#        mutations through the single authoritative SeedLightingFrame writer (WP-060-D).
-	var lighting_res: Dictionary = SeedLightingFrame.set_authoritative_quality_tier(
-		norm,
-		_sun_light,
-		_world_env,
-		null,
-		true
-	)
+	#        mutations through the single authoritative SeedLightingFrame writer (WP-060-D / WP-070-M).
+	_bind_lighting_controller()
+	var lighting_res: Dictionary = {}
+	if not _active_calibration_request.is_empty():
+		lighting_res = _lighting_frame_controller.apply_calibrated_frame(
+			_active_calibration_time_hours,
+			_active_calibration_weather,
+			norm,
+			_active_calibration_request
+		)
+	else:
+		lighting_res = SeedLightingFrame.set_authoritative_quality_tier(
+			norm,
+			_sun_light,
+			_world_env,
+			null,
+			true
+		)
 	applied_targets["sun_light"] = (_sun_light != null and is_instance_valid(_sun_light))
 	applied_targets["world_env"] = (_world_env != null and is_instance_valid(_world_env) and _world_env.environment != null)
 	applied_targets["lighting_writer"] = str(lighting_res.get("last_writer", SeedLightingFrame.WRITER_ID))
 
 	if not _is_headless:
-		var soft_q: int = int(profile["shadow_soft_quality"])
-		RenderingServer.directional_soft_shadow_filter_set_quality(soft_q)
-		RenderingServer.positional_soft_shadow_filter_set_quality(soft_q)
-		RenderingServer.directional_shadow_atlas_set_size(int(profile["directional_shadow_size"]), true)
 		var vp: Viewport = get_viewport()
 		if vp != null:
-			vp.positional_shadow_atlas_size = int(profile["shadow_atlas_size"])
+			if _active_calibration_request.is_empty():
+				vp.positional_shadow_atlas_size = int(profile["shadow_atlas_size"])
 			var msaa_idx: int = int(profile["msaa_3d"])
 			vp.msaa_3d = Viewport.MSAA_4X if msaa_idx >= 2 else (Viewport.MSAA_2X if msaa_idx == 1 else Viewport.MSAA_DISABLED)
 
@@ -695,12 +822,14 @@ func apply_quality_tier(tier: String, notify_hud: bool = true) -> Dictionary:
 			_hud.call("show_toast", "Quality Tier: %s (1080p60 Visual Budget, Physics Invariant)" % norm, 1.8)
 		applied_targets["hud_updated"] = true
 
+	var eff_lighting: Dictionary = capture_effective_lighting_state()
 	_last_apply_report = {
 		"ok": true,
 		"quality_tier": norm,
 		"changed": changed,
 		"tier_switch_count": _tier_switch_count,
 		"visual_budget": profile,
+		"lighting_state": eff_lighting,
 		"sim_invariants": SIM_INVARIANTS.duplicate(true),
 		"applied_targets": applied_targets,
 	}
@@ -753,6 +882,16 @@ func sample_telemetry(opts: Dictionary = {}) -> Dictionary:
 	var frame_ok: bool = (not enforce_frame_budget) or (sample_count == 0) or (p95_ms <= p95_budget_ms)
 	var budget_pass: bool = draws_ok and tris_ok and orphans_ok and frame_ok
 
+	var eff_lighting: Dictionary = capture_effective_lighting_state()
+	var l_shadow: Dictionary = eff_lighting.get("shadow", {}) as Dictionary
+	var l_indirect: Dictionary = eff_lighting.get("indirect", {}) as Dictionary
+	var l_ssao: Dictionary = l_indirect.get("ssao", {}) as Dictionary
+	var l_ssil: Dictionary = l_indirect.get("ssil", {}) as Dictionary
+	var l_sdfgi: Dictionary = l_indirect.get("sdfgi", {}) as Dictionary
+	var l_atmo: Dictionary = eff_lighting.get("atmosphere", {}) as Dictionary
+	var l_verif: Dictionary = eff_lighting.get("verification", {}) as Dictionary
+	var l_sw: Dictionary = eff_lighting.get("single_writer", {}) as Dictionary
+
 	var snapshot: Dictionary = {
 		"schema": TELEMETRY_SCHEMA,
 		"hardware_baseline": HARDWARE_BASELINE,
@@ -763,6 +902,32 @@ func sample_telemetry(opts: Dictionary = {}) -> Dictionary:
 		"is_headless": _is_headless,
 		"quality_tier": _active_tier,
 		"tier_switch_count": _tier_switch_count,
+		"lighting_preset_id": str(eff_lighting.get("preset_id", "")),
+		"lighting_calibration_preset_id": str(eff_lighting.get("calibration_preset_id", "")),
+		"lighting_ablation_profile_id": str(eff_lighting.get("ablation_profile_id", "plus_ssil_sdfgi_volfog")),
+		"lighting_shadow_experiment_id": str(eff_lighting.get("shadow_experiment_id", "tier_default")),
+		"lighting_preset_switch_count": _lighting_preset_switch_count,
+		"lighting_authoritative_writer": str(l_sw.get("authoritative_writer", SeedLightingFrame.WRITER_ID)),
+		"lighting_single_writer_ok": bool(l_sw.get("ok", true)),
+		"visual_signoff_scope": str(l_verif.get("signoff_scope", "parameter_state_only")),
+		"lighting_shadow_summary": {
+			"enabled": bool(l_shadow.get("enabled", false)),
+			"max_distance_m": float(l_shadow.get("max_distance_m", 0.0)),
+			"cascades": int(l_shadow.get("cascades", 0)),
+			"cascade_distances_m": l_shadow.get("cascade_distances_m", []),
+			"directional_atlas_size": int(l_shadow.get("directional_atlas_size", 0)),
+			"positional_atlas_size": int(l_shadow.get("positional_atlas_size", 0)),
+			"distance_experiment_id": str(l_shadow.get("distance_experiment_id", "tier_default")),
+		},
+		"lighting_indirect_summary": {
+			"ssao_enabled": bool(l_ssao.get("enabled", false)),
+			"ssao_light_affect": float(l_ssao.get("light_affect", 0.0)),
+			"ssil_enabled": bool(l_ssil.get("enabled", false)),
+			"sdfgi_enabled": bool(l_sdfgi.get("enabled", false)),
+			"volumetric_fog_enabled": bool(l_atmo.get("volumetric_fog_enabled", false)),
+			"aerial_scatter_active": bool(l_atmo.get("aerial_scatter_active", false)),
+		},
+		"lighting_state": eff_lighting,
 		"fps_est": snappedf(fps_est, 0.01),
 		"frame_ms_p50": snappedf(p50_ms, 0.001),
 		"frame_ms_p95": snappedf(p95_ms, 0.001),
@@ -878,6 +1043,13 @@ static func compute_simulation_digest(payload: Variant) -> String:
 # ------------------------------------------------------------------------------
 # Internal Visual Discovery, Tier Application & Scene Accounting
 # ------------------------------------------------------------------------------
+
+func _bind_lighting_controller() -> void:
+	if _lighting_frame_controller == null:
+		_lighting_frame_controller = SeedLightingFrame.new()
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	_lighting_frame_controller.bind_targets(_sun_light, _world_env, _world_root, vp)
+
 
 func _discover_visual_targets() -> void:
 	_sun_light = null

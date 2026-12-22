@@ -1,25 +1,36 @@
 #!/usr/bin/env node
 /**
- * Live v0.6.0 / v0.5.0 3D Hillside-City + Adaptive Alpine Horizon + Dense Pine Forest
- * Headless Chromium WebGL2 PBR Reconstruction & 6-Pass Diagnostic Proof Renderer (WP-060-B).
+ * Live v0.7.0 / v0.6.0 / v0.5.0 3D Hillside-City + Adaptive Alpine Horizon + Dense Pine Forest
+ * Headless Chromium WebGL2 Diagnostic Proof Renderer (WP-060-B / WP-070-F).
  *
  * Strictly zero-window / zero-Dock-bounce macOS privacy compliant (`headless: true`,
  * `chrome-headless-shell`, ANGLE SwiftShader WebGL2).
  *
  * Honest Provenance:
- *   This tool renders a `WebGL2 Reconstruction (Chromium)` from live Godot `--headless`
- *   scene geometry exports (never claiming to be native Godot Forward+ Metal). Every
- *   exported PNG embeds honest provenance metadata (`ProofBackend` + live `GL_RENDERER`),
- *   and every run writes `proof_metrics.json`.
+ *   This tool renders a `WebGL2 Reconstruction (Chromium)` diagnostic replay from live
+ *   Godot `--headless` scene geometry exports and NEVER claims equivalence to native
+ *   Godot 4.7 Forward+ (Metal/Vulkan/D3D12). Every exported PNG embeds honest provenance
+ *   metadata (`ProofBackend`, `NativeGodotForwardPlus=false`, `ForwardPlusEquivalent=false`,
+ *   `LightingMode`, live `GL_RENDERER`), and every run writes `proof_metrics.json` with
+ *   `unsupported_features`, `fidelity_warnings`, same-material lit/shadow contrast ratios,
+ *   and non-sky crushed-black telemetry.
+ *
+ * Lighting Modes:
+ *   - `diagnostic` (DEFAULT): Inherits actual snapshot `effective_lighting` / `lighting_frame`
+ *     unmodified. Strictly FORBIDS sun auto-rotation and artistic overrides.
+ *   - `art_preview` (EXPLICIT): Applies fixed golden-hour artistic preset and explicitly
+ *     tags all outputs as artistic preview.
  *
  * Consumes:
- *   - Per-camera snapshots: `scratch/v06_scene_snapshots/<camera_id>/` (WP-060-A contract)
+ *   - Per-camera snapshots: `scratch/v06_scene_snapshots/<camera_id>/` (WP-060-A / WP-070-E)
  *   - Legacy fallback:      `scratch/v05_scene_snapshot/`
  *
  * Usage:
  *   node scripts/engineering/render-v05-desktop-proof.mjs \
  *     [--snapshot-dir scratch/v06_scene_snapshots] \
  *     [--out-dir /path/to/out] \
+ *     [--mode diagnostic|art_preview] \
+ *     [--strict-materials] \
  *     [--no-hud] \
  *     [--diagnostics] \
  *     [--shots 02_hydromill_hillside_h1,04_guild_corner_citadel_h3] \
@@ -40,11 +51,24 @@ import {
 } from './render-desktop-fp-proof.mjs';
 import {
   PROOF_BACKEND_LABEL,
+  PROOF_LIGHTING_MODES,
   DIAGNOSTIC_MODES,
   GOLDEN_HOUR_LIGHTING_PRESET,
   resolveLightingFrame,
+  resolveProofLighting,
   vectorAngleDeg,
 } from './v06-proof-lighting.mjs';
+import {
+  resolveProofMaterial,
+  collectFidelityWarnings,
+  extractUnsupportedFeatures,
+} from './v07-proof-materials.mjs';
+
+export {
+  resolveProofMaterial,
+  resolveProofLighting,
+  collectFidelityWarnings,
+};
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -82,6 +106,8 @@ export function parseCliArgs(argv) {
     noHud: false,
     diagnostics: false,
     honorSnapshotSun: false,
+    lightingMode: 'diagnostic',
+    strictMaterials: false,
   };
   for (let i = 2; i < argv.length; i += 1) {
     const k = argv[i];
@@ -94,6 +120,14 @@ export function parseCliArgs(argv) {
     else if (k === '--no-hud') args.noHud = true;
     else if (k === '--diagnostics') args.diagnostics = true;
     else if (k === '--use-snapshot-sun') args.honorSnapshotSun = true;
+    else if (k === '--mode' && argv[i + 1]) {
+      const m = String(argv[++i]).trim().toLowerCase();
+      if (!PROOF_LIGHTING_MODES.includes(m)) {
+        throw new Error(`Invalid --mode "${m}"; expected one of: ${PROOF_LIGHTING_MODES.join(', ')}`);
+      }
+      args.lightingMode = m;
+    } else if (k === '--art-preview') args.lightingMode = 'art_preview';
+    else if (k === '--strict-materials') args.strictMaterials = true;
   }
   return args;
 }
@@ -261,7 +295,9 @@ export function collectSnapshotGlbBindings(dump, roots, sharedGlbIndex, sharedGl
         category: a.category || 'prop',
         node_path: a.node_path || '',
         url,
-        lod: a.lod ?? 0,
+        lod: a.lod ?? a.lod_index ?? 0,
+        cast_shadow: a.cast_shadow,
+        receive_shadow: a.receive_shadow,
         mat4: a.mat4,
       });
     }
@@ -275,8 +311,10 @@ export function collectSnapshotGlbBindings(dump, roots, sharedGlbIndex, sharedGl
         asset_id: b.asset_id,
         url,
         layer: b.layer,
-        lod: b.lod ?? 2,
+        lod: b.lod ?? b.lod_index ?? 2,
         category: b.category || 'foliage',
+        cast_shadow: b.cast_shadow,
+        receive_shadow: b.receive_shadow,
         count: b.count,
         xforms: b.xforms,
       });
@@ -368,8 +406,11 @@ function stampPngFileProvenance(filePath, provenance) {
     ProofBackend: provenance.backend || PROOF_BACKEND_LABEL,
     GLRenderer: provenance.gl_renderer || 'unknown',
     NativeGodotForwardPlus: 'false',
+    ForwardPlusEquivalent: 'false',
     ProofChannel: provenance.channel || 'beauty',
-    LightingPreset: provenance.lighting_preset || GOLDEN_HOUR_LIGHTING_PRESET.id,
+    LightingMode: provenance.lighting_mode || 'diagnostic',
+    LightingPreset: provenance.lighting_preset || 'diagnostic_snapshot_inherited',
+    FidelityWarningCount: String(provenance.fidelity_warning_count ?? 0),
   });
   fs.writeFileSync(filePath, stamped);
 }
@@ -426,13 +467,14 @@ export function buildV05Webgl2Html() {
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import {
       PROOF_BACKEND_LABEL,
+      PROOF_LIGHTING_MODES,
       DIAGNOSTIC_MODES,
       DIAGNOSTIC_MODE_INDEX,
       SEMANTIC_CLASSES,
       SEMANTIC_CLASS_BY_KEY,
       GOLDEN_HOUR_LIGHTING_PRESET,
       V06_AERIAL_GLSL_HELPERS,
-      resolveLightingFrame,
+      resolveProofLighting,
       vectorAngleDeg,
       classifyMeshSemanticId,
       createV06SharedUniforms,
@@ -441,14 +483,22 @@ export function buildV05Webgl2Html() {
       buildGoldenHourEnvMap,
       createV06SkyDome,
       createV06CascadedShadowRig,
-      createV06WaterMaterial,
+      createV07WaterMaterialForProfile,
       createV06WaterfallMaterial,
       createV06PostPipeline,
       queryHonestGlProvenance,
     } from '/v06-proof-lighting.mjs';
+    import {
+      resolveProofMaterial,
+      collectFidelityWarnings,
+      createGrassBladeDataTexture,
+      createVoxelLeafSprigDataTexture,
+      normalizeCastShadowFlag,
+      normalizeReceiveShadowFlag,
+    } from '/v07-proof-materials.mjs';
 
     // ========================================================================
-    // 1. WebGL2 Renderer, Honest Provenance & Shared v0.6 Lighting Uniforms
+    // 1. WebGL2 Renderer, Honest Provenance & Shared v0.7 Lighting Uniforms
     // ========================================================================
     const canvas = document.getElementById('proof-canvas');
     const renderer = new THREE.WebGLRenderer({
@@ -459,7 +509,7 @@ export function buildV05Webgl2Html() {
       preserveDrawingBuffer: true,
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    // Scene passes render linear HDR to offscreen RGBA16F target; final post pass applies AgX/ACES + sRGB!
+    // Scene passes render linear HDR to offscreen RGBA16F target; final post pass applies AgX/ACES/Linear + sRGB!
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
@@ -469,15 +519,21 @@ export function buildV05Webgl2Html() {
     renderer.autoClear = false;
 
     const glProvenance = queryHonestGlProvenance(renderer);
-    let currentFrame = resolveLightingFrame({});
+    let currentFrame = resolveProofLighting({}, 'diagnostic');
     const sharedUniforms = createV06SharedUniforms(THREE, currentFrame);
     const postPipeline = createV06PostPipeline(THREE, renderer, 1920, 1080, sharedUniforms);
 
-    // Cache aligned PMREM envMaps keyed by quantized sunDir so envMap sun === active sunDir (<= 0.01 deg)
+    // Cache aligned PMREM envMaps keyed by quantized sunDir + sky palette so envMap sun === active sunDir (<= 0.01 deg)
     const envMapCache = new Map();
     function getAlignedEnvMap(frame) {
       const sd = frame.sun.dir;
-      const key = sd.map((v) => v.toFixed(4)).join(',');
+      const sh = frame.environment.skyHorizonSrgb || [0, 0, 0];
+      const sz = frame.environment.skyZenithSrgb || [0, 0, 0];
+      const key = [
+        ...sd.map((v) => v.toFixed(4)),
+        ...sh.map((v) => v.toFixed(3)),
+        ...sz.map((v) => v.toFixed(3)),
+      ].join(',');
       if (!envMapCache.has(key)) {
         envMapCache.set(key, buildGoldenHourEnvMap(THREE, renderer, frame));
       }
@@ -487,10 +543,60 @@ export function buildV05Webgl2Html() {
     // Flat unlit Semantic ID materials (15 classes: exact bit-for-bit sRGB codes when blitted from Linear RT!)
     const semanticMatFront = new Map();
     const semanticMatDouble = new Map();
+    const semanticAlphaCutoutCache = new Map();
     for (const sc of SEMANTIC_CLASSES) {
       const col = new THREE.Color().setRGB(sc.rgb[0] / 255, sc.rgb[1] / 255, sc.rgb[2] / 255, THREE.LinearSRGBColorSpace);
       semanticMatFront.set(sc.id, new THREE.MeshBasicMaterial({ color: col, fog: false, toneMapped: false, side: THREE.FrontSide }));
       semanticMatDouble.set(sc.id, new THREE.MeshBasicMaterial({ color: col, fog: false, toneMapped: false, side: THREE.DoubleSide }));
+    }
+
+    // Alpha-scissor semantic ID override so grass cards cut out cleanly in semantic_ids too (zero rectangles!)
+    function getSemanticMaterialForObject(clsId, origMat) {
+      const singleMat = Array.isArray(origMat) ? origMat[0] : origMat;
+      const isDouble = Array.isArray(origMat)
+        ? origMat.some((m) => m?.side === THREE.DoubleSide)
+        : (origMat?.side === THREE.DoubleSide);
+      if (singleMat && singleMat.alphaTest > 0 && singleMat.map) {
+        const ck = clsId + '|' + singleMat.map.uuid + '|' + singleMat.alphaTest.toFixed(3) + '|' + (isDouble ? '2' : '1');
+        if (!semanticAlphaCutoutCache.has(ck)) {
+          const sc = SEMANTIC_CLASSES[clsId] || SEMANTIC_CLASS_BY_KEY.prop;
+          const col = new THREE.Color().setRGB(sc.rgb[0] / 255, sc.rgb[1] / 255, sc.rgb[2] / 255, THREE.LinearSRGBColorSpace);
+          semanticAlphaCutoutCache.set(ck, new THREE.ShaderMaterial({
+            side: isDouble ? THREE.DoubleSide : THREE.FrontSide,
+            fog: false,
+            toneMapped: false,
+            uniforms: {
+              tAlphaMap: { value: singleMat.map },
+              uAlphaTest: { value: singleMat.alphaTest },
+              uSemanticColor: { value: col },
+            },
+            vertexShader: \`
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                vec4 mv = vec4(position, 1.0);
+                #ifdef USE_INSTANCING
+                  mv = instanceMatrix * mv;
+                #endif
+                gl_Position = projectionMatrix * modelViewMatrix * mv;
+              }
+            \`,
+            fragmentShader: \`
+              uniform sampler2D tAlphaMap;
+              uniform float uAlphaTest;
+              uniform vec3 uSemanticColor;
+              varying vec2 vUv;
+              void main() {
+                float a = texture2D(tAlphaMap, vUv).a;
+                if (a < uAlphaTest) discard;
+                gl_FragColor = vec4(uSemanticColor, 1.0);
+              }
+            \`,
+          }));
+        }
+        return semanticAlphaCutoutCache.get(ck);
+      }
+      return (isDouble ? semanticMatDouble : semanticMatFront).get(clsId) || semanticMatFront.get(SEMANTIC_CLASS_BY_KEY.prop.id);
     }
 
     // ========================================================================
@@ -688,8 +794,9 @@ export function buildV05Webgl2Html() {
             vec3 albLin = srgbToLin(clamp(albSrgb, vec3(0.02), vec3(0.98)));
             float procAo = clamp(1.0 - triCrev * 0.36 - triFiss * 0.28, 0.44, 1.0);
             float terAo = clamp(procAo * mix(1.0, bakedAo, 0.72), 0.32, 1.0);
-            // Restrained AO direct-light affect (0.22) so sunlit slopes stay crisp while indirect shadow deepens
-            diffuseColor.rgb = clamp(albLin * mix(1.0, terAo, 0.22), vec3(0.004), vec3(0.95));
+            // WP-070-F: Keep direct albedo un-occluded (matching Godot separate ALBEDO/AO channels)
+            // so indirectDiffuse AO + screen-space AO do not double-crush shadows!
+            diffuseColor.rgb = clamp(albLin, vec3(0.004), vec3(0.95));
 
             float terBump = ((stBand - 0.5) * (1.0 - triW.y) + (bladeCell - 0.5) * 0.35 * triW.y) * detailFade;
             vec3 terPerturbW = vec3(
@@ -948,10 +1055,87 @@ export function buildV05Webgl2Html() {
 
     const sharedTerrainV5Mat = createTerrainV5Material();
     const sharedHorizonV5Mat = createHorizonV5Material();
-    const sharedWaterMat = createV06WaterMaterial(THREE, sharedUniforms, waterUniforms);
     const sharedWaterfallMat = createV06WaterfallMaterial(THREE, sharedUniforms, waterUniforms);
     const sharedCobbleStreetMat = createCobbleReliefMaterial({ matId: 2, role: 0.25 });
     const sharedCobbleWallMat = createCobbleReliefMaterial({ matId: 3, role: 0.0 });
+
+    // WP-070-F: Procedural 32x32 botanical grass-blade & leaf-sprig alpha cutout textures (1:1 Godot match)
+    const grassBladeTex = createGrassBladeDataTexture(THREE, { isWildflower: false });
+    const wildflowerBladeTex = createGrassBladeDataTexture(THREE, { isWildflower: true });
+    const voxelLeafSprigTex = createVoxelLeafSprigDataTexture(THREE);
+    const foliageCardMatCache = new Map();
+    const waterDomainMatCache = new Map();
+    let missingMaterialErrorMat = null;
+
+    function getMissingMaterialErrorMat() {
+      if (!missingMaterialErrorMat) {
+        missingMaterialErrorMat = patchMaterialWithV06Pipeline(new THREE.MeshStandardMaterial({
+          color: new THREE.Color(1.0, 0.0, 0.85),
+          emissive: new THREE.Color(0.35, 0.0, 0.28),
+          emissiveIntensity: 1.0,
+          roughness: 0.9,
+          metalness: 0.0,
+          side: THREE.DoubleSide,
+          envMapIntensity: currentFrame.environment.intensity,
+        }), sharedUniforms, { envMapIntensity: currentFrame.environment.intensity, cacheSuffix: 'v07-missing-mat-err' });
+      }
+      return missingMaterialErrorMat;
+    }
+
+    function getOrCreateWaterMaterial(resolved) {
+      if (resolved.kind === 'waterfall') return sharedWaterfallMat;
+      const cacheKey = resolved.materialKey + '|' + JSON.stringify(resolved.params || {});
+      if (!waterDomainMatCache.has(cacheKey)) {
+        waterDomainMatCache.set(
+          cacheKey,
+          createV07WaterMaterialForProfile(THREE, sharedUniforms, waterUniforms, resolved)
+        );
+      }
+      return waterDomainMatCache.get(cacheKey);
+    }
+
+    function getOrCreateFoliageCardMaterial(resolved, hasVcol) {
+      const bladeTex = resolved.bladeMaskMode === 'wildflower_blade_32x32'
+        ? wildflowerBladeTex
+        : (resolved.bladeMaskMode === 'voxel_leaf_sprig' ? voxelLeafSprigTex : grassBladeTex);
+      const ck = [
+        resolved.materialKey,
+        resolved.bladeMaskMode,
+        resolved.alphaMode,
+        resolved.alphaTest.toFixed(3),
+        resolved.doubleSided ? '2' : '1',
+        hasVcol ? 'vc1' : 'vc0',
+      ].join('|');
+      if (!foliageCardMatCache.has(ck)) {
+        const baseFm = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          map: bladeTex,
+          alphaTest: resolved.alphaMode === 'scissor' ? resolved.alphaTest : 0,
+          transparent: resolved.transparent,
+          depthWrite: resolved.depthWrite,
+          vertexColors: Boolean(hasVcol),
+          roughness: resolved.params?.roughness ?? 0.84,
+          metalness: resolved.params?.metalness ?? 0.0,
+          side: resolved.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+          envMapIntensity: currentFrame.environment.intensity,
+        });
+        // Preserve authored upward tuft normals on double-sided grass/foliage cards
+        // (Three.js DoubleSide otherwise flips upward (0,+0.95,0) normals into the ground, turning backfaces black!)
+        baseFm.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <normal_fragment_maps>',
+            \`#include <normal_fragment_maps>
+            #ifdef DOUBLE_SIDED
+              normal = normalize( vNormal );
+            #endif\`
+          );
+        };
+        const fm = patchMaterialWithV06Pipeline(baseFm, sharedUniforms, { envMapIntensity: currentFrame.environment.intensity, cacheSuffix: 'v07-folcard-scissor' });
+        fm.userData.materialKey = resolved.materialKey;
+        foliageCardMatCache.set(ck, fm);
+      }
+      return foliageCardMatCache.get(ck);
+    }
 
     const gltfLoader = new GLTFLoader();
     const glbAssetCache = new Map();
@@ -1021,7 +1205,7 @@ export function buildV05Webgl2Html() {
               #ifdef USE_MAP
                 vec4 sampledDiffuseColor = texture2D( map, vMapUv );
                 voxBakedAo = mix( 1.0, clamp( sampledDiffuseColor.a, 0.0, 1.0 ), 0.76 );
-                diffuseColor.rgb *= sampledDiffuseColor.rgb * mix( 1.0, voxBakedAo, 0.22 );
+                diffuseColor.rgb *= sampledDiffuseColor.rgb;
               #endif
             \`)
             .replace('#include <roughnessmap_fragment>', \`
@@ -1218,53 +1402,83 @@ export function buildV05Webgl2Html() {
       return geo;
     }
 
-    function pickSurfaceMaterial(am, surf, hasVcol) {
-      const m = surf.mat || {};
-      const kind = m.shaderKind || '';
-      if (kind === 'terrain_v5' || am.category === 'terrain') {
-        return { mat: sharedTerrainV5Mat, castShadow: true, receiveShadow: true, isWater: false };
+    function pickSurfaceMaterial(am, surf, hasVcol, manifest, stats) {
+      const merged = {
+        ...am,
+        ...surf,
+        name: surf.name || am.name,
+        node_path: surf.node_path || am.node_path,
+        category: surf.category || am.category,
+        tag: surf.tag || am.tag,
+        layer: surf.layer ?? am.layer,
+        cast_shadow: surf.cast_shadow ?? am.cast_shadow ?? surf.mat?.cast_shadow,
+        receive_shadow: surf.receive_shadow ?? am.receive_shadow ?? surf.mat?.receive_shadow,
+        alpha_mode: surf.alpha_mode ?? am.alpha_mode ?? surf.mat?.alpha_mode,
+        alpha_cutoff: surf.alpha_cutoff ?? am.alpha_cutoff ?? surf.mat?.alpha_cutoff,
+        material_key: surf.material_key ?? am.material_key ?? surf.mat?.material_key,
+        water_domain: surf.water_domain ?? am.water_domain ?? surf.mat?.water_domain,
+        has_vcol: hasVcol,
+        mat: surf.mat || am.mat || {},
+      };
+      const resolved = resolveProofMaterial(merged, manifest || {});
+      if (stats) {
+        if (!resolved.ok && resolved.error) {
+          stats.materialErrors.push(resolved.error);
+        }
+        for (const w of (resolved.warnings || [])) {
+          if (stats.materialWarnings.length < 200) stats.materialWarnings.push(w);
+        }
       }
-      if (kind === 'horizon_v5' || am.category === 'horizon') {
-        // WP-060-B: Enable castShadow on horizon silhouettes too!
-        return { mat: sharedHorizonV5Mat, castShadow: true, receiveShadow: true, isWater: false };
+      if (!resolved.ok) {
+        return {
+          mat: getMissingMaterialErrorMat(),
+          castShadow: false,
+          receiveShadow: true,
+          isWater: false,
+          resolved,
+        };
       }
-      if (kind === 'waterfall' || am.tag === 'waterfall') {
-        return { mat: sharedWaterfallMat, castShadow: false, receiveShadow: false, isWater: true };
+      if (resolved.kind === 'terrain_v5') {
+        return { mat: sharedTerrainV5Mat, castShadow: resolved.castShadow, receiveShadow: resolved.receiveShadow, isWater: false, resolved };
       }
-      if (kind === 'water' || am.tag === 'water' || am.category === 'water') {
-        return { mat: sharedWaterMat, castShadow: false, receiveShadow: true, isWater: true };
+      if (resolved.kind === 'horizon_v5') {
+        return { mat: sharedHorizonV5Mat, castShadow: resolved.castShadow, receiveShadow: resolved.receiveShadow, isWater: false, resolved };
       }
-      if (kind === 'cobble') {
-        const isSt = (m.matId === 2) || (am.name || '').toLowerCase().includes('street') || (am.name || '').toLowerCase().includes('stair');
-        return { mat: isSt ? sharedCobbleStreetMat : sharedCobbleWallMat, castShadow: true, receiveShadow: true, isWater: false };
+      if (resolved.kind === 'waterfall') {
+        if (stats) stats.waterMaterialKeys.add(resolved.materialKey);
+        return { mat: sharedWaterfallMat, castShadow: resolved.castShadow, receiveShadow: resolved.receiveShadow, isWater: true, resolved };
       }
-      if (kind === 'foliage_card' || am.tag === 'foliage_card') {
-        const fm = patchMaterialWithV06Pipeline(new THREE.MeshStandardMaterial({
-          color: 0xffffff,
-          roughness: 0.88,
-          metalness: 0.0,
-          side: THREE.DoubleSide,
-          envMapIntensity: currentFrame.environment.intensity,
-        }), sharedUniforms, { envMapIntensity: currentFrame.environment.intensity, cacheSuffix: 'v06-folcard-csm' });
-        return { mat: fm, castShadow: true, receiveShadow: true, isWater: false };
+      if (resolved.kind === 'water') {
+        if (stats) stats.waterMaterialKeys.add(resolved.materialKey);
+        return { mat: getOrCreateWaterMaterial(resolved), castShadow: resolved.castShadow, receiveShadow: resolved.receiveShadow, isWater: true, resolved };
       }
-      const bc = m.color || [0.64, 0.62, 0.58, 1.0];
-      const em = m.emission || [0, 0, 0];
-      const hasEm = (em[0] + em[1] + em[2]) > 0.08;
-      const isTrans = Boolean(m.translucent);
+      if (resolved.kind === 'cobble') {
+        const isSt = resolved.domain === 'masonry_street';
+        return { mat: isSt ? sharedCobbleStreetMat : sharedCobbleWallMat, castShadow: resolved.castShadow, receiveShadow: resolved.receiveShadow, isWater: false, resolved };
+      }
+      if (resolved.kind === 'foliage_card') {
+        const fm = getOrCreateFoliageCardMaterial(resolved, hasVcol);
+        return { mat: fm, castShadow: resolved.castShadow, receiveShadow: resolved.receiveShadow, isWater: false, resolved };
+      }
+      const p = resolved.params || {};
+      const bc = p.color || [0.64, 0.62, 0.58, 1.0];
+      const em = p.emission || [0, 0, 0];
+      const hasEm = Boolean(p.hasEmission);
       const std = patchMaterialWithV06Pipeline(new THREE.MeshStandardMaterial({
         color: new THREE.Color(bc[0], bc[1], bc[2]),
-        vertexColors: Boolean(m.use_vcol && hasVcol),
-        roughness: m.roughness ?? (hasEm ? 0.35 : 0.80),
-        metalness: m.metalness ?? 0.04,
+        vertexColors: Boolean(p.useVertexColors && hasVcol),
+        roughness: p.roughness ?? (hasEm ? 0.35 : 0.80),
+        metalness: p.metalness ?? 0.04,
         emissive: hasEm ? new THREE.Color(em[0], em[1], em[2]) : new THREE.Color(0, 0, 0),
         emissiveIntensity: hasEm ? 1.5 : 0.0,
-        transparent: isTrans,
-        opacity: isTrans ? (m.alpha ?? 0.68) : 1.0,
-        side: m.double_sided ? THREE.DoubleSide : THREE.FrontSide,
+        transparent: resolved.transparent,
+        depthWrite: resolved.depthWrite,
+        alphaTest: resolved.alphaMode === 'scissor' ? resolved.alphaTest : 0,
+        opacity: resolved.transparent ? (p.opacity ?? 0.68) : 1.0,
+        side: resolved.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
         envMapIntensity: currentFrame.environment.intensity,
-      }), sharedUniforms, { envMapIntensity: currentFrame.environment.intensity, cacheSuffix: 'v06-stdsurf-csm' });
-      return { mat: std, castShadow: !isTrans && !hasEm, receiveShadow: !isTrans, isWater: false };
+      }), sharedUniforms, { envMapIntensity: currentFrame.environment.intensity, cacheSuffix: 'v07-stdsurf-csm' });
+      return { mat: std, castShadow: resolved.castShadow, receiveShadow: resolved.receiveShadow, isWater: false, resolved };
     }
 
     let worldState = null;
@@ -1297,14 +1511,20 @@ export function buildV05Webgl2Html() {
       if (!resp.ok) throw new Error('Failed to fetch ' + dumpUrl + ': ' + resp.status);
       const binBuf = await resp.arrayBuffer();
 
+      const materialManifest = worldCfg.materialManifest || {};
       const stats = {
         snapshotKey: snapKey || 'default',
         arrayMeshCount: 0,
         waterMeshCount: 0,
+        waterMaterialKeys: new Set(),
         glbInstanceCount: 0,
         instancedGlbBatches: 0,
         instancedGlbInstances: 0,
         foliageCardBatches: 0,
+        grassCardAlphaTestedCount: 0,
+        grassCardCastShadowCount: 0,
+        materialErrors: [],
+        materialWarnings: [],
         skipped_glbs: 0,
         failedGlbs: [],
       };
@@ -1320,16 +1540,24 @@ export function buildV05Webgl2Html() {
           if (!geo) continue;
           ownedGeometries.push(geo);
           const hasVcol = Boolean(geo.attributes.color);
-          const { mat, castShadow, receiveShadow, isWater } = pickSurfaceMaterial(am, surf, hasVcol);
+          const { mat, castShadow, receiveShadow, isWater, resolved } = pickSurfaceMaterial(am, surf, hasVcol, materialManifest, stats);
           const mesh = new THREE.Mesh(geo, mat);
           mesh.applyMatrix4(xform);
           mesh.castShadow = castShadow;
           mesh.receiveShadow = receiveShadow;
+          if (castShadow && mat.alphaTest > 0 && mat.map) {
+            mesh.customDepthMaterial = new THREE.MeshDepthMaterial({
+              depthPacking: THREE.RGBADepthPacking,
+              map: mat.map,
+              alphaTest: mat.alphaTest,
+            });
+          }
+          mesh.userData.materialKey = resolved?.materialKey || 'unknown';
           mesh.userData.semanticClassId = classifyMeshSemanticId({
             category: am.category,
             tag: am.tag,
             name: am.name,
-            shaderKind: surf.mat?.shaderKind,
+            shaderKind: surf.mat?.shaderKind || resolved?.kind,
             matId: surf.mat?.matId,
           });
           scene.add(mesh);
@@ -1343,7 +1571,7 @@ export function buildV05Webgl2Html() {
         }
       }
 
-      // B. MultiMesh foliage cards (grass / wildflowers) — castShadow ENABLED in v0.6!
+      // B. MultiMesh foliage cards (grass / wildflowers) — WP-070-F alpha-scissor + honest castShadow!
       for (const mm of (worldCfg.multiMeshes || [])) {
         if (!mm.xforms || mm.xforms.off < 0 || mm.count <= 0) continue;
         const xfArr = new Float32Array(binBuf, mm.xforms.off, mm.xforms.count);
@@ -1352,7 +1580,8 @@ export function buildV05Webgl2Html() {
           const geo = buildGeometryFromSurface(surf, binBuf);
           if (!geo) continue;
           ownedGeometries.push(geo);
-          const { mat } = pickSurfaceMaterial(mm, surf, false);
+          const hasVcol = Boolean(geo.attributes.color);
+          const { mat, castShadow, receiveShadow, resolved } = pickSurfaceMaterial(mm, surf, hasVcol, materialManifest, stats);
           const im = new THREE.InstancedMesh(geo, mat, mm.count);
           const tmpC = new THREE.Color();
           for (let i = 0; i < mm.count; i += 1) {
@@ -1364,8 +1593,20 @@ export function buildV05Webgl2Html() {
           }
           im.instanceMatrix.needsUpdate = true;
           if (im.instanceColor) im.instanceColor.needsUpdate = true;
-          im.castShadow = true;
-          im.receiveShadow = true;
+          im.castShadow = castShadow;
+          im.receiveShadow = receiveShadow;
+          if (castShadow && mat.alphaTest > 0 && mat.map) {
+            im.customDepthMaterial = new THREE.MeshDepthMaterial({
+              depthPacking: THREE.RGBADepthPacking,
+              map: mat.map,
+              alphaTest: mat.alphaTest,
+            });
+          }
+          if (resolved?.isFoliageCard) {
+            if (resolved.alphaTest > 0) stats.grassCardAlphaTestedCount += 1;
+            if (castShadow) stats.grassCardCastShadowCount += 1;
+          }
+          im.userData.materialKey = resolved?.materialKey || 'foliage_grass_card';
           im.userData.semanticClassId = SEMANTIC_CLASS_BY_KEY.foliage_grass.id;
           scene.add(im);
           opaqueMeshes.push(im);
@@ -1373,7 +1614,7 @@ export function buildV05Webgl2Html() {
         }
       }
 
-      // C. Real catalog .glb InstancedMesh Batches (ALL layers castShadow = true, ZERO silent skip!)
+      // C. Real catalog .glb InstancedMesh Batches (respects batch cast_shadow / receive_shadow metadata; ZERO silent skip!)
       for (const batch of (worldCfg.instancedGlbBatches || [])) {
         if (!batch.xforms || batch.xforms.off < 0 || batch.count <= 0) continue;
         if (!batch.url) {
@@ -1399,6 +1640,8 @@ export function buildV05Webgl2Html() {
             asset_id: batch.asset_id,
             layer: batch.layer,
           });
+          const batchCast = normalizeCastShadowFlag(batch.cast_shadow, true).value;
+          const batchRecv = normalizeReceiveShadowFlag(batch.receive_shadow, true).value;
           for (const sm of subMeshes) {
             const im = new THREE.InstancedMesh(sm.geo, sm.mat, batch.count);
             const tmpM = new THREE.Matrix4();
@@ -1407,8 +1650,8 @@ export function buildV05Webgl2Html() {
               im.setMatrixAt(i, tmpM);
             }
             im.instanceMatrix.needsUpdate = true;
-            im.castShadow = true;
-            im.receiveShadow = true;
+            im.castShadow = batchCast;
+            im.receiveShadow = batchRecv;
             im.userData.semanticClassId = semId;
             scene.add(im);
             opaqueMeshes.push(im);
@@ -1437,8 +1680,14 @@ export function buildV05Webgl2Html() {
             asset_id: asset.asset_id,
             name: asset.node_path,
           });
+          const hasExplicitCast = asset.cast_shadow !== undefined && asset.cast_shadow !== null;
+          const explicitCast = normalizeCastShadowFlag(asset.cast_shadow, true).value;
+          const hasExplicitRecv = asset.receive_shadow !== undefined && asset.receive_shadow !== null;
+          const explicitRecv = normalizeReceiveShadowFlag(asset.receive_shadow, true).value;
           obj.traverse((n) => {
             if (n.isMesh) {
+              if (hasExplicitCast) n.castShadow = explicitCast;
+              if (hasExplicitRecv) n.receiveShadow = explicitRecv;
               n.userData.semanticClassId = semId;
               opaqueMeshes.push(n);
             }
@@ -1457,9 +1706,13 @@ export function buildV05Webgl2Html() {
         throw new Error('[WP-060-B] Strict WebGL2 GLB load failure (' + stats.failedGlbs.length + ' failed, silent skip forbidden): ' + summary);
       }
 
+      const serializedStats = {
+        ...stats,
+        waterMaterialKeys: [...stats.waterMaterialKeys].sort(),
+      };
       activeSnapKey = snapKey || 'default';
-      worldState = { scene, skyDome, csmRig, opaqueMeshes, waterMeshes, ownedGeometries, stats };
-      return stats;
+      worldState = { scene, skyDome, csmRig, opaqueMeshes, waterMeshes, ownedGeometries, stats: serializedStats };
+      return serializedStats;
     }
 
     // ========================================================================
@@ -1815,6 +2068,7 @@ export function buildV05Webgl2Html() {
       let seaWaterVisible = false;
       for (const wm of waterMeshes) {
         if (!wm.geometry) continue;
+        if (wm.material?.userData?.planarReflectionEnabled === false) continue;
         if (!wm.geometry.boundingBox) wm.geometry.computeBoundingBox();
         const bb = wm.geometry.boundingBox.clone().applyMatrix4(wm.matrixWorld);
         if (Math.abs((bb.min.y + bb.max.y) * 0.5 - waterY) < 2.5 && frustum.intersectsBox(bb)) {
@@ -1882,6 +2136,52 @@ export function buildV05Webgl2Html() {
       }
     }
 
+    function renderSemanticIdsToTarget(cam, target) {
+      const { scene, skyDome, opaqueMeshes, waterMeshes } = worldState;
+      const saved = [];
+      try {
+        setGroupVisible(opaqueMeshes, true);
+        setGroupVisible(waterMeshes, true);
+        skyDome.visible = false;
+        scene.traverse((obj) => {
+          if (!obj.isMesh || obj.userData.isSkyDome) return;
+          const clsId = obj.userData.semanticClassId ?? SEMANTIC_CLASS_BY_KEY.prop.id;
+          const origMat = obj.material;
+          saved.push([obj, origMat]);
+          obj.material = getSemanticMaterialForObject(clsId, origMat);
+        });
+        const skySem = SEMANTIC_CLASS_BY_KEY.sky;
+        renderer.setRenderTarget(target);
+        renderer.setClearColor(new THREE.Color().setRGB(skySem.rgb[0] / 255, skySem.rgb[1] / 255, skySem.rgb[2] / 255, THREE.LinearSRGBColorSpace), 1);
+        renderer.clear(true, true, true);
+        renderer.render(scene, cam);
+      } finally {
+        for (const [obj, origMat] of saved) obj.material = origMat;
+        renderer.setClearColor(0x000000, 1);
+        skyDome.visible = true;
+      }
+    }
+
+    function renderAlbedoToTarget(cam, target) {
+      const { scene, skyDome, opaqueMeshes, waterMeshes } = worldState;
+      sharedUniforms.uV06DiagMode.value = DIAGNOSTIC_MODE_INDEX.albedo;
+      setGroupVisible(opaqueMeshes, true);
+      skyDome.visible = true;
+      setGroupVisible(waterMeshes, false);
+      renderer.setRenderTarget(target);
+      renderer.clear(true, true, true);
+      renderer.render(scene, cam);
+      if (waterMeshes.length > 0) {
+        setGroupVisible(opaqueMeshes, false);
+        skyDome.visible = false;
+        setGroupVisible(waterMeshes, true);
+        renderer.render(scene, cam);
+        setGroupVisible(opaqueMeshes, true);
+        skyDome.visible = true;
+      }
+      sharedUniforms.uV06DiagMode.value = 0.0;
+    }
+
     function renderDiagnosticChannel(channel) {
       if (!activeShotCamera || !activeShotFrame || !worldState) {
         throw new Error('No active 3D shot prepared for diagnostic channel: ' + channel);
@@ -1925,32 +2225,8 @@ export function buildV05Webgl2Html() {
         return;
       }
       if (channel === 'semantic_ids') {
-        const saved = [];
-        try {
-          setGroupVisible(opaqueMeshes, true);
-          setGroupVisible(waterMeshes, true);
-          skyDome.visible = false;
-          scene.traverse((obj) => {
-            if (!obj.isMesh || obj.userData.isSkyDome) return;
-            const clsId = obj.userData.semanticClassId ?? SEMANTIC_CLASS_BY_KEY.prop.id;
-            const origMat = obj.material;
-            saved.push([obj, origMat]);
-            const isDouble = Array.isArray(origMat)
-              ? origMat.some((m) => m?.side === THREE.DoubleSide)
-              : (origMat?.side === THREE.DoubleSide);
-            obj.material = (isDouble ? semanticMatDouble : semanticMatFront).get(clsId) || semanticMatFront.get(SEMANTIC_CLASS_BY_KEY.prop.id);
-          });
-          const skySem = SEMANTIC_CLASS_BY_KEY.sky;
-          renderer.setRenderTarget(postPipeline.diagColorTarget);
-          renderer.setClearColor(new THREE.Color().setRGB(skySem.rgb[0] / 255, skySem.rgb[1] / 255, skySem.rgb[2] / 255, THREE.LinearSRGBColorSpace), 1);
-          renderer.clear(true, true, true);
-          renderer.render(scene, cam);
-          postPipeline.blitTextureToScreen(postPipeline.diagColorTarget.texture);
-        } finally {
-          for (const [obj, origMat] of saved) obj.material = origMat;
-          renderer.setClearColor(0x000000, 1);
-          skyDome.visible = true;
-        }
+        renderSemanticIdsToTarget(cam, postPipeline.diagColorTarget);
+        postPipeline.blitTextureToScreen(postPipeline.diagColorTarget.texture);
         return;
       }
       throw new Error('Unknown diagnostic channel: ' + channel);
@@ -2012,15 +2288,22 @@ export function buildV05Webgl2Html() {
       }
 
       const { scene, skyDome, csmRig, opaqueMeshes, waterMeshes } = worldState;
-      const frame = resolveLightingFrame({
+      const lightingMode = shot.lightingMode || 'diagnostic';
+      const snapCtx = shot.snapshotContext || {
+        effective_lighting: shot.effectiveLighting || null,
+        lighting_frame: shot.snapshotLighting || null,
+        aerial_uniforms: shot.snapshotAerial || null,
+        sun_dir: shot.snapshotSunDir || null,
+        unsupported_features: shot.unsupportedFeatures || null,
+        unsupported_effects: shot.unsupportedEffects || null,
+      };
+      const frame = resolveProofLighting(snapCtx, lightingMode, {
         camPos: shot.camPos,
         camTarget: shot.camTarget,
-        snapshotLighting: shot.snapshotLighting || null,
-        snapshotAerial: shot.snapshotAerial || null,
-        aerialBeta0: shot.aerialBeta0,
-        aerialNearStartM: shot.aerialNearStart,
-        aerialScaleHeightM: shot.aerialScaleHeight,
-        exposure: shot.exposure,
+        aerialBeta0: lightingMode === 'art_preview' ? shot.aerialBeta0 : undefined,
+        aerialNearStartM: lightingMode === 'art_preview' ? shot.aerialNearStart : undefined,
+        aerialScaleHeightM: lightingMode === 'art_preview' ? shot.aerialScaleHeight : undefined,
+        exposure: lightingMode === 'art_preview' ? shot.exposure : undefined,
         honorSnapshotSun: Boolean(shot.honorSnapshotSun),
       });
       currentFrame = frame;
@@ -2060,7 +2343,7 @@ export function buildV05Webgl2Html() {
       // Pass 3: Multi-Tap Screen-Space Depth AO + Bilateral Blur + AO Composite -> beautyHdrTarget
       postPipeline.renderDepthAoPasses(cam, frame);
 
-      // Pass 4: Water & Waterfall Pass onto beautyHdrTarget (manual hardware depth test + absorption + foam + CSM shadows)
+      // Pass 4: Water & Waterfall Pass onto beautyHdrTarget (manual hardware depth test + domain optics + CSM shadows)
       syncWaterShadowUniforms(csmRig, frame, W, H, cam);
       if (waterMeshes.length > 0) {
         setGroupVisible(opaqueMeshes, false);
@@ -2083,10 +2366,14 @@ export function buildV05Webgl2Html() {
       renderer.render(scene, cam);
       sharedUniforms.uV06DiagMode.value = 0.0;
 
-      // Pass 6: Measure honest GPU pixel metrics (lit_to_shadow_ratio, shadow_pixel_pct, mean_ssao, luma histogram)
-      const pixelMetrics = postPipeline.measureMetrics(frame);
+      // Pass 5B: 320x180 Semantic ID & Albedo probe passes for same-material contrast & crushed-black telemetry
+      renderSemanticIdsToTarget(cam, postPipeline.probeSemanticTarget);
+      renderAlbedoToTarget(cam, postPipeline.probeAlbedoTarget);
 
-      // Pass 7: Final AgX/ACESFilmic Tonemap + Linear-to-sRGB Output to screen canvas
+      // Pass 6: Measure honest GPU pixel metrics (same-material contrast, crushed blacks, shadow_pixel_pct, luma histogram)
+      const pixelMetrics = postPipeline.measureMetrics(frame, { hasSemanticProbe: true, hasAlbedoProbe: true });
+
+      // Pass 7: Final AgX/ACES/Linear Tonemap + Linear-to-sRGB Output to screen canvas
       postPipeline.renderTonemapToScreen(frame);
       activeShotCamera = cam;
       activeShotFrame = frame;
@@ -2112,11 +2399,24 @@ export function buildV05Webgl2Html() {
         height: H,
         backend: PROOF_BACKEND_LABEL,
         is_native_godot_forward_plus: false,
+        forward_plus_equivalent: false,
+        lighting_mode: frame.mode,
+        is_art_preview: frame.isArtPreview,
+        lighting_source: frame.lightingSource,
+        lighting_preset_id: frame.id,
+        sun_auto_rotated: frame.sunAutoRotated,
         gl_renderer: glProvenance.gl_renderer,
         gl_vendor: glProvenance.gl_vendor,
         tris: sceneTris,
         calls: sceneCalls,
         skipped_glbs: worldState.stats.skipped_glbs,
+        water_material_keys: worldState.stats.waterMaterialKeys || [],
+        grass_card_alpha_tested_count: worldState.stats.grassCardAlphaTestedCount ?? 0,
+        grass_card_cast_shadow_count: worldState.stats.grassCardCastShadowCount ?? 0,
+        material_errors: worldState.stats.materialErrors || [],
+        material_warnings: worldState.stats.materialWarnings || [],
+        lighting_warnings: frame.warnings || [],
+        unsupported_features: frame.unsupportedFeatures || [],
         sun_dir: frame.sun.dir.map((v) => Number(v.toFixed(5))),
         env_map_sun_dir: envInfo.envMapSunDir.map((v) => Number(v.toFixed(5))),
         sun_env_angle_deg: Number(sunEnvAngleDeg.toFixed(5)),
@@ -2164,6 +2464,7 @@ export function buildV05Webgl2Html() {
 function startLocalV05Server({ threeRoot, dumpBinMap, glbRegistry }) {
   const html = buildV05Webgl2Html();
   const lightingModulePath = path.join(__dirname, 'v06-proof-lighting.mjs');
+  const materialsModulePath = path.join(__dirname, 'v07-proof-materials.mjs');
   const hudCssPath = path.join(__dirname, 'lib', 'freeport-hud-overlay.css');
   const tokensCssPath = path.join(REPO_ROOT, 'src', 'ui', 'design', 'tokens.css');
   const portraitsDir = path.join(REPO_ROOT, 'godot', 'assets', 'ui', 'portraits');
@@ -2187,6 +2488,7 @@ function startLocalV05Server({ threeRoot, dumpBinMap, glbRegistry }) {
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
           res.end(html);
         } else if (p === '/v06-proof-lighting.mjs') sendFile(lightingModulePath, 'application/javascript; charset=utf-8');
+        else if (p === '/v07-proof-materials.mjs') sendFile(materialsModulePath, 'application/javascript; charset=utf-8');
         else if (p === '/tokens.css') sendFile(tokensCssPath, 'text/css; charset=utf-8');
         else if (p === '/freeport-hud-overlay.css') sendFile(hudCssPath, 'text/css; charset=utf-8');
         else if (p === '/freeport.webp') sendFile(freeportWebpPath, 'image/webp');
@@ -2232,6 +2534,7 @@ export function buildSixV05ProofShots(outDir, width, height, opts = {}) {
   const noHud = Boolean(opts.noHud);
   const diagnostics = Boolean(opts.diagnostics);
   const honorSnapshotSun = Boolean(opts.honorSnapshotSun);
+  const lightingMode = opts.lightingMode || 'diagnostic';
 
   const mkExploreShot = ({
     id,
@@ -2252,6 +2555,7 @@ export function buildSixV05ProofShots(outDir, width, height, opts = {}) {
     cameraId,
     outPath: path.join(outDir, file),
     mode: 'explore',
+    lightingMode,
     noHud,
     diagnostics,
     honorSnapshotSun,
@@ -2262,9 +2566,9 @@ export function buildSixV05ProofShots(outDir, width, height, opts = {}) {
     fovDeg: fovDeg ?? 68,
     near: 0.18,
     far: far ?? 4800,
-    aerialBeta0: aerialBeta0 ?? GOLDEN_HOUR_LIGHTING_PRESET.aerial.beta0,
-    aerialNearStart: aerialNearStart ?? GOLDEN_HOUR_LIGHTING_PRESET.aerial.nearStartM,
-    exposure: GOLDEN_HOUR_LIGHTING_PRESET.tonemap.exposure,
+    aerialBeta0: lightingMode === 'art_preview' ? (aerialBeta0 ?? GOLDEN_HOUR_LIGHTING_PRESET.aerial.beta0) : undefined,
+    aerialNearStart: lightingMode === 'art_preview' ? (aerialNearStart ?? GOLDEN_HOUR_LIGHTING_PRESET.aerial.nearStartM) : undefined,
+    exposure: lightingMode === 'art_preview' ? GOLDEN_HOUR_LIGHTING_PRESET.tonemap.exposure : undefined,
     hud: {
       headingDeg: makeHeadingDeg(camPos, camTarget),
       districtZh,
@@ -2360,6 +2664,7 @@ export function buildSixV05ProofShots(outDir, width, height, opts = {}) {
       cameraId: 'H3',
       outPath: path.join(outDir, 'seed_v050_06_ots_dialogue_journal.png'),
       mode: 'ots_dialogue_journal',
+      lightingMode,
       noHud,
       diagnostics: false,
       honorSnapshotSun,
@@ -2370,9 +2675,9 @@ export function buildSixV05ProofShots(outDir, width, height, opts = {}) {
       fovDeg: 64,
       near: 0.18,
       far: 4800,
-      aerialBeta0: 0.00026,
-      aerialNearStart: 205,
-      exposure: GOLDEN_HOUR_LIGHTING_PRESET.tonemap.exposure,
+      aerialBeta0: lightingMode === 'art_preview' ? 0.00026 : undefined,
+      aerialNearStart: lightingMode === 'art_preview' ? 205 : undefined,
+      exposure: lightingMode === 'art_preview' ? GOLDEN_HOUR_LIGHTING_PRESET.tonemap.exposure : undefined,
     },
   ];
 }
@@ -2415,6 +2720,7 @@ async function main() {
     noHud: args.noHud,
     diagnostics: args.diagnostics,
     honorSnapshotSun: args.honorSnapshotSun,
+    lightingMode: args.lightingMode,
   });
 
   if (args.onlyShots) {
@@ -2455,19 +2761,55 @@ async function main() {
     let loaded = worldConfigsBySnapKey[snapKey];
     if (!loaded) {
       const dump = JSON.parse(fs.readFileSync(entry.jsonPath, 'utf8'));
+      let siblingUnsupportedEffects = null;
+      let siblingUnsupportedFeatures = null;
+      const siblingSnapPath = path.join(entry.dir, 'snapshot.json');
+      if (!dump.unsupported_features && !dump.unsupported_effects && fs.existsSync(siblingSnapPath)) {
+        try {
+          const sib = JSON.parse(fs.readFileSync(siblingSnapPath, 'utf8'));
+          siblingUnsupportedFeatures = sib.unsupported_features || null;
+          siblingUnsupportedEffects = sib.unsupported_effects || null;
+        } catch (_err) {
+          // Non-fatal
+        }
+      }
+      const dumpWithUnsupported = {
+        ...dump,
+        unsupported_features: dump.unsupported_features || siblingUnsupportedFeatures || undefined,
+        unsupported_effects: dump.unsupported_effects || siblingUnsupportedEffects || undefined,
+      };
       const bindings = collectSnapshotGlbBindings(dump, roots, glbIndex, glbRegistry);
+      const fidelityWarnings = collectFidelityWarnings(dumpWithUnsupported, {
+        mode: args.lightingMode,
+        manifest: dump.material_manifest || { schema: dump.schema },
+      });
+      const unsupportedFeatures = extractUnsupportedFeatures(dumpWithUnsupported);
+      const materialErrors = fidelityWarnings.filter((w) => w.category === 'material' && w.severity === 'error');
+      if (args.strictMaterials && materialErrors.length > 0) {
+        throw new Error(
+          `[WP-070-F] Strict material contract violation in ${snapKey}: ${materialErrors.map((e) => e.message).join(' | ')}`
+        );
+      }
+
       dumpBinMap.set(snapKey, entry.binPath);
       loaded = {
         snapKey,
         dir: entry.dir,
+        fidelityWarnings,
+        unsupportedFeatures,
         dumpMeta: {
           schema: dump.schema || 'unknown',
           camera: dump.camera || dump.camera_pose || null,
+          effective_lighting: dump.effective_lighting || null,
           lighting_frame: dump.lighting_frame || dump.lighting || null,
           aerial_uniforms: dump.aerial_uniforms || null,
+          sun_dir: dump.sun_dir || null,
+          unsupported_features: dumpWithUnsupported.unsupported_features || null,
+          unsupported_effects: dumpWithUnsupported.unsupported_effects || null,
         },
         worldCfg: {
           aerialUniforms: dump.aerial_uniforms || null,
+          materialManifest: dump.material_manifest || { schema: dump.schema || 'unknown' },
           arrayMeshes: dump.array_meshes || [],
           multiMeshes: dump.multimeshes || [],
           glbInstances: bindings.glbInstances,
@@ -2484,10 +2826,15 @@ async function main() {
 
     preparedShots.push({
       ...withCam,
+      lightingMode: args.lightingMode,
       snapshotKey: snapKey,
       snapshotDir: loaded.dir,
       snapshotLighting: loaded.dumpMeta.lighting_frame,
+      effectiveLighting: loaded.dumpMeta.effective_lighting,
       snapshotAerial: loaded.dumpMeta.aerial_uniforms,
+      snapshotSunDir: loaded.dumpMeta.sun_dir,
+      unsupportedFeatures: loaded.unsupportedFeatures,
+      unsupportedEffects: loaded.dumpMeta.unsupported_effects,
       diagOutputs,
     });
   }
@@ -2620,23 +2967,43 @@ print(json.dumps({
     }
 
     const shotMetrics = [];
+    const aggregateUnsupportedByKey = new Map();
+    const aggregateFidelityWarnings = [];
+    for (const loadedSnap of Object.values(worldConfigsBySnapKey)) {
+      for (const uf of (loadedSnap.unsupportedFeatures || [])) {
+        if (uf?.feature && !aggregateUnsupportedByKey.has(uf.feature)) {
+          aggregateUnsupportedByKey.set(uf.feature, uf);
+        }
+      }
+      for (const fw of (loadedSnap.fidelityWarnings || [])) {
+        aggregateFidelityWarnings.push({ snapshot_key: loadedSnap.snapKey, ...fw });
+      }
+    }
+
     for (const item of parsed.results) {
       const m = item.meta || {};
       const a = m.hudAudit || {};
+      const snapLoaded = item.snapshotKey ? worldConfigsBySnapKey[item.snapshotKey] : null;
+      const shotWarnings = snapLoaded?.fidelityWarnings || [];
+      const shotUnsupported = snapLoaded?.unsupportedFeatures || m.unsupported_features || [];
 
       // Embed honest WebGL2 provenance metadata into every exported PNG
       stampPngFileProvenance(item.outPath, {
         backend: prov.backend,
         gl_renderer: prov.gl_renderer,
         channel: args.noHud ? 'beauty_no_hud' : 'beauty',
-        lighting_preset: GOLDEN_HOUR_LIGHTING_PRESET.id,
+        lighting_mode: m.lighting_mode || args.lightingMode,
+        lighting_preset: m.lighting_preset_id || (args.lightingMode === 'art_preview' ? GOLDEN_HOUR_LIGHTING_PRESET.id : 'diagnostic_snapshot_inherited'),
+        fidelity_warning_count: shotWarnings.length,
       });
       for (const [ch, pth] of Object.entries(item.diagOutputs || {})) {
         stampPngFileProvenance(pth, {
           backend: prov.backend,
           gl_renderer: prov.gl_renderer,
           channel: ch,
-          lighting_preset: GOLDEN_HOUR_LIGHTING_PRESET.id,
+          lighting_mode: m.lighting_mode || args.lightingMode,
+          lighting_preset: m.lighting_preset_id || (args.lightingMode === 'art_preview' ? GOLDEN_HOUR_LIGHTING_PRESET.id : 'diagnostic_snapshot_inherited'),
+          fidelity_warning_count: shotWarnings.length,
         });
       }
 
@@ -2647,12 +3014,30 @@ print(json.dumps({
         snapshot_dir: item.snapshotDir,
         backend: prov.backend,
         is_native_godot_forward_plus: false,
+        forward_plus_equivalent: false,
+        lighting_mode: m.lighting_mode || args.lightingMode,
+        is_art_preview: Boolean(m.is_art_preview ?? (args.lightingMode === 'art_preview')),
+        lighting_source: m.lighting_source ?? null,
+        sun_auto_rotated: Boolean(m.sun_auto_rotated),
         gl_renderer: prov.gl_renderer,
         width: m.width,
         height: m.height,
         tris: m.tris ?? 0,
         calls: m.calls ?? 0,
         skipped_glbs: m.skipped_glbs ?? 0,
+        water_material_keys: m.water_material_keys ?? [],
+        grass_card_alpha_tested_count: m.grass_card_alpha_tested_count ?? 0,
+        grass_card_cast_shadow_count: m.grass_card_cast_shadow_count ?? 0,
+        material_errors: m.material_errors ?? [],
+        material_warnings: m.material_warnings ?? [],
+        unsupported_features: shotUnsupported,
+        fidelity_warnings: shotWarnings,
+        same_material_contrast: m.same_material_contrast ?? null,
+        crushed_black_pixel_count: m.crushed_black_pixel_count ?? null,
+        crushed_black_ratio: m.crushed_black_ratio ?? null,
+        crushed_black_pct: m.crushed_black_pct ?? null,
+        dead_black_linear_pct: m.dead_black_linear_pct ?? null,
+        dead_black_display_pct: m.dead_black_display_pct ?? null,
         lit_to_shadow_ratio: m.lit_to_shadow_ratio ?? null,
         lit_to_shadow_display_ratio: m.lit_to_shadow_display_ratio ?? null,
         shadow_pixel_pct: m.shadow_pixel_pct ?? null,
@@ -2661,6 +3046,9 @@ print(json.dumps({
         p5_luma: m.p5_luma ?? null,
         p50_luma: m.p50_luma ?? null,
         p95_luma: m.p95_luma ?? null,
+        p5_linear_luma: m.p5_linear_luma ?? null,
+        p50_linear_luma: m.p50_linear_luma ?? null,
+        p95_linear_luma: m.p95_linear_luma ?? null,
         overexposed_pct: m.overexposed_pct ?? null,
         sun_dir: m.sun_dir ?? null,
         env_map_sun_dir: m.env_map_sun_dir ?? null,
@@ -2671,19 +3059,19 @@ print(json.dumps({
         sun_source: m.sun_source ?? null,
         fill_light_enabled: m.fill_light_enabled ?? false,
         aerial_stage: m.aerial_stage ?? GOLDEN_HOUR_LIGHTING_PRESET.aerial.stage,
-        tonemap_operator: m.tonemap_operator ?? GOLDEN_HOUR_LIGHTING_PRESET.tonemap.operator,
+        tonemap_operator: m.tonemap_operator ?? 'AgX',
         cascades: m.cascades ?? null,
         diagnostics: Object.keys(item.diagOutputs || {}).length > 0 ? item.diagOutputs : null,
         hud_audit: a,
       });
 
       console.log(
-        `[V06-PROOF] ${path.basename(item.outPath)} [${prov.backend} | ${prov.gl_renderer}] ${m.width}x${m.height}`
+        `[V07-PROOF] ${path.basename(item.outPath)} [${prov.backend} | mode=${m.lighting_mode || args.lightingMode} | ${prov.gl_renderer}] ${m.width}x${m.height}`
         + ` tris=${m.tris ?? 0} calls=${m.calls ?? 0}`
-        + (m.lit_to_shadow_ratio != null
-          ? ` lit/shd=${m.lit_to_shadow_ratio} shdPct=${m.shadow_pixel_pct}% sunDot=${m.sun_cam_dot} sunEnvErr=${m.sun_env_angle_deg}deg ssao=${m.mean_ssao}`
+        + (m.crushed_black_pct != null
+          ? ` crushedBlk=${m.crushed_black_pct}% sameMatLitShd=${m.same_material_contrast?.weighted_lit_to_shadow_linear_ratio ?? 'n/a'} shdPct=${m.shadow_pixel_pct}% sunAutoRot=${Boolean(m.sun_auto_rotated)} grassCastShd=${m.grass_card_cast_shadow_count ?? 0}`
           : '')
-        + ` skippedGlbs=${m.skipped_glbs ?? 0}`
+        + ` matErrs=${(m.material_errors || []).length} warnings=${shotWarnings.length} skippedGlbs=${m.skipped_glbs ?? 0}`
       );
 
       if ((a.debugHits || []).length > 0) {
@@ -2696,11 +3084,14 @@ print(json.dumps({
 
     const metricsOutPath = args.metricsOut || path.join(args.outDir, 'proof_metrics.json');
     const metricsPayload = {
-      schema: 'seed_v06_webgl2_proof_metrics_v1',
+      schema: 'seed_v07_webgl2_diagnostic_proof_metrics_v1',
       generated_at_utc: new Date().toISOString(),
       elapsed_ms: elapsedMs,
       backend: prov.backend,
       is_native_godot_forward_plus: false,
+      forward_plus_equivalent: false,
+      lighting_mode: args.lightingMode,
+      is_art_preview: args.lightingMode === 'art_preview',
       gl_renderer: prov.gl_renderer,
       gl_vendor: prov.gl_vendor || 'unknown',
       gl_version: prov.gl_version || 'unknown',
@@ -2710,21 +3101,30 @@ print(json.dumps({
       diagnostics_enabled: args.diagnostics,
       diagnostic_channels: args.diagnostics ? [...DIAGNOSTIC_MODES] : [],
       skipped_glbs: totalSkippedGlbs,
-      lighting_preset: {
-        id: GOLDEN_HOUR_LIGHTING_PRESET.id,
-        sun_elevation_deg: GOLDEN_HOUR_LIGHTING_PRESET.sun.elevationDeg,
-        sun_azimuth_deg: GOLDEN_HOUR_LIGHTING_PRESET.sun.azimuthDeg,
-        sun_intensity: GOLDEN_HOUR_LIGHTING_PRESET.sun.intensity,
-        sun_color: GOLDEN_HOUR_LIGHTING_PRESET.sun.colorHex,
-        hemi_intensity: GOLDEN_HOUR_LIGHTING_PRESET.hemisphere.intensity,
-        fill_light_enabled: GOLDEN_HOUR_LIGHTING_PRESET.fillLight.enabled,
-        env_map_intensity: GOLDEN_HOUR_LIGHTING_PRESET.environment.intensity,
-        csm_cascades: GOLDEN_HOUR_LIGHTING_PRESET.shadows.cascades,
-        csm_splits_m: [...GOLDEN_HOUR_LIGHTING_PRESET.shadows.splitsM],
-        csm_map_size: GOLDEN_HOUR_LIGHTING_PRESET.shadows.mapSize,
-        aerial_stage: GOLDEN_HOUR_LIGHTING_PRESET.aerial.stage,
-        tonemap_operator: GOLDEN_HOUR_LIGHTING_PRESET.tonemap.operator,
-      },
+      unsupported_features: [...aggregateUnsupportedByKey.values()],
+      fidelity_warnings: aggregateFidelityWarnings,
+      lighting_preset: args.lightingMode === 'art_preview'
+        ? {
+          id: GOLDEN_HOUR_LIGHTING_PRESET.id,
+          sun_elevation_deg: GOLDEN_HOUR_LIGHTING_PRESET.sun.elevationDeg,
+          sun_azimuth_deg: GOLDEN_HOUR_LIGHTING_PRESET.sun.azimuthDeg,
+          sun_intensity: GOLDEN_HOUR_LIGHTING_PRESET.sun.intensity,
+          sun_color: GOLDEN_HOUR_LIGHTING_PRESET.sun.colorHex,
+          hemi_intensity: GOLDEN_HOUR_LIGHTING_PRESET.hemisphere.intensity,
+          fill_light_enabled: GOLDEN_HOUR_LIGHTING_PRESET.fillLight.enabled,
+          env_map_intensity: GOLDEN_HOUR_LIGHTING_PRESET.environment.intensity,
+          csm_cascades: GOLDEN_HOUR_LIGHTING_PRESET.shadows.cascades,
+          csm_splits_m: [...GOLDEN_HOUR_LIGHTING_PRESET.shadows.splitsM],
+          csm_map_size: GOLDEN_HOUR_LIGHTING_PRESET.shadows.mapSize,
+          aerial_stage: GOLDEN_HOUR_LIGHTING_PRESET.aerial.stage,
+          tonemap_operator: GOLDEN_HOUR_LIGHTING_PRESET.tonemap.operator,
+        }
+        : {
+          id: 'diagnostic_snapshot_inherited',
+          mode: 'diagnostic',
+          inherits_snapshot_effective_lighting: true,
+          sun_auto_rotation_forbidden: true,
+        },
       world_stats_by_snapshot: parsed.worldStatsByKey || {},
       shots: shotMetrics,
       console_errors: parsed.consoleErrors || [],
@@ -2735,9 +3135,9 @@ print(json.dumps({
       throw new Error(`[WP-060-B] Non-zero skipped_glbs (${totalSkippedGlbs}) detected!`);
     }
     if ((parsed.consoleErrors || []).length > 0) {
-      console.warn('[V06-PROOF] Console errors:', parsed.consoleErrors.join(' | '));
+      console.warn('[V07-PROOF] Console errors:', parsed.consoleErrors.join(' | '));
     }
-    console.log(`[V06-PROOF] Completed ${parsed.results.length} shot(s) in ${elapsedMs}ms -> ${args.outDir} (metrics: ${metricsOutPath})`);
+    console.log(`[V07-PROOF] Completed ${parsed.results.length} shot(s) in ${elapsedMs}ms -> ${args.outDir} (metrics: ${metricsOutPath})`);
   } finally {
     await new Promise((r) => server.close(r));
   }

@@ -609,7 +609,7 @@ fn semantic_material_channels_pack_custom0_and_custom1_cleanly() {
     }
 
     // 1. Default material packing (`material_fn = None`):
-    //    Verify vertical cliff walls under GRASS_MEADOW get rock-dominant custom1[0], not turf!
+    //    Verify vertical cliff walls under GRASS_MEADOW get rock-dominant custom1[1], not turf!
     let default_pkt = mesh_tile(&tile, 0, &NeighborColumns::none(), None);
     assert_valid_cw_winding_and_non_degenerate(&default_pkt);
 
@@ -626,13 +626,16 @@ fn semantic_material_channels_pack_custom0_and_custom1_cleanly() {
         let pos = default_pkt.positions[i];
         let n = default_pkt.normals[i];
         if pos[0] < 3.9 && n[1] > 0.5 {
-            assert!(c1[1] > 0.7, "meadow top should be turf-dominant");
+            assert!(
+                c1[0] > 0.7,
+                "meadow top should be turf-dominant (canonical custom1[0]), got {c1:?}"
+            );
             saw_turf_top = true;
         }
         if pos[0] < 3.9 && n[2] < -0.5 {
             assert!(
-                c1[0] > 0.7,
-                "vertical cliff wall under grass meadow must pack rock-dominant custom1, got {c1:?}"
+                c1[1] > 0.7,
+                "vertical cliff wall under grass meadow must pack rock-dominant custom1[1], got {c1:?}"
             );
             saw_rock_cliff_under_grass = true;
         }
@@ -676,8 +679,10 @@ fn semantic_material_channels_pack_custom0_and_custom1_cleanly() {
         assert!((c1[1] - 0.25).abs() < 1e-4);
     }
 
-    // 3. Explicit WP-050-L pre-packed custom0/custom1 passthrough check.
-    let prepacked = SurfaceMaterialSample {
+    // 3. Canonical WP-070-H encode_surface authority check:
+    //    `pack_surface_material_channels` always encodes from semantic fields + canonical
+    //    `weights` ([grass, rock, damp_earth, special]), never blindly echoing stale custom0/custom1.
+    let sample = SurfaceMaterialSample {
         lithology: LithologyId::Granite,
         wetness: 0.2,
         macro_slope_rad: 0.3,
@@ -685,13 +690,19 @@ fn semantic_material_channels_pack_custom0_and_custom1_cleanly() {
         exposure: 0.5,
         curvature: 0.1,
         strata_phase: 0.2,
-        weights: [0.5, 0.5, 0.0, 0.0],
-        custom0: [0.2857, 0.2, 0.19, 0.2],
-        custom1: [0.4, 0.3, 0.2, 0.1],
+        weights: [0.4, 0.3, 0.2, 0.1],
+        custom0: [0.99, 0.99, 0.99, 0.99],
+        custom1: [0.0, 0.0, 0.0, 1.0],
     };
-    let (pc0, pc1) = pack_surface_material_channels(&prepacked);
-    assert_eq!(pc0, prepacked.custom0);
-    assert_eq!(pc1, prepacked.custom1);
+    let (pc0, pc1) = pack_surface_material_channels(&sample);
+    assert!((pc0[0] - (f32::from(LithologyId::Granite.as_u8()) / 7.0)).abs() < 1e-5);
+    assert!((pc0[1] - 0.2).abs() < 1e-5);
+    assert!((pc0[2] - (0.3 / std::f32::consts::FRAC_PI_2)).abs() < 1e-5);
+    assert!((pc0[3] - 0.2).abs() < 1e-5);
+    assert!((pc1[0] - 0.4).abs() < 1e-5);
+    assert!((pc1[1] - 0.3).abs() < 1e-5);
+    assert!((pc1[2] - 0.2).abs() < 1e-5);
+    assert!((pc1[3] - 0.1).abs() < 1e-5);
 }
 
 // ---------------------------------------------------------------------------

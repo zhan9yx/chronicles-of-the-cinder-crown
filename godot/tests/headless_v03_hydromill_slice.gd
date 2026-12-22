@@ -182,7 +182,7 @@ func _run_suite() -> void:
 	var sluice_boxes: int = _count_box_meshes(sluice_host)
 	_check(sluice_boxes == 0, "SluiceGate + ArchwayFrame has 0 BoxMesh primitives (got %d)" % sluice_boxes)
 	_check(bool(sluice_arch.get("ok", false)), "SluiceGate built coursed-masonry archway + gear-winch frame")
-	_check(not str(sluice_diag.get("catalog_entry_id", "")).is_empty(), "SluiceGate hydrated real catalog sluice/lock accent (%s)" % str(sluice_diag.get("catalog_entry_id", "")))
+	_check(int(sluice_diag.get("duplicate_whole_gate_count", -1)) == 0 and bool(sluice_diag.get("has_structural_supports", false)), "SluiceGate forbids duplicate whole-gate stacking and seats pier/headwall structural supports (dup=%d supports=%s)" % [int(sluice_diag.get("duplicate_whole_gate_count", -1)), str(sluice_diag.get("has_structural_supports", false))])
 	_check(sluice.get_node_or_null("GateMesh") != null, "SluiceGate preserves GateMesh path compatibility")
 	sluice.set_gate_open(false, true)
 	_check(sluice.get_open_fraction() < 0.05, "SluiceGate closes cleanly to open_fraction ~0.0")
