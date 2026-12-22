@@ -32,10 +32,18 @@ use super::super::composition_spec::{
     V06_HYBRID_STYLE_ID, V06_LOCKED_CITADEL_LANDMARKS, VisualCorridorV06Spec,
 };
 use super::super::retaining::arcade::{
-    ARCADE_MAX_BLANK_WALL_RUN_M, ArcadeClearancePolicy, SolvedArcadeRun, arcade_runs_digest,
-    derive_openings_for_arcade_wall, solve_arcade_runs_on_field,
+    ARCADE_MAX_BLANK_WALL_RUN_M, ArcadeClearancePolicy, ArcadePlinthResolutionReport,
+    SolvedArcadeRun, arcade_runs_digest, derive_openings_for_arcade_wall,
+    resolve_arcade_plinth_bindings, solve_arcade_runs_on_field,
 };
-use super::super::types::{MacroField, ProtectedVolume, ReliefError, Sha256, digest_to_hex};
+use super::super::site_contract::{
+    BoundsXZ, PointQ, SiteError, SupportKind, SupportLink, V07_MAX_BEARING_GAP_Q,
+    V07_STRUCTURAL_ROOT_ID, orient_2d_q, point_in_polygon_q, validate_polygon_q,
+    validate_support_graph,
+};
+use super::super::types::{
+    MacroField, ProtectedVolume, Q, ReliefError, Sha256, digest_to_hex, meters_to_q, q_to_meters,
+};
 
 // ---------------------------------------------------------------------------
 // Authoritative WP-060-O Citadel Constants
@@ -192,6 +200,10 @@ pub struct CapitalCitadelPlanV06 {
     pub urban_transition_belt: Vec<CitadelTransitionBuildingSpec>,
     #[serde(default)]
     pub protected_landmark_exclusions: Vec<CitadelProtectedLandmarkExclusion>,
+    /// Optional authoritative v0.7.0 explicit 7-tier structural support graph, uniform-scale
+    /// modular decomposition, and concrete `arcade_plinth` bindings (`WP-070-L`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structural_support: Option<CitadelStructuralSupportSpec>,
 }
 
 impl CapitalCitadelPlanV06 {
@@ -498,6 +510,9 @@ impl CapitalCitadelPlanV06 {
                 )));
             }
         }
+        if let Some(support) = &self.structural_support {
+            support.validate_schema()?;
+        }
         Ok(())
     }
 
@@ -557,6 +572,11 @@ impl CapitalCitadelPlanV06 {
                 )));
             }
             require_asset(&tb.id, &tb.asset_id)?;
+        }
+        if let Some(support) = &self.structural_support {
+            for s in &support.structures {
+                require_asset(&s.id, &s.asset_id)?;
+            }
         }
 
         // Verify locked L17/L18/L20 exact identity & coordinate parity against CompositionSpec.
@@ -718,6 +738,7 @@ impl CapitalCitadelPlanV06 {
             vaulted_arcade_plinths: plinths,
             urban_transition_belt: transition,
             protected_landmark_exclusions: Vec::new(),
+            structural_support: None,
         };
         plan.validate_against_composition(comp)?;
         Ok(plan)
@@ -744,6 +765,11 @@ pub enum CitadelStructureRole {
     PitchedRoofCluster,
     ArcadePlinth,
     UrbanTransitionBuilding,
+    BedrockSubstrate,
+    MainPlinth,
+    TowerPlinth,
+    TowerShaft,
+    SpireCrown,
 }
 
 impl CitadelStructureRole {
@@ -762,7 +788,22 @@ impl CitadelStructureRole {
             Self::PitchedRoofCluster => 9,
             Self::ArcadePlinth => 10,
             Self::UrbanTransitionBuilding => 11,
+            Self::BedrockSubstrate => 12,
+            Self::MainPlinth => 13,
+            Self::TowerPlinth => 14,
+            Self::TowerShaft => 15,
+            Self::SpireCrown => 16,
         }
+    }
+
+    /// Returns `true` iff this role represents a windowed/arched architectural structure whose
+    /// visual proportion MUST be preserved via uniform isotropic scaling + modular assembly.
+    #[inline]
+    pub const fn requires_uniform_scale(self) -> bool {
+        !matches!(
+            self,
+            Self::BedrockSubstrate | Self::MainPlinth | Self::ArcadePlinth
+        )
     }
 }
 
@@ -849,6 +890,10 @@ pub struct SolvedCitadelCluster {
     #[serde(rename = "boundsXZ")]
     pub bounds_xz: [f64; 4],
     pub protected_intrusion_count: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub support_report: Option<SupportReport>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub support_links: Vec<SupportLink>,
     pub digest: [u8; 32],
     pub digest_hex: String,
 }
@@ -1180,6 +1225,22 @@ pub fn solve_citadel_plan(
         fov_y_deg,
     );
 
+    // 14. Validate explicit v0.7.0 7-tier structural support graph & arcade plinth bindings when authored.
+    let (support_report, support_links) = if plan.structural_support.is_some() {
+        let (v07_structs, v07_links) = plan
+            .build_v07_support_model(&arcade_plinth_runs, Some(comp))
+            .map_err(|err| invalid_citadel(format!("v0.7 citadel support build failed: {err}")))?;
+        let report = plan
+            .validate_v07_support(&arcade_plinth_runs, Some(comp))
+            .map_err(|err| {
+                invalid_citadel(format!("v0.7 citadel support validation failed: {err}"))
+            })?;
+        let _ = v07_structs;
+        (Some(report), v07_links)
+    } else {
+        (None, Vec::new())
+    };
+
     let mut solved = SolvedCitadelCluster {
         cluster_id: cl.id.clone(),
         style: cl.style.clone(),
@@ -1194,6 +1255,8 @@ pub fn solve_citadel_plan(
         frustum_audit,
         bounds_xz,
         protected_intrusion_count,
+        support_report,
+        support_links,
         digest: [0u8; 32],
         digest_hex: String::new(),
     };
@@ -1660,6 +1723,9 @@ fn compute_citadel_digest(seed: u64, solved: &SolvedCitadelCluster) -> [u8; 32] 
     }
 
     h.update(&arcade_runs_digest(&solved.arcade_plinth_runs));
+    if let Some(sr) = &solved.support_report {
+        hash_str(&mut h, &sr.digest_hex);
+    }
     h.update(&(solved.frustum_audit.visible_tier_count as u32).to_le_bytes());
     h.update(&q_mm(solved.frustum_audit.vertical_frame_fraction * 1000.0).to_le_bytes());
     h.update(&q_mm(solved.frustum_audit.l18_crown_visibility_01 * 1000.0).to_le_bytes());
@@ -1711,4 +1777,1574 @@ fn invalid_citadel(reason: impl Into<String>) -> ReliefError {
     ReliefError::InvalidSitePlan {
         reason: reason.into(),
     }
+}
+
+// ---------------------------------------------------------------------------
+// WP-070-L (`v0.7.0`): Grounded 7-Tier Citadel Support Graph & Validator
+// ---------------------------------------------------------------------------
+
+/// Authoritative schema version for the v0.7.0 Citadel structural support contract.
+pub const V07_CITADEL_SUPPORT_VERSION: u16 = 1;
+
+/// Maximum permitted per-axis scale ratio `max(sx, sy, sz) / min(sx, sy, sz)` for uniform scaling.
+pub const V07_UNIFORM_SCALE_RATIO_MAX: f64 = 1.001;
+
+/// Minimum uniform architectural module scale factor permitted in Citadel massing.
+pub const V07_MIN_UNIFORM_ARCHITECTURAL_SCALE: f64 = 0.50;
+
+/// Maximum uniform architectural module scale factor permitted in Citadel massing.
+pub const V07_MAX_UNIFORM_ARCHITECTURAL_SCALE: f64 = 2.00;
+
+/// Canonical structural bedrock root identifier (`"natural_bedrock"`).
+pub const V07_DEFAULT_BEDROCK_ROOT_ID: &str = V07_STRUCTURAL_ROOT_ID;
+
+/// Explicit 7-tier grounded structural load-transfer hierarchy for the Citadel Crown
+/// (Astra Plan Section 6.5 & WP-070-L):
+/// `Bedrock -> MountainCityMainPlinth -> WallsAndArcadeTier -> InnerCourtAndKeep ->
+/// TowerPlinths -> TowerShafts -> RoofsAndSpires`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CitadelSupportTier {
+    Bedrock = 0,
+    MountainCityMainPlinth = 1,
+    WallsAndArcadeTier = 2,
+    InnerCourtAndKeep = 3,
+    TowerPlinths = 4,
+    TowerShafts = 5,
+    RoofsAndSpires = 6,
+}
+
+impl CitadelSupportTier {
+    /// All 7 grounded Citadel tiers in bottom-to-top load-bearing order.
+    pub const ALL: [Self; 7] = [
+        Self::Bedrock,
+        Self::MountainCityMainPlinth,
+        Self::WallsAndArcadeTier,
+        Self::InnerCourtAndKeep,
+        Self::TowerPlinths,
+        Self::TowerShafts,
+        Self::RoofsAndSpires,
+    ];
+
+    /// Numeric tier rank (`0 = Bedrock .. 6 = RoofsAndSpires`).
+    #[inline]
+    pub const fn rank(self) -> u8 {
+        self as u8
+    }
+
+    /// Returns `true` iff this tier is the natural bedrock root substrate.
+    #[inline]
+    pub const fn is_bedrock(self) -> bool {
+        matches!(self, Self::Bedrock)
+    }
+
+    /// Verify whether a child on `self` may legally rest upon a parent on `parent`.
+    #[inline]
+    pub const fn allows_parent_tier(self, parent: Self) -> bool {
+        match self {
+            Self::Bedrock => false,
+            Self::MountainCityMainPlinth => {
+                matches!(parent, Self::Bedrock | Self::MountainCityMainPlinth)
+            }
+            Self::WallsAndArcadeTier => matches!(
+                parent,
+                Self::Bedrock | Self::MountainCityMainPlinth | Self::WallsAndArcadeTier
+            ),
+            Self::InnerCourtAndKeep => matches!(
+                parent,
+                Self::MountainCityMainPlinth | Self::WallsAndArcadeTier | Self::InnerCourtAndKeep
+            ),
+            Self::TowerPlinths => matches!(
+                parent,
+                Self::MountainCityMainPlinth | Self::WallsAndArcadeTier | Self::InnerCourtAndKeep
+            ),
+            Self::TowerShafts => matches!(
+                parent,
+                Self::TowerPlinths | Self::InnerCourtAndKeep | Self::TowerShafts
+            ),
+            Self::RoofsAndSpires => matches!(
+                parent,
+                Self::WallsAndArcadeTier
+                    | Self::InnerCourtAndKeep
+                    | Self::TowerPlinths
+                    | Self::TowerShafts
+            ),
+        }
+    }
+}
+
+/// Scaling contract governing whether an asset may use non-uniform parametric dimensions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScalePolicy {
+    /// Strictly isotropic architectural proportion (`sx == sy == sz`, ratio `<= 1.001`).
+    #[default]
+    Uniform,
+    /// Explicitly declared parametric slab (ONLY permitted for bedrock/main plinth/procedural
+    /// arcade masonry massing, strictly forbidden on windowed/arched architectural GLBs).
+    DeclaredParametricSlab,
+}
+
+/// Explicit modular architectural assembly replacing distorted XYZ box-stretching.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ModularAssemblySpec {
+    pub uniform_scale: f64,
+    pub bay_count_x: u16,
+    pub story_or_segment_count_y: u16,
+    pub bay_count_z: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_asset_bounds_m: Option<[f64; 3]>,
+}
+
+impl ModularAssemblySpec {
+    /// Single 1:1 unstretched catalog module (`uniform_scale = 1.0`, `1 x 1 x 1`).
+    #[inline]
+    pub const fn single_unit(native_asset_bounds_m: Option<[f64; 3]>) -> Self {
+        Self {
+            uniform_scale: 1.0,
+            bay_count_x: 1,
+            story_or_segment_count_y: 1,
+            bay_count_z: 1,
+            native_asset_bounds_m,
+        }
+    }
+
+    /// Uniformly scaled modular assembly with explicit horizontal bays and vertical stories/segments.
+    #[inline]
+    pub const fn modular(
+        uniform_scale: f64,
+        bay_count_x: u16,
+        story_or_segment_count_y: u16,
+        bay_count_z: u16,
+        native_asset_bounds_m: Option<[f64; 3]>,
+    ) -> Self {
+        Self {
+            uniform_scale,
+            bay_count_x,
+            story_or_segment_count_y,
+            bay_count_z,
+            native_asset_bounds_m,
+        }
+    }
+}
+
+/// Concrete `arcade.rs` vault resolution proof attached to an `arcade_plinth` structure.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ArcadePlinthResolutionRef {
+    pub plinth_id: String,
+    pub resolved_run_ids: Vec<String>,
+    pub vault_bay_ids: Vec<String>,
+    pub passable_arch_count: usize,
+    pub recessed_vault_count: usize,
+}
+
+/// Canonical v0.7.0 structural Citadel node validated by [`validate_structure_support`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CitadelStructure {
+    pub id: String,
+    pub role: CitadelStructureRole,
+    pub support_tier: CitadelSupportTier,
+    pub asset_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landmark_id: Option<String>,
+    #[serde(default)]
+    pub locked_identity: bool,
+    /// Grounded horizontal footprint polygon of this structure in quantized [`PointQ`].
+    pub footprint_polygon: Vec<PointQ>,
+    /// Top bearing deck polygon available to support upper child structures.
+    pub bearing_polygon: Vec<PointQ>,
+    /// Seated base elevation in fixed-point `Q`.
+    pub base_y_q: Q,
+    /// Top bearing deck or peak elevation in fixed-point `Q`.
+    pub top_y_q: Q,
+    /// Applied per-axis XYZ scale factor (strictly isotropic under [`ScalePolicy::Uniform`]).
+    pub scale_xyz: [f64; 3],
+    #[serde(default)]
+    pub scale_policy: ScalePolicy,
+    /// Explicit uniform-scale bay/story/segment assembly producing monumental volume cleanly.
+    pub modular_assembly: ModularAssemblySpec,
+    /// Concrete generated `arcade.rs` vault bays backing an `arcade_plinth` node.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arcade_plinth_ref: Option<ArcadePlinthResolutionRef>,
+}
+
+/// Deterministic structural audit report returned by [`validate_structure_support`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportReport {
+    pub topological_order: Vec<String>,
+    pub reached_roots: Vec<String>,
+    pub max_support_depth: u32,
+    pub structure_count: usize,
+    pub built_structure_count: usize,
+    pub link_count: usize,
+    pub tier_counts: BTreeMap<CitadelSupportTier, usize>,
+    pub unsupported_structure_count: usize,
+    pub missing_arcade_plinth_count: usize,
+    pub resolved_arcade_vault_bay_count: usize,
+    pub cycle_count: usize,
+    pub undeclared_non_uniform_stretch_count: usize,
+    pub duplicate_crown_identity_count: usize,
+    pub verified_locked_landmarks: Vec<String>,
+    pub max_socket_gap_q: Q,
+    pub digest_hex: String,
+}
+
+// ---------------------------------------------------------------------------
+// Authored Meter-Space JSON Spec Types (`godot/data/capital_citadel_v06.json`)
+// ---------------------------------------------------------------------------
+
+/// Explicit `arcade_plinth` binding authored in `capital_citadel_v06.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CitadelArcadePlinthSpecV07 {
+    pub plinth_id: String,
+    pub target_arcade_wall_id: String,
+    pub min_vault_bay_count: usize,
+}
+
+/// Meter-space structural node authored in `capital_citadel_v06.json::structuralSupport`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CitadelStructureSpecV07 {
+    pub id: String,
+    pub role: CitadelStructureRole,
+    pub support_tier: CitadelSupportTier,
+    pub asset_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landmark_id: Option<String>,
+    #[serde(default)]
+    pub locked_identity: bool,
+    #[serde(rename = "footprintXZ")]
+    pub footprint_xz: Vec<[f64; 2]>,
+    #[serde(rename = "bearingXZ")]
+    pub bearing_xz: Vec<[f64; 2]>,
+    #[serde(rename = "baseYM")]
+    pub base_y_m: f64,
+    #[serde(rename = "topYM")]
+    pub top_y_m: f64,
+    #[serde(rename = "scaleXYZ")]
+    pub scale_xyz: [f64; 3],
+    #[serde(default)]
+    pub scale_policy: ScalePolicy,
+    pub modular_assembly: ModularAssemblySpec,
+}
+
+/// Meter-space directed support link authored in `capital_citadel_v06.json::structuralSupport`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CitadelSupportLinkSpecV07 {
+    pub child_id: String,
+    pub parent_id: String,
+    #[serde(rename = "bearingXZ")]
+    pub bearing_xz: Vec<[f64; 2]>,
+    #[serde(rename = "socketYM")]
+    pub socket_y_m: f64,
+    pub kind: SupportKind,
+}
+
+/// Top-level v0.7.0 structural support hierarchy authored in `godot/data/capital_citadel_v06.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CitadelStructuralSupportSpec {
+    pub contract_version: u16,
+    pub bedrock_root_id: String,
+    pub structures: Vec<CitadelStructureSpecV07>,
+    pub support_links: Vec<CitadelSupportLinkSpecV07>,
+    pub arcade_plinth_bindings: Vec<CitadelArcadePlinthSpecV07>,
+}
+
+impl CitadelStructuralSupportSpec {
+    fn validate_schema(&self) -> Result<(), ReliefError> {
+        if self.contract_version != V07_CITADEL_SUPPORT_VERSION {
+            return Err(invalid_citadel(format!(
+                "structuralSupport.contractVersion must be {}, got {}",
+                V07_CITADEL_SUPPORT_VERSION, self.contract_version
+            )));
+        }
+        if self.bedrock_root_id.trim().is_empty() {
+            return Err(invalid_citadel(
+                "structuralSupport.bedrockRootId cannot be empty",
+            ));
+        }
+        if self.structures.is_empty() || self.support_links.is_empty() {
+            return Err(invalid_citadel(
+                "structuralSupport requires non-empty structures and supportLinks",
+            ));
+        }
+        if self.arcade_plinth_bindings.is_empty() {
+            return Err(invalid_citadel(
+                "structuralSupport.arcadePlinthBindings cannot be empty",
+            ));
+        }
+        for s in &self.structures {
+            if s.id.trim().is_empty() || s.asset_id.trim().is_empty() {
+                return Err(invalid_citadel(
+                    "structuralSupport structure requires non-empty id and assetId",
+                ));
+            }
+            if !s.base_y_m.is_finite()
+                || !s.top_y_m.is_finite()
+                || !s.scale_xyz.iter().all(|v| v.is_finite() && *v > 0.0)
+            {
+                return Err(invalid_citadel(format!(
+                    "structuralSupport structure '{}' has non-finite elevation or scaleXYZ",
+                    s.id
+                )));
+            }
+        }
+        for l in &self.support_links {
+            if l.child_id.trim().is_empty()
+                || l.parent_id.trim().is_empty()
+                || !l.socket_y_m.is_finite()
+            {
+                return Err(invalid_citadel(
+                    "structuralSupport supportLink requires non-empty ids and finite socketYM",
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Canonical `validate_structure_support` Entry Point (`WP-070-L`)
+// ---------------------------------------------------------------------------
+
+/// Validate a complete multi-tier Citadel Crown structural graph (`WP-070-L`, Astra Plan §6.5 & §11).
+///
+/// Enforces fail-closed:
+/// 1. **Acyclic grounded hierarchy**: every non-bedrock structure traces via [`SupportLink`]s
+///    to an explicit [`CitadelSupportTier::Bedrock`] root with zero cycles, zero orphans, and
+///    legal downward tier progression (`Bedrock <- MountainCityMainPlinth <- WallsAndArcadeTier <-
+///    InnerCourtAndKeep <- TowerPlinths <- TowerShafts <- RoofsAndSpires`).
+/// 2. **Geometric bearing polygon containment & zero vertical floating**: every support link's
+///    `bearing_polygon` lies strictly inside/on both its child's footprint and its parent's top
+///    bearing area (handling convex and concave polygons in exact integer `PointQ` math), every
+///    non-spanning single-parent structure's full footprint rests inside its parent's bearing area,
+///    and vertical socket air gaps remain `<= 25 mm` (`V07_MAX_BEARING_GAP_Q`).
+/// 3. **Zero missing `arcade_plinth`s**: every [`CitadelStructureRole::ArcadePlinth`] carries
+///    concrete generated `arcade.rs` run & vault bay references (`resolved_run_ids`, `vault_bay_ids`).
+/// 4. **Uniform architectural scaling**: zero undeclared non-uniform XYZ box-stretching
+///    (`max_axis / min_axis <= 1.001`) and zero hidden envelope over-stretching beyond declared
+///    modular bay/story/segment assemblies.
+/// 5. **Locked `L17 / L18 / L20` identity preservation**: strictly forbids duplicate landmark IDs,
+///    duplicate locked landmark GLB cloning, or scale inflation of `L17`/`L18`/`L20`.
+pub fn validate_structure_support(
+    structures: &[CitadelStructure],
+    links: &[SupportLink],
+) -> Result<SupportReport, SiteError> {
+    if structures.is_empty() {
+        return Err(SiteError::OutOfBounds {
+            field: "citadel.structures".to_string(),
+            reason: "structures slice cannot be empty".to_string(),
+        });
+    }
+
+    // 1. Canonical structure map, geometry, uniform scale, modular assembly, arcade plinth, & L17/L18/L20 checks.
+    let mut struct_by_id: BTreeMap<&str, &CitadelStructure> = BTreeMap::new();
+    let mut tier_counts: BTreeMap<CitadelSupportTier, usize> = BTreeMap::new();
+    for tier in CitadelSupportTier::ALL {
+        tier_counts.insert(tier, 0);
+    }
+
+    let mut bedrock_roots: BTreeSet<&str> = BTreeSet::new();
+    let mut seen_locked_landmark_ids: BTreeSet<&str> = BTreeSet::new();
+    let mut seen_locked_glbs: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut verified_locked_landmarks: BTreeSet<String> = BTreeSet::new();
+    let mut resolved_arcade_vault_bay_count: usize = 0;
+    let mut built_structure_count: usize = 0;
+
+    // Sort structure references canonically by ID so validation & error messages are order-invariant.
+    let mut sorted_structs: Vec<&CitadelStructure> = structures.iter().collect();
+    sorted_structs.sort_by(|a, b| a.id.cmp(&b.id));
+
+    for &s in &sorted_structs {
+        if s.id.trim().is_empty() {
+            return Err(SiteError::OutOfBounds {
+                field: "citadel_structure.id".to_string(),
+                reason: "structure id cannot be empty".to_string(),
+            });
+        }
+        if s.asset_id.trim().is_empty() {
+            return Err(SiteError::OutOfBounds {
+                field: format!("{}.asset_id", s.id),
+                reason: "asset_id cannot be empty".to_string(),
+            });
+        }
+        if struct_by_id.insert(s.id.as_str(), s).is_some() {
+            return Err(SiteError::OutOfBounds {
+                field: "citadel_structure.id".to_string(),
+                reason: format!("duplicate citadel structure id '{}'", s.id),
+            });
+        }
+
+        validate_polygon_q(&s.id, &s.footprint_polygon)?;
+        validate_polygon_q(&format!("{}.bearing_polygon", s.id), &s.bearing_polygon)?;
+
+        if s.base_y_q >= s.top_y_q {
+            return Err(SiteError::OutOfBounds {
+                field: format!("{}.vertical_span", s.id),
+                reason: format!(
+                    "base_y_q {} must be strictly less than top_y_q {}",
+                    s.base_y_q.0, s.top_y_q.0
+                ),
+            });
+        }
+
+        // Uniform scaling & modular assembly verification (zero undeclared XYZ box-stretching!).
+        validate_structure_scale_and_modules(s)?;
+
+        // Locked L17 / L18 / L20 identity & anti-duplicate-GLB-inflation verification.
+        validate_locked_crown_identity(
+            s,
+            &mut seen_locked_landmark_ids,
+            &mut seen_locked_glbs,
+            &mut verified_locked_landmarks,
+        )?;
+
+        // Concrete `arcade_plinth` vault resolution check (zero dangling skipped plinths!).
+        if s.role == CitadelStructureRole::ArcadePlinth || s.arcade_plinth_ref.is_some() {
+            let Some(aref) = &s.arcade_plinth_ref else {
+                return Err(SiteError::UnsupportedBearing {
+                    id: s.id.clone(),
+                    reason: format!(
+                        "arcade_plinth '{}' is missing concrete resolved vault bays from arcade.rs",
+                        s.id
+                    ),
+                });
+            };
+            if aref.plinth_id.trim().is_empty() {
+                return Err(SiteError::UnsupportedBearing {
+                    id: s.id.clone(),
+                    reason: "arcade_plinth_ref.plinth_id cannot be empty".to_string(),
+                });
+            }
+            if s.role == CitadelStructureRole::ArcadePlinth && aref.plinth_id != s.id {
+                return Err(SiteError::UnsupportedBearing {
+                    id: s.id.clone(),
+                    reason: format!(
+                        "arcade_plinth '{}' ref plinth_id '{}' mismatch",
+                        s.id, aref.plinth_id
+                    ),
+                });
+            }
+            if aref.resolved_run_ids.is_empty()
+                || aref.resolved_run_ids.iter().any(|r| r.trim().is_empty())
+            {
+                return Err(SiteError::UnsupportedBearing {
+                    id: s.id.clone(),
+                    reason: format!(
+                        "arcade_plinth '{}' resolved_run_ids is empty (dangling skipped plinth)",
+                        s.id
+                    ),
+                });
+            }
+            if aref.vault_bay_ids.is_empty()
+                || aref.vault_bay_ids.iter().any(|b| b.trim().is_empty())
+            {
+                return Err(SiteError::UnsupportedBearing {
+                    id: s.id.clone(),
+                    reason: format!(
+                        "arcade_plinth '{}' has 0 concrete generated vault/arcade bays",
+                        s.id
+                    ),
+                });
+            }
+            if aref.passable_arch_count + aref.recessed_vault_count == 0
+                || aref.passable_arch_count + aref.recessed_vault_count > aref.vault_bay_ids.len()
+            {
+                return Err(SiteError::UnsupportedBearing {
+                    id: s.id.clone(),
+                    reason: format!(
+                        "arcade_plinth '{}' inconsistent bay counts (passable={}, recessed={}, total={})",
+                        s.id,
+                        aref.passable_arch_count,
+                        aref.recessed_vault_count,
+                        aref.vault_bay_ids.len()
+                    ),
+                });
+            }
+            resolved_arcade_vault_bay_count =
+                resolved_arcade_vault_bay_count.saturating_add(aref.vault_bay_ids.len());
+        }
+
+        *tier_counts.entry(s.support_tier).or_insert(0) += 1;
+        if s.support_tier.is_bedrock() {
+            bedrock_roots.insert(s.id.as_str());
+        } else {
+            built_structure_count += 1;
+        }
+    }
+
+    // 2. Canonicalize links and check child/parent existence & structural root reachability.
+    let mut canonical_links: Vec<&SupportLink> = links.iter().collect();
+    canonical_links.sort_by(|a, b| {
+        a.child_id
+            .cmp(&b.child_id)
+            .then_with(|| a.parent_id.cmp(&b.parent_id))
+            .then_with(|| a.socket_y_q.cmp(&b.socket_y_q))
+            .then_with(|| a.kind.cmp(&b.kind))
+    });
+
+    let mut effective_roots: BTreeSet<&str> = bedrock_roots.clone();
+    let mut links_by_child: BTreeMap<&str, Vec<&SupportLink>> = BTreeMap::new();
+
+    for &link in &canonical_links {
+        link.validate()?;
+        let Some(&child) = struct_by_id.get(link.child_id.as_str()) else {
+            return Err(SiteError::OutOfBounds {
+                field: "support_links.child_id".to_string(),
+                reason: format!(
+                    "support link references unknown child structure '{}'",
+                    link.child_id
+                ),
+            });
+        };
+        if child.support_tier.is_bedrock() {
+            return Err(SiteError::UnsupportedBearing {
+                id: child.id.clone(),
+                reason: format!(
+                    "bedrock root '{}' cannot depend on parent '{}'",
+                    child.id, link.parent_id
+                ),
+            });
+        }
+        if !struct_by_id.contains_key(link.parent_id.as_str()) {
+            // Permit implicit canonical bedrock root ONLY when no explicit Bedrock structure exists
+            // and the link is a legal ground-contact BedrockAnchor.
+            let implicit_bedrock_ok = bedrock_roots.is_empty()
+                && link.parent_id == V07_STRUCTURAL_ROOT_ID
+                && link.kind == SupportKind::BedrockAnchor
+                && matches!(
+                    child.support_tier,
+                    CitadelSupportTier::MountainCityMainPlinth
+                        | CitadelSupportTier::WallsAndArcadeTier
+                );
+            if implicit_bedrock_ok {
+                effective_roots.insert(V07_STRUCTURAL_ROOT_ID);
+            } else {
+                return Err(SiteError::MissingSupportRoot {
+                    node_id: link.child_id.clone(),
+                    missing_parent_id: link.parent_id.clone(),
+                });
+            }
+        }
+        links_by_child
+            .entry(link.child_id.as_str())
+            .or_default()
+            .push(link);
+    }
+
+    // 3. Enforce strict DAG acyclicity & root reachability via WP-070-A `validate_support_graph`.
+    let root_vec: Vec<&str> = effective_roots.iter().copied().collect();
+    let graph_summary = validate_support_graph(links, &root_vec)?;
+
+    // 4. Enforce ZERO orphaned non-bedrock structures (every built structure MUST have >= 1 link).
+    for &s in &sorted_structs {
+        if s.support_tier.is_bedrock() {
+            continue;
+        }
+        if !links_by_child.contains_key(s.id.as_str()) {
+            return Err(SiteError::MissingSupportRoot {
+                node_id: s.id.clone(),
+                missing_parent_id: "unlinked_orphan".to_string(),
+            });
+        }
+    }
+
+    // 5. Enforce per-link tier hierarchy, 2D bearing containment, and vertical socket alignment.
+    let mut max_socket_gap_q = Q::ZERO;
+    let max_seat_embed_q = meters_to_q(2.0)?;
+
+    for (&child_id, child_links) in &links_by_child {
+        let child = struct_by_id[child_id];
+        let is_multi_parent = child_links.len() >= 2;
+        let mut min_link_socket_y_q = Q::MAX;
+
+        for &link in child_links {
+            min_link_socket_y_q = min_link_socket_y_q.min(link.socket_y_q);
+
+            // Bearing contact patch must actually lie inside/on the child's own footprint.
+            if !polygon_contained_in_polygon_q(&link.bearing_polygon, &child.footprint_polygon) {
+                return Err(SiteError::UnsupportedBearing {
+                    id: child.id.clone(),
+                    reason: format!(
+                        "support link bearing_polygon for '{}' -> '{}' lies outside child footprint",
+                        child.id, link.parent_id
+                    ),
+                });
+            }
+
+            if let Some(&parent) = struct_by_id.get(link.parent_id.as_str()) {
+                // Tier progression check (no tier inversion, no spire jumping straight to bedrock!).
+                if !child.support_tier.allows_parent_tier(parent.support_tier) {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "illegal tier support: '{child_id}' ({:?}) cannot be supported by '{}' ({:?})",
+                            child.support_tier, parent.id, parent.support_tier
+                        ),
+                    });
+                }
+
+                // SupportKind semantic consistency checks.
+                if link.kind == SupportKind::BedrockAnchor && !parent.support_tier.is_bedrock() {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "SupportKind::BedrockAnchor on '{}' requires Bedrock parent, got '{}' ({:?})",
+                            child.id, parent.id, parent.support_tier
+                        ),
+                    });
+                }
+                if link.kind == SupportKind::SpireMount
+                    && child.support_tier != CitadelSupportTier::RoofsAndSpires
+                {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "SupportKind::SpireMount requires RoofsAndSpires child, got '{}' ({:?})",
+                            child.id, child.support_tier
+                        ),
+                    });
+                }
+
+                // Same-tier stacking must progress upward (no horizontal peer drift or downward loop),
+                // except climbing multi-parent BridgeSeat landings whose upper end seats on an upper terrace deck.
+                if parent.support_tier == child.support_tier
+                    && link.kind != SupportKind::BridgeSeat
+                    && child.base_y_q < parent.base_y_q
+                {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "same-tier support '{}' (base {} Q) cannot sit below parent '{}' (base {} Q)",
+                            child.id, child.base_y_q.0, parent.id, parent.base_y_q.0
+                        ),
+                    });
+                }
+                if parent.support_tier == child.support_tier
+                    && matches!(
+                        child.support_tier,
+                        CitadelSupportTier::TowerShafts | CitadelSupportTier::InnerCourtAndKeep
+                    )
+                    && child.base_y_q <= parent.base_y_q
+                {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "stacked same-tier '{}' must sit strictly above parent '{}'",
+                            child.id, parent.id
+                        ),
+                    });
+                }
+
+                // Exact 2D bearing containment: link bearing polygon MUST rest inside parent bearing area!
+                if !polygon_contained_in_polygon_q(&link.bearing_polygon, &parent.bearing_polygon) {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "child '{}' bearing_polygon overhangs parent '{}' bearing area",
+                            child.id, parent.id
+                        ),
+                    });
+                }
+
+                // Single-parent non-spanning structures must keep their ENTIRE footprint inside
+                // their parent's bearing area (zero cantilevered/overhanging towers or spires!).
+                if !is_multi_parent
+                    && !polygon_contained_in_polygon_q(
+                        &child.footprint_polygon,
+                        &parent.bearing_polygon,
+                    )
+                {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "structure '{}' footprint overhangs parent '{}' bearing polygon",
+                            child.id, parent.id
+                        ),
+                    });
+                }
+
+                // Vertical socket elevation bounds against parent [base_y_q, top_y_q + 25 mm].
+                if link.socket_y_q < parent.base_y_q {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "support socket {} Q lies below parent '{}' base_y_q {} Q",
+                            link.socket_y_q.0, parent.id, parent.base_y_q.0
+                        ),
+                    });
+                }
+                let socket_above_parent_q =
+                    Q(link.socket_y_q.0.saturating_sub(parent.top_y_q.0).max(0));
+                if socket_above_parent_q > V07_MAX_BEARING_GAP_Q {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "support socket {} Q floats {} Q above parent '{}' top_y_q {} Q (max {} Q)",
+                            link.socket_y_q.0,
+                            socket_above_parent_q.0,
+                            parent.id,
+                            parent.top_y_q.0,
+                            V07_MAX_BEARING_GAP_Q.0
+                        ),
+                    });
+                }
+
+                // Deck-mounted structural kinds must seat on parent's top deck (not buried inside wall!).
+                if matches!(
+                    link.kind,
+                    SupportKind::ArcadeDeck
+                        | SupportKind::CourtyardDeck
+                        | SupportKind::TowerPodium
+                        | SupportKind::TowerShaft
+                        | SupportKind::SpireMount
+                ) && link.socket_y_q < Q(parent.top_y_q.0.saturating_sub(max_seat_embed_q.0))
+                {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "deck-mounted '{}' socket {} Q sits too far below parent '{}' top_y_q {} Q",
+                            child.id, link.socket_y_q.0, parent.id, parent.top_y_q.0
+                        ),
+                    });
+                }
+
+                max_socket_gap_q = max_socket_gap_q.max(socket_above_parent_q);
+            }
+
+            // Vertical contact check between child elevation range and support socket.
+            if is_multi_parent {
+                if link.socket_y_q < Q(child.base_y_q.0.saturating_sub(V07_MAX_BEARING_GAP_Q.0))
+                    || link.socket_y_q
+                        > Q(child.top_y_q.0.saturating_add(V07_MAX_BEARING_GAP_Q.0))
+                {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "spanning structure '{}' vertical span [{}, {}] Q misses support socket {} Q on '{}'",
+                            child.id,
+                            child.base_y_q.0,
+                            child.top_y_q.0,
+                            link.socket_y_q.0,
+                            link.parent_id
+                        ),
+                    });
+                }
+            } else {
+                let child_float_q = Q(child.base_y_q.0.saturating_sub(link.socket_y_q.0).max(0));
+                if child_float_q > V07_MAX_BEARING_GAP_Q {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "structure '{}' base_y_q {} Q floats {} Q above support socket {} Q on '{}' (max 25 mm)",
+                            child.id,
+                            child.base_y_q.0,
+                            child_float_q.0,
+                            link.socket_y_q.0,
+                            link.parent_id
+                        ),
+                    });
+                }
+                if child.base_y_q < Q(link.socket_y_q.0.saturating_sub(max_seat_embed_q.0)) {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: child.id.clone(),
+                        reason: format!(
+                            "structure '{}' base_y_q {} Q sinks > 2.0 m below socket {} Q on '{}'",
+                            child.id, child.base_y_q.0, link.socket_y_q.0, link.parent_id
+                        ),
+                    });
+                }
+                max_socket_gap_q = max_socket_gap_q.max(child_float_q);
+            }
+        }
+
+        if is_multi_parent {
+            let foot_float_q = Q(child.base_y_q.0.saturating_sub(min_link_socket_y_q.0).max(0));
+            if foot_float_q > V07_MAX_BEARING_GAP_Q {
+                return Err(SiteError::UnsupportedBearing {
+                    id: child.id.clone(),
+                    reason: format!(
+                        "spanning structure '{}' base_y_q {} Q floats {} Q above lowest support socket {} Q",
+                        child.id, child.base_y_q.0, foot_float_q.0, min_link_socket_y_q.0
+                    ),
+                });
+            }
+            max_socket_gap_q = max_socket_gap_q.max(foot_float_q);
+        }
+    }
+
+    let digest_hex = compute_support_graph_digest(&sorted_structs, &canonical_links);
+
+    Ok(SupportReport {
+        topological_order: graph_summary.topological_order,
+        reached_roots: graph_summary.reached_roots,
+        max_support_depth: graph_summary.max_depth,
+        structure_count: sorted_structs.len(),
+        built_structure_count,
+        link_count: canonical_links.len(),
+        tier_counts,
+        unsupported_structure_count: 0,
+        missing_arcade_plinth_count: 0,
+        resolved_arcade_vault_bay_count,
+        cycle_count: 0,
+        undeclared_non_uniform_stretch_count: 0,
+        duplicate_crown_identity_count: 0,
+        verified_locked_landmarks: verified_locked_landmarks.into_iter().collect(),
+        max_socket_gap_q,
+        digest_hex,
+    })
+}
+
+/// Cross-validate every `ArcadePlinth` structure (and any explicit `arcade_plinth_ref`) against
+/// live [`SolvedArcadeRun`]s produced by `arcade.rs`, proving zero dangling skipped plinths.
+pub fn validate_citadel_arcade_bindings(
+    structures: &[CitadelStructure],
+    solved_runs: &[SolvedArcadeRun],
+) -> Result<ArcadePlinthResolutionReport, SiteError> {
+    let required_ids: Vec<&str> = structures
+        .iter()
+        .filter(|s| s.role == CitadelStructureRole::ArcadePlinth)
+        .map(|s| s.id.as_str())
+        .collect();
+    let report = resolve_arcade_plinth_bindings(&required_ids, solved_runs)?;
+
+    // Also verify every `arcade_plinth_ref` attached to structures references real run & bay IDs.
+    let mut bay_ids_by_run: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for run in solved_runs {
+        let entry = bay_ids_by_run.entry(run.id.as_str()).or_default();
+        for bay in &run.bays {
+            if bay.kind.is_monumental_arch() {
+                entry.insert(bay.id.as_str());
+            }
+        }
+    }
+
+    for s in structures {
+        if s.role == CitadelStructureRole::ArcadePlinth {
+            let Some(aref) = &s.arcade_plinth_ref else {
+                return Err(SiteError::UnsupportedBearing {
+                    id: s.id.clone(),
+                    reason: format!(
+                        "arcade_plinth '{}' has no attached ArcadePlinthResolutionRef",
+                        s.id
+                    ),
+                });
+            };
+            let mut valid_bays: BTreeSet<&str> = BTreeSet::new();
+            for run_id in &aref.resolved_run_ids {
+                let Some(run_bays) = bay_ids_by_run.get(run_id.as_str()) else {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: s.id.clone(),
+                        reason: format!(
+                            "arcade_plinth '{}' references missing SolvedArcadeRun '{}'",
+                            s.id, run_id
+                        ),
+                    });
+                };
+                valid_bays.extend(run_bays.iter().copied());
+            }
+            for bay_id in &aref.vault_bay_ids {
+                if !valid_bays.contains(bay_id.as_str()) {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: s.id.clone(),
+                        reason: format!(
+                            "arcade_plinth '{}' references nonexistent vault bay '{}'",
+                            s.id, bay_id
+                        ),
+                    });
+                }
+            }
+        }
+    }
+    Ok(report)
+}
+
+impl CapitalCitadelPlanV06 {
+    /// Materialize the authored v0.7.0 structural support hierarchy from `self.structural_support`,
+    /// binding every `arcade_plinth` strictly to concrete generated [`SolvedArcadeRun`] bays from
+    /// `arcade.rs` and cross-checking asset native bounds against `comp` when supplied.
+    pub fn build_v07_support_model(
+        &self,
+        solved_runs: &[SolvedArcadeRun],
+        comp: Option<&CompositionSpec>,
+    ) -> Result<(Vec<CitadelStructure>, Vec<SupportLink>), SiteError> {
+        let Some(spec) = &self.structural_support else {
+            return Err(SiteError::OutOfBounds {
+                field: "capital_citadel_plan.structural_support".to_string(),
+                reason: "plan does not declare v0.7 structuralSupport hierarchy".to_string(),
+            });
+        };
+
+        // 1. Resolve ALL declared arcade plinth bindings against live `SolvedArcadeRun`s!
+        let mut required_plinth_walls: Vec<&str> = Vec::new();
+        let mut binding_spec_by_plinth: BTreeMap<&str, &CitadelArcadePlinthSpecV07> =
+            BTreeMap::new();
+        for b in &spec.arcade_plinth_bindings {
+            if binding_spec_by_plinth.insert(b.plinth_id.as_str(), b).is_some() {
+                return Err(SiteError::OutOfBounds {
+                    field: "structural_support.arcade_plinth_bindings".to_string(),
+                    reason: format!("duplicate arcade_plinth binding '{}'", b.plinth_id),
+                });
+            }
+            required_plinth_walls.push(b.target_arcade_wall_id.as_str());
+        }
+        // Every v0.6 vaulted arcade plinth MUST also have an explicit binding!
+        for wall in &self.vaulted_arcade_plinths {
+            if !binding_spec_by_plinth.contains_key(wall.id.as_str()) {
+                return Err(SiteError::UnsupportedBearing {
+                    id: wall.id.clone(),
+                    reason: format!(
+                        "vaultedArcadePlinth '{}' is missing from structuralSupport.arcadePlinthBindings",
+                        wall.id
+                    ),
+                });
+            }
+            required_plinth_walls.push(wall.id.as_str());
+        }
+
+        let arcade_report = resolve_arcade_plinth_bindings(&required_plinth_walls, solved_runs)?;
+
+        // 2. Convert every authored meter-space structure spec into exact quantized `CitadelStructure`.
+        let mut structures = Vec::with_capacity(spec.structures.len());
+        for raw in &spec.structures {
+            let mut footprint_polygon = points_from_meters(&raw.id, &raw.footprint_xz)?;
+            let mut bearing_polygon = points_from_meters(&raw.id, &raw.bearing_xz)?;
+            let mut base_y_q = meters_to_q(raw.base_y_m)?;
+            let mut top_y_q = meters_to_q(raw.top_y_m)?;
+
+            let mut modular_assembly = raw.modular_assembly.clone();
+            if modular_assembly.native_asset_bounds_m.is_none() {
+                if let Some(c) = comp {
+                    if let Some(env) = c.envelope_for(&raw.asset_id) {
+                        modular_assembly.native_asset_bounds_m = Some(env.real_bounds_m);
+                    }
+                }
+            }
+
+            let arcade_plinth_ref = if raw.role == CitadelStructureRole::ArcadePlinth {
+                let Some(bspec) = binding_spec_by_plinth.get(raw.id.as_str()) else {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: raw.id.clone(),
+                        reason: format!(
+                            "arcade_plinth structure '{}' has no binding in arcadePlinthBindings",
+                            raw.id
+                        ),
+                    });
+                };
+                let Some(resolved) = arcade_report.binding_for(&bspec.target_arcade_wall_id) else {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: raw.id.clone(),
+                        reason: format!(
+                            "arcade_plinth '{}' target '{}' failed to resolve in arcade.rs",
+                            raw.id, bspec.target_arcade_wall_id
+                        ),
+                    });
+                };
+                if resolved.vault_bay_ids.len() < bspec.min_vault_bay_count.max(1) {
+                    return Err(SiteError::UnsupportedBearing {
+                        id: raw.id.clone(),
+                        reason: format!(
+                            "arcade_plinth '{}' resolved {} vault bays, below required minimum {}",
+                            raw.id,
+                            resolved.vault_bay_ids.len(),
+                            bspec.min_vault_bay_count.max(1)
+                        ),
+                    });
+                }
+                // Bind footprint/bearing/elevations directly to the concrete solved arcade geometry!
+                footprint_polygon = resolved.bearing_deck_polygon.clone();
+                bearing_polygon = resolved.bearing_deck_polygon.clone();
+                base_y_q = resolved.base_y_q;
+                top_y_q = resolved.deck_y_q;
+                Some(ArcadePlinthResolutionRef {
+                    plinth_id: raw.id.clone(),
+                    resolved_run_ids: resolved.resolved_run_ids.clone(),
+                    vault_bay_ids: resolved.vault_bay_ids.clone(),
+                    passable_arch_count: resolved.passable_arch_bay_ids.len(),
+                    recessed_vault_count: resolved.recessed_vault_bay_ids.len(),
+                })
+            } else {
+                None
+            };
+
+            structures.push(CitadelStructure {
+                id: raw.id.clone(),
+                role: raw.role,
+                support_tier: raw.support_tier,
+                asset_id: raw.asset_id.clone(),
+                landmark_id: raw.landmark_id.clone(),
+                locked_identity: raw.locked_identity,
+                footprint_polygon,
+                bearing_polygon,
+                base_y_q,
+                top_y_q,
+                scale_xyz: raw.scale_xyz,
+                scale_policy: raw.scale_policy,
+                modular_assembly,
+                arcade_plinth_ref,
+            });
+        }
+
+        // 3. Convert every authored meter-space support link into exact quantized `SupportLink`.
+        let mut links = Vec::with_capacity(spec.support_links.len());
+        for raw in &spec.support_links {
+            // For `arcade_plinth` children, bind link bearing polygon directly to the concrete
+            // solved arcade deck polygon so geometry stays 100% single-source-of-truth.
+            let bearing_polygon = if let Some(bspec) = binding_spec_by_plinth.get(raw.child_id.as_str()) {
+                if let Some(resolved) = arcade_report.binding_for(&bspec.target_arcade_wall_id) {
+                    resolved.bearing_deck_polygon.clone()
+                } else {
+                    points_from_meters(&raw.child_id, &raw.bearing_xz)?
+                }
+            } else {
+                points_from_meters(&raw.child_id, &raw.bearing_xz)?
+            };
+            links.push(SupportLink {
+                child_id: raw.child_id.clone(),
+                parent_id: raw.parent_id.clone(),
+                bearing_polygon,
+                socket_y_q: meters_to_q(raw.socket_y_m)?,
+                kind: raw.kind,
+            });
+        }
+
+        Ok((structures, links))
+    }
+
+    /// Run full fail-closed v0.7.0 structural support validation over this plan + live solved
+    /// arcade runs: verifies every authored Citadel element is represented, all 7 tiers are
+    /// grounded to bedrock, all 3 locked `L17`/`L18`/`L20` identities are unique, and zero
+    /// `arcade_plinth`s are missing.
+    pub fn validate_v07_support(
+        &self,
+        solved_runs: &[SolvedArcadeRun],
+        comp: Option<&CompositionSpec>,
+    ) -> Result<SupportReport, SiteError> {
+        let (structures, links) = self.build_v07_support_model(solved_runs, comp)?;
+        validate_citadel_arcade_bindings(&structures, solved_runs)?;
+        let report = validate_structure_support(&structures, &links)?;
+
+        // Verify ALL 7 grounded tiers are populated in the full Capital Citadel Crown.
+        for tier in CitadelSupportTier::ALL {
+            if report.tier_counts.get(&tier).copied().unwrap_or(0) == 0 {
+                return Err(SiteError::UnsupportedBearing {
+                    id: self.cluster.id.clone(),
+                    reason: format!(
+                        "full Citadel Crown support graph missing required tier {:?}",
+                        tier
+                    ),
+                });
+            }
+        }
+
+        // Verify ALL 3 locked crown identities (`L17`, `L18`, `L20`) are present & unique.
+        let expected_locked: Vec<String> = V06_LOCKED_CITADEL_LANDMARKS
+            .iter()
+            .map(|s| (*s).to_string())
+            .collect();
+        if report.verified_locked_landmarks != expected_locked {
+            return Err(SiteError::OutOfBounds {
+                field: "locked_landmark_identity".to_string(),
+                reason: format!(
+                    "expected locked landmarks {:?}, verified {:?}",
+                    expected_locked, report.verified_locked_landmarks
+                ),
+            });
+        }
+
+        // Verify EVERY authored Citadel element from the v0.6 plan is accounted for in the v0.7 graph.
+        let present_ids: BTreeSet<&str> = structures.iter().map(|s| s.id.as_str()).collect();
+        let mut required_ids: Vec<&str> = Vec::new();
+        for lm in &self.cluster.locked_landmarks {
+            required_ids.push(lm.landmark_id.as_str());
+        }
+        for w in &self.cluster.wings {
+            required_ids.push(w.id.as_str());
+        }
+        for t in &self.cluster.secondary_towers {
+            required_ids.push(t.id.as_str());
+        }
+        for s in &self.cluster.grand_stairs {
+            required_ids.push(s.id.as_str());
+        }
+        for c in &self.cluster.colonnades {
+            required_ids.push(c.id.as_str());
+        }
+        for b in &self.bastions_and_gatehouses {
+            required_ids.push(b.id.as_str());
+        }
+        for r in &self.pitched_roof_clusters {
+            required_ids.push(r.id.as_str());
+        }
+        for p in &self.vaulted_arcade_plinths {
+            required_ids.push(p.id.as_str());
+        }
+        for tb in &self.urban_transition_belt {
+            required_ids.push(tb.id.as_str());
+        }
+        for req_id in required_ids {
+            if !present_ids.contains(req_id) {
+                return Err(SiteError::MissingSupportRoot {
+                    node_id: req_id.to_string(),
+                    missing_parent_id: "missing_from_structural_support".to_string(),
+                });
+            }
+        }
+
+        Ok(report)
+    }
+}
+
+/// Construct a quantized 4-vertex rotated XZ rectangle polygon centered at `(center_x_m, center_z_m)`.
+pub fn rect_polygon_q(
+    center_x_m: f64,
+    center_z_m: f64,
+    size_x_m: f64,
+    size_z_m: f64,
+    rot_deg: f64,
+) -> Result<Vec<PointQ>, SiteError> {
+    if !center_x_m.is_finite()
+        || !center_z_m.is_finite()
+        || !size_x_m.is_finite()
+        || !size_z_m.is_finite()
+        || !rot_deg.is_finite()
+    {
+        return Err(SiteError::NonFiniteValue {
+            field: "rect_polygon_q".to_string(),
+        });
+    }
+    if size_x_m <= 0.0 || size_z_m <= 0.0 {
+        return Err(SiteError::EmptyPolygon {
+            id: "rect_polygon_q".to_string(),
+            reason: "rectangle dimensions must be strictly positive".to_string(),
+        });
+    }
+    let hx = 0.5 * size_x_m;
+    let hz = 0.5 * size_z_m;
+    let rad = rot_deg.to_radians();
+    let c = rad.cos();
+    let s = rad.sin();
+    let local = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]];
+    let mut pts = Vec::with_capacity(4);
+    for [lx, lz] in local {
+        let wx = center_x_m + lx * c - lz * s;
+        let wz = center_z_m + lx * s + lz * c;
+        pts.push(PointQ::from_meters(wx, wz)?);
+    }
+    validate_polygon_q("rect_polygon_q", &pts)?;
+    Ok(pts)
+}
+
+/// Exact overflow-free integer test returning `true` iff simple polygon `child` rests entirely
+/// inside (or on the boundary of) simple polygon `parent` in XZ.
+///
+/// Handles both convex and concave simple parent polygons by checking:
+/// 1. Every vertex of `child` lies inside/on `parent` (`point_in_polygon_q`).
+/// 2. No edge of `child` properly crosses any edge of `parent`.
+/// 3. Every sub-segment midpoint of every edge of `child` (split at collinear touching vertices of
+///    `parent`) lies inside/on `parent` using exact doubled-integer midpoint arithmetic.
+pub fn polygon_contained_in_polygon_q(child: &[PointQ], parent: &[PointQ]) -> bool {
+    if child.len() < 3 || parent.len() < 3 {
+        return false;
+    }
+
+    // 1. All child vertices must lie inside or on the boundary of parent.
+    for &v in child {
+        if !point_in_polygon_q(v, parent) {
+            return false;
+        }
+    }
+
+    // 2. No child edge may properly cross any parent edge, and every sub-segment midpoint must
+    //    stay inside/on parent (prevents bridging across a concave notch of parent).
+    let cn = child.len();
+    let pn = parent.len();
+    for i in 0..cn {
+        let c0 = child[i];
+        let c1 = child[(i + 1) % cn];
+
+        let mut split_pts: Vec<PointQ> = Vec::with_capacity(4);
+        split_pts.push(c0);
+        split_pts.push(c1);
+
+        for j in 0..pn {
+            let p0 = parent[j];
+            let p1 = parent[(j + 1) % pn];
+            let o1 = orient_2d_q(c0, c1, p0);
+            let o2 = orient_2d_q(c0, c1, p1);
+            let o3 = orient_2d_q(p0, p1, c0);
+            let o4 = orient_2d_q(p0, p1, c1);
+
+            if ((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0))
+                && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))
+            {
+                return false;
+            }
+            if o1 == 0 && point_on_segment_q(c0, c1, p0) {
+                split_pts.push(p0);
+            }
+            if o2 == 0 && point_on_segment_q(c0, c1, p1) {
+                split_pts.push(p1);
+            }
+        }
+
+        split_pts.sort_by_key(|p| {
+            u128::from(p.x_q.abs_diff(c0.x_q)).saturating_add(u128::from(p.z_q.abs_diff(c0.z_q)))
+        });
+        split_pts.dedup();
+
+        for seg in split_pts.windows(2) {
+            let mid_x2 = i128::from(seg[0].x_q.0) + i128::from(seg[1].x_q.0);
+            let mid_z2 = i128::from(seg[0].z_q.0) + i128::from(seg[1].z_q.0);
+            if !point_in_polygon_doubled_q(mid_x2, mid_z2, parent) {
+                return false;
+            }
+        }
+    }
+
+    true
+}
+
+fn validate_structure_scale_and_modules(s: &CitadelStructure) -> Result<(), SiteError> {
+    for (axis, &val) in s.scale_xyz.iter().enumerate() {
+        if !val.is_finite() {
+            return Err(SiteError::NonFiniteValue {
+                field: format!("{}.scale_xyz[{axis}]", s.id),
+            });
+        }
+        if val <= 0.0 {
+            return Err(SiteError::OutOfBounds {
+                field: format!("{}.scale_xyz[{axis}]", s.id),
+                reason: format!("scale_xyz[{axis}] ({val}) must be > 0.0"),
+            });
+        }
+    }
+
+    let ma = &s.modular_assembly;
+    if !ma.uniform_scale.is_finite() {
+        return Err(SiteError::NonFiniteValue {
+            field: format!("{}.modular_assembly.uniform_scale", s.id),
+        });
+    }
+    if ma.uniform_scale <= 0.0 {
+        return Err(SiteError::OutOfBounds {
+            field: format!("{}.modular_assembly.uniform_scale", s.id),
+            reason: "uniform_scale must be > 0.0".to_string(),
+        });
+    }
+    if ma.bay_count_x == 0 || ma.story_or_segment_count_y == 0 || ma.bay_count_z == 0 {
+        return Err(SiteError::OutOfBounds {
+            field: format!("{}.modular_assembly", s.id),
+            reason: "bay_count_x, story_or_segment_count_y, and bay_count_z must be >= 1"
+                .to_string(),
+        });
+    }
+
+    // Architectural roles MUST use strict uniform isotropic scaling (never non-uniform slab distortion!).
+    if s.role.requires_uniform_scale() && s.scale_policy != ScalePolicy::Uniform {
+        return Err(SiteError::OutOfBounds {
+            field: format!("{}.scale_policy", s.id),
+            reason: format!(
+                "architectural role {:?} forbids non-uniform {:?}; use ScalePolicy::Uniform with modular stacking",
+                s.role, s.scale_policy
+            ),
+        });
+    }
+
+    let min_s = s.scale_xyz[0].min(s.scale_xyz[1]).min(s.scale_xyz[2]);
+    let max_s = s.scale_xyz[0].max(s.scale_xyz[1]).max(s.scale_xyz[2]);
+    let ratio = max_s / min_s;
+
+    if s.scale_policy == ScalePolicy::Uniform {
+        if ratio > V07_UNIFORM_SCALE_RATIO_MAX {
+            return Err(SiteError::OutOfBounds {
+                field: format!("{}.scale_xyz", s.id),
+                reason: format!(
+                    "undeclared non-uniform XYZ stretch [{:.3}, {:.3}, {:.3}] (ratio {:.3} > {:.3}); achieve monumental volume via modular stacking/bays",
+                    s.scale_xyz[0],
+                    s.scale_xyz[1],
+                    s.scale_xyz[2],
+                    ratio,
+                    V07_UNIFORM_SCALE_RATIO_MAX
+                ),
+            });
+        }
+        if (s.scale_xyz[0] - ma.uniform_scale).abs() > 1e-3 {
+            return Err(SiteError::OutOfBounds {
+                field: format!("{}.modular_assembly.uniform_scale", s.id),
+                reason: format!(
+                    "scale_xyz[0] {:.3} disagrees with modular_assembly.uniform_scale {:.3}",
+                    s.scale_xyz[0], ma.uniform_scale
+                ),
+            });
+        }
+        if s.role.requires_uniform_scale()
+            && !(V07_MIN_UNIFORM_ARCHITECTURAL_SCALE..=V07_MAX_UNIFORM_ARCHITECTURAL_SCALE)
+                .contains(&ma.uniform_scale)
+        {
+            return Err(SiteError::OutOfBounds {
+                field: format!("{}.scale_xyz", s.id),
+                reason: format!(
+                    "uniform architectural scale {:.3} outside [{:.2}, {:.2}]",
+                    ma.uniform_scale,
+                    V07_MIN_UNIFORM_ARCHITECTURAL_SCALE,
+                    V07_MAX_UNIFORM_ARCHITECTURAL_SCALE
+                ),
+            });
+        }
+    }
+
+    // Guard against hidden implicit box-stretching when native asset bounds are known!
+    if let Some([nx, ny, nz]) = ma.native_asset_bounds_m {
+        if !nx.is_finite() || !ny.is_finite() || !nz.is_finite() || nx <= 0.0 || ny <= 0.0 || nz <= 0.0 {
+            return Err(SiteError::OutOfBounds {
+                field: format!("{}.modular_assembly.native_asset_bounds_m", s.id),
+                reason: "native_asset_bounds_m must be finite and positive".to_string(),
+            });
+        }
+        if s.role.requires_uniform_scale() {
+            let actual_h = q_to_meters(Q(s.top_y_q.0.saturating_sub(s.base_y_q.0)));
+            let cap_h = ny * ma.uniform_scale * f64::from(ma.story_or_segment_count_y);
+            if actual_h > cap_h * 1.05 + 0.05 {
+                return Err(SiteError::OutOfBounds {
+                    field: format!("{}.vertical_span", s.id),
+                    reason: format!(
+                        "implicit vertical box-stretch: height {:.2}m exceeds native {:.2}m * scale {:.2} * {} segments ({:.2}m)",
+                        actual_h, ny, ma.uniform_scale, ma.story_or_segment_count_y, cap_h
+                    ),
+                });
+            }
+            let bounds = BoundsXZ::from_points(&s.footprint_polygon)?;
+            let max_horiz = bounds.width_m().max(bounds.depth_m());
+            let max_module_span = (nx * f64::from(ma.bay_count_x))
+                .hypot(nz * f64::from(ma.bay_count_z))
+                * ma.uniform_scale;
+            if max_horiz > max_module_span * 1.05 + 0.25 {
+                return Err(SiteError::OutOfBounds {
+                    field: format!("{}.footprint_polygon", s.id),
+                    reason: format!(
+                        "implicit horizontal box-stretch: footprint span {:.2}m exceeds modular capacity {:.2}m",
+                        max_horiz, max_module_span
+                    ),
+                });
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn validate_locked_crown_identity<'a>(
+    s: &'a CitadelStructure,
+    seen_locked_landmark_ids: &mut BTreeSet<&'a str>,
+    seen_locked_glbs: &mut BTreeMap<&'a str, &'a str>,
+    verified_locked_landmarks: &mut BTreeSet<String>,
+) -> Result<(), SiteError> {
+    // Check if `s.asset_id` is one of the authoritative locked crown landmark GLBs (`L17`/`L18`/`L20`).
+    let matched_glb = AUTHORITATIVE_LOCKED_LANDMARKS
+        .iter()
+        .find(|&&(_, entry_id, _, _)| entry_id == s.asset_id);
+
+    if let Some(&(expected_lm_id, entry_id, _, _)) = matched_glb {
+        if let Some(&existing_owner) = seen_locked_glbs.get(entry_id) {
+            return Err(SiteError::OutOfBounds {
+                field: "locked_landmark_identity".to_string(),
+                reason: format!(
+                    "duplicate crown landmark GLB inflation: '{}' reused by '{}' (already locked to '{}')",
+                    entry_id, s.id, existing_owner
+                ),
+            });
+        }
+        seen_locked_glbs.insert(entry_id, s.id.as_str());
+
+        if s.landmark_id.as_deref() != Some(expected_lm_id)
+            || !s.locked_identity
+            || s.role != CitadelStructureRole::LockedLandmark
+        {
+            return Err(SiteError::OutOfBounds {
+                field: "locked_landmark_identity".to_string(),
+                reason: format!(
+                    "locked landmark GLB '{}' may only appear on locked {} landmark, not '{}' (role={:?}, landmark_id={:?}, locked={})",
+                    entry_id, expected_lm_id, s.id, s.role, s.landmark_id, s.locked_identity
+                ),
+            });
+        }
+    }
+
+    if let Some(lm_id) = s.landmark_id.as_deref() {
+        if !seen_locked_landmark_ids.insert(lm_id) {
+            return Err(SiteError::OutOfBounds {
+                field: "locked_landmark_identity".to_string(),
+                reason: format!("duplicate locked crown landmark identity '{}'", lm_id),
+            });
+        }
+        if let Some(&(_, expected_entry_id, _, _)) = AUTHORITATIVE_LOCKED_LANDMARKS
+            .iter()
+            .find(|&&(id, _, _, _)| id == lm_id)
+        {
+            if !s.locked_identity {
+                return Err(SiteError::OutOfBounds {
+                    field: "locked_landmark_identity".to_string(),
+                    reason: format!("landmark '{}' must keep locked_identity=true", lm_id),
+                });
+            }
+            if s.asset_id != expected_entry_id {
+                return Err(SiteError::OutOfBounds {
+                    field: "locked_landmark_identity".to_string(),
+                    reason: format!(
+                        "landmark '{}' asset_id '{}' drifted from locked '{}'",
+                        lm_id, s.asset_id, expected_entry_id
+                    ),
+                });
+            }
+            // Locked L17/L18/L20 must remain strict 1:1 true scale (`1.0x`, `1x1x1`) — zero scale inflation!
+            if (s.scale_xyz[0] - 1.0).abs() > 1e-3
+                || (s.scale_xyz[1] - 1.0).abs() > 1e-3
+                || (s.scale_xyz[2] - 1.0).abs() > 1e-3
+                || s.modular_assembly.bay_count_x != 1
+                || s.modular_assembly.story_or_segment_count_y != 1
+                || s.modular_assembly.bay_count_z != 1
+            {
+                return Err(SiteError::OutOfBounds {
+                    field: "locked_landmark_identity".to_string(),
+                    reason: format!(
+                        "locked landmark '{}' must remain true 1:1 scale (1.0x, 1x1x1), got scale {:?} and {}x{}x{}",
+                        lm_id,
+                        s.scale_xyz,
+                        s.modular_assembly.bay_count_x,
+                        s.modular_assembly.story_or_segment_count_y,
+                        s.modular_assembly.bay_count_z
+                    ),
+                });
+            }
+            verified_locked_landmarks.insert(lm_id.to_string());
+        }
+    } else if s.locked_identity {
+        return Err(SiteError::OutOfBounds {
+            field: "locked_landmark_identity".to_string(),
+            reason: format!(
+                "structure '{}' has locked_identity=true without a landmark_id",
+                s.id
+            ),
+        });
+    }
+
+    Ok(())
+}
+
+fn points_from_meters(id: &str, pts: &[[f64; 2]]) -> Result<Vec<PointQ>, SiteError> {
+    let mut out = Vec::with_capacity(pts.len());
+    for &[x, z] in pts {
+        out.push(PointQ::from_meters(x, z)?);
+    }
+    validate_polygon_q(id, &out)?;
+    Ok(out)
+}
+
+#[inline]
+fn point_on_segment_q(a: PointQ, b: PointQ, p: PointQ) -> bool {
+    p.x_q >= a.x_q.min(b.x_q)
+        && p.x_q <= a.x_q.max(b.x_q)
+        && p.z_q >= a.z_q.min(b.z_q)
+        && p.z_q <= a.z_q.max(b.z_q)
+}
+
+/// Exact doubled-coordinate integer point-in-polygon check (`px2 = 2 * x_q, pz2 = 2 * z_q`),
+/// allowing exact midpoint queries with zero rounding error.
+fn point_in_polygon_doubled_q(px2: i128, pz2: i128, poly: &[PointQ]) -> bool {
+    let n = poly.len();
+    if n < 3 {
+        return false;
+    }
+    let mut winding: i32 = 0;
+    for i in 0..n {
+        let ax2 = i128::from(poly[i].x_q.0) * 2;
+        let az2 = i128::from(poly[i].z_q.0) * 2;
+        let bx2 = i128::from(poly[(i + 1) % n].x_q.0) * 2;
+        let bz2 = i128::from(poly[(i + 1) % n].z_q.0) * 2;
+
+        let cross = (bx2 - ax2).checked_mul(pz2 - az2).and_then(|p1| {
+            (bz2 - az2)
+                .checked_mul(px2 - ax2)
+                .and_then(|p2| p1.checked_sub(p2))
+        });
+        let o: i8 = match cross {
+            Some(c) if c > 0 => 1,
+            Some(c) if c < 0 => -1,
+            Some(_) => 0,
+            None => {
+                // Fallback for extreme coordinates (> 10^14 m): use quantized midpoint.
+                let mid = PointQ::new(Q((px2 / 2) as i64), Q((pz2 / 2) as i64));
+                orient_2d_q(poly[i], poly[(i + 1) % n], mid)
+            }
+        };
+
+        if o == 0
+            && px2 >= ax2.min(bx2)
+            && px2 <= ax2.max(bx2)
+            && pz2 >= az2.min(bz2)
+            && pz2 <= az2.max(bz2)
+        {
+            return true;
+        }
+        if az2 <= pz2 {
+            if bz2 > pz2 && o > 0 {
+                winding += 1;
+            }
+        } else if bz2 <= pz2 && o < 0 {
+            winding -= 1;
+        }
+    }
+    winding != 0
+}
+
+fn compute_support_graph_digest(
+    sorted_structs: &[&CitadelStructure],
+    canonical_links: &[&SupportLink],
+) -> String {
+    let mut h = Sha256::new();
+    h.update(b"SEED_CITADEL_SUPPORT_V07\0");
+    h.update(&(sorted_structs.len() as u64).to_le_bytes());
+    for s in sorted_structs {
+        hash_str(&mut h, &s.id);
+        hash_str(&mut h, &s.asset_id);
+        h.update(&[s.role.code(), s.support_tier.rank(), u8::from(s.locked_identity)]);
+        if let Some(lm) = &s.landmark_id {
+            hash_str(&mut h, lm);
+        }
+        h.update(&s.base_y_q.0.to_le_bytes());
+        h.update(&s.top_y_q.0.to_le_bytes());
+        for &v in &s.scale_xyz {
+            h.update(&q_mm(v).to_le_bytes());
+        }
+        h.update(&s.modular_assembly.bay_count_x.to_le_bytes());
+        h.update(&s.modular_assembly.story_or_segment_count_y.to_le_bytes());
+        h.update(&s.modular_assembly.bay_count_z.to_le_bytes());
+        h.update(&(s.footprint_polygon.len() as u32).to_le_bytes());
+        for pt in &s.footprint_polygon {
+            h.update(&pt.x_q.0.to_le_bytes());
+            h.update(&pt.z_q.0.to_le_bytes());
+        }
+        h.update(&(s.bearing_polygon.len() as u32).to_le_bytes());
+        for pt in &s.bearing_polygon {
+            h.update(&pt.x_q.0.to_le_bytes());
+            h.update(&pt.z_q.0.to_le_bytes());
+        }
+        if let Some(aref) = &s.arcade_plinth_ref {
+            hash_str(&mut h, &aref.plinth_id);
+            h.update(&(aref.vault_bay_ids.len() as u32).to_le_bytes());
+        }
+    }
+    h.update(&(canonical_links.len() as u64).to_le_bytes());
+    for l in canonical_links {
+        h.update(&l.canonical_digest());
+    }
+    digest_to_hex(&h.finalize())
 }

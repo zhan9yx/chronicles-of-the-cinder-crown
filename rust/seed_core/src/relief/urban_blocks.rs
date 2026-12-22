@@ -25,10 +25,37 @@ use crate::relief::composition_spec::{
     UrbanBlockSpec, V06_GENERATOR_VERSION, V06_MAX_FRONTAGE_COVERAGE, V06_MIN_FRONTAGE_COVERAGE,
     VisualCorridorV06Spec,
 };
+use crate::relief::site_contract::{
+    BearingHit, BearingProbe, BearingSourceKind, SiteError, SiteSample, SiteSurface, SupportMode,
+    SurfaceClass, SurfaceLayer,
+};
 use crate::relief::types::{
-    MacroField, PARCEL_QUANT_STEP_Q, ProtectedVolume, ReliefError, Sha256, digest_to_hex,
+    MacroField, PARCEL_QUANT_STEP_Q, ProtectedVolume, Q, ReliefError, Sha256, digest_to_hex,
     meters_to_q, point_in_polygon_xz, point_to_segment_distance_2d, polygon_signed_area_xz,
     q_to_meters, quantize_step, validate_polygon_xz,
+};
+
+#[path = "urban_visibility.rs"]
+pub mod urban_visibility;
+
+pub use urban_visibility::{
+    BlankRetainingWallSegment, CameraProjection, CameraVisibilityMetrics,
+    CapitalCorridorSiteSurface, CitadelVisibilityVolume, ForegroundHillMound,
+    NeighborhoodVisibilityReport, OcclusionDiagnostic, OcclusionSample, SemanticClass,
+    SemanticDepthBuffer, UrbanVisibilityReport, V07_DEFAULT_CENTER_ROI_UV,
+    V07_FOREGROUND_OCCLUSION_END_M, V07_FOREGROUND_OCCLUSION_START_M,
+    V07_H3_BUILDING_AND_CITADEL_MIN_PCT, V07_H3_CITADEL_HEIGHT_MAX_PCT,
+    V07_H3_CITADEL_HEIGHT_MIN_PCT, V07_H3_CROWN_VISIBILITY_MIN_PCT, V07_H3_MAX_BLANK_WALL_PCT,
+    V07_H3_MIN_DEPTH_LAYERS, V07_H3_ROOF_AREA_MIN_PCT, V07_KEY_STREET_FRONTAGE_MIN_01,
+    V07_NEIGHBORHOOD_PASS_RATE_MIN_01, V07_NEIGHBORHOOD_TARGET_RATIO_01,
+    V07_ROWHOUSE_CLEAR_SPACING_MAX_M, V07_ROWHOUSE_CLEAR_SPACING_MIN_M,
+    V07_VISIBILITY_PROTO_HEIGHT, V07_VISIBILITY_PROTO_WIDTH, V07_VISIBILITY_VERIFY_HEIGHT,
+    V07_VISIBILITY_VERIFY_WIDTH, ViewConstraint, VisibilityMitigationAction,
+    VisibilityMitigationKind, VisibilityResolution, VisibilitySceneContext, VisibilityTargets,
+    build_citadel_visibility_volumes, build_h3_observation_neighborhood,
+    compute_true_visible_roof_depth_tiers, diagnose_foreground_occlusion,
+    evaluate_blocks_visibility, evaluate_camera_visibility, optimize_visible_blocks,
+    optimize_visible_blocks_with_context,
 };
 
 // ---------------------------------------------------------------------------
@@ -59,17 +86,14 @@ pub const V06_MAX_ORDINARY_STOREYS: u8 = 4;
 /// Maximum foundation plinth depth before excessive earthwork penalty spikes (`10.0 m`).
 pub const V06_MAX_PLINTH_DEPTH_M: f64 = 10.0;
 
+/// Maximum permitted hillside excavation cut depth before excessive cut rejection (`10.0 m`).
+pub const V07_MAX_CUT_DEPTH_M: f64 = 10.0;
+
 /// Maximum horizontal distance from a block perimeter edge to a fronted street edge (`12.0 m`).
 pub const V06_STREET_EDGE_FRONT_REACH_M: f64 = 12.0;
 
 /// Number of deterministic candidate layouts evaluated per block under objective `J`.
 pub const V06_CANDIDATES_PER_BLOCK: usize = 6;
-
-/// Minimum elevation rise between adjacent stacked roof depth tiers in H3 corridor clustering (m).
-const ROOF_TIER_MIN_ELEV_STEP_M: f64 = 6.5;
-
-/// Minimum camera-axis depth separation between adjacent stacked roof depth tiers (m).
-const ROOF_TIER_MIN_DEPTH_STEP_M: f64 = 45.0;
 
 /// Touch tolerance for wall-to-wall rowhouse shared party walls (`1 mm`).
 const OBB_OVERLAP_EPS_M: f64 = 1e-3;
@@ -374,7 +398,21 @@ pub struct SolvedBuildingEnvelope {
     pub terrace_step_index: u8,
     pub street_side: i8,
     pub entrance_to_street_m: f64,
+    /// Signed elevation delta `floor_y_m - natural_y_m` (v0.7 preserves sign: `> 0` fill/plinth
+    /// below floor, `< 0` hillside cut/excavation; never collapsed with `abs()`).
     pub foundation_depth_m: f64,
+    /// Explicit signed cut/fill delta `floor_y_m - natural_y_m` (`+` fill, `-` cut).
+    #[serde(default)]
+    pub signed_cut_fill_m: f64,
+    /// Non-negative fill / plinth support height `(floor_y_m - natural_y_m).max(0.0)`.
+    #[serde(default)]
+    pub fill_depth_m: f64,
+    /// Non-negative hillside cut / excavation depth `(natural_y_m - floor_y_m).max(0.0)`.
+    #[serde(default)]
+    pub cut_depth_m: f64,
+    /// Authoritative v0.7 structural bearing regime classified from signed cut/fill.
+    #[serde(default)]
+    pub support_mode: SupportMode,
     pub roof_palette: String,
     pub wall_palette: String,
 }
@@ -476,6 +514,8 @@ pub struct UrbanBlocksSolution {
     pub envelopes: Vec<BuildingEnvelopeSpec>,
     pub buildings: Vec<SolvedBuildingEnvelope>,
     pub metrics: UrbanBlocksMetrics,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visibility_report: Option<UrbanVisibilityReport>,
     pub digest: [u8; 32],
     pub digest_hex: String,
 }
@@ -485,7 +525,8 @@ pub struct UrbanBlocksSolution {
 // ---------------------------------------------------------------------------
 
 /// Solve continuous terraced hillside [`UrbanBlockSpec`]s into catalog-matched building
-/// envelopes and roof ribbons using Astra Section 7.2's deterministic multi-objective `J`.
+/// envelopes and roof ribbons using Astra Section 7.2's deterministic multi-objective `J`
+/// anchored to the authoritative [`CapitalCorridorSiteSurface`] (NEVER passing `terrain = None`).
 ///
 /// Exact `WP-060-L` signature: `solve_urban_blocks(spec, streets, catalog)`.
 pub fn solve_urban_blocks(
@@ -493,25 +534,62 @@ pub fn solve_urban_blocks(
     streets: &[StreetFrontageSpec],
     catalog: &[AssetEnvelopeSpec],
 ) -> Result<UrbanBlocksSolution, ReliefError> {
-    solve_urban_blocks_with_field(spec, streets, catalog, None)
+    let surface = CapitalCorridorSiteSurface::for_plan(spec, streets);
+    solve_urban_blocks_with_surface(spec, streets, catalog, &surface)
 }
 
-/// Convenience entry point solving the `urban_blocks` directly from a [`CompositionSpec`].
+/// Convenience entry point solving the `urban_blocks` directly from a [`CompositionSpec`]
+/// anchored to the authoritative [`CapitalCorridorSiteSurface`].
 pub fn solve_composition_urban_blocks(
     comp: &CompositionSpec,
     world_seed: u64,
 ) -> Result<UrbanBlocksSolution, ReliefError> {
     let plan = UrbanBlocksPlan::from_composition_spec(comp, world_seed);
-    solve_urban_blocks_with_field(&plan, &comp.street_frontages, &comp.asset_envelopes, None)
+    let surface = CapitalCorridorSiteSurface::for_plan(&plan, &comp.street_frontages);
+    solve_urban_blocks_with_surface(&plan, &comp.street_frontages, &comp.asset_envelopes, &surface)
+}
+
+/// Solve continuous terraced hillside urban blocks anchored to a unified v0.7 [`SiteSurface`]
+/// (`Natural S0` + `Engineered S1`) with signed cut/fill preservation and true depth-buffer
+/// roof-tier visibility evaluation.
+pub fn solve_urban_blocks_with_surface(
+    spec: &UrbanBlocksPlan,
+    streets: &[StreetFrontageSpec],
+    catalog: &[AssetEnvelopeSpec],
+    surface: &dyn SiteSurface,
+) -> Result<UrbanBlocksSolution, ReliefError> {
+    solve_urban_blocks_with_options(spec, streets, catalog, None, Some(surface), 0.0, 0.66)
 }
 
 /// Solve continuous terraced hillside urban blocks with an optional real [`MacroField`] for
-/// terrain elevation & foundation earthwork (`E`) queries.
+/// terrain elevation & signed cut/fill foundation earthwork (`E`) queries.
+/// When `field` is `None`, automatically falls back to [`CapitalCorridorSiteSurface`] so real
+/// terrain elevations are always consulted.
 pub fn solve_urban_blocks_with_field(
     spec: &UrbanBlocksPlan,
     streets: &[StreetFrontageSpec],
     catalog: &[AssetEnvelopeSpec],
     field: Option<&dyn MacroField>,
+) -> Result<UrbanBlocksSolution, ReliefError> {
+    if field.is_some() {
+        solve_urban_blocks_with_options(spec, streets, catalog, field, None, 0.0, 0.66)
+    } else {
+        let surface = CapitalCorridorSiteSurface::for_plan(spec, streets);
+        solve_urban_blocks_with_options(spec, streets, catalog, None, Some(&surface), 0.0, 0.66)
+    }
+}
+
+/// Internal unified solver entry point supporting both v0.6 backward-compatible solving and
+/// v0.7 `optimize_visible_blocks` (`0.5-3.0 m` clear spacing + steep pitched roof geometry).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn solve_urban_blocks_with_options(
+    spec: &UrbanBlocksPlan,
+    streets: &[StreetFrontageSpec],
+    catalog: &[AssetEnvelopeSpec],
+    field: Option<&dyn MacroField>,
+    surface: Option<&dyn SiteSurface>,
+    v07_rowhouse_gap_override_m: f64,
+    roof_eave_ratio: f64,
 ) -> Result<UrbanBlocksSolution, ReliefError> {
     spec.validate_structure()?;
     if catalog.is_empty() {
@@ -588,6 +666,22 @@ pub fn solve_urban_blocks_with_field(
         }
     }
 
+    let default_corridor_surface = if surface.is_none() && field.is_none() {
+        Some(CapitalCorridorSiteSurface::for_plan(&canonical, &all_streets))
+    } else {
+        None
+    };
+    let active_surface: Option<&dyn SiteSurface> = surface
+        .or_else(|| default_corridor_surface.as_ref().map(|s| s as &dyn SiteSurface));
+    let macro_adapter = field.map(|f| MacroFieldSiteSurfaceAdapter { field: f });
+    let visibility_surface: &dyn SiteSurface = if let Some(s) = active_surface {
+        s
+    } else if let Some(ref ma) = macro_adapter {
+        ma
+    } else {
+        unreachable!("either active_surface or macro_adapter is always present")
+    };
+
     let mut global_obbs: Vec<Obb2D> = Vec::new();
     let mut solved_blocks: Vec<SolvedUrbanBlock> = Vec::with_capacity(canonical.urban_blocks.len());
 
@@ -601,6 +695,9 @@ pub fn solve_urban_blocks_with_field(
             &catalog_map,
             &global_obbs,
             field,
+            active_surface,
+            v07_rowhouse_gap_override_m,
+            roof_eave_ratio,
         );
         for b in &solved.buildings {
             if let Some(obb) = Obb2D::from_quad(&b.envelope.footprint_xz) {
@@ -629,6 +726,7 @@ pub fn solve_urban_blocks_with_field(
         &canonical.visual_corridors,
         &canonical.protected_volumes,
         &catalog_map,
+        visibility_surface,
     );
 
     let mut solution = UrbanBlocksSolution {
@@ -640,6 +738,7 @@ pub fn solve_urban_blocks_with_field(
         envelopes: all_envelopes,
         buildings: all_buildings,
         metrics,
+        visibility_report: None,
         digest: [0u8; 32],
         digest_hex: String::new(),
     };
@@ -1024,6 +1123,9 @@ fn solve_single_block(
     catalog_map: &BTreeMap<String, AssetEnvelopeSpec>,
     global_obbs: &[Obb2D],
     field: Option<&dyn MacroField>,
+    surface: Option<&dyn SiteSurface>,
+    v07_rowhouse_gap_override_m: f64,
+    roof_eave_ratio: f64,
 ) -> SolvedUrbanBlock {
     let block_edges = identify_block_street_edges(block, street_geoms, street_idx_by_id);
     let block_bounds = poly_bounds_xz(&block.polygon_xz);
@@ -1061,6 +1163,9 @@ fn solve_single_block(
             catalog_map,
             global_obbs,
             field,
+            surface,
+            v07_rowhouse_gap_override_m,
+            roof_eave_ratio,
         );
 
         let (score, unassigned_void_m2, block_cov_01, roof_cov_01) = evaluate_block_candidate(
@@ -1333,10 +1438,14 @@ fn generate_block_candidate(
     catalog_map: &BTreeMap<String, AssetEnvelopeSpec>,
     global_obbs: &[Obb2D],
     field: Option<&dyn MacroField>,
+    surface: Option<&dyn SiteSurface>,
+    v07_rowhouse_gap_override_m: f64,
+    roof_eave_ratio: f64,
 ) -> (Vec<SolvedBuildingEnvelope>, Option<Vec<[f64; 2]>>, f64) {
     let mut placed: Vec<SolvedBuildingEnvelope> = Vec::new();
     let mut local_obbs: Vec<Obb2D> = Vec::new();
     let mut seq: usize = 0;
+    let clamped_eave_ratio = roof_eave_ratio.clamp(0.55, 0.78);
 
     // 1. Preserve explicit authored anchor envelopes first (with exact catalog bounds).
     for anc in &block.anchor_envelopes {
@@ -1354,7 +1463,7 @@ fn generate_block_candidate(
                     }
                 }
                 adj_anc.ridge_y_m = adj_anc.floor_y_m + height_m;
-                adj_anc.eave_y_m = adj_anc.floor_y_m + height_m * 0.72;
+                adj_anc.eave_y_m = adj_anc.floor_y_m + height_m * clamped_eave_ratio;
 
                 let road_ok = !obb_encroaches_any_street(&obb, street_geoms);
                 let overlap_ok = !obb_overlaps_any(&obb, global_obbs)
@@ -1381,14 +1490,17 @@ fn generate_block_candidate(
                             (ed, if side >= 0.0 { 1 } else { -1 })
                         })
                         .unwrap_or((1.0, 1));
-                    let nat_y = sample_hillside_y(
+                    let (nat_y, _eng_y) = sample_terrain_heights(
                         obb.center[0],
                         obb.center[1],
                         block,
                         block_bounds,
                         None,
                         field,
+                        surface,
                     );
+                    let (signed_cut_fill_m, fill_depth_m, cut_depth_m, support_mode) =
+                        classify_signed_foundation(adj_anc.floor_y_m, nat_y);
                     local_obbs.push(obb);
                     placed.push(SolvedBuildingEnvelope {
                         envelope: adj_anc,
@@ -1405,7 +1517,11 @@ fn generate_block_candidate(
                         terrace_step_index: 0,
                         street_side: st_side,
                         entrance_to_street_m: st_dist,
-                        foundation_depth_m: (anc.floor_y_m - nat_y).abs(),
+                        foundation_depth_m: signed_cut_fill_m,
+                        signed_cut_fill_m,
+                        fill_depth_m,
+                        cut_depth_m,
+                        support_mode,
                         roof_palette: block.roof_palette.clone(),
                         wall_palette: block.wall_palette.clone(),
                     });
@@ -1421,7 +1537,14 @@ fn generate_block_candidate(
     }
 
     let side_gap = if block.is_rowhouse_block {
-        V06_ROWHOUSE_SIDE_GAP_M
+        if v07_rowhouse_gap_override_m > 1e-6 {
+            v07_rowhouse_gap_override_m.clamp(
+                V07_ROWHOUSE_CLEAR_SPACING_MIN_M,
+                V07_ROWHOUSE_CLEAR_SPACING_MAX_M,
+            )
+        } else {
+            V06_ROWHOUSE_SIDE_GAP_M
+        }
     } else {
         block
             .side_gap_m
@@ -1477,15 +1600,19 @@ fn generate_block_candidate(
         let mut edge_covered_m = 0.0_f64;
         let mut buildings_on_edge = 0usize;
 
-        // Insert periodic stepped pedestrian stair-alleys (~6 m wide) between contiguous wall-to-wall
-        // rowhouse clusters (3-4 houses = ~36-46 m at side_gap = 0.0 m) so every core street achieves
-        // honest 74%-86% all-sides facade coverage while preserving courtyard access.
+        // Insert periodic stepped pedestrian stair-alleys between contiguous rowhouse clusters
+        // (3-4 houses = ~36-46 m) so every core street achieves >= 70% continuous facade coverage
+        // (and 72%-88% in v0.6) while preserving explicit pedestrian alleyways and courtyard access.
         let alley_trigger_m = if block.is_rowhouse_block {
             34.0 + ((seed_hash.wrapping_add(e_ord_idx as u64) % 3) as f64) * 5.0
         } else {
             f64::INFINITY
         };
-        let alley_width_m = 6.5_f64;
+        let alley_width_m = if v07_rowhouse_gap_override_m > 1e-6 {
+            4.0_f64
+        } else {
+            6.5_f64
+        };
 
         let mut step_guard = 0usize;
         while cursor_u + 7.5 <= max_u + 1e-6 && step_guard < 64 {
@@ -1556,13 +1683,21 @@ fn generate_block_candidate(
                     continue;
                 }
 
-                // Compute doorstep-aligned hillside floor elevation.
+                // Compute doorstep-aligned hillside floor elevation against real SiteSurface / MacroField.
                 let front_mid = [
                     edge.p0[0] + edge.tan[0] * center_u + edge.inward[0] * 0.15,
                     edge.p0[1] + edge.tan[1] * center_u + edge.inward[1] * 0.15,
                 ];
                 let (ent_dist, _, _, st_side_f, _, street_y) = sg.project_point(front_mid);
-                let nat_y = sample_hillside_y(cx, cz, block, block_bounds, Some(street_y), field);
+                let (nat_y, eng_y) = sample_terrain_heights(
+                    cx,
+                    cz,
+                    block,
+                    block_bounds,
+                    Some(street_y),
+                    field,
+                    surface,
+                );
                 let preferred_y = (street_y + 0.25 + strat.elev_step_bias_m)
                     .clamp(block.elevation_band_m[0], block.elevation_band_m[1]);
                 let mut floor_y = quantize_elev_m(preferred_y);
@@ -1581,15 +1716,18 @@ fn generate_block_candidate(
                 }
 
                 let ridge_y = floor_y + cand.height_m;
-                let eave_y = floor_y + cand.height_m * 0.70;
+                let eave_y = floor_y + cand.height_m * clamped_eave_ratio;
 
                 if obb_intrudes_protected(&obb, floor_y, ridge_y, &plan.protected_volumes) {
                     continue;
                 }
 
-                // Foundation depth guard (`<= 10 m`).
-                let foundation_depth_m = (floor_y - nat_y).abs();
-                if foundation_depth_m > V06_MAX_PLINTH_DEPTH_M {
+                // Preserve signed cut/fill relative to natural S0 terrain (positive fill, negative cut),
+                // and guard engineered plinth/cut depth separately without collapsing sign with `abs()`.
+                let (signed_cut_fill_m, fill_depth_m, cut_depth_m, support_mode) =
+                    classify_signed_foundation(floor_y, nat_y);
+                let eng_delta_m = floor_y - eng_y;
+                if eng_delta_m > V06_MAX_PLINTH_DEPTH_M || -eng_delta_m > V07_MAX_CUT_DEPTH_M {
                     continue;
                 }
 
@@ -1641,7 +1779,11 @@ fn generate_block_candidate(
                     terrace_step_index: 0,
                     street_side: st_side,
                     entrance_to_street_m: ent_dist,
-                    foundation_depth_m,
+                    foundation_depth_m: signed_cut_fill_m,
+                    signed_cut_fill_m,
+                    fill_depth_m,
+                    cut_depth_m,
+                    support_mode,
                     roof_palette: block.roof_palette.clone(),
                     wall_palette: block.wall_palette.clone(),
                 });
@@ -1670,17 +1812,47 @@ fn generate_block_candidate(
     let span_z = max_z - min_z;
     let block_area_m2 = (span_x * span_z).max(1.0);
 
-    // Reserve a planned civic courtyard pocket centered inside the block (clamped <= 220 m^2
+    // Determine which perimeter sides face streets before placing the interior courtyard pocket
+    // so single-street hillside blocks shift their planned courtyard cleanly away from the
+    // streetwall rather than colliding with the front-row shophouses!
+    let mut has_west_street = false;
+    let mut has_east_street = false;
+    let mut has_north_street = false;
+    let mut has_south_street = false;
+    for edge in block_edges {
+        if edge.outward[0] < -0.6 {
+            has_west_street = true;
+        } else if edge.outward[0] > 0.6 {
+            has_east_street = true;
+        } else if edge.outward[1] < -0.6 {
+            has_north_street = true;
+        } else if edge.outward[1] > 0.6 {
+            has_south_street = true;
+        }
+    }
+
+    // Reserve a planned civic courtyard pocket inside the block (clamped <= 190 m^2
     // so it reads as an intimate courtyard garden rather than a parking lot!).
     let (courtyard_poly, courtyard_obb, courtyard_area_m2) = if block.courtyard_ratio > 0.05
         && span_x >= 32.0
         && span_z >= 26.0
     {
         let desired_area = (block_area_m2 * f64::from(block.courtyard_ratio)).min(190.0);
-        let cw = desired_area.sqrt().clamp(9.0, (span_x - 20.0).max(9.0));
-        let cd = (desired_area / cw).clamp(6.5, (span_z - 18.5).max(6.5));
+        let cw = desired_area.sqrt().clamp(8.5, (span_x - 20.0).max(8.5));
+        let max_cd = if has_north_street && has_south_street {
+            (span_z - 21.0).max(6.0)
+        } else {
+            (span_z - 14.5).max(6.0)
+        };
+        let cd = (desired_area / cw).clamp(6.0, max_cd);
         let cx = 0.5 * (min_x + max_x);
-        let cz = 0.5 * (min_z + max_z);
+        let cz = if has_south_street && !has_north_street {
+            min_z + 0.5 * cd + 2.5
+        } else if has_north_street && !has_south_street {
+            max_z - 0.5 * cd - 2.5
+        } else {
+            0.5 * (min_z + max_z)
+        };
         let c_obb = Obb2D::new([cx, cz], [1.0, 0.0], [0.0, -1.0], cw, cd);
         if obb_inside_polygon(&c_obb, &block.polygon_xz, -0.5)
             && !obb_overlaps_any(&c_obb, &local_obbs)
@@ -1716,24 +1888,6 @@ fn generate_block_candidate(
         ribbon_pool = low_profile_pool.clone();
     }
 
-    // Compute side-aware interior margins so single-street hillside blocks fill their uphill/downhill
-    // rear ribbon cleanly without leaving giant empty backyards, while street-fronted sides keep room
-    // for the perimeter streetwall.
-    let mut has_west_street = false;
-    let mut has_east_street = false;
-    let mut has_north_street = false;
-    let mut has_south_street = false;
-    for edge in block_edges {
-        if edge.outward[0] < -0.6 {
-            has_west_street = true;
-        } else if edge.outward[0] > 0.6 {
-            has_east_street = true;
-        } else if edge.outward[1] < -0.6 {
-            has_north_street = true;
-        } else if edge.outward[1] > 0.6 {
-            has_south_street = true;
-        }
-    }
     let margin_west = if has_west_street { 12.0 } else { 1.5 };
     let margin_east = if has_east_street { 12.0 } else { 1.5 };
     let margin_north = if has_north_street { 11.5 } else { 1.5 };
@@ -1787,8 +1941,9 @@ fn generate_block_candidate(
                         continue;
                     }
 
-                    let nat_y = sample_hillside_y(cx, cz, block, block_bounds, None, field);
-                    let stepped_target_y = (nat_y + f64::from(row_idx) * 0.5 + strat.elev_step_bias_m)
+                    let (nat_y, eng_y) =
+                        sample_terrain_heights(cx, cz, block, block_bounds, None, field, surface);
+                    let stepped_target_y = (eng_y + f64::from(row_idx) * 0.5 + strat.elev_step_bias_m)
                         .clamp(block.elevation_band_m[0], block.elevation_band_m[1]);
                     let mut floor_y = quantize_elev_m(stepped_target_y);
 
@@ -1806,12 +1961,14 @@ fn generate_block_candidate(
                     }
 
                     let ridge_y = floor_y + cand.height_m;
-                    let eave_y = floor_y + cand.height_m * 0.70;
+                    let eave_y = floor_y + cand.height_m * clamped_eave_ratio;
                     if obb_intrudes_protected(&obb, floor_y, ridge_y, &plan.protected_volumes) {
                         continue;
                     }
-                    let foundation_depth_m = (floor_y - nat_y).abs();
-                    if foundation_depth_m > V06_MAX_PLINTH_DEPTH_M {
+                    let (signed_cut_fill_m, fill_depth_m, cut_depth_m, support_mode) =
+                        classify_signed_foundation(floor_y, nat_y);
+                    let eng_delta_m = floor_y - eng_y;
+                    if eng_delta_m > V06_MAX_PLINTH_DEPTH_M || -eng_delta_m > V07_MAX_CUT_DEPTH_M {
                         continue;
                     }
 
@@ -1864,17 +2021,16 @@ fn generate_block_candidate(
                         terrace_step_index: row_idx,
                         street_side: nearest_st.as_ref().map(|(_, _, s)| *s).unwrap_or(1),
                         entrance_to_street_m: nearest_st.as_ref().map(|(_, d, _)| *d).unwrap_or(12.0),
-                        foundation_depth_m,
+                        foundation_depth_m: signed_cut_fill_m,
+                        signed_cut_fill_m,
+                        fill_depth_m,
+                        cut_depth_m,
+                        support_mode,
                         roof_palette: block.roof_palette.clone(),
                         wall_palette: block.wall_palette.clone(),
                     });
 
-                    let ribbon_gap = if block.is_rowhouse_block {
-                        0.0
-                    } else {
-                        side_gap
-                    };
-                    cur_x += cand.facade_w + ribbon_gap;
+                    cur_x += cand.facade_w + side_gap;
                     row_slot += 1;
                     placed_interior = true;
                     break;
@@ -2049,20 +2205,26 @@ fn evaluate_block_candidate(
         0.0
     };
 
-    // 6. E: Excessive cut/fill & unreasonable foundation depth.
+    // 6. E: Asymmetric signed cut/fill earthwork & deep foundation penalty.
     let e = if buildings.is_empty() {
         1.0
     } else {
         buildings
             .iter()
             .map(|b| {
-                let base = (b.foundation_depth_m / 4.0).clamp(0.0, 2.5);
-                let cliff_pen = if b.foundation_depth_m > V06_MAX_PLINTH_DEPTH_M {
-                    5.0 * (b.foundation_depth_m - V06_MAX_PLINTH_DEPTH_M)
+                let fill_cost = (b.fill_depth_m / 4.0).clamp(0.0, 2.5);
+                let cut_cost = (b.cut_depth_m / 3.2).clamp(0.0, 3.0);
+                let cliff_pen = if b.fill_depth_m > V06_MAX_PLINTH_DEPTH_M {
+                    5.0 * (b.fill_depth_m - V06_MAX_PLINTH_DEPTH_M)
                 } else {
                     0.0
                 };
-                base + cliff_pen
+                let cut_pen = if b.cut_depth_m > V07_MAX_CUT_DEPTH_M {
+                    5.5 * (b.cut_depth_m - V07_MAX_CUT_DEPTH_M)
+                } else {
+                    0.0
+                };
+                fill_cost + cut_cost + cliff_pen + cut_pen
             })
             .sum::<f64>()
             / (buildings.len() as f64)
@@ -2103,6 +2265,7 @@ fn evaluate_block_candidate(
 // Global Honest Metrics & H3 Roof-Sea Depth Tier Verification
 // ---------------------------------------------------------------------------
 
+#[allow(clippy::too_many_arguments)]
 fn compute_urban_blocks_metrics(
     blocks: &[SolvedUrbanBlock],
     buildings: &[SolvedBuildingEnvelope],
@@ -2111,6 +2274,7 @@ fn compute_urban_blocks_metrics(
     visual_corridors: &[VisualCorridorV06Spec],
     protected_volumes: &[ProtectedVolume],
     catalog_map: &BTreeMap<String, AssetEnvelopeSpec>,
+    visibility_surface: &dyn SiteSurface,
 ) -> UrbanBlocksMetrics {
     let mut anchor_count = 0usize;
     let mut corner_shop_count = 0usize;
@@ -2292,7 +2456,11 @@ fn compute_urban_blocks_metrics(
         .map(|b| b.unassigned_void_area_m2)
         .fold(0.0_f64, f64::max);
 
-    let roof_depth_tiers = compute_stacked_roof_depth_tiers(buildings, visual_corridors);
+    let roof_depth_tiers = compute_true_visible_roof_depth_tiers(
+        buildings,
+        visual_corridors,
+        visibility_surface,
+    );
     let stacked_roof_depth_tiers = roof_depth_tiers.len();
 
     let ridge_contour_alignment_mean_01 = if buildings.is_empty() {
@@ -2386,115 +2554,66 @@ where
     }
 }
 
-/// Cluster real solved building roofs along the H3 -> Acropolis viewing corridor into stacked,
-/// ascending depth tiers (proving `>= 4` real terraced roof layers, NEVER counting empty walls!).
-fn compute_stacked_roof_depth_tiers(
-    buildings: &[SolvedBuildingEnvelope],
-    visual_corridors: &[VisualCorridorV06Spec],
-) -> Vec<RoofDepthTierSummary> {
-    // Use H3 -> L18/Acropolis corridor if present; otherwise canonical H3 vantage.
-    let (cam, look, hfov_deg) = visual_corridors
-        .iter()
-        .find(|c| c.id.contains("h3"))
-        .map(|c| (c.camera_xyz, c.look_at_xyz, (c.fov_deg * 1.45).min(115.0)))
-        .unwrap_or(([-184.0, 60.12, -584.0], [250.0, 155.0, -1150.0], 104.0));
+/// Lightweight [`SiteSurface`] adapter wrapping a caller-supplied [`MacroField`] so
+/// `solve_urban_blocks_with_field` also feeds real terrain into the true 3D depth-buffer solver.
+struct MacroFieldSiteSurfaceAdapter<'a> {
+    field: &'a dyn MacroField,
+}
 
-    let dx = look[0] - cam[0];
-    let dz = look[2] - cam[2];
-    let dist_len = (dx * dx + dz * dz).sqrt().max(1.0);
-    let ux = dx / dist_len;
-    let uz = dz / dist_len;
-    let half_tan = (0.5 * hfov_deg).to_radians().tan();
-
-    let mut samples: Vec<(f64, f64)> = Vec::new(); // (depth_along_ray_m, ridge_y_m)
-    for b in buildings {
-        let Some(obb) = Obb2D::from_quad(&b.envelope.footprint_xz) else {
-            continue;
-        };
-        let vx = obb.center[0] - cam[0];
-        let vz = obb.center[1] - cam[2];
-        let depth = vx * ux + vz * uz;
-        if depth <= 10.0 {
-            continue;
-        }
-        let lat = (vx * (-uz) + vz * ux).abs();
-        if lat <= depth * half_tan + 25.0 {
-            samples.push((depth, b.envelope.ridge_y_m));
-        }
+impl<'a> SiteSurface for MacroFieldSiteSurfaceAdapter<'a> {
+    fn sample(&self, x_q: Q, z_q: Q, _layer: SurfaceLayer) -> Result<SiteSample, SiteError> {
+        let x = q_to_meters(x_q);
+        let z = q_to_meters(z_q);
+        let s = self.field.sample_macro(x, z);
+        let y_q = meters_to_q(s.elevation)?;
+        Ok(SiteSample {
+            natural_y_q: y_q,
+            engineered_y_q: y_q,
+            normal: [0.0, 1.0, 0.0],
+            slope: s.slope_2m.max(0.0),
+            curvature: 0.0,
+            moisture: s.wetness.clamp(0.0, 1.0),
+            road_distance_m: 100.0,
+            shore_distance_m: s.elevation as f32,
+            material: SurfaceClass::Limestone,
+            owner_id: 1,
+            revision: 1,
+        })
     }
 
-    if samples.is_empty() {
-        return Vec::new();
+    fn bearing_below(&self, probe: BearingProbe) -> Result<BearingHit, SiteError> {
+        probe.validate()?;
+        let s = self.sample(probe.x_q, probe.z_q, probe.layer)?;
+        Ok(BearingHit {
+            y_q: s.engineered_y_q,
+            normal: s.normal,
+            material: s.material,
+            hit_source: BearingSourceKind::NaturalColumn,
+            layer: probe.layer,
+            owner_id: 1,
+            span_index: 0,
+            solid_thickness_q: Q(12_000),
+            clearance_above_q: Q::MAX,
+            revision: 1,
+        })
     }
-    samples.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+}
 
-    // Group into monotone ascending stacked depth bands (each band requires >= 45 m depth
-    // separation AND >= 6.5 m mean ridge elevation step above the preceding foreground band).
-    let mut raw_bands: Vec<Vec<(f64, f64)>> = Vec::new();
-    for (d, r) in samples {
-        let start_new = match raw_bands.last() {
-            None => true,
-            Some(cur) => {
-                let mean_d = cur.iter().map(|x| x.0).sum::<f64>() / (cur.len() as f64);
-                let mean_r = cur.iter().map(|x| x.1).sum::<f64>() / (cur.len() as f64);
-                d >= mean_d + ROOF_TIER_MIN_DEPTH_STEP_M
-                    && r >= mean_r + ROOF_TIER_MIN_ELEV_STEP_M
-            }
-        };
-        if start_new {
-            raw_bands.push(vec![(d, r)]);
-        } else if let Some(last) = raw_bands.last_mut() {
-            last.push((d, r));
-        }
-    }
-
-    // Filter out tiny outlier bands and merge any consecutive bands whose mean ridge elevation
-    // does not rise by at least 6.0 m so every reported tier is a genuine ascending roof layer.
-    let mut merged_bands: Vec<Vec<(f64, f64)>> = Vec::new();
-    for band in raw_bands {
-        if band.len() < 4 {
-            continue;
-        }
-        let cur_mean_r = band.iter().map(|x| x.1).sum::<f64>() / (band.len() as f64);
-        let cur_mean_d = band.iter().map(|x| x.0).sum::<f64>() / (band.len() as f64);
-        let should_merge = match merged_bands.last() {
-            None => false,
-            Some(prev) => {
-                let prev_mean_r = prev.iter().map(|x| x.1).sum::<f64>() / (prev.len() as f64);
-                let prev_mean_d = prev.iter().map(|x| x.0).sum::<f64>() / (prev.len() as f64);
-                cur_mean_r < prev_mean_r + 6.0 || cur_mean_d < prev_mean_d + ROOF_TIER_MIN_DEPTH_STEP_M
-            }
-        };
-        if should_merge {
-            if let Some(prev) = merged_bands.last_mut() {
-                prev.extend(band);
-            }
-        } else {
-            merged_bands.push(band);
-        }
-    }
-
-    let mut tiers = Vec::new();
-    for band in merged_bands {
-        let n = band.len() as f64;
-        let min_d = band.iter().map(|x| x.0).fold(f64::INFINITY, f64::min);
-        let max_d = band.iter().map(|x| x.0).fold(f64::NEG_INFINITY, f64::max);
-        let mean_d = band.iter().map(|x| x.0).sum::<f64>() / n;
-        let min_r = band.iter().map(|x| x.1).fold(f64::INFINITY, f64::min);
-        let max_r = band.iter().map(|x| x.1).fold(f64::NEG_INFINITY, f64::max);
-        let mean_r = band.iter().map(|x| x.1).sum::<f64>() / n;
-        tiers.push(RoofDepthTierSummary {
-            tier_index: tiers.len(),
-            min_depth_m: min_d,
-            max_depth_m: max_d,
-            mean_depth_m: mean_d,
-            min_ridge_y_m: min_r,
-            max_ridge_y_m: max_r,
-            mean_ridge_y_m: mean_r,
-            building_count: band.len(),
-        });
-    }
-    tiers
+fn classify_signed_foundation(floor_y: f64, nat_y: f64) -> (f64, f64, f64, SupportMode) {
+    let signed_delta = floor_y - nat_y;
+    let fill_m = signed_delta.max(0.0);
+    let cut_m = (-signed_delta).max(0.0);
+    let mode = if signed_delta >= 0.0 {
+        let drop_q = meters_to_q(fill_m).unwrap_or(Q::ZERO);
+        SupportMode::classify_drop_q(drop_q)
+    } else if cut_m <= 0.25 {
+        SupportMode::EmbeddedFooting
+    } else if cut_m <= 3.0 {
+        SupportMode::SegmentedRetaining
+    } else {
+        SupportMode::SemiBasement
+    };
+    (signed_delta, fill_m, cut_m, mode)
 }
 
 // ---------------------------------------------------------------------------
@@ -2530,6 +2649,7 @@ fn compute_solution_digest(sol: &UrbanBlocksSolution) -> [u8; 32] {
         hash_f64(&mut h, b.envelope.floor_y_m);
         hash_f64(&mut h, b.envelope.eave_y_m);
         hash_f64(&mut h, b.envelope.ridge_y_m);
+        hash_f64(&mut h, b.signed_cut_fill_m);
         hash_f64(&mut h, b.yaw_deg);
         hash_f64(&mut h, b.uniform_scale);
         h.update(&[b.storeys, b.terrace_step_index]);
@@ -2594,16 +2714,28 @@ fn quantize_elev_m_floor(y: f64) -> f64 {
     (y * 8.0).floor() / 8.0
 }
 
-fn sample_hillside_y(
+fn sample_terrain_heights(
     x: f64,
     z: f64,
     block: &UrbanBlockSpec,
     bounds: (f64, f64, f64, f64),
     street_y_hint: Option<f64>,
     field: Option<&dyn MacroField>,
-) -> f64 {
+    surface: Option<&dyn SiteSurface>,
+) -> (f64, f64) {
+    if let Some(s) = surface {
+        if let (Ok(xq), Ok(zq)) = (meters_to_q(x), meters_to_q(z)) {
+            if let Ok(sample) = s.sample(xq, zq, SurfaceLayer::Engineered) {
+                return (
+                    q_to_meters(sample.natural_y_q),
+                    q_to_meters(sample.engineered_y_q),
+                );
+            }
+        }
+    }
     if let Some(f) = field {
-        return f.sample_macro(x, z).elevation;
+        let y = f.sample_macro(x, z).elevation;
+        return (y, y);
     }
     let (_, min_z, _, max_z) = bounds;
     let span_z = (max_z - min_z).max(1.0);
@@ -2611,11 +2743,12 @@ fn sample_hillside_y(
     let north_t = ((max_z - z) / span_z).clamp(0.0, 1.0);
     let slope_y =
         block.elevation_band_m[0] + north_t * (block.elevation_band_m[1] - block.elevation_band_m[0]);
-    if let Some(sy) = street_y_hint {
+    let y = if let Some(sy) = street_y_hint {
         0.5 * (slope_y + sy)
     } else {
         slope_y
-    }
+    };
+    (y, y)
 }
 
 fn axis_to_yaw_deg(outward_xz: [f64; 2]) -> f64 {

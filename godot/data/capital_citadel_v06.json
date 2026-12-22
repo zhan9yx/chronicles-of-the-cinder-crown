@@ -72,7 +72,7 @@
         "id": "wing_council_west_hall",
         "role": "council_wing",
         "positionXYZ": [264.0, 136.0, -1134.0],
-        "sizeM": [46.0, 34.0, 30.0],
+        "sizeM": [40.0, 36.0, 32.0],
         "rotationDeg": 0.0,
         "roofPalette": "aldermere_slate_blue_spires",
         "assetId": "mc16_colonnaded_domed_civic_hall"
@@ -80,8 +80,8 @@
       {
         "id": "wing_council_east_annex",
         "role": "council_wing",
-        "positionXYZ": [424.0, 138.0, -1134.0],
-        "sizeM": [44.0, 36.0, 32.0],
+        "positionXYZ": [424.0, 136.0, -1134.0],
+        "sizeM": [40.0, 36.0, 32.0],
         "rotationDeg": 0.0,
         "roofPalette": "aldermere_slate_blue_spires",
         "assetId": "mc16_colonnaded_domed_civic_hall"
@@ -89,8 +89,8 @@
       {
         "id": "wing_council_north_chancery",
         "role": "council_wing",
-        "positionXYZ": [344.0, 142.0, -1188.0],
-        "sizeM": [58.0, 34.0, 28.0],
+        "positionXYZ": [344.0, 136.0, -1188.0],
+        "sizeM": [80.0, 36.0, 32.0],
         "rotationDeg": 0.0,
         "roofPalette": "aldermere_slate_blue_spires",
         "assetId": "mc16_colonnaded_domed_civic_hall"
@@ -98,18 +98,18 @@
       {
         "id": "wing_l18_observatory_cloister",
         "role": "cloister_wing",
-        "positionXYZ": [172.0, 136.0, -1180.0],
-        "sizeM": [42.0, 30.0, 26.0],
-        "rotationDeg": 4.0,
+        "positionXYZ": [172.0, 136.0, -1182.0],
+        "sizeM": [32.64, 19.38, 16.0],
+        "rotationDeg": 0.0,
         "roofPalette": "terracotta_warm_sea",
         "assetId": "c3_ms_bld_griffin_chancery_manor"
       },
       {
         "id": "wing_keep_curtain_gallery",
         "role": "bastion_curtain",
-        "positionXYZ": [484.0, 146.0, -1168.0],
-        "sizeM": [48.0, 32.0, 34.0],
-        "rotationDeg": -12.0,
+        "positionXYZ": [484.0, 152.0, -1172.0],
+        "sizeM": [48.0, 32.0, 40.0],
+        "rotationDeg": 0.0,
         "roofPalette": "aldermere_slate_blue_spires",
         "assetId": "mc18_eastern_cliffside_keep_citadel"
       }
@@ -118,54 +118,54 @@
       {
         "id": "twr_acropolis_high_crown_spire",
         "role": "crown_spire",
-        "positionXYZ": [312.0, 176.0, -1122.0],
-        "baseRadiusM": 12.0,
-        "heightM": 82.0,
+        "positionXYZ": [344.0, 226.0, -1136.0],
+        "baseRadiusM": 6.0,
+        "heightM": 33.0,
         "spirePalette": "aldermere_slate_blue_spires",
         "assetId": "mc17_twin_belfry_observatory_spire"
       },
       {
         "id": "twr_council_east_campanile",
         "role": "secondary_belfry",
-        "positionXYZ": [408.0, 168.0, -1146.0],
-        "baseRadiusM": 9.5,
-        "heightM": 58.0,
+        "positionXYZ": [424.0, 182.0, -1134.0],
+        "baseRadiusM": 8.0,
+        "heightM": 44.0,
         "spirePalette": "aldermere_slate_blue_spires",
         "assetId": "mc17_twin_belfry_observatory_spire"
       },
       {
         "id": "twr_l18_west_belfry_companion",
         "role": "secondary_belfry",
-        "positionXYZ": [152.0, 136.0, -1148.0],
-        "baseRadiusM": 9.5,
-        "heightM": 70.0,
+        "positionXYZ": [148.0, 146.0, -1148.0],
+        "baseRadiusM": 8.0,
+        "heightM": 44.0,
         "spirePalette": "aldermere_slate_blue_spires",
         "assetId": "mc17_twin_belfry_observatory_spire"
       },
       {
         "id": "twr_l18_east_observatory_turret",
         "role": "watch_tower",
-        "positionXYZ": [238.0, 136.0, -1116.0],
-        "baseRadiusM": 8.5,
-        "heightM": 60.0,
+        "positionXYZ": [236.0, 155.845, -1116.0],
+        "baseRadiusM": 4.1975,
+        "heightM": 11.845,
         "spirePalette": "aldermere_slate_blue_spires",
         "assetId": "c9_blp_renewed_stone_watchtower"
       },
       {
         "id": "twr_l20_ridge_keep_spire",
         "role": "bastion_spire",
-        "positionXYZ": [544.0, 184.0, -1184.0],
-        "baseRadiusM": 11.0,
-        "heightM": 64.0,
+        "positionXYZ": [544.0, 194.0, -1184.0],
+        "baseRadiusM": 8.0,
+        "heightM": 44.0,
         "spirePalette": "aldermere_slate_blue_spires",
         "assetId": "mc17_twin_belfry_observatory_spire"
       },
       {
         "id": "twr_forecourt_bell_watch",
         "role": "watch_tower",
-        "positionXYZ": [272.0, 136.0, -1096.0],
-        "baseRadiusM": 7.5,
-        "heightM": 52.0,
+        "positionXYZ": [272.0, 155.845, -1096.0],
+        "baseRadiusM": 4.1975,
+        "heightM": 11.845,
         "spirePalette": "aldermere_slate_blue_spires",
         "assetId": "c9_blp_renewed_stone_watchtower"
       }
@@ -182,14 +182,14 @@
         "id": "stair_l18_spires_terrace",
         "fromXYZ": [224.0, 122.0, -1072.0],
         "toXYZ": [196.0, 136.0, -1118.0],
-        "widthM": 10.0,
+        "widthM": 14.0,
         "assetId": "mc09_grand_processional_stair_spine"
       },
       {
         "id": "stair_l17_to_l20_keep_ascent",
         "fromXYZ": [416.0, 136.0, -1134.0],
         "toXYZ": [508.0, 152.0, -1174.0],
-        "widthM": 10.0,
+        "widthM": 14.0,
         "assetId": "mc09_grand_processional_stair_spine"
       }
     ],
@@ -198,34 +198,34 @@
         "id": "col_acropolis_south_loggia",
         "polylineXZ": [[226.0, -1086.0], [316.0, -1086.0], [404.0, -1086.0]],
         "floorYM": 136.0,
-        "heightM": 16.0,
+        "heightM": 12.0,
         "baySpacingM": 8.0,
         "tierCount": 2,
         "assetId": "mc15_acropolis_colonnade_plaza"
       },
       {
         "id": "col_l18_cloister_gallery",
-        "polylineXZ": [[218.0, -1146.0], [244.0, -1146.0], [266.0, -1144.0]],
+        "polylineXZ": [[218.0, -1146.0], [242.0, -1146.0], [266.0, -1146.0]],
         "floorYM": 136.0,
-        "heightM": 14.0,
-        "baySpacingM": 7.0,
+        "heightM": 12.0,
+        "baySpacingM": 8.0,
         "tierCount": 2,
         "assetId": "mc15_acropolis_colonnade_plaza"
       },
       {
         "id": "col_acropolis_l17_to_l20_gallery",
-        "polylineXZ": [[398.0, -1140.0], [462.0, -1158.0], [514.0, -1176.0]],
-        "floorYM": 140.0,
-        "heightM": 16.0,
+        "polylineXZ": [[398.0, -1140.0], [449.0, -1156.0], [500.0, -1172.0]],
+        "floorYM": 136.0,
+        "heightM": 12.0,
         "baySpacingM": 8.0,
         "tierCount": 2,
         "assetId": "mc15_acropolis_colonnade_plaza"
       },
       {
         "id": "col_upper_crown_belvedere",
-        "polylineXZ": [[274.0, -1154.0], [344.0, -1158.0], [414.0, -1154.0]],
-        "floorYM": 156.0,
-        "heightM": 16.0,
+        "polylineXZ": [[312.0, -1188.0], [344.0, -1188.0], [376.0, -1188.0]],
+        "floorYM": 172.0,
+        "heightM": 12.0,
         "baySpacingM": 8.0,
         "tierCount": 2,
         "assetId": "mc15_acropolis_colonnade_plaza"
@@ -237,7 +237,7 @@
       "id": "gate_inner_rampart_citadel_entry",
       "role": "gatehouse",
       "positionXYZ": [216.0, 78.0, -864.0],
-      "sizeM": [26.0, 22.0, 18.0],
+      "sizeM": [24.0, 22.0, 16.0],
       "rotationDeg": 0.0,
       "tierIndex": 0,
       "stonePalette": "aldermere_warm_limestone",
@@ -247,7 +247,7 @@
       "id": "gate_acropolis_ceremonial_portal",
       "role": "gatehouse",
       "positionXYZ": [310.0, 122.0, -1072.0],
-      "sizeM": [24.0, 24.0, 18.0],
+      "sizeM": [24.0, 22.0, 16.0],
       "rotationDeg": 0.0,
       "tierIndex": 1,
       "stonePalette": "aldermere_warm_limestone",
@@ -256,18 +256,18 @@
     {
       "id": "bastion_acropolis_sw_crag",
       "role": "corner_bastion",
-      "positionXYZ": [98.0, 112.0, -1048.0],
-      "sizeM": [18.0, 24.0, 18.0],
-      "rotationDeg": 15.0,
+      "positionXYZ": [104.0, 112.0, -1048.0],
+      "sizeM": [24.0, 22.0, 16.0],
+      "rotationDeg": 0.0,
       "tierIndex": 1,
       "stonePalette": "aldermere_warm_limestone",
-      "assetId": "c9_blp_renewed_stone_watchtower"
+      "assetId": "mc14_inner_rampart_check_gatehouse"
     },
     {
       "id": "bastion_acropolis_south_prow",
       "role": "corner_bastion",
       "positionXYZ": [304.0, 118.0, -1034.0],
-      "sizeM": [18.0, 24.0, 16.0],
+      "sizeM": [24.0, 22.0, 16.0],
       "rotationDeg": 0.0,
       "tierIndex": 1,
       "stonePalette": "aldermere_warm_limestone",
@@ -277,52 +277,52 @@
       "id": "bastion_keep_se_ridge",
       "role": "corner_bastion",
       "positionXYZ": [504.0, 134.0, -1140.0],
-      "sizeM": [22.0, 24.0, 22.0],
-      "rotationDeg": -16.0,
+      "sizeM": [24.0, 22.0, 16.0],
+      "rotationDeg": 0.0,
       "tierIndex": 1,
       "stonePalette": "aldermere_warm_limestone",
-      "assetId": "mc18_eastern_cliffside_keep_citadel"
+      "assetId": "mc14_inner_rampart_check_gatehouse"
     }
   ],
   "pitchedRoofClusters": [
     {
       "id": "roof_cluster_council_west_gables",
-      "positionXYZ": [264.0, 168.0, -1134.0],
-      "sizeM": [48.0, 20.0, 32.0],
+      "positionXYZ": [264.0, 172.0, -1134.0],
+      "sizeM": [32.64, 9.69, 24.0],
       "rotationDeg": 0.0,
       "pitchDeg": 52.0,
       "gableCount": 4,
       "roofPalette": "aldermere_slate_blue_spires",
       "tierIndex": 2,
-      "assetId": "mc16_colonnaded_domed_civic_hall"
+      "assetId": "c3_ms_bld_griffin_chancery_manor"
     },
     {
       "id": "roof_cluster_council_east_gables",
       "positionXYZ": [424.0, 172.0, -1134.0],
-      "sizeM": [46.0, 20.0, 34.0],
+      "sizeM": [32.64, 9.69, 24.0],
       "rotationDeg": 0.0,
       "pitchDeg": 54.0,
       "gableCount": 4,
       "roofPalette": "aldermere_slate_blue_spires",
       "tierIndex": 2,
-      "assetId": "mc16_colonnaded_domed_civic_hall"
+      "assetId": "c3_ms_bld_griffin_chancery_manor"
     },
     {
       "id": "roof_cluster_l17_north_hall_ridge",
-      "positionXYZ": [344.0, 174.0, -1184.0],
-      "sizeM": [56.0, 22.0, 30.0],
+      "positionXYZ": [344.0, 172.0, -1188.0],
+      "sizeM": [54.4, 9.69, 24.0],
       "rotationDeg": 0.0,
       "pitchDeg": 56.0,
       "gableCount": 5,
       "roofPalette": "aldermere_slate_blue_spires",
       "tierIndex": 2,
-      "assetId": "mc16_colonnaded_domed_civic_hall"
+      "assetId": "c3_ms_bld_griffin_chancery_manor"
     },
     {
       "id": "roof_cluster_l18_cloister_terracotta",
-      "positionXYZ": [172.0, 164.0, -1180.0],
-      "sizeM": [44.0, 16.0, 28.0],
-      "rotationDeg": 4.0,
+      "positionXYZ": [172.0, 155.38, -1182.0],
+      "sizeM": [32.64, 9.69, 16.0],
+      "rotationDeg": 0.0,
       "pitchDeg": 45.0,
       "gableCount": 5,
       "roofPalette": "terracotta_warm_sea",
@@ -331,14 +331,14 @@
     },
     {
       "id": "roof_cluster_keep_bailey_slate",
-      "positionXYZ": [484.0, 176.0, -1170.0],
-      "sizeM": [48.0, 18.0, 34.0],
-      "rotationDeg": -12.0,
+      "positionXYZ": [484.0, 184.0, -1172.0],
+      "sizeM": [43.52, 9.69, 32.0],
+      "rotationDeg": 0.0,
       "pitchDeg": 50.0,
       "gableCount": 4,
       "roofPalette": "aldermere_slate_blue_spires",
       "tierIndex": 2,
-      "assetId": "mc18_eastern_cliffside_keep_citadel"
+      "assetId": "c3_ms_bld_griffin_chancery_manor"
     }
   ],
   "vaultedArcadePlinths": [
@@ -662,5 +662,1911 @@
       "minYM": 144.0,
       "maxYM": 164.0
     }
-  ]
+  ],
+  "structuralSupport": {
+    "contractVersion": 1,
+    "bedrockRootId": "natural_bedrock",
+    "structures": [
+      {
+        "id": "natural_bedrock",
+        "role": "bedrock_substrate",
+        "supportTier": "bedrock",
+        "assetId": "c8_lnd_boulder_windbreak_hollow",
+        "footprintXZ": [[70.0, -1240.0], [630.0, -1240.0], [630.0, -780.0], [70.0, -780.0]],
+        "bearingXZ": [[70.0, -1240.0], [630.0, -1240.0], [630.0, -780.0], [70.0, -780.0]],
+        "baseYM": 40.0,
+        "topYM": 152.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1
+        }
+      },
+      {
+        "id": "plinth_main_lower_rampart_terrace",
+        "role": "main_plinth",
+        "supportTier": "mountain_city_main_plinth",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[160.0, -880.0], [476.0, -880.0], [476.0, -790.0], [160.0, -790.0]],
+        "bearingXZ": [[160.0, -880.0], [476.0, -880.0], [476.0, -790.0], [160.0, -790.0]],
+        "baseYM": 56.0,
+        "topYM": 86.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 20,
+          "storyOrSegmentCountY": 4,
+          "bayCountZ": 6
+        }
+      },
+      {
+        "id": "plinth_main_mid_crescent_terrace",
+        "role": "main_plinth",
+        "supportTier": "mountain_city_main_plinth",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[100.0, -1020.0], [476.0, -1020.0], [476.0, -916.0], [100.0, -916.0]],
+        "bearingXZ": [[100.0, -1020.0], [476.0, -1020.0], [476.0, -916.0], [100.0, -916.0]],
+        "baseYM": 78.0,
+        "topYM": 118.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 24,
+          "storyOrSegmentCountY": 5,
+          "bayCountZ": 7
+        }
+      },
+      {
+        "id": "plinth_main_acropolis_podium",
+        "role": "main_plinth",
+        "supportTier": "mountain_city_main_plinth",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[80.0, -1225.0], [524.0, -1225.0], [524.0, -1018.0], [80.0, -1018.0]],
+        "bearingXZ": [[80.0, -1225.0], [524.0, -1225.0], [524.0, -1018.0], [80.0, -1018.0]],
+        "baseYM": 96.0,
+        "topYM": 126.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 28,
+          "storyOrSegmentCountY": 4,
+          "bayCountZ": 13
+        }
+      },
+      {
+        "id": "plinth_main_east_keep_crag",
+        "role": "main_plinth",
+        "supportTier": "mountain_city_main_plinth",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[450.0, -1230.0], [620.0, -1230.0], [620.0, -1120.0], [450.0, -1120.0]],
+        "bearingXZ": [[450.0, -1230.0], [620.0, -1230.0], [620.0, -1120.0], [450.0, -1120.0]],
+        "baseYM": 118.0,
+        "topYM": 140.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 11,
+          "storyOrSegmentCountY": 3,
+          "bayCountZ": 7
+        }
+      },
+      {
+        "id": "plinth_citadel_rampart_fore_arcade",
+        "role": "arcade_plinth",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc13_colossal_blind_arcade_retaining_wall",
+        "footprintXZ": [[184.0, -807.6], [452.0, -807.6], [452.0, -800.4], [184.0, -800.4]],
+        "bearingXZ": [[184.0, -807.6], [452.0, -807.6], [452.0, -800.4], [184.0, -800.4]],
+        "baseYM": 56.0,
+        "topYM": 82.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 17,
+          "storyOrSegmentCountY": 2,
+          "bayCountZ": 1
+        }
+      },
+      {
+        "id": "plinth_citadel_mid_terrace_arcade",
+        "role": "arcade_plinth",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc13_colossal_blind_arcade_retaining_wall",
+        "footprintXZ": [[242.0, -929.6], [448.0, -929.6], [448.0, -922.4], [242.0, -922.4]],
+        "bearingXZ": [[242.0, -929.6], [448.0, -929.6], [448.0, -922.4], [242.0, -922.4]],
+        "baseYM": 78.0,
+        "topYM": 102.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 13,
+          "storyOrSegmentCountY": 2,
+          "bayCountZ": 1
+        }
+      },
+      {
+        "id": "plinth_acropolis_crown_podium_west",
+        "role": "arcade_plinth",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc13_colossal_blind_arcade_retaining_wall",
+        "footprintXZ": [[112.0, -1027.6], [214.0, -1027.6], [214.0, -1024.4], [112.0, -1024.4]],
+        "bearingXZ": [[112.0, -1027.6], [214.0, -1027.6], [214.0, -1024.4], [112.0, -1024.4]],
+        "baseYM": 96.0,
+        "topYM": 124.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 7,
+          "storyOrSegmentCountY": 2,
+          "bayCountZ": 1
+        }
+      },
+      {
+        "id": "plinth_acropolis_crown_podium_center",
+        "role": "arcade_plinth",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc13_colossal_blind_arcade_retaining_wall",
+        "footprintXZ": [[214.0, -1027.6], [318.0, -1027.6], [318.0, -1024.4], [214.0, -1024.4]],
+        "bearingXZ": [[214.0, -1027.6], [318.0, -1027.6], [318.0, -1024.4], [214.0, -1024.4]],
+        "baseYM": 98.0,
+        "topYM": 134.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 7,
+          "storyOrSegmentCountY": 3,
+          "bayCountZ": 1
+        }
+      },
+      {
+        "id": "plinth_acropolis_vista_terrace",
+        "role": "arcade_plinth",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc13_colossal_blind_arcade_retaining_wall",
+        "footprintXZ": [[318.0, -1027.6], [394.0, -1027.6], [394.0, -1024.4], [318.0, -1024.4]],
+        "bearingXZ": [[318.0, -1027.6], [394.0, -1027.6], [394.0, -1024.4], [318.0, -1024.4]],
+        "baseYM": 98.0,
+        "topYM": 128.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 5,
+          "storyOrSegmentCountY": 2,
+          "bayCountZ": 1
+        }
+      },
+      {
+        "id": "plinth_acropolis_crown_podium_east",
+        "role": "arcade_plinth",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc13_colossal_blind_arcade_retaining_wall",
+        "footprintXZ": [[394.0, -1029.6], [472.0, -1029.6], [472.0, -1026.4], [394.0, -1026.4]],
+        "bearingXZ": [[394.0, -1029.6], [472.0, -1029.6], [472.0, -1026.4], [394.0, -1026.4]],
+        "baseYM": 100.0,
+        "topYM": 134.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 5,
+          "storyOrSegmentCountY": 3,
+          "bayCountZ": 1
+        }
+      },
+      {
+        "id": "plinth_keep_l20_cliff_base",
+        "role": "arcade_plinth",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc13_colossal_blind_arcade_retaining_wall",
+        "footprintXZ": [[484.0, -1157.6], [606.0, -1157.6], [606.0, -1146.4], [484.0, -1146.4]],
+        "bearingXZ": [[484.0, -1157.6], [606.0, -1157.6], [606.0, -1146.4], [484.0, -1146.4]],
+        "baseYM": 118.0,
+        "topYM": 152.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 8,
+          "storyOrSegmentCountY": 3,
+          "bayCountZ": 1
+        }
+      },
+      {
+        "id": "wall_deck_acropolis_vaulted_court",
+        "role": "bastion_curtain",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[90.0, -1220.0], [514.0, -1220.0], [514.0, -1024.0], [90.0, -1024.0]],
+        "bearingXZ": [[90.0, -1220.0], [514.0, -1220.0], [514.0, -1024.0], [90.0, -1024.0]],
+        "baseYM": 126.0,
+        "topYM": 136.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 27,
+          "storyOrSegmentCountY": 2,
+          "bayCountZ": 13,
+          "nativeAssetBoundsM": [16.0, 8.0, 16.0]
+        }
+      },
+      {
+        "id": "wall_deck_keep_l20_vaulted_bailey",
+        "role": "bastion_curtain",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[454.0, -1224.0], [612.0, -1224.0], [612.0, -1130.0], [454.0, -1130.0]],
+        "bearingXZ": [[454.0, -1224.0], [612.0, -1224.0], [612.0, -1130.0], [454.0, -1130.0]],
+        "baseYM": 140.0,
+        "topYM": 152.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 10,
+          "storyOrSegmentCountY": 2,
+          "bayCountZ": 6,
+          "nativeAssetBoundsM": [16.0, 8.0, 16.0]
+        }
+      },
+      {
+        "id": "gate_inner_rampart_citadel_entry",
+        "role": "gatehouse",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc14_inner_rampart_check_gatehouse",
+        "footprintXZ": [[204.0, -872.0], [228.0, -872.0], [228.0, -856.0], [204.0, -856.0]],
+        "bearingXZ": [[204.0, -872.0], [228.0, -872.0], [228.0, -856.0], [204.0, -856.0]],
+        "baseYM": 78.0,
+        "topYM": 100.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [24.0, 22.0, 16.0]
+        }
+      },
+      {
+        "id": "gate_acropolis_ceremonial_portal",
+        "role": "gatehouse",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc14_inner_rampart_check_gatehouse",
+        "footprintXZ": [[298.0, -1080.0], [322.0, -1080.0], [322.0, -1064.0], [298.0, -1064.0]],
+        "bearingXZ": [[298.0, -1080.0], [322.0, -1080.0], [322.0, -1064.0], [298.0, -1064.0]],
+        "baseYM": 122.0,
+        "topYM": 144.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [24.0, 22.0, 16.0]
+        }
+      },
+      {
+        "id": "bastion_acropolis_sw_crag",
+        "role": "corner_bastion",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc14_inner_rampart_check_gatehouse",
+        "footprintXZ": [[92.0, -1056.0], [116.0, -1056.0], [116.0, -1040.0], [92.0, -1040.0]],
+        "bearingXZ": [[92.0, -1056.0], [116.0, -1056.0], [116.0, -1040.0], [92.0, -1040.0]],
+        "baseYM": 112.0,
+        "topYM": 134.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [24.0, 22.0, 16.0]
+        }
+      },
+      {
+        "id": "bastion_acropolis_south_prow",
+        "role": "corner_bastion",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc14_inner_rampart_check_gatehouse",
+        "footprintXZ": [[292.0, -1042.0], [316.0, -1042.0], [316.0, -1026.0], [292.0, -1026.0]],
+        "bearingXZ": [[292.0, -1042.0], [316.0, -1042.0], [316.0, -1026.0], [292.0, -1026.0]],
+        "baseYM": 118.0,
+        "topYM": 140.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [24.0, 22.0, 16.0]
+        }
+      },
+      {
+        "id": "bastion_keep_se_ridge",
+        "role": "corner_bastion",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc14_inner_rampart_check_gatehouse",
+        "footprintXZ": [[492.0, -1148.0], [516.0, -1148.0], [516.0, -1132.0], [492.0, -1132.0]],
+        "bearingXZ": [[492.0, -1148.0], [516.0, -1148.0], [516.0, -1132.0], [492.0, -1132.0]],
+        "baseYM": 134.0,
+        "topYM": 156.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [24.0, 22.0, 16.0]
+        }
+      },
+      {
+        "id": "stair_acropolis_ceremonial_front",
+        "role": "grand_stair",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc09_grand_processional_stair_spine",
+        "footprintXZ": [[243.1294, -1031.0277], [307.1294, -1093.0277], [316.8706, -1082.9723], [252.8706, -1020.9723]],
+        "bearingXZ": [[243.1294, -1031.0277], [307.1294, -1093.0277], [316.8706, -1082.9723], [252.8706, -1020.9723]],
+        "baseYM": 100.0,
+        "topYM": 136.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 9,
+          "bayCountZ": 6,
+          "nativeAssetBoundsM": [14.0, 4.0, 16.0]
+        }
+      },
+      {
+        "id": "stair_l18_spires_terrace",
+        "role": "grand_stair",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc09_grand_processional_stair_spine",
+        "footprintXZ": [[218.0206, -1068.3604], [190.0206, -1114.3604], [201.9794, -1121.6396], [229.9794, -1075.6396]],
+        "bearingXZ": [[218.0206, -1068.3604], [190.0206, -1114.3604], [201.9794, -1121.6396], [229.9794, -1075.6396]],
+        "baseYM": 122.0,
+        "topYM": 136.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 4,
+          "bayCountZ": 4,
+          "nativeAssetBoundsM": [14.0, 4.0, 16.0]
+        }
+      },
+      {
+        "id": "stair_l17_to_l20_keep_ascent",
+        "role": "grand_stair",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc09_grand_processional_stair_spine",
+        "footprintXZ": [[413.2089, -1140.4195], [505.2089, -1180.4195], [510.7911, -1167.5805], [418.7911, -1127.5805]],
+        "bearingXZ": [[413.2089, -1140.4195], [505.2089, -1180.4195], [510.7911, -1167.5805], [418.7911, -1127.5805]],
+        "baseYM": 136.0,
+        "topYM": 152.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 4,
+          "bayCountZ": 7,
+          "nativeAssetBoundsM": [14.0, 4.0, 16.0]
+        }
+      },
+      {
+        "id": "tr_east_lower_01",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "c7_town_housing_rowhouse_t2",
+        "footprintXZ": [[249.56, -848.155], [262.44, -848.155], [262.44, -839.845], [249.56, -839.845]],
+        "bearingXZ": [[249.56, -848.155], [262.44, -848.155], [262.44, -839.845], [249.56, -839.845]],
+        "baseYM": 80.0,
+        "topYM": 90.69,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [12.88, 10.69, 8.31]
+        }
+      },
+      {
+        "id": "tr_east_lower_02",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc11_lower_town_arcaded_shophouse",
+        "footprintXZ": [[288.0, -849.0], [300.0, -849.0], [300.0, -839.0], [288.0, -839.0]],
+        "bearingXZ": [[288.0, -849.0], [300.0, -849.0], [300.0, -839.0], [288.0, -839.0]],
+        "baseYM": 82.0,
+        "topYM": 94.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [12.0, 12.0, 10.0]
+        }
+      },
+      {
+        "id": "tr_east_lower_03",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "c5_civ_vaulted_colonnade_arcade_market",
+        "footprintXZ": [[329.01, -852.725], [342.99, -852.725], [342.99, -843.275], [329.01, -843.275]],
+        "bearingXZ": [[329.01, -852.725], [342.99, -852.725], [342.99, -843.275], [329.01, -843.275]],
+        "baseYM": 84.0,
+        "topYM": 97.05,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [13.98, 13.05, 9.45]
+        }
+      },
+      {
+        "id": "tr_east_lower_04",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "c3_gh_bld_coral_arcade_customs_house",
+        "footprintXZ": [[375.9904, -856.3714], [387.3427, -857.1653], [388.0096, -847.6286], [376.6573, -846.8347]],
+        "bearingXZ": [[375.9904, -856.3714], [387.3427, -857.1653], [388.0096, -847.6286], [376.6573, -846.8347]],
+        "baseYM": 86.0,
+        "topYM": 97.38,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [11.38, 11.38, 9.56]
+        }
+      },
+      {
+        "id": "tr_east_mid_05",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "c3_ms_bld_griffin_chancery_manor",
+        "footprintXZ": [[250.56, -958.0], [261.44, -958.0], [261.44, -950.0], [250.56, -950.0]],
+        "bearingXZ": [[250.56, -958.0], [261.44, -958.0], [261.44, -950.0], [250.56, -950.0]],
+        "baseYM": 94.0,
+        "topYM": 103.69,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [10.88, 9.69, 8.0]
+        }
+      },
+      {
+        "id": "tr_east_mid_06",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc11_lower_town_arcaded_shophouse",
+        "footprintXZ": [[290.0, -961.0], [302.0, -961.0], [302.0, -951.0], [290.0, -951.0]],
+        "bearingXZ": [[290.0, -961.0], [302.0, -961.0], [302.0, -951.0], [290.0, -951.0]],
+        "baseYM": 96.0,
+        "topYM": 108.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [12.0, 12.0, 10.0]
+        }
+      },
+      {
+        "id": "tr_east_mid_07",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "c7_town_housing_rowhouse_t2",
+        "footprintXZ": [[331.56, -964.155], [344.44, -964.155], [344.44, -955.845], [331.56, -955.845]],
+        "bearingXZ": [[331.56, -964.155], [344.44, -964.155], [344.44, -955.845], [331.56, -955.845]],
+        "baseYM": 98.0,
+        "topYM": 108.69,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [12.88, 10.69, 8.31]
+        }
+      },
+      {
+        "id": "tr_east_mid_08",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "c9_blp_fountain_atrium_courtyard",
+        "footprintXZ": [[380.8935, -968.0508], [390.6551, -968.5624], [391.1065, -959.9492], [381.3449, -959.4376]],
+        "bearingXZ": [[380.8935, -968.0508], [390.6551, -968.5624], [391.1065, -959.9492], [381.3449, -959.4376]],
+        "baseYM": 100.0,
+        "topYM": 109.2,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [9.775, 9.2, 8.625]
+        }
+      },
+      {
+        "id": "tr_east_upper_09",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "c3_ms_bld_griffin_chancery_manor",
+        "footprintXZ": [[310.56, -1008.0], [321.44, -1008.0], [321.44, -1000.0], [310.56, -1000.0]],
+        "bearingXZ": [[310.56, -1008.0], [321.44, -1008.0], [321.44, -1000.0], [310.56, -1000.0]],
+        "baseYM": 114.0,
+        "topYM": 123.69,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [10.88, 9.69, 8.0]
+        }
+      },
+      {
+        "id": "tr_east_upper_10",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "mc11_lower_town_arcaded_shophouse",
+        "footprintXZ": [[356.0, -1011.0], [368.0, -1011.0], [368.0, -1001.0], [356.0, -1001.0]],
+        "bearingXZ": [[356.0, -1011.0], [368.0, -1011.0], [368.0, -1001.0], [356.0, -1001.0]],
+        "baseYM": 116.0,
+        "topYM": 128.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [12.0, 12.0, 10.0]
+        }
+      },
+      {
+        "id": "tr_east_upper_11",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "c5_civ_vaulted_colonnade_arcade_market",
+        "footprintXZ": [[404.6974, -1012.2259], [418.6434, -1013.2011], [419.3026, -1003.7741], [405.3566, -1002.7989]],
+        "bearingXZ": [[404.6974, -1012.2259], [418.6434, -1013.2011], [419.3026, -1003.7741], [405.3566, -1002.7989]],
+        "baseYM": 118.0,
+        "topYM": 131.05,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [13.98, 13.05, 9.45]
+        }
+      },
+      {
+        "id": "tr_east_apron_12",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "c3_ms_bld_griffin_chancery_manor",
+        "footprintXZ": [[320.56, -1058.0], [331.44, -1058.0], [331.44, -1050.0], [320.56, -1050.0]],
+        "bearingXZ": [[320.56, -1058.0], [331.44, -1058.0], [331.44, -1050.0], [320.56, -1050.0]],
+        "baseYM": 124.0,
+        "topYM": 133.69,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [10.88, 9.69, 8.0]
+        }
+      },
+      {
+        "id": "tr_east_apron_13",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "c9_blp_fountain_atrium_courtyard",
+        "footprintXZ": [[418.7552, -1061.8701], [428.493, -1062.7221], [429.2448, -1054.1299], [419.507, -1053.2779]],
+        "bearingXZ": [[418.7552, -1061.8701], [428.493, -1062.7221], [429.2448, -1054.1299], [419.507, -1053.2779]],
+        "baseYM": 126.0,
+        "topYM": 135.2,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [9.775, 9.2, 8.625]
+        }
+      },
+      {
+        "id": "tr_west_apron_14",
+        "role": "urban_transition_building",
+        "supportTier": "walls_and_arcade_tier",
+        "assetId": "c9_blp_glasshouse_tea_parlor",
+        "footprintXZ": [[132.1138, -1002.2822], [140.6916, -1001.3806], [139.8862, -993.7178], [131.3084, -994.6194]],
+        "bearingXZ": [[132.1138, -1002.2822], [140.6916, -1001.3806], [139.8862, -993.7178], [131.3084, -994.6194]],
+        "baseYM": 112.0,
+        "topYM": 120.855,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [8.625, 8.855, 7.705]
+        }
+      },
+      {
+        "id": "L17",
+        "role": "locked_landmark",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "l17_acropolis_colonnaded_civic_plaza",
+        "footprintXZ": [[312.0, -1164.0], [376.0, -1164.0], [376.0, -1076.0], [312.0, -1076.0]],
+        "bearingXZ": [[312.0, -1164.0], [376.0, -1164.0], [376.0, -1076.0], [312.0, -1076.0]],
+        "baseYM": 136.0,
+        "topYM": 172.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [64.0, 36.0, 88.0]
+        },
+        "landmarkId": "L17",
+        "lockedIdentity": true
+      },
+      {
+        "id": "L18",
+        "role": "locked_landmark",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "l18_twin_bell_observatory_spires",
+        "footprintXZ": [[168.0, -1160.0], [216.0, -1160.0], [216.0, -1128.0], [168.0, -1128.0]],
+        "bearingXZ": [[168.0, -1160.0], [216.0, -1160.0], [216.0, -1128.0], [168.0, -1128.0]],
+        "baseYM": 136.0,
+        "topYM": 180.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [48.0, 44.0, 32.0]
+        },
+        "landmarkId": "L18",
+        "lockedIdentity": true
+      },
+      {
+        "id": "L20",
+        "role": "locked_landmark",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "l20_eastern_cliffside_keep_outer",
+        "footprintXZ": [[512.0, -1212.0], [576.0, -1212.0], [576.0, -1156.0], [512.0, -1156.0]],
+        "bearingXZ": [[512.0, -1212.0], [576.0, -1212.0], [576.0, -1156.0], [512.0, -1156.0]],
+        "baseYM": 152.0,
+        "topYM": 184.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [64.0, 32.0, 56.0]
+        },
+        "landmarkId": "L20",
+        "lockedIdentity": true
+      },
+      {
+        "id": "wing_council_west_hall",
+        "role": "council_wing",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "mc16_colonnaded_domed_civic_hall",
+        "footprintXZ": [[244.0, -1150.0], [284.0, -1150.0], [284.0, -1118.0], [244.0, -1118.0]],
+        "bearingXZ": [[244.0, -1150.0], [284.0, -1150.0], [284.0, -1118.0], [244.0, -1118.0]],
+        "baseYM": 136.0,
+        "topYM": 172.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [40.0, 36.0, 32.0]
+        }
+      },
+      {
+        "id": "wing_council_east_annex",
+        "role": "council_wing",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "mc16_colonnaded_domed_civic_hall",
+        "footprintXZ": [[404.0, -1150.0], [444.0, -1150.0], [444.0, -1118.0], [404.0, -1118.0]],
+        "bearingXZ": [[404.0, -1150.0], [444.0, -1150.0], [444.0, -1118.0], [404.0, -1118.0]],
+        "baseYM": 136.0,
+        "topYM": 172.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [40.0, 36.0, 32.0]
+        }
+      },
+      {
+        "id": "wing_council_north_chancery",
+        "role": "council_wing",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "mc16_colonnaded_domed_civic_hall",
+        "footprintXZ": [[304.0, -1204.0], [384.0, -1204.0], [384.0, -1172.0], [304.0, -1172.0]],
+        "bearingXZ": [[304.0, -1204.0], [384.0, -1204.0], [384.0, -1172.0], [304.0, -1172.0]],
+        "baseYM": 136.0,
+        "topYM": 172.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 2,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [40.0, 36.0, 32.0]
+        }
+      },
+      {
+        "id": "wing_l18_observatory_cloister",
+        "role": "cloister_wing",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "c3_ms_bld_griffin_chancery_manor",
+        "footprintXZ": [[155.68, -1190.0], [188.32, -1190.0], [188.32, -1174.0], [155.68, -1174.0]],
+        "bearingXZ": [[155.68, -1190.0], [188.32, -1190.0], [188.32, -1174.0], [155.68, -1174.0]],
+        "baseYM": 136.0,
+        "topYM": 155.38,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 3,
+          "storyOrSegmentCountY": 2,
+          "bayCountZ": 2,
+          "nativeAssetBoundsM": [10.88, 9.69, 8.0]
+        }
+      },
+      {
+        "id": "wing_keep_curtain_gallery",
+        "role": "bastion_curtain",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "mc18_eastern_cliffside_keep_citadel",
+        "footprintXZ": [[460.0, -1192.0], [508.0, -1192.0], [508.0, -1152.0], [460.0, -1152.0]],
+        "bearingXZ": [[460.0, -1192.0], [508.0, -1192.0], [508.0, -1152.0], [460.0, -1152.0]],
+        "baseYM": 152.0,
+        "topYM": 184.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [48.0, 32.0, 40.0]
+        }
+      },
+      {
+        "id": "col_acropolis_south_loggia",
+        "role": "colonnade",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "mc15_acropolis_colonnade_plaza",
+        "footprintXZ": [[226.0, -1089.0], [404.0, -1089.0], [404.0, -1083.0], [226.0, -1083.0]],
+        "bearingXZ": [[226.0, -1089.0], [404.0, -1089.0], [404.0, -1083.0], [226.0, -1083.0]],
+        "baseYM": 136.0,
+        "topYM": 148.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 3,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [64.0, 12.0, 48.0]
+        }
+      },
+      {
+        "id": "col_l18_cloister_gallery",
+        "role": "colonnade",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "mc15_acropolis_colonnade_plaza",
+        "footprintXZ": [[218.0, -1149.0], [266.0, -1149.0], [266.0, -1143.0], [218.0, -1143.0]],
+        "bearingXZ": [[218.0, -1149.0], [266.0, -1149.0], [266.0, -1143.0], [218.0, -1143.0]],
+        "baseYM": 136.0,
+        "topYM": 148.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [64.0, 12.0, 48.0]
+        }
+      },
+      {
+        "id": "col_upper_crown_belvedere",
+        "role": "colonnade",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "mc15_acropolis_colonnade_plaza",
+        "footprintXZ": [[312.0, -1191.0], [376.0, -1191.0], [376.0, -1185.0], [312.0, -1185.0]],
+        "bearingXZ": [[312.0, -1191.0], [376.0, -1191.0], [376.0, -1185.0], [312.0, -1185.0]],
+        "baseYM": 172.0,
+        "topYM": 184.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [64.0, 12.0, 48.0]
+        }
+      },
+      {
+        "id": "col_acropolis_l17_to_l20_gallery",
+        "role": "colonnade",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "mc15_acropolis_colonnade_plaza",
+        "footprintXZ": [[397.102, -1142.8624], [499.102, -1174.8624], [500.898, -1169.1376], [398.898, -1137.1376]],
+        "bearingXZ": [[397.102, -1142.8624], [499.102, -1174.8624], [500.898, -1169.1376], [398.898, -1137.1376]],
+        "baseYM": 136.0,
+        "topYM": 148.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 2,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [64.0, 12.0, 48.0]
+        }
+      },
+      {
+        "id": "plinth_twr_acropolis_crown",
+        "role": "tower_plinth",
+        "supportTier": "tower_plinths",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[334.0, -1146.0], [354.0, -1146.0], [354.0, -1126.0], [334.0, -1126.0]],
+        "bearingXZ": [[334.0, -1146.0], [354.0, -1146.0], [354.0, -1126.0], [334.0, -1126.0]],
+        "baseYM": 172.0,
+        "topYM": 182.0,
+        "scaleXYZ": [1.25, 1.25, 1.25],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.25,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 8.0, 16.0]
+        }
+      },
+      {
+        "id": "plinth_twr_council_east",
+        "role": "tower_plinth",
+        "supportTier": "tower_plinths",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[414.0, -1144.0], [434.0, -1144.0], [434.0, -1124.0], [414.0, -1124.0]],
+        "bearingXZ": [[414.0, -1144.0], [434.0, -1144.0], [434.0, -1124.0], [414.0, -1124.0]],
+        "baseYM": 172.0,
+        "topYM": 182.0,
+        "scaleXYZ": [1.25, 1.25, 1.25],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.25,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 8.0, 16.0]
+        }
+      },
+      {
+        "id": "plinth_twr_l18_west_belfry",
+        "role": "tower_plinth",
+        "supportTier": "tower_plinths",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[138.0, -1158.0], [158.0, -1158.0], [158.0, -1138.0], [138.0, -1138.0]],
+        "bearingXZ": [[138.0, -1158.0], [158.0, -1158.0], [158.0, -1138.0], [138.0, -1138.0]],
+        "baseYM": 136.0,
+        "topYM": 146.0,
+        "scaleXYZ": [1.25, 1.25, 1.25],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.25,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 8.0, 16.0]
+        }
+      },
+      {
+        "id": "plinth_twr_l18_east_turret",
+        "role": "tower_plinth",
+        "supportTier": "tower_plinths",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[228.0, -1124.0], [244.0, -1124.0], [244.0, -1108.0], [228.0, -1108.0]],
+        "bearingXZ": [[228.0, -1124.0], [244.0, -1124.0], [244.0, -1108.0], [228.0, -1108.0]],
+        "baseYM": 136.0,
+        "topYM": 144.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 8.0, 16.0]
+        }
+      },
+      {
+        "id": "plinth_twr_l20_ridge_keep",
+        "role": "tower_plinth",
+        "supportTier": "tower_plinths",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[534.0, -1194.0], [554.0, -1194.0], [554.0, -1174.0], [534.0, -1174.0]],
+        "bearingXZ": [[534.0, -1194.0], [554.0, -1194.0], [554.0, -1174.0], [534.0, -1174.0]],
+        "baseYM": 184.0,
+        "topYM": 194.0,
+        "scaleXYZ": [1.25, 1.25, 1.25],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.25,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 8.0, 16.0]
+        }
+      },
+      {
+        "id": "plinth_twr_forecourt_bell_watch",
+        "role": "tower_plinth",
+        "supportTier": "tower_plinths",
+        "assetId": "mc10_switchback_overlook_platform",
+        "footprintXZ": [[264.0, -1104.0], [280.0, -1104.0], [280.0, -1088.0], [264.0, -1088.0]],
+        "bearingXZ": [[264.0, -1104.0], [280.0, -1104.0], [280.0, -1088.0], [264.0, -1088.0]],
+        "baseYM": 136.0,
+        "topYM": 144.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 8.0, 16.0]
+        }
+      },
+      {
+        "id": "shaft_acropolis_high_crown",
+        "role": "tower_shaft",
+        "supportTier": "tower_shafts",
+        "assetId": "mc17_twin_belfry_observatory_spire",
+        "footprintXZ": [[336.0, -1144.0], [352.0, -1144.0], [352.0, -1128.0], [336.0, -1128.0]],
+        "bearingXZ": [[336.0, -1144.0], [352.0, -1144.0], [352.0, -1128.0], [336.0, -1128.0]],
+        "baseYM": 182.0,
+        "topYM": 226.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 44.0, 16.0]
+        }
+      },
+      {
+        "id": "twr_council_east_campanile",
+        "role": "secondary_tower",
+        "supportTier": "tower_shafts",
+        "assetId": "mc17_twin_belfry_observatory_spire",
+        "footprintXZ": [[416.0, -1142.0], [432.0, -1142.0], [432.0, -1126.0], [416.0, -1126.0]],
+        "bearingXZ": [[416.0, -1142.0], [432.0, -1142.0], [432.0, -1126.0], [416.0, -1126.0]],
+        "baseYM": 182.0,
+        "topYM": 226.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 44.0, 16.0]
+        }
+      },
+      {
+        "id": "twr_l18_west_belfry_companion",
+        "role": "secondary_tower",
+        "supportTier": "tower_shafts",
+        "assetId": "mc17_twin_belfry_observatory_spire",
+        "footprintXZ": [[140.0, -1156.0], [156.0, -1156.0], [156.0, -1140.0], [140.0, -1140.0]],
+        "bearingXZ": [[140.0, -1156.0], [156.0, -1156.0], [156.0, -1140.0], [140.0, -1140.0]],
+        "baseYM": 146.0,
+        "topYM": 190.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 44.0, 16.0]
+        }
+      },
+      {
+        "id": "shaft_l18_east_turret_lower",
+        "role": "tower_shaft",
+        "supportTier": "tower_shafts",
+        "assetId": "c9_blp_renewed_stone_watchtower",
+        "footprintXZ": [[231.8025, -1119.8525], [240.1975, -1119.8525], [240.1975, -1112.1475], [231.8025, -1112.1475]],
+        "bearingXZ": [[231.8025, -1119.8525], [240.1975, -1119.8525], [240.1975, -1112.1475], [231.8025, -1112.1475]],
+        "baseYM": 144.0,
+        "topYM": 155.845,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [8.395, 11.845, 7.705]
+        }
+      },
+      {
+        "id": "twr_l18_east_observatory_turret",
+        "role": "secondary_tower",
+        "supportTier": "tower_shafts",
+        "assetId": "c9_blp_renewed_stone_watchtower",
+        "footprintXZ": [[231.8025, -1119.8525], [240.1975, -1119.8525], [240.1975, -1112.1475], [231.8025, -1112.1475]],
+        "bearingXZ": [[231.8025, -1119.8525], [240.1975, -1119.8525], [240.1975, -1112.1475], [231.8025, -1112.1475]],
+        "baseYM": 155.845,
+        "topYM": 167.69,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [8.395, 11.845, 7.705]
+        }
+      },
+      {
+        "id": "twr_l20_ridge_keep_spire",
+        "role": "secondary_tower",
+        "supportTier": "tower_shafts",
+        "assetId": "mc17_twin_belfry_observatory_spire",
+        "footprintXZ": [[536.0, -1192.0], [552.0, -1192.0], [552.0, -1176.0], [536.0, -1176.0]],
+        "bearingXZ": [[536.0, -1192.0], [552.0, -1192.0], [552.0, -1176.0], [536.0, -1176.0]],
+        "baseYM": 194.0,
+        "topYM": 238.0,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 44.0, 16.0]
+        }
+      },
+      {
+        "id": "shaft_forecourt_watch_lower",
+        "role": "tower_shaft",
+        "supportTier": "tower_shafts",
+        "assetId": "c9_blp_renewed_stone_watchtower",
+        "footprintXZ": [[267.8025, -1099.8525], [276.1975, -1099.8525], [276.1975, -1092.1475], [267.8025, -1092.1475]],
+        "bearingXZ": [[267.8025, -1099.8525], [276.1975, -1099.8525], [276.1975, -1092.1475], [267.8025, -1092.1475]],
+        "baseYM": 144.0,
+        "topYM": 155.845,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [8.395, 11.845, 7.705]
+        }
+      },
+      {
+        "id": "twr_forecourt_bell_watch",
+        "role": "secondary_tower",
+        "supportTier": "tower_shafts",
+        "assetId": "c9_blp_renewed_stone_watchtower",
+        "footprintXZ": [[267.8025, -1099.8525], [276.1975, -1099.8525], [276.1975, -1092.1475], [267.8025, -1092.1475]],
+        "bearingXZ": [[267.8025, -1099.8525], [276.1975, -1099.8525], [276.1975, -1092.1475], [267.8025, -1092.1475]],
+        "baseYM": 155.845,
+        "topYM": 167.69,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [8.395, 11.845, 7.705]
+        }
+      },
+      {
+        "id": "twr_acropolis_high_crown_spire",
+        "role": "spire_crown",
+        "supportTier": "roofs_and_spires",
+        "assetId": "mc17_twin_belfry_observatory_spire",
+        "footprintXZ": [[338.0, -1142.0], [350.0, -1142.0], [350.0, -1130.0], [338.0, -1130.0]],
+        "bearingXZ": [[338.0, -1142.0], [350.0, -1142.0], [350.0, -1130.0], [338.0, -1130.0]],
+        "baseYM": 226.0,
+        "topYM": 259.0,
+        "scaleXYZ": [0.75, 0.75, 0.75],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 0.75,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 44.0, 16.0]
+        }
+      },
+      {
+        "id": "spire_l18_west_belfry_finial",
+        "role": "spire_crown",
+        "supportTier": "roofs_and_spires",
+        "assetId": "mc17_twin_belfry_observatory_spire",
+        "footprintXZ": [[142.0, -1154.0], [154.0, -1154.0], [154.0, -1142.0], [142.0, -1142.0]],
+        "bearingXZ": [[142.0, -1154.0], [154.0, -1154.0], [154.0, -1142.0], [142.0, -1142.0]],
+        "baseYM": 190.0,
+        "topYM": 223.0,
+        "scaleXYZ": [0.75, 0.75, 0.75],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 0.75,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 44.0, 16.0]
+        }
+      },
+      {
+        "id": "spire_l18_east_turret_lantern",
+        "role": "spire_crown",
+        "supportTier": "roofs_and_spires",
+        "assetId": "c9_blp_renewed_stone_watchtower",
+        "footprintXZ": [[232.4321, -1119.2746], [239.5679, -1119.2746], [239.5679, -1112.7254], [232.4321, -1112.7254]],
+        "bearingXZ": [[232.4321, -1119.2746], [239.5679, -1119.2746], [239.5679, -1112.7254], [232.4321, -1112.7254]],
+        "baseYM": 167.69,
+        "topYM": 177.7583,
+        "scaleXYZ": [0.85, 0.85, 0.85],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 0.85,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [8.395, 11.845, 7.705]
+        }
+      },
+      {
+        "id": "spire_l20_ridge_keep_finial",
+        "role": "spire_crown",
+        "supportTier": "roofs_and_spires",
+        "assetId": "mc17_twin_belfry_observatory_spire",
+        "footprintXZ": [[540.0, -1188.0], [548.0, -1188.0], [548.0, -1180.0], [540.0, -1180.0]],
+        "bearingXZ": [[540.0, -1188.0], [548.0, -1188.0], [548.0, -1180.0], [540.0, -1180.0]],
+        "baseYM": 238.0,
+        "topYM": 260.0,
+        "scaleXYZ": [0.5, 0.5, 0.5],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 0.5,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16.0, 44.0, 16.0]
+        }
+      },
+      {
+        "id": "roof_cluster_council_west_gables",
+        "role": "pitched_roof_cluster",
+        "supportTier": "roofs_and_spires",
+        "assetId": "c3_ms_bld_griffin_chancery_manor",
+        "footprintXZ": [[247.68, -1146.0], [280.32, -1146.0], [280.32, -1122.0], [247.68, -1122.0]],
+        "bearingXZ": [[247.68, -1146.0], [280.32, -1146.0], [280.32, -1122.0], [247.68, -1122.0]],
+        "baseYM": 172.0,
+        "topYM": 181.69,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 3,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 3,
+          "nativeAssetBoundsM": [10.88, 9.69, 8.0]
+        }
+      },
+      {
+        "id": "roof_cluster_council_east_gables",
+        "role": "pitched_roof_cluster",
+        "supportTier": "roofs_and_spires",
+        "assetId": "c3_ms_bld_griffin_chancery_manor",
+        "footprintXZ": [[407.68, -1146.0], [440.32, -1146.0], [440.32, -1122.0], [407.68, -1122.0]],
+        "bearingXZ": [[407.68, -1146.0], [440.32, -1146.0], [440.32, -1122.0], [407.68, -1122.0]],
+        "baseYM": 172.0,
+        "topYM": 181.69,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 3,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 3,
+          "nativeAssetBoundsM": [10.88, 9.69, 8.0]
+        }
+      },
+      {
+        "id": "roof_cluster_l17_north_hall_ridge",
+        "role": "pitched_roof_cluster",
+        "supportTier": "roofs_and_spires",
+        "assetId": "c3_ms_bld_griffin_chancery_manor",
+        "footprintXZ": [[316.8, -1200.0], [371.2, -1200.0], [371.2, -1176.0], [316.8, -1176.0]],
+        "bearingXZ": [[316.8, -1200.0], [371.2, -1200.0], [371.2, -1176.0], [316.8, -1176.0]],
+        "baseYM": 172.0,
+        "topYM": 181.69,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 5,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 3,
+          "nativeAssetBoundsM": [10.88, 9.69, 8.0]
+        }
+      },
+      {
+        "id": "roof_cluster_l18_cloister_terracotta",
+        "role": "pitched_roof_cluster",
+        "supportTier": "roofs_and_spires",
+        "assetId": "c3_ms_bld_griffin_chancery_manor",
+        "footprintXZ": [[155.68, -1190.0], [188.32, -1190.0], [188.32, -1174.0], [155.68, -1174.0]],
+        "bearingXZ": [[155.68, -1190.0], [188.32, -1190.0], [188.32, -1174.0], [155.68, -1174.0]],
+        "baseYM": 155.38,
+        "topYM": 165.07,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 3,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 2,
+          "nativeAssetBoundsM": [10.88, 9.69, 8.0]
+        }
+      },
+      {
+        "id": "roof_cluster_keep_bailey_slate",
+        "role": "pitched_roof_cluster",
+        "supportTier": "roofs_and_spires",
+        "assetId": "c3_ms_bld_griffin_chancery_manor",
+        "footprintXZ": [[462.24, -1188.0], [505.76, -1188.0], [505.76, -1156.0], [462.24, -1156.0]],
+        "bearingXZ": [[462.24, -1188.0], [505.76, -1188.0], [505.76, -1156.0], [462.24, -1156.0]],
+        "baseYM": 184.0,
+        "topYM": 193.69,
+        "scaleXYZ": [1.0, 1.0, 1.0],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.0,
+          "bayCountX": 4,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 4,
+          "nativeAssetBoundsM": [10.88, 9.69, 8.0]
+        }
+      }
+    ],
+    "supportLinks": [
+      {
+        "childId": "plinth_main_lower_rampart_terrace",
+        "parentId": "natural_bedrock",
+        "bearingXZ": [[160.0, -880.0], [476.0, -880.0], [476.0, -790.0], [160.0, -790.0]],
+        "socketYM": 56.0,
+        "kind": "bedrock_anchor"
+      },
+      {
+        "childId": "plinth_main_mid_crescent_terrace",
+        "parentId": "natural_bedrock",
+        "bearingXZ": [[100.0, -1020.0], [476.0, -1020.0], [476.0, -916.0], [100.0, -916.0]],
+        "socketYM": 78.0,
+        "kind": "bedrock_anchor"
+      },
+      {
+        "childId": "plinth_main_acropolis_podium",
+        "parentId": "natural_bedrock",
+        "bearingXZ": [[80.0, -1225.0], [524.0, -1225.0], [524.0, -1018.0], [80.0, -1018.0]],
+        "socketYM": 96.0,
+        "kind": "bedrock_anchor"
+      },
+      {
+        "childId": "plinth_main_east_keep_crag",
+        "parentId": "natural_bedrock",
+        "bearingXZ": [[450.0, -1230.0], [620.0, -1230.0], [620.0, -1120.0], [450.0, -1120.0]],
+        "socketYM": 118.0,
+        "kind": "bedrock_anchor"
+      },
+      {
+        "childId": "plinth_citadel_rampart_fore_arcade",
+        "parentId": "plinth_main_lower_rampart_terrace",
+        "bearingXZ": [[184.0, -807.6], [452.0, -807.6], [452.0, -800.4], [184.0, -800.4]],
+        "socketYM": 56.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "plinth_citadel_mid_terrace_arcade",
+        "parentId": "plinth_main_mid_crescent_terrace",
+        "bearingXZ": [[242.0, -929.6], [448.0, -929.6], [448.0, -922.4], [242.0, -922.4]],
+        "socketYM": 78.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "plinth_acropolis_crown_podium_west",
+        "parentId": "plinth_main_acropolis_podium",
+        "bearingXZ": [[112.0, -1027.6], [214.0, -1027.6], [214.0, -1024.4], [112.0, -1024.4]],
+        "socketYM": 96.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "plinth_acropolis_crown_podium_center",
+        "parentId": "plinth_main_acropolis_podium",
+        "bearingXZ": [[214.0, -1027.6], [318.0, -1027.6], [318.0, -1024.4], [214.0, -1024.4]],
+        "socketYM": 98.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "plinth_acropolis_vista_terrace",
+        "parentId": "plinth_main_acropolis_podium",
+        "bearingXZ": [[318.0, -1027.6], [394.0, -1027.6], [394.0, -1024.4], [318.0, -1024.4]],
+        "socketYM": 98.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "plinth_acropolis_crown_podium_east",
+        "parentId": "plinth_main_acropolis_podium",
+        "bearingXZ": [[394.0, -1029.6], [472.0, -1029.6], [472.0, -1026.4], [394.0, -1026.4]],
+        "socketYM": 100.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "plinth_keep_l20_cliff_base",
+        "parentId": "plinth_main_east_keep_crag",
+        "bearingXZ": [[484.0, -1157.6], [606.0, -1157.6], [606.0, -1146.4], [484.0, -1146.4]],
+        "socketYM": 118.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "wall_deck_acropolis_vaulted_court",
+        "parentId": "plinth_main_acropolis_podium",
+        "bearingXZ": [[90.0, -1220.0], [514.0, -1220.0], [514.0, -1024.0], [90.0, -1024.0]],
+        "socketYM": 126.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "wall_deck_keep_l20_vaulted_bailey",
+        "parentId": "plinth_main_east_keep_crag",
+        "bearingXZ": [[454.0, -1224.0], [612.0, -1224.0], [612.0, -1130.0], [454.0, -1130.0]],
+        "socketYM": 140.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "gate_inner_rampart_citadel_entry",
+        "parentId": "plinth_main_lower_rampart_terrace",
+        "bearingXZ": [[204.0, -872.0], [228.0, -872.0], [228.0, -856.0], [204.0, -856.0]],
+        "socketYM": 78.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "gate_acropolis_ceremonial_portal",
+        "parentId": "plinth_main_acropolis_podium",
+        "bearingXZ": [[298.0, -1080.0], [322.0, -1080.0], [322.0, -1064.0], [298.0, -1064.0]],
+        "socketYM": 122.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "bastion_acropolis_sw_crag",
+        "parentId": "plinth_main_acropolis_podium",
+        "bearingXZ": [[92.0, -1056.0], [116.0, -1056.0], [116.0, -1040.0], [92.0, -1040.0]],
+        "socketYM": 112.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "bastion_acropolis_south_prow",
+        "parentId": "plinth_main_acropolis_podium",
+        "bearingXZ": [[292.0, -1042.0], [316.0, -1042.0], [316.0, -1026.0], [292.0, -1026.0]],
+        "socketYM": 118.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "bastion_keep_se_ridge",
+        "parentId": "plinth_main_east_keep_crag",
+        "bearingXZ": [[492.0, -1148.0], [516.0, -1148.0], [516.0, -1132.0], [492.0, -1132.0]],
+        "socketYM": 134.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "stair_acropolis_ceremonial_front",
+        "parentId": "plinth_acropolis_crown_podium_center",
+        "bearingXZ": [[247.7105, -1026.5549], [248.3505, -1027.1749], [249.1855, -1026.3131], [248.5455, -1025.6931]],
+        "socketYM": 100.0,
+        "kind": "bridge_seat"
+      },
+      {
+        "childId": "stair_acropolis_ceremonial_front",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[302.121, -1085.3912], [307.881, -1090.9712], [314.839, -1083.7888], [309.079, -1078.2088]],
+        "socketYM": 136.0,
+        "kind": "bridge_seat"
+      },
+      {
+        "childId": "stair_l18_spires_terrace",
+        "parentId": "plinth_main_acropolis_podium",
+        "bearingXZ": [[219.169, -1070.3203], [215.809, -1075.8403], [224.351, -1081.0397], [227.711, -1075.5197]],
+        "socketYM": 122.0,
+        "kind": "bridge_seat"
+      },
+      {
+        "childId": "stair_l18_spires_terrace",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[195.649, -1108.9603], [192.289, -1114.4803], [200.831, -1119.6797], [204.191, -1114.1597]],
+        "socketYM": 136.0,
+        "kind": "bridge_seat"
+      },
+      {
+        "childId": "stair_l17_to_l20_keep_ascent",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[415.8464, -1139.3854], [423.2064, -1142.5854], [427.1936, -1133.4146], [419.8336, -1130.2146]],
+        "socketYM": 136.0,
+        "kind": "bridge_seat"
+      },
+      {
+        "childId": "stair_l17_to_l20_keep_ascent",
+        "parentId": "wall_deck_keep_l20_vaulted_bailey",
+        "bearingXZ": [[496.8064, -1174.5854], [504.1664, -1177.7854], [508.1536, -1168.6146], [500.7936, -1165.4146]],
+        "socketYM": 152.0,
+        "kind": "bridge_seat"
+      },
+      {
+        "childId": "tr_east_lower_01",
+        "parentId": "plinth_main_lower_rampart_terrace",
+        "bearingXZ": [[249.56, -848.155], [262.44, -848.155], [262.44, -839.845], [249.56, -839.845]],
+        "socketYM": 80.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_lower_02",
+        "parentId": "plinth_main_lower_rampart_terrace",
+        "bearingXZ": [[288.0, -849.0], [300.0, -849.0], [300.0, -839.0], [288.0, -839.0]],
+        "socketYM": 82.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_lower_03",
+        "parentId": "plinth_main_lower_rampart_terrace",
+        "bearingXZ": [[329.01, -852.725], [342.99, -852.725], [342.99, -843.275], [329.01, -843.275]],
+        "socketYM": 84.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_lower_04",
+        "parentId": "plinth_main_lower_rampart_terrace",
+        "bearingXZ": [[375.9904, -856.3714], [387.3427, -857.1653], [388.0096, -847.6286], [376.6573, -846.8347]],
+        "socketYM": 86.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_mid_05",
+        "parentId": "plinth_main_mid_crescent_terrace",
+        "bearingXZ": [[250.56, -958.0], [261.44, -958.0], [261.44, -950.0], [250.56, -950.0]],
+        "socketYM": 94.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_mid_06",
+        "parentId": "plinth_main_mid_crescent_terrace",
+        "bearingXZ": [[290.0, -961.0], [302.0, -961.0], [302.0, -951.0], [290.0, -951.0]],
+        "socketYM": 96.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_mid_07",
+        "parentId": "plinth_main_mid_crescent_terrace",
+        "bearingXZ": [[331.56, -964.155], [344.44, -964.155], [344.44, -955.845], [331.56, -955.845]],
+        "socketYM": 98.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_mid_08",
+        "parentId": "plinth_main_mid_crescent_terrace",
+        "bearingXZ": [[380.8935, -968.0508], [390.6551, -968.5624], [391.1065, -959.9492], [381.3449, -959.4376]],
+        "socketYM": 100.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_upper_09",
+        "parentId": "plinth_main_mid_crescent_terrace",
+        "bearingXZ": [[310.56, -1008.0], [321.44, -1008.0], [321.44, -1000.0], [310.56, -1000.0]],
+        "socketYM": 114.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_upper_10",
+        "parentId": "plinth_main_mid_crescent_terrace",
+        "bearingXZ": [[356.0, -1011.0], [368.0, -1011.0], [368.0, -1001.0], [356.0, -1001.0]],
+        "socketYM": 116.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_upper_11",
+        "parentId": "plinth_main_mid_crescent_terrace",
+        "bearingXZ": [[404.6974, -1012.2259], [418.6434, -1013.2011], [419.3026, -1003.7741], [405.3566, -1002.7989]],
+        "socketYM": 118.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_apron_12",
+        "parentId": "plinth_main_acropolis_podium",
+        "bearingXZ": [[320.56, -1058.0], [331.44, -1058.0], [331.44, -1050.0], [320.56, -1050.0]],
+        "socketYM": 124.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_east_apron_13",
+        "parentId": "plinth_main_acropolis_podium",
+        "bearingXZ": [[418.7552, -1061.8701], [428.493, -1062.7221], [429.2448, -1054.1299], [419.507, -1053.2779]],
+        "socketYM": 126.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "tr_west_apron_14",
+        "parentId": "plinth_main_mid_crescent_terrace",
+        "bearingXZ": [[132.1138, -1002.2822], [140.6916, -1001.3806], [139.8862, -993.7178], [131.3084, -994.6194]],
+        "socketYM": 112.0,
+        "kind": "terrace_plinth"
+      },
+      {
+        "childId": "L17",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[312.0, -1164.0], [376.0, -1164.0], [376.0, -1076.0], [312.0, -1076.0]],
+        "socketYM": 136.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "L18",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[168.0, -1160.0], [216.0, -1160.0], [216.0, -1128.0], [168.0, -1128.0]],
+        "socketYM": 136.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "L20",
+        "parentId": "wall_deck_keep_l20_vaulted_bailey",
+        "bearingXZ": [[512.0, -1212.0], [576.0, -1212.0], [576.0, -1156.0], [512.0, -1156.0]],
+        "socketYM": 152.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "wing_council_west_hall",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[244.0, -1150.0], [284.0, -1150.0], [284.0, -1118.0], [244.0, -1118.0]],
+        "socketYM": 136.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "wing_council_east_annex",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[404.0, -1150.0], [444.0, -1150.0], [444.0, -1118.0], [404.0, -1118.0]],
+        "socketYM": 136.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "wing_council_north_chancery",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[304.0, -1204.0], [384.0, -1204.0], [384.0, -1172.0], [304.0, -1172.0]],
+        "socketYM": 136.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "wing_l18_observatory_cloister",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[155.68, -1190.0], [188.32, -1190.0], [188.32, -1174.0], [155.68, -1174.0]],
+        "socketYM": 136.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "wing_keep_curtain_gallery",
+        "parentId": "wall_deck_keep_l20_vaulted_bailey",
+        "bearingXZ": [[460.0, -1192.0], [508.0, -1192.0], [508.0, -1152.0], [460.0, -1152.0]],
+        "socketYM": 152.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "col_acropolis_south_loggia",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[226.0, -1089.0], [404.0, -1089.0], [404.0, -1083.0], [226.0, -1083.0]],
+        "socketYM": 136.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "col_l18_cloister_gallery",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[218.0, -1149.0], [266.0, -1149.0], [266.0, -1143.0], [218.0, -1143.0]],
+        "socketYM": 136.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "col_upper_crown_belvedere",
+        "parentId": "wing_council_north_chancery",
+        "bearingXZ": [[312.0, -1191.0], [376.0, -1191.0], [376.0, -1185.0], [312.0, -1185.0]],
+        "socketYM": 172.0,
+        "kind": "courtyard_deck"
+      },
+      {
+        "childId": "col_acropolis_l17_to_l20_gallery",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[399.2916, -1143.0254], [422.7516, -1150.3854], [424.2484, -1145.6146], [400.7884, -1138.2546]],
+        "socketYM": 136.0,
+        "kind": "bridge_seat"
+      },
+      {
+        "childId": "col_acropolis_l17_to_l20_gallery",
+        "parentId": "plinth_main_east_keep_crag",
+        "bearingXZ": [[470.6916, -1165.4254], [497.2116, -1173.7454], [498.7084, -1168.9746], [472.1884, -1160.6546]],
+        "socketYM": 136.0,
+        "kind": "bridge_seat"
+      },
+      {
+        "childId": "plinth_twr_acropolis_crown",
+        "parentId": "L17",
+        "bearingXZ": [[334.0, -1146.0], [354.0, -1146.0], [354.0, -1126.0], [334.0, -1126.0]],
+        "socketYM": 172.0,
+        "kind": "courtyard_deck"
+      },
+      {
+        "childId": "plinth_twr_council_east",
+        "parentId": "wing_council_east_annex",
+        "bearingXZ": [[414.0, -1144.0], [434.0, -1144.0], [434.0, -1124.0], [414.0, -1124.0]],
+        "socketYM": 172.0,
+        "kind": "courtyard_deck"
+      },
+      {
+        "childId": "plinth_twr_l18_west_belfry",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[138.0, -1158.0], [158.0, -1158.0], [158.0, -1138.0], [138.0, -1138.0]],
+        "socketYM": 136.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "plinth_twr_l18_east_turret",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[228.0, -1124.0], [244.0, -1124.0], [244.0, -1108.0], [228.0, -1108.0]],
+        "socketYM": 136.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "plinth_twr_l20_ridge_keep",
+        "parentId": "L20",
+        "bearingXZ": [[534.0, -1194.0], [554.0, -1194.0], [554.0, -1174.0], [534.0, -1174.0]],
+        "socketYM": 184.0,
+        "kind": "courtyard_deck"
+      },
+      {
+        "childId": "plinth_twr_forecourt_bell_watch",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[264.0, -1104.0], [280.0, -1104.0], [280.0, -1088.0], [264.0, -1088.0]],
+        "socketYM": 136.0,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "shaft_acropolis_high_crown",
+        "parentId": "plinth_twr_acropolis_crown",
+        "bearingXZ": [[336.0, -1144.0], [352.0, -1144.0], [352.0, -1128.0], [336.0, -1128.0]],
+        "socketYM": 182.0,
+        "kind": "tower_podium"
+      },
+      {
+        "childId": "twr_council_east_campanile",
+        "parentId": "plinth_twr_council_east",
+        "bearingXZ": [[416.0, -1142.0], [432.0, -1142.0], [432.0, -1126.0], [416.0, -1126.0]],
+        "socketYM": 182.0,
+        "kind": "tower_podium"
+      },
+      {
+        "childId": "twr_l18_west_belfry_companion",
+        "parentId": "plinth_twr_l18_west_belfry",
+        "bearingXZ": [[140.0, -1156.0], [156.0, -1156.0], [156.0, -1140.0], [140.0, -1140.0]],
+        "socketYM": 146.0,
+        "kind": "tower_podium"
+      },
+      {
+        "childId": "shaft_l18_east_turret_lower",
+        "parentId": "plinth_twr_l18_east_turret",
+        "bearingXZ": [[231.8025, -1119.8525], [240.1975, -1119.8525], [240.1975, -1112.1475], [231.8025, -1112.1475]],
+        "socketYM": 144.0,
+        "kind": "tower_podium"
+      },
+      {
+        "childId": "twr_l18_east_observatory_turret",
+        "parentId": "shaft_l18_east_turret_lower",
+        "bearingXZ": [[231.8025, -1119.8525], [240.1975, -1119.8525], [240.1975, -1112.1475], [231.8025, -1112.1475]],
+        "socketYM": 155.845,
+        "kind": "tower_shaft"
+      },
+      {
+        "childId": "twr_l20_ridge_keep_spire",
+        "parentId": "plinth_twr_l20_ridge_keep",
+        "bearingXZ": [[536.0, -1192.0], [552.0, -1192.0], [552.0, -1176.0], [536.0, -1176.0]],
+        "socketYM": 194.0,
+        "kind": "tower_podium"
+      },
+      {
+        "childId": "shaft_forecourt_watch_lower",
+        "parentId": "plinth_twr_forecourt_bell_watch",
+        "bearingXZ": [[267.8025, -1099.8525], [276.1975, -1099.8525], [276.1975, -1092.1475], [267.8025, -1092.1475]],
+        "socketYM": 144.0,
+        "kind": "tower_podium"
+      },
+      {
+        "childId": "twr_forecourt_bell_watch",
+        "parentId": "shaft_forecourt_watch_lower",
+        "bearingXZ": [[267.8025, -1099.8525], [276.1975, -1099.8525], [276.1975, -1092.1475], [267.8025, -1092.1475]],
+        "socketYM": 155.845,
+        "kind": "tower_shaft"
+      },
+      {
+        "childId": "twr_acropolis_high_crown_spire",
+        "parentId": "shaft_acropolis_high_crown",
+        "bearingXZ": [[338.0, -1142.0], [350.0, -1142.0], [350.0, -1130.0], [338.0, -1130.0]],
+        "socketYM": 226.0,
+        "kind": "spire_mount"
+      },
+      {
+        "childId": "spire_l18_west_belfry_finial",
+        "parentId": "twr_l18_west_belfry_companion",
+        "bearingXZ": [[142.0, -1154.0], [154.0, -1154.0], [154.0, -1142.0], [142.0, -1142.0]],
+        "socketYM": 190.0,
+        "kind": "spire_mount"
+      },
+      {
+        "childId": "spire_l18_east_turret_lantern",
+        "parentId": "twr_l18_east_observatory_turret",
+        "bearingXZ": [[232.4321, -1119.2746], [239.5679, -1119.2746], [239.5679, -1112.7254], [232.4321, -1112.7254]],
+        "socketYM": 167.69,
+        "kind": "spire_mount"
+      },
+      {
+        "childId": "spire_l20_ridge_keep_finial",
+        "parentId": "twr_l20_ridge_keep_spire",
+        "bearingXZ": [[540.0, -1188.0], [548.0, -1188.0], [548.0, -1180.0], [540.0, -1180.0]],
+        "socketYM": 238.0,
+        "kind": "spire_mount"
+      },
+      {
+        "childId": "roof_cluster_council_west_gables",
+        "parentId": "wing_council_west_hall",
+        "bearingXZ": [[247.68, -1146.0], [280.32, -1146.0], [280.32, -1122.0], [247.68, -1122.0]],
+        "socketYM": 172.0,
+        "kind": "spire_mount"
+      },
+      {
+        "childId": "roof_cluster_council_east_gables",
+        "parentId": "wing_council_east_annex",
+        "bearingXZ": [[407.68, -1146.0], [440.32, -1146.0], [440.32, -1122.0], [407.68, -1122.0]],
+        "socketYM": 172.0,
+        "kind": "spire_mount"
+      },
+      {
+        "childId": "roof_cluster_l17_north_hall_ridge",
+        "parentId": "wing_council_north_chancery",
+        "bearingXZ": [[316.8, -1200.0], [371.2, -1200.0], [371.2, -1176.0], [316.8, -1176.0]],
+        "socketYM": 172.0,
+        "kind": "spire_mount"
+      },
+      {
+        "childId": "roof_cluster_l18_cloister_terracotta",
+        "parentId": "wing_l18_observatory_cloister",
+        "bearingXZ": [[155.68, -1190.0], [188.32, -1190.0], [188.32, -1174.0], [155.68, -1174.0]],
+        "socketYM": 155.38,
+        "kind": "spire_mount"
+      },
+      {
+        "childId": "roof_cluster_keep_bailey_slate",
+        "parentId": "wing_keep_curtain_gallery",
+        "bearingXZ": [[462.24, -1188.0], [505.76, -1188.0], [505.76, -1156.0], [462.24, -1156.0]],
+        "socketYM": 184.0,
+        "kind": "spire_mount"
+      }
+    ],
+    "arcadePlinthBindings": [
+      {
+        "plinthId": "plinth_citadel_rampart_fore_arcade",
+        "targetArcadeWallId": "plinth_citadel_rampart_fore_arcade",
+        "minVaultBayCount": 6
+      },
+      {
+        "plinthId": "plinth_citadel_mid_terrace_arcade",
+        "targetArcadeWallId": "plinth_citadel_mid_terrace_arcade",
+        "minVaultBayCount": 6
+      },
+      {
+        "plinthId": "plinth_acropolis_crown_podium_west",
+        "targetArcadeWallId": "plinth_acropolis_crown_podium_west",
+        "minVaultBayCount": 6
+      },
+      {
+        "plinthId": "plinth_acropolis_crown_podium_center",
+        "targetArcadeWallId": "plinth_acropolis_crown_podium_center",
+        "minVaultBayCount": 6
+      },
+      {
+        "plinthId": "plinth_acropolis_vista_terrace",
+        "targetArcadeWallId": "plinth_acropolis_vista_terrace",
+        "minVaultBayCount": 6
+      },
+      {
+        "plinthId": "plinth_acropolis_crown_podium_east",
+        "targetArcadeWallId": "plinth_acropolis_crown_podium_east",
+        "minVaultBayCount": 6
+      },
+      {
+        "plinthId": "plinth_keep_l20_cliff_base",
+        "targetArcadeWallId": "plinth_keep_l20_cliff_base",
+        "minVaultBayCount": 6
+      }
+    ]
+  }
 }

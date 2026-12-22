@@ -15,7 +15,7 @@
 //! Consumed by `060-O` (`pipeline.rs` / `citadel.rs`), `060-P` (`seed_arcade_builder.gd` /
 //! `seed_plinth_builder.gd`), and `060-S` (`world_gen_node.rs`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +23,9 @@ use super::super::composition_spec::{
     ArcadeWallSpec, CitadelStairSpec, CompositionSpec, StreetFrontageSpec,
     V06_MAX_ARCH_RECESS_M, V06_MAX_ARCH_SPAN_M, V06_MAX_BLANK_WALL_RUN_M,
     V06_MIN_ARCH_RECESS_M, V06_MIN_ARCH_SPAN_M,
+};
+use super::super::site_contract::{
+    PointQ, SiteError, SupportKind, SupportLink, orient_2d_q, validate_polygon_q,
 };
 use super::super::types::{
     MIN_PEDESTRIAN_CLEARANCE_Q, MacroField, PLINTH_EMBED_Q, ProtectedVolume, Q,
@@ -3014,4 +3017,419 @@ fn simplify_collinear(pts: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
     }
     out.push(*pts.last().unwrap());
     out
+}
+
+// ---------------------------------------------------------------------------
+// WP-070-L (`v0.7.0`): Concrete `arcade_plinth` Vault Binding & Support Deck
+// ---------------------------------------------------------------------------
+
+/// Concrete structural binding proving that a referenced or skipped Citadel `arcade_plinth`
+/// resolves to actual generated [`SolvedArcadeRun`] vault bays in `arcade.rs`, together with its
+/// validated quantized XZ top bearing deck polygon for upper Citadel [`SupportLink`]s.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArcadePlinthBinding {
+    pub plinth_id: String,
+    pub resolved_run_ids: Vec<String>,
+    pub vault_bay_ids: Vec<String>,
+    pub passable_arch_bay_ids: Vec<String>,
+    pub recessed_vault_bay_ids: Vec<String>,
+    pub base_y_q: Q,
+    pub deck_y_q: Q,
+    pub bearing_deck_polygon: Vec<PointQ>,
+    pub max_footing_gap_q: Q,
+    pub tier_count: u8,
+}
+
+/// Aggregated audit report verifying that every required or skipped `arcade_plinth` binds to
+/// concrete generated vaulted arcade bays (zero dangling skipped plinth references!).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArcadePlinthResolutionReport {
+    pub bindings: Vec<ArcadePlinthBinding>,
+    pub missing_plinth_ids: Vec<String>,
+    pub empty_vault_plinth_ids: Vec<String>,
+    pub total_resolved_bays: usize,
+    pub total_passable_arches: usize,
+    pub total_recessed_vaults: usize,
+}
+
+impl ArcadePlinthResolutionReport {
+    /// Returns `true` iff every required `arcade_plinth` resolved to `>= 1` concrete vault bay.
+    #[inline]
+    pub fn is_complete(&self) -> bool {
+        self.missing_plinth_ids.is_empty() && self.empty_vault_plinth_ids.is_empty()
+    }
+
+    /// Look up the concrete [`ArcadePlinthBinding`] for a given `plinth_id`.
+    pub fn binding_for(&self, plinth_id: &str) -> Option<&ArcadePlinthBinding> {
+        self.bindings.iter().find(|b| b.plinth_id == plinth_id)
+    }
+}
+
+/// Compute the validated quantized XZ top bearing deck polygon for a single [`SolvedArcadeRun`].
+///
+/// Offsets the wall centerline across `+/- half_thickness` along its outward normal and falls back
+/// to the exact overflow-free integer monotone-chain convex hull when sharp polyline bends would
+/// otherwise cause miter self-intersection.
+pub fn compute_arcade_run_bearing_polygon(run: &SolvedArcadeRun) -> Result<Vec<PointQ>, SiteError> {
+    if run.polyline_xz_q.len() < 2 {
+        return Err(SiteError::EmptyPolygon {
+            id: run.id.clone(),
+            reason: "arcade run polyline requires >= 2 vertices to form bearing polygon".to_string(),
+        });
+    }
+    let half_w_m = (run.wall_thickness_q.to_meters() * 0.5).max(1.2);
+    let pts_m: Vec<[f64; 2]> = run
+        .polyline_xz_q
+        .iter()
+        .map(|p| [p[0].to_meters(), p[1].to_meters()])
+        .collect();
+
+    let mut outer_side: Vec<PointQ> = Vec::with_capacity(pts_m.len());
+    let mut inner_side: Vec<PointQ> = Vec::with_capacity(pts_m.len());
+    let mut all_strip_pts: Vec<PointQ> = Vec::with_capacity(pts_m.len() * 4);
+
+    for (i, &p) in pts_m.iter().enumerate() {
+        let mut nx = 0.0_f64;
+        let mut nz = 0.0_f64;
+        if i > 0 {
+            let prev = pts_m[i - 1];
+            let len = dist_2d(prev, p);
+            if len > 1e-6 {
+                let tan = [(p[0] - prev[0]) / len, (p[1] - prev[1]) / len];
+                let n = orient_normal_for_tangent(tan, run.outward_normal_sign);
+                nx += n[0];
+                nz += n[1];
+                all_strip_pts.push(PointQ::from_meters(
+                    p[0] + n[0] * half_w_m,
+                    p[1] + n[1] * half_w_m,
+                )?);
+                all_strip_pts.push(PointQ::from_meters(
+                    p[0] - n[0] * half_w_m,
+                    p[1] - n[1] * half_w_m,
+                )?);
+            }
+        }
+        if i + 1 < pts_m.len() {
+            let next = pts_m[i + 1];
+            let len = dist_2d(p, next);
+            if len > 1e-6 {
+                let tan = [(next[0] - p[0]) / len, (next[1] - p[1]) / len];
+                let n = orient_normal_for_tangent(tan, run.outward_normal_sign);
+                nx += n[0];
+                nz += n[1];
+                all_strip_pts.push(PointQ::from_meters(
+                    p[0] + n[0] * half_w_m,
+                    p[1] + n[1] * half_w_m,
+                )?);
+                all_strip_pts.push(PointQ::from_meters(
+                    p[0] - n[0] * half_w_m,
+                    p[1] - n[1] * half_w_m,
+                )?);
+            }
+        }
+        let n_len = (nx * nx + nz * nz).sqrt();
+        let (ux, uz) = if n_len > 1e-6 {
+            (nx / n_len, nz / n_len)
+        } else {
+            (0.0, 1.0)
+        };
+        let p_out = PointQ::from_meters(p[0] + ux * half_w_m, p[1] + uz * half_w_m)?;
+        let p_in = PointQ::from_meters(p[0] - ux * half_w_m, p[1] - uz * half_w_m)?;
+        outer_side.push(p_out);
+        inner_side.push(p_in);
+        all_strip_pts.push(p_out);
+        all_strip_pts.push(p_in);
+    }
+
+    let mut strip_poly: Vec<PointQ> = Vec::with_capacity(outer_side.len() + inner_side.len());
+    for pt in outer_side {
+        if strip_poly.last().copied() != Some(pt) {
+            strip_poly.push(pt);
+        }
+    }
+    for pt in inner_side.into_iter().rev() {
+        if strip_poly.last().copied() != Some(pt) {
+            strip_poly.push(pt);
+        }
+    }
+    if strip_poly.len() >= 2 && strip_poly.first() == strip_poly.last() {
+        strip_poly.pop();
+    }
+
+    if validate_polygon_q(&run.id, &strip_poly).is_ok() {
+        return Ok(strip_poly);
+    }
+
+    let hull = convex_hull_point_q(&all_strip_pts);
+    validate_polygon_q(&run.id, &hull)?;
+    Ok(hull)
+}
+
+/// Compute the validated quantized XZ top bearing polygon for a single vaulted [`ArcadeArchBaySpec`].
+pub fn compute_arcade_bay_bearing_polygon(
+    bay: &ArcadeArchBaySpec,
+    wall_thickness_q: Q,
+) -> Result<Vec<PointQ>, SiteError> {
+    let half_w_m = (wall_thickness_q.to_meters() * 0.5).max(1.2);
+    let a = [bay.span_start_xz_q[0].to_meters(), bay.span_start_xz_q[1].to_meters()];
+    let b = [bay.span_end_xz_q[0].to_meters(), bay.span_end_xz_q[1].to_meters()];
+    let n = bay.outward_normal_xz;
+    let n_len = (n[0] * n[0] + n[1] * n[1]).sqrt();
+    let (nx, nz) = if n_len > 1e-6 {
+        (n[0] / n_len, n[1] / n_len)
+    } else {
+        (0.0, 1.0)
+    };
+    let poly = vec![
+        PointQ::from_meters(a[0] + nx * half_w_m, a[1] + nz * half_w_m)?,
+        PointQ::from_meters(b[0] + nx * half_w_m, b[1] + nz * half_w_m)?,
+        PointQ::from_meters(b[0] - nx * half_w_m, b[1] - nz * half_w_m)?,
+        PointQ::from_meters(a[0] - nx * half_w_m, a[1] - nz * half_w_m)?,
+    ];
+    validate_polygon_q(&bay.id, &poly)?;
+    Ok(poly)
+}
+
+/// Audit all required or skipped `arcade_plinth` identifiers against concrete [`SolvedArcadeRun`]s
+/// generated by `arcade.rs`, reporting any missing plinths or plinths lacking generated vaults.
+pub fn audit_arcade_plinth_bindings(
+    required_plinth_ids: &[&str],
+    solved_runs: &[SolvedArcadeRun],
+) -> ArcadePlinthResolutionReport {
+    let unique_required: BTreeSet<&str> = required_plinth_ids.iter().copied().collect();
+
+    let mut runs_by_plinth: BTreeMap<&str, Vec<&SolvedArcadeRun>> = BTreeMap::new();
+    for run in solved_runs {
+        runs_by_plinth
+            .entry(run.source_wall_id.as_str())
+            .or_default()
+            .push(run);
+        if run.id != run.source_wall_id {
+            runs_by_plinth.entry(run.id.as_str()).or_default().push(run);
+        }
+    }
+
+    let mut bindings = Vec::new();
+    let mut missing_plinth_ids = Vec::new();
+    let mut empty_vault_plinth_ids = Vec::new();
+    let mut total_resolved_bays = 0usize;
+    let mut total_passable_arches = 0usize;
+    let mut total_recessed_vaults = 0usize;
+
+    for plinth_id in unique_required {
+        if plinth_id.trim().is_empty() {
+            missing_plinth_ids.push(plinth_id.to_string());
+            continue;
+        }
+        let Some(matched_raw) = runs_by_plinth.get(plinth_id) else {
+            missing_plinth_ids.push(plinth_id.to_string());
+            continue;
+        };
+
+        // Deduplicate matched runs canonically by `run.id`.
+        let mut by_id: BTreeMap<&str, &SolvedArcadeRun> = BTreeMap::new();
+        for &r in matched_raw {
+            by_id.insert(r.id.as_str(), r);
+        }
+        if by_id.is_empty() {
+            missing_plinth_ids.push(plinth_id.to_string());
+            continue;
+        }
+
+        let mut resolved_run_ids = Vec::with_capacity(by_id.len());
+        let mut vault_bay_ids = Vec::new();
+        let mut passable_arch_bay_ids = Vec::new();
+        let mut recessed_vault_bay_ids = Vec::new();
+        let mut base_y_q = Q::MAX;
+        let mut deck_y_q = Q::MIN;
+        let mut max_footing_gap_q = Q::ZERO;
+        let mut tier_count = 0u8;
+        let mut all_deck_pts: Vec<PointQ> = Vec::new();
+        let mut single_deck_poly: Option<Vec<PointQ>> = None;
+        let mut invalid_run = false;
+
+        for (run_id, run) in &by_id {
+            if run.validate().is_err() {
+                invalid_run = true;
+                break;
+            }
+            resolved_run_ids.push((*run_id).to_string());
+            base_y_q = base_y_q.min(run.base_elevation_q);
+            deck_y_q = deck_y_q.max(run.top_elevation_q);
+            max_footing_gap_q = max_footing_gap_q.max(run.metrics.max_footing_gap_q);
+            tier_count = tier_count.max(run.metrics.tier_count);
+
+            if let Ok(poly) = compute_arcade_run_bearing_polygon(run) {
+                if by_id.len() == 1 {
+                    single_deck_poly = Some(poly.clone());
+                }
+                all_deck_pts.extend(poly);
+            } else {
+                invalid_run = true;
+                break;
+            }
+
+            let mut run_bays: Vec<&ArcadeArchBaySpec> = run.bays.iter().collect();
+            run_bays.sort_by(|a, b| a.id.cmp(&b.id));
+            for bay in run_bays {
+                if bay.kind.is_monumental_arch() {
+                    vault_bay_ids.push(bay.id.clone());
+                    match bay.kind {
+                        ArcadeBayKind::PassableArch => passable_arch_bay_ids.push(bay.id.clone()),
+                        ArcadeBayKind::RecessedVault | ArcadeBayKind::RecessedNicheGallery => {
+                            recessed_vault_bay_ids.push(bay.id.clone())
+                        }
+                        ArcadeBayKind::ButtressedSolidBay => {}
+                    }
+                }
+            }
+        }
+
+        if invalid_run || vault_bay_ids.is_empty() {
+            empty_vault_plinth_ids.push(plinth_id.to_string());
+            continue;
+        }
+
+        let bearing_deck_polygon = if let Some(poly) = single_deck_poly {
+            poly
+        } else {
+            convex_hull_point_q(&all_deck_pts)
+        };
+        if validate_polygon_q(plinth_id, &bearing_deck_polygon).is_err() {
+            empty_vault_plinth_ids.push(plinth_id.to_string());
+            continue;
+        }
+
+        total_resolved_bays += vault_bay_ids.len();
+        total_passable_arches += passable_arch_bay_ids.len();
+        total_recessed_vaults += recessed_vault_bay_ids.len();
+
+        bindings.push(ArcadePlinthBinding {
+            plinth_id: plinth_id.to_string(),
+            resolved_run_ids,
+            vault_bay_ids,
+            passable_arch_bay_ids,
+            recessed_vault_bay_ids,
+            base_y_q,
+            deck_y_q,
+            bearing_deck_polygon,
+            max_footing_gap_q,
+            tier_count,
+        });
+    }
+
+    ArcadePlinthResolutionReport {
+        bindings,
+        missing_plinth_ids,
+        empty_vault_plinth_ids,
+        total_resolved_bays,
+        total_passable_arches,
+        total_recessed_vaults,
+    }
+}
+
+/// Fail-closed v0.7.0 resolver ensuring EVERY referenced or skipped `arcade_plinth` maps to at
+/// least one concrete validated [`SolvedArcadeRun`] with real generated vaulted arcade bays.
+pub fn resolve_arcade_plinth_bindings(
+    required_plinth_ids: &[&str],
+    solved_runs: &[SolvedArcadeRun],
+) -> Result<ArcadePlinthResolutionReport, SiteError> {
+    let report = audit_arcade_plinth_bindings(required_plinth_ids, solved_runs);
+    if let Some(first_missing) = report.missing_plinth_ids.first() {
+        return Err(SiteError::UnsupportedBearing {
+            id: first_missing.clone(),
+            reason: format!(
+                "missing arcade_plinth target(s) {:?}: no concrete generated SolvedArcadeRun in arcade.rs",
+                report.missing_plinth_ids
+            ),
+        });
+    }
+    if let Some(first_empty) = report.empty_vault_plinth_ids.first() {
+        return Err(SiteError::UnsupportedBearing {
+            id: first_empty.clone(),
+            reason: format!(
+                "arcade_plinth target(s) {:?} resolved to zero valid concrete vaulted arcade bays",
+                report.empty_vault_plinth_ids
+            ),
+        });
+    }
+    for b in &report.bindings {
+        validate_polygon_q(&b.plinth_id, &b.bearing_deck_polygon)?;
+        if b.max_footing_gap_q > Q::ZERO {
+            return Err(SiteError::UnsupportedBearing {
+                id: b.plinth_id.clone(),
+                reason: format!(
+                    "arcade_plinth '{}' has non-zero footing gap {} Q",
+                    b.plinth_id, b.max_footing_gap_q.0
+                ),
+            });
+        }
+    }
+    Ok(report)
+}
+
+/// Build validated [`SupportLink`]s anchoring resolved [`ArcadePlinthBinding`]s onto a structural
+/// parent (`V07_STRUCTURAL_ROOT_ID` or a `MountainCityMainPlinth` identifier).
+pub fn build_arcade_plinth_support_links(
+    bindings: &[ArcadePlinthBinding],
+    parent_id: &str,
+    kind: SupportKind,
+) -> Result<Vec<SupportLink>, SiteError> {
+    if parent_id.trim().is_empty() {
+        return Err(SiteError::OutOfBounds {
+            field: "arcade_plinth_support_links.parent_id".to_string(),
+            reason: "parent_id cannot be empty".to_string(),
+        });
+    }
+    let mut links = Vec::with_capacity(bindings.len());
+    for b in bindings {
+        let link = SupportLink {
+            child_id: b.plinth_id.clone(),
+            parent_id: parent_id.to_string(),
+            bearing_polygon: b.bearing_deck_polygon.clone(),
+            socket_y_q: b.base_y_q,
+            kind,
+        };
+        link.validate()?;
+        links.push(link);
+    }
+    links.sort_by(|a, b| a.child_id.cmp(&b.child_id));
+    Ok(links)
+}
+
+/// Exact overflow-free 2D monotone-chain convex hull over quantized [`PointQ`] coordinates.
+fn convex_hull_point_q(points: &[PointQ]) -> Vec<PointQ> {
+    let mut pts: Vec<PointQ> = points.to_vec();
+    pts.sort();
+    pts.dedup();
+    if pts.len() <= 2 {
+        return pts;
+    }
+
+    let mut lower: Vec<PointQ> = Vec::with_capacity(pts.len());
+    for &p in &pts {
+        while lower.len() >= 2
+            && orient_2d_q(lower[lower.len() - 2], lower[lower.len() - 1], p) <= 0
+        {
+            lower.pop();
+        }
+        lower.push(p);
+    }
+
+    let mut upper: Vec<PointQ> = Vec::with_capacity(pts.len());
+    for &p in pts.iter().rev() {
+        while upper.len() >= 2
+            && orient_2d_q(upper[upper.len() - 2], upper[upper.len() - 1], p) <= 0
+        {
+            upper.pop();
+        }
+        upper.push(p);
+    }
+
+    lower.pop();
+    upper.pop();
+    lower.extend(upper);
+    lower
 }

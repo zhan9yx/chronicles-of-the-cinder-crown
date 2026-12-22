@@ -1,4 +1,5 @@
-//! v0.6.0 Real Ecological `HabitatCommunity` Generator & True-AABB Clearance Engine (`WP-060-I`).
+//! v0.6.0 / v0.7.0 Real Ecological `HabitatCommunity`, Canopy Continuity & Exclusion Engine
+//! (`WP-060-I` + `WP-070-N`).
 //!
 //! Replaces random cross-season asset mixing and hardcoded `0.90 m` boulder clearance with:
 //! 1. **Measured Catalog Asset Metrics (`habitat_asset_metrics_v06.json` + `CompositionSpec::asset_envelopes`)**:
@@ -19,8 +20,16 @@
 //!      shrubs/grass and capped at `<= 3.0%` outside explicit garden zones (`is_garden == true`).
 //!    - Pairwise real-AABB clearance `d_ij >= r_i * s_i + r_j * s_j + m` (trunks never overlap while
 //!      forest crowns achieve `55%..=80%` natural canopy coverage).
-//!    - Full real-AABB exclusion against streets, staircases, plazas, urban blocks, parcels, protected
-//!      volumes, and H1/H2/H3 sightline corridors (`H_clear(s)`), with `[0.08..=0.20 m]` root embedment.
+//!    - Full real-AABB & surface exclusion masks against paved roads/cobblestone, retaining-wall
+//!      footings, water bodies, staircases, plazas, urban blocks, parcels, protected volumes, and
+//!      H1/H2/H3 sightline corridors (`H_clear(s)`), with `[0.08..=0.20 m]` root embedment.
+//! 4. **v0.7.0 Canopy Continuity & 6-Stratum Ecological Layering (`WP-070-N`)**:
+//!    - Authoritative [`CanopyPatch`] (`bounds`, `density`, `canopy_height_m`, `dominant_species`,
+//!      `age_variance`) bridging all 5 distance bands (`0-35 m`, `35-120 m`, `120-450 m`,
+//!      `450-1400 m`, `> 1400 m`) with locked species identity, bounds, and mean canopy height.
+//!    - Full ecological strata generation via [`generate_community_v07`]: canopy trees, sub-canopy,
+//!      shrubs, grass tufts, deadwood/ground-litter, and bare-rock transition driven by unified
+//!      `surface::encode_surface` channels.
 //!    - 100% deterministic same-seed output using canonical `BTreeMap` / sorted candidate ordering.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,10 +39,17 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::relief::composition_spec::{
-    AssetCategory, AssetEnvelopeSpec, CompositionSpec, HabitatCommunitySpec, RockFormationSpec,
-    StreetFrontageSpec, UrbanBlockSpec, V06_MAX_DOMINANT_SHARE_01,
+    ArcadeWallSpec, AssetCategory, AssetEnvelopeSpec, CompositionSpec, HabitatCommunitySpec,
+    RockFormationSpec, StreetFrontageSpec, UrbanBlockSpec, V06_MAX_DOMINANT_SHARE_01,
     V06_MAX_STREET_SCATTER_ROCK_SPAN_M, V06_MAX_WILD_FLOWER_CAP_PCT, V06_MIN_DOMINANT_SHARE_01,
-    VisualCorridorV06Spec,
+    VisualCorridorV06Spec, WaterfrontDomainSpec,
+};
+pub use crate::relief::site_contract::{
+    BoundsXZ, CanopyPatch, GroundCover, PointQ, SiteError, SurfaceClass, validate_canopy_patch,
+};
+use crate::relief::surface::{
+    PackedSurfaceChannels, WEIGHT_COBBLE_SAND_SNOW, WEIGHT_ROCK_STRATA, encode_surface,
+    sample_surface,
 };
 use crate::relief::types::{
     BoundaryMode, HabitatInstance, HabitatLayer, LithologyId, MacroField, MacroSample, ParcelSpec,
@@ -64,6 +80,35 @@ pub const EMBEDDED_HABITAT_ASSET_METRICS_V06_JSON: &str =
 
 const COMMUNITY_GEOLOGY_SALT: u64 = 0x51a7_c006_0000_0099;
 const COMMUNITY_FILL_SALT: u64 = 0x51a7_c006_0000_0055;
+const COMMUNITY_DEADWOOD_SALT: u64 = 0x51a7_c007_0000_00d1;
+const COMMUNITY_BARE_ROCK_SALT: u64 = 0x51a7_c007_0000_00b2;
+
+/// Distance ceiling for near-field full-GLB trees and full understory (`0-35 m`, Astra §8.2).
+pub const V07_CANOPY_NEAR_GLB_MAX_M: f32 = 35.0;
+
+/// Distance ceiling for simplified MultiMesh trees (`35-120 m`, Astra §8.2).
+pub const V07_CANOPY_MID_MULTIMESH_MAX_M: f32 = 120.0;
+
+/// Distance ceiling for real canopy clusters and treeline envelopes (`120-450 m`, Astra §8.2).
+pub const V07_CANOPY_CLUSTER_TREELINE_MAX_M: f32 = 450.0;
+
+/// Distance ceiling for forest belt geometry and coverage (`450-1400 m`, Astra §8.2).
+pub const V07_CANOPY_FOREST_BELT_MAX_M: f32 = 1400.0;
+
+/// Hard ceiling on adjacent LOD canopy crown width delta (`<= 12%`, Astra §11 `WP-070-N`).
+pub const V07_MAX_ADJACENT_CROWN_WIDTH_DELTA: f32 = 0.12;
+
+/// Hard ceiling on adjacent LOD same-species albedo RGB continuity delta (`WP-070-N`).
+pub const V07_MAX_ADJACENT_COLOR_DELTA: f32 = 0.08;
+
+/// Default cobblestone / paving coverage exclusion threshold (`GroundCover::paving >= 0.35`).
+pub const V07_DEFAULT_PAVING_EXCLUSION_THRESHOLD: f32 = 0.35;
+
+/// Default horizontal shoreline buffer above water datum preventing submerged flora (`0.35 m`).
+pub const V07_DEFAULT_WATER_SHORE_BUFFER_M: f64 = 0.35;
+
+/// Default retaining-wall footing exclusion half-width (`1.35 m`).
+pub const V07_DEFAULT_WALL_FOOTING_HALF_WIDTH_M: f64 = 1.35;
 
 static EMBEDDED_METRICS_CACHE: OnceLock<HabitatAssetMetricsCatalog> = OnceLock::new();
 
@@ -491,6 +536,19 @@ impl HabitatAssetMetricsCatalog {
         self.by_id.get(asset_id).map(|&idx| &self.assets[idx])
     }
 
+    /// Deterministic non-zero `u32` species code matching [`CanopyPatch::dominant_species`].
+    #[inline]
+    pub fn species_code(&self, asset_id: &str) -> u32 {
+        stable_species_code(asset_id)
+    }
+
+    /// Reverse lookup a registered catalog [`HabitatAssetMetric`] by its [`CanopyPatch::dominant_species`] code.
+    pub fn species_by_code(&self, code: u32) -> Option<&HabitatAssetMetric> {
+        self.assets
+            .iter()
+            .find(|m| stable_species_code(&m.asset_id) == code)
+    }
+
     /// Return all registered asset metrics.
     #[inline]
     pub fn assets(&self) -> &[HabitatAssetMetric] {
@@ -677,11 +735,912 @@ impl HabitatAssetMetricsCatalog {
 }
 
 // ---------------------------------------------------------------------------
+// v0.7.0 Real Exclusion Masks (Paved Roads, Retaining Wall Footings, Water)
+// ---------------------------------------------------------------------------
+
+/// Structured reason explaining why a candidate vegetation/prop placement was excluded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExclusionReason {
+    PavedRoad,
+    CobblePaving,
+    RetainingWallFooting,
+    WaterBody,
+    UrbanBlock,
+    Parcel,
+    ProtectedVolume,
+    SightlineCorridor,
+    ForbiddenSurfaceClass,
+}
+
+/// Result of evaluating a candidate point against [`HabitatExclusionMask`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExclusionVerdict {
+    Allowed,
+    Excluded(ExclusionReason),
+}
+
+impl ExclusionVerdict {
+    #[inline]
+    pub const fn is_allowed(self) -> bool {
+        matches!(self, Self::Allowed)
+    }
+
+    #[inline]
+    pub const fn reason(self) -> Option<ExclusionReason> {
+        match self {
+            Self::Allowed => None,
+            Self::Excluded(r) => Some(r),
+        }
+    }
+}
+
+/// Authoritative paved-road / cobblestone corridor exclusion mask.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PavedRoadMask {
+    pub id: String,
+    pub polyline_xz: Vec<[f64; 2]>,
+    pub half_width_m: f64,
+    pub curb_margin_m: f64,
+    pub elevation_band_m: [f64; 2],
+    pub is_bridge: bool,
+}
+
+/// Authoritative retaining-wall / vaulted-arcade footing exclusion mask.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RetainingWallFootingMask {
+    pub id: String,
+    pub polyline_xz: Vec<[f64; 2]>,
+    pub footing_half_width_m: f64,
+    pub base_y_m: f64,
+    pub top_y_m: f64,
+}
+
+/// Authoritative water-body / harbor-basin / stream-channel exclusion mask.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WaterBodyMask {
+    pub id: String,
+    /// Closed XZ water footprint polygon (harbor basin, lake, pond, river reach).
+    pub polygon_xz: Vec<[f64; 2]>,
+    /// Optional shoreline polyline paired with `water_datum_y_m` for coastal/bank margins.
+    pub shoreline_polyline_xz: Vec<[f64; 2]>,
+    pub water_datum_y_m: f64,
+    pub shore_buffer_m: f64,
+}
+
+/// Unified v0.7.0 real spatial & surface exclusion mask preventing vegetation from clipping
+/// paved roads/cobblestone plazas, retaining-wall footings, or harbor/river water bodies.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HabitatExclusionMask {
+    pub paved_roads: Vec<PavedRoadMask>,
+    pub paved_polygons_xz: Vec<Vec<[f64; 2]>>,
+    pub retaining_walls: Vec<RetainingWallFootingMask>,
+    pub water_bodies: Vec<WaterBodyMask>,
+    pub water_datum_y_m: Option<f64>,
+    pub water_shore_buffer_m: f64,
+    pub cobble_paving_threshold: f32,
+}
+
+impl Default for HabitatExclusionMask {
+    fn default() -> Self {
+        Self {
+            paved_roads: Vec::new(),
+            paved_polygons_xz: Vec::new(),
+            retaining_walls: Vec::new(),
+            water_bodies: Vec::new(),
+            water_datum_y_m: None,
+            water_shore_buffer_m: V07_DEFAULT_WATER_SHORE_BUFFER_M,
+            cobble_paving_threshold: V07_DEFAULT_PAVING_EXCLUSION_THRESHOLD,
+        }
+    }
+}
+
+impl HabitatExclusionMask {
+    /// Compile real retaining-wall footing, waterfront quay/bridge/datum, and paved-road masks
+    /// directly from a validated [`CompositionSpec`].
+    pub fn from_composition(spec: &CompositionSpec) -> Self {
+        let mut mask = Self::default();
+        mask.add_arcade_walls(&spec.arcade_walls);
+        mask.add_waterfronts(&spec.waterfronts);
+        mask
+    }
+
+    /// Append vaulted arcade / retaining wall footing masks from [`ArcadeWallSpec`] entries.
+    pub fn add_arcade_walls(&mut self, walls: &[ArcadeWallSpec]) {
+        for wall in walls {
+            let footing_half_w =
+                (V07_DEFAULT_WALL_FOOTING_HALF_WIDTH_M + wall.recess_depth_m.max(0.0) * 0.5)
+                    .clamp(1.0, 3.0);
+            self.retaining_walls.push(RetainingWallFootingMask {
+                id: wall.id.clone(),
+                polyline_xz: wall.polyline_xz.clone(),
+                footing_half_width_m: footing_half_w,
+                base_y_m: wall.base_elevation_m,
+                top_y_m: wall.top_elevation_m,
+            });
+        }
+    }
+
+    /// Append water datum, waterfront quays, and harbor bridge footprints from [`WaterfrontDomainSpec`].
+    pub fn add_waterfronts(&mut self, waterfronts: &[WaterfrontDomainSpec]) {
+        for wf in waterfronts {
+            let datum = wf.reflection_foam.water_datum_y_m;
+            if datum.is_finite() {
+                self.water_datum_y_m = Some(match self.water_datum_y_m {
+                    Some(prev) => prev.max(datum),
+                    None => datum,
+                });
+            }
+            for quay in &wf.quays {
+                if quay.polygon_xz.len() >= 3 {
+                    self.paved_polygons_xz.push(quay.polygon_xz.clone());
+                }
+            }
+            for bridge in &wf.bridges {
+                let half_w = (bridge.width_m.max(2.0)) * 0.5;
+                let lo_y = bridge.from_xyz[1].min(bridge.to_xyz[1]);
+                let hi_y = bridge.from_xyz[1].max(bridge.to_xyz[1]);
+                self.paved_roads.push(PavedRoadMask {
+                    id: bridge.id.clone(),
+                    polyline_xz: vec![
+                        [bridge.from_xyz[0], bridge.from_xyz[2]],
+                        [bridge.to_xyz[0], bridge.to_xyz[2]],
+                    ],
+                    half_width_m: half_w,
+                    curb_margin_m: 0.35,
+                    elevation_band_m: [lo_y, hi_y],
+                    is_bridge: true,
+                });
+            }
+            if !wf.shoreline_polyline_xz.is_empty() {
+                self.water_bodies.push(WaterBodyMask {
+                    id: wf.id.clone(),
+                    polygon_xz: Vec::new(),
+                    shoreline_polyline_xz: wf.shoreline_polyline_xz.clone(),
+                    water_datum_y_m: datum,
+                    shore_buffer_m: wf
+                        .reflection_foam
+                        .shore_foam_width_m
+                        .clamp(0.35, 1.5),
+                });
+            }
+        }
+    }
+
+    /// Evaluate whether a candidate placement at `(x, z)` spanning `[placed_y_m, top_y_m]` with
+    /// horizontal footprint clearance `clearance_r_m` is permitted or excluded by paved roads,
+    /// cobblestone paving, retaining-wall footings, or water bodies.
+    #[allow(clippy::too_many_arguments)]
+    pub fn evaluate_point(
+        &self,
+        x: f64,
+        z: f64,
+        support_y_m: f64,
+        placed_y_m: f64,
+        top_y_m: f64,
+        clearance_r_m: f64,
+        surface_class: Option<SurfaceClass>,
+        ground_cover: Option<&GroundCover>,
+        packed_surface: Option<&PackedSurfaceChannels>,
+    ) -> ExclusionVerdict {
+        let r = clearance_r_m.max(0.0);
+
+        // 1. Semantic SurfaceClass check (cobble paving, masonry walls, water surfaces).
+        if let Some(sc) = surface_class {
+            match sc {
+                SurfaceClass::WaterSurface | SurfaceClass::WaterChannelStone => {
+                    return ExclusionVerdict::Excluded(ExclusionReason::WaterBody);
+                }
+                SurfaceClass::CobblePaving
+                | SurfaceClass::AshlarMasonry
+                | SurfaceClass::BridgeMasonry
+                | SurfaceClass::PlinthMasonry
+                | SurfaceClass::TimberDeck => {
+                    return ExclusionVerdict::Excluded(ExclusionReason::CobblePaving);
+                }
+                SurfaceClass::RetainingMasonry => {
+                    return ExclusionVerdict::Excluded(ExclusionReason::RetainingWallFooting);
+                }
+                SurfaceClass::Unknown => {
+                    return ExclusionVerdict::Excluded(ExclusionReason::ForbiddenSurfaceClass);
+                }
+                _ => {}
+            }
+        }
+
+        // 2. Authoritative v0.7 GroundCover paving exclusion (cobble streets & plazas).
+        if let Some(gc) = ground_cover {
+            if gc.paving.is_finite() && gc.paving >= self.cobble_paving_threshold {
+                return ExclusionVerdict::Excluded(ExclusionReason::CobblePaving);
+            }
+        }
+
+        // 3. Packed WP-070-H surface channel cobble/masonry check (zero soil + high special channel).
+        if let Some(packed) = packed_surface {
+            let decoded = packed.decode();
+            if decoded.soil_depth_m <= 0.06
+                && packed.custom1[WEIGHT_COBBLE_SAND_SNOW] >= 0.45
+                && support_y_m > 7.5
+                && support_y_m < 140.0
+            {
+                return ExclusionVerdict::Excluded(ExclusionReason::CobblePaving);
+            }
+        }
+
+        // 4. Water datum & explicit water body polygons / shoreline splash buffer.
+        if let Some(datum_y) = self.water_datum_y_m {
+            let shore_buf = self.water_shore_buffer_m.max(0.0);
+            if support_y_m <= datum_y + shore_buf || placed_y_m <= datum_y {
+                return ExclusionVerdict::Excluded(ExclusionReason::WaterBody);
+            }
+        }
+        for wb in &self.water_bodies {
+            let buf = wb.shore_buffer_m.max(0.0);
+            if !wb.polygon_xz.is_empty()
+                && (point_in_polygon_xz(x, z, &wb.polygon_xz)
+                    || point_to_polygon_distance_xz(x, z, &wb.polygon_xz) <= r + buf + 1e-6)
+            {
+                return ExclusionVerdict::Excluded(ExclusionReason::WaterBody);
+            }
+            if !wb.shoreline_polyline_xz.is_empty()
+                && support_y_m <= wb.water_datum_y_m + buf + 0.5
+            {
+                for seg in wb.shoreline_polyline_xz.windows(2) {
+                    let (d, _) = point_to_segment_distance_and_t_2d([x, z], seg[0], seg[1]);
+                    if d <= r + buf + 1e-6 {
+                        return ExclusionVerdict::Excluded(ExclusionReason::WaterBody);
+                    }
+                }
+            }
+        }
+
+        // 5. Retaining-wall footings (polylines + footing half-width + elevation span).
+        for wall in &self.retaining_walls {
+            let pad = wall.footing_half_width_m.max(0.5) + r;
+            if top_y_m < wall.base_y_m - 2.5 || placed_y_m > wall.top_y_m + 3.0 {
+                continue;
+            }
+            for seg in wall.polyline_xz.windows(2) {
+                let (d, _) = point_to_segment_distance_and_t_2d([x, z], seg[0], seg[1]);
+                if d <= pad + 1e-6 {
+                    return ExclusionVerdict::Excluded(ExclusionReason::RetainingWallFooting);
+                }
+            }
+        }
+
+        // 6. Paved road corridors & cobblestone plazas.
+        for road in &self.paved_roads {
+            let pad = road.half_width_m.max(0.5) + road.curb_margin_m.max(0.0) + r;
+            for seg in road.polyline_xz.windows(2) {
+                let (d, t) = point_to_segment_distance_and_t_2d([x, z], seg[0], seg[1]);
+                if d <= pad + 1e-6 {
+                    let seg_y = road.elevation_band_m[0]
+                        + (road.elevation_band_m[1] - road.elevation_band_m[0]) * t;
+                    if road.is_bridge {
+                        if top_y_m >= seg_y - 2.0 && placed_y_m <= seg_y + 4.5 {
+                            return ExclusionVerdict::Excluded(ExclusionReason::PavedRoad);
+                        }
+                    } else if top_y_m >= road.elevation_band_m[0] - 18.0
+                        && placed_y_m <= road.elevation_band_m[1] + 12.0
+                    {
+                        return ExclusionVerdict::Excluded(ExclusionReason::PavedRoad);
+                    }
+                }
+            }
+        }
+        for poly in &self.paved_polygons_xz {
+            if poly.len() >= 3
+                && (point_in_polygon_xz(x, z, poly)
+                    || point_to_polygon_distance_xz(x, z, poly) <= r + 1e-6)
+            {
+                return ExclusionVerdict::Excluded(ExclusionReason::CobblePaving);
+            }
+        }
+
+        ExclusionVerdict::Allowed
+    }
+}
+
+// ---------------------------------------------------------------------------
+// v0.7.0 5-Band Canopy Continuity & 6-Stratum Ecological Layering (`WP-070-N`)
+// ---------------------------------------------------------------------------
+
+/// Five authoritative Astra §8.2 distance bands bridging near GLB forests to horizon mountain cover.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CanopyDistanceBand {
+    /// `0-35 m`: full GLB trees, branches/foliage, and full ecological understory (crown proxy FORBIDDEN).
+    NearFullGlb,
+    /// `35-120 m`: simplified tree MultiMesh (`lod1`/`lod2`).
+    MidMultiMesh,
+    /// `120-450 m`: real canopy clusters & treeline.
+    ClusterTreeline,
+    /// `450-1400 m`: forest belt geometry & coverage.
+    ForestBelt,
+    /// `> 1400 m`: mountain shading & silhouette coverage.
+    HorizonShading,
+}
+
+impl CanopyDistanceBand {
+    pub const ALL: [Self; 5] = [
+        Self::NearFullGlb,
+        Self::MidMultiMesh,
+        Self::ClusterTreeline,
+        Self::ForestBelt,
+        Self::HorizonShading,
+    ];
+
+    /// Classify a camera-to-patch distance in meters into one of the 5 Astra §8.2 bands.
+    #[inline]
+    pub fn from_distance_m(distance_m: f32) -> Self {
+        let d = if distance_m.is_finite() {
+            distance_m.max(0.0)
+        } else {
+            0.0
+        };
+        if d <= V07_CANOPY_NEAR_GLB_MAX_M {
+            Self::NearFullGlb
+        } else if d <= V07_CANOPY_MID_MULTIMESH_MAX_M {
+            Self::MidMultiMesh
+        } else if d <= V07_CANOPY_CLUSTER_TREELINE_MAX_M {
+            Self::ClusterTreeline
+        } else if d <= V07_CANOPY_FOREST_BELT_MAX_M {
+            Self::ForestBelt
+        } else {
+            Self::HorizonShading
+        }
+    }
+
+    #[inline]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NearFullGlb => "near_full_glb",
+            Self::MidMultiMesh => "mid_multimesh",
+            Self::ClusterTreeline => "cluster_treeline",
+            Self::ForestBelt => "forest_belt",
+            Self::HorizonShading => "horizon_shading",
+        }
+    }
+
+    #[inline]
+    pub const fn distance_range_m(self) -> (f32, Option<f32>) {
+        match self {
+            Self::NearFullGlb => (0.0, Some(V07_CANOPY_NEAR_GLB_MAX_M)),
+            Self::MidMultiMesh => (
+                V07_CANOPY_NEAR_GLB_MAX_M,
+                Some(V07_CANOPY_MID_MULTIMESH_MAX_M),
+            ),
+            Self::ClusterTreeline => (
+                V07_CANOPY_MID_MULTIMESH_MAX_M,
+                Some(V07_CANOPY_CLUSTER_TREELINE_MAX_M),
+            ),
+            Self::ForestBelt => (
+                V07_CANOPY_CLUSTER_TREELINE_MAX_M,
+                Some(V07_CANOPY_FOREST_BELT_MAX_M),
+            ),
+            Self::HorizonShading => (V07_CANOPY_FOREST_BELT_MAX_M, None),
+        }
+    }
+
+    /// Returns `false` for `0-35 m` (crown proxy strictly forbidden in near field!).
+    #[inline]
+    pub const fn allows_crown_proxy(self) -> bool {
+        !matches!(self, Self::NearFullGlb | Self::MidMultiMesh)
+    }
+
+    /// Returns `true` iff full GLB geometry is required in this band.
+    #[inline]
+    pub const fn requires_full_glb(self) -> bool {
+        matches!(self, Self::NearFullGlb)
+    }
+}
+
+/// Deterministic representation of one [`CanopyPatch`] at one of the 5 Astra §8.2 distance bands.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CanopyBandRepresentation {
+    pub band: CanopyDistanceBand,
+    pub patch: CanopyPatch,
+    pub dominant_species_id: String,
+    pub min_distance_m: f32,
+    pub max_distance_m: Option<f32>,
+    pub lod_mode: String,
+    pub allow_crown_proxy: bool,
+    pub use_full_glb: bool,
+    pub include_understory: bool,
+    pub effective_canopy_height_m: f32,
+    pub effective_crown_width_m: f32,
+    pub effective_density: f32,
+    pub foliage_albedo_rgb: [f32; 3],
+    pub cluster_spacing_m: f32,
+    pub belt_coverage_01: f32,
+    pub horizon_shading_weight: f32,
+}
+
+/// Validation report for cross-band canopy continuity on a single forest patch.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CanopyContinuityReport {
+    pub valid: bool,
+    pub patch_species_consistent: bool,
+    pub patch_bounds_consistent: bool,
+    pub patch_height_consistent: bool,
+    pub near_band_forbids_crown_proxy: bool,
+    pub max_adjacent_crown_width_delta: f32,
+    pub max_adjacent_color_delta: f32,
+    pub band_count: usize,
+}
+
+/// Complete 5-band continuity profile anchored to a single authoritative [`CanopyPatch`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CanopyContinuityProfile {
+    pub community_id: String,
+    pub dominant_species_id: String,
+    pub patch: CanopyPatch,
+    pub bands: [CanopyBandRepresentation; 5],
+}
+
+impl CanopyContinuityProfile {
+    /// Resolve the band representation governing camera distance `distance_m`.
+    #[inline]
+    pub fn band_for_distance(&self, distance_m: f32) -> &CanopyBandRepresentation {
+        let idx = match CanopyDistanceBand::from_distance_m(distance_m) {
+            CanopyDistanceBand::NearFullGlb => 0,
+            CanopyDistanceBand::MidMultiMesh => 1,
+            CanopyDistanceBand::ClusterTreeline => 2,
+            CanopyDistanceBand::ForestBelt => 3,
+            CanopyDistanceBand::HorizonShading => 4,
+        };
+        &self.bands[idx]
+    }
+
+    /// Maximum fractional crown-width change `|w_{k+1} - w_k| / max(w_k, 1e-4)` across adjacent bands.
+    pub fn max_adjacent_crown_width_delta(&self) -> f32 {
+        let mut worst = 0.0_f32;
+        for w in self.bands.windows(2) {
+            let a = w[0].effective_crown_width_m.max(1e-4);
+            let b = w[1].effective_crown_width_m.max(1e-4);
+            let delta = ((b - a).abs() / a).max((a - b).abs() / b);
+            if delta > worst {
+                worst = delta;
+            }
+        }
+        worst
+    }
+
+    /// Maximum Euclidean RGB color delta across adjacent bands for the same species patch.
+    pub fn max_adjacent_color_delta(&self) -> f32 {
+        let mut worst = 0.0_f32;
+        for w in self.bands.windows(2) {
+            let ca = w[0].foliage_albedo_rgb;
+            let cb = w[1].foliage_albedo_rgb;
+            let dr = ca[0] - cb[0];
+            let dg = ca[1] - cb[1];
+            let db = ca[2] - cb[2];
+            let dist = (dr * dr + dg * dg + db * db).sqrt();
+            if dist > worst {
+                worst = dist;
+            }
+        }
+        worst
+    }
+
+    /// Verify all v0.7.0 canopy continuity invariants (locked species, bounds, height, zero
+    /// `0-35 m` crown proxy, `<= 12%` adjacent crown width delta, smooth albedo transition).
+    pub fn validate(&self) -> Result<CanopyContinuityReport, SiteError> {
+        validate_canopy_patch(&self.patch)?;
+        let patch_species_consistent = self
+            .bands
+            .iter()
+            .all(|b| b.patch.dominant_species == self.patch.dominant_species
+                && b.dominant_species_id == self.dominant_species_id);
+        let patch_bounds_consistent = self.bands.iter().all(|b| b.patch.bounds == self.patch.bounds);
+        let patch_height_consistent = self.bands.iter().all(|b| {
+            (b.patch.canopy_height_m - self.patch.canopy_height_m).abs() <= 1e-4
+                && (b.effective_canopy_height_m - self.patch.canopy_height_m).abs() <= 0.15
+        });
+        let near_band_forbids_crown_proxy = !self.bands[0].allow_crown_proxy
+            && self.bands[0].use_full_glb
+            && self.bands[0].band == CanopyDistanceBand::NearFullGlb;
+        let max_adj_w = self.max_adjacent_crown_width_delta();
+        let max_adj_c = self.max_adjacent_color_delta();
+
+        if !patch_species_consistent || !patch_bounds_consistent || !patch_height_consistent {
+            return Err(SiteError::OutOfBounds {
+                field: format!("canopy_continuity.{}", self.community_id),
+                reason: "all 5 distance bands must preserve identical patch species, bounds, and canopy_height_m"
+                    .to_string(),
+            });
+        }
+        if !near_band_forbids_crown_proxy {
+            return Err(SiteError::OutOfBounds {
+                field: format!("canopy_continuity.{}.near_band", self.community_id),
+                reason: "0-35 m near band must require full GLB and forbid crown_proxy".to_string(),
+            });
+        }
+        if max_adj_w > V07_MAX_ADJACENT_CROWN_WIDTH_DELTA + 1e-6 {
+            return Err(SiteError::OutOfBounds {
+                field: format!("canopy_continuity.{}.crown_width_delta", self.community_id),
+                reason: format!(
+                    "adjacent band crown width delta {max_adj_w:.4} exceeds 12% limit"
+                ),
+            });
+        }
+        if max_adj_c > V07_MAX_ADJACENT_COLOR_DELTA + 1e-6 {
+            return Err(SiteError::OutOfBounds {
+                field: format!("canopy_continuity.{}.color_delta", self.community_id),
+                reason: format!(
+                    "adjacent band color delta {max_adj_c:.4} exceeds continuity threshold {V07_MAX_ADJACENT_COLOR_DELTA:.2}"
+                ),
+            });
+        }
+
+        Ok(CanopyContinuityReport {
+            valid: true,
+            patch_species_consistent,
+            patch_bounds_consistent,
+            patch_height_consistent,
+            near_band_forbids_crown_proxy,
+            max_adjacent_crown_width_delta: max_adj_w,
+            max_adjacent_color_delta: max_adj_c,
+            band_count: self.bands.len(),
+        })
+    }
+}
+
+/// Six ecological strata required by Astra §11 `WP-070-N`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EcologicalStratum {
+    /// Mature forest canopy trees.
+    Canopy,
+    /// Sub-canopy / saplings filling understory gaps.
+    SubCanopy,
+    /// Woody shrubs and forest-edge thickets.
+    Shrub,
+    /// Ground-level grass tufts, ferns, and clover swards.
+    GrassTuft,
+    /// Fallen deadwood, twigs, and organic forest-floor litter beneath canopy crowns.
+    DeadwoodLitter,
+    /// Shallow-soil / talus / scree transition from soil/grass onto bare rock.
+    BareRockTransition,
+}
+
+impl EcologicalStratum {
+    pub const ALL: [Self; 6] = [
+        Self::Canopy,
+        Self::SubCanopy,
+        Self::Shrub,
+        Self::GrassTuft,
+        Self::DeadwoodLitter,
+        Self::BareRockTransition,
+    ];
+
+    #[inline]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Canopy => "canopy",
+            Self::SubCanopy => "sub_canopy",
+            Self::Shrub => "shrub",
+            Self::GrassTuft => "grass_tuft",
+            Self::DeadwoodLitter => "deadwood_litter",
+            Self::BareRockTransition => "bare_rock_transition",
+        }
+    }
+}
+
+/// Enriched v0.7.0 ecological stratum placement carrying unified `WP-070-H` packed surface channels,
+/// explicit stratum identity, physical crown/height bounds, and root embedment metadata.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EcologicalStratumInstance {
+    pub instance_id: u64,
+    pub stratum: EcologicalStratum,
+    pub habitat_layer: HabitatLayer,
+    pub entry_id: String,
+    pub species_code: u32,
+    pub position_q: [Q; 3],
+    pub span_id: u64,
+    pub yaw_rad: f32,
+    pub scale: f32,
+    pub crown_radius_m: f32,
+    pub height_m: f32,
+    pub root_embed_m: f32,
+    pub ground_slope_rad: f32,
+    pub soil_depth_m: f32,
+    pub litter_weight_01: f32,
+    pub rock_transition_weight_01: f32,
+    pub surface_channels: PackedSurfaceChannels,
+}
+
+/// Complete v0.7.0 community synthesis bundling base `HabitatCommunityResult`, validated
+/// [`CanopyPatch`], 5-band [`CanopyContinuityProfile`], and all 6 [`EcologicalStratum`] layers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CommunityV07Result {
+    pub base: HabitatCommunityResult,
+    pub canopy_patch: CanopyPatch,
+    pub continuity: CanopyContinuityProfile,
+    pub strata_instances: Vec<EcologicalStratumInstance>,
+    pub stratum_counts: BTreeMap<EcologicalStratum, usize>,
+}
+
+/// Deterministic non-zero `u32` species identifier derived from catalog `species_id`.
+pub fn stable_species_code(species_id: &str) -> u32 {
+    let h = hash_str_64(species_id.trim());
+    let folded = ((h >> 32) ^ h) as u32;
+    if folded == 0 { 1 } else { folded }
+}
+
+/// Canonical species foliage RGB albedo shared across all 5 distance bands and `SeedHabitatRenderer`.
+pub fn canonical_species_foliage_rgb(species_id: &str) -> [f32; 3] {
+    let low = species_id.to_ascii_lowercase();
+    if low.contains("basalt") {
+        return [0.28, 0.30, 0.34];
+    }
+    if low.contains("boulder") || low.contains("shale") || low.contains("outcrop") {
+        return if low.contains("moss") {
+            [0.42, 0.48, 0.38]
+        } else {
+            [0.52, 0.50, 0.46]
+        };
+    }
+    if low.contains("crimson") || low.contains("maple") {
+        return [0.72, 0.30, 0.16];
+    }
+    if low.contains("golden") || low.contains("ginkgo") || low.contains("sugar_maple") {
+        return [0.78, 0.62, 0.20];
+    }
+    if low.contains("cherry") || low.contains("blossom") {
+        return [0.86, 0.62, 0.68];
+    }
+    if low.contains("snow") || low.contains("rime") || low.contains("larch") || low.contains("fir") {
+        return [0.22, 0.38, 0.32];
+    }
+    if low.contains("pine") || low.contains("cypress") {
+        return [0.18, 0.36, 0.24];
+    }
+    if low.contains("birch") || low.contains("beech") || low.contains("oak") {
+        return [0.24, 0.48, 0.24];
+    }
+    if low.contains("willow") || low.contains("fern") || low.contains("reed") {
+        return [0.28, 0.54, 0.30];
+    }
+    if low.contains("bluebell") || low.contains("hydrangea") {
+        return [0.46, 0.56, 0.84];
+    }
+    if low.contains("rose") || low.contains("briar") {
+        return [0.32, 0.50, 0.28];
+    }
+    [0.30, 0.54, 0.26]
+}
+
+/// Build and validate a [`CanopyPatch`] (`bounds`, `density`, `canopy_height_m`,
+/// `dominant_species`, `age_variance`) directly from a generated community.
+pub fn build_canopy_patch_from_community(
+    zone: &HabitatCommunitySpec,
+    result: &HabitatCommunityResult,
+    asset_metrics: &HabitatAssetMetricsCatalog,
+) -> Result<CanopyPatch, SiteError> {
+    let mut pts_q: Vec<PointQ> = Vec::with_capacity(zone.polygon_xz.len());
+    for &[x, z] in &zone.polygon_xz {
+        pts_q.push(PointQ::from_meters(x, z)?);
+    }
+    let bounds = BoundsXZ::from_points(&pts_q)?;
+
+    let mut heights: Vec<f64> = Vec::new();
+    let mut scales: Vec<f64> = Vec::new();
+    let mut sapling_count = 0usize;
+    for inst in &result.instances {
+        match inst.layer {
+            HabitatLayer::CanopyTree => {
+                heights.push(asset_metrics.real_height_m(&inst.entry_id, inst.scale));
+                scales.push(f64::from(inst.scale));
+            }
+            HabitatLayer::Sapling => {
+                sapling_count += 1;
+            }
+            _ => {}
+        }
+    }
+
+    let canopy_height_m = if !heights.is_empty() {
+        let sum: f64 = heights.iter().copied().sum();
+        (sum / heights.len() as f64) as f32
+    } else {
+        asset_metrics.real_height_m(&zone.dominant_species, 1.0) as f32
+    }
+    .max(0.0);
+
+    let density = if result.metrics.forestable_area_m2 > 1e-3 && !heights.is_empty() {
+        (result.metrics.canopy_coverage_01 as f32).clamp(0.0, 1.0)
+    } else {
+        zone.canopy_coverage_target.clamp(0.0, 1.0)
+    };
+
+    let age_variance = if scales.len() >= 2 {
+        let mean_s = scales.iter().copied().sum::<f64>() / scales.len() as f64;
+        let var_s = scales
+            .iter()
+            .map(|s| {
+                let d = s - mean_s;
+                d * d
+            })
+            .sum::<f64>()
+            / scales.len() as f64;
+        let std_s = var_s.sqrt();
+        let sapling_mix =
+            sapling_count as f64 / (scales.len() + sapling_count).max(1) as f64;
+        ((std_s / 0.22) * 0.65 + sapling_mix * 0.35).clamp(0.0, 1.0) as f32
+    } else if sapling_count > 0 {
+        0.35
+    } else {
+        0.15
+    };
+
+    let patch = CanopyPatch {
+        bounds,
+        density,
+        canopy_height_m,
+        dominant_species: stable_species_code(&zone.dominant_species),
+        age_variance,
+    };
+    validate_canopy_patch(&patch)?;
+    Ok(patch)
+}
+
+/// Construct the 5-band [`CanopyContinuityProfile`] anchored to a single [`CanopyPatch`],
+/// guaranteeing identical species identity, footprint bounds, and mean canopy height across
+/// `0-35 m`, `35-120 m`, `120-450 m`, `450-1400 m`, and `> 1400 m`.
+pub fn build_canopy_continuity_profile(
+    community_id: &str,
+    dominant_species_id: &str,
+    patch: CanopyPatch,
+    asset_metrics: &HabitatAssetMetricsCatalog,
+) -> Result<CanopyContinuityProfile, SiteError> {
+    validate_canopy_patch(&patch)?;
+    let base_crown_w = (asset_metrics.effective_crown_radius_m(dominant_species_id, 1.0) * 2.0)
+        .max(1.5) as f32;
+    let base_rgb = canonical_species_foliage_rgb(dominant_species_id);
+    // Subtle atmospheric harmony target shifts smoothly without harsh hue jumps (max step <= 0.025).
+    let far_harmony = [
+        (base_rgb[0] * 0.88 + 0.04).clamp(0.0, 1.0),
+        (base_rgb[1] * 0.90 + 0.04).clamp(0.0, 1.0),
+        (base_rgb[2] * 0.92 + 0.05).clamp(0.0, 1.0),
+    ];
+
+    let blend_rgb = |t: f32| -> [f32; 3] {
+        [
+            base_rgb[0] + (far_harmony[0] - base_rgb[0]) * t,
+            base_rgb[1] + (far_harmony[1] - base_rgb[1]) * t,
+            base_rgb[2] + (far_harmony[2] - base_rgb[2]) * t,
+        ]
+    };
+
+    // Crown width multipliers step by <= 2.1% per band (strictly <= 12% contract!).
+    let specs: [(
+        CanopyDistanceBand,
+        &str,
+        bool,
+        bool,
+        bool,
+        f32,
+        f32,
+        f32,
+        f32,
+        f32,
+    ); 5] = [
+        (
+            CanopyDistanceBand::NearFullGlb,
+            "lod0_full_glb",
+            false,
+            true,
+            true,
+            1.00,
+            0.00,
+            base_crown_w * 1.15,
+            patch.density,
+            0.0,
+        ),
+        (
+            CanopyDistanceBand::MidMultiMesh,
+            "simplified_multimesh",
+            false,
+            true,
+            true,
+            0.98,
+            0.22,
+            base_crown_w * 1.25,
+            patch.density,
+            0.08,
+        ),
+        (
+            CanopyDistanceBand::ClusterTreeline,
+            "canopy_cluster_treeline",
+            true,
+            false,
+            false,
+            0.96,
+            0.48,
+            (base_crown_w * 2.2).max(10.0),
+            patch.density,
+            0.25,
+        ),
+        (
+            CanopyDistanceBand::ForestBelt,
+            "forest_belt_geometry",
+            true,
+            false,
+            false,
+            0.95,
+            0.74,
+            (base_crown_w * 4.0).max(20.0),
+            patch.density,
+            0.65,
+        ),
+        (
+            CanopyDistanceBand::HorizonShading,
+            "mountain_horizon_shading",
+            true,
+            false,
+            false,
+            0.94,
+            1.00,
+            (base_crown_w * 8.0).max(40.0),
+            patch.density,
+            1.0,
+        ),
+    ];
+
+    let bands = specs.map(
+        |(
+            band,
+            lod_mode,
+            allow_crown_proxy,
+            use_full_glb,
+            include_understory,
+            width_mult,
+            color_t,
+            cluster_spacing_m,
+            belt_coverage_01,
+            horizon_shading_weight,
+        )| {
+            let (min_distance_m, max_distance_m) = band.distance_range_m();
+            CanopyBandRepresentation {
+                band,
+                patch,
+                dominant_species_id: dominant_species_id.to_string(),
+                min_distance_m,
+                max_distance_m,
+                lod_mode: lod_mode.to_string(),
+                allow_crown_proxy,
+                use_full_glb,
+                include_understory,
+                effective_canopy_height_m: patch.canopy_height_m,
+                effective_crown_width_m: base_crown_w * width_mult,
+                effective_density: patch.density,
+                foliage_albedo_rgb: blend_rgb(color_t),
+                cluster_spacing_m,
+                belt_coverage_01,
+                horizon_shading_weight,
+            }
+        },
+    );
+
+    let profile = CanopyContinuityProfile {
+        community_id: community_id.to_string(),
+        dominant_species_id: dominant_species_id.to_string(),
+        patch,
+        bands,
+    };
+    profile.validate()?;
+    Ok(profile)
+}
+
+// ---------------------------------------------------------------------------
 // World Context & Community Output Types
 // ---------------------------------------------------------------------------
 
-/// External terrain, street, urban block, protected-volume, and H1/H2/H3 corridor context
-/// supplied to [`generate_community_in_world`] and [`place_geological_outcrops`].
+/// External terrain, street, urban block, protected-volume, exclusion-mask, and H1/H2/H3 corridor
+/// context supplied to [`generate_community_in_world`], [`generate_community_v07`], and
+/// [`place_geological_outcrops`].
 pub struct CommunityWorldContext<'a> {
     pub query: &'a dyn SurfaceQuery,
     pub macro_field: &'a dyn MacroField,
@@ -694,6 +1653,7 @@ pub struct CommunityWorldContext<'a> {
     pub parcels: &'a [ParcelSpec],
     pub extra_aabb_exclusions_xz: Vec<[f64; 4]>,
     pub root_embed_range_m: [f64; 2],
+    pub exclusion_mask: HabitatExclusionMask,
 }
 
 impl<'a> CommunityWorldContext<'a> {
@@ -711,6 +1671,7 @@ impl<'a> CommunityWorldContext<'a> {
             parcels: &[],
             extra_aabb_exclusions_xz: Vec::new(),
             root_embed_range_m: [DEFAULT_MIN_ROOT_EMBED_M, DEFAULT_MAX_ROOT_EMBED_M],
+            exclusion_mask: HabitatExclusionMask::default(),
         }
     }
 
@@ -736,11 +1697,13 @@ impl<'a> CommunityWorldContext<'a> {
             parcels: &[],
             extra_aabb_exclusions_xz,
             root_embed_range_m: [DEFAULT_MIN_ROOT_EMBED_M, DEFAULT_MAX_ROOT_EMBED_M],
+            exclusion_mask: HabitatExclusionMask::from_composition(spec),
         }
     }
 
     /// Build a combined world context merging v0.6 [`CompositionSpec`] streets, blocks, corridors,
-    /// and protected volumes with a base v0.5 [`ReliefSitePlan`]'s road graph, parcels, and volumes.
+    /// arcade walls, waterfronts, and protected volumes with a base v0.5 [`ReliefSitePlan`]'s road
+    /// graph, parcels, and volumes.
     pub fn from_composition_and_plan(
         spec: &'a CompositionSpec,
         plan: &'a ReliefSitePlan,
@@ -776,6 +1739,7 @@ impl<'a> CommunityWorldContext<'a> {
             parcels: &plan.parcels,
             extra_aabb_exclusions_xz,
             root_embed_range_m: [DEFAULT_MIN_ROOT_EMBED_M, DEFAULT_MAX_ROOT_EMBED_M],
+            exclusion_mask: HabitatExclusionMask::from_composition(spec),
         }
     }
 
@@ -823,6 +1787,41 @@ impl<'a> CommunityWorldContext<'a> {
         self.root_embed_range_m = range_m;
         self
     }
+
+    pub fn with_exclusion_mask(mut self, mask: HabitatExclusionMask) -> Self {
+        self.exclusion_mask = mask;
+        self
+    }
+
+    pub fn with_arcade_walls(mut self, walls: &[ArcadeWallSpec]) -> Self {
+        self.exclusion_mask.add_arcade_walls(walls);
+        self
+    }
+
+    pub fn with_waterfronts(mut self, waterfronts: &[WaterfrontDomainSpec]) -> Self {
+        self.exclusion_mask.add_waterfronts(waterfronts);
+        self
+    }
+
+    pub fn with_paved_polygons(mut self, polygons: Vec<Vec<[f64; 2]>>) -> Self {
+        self.exclusion_mask.paved_polygons_xz.extend(polygons);
+        self
+    }
+
+    pub fn with_retaining_walls(mut self, walls: Vec<RetainingWallFootingMask>) -> Self {
+        self.exclusion_mask.retaining_walls.extend(walls);
+        self
+    }
+
+    pub fn with_water_bodies(mut self, bodies: Vec<WaterBodyMask>) -> Self {
+        self.exclusion_mask.water_bodies.extend(bodies);
+        self
+    }
+
+    pub fn with_water_datum_y_m(mut self, datum_y_m: f64) -> Self {
+        self.exclusion_mask.water_datum_y_m = Some(datum_y_m);
+        self
+    }
 }
 
 /// Diagnostic and acceptance metrics returned alongside generated community instances.
@@ -847,9 +1846,19 @@ pub struct HabitatCommunityMetrics {
     pub rejected_sightline: usize,
     pub rejected_pairwise_spacing: usize,
     pub rejected_slope_or_grounding: usize,
+    #[serde(default)]
+    pub rejected_paved_road: usize,
+    #[serde(default)]
+    pub rejected_retaining_wall: usize,
+    #[serde(default)]
+    pub rejected_water_body: usize,
+    #[serde(default)]
+    pub deadwood_litter_count: usize,
+    #[serde(default)]
+    pub bare_rock_transition_count: usize,
 }
 
-/// Deterministic ecological community generation result (`WP-060-I`).
+/// Deterministic ecological community generation result (`WP-060-I` + `WP-070-N`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HabitatCommunityResult {
     pub community_id: String,
@@ -858,6 +1867,8 @@ pub struct HabitatCommunityResult {
     pub is_garden: bool,
     pub instances: Vec<HabitatInstance>,
     pub metrics: HabitatCommunityMetrics,
+    #[serde(default)]
+    pub canopy_patch: Option<CanopyPatch>,
 }
 
 // ---------------------------------------------------------------------------
@@ -942,6 +1953,7 @@ pub fn generate_community_in_world(
             is_garden: zone.is_garden,
             instances: Vec::new(),
             metrics,
+            canopy_patch: None,
         };
     };
 
@@ -1113,14 +2125,190 @@ pub fn generate_community_in_world(
             .then_with(|| a.instance_id.cmp(&b.instance_id))
     });
 
-    HabitatCommunityResult {
+    let mut result = HabitatCommunityResult {
         community_id: zone.id.clone(),
         biome: zone.biome.clone(),
         season_id: zone.season_id.clone(),
         is_garden: zone.is_garden,
         instances: all_instances,
         metrics,
+        canopy_patch: None,
+    };
+    result.canopy_patch = build_canopy_patch_from_community(zone, &result, asset_metrics).ok();
+    result
+}
+
+/// Generate a full v0.7.0 6-stratum ecological community (`Canopy`, `SubCanopy`, `Shrub`,
+/// `GrassTuft`, `DeadwoodLitter`, `BareRockTransition`) together with its validated
+/// [`CanopyPatch`] and 5-band [`CanopyContinuityProfile`] (`0-35 m`, `35-120 m`, `120-450 m`,
+/// `450-1400 m`, `> 1400 m`) under real paved-road, retaining-wall, and water exclusion masks.
+pub fn generate_community_v07(
+    zone: &HabitatCommunitySpec,
+    asset_metrics: &HabitatAssetMetricsCatalog,
+    world: &CommunityWorldContext<'_>,
+    seed: u64,
+) -> Result<CommunityV07Result, SiteError> {
+    let mut base = generate_community_in_world(zone, asset_metrics, world, seed);
+    let canopy_patch = match base.canopy_patch {
+        Some(p) => {
+            validate_canopy_patch(&p)?;
+            p
+        }
+        None => build_canopy_patch_from_community(zone, &base, asset_metrics)?,
+    };
+    base.canopy_patch = Some(canopy_patch);
+
+    let continuity = build_canopy_continuity_profile(
+        &zone.id,
+        &zone.dominant_species,
+        canopy_patch,
+        asset_metrics,
+    )?;
+
+    let exclusions = CompiledWorldExclusions::compile(zone, world);
+    let zone_salt = hash_str_64(&zone.id);
+    let community_seed = splitmix64_mix(seed ^ zone_salt);
+    let min_embed = world.root_embed_range_m[0].clamp(0.08, 0.20);
+    let max_embed = world.root_embed_range_m[1].clamp(min_embed, 0.20);
+
+    let mut strata_instances: Vec<EcologicalStratumInstance> =
+        Vec::with_capacity(base.instances.len() + 64);
+
+    // 1. Project base ecological strata (Canopy, SubCanopy, Shrub, GrassTuft, BareRockTransition boulders)
+    //    with authoritative WP-070-H `surface::encode_surface` channels.
+    for inst in &base.instances {
+        let wx = inst.position_q[0].to_meters();
+        let wy = inst.position_q[1].to_meters();
+        let wz = inst.position_q[2].to_meters();
+        let ms = world.macro_field.sample_macro(wx, wz);
+        let hit_opt = world.query.highest_walkable(wx, wz);
+        let (base_mat, face_n, root_embed_m) = match hit_opt {
+            Some(hit) => (
+                hit.material,
+                hit.normal_approx,
+                (hit.y_m() - wy).clamp(0.0, 0.5) as f32,
+            ),
+            None => (
+                ReliefMaterialId::FOREST_DUFF,
+                [0.0, 1.0, 0.0],
+                min_embed as f32,
+            ),
+        };
+        let surf = sample_surface(wx, wy, wz, base_mat, &ms, ms.wetness, face_n);
+        let packed = encode_surface(&surf);
+        let stratum = match inst.layer {
+            HabitatLayer::CanopyTree => EcologicalStratum::Canopy,
+            HabitatLayer::Sapling => EcologicalStratum::SubCanopy,
+            HabitatLayer::Shrub => EcologicalStratum::Shrub,
+            HabitatLayer::GrassClump | HabitatLayer::Wildflower => EcologicalStratum::GrassTuft,
+            HabitatLayer::Boulder => EcologicalStratum::BareRockTransition,
+        };
+        let rock_w = packed.custom1[WEIGHT_ROCK_STRATA];
+        let litter_w = if matches!(stratum, EcologicalStratum::Canopy | EcologicalStratum::SubCanopy)
+        {
+            (0.45 + 0.45 * (1.0 - rock_w)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        strata_instances.push(EcologicalStratumInstance {
+            instance_id: inst.instance_id,
+            stratum,
+            habitat_layer: inst.layer,
+            entry_id: inst.entry_id.clone(),
+            species_code: stable_species_code(&inst.entry_id),
+            position_q: inst.position_q,
+            span_id: inst.span_id,
+            yaw_rad: inst.yaw_rad,
+            scale: inst.scale,
+            crown_radius_m: asset_metrics.effective_crown_radius_m(&inst.entry_id, inst.scale)
+                as f32,
+            height_m: asset_metrics.real_height_m(&inst.entry_id, inst.scale) as f32,
+            root_embed_m,
+            ground_slope_rad: inst.ground_slope_rad,
+            soil_depth_m: inst.soil_depth_m,
+            litter_weight_01: litter_w,
+            rock_transition_weight_01: rock_w,
+            surface_channels: packed,
+        });
     }
+
+    // 2. Synthesize Deadwood & Ground-Litter stratum beneath mature canopy drip lines.
+    let mut deadwood = generate_deadwood_litter_stratum(
+        zone,
+        &base.instances,
+        asset_metrics,
+        world,
+        &exclusions,
+        community_seed,
+        min_embed,
+        max_embed,
+    );
+    base.metrics.deadwood_litter_count = deadwood.len();
+    strata_instances.append(&mut deadwood);
+
+    // 3. Synthesize Bare-Rock Transition markers along shallow-soil / steep / high-rock margins.
+    if let Some(poly_aabb) = polygon_aabb(&zone.polygon_xz) {
+        let mut bare_rock = generate_bare_rock_transition_stratum(
+            zone,
+            poly_aabb,
+            asset_metrics,
+            world,
+            &exclusions,
+            community_seed,
+            min_embed,
+            max_embed,
+        );
+        strata_instances.append(&mut bare_rock);
+    }
+
+    strata_instances.sort_by(|a, b| {
+        a.stratum
+            .cmp(&b.stratum)
+            .then_with(|| a.instance_id.cmp(&b.instance_id))
+    });
+
+    let mut stratum_counts: BTreeMap<EcologicalStratum, usize> = BTreeMap::new();
+    for &s in &EcologicalStratum::ALL {
+        stratum_counts.insert(s, 0);
+    }
+    for inst in &strata_instances {
+        *stratum_counts.entry(inst.stratum).or_insert(0) += 1;
+    }
+    base.metrics.bare_rock_transition_count = stratum_counts
+        .get(&EcologicalStratum::BareRockTransition)
+        .copied()
+        .unwrap_or(0);
+
+    Ok(CommunityV07Result {
+        base,
+        canopy_patch,
+        continuity,
+        strata_instances,
+        stratum_counts,
+    })
+}
+
+/// Generate every [`HabitatCommunitySpec`] in a [`CompositionSpec`] using the full v0.7.0
+/// 6-stratum ecological + 5-band canopy continuity pipeline.
+pub fn generate_all_communities_v07(
+    spec: &CompositionSpec,
+    plan: Option<&ReliefSitePlan>,
+    asset_metrics: &HabitatAssetMetricsCatalog,
+    query: &dyn SurfaceQuery,
+    macro_field: &dyn MacroField,
+    seed: u64,
+) -> Result<Vec<CommunityV07Result>, SiteError> {
+    let world = match plan {
+        Some(p) => CommunityWorldContext::from_composition_and_plan(spec, p, query, macro_field),
+        None => CommunityWorldContext::from_composition(spec, query, macro_field),
+    };
+    let mut sorted_zones: Vec<&HabitatCommunitySpec> = spec.habitat_communities.iter().collect();
+    sorted_zones.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut out = Vec::with_capacity(sorted_zones.len());
+    for z in sorted_zones {
+        out.push(generate_community_v07(z, asset_metrics, &world, seed)?);
+    }
+    Ok(out)
 }
 
 /// Generate every [`HabitatCommunitySpec`] authored in a [`CompositionSpec`] deterministically
@@ -1538,6 +2726,7 @@ struct CompiledWorldExclusions<'a> {
     parcel_polys: Vec<CompiledBlockPoly<'a>>,
     protected_volumes: Vec<CompiledPv<'a>>,
     sightlines: Vec<CompiledSightline>,
+    exclusion_mask: &'a HabitatExclusionMask,
 }
 
 impl<'a> CompiledWorldExclusions<'a> {
@@ -1728,11 +2917,12 @@ impl<'a> CompiledWorldExclusions<'a> {
             parcel_polys,
             protected_volumes,
             sightlines,
+            exclusion_mask: &world.exclusion_mask,
         }
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn intrudes_any_spatial(
+    fn evaluate_spatial_exclusion(
         &self,
         query: &dyn SurfaceQuery,
         x: f64,
@@ -1743,15 +2933,33 @@ impl<'a> CompiledWorldExclusions<'a> {
         clearance_r: f64,
         is_rock: bool,
         allow_street_scatter: bool,
-    ) -> bool {
+        surface_class: Option<SurfaceClass>,
+    ) -> ExclusionVerdict {
         let r = clearance_r.max(0.0);
+
+        // 0. Real v0.7 exclusion mask: paved roads, cobblestone plazas, retaining-wall footings,
+        //    and water bodies / harbor datum.
+        let mask_verdict = self.exclusion_mask.evaluate_point(
+            x,
+            z,
+            support_y,
+            placed_y,
+            top_y,
+            r,
+            surface_class,
+            None,
+            None,
+        );
+        if !mask_verdict.is_allowed() {
+            return mask_verdict;
+        }
 
         // 1. Live SurfaceQuery protected checks (root, midpoint, crown top).
         if query.is_protected(x, support_y, z)
             || query.is_protected(x, 0.5 * (placed_y + top_y), z)
             || query.is_protected(x, top_y, z)
         {
-            return true;
+            return ExclusionVerdict::Excluded(ExclusionReason::ProtectedVolume);
         }
 
         // 2. Real AABB exclusion rectangles (plazas, staircases, canals, landings).
@@ -1760,7 +2968,7 @@ impl<'a> CompiledWorldExclusions<'a> {
             let cz = z.clamp(aabb[1], aabb[3]);
             let dist = (x - cx).hypot(z - cz);
             if dist <= r + 1e-6 {
-                return true;
+                return ExclusionVerdict::Excluded(ExclusionReason::CobblePaving);
             }
         }
 
@@ -1783,13 +2991,16 @@ impl<'a> CompiledWorldExclusions<'a> {
             if dist <= seg.half_width_m + street_pad + 1e-6 {
                 let seg_y = seg.elev_band[0] + (seg.elev_band[1] - seg.elev_band[0]) * t;
                 if seg.is_bridge {
-                    if top_y >= seg_y - 2.0 && placed_y <= seg_y + 4.5 {
-                        return true;
+                    // Rocks/outcrops are strictly barred from full 2D bridge right-of-way (piers & span clearance).
+                    if is_rock || (top_y >= seg_y - 2.0 && placed_y <= seg_y + 4.5) {
+                        return ExclusionVerdict::Excluded(ExclusionReason::PavedRoad);
                     }
                 } else {
                     // Ground streets/staircases protect their full XZ right-of-way and cut/fill zone.
-                    if top_y >= seg.elev_band[0] - 18.0 && placed_y <= seg.elev_band[1] + 12.0 {
-                        return true;
+                    if is_rock
+                        || (top_y >= seg.elev_band[0] - 18.0 && placed_y <= seg.elev_band[1] + 12.0)
+                    {
+                        return ExclusionVerdict::Excluded(ExclusionReason::PavedRoad);
                     }
                 }
             }
@@ -1799,7 +3010,7 @@ impl<'a> CompiledWorldExclusions<'a> {
             if d <= node_r + street_pad + 1e-6 {
                 let below = if is_bridge { 2.0 } else { 18.0 };
                 if top_y >= pos[1] - below && placed_y <= pos[1] + 12.0 {
-                    return true;
+                    return ExclusionVerdict::Excluded(ExclusionReason::PavedRoad);
                 }
             }
         }
@@ -1816,7 +3027,7 @@ impl<'a> CompiledWorldExclusions<'a> {
             if point_in_polygon_xz(x, z, bp.poly)
                 || point_to_polygon_distance_xz(x, z, bp.poly) <= r + 1e-6
             {
-                return true;
+                return ExclusionVerdict::Excluded(ExclusionReason::UrbanBlock);
             }
         }
         for pp in &self.parcel_polys {
@@ -1830,7 +3041,7 @@ impl<'a> CompiledWorldExclusions<'a> {
             if point_in_polygon_xz(x, z, pp.poly)
                 || point_to_polygon_distance_xz(x, z, pp.poly) <= r + 1e-6
             {
-                return true;
+                return ExclusionVerdict::Excluded(ExclusionReason::Parcel);
             }
         }
 
@@ -1850,11 +3061,87 @@ impl<'a> CompiledWorldExclusions<'a> {
                 continue;
             }
             if vol.geometry.contains_xz(x, z, total_pad) {
-                return true;
+                return ExclusionVerdict::Excluded(ExclusionReason::ProtectedVolume);
             }
         }
 
-        false
+        ExclusionVerdict::Allowed
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn intrudes_any_spatial(
+        &self,
+        query: &dyn SurfaceQuery,
+        x: f64,
+        z: f64,
+        support_y: f64,
+        placed_y: f64,
+        top_y: f64,
+        clearance_r: f64,
+        is_rock: bool,
+        allow_street_scatter: bool,
+    ) -> bool {
+        !self
+            .evaluate_spatial_exclusion(
+                query,
+                x,
+                z,
+                support_y,
+                placed_y,
+                top_y,
+                clearance_r,
+                is_rock,
+                allow_street_scatter,
+                None,
+            )
+            .is_allowed()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn check_and_record_spatial(
+        &self,
+        query: &dyn SurfaceQuery,
+        x: f64,
+        z: f64,
+        support_y: f64,
+        placed_y: f64,
+        top_y: f64,
+        clearance_r: f64,
+        is_rock: bool,
+        allow_street_scatter: bool,
+        surface_class: SurfaceClass,
+        stats: &mut HabitatCommunityMetrics,
+    ) -> bool {
+        match self.evaluate_spatial_exclusion(
+            query,
+            x,
+            z,
+            support_y,
+            placed_y,
+            top_y,
+            clearance_r,
+            is_rock,
+            allow_street_scatter,
+            Some(surface_class),
+        ) {
+            ExclusionVerdict::Allowed => false,
+            ExclusionVerdict::Excluded(reason) => {
+                stats.rejected_aabb_clearance += 1;
+                match reason {
+                    ExclusionReason::PavedRoad | ExclusionReason::CobblePaving => {
+                        stats.rejected_paved_road += 1;
+                    }
+                    ExclusionReason::RetainingWallFooting => {
+                        stats.rejected_retaining_wall += 1;
+                    }
+                    ExclusionReason::WaterBody => {
+                        stats.rejected_water_body += 1;
+                    }
+                    _ => {}
+                }
+                true
+            }
+        }
     }
 
     fn violates_any_sightline(&self, x: f64, z: f64, top_y: f64, horizontal_pad_m: f64) -> bool {
@@ -2313,7 +3600,7 @@ fn collect_canopy_candidates(
                 continue;
             }
         }
-        if exclusions.intrudes_any_spatial(
+        if exclusions.check_and_record_spatial(
             world.query,
             wx,
             wz,
@@ -2323,8 +3610,9 @@ fn collect_canopy_candidates(
             clear_r,
             false,
             false,
+            SurfaceClass::from_relief_material(hit.material),
+            stats,
         ) {
-            stats.rejected_aabb_clearance += 1;
             continue;
         }
         if exclusions.violates_any_sightline(wx, wz, top_sil_y, crown_r) {
@@ -2598,7 +3886,7 @@ fn generate_sapling_stratum(
             let crown_r = asset_metrics.effective_crown_radius_m(entry_id, scale) * 0.65;
             let top_y = placed_y + asset_metrics.silhouette_height_m(entry_id, scale);
 
-            if exclusions.intrudes_any_spatial(
+            if exclusions.check_and_record_spatial(
                 world.query,
                 wx,
                 wz,
@@ -2608,8 +3896,9 @@ fn generate_sapling_stratum(
                 clear_r,
                 false,
                 false,
+                SurfaceClass::from_relief_material(hit.material),
+                stats,
             ) {
-                stats.rejected_aabb_clearance += 1;
                 continue;
             }
             if exclusions.violates_any_sightline(wx, wz, top_y, crown_r) {
@@ -2776,7 +4065,7 @@ fn generate_boulder_stratum(
         let placed_y = placed_y_q.to_meters();
         let top_y = placed_y + height_m;
 
-        if exclusions.intrudes_any_spatial(
+        if exclusions.check_and_record_spatial(
             world.query,
             wx,
             wz,
@@ -2786,8 +4075,9 @@ fn generate_boulder_stratum(
             clear_r,
             true,
             allow_street,
+            SurfaceClass::from_relief_material(hit.material),
+            stats,
         ) {
-            stats.rejected_aabb_clearance += 1;
             continue;
         }
         if exclusions.violates_any_sightline(wx, wz, top_y, foot_r) {
@@ -2934,7 +4224,7 @@ fn generate_shrub_stratum(
             let placed_y = placed_y_q.to_meters();
             let top_y = placed_y + height_m;
 
-            if exclusions.intrudes_any_spatial(
+            if exclusions.check_and_record_spatial(
                 world.query,
                 wx,
                 wz,
@@ -2944,8 +4234,9 @@ fn generate_shrub_stratum(
                 clear_r,
                 false,
                 true,
+                SurfaceClass::from_relief_material(hit.material),
+                stats,
             ) {
-                stats.rejected_aabb_clearance += 1;
                 continue;
             }
             if exclusions.violates_any_sightline(wx, wz, top_y, foot_r) {
@@ -3097,7 +4388,7 @@ fn generate_groundcover_stratum(
             let placed_y = placed_y_q.to_meters();
             let top_y = placed_y + height_m;
 
-            if exclusions.intrudes_any_spatial(
+            if exclusions.check_and_record_spatial(
                 world.query,
                 wx,
                 wz,
@@ -3107,8 +4398,9 @@ fn generate_groundcover_stratum(
                 clear_r,
                 false,
                 true,
+                SurfaceClass::from_relief_material(hit.material),
+                stats,
             ) {
-                stats.rejected_aabb_clearance += 1;
                 continue;
             }
             if exclusions.violates_any_sightline(wx, wz, top_y, foot_r * 0.5) {
@@ -3273,7 +4565,7 @@ fn generate_wildflower_stratum(
             let placed_y = placed_y_q.to_meters();
             let top_y = placed_y + height_m;
 
-            if exclusions.intrudes_any_spatial(
+            if exclusions.check_and_record_spatial(
                 world.query,
                 wx,
                 wz,
@@ -3283,8 +4575,9 @@ fn generate_wildflower_stratum(
                 clear_r,
                 false,
                 false,
+                SurfaceClass::from_relief_material(hit.material),
+                stats,
             ) {
-                stats.rejected_aabb_clearance += 1;
                 continue;
             }
             if exclusions.violates_any_sightline(wx, wz, top_y, foot_r) {
@@ -3669,4 +4962,722 @@ fn polygon_centroid(poly: &[[f64; 2]]) -> Option<[f64; 2]> {
     }
     let n = poly.len() as f64;
     Some([sx / n, sz / n])
+}
+
+// ---------------------------------------------------------------------------
+// v0.7.0 Deadwood / Ground-Litter & Bare-Rock Transition Strata Generators
+// ---------------------------------------------------------------------------
+
+#[allow(clippy::too_many_arguments)]
+fn generate_deadwood_litter_stratum(
+    zone: &HabitatCommunitySpec,
+    base_instances: &[HabitatInstance],
+    asset_metrics: &HabitatAssetMetricsCatalog,
+    world: &CommunityWorldContext<'_>,
+    exclusions: &CompiledWorldExclusions<'_>,
+    seed: u64,
+    min_embed: f64,
+    max_embed: f64,
+) -> Vec<EcologicalStratumInstance> {
+    let mut out = Vec::new();
+    let mut canopy_trees: Vec<&HabitatInstance> = base_instances
+        .iter()
+        .filter(|i| i.layer == HabitatLayer::CanopyTree)
+        .collect();
+    canopy_trees.sort_by_key(|i| i.instance_id);
+
+    for (tree_idx, tree) in canopy_trees.iter().enumerate() {
+        let tx = tree.position_q[0].to_meters();
+        let tz = tree.position_q[2].to_meters();
+        let crown_r = asset_metrics.effective_crown_radius_m(&tree.entry_id, tree.scale);
+        let litter_samples = if zone.is_garden { 1usize } else { 2usize };
+
+        for s_idx in 0..litter_samples {
+            let salt = COMMUNITY_DEADWOOD_SALT ^ ((s_idx as u64).wrapping_mul(0x9E37_79B9));
+            let h_ang = hash_cell(seed, salt, tree_idx as i64, s_idx as i64, 0);
+            let h_rad = hash_cell(seed, salt, tree_idx as i64, s_idx as i64, 1);
+            let h_prob = hash_cell(seed, salt, tree_idx as i64, s_idx as i64, 2);
+            let h_yaw = hash_cell(seed, salt, tree_idx as i64, s_idx as i64, 3);
+            let h_scale = hash_cell(seed, salt, tree_idx as i64, s_idx as i64, 4);
+            let h_embed = hash_cell(seed, salt, tree_idx as i64, s_idx as i64, 5);
+            let raw_id = hash_cell(seed, salt, tree_idx as i64, s_idx as i64, 6);
+            let instance_id = if raw_id == 0 { 1 } else { raw_id };
+
+            let accept_prob = if zone.is_garden { 0.25 } else { 0.65 };
+            if u64_to_unit_f64(h_prob) >= accept_prob {
+                continue;
+            }
+            let ang = u64_to_unit_f64(h_ang) * TAU;
+            let rad = crown_r * (0.38 + 0.55 * u64_to_unit_f64(h_rad));
+            let Ok(x_q) = meters_to_q(tx + ang.cos() * rad) else {
+                continue;
+            };
+            let Ok(z_q) = meters_to_q(tz + ang.sin() * rad) else {
+                continue;
+            };
+            let wx = q_to_meters(x_q);
+            let wz = q_to_meters(z_q);
+            if !point_in_polygon_xz(wx, wz, &zone.polygon_xz) {
+                continue;
+            }
+
+            let ms = world.macro_field.sample_macro(wx, wz);
+            let Some(hit) = world.query.highest_walkable(wx, wz).or_else(|| {
+                query_authoritative_support(world.query, wx, wz, ms.elevation, 0.5)
+            }) else {
+                continue;
+            };
+            if !is_valid_habitat_surface(HabitatLayer::GrassClump, &hit) {
+                continue;
+            }
+            let slope_rad = hit.normal_approx[1]
+                .clamp(-1.0, 1.0)
+                .acos()
+                .max(macro_slope_rad(&ms));
+            if slope_rad.to_degrees() > 32.0 {
+                continue;
+            }
+            let soil_depth_m = estimate_soil_depth_m(&ms, hit.material, slope_rad);
+            if soil_depth_m < 0.14 {
+                continue;
+            }
+
+            let embed_t = u64_to_unit_f64(h_embed);
+            let embed_m = (min_embed + (max_embed - min_embed) * (0.20 + 0.45 * embed_t))
+                .clamp(min_embed, max_embed);
+            let Ok(embed_q) = meters_to_q(embed_m) else {
+                continue;
+            };
+            let placed_y_q = hit.y_q.saturating_sub(embed_q);
+            let placed_y = placed_y_q.to_meters();
+            let scale = (0.70 + 0.55 * u64_to_unit_f64(h_scale)) as f32;
+            let height_m = 0.28 * scale;
+            let clear_r = 0.55 * f64::from(scale);
+            let top_y = placed_y + f64::from(height_m);
+
+            let surface_class = SurfaceClass::from_relief_material(hit.material);
+            if !exclusions
+                .evaluate_spatial_exclusion(
+                    world.query,
+                    wx,
+                    wz,
+                    hit.y_m(),
+                    placed_y,
+                    top_y,
+                    clear_r,
+                    false,
+                    false,
+                    Some(surface_class),
+                )
+                .is_allowed()
+            {
+                continue;
+            }
+            if exclusions.violates_any_sightline(wx, wz, top_y, clear_r) {
+                continue;
+            }
+
+            let surf = sample_surface(wx, hit.y_m(), wz, hit.material, &ms, ms.wetness, hit.normal_approx);
+            let packed = encode_surface(&surf);
+            let litter_w = (0.60 + 0.35 * (1.0 - packed.custom1[WEIGHT_ROCK_STRATA])).clamp(0.0, 1.0);
+            let entry_id = if s_idx == 0 {
+                "v07_deadwood_fallen_branch"
+            } else {
+                "v07_forest_duff_litter_patch"
+            };
+            let span_id = resolve_stable_span_id(world.query, x_q, z_q, &hit);
+
+            out.push(EcologicalStratumInstance {
+                instance_id,
+                stratum: EcologicalStratum::DeadwoodLitter,
+                habitat_layer: HabitatLayer::GrassClump,
+                entry_id: entry_id.to_string(),
+                species_code: stable_species_code(entry_id),
+                position_q: [x_q, placed_y_q, z_q],
+                span_id,
+                yaw_rad: (u64_to_unit_f64(h_yaw) * TAU) as f32,
+                scale,
+                crown_radius_m: clear_r as f32,
+                height_m,
+                root_embed_m: embed_m as f32,
+                ground_slope_rad: slope_rad,
+                soil_depth_m,
+                litter_weight_01: litter_w,
+                rock_transition_weight_01: packed.custom1[WEIGHT_ROCK_STRATA],
+                surface_channels: packed,
+            });
+        }
+    }
+
+    out.sort_by_key(|i| i.instance_id);
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn generate_bare_rock_transition_stratum(
+    zone: &HabitatCommunitySpec,
+    poly_aabb: [f64; 4],
+    asset_metrics: &HabitatAssetMetricsCatalog,
+    world: &CommunityWorldContext<'_>,
+    exclusions: &CompiledWorldExclusions<'_>,
+    seed: u64,
+    min_embed: f64,
+    max_embed: f64,
+) -> Vec<EcologicalStratumInstance> {
+    let cell_s = 6.5_f64;
+    let gx0 = (poly_aabb[0] / cell_s).floor() as i64;
+    let gx1 = (poly_aabb[2] / cell_s).floor() as i64;
+    let gz0 = (poly_aabb[1] / cell_s).floor() as i64;
+    let gz1 = (poly_aabb[3] / cell_s).floor() as i64;
+
+    let rock_entry = zone
+        .boulder_pool
+        .iter()
+        .find(|id| asset_metrics.is_allowed_ordinary_boulder(id, 1.15))
+        .map(String::as_str)
+        .unwrap_or("c10_alp_red_moss_boulder_pile");
+
+    let mut out = Vec::new();
+    for gz in gz0..=gz1 {
+        for gx in gx0..=gx1 {
+            let ux = u64_to_unit_f64(hash_cell(seed, COMMUNITY_BARE_ROCK_SALT, gx, gz, 0));
+            let uz = u64_to_unit_f64(hash_cell(seed, COMMUNITY_BARE_ROCK_SALT, gx, gz, 1));
+            let Ok(x_q) = meters_to_q((gx as f64 + ux) * cell_s) else {
+                continue;
+            };
+            let Ok(z_q) = meters_to_q((gz as f64 + uz) * cell_s) else {
+                continue;
+            };
+            let wx = q_to_meters(x_q);
+            let wz = q_to_meters(z_q);
+            if !point_in_polygon_xz(wx, wz, &zone.polygon_xz) {
+                continue;
+            }
+            let p_roll = u64_to_unit_f64(hash_cell(seed, COMMUNITY_BARE_ROCK_SALT, gx, gz, 2));
+            let ms = world.macro_field.sample_macro(wx, wz);
+            let Some(hit) = world.query.highest_walkable(wx, wz).or_else(|| {
+                query_authoritative_support(world.query, wx, wz, ms.elevation, 0.8)
+            }) else {
+                continue;
+            };
+            if !is_valid_habitat_surface(HabitatLayer::Boulder, &hit) {
+                continue;
+            }
+
+            let slope_rad =
+                compute_effective_ground_slope_rad(world.query, wx, wz, &hit, &ms);
+            let soil_depth_m = estimate_soil_depth_m(&ms, hit.material, slope_rad);
+            let surf = sample_surface(wx, hit.y_m(), wz, hit.material, &ms, ms.wetness, hit.normal_approx);
+            let packed = encode_surface(&surf);
+            let rock_w = packed.custom1[WEIGHT_ROCK_STRATA];
+            let slope_deg = slope_rad.to_degrees();
+
+            // Bare-rock transition clusters on shallow-soil margins, steeper slopes, scree/rock
+            // fringes, or convex ridge shoulders transitioning between soil and bedrock.
+            let transition_score = (rock_w * 0.55
+                + ((slope_deg - 10.0).max(0.0) / 30.0).clamp(0.0, 1.0) * 0.30
+                + (1.0 - (soil_depth_m / 0.85).clamp(0.0, 1.0)) * 0.25
+                + ms.cliff_mask.clamp(0.0, 1.0) * 0.35
+                + ms.ridge_weight.clamp(0.0, 1.0) * 0.15)
+                .clamp(0.0, 1.0);
+            let accept_prob = if transition_score >= 0.30 {
+                (0.28 + 0.50 * transition_score) as f64
+            } else {
+                0.14
+            };
+            if p_roll >= accept_prob {
+                continue;
+            }
+
+            let yaw_rad = (u64_to_unit_f64(hash_cell(seed, COMMUNITY_BARE_ROCK_SALT, gx, gz, 4))
+                * TAU) as f32;
+            let scale_t =
+                u64_to_unit_f64(hash_cell(seed, COMMUNITY_BARE_ROCK_SALT, gx, gz, 5)) as f32;
+            let embed_t = u64_to_unit_f64(hash_cell(seed, COMMUNITY_BARE_ROCK_SALT, gx, gz, 6));
+            let raw_id = hash_cell(seed, COMMUNITY_BARE_ROCK_SALT, gx, gz, 7);
+            let instance_id = if raw_id == 0 { 1 } else { raw_id };
+
+            let scale = 0.72 + 0.43 * scale_t;
+            let clear_r = asset_metrics.real_clearance_radius_m(rock_entry, scale);
+            let height_m = asset_metrics.real_height_m(rock_entry, scale);
+            let embed_m = (min_embed + (max_embed - min_embed) * (0.35 + 0.50 * embed_t))
+                .clamp(min_embed, max_embed);
+            let Ok(embed_q) = meters_to_q(embed_m) else {
+                continue;
+            };
+            let placed_y_q = hit.y_q.saturating_sub(embed_q);
+            let placed_y = placed_y_q.to_meters();
+            let top_y = placed_y + height_m;
+
+            let surface_class = SurfaceClass::from_relief_material(hit.material);
+            if !exclusions
+                .evaluate_spatial_exclusion(
+                    world.query,
+                    wx,
+                    wz,
+                    hit.y_m(),
+                    placed_y,
+                    top_y,
+                    clear_r,
+                    true,
+                    asset_metrics.is_street_scatter_safe(rock_entry),
+                    Some(surface_class),
+                )
+                .is_allowed()
+            {
+                continue;
+            }
+            if exclusions.violates_any_sightline(wx, wz, top_y, clear_r) {
+                continue;
+            }
+
+            let span_id = resolve_stable_span_id(world.query, x_q, z_q, &hit);
+            out.push(EcologicalStratumInstance {
+                instance_id,
+                stratum: EcologicalStratum::BareRockTransition,
+                habitat_layer: HabitatLayer::Boulder,
+                entry_id: rock_entry.to_string(),
+                species_code: stable_species_code(rock_entry),
+                position_q: [x_q, placed_y_q, z_q],
+                span_id,
+                yaw_rad,
+                scale,
+                crown_radius_m: clear_r as f32,
+                height_m: height_m as f32,
+                root_embed_m: embed_m as f32,
+                ground_slope_rad: slope_rad,
+                soil_depth_m,
+                litter_weight_01: 0.0,
+                rock_transition_weight_01: transition_score,
+                surface_channels: packed,
+            });
+        }
+    }
+
+    out.sort_by_key(|i| i.instance_id);
+    out
+}
+
+#[cfg(test)]
+mod v07_canopy_continuity_tests {
+    use super::*;
+    use crate::relief::surface::SURFACE_WEIGHT_SUM_TOLERANCE;
+    use crate::relief::types::point_to_segment_distance_2d;
+
+    const TEST_V06_COMPOSITION_JSON: &str =
+        include_str!("../../../../godot/data/capital_composition_v06.json");
+
+    #[derive(Debug, Clone, Copy)]
+    struct SlopedCoastalMacro {
+        base_y: f64,
+        slope_z: f64,
+    }
+
+    impl MacroField for SlopedCoastalMacro {
+        fn sample_macro(&self, x: f64, z: f64) -> MacroSample {
+            let elevation = self.base_y + (-z - 400.0) * self.slope_z + (x * 0.03).sin() * 0.8;
+            let slope_rad = self.slope_z.atan() as f32;
+            MacroSample {
+                elevation,
+                ridge_weight: if elevation > 28.0 { 0.65 } else { 0.25 },
+                cliff_mask: if elevation > 32.0 { 0.42 } else { 0.08 },
+                lithology: if elevation > 32.0 {
+                    LithologyId::CoastalCliff
+                } else {
+                    LithologyId::Limestone
+                },
+                fault_offset: 0.0,
+                strata_phase: 0.25,
+                slope_2m: slope_rad,
+                slope_6m: slope_rad,
+                wetness: if elevation < 3.0 { 0.85 } else { 0.35 },
+                boundary_mode: BoundaryMode::WalkableBank,
+            }
+        }
+    }
+
+    struct ExclusionMaskTestQuery {
+        macro_field: SlopedCoastalMacro,
+        cobble_aabb: [f64; 4],
+    }
+
+    impl ExclusionMaskTestQuery {
+        fn hit_at(&self, x: f64, z: f64) -> SurfaceHit {
+            let s = self.macro_field.sample_macro(x, z);
+            let y_q = meters_to_q(s.elevation).unwrap_or(Q::ZERO);
+            let on_cobble = x >= self.cobble_aabb[0]
+                && x <= self.cobble_aabb[2]
+                && z >= self.cobble_aabb[1]
+                && z <= self.cobble_aabb[3];
+            SurfaceHit {
+                y_q,
+                span_index: 0,
+                material: if on_cobble {
+                    ReliefMaterialId::COBBLE
+                } else {
+                    ReliefMaterialId::FOREST_DUFF
+                },
+                owner_id: 1,
+                flags: if on_cobble {
+                    SpanFlags::WALKABLE | SpanFlags::STREET_DECK
+                } else {
+                    SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN
+                },
+                clearance_above_q: Q::MAX,
+                normal_approx: [0.0, 1.0, 0.0],
+            }
+        }
+    }
+
+    impl SurfaceQuery for ExclusionMaskTestQuery {
+        fn support_below(
+            &self,
+            x: f64,
+            y: f64,
+            z: f64,
+            max_drop_m: f64,
+            required_clearance_m: f64,
+        ) -> Option<SurfaceHit> {
+            if max_drop_m < 0.0 || required_clearance_m < 0.0 {
+                return None;
+            }
+            let hit = self.hit_at(x, z);
+            if hit.y_m() > y + 1e-6 || (y - hit.y_m()) > max_drop_m + 1e-6 {
+                return None;
+            }
+            Some(hit)
+        }
+
+        fn highest_walkable(&self, x: f64, z: f64) -> Option<SurfaceHit> {
+            Some(self.hit_at(x, z))
+        }
+
+        fn spans_at(&self, x: f64, z: f64) -> Vec<SolidSpan> {
+            let hit = self.hit_at(x, z);
+            vec![
+                SolidSpan::new(
+                    Q(hit.y_q.0 - 16_000),
+                    hit.y_q,
+                    hit.material,
+                    hit.owner_id,
+                    hit.flags,
+                )
+                .expect("valid test span"),
+            ]
+        }
+
+        fn is_protected(&self, _x: f64, _y: f64, _z: f64) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn canopy_patch_and_5_band_continuity_hold_across_all_distance_bands() {
+        let comp = CompositionSpec::from_json_str(TEST_V06_COMPOSITION_JSON).unwrap();
+        let metrics = HabitatAssetMetricsCatalog::embedded_v06()
+            .merged_with_composition(&comp)
+            .unwrap();
+        let zone = &comp.habitat_communities[0];
+
+        let mf = SlopedCoastalMacro {
+            base_y: 18.0,
+            slope_z: 0.10,
+        };
+        let query = ExclusionMaskTestQuery {
+            macro_field: mf,
+            cobble_aabb: [999.0, 999.0, 1000.0, 1000.0],
+        };
+        let world = CommunityWorldContext::new(&query, &mf);
+        let res_a = generate_community_v07(zone, &metrics, &world, 20261222).unwrap();
+        let res_b = generate_community_v07(zone, &metrics, &world, 20261222).unwrap();
+        assert_eq!(res_a, res_b, "generate_community_v07 must be 100% deterministic");
+
+        // Validate CanopyPatch fields and reverse species lookup.
+        res_a.canopy_patch.validate().unwrap();
+        assert_eq!(
+            res_a.canopy_patch.dominant_species,
+            metrics.species_code(&zone.dominant_species)
+        );
+        let resolved_sp = metrics
+            .species_by_code(res_a.canopy_patch.dominant_species)
+            .expect("reverse lookup dominant_species code");
+        assert_eq!(resolved_sp.asset_id, zone.dominant_species);
+        assert!(res_a.canopy_patch.canopy_height_m > 3.0);
+        assert!((0.0..=1.0).contains(&res_a.canopy_patch.density));
+        assert!((0.0..=1.0).contains(&res_a.canopy_patch.age_variance));
+
+        // Validate all 5 Astra §8.2 bands preserve identical patch species, bounds & height.
+        let report = res_a.continuity.validate().unwrap();
+        assert!(report.valid);
+        assert_eq!(report.band_count, 5);
+        assert!(report.patch_species_consistent);
+        assert!(report.patch_bounds_consistent);
+        assert!(report.patch_height_consistent);
+        assert!(report.near_band_forbids_crown_proxy);
+        assert!(report.max_adjacent_crown_width_delta <= V07_MAX_ADJACENT_CROWN_WIDTH_DELTA);
+        assert!(report.max_adjacent_color_delta <= V07_MAX_ADJACENT_COLOR_DELTA);
+
+        let sample_distances = [
+            (10.0_f32, CanopyDistanceBand::NearFullGlb, false),
+            (35.0_f32, CanopyDistanceBand::NearFullGlb, false),
+            (75.0_f32, CanopyDistanceBand::MidMultiMesh, false),
+            (250.0_f32, CanopyDistanceBand::ClusterTreeline, true),
+            (900.0_f32, CanopyDistanceBand::ForestBelt, true),
+            (1850.0_f32, CanopyDistanceBand::HorizonShading, true),
+        ];
+        for (dist_m, expected_band, expected_proxy) in sample_distances {
+            let b = res_a.continuity.band_for_distance(dist_m);
+            assert_eq!(b.band, expected_band);
+            assert_eq!(b.allow_crown_proxy, expected_proxy);
+            assert_eq!(b.patch.bounds, res_a.canopy_patch.bounds);
+            assert_eq!(b.patch.dominant_species, res_a.canopy_patch.dominant_species);
+            assert!((b.patch.canopy_height_m - res_a.canopy_patch.canopy_height_m).abs() < 1e-4);
+        }
+
+        // All 6 ecological strata must be populated and carry valid WP-070-H packed channels.
+        for &st in &EcologicalStratum::ALL {
+            let cnt = res_a.stratum_counts.get(&st).copied().unwrap_or(0);
+            assert!(cnt > 0, "stratum {:?} must be populated (got 0)", st);
+        }
+        for inst in &res_a.strata_instances {
+            assert!(
+                inst.surface_channels.weight_sum_error() < SURFACE_WEIGHT_SUM_TOLERANCE,
+                "stratum instance surface channel weights must sum to 1.0 within 1e-5"
+            );
+        }
+    }
+
+    #[test]
+    fn real_exclusion_masks_block_roads_cobble_retaining_walls_and_water_across_all_strata() {
+        let metrics = HabitatAssetMetricsCatalog::embedded_v06();
+        let zone = HabitatCommunitySpec {
+            id: "hab_v07_exclusion_stress".to_string(),
+            polygon_xz: vec![
+                [-80.0, -490.0],
+                [20.0, -490.0],
+                [20.0, -390.0],
+                [-80.0, -390.0],
+            ],
+            biome: "coastal_bluff_pine".to_string(),
+            season_id: "evergreen_montane".to_string(),
+            dominant_species: "c10_alp_cliff_welcome_pine".to_string(),
+            dominant_share_01: 0.78,
+            secondary_species: vec!["c10_alp_twin_trunk_black_pine".to_string()],
+            understory_pool: vec!["c10_bir_hazelnut_broadleaf_shrub".to_string()],
+            groundcover_pool: vec!["c10_bir_clover_wildflower_sward".to_string()],
+            boulder_pool: vec!["c10_alp_red_moss_boulder_pile".to_string()],
+            riparian_species: Vec::new(),
+            canopy_coverage_target: 0.68,
+            flower_cap_pct: 1.5,
+            is_garden: false,
+            layer_densities: Default::default(),
+            aabb_exclusions_xz: Vec::new(),
+            exclude_protected_volume_ids: Vec::new(),
+            exclude_corridor_ids: Vec::new(),
+            max_canopy_elevation_y_m: None,
+        };
+
+        let mf = SlopedCoastalMacro {
+            base_y: 8.0,
+            slope_z: 0.14,
+        };
+        let cobble_aabb = [-65.0, -470.0, -45.0, -450.0];
+        let query = ExclusionMaskTestQuery {
+            macro_field: mf,
+            cobble_aabb,
+        };
+
+        let paved_road = PavedRoadMask {
+            id: "cobble_avenue".to_string(),
+            polyline_xz: vec![[-78.0, -440.0], [18.0, -440.0]],
+            half_width_m: 4.0,
+            curb_margin_m: 0.5,
+            elevation_band_m: [8.0, 24.0],
+            is_bridge: false,
+        };
+        let retaining_wall = RetainingWallFootingMask {
+            id: "terrace_retaining_wall".to_string(),
+            polyline_xz: vec![[-75.0, -462.0], [15.0, -462.0]],
+            footing_half_width_m: 1.75,
+            base_y_m: 6.0,
+            top_y_m: 28.0,
+        };
+        let harbor_water = WaterBodyMask {
+            id: "harbor_inlet".to_string(),
+            polygon_xz: vec![
+                [-35.0, -420.0],
+                [15.0, -420.0],
+                [15.0, -392.0],
+                [-35.0, -392.0],
+            ],
+            shoreline_polyline_xz: Vec::new(),
+            water_datum_y_m: 9.0,
+            shore_buffer_m: 0.6,
+        };
+
+        let mut mask = HabitatExclusionMask::default();
+        mask.paved_roads.push(paved_road.clone());
+        mask.retaining_walls.push(retaining_wall.clone());
+        mask.water_bodies.push(harbor_water.clone());
+        mask.water_datum_y_m = Some(6.0);
+
+        // Direct GroundCover paving mask unit check.
+        let cobble_gc = GroundCover {
+            substrate: LithologyId::Limestone.as_u8(),
+            paving: 0.85,
+            ..Default::default()
+        };
+        assert_eq!(
+            mask.evaluate_point(0.0, -450.0, 15.0, 14.9, 15.5, 0.4, None, Some(&cobble_gc), None),
+            ExclusionVerdict::Excluded(ExclusionReason::CobblePaving)
+        );
+        assert_eq!(
+            mask.evaluate_point(
+                0.0,
+                -450.0,
+                15.0,
+                14.9,
+                15.5,
+                0.4,
+                Some(SurfaceClass::WaterSurface),
+                None,
+                None
+            ),
+            ExclusionVerdict::Excluded(ExclusionReason::WaterBody)
+        );
+        assert_eq!(
+            mask.evaluate_point(
+                0.0,
+                -450.0,
+                15.0,
+                14.9,
+                15.5,
+                0.4,
+                Some(SurfaceClass::RetainingMasonry),
+                None,
+                None
+            ),
+            ExclusionVerdict::Excluded(ExclusionReason::RetainingWallFooting)
+        );
+
+        let world = CommunityWorldContext::new(&query, &mf).with_exclusion_mask(mask);
+        let res = generate_community_v07(&zone, metrics, &world, 20261222).unwrap();
+        assert!(!res.strata_instances.is_empty());
+        assert!(res.base.metrics.rejected_paved_road > 0);
+        assert!(res.base.metrics.rejected_retaining_wall > 0);
+        assert!(res.base.metrics.rejected_water_body > 0);
+
+        for inst in &res.strata_instances {
+            let x = inst.position_q[0].to_meters();
+            let y = inst.position_q[1].to_meters();
+            let z = inst.position_q[2].to_meters();
+
+            // 0 placements on cobble surface AABB
+            assert!(
+                !(x >= cobble_aabb[0]
+                    && x <= cobble_aabb[2]
+                    && z >= cobble_aabb[1]
+                    && z <= cobble_aabb[3]),
+                "stratum {:?} '{}' clipped cobblestone surface at ({x:.2}, {z:.2})",
+                inst.stratum,
+                inst.entry_id
+            );
+
+            // 0 placements on paved road corridor
+            let d_road =
+                point_to_segment_distance_2d([x, z], paved_road.polyline_xz[0], paved_road.polyline_xz[1]);
+            assert!(
+                d_road >= paved_road.half_width_m + paved_road.curb_margin_m - 1e-4,
+                "stratum {:?} '{}' clipped paved road (d={d_road:.3})",
+                inst.stratum,
+                inst.entry_id
+            );
+
+            // 0 placements on retaining wall footing
+            let d_wall = point_to_segment_distance_2d(
+                [x, z],
+                retaining_wall.polyline_xz[0],
+                retaining_wall.polyline_xz[1],
+            );
+            assert!(
+                d_wall >= retaining_wall.footing_half_width_m - 1e-4,
+                "stratum {:?} '{}' clipped retaining wall footing (d={d_wall:.3})",
+                inst.stratum,
+                inst.entry_id
+            );
+
+            // 0 placements inside harbor water polygon or below water datum
+            assert!(
+                !point_in_polygon_xz(x, z, &harbor_water.polygon_xz)
+                    && point_to_polygon_distance_xz(x, z, &harbor_water.polygon_xz)
+                        >= harbor_water.shore_buffer_m - 1e-4,
+                "stratum {:?} '{}' clipped harbor water body at ({x:.2}, {z:.2})",
+                inst.stratum,
+                inst.entry_id
+            );
+            assert!(
+                y > 6.0,
+                "stratum {:?} '{}' placed at/below water datum y={y:.2}",
+                inst.stratum,
+                inst.entry_id
+            );
+        }
+    }
+
+    #[test]
+    fn canopy_continuity_validator_rejects_near_proxy_and_excessive_width_jump() {
+        let comp = CompositionSpec::from_json_str(TEST_V06_COMPOSITION_JSON).unwrap();
+        let metrics = HabitatAssetMetricsCatalog::embedded_v06()
+            .merged_with_composition(&comp)
+            .unwrap();
+        let mask = HabitatExclusionMask::from_composition(&comp);
+        assert!(
+            !mask.retaining_walls.is_empty(),
+            "from_composition must compile arcade_walls into retaining_walls mask"
+        );
+        assert!(
+            mask.water_datum_y_m.is_some() && !mask.paved_polygons_xz.is_empty(),
+            "from_composition must compile waterfront datum and quay paved polygons"
+        );
+
+        let patch = CanopyPatch {
+            bounds: BoundsXZ::from_meters(-456.0, -444.0, -368.0, -352.0).unwrap(),
+            density: 0.72,
+            canopy_height_m: 6.2,
+            dominant_species: stable_species_code("c10_alp_cliff_welcome_pine"),
+            age_variance: 0.34,
+        };
+        let profile = build_canopy_continuity_profile(
+            "hab_negative_test",
+            "c10_alp_cliff_welcome_pine",
+            patch,
+            &metrics,
+        )
+        .unwrap();
+        assert!(profile.validate().is_ok());
+
+        // 1. Tamper 0-35m near band to allow crown_proxy -> must be rejected!
+        let mut bad_near_proxy = profile.clone();
+        bad_near_proxy.bands[0].allow_crown_proxy = true;
+        assert!(
+            bad_near_proxy.validate().is_err(),
+            "allowing crown_proxy in 0-35m near band must fail continuity validation"
+        );
+
+        // 2. Tamper adjacent band crown width by +20% (> 12% limit) -> must be rejected!
+        let mut bad_width = profile.clone();
+        bad_width.bands[2].effective_crown_width_m = bad_width.bands[1].effective_crown_width_m * 1.20;
+        assert!(
+            bad_width.validate().is_err(),
+            "adjacent crown width jump of 20% (> 12%) must fail continuity validation"
+        );
+
+        // 3. Tamper dominant species in distant band -> must be rejected!
+        let mut bad_species = profile.clone();
+        bad_species.bands[3].patch.dominant_species = stable_species_code("c10_bir_mossy_old_beech_tree");
+        assert!(
+            bad_species.validate().is_err(),
+            "species drift across distance bands must fail continuity validation"
+        );
+    }
 }

@@ -1,14 +1,16 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque;
 
-// WP-V02-E: Dense 3D-Tilted Voxel-Art Leaf-Sprig Wind Sway Shader (Godot 4.7 Forward+)
-// Designed for MultiMeshInstance3D dense canopy foliage:
+// WP-V02-E + WP-070-N: Dense 3D-Tilted Voxel-Art Leaf-Sprig & Ground Tuft Wind Shader (Godot 4.7 Forward+)
+// Designed for MultiMeshInstance3D dense canopy foliage and alpha-cutout grass tufts:
+// - Crisp alpha-cutout voxel-art multi-leaflet sprig or multi-blade grass silhouette
+//   (`ALPHA_SCISSOR_THRESHOLD`, zero solid rectangular cards or blurry translucent ghosting).
+// - Upward-biased tuft shading + backface ambient lift (eliminates dead-black backlit/backface
+//   grass slabs under `cull_disabled` at every sun azimuth).
+// - Distance-smooth LOD color harmony blending near cards smoothly into midground MultiMesh foliage.
+// - Bottom-pinned wind sway (`UV.y` root anchor guarantees grass bases remain pinned to terrain).
 // - Outward dome-normal 3D tilt (encoded in INSTANCE_CUSTOM.xyz, fallback to canopy center)
-//   so leaf cards form lush 3D rounded crowns instead of sparse vertical billboards.
-// - Crisp alpha-cutout voxel-art multi-leaflet sprig silhouette (optional albedo_tex or
-//   built-in 16x16 pixel-art sprig) with ALPHA_SCISSOR_THRESHOLD for dense crisp shadows.
-// - Backlit subsurface scattering (SSS) modulated by sun alignment and tip translucency.
-// - Dual-frequency vertex-phase wind sway + leaf-edge flutter coupled to live world wind.
+//   for rounded canopy sprig crowns + dual-frequency vertex-phase wind sway and leaf-edge flutter.
 
 uniform bool use_albedo_texture = false;
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_disable;
@@ -22,6 +24,15 @@ uniform vec4 vein_accent_color : source_color = vec4(0.28, 0.52, 0.18, 1.0);
 uniform vec4 subsurface_color : source_color = vec4(0.56, 0.80, 0.24, 1.0);
 uniform float subsurface_strength : hint_range(0.0, 1.5) = 0.58;
 uniform float roughness_base : hint_range(0.2, 1.0) = 0.74;
+
+// WP-070-N: Upward-biased tuft shading, backface lift & distance-smooth LOD color harmony
+uniform float upward_normal_bias : hint_range(0.0, 1.0) = 0.72;
+uniform float backface_ambient_lift : hint_range(0.0, 0.5) = 0.22;
+uniform vec4 lod_harmony_color : source_color = vec4(0.28, 0.48, 0.24, 1.0);
+uniform float lod_harmony_start_m : hint_range(8.0, 140.0) = 35.0;
+uniform float lod_harmony_end_m : hint_range(24.0, 480.0) = 120.0;
+uniform float lod_harmony_strength : hint_range(0.0, 1.0) = 0.35;
+uniform float root_pin_uv_threshold : hint_range(0.70, 1.0) = 0.94;
 
 // Outward 3D dome-normal tilt controls (fixes sparse vertically stiff cards!)
 uniform vec3 canopy_dome_center_local = vec3(0.0, 0.0, 0.0);
@@ -47,6 +58,7 @@ varying float v_tip_mask;
 varying float v_instance_seed;
 varying vec3 v_dome_normal_world;
 varying float v_canopy_height;
+varying float v_cam_dist_m;
 
 float hash21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -116,23 +128,28 @@ void vertex() {
 			? normalize((inst_origin - canopy_dome_center_local) + vec3(0.0, 0.45, 0.0))
 			: fallback_dome);
 
-	// Tilt sprig card cleanly outward into the 3D dome normal + gentle organic arch droop
-	float tip_weight = clamp(1.0 - UV.y, 0.0, 1.0);
+	// Bottom-pinned UV.y root anchor: when UV.y approaches 1.0 (base of tuft), root_anchor == 0.0
+	// so grass/tuft bases remain strictly pinned to the terrain with zero lifting or sliding.
+	float raw_tip = clamp(1.0 - UV.y, 0.0, 1.0);
+	float root_anchor = 1.0 - smoothstep(min(root_pin_uv_threshold, 0.995), 0.999, UV.y);
+	float tip_weight = raw_tip * root_anchor;
 	v_tip_mask = tip_weight;
 
 	mat3 tilt_basis = build_dome_tilt_basis(dome_n);
 	vec3 tilted_local = tilt_basis * VERTEX;
 	vec3 arched_pos = mix(VERTEX, tilted_local, dome_tilt_strength);
-	// Slight outward botanical arch so silhouette breaks boxy card planes from side & top angles
+	// Slight outward botanical arch strictly above the pinned root band
 	arched_pos -= dome_n * (tip_weight * tip_weight * sprig_arch_droop * 0.25);
 
-	// Blend geometric shading normal heavily toward canopy dome normal for cohesive lush volume shading
-	vec3 world_dome = normalize((MODEL_MATRIX * vec4(dome_n, 0.0)).xyz);
+	// Upward-biased tuft shading normal blended toward +Y and optional canopy dome normal
+	vec3 up_biased_local = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), upward_normal_bias));
+	vec3 final_local_n = normalize(mix(up_biased_local, dome_n, clamp(dome_tilt_strength * 0.85, 0.0, 0.92)));
+	vec3 world_dome = normalize((MODEL_MATRIX * vec4(mix(vec3(0.0, 1.0, 0.0), dome_n, clamp(dome_tilt_strength, 0.25, 1.0)), 0.0)).xyz);
 	v_dome_normal_world = world_dome;
-	v_canopy_height = clamp(dome_n.y * 0.5 + 0.5, 0.0, 1.0);
-	NORMAL = normalize(mix(NORMAL, dome_n, clamp(dome_tilt_strength * 0.85, 0.0, 0.92)));
+	v_canopy_height = clamp(final_local_n.y * 0.5 + 0.5, 0.0, 1.0);
+	NORMAL = final_local_n;
 
-	// Live world wind sway + high-frequency vertex-phase leaf-edge flutter
+	// Live world wind sway + high-frequency vertex-phase leaf-edge flutter (strictly 0 at UV.y == 1.0 root)
 	float wind_speed = length(world_wind_vector.xz);
 	vec2 wind_dir = wind_speed > 1e-4 ? (world_wind_vector.xz / wind_speed) : vec2(1.0, 0.0);
 	vec2 wind_perp = vec2(-wind_dir.y, wind_dir.x);
@@ -150,11 +167,12 @@ void vertex() {
 
 	vec3 world_disp = vec3(
 		wind_dir.x * sway_mag + wind_perp.x * edge_flutter * tip_weight,
-		-abs(sway_mag) * 0.24 + edge_flutter * 0.32 * tip_weight,
+		-abs(sway_mag) * 0.20 + edge_flutter * 0.24 * tip_weight,
 		wind_dir.y * sway_mag + wind_perp.y * edge_flutter * tip_weight
-	);
+	) * root_anchor;
 	vec3 local_disp = (inverse(MODEL_MATRIX) * vec4(world_disp, 0.0)).xyz;
 	VERTEX = arched_pos + local_disp;
+	v_cam_dist_m = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 }
 
 void fragment() {
@@ -171,30 +189,48 @@ void fragment() {
 		alpha_val = eval_voxel_leaf_sprig(UV, card_density_fill, vein_m, edge_m);
 	}
 
-	// Hard alpha scissor for dense, crisp shadow casting (zero blurry translucent ghosting)
+	// Clean alpha-scissor cutout for crisp botanical silhouettes (zero rectangular solid cards)
 	ALPHA = alpha_val;
-	ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
+	ALPHA_SCISSOR_THRESHOLD = clamp(alpha_scissor, 0.1, 0.9);
 
-	// Botanical gradient from deep interior canopy to sunlit outer tips + per-sprig variation
-	float hue_var = (v_instance_seed - 0.5) * 0.14;
-	float sunlit_grad = clamp(v_tip_mask * 0.55 + v_canopy_height * 0.45 + hue_var, 0.0, 1.0);
+	// Upward-biased hemisphere shading on both front & back faces (prevents dead-black backlit grass slabs!)
+	vec3 world_up_view = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	vec3 oriented_n = FRONT_FACING ? NORMAL : -NORMAL;
+	NORMAL = normalize(mix(oriented_n, world_up_view, clamp(upward_normal_bias * 0.68, 0.0, 0.88)));
+
+	// Botanical gradient from grounded root to sunlit outer tips + per-tuft variation
+	float hue_var = (v_instance_seed - 0.5) * 0.12;
+	float sunlit_grad = clamp(v_tip_mask * 0.60 + v_canopy_height * 0.40 + hue_var, 0.0, 1.0);
 	vec3 foliage_rgb = mix(leaf_base_color.rgb, leaf_tip_color.rgb, sunlit_grad);
-	foliage_rgb = mix(foliage_rgb, vein_accent_color.rgb, vein_m * 0.38);
+	foliage_rgb = mix(foliage_rgb, vein_accent_color.rgb, vein_m * 0.36);
 	foliage_rgb *= tex_rgb * COLOR.rgb;
+
+	// Subtle ground-contact shading at base while lifting backfaces so backlit tufts never turn black
+	float root_ao = mix(0.80, 1.0, smoothstep(0.0, 0.35, v_tip_mask));
+	float backface_lift = FRONT_FACING ? 0.0 : (backface_ambient_lift * (0.50 + 0.50 * v_tip_mask));
+	foliage_rgb = foliage_rgb * root_ao + foliage_rgb * backface_lift;
+
+	// Distance-smooth LOD color harmony blending near tufts cleanly into midground MultiMesh canopy/turf
+	float harmony_span = max(lod_harmony_end_m, lod_harmony_start_m + 1.0);
+	float harmony_t = smoothstep(lod_harmony_start_m, harmony_span, v_cam_dist_m) * clamp(lod_harmony_strength, 0.0, 1.0);
+	vec3 harmony_target = lod_harmony_color.rgb * mix(0.84, 1.12, v_tip_mask);
+	foliage_rgb = mix(foliage_rgb, harmony_target, clamp(harmony_t, 0.0, 0.72));
 
 	// Weather coupling: snow dusting on top dome faces & rare anomalous event tint
 	float snow_mask = clamp(snow_dusting_01 * smoothstep(0.35, 0.88, v_canopy_height) * (0.55 + 0.45 * v_tip_mask), 0.0, 0.88);
 	foliage_rgb = mix(foliage_rgb, vec3(0.90, 0.94, 0.98), snow_mask);
 	foliage_rgb = mix(foliage_rgb, foliage_rgb * anomalous_tint.rgb, clamp(anomalous_tint.a, 0.0, 0.85));
 
-	// Backlit subsurface scattering (SSS) strongest on thin leaf edges facing the sun during daylight
+	// Backlit subsurface scattering (SSS) strongest on thin leaf edges and backfaces during daylight
 	vec3 sun_n = length(sun_direction) > 1e-4 ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
 	float sun_wrap = clamp(dot(v_dome_normal_world, sun_n) * 0.5 + 0.5, 0.0, 1.0);
-	float sss_factor = subsurface_strength * clamp(daylight_factor, 0.0, 1.0) * (0.35 + 0.65 * max(v_tip_mask, edge_m)) * (0.45 + 0.55 * sun_wrap) * (1.0 - 0.75 * snow_mask);
+	float backface_sss_boost = FRONT_FACING ? 1.0 : (1.0 + backface_ambient_lift * 1.4);
+	float sss_factor = subsurface_strength * backface_sss_boost * clamp(daylight_factor, 0.0, 1.0)
+		* (0.40 + 0.60 * max(v_tip_mask, edge_m)) * (0.48 + 0.52 * sun_wrap) * (1.0 - 0.75 * snow_mask);
 
-	ALBEDO = foliage_rgb;
+	ALBEDO = clamp(foliage_rgb, vec3(0.0), vec3(1.0));
 	ROUGHNESS = clamp(mix(roughness_base, 0.32, wet_gloss_01) + snow_mask * 0.18, 0.22, 0.96);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.24, 0.55, wet_gloss_01);
+	SPECULAR = mix(0.22, 0.52, wet_gloss_01);
 	BACKLIGHT = subsurface_color.rgb * sss_factor;
 }

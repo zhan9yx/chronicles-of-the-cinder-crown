@@ -13,7 +13,11 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
 
+use crate::relief::columns::site_grading::{
+    ParcelConstraint, ParcelEdgeStyle, ProtectedConflictPolicy, quintic_smoothstep,
+};
 use crate::relief::composition_spec::{AssetEnvelopeSpec, V06_GENERATOR_VERSION};
+use crate::relief::site_contract::{PointQ, SiteError, SurfaceClass};
 use crate::relief::types::{
     BoundaryMode, BuildingBindingSpec, CliffEdgeSpec, MacroField, PARCEL_QUANT_STEP_Q,
     PLINTH_EMBED_Q, ParcelSolution, ParcelSpec, ProtectedGeometry, ProtectedVolume, Q,
@@ -757,6 +761,165 @@ pub fn sample_parcel_grading_with_collar(
     }
 
     unmodified_parcel_grading_sample(f64::INFINITY)
+}
+
+/// Multi-parcel C2 quintic partition-of-unity grading mask query at `(x, z)` that eliminates
+/// Voronoi bisector steps between adjacent terraced parcels whose transition collars overlap.
+///
+/// Inside any solved parcel polygon, returns exact `GradingMaskKind::ParcelCutFill` (`blend = 1.0`).
+/// Inside overlapping transition collars (`0 < d <= collar`), blends target elevations using
+/// C2 quintic weights `w_i = 1 - S(d_i / collar)` and smooth partition-of-unity ratios
+/// `psi_i = w_i / (1 - w_i)`, guaranteeing zero single-cell bumps at parcel seams.
+pub fn sample_parcel_grading_quintic(
+    x: f64,
+    z: f64,
+    solution: &ParcelSolution,
+    collar_m: f64,
+) -> ParcelGradingSample {
+    let collar = collar_m.clamp(MIN_RETAINING_WALL_WIDTH_M, MAX_RETAINING_WALL_WIDTH_M);
+    if !x.is_finite() || !z.is_finite() || solution.parcels.is_empty() {
+        return unmodified_parcel_grading_sample(f64::INFINITY);
+    }
+
+    // 1. Exact interior pad lookup (locked parcels win ties, then canonical parcel_id).
+    let mut inside_best: Option<&SolvedParcel> = None;
+    for p in &solution.parcels {
+        if point_in_polygon_xz(x, z, &p.polygon_xz) {
+            let replace = match inside_best {
+                None => true,
+                Some(prev) => {
+                    (p.locked && !prev.locked)
+                        || (p.locked == prev.locked && p.parcel_id < prev.parcel_id)
+                }
+            };
+            if replace {
+                inside_best = Some(p);
+            }
+        }
+    }
+    if let Some(p) = inside_best {
+        return ParcelGradingSample {
+            kind: GradingMaskKind::ParcelCutFill,
+            target_elevation_q: Some(p.elevation_q),
+            blend_weight: 1.0,
+            distance_to_parcel_m: 0.0,
+            parcel_id: Some(p.parcel_id.clone()),
+            owner_id: p.owner_id,
+            locked: p.locked,
+            boundary_mode: BoundaryMode::WalkableBank,
+            retaining_step_m: 0.0,
+        };
+    }
+
+    // 2. Smooth multi-parcel quintic partition-of-unity across all collars overlapping `(x, z)`.
+    let mut prod_one_minus = 1.0_f64;
+    let mut psi_sum = 0.0_f64;
+    let mut weighted_y_q = 0.0_f64;
+    let mut min_d = f64::INFINITY;
+    let mut best_parcel: Option<&SolvedParcel> = None;
+    let mut min_elev_m = f64::INFINITY;
+    let mut max_elev_m = f64::NEG_INFINITY;
+    let mut active_count = 0usize;
+
+    for p in &solution.parcels {
+        let d = point_to_polygon_distance_xz(x, z, &p.polygon_xz);
+        if d < min_d - 1e-9
+            || ((d - min_d).abs() <= 1e-9
+                && best_parcel.is_some_and(|bp| p.parcel_id < bp.parcel_id))
+        {
+            min_d = d;
+            best_parcel = Some(p);
+        }
+        if d <= collar {
+            let t = (d / collar).clamp(0.0, 1.0);
+            let w = (1.0 - quintic_smoothstep(t)).clamp(0.0, 1.0);
+            if w > 1e-12 {
+                let omw = (1.0 - w).max(1e-12);
+                let psi = w / omw;
+                prod_one_minus *= omw;
+                psi_sum += psi;
+                weighted_y_q += psi * (p.elevation_q.0 as f64);
+                let h_m = q_to_meters(p.elevation_q);
+                min_elev_m = min_elev_m.min(h_m);
+                max_elev_m = max_elev_m.max(h_m);
+                active_count += 1;
+            }
+        }
+    }
+
+    if active_count == 0 || psi_sum <= 1e-18 {
+        return unmodified_parcel_grading_sample(min_d);
+    }
+
+    let dom = best_parcel.expect("active_count > 0 implies best_parcel");
+    let alpha = (1.0 - prod_one_minus).clamp(0.0, 1.0) as f32;
+    let blended_target_q = Q((weighted_y_q / psi_sum).round() as i64);
+    let step_m = if active_count >= 2 {
+        (max_elev_m - min_elev_m).max(0.0)
+    } else {
+        0.0
+    };
+
+    ParcelGradingSample {
+        kind: GradingMaskKind::RetainingWall,
+        target_elevation_q: Some(blended_target_q),
+        blend_weight: alpha,
+        distance_to_parcel_m: min_d,
+        parcel_id: Some(dom.parcel_id.clone()),
+        owner_id: dom.owner_id,
+        locked: dom.locked,
+        boundary_mode: BoundaryMode::RetainingWall,
+        retaining_step_m: step_m,
+    }
+}
+
+/// Convert a solved v0.5/v0.6 [`SolvedParcel`] into a validated v0.7.0 [`ParcelConstraint`]
+/// for direct input to [`crate::relief::columns::solve_engineered_surface`].
+pub fn solved_parcel_to_constraint(
+    parcel: &SolvedParcel,
+    transition_width_m: f64,
+) -> Result<ParcelConstraint, SiteError> {
+    if !transition_width_m.is_finite() {
+        return Err(SiteError::NonFiniteValue {
+            field: "parcel.transition_width_m".to_string(),
+        });
+    }
+    let mut footprint = Vec::with_capacity(parcel.polygon_xz.len());
+    for pt in &parcel.polygon_xz {
+        footprint.push(PointQ::from_meters(pt[0], pt[1])?);
+    }
+    let transition_width_q = meters_to_q(transition_width_m.max(0.0))?;
+    let mut constraint = ParcelConstraint::new(
+        parcel.parcel_id.clone(),
+        footprint,
+        parcel.elevation_q,
+        transition_width_q,
+    );
+    constraint.locked = parcel.locked;
+    constraint.owner_id = u64::from(parcel.owner_id);
+    constraint.edge_style = ParcelEdgeStyle::Adaptive;
+    constraint.surface_class = if parcel.locked {
+        SurfaceClass::AshlarMasonry
+    } else {
+        SurfaceClass::PlinthMasonry
+    };
+    constraint.conflict_policy = ProtectedConflictPolicy::YieldToProtected;
+    constraint.validate()?;
+    Ok(constraint)
+}
+
+/// Convert every parcel in a [`ParcelSolution`] into canonically sorted v0.7.0
+/// [`ParcelConstraint`]s for [`crate::relief::columns::solve_engineered_surface`].
+pub fn parcel_solution_to_constraints(
+    solution: &ParcelSolution,
+    transition_width_m: f64,
+) -> Result<Vec<ParcelConstraint>, SiteError> {
+    let mut out = Vec::with_capacity(solution.parcels.len());
+    for parcel in &solution.parcels {
+        out.push(solved_parcel_to_constraint(parcel, transition_width_m)?);
+    }
+    out.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(out)
 }
 
 /// Full split urban grading mask query combining `ProtectedVolume`, `ParcelCutFill`,

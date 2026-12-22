@@ -11,6 +11,24 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[path = "site_grading.rs"]
+pub mod site_grading;
+
+pub use site_grading::{
+    CrossSectionKind, DEFAULT_GRADING_DOMAIN_PADDING_Q, DEFAULT_GRADING_SAMPLE_STEP_Q,
+    DEFAULT_MAX_GEOLOGIC_SLOPE, DEFAULT_MIN_BEDROCK_THICKNESS_Q, DEFAULT_PROTECTED_FEATHER_Q,
+    DEFAULT_SPIKE_THRESHOLD_Q, GradedColumnNode, GradedSpan, GradingConfig, GradingConflictRecord,
+    GradingDiagnostics, GradingPlan, ParcelConstraint, ParcelEdgeStyle, ProtectedConflictPolicy,
+    QUINTIC_MAX_DERIVATIVE, RoadPointQ, RoadSection, RoadTransitionProfile,
+    TILE_BOUNDARY_SEAM_TOLERANCE_Q, TRANSITION_WIDTH_FLAGSTONE_ALLEY_M,
+    TRANSITION_WIDTH_GRASS_SLOPE_M, TRANSITION_WIDTH_MOUNTAIN_ARTERIAL_M,
+    TRANSITION_WIDTH_RETAINING_SHOULDER_M, TRANSITION_WIDTH_REVETMENT_M, TileBoundaryReport,
+    blend_quintic_q, protected_volume_from_bounds_q, protected_volume_from_polygon_q,
+    protected_volume_xz_distance_m, quintic_smoothstep, quintic_smoothstep_deriv,
+    quintic_smoothstep_second_deriv, shared_boundary_points, solve_engineered_surface,
+    solve_engineered_surface_with_config, verify_adjacent_tile_continuity,
+};
+
 use super::density::{
     ArchFeatureSpec, DEFAULT_BEDROCK_FLOOR_M, DensityContext, OWNER_PROTECTED_HYDRO,
     OWNER_RETAINING_WALL, PassagewayRecord, build_density_context, carve_cliff_overhangs_and_arches,
@@ -18,6 +36,7 @@ use super::density::{
 };
 use super::orography::OrographyField;
 use super::parcels::{GradingMaskKind, PARCEL_RETAINING_COLLAR_M, sample_parcel_grading};
+use super::site_contract::{SiteError, SurfaceLayer};
 use super::streets::BRIDGE_DECK_THICKNESS_Q;
 use super::types::{
     BasinTile, BoundaryMode, BuildingBindingSpec, CliffEdgeSpec, CliffProfileSpec, ColumnSpans,
@@ -819,6 +838,21 @@ pub fn build_columns_with_context(
                 }
             }
 
+            // 4.5. Apply C2 quintic road-shoulder transition on unprotected, non-cliff, non-parcel
+            //      single-span hillside ground so roads merge cleanly into natural slopes without
+            //      isolated single-cell drop-offs or abrupt ledges.
+            if !is_protected_cell
+                && canal_bed_y_m.is_none()
+                && protected_support_y_m.is_none()
+                && parcel_override.is_none()
+                && macro_s.boundary_mode != BoundaryMode::NaturalCliff
+                && macro_s.cliff_mask < 0.45
+                && !local_streets.is_empty()
+                && !point_near_arch_or_cave(wx, wz, ctx)
+            {
+                base_h = blend_surface_street_shoulders(base_h, wx, wz, &local_streets);
+            }
+
             // 5. Build column spans:
             //    - Protected canal / frozen hydro anchor -> exact watertight protected span.
             //    - Localized parcel pad -> exact 0.125 m quantized parcel pad span.
@@ -921,6 +955,134 @@ pub fn build_columns_with_context(
     }
 
     tile
+}
+
+/// Materialize a solved v0.7.0 [`GradingPlan`] into an authoritative multi-span [`ColumnTile`]
+/// at `(tile_x, tile_z)` and `(cell_size_m, cells_per_side, lod)` using `SurfaceLayer::Bearing`
+/// so caves, natural rock arches, bridges, protected Hydro-Mill volumes, and C2 quintic
+/// road/parcel transitions flow directly into meshing and physics collision.
+pub fn build_columns_from_grading_plan(
+    tile_x: i32,
+    tile_z: i32,
+    cell_size_m: f64,
+    cells_per_side: u32,
+    lod: u8,
+    plan: &GradingPlan,
+    revision: TerrainRevision,
+) -> Result<ColumnTile, SiteError> {
+    let mut tile = ColumnTile::new(
+        i64::from(tile_x),
+        i64::from(tile_z),
+        cells_per_side,
+        cell_size_m as f32,
+        lod,
+        revision,
+    )?;
+
+    let origin_cx = i64::from(tile_x) * i64::from(cells_per_side);
+    let origin_cz = i64::from(tile_z) * i64::from(cells_per_side);
+
+    for lz in 0..cells_per_side {
+        let gz = origin_cz + i64::from(lz);
+        let wz_q = meters_to_q((gz as f64 + 0.5) * cell_size_m)?;
+        for lx in 0..cells_per_side {
+            let gx = origin_cx + i64::from(lx);
+            let wx_q = meters_to_q((gx as f64 + 0.5) * cell_size_m)?;
+            let col = plan.column_spans_at_xz_q(wx_q, wz_q, SurfaceLayer::Bearing)?;
+            tile.set_column(lx, lz, col)?;
+        }
+    }
+
+    tile.validate()?;
+    Ok(tile)
+}
+
+/// Convert all edges in a solved v0.5/v0.6 [`StreetGraph`] into canonical v0.7.0 [`RoadSection`]s.
+pub fn extract_road_sections_from_street_graph(
+    streets: &StreetGraph,
+) -> Result<Vec<RoadSection>, SiteError> {
+    let mut sections = Vec::with_capacity(streets.edges.len());
+    for edge in &streets.edges {
+        if edge.waypoints_q.len() < 2 {
+            continue;
+        }
+        sections.push(RoadSection::from_street_edge(edge)?);
+    }
+    sections.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(sections)
+}
+
+fn point_near_arch_or_cave(wx: f64, wz: f64, ctx: &DensityContext) -> bool {
+    for arch in &ctx.arches {
+        let b = arch.bounds_xz;
+        if wx >= b[0] - 2.0 && wx <= b[2] + 2.0 && wz >= b[1] - 2.0 && wz <= b[3] + 2.0 {
+            return true;
+        }
+    }
+    for cave in &ctx.sea_caves {
+        let dx = wx - cave.mouth_xyz[0];
+        let dz = wz - cave.mouth_xyz[2];
+        let r = cave.depth_m + cave.width_m + 2.0;
+        if dx * dx + dz * dz <= r * r {
+            return true;
+        }
+    }
+    false
+}
+
+/// Smoothly blend unprotected hillside elevation toward nearby surface street shoulders using
+/// C2 quintic partition-of-unity weighting (`S(t) = 6t^5 - 15t^4 + 10t^3`).
+fn blend_surface_street_shoulders(
+    base_h: f64,
+    wx: f64,
+    wz: f64,
+    edges: &[&StreetEdge],
+) -> f64 {
+    let mut prod_one_minus = 1.0_f64;
+    let mut psi_sum = 0.0_f64;
+    let mut weighted_y = 0.0_f64;
+
+    for &edge in edges {
+        if edge.layer > 0 || edge.kind == StreetKind::SwitchbackBridge {
+            continue;
+        }
+        let half_w = (edge.width_q.to_meters() * 0.5).max(1.5);
+        let shoulder_w = match edge.kind {
+            StreetKind::MainAxis => TRANSITION_WIDTH_MOUNTAIN_ARTERIAL_M,
+            StreetKind::StairStreet => TRANSITION_WIDTH_FLAGSTONE_ALLEY_M,
+            _ => TRANSITION_WIDTH_GRASS_SLOPE_M,
+        };
+        let Some((dist, y_street_m)) = sample_street_edge_at_xz(edge, wx, wz) else {
+            continue;
+        };
+        if dist <= half_w || dist >= half_w + shoulder_w {
+            continue;
+        }
+        // Only apply smooth embankment/cut shoulder when slope stays within geologic limits
+        // (steeper transitions are handled by explicit retaining walls / rock cuts).
+        let dh = (y_street_m - base_h).abs();
+        if dh > 2.6 || QUINTIC_MAX_DERIVATIVE * dh / shoulder_w > f64::from(DEFAULT_MAX_GEOLOGIC_SLOPE)
+        {
+            continue;
+        }
+        let t = ((dist - half_w) / shoulder_w).clamp(0.0, 1.0);
+        let w = (1.0 - quintic_smoothstep(t)).clamp(0.0, 1.0);
+        if w <= 1e-9 || w >= 1.0 - 1e-9 {
+            continue;
+        }
+        let omw = 1.0 - w;
+        let psi = w / omw;
+        prod_one_minus *= omw;
+        psi_sum += psi;
+        weighted_y += psi * y_street_m;
+    }
+
+    if psi_sum <= 1e-18 {
+        return base_h;
+    }
+    let alpha = (1.0 - prod_one_minus).clamp(0.0, 1.0);
+    let target_y = weighted_y / psi_sum;
+    base_h * (1.0 - alpha) + target_y * alpha
 }
 
 /// Apply volumetric `edits` (`Carve` / `Fill` / `Paint`) to `tile` while strictly rejecting
