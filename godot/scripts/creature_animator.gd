@@ -187,64 +187,931 @@ var _alertness: float = 0.20
 var _last_eye_state: Dictionary = {}
 var _bound_shader_materials: Array[ShaderMaterial] = []
 
-# Runtime data/motion_library/** hook (populated automatically when Wave 7 JSON lands).
+# Runtime data/motion_library/** state (auto-loaded from res://data/motion_library/*.json).
+static var _shared_library_cache: Dictionary = {}
+
+const _MOTION_LIBRARY_LEGACY_TO_CANONICAL: Dictionary = {
+	"idle": "idle_alert",
+	"walk": "walk_cycle",
+	"trot": "trot_diagonal",
+	"run": "run_sprint",
+	"gallop": "gallop_bound",
+	"prowl": "prowl_stalk",
+	"backstep": "backstep_guard",
+	"takeoff": "takeoff_thrust",
+	"land": "land_flare",
+	"swim": "swim_cruise",
+	"tail_burst_dart": "swim_burst_dart",
+	"tantrum": "tantrum_stomp_flail",
+	"preen": "preen_wing_feather",
+	"dance": "celebrate_camp_dance",
+	"celebrate_dance": "celebrate_camp_dance",
+	"flee_panic": "cower_scurry_flee",
+	"cower_beg": "cower_scurry_flee",
+	"stotting_flee": "stotting_flee_leap",
+	"graze": "graze_head_low",
+	"graze_chew": "graze_head_low",
+	"grazing_alert": "grazing_alert_snap",
+	"ruminate": "ruminate_cud_chew",
+	"ruminate_cud": "ruminate_cud_chew",
+	"wing_mantle": "draconic_wing_mantle",
+	"smoke_exhale": "draconic_smoke_exhale",
+	"neck_coil_intimidate": "draconic_neck_coil",
+	"roost_fold": "roost_fold_dragon",
+	"tail_lash": "tail_whip_sweep",
+	"sleep": "curl_sleep_breath",
+	"curl_sleep": "curl_sleep_breath",
+	"head_tuck_sleep": "head_tuck_perch_sleep",
+	"dormant_slump": "power_down_dormant",
+	"core_hum_idle": "core_hum_pulse",
+	"bicker_quarrel": "bicker_quarrel_point",
+	"pack_howl": "pack_howl_sky",
+	"howl": "pack_howl_sky",
+	"drink": "drink_lap_water",
+	"shake_water": "shake_water_burst",
+	"shake_coat": "shake_water_burst",
+	"groom_shake_water": "shake_water_burst",
+	"paw_lick_groom": "groom_paw_lick",
+	"snout_root_soil": "forage_snout_root",
+	"forage": "forage_snout_root",
+	"web_weave": "web_weave_abdomen",
+	"sun_bask": "sun_bask_sprawl",
+	"sun_bask_flat": "sun_bask_sprawl",
+	"sit": "sit_haunch_rest",
+	"crouch": "crouch_ambush_low",
+	"horn": "horn_alarm_blow",
+	"huddle": "fire_huddle_warm",
+	"hit_flinch": "hit_flinch_recoil",
+	"death": "stagger_death_collapse",
+	"stagger": "stagger_death_collapse",
+	"seismic_slam": "seismic_golem_slam",
+	"colossal_overhead_smash": "overhead_heavy_smash",
+	"club_overhead": "overhead_heavy_smash",
+	"heroic_slash": "slash_horizontal",
+	"nimble_stab": "nimble_double_stab",
+	"tusk_gore": "tusk_gore_upward",
+	"antler_gore": "antler_clash_charge",
+	"bear_maul": "bear_standing_maul",
+	"tongue_snap": "tongue_snap_lunge",
+	"bone_rattle_idle": "bone_rattle",
+}
+
+const _CLADE_SHORTHAND_ALIASES: Dictionary = {
+	"bird": "poultry_waterfowl_songbird",
+	"avian": "poultry_waterfowl_songbird",
+	"poultry": "poultry_waterfowl_songbird",
+	"poultry_waterfowl": "poultry_waterfowl_songbird",
+	"songbird": "poultry_waterfowl_songbird",
+	"raptor": "bird_raptor",
+	"boarfolk": "horse_cattle_swine",
+	"boarfolk_pig": "horse_cattle_swine",
+	"swine": "horse_cattle_swine",
+	"horse_cattle": "horse_cattle_swine",
+	"sheep_goat": "horse_cattle_swine",
+	"quadruped_herbivore": "deer_cervid",
+	"herbivore": "deer_cervid",
+	"deer": "deer_cervid",
+	"wolf": "wolf_canid",
+	"dog": "wolf_canid",
+	"canid": "wolf_canid",
+	"cat": "cat_felid",
+	"felid": "cat_felid",
+	"bear": "bear_ursid",
+	"slime": "amorphous_slime_elemental",
+	"construct": "construct_golem",
+	"golem": "construct_golem",
+	"skeleton": "skeleton_undead",
+	"undead": "skeleton_undead",
+	"plant": "botanical_treant_mandrake",
+	"botanical": "botanical_treant_mandrake",
+	"aquatic": "aquatic_swimmer",
+	"fish": "aquatic_swimmer",
+	"spider": "arachnid_insect",
+	"arachnid": "arachnid_insect",
+	"crab": "crustacean_crab",
+	"frog": "amphibian_frog",
+	"lizardfolk": "lizardfolk_reptile",
+	"turtle": "chelonian_turtle",
+	"bat": "chiroptera_bat",
+	"dragon": "dragon",
+	"wyrm": "draconic_wyrm_serpent",
+	"ogre": "ogre_troll",
+	"troll": "ogre_troll",
+	"goblin": "goblin",
+	"human": "humanoid",
+	"humanoid": "humanoid",
+}
+
+const _STRICT_DIGNITY_TIERS: Array[String] = [
+	"ApexRegal",
+	"StoicConstruct",
+	"MindlessUndead",
+]
+
+@export var strict_dignity_gating: bool = false
+
 var _motion_library_loaded: bool = false
 var _motion_library_source: String = "builtin"
 var _motion_library_templates: Dictionary = {}
 var _motion_library_taxonomy: Dictionary = {}
+var _motion_library_clades: Dictionary = {}
+var _motion_library_clades_sorted: Array = []
 var _motion_library_rom: Dictionary = {}
+var _motion_library_rom_joints: Dictionary = {}
+var _motion_library_rom_overrides: Dictionary = {}
 var _motion_library_archetypes: Dictionary = {}
+var _motion_library_joint_aliases: Dictionary = {}
+var _motion_library_bend_sign_contract: Dictionary = {}
+
+var _resolved_clade_id: String = ""
+var _resolved_archetype_id: String = ""
+var _resolved_dignity_tier: String = ""
+var _resolved_intelligence_tier: String = ""
+var _last_cue_blocked: bool = false
+var _last_block_reason: String = ""
+var _last_template_channels_deg: Dictionary = {}
+
+
+func _init() -> void:
+	load_motion_library("res://data/motion_library")
 
 
 func load_motion_library(base_dir: String = "res://data/motion_library") -> Dictionary:
 	_motion_library_loaded = false
 	_motion_library_source = "builtin"
-	_motion_library_templates.clear()
-	_motion_library_taxonomy.clear()
-	_motion_library_rom.clear()
-	_motion_library_archetypes.clear()
+	# Reassign fresh containers instead of .clear() so cached _shared_library_cache entries are never mutated!
+	_motion_library_templates = {}
+	_motion_library_taxonomy = {}
+	_motion_library_clades = {}
+	_motion_library_clades_sorted = []
+	_motion_library_rom = {}
+	_motion_library_rom_joints = {}
+	_motion_library_rom_overrides = {}
+	_motion_library_archetypes = {}
+	_motion_library_joint_aliases = {}
+	_motion_library_bend_sign_contract = {}
 
-	var candidates: Array[String] = [base_dir, "res://../data/motion_library"]
+	var clean_req: String = base_dir.trim_suffix("/")
+	var candidates: Array[String] = [clean_req]
+	if clean_req == "res://data/motion_library":
+		candidates.append("res://../data/motion_library")
+
 	var chosen: String = ""
+	var use_primary: bool = false
 	for cand: String in candidates:
 		var clean: String = cand.trim_suffix("/")
+		if (
+			FileAccess.file_exists(clean + "/motion_templates_72.json")
+			or FileAccess.file_exists(clean + "/clade_dignity_matrix_26.json")
+			or FileAccess.file_exists(clean + "/archetypes_10.json")
+			or FileAccess.file_exists(clean + "/rom_constraints.json")
+		):
+			chosen = clean
+			use_primary = true
+			break
 		if FileAccess.file_exists(clean + "/templates_72.json") or FileAccess.file_exists(clean + "/taxonomy_4d.json"):
 			chosen = clean
+			use_primary = false
 			break
-	if chosen.is_empty():
-		return get_motion_library_info()
 
-	_motion_library_templates = _read_json_dict(chosen + "/templates_72.json")
-	_motion_library_taxonomy = _read_json_dict(chosen + "/taxonomy_4d.json")
-	_motion_library_rom = _read_json_dict(chosen + "/rom_limits.json")
-	_motion_library_archetypes = _read_json_dict(chosen + "/archetypes.json")
-	_motion_library_loaded = not (_motion_library_templates.is_empty() and _motion_library_taxonomy.is_empty())
-	_motion_library_source = chosen if _motion_library_loaded else "builtin"
-	return get_motion_library_info()
+	if chosen.is_empty():
+		return get_motion_library_status()
+
+	var cache_key: String = "%s|%s" % [chosen, "v7" if use_primary else "legacy"]
+	if _shared_library_cache.has(cache_key):
+		var cached: Dictionary = _shared_library_cache[cache_key] as Dictionary
+		_apply_parsed_library_bundle(cached)
+		_sync_clade_and_archetype_from_library()
+		return get_motion_library_status()
+
+	var raw_templates: Dictionary = _read_json_dict(chosen + ("/motion_templates_72.json" if use_primary else "/templates_72.json"))
+	if raw_templates.is_empty() and use_primary:
+		raw_templates = _read_json_dict(chosen + "/templates_72.json")
+	var raw_taxonomy: Dictionary = _read_json_dict(chosen + ("/clade_dignity_matrix_26.json" if use_primary else "/taxonomy_4d.json"))
+	if raw_taxonomy.is_empty() and use_primary:
+		raw_taxonomy = _read_json_dict(chosen + "/taxonomy_4d.json")
+	var raw_rom: Dictionary = _read_json_dict(chosen + ("/rom_constraints.json" if use_primary else "/rom_limits.json"))
+	if raw_rom.is_empty() and use_primary:
+		raw_rom = _read_json_dict(chosen + "/rom_limits.json")
+	var raw_archetypes: Dictionary = _read_json_dict(chosen + ("/archetypes_10.json" if use_primary else "/archetypes.json"))
+	if raw_archetypes.is_empty() and use_primary:
+		raw_archetypes = _read_json_dict(chosen + "/archetypes.json")
+
+	var canonical_source: String = "data/motion_library" if (chosen == "res://data/motion_library" or chosen == "res://../data/motion_library") else chosen
+	var bundle: Dictionary = _normalize_library_bundle(canonical_source, raw_templates, raw_taxonomy, raw_rom, raw_archetypes)
+	if bool(bundle.get("loaded", false)):
+		_shared_library_cache[cache_key] = bundle
+	_apply_parsed_library_bundle(bundle)
+	_sync_clade_and_archetype_from_library()
+	return get_motion_library_status()
 
 
 func set_motion_library_data(data: Dictionary) -> Dictionary:
-	_motion_library_templates = (data.get("templates", {}) as Dictionary).duplicate(true) if data.get("templates", null) is Dictionary else {}
-	_motion_library_taxonomy = (data.get("taxonomy", {}) as Dictionary).duplicate(true) if data.get("taxonomy", null) is Dictionary else {}
-	_motion_library_rom = (data.get("rom", {}) as Dictionary).duplicate(true) if data.get("rom", null) is Dictionary else {}
-	_motion_library_archetypes = (data.get("archetypes", {}) as Dictionary).duplicate(true) if data.get("archetypes", null) is Dictionary else {}
-	_motion_library_loaded = not (_motion_library_templates.is_empty() and _motion_library_taxonomy.is_empty())
-	_motion_library_source = str(data.get("source", "injected")) if _motion_library_loaded else "builtin"
-	return get_motion_library_info()
+	var raw_templates: Variant = data.get("templates", {})
+	var raw_taxonomy: Variant = data.get("clade_dignity_matrix", data.get("taxonomy", {}))
+	var raw_rom: Variant = data.get("rom_constraints", data.get("rom", {}))
+	var raw_archetypes: Variant = data.get("archetypes", {})
+	var source_name: String = str(data.get("source", "injected"))
+	var bundle: Dictionary = _normalize_library_bundle(source_name, raw_templates, raw_taxonomy, raw_rom, raw_archetypes)
+	_apply_parsed_library_bundle(bundle)
+	_sync_clade_and_archetype_from_library()
+	return get_motion_library_status()
+
+
+func _normalize_library_bundle(
+	source_name: String,
+	raw_templates: Variant,
+	raw_taxonomy: Variant,
+	raw_rom: Variant,
+	raw_archetypes: Variant
+) -> Dictionary:
+	var templates_map: Dictionary = {}
+	var joint_aliases: Dictionary = {}
+	var bend_contract: Dictionary = {}
+
+	if raw_templates is Array:
+		for item: Variant in raw_templates as Array:
+			if item is Dictionary:
+				var tid: String = str((item as Dictionary).get("id", "")).strip_edges().to_lower()
+				if not tid.is_empty():
+					templates_map[tid] = item
+	elif raw_templates is Dictionary:
+		var tdict: Dictionary = raw_templates as Dictionary
+		if tdict.has("templates") and tdict["templates"] is Array:
+			for item: Variant in tdict["templates"] as Array:
+				if item is Dictionary:
+					var tid: String = str((item as Dictionary).get("id", "")).strip_edges().to_lower()
+					if not tid.is_empty():
+						templates_map[tid] = item
+		else:
+			for k: Variant in tdict.keys():
+				var v: Variant = tdict[k]
+				if v is Dictionary:
+					templates_map[str(k).strip_edges().to_lower()] = v
+		if tdict.has("jointAliasTable") and tdict["jointAliasTable"] is Dictionary:
+			joint_aliases = (tdict["jointAliasTable"] as Dictionary).duplicate(true)
+		if tdict.has("bendSignContract") and tdict["bendSignContract"] is Dictionary:
+			bend_contract = (tdict["bendSignContract"] as Dictionary).duplicate(true)
+
+	var taxonomy_dict: Dictionary = {}
+	var clades_map: Dictionary = {}
+	var clades_sorted: Array = []
+	if raw_taxonomy is Dictionary:
+		taxonomy_dict = raw_taxonomy as Dictionary
+		if taxonomy_dict.has("clades") and taxonomy_dict["clades"] is Array:
+			for item: Variant in taxonomy_dict["clades"] as Array:
+				if item is Dictionary:
+					var cl: Dictionary = item as Dictionary
+					var cid: String = str(cl.get("id", "")).strip_edges().to_lower()
+					if not cid.is_empty():
+						clades_map[cid] = cl
+						clades_sorted.append(cl)
+			clades_sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				return int(a.get("priority", 0)) > int(b.get("priority", 0))
+			)
+
+	var archetypes_map: Dictionary = {}
+	if raw_archetypes is Array:
+		for item: Variant in raw_archetypes as Array:
+			if item is Dictionary:
+				var aid: String = str((item as Dictionary).get("id", "")).strip_edges().to_lower()
+				if not aid.is_empty():
+					archetypes_map[aid] = item
+	elif raw_archetypes is Dictionary:
+		var adict: Dictionary = raw_archetypes as Dictionary
+		if adict.has("archetypes") and adict["archetypes"] is Array:
+			for item: Variant in adict["archetypes"] as Array:
+				if item is Dictionary:
+					var aid: String = str((item as Dictionary).get("id", "")).strip_edges().to_lower()
+					if not aid.is_empty():
+						archetypes_map[aid] = item
+		else:
+			for k: Variant in adict.keys():
+				var v: Variant = adict[k]
+				if v is Dictionary:
+					archetypes_map[str(k).strip_edges().to_lower()] = v
+		if adict.has("conventions") and adict["conventions"] is Dictionary:
+			var conv: Dictionary = adict["conventions"] as Dictionary
+			if joint_aliases.is_empty() and conv.has("jointAliasTable") and conv["jointAliasTable"] is Dictionary:
+				joint_aliases = (conv["jointAliasTable"] as Dictionary).duplicate(true)
+			if bend_contract.is_empty() and conv.has("bendSignContract") and conv["bendSignContract"] is Dictionary:
+				bend_contract = (conv["bendSignContract"] as Dictionary).duplicate(true)
+
+	var rom_joints: Dictionary = {}
+	var rom_overrides: Dictionary = {}
+	if raw_rom is Dictionary:
+		var rdict: Dictionary = raw_rom as Dictionary
+		if rdict.has("joints") and rdict["joints"] is Dictionary:
+			rom_joints = rdict["joints"] as Dictionary
+		else:
+			for k: Variant in rdict.keys():
+				var v: Variant = rdict[k]
+				if v is Dictionary and (v as Dictionary).has("rx"):
+					rom_joints[str(k)] = v
+		if rdict.has("perArchetypeOverrides") and rdict["perArchetypeOverrides"] is Dictionary:
+			rom_overrides = rdict["perArchetypeOverrides"] as Dictionary
+		if joint_aliases.is_empty() and rdict.has("jointAliasTable") and rdict["jointAliasTable"] is Dictionary:
+			joint_aliases = (rdict["jointAliasTable"] as Dictionary).duplicate(true)
+		if bend_contract.is_empty() and rdict.has("bendSignContract") and rdict["bendSignContract"] is Dictionary:
+			bend_contract = (rdict["bendSignContract"] as Dictionary).duplicate(true)
+
+	var loaded: bool = not (templates_map.is_empty() and clades_map.is_empty() and taxonomy_dict.is_empty())
+	return {
+		"loaded": loaded,
+		"source": source_name if loaded else "builtin",
+		"templates": templates_map,
+		"taxonomy": taxonomy_dict,
+		"clades": clades_map,
+		"clades_sorted": clades_sorted,
+		"rom_joints": rom_joints,
+		"rom_overrides": rom_overrides,
+		"archetypes": archetypes_map,
+		"joint_aliases": joint_aliases,
+		"bend_contract": bend_contract,
+	}
+
+
+func _apply_parsed_library_bundle(bundle: Dictionary) -> void:
+	_motion_library_loaded = bool(bundle.get("loaded", false))
+	_motion_library_source = str(bundle.get("source", "builtin")) if _motion_library_loaded else "builtin"
+	_motion_library_templates = bundle.get("templates", {}) as Dictionary
+	_motion_library_taxonomy = bundle.get("taxonomy", {}) as Dictionary
+	_motion_library_clades = bundle.get("clades", {}) as Dictionary
+	_motion_library_clades_sorted = bundle.get("clades_sorted", []) as Array
+	_motion_library_rom_joints = bundle.get("rom_joints", {}) as Dictionary
+	_motion_library_rom = _motion_library_rom_joints
+	_motion_library_rom_overrides = bundle.get("rom_overrides", {}) as Dictionary
+	_motion_library_archetypes = bundle.get("archetypes", {}) as Dictionary
+	_motion_library_joint_aliases = bundle.get("joint_aliases", {}) as Dictionary
+	_motion_library_bend_sign_contract = bundle.get("bend_contract", {}) as Dictionary
 
 
 func has_motion_library_template(template_id: String) -> bool:
 	return _motion_library_templates.has(template_id.strip_edges().to_lower())
 
 
+func get_motion_library_status() -> Dictionary:
+	return {
+		"source": _motion_library_source,
+		"loaded": _motion_library_loaded,
+		"templates_loaded": _motion_library_templates.size(),
+		"clades_loaded": _motion_library_clades.size(),
+		"archetypes_loaded": _motion_library_archetypes.size(),
+		"rom_joints_loaded": _motion_library_rom_joints.size(),
+		"using_builtin_fallback": not _motion_library_loaded,
+	}
+
+
 func get_motion_library_info() -> Dictionary:
 	return {
 		"loaded": _motion_library_loaded,
 		"source": _motion_library_source,
+		"using_builtin_fallback": not _motion_library_loaded,
+		"templates_loaded": _motion_library_templates.size(),
+		"clades_loaded": _motion_library_clades.size(),
+		"archetypes_loaded": _motion_library_archetypes.size(),
+		"rom_joints_loaded": _motion_library_rom_joints.size(),
 		"template_count": _motion_library_templates.size(),
 		"taxonomy_keys": _motion_library_taxonomy.size(),
-		"rom_keys": _motion_library_rom.size(),
+		"rom_keys": _motion_library_rom_joints.size(),
 		"archetype_count": _motion_library_archetypes.size(),
+	}
+
+
+func get_motion_template_ids() -> PackedStringArray:
+	var out := PackedStringArray()
+	for k: Variant in _motion_library_templates.keys():
+		out.append(str(k))
+	out.sort()
+	return out
+
+
+func resolve_canonical_template_id(action_id: String) -> String:
+	var clean: String = action_id.strip_edges().to_lower()
+	if _motion_library_templates.has(clean):
+		return clean
+	if _MOTION_LIBRARY_LEGACY_TO_CANONICAL.has(clean):
+		return str(_MOTION_LIBRARY_LEGACY_TO_CANONICAL[clean])
+	return clean
+
+
+func resolve_clade(family_or_id: String = "") -> String:
+	var subject: String = family_or_id.strip_edges().to_lower()
+	if subject.is_empty():
+		subject = _family_id.strip_edges().to_lower()
+	if _motion_library_clades.is_empty():
+		return _resolved_clade_id if not _resolved_clade_id.is_empty() else "humanoid"
+	if _motion_library_clades.has(subject):
+		return subject
+
+	if not subject.is_empty():
+		for cl_var: Variant in _motion_library_clades_sorted:
+			var cl: Dictionary = cl_var as Dictionary
+			var matched: bool = false
+			var mpats: Variant = cl.get("matchPatterns", [])
+			if mpats is Array:
+				for pat_v: Variant in mpats as Array:
+					var re := RegEx.new()
+					if re.compile("(?i)" + str(pat_v)) == OK and re.search(subject) != null:
+						matched = true
+						break
+			if not matched:
+				continue
+			var excluded: bool = false
+			var epats: Variant = cl.get("excludePatterns", [])
+			if epats is Array:
+				for pat_v: Variant in epats as Array:
+					var re := RegEx.new()
+					if re.compile("(?i)" + str(pat_v)) == OK and re.search(subject) != null:
+						excluded = true
+						break
+			if not excluded:
+				return str(cl.get("id", "humanoid")).strip_edges().to_lower()
+
+	if _CLADE_SHORTHAND_ALIASES.has(subject):
+		var mapped: String = str(_CLADE_SHORTHAND_ALIASES[subject])
+		if _motion_library_clades.has(mapped):
+			return mapped
+
+	var tokens: PackedStringArray = subject.replace("-", "_").split("_", false)
+	for tok: String in tokens:
+		if _CLADE_SHORTHAND_ALIASES.has(tok):
+			var mapped_tok: String = str(_CLADE_SHORTHAND_ALIASES[tok])
+			if _motion_library_clades.has(mapped_tok):
+				return mapped_tok
+
+	var arch_l: String = _archetype.strip_edges().to_lower()
+	if arch_l in ["avian", "avian_winged", "avian_percher_and_raptor"]:
+		return "poultry_waterfowl_songbird"
+	if arch_l in ["winged_drake", "draconic_winged_apex"]:
+		return "dragon"
+	if arch_l in ["slime_elemental", "floating_ethereal", "amorphous_slime"]:
+		return "amorphous_slime_elemental"
+	if arch_l in ["aquatic", "aquatic_swimmer"]:
+		return "aquatic_swimmer"
+	if arch_l in ["crustacean_arachnid", "arachnid_multileg"]:
+		return "arachnid_insect"
+	if arch_l in ["serpentine", "serpentine_limbless"]:
+		return "draconic_wyrm_serpent"
+	if arch_l in ["ungulate_quadruped"]:
+		return "deer_cervid"
+	if arch_l in ["quadruped", "digitigrade_predator"]:
+		return "wolf_canid"
+	return "humanoid"
+
+
+func get_clade_profile(family_or_id: String = "") -> Dictionary:
+	var cid: String = resolve_clade(family_or_id)
+	if _motion_library_clades.has(cid):
+		return (_motion_library_clades[cid] as Dictionary).duplicate(true)
+	return {}
+
+
+func get_archetype_config(archetype_override: String = "") -> Dictionary:
+	var aid: String = archetype_override.strip_edges().to_lower()
+	if aid.is_empty():
+		aid = _resolved_archetype_id
+	if _motion_library_archetypes.has(aid):
+		return (_motion_library_archetypes[aid] as Dictionary).duplicate(true)
+	return {}
+
+
+func get_allowed_templates(family_or_id: String = "") -> PackedStringArray:
+	var out := PackedStringArray()
+	var profile: Dictionary = get_clade_profile(family_or_id)
+	if profile.is_empty():
+		return out
+	var hard_bans: Dictionary = {}
+	for hb: Variant in profile.get("hardBan", []) as Array:
+		hard_bans[str(hb).strip_edges().to_lower()] = true
+	for wl: Variant in profile.get("whitelist", []) as Array:
+		var tid: String = str(wl).strip_edges().to_lower()
+		if not tid.is_empty() and not hard_bans.has(tid):
+			out.append(tid)
+	return out
+
+
+func is_action_hard_banned_for_clade(action_id: String, family_or_id: String = "") -> bool:
+	var profile: Dictionary = get_clade_profile(family_or_id)
+	if profile.is_empty():
+		return false
+	var raw_id: String = action_id.strip_edges().to_lower()
+	var canon_id: String = resolve_canonical_template_id(raw_id)
+	var hard_ban_raw: Variant = profile.get("hardBan", [])
+	if hard_ban_raw is Array:
+		for item: Variant in hard_ban_raw as Array:
+			var ban_k: String = str(item).strip_edges().to_lower()
+			if ban_k == raw_id or ban_k == canon_id:
+				return true
+	return false
+
+
+func is_action_allowed_for_clade(action_id: String, family_or_id: String = "") -> bool:
+	var profile: Dictionary = get_clade_profile(family_or_id)
+	if profile.is_empty():
+		return true
+	if is_action_hard_banned_for_clade(action_id, family_or_id):
+		return false
+	var raw_id: String = action_id.strip_edges().to_lower()
+	var canon_id: String = resolve_canonical_template_id(raw_id)
+	if _motion_library_templates.has(canon_id):
+		var wl_raw: Variant = profile.get("whitelist", [])
+		if wl_raw is Array and not (wl_raw as Array).is_empty():
+			for item: Variant in wl_raw as Array:
+				if str(item).strip_edges().to_lower() == canon_id:
+					return true
+			return false
+	return true
+
+
+func was_last_cue_blocked() -> bool:
+	return _last_cue_blocked
+
+
+func get_last_block_reason() -> String:
+	return _last_block_reason
+
+
+func _sync_clade_and_archetype_from_library() -> void:
+	if _motion_library_clades.is_empty():
+		return
+	var cid: String = resolve_clade(_family_id)
+	_resolved_clade_id = cid
+	var cl: Dictionary = _motion_library_clades.get(cid, {}) as Dictionary
+	_resolved_archetype_id = str(cl.get("archetype", _resolved_archetype_id)).strip_edges().to_lower()
+	_resolved_dignity_tier = str(cl.get("dignityTier", "")).strip_edges()
+	_resolved_intelligence_tier = str(cl.get("intelligenceTier", "")).strip_edges()
+	if _resolved_archetype_id.is_empty():
+		_resolved_archetype_id = _map_runtime_archetype_to_library_archetype(_archetype)
+
+
+func _map_runtime_archetype_to_library_archetype(arch: String) -> String:
+	var a: String = arch.strip_edges().to_lower()
+	if _motion_library_archetypes.has(a):
+		return a
+	match a:
+		"avian", "avian_winged":
+			return "avian_percher_and_raptor"
+		"winged_drake":
+			return "draconic_winged_apex"
+		"quadruped":
+			return "digitigrade_predator"
+		"crustacean_arachnid", "arachnid":
+			return "arachnid_multileg"
+		"serpentine", "serpentine_aquatic":
+			return "serpentine_limbless"
+		"aquatic":
+			return "aquatic_swimmer"
+		"slime_elemental", "floating_ethereal":
+			return "amorphous_slime"
+		"biped":
+			return "heavy_biped" if _mass_scale >= 1.35 else "agile_biped"
+		_:
+			return "agile_biped"
+
+
+func _resolve_archetype_bend_sign(arch_id: String, joint_name: String = "") -> float:
+	var aid: String = arch_id.strip_edges().to_lower()
+	if aid.is_empty():
+		aid = _resolved_archetype_id
+	if _motion_library_archetypes.has(aid):
+		var arch: Dictionary = _motion_library_archetypes[aid] as Dictionary
+		if arch.has("bendSign"):
+			return 1.0 if float(arch["bendSign"]) >= 0.0 else -1.0
+		if arch.has("bendSignByPair") and arch["bendSignByPair"] is Dictionary:
+			var by_pair: Dictionary = arch["bendSignByPair"] as Dictionary
+			var jl: String = joint_name.to_lower()
+			if jl.contains("fl") or jl.contains("fr") or jl.contains("fore"):
+				if by_pair.has("fore"):
+					return 1.0 if float(by_pair["fore"]) >= 0.0 else -1.0
+			if by_pair.has("hind"):
+				return 1.0 if float(by_pair["hind"]) >= 0.0 else -1.0
+	if aid in ["avian_percher_and_raptor", "digitigrade_predator"]:
+		return -1.0
+	return 1.0
+
+
+func _normalize_joint_alias_key(joint_or_bone: String) -> String:
+	var raw: String = joint_or_bone.strip_edges()
+	if _motion_library_joint_aliases.has(raw):
+		return raw
+	var low: String = raw.to_lower()
+	if _motion_library_joint_aliases.has(low):
+		return low
+	match low:
+		"chest":
+			return "torso"
+		"beak_lower":
+			return "jaw"
+		"ear_l", "ear_r":
+			return "ear"
+		"arm_l_upper", "upperarm.l", "arm_l":
+			return "arm_L"
+		"arm_r_upper", "upperarm.r", "arm_r":
+			return "arm_R"
+		"arm_l_lower", "forearm.l", "forearm_l":
+			return "forearm_L"
+		"arm_r_lower", "forearm.r", "forearm_r":
+			return "forearm_R"
+		"leg_l_upper", "thigh.l", "leg_l":
+			return "leg_L"
+		"leg_r_upper", "thigh.r", "leg_r":
+			return "leg_R"
+		"leg_fl_upper", "leg_fl":
+			return "leg_FL"
+		"leg_fr_upper", "leg_fr":
+			return "leg_FR"
+		"leg_bl_upper", "leg_bl":
+			return "leg_BL"
+		"leg_br_upper", "leg_br":
+			return "leg_BR"
+		"leg_l_lower", "leg_fl_lower", "leg_bl_lower", "shin.l", "knee_l":
+			return "knee_L"
+		"leg_r_lower", "leg_fr_lower", "leg_br_lower", "shin.r", "knee_r":
+			return "knee_R"
+		"foot_l", "foot.l", "paw_l", "paw_fl", "paw_bl", "hoof_fl", "hoof_bl":
+			return "foot_L"
+		"foot_r", "foot.r", "paw_r", "paw_fr", "paw_br", "hoof_fr", "hoof_br":
+			return "foot_R"
+		"wing_l_shoulder", "wing_l":
+			return "wing_L"
+		"wing_r_shoulder", "wing_r":
+			return "wing_R"
+		"wing_l_inner", "wing_l_elbow", "wing_elbow_l":
+			return "wing_elbow_L"
+		"wing_r_inner", "wing_r_elbow", "wing_elbow_r":
+			return "wing_elbow_R"
+		"wing_l_wrist", "wing_l_outer", "wing_l_tip", "wing_wrist_l":
+			return "wing_wrist_L"
+		"wing_r_wrist", "wing_r_outer", "wing_r_tip", "wing_wrist_r":
+			return "wing_wrist_R"
+		"pincer_l":
+			return "pincer_L"
+		"pincer_r":
+			return "pincer_R"
+		"fin_l":
+			return "fin_L"
+		"fin_r":
+			return "fin_R"
+		_:
+			if low.begins_with("neck"):
+				return "neck"
+			if low.begins_with("spine") or low.begins_with("segment_"):
+				return "spine"
+			if low.begins_with("tail"):
+				return "tail_0"
+			if low.begins_with("tentacle"):
+				return "tentacle_0"
+			if low.begins_with("leg_l_") and low.ends_with("_upper"):
+				return "leg_L"
+			if low.begins_with("leg_r_") and low.ends_with("_upper"):
+				return "leg_R"
+			if low.begins_with("leg_l_") and low.ends_with("_lower"):
+				return "knee_L"
+			if low.begins_with("leg_r_") and low.ends_with("_lower"):
+				return "knee_R"
+			return raw
+
+
+func _resolve_rom_limit(joint_or_bone: String, archetype_id: String = "", bend_sign_override: float = 0.0) -> Dictionary:
+	if _motion_library_rom_joints.is_empty():
+		return {}
+	var alias_key: String = _normalize_joint_alias_key(joint_or_bone)
+	var alias_info: Dictionary = _motion_library_joint_aliases.get(alias_key, {}) as Dictionary
+	var rom_key: String = str(alias_info.get("romKey", "")).strip_edges()
+	var side: String = str(alias_info.get("side", "C")).strip_edges().to_upper()
+	if rom_key.is_empty():
+		if _motion_library_rom_joints.has(alias_key):
+			rom_key = alias_key
+		else:
+			return {}
+	if rom_key == "core":
+		return {}
+
+	var aid: String = archetype_id.strip_edges().to_lower()
+	if aid.is_empty():
+		aid = _resolved_archetype_id if not _resolved_archetype_id.is_empty() else _map_runtime_archetype_to_library_archetype(_archetype)
+
+	if alias_info.has("digitigradeRomKey"):
+		var bsign: float = bend_sign_override
+		if absf(bsign) < 0.5:
+			bsign = _resolve_archetype_bend_sign(aid, joint_or_bone)
+		if bsign < 0.0:
+			rom_key = str(alias_info["digitigradeRomKey"])
+
+	var base_lim: Dictionary = _motion_library_rom_joints.get(rom_key, {}) as Dictionary
+	if base_lim.is_empty():
+		return {}
+
+	var merged: Dictionary = base_lim.duplicate(true)
+	var has_override: bool = false
+	if _motion_library_rom_overrides.has(aid):
+		var arch_ov: Dictionary = _motion_library_rom_overrides[aid] as Dictionary
+		if arch_ov.has(rom_key) and arch_ov[rom_key] is Dictionary:
+			var ov: Dictionary = arch_ov[rom_key] as Dictionary
+			has_override = true
+			for ok_key: Variant in ov.keys():
+				merged[ok_key] = ov[ok_key]
+			# When perArchetypeOverrides widens rx/ry without defining bend, do not apply narrower base bend cone.
+			if not ov.has("bend"):
+				merged.erase("bend")
+
+	merged["_rom_key"] = rom_key
+	merged["_side"] = side
+	merged["_has_override"] = has_override
+	return merged
+
+
+func clamp_joint_angles_deg(
+	joint_or_bone: String,
+	rx_deg: float,
+	ry_deg: float,
+	rz_deg: float,
+	archetype_id: String = "",
+	is_flight: bool = false,
+	bend_sign_override: float = 0.0
+) -> Vector3:
+	var lim: Dictionary = _resolve_rom_limit(joint_or_bone, archetype_id, bend_sign_override)
+	if lim.is_empty():
+		return Vector3(rx_deg, ry_deg, rz_deg)
+
+	var rx: float = rx_deg
+	var ry: float = ry_deg
+	var rz: float = rz_deg
+	var rom_key: String = str(lim.get("_rom_key", ""))
+	var side: String = str(lim.get("_side", "C"))
+
+	if lim.has("rx") and lim["rx"] is Array and (lim["rx"] as Array).size() >= 2:
+		var r_rx: Array = lim["rx"] as Array
+		rx = clampf(rx, float(r_rx[0]), float(r_rx[1]))
+	if lim.has("ry") and lim["ry"] is Array and (lim["ry"] as Array).size() >= 2:
+		var r_ry: Array = lim["ry"] as Array
+		ry = clampf(ry, float(r_ry[0]), float(r_ry[1]))
+
+	var rz_range: Variant = null
+	if rom_key == "wing_wrist_outer":
+		if is_flight and lim.has("rz_flight"):
+			rz_range = lim["rz_flight"]
+		elif not is_flight and lim.has("rz_idle"):
+			rz_range = lim["rz_idle"]
+	if rz_range == null:
+		if side == "L" and lim.has("rz_L"):
+			rz_range = lim["rz_L"]
+		elif side == "R" and lim.has("rz_R"):
+			rz_range = lim["rz_R"]
+		elif lim.has("rz"):
+			rz_range = lim["rz"]
+	if rz_range is Array and (rz_range as Array).size() >= 2:
+		var r_rz: Array = rz_range as Array
+		rz = clampf(rz, float(r_rz[0]), float(r_rz[1]))
+
+	var ulock: String = str(lim.get("unidirectionalLock", ""))
+	if ulock == "positive_only":
+		if rom_key == "wing_elbow":
+			rz = maxf(rz, 0.0)
+		else:
+			rx = maxf(rx, 0.0)
+	elif ulock == "negative_only":
+		if rom_key == "wing_elbow":
+			rz = minf(rz, 0.0)
+		else:
+			rx = minf(rx, 0.0)
+
+	if lim.has("bend"):
+		var bend_lim: float = float(lim["bend"])
+		if bend_lim > 0.0 and bend_lim < 90.0:
+			var mag: float = sqrt(rx * rx + ry * ry)
+			if mag > bend_lim:
+				var sc: float = bend_lim / mag
+				rx *= sc
+				ry *= sc
+
+	return Vector3(rx, ry, rz)
+
+
+func check_pose_rom_violations(
+	joint_eulers_deg: Dictionary,
+	archetype_id: String = "",
+	is_flight: bool = false,
+	tolerance_deg: float = 0.05
+) -> Array[Dictionary]:
+	var violations: Array[Dictionary] = []
+	for jkey: Variant in joint_eulers_deg.keys():
+		var jname: String = str(jkey)
+		var vec: Vector3 = joint_eulers_deg[jkey] as Vector3
+		var bsign: float = 0.0
+		var low_j: String = jname.to_lower()
+		if low_j.contains("knee") or low_j.ends_with("_lower"):
+			var lid: String = "L" if low_j.contains("_l") else ("R" if low_j.contains("_r") else "")
+			if not lid.is_empty() and _leg_bend_signs.has(lid):
+				bsign = float(_leg_bend_signs[lid])
+		var clamped: Vector3 = clamp_joint_angles_deg(jname, vec.x, vec.y, vec.z, archetype_id, is_flight, bsign)
+		if (
+			absf(vec.x - clamped.x) > tolerance_deg
+			or absf(vec.y - clamped.y) > tolerance_deg
+			or absf(vec.z - clamped.z) > tolerance_deg
+		):
+			violations.append({
+				"joint": jname,
+				"actual_deg": vec,
+				"clamped_deg": clamped,
+				"archetype": archetype_id if not archetype_id.is_empty() else _resolved_archetype_id,
+			})
+	return violations
+
+
+func _sample_keyframe_channel(keyframes: Variant, u: float) -> float:
+	if not (keyframes is Array):
+		return 0.0
+	var arr: Array = keyframes as Array
+	var n: int = arr.size()
+	if n == 0:
+		return 0.0
+	var first_pair: Array = arr[0] as Array
+	if n == 1 or u <= float(first_pair[0]):
+		return float(first_pair[1])
+	var last_pair: Array = arr[n - 1] as Array
+	if u >= float(last_pair[0]):
+		return float(last_pair[1])
+	for i: int in range(n - 1):
+		var p0: Array = arr[i] as Array
+		var p1: Array = arr[i + 1] as Array
+		var t0: float = float(p0[0])
+		var t1: float = float(p1[0])
+		if u >= t0 and u <= t1:
+			var span: float = t1 - t0
+			if span <= 1e-6:
+				return float(p1[1])
+			var alpha: float = (u - t0) / span
+			return lerpf(float(p0[1]), float(p1[1]), alpha)
+	return float(last_pair[1])
+
+
+func _is_flight_template(template_id: String) -> bool:
+	var tid: String = template_id.strip_edges().to_lower()
+	return tid in ["takeoff_thrust", "fly_flap", "fly_glide", "land_flare", "soar_hover_intimidate", "raptor_talon_dive", "takeoff", "fly", "land"]
+
+
+func sample_motion_template(template_id: String, normalized_u: float, intensity: float = 1.0) -> Dictionary:
+	var tid: String = template_id.strip_edges().to_lower()
+	if not _motion_library_templates.has(tid):
+		return {}
+	var tpl: Dictionary = _motion_library_templates[tid] as Dictionary
+	if not (tpl.has("channels") and tpl["channels"] is Dictionary):
+		return {}
+	var channels: Dictionary = tpl["channels"] as Dictionary
+	var u: float = clampf(normalized_u, 0.0, 1.0)
+	var inten: float = clampf(intensity, 0.05, 1.50)
+	var arch_id: String = _resolved_archetype_id if not _resolved_archetype_id.is_empty() else _map_runtime_archetype_to_library_archetype(_archetype)
+	var is_flight: bool = _is_flight_template(tid)
+	var joint_deg: Dictionary = {}
+	var joint_rad: Dictionary = {}
+	var joint_trans: Dictionary = {}
+	var joint_scale: Dictionary = {}
+
+	for jname_v: Variant in channels.keys():
+		var jname: String = str(jname_v)
+		var ch: Dictionary = channels[jname_v] as Dictionary
+		var rx_deg: float = _sample_keyframe_channel(ch.get("rx", []), u) * inten if ch.has("rx") else 0.0
+		var ry_deg: float = _sample_keyframe_channel(ch.get("ry", []), u) * inten if ch.has("ry") else 0.0
+		var rz_deg: float = _sample_keyframe_channel(ch.get("rz", []), u) * inten if ch.has("rz") else 0.0
+
+		var bsign: float = 0.0
+		if jname == "knee_L" or jname == "knee_R":
+			var side_id: String = "L" if jname == "knee_L" else "R"
+			bsign = float(_leg_bend_signs[side_id]) if _leg_bend_signs.has(side_id) else _resolve_archetype_bend_sign(arch_id, jname)
+			rx_deg = bsign * absf(rx_deg)
+
+		var clamped_deg: Vector3 = clamp_joint_angles_deg(jname, rx_deg, ry_deg, rz_deg, arch_id, is_flight, bsign)
+		joint_deg[jname] = clamped_deg
+		joint_rad[jname] = Vector3(deg_to_rad(clamped_deg.x), deg_to_rad(clamped_deg.y), deg_to_rad(clamped_deg.z))
+
+		if ch.has("tx") or ch.has("ty") or ch.has("tz"):
+			var tx: float = _sample_keyframe_channel(ch.get("tx", []), u) * inten if ch.has("tx") else 0.0
+			var ty: float = _sample_keyframe_channel(ch.get("ty", []), u) * inten if ch.has("ty") else 0.0
+			var tz: float = _sample_keyframe_channel(ch.get("tz", []), u) * inten if ch.has("tz") else 0.0
+			joint_trans[jname] = Vector3(tx, ty, tz)
+
+		if ch.has("sx") or ch.has("sy") or ch.has("sz"):
+			var sx: float = _sample_keyframe_channel(ch.get("sx", []), u) if ch.has("sx") else 1.0
+			var sy: float = _sample_keyframe_channel(ch.get("sy", []), u) if ch.has("sy") else 1.0
+			var sz: float = _sample_keyframe_channel(ch.get("sz", []), u) if ch.has("sz") else 1.0
+			joint_scale[jname] = Vector3(sx, sy, sz)
+
+	var violations: Array[Dictionary] = check_pose_rom_violations(joint_deg, arch_id, is_flight)
+	return {
+		"template_id": tid,
+		"u": u,
+		"clade_id": _resolved_clade_id,
+		"archetype_id": arch_id,
+		"dignity_tier": _resolved_dignity_tier,
+		"duration_sec": float(tpl.get("durationSec", 1.2)),
+		"loop": bool(tpl.get("loop", true)),
+		"joint_eulers_deg": joint_deg,
+		"joint_eulers_rad": joint_rad,
+		"joint_translations": joint_trans,
+		"joint_scales": joint_scale,
+		"rom_violations": violations,
 	}
 
 
@@ -291,6 +1158,7 @@ func bind_target(target_root: Node3D) -> void:
 		_discover_skeleton(_skeleton)
 	_cache_part_nodes(_target_root)
 	_measure_body_dimensions(_target_root)
+	_sync_clade_and_archetype_from_library()
 	_infer_all_leg_bend_signs()
 	_recompute_mass_scale()
 
@@ -308,6 +1176,7 @@ func set_creature_context(family_id: String, ambient_light: float = 0.75, alertn
 	if not _has_explicit_dimensions and (_skeleton == null or _skeleton.get_bone_count() < 3):
 		_body_height_m = float(defaults["height_m"])
 		_body_length_m = float(defaults["length_m"])
+	_sync_clade_and_archetype_from_library()
 	_infer_all_leg_bend_signs()
 	_recompute_mass_scale()
 
@@ -331,6 +1200,10 @@ func set_archetype_context(
 		_has_explicit_dimensions = true
 	if not wing_bind.strip_edges().is_empty():
 		_wing_bind = wing_bind.strip_edges().to_lower()
+	if _motion_library_archetypes.has(_archetype):
+		_resolved_archetype_id = _archetype
+	else:
+		_sync_clade_and_archetype_from_library()
 	_infer_all_leg_bend_signs()
 	_recompute_mass_scale()
 
@@ -370,6 +1243,10 @@ func get_body_dimensions() -> Dictionary:
 		"mass_scale": _mass_scale,
 		"breath_hz": _breath_hz,
 		"archetype": _archetype,
+		"motion_library_archetype": _resolved_archetype_id,
+		"clade_id": _resolved_clade_id,
+		"dignity_tier": _resolved_dignity_tier,
+		"intelligence_tier": _resolved_intelligence_tier,
 		"attack_style": _attack_style,
 		"wing_bind": _wing_bind,
 	}
@@ -456,6 +1333,21 @@ func apply_action_cue(cue: Dictionary) -> bool:
 	var lmode: String = str(cue.get("loop_mode", "loop")).strip_edges().to_lower()
 	if lmode.is_empty():
 		lmode = "loop"
+
+	_last_cue_blocked = false
+	_last_block_reason = ""
+	if _motion_library_loaded and not _motion_library_clades.is_empty() and not _family_id.is_empty():
+		var is_canonical_tpl: bool = _motion_library_templates.has(prim)
+		var enforce_here: bool = (
+			is_canonical_tpl
+			or strict_dignity_gating
+			or bool(cue.get("strict_dignity", false))
+			or _STRICT_DIGNITY_TIERS.has(_resolved_dignity_tier)
+		)
+		if enforce_here and is_action_hard_banned_for_clade(prim, _family_id):
+			_last_cue_blocked = true
+			_last_block_reason = "hardBan:%s:%s:%s" % [_resolved_clade_id, _resolved_dignity_tier, resolve_canonical_template_id(prim)]
+			return false
 
 	_active_primitive = prim
 	_active_channel = chan
@@ -576,6 +1468,13 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 	var breath_wave: float = sin(_eye_clock * TAU * _breath_hz + float(posmod(_variant_seed, 29)) * 0.21)
 
 	_used_generic_fallback = false
+	_last_template_channels_deg.clear()
+
+	# Priority 1: Direct Wave-7 72-template keyframe curve evaluation from motion_templates_72.json
+	if _motion_library_templates.has(prim):
+		var tpl_direct: Dictionary = _motion_library_templates[prim] as Dictionary
+		if tpl_direct.has("channels") and tpl_direct["channels"] is Dictionary:
+			return _evaluate_motion_library_template_pose(prim, tpl_direct, chan, inten, ph)
 
 	# Dispatch morphological attack styles & generic attack
 	if prim == "attack" or prim.begins_with("attack_") or ATTACK_STYLES.has(prim):
@@ -1919,6 +2818,107 @@ func _evaluate_pose(prim: String, chan: String, inten: float, ph: float) -> Dict
 	}
 
 
+func _evaluate_motion_library_template_pose(
+	prim: String,
+	tpl: Dictionary,
+	chan: String,
+	inten: float,
+	ph: float
+) -> Dictionary:
+	var duration_sec: float = maxf(0.1, float(tpl.get("durationSec", 1.2)))
+	var should_loop: bool = bool(tpl.get("loop", true)) or _active_loop_mode == "loop"
+	var raw_u: float = _action_elapsed / duration_sec
+	var u: float = fposmod(raw_u, 1.0) if should_loop else clampf(raw_u, 0.0, 1.0)
+	var sampled: Dictionary = sample_motion_template(prim, u, inten)
+	var j_deg: Dictionary = sampled.get("joint_eulers_deg", {}) as Dictionary
+	var j_rad: Dictionary = sampled.get("joint_eulers_rad", {}) as Dictionary
+	var j_trans: Dictionary = sampled.get("joint_translations", {}) as Dictionary
+	var j_scale: Dictionary = sampled.get("joint_scales", {}) as Dictionary
+	_last_template_channels_deg = j_deg.duplicate(true)
+
+	var h: float = _body_height_m
+	var root_offset: Vector3 = j_trans.get("pelvis", Vector3.ZERO) as Vector3
+	var min_y_floor: float = -0.22 * h
+	root_offset.y = maxf(root_offset.y, min_y_floor)
+
+	var root_euler: Vector3 = j_rad.get("pelvis", Vector3.ZERO) as Vector3
+	var torso_euler: Vector3 = j_rad.get("torso", Vector3.ZERO) as Vector3
+	var spine_vec: Vector3 = j_rad.get("spine", Vector3.ZERO) as Vector3
+	var neck_vec: Vector3 = j_rad.get("neck", Vector3.ZERO) as Vector3
+	var head_vec: Vector3 = j_rad.get("head", Vector3.ZERO) as Vector3
+	var jaw_vec: Vector3 = j_rad.get("jaw", Vector3.ZERO) as Vector3
+	var ear_vec: Vector3 = j_rad.get("ear", Vector3.ZERO) as Vector3
+	var tail0_vec: Vector3 = j_rad.get("tail_0", Vector3.ZERO) as Vector3
+	var arm_l_vec: Vector3 = j_rad.get("arm_L", Vector3.ZERO) as Vector3
+	var arm_r_vec: Vector3 = j_rad.get("arm_R", Vector3.ZERO) as Vector3
+	var forearm_l_vec: Vector3 = j_rad.get("forearm_L", Vector3.ZERO) as Vector3
+	var forearm_r_vec: Vector3 = j_rad.get("forearm_R", Vector3.ZERO) as Vector3
+	var leg_l_vec: Vector3 = j_rad.get("leg_L", j_rad.get("leg_FL", Vector3.ZERO)) as Vector3
+	var leg_r_vec: Vector3 = j_rad.get("leg_R", j_rad.get("leg_FR", Vector3.ZERO)) as Vector3
+	var knee_l_vec: Vector3 = j_rad.get("knee_L", Vector3.ZERO) as Vector3
+	var knee_r_vec: Vector3 = j_rad.get("knee_R", Vector3.ZERO) as Vector3
+	var wing_l_vec: Vector3 = j_rad.get("wing_L", Vector3.ZERO) as Vector3
+	var wing_r_vec: Vector3 = j_rad.get("wing_R", Vector3.ZERO) as Vector3
+	var core_trans: Vector3 = j_trans.get("core", Vector3.ZERO) as Vector3
+
+	var grounded_legs_locked: bool = (
+		not j_rad.has("leg_L")
+		and not j_rad.has("leg_R")
+		and not j_rad.has("leg_FL")
+		and not j_rad.has("leg_FR")
+		and not j_rad.has("knee_L")
+		and not j_rad.has("knee_R")
+		and not _is_floating_or_aquatic()
+		and not _is_flight_template(prim)
+	)
+	var wing_flap_sym: float = 0.5 * (wing_r_vec.z - wing_l_vec.z)
+	var wing_asym_l: float = absf(wing_l_vec.z) + absf(wing_l_vec.x)
+	var wing_asym_r: float = absf(wing_r_vec.z) + absf(wing_r_vec.x)
+
+	return {
+		"primitive": prim,
+		"template_id": prim,
+		"channel": chan,
+		"intensity": inten,
+		"phase": ph,
+		"normalized_u": u,
+		"root_offset": root_offset,
+		"root_euler": root_euler,
+		"torso_euler": torso_euler,
+		"spine_wave": spine_vec.y,
+		"head_pitch": head_vec.x + neck_vec.x * 0.5,
+		"head_yaw": head_vec.y + neck_vec.y * 0.5,
+		"head_roll": head_vec.z + neck_vec.z * 0.5,
+		"jaw_open": maxf(0.0, jaw_vec.x),
+		"jaw_lateral": jaw_vec.y,
+		"tail_wag": tail0_vec.y,
+		"tail_pitch": tail0_vec.x,
+		"limb_stride": 0.5 * (leg_l_vec.x - leg_r_vec.x),
+		"leg_knee_flex": maxf(absf(knee_l_vec.x), absf(knee_r_vec.x)),
+		"leg_splay": 0.5 * (absf(leg_l_vec.z) + absf(leg_r_vec.z)),
+		"arm_swing": 0.5 * (arm_l_vec.x - arm_r_vec.x),
+		"arm_raise_l": arm_l_vec.x,
+		"arm_raise_r": arm_r_vec.x,
+		"elbow_flex_l": minf(forearm_l_vec.x, 0.0),
+		"elbow_flex_r": minf(forearm_r_vec.x, 0.0),
+		"wing_flap": wing_flap_sym,
+		"wing_asym_l": wing_asym_l,
+		"wing_asym_r": wing_asym_r,
+		"wing_unfold": clampf(maxf(absf(wing_l_vec.y), absf(wing_r_vec.y)), 0.0, 1.0),
+		"wing_ruffle": 0.0,
+		"ear_twitch": ear_vec.x,
+		"shell_pulse": 0.0,
+		"core_bob": core_trans.y,
+		"grounded_legs_locked": grounded_legs_locked,
+		"template_channels_deg": j_deg,
+		"template_channels_rad": j_rad,
+		"template_translations": j_trans,
+		"template_scales": j_scale,
+		"rom_clamped": true,
+		"rom_violation_count": (sampled.get("rom_violations", []) as Array).size(),
+	}
+
+
 func _evaluate_attack_pose(prim: String, inten: float, ph: float) -> Dictionary:
 	var style: String = _resolve_attack_style_from_primitive(prim)
 	var timing: Dictionary = get_attack_timing(style)
@@ -2161,6 +3161,14 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 	var legs_locked: bool = bool(pose.get("grounded_legs_locked", false))
 
 	if _skeleton != null and is_instance_valid(_skeleton):
+		var tpl_rad_var: Variant = pose.get("template_channels_rad", null)
+		if tpl_rad_var is Dictionary and not (tpl_rad_var as Dictionary).is_empty():
+			_apply_template_channels_to_skeleton(tpl_rad_var as Dictionary)
+			_apply_part_euler("head", Vector3(head_pitch, head_yaw, head_roll))
+			_apply_part_euler("jaw", Vector3(maxf(0.0, jaw_open), jaw_lateral, 0.0))
+			_apply_part_euler("tail", Vector3(tail_pitch, tail_wag, 0.0))
+			return
+
 		# 1. Pelvis stays strictly locked in grounded idle; torso/chest carry unloaded breathing.
 		if not _pelvis_bone.is_empty():
 			var pelv_rot: Vector3 = Vector3.ZERO if legs_locked else Vector3(torso_euler.x * 0.25, torso_euler.y * 0.35, torso_euler.z * 0.25)
@@ -2311,15 +3319,136 @@ func _apply_pose_to_target(pose: Dictionary) -> void:
 	_apply_part_euler("wing_r", Vector3(0.0, 0.0, -(wing_flap + wing_asym_r)))
 
 
+func _apply_template_channels_to_skeleton(tpl_rad: Dictionary) -> void:
+	if not _pelvis_bone.is_empty():
+		_apply_bone_euler(_pelvis_bone, tpl_rad.get("pelvis", Vector3.ZERO) as Vector3)
+
+	var torso_v: Vector3 = tpl_rad.get("torso", Vector3.ZERO) as Vector3
+	var torso_n: int = maxi(1, _torso_bones.size())
+	for tb: String in _torso_bones:
+		_apply_bone_euler(tb, torso_v / float(torso_n))
+
+	var spine_v: Vector3 = tpl_rad.get("spine", Vector3.ZERO) as Vector3
+	var spine_n: int = maxi(1, _spine_bones.size())
+	for sb: String in _spine_bones:
+		_apply_bone_euler(sb, spine_v / float(spine_n))
+	for i: int in range(_segment_bones.size()):
+		var gain: float = 0.65 + 0.35 * (float(i) / float(maxi(1, _segment_bones.size() - 1)))
+		_apply_bone_euler(_segment_bones[i], spine_v * gain)
+
+	var neck_v: Vector3 = tpl_rad.get("neck", Vector3.ZERO) as Vector3
+	var neck_n: int = _neck_bones.size()
+	if neck_n > 0:
+		for nb: String in _neck_bones:
+			_apply_bone_euler(nb, neck_v / float(neck_n))
+	if not _head_bone.is_empty():
+		var head_v: Vector3 = tpl_rad.get("head", Vector3.ZERO) as Vector3
+		if neck_n == 0:
+			head_v += neck_v * 0.5
+		_apply_bone_euler(_head_bone, head_v)
+
+	var jaw_v: Vector3 = tpl_rad.get("jaw", Vector3.ZERO) as Vector3
+	for jb: String in _jaw_bones:
+		_apply_bone_euler(jb, jaw_v)
+
+	var ear_v: Vector3 = tpl_rad.get("ear", Vector3.ZERO) as Vector3
+	if _ear_bones.has("L"):
+		_apply_bone_euler(str(_ear_bones["L"]), ear_v)
+	if _ear_bones.has("R"):
+		_apply_bone_euler(str(_ear_bones["R"]), Vector3(ear_v.x, -ear_v.y, -ear_v.z))
+
+	for side_key: String in ["L", "R"]:
+		if not _arm_chains.has(side_key):
+			continue
+		var ac: Dictionary = _arm_chains[side_key] as Dictionary
+		var upper_key: String = "arm_" + side_key
+		var lower_key: String = "forearm_" + side_key
+		var pincer_key: String = "pincer_" + side_key
+		var fin_key: String = "fin_" + side_key
+		var upper_v: Vector3 = tpl_rad.get(upper_key, tpl_rad.get(pincer_key, tpl_rad.get(fin_key, Vector3.ZERO))) as Vector3
+		var lower_v: Vector3 = tpl_rad.get(lower_key, Vector3.ZERO) as Vector3
+		if not str(ac.get("upper", "")).is_empty():
+			_apply_bone_euler(str(ac["upper"]), upper_v)
+		if not str(ac.get("lower", "")).is_empty():
+			_apply_bone_euler(str(ac["lower"]), lower_v)
+
+	for leg_id_v: Variant in _leg_chains.keys():
+		var lid: String = str(leg_id_v)
+		var lc: Dictionary = _leg_chains[lid] as Dictionary
+		var side_c: String = "L" if float(lc.get("side", 1.0)) < 0.0 else "R"
+		var upper_ch: String = "leg_" + lid
+		if not tpl_rad.has(upper_ch):
+			upper_ch = "leg_" + side_c
+		var knee_ch: String = "knee_" + side_c
+		var foot_ch: String = "foot_" + side_c
+		if not str(lc.get("upper", "")).is_empty():
+			_apply_bone_euler(str(lc["upper"]), tpl_rad.get(upper_ch, Vector3.ZERO) as Vector3)
+		if not str(lc.get("lower", "")).is_empty():
+			_apply_bone_euler(str(lc["lower"]), tpl_rad.get(knee_ch, Vector3.ZERO) as Vector3)
+		if not str(lc.get("distal", "")).is_empty():
+			_apply_bone_euler(str(lc["distal"]), tpl_rad.get(foot_ch, Vector3.ZERO) as Vector3)
+
+	for side_key: String in ["L", "R"]:
+		if not _wing_chains.has(side_key):
+			continue
+		var wc: Dictionary = _wing_chains[side_key] as Dictionary
+		var w_sh_v: Vector3 = tpl_rad.get("wing_" + side_key, Vector3.ZERO) as Vector3
+		var w_el_v: Vector3 = tpl_rad.get("wing_elbow_" + side_key, w_sh_v * 0.45) as Vector3
+		var w_wr_v: Vector3 = tpl_rad.get("wing_wrist_" + side_key, w_sh_v * 0.25) as Vector3
+		if not str(wc.get("shoulder", "")).is_empty():
+			_apply_bone_euler(str(wc["shoulder"]), w_sh_v)
+		if not str(wc.get("inner", "")).is_empty():
+			_apply_bone_euler(str(wc["inner"]), w_el_v)
+		if not str(wc.get("wrist", "")).is_empty():
+			_apply_bone_euler(str(wc["wrist"]), w_wr_v)
+		if not str(wc.get("tip", "")).is_empty():
+			_apply_bone_euler(str(wc["tip"]), w_wr_v * 0.6)
+		if not str(wc.get("legacy", "")).is_empty():
+			_apply_bone_euler(str(wc["legacy"]), w_sh_v)
+
+	var tail_n: int = _tail_bones.size()
+	for i: int in range(tail_n):
+		var tk: String = "tail_%d" % i
+		var tv: Vector3 = tpl_rad.get(tk, tpl_rad.get("tail_1" if i > 0 else "tail_0", tpl_rad.get("tail_0", Vector3.ZERO))) as Vector3
+		_apply_bone_euler(_tail_bones[i], tv)
+
+	var core_v: Vector3 = tpl_rad.get("core", Vector3.ZERO) as Vector3
+	for cb: String in _core_bones:
+		_apply_bone_euler(cb, core_v)
+
+
 func _apply_bone_euler(bone_key: String, euler: Vector3) -> void:
 	if not _bone_indices.has(bone_key):
 		return
 	var idx: int = int(_bone_indices[bone_key])
 	if idx < 0 or _skeleton == null:
 		return
-	_applied_bone_eulers[bone_key] = euler
+	var final_euler: Vector3 = euler
+	if _motion_library_loaded and not _motion_library_rom_joints.is_empty():
+		var low_b: String = bone_key.to_lower()
+		var bsign: float = 0.0
+		if low_b.ends_with("_lower") and low_b.begins_with("leg_"):
+			var parts: PackedStringArray = low_b.split("_")
+			var lid: String = parts[1].to_upper() if parts.size() >= 2 else ""
+			if _leg_bend_signs.has(lid):
+				bsign = float(_leg_bend_signs[lid])
+		elif low_b.begins_with("shin."):
+			var lid_s: String = "L" if low_b.ends_with(".l") else "R"
+			if _leg_bend_signs.has(lid_s):
+				bsign = float(_leg_bend_signs[lid_s])
+		var clamped_deg: Vector3 = clamp_joint_angles_deg(
+			bone_key,
+			rad_to_deg(final_euler.x),
+			rad_to_deg(final_euler.y),
+			rad_to_deg(final_euler.z),
+			_resolved_archetype_id,
+			_is_flight_template(_active_primitive),
+			bsign
+		)
+		final_euler = Vector3(deg_to_rad(clamped_deg.x), deg_to_rad(clamped_deg.y), deg_to_rad(clamped_deg.z))
+	_applied_bone_eulers[bone_key] = final_euler
 	var rest: Transform3D = _skeleton.get_bone_rest(idx)
-	var delta_q: Quaternion = Quaternion.from_euler(euler)
+	var delta_q: Quaternion = Quaternion.from_euler(final_euler)
 	_skeleton.set_bone_pose_rotation(idx, rest.basis.get_rotation_quaternion() * delta_q)
 
 
@@ -2443,7 +3572,7 @@ func _evaluate_eye_state(family_id: String, prim: String, ambient: float, alert:
 	var tint: Color = Color(0.82, 0.86, 0.84, 1.0)
 	var night_glow: float = 0.0
 
-	if prim == "sleep" or prim == "deep_sleep":
+	if prim in ["sleep", "deep_sleep", "curl_sleep_breath", "head_tuck_perch_sleep", "roost_fold_dragon", "power_down_dormant"]:
 		blink_closed = 1.0
 		mood = "sleeping"
 		dilation = 0.28
@@ -2451,12 +3580,20 @@ func _evaluate_eye_state(family_id: String, prim: String, ambient: float, alert:
 		blink_closed = maxf(natural_blink, clampf(0.62 + 0.25 * absf(sin(t * 0.9)), 0.55, 0.92))
 		mood = "drowsy"
 		dilation *= 0.80
-	elif prim in ["tantrum", "roar", "quarrel", "bicker_quarrel", "hiss_arch_back", "bipedal_stand_roar", "chest_beat_roar", "charge"] or prim.begins_with("attack"):
+	elif prim in [
+		"tantrum", "tantrum_stomp_flail", "roar", "quarrel", "bicker_quarrel", "bicker_quarrel_point",
+		"hiss_arch_back", "bipedal_stand_roar", "chest_beat_roar", "charge",
+		"slash_horizontal", "overhead_heavy_smash", "nimble_double_stab", "canid_lunge_bite",
+		"feline_pounce_rake", "tusk_gore_upward", "antler_clash_charge", "bear_standing_maul",
+		"tail_whip_sweep", "draconic_breath_charge", "draconic_crush_stomp", "raptor_talon_dive",
+		"tongue_snap_lunge", "pincer_clamp_snap", "root_tendril_slam", "seismic_golem_slam",
+		"draconic_wing_mantle", "draconic_neck_coil", "soar_hover_intimidate",
+	] or prim.begins_with("attack"):
 		mood = "hostile_crimson"
 		dilation = clampf(dilation + 0.18, 0.45, 0.98)
 		tint = Color(0.96, 0.22, 0.14, 1.0)
 		night_glow = 0.42 + 0.35 * darkness if (nocturnal or darkness > 0.55) else 0.18
-	elif prim == "flee_panic" or prim == "rout" or prim == "startle":
+	elif prim in ["flee_panic", "cower_scurry_flee", "stotting_flee_leap", "rout", "startle"]:
 		mood = "fear_constricted"
 		dilation = 0.24
 		tint = Color(0.92, 0.86, 0.52, 1.0)
@@ -2755,6 +3892,10 @@ func _infer_leg_bend_sign_from_rest(leg_id: String, lc: Dictionary) -> float:
 
 
 func _infer_leg_bend_sign_fallback(leg_id: String) -> float:
+	if not _resolved_archetype_id.is_empty() and _motion_library_archetypes.has(_resolved_archetype_id):
+		var arch_cfg: Dictionary = _motion_library_archetypes[_resolved_archetype_id] as Dictionary
+		if arch_cfg.has("bendSign"):
+			return 1.0 if float(arch_cfg["bendSign"]) >= 0.0 else -1.0
 	var arch: String = _archetype
 	if arch in ["avian", "avian_winged", "winged_drake", "digitigrade_biped"]:
 		return -1.0

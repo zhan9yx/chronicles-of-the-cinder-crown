@@ -1239,13 +1239,26 @@ const CLADE_DIGNITY_FORBIDDEN = Object.freeze({
   aquatic: new Set(['tantrum', 'preen', 'heroic_slash', 'guard_stand', 'ruminate_cud', 'dance']),
 });
 
-const SLEEP_EYE_CLIPS = new Set(['sleep', 'deep_sleep', 'curl_sleep', 'head_tuck_sleep', 'dormant_slump', 'roost_fold']);
+const SLEEP_EYE_CLIPS = new Set([
+  'sleep',
+  'deep_sleep',
+  'curl_sleep',
+  'curl_sleep_breath',
+  'head_tuck_sleep',
+  'head_tuck_perch_sleep',
+  'dormant_slump',
+  'power_down_dormant',
+  'roost_fold',
+  'roost_fold_dragon',
+]);
 const DOZE_EYE_CLIPS = new Set(['doze', 'nod_off', 'standing_doze', 'loaf_settle']);
 const HOSTILE_EYE_CLIPS = new Set([
   'tantrum',
+  'tantrum_stomp_flail',
   'roar',
   'quarrel',
   'bicker_quarrel',
+  'bicker_quarrel_point',
   'claim',
   'charge',
   'brace',
@@ -1255,8 +1268,10 @@ const HOSTILE_EYE_CLIPS = new Set([
   'chest_beat_roar',
   'rear_fang_threat',
   'nimble_stab',
+  'nimble_double_stab',
   'rigid_hack',
   'tusk_gore',
+  'tusk_gore_upward',
   'bull_charge',
   'canid_lunge_bite',
   'feline_pounce_rake',
@@ -1264,26 +1279,45 @@ const HOSTILE_EYE_CLIPS = new Set([
   'raptor_talon_dive',
   'horn_headbutt',
   'antler_gore',
+  'antler_clash_charge',
   'rear_kick',
   'bear_maul',
+  'bear_standing_maul',
   'rear_double_kick',
   'horn_sweep_charge',
   'venom_fang_strike',
   'tongue_snap_lunge',
+  'pincer_clamp_snap',
   'gel_wobble_slam',
   'tail_whip_sweep',
   'colossal_overhead_smash',
+  'overhead_heavy_smash',
   'heroic_slash',
+  'slash_horizontal',
   'wing_mantle',
+  'draconic_wing_mantle',
   'neck_coil_intimidate',
+  'draconic_neck_coil',
+  'soar_hover_intimidate',
   'tail_lash',
   'draconic_breath_charge',
+  'draconic_crush_stomp',
   'seismic_slam',
+  'seismic_golem_slam',
   'spore_shriek_pulse',
   'root_tendril_slam',
   'jaw_snap_lunge',
 ]);
-const FEAR_EYE_CLIPS = new Set(['flee_panic', 'rout', 'startle', 'cower_beg', 'freeze_alert', 'stotting_flee']);
+const FEAR_EYE_CLIPS = new Set([
+  'flee_panic',
+  'cower_scurry_flee',
+  'rout',
+  'startle',
+  'cower_beg',
+  'freeze_alert',
+  'stotting_flee',
+  'stotting_flee_leap',
+]);
 
 const RESTING_STANCE_CLIPS = new Set([
   'idle',
@@ -1331,30 +1365,43 @@ const ACTIVE_WING_CLIPS = new Set([
   'fly_flap',
   'fly_glide',
   'takeoff',
+  'takeoff_thrust',
   'land',
+  'land_flare',
   'preen',
+  'preen_wing_feather',
   'wing_fan_display',
   'wing_mantle',
+  'draconic_wing_mantle',
   'draconic_breath_charge',
+  'draconic_crush_stomp',
+  'draconic_smoke_exhale',
+  'soar_hover_intimidate',
   'ruffle_feathers',
   'beak_peck_spur',
   'raptor_talon_dive',
   'attack_wing_gust',
   'flee_panic',
   'tantrum',
+  'tantrum_stomp_flail',
   'dance',
+  'celebrate_camp_dance',
 ]);
 
 const AIRBORNE_CLIPS = new Set([
   'fly',
   'fly_flap',
   'takeoff',
+  'takeoff_thrust',
   'land',
+  'land_flare',
+  'soar_hover_intimidate',
   'raptor_talon_dive',
   'gel_wobble_slam',
   'tongue_snap_lunge',
   'feline_pounce_rake',
   'beak_peck_spur',
+  'stotting_flee_leap',
 ]);
 
 function clamp(v, lo, hi) {
@@ -1442,14 +1489,253 @@ function hasWordToken(tokenStr, words, list) {
   return false;
 }
 
-// Graceful pure-data runtime hook for `data/motion_library/**` (loaded on demand when present).
+// Canonical Chinese display labels for all 72 Wave-7 motion library templates.
+const MOTION_LIBRARY_TEMPLATE_LABELS = Object.freeze({
+  idle_alert: '警戒待机',
+  idle_heavy_breathe: '沉重呼吸',
+  walk_cycle: '稳步行进',
+  trot_diagonal: '对角小跑',
+  run_sprint: '疾速奔跑',
+  gallop_bound: '飞奔跃步',
+  prowl_stalk: '低伏潜行',
+  backstep_guard: '后撤戒备',
+  heavy_stomp_march: '重步踏行',
+  avian_hop_stride: '禽步轻跃',
+  lateral_scuttle: '横向疾爬',
+  serpentine_slither: '蛇行蜿蜒',
+  swim_cruise: '游弋巡航',
+  swim_burst_dart: '急游突进',
+  takeoff_thrust: '振翼起飞',
+  fly_flap: '振翅飞翔',
+  fly_glide: '展翼滑翔',
+  land_flare: '张翼着陆',
+  slash_horizontal: '横斩劈击',
+  overhead_heavy_smash: '蓄力重砸',
+  nimble_double_stab: '灵巧二连刺',
+  canid_lunge_bite: '低伏扑咬',
+  feline_pounce_rake: '迅捷扑抓',
+  tusk_gore_upward: '獠牙上挑',
+  antler_clash_charge: '顶角冲撞',
+  bear_standing_maul: '立掌重拍',
+  tail_whip_sweep: '甩尾横扫',
+  draconic_breath_charge: '龙息蓄能',
+  draconic_crush_stomp: '龙足震踏',
+  raptor_talon_dive: '俯冲利爪',
+  tongue_snap_lunge: '弹舌扑击',
+  pincer_clamp_snap: '巨螯猛夹',
+  root_tendril_slam: '根鞭猛砸',
+  seismic_golem_slam: '震地重拳',
+  hit_flinch_recoil: '受击后仰',
+  stagger_death_collapse: '踉跄倒地',
+  graze_head_low: '低头啃草',
+  grazing_alert_snap: '觅食骤警',
+  ruminate_cud_chew: '闭口反刍',
+  forage_snout_root: '拱土觅食',
+  drink_lap_water: '低头饮水',
+  preen_wing_feather: '理羽梳理',
+  groom_paw_lick: '舔爪理毛',
+  shake_water_burst: '猛力甩水',
+  ear_flick_listen: '动耳倾听',
+  upright_sniff_alert: '直立嗅警',
+  nibble_hold_food: '捧食细啃',
+  web_weave_abdomen: '织网吐丝',
+  sand_burrow_settle: '掘沙潜伏',
+  sun_bask_sprawl: '舒展晒背',
+  curl_sleep_breath: '蜷身呼吸',
+  head_tuck_perch_sleep: '藏头栖眠',
+  roost_fold_dragon: '收翼盘踞',
+  power_down_dormant: '休眠待机',
+  sit_haunch_rest: '坐姿歇息',
+  crouch_ambush_low: '低蹲伏击',
+  draconic_wing_mantle: '展翼龙威',
+  draconic_smoke_exhale: '鼻息吐烟',
+  draconic_neck_coil: '盘颈威慑',
+  soar_hover_intimidate: '盘旋威吓',
+  pack_howl_sky: '仰首长嚎',
+  chest_beat_roar: '捶胸震吼',
+  spore_shriek_pulse: '孢子震啸',
+  core_hum_pulse: '核心脉动',
+  gear_vent_steam: '蒸汽泄压',
+  horn_alarm_blow: '吹响警号',
+  fire_huddle_warm: '围炉取暖',
+  bicker_quarrel_point: '指点争吵',
+  tantrum_stomp_flail: '跺脚撒泼',
+  celebrate_camp_dance: '营地欢舞',
+  stotting_flee_leap: '跃腾逃逸',
+  cower_scurry_flee: '畏缩逃窜',
+});
+
+const LEGACY_TO_CANONICAL_TEMPLATE = Object.freeze({
+  idle: 'idle_alert',
+  walk: 'walk_cycle',
+  trot: 'trot_diagonal',
+  run: 'run_sprint',
+  gallop: 'gallop_bound',
+  prowl: 'prowl_stalk',
+  backstep: 'backstep_guard',
+  takeoff: 'takeoff_thrust',
+  land: 'land_flare',
+  swim: 'swim_cruise',
+  tail_burst_dart: 'swim_burst_dart',
+  tantrum: 'tantrum_stomp_flail',
+  preen: 'preen_wing_feather',
+  dance: 'celebrate_camp_dance',
+  celebrate_dance: 'celebrate_camp_dance',
+  flee_panic: 'cower_scurry_flee',
+  cower_beg: 'cower_scurry_flee',
+  stotting_flee: 'stotting_flee_leap',
+  graze: 'graze_head_low',
+  graze_chew: 'graze_head_low',
+  grazing_alert: 'grazing_alert_snap',
+  ruminate: 'ruminate_cud_chew',
+  ruminate_cud: 'ruminate_cud_chew',
+  wing_mantle: 'draconic_wing_mantle',
+  smoke_exhale: 'draconic_smoke_exhale',
+  neck_coil_intimidate: 'draconic_neck_coil',
+  roost_fold: 'roost_fold_dragon',
+  tail_lash: 'tail_whip_sweep',
+  sleep: 'curl_sleep_breath',
+  curl_sleep: 'curl_sleep_breath',
+  head_tuck_sleep: 'head_tuck_perch_sleep',
+  dormant_slump: 'power_down_dormant',
+  core_hum_idle: 'core_hum_pulse',
+  bicker_quarrel: 'bicker_quarrel_point',
+  pack_howl: 'pack_howl_sky',
+  howl: 'pack_howl_sky',
+  drink: 'drink_lap_water',
+  shake_water: 'shake_water_burst',
+  shake_coat: 'shake_water_burst',
+  paw_lick_groom: 'groom_paw_lick',
+  snout_root_soil: 'forage_snout_root',
+  web_weave: 'web_weave_abdomen',
+  sun_bask: 'sun_bask_sprawl',
+  sun_bask_flat: 'sun_bask_sprawl',
+  sit: 'sit_haunch_rest',
+  crouch: 'crouch_ambush_low',
+  hit_flinch: 'hit_flinch_recoil',
+  death: 'stagger_death_collapse',
+  seismic_slam: 'seismic_golem_slam',
+  colossal_overhead_smash: 'overhead_heavy_smash',
+  heroic_slash: 'slash_horizontal',
+  nimble_stab: 'nimble_double_stab',
+  tusk_gore: 'tusk_gore_upward',
+  antler_gore: 'antler_clash_charge',
+  bear_maul: 'bear_standing_maul',
+  bone_rattle_idle: 'bone_rattle',
+});
+
+const MOTION_LIBRARY_CLADE_SHORTHAND = Object.freeze({
+  bird: 'poultry_waterfowl_songbird',
+  avian: 'poultry_waterfowl_songbird',
+  poultry: 'poultry_waterfowl_songbird',
+  poultry_waterfowl: 'poultry_waterfowl_songbird',
+  songbird: 'poultry_waterfowl_songbird',
+  raptor: 'bird_raptor',
+  boarfolk: 'horse_cattle_swine',
+  boarfolk_pig: 'horse_cattle_swine',
+  swine: 'horse_cattle_swine',
+  horse_cattle: 'horse_cattle_swine',
+  sheep_goat: 'horse_cattle_swine',
+  quadruped_herbivore: 'deer_cervid',
+  herbivore: 'deer_cervid',
+  deer: 'deer_cervid',
+  wolf: 'wolf_canid',
+  dog: 'wolf_canid',
+  canid: 'wolf_canid',
+  cat: 'cat_felid',
+  felid: 'cat_felid',
+  bear: 'bear_ursid',
+  slime: 'amorphous_slime_elemental',
+  construct: 'construct_golem',
+  golem: 'construct_golem',
+  skeleton: 'skeleton_undead',
+  undead: 'skeleton_undead',
+  plant: 'botanical_treant_mandrake',
+  botanical: 'botanical_treant_mandrake',
+  aquatic: 'aquatic_swimmer',
+  fish: 'aquatic_swimmer',
+  spider: 'arachnid_insect',
+  arachnid: 'arachnid_insect',
+  crab: 'crustacean_crab',
+  frog: 'amphibian_frog',
+  lizardfolk: 'lizardfolk_reptile',
+  turtle: 'chelonian_turtle',
+  bat: 'chiroptera_bat',
+  dragon: 'dragon',
+  wyrm: 'draconic_wyrm_serpent',
+  ogre: 'ogre_troll',
+  troll: 'ogre_troll',
+  goblin: 'goblin',
+  human: 'humanoid',
+  humanoid: 'humanoid',
+});
+
+const MOTION_LIBRARY_STRICT_DIGNITY_TIERS = new Set([
+  'ApexRegal',
+  'StoicConstruct',
+  'MindlessUndead',
+]);
+
+const MOTION_LIBRARY_FLIGHT_TEMPLATES = new Set([
+  'takeoff_thrust',
+  'fly_flap',
+  'fly_glide',
+  'land_flare',
+  'soar_hover_intimidate',
+  'raptor_talon_dive',
+  'takeoff',
+  'fly',
+  'land',
+]);
+
+// Graceful pure-data runtime store for `data/motion_library/**` (all 4 Wave-7 JSON files).
 let _motionLibraryRuntime = null;
+
+function compilePatternList(patterns) {
+  const out = [];
+  if (!Array.isArray(patterns)) return out;
+  for (let i = 0; i < patterns.length; i += 1) {
+    try {
+      out.push(new RegExp(String(patterns[i]), 'i'));
+    } catch {
+      // Ignore malformed pattern defensively
+    }
+  }
+  return out;
+}
+
+function normalizeMotionLibrarySource(sourceRaw) {
+  const s = String(sourceRaw || '').replace(/\\/g, '/').replace(/\/+$/, '');
+  if (!s) return 'registered';
+  if (s === './data/motion_library' || s === 'data/motion_library' || s.endsWith('/data/motion_library')) {
+    return 'data/motion_library';
+  }
+  return s;
+}
+
+function mapTemplateCategoryToShowcaseCategory(cat) {
+  if (cat === 'combat_impact') return 'combat';
+  if (cat === 'social_dignity') return 'social';
+  return 'life';
+}
 
 export function registerMotionLibraryData(libraryData) {
   if (!libraryData || typeof libraryData !== 'object') {
     _motionLibraryRuntime = null;
-    return { loaded: false, cladeOverrides: 0, dignityRules: 0, templates: 0 };
+    return {
+      loaded: false,
+      usingBuiltinFallback: true,
+      source: 'builtin',
+      cladeOverrides: 0,
+      dignityRules: 0,
+      templates: 0,
+      clades: 0,
+      archetypes: 0,
+      romJoints: 0,
+    };
   }
+
+  // 1. Legacy & explicit clade overrides / forbidden lists
   const cladeById = new Map();
   const rawOverrides = libraryData.taxonomy?.cladeOverrides || libraryData.cladeOverrides;
   if (rawOverrides && typeof rawOverrides === 'object') {
@@ -1468,20 +1754,170 @@ export function registerMotionLibraryData(libraryData) {
       }
     }
   }
-  const templates = libraryData.templates && typeof libraryData.templates === 'object' ? libraryData.templates : {};
+
+  // 2. Wave-7 26-clade dignity matrix (`clade_dignity_matrix_26.json`)
+  const cladeMatrixSource = libraryData.cladeDignityMatrix || libraryData.clades || libraryData.taxonomy;
+  const rawCladesArr = Array.isArray(cladeMatrixSource)
+    ? cladeMatrixSource
+    : Array.isArray(cladeMatrixSource?.clades)
+      ? cladeMatrixSource.clades
+      : [];
+  const cladeMap = new Map();
+  const cladesSorted = [];
+  for (let i = 0; i < rawCladesArr.length; i += 1) {
+    const cl = rawCladesArr[i];
+    if (!cl || typeof cl !== 'object' || !cl.id) continue;
+    const id = normalizeToken(cl.id);
+    const hardBanArr = Array.isArray(cl.hardBan) ? cl.hardBan.map(normalizeToken) : [];
+    const whitelistArr = Array.isArray(cl.whitelist) ? cl.whitelist.map(normalizeToken) : [];
+    const rec = {
+      id,
+      archetype: normalizeToken(cl.archetype || ''),
+      intelligenceTier: String(cl.intelligenceTier || 'Instinct'),
+      dignityTier: String(cl.dignityTier || 'WildPredator'),
+      priority: Number.isFinite(cl.priority) ? Number(cl.priority) : 0,
+      matchRegexes: compilePatternList(cl.matchPatterns),
+      excludeRegexes: compilePatternList(cl.excludePatterns),
+      whitelist: whitelistArr,
+      whitelistSet: new Set(whitelistArr),
+      hardBan: hardBanArr,
+      hardBanSet: new Set(hardBanArr),
+    };
+    cladeMap.set(id, rec);
+    cladesSorted.push(rec);
+    if (!forbiddenByClade.has(id)) {
+      forbiddenByClade.set(id, new Set(hardBanArr));
+    } else {
+      const existingSet = forbiddenByClade.get(id);
+      for (const hb of hardBanArr) existingSet.add(hb);
+    }
+  }
+  cladesSorted.sort((a, b) => b.priority - a.priority);
+
+  // 3. Wave-7 72 motion templates (`motion_templates_72.json`) or legacy dict
+  const rawTemplates = libraryData.templates;
+  const templateMap = new Map();
+  const templatesObj = {};
+  let jointAliasTable = {};
+  let bendSignContract = {};
+  if (Array.isArray(rawTemplates)) {
+    for (const tpl of rawTemplates) {
+      if (tpl && typeof tpl === 'object' && tpl.id) {
+        const tid = normalizeToken(tpl.id);
+        templateMap.set(tid, tpl);
+        templatesObj[tid] = tpl;
+      }
+    }
+  } else if (rawTemplates && typeof rawTemplates === 'object') {
+    if (Array.isArray(rawTemplates.templates)) {
+      for (const tpl of rawTemplates.templates) {
+        if (tpl && typeof tpl === 'object' && tpl.id) {
+          const tid = normalizeToken(tpl.id);
+          templateMap.set(tid, tpl);
+          templatesObj[tid] = tpl;
+        }
+      }
+    } else {
+      for (const [k, v] of Object.entries(rawTemplates)) {
+        if (v && typeof v === 'object') {
+          const tid = normalizeToken(k);
+          templateMap.set(tid, v);
+          templatesObj[tid] = v;
+        }
+      }
+    }
+    if (rawTemplates.jointAliasTable && typeof rawTemplates.jointAliasTable === 'object') {
+      jointAliasTable = { ...rawTemplates.jointAliasTable };
+    }
+    if (rawTemplates.bendSignContract && typeof rawTemplates.bendSignContract === 'object') {
+      bendSignContract = { ...rawTemplates.bendSignContract };
+    }
+  }
+
+  // 4. Wave-7 10 archetypes (`archetypes_10.json`)
+  const rawArchetypes = libraryData.archetypes;
+  const archetypeMap = new Map();
+  const rawArchList = Array.isArray(rawArchetypes)
+    ? rawArchetypes
+    : Array.isArray(rawArchetypes?.archetypes)
+      ? rawArchetypes.archetypes
+      : [];
+  for (const ar of rawArchList) {
+    if (ar && typeof ar === 'object' && ar.id) {
+      archetypeMap.set(normalizeToken(ar.id), ar);
+    }
+  }
+  if (rawArchetypes?.conventions?.jointAliasTable && Object.keys(jointAliasTable).length === 0) {
+    jointAliasTable = { ...rawArchetypes.conventions.jointAliasTable };
+  }
+  if (rawArchetypes?.conventions?.bendSignContract && Object.keys(bendSignContract).length === 0) {
+    bendSignContract = { ...rawArchetypes.conventions.bendSignContract };
+  }
+
+  // 5. Wave-7 20 ROM joint constraints (`rom_constraints.json`)
+  const rawRom = libraryData.romConstraints || libraryData.rom;
+  const romJoints = {};
+  const romOverrides = {};
+  if (rawRom && typeof rawRom === 'object') {
+    const srcJoints = rawRom.joints && typeof rawRom.joints === 'object' ? rawRom.joints : rawRom;
+    for (const [jk, jv] of Object.entries(srcJoints)) {
+      if (jv && typeof jv === 'object' && Array.isArray(jv.rx)) {
+        romJoints[jk] = jv;
+      }
+    }
+    if (rawRom.perArchetypeOverrides && typeof rawRom.perArchetypeOverrides === 'object') {
+      for (const [ak, av] of Object.entries(rawRom.perArchetypeOverrides)) {
+        if (av && typeof av === 'object') {
+          romOverrides[normalizeToken(ak)] = av;
+        }
+      }
+    }
+    if (rawRom.jointAliasTable && Object.keys(jointAliasTable).length === 0) {
+      jointAliasTable = { ...rawRom.jointAliasTable };
+    }
+    if (rawRom.bendSignContract && Object.keys(bendSignContract).length === 0) {
+      bendSignContract = { ...rawRom.bendSignContract };
+    }
+  }
+
+  const loaded =
+    templateMap.size > 0 ||
+    cladeMap.size > 0 ||
+    archetypeMap.size > 0 ||
+    Object.keys(romJoints).length > 0 ||
+    cladeById.size > 0 ||
+    forbiddenByClade.size > 0;
+
+  if (!loaded) {
+    _motionLibraryRuntime = null;
+    return {
+      loaded: false,
+      usingBuiltinFallback: true,
+      source: 'builtin',
+      cladeOverrides: 0,
+      dignityRules: 0,
+      templates: 0,
+      clades: 0,
+      archetypes: 0,
+      romJoints: 0,
+    };
+  }
+
   _motionLibraryRuntime = {
-    source: String(libraryData.source || 'registered'),
+    source: normalizeMotionLibrarySource(libraryData.source || 'registered'),
     cladeById,
     forbiddenByClade,
-    templates,
+    cladeMap,
+    cladesSorted,
+    templates: templatesObj,
+    templateMap,
+    archetypeMap,
+    romJoints,
+    romOverrides,
+    jointAliasTable,
+    bendSignContract,
   };
-  return {
-    loaded: true,
-    source: _motionLibraryRuntime.source,
-    cladeOverrides: cladeById.size,
-    dignityRules: forbiddenByClade.size,
-    templates: Object.keys(templates).length,
-  };
+  return getMotionLibraryState();
 }
 
 export function clearMotionLibraryData() {
@@ -1490,34 +1926,449 @@ export function clearMotionLibraryData() {
 
 export function getMotionLibraryState() {
   if (!_motionLibraryRuntime) {
-    return { loaded: false, source: 'builtin', cladeOverrides: 0, dignityRules: 0, templates: 0 };
+    return {
+      loaded: false,
+      usingBuiltinFallback: true,
+      source: 'builtin',
+      cladeOverrides: 0,
+      dignityRules: 0,
+      templates: 0,
+      clades: 0,
+      archetypes: 0,
+      romJoints: 0,
+    };
   }
   return {
     loaded: true,
+    usingBuiltinFallback: false,
     source: _motionLibraryRuntime.source,
     cladeOverrides: _motionLibraryRuntime.cladeById.size,
     dignityRules: _motionLibraryRuntime.forbiddenByClade.size,
-    templates: Object.keys(_motionLibraryRuntime.templates).length,
+    templates: _motionLibraryRuntime.templateMap.size,
+    clades: _motionLibraryRuntime.cladeMap.size,
+    archetypes: _motionLibraryRuntime.archetypeMap.size,
+    romJoints: Object.keys(_motionLibraryRuntime.romJoints).length,
+  };
+}
+
+export function getMotionLibraryTemplates() {
+  if (!_motionLibraryRuntime) return [];
+  return Array.from(_motionLibraryRuntime.templateMap.keys());
+}
+
+export function getMotionLibraryTemplate(templateId) {
+  if (!_motionLibraryRuntime) return null;
+  return _motionLibraryRuntime.templateMap.get(normalizeToken(templateId)) || null;
+}
+
+export function resolveCanonicalTemplateId(actionKey) {
+  const clean = normalizeToken(actionKey);
+  if (_motionLibraryRuntime?.templateMap?.has(clean)) return clean;
+  return LEGACY_TO_CANONICAL_TEMPLATE[clean] || clean;
+}
+
+export function resolveMotionLibraryClade(subject) {
+  if (!_motionLibraryRuntime || _motionLibraryRuntime.cladesSorted.length === 0) return null;
+  const rawStr = typeof subject === 'string'
+    ? subject.trim()
+    : [
+        subject?.entry?.id,
+        subject?.handle?.assetId,
+        subject?.entry?.familyId,
+        subject?.entry?.creatureMeta?.familyId,
+        subject?.entry?.creatureMeta?.species,
+        subject?.entry?.nameEn,
+        subject?.id,
+      ]
+        .filter(Boolean)
+        .join(' ');
+  const { tokenStr, words, archetype } = extractSubjectTokens(subject);
+  const direct = normalizeToken(rawStr);
+  if (direct && _motionLibraryRuntime.cladeMap.has(direct)) {
+    return _motionLibraryRuntime.cladeMap.get(direct);
+  }
+  const probe = rawStr || tokenStr;
+  if (probe) {
+    for (let i = 0; i < _motionLibraryRuntime.cladesSorted.length; i += 1) {
+      const cl = _motionLibraryRuntime.cladesSorted[i];
+      if (!cl.matchRegexes.some((re) => re.test(probe))) continue;
+      if (cl.excludeRegexes.some((re) => re.test(probe))) continue;
+      return cl;
+    }
+  }
+  if (direct && MOTION_LIBRARY_CLADE_SHORTHAND[direct]) {
+    const mapped = _motionLibraryRuntime.cladeMap.get(MOTION_LIBRARY_CLADE_SHORTHAND[direct]);
+    if (mapped) return mapped;
+  }
+  for (let i = 0; i < words.length; i += 1) {
+    const mappedId = MOTION_LIBRARY_CLADE_SHORTHAND[words[i]];
+    if (mappedId && _motionLibraryRuntime.cladeMap.has(mappedId)) {
+      return _motionLibraryRuntime.cladeMap.get(mappedId);
+    }
+  }
+  if (archetype) {
+    if (archetype === 'avian' || archetype === 'avian_winged' || archetype === 'avian_percher_and_raptor') {
+      return _motionLibraryRuntime.cladeMap.get('poultry_waterfowl_songbird') || null;
+    }
+    if (archetype === 'winged_drake' || archetype === 'draconic_winged_apex') {
+      return _motionLibraryRuntime.cladeMap.get('dragon') || null;
+    }
+    if (archetype === 'slime_elemental' || archetype === 'floating_ethereal' || archetype === 'amorphous_slime') {
+      return _motionLibraryRuntime.cladeMap.get('amorphous_slime_elemental') || null;
+    }
+    if (archetype === 'aquatic' || archetype === 'aquatic_fish' || archetype === 'aquatic_swimmer') {
+      return _motionLibraryRuntime.cladeMap.get('aquatic_swimmer') || null;
+    }
+    if (archetype === 'arachnid' || archetype === 'crustacean_arachnid' || archetype === 'arachnid_multileg') {
+      return _motionLibraryRuntime.cladeMap.get('arachnid_insect') || null;
+    }
+    if (archetype === 'quadruped' || archetype === 'digitigrade_predator') {
+      return _motionLibraryRuntime.cladeMap.get('wolf_canid') || null;
+    }
+    if (archetype === 'ungulate_quadruped') {
+      return _motionLibraryRuntime.cladeMap.get('deer_cervid') || null;
+    }
+  }
+  return _motionLibraryRuntime.cladeMap.get('humanoid') || null;
+}
+
+export function isMotionLibraryActionAllowed(subject, actionKey) {
+  const mlClade = resolveMotionLibraryClade(subject);
+  if (!mlClade) return true;
+  const raw = normalizeToken(actionKey);
+  const canon = resolveCanonicalTemplateId(raw);
+  if (mlClade.hardBanSet.has(raw) || mlClade.hardBanSet.has(canon)) return false;
+  if (_motionLibraryRuntime?.templateMap?.has(canon) && mlClade.whitelistSet.size > 0) {
+    return mlClade.whitelistSet.has(canon);
+  }
+  return true;
+}
+
+function normalizeJointAliasKey(jointOrBone) {
+  const raw = String(jointOrBone || '').trim();
+  if (_motionLibraryRuntime?.jointAliasTable && Object.prototype.hasOwnProperty.call(_motionLibraryRuntime.jointAliasTable, raw)) {
+    return raw;
+  }
+  const low = raw.toLowerCase();
+  if (_motionLibraryRuntime?.jointAliasTable && Object.prototype.hasOwnProperty.call(_motionLibraryRuntime.jointAliasTable, low)) {
+    return low;
+  }
+  const map = {
+    chest: 'torso',
+    beak_lower: 'jaw',
+    ear_l: 'ear',
+    ear_r: 'ear',
+    arm_l_upper: 'arm_L',
+    'upperarm.l': 'arm_L',
+    arm_l: 'arm_L',
+    arm_r_upper: 'arm_R',
+    'upperarm.r': 'arm_R',
+    arm_r: 'arm_R',
+    arm_l_lower: 'forearm_L',
+    'forearm.l': 'forearm_L',
+    forearm_l: 'forearm_L',
+    arm_r_lower: 'forearm_R',
+    'forearm.r': 'forearm_R',
+    forearm_r: 'forearm_R',
+    leg_l_upper: 'leg_L',
+    'thigh.l': 'leg_L',
+    leg_l: 'leg_L',
+    leg_r_upper: 'leg_R',
+    'thigh.r': 'leg_R',
+    leg_r: 'leg_R',
+    leg_fl_upper: 'leg_FL',
+    leg_fl: 'leg_FL',
+    leg_fr_upper: 'leg_FR',
+    leg_fr: 'leg_FR',
+    leg_bl_upper: 'leg_BL',
+    leg_bl: 'leg_BL',
+    leg_br_upper: 'leg_BR',
+    leg_br: 'leg_BR',
+    leg_l_lower: 'knee_L',
+    leg_fl_lower: 'knee_L',
+    leg_bl_lower: 'knee_L',
+    'shin.l': 'knee_L',
+    knee_l: 'knee_L',
+    leg_r_lower: 'knee_R',
+    leg_fr_lower: 'knee_R',
+    leg_br_lower: 'knee_R',
+    'shin.r': 'knee_R',
+    knee_r: 'knee_R',
+    foot_l: 'foot_L',
+    'foot.l': 'foot_L',
+    foot_r: 'foot_R',
+    'foot.r': 'foot_R',
+    wing_l_shoulder: 'wing_L',
+    wing_l: 'wing_L',
+    wing_r_shoulder: 'wing_R',
+    wing_r: 'wing_R',
+    wing_l_inner: 'wing_elbow_L',
+    wing_l_elbow: 'wing_elbow_L',
+    wing_elbow_l: 'wing_elbow_L',
+    wing_r_inner: 'wing_elbow_R',
+    wing_r_elbow: 'wing_elbow_R',
+    wing_elbow_r: 'wing_elbow_R',
+    wing_l_wrist: 'wing_wrist_L',
+    wing_l_outer: 'wing_wrist_L',
+    wing_l_tip: 'wing_wrist_L',
+    wing_wrist_l: 'wing_wrist_L',
+    wing_r_wrist: 'wing_wrist_R',
+    wing_r_outer: 'wing_wrist_R',
+    wing_r_tip: 'wing_wrist_R',
+    wing_wrist_r: 'wing_wrist_R',
+    pincer_l: 'pincer_L',
+    pincer_r: 'pincer_R',
+    fin_l: 'fin_L',
+    fin_r: 'fin_R',
+  };
+  if (map[low]) return map[low];
+  if (low.startsWith('neck')) return 'neck';
+  if (low.startsWith('spine') || low.startsWith('segment_')) return 'spine';
+  if (low.startsWith('tail')) return 'tail_0';
+  if (low.startsWith('tentacle')) return 'tentacle_0';
+  return raw;
+}
+
+function resolveArchetypeBendSign(archetypeId, jointName = '') {
+  const aid = normalizeToken(archetypeId || '');
+  const ar = _motionLibraryRuntime?.archetypeMap?.get(aid);
+  if (ar) {
+    if (Number.isFinite(ar.bendSign)) return ar.bendSign >= 0 ? 1 : -1;
+    if (ar.bendSignByPair && typeof ar.bendSignByPair === 'object') {
+      const jl = String(jointName || '').toLowerCase();
+      if ((jl.includes('fl') || jl.includes('fr') || jl.includes('fore')) && Number.isFinite(ar.bendSignByPair.fore)) {
+        return ar.bendSignByPair.fore >= 0 ? 1 : -1;
+      }
+      if (Number.isFinite(ar.bendSignByPair.hind)) {
+        return ar.bendSignByPair.hind >= 0 ? 1 : -1;
+      }
+    }
+  }
+  if (aid === 'avian_percher_and_raptor' || aid === 'digitigrade_predator') return -1;
+  return 1;
+}
+
+function resolveRomLimit(jointOrBone, archetypeId = '', bendSignOverride = 0) {
+  if (!_motionLibraryRuntime || !_motionLibraryRuntime.romJoints) return null;
+  const aliasKey = normalizeJointAliasKey(jointOrBone);
+  const aliasInfo = _motionLibraryRuntime.jointAliasTable?.[aliasKey] || null;
+  let romKey = aliasInfo?.romKey || (_motionLibraryRuntime.romJoints[aliasKey] ? aliasKey : '');
+  if (!romKey || romKey === 'core') return null;
+  const side = String(aliasInfo?.side || 'C').toUpperCase();
+  const aid = normalizeToken(archetypeId || '');
+  if (aliasInfo?.digitigradeRomKey) {
+    const bsign = Math.abs(bendSignOverride) >= 0.5 ? bendSignOverride : resolveArchetypeBendSign(aid, jointOrBone);
+    if (bsign < 0) romKey = aliasInfo.digitigradeRomKey;
+  }
+  const baseLim = _motionLibraryRuntime.romJoints[romKey];
+  if (!baseLim) return null;
+  const ovLim = aid && _motionLibraryRuntime.romOverrides?.[aid]?.[romKey];
+  const merged = ovLim ? { ...baseLim, ...ovLim } : { ...baseLim };
+  if (ovLim && !Object.prototype.hasOwnProperty.call(ovLim, 'bend')) {
+    delete merged.bend;
+  }
+  return { ...merged, _romKey: romKey, _side: side };
+}
+
+export function clampMotionLibraryJointDeg(
+  jointOrBone,
+  rxDeg,
+  ryDeg,
+  rzDeg,
+  { archetypeId = '', isFlight = false, bendSign = 0 } = {}
+) {
+  const lim = resolveRomLimit(jointOrBone, archetypeId, bendSign);
+  if (!lim) return { rx: rxDeg, ry: ryDeg, rz: rzDeg };
+  let rx = rxDeg;
+  let ry = ryDeg;
+  let rz = rzDeg;
+  if (Array.isArray(lim.rx) && lim.rx.length >= 2) rx = clamp(rx, lim.rx[0], lim.rx[1]);
+  if (Array.isArray(lim.ry) && lim.ry.length >= 2) ry = clamp(ry, lim.ry[0], lim.ry[1]);
+
+  let rzRange = null;
+  if (lim._romKey === 'wing_wrist_outer') {
+    rzRange = isFlight ? lim.rz_flight : lim.rz_idle;
+  }
+  if (!rzRange) {
+    if (lim._side === 'L' && Array.isArray(lim.rz_L)) rzRange = lim.rz_L;
+    else if (lim._side === 'R' && Array.isArray(lim.rz_R)) rzRange = lim.rz_R;
+    else if (Array.isArray(lim.rz)) rzRange = lim.rz;
+  }
+  if (Array.isArray(rzRange) && rzRange.length >= 2) rz = clamp(rz, rzRange[0], rzRange[1]);
+
+  if (lim.unidirectionalLock === 'positive_only') {
+    if (lim._romKey === 'wing_elbow') rz = Math.max(0, rz);
+    else rx = Math.max(0, rx);
+  } else if (lim.unidirectionalLock === 'negative_only') {
+    if (lim._romKey === 'wing_elbow') rz = Math.min(0, rz);
+    else rx = Math.min(0, rx);
+  }
+
+  if (Number.isFinite(lim.bend) && lim.bend > 0 && lim.bend < 90) {
+    const mag = Math.hypot(rx, ry);
+    if (mag > lim.bend) {
+      const sc = lim.bend / mag;
+      rx *= sc;
+      ry *= sc;
+    }
+  }
+  return { rx, ry, rz };
+}
+
+export function checkMotionLibraryRomViolations(
+  jointEulersDeg,
+  { archetypeId = '', isFlight = false, bendSign = 0, toleranceDeg = 0.05 } = {}
+) {
+  const violations = [];
+  if (!jointEulersDeg || typeof jointEulersDeg !== 'object') return violations;
+  for (const [jName, ang] of Object.entries(jointEulersDeg)) {
+    if (!ang || typeof ang !== 'object') continue;
+    const clamped = clampMotionLibraryJointDeg(jName, ang.rx || 0, ang.ry || 0, ang.rz || 0, {
+      archetypeId,
+      isFlight,
+      bendSign,
+    });
+    if (
+      Math.abs((ang.rx || 0) - clamped.rx) > toleranceDeg ||
+      Math.abs((ang.ry || 0) - clamped.ry) > toleranceDeg ||
+      Math.abs((ang.rz || 0) - clamped.rz) > toleranceDeg
+    ) {
+      violations.push({ joint: jName, actualDeg: ang, clampedDeg: clamped, archetypeId });
+    }
+  }
+  return violations;
+}
+
+function sampleKeyframeChannel(keyframes, u) {
+  if (!Array.isArray(keyframes) || keyframes.length === 0) return 0;
+  if (keyframes.length === 1 || u <= keyframes[0][0]) return Number(keyframes[0][1]) || 0;
+  const last = keyframes[keyframes.length - 1];
+  if (u >= last[0]) return Number(last[1]) || 0;
+  for (let i = 0; i < keyframes.length - 1; i += 1) {
+    const p0 = keyframes[i];
+    const p1 = keyframes[i + 1];
+    if (u >= p0[0] && u <= p1[0]) {
+      const span = p1[0] - p0[0];
+      if (span <= 1e-6) return Number(p1[1]) || 0;
+      const alpha = (u - p0[0]) / span;
+      return p0[1] + (p1[1] - p0[1]) * alpha;
+    }
+  }
+  return Number(last[1]) || 0;
+}
+
+export function evaluateMotionLibraryTemplate(
+  templateId,
+  timeSec = 0,
+  { archetypeId = '', bendSign = 0, intensity = 1.0, normalizedU = null } = {}
+) {
+  const tpl = getMotionLibraryTemplate(templateId);
+  if (!tpl || !tpl.channels || typeof tpl.channels !== 'object') return null;
+  const tid = normalizeToken(tpl.id || templateId);
+  const dur = Math.max(0.1, Number(tpl.durationSec) || 1.2);
+  const u =
+    Number.isFinite(normalizedU)
+      ? clamp(normalizedU, 0, 1)
+      : tpl.loop !== false
+        ? (((timeSec / dur) % 1) + 1) % 1
+        : clamp(timeSec / dur, 0, 1);
+  const inten = clamp(Number.isFinite(intensity) ? intensity : 1.0, 0.05, 1.5);
+  const aid = normalizeToken(archetypeId || (Array.isArray(tpl.archetypes) ? tpl.archetypes[0] : '') || 'agile_biped');
+  const isFlight = MOTION_LIBRARY_FLIGHT_TEMPLATES.has(tid);
+  const deg2rad = Math.PI / 180;
+
+  const jointEulersDeg = {};
+  const jointEulersRad = {};
+  const jointTranslations = {};
+  const jointScales = {};
+
+  for (const [jName, ch] of Object.entries(tpl.channels)) {
+    if (!ch || typeof ch !== 'object') continue;
+    let rx = ch.rx ? sampleKeyframeChannel(ch.rx, u) * inten : 0;
+    const ry = ch.ry ? sampleKeyframeChannel(ch.ry, u) * inten : 0;
+    const rz = ch.rz ? sampleKeyframeChannel(ch.rz, u) * inten : 0;
+    let bsign = bendSign;
+    if (jName === 'knee_L' || jName === 'knee_R') {
+      if (Math.abs(bsign) < 0.5) bsign = resolveArchetypeBendSign(aid, jName);
+      rx = bsign * Math.abs(rx);
+    }
+    const clamped = clampMotionLibraryJointDeg(jName, rx, ry, rz, {
+      archetypeId: aid,
+      isFlight,
+      bendSign: bsign,
+    });
+    jointEulersDeg[jName] = clamped;
+    jointEulersRad[jName] = {
+      rx: clamped.rx * deg2rad,
+      ry: clamped.ry * deg2rad,
+      rz: clamped.rz * deg2rad,
+    };
+    if (ch.tx || ch.ty || ch.tz) {
+      jointTranslations[jName] = {
+        tx: ch.tx ? sampleKeyframeChannel(ch.tx, u) * inten : 0,
+        ty: ch.ty ? sampleKeyframeChannel(ch.ty, u) * inten : 0,
+        tz: ch.tz ? sampleKeyframeChannel(ch.tz, u) * inten : 0,
+      };
+    }
+    if (ch.sx || ch.sy || ch.sz) {
+      jointScales[jName] = {
+        sx: ch.sx ? sampleKeyframeChannel(ch.sx, u) : 1,
+        sy: ch.sy ? sampleKeyframeChannel(ch.sy, u) : 1,
+        sz: ch.sz ? sampleKeyframeChannel(ch.sz, u) : 1,
+      };
+    }
+  }
+
+  const romViolations = checkMotionLibraryRomViolations(jointEulersDeg, {
+    archetypeId: aid,
+    isFlight,
+    bendSign,
+  });
+
+  return {
+    templateId: tid,
+    u,
+    durationSec: dur,
+    loop: tpl.loop !== false,
+    archetypeId: aid,
+    jointEulersDeg,
+    jointEulersRad,
+    jointTranslations,
+    jointScales,
+    romViolations,
   };
 }
 
 /**
- * Gracefully loads pure-data `data/motion_library/{taxonomy_4d,templates_72}.json` when present.
- * Works safely in both browser (`fetch`) and Node (`node:fs/promises`) without throwing if absent.
+ * Loads pure-data `data/motion_library/{archetypes_10,clade_dignity_matrix_26,motion_templates_72,rom_constraints}.json`
+ * (with secondary legacy filename fallback only if primary files are absent).
+ * Works safely in both browser (`fetch` on Vite/GitHub Pages) and Node (`fs.readFileSync`).
  */
-export async function loadMotionLibraryRules(basePath = 'data/motion_library') {
-  const cleanBase = String(basePath || 'data/motion_library').replace(/\/+$/, '');
+export async function loadMotionLibraryRules(basePath = './data/motion_library') {
+  const cleanBase = String(basePath || './data/motion_library').replace(/\/+$/, '');
+  const isDefaultBase = cleanBase === './data/motion_library' || cleanBase === 'data/motion_library';
+  const isNode = typeof process !== 'undefined' && Boolean(process.versions?.node) && !/^https?:\/\//.test(cleanBase);
+
+  let fsMod = null;
+  let pathMod = null;
+  if (isNode) {
+    [fsMod, pathMod] = await Promise.all([import('node:fs'), import('node:path')]);
+  }
+
   const tryReadJson = async (relName) => {
-    if (typeof process !== 'undefined' && process.versions?.node && !/^https?:\/\//.test(cleanBase)) {
-      try {
-        const fsMod = await import('node:fs/promises');
-        const pathMod = await import('node:path');
-        const full = pathMod.resolve(cleanBase, relName);
-        const text = await fsMod.readFile(full, 'utf8');
-        return JSON.parse(text);
-      } catch {
-        return null;
+    if (isNode && fsMod && pathMod) {
+      const candidateBases = isDefaultBase ? [cleanBase, 'public/data/motion_library'] : [cleanBase];
+      for (let i = 0; i < candidateBases.length; i += 1) {
+        try {
+          const full = pathMod.resolve(candidateBases[i], relName);
+          if (!fsMod.existsSync(full)) continue;
+          const text = fsMod.readFileSync(full, 'utf8');
+          return JSON.parse(text);
+        } catch {
+          // Try next candidate
+        }
       }
+      return null;
     }
     if (typeof fetch === 'function') {
       try {
@@ -1531,18 +2382,53 @@ export async function loadMotionLibraryRules(basePath = 'data/motion_library') {
     return null;
   };
 
-  const [taxonomy, templates] = await Promise.all([
-    tryReadJson('taxonomy_4d.json'),
-    tryReadJson('templates_72.json'),
+  let [archetypes, cladeDignityMatrix, templates, romConstraints] = await Promise.all([
+    tryReadJson('archetypes_10.json'),
+    tryReadJson('clade_dignity_matrix_26.json'),
+    tryReadJson('motion_templates_72.json'),
+    tryReadJson('rom_constraints.json'),
   ]);
-  if (!taxonomy && !templates) {
-    return { loaded: false, source: 'builtin', cladeOverrides: 0, dignityRules: 0, templates: 0 };
+
+  if (!archetypes && !cladeDignityMatrix && !templates && !romConstraints) {
+    // Secondary fallback to legacy filenames only when Wave-7 files are absent
+    const [legacyTax, legacyTpl, legacyRom, legacyArch] = await Promise.all([
+      tryReadJson('taxonomy_4d.json'),
+      tryReadJson('templates_72.json'),
+      tryReadJson('rom_limits.json'),
+      tryReadJson('archetypes.json'),
+    ]);
+    if (!legacyTax && !legacyTpl && !legacyRom && !legacyArch) {
+      return {
+        loaded: false,
+        usingBuiltinFallback: true,
+        source: 'builtin',
+        cladeOverrides: 0,
+        dignityRules: 0,
+        templates: 0,
+        clades: 0,
+        archetypes: 0,
+        romJoints: 0,
+      };
+    }
+    cladeDignityMatrix = legacyTax || {};
+    templates = legacyTpl || {};
+    romConstraints = legacyRom || {};
+    archetypes = legacyArch || {};
   }
+
   return registerMotionLibraryData({
     source: cleanBase,
-    taxonomy: taxonomy || {},
+    archetypes: archetypes || {},
+    cladeDignityMatrix: cladeDignityMatrix || {},
+    taxonomy: cladeDignityMatrix || {},
     templates: templates || {},
+    romConstraints: romConstraints || {},
   });
+}
+
+// Auto-load the 4 Wave-7 JSON files in browser Showcase (Vite / GitHub Pages) without mutating Node test cold-start.
+if (typeof window !== 'undefined' && typeof fetch === 'function') {
+  void loadMotionLibraryRules('./data/motion_library');
 }
 
 function deterministicHash(str) {
@@ -1556,7 +2442,10 @@ function deterministicHash(str) {
 }
 
 export function isExtendedEmergentKey(key) {
-  return Boolean(typeof key === 'string' && Object.prototype.hasOwnProperty.call(CUE_SPEC_REGISTRY, key));
+  if (typeof key !== 'string') return false;
+  if (Object.prototype.hasOwnProperty.call(CUE_SPEC_REGISTRY, key)) return true;
+  if (_motionLibraryRuntime?.templateMap?.has(normalizeToken(key))) return true;
+  return false;
 }
 
 /**
@@ -1633,11 +2522,20 @@ export function resolveCreatureDignity(subject) {
   return 'WildPredator';
 }
 
-function isActionForbiddenForClade(clade, actionKey) {
+function isActionForbiddenForClade(clade, actionKey, subject = null) {
+  const raw = normalizeToken(actionKey);
+  const canon = resolveCanonicalTemplateId(raw);
   const builtin = CLADE_DIGNITY_FORBIDDEN[clade];
-  if (builtin && builtin.has(actionKey)) return true;
-  if (_motionLibraryRuntime && _motionLibraryRuntime.forbiddenByClade.has(clade)) {
-    if (_motionLibraryRuntime.forbiddenByClade.get(clade).has(actionKey)) return true;
+  if (builtin && (builtin.has(actionKey) || builtin.has(raw))) return true;
+  if (_motionLibraryRuntime) {
+    if (_motionLibraryRuntime.forbiddenByClade.has(clade)) {
+      const fset = _motionLibraryRuntime.forbiddenByClade.get(clade);
+      if (fset.has(raw) || fset.has(canon)) return true;
+    }
+    const mlClade = subject ? resolveMotionLibraryClade(subject) : resolveMotionLibraryClade(clade);
+    if (mlClade && (mlClade.hardBanSet.has(raw) || mlClade.hardBanSet.has(canon))) {
+      return true;
+    }
   }
   return false;
 }
@@ -1707,7 +2605,7 @@ export function getEligibleExtendedActions(subject, existingKeys = []) {
   const out = [];
   for (let i = 0; i < EXTENDED_EMERGENT_ACTIONS.length; i += 1) {
     const spec = EXTENDED_EMERGENT_ACTIONS[i];
-    if (isActionForbiddenForClade(clade, spec.key)) continue;
+    if (isActionForbiddenForClade(clade, spec.key, subject)) continue;
     if (rank >= spec.minTier && !existing.has(spec.key)) {
       out.push(spec);
     }
@@ -1718,20 +2616,24 @@ export function getEligibleExtendedActions(subject, existingKeys = []) {
 /**
  * Resolves the full clade-specific life, social, and combat action list plus
  * curated legacy clip overrides for StageActionBar in `asset-viewer.html`.
+ * When Wave-7 `clade_dignity_matrix_26.json` + `motion_templates_72.json` are
+ * loaded, enforces hardBan gating and appends clade-whitelisted canonical actions.
  */
 export function getCladeShowcaseActions(subject, existingKeys = []) {
   const clade = resolveCreatureClade(subject);
+  const mlClade = resolveMotionLibraryClade(subject);
   const tier = resolveFamilyIntelligenceTier(subject);
   const rank = INTELLIGENCE_TIERS[tier] ?? 0;
   const cfg = CLADE_ACTION_CATALOG[clade] || CLADE_ACTION_CATALOG.humanoid;
   const existing = new Set(Array.isArray(existingKeys) ? existingKeys : []);
   const seen = new Set();
   const actions = [];
+  const canonicalActions = [];
 
   for (let i = 0; i < cfg.actions.length; i += 1) {
     const key = cfg.actions[i];
     if (seen.has(key) || existing.has(key)) continue;
-    if (isActionForbiddenForClade(clade, key)) continue;
+    if (isActionForbiddenForClade(clade, key, subject)) continue;
     const baseSpec = CUE_SPEC_REGISTRY[key];
     if (!baseSpec) continue;
     if (rank < baseSpec.minTier) continue;
@@ -1744,11 +2646,38 @@ export function getCladeShowcaseActions(subject, existingKeys = []) {
     );
   }
 
+  if (mlClade && _motionLibraryRuntime?.templateMap?.size > 0) {
+    for (let i = 0; i < mlClade.whitelist.length; i += 1) {
+      const tplId = mlClade.whitelist[i];
+      if (mlClade.hardBanSet.has(tplId)) continue;
+      const tpl = _motionLibraryRuntime.templateMap.get(tplId);
+      if (!tpl) continue;
+      const spec = Object.freeze({
+        key: tplId,
+        templateId: tplId,
+        label: MOTION_LIBRARY_TEMPLATE_LABELS[tplId] || tplId,
+        category: mapTemplateCategoryToShowcaseCategory(tpl.category),
+        minTier: INTELLIGENCE_TIERS.Instinct,
+        loopMode: tpl.loop === false ? 'once' : 'loop',
+        freq: +(Math.PI * 2 / Math.max(0.2, Number(tpl.durationSec) || 1.2)).toFixed(4),
+        durationSec: Number(tpl.durationSec) || 1.2,
+        fromMotionLibrary: true,
+        dignityTier: mlClade.dignityTier,
+        archetype: mlClade.archetype,
+      });
+      canonicalActions.push(spec);
+      if (!seen.has(tplId) && !existing.has(tplId)) {
+        seen.add(tplId);
+        actions.push(spec);
+      }
+    }
+  }
+
   const overrides = new Map();
   if (cfg.curatedOverrides) {
     const entries = Object.entries(cfg.curatedOverrides);
     for (let i = 0; i < entries.length; i += 1) {
-      if (!isActionForbiddenForClade(clade, entries[i][1])) {
+      if (!isActionForbiddenForClade(clade, entries[i][1], subject)) {
         overrides.set(entries[i][0], entries[i][1]);
       }
     }
@@ -1756,10 +2685,14 @@ export function getCladeShowcaseActions(subject, existingKeys = []) {
 
   return {
     clade,
-    dignity: resolveCreatureDignity(subject),
+    dignity: mlClade ? mlClade.dignityTier : resolveCreatureDignity(subject),
     tier,
     actions,
+    canonicalActions,
     overrides,
+    motionLibraryClade: mlClade ? mlClade.id : null,
+    motionLibraryArchetype: mlClade ? mlClade.archetype : null,
+    usingBuiltinFallback: !Boolean(_motionLibraryRuntime),
   };
 }
 
@@ -1770,6 +2703,30 @@ export function getCladeShowcaseActions(subject, existingKeys = []) {
 export function getCueTiming(cueKey, massScale = 1.0) {
   const spec = CUE_SPEC_REGISTRY[cueKey];
   if (!spec) {
+    const tpl = getMotionLibraryTemplate(cueKey);
+    if (tpl) {
+      const m = clamp(Number.isFinite(massScale) ? massScale : 1.0, 0.55, 2.0);
+      const dur = Math.max(0.2, Number(tpl.durationSec) || 1.2);
+      const isCombat = tpl.category === 'combat_impact';
+      if (isCombat) {
+        const timeFactor = clamp(0.75 + 0.25 * m, 0.85, 1.32);
+        const cycleSec = +(dur * timeFactor).toFixed(4);
+        return {
+          windupSec: +(cycleSec * 0.36).toFixed(4),
+          strikeSec: +(cycleSec * 0.22).toFixed(4),
+          recoverySec: +(cycleSec * 0.42).toFixed(4),
+          cycleSec,
+          freq: +(Math.PI * 2 / cycleSec).toFixed(4),
+        };
+      }
+      return {
+        windupSec: 0,
+        strikeSec: 0,
+        recoverySec: 0,
+        cycleSec: +dur.toFixed(4),
+        freq: +(Math.PI * 2 / dur).toFixed(4),
+      };
+    }
     return { windupSec: 0, strikeSec: 0, recoverySec: 0, cycleSec: 1.0, freq: 2.0 };
   }
   const m = clamp(Number.isFinite(massScale) ? massScale : 1.0, 0.55, 2.0);
@@ -2235,7 +3192,13 @@ export class ShowcaseAnatomicalStabilizer {
       }
     }
 
-    // 2. Enforce anatomical joint bend polarity & grounded bird wing-wrist clamp
+    const mlClade = resolveMotionLibraryClade(this.subject);
+    const mlArchId = mlClade?.archetype || (this.isAvian ? 'avian_percher_and_raptor' : '');
+    const isFlight = MOTION_LIBRARY_FLIGHT_TEMPLATES.has(key);
+    const rad2deg = 180 / Math.PI;
+    const deg2rad = Math.PI / 180;
+
+    // 2. Enforce anatomical joint bend polarity, Wave-7 ROM clamping, & grounded bird wing-wrist clamp
     for (let i = 0; i < this.bones.length; i += 1) {
       const rec = this.bones[i];
 
@@ -2284,6 +3247,29 @@ export class ShowcaseAnatomicalStabilizer {
 
         if (rx !== rawRx) {
           rec.node.rotation.set(rx, this._tmpEuler.y, this._tmpEuler.z);
+        }
+      }
+
+      if (_motionLibraryRuntime?.romJoints && Object.keys(_motionLibraryRuntime.romJoints).length > 0) {
+        this._tmpEuler.setFromQuaternion(rec.node.quaternion, 'XYZ');
+        const dRxDeg = (this._tmpEuler.x - rec.restEuler.x) * rad2deg;
+        const dRyDeg = (this._tmpEuler.y - rec.restEuler.y) * rad2deg;
+        const dRzDeg = (this._tmpEuler.z - rec.restEuler.z) * rad2deg;
+        const clampedDeg = clampMotionLibraryJointDeg(rec.name, dRxDeg, dRyDeg, dRzDeg, {
+          archetypeId: mlArchId,
+          isFlight,
+          bendSign: rec.bendSign,
+        });
+        if (
+          Math.abs(clampedDeg.rx - dRxDeg) > 0.01 ||
+          Math.abs(clampedDeg.ry - dRyDeg) > 0.01 ||
+          Math.abs(clampedDeg.rz - dRzDeg) > 0.01
+        ) {
+          rec.node.rotation.set(
+            rec.restEuler.x + clampedDeg.rx * deg2rad,
+            rec.restEuler.y + clampedDeg.ry * deg2rad,
+            rec.restEuler.z + clampedDeg.rz * deg2rad
+          );
         }
       }
 
@@ -2475,6 +3461,7 @@ export class ExtendedCreatureCueDriver {
     this.bones = {
       root: null,
       pelvis: null,
+      spine: null,
       torso: null,
       core: null,
       crest: null,
@@ -2500,12 +3487,19 @@ export class ExtendedCreatureCueDriver {
       legLL: null,
       legRU: null,
       legRL: null,
+      footL: null,
+      footR: null,
+      pincerL: null,
+      pincerR: null,
+      finL: null,
+      finR: null,
       arachnidL: [],
       arachnidR: [],
       tails: [],
       wingL: { shoulder: null, inner: null, wrist: null, tip: null, extra: [] },
       wingR: { shoulder: null, inner: null, wrist: null, tip: null, extra: [] },
     };
+    this._lastTemplateSample = null;
     this.wingBindFolded = false;
     this._deltaEuler = new THREE.Euler(0, 0, 0, 'XYZ');
     this._deltaQuat = new THREE.Quaternion();
@@ -2525,12 +3519,13 @@ export class ExtendedCreatureCueDriver {
       const n = String(node.name || '').toLowerCase();
       if (n === 'root' && !this.bones.root) this.bones.root = node;
       else if ((n === 'pelvis' || n === 'hips') && !this.bones.pelvis) this.bones.pelvis = node;
-      else if ((n === 'torso' || n === 'spine' || n === 'chest') && !this.bones.torso) this.bones.torso = node;
+      else if (n === 'spine' && !this.bones.spine) this.bones.spine = node;
+      else if ((n === 'torso' || n === 'chest') && !this.bones.torso) this.bones.torso = node;
       else if (n === 'core' && !this.bones.core) this.bones.core = node;
       else if (n === 'crest' && !this.bones.crest) this.bones.crest = node;
       else if (n === 'neck' || n.indexOf('neck_') === 0) this.bones.necks.push(node);
       else if ((n === 'head' || n === 'head_0') && !this.bones.head) this.bones.head = node;
-      else if (n === 'jaw' && !this.bones.jaw) this.bones.jaw = node;
+      else if ((n === 'jaw' || n === 'beak_lower') && !this.bones.jaw) this.bones.jaw = node;
       else if (n === 'vocal_sac' && !this.bones.vocalSac) this.bones.vocalSac = node;
       else if (n === 'ear_l' || n === 'earl') this.bones.earL = node;
       else if (n === 'ear_r' || n === 'earr') this.bones.earR = node;
@@ -2550,6 +3545,12 @@ export class ExtendedCreatureCueDriver {
       else if (n === 'leg_l_lower' || n === 'shin.l') this.bones.legLL = node;
       else if (n === 'leg_r_upper' || n === 'thigh.r' || n === 'leg_r') this.bones.legRU = node;
       else if (n === 'leg_r_lower' || n === 'shin.r') this.bones.legRL = node;
+      else if (n === 'foot_l' || n === 'foot.l') this.bones.footL = node;
+      else if (n === 'foot_r' || n === 'foot.r') this.bones.footR = node;
+      else if (n === 'pincer_l') this.bones.pincerL = node;
+      else if (n === 'pincer_r') this.bones.pincerR = node;
+      else if (n === 'fin_l') this.bones.finL = node;
+      else if (n === 'fin_r') this.bones.finR = node;
       else if (n === 'tail' || n.indexOf('tail_') === 0) this.bones.tails.push(node);
       else if (n.indexOf('wing_l') === 0 || n === 'wingl') {
         if (n.indexOf('shoulder') >= 0 || n === 'wingl') this.bones.wingL.shoulder = node;
@@ -2591,6 +3592,9 @@ export class ExtendedCreatureCueDriver {
       }
     });
 
+    if (!this.bones.torso && this.bones.spine) {
+      this.bones.torso = this.bones.spine;
+    }
     this.bones.arachnidL = Array.from(arachL.values()).sort((a, b) => a.index - b.index);
     this.bones.arachnidR = Array.from(arachR.values()).sort((a, b) => a.index - b.index);
     this.wingBindFolded = wingSamples > 0 && wingAxisZ > wingAxisX * 1.15;
@@ -2675,7 +3679,156 @@ export class ExtendedCreatureCueDriver {
     }
   }
 
+  getLastTemplateSample() {
+    return this._lastTemplateSample;
+  }
+
+  _applyMotionLibraryTemplate(templateKey, timeSec = 0) {
+    const mlClade = resolveMotionLibraryClade(this.subject);
+    if (mlClade && mlClade.hardBanSet.has(normalizeToken(templateKey))) {
+      return false;
+    }
+    const aid = mlClade?.archetype || (this.isAvian ? 'avian_percher_and_raptor' : '');
+    const bsign = this.isAvian ? -1 : resolveArchetypeBendSign(aid);
+    const sample = evaluateMotionLibraryTemplate(templateKey, timeSec, {
+      archetypeId: aid,
+      bendSign: bsign,
+      intensity: 1.0,
+    });
+    if (!sample) return false;
+    if (this.crossfader) {
+      this.crossfader.restoreRestPose();
+    }
+    this._lastTemplateSample = sample;
+
+    const r = sample.jointEulersRad;
+    const tr = sample.jointTranslations;
+    const sc = sample.jointScales;
+    const H = this.bodyHeightM;
+    const baseNode = this.bones.pelvis || this.bones.torso || this.bones.root;
+
+    if (baseNode && tr.pelvis) {
+      const clampedDy = Math.max(-0.175 * H, tr.pelvis.ty || 0);
+      this._positionOffset(baseNode, tr.pelvis.tx || 0, clampedDy, tr.pelvis.tz || 0);
+    }
+    if (baseNode && r.pelvis) {
+      this._rotateOffset(baseNode, r.pelvis.rx, r.pelvis.ry, r.pelvis.rz);
+    }
+    if (this.bones.spine && r.spine) {
+      this._rotateOffset(this.bones.spine, r.spine.rx, r.spine.ry, r.spine.rz);
+    }
+    const torsoNode = this.bones.torso || (!this.bones.spine ? null : this.bones.spine);
+    if (torsoNode && r.torso) {
+      if (torsoNode === baseNode && r.pelvis) {
+        this._rotateOffset(torsoNode, r.pelvis.rx + r.torso.rx, r.pelvis.ry + r.torso.ry, r.pelvis.rz + r.torso.rz);
+      } else {
+        this._rotateOffset(torsoNode, r.torso.rx, r.torso.ry, r.torso.rz);
+      }
+    }
+    if (r.neck && this.bones.necks.length > 0) {
+      const invN = 1 / this.bones.necks.length;
+      for (let i = 0; i < this.bones.necks.length; i += 1) {
+        this._rotateOffset(this.bones.necks[i], r.neck.rx * invN, r.neck.ry * invN, r.neck.rz * invN);
+      }
+    }
+    if (this.bones.head && (r.head || (r.neck && this.bones.necks.length === 0))) {
+      const hx = (r.head?.rx || 0) + (this.bones.necks.length === 0 ? (r.neck?.rx || 0) * 0.5 : 0);
+      const hy = (r.head?.ry || 0) + (this.bones.necks.length === 0 ? (r.neck?.ry || 0) * 0.5 : 0);
+      const hz = (r.head?.rz || 0) + (this.bones.necks.length === 0 ? (r.neck?.rz || 0) * 0.5 : 0);
+      this._rotateOffset(this.bones.head, hx, hy, hz);
+    }
+    if (this.bones.jaw && r.jaw) {
+      this._rotateOffset(this.bones.jaw, r.jaw.rx, r.jaw.ry, r.jaw.rz);
+    }
+    if (r.ear) {
+      if (this.bones.earL) this._rotateOffset(this.bones.earL, r.ear.rx, r.ear.ry, r.ear.rz);
+      if (this.bones.earR) this._rotateOffset(this.bones.earR, r.ear.rx, -r.ear.ry, -r.ear.rz);
+    }
+
+    const armLRot = r.arm_L || r.pincer_L || r.fin_L;
+    const armRRot = r.arm_R || r.pincer_R || r.fin_R;
+    if (this.bones.armLU && armLRot) this._rotateOffset(this.bones.armLU, armLRot.rx, armLRot.ry, armLRot.rz);
+    if (this.bones.armRU && armRRot) this._rotateOffset(this.bones.armRU, armRRot.rx, armRRot.ry, armRRot.rz);
+    if (this.bones.armLL && r.forearm_L) this._rotateOffset(this.bones.armLL, r.forearm_L.rx, r.forearm_L.ry, r.forearm_L.rz);
+    if (this.bones.armRL && r.forearm_R) this._rotateOffset(this.bones.armRL, r.forearm_R.rx, r.forearm_R.ry, r.forearm_R.rz);
+    if (this.bones.pincerL && r.pincer_L) this._rotateOffset(this.bones.pincerL, r.pincer_L.rx, r.pincer_L.ry, r.pincer_L.rz);
+    if (this.bones.pincerR && r.pincer_R) this._rotateOffset(this.bones.pincerR, r.pincer_R.rx, r.pincer_R.ry, r.pincer_R.rz);
+    if (this.bones.finL && r.fin_L) this._rotateOffset(this.bones.finL, r.fin_L.rx, r.fin_L.ry, r.fin_L.rz);
+    if (this.bones.finR && r.fin_R) this._rotateOffset(this.bones.finR, r.fin_R.rx, r.fin_R.ry, r.fin_R.rz);
+
+    if (this.bones.legLU && r.leg_L) this._rotateOffset(this.bones.legLU, r.leg_L.rx, r.leg_L.ry, r.leg_L.rz);
+    if (this.bones.legRU && r.leg_R) this._rotateOffset(this.bones.legRU, r.leg_R.rx, r.leg_R.ry, r.leg_R.rz);
+    if (this.bones.legLL && r.knee_L) this._rotateOffset(this.bones.legLL, r.knee_L.rx, r.knee_L.ry, r.knee_L.rz);
+    if (this.bones.legRL && r.knee_R) this._rotateOffset(this.bones.legRL, r.knee_R.rx, r.knee_R.ry, r.knee_R.rz);
+    if (this.bones.footL && r.foot_L) this._rotateOffset(this.bones.footL, r.foot_L.rx, r.foot_L.ry, r.foot_L.rz);
+    if (this.bones.footR && r.foot_R) this._rotateOffset(this.bones.footR, r.foot_R.rx, r.foot_R.ry, r.foot_R.rz);
+
+    const flRot = r.leg_FL || r.leg_L;
+    const frRot = r.leg_FR || r.leg_R;
+    const blRot = r.leg_BL || r.leg_L;
+    const brRot = r.leg_BR || r.leg_R;
+    if (this.bones.legFL && flRot) this._rotateOffset(this.bones.legFL, flRot.rx, flRot.ry, flRot.rz);
+    if (this.bones.legFR && frRot) this._rotateOffset(this.bones.legFR, frRot.rx, frRot.ry, frRot.rz);
+    if (this.bones.legBL && blRot) this._rotateOffset(this.bones.legBL, blRot.rx, blRot.ry, blRot.rz);
+    if (this.bones.legBR && brRot) this._rotateOffset(this.bones.legBR, brRot.rx, brRot.ry, brRot.rz);
+    if (this.bones.legFLL && r.knee_L) this._rotateOffset(this.bones.legFLL, Math.abs(r.knee_L.rx), 0, 0);
+    if (this.bones.legFRL && r.knee_R) this._rotateOffset(this.bones.legFRL, Math.abs(r.knee_R.rx), 0, 0);
+    if (this.bones.legBLL && r.knee_L) this._rotateOffset(this.bones.legBLL, -Math.abs(r.knee_L.rx), 0, 0);
+    if (this.bones.legBRL && r.knee_R) this._rotateOffset(this.bones.legBRL, -Math.abs(r.knee_R.rx), 0, 0);
+
+    if (r.wing_L || r.wing_elbow_L || r.wing_wrist_L) {
+      this._applyWingChain(this.bones.wingL, -1, {
+        shoulderRx: r.wing_L?.rx || 0,
+        shoulderRy: r.wing_L?.ry || 0,
+        shoulderRz: r.wing_L?.rz || 0,
+        innerRz: r.wing_elbow_L?.rz ?? (r.wing_L?.rz || 0) * 0.45,
+        innerRy: r.wing_elbow_L?.ry || 0,
+        wristRz: r.wing_wrist_L?.rz ?? (r.wing_L?.rz || 0) * 0.25,
+        tipRz: (r.wing_wrist_L?.rz ?? 0) * 0.5,
+      });
+    }
+    if (r.wing_R || r.wing_elbow_R || r.wing_wrist_R) {
+      this._applyWingChain(this.bones.wingR, 1, {
+        shoulderRx: r.wing_R?.rx || 0,
+        shoulderRy: r.wing_R?.ry || 0,
+        shoulderRz: r.wing_R?.rz || 0,
+        innerRz: r.wing_elbow_R?.rz ?? (r.wing_R?.rz || 0) * 0.45,
+        innerRy: r.wing_elbow_R?.ry || 0,
+        wristRz: r.wing_wrist_R?.rz ?? (r.wing_R?.rz || 0) * 0.25,
+        tipRz: (r.wing_wrist_R?.rz ?? 0) * 0.5,
+      });
+    }
+
+    for (let i = 0; i < this.bones.tails.length; i += 1) {
+      const trRot = r[`tail_${i}`] || (i > 0 ? r.tail_1 || r.tail_0 : r.tail_0);
+      if (trRot) {
+        this._rotateOffset(this.bones.tails[i], trRot.rx, trRot.ry, trRot.rz);
+      }
+    }
+
+    if (this.bones.core) {
+      if (tr.core) this._positionOffset(this.bones.core, tr.core.tx || 0, tr.core.ty || 0, tr.core.tz || 0);
+      if (r.core) this._rotateOffset(this.bones.core, r.core.rx, r.core.ry, r.core.rz);
+      if (sc.core) this._scaleMultiply(this.bones.core, sc.core.sx, sc.core.sy, sc.core.sz);
+    } else if (torsoNode && sc.core) {
+      this._scaleMultiply(torsoNode, sc.core.sx, sc.core.sy, sc.core.sz);
+    }
+
+    return true;
+  }
+
   apply(cueKey, timeSec = 0) {
+    this._lastTemplateSample = null;
+    if (_motionLibraryRuntime?.templateMap?.has(normalizeToken(cueKey))) {
+      return this._applyMotionLibraryTemplate(cueKey, timeSec);
+    }
+    const mlClade = resolveMotionLibraryClade(this.subject);
+    if (mlClade && MOTION_LIBRARY_STRICT_DIGNITY_TIERS.has(mlClade.dignityTier)) {
+      const canon = resolveCanonicalTemplateId(cueKey);
+      if (mlClade.hardBanSet.has(normalizeToken(cueKey)) || mlClade.hardBanSet.has(canon)) {
+        return false;
+      }
+    }
     const spec = CUE_SPEC_REGISTRY[cueKey];
     if (!spec) return false;
     if (this.crossfader) {

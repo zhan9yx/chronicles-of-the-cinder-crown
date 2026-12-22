@@ -1,0 +1,1207 @@
+{
+  "schemaVersion": 1,
+  "libraryId": "chronicles_of_the_cinder_crown_clade_dignity_matrix",
+  "wave": "S4W7-P1-01",
+  "engineNeutral": true,
+  "canonicalTemplateCount": 72,
+  "canonicalTemplateIds": [
+    "idle_alert",
+    "idle_heavy_breathe",
+    "walk_cycle",
+    "trot_diagonal",
+    "run_sprint",
+    "gallop_bound",
+    "prowl_stalk",
+    "backstep_guard",
+    "heavy_stomp_march",
+    "avian_hop_stride",
+    "lateral_scuttle",
+    "serpentine_slither",
+    "swim_cruise",
+    "swim_burst_dart",
+    "takeoff_thrust",
+    "fly_flap",
+    "fly_glide",
+    "land_flare",
+    "slash_horizontal",
+    "overhead_heavy_smash",
+    "nimble_double_stab",
+    "canid_lunge_bite",
+    "feline_pounce_rake",
+    "tusk_gore_upward",
+    "antler_clash_charge",
+    "bear_standing_maul",
+    "tail_whip_sweep",
+    "draconic_breath_charge",
+    "draconic_crush_stomp",
+    "raptor_talon_dive",
+    "tongue_snap_lunge",
+    "pincer_clamp_snap",
+    "root_tendril_slam",
+    "seismic_golem_slam",
+    "hit_flinch_recoil",
+    "stagger_death_collapse",
+    "graze_head_low",
+    "grazing_alert_snap",
+    "ruminate_cud_chew",
+    "forage_snout_root",
+    "drink_lap_water",
+    "preen_wing_feather",
+    "groom_paw_lick",
+    "shake_water_burst",
+    "ear_flick_listen",
+    "upright_sniff_alert",
+    "nibble_hold_food",
+    "web_weave_abdomen",
+    "sand_burrow_settle",
+    "sun_bask_sprawl",
+    "curl_sleep_breath",
+    "head_tuck_perch_sleep",
+    "roost_fold_dragon",
+    "power_down_dormant",
+    "sit_haunch_rest",
+    "crouch_ambush_low",
+    "draconic_wing_mantle",
+    "draconic_smoke_exhale",
+    "draconic_neck_coil",
+    "soar_hover_intimidate",
+    "pack_howl_sky",
+    "chest_beat_roar",
+    "spore_shriek_pulse",
+    "core_hum_pulse",
+    "gear_vent_steam",
+    "horn_alarm_blow",
+    "fire_huddle_warm",
+    "bicker_quarrel_point",
+    "tantrum_stomp_flail",
+    "celebrate_camp_dance",
+    "stotting_flee_leap",
+    "cower_scurry_flee"
+  ],
+  "intelligenceTiers": [
+    "Instinct",
+    "Low",
+    "Medium",
+    "High"
+  ],
+  "intelligenceTierDefinitions": {
+    "Instinct": "Reactive stimulus-response behavior driven by survival, programming, or mindless compulsion; no complex planning or social play.",
+    "Low": "Basic learned habits, herd awareness, simple territory marking, and direct threat avoidance.",
+    "Medium": "Tactical pack coordination, tool or trap awareness, expressive vocalizations, and intentional social signaling.",
+    "High": "Sapient, strategic, and deliberate demeanor; maintains composure, speech or regal presence, and purposeful combat economy."
+  },
+  "dignityTiers": [
+    "ApexRegal",
+    "StoicConstruct",
+    "MindlessUndead",
+    "WildPredator",
+    "SkittishPrey",
+    "MischievousSocial"
+  ],
+  "dignityTierDefinitions": {
+    "ApexRegal": "Commanding, composed, high-status presence; never uses undignified flailing, frantic fleeing, or barnyard habits.",
+    "StoicConstruct": "Unblinking, mechanical, shelled, or elemental steadiness; no biological sleep breathing, bone rattling, tantrums, or panic.",
+    "MindlessUndead": "Relentless, emotionless animated remains; immune to panic, play, biological rest, and comedic antics.",
+    "WildPredator": "Focused, dangerous hunter bearing; expresses threat, stalk, and aggression rather than human dance or tantrums.",
+    "SkittishPrey": "Alert, cautious grazer or small fauna; favors vigilance, foraging, grazing, and rapid escape behaviors.",
+    "MischievousSocial": "Expressive, social humanoids and tricksters permitted camp celebrations; tantrum_stomp_flail remains restricted exclusively to goblin."
+  },
+  "disambiguationRules": [
+    {
+      "id": "rule_mandrake_not_drake",
+      "description": "mandrake MUST route to botanical_treant_mandrake and NEVER match drake (dragon).",
+      "sampleInputs": [
+        "mandrake",
+        "screaming_mandrake",
+        "monster_screaming_mandrake"
+      ],
+      "mustMatchClade": "botanical_treant_mandrake",
+      "mustNotMatchClades": [
+        "dragon",
+        "draconic_wyrm_serpent"
+      ],
+      "wordBoundaryRule": "dragon matchPatterns use token boundaries around drake; excludePatterns explicitly exclude mandrake."
+    },
+    {
+      "id": "rule_giant_crab_crustacean",
+      "description": "giant_crab MUST route to crustacean_crab and NEVER match skeleton_undead or arachnid_insect.",
+      "sampleInputs": [
+        "giant_crab",
+        "reef_carapace_giant_crab"
+      ],
+      "mustMatchClade": "crustacean_crab",
+      "mustNotMatchClades": [
+        "skeleton_undead",
+        "arachnid_insect",
+        "ogre_troll"
+      ],
+      "wordBoundaryRule": "crustacean_crab matches crab/giant_crab with token boundaries; skeleton_undead, arachnid_insect, and ogre_troll exclude giant_crab/crab."
+    },
+    {
+      "id": "rule_shield_dwarf_humanoid",
+      "description": "shield_dwarf MUST route to humanoid and NEVER match horse_cattle_swine.",
+      "sampleInputs": [
+        "shield_dwarf"
+      ],
+      "mustMatchClade": "humanoid",
+      "mustNotMatchClades": [
+        "horse_cattle_swine",
+        "construct_golem"
+      ],
+      "wordBoundaryRule": "humanoid matches shield_dwarf/dwarf; horse_cattle_swine and construct_golem explicitly exclude shield_dwarf/dwarf."
+    },
+    {
+      "id": "rule_morningstar_human_and_cinder_tiefling_humanoid",
+      "description": "morningstar_human and cinder_tiefling MUST route to humanoid and NEVER match bird_raptor.",
+      "sampleInputs": [
+        "morningstar_human",
+        "cinder_tiefling"
+      ],
+      "mustMatchClade": "humanoid",
+      "mustNotMatchClades": [
+        "bird_raptor",
+        "poultry_waterfowl_songbird"
+      ],
+      "wordBoundaryRule": "humanoid matches morningstar_human/cinder_tiefling; bird_raptor explicitly excludes both identifiers."
+    },
+    {
+      "id": "rule_construct_golem_hardbans",
+      "description": "construct_golem MUST hard-ban bone_rattle, curl_sleep_breath, head_tuck_perch_sleep, tantrum_stomp_flail, cower_scurry_flee, and flee_panic.",
+      "targetClade": "construct_golem",
+      "requiredHardBans": [
+        "bone_rattle",
+        "curl_sleep_breath",
+        "head_tuck_perch_sleep",
+        "tantrum_stomp_flail",
+        "cower_scurry_flee",
+        "flee_panic"
+      ]
+    },
+    {
+      "id": "rule_aquatic_swimmer_hardbans",
+      "description": "aquatic_swimmer MUST hard-ban slash_horizontal, walk_cycle, and tantrum_stomp_flail.",
+      "targetClade": "aquatic_swimmer",
+      "requiredHardBans": [
+        "slash_horizontal",
+        "walk_cycle",
+        "tantrum_stomp_flail"
+      ]
+    },
+    {
+      "id": "rule_skeletal_dragon_undead_priority",
+      "description": "skeletal_dragon resolves to skeleton_undead via highest priority (95 > 80) so undead never breathes or sleeps.",
+      "sampleInputs": [
+        "skeletal_dragon"
+      ],
+      "mustMatchClade": "skeleton_undead",
+      "mustNotMatchClades": [
+        "humanoid"
+      ],
+      "resolutionMode": "highest_priority"
+    },
+    {
+      "id": "rule_undead_wolf_priority",
+      "description": "undead_wolf resolves to skeleton_undead via highest priority (95 > 56).",
+      "sampleInputs": [
+        "undead_wolf"
+      ],
+      "mustMatchClade": "skeleton_undead",
+      "mustNotMatchClades": [
+        "humanoid"
+      ],
+      "resolutionMode": "highest_priority"
+    },
+    {
+      "id": "rule_clockwork_spider_construct_priority",
+      "description": "clockwork_spider resolves to construct_golem via highest priority (100 > 36).",
+      "sampleInputs": [
+        "clockwork_spider"
+      ],
+      "mustMatchClade": "construct_golem",
+      "mustNotMatchClades": [
+        "humanoid"
+      ],
+      "resolutionMode": "highest_priority"
+    }
+  ],
+  "clades": [
+    {
+      "id": "humanoid",
+      "archetype": "agile_biped",
+      "intelligenceTier": "High",
+      "dignityTier": "MischievousSocial",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:human|morningstar_human|dwarf|shield_dwarf|elf|high_elf|wood_elf|tiefling|cinder_tiefling|halfling|gnome|orc|half_orc|dragonborn|knight|paladin|ranger|mage|bandit|villager|guard|merchant)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:vampire|dragonkin|aasimar|bladekin|goliath|myconid|drow|half_elf)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:goblin|hobgoblin|bugbear|ogre|troll|skeleton|zombie|undead|golem|construct|lizardfolk|mandrake|treant)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:vampire_bat|skeleton_crab|skeletal_dragon|undead_wolf)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "idle_heavy_breathe",
+        "walk_cycle",
+        "run_sprint",
+        "backstep_guard",
+        "heavy_stomp_march",
+        "slash_horizontal",
+        "overhead_heavy_smash",
+        "nimble_double_stab",
+        "hit_flinch_recoil",
+        "stagger_death_collapse",
+        "crouch_ambush_low",
+        "horn_alarm_blow",
+        "fire_huddle_warm",
+        "celebrate_camp_dance"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "graze_head_low",
+        "ruminate_cud_chew",
+        "preen_wing_feather",
+        "web_weave_abdomen",
+        "lateral_scuttle",
+        "serpentine_slither"
+      ],
+      "priority": 70
+    },
+    {
+      "id": "goblin",
+      "archetype": "agile_biped",
+      "intelligenceTier": "Medium",
+      "dignityTier": "MischievousSocial",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:goblin|hobgoblin|bugbear|kobold|imp|gremlin)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:golem|dragon|wyvern|drake)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "run_sprint",
+        "prowl_stalk",
+        "backstep_guard",
+        "slash_horizontal",
+        "nimble_double_stab",
+        "hit_flinch_recoil",
+        "stagger_death_collapse",
+        "crouch_ambush_low",
+        "fire_huddle_warm",
+        "bicker_quarrel_point",
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "cower_scurry_flee"
+      ],
+      "hardBan": [
+        "draconic_wing_mantle",
+        "draconic_breath_charge",
+        "roost_fold_dragon",
+        "ruminate_cud_chew",
+        "graze_head_low",
+        "power_down_dormant",
+        "preen_wing_feather"
+      ],
+      "priority": 68
+    },
+    {
+      "id": "ogre_troll",
+      "archetype": "heavy_biped",
+      "intelligenceTier": "Low",
+      "dignityTier": "WildPredator",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:ogre|troll|ettin|cyclops|giant|yeti|minotaur)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:magmaape|magma_ape|ape|yeti)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:giant_crab|giant_rat|giant_spider|giant_bat|giant_frog|giant_ant|giant_beetle|giant_wasp|giant_squid|giant_octopus|golem|skeleton)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "idle_heavy_breathe",
+        "walk_cycle",
+        "heavy_stomp_march",
+        "run_sprint",
+        "overhead_heavy_smash",
+        "slash_horizontal",
+        "chest_beat_roar",
+        "hit_flinch_recoil",
+        "stagger_death_collapse",
+        "sit_haunch_rest"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "preen_wing_feather",
+        "head_tuck_perch_sleep",
+        "cower_scurry_flee"
+      ],
+      "priority": 66
+    },
+    {
+      "id": "skeleton_undead",
+      "archetype": "agile_biped",
+      "intelligenceTier": "Instinct",
+      "dignityTier": "MindlessUndead",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:skeleton|skeletal|zombie|ghoul|wight|draugr|revenant|lich|undead|bone_warrior)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:skeletal|undead|lich|wight|ghoul|zombie|skeleton_crab)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:giant_crab|fiddler_crab|sand_crab|crustacean|construct|golem|mandrake)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "heavy_stomp_march",
+        "run_sprint",
+        "backstep_guard",
+        "slash_horizontal",
+        "overhead_heavy_smash",
+        "nimble_double_stab",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "celebrate_camp_dance",
+        "tantrum_stomp_flail",
+        "curl_sleep_breath",
+        "graze_head_low",
+        "ruminate_cud_chew",
+        "preen_wing_feather",
+        "cower_scurry_flee",
+        "drink_lap_water",
+        "forage_snout_root",
+        "nibble_hold_food",
+        "groom_paw_lick",
+        "sit_haunch_rest",
+        "sun_bask_sprawl",
+        "ear_flick_listen",
+        "upright_sniff_alert"
+      ],
+      "priority": 95
+    },
+    {
+      "id": "construct_golem",
+      "archetype": "heavy_biped",
+      "intelligenceTier": "Instinct",
+      "dignityTier": "StoicConstruct",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:golem|construct|automaton|sentinel|colossus|clockwork|animated_armor|statue|shield_guardian)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:clockwork|automaton|construct|golem|sentinel)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:skeleton|zombie|undead|shield_dwarf|dwarf|crab)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "heavy_stomp_march",
+        "backstep_guard",
+        "overhead_heavy_smash",
+        "seismic_golem_slam",
+        "power_down_dormant",
+        "core_hum_pulse",
+        "gear_vent_steam",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "curl_sleep_breath",
+        "head_tuck_perch_sleep",
+        "tantrum_stomp_flail",
+        "cower_scurry_flee",
+        "celebrate_camp_dance",
+        "graze_head_low",
+        "ruminate_cud_chew",
+        "drink_lap_water",
+        "forage_snout_root",
+        "nibble_hold_food",
+        "groom_paw_lick",
+        "sit_haunch_rest",
+        "sun_bask_sprawl",
+        "ear_flick_listen",
+        "upright_sniff_alert",
+        "idle_heavy_breathe",
+        "preen_wing_feather"
+      ],
+      "priority": 100
+    },
+    {
+      "id": "dragon",
+      "archetype": "draconic_winged_apex",
+      "intelligenceTier": "High",
+      "dignityTier": "ApexRegal",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:dragon|wyvern|drake|taildrake|chimera|firedrake|icedrake|ash_drake|elder_dragon|ancient_dragon)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:mandrake|dragonfly|dragonborn|seadragon|wyrm|serpent|lindworm)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "idle_heavy_breathe",
+        "walk_cycle",
+        "run_sprint",
+        "prowl_stalk",
+        "heavy_stomp_march",
+        "draconic_wing_mantle",
+        "draconic_smoke_exhale",
+        "draconic_neck_coil",
+        "tail_whip_sweep",
+        "soar_hover_intimidate",
+        "draconic_breath_charge",
+        "draconic_crush_stomp",
+        "roost_fold_dragon",
+        "takeoff_thrust",
+        "fly_flap",
+        "fly_glide",
+        "land_flare",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "preen_wing_feather",
+        "graze_head_low",
+        "ruminate_cud_chew",
+        "celebrate_camp_dance",
+        "cower_scurry_flee"
+      ],
+      "priority": 80
+    },
+    {
+      "id": "draconic_wyrm_serpent",
+      "archetype": "serpentine_limbless",
+      "intelligenceTier": "High",
+      "dignityTier": "ApexRegal",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:wyrm|lindworm|serpent|snake|viper|cobra|python|basilisk_serpent|naga_serpent)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:seawyrm|hydra|sandwyrm|wyrm|python|serpent|viper|cobra)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:dragon|wyvern|drake|taildrake|mandrake)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "idle_heavy_breathe",
+        "serpentine_slither",
+        "prowl_stalk",
+        "draconic_neck_coil",
+        "draconic_smoke_exhale",
+        "draconic_breath_charge",
+        "tail_whip_sweep",
+        "sun_bask_sprawl",
+        "crouch_ambush_low",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "walk_cycle",
+        "fly_flap",
+        "preen_wing_feather",
+        "graze_head_low",
+        "ruminate_cud_chew",
+        "cower_scurry_flee"
+      ],
+      "priority": 78
+    },
+    {
+      "id": "lizardfolk_reptile",
+      "archetype": "digitigrade_predator",
+      "intelligenceTier": "Medium",
+      "dignityTier": "WildPredator",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:lizardfolk|lizard|crocodile|alligator|monitor|komodo|gecko|iguana|salamander_reptile|raptor_lizard)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:sun_lizard|lizard|gecko|iguana|basilisk|komodo)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:dragon|wyvern|drake|turtle|tortoise|frog|toad)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "run_sprint",
+        "prowl_stalk",
+        "backstep_guard",
+        "crouch_ambush_low",
+        "tail_whip_sweep",
+        "tongue_snap_lunge",
+        "swim_cruise",
+        "sun_bask_sprawl",
+        "sand_burrow_settle",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "preen_wing_feather",
+        "ruminate_cud_chew"
+      ],
+      "priority": 64
+    },
+    {
+      "id": "chelonian_turtle",
+      "archetype": "ungulate_quadruped",
+      "intelligenceTier": "Low",
+      "dignityTier": "StoicConstruct",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:turtle|tortoise|snapping_turtle|sea_turtle|terrapin|chelonian)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:dragon|crab|skeleton)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "heavy_stomp_march",
+        "swim_cruise",
+        "sun_bask_sprawl",
+        "sand_burrow_settle",
+        "graze_head_low",
+        "drink_lap_water",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "run_sprint",
+        "gallop_bound",
+        "fly_flap",
+        "feline_pounce_rake",
+        "cower_scurry_flee",
+        "preen_wing_feather"
+      ],
+      "priority": 62
+    },
+    {
+      "id": "wolf_canid",
+      "archetype": "digitigrade_predator",
+      "intelligenceTier": "Medium",
+      "dignityTier": "WildPredator",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:wolf|dire_wolf|hound|dog|fox|coyote|jackal|warg|hyena|canid)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:werewolf|werewolf_lord|tyrant|warg|hound)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:dragon|bear)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "trot_diagonal",
+        "run_sprint",
+        "gallop_bound",
+        "prowl_stalk",
+        "canid_lunge_bite",
+        "crouch_ambush_low",
+        "pack_howl_sky",
+        "ear_flick_listen",
+        "drink_lap_water",
+        "shake_water_burst",
+        "sit_haunch_rest",
+        "curl_sleep_breath",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "preen_wing_feather",
+        "ruminate_cud_chew"
+      ],
+      "priority": 56
+    },
+    {
+      "id": "cat_felid",
+      "archetype": "digitigrade_predator",
+      "intelligenceTier": "Medium",
+      "dignityTier": "WildPredator",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:cat|lion|tiger|panther|leopard|cougar|lynx|sabretooth|sabertooth|felid|displacer_beast)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:catfish|caterpillar|cockatrice|dragon)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "trot_diagonal",
+        "run_sprint",
+        "gallop_bound",
+        "prowl_stalk",
+        "crouch_ambush_low",
+        "feline_pounce_rake",
+        "groom_paw_lick",
+        "ear_flick_listen",
+        "drink_lap_water",
+        "sit_haunch_rest",
+        "curl_sleep_breath",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "preen_wing_feather",
+        "graze_head_low",
+        "ruminate_cud_chew"
+      ],
+      "priority": 54
+    },
+    {
+      "id": "bear_ursid",
+      "archetype": "heavy_biped",
+      "intelligenceTier": "Medium",
+      "dignityTier": "WildPredator",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:bear|grizzly|brown_bear|polar_bear|black_bear|cave_bear|owlbear|ursid)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:bugbear|bear_trap)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "idle_heavy_breathe",
+        "walk_cycle",
+        "trot_diagonal",
+        "run_sprint",
+        "heavy_stomp_march",
+        "bear_standing_maul",
+        "chest_beat_roar",
+        "forage_snout_root",
+        "drink_lap_water",
+        "shake_water_burst",
+        "sit_haunch_rest",
+        "curl_sleep_breath",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "preen_wing_feather",
+        "ruminate_cud_chew",
+        "cower_scurry_flee"
+      ],
+      "priority": 58
+    },
+    {
+      "id": "mustelid_otter",
+      "archetype": "digitigrade_predator",
+      "intelligenceTier": "Low",
+      "dignityTier": "WildPredator",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:otter|badger|weasel|ferret|wolverine|mink|stoat|marten|mustelid)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:dragon|bear)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "trot_diagonal",
+        "run_sprint",
+        "prowl_stalk",
+        "swim_cruise",
+        "swim_burst_dart",
+        "canid_lunge_bite",
+        "upright_sniff_alert",
+        "shake_water_burst",
+        "groom_paw_lick",
+        "curl_sleep_breath",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "preen_wing_feather",
+        "ruminate_cud_chew"
+      ],
+      "priority": 52
+    },
+    {
+      "id": "deer_cervid",
+      "archetype": "ungulate_quadruped",
+      "intelligenceTier": "Low",
+      "dignityTier": "SkittishPrey",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:deer|stag|elk|moose|doe|fawn|caribou|reindeer|cervid)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:dragon|horse|cattle)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "trot_diagonal",
+        "run_sprint",
+        "gallop_bound",
+        "graze_head_low",
+        "grazing_alert_snap",
+        "ruminate_cud_chew",
+        "ear_flick_listen",
+        "drink_lap_water",
+        "antler_clash_charge",
+        "stotting_flee_leap",
+        "cower_scurry_flee",
+        "curl_sleep_breath",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "canid_lunge_bite",
+        "feline_pounce_rake",
+        "preen_wing_feather"
+      ],
+      "priority": 50
+    },
+    {
+      "id": "horse_cattle_swine",
+      "archetype": "ungulate_quadruped",
+      "intelligenceTier": "Low",
+      "dignityTier": "SkittishPrey",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:horse|steed|pony|warhorse|mare|stallion|cow|bull|cattle|ox|oxen|buffalo|bison|pig|boar|swine|hog|sheep|ram|goat|donkey|mule)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:camel|yak|alpaca|donkey|mule|mustang|ox)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:shield_dwarf|dwarf|human|morningstar_human|cinder_tiefling|seahorse|minotaur)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "trot_diagonal",
+        "run_sprint",
+        "gallop_bound",
+        "graze_head_low",
+        "grazing_alert_snap",
+        "ruminate_cud_chew",
+        "forage_snout_root",
+        "ear_flick_listen",
+        "drink_lap_water",
+        "tusk_gore_upward",
+        "antler_clash_charge",
+        "stotting_flee_leap",
+        "cower_scurry_flee",
+        "curl_sleep_breath",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "feline_pounce_rake",
+        "preen_wing_feather",
+        "draconic_breath_charge"
+      ],
+      "priority": 48
+    },
+    {
+      "id": "megafauna_proboscidean",
+      "archetype": "ungulate_quadruped",
+      "intelligenceTier": "Medium",
+      "dignityTier": "ApexRegal",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:elephant|mammoth|mastodon|oliphant|proboscidean|rhino|rhinoceros|hippo|hippopotamus)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:dragon|golem)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "idle_heavy_breathe",
+        "walk_cycle",
+        "heavy_stomp_march",
+        "run_sprint",
+        "tusk_gore_upward",
+        "graze_head_low",
+        "drink_lap_water",
+        "ear_flick_listen",
+        "shake_water_burst",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "gallop_bound",
+        "cower_scurry_flee",
+        "preen_wing_feather"
+      ],
+      "priority": 60
+    },
+    {
+      "id": "rodent_lagomorph",
+      "archetype": "digitigrade_predator",
+      "intelligenceTier": "Instinct",
+      "dignityTier": "SkittishPrey",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:rat|mouse|mice|rabbit|hare|bunny|squirrel|chipmunk|beaver|hamster|rodent|lagomorph|giant_rat)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:jerboa|marmot|hedgehog|squirrel|hare|rabbit|rat)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:muskrat_dragon|bat)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "run_sprint",
+        "gallop_bound",
+        "upright_sniff_alert",
+        "nibble_hold_food",
+        "ear_flick_listen",
+        "groom_paw_lick",
+        "cower_scurry_flee",
+        "stotting_flee_leap",
+        "curl_sleep_breath",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "chest_beat_roar",
+        "draconic_breath_charge",
+        "preen_wing_feather"
+      ],
+      "priority": 38
+    },
+    {
+      "id": "bird_raptor",
+      "archetype": "avian_percher_and_raptor",
+      "intelligenceTier": "Medium",
+      "dignityTier": "WildPredator",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:eagle|hawk|falcon|owl|osprey|kestrel|vulture|condor|raven|crow|harpy|roc|griffin|gryphon|hippogriff)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:owl|snowy_owl|cockatrice|harpy|roc)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:morningstar_human|cinder_tiefling|human|tiefling|dwarf|owlbear|scarecrow|dragon)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:morningstar_human|cinder_tiefling)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "avian_hop_stride",
+        "takeoff_thrust",
+        "fly_flap",
+        "fly_glide",
+        "land_flare",
+        "soar_hover_intimidate",
+        "raptor_talon_dive",
+        "preen_wing_feather",
+        "head_tuck_perch_sleep",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "graze_head_low",
+        "ruminate_cud_chew",
+        "draconic_breath_charge"
+      ],
+      "priority": 46
+    },
+    {
+      "id": "poultry_waterfowl_songbird",
+      "archetype": "avian_percher_and_raptor",
+      "intelligenceTier": "Instinct",
+      "dignityTier": "SkittishPrey",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:chicken|rooster|hen|duck|goose|geese|swan|turkey|pigeon|dove|sparrow|robin|finch|songbird|pheasant|quail|peacock|pelican|heron|stork)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:crane|egret|ptarmigan|pheasant|mallard|cockatoo|swallow|woodpecker|rockdove)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:cockatrice|dragon|eagle|hawk|falcon|owl)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "walk_cycle",
+        "avian_hop_stride",
+        "takeoff_thrust",
+        "fly_flap",
+        "fly_glide",
+        "land_flare",
+        "swim_cruise",
+        "preen_wing_feather",
+        "head_tuck_perch_sleep",
+        "drink_lap_water",
+        "shake_water_burst",
+        "cower_scurry_flee",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "chest_beat_roar",
+        "draconic_breath_charge",
+        "draconic_wing_mantle"
+      ],
+      "priority": 44
+    },
+    {
+      "id": "chiroptera_bat",
+      "archetype": "avian_percher_and_raptor",
+      "intelligenceTier": "Low",
+      "dignityTier": "SkittishPrey",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:bat|giant_bat|fruit_bat|vampire_bat|chiroptera|flying_fox)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:longear_bat|bat|vampire_bat)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:battle|batter|combat|acrobat|dragon|wyvern)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "takeoff_thrust",
+        "fly_flap",
+        "fly_glide",
+        "land_flare",
+        "raptor_talon_dive",
+        "cower_scurry_flee",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "walk_cycle",
+        "graze_head_low",
+        "ruminate_cud_chew"
+      ],
+      "priority": 42
+    },
+    {
+      "id": "amphibian_frog",
+      "archetype": "digitigrade_predator",
+      "intelligenceTier": "Instinct",
+      "dignityTier": "SkittishPrey",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:frog|toad|giant_frog|bullfrog|newt|axolotl|salamander|amphibian)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:dragon|lizardfolk)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "avian_hop_stride",
+        "swim_cruise",
+        "swim_burst_dart",
+        "tongue_snap_lunge",
+        "cower_scurry_flee",
+        "sun_bask_sprawl",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "walk_cycle",
+        "preen_wing_feather"
+      ],
+      "priority": 40
+    },
+    {
+      "id": "aquatic_swimmer",
+      "archetype": "aquatic_swimmer",
+      "intelligenceTier": "Instinct",
+      "dignityTier": "WildPredator",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:fish|shark|whale|dolphin|orca|eel|squid|octopus|ray|manta|trout|salmon|carp|pike|catfish|barracuda|mermaid|seahorse|leviathan|krak|aquatic)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:koi|medusa|seadragon|trout|carp|shark|whale|ray|squid|scallop|fish)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:crab|giant_crab|lobster|shrimp|turtle|frog|dragon|mandrake)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "swim_cruise",
+        "swim_burst_dart",
+        "tail_whip_sweep",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "slash_horizontal",
+        "walk_cycle",
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "run_sprint",
+        "gallop_bound",
+        "fly_flap",
+        "preen_wing_feather",
+        "drink_lap_water",
+        "graze_head_low",
+        "web_weave_abdomen",
+        "sit_haunch_rest",
+        "overhead_heavy_smash"
+      ],
+      "priority": 74
+    },
+    {
+      "id": "arachnid_insect",
+      "archetype": "arachnid_multileg",
+      "intelligenceTier": "Instinct",
+      "dignityTier": "WildPredator",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:spider|giant_spider|scorpion|tarantula|tick|mite|ant|giant_ant|beetle|giant_beetle|wasp|giant_wasp|bee|hornet|mantis|locust|roach|moth|dragonfly|arachnid|insect)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:caterpillar|spider|scorpion|beetle|mantis|honeybee|antfolk)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:crab|giant_crab|lobster|crustacean|dragon|wyvern|mandrake)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "lateral_scuttle",
+        "prowl_stalk",
+        "crouch_ambush_low",
+        "pincer_clamp_snap",
+        "web_weave_abdomen",
+        "sand_burrow_settle",
+        "fly_flap",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "graze_head_low",
+        "ruminate_cud_chew",
+        "preen_wing_feather"
+      ],
+      "priority": 36
+    },
+    {
+      "id": "crustacean_crab",
+      "archetype": "arachnid_multileg",
+      "intelligenceTier": "Instinct",
+      "dignityTier": "StoicConstruct",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:crab|giant_crab|reef_carapace_giant_crab|hermit_crab|lobster|crayfish|shrimp|prawn|crustacean|barnacle)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:skeleton|undead|spider|arachnid|insect|golem)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "lateral_scuttle",
+        "pincer_clamp_snap",
+        "swim_cruise",
+        "sand_burrow_settle",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "fly_flap",
+        "ruminate_cud_chew",
+        "web_weave_abdomen",
+        "walk_cycle",
+        "drink_lap_water",
+        "graze_head_low",
+        "preen_wing_feather"
+      ],
+      "priority": 85
+    },
+    {
+      "id": "botanical_treant_mandrake",
+      "archetype": "heavy_biped",
+      "intelligenceTier": "Medium",
+      "dignityTier": "StoicConstruct",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:treant|ent|mandrake|screaming_mandrake|monster_screaming_mandrake|dryad_tree|shambling_mound|blight_plant|vine|myconid|fungus|mushroom|spore|botanical)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:drake|dragon|wyvern|skeleton|golem)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "idle_heavy_breathe",
+        "walk_cycle",
+        "heavy_stomp_march",
+        "root_tendril_slam",
+        "spore_shriek_pulse",
+        "sand_burrow_settle",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "draconic_wing_mantle",
+        "draconic_breath_charge",
+        "fly_flap",
+        "preen_wing_feather",
+        "ruminate_cud_chew"
+      ],
+      "priority": 90
+    },
+    {
+      "id": "amorphous_slime_elemental",
+      "archetype": "amorphous_slime",
+      "intelligenceTier": "Instinct",
+      "dignityTier": "StoicConstruct",
+      "matchPatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:slime|ooze|jelly|gelatinous|cube|elemental|wisp|plasma|magma_blob|amorphous|pudding)(?:$|[^a-zA-Z0-9])",
+        "(?:^|[^a-zA-Z0-9])(?:gel|slime|ooze|elemental|wisp)(?:$|[^a-zA-Z0-9])"
+      ],
+      "excludePatterns": [
+        "(?:^|[^a-zA-Z0-9])(?:skeleton|golem|dragon|mandrake)(?:$|[^a-zA-Z0-9])"
+      ],
+      "whitelist": [
+        "idle_alert",
+        "core_hum_pulse",
+        "spore_shriek_pulse",
+        "swim_cruise",
+        "power_down_dormant",
+        "hit_flinch_recoil",
+        "stagger_death_collapse"
+      ],
+      "hardBan": [
+        "tantrum_stomp_flail",
+        "celebrate_camp_dance",
+        "slash_horizontal",
+        "walk_cycle",
+        "curl_sleep_breath",
+        "head_tuck_perch_sleep",
+        "graze_head_low",
+        "ruminate_cud_chew",
+        "preen_wing_feather"
+      ],
+      "priority": 76
+    }
+  ],
+  "units": {
+    "angle": "deg",
+    "distance": "m",
+    "time": "s",
+    "scale": "ratio",
+    "phase": "normalized_0_1"
+  },
+  "resolutionPolicy": "highest_priority_match_with_word_boundary_exclusions"
+}
