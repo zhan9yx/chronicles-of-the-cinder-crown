@@ -22,6 +22,7 @@ extends CompositorEffect
 
 const SCHEMA_VERSION: String = "seed_aerial_compositor_v1"
 const COMPOSITE_SHADER_PATH: String = "res://shaders/seed_aerial_composite.glsl"
+const COLOR_COPY_SHADER_PATH: String = "res://shaders/fluid_color_copy.glsl"
 const NEAR_FAR_UNIFIED_BOUNDARY_M: float = 300.0
 const FAR_RANGE_M: float = 4500.0
 const UBO_SIZE_BYTES: int = 256
@@ -193,6 +194,8 @@ var _screen_generation: int = 0
 
 var _composite_shader: RID = RID()
 var _composite_pipeline: RID = RID()
+var _color_copy_shader: RID = RID()
+var _color_copy_pipeline: RID = RID()
 var _linear_sampler: RID = RID()
 var _nearest_sampler: RID = RID()
 var _aerial_ubo: RID = RID()
@@ -1527,6 +1530,8 @@ func retire(generation: int = -1) -> Dictionary:
 	if retiring_static:
 		_composite_pipeline = RID()
 		_composite_shader = RID()
+		_color_copy_pipeline = RID()
+		_color_copy_shader = RID()
 		_linear_sampler = RID()
 		_nearest_sampler = RID()
 		_aerial_ubo = RID()
@@ -1565,6 +1570,8 @@ func _notification(what: int) -> void:
 		_cached_size = Vector2i.ZERO
 		_composite_pipeline = RID()
 		_composite_shader = RID()
+		_color_copy_pipeline = RID()
+		_color_copy_shader = RID()
 		_linear_sampler = RID()
 		_nearest_sampler = RID()
 		_aerial_ubo = RID()
@@ -1593,6 +1600,20 @@ func _initialize_render_resources() -> void:
 	_lifetime.track_rid(RdLifetime.CATEGORY_SHADER, _composite_shader, _static_generation)
 	_composite_pipeline = _rd.compute_pipeline_create(_composite_shader)
 	_lifetime.track_rid(RdLifetime.CATEGORY_PIPELINE, _composite_pipeline, _static_generation)
+
+	_color_copy_shader = _compile_compute_shader(COLOR_COPY_SHADER_PATH)
+	if _color_copy_shader.is_valid():
+		_lifetime.track_rid(RdLifetime.CATEGORY_SHADER, _color_copy_shader, _static_generation)
+		_color_copy_pipeline = _rd.compute_pipeline_create(_color_copy_shader)
+		_lifetime.track_rid(RdLifetime.CATEGORY_PIPELINE, _color_copy_pipeline, _static_generation)
+	if not _composite_pipeline.is_valid() or not _color_copy_pipeline.is_valid():
+		_lifetime.retire(_rd, _static_generation)
+		_composite_shader = RID()
+		_composite_pipeline = RID()
+		_color_copy_shader = RID()
+		_color_copy_pipeline = RID()
+		_static_generation = 0
+		return
 
 	var lin_state: RDSamplerState = RDSamplerState.new()
 	lin_state.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
@@ -1668,7 +1689,7 @@ func _ensure_screen_resources(size: Vector2i, epoch: int) -> void:
 	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, _color_copy_tex, _screen_generation)
 
 
-func _get_or_create_view_set(view: int, color_image: RID, depth_image: RID, size: Vector2i) -> RID:
+func _get_or_create_view_sets(view: int, color_image: RID, depth_image: RID, size: Vector2i) -> Dictionary:
 	if _view_uniform_sets.has(view):
 		var existing: Dictionary = _view_uniform_sets[view] as Dictionary
 		if (
@@ -1677,7 +1698,7 @@ func _get_or_create_view_set(view: int, color_image: RID, depth_image: RID, size
 			existing.get("copy", RID()) == _color_copy_tex and
 			existing.get("size", Vector2i.ZERO) == size
 		):
-			return existing["set"] as RID
+			return existing
 		var old_gen: int = int(existing.get("generation", -1))
 		if old_gen > 0:
 			_lifetime.retire(_rd, old_gen)
@@ -1692,15 +1713,26 @@ func _get_or_create_view_set(view: int, color_image: RID, depth_image: RID, size
 	]
 	var uset: RID = _rd.uniform_set_create(uniforms, _composite_shader, 0)
 	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, uset, v_gen)
-	_view_uniform_sets[view] = {
+	var copy_uniforms: Array[RDUniform] = [
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, [_nearest_sampler, color_image]),
+		_make_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, [_color_copy_tex]),
+	]
+	var copy_set: RID = _rd.uniform_set_create(copy_uniforms, _color_copy_shader, 0)
+	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, copy_set, v_gen)
+	if not uset.is_valid() or not copy_set.is_valid():
+		_lifetime.retire(_rd, v_gen)
+		return {}
+	var view_sets: Dictionary = {
 		"generation": v_gen,
 		"color": color_image,
 		"depth": depth_image,
 		"copy": _color_copy_tex,
 		"size": size,
-		"set": uset,
+		"composite_set": uset,
+		"copy_set": copy_set,
 	}
-	return uset
+	_view_uniform_sets[view] = view_sets
+	return view_sets
 
 
 func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) -> void:
@@ -1741,6 +1773,10 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 	pc.encode_s32(4, size.y)
 	pc.encode_s32(8, quality_tier_idx)
 	pc.encode_s32(12, flags)
+	var pc_copy: PackedByteArray = PackedByteArray()
+	pc_copy.resize(16)
+	pc_copy.encode_s32(0, size.x)
+	pc_copy.encode_s32(4, size.y)
 
 	for view: int in range(view_count):
 		var color_image: RID = render_scene_buffers.get_color_layer(view)
@@ -1758,22 +1794,20 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 		var ubo_bytes: PackedByteArray = pack_ubo_bytes(inv_proj, cam_transform)
 		_rd.buffer_update(_aerial_ubo, 0, ubo_bytes.size(), ubo_bytes)
 
-		_rd.texture_copy(
-			color_image,
-			_color_copy_tex,
-			Vector3.ZERO,
-			Vector3.ZERO,
-			Vector3(float(size.x), float(size.y), 1.0),
-			0,
-			0,
-			0,
-			0
-		)
+		# The borrowed scene color can be sampled but may lack transfer-source usage.
+		var view_sets: Dictionary = _get_or_create_view_sets(view, color_image, depth_image, size)
+		if view_sets.is_empty():
+			continue
+		var cl_copy: int = _rd.compute_list_begin()
+		_rd.compute_list_bind_compute_pipeline(cl_copy, _color_copy_pipeline)
+		_rd.compute_list_bind_uniform_set(cl_copy, view_sets["copy_set"] as RID, 0)
+		_rd.compute_list_set_push_constant(cl_copy, pc_copy, pc_copy.size())
+		_rd.compute_list_dispatch(cl_copy, tile_x, tile_y, 1)
+		_rd.compute_list_end()
 
-		var uset: RID = _get_or_create_view_set(view, color_image, depth_image, size)
 		var cl: int = _rd.compute_list_begin()
 		_rd.compute_list_bind_compute_pipeline(cl, _composite_pipeline)
-		_rd.compute_list_bind_uniform_set(cl, uset, 0)
+		_rd.compute_list_bind_uniform_set(cl, view_sets["composite_set"] as RID, 0)
 		_rd.compute_list_set_push_constant(cl, pc, pc.size())
 		_rd.compute_list_dispatch(cl, tile_x, tile_y, 1)
 		_rd.compute_list_end()

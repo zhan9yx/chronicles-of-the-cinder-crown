@@ -16,7 +16,8 @@ let registered = false;
  * Node ESM resolve hook (invoked inside the loader worker thread when registered).
  */
 export async function resolve(specifier, context, nextResolve) {
-  if (specifier === 'three') {
+  // Shader modules need Three.js renderer exports that the math shim does not provide.
+  if (specifier === 'three' && !context.parentURL?.includes('/src/engine/shaders/')) {
     return {
       url: MATH_SHIM_URL,
       shortCircuit: true,

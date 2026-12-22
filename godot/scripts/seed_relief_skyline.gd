@@ -383,10 +383,14 @@ static func audit_scene_atmosphere_sync(
 				if u_v is Dictionary:
 					u_names[str((u_v as Dictionary).get("name", ""))] = true
 
-			if u_names.has("aerial_fog_enabled") and bool(smat.get_shader_parameter("aerial_fog_enabled")):
-				active_material_aerial = 1
+			# Unset material overrides return null. Both shader uniforms default to false.
+			if u_names.has("aerial_fog_enabled"):
+				var aerial_enabled: Variant = smat.get_shader_parameter("aerial_fog_enabled")
+				if aerial_enabled is bool and aerial_enabled:
+					active_material_aerial = 1
 			if u_names.has("max_haze_opacity") and u_names.has("single_pass_compositor_active"):
-				if bool(smat.get_shader_parameter("single_pass_compositor_active")):
+				var compositor_active: Variant = smat.get_shader_parameter("single_pass_compositor_active")
+				if compositor_active is bool and compositor_active:
 					suppressed_distance_haze += 1
 				else:
 					active_distance_haze += 1

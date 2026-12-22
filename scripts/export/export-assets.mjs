@@ -31,6 +31,7 @@ import { encodeCvox } from './lib/voxel-pack-format.mjs';
 import { inspectGlb, validateGlbHeader, writeGlb } from './lib/glb-writer.mjs';
 import { downsampleVoxelGrid, pageFaces } from './lib/atlas-greedy-mesher.mjs';
 import { captureParts } from './lib/part-capture.mjs';
+import { VoxelCraftGrid } from '../../src/core/VoxelCraftKernel.js';
 import { validateBundleIndex, writeBundle } from './lib/asset-manifest.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -2059,6 +2060,10 @@ export async function exportSingleAsset(targetSpec, options = {}) {
       },
     };
     const handle = resolved.buildFn(ctx);
+    // Some garments expose the sculpted grid on their handle.
+    if (capturedGrids.length === 0 && handle?.grid instanceof VoxelCraftGrid) {
+      ctx.inspectGrid(handle.grid);
+    }
     return { handle, capturedGrids, strippedStaticWaterVoxels };
   }
 

@@ -16,6 +16,7 @@ const SEARCH_SOURCES: Array = [
 ]
 
 const EYE_CORNEA_SEMANTIC_ID: int = 30
+const GLB_BYTES_CACHE_LIMIT: int = 64 * 1024 * 1024
 const VOXEL_RENDER_MODE_OPAQUE: String = "render_mode cull_back, depth_draw_opaque;"
 const VOXEL_PASS_MODE_HOOK: String = "// VOXEL_PASS_MODE_HOOK"
 
@@ -25,6 +26,7 @@ var _catalog_manifest: Dictionary = {}
 var _manifest_loaded: bool = false
 var _meta_cache: Dictionary = {}
 var _glb_bytes_cache: Dictionary = {}
+var _glb_bytes_cached_size: int = 0
 var _packed_scene_cache: Dictionary = {}
 var _atlas_bundle_cache: Dictionary = {}
 var _sibling_texture_cache: Dictionary = {}
@@ -198,6 +200,7 @@ func clear_cache() -> void:
 	_manifest_loaded = false
 	_meta_cache.clear()
 	_glb_bytes_cache.clear()
+	_glb_bytes_cached_size = 0
 	_packed_scene_cache.clear()
 	_atlas_bundle_cache.clear()
 	_sibling_texture_cache.clear()
@@ -584,7 +587,9 @@ func _instantiate_glb_with_context(
 		if not raw_bytes.is_empty():
 			var glb_check: Dictionary = _asset_reader.validate_asset_bytes(raw_bytes, "glb")
 			if bool(glb_check.get("ok", false)):
-				_glb_bytes_cache[glb_path] = raw_bytes
+				if _glb_bytes_cached_size + raw_bytes.size() <= GLB_BYTES_CACHE_LIMIT:
+					_glb_bytes_cache[glb_path] = raw_bytes
+					_glb_bytes_cached_size += raw_bytes.size()
 			else:
 				raw_bytes = PackedByteArray()
 
