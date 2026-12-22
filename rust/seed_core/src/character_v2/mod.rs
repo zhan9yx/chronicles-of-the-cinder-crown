@@ -6,6 +6,9 @@
 //! `hostSlot`s, 4 Opt tiers, 20+5 bones, 18 `bodyMask` regions, 9 base sockets +
 //! 8 extension anchors, and dedicated hair-vs-headwear separation.
 
+pub mod appearance;
+pub mod diversity;
+pub mod generator;
 pub mod types;
 
 pub use types::*;

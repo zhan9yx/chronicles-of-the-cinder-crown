@@ -38,12 +38,374 @@ const EMPTY_ARRAY=Object.freeze([]);
 
 // Fixed-capacity reusable scratch buffers so sampleEquipmentPose commits all
 // finite deltas atomically and allocates zero per-frame pose arrays.
-const SCRATCH_CAP=16;
+const SCRATCH_CAP=24;
 const sIdx=new Int32Array(SCRATCH_CAP);
 const sRx=new Float64Array(SCRATCH_CAP);
 const sRy=new Float64Array(SCRATCH_CAP);
 const sRz=new Float64Array(SCRATCH_CAP);
 const sW=new Float64Array(SCRATCH_CAP);
+
+const COMBAT_V2_PHASES=Object.freeze([
+  'windup','active','release','recovery','cancel_window','interrupted',
+]);
+const COMBAT_V2_PHASE_SET=new Set(COMBAT_V2_PHASES);
+const COMBAT_V2_BONES=Object.freeze([
+  'pelvis','spine','chest','neck','head',
+  'shoulder.L','shoulder.R','upperArm.L','upperArm.R',
+  'forearm.L','forearm.R','hand.L','hand.R',
+  'thigh.L','thigh.R','shin.L','shin.R','foot.L','foot.R',
+]);
+const COMBAT_V2_UPPER_EXCLUDED=new Set([
+  'pelvis','thigh.L','thigh.R','shin.L','shin.R','foot.L','foot.R',
+  'eyelid.L','eyelid.R','brow.L','brow.R',
+]);
+const COMBAT_V2_BONE_ALIASES=Object.freeze({
+  pelvis:Object.freeze(['pelvis','hips','Hips']),
+  spine:Object.freeze(['spine','Spine','spine_lower']),
+  chest:Object.freeze(['chest','torso','body','Chest','Spine2']),
+  neck:Object.freeze(['neck','neck_0','Neck']),
+  head:Object.freeze(['head','Head']),
+  'shoulder.L':Object.freeze(['shoulder.L','shoulder_L','clavicle.L']),
+  'shoulder.R':Object.freeze(['shoulder.R','shoulder_R','clavicle.R']),
+  'upperArm.L':Object.freeze(['upperArm.L','arm_L_upper','upper_arm_L']),
+  'upperArm.R':Object.freeze(['upperArm.R','arm_R_upper','upper_arm_R']),
+  'forearm.L':Object.freeze(['forearm.L','arm_L_lower','forearm_L']),
+  'forearm.R':Object.freeze(['forearm.R','arm_R_lower','forearm_R']),
+  'hand.L':Object.freeze(['hand.L','hand_L','wrist.L']),
+  'hand.R':Object.freeze(['hand.R','hand_R','wrist.R']),
+  'thigh.L':Object.freeze(['thigh.L','leg_L_upper','thigh_L']),
+  'thigh.R':Object.freeze(['thigh.R','leg_R_upper','thigh_R']),
+  'shin.L':Object.freeze(['shin.L','leg_L_lower','shin_L']),
+  'shin.R':Object.freeze(['shin.R','leg_R_lower','shin_R']),
+  'foot.L':Object.freeze(['foot.L','foot_L']),
+  'foot.R':Object.freeze(['foot.R','foot_R']),
+});
+const COMBAT_V2_MIRROR_BONE=Object.freeze({
+  'shoulder.L':'shoulder.R','shoulder.R':'shoulder.L',
+  'upperArm.L':'upperArm.R','upperArm.R':'upperArm.L',
+  'forearm.L':'forearm.R','forearm.R':'forearm.L',
+  'hand.L':'hand.R','hand.R':'hand.L',
+  'thigh.L':'thigh.R','thigh.R':'thigh.L',
+  'shin.L':'shin.R','shin.R':'shin.L',
+  'foot.L':'foot.R','foot.R':'foot.L',
+});
+const COMBAT_V2_ROM=Object.freeze({
+  pelvis:Object.freeze({rx:[-.65,.75],ry:[-1.05,1.05],rz:[-.45,.45]}),
+  spine:Object.freeze({rx:[-.55,.65],ry:[-.85,.85],rz:[-.45,.45]}),
+  chest:Object.freeze({rx:[-.65,.75],ry:[-1.05,1.05],rz:[-.50,.50]}),
+  neck:Object.freeze({rx:[-.65,.65],ry:[-.95,.95],rz:[-.45,.45]}),
+  head:Object.freeze({rx:[-.70,.70],ry:[-1.10,1.10],rz:[-.45,.45]}),
+  'shoulder.L':Object.freeze({rx:[-.65,.65],ry:[-.65,.65],rz:[-.65,.65]}),
+  'shoulder.R':Object.freeze({rx:[-.65,.65],ry:[-.65,.65],rz:[-.65,.65]}),
+  'upperArm.L':Object.freeze({rx:[-2.85,1.15],ry:[-1.65,1.65],rz:[-1.65,1.65]}),
+  'upperArm.R':Object.freeze({rx:[-2.85,1.15],ry:[-1.65,1.65],rz:[-1.65,1.65]}),
+  'forearm.L':Object.freeze({rx:[-2.3562,0],ry:[-.95,.95],rz:[-.65,.65]}),
+  'forearm.R':Object.freeze({rx:[-2.3562,0],ry:[-.95,.95],rz:[-.65,.65]}),
+  'hand.L':Object.freeze({rx:[-1.15,1.15],ry:[-.95,.95],rz:[-.95,.95]}),
+  'hand.R':Object.freeze({rx:[-1.15,1.15],ry:[-.95,.95],rz:[-.95,.95]}),
+  'thigh.L':Object.freeze({rx:[-1.75,.85],ry:[-.65,.65],rz:[-.65,.65]}),
+  'thigh.R':Object.freeze({rx:[-1.75,.85],ry:[-.65,.65],rz:[-.65,.65]}),
+  'shin.L':Object.freeze({rx:[0,2.3038],ry:[-.20,.20],rz:[-.15,.15]}),
+  'shin.R':Object.freeze({rx:[0,2.3038],ry:[-.20,.20],rz:[-.15,.15]}),
+  'foot.L':Object.freeze({rx:[-.85,.85],ry:[-.45,.45],rz:[-.45,.45]}),
+  'foot.R':Object.freeze({rx:[-.85,.85],ry:[-.45,.45],rz:[-.45,.45]}),
+});
+const BODY_SCALE_PROFILES_V2=Object.freeze({
+  petite:Object.freeze({id:'petite',bodyPlan:'humanoid',heightScale:.88,statureM:1.549,girthScale:.90,shoulderWidthM:.33,upperArmLenM:.264,forearmLenM:.238,handGripLenM:.062,forwardHunchRad:0,girthAbductionRad:0,tempoScale:.94}),
+  standard:Object.freeze({id:'standard',bodyPlan:'humanoid',heightScale:1.00,statureM:1.760,girthScale:1.00,shoulderWidthM:.38,upperArmLenM:.300,forearmLenM:.270,handGripLenM:.070,forwardHunchRad:0,girthAbductionRad:0,tempoScale:1.00}),
+  stout:Object.freeze({id:'stout',bodyPlan:'humanoid',heightScale:1.14,statureM:2.006,girthScale:1.16,shoulderWidthM:.44,upperArmLenM:.342,forearmLenM:.308,handGripLenM:.080,forwardHunchRad:.02,girthAbductionRad:.055,tempoScale:1.08}),
+  goblin:Object.freeze({id:'goblin',bodyPlan:'semi_humanoid',heightScale:.62,statureM:1.091,girthScale:.82,shoulderWidthM:.25,upperArmLenM:.215,forearmLenM:.195,handGripLenM:.052,forwardHunchRad:.14,girthAbductionRad:.02,tempoScale:.86}),
+  orc:Object.freeze({id:'orc',bodyPlan:'semi_humanoid',heightScale:1.28,statureM:2.253,girthScale:1.32,shoulderWidthM:.52,upperArmLenM:.390,forearmLenM:.352,handGripLenM:.092,forwardHunchRad:.10,girthAbductionRad:.095,tempoScale:1.18}),
+  skeleton:Object.freeze({id:'skeleton',bodyPlan:'semi_humanoid',heightScale:1.00,statureM:1.760,girthScale:.78,shoulderWidthM:.34,upperArmLenM:.300,forearmLenM:.270,handGripLenM:.070,forwardHunchRad:.05,girthAbductionRad:0,tempoScale:1.00}),
+});
+function deepFreeze(obj) {
+  if (obj && typeof obj==='object' && !Object.isFrozen(obj)) {
+    Object.freeze(obj);
+    for (const v of Object.values(obj)) deepFreeze(v);
+  }
+  return obj;
+}
+// Authoritative 14 humanoid/semi-humanoid combat sets aligned 1:1 with data/motion_library/v2/combat_sets.json.
+const COMBAT_SETS_V2=deepFreeze({
+  unarmed:{
+    setId:'unarmed',activityId:'unarmed',weaponClass:'unarmed',
+    acceptedWeaponClasses:['unarmed','none','caestus','knuckle','fist'],
+    grip:'unarmed',delivery:'physical',layerId:'upper_combat_weapon',exclusiveWithLayer:'upper_combat_magic',
+    techniques:['jab','hook','roundhouse','palm_strike'],
+    aliases:['unarmed','unarmed_jab','unarmed_hook','unarmed_strike','punch','jab','brawl_punch'],
+    requiresWeaponEquipped:false,requiresShield:false,requiresSecondaryGripIk:false,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:false,requiresMagicCapability:false,
+    approvedDisarmFallback:null,approvedSilencedFallback:null,
+    weaponSidecar:{weaponClass:'unarmed',gripMode:'unarmed',primaryGrip:'grip.R',secondaryGrip:null,secondaryGripOffsetLocalM:[0,0,0],tipOffsetLocalM:[0,-.10,.04],strikeMarkers:['knuckle_R','knuckle_L'],castOrigin:null,weaponLengthM:.12},
+    phaseKeyframes:{
+      windup:{spine:[.06,.14,0],chest:[.08,.26,-.04],neck:[-.04,-.16,0],head:[-.04,-.18,0],'shoulder.R':[-.06,.12,.08],'upperArm.R':[-.58,.16,.18],'forearm.R':[-1.88,0,-.12],'hand.R':[.06,0,-.16],'shoulder.L':[-.08,-.10,-.06],'upperArm.L':[-.94,-.22,-.18],'forearm.L':[-1.74,0,.12],'hand.L':[.08,0,.14]},
+      active:{spine:[.10,-.18,.02],chest:[.12,-.34,.04],neck:[-.06,.20,0],head:[-.04,.24,0],'shoulder.R':[-.12,-.22,.06],'upperArm.R':[-1.52,-.16,.08],'forearm.R':[-.14,0,0],'hand.R':[0,0,-.36],'shoulder.L':[.04,.08,-.06],'upperArm.L':[-.62,-.10,-.22],'forearm.L':[-1.92,0,.16],'hand.L':[.06,0,.12]},
+      release:{spine:[.08,-.24,.04],chest:[.10,-.42,.06],neck:[-.04,.24,0],head:[-.02,.28,0],'shoulder.R':[-.08,-.26,.14],'upperArm.R':[-1.36,-.58,.24],'forearm.R':[-.92,-.18,0],'hand.R':[.06,-.14,-.24],'shoulder.L':[.02,.04,-.04],'upperArm.L':[-.74,-.16,-.18],'forearm.L':[-1.80,0,.14],'hand.L':[.04,0,.10]},
+      recovery:{spine:[.04,-.06,0],chest:[.06,-.10,0],neck:[-.02,.06,0],head:[0,.08,0],'shoulder.R':[-.02,-.04,.04],'upperArm.R':[-.76,-.10,.12],'forearm.R':[-1.42,0,-.06],'hand.R':[0,0,-.10],'shoulder.L':[-.02,-.04,-.04],'upperArm.L':[-.78,-.12,-.14],'forearm.L':[-1.48,0,.08],'hand.L':[0,0,.08]},
+      cancel_window:{spine:[.02,0,0],chest:[.03,0,0],neck:[0,0,0],head:[0,0,0],'shoulder.R':[0,0,.02],'upperArm.R':[-.42,0,.08],'forearm.R':[-.96,0,0],'hand.R':[0,0,0],'shoulder.L':[0,0,-.02],'upperArm.L':[-.44,0,-.08],'forearm.L':[-.98,0,0],'hand.L':[0,0,0]},
+      interrupted:{spine:[-.14,.12,.06],chest:[-.22,.18,.08],neck:[.12,-.10,-.06],head:[.14,-.12,-.08],'shoulder.R':[.10,.12,.18],'upperArm.R':[-.22,.24,.42],'forearm.R':[-1.18,0,0],'hand.R':[.10,0,0],'shoulder.L':[.08,-.10,-.16],'upperArm.L':[-.26,-.20,-.38],'forearm.L':[-1.22,0,0],'hand.L':[.08,0,0]},
+    },
+  },
+  '1h_sword':{
+    setId:'1h_sword',activityId:'1h_sword',weaponClass:'sword',
+    acceptedWeaponClasses:['sword','1h_sword','shortsword','longsword_1h','scimitar','rapier','sabre','katana_1h'],
+    grip:'one_hand',delivery:'physical',layerId:'upper_combat_weapon',exclusiveWithLayer:'upper_combat_magic',
+    techniques:['slash_horizontal','thrust','backhand_slash','recovery'],
+    aliases:['1h_sword','sword_light_slash','sword_thrust','sword_slash','heroic_slash','slash_horizontal'],
+    requiresWeaponEquipped:true,requiresShield:false,requiresSecondaryGripIk:false,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:false,requiresMagicCapability:false,
+    approvedDisarmFallback:'unarmed',approvedSilencedFallback:null,
+    weaponSidecar:{weaponClass:'sword',gripMode:'one_hand',primaryGrip:'grip.R',secondaryGrip:null,secondaryGripOffsetLocalM:[0,0,0],tipOffsetLocalM:[0,0,.92],strikeMarkers:['blade_mid','tip'],castOrigin:null,weaponLengthM:.92},
+    phaseKeyframes:{
+      windup:{spine:[-.04,.20,.02],chest:[-.06,.44,.04],neck:[.02,-.26,0],head:[.02,-.32,0],'shoulder.R':[-.10,.22,.18],'upperArm.R':[-1.06,.68,.64],'forearm.R':[-.88,.16,-.10],'hand.R':[-.22,.24,.18],'shoulder.L':[.04,-.08,-.08],'upperArm.L':[.22,-.18,-.28],'forearm.L':[-.66,0,0],'hand.L':[0,0,0]},
+      active:{spine:[.08,-.22,-.02],chest:[.12,-.48,-.04],neck:[-.04,.28,0],head:[-.04,.36,0],'shoulder.R':[-.12,-.24,.10],'upperArm.R':[-1.42,-.78,.28],'forearm.R':[-.32,-.22,0],'hand.R':[.18,-.36,-.42],'shoulder.L':[.08,.08,-.12],'upperArm.L':[.36,-.12,-.34],'forearm.L':[-.86,0,0],'hand.L':[0,0,0]},
+      release:{spine:[.10,-.28,-.03],chest:[.14,-.56,-.05],neck:[-.04,.34,0],head:[-.04,.42,0],'shoulder.R':[-.08,-.28,.04],'upperArm.R':[-1.18,-1.04,.14],'forearm.R':[-.52,-.18,0],'hand.R':[.12,-.44,-.28],'shoulder.L':[.08,.10,-.10],'upperArm.L':[.40,-.10,-.30],'forearm.L':[-.94,0,0],'hand.L':[0,0,0]},
+      recovery:{spine:[.04,-.10,0],chest:[.06,-.18,0],neck:[-.02,.10,0],head:[0,.14,0],'shoulder.R':[-.04,-.08,.06],'upperArm.R':[-.72,-.32,.14],'forearm.R':[-.78,-.06,0],'hand.R':[.04,-.14,-.10],'shoulder.L':[.02,.02,-.04],'upperArm.L':[.14,-.06,-.16],'forearm.L':[-.52,0,0],'hand.L':[0,0,0]},
+      cancel_window:{spine:[.02,0,0],chest:[.02,-.04,0],neck:[0,.02,0],head:[0,.02,0],'shoulder.R':[0,0,.04],'upperArm.R':[-.46,.06,.10],'forearm.R':[-.64,0,0],'hand.R':[0,0,0],'shoulder.L':[0,0,-.02],'upperArm.L':[.04,0,-.08],'forearm.L':[-.34,0,0],'hand.L':[0,0,0]},
+      interrupted:{spine:[-.14,.18,.06],chest:[-.20,.28,.10],neck:[.10,-.14,-.06],head:[.12,-.18,-.06],'shoulder.R':[.12,.18,.24],'upperArm.R':[-.36,.42,.54],'forearm.R':[-1.14,0,0],'hand.R':[.14,.10,.12],'shoulder.L':[.06,-.08,-.14],'upperArm.L':[-.12,-.16,-.34],'forearm.L':[-.94,0,0],'hand.L':[0,0,0]},
+    },
+  },
+  sword_shield:{
+    setId:'sword_shield',activityId:'shield_bash',weaponClass:'shield',
+    acceptedWeaponClasses:['shield','sword_shield','buckler','kite_shield','tower_shield','round_shield','sword','1h_sword','mace_1h'],
+    grip:'one_hand',delivery:'physical',layerId:'upper_combat_weapon',exclusiveWithLayer:'upper_combat_magic',
+    techniques:['shield_bash','raised_guard','counter_slash','parry'],
+    aliases:['sword_shield','shield_bash','sword_shield_counter'],
+    requiresWeaponEquipped:true,requiresShield:true,requiresSecondaryGripIk:false,
+    requiresIntactDominantArm:false,requiresIntactOffhandArm:true,requiresMagicCapability:false,
+    approvedDisarmFallback:'unarmed',approvedSilencedFallback:null,
+    weaponSidecar:{weaponClass:'shield',gripMode:'one_hand',primaryGrip:'grip.L',secondaryGrip:'grip.R',secondaryGripOffsetLocalM:[0,0,0],tipOffsetLocalM:[0,-.08,.42],strikeMarkers:['shield_boss','blade_mid'],castOrigin:null,weaponLengthM:.56},
+    phaseKeyframes:{
+      windup:{spine:[.08,-.14,-.02],chest:[.12,-.24,-.04],neck:[-.04,.16,0],head:[-.04,.20,0],'shoulder.L':[-.14,-.14,-.08],'upperArm.L':[-1.02,.58,.26],'forearm.L':[-1.24,.42,.12],'hand.L':[.06,.22,.14],'shoulder.R':[.04,.12,.10],'upperArm.R':[-.58,.48,.34],'forearm.R':[-1.42,0,0],'hand.R':[-.10,.12,.08]},
+      active:{spine:[.14,.14,.03],chest:[.20,.28,.05],neck:[-.06,-.18,0],head:[-.06,-.22,0],'shoulder.L':[-.22,.18,-.04],'upperArm.L':[-1.46,.24,.08],'forearm.L':[-.56,.36,.08],'hand.L':[.14,.16,.08],'shoulder.R':[-.08,-.12,.12],'upperArm.R':[-1.18,-.34,.22],'forearm.R':[-.48,-.12,0],'hand.R':[.12,-.24,-.24]},
+      release:{spine:[.10,-.08,0],chest:[.14,-.16,-.02],neck:[-.04,.10,0],head:[-.04,.12,0],'shoulder.L':[-.14,-.10,-.06],'upperArm.L':[-1.08,.52,.22],'forearm.L':[-1.12,.38,.10],'hand.L':[.06,.20,.12],'shoulder.R':[-.06,-.20,.08],'upperArm.R':[-.94,-.58,.16],'forearm.R':[-.68,-.10,0],'hand.R':[.08,-.28,-.18]},
+      recovery:{spine:[.06,-.06,0],chest:[.08,-.12,0],neck:[-.02,.08,0],head:[-.02,.08,0],'shoulder.L':[-.08,-.06,-.04],'upperArm.L':[-.88,.42,.16],'forearm.L':[-1.02,.28,.06],'hand.L':[.04,.14,.08],'shoulder.R':[0,0,.06],'upperArm.R':[-.52,.12,.14],'forearm.R':[-.84,0,0],'hand.R':[0,0,0]},
+      cancel_window:{spine:[.03,-.02,0],chest:[.04,-.06,0],neck:[0,.04,0],head:[0,.04,0],'shoulder.L':[-.04,-.02,-.02],'upperArm.L':[-.56,.24,.08],'forearm.L':[-.72,.16,.04],'hand.L':[0,.06,.04],'shoulder.R':[0,0,.02],'upperArm.R':[-.32,.04,.08],'forearm.R':[-.54,0,0],'hand.R':[0,0,0]},
+      interrupted:{spine:[-.12,-.18,-.08],chest:[-.18,-.26,-.10],neck:[.10,.14,.06],head:[.12,.16,.06],'shoulder.L':[.08,-.16,-.22],'upperArm.L':[-.46,-.12,-.44],'forearm.L':[-.88,0,0],'hand.L':[0,0,0],'shoulder.R':[.08,.10,.16],'upperArm.R':[-.24,.22,.36],'forearm.R':[-1.02,0,0],'hand.R':[0,0,0]},
+    },
+  },
+  '2h_greatsword':{
+    setId:'2h_greatsword',activityId:'2h_cleave',weaponClass:'greatsword',
+    acceptedWeaponClasses:['greatsword','greatsword_or_axe','2h_sword','greataxe','battleaxe','claymore','zweihander'],
+    grip:'two_hand',delivery:'physical',layerId:'full_body_combat',exclusiveWithLayer:null,
+    techniques:['2h_cleave','overhead_cleave','charged_sweep','side_cleave'],
+    aliases:['2h_greatsword','2h_cleave','sword_heavy_cleave','axe_heavy_cleave','greatsword_sweep'],
+    requiresWeaponEquipped:true,requiresShield:false,requiresSecondaryGripIk:true,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:true,requiresMagicCapability:false,
+    approvedDisarmFallback:'unarmed',approvedSilencedFallback:null,
+    weaponSidecar:{weaponClass:'greatsword',gripMode:'two_hand',primaryGrip:'grip.R',secondaryGrip:'grip.secondary',secondaryGripOffsetLocalM:[-.08,.14,-.06],tipOffsetLocalM:[0,0,1.38],strikeMarkers:['blade_mid','tip'],castOrigin:null,weaponLengthM:1.48},
+    phaseKeyframes:{
+      windup:{pelvis:[.06,.34,0],spine:[-.04,.26,.02],chest:[-.10,.38,.04],neck:[.04,-.42,0],head:[.04,-.48,0],'shoulder.R':[-.14,-.18,-.04],'upperArm.R':[-1.42,-.26,-.26],'forearm.R':[-1.18,.12,0],'hand.R':[-.16,.18,.14],'shoulder.L':[-.14,.22,.12],'upperArm.L':[-1.34,.56,.28],'forearm.L':[-1.06,.18,0],'hand.L':[0,0,0],'thigh.L':[-.26,0,-.06],'shin.L':[.40,0,0],'foot.L':[-.14,0,0],'thigh.R':[.16,0,.08],'shin.R':[.24,0,0],'foot.R':[-.10,0,0]},
+      active:{pelvis:[.14,-.36,0],spine:[.10,-.28,-.02],chest:[.18,-.44,-.04],neck:[-.06,.44,0],head:[-.06,.52,0],'shoulder.R':[-.16,-.24,-.06],'upperArm.R':[-1.18,-.44,-.24],'forearm.R':[-.62,-.14,0],'hand.R':[.18,-.32,-.30],'shoulder.L':[-.10,-.12,-.06],'upperArm.L':[-1.18,-.36,-.10],'forearm.L':[-.46,-.08,0],'hand.L':[0,0,0],'thigh.L':[-.44,0,-.08],'shin.L':[.62,0,0],'foot.L':[-.18,0,0],'thigh.R':[.22,0,.06],'shin.R':[.28,0,0],'foot.R':[-.12,0,0]},
+      release:{pelvis:[.16,-.44,0],spine:[.12,-.32,-.03],chest:[.20,-.50,-.04],neck:[-.06,.48,0],head:[-.06,.56,0],'shoulder.R':[-.10,-.26,-.06],'upperArm.R':[-.88,-.56,-.22],'forearm.R':[-.74,-.10,0],'hand.R':[.14,-.38,-.22],'shoulder.L':[-.06,-.16,-.08],'upperArm.L':[-.82,-.50,-.18],'forearm.L':[-.62,0,0],'hand.L':[0,0,0],'thigh.L':[-.46,0,-.08],'shin.L':[.64,0,0],'foot.L':[-.18,0,0],'thigh.R':[.24,0,.06],'shin.R':[.30,0,0],'foot.R':[-.14,0,0]},
+      recovery:{pelvis:[.08,-.14,0],spine:[.06,-.10,0],chest:[.10,-.16,0],neck:[-.02,.14,0],head:[-.02,.16,0],'shoulder.R':[-.08,-.18,-.04],'upperArm.R':[-.78,-.30,-.22],'forearm.R':[-.94,0,0],'hand.R':[.04,-.10,-.08],'shoulder.L':[-.04,-.04,-.04],'upperArm.L':[-.68,-.12,-.08],'forearm.L':[-.78,0,0],'hand.L':[0,0,0],'thigh.L':[-.22,0,-.04],'shin.L':[.32,0,0],'foot.L':[-.10,0,0],'thigh.R':[.10,0,.04],'shin.R':[.16,0,0],'foot.R':[-.06,0,0]},
+      cancel_window:{pelvis:[.04,-.04,0],spine:[.02,-.02,0],chest:[.04,-.04,0],neck:[0,.04,0],head:[0,.04,0],'shoulder.R':[-.08,-.16,-.04],'upperArm.R':[-.72,-.26,-.22],'forearm.R':[-.98,0,0],'hand.R':[0,0,0],'shoulder.L':[0,0,-.02],'upperArm.L':[-.64,.16,.08],'forearm.L':[-.88,0,0],'hand.L':[0,0,0],'thigh.L':[-.08,0,-.02],'shin.L':[.14,0,0],'foot.L':[-.04,0,0],'thigh.R':[.04,0,.02],'shin.R':[.08,0,0],'foot.R':[-.02,0,0]},
+      interrupted:{pelvis:[-.10,.14,.04],spine:[-.14,.16,.06],chest:[-.22,.22,.08],neck:[.12,-.14,-.06],head:[.14,-.18,-.06],'shoulder.R':[-.04,-.12,-.02],'upperArm.R':[-.74,-.20,-.18],'forearm.R':[-1.18,0,0],'hand.R':[.10,0,0],'shoulder.L':[.08,.10,-.10],'upperArm.L':[-.56,.26,.06],'forearm.L':[-1.14,0,0],'hand.L':[0,0,0],'thigh.L':[-.18,0,-.04],'shin.L':[.28,0,0],'foot.L':[-.10,0,0],'thigh.R':[.12,0,.04],'shin.R':[.18,0,0],'foot.R':[-.06,0,0]},
+    },
+  },
+  '2h_hammer':{
+    setId:'2h_hammer',activityId:'2h_hammer',weaponClass:'hammer',
+    acceptedWeaponClasses:['hammer','warhammer','maul','mace','greatclub','pickaxe','2h_hammer'],
+    grip:'two_hand',delivery:'physical',layerId:'full_body_combat',exclusiveWithLayer:null,
+    techniques:['overhead_smash','ground_impact_smash','charged_smash'],
+    aliases:['2h_hammer','hammer_smash','hammer_slam','overhead_heavy_smash','club_overhead','colossal_overhead_smash'],
+    requiresWeaponEquipped:true,requiresShield:false,requiresSecondaryGripIk:true,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:true,requiresMagicCapability:false,
+    approvedDisarmFallback:'unarmed',approvedSilencedFallback:null,
+    weaponSidecar:{weaponClass:'hammer',gripMode:'two_hand',primaryGrip:'grip.R',secondaryGrip:'grip.secondary',secondaryGripOffsetLocalM:[-.10,.16,-.04],tipOffsetLocalM:[0,0,1.18],strikeMarkers:['hammer_head','shockwave_origin'],castOrigin:null,weaponLengthM:1.24},
+    phaseKeyframes:{
+      windup:{pelvis:[-.08,.06,0],spine:[-.16,.04,0],chest:[-.26,.08,0],neck:[.14,-.06,0],head:[.16,-.06,0],'shoulder.R':[-.28,-.14,-.06],'upperArm.R':[-2.34,-.18,-.22],'forearm.R':[-1.22,0,0],'hand.R':[-.24,0,0],'shoulder.L':[-.28,.14,.06],'upperArm.L':[-2.28,.16,.20],'forearm.L':[-1.18,0,0],'hand.L':[0,0,0],'thigh.L':[-.14,0,-.06],'shin.L':[.22,0,0],'foot.L':[-.08,0,0],'thigh.R':[-.10,0,.06],'shin.R':[.18,0,0],'foot.R':[-.08,0,0]},
+      active:{pelvis:[.20,-.04,0],spine:[.26,-.04,0],chest:[.42,-.06,0],neck:[-.24,.04,0],head:[-.22,.04,0],'shoulder.R':[.06,-.20,-.06],'upperArm.R':[-.94,-.26,-.24],'forearm.R':[-.52,0,0],'hand.R':[.40,0,0],'shoulder.L':[.06,.20,.06],'upperArm.L':[-.88,.24,.22],'forearm.L':[-.56,0,0],'hand.L':[0,0,0],'thigh.L':[-.52,0,-.08],'shin.L':[.78,0,0],'foot.L':[-.24,0,0],'thigh.R':[-.44,0,.08],'shin.R':[.68,0,0],'foot.R':[-.22,0,0]},
+      release:{pelvis:[.16,-.04,0],spine:[.20,-.02,0],chest:[.32,-.04,0],neck:[-.18,.02,0],head:[-.16,.02,0],'shoulder.R':[.02,-.18,-.06],'upperArm.R':[-1.04,-.24,-.22],'forearm.R':[-.68,0,0],'hand.R':[.24,0,0],'shoulder.L':[.02,.18,.06],'upperArm.L':[-.98,.22,.20],'forearm.L':[-.72,0,0],'hand.L':[0,0,0],'thigh.L':[-.44,0,-.08],'shin.L':[.66,0,0],'foot.L':[-.20,0,0],'thigh.R':[-.38,0,.08],'shin.R':[.58,0,0],'foot.R':[-.18,0,0]},
+      recovery:{pelvis:[.08,0,0],spine:[.10,0,0],chest:[.14,0,0],neck:[-.06,0,0],head:[-.06,0,0],'shoulder.R':[-.04,-.16,-.04],'upperArm.R':[-.82,-.22,-.22],'forearm.R':[-.88,0,0],'hand.R':[.08,0,0],'shoulder.L':[-.04,.16,.04],'upperArm.L':[-.78,.20,.20],'forearm.L':[-.90,0,0],'hand.L':[0,0,0],'thigh.L':[-.20,0,-.04],'shin.L':[.30,0,0],'foot.L':[-.10,0,0],'thigh.R':[-.16,0,.04],'shin.R':[.24,0,0],'foot.R':[-.08,0,0]},
+      cancel_window:{pelvis:[.03,0,0],spine:[.04,0,0],chest:[.05,0,0],neck:[-.02,0,0],head:[-.02,0,0],'shoulder.R':[-.06,-.16,-.04],'upperArm.R':[-.74,-.22,-.22],'forearm.R':[-.94,0,0],'hand.R':[0,0,0],'shoulder.L':[-.06,.16,.04],'upperArm.L':[-.70,.20,.20],'forearm.L':[-.96,0,0],'hand.L':[0,0,0],'thigh.L':[-.08,0,-.02],'shin.L':[.12,0,0],'foot.L':[-.04,0,0],'thigh.R':[-.06,0,.02],'shin.R':[.10,0,0],'foot.R':[-.04,0,0]},
+      interrupted:{pelvis:[-.12,.08,.04],spine:[-.18,.08,.04],chest:[-.28,.12,.06],neck:[.16,-.08,-.04],head:[.18,-.08,-.04],'shoulder.R':[-.12,-.12,-.04],'upperArm.R':[-1.24,-.18,-.18],'forearm.R':[-1.34,0,0],'hand.R':[0,0,0],'shoulder.L':[-.12,.12,.04],'upperArm.L':[-1.18,.16,.16],'forearm.L':[-1.36,0,0],'hand.L':[0,0,0],'thigh.L':[-.16,0,-.04],'shin.L':[.24,0,0],'foot.L':[-.08,0,0],'thigh.R':[-.12,0,.04],'shin.R':[.20,0,0],'foot.R':[-.06,0,0]},
+    },
+  },
+  polearm_spear:{
+    setId:'polearm_spear',activityId:'polearm_spear',weaponClass:'spear',
+    acceptedWeaponClasses:['spear','polearm','halberd','lance','pike','glaive','trident'],
+    grip:'two_hand',delivery:'physical',layerId:'upper_combat_weapon',exclusiveWithLayer:'upper_combat_magic',
+    techniques:['braced_forward_thrust','thrust','brace','sweep'],
+    aliases:['polearm_spear','spear_thrust','polearm_thrust','halberd_thrust','spear'],
+    requiresWeaponEquipped:true,requiresShield:false,requiresSecondaryGripIk:true,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:true,requiresMagicCapability:false,
+    approvedDisarmFallback:'unarmed',approvedSilencedFallback:null,
+    weaponSidecar:{weaponClass:'spear',gripMode:'two_hand',primaryGrip:'grip.R',secondaryGrip:'grip.secondary',secondaryGripOffsetLocalM:[-.16,-.20,.04],secondaryGripOffsetByPhase:{windup:[-.18,-.22,.04],active:[-.12,.22,.04],release:[-.16,.08,.04],recovery:[-.18,-.06,.04],cancel_window:[-.18,-.08,.04],interrupted:[-.14,.08,.04]},tipOffsetLocalM:[0,-1.68,0],strikeMarkers:['tip'],castOrigin:null,weaponLengthM:1.95},
+    phaseKeyframes:{
+      windup:{spine:[.06,.24,0],chest:[.08,.44,.02],neck:[-.04,-.32,0],head:[-.04,-.36,0],'shoulder.R':[.02,-.10,-.04],'upperArm.R':[.14,-.22,-.16],'forearm.R':[-1.58,0,0],'hand.R':[-.22,0,0],'shoulder.L':[-.10,-.14,-.06],'upperArm.L':[-1.06,.34,.14],'forearm.L':[-.62,.24,0],'hand.L':[0,0,0]},
+      active:{spine:[.12,-.10,0],chest:[.18,-.18,0],neck:[-.10,.14,0],head:[-.08,.16,0],'shoulder.R':[-.16,-.22,-.06],'upperArm.R':[-1.28,-.30,-.22],'forearm.R':[-.36,0,0],'hand.R':[-.36,0,0],'shoulder.L':[-.12,.08,-.04],'upperArm.L':[-1.18,.22,.08],'forearm.L':[-.72,.16,0],'hand.L':[0,0,0]},
+      release:{spine:[.10,.04,0],chest:[.12,.10,0],neck:[-.06,-.06,0],head:[-.04,-.08,0],'shoulder.R':[-.06,-.16,-.04],'upperArm.R':[-.66,-.24,-.18],'forearm.R':[-1.04,0,0],'hand.R':[-.24,0,0],'shoulder.L':[-.08,-.04,-.04],'upperArm.L':[-1.08,.26,.10],'forearm.L':[-.66,.16,0],'hand.L':[0,0,0]},
+      recovery:{spine:[.04,.10,0],chest:[.06,.18,0],neck:[-.02,-.12,0],head:[-.02,-.14,0],'shoulder.R':[-.04,-.14,-.04],'upperArm.R':[-.46,-.22,-.18],'forearm.R':[-1.18,0,0],'hand.R':[-.16,0,0],'shoulder.L':[-.04,-.04,-.04],'upperArm.L':[-.82,.22,.08],'forearm.L':[-.74,.12,0],'hand.L':[0,0,0]},
+      cancel_window:{spine:[.02,.06,0],chest:[.04,.12,0],neck:[0,-.08,0],head:[0,-.08,0],'shoulder.R':[-.04,-.14,-.04],'upperArm.R':[-.42,-.22,-.18],'forearm.R':[-1.18,0,0],'hand.R':[-.14,0,0],'shoulder.L':[-.02,-.02,-.02],'upperArm.L':[-.72,.18,.04],'forearm.L':[-.74,.08,0],'hand.L':[0,0,0]},
+      interrupted:{spine:[-.12,.20,.04],chest:[-.18,.28,.06],neck:[.10,-.18,-.04],head:[.12,-.22,-.04],'shoulder.R':[-.02,-.10,-.04],'upperArm.R':[-.52,-.18,-.16],'forearm.R':[-1.28,0,0],'hand.R':[0,0,0],'shoulder.L':[.04,-.10,-.10],'upperArm.L':[-.74,.18,-.08],'forearm.L':[-1.02,0,0],'hand.L':[0,0,0]},
+    },
+  },
+  '1h_axe':{
+    setId:'1h_axe',activityId:'1h_sword',weaponClass:'axe_1h',
+    acceptedWeaponClasses:['axe_1h','1h_axe','axe','handaxe','hatchet','club','1h_club','cudgel','mace_1h','flail'],
+    grip:'one_hand',delivery:'physical',layerId:'upper_combat_weapon',exclusiveWithLayer:'upper_combat_magic',
+    techniques:['heavy_downward_chop','side_cleave','club_bash'],
+    aliases:['1h_axe','axe_1h','axe_chop','club_bash','club','1h_club','mace_1h'],
+    requiresWeaponEquipped:true,requiresShield:false,requiresSecondaryGripIk:false,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:false,requiresMagicCapability:false,
+    approvedDisarmFallback:'unarmed',approvedSilencedFallback:null,
+    weaponSidecar:{weaponClass:'axe_1h',gripMode:'one_hand',primaryGrip:'grip.R',secondaryGrip:null,secondaryGripOffsetLocalM:[0,0,0],tipOffsetLocalM:[0,0,.68],strikeMarkers:['axe_head','club_crown'],castOrigin:null,weaponLengthM:.68},
+    phaseKeyframes:{
+      windup:{spine:[-.10,.14,.02],chest:[-.16,.24,.06],neck:[.08,-.14,-.02],head:[.08,-.18,-.02],'shoulder.R':[-.26,.10,.24],'upperArm.R':[-2.18,.22,.42],'forearm.R':[-1.08,0,-.08],'hand.R':[-.38,0,.12],'shoulder.L':[.02,-.08,-.10],'upperArm.L':[-.38,-.14,-.32],'forearm.L':[-.92,0,0],'hand.L':[0,0,0]},
+      active:{spine:[.18,-.16,-.04],chest:[.28,-.28,-.06],neck:[-.16,.18,.04],head:[-.14,.22,.04],'shoulder.R':[.12,-.16,.06],'upperArm.R':[-.64,-.34,.10],'forearm.R':[-.26,-.08,0],'hand.R':[.54,-.10,-.14],'shoulder.L':[.08,.08,-.12],'upperArm.L':[.28,-.16,-.38],'forearm.L':[-.76,0,0],'hand.L':[0,0,0]},
+      release:{spine:[.14,-.20,-.04],chest:[.22,-.34,-.05],neck:[-.10,.22,.02],head:[-.10,.26,.02],'shoulder.R':[.10,-.18,.02],'upperArm.R':[-.32,-.44,-.04],'forearm.R':[-.42,0,0],'hand.R':[.36,-.12,-.10],'shoulder.L':[.06,.08,-.10],'upperArm.L':[.32,-.14,-.32],'forearm.L':[-.82,0,0],'hand.L':[0,0,0]},
+      recovery:{spine:[.06,-.08,0],chest:[.10,-.12,0],neck:[-.04,.08,0],head:[-.04,.10,0],'shoulder.R':[.02,-.04,.06],'upperArm.R':[-.52,-.14,.14],'forearm.R':[-.76,0,0],'hand.R':[.10,0,0],'shoulder.L':[.02,.02,-.04],'upperArm.L':[.10,-.06,-.16],'forearm.L':[-.54,0,0],'hand.L':[0,0,0]},
+      cancel_window:{spine:[.02,-.02,0],chest:[.04,-.04,0],neck:[0,.02,0],head:[0,.02,0],'shoulder.R':[0,0,.04],'upperArm.R':[-.38,0,.10],'forearm.R':[-.58,0,0],'hand.R':[0,0,0],'shoulder.L':[0,0,-.02],'upperArm.L':[.02,0,-.08],'forearm.L':[-.36,0,0],'hand.L':[0,0,0]},
+      interrupted:{spine:[-.14,.14,.06],chest:[-.22,.20,.08],neck:[.12,-.10,-.04],head:[.14,-.12,-.04],'shoulder.R':[-.08,.12,.24],'upperArm.R':[-1.04,.28,.48],'forearm.R':[-1.24,0,0],'hand.R':[-.14,0,0],'shoulder.L':[.06,-.08,-.14],'upperArm.L':[-.16,-.14,-.34],'forearm.L':[-.96,0,0],'hand.L':[0,0,0]},
+    },
+  },
+  dagger_dual:{
+    setId:'dagger_dual',activityId:'dagger_dual',weaponClass:'dagger',
+    acceptedWeaponClasses:['dagger','dagger_dual','knife','dirk','stiletto','short_blade','kukri'],
+    grip:'dual',delivery:'physical',layerId:'upper_combat_weapon',exclusiveWithLayer:'upper_combat_magic',
+    techniques:['dual_flurry','alternating_slash','double_stab','cross_flurry'],
+    aliases:['dagger_dual','dagger_light_slash','dagger_thrust','dagger_dual_flurry','nimble_double_stab','nimble_stab'],
+    requiresWeaponEquipped:true,requiresShield:false,requiresSecondaryGripIk:false,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:true,requiresMagicCapability:false,
+    approvedDisarmFallback:'unarmed',approvedSilencedFallback:null,
+    weaponSidecar:{weaponClass:'dagger',gripMode:'dual',primaryGrip:'grip.R',secondaryGrip:'grip.L',secondaryGripOffsetLocalM:[0,0,0],tipOffsetLocalM:[0,-.34,.06],strikeMarkers:['dagger_R_tip','dagger_L_tip'],castOrigin:null,weaponLengthM:.36},
+    phaseKeyframes:{
+      windup:{spine:[.16,.16,0],chest:[.24,.32,.04],neck:[-.14,-.22,0],head:[-.12,-.24,0],'shoulder.R':[.08,.16,.14],'upperArm.R':[.28,.26,.36],'forearm.R':[-1.62,0,-.16],'hand.R':[-.16,.14,.18],'shoulder.L':[-.08,-.14,-.10],'upperArm.L':[-.78,-.32,-.28],'forearm.L':[-1.46,0,.14],'hand.L':[-.12,-.12,-.14]},
+      active:{spine:[.18,-.22,-.02],chest:[.28,-.44,-.04],neck:[-.16,.28,0],head:[-.14,.34,0],'shoulder.R':[-.14,-.24,.08],'upperArm.R':[-1.48,-.42,.16],'forearm.R':[-.22,-.18,0],'hand.R':[.16,-.22,-.32],'shoulder.L':[.10,-.16,-.14],'upperArm.L':[.36,-.24,-.38],'forearm.L':[-1.68,0,.16],'hand.L':[-.14,-.14,-.18]},
+      release:{spine:[.18,.24,.02],chest:[.26,.46,.04],neck:[-.14,-.30,0],head:[-.14,-.36,0],'shoulder.R':[.10,.18,.14],'upperArm.R':[.32,.28,.34],'forearm.R':[-1.54,0,-.14],'hand.R':[-.12,.14,.14],'shoulder.L':[-.16,.24,-.08],'upperArm.L':[-1.52,.46,-.18],'forearm.L':[-.20,.20,0],'hand.L':[.16,.24,.32]},
+      recovery:{spine:[.12,.06,0],chest:[.16,.10,0],neck:[-.08,-.06,0],head:[-.08,-.08,0],'shoulder.R':[-.02,.02,.08],'upperArm.R':[-.62,.08,.22],'forearm.R':[-1.24,0,-.08],'hand.R':[0,0,0],'shoulder.L':[-.02,-.02,-.08],'upperArm.L':[-.66,-.08,-.22],'forearm.L':[-1.18,0,.08],'hand.L':[0,0,0]},
+      cancel_window:{spine:[.06,0,0],chest:[.08,0,0],neck:[-.04,0,0],head:[-.04,0,0],'shoulder.R':[0,0,.04],'upperArm.R':[-.36,.04,.12],'forearm.R':[-.78,0,0],'hand.R':[0,0,0],'shoulder.L':[0,0,-.04],'upperArm.L':[-.36,-.04,-.12],'forearm.L':[-.78,0,0],'hand.L':[0,0,0]},
+      interrupted:{spine:[-.10,.10,.04],chest:[-.16,.16,.06],neck:[.08,-.10,-.04],head:[.10,-.12,-.04],'shoulder.R':[.08,.12,.20],'upperArm.R':[-.28,.30,.44],'forearm.R':[-1.12,0,0],'hand.R':[0,0,0],'shoulder.L':[.08,-.12,-.20],'upperArm.L':[-.28,-.30,-.44],'forearm.L':[-1.12,0,0],'hand.L':[0,0,0]},
+    },
+  },
+  bow_ranged:{
+    setId:'bow_ranged',activityId:'bow_draw',weaponClass:'bow',
+    acceptedWeaponClasses:['bow','shortbow','longbow','recurve_bow','crossbow','bow_ranged'],
+    grip:'bow',delivery:'physical',layerId:'upper_combat_weapon',exclusiveWithLayer:'upper_combat_magic',
+    techniques:['bow_draw','draw_anchor_aim_release','aim_hold','charged_arrow'],
+    aliases:['bow_ranged','bow_draw','bow_projectile','charged_shot'],
+    requiresWeaponEquipped:true,requiresShield:false,requiresSecondaryGripIk:true,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:true,requiresMagicCapability:false,
+    approvedDisarmFallback:'unarmed',approvedSilencedFallback:null,
+    weaponSidecar:{weaponClass:'bow',gripMode:'bow',primaryGrip:'grip.L',secondaryGrip:'bowstring',secondaryGripOffsetLocalM:[0,.42,.02],secondaryGripOffsetByPhase:{windup:[0,.36,.02],active:[0,.44,.02],release:[0,.48,.02],recovery:[0,.30,.02],cancel_window:[0,.26,.02],interrupted:[0,.28,.02]},tipOffsetLocalM:[0,-.10,.62],strikeMarkers:['arrow_nock','bow_riser'],castOrigin:'arrow_nock',weaponLengthM:1.24},
+    phaseKeyframes:{
+      windup:{spine:[-.02,.24,.02],chest:[-.04,.56,.04],neck:[.02,-.34,0],head:[.04,-.48,-.04],'shoulder.L':[-.08,-.14,-.08],'upperArm.L':[-1.42,-.44,-.10],'forearm.L':[-.14,0,0],'hand.L':[0,0,0],'shoulder.R':[-.10,.18,.16],'upperArm.R':[-.94,.48,.72],'forearm.R':[-1.96,-.24,0],'hand.R':[0,-.16,.22]},
+      active:{spine:[-.02,.28,.02],chest:[-.04,.62,.04],neck:[.02,-.38,0],head:[.04,-.54,-.04],'shoulder.L':[-.08,-.16,-.08],'upperArm.L':[-1.48,-.52,-.08],'forearm.L':[-.10,0,0],'hand.L':[0,0,0],'shoulder.R':[-.12,.22,.18],'upperArm.R':[-.88,.62,.80],'forearm.R':[-2.12,-.30,0],'hand.R':[0,-.20,.26]},
+      release:{spine:[-.04,.26,.02],chest:[-.06,.58,.04],neck:[.02,-.36,0],head:[.02,-.50,-.02],'shoulder.L':[-.06,-.14,-.10],'upperArm.L':[-1.38,-.48,-.14],'forearm.L':[-.16,0,0],'hand.L':[-.06,0,0],'shoulder.R':[-.06,.26,.14],'upperArm.R':[-.52,.78,.68],'forearm.R':[-1.68,-.38,0],'hand.R':[0,-.24,.16]},
+      recovery:{spine:[0,.12,0],chest:[0,.26,.02],neck:[0,-.16,0],head:[0,-.22,0],'shoulder.L':[-.04,-.06,-.04],'upperArm.L':[-.84,-.20,-.08],'forearm.L':[-.36,0,0],'hand.L':[0,0,0],'shoulder.R':[-.02,.08,.08],'upperArm.R':[-.46,.28,.30],'forearm.R':[-1.08,-.12,0],'hand.R':[0,-.08,.06]},
+      cancel_window:{spine:[0,.04,0],chest:[0,.10,0],neck:[0,-.06,0],head:[0,-.08,0],'shoulder.L':[0,-.02,-.02],'upperArm.L':[-.44,-.08,-.04],'forearm.L':[-.28,0,0],'hand.L':[0,0,0],'shoulder.R':[0,.02,.02],'upperArm.R':[-.26,.08,.12],'forearm.R':[-.64,0,0],'hand.R':[0,0,0]},
+      interrupted:{spine:[-.10,.18,.04],chest:[-.16,.32,.06],neck:[.08,-.18,-.04],head:[.10,-.22,-.04],'shoulder.L':[.04,-.06,-.14],'upperArm.L':[-.62,-.12,-.24],'forearm.L':[-.74,0,0],'hand.L':[0,0,0],'shoulder.R':[.08,.12,.16],'upperArm.R':[-.34,.24,.38],'forearm.R':[-1.18,0,0],'hand.R':[0,0,0]},
+    },
+  },
+  magic_staff:{
+    setId:'magic_staff',activityId:'magic_staff_channel',weaponClass:'staff',
+    acceptedWeaponClasses:['staff','magic_staff','water_staff','fire_staff','arcane_staff','frost_staff','quarterstaff'],
+    grip:'two_hand',delivery:'magic',layerId:'upper_combat_magic',exclusiveWithLayer:'upper_combat_weapon',
+    techniques:['magic_staff_channel','point_bolt','channel_beam','aoe_raise'],
+    aliases:['magic_staff','magic_staff_channel','staff_projectile','humanoid_staff_magic','cast_elemental_staff','water_surge_staff'],
+    requiresWeaponEquipped:true,requiresShield:false,requiresSecondaryGripIk:true,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:false,requiresMagicCapability:true,
+    approvedDisarmFallback:'magic_hands',approvedSilencedFallback:'staff_melee',
+    weaponSidecar:{weaponClass:'staff',gripMode:'two_hand',primaryGrip:'grip.R',secondaryGrip:'grip.secondary',secondaryGripOffsetLocalM:[-.10,.16,-.04],tipOffsetLocalM:[0,0,1.15],strikeMarkers:['focus_crystal'],castOrigin:'focus_crystal',weaponLengthM:1.65},
+    phaseKeyframes:{
+      windup:{spine:[-.06,.08,0],chest:[-.10,.14,.02],neck:[-.06,-.08,0],head:[-.10,-.10,0],'shoulder.R':[-.18,-.16,-.06],'upperArm.R':[-1.62,-.22,-.22],'forearm.R':[-.94,0,-.10],'hand.R':[.24,0,.08],'shoulder.L':[-.14,.10,-.06],'upperArm.L':[-1.28,.28,-.10],'forearm.L':[-.98,.22,.08],'hand.L':[-.22,.16,0]},
+      active:{spine:[.04,-.06,0],chest:[.08,-.12,0],neck:[-.04,.08,0],head:[-.06,.10,0],'shoulder.R':[-.22,-.22,-.06],'upperArm.R':[-1.68,-.26,-.22],'forearm.R':[-.52,0,-.06],'hand.R':[.36,0,0],'shoulder.L':[-.16,.08,-.04],'upperArm.L':[-1.46,.16,-.06],'forearm.L':[-.52,.14,.04],'hand.L':[-.36,.12,0]},
+      release:{spine:[-.12,-.04,0],chest:[-.18,-.06,0],neck:[.08,.04,0],head:[.06,.04,0],'shoulder.R':[-.20,-.16,-.04],'upperArm.R':[-1.84,-.20,-.18],'forearm.R':[-.84,0,-.08],'hand.R':[.18,0,.06],'shoulder.L':[-.12,-.04,-.10],'upperArm.L':[-1.36,.08,-.16],'forearm.L':[-.86,0,.12],'hand.L':[-.14,0,0]},
+      recovery:{spine:[-.04,0,0],chest:[-.06,0,0],neck:[.02,0,0],head:[.02,0,0],'shoulder.R':[-.10,-.16,-.04],'upperArm.R':[-1.06,-.22,-.20],'forearm.R':[-.94,0,-.04],'hand.R':[.10,0,0],'shoulder.L':[-.06,.02,-.04],'upperArm.L':[-.88,.14,-.06],'forearm.L':[-.82,.08,0],'hand.L':[0,0,0]},
+      cancel_window:{spine:[0,0,0],chest:[-.02,0,0],neck:[0,0,0],head:[0,0,0],'shoulder.R':[-.08,-.16,-.04],'upperArm.R':[-.86,-.22,-.20],'forearm.R':[-.96,0,0],'hand.R':[.04,0,0],'shoulder.L':[-.02,0,-.02],'upperArm.L':[-.74,.18,.08],'forearm.L':[-.88,0,0],'hand.L':[0,0,0]},
+      interrupted:{spine:[-.14,.08,.04],chest:[-.22,.12,.06],neck:[.12,-.08,-.04],head:[.14,-.10,-.04],'shoulder.R':[-.08,-.14,-.04],'upperArm.R':[-.94,-.18,-.18],'forearm.R':[-1.22,0,0],'hand.R':[0,0,0],'shoulder.L':[-.04,.04,-.10],'upperArm.L':[-.72,.16,-.08],'forearm.L':[-1.22,0,0],'hand.L':[0,0,0]},
+    },
+  },
+  staff_melee:{
+    setId:'staff_melee',activityId:'polearm_spear',weaponClass:'staff',
+    acceptedWeaponClasses:['staff','quarterstaff','bo_staff','water_staff','fire_staff','arcane_staff','staff_melee'],
+    grip:'two_hand',delivery:'physical',layerId:'upper_combat_weapon',exclusiveWithLayer:'upper_combat_magic',
+    techniques:['staff_bonk','quarterstaff_sweep','staff_parry'],
+    aliases:['staff_melee','staff_bonk','staff_physical','staff_sweep','quarterstaff_bonk'],
+    requiresWeaponEquipped:true,requiresShield:false,requiresSecondaryGripIk:true,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:true,requiresMagicCapability:false,
+    approvedDisarmFallback:'unarmed',approvedSilencedFallback:null,
+    weaponSidecar:{weaponClass:'staff',gripMode:'two_hand',primaryGrip:'grip.R',secondaryGrip:'grip.secondary',secondaryGripOffsetLocalM:[-.16,.14,-.04],tipOffsetLocalM:[0,0,.96],strikeMarkers:['staff_ferrule_top','staff_ferrule_bottom'],castOrigin:null,weaponLengthM:1.65},
+    phaseKeyframes:{
+      windup:{spine:[.02,.24,.02],chest:[-.04,.44,.04],neck:[.02,-.30,0],head:[.02,-.36,0],'shoulder.R':[-.08,-.14,-.04],'upperArm.R':[-1.14,-.22,-.20],'forearm.R':[-1.22,0,0],'hand.R':[-.12,.16,.08],'shoulder.L':[-.08,.18,.08],'upperArm.L':[-.82,.44,.20],'forearm.L':[-1.04,.18,0],'hand.L':[0,0,0]},
+      active:{spine:[.14,-.24,-.02],chest:[.22,-.48,-.04],neck:[-.10,.32,0],head:[-.08,.38,0],'shoulder.R':[-.06,-.20,-.06],'upperArm.R':[-.94,-.38,-.22],'forearm.R':[-.68,-.12,0],'hand.R':[.28,-.22,-.18],'shoulder.L':[-.08,-.12,-.06],'upperArm.L':[-1.12,-.24,-.14],'forearm.L':[-.52,0,0],'hand.L':[0,0,0]},
+      release:{spine:[.12,-.28,-.02],chest:[.18,-.54,-.04],neck:[-.08,.36,0],head:[-.06,.42,0],'shoulder.R':[-.04,-.22,-.06],'upperArm.R':[-.72,-.46,-.20],'forearm.R':[-.84,0,0],'hand.R':[.18,-.26,-.12],'shoulder.L':[-.06,-.14,-.08],'upperArm.L':[-.96,-.38,-.20],'forearm.L':[-.68,0,0],'hand.L':[0,0,0]},
+      recovery:{spine:[.04,-.08,0],chest:[.06,-.14,0],neck:[-.02,.10,0],head:[-.02,.12,0],'shoulder.R':[-.06,-.16,-.04],'upperArm.R':[-.72,-.24,-.20],'forearm.R':[-.96,0,0],'hand.R':[.04,-.06,0],'shoulder.L':[-.02,-.02,-.04],'upperArm.L':[-.68,-.08,-.08],'forearm.L':[-.84,0,0],'hand.L':[0,0,0]},
+      cancel_window:{spine:[.02,-.02,0],chest:[.02,-.04,0],neck:[0,.02,0],head:[0,.02,0],'shoulder.R':[-.06,-.16,-.04],'upperArm.R':[-.68,-.22,-.20],'forearm.R':[-.96,0,0],'hand.R':[0,0,0],'shoulder.L':[0,0,-.02],'upperArm.L':[-.62,.14,.08],'forearm.L':[-.88,0,0],'hand.L':[0,0,0]},
+      interrupted:{spine:[-.12,.14,.04],chest:[-.18,.22,.06],neck:[.10,-.14,-.04],head:[.12,-.16,-.04],'shoulder.R':[-.04,-.12,-.04],'upperArm.R':[-.68,-.18,-.18],'forearm.R':[-1.22,0,0],'hand.R':[0,0,0],'shoulder.L':[.04,.08,-.08],'upperArm.L':[-.54,.22,.04],'forearm.L':[-1.16,0,0],'hand.L':[0,0,0]},
+    },
+  },
+  magic_wand:{
+    setId:'magic_wand',activityId:'magic_wand_flick',weaponClass:'wand',
+    acceptedWeaponClasses:['wand','magic_wand','rod','scepter','focus_orb','baton'],
+    grip:'one_hand',delivery:'magic',layerId:'upper_combat_magic',exclusiveWithLayer:'upper_combat_weapon',
+    techniques:['magic_wand_flick','wrist_sigil_cast','flick_bolt','snap_ward'],
+    aliases:['magic_wand','magic_wand_flick','wand_flick','sigil_bolt','arcane_spark'],
+    requiresWeaponEquipped:true,requiresShield:false,requiresSecondaryGripIk:false,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:false,requiresMagicCapability:true,
+    approvedDisarmFallback:'magic_hands',approvedSilencedFallback:'unarmed',
+    weaponSidecar:{weaponClass:'wand',gripMode:'one_hand',primaryGrip:'grip.R',secondaryGrip:null,secondaryGripOffsetLocalM:[0,0,0],tipOffsetLocalM:[0,-.36,.14],strikeMarkers:['wand_tip'],castOrigin:'wand_tip',weaponLengthM:.40},
+    phaseKeyframes:{
+      windup:{spine:[-.02,.08,0],chest:[-.04,.14,.02],neck:[0,-.08,0],head:[0,-.10,0],'shoulder.R':[-.08,.08,.12],'upperArm.R':[-.92,.28,.34],'forearm.R':[-1.16,.24,-.22],'hand.R':[-.58,.44,.38],'shoulder.L':[0,-.04,-.06],'upperArm.L':[-.36,-.14,-.24],'forearm.L':[-.92,0,.10],'hand.L':[-.14,.08,0]},
+      active:{spine:[.02,-.08,0],chest:[.04,-.12,-.02],neck:[0,.08,0],head:[0,.10,0],'shoulder.R':[-.12,-.10,.06],'upperArm.R':[-1.34,-.18,.12],'forearm.R':[-.34,-.14,-.06],'hand.R':[.62,-.48,-.34],'shoulder.L':[.02,-.06,-.08],'upperArm.L':[-.28,-.18,-.30],'forearm.L':[-.84,0,0],'hand.L':[-.10,0,0]},
+      release:{spine:[-.02,-.04,0],chest:[-.04,-.08,0],neck:[0,.06,0],head:[0,.06,0],'shoulder.R':[-.10,-.08,.10],'upperArm.R':[-1.42,-.26,.24],'forearm.R':[-.48,-.10,-.12],'hand.R':[.24,-.20,.28],'shoulder.L':[0,-.04,-.06],'upperArm.L':[-.30,-.16,-.26],'forearm.L':[-.82,0,0],'hand.L':[0,0,0]},
+      recovery:{spine:[0,-.02,0],chest:[0,-.02,0],neck:[0,.02,0],head:[0,.02,0],'shoulder.R':[-.04,-.02,.04],'upperArm.R':[-.78,-.08,.14],'forearm.R':[-.74,0,-.04],'hand.R':[.06,-.04,.08],'shoulder.L':[0,-.02,-.04],'upperArm.L':[-.20,-.08,-.14],'forearm.L':[-.52,0,0],'hand.L':[0,0,0]},
+      cancel_window:{spine:[0,0,0],chest:[0,0,0],neck:[0,0,0],head:[0,0,0],'shoulder.R':[0,0,.02],'upperArm.R':[-.44,0,.08],'forearm.R':[-.52,0,0],'hand.R':[0,0,0],'shoulder.L':[0,0,-.02],'upperArm.L':[-.10,-.04,-.06],'forearm.L':[-.30,0,0],'hand.L':[0,0,0]},
+      interrupted:{spine:[-.10,.08,.04],chest:[-.16,.12,.06],neck:[.08,-.08,-.04],head:[.10,-.10,-.04],'shoulder.R':[.06,.10,.18],'upperArm.R':[-.42,.24,.42],'forearm.R':[-1.06,0,0],'hand.R':[-.20,.16,.16],'shoulder.L':[.04,-.06,-.10],'upperArm.L':[-.18,-.12,-.26],'forearm.L':[-.88,0,0],'hand.L':[0,0,0]},
+    },
+  },
+  magic_hands:{
+    setId:'magic_hands',activityId:'magic_hands_chant',weaponClass:'unarmed',
+    acceptedWeaponClasses:['unarmed','none','tome','focus_orb','magic_hands'],
+    grip:'unarmed',delivery:'magic',layerId:'upper_combat_magic',exclusiveWithLayer:'upper_combat_weapon',
+    techniques:['magic_hands_chant','dual_palm_gather','single_palm_channel','burst_release'],
+    aliases:['magic_hands','magic_hands_chant','unarmed_dual_palm_cast','arcane_burst','cast'],
+    requiresWeaponEquipped:false,requiresShield:false,requiresSecondaryGripIk:false,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:false,requiresMagicCapability:true,
+    approvedDisarmFallback:null,approvedSilencedFallback:'unarmed',
+    weaponSidecar:{weaponClass:'unarmed',gripMode:'unarmed',primaryGrip:'grip.R',secondaryGrip:'grip.L',secondaryGripOffsetLocalM:[0,0,0],tipOffsetLocalM:[0,-.14,.10],strikeMarkers:['palm_R','palm_L'],castOrigin:'palm_center',weaponLengthM:.16},
+    phaseKeyframes:{
+      windup:{spine:[.08,0,0],chest:[.14,0,0],neck:[.08,0,0],head:[.14,0,0],'shoulder.L':[-.10,.14,-.06],'upperArm.L':[-.96,.48,.28],'forearm.L':[-1.52,.38,.14],'hand.L':[-.32,.28,.22],'shoulder.R':[-.10,-.14,.06],'upperArm.R':[-.96,-.48,-.28],'forearm.R':[-1.52,-.38,-.14],'hand.R':[-.32,-.28,-.22]},
+      active:{spine:[.04,0,0],chest:[.06,0,0],neck:[-.04,0,0],head:[-.08,0,0],'shoulder.L':[-.12,-.06,-.06],'upperArm.L':[-1.58,.14,-.12],'forearm.L':[-.18,.08,0],'hand.L':[-.74,0,0],'shoulder.R':[-.12,.06,.06],'upperArm.R':[-1.58,-.14,.12],'forearm.R':[-.18,-.08,0],'hand.R':[-.74,0,0]},
+      release:{spine:[-.10,0,0],chest:[-.16,0,0],neck:[-.08,0,0],head:[-.14,0,0],'shoulder.L':[-.08,-.14,-.22],'upperArm.L':[-1.24,-.42,-.84],'forearm.L':[-.46,-.18,0],'hand.L':[-.42,0,-.24],'shoulder.R':[-.08,.14,.22],'upperArm.R':[-1.24,.42,.84],'forearm.R':[-.46,.18,0],'hand.R':[-.42,0,.24]},
+      recovery:{spine:[-.02,0,0],chest:[-.04,0,0],neck:[0,0,0],head:[-.02,0,0],'shoulder.L':[-.02,-.04,-.08],'upperArm.L':[-.64,-.10,-.34],'forearm.L':[-.68,0,0],'hand.L':[-.14,0,-.06],'shoulder.R':[-.02,.04,.08],'upperArm.R':[-.64,.10,.34],'forearm.R':[-.68,0,0],'hand.R':[-.14,0,.06]},
+      cancel_window:{spine:[0,0,0],chest:[0,0,0],neck:[0,0,0],head:[0,0,0],'shoulder.L':[0,0,-.02],'upperArm.L':[-.34,0,-.14],'forearm.L':[-.46,0,0],'hand.L':[-.04,0,0],'shoulder.R':[0,0,.02],'upperArm.R':[-.34,0,.14],'forearm.R':[-.46,0,0],'hand.R':[-.04,0,0]},
+      interrupted:{spine:[-.14,0,0],chest:[-.22,0,0],neck:[.12,0,0],head:[.14,0,0],'shoulder.L':[.08,-.10,-.20],'upperArm.L':[-.44,-.24,-.52],'forearm.L':[-1.08,0,0],'hand.L':[0,0,0],'shoulder.R':[.08,.10,.20],'upperArm.R':[-.44,.24,.52],'forearm.R':[-1.08,0,0],'hand.R':[0,0,0]},
+    },
+  },
+  hybrid_spellsword:{
+    setId:'hybrid_spellsword',activityId:'1h_sword',weaponClass:'sword',
+    acceptedWeaponClasses:['sword','1h_sword','shortsword','rapier','scimitar','sabre','spellsword','runeblade'],
+    grip:'one_hand',delivery:'hybrid',layerId:'upper_combat_magic',exclusiveWithLayer:'upper_combat_weapon',
+    techniques:['spellsword_slash_bolt','enchanted_slash','offhand_spell_weave','sword_tip_release'],
+    aliases:['hybrid_spellsword','spellsword','spellsword_slash_bolt','enchanted_slash','sword_R_offhand_spell_L','hybrid_blade_cast','battlemage'],
+    requiresWeaponEquipped:true,requiresShield:false,requiresSecondaryGripIk:false,
+    requiresIntactDominantArm:true,requiresIntactOffhandArm:true,requiresMagicCapability:true,
+    approvedDisarmFallback:'magic_hands',approvedSilencedFallback:'1h_sword',
+    weaponSidecar:{weaponClass:'sword',gripMode:'one_hand',primaryGrip:'grip.R',secondaryGrip:'offhand.spell',secondaryGripOffsetLocalM:[0,0,0],tipOffsetLocalM:[0,0,.94],strikeMarkers:['blade_mid','tip','palm_L'],castOrigin:'palm_L',weaponLengthM:.94},
+    phaseKeyframes:{
+      windup:{spine:[-.02,.16,.02],chest:[-.04,.36,.04],neck:[.02,-.22,0],head:[.02,-.26,0],'shoulder.R':[-.14,.18,.16],'upperArm.R':[-1.46,.56,.46],'forearm.R':[-.94,.12,0],'hand.R':[-.18,.22,.14],'shoulder.L':[-.10,.12,-.06],'upperArm.L':[-.88,.44,.18],'forearm.L':[-1.58,.34,.12],'hand.L':[-.44,.26,.18]},
+      active:{spine:[.08,-.16,-.02],chest:[.12,-.34,-.04],neck:[-.04,.22,0],head:[-.04,.26,0],'shoulder.R':[-.10,-.22,.08],'upperArm.R':[-1.22,-.74,.22],'forearm.R':[-.28,-.18,0],'hand.R':[.22,-.34,-.36],'shoulder.L':[-.14,-.06,-.08],'upperArm.L':[-1.48,.12,-.18],'forearm.L':[-.22,.10,0],'hand.L':[-.72,0,0]},
+      release:{spine:[-.04,-.10,0],chest:[-.06,-.22,-.02],neck:[.02,.14,0],head:[.02,.16,0],'shoulder.R':[-.04,-.22,.06],'upperArm.R':[-.76,-.84,.14],'forearm.R':[-.52,0,0],'hand.R':[.12,-.36,-.22],'shoulder.L':[-.14,-.12,-.16],'upperArm.L':[-1.62,-.18,-.42],'forearm.L':[-.54,0,.16],'hand.L':[-.58,-.14,-.18]},
+      recovery:{spine:[.02,-.04,0],chest:[.02,-.08,0],neck:[0,.04,0],head:[0,.06,0],'shoulder.R':[-.02,-.06,.04],'upperArm.R':[-.58,-.22,.12],'forearm.R':[-.74,0,0],'hand.R':[.04,-.10,-.06],'shoulder.L':[-.04,-.04,-.06],'upperArm.L':[-.78,.04,-.16],'forearm.L':[-.82,.08,.04],'hand.L':[-.18,0,0]},
+      cancel_window:{spine:[0,0,0],chest:[0,-.02,0],neck:[0,0,0],head:[0,0,0],'shoulder.R':[0,0,.02],'upperArm.R':[-.36,0,.08],'forearm.R':[-.54,0,0],'hand.R':[0,0,0],'shoulder.L':[0,0,-.02],'upperArm.L':[-.42,.04,-.08],'forearm.L':[-.56,0,0],'hand.L':[-.06,0,0]},
+      interrupted:{spine:[-.12,.14,.04],chest:[-.18,.22,.08],neck:[.10,-.12,-.04],head:[.12,-.14,-.04],'shoulder.R':[.08,.14,.20],'upperArm.R':[-.38,.34,.46],'forearm.R':[-1.14,0,0],'hand.R':[.10,.08,.08],'shoulder.L':[.06,-.10,-.16],'upperArm.L':[-.38,-.20,-.44],'forearm.L':[-1.12,0,0],'hand.L':[0,0,0]},
+    },
+  },
+});
+const COMBAT_SET_IDS_V2=Object.freeze(Object.keys(COMBAT_SETS_V2));
+const COMBAT_SET_ALIAS_MAP=new Map();
+for (const set of Object.values(COMBAT_SETS_V2)) {
+  COMBAT_SET_ALIAS_MAP.set(set.setId.toLowerCase(),set.setId);
+  if (!COMBAT_SET_ALIAS_MAP.has(set.activityId.toLowerCase())) {
+    COMBAT_SET_ALIAS_MAP.set(set.activityId.toLowerCase(),set.setId);
+  }
+  for (const al of set.aliases) {
+    const low=al.toLowerCase();
+    if (!COMBAT_SET_ALIAS_MAP.has(low)) COMBAT_SET_ALIAS_MAP.set(low,set.setId);
+  }
+}
 
 function isPlain(v) {
   if (v===null || typeof v!=='object' || Array.isArray(v) || typeof v.then==='function') return false;
@@ -89,6 +451,23 @@ export function resolveMotionClip(key,variants,params) {
   if (key==='idle' && variants?.hearing && (params.activity==='guard' || params.activity==='listen' ||
       Number.isFinite(params.alertYaw))) return 'alert';
   if (key!=='attack' || !variants) return key;
+  if (params && (params.combatV2===true || typeof params.combatSet==='string' ||
+      typeof params.delivery==='string')) {
+    const resolved=resolveCombatSetV2({
+      requestedSet:params.combatSet??params.skillId??'auto',
+      weaponClass:params.weaponClass??variants.handAction,
+      delivery:params.delivery,
+      grip:params.grip,
+      hasShield:params.hasShield??variants.shield,
+      canCastMagic:params.canCastMagic,
+      silenced:params.silenced,
+      armLIntact:params.armLIntact,
+      armRIntact:params.armRIntact,
+      dominantHand:params.dominantHand,
+      allowApprovedFallback:params.allowApprovedFallback!==false,
+    });
+    if (resolved.ok) return resolved.setId;
+  }
   const move=variants.arms && Object.hasOwn(skills,params.skillId) && skills[params.skillId];
   if (move && (!variants.handAction || variants.clips.includes(move))) return move;
   return variants.attack??key;
@@ -493,13 +872,424 @@ function weaponClassAllowed(binding,cls) {
   return !list || list.includes(cls);
 }
 
+function validateCombatLayersV2(activeLayers) {
+  if (!Array.isArray(activeLayers)) return {ok:true,conflict:null};
+  let hasWeapon=false,hasMagic=false;
+  for (const id of activeLayers) {
+    if (id==='upper_combat_weapon') hasWeapon=true;
+    if (id==='upper_combat_magic') hasMagic=true;
+  }
+  if (hasWeapon && hasMagic) {
+    return {ok:false,reason:'layer_priority_conflict',layers:['upper_combat_weapon','upper_combat_magic']};
+  }
+  return {ok:true,conflict:null};
+}
+
+function sampleCombatTimelinePhaseV2(timeline,simMsOverride,cancelAfterOverride,interruptStartOverride) {
+  if (!isPlain(timeline) || hasDangerous(timeline)) return {ok:false,reason:'invalid_timeline'};
+  const startMs=timeline.startMs??timeline.start_ms;
+  const activeAtMs=timeline.activeAtMs??timeline.active_at_ms;
+  const recoverAtMs=timeline.recoverAtMs??timeline.recover_at_ms;
+  const endMs=timeline.endMs??timeline.end_ms;
+  const elapsedMs=timeline.elapsedMs??timeline.elapsed_ms??0;
+  const impactAtMs=timeline.impactAtMs??timeline.impact_at_ms??activeAtMs;
+  const cancelAfterMs=cancelAfterOverride??timeline.cancelAfterMs??timeline.cancel_after_ms??null;
+  const cancelled=timeline.cancelled===true || timeline.phase==='CANCELLED' || timeline.phase==='cancelled';
+  if (![startMs,activeAtMs,recoverAtMs,endMs,elapsedMs].every(n=>typeof n==='number' && Number.isFinite(n))) {
+    return {ok:false,reason:'invalid_timeline'};
+  }
+  if (!(startMs<=activeAtMs && activeAtMs<=recoverAtMs && recoverAtMs<=endMs && endMs>startMs && elapsedMs>=0)) {
+    return {ok:false,reason:'invalid_timeline'};
+  }
+  const simMs=(typeof simMsOverride==='number' && Number.isFinite(simMsOverride))
+    ? simMsOverride
+    : (startMs+elapsedMs);
+  if (cancelled) {
+    const intStart=(typeof interruptStartOverride==='number' && Number.isFinite(interruptStartOverride))
+      ? interruptStartOverride
+      : (startMs+elapsedMs);
+    const u=max(0,min(1,(simMs-intStart)/180));
+    return {ok:true,phase:'interrupted',u,done:u>=1,interrupted:true,impactWindowActive:false};
+  }
+  const impactWindowActive=simMs===impactAtMs;
+  if (simMs<activeAtMs && activeAtMs>startMs) {
+    return {ok:true,phase:'windup',u:max(0,min(1,(simMs-startMs)/(activeAtMs-startMs))),done:false,interrupted:false,impactWindowActive};
+  }
+  if (simMs<recoverAtMs && recoverAtMs>activeAtMs) {
+    const au=max(0,min(1,(simMs-activeAtMs)/(recoverAtMs-activeAtMs)));
+    if (au<.5) {
+      return {ok:true,phase:'active',u:max(0,min(1,au*2)),done:false,interrupted:false,impactWindowActive};
+    }
+    return {ok:true,phase:'release',u:max(0,min(1,(au-.5)*2)),done:false,interrupted:false,impactWindowActive};
+  }
+  if (simMs<endMs && endMs>recoverAtMs) {
+    const recSpan=endMs-recoverAtMs;
+    const defaultCancel=recoverAtMs+max(1,Math.floor((recSpan*60)/100));
+    const cancelAt=(typeof cancelAfterMs==='number' && Number.isFinite(cancelAfterMs))
+      ? max(recoverAtMs+1,min(endMs,startMs+cancelAfterMs))
+      : min(endMs,defaultCancel);
+    if (simMs<cancelAt && cancelAt>recoverAtMs) {
+      return {ok:true,phase:'recovery',u:max(0,min(1,(simMs-recoverAtMs)/(cancelAt-recoverAtMs))),done:false,interrupted:false,impactWindowActive};
+    }
+    const cwSpan=max(1,endMs-cancelAt);
+    return {ok:true,phase:'cancel_window',u:max(0,min(1,(simMs-cancelAt)/cwSpan)),done:false,interrupted:false,impactWindowActive};
+  }
+  return {ok:true,phase:'cancel_window',u:1,done:true,interrupted:false,impactWindowActive};
+}
+
+function inferCombatSetFromEquipmentV2(opts) {
+  const cls=typeof opts.weaponClass==='string'?opts.weaponClass.trim().toLowerCase():'';
+  const delivery=typeof opts.delivery==='string'?opts.delivery.trim().toLowerCase():'';
+  const canCast=opts.canCastMagic===true;
+  const silenced=opts.silenced===true;
+  if (opts.hasShield===true && (!cls || cls==='sword' || cls==='1h_sword' || cls==='shield' || cls==='mace_1h')) {
+    return COMBAT_SETS_V2.sword_shield;
+  }
+  if (delivery==='hybrid' || cls.includes('spellsword') || cls.includes('runeblade')) {
+    return COMBAT_SETS_V2.hybrid_spellsword;
+  }
+  if (!cls || cls==='unarmed' || cls==='none') {
+    return (delivery==='magic' || (canCast && !silenced && delivery!=='physical'))
+      ? COMBAT_SETS_V2.magic_hands
+      : COMBAT_SETS_V2.unarmed;
+  }
+  if (cls.includes('bow')) return COMBAT_SETS_V2.bow_ranged;
+  if (cls.includes('wand') || cls.includes('rod') || cls.includes('scepter')) return COMBAT_SETS_V2.magic_wand;
+  if (cls.includes('staff')) {
+    return (delivery==='physical' || silenced || !canCast) ? COMBAT_SETS_V2.staff_melee : COMBAT_SETS_V2.magic_staff;
+  }
+  if (cls.includes('dagger') || cls.includes('knife')) return COMBAT_SETS_V2.dagger_dual;
+  if (cls.includes('spear') || cls.includes('polearm') || cls.includes('halberd') || cls.includes('lance') || cls.includes('pike')) {
+    return COMBAT_SETS_V2.polearm_spear;
+  }
+  if (cls.includes('hammer') || cls.includes('maul') || cls.includes('greatclub') || cls.includes('pickaxe')) {
+    return COMBAT_SETS_V2['2h_hammer'];
+  }
+  if (cls.includes('greatsword') || cls.includes('greataxe') || cls.includes('claymore') || cls.includes('2h_sword')) {
+    return COMBAT_SETS_V2['2h_greatsword'];
+  }
+  if (cls.includes('axe') || cls.includes('club') || cls.includes('mace')) return COMBAT_SETS_V2['1h_axe'];
+  if (opts.grip==='two_hand') return COMBAT_SETS_V2['2h_greatsword'];
+  if (opts.grip==='dual') return COMBAT_SETS_V2.dagger_dual;
+  if (opts.grip==='bow') return COMBAT_SETS_V2.bow_ranged;
+  return COMBAT_SETS_V2['1h_sword'];
+}
+
+function resolveCombatSetRecordV2(token,opts) {
+  if (isSafeStr(token)) {
+    const low=token.toLowerCase();
+    if (COMBAT_SET_ALIAS_MAP.has(low)) return COMBAT_SETS_V2[COMBAT_SET_ALIAS_MAP.get(low)];
+    if (low==='auto' || low==='attack') return inferCombatSetFromEquipmentV2(opts||{});
+  }
+  return null;
+}
+
+function checkCombatSetCapabilityV2(set,opts) {
+  const dom=opts.dominantHand==='L'?'L':'R';
+  const armLIntact=opts.armLIntact!==false;
+  const armRIntact=opts.armRIntact!==false;
+  const domIntact=dom==='L'?armLIntact:armRIntact;
+  const offIntact=dom==='L'?armRIntact:armLIntact;
+  if (set.requiresIntactDominantArm && !domIntact) {
+    return {ok:false,reason:'broken_limb',fallback:null};
+  }
+  if (set.requiresIntactOffhandArm && !offIntact) {
+    const fb=set.setId==='hybrid_spellsword' && domIntact
+      ? '1h_sword'
+      : (domIntact && !set.requiresShield ? 'unarmed' : null);
+    return {ok:false,reason:'broken_limb',fallback:fb};
+  }
+  if (set.requiresMagicCapability) {
+    if (opts.silenced===true) {
+      return {ok:false,reason:'silenced',fallback:set.approvedSilencedFallback};
+    }
+    if (opts.canCastMagic!==true) {
+      return {ok:false,reason:'cannot_cast_magic',fallback:set.approvedSilencedFallback};
+    }
+  }
+  const equipTokens=opts.equipSet instanceof Set ? opts.equipSet : new Set();
+  if (isSafeStr(opts.weaponClass)) equipTokens.add(opts.weaponClass.toLowerCase());
+  if (isSafeStr(opts.offhandClass)) equipTokens.add(opts.offhandClass.toLowerCase());
+  if (set.requiresShield) {
+    const hasShield=opts.hasShield===true || [...equipTokens].some(t=>t.includes('shield') || t==='buckler');
+    if (!hasShield) {
+      const fb=isSafeStr(opts.weaponClass)?'1h_sword':'unarmed';
+      return {ok:false,reason:'missing_equipment',fallback:fb};
+    }
+  } else if (set.requiresWeaponEquipped) {
+    const okWeapon=[...equipTokens].some(t=>set.acceptedWeaponClasses.includes(t));
+    if (!okWeapon) {
+      const fb=(set.delivery==='magic' && opts.canCastMagic===true && opts.silenced!==true)
+        ? (set.approvedDisarmFallback??'unarmed')
+        : 'unarmed';
+      return {ok:false,reason:'missing_equipment',fallback:fb};
+    }
+    if ((set.grip==='dual' || set.grip==='bow') && isSafeStr(opts.grip) && opts.grip!==set.grip) {
+      return {ok:false,reason:'weapon_grip_mismatch',fallback:'unarmed'};
+    }
+  }
+  return {ok:true};
+}
+
+function resolveCombatSetV2(opts) {
+  if (!isPlain(opts)) return Object.freeze({ok:false,reason:'invalid_input',setId:null,fallback:null});
+  const set=resolveCombatSetRecordV2(opts.requestedSet??opts.key??'auto',opts);
+  if (!set) return Object.freeze({ok:false,reason:'unknown_combat_set',setId:null,fallback:null});
+  const chk=checkCombatSetCapabilityV2(set,opts);
+  if (chk.ok) {
+    return Object.freeze({
+      ok:true,setId:set.setId,activityId:set.activityId,layerId:set.layerId,
+      delivery:set.delivery,grip:set.grip,weaponSidecar:set.weaponSidecar,
+      fallbackApplied:false,fallbackReason:null,
+    });
+  }
+  if (opts.allowApprovedFallback===true && chk.fallback && hasOwn(COMBAT_SETS_V2,chk.fallback)) {
+    const fbSet=COMBAT_SETS_V2[chk.fallback];
+    const fbChk=checkCombatSetCapabilityV2(fbSet,opts);
+    if (fbChk.ok) {
+      return Object.freeze({
+        ok:true,setId:fbSet.setId,activityId:fbSet.activityId,layerId:fbSet.layerId,
+        delivery:fbSet.delivery,grip:fbSet.grip,weaponSidecar:fbSet.weaponSidecar,
+        fallbackApplied:true,fallbackReason:chk.reason,
+      });
+    }
+  }
+  return Object.freeze({
+    ok:false,setId:set.setId,reason:chk.reason,fallback:chk.fallback??null,
+  });
+}
+
+function sampleBoneEulerV2(keyframes,bone,phase,u,twoHandReadyStance,out) {
+  const s=ease(u);
+  const read=(p)=>{
+    const rec=keyframes[p];
+    return rec && hasOwn(rec,bone)?rec[bone]:null;
+  };
+  const zero=[0,0,0];
+  const anchor=twoHandReadyStance?(read('cancel_window')??zero):zero;
+  let a=zero,b=zero,t=s;
+  if (phase==='windup') {
+    a=anchor; b=read('windup')??zero;
+  } else if (phase==='active') {
+    a=read('windup')??zero; b=read('active')??zero;
+  } else if (phase==='release') {
+    a=read('active')??zero; b=read('release')??zero;
+  } else if (phase==='recovery') {
+    a=read('release')??zero; b=read('recovery')??zero;
+  } else if (phase==='cancel_window') {
+    const from=read('recovery')??zero;
+    const mid=read('cancel_window')??zero;
+    if (twoHandReadyStance) { a=from; b=mid; t=s; }
+    else if (u<.5) { a=from; b=mid; t=ease(u*2); }
+    else { a=mid; b=zero; t=ease((u-.5)*2); }
+  } else {
+    a=read('interrupted')??zero; b=anchor;
+  }
+  out[0]=a[0]+(b[0]-a[0])*t;
+  out[1]=a[1]+(b[1]-a[1])*t;
+  out[2]=a[2]+(b[2]-a[2])*t;
+}
+
+function lookupCombatBoneV2(binding,canonicalBone) {
+  const candidates=hasOwn(COMBAT_V2_BONE_ALIASES,canonicalBone)
+    ? COMBAT_V2_BONE_ALIASES[canonicalBone]
+    : [canonicalBone];
+  for (const name of candidates) {
+    const hit=lookupJoint(binding,name);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function boneChannelForV2(canonicalBone) {
+  if (canonicalBone.endsWith('.L')) return canonicalBone.startsWith('thigh')||canonicalBone.startsWith('shin')||canonicalBone.startsWith('foot')?'legs':'arm_L';
+  if (canonicalBone.endsWith('.R')) return canonicalBone.startsWith('thigh')||canonicalBone.startsWith('shin')||canonicalBone.startsWith('foot')?'legs':'arm_R';
+  if (canonicalBone==='head' || canonicalBone==='neck') return canonicalBone;
+  return 'torso';
+}
+
+function sampleCombatSetV2(input,out,initialSet) {
+  const {key,binding,basePose,phase,u,weight,mask,timeline}=input;
+  const fallback=initialSet.approvedDisarmFallback??'unarmed';
+  if (!isPlain(binding) || hasDangerous(binding)) return rejectEquip(key,'invalid_binding',fallback);
+  if (basePose!==undefined && basePose!==null && typeof basePose!=='object') {
+    return rejectEquip(key,'invalid_base_pose',fallback);
+  }
+  if (typeof phase!=='string' || (!PHASES.has(phase) && !COMBAT_V2_PHASE_SET.has(phase))) {
+    return rejectEquip(key,'invalid_phase',fallback);
+  }
+  if (typeof u!=='number' || !Number.isFinite(u) || u<0 || u>1) return rejectEquip(key,'invalid_phase',fallback);
+  if (typeof weight!=='number' || !Number.isFinite(weight) || weight<0 || weight>1) {
+    return rejectEquip(key,'invalid_weight',fallback);
+  }
+  if (!validateMask(mask)) return rejectEquip(key,'invalid_mask',fallback);
+
+  const rawArch=binding.rigArchetype ?? binding.archetype ?? binding.motionProfile?.archetype ?? binding.dna?.archetype ?? binding.topology;
+  const arch=normalizeArchetype(rawArch);
+  if (arch!=='biped' && arch!=='humanoid' && arch!=='semi_humanoid') {
+    return rejectEquip(key,'incompatible_archetype',null);
+  }
+
+  if (timeline===undefined || timeline===null) return rejectEquip(key,'missing_timeline',fallback);
+  const tl=sampleCombatTimelinePhaseV2(timeline,input.simMs,input.cancelAfterMs,input.interruptStartedMs);
+  if (!tl.ok) return rejectEquip(key,tl.reason,fallback);
+
+  const ctx=isPlain(input.context)?input.context:null;
+  const equipSet=new Set();
+  const equipSrc=input.equipment!==undefined?input.equipment:(ctx?.equipment!==undefined?ctx.equipment:binding.equipment);
+  readTokenList(equipSrc,equipSet);
+  const normEquip=new Set();
+  for (const t of equipSet) normEquip.add(t.toLowerCase());
+
+  const brokenSet=new Set();
+  const brokenSrc=input.brokenParts!==undefined?input.brokenParts:(ctx?.brokenParts!==undefined?ctx.brokenParts:binding.brokenParts);
+  if (Array.isArray(brokenSrc) || brokenSrc instanceof Set) {
+    for (const part of brokenSrc) {
+      const n=normalizeBroken(part);
+      if (n) brokenSet.add(n);
+    }
+  }
+  const ev=isPlain(input.equipmentView)?input.equipmentView:(isPlain(ctx?.equipmentView)?ctx.equipmentView:null);
+  const armLIntact=!brokenSet.has('arm_L') && ev?.armLIntact!==false && ev?.arm_l_intact!==false;
+  const armRIntact=!brokenSet.has('arm_R') && ev?.armRIntact!==false && ev?.arm_r_intact!==false;
+  const dominantHand=(input.dominantHand??ev?.dominantHand??ev?.dominant_hand)==='L'?'L':'R';
+  const weaponClass=isSafeStr(input.weaponClass)?input.weaponClass
+    :(isSafeStr(ev?.weaponClass)?ev.weaponClass:(isSafeStr(ev?.weapon_class)?ev.weapon_class:null));
+  const offhandClass=isSafeStr(input.offhandClass)?input.offhandClass
+    :(isSafeStr(ev?.offhandClass)?ev.offhandClass:(isSafeStr(ev?.offhand_class)?ev.offhand_class:null));
+  const grip=isSafeStr(input.grip)?input.grip:(isSafeStr(ev?.grip)?ev.grip:null);
+  const hasShield=input.hasShield===true || ev?.hasShield===true || ev?.has_shield===true || normEquip.has('shield');
+  const canCastMagic=input.canCastMagic===true || ev?.canCastMagic===true || ev?.can_cast_magic===true || ctx?.canCastMagic===true;
+  const silenced=input.silenced===true || ev?.silenced===true || ctx?.silenced===true;
+
+  const capOpts={equipSet:normEquip,weaponClass,offhandClass,grip,hasShield,armLIntact,armRIntact,dominantHand,canCastMagic,silenced};
+  let activeSet=initialSet;
+  let fallbackApplied=false;
+  let fallbackReason=null;
+  const chk=checkCombatSetCapabilityV2(initialSet,capOpts);
+  if (!chk.ok) {
+    if (input.allowApprovedFallback===true && chk.fallback && hasOwn(COMBAT_SETS_V2,chk.fallback)) {
+      const fbSet=COMBAT_SETS_V2[chk.fallback];
+      const fbChk=checkCombatSetCapabilityV2(fbSet,capOpts);
+      if (!fbChk.ok) return rejectEquip(key,fbChk.reason,fbChk.fallback??null);
+      activeSet=fbSet;
+      fallbackApplied=true;
+      fallbackReason=chk.reason;
+    } else {
+      return rejectEquip(key,chk.reason,chk.fallback??null);
+    }
+  }
+
+  const otherLayers=Array.isArray(input.activeLayers)?input.activeLayers
+    :(Array.isArray(ctx?.activeLayers)?ctx.activeLayers:EMPTY_ARRAY);
+  const layerCheck=validateCombatLayersV2([...otherLayers,activeSet.layerId]);
+  if (!layerCheck.ok) return rejectEquip(key,layerCheck.reason,null);
+
+  if (weight===0 || tl.done) {
+    return Object.freeze({
+      ok:true,key,setId:activeSet.setId,activityId:activeSet.activityId,
+      layerId:activeSet.layerId,delivery:activeSet.delivery,grip:activeSet.grip,
+      phase:tl.phase,u:tl.u,done:tl.done,interrupted:tl.interrupted,
+      impactWindowActive:tl.impactWindowActive,
+      fallbackApplied,fallbackReason,
+      usedChains:EMPTY_ARRAY,usedChannels:EMPTY_ARRAY,written:0,
+      socketId:activeSet.weaponSidecar.primaryGrip,
+      secondarySocketId:activeSet.weaponSidecar.secondaryGrip,
+      requiresSecondaryGripIk:activeSet.requiresSecondaryGripIk,
+      weaponSidecar:activeSet.weaponSidecar,
+      fallback:null,
+    });
+  }
+
+  const scaleKey=isSafeStr(input.bodyScale)?input.bodyScale.toLowerCase():'standard';
+  const scaleProfile=hasOwn(BODY_SCALE_PROFILES_V2,scaleKey)?BODY_SCALE_PROFILES_V2[scaleKey]:BODY_SCALE_PROFILES_V2.standard;
+  const mirrorLeft=dominantHand==='L';
+  const isUpperLayer=activeSet.layerId==='upper_combat_weapon' || activeSet.layerId==='upper_combat_magic';
+  const blendScale=tl.phase==='windup'?ease(tl.u)
+    :(tl.phase==='active'||tl.phase==='release'?1
+      :(tl.phase==='recovery'?1-.4*ease(tl.u)
+        :(tl.phase==='cancel_window'?(1-ease(tl.u))*.6:1-ease(tl.u))));
+
+  let count=0;
+  const usedChains=[];
+  const usedChannels=[];
+  const writtenIdx=new Set();
+  for (const canonicalBone of COMBAT_V2_BONES) {
+    if (isUpperLayer && COMBAT_V2_UPPER_EXCLUDED.has(canonicalBone)) continue;
+    const joint=lookupCombatBoneV2(binding,canonicalBone);
+    if (!joint || writtenIdx.has(joint.index) || count>=SCRATCH_CAP) continue;
+    const lookupBone=mirrorLeft && hasOwn(COMBAT_V2_MIRROR_BONE,canonicalBone)
+      ? COMBAT_V2_MIRROR_BONE[canonicalBone]
+      : canonicalBone;
+    sampleBoneEulerV2(activeSet.phaseKeyframes,lookupBone,tl.phase,tl.u,activeSet.requiresSecondaryGripIk,tmpDelta);
+    if (lookupBone==='spine' || lookupBone==='chest') {
+      tmpDelta[0]+=scaleProfile.forwardHunchRad*.5*blendScale;
+    } else if (lookupBone==='upperArm.R') {
+      tmpDelta[2]+=scaleProfile.girthAbductionRad*blendScale;
+    } else if (lookupBone==='upperArm.L') {
+      tmpDelta[2]-=scaleProfile.girthAbductionRad*blendScale;
+    }
+    if (mirrorLeft) {
+      tmpDelta[1]=-tmpDelta[1];
+      tmpDelta[2]=-tmpDelta[2];
+    }
+    const rom=hasOwn(COMBAT_V2_ROM,canonicalBone)?COMBAT_V2_ROM[canonicalBone]:null;
+    clampToLimits(tmpDelta[0],tmpDelta[1],tmpDelta[2],rom,tmpDelta);
+    clampToLimits(tmpDelta[0],tmpDelta[1],tmpDelta[2],joint.limits,tmpDelta);
+    const channel=boneChannelForV2(canonicalBone);
+    const mw=maskWeight(mask,channel,joint.name,joint.index);
+    const w=weight*mw;
+    if (!(w>0)) continue;
+    if (!Number.isFinite(tmpDelta[0]) || !Number.isFinite(tmpDelta[1]) || !Number.isFinite(tmpDelta[2]) || !Number.isFinite(w)) {
+      return rejectEquip(key,'non_finite_pose',fallback);
+    }
+    writtenIdx.add(joint.index);
+    sIdx[count]=joint.index;
+    sRx[count]=tmpDelta[0];
+    sRy[count]=tmpDelta[1];
+    sRz[count]=tmpDelta[2];
+    sW[count]=w;
+    count+=1;
+    if (!usedChains.includes(channel)) usedChains.push(channel);
+    if (!usedChannels.includes(channel)) usedChannels.push(channel);
+  }
+
+  for (let i=0;i<count;i+=1) {
+    out.add(sIdx[i],sRx[i],sRy[i],sRz[i],sW[i]);
+  }
+  const primarySock=mirrorLeft
+    ? activeSet.weaponSidecar.primaryGrip.replace(/\.R$/,'.__T').replace(/\.L$/,'.R').replace(/\.__T$/,'.L')
+    : activeSet.weaponSidecar.primaryGrip;
+  const secondarySock=activeSet.weaponSidecar.secondaryGrip && mirrorLeft
+    ? activeSet.weaponSidecar.secondaryGrip.replace(/\.R$/,'.__T').replace(/\.L$/,'.R').replace(/\.__T$/,'.L')
+    : activeSet.weaponSidecar.secondaryGrip;
+
+  return Object.freeze({
+    ok:true,key,setId:activeSet.setId,activityId:activeSet.activityId,
+    layerId:activeSet.layerId,delivery:activeSet.delivery,grip:activeSet.grip,
+    bodyScale:scaleProfile.id,
+    phase:tl.phase,u:tl.u,done:false,interrupted:tl.interrupted,
+    impactWindowActive:tl.impactWindowActive,
+    fallbackApplied,fallbackReason,
+    usedChains:Object.freeze(usedChains),
+    usedChannels:Object.freeze(usedChannels),
+    written:count,
+    socketId:primarySock,
+    secondarySocketId:secondarySock,
+    requiresSecondaryGripIk:activeSet.requiresSecondaryGripIk,
+    weaponSidecar:activeSet.weaponSidecar,
+    fallback:null,
+  });
+}
+
 /**
  * Samples bind-relative finite Euler deltas (radians) for confirmed equipment
- * actions (`draw_bow`, `guard_shield`) and the 5 legacy held hand-attack
+ * actions (`draw_bow`, `guard_shield`), the 5 legacy held hand-attack
  * variants (`attack_thrust`, `attack_sweep`, `attack_cleave`, `attack_smash`,
- * `attack_cast`). Reads host `timeline` and equipment state strictly without
- * mutating them or creating damage windows. Commits atomically via
- * `out.add(jointIndex, rx, ry, rz, weight)` only when the full sample succeeds.
+ * `attack_cast`), and all 14 Motion v2 humanoid/semi-humanoid weapon x physical/magic
+ * combat sets bound to `ActionTimeline` phases. Reads host `timeline` and equipment
+ * state strictly without mutating them or creating damage windows. Commits atomically
+ * via `out.add(jointIndex, rx, ry, rz, weight)` only when the full sample succeeds.
  *
  * @param {object} input
  * @param {{ add: (jointIndex: number, rx: number, ry: number, rz: number, weight: number) => void }} out
@@ -515,6 +1305,8 @@ export function sampleEquipmentPose(input,out) {
   const isShield=key==='guard_shield';
   const isHandVar=HAND_VARIANT_SET.has(key);
   if (!isBow && !isShield && !isHandVar) {
+    const combatSetV2=resolveCombatSetRecordV2(key,input);
+    if (combatSetV2) return sampleCombatSetV2(input,out,combatSetV2);
     return rejectEquip(key,'unsupported_equipment_key');
   }
   const fallback=isShield?'brace':isHandVar?'attack':'idle';
@@ -830,3 +1622,12 @@ export function sampleEquipmentPose(input,out) {
     fallback:null,
   });
 }
+
+Object.defineProperties(sampleEquipmentPose,{
+  combatSets:{value:COMBAT_SETS_V2,enumerable:true},
+  combatSetIds:{value:COMBAT_SET_IDS_V2,enumerable:true},
+  bodyScaleProfiles:{value:BODY_SCALE_PROFILES_V2,enumerable:true},
+  resolveCombatSet:{value:resolveCombatSetV2,enumerable:true},
+  sampleTimelinePhase:{value:sampleCombatTimelinePhaseV2,enumerable:true},
+  validateCombatLayers:{value:validateCombatLayersV2,enumerable:true},
+});

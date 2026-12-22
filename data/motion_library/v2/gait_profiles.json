@@ -1,0 +1,1690 @@
+{
+  "schemaVersion": 2,
+  "contractId": "motion_v2_gait_profiles",
+  "units": {
+    "distance": "meter",
+    "angle": "radian",
+    "speed": "mps",
+    "time": "ms",
+    "phase": "normalized_0_1"
+  },
+  "coordinateSystem": {
+    "handedness": "right_handed",
+    "upAxis": "+Y",
+    "forwardAxis": "+Z",
+    "lateralRightAxis": "+X",
+    "lateralLeftAxis": "-X"
+  },
+  "bendSignPolarity": {
+    "quadrupedFore": 1,
+    "quadrupedHind": -1,
+    "avianLeg": -1,
+    "humanoidLeg": 1
+  },
+  "presentationModes": [
+    "in_place",
+    "treadmill",
+    "real_move"
+  ],
+  "defaultShowcaseMode": "treadmill",
+  "topologyDefaultProfile": {
+    "ruminant": "sheep",
+    "equine": "horse",
+    "canid_felid": "canid",
+    "swine_bear": "swine_bear",
+    "avian": "avian",
+    "humanoid": "humanoid"
+  },
+  "legacyPresetDefaultProfile": {
+    "ungulate": "horse",
+    "canid": "canid",
+    "heavy": "swine_bear",
+    "plantigrade": "swine_bear",
+    "avian": "avian",
+    "humanoid": "humanoid"
+  },
+  "speciesProfiles": [
+    {
+      "id": "sheep",
+      "displayName": "Domestic and Highland Sheep (Ruminant Cloven-Hoofed)",
+      "topology": "ruminant",
+      "bodyPlan": "quadruped",
+      "legacyPreset": "ungulate",
+      "aliases": [
+        "sheep",
+        "ram",
+        "ewe",
+        "lamb",
+        "goat",
+        "highland_sheep",
+        "bighorn_sheep",
+        "c4_wildlife_sheep",
+        "b6_p2_wildlife_sheep",
+        "b6_p2_highland_wool_sheep",
+        "p3f_thick_fleece_sheep",
+        "p3f_alpine_bighorn_sheep",
+        "ruminant_sheep"
+      ],
+      "contacts": [
+        "FL",
+        "FR",
+        "BL",
+        "BR"
+      ],
+      "bendSignByContact": {
+        "FL": 1,
+        "FR": 1,
+        "BL": -1,
+        "BR": -1
+      },
+      "bodyHeightM": 0.98,
+      "legLengthM": 0.42,
+      "wheelbaseHalfM": 0.34,
+      "stanceHalfWidthM": 0.14,
+      "gallopStyle": "transverse",
+      "maxPelvisBounceHeightRatio": 0.12,
+      "maxSpinePitchRad": 0.314,
+      "headInertiaScale": 0.04,
+      "flexionLimits": {
+        "fore": [
+          0.0,
+          1.85
+        ],
+        "hind": [
+          -1.55,
+          0.0
+        ]
+      },
+      "froudeTransitions": {
+        "walkToTrotUp": 0.45,
+        "trotToWalkDown": 0.32,
+        "trotToCanterUp": 1.55,
+        "canterToTrotDown": 1.2,
+        "canterToGallopUp": 3.0,
+        "gallopToCanterDown": 2.4
+      },
+      "clockTuning": {
+        "accelTauS": 0.18,
+        "decelTauS": 0.15,
+        "settleTauS": 0.12,
+        "gaitBlendTauS": 0.16,
+        "leadBlendTauS": 0.14,
+        "stopSpeedThresholdMps": 0.05
+      },
+      "slopeTuning": {
+        "maxWalkableSlopeDeg": 38.0,
+        "pitchAlignmentGain": 0.78,
+        "rollAlignmentGain": 0.35,
+        "uphillStrideCompression": 0.18,
+        "downhillStrideCompression": 0.12,
+        "footSlopeNormalBlend": 1.0
+      },
+      "gaits": {
+        "walk": {
+          "gait": "walk",
+          "activityId": "quadruped_walk",
+          "dutyFactor": 0.66,
+          "nominalSpeedMps": 1.05,
+          "strideLengthM": 0.78,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "swingClearanceM": 0.065,
+          "tuckGain": 0.98,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.1,
+          "spineFlexRad": 0.025,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.032,
+          "pelvisRollRad": 0.036,
+          "stanceDipHeightRatio": 0.014,
+          "suspensionLiftScale": 0.0
+        },
+        "trot": {
+          "gait": "trot",
+          "activityId": "quadruped_trot",
+          "dutyFactor": 0.49,
+          "nominalSpeedMps": 2.2,
+          "strideLengthM": 1.15,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "swingClearanceM": 0.09,
+          "tuckGain": 1.06,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.12,
+          "spineFlexRad": 0.04,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.034,
+          "pelvisRollRad": 0.044,
+          "stanceDipHeightRatio": 0.02,
+          "suspensionLiftScale": 0.35
+        },
+        "canter": {
+          "gait": "canter",
+          "activityId": "quadruped_gallop_transverse",
+          "dutyFactor": 0.38,
+          "nominalSpeedMps": 3.4,
+          "strideLengthM": 1.55,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.28,
+            "FL": 0.28,
+            "FR": 0.56
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.28,
+            "FR": 0.28,
+            "FL": 0.56
+          },
+          "swingClearanceM": 0.115,
+          "tuckGain": 1.1,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.12,
+          "spineFlexRad": 0.075,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.035,
+          "pelvisRollRad": 0.05,
+          "stanceDipHeightRatio": 0.024,
+          "suspensionLiftScale": 0.72
+        },
+        "gallop": {
+          "gait": "gallop",
+          "activityId": "quadruped_gallop_transverse",
+          "dutyFactor": 0.3,
+          "nominalSpeedMps": 4.8,
+          "strideLengthM": 1.85,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.12,
+            "FL": 0.375,
+            "FR": 0.505
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.12,
+            "FR": 0.375,
+            "FL": 0.505
+          },
+          "swingClearanceM": 0.135,
+          "tuckGain": 1.12,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.14,
+          "spineFlexRad": 0.095,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.035,
+          "pelvisRollRad": 0.052,
+          "stanceDipHeightRatio": 0.028,
+          "suspensionLiftScale": 0.88
+        },
+        "bound": {
+          "gait": "bound",
+          "activityId": "quadruped_gallop_transverse",
+          "dutyFactor": 0.26,
+          "nominalSpeedMps": 4.2,
+          "strideLengthM": 1.65,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.055,
+            "FL": 0.42,
+            "FR": 0.475
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.055,
+            "FR": 0.42,
+            "FL": 0.475
+          },
+          "swingClearanceM": 0.145,
+          "tuckGain": 1.18,
+          "foreTuckScale": 0.96,
+          "hindTuckScale": 1.15,
+          "spineFlexRad": 0.11,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.025,
+          "pelvisRollRad": 0.04,
+          "stanceDipHeightRatio": 0.03,
+          "suspensionLiftScale": 0.95
+        }
+      }
+    },
+    {
+      "id": "horse",
+      "displayName": "Equine Mount (Horse, Warhorse, Donkey, Mule)",
+      "topology": "equine",
+      "bodyPlan": "quadruped",
+      "legacyPreset": "ungulate",
+      "aliases": [
+        "horse",
+        "warhorse",
+        "pony",
+        "donkey",
+        "mule",
+        "mustang",
+        "saddle_horse",
+        "c6_mnt_dapple_saddle_horse",
+        "fam_horse_domestic",
+        "cfam_horse_saddle_domestic",
+        "p3f_barded_warhorse"
+      ],
+      "contacts": [
+        "FL",
+        "FR",
+        "BL",
+        "BR"
+      ],
+      "bendSignByContact": {
+        "FL": 1,
+        "FR": 1,
+        "BL": -1,
+        "BR": -1
+      },
+      "bodyHeightM": 1.88,
+      "legLengthM": 0.92,
+      "wheelbaseHalfM": 0.68,
+      "stanceHalfWidthM": 0.22,
+      "gallopStyle": "transverse",
+      "maxPelvisBounceHeightRatio": 0.1,
+      "maxSpinePitchRad": 0.262,
+      "headInertiaScale": 0.05,
+      "flexionLimits": {
+        "fore": [
+          0.0,
+          1.85
+        ],
+        "hind": [
+          -1.55,
+          0.0
+        ]
+      },
+      "froudeTransitions": {
+        "walkToTrotUp": 0.45,
+        "trotToWalkDown": 0.32,
+        "trotToCanterUp": 1.6,
+        "canterToTrotDown": 1.25,
+        "canterToGallopUp": 3.1,
+        "gallopToCanterDown": 2.5
+      },
+      "clockTuning": {
+        "accelTauS": 0.22,
+        "decelTauS": 0.18,
+        "settleTauS": 0.14,
+        "gaitBlendTauS": 0.18,
+        "leadBlendTauS": 0.16,
+        "stopSpeedThresholdMps": 0.05
+      },
+      "slopeTuning": {
+        "maxWalkableSlopeDeg": 36.0,
+        "pitchAlignmentGain": 0.8,
+        "rollAlignmentGain": 0.32,
+        "uphillStrideCompression": 0.18,
+        "downhillStrideCompression": 0.14,
+        "footSlopeNormalBlend": 1.0
+      },
+      "gaits": {
+        "walk": {
+          "gait": "walk",
+          "activityId": "quadruped_walk",
+          "dutyFactor": 0.64,
+          "nominalSpeedMps": 1.65,
+          "strideLengthM": 1.65,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "swingClearanceM": 0.12,
+          "tuckGain": 1.06,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.14,
+          "spineFlexRad": 0.02,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.035,
+          "pelvisRollRad": 0.038,
+          "stanceDipHeightRatio": 0.012,
+          "suspensionLiftScale": 0.0
+        },
+        "trot": {
+          "gait": "trot",
+          "activityId": "quadruped_trot",
+          "dutyFactor": 0.48,
+          "nominalSpeedMps": 3.6,
+          "strideLengthM": 2.35,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "swingClearanceM": 0.17,
+          "tuckGain": 1.14,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.14,
+          "spineFlexRad": 0.032,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.035,
+          "pelvisRollRad": 0.055,
+          "stanceDipHeightRatio": 0.018,
+          "suspensionLiftScale": 0.45
+        },
+        "canter": {
+          "gait": "canter",
+          "activityId": "quadruped_gallop_transverse",
+          "dutyFactor": 0.37,
+          "nominalSpeedMps": 5.4,
+          "strideLengthM": 3.15,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.28,
+            "FL": 0.28,
+            "FR": 0.56
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.28,
+            "FR": 0.28,
+            "FL": 0.56
+          },
+          "swingClearanceM": 0.21,
+          "tuckGain": 1.16,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.14,
+          "spineFlexRad": 0.048,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.035,
+          "pelvisRollRad": 0.055,
+          "stanceDipHeightRatio": 0.022,
+          "suspensionLiftScale": 0.78
+        },
+        "gallop": {
+          "gait": "gallop",
+          "activityId": "quadruped_gallop_transverse",
+          "dutyFactor": 0.275,
+          "nominalSpeedMps": 8.6,
+          "strideLengthM": 4.1,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.12,
+            "FL": 0.375,
+            "FR": 0.505
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.12,
+            "FR": 0.375,
+            "FL": 0.505
+          },
+          "swingClearanceM": 0.25,
+          "tuckGain": 1.18,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.14,
+          "spineFlexRad": 0.055,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.035,
+          "pelvisRollRad": 0.055,
+          "stanceDipHeightRatio": 0.026,
+          "suspensionLiftScale": 1.0
+        }
+      }
+    },
+    {
+      "id": "deer",
+      "displayName": "Cervid Agile Ruminant (Deer, Stag, Elk)",
+      "topology": "ruminant",
+      "bodyPlan": "quadruped",
+      "legacyPreset": "ungulate",
+      "aliases": [
+        "deer",
+        "stag",
+        "elk",
+        "doe",
+        "cervid",
+        "sika_deer",
+        "spotted_deer",
+        "c2_fauna_forest_sika_deer",
+        "b6_p2_wildlife_deer",
+        "b6_p2_forest_sika_deer",
+        "b6_p2_forest_spotted_deer"
+      ],
+      "contacts": [
+        "FL",
+        "FR",
+        "BL",
+        "BR"
+      ],
+      "bendSignByContact": {
+        "FL": 1,
+        "FR": 1,
+        "BL": -1,
+        "BR": -1
+      },
+      "bodyHeightM": 1.77,
+      "legLengthM": 0.84,
+      "wheelbaseHalfM": 0.58,
+      "stanceHalfWidthM": 0.18,
+      "gallopStyle": "rotary",
+      "maxPelvisBounceHeightRatio": 0.13,
+      "maxSpinePitchRad": 0.349,
+      "headInertiaScale": 0.03,
+      "flexionLimits": {
+        "fore": [
+          0.0,
+          1.85
+        ],
+        "hind": [
+          -1.55,
+          0.0
+        ]
+      },
+      "froudeTransitions": {
+        "walkToTrotUp": 0.44,
+        "trotToWalkDown": 0.31,
+        "trotToCanterUp": 1.5,
+        "canterToTrotDown": 1.15,
+        "canterToGallopUp": 2.9,
+        "gallopToCanterDown": 2.3
+      },
+      "clockTuning": {
+        "accelTauS": 0.16,
+        "decelTauS": 0.14,
+        "settleTauS": 0.11,
+        "gaitBlendTauS": 0.15,
+        "leadBlendTauS": 0.13,
+        "stopSpeedThresholdMps": 0.05
+      },
+      "slopeTuning": {
+        "maxWalkableSlopeDeg": 40.0,
+        "pitchAlignmentGain": 0.8,
+        "rollAlignmentGain": 0.34,
+        "uphillStrideCompression": 0.16,
+        "downhillStrideCompression": 0.12,
+        "footSlopeNormalBlend": 1.0
+      },
+      "gaits": {
+        "walk": {
+          "gait": "walk",
+          "activityId": "quadruped_walk",
+          "dutyFactor": 0.63,
+          "nominalSpeedMps": 1.5,
+          "strideLengthM": 1.48,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "swingClearanceM": 0.11,
+          "tuckGain": 1.08,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.14,
+          "spineFlexRad": 0.024,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.032,
+          "pelvisRollRad": 0.035,
+          "stanceDipHeightRatio": 0.012,
+          "suspensionLiftScale": 0.0
+        },
+        "trot": {
+          "gait": "trot",
+          "activityId": "quadruped_trot",
+          "dutyFactor": 0.46,
+          "nominalSpeedMps": 3.4,
+          "strideLengthM": 2.15,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "swingClearanceM": 0.16,
+          "tuckGain": 1.14,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.14,
+          "spineFlexRad": 0.04,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.034,
+          "pelvisRollRad": 0.048,
+          "stanceDipHeightRatio": 0.018,
+          "suspensionLiftScale": 0.5
+        },
+        "canter": {
+          "gait": "canter",
+          "activityId": "quadruped_gallop_transverse",
+          "dutyFactor": 0.35,
+          "nominalSpeedMps": 5.2,
+          "strideLengthM": 2.95,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.28,
+            "FL": 0.28,
+            "FR": 0.56
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.28,
+            "FR": 0.28,
+            "FL": 0.56
+          },
+          "swingClearanceM": 0.21,
+          "tuckGain": 1.18,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.15,
+          "spineFlexRad": 0.09,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.034,
+          "pelvisRollRad": 0.05,
+          "stanceDipHeightRatio": 0.022,
+          "suspensionLiftScale": 0.85
+        },
+        "gallop": {
+          "gait": "gallop",
+          "activityId": "quadruped_gallop_rotary",
+          "dutyFactor": 0.24,
+          "nominalSpeedMps": 8.4,
+          "strideLengthM": 3.9,
+          "phaseOffsetsRightLead": {
+            "BR": 0.0,
+            "BL": 0.095,
+            "FL": 0.46,
+            "FR": 0.56
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "BR": 0.095,
+            "FR": 0.46,
+            "FL": 0.56
+          },
+          "swingClearanceM": 0.26,
+          "tuckGain": 1.2,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.16,
+          "spineFlexRad": 0.125,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.032,
+          "pelvisRollRad": 0.05,
+          "stanceDipHeightRatio": 0.026,
+          "suspensionLiftScale": 1.0
+        },
+        "bound": {
+          "gait": "bound",
+          "activityId": "quadruped_gallop_transverse",
+          "dutyFactor": 0.25,
+          "nominalSpeedMps": 6.4,
+          "strideLengthM": 3.3,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.05,
+            "FL": 0.43,
+            "FR": 0.48
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.05,
+            "FR": 0.43,
+            "FL": 0.48
+          },
+          "swingClearanceM": 0.27,
+          "tuckGain": 1.22,
+          "foreTuckScale": 0.96,
+          "hindTuckScale": 1.16,
+          "spineFlexRad": 0.13,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.025,
+          "pelvisRollRad": 0.04,
+          "stanceDipHeightRatio": 0.028,
+          "suspensionLiftScale": 1.0
+        }
+      }
+    },
+    {
+      "id": "canid",
+      "displayName": "Canid Digitigrade Quadruped (Wolf, Dog, Fox, Hound)",
+      "topology": "canid_felid",
+      "bodyPlan": "quadruped",
+      "legacyPreset": "canid",
+      "aliases": [
+        "canid",
+        "wolf",
+        "dog",
+        "fox",
+        "hound",
+        "sheepdog",
+        "coyote",
+        "fam_wolf_pack",
+        "b6_p2_northern_grey_wolf",
+        "p3f_northland_frost_wolf",
+        "p3f_homestead_sheepdog",
+        "p3f_pasture_sheepdog"
+      ],
+      "contacts": [
+        "FL",
+        "FR",
+        "BL",
+        "BR"
+      ],
+      "bendSignByContact": {
+        "FL": 1,
+        "FR": 1,
+        "BL": -1,
+        "BR": -1
+      },
+      "bodyHeightM": 0.86,
+      "legLengthM": 0.48,
+      "wheelbaseHalfM": 0.36,
+      "stanceHalfWidthM": 0.13,
+      "gallopStyle": "rotary",
+      "maxPelvisBounceHeightRatio": 0.14,
+      "maxSpinePitchRad": 0.42,
+      "headInertiaScale": 0.055,
+      "flexionLimits": {
+        "fore": [
+          0.0,
+          1.9
+        ],
+        "hind": [
+          -1.65,
+          0.0
+        ]
+      },
+      "froudeTransitions": {
+        "walkToTrotUp": 0.42,
+        "trotToWalkDown": 0.3,
+        "trotToCanterUp": 1.45,
+        "canterToTrotDown": 1.12,
+        "canterToGallopUp": 2.75,
+        "gallopToCanterDown": 2.2
+      },
+      "clockTuning": {
+        "accelTauS": 0.14,
+        "decelTauS": 0.12,
+        "settleTauS": 0.1,
+        "gaitBlendTauS": 0.14,
+        "leadBlendTauS": 0.12,
+        "stopSpeedThresholdMps": 0.05
+      },
+      "slopeTuning": {
+        "maxWalkableSlopeDeg": 42.0,
+        "pitchAlignmentGain": 0.82,
+        "rollAlignmentGain": 0.36,
+        "uphillStrideCompression": 0.15,
+        "downhillStrideCompression": 0.11,
+        "footSlopeNormalBlend": 1.0
+      },
+      "gaits": {
+        "walk": {
+          "gait": "walk",
+          "activityId": "quadruped_walk",
+          "dutyFactor": 0.62,
+          "nominalSpeedMps": 1.2,
+          "strideLengthM": 0.92,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "swingClearanceM": 0.07,
+          "tuckGain": 1.06,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.14,
+          "spineFlexRad": 0.03,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.035,
+          "pelvisRollRad": 0.038,
+          "stanceDipHeightRatio": 0.015,
+          "suspensionLiftScale": 0.0
+        },
+        "trot": {
+          "gait": "trot",
+          "activityId": "quadruped_trot",
+          "dutyFactor": 0.46,
+          "nominalSpeedMps": 2.8,
+          "strideLengthM": 1.45,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "swingClearanceM": 0.1,
+          "tuckGain": 1.14,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.14,
+          "spineFlexRad": 0.05,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.035,
+          "pelvisRollRad": 0.055,
+          "stanceDipHeightRatio": 0.02,
+          "suspensionLiftScale": 0.45
+        },
+        "canter": {
+          "gait": "canter",
+          "activityId": "quadruped_gallop_rotary",
+          "dutyFactor": 0.34,
+          "nominalSpeedMps": 4.4,
+          "strideLengthM": 2.05,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.28,
+            "FL": 0.28,
+            "FR": 0.56
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.28,
+            "FR": 0.28,
+            "FL": 0.56
+          },
+          "swingClearanceM": 0.125,
+          "tuckGain": 1.16,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.14,
+          "spineFlexRad": 0.11,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.035,
+          "pelvisRollRad": 0.055,
+          "stanceDipHeightRatio": 0.024,
+          "suspensionLiftScale": 0.82
+        },
+        "gallop": {
+          "gait": "gallop",
+          "activityId": "quadruped_gallop_rotary",
+          "dutyFactor": 0.21,
+          "nominalSpeedMps": 7.2,
+          "strideLengthM": 2.65,
+          "phaseOffsetsRightLead": {
+            "BR": 0.0,
+            "BL": 0.095,
+            "FL": 0.46,
+            "FR": 0.56
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "BR": 0.095,
+            "FR": 0.46,
+            "FL": 0.56
+          },
+          "swingClearanceM": 0.14,
+          "tuckGain": 1.18,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.14,
+          "spineFlexRad": 0.17,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.035,
+          "pelvisRollRad": 0.055,
+          "stanceDipHeightRatio": 0.028,
+          "suspensionLiftScale": 1.0
+        }
+      }
+    },
+    {
+      "id": "felid",
+      "displayName": "Felid Digitigrade Quadruped (Cat, Leopard, Lynx, Panther)",
+      "topology": "canid_felid",
+      "bodyPlan": "quadruped",
+      "legacyPreset": "canid",
+      "aliases": [
+        "felid",
+        "feline",
+        "cat",
+        "leopard",
+        "panther",
+        "lynx",
+        "tiger",
+        "lion",
+        "cheetah"
+      ],
+      "contacts": [
+        "FL",
+        "FR",
+        "BL",
+        "BR"
+      ],
+      "bendSignByContact": {
+        "FL": 1,
+        "FR": 1,
+        "BL": -1,
+        "BR": -1
+      },
+      "bodyHeightM": 0.78,
+      "legLengthM": 0.44,
+      "wheelbaseHalfM": 0.35,
+      "stanceHalfWidthM": 0.11,
+      "gallopStyle": "rotary",
+      "maxPelvisBounceHeightRatio": 0.14,
+      "maxSpinePitchRad": 0.45,
+      "headInertiaScale": 0.025,
+      "flexionLimits": {
+        "fore": [
+          0.0,
+          1.9
+        ],
+        "hind": [
+          -1.65,
+          0.0
+        ]
+      },
+      "froudeTransitions": {
+        "walkToTrotUp": 0.44,
+        "trotToWalkDown": 0.3,
+        "trotToCanterUp": 1.4,
+        "canterToTrotDown": 1.1,
+        "canterToGallopUp": 2.6,
+        "gallopToCanterDown": 2.1
+      },
+      "clockTuning": {
+        "accelTauS": 0.12,
+        "decelTauS": 0.11,
+        "settleTauS": 0.09,
+        "gaitBlendTauS": 0.13,
+        "leadBlendTauS": 0.11,
+        "stopSpeedThresholdMps": 0.04
+      },
+      "slopeTuning": {
+        "maxWalkableSlopeDeg": 44.0,
+        "pitchAlignmentGain": 0.84,
+        "rollAlignmentGain": 0.38,
+        "uphillStrideCompression": 0.14,
+        "downhillStrideCompression": 0.1,
+        "footSlopeNormalBlend": 1.0
+      },
+      "gaits": {
+        "walk": {
+          "gait": "walk",
+          "activityId": "quadruped_walk",
+          "dutyFactor": 0.63,
+          "nominalSpeedMps": 1.1,
+          "strideLengthM": 0.86,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "swingClearanceM": 0.06,
+          "tuckGain": 1.08,
+          "foreTuckScale": 0.96,
+          "hindTuckScale": 1.15,
+          "spineFlexRad": 0.035,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.04,
+          "pelvisRollRad": 0.042,
+          "stanceDipHeightRatio": 0.014,
+          "suspensionLiftScale": 0.0
+        },
+        "trot": {
+          "gait": "trot",
+          "activityId": "quadruped_trot",
+          "dutyFactor": 0.45,
+          "nominalSpeedMps": 2.7,
+          "strideLengthM": 1.38,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "swingClearanceM": 0.095,
+          "tuckGain": 1.15,
+          "foreTuckScale": 0.96,
+          "hindTuckScale": 1.15,
+          "spineFlexRad": 0.055,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.038,
+          "pelvisRollRad": 0.05,
+          "stanceDipHeightRatio": 0.018,
+          "suspensionLiftScale": 0.48
+        },
+        "canter": {
+          "gait": "canter",
+          "activityId": "quadruped_gallop_rotary",
+          "dutyFactor": 0.33,
+          "nominalSpeedMps": 4.2,
+          "strideLengthM": 1.98,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.28,
+            "FL": 0.28,
+            "FR": 0.56
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.28,
+            "FR": 0.28,
+            "FL": 0.56
+          },
+          "swingClearanceM": 0.12,
+          "tuckGain": 1.18,
+          "foreTuckScale": 0.96,
+          "hindTuckScale": 1.16,
+          "spineFlexRad": 0.125,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.036,
+          "pelvisRollRad": 0.052,
+          "stanceDipHeightRatio": 0.022,
+          "suspensionLiftScale": 0.86
+        },
+        "gallop": {
+          "gait": "gallop",
+          "activityId": "quadruped_gallop_rotary",
+          "dutyFactor": 0.22,
+          "nominalSpeedMps": 7.6,
+          "strideLengthM": 2.75,
+          "phaseOffsetsRightLead": {
+            "BR": 0.0,
+            "BL": 0.095,
+            "FL": 0.46,
+            "FR": 0.56
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "BR": 0.095,
+            "FR": 0.46,
+            "FL": 0.56
+          },
+          "swingClearanceM": 0.135,
+          "tuckGain": 1.2,
+          "foreTuckScale": 0.96,
+          "hindTuckScale": 1.16,
+          "spineFlexRad": 0.185,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.034,
+          "pelvisRollRad": 0.05,
+          "stanceDipHeightRatio": 0.026,
+          "suspensionLiftScale": 1.0
+        }
+      }
+    },
+    {
+      "id": "cattle",
+      "displayName": "Heavy Bovid Ruminant (Cattle, Ox, Bull, Yak)",
+      "topology": "ruminant",
+      "bodyPlan": "quadruped",
+      "legacyPreset": "heavy",
+      "aliases": [
+        "cattle",
+        "cow",
+        "bull",
+        "ox",
+        "yak",
+        "bison",
+        "buffalo",
+        "c4_wildlife_cattle",
+        "b6_p2_wildlife_cattle",
+        "fam_cattle"
+      ],
+      "contacts": [
+        "FL",
+        "FR",
+        "BL",
+        "BR"
+      ],
+      "bendSignByContact": {
+        "FL": 1,
+        "FR": 1,
+        "BL": -1,
+        "BR": -1
+      },
+      "bodyHeightM": 1.38,
+      "legLengthM": 0.64,
+      "wheelbaseHalfM": 0.56,
+      "stanceHalfWidthM": 0.24,
+      "gallopStyle": "transverse",
+      "maxPelvisBounceHeightRatio": 0.08,
+      "maxSpinePitchRad": 0.21,
+      "headInertiaScale": 0.03,
+      "flexionLimits": {
+        "fore": [
+          0.0,
+          1.7
+        ],
+        "hind": [
+          -1.48,
+          0.0
+        ]
+      },
+      "froudeTransitions": {
+        "walkToTrotUp": 0.48,
+        "trotToWalkDown": 0.34,
+        "trotToCanterUp": 1.65,
+        "canterToTrotDown": 1.3,
+        "canterToGallopUp": 3.2,
+        "gallopToCanterDown": 2.6
+      },
+      "clockTuning": {
+        "accelTauS": 0.26,
+        "decelTauS": 0.22,
+        "settleTauS": 0.16,
+        "gaitBlendTauS": 0.22,
+        "leadBlendTauS": 0.2,
+        "stopSpeedThresholdMps": 0.05
+      },
+      "slopeTuning": {
+        "maxWalkableSlopeDeg": 32.0,
+        "pitchAlignmentGain": 0.74,
+        "rollAlignmentGain": 0.3,
+        "uphillStrideCompression": 0.2,
+        "downhillStrideCompression": 0.15,
+        "footSlopeNormalBlend": 1.0
+      },
+      "gaits": {
+        "walk": {
+          "gait": "walk",
+          "activityId": "quadruped_walk",
+          "dutyFactor": 0.72,
+          "nominalSpeedMps": 1.15,
+          "strideLengthM": 1.24,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "swingClearanceM": 0.085,
+          "tuckGain": 0.92,
+          "foreTuckScale": 0.92,
+          "hindTuckScale": 1.06,
+          "spineFlexRad": 0.018,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.032,
+          "pelvisRollRad": 0.044,
+          "stanceDipHeightRatio": 0.012,
+          "suspensionLiftScale": 0.0
+        },
+        "trot": {
+          "gait": "trot",
+          "activityId": "quadruped_trot",
+          "dutyFactor": 0.58,
+          "nominalSpeedMps": 2.5,
+          "strideLengthM": 1.72,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "swingClearanceM": 0.115,
+          "tuckGain": 0.98,
+          "foreTuckScale": 0.92,
+          "hindTuckScale": 1.08,
+          "spineFlexRad": 0.03,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.034,
+          "pelvisRollRad": 0.052,
+          "stanceDipHeightRatio": 0.016,
+          "suspensionLiftScale": 0.25
+        },
+        "canter": {
+          "gait": "canter",
+          "activityId": "quadruped_gallop_transverse",
+          "dutyFactor": 0.46,
+          "nominalSpeedMps": 3.8,
+          "strideLengthM": 2.25,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.28,
+            "FL": 0.28,
+            "FR": 0.56
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.28,
+            "FR": 0.28,
+            "FL": 0.56
+          },
+          "swingClearanceM": 0.14,
+          "tuckGain": 1.02,
+          "foreTuckScale": 0.94,
+          "hindTuckScale": 1.08,
+          "spineFlexRad": 0.045,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.034,
+          "pelvisRollRad": 0.054,
+          "stanceDipHeightRatio": 0.02,
+          "suspensionLiftScale": 0.55
+        },
+        "gallop": {
+          "gait": "gallop",
+          "activityId": "quadruped_gallop_transverse",
+          "dutyFactor": 0.4,
+          "nominalSpeedMps": 5.2,
+          "strideLengthM": 2.75,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.12,
+            "FL": 0.375,
+            "FR": 0.505
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.12,
+            "FR": 0.375,
+            "FL": 0.505
+          },
+          "swingClearanceM": 0.16,
+          "tuckGain": 1.05,
+          "foreTuckScale": 0.94,
+          "hindTuckScale": 1.1,
+          "spineFlexRad": 0.052,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.035,
+          "pelvisRollRad": 0.056,
+          "stanceDipHeightRatio": 0.022,
+          "suspensionLiftScale": 0.7
+        }
+      }
+    },
+    {
+      "id": "swine_bear",
+      "displayName": "Swine and Ursine Heavy Quadruped (Boar, Pig, Bear)",
+      "topology": "swine_bear",
+      "bodyPlan": "quadruped",
+      "legacyPreset": "heavy",
+      "aliases": [
+        "swine_bear",
+        "swine",
+        "pig",
+        "boar",
+        "bear",
+        "grizzly",
+        "ursine",
+        "plantigrade"
+      ],
+      "contacts": [
+        "FL",
+        "FR",
+        "BL",
+        "BR"
+      ],
+      "bendSignByContact": {
+        "FL": 1,
+        "FR": 1,
+        "BL": -1,
+        "BR": -1
+      },
+      "bodyHeightM": 1.15,
+      "legLengthM": 0.5,
+      "wheelbaseHalfM": 0.44,
+      "stanceHalfWidthM": 0.21,
+      "gallopStyle": "transverse",
+      "maxPelvisBounceHeightRatio": 0.09,
+      "maxSpinePitchRad": 0.22,
+      "headInertiaScale": 0.03,
+      "flexionLimits": {
+        "fore": [
+          0.0,
+          1.65
+        ],
+        "hind": [
+          -1.45,
+          0.0
+        ]
+      },
+      "froudeTransitions": {
+        "walkToTrotUp": 0.48,
+        "trotToWalkDown": 0.34,
+        "trotToCanterUp": 1.65,
+        "canterToTrotDown": 1.3,
+        "canterToGallopUp": 3.1,
+        "gallopToCanterDown": 2.5
+      },
+      "clockTuning": {
+        "accelTauS": 0.24,
+        "decelTauS": 0.2,
+        "settleTauS": 0.15,
+        "gaitBlendTauS": 0.2,
+        "leadBlendTauS": 0.18,
+        "stopSpeedThresholdMps": 0.05
+      },
+      "slopeTuning": {
+        "maxWalkableSlopeDeg": 35.0,
+        "pitchAlignmentGain": 0.76,
+        "rollAlignmentGain": 0.34,
+        "uphillStrideCompression": 0.18,
+        "downhillStrideCompression": 0.14,
+        "footSlopeNormalBlend": 1.0
+      },
+      "gaits": {
+        "walk": {
+          "gait": "walk",
+          "activityId": "quadruped_walk",
+          "dutyFactor": 0.77,
+          "nominalSpeedMps": 1.05,
+          "strideLengthM": 0.96,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FL": 0.25,
+            "BR": 0.5,
+            "FR": 0.75
+          },
+          "swingClearanceM": 0.075,
+          "tuckGain": 0.94,
+          "foreTuckScale": 0.92,
+          "hindTuckScale": 1.06,
+          "spineFlexRad": 0.02,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.038,
+          "pelvisRollRad": 0.048,
+          "stanceDipHeightRatio": 0.014,
+          "suspensionLiftScale": 0.0
+        },
+        "trot": {
+          "gait": "trot",
+          "activityId": "quadruped_trot",
+          "dutyFactor": 0.64,
+          "nominalSpeedMps": 2.3,
+          "strideLengthM": 1.38,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "phaseOffsetsLeftLead": {
+            "BL": 0.0,
+            "FR": 0.0,
+            "BR": 0.5,
+            "FL": 0.5
+          },
+          "swingClearanceM": 0.095,
+          "tuckGain": 1.0,
+          "foreTuckScale": 0.93,
+          "hindTuckScale": 1.08,
+          "spineFlexRad": 0.032,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.04,
+          "pelvisRollRad": 0.056,
+          "stanceDipHeightRatio": 0.018,
+          "suspensionLiftScale": 0.2
+        },
+        "canter": {
+          "gait": "canter",
+          "activityId": "quadruped_gallop_transverse",
+          "dutyFactor": 0.5,
+          "nominalSpeedMps": 3.6,
+          "strideLengthM": 1.85,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.28,
+            "FL": 0.28,
+            "FR": 0.56
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.28,
+            "FR": 0.28,
+            "FL": 0.56
+          },
+          "swingClearanceM": 0.12,
+          "tuckGain": 1.04,
+          "foreTuckScale": 0.94,
+          "hindTuckScale": 1.1,
+          "spineFlexRad": 0.046,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.038,
+          "pelvisRollRad": 0.058,
+          "stanceDipHeightRatio": 0.022,
+          "suspensionLiftScale": 0.48
+        },
+        "gallop": {
+          "gait": "gallop",
+          "activityId": "quadruped_gallop_transverse",
+          "dutyFactor": 0.46,
+          "nominalSpeedMps": 5.0,
+          "strideLengthM": 2.25,
+          "phaseOffsetsRightLead": {
+            "BL": 0.0,
+            "BR": 0.12,
+            "FL": 0.375,
+            "FR": 0.505
+          },
+          "phaseOffsetsLeftLead": {
+            "BR": 0.0,
+            "BL": 0.12,
+            "FR": 0.375,
+            "FL": 0.505
+          },
+          "swingClearanceM": 0.14,
+          "tuckGain": 1.08,
+          "foreTuckScale": 0.95,
+          "hindTuckScale": 1.12,
+          "spineFlexRad": 0.055,
+          "spineWavePhaseOffset": 0.88,
+          "lateralTransferRad": 0.036,
+          "pelvisRollRad": 0.058,
+          "stanceDipHeightRatio": 0.024,
+          "suspensionLiftScale": 0.65
+        }
+      }
+    },
+    {
+      "id": "avian",
+      "displayName": "Avian Biped (Chicken, Duck, Goose, Raptor)",
+      "topology": "avian",
+      "bodyPlan": "avian",
+      "legacyPreset": "avian",
+      "aliases": [
+        "avian",
+        "bird",
+        "chicken",
+        "duck",
+        "goose",
+        "eagle",
+        "hawk",
+        "owl",
+        "c4_wildlife_chicken",
+        "c4_wildlife_duck",
+        "c5_fau_pond_white_goose",
+        "c8_rnch_white_plume_grey_goose",
+        "c10_amb_riverbend_white_goose"
+      ],
+      "contacts": [
+        "L",
+        "R"
+      ],
+      "bendSignByContact": {
+        "L": -1,
+        "R": -1
+      },
+      "bodyHeightM": 0.55,
+      "legLengthM": 0.24,
+      "wheelbaseHalfM": 0.0,
+      "stanceHalfWidthM": 0.075,
+      "gallopStyle": "biped",
+      "maxPelvisBounceHeightRatio": 0.09,
+      "maxSpinePitchRad": 0.18,
+      "headInertiaScale": 0.12,
+      "flexionLimits": {
+        "fore": [
+          -2.0595,
+          0.0
+        ],
+        "hind": [
+          -2.0595,
+          0.0
+        ]
+      },
+      "froudeTransitions": {
+        "walkToTrotUp": 0.52,
+        "trotToWalkDown": 0.36,
+        "trotToCanterUp": 1.2,
+        "canterToTrotDown": 0.9,
+        "canterToGallopUp": 2.2,
+        "gallopToCanterDown": 1.7
+      },
+      "clockTuning": {
+        "accelTauS": 0.12,
+        "decelTauS": 0.1,
+        "settleTauS": 0.09,
+        "gaitBlendTauS": 0.12,
+        "leadBlendTauS": 0.1,
+        "stopSpeedThresholdMps": 0.04
+      },
+      "slopeTuning": {
+        "maxWalkableSlopeDeg": 36.0,
+        "pitchAlignmentGain": 0.55,
+        "rollAlignmentGain": 0.28,
+        "uphillStrideCompression": 0.15,
+        "downhillStrideCompression": 0.1,
+        "footSlopeNormalBlend": 1.0
+      },
+      "gaits": {
+        "walk": {
+          "gait": "walk",
+          "activityId": "avian_stride_walk",
+          "dutyFactor": 0.64,
+          "nominalSpeedMps": 0.75,
+          "strideLengthM": 0.34,
+          "phaseOffsetsRightLead": {
+            "L": 0.0,
+            "R": 0.5
+          },
+          "phaseOffsetsLeftLead": {
+            "L": 0.0,
+            "R": 0.5
+          },
+          "swingClearanceM": 0.045,
+          "tuckGain": 1.15,
+          "foreTuckScale": 1.0,
+          "hindTuckScale": 1.0,
+          "spineFlexRad": 0.035,
+          "spineWavePhaseOffset": 0.0,
+          "lateralTransferRad": 0.06,
+          "pelvisRollRad": 0.075,
+          "stanceDipHeightRatio": 0.018,
+          "suspensionLiftScale": 0.0
+        },
+        "run": {
+          "gait": "run",
+          "activityId": "avian_stride_walk",
+          "dutyFactor": 0.42,
+          "nominalSpeedMps": 1.9,
+          "strideLengthM": 0.56,
+          "phaseOffsetsRightLead": {
+            "L": 0.0,
+            "R": 0.5
+          },
+          "phaseOffsetsLeftLead": {
+            "L": 0.0,
+            "R": 0.5
+          },
+          "swingClearanceM": 0.075,
+          "tuckGain": 1.32,
+          "foreTuckScale": 1.0,
+          "hindTuckScale": 1.0,
+          "spineFlexRad": 0.06,
+          "spineWavePhaseOffset": 0.0,
+          "lateralTransferRad": 0.055,
+          "pelvisRollRad": 0.065,
+          "stanceDipHeightRatio": 0.024,
+          "suspensionLiftScale": 0.6
+        }
+      }
+    },
+    {
+      "id": "humanoid",
+      "displayName": "Standard Humanoid Biped (20+5 Rig)",
+      "topology": "humanoid",
+      "bodyPlan": "humanoid",
+      "legacyPreset": "humanoid",
+      "aliases": [
+        "humanoid",
+        "human",
+        "elf",
+        "dwarf",
+        "orc",
+        "goblin",
+        "biped",
+        "c2_rc_race_steppe_nomad_human"
+      ],
+      "contacts": [
+        "L",
+        "R"
+      ],
+      "bendSignByContact": {
+        "L": 1,
+        "R": 1
+      },
+      "bodyHeightM": 1.75,
+      "legLengthM": 0.88,
+      "wheelbaseHalfM": 0.0,
+      "stanceHalfWidthM": 0.14,
+      "gallopStyle": "biped",
+      "maxPelvisBounceHeightRatio": 0.06,
+      "maxSpinePitchRad": 0.2,
+      "headInertiaScale": 0.02,
+      "flexionLimits": {
+        "fore": [
+          0.0,
+          2.3038
+        ],
+        "hind": [
+          0.0,
+          2.3038
+        ]
+      },
+      "froudeTransitions": {
+        "walkToTrotUp": 0.5,
+        "trotToWalkDown": 0.35,
+        "trotToCanterUp": 1.25,
+        "canterToTrotDown": 0.95,
+        "canterToGallopUp": 2.4,
+        "gallopToCanterDown": 1.9
+      },
+      "clockTuning": {
+        "accelTauS": 0.15,
+        "decelTauS": 0.13,
+        "settleTauS": 0.1,
+        "gaitBlendTauS": 0.14,
+        "leadBlendTauS": 0.12,
+        "stopSpeedThresholdMps": 0.05
+      },
+      "slopeTuning": {
+        "maxWalkableSlopeDeg": 40.0,
+        "pitchAlignmentGain": 0.45,
+        "rollAlignmentGain": 0.22,
+        "uphillStrideCompression": 0.16,
+        "downhillStrideCompression": 0.12,
+        "footSlopeNormalBlend": 1.0
+      },
+      "gaits": {
+        "walk": {
+          "gait": "walk",
+          "activityId": "humanoid_walk",
+          "dutyFactor": 0.62,
+          "nominalSpeedMps": 1.45,
+          "strideLengthM": 1.42,
+          "phaseOffsetsRightLead": {
+            "L": 0.0,
+            "R": 0.5
+          },
+          "phaseOffsetsLeftLead": {
+            "L": 0.0,
+            "R": 0.5
+          },
+          "swingClearanceM": 0.08,
+          "tuckGain": 1.15,
+          "foreTuckScale": 1.0,
+          "hindTuckScale": 1.0,
+          "spineFlexRad": 0.025,
+          "spineWavePhaseOffset": 0.0,
+          "lateralTransferRad": 0.065,
+          "pelvisRollRad": 0.045,
+          "stanceDipHeightRatio": 0.015,
+          "suspensionLiftScale": 0.0
+        },
+        "run": {
+          "gait": "run",
+          "activityId": "humanoid_run",
+          "dutyFactor": 0.38,
+          "nominalSpeedMps": 4.2,
+          "strideLengthM": 2.4,
+          "phaseOffsetsRightLead": {
+            "L": 0.0,
+            "R": 0.5
+          },
+          "phaseOffsetsLeftLead": {
+            "L": 0.0,
+            "R": 0.5
+          },
+          "swingClearanceM": 0.16,
+          "tuckGain": 1.45,
+          "foreTuckScale": 1.0,
+          "hindTuckScale": 1.0,
+          "spineFlexRad": 0.075,
+          "spineWavePhaseOffset": 0.0,
+          "lateralTransferRad": 0.085,
+          "pelvisRollRad": 0.055,
+          "stanceDipHeightRatio": 0.022,
+          "suspensionLiftScale": 0.72
+        }
+      }
+    }
+  ]
+}

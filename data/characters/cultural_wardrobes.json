@@ -1,0 +1,1226 @@
+{
+  "schemaVersion": 2,
+  "catalogVersion": "2026.12.22-ac14",
+  "description": "Culturally weighted outfit definitions and regional/faction/role wardrobe pools for deterministic NPC generation (WP-AC14). Preserves approved Steppe Nomad Plan A Classic Deel and Plan B Falconer Light Armor plus rich Freeport harbor, merchant, smith, guard, scholar, and civilian pools.",
+  "outfitDefinitions": [
+    {
+      "id": "steppe_deel_a",
+      "silhouetteTag": "steppe_deel_classic",
+      "cultureTags": ["steppe_nomad", "neutral_steppe_nomad_khanate"],
+      "climateTags": ["steppe", "cold", "temperate", "arid"],
+      "wealthTiers": ["common", "prosperous", "noble"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "steppe_deel_inner", "hostSlot": "upper_outfit", "mountSlots": ["under_top"], "layer": 1 },
+        { "garmentId": "steppe_deel_outer", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c2_ward_lower_steppe_embroidered_riding_trousers", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "steppe_deel_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "steppe_deel_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "steppe_fur_felt_hat", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "optional": true },
+        { "garmentId": "steppe_deel_accessories", "hostSlot": "waist_ornament", "mountSlots": ["belt.R"], "layer": 3, "optional": true }
+      ]
+    },
+    {
+      "id": "steppe_falconer_b",
+      "silhouetteTag": "steppe_falconer_light",
+      "cultureTags": ["steppe_nomad", "neutral_steppe_nomad_khanate"],
+      "climateTags": ["steppe", "cold", "temperate", "arid"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "steppe_falconer_inner", "hostSlot": "upper_outfit", "mountSlots": ["under_top"], "layer": 1 },
+        { "garmentId": "steppe_falconer_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "steppe_falconer_vest", "hostSlot": "upper_outfit", "mountSlots": ["armor_chest"], "layer": 3 },
+        { "garmentId": "steppe_falconer_bracers", "hostSlot": "gloves", "mountSlots": ["bracer.L", "bracer.R"], "layer": 3 },
+        { "garmentId": "steppe_falconer_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "steppe_falconer_halfcape", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true },
+        { "garmentId": "steppe_falconer_cap", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "optional": true }
+      ]
+    },
+    {
+      "id": "steppe_sable_brocade_rider",
+      "silhouetteTag": "steppe_sable_deel",
+      "cultureTags": ["steppe_nomad", "neutral_steppe_nomad_khanate"],
+      "climateTags": ["steppe", "cold", "temperate"],
+      "wealthTiers": ["prosperous", "noble"],
+      "rarity": "uncommon",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c3_sk_garment_sable_trim_brocade_deel", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_nomad_suede_riding_chaps", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "c4_sk_garment_silver_turquoise_tengri_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "c3_sk_garment_upturned_steppe_riding_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "cloak_nomad_horseman_short_mantle", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "steppe_naadam_zodog_scout",
+      "silhouetteTag": "steppe_zodog_vest",
+      "cultureTags": ["steppe_nomad", "neutral_steppe_nomad_khanate"],
+      "climateTags": ["steppe", "arid", "temperate"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "uncommon",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c4_sk_garment_wrestler_studded_zodog_vest", "hostSlot": "upper_outfit", "mountSlots": ["armor_chest"], "layer": 3 },
+        { "garmentId": "lower_nomad_suede_riding_chaps", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "c2_ward_waist_steppe_jade_falcon_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_nomad_steppe_suede_ankle_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "steppe_herder_fleece",
+      "silhouetteTag": "steppe_herder_coat",
+      "cultureTags": ["steppe_nomad", "neutral_steppe_nomad_khanate"],
+      "climateTags": ["steppe", "cold", "temperate"],
+      "wealthTiers": ["humble", "common"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "upper_nomad_sable_collar_deel", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_nomad_festival_pleated_skirt", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 2 },
+        { "garmentId": "waist_nomad_kumis_silver_flask", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_nomad_felt_lined_riding_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_harbor_sailor",
+      "silhouetteTag": "harbor_striped_sailor",
+      "cultureTags": ["freeport", "kingdom_greyharbor_south", "pelagic"],
+      "climateTags": ["maritime", "temperate", "arid"],
+      "wealthTiers": ["humble", "common"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "upper_maritime_sailor_striped_shirt", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_maritime_sailor_wide_pants", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_maritime_anchor_buckle_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_maritime_deckhand_rope_sandals", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_harbor_dockwright",
+      "silhouetteTag": "harbor_dockwright_shirt",
+      "cultureTags": ["freeport", "kingdom_greyharbor_south"],
+      "climateTags": ["maritime", "temperate", "cold"],
+      "wealthTiers": ["humble", "common"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c11_wda_hum_harbor_striped_shirt", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_maritime_dockwright_kneepad_pants", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_common_brass_buckle_leather_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "c4_gh_garment_tarred_canvas_deck_turnboots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_harbor_boatman",
+      "silhouetteTag": "harbor_boatman_smock",
+      "cultureTags": ["freeport", "kingdom_greyharbor_south", "pelagic"],
+      "climateTags": ["maritime", "temperate", "cold"],
+      "wealthTiers": ["humble", "common"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c7_wzone_fish_boatman_coarse_smock", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c7_wzone_fish_highwaist_waders", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 3 },
+        { "garmentId": "shoe_maritime_harbor_riveted_waders", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "c7_wzone_fish_tungoil_slicker", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "freeport_harbor_squall_reefer",
+      "silhouetteTag": "harbor_squall_reefer",
+      "cultureTags": ["freeport", "kingdom_greyharbor_south"],
+      "climateTags": ["maritime", "cold", "temperate"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "upper_maritime_squall_capelet_reefer", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_maritime_captain_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_maritime_rum_hip_flask", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_maritime_captain_cuffed_sea_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "c2_ward_cloak_greyharbor_storm_oilskin_cape", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "freeport_harbor_captain",
+      "silhouetteTag": "harbor_captain_tailcoat",
+      "cultureTags": ["freeport", "kingdom_greyharbor_south"],
+      "climateTags": ["maritime", "temperate", "cold"],
+      "wealthTiers": ["prosperous", "noble"],
+      "rarity": "uncommon",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "upper_maritime_captain_tailcoat", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_maritime_captain_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "c3_gh_garment_compass_buckle_baldric_sash", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_maritime_captain_cuffed_sea_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "cloak_maritime_admiral_storm_cape", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "freeport_merchant_silk_coat",
+      "silhouetteTag": "merchant_silk_coat",
+      "cultureTags": ["freeport", "morningstar", "steppe_nomad"],
+      "climateTags": ["temperate", "maritime", "arid"],
+      "wealthTiers": ["prosperous", "noble"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c7_wzone_trade_silk_collar_coat", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c2_ward_lower_morningstar_pleated_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "c5_wrd_waist_embossed_buckle_brocade_sash", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_common_merchant_clean_brogues", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_merchant_clerk_vest",
+      "silhouetteTag": "merchant_clerk_vest",
+      "cultureTags": ["freeport", "morningstar"],
+      "climateTags": ["temperate", "maritime"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c7_wzone_trade_multibutton_clerk_vest", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_academy_scholar_tailored_slacks", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_common_shopkeeper_abacus_pendant", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "c5_wrd_foot_cuffed_brass_buckle_town_shoes", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_merchant_caravan_waistcoat",
+      "silhouetteTag": "merchant_caravan_waistcoat",
+      "cultureTags": ["freeport", "steppe_nomad", "morningstar"],
+      "climateTags": ["temperate", "arid", "steppe", "maritime"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c11_wda_helf_caravan_clerk_waistcoat", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c5_wrd_lower_buckled_knee_riding_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_dwarf_gold_abacus_ledger_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "c5_wrd_foot_cross_strapped_calfskin_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "c7_wzone_trade_caravan_windrobe", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "freeport_merchant_courier_jacket",
+      "silhouetteTag": "merchant_courier_jacket",
+      "cultureTags": ["freeport", "morningstar"],
+      "climateTags": ["temperate", "maritime", "cold"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c7_wzone_trade_courier_short_jacket", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c5_wrd_lower_wrapped_puttee_artisan_trousers", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_common_brass_buckle_leather_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_common_deerskin_walker_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_merchant_brocade_doublet",
+      "silhouetteTag": "merchant_brocade_doublet",
+      "cultureTags": ["freeport", "morningstar"],
+      "climateTags": ["temperate", "maritime"],
+      "wealthTiers": ["prosperous", "noble"],
+      "rarity": "uncommon",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c2_ward_upper_morningstar_brocade_doublet", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_sunspire_court_riding_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "c2_ward_waist_morningstar_signet_rapier_sash", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_sunspire_court_buckle_brogues", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_merchant_innkeeper",
+      "silhouetteTag": "merchant_innkeeper_vest",
+      "cultureTags": ["freeport", "morningstar"],
+      "climateTags": ["temperate", "maritime"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c5_wrd_upper_innkeeper_embroidered_apron_vest", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_common_country_linen_skirt", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 2 },
+        { "garmentId": "shoe_common_merchant_clean_brogues", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_smith_riveted_forgecoat",
+      "silhouetteTag": "smith_riveted_forgecoat",
+      "cultureTags": ["freeport", "copperanvil", "commonwealth_copperanvil"],
+      "climateTags": ["temperate", "cold", "maritime", "subterranean"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c2_ward_upper_copperanvil_riveted_forgecoat", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 3 },
+        { "garmentId": "lower_dwarf_forge_kneepad_trousers", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "c7_wzone_forge_oxhide_apron", "hostSlot": "waist_ornament", "mountSlots": ["apron"], "layer": 3 },
+        { "garmentId": "shoe_dwarf_steeltoe_riveted_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_smith_master_apron",
+      "silhouetteTag": "smith_master_apron",
+      "cultureTags": ["freeport", "copperanvil", "commonwealth_copperanvil"],
+      "climateTags": ["temperate", "maritime", "subterranean"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "upper_dwarf_master_smith_apron", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c7_wzone_forge_miner_canvas_suit", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_dwarf_master_tool_holster", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_common_mason_hobnail_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_smith_heatguard_shirt",
+      "silhouetteTag": "smith_heatguard_shirt",
+      "cultureTags": ["freeport", "copperanvil", "commonwealth_copperanvil"],
+      "climateTags": ["temperate", "maritime", "arid", "subterranean"],
+      "wealthTiers": ["humble", "common"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c7_wzone_forge_heatguard_shirt", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 3 },
+        { "garmentId": "lower_common_carpenter_kneepad_pants", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_common_carpenter_plier_holster", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "c4_ca_garment_steelcap_foundry_sabaton_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 3 }
+      ]
+    },
+    {
+      "id": "freeport_smith_runesmith_coat",
+      "silhouetteTag": "smith_runesmith_coat",
+      "cultureTags": ["freeport", "copperanvil", "commonwealth_copperanvil"],
+      "climateTags": ["temperate", "cold", "subterranean"],
+      "wealthTiers": ["prosperous", "noble"],
+      "rarity": "uncommon",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c3_ca_garment_runesmith_leather_apron_coat", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 3 },
+        { "garmentId": "lower_dwarf_forge_kneepad_trousers", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "c3_cw_garment_caliper_toolbelt_holster", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_dwarf_guildmaster_brogues", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_smith_thick_apron",
+      "silhouetteTag": "smith_thick_apron",
+      "cultureTags": ["freeport", "copperanvil", "commonwealth_copperanvil"],
+      "climateTags": ["temperate", "maritime", "subterranean"],
+      "wealthTiers": ["humble", "common"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c11_wda_dwf_thick_forge_apron", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c5_wrd_lower_wrapped_puttee_artisan_trousers", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "shoe_dwarf_steeltoe_riveted_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_guard_watch_doublet",
+      "silhouetteTag": "guard_watch_doublet",
+      "cultureTags": ["freeport", "morningstar", "ironthorn"],
+      "climateTags": ["temperate", "maritime", "cold"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c5_wrd_upper_pauldron_belted_adventurer_doublet", "hostSlot": "upper_outfit", "mountSlots": ["armor_chest"], "layer": 3 },
+        { "garmentId": "c5_wrd_lower_buckled_knee_riding_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "c6_rc_hem_trimmed_tabard", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "c2_ward_shoe_morningstar_buckled_cavalier_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "cloak_maritime_watch_short_oilcape", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "freeport_guard_watch_capelet",
+      "silhouetteTag": "guard_watch_capelet",
+      "cultureTags": ["freeport", "morningstar"],
+      "climateTags": ["temperate", "maritime", "cold"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c11_wda_hum_watch_wool_capelet", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c6_rc_hem_pleated_battle_kilt", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 3 },
+        { "garmentId": "waist_sunspire_heraldic_brass_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "c5_wrd_foot_cross_strapped_calfskin_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_guard_iron_pauldron",
+      "silhouetteTag": "guard_iron_pauldron",
+      "cultureTags": ["freeport", "ironthorn", "morningstar"],
+      "climateTags": ["temperate", "cold", "maritime"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "uncommon",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c6_rc_pauldron_single_iron", "hostSlot": "upper_outfit", "mountSlots": ["armor_chest"], "layer": 3 },
+        { "garmentId": "c3_it_garment_ironthorn_brigandine_greaves", "hostSlot": "lower_outfit", "mountSlots": ["greaves"], "layer": 3 },
+        { "garmentId": "shoe_sunspire_cavalier_riding_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "c2_ward_cloak_morningstar_heraldic_halfcape", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "freeport_scholar_star_tunic",
+      "silhouetteTag": "scholar_star_tunic",
+      "cultureTags": ["freeport", "astral_order", "morningstar"],
+      "climateTags": ["temperate", "maritime", "cold"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "upper_academy_star_uniform_tunic", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_academy_scholar_tailored_slacks", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_academy_astrolabe_scroll_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_academy_silver_buckle_loafers", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "cloak_academy_prefect_short_cape", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "freeport_scholar_lapel_robe",
+      "silhouetteTag": "scholar_lapel_robe",
+      "cultureTags": ["freeport", "astral_order", "morningstar"],
+      "climateTags": ["temperate", "maritime", "cold"],
+      "wealthTiers": ["common", "prosperous", "noble"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c11_wda_helf_scholar_lapel_robe", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c2_ward_lower_astral_layered_astrologer_skirt", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 2 },
+        { "garmentId": "waist_academy_astrolabe_scroll_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_academy_silver_buckle_loafers", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_scholar_alchemist_robe",
+      "silhouetteTag": "scholar_alchemist_robe",
+      "cultureTags": ["freeport", "mistfen", "clockwork"],
+      "climateTags": ["temperate", "maritime"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c7_wzone_alch_multipocket_robe", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 3 },
+        { "garmentId": "lower_academy_pleated_uniform_skirt", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 2 },
+        { "garmentId": "c5_wrd_waist_alchemist_vial_scroll_utility_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_academy_field_expedition_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_scholar_herbology_smock",
+      "silhouetteTag": "scholar_herbology_smock",
+      "cultureTags": ["freeport", "emerald_bough", "mistfen"],
+      "climateTags": ["temperate", "maritime"],
+      "wealthTiers": ["humble", "common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "upper_academy_herbology_capelet_smock", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c6_rc_hem_slit_robe_skirt", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 2 },
+        { "garmentId": "waist_academy_alchemist_vial_holster", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_academy_field_expedition_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_scholar_constellation_vestment",
+      "silhouetteTag": "scholar_constellation_vestment",
+      "cultureTags": ["freeport", "astral_order", "neutral_astral_monastic_order"],
+      "climateTags": ["temperate", "cold", "maritime"],
+      "wealthTiers": ["prosperous", "noble"],
+      "rarity": "uncommon",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c3_as_garment_indigo_constellation_vestment", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c4_as_garment_pleated_midnight_tabard_skirt", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 2 },
+        { "garmentId": "shoe_academy_silver_buckle_loafers", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "c2_ward_cloak_astral_nebula_mantle", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "freeport_civilian_linen_tunic",
+      "silhouetteTag": "civilian_linen_tunic",
+      "cultureTags": ["freeport", "morningstar"],
+      "climateTags": ["temperate", "maritime", "arid"],
+      "wealthTiers": ["humble", "common"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c11_wda_hum_linen_farmer_tunic", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_common_patched_rolled_hemp_pants", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_common_wayfarer_tin_water_flask", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_common_patched_canvas_shoes", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_civilian_baker_apron",
+      "silhouetteTag": "civilian_baker_apron",
+      "cultureTags": ["freeport", "morningstar"],
+      "climateTags": ["temperate", "maritime"],
+      "wealthTiers": ["humble", "common"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c11_wda_hum_bakery_canvas_apron", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_common_country_linen_skirt", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 2 },
+        { "garmentId": "shoe_common_deerskin_walker_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_civilian_cook_coat",
+      "silhouetteTag": "civilian_cook_coat",
+      "cultureTags": ["freeport", "morningstar"],
+      "climateTags": ["temperate", "maritime"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c7_wzone_cook_white_chef_coat", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c7_wzone_cook_double_button_apron", "hostSlot": "waist_ornament", "mountSlots": ["apron"], "layer": 3 },
+        { "garmentId": "lower_common_patched_rolled_hemp_pants", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "shoe_common_patched_canvas_shoes", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_civilian_tavern_vest",
+      "silhouetteTag": "civilian_tavern_vest",
+      "cultureTags": ["freeport", "morningstar"],
+      "climateTags": ["temperate", "maritime"],
+      "wealthTiers": ["humble", "common"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "upper_common_tavern_bartender_vest", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_common_mudstained_wayfarer_pants", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_common_brass_buckle_leather_belt", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_common_deerskin_walker_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_civilian_hemp_smock",
+      "silhouetteTag": "civilian_hemp_smock",
+      "cultureTags": ["freeport", "morningstar"],
+      "climateTags": ["temperate", "maritime", "arid"],
+      "wealthTiers": ["humble", "common"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "upper_common_patchwork_hemp_smock", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c7_wzone_farm_mudguard_puttees", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "shoe_common_straw_wayfarer_sandals", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_civilian_forager_tunic",
+      "silhouetteTag": "civilian_forager_tunic",
+      "cultureTags": ["freeport", "emerald_bough", "mistfen"],
+      "climateTags": ["temperate", "maritime"],
+      "wealthTiers": ["humble", "common"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c7_wzone_alch_forager_light_tunic", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_elven_strider_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_common_mugwort_mosquito_sachet", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_common_deerskin_walker_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 }
+      ]
+    },
+    {
+      "id": "freeport_civilian_troubadour",
+      "silhouetteTag": "civilian_troubadour_coat",
+      "cultureTags": ["freeport", "morningstar"],
+      "climateTags": ["temperate", "maritime"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "uncommon",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "upper_troupe_troubadour_tailcoat", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_troupe_stage_striped_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_troupe_rose_perfume_sachet", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_troupe_velvet_ribbon_brogues", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "cloak_troupe_bard_lute_shawl", "hostSlot": "cloak_backpiece", "mountSlots": ["shawl"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "freeport_civilian_ranger_capelet",
+      "silhouetteTag": "civilian_ranger_capelet",
+      "cultureTags": ["freeport", "emerald_bough", "ironthorn"],
+      "climateTags": ["temperate", "cold", "maritime"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "upper_common_ranger_leather_capelet", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_common_mudstained_wayfarer_pants", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_common_wayfarer_tin_water_flask", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "c5_wrd_foot_cross_strapped_calfskin_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "cloak_common_wayfarer_short_cloak", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "morningstar_chancellor_regalia",
+      "silhouetteTag": "morningstar_chancellor_surcoat",
+      "cultureTags": ["morningstar", "kingdom_morningstar"],
+      "climateTags": ["temperate"],
+      "wealthTiers": ["noble"],
+      "rarity": "rare",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c3_ms_garment_suncrest_chancellor_surcoat", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 3 },
+        { "garmentId": "lower_sunspire_court_riding_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "c2_ward_waist_morningstar_signet_rapier_sash", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "c2_ward_shoe_morningstar_buckled_cavalier_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "c2_ward_cloak_morningstar_heraldic_halfcape", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "emerald_starweave_ranger",
+      "silhouetteTag": "emerald_leafvein_tunic",
+      "cultureTags": ["emerald_bough", "concord_emerald_bough"],
+      "climateTags": ["temperate", "cold"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c4_eb_garment_starweave_ranger_tunic", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "lower_elven_strider_breeches", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "waist_elven_fragrant_herb_sachet", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "c4_eb_garment_mossstep_soft_calf_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "cloak_elven_leaf_mantle_short_cloak", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "ironthorn_frostwolf_marchwarden",
+      "silhouetteTag": "ironthorn_frostwolf_greatcoat",
+      "cultureTags": ["ironthorn", "marches_ironthorn"],
+      "climateTags": ["cold", "temperate"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c3_it_garment_frostwolf_collar_greatcoat", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 3 },
+        { "garmentId": "c3_it_garment_ironthorn_brigandine_greaves", "hostSlot": "lower_outfit", "mountSlots": ["greaves"], "layer": 3 },
+        { "garmentId": "c2_ward_shoe_ironthorn_fur_cuffed_snowboots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 3 },
+        { "garmentId": "c4_it_garment_tattered_marchwarden_fur_cloak", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "mistfen_batik_apothecary",
+      "silhouetteTag": "mistfen_batik_robe",
+      "cultureTags": ["mistfen", "neutral_mistfen_apothecary_coven"],
+      "climateTags": ["temperate", "maritime"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c3_mf_garment_indigo_batik_herbalist_robe", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c6_rc_hem_slit_robe_skirt", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 2 },
+        { "garmentId": "c4_mf_garment_herb_pouch_sash_apron", "hostSlot": "waist_ornament", "mountSlots": ["belt", "apron"], "layer": 3 },
+        { "garmentId": "shoe_common_deerskin_walker_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "c3_mf_garment_reed_woven_rain_cape", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "clockwork_artificer_vest",
+      "silhouetteTag": "clockwork_artificer_vest",
+      "cultureTags": ["clockwork", "neutral_clockwork_relic_expedition", "freeport"],
+      "climateTags": ["temperate", "subterranean", "maritime"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c3_cw_garment_artificer_brass_buckle_vest", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c5_wrd_lower_wrapped_puttee_artisan_trousers", "hostSlot": "lower_outfit", "mountSlots": ["outer_bottom"], "layer": 2 },
+        { "garmentId": "c3_cw_garment_caliper_toolbelt_holster", "hostSlot": "waist_ornament", "mountSlots": ["belt"], "layer": 3 },
+        { "garmentId": "shoe_dwarf_steeltoe_riveted_boots", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "c4_cw_garment_oilcloth_gear_pocket_coat", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "pelagic_shell_voyager",
+      "silhouetteTag": "pelagic_voyager_tunic",
+      "cultureTags": ["pelagic", "pelagic_eight_isles", "freeport"],
+      "climateTags": ["maritime", "arid", "temperate"],
+      "wealthTiers": ["common", "prosperous"],
+      "rarity": "common",
+      "compatibleRigProfiles": ["*"],
+      "excludedTraits": [],
+      "pieces": [
+        { "garmentId": "c3_pi_garment_shell_beaded_voyager_tunic", "hostSlot": "upper_outfit", "mountSlots": ["outer_top"], "layer": 2 },
+        { "garmentId": "c4_pi_garment_pandanus_woven_sarong_skirt", "hostSlot": "lower_outfit", "mountSlots": ["skirt"], "layer": 2 },
+        { "garmentId": "shoe_maritime_deckhand_rope_sandals", "hostSlot": "footwear_shoes", "mountSlots": ["foot.L", "foot.R"], "layer": 2 },
+        { "garmentId": "c4_pi_garment_turtle_carapace_navigator_cape", "hostSlot": "cloak_backpiece", "mountSlots": ["cape"], "layer": 4, "optional": true }
+      ]
+    }
+  ],
+  "accessoryPools": {
+    "steppe_headwear": [
+      { "garmentId": null, "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 35, "excludedTraits": [] },
+      { "garmentId": "steppe_fur_felt_hat", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 26, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "steppe_falconer_cap", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 24, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "hat_nomad_sable_ushanka", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 15, "excludedTraits": ["fungal_cap_crown", "tiefling_swept_horns"] },
+      { "garmentId": "hat_nomad_snowfox_winter_cap", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 12, "excludedTraits": ["fungal_cap_crown"] }
+    ],
+    "steppe_face": [
+      { "garmentId": null, "hostSlot": "face_accessory", "mountSlots": ["mask"], "layer": 2, "weight": 60, "excludedTraits": [] },
+      { "garmentId": "face_nomad_falconer_turquoise_earring", "hostSlot": "face_accessory", "mountSlots": ["ear.L"], "layer": 2, "weight": 18, "excludedTraits": [] },
+      { "garmentId": "face_nomad_sandstorm_veil", "hostSlot": "face_accessory", "mountSlots": ["mask"], "layer": 2, "weight": 12, "excludedTraits": ["draconic_snout"] },
+      { "garmentId": "face_nomad_glacier_snow_goggles", "hostSlot": "face_accessory", "mountSlots": ["eyes"], "layer": 2, "weight": 10, "excludedTraits": [] }
+    ],
+    "freeport_harbor_headwear": [
+      { "garmentId": null, "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 42, "excludedTraits": [] },
+      { "garmentId": "hat_maritime_sailor_striped_cap", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 22, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "hat_maritime_storm_bosun_tricorn", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 14, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "c2_ward_hat_greyharbor_admiral_tricorn", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 10, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "c11_wda_hum_newsboy_soft_cap", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 14, "excludedTraits": ["fungal_cap_crown"] }
+    ],
+    "freeport_merchant_headwear": [
+      { "garmentId": null, "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 45, "excludedTraits": [] },
+      { "garmentId": "c2_ward_hat_morningstar_plumed_beret", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 18, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "hat_sunspire_chamberlain_beret", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 15, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "c5_wrd_head_plumed_felt_tricorn_hat", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 12, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "c6_rc_hat_widebrim_travel", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 12, "excludedTraits": ["fungal_cap_crown"] }
+    ],
+    "freeport_smith_headwear": [
+      { "garmentId": null, "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 55, "excludedTraits": [] },
+      { "garmentId": "hat_dwarf_runebrass_guild_cap", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 22, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "c3_ca_garment_miner_lantern_brass_helm", "hostSlot": "headwear_hat", "mountSlots": ["helmet"], "layer": 3, "weight": 14, "excludedTraits": ["fungal_cap_crown", "tiefling_swept_horns"] },
+      { "garmentId": "hat_common_baker_flat_cap", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 12, "excludedTraits": ["fungal_cap_crown"] }
+    ],
+    "freeport_guard_headwear": [
+      { "garmentId": null, "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 48, "excludedTraits": [] },
+      { "garmentId": "c6_rc_hat_feathered_hunter", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 20, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "c4_gh_garment_plumed_cocked_bicorne_hat", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 16, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "c5_wrd_head_pleated_linen_traveler_hood", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 16, "excludedTraits": ["fungal_cap_crown"] }
+    ],
+    "freeport_scholar_headwear": [
+      { "garmentId": null, "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 48, "excludedTraits": [] },
+      { "garmentId": "hat_academy_novice_cowl", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 20, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "hat_academy_astrolabe_spire_hat", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 14, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "c4_as_garment_silver_thread_monastic_cowl", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 12, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "c2_ward_hat_astral_starlight_circlet", "hostSlot": "headwear_hat", "mountSlots": ["crown"], "layer": 2, "weight": 10, "excludedTraits": [] }
+    ],
+    "freeport_civilian_headwear": [
+      { "garmentId": null, "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 48, "excludedTraits": [] },
+      { "garmentId": "hat_common_baker_flat_cap", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 14, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "c11_wda_hum_newsboy_soft_cap", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 14, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "hat_common_patched_linen_hood", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 12, "excludedTraits": ["fungal_cap_crown"] },
+      { "garmentId": "c7_wzone_farm_straw_sunhat", "hostSlot": "headwear_hat", "mountSlots": ["hat"], "layer": 2, "weight": 12, "excludedTraits": ["fungal_cap_crown"] }
+    ],
+    "freeport_face": [
+      { "garmentId": null, "hostSlot": "face_accessory", "mountSlots": ["eyes"], "layer": 2, "weight": 56, "excludedTraits": [] },
+      { "garmentId": "face_common_tortoiseshell_glasses", "hostSlot": "face_accessory", "mountSlots": ["eyes"], "layer": 2, "weight": 10, "excludedTraits": [] },
+      { "garmentId": "face_common_copper_hoop_earring", "hostSlot": "face_accessory", "mountSlots": ["ear.L"], "layer": 2, "weight": 12, "excludedTraits": [] },
+      { "garmentId": "face_maritime_pearl_compass_earring", "hostSlot": "face_accessory", "mountSlots": ["ear.R"], "layer": 2, "weight": 9, "excludedTraits": [] },
+      { "garmentId": "c6_rc_ear_brass_drop", "hostSlot": "face_accessory", "mountSlots": ["ear.L"], "layer": 2, "weight": 9, "excludedTraits": [] },
+      { "garmentId": "face_common_linen_dust_kerchief", "hostSlot": "face_accessory", "mountSlots": ["mask"], "layer": 2, "weight": 8, "excludedTraits": ["draconic_snout"] },
+      { "garmentId": "c6_rc_face_angled_eyepatch", "hostSlot": "face_accessory", "mountSlots": ["eyes"], "layer": 2, "weight": 6, "excludedTraits": [] }
+    ],
+    "smith_face": [
+      { "garmentId": null, "hostSlot": "face_accessory", "mountSlots": ["eyes"], "layer": 2, "weight": 50, "excludedTraits": [] },
+      { "garmentId": "face_dwarf_furnace_brass_goggles", "hostSlot": "face_accessory", "mountSlots": ["eyes"], "layer": 2, "weight": 22, "excludedTraits": [] },
+      { "garmentId": "c4_ca_garment_welder_amber_goggle_mask", "hostSlot": "face_accessory", "mountSlots": ["mask"], "layer": 3, "weight": 14, "excludedTraits": ["draconic_snout"] },
+      { "garmentId": "c2_ward_face_clockwork_brass_monocle", "hostSlot": "face_accessory", "mountSlots": ["eyes"], "layer": 3, "weight": 14, "excludedTraits": [] }
+    ],
+    "scholar_face": [
+      { "garmentId": null, "hostSlot": "face_accessory", "mountSlots": ["eyes"], "layer": 2, "weight": 42, "excludedTraits": [] },
+      { "garmentId": "face_academy_silver_round_glasses", "hostSlot": "face_accessory", "mountSlots": ["eyes"], "layer": 2, "weight": 24, "excludedTraits": [] },
+      { "garmentId": "c5_wrd_face_brass_half_rim_scholar_spectacles", "hostSlot": "face_accessory", "mountSlots": ["eyes"], "layer": 3, "weight": 18, "excludedTraits": [] },
+      { "garmentId": "face_academy_astrolabe_monocle", "hostSlot": "face_accessory", "mountSlots": ["eyes"], "layer": 2, "weight": 16, "excludedTraits": [] }
+    ]
+  },
+  "culturalPools": [
+    {
+      "cultureId": "steppe_nomad",
+      "factionId": "neutral_steppe_nomad_khanate",
+      "role": "scout",
+      "allowedBodyProfiles": ["steppe_standard", "human_morningstar", "half_elf_diplomat"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_steppe_nomad_human", "weight": 82 },
+        { "raceId": "c2_rc_race_diplomat_half_elf", "weight": 10 },
+        { "raceId": "c2_rc_race_ironthorn_half_orc", "weight": 8 }
+      ],
+      "uniformPolicy": "partial",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "steppe_deel_a", "weight": 45 },
+        { "id": "steppe_falconer_b", "weight": 55 }
+      ],
+      "paletteSets": ["steppe_blue", "steppe_umber", "steppe_crimson", "steppe_jade", "steppe_ochre"],
+      "headwearPool": "steppe_headwear",
+      "faceAccessoryPool": "steppe_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "steppe_nomad",
+      "factionId": "neutral_steppe_nomad_khanate",
+      "role": "falconer",
+      "allowedBodyProfiles": ["steppe_standard"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_steppe_nomad_human", "weight": 92 },
+        { "raceId": "c2_rc_race_wood_elf", "weight": 8 }
+      ],
+      "uniformPolicy": "partial",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "steppe_falconer_b", "weight": 68 },
+        { "id": "steppe_deel_a", "weight": 20 },
+        { "id": "steppe_naadam_zodog_scout", "weight": 12 }
+      ],
+      "paletteSets": ["steppe_umber", "steppe_blue", "steppe_ochre", "steppe_jade"],
+      "headwearPool": "steppe_headwear",
+      "faceAccessoryPool": "steppe_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "steppe_nomad",
+      "factionId": "neutral_steppe_nomad_khanate",
+      "role": "civilian",
+      "allowedBodyProfiles": ["steppe_standard", "human_morningstar"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_steppe_nomad_human", "weight": 86 },
+        { "raceId": "c2_rc_race_rivervale_lightfoot_halfling", "weight": 8 },
+        { "raceId": "c2_rc_race_diplomat_half_elf", "weight": 6 }
+      ],
+      "uniformPolicy": "none",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "steppe_deel_a", "weight": 46 },
+        { "id": "steppe_herder_fleece", "weight": 24 },
+        { "id": "steppe_sable_brocade_rider", "weight": 16 },
+        { "id": "steppe_falconer_b", "weight": 14 }
+      ],
+      "paletteSets": ["steppe_blue", "steppe_umber", "steppe_crimson", "steppe_jade", "steppe_ochre"],
+      "headwearPool": "steppe_headwear",
+      "faceAccessoryPool": "steppe_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "steppe_nomad",
+      "factionId": "neutral_steppe_nomad_khanate",
+      "role": "merchant",
+      "allowedBodyProfiles": ["steppe_standard", "human_morningstar", "half_elf_diplomat"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_steppe_nomad_human", "weight": 76 },
+        { "raceId": "c2_rc_race_diplomat_half_elf", "weight": 14 },
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 10 }
+      ],
+      "uniformPolicy": "none",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "steppe_deel_a", "weight": 38 },
+        { "id": "steppe_sable_brocade_rider", "weight": 34 },
+        { "id": "freeport_merchant_caravan_waistcoat", "weight": 18 },
+        { "id": "freeport_merchant_silk_coat", "weight": 10 }
+      ],
+      "paletteSets": ["steppe_crimson", "steppe_blue", "steppe_ochre", "steppe_jade", "steppe_umber"],
+      "headwearPool": "steppe_headwear",
+      "faceAccessoryPool": "steppe_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "freeport",
+      "factionId": "kingdom_greyharbor_south",
+      "role": "harbor",
+      "allowedBodyProfiles": ["*"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 42 },
+        { "raceId": "c2_rc_race_diplomat_half_elf", "weight": 16 },
+        { "raceId": "c2_rc_race_rivervale_lightfoot_halfling", "weight": 12 },
+        { "raceId": "c2_rc_race_copperanvil_shield_dwarf", "weight": 10 },
+        { "raceId": "c2_rc_race_cinder_tiefling", "weight": 8 },
+        { "raceId": "c2_rc_race_steppe_nomad_human", "weight": 6 },
+        { "raceId": "c2_rc_race_ironthorn_half_orc", "weight": 6 }
+      ],
+      "uniformPolicy": "none",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "freeport_harbor_sailor", "weight": 28 },
+        { "id": "freeport_harbor_dockwright", "weight": 24 },
+        { "id": "freeport_harbor_boatman", "weight": 20 },
+        { "id": "freeport_harbor_squall_reefer", "weight": 16 },
+        { "id": "freeport_harbor_captain", "weight": 7 },
+        { "id": "pelagic_shell_voyager", "weight": 5 }
+      ],
+      "paletteSets": [
+        "freeport_harbor_navy",
+        "freeport_salt_canvas",
+        "freeport_slate_wool",
+        "freeport_tar_olive",
+        "freeport_gilded_teal",
+        "pelagic_reef_turquoise"
+      ],
+      "headwearPool": "freeport_harbor_headwear",
+      "faceAccessoryPool": "freeport_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "freeport",
+      "factionId": "kingdom_greyharbor_south",
+      "role": "merchant",
+      "allowedBodyProfiles": ["*"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 38 },
+        { "raceId": "c2_rc_race_diplomat_half_elf", "weight": 20 },
+        { "raceId": "c2_rc_race_rivervale_lightfoot_halfling", "weight": 14 },
+        { "raceId": "c2_rc_race_deepforge_gold_dwarf", "weight": 10 },
+        { "raceId": "c2_rc_race_steppe_nomad_human", "weight": 10 },
+        { "raceId": "c2_rc_race_clockwork_rock_gnome", "weight": 8 }
+      ],
+      "uniformPolicy": "none",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "freeport_merchant_silk_coat", "weight": 22 },
+        { "id": "freeport_merchant_clerk_vest", "weight": 22 },
+        { "id": "freeport_merchant_caravan_waistcoat", "weight": 18 },
+        { "id": "freeport_merchant_courier_jacket", "weight": 16 },
+        { "id": "freeport_merchant_brocade_doublet", "weight": 12 },
+        { "id": "freeport_merchant_innkeeper", "weight": 10 }
+      ],
+      "paletteSets": [
+        "freeport_merchant_burgundy",
+        "freeport_gilded_teal",
+        "freeport_ochre_linen",
+        "freeport_harbor_navy",
+        "freeport_slate_wool",
+        "morningstar_cobalt"
+      ],
+      "headwearPool": "freeport_merchant_headwear",
+      "faceAccessoryPool": "freeport_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "freeport",
+      "factionId": "commonwealth_copperanvil",
+      "role": "smith",
+      "allowedBodyProfiles": ["*"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_copperanvil_shield_dwarf", "weight": 34 },
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 28 },
+        { "raceId": "c2_rc_race_deepforge_gold_dwarf", "weight": 16 },
+        { "raceId": "c2_rc_race_ironthorn_half_orc", "weight": 12 },
+        { "raceId": "c2_rc_race_clockwork_rock_gnome", "weight": 10 }
+      ],
+      "uniformPolicy": "partial",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "freeport_smith_riveted_forgecoat", "weight": 26 },
+        { "id": "freeport_smith_master_apron", "weight": 24 },
+        { "id": "freeport_smith_heatguard_shirt", "weight": 20 },
+        { "id": "freeport_smith_thick_apron", "weight": 16 },
+        { "id": "freeport_smith_runesmith_coat", "weight": 8 },
+        { "id": "clockwork_artificer_vest", "weight": 6 }
+      ],
+      "paletteSets": [
+        "copperanvil_soot_iron",
+        "copperanvil_forge_amber",
+        "freeport_copper_rust",
+        "freeport_slate_wool",
+        "clockwork_brass_umber"
+      ],
+      "headwearPool": "freeport_smith_headwear",
+      "faceAccessoryPool": "smith_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "freeport",
+      "factionId": "kingdom_greyharbor_south",
+      "role": "guard",
+      "allowedBodyProfiles": ["*"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 44 },
+        { "raceId": "c2_rc_race_ironthorn_half_orc", "weight": 16 },
+        { "raceId": "c2_rc_race_copperanvil_shield_dwarf", "weight": 14 },
+        { "raceId": "c2_rc_race_frostspine_goliath", "weight": 10 },
+        { "raceId": "c2_rc_race_diplomat_half_elf", "weight": 10 },
+        { "raceId": "c2_rc_race_steppe_nomad_human", "weight": 6 }
+      ],
+      "uniformPolicy": "uniform",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "freeport_guard_watch_doublet", "weight": 46 },
+        { "id": "freeport_guard_watch_capelet", "weight": 34 },
+        { "id": "freeport_guard_iron_pauldron", "weight": 20 }
+      ],
+      "paletteSets": [
+        "freeport_harbor_navy",
+        "freeport_slate_wool",
+        "ironthorn_frost_charcoal"
+      ],
+      "headwearPool": "freeport_guard_headwear",
+      "faceAccessoryPool": "freeport_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "freeport",
+      "factionId": "neutral_astral_monastic_order",
+      "role": "scholar",
+      "allowedBodyProfiles": ["*"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 32 },
+        { "raceId": "c2_rc_race_astral_high_elf", "weight": 22 },
+        { "raceId": "c2_rc_race_diplomat_half_elf", "weight": 18 },
+        { "raceId": "c2_rc_race_clockwork_rock_gnome", "weight": 14 },
+        { "raceId": "c2_rc_race_dawn_aasimar", "weight": 8 },
+        { "raceId": "c2_rc_race_wood_elf", "weight": 6 }
+      ],
+      "uniformPolicy": "partial",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "freeport_scholar_star_tunic", "weight": 24 },
+        { "id": "freeport_scholar_lapel_robe", "weight": 24 },
+        { "id": "freeport_scholar_alchemist_robe", "weight": 20 },
+        { "id": "freeport_scholar_herbology_smock", "weight": 18 },
+        { "id": "freeport_scholar_constellation_vestment", "weight": 14 }
+      ],
+      "paletteSets": [
+        "astral_midnight_indigo",
+        "astral_parchment_plum",
+        "freeport_slate_wool",
+        "freeport_gilded_teal",
+        "mistfen_indigo_batik"
+      ],
+      "headwearPool": "freeport_scholar_headwear",
+      "faceAccessoryPool": "scholar_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "freeport",
+      "factionId": "kingdom_greyharbor_south",
+      "role": "civilian",
+      "allowedBodyProfiles": ["*"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 38 },
+        { "raceId": "c2_rc_race_rivervale_lightfoot_halfling", "weight": 16 },
+        { "raceId": "c2_rc_race_diplomat_half_elf", "weight": 14 },
+        { "raceId": "c2_rc_race_wood_elf", "weight": 10 },
+        { "raceId": "c2_rc_race_copperanvil_shield_dwarf", "weight": 8 },
+        { "raceId": "c2_rc_race_clockwork_rock_gnome", "weight": 8 },
+        { "raceId": "c2_rc_race_cinder_tiefling", "weight": 6 }
+      ],
+      "uniformPolicy": "none",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "freeport_civilian_linen_tunic", "weight": 18 },
+        { "id": "freeport_civilian_baker_apron", "weight": 14 },
+        { "id": "freeport_civilian_cook_coat", "weight": 14 },
+        { "id": "freeport_civilian_tavern_vest", "weight": 14 },
+        { "id": "freeport_civilian_hemp_smock", "weight": 12 },
+        { "id": "freeport_civilian_forager_tunic", "weight": 10 },
+        { "id": "freeport_civilian_troubadour", "weight": 9 },
+        { "id": "freeport_civilian_ranger_capelet", "weight": 9 }
+      ],
+      "paletteSets": [
+        "freeport_salt_canvas",
+        "freeport_ochre_linen",
+        "freeport_tar_olive",
+        "freeport_slate_wool",
+        "freeport_copper_rust",
+        "freeport_harbor_navy",
+        "freeport_merchant_burgundy",
+        "freeport_gilded_teal"
+      ],
+      "headwearPool": "freeport_civilian_headwear",
+      "faceAccessoryPool": "freeport_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "morningstar",
+      "factionId": "kingdom_morningstar",
+      "role": "civilian",
+      "allowedBodyProfiles": ["*"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 64 },
+        { "raceId": "c2_rc_race_rivervale_lightfoot_halfling", "weight": 20 },
+        { "raceId": "c2_rc_race_dawn_aasimar", "weight": 8 },
+        { "raceId": "c2_rc_race_diplomat_half_elf", "weight": 8 }
+      ],
+      "uniformPolicy": "none",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "freeport_civilian_linen_tunic", "weight": 24 },
+        { "id": "freeport_civilian_baker_apron", "weight": 18 },
+        { "id": "freeport_civilian_tavern_vest", "weight": 18 },
+        { "id": "freeport_merchant_innkeeper", "weight": 16 },
+        { "id": "freeport_merchant_clerk_vest", "weight": 14 },
+        { "id": "freeport_civilian_troubadour", "weight": 10 }
+      ],
+      "paletteSets": [
+        "morningstar_cobalt",
+        "morningstar_harvest_wheat",
+        "morningstar_ivory_gold",
+        "freeport_ochre_linen",
+        "freeport_slate_wool"
+      ],
+      "headwearPool": "freeport_civilian_headwear",
+      "faceAccessoryPool": "freeport_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "morningstar",
+      "factionId": "kingdom_morningstar",
+      "role": "chancellor",
+      "allowedBodyProfiles": ["human_morningstar", "half_elf_diplomat", "aasimar_dawn"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 72 },
+        { "raceId": "c2_rc_race_dawn_aasimar", "weight": 16 },
+        { "raceId": "c2_rc_race_diplomat_half_elf", "weight": 12 }
+      ],
+      "uniformPolicy": "uniform",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "morningstar_chancellor_regalia", "weight": 65 },
+        { "id": "freeport_merchant_brocade_doublet", "weight": 35 }
+      ],
+      "paletteSets": ["morningstar_cobalt", "morningstar_ivory_gold", "freeport_merchant_burgundy"],
+      "headwearPool": "freeport_merchant_headwear",
+      "faceAccessoryPool": "freeport_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "copperanvil",
+      "factionId": "commonwealth_copperanvil",
+      "role": "smith",
+      "allowedBodyProfiles": ["dwarf_shield", "dwarf_gold", "gnome_rock", "human_morningstar"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_copperanvil_shield_dwarf", "weight": 54 },
+        { "raceId": "c2_rc_race_deepforge_gold_dwarf", "weight": 30 },
+        { "raceId": "c2_rc_race_clockwork_rock_gnome", "weight": 10 },
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 6 }
+      ],
+      "uniformPolicy": "partial",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "freeport_smith_riveted_forgecoat", "weight": 30 },
+        { "id": "freeport_smith_master_apron", "weight": 26 },
+        { "id": "freeport_smith_runesmith_coat", "weight": 22 },
+        { "id": "freeport_smith_thick_apron", "weight": 22 }
+      ],
+      "paletteSets": ["copperanvil_soot_iron", "copperanvil_forge_amber", "freeport_copper_rust"],
+      "headwearPool": "freeport_smith_headwear",
+      "faceAccessoryPool": "smith_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "emerald_bough",
+      "factionId": "concord_emerald_bough",
+      "role": "ranger",
+      "allowedBodyProfiles": ["elf_wood", "half_elf_diplomat", "elf_astral_high"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_wood_elf", "weight": 76 },
+        { "raceId": "c2_rc_race_diplomat_half_elf", "weight": 16 },
+        { "raceId": "c2_rc_race_astral_high_elf", "weight": 8 }
+      ],
+      "uniformPolicy": "partial",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "emerald_starweave_ranger", "weight": 60 },
+        { "id": "freeport_civilian_forager_tunic", "weight": 24 },
+        { "id": "freeport_civilian_ranger_capelet", "weight": 16 }
+      ],
+      "paletteSets": ["emerald_moss_green", "emerald_birch_bark"],
+      "headwearPool": "freeport_civilian_headwear",
+      "faceAccessoryPool": "freeport_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "ironthorn",
+      "factionId": "marches_ironthorn",
+      "role": "guard",
+      "allowedBodyProfiles": ["half_orc_ironthorn", "goliath_frostspine", "dragonborn_ancient", "human_morningstar"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_ironthorn_half_orc", "weight": 44 },
+        { "raceId": "c2_rc_race_frostspine_goliath", "weight": 26 },
+        { "raceId": "c2_rc_race_ancient_dragonborn", "weight": 16 },
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 14 }
+      ],
+      "uniformPolicy": "partial",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "ironthorn_frostwolf_marchwarden", "weight": 54 },
+        { "id": "freeport_guard_iron_pauldron", "weight": 28 },
+        { "id": "freeport_guard_watch_doublet", "weight": 18 }
+      ],
+      "paletteSets": ["ironthorn_frost_charcoal", "ironthorn_pine_fur"],
+      "headwearPool": "freeport_guard_headwear",
+      "faceAccessoryPool": "freeport_face",
+      "allowAccessoryVariation": true
+    },
+    {
+      "cultureId": "mistfen",
+      "factionId": "neutral_mistfen_apothecary_coven",
+      "role": "alchemist",
+      "allowedBodyProfiles": ["*"],
+      "raceWeights": [
+        { "raceId": "c2_rc_race_sporelight_myconid_kin", "weight": 38 },
+        { "raceId": "c2_rc_race_underdark_drow", "weight": 34 },
+        { "raceId": "c2_rc_race_wood_elf", "weight": 16 },
+        { "raceId": "c2_rc_race_morningstar_human", "weight": 12 }
+      ],
+      "uniformPolicy": "partial",
+      "requiredSlots": ["outer_top", "footwear"],
+      "outfits": [
+        { "id": "mistfen_batik_apothecary", "weight": 56 },
+        { "id": "freeport_scholar_alchemist_robe", "weight": 26 },
+        { "id": "freeport_scholar_herbology_smock", "weight": 18 }
+      ],
+      "paletteSets": ["mistfen_indigo_batik", "emerald_moss_green"],
+      "headwearPool": "freeport_scholar_headwear",
+      "faceAccessoryPool": "scholar_face",
+      "allowAccessoryVariation": true
+    }
+  ]
+}

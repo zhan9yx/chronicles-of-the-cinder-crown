@@ -1,0 +1,3650 @@
+{
+  "schemaVersion": 2,
+  "contractId": "motion_v2_species_profiles",
+  "units": {
+    "distance": "meter",
+    "angle": "radian",
+    "rotationRepresentation": "local_quaternion_xyzw",
+    "eulerFallbackOrder": "XYZ",
+    "time": "ms",
+    "phase": "normalized_0_1"
+  },
+  "species": [
+    {
+      "speciesId": "chicken",
+      "displayName": "Domestic Chicken and Farm Hen",
+      "topology": "avian",
+      "avianClass": "poultry",
+      "assetIds": [
+        "chicken",
+        "c4_wildlife_chicken",
+        "c2_fauna_speckled_farm_hen",
+        "c8_rnch_red_comb_barred_hen",
+        "fam_chicken"
+      ],
+      "defaultRestProfileId": "avian_tucked_rest",
+      "dozeProfileId": "avian_tucked_rest",
+      "sleepProfileId": "avian_tucked_rest",
+      "perchRestProfileId": "avian_perch_sleep",
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "avian_tucked_rest",
+        "avian_perch_sleep"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_water_float_rest",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.376,
+        "hipHeightM": 0.112,
+        "bellyKeelRestYM": 0.0904,
+        "bellyKeelRestZM": 0.020,
+        "chestFrontZM": 0.112,
+        "rumpBackZM": -0.128,
+        "bellyHalfWidthM": 0.076,
+        "featherOrSoftCompressionM": 0.003,
+        "settlePelvisPitchRad": 0.08
+      },
+      "neckChain": {
+        "bones": ["neck"],
+        "segmentLengthsM": [0.096],
+        "maxPitchRadPerBone": [-0.55, 0.72],
+        "maxYawRadPerBone": [-0.65, 0.65],
+        "sCurveBasePitchRad": [0.12],
+        "beakRestAnchorLeft": [-0.048, 0.098, -0.012],
+        "beakRestAnchorRight": [0.048, 0.098, -0.012]
+      },
+      "limbChains": [
+        {
+          "id": "leg_L",
+          "role": "avian_leg",
+          "side": "left",
+          "bones": ["leg_L_upper", "leg_L_lower", "foot_L"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0487, 0.0506],
+          "hipRestLocalM": [-0.032, 0.112, -0.008],
+          "kneeRestLocalM": [-0.032, 0.064, -0.016],
+          "ankleRestLocalM": [-0.032, 0.016, 0.000],
+          "soleLocalM": [0.0, -0.016, 0.008],
+          "toeTipLocalM": [0.0, -0.016, 0.048],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.733, 0.1745] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.088, 0.000, -0.132],
+            "maxM": [0.088, 0.155, 0.112]
+          }
+        },
+        {
+          "id": "leg_R",
+          "role": "avian_leg",
+          "side": "right",
+          "bones": ["leg_R_upper", "leg_R_lower", "foot_R"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0487, 0.0506],
+          "hipRestLocalM": [0.032, 0.112, -0.008],
+          "kneeRestLocalM": [0.032, 0.064, -0.016],
+          "ankleRestLocalM": [0.032, 0.016, 0.000],
+          "soleLocalM": [0.0, -0.016, 0.008],
+          "toeTipLocalM": [0.0, -0.016, 0.048],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.1745, 0.733] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.088, 0.000, -0.132],
+            "maxM": [0.088, 0.155, 0.112]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": true,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": true,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": true
+      }
+    },
+    {
+      "speciesId": "goose_pond_white",
+      "displayName": "Pond White Goose",
+      "topology": "avian",
+      "avianClass": "waterfowl",
+      "assetIds": [
+        "goose",
+        "goose_pond_white",
+        "c5_fau_pond_white_goose"
+      ],
+      "defaultRestProfileId": "avian_tucked_rest",
+      "dozeProfileId": "avian_tucked_rest",
+      "sleepProfileId": "avian_tucked_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": "avian_water_float_rest",
+      "allowedRestProfiles": [
+        "avian_tucked_rest",
+        "avian_water_float_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_perch_sleep",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.768,
+        "hipHeightM": 0.180,
+        "bellyKeelRestYM": 0.1152,
+        "bellyKeelRestZM": 0.020,
+        "chestFrontZM": 0.168,
+        "rumpBackZM": -0.252,
+        "bellyHalfWidthM": 0.151,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.08
+      },
+      "neckChain": {
+        "bones": ["neck_0", "neck_1", "neck_2"],
+        "segmentLengthsM": [0.108, 0.114, 0.106],
+        "maxPitchRadPerBone": [-0.45, 0.58],
+        "maxYawRadPerBone": [-0.60, 0.60],
+        "sCurveBasePitchRad": [0.14, -0.18, 0.10],
+        "beakRestAnchorLeft": [-0.110, 0.195, -0.055],
+        "beakRestAnchorRight": [0.110, 0.195, -0.055]
+      },
+      "limbChains": [
+        {
+          "id": "leg_L",
+          "role": "avian_leg",
+          "side": "left",
+          "bones": ["leg_L_upper", "leg_L_lower", "foot_L"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0612, 0.0646],
+          "hipRestLocalM": [-0.072, 0.180, -0.036],
+          "kneeRestLocalM": [-0.072, 0.120, -0.048],
+          "ankleRestLocalM": [-0.072, 0.060, -0.024],
+          "soleLocalM": [0.0, -0.060, 0.012],
+          "toeTipLocalM": [0.0, -0.060, 0.096],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.733, 0.1745] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.168, 0.000, -0.256],
+            "maxM": [0.168, 0.220, 0.168]
+          }
+        },
+        {
+          "id": "leg_R",
+          "role": "avian_leg",
+          "side": "right",
+          "bones": ["leg_R_upper", "leg_R_lower", "foot_R"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0612, 0.0646],
+          "hipRestLocalM": [0.072, 0.180, -0.036],
+          "kneeRestLocalM": [0.072, 0.120, -0.048],
+          "ankleRestLocalM": [0.072, 0.060, -0.024],
+          "soleLocalM": [0.0, -0.060, 0.012],
+          "toeTipLocalM": [0.0, -0.060, 0.096],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.1745, 0.733] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.168, 0.000, -0.256],
+            "maxM": [0.168, 0.220, 0.168]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": true,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": true,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": true
+      }
+    },
+    {
+      "speciesId": "goose_riverbend_white",
+      "displayName": "Riverbend White Goose",
+      "topology": "avian",
+      "avianClass": "waterfowl",
+      "assetIds": [
+        "goose_riverbend_white",
+        "c10_amb_riverbend_white_goose"
+      ],
+      "defaultRestProfileId": "avian_tucked_rest",
+      "dozeProfileId": "avian_tucked_rest",
+      "sleepProfileId": "avian_tucked_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": "avian_water_float_rest",
+      "allowedRestProfiles": [
+        "avian_tucked_rest",
+        "avian_water_float_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_perch_sleep",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.660,
+        "hipHeightM": 0.165,
+        "bellyKeelRestYM": 0.129,
+        "bellyKeelRestZM": 0.040,
+        "chestFrontZM": 0.240,
+        "rumpBackZM": -0.270,
+        "bellyHalfWidthM": 0.141,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.14
+      },
+      "neckChain": {
+        "bones": ["neck_0", "neck_1"],
+        "segmentLengthsM": [0.134, 0.121],
+        "maxPitchRadPerBone": [-0.48, 0.60],
+        "maxYawRadPerBone": [-0.65, 0.65],
+        "sCurveBasePitchRad": [0.16, -0.14],
+        "beakRestAnchorLeft": [-0.105, 0.185, -0.050],
+        "beakRestAnchorRight": [0.105, 0.185, -0.050]
+      },
+      "limbChains": [
+        {
+          "id": "leg_L",
+          "role": "avian_leg",
+          "side": "left",
+          "bones": ["leg_L_upper", "leg_L_lower", "foot_L"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0541, 0.0960],
+          "hipRestLocalM": [-0.060, 0.165, -0.030],
+          "kneeRestLocalM": [-0.060, 0.120, -0.060],
+          "ankleRestLocalM": [-0.060, 0.045, 0.000],
+          "soleLocalM": [0.0, -0.045, 0.015],
+          "toeTipLocalM": [0.0, -0.045, 0.120],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.733, 0.1745] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.158, 0.000, -0.270],
+            "maxM": [0.158, 0.215, 0.240]
+          }
+        },
+        {
+          "id": "leg_R",
+          "role": "avian_leg",
+          "side": "right",
+          "bones": ["leg_R_upper", "leg_R_lower", "foot_R"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0541, 0.0960],
+          "hipRestLocalM": [0.060, 0.165, -0.030],
+          "kneeRestLocalM": [0.060, 0.120, -0.060],
+          "ankleRestLocalM": [0.060, 0.045, 0.000],
+          "soleLocalM": [0.0, -0.045, 0.015],
+          "toeTipLocalM": [0.0, -0.045, 0.120],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.1745, 0.733] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.158, 0.000, -0.270],
+            "maxM": [0.158, 0.215, 0.240]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": true,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": true,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": true
+      }
+    },
+    {
+      "speciesId": "goose_white_plume_grey",
+      "displayName": "White-Plumed Grey Farm Goose",
+      "topology": "avian",
+      "avianClass": "waterfowl",
+      "assetIds": [
+        "goose_white_plume_grey",
+        "c8_rnch_white_plume_grey_goose"
+      ],
+      "defaultRestProfileId": "avian_tucked_rest",
+      "dozeProfileId": "avian_tucked_rest",
+      "sleepProfileId": "avian_tucked_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": "avian_water_float_rest",
+      "allowedRestProfiles": [
+        "avian_tucked_rest",
+        "avian_water_float_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_perch_sleep",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.715,
+        "hipHeightM": 0.165,
+        "bellyKeelRestYM": 0.1364,
+        "bellyKeelRestZM": 0.020,
+        "chestFrontZM": 0.198,
+        "rumpBackZM": -0.242,
+        "bellyHalfWidthM": 0.132,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.08
+      },
+      "neckChain": {
+        "bones": ["neck_1", "neck_2"],
+        "segmentLengthsM": [0.150, 0.205],
+        "maxPitchRadPerBone": [-0.48, 0.72],
+        "maxYawRadPerBone": [-0.58, 0.58],
+        "sCurveBasePitchRad": [0.16, -0.15],
+        "beakRestAnchorLeft": [-0.102, 0.190, -0.048],
+        "beakRestAnchorRight": [0.102, 0.190, -0.048]
+      },
+      "limbChains": [
+        {
+          "id": "leg_L",
+          "role": "avian_leg",
+          "side": "left",
+          "bones": ["leg_L_upper", "leg_L_lower", "foot_L"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0669, 0.0801],
+          "hipRestLocalM": [-0.066, 0.165, -0.022],
+          "kneeRestLocalM": [-0.066, 0.099, -0.033],
+          "ankleRestLocalM": [-0.066, 0.022, -0.011],
+          "soleLocalM": [0.0, -0.022, 0.011],
+          "toeTipLocalM": [0.0, -0.022, 0.132],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.92], "ry": [-0.384, 0.384], "rz": [-0.733, 0.1745] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.150, 0.000, -0.242],
+            "maxM": [0.150, 0.210, 0.198]
+          }
+        },
+        {
+          "id": "leg_R",
+          "role": "avian_leg",
+          "side": "right",
+          "bones": ["leg_R_upper", "leg_R_lower", "foot_R"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0669, 0.0801],
+          "hipRestLocalM": [0.066, 0.165, -0.022],
+          "kneeRestLocalM": [0.066, 0.099, -0.033],
+          "ankleRestLocalM": [0.066, 0.022, -0.011],
+          "soleLocalM": [0.0, -0.022, 0.011],
+          "toeTipLocalM": [0.0, -0.022, 0.132],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.92], "ry": [-0.384, 0.384], "rz": [-0.1745, 0.733] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.150, 0.000, -0.242],
+            "maxM": [0.150, 0.210, 0.198]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": true,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": true,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": true
+      }
+    },
+    {
+      "speciesId": "duck",
+      "displayName": "Domestic and Wildlife Duck",
+      "topology": "avian",
+      "avianClass": "waterfowl",
+      "assetIds": [
+        "duck",
+        "c4_wildlife_duck",
+        "fam_duck",
+        "c8_rnch_mallard_puddle_duck"
+      ],
+      "defaultRestProfileId": "avian_tucked_rest",
+      "dozeProfileId": "avian_tucked_rest",
+      "sleepProfileId": "avian_tucked_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": "avian_water_float_rest",
+      "allowedRestProfiles": [
+        "avian_tucked_rest",
+        "avian_water_float_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_perch_sleep",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.420,
+        "hipHeightM": 0.144,
+        "bellyKeelRestYM": 0.092,
+        "bellyKeelRestZM": 0.020,
+        "chestFrontZM": 0.168,
+        "rumpBackZM": -0.220,
+        "bellyHalfWidthM": 0.120,
+        "featherOrSoftCompressionM": 0.003,
+        "settlePelvisPitchRad": 0.08
+      },
+      "neckChain": {
+        "bones": ["neck_0", "neck_1"],
+        "segmentLengthsM": [0.072, 0.068],
+        "maxPitchRadPerBone": [-0.48, 0.58],
+        "maxYawRadPerBone": [-0.65, 0.65],
+        "sCurveBasePitchRad": [0.14, -0.12],
+        "beakRestAnchorLeft": [-0.086, 0.135, -0.040],
+        "beakRestAnchorRight": [0.086, 0.135, -0.040]
+      },
+      "limbChains": [
+        {
+          "id": "leg_L",
+          "role": "avian_leg",
+          "side": "left",
+          "bones": ["leg_L_upper", "leg_L_lower", "foot_L"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0494, 0.0630],
+          "hipRestLocalM": [-0.054, 0.144, -0.032],
+          "kneeRestLocalM": [-0.054, 0.096, -0.044],
+          "ankleRestLocalM": [-0.054, 0.036, -0.024],
+          "soleLocalM": [0.0, -0.036, 0.012],
+          "toeTipLocalM": [0.0, -0.036, 0.078],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.733, 0.1745] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.136, 0.000, -0.220],
+            "maxM": [0.136, 0.175, 0.168]
+          }
+        },
+        {
+          "id": "leg_R",
+          "role": "avian_leg",
+          "side": "right",
+          "bones": ["leg_R_upper", "leg_R_lower", "foot_R"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0494, 0.0630],
+          "hipRestLocalM": [0.054, 0.144, -0.032],
+          "kneeRestLocalM": [0.054, 0.096, -0.044],
+          "ankleRestLocalM": [0.054, 0.036, -0.024],
+          "soleLocalM": [0.0, -0.036, 0.012],
+          "toeTipLocalM": [0.0, -0.036, 0.078],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.1745, 0.733] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.136, 0.000, -0.220],
+            "maxM": [0.136, 0.175, 0.168]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": true,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": true,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": true
+      }
+    },
+    {
+      "speciesId": "mallard",
+      "displayName": "Reed Mallard Duck",
+      "topology": "avian",
+      "avianClass": "waterfowl",
+      "assetIds": [
+        "mallard",
+        "c2_fauna_reed_mallard_duck",
+        "c10_amb_reed_green_mallard"
+      ],
+      "defaultRestProfileId": "avian_tucked_rest",
+      "dozeProfileId": "avian_tucked_rest",
+      "sleepProfileId": "avian_tucked_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": "avian_water_float_rest",
+      "allowedRestProfiles": [
+        "avian_tucked_rest",
+        "avian_water_float_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_perch_sleep",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.398,
+        "hipHeightM": 0.120,
+        "bellyKeelRestYM": 0.073,
+        "bellyKeelRestZM": 0.020,
+        "chestFrontZM": 0.140,
+        "rumpBackZM": -0.200,
+        "bellyHalfWidthM": 0.114,
+        "featherOrSoftCompressionM": 0.003,
+        "settlePelvisPitchRad": 0.08
+      },
+      "neckChain": {
+        "bones": ["neck_0"],
+        "segmentLengthsM": [0.095],
+        "maxPitchRadPerBone": [-0.45, 0.55],
+        "maxYawRadPerBone": [-0.65, 0.65],
+        "sCurveBasePitchRad": [0.12],
+        "beakRestAnchorLeft": [-0.076, 0.130, -0.032],
+        "beakRestAnchorRight": [0.076, 0.130, -0.032]
+      },
+      "limbChains": [
+        {
+          "id": "leg_L",
+          "role": "avian_leg",
+          "side": "left",
+          "bones": ["leg_L_upper", "leg_L_lower", "foot_L"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0412, 0.0447],
+          "hipRestLocalM": [-0.050, 0.120, -0.030],
+          "kneeRestLocalM": [-0.050, 0.080, -0.040],
+          "ankleRestLocalM": [-0.050, 0.040, -0.020],
+          "soleLocalM": [0.0, -0.040, 0.010],
+          "toeTipLocalM": [0.0, -0.040, 0.070],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.733, 0.1745] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.128, 0.000, -0.200],
+            "maxM": [0.128, 0.155, 0.140]
+          }
+        },
+        {
+          "id": "leg_R",
+          "role": "avian_leg",
+          "side": "right",
+          "bones": ["leg_R_upper", "leg_R_lower", "foot_R"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0412, 0.0447],
+          "hipRestLocalM": [0.050, 0.120, -0.030],
+          "kneeRestLocalM": [0.050, 0.080, -0.040],
+          "ankleRestLocalM": [0.050, 0.040, -0.020],
+          "soleLocalM": [0.0, -0.040, 0.010],
+          "toeTipLocalM": [0.0, -0.040, 0.070],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.1745, 0.733] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.128, 0.000, -0.200],
+            "maxM": [0.128, 0.155, 0.140]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": true,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": true,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": true
+      }
+    },
+    {
+      "speciesId": "crow",
+      "displayName": "Corvid Crow and Raven",
+      "topology": "avian",
+      "avianClass": "percher",
+      "assetIds": [
+        "crow",
+        "raven",
+        "c10_amb_cliff_grey_rockdove"
+      ],
+      "defaultRestProfileId": "avian_tucked_rest",
+      "dozeProfileId": "avian_tucked_rest",
+      "sleepProfileId": "avian_tucked_rest",
+      "perchRestProfileId": "avian_perch_sleep",
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "avian_tucked_rest",
+        "avian_perch_sleep"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_water_float_rest",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.360,
+        "hipHeightM": 0.140,
+        "bellyKeelRestYM": 0.112,
+        "bellyKeelRestZM": 0.018,
+        "chestFrontZM": 0.125,
+        "rumpBackZM": -0.150,
+        "bellyHalfWidthM": 0.068,
+        "featherOrSoftCompressionM": 0.003,
+        "settlePelvisPitchRad": 0.08
+      },
+      "neckChain": {
+        "bones": ["neck_0"],
+        "segmentLengthsM": [0.064],
+        "maxPitchRadPerBone": [-0.50, 0.62],
+        "maxYawRadPerBone": [-0.72, 0.72],
+        "sCurveBasePitchRad": [0.10],
+        "beakRestAnchorLeft": [-0.052, 0.118, -0.020],
+        "beakRestAnchorRight": [0.052, 0.118, -0.020]
+      },
+      "limbChains": [
+        {
+          "id": "leg_L",
+          "role": "avian_leg",
+          "side": "left",
+          "bones": ["leg_L_upper", "leg_L_lower", "foot_L"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0534, 0.0691],
+          "hipRestLocalM": [-0.032, 0.140, -0.014],
+          "kneeRestLocalM": [-0.032, 0.088, -0.026],
+          "ankleRestLocalM": [-0.032, 0.024, 0.000],
+          "soleLocalM": [0.0, -0.024, 0.008],
+          "toeTipLocalM": [0.0, -0.024, 0.052],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.733, 0.1745] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.080, 0.000, -0.150],
+            "maxM": [0.080, 0.220, 0.125]
+          }
+        },
+        {
+          "id": "leg_R",
+          "role": "avian_leg",
+          "side": "right",
+          "bones": ["leg_R_upper", "leg_R_lower", "foot_R"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0534, 0.0691],
+          "hipRestLocalM": [0.032, 0.140, -0.014],
+          "kneeRestLocalM": [0.032, 0.088, -0.026],
+          "ankleRestLocalM": [0.032, 0.024, 0.000],
+          "soleLocalM": [0.0, -0.024, 0.008],
+          "toeTipLocalM": [0.0, -0.024, 0.052],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.1745, 0.733] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.080, 0.000, -0.150],
+            "maxM": [0.080, 0.220, 0.125]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": true,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": true,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": true
+      }
+    },
+    {
+      "speciesId": "sparrow",
+      "displayName": "Ridge Tree Sparrow",
+      "topology": "avian",
+      "avianClass": "percher",
+      "assetIds": [
+        "sparrow",
+        "c10_amb_ridge_tree_sparrows"
+      ],
+      "defaultRestProfileId": "avian_tucked_rest",
+      "dozeProfileId": "avian_tucked_rest",
+      "sleepProfileId": "avian_tucked_rest",
+      "perchRestProfileId": "avian_perch_sleep",
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "avian_tucked_rest",
+        "avian_perch_sleep"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_water_float_rest",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.196,
+        "hipHeightM": 0.077,
+        "bellyKeelRestYM": 0.063,
+        "bellyKeelRestZM": 0.010,
+        "chestFrontZM": 0.070,
+        "rumpBackZM": -0.098,
+        "bellyHalfWidthM": 0.045,
+        "featherOrSoftCompressionM": 0.002,
+        "settlePelvisPitchRad": 0.06
+      },
+      "neckChain": {
+        "bones": ["neck_0"],
+        "segmentLengthsM": [0.032],
+        "maxPitchRadPerBone": [-0.52, 0.60],
+        "maxYawRadPerBone": [-0.75, 0.75],
+        "sCurveBasePitchRad": [0.08],
+        "beakRestAnchorLeft": [-0.030, 0.066, -0.010],
+        "beakRestAnchorRight": [0.030, 0.066, -0.010]
+      },
+      "limbChains": [
+        {
+          "id": "leg_L",
+          "role": "avian_leg",
+          "side": "left",
+          "bones": ["leg_L_upper", "leg_L_lower", "foot_L"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0283, 0.0367],
+          "hipRestLocalM": [-0.018, 0.077, -0.007],
+          "kneeRestLocalM": [-0.018, 0.049, -0.011],
+          "ankleRestLocalM": [-0.018, 0.014, 0.000],
+          "soleLocalM": [0.0, -0.014, 0.004],
+          "toeTipLocalM": [0.0, -0.014, 0.028],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.733, 0.1745] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.50], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.056, 0.000, -0.098],
+            "maxM": [0.056, 0.092, 0.070]
+          }
+        },
+        {
+          "id": "leg_R",
+          "role": "avian_leg",
+          "side": "right",
+          "bones": ["leg_R_upper", "leg_R_lower", "foot_R"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0283, 0.0367],
+          "hipRestLocalM": [0.018, 0.077, -0.007],
+          "kneeRestLocalM": [0.018, 0.049, -0.011],
+          "ankleRestLocalM": [0.018, 0.014, 0.000],
+          "soleLocalM": [0.0, -0.014, 0.004],
+          "toeTipLocalM": [0.0, -0.014, 0.028],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.1745, 0.733] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.50], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.056, 0.000, -0.098],
+            "maxM": [0.056, 0.092, 0.070]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": true,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": true,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": true
+      }
+    },
+    {
+      "speciesId": "eagle",
+      "displayName": "Apex Raptor Eagle",
+      "topology": "avian",
+      "avianClass": "raptor",
+      "assetIds": [
+        "eagle",
+        "hawk",
+        "falcon"
+      ],
+      "defaultRestProfileId": "avian_tucked_rest",
+      "dozeProfileId": "avian_tucked_rest",
+      "sleepProfileId": "avian_perch_sleep",
+      "perchRestProfileId": "avian_perch_sleep",
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "avian_tucked_rest",
+        "avian_perch_sleep"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_water_float_rest",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.780,
+        "hipHeightM": 0.270,
+        "bellyKeelRestYM": 0.215,
+        "bellyKeelRestZM": 0.030,
+        "chestFrontZM": 0.240,
+        "rumpBackZM": -0.290,
+        "bellyHalfWidthM": 0.145,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.08
+      },
+      "neckChain": {
+        "bones": ["neck_0", "neck_1"],
+        "segmentLengthsM": [0.095, 0.085],
+        "maxPitchRadPerBone": [-0.50, 0.56],
+        "maxYawRadPerBone": [-0.75, 0.75],
+        "sCurveBasePitchRad": [0.10, -0.10],
+        "beakRestAnchorLeft": [-0.105, 0.230, -0.045],
+        "beakRestAnchorRight": [0.105, 0.230, -0.045]
+      },
+      "limbChains": [
+        {
+          "id": "leg_L",
+          "role": "avian_leg",
+          "side": "left",
+          "bones": ["leg_L_upper", "leg_L_lower", "foot_L"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.1069, 0.1282],
+          "hipRestLocalM": [-0.065, 0.270, -0.025],
+          "kneeRestLocalM": [-0.065, 0.165, -0.045],
+          "ankleRestLocalM": [-0.065, 0.045, 0.000],
+          "soleLocalM": [0.0, -0.045, 0.015],
+          "toeTipLocalM": [0.0, -0.045, 0.095],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.733, 0.1745] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.165, 0.000, -0.290],
+            "maxM": [0.165, 0.420, 0.240]
+          }
+        },
+        {
+          "id": "leg_R",
+          "role": "avian_leg",
+          "side": "right",
+          "bones": ["leg_R_upper", "leg_R_lower", "foot_R"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.1069, 0.1282],
+          "hipRestLocalM": [0.065, 0.270, -0.025],
+          "kneeRestLocalM": [0.065, 0.165, -0.045],
+          "ankleRestLocalM": [0.065, 0.045, 0.000],
+          "soleLocalM": [0.0, -0.045, 0.015],
+          "toeTipLocalM": [0.0, -0.045, 0.095],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.1745, 0.733] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.165, 0.000, -0.290],
+            "maxM": [0.165, 0.420, 0.240]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": true,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": true,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": true
+      }
+    },
+    {
+      "speciesId": "owl",
+      "displayName": "Tundra Snowy Owl",
+      "topology": "avian",
+      "avianClass": "raptor",
+      "assetIds": [
+        "owl",
+        "c10_amb_tundra_snowy_owl"
+      ],
+      "defaultRestProfileId": "avian_tucked_rest",
+      "dozeProfileId": "avian_tucked_rest",
+      "sleepProfileId": "avian_perch_sleep",
+      "perchRestProfileId": "avian_perch_sleep",
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "avian_tucked_rest",
+        "avian_perch_sleep"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_water_float_rest",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.540,
+        "hipHeightM": 0.176,
+        "bellyKeelRestYM": 0.140,
+        "bellyKeelRestZM": 0.020,
+        "chestFrontZM": 0.155,
+        "rumpBackZM": -0.185,
+        "bellyHalfWidthM": 0.105,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.08
+      },
+      "neckChain": {
+        "bones": ["neck_0"],
+        "segmentLengthsM": [0.068],
+        "maxPitchRadPerBone": [-0.52, 0.56],
+        "maxYawRadPerBone": [-1.20, 1.20],
+        "sCurveBasePitchRad": [0.06],
+        "beakRestAnchorLeft": [-0.072, 0.150, -0.028],
+        "beakRestAnchorRight": [0.072, 0.150, -0.028]
+      },
+      "limbChains": [
+        {
+          "id": "leg_L",
+          "role": "avian_leg",
+          "side": "left",
+          "bones": ["leg_L_upper", "leg_L_lower", "foot_L"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0675, 0.0880],
+          "hipRestLocalM": [-0.044, 0.176, -0.018],
+          "kneeRestLocalM": [-0.044, 0.110, -0.032],
+          "ankleRestLocalM": [-0.044, 0.028, 0.000],
+          "soleLocalM": [0.0, -0.028, 0.010],
+          "toeTipLocalM": [0.0, -0.028, 0.062],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.733, 0.1745] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.120, 0.000, -0.185],
+            "maxM": [0.120, 0.290, 0.155]
+          }
+        },
+        {
+          "id": "leg_R",
+          "role": "avian_leg",
+          "side": "right",
+          "bones": ["leg_R_upper", "leg_R_lower", "foot_R"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.0675, 0.0880],
+          "hipRestLocalM": [0.044, 0.176, -0.018],
+          "kneeRestLocalM": [0.044, 0.110, -0.032],
+          "ankleRestLocalM": [0.044, 0.028, 0.000],
+          "soleLocalM": [0.0, -0.028, 0.010],
+          "toeTipLocalM": [0.0, -0.028, 0.062],
+          "limitsRad": [
+            { "rx": [-1.1345, 1.85], "ry": [-0.384, 0.384], "rz": [-0.1745, 0.733] },
+            { "rx": [-2.68, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.85, 1.35], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.120, 0.000, -0.185],
+            "maxM": [0.120, 0.290, 0.155]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": true,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": true,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": true
+      }
+    },
+    {
+      "speciesId": "horse",
+      "displayName": "Domestic Saddle Horse",
+      "topology": "equine",
+      "avianClass": null,
+      "assetIds": [
+        "horse",
+        "warhorse",
+        "pony",
+        "mustang",
+        "fam_horse_domestic",
+        "cfam_horse_saddle_domestic"
+      ],
+      "defaultRestProfileId": "equine_standing_rest",
+      "dozeProfileId": "equine_standing_rest",
+      "sleepProfileId": "equine_standing_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "equine_standing_rest",
+        "equine_deep_sleep"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "avian_perch_sleep",
+        "avian_water_float_rest",
+        "canid_curled_rest",
+        "ruminant_sternal_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 1.680,
+        "hipHeightM": 1.060,
+        "bellyKeelRestYM": 0.780,
+        "bellyKeelRestZM": 0.100,
+        "chestFrontZM": 0.620,
+        "rumpBackZM": -0.680,
+        "bellyHalfWidthM": 0.280,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.02
+      },
+      "neckChain": {
+        "bones": ["neck_0", "neck_1"],
+        "segmentLengthsM": [0.340, 0.300],
+        "maxPitchRadPerBone": [-0.7854, 0.9076],
+        "maxYawRadPerBone": [-0.9076, 0.9076],
+        "sCurveBasePitchRad": [0.24, 0.14],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.460, 0.440],
+          "hipRestLocalM": [-0.210, 0.980, 0.380],
+          "kneeRestLocalM": [-0.210, 0.520, 0.380],
+          "ankleRestLocalM": [-0.210, 0.080, 0.380],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.35, 0.15] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.340, 0.000, -0.700],
+            "maxM": [0.340, 1.150, 0.680]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.460, 0.440],
+          "hipRestLocalM": [0.210, 0.980, 0.380],
+          "kneeRestLocalM": [0.210, 0.520, 0.380],
+          "ankleRestLocalM": [0.210, 0.080, 0.380],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.15, 0.35] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.340, 0.000, -0.700],
+            "maxM": [0.340, 1.150, 0.680]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.490, 0.490],
+          "hipRestLocalM": [-0.220, 1.060, -0.440],
+          "kneeRestLocalM": [-0.220, 0.570, -0.490],
+          "ankleRestLocalM": [-0.220, 0.080, -0.440],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.35, 0.15] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.340, 0.000, -0.700],
+            "maxM": [0.340, 1.150, 0.680]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.490, 0.490],
+          "hipRestLocalM": [0.220, 1.060, -0.440],
+          "kneeRestLocalM": [0.220, 0.570, -0.490],
+          "ankleRestLocalM": [0.220, 0.080, -0.440],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.15, 0.35] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.340, 0.000, -0.700],
+            "maxM": [0.340, 1.150, 0.680]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": true,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": true,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "donkey",
+      "displayName": "Pack Donkey",
+      "topology": "equine",
+      "avianClass": null,
+      "assetIds": ["donkey"],
+      "defaultRestProfileId": "equine_standing_rest",
+      "dozeProfileId": "equine_standing_rest",
+      "sleepProfileId": "equine_standing_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "equine_standing_rest",
+        "equine_deep_sleep"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "canid_curled_rest",
+        "ruminant_sternal_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 1.280,
+        "hipHeightM": 0.800,
+        "bellyKeelRestYM": 0.580,
+        "bellyKeelRestZM": 0.080,
+        "chestFrontZM": 0.480,
+        "rumpBackZM": -0.520,
+        "bellyHalfWidthM": 0.220,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.02
+      },
+      "neckChain": {
+        "bones": ["neck"],
+        "segmentLengthsM": [0.420],
+        "maxPitchRadPerBone": [-0.7854, 0.9076],
+        "maxYawRadPerBone": [-0.9076, 0.9076],
+        "sCurveBasePitchRad": [0.28],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.350, 0.340],
+          "hipRestLocalM": [-0.170, 0.750, 0.300],
+          "kneeRestLocalM": [-0.170, 0.400, 0.300],
+          "ankleRestLocalM": [-0.170, 0.060, 0.300],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.055],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.35, 0.15] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.280, 0.000, -0.540],
+            "maxM": [0.280, 0.880, 0.520]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.350, 0.340],
+          "hipRestLocalM": [0.170, 0.750, 0.300],
+          "kneeRestLocalM": [0.170, 0.400, 0.300],
+          "ankleRestLocalM": [0.170, 0.060, 0.300],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.055],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.15, 0.35] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.280, 0.000, -0.540],
+            "maxM": [0.280, 0.880, 0.520]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.370, 0.370],
+          "hipRestLocalM": [-0.175, 0.800, -0.340],
+          "kneeRestLocalM": [-0.175, 0.430, -0.380],
+          "ankleRestLocalM": [-0.175, 0.060, -0.340],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.055],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.35, 0.15] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.280, 0.000, -0.540],
+            "maxM": [0.280, 0.880, 0.520]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.370, 0.370],
+          "hipRestLocalM": [0.175, 0.800, -0.340],
+          "kneeRestLocalM": [0.175, 0.430, -0.380],
+          "ankleRestLocalM": [0.175, 0.060, -0.340],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.055],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.15, 0.35] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.280, 0.000, -0.540],
+            "maxM": [0.280, 0.880, 0.520]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": true,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": true,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "mule",
+      "displayName": "Caravan Mule",
+      "topology": "equine",
+      "avianClass": null,
+      "assetIds": ["mule"],
+      "defaultRestProfileId": "equine_standing_rest",
+      "dozeProfileId": "equine_standing_rest",
+      "sleepProfileId": "equine_standing_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "equine_standing_rest",
+        "equine_deep_sleep"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "canid_curled_rest",
+        "ruminant_sternal_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 1.480,
+        "hipHeightM": 0.940,
+        "bellyKeelRestYM": 0.690,
+        "bellyKeelRestZM": 0.090,
+        "chestFrontZM": 0.550,
+        "rumpBackZM": -0.600,
+        "bellyHalfWidthM": 0.250,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.02
+      },
+      "neckChain": {
+        "bones": ["neck"],
+        "segmentLengthsM": [0.500],
+        "maxPitchRadPerBone": [-0.7854, 0.9076],
+        "maxYawRadPerBone": [-0.9076, 0.9076],
+        "sCurveBasePitchRad": [0.26],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.410, 0.400],
+          "hipRestLocalM": [-0.190, 0.880, 0.340],
+          "kneeRestLocalM": [-0.190, 0.470, 0.340],
+          "ankleRestLocalM": [-0.190, 0.070, 0.340],
+          "soleLocalM": [0.0, -0.070, 0.000],
+          "toeTipLocalM": [0.0, -0.070, 0.065],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.35, 0.15] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.310, 0.000, -0.620],
+            "maxM": [0.310, 1.020, 0.590]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.410, 0.400],
+          "hipRestLocalM": [0.190, 0.880, 0.340],
+          "kneeRestLocalM": [0.190, 0.470, 0.340],
+          "ankleRestLocalM": [0.190, 0.070, 0.340],
+          "soleLocalM": [0.0, -0.070, 0.000],
+          "toeTipLocalM": [0.0, -0.070, 0.065],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.15, 0.35] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.310, 0.000, -0.620],
+            "maxM": [0.310, 1.020, 0.590]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.435, 0.435],
+          "hipRestLocalM": [-0.195, 0.940, -0.390],
+          "kneeRestLocalM": [-0.195, 0.505, -0.435],
+          "ankleRestLocalM": [-0.195, 0.070, -0.390],
+          "soleLocalM": [0.0, -0.070, 0.000],
+          "toeTipLocalM": [0.0, -0.070, 0.065],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.35, 0.15] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.310, 0.000, -0.620],
+            "maxM": [0.310, 1.020, 0.590]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.435, 0.435],
+          "hipRestLocalM": [0.195, 0.940, -0.390],
+          "kneeRestLocalM": [0.195, 0.505, -0.435],
+          "ankleRestLocalM": [0.195, 0.070, -0.390],
+          "soleLocalM": [0.0, -0.070, 0.000],
+          "toeTipLocalM": [0.0, -0.070, 0.065],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.15, 0.35] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.310, 0.000, -0.620],
+            "maxM": [0.310, 1.020, 0.590]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": true,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": true,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "sheep",
+      "displayName": "Highland and Wildlife Wool Sheep",
+      "topology": "ruminant",
+      "avianClass": null,
+      "assetIds": [
+        "sheep",
+        "ram",
+        "c4_wildlife_sheep",
+        "c2_fauna_highland_wool_sheep",
+        "p3f_alpine_bighorn_sheep"
+      ],
+      "defaultRestProfileId": "ruminant_sternal_rest",
+      "dozeProfileId": "ruminant_sternal_rest",
+      "sleepProfileId": "ruminant_sternal_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "ruminant_sternal_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.920,
+        "hipHeightM": 0.460,
+        "bellyKeelRestYM": 0.360,
+        "bellyKeelRestZM": 0.020,
+        "chestFrontZM": 0.340,
+        "rumpBackZM": -0.400,
+        "bellyHalfWidthM": 0.210,
+        "featherOrSoftCompressionM": 0.005,
+        "settlePelvisPitchRad": 0.04
+      },
+      "neckChain": {
+        "bones": ["neck_0"],
+        "segmentLengthsM": [0.220],
+        "maxPitchRadPerBone": [-0.7854, 0.9076],
+        "maxYawRadPerBone": [-0.9076, 0.9076],
+        "sCurveBasePitchRad": [0.06],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.200, 0.180],
+          "hipRestLocalM": [-0.140, 0.460, 0.180],
+          "kneeRestLocalM": [-0.140, 0.260, 0.180],
+          "ankleRestLocalM": [-0.140, 0.080, 0.180],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.45, 0.20] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.260, 0.000, -0.420],
+            "maxM": [0.260, 0.620, 0.360]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.200, 0.180],
+          "hipRestLocalM": [0.140, 0.460, 0.180],
+          "kneeRestLocalM": [0.140, 0.260, 0.180],
+          "ankleRestLocalM": [0.140, 0.080, 0.180],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.20, 0.45] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.260, 0.000, -0.420],
+            "maxM": [0.260, 0.620, 0.360]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.206, 0.184],
+          "hipRestLocalM": [-0.150, 0.460, -0.220],
+          "kneeRestLocalM": [-0.150, 0.260, -0.270],
+          "ankleRestLocalM": [-0.150, 0.080, -0.230],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.55, 0.35] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.260, 0.000, -0.420],
+            "maxM": [0.260, 0.620, 0.360]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.206, 0.184],
+          "hipRestLocalM": [0.150, 0.460, -0.220],
+          "kneeRestLocalM": [0.150, 0.260, -0.270],
+          "ankleRestLocalM": [0.150, 0.080, -0.230],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.35, 0.55] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.260, 0.000, -0.420],
+            "maxM": [0.260, 0.620, 0.360]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": true,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "deer",
+      "displayName": "Forest Sika and Spotted Deer",
+      "topology": "ruminant",
+      "avianClass": null,
+      "assetIds": [
+        "deer",
+        "stag",
+        "elk",
+        "c2_fauna_forest_sika_deer",
+        "c5_fau_forest_spotted_deer",
+        "c2_fauna_tundra_antler_elk"
+      ],
+      "defaultRestProfileId": "ruminant_sternal_rest",
+      "dozeProfileId": "ruminant_sternal_rest",
+      "sleepProfileId": "ruminant_sternal_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "ruminant_sternal_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "equine_standing_rest",
+        "canid_curled_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 1.380,
+        "hipHeightM": 0.760,
+        "bellyKeelRestYM": 0.600,
+        "bellyKeelRestZM": 0.040,
+        "chestFrontZM": 0.480,
+        "rumpBackZM": -0.520,
+        "bellyHalfWidthM": 0.200,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.04
+      },
+      "neckChain": {
+        "bones": ["neck_0", "neck_1"],
+        "segmentLengthsM": [0.210, 0.190],
+        "maxPitchRadPerBone": [-0.7854, 0.9076],
+        "maxYawRadPerBone": [-0.9076, 0.9076],
+        "sCurveBasePitchRad": [0.05, -0.05],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.340, 0.340],
+          "hipRestLocalM": [-0.145, 0.740, 0.270],
+          "kneeRestLocalM": [-0.145, 0.400, 0.270],
+          "ankleRestLocalM": [-0.145, 0.060, 0.270],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.050],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.45, 0.20] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.250, 0.000, -0.540],
+            "maxM": [0.250, 0.880, 0.500]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.340, 0.340],
+          "hipRestLocalM": [0.145, 0.740, 0.270],
+          "kneeRestLocalM": [0.145, 0.400, 0.270],
+          "ankleRestLocalM": [0.145, 0.060, 0.270],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.050],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.20, 0.45] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.250, 0.000, -0.540],
+            "maxM": [0.250, 0.880, 0.500]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.355, 0.355],
+          "hipRestLocalM": [-0.155, 0.760, -0.320],
+          "kneeRestLocalM": [-0.155, 0.410, -0.380],
+          "ankleRestLocalM": [-0.155, 0.060, -0.320],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.050],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.55, 0.35] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.250, 0.000, -0.540],
+            "maxM": [0.250, 0.880, 0.500]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.355, 0.355],
+          "hipRestLocalM": [0.155, 0.760, -0.320],
+          "kneeRestLocalM": [0.155, 0.410, -0.380],
+          "ankleRestLocalM": [0.155, 0.060, -0.320],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.050],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.35, 0.55] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.250, 0.000, -0.540],
+            "maxM": [0.250, 0.880, 0.500]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": true,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "cattle",
+      "displayName": "Plow Ox and Domestic Cattle",
+      "topology": "ruminant",
+      "avianClass": null,
+      "assetIds": [
+        "cattle",
+        "cow",
+        "bull",
+        "ox",
+        "yak",
+        "c2_fauna_plow_water_ox"
+      ],
+      "defaultRestProfileId": "ruminant_sternal_rest",
+      "dozeProfileId": "ruminant_sternal_rest",
+      "sleepProfileId": "ruminant_sternal_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "ruminant_sternal_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "equine_standing_rest",
+        "canid_curled_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 1.480,
+        "hipHeightM": 0.840,
+        "bellyKeelRestYM": 0.580,
+        "bellyKeelRestZM": 0.060,
+        "chestFrontZM": 0.620,
+        "rumpBackZM": -0.660,
+        "bellyHalfWidthM": 0.340,
+        "featherOrSoftCompressionM": 0.005,
+        "settlePelvisPitchRad": 0.03
+      },
+      "neckChain": {
+        "bones": ["neck_0"],
+        "segmentLengthsM": [0.340],
+        "maxPitchRadPerBone": [-0.65, 0.80],
+        "maxYawRadPerBone": [-0.75, 0.75],
+        "sCurveBasePitchRad": [0.08],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.370, 0.360],
+          "hipRestLocalM": [-0.250, 0.810, 0.360],
+          "kneeRestLocalM": [-0.250, 0.440, 0.360],
+          "ankleRestLocalM": [-0.250, 0.080, 0.360],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.20, 0.20], "rz": [-0.45, 0.20] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.380, 0.000, -0.680],
+            "maxM": [0.380, 1.050, 0.640]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.370, 0.360],
+          "hipRestLocalM": [0.250, 0.810, 0.360],
+          "kneeRestLocalM": [0.250, 0.440, 0.360],
+          "ankleRestLocalM": [0.250, 0.080, 0.360],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.20, 0.20], "rz": [-0.20, 0.45] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.380, 0.000, -0.680],
+            "maxM": [0.380, 1.050, 0.640]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.390, 0.380],
+          "hipRestLocalM": [-0.260, 0.840, -0.400],
+          "kneeRestLocalM": [-0.260, 0.460, -0.460],
+          "ankleRestLocalM": [-0.260, 0.080, -0.400],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.55, 0.35] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.380, 0.000, -0.680],
+            "maxM": [0.380, 1.050, 0.640]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.390, 0.380],
+          "hipRestLocalM": [0.260, 0.840, -0.400],
+          "kneeRestLocalM": [0.260, 0.460, -0.460],
+          "ankleRestLocalM": [0.260, 0.080, -0.400],
+          "soleLocalM": [0.0, -0.080, 0.000],
+          "toeTipLocalM": [0.0, -0.080, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.35, 0.55] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.380, 0.000, -0.680],
+            "maxM": [0.380, 1.050, 0.640]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": true,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "goat",
+      "displayName": "Cliff Mountain and Farm Goat",
+      "topology": "ruminant",
+      "avianClass": null,
+      "assetIds": [
+        "goat",
+        "c5_fau_cliff_mountain_goat",
+        "fam_goat",
+        "c4_wildlife_goat"
+      ],
+      "defaultRestProfileId": "ruminant_sternal_rest",
+      "dozeProfileId": "ruminant_sternal_rest",
+      "sleepProfileId": "ruminant_sternal_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "ruminant_sternal_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "equine_standing_rest",
+        "canid_curled_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.960,
+        "hipHeightM": 0.500,
+        "bellyKeelRestYM": 0.390,
+        "bellyKeelRestZM": 0.020,
+        "chestFrontZM": 0.350,
+        "rumpBackZM": -0.390,
+        "bellyHalfWidthM": 0.175,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.04
+      },
+      "neckChain": {
+        "bones": ["neck_0"],
+        "segmentLengthsM": [0.220],
+        "maxPitchRadPerBone": [-0.7854, 0.9076],
+        "maxYawRadPerBone": [-0.9076, 0.9076],
+        "sCurveBasePitchRad": [0.05],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.220, 0.210],
+          "hipRestLocalM": [-0.125, 0.490, 0.190],
+          "kneeRestLocalM": [-0.125, 0.270, 0.190],
+          "ankleRestLocalM": [-0.125, 0.060, 0.190],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.45, 0.20] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.220, 0.000, -0.410],
+            "maxM": [0.220, 0.640, 0.370]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.220, 0.210],
+          "hipRestLocalM": [0.125, 0.490, 0.190],
+          "kneeRestLocalM": [0.125, 0.270, 0.190],
+          "ankleRestLocalM": [0.125, 0.060, 0.190],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.20, 0.45] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.220, 0.000, -0.410],
+            "maxM": [0.220, 0.640, 0.370]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.225, 0.220],
+          "hipRestLocalM": [-0.130, 0.500, -0.220],
+          "kneeRestLocalM": [-0.130, 0.280, -0.265],
+          "ankleRestLocalM": [-0.130, 0.060, -0.220],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.55, 0.35] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.220, 0.000, -0.410],
+            "maxM": [0.220, 0.640, 0.370]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.225, 0.220],
+          "hipRestLocalM": [0.130, 0.500, -0.220],
+          "kneeRestLocalM": [0.130, 0.280, -0.265],
+          "ankleRestLocalM": [0.130, 0.060, -0.220],
+          "soleLocalM": [0.0, -0.060, 0.000],
+          "toeTipLocalM": [0.0, -0.060, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.35, 0.55] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.18, 0.18], "rz": [-0.20, 0.20] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.220, 0.000, -0.410],
+            "maxM": [0.220, 0.640, 0.370]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": true,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "camel",
+      "displayName": "Desert Caravan Camel",
+      "topology": "ruminant",
+      "avianClass": null,
+      "assetIds": ["camel"],
+      "defaultRestProfileId": "ruminant_sternal_rest",
+      "dozeProfileId": "ruminant_sternal_rest",
+      "sleepProfileId": "ruminant_sternal_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "ruminant_sternal_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "equine_standing_rest",
+        "canid_curled_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 2.050,
+        "hipHeightM": 1.180,
+        "bellyKeelRestYM": 0.900,
+        "bellyKeelRestZM": 0.080,
+        "chestFrontZM": 0.660,
+        "rumpBackZM": -0.680,
+        "bellyHalfWidthM": 0.320,
+        "featherOrSoftCompressionM": 0.005,
+        "settlePelvisPitchRad": 0.03
+      },
+      "neckChain": {
+        "bones": ["neck_0", "neck_1"],
+        "segmentLengthsM": [0.400, 0.360],
+        "maxPitchRadPerBone": [-0.75, 0.85],
+        "maxYawRadPerBone": [-0.85, 0.85],
+        "sCurveBasePitchRad": [0.16, -0.18],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.540, 0.520],
+          "hipRestLocalM": [-0.230, 1.150, 0.380],
+          "kneeRestLocalM": [-0.230, 0.610, 0.380],
+          "ankleRestLocalM": [-0.230, 0.090, 0.380],
+          "soleLocalM": [0.0, -0.090, 0.000],
+          "toeTipLocalM": [0.0, -0.090, 0.110],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.45, 0.20] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.360, 0.000, -0.700],
+            "maxM": [0.360, 1.320, 0.680]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.540, 0.520],
+          "hipRestLocalM": [0.230, 1.150, 0.380],
+          "kneeRestLocalM": [0.230, 0.610, 0.380],
+          "ankleRestLocalM": [0.230, 0.090, 0.380],
+          "soleLocalM": [0.0, -0.090, 0.000],
+          "toeTipLocalM": [0.0, -0.090, 0.110],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.22, 0.22], "rz": [-0.20, 0.45] },
+            { "rx": [0.0, 1.85], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.360, 0.000, -0.700],
+            "maxM": [0.360, 1.320, 0.680]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.550, 0.540],
+          "hipRestLocalM": [-0.240, 1.180, -0.420],
+          "kneeRestLocalM": [-0.240, 0.630, -0.490],
+          "ankleRestLocalM": [-0.240, 0.090, -0.420],
+          "soleLocalM": [0.0, -0.090, 0.000],
+          "toeTipLocalM": [0.0, -0.090, 0.110],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.55, 0.35] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.360, 0.000, -0.700],
+            "maxM": [0.360, 1.320, 0.680]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.550, 0.540],
+          "hipRestLocalM": [0.240, 1.180, -0.420],
+          "kneeRestLocalM": [0.240, 0.630, -0.490],
+          "ankleRestLocalM": [0.240, 0.090, -0.420],
+          "soleLocalM": [0.0, -0.090, 0.000],
+          "toeTipLocalM": [0.0, -0.090, 0.110],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.35, 0.55] },
+            { "rx": [-1.55, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.360, 0.000, -0.700],
+            "maxM": [0.360, 1.320, 0.680]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": true,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "cat",
+      "displayName": "Domestic Mouser Cat",
+      "topology": "canid_felid",
+      "avianClass": null,
+      "assetIds": [
+        "cat",
+        "fam_cat_domestic",
+        "cfam_cat_mouser_domestic",
+        "p3f_striped_leopard_cat"
+      ],
+      "defaultRestProfileId": "canid_curled_rest",
+      "dozeProfileId": "canid_curled_rest",
+      "sleepProfileId": "canid_curled_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "canid_curled_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.340,
+        "hipHeightM": 0.195,
+        "bellyKeelRestYM": 0.132,
+        "bellyKeelRestZM": 0.010,
+        "chestFrontZM": 0.160,
+        "rumpBackZM": -0.175,
+        "bellyHalfWidthM": 0.072,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.03
+      },
+      "neckChain": {
+        "bones": ["neck"],
+        "segmentLengthsM": [0.068],
+        "maxPitchRadPerBone": [-0.7679, 0.8029],
+        "maxYawRadPerBone": [-1.0123, 1.0123],
+        "sCurveBasePitchRad": [0.06],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.088, 0.084],
+          "hipRestLocalM": [-0.052, 0.190, 0.098],
+          "kneeRestLocalM": [-0.052, 0.102, 0.098],
+          "ankleRestLocalM": [-0.052, 0.018, 0.098],
+          "soleLocalM": [0.0, -0.018, 0.000],
+          "toeTipLocalM": [0.0, -0.018, 0.032],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.55, 0.25] },
+            { "rx": [0.0, 1.90], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.105, 0.000, -0.195],
+            "maxM": [0.105, 0.235, 0.180]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.088, 0.084],
+          "hipRestLocalM": [0.052, 0.190, 0.098],
+          "kneeRestLocalM": [0.052, 0.102, 0.098],
+          "ankleRestLocalM": [0.052, 0.018, 0.098],
+          "soleLocalM": [0.0, -0.018, 0.000],
+          "toeTipLocalM": [0.0, -0.018, 0.032],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.25, 0.55] },
+            { "rx": [0.0, 1.90], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.105, 0.000, -0.195],
+            "maxM": [0.105, 0.235, 0.180]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.094, 0.088],
+          "hipRestLocalM": [-0.056, 0.195, -0.105],
+          "kneeRestLocalM": [-0.056, 0.105, -0.130],
+          "ankleRestLocalM": [-0.056, 0.018, -0.105],
+          "soleLocalM": [0.0, -0.018, 0.000],
+          "toeTipLocalM": [0.0, -0.018, 0.032],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.35, 0.35], "rz": [-0.60, 0.25] },
+            { "rx": [-1.65, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.105, 0.000, -0.195],
+            "maxM": [0.105, 0.235, 0.180]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.094, 0.088],
+          "hipRestLocalM": [0.056, 0.195, -0.105],
+          "kneeRestLocalM": [0.056, 0.105, -0.130],
+          "ankleRestLocalM": [0.056, 0.018, -0.105],
+          "soleLocalM": [0.0, -0.018, 0.000],
+          "toeTipLocalM": [0.0, -0.018, 0.032],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.35, 0.35], "rz": [-0.25, 0.60] },
+            { "rx": [-1.65, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.105, 0.000, -0.195],
+            "maxM": [0.105, 0.235, 0.180]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": true,
+        "supportsCurlTailWrap": true,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "dog",
+      "displayName": "Domestic Companion Hound",
+      "topology": "canid_felid",
+      "avianClass": null,
+      "assetIds": [
+        "dog",
+        "hound",
+        "fam_dog_domestic",
+        "cfam_hound_domestic_companion"
+      ],
+      "defaultRestProfileId": "canid_curled_rest",
+      "dozeProfileId": "canid_curled_rest",
+      "sleepProfileId": "canid_curled_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "canid_curled_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.690,
+        "hipHeightM": 0.390,
+        "bellyKeelRestYM": 0.340,
+        "bellyKeelRestZM": 0.020,
+        "chestFrontZM": 0.290,
+        "rumpBackZM": -0.320,
+        "bellyHalfWidthM": 0.115,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.03
+      },
+      "neckChain": {
+        "bones": ["neck_0"],
+        "segmentLengthsM": [0.145],
+        "maxPitchRadPerBone": [-0.7679, 0.8029],
+        "maxYawRadPerBone": [-1.0123, 1.0123],
+        "sCurveBasePitchRad": [0.08],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.175, 0.175],
+          "hipRestLocalM": [-0.088, 0.380, 0.175],
+          "kneeRestLocalM": [-0.088, 0.205, 0.175],
+          "ankleRestLocalM": [-0.088, 0.030, 0.175],
+          "soleLocalM": [0.0, -0.030, 0.000],
+          "toeTipLocalM": [0.0, -0.030, 0.055],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.55, 0.25] },
+            { "rx": [0.0, 1.90], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.165, 0.000, -0.340],
+            "maxM": [0.165, 0.440, 0.330]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.175, 0.175],
+          "hipRestLocalM": [0.088, 0.380, 0.175],
+          "kneeRestLocalM": [0.088, 0.205, 0.175],
+          "ankleRestLocalM": [0.088, 0.030, 0.175],
+          "soleLocalM": [0.0, -0.030, 0.000],
+          "toeTipLocalM": [0.0, -0.030, 0.055],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.25, 0.55] },
+            { "rx": [0.0, 1.90], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.165, 0.000, -0.340],
+            "maxM": [0.165, 0.440, 0.330]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.185, 0.182],
+          "hipRestLocalM": [-0.094, 0.390, -0.195],
+          "kneeRestLocalM": [-0.094, 0.210, -0.240],
+          "ankleRestLocalM": [-0.094, 0.030, -0.195],
+          "soleLocalM": [0.0, -0.030, 0.000],
+          "toeTipLocalM": [0.0, -0.030, 0.055],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.35, 0.35], "rz": [-0.60, 0.25] },
+            { "rx": [-1.65, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.165, 0.000, -0.340],
+            "maxM": [0.165, 0.440, 0.330]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.185, 0.182],
+          "hipRestLocalM": [0.094, 0.390, -0.195],
+          "kneeRestLocalM": [0.094, 0.210, -0.240],
+          "ankleRestLocalM": [0.094, 0.030, -0.195],
+          "soleLocalM": [0.0, -0.030, 0.000],
+          "toeTipLocalM": [0.0, -0.030, 0.055],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.35, 0.35], "rz": [-0.25, 0.60] },
+            { "rx": [-1.65, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.165, 0.000, -0.340],
+            "maxM": [0.165, 0.440, 0.330]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": true,
+        "supportsCurlTailWrap": true,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "wolf",
+      "displayName": "Northern Grey Wolf",
+      "topology": "canid_felid",
+      "avianClass": null,
+      "assetIds": [
+        "wolf",
+        "c2_fauna_northern_grey_wolf",
+        "fam_wolf_pack"
+      ],
+      "defaultRestProfileId": "canid_curled_rest",
+      "dozeProfileId": "canid_curled_rest",
+      "sleepProfileId": "canid_curled_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "canid_curled_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "equine_standing_rest",
+        "ruminant_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.945,
+        "hipHeightM": 0.540,
+        "bellyKeelRestYM": 0.450,
+        "bellyKeelRestZM": 0.030,
+        "chestFrontZM": 0.420,
+        "rumpBackZM": -0.460,
+        "bellyHalfWidthM": 0.165,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.03
+      },
+      "neckChain": {
+        "bones": ["neck_0"],
+        "segmentLengthsM": [0.190],
+        "maxPitchRadPerBone": [-0.7679, 0.8029],
+        "maxYawRadPerBone": [-1.0123, 1.0123],
+        "sCurveBasePitchRad": [0.08],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.245, 0.245],
+          "hipRestLocalM": [-0.120, 0.530, 0.245],
+          "kneeRestLocalM": [-0.120, 0.285, 0.245],
+          "ankleRestLocalM": [-0.120, 0.040, 0.245],
+          "soleLocalM": [0.0, -0.040, 0.000],
+          "toeTipLocalM": [0.0, -0.040, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.55, 0.25] },
+            { "rx": [0.0, 1.90], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.220, 0.000, -0.480],
+            "maxM": [0.220, 0.610, 0.450]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.245, 0.245],
+          "hipRestLocalM": [0.120, 0.530, 0.245],
+          "kneeRestLocalM": [0.120, 0.285, 0.245],
+          "ankleRestLocalM": [0.120, 0.040, 0.245],
+          "soleLocalM": [0.0, -0.040, 0.000],
+          "toeTipLocalM": [0.0, -0.040, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.25, 0.55] },
+            { "rx": [0.0, 1.90], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.220, 0.000, -0.480],
+            "maxM": [0.220, 0.610, 0.450]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.255, 0.250],
+          "hipRestLocalM": [-0.128, 0.540, -0.275],
+          "kneeRestLocalM": [-0.128, 0.290, -0.335],
+          "ankleRestLocalM": [-0.128, 0.040, -0.275],
+          "soleLocalM": [0.0, -0.040, 0.000],
+          "toeTipLocalM": [0.0, -0.040, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.35, 0.35], "rz": [-0.60, 0.25] },
+            { "rx": [-1.65, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.220, 0.000, -0.480],
+            "maxM": [0.220, 0.610, 0.450]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.255, 0.250],
+          "hipRestLocalM": [0.128, 0.540, -0.275],
+          "kneeRestLocalM": [0.128, 0.290, -0.335],
+          "ankleRestLocalM": [0.128, 0.040, -0.275],
+          "soleLocalM": [0.0, -0.040, 0.000],
+          "toeTipLocalM": [0.0, -0.040, 0.075],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.35, 0.35], "rz": [-0.25, 0.60] },
+            { "rx": [-1.65, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.220, 0.000, -0.480],
+            "maxM": [0.220, 0.610, 0.450]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": true,
+        "supportsCurlTailWrap": true,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "fox",
+      "displayName": "Woodland Red Fox",
+      "topology": "canid_felid",
+      "avianClass": null,
+      "assetIds": [
+        "fox",
+        "c5_fau_woodland_red_fox"
+      ],
+      "defaultRestProfileId": "canid_curled_rest",
+      "dozeProfileId": "canid_curled_rest",
+      "sleepProfileId": "canid_curled_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "canid_curled_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "equine_standing_rest",
+        "ruminant_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.588,
+        "hipHeightM": 0.330,
+        "bellyKeelRestYM": 0.260,
+        "bellyKeelRestZM": 0.020,
+        "chestFrontZM": 0.260,
+        "rumpBackZM": -0.280,
+        "bellyHalfWidthM": 0.105,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.03
+      },
+      "neckChain": {
+        "bones": ["neck_0"],
+        "segmentLengthsM": [0.115],
+        "maxPitchRadPerBone": [-0.7679, 0.8029],
+        "maxYawRadPerBone": [-1.0123, 1.0123],
+        "sCurveBasePitchRad": [0.06],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.150, 0.145],
+          "hipRestLocalM": [-0.074, 0.320, 0.150],
+          "kneeRestLocalM": [-0.074, 0.170, 0.150],
+          "ankleRestLocalM": [-0.074, 0.025, 0.150],
+          "soleLocalM": [0.0, -0.025, 0.000],
+          "toeTipLocalM": [0.0, -0.025, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.55, 0.25] },
+            { "rx": [0.0, 1.90], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.145, 0.000, -0.300],
+            "maxM": [0.145, 0.380, 0.285]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.150, 0.145],
+          "hipRestLocalM": [0.074, 0.320, 0.150],
+          "kneeRestLocalM": [0.074, 0.170, 0.150],
+          "ankleRestLocalM": [0.074, 0.025, 0.150],
+          "soleLocalM": [0.0, -0.025, 0.000],
+          "toeTipLocalM": [0.0, -0.025, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.30, 0.30], "rz": [-0.25, 0.55] },
+            { "rx": [0.0, 1.90], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.145, 0.000, -0.300],
+            "maxM": [0.145, 0.380, 0.285]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.158, 0.152],
+          "hipRestLocalM": [-0.078, 0.330, -0.170],
+          "kneeRestLocalM": [-0.078, 0.176, -0.210],
+          "ankleRestLocalM": [-0.078, 0.025, -0.170],
+          "soleLocalM": [0.0, -0.025, 0.000],
+          "toeTipLocalM": [0.0, -0.025, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.35, 0.35], "rz": [-0.60, 0.25] },
+            { "rx": [-1.65, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.145, 0.000, -0.300],
+            "maxM": [0.145, 0.380, 0.285]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.158, 0.152],
+          "hipRestLocalM": [0.078, 0.330, -0.170],
+          "kneeRestLocalM": [0.078, 0.176, -0.210],
+          "ankleRestLocalM": [0.078, 0.025, -0.170],
+          "soleLocalM": [0.0, -0.025, 0.000],
+          "toeTipLocalM": [0.0, -0.025, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.35, 0.35], "rz": [-0.25, 0.60] },
+            { "rx": [-1.65, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.20, 0.20], "rz": [-0.22, 0.22] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.145, 0.000, -0.300],
+            "maxM": [0.145, 0.380, 0.285]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": true,
+        "supportsCurlTailWrap": true,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "pig",
+      "displayName": "Domestic Pig and Wild Boar",
+      "topology": "swine_bear",
+      "avianClass": null,
+      "assetIds": [
+        "pig",
+        "boar",
+        "swine",
+        "fam_pig"
+      ],
+      "defaultRestProfileId": "swine_bear_sternal_rest",
+      "dozeProfileId": "swine_bear_sternal_rest",
+      "sleepProfileId": "swine_bear_sternal_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "swine_bear_sternal_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "equine_standing_rest",
+        "ruminant_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 0.780,
+        "hipHeightM": 0.378,
+        "bellyKeelRestYM": 0.234,
+        "bellyKeelRestZM": 0.020,
+        "chestFrontZM": 0.360,
+        "rumpBackZM": -0.432,
+        "bellyHalfWidthM": 0.270,
+        "featherOrSoftCompressionM": 0.005,
+        "settlePelvisPitchRad": 0.02
+      },
+      "neckChain": {
+        "bones": ["neck"],
+        "segmentLengthsM": [0.160],
+        "maxPitchRadPerBone": [-0.52, 0.65],
+        "maxYawRadPerBone": [-0.55, 0.55],
+        "sCurveBasePitchRad": [0.10],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.162, 0.162],
+          "hipRestLocalM": [-0.160, 0.360, 0.198],
+          "kneeRestLocalM": [-0.160, 0.198, 0.216],
+          "ankleRestLocalM": [-0.160, 0.036, 0.207],
+          "soleLocalM": [0.0, -0.036, 0.000],
+          "toeTipLocalM": [0.0, -0.036, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.20, 0.20], "rz": [-0.45, 0.20] },
+            { "rx": [0.0, 1.65], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.300, 0.000, -0.450],
+            "maxM": [0.300, 0.560, 0.380]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.162, 0.162],
+          "hipRestLocalM": [0.160, 0.360, 0.198],
+          "kneeRestLocalM": [0.160, 0.198, 0.216],
+          "ankleRestLocalM": [0.160, 0.036, 0.207],
+          "soleLocalM": [0.0, -0.036, 0.000],
+          "toeTipLocalM": [0.0, -0.036, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.20, 0.20], "rz": [-0.20, 0.45] },
+            { "rx": [0.0, 1.65], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.300, 0.000, -0.450],
+            "maxM": [0.300, 0.560, 0.380]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.184, 0.164],
+          "hipRestLocalM": [-0.175, 0.378, -0.252],
+          "kneeRestLocalM": [-0.175, 0.198, -0.288],
+          "ankleRestLocalM": [-0.175, 0.036, -0.261],
+          "soleLocalM": [0.0, -0.036, 0.000],
+          "toeTipLocalM": [0.0, -0.036, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.50, 0.30] },
+            { "rx": [-1.45, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.300, 0.000, -0.450],
+            "maxM": [0.300, 0.560, 0.380]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.184, 0.164],
+          "hipRestLocalM": [0.175, 0.378, -0.252],
+          "kneeRestLocalM": [0.175, 0.198, -0.288],
+          "ankleRestLocalM": [0.175, 0.036, -0.261],
+          "soleLocalM": [0.0, -0.036, 0.000],
+          "toeTipLocalM": [0.0, -0.036, 0.045],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.30, 0.50] },
+            { "rx": [-1.45, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.300, 0.000, -0.450],
+            "maxM": [0.300, 0.560, 0.380]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "bear",
+      "displayName": "Mountain and Mossback Wild Bear",
+      "topology": "swine_bear",
+      "avianClass": null,
+      "assetIds": [
+        "bear",
+        "fam_bear_wild",
+        "cfam_bear_mossback_wild",
+        "c2_fauna_mountain_brown_bear"
+      ],
+      "defaultRestProfileId": "swine_bear_sternal_rest",
+      "dozeProfileId": "swine_bear_sternal_rest",
+      "sleepProfileId": "swine_bear_sternal_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "swine_bear_sternal_rest"
+      ],
+      "forbiddenRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep",
+        "avian_tucked_rest",
+        "equine_standing_rest",
+        "ruminant_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 1.240,
+        "hipHeightM": 0.620,
+        "bellyKeelRestYM": 0.420,
+        "bellyKeelRestZM": 0.040,
+        "chestFrontZM": 0.540,
+        "rumpBackZM": -0.620,
+        "bellyHalfWidthM": 0.360,
+        "featherOrSoftCompressionM": 0.005,
+        "settlePelvisPitchRad": 0.02
+      },
+      "neckChain": {
+        "bones": ["neck_0"],
+        "segmentLengthsM": [0.240],
+        "maxPitchRadPerBone": [-0.55, 0.72],
+        "maxYawRadPerBone": [-0.65, 0.65],
+        "sCurveBasePitchRad": [0.10],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_FL",
+          "role": "foreleg",
+          "side": "left",
+          "bones": ["leg_FL_upper", "leg_FL_lower", "foot_FL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.260, 0.240],
+          "hipRestLocalM": [-0.250, 0.620, 0.300],
+          "kneeRestLocalM": [-0.250, 0.360, 0.300],
+          "ankleRestLocalM": [-0.250, 0.120, 0.300],
+          "soleLocalM": [0.0, -0.120, 0.020],
+          "toeTipLocalM": [0.0, -0.120, 0.130],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.45, 0.20] },
+            { "rx": [0.0, 1.65], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.420, 0.000, -0.640],
+            "maxM": [0.420, 0.880, 0.580]
+          }
+        },
+        {
+          "id": "leg_FR",
+          "role": "foreleg",
+          "side": "right",
+          "bones": ["leg_FR_upper", "leg_FR_lower", "foot_FR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.260, 0.240],
+          "hipRestLocalM": [0.250, 0.620, 0.300],
+          "kneeRestLocalM": [0.250, 0.360, 0.300],
+          "ankleRestLocalM": [0.250, 0.120, 0.300],
+          "soleLocalM": [0.0, -0.120, 0.020],
+          "toeTipLocalM": [0.0, -0.120, 0.130],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.20, 0.45] },
+            { "rx": [0.0, 1.65], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.420, 0.000, -0.640],
+            "maxM": [0.420, 0.880, 0.580]
+          }
+        },
+        {
+          "id": "leg_BL",
+          "role": "hindleg",
+          "side": "left",
+          "bones": ["leg_BL_upper", "leg_BL_lower", "foot_BL"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.260, 0.250],
+          "hipRestLocalM": [-0.260, 0.620, -0.340],
+          "kneeRestLocalM": [-0.260, 0.360, -0.390],
+          "ankleRestLocalM": [-0.260, 0.120, -0.340],
+          "soleLocalM": [0.0, -0.120, 0.020],
+          "toeTipLocalM": [0.0, -0.120, 0.130],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.50, 0.30] },
+            { "rx": [-1.45, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.420, 0.000, -0.640],
+            "maxM": [0.420, 0.880, 0.580]
+          }
+        },
+        {
+          "id": "leg_BR",
+          "role": "hindleg",
+          "side": "right",
+          "bones": ["leg_BR_upper", "leg_BR_lower", "foot_BR"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, -1.0],
+          "segmentLengthsM": [0.260, 0.250],
+          "hipRestLocalM": [0.260, 0.620, -0.340],
+          "kneeRestLocalM": [0.260, 0.360, -0.390],
+          "ankleRestLocalM": [0.260, 0.120, -0.340],
+          "soleLocalM": [0.0, -0.120, 0.020],
+          "toeTipLocalM": [0.0, -0.120, 0.130],
+          "limitsRad": [
+            { "rx": [-1.1345, 0.6632], "ry": [-0.25, 0.25], "rz": [-0.30, 0.50] },
+            { "rx": [-1.45, 0.0], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.15, 0.15], "rz": [-0.18, 0.18] }
+          ],
+          "reducedChain": true,
+          "foldedEnvelope": {
+            "minM": [-0.420, 0.000, -0.640],
+            "maxM": [0.420, 0.880, 0.580]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "humanoid_standard",
+      "displayName": "Standard Humanoid Biped (20+5 Rig)",
+      "topology": "humanoid",
+      "avianClass": null,
+      "assetIds": [
+        "humanoid",
+        "humanoid_standard",
+        "race_morningstar_human",
+        "c2_rc_race_steppe_nomad_human"
+      ],
+      "defaultRestProfileId": "humanoid_seated_rest",
+      "dozeProfileId": "humanoid_seated_rest",
+      "sleepProfileId": "humanoid_bed_sleep",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": [
+        "humanoid_seated_rest",
+        "humanoid_bed_sleep"
+      ],
+      "forbiddenRestProfiles": [
+        "avian_tucked_rest",
+        "avian_perch_sleep",
+        "avian_water_float_rest",
+        "equine_standing_rest",
+        "equine_deep_sleep",
+        "ruminant_sternal_rest",
+        "canid_curled_rest",
+        "swine_bear_sternal_rest"
+      ],
+      "bodyMetrics": {
+        "standingHeightM": 1.760,
+        "hipHeightM": 0.920,
+        "bellyKeelRestYM": 0.900,
+        "bellyKeelRestZM": 0.000,
+        "chestFrontZM": 0.140,
+        "rumpBackZM": -0.140,
+        "bellyHalfWidthM": 0.190,
+        "featherOrSoftCompressionM": 0.002,
+        "settlePelvisPitchRad": 0.00
+      },
+      "neckChain": {
+        "bones": ["neck"],
+        "segmentLengthsM": [0.110],
+        "maxPitchRadPerBone": [-0.6981, 0.733],
+        "maxYawRadPerBone": [-0.9076, 0.9076],
+        "sCurveBasePitchRad": [0.00],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [
+        {
+          "id": "leg_L",
+          "role": "humanoid_leg",
+          "side": "left",
+          "bones": ["thigh.L", "shin.L", "foot.L"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.430, 0.410],
+          "hipRestLocalM": [-0.105, 0.920, 0.000],
+          "kneeRestLocalM": [-0.105, 0.490, 0.000],
+          "ankleRestLocalM": [-0.105, 0.080, 0.000],
+          "soleLocalM": [0.0, -0.080, 0.020],
+          "toeTipLocalM": [0.0, -0.080, 0.180],
+          "limitsRad": [
+            { "rx": [-1.85, 0.6632], "ry": [-0.384, 0.384], "rz": [-0.733, 0.1745] },
+            { "rx": [0.0, 2.3038], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": false,
+          "foldedEnvelope": {
+            "minM": [-0.280, 0.000, -0.240],
+            "maxM": [0.280, 1.000, 0.620]
+          }
+        },
+        {
+          "id": "leg_R",
+          "role": "humanoid_leg",
+          "side": "right",
+          "bones": ["thigh.R", "shin.R", "foot.R"],
+          "bindAxes": [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+          "poleLocal": [0.0, 0.0, 1.0],
+          "segmentLengthsM": [0.430, 0.410],
+          "hipRestLocalM": [0.105, 0.920, 0.000],
+          "kneeRestLocalM": [0.105, 0.490, 0.000],
+          "ankleRestLocalM": [0.105, 0.080, 0.000],
+          "soleLocalM": [0.0, -0.080, 0.020],
+          "toeTipLocalM": [0.0, -0.080, 0.180],
+          "limitsRad": [
+            { "rx": [-1.85, 0.6632], "ry": [-0.384, 0.384], "rz": [-0.1745, 0.733] },
+            { "rx": [0.0, 2.3038], "ry": [-0.1047, 0.1047], "rz": [-0.0698, 0.0698] },
+            { "rx": [-0.6632, 0.733], "ry": [-0.2094, 0.2094], "rz": [-0.2618, 0.2618] }
+          ],
+          "reducedChain": false,
+          "foldedEnvelope": {
+            "minM": [-0.280, 0.000, -0.240],
+            "maxM": [0.280, 1.000, 0.620]
+          }
+        }
+      ],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "serpent",
+      "displayName": "Serpentine Limbless Wyrm",
+      "topology": "serpentine",
+      "avianClass": null,
+      "assetIds": ["serpent", "snake", "wyrm"],
+      "defaultRestProfileId": "serpentine_coiled_rest",
+      "dozeProfileId": "serpentine_coiled_rest",
+      "sleepProfileId": "serpentine_coiled_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": ["serpentine_coiled_rest"],
+      "forbiddenRestProfiles": ["humanoid_seated_rest", "avian_tucked_rest"],
+      "bodyMetrics": {
+        "standingHeightM": 0.240,
+        "hipHeightM": 0.080,
+        "bellyKeelRestYM": 0.002,
+        "bellyKeelRestZM": 0.000,
+        "chestFrontZM": 0.420,
+        "rumpBackZM": -0.680,
+        "bellyHalfWidthM": 0.075,
+        "featherOrSoftCompressionM": 0.002,
+        "settlePelvisPitchRad": 0.00
+      },
+      "neckChain": {
+        "bones": ["neck"],
+        "segmentLengthsM": [0.160],
+        "maxPitchRadPerBone": [-0.65, 0.65],
+        "maxYawRadPerBone": [-1.05, 1.05],
+        "sCurveBasePitchRad": [-0.10],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": true,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "fish_swimmer",
+      "displayName": "Aquatic Buoyant Swimmer",
+      "topology": "aquatic",
+      "avianClass": null,
+      "assetIds": ["fish", "fish_swimmer", "shark", "whale", "frog"],
+      "defaultRestProfileId": "aquatic_drift_rest",
+      "dozeProfileId": "aquatic_drift_rest",
+      "sleepProfileId": "aquatic_drift_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": "aquatic_drift_rest",
+      "allowedRestProfiles": ["aquatic_drift_rest"],
+      "forbiddenRestProfiles": ["humanoid_seated_rest", "avian_tucked_rest"],
+      "bodyMetrics": {
+        "standingHeightM": 0.360,
+        "hipHeightM": 0.180,
+        "bellyKeelRestYM": 0.090,
+        "bellyKeelRestZM": 0.000,
+        "chestFrontZM": 0.350,
+        "rumpBackZM": -0.450,
+        "bellyHalfWidthM": 0.110,
+        "featherOrSoftCompressionM": 0.000,
+        "settlePelvisPitchRad": 0.00
+      },
+      "neckChain": {
+        "bones": [],
+        "segmentLengthsM": [],
+        "maxPitchRadPerBone": [0.0, 0.0],
+        "maxYawRadPerBone": [0.0, 0.0],
+        "sCurveBasePitchRad": [],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": true,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "arachnid_spider",
+      "displayName": "Cave Arachnid and Arthropod",
+      "topology": "arachnid",
+      "avianClass": null,
+      "assetIds": ["spider", "arachnid_spider", "fam_spider_cave", "crab"],
+      "defaultRestProfileId": "arthropod_low_tuck_rest",
+      "dozeProfileId": "arthropod_low_tuck_rest",
+      "sleepProfileId": "arthropod_low_tuck_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": null,
+      "allowedRestProfiles": ["arthropod_low_tuck_rest"],
+      "forbiddenRestProfiles": ["humanoid_seated_rest", "avian_tucked_rest"],
+      "bodyMetrics": {
+        "standingHeightM": 0.480,
+        "hipHeightM": 0.240,
+        "bellyKeelRestYM": 0.140,
+        "bellyKeelRestZM": 0.000,
+        "chestFrontZM": 0.240,
+        "rumpBackZM": -0.340,
+        "bellyHalfWidthM": 0.180,
+        "featherOrSoftCompressionM": 0.002,
+        "settlePelvisPitchRad": 0.00
+      },
+      "neckChain": {
+        "bones": [],
+        "segmentLengthsM": [],
+        "maxPitchRadPerBone": [0.0, 0.0],
+        "maxYawRadPerBone": [0.0, 0.0],
+        "sCurveBasePitchRad": [],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    },
+    {
+      "speciesId": "winged_drake",
+      "displayName": "Winged Draconic Apex",
+      "topology": "winged_drake",
+      "avianClass": null,
+      "assetIds": ["dragon", "wyvern", "drake", "winged_drake"],
+      "defaultRestProfileId": "draconic_roost_rest",
+      "dozeProfileId": "draconic_roost_rest",
+      "sleepProfileId": "draconic_roost_rest",
+      "perchRestProfileId": "draconic_roost_rest",
+      "waterRestProfileId": null,
+      "allowedRestProfiles": ["draconic_roost_rest"],
+      "forbiddenRestProfiles": ["humanoid_seated_rest", "avian_tucked_rest"],
+      "bodyMetrics": {
+        "standingHeightM": 2.400,
+        "hipHeightM": 1.150,
+        "bellyKeelRestYM": 0.720,
+        "bellyKeelRestZM": 0.100,
+        "chestFrontZM": 0.950,
+        "rumpBackZM": -1.100,
+        "bellyHalfWidthM": 0.480,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.04
+      },
+      "neckChain": {
+        "bones": ["neck_0", "neck_1"],
+        "segmentLengthsM": [0.460, 0.420],
+        "maxPitchRadPerBone": [-0.65, 0.75],
+        "maxYawRadPerBone": [-0.85, 0.85],
+        "sCurveBasePitchRad": [0.16, -0.14],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [],
+      "specialTraits": {
+        "canPerch": true,
+        "canFloatOnWater": false,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": true,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": true
+      }
+    },
+    {
+      "speciesId": "slime_gel",
+      "displayName": "Mire Gel Slime",
+      "topology": "slime_amorphous",
+      "avianClass": null,
+      "assetIds": ["slime", "slime_gel", "b6_p2_slime_mire_gel"],
+      "defaultRestProfileId": "amorphous_settle_rest",
+      "dozeProfileId": "amorphous_settle_rest",
+      "sleepProfileId": "amorphous_settle_rest",
+      "perchRestProfileId": null,
+      "waterRestProfileId": "amorphous_settle_rest",
+      "allowedRestProfiles": ["amorphous_settle_rest"],
+      "forbiddenRestProfiles": ["humanoid_seated_rest", "avian_tucked_rest"],
+      "bodyMetrics": {
+        "standingHeightM": 0.420,
+        "hipHeightM": 0.210,
+        "bellyKeelRestYM": 0.004,
+        "bellyKeelRestZM": 0.000,
+        "chestFrontZM": 0.220,
+        "rumpBackZM": -0.220,
+        "bellyHalfWidthM": 0.220,
+        "featherOrSoftCompressionM": 0.004,
+        "settlePelvisPitchRad": 0.00
+      },
+      "neckChain": {
+        "bones": [],
+        "segmentLengthsM": [],
+        "maxPitchRadPerBone": [0.0, 0.0],
+        "maxYawRadPerBone": [0.0, 0.0],
+        "sCurveBasePitchRad": [],
+        "beakRestAnchorLeft": null,
+        "beakRestAnchorRight": null
+      },
+      "limbChains": [],
+      "specialTraits": {
+        "canPerch": false,
+        "canFloatOnWater": true,
+        "stayApparatusLock": false,
+        "ruminates": false,
+        "supportsSphinxRest": false,
+        "supportsCurlTailWrap": false,
+        "broodIncubationCapable": false,
+        "requiresFlatBeddingForDeepSleep": false,
+        "hasWings": false
+      }
+    }
+  ]
+}

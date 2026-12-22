@@ -7,9 +7,19 @@
 //! - Species-separated rest, quadruped gait, and weapon x physical/magic combat activity rules
 //!   with explicit capability rejection (`activity_mapping.json`).
 //!
-//! Wave 2 motion solver submodules (`posture`, `avian`, `gait`, `stride`, `combat`, `solver`,
-//! `layers`, `evaluator`, `contacts`) will be registered here upon landing.
+//! Wave 2 motion solver submodules (`avian`, `combat`, `contacts`, `evaluator`, `gait`,
+//! `layers`, `posture`, `solver`, `stride`) implement species rest postures, 4-hoof gaits,
+//! humanoid combat sets, and the authoritative 10-stage pose solver.
 
+pub mod avian;
+pub mod combat;
+pub mod contacts;
+pub mod evaluator;
+pub mod gait;
+pub mod layers;
+pub mod posture;
+pub mod solver;
+pub mod stride;
 pub mod types;
 
 pub use types::{

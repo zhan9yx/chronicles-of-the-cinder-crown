@@ -1,0 +1,1274 @@
+{
+  "schemaVersion": 2,
+  "contractId": "motion_v2_posture_profiles",
+  "units": {
+    "distance": "meter",
+    "angle": "radian",
+    "rotationRepresentation": "local_quaternion_xyzw",
+    "eulerFallbackOrder": "XYZ",
+    "time": "ms",
+    "phase": "normalized_0_1"
+  },
+  "profiles": [
+    {
+      "id": "avian_tucked_rest",
+      "activityId": "avian_tucked_rest",
+      "topology": "avian",
+      "restIntent": "rest",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": true,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": null,
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land"],
+      "requiredAnchors": ["belly_keel"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.018,
+      "supports": [
+        {
+          "id": "belly_keel",
+          "bone": "torso",
+          "localPointM": [0.0, 0.0, 0.02],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        },
+        {
+          "id": "foot_L_sole",
+          "bone": "foot_L",
+          "localPointM": [0.0, 0.0, 0.01],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "touch",
+          "toleranceM": 0.001
+        },
+        {
+          "id": "foot_R_sole",
+          "bone": "foot_R",
+          "localPointM": [0.0, 0.0, 0.01],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "touch",
+          "toleranceM": 0.001
+        },
+        {
+          "id": "chest_clearance",
+          "bone": "torso",
+          "localPointM": [0.0, 0.04, 0.16],
+          "normal": [0.0, 0.0, 1.0],
+          "role": "clearance",
+          "toleranceM": 0.005
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 400,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 900,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.15,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.08,
+          "breathScale": 0.9
+        },
+        "tucked_rest": {
+          "durationMs": 2200,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.30,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.12,
+          "breathScale": 0.85
+        },
+        "deep_sleep": {
+          "durationMs": 3600,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 1.0,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.16,
+          "breathScale": 0.70
+        },
+        "stand_up": {
+          "durationMs": 750,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 900, "interruptible": true },
+        { "from": "settle", "to": "tucked_rest", "durationMs": 300, "interruptible": true },
+        { "from": "tucked_rest", "to": "deep_sleep", "durationMs": 1200, "interruptible": true },
+        { "from": "deep_sleep", "to": "tucked_rest", "durationMs": 600, "interruptible": true },
+        { "from": "tucked_rest", "to": "stand_up", "durationMs": 750, "interruptible": true },
+        { "from": "deep_sleep", "to": "stand_up", "durationMs": 650, "interruptible": true },
+        { "from": "stand_up", "to": "stand", "durationMs": 200, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "avian_perch_sleep",
+      "activityId": "avian_perch_sleep",
+      "topology": "avian",
+      "restIntent": "sleep",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": true,
+      "requiresBilateralSymmetry": false,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": "canPerch",
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["perch"],
+      "requiredAnchors": ["perch"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.015,
+      "supports": [
+        {
+          "id": "perch",
+          "bone": "foot_L",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        },
+        {
+          "id": "foot_R_sole",
+          "bone": "foot_R",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "touch",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 300,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 700,
+          "tuckWeight": 0.65,
+          "neckSleepWeight": 0.45,
+          "pelvisPitchScale": 0.6,
+          "wingTuckRad": 0.10,
+          "breathScale": 0.85
+        },
+        "deep_sleep": {
+          "durationMs": 3200,
+          "tuckWeight": 0.85,
+          "neckSleepWeight": 1.0,
+          "pelvisPitchScale": 0.75,
+          "wingTuckRad": 0.14,
+          "breathScale": 0.65
+        },
+        "stand_up": {
+          "durationMs": 550,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 700, "interruptible": true },
+        { "from": "settle", "to": "deep_sleep", "durationMs": 600, "interruptible": true },
+        { "from": "deep_sleep", "to": "stand_up", "durationMs": 550, "interruptible": true }
+      ],
+      "fallback": ["avian_tucked_rest"]
+    },
+    {
+      "id": "avian_water_float_rest",
+      "activityId": "avian_water_float_rest",
+      "topology": "avian",
+      "restIntent": "sleep",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": true,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": "canFloatOnWater",
+      "minWaterDepthM": 0.12,
+      "requiredSurfaces": ["water"],
+      "requiredAnchors": ["belly_keel"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.016,
+      "supports": [
+        {
+          "id": "belly_keel",
+          "bone": "torso",
+          "localPointM": [0.0, 0.0, 0.01],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 300,
+          "tuckWeight": 0.25,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.2,
+          "wingTuckRad": 0.06,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 800,
+          "tuckWeight": 0.80,
+          "neckSleepWeight": 0.45,
+          "pelvisPitchScale": 0.5,
+          "wingTuckRad": 0.12,
+          "breathScale": 0.85
+        },
+        "tucked_rest": {
+          "durationMs": 2000,
+          "tuckWeight": 0.85,
+          "neckSleepWeight": 0.55,
+          "pelvisPitchScale": 0.5,
+          "wingTuckRad": 0.14,
+          "breathScale": 0.80
+        },
+        "deep_sleep": {
+          "durationMs": 3600,
+          "tuckWeight": 0.90,
+          "neckSleepWeight": 1.0,
+          "pelvisPitchScale": 0.5,
+          "wingTuckRad": 0.16,
+          "breathScale": 0.70
+        },
+        "stand_up": {
+          "durationMs": 600,
+          "tuckWeight": 0.25,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.2,
+          "wingTuckRad": 0.06,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 800, "interruptible": true },
+        { "from": "settle", "to": "tucked_rest", "durationMs": 400, "interruptible": true },
+        { "from": "tucked_rest", "to": "deep_sleep", "durationMs": 900, "interruptible": true },
+        { "from": "deep_sleep", "to": "stand_up", "durationMs": 600, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "equine_standing_rest",
+      "activityId": "equine_standing_rest",
+      "topology": "equine",
+      "restIntent": "doze",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": false,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": "stayApparatusLock",
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land"],
+      "requiredAnchors": [],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.014,
+      "supports": [
+        {
+          "id": "foot_FL_sole",
+          "bone": "foot_FL",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        },
+        {
+          "id": "foot_FR_sole",
+          "bone": "foot_FR",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        },
+        {
+          "id": "foot_BL_sole",
+          "bone": "foot_BL",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        },
+        {
+          "id": "foot_BR_sole",
+          "bone": "foot_BR",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "touch",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 400,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 900,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.75,
+          "pelvisPitchScale": 0.15,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.85
+        },
+        "standing_rest": {
+          "durationMs": 3200,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 1.0,
+          "pelvisPitchScale": 0.2,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.75
+        },
+        "stand_up": {
+          "durationMs": 600,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 900, "interruptible": true },
+        { "from": "settle", "to": "standing_rest", "durationMs": 400, "interruptible": true },
+        { "from": "standing_rest", "to": "stand_up", "durationMs": 600, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "equine_deep_sleep",
+      "activityId": "equine_deep_sleep",
+      "topology": "equine",
+      "restIntent": "sleep",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": true,
+      "requiresBilateralSymmetry": false,
+      "requiresFlatBedding": true,
+      "requiresSpeciesTrait": "stayApparatusLock",
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land"],
+      "requiredAnchors": ["sternum"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.016,
+      "supports": [
+        {
+          "id": "sternum",
+          "bone": "torso",
+          "localPointM": [0.0, 0.0, 0.10],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 400,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 1400,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.65,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.85
+        },
+        "deep_sleep": {
+          "durationMs": 3600,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 1.0,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.70
+        },
+        "stand_up": {
+          "durationMs": 1200,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 1400, "interruptible": true },
+        { "from": "settle", "to": "deep_sleep", "durationMs": 600, "interruptible": true },
+        { "from": "deep_sleep", "to": "stand_up", "durationMs": 1200, "interruptible": true }
+      ],
+      "fallback": ["equine_standing_rest"]
+    },
+    {
+      "id": "ruminant_sternal_rest",
+      "activityId": "ruminant_sternal_rest",
+      "topology": "ruminant",
+      "restIntent": "rest",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": true,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": "ruminates",
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land"],
+      "requiredAnchors": ["sternum"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.017,
+      "supports": [
+        {
+          "id": "sternum",
+          "bone": "torso",
+          "localPointM": [0.0, 0.0, 0.02],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        },
+        {
+          "id": "foot_FL_sole",
+          "bone": "foot_FL",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "touch",
+          "toleranceM": 0.001
+        },
+        {
+          "id": "foot_FR_sole",
+          "bone": "foot_FR",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "touch",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 400,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 1100,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.10,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.9
+        },
+        "sternal_rest": {
+          "durationMs": 2600,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.20,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.85
+        },
+        "deep_sleep": {
+          "durationMs": 3200,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 1.0,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.70
+        },
+        "stand_up": {
+          "durationMs": 950,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 1100, "interruptible": true },
+        { "from": "settle", "to": "sternal_rest", "durationMs": 400, "interruptible": true },
+        { "from": "sternal_rest", "to": "deep_sleep", "durationMs": 1000, "interruptible": true },
+        { "from": "sternal_rest", "to": "stand_up", "durationMs": 950, "interruptible": true },
+        { "from": "deep_sleep", "to": "stand_up", "durationMs": 950, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "canid_curled_rest",
+      "activityId": "canid_curled_rest",
+      "topology": "canid_felid",
+      "restIntent": "sleep",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": false,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": "supportsSphinxRest",
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land"],
+      "requiredAnchors": ["chest_belly"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.020,
+      "supports": [
+        {
+          "id": "chest_belly",
+          "bone": "torso",
+          "localPointM": [0.0, 0.0, 0.02],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 350,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 950,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.25,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.90
+        },
+        "sphinx_loaf_rest": {
+          "durationMs": 2200,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.20,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.85
+        },
+        "curled_sleep": {
+          "durationMs": 3600,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 1.0,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.70
+        },
+        "stand_up": {
+          "durationMs": 750,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 950, "interruptible": true },
+        { "from": "settle", "to": "sphinx_loaf_rest", "durationMs": 350, "interruptible": true },
+        { "from": "sphinx_loaf_rest", "to": "curled_sleep", "durationMs": 1100, "interruptible": true },
+        { "from": "sphinx_loaf_rest", "to": "stand_up", "durationMs": 750, "interruptible": true },
+        { "from": "curled_sleep", "to": "stand_up", "durationMs": 800, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "swine_bear_sternal_rest",
+      "activityId": "swine_bear_sternal_rest",
+      "topology": "swine_bear",
+      "restIntent": "rest",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": false,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": null,
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land"],
+      "requiredAnchors": ["sternum"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.019,
+      "supports": [
+        {
+          "id": "sternum",
+          "bone": "torso",
+          "localPointM": [0.0, 0.0, 0.03],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 400,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 1200,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.35,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.90
+        },
+        "sternal_rest": {
+          "durationMs": 2800,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.55,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.80
+        },
+        "deep_sleep": {
+          "durationMs": 3600,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 1.0,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.65
+        },
+        "stand_up": {
+          "durationMs": 1000,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 1200, "interruptible": true },
+        { "from": "settle", "to": "sternal_rest", "durationMs": 400, "interruptible": true },
+        { "from": "sternal_rest", "to": "deep_sleep", "durationMs": 1000, "interruptible": true },
+        { "from": "sternal_rest", "to": "stand_up", "durationMs": 1000, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "humanoid_seated_rest",
+      "activityId": "humanoid_seated_rest",
+      "topology": "humanoid",
+      "restIntent": "rest",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": true,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": null,
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["seat", "land"],
+      "requiredAnchors": ["seat"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.012,
+      "supports": [
+        {
+          "id": "seat",
+          "bone": "pelvis",
+          "localPointM": [0.0, -0.05, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        },
+        {
+          "id": "foot_L_sole",
+          "bone": "foot.L",
+          "localPointM": [0.0, -0.08, 0.02],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "touch",
+          "toleranceM": 0.001
+        },
+        {
+          "id": "foot_R_sole",
+          "bone": "foot.R",
+          "localPointM": [0.0, -0.08, 0.02],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "touch",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 300,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 800,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.1,
+          "pelvisPitchScale": 0.1,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.9
+        },
+        "seated_rest": {
+          "durationMs": 3000,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.15,
+          "pelvisPitchScale": 0.1,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.85
+        },
+        "stand_up": {
+          "durationMs": 700,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 800, "interruptible": true },
+        { "from": "settle", "to": "seated_rest", "durationMs": 250, "interruptible": true },
+        { "from": "seated_rest", "to": "stand_up", "durationMs": 700, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "humanoid_bed_sleep",
+      "activityId": "humanoid_bed_sleep",
+      "topology": "humanoid",
+      "restIntent": "sleep",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": true,
+      "requiresBilateralSymmetry": false,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": null,
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["bed", "land"],
+      "requiredAnchors": ["back"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.015,
+      "supports": [
+        {
+          "id": "back",
+          "bone": "chest",
+          "localPointM": [0.0, 0.0, -0.10],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 350,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 1100,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.8,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.8
+        },
+        "deep_sleep": {
+          "durationMs": 3600,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 1.0,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.7
+        },
+        "stand_up": {
+          "durationMs": 950,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 1100, "interruptible": true },
+        { "from": "settle", "to": "deep_sleep", "durationMs": 400, "interruptible": true },
+        { "from": "deep_sleep", "to": "stand_up", "durationMs": 950, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "serpentine_coiled_rest",
+      "activityId": "serpentine_coiled_rest",
+      "topology": "serpentine",
+      "restIntent": "rest",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": false,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": null,
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land"],
+      "requiredAnchors": ["coil_base"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.012,
+      "supports": [
+        {
+          "id": "coil_base",
+          "bone": "pelvis",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 300,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 1000,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.6,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.8
+        },
+        "coiled_rest": {
+          "durationMs": 3000,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.8,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.7
+        },
+        "stand_up": {
+          "durationMs": 700,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 1000, "interruptible": true },
+        { "from": "settle", "to": "coiled_rest", "durationMs": 400, "interruptible": true },
+        { "from": "coiled_rest", "to": "stand_up", "durationMs": 700, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "aquatic_drift_rest",
+      "activityId": "aquatic_drift_rest",
+      "topology": "aquatic",
+      "restIntent": "rest",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": false,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": "canFloatOnWater",
+      "minWaterDepthM": 0.15,
+      "requiredSurfaces": ["water"],
+      "requiredAnchors": ["buoyancy_center"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.015,
+      "supports": [
+        {
+          "id": "buoyancy_center",
+          "bone": "torso",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 300,
+          "tuckWeight": 0.2,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 800,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.5,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.8
+        },
+        "drift_rest": {
+          "durationMs": 3000,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.7,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.7
+        },
+        "stand_up": {
+          "durationMs": 500,
+          "tuckWeight": 0.2,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 800, "interruptible": true },
+        { "from": "settle", "to": "drift_rest", "durationMs": 300, "interruptible": true },
+        { "from": "drift_rest", "to": "stand_up", "durationMs": 500, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "arthropod_low_tuck_rest",
+      "activityId": "arthropod_low_tuck_rest",
+      "topology": "arachnid",
+      "restIntent": "rest",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": true,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": null,
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land", "wall"],
+      "requiredAnchors": ["abdomen_ventral"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.008,
+      "supports": [
+        {
+          "id": "abdomen_ventral",
+          "bone": "pelvis",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 300,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 700,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.8
+        },
+        "tucked_rest": {
+          "durationMs": 2800,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.7
+        },
+        "stand_up": {
+          "durationMs": 500,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 700, "interruptible": true },
+        { "from": "settle", "to": "tucked_rest", "durationMs": 250, "interruptible": true },
+        { "from": "tucked_rest", "to": "stand_up", "durationMs": 500, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "draconic_roost_rest",
+      "activityId": "draconic_roost_rest",
+      "topology": "winged_drake",
+      "restIntent": "rest",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": true,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": null,
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land", "perch"],
+      "requiredAnchors": ["sternum"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.022,
+      "supports": [
+        {
+          "id": "sternum",
+          "bone": "torso",
+          "localPointM": [0.0, 0.0, 0.10],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 450,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 1300,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.4,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.25,
+          "breathScale": 0.9
+        },
+        "roost_rest": {
+          "durationMs": 3200,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.7,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.30,
+          "breathScale": 0.8
+        },
+        "stand_up": {
+          "durationMs": 1100,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 1300, "interruptible": true },
+        { "from": "settle", "to": "roost_rest", "durationMs": 450, "interruptible": true },
+        { "from": "roost_rest", "to": "stand_up", "durationMs": 1100, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "amorphous_settle_rest",
+      "activityId": "amorphous_settle_rest",
+      "topology": "slime_amorphous",
+      "restIntent": "rest",
+      "isVoluntaryRest": true,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": false,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": null,
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land", "water"],
+      "requiredAnchors": ["base_membrane"],
+      "suppressedLayers": ["base_locomotion"],
+      "breathAmplitudeRad": 0.010,
+      "supports": [
+        {
+          "id": "base_membrane",
+          "bone": "pelvis",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "stand": {
+          "durationMs": 300,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        },
+        "settle": {
+          "durationMs": 800,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.7
+        },
+        "dormant_rest": {
+          "durationMs": 3000,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.6
+        },
+        "stand_up": {
+          "durationMs": 600,
+          "tuckWeight": 0.0,
+          "neckSleepWeight": 0.0,
+          "pelvisPitchScale": 0.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 1.0
+        }
+      },
+      "transitions": [
+        { "from": "stand", "to": "settle", "durationMs": 800, "interruptible": true },
+        { "from": "settle", "to": "dormant_rest", "durationMs": 300, "interruptible": true },
+        { "from": "dormant_rest", "to": "stand_up", "durationMs": 600, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "collapse_loss_of_support",
+      "activityId": "collapse_loss_of_support",
+      "topology": null,
+      "restIntent": "collapse",
+      "isVoluntaryRest": false,
+      "isTerminal": false,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": false,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": null,
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land", "water", "perch", "air", "wall", "none"],
+      "requiredAnchors": [],
+      "suppressedLayers": [
+        "base_locomotion",
+        "upper_combat_weapon",
+        "upper_combat_magic"
+      ],
+      "breathAmplitudeRad": 0.010,
+      "supports": [
+        {
+          "id": "ground_impact_body",
+          "bone": "pelvis",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "buckle": {
+          "durationMs": 320,
+          "tuckWeight": 0.45,
+          "neckSleepWeight": 0.40,
+          "pelvisPitchScale": 0.6,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.5
+        },
+        "ground_settle": {
+          "durationMs": 480,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.85,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.45
+        },
+        "prone_recover": {
+          "durationMs": 1200,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 0.70,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.55
+        }
+      },
+      "transitions": [
+        { "from": "buckle", "to": "ground_settle", "durationMs": 480, "interruptible": false },
+        { "from": "ground_settle", "to": "prone_recover", "durationMs": 400, "interruptible": true }
+      ],
+      "fallback": []
+    },
+    {
+      "id": "death_terminal",
+      "activityId": "death_terminal",
+      "topology": null,
+      "restIntent": "death",
+      "isVoluntaryRest": false,
+      "isTerminal": true,
+      "forbidsAlertState": false,
+      "requiresBilateralSymmetry": false,
+      "requiresFlatBedding": false,
+      "requiresSpeciesTrait": null,
+      "minWaterDepthM": 0.0,
+      "requiredSurfaces": ["land", "water", "perch", "air", "wall", "none"],
+      "requiredAnchors": [],
+      "suppressedLayers": [
+        "base_locomotion",
+        "upper_combat_weapon",
+        "upper_combat_magic",
+        "head_look_at",
+        "additive_breath_recoil"
+      ],
+      "breathAmplitudeRad": 0.0,
+      "supports": [
+        {
+          "id": "ground_terminal_body",
+          "bone": "pelvis",
+          "localPointM": [0.0, 0.0, 0.0],
+          "normal": [0.0, 1.0, 0.0],
+          "role": "load",
+          "toleranceM": 0.001
+        }
+      ],
+      "poses": {
+        "collapse_fall": {
+          "durationMs": 650,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 1.0,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.0
+        },
+        "terminal_still": {
+          "durationMs": 1000,
+          "tuckWeight": 1.0,
+          "neckSleepWeight": 1.0,
+          "pelvisPitchScale": 1.0,
+          "wingTuckRad": 0.0,
+          "breathScale": 0.0
+        }
+      },
+      "transitions": [
+        { "from": "collapse_fall", "to": "terminal_still", "durationMs": 650, "interruptible": false }
+      ],
+      "fallback": []
+    }
+  ]
+}

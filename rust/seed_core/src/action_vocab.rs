@@ -7,6 +7,7 @@
 //! anatomical/behavioral action channels without collapsing back to generic `idle` or `walk`.
 
 use crate::combat_tactics::IntelligenceTier;
+use crate::motion_v2::{CombatDeliveryKind, DominantHand, EquipmentView, WeaponGripMode};
 use serde::{Deserialize, Serialize};
 
 /// Fifteen orthogonal creature animation and behavioral cue channels.
@@ -1920,6 +1921,22 @@ fn lookup_primitive(key: &str, family_id: &str) -> Option<PrimitiveSpec> {
         "draw_bow" | "bow_draw" => PrimitiveSpec { primitive: "draw_bow", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "hold" },
         "guard_shield" | "shield_guard" => PrimitiveSpec { primitive: "guard_shield", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "hold" },
 
+        // WP-AC11: 14 humanoid/semi-humanoid weapon x physical/magic/hybrid combat sets
+        "unarmed" | "combat_unarmed" => PrimitiveSpec { primitive: "combat_unarmed", channel: ActionChannel::Combat, intensity: 0.86, loop_mode: "once" },
+        "1h_sword" | "combat_1h_sword" => PrimitiveSpec { primitive: "combat_1h_sword", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "sword_shield" | "combat_sword_shield" | "shield_bash" => PrimitiveSpec { primitive: "combat_sword_shield", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "2h_greatsword" | "2h_cleave" | "combat_2h_greatsword" => PrimitiveSpec { primitive: "combat_2h_greatsword", channel: ActionChannel::Combat, intensity: 0.96, loop_mode: "once" },
+        "2h_hammer" | "combat_2h_hammer" => PrimitiveSpec { primitive: "combat_2h_hammer", channel: ActionChannel::Combat, intensity: 0.98, loop_mode: "once" },
+        "polearm_spear" | "combat_polearm_spear" => PrimitiveSpec { primitive: "combat_polearm_spear", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "1h_axe" | "combat_1h_axe" => PrimitiveSpec { primitive: "combat_1h_axe", channel: ActionChannel::Combat, intensity: 0.93, loop_mode: "once" },
+        "dagger_dual" | "combat_dagger_dual" => PrimitiveSpec { primitive: "combat_dagger_dual", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "once" },
+        "bow_ranged" | "combat_bow_ranged" => PrimitiveSpec { primitive: "combat_bow_ranged", channel: ActionChannel::Combat, intensity: 0.90, loop_mode: "once" },
+        "magic_staff" | "magic_staff_channel" | "combat_magic_staff" => PrimitiveSpec { primitive: "combat_magic_staff", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "once" },
+        "staff_melee" | "staff_bonk" | "combat_staff_melee" => PrimitiveSpec { primitive: "combat_staff_melee", channel: ActionChannel::Combat, intensity: 0.88, loop_mode: "once" },
+        "magic_wand" | "magic_wand_flick" | "combat_magic_wand" => PrimitiveSpec { primitive: "combat_magic_wand", channel: ActionChannel::Combat, intensity: 0.86, loop_mode: "once" },
+        "magic_hands" | "magic_hands_chant" | "combat_magic_hands" => PrimitiveSpec { primitive: "combat_magic_hands", channel: ActionChannel::Combat, intensity: 0.92, loop_mode: "once" },
+        "hybrid_spellsword" | "spellsword" | "combat_hybrid_spellsword" => PrimitiveSpec { primitive: "combat_hybrid_spellsword", channel: ActionChannel::Combat, intensity: 0.94, loop_mode: "once" },
+
         // 6 conditional posture/locomotion primitives
         "trot" => PrimitiveSpec { primitive: "trot", channel: ActionChannel::Locomotion, intensity: 0.70, loop_mode: "loop" },
         "gallop" => PrimitiveSpec { primitive: "gallop", channel: ActionChannel::Locomotion, intensity: 0.95, loop_mode: "loop" },
@@ -2254,5 +2271,660 @@ impl ActionVocabulary {
         context: &crate::body_capability::ResolveContext,
     ) -> crate::body_capability::MotionResolution {
         crate::body_capability::resolve(motion_set, activity, context)
+    }
+}
+
+// ============================================================================
+// WP-AC11: Humanoid and Semi-Humanoid Weapon x Physical/Magic Combat Bindings
+// ============================================================================
+
+/// Fourteen canonical humanoid and semi-humanoid weapon x physical/magic/hybrid combat sets
+/// aligned 1:1 with `data/motion_library/v2/combat_sets.json`.
+pub const HUMANOID_COMBAT_MOTION_SETS: [&str; 14] = [
+    "unarmed",
+    "1h_sword",
+    "sword_shield",
+    "2h_greatsword",
+    "2h_hammer",
+    "polearm_spear",
+    "1h_axe",
+    "dagger_dual",
+    "bow_ranged",
+    "magic_staff",
+    "staff_melee",
+    "magic_wand",
+    "magic_hands",
+    "hybrid_spellsword",
+];
+
+/// Explicit rejection reasons when resolving a humanoid weapon/magic combat motion binding.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "code", rename_all = "camelCase")]
+pub enum CombatCapabilityReject {
+    NonHumanoidClade {
+        clade: CreatureClade,
+    },
+    UnknownCombatSet {
+        requested: String,
+    },
+    MissingWeapon {
+        required_weapon_class: String,
+        approved_fallback: Option<String>,
+    },
+    MissingShield {
+        approved_fallback: Option<String>,
+    },
+    WeaponGripMismatch {
+        required: WeaponGripMode,
+        actual: WeaponGripMode,
+        approved_fallback: Option<String>,
+    },
+    BrokenDominantArm,
+    BrokenOffhandArm {
+        approved_fallback: Option<String>,
+    },
+    Silenced {
+        approved_fallback: Option<String>,
+    },
+    CannotCastMagic {
+        approved_fallback: Option<String>,
+    },
+}
+
+/// Resolved humanoid weapon x physical/magic combat motion binding linked to Motion v2 layers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HumanoidCombatBinding {
+    pub set_id: String,
+    pub activity_id: String,
+    pub weapon_class: String,
+    pub grip: WeaponGripMode,
+    pub delivery: CombatDeliveryKind,
+    pub layer_id: String,
+    pub technique: String,
+    pub dominant_hand: DominantHand,
+    pub primary_grip_socket: String,
+    pub secondary_grip_socket: Option<String>,
+    pub requires_secondary_grip_ik: bool,
+    pub cast_origin: Option<String>,
+    pub strike_markers: Vec<String>,
+    pub fallback_applied: bool,
+    pub reject_reason: Option<CombatCapabilityReject>,
+}
+
+struct StaticCombatSetMeta {
+    set_id: &'static str,
+    activity_id: &'static str,
+    weapon_class: &'static str,
+    accepted_weapons: &'static [&'static str],
+    aliases: &'static [&'static str],
+    grip: WeaponGripMode,
+    delivery: CombatDeliveryKind,
+    layer_id: &'static str,
+    default_technique: &'static str,
+    primary_grip_socket: &'static str,
+    secondary_grip_socket: Option<&'static str>,
+    requires_secondary_grip_ik: bool,
+    requires_weapon: bool,
+    requires_shield: bool,
+    requires_dominant_arm: bool,
+    requires_offhand_arm: bool,
+    requires_magic: bool,
+    disarm_fallback: Option<&'static str>,
+    silenced_fallback: Option<&'static str>,
+    cast_origin: Option<&'static str>,
+    strike_markers: &'static [&'static str],
+}
+
+const STATIC_COMBAT_SETS: [StaticCombatSetMeta; 14] = [
+    StaticCombatSetMeta {
+        set_id: "unarmed",
+        activity_id: "unarmed",
+        weapon_class: "unarmed",
+        accepted_weapons: &["unarmed", "none", "caestus", "knuckle", "fist"],
+        aliases: &["unarmed", "unarmed_jab", "unarmed_hook", "unarmed_strike", "punch", "jab", "brawl_punch"],
+        grip: WeaponGripMode::Unarmed,
+        delivery: CombatDeliveryKind::Physical,
+        layer_id: "upper_combat_weapon",
+        default_technique: "jab",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: None,
+        requires_secondary_grip_ik: false,
+        requires_weapon: false,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: false,
+        requires_magic: false,
+        disarm_fallback: None,
+        silenced_fallback: None,
+        cast_origin: None,
+        strike_markers: &["knuckle_R", "knuckle_L"],
+    },
+    StaticCombatSetMeta {
+        set_id: "1h_sword",
+        activity_id: "1h_sword",
+        weapon_class: "sword",
+        accepted_weapons: &["sword", "1h_sword", "shortsword", "longsword_1h", "scimitar", "rapier", "sabre", "katana_1h"],
+        aliases: &["1h_sword", "sword_light_slash", "sword_thrust", "sword_slash", "heroic_slash", "slash_horizontal", "attack_sweep"],
+        grip: WeaponGripMode::OneHand,
+        delivery: CombatDeliveryKind::Physical,
+        layer_id: "upper_combat_weapon",
+        default_technique: "slash_horizontal",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: None,
+        requires_secondary_grip_ik: false,
+        requires_weapon: true,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: false,
+        requires_magic: false,
+        disarm_fallback: Some("unarmed"),
+        silenced_fallback: None,
+        cast_origin: None,
+        strike_markers: &["blade_mid", "tip"],
+    },
+    StaticCombatSetMeta {
+        set_id: "sword_shield",
+        activity_id: "shield_bash",
+        weapon_class: "shield",
+        accepted_weapons: &["shield", "sword_shield", "buckler", "kite_shield", "tower_shield", "round_shield", "sword", "1h_sword", "mace_1h"],
+        aliases: &["sword_shield", "shield_bash", "guard_shield", "shield_guard_parry", "guard_parry", "sword_shield_counter"],
+        grip: WeaponGripMode::OneHand,
+        delivery: CombatDeliveryKind::Physical,
+        layer_id: "upper_combat_weapon",
+        default_technique: "shield_bash",
+        primary_grip_socket: "grip.L",
+        secondary_grip_socket: Some("grip.R"),
+        requires_secondary_grip_ik: false,
+        requires_weapon: true,
+        requires_shield: true,
+        requires_dominant_arm: false,
+        requires_offhand_arm: true,
+        requires_magic: false,
+        disarm_fallback: Some("unarmed"),
+        silenced_fallback: None,
+        cast_origin: None,
+        strike_markers: &["shield_boss", "blade_mid"],
+    },
+    StaticCombatSetMeta {
+        set_id: "2h_greatsword",
+        activity_id: "2h_cleave",
+        weapon_class: "greatsword",
+        accepted_weapons: &["greatsword", "greatsword_or_axe", "2h_sword", "greataxe", "battleaxe", "claymore", "zweihander"],
+        aliases: &["2h_greatsword", "2h_cleave", "sword_heavy_cleave", "axe_heavy_cleave", "greatsword_sweep", "attack_cleave"],
+        grip: WeaponGripMode::TwoHand,
+        delivery: CombatDeliveryKind::Physical,
+        layer_id: "full_body_combat",
+        default_technique: "2h_cleave",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: Some("grip.secondary"),
+        requires_secondary_grip_ik: true,
+        requires_weapon: true,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: true,
+        requires_magic: false,
+        disarm_fallback: Some("unarmed"),
+        silenced_fallback: None,
+        cast_origin: None,
+        strike_markers: &["blade_mid", "tip"],
+    },
+    StaticCombatSetMeta {
+        set_id: "2h_hammer",
+        activity_id: "2h_hammer",
+        weapon_class: "hammer",
+        accepted_weapons: &["hammer", "warhammer", "maul", "mace", "greatclub", "pickaxe", "2h_hammer"],
+        aliases: &["2h_hammer", "hammer_smash", "hammer_slam", "overhead_heavy_smash", "club_overhead", "colossal_overhead_smash", "attack_smash"],
+        grip: WeaponGripMode::TwoHand,
+        delivery: CombatDeliveryKind::Physical,
+        layer_id: "full_body_combat",
+        default_technique: "overhead_smash",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: Some("grip.secondary"),
+        requires_secondary_grip_ik: true,
+        requires_weapon: true,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: true,
+        requires_magic: false,
+        disarm_fallback: Some("unarmed"),
+        silenced_fallback: None,
+        cast_origin: None,
+        strike_markers: &["hammer_head", "shockwave_origin"],
+    },
+    StaticCombatSetMeta {
+        set_id: "polearm_spear",
+        activity_id: "polearm_spear",
+        weapon_class: "spear",
+        accepted_weapons: &["spear", "polearm", "halberd", "lance", "pike", "glaive", "trident"],
+        aliases: &["polearm_spear", "spear_thrust", "polearm_thrust", "halberd_thrust", "spear", "attack_thrust"],
+        grip: WeaponGripMode::TwoHand,
+        delivery: CombatDeliveryKind::Physical,
+        layer_id: "upper_combat_weapon",
+        default_technique: "braced_forward_thrust",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: Some("grip.secondary"),
+        requires_secondary_grip_ik: true,
+        requires_weapon: true,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: true,
+        requires_magic: false,
+        disarm_fallback: Some("unarmed"),
+        silenced_fallback: None,
+        cast_origin: None,
+        strike_markers: &["tip"],
+    },
+    StaticCombatSetMeta {
+        set_id: "1h_axe",
+        activity_id: "1h_sword",
+        weapon_class: "axe_1h",
+        accepted_weapons: &["axe_1h", "1h_axe", "axe", "handaxe", "hatchet", "club", "1h_club", "cudgel", "mace_1h", "flail"],
+        aliases: &["1h_axe", "axe_1h", "axe_chop", "axe_sweep", "club_bash", "club", "1h_club"],
+        grip: WeaponGripMode::OneHand,
+        delivery: CombatDeliveryKind::Physical,
+        layer_id: "upper_combat_weapon",
+        default_technique: "heavy_downward_chop",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: None,
+        requires_secondary_grip_ik: false,
+        requires_weapon: true,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: false,
+        requires_magic: false,
+        disarm_fallback: Some("unarmed"),
+        silenced_fallback: None,
+        cast_origin: None,
+        strike_markers: &["axe_head", "club_crown"],
+    },
+    StaticCombatSetMeta {
+        set_id: "dagger_dual",
+        activity_id: "dagger_dual",
+        weapon_class: "dagger",
+        accepted_weapons: &["dagger", "dagger_dual", "knife", "dirk", "stiletto", "short_blade", "kukri"],
+        aliases: &["dagger_dual", "dagger_light_slash", "dagger_thrust", "dagger_dual_flurry", "nimble_double_stab", "nimble_stab"],
+        grip: WeaponGripMode::Dual,
+        delivery: CombatDeliveryKind::Physical,
+        layer_id: "upper_combat_weapon",
+        default_technique: "dual_flurry",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: Some("grip.L"),
+        requires_secondary_grip_ik: false,
+        requires_weapon: true,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: true,
+        requires_magic: false,
+        disarm_fallback: Some("unarmed"),
+        silenced_fallback: None,
+        cast_origin: None,
+        strike_markers: &["dagger_R_tip", "dagger_L_tip"],
+    },
+    StaticCombatSetMeta {
+        set_id: "bow_ranged",
+        activity_id: "bow_draw",
+        weapon_class: "bow",
+        accepted_weapons: &["bow", "shortbow", "longbow", "recurve_bow", "crossbow", "bow_ranged"],
+        aliases: &["bow_ranged", "bow_draw", "draw_bow", "bow_projectile", "charged_shot"],
+        grip: WeaponGripMode::Bow,
+        delivery: CombatDeliveryKind::Physical,
+        layer_id: "upper_combat_weapon",
+        default_technique: "bow_draw",
+        primary_grip_socket: "grip.L",
+        secondary_grip_socket: Some("bowstring"),
+        requires_secondary_grip_ik: true,
+        requires_weapon: true,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: true,
+        requires_magic: false,
+        disarm_fallback: Some("unarmed"),
+        silenced_fallback: None,
+        cast_origin: Some("arrow_nock"),
+        strike_markers: &["arrow_nock", "bow_riser"],
+    },
+    StaticCombatSetMeta {
+        set_id: "magic_staff",
+        activity_id: "magic_staff_channel",
+        weapon_class: "staff",
+        accepted_weapons: &["staff", "magic_staff", "water_staff", "fire_staff", "arcane_staff", "frost_staff", "quarterstaff"],
+        aliases: &["magic_staff", "magic_staff_channel", "staff_projectile", "humanoid_staff_magic", "cast_elemental_staff", "water_surge_staff", "attack_cast"],
+        grip: WeaponGripMode::TwoHand,
+        delivery: CombatDeliveryKind::Magic,
+        layer_id: "upper_combat_magic",
+        default_technique: "magic_staff_channel",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: Some("grip.secondary"),
+        requires_secondary_grip_ik: true,
+        requires_weapon: true,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: false,
+        requires_magic: true,
+        disarm_fallback: Some("magic_hands"),
+        silenced_fallback: Some("staff_melee"),
+        cast_origin: Some("focus_crystal"),
+        strike_markers: &["focus_crystal"],
+    },
+    StaticCombatSetMeta {
+        set_id: "staff_melee",
+        activity_id: "polearm_spear",
+        weapon_class: "staff",
+        accepted_weapons: &["staff", "quarterstaff", "bo_staff", "water_staff", "fire_staff", "arcane_staff", "staff_melee"],
+        aliases: &["staff_melee", "staff_bonk", "staff_physical", "staff_sweep", "quarterstaff_bonk"],
+        grip: WeaponGripMode::TwoHand,
+        delivery: CombatDeliveryKind::Physical,
+        layer_id: "upper_combat_weapon",
+        default_technique: "staff_bonk",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: Some("grip.secondary"),
+        requires_secondary_grip_ik: true,
+        requires_weapon: true,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: true,
+        requires_magic: false,
+        disarm_fallback: Some("unarmed"),
+        silenced_fallback: None,
+        cast_origin: None,
+        strike_markers: &["staff_ferrule_top", "staff_ferrule_bottom"],
+    },
+    StaticCombatSetMeta {
+        set_id: "magic_wand",
+        activity_id: "magic_wand_flick",
+        weapon_class: "wand",
+        accepted_weapons: &["wand", "magic_wand", "rod", "scepter", "focus_orb", "baton"],
+        aliases: &["magic_wand", "magic_wand_flick", "wand_flick", "sigil_bolt", "arcane_spark"],
+        grip: WeaponGripMode::OneHand,
+        delivery: CombatDeliveryKind::Magic,
+        layer_id: "upper_combat_magic",
+        default_technique: "magic_wand_flick",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: None,
+        requires_secondary_grip_ik: false,
+        requires_weapon: true,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: false,
+        requires_magic: true,
+        disarm_fallback: Some("magic_hands"),
+        silenced_fallback: Some("unarmed"),
+        cast_origin: Some("wand_tip"),
+        strike_markers: &["wand_tip"],
+    },
+    StaticCombatSetMeta {
+        set_id: "magic_hands",
+        activity_id: "magic_hands_chant",
+        weapon_class: "unarmed",
+        accepted_weapons: &["unarmed", "none", "tome", "focus_orb", "magic_hands"],
+        aliases: &["magic_hands", "magic_hands_chant", "unarmed_dual_palm_cast", "arcane_burst", "cast"],
+        grip: WeaponGripMode::Unarmed,
+        delivery: CombatDeliveryKind::Magic,
+        layer_id: "upper_combat_magic",
+        default_technique: "magic_hands_chant",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: Some("grip.L"),
+        requires_secondary_grip_ik: false,
+        requires_weapon: false,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: false,
+        requires_magic: true,
+        disarm_fallback: None,
+        silenced_fallback: Some("unarmed"),
+        cast_origin: Some("palm_center"),
+        strike_markers: &["palm_R", "palm_L"],
+    },
+    StaticCombatSetMeta {
+        set_id: "hybrid_spellsword",
+        activity_id: "1h_sword",
+        weapon_class: "sword",
+        accepted_weapons: &["sword", "1h_sword", "shortsword", "rapier", "scimitar", "sabre", "spellsword", "runeblade"],
+        aliases: &["hybrid_spellsword", "spellsword", "spellsword_slash_bolt", "enchanted_slash", "sword_r_offhand_spell_l", "hybrid_blade_cast", "battlemage"],
+        grip: WeaponGripMode::OneHand,
+        delivery: CombatDeliveryKind::Hybrid,
+        layer_id: "upper_combat_magic",
+        default_technique: "spellsword_slash_bolt",
+        primary_grip_socket: "grip.R",
+        secondary_grip_socket: Some("offhand.spell"),
+        requires_secondary_grip_ik: false,
+        requires_weapon: true,
+        requires_shield: false,
+        requires_dominant_arm: true,
+        requires_offhand_arm: true,
+        requires_magic: true,
+        disarm_fallback: Some("magic_hands"),
+        silenced_fallback: Some("1h_sword"),
+        cast_origin: Some("palm_L"),
+        strike_markers: &["blade_mid", "tip", "palm_L"],
+    },
+];
+
+fn lookup_static_combat_set(token: &str) -> Option<&'static StaticCombatSetMeta> {
+    let norm = normalize_token(token);
+    STATIC_COMBAT_SETS.iter().find(|s| {
+        s.set_id == norm
+            || s.activity_id == norm
+            || s.aliases.iter().any(|a| *a == norm)
+    })
+}
+
+fn mirror_socket_name(socket: &str, dominant_hand: DominantHand) -> String {
+    if dominant_hand != DominantHand::L {
+        return socket.to_string();
+    }
+    if let Some(prefix) = socket.strip_suffix(".R") {
+        format!("{prefix}.L")
+    } else if let Some(prefix) = socket.strip_suffix(".L") {
+        format!("{prefix}.R")
+    } else {
+        socket.to_string()
+    }
+}
+
+fn validate_static_combat_set(
+    meta: &'static StaticCombatSetMeta,
+    equipment: &EquipmentView,
+) -> Result<(), CombatCapabilityReject> {
+    if meta.requires_dominant_arm && !equipment.dominant_arm_intact() {
+        return Err(CombatCapabilityReject::BrokenDominantArm);
+    }
+    if meta.requires_offhand_arm && !equipment.offhand_arm_intact() {
+        let fb = if meta.set_id == "hybrid_spellsword" && equipment.dominant_arm_intact() {
+            Some("1h_sword".to_string())
+        } else if equipment.dominant_arm_intact() && !meta.requires_shield {
+            Some("unarmed".to_string())
+        } else {
+            None
+        };
+        return Err(CombatCapabilityReject::BrokenOffhandArm {
+            approved_fallback: fb,
+        });
+    }
+    if meta.requires_magic {
+        if equipment.silenced {
+            return Err(CombatCapabilityReject::Silenced {
+                approved_fallback: meta.silenced_fallback.map(str::to_string),
+            });
+        }
+        if !equipment.can_cast_magic {
+            return Err(CombatCapabilityReject::CannotCastMagic {
+                approved_fallback: meta.silenced_fallback.map(str::to_string),
+            });
+        }
+    }
+    if meta.requires_shield {
+        let has_shield = equipment.has_shield
+            || equipment
+                .offhand_class
+                .as_deref()
+                .is_some_and(|c| meta.accepted_weapons.iter().any(|a| a.eq_ignore_ascii_case(c)))
+            || equipment
+                .weapon_class
+                .as_deref()
+                .is_some_and(|c| c.to_ascii_lowercase().contains("shield"));
+        if !has_shield {
+            let fb = if equipment.weapon_class.is_some() {
+                Some("1h_sword".to_string())
+            } else {
+                Some("unarmed".to_string())
+            };
+            return Err(CombatCapabilityReject::MissingShield {
+                approved_fallback: fb,
+            });
+        }
+    } else if meta.requires_weapon {
+        let weapon_ok = equipment
+            .weapon_class
+            .as_deref()
+            .is_some_and(|c| {
+                let norm = normalize_token(c);
+                meta.accepted_weapons.iter().any(|a| *a == norm)
+            });
+        if !weapon_ok {
+            let fb = if meta.delivery == CombatDeliveryKind::Magic
+                && equipment.can_cast_magic
+                && !equipment.silenced
+            {
+                meta.disarm_fallback.map(str::to_string)
+            } else {
+                Some("unarmed".to_string())
+            };
+            return Err(CombatCapabilityReject::MissingWeapon {
+                required_weapon_class: meta.weapon_class.to_string(),
+                approved_fallback: fb,
+            });
+        }
+        if matches!(meta.grip, WeaponGripMode::Dual | WeaponGripMode::Bow)
+            && equipment.grip != meta.grip
+        {
+            return Err(CombatCapabilityReject::WeaponGripMismatch {
+                required: meta.grip,
+                actual: equipment.grip,
+                approved_fallback: Some("unarmed".to_string()),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn build_combat_binding(
+    meta: &'static StaticCombatSetMeta,
+    dominant_hand: DominantHand,
+    fallback_applied: bool,
+    reject_reason: Option<CombatCapabilityReject>,
+) -> HumanoidCombatBinding {
+    HumanoidCombatBinding {
+        set_id: meta.set_id.to_string(),
+        activity_id: meta.activity_id.to_string(),
+        weapon_class: meta.weapon_class.to_string(),
+        grip: meta.grip,
+        delivery: meta.delivery,
+        layer_id: meta.layer_id.to_string(),
+        technique: meta.default_technique.to_string(),
+        dominant_hand,
+        primary_grip_socket: mirror_socket_name(meta.primary_grip_socket, dominant_hand),
+        secondary_grip_socket: meta
+            .secondary_grip_socket
+            .map(|s| mirror_socket_name(s, dominant_hand)),
+        requires_secondary_grip_ik: meta.requires_secondary_grip_ik,
+        cast_origin: meta.cast_origin.map(str::to_string),
+        strike_markers: meta.strike_markers.iter().map(|s| (*s).to_string()).collect(),
+        fallback_applied,
+        reject_reason,
+    }
+}
+
+impl ActionVocabulary {
+    /// Returns all 14 canonical humanoid/semi-humanoid weapon x physical/magic combat motion sets.
+    pub fn humanoid_combat_sets() -> &'static [&'static str] {
+        &HUMANOID_COMBAT_MOTION_SETS
+    }
+
+    /// Returns `true` if `family_id` belongs to a humanoid or semi-humanoid clade eligible
+    /// for weapon/magic combat motion sets (human, elf, dwarf, goblin, orc, skeleton, etc.).
+    pub fn is_humanoid_combat_family(family_id: &str) -> bool {
+        let norm = normalize_token(family_id);
+        if norm.contains("mimic") {
+            return false;
+        }
+        let profile = Self::clade_profile(&norm);
+        matches!(
+            profile.clade,
+            CreatureClade::TribalHumanoid | CreatureClade::BruteColossus | CreatureClade::Undead
+        )
+    }
+
+    /// Resolve a humanoid/semi-humanoid weapon x physical/magic/hybrid combat motion binding.
+    /// Rejects non-humanoid clades, broken arms, missing weapons, and silenced casters cleanly,
+    /// optionally applying the explicitly approved downgrade when `allow_fallback == true`.
+    pub fn resolve_humanoid_combat(
+        family_id: &str,
+        requested_set_or_skill: &str,
+        equipment: &EquipmentView,
+        allow_fallback: bool,
+    ) -> Result<HumanoidCombatBinding, CombatCapabilityReject> {
+        let norm_family = normalize_token(family_id);
+        let profile = Self::clade_profile(&norm_family);
+        if !Self::is_humanoid_combat_family(&norm_family) {
+            return Err(CombatCapabilityReject::NonHumanoidClade {
+                clade: profile.clade,
+            });
+        }
+
+        let meta = lookup_static_combat_set(requested_set_or_skill).ok_or_else(|| {
+            CombatCapabilityReject::UnknownCombatSet {
+                requested: requested_set_or_skill.to_string(),
+            }
+        })?;
+
+        match validate_static_combat_set(meta, equipment) {
+            Ok(()) => Ok(build_combat_binding(meta, equipment.dominant_hand, false, None)),
+            Err(err) if allow_fallback => {
+                let fb_id = match &err {
+                    CombatCapabilityReject::MissingWeapon { approved_fallback, .. }
+                    | CombatCapabilityReject::MissingShield { approved_fallback }
+                    | CombatCapabilityReject::WeaponGripMismatch { approved_fallback, .. }
+                    | CombatCapabilityReject::BrokenOffhandArm { approved_fallback }
+                    | CombatCapabilityReject::Silenced { approved_fallback }
+                    | CombatCapabilityReject::CannotCastMagic { approved_fallback } => {
+                        approved_fallback.as_deref()
+                    }
+                    _ => None,
+                };
+                if let Some(id) = fb_id {
+                    if let Some(fb_meta) = lookup_static_combat_set(id) {
+                        if validate_static_combat_set(fb_meta, equipment).is_ok() {
+                            return Ok(build_combat_binding(
+                                fb_meta,
+                                equipment.dominant_hand,
+                                true,
+                                Some(err),
+                            ));
+                        }
+                    }
+                }
+                Err(err)
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    /// Resolve a humanoid combat binding directly into a deterministic `ActionCue` on `ActionChannel::Combat`.
+    pub fn resolve_combat_activity_cue(
+        family_id: &str,
+        requested_set_or_skill: &str,
+        equipment: &EquipmentView,
+        allow_fallback: bool,
+        seed: u64,
+    ) -> Result<ActionCue, CombatCapabilityReject> {
+        let binding = Self::resolve_humanoid_combat(
+            family_id,
+            requested_set_or_skill,
+            equipment,
+            allow_fallback,
+        )?;
+        Ok(Self::resolve_activity(family_id, &binding.set_id, seed))
     }
 }
