@@ -451,7 +451,11 @@ var _char_tag_text_cache: String = "晨星人类 | 剑咏者 Lv.8 | 锻造工匠
 var _is_turn_based: bool = false
 var _combat_round: int = 2
 var _fps_value: int = 60
+var _frame_time_ms: float = 16.67
+var _active_style_code: String = "B"
+var _active_style_name: String = "Aldermere Slate"
 var _quality_tier_text: String = "High"
+var _clean_hud_hidden: bool = false
 var _runtime_text_cache: String = ""
 var _hydro_text_cache: String = ""
 var _hp_val: float = 62.0
@@ -577,6 +581,8 @@ func set_debug_telemetry_visible(vis: bool) -> void:
 	_debug_telemetry_visible = vis
 	if _debug_perf_panel != null:
 		_debug_perf_panel.visible = vis
+		if vis:
+			_refresh_live_status_pill_text()
 
 
 func toggle_debug_telemetry() -> bool:
@@ -586,6 +592,81 @@ func toggle_debug_telemetry() -> bool:
 
 func is_debug_telemetry_visible() -> bool:
 	return _debug_telemetry_visible
+
+
+func set_live_status_pill_visible(vis: bool) -> void:
+	set_debug_telemetry_visible(vis)
+
+
+func is_live_status_pill_visible() -> bool:
+	return (
+		_debug_telemetry_visible
+		and not _clean_hud_hidden
+		and _debug_perf_panel != null
+		and _debug_perf_panel.visible
+		and (_root == null or _root.visible)
+	)
+
+
+func update_live_status_pill(
+	fps: int,
+	frame_time_ms: float,
+	style_code: String,
+	quality_tier: String,
+	style_name: String = ""
+) -> void:
+	_fps_value = maxi(0, fps)
+	if not is_nan(frame_time_ms) and not is_inf(frame_time_ms) and frame_time_ms >= 0.0:
+		_frame_time_ms = frame_time_ms
+	var clean_code: String = style_code.strip_edges().to_upper()
+	if clean_code == "A" or clean_code == "B" or clean_code == "C":
+		_active_style_code = clean_code
+	var clean_tier: String = quality_tier.strip_edges()
+	if not clean_tier.is_empty():
+		_quality_tier_text = clean_tier
+	var clean_name: String = style_name.strip_edges()
+	if not clean_name.is_empty():
+		_active_style_name = clean_name
+	_refresh_live_status_pill_text()
+
+
+func get_live_status_pill_text() -> String:
+	return _perf_pill_label.text if _perf_pill_label != null else ""
+
+
+func get_live_status_pill_rect() -> Rect2:
+	if _debug_perf_panel != null and _debug_perf_panel.visible and (_root == null or _root.visible):
+		return _debug_perf_panel.get_global_rect()
+	return Rect2()
+
+
+func set_clean_hud_hidden(hidden: bool) -> bool:
+	_clean_hud_hidden = hidden
+	if _root != null:
+		_root.visible = not hidden
+	return _clean_hud_hidden
+
+
+func toggle_clean_hud() -> bool:
+	return set_clean_hud_hidden(not _clean_hud_hidden)
+
+
+func is_clean_hud_hidden() -> bool:
+	return _clean_hud_hidden
+
+
+func _refresh_live_status_pill_text() -> void:
+	if _perf_pill_label != null:
+		_perf_pill_label.text = "%d FPS | %.1f ms | Style %s | %s" % [
+			_fps_value,
+			_frame_time_ms,
+			_active_style_code,
+			_quality_tier_text,
+		]
+	if _debug_perf_panel != null:
+		_debug_perf_panel.reset_size()
+	if _top_right_stack != null:
+		_top_right_stack.queue_sort()
 
 
 func set_quest_tracker_visible(vis: bool) -> void:
@@ -728,8 +809,14 @@ func reflow_for_viewport(vp_sz: Vector2) -> void:
 		_minimap_canvas.custom_minimum_size = Vector2(mm_sz, mm_sz)
 	if _minimap_holder != null:
 		_minimap_holder.reset_size()
+	if _perf_pill_label != null:
+		_perf_pill_label.add_theme_font_size_override("font_size", 9 if compact else 10)
+	if _debug_perf_panel != null:
+		_debug_perf_panel.reset_size()
 	if _top_right_stack != null:
-		var tr_w: float = btn_sz * 5.0 + compass_sz + 36.0
+		_top_right_stack.queue_sort()
+	if _top_right_stack != null:
+		var tr_w: float = maxf(btn_sz * 5.0 + compass_sz + 36.0, _top_right_stack.get_combined_minimum_size().x)
 		_top_right_stack.anchor_left = 1.0
 		_top_right_stack.anchor_right = 1.0
 		_top_right_stack.anchor_top = 0.0
@@ -740,6 +827,7 @@ func reflow_for_viewport(vp_sz: Vector2) -> void:
 		_top_right_stack.offset_top = edge
 		_top_right_stack.offset_bottom = edge
 		_top_right_stack.reset_size()
+		_top_right_stack.notification(Container.NOTIFICATION_SORT_CHILDREN)
 
 	# 4. Bottom-Left: Minimal Translucent Location Pin Strip
 	if _location_pin_panel != null:
@@ -837,6 +925,8 @@ func reflow_for_viewport(vp_sz: Vector2) -> void:
 
 func get_hud_island_rects() -> Dictionary:
 	## Returns ONLY currently visible persistent HUD island bounding rects.
+	if _clean_hud_hidden or (_root != null and not _root.visible):
+		return {}
 	var out: Dictionary = {}
 	if _party_rail != null and _party_rail.visible:
 		out["party_rail"] = _party_rail.get_global_rect()
@@ -1324,9 +1414,8 @@ func update_telemetry(
 	_quality_tier_text = quality_tier
 	_runtime_text_cache = runtime_text
 	_hydro_text_cache = hydro_text
-	# Telemetry label updates cleanly while staying hidden unless [F3] debug toggle is on!
-	if _perf_pill_label != null:
-		_perf_pill_label.text = "%d FPS | %s" % [fps, quality_tier]
+	# Telemetry pill stays hidden on standalone SeedHud until [F3] or SeedDesktopLiveControls enables it.
+	_refresh_live_status_pill_text()
 	if _bucket_liters_bar != null:
 		_bucket_liters_bar.max_value = 28.0
 		_bucket_liters_bar.value = clampf(bucket_liters, 0.0, 28.0)
@@ -1670,7 +1759,11 @@ func get_hud_snapshot() -> Dictionary:
 			"weather": _weather_text,
 			"temperature_c": _temperature_c,
 			"fps": _fps_value,
+			"frame_time_ms": snappedf(_frame_time_ms, 0.01),
+			"style_code": _active_style_code,
+			"style_name": _active_style_name,
 			"quality_tier": _quality_tier_text,
+			"clean_hud_hidden": _clean_hud_hidden,
 			"player_pos": [_player_pos_cache.x, _player_pos_cache.y, _player_pos_cache.z],
 			"heading_deg": _compass_heading_deg,
 			"blips": _minimap_blips.duplicate(true),
@@ -2142,14 +2235,20 @@ func _build_top_right_tools_compass_and_minimap() -> void:
 	_minimap_coords_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.add_child(_minimap_coords_label)
 
-	# [F3] Debug Telemetry Pill — STRICTLY HIDDEN by default (zero developer clutter on player HUD!)
+	# [F3] / Live Desktop Status Pill — hidden on standalone SeedHud until enabled by live controls or [F3].
 	_debug_perf_panel = PanelContainer.new()
 	_debug_perf_panel.name = "F3DebugTelemetryPill"
 	_debug_perf_panel.visible = false
+	_debug_perf_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_debug_perf_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_debug_perf_panel.add_theme_stylebox_override("panel", _make_plate_style(CC_HUD_PLATE, CC_HAIRLINE, 8.0, 3.0, 2, 1, 0))
+	var perf_st: StyleBoxFlat = _make_plate_style(CC_HUD_PLATE, CC_OCHRE, 9.0, 3.0, 2, 2, 4)
+	perf_st.border_width_top = 1
+	perf_st.border_width_right = 1
+	perf_st.border_width_bottom = 1
+	_debug_perf_panel.add_theme_stylebox_override("panel", perf_st)
 	_top_right_stack.add_child(_debug_perf_panel)
-	_perf_pill_label = _make_label("60 FPS | High", 10, CC_MIST)
+	_perf_pill_label = _make_label("60 FPS | 16.7 ms | Style B | High", 10, CC_SALT)
+	_perf_pill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_debug_perf_panel.add_child(_perf_pill_label)
 
 

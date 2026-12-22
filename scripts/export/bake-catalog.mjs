@@ -10,6 +10,8 @@
  * atomic root-index swap, rollback on failure, and orphan manifest cleanup.
  */
 
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -34,6 +36,13 @@ import {
   discoverBatchTargets,
   exportSingleAsset,
 } from './export-assets.mjs';
+import { registerThreeShim } from './lib/three-shim-loader.mjs';
+import { ensureCatalogLoaderHook } from './lib/wardrobe-catalog.mjs';
+import {
+  DEFAULT_REGISTRY_PATH,
+  REQUIRED_CATEGORIES,
+  extractPackEntries,
+} from './build-full-catalog-registry.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -468,6 +477,10 @@ export function exportBakeFixture(outputPath = DEFAULT_OUTPUT_PATH) {
 export const DEFAULT_CATALOG_OUT_DIR = path.join(REPO_ROOT, 'godot', 'assets', 'catalog');
 export const DEFAULT_CATALOG_MAX_CVOX_BYTES = 2 * 1024 * 1024;
 export const DEFAULT_CATALOG_MAX_GLB_BYTES = 5 * 1024 * 1024;
+export const DEFAULT_BAKE_CHUNK_SIZE = 64;
+export const DEFAULT_BAKE_CACHE_FILENAME = '.bake_cache.json';
+const LEGACY_BAKE_CACHE_FILENAME = '.bake-cache-index.json';
+const CHUNK_WORKER_MAX_OLD_SPACE_MB = 4096;
 
 export const SEED_WORLD_GROUPS = Object.freeze({
   megacity_landmarks: Object.freeze([
@@ -982,14 +995,55 @@ function buildCatalogManifestEntry(meta, resPrefix, outDir) {
   };
 }
 
-function loadBakeCacheIndex(cacheIndexPath) {
-  if (!fs.existsSync(cacheIndexPath)) return {};
-  try {
-    const parsed = JSON.parse(fs.readFileSync(cacheIndexPath, 'utf8'));
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
+function ensureFullThreeShim() {
+  registerThreeShim();
+  ensureCatalogLoaderHook();
+}
+
+function asciiCompare(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function normalizeBakeCacheStore(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return { schemaVersion: 1, bakerVersion: BAKER_VERSION, entries: {} };
   }
+  if (raw.entries && typeof raw.entries === 'object' && !Array.isArray(raw.entries)) {
+    return {
+      schemaVersion: 1,
+      bakerVersion: BAKER_VERSION,
+      entries: { ...raw.entries },
+    };
+  }
+  // Upgrade legacy flat map (.bake-cache-index.json)
+  return {
+    schemaVersion: 1,
+    bakerVersion: BAKER_VERSION,
+    entries: { ...raw },
+  };
+}
+
+function loadBakeCacheStore(outDir, force = false) {
+  if (force) {
+    return { schemaVersion: 1, bakerVersion: BAKER_VERSION, entries: {} };
+  }
+  const primaryPath = path.join(outDir, DEFAULT_BAKE_CACHE_FILENAME);
+  if (fs.existsSync(primaryPath)) {
+    try {
+      return normalizeBakeCacheStore(JSON.parse(fs.readFileSync(primaryPath, 'utf8')));
+    } catch {
+      return { schemaVersion: 1, bakerVersion: BAKER_VERSION, entries: {} };
+    }
+  }
+  const legacyPath = path.join(outDir, LEGACY_BAKE_CACHE_FILENAME);
+  if (fs.existsSync(legacyPath)) {
+    try {
+      return normalizeBakeCacheStore(JSON.parse(fs.readFileSync(legacyPath, 'utf8')));
+    } catch {
+      return { schemaVersion: 1, bakerVersion: BAKER_VERSION, entries: {} };
+    }
+  }
+  return { schemaVersion: 1, bakerVersion: BAKER_VERSION, entries: {} };
 }
 
 function writeJsonAtomic(targetPath, obj) {
@@ -1004,6 +1058,19 @@ function statFileSafe(absPath) {
     const st = fs.statSync(absPath);
     return { absPath, mtimeMs: st.mtimeMs, size: st.size };
   } catch {
+    return null;
+  }
+}
+
+function computeFileSha256Cached(absPath, memoMap) {
+  if (!absPath) return null;
+  if (memoMap.has(absPath)) return memoMap.get(absPath);
+  try {
+    const digest = crypto.createHash('sha256').update(fs.readFileSync(absPath)).digest('hex');
+    memoMap.set(absPath, digest);
+    return digest;
+  } catch {
+    memoMap.set(absPath, null);
     return null;
   }
 }
@@ -1029,15 +1096,303 @@ function buildPackSourceStatMap() {
   return byPackId;
 }
 
+function normalizeCategoriesOption(rawCategories) {
+  if (!rawCategories) return null;
+  const list = Array.isArray(rawCategories)
+    ? rawCategories
+    : String(rawCategories).split(',');
+  const cleaned = [...new Set(list.map((c) => String(c || '').trim().toLowerCase()).filter(Boolean))];
+  if (cleaned.length === 0) return null;
+  const validSet = new Set(REQUIRED_CATEGORIES);
+  const invalid = cleaned.filter((c) => !validSet.has(c));
+  if (invalid.length > 0) {
+    throw new Error(
+      `Unknown --categories value(s): ${invalid.join(', ')} (valid: ${REQUIRED_CATEGORIES.join(', ')})`
+    );
+  }
+  cleaned.sort(asciiCompare);
+  return cleaned;
+}
+
+function normalizeChunkSize(rawChunkSize) {
+  if (rawChunkSize === undefined || rawChunkSize === null) {
+    return DEFAULT_BAKE_CHUNK_SIZE;
+  }
+  const n = Number(rawChunkSize);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new Error(`Invalid --chunk-size "${rawChunkSize}" (expected positive integer)`);
+  }
+  return n;
+}
+
+function tryLoadFastTargetsFromRegistry(catSet, limit) {
+  try {
+    if (!fs.existsSync(DEFAULT_REGISTRY_PATH)) return null;
+    const regStat = fs.statSync(DEFAULT_REGISTRY_PATH);
+    const manifestPath = path.join(REPO_ROOT, 'src', 'content', 'packs', 'manifest.json');
+    const manifestStat = fs.statSync(manifestPath);
+    if (manifestStat.mtimeMs > regStat.mtimeMs) return null;
+
+    const manifestRaw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const enabledPacks = (manifestRaw.packs || []).filter((p) => p.enabled !== false);
+    for (const p of enabledPacks) {
+      const absPack = path.resolve(REPO_ROOT, 'src', 'content', 'packs', p.modulePath);
+      const st = statFileSafe(absPack);
+      if (!st || st.mtimeMs > regStat.mtimeMs) {
+        return null;
+      }
+    }
+
+    const parsed = JSON.parse(fs.readFileSync(DEFAULT_REGISTRY_PATH, 'utf8'));
+    if (!parsed || !Array.isArray(parsed.entries) || parsed.packCount !== enabledPacks.length) {
+      return null;
+    }
+
+    const targets = [];
+    for (const e of parsed.entries) {
+      if (!e || typeof e.id !== 'string') continue;
+      const category = String(e.category || 'unknown').trim().toLowerCase();
+      if (catSet && !catSet.has(category)) continue;
+      targets.push({
+        entryId: e.id,
+        packId: String(e.packId || ''),
+        nameZh: e.id,
+        category,
+      });
+      if (limit && limit > 0 && targets.length >= limit) break;
+    }
+    return targets;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Loads ALL live catalog targets via `loadAssetCatalog()`, handling `mod.pack?.entries`
+ * before `mod.entries`, deterministically sorted by `entryId`, with optional category/limit filters.
+ * Uses the up-to-date compact `full_catalog_registry.json` fast path when no pack files
+ * changed since registry build so warm `--resume` runs complete in milliseconds.
+ */
+export async function discoverFullCatalogTargets({ categories = null, limit = null } = {}) {
+  const catList = normalizeCategoriesOption(categories);
+  const catSet = catList ? new Set(catList) : null;
+
+  const fastTargets = tryLoadFastTargetsFromRegistry(catSet, limit);
+  if (fastTargets) {
+    return fastTargets;
+  }
+
+  ensureFullThreeShim();
+  const { loadAssetCatalog } = await import('../engineering/lib/asset-catalog.mjs');
+  const { descriptors } = await loadAssetCatalog();
+
+  const seen = new Set();
+  const targets = [];
+
+  for (const rawDesc of descriptors) {
+    const desc = rawDesc?.pack ?? rawDesc;
+    const packId = String(desc?.packId || '');
+    const packDomain = String(desc?.domain || '');
+    const entries = extractPackEntries(rawDesc);
+
+    for (const e of entries) {
+      if (!e || typeof e.id !== 'string' || !e.id.trim()) continue;
+      if (typeof e.buildVisual !== 'function') continue;
+      if (seen.has(e.id)) continue;
+      const category = String(e.category || packDomain || 'unknown').trim().toLowerCase();
+      if (catSet && !catSet.has(category)) continue;
+      seen.add(e.id);
+      targets.push({
+        entryId: e.id,
+        packId,
+        nameZh: e.name || e.id,
+        category,
+      });
+    }
+  }
+
+  targets.sort((a, b) => asciiCompare(a.entryId, b.entryId));
+  return limit && limit > 0 ? targets.slice(0, limit) : targets;
+}
+
+function isTargetCacheHit({
+  id,
+  cached,
+  packStat,
+  packHashMemo,
+  variant,
+  meshMode,
+  skipCvox,
+  maxCvoxBytes,
+  maxGlbBytes,
+  glbPath,
+  metaPath,
+}) {
+  if (!cached || !packStat) return { hit: false, meta: null };
+  if (
+    cached.absPath !== packStat.absPath ||
+    cached.requestedVariant !== variant ||
+    cached.meshMode !== meshMode ||
+    cached.skipCvox !== skipCvox ||
+    cached.maxCvoxBytes !== maxCvoxBytes ||
+    cached.maxGlbBytes !== maxGlbBytes ||
+    cached.sidecarRevision !== EXPORT_SIDECAR_REVISION
+  ) {
+    return { hit: false, meta: null };
+  }
+  if (!fs.existsSync(glbPath) || !fs.existsSync(metaPath)) {
+    return { hit: false, meta: null };
+  }
+
+  const statMatched = cached.mtimeMs === packStat.mtimeMs && cached.size === packStat.size;
+  if (!statMatched) {
+    if (!cached.packContentHash) {
+      return { hit: false, meta: null };
+    }
+    const currentHash = computeFileSha256Cached(packStat.absPath, packHashMemo);
+    if (!currentHash || currentHash !== cached.packContentHash) {
+      return { hit: false, meta: null };
+    }
+  }
+
+  try {
+    const diskMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    if (
+      diskMeta &&
+      diskMeta.entryId === id &&
+      diskMeta.sidecarRevision === EXPORT_SIDECAR_REVISION
+    ) {
+      return { hit: true, meta: diskMeta };
+    }
+  } catch {
+    // Fall through to re-bake on corrupt meta
+  }
+  return { hit: false, meta: null };
+}
+
+function writeCatalogManifestAndCacheAtomic({
+  outDir,
+  bundleName,
+  manifestEntries,
+  cacheStore,
+}) {
+  const sortedEntries = {};
+  for (const key of Object.keys(manifestEntries).sort(asciiCompare)) {
+    sortedEntries[key] = manifestEntries[key];
+  }
+  const catalogManifest = {
+    schemaVersion: 1,
+    generatedAt: new Date().toISOString(),
+    bundle: bundleName,
+    totalAssets: Object.keys(sortedEntries).length,
+    entries: sortedEntries,
+  };
+  const catalogManifestPath = path.join(outDir, 'catalog_manifest.json');
+  const cachePath = path.join(outDir, DEFAULT_BAKE_CACHE_FILENAME);
+  writeJsonAtomic(catalogManifestPath, catalogManifest);
+  writeJsonAtomic(cachePath, {
+    schemaVersion: 1,
+    bakerVersion: BAKER_VERSION,
+    entries: Object.fromEntries(
+      Object.keys(cacheStore.entries)
+        .sort(asciiCompare)
+        .map((k) => [k, cacheStore.entries[k]])
+    ),
+  });
+  return { catalogManifestPath, catalogManifest, cachePath };
+}
+
+function loadExistingManifestEntries(outDir) {
+  const manifestEntries = {};
+  const existingManifestPath = path.join(outDir, 'catalog_manifest.json');
+  if (fs.existsSync(existingManifestPath)) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(existingManifestPath, 'utf8'));
+      if (prev?.entries && typeof prev.entries === 'object') {
+        Object.assign(manifestEntries, prev.entries);
+      }
+    } catch {
+      // Ignore corrupt prior manifest
+    }
+  }
+  return manifestEntries;
+}
+
+function runChunkChildProcess(chunkIds, options) {
+  const childArgs = [
+    `--max-old-space-size=${CHUNK_WORKER_MAX_OLD_SPACE_MB}`,
+    __filename,
+    '--_chunk-worker',
+    '--ids',
+    chunkIds.join(','),
+    '--out',
+    options.outDir,
+    '--variant',
+    options.variant,
+    '--mesh-mode',
+    options.meshMode,
+    '--max-cvox-bytes',
+    String(options.maxCvoxBytes),
+    '--max-glb-bytes',
+    String(options.maxGlbBytes),
+    '--merge',
+  ];
+  if (options.skipCvox) childArgs.push('--skip-cvox');
+  if (options.force) childArgs.push('--force');
+  if (options.resume) childArgs.push('--resume');
+  if (options.quiet) childArgs.push('--quiet');
+  if (options.continueOnError) childArgs.push('--continue-on-error');
+  if (options.resPrefix) {
+    childArgs.push('--res-prefix', options.resPrefix);
+  }
+
+  const proc = spawnSync(process.execPath, childArgs, {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', options.quiet ? 'pipe' : 'inherit'],
+  });
+  if (proc.error) {
+    throw proc.error;
+  }
+  if (proc.status !== 0) {
+    const detail = (proc.stderr || proc.stdout || '').trim().slice(-600);
+    throw new Error(`Chunk worker exited with code ${proc.status}: ${detail}`);
+  }
+  const stdout = String(proc.stdout || '').trim();
+  const lastBrace = stdout.indexOf('{');
+  if (lastBrace === -1) {
+    throw new Error(`Chunk worker produced invalid JSON output: ${stdout.slice(0, 200)}`);
+  }
+  return JSON.parse(stdout.slice(lastBrace));
+}
+
 /**
  * Real catalog baker bridging `src/content/packs/manifest.json` via `export-assets.mjs`
- * into `<outDir>/*.{glb,meta.json,cvox}` + atomic `<outDir>/catalog_manifest.json`.
+ * into `<outDir>/*.{glb,meta.json,cvox}` + atomic `<outDir>/catalog_manifest.json`
+ * and content-hash incremental `<outDir>/.bake_cache.json`.
  */
 export async function bakeCatalogBundle(options = {}) {
   const startedAt = Date.now();
-  const outDir = path.resolve(options.outDir || DEFAULT_CATALOG_OUT_DIR);
+  ensureFullThreeShim();
 
-  const bundleName = options.bundle || (options.all ? 'all' : 'custom_ids');
+  const outDir = path.resolve(options.outDir || DEFAULT_CATALOG_OUT_DIR);
+  const categories = normalizeCategoriesOption(options.categories || null);
+  const chunkSize = normalizeChunkSize(options.chunkSize);
+  const bakeAll = Boolean(options.bakeAll || options.all);
+  const resume = Boolean(options.resume);
+  const isChunkWorker = Boolean(options._chunkWorker);
+  const continueOnError = Boolean(options.continueOnError);
+
+  const bundleName =
+    options.bundle ||
+    (bakeAll
+      ? categories
+        ? `all:${categories.join(',')}`
+        : 'all'
+      : categories
+        ? `categories:${categories.join(',')}`
+        : 'custom_ids');
   const variant = options.variant === 'v2' || options.variant === 'variantB' ? 'v2' : 'v1';
   const meshMode = options.meshMode === 'vertex' ? 'vertex' : 'atlas';
   const skipCvox = Boolean(options.skipCvox);
@@ -1045,7 +1400,7 @@ export async function bakeCatalogBundle(options = {}) {
   const maxGlbBytes = options.maxGlbBytes ?? DEFAULT_CATALOG_MAX_GLB_BYTES;
   const force = Boolean(options.force);
   const dryRun = Boolean(options.dryRun);
-  const mergeManifest = Boolean(options.mergeManifest);
+  const mergeManifest = Boolean(options.mergeManifest || resume || (bakeAll && !force));
   const quiet = Boolean(options.quiet);
   const heroExemplarsDir = path.resolve(options.heroExemplarsDir || HERO_AVATAR_EXEMPLARS_DIR);
   const includeOptional = options.includeOptional !== false;
@@ -1058,6 +1413,8 @@ export async function bakeCatalogBundle(options = {}) {
   let targetIds = null;
   let groupById = new Map();
   let optionalSpecs = [];
+  let useFullCatalogDiscovery = false;
+
   if (options.bundle === 'seed_world') {
     const specs = listSeedWorldBundleSpecs();
     targetIds = specs.map((s) => s.entryId);
@@ -1066,57 +1423,62 @@ export async function bakeCatalogBundle(options = {}) {
       optionalSpecs = listSeedWorldOptionalSpecs();
       for (const s of optionalSpecs) groupById.set(s.entryId, s.sampleGroup);
     }
-  } else if (options.bundle === 'all') {
+  } else if (options.bundle === 'all' || bakeAll) {
     targetIds = null;
+    useFullCatalogDiscovery = true;
   } else if (options.bundle && options.bundle !== 'custom_ids') {
     throw new Error(`Unknown catalog bundle "${options.bundle}" (supported: "seed_world", "all")`);
   } else if (Array.isArray(options.ids) && options.ids.length > 0) {
     targetIds = [...new Set(options.ids)];
-  } else if (!options.all) {
-    throw new Error('Specify --bundle seed_world, --all, or --ids id1,id2,...');
+  } else if (categories && categories.length > 0) {
+    useFullCatalogDiscovery = true;
+  } else {
+    throw new Error('Specify --bundle seed_world, --bake-all, --all, --categories <csv>, or --ids id1,id2,...');
   }
 
-  // Resolve real catalog targets (packId + entryId) via discoverBatchTargets,
-  // with clean standalone hero_avatar_exemplars fallback for custom --ids.
+  // Resolve real catalog targets (packId + entryId).
   let discovered;
   const standaloneById = new Map();
-  try {
-    discovered = await discoverBatchTargets({
-      ids: targetIds,
+  if (useFullCatalogDiscovery) {
+    discovered = await discoverFullCatalogTargets({
+      categories,
       limit: options.limit ?? null,
     });
-  } catch (discoverErr) {
-    if (!Array.isArray(targetIds) || options.bundle === 'seed_world') {
-      throw discoverErr;
-    }
-    const allManifest = await discoverBatchTargets();
-    const manifestById = new Map(allManifest.map((t) => [t.entryId, t]));
-    const resolvedList = [];
-    const stillMissing = [];
-    for (const id of targetIds) {
-      if (manifestById.has(id)) {
-        resolvedList.push(manifestById.get(id));
-      } else {
-        const standalone = resolveStandaloneHeroExemplarTarget(id, heroExemplarsDir);
-        if (standalone) {
-          standaloneById.set(id, standalone);
-          resolvedList.push(standalone);
+  } else {
+    try {
+      discovered = await discoverBatchTargets({
+        ids: targetIds,
+        limit: options.limit ?? null,
+      });
+    } catch (discoverErr) {
+      if (!Array.isArray(targetIds) || options.bundle === 'seed_world') {
+        throw discoverErr;
+      }
+      const allManifest = await discoverFullCatalogTargets();
+      const manifestById = new Map(allManifest.map((t) => [t.entryId, t]));
+      const resolvedList = [];
+      const stillMissing = [];
+      for (const id of targetIds) {
+        if (manifestById.has(id)) {
+          resolvedList.push(manifestById.get(id));
         } else {
-          stillMissing.push(id);
+          const standalone = resolveStandaloneHeroExemplarTarget(id, heroExemplarsDir);
+          if (standalone) {
+            standaloneById.set(id, standalone);
+            resolvedList.push(standalone);
+          } else {
+            stillMissing.push(id);
+          }
         }
       }
+      if (stillMissing.length > 0) {
+        throw new Error(`Unresolved catalog IDs (${stillMissing.length}): ${stillMissing.slice(0, 10).join(', ')}`);
+      }
+      discovered = options.limit ? resolvedList.slice(0, options.limit) : resolvedList;
     }
-    if (stillMissing.length > 0) {
-      throw new Error(`Unresolved catalog IDs (${stillMissing.length}): ${stillMissing.slice(0, 10).join(', ')}`);
-    }
-    discovered = options.limit ? resolvedList.slice(0, options.limit) : resolvedList;
   }
 
-  // Always resolve against real manifest packs (never direct-module SPIKE shortcuts) so
-  // dual-variant `styleVariants` and Wave-4/5 pack-level sidecars are preserved consistently.
-  // Standalone hero_avatar_exemplars modules not yet wired into manifest.json pass through via
-  // `standaloneModulePath`.
-  const targets = discovered.map((t) => {
+  let targets = discovered.map((t) => {
     const standalone = standaloneById.get(t.entryId) || (t.standaloneModulePath ? t : null);
     return {
       entryId: t.entryId,
@@ -1129,7 +1491,12 @@ export async function bakeCatalogBundle(options = {}) {
     };
   });
 
-  if (Array.isArray(targetIds)) {
+  if (categories && !useFullCatalogDiscovery) {
+    const catSet = new Set(categories);
+    targets = targets.filter((t) => catSet.has(String(t.category || '').toLowerCase()));
+  }
+
+  if (Array.isArray(targetIds) && !categories) {
     const foundSet = new Set(targets.map((t) => t.entryId));
     const missingIds = targetIds.filter((id) => !foundSet.has(id));
     if (missingIds.length > 0) {
@@ -1188,13 +1555,20 @@ export async function bakeCatalogBundle(options = {}) {
     }
   }
 
+  const totalChunks = targets.length > 0 ? Math.ceil(targets.length / chunkSize) : 0;
+
   if (dryRun) {
     const groupCounts = {};
-    const categoryCounts = {};
+    const categoryCountsRaw = {};
     for (const t of targets) {
       const g = t.sampleGroup || 'unassigned';
       groupCounts[g] = (groupCounts[g] || 0) + 1;
-      categoryCounts[t.category] = (categoryCounts[t.category] || 0) + 1;
+      categoryCountsRaw[t.category] = (categoryCountsRaw[t.category] || 0) + 1;
+    }
+    const sortedCats = Object.keys(categoryCountsRaw).sort(asciiCompare);
+    const categoryCounts = {};
+    for (const c of sortedCats) {
+      categoryCounts[c] = categoryCountsRaw[c];
     }
     return {
       ok: true,
@@ -1202,6 +1576,9 @@ export async function bakeCatalogBundle(options = {}) {
       bundle: bundleName,
       outDir,
       totalAssets: targets.length,
+      chunkSize,
+      totalChunks,
+      categories: sortedCats,
       groupCounts,
       categoryCounts,
       missingIds: [],
@@ -1213,22 +1590,187 @@ export async function bakeCatalogBundle(options = {}) {
   }
 
   const packStatMap = buildPackSourceStatMap();
-  const cacheIndexPath = path.join(outDir, '.bake-cache-index.json');
-  const cacheIndex = force ? {} : loadBakeCacheIndex(cacheIndexPath);
+  const packHashMemo = new Map();
+  const cacheStore = loadBakeCacheStore(outDir, force);
+  const cacheIndex = cacheStore.entries;
+  const manifestEntries = mergeManifest ? loadExistingManifestEntries(outDir) : {};
 
-  const manifestEntries = {};
-  if (mergeManifest) {
-    const existingManifestPath = path.join(outDir, 'catalog_manifest.json');
-    if (fs.existsSync(existingManifestPath)) {
-      try {
-        const prev = JSON.parse(fs.readFileSync(existingManifestPath, 'utf8'));
-        if (prev?.entries && typeof prev.entries === 'object') {
-          Object.assign(manifestEntries, prev.entries);
-        }
-      } catch {
-        // Ignore corrupt prior manifest
+  // Bounded child-process chunk orchestration for `--bake-all` (prevents V8 OOM across 2,801 assets)
+  const shouldSpawnChunks =
+    !isChunkWorker &&
+    bakeAll &&
+    options.spawnChunks !== false &&
+    targets.length > chunkSize;
+
+  if (shouldSpawnChunks) {
+    let exportedCount = 0;
+    let skippedCount = 0;
+    let chunksExecuted = 0;
+    const failed = [];
+    const pendingTargets = [];
+
+    // Fast millisecond pre-filter against `.bake_cache.json` so unchanged assets never spawn workers.
+    for (const target of targets) {
+      const id = target.entryId;
+      const glbPath = path.join(outDir, `${id}.glb`);
+      const metaPath = path.join(outDir, `${id}.meta.json`);
+      const packStat = target.standaloneModulePath
+        ? statFileSafe(target.standaloneModulePath)
+        : (packStatMap.get(target.packId) || null);
+      const hitRes = !force
+        ? isTargetCacheHit({
+            id,
+            cached: cacheIndex[id] || null,
+            packStat,
+            packHashMemo,
+            variant,
+            meshMode,
+            skipCvox,
+            maxCvoxBytes,
+            maxGlbBytes,
+            glbPath,
+            metaPath,
+          })
+        : { hit: false, meta: null };
+      if (hitRes.hit && hitRes.meta) {
+        skippedCount += 1;
+        manifestEntries[id] = buildCatalogManifestEntry(hitRes.meta, resPrefix, outDir);
+      } else {
+        pendingTargets.push(target);
       }
     }
+
+    if (pendingTargets.length === 0) {
+      const { catalogManifestPath, catalogManifest } = writeCatalogManifestAndCacheAtomic({
+        outDir,
+        bundleName,
+        manifestEntries,
+        cacheStore,
+      });
+      let totalGlbBytes = 0;
+      let totalCvoxBytes = 0;
+      let totalMetaBytes = 0;
+      for (const id of Object.keys(catalogManifest.entries)) {
+        const gp = path.join(outDir, `${id}.glb`);
+        const cp = path.join(outDir, `${id}.cvox`);
+        const mp = path.join(outDir, `${id}.meta.json`);
+        if (fs.existsSync(gp)) totalGlbBytes += fs.statSync(gp).size;
+        if (fs.existsSync(cp)) totalCvoxBytes += fs.statSync(cp).size;
+        if (fs.existsSync(mp)) totalMetaBytes += fs.statSync(mp).size;
+      }
+      const totalBytes = totalGlbBytes + totalCvoxBytes + totalMetaBytes + fs.statSync(catalogManifestPath).size;
+      return {
+        ok: true,
+        bundle: bundleName,
+        outDir,
+        catalogManifestPath,
+        cachePath: path.join(outDir, DEFAULT_BAKE_CACHE_FILENAME),
+        chunkSize,
+        totalChunks,
+        chunksExecuted: 0,
+        totalAssets: catalogManifest.totalAssets,
+        exportedCount: 0,
+        skippedCount,
+        optionalResolvedIds,
+        optionalSkippedIds,
+        failedCount: 0,
+        elapsedMs: Date.now() - startedAt,
+        totalGlbBytes,
+        totalCvoxBytes,
+        totalMetaBytes,
+        totalBytes,
+        totalMB: +(totalBytes / (1024 * 1024)).toFixed(2),
+        manifest: catalogManifest,
+      };
+    }
+
+    // Flush skipped cached entries before spawning chunk workers so --merge preserves everything.
+    if (skippedCount > 0 || mergeManifest) {
+      writeCatalogManifestAndCacheAtomic({
+        outDir,
+        bundleName,
+        manifestEntries,
+        cacheStore,
+      });
+    }
+
+    const pendingChunks = Math.ceil(pendingTargets.length / chunkSize);
+    for (let c = 0; c < pendingChunks; c += 1) {
+      const slice = pendingTargets.slice(c * chunkSize, (c + 1) * chunkSize);
+      const chunkIds = slice.map((t) => t.entryId);
+      if (!quiet) {
+        console.error(
+          `[bake-catalog] chunk ${c + 1}/${pendingChunks} (${chunkIds.length} assets, skipped_cached=${skippedCount})`
+        );
+      }
+      const childSummary = runChunkChildProcess(chunkIds, {
+        outDir,
+        variant,
+        meshMode,
+        skipCvox,
+        maxCvoxBytes,
+        maxGlbBytes,
+        force,
+        resume: true,
+        quiet,
+        continueOnError,
+        resPrefix: options.resPrefix || null,
+      });
+      chunksExecuted += 1;
+      exportedCount += Number(childSummary.exportedCount || 0);
+      skippedCount += Number(childSummary.skippedCount || 0);
+      if (Array.isArray(childSummary.failed) && childSummary.failed.length > 0) {
+        failed.push(...childSummary.failed);
+      }
+    }
+
+    const finalEntries = loadExistingManifestEntries(outDir);
+    const finalCache = loadBakeCacheStore(outDir, false);
+    const { catalogManifestPath, catalogManifest, cachePath } = writeCatalogManifestAndCacheAtomic({
+      outDir,
+      bundleName,
+      manifestEntries: finalEntries,
+      cacheStore: finalCache,
+    });
+
+    let totalGlbBytes = 0;
+    let totalCvoxBytes = 0;
+    let totalMetaBytes = 0;
+    for (const id of Object.keys(catalogManifest.entries)) {
+      const gp = path.join(outDir, `${id}.glb`);
+      const cp = path.join(outDir, `${id}.cvox`);
+      const mp = path.join(outDir, `${id}.meta.json`);
+      if (fs.existsSync(gp)) totalGlbBytes += fs.statSync(gp).size;
+      if (fs.existsSync(cp)) totalCvoxBytes += fs.statSync(cp).size;
+      if (fs.existsSync(mp)) totalMetaBytes += fs.statSync(mp).size;
+    }
+    const elapsedMs = Date.now() - startedAt;
+    const totalBytes = totalGlbBytes + totalCvoxBytes + totalMetaBytes + fs.statSync(catalogManifestPath).size;
+
+    return {
+      ok: failed.length === 0,
+      bundle: bundleName,
+      outDir,
+      catalogManifestPath,
+      cachePath,
+      chunkSize,
+      totalChunks,
+      chunksExecuted,
+      totalAssets: catalogManifest.totalAssets,
+      exportedCount,
+      skippedCount,
+      optionalResolvedIds,
+      optionalSkippedIds,
+      failedCount: failed.length,
+      ...(failed.length > 0 ? { failed } : {}),
+      elapsedMs,
+      totalGlbBytes,
+      totalCvoxBytes,
+      totalMetaBytes,
+      totalBytes,
+      totalMB: +(totalBytes / (1024 * 1024)).toFixed(2),
+      manifest: catalogManifest,
+    };
   }
 
   let exportedCount = 0;
@@ -1236,6 +1778,7 @@ export async function bakeCatalogBundle(options = {}) {
   let totalGlbBytes = 0;
   let totalCvoxBytes = 0;
   let totalMetaBytes = 0;
+  let chunksFlushed = 0;
   const failed = [];
 
   for (let i = 0; i < targets.length; i += 1) {
@@ -1249,37 +1792,36 @@ export async function bakeCatalogBundle(options = {}) {
       : (packStatMap.get(target.packId) || null);
     const cached = cacheIndex[id] || null;
 
-    // Fast SHA/mtime cache skip path (instant warm re-runs)
+    // Fast SHA/mtime content-hash cache skip path (instant warm re-runs)
     let meta = null;
     let skipped = false;
-    if (
-      !force &&
-      cached &&
-      packStat &&
-      cached.absPath === packStat.absPath &&
-      cached.mtimeMs === packStat.mtimeMs &&
-      cached.size === packStat.size &&
-      cached.requestedVariant === variant &&
-      cached.meshMode === meshMode &&
-      cached.skipCvox === skipCvox &&
-      cached.maxCvoxBytes === maxCvoxBytes &&
-      cached.maxGlbBytes === maxGlbBytes &&
-      cached.sidecarRevision === EXPORT_SIDECAR_REVISION &&
-      fs.existsSync(glbPath) &&
-      fs.existsSync(metaPath)
-    ) {
-      try {
-        const diskMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-        if (
-          diskMeta &&
-          diskMeta.entryId === id &&
-          diskMeta.sidecarRevision === EXPORT_SIDECAR_REVISION
-        ) {
-          meta = diskMeta;
-          skipped = true;
+    if (!force) {
+      const hitRes = isTargetCacheHit({
+        id,
+        cached,
+        packStat,
+        packHashMemo,
+        variant,
+        meshMode,
+        skipCvox,
+        maxCvoxBytes,
+        maxGlbBytes,
+        glbPath,
+        metaPath,
+      });
+      if (hitRes.hit && hitRes.meta) {
+        meta = hitRes.meta;
+        skipped = true;
+        // Backfill packContentHash & refreshed stat when migrated from legacy cache or touch
+        if (packStat) {
+          cacheIndex[id] = {
+            ...cached,
+            packId: target.packId,
+            mtimeMs: packStat.mtimeMs,
+            size: packStat.size,
+            packContentHash: cached.packContentHash || computeFileSha256Cached(packStat.absPath, packHashMemo),
+          };
         }
-      } catch {
-        meta = null;
       }
     }
 
@@ -1324,9 +1866,11 @@ export async function bakeCatalogBundle(options = {}) {
         skipped = Boolean(res.skipped);
         if (packStat) {
           cacheIndex[id] = {
+            packId: target.packId,
             absPath: packStat.absPath,
             mtimeMs: packStat.mtimeMs,
             size: packStat.size,
+            packContentHash: computeFileSha256Cached(packStat.absPath, packHashMemo),
             sourceDigest: meta.sourceDigest,
             requestedVariant: variant,
             styleVariant: meta.styleVariant,
@@ -1335,6 +1879,8 @@ export async function bakeCatalogBundle(options = {}) {
             maxCvoxBytes,
             maxGlbBytes,
             sidecarRevision: EXPORT_SIDECAR_REVISION,
+            glbBytes: fs.existsSync(glbPath) ? fs.statSync(glbPath).size : 0,
+            metaBytes: fs.existsSync(metaPath) ? fs.statSync(metaPath).size : 0,
           };
         }
       } catch (err) {
@@ -1355,6 +1901,17 @@ export async function bakeCatalogBundle(options = {}) {
 
     manifestEntries[id] = buildCatalogManifestEntry(meta, resPrefix, outDir);
 
+    // Atomic chunk checkpoint flush so interrupted runs leave a 100% usable catalog_manifest.json
+    if ((i + 1) % chunkSize === 0 && i + 1 < targets.length) {
+      writeCatalogManifestAndCacheAtomic({
+        outDir,
+        bundleName,
+        manifestEntries,
+        cacheStore,
+      });
+      chunksFlushed += 1;
+    }
+
     if (!quiet && ((i + 1) % 20 === 0 || i + 1 === targets.length)) {
       console.error(
         `[bake-catalog] ${i + 1}/${targets.length} (exported=${exportedCount}, cached=${skippedCount}, failed=${failed.length})`
@@ -1362,43 +1919,47 @@ export async function bakeCatalogBundle(options = {}) {
     }
   }
 
-  if (failed.length > 0) {
+  if (failed.length > 0 && !continueOnError) {
+    // Still flush completed work atomically before throwing so --resume never loses progress!
+    if (Object.keys(manifestEntries).length > 0) {
+      writeCatalogManifestAndCacheAtomic({
+        outDir,
+        bundleName,
+        manifestEntries,
+        cacheStore,
+      });
+    }
     const sample = failed.slice(0, 5).map((f) => `${f.id}: ${f.error}`).join('; ');
     throw new Error(`Catalog bake failed for ${failed.length}/${targets.length} assets: ${sample}`);
   }
 
-  // Deterministic sorted entry keys
-  const sortedEntries = {};
-  for (const key of Object.keys(manifestEntries).sort()) {
-    sortedEntries[key] = manifestEntries[key];
-  }
-
-  const catalogManifest = {
-    schemaVersion: 1,
-    generatedAt: new Date().toISOString(),
-    bundle: bundleName,
-    totalAssets: Object.keys(sortedEntries).length,
-    entries: sortedEntries,
-  };
-
-  const catalogManifestPath = path.join(outDir, 'catalog_manifest.json');
-  writeJsonAtomic(catalogManifestPath, catalogManifest);
-  writeJsonAtomic(cacheIndexPath, cacheIndex);
+  const { catalogManifestPath, catalogManifest, cachePath } = writeCatalogManifestAndCacheAtomic({
+    outDir,
+    bundleName,
+    manifestEntries,
+    cacheStore,
+  });
+  chunksFlushed += 1;
 
   const elapsedMs = Date.now() - startedAt;
   const totalBytes = totalGlbBytes + totalCvoxBytes + totalMetaBytes + fs.statSync(catalogManifestPath).size;
 
   return {
-    ok: true,
+    ok: failed.length === 0,
     bundle: bundleName,
     outDir,
     catalogManifestPath,
+    cachePath,
+    chunkSize,
+    totalChunks,
+    chunksExecuted: chunksFlushed,
     totalAssets: catalogManifest.totalAssets,
     exportedCount,
     skippedCount,
     optionalResolvedIds,
     optionalSkippedIds,
-    failedCount: 0,
+    failedCount: failed.length,
+    ...(failed.length > 0 ? { failed } : {}),
     elapsedMs,
     totalGlbBytes,
     totalCvoxBytes,
@@ -1414,6 +1975,12 @@ function parseBakerCliArgs(argv) {
     mode: null,
     bundle: null,
     all: false,
+    bakeAll: false,
+    categories: null,
+    chunkSize: DEFAULT_BAKE_CHUNK_SIZE,
+    resume: false,
+    continueOnError: false,
+    _chunkWorker: false,
     ids: null,
     out: DEFAULT_CATALOG_OUT_DIR,
     variant: 'v1',
@@ -1453,6 +2020,24 @@ function parseBakerCliArgs(argv) {
     } else if (tok === '--all') {
       args.mode = 'catalog';
       args.all = true;
+    } else if (tok === '--bake-all') {
+      args.mode = 'catalog';
+      args.all = true;
+      args.bakeAll = true;
+    } else if (tok === '--categories' || tok === '--category') {
+      args.mode = 'catalog';
+      args.categories = String(argv[++i] || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    } else if (tok === '--chunk-size') {
+      args.chunkSize = Number(argv[++i]);
+    } else if (tok === '--resume') {
+      args.resume = true;
+    } else if (tok === '--continue-on-error') {
+      args.continueOnError = true;
+    } else if (tok === '--_chunk-worker') {
+      args._chunkWorker = true;
     } else if (tok === '--ids' || tok === '--only') {
       args.mode = 'catalog';
       args.ids = String(argv[++i] || '')
@@ -1497,7 +2082,7 @@ function parseBakerCliArgs(argv) {
   }
 
   if (!args.mode) {
-    throw new Error('Specify --bundle seed_world, --all, --ids a,b,c, or --fixture');
+    throw new Error('Specify --bundle seed_world, --bake-all, --all, --categories <csv>, --ids a,b,c, or --fixture');
   }
   return args;
 }
@@ -1520,6 +2105,12 @@ async function runCli() {
   const summary = await bakeCatalogBundle({
     bundle: args.bundle,
     all: args.all,
+    bakeAll: args.bakeAll,
+    categories: args.categories,
+    chunkSize: args.chunkSize,
+    resume: args.resume,
+    continueOnError: args.continueOnError,
+    _chunkWorker: args._chunkWorker,
     ids: args.ids,
     outDir: args.out,
     variant: args.variant,

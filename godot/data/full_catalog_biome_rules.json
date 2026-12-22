@@ -1,0 +1,1470 @@
+{
+  "schema_version": 1,
+  "catalog_version": "2026.12.22-wave-b2",
+  "description": "Data-driven full-catalog world spawner rules mapping The Seed biomes, urban districts, cultures, room kits, time-of-day, dock sizes, and narrative arcs across all 16 asset categories.",
+  "all_categories": [
+    "building",
+    "complex",
+    "furnishing",
+    "prop",
+    "dish_tableware",
+    "relic",
+    "flora",
+    "biome_wonder",
+    "weather_curtain",
+    "creature",
+    "fauna",
+    "pet",
+    "garment",
+    "weapon_tool",
+    "vessel",
+    "narrative"
+  ],
+  "category_aliases": {
+    "building": "building",
+    "buildings": "building",
+    "buildings_civic": "building",
+    "buildings_rural": "building",
+    "premises": "building",
+    "complex": "complex",
+    "complexes": "complex",
+    "settlement_layout": "complex",
+    "settlement_layouts": "complex",
+    "labyrinth_structures": "complex",
+    "landmark": "complex",
+    "furnishing": "furnishing",
+    "furnishings": "furnishing",
+    "furniture": "furnishing",
+    "prop": "prop",
+    "props": "prop",
+    "portable_item": "prop",
+    "dish_tableware": "dish_tableware",
+    "culinary": "dish_tableware",
+    "culinary_tableware": "dish_tableware",
+    "dish": "dish_tableware",
+    "relic": "relic",
+    "relics": "relic",
+    "relics_artifacts": "relic",
+    "artifact": "relic",
+    "flora": "flora",
+    "botany": "flora",
+    "plant": "flora",
+    "tree": "flora",
+    "biome_wonder": "biome_wonder",
+    "biome": "biome_wonder",
+    "biomes": "biome_wonder",
+    "subterranean": "biome_wonder",
+    "landform": "biome_wonder",
+    "weather_curtain": "weather_curtain",
+    "weather_curtains": "weather_curtain",
+    "weather": "weather_curtain",
+    "atmosphere": "weather_curtain",
+    "creature": "creature",
+    "creatures": "creature",
+    "monster": "creature",
+    "monsters": "creature",
+    "races_classes": "creature",
+    "fauna": "fauna",
+    "wildlife": "fauna",
+    "animal": "fauna",
+    "pet": "pet",
+    "pets": "pet",
+    "companion": "pet",
+    "mount": "pet",
+    "garment": "garment",
+    "garments": "garment",
+    "wardrobe": "garment",
+    "wearable": "garment",
+    "clothing": "garment",
+    "weapon_tool": "weapon_tool",
+    "weapons_tools": "weapon_tool",
+    "weapon": "weapon_tool",
+    "tool": "weapon_tool",
+    "instrument": "weapon_tool",
+    "vessel": "vessel",
+    "vessels": "vessel",
+    "maritime": "vessel",
+    "vehicle": "vessel",
+    "ship": "vessel",
+    "narrative": "narrative",
+    "quests_factions": "narrative",
+    "quest": "narrative",
+    "encounter": "narrative"
+  },
+  "biome_aliases": {
+    "coastal_harbor": "coastal_harbor",
+    "coastal_bay": "coastal_harbor",
+    "coast": "coastal_harbor",
+    "coastal": "coastal_harbor",
+    "harbor": "coastal_harbor",
+    "maritime": "coastal_harbor",
+    "seashore": "coastal_harbor",
+    "bay": "coastal_harbor",
+    "emerald_forest": "emerald_forest",
+    "whispering_forest": "emerald_forest",
+    "wildflower_meadow": "emerald_forest",
+    "marsh_fen": "emerald_forest",
+    "temperate_forest": "emerald_forest",
+    "forest": "emerald_forest",
+    "meadow": "emerald_forest",
+    "sylvan": "emerald_forest",
+    "woods": "emerald_forest",
+    "wetland": "emerald_forest",
+    "steppe_grassland": "steppe_grassland",
+    "highland_steppe": "steppe_grassland",
+    "steppe": "steppe_grassland",
+    "grassland": "steppe_grassland",
+    "plains": "steppe_grassland",
+    "savanna": "steppe_grassland",
+    "pasture": "steppe_grassland",
+    "farmland": "steppe_grassland",
+    "highland_alpine": "highland_alpine",
+    "alpine_snowpeak": "highland_alpine",
+    "alpine": "highland_alpine",
+    "tundra": "highland_alpine",
+    "mountain": "highland_alpine",
+    "glacier": "highland_alpine",
+    "snowpeak": "highland_alpine",
+    "highland": "highland_alpine",
+    "arid_desert": "arid_desert",
+    "terracotta_canyon": "arid_desert",
+    "desert": "arid_desert",
+    "arid": "arid_desert",
+    "canyon": "arid_desert",
+    "oasis": "arid_desert",
+    "redsand": "arid_desert",
+    "badlands": "arid_desert",
+    "volcanic_ash": "volcanic_ash",
+    "basalt_gorge": "volcanic_ash",
+    "volcanic": "volcanic_ash",
+    "ash": "volcanic_ash",
+    "lava": "volcanic_ash",
+    "geothermal": "volcanic_ash",
+    "caldera": "volcanic_ash",
+    "basalt": "volcanic_ash",
+    "cinder": "volcanic_ash",
+    "deepwell_subterranean": "deepwell_subterranean",
+    "subterranean": "deepwell_subterranean",
+    "underdark": "deepwell_subterranean",
+    "deepwell": "deepwell_subterranean",
+    "cavern": "deepwell_subterranean",
+    "dungeon": "deepwell_subterranean",
+    "labyrinth": "deepwell_subterranean",
+    "underground": "deepwell_subterranean",
+    "urban_capital": "urban_capital",
+    "capital": "urban_capital",
+    "urban": "urban_capital",
+    "city": "urban_capital",
+    "town": "urban_capital",
+    "freeport": "urban_capital",
+    "settlement": "urban_capital",
+    "acropolis": "urban_capital"
+  },
+  "district_aliases": {
+    "hydro_mill": "hydro_mill",
+    "zone_c": "hydro_mill",
+    "zone c": "hydro_mill",
+    "hydro_mill_terrace": "hydro_mill",
+    "aqueduct": "hydro_mill",
+    "harbor": "harbor",
+    "zone_a": "harbor",
+    "zone a": "harbor",
+    "harbor_quay": "harbor",
+    "seaport": "harbor",
+    "dockyard": "harbor",
+    "wharf": "harbor",
+    "market": "market",
+    "zone_b": "market",
+    "zone b": "market",
+    "market_plaza": "market",
+    "port_market": "market",
+    "bazaar": "market",
+    "guild": "guild",
+    "zone_d": "guild",
+    "zone d": "guild",
+    "guild_terrace": "guild",
+    "artisan": "guild",
+    "workshop_quarter": "guild",
+    "inner_city": "inner_city",
+    "zone_e": "inner_city",
+    "zone e": "inner_city",
+    "inner_rampart": "inner_city",
+    "merchant_terrace": "inner_city",
+    "upper_town": "inner_city",
+    "citadel": "citadel",
+    "zone_f": "citadel",
+    "zone f": "citadel",
+    "citadel_crown": "citadel",
+    "acropolis": "citadel",
+    "keep": "citadel",
+    "rural_outskirts": "rural_outskirts",
+    "zone_w": "rural_outskirts",
+    "zone w": "rural_outskirts",
+    "wilds_camp": "rural_outskirts",
+    "outer_wilds": "rural_outskirts",
+    "frontier": "rural_outskirts",
+    "village": "rural_outskirts",
+    "farmland": "rural_outskirts"
+  },
+  "culture_aliases": {
+    "kingdom_morningstar": "kingdom_morningstar",
+    "morningstar": "kingdom_morningstar",
+    "polity_morningstar": "kingdom_morningstar",
+    "ms": "kingdom_morningstar",
+    "suncrest": "kingdom_morningstar",
+    "kingdom_greyharbor_south": "kingdom_greyharbor_south",
+    "greyharbor": "kingdom_greyharbor_south",
+    "freeport": "kingdom_greyharbor_south",
+    "polity_greyharbor": "kingdom_greyharbor_south",
+    "gh": "kingdom_greyharbor_south",
+    "corsair": "kingdom_greyharbor_south",
+    "commonwealth_copperanvil": "commonwealth_copperanvil",
+    "copperanvil": "commonwealth_copperanvil",
+    "polity_copperanvil": "commonwealth_copperanvil",
+    "ca": "commonwealth_copperanvil",
+    "dwarf": "commonwealth_copperanvil",
+    "deepforge": "commonwealth_copperanvil",
+    "marches_ironthorn": "marches_ironthorn",
+    "ironthorn": "marches_ironthorn",
+    "polity_ironthorn": "marches_ironthorn",
+    "it": "marches_ironthorn",
+    "bastion": "marches_ironthorn",
+    "concord_emerald_bough": "concord_emerald_bough",
+    "emeraldbough": "concord_emerald_bough",
+    "emerald_bough": "concord_emerald_bough",
+    "polity_emeraldbough": "concord_emerald_bough",
+    "eb": "concord_emerald_bough",
+    "sylvan": "concord_emerald_bough",
+    "neutral_steppe_nomad_khanate": "neutral_steppe_nomad_khanate",
+    "steppe_nomad": "neutral_steppe_nomad_khanate",
+    "steppe": "neutral_steppe_nomad_khanate",
+    "khanate": "neutral_steppe_nomad_khanate",
+    "sk": "neutral_steppe_nomad_khanate",
+    "nomad": "neutral_steppe_nomad_khanate",
+    "neutral_mistfen_apothecary_coven": "neutral_mistfen_apothecary_coven",
+    "mistfen": "neutral_mistfen_apothecary_coven",
+    "apothecary_coven": "neutral_mistfen_apothecary_coven",
+    "mf": "neutral_mistfen_apothecary_coven",
+    "neutral_astral_monastic_order": "neutral_astral_monastic_order",
+    "astral_monastic": "neutral_astral_monastic_order",
+    "astral": "neutral_astral_monastic_order",
+    "am": "neutral_astral_monastic_order",
+    "neutral_clockwork_relic_expedition": "neutral_clockwork_relic_expedition",
+    "clockwork_relic": "neutral_clockwork_relic_expedition",
+    "clockwork": "neutral_clockwork_relic_expedition",
+    "cr": "neutral_clockwork_relic_expedition",
+    "gnome": "neutral_clockwork_relic_expedition",
+    "universal": "universal",
+    "neutral": "universal",
+    "any": "universal",
+    "default": "universal",
+    "common": "universal",
+    "homeland": "universal"
+  },
+  "room_kit_aliases": {
+    "tavern": "tavern",
+    "inn": "tavern",
+    "banquet_hall": "tavern",
+    "dining": "tavern",
+    "pub": "tavern",
+    "feast": "tavern",
+    "smithy": "smithy",
+    "forge": "smithy",
+    "blacksmith": "smithy",
+    "foundry": "smithy",
+    "armory": "smithy",
+    "anvil": "smithy",
+    "apothecary": "apothecary",
+    "alchemy": "apothecary",
+    "herbalist": "apothecary",
+    "laboratory": "apothecary",
+    "dispensary": "apothecary",
+    "bakery": "bakery",
+    "kitchen": "bakery",
+    "pantry": "bakery",
+    "culinary": "bakery",
+    "hearth": "bakery",
+    "teahouse": "bakery",
+    "guild_hall": "guild_hall",
+    "guild": "guild_hall",
+    "office": "guild_hall",
+    "council": "guild_hall",
+    "library": "guild_hall",
+    "archive": "guild_hall",
+    "study": "guild_hall",
+    "shrine": "shrine",
+    "temple": "shrine",
+    "sanctuary": "shrine",
+    "altar": "shrine",
+    "chapel": "shrine",
+    "monastery": "shrine",
+    "residence": "residence",
+    "bedroom": "residence",
+    "home": "residence",
+    "cottage": "residence",
+    "parlor": "residence",
+    "living_room": "residence",
+    "homestead": "residence",
+    "warehouse": "warehouse",
+    "storehouse": "warehouse",
+    "granary": "warehouse",
+    "cellar": "warehouse",
+    "vault": "warehouse",
+    "storage": "warehouse",
+    "dock": "dock",
+    "wharf": "dock",
+    "boathouse": "dock",
+    "shipyard": "dock",
+    "customs": "dock",
+    "pier": "dock"
+  },
+  "time_of_day_profiles": {
+    "dawn": {
+      "category_multipliers": {
+        "creature": 0.75,
+        "fauna": 1.35,
+        "pet": 1.15,
+        "weather_curtain": 1.25
+      },
+      "preferred_tags": ["dawn", "morning", "mist", "dew", "bird", "avian", "forage", "herbivore", "spring", "sunlit"],
+      "discouraged_tags": ["midnight", "nocturnal_apex", "abyssal"]
+    },
+    "day": {
+      "category_multipliers": {
+        "creature": 0.70,
+        "fauna": 1.40,
+        "pet": 1.30,
+        "weather_curtain": 1.00
+      },
+      "preferred_tags": ["diurnal", "sunlit", "pollen", "livestock", "ranch", "meadow", "companion", "herbivore", "summer", "tradewind"],
+      "discouraged_tags": ["midnight", "nocturnal", "night_camp"]
+    },
+    "dusk": {
+      "category_multipliers": {
+        "creature": 1.15,
+        "fauna": 1.00,
+        "pet": 0.90,
+        "weather_curtain": 1.15
+      },
+      "preferred_tags": ["dusk", "twilight", "autumn", "wolf", "pack", "campfire", "forage", "mist", "amber"],
+      "discouraged_tags": []
+    },
+    "night": {
+      "category_multipliers": {
+        "creature": 1.65,
+        "fauna": 0.70,
+        "pet": 0.65,
+        "weather_curtain": 1.20
+      },
+      "preferred_tags": ["night", "nocturnal", "midnight", "shadow", "moonlight", "glow", "wolf", "goblin", "monster", "night_camp", "alpine_arid_nocturnal", "stalker"],
+      "discouraged_tags": ["sunlit", "pollen", "daytime_livestock"]
+    }
+  },
+  "danger_tier_weights": {
+    "0": {
+      "category_weights": { "creature": 0.05, "fauna": 0.55, "pet": 0.40 },
+      "preferred_tags": ["passive", "companion", "pet", "livestock", "ranch", "small_fauna", "avian", "plaza_coast_wetland", "slow_life"],
+      "excluded_tags": ["boss", "endgame", "apex", "abyssal"]
+    },
+    "1": {
+      "category_weights": { "creature": 0.30, "fauna": 0.50, "pet": 0.20 },
+      "preferred_tags": ["fauna", "forest_meadow", "fodder", "scavenger", "slime", "goblin", "wolf", "herbivore", "companion"],
+      "excluded_tags": ["boss", "endgame", "apex"]
+    },
+    "2": {
+      "category_weights": { "creature": 0.55, "fauna": 0.35, "pet": 0.10 },
+      "preferred_tags": ["monster", "creature", "wolf", "goblin", "lizardfolk", "boarfolk", "c11_mid_tier_beast", "fauna", "ecology"],
+      "excluded_tags": ["boss", "endgame"]
+    },
+    "3": {
+      "category_weights": { "creature": 0.78, "fauna": 0.18, "pet": 0.04 },
+      "preferred_tags": ["monster", "c11_mid_tier_beast", "elite", "subspecies", "predator", "golem", "drake", "stalker"],
+      "excluded_tags": ["tiny_critter"]
+    },
+    "4": {
+      "category_weights": { "creature": 0.90, "fauna": 0.08, "pet": 0.02 },
+      "preferred_tags": ["monster", "elite", "apex", "drake", "golem", "dragonkin", "subspecies", "endgame"],
+      "excluded_tags": ["tiny_critter", "livestock"]
+    },
+    "5": {
+      "category_weights": { "creature": 0.95, "fauna": 0.04, "pet": 0.01 },
+      "preferred_tags": ["apex", "endgame", "boss", "elite", "dragon", "frilldrake", "behemoth", "monster"],
+      "excluded_tags": ["tiny_critter", "livestock", "ranch"]
+    }
+  },
+  "biomes": {
+    "coastal_harbor": {
+      "default_culture": "kingdom_greyharbor_south",
+      "elevation_band_m": [-2.0, 28.0],
+      "temperature_class": "maritime",
+      "category_weights": {
+        "building": 1.0,
+        "complex": 0.9,
+        "furnishing": 1.0,
+        "prop": 1.1,
+        "dish_tableware": 1.2,
+        "relic": 1.0,
+        "flora": 1.0,
+        "biome_wonder": 1.15,
+        "weather_curtain": 1.25,
+        "creature": 0.85,
+        "fauna": 1.25,
+        "pet": 1.1,
+        "garment": 1.1,
+        "weapon_tool": 1.0,
+        "vessel": 1.8,
+        "narrative": 1.15
+      },
+      "flora": {
+        "preferred_tags": ["coastal", "maritime", "willow", "reed", "pine", "cliff", "mangrove", "cattail", "sea", "salt", "wetland", "palm", "lotus"],
+        "excluded_tags": ["glacier", "volcanic", "lava", "underdark", "cactus"],
+        "near_water_tags": ["willow", "reed", "cattail", "mangrove", "coral", "seaweed", "kelp", "lotus", "streamside"],
+        "steep_slope_tags": ["cliff", "pine", "windswept", "cypress", "lichen"],
+        "density_weight": 0.60
+      },
+      "biome_wonder": {
+        "preferred_tags": ["maritime", "coastal", "tidal", "coral", "arch", "lighthouse", "seastack", "greyharbor", "cove", "reef", "tide"],
+        "excluded_tags": ["underdark", "volcanic", "glacier", "desert_dune"],
+        "near_water_tags": ["tidal", "coral", "arch", "tide", "pool", "waterfall", "maritime"],
+        "steep_slope_tags": ["arch", "escarpment", "cliff", "outcrop", "seastack"],
+        "density_weight": 0.25
+      },
+      "weather_curtain": {
+        "preferred_tags": ["coastal", "tradewind", "spray", "sea_mist", "rain", "monsoon", "tempest", "fog", "c7_water_flow", "cascade_mist"],
+        "excluded_tags": ["ash", "sandstorm", "blizzard", "lava"],
+        "near_water_tags": ["spray", "sea_mist", "cascade_mist", "c7_water_flow", "rain", "fog"],
+        "density_weight": 0.15
+      },
+      "creature": {
+        "preferred_tags": ["maritime", "coastal", "crab", "serpent", "lizardfolk", "siren", "pirate", "kraken", "amphibious", "tidal", "slime"],
+        "excluded_tags": ["glacier_yeti", "magma", "volcanic"],
+        "density_weight": 0.85
+      },
+      "fauna": {
+        "preferred_tags": ["aquatic", "fish", "crab", "seagull", "gull", "pelican", "duck", "otter", "plaza_coast_wetland", "tidal", "frog", "turtle", "coastal"],
+        "excluded_tags": ["desert", "alpine_snow", "volcanic"],
+        "near_water_tags": ["aquatic", "fish", "crab", "duck", "otter", "frog", "tidal", "gull"],
+        "density_weight": 1.25
+      },
+      "pet": {
+        "preferred_tags": ["otter", "harbor", "cat", "mouser", "dog", "hound", "parrot", "gull", "companion"],
+        "excluded_tags": ["frost_husky", "camel"],
+        "density_weight": 1.10
+      },
+      "narrative": {
+        "preferred_tags": ["maritime", "harbor", "smuggler", "pirate", "trade", "customs", "guild_commission", "people_first_encounter", "living_story"],
+        "density_weight": 1.15
+      }
+    },
+    "emerald_forest": {
+      "default_culture": "concord_emerald_bough",
+      "elevation_band_m": [12.0, 95.0],
+      "temperature_class": "temperate",
+      "category_weights": {
+        "building": 0.9,
+        "complex": 0.8,
+        "furnishing": 0.95,
+        "prop": 1.0,
+        "dish_tableware": 1.0,
+        "relic": 1.1,
+        "flora": 1.6,
+        "biome_wonder": 1.25,
+        "weather_curtain": 1.15,
+        "creature": 1.1,
+        "fauna": 1.45,
+        "pet": 1.2,
+        "garment": 1.0,
+        "weapon_tool": 1.05,
+        "vessel": 0.6,
+        "narrative": 1.2
+      },
+      "flora": {
+        "preferred_tags": ["temperate_forest", "whitebirch_sylvan_woods", "oak", "birch", "beech", "maple", "cherry", "ginkgo", "fern", "shrub", "wildflower", "clover", "bluebell", "rose", "orchid", "understory", "tree", "groundcover"],
+        "excluded_tags": ["cactus", "volcanic", "lava", "underdark_fungi"],
+        "near_water_tags": ["willow", "reed", "cattail", "fern", "moss", "streamside", "orchid"],
+        "steep_slope_tags": ["pine", "fern", "moss", "boulder", "lichen"],
+        "density_weight": 0.65
+      },
+      "biome_wonder": {
+        "preferred_tags": ["emeraldbough", "root_arch", "glade", "shrine", "ruin", "moss", "waterfall", "ancient_ruins", "wayshrine", "boulder", "forest"],
+        "excluded_tags": ["volcanic", "fumarole", "glacier", "yardang"],
+        "near_water_tags": ["waterfall", "pool", "ford", "bridge", "aqueduct", "moss"],
+        "steep_slope_tags": ["boulder", "arch", "pier", "outcrop", "escarpment"],
+        "density_weight": 0.22
+      },
+      "weather_curtain": {
+        "preferred_tags": ["sakura", "pollen", "maple", "spring", "summer", "autumn", "rain", "mist", "firefly", "golden_meadow_pollen", "c7_atmosphere_particle"],
+        "excluded_tags": ["sandstorm", "ash", "lava", "blizzard"],
+        "near_water_tags": ["mist", "cascade_mist", "rain", "c7_water_flow", "dew"],
+        "density_weight": 0.13
+      },
+      "creature": {
+        "preferred_tags": ["forest", "wolf", "goblin", "bear", "mossback", "boarfolk", "lizardfolk", "slime", "treant", "c11_mid_tier_beast", "creature_family"],
+        "excluded_tags": ["magma", "glacier_yeti", "sandworm"],
+        "density_weight": 1.10
+      },
+      "fauna": {
+        "preferred_tags": ["forest_meadow", "deer", "fawn", "fox", "squirrel", "hare", "rabbit", "sparrow", "crow", "dove", "owl", "boar", "frog", "duck", "sheep"],
+        "excluded_tags": ["desert", "volcanic", "deep_sea"],
+        "near_water_tags": ["frog", "duck", "otter", "fish", "heron"],
+        "density_weight": 1.45
+      },
+      "pet": {
+        "preferred_tags": ["dog", "shepherd", "retriever", "hound", "cat", "fox", "owl", "pony", "companion", "mount"],
+        "excluded_tags": ["volcanic_imp"],
+        "density_weight": 1.20
+      },
+      "narrative": {
+        "preferred_tags": ["wayfarer", "apprentice", "hound", "forest", "camp", "ruins", "random_encounter", "people_first_encounter", "biome_clue"],
+        "density_weight": 1.20
+      }
+    },
+    "steppe_grassland": {
+      "default_culture": "neutral_steppe_nomad_khanate",
+      "elevation_band_m": [25.0, 120.0],
+      "temperature_class": "temperate",
+      "category_weights": {
+        "building": 0.95,
+        "complex": 0.85,
+        "furnishing": 0.9,
+        "prop": 1.1,
+        "dish_tableware": 1.0,
+        "relic": 1.0,
+        "flora": 1.2,
+        "biome_wonder": 1.15,
+        "weather_curtain": 1.1,
+        "creature": 1.15,
+        "fauna": 1.4,
+        "pet": 1.35,
+        "garment": 1.15,
+        "weapon_tool": 1.15,
+        "vessel": 0.75,
+        "narrative": 1.15
+      },
+      "flora": {
+        "preferred_tags": ["steppe", "grass", "meadow", "clover", "wildflower", "crop", "farmland", "wheat", "ginkgo", "birch", "shrub", "briar", "groundcover"],
+        "excluded_tags": ["underdark", "coral", "mangrove", "lava"],
+        "near_water_tags": ["willow", "reed", "cattail", "clover"],
+        "steep_slope_tags": ["pine", "shrub", "grass", "outcrop"],
+        "density_weight": 0.62
+      },
+      "biome_wonder": {
+        "preferred_tags": ["steppe", "mesa", "yardang", "monolith", "cairn", "field_wall", "windcarved", "arch", "wayshrine", "boulder", "chalk"],
+        "excluded_tags": ["underdark", "coral", "lava"],
+        "near_water_tags": ["ford", "pool", "aqueduct", "oasis"],
+        "steep_slope_tags": ["escarpment", "mesa", "arch", "outcrop", "boulder"],
+        "density_weight": 0.23
+      },
+      "weather_curtain": {
+        "preferred_tags": ["wind", "gust", "pollen", "autumn", "summer", "golden_meadow_pollen", "dust", "storm", "cloud"],
+        "excluded_tags": ["underdark_spore", "lava"],
+        "near_water_tags": ["rain", "mist", "cascade_mist"],
+        "density_weight": 0.15
+      },
+      "creature": {
+        "preferred_tags": ["wolf", "direwolf", "goblin", "boarfolk", "griffin", "wyvern", "raider", "c11_mid_tier_beast", "pack"],
+        "excluded_tags": ["abyssal", "aquatic_boss"],
+        "density_weight": 1.15
+      },
+      "fauna": {
+        "preferred_tags": ["horse", "sheep", "deer", "hare", "goose", "fox", "eagle", "hawk", "livestock", "ranch", "forest_meadow", "quadruped"],
+        "excluded_tags": ["deep_sea", "underdark"],
+        "near_water_tags": ["goose", "duck", "horse", "deer"],
+        "density_weight": 1.40
+      },
+      "pet": {
+        "preferred_tags": ["horse", "mount", "saddle_mount", "shepherd", "dog", "hound", "falcon", "hawk", "ranch", "companion"],
+        "excluded_tags": ["otter"],
+        "density_weight": 1.35
+      },
+      "narrative": {
+        "preferred_tags": ["caravan", "road_network", "wayfarer", "mercenary", "nomad", "random_encounter", "c8_commission", "biome_clue"],
+        "density_weight": 1.15
+      }
+    },
+    "highland_alpine": {
+      "default_culture": "marches_ironthorn",
+      "elevation_band_m": [90.0, 260.0],
+      "temperature_class": "cold",
+      "category_weights": {
+        "building": 0.9,
+        "complex": 0.95,
+        "furnishing": 0.9,
+        "prop": 1.0,
+        "dish_tableware": 0.95,
+        "relic": 1.15,
+        "flora": 1.1,
+        "biome_wonder": 1.4,
+        "weather_curtain": 1.4,
+        "creature": 1.25,
+        "fauna": 1.05,
+        "pet": 1.05,
+        "garment": 1.15,
+        "weapon_tool": 1.2,
+        "vessel": 0.65,
+        "narrative": 1.1
+      },
+      "flora": {
+        "preferred_tags": ["alpine_flora", "winter", "snow", "larch", "spruce", "fir", "pine", "cypress", "cliff", "ironthorn", "lichen", "frost"],
+        "excluded_tags": ["tropical", "palm", "coral", "cactus", "mangrove"],
+        "near_water_tags": ["larch", "spruce", "moss", "willow", "reed"],
+        "steep_slope_tags": ["cliff", "pine", "fir", "cypress", "alpine_flora", "lichen"],
+        "density_weight": 0.52
+      },
+      "biome_wonder": {
+        "preferred_tags": ["alpine", "glacier", "spire", "ironthorn", "shale", "outcrop", "boulder", "windbreak", "peak", "crag", "escarpment", "monolith"],
+        "excluded_tags": ["coral", "oasis", "mangrove"],
+        "near_water_tags": ["waterfall", "glacier", "ice", "pool"],
+        "steep_slope_tags": ["spire", "outcrop", "crag", "escarpment", "boulder", "shale"],
+        "density_weight": 0.30
+      },
+      "weather_curtain": {
+        "preferred_tags": ["winter", "snow", "crystalline_snowflakes", "blizzard", "frost", "rime", "wind", "gust", "mist", "alpine"],
+        "excluded_tags": ["sandstorm", "pollen", "sakura"],
+        "near_water_tags": ["frost", "mist", "snow", "cascade_mist"],
+        "density_weight": 0.18
+      },
+      "creature": {
+        "preferred_tags": ["frost", "alpine", "wolf", "bear", "mossback", "golem", "wyvern", "drake", "giant", "ironthorn", "elite", "apex"],
+        "excluded_tags": ["swamp", "coral"],
+        "density_weight": 1.25
+      },
+      "fauna": {
+        "preferred_tags": ["alpine_arid_nocturnal", "goat", "ibex", "deer", "fox", "eagle", "owl", "crow", "hare", "wolf", "terrestrial"],
+        "excluded_tags": ["crab", "frog", "tropical"],
+        "near_water_tags": ["trout", "fish", "duck", "otter"],
+        "density_weight": 1.05
+      },
+      "pet": {
+        "preferred_tags": ["husky", "frost_husky", "sled", "hound", "dog", "falcon", "mount", "companion"],
+        "excluded_tags": ["parrot"],
+        "density_weight": 1.05
+      },
+      "narrative": {
+        "preferred_tags": ["watchpost", "frontier", "mercenary", "expedition", "ruins", "beacon", "c8_commission", "narrative_event"],
+        "density_weight": 1.10
+      }
+    },
+    "arid_desert": {
+      "default_culture": "neutral_steppe_nomad_khanate",
+      "elevation_band_m": [15.0, 140.0],
+      "temperature_class": "hot",
+      "category_weights": {
+        "building": 0.9,
+        "complex": 0.95,
+        "furnishing": 0.9,
+        "prop": 1.05,
+        "dish_tableware": 1.0,
+        "relic": 1.35,
+        "flora": 0.85,
+        "biome_wonder": 1.45,
+        "weather_curtain": 1.3,
+        "creature": 1.3,
+        "fauna": 0.95,
+        "pet": 0.95,
+        "garment": 1.05,
+        "weapon_tool": 1.1,
+        "vessel": 0.7,
+        "narrative": 1.25
+      },
+      "flora": {
+        "preferred_tags": ["desert", "arid", "oasis", "cactus", "palm", "succulent", "scrub", "acacia", "dry", "canyon", "shrub", "briar"],
+        "excluded_tags": ["snow", "glacier", "winter", "blizzard", "underdark"],
+        "near_water_tags": ["oasis", "palm", "reed", "cattail", "willow"],
+        "steep_slope_tags": ["canyon", "scrub", "cactus", "pine", "outcrop"],
+        "density_weight": 0.48
+      },
+      "biome_wonder": {
+        "preferred_tags": ["desert", "oasis", "yardang", "mesa", "canyon", "arch", "windcarved", "ruin", "obelisk", "sandstone", "ancient_ruins"],
+        "excluded_tags": ["glacier", "snow", "coral", "underdark"],
+        "near_water_tags": ["oasis", "pool", "aqueduct", "cistern"],
+        "steep_slope_tags": ["mesa", "yardang", "canyon", "arch", "outcrop", "escarpment"],
+        "density_weight": 0.34
+      },
+      "weather_curtain": {
+        "preferred_tags": ["sandstorm", "dust", "heat", "arid", "desert", "sunlit", "gust", "amber", "volumetric"],
+        "excluded_tags": ["snow", "blizzard", "monsoon", "sakura"],
+        "near_water_tags": ["mist", "oasis", "sunlit"],
+        "density_weight": 0.18
+      },
+      "creature": {
+        "preferred_tags": ["redsand", "frilldrake", "drake", "scorpion", "lizardfolk", "goblin", "sand", "golem", "apex", "c11_mid_tier_beast"],
+        "excluded_tags": ["frost", "glacier", "aquatic"],
+        "density_weight": 1.30
+      },
+      "fauna": {
+        "preferred_tags": ["alpine_arid_nocturnal", "fox", "fennec", "lizard", "camel", "eagle", "hawk", "hare", "snake", "terrestrial"],
+        "excluded_tags": ["frog", "crab", "penguin"],
+        "near_water_tags": ["duck", "bird", "oasis", "fish"],
+        "density_weight": 0.95
+      },
+      "pet": {
+        "preferred_tags": ["camel", "horse", "mount", "hound", "cat", "falcon", "companion"],
+        "excluded_tags": ["frost_husky", "otter"],
+        "density_weight": 0.95
+      },
+      "narrative": {
+        "preferred_tags": ["caravan", "oasis", "ancient_ruins", "relic", "expedition", "lost_wayfarer", "biome_clue", "living_story"],
+        "density_weight": 1.25
+      }
+    },
+    "volcanic_ash": {
+      "default_culture": "commonwealth_copperanvil",
+      "elevation_band_m": [40.0, 220.0],
+      "temperature_class": "hot",
+      "category_weights": {
+        "building": 0.85,
+        "complex": 1.05,
+        "furnishing": 0.95,
+        "prop": 1.0,
+        "dish_tableware": 0.85,
+        "relic": 1.4,
+        "flora": 0.75,
+        "biome_wonder": 1.55,
+        "weather_curtain": 1.45,
+        "creature": 1.5,
+        "fauna": 0.75,
+        "pet": 0.7,
+        "garment": 1.0,
+        "weapon_tool": 1.35,
+        "vessel": 0.55,
+        "narrative": 1.2
+      },
+      "flora": {
+        "preferred_tags": ["ash", "ember", "charred", "cinder", "volcanic", "fern", "moss", "pine", "lichen", "autumn", "crimson", "briar"],
+        "excluded_tags": ["snow", "glacier", "coral", "water_lily"],
+        "near_water_tags": ["fern", "moss", "reed", "steam"],
+        "steep_slope_tags": ["charred", "pine", "lichen", "boulder", "outcrop"],
+        "density_weight": 0.42
+      },
+      "biome_wonder": {
+        "preferred_tags": ["volcanic", "basalt", "fumarole", "copperanvil", "caldera", "obsidian", "pillar", "slag", "geothermal", "crater", "outcrop"],
+        "excluded_tags": ["coral", "glacier", "meadow_flower"],
+        "near_water_tags": ["fumarole", "geothermal", "hot_spring", "steam", "pool"],
+        "steep_slope_tags": ["basalt", "pillar", "fumarole", "outcrop", "escarpment", "caldera"],
+        "density_weight": 0.38
+      },
+      "weather_curtain": {
+        "preferred_tags": ["ash", "ember", "cinder", "volcanic", "smoke", "steam", "storm", "tempest", "heat", "volumetric"],
+        "excluded_tags": ["sakura", "blizzard", "pollen"],
+        "near_water_tags": ["steam", "cascade_mist", "fog"],
+        "density_weight": 0.20
+      },
+      "creature": {
+        "preferred_tags": ["slag", "golem", "drake", "frilldrake", "dragon", "ember", "cinder", "magma", "construct", "apex", "endgame", "elite"],
+        "excluded_tags": ["frost", "aquatic"],
+        "density_weight": 1.50
+      },
+      "fauna": {
+        "preferred_tags": ["crow", "raven", "lizard", "salamander", "alpine_arid_nocturnal", "goat", "beetle", "terrestrial"],
+        "excluded_tags": ["frog", "duck", "sheep"],
+        "near_water_tags": ["salamander", "crab", "bird"],
+        "density_weight": 0.75
+      },
+      "pet": {
+        "preferred_tags": ["hound", "dog", "construct", "salamander", "companion", "mount"],
+        "excluded_tags": ["frost_husky", "otter"],
+        "density_weight": 0.70
+      },
+      "narrative": {
+        "preferred_tags": ["forge", "expedition", "delve", "deepwell", "boss", "relic", "c8_commission", "narrative_event"],
+        "density_weight": 1.20
+      }
+    },
+    "deepwell_subterranean": {
+      "default_culture": "commonwealth_copperanvil",
+      "elevation_band_m": [-180.0, 20.0],
+      "temperature_class": "subterranean",
+      "category_weights": {
+        "building": 0.85,
+        "complex": 1.3,
+        "furnishing": 1.0,
+        "prop": 1.2,
+        "dish_tableware": 0.85,
+        "relic": 1.55,
+        "flora": 1.05,
+        "biome_wonder": 1.6,
+        "weather_curtain": 1.2,
+        "creature": 1.55,
+        "fauna": 0.85,
+        "pet": 0.8,
+        "garment": 0.95,
+        "weapon_tool": 1.3,
+        "vessel": 0.5,
+        "narrative": 1.5
+      },
+      "flora": {
+        "preferred_tags": ["subterranean", "underdark", "fungi", "mushroom", "spore", "crystal", "moss", "fern", "orchid", "moonlight", "glow", "bioluminescent"],
+        "excluded_tags": ["sunlit", "sakura", "palm", "crop"],
+        "near_water_tags": ["moss", "fungi", "spore", "fern", "lotus"],
+        "steep_slope_tags": ["crystal", "fungi", "moss", "lichen"],
+        "density_weight": 0.48
+      },
+      "biome_wonder": {
+        "preferred_tags": ["subterranean", "c10_underdark", "deepwell", "heterogeneous_stratum", "crystal", "fungi", "cavern", "stalactite", "arch", "cistern", "enclave"],
+        "excluded_tags": ["sunlit_meadow", "coastal_coral"],
+        "near_water_tags": ["cistern", "pool", "waterfall", "aqueduct", "subterranean"],
+        "steep_slope_tags": ["stalactite", "crystal", "pillar", "basalt", "stratum"],
+        "density_weight": 0.37
+      },
+      "weather_curtain": {
+        "preferred_tags": ["spore", "mist", "fog", "cascade_mist", "glow", "dust", "subterranean", "c7_atmosphere_particle", "volumetric"],
+        "excluded_tags": ["sakura", "sunlit", "sandstorm"],
+        "near_water_tags": ["cascade_mist", "c7_water_flow", "mist", "fog"],
+        "density_weight": 0.15
+      },
+      "creature": {
+        "preferred_tags": ["subterranean", "deepwell", "slime", "goblin", "golem", "lizardfolk", "stalker", "spider", "drow", "underdark", "monster", "elite", "apex"],
+        "excluded_tags": ["sunlit_meadow"],
+        "density_weight": 1.55
+      },
+      "fauna": {
+        "preferred_tags": ["bat", "frog", "beetle", "fish", "crab", "owl", "rat", "salamander", "alpine_arid_nocturnal", "aquatic"],
+        "excluded_tags": ["horse", "sheep", "seagull"],
+        "near_water_tags": ["fish", "frog", "crab", "salamander"],
+        "density_weight": 0.85
+      },
+      "pet": {
+        "preferred_tags": ["cat", "dog", "hound", "owl", "slime", "companion", "truffle_and_chest_sniff"],
+        "excluded_tags": ["horse"],
+        "density_weight": 0.80
+      },
+      "narrative": {
+        "preferred_tags": ["deepwell_livelihood", "labyrinth_structures", "delver", "caravan", "trap", "clue", "guild_commission", "people_first_encounter"],
+        "density_weight": 1.50
+      }
+    },
+    "urban_capital": {
+      "default_culture": "kingdom_morningstar",
+      "elevation_band_m": [0.0, 185.0],
+      "temperature_class": "temperate",
+      "category_weights": {
+        "building": 1.6,
+        "complex": 1.5,
+        "furnishing": 1.5,
+        "prop": 1.5,
+        "dish_tableware": 1.4,
+        "relic": 1.25,
+        "flora": 0.9,
+        "biome_wonder": 0.85,
+        "weather_curtain": 1.0,
+        "creature": 0.45,
+        "fauna": 0.95,
+        "pet": 1.4,
+        "garment": 1.6,
+        "weapon_tool": 1.3,
+        "vessel": 1.2,
+        "narrative": 1.45
+      },
+      "flora": {
+        "preferred_tags": ["cherry", "oak", "ginkgo", "maple", "willow", "rose", "hydrangea", "planter", "apple", "shrub", "clover", "tree"],
+        "excluded_tags": ["underdark", "volcanic", "cactus"],
+        "near_water_tags": ["willow", "reed", "cattail", "hydrangea", "lotus"],
+        "steep_slope_tags": ["pine", "cypress", "ivy", "shrub"],
+        "density_weight": 0.65
+      },
+      "biome_wonder": {
+        "preferred_tags": ["fountain", "aqueduct", "shrine", "wayshrine", "arch", "monument", "colonnade", "plaza", "landmark", "ancient_ruins"],
+        "excluded_tags": ["volcanic_caldera", "underdark_abyss"],
+        "near_water_tags": ["fountain", "aqueduct", "pool", "tidal", "coral"],
+        "steep_slope_tags": ["escarpment", "arch", "colonnade", "pier"],
+        "density_weight": 0.20
+      },
+      "weather_curtain": {
+        "preferred_tags": ["sakura", "sunlit", "pollen", "rain", "mist", "cascade_mist", "coastal", "autumn", "canonical_12"],
+        "excluded_tags": ["lava", "sandstorm"],
+        "near_water_tags": ["cascade_mist", "c7_water_flow", "spray", "mist"],
+        "density_weight": 0.15
+      },
+      "creature": {
+        "preferred_tags": ["golem", "construct", "slime", "goblin", "wolf", "alley", "sewer"],
+        "excluded_tags": ["world_boss", "endgame_behemoth"],
+        "density_weight": 0.45
+      },
+      "fauna": {
+        "preferred_tags": ["dove", "pigeon", "sparrow", "crow", "swallow", "plaza_coast_wetland", "duck", "fish", "squirrel", "cat"],
+        "excluded_tags": ["wolf", "bear", "boar"],
+        "near_water_tags": ["duck", "fish", "gull", "crab", "otter"],
+        "density_weight": 0.95
+      },
+      "pet": {
+        "preferred_tags": ["cat", "hearth_cat", "mouser", "dog", "hound", "retriever", "shepherd", "otter", "companion", "slow_life"],
+        "excluded_tags": ["wild_apex"],
+        "density_weight": 1.40
+      },
+      "narrative": {
+        "preferred_tags": ["guild_commission", "c8_commission", "slow_life_charter", "people_first_encounter", "guild_crew", "living_story", "random_encounter"],
+        "density_weight": 1.45
+      }
+    }
+  },
+  "districts": {
+    "hydro_mill": {
+      "zone_id": "Zone C",
+      "biome": "urban_capital",
+      "default_culture": "commonwealth_copperanvil",
+      "default_room_kit": "smithy",
+      "dock_size": "small",
+      "arc_tag": "guild_commission",
+      "danger_tier": 0,
+      "time_of_day": "day",
+      "sample_role": "mill_overseer",
+      "elevation_m": 34.0,
+      "near_water": true,
+      "building": {
+        "preferred_tags": ["mill", "hydro", "workshop", "sawmill", "forge", "granary", "dry_hydraulic", "kinetic_mechanism", "port_hydro_megacity", "copperanvil", "premises", "leasable"],
+        "excluded_tags": ["palace", "cathedral", "ruined_hovel"],
+        "preferred_size_classes": ["medium", "large"],
+        "complex_threshold_area_m2": 320.0,
+        "density_weight": 1.3
+      },
+      "complex": {
+        "preferred_tags": ["dry_hydraulic", "port_hydro_megacity", "kinetic_mechanism", "mill", "aqueduct", "forge", "megacity_pilot_kit", "c9_estate_blueprint"],
+        "excluded_tags": ["underdark_abyss"],
+        "density_weight": 1.2
+      },
+      "category_weights": {
+        "building": 1.4, "complex": 1.3, "furnishing": 1.3, "prop": 1.3,
+        "dish_tableware": 0.9, "relic": 1.0, "flora": 0.9, "biome_wonder": 1.0,
+        "weather_curtain": 1.2, "creature": 0.2, "fauna": 0.9, "pet": 1.0,
+        "garment": 1.1, "weapon_tool": 1.3, "vessel": 0.8, "narrative": 1.1
+      }
+    },
+    "harbor": {
+      "zone_id": "Zone A",
+      "biome": "coastal_harbor",
+      "default_culture": "kingdom_greyharbor_south",
+      "default_room_kit": "dock",
+      "dock_size": "large",
+      "arc_tag": "harbor_trade",
+      "danger_tier": 0,
+      "time_of_day": "day",
+      "sample_role": "harbor_merchant",
+      "elevation_m": 2.0,
+      "near_water": true,
+      "building": {
+        "preferred_tags": ["harbor", "maritime", "wharf", "warehouse", "customs", "tavern", "port_hydro_megacity", "greyharbor", "boathouse", "leasable", "buildings_civic"],
+        "excluded_tags": ["alpine", "subterranean_enclave"],
+        "preferred_size_classes": ["medium", "large"],
+        "complex_threshold_area_m2": 360.0,
+        "density_weight": 1.25
+      },
+      "complex": {
+        "preferred_tags": ["port_hydro_megacity", "maritime", "wharf", "harbor", "dry_hydraulic", "megacity_pilot_kit", "megacity_pilot_landmark"],
+        "excluded_tags": ["alpine_fortress"],
+        "density_weight": 1.2
+      },
+      "category_weights": {
+        "building": 1.3, "complex": 1.2, "furnishing": 1.1, "prop": 1.4,
+        "dish_tableware": 1.2, "relic": 1.0, "flora": 0.7, "biome_wonder": 0.9,
+        "weather_curtain": 1.3, "creature": 0.2, "fauna": 1.1, "pet": 1.1,
+        "garment": 1.2, "weapon_tool": 1.0, "vessel": 2.0, "narrative": 1.3
+      }
+    },
+    "market": {
+      "zone_id": "Zone B",
+      "biome": "urban_capital",
+      "default_culture": "kingdom_greyharbor_south",
+      "default_room_kit": "tavern",
+      "dock_size": "medium",
+      "arc_tag": "slow_life",
+      "danger_tier": 0,
+      "time_of_day": "day",
+      "sample_role": "innkeeper",
+      "elevation_m": 12.0,
+      "near_water": false,
+      "building": {
+        "preferred_tags": ["market", "shop", "tavern", "inn", "bakery", "stall", "leasable", "premises", "urban", "port_hydro_megacity", "buildings_civic", "homeland"],
+        "excluded_tags": ["ruined_watchpost", "labyrinth_enclave"],
+        "preferred_size_classes": ["small", "medium"],
+        "complex_threshold_area_m2": 380.0,
+        "density_weight": 1.45
+      },
+      "complex": {
+        "preferred_tags": ["port_hydro_megacity", "plaza", "courtyard", "bazaar", "grand_capital", "c9_estate_blueprint", "megacity_pilot_kit"],
+        "excluded_tags": ["labyrinth_enclave"],
+        "density_weight": 1.0
+      },
+      "category_weights": {
+        "building": 1.5, "complex": 1.0, "furnishing": 1.5, "prop": 1.6,
+        "dish_tableware": 1.7, "relic": 1.1, "flora": 0.9, "biome_wonder": 0.7,
+        "weather_curtain": 0.9, "creature": 0.1, "fauna": 0.9, "pet": 1.4,
+        "garment": 1.6, "weapon_tool": 1.1, "vessel": 0.7, "narrative": 1.5
+      }
+    },
+    "guild": {
+      "zone_id": "Zone D",
+      "biome": "urban_capital",
+      "default_culture": "kingdom_morningstar",
+      "default_room_kit": "guild_hall",
+      "dock_size": "small",
+      "arc_tag": "guild_commission",
+      "danger_tier": 0,
+      "time_of_day": "day",
+      "sample_role": "guild_master",
+      "elevation_m": 42.0,
+      "near_water": false,
+      "building": {
+        "preferred_tags": ["guild", "workshop", "artisan", "smithy", "apothecary", "premises", "buildings_civic", "leasable", "port_hydro_megacity", "territory_kit"],
+        "excluded_tags": ["shanty", "hovel"],
+        "preferred_size_classes": ["medium", "large"],
+        "complex_threshold_area_m2": 320.0,
+        "density_weight": 1.4
+      },
+      "complex": {
+        "preferred_tags": ["guild", "buildings_civic", "port_hydro_megacity", "grand_capital", "megacity_pilot_landmark", "territory_kit", "c9_estate_blueprint"],
+        "excluded_tags": ["ruined_hovel"],
+        "density_weight": 1.35
+      },
+      "category_weights": {
+        "building": 1.4, "complex": 1.35, "furnishing": 1.5, "prop": 1.4,
+        "dish_tableware": 1.1, "relic": 1.4, "flora": 0.85, "biome_wonder": 0.8,
+        "weather_curtain": 0.9, "creature": 0.15, "fauna": 0.8, "pet": 1.2,
+        "garment": 1.4, "weapon_tool": 1.5, "vessel": 0.5, "narrative": 1.6
+      }
+    },
+    "inner_city": {
+      "zone_id": "Zone E",
+      "biome": "urban_capital",
+      "default_culture": "kingdom_morningstar",
+      "default_room_kit": "residence",
+      "dock_size": "small",
+      "arc_tag": "faction_conflict",
+      "danger_tier": 0,
+      "time_of_day": "dusk",
+      "sample_role": "noble",
+      "elevation_m": 78.0,
+      "near_water": false,
+      "building": {
+        "preferred_tags": ["residence", "manor", "courtyard", "estate", "buildings_civic", "kingdom_morningstar", "c9_estate_blueprint", "leasable", "grand_capital"],
+        "excluded_tags": ["shanty", "hovel", "slum"],
+        "preferred_size_classes": ["medium", "large"],
+        "complex_threshold_area_m2": 300.0,
+        "density_weight": 1.35
+      },
+      "complex": {
+        "preferred_tags": ["grand_capital", "c9_estate_blueprint", "courtyard", "buildings_civic", "port_hydro_megacity", "megacity_pilot_landmark"],
+        "excluded_tags": ["shanty"],
+        "density_weight": 1.3
+      },
+      "category_weights": {
+        "building": 1.45, "complex": 1.3, "furnishing": 1.5, "prop": 1.2,
+        "dish_tableware": 1.3, "relic": 1.4, "flora": 1.0, "biome_wonder": 0.8,
+        "weather_curtain": 0.95, "creature": 0.1, "fauna": 0.8, "pet": 1.3,
+        "garment": 1.5, "weapon_tool": 1.1, "vessel": 0.4, "narrative": 1.3
+      }
+    },
+    "citadel": {
+      "zone_id": "Zone F",
+      "biome": "urban_capital",
+      "default_culture": "kingdom_morningstar",
+      "default_room_kit": "shrine",
+      "dock_size": "airship",
+      "arc_tag": "main_story",
+      "danger_tier": 0,
+      "time_of_day": "dawn",
+      "sample_role": "town_guard",
+      "elevation_m": 136.0,
+      "near_water": false,
+      "building": {
+        "preferred_tags": ["citadel", "keep", "palace", "tower", "shrine", "cathedral", "grand_capital", "buildings_civic", "kingdom_morningstar", "megacity_pilot_landmark"],
+        "excluded_tags": ["shanty", "hovel", "rural", "barn"],
+        "preferred_size_classes": ["large", "monumental"],
+        "complex_threshold_area_m2": 240.0,
+        "density_weight": 1.25
+      },
+      "complex": {
+        "preferred_tags": ["grand_capital", "megacity_pilot_landmark", "buildings_civic", "port_hydro_megacity", "citadel", "acropolis", "monument"],
+        "excluded_tags": ["rural", "hovel"],
+        "density_weight": 1.75
+      },
+      "category_weights": {
+        "building": 1.25, "complex": 1.75, "furnishing": 1.3, "prop": 1.1,
+        "dish_tableware": 1.1, "relic": 1.7, "flora": 0.9, "biome_wonder": 1.0,
+        "weather_curtain": 1.1, "creature": 0.1, "fauna": 0.7, "pet": 1.0,
+        "garment": 1.5, "weapon_tool": 1.5, "vessel": 0.6, "narrative": 1.6
+      }
+    },
+    "rural_outskirts": {
+      "zone_id": "Zone W",
+      "biome": "emerald_forest",
+      "default_culture": "universal",
+      "default_room_kit": "residence",
+      "dock_size": "inland",
+      "arc_tag": "frontier_wilds",
+      "danger_tier": 1,
+      "time_of_day": "day",
+      "sample_role": "ranger",
+      "elevation_m": 36.0,
+      "near_water": false,
+      "building": {
+        "preferred_tags": ["rural", "buildings_rural", "homeland", "farmstead", "cottage", "stable", "windmill", "waystation", "inn", "ruin", "watchpost", "homestead"],
+        "excluded_tags": ["grand_capital", "acropolis", "citadel_keep"],
+        "preferred_size_classes": ["small", "medium"],
+        "complex_threshold_area_m2": 400.0,
+        "density_weight": 1.15
+      },
+      "complex": {
+        "preferred_tags": ["c9_estate_blueprint", "farmstead", "camp", "outpost", "territory_kit", "waystation", "enclave"],
+        "excluded_tags": ["grand_capital"],
+        "density_weight": 0.85
+      },
+      "category_weights": {
+        "building": 1.15, "complex": 0.85, "furnishing": 0.9, "prop": 1.2,
+        "dish_tableware": 0.9, "relic": 1.1, "flora": 1.5, "biome_wonder": 1.3,
+        "weather_curtain": 1.2, "creature": 1.0, "fauna": 1.4, "pet": 1.2,
+        "garment": 1.0, "weapon_tool": 1.2, "vessel": 0.7, "narrative": 1.35
+      }
+    }
+  },
+  "cultures": {
+    "kingdom_morningstar": {
+      "id_tokens": ["morningstar", "_ms_", "suncrest", "dawn", "royal"],
+      "tags": ["kingdom_morningstar", "morningstar", "polity_morningstar", "grand_capital"],
+      "default_race_id": "c2_rc_race_morningstar_human",
+      "preferred_garment_tags": ["kingdom_morningstar", "morningstar", "heraldic", "brocade", "plumed", "noble"],
+      "preferred_weapon_tags": ["morningstar", "longsword", "lance", "halberd", "dawn", "sword"],
+      "preferred_vessel_tags": ["morningstar", "royal", "brig", "galleon", "carriage"],
+      "preferred_building_tags": ["kingdom_morningstar", "morningstar", "buildings_civic", "grand_capital"],
+      "preferred_dish_tags": ["kingdom_morningstar", "banquet", "feast", "roast"]
+    },
+    "kingdom_greyharbor_south": {
+      "id_tokens": ["greyharbor", "_gh_", "freeport", "corsair", "harbor", "sea"],
+      "tags": ["kingdom_greyharbor_south", "greyharbor", "maritime", "freeport"],
+      "default_race_id": "c2_rc_race_rivervale_lightfoot_halfling",
+      "preferred_garment_tags": ["kingdom_greyharbor_south", "greyharbor", "corsair", "admiral", "tricorn", "sea_coat", "maritime"],
+      "preferred_weapon_tags": ["greyharbor", "cutlass", "buckler", "compass", "sabre", "harbor"],
+      "preferred_vessel_tags": ["greyharbor", "caravel", "brigantine", "galleon", "lateen", "maritime", "seafaring"],
+      "preferred_building_tags": ["kingdom_greyharbor_south", "greyharbor", "harbor", "maritime", "port_hydro_megacity"],
+      "preferred_dish_tags": ["kingdom_greyharbor_south", "seafood", "abalone", "fish", "spice"]
+    },
+    "commonwealth_copperanvil": {
+      "id_tokens": ["copperanvil", "_ca_", "dwarf", "dwarven", "deepforge", "forge", "anvil"],
+      "tags": ["commonwealth_copperanvil", "copperanvil", "polity_copperanvil", "workshop"],
+      "default_race_id": "c2_rc_race_copperanvil_shield_dwarf",
+      "preferred_garment_tags": ["commonwealth_copperanvil", "copperanvil", "runesmith", "forgecoat", "apron", "riveted", "workwear"],
+      "preferred_weapon_tags": ["copperanvil", "warhammer", "hammer", "axe", "anvil", "forge", "pickaxe"],
+      "preferred_vessel_tags": ["copperanvil", "ironclad", "paddlewheel", "orecart", "ferry"],
+      "preferred_building_tags": ["commonwealth_copperanvil", "copperanvil", "forge", "smithy", "dry_hydraulic", "subterranean"],
+      "preferred_dish_tags": ["commonwealth_copperanvil", "stew", "ale", "copperpot", "roast"]
+    },
+    "marches_ironthorn": {
+      "id_tokens": ["ironthorn", "_it_", "bastion", "frost", "rampart", "thorn"],
+      "tags": ["marches_ironthorn", "ironthorn", "polity_ironthorn", "frontier"],
+      "default_race_id": "c2_rc_race_ironthorn_half_orc",
+      "preferred_garment_tags": ["marches_ironthorn", "ironthorn", "windproof", "goggles", "fur", "mantle", "guard"],
+      "preferred_weapon_tags": ["ironthorn", "pavise", "shield", "greatsword", "axe", "halberd", "spear"],
+      "preferred_vessel_tags": ["ironthorn", "icebreaker", "longship", "armored"],
+      "preferred_building_tags": ["marches_ironthorn", "ironthorn", "bastion", "watchpost", "rampart"],
+      "preferred_dish_tags": ["marches_ironthorn", "stew", "hearty", "roast", "jerky"]
+    },
+    "concord_emerald_bough": {
+      "id_tokens": ["emeraldbough", "emerald", "_eb_", "bough", "sylvan", "willow", "heartwood"],
+      "tags": ["concord_emerald_bough", "emeraldbough", "polity_emeraldbough", "sylvan"],
+      "default_race_id": "c2_rc_race_wood_elf",
+      "preferred_garment_tags": ["concord_emerald_bough", "emerald", "moonveil", "leaf", "sylvan", "cloak"],
+      "preferred_weapon_tags": ["emeraldbough", "heartwood", "longbow", "bow", "harp", "staff", "willow"],
+      "preferred_vessel_tags": ["emeraldbough", "trimaran", "heartwood", "skiff", "rivercraft"],
+      "preferred_building_tags": ["concord_emerald_bough", "emerald", "sylvan", "homeland", "orchard"],
+      "preferred_dish_tags": ["concord_emerald_bough", "herb", "tea", "berry", "salad"]
+    },
+    "neutral_steppe_nomad_khanate": {
+      "id_tokens": ["steppe", "_sk_", "nomad", "khanate", "deel", "falcon", "cavalry"],
+      "tags": ["neutral_steppe_nomad_khanate", "steppe_nomad", "steppe", "caravan"],
+      "default_race_id": "c2_rc_race_steppe_nomad_human",
+      "preferred_garment_tags": ["neutral_steppe_nomad_khanate", "steppe", "deel", "nomad", "sable", "riding", "falconer"],
+      "preferred_weapon_tags": ["steppe", "recurve", "bow", "sabre", "spear", "lance"],
+      "preferred_vessel_tags": ["caravan", "land_carriage", "wagon", "cart", "ferry"],
+      "preferred_building_tags": ["steppe", "waystation", "camp", "stable", "rural"],
+      "preferred_dish_tags": ["steppe", "roast", "tea", "flatbread", "milk"]
+    },
+    "neutral_mistfen_apothecary_coven": {
+      "id_tokens": ["mistfen", "_mf_", "apothecary", "alchemy", "coven", "herb"],
+      "tags": ["neutral_mistfen_apothecary_coven", "mistfen", "apothecary", "alchemy"],
+      "default_race_id": "c2_rc_race_wood_elf",
+      "preferred_garment_tags": ["neutral_mistfen_apothecary_coven", "mistfen", "coven", "hood", "robe", "cloak", "mask"],
+      "preferred_weapon_tags": ["staff", "wand", "alchemy", "sickle", "dagger", "instrument"],
+      "preferred_vessel_tags": ["skiff", "ferry", "rivercraft", "boat"],
+      "preferred_building_tags": ["apothecary", "mistfen", "cottage", "workshop", "shrine"],
+      "preferred_dish_tags": ["mandrake", "stew", "herb", "tonic", "tea", "soup"]
+    },
+    "neutral_astral_monastic_order": {
+      "id_tokens": ["astral", "_am_", "monastic", "starlight", "celestial", "shrine"],
+      "tags": ["neutral_astral_monastic_order", "astral", "monastic", "sacred"],
+      "default_race_id": "c2_rc_race_astral_high_elf",
+      "preferred_garment_tags": ["neutral_astral_monastic_order", "astral", "starlight", "circlet", "robe", "shawl", "monastic"],
+      "preferred_weapon_tags": ["astral", "staff", "wand", "quarterstaff", "harp", "instrument"],
+      "preferred_vessel_tags": ["airship", "trimaran", "caravel", "ferry"],
+      "preferred_building_tags": ["astral", "shrine", "tower", "library", "sanctuary", "buildings_civic"],
+      "preferred_dish_tags": ["tea", "parfait", "fruit", "pastry", "banquet"]
+    },
+    "neutral_clockwork_relic_expedition": {
+      "id_tokens": ["clockwork", "_cr_", "gnome", "brass", "gear", "expedition", "hurdy"],
+      "tags": ["neutral_clockwork_relic_expedition", "clockwork", "expedition", "kinetic_mechanism"],
+      "default_race_id": "c2_rc_race_clockwork_rock_gnome",
+      "preferred_garment_tags": ["neutral_clockwork_relic_expedition", "clockwork", "monocle", "brass", "goggles", "satchel", "workwear"],
+      "preferred_weapon_tags": ["clockwork", "hurdy", "tool", "wrench", "hammer", "crossbow", "instrument"],
+      "preferred_vessel_tags": ["airship", "paddlewheel", "ironclad", "caravan", "expedition"],
+      "preferred_building_tags": ["clockwork", "workshop", "mill", "tower", "premises"],
+      "preferred_dish_tags": ["coffee", "tea", "stew", "pastry", "culinary"]
+    },
+    "universal": {
+      "id_tokens": ["homeland", "urban", "rural", "c10_", "c9_", "c8_"],
+      "tags": ["slow_life", "homeland", "urban", "culture", "cultures"],
+      "default_race_id": "c2_rc_race_morningstar_human",
+      "preferred_garment_tags": ["wardrobe", "c11_civilian", "workwear", "garment"],
+      "preferred_weapon_tags": ["weapon", "tool", "sword", "bow", "hammer"],
+      "preferred_vessel_tags": ["vessel", "ferry", "skiff", "caravel", "carriage"],
+      "preferred_building_tags": ["building", "leasable", "homeland", "premises"],
+      "preferred_dish_tags": ["culinary", "dish", "slow_life"]
+    }
+  },
+  "room_kits": {
+    "tavern": {
+      "category_weights": { "furnishing": 0.35, "prop": 0.25, "dish_tableware": 0.30, "relic": 0.10 },
+      "preferred_tags": ["tavern", "inn", "bar", "counter", "feast", "bench", "table", "cask", "ale", "wine", "culinary", "dish", "platter", "goblet", "stew", "lantern", "slow_life", "hearth"],
+      "excluded_tags": ["dungeon_trap", "tomb", "grave"],
+      "preferred_id_tokens": ["tavern", "inn", "bar", "feast", "ale", "wine", "dish", "stew", "goblet", "platter", "bench", "hearth"]
+    },
+    "smithy": {
+      "category_weights": { "furnishing": 0.42, "prop": 0.33, "dish_tableware": 0.05, "relic": 0.20 },
+      "preferred_tags": ["smithy", "forge", "anvil", "workbench_anvil", "bellows", "trough", "quench", "armory", "rack", "weapon", "iron", "copperanvil", "workshop", "tool", "crate", "trade_masterwork"],
+      "excluded_tags": ["parfait", "tea_ceremony", "bed"],
+      "preferred_id_tokens": ["anvil", "forge", "smithy", "bellows", "quench", "trough", "armory", "iron", "hammer", "brazier"]
+    },
+    "apothecary": {
+      "category_weights": { "furnishing": 0.35, "prop": 0.28, "dish_tableware": 0.12, "relic": 0.25 },
+      "preferred_tags": ["apothecary", "alchemy", "alchemical", "herb", "drawer", "cabinet", "shelf", "display_shelf", "bottle", "potion", "vial", "mandrake", "slime", "relic", "workshop", "mistfen"],
+      "excluded_tags": ["siege", "cannon", "anchor"],
+      "preferred_id_tokens": ["apothecary", "alchem", "herb", "potion", "vial", "mandrake", "cabinet", "drawer", "core", "tonic"]
+    },
+    "bakery": {
+      "category_weights": { "furnishing": 0.30, "prop": 0.22, "dish_tableware": 0.42, "relic": 0.06 },
+      "preferred_tags": ["bakery", "bread", "flour", "grain", "hearth", "oven", "counter", "culinary", "dish", "pastry", "tea", "flatbread", "soup", "slow_life", "kitchen", "hamper"],
+      "excluded_tags": ["dungeon_trap", "armory", "weapon_rack"],
+      "preferred_id_tokens": ["bread", "bakery", "grain", "flour", "counter", "dish", "flatbread", "tea", "cake", "pie", "hearth"]
+    },
+    "guild_hall": {
+      "category_weights": { "furnishing": 0.36, "prop": 0.26, "dish_tableware": 0.12, "relic": 0.26 },
+      "preferred_tags": ["guild", "bounty", "notice", "display_shelf", "counter", "abacus", "tapestry", "heraldic", "banner", "armory", "map", "compass", "astrolabe", "relic", "collectible", "velvet_pedestal", "trade_masterwork"],
+      "excluded_tags": ["shanty", "trash"],
+      "preferred_id_tokens": ["guild", "bounty", "abacus", "tapestry", "heraldic", "compass", "astrolabe", "shelf", "trophy", "scroll", "desk"]
+    },
+    "shrine": {
+      "category_weights": { "furnishing": 0.28, "prop": 0.22, "dish_tableware": 0.10, "relic": 0.40 },
+      "preferred_tags": ["shrine", "altar", "sacred", "brazier", "lantern", "relic", "velvet_pedestal", "astral", "sundial", "incense", "offering", "monastic", "statue", "collectible"],
+      "excluded_tags": ["ordnance", "cargo_pallet", "fish_rack"],
+      "preferred_id_tokens": ["shrine", "altar", "brazier", "sundial", "relic", "astrolabe", "lantern", "sacred", "pedestal", "chalice"]
+    },
+    "residence": {
+      "category_weights": { "furnishing": 0.42, "prop": 0.24, "dish_tableware": 0.20, "relic": 0.14 },
+      "preferred_tags": ["residence", "homestead", "home", "vanity", "washbasin", "mirror", "bed", "chair", "table", "tea", "planter", "hearth", "decor", "slow_life", "storage_chest", "collectible"],
+      "excluded_tags": ["siege", "dock_hoist", "dungeon_trap"],
+      "preferred_id_tokens": ["home", "vanity", "washbasin", "chair", "table", "tea", "bed", "chest", "lamp", "planter", "hearth"]
+    },
+    "warehouse": {
+      "category_weights": { "furnishing": 0.26, "prop": 0.50, "dish_tableware": 0.10, "relic": 0.14 },
+      "preferred_tags": ["warehouse", "storage_chest", "crate", "barrel", "cask", "pallet", "grain", "sack", "cargo", "shelf", "rack", "ladder", "portable_item", "ordnance", "cart"],
+      "excluded_tags": ["vanity", "parfait", "bed"],
+      "preferred_id_tokens": ["crate", "barrel", "cask", "pallet", "sack", "cargo", "chest", "rack", "shelf", "ladder", "bin"]
+    },
+    "dock": {
+      "category_weights": { "furnishing": 0.22, "prop": 0.48, "dish_tableware": 0.15, "relic": 0.15 },
+      "preferred_tags": ["dock", "harbor", "maritime", "quay", "bollard", "mooring", "rope", "net", "anchor", "crate", "barrel", "fish", "crab", "hoist", "spyglass", "compass", "astrolabe", "salt"],
+      "excluded_tags": ["bed", "oven", "haystack"],
+      "preferred_id_tokens": ["dock", "quay", "mooring", "rope", "net", "anchor", "fish", "crab", "crate", "barrel", "spyglass", "compass", "hoist"]
+    }
+  },
+  "npc_loadout_rules": {
+    "core_slots": ["upper_outfit", "lower_outfit", "footwear_shoes"],
+    "optional_slots": ["cloak_backpiece", "headwear_hat", "waist_ornament", "face_accessory", "hair"],
+    "chancellor_restricted_ids": [
+      "c3_ms_garment_suncrest_chancellor_surcoat"
+    ],
+    "chancellor_allowed_roles": [
+      "guild_master",
+      "chancellor",
+      "royal_chancellor"
+    ],
+    "roles": {
+      "blacksmith": {
+        "required_optional_slots": ["waist_ornament"],
+        "garment_tags": ["runesmith", "apron", "forgecoat", "workwear", "copperanvil", "leather", "riveted"],
+        "weapon_tags": ["hammer", "warhammer", "smith", "tool", "copperanvil", "anvil"],
+        "offhand_tags": ["tongs", "tool", "buckler"]
+      },
+      "mill_overseer": {
+        "required_optional_slots": ["face_accessory", "waist_ornament"],
+        "garment_tags": ["forgecoat", "workwear", "clockwork", "monocle", "brass", "apron"],
+        "weapon_tags": ["tool", "hammer", "wrench", "staff", "clockwork"],
+        "offhand_tags": ["tool"]
+      },
+      "harbor_merchant": {
+        "required_optional_slots": ["headwear_hat", "cloak_backpiece"],
+        "garment_tags": ["corsair", "admiral", "sea_coat", "tricorn", "greyharbor", "maritime", "merchant"],
+        "weapon_tags": ["cutlass", "greyharbor", "dagger", "tool", "compass"],
+        "offhand_tags": ["buckler", "compass"]
+      },
+      "guild_master": {
+        "required_optional_slots": ["cloak_backpiece", "waist_ornament", "headwear_hat"],
+        "garment_tags": ["brocade", "doublet", "chancellor", "surcoat", "morningstar", "noble", "heraldic"],
+        "weapon_tags": ["longsword", "staff", "morningstar", "ceremonial", "sword"],
+        "offhand_tags": []
+      },
+      "chancellor": {
+        "required_optional_slots": ["cloak_backpiece", "waist_ornament", "headwear_hat"],
+        "garment_tags": ["chancellor", "surcoat", "brocade", "morningstar", "noble"],
+        "weapon_tags": ["staff", "longsword", "morningstar"],
+        "offhand_tags": []
+      },
+      "town_guard": {
+        "required_optional_slots": ["cloak_backpiece", "headwear_hat", "waist_ornament"],
+        "garment_tags": ["guard", "halfcape", "heraldic", "armor", "pauldron", "ironthorn", "morningstar"],
+        "weapon_tags": ["longsword", "sword", "halberd", "spear", "polearm", "morningstar"],
+        "offhand_tags": ["shield", "pavise", "buckler"]
+      },
+      "adventurer": {
+        "required_optional_slots": ["cloak_backpiece", "waist_ornament"],
+        "garment_tags": ["traveler", "cloak", "leather", "monster_forged", "belt", "wardrobe"],
+        "weapon_tags": ["sword", "longsword", "greatsword", "axe", "bow", "monster_forged"],
+        "offhand_tags": ["buckler", "dagger"]
+      },
+      "ranger": {
+        "required_optional_slots": ["cloak_backpiece", "headwear_hat"],
+        "garment_tags": ["ranger", "falconer", "cloak", "hood", "emerald", "steppe", "riding"],
+        "weapon_tags": ["bow", "longbow", "recurve", "emeraldbough", "steppe"],
+        "offhand_tags": ["dagger"]
+      },
+      "scholar": {
+        "required_optional_slots": ["face_accessory", "cloak_backpiece"],
+        "garment_tags": ["scholar", "robe", "monocle", "circlet", "astral", "clockwork", "brocade"],
+        "weapon_tags": ["staff", "wand", "instrument", "harp", "hurdy"],
+        "offhand_tags": []
+      },
+      "mage": {
+        "required_optional_slots": ["cloak_backpiece", "headwear_hat"],
+        "garment_tags": ["astral", "starlight", "robe", "cloak", "circlet", "moonveil", "mistfen"],
+        "weapon_tags": ["staff", "wand", "astral", "arcane", "magic"],
+        "offhand_tags": []
+      },
+      "innkeeper": {
+        "required_optional_slots": ["waist_ornament"],
+        "garment_tags": ["apron", "c11_civilian", "workwear", "tunic", "wardrobe"],
+        "weapon_tags": ["tool", "instrument", "dagger"],
+        "offhand_tags": []
+      },
+      "farmer": {
+        "required_optional_slots": ["headwear_hat"],
+        "garment_tags": ["c11_civilian", "workwear", "straw", "herder", "tunic", "wardrobe"],
+        "weapon_tags": ["tool", "sickle", "axe", "staff"],
+        "offhand_tags": []
+      },
+      "noble": {
+        "required_optional_slots": ["cloak_backpiece", "headwear_hat", "waist_ornament"],
+        "garment_tags": ["brocade", "doublet", "plumed", "beret", "sable", "circlet", "morningstar"],
+        "weapon_tags": ["longsword", "rapier", "harp", "instrument"],
+        "offhand_tags": []
+      },
+      "bard": {
+        "required_optional_slots": ["headwear_hat", "cloak_backpiece"],
+        "garment_tags": ["plumed", "beret", "scarf_sash", "brocade", "c11_civilian"],
+        "weapon_tags": ["instrument", "musical_instrument", "harp", "hurdy", "lute"],
+        "offhand_tags": []
+      },
+      "citizen": {
+        "required_optional_slots": ["waist_ornament"],
+        "garment_tags": ["c11_civilian", "wardrobe", "workwear", "tunic", "scarf_sash"],
+        "weapon_tags": ["tool", "instrument", "staff", "dagger"],
+        "offhand_tags": []
+      }
+    },
+    "races": {
+      "race_morningstar_human": { "culture": "kingdom_morningstar", "tags": ["morningstar", "human"] },
+      "c2_rc_race_morningstar_human": { "culture": "kingdom_morningstar", "tags": ["morningstar", "human"] },
+      "race_shield_dwarf": { "culture": "commonwealth_copperanvil", "tags": ["copperanvil", "dwarf"] },
+      "c2_rc_race_copperanvil_shield_dwarf": { "culture": "commonwealth_copperanvil", "tags": ["copperanvil", "dwarf"] },
+      "race_clockwork_gnome": { "culture": "neutral_clockwork_relic_expedition", "tags": ["clockwork", "gnome"] },
+      "c2_rc_race_clockwork_rock_gnome": { "culture": "neutral_clockwork_relic_expedition", "tags": ["clockwork", "gnome"] },
+      "race_rivervale_halfling": { "culture": "kingdom_greyharbor_south", "tags": ["greyharbor", "halfling"] },
+      "c2_rc_race_rivervale_lightfoot_halfling": { "culture": "kingdom_greyharbor_south", "tags": ["greyharbor", "halfling"] },
+      "race_ironthorn_half_orc": { "culture": "marches_ironthorn", "tags": ["ironthorn", "half_orc"] },
+      "c2_rc_race_ironthorn_half_orc": { "culture": "marches_ironthorn", "tags": ["ironthorn", "half_orc"] },
+      "race_dawn_aasimar": { "culture": "neutral_astral_monastic_order", "tags": ["astral", "dawn", "morningstar"] },
+      "c2_rc_race_dawn_aasimar": { "culture": "neutral_astral_monastic_order", "tags": ["astral", "dawn", "morningstar"] },
+      "c2_rc_race_steppe_nomad_human": { "culture": "neutral_steppe_nomad_khanate", "tags": ["steppe", "nomad"] },
+      "c2_rc_race_wood_elf": { "culture": "concord_emerald_bough", "tags": ["emeraldbough", "sylvan"] },
+      "c2_rc_race_astral_high_elf": { "culture": "neutral_astral_monastic_order", "tags": ["astral", "starlight"] },
+      "c2_rc_race_underdark_drow": { "culture": "neutral_mistfen_apothecary_coven", "tags": ["underdark", "moonveil"] }
+    }
+  },
+  "dock_sizes": {
+    "small": {
+      "length_range_m": [2.0, 14.0],
+      "preferred_tags": ["oar_skiff", "skiff", "ferry", "rivercraft", "canoe", "dinghy", "boat", "small"],
+      "excluded_tags": ["land_carriage", "caravan", "galleon", "airship", "wagon", "cart"],
+      "density_weight": 1.0
+    },
+    "medium": {
+      "length_range_m": [10.0, 26.0],
+      "preferred_tags": ["caravel", "cog", "trimaran", "single_mast_lateen", "merchant", "rivercraft", "maritime", "vessel"],
+      "excluded_tags": ["land_carriage", "caravan", "wagon", "cart", "airship"],
+      "density_weight": 1.0
+    },
+    "large": {
+      "length_range_m": [20.0, 60.0],
+      "preferred_tags": ["galleon", "brigantine", "brig", "twin_mast_square_brig", "ironclad", "longship", "seafaring", "maritime", "flagship"],
+      "excluded_tags": ["land_carriage", "caravan", "wagon", "cart", "oar_skiff"],
+      "density_weight": 1.0
+    },
+    "airship": {
+      "length_range_m": [16.0, 65.0],
+      "preferred_tags": ["airship", "skyship", "dirigible", "clockwork", "galleon"],
+      "excluded_tags": ["oar_skiff", "land_carriage"],
+      "density_weight": 1.0
+    },
+    "inland": {
+      "length_range_m": [2.0, 16.0],
+      "preferred_tags": ["land_carriage", "caravan", "wagon", "cart", "ferry", "skiff", "orecart", "gig"],
+      "excluded_tags": ["galleon", "ironclad"],
+      "density_weight": 1.0
+    }
+  },
+  "narrative_arcs": {
+    "main_story": {
+      "preferred_tags": ["narrative_event", "living_story", "guild_commission", "ancient", "crown", "royal", "people_first_encounter", "multi_solution"],
+      "density_weight": 1.2
+    },
+    "guild_commission": {
+      "preferred_tags": ["guild_commission", "c8_commission", "guild_crew", "bounty", "notice", "people_first_encounter"],
+      "density_weight": 1.3
+    },
+    "deepwell_delve": {
+      "preferred_tags": ["deepwell_livelihood", "labyrinth_structures", "delver", "subterranean", "expedition", "trap", "clue"],
+      "density_weight": 1.3
+    },
+    "frontier_wilds": {
+      "preferred_tags": ["random_encounter", "wayfarer", "wolf", "mercenary", "camp", "frontier", "biome_clue", "hound"],
+      "density_weight": 1.25
+    },
+    "harbor_trade": {
+      "preferred_tags": ["maritime", "harbor", "smuggler", "merchant", "hawker", "customs", "trade", "c8_commission", "people_first_encounter"],
+      "density_weight": 1.2
+    },
+    "slow_life": {
+      "preferred_tags": ["slow_life_charter", "slow_life", "family", "apprentice", "people_first_encounter", "homestead", "festival"],
+      "density_weight": 1.2
+    },
+    "faction_conflict": {
+      "preferred_tags": ["faction", "mercenary", "guard", "multi_solution", "guild_crew", "narrative_event", "c8_commission"],
+      "density_weight": 1.15
+    },
+    "ancient_relic": {
+      "preferred_tags": ["relic", "ruins", "shrine", "biome_clue", "expedition", "zone_atlas", "living_story"],
+      "density_weight": 1.2
+    },
+    "any": {
+      "preferred_tags": ["narrative", "random_encounter", "people_first_encounter", "guild_commission", "deepwell_livelihood"],
+      "density_weight": 1.0
+    }
+  }
+}

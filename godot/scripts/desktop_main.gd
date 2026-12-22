@@ -31,6 +31,7 @@ var _mounted_game: Node = null
 var _mounted_city: Node = null
 var _mounted_launch_menu: Node = null
 var _mounted_world: Node = null
+var _live_controls: SeedDesktopLiveControls = null
 var _last_boot_report: Dictionary = {}
 var _interactive_booted: bool = false
 var _visual_capture: SeedNativeVisualCapture = null
@@ -78,6 +79,7 @@ func _process(_delta: float) -> void:
 
 func _exit_tree() -> void:
 	cancel_visual_tour()
+	_detach_and_free_live_controls(true)
 	_disconnect_launch_menu_signals()
 	_disconnect_world_signals()
 
@@ -285,6 +287,7 @@ func get_boot_report() -> Dictionary:
 	report["interactive_booted"] = _interactive_booted
 	report["launch_menu_mounted"] = (_mounted_launch_menu != null and is_instance_valid(_mounted_launch_menu))
 	report["seed_world_mounted"] = (_mounted_world != null and is_instance_valid(_mounted_world))
+	report["live_controls_attached"] = (_live_controls != null and is_instance_valid(_live_controls))
 	report["legacy_game_mounted"] = (_mounted_game != null and is_instance_valid(_mounted_game))
 	report["capital_slice_mounted"] = (_mounted_city != null and is_instance_valid(_mounted_city))
 	report["visual_tour_active"] = (_visual_capture != null and _visual_capture.is_active())
@@ -315,6 +318,7 @@ func boot_interactive(opts: Dictionary = {}) -> Dictionary:
 			"world_seed": tour_seed,
 			"world_seed_id": tour_seed_id,
 			"generator_version": tour_gen_ver,
+			"visual_tour_mode": true,
 		})
 		if not bool(world_res_tour.get("ok", false)):
 			return {
@@ -438,11 +442,13 @@ func mount_seed_world(opts: Dictionary = {}) -> Dictionary:
 		add_child(inst)
 	_mounted_world = inst
 	_connect_world_signals()
+	_attach_live_controls_for_world(inst, bool(opts.get("visual_tour_mode", false)))
 	return {"ok": true, "scene": SEED_WORLD_SCENE_PATH, "quality_tier": active_quality_tier}
 
 
 func unmount_seed_world(immediate: bool = false) -> void:
 	cancel_visual_tour()
+	_detach_and_free_live_controls(immediate)
 	_disconnect_world_signals()
 	var world: Node = _mounted_world
 	_mounted_world = null
@@ -463,6 +469,38 @@ func get_mounted_seed_world() -> Node:
 	return null
 
 
+func get_live_controls() -> SeedDesktopLiveControls:
+	if _live_controls != null and is_instance_valid(_live_controls):
+		return _live_controls
+	return null
+
+
+func _attach_live_controls_for_world(world_inst: Node, visual_tour_mode: bool = false) -> void:
+	_detach_and_free_live_controls(true)
+	if world_inst == null or not is_instance_valid(world_inst):
+		return
+	var ctrl := SeedDesktopLiveControls.new()
+	ctrl.name = "SeedDesktopLiveControls"
+	# Add as last child of DesktopMain so reverse-tree _input handles F1/F6/F7/F8 cleanly first.
+	add_child(ctrl)
+	ctrl.set_visual_tour_active(visual_tour_mode)
+	ctrl.attach_world(world_inst)
+	_live_controls = ctrl
+
+
+func _detach_and_free_live_controls(immediate: bool = false) -> void:
+	var ctrl: SeedDesktopLiveControls = _live_controls
+	_live_controls = null
+	if ctrl != null and is_instance_valid(ctrl):
+		ctrl.cleanup()
+		if ctrl.get_parent() != null:
+			ctrl.get_parent().remove_child(ctrl)
+		if immediate:
+			ctrl.free()
+		else:
+			ctrl.queue_free()
+
+
 func set_quality_tier(tier: String) -> String:
 	active_quality_tier = _normalize_tier(tier)
 	var qp: Node = get_node_or_null("QualityPolicy")
@@ -475,6 +513,8 @@ func set_quality_tier(tier: String) -> String:
 		_mounted_launch_menu.call("set_quality_tier", active_quality_tier)
 	if _mounted_world != null and is_instance_valid(_mounted_world) and _mounted_world.has_method("set_quality_tier"):
 		_mounted_world.call("set_quality_tier", active_quality_tier)
+	if _live_controls != null and is_instance_valid(_live_controls):
+		_live_controls.sync_quality_tier(active_quality_tier)
 	return active_quality_tier
 
 
@@ -655,6 +695,8 @@ func _on_world_quality_changed(tier: String) -> void:
 	var qp: Node = get_node_or_null("QualityPolicy")
 	if qp != null and qp.has_method("select"):
 		qp.call("select", {"p95_frame_ms": 14.0}, _detect_gpu_backend(), _policy_tier_name(active_quality_tier))
+	if _live_controls != null and is_instance_valid(_live_controls):
+		_live_controls.sync_quality_tier(active_quality_tier)
 
 
 # ============================================================================
@@ -722,6 +764,8 @@ func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
 		}
 
 	_visual_capture = cap
+	if _live_controls != null and is_instance_valid(_live_controls):
+		_live_controls.set_visual_tour_active(true)
 	set_process(true)
 	return {
 		"ok": true,
@@ -740,6 +784,8 @@ func cancel_visual_tour() -> void:
 		_last_visual_tour_receipt = _visual_capture.build_receipt()
 		_visual_capture = null
 	_visual_tour_quit_on_done = false
+	if _live_controls != null and is_instance_valid(_live_controls):
+		_live_controls.set_visual_tour_active(false)
 
 
 func get_visual_tour_status() -> Dictionary:
@@ -778,6 +824,8 @@ func _finish_visual_tour(step: Dictionary) -> void:
 		rec = _visual_capture.build_receipt()
 	_last_visual_tour_receipt = rec.duplicate(true)
 	_visual_capture = null
+	if _live_controls != null and is_instance_valid(_live_controls):
+		_live_controls.set_visual_tour_active(false)
 
 	var services: Node = get_node_or_null("DesktopServices")
 	if services != null and services.has_method("record_diagnostic_event"):

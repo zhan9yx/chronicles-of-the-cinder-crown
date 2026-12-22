@@ -7,7 +7,43 @@ extends RefCounted
 ## hydraulic/atomic/kinetic sidecars, CreatureAnimator, and WearableFitter.
 
 const DEFAULT_CATALOG_MANIFEST_PATH: String = "res://assets/catalog/catalog_manifest.json"
+const DEFAULT_FULL_CATALOG_REGISTRY_PATH: String = "res://data/full_catalog_registry.json"
 const VOXEL_ATLAS_SHADER_PATH: String = "res://shaders/voxel_atlas.gdshader"
+
+const QUALITY_TIER_LRU_BUDGETS: Dictionary = {
+	"Low": 128,
+	"Medium": 256,
+	"High": 512,
+	"Ultra": 1024,
+}
+
+const SIZE_CLASS_RANK: Dictionary = {
+	"tiny": 0,
+	"small": 1,
+	"medium": 2,
+	"large": 3,
+	"huge": 4,
+	"colossal": 5,
+}
+
+const CATEGORY_AFFINITY_GROUPS: Dictionary = {
+	"building": ["building", "complex", "furnishing"],
+	"complex": ["complex", "building", "furnishing"],
+	"furnishing": ["furnishing", "prop", "dish_tableware", "relic", "building"],
+	"prop": ["prop", "furnishing", "relic", "dish_tableware", "weapon_tool", "building"],
+	"dish_tableware": ["dish_tableware", "prop", "furnishing", "relic"],
+	"relic": ["relic", "prop", "weapon_tool", "furnishing"],
+	"flora": ["flora", "biome_wonder", "building", "complex", "furnishing"],
+	"biome_wonder": ["biome_wonder", "flora", "building", "complex"],
+	"weather_curtain": ["weather_curtain", "biome_wonder", "flora", "building"],
+	"creature": ["creature", "fauna", "pet"],
+	"fauna": ["fauna", "creature", "pet"],
+	"pet": ["pet", "fauna", "creature"],
+	"garment": ["garment", "weapon_tool", "furnishing", "creature"],
+	"weapon_tool": ["weapon_tool", "relic", "prop", "furnishing"],
+	"vessel": ["vessel", "complex", "building", "furnishing"],
+	"narrative": ["narrative", "prop", "relic", "furnishing", "building"],
+}
 
 const SEARCH_SOURCES: Array = [
 	{"source": "catalog", "dir": "res://assets/catalog"},
@@ -23,6 +59,18 @@ var _asset_reader: SeedAssetReader = SeedAssetReader.new()
 var _catalog_manifest_path: String = DEFAULT_CATALOG_MANIFEST_PATH
 var _catalog_manifest: Dictionary = {}
 var _manifest_loaded: bool = false
+var _full_registry_path: String = DEFAULT_FULL_CATALOG_REGISTRY_PATH
+var _full_registry: Dictionary = {}
+var _full_registry_loaded: bool = false
+var _baked_index: Dictionary = {}
+var _baked_index_built: bool = false
+var _lru_capacity: int = 512
+var _lru_order: Array[String] = []
+var _lru_scene_cache: Dictionary = {}
+var _cache_hits: int = 0
+var _cache_misses: int = 0
+var _evictions: int = 0
+var _fallback_resolves: int = 0
 var _meta_cache: Dictionary = {}
 var _glb_bytes_cache: Dictionary = {}
 var _packed_scene_cache: Dictionary = {}
@@ -180,13 +228,204 @@ static func _join_res_path(base_dir: String, rel_or_abs: String) -> String:
 	return base_dir.path_join(rel_or_abs)
 
 
+static func load_full_catalog_registry(path: String = DEFAULT_FULL_CATALOG_REGISTRY_PATH) -> Dictionary:
+	var clean_path: String = path.strip_edges()
+	if clean_path.is_empty():
+		clean_path = DEFAULT_FULL_CATALOG_REGISTRY_PATH
+
+	var read_path: String = clean_path
+	if not FileAccess.file_exists(read_path):
+		var abs_path: String = ProjectSettings.globalize_path(clean_path)
+		if FileAccess.file_exists(abs_path):
+			read_path = abs_path
+		else:
+			return {
+				"ok": false,
+				"path": clean_path,
+				"entries": [],
+				"by_id": {},
+				"by_category": {},
+				"categories": [],
+				"count": 0,
+				"pack_count": 0,
+				"content_sha256": "",
+				"reason": "registry_not_found",
+			}
+
+	var raw_text: String = FileAccess.get_file_as_string(read_path)
+	if raw_text.strip_edges().is_empty():
+		return {
+			"ok": false,
+			"path": clean_path,
+			"entries": [],
+			"by_id": {},
+			"by_category": {},
+			"categories": [],
+			"count": 0,
+			"pack_count": 0,
+			"content_sha256": "",
+			"reason": "registry_empty",
+		}
+
+	var parsed: Variant = JSON.parse_string(raw_text)
+	if not (parsed is Dictionary):
+		return {
+			"ok": false,
+			"path": clean_path,
+			"entries": [],
+			"by_id": {},
+			"by_category": {},
+			"categories": [],
+			"count": 0,
+			"pack_count": 0,
+			"content_sha256": "",
+			"reason": "registry_invalid_json",
+		}
+
+	var reg_dict: Dictionary = parsed as Dictionary
+	var raw_entries: Variant = reg_dict.get("entries", [])
+	var entries: Array = []
+	var by_id: Dictionary = {}
+	var by_category: Dictionary = {}
+
+	if raw_entries is Array:
+		for item: Variant in (raw_entries as Array):
+			if not (item is Dictionary):
+				continue
+			var d: Dictionary = item as Dictionary
+			var eid: String = _first_non_empty_str(d, ["id", "entryId", "entry_id"])
+			if eid.is_empty():
+				continue
+			var cat: String = _first_non_empty_str(d, ["category"], "unknown").to_lower()
+			entries.append(d)
+			by_id[eid] = d
+			if not by_category.has(cat):
+				by_category[cat] = []
+			(by_category[cat] as Array).append(eid)
+
+	var categories: Array[String] = []
+	for k_raw: Variant in by_category.keys():
+		categories.append(str(k_raw))
+	categories.sort()
+
+	return {
+		"ok": true,
+		"path": clean_path,
+		"entries": entries,
+		"by_id": by_id,
+		"by_category": by_category,
+		"categories": categories,
+		"count": by_id.size(),
+		"pack_count": int(reg_dict.get("packCount", 0)),
+		"content_sha256": str(reg_dict.get("contentSha256", "")),
+		"reason": "",
+	}
+
+
 func set_catalog_manifest_path(path: String) -> Dictionary:
 	_catalog_manifest_path = path.strip_edges()
 	if _catalog_manifest_path.is_empty():
 		_catalog_manifest_path = DEFAULT_CATALOG_MANIFEST_PATH
 	_catalog_manifest = load_catalog_manifest(_catalog_manifest_path)
 	_manifest_loaded = true
+	_baked_index.clear()
+	_baked_index_built = false
 	return _catalog_manifest
+
+
+func set_full_catalog_registry_path(path: String) -> Dictionary:
+	_full_registry_path = path.strip_edges()
+	if _full_registry_path.is_empty():
+		_full_registry_path = DEFAULT_FULL_CATALOG_REGISTRY_PATH
+	_full_registry = load_full_catalog_registry(_full_registry_path)
+	_full_registry_loaded = true
+	_baked_index.clear()
+	_baked_index_built = false
+	return _full_registry
+
+
+func _ensure_manifests_and_registry_loaded() -> void:
+	if not _manifest_loaded:
+		_catalog_manifest = load_catalog_manifest(_catalog_manifest_path)
+		_manifest_loaded = true
+	if not _full_registry_loaded:
+		_full_registry = load_full_catalog_registry(_full_registry_path)
+		_full_registry_loaded = true
+	if not _baked_index_built:
+		_rebuild_baked_index()
+
+
+func get_full_catalog_registry() -> Dictionary:
+	_ensure_manifests_and_registry_loaded()
+	return _full_registry
+
+
+func get_registry_entry(entry_id: String) -> Dictionary:
+	var clean_id: String = entry_id.strip_edges()
+	if clean_id.is_empty():
+		return {}
+	_ensure_manifests_and_registry_loaded()
+	var by_id: Dictionary = _full_registry.get("by_id", {}) as Dictionary
+	if by_id.has(clean_id):
+		return (by_id[clean_id] as Dictionary).duplicate(true)
+	return {}
+
+
+func has_registry_entry(entry_id: String) -> bool:
+	var clean_id: String = entry_id.strip_edges()
+	if clean_id.is_empty():
+		return false
+	_ensure_manifests_and_registry_loaded()
+	var by_id: Dictionary = _full_registry.get("by_id", {}) as Dictionary
+	return by_id.has(clean_id)
+
+
+func refresh_baked_index() -> int:
+	_ensure_manifests_and_registry_loaded()
+	_rebuild_baked_index()
+	return _baked_index.size()
+
+
+func set_lru_capacity(cap: int) -> int:
+	_lru_capacity = maxi(1, cap)
+	_enforce_lru_budget()
+	return _lru_capacity
+
+
+func get_lru_capacity() -> int:
+	return _lru_capacity
+
+
+func set_quality_tier(tier: String) -> int:
+	var clean: String = tier.strip_edges().to_lower()
+	var cap: int = int(QUALITY_TIER_LRU_BUDGETS["High"])
+	match clean:
+		"low":
+			cap = int(QUALITY_TIER_LRU_BUDGETS["Low"])
+		"medium":
+			cap = int(QUALITY_TIER_LRU_BUDGETS["Medium"])
+		"high":
+			cap = int(QUALITY_TIER_LRU_BUDGETS["High"])
+		"ultra":
+			cap = int(QUALITY_TIER_LRU_BUDGETS["Ultra"])
+		_:
+			cap = int(QUALITY_TIER_LRU_BUDGETS["High"])
+	return set_lru_capacity(cap)
+
+
+func get_hydrator_telemetry() -> Dictionary:
+	_ensure_manifests_and_registry_loaded()
+	return {
+		"registry_total": int(_full_registry.get("count", 0)),
+		"baked_available": _baked_index.size(),
+		"cache_size": _lru_order.size(),
+		"lru_capacity": _lru_capacity,
+		"cache_hits": _cache_hits,
+		"cache_misses": _cache_misses,
+		"evictions": _evictions,
+		"fallback_resolves": _fallback_resolves,
+		"hydration_counts": _hydration_counts.duplicate(true),
+	}
 
 
 func get_hydration_counts() -> Dictionary:
@@ -196,6 +435,16 @@ func get_hydration_counts() -> Dictionary:
 func clear_cache() -> void:
 	_catalog_manifest.clear()
 	_manifest_loaded = false
+	_full_registry.clear()
+	_full_registry_loaded = false
+	_baked_index.clear()
+	_baked_index_built = false
+	_lru_order.clear()
+	_lru_scene_cache.clear()
+	_cache_hits = 0
+	_cache_misses = 0
+	_evictions = 0
+	_fallback_resolves = 0
 	_meta_cache.clear()
 	_glb_bytes_cache.clear()
 	_packed_scene_cache.clear()
@@ -310,41 +559,50 @@ func hydrate_asset(
 			"error": "empty_entry_id",
 		}
 
-	if not _manifest_loaded:
-		_catalog_manifest = load_catalog_manifest(_catalog_manifest_path)
-		_manifest_loaded = true
+	_ensure_manifests_and_registry_loaded()
 
-	var resolved: Dictionary = _resolve_asset_paths(clean_id, opts)
+	var as_creature: bool = bool(opts.get("as_creature", false))
+	var is_character_v2_asset: bool = bool(opts.get("character_v2_asset", false))
+	var forbid_temp_fallback: bool = (
+		bool(opts.get("forbid_temp_fallback", opts.get("strict_no_fallback", false)))
+		or (_production_strict_character_assets and is_character_v2_asset and not bool(opts.get("allow_temp_fallback", false)))
+	)
+	var allow_registry_fallback: bool = not forbid_temp_fallback and bool(opts.get("allow_registry_fallback", true))
+
+	var resolved: Dictionary = _resolve_asset_paths(clean_id, opts, allow_registry_fallback)
 	var hydrated_from: String = str(resolved.get("source", "fallback"))
 	var glb_path: String = str(resolved.get("glb_path", ""))
 	var meta_path: String = str(resolved.get("meta_path", ""))
+	var fallback_resolved: bool = bool(resolved.get("fallback_resolved", false))
+	var resolved_entry_id: String = str(resolved.get("resolved_entry_id", clean_id))
 	var meta: Dictionary = _load_meta_json(meta_path) if not meta_path.is_empty() else {}
 
-	var as_creature: bool = bool(opts.get("as_creature", false))
 	var asset_root: Node3D = Node3D.new()
 	asset_root.name = _sanitize_node_name(str(opts.get("node_name", clean_id)))
 	asset_root.transform = xform
 	asset_root.set_meta("entry_id", clean_id)
 	asset_root.set_meta("glb_path", glb_path)
 	asset_root.set_meta("meta_path", meta_path)
+	if fallback_resolved:
+		asset_root.set_meta("fallback_resolved", true)
+		asset_root.set_meta("fallback_resolved_id", resolved_entry_id)
 
 	var visual_node: Node3D = null
 	var atlas_bundle: Dictionary = {}
 	var from_packed_scene: bool = false
 	if hydrated_from != "fallback" and not glb_path.is_empty():
-		var inst_ctx: Dictionary = _instantiate_glb_with_context(glb_path, clean_id, meta)
+		var inst_ctx: Dictionary = _instantiate_glb_with_context(glb_path, resolved_entry_id, meta)
 		visual_node = inst_ctx.get("node", null) as Node3D
 		atlas_bundle = inst_ctx.get("atlas_bundle", {}) as Dictionary
 		from_packed_scene = bool(inst_ctx.get("from_packed_scene", false))
 		if visual_node == null:
 			hydrated_from = "fallback"
+			fallback_resolved = false
+			resolved_entry_id = clean_id
+		elif fallback_resolved:
+			_fallback_resolves += 1
 
 	var fallback_size: Vector3 = _extract_fallback_size(opts, meta, as_creature)
-	var is_character_v2_asset: bool = bool(opts.get("character_v2_asset", false))
-	var forbid_temp_fallback: bool = (
-		bool(opts.get("forbid_temp_fallback", opts.get("strict_no_fallback", false)))
-		or (_production_strict_character_assets and is_character_v2_asset and not bool(opts.get("allow_temp_fallback", false)))
-	)
 	if visual_node == null:
 		if forbid_temp_fallback:
 			asset_root.free()
@@ -448,7 +706,9 @@ func hydrate_asset(
 	return {
 		"ok": true,
 		"entry_id": clean_id,
+		"resolved_entry_id": resolved_entry_id,
 		"hydrated_from": hydrated_from,
+		"fallback_resolved": fallback_resolved,
 		"used_temp_fallback": (hydrated_from == "fallback"),
 		"strict_rejected": false,
 		"node": asset_root,
@@ -470,7 +730,218 @@ func hydrate_asset(
 	}
 
 
-func _resolve_asset_paths(entry_id: String, opts: Dictionary) -> Dictionary:
+func _register_baked_candidate(entry_id: String, source_name: String, glb_path: String, meta_path: String, fallback_cat: String = "") -> void:
+	if entry_id.is_empty() or glb_path.is_empty():
+		return
+	if _baked_index.has(entry_id):
+		return
+	var reg_by_id: Dictionary = _full_registry.get("by_id", {}) as Dictionary
+	var reg: Dictionary = reg_by_id.get(entry_id, {}) as Dictionary if reg_by_id.has(entry_id) else {}
+	var cat: String = str(reg.get("category", "")).strip_edges().to_lower()
+	if cat.is_empty() or cat == "unknown":
+		cat = fallback_cat.strip_edges().to_lower()
+	if cat.is_empty():
+		cat = "unknown"
+	var bounds_arr: Array = reg.get("boundsM", [1.0, 1.0, 1.0]) as Array if (reg.get("boundsM", null) is Array) else [1.0, 1.0, 1.0]
+	var tags_arr: Array = reg.get("tags", []) as Array if (reg.get("tags", null) is Array) else []
+	_baked_index[entry_id] = {
+		"entry_id": entry_id,
+		"source": source_name,
+		"glb_path": glb_path,
+		"meta_path": meta_path,
+		"category": cat,
+		"culture": str(reg.get("culture", "")).strip_edges().to_lower(),
+		"biome": str(reg.get("biome", "")).strip_edges().to_lower(),
+		"slot": str(reg.get("slot", "")).strip_edges().to_lower(),
+		"room_kit": str(reg.get("roomKit", "")).strip_edges().to_lower(),
+		"size_class": str(reg.get("sizeClass", "medium")).strip_edges().to_lower(),
+		"bounds_m": bounds_arr,
+		"has_fluid_containers": bool(reg.get("hasFluidContainers", false)),
+		"has_cloth_parts": bool(reg.get("hasClothParts", false)),
+		"tags": tags_arr,
+	}
+
+
+func _scan_dir_for_baked_glbs(dir_res_path: String, source_name: String) -> void:
+	var abs_dir: String = ProjectSettings.globalize_path(dir_res_path)
+	var da: DirAccess = DirAccess.open(abs_dir)
+	if da == null:
+		return
+	var names: Array[String] = []
+	da.list_dir_begin()
+	var fname: String = da.get_next()
+	while not fname.is_empty():
+		if not da.current_is_dir() and fname.ends_with(".glb"):
+			names.append(fname)
+		fname = da.get_next()
+	da.list_dir_end()
+	names.sort()
+	for fn: String in names:
+		var eid: String = fn.get_basename()
+		if _baked_index.has(eid):
+			continue
+		var glb_res: String = dir_res_path.path_join(fn)
+		var meta_res: String = dir_res_path.path_join("%s.meta.json" % eid)
+		if not _path_exists(meta_res) and dir_res_path.ends_with("/glb"):
+			var alt_meta: String = dir_res_path.get_base_dir().path_join("meta").path_join("%s.meta.json" % eid)
+			if _path_exists(alt_meta):
+				meta_res = alt_meta
+		_register_baked_candidate(
+			eid,
+			source_name,
+			glb_res,
+			meta_res if _path_exists(meta_res) else ""
+		)
+
+
+func _rebuild_baked_index() -> void:
+	_baked_index.clear()
+	# 1. Entries from active catalog_manifest.json (highest priority)
+	if bool(_catalog_manifest.get("ok", false)):
+		var by_id: Dictionary = _catalog_manifest.get("by_id", {}) as Dictionary
+		var keys: Array[String] = []
+		for k_raw: Variant in by_id.keys():
+			keys.append(str(k_raw))
+		keys.sort()
+		for eid: String in keys:
+			var rec: Dictionary = by_id[eid] as Dictionary
+			var m_glb: String = str(rec.get("glb_path", ""))
+			var m_meta: String = str(rec.get("meta_path", ""))
+			if not m_glb.is_empty() and _path_exists(m_glb):
+				if m_meta.is_empty():
+					var cand_meta: String = m_glb.get_basename() + ".meta.json"
+					if _path_exists(cand_meta):
+						m_meta = cand_meta
+				_register_baked_candidate(eid, "catalog", m_glb, m_meta, str(rec.get("category", "")))
+
+	# 2. Direct disk scan of catalog, catalog/glb, m1_samples, and spike directories
+	_scan_dir_for_baked_glbs("res://assets/catalog/glb", "catalog")
+	_scan_dir_for_baked_glbs("res://assets/catalog", "catalog")
+	_scan_dir_for_baked_glbs("res://assets/m1_samples", "m1_samples")
+	_scan_dir_for_baked_glbs("res://assets/spike", "spike")
+	_baked_index_built = true
+
+
+func _bounds_similarity_score(a_bounds: Array, b_bounds: Array) -> int:
+	if a_bounds.size() < 3 or b_bounds.size() < 3:
+		return 0
+	var ax: float = maxf(float(a_bounds[0]), 0.05)
+	var ay: float = maxf(float(a_bounds[1]), 0.05)
+	var az: float = maxf(float(a_bounds[2]), 0.05)
+	var bx: float = maxf(float(b_bounds[0]), 0.05)
+	var by: float = maxf(float(b_bounds[1]), 0.05)
+	var bz: float = maxf(float(b_bounds[2]), 0.05)
+	var dist: float = absf(log(ax / bx)) + absf(log(ay / by)) + absf(log(az / bz))
+	return maxi(0, 100 - int(round(dist * 32.0)))
+
+
+func _find_nearest_baked_fallback(entry_id: String, reg_entry: Dictionary, opts: Dictionary) -> Dictionary:
+	if _baked_index.is_empty():
+		return {}
+
+	var as_creature: bool = bool(opts.get("as_creature", false))
+	var target_cat: String = str(reg_entry.get("category", "unknown")).strip_edges().to_lower()
+	if as_creature and not (target_cat in ["creature", "fauna", "pet"]):
+		target_cat = "creature"
+	var target_culture: String = str(reg_entry.get("culture", "")).strip_edges().to_lower()
+	var target_biome: String = str(reg_entry.get("biome", "")).strip_edges().to_lower()
+	var target_slot: String = str(reg_entry.get("slot", "")).strip_edges().to_lower()
+	var target_rk: String = str(reg_entry.get("roomKit", "")).strip_edges().to_lower()
+	var target_size: String = str(reg_entry.get("sizeClass", "medium")).strip_edges().to_lower()
+	var target_size_rank: int = int(SIZE_CLASS_RANK.get(target_size, 2))
+	var target_bounds: Array = reg_entry.get("boundsM", [1.0, 1.0, 1.0]) as Array if (reg_entry.get("boundsM", null) is Array) else [1.0, 1.0, 1.0]
+	var target_fluid: bool = bool(reg_entry.get("hasFluidContainers", false))
+	var target_cloth: bool = bool(reg_entry.get("hasClothParts", false))
+	var target_tags: Dictionary = {}
+	var raw_tags: Variant = reg_entry.get("tags", [])
+	if raw_tags is Array:
+		for t_raw: Variant in (raw_tags as Array):
+			var ts: String = str(t_raw).strip_edges().to_lower()
+			if not ts.is_empty():
+				target_tags[ts] = true
+
+	var baked_keys: Array[String] = []
+	for k_raw: Variant in _baked_index.keys():
+		var k_str: String = str(k_raw)
+		if k_str != entry_id:
+			baked_keys.append(k_str)
+	baked_keys.sort()
+	if baked_keys.is_empty():
+		return {}
+
+	# Tier 1: Exact same category
+	var pool: Array[String] = []
+	for cid: String in baked_keys:
+		var crec: Dictionary = _baked_index[cid] as Dictionary
+		if str(crec.get("category", "")) == target_cat:
+			pool.append(cid)
+
+	# Tier 2: Semantic category affinity group when exact category is not baked yet
+	if pool.is_empty():
+		var affinity: Array = CATEGORY_AFFINITY_GROUPS.get(target_cat, []) as Array
+		for aff_cat_raw: Variant in affinity:
+			var aff_cat: String = str(aff_cat_raw)
+			for cid: String in baked_keys:
+				var crec: Dictionary = _baked_index[cid] as Dictionary
+				if str(crec.get("category", "")) == aff_cat:
+					pool.append(cid)
+			if not pool.is_empty():
+				break
+
+	# Tier 3: Global nearest-size baked GLB (guarantees ZERO placeholder cubes when any GLB is baked)
+	if pool.is_empty():
+		pool = baked_keys
+
+	var best_id: String = ""
+	var best_score: int = -999999
+	for cid: String in pool:
+		var crec: Dictionary = _baked_index[cid] as Dictionary
+		var score: int = 0
+		if str(crec.get("category", "")) == target_cat:
+			score += 1000
+		var c_culture: String = str(crec.get("culture", ""))
+		if not target_culture.is_empty() and c_culture == target_culture:
+			score += 220
+		var c_biome: String = str(crec.get("biome", ""))
+		if not target_biome.is_empty() and c_biome == target_biome:
+			score += 90
+		var c_slot: String = str(crec.get("slot", ""))
+		if not target_slot.is_empty() and c_slot == target_slot:
+			score += 160
+		var c_rk: String = str(crec.get("room_kit", ""))
+		if not target_rk.is_empty() and not c_rk.is_empty():
+			score += 80 if c_rk == target_rk else 40
+		var c_size_rank: int = int(SIZE_CLASS_RANK.get(str(crec.get("size_class", "medium")), 2))
+		var size_diff: int = absi(target_size_rank - c_size_rank)
+		if size_diff == 0:
+			score += 130
+		elif size_diff == 1:
+			score += 65
+		elif size_diff == 2:
+			score += 20
+		if target_fluid and bool(crec.get("has_fluid_containers", false)):
+			score += 60
+		if target_cloth and bool(crec.get("has_cloth_parts", false)):
+			score += 50
+		var shared_tags: int = 0
+		var c_tags_raw: Variant = crec.get("tags", [])
+		if c_tags_raw is Array and not target_tags.is_empty():
+			for ct_raw: Variant in (c_tags_raw as Array):
+				if target_tags.has(str(ct_raw).strip_edges().to_lower()):
+					shared_tags += 1
+		score += mini(shared_tags * 18, 90)
+		score += _bounds_similarity_score(target_bounds, crec.get("bounds_m", []) as Array)
+
+		if score > best_score:
+			best_score = score
+			best_id = cid
+
+	if best_id.is_empty():
+		return {}
+	return _baked_index[best_id] as Dictionary
+
+
+func _resolve_asset_paths(entry_id: String, opts: Dictionary, allow_registry_fallback: bool = true) -> Dictionary:
 	var override_glb: String = str(opts.get("glb_path", "")).strip_edges()
 	var override_meta: String = str(opts.get("meta_path", "")).strip_edges()
 	if not override_glb.is_empty() and _path_exists(override_glb):
@@ -483,7 +954,7 @@ func _resolve_asset_paths(entry_id: String, opts: Dictionary) -> Dictionary:
 			var sibling_meta: String = override_glb.get_basename() + ".meta.json"
 			if _path_exists(sibling_meta):
 				override_meta = sibling_meta
-		return {"source": inferred_source, "glb_path": override_glb, "meta_path": override_meta}
+		return {"source": inferred_source, "glb_path": override_glb, "meta_path": override_meta, "fallback_resolved": false, "resolved_entry_id": entry_id}
 
 	# 1. Check loaded catalog_manifest.json entry mapping first
 	if bool(_catalog_manifest.get("ok", false)):
@@ -497,9 +968,22 @@ func _resolve_asset_paths(entry_id: String, opts: Dictionary) -> Dictionary:
 					var cand_meta: String = m_glb.get_basename() + ".meta.json"
 					if _path_exists(cand_meta):
 						m_meta = cand_meta
-				return {"source": "catalog", "glb_path": m_glb, "meta_path": m_meta}
+				return {"source": "catalog", "glb_path": m_glb, "meta_path": m_meta, "fallback_resolved": false, "resolved_entry_id": entry_id}
 
-	# 2. Check standard search directories in strict priority order
+	# 2. Check full_catalog_registry.json direct on-disk glbRelPath (res://assets/catalog/glb/<id>.glb)
+	var reg_by_id: Dictionary = _full_registry.get("by_id", {}) as Dictionary
+	if reg_by_id.has(entry_id):
+		var reg_entry: Dictionary = reg_by_id[entry_id] as Dictionary
+		var reg_glb: String = str(reg_entry.get("glbRelPath", "")).strip_edges()
+		if not reg_glb.is_empty() and _path_exists(reg_glb):
+			var reg_meta: String = str(reg_entry.get("metaRelPath", "")).strip_edges()
+			if reg_meta.is_empty() or not _path_exists(reg_meta):
+				var sib_meta: String = reg_glb.get_basename() + ".meta.json"
+				reg_meta = sib_meta if _path_exists(sib_meta) else ""
+			_register_baked_candidate(entry_id, "catalog", reg_glb, reg_meta)
+			return {"source": "catalog", "glb_path": reg_glb, "meta_path": reg_meta, "fallback_resolved": false, "resolved_entry_id": entry_id}
+
+	# 3. Check standard search directories in strict priority order
 	for src_spec: Variant in SEARCH_SOURCES:
 		var spec: Dictionary = src_spec as Dictionary
 		var src_name: String = str(spec["source"])
@@ -507,28 +991,50 @@ func _resolve_asset_paths(entry_id: String, opts: Dictionary) -> Dictionary:
 		var cand_glb: String = dir_path.path_join("%s.glb" % entry_id)
 		var cand_meta: String = dir_path.path_join("%s.meta.json" % entry_id)
 		if _path_exists(cand_glb):
+			_register_baked_candidate(entry_id, src_name, cand_glb, cand_meta if _path_exists(cand_meta) else "")
 			return {
 				"source": src_name,
 				"glb_path": cand_glb,
 				"meta_path": cand_meta if _path_exists(cand_meta) else "",
+				"fallback_resolved": false,
+				"resolved_entry_id": entry_id,
 			}
 		var nested_glb: String = dir_path.path_join(entry_id).path_join("model.glb")
 		if _path_exists(nested_glb):
 			var nested_meta: String = dir_path.path_join(entry_id).path_join("meta.json")
+			var eff_meta: String = nested_meta if _path_exists(nested_meta) else (cand_meta if _path_exists(cand_meta) else "")
+			_register_baked_candidate(entry_id, src_name, nested_glb, eff_meta)
 			return {
 				"source": src_name,
 				"glb_path": nested_glb,
-				"meta_path": nested_meta if _path_exists(nested_meta) else (cand_meta if _path_exists(cand_meta) else ""),
+				"meta_path": eff_meta,
+				"fallback_resolved": false,
+				"resolved_entry_id": entry_id,
 			}
 
-	# 3. Check if standalone meta exists without GLB
+	# 4. Unbaked registry entry -> deterministic nearest same-category + matching-culture/size baked GLB
+	if allow_registry_fallback and reg_by_id.has(entry_id):
+		var reg_entry: Dictionary = reg_by_id[entry_id] as Dictionary
+		var nearest: Dictionary = _find_nearest_baked_fallback(entry_id, reg_entry, opts)
+		if not nearest.is_empty():
+			return {
+				"source": "catalog_fallback",
+				"glb_path": str(nearest.get("glb_path", "")),
+				"meta_path": str(nearest.get("meta_path", "")),
+				"fallback_resolved": true,
+				"resolved_entry_id": str(nearest.get("entry_id", entry_id)),
+				"resolved_category": str(nearest.get("category", "")),
+				"requested_category": str(reg_entry.get("category", "")),
+			}
+
+	# 5. Check if standalone meta exists without GLB
 	for src_spec: Variant in SEARCH_SOURCES:
 		var dir_path: String = str((src_spec as Dictionary)["dir"])
 		var cand_meta: String = dir_path.path_join("%s.meta.json" % entry_id)
 		if _path_exists(cand_meta):
-			return {"source": "fallback", "glb_path": "", "meta_path": cand_meta}
+			return {"source": "fallback", "glb_path": "", "meta_path": cand_meta, "fallback_resolved": false, "resolved_entry_id": entry_id}
 
-	return {"source": "fallback", "glb_path": "", "meta_path": ""}
+	return {"source": "fallback", "glb_path": "", "meta_path": "", "fallback_resolved": false, "resolved_entry_id": entry_id}
 
 
 func _path_exists(res_path: String) -> bool:
@@ -566,27 +1072,119 @@ func _instantiate_glb_runtime(glb_path: String) -> Node3D:
 	return res.get("node", null) as Node3D
 
 
+func _lru_touch(cache_key: String) -> void:
+	var idx: int = _lru_order.find(cache_key)
+	if idx >= 0:
+		_lru_order.remove_at(idx)
+	_lru_order.append(cache_key)
+
+
+func _evict_lru_key(cache_key: String) -> void:
+	_lru_scene_cache.erase(cache_key)
+	_packed_scene_cache.erase(cache_key)
+	_glb_bytes_cache.erase(cache_key)
+	_atlas_bundle_cache.erase(cache_key)
+	var mat_keys_to_drop: Array[String] = []
+	var token: String = "|%s|" % cache_key
+	for mk_raw: Variant in _static_material_cache.keys():
+		var mk: String = str(mk_raw)
+		if mk.contains(token):
+			mat_keys_to_drop.append(mk)
+	for mk: String in mat_keys_to_drop:
+		_static_material_cache.erase(mk)
+
+
+func _enforce_lru_budget() -> void:
+	while _lru_order.size() > _lru_capacity:
+		var oldest: String = _lru_order.pop_front()
+		_evict_lru_key(oldest)
+		_evictions += 1
+
+
+func _lru_put(cache_key: String, packed_scene: PackedScene, atlas_bundle: Dictionary) -> void:
+	if cache_key.is_empty() or packed_scene == null:
+		return
+	var existing_idx: int = _lru_order.find(cache_key)
+	if existing_idx >= 0:
+		_lru_order.remove_at(existing_idx)
+	else:
+		while _lru_order.size() >= _lru_capacity:
+			var oldest: String = _lru_order.pop_front()
+			_evict_lru_key(oldest)
+			_evictions += 1
+	_lru_scene_cache[cache_key] = {
+		"packed_scene": packed_scene,
+		"atlas_bundle": atlas_bundle,
+		"glb_path": cache_key,
+	}
+	_packed_scene_cache[cache_key] = packed_scene
+	_lru_order.append(cache_key)
+
+
+func _set_recursive_owner_for_pack(node: Node, root_owner: Node) -> void:
+	for child: Node in node.get_children():
+		child.owner = root_owner
+		_set_recursive_owner_for_pack(child, root_owner)
+
+
+func _clear_recursive_owner(node: Node) -> void:
+	for child: Node in node.get_children():
+		child.owner = null
+		_clear_recursive_owner(child)
+
+
+func _pack_node_for_lru_cache(root_node: Node3D) -> PackedScene:
+	if root_node == null:
+		return null
+	_set_recursive_owner_for_pack(root_node, root_node)
+	var ps: PackedScene = PackedScene.new()
+	var err: Error = ps.pack(root_node)
+	_clear_recursive_owner(root_node)
+	if err != OK:
+		return null
+	return ps
+
+
 func _instantiate_glb_with_context(
 	glb_path: String,
 	entry_id: String,
 	meta: Dictionary
 ) -> Dictionary:
-	# Primary path: runtime-safe GLTFDocument + GLTFState from bytes (works for unimported catalog GLBs & PCKs).
-	var raw_bytes: PackedByteArray = PackedByteArray()
-	if _glb_bytes_cache.has(glb_path):
-		raw_bytes = _glb_bytes_cache[glb_path] as PackedByteArray
-	else:
-		raw_bytes = _asset_reader.read_pck_bytes(glb_path)
-		if raw_bytes.is_empty():
-			var abs_path: String = ProjectSettings.globalize_path(glb_path)
-			if FileAccess.file_exists(abs_path):
-				raw_bytes = FileAccess.get_file_as_bytes(abs_path)
-		if not raw_bytes.is_empty():
-			var glb_check: Dictionary = _asset_reader.validate_asset_bytes(raw_bytes, "glb")
-			if bool(glb_check.get("ok", false)):
-				_glb_bytes_cache[glb_path] = raw_bytes
-			else:
-				raw_bytes = PackedByteArray()
+	# 1. Bounded LRU PackedScene cache fast path (O(1) lookup, zero disk I/O or GLTF re-parse)
+	if _lru_scene_cache.has(glb_path):
+		var cached_rec: Dictionary = _lru_scene_cache[glb_path] as Dictionary
+		var cached_ps: PackedScene = cached_rec.get("packed_scene", null) as PackedScene
+		if cached_ps != null:
+			var inst_cached: Node = cached_ps.instantiate()
+			if inst_cached is Node3D:
+				_cache_hits += 1
+				_lru_touch(glb_path)
+				var cached_bundle: Dictionary = cached_rec.get("atlas_bundle", {}) as Dictionary
+				if cached_bundle.is_empty():
+					cached_bundle = _get_or_build_atlas_bundle(glb_path, entry_id, null, meta)
+					cached_rec["atlas_bundle"] = cached_bundle
+				return {
+					"node": inst_cached as Node3D,
+					"atlas_bundle": cached_bundle,
+					"from_packed_scene": true,
+					"cache_hit": true,
+				}
+			if inst_cached != null:
+				inst_cached.free()
+
+	# Cache miss: lazy-load GLB from disk/PCK, pack into bounded LRU PackedScene cache
+	_cache_misses += 1
+
+	# Primary load path: runtime-safe GLTFDocument + GLTFState from bytes (works for unimported catalog GLBs & PCKs).
+	var raw_bytes: PackedByteArray = _asset_reader.read_pck_bytes(glb_path)
+	if raw_bytes.is_empty():
+		var abs_path: String = ProjectSettings.globalize_path(glb_path)
+		if FileAccess.file_exists(abs_path):
+			raw_bytes = FileAccess.get_file_as_bytes(abs_path)
+	if not raw_bytes.is_empty():
+		var glb_check: Dictionary = _asset_reader.validate_asset_bytes(raw_bytes, "glb")
+		if not bool(glb_check.get("ok", false)):
+			raw_bytes = PackedByteArray()
 
 	if not raw_bytes.is_empty():
 		var gltf_doc: GLTFDocument = GLTFDocument.new()
@@ -602,46 +1200,38 @@ func _instantiate_glb_with_context(
 			var bundle: Dictionary = _get_or_build_atlas_bundle(glb_path, entry_id, gltf_state, meta)
 			var root_node: Node = gltf_doc.generate_scene(gltf_state)
 			if root_node is Node3D:
+				var root_n3: Node3D = root_node as Node3D
+				var packed_ps: PackedScene = _pack_node_for_lru_cache(root_n3)
+				if packed_ps != null:
+					_lru_put(glb_path, packed_ps, bundle)
 				return {
-					"node": root_node as Node3D,
+					"node": root_n3,
 					"atlas_bundle": bundle,
 					"from_packed_scene": false,
+					"cache_hit": false,
 				}
 			if root_node != null:
 				root_node.free()
 
-	# Fallback path: ResourceLoader.load for imported PackedScene GLBs
-	if _packed_scene_cache.has(glb_path):
-		var cached_ps: PackedScene = _packed_scene_cache[glb_path] as PackedScene
-		if cached_ps != null:
-			var inst_cached: Node = cached_ps.instantiate()
-			if inst_cached is Node3D:
-				var ps_bundle: Dictionary = _get_or_build_atlas_bundle(glb_path, entry_id, null, meta)
-				return {
-					"node": inst_cached as Node3D,
-					"atlas_bundle": ps_bundle,
-					"from_packed_scene": true,
-				}
-			if inst_cached != null:
-				inst_cached.free()
-
+	# Fallback load path: ResourceLoader.load for imported PackedScene GLBs
 	if ResourceLoader.exists(glb_path):
 		var res: Resource = ResourceLoader.load(glb_path)
 		if res is PackedScene:
 			var ps: PackedScene = res as PackedScene
-			_packed_scene_cache[glb_path] = ps
+			var ps_bundle: Dictionary = _get_or_build_atlas_bundle(glb_path, entry_id, null, meta)
+			_lru_put(glb_path, ps, ps_bundle)
 			var inst: Node = ps.instantiate()
 			if inst is Node3D:
-				var ps_bundle: Dictionary = _get_or_build_atlas_bundle(glb_path, entry_id, null, meta)
 				return {
 					"node": inst as Node3D,
 					"atlas_bundle": ps_bundle,
 					"from_packed_scene": true,
+					"cache_hit": false,
 				}
 			if inst != null:
 				inst.free()
 
-	return {"node": null, "atlas_bundle": {}, "from_packed_scene": false}
+	return {"node": null, "atlas_bundle": {}, "from_packed_scene": false, "cache_hit": false}
 
 
 func _get_or_build_atlas_bundle(
@@ -2803,10 +3393,8 @@ func get_formal_asset_glb_path(entry_id: String, opts: Dictionary = {}) -> Strin
 	var clean_id: String = entry_id.strip_edges()
 	if clean_id.is_empty():
 		return ""
-	if not _manifest_loaded:
-		_catalog_manifest = load_catalog_manifest(_catalog_manifest_path)
-		_manifest_loaded = true
-	var resolved: Dictionary = _resolve_asset_paths(clean_id, opts)
+	_ensure_manifests_and_registry_loaded()
+	var resolved: Dictionary = _resolve_asset_paths(clean_id, opts, false)
 	if str(resolved.get("source", "fallback")) == "fallback":
 		return ""
 	return str(resolved.get("glb_path", "")).strip_edges()

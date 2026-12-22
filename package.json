@@ -49,7 +49,9 @@
     "eng:astra-standards": "node scripts/engineering/check-astra-standards.mjs",
     "eng:release-qa": "node scripts/release/run-release-qa.mjs",
     "net:four-client": "node scripts/network/four-client.mjs --clients 4 --latency-ms 100 --loss 0.02",
-    "perf:bench-world": "node scripts/perf/baseline-world-bench.mjs"
+    "perf:bench-world": "node scripts/perf/baseline-world-bench.mjs",
+    "godot:build-registry": "node scripts/export/build-full-catalog-registry.mjs",
+    "godot:bake-all": "node scripts/export/bake-catalog.mjs --bake-all --resume"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.1.1",
