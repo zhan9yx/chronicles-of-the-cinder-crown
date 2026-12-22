@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c9_sig_cape_captain_scarlet_broadcloth",
-      "inputDigest": "6e858b39c71b7a84d508565a7f643b42eac56285fd88fc6795c58b7113bc7966",
+      "inputDigest": "de02543b5ac947708936401918ac66b8a05925d0eb1e3533901c41468cdd8965",
       "metrics": {
         "bounds": {
           "min": {
@@ -70,7 +70,7 @@
     },
     {
       "id": "c9_sig_cape_frostwolf_boneplume",
-      "inputDigest": "f2f5f7352eee338ad61e669f810c5982640bb3b0798eaaef68e20e2101b04016",
+      "inputDigest": "c10c586dcf5bd491c80b73e2faff99a7e61eaab6128e60d70053012e90e33ce6",
       "metrics": {
         "bounds": {
           "min": {
@@ -136,7 +136,7 @@
     },
     {
       "id": "c9_sig_cape_goldthread_star",
-      "inputDigest": "4233a67c5f78ae79fbf43dae0904e07c7fbdf461f2c3dcc3a80794eb767ba195",
+      "inputDigest": "2ab57fe50e6f52b20a8d43cb6ee3ee009e8e6dbe9d73313aedfaa18ce6b50ef5",
       "metrics": {
         "bounds": {
           "min": {
@@ -202,7 +202,7 @@
     },
     {
       "id": "c9_sig_cloak_copperanvil_scales",
-      "inputDigest": "d56e7a0b798e00b68ad7944e1ba354dcccaf85414dde9fc459afa21f0af11084",
+      "inputDigest": "3dd034e78693347f74b5f27e199a53f9458ac8b456bcd232bbe3eb93b2802fdd",
       "metrics": {
         "bounds": {
           "min": {
@@ -268,7 +268,7 @@
     },
     {
       "id": "c9_sig_cloak_deepcrystal_explorer",
-      "inputDigest": "ebf9ad0ce7da40d9d9e31f07140e063a4018df6181f24bc4595b4e5a6a5b905f",
+      "inputDigest": "6ece6b2a3ef185deca3bea657e1fea69e04804c2fd0255bb72b61c37ff9fbcce",
       "metrics": {
         "bounds": {
           "min": {
@@ -334,7 +334,7 @@
     },
     {
       "id": "c9_sig_cloak_silvermoon_feather",
-      "inputDigest": "ee56b185b3f57e180136710c4e7a053e2087f7e3e040d344b38b02961c2c7273",
+      "inputDigest": "4ee301d462cc7274a10eb1905289ad073dcc4b972621b5fcec256f4f548054b7",
       "metrics": {
         "bounds": {
           "min": {
@@ -400,7 +400,7 @@
     },
     {
       "id": "c9_sig_crown_whitebirch_silverleaf",
-      "inputDigest": "624de0d64380a91c2a3b2efcb2f323567894bdbe75796e18714e25df6012d664",
+      "inputDigest": "1079fc1281dab46f7ac7f28d6657de8a849741830b1c5d4fb0ec06a8e8e3dfaf",
       "metrics": {
         "bounds": {
           "min": {
@@ -466,7 +466,7 @@
     },
     {
       "id": "c9_sig_face_copperanvil_visor_crest",
-      "inputDigest": "b9b589ffe669552145408dfaca99256d93bd647a2d32777f66f698ef34ada830",
+      "inputDigest": "9e32ae4a1e3506d7ca6976220205b8a34bd943a6897201b01a98ef79aceea0cc",
       "metrics": {
         "bounds": {
           "min": {
@@ -532,7 +532,7 @@
     },
     {
       "id": "c9_sig_hat_dawncrest_gilded_shako",
-      "inputDigest": "a46374b7e1980dac17faa3b9893d100cc64e124573a23a662bb3a6e20dd44088",
+      "inputDigest": "38aa3cd65946f06448faa0c7e2f4364a296af9cabb98b0948d05a27206773589",
       "metrics": {
         "bounds": {
           "min": {
@@ -598,7 +598,7 @@
     },
     {
       "id": "c9_sig_hat_frostgate_antler_cap",
-      "inputDigest": "daa35762d185ff78c89bec62a074e4aee01c83d14387fc23e5f0f79777db8fa7",
+      "inputDigest": "56bdbfb36ae576c975bb9350715686862d9fd74bc3601d825e5fee265d2d08bb",
       "metrics": {
         "bounds": {
           "min": {
@@ -664,7 +664,7 @@
     },
     {
       "id": "c9_sig_lower_forestweave_shimmer_skirt",
-      "inputDigest": "e4ef6db4ae44e44864cc403d51cf42eed43d3fc6e75e5ac9d90bb10e5aa5174e",
+      "inputDigest": "b04235d4cd65cbd6bdf7deac82bf12ed1ddc9a0ee56bf7ee3df90f1ee81b6953",
       "metrics": {
         "bounds": {
           "min": {
@@ -730,7 +730,7 @@
     },
     {
       "id": "c9_sig_lower_wavecrest_pleated_skirt",
-      "inputDigest": "2fa3628f43bc00aa9cb132ecd0244fd8373f0ead148aaa30fb6777c7f9a469a0",
+      "inputDigest": "f3a67bdddb91b15a8459e1352b35fa02dfcb179a0e1a00ae3cf56e066246cd5b",
       "metrics": {
         "bounds": {
           "min": {
@@ -796,7 +796,7 @@
     },
     {
       "id": "c9_sig_relic_amber_beetle_band",
-      "inputDigest": "128bee6b4751422cc942b7d5ee05149a9a6a4bed4df039c33a5daf3891e171de",
+      "inputDigest": "8a04e6a27b68bb3cd665273bcf9c828186a0ad4d0f5bc18b2aa2049be204d38d",
       "metrics": {
         "bounds": {
           "min": {
@@ -862,7 +862,7 @@
     },
     {
       "id": "c9_sig_relic_chime_repeater_watch",
-      "inputDigest": "01ddeeb6f5d82250969e996341286b90f46d25cae07acfec6a78341f8441513b",
+      "inputDigest": "ed0592b007bcf9958186b9fe708b22e4eb15f86e27aa2561ad3c66deea42decc",
       "metrics": {
         "bounds": {
           "min": {
@@ -928,7 +928,7 @@
     },
     {
       "id": "c9_sig_relic_colossus_bone_medal",
-      "inputDigest": "f3b8aff5a333aceaf8c2de8e13e92207b2ab7dcdbe67ab58950039e4566e7f12",
+      "inputDigest": "f2451324c03add89195851152d96b236995e6db284ed163467f9608375ff3420",
       "metrics": {
         "bounds": {
           "min": {
@@ -994,7 +994,7 @@
     },
     {
       "id": "c9_sig_relic_copperanvil_warmjade",
-      "inputDigest": "a1bf33c4e8f922e8aa57a4b00eb234ffdf42f979cbeb7cda7f7e921ab4f77147",
+      "inputDigest": "34bb573f8cddf812bc335a0508ce45a3472e0501846974d849a5f67e2ea48560",
       "metrics": {
         "bounds": {
           "min": {
@@ -1060,7 +1060,7 @@
     },
     {
       "id": "c9_sig_relic_freeport_trade_emblem",
-      "inputDigest": "df603cbf8a923fd9077a0bed8be3830657f96c819b11ba32115abadc3d63d264",
+      "inputDigest": "aac8f387f845db9069eab4be10a55439b99950f566203d6676207370ea60ca51",
       "metrics": {
         "bounds": {
           "min": {
@@ -1126,7 +1126,7 @@
     },
     {
       "id": "c9_sig_relic_frostgate_boneflute_charm",
-      "inputDigest": "301da8ca2789ba799f6ec5b818bc8e444fa4d0fe2d701534b35e78c2537ec5d3",
+      "inputDigest": "fb81d463c6e4d0e86de7ac5b72ab6450eed059007f272984c0e1883bf25abf00",
       "metrics": {
         "bounds": {
           "min": {
@@ -1192,7 +1192,7 @@
     },
     {
       "id": "c9_sig_relic_openwork_astral_watch",
-      "inputDigest": "17fffc2daa8a088321eabff08029e1b9edf25ec8d4df447bac98da5bcac76881",
+      "inputDigest": "0af01861367e7fc85f346b00e32fe43636f40f0c49f8ab568f2cadbcbca52015",
       "metrics": {
         "bounds": {
           "min": {
@@ -1258,7 +1258,7 @@
     },
     {
       "id": "c9_sig_relic_pioneer_iron_badge",
-      "inputDigest": "694c4d123f2333336136a2c4146bed1cf18306a8e14f57971f6ea687ff99a3e3",
+      "inputDigest": "be9cc9e1927dd27ed385a09a442ade7b87e5b47d99658b70eda2e9d90d422a6c",
       "metrics": {
         "bounds": {
           "min": {
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "c9_sig_relic_silvermirror_moonstone",
-      "inputDigest": "cb0d345cd04e1cb966f2e32d5a64ddb5a2a2155c5571c493e3cc06aca623341c",
+      "inputDigest": "6c3ea79a7c4cdb55efa50446ca12afa1e2145436ec5b093d40bba664abe72633",
       "metrics": {
         "bounds": {
           "min": {
@@ -1390,7 +1390,7 @@
     },
     {
       "id": "c9_sig_relic_tidal_silver_watch",
-      "inputDigest": "03f15c094b41ef25719a43520903c77d372a16a7df88c560e5f574642b2426d4",
+      "inputDigest": "8249b4f0c2106c1e8f0cc8327a3bf3f23aaa0a3f36ae0c45b31e252a9456ad05",
       "metrics": {
         "bounds": {
           "min": {
@@ -1456,7 +1456,7 @@
     },
     {
       "id": "c9_sig_relic_twin_conch_gold_band",
-      "inputDigest": "128fd116034a61cdf78830d50688ad65c4a7ffee86ffad206763fb7e6aa23170",
+      "inputDigest": "2be77db2a2d5265960b8b920061a81916a81ba5159127d2692c310918525315f",
       "metrics": {
         "bounds": {
           "min": {
@@ -1522,7 +1522,7 @@
     },
     {
       "id": "c9_sig_relic_veinsilver_signet_band",
-      "inputDigest": "c7e39bc243f3abd4bd10319a115365773d0e081c552f3b82a80bf405e7fb67a6",
+      "inputDigest": "d49f4b2283b9cf940a7b21c4ccf68355ef9d0d4d06609bfc45832165367e4c26",
       "metrics": {
         "bounds": {
           "min": {
@@ -1588,7 +1588,7 @@
     },
     {
       "id": "c9_sig_scarf_starlight_longwrap",
-      "inputDigest": "3c6640ff5860e07b7e2eb730082242e70509c269c7d5d614803a30f78699aa3c",
+      "inputDigest": "59e48b08d8db17e79093abdd08cb185631f4c12dd1d9a93e734631e9bb7bbfd9",
       "metrics": {
         "bounds": {
           "min": {
@@ -1654,7 +1654,7 @@
     },
     {
       "id": "c9_sig_shawl_moondew_velvet",
-      "inputDigest": "caa5857856f1262515f073bd22a855703a429bf4bf956acf0340f3486e26d4a6",
+      "inputDigest": "a08799feb231ef1a1b29e4c2baab2e1470439329230396a739a13019368139b9",
       "metrics": {
         "bounds": {
           "min": {
@@ -1720,7 +1720,7 @@
     },
     {
       "id": "c9_sig_upper_dawncrest_regalia",
-      "inputDigest": "6c55420d385cbccbe83e87a1c9cf1a8abd1017560c364cfd90dda4f3c36c83f0",
+      "inputDigest": "6364a492e3550c3b241e1ada78b0f1adce0485b57ecd55c6b815a6d5aa694d9e",
       "metrics": {
         "bounds": {
           "min": {
@@ -1786,7 +1786,7 @@
     },
     {
       "id": "c9_sig_upper_frontier_fur_huntcoat",
-      "inputDigest": "3230f25d5fbadeca3be9de28da5ec626310fe38c03002fef4d84749cd780b3fb",
+      "inputDigest": "57a50a6b608b6945b499f75dd2d23ed04327173fc8344e027ee53e48d3f1ad9a",
       "metrics": {
         "bounds": {
           "min": {
@@ -1852,7 +1852,7 @@
     },
     {
       "id": "c9_sig_upper_goldbuckle_forgemaster_robe",
-      "inputDigest": "83caaa72bade43cd177990d4551cc8113f128a1f5ac9e273259a8f02314ad5b9",
+      "inputDigest": "f0094026d03dbfec0d5d28c67b0f56b03aefdcef2614a176360c2934e75cdb87",
       "metrics": {
         "bounds": {
           "min": {
@@ -1918,7 +1918,7 @@
     },
     {
       "id": "c9_sig_upper_syndicate_tailcoat",
-      "inputDigest": "5b6ffd824e37017a2ca3ac74ee8ef69afaeebd0b8a32d592552387b96d7c09af",
+      "inputDigest": "ddc9ab40d4e92477e80bb3a2e16dc377209db5c3353a0f8f4351cda7031ecd15",
       "metrics": {
         "bounds": {
           "min": {
@@ -1984,7 +1984,7 @@
     },
     {
       "id": "c9_sig_waist_compass_utility_sash",
-      "inputDigest": "2768d367eba4a2444e8ee7cd7683dc129b3673547f5b649eb94da54be3059b8e",
+      "inputDigest": "e56954248a00b5e1b4b9ee500637d5b054f0832315d64111b075ba0812ca9848",
       "metrics": {
         "bounds": {
           "min": {
@@ -2050,7 +2050,7 @@
     },
     {
       "id": "c9_sig_waist_medal_honor_sash",
-      "inputDigest": "8d94dbb9ccaccb067e7d920749fae048f30ba941a5941a7fac261b62453c50a9",
+      "inputDigest": "35d004b39d8cf4c9ef49a0202097f3cdbdf0bf8c8279ddff786875f4710c76a2",
       "metrics": {
         "bounds": {
           "min": {

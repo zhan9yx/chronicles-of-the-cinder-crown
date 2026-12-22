@@ -641,7 +641,17 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mhg_wep_thundermane_greatsword: Object.freeze({ mod: _p4wMod22, vs: 0.015625, span: Object.freeze([38, 106, 18]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2578, y: 0, z: -0.0859 }), max: Object.freeze({ x: 0.2578, y: 1.5938, z: 0.0859 }) }) }),
   c6_mhg_wep_venomcrest_katana: Object.freeze({ mod: _p4wMod23, vs: 0.0125, span: Object.freeze([44, 116, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.175, y: 0, z: -0.0437 }), max: Object.freeze({ x: 0.175, y: 1.425, z: 0.0438 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave11cV2Pack } from '../../wardrobe/wave11c_v2/wire.js';
+import * as _w11cMod0 from '../../wardrobe/wave11c_v2/c6_mhg_arm_frosthorn_helm.js';
+import * as _w11cMod1 from '../../wardrobe/wave11c_v2/c6_mhg_arm_prism_greaves.js';
+const _WAVE11C_V2_OVERRIDES = Object.freeze({
+  c6_mhg_arm_frosthorn_helm: _w11cMod0,
+  c6_mhg_arm_prism_greaves: _w11cMod1,
+});
+export const pack = applyWave11cV2Pack(
+  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+  _WAVE11C_V2_OVERRIDES
+);
 export const entries = pack.entries;
 
 export default pack;

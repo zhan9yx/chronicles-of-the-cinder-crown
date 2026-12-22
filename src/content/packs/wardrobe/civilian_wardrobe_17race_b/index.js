@@ -313,8 +313,51 @@ function createWardrobe17RaceBEntry(spec) {
   );
 }
 
-export const WARDROBE_17RACE_B_ENTRIES = Object.freeze(
-  WARDROBE_17RACE_B_SPECS.map((spec) => createWardrobe17RaceBEntry(spec))
+import { applyWave11cGarments } from '../wave11c_v2/wire.js';
+import * as _w11cMod0 from '../wave11c_v2/c11_wdb_catfolk_sandgauze_bloomers.js';
+import * as _w11cMod1 from '../wave11c_v2/c11_wdb_clifferry_windsail_stole.js';
+import * as _w11cMod2 from '../wave11c_v2/c11_wdb_dragonborn_brasscrest_mantle.js';
+import * as _w11cMod3 from '../wave11c_v2/c11_wdb_dragonborn_tailslit_kilt.js';
+import * as _w11cMod4 from '../wave11c_v2/c11_wdb_drow_cavern_split_skirt.js';
+import * as _w11cMod5 from '../wave11c_v2/c11_wdb_drow_gloamcrystal_shadehat.js';
+import * as _w11cMod6 from '../wave11c_v2/c11_wdb_drow_spidersilk_mantle.js';
+import * as _w11cMod7 from '../wave11c_v2/c11_wdb_duergar_riveted_fireapron.js';
+import * as _w11cMod8 from '../wave11c_v2/c11_wdb_lampborn_dawnstar_ritualskirt.js';
+import * as _w11cMod9 from '../wave11c_v2/c11_wdb_lampborn_glazelantern_sash.js';
+import * as _w11cMod10 from '../wave11c_v2/c11_wdb_lampborn_moonveil_mitre.js';
+import * as _w11cMod11 from '../wave11c_v2/c11_wdb_lampborn_warmglow_silkshawl.js';
+import * as _w11cMod12 from '../wave11c_v2/c11_wdb_lizardfolk_bonebead_ritualkilt.js';
+import * as _w11cMod13 from '../wave11c_v2/c11_wdb_lizardfolk_plumevine_hunthat.js';
+import * as _w11cMod14 from '../wave11c_v2/c11_wdb_lizardfolk_reedweave_raincape.js';
+import * as _w11cMod15 from '../wave11c_v2/c11_wdb_ridgeborn_peakcrest_girdle.js';
+import * as _w11cMod16 from '../wave11c_v2/c11_wdb_tiefling_bellchime_pleatskirt.js';
+import * as _w11cMod17 from '../wave11c_v2/c11_wdb_tiefling_hornwrap_headscarf.js';
+const _WAVE11C_V2_OVERRIDES = Object.freeze({
+  c11_wdb_catfolk_sandgauze_bloomers: _w11cMod0,
+  c11_wdb_clifferry_windsail_stole: _w11cMod1,
+  c11_wdb_dragonborn_brasscrest_mantle: _w11cMod2,
+  c11_wdb_dragonborn_tailslit_kilt: _w11cMod3,
+  c11_wdb_drow_cavern_split_skirt: _w11cMod4,
+  c11_wdb_drow_gloamcrystal_shadehat: _w11cMod5,
+  c11_wdb_drow_spidersilk_mantle: _w11cMod6,
+  c11_wdb_duergar_riveted_fireapron: _w11cMod7,
+  c11_wdb_lampborn_dawnstar_ritualskirt: _w11cMod8,
+  c11_wdb_lampborn_glazelantern_sash: _w11cMod9,
+  c11_wdb_lampborn_moonveil_mitre: _w11cMod10,
+  c11_wdb_lampborn_warmglow_silkshawl: _w11cMod11,
+  c11_wdb_lizardfolk_bonebead_ritualkilt: _w11cMod12,
+  c11_wdb_lizardfolk_plumevine_hunthat: _w11cMod13,
+  c11_wdb_lizardfolk_reedweave_raincape: _w11cMod14,
+  c11_wdb_ridgeborn_peakcrest_girdle: _w11cMod15,
+  c11_wdb_tiefling_bellchime_pleatskirt: _w11cMod16,
+  c11_wdb_tiefling_hornwrap_headscarf: _w11cMod17,
+});
+
+export const WARDROBE_17RACE_B_ENTRIES = applyWave11cGarments(
+  Object.freeze(
+    WARDROBE_17RACE_B_SPECS.map((spec) => createWardrobe17RaceBEntry(spec))
+  ),
+  _WAVE11C_V2_OVERRIDES
 );
 
 export { WDB_SHARED_MATERIAL_KEYS, parseDyeHex };

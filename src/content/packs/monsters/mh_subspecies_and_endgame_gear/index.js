@@ -657,6 +657,14 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_end_gear_venomfog_plumeserpent: Object.freeze({ mod: _p4wMod9, vs: 0.0125, span: Object.freeze([48, 84, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2188, y: 0, z: -0.0437 }), max: Object.freeze({ x: 0.2188, y: 0.9875, z: 0.0438 }) }) }),
   c8_end_part_venomfog_plumeserpent: Object.freeze({ mod: _w8aMod0, vs: 0.008, span: Object.freeze([67, 62, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -0.268, y: 0, z: -0.268 }), max: Object.freeze({ x: 0.268, y: 0.496, z: 0.268 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave11cV2Pack } from '../../wardrobe/wave11c_v2/wire.js';
+import * as _w11cMod0 from '../../wardrobe/wave11c_v2/c8_end_gear_starfall_prismdrake.js';
+const _WAVE11C_V2_OVERRIDES = Object.freeze({
+  c8_end_gear_starfall_prismdrake: _w11cMod0,
+});
+export const pack = applyWave11cV2Pack(
+  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+  _WAVE11C_V2_OVERRIDES
+);
 
 export default pack;

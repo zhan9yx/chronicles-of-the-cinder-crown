@@ -335,13 +335,52 @@ const _WAVE10C_V2_OVERRIDES = Object.freeze({
   c11_wda_hum_bakery_canvas_apron: _w10cMod4,
 });
 
-export const CIVILIAN_WARDROBE_A_ENTRIES = applyWave10cV2Entries(
+import { applyWave11cGarments } from '../wave11c_v2/wire.js';
+import * as _w11cMod0 from '../wave11c_v2/c11_wda_dwf_highland_wool_cloak.js';
+import * as _w11cMod1 from '../wave11c_v2/c11_wda_elf_birchleaf_tunic.js';
+import * as _w11cMod2 from '../wave11c_v2/c11_wda_elf_herb_gauze_mantle.js';
+import * as _w11cMod3 from '../wave11c_v2/c11_wda_elf_silvermoon_slit_robe.js';
+import * as _w11cMod4 from '../wave11c_v2/c11_wda_gnm_alchemist_splash_robe.js';
+import * as _w11cMod5 from '../wave11c_v2/c11_wda_gnm_cogwork_tool_tunic.js';
+import * as _w11cMod6 from '../wave11c_v2/c11_wda_gnm_watchmaker_apron_suit.js';
+import * as _w11cMod7 from '../wave11c_v2/c11_wda_helf_herbalist_pouch_vest.js';
+import * as _w11cMod8 from '../wave11c_v2/c11_wda_hlf_angler_reed_capelet.js';
+import * as _w11cMod9 from '../wave11c_v2/c11_wda_hlf_harvest_wheat_blouse.js';
+import * as _w11cMod10 from '../wave11c_v2/c11_wda_hlf_hearth_knit_shawl.js';
+import * as _w11cMod11 from '../wave11c_v2/c11_wda_horc_frontier_wolfpelt_cape.js';
+import * as _w11cMod12 from '../wave11c_v2/c11_wda_horc_fur_jerkin_vest.js';
+import * as _w11cMod13 from '../wave11c_v2/c11_wda_horc_lumberjack_flannel.js';
+import * as _w11cMod14 from '../wave11c_v2/c11_wda_hum_coachman_oilskin_cape.js';
+import * as _w11cMod15 from '../wave11c_v2/c11_wda_hum_innkeeper_plaid_skirt.js';
+const _WAVE11C_V2_OVERRIDES = Object.freeze({
+  c11_wda_dwf_highland_wool_cloak: _w11cMod0,
+  c11_wda_elf_birchleaf_tunic: _w11cMod1,
+  c11_wda_elf_herb_gauze_mantle: _w11cMod2,
+  c11_wda_elf_silvermoon_slit_robe: _w11cMod3,
+  c11_wda_gnm_alchemist_splash_robe: _w11cMod4,
+  c11_wda_gnm_cogwork_tool_tunic: _w11cMod5,
+  c11_wda_gnm_watchmaker_apron_suit: _w11cMod6,
+  c11_wda_helf_herbalist_pouch_vest: _w11cMod7,
+  c11_wda_hlf_angler_reed_capelet: _w11cMod8,
+  c11_wda_hlf_harvest_wheat_blouse: _w11cMod9,
+  c11_wda_hlf_hearth_knit_shawl: _w11cMod10,
+  c11_wda_horc_frontier_wolfpelt_cape: _w11cMod11,
+  c11_wda_horc_fur_jerkin_vest: _w11cMod12,
+  c11_wda_horc_lumberjack_flannel: _w11cMod13,
+  c11_wda_hum_coachman_oilskin_cape: _w11cMod14,
+  c11_wda_hum_innkeeper_plaid_skirt: _w11cMod15,
+});
+
+export const CIVILIAN_WARDROBE_A_ENTRIES = applyWave11cGarments(
+  applyWave10cV2Entries(
   applyWave9cV2Entries(
   Object.freeze(
   ALL_36_SPECS.map((spec) => createCivilianGarmentEntry(spec))),
   _WAVE9C_V2_OVERRIDES
 ),
   _WAVE10C_V2_OVERRIDES
+),
+  _WAVE11C_V2_OVERRIDES
 );
 
 export { CIV_SHARED_MATERIAL_KEYS, parseDyeHex };

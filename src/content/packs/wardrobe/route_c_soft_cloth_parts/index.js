@@ -282,12 +282,27 @@ const _WAVE9C_V2_OVERRIDES = Object.freeze({
   c7_cloth_hair_wavy_flowing_locks: _w9cMod7,
 });
 
-export const SOFT_CLOTH_ENTRIES = applyWave9cV2Entries(
-  Object.freeze(
-  ALL_SOFT_CLOTH_SPECS.map((spec) =>
-    upgradeSoftClothPart2Entry(upgradeSoftClothPart1Entry(createSoftClothWardrobeEntry(spec)))
-  )),
-  _WAVE9C_V2_OVERRIDES
+import { applyWave11cGarments } from '../wave11c_v2/wire.js';
+import * as _w11cMod0 from '../wave11c_v2/c7_cloth_hem_bias_leather_tasset.js';
+import * as _w11cMod1 from '../wave11c_v2/c7_cloth_sash_belted_long_streamers.js';
+import * as _w11cMod2 from '../wave11c_v2/c7_cloth_sash_draped_blessing_stole.js';
+import * as _w11cMod3 from '../wave11c_v2/c7_cloth_sash_twin_waist_ribbons.js';
+const _WAVE11C_V2_OVERRIDES = Object.freeze({
+  c7_cloth_hem_bias_leather_tasset: _w11cMod0,
+  c7_cloth_sash_belted_long_streamers: _w11cMod1,
+  c7_cloth_sash_draped_blessing_stole: _w11cMod2,
+  c7_cloth_sash_twin_waist_ribbons: _w11cMod3,
+});
+
+export const SOFT_CLOTH_ENTRIES = applyWave11cGarments(
+  applyWave9cV2Entries(
+    Object.freeze(
+    ALL_SOFT_CLOTH_SPECS.map((spec) =>
+      upgradeSoftClothPart2Entry(upgradeSoftClothPart1Entry(createSoftClothWardrobeEntry(spec)))
+    )),
+    _WAVE9C_V2_OVERRIDES
+  ),
+  _WAVE11C_V2_OVERRIDES
 );
 
 export { SOFT_CLOTH_SHARED_MATERIAL_KEYS, parseDyeHex };

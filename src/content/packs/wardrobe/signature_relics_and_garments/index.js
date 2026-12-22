@@ -729,6 +729,22 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_sig_relic_veinsilver_signet_band: Object.freeze({ mod: _p45Mod10, vs: 0.005, span: Object.freeze([60, 54, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1075, y: 0.0, z: -0.1075 }), max: Object.freeze({ x: 0.1075, y: 0.245, z: 0.1075 }) }) }),
   c9_sig_relic_tidal_silver_watch: Object.freeze({ mod: _p6fMod0, vs: 0.008, span: Object.freeze([52, 48, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.176, y: 0, z: -0.1 }), max: Object.freeze({ x: 0.176, y: 0.352, z: 0.1 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave11cV2Pack } from '../wave11c_v2/wire.js';
+import * as _w11cMod0 from '../wave11c_v2/c9_sig_crown_whitebirch_silverleaf.js';
+import * as _w11cMod1 from '../wave11c_v2/c9_sig_hat_dawncrest_gilded_shako.js';
+import * as _w11cMod2 from '../wave11c_v2/c9_sig_hat_frostgate_antler_cap.js';
+import * as _w11cMod3 from '../wave11c_v2/c9_sig_waist_compass_utility_sash.js';
+import * as _w11cMod4 from '../wave11c_v2/c9_sig_waist_medal_honor_sash.js';
+const _WAVE11C_V2_OVERRIDES = Object.freeze({
+  c9_sig_crown_whitebirch_silverleaf: _w11cMod0,
+  c9_sig_hat_dawncrest_gilded_shako: _w11cMod1,
+  c9_sig_hat_frostgate_antler_cap: _w11cMod2,
+  c9_sig_waist_compass_utility_sash: _w11cMod3,
+  c9_sig_waist_medal_honor_sash: _w11cMod4,
+});
+export const pack = applyWave11cV2Pack(
+  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+  _WAVE11C_V2_OVERRIDES
+);
 
 export default pack;
