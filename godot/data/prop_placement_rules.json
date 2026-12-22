@@ -1,0 +1,1914 @@
+{
+  "schema_version": 1,
+  "rules_revision": "2026.12.22-prop-grammar-v1",
+  "global_constraints": {
+    "door_swing_clearance_radius_m": 1.25,
+    "exterior_door_keepout_radius_m": 1.5,
+    "escape_corridor_width_m": 0.95,
+    "window_light_cone_depth_m": 1.5,
+    "default_window_sill_y_m": 0.95,
+    "wall_snap_standoff_m": 0.02,
+    "wall_decor_standoff_m": 0.025,
+    "wall_decor_height_band_m": [1.5, 2.2],
+    "rug_anti_zfight_lift_m": 0.005,
+    "surface_inset_margin_m": 0.08,
+    "surface_item_min_gap_m": 0.04,
+    "road_carriageway_clearance_m": 0.8,
+    "max_slope_delta_formal_m": 0.18,
+    "max_slope_delta_rustic_m": 0.28,
+    "interior_hydrate_radius_m": 28.0,
+    "interior_dehydrate_radius_m": 34.0,
+    "small_prop_max_extent_m": 1.5,
+    "small_prop_shadow_cutoff_m": 25.0,
+    "max_static_draw_calls_per_district": 5,
+    "prefer_baked": true,
+    "dry_fluid_containers_only": true,
+    "delay5_baked_only": true,
+    "integrated_seating_ids": [
+      "c10_urb_cobbler_repair_kitbox",
+      "c3_it_furn_ironbound_pine_feast_bench_table",
+      "c3_sk_furn_madder_carpet_low_feast_table",
+      "c6_home_net_drying_rack",
+      "c6_home_patio_tea_table",
+      "c8_str_cobbler_tinker_rig",
+      "c9_exh_parasol_cafe_table_set"
+    ]
+  },
+  "role_pools": {
+    "tavern_hearth": [
+      "c1_furn_roasting_spit_tavern_hearth",
+      "c1_furn_masonry_copperpot_cooking_hearth",
+      "c5_furn_masonry_fireplace_irons_log_basket"
+    ],
+    "tavern_bar_counter": [
+      "c1_furn_ironwood_riveted_bar_counter",
+      "c1_furn_oak_abacus_shop_counter"
+    ],
+    "tavern_cask_rack": [
+      "c10_urb_oak_ale_cask_stack",
+      "c5_furn_tavern_double_cask_tankard_rack",
+      "c1_furn_octagonal_oak_ale_cask_rack"
+    ],
+    "tavern_barrel_small": [
+      "pi_item_ale_cask",
+      "pi_item_wine_barrel"
+    ],
+    "dining_table": [
+      "c1_furn_trestle_feast_dining_table",
+      "c8_fest_autumn_tasting_banquet_table",
+      "c3_it_furn_ironbound_pine_feast_bench_table",
+      "c3_sk_furn_madder_carpet_low_feast_table"
+    ],
+    "banquet_table_noble": [
+      "c8_fest_autumn_tasting_banquet_table",
+      "c1_furn_trestle_feast_dining_table",
+      "c3_sk_furn_madder_carpet_low_feast_table"
+    ],
+    "tavern_bench_table": [
+      "c3_it_furn_ironbound_pine_feast_bench_table",
+      "c1_furn_trestle_feast_dining_table"
+    ],
+    "small_tea_table": [
+      "c6_home_patio_tea_table",
+      "c9_exh_parasol_cafe_table_set",
+      "c1_furn_trestle_feast_dining_table"
+    ],
+    "dining_seat": [
+      "c6_home_rattan_rocking_chair",
+      "c10_urb_stoneslab_alley_bench",
+      "c9_exh_wrought_seaview_bench"
+    ],
+    "study_chair": [
+      "c6_home_rattan_rocking_chair",
+      "c9_exh_wrought_seaview_bench",
+      "c10_urb_stoneslab_alley_bench"
+    ],
+    "smithy_forge": [
+      "c11_mch_twin_gear_bellows_forge",
+      "c5_furn_smithy_leather_bellows_coal_forge"
+    ],
+    "smithy_anvil": [
+      "c1_furn_dwarven_bellows_forge_anvil",
+      "c4_ca_furn_double_horn_mithril_anvil_station"
+    ],
+    "smithy_quench_trough": [
+      "c4_ca_furn_basalt_quenching_oil_trough",
+      "c11_mch_quench_fume_hood_trough"
+    ],
+    "smithy_weapon_rack": [
+      "c4_it_furn_halberd_shield_armory_stand",
+      "c4_ms_furn_heraldic_lance_armor_rack"
+    ],
+    "firewood_fuel": [
+      "c8_str_firewood_stack_corner",
+      "c10_urb_roped_cargo_crate_pile"
+    ],
+    "alchemist_cabinet": [
+      "c8_str_used_book_curio_stall",
+      "c1_furn_apothecary_herb_drawer_cabinet",
+      "c4_mf_furn_hundred_herb_drawer_cabinet"
+    ],
+    "alchemist_drying_frame": [
+      "c6_home_herb_wood_planter",
+      "c5_furn_apothecary_rafter_herb_drying_frame",
+      "c3_cw_furn_relic_specimen_glass_vitrine"
+    ],
+    "alchemist_bench": [
+      "c1_furn_clockwork_alchemical_workbench",
+      "c5_furn_alchemist_alembic_rainbow_vials_bench"
+    ],
+    "alchemist_vat_dry": [
+      "c10_urb_rainwater_copper_vat",
+      "c6_home_bluestone_water_trough"
+    ],
+    "scholar_bookcase": [
+      "c8_str_used_book_curio_stall",
+      "c5_furn_scholar_bookcase_scattered_scrolls",
+      "c8_shop_furn_stepped_book_wall",
+      "c3_as_furn_celestial_scroll_pigeonhole_rack",
+      "c6_home_hearthside_bookcase"
+    ],
+    "scholar_desk": [
+      "c6_home_patio_tea_table",
+      "c1_furn_oak_abacus_shop_counter",
+      "c3_ms_furn_royal_seal_oak_high_desk",
+      "c8_shop_furn_pitch_resonance_desk"
+    ],
+    "scholar_chart_chest": [
+      "c1_furn_mithril_clasped_camphor_chest",
+      "c5_furn_navigator_octagonal_globe_chart_chest"
+    ],
+    "noble_hearth": [
+      "c1_furn_roasting_spit_tavern_hearth",
+      "c3_ms_furn_stained_heraldic_hearth",
+      "c5_furn_masonry_fireplace_irons_log_basket"
+    ],
+    "noble_curio_shelf": [
+      "c4_ms_furn_heraldic_lance_armor_rack",
+      "c1_furn_tiered_curio_display_shelf"
+    ],
+    "home_hearth": [
+      "c1_furn_masonry_copperpot_cooking_hearth",
+      "c5_furn_masonry_fireplace_irons_log_basket"
+    ],
+    "bed_rest_anchor": [
+      "c9_exh_wrought_seaview_bench",
+      "c1_furn_pine_traveler_bunk_bed",
+      "c3_it_furn_wolfpelt_bunk_alcove_bed",
+      "c1_furn_morningstar_canopy_four_poster_bed",
+      "c5_furn_carved_four_poster_draped_bed",
+      "c4_sk_furn_embroidered_felt_wall_divan"
+    ],
+    "washbasin_vanity_dry": [
+      "c5_furn_inn_copper_washbasin_mirror_vanity"
+    ],
+    "entryway_bench": [
+      "c10_urb_stoneslab_alley_bench",
+      "c5_furn_entryway_cloak_lantern_boot_bench"
+    ],
+    "storage_chest_general": [
+      "c1_furn_mithril_clasped_camphor_chest",
+      "c10_urb_roped_cargo_crate_pile"
+    ],
+    "pet_bed_anchor": [
+      "c9_exh_stone_dove_water_basin",
+      "c1_furn_embroidered_companion_pet_bed"
+    ],
+    "bakery_oven": [
+      "c4_ms_furn_brick_dome_bread_oven",
+      "c1_furn_masonry_copperpot_cooking_hearth"
+    ],
+    "bakery_hutch_rack": [
+      "c10_urb_vented_bread_hamper",
+      "c10_urb_clayjar_pickle_counter",
+      "c5_furn_kitchen_hanging_copper_pans_hutch",
+      "c5_furn_bakery_tiered_pastry_cooling_rack",
+      "c5_furn_larder_waxed_cheese_cured_ham_rack"
+    ],
+    "bakery_prep_table": [
+      "c1_furn_trestle_feast_dining_table",
+      "c10_urb_clayjar_pickle_counter"
+    ],
+    "bakery_quern_grain": [
+      "c10_urb_burlap_grain_pallet",
+      "c6_home_stone_flour_quern"
+    ],
+    "shop_counter": [
+      "c1_furn_oak_abacus_shop_counter",
+      "c1_furn_ironwood_riveted_bar_counter",
+      "c10_urb_clayjar_pickle_counter",
+      "c8_fest_spring_tea_tasting_stall",
+      "c5_furn_guild_abacus_ledger_teller_counter"
+    ],
+    "shop_display_shelf": [
+      "c10_urb_cloth_bolt_upright_rack",
+      "c10_urb_slanted_veggie_stall",
+      "c8_str_pottery_wicker_stall",
+      "c1_furn_tiered_curio_display_shelf",
+      "c8_shop_furn_silk_bolt_rack",
+      "c8_shop_furn_specimen_glass_case"
+    ],
+    "shrine_wall_rack": [
+      "c5_furn_heraldic_tapestry_polearm_rack",
+      "c3_as_furn_celestial_scroll_pigeonhole_rack",
+      "c4_as_furn_meteor_sand_clepsydra_stand"
+    ],
+    "shrine_altar": [
+      "c8_str_sundial_shadow_altar",
+      "c10_run_bluestone_fruit_altar",
+      "c6_lab_astrolabe_brass_altar"
+    ],
+    "shrine_brazier": [
+      "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "c8_war_purifying_brazier_array",
+      "c10_run_stone_hand_brazier"
+    ],
+    "shrine_pew_bench": [
+      "c10_urb_stoneslab_alley_bench",
+      "c9_exh_wrought_seaview_bench"
+    ],
+    "shrine_water_basin_dry": [
+      "c10_urb_octagonal_water_basin",
+      "c10_run_spring_bamboo_water_basin"
+    ],
+    "barracks_stove": [
+      "c1_furn_masonry_copperpot_cooking_hearth",
+      "c4_it_furn_castiron_potbelly_coal_stove"
+    ],
+    "tactical_table": [
+      "c1_furn_trestle_feast_dining_table",
+      "c8_shop_furn_tactical_sand_table"
+    ],
+    "guard_gong": [
+      "c10_urb_nightwatch_brass_gong"
+    ],
+    "ordnance_supply": [
+      "c8_war_ordnance_crate_stack",
+      "c10_urb_ironband_street_bin"
+    ],
+    "warehouse_rack_pallet": [
+      "c10_urb_roped_cargo_crate_pile",
+      "c10_urb_oak_ale_cask_stack",
+      "c10_urb_burlap_grain_pallet",
+      "c8_str_backalley_crate_pile",
+      "c4_gh_furn_oak_rum_cask_cradle_rack"
+    ],
+    "warehouse_handcart": [
+      "c10_urb_twowheel_plank_handcart",
+      "c10_cst_burlap_salt_barrow"
+    ],
+    "warehouse_tally_desk": [
+      "c1_furn_oak_abacus_shop_counter",
+      "c11_trp_weight_balance_scale_bench"
+    ],
+    "wall_ladder": [
+      "c10_urb_leaning_wall_ladder"
+    ],
+    "dry_water_basin": [
+      "c10_urb_octagonal_water_basin",
+      "c6_home_bluestone_water_trough",
+      "c9_exh_carved_compass_fountain"
+    ],
+    "bathhouse_bench": [
+      "c9_exh_wrought_seaview_bench",
+      "c10_urb_stoneslab_alley_bench"
+    ],
+    "bathhouse_screen": [
+      "c10_urb_stone_step_planter_pair",
+      "c3_mf_furn_bamboo_mugwort_censer_screen"
+    ],
+    "guild_bounty_board": [
+      "c9_exh_grand_guild_bounty_board",
+      "c9_exh_party_recruit_board",
+      "c9_exh_four_realms_rate_board"
+    ],
+    "harbor_drying_rack": [
+      "c6_home_net_drying_rack",
+      "c10_urb_salted_fish_drying_rack",
+      "c10_cst_bamboo_crabpot_stack"
+    ],
+    "harbor_chart_table": [
+      "c1_furn_oak_abacus_shop_counter",
+      "c3_gh_furn_mahogany_sextant_chart_table"
+    ],
+    "tabletop_food": [
+      "c6_feast_wheat_ear_round_boule",
+      "c6_feast_cinnamon_apple_lattice_pie",
+      "c11_snk_honey_oat_trailcake",
+      "c11_snk_birch_wildmushroom_hotpot",
+      "c11_snk_berry_millefeuille_tart",
+      "c11_snk_claret_braised_oxtail",
+      "c11_snk_herbroast_whole_poussin",
+      "c11_snk_harvest_eighttreasure_platter"
+    ],
+    "tabletop_drink": [
+      "pi_item_potion_bottle",
+      "pi_item_ale_cask",
+      "c11_snk_birchsap_clear_carafe",
+      "c11_snk_mulled_claret_cinnamon"
+    ],
+    "tabletop_light": [
+      "pi_item_lantern_small",
+      "c8_art_enchanted_storm_lantern",
+      "c1_furn_brass_six_arm_candelabra",
+      "c3_eb_relic_ancient_bough_seed_lantern"
+    ],
+    "tabletop_scroll_book": [
+      "pi_item_parchment_sheet",
+      "c11_col_parchment_map_scrollcase",
+      "pi_item_ledger_book",
+      "pi_item_inkwell",
+      "pi_item_wax_seal_kit",
+      "c11_sty_half_shipwreck_logbook"
+    ],
+    "tabletop_trade_wares": [
+      "pi_item_coin_pouch",
+      "pi_item_cargo_crate",
+      "pi_item_parchment_sheet",
+      "pi_item_burlap_parcel_sack",
+      "pi_item_produce_basket",
+      "pi_item_tailor_shears"
+    ],
+    "tabletop_alchemy": [
+      "pi_item_potion_bottle",
+      "pi_item_lantern_small",
+      "pi_item_apothecary_jar",
+      "pi_item_herb_bundle",
+      "pi_item_magnifying_glass",
+      "c11_col_dualsand_hourglass_timer"
+    ],
+    "tabletop_curio_noble": [
+      "c11_col_parchment_map_scrollcase",
+      "pi_item_lantern_small",
+      "c11_col_bluewhite_floral_meiping",
+      "c11_col_brass_celestial_armillary",
+      "c11_col_wroughtiron_incense_stove",
+      "c11_col_porcelain_gaiwan_teaset"
+    ],
+    "tabletop_smithy_tools": [
+      "c5_wt_tool_prospector_compass_geode_pick",
+      "c2_wep_tool_mithril_tip_mining_pickaxe",
+      "c2_wep_copperanvil_runic_warhammer",
+      "pi_item_lantern_small",
+      "pi_item_cargo_crate"
+    ],
+    "tabletop_weapon_sidearm": [
+      "c2_wep_morningstar_fluted_longsword",
+      "c9_wpn_dawn_giltridge_longsword",
+      "c9_wpn_holycrest_gilt_towershield",
+      "c5_wt_tool_prospector_compass_geode_pick"
+    ],
+    "tabletop_dry_bucket": [
+      "pi_item_wooden_bucket",
+      "pi_item_watering_can"
+    ],
+    "tabletop_cargo_mini": [
+      "pi_item_cargo_crate",
+      "pi_item_grain_sack",
+      "pi_item_rope_coil",
+      "pi_item_ale_cask",
+      "pi_item_wine_barrel"
+    ],
+    "floor_rug_warm": [
+      "c8_art_goldthread_brocade_rug"
+    ],
+    "wall_decor_heraldic": [
+      "c5_furn_heraldic_tapestry_polearm_rack",
+      "c10_urb_archway_bunting_banner",
+      "c5_qf_faction_free_road_wardens_banner"
+    ],
+    "wall_decor_sconce_lamp": [
+      "c3_gh_furn_shipwheel_brass_lantern_chandelier",
+      "c10_urb_beam_paper_lantern_row",
+      "c10_urb_gooseneck_wall_sconce",
+      "c3_eb_furn_moonstone_lotus_hanging_lamp"
+    ],
+    "wall_decor_frame": [
+      "c5_furn_heraldic_tapestry_polearm_rack",
+      "c11_col_amber_butterfly_frame",
+      "c11_col_giltframe_seascape_oil"
+    ],
+    "wall_decor_maritime": [
+      "c3_gh_furn_shipwheel_brass_lantern_chandelier",
+      "c10_urb_archway_bunting_banner",
+      "c11_sty_mud_torn_greysail_banner"
+    ],
+    "standing_candelabrum": [
+      "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "c5_furn_corner_terracotta_fern_candelabrum",
+      "c5_furn_wrought_iron_wagonwheel_chandelier_stand",
+      "c4_pi_furn_giant_clam_pearl_lamp_pedestal"
+    ],
+    "guild_signboard": [
+      "c8_str_guild_crest_pillar",
+      "c1_furn_carved_guild_standing_signboard"
+    ],
+    "corner_supply_small": [
+      "pi_item_wooden_bucket",
+      "pi_item_ale_cask",
+      "pi_item_cargo_crate",
+      "pi_item_grain_sack",
+      "c10_urb_tinbucket_yoke_set"
+    ],
+    "planter_accent": [
+      "c10_urb_claypot_geranium_box",
+      "c10_urb_stone_step_planter_pair",
+      "c6_home_herb_wood_planter",
+      "c8_str_wallbase_planter_steps"
+    ],
+    "curb_lamp_civic": [
+      "c10_urb_twinarm_iron_lamppost",
+      "c9_exh_castiron_promenade_lamp",
+      "c8_str_nightlamp_hitching_post"
+    ],
+    "curb_lamp_harbor": [
+      "c10_urb_brass_windproof_lamp",
+      "c10_urb_twinarm_iron_lamppost",
+      "c8_str_nightlamp_hitching_post"
+    ],
+    "curb_lamp_citadel": [
+      "c9_exh_castiron_promenade_lamp",
+      "c10_urb_twinarm_iron_lamppost"
+    ],
+    "curb_bollard": [
+      "c10_urb_bluestone_low_bollard",
+      "c10_urb_alley_hitching_bollard"
+    ],
+    "exterior_bench": [
+      "c10_urb_stoneslab_alley_bench",
+      "c9_exh_wrought_seaview_bench"
+    ],
+    "storm_drain": [
+      "c10_urb_irongrate_storm_drain"
+    ],
+    "shop_signpost": [
+      "c9_exh_wrought_shop_signpost",
+      "c9_exh_tavern_tankard_signrack",
+      "c8_str_guild_crest_pillar"
+    ],
+    "market_awning": [
+      "c10_urb_striped_market_awning",
+      "c10_urb_bamboo_shade_canopy"
+    ],
+    "notice_pillar": [
+      "c10_urb_stepped_cap_notice_pillar",
+      "c9_exh_carrier_dove_post_pillar"
+    ],
+    "alley_rain_barrel_dry": [
+      "c8_str_barrel_rain_gutter",
+      "c10_urb_rainwater_copper_vat",
+      "c10_frm_clay_rainwater_cistern"
+    ],
+    "plaza_centerpiece_dry": [
+      "c9_exh_carved_compass_fountain",
+      "c10_urb_octagonal_water_basin",
+      "c10_urb_windlass_street_well",
+      "c8_str_sundial_shadow_altar"
+    ],
+    "plaza_planter": [
+      "c9_exh_stepped_bloom_planter",
+      "c10_urb_stone_step_planter_pair",
+      "c10_urb_claypot_geranium_box"
+    ],
+    "market_stall": [
+      "c10_urb_slanted_veggie_stall",
+      "c10_urb_bamboo_redfruit_stand",
+      "c8_str_flatbread_soup_stall",
+      "c8_str_pottery_wicker_stall",
+      "c8_str_used_book_curio_stall",
+      "c10_urb_cloth_bolt_upright_rack",
+      "c8_fest_spring_flower_basket_stall",
+      "c8_str_dawn_veggie_stalls"
+    ],
+    "exterior_cafe_set": [
+      "c9_exh_parasol_cafe_table_set",
+      "c6_home_patio_tea_table"
+    ],
+    "plaza_portal_arch": [
+      "c9_exh_twin_pillar_lantern_arch",
+      "c9_exh_vine_trellis_photo_arch",
+      "c10_urb_archway_bunting_banner"
+    ],
+    "plaza_notice_board": [
+      "c9_exh_grand_guild_bounty_board",
+      "c9_exh_four_realms_rate_board",
+      "c9_exh_party_recruit_board"
+    ],
+    "harbor_bollard": [
+      "c9_exh_quay_bronze_bollard",
+      "c6_home_mooring_wood_post"
+    ],
+    "harbor_rope": [
+      "pi_item_rope_coil"
+    ],
+    "harbor_lamp": [
+      "c10_urb_brass_windproof_lamp",
+      "c10_urb_bluestone_low_bollard"
+    ],
+    "harbor_spyglass": [
+      "c9_exh_brass_harbor_spyglass",
+      "c6_homeland_harbor_bronze_anchor_stele"
+    ],
+    "harbor_crane": [
+      "c9_exh_dockside_jib_hoist"
+    ],
+    "harbor_cargo_stack": [
+      "c10_urb_roped_cargo_crate_pile",
+      "c10_urb_burlap_grain_pallet",
+      "c10_urb_oak_ale_cask_stack",
+      "c10_cst_bamboo_crabpot_stack"
+    ],
+    "harbor_cart": [
+      "c10_urb_twowheel_plank_handcart",
+      "c10_cst_burlap_salt_barrow"
+    ],
+    "industrial_orecart": [
+      "c11_veh_dwarven_armored_orecart",
+      "c9_exh_caravan_sample_wagon"
+    ],
+    "wilds_camp_hearth": [
+      "c8_war_purifying_brazier_array",
+      "c3_ca_furn_geothermal_slag_brazier_lamp",
+      "c10_rdw_mountain_windbreak_hearth"
+    ],
+    "wilds_camp_cot": [
+      "c10_rdw_shaded_traveler_bench",
+      "c11_trp_wounded_rest_field_cot"
+    ],
+    "wilds_supply_cart": [
+      "c11_trp_expedition_two_wheel_cart",
+      "c11_veh_birch_carved_outing_cart"
+    ],
+    "wilds_camp_lantern": [
+      "c10_rdw_night_guide_stone_lantern",
+      "pi_item_lantern_small",
+      "c6_enc_fog_guide_lantern"
+    ],
+    "wilds_signpost": [
+      "c10_rdw_fourway_wood_signpost"
+    ],
+    "wilds_wayshrine": [
+      "c5_bio_roadside_moss_cairn_wayshrine",
+      "c10_run_traveler_prayer_cairn"
+    ],
+    "wilds_trail_lantern": [
+      "c10_rdw_night_guide_stone_lantern",
+      "c10_urb_brass_windproof_lamp"
+    ],
+    "wilds_trail_bench": [
+      "c10_rdw_shaded_traveler_bench",
+      "c10_urb_stoneslab_alley_bench"
+    ],
+    "wilds_dry_trough": [
+      "c10_rdw_roadside_horse_trough",
+      "c6_home_bluestone_water_trough"
+    ],
+    "wilds_boulder_hollow": [
+      "c10_alp_red_moss_boulder_pile",
+      "c8_lnd_boulder_windbreak_hollow",
+      "c10_alp_wind_eroded_shale_outcrop"
+    ],
+    "wilds_ground_forage": [
+      "c10_alp_red_moss_boulder_pile",
+      "c10_bir_bluebell_meadow_tuft",
+      "c10_bir_broadleaf_wood_fern_clump",
+      "c10_bir_clover_wildflower_sward"
+    ]
+  },
+  "vignette_templates": {
+    "dining_feast_cluster": {
+      "root_role": "dining_table",
+      "min_room_area_m2": 14.0,
+      "degrade_to": "tea_nook_cluster",
+      "align_to_wall_offset_m": null,
+      "under_rug_role": "floor_rug_warm",
+      "surface_clutter_profile": "tavern_feast_table",
+      "children": [
+        {
+          "slot_id": "seat_ring",
+          "role": "dining_seat",
+          "pattern": "perimeter_inward",
+          "count_range": [2, 6],
+          "spacing_m": 0.68,
+          "slide_out_range_m": [0.0, 0.15],
+          "yaw_jitter_deg": 10.0,
+          "skip_if_root_integrated_seating": true,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "tea_nook_cluster": {
+      "root_role": "small_tea_table",
+      "min_room_area_m2": 6.0,
+      "degrade_to": null,
+      "align_to_wall_offset_m": null,
+      "under_rug_role": "floor_rug_warm",
+      "surface_clutter_profile": "hearth_tea_table",
+      "children": [
+        {
+          "slot_id": "nook_seats",
+          "role": "dining_seat",
+          "pattern": "perimeter_inward",
+          "count_range": [2, 2],
+          "spacing_m": 0.65,
+          "slide_out_range_m": [0.0, 0.12],
+          "yaw_jitter_deg": 8.0,
+          "skip_if_root_integrated_seating": true,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "tavern_taproom_booth": {
+      "root_role": "tavern_bench_table",
+      "min_room_area_m2": 10.0,
+      "degrade_to": "tea_nook_cluster",
+      "align_to_wall_offset_m": null,
+      "under_rug_role": null,
+      "surface_clutter_profile": "tavern_feast_table",
+      "children": [
+        {
+          "slot_id": "booth_seats",
+          "role": "dining_seat",
+          "pattern": "perimeter_inward",
+          "count_range": [2, 4],
+          "spacing_m": 0.66,
+          "slide_out_range_m": [0.0, 0.12],
+          "yaw_jitter_deg": 9.0,
+          "skip_if_root_integrated_seating": true,
+          "optional_drop_on_collision": true
+        },
+        {
+          "slot_id": "booth_cask_flank",
+          "role": "tavern_barrel_small",
+          "pattern": "fixed_offset",
+          "offset_xz": [1.35, 0.0],
+          "yaw_offset_deg": 18.0,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "smithy_work_triangle": {
+      "root_role": "smithy_anvil",
+      "min_room_area_m2": 12.0,
+      "degrade_to": null,
+      "align_to_wall_offset_m": null,
+      "under_rug_role": null,
+      "surface_clutter_profile": "smithy_workbench",
+      "children": [
+        {
+          "slot_id": "quench_trough",
+          "role": "smithy_quench_trough",
+          "pattern": "fixed_offset",
+          "offset_xz": [-1.3, 0.45],
+          "yaw_offset_deg": 15.0,
+          "optional_drop_on_collision": true
+        },
+        {
+          "slot_id": "armory_vertex",
+          "role": "smithy_weapon_rack",
+          "pattern": "fixed_offset",
+          "offset_xz": [1.55, -0.55],
+          "yaw_offset_deg": -20.0,
+          "optional_drop_on_collision": true
+        },
+        {
+          "slot_id": "fuel_vertex",
+          "role": "firewood_fuel",
+          "pattern": "fixed_offset",
+          "offset_xz": [1.35, 0.95],
+          "yaw_offset_deg": 12.0,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "alchemist_lab_island": {
+      "root_role": "alchemist_bench",
+      "min_room_area_m2": 10.0,
+      "degrade_to": null,
+      "align_to_wall_offset_m": null,
+      "under_rug_role": "floor_rug_warm",
+      "surface_clutter_profile": "alchemist_reagents",
+      "children": [
+        {
+          "slot_id": "lab_seat",
+          "role": "dining_seat",
+          "pattern": "fixed_offset",
+          "offset_xz": [0.0, 0.95],
+          "yaw_offset_deg": 180.0,
+          "slide_out_range_m": [0.0, 0.12],
+          "yaw_jitter_deg": 10.0,
+          "skip_if_root_integrated_seating": true,
+          "optional_drop_on_collision": true
+        },
+        {
+          "slot_id": "reagent_side_chest",
+          "role": "storage_chest_general",
+          "pattern": "fixed_offset",
+          "offset_xz": [1.45, 0.1],
+          "yaw_offset_deg": -15.0,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "merchant_counter_bay": {
+      "root_role": "shop_counter",
+      "min_room_area_m2": 10.0,
+      "degrade_to": null,
+      "align_to_wall_offset_m": 1.15,
+      "under_rug_role": null,
+      "surface_clutter_profile": "merchant_counter",
+      "children": [
+        {
+          "slot_id": "back_display_shelf",
+          "role": "shop_display_shelf",
+          "pattern": "back_wall_aligned",
+          "offset_xz": [0.0, -1.15],
+          "yaw_offset_deg": 0.0,
+          "optional_drop_on_collision": true
+        },
+        {
+          "slot_id": "clerk_rear_seat",
+          "role": "dining_seat",
+          "pattern": "fixed_offset",
+          "offset_xz": [0.0, -0.82],
+          "yaw_offset_deg": 0.0,
+          "slide_out_range_m": [0.0, 0.1],
+          "yaw_jitter_deg": 8.0,
+          "skip_if_root_integrated_seating": true,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "scholar_reading_nook": {
+      "root_role": "scholar_desk",
+      "min_room_area_m2": 8.0,
+      "degrade_to": "tea_nook_cluster",
+      "align_to_wall_offset_m": null,
+      "under_rug_role": "floor_rug_warm",
+      "surface_clutter_profile": "scholar_study_desk",
+      "children": [
+        {
+          "slot_id": "reading_chair",
+          "role": "study_chair",
+          "pattern": "fixed_offset",
+          "offset_xz": [0.0, 0.92],
+          "yaw_offset_deg": 180.0,
+          "slide_out_range_m": [0.0, 0.12],
+          "yaw_jitter_deg": 10.0,
+          "skip_if_root_integrated_seating": true,
+          "optional_drop_on_collision": true
+        },
+        {
+          "slot_id": "chart_chest_flank",
+          "role": "scholar_chart_chest",
+          "pattern": "fixed_offset",
+          "offset_xz": [1.38, -0.2],
+          "yaw_offset_deg": -12.0,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "hearth_living_circle": {
+      "root_role": "small_tea_table",
+      "min_room_area_m2": 9.0,
+      "degrade_to": "tea_nook_cluster",
+      "align_to_wall_offset_m": null,
+      "under_rug_role": "floor_rug_warm",
+      "surface_clutter_profile": "hearth_tea_table",
+      "children": [
+        {
+          "slot_id": "living_seats",
+          "role": "dining_seat",
+          "pattern": "perimeter_inward",
+          "count_range": [2, 4],
+          "spacing_m": 0.7,
+          "slide_out_range_m": [0.0, 0.15],
+          "yaw_jitter_deg": 10.0,
+          "skip_if_root_integrated_seating": true,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "shrine_altar_sanctum": {
+      "root_role": "shrine_altar",
+      "min_room_area_m2": 12.0,
+      "degrade_to": null,
+      "align_to_wall_offset_m": null,
+      "under_rug_role": "floor_rug_warm",
+      "surface_clutter_profile": "shrine_offerings",
+      "children": [
+        {
+          "slot_id": "flank_braziers",
+          "role": "shrine_brazier",
+          "pattern": "symmetric_flank",
+          "offset_xz": [1.25, 0.0],
+          "yaw_offset_deg": 0.0,
+          "optional_drop_on_collision": true
+        },
+        {
+          "slot_id": "sanctum_pews",
+          "role": "shrine_pew_bench",
+          "pattern": "symmetric_flank",
+          "offset_xz": [1.45, 2.35],
+          "yaw_offset_deg": 180.0,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "guard_briefing_cluster": {
+      "root_role": "tactical_table",
+      "min_room_area_m2": 12.0,
+      "degrade_to": "tea_nook_cluster",
+      "align_to_wall_offset_m": null,
+      "under_rug_role": null,
+      "surface_clutter_profile": "guard_briefing_table",
+      "children": [
+        {
+          "slot_id": "briefing_benches",
+          "role": "dining_seat",
+          "pattern": "perimeter_inward",
+          "count_range": [2, 4],
+          "spacing_m": 0.72,
+          "slide_out_range_m": [0.0, 0.12],
+          "yaw_jitter_deg": 8.0,
+          "skip_if_root_integrated_seating": true,
+          "optional_drop_on_collision": true
+        },
+        {
+          "slot_id": "watch_gong_post",
+          "role": "guard_gong",
+          "pattern": "fixed_offset",
+          "offset_xz": [1.65, -0.35],
+          "yaw_offset_deg": -15.0,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "bathhouse_basin_court": {
+      "root_role": "dry_water_basin",
+      "min_room_area_m2": 14.0,
+      "degrade_to": "tea_nook_cluster",
+      "align_to_wall_offset_m": null,
+      "under_rug_role": null,
+      "surface_clutter_profile": "bathhouse_refreshments",
+      "children": [
+        {
+          "slot_id": "court_benches",
+          "role": "bathhouse_bench",
+          "pattern": "radial_ring",
+          "count_range": [2, 4],
+          "radius_range_m": [2.1, 2.5],
+          "yaw_jitter_deg": 6.0,
+          "optional_drop_on_collision": true
+        },
+        {
+          "slot_id": "court_planters",
+          "role": "planter_accent",
+          "pattern": "symmetric_flank",
+          "offset_xz": [1.85, -1.25],
+          "yaw_offset_deg": 0.0,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "bakery_prep_island": {
+      "root_role": "bakery_prep_table",
+      "min_room_area_m2": 10.0,
+      "degrade_to": null,
+      "align_to_wall_offset_m": null,
+      "under_rug_role": null,
+      "surface_clutter_profile": "bakery_counter_goods",
+      "children": [
+        {
+          "slot_id": "flour_quern_flank",
+          "role": "bakery_quern_grain",
+          "pattern": "fixed_offset",
+          "offset_xz": [1.55, 0.25],
+          "yaw_offset_deg": -10.0,
+          "optional_drop_on_collision": true
+        }
+      ]
+    },
+    "warehouse_tally_bay": {
+      "root_role": "warehouse_tally_desk",
+      "min_room_area_m2": 12.0,
+      "degrade_to": null,
+      "align_to_wall_offset_m": null,
+      "under_rug_role": null,
+      "surface_clutter_profile": "warehouse_manifest",
+      "children": [
+        {
+          "slot_id": "handcart_staging",
+          "role": "warehouse_handcart",
+          "pattern": "fixed_offset",
+          "offset_xz": [1.65, 0.4],
+          "yaw_offset_deg": 15.0,
+          "optional_drop_on_collision": true
+        }
+      ]
+    }
+  },
+  "surface_clutter_profiles": {
+    "tavern_feast_table": {
+      "fill_ratio_range": [0.35, 0.58],
+      "max_items_per_surface": 10,
+      "centerpiece_role": "tabletop_light",
+      "place_setting_roles": ["tabletop_food", "tabletop_drink"],
+      "item_roles": ["tabletop_food", "tabletop_drink", "tabletop_light"],
+      "respect_port_accepts": true
+    },
+    "hearth_tea_table": {
+      "fill_ratio_range": [0.3, 0.52],
+      "max_items_per_surface": 6,
+      "centerpiece_role": "tabletop_light",
+      "place_setting_roles": ["tabletop_food", "tabletop_drink"],
+      "item_roles": ["tabletop_food", "tabletop_drink", "tabletop_curio_noble"],
+      "respect_port_accepts": true
+    },
+    "smithy_workbench": {
+      "fill_ratio_range": [0.32, 0.55],
+      "max_items_per_surface": 6,
+      "centerpiece_role": "tabletop_light",
+      "place_setting_roles": [],
+      "item_roles": ["tabletop_smithy_tools", "tabletop_light"],
+      "respect_port_accepts": true
+    },
+    "alchemist_reagents": {
+      "fill_ratio_range": [0.38, 0.6],
+      "max_items_per_surface": 10,
+      "centerpiece_role": "tabletop_light",
+      "place_setting_roles": [],
+      "item_roles": ["tabletop_alchemy", "tabletop_scroll_book"],
+      "respect_port_accepts": true
+    },
+    "scholar_study_desk": {
+      "fill_ratio_range": [0.35, 0.56],
+      "max_items_per_surface": 8,
+      "centerpiece_role": "tabletop_light",
+      "place_setting_roles": [],
+      "item_roles": ["tabletop_scroll_book", "tabletop_curio_noble", "tabletop_light"],
+      "respect_port_accepts": true
+    },
+    "noble_curio_display": {
+      "fill_ratio_range": [0.3, 0.5],
+      "max_items_per_surface": 8,
+      "centerpiece_role": "tabletop_light",
+      "place_setting_roles": ["tabletop_food"],
+      "item_roles": ["tabletop_curio_noble", "tabletop_food", "tabletop_light"],
+      "respect_port_accepts": true
+    },
+    "bakery_counter_goods": {
+      "fill_ratio_range": [0.4, 0.6],
+      "max_items_per_surface": 10,
+      "centerpiece_role": "tabletop_food",
+      "place_setting_roles": ["tabletop_food"],
+      "item_roles": ["tabletop_food", "tabletop_light", "tabletop_dry_bucket"],
+      "respect_port_accepts": true
+    },
+    "merchant_counter": {
+      "fill_ratio_range": [0.35, 0.58],
+      "max_items_per_surface": 8,
+      "centerpiece_role": "tabletop_scroll_book",
+      "place_setting_roles": [],
+      "item_roles": ["tabletop_trade_wares", "tabletop_scroll_book", "tabletop_curio_noble", "tabletop_light"],
+      "respect_port_accepts": true
+    },
+    "shrine_offerings": {
+      "fill_ratio_range": [0.25, 0.45],
+      "max_items_per_surface": 6,
+      "centerpiece_role": "tabletop_light",
+      "place_setting_roles": [],
+      "item_roles": ["tabletop_curio_noble", "tabletop_food", "tabletop_scroll_book", "tabletop_light"],
+      "respect_port_accepts": true
+    },
+    "guard_briefing_table": {
+      "fill_ratio_range": [0.3, 0.5],
+      "max_items_per_surface": 8,
+      "centerpiece_role": "tabletop_scroll_book",
+      "place_setting_roles": [],
+      "item_roles": ["tabletop_scroll_book", "tabletop_light", "tabletop_weapon_sidearm"],
+      "respect_port_accepts": true
+    },
+    "warehouse_manifest": {
+      "fill_ratio_range": [0.35, 0.58],
+      "max_items_per_surface": 8,
+      "centerpiece_role": "tabletop_light",
+      "place_setting_roles": [],
+      "item_roles": ["tabletop_cargo_mini", "tabletop_scroll_book", "tabletop_light"],
+      "respect_port_accepts": true
+    },
+    "bathhouse_refreshments": {
+      "fill_ratio_range": [0.25, 0.45],
+      "max_items_per_surface": 6,
+      "centerpiece_role": "tabletop_drink",
+      "place_setting_roles": [],
+      "item_roles": ["tabletop_dry_bucket", "tabletop_drink", "tabletop_alchemy", "tabletop_light"],
+      "respect_port_accepts": true
+    },
+    "market_stall_goods": {
+      "fill_ratio_range": [0.42, 0.62],
+      "max_items_per_surface": 10,
+      "centerpiece_role": "tabletop_food",
+      "place_setting_roles": [],
+      "item_roles": ["tabletop_food", "tabletop_trade_wares", "tabletop_curio_noble", "tabletop_light"],
+      "respect_port_accepts": true
+    }
+  },
+  "room_archetypes": {
+    "tavern_inn": {
+      "aliases": ["tavern", "inn", "banquet_hall", "pub", "dining", "feast"],
+      "area_coverage_pct": [38, 50],
+      "forbid_flammable_rugs": false,
+      "layer1_wall_anchors": [
+        {
+          "role": "tavern_hearth",
+          "placement_mode": "exterior_wall_focal",
+          "count_range": [1, 1],
+          "front_apron_m": 1.1,
+          "required": true,
+          "surface_clutter_profile": null
+        },
+        {
+          "role": "tavern_bar_counter",
+          "placement_mode": "wall_span",
+          "count_range": [1, 1],
+          "front_apron_m": 0.9,
+          "required": true,
+          "surface_clutter_profile": "tavern_feast_table"
+        },
+        {
+          "role": "tavern_cask_rack",
+          "placement_mode": "deep_corner",
+          "count_range": [1, 2],
+          "front_apron_m": 0.65,
+          "required": false,
+          "surface_clutter_profile": "tavern_feast_table"
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "dining_feast_cluster",
+          "count_range": [1, 3],
+          "required": true
+        },
+        {
+          "template_id": "tavern_taproom_booth",
+          "count_range": [0, 2],
+          "required": false
+        },
+        {
+          "template_id": "merchant_counter_bay",
+          "count_range": [0, 1],
+          "required": false
+        }
+      ],
+      "layer3_default_surface_profile": "tavern_feast_table",
+      "layer4_decor": {
+        "rug_role": "floor_rug_warm",
+        "wall_hanging_roles": ["wall_decor_heraldic", "wall_decor_sconce_lamp"],
+        "wall_hanging_count_range": [2, 5],
+        "corner_clutter_roles": ["tavern_barrel_small", "corner_supply_small"],
+        "corner_clutter_count_range": [1, 3]
+      }
+    },
+    "blacksmith_forge": {
+      "aliases": ["smithy", "forge", "blacksmith", "foundry", "armory", "anvil"],
+      "area_coverage_pct": [35, 48],
+      "forbid_flammable_rugs": true,
+      "layer1_wall_anchors": [
+        {
+          "role": "smithy_forge",
+          "placement_mode": "exterior_wall_focal",
+          "count_range": [1, 1],
+          "front_apron_m": 1.25,
+          "required": true,
+          "surface_clutter_profile": null
+        },
+        {
+          "role": "smithy_weapon_rack",
+          "placement_mode": "wall_span",
+          "count_range": [1, 3],
+          "front_apron_m": 0.65,
+          "required": true,
+          "surface_clutter_profile": "smithy_workbench"
+        },
+        {
+          "role": "firewood_fuel",
+          "placement_mode": "deep_corner",
+          "count_range": [1, 2],
+          "front_apron_m": 0.5,
+          "required": false,
+          "surface_clutter_profile": null
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "smithy_work_triangle",
+          "count_range": [1, 1],
+          "required": true
+        }
+      ],
+      "layer3_default_surface_profile": "smithy_workbench",
+      "layer4_decor": {
+        "rug_role": null,
+        "wall_hanging_roles": ["wall_decor_heraldic", "wall_decor_sconce_lamp"],
+        "wall_hanging_count_range": [1, 3],
+        "corner_clutter_roles": ["tabletop_dry_bucket", "corner_supply_small"],
+        "corner_clutter_count_range": [2, 4]
+      }
+    },
+    "alchemist_apothecary": {
+      "aliases": ["apothecary", "alchemy", "herbalist", "laboratory", "dispensary"],
+      "area_coverage_pct": [36, 48],
+      "forbid_flammable_rugs": false,
+      "layer1_wall_anchors": [
+        {
+          "role": "alchemist_cabinet",
+          "placement_mode": "wall_span",
+          "count_range": [1, 3],
+          "front_apron_m": 0.75,
+          "required": true,
+          "surface_clutter_profile": "alchemist_reagents"
+        },
+        {
+          "role": "alchemist_drying_frame",
+          "placement_mode": "under_window_ok",
+          "count_range": [1, 2],
+          "front_apron_m": 0.6,
+          "required": false,
+          "surface_clutter_profile": "alchemist_reagents"
+        },
+        {
+          "role": "alchemist_vat_dry",
+          "placement_mode": "deep_corner",
+          "count_range": [1, 1],
+          "front_apron_m": 0.6,
+          "required": false,
+          "surface_clutter_profile": null
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "alchemist_lab_island",
+          "count_range": [1, 2],
+          "required": true
+        }
+      ],
+      "layer3_default_surface_profile": "alchemist_reagents",
+      "layer4_decor": {
+        "rug_role": "floor_rug_warm",
+        "wall_hanging_roles": ["wall_decor_sconce_lamp", "wall_decor_frame"],
+        "wall_hanging_count_range": [1, 4],
+        "corner_clutter_roles": ["corner_supply_small", "planter_accent"],
+        "corner_clutter_count_range": [1, 3]
+      }
+    },
+    "library_study": {
+      "aliases": ["library", "archive", "study", "scriptorium"],
+      "area_coverage_pct": [34, 46],
+      "forbid_flammable_rugs": false,
+      "layer1_wall_anchors": [
+        {
+          "role": "scholar_bookcase",
+          "placement_mode": "wall_span",
+          "count_range": [2, 5],
+          "front_apron_m": 0.75,
+          "required": true,
+          "surface_clutter_profile": "scholar_study_desk"
+        },
+        {
+          "role": "wall_ladder",
+          "placement_mode": "wall_span",
+          "count_range": [0, 1],
+          "front_apron_m": 0.6,
+          "required": false,
+          "surface_clutter_profile": null
+        },
+        {
+          "role": "scholar_chart_chest",
+          "placement_mode": "under_window_ok",
+          "count_range": [1, 2],
+          "front_apron_m": 0.65,
+          "required": false,
+          "surface_clutter_profile": "scholar_study_desk"
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "scholar_reading_nook",
+          "count_range": [1, 2],
+          "required": true
+        }
+      ],
+      "layer3_default_surface_profile": "scholar_study_desk",
+      "layer4_decor": {
+        "rug_role": "floor_rug_warm",
+        "wall_hanging_roles": ["wall_decor_frame", "wall_decor_sconce_lamp"],
+        "wall_hanging_count_range": [2, 4],
+        "corner_clutter_roles": ["standing_candelabrum", "corner_supply_small"],
+        "corner_clutter_count_range": [1, 2]
+      }
+    },
+    "noble_hall": {
+      "aliases": ["manor", "estate", "audience", "salon"],
+      "area_coverage_pct": [30, 42],
+      "forbid_flammable_rugs": false,
+      "layer1_wall_anchors": [
+        {
+          "role": "noble_hearth",
+          "placement_mode": "exterior_wall_focal",
+          "count_range": [1, 1],
+          "front_apron_m": 1.15,
+          "required": true,
+          "surface_clutter_profile": null
+        },
+        {
+          "role": "noble_curio_shelf",
+          "placement_mode": "wall_span",
+          "count_range": [1, 3],
+          "front_apron_m": 0.75,
+          "required": true,
+          "surface_clutter_profile": "noble_curio_display"
+        },
+        {
+          "role": "standing_candelabrum",
+          "placement_mode": "deep_corner",
+          "count_range": [1, 2],
+          "front_apron_m": 0.55,
+          "required": false,
+          "surface_clutter_profile": null
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "dining_feast_cluster",
+          "count_range": [1, 1],
+          "required": true
+        },
+        {
+          "template_id": "hearth_living_circle",
+          "count_range": [0, 1],
+          "required": false
+        }
+      ],
+      "layer3_default_surface_profile": "noble_curio_display",
+      "layer4_decor": {
+        "rug_role": "floor_rug_warm",
+        "wall_hanging_roles": ["wall_decor_heraldic", "wall_decor_frame", "wall_decor_sconce_lamp"],
+        "wall_hanging_count_range": [3, 6],
+        "corner_clutter_roles": ["standing_candelabrum", "planter_accent"],
+        "corner_clutter_count_range": [1, 2]
+      }
+    },
+    "peasant_home": {
+      "aliases": ["residence", "bedroom", "cottage", "homestead", "home", "parlor", "living_room"],
+      "area_coverage_pct": [32, 44],
+      "forbid_flammable_rugs": false,
+      "layer1_wall_anchors": [
+        {
+          "role": "home_hearth",
+          "placement_mode": "exterior_wall_focal",
+          "count_range": [1, 1],
+          "front_apron_m": 1.1,
+          "required": true,
+          "surface_clutter_profile": null
+        },
+        {
+          "role": "bed_rest_anchor",
+          "placement_mode": "deep_corner",
+          "count_range": [1, 2],
+          "front_apron_m": 0.75,
+          "required": true,
+          "surface_clutter_profile": null
+        },
+        {
+          "role": "storage_chest_general",
+          "placement_mode": "under_window_ok",
+          "count_range": [1, 2],
+          "front_apron_m": 0.65,
+          "required": false,
+          "surface_clutter_profile": "hearth_tea_table"
+        },
+        {
+          "role": "washbasin_vanity_dry",
+          "placement_mode": "wall_span",
+          "count_range": [0, 1],
+          "front_apron_m": 0.65,
+          "required": false,
+          "surface_clutter_profile": null
+        },
+        {
+          "role": "entryway_bench",
+          "placement_mode": "entry_corner",
+          "count_range": [0, 1],
+          "front_apron_m": 0.6,
+          "required": false,
+          "surface_clutter_profile": null
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "hearth_living_circle",
+          "count_range": [1, 1],
+          "required": true
+        }
+      ],
+      "layer3_default_surface_profile": "hearth_tea_table",
+      "layer4_decor": {
+        "rug_role": "floor_rug_warm",
+        "wall_hanging_roles": ["wall_decor_sconce_lamp", "wall_decor_frame"],
+        "wall_hanging_count_range": [1, 3],
+        "corner_clutter_roles": ["pet_bed_anchor", "firewood_fuel", "corner_supply_small"],
+        "corner_clutter_count_range": [1, 3]
+      }
+    },
+    "kitchen_bakery": {
+      "aliases": ["bakery", "kitchen", "pantry", "culinary", "hearth", "teahouse"],
+      "area_coverage_pct": [38, 50],
+      "forbid_flammable_rugs": true,
+      "layer1_wall_anchors": [
+        {
+          "role": "bakery_oven",
+          "placement_mode": "exterior_wall_focal",
+          "count_range": [1, 1],
+          "front_apron_m": 1.15,
+          "required": true,
+          "surface_clutter_profile": null
+        },
+        {
+          "role": "bakery_hutch_rack",
+          "placement_mode": "wall_span",
+          "count_range": [1, 3],
+          "front_apron_m": 0.7,
+          "required": true,
+          "surface_clutter_profile": "bakery_counter_goods"
+        },
+        {
+          "role": "bakery_quern_grain",
+          "placement_mode": "deep_corner",
+          "count_range": [1, 2],
+          "front_apron_m": 0.65,
+          "required": false,
+          "surface_clutter_profile": "bakery_counter_goods"
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "bakery_prep_island",
+          "count_range": [1, 1],
+          "required": true
+        }
+      ],
+      "layer3_default_surface_profile": "bakery_counter_goods",
+      "layer4_decor": {
+        "rug_role": null,
+        "wall_hanging_roles": ["wall_decor_sconce_lamp"],
+        "wall_hanging_count_range": [1, 3],
+        "corner_clutter_roles": ["corner_supply_small", "tabletop_dry_bucket"],
+        "corner_clutter_count_range": [2, 4]
+      }
+    },
+    "shop_market_interior": {
+      "aliases": ["shop", "store", "boutique", "exchange"],
+      "area_coverage_pct": [38, 50],
+      "forbid_flammable_rugs": false,
+      "layer1_wall_anchors": [
+        {
+          "role": "shop_display_shelf",
+          "placement_mode": "wall_span",
+          "count_range": [2, 4],
+          "front_apron_m": 0.75,
+          "required": true,
+          "surface_clutter_profile": "merchant_counter"
+        },
+        {
+          "role": "storage_chest_general",
+          "placement_mode": "deep_corner",
+          "count_range": [1, 2],
+          "front_apron_m": 0.65,
+          "required": false,
+          "surface_clutter_profile": "merchant_counter"
+        },
+        {
+          "role": "guild_signboard",
+          "placement_mode": "entry_corner",
+          "count_range": [0, 1],
+          "front_apron_m": 0.55,
+          "required": false,
+          "surface_clutter_profile": null
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "merchant_counter_bay",
+          "count_range": [1, 1],
+          "required": true
+        }
+      ],
+      "layer3_default_surface_profile": "merchant_counter",
+      "layer4_decor": {
+        "rug_role": "floor_rug_warm",
+        "wall_hanging_roles": ["wall_decor_heraldic", "wall_decor_sconce_lamp"],
+        "wall_hanging_count_range": [1, 4],
+        "corner_clutter_roles": ["corner_supply_small", "warehouse_rack_pallet"],
+        "corner_clutter_count_range": [1, 3]
+      }
+    },
+    "temple_shrine": {
+      "aliases": ["shrine", "temple", "sanctuary", "chapel", "monastery", "altar"],
+      "area_coverage_pct": [26, 38],
+      "forbid_flammable_rugs": false,
+      "layer1_wall_anchors": [
+        {
+          "role": "shrine_wall_rack",
+          "placement_mode": "wall_span",
+          "count_range": [1, 3],
+          "front_apron_m": 0.7,
+          "required": true,
+          "surface_clutter_profile": "shrine_offerings"
+        },
+        {
+          "role": "shrine_water_basin_dry",
+          "placement_mode": "entry_corner",
+          "count_range": [0, 1],
+          "front_apron_m": 0.85,
+          "required": false,
+          "surface_clutter_profile": null
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "shrine_altar_sanctum",
+          "count_range": [1, 1],
+          "required": true
+        }
+      ],
+      "layer3_default_surface_profile": "shrine_offerings",
+      "layer4_decor": {
+        "rug_role": "floor_rug_warm",
+        "wall_hanging_roles": ["wall_decor_sconce_lamp", "wall_decor_heraldic"],
+        "wall_hanging_count_range": [2, 4],
+        "corner_clutter_roles": ["standing_candelabrum", "planter_accent"],
+        "corner_clutter_count_range": [1, 2]
+      }
+    },
+    "guardhouse_barracks": {
+      "aliases": ["barracks", "guardhouse", "watchpost", "gatehouse"],
+      "area_coverage_pct": [34, 46],
+      "forbid_flammable_rugs": false,
+      "layer1_wall_anchors": [
+        {
+          "role": "smithy_weapon_rack",
+          "placement_mode": "wall_span",
+          "count_range": [2, 4],
+          "front_apron_m": 0.7,
+          "required": true,
+          "surface_clutter_profile": "guard_briefing_table"
+        },
+        {
+          "role": "bed_rest_anchor",
+          "placement_mode": "deep_corner",
+          "count_range": [1, 3],
+          "front_apron_m": 0.75,
+          "required": false,
+          "surface_clutter_profile": null
+        },
+        {
+          "role": "barracks_stove",
+          "placement_mode": "exterior_wall_focal",
+          "count_range": [0, 1],
+          "front_apron_m": 1.0,
+          "required": false,
+          "surface_clutter_profile": null
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "guard_briefing_cluster",
+          "count_range": [1, 1],
+          "required": true
+        }
+      ],
+      "layer3_default_surface_profile": "guard_briefing_table",
+      "layer4_decor": {
+        "rug_role": null,
+        "wall_hanging_roles": ["wall_decor_heraldic", "wall_decor_sconce_lamp"],
+        "wall_hanging_count_range": [2, 4],
+        "corner_clutter_roles": ["ordnance_supply", "corner_supply_small"],
+        "corner_clutter_count_range": [1, 3]
+      }
+    },
+    "warehouse_cellar": {
+      "aliases": ["warehouse", "cellar", "storehouse", "granary", "vault", "storage"],
+      "area_coverage_pct": [42, 55],
+      "forbid_flammable_rugs": true,
+      "layer1_wall_anchors": [
+        {
+          "role": "warehouse_rack_pallet",
+          "placement_mode": "wall_span",
+          "count_range": [3, 6],
+          "front_apron_m": 0.85,
+          "required": true,
+          "surface_clutter_profile": "warehouse_manifest"
+        },
+        {
+          "role": "wall_ladder",
+          "placement_mode": "wall_span",
+          "count_range": [0, 2],
+          "front_apron_m": 0.6,
+          "required": false,
+          "surface_clutter_profile": null
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "warehouse_tally_bay",
+          "count_range": [1, 1],
+          "required": true
+        }
+      ],
+      "layer3_default_surface_profile": "warehouse_manifest",
+      "layer4_decor": {
+        "rug_role": null,
+        "wall_hanging_roles": ["wall_decor_sconce_lamp"],
+        "wall_hanging_count_range": [1, 3],
+        "corner_clutter_roles": ["corner_supply_small", "warehouse_handcart"],
+        "corner_clutter_count_range": [2, 4]
+      }
+    },
+    "bathhouse_courtyard": {
+      "aliases": ["bathhouse", "courtyard", "atrium", "spa"],
+      "area_coverage_pct": [28, 40],
+      "forbid_flammable_rugs": false,
+      "layer1_wall_anchors": [
+        {
+          "role": "washbasin_vanity_dry",
+          "placement_mode": "wall_span",
+          "count_range": [1, 2],
+          "front_apron_m": 0.75,
+          "required": true,
+          "surface_clutter_profile": "bathhouse_refreshments"
+        },
+        {
+          "role": "bathhouse_bench",
+          "placement_mode": "under_window_ok",
+          "count_range": [1, 3],
+          "front_apron_m": 0.7,
+          "required": true,
+          "surface_clutter_profile": null
+        },
+        {
+          "role": "bathhouse_screen",
+          "placement_mode": "deep_corner",
+          "count_range": [1, 2],
+          "front_apron_m": 0.6,
+          "required": false,
+          "surface_clutter_profile": null
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "bathhouse_basin_court",
+          "count_range": [1, 1],
+          "required": true
+        },
+        {
+          "template_id": "tea_nook_cluster",
+          "count_range": [0, 1],
+          "required": false
+        }
+      ],
+      "layer3_default_surface_profile": "bathhouse_refreshments",
+      "layer4_decor": {
+        "rug_role": "floor_rug_warm",
+        "wall_hanging_roles": ["wall_decor_sconce_lamp"],
+        "wall_hanging_count_range": [2, 4],
+        "corner_clutter_roles": ["planter_accent", "tabletop_dry_bucket"],
+        "corner_clutter_count_range": [2, 4]
+      }
+    },
+    "guild_hall": {
+      "aliases": ["guild", "office", "council"],
+      "area_coverage_pct": [35, 46],
+      "forbid_flammable_rugs": false,
+      "layer1_wall_anchors": [
+        {
+          "role": "guild_bounty_board",
+          "placement_mode": "entry_corner",
+          "count_range": [1, 2],
+          "front_apron_m": 0.95,
+          "required": true,
+          "surface_clutter_profile": "merchant_counter"
+        },
+        {
+          "role": "scholar_bookcase",
+          "placement_mode": "wall_span",
+          "count_range": [1, 3],
+          "front_apron_m": 0.75,
+          "required": true,
+          "surface_clutter_profile": "scholar_study_desk"
+        },
+        {
+          "role": "guild_signboard",
+          "placement_mode": "entry_corner",
+          "count_range": [0, 1],
+          "front_apron_m": 0.6,
+          "required": false,
+          "surface_clutter_profile": null
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "merchant_counter_bay",
+          "count_range": [1, 1],
+          "required": true
+        },
+        {
+          "template_id": "guard_briefing_cluster",
+          "count_range": [0, 1],
+          "required": false
+        },
+        {
+          "template_id": "dining_feast_cluster",
+          "count_range": [0, 1],
+          "required": false
+        }
+      ],
+      "layer3_default_surface_profile": "merchant_counter",
+      "layer4_decor": {
+        "rug_role": "floor_rug_warm",
+        "wall_hanging_roles": ["wall_decor_heraldic", "wall_decor_sconce_lamp"],
+        "wall_hanging_count_range": [2, 5],
+        "corner_clutter_roles": ["standing_candelabrum", "guild_signboard"],
+        "corner_clutter_count_range": [1, 2]
+      }
+    },
+    "harbor_customs_dock": {
+      "aliases": ["dock", "wharf", "boathouse", "customs", "shipyard", "pier"],
+      "area_coverage_pct": [38, 50],
+      "forbid_flammable_rugs": true,
+      "layer1_wall_anchors": [
+        {
+          "role": "harbor_drying_rack",
+          "placement_mode": "wall_span",
+          "count_range": [1, 3],
+          "front_apron_m": 0.8,
+          "required": true,
+          "surface_clutter_profile": "warehouse_manifest"
+        },
+        {
+          "role": "harbor_chart_table",
+          "placement_mode": "under_window_ok",
+          "count_range": [1, 1],
+          "front_apron_m": 0.85,
+          "required": true,
+          "surface_clutter_profile": "scholar_study_desk"
+        },
+        {
+          "role": "warehouse_rack_pallet",
+          "placement_mode": "deep_corner",
+          "count_range": [1, 2],
+          "front_apron_m": 0.75,
+          "required": false,
+          "surface_clutter_profile": "warehouse_manifest"
+        }
+      ],
+      "layer2_vignettes": [
+        {
+          "template_id": "merchant_counter_bay",
+          "count_range": [1, 1],
+          "required": true
+        },
+        {
+          "template_id": "warehouse_tally_bay",
+          "count_range": [0, 1],
+          "required": false
+        }
+      ],
+      "layer3_default_surface_profile": "warehouse_manifest",
+      "layer4_decor": {
+        "rug_role": null,
+        "wall_hanging_roles": ["wall_decor_maritime", "wall_decor_sconce_lamp"],
+        "wall_hanging_count_range": [1, 3],
+        "corner_clutter_roles": ["corner_supply_small", "harbor_cargo_stack"],
+        "corner_clutter_count_range": [2, 4]
+      }
+    }
+  },
+  "exterior_zones": {
+    "curb_rhythm": {
+      "stride_range_m": [12.0, 16.0],
+      "road_clearance_m": 0.8,
+      "phase_shift_ratio": 0.5,
+      "min_stair_street_width_m": 4.5,
+      "districts": {
+        "harbor": {
+          "zone_id": "Zone A",
+          "stride_m": 12.0,
+          "primary_lamp_role": "curb_lamp_harbor",
+          "mid_bay_roles": ["curb_bollard", "planter_accent"],
+          "rest_beat_bench_role": "exterior_bench",
+          "gutter_drain_role": "storm_drain"
+        },
+        "market": {
+          "zone_id": "Zone B",
+          "stride_m": 12.0,
+          "primary_lamp_role": "curb_lamp_civic",
+          "mid_bay_roles": ["planter_accent", "curb_bollard"],
+          "rest_beat_bench_role": "exterior_bench",
+          "gutter_drain_role": "storm_drain"
+        },
+        "hydro_mill": {
+          "zone_id": "Zone C",
+          "stride_m": 14.0,
+          "primary_lamp_role": "curb_lamp_civic",
+          "mid_bay_roles": ["curb_bollard", "planter_accent"],
+          "rest_beat_bench_role": "exterior_bench",
+          "gutter_drain_role": "storm_drain"
+        },
+        "guild": {
+          "zone_id": "Zone D",
+          "stride_m": 12.0,
+          "primary_lamp_role": "curb_lamp_civic",
+          "mid_bay_roles": ["planter_accent", "notice_pillar"],
+          "rest_beat_bench_role": "exterior_bench",
+          "gutter_drain_role": "storm_drain"
+        },
+        "inner_city": {
+          "zone_id": "Zone E",
+          "stride_m": 14.0,
+          "primary_lamp_role": "curb_lamp_civic",
+          "mid_bay_roles": ["planter_accent", "curb_bollard"],
+          "rest_beat_bench_role": "exterior_bench",
+          "gutter_drain_role": "storm_drain"
+        },
+        "citadel": {
+          "zone_id": "Zone F",
+          "stride_m": 16.0,
+          "primary_lamp_role": "curb_lamp_citadel",
+          "mid_bay_roles": ["plaza_planter", "curb_bollard"],
+          "rest_beat_bench_role": "exterior_bench",
+          "gutter_drain_role": "storm_drain"
+        },
+        "rural_outskirts": {
+          "zone_id": "Zone W",
+          "stride_m": 16.0,
+          "primary_lamp_role": "wilds_trail_lantern",
+          "mid_bay_roles": ["planter_accent", "curb_bollard"],
+          "rest_beat_bench_role": "wilds_trail_bench",
+          "gutter_drain_role": "storm_drain"
+        }
+      }
+    },
+    "facade_alcoves": {
+      "door_keepout_radius_m": 1.5,
+      "wall_standoff_m": 0.06,
+      "wall_sconce_height_m": 2.3,
+      "flank_offset_extra_m": 0.95,
+      "roles": {
+        "tavern": {
+          "door_flank_roles": ["shop_signpost", "planter_accent"],
+          "storefront_bay_roles": ["market_awning", "exterior_cafe_set"],
+          "side_alley_roles": ["alley_rain_barrel_dry", "tavern_cask_rack", "firewood_fuel"],
+          "wall_sconce_role": "wall_decor_sconce_lamp"
+        },
+        "bakery": {
+          "door_flank_roles": ["planter_accent", "shop_signpost"],
+          "storefront_bay_roles": ["market_awning", "bakery_hutch_rack"],
+          "side_alley_roles": ["firewood_fuel", "alley_rain_barrel_dry"],
+          "wall_sconce_role": "wall_decor_sconce_lamp"
+        },
+        "shop": {
+          "door_flank_roles": ["shop_signpost", "planter_accent"],
+          "storefront_bay_roles": ["market_awning", "notice_pillar"],
+          "side_alley_roles": ["warehouse_rack_pallet", "alley_rain_barrel_dry"],
+          "wall_sconce_role": "wall_decor_sconce_lamp"
+        },
+        "smithy": {
+          "door_flank_roles": ["shop_signpost", "firewood_fuel"],
+          "storefront_bay_roles": ["smithy_quench_trough"],
+          "side_alley_roles": ["firewood_fuel", "warehouse_rack_pallet", "wall_ladder"],
+          "wall_sconce_role": "wall_decor_sconce_lamp"
+        },
+        "guild": {
+          "door_flank_roles": ["guild_signboard", "planter_accent"],
+          "storefront_bay_roles": ["plaza_notice_board", "notice_pillar"],
+          "side_alley_roles": ["alley_rain_barrel_dry", "warehouse_rack_pallet"],
+          "wall_sconce_role": "wall_decor_sconce_lamp"
+        },
+        "residence": {
+          "door_flank_roles": ["planter_accent", "exterior_bench"],
+          "storefront_bay_roles": ["planter_accent"],
+          "side_alley_roles": ["alley_rain_barrel_dry", "firewood_fuel", "wall_ladder"],
+          "wall_sconce_role": "wall_decor_sconce_lamp"
+        },
+        "warehouse": {
+          "door_flank_roles": ["curb_bollard", "warehouse_handcart"],
+          "storefront_bay_roles": ["warehouse_rack_pallet"],
+          "side_alley_roles": ["warehouse_rack_pallet", "wall_ladder", "alley_rain_barrel_dry"],
+          "wall_sconce_role": "wall_decor_sconce_lamp"
+        },
+        "harbor": {
+          "door_flank_roles": ["harbor_bollard", "shop_signpost"],
+          "storefront_bay_roles": ["harbor_drying_rack", "harbor_cargo_stack"],
+          "side_alley_roles": ["harbor_cargo_stack", "harbor_cart", "alley_rain_barrel_dry"],
+          "wall_sconce_role": "wall_decor_sconce_lamp"
+        },
+        "shrine": {
+          "door_flank_roles": ["shrine_brazier", "plaza_planter"],
+          "storefront_bay_roles": ["plaza_planter"],
+          "side_alley_roles": ["planter_accent"],
+          "wall_sconce_role": "wall_decor_sconce_lamp"
+        },
+        "default": {
+          "door_flank_roles": ["planter_accent", "shop_signpost"],
+          "storefront_bay_roles": ["notice_pillar"],
+          "side_alley_roles": ["alley_rain_barrel_dry", "firewood_fuel", "warehouse_rack_pallet"],
+          "wall_sconce_role": "wall_decor_sconce_lamp"
+        }
+      }
+    },
+    "plaza_market": {
+      "zone0_centerpiece": {
+        "radius_m": 4.0,
+        "role": "plaza_centerpiece_dry",
+        "dry_fluid_only": true
+      },
+      "zone1_promenade": {
+        "inner_radius_m": 4.0,
+        "outer_radius_m": 9.0,
+        "min_clear_walkway_m": 4.5,
+        "cardinal_bench_radius_m": 8.2,
+        "bench_role": "exterior_bench",
+        "planter_role": "plaza_planter"
+      },
+      "zone2_market_ring": {
+        "inner_radius_m": 9.0,
+        "outer_radius_m": 18.0,
+        "min_radial_avenue_width_m": 3.2,
+        "stalls_per_arc": [2, 3],
+        "stall_role": "market_stall",
+        "stall_surface_clutter_profile": "market_stall_goods",
+        "cafe_pocket_role": "exterior_cafe_set",
+        "cafe_surface_clutter_profile": "hearth_tea_table",
+        "portal_landmark_roles": ["plaza_portal_arch", "plaza_notice_board"]
+      }
+    },
+    "harbor_industrial": {
+      "water_safety_clearance_m": 0.35,
+      "pier_edge_band": {
+        "inset_m": 0.85,
+        "bollard_stride_range_m": [6.0, 10.0],
+        "bollard_role": "harbor_bollard",
+        "paired_rope_role": "harbor_rope",
+        "rope_tangent_offset_m": 0.65,
+        "lamp_every_n_bollards": 2,
+        "lamp_role": "harbor_lamp",
+        "pier_tip_role": "harbor_spyglass"
+      },
+      "working_haul_lane": {
+        "min_offset_m": 1.8,
+        "max_offset_m": 4.8,
+        "min_clear_width_m": 3.0
+      },
+      "cargo_staging_bay": {
+        "min_offset_m": 5.0,
+        "crane_role": "harbor_crane",
+        "cargo_roles": ["harbor_cargo_stack", "harbor_drying_rack", "harbor_cart"],
+        "industrial_zone_c_roles": ["industrial_orecart", "smithy_forge"]
+      }
+    },
+    "wilderness": {
+      "capital_mask_margin_m": 14.0,
+      "respect_diorama_clearing_volumes": true,
+      "roadside_camp": {
+        "max_slope_deg": 12.0,
+        "trail_offset_range_m": [10.0, 22.0],
+        "min_camp_spacing_m": 120.0,
+        "center_hearth_role": "wilds_camp_hearth",
+        "ring_radius_range_m": [2.2, 3.4],
+        "cot_role": "wilds_camp_cot",
+        "cot_count_range": [2, 4],
+        "seat_role": "wilds_trail_bench",
+        "cart_role": "wilds_supply_cart",
+        "supply_roles": ["corner_supply_small", "wilds_camp_lantern"]
+      },
+      "trail_fork_waystation": {
+        "signpost_role": "wilds_signpost",
+        "wayshrine_role": "wilds_wayshrine",
+        "lantern_role": "wilds_trail_lantern",
+        "bench_role": "wilds_trail_bench",
+        "dry_trough_role": "wilds_dry_trough"
+      },
+      "woodland_micro_dressing": {
+        "delegate_flora_to_habitat_renderer": true,
+        "max_slope_deg": 18.0,
+        "min_trunk_clearance_m": 0.55,
+        "ring_radius_range_m": [1.6, 2.8],
+        "ring_count_range": [5, 8],
+        "boulder_role": "wilds_boulder_hollow",
+        "ring_accent_role": "wilds_ground_forage"
+      }
+    }
+  }
+}

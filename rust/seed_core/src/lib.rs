@@ -29,6 +29,7 @@ pub mod outfit;
 pub mod party;
 pub mod personality;
 pub mod profession;
+pub mod prop_placement;
 pub mod quest;
 pub mod relief;
 pub mod resident_protocol;
