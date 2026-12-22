@@ -18,6 +18,7 @@ const CAPITAL_SLICE_SCENE_PATH: String = "res://scenes/capital_slice.tscn"
 const LAUNCH_MENU_SCENE_PATH: String = "res://scenes/launch_menu.tscn"
 const SEED_WORLD_SCENE_PATH: String = "res://scenes/seed_world_main.tscn"
 const QUICKSAVE_PATH: String = "user://saves/quicksave.json"
+const VISUAL_TOUR_V07_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
 const REQUIRED_EXTENSION_CLASSES: Array[String] = ["SeedRuntimeNode", "SeedSaveNode"]
 
 @export var force_auto_boot: bool = false
@@ -32,9 +33,13 @@ var _mounted_launch_menu: Node = null
 var _mounted_world: Node = null
 var _last_boot_report: Dictionary = {}
 var _interactive_booted: bool = false
+var _visual_capture: SeedNativeVisualCapture = null
+var _visual_tour_quit_on_done: bool = false
+var _last_visual_tour_receipt: Dictionary = {}
 
 
 func _ready() -> void:
+	set_process(false)
 	var cli: Dictionary = parse_launch_args()
 	var requested_tier: String = str(cli.get("quality", ""))
 	if not requested_tier.is_empty():
@@ -48,13 +53,31 @@ func _ready() -> void:
 	if _is_script_runner() and not force_auto_boot and not bool(cli.get("auto_boot", false)) and not bool(cli.get("quick_play", false)):
 		return
 
-	boot_interactive({
+	var boot_opts: Dictionary = {
 		"quick_play": bool(cli.get("quick_play", false)),
 		"quality": active_quality_tier,
-	})
+	}
+	var requested_tour: String = str(cli.get("visual_tour", "")).strip_edges()
+	if not requested_tour.is_empty():
+		boot_opts["visual_tour"] = requested_tour
+		boot_opts["visual_tour_out"] = str(cli.get("visual_tour_out", ""))
+		boot_opts["visual_tour_quit"] = bool(cli.get("visual_tour_quit", false))
+		boot_opts["visual_tour_cameras"] = cli.get("visual_tour_cameras", [])
+
+	boot_interactive(boot_opts)
+
+
+func _process(_delta: float) -> void:
+	if _visual_capture == null or not _visual_capture.is_active():
+		set_process(false)
+		return
+	var step: Dictionary = _visual_capture.poll_capture()
+	if bool(step.get("done", false)):
+		_finish_visual_tour(step)
 
 
 func _exit_tree() -> void:
+	cancel_visual_tour()
 	_disconnect_launch_menu_signals()
 	_disconnect_world_signals()
 
@@ -69,16 +92,29 @@ func _is_script_runner() -> bool:
 
 
 func parse_launch_args() -> Dictionary:
+	return parse_launch_args_from([
+		OS.get_cmdline_args(),
+		OS.get_cmdline_user_args(),
+	])
+
+
+func parse_launch_args_from(arg_lists: Array) -> Dictionary:
 	var no_auto_boot: bool = false
 	var auto_boot: bool = false
 	var quick_play: bool = false
 	var quality: String = ""
+	var visual_tour: String = ""
+	var visual_tour_out: String = ""
+	var visual_tour_quit: bool = false
+	var visual_tour_cameras: Array[String] = []
 
-	var arg_lists: Array[PackedStringArray] = [
-		OS.get_cmdline_user_args(),
-		OS.get_cmdline_args(),
-	]
-	for args: PackedStringArray in arg_lists:
+	for raw_list: Variant in arg_lists:
+		var args: PackedStringArray = PackedStringArray()
+		if raw_list is PackedStringArray:
+			args = raw_list as PackedStringArray
+		elif raw_list is Array:
+			for item: Variant in (raw_list as Array):
+				args.append(str(item))
 		for i: int in range(args.size()):
 			var tok: String = args[i].strip_edges()
 			if tok == "--no-auto-boot":
@@ -91,13 +127,43 @@ func parse_launch_args() -> Dictionary:
 				quality = args[i + 1].strip_edges()
 			elif tok.begins_with("--quality="):
 				quality = tok.substr("--quality=".length()).strip_edges()
+			elif tok == "--visual-tour" and i + 1 < args.size():
+				visual_tour = args[i + 1].strip_edges()
+			elif tok.begins_with("--visual-tour="):
+				visual_tour = tok.substr("--visual-tour=".length()).strip_edges()
+			elif tok == "--visual-tour-out" and i + 1 < args.size():
+				visual_tour_out = args[i + 1].strip_edges()
+			elif tok.begins_with("--visual-tour-out="):
+				visual_tour_out = tok.substr("--visual-tour-out=".length()).strip_edges()
+			elif tok == "--visual-tour-quit":
+				visual_tour_quit = true
+			elif tok.begins_with("--visual-tour-quit="):
+				var qval: String = tok.substr("--visual-tour-quit=".length()).strip_edges().to_lower()
+				visual_tour_quit = (qval == "1" or qval == "true" or qval == "yes")
+			elif tok == "--visual-tour-cameras" and i + 1 < args.size():
+				visual_tour_cameras = _parse_csv_list(args[i + 1])
+			elif tok.begins_with("--visual-tour-cameras="):
+				visual_tour_cameras = _parse_csv_list(tok.substr("--visual-tour-cameras=".length()))
 
 	return {
 		"no_auto_boot": no_auto_boot,
 		"auto_boot": auto_boot,
 		"quick_play": quick_play,
 		"quality": quality,
+		"visual_tour": visual_tour,
+		"visual_tour_out": visual_tour_out,
+		"visual_tour_quit": visual_tour_quit,
+		"visual_tour_cameras": visual_tour_cameras,
 	}
+
+
+func _parse_csv_list(raw: String) -> Array[String]:
+	var out: Array[String] = []
+	for part: String in raw.split(",", false):
+		var clean: String = part.strip_edges()
+		if not clean.is_empty():
+			out.append(clean)
+	return out
 
 
 func _normalize_tier(raw: String) -> String:
@@ -221,6 +287,8 @@ func get_boot_report() -> Dictionary:
 	report["seed_world_mounted"] = (_mounted_world != null and is_instance_valid(_mounted_world))
 	report["legacy_game_mounted"] = (_mounted_game != null and is_instance_valid(_mounted_game))
 	report["capital_slice_mounted"] = (_mounted_city != null and is_instance_valid(_mounted_city))
+	report["visual_tour_active"] = (_visual_capture != null and _visual_capture.is_active())
+	report["visual_tour_status"] = str(_last_visual_tour_receipt.get("status", "idle")) if _visual_capture == null else str(_visual_capture.build_receipt().get("status", "idle"))
 	return report
 
 
@@ -233,6 +301,45 @@ func boot_interactive(opts: Dictionary = {}) -> Dictionary:
 	var banner: Node = get_node_or_null("DiagnosticLayer/DiagnosticBanner")
 	if banner is CanvasItem:
 		(banner as CanvasItem).visible = false
+
+	var requested_tour: String = str(opts.get("visual_tour", "")).strip_edges()
+	if not requested_tour.is_empty():
+		var cfg_path: String = _resolve_visual_tour_config_path(requested_tour)
+		var tour_cfg: Dictionary = SeedNativeVisualCapture.load_tour_config(cfg_path)
+		var tour_seed: int = int(tour_cfg.get("world_seed", 20261221))
+		var tour_seed_id: String = str(tour_cfg.get("world_seed_id", "cinder_crown_%d" % tour_seed))
+		var tour_gen_ver: int = int(tour_cfg.get("generator_version", 5))
+		var world_res_tour: Dictionary = mount_seed_world({
+			"quality_tier": active_quality_tier,
+			"load_save": false,
+			"world_seed": tour_seed,
+			"world_seed_id": tour_seed_id,
+			"generator_version": tour_gen_ver,
+		})
+		if not bool(world_res_tour.get("ok", false)):
+			return {
+				"ok": false,
+				"mode": "visual_tour",
+				"boot": boot_rep,
+				"world": world_res_tour,
+				"visual_tour": {"ok": false, "status": "world_mount_failed"},
+			}
+		var tour_res: Dictionary = start_visual_tour({
+			"tour_id": requested_tour,
+			"tour_config_path": cfg_path,
+			"quality_tier": active_quality_tier,
+			"output_dir": str(opts.get("visual_tour_out", "")),
+			"quit_on_complete": bool(opts.get("visual_tour_quit", false)),
+			"camera_ids": opts.get("visual_tour_cameras", []),
+			"mock_renderer_hook": opts.get("mock_renderer_hook", {}),
+		})
+		return {
+			"ok": bool(tour_res.get("ok", false)),
+			"mode": "visual_tour",
+			"boot": boot_rep,
+			"world": world_res_tour,
+			"visual_tour": tour_res,
+		}
 
 	if bool(opts.get("quick_play", false)):
 		var world_res: Dictionary = mount_seed_world({
@@ -312,14 +419,17 @@ func mount_seed_world(opts: Dictionary = {}) -> Dictionary:
 
 	var inst: Node = (packed as PackedScene).instantiate()
 	if inst.has_method("configure_launch"):
-		inst.call("configure_launch", {
+		var launch_cfg: Dictionary = {
 			"quality_tier": active_quality_tier,
 			"load_save": bool(opts.get("load_save", false)),
 			"save_path": str(opts.get("save_path", QUICKSAVE_PATH)),
 			"world_seed": int(opts.get("world_seed", 202604)),
 			"world_seed_id": str(opts.get("world_seed_id", "cinder_crown_202604")),
 			"selected_character_id": str(opts.get("selected_character_id", "char_cinder")),
-		})
+		}
+		if opts.has("generator_version"):
+			launch_cfg["generator_version"] = int(opts["generator_version"])
+		inst.call("configure_launch", launch_cfg)
 
 	var mount_parent: Node = get_node_or_null("WorldMount")
 	if mount_parent != null:
@@ -332,6 +442,7 @@ func mount_seed_world(opts: Dictionary = {}) -> Dictionary:
 
 
 func unmount_seed_world(immediate: bool = false) -> void:
+	cancel_visual_tour()
 	_disconnect_world_signals()
 	var world: Node = _mounted_world
 	_mounted_world = null
@@ -420,6 +531,7 @@ func pause_session(next_paused: bool) -> Dictionary:
 
 
 func shutdown_clean() -> Dictionary:
+	cancel_visual_tour()
 	unmount_seed_world(true)
 	unmount_launch_menu(true)
 
@@ -543,3 +655,161 @@ func _on_world_quality_changed(tier: String) -> void:
 	var qp: Node = get_node_or_null("QualityPolicy")
 	if qp != null and qp.has_method("select"):
 		qp.call("select", {"p95_frame_ms": 14.0}, _detect_gpu_backend(), _policy_tier_name(active_quality_tier))
+
+
+# ============================================================================
+# WP-070-B: User-Initiated Native Forward+ Visual Tour Capture Wiring
+# ============================================================================
+
+func _resolve_visual_tour_config_path(tour_arg: String) -> String:
+	var clean: String = tour_arg.strip_edges()
+	if clean.ends_with(".json") and FileAccess.file_exists(clean):
+		return clean
+	return VISUAL_TOUR_V07_CONFIG_PATH
+
+
+func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
+	cancel_visual_tour()
+	var target_world: Node = opts.get("world", _mounted_world) as Node
+	if target_world == null or not is_instance_valid(target_world):
+		var fail_rec: Dictionary = {
+			"ok": false,
+			"status": "world_not_mounted",
+			"native_godot_forward_plus": false,
+		}
+		_last_visual_tour_receipt = fail_rec
+		return fail_rec
+
+	_visual_tour_quit_on_done = bool(opts.get("quit_on_complete", false))
+	var cap := SeedNativeVisualCapture.new()
+	var cap_opts: Dictionary = {
+		"tour_id": str(opts.get("tour_id", "v07")),
+		"tour_config_path": str(opts.get("tour_config_path", VISUAL_TOUR_V07_CONFIG_PATH)),
+		"quality_tier": str(opts.get("quality_tier", active_quality_tier)),
+	}
+	var out_dir: String = str(opts.get("output_dir", "")).strip_edges()
+	if not out_dir.is_empty():
+		cap_opts["output_dir"] = out_dir
+	if opts.has("camera_ids"):
+		cap_opts["camera_ids"] = opts["camera_ids"]
+	if opts.has("tour_config") and opts["tour_config"] is Dictionary:
+		cap_opts["tour_config"] = opts["tour_config"]
+	if opts.has("mock_renderer_hook") and opts["mock_renderer_hook"] is Dictionary and not (opts["mock_renderer_hook"] as Dictionary).is_empty():
+		cap_opts["mock_renderer_hook"] = opts["mock_renderer_hook"]
+	for opt_k: String in ["min_streaming_frames", "stable_ready_frames", "min_history_frames", "max_wait_frames"]:
+		if opts.has(opt_k):
+			cap_opts[opt_k] = opts[opt_k]
+
+	var err: Error = cap.begin_capture(target_world, cap_opts)
+	if err != OK:
+		var rec: Dictionary = cap.build_receipt()
+		_last_visual_tour_receipt = rec.duplicate(true)
+		_visual_capture = null
+		set_process(false)
+		push_warning("DesktopMain: Visual tour unavailable (status=%s, backend=%s)" % [
+			str(rec.get("status", "error")),
+			str(rec.get("proof_backend", "dummy_headless")),
+		])
+		if _visual_tour_quit_on_done and get_tree() != null:
+			call_deferred("_quit_after_visual_tour", 1)
+		return {
+			"ok": false,
+			"error_code": int(err),
+			"status": str(rec.get("status", "error")),
+			"proof_backend": str(rec.get("proof_backend", "dummy_headless")),
+			"native_godot_forward_plus": bool(rec.get("native_godot_forward_plus", false)),
+			"receipt": rec,
+		}
+
+	_visual_capture = cap
+	set_process(true)
+	return {
+		"ok": true,
+		"error_code": OK,
+		"status": "running",
+		"state": cap.get_state_name(),
+		"proof_backend": str(cap.build_receipt().get("proof_backend", "")),
+		"native_godot_forward_plus": bool(cap.build_receipt().get("native_godot_forward_plus", false)),
+	}
+
+
+func cancel_visual_tour() -> void:
+	set_process(false)
+	if _visual_capture != null:
+		_visual_capture.cancel_capture()
+		_last_visual_tour_receipt = _visual_capture.build_receipt()
+		_visual_capture = null
+	_visual_tour_quit_on_done = false
+
+
+func get_visual_tour_status() -> Dictionary:
+	if _visual_capture != null:
+		var rec: Dictionary = _visual_capture.build_receipt()
+		return {
+			"active": _visual_capture.is_active(),
+			"state": _visual_capture.get_state_name(),
+			"status": str(rec.get("status", "idle")),
+			"captures_completed": int(rec.get("captures_completed", 0)),
+			"captures_expected": int(rec.get("captures_expected", 0)),
+			"proof_backend": str(rec.get("proof_backend", "dummy_headless")),
+			"native_godot_forward_plus": bool(rec.get("native_godot_forward_plus", false)),
+		}
+	return {
+		"active": false,
+		"state": "Idle",
+		"status": str(_last_visual_tour_receipt.get("status", "idle")),
+		"captures_completed": int(_last_visual_tour_receipt.get("captures_completed", 0)),
+		"captures_expected": int(_last_visual_tour_receipt.get("captures_expected", 0)),
+		"proof_backend": str(_last_visual_tour_receipt.get("proof_backend", "dummy_headless")),
+		"native_godot_forward_plus": bool(_last_visual_tour_receipt.get("native_godot_forward_plus", false)),
+	}
+
+
+func get_visual_tour_receipt() -> Dictionary:
+	if _visual_capture != null:
+		return _visual_capture.build_receipt()
+	return _last_visual_tour_receipt.duplicate(true)
+
+
+func _finish_visual_tour(step: Dictionary) -> void:
+	set_process(false)
+	var rec: Dictionary = step.get("receipt", {}) as Dictionary
+	if rec.is_empty() and _visual_capture != null:
+		rec = _visual_capture.build_receipt()
+	_last_visual_tour_receipt = rec.duplicate(true)
+	_visual_capture = null
+
+	var services: Node = get_node_or_null("DesktopServices")
+	if services != null and services.has_method("record_diagnostic_event"):
+		services.call(
+			"record_diagnostic_event",
+			"visual_tour_complete",
+			"Completed visual tour capture",
+			{
+				"tour_id": str(rec.get("tour_id", "v07")),
+				"status": str(rec.get("status", "")),
+				"proof_backend": str(rec.get("proof_backend", "")),
+				"captures_completed": int(rec.get("captures_completed", 0)),
+			}
+		)
+
+	print("[VisualTour] status=%s backend=%s native_fp=%s captures=%d/%d receipt=%s" % [
+		str(rec.get("status", "")),
+		str(rec.get("proof_backend", "")),
+		str(bool(rec.get("native_godot_forward_plus", false))),
+		int(rec.get("captures_completed", 0)),
+		int(rec.get("captures_expected", 0)),
+		str(rec.get("tour_receipt_path", "")),
+	])
+
+	var should_quit: bool = _visual_tour_quit_on_done
+	_visual_tour_quit_on_done = false
+	if should_quit and get_tree() != null:
+		var exit_code: int = 0 if bool(rec.get("ok", false)) else 1
+		call_deferred("_quit_after_visual_tour", exit_code)
+
+
+func _quit_after_visual_tour(exit_code: int) -> void:
+	shutdown_clean()
+	if get_tree() != null:
+		get_tree().quit(exit_code)

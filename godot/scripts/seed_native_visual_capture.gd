@@ -1,0 +1,1955 @@
+class_name SeedNativeVisualCapture
+extends RefCounted
+
+## WP-070-B: Native Forward+ Visual Tour Capture & Device Receipt.
+##
+## Authoritative state machine for user-initiated native Forward+ visual verification
+## (e.g. `./scripts/run-desktop.sh -- --visual-tour=v07`).
+##
+## Explicit state machine:
+##   Idle -> StageCamera -> WaitStreaming -> WaitHistory -> Capture -> SaveReceipt -> NextCamera -> Restore
+##
+## Invariants:
+## - Dummy / headless backend honesty guard: NEVER fakes a native Forward+ receipt
+##   under `--headless` / Dummy backend; returns `ERR_UNAVAILABLE` and
+##   `{ "ok": false, "status": "native_renderer_unavailable", "proof_backend": "dummy_headless",
+##      "native_godot_forward_plus": false }`.
+## - Image capture occurs strictly AFTER `RenderingServer.frame_post_draw`, binding
+##   PNG bytes, SHA-256, live camera pose, lighting state, frame timing, and scene
+##   revision digest to the EXACT same rendered frame.
+## - Cleanly restores prior player/camera/time/weather/HUD/streaming state on
+##   completion, `cancel_capture()`, or scene exit (`0` orphan nodes, `0` leaked signals).
+
+const RECEIPT_SCHEMA_VERSION: String = "seed_native_visual_receipt_v1"
+const DEFAULT_TOUR_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
+const DEFAULT_OUTPUT_DIR: String = "user://visual_tours/v07"
+const TEMP_CAPTURE_CAMERA_NAME: String = "__SeedNativeVisualCaptureCamera"
+
+enum CaptureState {
+	IDLE = 0,
+	STAGE_CAMERA = 1,
+	WAIT_STREAMING = 2,
+	WAIT_HISTORY = 3,
+	CAPTURE = 4,
+	SAVE_RECEIPT = 5,
+	NEXT_CAMERA = 6,
+	RESTORE = 7,
+}
+
+const STATE_NAMES: Dictionary = {
+	CaptureState.IDLE: "Idle",
+	CaptureState.STAGE_CAMERA: "StageCamera",
+	CaptureState.WAIT_STREAMING: "WaitStreaming",
+	CaptureState.WAIT_HISTORY: "WaitHistory",
+	CaptureState.CAPTURE: "Capture",
+	CaptureState.SAVE_RECEIPT: "SaveReceipt",
+	CaptureState.NEXT_CAMERA: "NextCamera",
+	CaptureState.RESTORE: "Restore",
+}
+
+var _state: int = CaptureState.IDLE
+var _state_history: Array[String] = ["Idle"]
+var _active: bool = false
+var _completed: bool = false
+var _cancelled: bool = false
+var _restored: bool = false
+var _status: String = "idle"
+var _last_error: String = ""
+
+var _world_ref: WeakRef = null
+var _world_instance_id: int = 0
+var _capture_camera: Camera3D = null
+var _tree_exiting_connected: bool = false
+var _post_draw_connected: bool = false
+
+var _options: Dictionary = {}
+var _tour_config: Dictionary = {}
+var _renderer_probe: Dictionary = {}
+var _mock_hook: Dictionary = {}
+var _using_mock_hook: bool = false
+
+var _tour_id: String = "v07"
+var _world_seed: int = 20261221
+var _quality_tier: String = "High"
+var _output_dir_raw: String = DEFAULT_OUTPUT_DIR
+var _output_dir_abs: String = ""
+
+var _preset_name: String = "hero_sundown"
+var _default_time_hours: float = 16.5
+var _default_weather_id: String = "clear"
+var _default_weather_index: int = 0
+var _default_lighting_preset: String = "sundown_golden"
+
+var _min_streaming_frames: int = 4
+var _stable_ready_frames: int = 2
+var _min_history_frames: int = 12
+var _max_wait_frames: int = 180
+var _max_post_draw_wait_frames: int = 30
+var _hide_hud_during_capture: bool = true
+var _hide_first_person_viewmodel: bool = true
+var _freeze_world_clock: bool = true
+
+var _tour_camera_ids: Array[String] = []
+var _queue: Array[Dictionary] = []
+var _current_index: int = 0
+var _stream_wait_frames: int = 0
+var _stream_stable_streak: int = 0
+var _stream_timed_out: bool = false
+var _last_readiness: Dictionary = {}
+var _history_frames: int = 0
+var _post_draw_wait_frames: int = 0
+var _frame_times_ms: Array[float] = []
+var _last_poll_usec: int = 0
+var _post_draw_ready: bool = false
+var _captured_frame_bundle: Dictionary = {}
+
+var _captured_receipts: Array[Dictionary] = []
+var _cameras_by_id: Dictionary = {}
+var _saved_state: Dictionary = {}
+var _saved_state_captured: bool = false
+var _tour_receipt_path: String = ""
+
+
+# ============================================================================
+# Static Probes & Tour Loader
+# ============================================================================
+
+static func probe_native_renderer(mock_hook: Dictionary = {}) -> Dictionary:
+	var ver: Dictionary = Engine.get_version_info()
+	var engine_version: String = "Godot %d.%d.%d" % [
+		int(ver.get("major", 4)),
+		int(ver.get("minor", 7)),
+		int(ver.get("patch", 0)),
+	]
+
+	# Explicit unit-test double (NEVER enabled by production CLI or runtime).
+	if not mock_hook.is_empty() and bool(mock_hook.get("allow_mock_for_headless_test", false)):
+		var mock_avail: bool = bool(mock_hook.get("available", true))
+		var mock_method: String = str(mock_hook.get("rendering_method", "forward_plus"))
+		var mock_driver: String = str(mock_hook.get("rendering_driver", "mock_metal"))
+		var mock_gpu: String = str(mock_hook.get("gpu_device", "Mock Forward+ Test GPU"))
+		var mock_vendor: String = str(mock_hook.get("gpu_vendor", "MockVendor"))
+		return {
+			"available": mock_avail,
+			"is_mock_test": true,
+			"mock_simulated_forward_plus": mock_avail and mock_method.to_lower() == "forward_plus",
+			"status": "mock_forward_plus_ready" if mock_avail else "native_renderer_unavailable",
+			"proof_backend": str(mock_hook.get("proof_backend", "mock_forward_plus_test")) if mock_avail else "dummy_headless",
+			"native_godot_forward_plus": false,
+			"display_server": DisplayServer.get_name(),
+			"rendering_method": mock_method,
+			"rendering_driver": mock_driver,
+			"gpu_device": mock_gpu,
+			"gpu_vendor": mock_vendor,
+			"gpu_api_version": str(mock_hook.get("gpu_api_version", "mock-1.0")),
+			"has_rendering_device": mock_avail,
+			"engine_version": engine_version,
+		}
+
+	var disp_name: String = DisplayServer.get_name()
+	var is_headless: bool = OS.has_feature("headless") or disp_name.to_lower() == "headless"
+	var rd: RenderingDevice = RenderingServer.get_rendering_device()
+
+	var rendering_method: String = ""
+	if RenderingServer.has_method("get_current_rendering_method"):
+		rendering_method = str(RenderingServer.call("get_current_rendering_method")).strip_edges()
+	if rendering_method.is_empty():
+		rendering_method = str(ProjectSettings.get_setting("rendering/renderer/rendering_method", "")).strip_edges()
+
+	var rendering_driver: String = ""
+	if RenderingServer.has_method("get_current_rendering_driver_name"):
+		rendering_driver = str(RenderingServer.call("get_current_rendering_driver_name")).strip_edges()
+
+	var gpu_device: String = "Dummy/Headless"
+	var gpu_vendor: String = "None"
+	var gpu_api_version: String = ""
+	if not is_headless and rd != null:
+		var adapter_name: String = RenderingServer.get_video_adapter_name()
+		if not adapter_name.is_empty():
+			gpu_device = adapter_name
+		var adapter_vendor: String = RenderingServer.get_video_adapter_vendor()
+		if not adapter_vendor.is_empty():
+			gpu_vendor = adapter_vendor
+		var api_ver: String = RenderingServer.get_video_adapter_api_version()
+		if not api_ver.is_empty():
+			gpu_api_version = api_ver
+
+	var driver_low: String = rendering_driver.to_lower()
+	var method_low: String = rendering_method.to_lower()
+	var is_dummy: bool = (
+		is_headless
+		or rd == null
+		or driver_low.contains("dummy")
+		or method_low == "dummy"
+	)
+
+	if is_dummy:
+		return {
+			"available": false,
+			"is_mock_test": false,
+			"mock_simulated_forward_plus": false,
+			"status": "native_renderer_unavailable",
+			"proof_backend": "dummy_headless",
+			"native_godot_forward_plus": false,
+			"display_server": disp_name,
+			"rendering_method": rendering_method if not rendering_method.is_empty() else "dummy",
+			"rendering_driver": rendering_driver if not rendering_driver.is_empty() else "dummy",
+			"gpu_device": gpu_device,
+			"gpu_vendor": gpu_vendor,
+			"gpu_api_version": gpu_api_version,
+			"has_rendering_device": rd != null,
+			"engine_version": engine_version,
+			"reason": "Native Forward+ GPU renderer is unavailable under headless/dummy backend.",
+		}
+
+	var is_forward_plus: bool = (method_low == "forward_plus" or method_low.is_empty())
+	if not is_forward_plus:
+		return {
+			"available": false,
+			"is_mock_test": false,
+			"mock_simulated_forward_plus": false,
+			"status": "native_renderer_unavailable",
+			"proof_backend": "non_forward_plus_" + method_low,
+			"native_godot_forward_plus": false,
+			"display_server": disp_name,
+			"rendering_method": rendering_method,
+			"rendering_driver": rendering_driver,
+			"gpu_device": gpu_device,
+			"gpu_vendor": gpu_vendor,
+			"gpu_api_version": gpu_api_version,
+			"has_rendering_device": true,
+			"engine_version": engine_version,
+			"reason": "Expected Forward+ rendering method; got '%s'." % rendering_method,
+		}
+
+	return {
+		"available": true,
+		"is_mock_test": false,
+		"mock_simulated_forward_plus": false,
+		"status": "native_forward_plus_ready",
+		"proof_backend": "godot_native_forward_plus",
+		"native_godot_forward_plus": true,
+		"display_server": disp_name,
+		"rendering_method": rendering_method if not rendering_method.is_empty() else "forward_plus",
+		"rendering_driver": rendering_driver,
+		"gpu_device": gpu_device,
+		"gpu_vendor": gpu_vendor,
+		"gpu_api_version": gpu_api_version,
+		"has_rendering_device": true,
+		"engine_version": engine_version,
+	}
+
+
+static func load_tour_config(path: String = DEFAULT_TOUR_CONFIG_PATH) -> Dictionary:
+	var target: String = path.strip_edges()
+	if target.is_empty():
+		target = DEFAULT_TOUR_CONFIG_PATH
+	if not FileAccess.file_exists(target):
+		return {"ok": false, "error": "tour_config_not_found:" + target}
+	var raw: String = FileAccess.get_file_as_string(target)
+	if raw.strip_edges().is_empty():
+		return {"ok": false, "error": "tour_config_empty:" + target}
+	var parsed: Variant = JSON.parse_string(raw)
+	if not (parsed is Dictionary):
+		return {"ok": false, "error": "tour_config_invalid_json:" + target}
+	var cfg: Dictionary = (parsed as Dictionary).duplicate(true)
+	cfg["ok"] = true
+	cfg["_source_path"] = target
+	return cfg
+
+
+# ============================================================================
+# Public API (Astra WP-070-B Contract)
+# ============================================================================
+
+func begin_capture(world: Node, options: Dictionary = {}) -> Error:
+	if _active:
+		return ERR_ALREADY_IN_USE
+
+	_reset_session_fields()
+	_options = options.duplicate(true)
+
+	var hook_v: Variant = _options.get("mock_renderer_hook", {})
+	if hook_v is Dictionary and bool((hook_v as Dictionary).get("allow_mock_for_headless_test", false)):
+		_mock_hook = (hook_v as Dictionary).duplicate(true)
+		_using_mock_hook = true
+	else:
+		_mock_hook = {}
+		_using_mock_hook = false
+
+	# 1. Dummy / Headless Honesty Guard FIRST (never mutate scene under Dummy!)
+	_renderer_probe = probe_native_renderer(_mock_hook)
+	if not bool(_renderer_probe.get("available", false)):
+		_status = "native_renderer_unavailable"
+		_last_error = str(_renderer_probe.get("reason", "native_renderer_unavailable"))
+		_active = false
+		_completed = false
+		_restored = true
+		return ERR_UNAVAILABLE
+
+	# 2. Validate world node
+	if world == null or not is_instance_valid(world):
+		_status = "error"
+		_last_error = "invalid_world_node"
+		return ERR_INVALID_PARAMETER
+
+	# 3. Load tour configuration
+	if _options.has("tour_config") and _options["tour_config"] is Dictionary:
+		_tour_config = (_options["tour_config"] as Dictionary).duplicate(true)
+		_tour_config["ok"] = true
+	else:
+		var cfg_path: String = str(_options.get("tour_config_path", DEFAULT_TOUR_CONFIG_PATH))
+		_tour_config = load_tour_config(cfg_path)
+		if not bool(_tour_config.get("ok", false)):
+			_status = "error"
+			_last_error = str(_tour_config.get("error", "tour_config_load_failed"))
+			return ERR_CANT_OPEN
+
+	_apply_tour_config_defaults(_tour_config, _options, world)
+
+	# 4. Expand tour camera queue (static cameras + walkthrough waypoints)
+	var filter_ids: Array[String] = _extract_string_array(_options.get("camera_ids", []))
+	var expanded: Dictionary = _build_capture_queue(_tour_config, filter_ids)
+	if not bool(expanded.get("ok", false)):
+		_status = "error"
+		_last_error = str(expanded.get("error", "empty_camera_queue"))
+		return ERR_INVALID_DATA
+
+	_tour_camera_ids = expanded["tour_camera_ids"] as Array[String]
+	_queue = expanded["queue"] as Array[Dictionary]
+
+	# 5. Bind world, save original state, attach scene-exit guard & dedicated camera
+	_world_ref = weakref(world)
+	_world_instance_id = world.get_instance_id()
+	_save_world_state(world)
+	_connect_world_exit_guard(world)
+	_create_capture_camera(world)
+	_apply_tour_environment_lock(world)
+
+	_active = true
+	_completed = false
+	_cancelled = false
+	_restored = false
+	_status = "running"
+	_current_index = 0
+	_transition_state(CaptureState.STAGE_CAMERA)
+	return OK
+
+
+func poll_capture() -> Dictionary:
+	if not _active:
+		return _build_poll_reply(true)
+
+	var world: Node = _resolve_world()
+	if world == null:
+		_abort_world_exited()
+		return _build_poll_reply(true)
+
+	match _state:
+		CaptureState.IDLE:
+			_active = false
+			return _build_poll_reply(true)
+
+		CaptureState.STAGE_CAMERA:
+			_step_stage_camera(world)
+			return _build_poll_reply(false)
+
+		CaptureState.WAIT_STREAMING:
+			_step_wait_streaming(world)
+			return _build_poll_reply(false)
+
+		CaptureState.WAIT_HISTORY:
+			_step_wait_history(world)
+			return _build_poll_reply(false)
+
+		CaptureState.CAPTURE:
+			_step_capture(world)
+			return _build_poll_reply(false)
+
+		CaptureState.SAVE_RECEIPT:
+			_step_save_receipt(world)
+			return _build_poll_reply(false)
+
+		CaptureState.NEXT_CAMERA:
+			_step_next_camera(world)
+			return _build_poll_reply(false)
+
+		CaptureState.RESTORE:
+			_step_restore()
+			return _build_poll_reply(true)
+
+		_:
+			_status = "error"
+			_last_error = "unknown_capture_state:%d" % _state
+			_transition_state(CaptureState.RESTORE)
+			_step_restore()
+			return _build_poll_reply(true)
+
+
+func cancel_capture() -> void:
+	if not _active and not _saved_state_captured and _capture_camera == null and not _post_draw_connected and not _tree_exiting_connected:
+		return
+	_cancelled = true
+	if _status == "running" or _status == "idle":
+		_status = "cancelled"
+	_disconnect_post_draw()
+	if _state != CaptureState.RESTORE and _state != CaptureState.IDLE:
+		_transition_state(CaptureState.RESTORE)
+	_restore_world_state()
+	_active = false
+	_completed = false
+	if _state != CaptureState.IDLE:
+		_transition_state(CaptureState.IDLE)
+
+
+func build_receipt() -> Dictionary:
+	var probe: Dictionary = _renderer_probe
+	if probe.is_empty():
+		probe = probe_native_renderer(_mock_hook)
+
+	var native_fp: bool = bool(probe.get("native_godot_forward_plus", false)) and (not _using_mock_hook)
+	var proof_backend: String = str(probe.get("proof_backend", "dummy_headless"))
+	var all_captured: bool = (_queue.size() > 0 and _captured_receipts.size() == _queue.size())
+	var is_ok: bool = (_status == "completed" and all_captured and _last_error.is_empty())
+	if _status == "native_renderer_unavailable":
+		is_ok = false
+		native_fp = false
+
+	var native_proof_verified: bool = (is_ok and native_fp)
+	var agg_frame_stats: Dictionary = _aggregate_tour_frame_times()
+
+	var receipt: Dictionary = {
+		"schema_version": RECEIPT_SCHEMA_VERSION,
+		"ok": is_ok,
+		"status": _status,
+		"state": get_state_name(),
+		"proof_backend": proof_backend,
+		"native_godot_forward_plus": native_fp,
+		"is_mock_test": _using_mock_hook,
+		"mock_simulated_forward_plus": bool(probe.get("mock_simulated_forward_plus", false)),
+		"tour_id": _tour_id,
+		"world_seed": _world_seed,
+		"quality_tier": _quality_tier,
+		"preset": _preset_name,
+		"time_hours": _default_time_hours,
+		"weather_id": _default_weather_id,
+		"gpu_device": str(probe.get("gpu_device", "Dummy/Headless")),
+		"gpu_vendor": str(probe.get("gpu_vendor", "None")),
+		"gpu_api_version": str(probe.get("gpu_api_version", "")),
+		"display_server": str(probe.get("display_server", DisplayServer.get_name())),
+		"rendering_method": str(probe.get("rendering_method", "dummy")),
+		"rendering_driver": str(probe.get("rendering_driver", "dummy")),
+		"engine_version": str(probe.get("engine_version", "")),
+		"output_dir": _output_dir_abs,
+		"tour_receipt_path": _tour_receipt_path,
+		"restored": _restored,
+		"cancelled": _cancelled,
+		"state_history": _state_history.duplicate(),
+		"tour_camera_ids": _tour_camera_ids.duplicate(),
+		"captures_expected": _queue.size(),
+		"captures_completed": _captured_receipts.size(),
+		"frame_time_summary_ms": agg_frame_stats,
+		"captures": _captured_receipts.duplicate(true),
+		"cameras_by_id": _cameras_by_id.duplicate(true),
+		"release_gates": {
+			"native_visual_pending": not native_proof_verified,
+			"native_gpu_performance_pending": not native_proof_verified,
+		},
+		"error": _last_error,
+	}
+	return receipt
+
+
+# ============================================================================
+# Read-Only Inspection & Test Helpers
+# ============================================================================
+
+func get_state() -> int:
+	return _state
+
+
+func get_state_name() -> String:
+	return str(STATE_NAMES.get(_state, "Unknown"))
+
+
+func is_active() -> bool:
+	return _active
+
+
+func is_restored() -> bool:
+	return _restored
+
+
+func get_last_error() -> String:
+	return _last_error
+
+
+func get_state_history() -> Array[String]:
+	return _state_history.duplicate()
+
+
+func notify_mock_post_draw() -> bool:
+	if not _using_mock_hook or not _active or _state != CaptureState.CAPTURE:
+		return false
+	if _post_draw_ready:
+		return false
+	_on_frame_post_draw()
+	return _post_draw_ready
+
+
+# ============================================================================
+# State Machine Steps
+# ============================================================================
+
+func _step_stage_camera(world: Node) -> void:
+	if _current_index < 0 or _current_index >= _queue.size():
+		_transition_state(CaptureState.RESTORE)
+		return
+
+	var shot: Dictionary = _queue[_current_index]
+	_stream_wait_frames = 0
+	_stream_stable_streak = 0
+	_stream_timed_out = false
+	_last_readiness = {}
+	_history_frames = 0
+	_post_draw_wait_frames = 0
+	_frame_times_ms.clear()
+	_post_draw_ready = false
+	_captured_frame_bundle.clear()
+	_last_poll_usec = Time.get_ticks_usec()
+
+	var cam_pos: Vector3 = _to_vec3(shot.get("pos", [0.0, 2.0, 0.0]))
+	var look_at_pos: Vector3 = _to_vec3(shot.get("look_at", [0.0, 2.0, -10.0]))
+	var focus_pos: Vector3 = _to_vec3(shot.get("stream_focus_pos", shot.get("pos", [0.0, 2.0, 0.0])))
+	var fov_deg: float = clampf(float(shot.get("fov_deg", 72.0)), 30.0, 110.0)
+	var far_m: float = clampf(float(shot.get("far_m", 4500.0)), 250.0, 12000.0)
+	var time_h: float = float(shot.get("time_of_day_hours", _default_time_hours))
+	var weather_id: String = str(shot.get("weather_id", _default_weather_id))
+
+	_apply_shot_environment(world, time_h, weather_id)
+	var pose: Dictionary = _stage_camera_and_player(world, cam_pos, focus_pos, look_at_pos, fov_deg, far_m)
+	_request_streaming_focus(world, pose["transform"] as Transform3D, focus_pos, cam_pos, fov_deg)
+
+	_transition_state(CaptureState.WAIT_STREAMING)
+
+
+func _step_wait_streaming(world: Node) -> void:
+	var shot: Dictionary = _queue[_current_index]
+	var focus_pos: Vector3 = _to_vec3(shot.get("stream_focus_pos", shot.get("pos", [0.0, 2.0, 0.0])))
+	var time_h: float = float(shot.get("time_of_day_hours", _default_time_hours))
+	_pin_world_clock(world, time_h)
+
+	_stream_wait_frames += 1
+	_pump_streaming(world, focus_pos)
+	var readiness: Dictionary = _query_visual_readiness(world, focus_pos)
+	_last_readiness = readiness
+
+	var ready_now: bool = bool(readiness.get("ready", false))
+	if ready_now and _stream_wait_frames >= _min_streaming_frames:
+		_stream_stable_streak += 1
+	else:
+		_stream_stable_streak = 0
+
+	var timed_out: bool = (_stream_wait_frames >= _max_wait_frames)
+	if _stream_stable_streak >= _stable_ready_frames or timed_out:
+		_stream_timed_out = timed_out and (_stream_stable_streak < _stable_ready_frames)
+		_history_frames = 0
+		_frame_times_ms.clear()
+		_last_poll_usec = Time.get_ticks_usec()
+		_transition_state(CaptureState.WAIT_HISTORY)
+
+
+func _step_wait_history(world: Node) -> void:
+	var shot: Dictionary = _queue[_current_index]
+	var time_h: float = float(shot.get("time_of_day_hours", _default_time_hours))
+	_pin_world_clock(world, time_h)
+	_sync_water_reflection_camera(world)
+
+	var now_usec: int = Time.get_ticks_usec()
+	var sample_ms: float = 0.0
+	if _using_mock_hook and _mock_hook.has("sample_frame_time_ms") and _mock_hook["sample_frame_time_ms"] is Callable:
+		sample_ms = maxf(0.05, float((_mock_hook["sample_frame_time_ms"] as Callable).call(_current_index, _history_frames)))
+	else:
+		sample_ms = maxf(0.05, float(now_usec - _last_poll_usec) / 1000.0)
+	_last_poll_usec = now_usec
+
+	_frame_times_ms.append(sample_ms)
+	_history_frames += 1
+
+	if _history_frames >= _min_history_frames:
+		_post_draw_ready = false
+		_post_draw_wait_frames = 0
+		_arm_post_draw_capture()
+		_transition_state(CaptureState.CAPTURE)
+
+
+func _step_capture(world: Node) -> void:
+	var shot: Dictionary = _queue[_current_index]
+	var time_h: float = float(shot.get("time_of_day_hours", _default_time_hours))
+	_pin_world_clock(world, time_h)
+	_sync_water_reflection_camera(world)
+
+	if not _post_draw_ready:
+		_post_draw_wait_frames += 1
+		if _using_mock_hook:
+			var auto_fire: bool = bool(_mock_hook.get("auto_fire_post_draw", true))
+			if auto_fire:
+				_on_frame_post_draw()
+		if not _post_draw_ready and _post_draw_wait_frames >= _max_post_draw_wait_frames:
+			_disconnect_post_draw()
+			_status = "error"
+			_last_error = "post_draw_timeout:%s" % str(shot.get("id", ""))
+			_transition_state(CaptureState.RESTORE)
+			return
+
+	if _post_draw_ready:
+		if not bool(_captured_frame_bundle.get("ok", false)):
+			_status = "error"
+			_last_error = str(_captured_frame_bundle.get("error", "frame_capture_failed"))
+			_transition_state(CaptureState.RESTORE)
+			return
+		_transition_state(CaptureState.SAVE_RECEIPT)
+
+
+func _step_save_receipt(_world: Node) -> void:
+	var shot: Dictionary = _queue[_current_index]
+	var cam_id: String = str(shot.get("id", "cam_%02d" % _current_index))
+	var tour_cam_id: String = str(shot.get("tour_camera_id", cam_id))
+
+	var mk_err: Error = DirAccess.make_dir_recursive_absolute(_output_dir_abs)
+	if mk_err != OK and mk_err != ERR_ALREADY_EXISTS:
+		_status = "error"
+		_last_error = "mkdir_failed:%s:%d" % [_output_dir_abs, int(mk_err)]
+		_transition_state(CaptureState.RESTORE)
+		return
+
+	var png_bytes: PackedByteArray = _captured_frame_bundle.get("png_bytes", PackedByteArray()) as PackedByteArray
+	if png_bytes.is_empty():
+		_status = "error"
+		_last_error = "empty_png_bytes:%s" % cam_id
+		_transition_state(CaptureState.RESTORE)
+		return
+
+	var safe_name: String = _sanitize_filename(cam_id)
+	var png_filename: String = safe_name + ".png"
+	var png_abs_path: String = _output_dir_abs.path_join(png_filename)
+	var f_png: FileAccess = FileAccess.open(png_abs_path, FileAccess.WRITE)
+	if f_png == null:
+		_status = "error"
+		_last_error = "png_write_failed:%s" % png_abs_path
+		_transition_state(CaptureState.RESTORE)
+		return
+	f_png.store_buffer(png_bytes)
+	f_png.close()
+
+	var frame_stats: Dictionary = _compute_frame_time_stats(_frame_times_ms)
+	var native_fp: bool = bool(_renderer_probe.get("native_godot_forward_plus", false)) and (not _using_mock_hook)
+
+	var per_shot_receipt: Dictionary = {
+		"schema_version": RECEIPT_SCHEMA_VERSION,
+		"camera_id": cam_id,
+		"tour_camera_id": tour_cam_id,
+		"mode": str(shot.get("mode", "static")),
+		"benchmark_locked": bool(shot.get("benchmark_locked", false)),
+		"waypoint_index": int(shot.get("waypoint_index", -1)),
+		"waypoint_count": int(shot.get("waypoint_count", 0)),
+		"road_node": str(shot.get("road_node", "")),
+		"gpu_device": str(_renderer_probe.get("gpu_device", "")),
+		"gpu_vendor": str(_renderer_probe.get("gpu_vendor", "")),
+		"rendering_method": str(_renderer_probe.get("rendering_method", "")),
+		"rendering_driver": str(_renderer_probe.get("rendering_driver", "")),
+		"proof_backend": str(_renderer_probe.get("proof_backend", "dummy_headless")),
+		"native_godot_forward_plus": native_fp,
+		"is_mock_test": _using_mock_hook,
+		"quality_tier": str(_captured_frame_bundle.get("quality_tier", _quality_tier)),
+		"resolution": _captured_frame_bundle.get("resolution", [0, 0]),
+		"cam_pos": _captured_frame_bundle.get("cam_pos", [0.0, 0.0, 0.0]),
+		"cam_target": _captured_frame_bundle.get("cam_target", [0.0, 0.0, 0.0]),
+		"cam_forward": _captured_frame_bundle.get("cam_forward", [0.0, 0.0, -1.0]),
+		"stream_focus_pos": _vec3_to_array(_to_vec3(shot.get("stream_focus_pos", shot.get("pos", [0.0, 0.0, 0.0])))),
+		"fov_deg": float(_captured_frame_bundle.get("fov_deg", 72.0)),
+		"near_m": float(_captured_frame_bundle.get("near_m", 0.08)),
+		"far_m": float(_captured_frame_bundle.get("far_m", 4500.0)),
+		"time_hours": float(_captured_frame_bundle.get("time_hours", _default_time_hours)),
+		"weather_id": str(_captured_frame_bundle.get("weather_id", _default_weather_id)),
+		"lighting_preset": str(shot.get("lighting_preset", _default_lighting_preset)),
+		"frame_time_ms": frame_stats,
+		"captured_process_frame": int(_captured_frame_bundle.get("captured_process_frame", 0)),
+		"captured_drawn_frame": int(_captured_frame_bundle.get("captured_drawn_frame", 0)),
+		"capture_timestamp_usec": int(_captured_frame_bundle.get("capture_timestamp_usec", 0)),
+		"post_draw_verified": bool(_captured_frame_bundle.get("post_draw_verified", false)),
+		"same_frame_binding_hash": str(_captured_frame_bundle.get("same_frame_binding_hash", "")),
+		"scene_revision_digest": str(_captured_frame_bundle.get("scene_revision_digest", "")),
+		"scene_revision_components": _captured_frame_bundle.get("scene_revision_components", {}),
+		"lighting_state": _captured_frame_bundle.get("lighting_state", {}),
+		"streaming_readiness": {
+			"wait_frames": _stream_wait_frames,
+			"history_frames": _history_frames,
+			"timed_out": _stream_timed_out,
+			"readiness": _to_json_safe(_last_readiness),
+		},
+		"image_filename": png_filename,
+		"image_path": png_abs_path,
+		"image_bytes": png_bytes.size(),
+		"image_sha256": str(_captured_frame_bundle.get("image_sha256", "")),
+	}
+
+	var receipt_abs_path: String = _output_dir_abs.path_join(safe_name + "_receipt.json")
+	var f_json: FileAccess = FileAccess.open(receipt_abs_path, FileAccess.WRITE)
+	if f_json == null:
+		_status = "error"
+		_last_error = "receipt_write_failed:%s" % receipt_abs_path
+		_transition_state(CaptureState.RESTORE)
+		return
+	f_json.store_string(JSON.stringify(per_shot_receipt, "  ") + "\n")
+	f_json.close()
+	per_shot_receipt["receipt_path"] = receipt_abs_path
+
+	_captured_receipts.append(per_shot_receipt)
+	_record_camera_index_entry(tour_cam_id, per_shot_receipt)
+
+	# Release raw PNG buffer immediately after persisting to disk.
+	_captured_frame_bundle.clear()
+	_post_draw_ready = false
+	_transition_state(CaptureState.NEXT_CAMERA)
+
+
+func _step_next_camera(_world: Node) -> void:
+	_current_index += 1
+	if _current_index < _queue.size():
+		_transition_state(CaptureState.STAGE_CAMERA)
+		return
+
+	# All shots complete; persist aggregate tour receipt before restoring.
+	_status = "completed"
+	_completed = true
+	_write_aggregate_tour_receipt()
+	_transition_state(CaptureState.RESTORE)
+
+
+func _step_restore() -> void:
+	_restore_world_state()
+	_active = false
+	_transition_state(CaptureState.IDLE)
+	if _completed and not _tour_receipt_path.is_empty():
+		# Refresh tour receipt on disk with final restored=true & state_history ending in Idle.
+		_write_aggregate_tour_receipt()
+
+
+# ============================================================================
+# Post-Draw Atomic Frame Capture
+# ============================================================================
+
+func _arm_post_draw_capture() -> void:
+	if _using_mock_hook:
+		return
+	if not _post_draw_connected:
+		if not RenderingServer.frame_post_draw.is_connected(_on_frame_post_draw):
+			RenderingServer.frame_post_draw.connect(_on_frame_post_draw, CONNECT_ONE_SHOT)
+		_post_draw_connected = true
+
+
+func _disconnect_post_draw() -> void:
+	if _post_draw_connected:
+		if RenderingServer.frame_post_draw.is_connected(_on_frame_post_draw):
+			RenderingServer.frame_post_draw.disconnect(_on_frame_post_draw)
+		_post_draw_connected = false
+
+
+func _on_frame_post_draw() -> void:
+	_post_draw_connected = false
+	if not _active or _state != CaptureState.CAPTURE:
+		return
+
+	var world: Node = _resolve_world()
+	if world == null:
+		_captured_frame_bundle = {"ok": false, "error": "world_invalid_during_post_draw"}
+		_post_draw_ready = true
+		return
+
+	var shot: Dictionary = _queue[_current_index]
+	var cam_id: String = str(shot.get("id", "cam_%02d" % _current_index))
+	var proc_frame: int = int(Engine.get_process_frames())
+	var drawn_frame: int = int(Engine.get_frames_drawn())
+	var ts_usec: int = Time.get_ticks_usec()
+
+	var img: Image = null
+	if _using_mock_hook:
+		if _mock_hook.has("get_frame_id") and _mock_hook["get_frame_id"] is Callable:
+			proc_frame = int((_mock_hook["get_frame_id"] as Callable).call(cam_id, _current_index))
+			drawn_frame = proc_frame
+		if _mock_hook.has("capture_image") and _mock_hook["capture_image"] is Callable:
+			var img_v: Variant = (_mock_hook["capture_image"] as Callable).call(cam_id, _current_index, proc_frame)
+			if img_v is Image:
+				img = img_v as Image
+		if img == null:
+			img = _build_default_mock_image(cam_id, _current_index)
+	else:
+		var vp: Viewport = world.get_viewport()
+		if vp == null:
+			_captured_frame_bundle = {"ok": false, "error": "viewport_unavailable"}
+			_post_draw_ready = true
+			return
+		var tex: ViewportTexture = vp.get_texture()
+		if tex == null:
+			_captured_frame_bundle = {"ok": false, "error": "viewport_texture_unavailable"}
+			_post_draw_ready = true
+			return
+		img = tex.get_image()
+
+	if img == null or img.is_empty():
+		_captured_frame_bundle = {"ok": false, "error": "captured_image_empty"}
+		_post_draw_ready = true
+		return
+
+	var png_bytes: PackedByteArray = img.save_png_to_buffer()
+	if png_bytes.is_empty():
+		_captured_frame_bundle = {"ok": false, "error": "png_encode_failed"}
+		_post_draw_ready = true
+		return
+
+	var image_sha256: String = _sha256_bytes(png_bytes)
+
+	# Capture ALL scene/camera/lighting/revision facts in the EXACT same frame callback!
+	var active_cam: Camera3D = _capture_camera if (_capture_camera != null and is_instance_valid(_capture_camera)) else _find_world_camera(world)
+	var active_xform: Transform3D = _get_node3d_xform(active_cam) if active_cam != null else Transform3D(Basis.IDENTITY, _to_vec3(shot.get("pos", [0.0, 0.0, 0.0])))
+	var live_pos: Vector3 = active_xform.origin
+	var live_fwd: Vector3 = (-active_xform.basis.z).normalized() if active_cam != null else Vector3(0.0, 0.0, -1.0)
+	var intended_target: Vector3 = _to_vec3(shot.get("look_at", [0.0, 0.0, -10.0]))
+	var target_dist: float = maxf(1.0, live_pos.distance_to(intended_target))
+	var live_target: Vector3 = live_pos + live_fwd * target_dist
+	var live_fov: float = active_cam.fov if active_cam != null else float(shot.get("fov_deg", 72.0))
+	var live_near: float = active_cam.near if active_cam != null else 0.08
+	var live_far: float = active_cam.far if active_cam != null else float(shot.get("far_m", 4500.0))
+
+	var live_time_h: float = float(shot.get("time_of_day_hours", _default_time_hours))
+	var raw_wm: Variant = world.get("_world_minutes")
+	if raw_wm is float or raw_wm is int:
+		live_time_h = fposmod(float(raw_wm) / 60.0, 24.0)
+
+	var live_tier: String = _quality_tier
+	if world.has_method("get_quality_tier"):
+		live_tier = str(world.call("get_quality_tier"))
+
+	var lighting_state: Dictionary = _capture_lighting_state(world)
+	var rev_bundle: Dictionary = _compute_scene_revision_digest(world)
+	var scene_rev_digest: String = str(rev_bundle.get("digest", ""))
+
+	var cam_pos_arr: Array[float] = _vec3_to_array(live_pos)
+	var cam_tgt_arr: Array[float] = _vec3_to_array(live_target)
+	var cam_fwd_arr: Array[float] = _vec3_to_array(live_fwd)
+
+	var binding_payload: String = JSON.stringify({
+		"camera_id": cam_id,
+		"captured_process_frame": proc_frame,
+		"captured_drawn_frame": drawn_frame,
+		"image_sha256": image_sha256,
+		"cam_pos": cam_pos_arr,
+		"cam_target": cam_tgt_arr,
+		"fov_deg": snappedf(live_fov, 0.001),
+		"time_hours": snappedf(live_time_h, 0.001),
+		"scene_revision_digest": scene_rev_digest,
+	})
+	var same_frame_binding_hash: String = _sha256_str(binding_payload)
+
+	_captured_frame_bundle = {
+		"ok": true,
+		"png_bytes": png_bytes,
+		"image_sha256": image_sha256,
+		"resolution": [img.get_width(), img.get_height()],
+		"cam_pos": cam_pos_arr,
+		"cam_target": cam_tgt_arr,
+		"cam_forward": cam_fwd_arr,
+		"fov_deg": snappedf(live_fov, 0.001),
+		"near_m": snappedf(live_near, 0.001),
+		"far_m": snappedf(live_far, 0.01),
+		"time_hours": snappedf(live_time_h, 0.001),
+		"weather_id": str(shot.get("weather_id", _default_weather_id)),
+		"quality_tier": live_tier,
+		"captured_process_frame": proc_frame,
+		"captured_drawn_frame": drawn_frame,
+		"capture_timestamp_usec": ts_usec,
+		"post_draw_verified": true,
+		"same_frame_binding_hash": same_frame_binding_hash,
+		"scene_revision_digest": scene_rev_digest,
+		"scene_revision_components": rev_bundle.get("components", {}),
+		"lighting_state": lighting_state,
+	}
+	_post_draw_ready = true
+
+
+# ============================================================================
+# World State Save / Stage / Restore
+# ============================================================================
+
+func _save_world_state(world: Node) -> void:
+	_saved_state.clear()
+	_saved_state["world_processing"] = world.is_processing()
+	_saved_state["world_physics_processing"] = world.is_physics_processing()
+
+	var wm: Variant = world.get("_world_minutes")
+	if wm is float or wm is int:
+		_saved_state["has_world_minutes"] = true
+		_saved_state["world_minutes"] = float(wm)
+	var wd: Variant = world.get("_world_day")
+	if wd is int or wd is float:
+		_saved_state["has_world_day"] = true
+		_saved_state["world_day"] = int(wd)
+	var wi: Variant = world.get("_weather_index")
+	if wi is int or wi is float:
+		_saved_state["has_weather_index"] = true
+		_saved_state["weather_index"] = int(wi)
+	var wp: Variant = world.get("_world_paused")
+	if wp is bool:
+		_saved_state["has_world_paused"] = true
+		_saved_state["world_paused"] = bool(wp)
+	var pie: Variant = world.get("_player_input_enabled")
+	if pie is bool:
+		_saved_state["has_player_input_enabled"] = true
+		_saved_state["player_input_enabled"] = bool(pie)
+	if world.has_method("get_quality_tier"):
+		_saved_state["has_quality_tier"] = true
+		_saved_state["quality_tier"] = str(world.call("get_quality_tier"))
+
+	if not (OS.has_feature("headless") or DisplayServer.get_name().to_lower() == "headless"):
+		_saved_state["has_mouse_mode"] = true
+		_saved_state["mouse_mode"] = Input.get_mouse_mode()
+
+	var orig_cam: Camera3D = _find_world_camera(world)
+	if orig_cam != null and is_instance_valid(orig_cam):
+		_saved_state["has_camera"] = true
+		_saved_state["camera_ref"] = weakref(orig_cam)
+		_saved_state["camera_transform"] = _get_node3d_xform(orig_cam)
+		_saved_state["camera_fov"] = orig_cam.fov
+		_saved_state["camera_near"] = orig_cam.near
+		_saved_state["camera_far"] = orig_cam.far
+		_saved_state["camera_current"] = orig_cam.current
+
+	var player_node: Node = world.get_node_or_null("Player")
+	if player_node != null and is_instance_valid(player_node):
+		var p_state: Dictionary = {
+			"ref": weakref(player_node),
+			"processing": player_node.is_processing(),
+			"physics_processing": player_node.is_physics_processing(),
+			"process_input": player_node.is_processing_input(),
+			"process_unhandled_input": player_node.is_processing_unhandled_input(),
+		}
+		if player_node is Node3D:
+			p_state["global_transform"] = _get_node3d_xform(player_node as Node3D)
+			p_state["visible"] = (player_node as Node3D).visible
+		if player_node is CharacterBody3D:
+			p_state["velocity"] = (player_node as CharacterBody3D).velocity
+		var arm_idx: Variant = player_node.get("_arm_preset_index")
+		if arm_idx is int:
+			p_state["arm_preset_index"] = int(arm_idx)
+		var yaw_v: Variant = player_node.get("_yaw_rad")
+		if yaw_v is float or yaw_v is int:
+			p_state["yaw_rad"] = float(yaw_v)
+		var pitch_v: Variant = player_node.get("_pitch_rad")
+		if pitch_v is float or pitch_v is int:
+			p_state["pitch_rad"] = float(pitch_v)
+		var vm_v: Variant = player_node.get("_fp_viewmodel_root")
+		if vm_v is Node3D and is_instance_valid(vm_v):
+			p_state["viewmodel_ref"] = weakref(vm_v)
+			p_state["viewmodel_visible"] = (vm_v as Node3D).visible
+		_saved_state["player"] = p_state
+
+	var hud_node: Node = world.get_node_or_null("SeedHud")
+	if hud_node == null:
+		var hv: Variant = world.get("hud")
+		if hv is Node and is_instance_valid(hv):
+			hud_node = hv as Node
+	if hud_node != null and is_instance_valid(hud_node):
+		var h_state: Dictionary = {"ref": weakref(hud_node)}
+		if hud_node is CanvasLayer:
+			h_state["visible"] = (hud_node as CanvasLayer).visible
+		elif hud_node is CanvasItem:
+			h_state["visible"] = (hud_node as CanvasItem).visible
+		_saved_state["hud"] = h_state
+
+	var ts_v: Variant = world.get("_terrain_streamer")
+	if ts_v is Node and is_instance_valid(ts_v):
+		var ts: Node = ts_v as Node
+		var ts_state: Dictionary = {"ref": weakref(ts)}
+		var ov: Variant = ts.get("_v5_overrides")
+		if ov is Dictionary:
+			ts_state["v5_overrides"] = (ov as Dictionary).duplicate(true)
+		var md: Variant = ts.get("_v5_max_dispatch_per_call")
+		if md is int:
+			ts_state["v5_max_dispatch_per_call"] = int(md)
+		var mh: Variant = ts.get("_v5_max_habitat_per_call")
+		if mh is int:
+			ts_state["v5_max_habitat_per_call"] = int(mh)
+		_saved_state["terrain_streamer"] = ts_state
+
+	_saved_state_captured = true
+
+
+func _restore_world_state() -> void:
+	_disconnect_post_draw()
+	_disconnect_world_exit_guard()
+	_free_capture_camera()
+
+	if not _saved_state_captured:
+		_restored = true
+		return
+
+	var world: Node = _resolve_world()
+	if world != null:
+		if bool(_saved_state.get("has_world_minutes", false)):
+			world.set("_world_minutes", float(_saved_state["world_minutes"]))
+		if bool(_saved_state.get("has_world_day", false)):
+			world.set("_world_day", int(_saved_state["world_day"]))
+		if bool(_saved_state.get("has_weather_index", false)):
+			world.set("_weather_index", int(_saved_state["weather_index"]))
+		if bool(_saved_state.get("has_player_input_enabled", false)):
+			world.set("_player_input_enabled", bool(_saved_state["player_input_enabled"]))
+		if bool(_saved_state.get("has_world_paused", false)):
+			var prev_paused: bool = bool(_saved_state["world_paused"])
+			if world.has_method("set_world_paused"):
+				world.call("set_world_paused", prev_paused)
+			else:
+				world.set("_world_paused", prev_paused)
+		if bool(_saved_state.get("has_quality_tier", false)) and world.has_method("set_quality_tier"):
+			var prev_tier: String = str(_saved_state["quality_tier"])
+			if not world.has_method("get_quality_tier") or str(world.call("get_quality_tier")) != prev_tier:
+				world.call("set_quality_tier", prev_tier)
+
+		world.set_process(bool(_saved_state.get("world_processing", true)))
+		world.set_physics_process(bool(_saved_state.get("world_physics_processing", true)))
+
+		if _saved_state.has("player") and _saved_state["player"] is Dictionary:
+			var p_state: Dictionary = _saved_state["player"] as Dictionary
+			var p_obj: Variant = (p_state["ref"] as WeakRef).get_ref() if p_state.has("ref") else null
+			if p_obj is Node and is_instance_valid(p_obj):
+				var p_node: Node = p_obj as Node
+				if p_node is Node3D:
+					if p_state.has("global_transform"):
+						_set_node3d_xform(p_node as Node3D, p_state["global_transform"] as Transform3D)
+					if p_state.has("visible"):
+						(p_node as Node3D).visible = bool(p_state["visible"])
+				if p_node is CharacterBody3D and p_state.has("velocity"):
+					(p_node as CharacterBody3D).velocity = p_state["velocity"] as Vector3
+				if p_state.has("arm_preset_index"):
+					p_node.set("_arm_preset_index", int(p_state["arm_preset_index"]))
+				if p_state.has("yaw_rad"):
+					p_node.set("_yaw_rad", float(p_state["yaw_rad"]))
+				if p_state.has("pitch_rad"):
+					p_node.set("_pitch_rad", float(p_state["pitch_rad"]))
+				if p_node.has_method("_apply_camera_angles"):
+					p_node.call("_apply_camera_angles")
+				if p_state.has("viewmodel_ref"):
+					var vm_obj: Variant = (p_state["viewmodel_ref"] as WeakRef).get_ref()
+					if vm_obj is Node3D and is_instance_valid(vm_obj):
+						(vm_obj as Node3D).visible = bool(p_state.get("viewmodel_visible", true))
+				p_node.set_process(bool(p_state.get("processing", true)))
+				p_node.set_physics_process(bool(p_state.get("physics_processing", true)))
+				p_node.set_process_input(bool(p_state.get("process_input", true)))
+				p_node.set_process_unhandled_input(bool(p_state.get("process_unhandled_input", true)))
+
+		if bool(_saved_state.get("has_camera", false)) and _saved_state.has("camera_ref"):
+			var cam_obj: Variant = (_saved_state["camera_ref"] as WeakRef).get_ref()
+			if cam_obj is Camera3D and is_instance_valid(cam_obj):
+				var orig_cam: Camera3D = cam_obj as Camera3D
+				_set_node3d_xform(orig_cam, _saved_state["camera_transform"] as Transform3D)
+				orig_cam.fov = float(_saved_state["camera_fov"])
+				orig_cam.near = float(_saved_state["camera_near"])
+				orig_cam.far = float(_saved_state["camera_far"])
+				if bool(_saved_state.get("camera_current", true)) and orig_cam.is_inside_tree():
+					orig_cam.make_current()
+
+		if _saved_state.has("hud") and _saved_state["hud"] is Dictionary:
+			var h_state: Dictionary = _saved_state["hud"] as Dictionary
+			var h_obj: Variant = (h_state["ref"] as WeakRef).get_ref() if h_state.has("ref") else null
+			if h_obj is CanvasLayer and is_instance_valid(h_obj):
+				(h_obj as CanvasLayer).visible = bool(h_state.get("visible", true))
+			elif h_obj is CanvasItem and is_instance_valid(h_obj):
+				(h_obj as CanvasItem).visible = bool(h_state.get("visible", true))
+
+		if _saved_state.has("terrain_streamer") and _saved_state["terrain_streamer"] is Dictionary:
+			var ts_state: Dictionary = _saved_state["terrain_streamer"] as Dictionary
+			var ts_obj: Variant = (ts_state["ref"] as WeakRef).get_ref() if ts_state.has("ref") else null
+			if ts_obj is Node and is_instance_valid(ts_obj):
+				var ts: Node = ts_obj as Node
+				if ts_state.has("v5_overrides"):
+					ts.set("_v5_overrides", (ts_state["v5_overrides"] as Dictionary).duplicate(true))
+				if ts_state.has("v5_max_dispatch_per_call"):
+					ts.set("_v5_max_dispatch_per_call", int(ts_state["v5_max_dispatch_per_call"]))
+				if ts_state.has("v5_max_habitat_per_call"):
+					ts.set("_v5_max_habitat_per_call", int(ts_state["v5_max_habitat_per_call"]))
+
+		# Re-sync atmosphere & lighting back to original time/weather
+		_reapply_world_atmosphere_from_current(world)
+
+	if bool(_saved_state.get("has_mouse_mode", false)):
+		if not (OS.has_feature("headless") or DisplayServer.get_name().to_lower() == "headless"):
+			Input.set_mouse_mode(int(_saved_state["mouse_mode"]))
+
+	_saved_state.clear()
+	_saved_state_captured = false
+	_world_ref = null
+	_world_instance_id = 0
+	_restored = true
+
+
+func _create_capture_camera(world: Node) -> void:
+	_free_capture_camera()
+	var cam := Camera3D.new()
+	cam.name = TEMP_CAPTURE_CAMERA_NAME
+	cam.near = 0.08
+	cam.far = 4500.0
+	cam.fov = 72.0
+	world.add_child(cam)
+	cam.make_current()
+	_capture_camera = cam
+
+
+func _free_capture_camera() -> void:
+	if _capture_camera != null and is_instance_valid(_capture_camera):
+		if _capture_camera.get_parent() != null:
+			_capture_camera.get_parent().remove_child(_capture_camera)
+		_capture_camera.free()
+	_capture_camera = null
+
+
+func _connect_world_exit_guard(world: Node) -> void:
+	if not _tree_exiting_connected and world.has_signal("tree_exiting"):
+		if not world.tree_exiting.is_connected(_on_world_tree_exiting):
+			world.tree_exiting.connect(_on_world_tree_exiting)
+		_tree_exiting_connected = true
+
+
+func _disconnect_world_exit_guard() -> void:
+	if _tree_exiting_connected:
+		var world: Node = _resolve_world()
+		if world != null and world.has_signal("tree_exiting") and world.tree_exiting.is_connected(_on_world_tree_exiting):
+			world.tree_exiting.disconnect(_on_world_tree_exiting)
+		_tree_exiting_connected = false
+
+
+func _on_world_tree_exiting() -> void:
+	if _active or _saved_state_captured or _capture_camera != null:
+		_abort_world_exited()
+
+
+func _abort_world_exited() -> void:
+	_status = "aborted_world_exited"
+	_last_error = "world_exited_mid_capture"
+	_cancelled = true
+	_disconnect_post_draw()
+	if _state != CaptureState.RESTORE and _state != CaptureState.IDLE:
+		_transition_state(CaptureState.RESTORE)
+	_restore_world_state()
+	_active = false
+	_completed = false
+	if _state != CaptureState.IDLE:
+		_transition_state(CaptureState.IDLE)
+
+
+func _apply_tour_environment_lock(world: Node) -> void:
+	if world.get("_player_input_enabled") is bool:
+		world.set("_player_input_enabled", false)
+
+	var player_node: Node = world.get_node_or_null("Player")
+	if player_node != null and is_instance_valid(player_node):
+		player_node.set_process(false)
+		player_node.set_physics_process(false)
+		player_node.set_process_input(false)
+		player_node.set_process_unhandled_input(false)
+		if player_node is CharacterBody3D:
+			(player_node as CharacterBody3D).velocity = Vector3.ZERO
+		if _hide_first_person_viewmodel:
+			var vm_v: Variant = player_node.get("_fp_viewmodel_root")
+			if vm_v is Node3D and is_instance_valid(vm_v):
+				(vm_v as Node3D).visible = false
+		if player_node is Node3D:
+			(player_node as Node3D).visible = false
+
+	if _hide_hud_during_capture:
+		var hud_node: Node = world.get_node_or_null("SeedHud")
+		if hud_node == null:
+			var hv: Variant = world.get("hud")
+			if hv is Node and is_instance_valid(hv):
+				hud_node = hv as Node
+		if hud_node is CanvasLayer and is_instance_valid(hud_node):
+			(hud_node as CanvasLayer).visible = false
+		elif hud_node is CanvasItem and is_instance_valid(hud_node):
+			(hud_node as CanvasItem).visible = false
+
+	if not _quality_tier.is_empty() and world.has_method("set_quality_tier"):
+		var cur_t: String = str(world.call("get_quality_tier")) if world.has_method("get_quality_tier") else ""
+		if cur_t != _quality_tier:
+			world.call("set_quality_tier", _quality_tier)
+
+	_apply_shot_environment(world, _default_time_hours, _default_weather_id)
+
+
+func _apply_shot_environment(world: Node, time_hours: float, weather_id: String) -> void:
+	_pin_world_clock(world, time_hours)
+	var w_idx: int = _weather_id_to_index(weather_id)
+	if world.get("_weather_index") is int or world.get("_weather_index") is float:
+		world.set("_weather_index", w_idx)
+
+	var atmo: Variant = world.get("atmo_ctrl")
+	if atmo is Node and is_instance_valid(atmo):
+		if (atmo as Node).has_method("set_weather"):
+			(atmo as Node).call("set_weather", weather_id)
+		if (atmo as Node).has_method("set_time_of_day"):
+			(atmo as Node).call("set_time_of_day", fposmod(time_hours / 24.0, 1.0))
+
+	var atmo_v2: Variant = world.get("_atmosphere_v2")
+	if atmo_v2 is Node and is_instance_valid(atmo_v2):
+		if (atmo_v2 as Node).has_method("set_day_phase"):
+			(atmo_v2 as Node).call("set_day_phase", fposmod(time_hours / 24.0, 1.0))
+		if (atmo_v2 as Node).has_method("set_everyday_weather"):
+			var mapped: String = str(world.call("_map_weather_id_to_v2", weather_id)) if world.has_method("_map_weather_id_to_v2") else weather_id
+			(atmo_v2 as Node).call("set_everyday_weather", mapped)
+
+	if world.has_method("_sync_v5_aerial_atmosphere"):
+		world.call("_sync_v5_aerial_atmosphere")
+
+
+func _reapply_world_atmosphere_from_current(world: Node) -> void:
+	var wm: Variant = world.get("_world_minutes")
+	var time_h: float = fposmod(float(wm) / 60.0, 24.0) if (wm is float or wm is int) else _default_time_hours
+	var wi: int = int(world.get("_weather_index")) if (world.get("_weather_index") is int or world.get("_weather_index") is float) else 0
+	var weather_id: String = _weather_index_to_id(wi)
+	_apply_shot_environment(world, time_h, weather_id)
+
+
+func _pin_world_clock(world: Node, time_hours: float) -> void:
+	if not _freeze_world_clock:
+		return
+	if world.get("_world_minutes") is float or world.get("_world_minutes") is int:
+		world.set("_world_minutes", fposmod(time_hours, 24.0) * 60.0)
+
+
+func _stage_camera_and_player(
+	world: Node,
+	cam_pos: Vector3,
+	focus_pos: Vector3,
+	look_at_pos: Vector3,
+	fov_deg: float,
+	far_m: float
+) -> Dictionary:
+	var fwd: Vector3 = look_at_pos - cam_pos
+	if fwd.length_squared() < 1e-6:
+		fwd = Vector3(0.0, 0.0, -1.0)
+	else:
+		fwd = fwd.normalized()
+	var ref_up: Vector3 = Vector3.UP if absf(fwd.dot(Vector3.UP)) < 0.995 else Vector3(0.0, 0.0, -1.0)
+	var right_v: Vector3 = fwd.cross(ref_up).normalized()
+	var up_v: Vector3 = right_v.cross(fwd).normalized()
+	var cam_basis: Basis = Basis(right_v, up_v, -fwd)
+	var cam_xform := Transform3D(cam_basis, cam_pos)
+
+	if _capture_camera != null and is_instance_valid(_capture_camera):
+		_capture_camera.fov = fov_deg
+		_capture_camera.far = far_m
+		_capture_camera.near = 0.08
+		_set_node3d_xform(_capture_camera, cam_xform)
+		if _capture_camera.is_inside_tree():
+			_capture_camera.make_current()
+
+	var player_node: Node = world.get_node_or_null("Player")
+	if player_node is Node3D and is_instance_valid(player_node):
+		var eye_h: float = 1.62
+		if player_node.has_method("get_eye_height"):
+			eye_h = float(player_node.call("get_eye_height"))
+		var p3: Node3D = player_node as Node3D
+		var target_p := Vector3(focus_pos.x, focus_pos.y - eye_h, focus_pos.z)
+		if p3.is_inside_tree():
+			p3.global_position = target_p
+		else:
+			p3.position = target_p
+
+	_sync_water_reflection_camera(world)
+	return {"transform": cam_xform, "forward": fwd, "up": up_v, "right": right_v}
+
+
+func _sync_water_reflection_camera(world: Node) -> void:
+	if _capture_camera == null or not is_instance_valid(_capture_camera):
+		return
+	var comp_v: Variant = world.get("_city_composition_runtime")
+	if comp_v is Object and is_instance_valid(comp_v) and (comp_v as Object).has_method("sync_water_reflection_camera"):
+		(comp_v as Object).call("sync_water_reflection_camera", _capture_camera, 0.0)
+
+
+# ============================================================================
+# Streaming Focus & Readiness (Duck-Typed WP-070-D + v0.6 Fallback)
+# ============================================================================
+
+func _request_streaming_focus(
+	world: Node,
+	cam_xform: Transform3D,
+	focus_pos: Vector3,
+	cam_pos: Vector3,
+	fov_deg: float
+) -> void:
+	var vp: Viewport = world.get_viewport()
+	var vp_size := Vector2i(1280, 720)
+	if vp != null:
+		var rsz: Vector2 = vp.get_visible_rect().size
+		if rsz.x >= 16.0 and rsz.y >= 16.0:
+			vp_size = Vector2i(int(rsz.x), int(rsz.y))
+
+	var ts: Node = _get_node_prop(world, "_terrain_streamer")
+	var ml: Node = _get_node_prop(world, "_micro_landscape")
+	var ws: Node = _get_node_prop(world, "_world_stream")
+	var hz: Node = _get_node_prop(world, "_v5_horizon")
+	if hz == null and ts != null:
+		hz = _get_node_prop(ts, "_v5_horizon")
+
+	# WP-070-D duck-typed visual focus API (preferred when present)
+	if world.has_method("request_visual_focus"):
+		world.call("request_visual_focus", cam_xform, fov_deg, vp_size)
+	elif ts != null and ts.has_method("request_visual_focus"):
+		ts.call("request_visual_focus", cam_xform, fov_deg, vp_size)
+
+	# Existing v0.6 terrain / habitat / world stream / horizon staging
+	if ts != null:
+		ts.set("_v5_overrides", {})
+		if ts.has_method("set_relief_quality_tier"):
+			ts.call("set_relief_quality_tier", _quality_tier)
+		if ts.has_method("stream_relief_v6_around"):
+			ts.call("stream_relief_v6_around", focus_pos, 1, 8.0)
+		elif ts.has_method("stream_relief_around"):
+			ts.call("stream_relief_around", focus_pos, 1, 8.0)
+
+	if ml != null:
+		if ml.has_method("set_habitat_quality_tier"):
+			ml.call("set_habitat_quality_tier", _quality_tier)
+		if ml.has_method("set_habitat_focus_position"):
+			ml.call("set_habitat_focus_position", focus_pos)
+
+	if ws != null:
+		if ws.has_method("update_streaming"):
+			ws.call("update_streaming", focus_pos, _quality_tier, 0.016)
+		elif ws.has_method("update_around"):
+			ws.call("update_around", focus_pos, _quality_tier, 0.016)
+
+	if hz != null and hz.has_method("rebuild_relief_rings_atomic"):
+		var ring0_outer: float = 256.0
+		if ts != null and ts.has_method("_get_v5_ring0_outer_m"):
+			ring0_outer = float(ts.call("_get_v5_ring0_outer_m"))
+		hz.call("rebuild_relief_rings_atomic", cam_pos, ring0_outer)
+		if ts != null:
+			ts.set("_v5_horizon_built", true)
+			ts.set("_v5_horizon_anchor_xz", Vector2(cam_pos.x, cam_pos.z))
+			if ts.has_method("_sync_v5_aerial_uniforms"):
+				ts.call("_sync_v5_aerial_uniforms")
+
+
+func _pump_streaming(world: Node, focus_pos: Vector3) -> void:
+	var ts: Node = _get_node_prop(world, "_terrain_streamer")
+
+	if world.has_method("pump_visual_work"):
+		world.call("pump_visual_work", 4.0)
+		return
+	if ts != null and ts.has_method("pump_visual_work"):
+		ts.call("pump_visual_work", 4.0)
+		return
+
+	if ts != null:
+		if ts.has_method("stream_relief_v6_around"):
+			ts.call("stream_relief_v6_around", focus_pos, 0, 4.0)
+		elif ts.has_method("stream_relief_around"):
+			ts.call("stream_relief_around", focus_pos, 0, 4.0)
+
+
+func _query_visual_readiness(world: Node, _focus_pos: Vector3) -> Dictionary:
+	var ts: Node = _get_node_prop(world, "_terrain_streamer")
+
+	# Priority 1: Duck-type WP-070-D get_visual_readiness() on world or terrain streamer
+	for target: Node in [world, ts]:
+		if target == null or not is_instance_valid(target):
+			continue
+		if target.has_method("get_visual_readiness"):
+			var rd_v: Variant = target.call("get_visual_readiness")
+			if rd_v is Dictionary:
+				var rd: Dictionary = (rd_v as Dictionary).duplicate(true)
+				var pending_flag: bool = false
+				if target.has_method("has_pending_visual_work"):
+					pending_flag = bool(target.call("has_pending_visual_work"))
+				var is_ready: bool = bool(rd.get("ready", rd.get("is_ready", false))) and (not pending_flag)
+				rd["ready"] = is_ready
+				rd["source"] = "get_visual_readiness"
+				return rd
+
+	# Priority 2: v0.6 terrain streamer stats
+	if ts != null:
+		var st_v: Variant = null
+		if ts.has_method("get_v6_streaming_stats"):
+			st_v = ts.call("get_v6_streaming_stats")
+		elif ts.has_method("get_relief_streaming_stats"):
+			st_v = ts.call("get_relief_streaming_stats")
+		if st_v is Dictionary:
+			var st: Dictionary = st_v as Dictionary
+			var pending: int = int(st.get("pending_tiles", 0))
+			var queued: int = int(st.get("queued_tiles", 0))
+			var inflight: int = int(st.get("inflight_tiles", 0))
+			var staging: int = int(st.get("staging_tiles", 0))
+			var ready_q: int = int(st.get("ready_to_commit", 0))
+			var is_ready: bool = (pending == 0 and queued == 0 and inflight == 0 and staging == 0 and ready_q == 0)
+			return {
+				"ready": is_ready,
+				"source": "terrain_streamer_stats",
+				"pending_tiles": pending,
+				"queued_tiles": queued,
+				"inflight_tiles": inflight,
+				"staging_tiles": staging,
+				"ready_to_commit": ready_q,
+				"refined_tiles": int(st.get("refined_tiles", 0)),
+				"loaded_tiles": int(st.get("loaded_tiles", 0)),
+			}
+
+	# Priority 3: Bounded frame settle fallback when world has no streamer
+	return {
+		"ready": _stream_wait_frames >= _min_streaming_frames,
+		"source": "bounded_frames_fallback",
+		"stream_wait_frames": _stream_wait_frames,
+	}
+
+
+# ============================================================================
+# Lighting State & Scene Revision Digest
+# ============================================================================
+
+func _capture_lighting_state(world: Node) -> Dictionary:
+	# Priority 1: WP-070-M duck-typed capture_effective_lighting_state()
+	if world.has_method("capture_effective_lighting_state"):
+		var ls_v: Variant = world.call("capture_effective_lighting_state")
+		if ls_v is Dictionary and not (ls_v as Dictionary).is_empty():
+			var d: Dictionary = _to_json_safe(ls_v) as Dictionary
+			d["_source"] = "world.capture_effective_lighting_state"
+			return d
+
+	var comp_v: Variant = world.get("_city_composition_runtime")
+	if comp_v is Object and is_instance_valid(comp_v) and (comp_v as Object).has_method("capture_effective_lighting_state"):
+		var ls2_v: Variant = (comp_v as Object).call("capture_effective_lighting_state")
+		if ls2_v is Dictionary and not (ls2_v as Dictionary).is_empty():
+			var d2: Dictionary = _to_json_safe(ls2_v) as Dictionary
+			d2["_source"] = "composition_runtime.capture_effective_lighting_state"
+			return d2
+
+	# Priority 2: v0.6 get_active_lighting_frame()
+	if world.has_method("get_active_lighting_frame"):
+		var lf_v: Variant = world.call("get_active_lighting_frame")
+		if lf_v is Dictionary and not (lf_v as Dictionary).is_empty():
+			var d3: Dictionary = _to_json_safe(lf_v) as Dictionary
+			d3["_source"] = "world.get_active_lighting_frame"
+			return d3
+
+	if comp_v is Object and is_instance_valid(comp_v) and (comp_v as Object).has_method("get_active_lighting_frame"):
+		var lf2_v: Variant = (comp_v as Object).call("get_active_lighting_frame")
+		if lf2_v is Dictionary and not (lf2_v as Dictionary).is_empty():
+			var d4: Dictionary = _to_json_safe(lf2_v) as Dictionary
+			d4["_source"] = "composition_runtime.get_active_lighting_frame"
+			return d4
+
+	# Priority 3: Live SunLight + WorldEnvironment direct readback
+	var out: Dictionary = {"_source": "live_scene_nodes"}
+	var sun: DirectionalLight3D = world.get_node_or_null("SunLight") as DirectionalLight3D
+	if sun != null and is_instance_valid(sun):
+		var sdir: Vector3 = sun.global_transform.basis.z.normalized()
+		out["sun_dir"] = _vec3_to_array(sdir)
+		out["sun_color"] = [snappedf(sun.light_color.r, 0.0001), snappedf(sun.light_color.g, 0.0001), snappedf(sun.light_color.b, 0.0001)]
+		out["sun_energy"] = snappedf(sun.light_energy, 0.0001)
+		out["sun_shadow_enabled"] = sun.shadow_enabled
+		out["sun_shadow_max_distance_m"] = snappedf(sun.directional_shadow_max_distance, 0.01)
+		out["sun_shadow_mode"] = sun.directional_shadow_mode
+
+	var wenv: WorldEnvironment = world.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if wenv != null and is_instance_valid(wenv) and wenv.environment != null:
+		var env: Environment = wenv.environment
+		out["tonemap_mode"] = env.tonemap_mode
+		out["tonemap_exposure"] = snappedf(env.tonemap_exposure, 0.0001)
+		out["ambient_energy"] = snappedf(env.ambient_light_energy, 0.0001)
+		out["ambient_sky_contribution"] = snappedf(env.ambient_light_sky_contribution, 0.0001)
+		out["fog_enabled"] = env.fog_enabled
+		out["volumetric_fog_enabled"] = env.volumetric_fog_enabled
+		out["volumetric_fog_density"] = snappedf(env.volumetric_fog_density, 0.00001)
+		out["ssao_enabled"] = env.ssao_enabled
+		out["ssil_enabled"] = env.ssil_enabled
+		out["sdfgi_enabled"] = env.sdfgi_enabled
+		out["ssr_enabled"] = env.ssr_enabled
+	return out
+
+
+func _compute_scene_revision_digest(world: Node) -> Dictionary:
+	var comps: Dictionary = {
+		"world_seed": int(world.call("get_world_seed")) if world.has_method("get_world_seed") else _world_seed,
+		"generator_version": int(world.call("get_generator_version")) if world.has_method("get_generator_version") else 5,
+		"site_plan_version": int(world.call("get_site_plan_version")) if world.has_method("get_site_plan_version") else 2,
+		"terrain_plan_digest": str(world.call("get_terrain_plan_digest")) if world.has_method("get_terrain_plan_digest") else "",
+		"terrain_edit_revision": int(world.call("get_terrain_edit_revision")) if world.has_method("get_terrain_edit_revision") else 0,
+		"city_layout_revision": int(world.call("get_city_layout_revision")) if world.has_method("get_city_layout_revision") else 1,
+		"composition_packet_hash": "",
+		"site_v7_revision": {},
+	}
+	if world.has_method("get_v6_composition_status"):
+		var cst: Variant = world.call("get_v6_composition_status")
+		if cst is Dictionary:
+			comps["composition_packet_hash"] = str((cst as Dictionary).get("packet_hash", ""))
+	if world.has_method("get_site_revision_v7"):
+		comps["site_v7_revision"] = _to_json_safe(world.call("get_site_revision_v7"))
+	else:
+		var wg: Node = _get_node_prop(world, "_world_gen_node")
+		if wg != null and wg.has_method("get_site_revision_v7"):
+			comps["site_v7_revision"] = _to_json_safe(wg.call("get_site_revision_v7"))
+
+	var canonical: String = JSON.stringify(comps)
+	return {
+		"digest": _sha256_str(canonical),
+		"components": comps,
+	}
+
+
+# ============================================================================
+# Queue Building, Config Defaults, Receipts & Utilities
+# ============================================================================
+
+func _apply_tour_config_defaults(cfg: Dictionary, opts: Dictionary, world: Node) -> void:
+	_tour_id = str(opts.get("tour_id", cfg.get("tour_id", "v07"))).strip_edges()
+	if _tour_id.is_empty():
+		_tour_id = "v07"
+
+	_world_seed = int(opts.get("world_seed", cfg.get("world_seed", 20261221)))
+	if world.has_method("get_world_seed") and not opts.has("world_seed"):
+		var live_seed: int = int(world.call("get_world_seed"))
+		if live_seed > 0:
+			_world_seed = live_seed
+
+	var raw_tier: String = str(opts.get("quality_tier", ""))
+	if raw_tier.is_empty():
+		if world.has_method("get_quality_tier"):
+			raw_tier = str(world.call("get_quality_tier"))
+		else:
+			raw_tier = str(cfg.get("default_quality_tier", "High"))
+	_quality_tier = _normalize_tier(raw_tier)
+
+	var presets: Dictionary = cfg.get("presets", {}) as Dictionary
+	_preset_name = str(opts.get("preset", cfg.get("default_preset", "hero_sundown"))).strip_edges()
+	var preset_cfg: Dictionary = presets.get(_preset_name, {}) as Dictionary
+	_default_time_hours = float(opts.get("time_of_day_hours", preset_cfg.get("time_of_day_hours", 16.5)))
+	_default_weather_id = str(opts.get("weather_id", preset_cfg.get("weather_id", "clear"))).strip_edges().to_lower()
+	_default_weather_index = _weather_id_to_index(_default_weather_id)
+	_default_lighting_preset = str(opts.get("lighting_preset", preset_cfg.get("lighting_preset", "sundown_golden")))
+
+	var settle: Dictionary = cfg.get("streaming_settle", {}) as Dictionary
+	_min_streaming_frames = maxi(0, int(opts.get("min_streaming_frames", settle.get("min_streaming_frames", 4))))
+	_stable_ready_frames = maxi(1, int(opts.get("stable_ready_frames", settle.get("stable_ready_frames", 2))))
+	_min_history_frames = maxi(1, int(opts.get("min_history_frames", settle.get("min_history_frames", cfg.get("min_history_frames", 12)))))
+	_max_wait_frames = maxi(1, int(opts.get("max_wait_frames", settle.get("max_wait_frames", cfg.get("max_wait_frames", 180)))))
+	_max_post_draw_wait_frames = maxi(1, int(opts.get("max_post_draw_wait_frames", settle.get("max_post_draw_wait_frames", 30))))
+	_hide_hud_during_capture = bool(opts.get("hide_hud_during_capture", settle.get("hide_hud_during_capture", true)))
+	_hide_first_person_viewmodel = bool(opts.get("hide_first_person_viewmodel", settle.get("hide_first_person_viewmodel", true)))
+	_freeze_world_clock = bool(opts.get("freeze_world_clock", settle.get("freeze_world_clock", true)))
+
+	_output_dir_raw = str(opts.get("output_dir", settle.get("output_dir_default", cfg.get("output_dir_default", DEFAULT_OUTPUT_DIR)))).strip_edges()
+	if _output_dir_raw.is_empty():
+		_output_dir_raw = DEFAULT_OUTPUT_DIR
+	if _output_dir_raw.begins_with("user://") or _output_dir_raw.begins_with("res://"):
+		_output_dir_abs = ProjectSettings.globalize_path(_output_dir_raw)
+	elif _output_dir_raw.is_absolute_path():
+		_output_dir_abs = _output_dir_raw
+	else:
+		var godot_abs: String = ProjectSettings.globalize_path("res://").rstrip("/")
+		_output_dir_abs = godot_abs.get_base_dir().path_join(_output_dir_raw)
+
+
+func _build_capture_queue(cfg: Dictionary, filter_ids: Array[String]) -> Dictionary:
+	var raw_cams: Variant = cfg.get("cameras", [])
+	if not (raw_cams is Array) or (raw_cams as Array).is_empty():
+		return {"ok": false, "error": "tour_config_missing_cameras"}
+
+	var filter_set: Dictionary = {}
+	for fid: String in filter_ids:
+		var clean: String = fid.strip_edges()
+		if not clean.is_empty():
+			filter_set[clean.to_lower()] = true
+
+	var tour_ids: Array[String] = []
+	var queue: Array[Dictionary] = []
+
+	for cam_v: Variant in (raw_cams as Array):
+		if not (cam_v is Dictionary):
+			continue
+		var cam: Dictionary = cam_v as Dictionary
+		var cid: String = str(cam.get("id", "")).strip_edges()
+		if cid.is_empty():
+			continue
+		if not filter_set.is_empty() and not filter_set.has(cid.to_lower()):
+			continue
+
+		tour_ids.append(cid)
+		var waypoints_v: Variant = cam.get("waypoints", [])
+		if waypoints_v is Array and not (waypoints_v as Array).is_empty():
+			var wps: Array = waypoints_v as Array
+			var wp_count: int = wps.size()
+			for idx: int in range(wp_count):
+				if not (wps[idx] is Dictionary):
+					continue
+				var wp: Dictionary = (wps[idx] as Dictionary).duplicate(true)
+				var wp_id: String = str(wp.get("id", "%s_%02d" % [cid, idx + 1])).strip_edges()
+				wp["id"] = wp_id
+				wp["tour_camera_id"] = cid
+				wp["mode"] = str(cam.get("mode", "walkthrough_sequence"))
+				wp["benchmark_locked"] = bool(cam.get("benchmark_locked", false))
+				wp["waypoint_index"] = idx
+				wp["waypoint_count"] = wp_count
+				if not wp.has("fov_deg"):
+					wp["fov_deg"] = float(cam.get("fov_deg", 72.0))
+				if not wp.has("far_m"):
+					wp["far_m"] = float(cam.get("far_m", 4500.0))
+				if not wp.has("stream_focus_pos") and wp.has("pos"):
+					wp["stream_focus_pos"] = wp["pos"]
+				queue.append(wp)
+		else:
+			var entry: Dictionary = cam.duplicate(true)
+			entry["id"] = cid
+			entry["tour_camera_id"] = cid
+			entry["mode"] = str(cam.get("mode", "static"))
+			entry["waypoint_index"] = -1
+			entry["waypoint_count"] = 0
+			if not entry.has("stream_focus_pos") and entry.has("pos"):
+				entry["stream_focus_pos"] = entry["pos"]
+			queue.append(entry)
+
+	if queue.is_empty():
+		return {"ok": false, "error": "no_matching_cameras"}
+	return {"ok": true, "tour_camera_ids": tour_ids, "queue": queue}
+
+
+func _record_camera_index_entry(tour_cam_id: String, per_shot: Dictionary) -> void:
+	var wp_count: int = int(per_shot.get("waypoint_count", 0))
+	if wp_count <= 0:
+		_cameras_by_id[tour_cam_id] = per_shot.duplicate(true)
+		return
+
+	var group: Dictionary = _cameras_by_id.get(tour_cam_id, {
+		"camera_id": tour_cam_id,
+		"mode": str(per_shot.get("mode", "walkthrough_sequence")),
+		"waypoint_count": wp_count,
+		"waypoints": [],
+	}) as Dictionary
+	var wp_list: Array = group.get("waypoints", []) as Array
+	wp_list.append(per_shot.duplicate(true))
+	group["waypoints"] = wp_list
+	group["waypoints_completed"] = wp_list.size()
+	if wp_list.size() == 1:
+		group["image_path"] = str(per_shot.get("image_path", ""))
+		group["image_sha256"] = str(per_shot.get("image_sha256", ""))
+	_cameras_by_id[tour_cam_id] = group
+
+
+func _write_aggregate_tour_receipt() -> void:
+	var mk_err: Error = DirAccess.make_dir_recursive_absolute(_output_dir_abs)
+	if mk_err != OK and mk_err != ERR_ALREADY_EXISTS:
+		return
+	_tour_receipt_path = _output_dir_abs.path_join("tour_receipt.json")
+	var receipt: Dictionary = build_receipt()
+	var f: FileAccess = FileAccess.open(_tour_receipt_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(receipt, "  ") + "\n")
+		f.close()
+
+
+func _build_poll_reply(done: bool) -> Dictionary:
+	var cur_cam_id: String = ""
+	if _current_index >= 0 and _current_index < _queue.size():
+		cur_cam_id = str(_queue[_current_index].get("id", ""))
+	var probe: Dictionary = _renderer_probe if not _renderer_probe.is_empty() else probe_native_renderer(_mock_hook)
+	var ok_flag: bool = (_status == "running" or _status == "completed")
+	if _status == "native_renderer_unavailable":
+		ok_flag = false
+	var reply: Dictionary = {
+		"ok": ok_flag,
+		"done": done,
+		"status": _status,
+		"state": get_state_name(),
+		"proof_backend": str(probe.get("proof_backend", "dummy_headless")),
+		"native_godot_forward_plus": bool(probe.get("native_godot_forward_plus", false)) and (not _using_mock_hook),
+		"camera_id": cur_cam_id,
+		"index": _current_index,
+		"total": _queue.size(),
+		"captures_completed": _captured_receipts.size(),
+		"restored": _restored,
+		"error": _last_error,
+	}
+	if done:
+		reply["receipt"] = build_receipt()
+	return reply
+
+
+func _transition_state(next_state: int) -> void:
+	_state = next_state
+	var name_str: String = str(STATE_NAMES.get(next_state, "Unknown"))
+	_state_history.append(name_str)
+
+
+func _reset_session_fields() -> void:
+	_state = CaptureState.IDLE
+	_state_history = ["Idle"]
+	_active = false
+	_completed = false
+	_cancelled = false
+	_restored = false
+	_status = "idle"
+	_last_error = ""
+	_world_ref = null
+	_world_instance_id = 0
+	_free_capture_camera()
+	_disconnect_post_draw()
+	_tree_exiting_connected = false
+	_tour_camera_ids.clear()
+	_queue.clear()
+	_current_index = 0
+	_stream_wait_frames = 0
+	_stream_stable_streak = 0
+	_stream_timed_out = false
+	_last_readiness.clear()
+	_history_frames = 0
+	_post_draw_wait_frames = 0
+	_frame_times_ms.clear()
+	_post_draw_ready = false
+	_captured_frame_bundle.clear()
+	_captured_receipts.clear()
+	_cameras_by_id.clear()
+	_saved_state.clear()
+	_saved_state_captured = false
+	_tour_receipt_path = ""
+
+
+func _resolve_world() -> Node:
+	if _world_ref == null:
+		return null
+	var obj: Variant = _world_ref.get_ref()
+	if obj is Node and is_instance_valid(obj):
+		return obj as Node
+	return null
+
+
+func _find_world_camera(world: Node) -> Camera3D:
+	var vp: Viewport = world.get_viewport()
+	if vp != null:
+		var cur_cam: Camera3D = vp.get_camera_3d()
+		if cur_cam != null and is_instance_valid(cur_cam) and cur_cam != _capture_camera:
+			return cur_cam
+	var p_node: Node = world.get_node_or_null("Player")
+	if p_node != null and is_instance_valid(p_node):
+		var pc_v: Variant = p_node.get("camera")
+		if pc_v is Camera3D and is_instance_valid(pc_v):
+			return pc_v as Camera3D
+	var stack: Array[Node] = [world]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is Camera3D and cur != _capture_camera:
+			return cur as Camera3D
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return null
+
+
+func _get_node_prop(obj: Object, prop_name: String) -> Node:
+	if obj == null or not is_instance_valid(obj):
+		return null
+	var v: Variant = obj.get(prop_name)
+	if v is Node and is_instance_valid(v):
+		return v as Node
+	return null
+
+
+func _build_default_mock_image(cam_id: String, idx: int) -> Image:
+	var img: Image = Image.create(32, 18, false, Image.FORMAT_RGBA8)
+	var h: int = absi(cam_id.hash()) + idx * 37
+	var r: float = float((h >> 0) & 0xFF) / 255.0
+	var g: float = float((h >> 8) & 0xFF) / 255.0
+	var b: float = float((h >> 16) & 0xFF) / 255.0
+	img.fill(Color(r, g, b, 1.0))
+	img.set_pixel(idx % 32, (idx / 32) % 18, Color(1.0, 0.9, 0.4, 1.0))
+	return img
+
+
+func _compute_frame_time_stats(samples: Array[float]) -> Dictionary:
+	if samples.is_empty():
+		return {"median": 0.0, "p95": 0.0, "mean": 0.0, "min": 0.0, "max": 0.0, "sample_count": 0}
+	var sorted: Array[float] = samples.duplicate()
+	sorted.sort()
+	var n: int = sorted.size()
+	var sum_v: float = 0.0
+	for v: float in sorted:
+		sum_v += v
+	var median_v: float = sorted[n / 2] if (n % 2 == 1) else 0.5 * (sorted[n / 2 - 1] + sorted[n / 2])
+	var p95_idx: int = clampi(int(ceil(0.95 * float(n))) - 1, 0, n - 1)
+	return {
+		"median": snappedf(median_v, 0.001),
+		"p95": snappedf(sorted[p95_idx], 0.001),
+		"mean": snappedf(sum_v / float(n), 0.001),
+		"min": snappedf(sorted[0], 0.001),
+		"max": snappedf(sorted[n - 1], 0.001),
+		"sample_count": n,
+	}
+
+
+func _aggregate_tour_frame_times() -> Dictionary:
+	var medians: Array[float] = []
+	var p95s: Array[float] = []
+	for cap: Dictionary in _captured_receipts:
+		var ft: Dictionary = cap.get("frame_time_ms", {}) as Dictionary
+		if int(ft.get("sample_count", 0)) > 0:
+			medians.append(float(ft.get("median", 0.0)))
+			p95s.append(float(ft.get("p95", 0.0)))
+	if medians.is_empty():
+		return {"median_of_medians_ms": 0.0, "worst_p95_ms": 0.0, "cameras_sampled": 0}
+	medians.sort()
+	p95s.sort()
+	var m_n: int = medians.size()
+	var med_val: float = medians[m_n / 2] if (m_n % 2 == 1) else 0.5 * (medians[m_n / 2 - 1] + medians[m_n / 2])
+	return {
+		"median_of_medians_ms": snappedf(med_val, 0.001),
+		"worst_p95_ms": snappedf(p95s[p95s.size() - 1], 0.001),
+		"cameras_sampled": m_n,
+	}
+
+
+static func _sha256_bytes(data: PackedByteArray) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(data)
+	return ctx.finish().hex_encode()
+
+
+static func _sha256_str(text: String) -> String:
+	return _sha256_bytes(text.to_utf8_buffer())
+
+
+static func _to_vec3(raw: Variant) -> Vector3:
+	if raw is Vector3:
+		return raw as Vector3
+	if raw is Array:
+		var a: Array = raw as Array
+		if a.size() >= 3:
+			return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	return Vector3.ZERO
+
+
+static func _vec3_to_array(v: Vector3) -> Array[float]:
+	return [snappedf(v.x, 0.0001), snappedf(v.y, 0.0001), snappedf(v.z, 0.0001)]
+
+
+static func _extract_string_array(raw: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if raw is Array:
+		for item: Variant in (raw as Array):
+			var s: String = str(item).strip_edges()
+			if not s.is_empty():
+				out.append(s)
+	elif raw is PackedStringArray:
+		for s: String in (raw as PackedStringArray):
+			var c: String = s.strip_edges()
+			if not c.is_empty():
+				out.append(c)
+	return out
+
+
+static func _normalize_tier(raw: String) -> String:
+	match raw.strip_edges().to_lower():
+		"low":
+			return "Low"
+		"med", "medium":
+			return "Medium"
+		"high":
+			return "High"
+		"ultra":
+			return "Ultra"
+		_:
+			return "High"
+
+
+static func _weather_id_to_index(weather_id: String) -> int:
+	match weather_id.strip_edges().to_lower():
+		"overcast":
+			return 1
+		"rain":
+			return 2
+		"ash_storm":
+			return 3
+		_:
+			return 0
+
+
+static func _weather_index_to_id(idx: int) -> String:
+	match idx:
+		1:
+			return "overcast"
+		2:
+			return "rain"
+		3:
+			return "ash_storm"
+		_:
+			return "clear"
+
+
+static func _sanitize_filename(raw: String) -> String:
+	var out: String = ""
+	for i: int in range(raw.length()):
+		var ch: String = raw.substr(i, 1)
+		var code: int = ch.unicode_at(0)
+		var ok_char: bool = (
+			(code >= 48 and code <= 57)
+			or (code >= 65 and code <= 90)
+			or (code >= 97 and code <= 122)
+			or ch == "_"
+			or ch == "-"
+		)
+		out += ch if ok_char else "_"
+	return out if not out.is_empty() else "capture"
+
+
+static func _get_node3d_xform(n: Node3D) -> Transform3D:
+	if n == null or not is_instance_valid(n):
+		return Transform3D.IDENTITY
+	return n.global_transform if n.is_inside_tree() else n.transform
+
+
+static func _set_node3d_xform(n: Node3D, xform: Transform3D) -> void:
+	if n == null or not is_instance_valid(n):
+		return
+	if n.is_inside_tree():
+		n.global_transform = xform
+	else:
+		n.transform = xform
+
+
+static func _to_json_safe(v: Variant) -> Variant:
+	if v == null or v is bool or v is int or v is float or v is String:
+		return v
+	if v is Vector3:
+		var v3: Vector3 = v as Vector3
+		return [snappedf(v3.x, 0.0001), snappedf(v3.y, 0.0001), snappedf(v3.z, 0.0001)]
+	if v is Vector2:
+		var v2: Vector2 = v as Vector2
+		return [snappedf(v2.x, 0.0001), snappedf(v2.y, 0.0001)]
+	if v is Vector2i:
+		var v2i: Vector2i = v as Vector2i
+		return [v2i.x, v2i.y]
+	if v is Color:
+		var c: Color = v as Color
+		return [snappedf(c.r, 0.0001), snappedf(c.g, 0.0001), snappedf(c.b, 0.0001), snappedf(c.a, 0.0001)]
+	if v is Dictionary:
+		var out_d: Dictionary = {}
+		for k_v: Variant in (v as Dictionary).keys():
+			out_d[str(k_v)] = _to_json_safe((v as Dictionary)[k_v])
+		return out_d
+	if v is Array:
+		var out_a: Array = []
+		for item: Variant in (v as Array):
+			out_a.append(_to_json_safe(item))
+		return out_a
+	if v is PackedStringArray:
+		var out_s: Array[String] = []
+		for s: String in (v as PackedStringArray):
+			out_s.append(s)
+		return out_s
+	return str(v)

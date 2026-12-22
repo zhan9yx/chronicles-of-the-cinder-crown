@@ -74,10 +74,61 @@ const BASE_EXPLICIT_SEM: int = 11
 
 const DEFAULT_WIDTH: int = 160
 const DEFAULT_HEIGHT: int = 90
+const MAX_WIDTH: int = 640
+const MAX_HEIGHT: int = 360
 const TILE_SIZE_PX: int = 8
 const BVH_MIN_TRIS: int = 48
 const BVH_LEAF_MAX_TRIS: int = 16
 const BVH_MAX_DEPTH: int = 18
+
+# Fine-grained structural roles for v0.7 witness isolation (preserving canonical 12-class semantics)
+const ROLE_ROOF: int = 0
+const ROLE_BUILDING_FACADE: int = 1
+const ROLE_CITADEL: int = 2
+const ROLE_VAULTED_ARCADE: int = 3
+const ROLE_BRIDGE_STRUCTURE: int = 4
+const ROLE_BRIDGE_DECK: int = 5
+const ROLE_PLINTH: int = 6
+const ROLE_BLANK_WALL: int = 7
+const ROLE_OPEN_PAVING: int = 8
+const ROLE_TERRAIN_ROCK: int = 9
+const ROLE_TERRAIN_GRASS: int = 10
+const ROLE_HORIZON_PEAK: int = 11
+const ROLE_FOLIAGE: int = 12
+const ROLE_WATER: int = 13
+const ROLE_SKY: int = 14
+
+const STRUCTURAL_ROLE_NAMES: Array[String] = [
+	"roof",
+	"building_facade",
+	"citadel",
+	"vaulted_arcade",
+	"bridge_structure",
+	"bridge_deck",
+	"plinth",
+	"blank_wall",
+	"open_paving",
+	"terrain_rock",
+	"terrain_grass",
+	"horizon_peak",
+	"foliage",
+	"water",
+	"sky",
+]
+
+# Honest support states (NEVER collapse unverified support into 0.0 gap!)
+const SUPPORT_VERIFIED: int = 0
+const SUPPORT_UNVERIFIED: int = 1
+const SUPPORT_FLOATING_GAP: int = 2
+const SUPPORT_NOT_APPLICABLE: int = 3
+
+const SUPPORT_STATE_NAMES: Array[String] = [
+	"verified_supported",
+	"unverified_support",
+	"floating_gap_detected",
+	"not_applicable",
+]
+const SUPPORT_MAX_VERIFIED_GAP_M: float = 0.025
 
 const CITADEL_LANDMARK_IDS: Array[String] = ["L17", "L18", "L19", "L20"]
 const MANDATORY_OCCLUSION_LANDMARKS: Array[String] = ["L18", "L20", "L17", "L19"]
@@ -100,6 +151,8 @@ const SKIP_SUBTREE_NAMES: Dictionary = {
 # Scene extraction state
 var _entries: Array[Dictionary] = []
 var _building_group_aabbs: Dictionary = {}  # group_key -> AABB
+var _building_group_counts: Dictionary = {} # group_key -> int
+var _hollow_apertures: Array[Dictionary] = []
 var _landmark_entries: Dictionary = {}      # lid -> Array[int]
 var _landmark_aabbs: Dictionary = {}        # lid -> AABB
 var _landmark_tree_info: Dictionary = {}    # lid -> {exists, visible, node_name}
@@ -112,6 +165,7 @@ var _micro_scatter_mm_cache: Dictionary = {}
 var _shared_mesh_cache: Dictionary = {}
 
 # Frustum-culled screen-tile acceleration state
+var _tile_size_px: int = TILE_SIZE_PX
 var _tile_cols: int = 0
 var _tile_rows: int = 0
 var _tile_entries: Array = []          # Array[PackedInt32Array]
@@ -128,11 +182,22 @@ var _occ_discrete_bounds: Array[int] = [0, -1, 0, -1]
 var _visit_stamps: PackedInt32Array = PackedInt32Array()
 var _cur_stamp: int = 1
 
-# Interned string tables for semantic depth buffer
+# Lazy 2D XZ bearing spatial index for O(1) vertical support raycasts
+var _bearing_index_ready: bool = false
+var _bearing_continuous: Array[Dictionary] = []
+var _bearing_discrete_grid: Dictionary = {}
+
+# Interned string tables for semantic depth & witness buffers
 var _asset_id_table: Array[String] = []
 var _asset_id_index: Dictionary = {}
 var _district_id_table: Array[String] = []
 var _district_id_index: Dictionary = {}
+var _node_path_table: Array[String] = []
+var _node_path_index: Dictionary = {}
+var _building_id_table: Array[String] = []
+var _building_id_index: Dictionary = {}
+var _parcel_id_table: Array[String] = []
+var _parcel_id_index: Dictionary = {}
 
 # Per-ray scratch hit state (zero per-ray Dictionary allocations in hot loops)
 var _tmp_hit_t: float = INF
@@ -148,6 +213,53 @@ static func semantic_class_name(cls_id: int) -> String:
 	if cls_id >= 0 and cls_id < SEMANTIC_CLASS_NAMES.size():
 		return SEMANTIC_CLASS_NAMES[cls_id]
 	return "SKY"
+
+
+static func structural_role_name(role_id: int) -> String:
+	if role_id >= 0 and role_id < STRUCTURAL_ROLE_NAMES.size():
+		return STRUCTURAL_ROLE_NAMES[role_id]
+	return "sky"
+
+
+static func structural_role_from_string(raw: String) -> int:
+	var low: String = raw.strip_edges().to_lower()
+	var idx: int = STRUCTURAL_ROLE_NAMES.find(low)
+	if idx >= 0:
+		return idx
+	match low:
+		"bridge", "bridge_arch", "viaduct", "aqueduct":
+			return ROLE_BRIDGE_STRUCTURE
+		"arcade", "arcade_wall", "colonnade":
+			return ROLE_VAULTED_ARCADE
+		"foundation", "pedestal", "vaulted_plinth":
+			return ROLE_PLINTH
+		"retaining", "retaining_wall", "terrace_wall":
+			return ROLE_BLANK_WALL
+		"facade", "building":
+			return ROLE_BUILDING_FACADE
+		_:
+			return -1
+
+
+static func support_state_name(state_id: int) -> String:
+	if state_id >= 0 and state_id < SUPPORT_STATE_NAMES.size():
+		return SUPPORT_STATE_NAMES[state_id]
+	return "unverified_support"
+
+
+static func support_state_from_string(raw: String) -> int:
+	var low: String = raw.strip_edges().to_lower()
+	match low:
+		"verified_supported", "verified", "supported":
+			return SUPPORT_VERIFIED
+		"unverified_support", "unverified", "unknown":
+			return SUPPORT_UNVERIFIED
+		"floating_gap_detected", "floating", "gap_detected", "unsupported":
+			return SUPPORT_FLOATING_GAP
+		"not_applicable", "n/a":
+			return SUPPORT_NOT_APPLICABLE
+		_:
+			return -1
 
 
 static func semantic_class_from_string(raw: String) -> int:
@@ -286,197 +398,78 @@ static func format_markdown_summary(report: Dictionary) -> String:
 
 func _measure(root: Node, camera_dict: Dictionary, roi: Dictionary) -> Dictionary:
 	var t_start_us: int = Time.get_ticks_usec()
-	_reset()
+	var pass_opts: Dictionary = roi.duplicate(false)
+	if not pass_opts.has("width") and not pass_opts.has("cols"):
+		pass_opts["width"] = DEFAULT_WIDTH
+	if not pass_opts.has("height") and not pass_opts.has("rows"):
+		pass_opts["height"] = DEFAULT_HEIGHT
+	var raw: Dictionary = rasterize_witness_pass(root, camera_dict, pass_opts)
+	if not bool(raw.get("ok", false)):
+		return raw
 
-	if root == null or not is_instance_valid(root):
-		return {"ok": false, "error": "invalid_root"}
+	var cid: String = str(raw["camera_id"])
+	var cam_info: Dictionary = raw["camera"] as Dictionary
+	var cam_pos: Vector3 = raw["cam_pos"] as Vector3
+	var forward: Vector3 = raw["forward"] as Vector3
+	var right: Vector3 = raw["right"] as Vector3
+	var up: Vector3 = raw["up"] as Vector3
+	var tan_half_h: float = float(raw["tan_half_h"])
+	var tan_half_v: float = float(raw["tan_half_v"])
+	var far_m: float = float(raw["far_m"])
 
-	# 1. Parse camera & ROI configuration
-	var cid: String = str(camera_dict.get("id", "CAM"))
-	var cam_pos: Vector3 = _parse_vec3(camera_dict.get("pos", camera_dict.get("posXYZ", [0.0, 10.0, 0.0])))
-	var look_at: Vector3
-	if camera_dict.has("look_at"):
-		look_at = _parse_vec3(camera_dict.get("look_at"))
-	elif camera_dict.has("forward"):
-		look_at = cam_pos + _parse_vec3(camera_dict.get("forward")) * 100.0
-	else:
-		look_at = cam_pos + Vector3(0.0, 0.0, -100.0)
-
-	var fov_deg: float = clampf(float(camera_dict.get("fov_deg", camera_dict.get("fovDeg", 72.0))), 15.0, 125.0)
-	var far_m: float = clampf(float(camera_dict.get("far_m", camera_dict.get("farM", 4500.0))), 20.0, 10000.0)
-	var near_m: float = clampf(float(camera_dict.get("near_m", 0.15)), 0.05, 10.0)
-	var aspect: float = clampf(float(camera_dict.get("aspect", 16.0 / 9.0)), 0.5, 4.0)
-
-	var width: int = clampi(int(roi.get("width", roi.get("cols", DEFAULT_WIDTH))), 32, 320)
-	var height: int = clampi(int(roi.get("height", roi.get("rows", DEFAULT_HEIGHT))), 18, 180)
+	var width: int = int(raw["width"])
+	var height: int = int(raw["height"])
 	var total_pixels: int = width * height
+	var rx0: int = int(raw["rx0"])
+	var ry0: int = int(raw["ry0"])
+	var rx1: int = int(raw["rx1"])
+	var ry1: int = int(raw["ry1"])
+	var roi_pixel_count: int = int(raw["roi_pixel_count"])
 
-	var roi_x0: float = 0.15
-	var roi_y0: float = 0.15
-	var roi_x1: float = 0.85
-	var roi_y1: float = 0.85
-	if roi.has("rect") and roi["rect"] is Array and (roi["rect"] as Array).size() >= 4:
-		var rarr: Array = roi["rect"] as Array
-		roi_x0 = float(rarr[0])
-		roi_y0 = float(rarr[1])
-		roi_x1 = float(rarr[2])
-		roi_y1 = float(rarr[3])
-	else:
-		roi_x0 = float(roi.get("x_min", roi.get("u_min", 0.15)))
-		roi_y0 = float(roi.get("y_min", roi.get("v_min", 0.15)))
-		roi_x1 = float(roi.get("x_max", roi.get("u_max", 0.85)))
-		roi_y1 = float(roi.get("y_max", roi.get("v_max", 0.85)))
-	roi_x0 = clampf(roi_x0, 0.0, 0.99)
-	roi_y0 = clampf(roi_y0, 0.0, 0.99)
-	roi_x1 = clampf(maxf(roi_x1, roi_x0 + 0.01), 0.01, 1.0)
-	roi_y1 = clampf(maxf(roi_y1, roi_y0 + 0.01), 0.01, 1.0)
-
-	var rx0: int = clampi(int(floor(roi_x0 * float(width))), 0, width - 1)
-	var rx1: int = clampi(int(ceil(roi_x1 * float(width))) - 1, rx0, width - 1)
-	var ry0: int = clampi(int(floor(roi_y0 * float(height))), 0, height - 1)
-	var ry1: int = clampi(int(ceil(roi_y1 * float(height))) - 1, ry0, height - 1)
-	var roi_pixel_count: int = (rx1 - rx0 + 1) * (ry1 - ry0 + 1)
-
-	# Camera basis (right-handed Godot world: +X East, +Y Up, -Z North)
-	var forward: Vector3 = (look_at - cam_pos).normalized()
-	if forward.length_squared() < 1e-6:
-		forward = Vector3(0.0, 0.0, -1.0)
-	var right: Vector3 = forward.cross(Vector3.UP)
-	if right.length_squared() < 1e-6:
-		right = Vector3.RIGHT
-	else:
-		right = right.normalized()
-	var up: Vector3 = right.cross(forward).normalized()
-
-	var tan_half_v: float = tan(deg_to_rad(fov_deg) * 0.5)
-	var tan_half_h: float = tan_half_v * aspect
-	var hfov_deg: float = rad_to_deg(2.0 * atan(tan_half_h))
-
-	# 2. Extract real scene-tree meshes & headless-recovered MultiMesh instances
-	var t_ext0: int = Time.get_ticks_usec()
-	_extract_scene(root, true, BASE_OTHER, -1, "", "", "", -1, "", false)
-	var extract_ms: float = float(Time.get_ticks_usec() - t_ext0) / 1000.0
-
-	# Propagate combined whole-building AABBs to every mesh inside each building group
-	for ei: int in range(_entries.size()):
-		var gkey: String = str(_entries[ei]["building_group_key"])
-		if not gkey.is_empty() and _building_group_aabbs.has(gkey):
-			_entries[ei]["building_aabb"] = _building_group_aabbs[gkey]
-
-	# 3. Frustum-cull entries & build front-to-back screen-tile acceleration lists
-	var t_cull0: int = Time.get_ticks_usec()
-	_build_frustum_tiles(cam_pos, forward, right, up, tan_half_h, tan_half_v, near_m, far_m, width, height)
-	var cull_ms: float = float(Time.get_ticks_usec() - t_cull0) / 1000.0
-
-	# 4. Raycast full W x H Semantic Depth Buffer
-	var t_rast0: int = Time.get_ticks_usec()
-	var px_inst_ids := PackedInt64Array()
-	px_inst_ids.resize(total_pixels)
-	px_inst_ids.fill(0)
-
-	var px_asset_idx := PackedInt32Array()
-	px_asset_idx.resize(total_pixels)
-	px_asset_idx.fill(-1)
-
-	var px_sem_cls := PackedInt32Array()
-	px_sem_cls.resize(total_pixels)
-	px_sem_cls.fill(SEM_SKY)
-
-	var px_dist_idx := PackedInt32Array()
-	px_dist_idx.resize(total_pixels)
-	px_dist_idx.fill(-1)
-
-	var px_depths := PackedFloat32Array()
-	px_depths.resize(total_pixels)
-	px_depths.fill(far_m)
-
-	var px_normals := PackedVector3Array()
-	px_normals.resize(total_pixels)
-
-	var px_lods := PackedInt32Array()
-	px_lods.resize(total_pixels)
-	px_lods.fill(-1)
-
-	var empty_asset_idx: int = _intern_asset_id("")
-	var empty_dist_idx: int = _intern_district_id("")
-
-	for py: int in range(height):
-		# py = 0 is TOP of screen (ndc_v = +1), py = height - 1 is BOTTOM (ndc_v = -1)
-		var ndc_v: float = 1.0 - ((float(py) + 0.5) / float(height)) * 2.0
-		var ty: int = py / TILE_SIZE_PX
-		var row_base: int = py * width
-		var tile_row_base: int = ty * _tile_cols
-		for px: int in range(width):
-			var ndc_u: float = ((float(px) + 0.5) / float(width)) * 2.0 - 1.0
-			var dir: Vector3 = (forward + right * (ndc_u * tan_half_h) + up * (ndc_v * tan_half_v)).normalized()
-			var tx: int = px / TILE_SIZE_PX
-			var tile_list: PackedInt32Array = _tile_entries[tile_row_base + tx] as PackedInt32Array
-
-			var best_t: float = far_m
-			var best_ei: int = -1
-			var best_tri: int = -1
-
-			var inv_dx: float = 1.0 / dir.x if absf(dir.x) > 1e-9 else 1e18
-			var inv_dy: float = 1.0 / dir.y if absf(dir.y) > 1e-9 else 1e18
-			var inv_dz: float = 1.0 / dir.z if absf(dir.z) > 1e-9 else 1e18
-
-			# A. Discrete entries sorted front-to-back by camera-space min_z
-			for ti: int in range(tile_list.size()):
-				var ei: int = tile_list[ti]
-				var entry: Dictionary = _entries[ei]
-				if float(entry["cam_min_z"]) >= best_t:
-					break
-				var ht: float = _raycast_entry_exact(cam_pos, dir, inv_dx, inv_dy, inv_dz, best_t, entry)
-				if ht < best_t:
-					best_t = ht
-					best_ei = ei
-					best_tri = _tmp_hit_tri
-
-			# B. Large continuous meshes (CapitalTerraceMesh, HorizonRings, Bay/Sea water planes)
-			for ci: int in range(_frustum_continuous.size()):
-				var cgrid: Dictionary = _frustum_continuous[ci]
-				var caabb: AABB = cgrid["world_aabb"] as AABB
-				var tr: Vector2 = _ray3d_aabb(cam_pos, inv_dx, inv_dy, inv_dz, caabb, best_t)
-				if tr.x > tr.y:
-					continue
-				var cei: int = int(cgrid["entry_idx"])
-				var centry: Dictionary = _entries[cei]
-				var ctris: PackedVector3Array = centry["tris"] as PackedVector3Array
-				var ht_c: float = _raycast_tri_grid_2d_with_tri(cam_pos, dir, tr.x, minf(tr.y, best_t), best_t, cgrid, ctris)
-				if ht_c < best_t:
-					best_t = ht_c
-					best_ei = cei
-					best_tri = _tmp_hit_tri
-
-			var pidx: int = row_base + px
-			if best_ei >= 0 and best_tri >= 0:
-				var hit_entry: Dictionary = _entries[best_ei]
-				var hit_pos: Vector3 = cam_pos + dir * best_t
-				var hit_norm: Vector3 = _resolve_hit_normal(hit_entry, best_tri, dir)
-				var sem_c: int = _resolve_triangle_semantic_class(hit_entry, best_tri, hit_pos, hit_norm)
-				px_inst_ids[pidx] = int(hit_entry["instance_id"])
-				px_asset_idx[pidx] = int(hit_entry["asset_id_idx"])
-				px_sem_cls[pidx] = sem_c
-				px_dist_idx[pidx] = int(hit_entry["district_id_idx"])
-				px_depths[pidx] = best_t
-				px_normals[pidx] = hit_norm
-				px_lods[pidx] = int(hit_entry["lod"])
-			else:
-				px_inst_ids[pidx] = 0
-				px_asset_idx[pidx] = empty_asset_idx
-				px_sem_cls[pidx] = SEM_SKY
-				px_dist_idx[pidx] = empty_dist_idx
-				px_depths[pidx] = far_m
-				px_normals[pidx] = Vector3.ZERO
-				px_lods[pidx] = -1
-
-	var raster_ms: float = float(Time.get_ticks_usec() - t_rast0) / 1000.0
+	var px_inst_ids: PackedInt64Array = raw["px_inst_ids"] as PackedInt64Array
+	var px_asset_idx: PackedInt32Array = raw["px_asset_idx"] as PackedInt32Array
+	var px_sem_cls: PackedInt32Array = raw["px_sem_cls"] as PackedInt32Array
+	var px_legacy_sem_cls: PackedInt32Array = raw["px_legacy_sem_cls"] as PackedInt32Array
+	var px_dist_idx: PackedInt32Array = raw["px_dist_idx"] as PackedInt32Array
+	var px_depths: PackedFloat32Array = raw["px_depths"] as PackedFloat32Array
+	var px_normals: PackedVector3Array = raw["px_normals"] as PackedVector3Array
+	var px_lods: PackedInt32Array = raw["px_lods"] as PackedInt32Array
+	var px_entry_idx: PackedInt32Array = raw["px_entry_idx"] as PackedInt32Array
+	var px_tri_idx: PackedInt32Array = raw["px_tri_idx"] as PackedInt32Array
+	var px_world_pos: PackedVector3Array = raw["px_world_pos"] as PackedVector3Array
+	var px_role_cls: PackedInt32Array = raw["px_role_cls"] as PackedInt32Array
 
 	# 5. Compute ALL Astra Section 10.1 visual composition metrics from the Semantic Depth Buffer
 	var t_met0: int = Time.get_ticks_usec()
 	var comp: Dictionary = _compute_composition_metrics(
 		width, height, rx0, ry0, rx1, ry1, roi_pixel_count,
 		px_inst_ids, px_asset_idx, px_sem_cls, px_dist_idx, px_depths, px_lods
+	)
+
+	# Compute pre-fix legacy roof metrics side-by-side for honest baseline comparison
+	var legacy_roi_roof_px: int = 0
+	var legacy_full_roof_px: int = 0
+	var recovered_mm_roof_px: int = 0
+	for py: int in range(height):
+		var in_ry: bool = (py >= ry0 and py <= ry1)
+		var row_base: int = py * width
+		for px: int in range(width):
+			var pidx: int = row_base + px
+			var lsc: int = px_legacy_sem_cls[pidx]
+			if lsc == SEM_ROOF:
+				legacy_full_roof_px += 1
+				if in_ry and px >= rx0 and px <= rx1:
+					legacy_roi_roof_px += 1
+			if px_sem_cls[pidx] == SEM_ROOF and lsc != SEM_ROOF:
+				recovered_mm_roof_px += 1
+
+	var legacy_roof_area_pct: float = _r2(100.0 * float(legacy_roi_roof_px) / float(maxi(roi_pixel_count, 1)))
+	var legacy_full_roof_pct: float = _r2(100.0 * float(legacy_full_roof_px) / float(maxi(total_pixels, 1)))
+
+	var probe_support: bool = bool(roi.get("probe_geometric_support", true))
+	var witness_summary: Dictionary = _build_compact_witness_summary(
+		width, height, px_entry_idx, px_tri_idx, px_sem_cls, px_role_cls, px_depths, px_world_pos,
+		recovered_mm_roof_px, probe_support
 	)
 	var metrics_ms: float = float(Time.get_ticks_usec() - t_met0) / 1000.0
 
@@ -523,12 +516,14 @@ func _measure(root: Node, camera_dict: Dictionary, roi: Dictionary) -> Dictionar
 		"asset_id_indices": px_asset_idx,
 		"asset_id_table": _asset_id_table.duplicate(),
 		"semantic_classes": px_sem_cls,
+		"legacy_semantic_classes": px_legacy_sem_cls,
 		"semantic_class_names": SEMANTIC_CLASS_NAMES.duplicate(),
 		"district_id_indices": px_dist_idx,
 		"district_id_table": _district_id_table.duplicate(),
 		"depths_m": px_depths,
 		"normals": px_normals,
 		"lods": px_lods,
+		"triangle_indices": px_tri_idx,
 		"sample_pixels": sample_pixels,
 	}
 
@@ -550,6 +545,7 @@ func _measure(root: Node, camera_dict: Dictionary, roi: Dictionary) -> Dictionar
 		sdb["pixels"] = mat_px
 
 	var roof_area_pct: float = float(comp["roof_area_pct"])
+	var full_roof_area_pct: float = float(comp["full_frame_roof_area_pct"])
 	var bldg_citadel_pct: float = float(comp["building_and_citadel_pct"])
 	var max_blank_wall_pct: float = float(comp["max_contiguous_blank_wall_pct"])
 	var bare_paving_pct: float = float(comp["bare_paving_pct"])
@@ -560,6 +556,7 @@ func _measure(root: Node, camera_dict: Dictionary, roi: Dictionary) -> Dictionar
 	var astra_gates: Dictionary = {
 		"roof_area_pct": {
 			"measured": roof_area_pct,
+			"legacy_measured": legacy_roof_area_pct,
 			"target": ">= 15.0%",
 			"pass": roof_area_pct >= 15.0,
 		},
@@ -601,38 +598,25 @@ func _measure(root: Node, camera_dict: Dictionary, roi: Dictionary) -> Dictionar
 	}
 
 	var total_ms: float = float(Time.get_ticks_usec() - t_start_us) / 1000.0
+	var raw_timing: Dictionary = raw["timing_ms"] as Dictionary
 	return {
 		"ok": true,
 		"schema": "seed_visual_composition_probe_v1",
 		"camera_id": cid,
-		"camera": {
-			"pos": [_r2(cam_pos.x), _r2(cam_pos.y), _r2(cam_pos.z)],
-			"look_at": [_r2(look_at.x), _r2(look_at.y), _r2(look_at.z)],
-			"fov_deg": _r2(fov_deg),
-			"hfov_deg": _r2(hfov_deg),
-			"near_m": _r3(near_m),
-			"far_m": _r1(far_m),
-			"aspect": _r3(aspect),
-		},
+		"camera": cam_info,
 		"resolution": {
 			"width": width,
 			"height": height,
 			"total_pixels": total_pixels,
 		},
-		"roi": {
-			"x_min": _r3(roi_x0),
-			"y_min": _r3(roi_y0),
-			"x_max": _r3(roi_x1),
-			"y_max": _r3(roi_y1),
-			"px_min": rx0,
-			"py_min": ry0,
-			"px_max": rx1,
-			"py_max": ry1,
-			"pixel_count": roi_pixel_count,
-		},
-		# Core Astra Section 10.1 Metrics
+		"roi": raw["roi"],
+		# Core Astra Section 10.1 Metrics (parity-fixed + legacy side-by-side comparison)
 		"roof_area_pct": roof_area_pct,
-		"full_frame_roof_area_pct": float(comp["full_frame_roof_area_pct"]),
+		"legacy_roof_area_pct": legacy_roof_area_pct,
+		"roof_parity_delta_pp": _r2(roof_area_pct - legacy_roof_area_pct),
+		"full_frame_roof_area_pct": full_roof_area_pct,
+		"legacy_full_frame_roof_area_pct": legacy_full_roof_pct,
+		"full_frame_roof_parity_delta_pp": _r2(full_roof_area_pct - legacy_full_roof_pct),
 		"building_and_citadel_pct": bldg_citadel_pct,
 		"roi_building_and_citadel_pct": float(comp["roi_building_and_citadel_pct"]),
 		"max_contiguous_blank_wall_pct": max_blank_wall_pct,
@@ -658,13 +642,14 @@ func _measure(root: Node, camera_dict: Dictionary, roi: Dictionary) -> Dictionar
 		"l18_crown_visibility_pct": l18_crown_vis,
 		"l20_crown_visibility_pct": l20_crown_vis,
 		"l18_l20_min_crown_visibility_pct": l18_l20_min_crown_vis,
-		# Detailed Distributions & Occlusion Breakdown across ALL solid entities
+		# Detailed Distributions, Witness Summary & Occlusion Breakdown across ALL solid entities
 		"visible_pct_by_semantic_class": comp["visible_pct_by_semantic_class"],
 		"roi_pct_by_semantic_class": comp["roi_pct_by_semantic_class"],
 		"visible_pct_by_district": comp["visible_pct_by_district"],
 		"visible_pct_by_lod": comp["visible_pct_by_lod"],
 		"unique_visible_assets_count": int(comp["unique_visible_assets_count"]),
 		"top_visible_assets": comp["top_visible_assets"],
+		"witness_summary": witness_summary,
 		"occlusion_breakdown": occ_report["occlusion_breakdown"],
 		"astra_10_1_gates": astra_gates,
 		"semantic_depth_buffer": sdb,
@@ -677,9 +662,9 @@ func _measure(root: Node, camera_dict: Dictionary, roi: Dictionary) -> Dictionar
 			"multimesh": _multimesh_stats.duplicate(true),
 		},
 		"timing_ms": {
-			"extract_ms": _r2(extract_ms),
-			"frustum_cull_ms": _r2(cull_ms),
-			"raster_ms": _r2(raster_ms),
+			"extract_ms": float(raw_timing["extract_ms"]),
+			"frustum_cull_ms": float(raw_timing["frustum_cull_ms"]),
+			"raster_ms": float(raw_timing["raster_ms"]),
 			"metrics_ms": _r2(metrics_ms),
 			"occlusion_ms": _r2(occlusion_ms),
 			"total_ms": _r2(total_ms),
@@ -687,9 +672,294 @@ func _measure(root: Node, camera_dict: Dictionary, roi: Dictionary) -> Dictionar
 	}
 
 
+## Single-pass scene extraction + frustum-tiled exact triangle raycast shared by
+## SeedVisualCompositionProbe and SeedGeometryWitness (zero duplicate raycasting).
+func rasterize_witness_pass(root: Node, camera_dict: Dictionary, options: Dictionary) -> Dictionary:
+	_reset()
+
+	if root == null or not is_instance_valid(root):
+		return {"ok": false, "error": "invalid_root"}
+
+	# 1. Parse camera & ROI configuration
+	var cid: String = str(camera_dict.get("id", "CAM"))
+	var cam_pos: Vector3 = _parse_vec3(camera_dict.get("pos", camera_dict.get("posXYZ", [0.0, 10.0, 0.0])))
+	var look_at: Vector3
+	if camera_dict.has("look_at"):
+		look_at = _parse_vec3(camera_dict.get("look_at"))
+	elif camera_dict.has("forward"):
+		look_at = cam_pos + _parse_vec3(camera_dict.get("forward")) * 100.0
+	else:
+		look_at = cam_pos + Vector3(0.0, 0.0, -100.0)
+
+	var fov_deg: float = clampf(float(camera_dict.get("fov_deg", camera_dict.get("fovDeg", 72.0))), 15.0, 125.0)
+	var far_m: float = clampf(float(camera_dict.get("far_m", camera_dict.get("farM", 4500.0))), 20.0, 10000.0)
+	var near_m: float = clampf(float(camera_dict.get("near_m", 0.15)), 0.05, 10.0)
+	var aspect: float = clampf(float(camera_dict.get("aspect", 16.0 / 9.0)), 0.5, 4.0)
+
+	var width: int = clampi(int(options.get("width", options.get("cols", DEFAULT_WIDTH))), 32, MAX_WIDTH)
+	var height: int = clampi(int(options.get("height", options.get("rows", DEFAULT_HEIGHT))), 18, MAX_HEIGHT)
+	var total_pixels: int = width * height
+
+	var roi_x0: float = 0.15
+	var roi_y0: float = 0.15
+	var roi_x1: float = 0.85
+	var roi_y1: float = 0.85
+	var roi_src: Dictionary = options.get("roi", options) as Dictionary if (options.get("roi", null) is Dictionary) else options
+	if roi_src.has("rect") and roi_src["rect"] is Array and (roi_src["rect"] as Array).size() >= 4:
+		var rarr: Array = roi_src["rect"] as Array
+		roi_x0 = float(rarr[0])
+		roi_y0 = float(rarr[1])
+		roi_x1 = float(rarr[2])
+		roi_y1 = float(rarr[3])
+	else:
+		roi_x0 = float(roi_src.get("x_min", roi_src.get("u_min", 0.15)))
+		roi_y0 = float(roi_src.get("y_min", roi_src.get("v_min", 0.15)))
+		roi_x1 = float(roi_src.get("x_max", roi_src.get("u_max", 0.85)))
+		roi_y1 = float(roi_src.get("y_max", roi_src.get("v_max", 0.85)))
+	roi_x0 = clampf(roi_x0, 0.0, 0.99)
+	roi_y0 = clampf(roi_y0, 0.0, 0.99)
+	roi_x1 = clampf(maxf(roi_x1, roi_x0 + 0.01), 0.01, 1.0)
+	roi_y1 = clampf(maxf(roi_y1, roi_y0 + 0.01), 0.01, 1.0)
+
+	var rx0: int = clampi(int(floor(roi_x0 * float(width))), 0, width - 1)
+	var rx1: int = clampi(int(ceil(roi_x1 * float(width))) - 1, rx0, width - 1)
+	var ry0: int = clampi(int(floor(roi_y0 * float(height))), 0, height - 1)
+	var ry1: int = clampi(int(ceil(roi_y1 * float(height))) - 1, ry0, height - 1)
+	var roi_pixel_count: int = (rx1 - rx0 + 1) * (ry1 - ry0 + 1)
+
+	# Camera basis (right-handed Godot world: +X East, +Y Up, -Z North)
+	var forward: Vector3 = (look_at - cam_pos).normalized()
+	if forward.length_squared() < 1e-6:
+		forward = Vector3(0.0, 0.0, -1.0)
+	var right: Vector3 = forward.cross(Vector3.UP)
+	if right.length_squared() < 1e-6:
+		right = Vector3.RIGHT
+	else:
+		right = right.normalized()
+	var up: Vector3 = right.cross(forward).normalized()
+
+	var tan_half_v: float = tan(deg_to_rad(fov_deg) * 0.5)
+	var tan_half_h: float = tan_half_v * aspect
+	var hfov_deg: float = rad_to_deg(2.0 * atan(tan_half_h))
+
+	# 2. Extract real scene-tree meshes & headless-recovered MultiMesh instances
+	var t_ext0: int = Time.get_ticks_usec()
+	_extract_scene(root, true, BASE_OTHER, -1, "", "", "", -1, "", false, "", "", false, false, -1, {})
+	var extract_ms: float = float(Time.get_ticks_usec() - t_ext0) / 1000.0
+
+	# Propagate combined whole-building AABBs & multi-part flags to every mesh inside each building group
+	for ei: int in range(_entries.size()):
+		var gkey: String = str(_entries[ei]["building_group_key"])
+		if not gkey.is_empty() and _building_group_aabbs.has(gkey):
+			_entries[ei]["building_aabb"] = _building_group_aabbs[gkey]
+			_entries[ei]["is_multi_part_building"] = int(_building_group_counts.get(gkey, 1)) > 1
+
+	# 3. Frustum-cull entries & build front-to-back screen-tile acceleration lists
+	var t_cull0: int = Time.get_ticks_usec()
+	_build_frustum_tiles(cam_pos, forward, right, up, tan_half_h, tan_half_v, near_m, far_m, width, height)
+	var cull_ms: float = float(Time.get_ticks_usec() - t_cull0) / 1000.0
+
+	# 4. Raycast full W x H Semantic Depth & Geometry Witness Buffer
+	var t_rast0: int = Time.get_ticks_usec()
+	var px_inst_ids := PackedInt64Array()
+	px_inst_ids.resize(total_pixels)
+	px_inst_ids.fill(0)
+
+	var px_asset_idx := PackedInt32Array()
+	px_asset_idx.resize(total_pixels)
+	px_asset_idx.fill(-1)
+
+	var px_sem_cls := PackedInt32Array()
+	px_sem_cls.resize(total_pixels)
+	px_sem_cls.fill(SEM_SKY)
+
+	var px_legacy_sem_cls := PackedInt32Array()
+	px_legacy_sem_cls.resize(total_pixels)
+	px_legacy_sem_cls.fill(SEM_SKY)
+
+	var px_role_cls := PackedInt32Array()
+	px_role_cls.resize(total_pixels)
+	px_role_cls.fill(ROLE_SKY)
+
+	var px_dist_idx := PackedInt32Array()
+	px_dist_idx.resize(total_pixels)
+	px_dist_idx.fill(-1)
+
+	var px_depths := PackedFloat32Array()
+	px_depths.resize(total_pixels)
+	px_depths.fill(far_m)
+
+	var px_normals := PackedVector3Array()
+	px_normals.resize(total_pixels)
+
+	var px_lods := PackedInt32Array()
+	px_lods.resize(total_pixels)
+	px_lods.fill(-1)
+
+	var px_entry_idx := PackedInt32Array()
+	px_entry_idx.resize(total_pixels)
+	px_entry_idx.fill(-1)
+
+	var px_tri_idx := PackedInt32Array()
+	px_tri_idx.resize(total_pixels)
+	px_tri_idx.fill(-1)
+
+	var px_world_pos := PackedVector3Array()
+	px_world_pos.resize(total_pixels)
+
+	var empty_asset_idx: int = _intern_asset_id("")
+	var empty_dist_idx: int = _intern_district_id("")
+	var tsize: int = _tile_size_px
+
+	for py: int in range(height):
+		# py = 0 is TOP of screen (ndc_v = +1), py = height - 1 is BOTTOM (ndc_v = -1)
+		var ndc_v: float = 1.0 - ((float(py) + 0.5) / float(height)) * 2.0
+		var ty: int = py / tsize
+		var row_base: int = py * width
+		var tile_row_base: int = ty * _tile_cols
+		for px: int in range(width):
+			var ndc_u: float = ((float(px) + 0.5) / float(width)) * 2.0 - 1.0
+			var dir: Vector3 = (forward + right * (ndc_u * tan_half_h) + up * (ndc_v * tan_half_v)).normalized()
+			var tx: int = px / tsize
+			var tile_list: PackedInt32Array = _tile_entries[tile_row_base + tx] as PackedInt32Array
+
+			var best_t: float = far_m
+			var best_ei: int = -1
+			var best_tri: int = -1
+
+			var inv_dx: float = 1.0 / dir.x if absf(dir.x) > 1e-9 else 1e18
+			var inv_dy: float = 1.0 / dir.y if absf(dir.y) > 1e-9 else 1e18
+			var inv_dz: float = 1.0 / dir.z if absf(dir.z) > 1e-9 else 1e18
+
+			# A. Discrete entries sorted front-to-back by camera-space min_z
+			for ti: int in range(tile_list.size()):
+				var ei: int = tile_list[ti]
+				var entry: Dictionary = _entries[ei]
+				if float(entry["cam_min_z"]) >= best_t:
+					break
+				var ht: float = _raycast_entry_exact(cam_pos, dir, inv_dx, inv_dy, inv_dz, best_t, entry)
+				if ht < best_t:
+					best_t = ht
+					best_ei = ei
+					best_tri = _tmp_hit_tri
+
+			# B. Large continuous meshes (CapitalTerraceMesh, HorizonRings, Bay/Sea water planes)
+			for ci: int in range(_frustum_continuous.size()):
+				var cgrid: Dictionary = _frustum_continuous[ci]
+				var caabb: AABB = cgrid["world_aabb"] as AABB
+				var tr: Vector2 = _ray3d_aabb(cam_pos, inv_dx, inv_dy, inv_dz, caabb, best_t)
+				if tr.x > tr.y:
+					continue
+				var cei: int = int(cgrid["entry_idx"])
+				var centry: Dictionary = _entries[cei]
+				var ctris: PackedVector3Array = centry["tris"] as PackedVector3Array
+				var ht_c: float = _raycast_tri_grid_2d_with_tri(cam_pos, dir, tr.x, minf(tr.y, best_t), best_t, cgrid, ctris)
+				if ht_c < best_t:
+					best_t = ht_c
+					best_ei = cei
+					best_tri = _tmp_hit_tri
+
+			var pidx: int = row_base + px
+			if best_ei >= 0 and best_tri >= 0:
+				var hit_entry: Dictionary = _entries[best_ei]
+				var hit_pos: Vector3 = cam_pos + dir * best_t
+				var hit_norm: Vector3 = _resolve_hit_normal(hit_entry, best_tri, dir)
+				var sem_c: int = _resolve_triangle_semantic_class(hit_entry, best_tri, hit_pos, hit_norm)
+				var legacy_sem_c: int = sem_c
+				if int(hit_entry["base_kind"]) == BASE_BUILDING and bool(hit_entry["is_multimesh_inst"]):
+					legacy_sem_c = _resolve_building_roof_vs_facade_legacy(hit_entry, best_tri, hit_pos, hit_norm)
+				var role_c: int = _resolve_structural_role(hit_entry, sem_c, hit_norm)
+				px_inst_ids[pidx] = int(hit_entry["instance_id"])
+				px_asset_idx[pidx] = int(hit_entry["asset_id_idx"])
+				px_sem_cls[pidx] = sem_c
+				px_legacy_sem_cls[pidx] = legacy_sem_c
+				px_role_cls[pidx] = role_c
+				px_dist_idx[pidx] = int(hit_entry["district_id_idx"])
+				px_depths[pidx] = best_t
+				px_normals[pidx] = hit_norm
+				px_lods[pidx] = int(hit_entry["lod"])
+				px_entry_idx[pidx] = best_ei
+				px_tri_idx[pidx] = best_tri
+				px_world_pos[pidx] = hit_pos
+			else:
+				px_inst_ids[pidx] = 0
+				px_asset_idx[pidx] = empty_asset_idx
+				px_sem_cls[pidx] = SEM_SKY
+				px_legacy_sem_cls[pidx] = SEM_SKY
+				px_role_cls[pidx] = ROLE_SKY
+				px_dist_idx[pidx] = empty_dist_idx
+				px_depths[pidx] = far_m
+				px_normals[pidx] = Vector3.ZERO
+				px_lods[pidx] = -1
+				px_entry_idx[pidx] = -1
+				px_tri_idx[pidx] = -1
+				px_world_pos[pidx] = Vector3.ZERO
+
+	var raster_ms: float = float(Time.get_ticks_usec() - t_rast0) / 1000.0
+
+	return {
+		"ok": true,
+		"camera_id": cid,
+		"camera": {
+			"pos": [_r2(cam_pos.x), _r2(cam_pos.y), _r2(cam_pos.z)],
+			"look_at": [_r2(look_at.x), _r2(look_at.y), _r2(look_at.z)],
+			"fov_deg": _r2(fov_deg),
+			"hfov_deg": _r2(hfov_deg),
+			"near_m": _r3(near_m),
+			"far_m": _r1(far_m),
+			"aspect": _r3(aspect),
+		},
+		"cam_pos": cam_pos,
+		"forward": forward,
+		"right": right,
+		"up": up,
+		"tan_half_h": tan_half_h,
+		"tan_half_v": tan_half_v,
+		"near_m": near_m,
+		"far_m": far_m,
+		"width": width,
+		"height": height,
+		"rx0": rx0,
+		"ry0": ry0,
+		"rx1": rx1,
+		"ry1": ry1,
+		"roi_pixel_count": roi_pixel_count,
+		"roi": {
+			"x_min": _r3(roi_x0),
+			"y_min": _r3(roi_y0),
+			"x_max": _r3(roi_x1),
+			"y_max": _r3(roi_y1),
+			"px_min": rx0,
+			"py_min": ry0,
+			"px_max": rx1,
+			"py_max": ry1,
+			"pixel_count": roi_pixel_count,
+		},
+		"px_inst_ids": px_inst_ids,
+		"px_asset_idx": px_asset_idx,
+		"px_sem_cls": px_sem_cls,
+		"px_legacy_sem_cls": px_legacy_sem_cls,
+		"px_role_cls": px_role_cls,
+		"px_dist_idx": px_dist_idx,
+		"px_depths": px_depths,
+		"px_normals": px_normals,
+		"px_lods": px_lods,
+		"px_entry_idx": px_entry_idx,
+		"px_tri_idx": px_tri_idx,
+		"px_world_pos": px_world_pos,
+		"timing_ms": {
+			"extract_ms": _r2(extract_ms),
+			"frustum_cull_ms": _r2(cull_ms),
+			"raster_ms": _r2(raster_ms),
+		},
+	}
+
+
 func _reset() -> void:
 	_entries.clear()
 	_building_group_aabbs.clear()
+	_building_group_counts.clear()
+	_hollow_apertures.clear()
 	_landmark_entries.clear()
 	_landmark_aabbs.clear()
 	_landmark_tree_info.clear()
@@ -704,6 +974,7 @@ func _reset() -> void:
 	_city_dresser_mm_cache.clear()
 	_micro_scatter_mm_cache.clear()
 	_shared_mesh_cache.clear()
+	_tile_size_px = TILE_SIZE_PX
 	_tile_cols = 0
 	_tile_rows = 0
 	_tile_entries.clear()
@@ -715,12 +986,21 @@ func _reset() -> void:
 	_occ_terrain_bounds = [0, -1, 0, -1]
 	_occ_discrete_grid.clear()
 	_occ_discrete_bounds = [0, -1, 0, -1]
+	_bearing_index_ready = false
+	_bearing_continuous.clear()
+	_bearing_discrete_grid.clear()
 	_visit_stamps = PackedInt32Array()
 	_cur_stamp = 1
 	_asset_id_table.clear()
 	_asset_id_index.clear()
 	_district_id_table.clear()
 	_district_id_index.clear()
+	_node_path_table.clear()
+	_node_path_index.clear()
+	_building_id_table.clear()
+	_building_id_index.clear()
+	_parcel_id_table.clear()
+	_parcel_id_index.clear()
 	_tmp_hit_t = INF
 	_tmp_hit_tri = -1
 	_bvh_stack = PackedInt32Array()
@@ -741,7 +1021,13 @@ func _extract_scene(
 	anc_district_id: String,
 	anc_lod: int,
 	anc_bldg_group: String,
-	anc_explicit_roof: bool
+	anc_explicit_roof: bool,
+	anc_building_id: String = "",
+	anc_parcel_id: String = "",
+	anc_is_bridge: bool = false,
+	anc_is_plinth: bool = false,
+	anc_explicit_role: int = -1,
+	anc_support_meta: Dictionary = {}
 ) -> void:
 	var nname: String = str(node.name)
 	if SKIP_SUBTREE_NAMES.has(nname):
@@ -770,7 +1056,11 @@ func _extract_scene(
 	if not is_vis:
 		return
 
-	# Inherit or override asset_id, district_id, lod, explicit semantic class, explicit roof flag
+	# Collect declared hollow apertures / bridge arch openings on visible Node3D owners
+	if node is Node3D:
+		_collect_node_hollow_apertures(node as Node3D)
+
+	# Inherit or override asset_id, district_id, building_id, parcel_id, lod, explicit semantic class, explicit roof flag
 	var cur_asset: String = anc_asset_id
 	if node.has_meta("entry_id"):
 		var meid: String = str(node.get_meta("entry_id", "")).strip_edges()
@@ -803,6 +1093,22 @@ func _extract_scene(
 		if not mrg.is_empty() and cur_district.is_empty():
 			cur_district = mrg
 
+	var cur_building_id: String = anc_building_id
+	if node.has_meta("building_id"):
+		var mbid: String = str(node.get_meta("building_id", "")).strip_edges()
+		if not mbid.is_empty():
+			cur_building_id = mbid
+	elif node.has_meta("placement_id"):
+		var mpid: String = str(node.get_meta("placement_id", "")).strip_edges()
+		if not mpid.is_empty():
+			cur_building_id = mpid
+
+	var cur_parcel_id: String = anc_parcel_id
+	if node.has_meta("parcel_id"):
+		var mparc: String = str(node.get_meta("parcel_id", "")).strip_edges()
+		if not mparc.is_empty():
+			cur_parcel_id = mparc
+
 	var cur_lod: int = anc_lod
 	if node.has_meta("lod"):
 		cur_lod = int(node.get_meta("lod", cur_lod))
@@ -817,8 +1123,20 @@ func _extract_scene(
 		if parsed_sem >= 0:
 			cur_explicit_sem = parsed_sem
 
+	var cur_explicit_role: int = anc_explicit_role
+	if node.has_meta("structural_role"):
+		var parsed_role: int = structural_role_from_string(str(node.get_meta("structural_role", "")))
+		if parsed_role >= 0:
+			cur_explicit_role = parsed_role
+
 	var cur_base: int = _classify_base_kind(node, nname, anc_base, cur_explicit_sem, cur_lm, cur_asset)
 	var cur_roof: bool = anc_explicit_roof or _is_explicit_roof_name(nname)
+
+	var low_n: String = nname.to_lower()
+	var low_a: String = cur_asset.to_lower()
+	var cur_is_bridge: bool = anc_is_bridge or _is_bridge_node(node, low_n, low_a)
+	var cur_is_plinth: bool = anc_is_plinth or _is_plinth_node(node, nname, low_n)
+	var cur_support_meta: Dictionary = _merge_support_meta(anc_support_meta, node)
 
 	# Identify top-level building container so multi-mesh buildings share one combined AABB
 	var cur_bldg_group: String = anc_bldg_group
@@ -827,24 +1145,29 @@ func _extract_scene(
 		var par_name: String = str(par.name) if par != null else ""
 		if par_name in ["DistrictBuildingsV1", "MegacityKitModules", "SliceFramingCottages", "HeroLandmarks", "UrbanBlocks", "UrbanBlocksV6", "CitadelCluster"]:
 			cur_bldg_group = "%d:%s" % [node.get_instance_id(), nname]
-		elif cur_base == BASE_BUILDING and (node.has_meta("entry_id") or node.has_meta("placement_id") or node.has_meta("relief_category")):
+		elif cur_base == BASE_BUILDING and (node.has_meta("entry_id") or node.has_meta("placement_id") or node.has_meta("building_id") or node.has_meta("relief_category")):
 			cur_bldg_group = "%d:%s" % [node.get_instance_id(), nname]
+	if cur_building_id.is_empty() and not cur_bldg_group.is_empty() and (cur_base == BASE_BUILDING or cur_base == BASE_CITADEL):
+		cur_building_id = nname
 
 	if node is MeshInstance3D:
 		_record_mesh_instance(
 			node as MeshInstance3D, cur_base, cur_explicit_sem, cur_lm, cur_asset,
-			cur_district, cur_lod, cur_bldg_group, cur_roof
+			cur_district, cur_lod, cur_bldg_group, cur_roof,
+			cur_building_id, cur_parcel_id, cur_is_bridge, cur_is_plinth, cur_explicit_role, cur_support_meta
 		)
 	elif node is MultiMeshInstance3D:
 		_record_multimesh_instance(
 			node as MultiMeshInstance3D, cur_base, cur_explicit_sem, cur_lm,
-			cur_asset, cur_district, cur_lod
+			cur_asset, cur_district, cur_lod, cur_roof,
+			cur_building_id, cur_parcel_id, cur_is_bridge, cur_is_plinth, cur_explicit_role, cur_support_meta
 		)
 
 	for ch: Node in node.get_children():
 		_extract_scene(
 			ch, is_vis, cur_base, cur_explicit_sem, cur_lm, cur_asset,
-			cur_district, cur_lod, cur_bldg_group, cur_roof
+			cur_district, cur_lod, cur_bldg_group, cur_roof,
+			cur_building_id, cur_parcel_id, cur_is_bridge, cur_is_plinth, cur_explicit_role, cur_support_meta
 		)
 
 
@@ -1081,7 +1404,13 @@ func _record_mesh_instance(
 	district_id: String,
 	lod: int,
 	bldg_group: String,
-	explicit_roof: bool
+	explicit_roof: bool,
+	building_id: String = "",
+	parcel_id: String = "",
+	is_bridge: bool = false,
+	is_plinth: bool = false,
+	explicit_role: int = -1,
+	support_meta: Dictionary = {}
 ) -> void:
 	if mi.mesh == null:
 		return
@@ -1096,6 +1425,11 @@ func _record_mesh_instance(
 	var resolved_asset: String = asset_id if not asset_id.is_empty() else owner_name
 	var resolved_district: String = district_id if not district_id.is_empty() else _infer_district_from_pos(world_aabb.get_center(), base_kind, lm_id)
 	var resolved_lod: int = lod if lod >= 0 else _parse_lod_from_name(str(mi.name))
+	var node_path_str: String = str(mi.get_path()) if mi.is_inside_tree() else str(mi.name)
+	var resolved_bldg_id: String = building_id
+	if resolved_bldg_id.is_empty() and (base_kind == BASE_BUILDING or base_kind == BASE_CITADEL):
+		resolved_bldg_id = owner_name
+	var resolved_parcel_id: String = parcel_id
 
 	# Check mesh/material name for explicit roof hints
 	var is_roof_mesh: bool = explicit_roof or _is_explicit_roof_name(str(mi.name))
@@ -1119,21 +1453,37 @@ func _record_mesh_instance(
 		"idx": ei,
 		"instance_id": mi.get_instance_id(),
 		"node_name": str(mi.name),
+		"node_path": node_path_str,
+		"node_path_idx": _intern_node_path(node_path_str),
 		"owner_name": owner_name,
 		"asset_id": resolved_asset,
 		"asset_id_idx": _intern_asset_id(resolved_asset),
 		"district_id": resolved_district,
 		"district_id_idx": _intern_district_id(resolved_district),
+		"building_id": resolved_bldg_id,
+		"building_id_idx": _intern_building_id(resolved_bldg_id),
+		"parcel_id": resolved_parcel_id,
+		"parcel_id_idx": _intern_parcel_id(resolved_parcel_id),
+		"multimesh_instance_idx": -1,
 		"base_kind": base_kind,
 		"explicit_sem": explicit_sem,
 		"explicit_roof": is_roof_mesh,
+		"explicit_role": explicit_role,
+		"is_bridge": is_bridge,
+		"is_plinth": is_plinth,
+		"support_meta": support_meta.duplicate(false),
+		"resolved_support_state": -1,
+		"resolved_support_gap_m": null,
+		"resolved_bearing_source": "",
 		"landmark_id": lm_id,
 		"lod": resolved_lod,
 		"building_group_key": bldg_group,
+		"is_multi_part_building": false,
 		"building_aabb": world_aabb,
+		"local_aabb": local_aabb,
 		"mesh": mi.mesh,
 		"world_xform": xform,
-		"inv_xform": Transform3D.IDENTITY,
+		"inv_xform": xform.affine_inverse(),
 		"normal_basis": _safe_normal_basis(xform.basis),
 		"world_aabb": world_aabb,
 		"tri_count": tcount,
@@ -1154,6 +1504,7 @@ func _record_mesh_instance(
 			_building_group_aabbs[bldg_group] = (_building_group_aabbs[bldg_group] as AABB).merge(world_aabb)
 		else:
 			_building_group_aabbs[bldg_group] = world_aabb
+		_building_group_counts[bldg_group] = int(_building_group_counts.get(bldg_group, 0)) + 1
 
 	if not lm_id.is_empty():
 		if not _landmark_entries.has(lm_id):
@@ -1172,7 +1523,14 @@ func _record_multimesh_instance(
 	lm_id: String,
 	asset_id: String,
 	district_id: String,
-	lod: int
+	lod: int,
+	explicit_roof: bool = false,
+	building_id: String = "",
+	parcel_id: String = "",
+	is_bridge: bool = false,
+	is_plinth: bool = false,
+	explicit_role: int = -1,
+	support_meta: Dictionary = {}
 ) -> void:
 	var mm: MultiMesh = mmi.multimesh
 	if mm == null or mm.mesh == null or mm.instance_count <= 0:
@@ -1211,30 +1569,116 @@ func _record_multimesh_instance(
 	var asset_idx: int = _intern_asset_id(resolved_asset)
 	var mmi_inst_id: int = mmi.get_instance_id()
 	var resolved_lod: int = lod if lod >= 0 else _parse_lod_from_name(owner_name)
+	var node_path_str: String = str(mmi.get_path()) if mmi.is_inside_tree() else owner_name
+	var node_path_idx: int = _intern_node_path(node_path_str)
+
+	# Parity with MeshInstance3D: inspect explicit_roof on node name & surface 0 material
+	var is_roof_mesh: bool = explicit_roof or _is_explicit_roof_name(owner_name)
+	if not is_roof_mesh and resolved_base == BASE_BUILDING and mm.mesh.get_surface_count() > 0:
+		var mat0: Material = mmi.material_override if mmi.material_override != null else mm.mesh.surface_get_material(0)
+		if mat0 != null and _is_explicit_roof_name(str(mat0.resource_name)):
+			is_roof_mesh = true
+
+	var is_arch_base: bool = (
+		resolved_base == BASE_BUILDING
+		or resolved_base == BASE_CITADEL
+		or resolved_base == BASE_ARCADE_WALL
+		or resolved_base == BASE_BLANK_SLAB
+		or resolved_base == BASE_EXPLICIT_SEM
+	)
+
+	# Group multi-part HLOD_<eid>_P<k> MultiMesh batches under the same parent so parts share building_aabb
+	var par_node: Node = mmi.get_parent()
+	var par_id: int = par_node.get_instance_id() if par_node != null else 0
+	var is_hlod_part_batch: bool = (
+		(resolved_base == BASE_BUILDING or resolved_base == BASE_CITADEL)
+		and owner_name.begins_with("HLOD_")
+		and owner_name.contains("_P")
+		and not resolved_asset.is_empty()
+	)
+
+	var inst_bldg_ids: Array = mmi.get_meta("instance_building_ids", []) as Array if (mmi.has_meta("instance_building_ids") and mmi.get_meta("instance_building_ids") is Array) else []
+	var inst_parcel_ids: Array = mmi.get_meta("instance_parcel_ids", []) as Array if (mmi.has_meta("instance_parcel_ids") and mmi.get_meta("instance_parcel_ids") is Array) else []
+	var inst_sup_states: Array = mmi.get_meta("instance_support_states", []) as Array if (mmi.has_meta("instance_support_states") and mmi.get_meta("instance_support_states") is Array) else []
+	var inst_sup_gaps: Array = mmi.get_meta("instance_support_gaps_m", []) as Array if (mmi.has_meta("instance_support_gaps_m") and mmi.get_meta("instance_support_gaps_m") is Array) else []
+	var inst_bear_srcs: Array = mmi.get_meta("instance_bearing_sources", []) as Array if (mmi.has_meta("instance_bearing_sources") and mmi.get_meta("instance_bearing_sources") is Array) else []
 
 	for i: int in range(xforms.size()):
 		var ixf: Transform3D = xforms[i] as Transform3D
 		var waabb: AABB = _transform_aabb(local_aabb, ixf)
-		if waabb.size.y < 0.45 and waabb.size.x < 0.65 and waabb.size.z < 0.65:
+		if not is_arch_base and waabb.size.y < 0.45 and waabb.size.x < 0.65 and waabb.size.z < 0.65:
 			continue
 		var dist_s: String = district_id if not district_id.is_empty() else _infer_district_from_pos(waabb.get_center(), resolved_base, lm_id)
+
+		var inst_bldg_id: String = ""
+		if i < inst_bldg_ids.size():
+			inst_bldg_id = str(inst_bldg_ids[i]).strip_edges()
+		if inst_bldg_id.is_empty():
+			if not building_id.is_empty():
+				inst_bldg_id = building_id if xforms.size() == 1 else "%s#%d" % [building_id, i]
+			elif resolved_base == BASE_BUILDING or resolved_base == BASE_CITADEL:
+				inst_bldg_id = "%s#%d" % [resolved_asset, i]
+
+		var inst_parcel_id: String = parcel_id
+		if i < inst_parcel_ids.size():
+			var ip_s: String = str(inst_parcel_ids[i]).strip_edges()
+			if not ip_s.is_empty():
+				inst_parcel_id = ip_s
+
+		var inst_sup_meta: Dictionary = support_meta.duplicate(false)
+		if i < inst_sup_states.size():
+			var st_raw: String = str(inst_sup_states[i]).strip_edges()
+			var st_i: int = support_state_from_string(st_raw)
+			if st_i >= 0:
+				inst_sup_meta["has_explicit_state"] = true
+				inst_sup_meta["explicit_state"] = st_i
+		if i < inst_sup_gaps.size() and inst_sup_gaps[i] != null:
+			var gf: float = float(inst_sup_gaps[i])
+			if is_finite(gf):
+				inst_sup_meta["has_gap"] = true
+				inst_sup_meta["gap_m"] = gf
+		if i < inst_bear_srcs.size():
+			var bs: String = str(inst_bear_srcs[i]).strip_edges()
+			if not bs.is_empty():
+				inst_sup_meta["bearing_source"] = bs
+
+		var gkey: String = ""
+		if is_hlod_part_batch:
+			gkey = "mm:%d:%s:%d" % [par_id, resolved_asset, i]
+
 		var ei: int = _entries.size()
 		_entries.append({
 			"idx": ei,
 			"instance_id": mmi_inst_id,
 			"node_name": "%s#%d" % [owner_name, i],
+			"node_path": node_path_str,
+			"node_path_idx": node_path_idx,
 			"owner_name": owner_name,
 			"asset_id": resolved_asset,
 			"asset_id_idx": asset_idx,
 			"district_id": dist_s,
 			"district_id_idx": _intern_district_id(dist_s),
+			"building_id": inst_bldg_id,
+			"building_id_idx": _intern_building_id(inst_bldg_id),
+			"parcel_id": inst_parcel_id,
+			"parcel_id_idx": _intern_parcel_id(inst_parcel_id),
+			"multimesh_instance_idx": i,
 			"base_kind": resolved_base,
 			"explicit_sem": explicit_sem,
-			"explicit_roof": false,
+			"explicit_roof": is_roof_mesh,
+			"explicit_role": explicit_role,
+			"is_bridge": is_bridge,
+			"is_plinth": is_plinth,
+			"support_meta": inst_sup_meta,
+			"resolved_support_state": -1,
+			"resolved_support_gap_m": null,
+			"resolved_bearing_source": "",
 			"landmark_id": lm_id,
 			"lod": resolved_lod,
-			"building_group_key": "",
+			"building_group_key": gkey,
+			"is_multi_part_building": false,
 			"building_aabb": waabb,
+			"local_aabb": local_aabb,
 			"mesh": mm.mesh,
 			"world_xform": ixf,
 			"inv_xform": ixf.affine_inverse(),
@@ -1252,6 +1696,22 @@ func _record_multimesh_instance(
 			"bvh": {},
 			"subgrid": {},
 		})
+
+		if not gkey.is_empty():
+			if _building_group_aabbs.has(gkey):
+				_building_group_aabbs[gkey] = (_building_group_aabbs[gkey] as AABB).merge(waabb)
+			else:
+				_building_group_aabbs[gkey] = waabb
+			_building_group_counts[gkey] = int(_building_group_counts.get(gkey, 0)) + 1
+
+		if not lm_id.is_empty():
+			if not _landmark_entries.has(lm_id):
+				_landmark_entries[lm_id] = []
+			(_landmark_entries[lm_id] as Array).append(ei)
+			if _landmark_aabbs.has(lm_id):
+				_landmark_aabbs[lm_id] = (_landmark_aabbs[lm_id] as AABB).merge(waabb)
+			else:
+				_landmark_aabbs[lm_id] = waabb
 
 
 func _recover_multimesh_transforms(
@@ -1307,7 +1767,12 @@ func _recover_multimesh_transforms(
 		var nonzero: bool = false
 		for p: int in range(mini(ic, 8)):
 			var bo: int = p * stride
-			if absf(buf[bo + 3]) > 1e-5 or absf(buf[bo + 7]) > 1e-5 or absf(buf[bo + 11]) > 1e-5:
+			if (
+				absf(buf[bo + 3]) > 1e-5 or absf(buf[bo + 7]) > 1e-5 or absf(buf[bo + 11]) > 1e-5
+				or absf(buf[bo + 0] - 1.0) > 1e-5 or absf(buf[bo + 5] - 1.0) > 1e-5 or absf(buf[bo + 10] - 1.0) > 1e-5
+				or absf(buf[bo + 1]) > 1e-5 or absf(buf[bo + 2]) > 1e-5 or absf(buf[bo + 4]) > 1e-5
+				or absf(buf[bo + 6]) > 1e-5 or absf(buf[bo + 8]) > 1e-5 or absf(buf[bo + 9]) > 1e-5
+			):
 				nonzero = true
 				break
 		if nonzero:
@@ -1353,6 +1818,10 @@ func _recover_multimesh_transforms(
 				for i: int in range(ic):
 					out[i] = world_xform * (s_entries[i] as Transform3D)
 				return {"transforms": out, "transform_source": "micro_landscape_scatter_items"}
+
+	# Single-instance MultiMesh placed directly via its MultiMeshInstance3D node transform
+	if ic == 1:
+		return {"transforms": [world_xform], "transform_source": "single_instance_node_transform"}
 
 	return {"transforms": [], "transform_source": "headless_dummy_identity_unrecovered"}
 
@@ -1432,8 +1901,9 @@ func _build_frustum_tiles(
 	width: int,
 	height: int
 ) -> void:
-	_tile_cols = int(ceil(float(width) / float(TILE_SIZE_PX)))
-	_tile_rows = int(ceil(float(height) / float(TILE_SIZE_PX)))
+	_tile_size_px = 16 if width >= 320 else TILE_SIZE_PX
+	_tile_cols = int(ceil(float(width) / float(_tile_size_px)))
+	_tile_rows = int(ceil(float(height) / float(_tile_size_px)))
 	var tile_total: int = _tile_cols * _tile_rows
 	var tile_buckets: Array = []
 	tile_buckets.resize(tile_total)
@@ -1497,12 +1967,14 @@ func _build_frustum_tiles(
 		elif max_u < -1.02 or min_u > 1.02 or max_v < -1.02 or min_v > 1.02:
 			continue
 
-		# Skip sub-pixel distant tiny MultiMesh scatter (< 0.35 px) for fast clean rasterization
+		# Skip sub-pixel distant tiny non-architectural MultiMesh scatter (< 0.35 px) for fast clean rasterization
 		if bool(entry["is_multimesh_inst"]) and not behind_near:
-			var span_u_px: float = (max_u - min_u) * 0.5 * float(width)
-			var span_v_px: float = (max_v - min_v) * 0.5 * float(height)
-			if span_u_px < 0.35 and span_v_px < 0.35:
-				continue
+			var bk: int = int(entry["base_kind"])
+			if bk != BASE_BUILDING and bk != BASE_CITADEL and bk != BASE_ARCADE_WALL and bk != BASE_BLANK_SLAB and bk != BASE_EXPLICIT_SEM:
+				var span_u_px: float = (max_u - min_u) * 0.5 * float(width)
+				var span_v_px: float = (max_v - min_v) * 0.5 * float(height)
+				if span_u_px < 0.35 and span_v_px < 0.35:
+					continue
 
 		var cam_min_z: float = maxf(min_z, near_m)
 		entry["cam_min_z"] = cam_min_z
@@ -1529,10 +2001,10 @@ func _build_frustum_tiles(
 			var px1: int = clampi(int(floor((clampf(max_u, -1.0, 1.0) + 1.0) * 0.5 * float(width))), 0, width - 1)
 			var py0: int = clampi(int(floor((1.0 - clampf(max_v, -1.0, 1.0)) * 0.5 * float(height))), 0, height - 1)
 			var py1: int = clampi(int(floor((1.0 - clampf(min_v, -1.0, 1.0)) * 0.5 * float(height))), 0, height - 1)
-			var tx0: int = px0 / TILE_SIZE_PX
-			var tx1: int = px1 / TILE_SIZE_PX
-			var ty0: int = py0 / TILE_SIZE_PX
-			var ty1: int = py1 / TILE_SIZE_PX
+			var tx0: int = px0 / _tile_size_px
+			var tx1: int = px1 / _tile_size_px
+			var ty0: int = py0 / _tile_size_px
+			var ty1: int = py1 / _tile_size_px
 			for ty: int in range(ty0, ty1 + 1):
 				var row_off: int = ty * _tile_cols
 				for tx: int in range(tx0, tx1 + 1):
@@ -2287,36 +2759,134 @@ func _resolve_building_roof_vs_facade(
 		return SEM_ROOF
 
 	# 3. Stepped micro-voxel pitched roof riser (0.0625m voxel roof viewed from level/below):
-	#    Must be in upper crown (rel_y >= 0.62), thin step height (<= 0.48m), AND genuinely tapered
-	#    inward >= 0.25m from the building's outer perimeter along its horizontal normal.
-	#    Flat-walled unroofed boxes have inset ~ 0 and tall wall triangles -> strictly BUILDING_FACADE!
-	if absf(hit_norm.y) < 0.28 and rel_y >= 0.62 and not bool(entry["is_multimesh_inst"]):
+	#    Parity-fixed in WP-070-C: evaluated identically for BOTH MeshInstance3D and
+	#    MultiMeshInstance3D (transforming local MultiMesh triangle vertices to world space
+	#    and measuring horizontal perimeter inset in local OBB space for single-part meshes).
+	#    Flat-walled unroofed boxes have inset ~ 0 and/or tall wall triangles -> BUILDING_FACADE!
+	if absf(hit_norm.y) < 0.28 and rel_y >= 0.62:
 		var tris: PackedVector3Array = entry["tris"] as PackedVector3Array
 		var b: int = tri_idx * 3
 		if b + 2 < tris.size():
-			var y0: float = tris[b].y
-			var y1: float = tris[b + 1].y
-			var y2: float = tris[b + 2].y
-			var tri_h: float = maxf(y0, maxf(y1, y2)) - minf(y0, minf(y1, y2))
+			var tri_h: float
+			if bool(entry["is_multimesh_inst"]):
+				var wxf: Transform3D = entry["world_xform"] as Transform3D
+				var wy0: float = (wxf * tris[b]).y
+				var wy1: float = (wxf * tris[b + 1]).y
+				var wy2: float = (wxf * tris[b + 2]).y
+				tri_h = maxf(wy0, maxf(wy1, wy2)) - minf(wy0, minf(wy1, wy2))
+			else:
+				var y0: float = tris[b].y
+				var y1: float = tris[b + 1].y
+				var y2: float = tris[b + 2].y
+				tri_h = maxf(y0, maxf(y1, y2)) - minf(y0, minf(y1, y2))
 			if tri_h <= 0.48:
-				var inset: float = 0.0
-				if hit_norm.x > 0.5:
-					inset = baabb.end.x - hit_pos.x
-				elif hit_norm.x < -0.5:
-					inset = hit_pos.x - baabb.position.x
-				elif hit_norm.z > 0.5:
-					inset = baabb.end.z - hit_pos.z
-				elif hit_norm.z < -0.5:
-					inset = hit_pos.z - baabb.position.z
-				else:
-					inset = minf(
-						minf(hit_pos.x - baabb.position.x, baabb.end.x - hit_pos.x),
-						minf(hit_pos.z - baabb.position.z, baabb.end.z - hit_pos.z)
-					)
+				var inset: float = _compute_horizontal_perimeter_inset(entry, baabb, hit_pos, hit_norm)
 				if inset >= 0.25:
 					return SEM_ROOF
 
 	return SEM_BUILDING_FACADE
+
+
+## Pre-WP-070-C legacy v0.6 classifier kept strictly for side-by-side baseline comparison
+## (never used to hide regressions). Reproduces the old MultiMesh riser blind spot.
+func _resolve_building_roof_vs_facade_legacy(
+	entry: Dictionary,
+	_tri_idx: int,
+	hit_pos: Vector3,
+	hit_norm: Vector3
+) -> int:
+	var baabb: AABB = entry["building_aabb"] as AABB
+	var bh: float = maxf(baabb.size.y, 0.25)
+	var rel_y: float = (hit_pos.y - baabb.position.y) / bh
+	if hit_norm.y >= 0.25 and hit_norm.y <= 0.985 and rel_y >= 0.30:
+		return SEM_ROOF
+	if hit_norm.y > 0.55 and rel_y >= 0.52:
+		return SEM_ROOF
+	return SEM_BUILDING_FACADE
+
+
+func _compute_horizontal_perimeter_inset(
+	entry: Dictionary,
+	baabb: AABB,
+	hit_pos: Vector3,
+	hit_norm: Vector3
+) -> float:
+	if not bool(entry["is_multi_part_building"]):
+		var wxf: Transform3D = entry["world_xform"] as Transform3D
+		var inv_xf: Transform3D = entry["inv_xform"] as Transform3D
+		var laabb: AABB = entry["local_aabb"] as AABB
+		var lpos: Vector3 = inv_xf * hit_pos
+		var lnorm: Vector3 = (wxf.basis.transposed() * hit_norm).normalized()
+		var sx: float = maxf(wxf.basis.x.length(), 1e-5)
+		var sz: float = maxf(wxf.basis.z.length(), 1e-5)
+		if lnorm.x > 0.5:
+			return (laabb.end.x - lpos.x) * sx
+		if lnorm.x < -0.5:
+			return (lpos.x - laabb.position.x) * sx
+		if lnorm.z > 0.5:
+			return (laabb.end.z - lpos.z) * sz
+		if lnorm.z < -0.5:
+			return (lpos.z - laabb.position.z) * sz
+		return minf(
+			minf((lpos.x - laabb.position.x) * sx, (laabb.end.x - lpos.x) * sx),
+			minf((lpos.z - laabb.position.z) * sz, (laabb.end.z - lpos.z) * sz)
+		)
+
+	if hit_norm.x > 0.5:
+		return baabb.end.x - hit_pos.x
+	if hit_norm.x < -0.5:
+		return hit_pos.x - baabb.position.x
+	if hit_norm.z > 0.5:
+		return baabb.end.z - hit_pos.z
+	if hit_norm.z < -0.5:
+		return hit_pos.z - baabb.position.z
+	return minf(
+		minf(hit_pos.x - baabb.position.x, baabb.end.x - hit_pos.x),
+		minf(hit_pos.z - baabb.position.z, baabb.end.z - hit_pos.z)
+	)
+
+
+func _resolve_structural_role(entry: Dictionary, sem_c: int, _hit_norm: Vector3) -> int:
+	var exp_role: int = int(entry.get("explicit_role", -1))
+	if exp_role >= 0 and exp_role < STRUCTURAL_ROLE_NAMES.size():
+		return exp_role
+	match sem_c:
+		SEM_SKY:
+			return ROLE_SKY
+		SEM_ROOF:
+			return ROLE_ROOF
+		SEM_BUILDING_FACADE:
+			return ROLE_BUILDING_FACADE
+		SEM_CITADEL:
+			return ROLE_CITADEL
+		SEM_WATER:
+			return ROLE_WATER
+		SEM_FOLIAGE:
+			return ROLE_FOLIAGE
+		SEM_HORIZON_PEAK:
+			return ROLE_HORIZON_PEAK
+		SEM_TERRAIN_ROCK:
+			return ROLE_TERRAIN_ROCK
+		SEM_TERRAIN_GRASS:
+			return ROLE_TERRAIN_GRASS
+		SEM_ARCADE_WALL:
+			if bool(entry.get("is_bridge", false)):
+				return ROLE_BRIDGE_STRUCTURE
+			if bool(entry.get("is_plinth", false)):
+				return ROLE_PLINTH
+			return ROLE_VAULTED_ARCADE
+		SEM_BLANK_WALL:
+			if bool(entry.get("is_plinth", false)):
+				return ROLE_PLINTH
+			return ROLE_BLANK_WALL
+		SEM_OPEN_PAVING:
+			if bool(entry.get("is_bridge", false)):
+				return ROLE_BRIDGE_DECK
+			if bool(entry.get("is_plinth", false)):
+				return ROLE_PLINTH
+			return ROLE_OPEN_PAVING
+		_:
+			return ROLE_OPEN_PAVING
 
 
 # ------------------------------------------------------------------------------
@@ -3489,6 +4059,598 @@ func _intern_district_id(s: String) -> int:
 	_district_id_table.append(s)
 	_district_id_index[s] = idx
 	return idx
+
+
+func _intern_node_path(s: String) -> int:
+	if _node_path_index.has(s):
+		return int(_node_path_index[s])
+	var idx: int = _node_path_table.size()
+	_node_path_table.append(s)
+	_node_path_index[s] = idx
+	return idx
+
+
+func _intern_building_id(s: String) -> int:
+	if _building_id_index.has(s):
+		return int(_building_id_index[s])
+	var idx: int = _building_id_table.size()
+	_building_id_table.append(s)
+	_building_id_index[s] = idx
+	return idx
+
+
+func _intern_parcel_id(s: String) -> int:
+	if _parcel_id_index.has(s):
+		return int(_parcel_id_index[s])
+	var idx: int = _parcel_id_table.size()
+	_parcel_id_table.append(s)
+	_parcel_id_index[s] = idx
+	return idx
+
+
+func _is_bridge_node(node: Node, low_n: String, low_a: String) -> bool:
+	if node.has_meta("is_bridge") and bool(node.get_meta("is_bridge", false)):
+		return true
+	if low_n.contains("bridge") or low_n.contains("viaduct") or low_n.contains("aqueduct"):
+		return true
+	if low_a.contains("bridge") or low_a.contains("viaduct") or low_a.contains("mc05_") or low_a.contains("mc06_"):
+		return true
+	return false
+
+
+func _is_plinth_node(node: Node, nname: String, low_n: String) -> bool:
+	if node.has_meta("relief_category") and str(node.get_meta("relief_category", "")).to_lower() == "plinth":
+		return true
+	if node.has_meta("plinth_kind"):
+		return true
+	if nname == "Plinths" or nname.begins_with("Plinth_"):
+		return true
+	if low_n.contains("plinth") or low_n.contains("foundation") or low_n.contains("pedestal"):
+		return true
+	return false
+
+
+func _merge_support_meta(anc: Dictionary, node: Node) -> Dictionary:
+	var out: Dictionary = anc.duplicate(false)
+	if node.has_meta("support_state"):
+		var st_i: int = support_state_from_string(str(node.get_meta("support_state", "")))
+		if st_i >= 0:
+			out["has_explicit_state"] = true
+			out["explicit_state"] = st_i
+	if node.has_meta("bearing_verified"):
+		out["has_bearing_verified"] = true
+		out["bearing_verified"] = bool(node.get_meta("bearing_verified", false))
+	if node.has_meta("bearing_source"):
+		out["bearing_source"] = str(node.get_meta("bearing_source", "")).strip_edges()
+	if node.has_meta("support_gap_m"):
+		var sg_v: Variant = node.get_meta("support_gap_m")
+		if sg_v != null and is_finite(float(sg_v)):
+			out["has_gap"] = true
+			out["gap_m"] = float(sg_v)
+	elif node.has_meta("grounding_gap_mm"):
+		var gg_v: Variant = node.get_meta("grounding_gap_mm")
+		if gg_v != null and is_finite(float(gg_v)):
+			out["has_gap"] = true
+			out["gap_m"] = float(gg_v) * 0.001
+	elif node.has_meta("max_gap_m"):
+		var mg_v: Variant = node.get_meta("max_gap_m")
+		if mg_v != null and is_finite(float(mg_v)):
+			out["has_unverified_max_gap"] = true
+			out["unverified_max_gap_m"] = float(mg_v)
+	return out
+
+
+func _collect_node_hollow_apertures(node: Node3D) -> void:
+	var meta_keys: Array[String] = ["hollow_apertures", "passable_openings", "underpass_clearances"]
+	var seen_ids: Dictionary = {}
+	for mk: String in meta_keys:
+		if not node.has_meta(mk):
+			continue
+		var raw: Variant = node.get_meta(mk)
+		if not (raw is Array):
+			continue
+		var owner_id: int = node.get_instance_id()
+		var owner_path: String = str(node.get_path()) if node.is_inside_tree() else str(node.name)
+		var is_bridge_owner: bool = _is_bridge_node(node, str(node.name).to_lower(), str(node.get_meta("entry_id", "")).to_lower())
+		for item_v: Variant in (raw as Array):
+			if not (item_v is Dictionary):
+				continue
+			var item: Dictionary = item_v as Dictionary
+			var op_id: String = str(item.get("id", "%s_%d" % [str(node.name), _hollow_apertures.size()])).strip_edges()
+			if seen_ids.has(op_id):
+				continue
+			seen_ids[op_id] = true
+			var has_bounds: bool = item.has("min_xyz") and item.has("max_xyz")
+			var aabb: AABB
+			var center_w: Vector3
+			if has_bounds:
+				var mn: Vector3 = _parse_vec3(item.get("min_xyz"))
+				var mx: Vector3 = _parse_vec3(item.get("max_xyz"))
+				var lo := Vector3(minf(mn.x, mx.x), minf(mn.y, mx.y), minf(mn.z, mx.z))
+				var hi := Vector3(maxf(mn.x, mx.x), maxf(mn.y, mx.y), maxf(mn.z, mx.z))
+				aabb = AABB(lo, hi - lo)
+				center_w = _parse_vec3(item.get("center_xyz", aabb.get_center()))
+			elif item.has("center_xyz"):
+				center_w = _parse_vec3(item.get("center_xyz"))
+				var cw: float = maxf(float(item.get("clear_width_m", 2.0)), 0.4)
+				var ch: float = maxf(float(item.get("clear_height_m", 2.4)), 0.4)
+				var cd: float = maxf(float(item.get("depth_m", 2.0)), 0.4)
+				var half := Vector3(cw * 0.5, ch * 0.5, cd * 0.5)
+				aabb = AABB(center_w - half, half * 2.0)
+			else:
+				continue
+			_hollow_apertures.append({
+				"id": op_id,
+				"kind": str(item.get("kind", "bridge_arch" if is_bridge_owner else "hollow_aperture")),
+				"owner_node_id": owner_id,
+				"owner_node_path": owner_path,
+				"is_bridge": is_bridge_owner or str(item.get("kind", "")).to_lower().contains("bridge"),
+				"center_world": center_w,
+				"world_aabb": aabb,
+			})
+
+
+## Honestly resolves support_state and max_gap_m for an extracted scene entry.
+## Strict honesty contract: NEVER reports unknown/unverified support as 0.0 gap!
+func resolve_entry_support(ei: int, allow_geometric_probe: bool = true) -> Dictionary:
+	if ei < 0 or ei >= _entries.size():
+		return {
+			"support_state_id": SUPPORT_UNVERIFIED,
+			"support_state": support_state_name(SUPPORT_UNVERIFIED),
+			"max_gap_m": null,
+			"gap_status": "unknown",
+			"bearing_source": "none",
+		}
+	var entry: Dictionary = _entries[ei]
+	var cached: int = int(entry.get("resolved_support_state", -1))
+	if cached >= 0:
+		var c_gap: Variant = entry.get("resolved_support_gap_m", null)
+		return {
+			"support_state_id": cached,
+			"support_state": support_state_name(cached),
+			"max_gap_m": c_gap,
+			"gap_status": _gap_status_for_state(cached),
+			"bearing_source": str(entry.get("resolved_bearing_source", "")),
+		}
+
+	var bk: int = int(entry["base_kind"])
+	var sm: Dictionary = entry.get("support_meta", {}) as Dictionary
+	var has_explicit_any: bool = (
+		bool(sm.get("has_explicit_state", false))
+		or bool(sm.get("has_bearing_verified", false))
+		or bool(sm.get("has_gap", false))
+		or bool(sm.get("has_unverified_max_gap", false))
+	)
+	var is_non_structural_env: bool = (
+		bk == BASE_TERRAIN
+		or bk == BASE_TERRAIN_ROCK
+		or bk == BASE_TERRAIN_GRASS
+		or bk == BASE_HORIZON
+		or bk == BASE_WATER
+		or bk == BASE_FOLIAGE
+		or bk == BASE_OTHER
+		or (bool(entry.get("is_continuous", false)) and not bool(entry.get("is_plinth", false)))
+	)
+	if not has_explicit_any and is_non_structural_env:
+		entry["resolved_support_state"] = SUPPORT_NOT_APPLICABLE
+		entry["resolved_support_gap_m"] = null
+		entry["resolved_bearing_source"] = "ground_surface"
+		return {
+			"support_state_id": SUPPORT_NOT_APPLICABLE,
+			"support_state": support_state_name(SUPPORT_NOT_APPLICABLE),
+			"max_gap_m": null,
+			"gap_status": "not_applicable",
+			"bearing_source": "ground_surface",
+		}
+
+	var bsrc: String = str(sm.get("bearing_source", "")).strip_edges()
+	var bsrc_low: String = bsrc.to_lower()
+	var bsrc_disallowed: bool = (
+		bsrc_low.is_empty()
+		or bsrc_low == "macro_fallback"
+		or bsrc_low == "unknown"
+		or bsrc_low == "unverified"
+		or bsrc_low == "none"
+		or bsrc_low == "constant"
+	)
+
+	var final_state: int = SUPPORT_UNVERIFIED
+	var final_gap: Variant = null
+	var final_src: String = bsrc if not bsrc.is_empty() else "none"
+
+	# 1. Explicit unverified or disallowed macro fallback ALWAYS stays unverified with null gap!
+	var explicit_unverified: bool = (
+		(bool(sm.get("has_explicit_state", false)) and int(sm.get("explicit_state", SUPPORT_UNVERIFIED)) == SUPPORT_UNVERIFIED)
+		or (bool(sm.get("has_bearing_verified", false)) and not bool(sm.get("bearing_verified", false)))
+		or (not bsrc_low.is_empty() and bsrc_disallowed)
+	)
+	if explicit_unverified:
+		final_state = SUPPORT_UNVERIFIED
+		final_gap = null
+		final_src = bsrc if not bsrc.is_empty() else "unverified"
+	elif bool(sm.get("has_explicit_state", false)) and int(sm.get("explicit_state", -1)) == SUPPORT_FLOATING_GAP:
+		final_state = SUPPORT_FLOATING_GAP
+		if bool(sm.get("has_gap", false)):
+			final_gap = _r3(float(sm["gap_m"]))
+		elif bool(sm.get("has_unverified_max_gap", false)) and float(sm["unverified_max_gap_m"]) > SUPPORT_MAX_VERIFIED_GAP_M:
+			final_gap = _r3(float(sm["unverified_max_gap_m"]))
+		else:
+			final_gap = null
+		final_src = bsrc if not bsrc.is_empty() else "explicit_floating_report"
+	elif bool(sm.get("has_explicit_state", false)) and int(sm.get("explicit_state", -1)) == SUPPORT_NOT_APPLICABLE:
+		final_state = SUPPORT_NOT_APPLICABLE
+		final_gap = null
+		final_src = "not_applicable"
+	elif bool(sm.get("has_gap", false)) and float(sm["gap_m"]) > SUPPORT_MAX_VERIFIED_GAP_M:
+		final_state = SUPPORT_FLOATING_GAP
+		final_gap = _r3(float(sm["gap_m"]))
+		final_src = bsrc if not bsrc.is_empty() else "explicit_gap_report"
+	elif bool(sm.get("has_unverified_max_gap", false)) and float(sm["unverified_max_gap_m"]) > SUPPORT_MAX_VERIFIED_GAP_M:
+		final_state = SUPPORT_FLOATING_GAP
+		final_gap = _r3(float(sm["unverified_max_gap_m"]))
+		final_src = bsrc if not bsrc.is_empty() else "explicit_gap_report"
+	elif (
+		(bool(sm.get("has_explicit_state", false)) and int(sm.get("explicit_state", -1)) == SUPPORT_VERIFIED)
+		or (bool(sm.get("has_bearing_verified", false)) and bool(sm.get("bearing_verified", false)))
+	):
+		# Explicit verified claim MUST have a real non-macro bearing source and finite gap <= 25mm
+		var has_verified_gap: bool = bool(sm.get("has_gap", false)) or bool(sm.get("has_unverified_max_gap", false))
+		var v_gap: float = float(sm["gap_m"]) if bool(sm.get("has_gap", false)) else float(sm.get("unverified_max_gap_m", INF))
+		if not bsrc_disallowed and has_verified_gap and is_finite(v_gap) and v_gap >= 0.0:
+			if v_gap <= SUPPORT_MAX_VERIFIED_GAP_M:
+				final_state = SUPPORT_VERIFIED
+				final_gap = _r3(v_gap)
+				final_src = bsrc
+			else:
+				final_state = SUPPORT_FLOATING_GAP
+				final_gap = _r3(v_gap)
+				final_src = bsrc
+		else:
+			# Missing provenance or finite gap -> honest downgrade to unverified_support (NEVER 0.0!)
+			final_state = SUPPORT_UNVERIFIED
+			final_gap = null
+			final_src = "missing_bearing_provenance"
+	elif allow_geometric_probe:
+		# No explicit verified/unverified verdict: probe real downward bearing geometry
+		# (note: bare max_gap_m=0.0 without bearing_verified is NEVER blindly trusted!)
+		var geo: Dictionary = _probe_entry_support_geometric(ei)
+		final_state = int(geo["support_state_id"])
+		final_gap = geo["max_gap_m"]
+		final_src = str(geo["bearing_source"])
+	else:
+		final_state = SUPPORT_UNVERIFIED
+		final_gap = null
+		final_src = "unverified_no_probe"
+
+	entry["resolved_support_state"] = final_state
+	entry["resolved_support_gap_m"] = final_gap
+	entry["resolved_bearing_source"] = final_src
+	return {
+		"support_state_id": final_state,
+		"support_state": support_state_name(final_state),
+		"max_gap_m": final_gap,
+		"gap_status": _gap_status_for_state(final_state),
+		"bearing_source": final_src,
+	}
+
+
+func _probe_entry_support_geometric(ei: int) -> Dictionary:
+	var entry: Dictionary = _entries[ei]
+	var baabb: AABB = entry["building_aabb"] as AABB
+	if baabb.size.x < 1e-4 or baabb.size.z < 1e-4:
+		return {"support_state_id": SUPPORT_UNVERIFIED, "max_gap_m": null, "bearing_source": "none"}
+
+	var base_y: float = baabb.position.y
+	var probe_start_y: float = clampf(base_y + 0.35, base_y + 0.10, maxf(base_y + 0.15, baabb.end.y - 0.05))
+	var max_ray_t: float = 32.0
+	var down_dir := Vector3(0.0, -1.0, 0.0)
+
+	# Build 5 footprint sample XZ points (center + 4 inset corners in local OBB if single-part)
+	var sample_xz: Array[Vector2] = []
+	if not bool(entry["is_multi_part_building"]):
+		var laabb: AABB = entry["local_aabb"] as AABB
+		var wxf: Transform3D = entry["world_xform"] as Transform3D
+		var lx0: float = laabb.position.x + laabb.size.x * 0.15
+		var lx1: float = laabb.end.x - laabb.size.x * 0.15
+		var lz0: float = laabb.position.z + laabb.size.z * 0.15
+		var lz1: float = laabb.end.z - laabb.size.z * 0.15
+		var lcx: float = (laabb.position.x + laabb.end.x) * 0.5
+		var lcz: float = (laabb.position.z + laabb.end.z) * 0.5
+		var ly: float = laabb.position.y
+		var lpts: Array[Vector3] = [
+			Vector3(lcx, ly, lcz),
+			Vector3(lx0, ly, lz0),
+			Vector3(lx1, ly, lz0),
+			Vector3(lx0, ly, lz1),
+			Vector3(lx1, ly, lz1),
+		]
+		for lp: Vector3 in lpts:
+			var wp: Vector3 = wxf * lp
+			sample_xz.append(Vector2(wp.x, wp.z))
+	else:
+		var cx: float = baabb.position.x + baabb.size.x * 0.5
+		var cz: float = baabb.position.z + baabb.size.z * 0.5
+		var dx: float = baabb.size.x * 0.35
+		var dz: float = baabb.size.z * 0.35
+		sample_xz = [
+			Vector2(cx, cz),
+			Vector2(cx - dx, cz - dz),
+			Vector2(cx + dx, cz - dz),
+			Vector2(cx - dx, cz + dz),
+			Vector2(cx + dx, cz + dz),
+		]
+
+	# Build lazy O(1) 2D XZ spatial index over valid bearing surfaces (uses 2D subgrid for continuous meshes!)
+	_ensure_bearing_index()
+	var self_inst: int = int(entry["instance_id"])
+	var self_gkey: String = str(entry["building_group_key"])
+	var self_bid: String = str(entry["building_id"])
+	var self_is_plinth: bool = bool(entry.get("is_plinth", false))
+	var inv32: float = 1.0 / 32.0
+
+	var hits: int = 0
+	var misses: int = 0
+	var max_gap: float = 0.0
+	var primary_src: String = ""
+	var worst_src: String = ""
+
+	for pt2: Vector2 in sample_xz:
+		var orig := Vector3(pt2.x, probe_start_y, pt2.y)
+		var best_t: float = max_ray_t
+		var best_ci: int = -1
+
+		# A. Continuous bearing meshes (O(1) single-cell vertical lookup in 2D triangle subgrid)
+		for cgrid: Dictionary in _bearing_continuous:
+			var ci: int = int(cgrid["entry_idx"])
+			if ci == ei:
+				continue
+			var caabb: AABB = cgrid["world_aabb"] as AABB
+			if pt2.x < caabb.position.x - 1e-4 or pt2.x > caabb.end.x + 1e-4 or pt2.y < caabb.position.z - 1e-4 or pt2.y > caabb.end.z + 1e-4:
+				continue
+			if caabb.position.y > probe_start_y + 0.05:
+				continue
+			var ce: Dictionary = _entries[ci]
+			if int(ce["instance_id"]) == self_inst:
+				continue
+			var ht_c: float = _raycast_tri_grid_2d_with_tri(orig, down_dir, 0.0, best_t, best_t, cgrid, ce["tris"] as PackedVector3Array)
+			if ht_c < best_t:
+				best_t = ht_c
+				best_ci = ci
+
+		# B. Discrete bearing entries in this 32m XZ cell (TerrainChunk_*, plinths, arcades)
+		var ck: int = _cell_key(int(floor(pt2.x * inv32)), int(floor(pt2.y * inv32)))
+		if _bearing_discrete_grid.has(ck):
+			var bucket: PackedInt32Array = _bearing_discrete_grid[ck] as PackedInt32Array
+			for bi: int in range(bucket.size()):
+				var ci: int = bucket[bi]
+				if ci == ei:
+					continue
+				var ce: Dictionary = _entries[ci]
+				if int(ce["instance_id"]) == self_inst and not bool(ce["is_multimesh_inst"]):
+					continue
+				if not self_gkey.is_empty() and str(ce["building_group_key"]) == self_gkey:
+					continue
+				if not self_bid.is_empty() and str(ce["building_id"]) == self_bid and (not bool(ce.get("is_plinth", false)) or self_is_plinth):
+					continue
+				var caabb: AABB = ce["world_aabb"] as AABB
+				if pt2.x < caabb.position.x - 1e-4 or pt2.x > caabb.end.x + 1e-4 or pt2.y < caabb.position.z - 1e-4 or pt2.y > caabb.end.z + 1e-4:
+					continue
+				if caabb.position.y > probe_start_y + 0.05:
+					continue
+				var ht: float = _raycast_entry_exact(orig, down_dir, 1e18, -1.0, 1e18, best_t, ce)
+				if ht < best_t:
+					best_t = ht
+					best_ci = ci
+
+		if best_ci >= 0:
+			hits += 1
+			var hit_y: float = probe_start_y - best_t
+			var gap_m: float = maxf(0.0, base_y - hit_y)
+			var hname: String = str(_entries[best_ci]["owner_name"])
+			if primary_src.is_empty():
+				primary_src = hname
+			if gap_m >= max_gap:
+				max_gap = gap_m
+				worst_src = hname
+		else:
+			misses += 1
+
+	if hits > 0 and max_gap > SUPPORT_MAX_VERIFIED_GAP_M:
+		return {
+			"support_state_id": SUPPORT_FLOATING_GAP,
+			"max_gap_m": _r3(max_gap),
+			"bearing_source": "geometric_raycast:%s" % worst_src,
+		}
+	if misses == 0 and hits == sample_xz.size():
+		return {
+			"support_state_id": SUPPORT_VERIFIED,
+			"max_gap_m": _r3(max_gap),
+			"bearing_source": "geometric_raycast:%s" % primary_src,
+		}
+	return {
+		"support_state_id": SUPPORT_UNVERIFIED,
+		"max_gap_m": null,
+		"bearing_source": "unverified_missing_bearing" if hits > 0 else "none",
+	}
+
+
+func _ensure_bearing_index() -> void:
+	if _bearing_index_ready:
+		return
+	_bearing_index_ready = true
+	_bearing_continuous.clear()
+	_bearing_discrete_grid.clear()
+	var inv32: float = 1.0 / 32.0
+
+	for ci: int in range(_entries.size()):
+		var ce: Dictionary = _entries[ci]
+		var cbk: int = int(ce["base_kind"])
+		var is_valid_bearing: bool = (
+			cbk == BASE_TERRAIN
+			or cbk == BASE_TERRAIN_ROCK
+			or cbk == BASE_TERRAIN_GRASS
+			or cbk == BASE_BLANK_SLAB
+			or cbk == BASE_ARCADE_WALL
+		)
+		if not is_valid_bearing:
+			continue
+		var caabb: AABB = ce["world_aabb"] as AABB
+		if bool(ce["is_continuous"]):
+			_ensure_entry_unpacked(ce)
+			var ctris: PackedVector3Array = ce["tris"] as PackedVector3Array
+			if ctris.is_empty():
+				continue
+			var grid: Dictionary = ce["subgrid"] as Dictionary
+			if grid.is_empty():
+				var span: float = maxf(caabb.size.x, caabb.size.z)
+				var cs: float = 192.0 if span > 2600.0 else (64.0 if span > 900.0 else 32.0)
+				grid = _build_tri_grid_2d(ctris, cs)
+				grid["entry_idx"] = ci
+				grid["world_aabb"] = caabb
+				ce["subgrid"] = grid
+			_bearing_continuous.append(grid)
+		else:
+			var cx0: int = int(floor(caabb.position.x * inv32))
+			var cx1: int = int(floor(caabb.end.x * inv32))
+			var cz0: int = int(floor(caabb.position.z * inv32))
+			var cz1: int = int(floor(caabb.end.z * inv32))
+			# Guard against malformed huge non-continuous AABBs
+			if (cx1 - cx0 + 1) * (cz1 - cz0 + 1) > 256:
+				continue
+			for cz: int in range(cz0, cz1 + 1):
+				for cx: int in range(cx0, cx1 + 1):
+					var ck: int = _cell_key(cx, cz)
+					if not _bearing_discrete_grid.has(ck):
+						_bearing_discrete_grid[ck] = PackedInt32Array([ci])
+					else:
+						var arr: PackedInt32Array = _bearing_discrete_grid[ck] as PackedInt32Array
+						arr.append(ci)
+						_bearing_discrete_grid[ck] = arr
+
+
+static func _gap_status_for_state(state_id: int) -> String:
+	match state_id:
+		SUPPORT_VERIFIED:
+			return "verified"
+		SUPPORT_FLOATING_GAP:
+			return "floating_gap"
+		SUPPORT_NOT_APPLICABLE:
+			return "not_applicable"
+		_:
+			return "unknown"
+
+
+func _build_compact_witness_summary(
+	width: int,
+	height: int,
+	px_entry_idx: PackedInt32Array,
+	px_tri_idx: PackedInt32Array,
+	px_sem_cls: PackedInt32Array,
+	px_role_cls: PackedInt32Array,
+	px_depths: PackedFloat32Array,
+	px_world_pos: PackedVector3Array,
+	recovered_mm_roof_px: int,
+	probe_support: bool
+) -> Dictionary:
+	var seen_entries: Dictionary = {}
+	var visible_buildings: Dictionary = {}
+	var visible_parcels: Dictionary = {}
+	var sample_witnesses: Dictionary = {}
+
+	var total_px: int = width * height
+	for pidx: int in range(total_px):
+		var ei: int = px_entry_idx[pidx]
+		if ei < 0:
+			continue
+		if not seen_entries.has(ei):
+			seen_entries[ei] = pidx
+		var e: Dictionary = _entries[ei]
+		var bid: String = str(e["building_id"])
+		if not bid.is_empty():
+			visible_buildings[bid] = true
+		var parc: String = str(e["parcel_id"])
+		if not parc.is_empty():
+			visible_parcels[parc] = true
+		var sname: String = semantic_class_name(px_sem_cls[pidx])
+		if not sample_witnesses.has(sname):
+			var wp: Vector3 = px_world_pos[pidx]
+			sample_witnesses[sname] = {
+				"px": pidx % width,
+				"py": pidx / width,
+				"node_id": int(e["instance_id"]),
+				"node_path": str(e["node_path"]),
+				"triangle_index": int(px_tri_idx[pidx]),
+				"world_pos": [_r3(wp.x), _r3(wp.y), _r3(wp.z)],
+				"depth_m": _r2(px_depths[pidx]),
+				"semantic_class": sname,
+				"structural_role": structural_role_name(px_role_cls[pidx]),
+				"building_id": bid,
+				"parcel_id": parc,
+				"multimesh_instance_idx": int(e["multimesh_instance_idx"]),
+			}
+
+	var verified_cnt: int = 0
+	var unverified_cnt: int = 0
+	var floating_cnt: int = 0
+	var has_measured: bool = false
+	var max_measured: float = 0.0
+	var seen_sup_keys: Dictionary = {}
+
+	for ei_v: Variant in seen_entries.keys():
+		var ei: int = int(ei_v)
+		var e: Dictionary = _entries[ei]
+		var sup_key: String = str(e["building_id"])
+		if bool(e.get("is_plinth", false)):
+			sup_key = "plinth:%d:%d" % [int(e["instance_id"]), int(e["multimesh_instance_idx"])]
+		elif sup_key.is_empty():
+			sup_key = "%d:%d" % [int(e["instance_id"]), int(e["multimesh_instance_idx"])]
+		if seen_sup_keys.has(sup_key):
+			continue
+		var sres: Dictionary = resolve_entry_support(ei, probe_support)
+		var sid: int = int(sres["support_state_id"])
+		if sid == SUPPORT_NOT_APPLICABLE:
+			continue
+		seen_sup_keys[sup_key] = true
+		match sid:
+			SUPPORT_VERIFIED:
+				verified_cnt += 1
+			SUPPORT_FLOATING_GAP:
+				floating_cnt += 1
+			_:
+				unverified_cnt += 1
+		if sres["max_gap_m"] != null:
+			var g: float = float(sres["max_gap_m"])
+			if not has_measured or g > max_measured:
+				max_measured = g
+				has_measured = true
+
+	var total_sup: int = verified_cnt + unverified_cnt + floating_cnt
+	var agg_max_gap: Variant = null
+	var gap_status: String = "no_structures"
+	if total_sup > 0:
+		if unverified_cnt > 0:
+			agg_max_gap = null
+			gap_status = "floating_and_unverified" if floating_cnt > 0 else "unknown"
+		elif floating_cnt > 0:
+			agg_max_gap = _r3(max_measured) if has_measured else null
+			gap_status = "floating_gap"
+		else:
+			agg_max_gap = _r3(max_measured) if has_measured else null
+			gap_status = "verified"
+
+	return {
+		"visible_instance_count": seen_entries.size(),
+		"visible_building_count": visible_buildings.size(),
+		"visible_parcel_count": visible_parcels.size(),
+		"multimesh_roof_pixels_recovered": recovered_mm_roof_px,
+		"verified_supported_count": verified_cnt,
+		"unverified_support_count": unverified_cnt,
+		"floating_gap_detected_count": floating_cnt,
+		"max_gap_m": agg_max_gap,
+		"max_measured_gap_m": _r3(max_measured) if has_measured else null,
+		"gap_status": gap_status,
+		"sample_witnesses": sample_witnesses,
+	}
 
 
 static func _safe_normal_basis(b: Basis) -> Basis:

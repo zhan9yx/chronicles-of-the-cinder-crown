@@ -15,6 +15,7 @@ pub mod orography;
 pub mod parcels;
 pub mod pipeline;
 pub mod retaining;
+pub mod site_contract;
 pub mod stitch;
 pub mod streets;
 pub mod surface;
@@ -22,6 +23,7 @@ pub mod types;
 pub mod watershed;
 
 pub use composition_spec::*;
+pub use site_contract::*;
 pub use types::*;
 
 /// Deterministic multi-span test fixtures (`SurfaceQuery`, `ColumnTile`, `MacroField`,
