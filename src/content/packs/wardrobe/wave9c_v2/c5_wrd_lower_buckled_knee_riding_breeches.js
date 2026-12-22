@@ -75,59 +75,62 @@ export function build(options = {}) {
   const pal = breechPalette(o);
 
   // Shorter knee-length breeches (y=24..80) clearly distinct from full-length trousers
-  const grid = new VoxelCraftGrid(52, 66, 36, { voxelSizeMeters: V_UNIT, materialKeys: B_MATS });
+  const grid = new VoxelCraftGrid(52, 66, 42, { voxelSizeMeters: V_UNIT, materialKeys: B_MATS });
   const cBuff = makeScaledPaint('silk', pal.h.buff, V_UNIT, { blendBase: 0.44 });
   const cBuffDk = makeScaledPaint('silk', pal.h.buffDk, V_UNIT, { blendBase: 0.48 });
   const cStrap = makeScaledPaint('timber', pal.h.strap, V_UNIT, { blendBase: 0.42 });
   const cBrass = makeScaledPaint('metal', pal.h.brass, V_UNIT, { blendBase: 0.25 });
 
   const cx = 26;
-  const cz = 18;
+  const cz = 21;
   const set = (x, y, z, col, m) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 50 && iy >= 2 && iy < 64 && iz >= 2 && iz < 34) grid.set(ix, iy, iz, col, m);
+    if (ix >= 2 && ix < 50 && iy >= 2 && iy < 64 && iz >= 2 && iz < 40) grid.set(ix, iy, iz, col, m);
   };
 
-  // Curved pelvis yoke with belt loops & solid closed crotch gusset (y=40..58)
-  for (let y = 40; y <= 58; y += 1) {
-    const f = (y - 40) / 18;
-    const rx = 18.6 - f * 2.2;
-    const rz = 12.6 - f * 1.2;
+  // Curved pelvis yoke with belt loops transitioning smoothly to thigh join (y=39..58)
+  for (let y = 39; y <= 58; y += 1) {
+    const f = (y - 39) / 19;
+    const swell = Math.sin(f * Math.PI) * 1.1;
+    const rx = 18.4 + swell - f * 1.4;
+    const rz = 14.2 + swell * 0.8 - f * 0.6;
     for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
       for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        const solidBridge = y <= 43 && Math.abs(dx) <= 7.0 && Math.abs(dz) <= 7.2;
-        if (solidBridge) {
-          set(x, y, z, cBuffDk(x, y, z), 1);
-          continue;
-        }
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / (rx - 2.2)) ** 2 + (dz / (rz - 2.2)) ** 2 < 1.0) continue;
         const loop = y >= 54 && Math.abs(dx) % 7 === 0;
-        set(x, y, z, loop ? cStrap(x, y, z) : cBuff(x, y, z), loop ? 2 : 1);
+        const fly = y >= 43 && y <= 55 && dz > rz - 3.2 && Math.abs(dx) <= 1.0;
+        set(x, y, z, loop ? cStrap(x, y, z) : (fly ? cBuffDk(x, y, z) : cBuff(x, y, z)), loop ? 2 : 1);
       }
     }
   }
 
-  // Ballooned riding thighs tapering sharply into twin-buckled knee cuffs (y=6..42)
+  // Ballooned riding thighs tapering sharply into twin-buckled knee cuffs (y=6..44)
   for (const sgn of [-1, 1]) {
-    const lx = cx + sgn * 9.0;
-    for (let y = 6; y <= 42; y += 1) {
-      const f = (42 - y) / 36;
-      const balloon = Math.sin(f * Math.PI * 0.72) * 2.4;
-      const rx = 9.0 + balloon - f * 4.4;
-      const rz = 9.2 + balloon * 0.7 - f * 4.1;
+    const lx = cx + sgn * 9.2;
+    for (let y = 6; y <= 44; y += 1) {
+      const f = (44 - y) / 38;
+      const balloon = Math.sin(f * Math.PI * 0.72) * 2.1;
+      const yokeBlend = y > 37 ? (y - 37) / 7 : 0;
+      const rxOuter = 9.0 + balloon - f * 4.4 + yokeBlend * 0.8;
+      const rxInner = Math.max(4.4, Math.min(7.0, 6.8 + balloon * 0.25 - f * 3.2 - yokeBlend * 0.6));
+      const rz = 9.2 + balloon * 0.65 - f * 4.1 + yokeBlend * 2.4;
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(lx - rx - 1); x <= Math.ceil(lx + rx + 1); x += 1) {
+        for (let x = Math.floor(lx - Math.max(rxOuter, rxInner) - 1); x <= Math.ceil(lx + Math.max(rxOuter, rxInner) + 1); x += 1) {
           const dx = x - lx;
           const dz = z - cz;
-          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-          if ((dx / (rx - 2.1)) ** 2 + (dz / (rz - 2.1)) ** 2 < 1.0) continue;
+          const medial = sgn * dx < 0;
+          const rxUse = medial ? rxInner : rxOuter;
+          const rOut = Math.hypot(dx / rxUse, dz / rz);
+          if (rOut > 1.0) continue;
+          if (Math.hypot(dx / Math.max(1.8, rxUse - 2.1), dz / Math.max(1.8, rz - 2.1)) < 1.0) continue;
+          if (y >= 40 && medial && Math.hypot((x - cx) / 2.2, dz / 10.0) < 1.0) continue;
           const isBuckleBand = y === 8 || y === 12;
-          const isBuckle = isBuckleBand && sgn * dx > rx * 0.55 && Math.abs(dz) <= 1.8;
+          const isBuckle = isBuckleBand && !medial && Math.abs(dx) > rxUse * 0.55 && Math.abs(dz) <= 1.8;
           if (isBuckle) set(x, y, z, cBrass(x, y, z), 3);
           else if (isBuckleBand) set(x, y, z, cStrap(x, y, z), 2);
           else set(x, y, z, cBuff(x, y, z), 1);

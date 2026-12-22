@@ -630,6 +630,170 @@ import {
 
 export const VOXEL_SIZE_METERS = _MOD_VOXEL_SIZE_METERS;
 
+function sculptGnomeShouldersAndDiadem(brush, lm, info) {
+  const { grid, isBaseBody, showHat, tunicHex, trimHex, eyeIrisHex } = info || {};
+  if (!grid) return;
+  const cx = Math.floor(grid.dimX / 2);
+  const cz = Math.floor(grid.dimZ / 2);
+  const vs = grid.voxelSizeMeters || 0.01;
+  const matSet = new Set(grid.materialKeys || []);
+  const clothMat = isBaseBody ? 'skin_living' : (matSet.has('woven_cloth') ? 'woven_cloth' : 'cloth_matte');
+  const baseCol = isBaseBody ? (info.skinToneHex ?? 0xe6c7a8) : (tunicHex ?? 0x334155);
+  const shadeCol = shadeColorHex(baseCol, 0.84);
+  const hiCol = lerpColorHex(baseCol, 0xffffff, 0.09);
+
+  // Smooth petite trapezius-to-deltoid slope (eliminates flat shoulder shelf & boxy corner step)
+  const clavY = Math.round((lm?.clavicleY ?? 0.80) / vs);
+  const shX = Math.round((lm?.arm?.shoulder?.[0] ?? 0.13) / vs);
+  const zCenter = Math.round((lm?.arm?.shoulder?.[2] ?? -0.008) / vs);
+  const scanTop = clavY + 4;
+  const scanBot = clavY - 12;
+
+  for (const sgn of [-1, 1]) {
+    for (let dx = Math.max(9, shX - 4); dx <= shX + 7; dx += 1) {
+      const ix = cx + sgn * dx;
+      if (ix < 0 || ix >= grid.dimX) continue;
+      for (let dz = -9; dz <= 8; dz += 1) {
+        const iz = cz + dz;
+        if (iz < 0 || iz >= grid.dimZ) continue;
+        // Find existing upper-shoulder column (avoid carving neck/head)
+        let topY = -1;
+        for (let y = scanTop; y >= scanBot; y -= 1) {
+          if (grid.isSolid(ix, y, iz)) { topY = y; break; }
+        }
+        if (topY < scanBot + 1 || topY > clavY + 1) continue;
+
+        // Desired monotonic anatomical shoulder curve sloping gracefully from trap to deltoid
+        const zOff = dz - zCenter;
+        const zDrop = 0.055 * zOff * zOff;
+        let targetY;
+        if (dx <= shX - 2) {
+          targetY = clavY - 0.5 - 0.25 * (dx - (shX - 4));
+        } else if (dx <= shX + 1) {
+          const d = dx - (shX - 2);
+          targetY = clavY - 1.0 - 0.58 * d - 0.14 * d * d;
+        } else {
+          const d = dx - (shX + 1);
+          targetY = clavY - 4.0 - 1.35 * d - 0.24 * d * d;
+        }
+        const maxY = Math.round(targetY - zDrop);
+
+        // Trim boxy outer upper-shoulder voxels above the smooth deltoid curve
+        if (topY > maxY) {
+          for (let y = maxY + 1; y <= topY; y += 1) {
+            // Preserve neck/head columns if any skin voxel reaches higher above clavicle
+            const packed = grid.get(ix, y, iz);
+            const mid = packed >>> 24;
+            const mkey = grid.materialKeys?.[mid - 1];
+            if (y >= clavY && (mkey === 'skin_living' || mkey === 'hair_strand') && !isBaseBody) continue;
+            if (grid.isSolid(ix, y - 1, iz) || y >= maxY + 1) {
+              grid.clear(ix, y, iz);
+            }
+          }
+        } else if (topY < maxY && dx >= shX - 3 && dx <= shX && Math.abs(zOff) <= 4 && topY >= clavY - 6) {
+          // Gently round inner trapezius hollow to avoid stepped neck-to-shoulder shelf
+          const sample = grid.get(ix, topY, iz) & 0xffffff;
+          const fillCol = sample ? lerpColorHex(sample, baseCol, 0.25) : ((dx + dz) % 3 === 0 ? hiCol : baseCol);
+          for (let y = topY + 1; y <= maxY; y += 1) {
+            if (!grid.isSolid(ix, y, iz)) {
+              grid.set(ix, y, iz, y === maxY ? shadeCol : fillCol, clothMat);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Sculpt unmistakable brass/clockwork brow diadem seated flush on forehead/temples
+  if (!isBaseBody && showHat) {
+    const brassCol = trimHex ?? 0xd99226;
+    const brassLit = lerpColorHex(brassCol, 0xfef08a, 0.34);
+    const bronzeDark = shadeColorHex(brassCol, 0.56);
+    const gemCore = eyeIrisHex ?? 0x38bdf8;
+    const gemGlint = lerpColorHex(gemCore, 0xe0f2fe, 0.62);
+    const brassMat = matSet.has('brass_metal') ? 'brass_metal' : 'metal_brass';
+    const gemMat = matSet.has('glaze_gem') ? 'glaze_gem' : 'eye_cornea';
+
+    const headH = Math.max(0.18, (lm?.headCrownY ?? 1.064) - (lm?.chinY ?? 0.856));
+    const browY = Math.round(((lm?.chinY ?? 0.856) + headH * 0.74) / vs);
+
+    // Find front forehead/hair surface Z per X column across the brow line
+    const findFrontZ = (dx, y) => {
+      const ix = cx + dx;
+      for (let z = grid.dimZ - 2; z >= cz; z -= 1) {
+        if (grid.isSolid(ix, y, z)) return z;
+      }
+      return cz + 10;
+    };
+
+    // Beveled brass brow arch with raised center peak hugging the forehead curve
+    for (let dx = -10; dx <= 10; dx += 1) {
+      const ax = Math.abs(dx);
+      const surfZ = findFrontZ(dx, browY);
+      const proudZ = surfZ + (ax <= 5 ? 1 : 0);
+      const col = ax % 4 === 0 ? bronzeDark : (ax <= 2 ? brassLit : brassCol);
+      grid.set(cx + dx, browY, proudZ, col, brassMat);
+      grid.set(cx + dx, browY + 1, proudZ, ax <= 4 ? brassLit : brassCol, brassMat);
+      // Anchor flush to inner surface so zero gaps / floating voxels
+      for (let z = surfZ; z < proudZ; z += 1) {
+        grid.set(cx + dx, browY, z, brassCol, brassMat);
+        grid.set(cx + dx, browY + 1, z, brassCol, brassMat);
+      }
+      // Subtle filigree crown wing step flanking the center crest
+      if (ax >= 3 && ax <= 6) {
+        const wingZ = findFrontZ(dx, browY + 2);
+        const targetZ = Math.max(wingZ, proudZ - (ax >= 5 ? 1 : 0));
+        grid.set(cx + dx, browY + 2, targetZ, ax === 3 || ax === 5 ? brassLit : bronzeDark, brassMat);
+        for (let z = wingZ; z < targetZ; z += 1) {
+          grid.set(cx + dx, browY + 2, z, brassCol, brassMat);
+        }
+      }
+    }
+
+    // Center raised clockwork crest + luminous cyan aether-lens setting
+    const midZ = findFrontZ(0, browY + 1) + 1;
+    for (let dy = 0; dy <= 3; dy += 1) {
+      const halfW = dy === 0 ? 3 : dy === 1 ? 3 : dy === 2 ? 2 : 1;
+      for (let dx = -halfW; dx <= halfW; dx += 1) {
+        const isGem = Math.abs(dx) <= 1 && (dy === 1 || dy === 2);
+        const isGlint = dx === 0 && dy === 2;
+        const c = isGlint ? gemGlint : isGem ? gemCore : (dy === 3 || Math.abs(dx) === halfW ? brassLit : bronzeDark);
+        const m = isGem ? gemMat : brassMat;
+        grid.set(cx + dx, browY + dy, midZ, c, m);
+        if (!grid.isSolid(cx + dx, browY + dy, midZ - 1)) {
+          grid.set(cx + dx, browY + dy, midZ - 1, brassCol, brassMat);
+        }
+      }
+    }
+    // Single-voxel finial tip on the crest peak
+    grid.set(cx, browY + 4, midZ - 1, brassLit, brassMat);
+
+    // Temple clockwork gear medallions (left & right sides, firmly anchored to head/band)
+    for (const sgn of [-1, 1]) {
+      let sideX = cx + sgn * 10;
+      for (let x = sgn > 0 ? grid.dimX - 2 : 1; sgn > 0 ? x >= cx : x <= cx; x -= sgn) {
+        if (grid.isSolid(x, browY + 1, cz + 1)) { sideX = x; break; }
+      }
+      const gearX = sideX + sgn;
+      const gearZ = cz + 2;
+      const gearY = browY + 1;
+      // Solid mounting stud into head
+      grid.set(sideX, gearY, gearZ, bronzeDark, brassMat);
+      grid.set(gearX, gearY, gearZ, bronzeDark, brassMat);
+      // 4 cardinal cog teeth + 4 diagonal rim voxels
+      for (const [dy, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        grid.set(gearX, gearY + dy, gearZ + dz, brassLit, brassMat);
+        if (!grid.isSolid(sideX, gearY + dy, gearZ + dz)) {
+          grid.set(sideX, gearY + dy, gearZ + dz, brassCol, brassMat);
+        }
+      }
+      for (const [dy, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        grid.set(gearX, gearY + dy, gearZ + dz, brassCol, brassMat);
+      }
+    }
+  }
+}
+
 const _MOD_RACE_SPEC = Object.freeze({
   assetId: 'c2_rc_race_clockwork_rock_gnome',
   shortId: 'clockwork_rock_gnome',
@@ -638,7 +802,7 @@ const _MOD_RACE_SPEC = Object.freeze({
   hasCrownHeadwear: true,
   extraHeadroomM: 0.34,
   speciesTaxonomy: SPECIES_TAXONOMY,
-  sculptSpeciesParts: null,
+  sculptSpeciesParts: sculptGnomeShouldersAndDiadem,
   defaults: Object.freeze({
     buildId: 'petite',
     facePresetId: 'steppe_heroic_01',

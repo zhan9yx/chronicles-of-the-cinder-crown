@@ -170,7 +170,7 @@ export const spec = Object.freeze({
 });
 
 // Mirror Z authoring coordinates onto +Z front so the open arched forge hearth faces the hero view.
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'matte_voxel') {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone_ashlar') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -194,7 +194,7 @@ function coarsePaint(kind, base, step = 6) {
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
 }
 
-function addBeam(g, p0, p1, r, color, mat = 'matte_voxel') {
+function addBeam(g, p0, p1, r, color, mat = 'timber_oak') {
   const [x0, y0, z0] = p0;
   const [x1, y1, z1] = p1;
   const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
@@ -328,7 +328,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         clampBox(g, x, 37, z, x, topY, z, P.emberBright, 'emissive_glow');
       } else if (blastDist <= 15.5) {
         const isEmber = (x * 3 + z * 5) % 5 !== 0;
-        clampBox(g, x, 37, z, x, topY, z, isEmber ? P.emberDeep : P.coalBlack, isEmber ? 'emissive_lamp' : 'matte_voxel');
+        clampBox(g, x, 37, z, x, topY, z, isEmber ? P.emberDeep : P.coalBlack, isEmber ? 'emissive_lamp' : 'coal_ember');
       } else {
         clampBox(g, x, 37, z, x, topY, z, (x + z) % 4 === 0 ? P.coalGloss : P.coalBlack);
       }
@@ -386,7 +386,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const cz1 = 72 + pad;
     const isIronBand = y === 104 || y === 114 || y === 124;
     const col = isIronBand ? P.ironDark : y >= 121 ? P.basaltLight : P.firebrick;
-    const mat = isIronBand ? 'forged_metal' : 'matte_voxel';
+    const mat = isIronBand ? 'forged_metal' : 'leather_dark';
     clampBox(g, cx0, y, cz0, cx1, y, cz1, col, mat);
   }
 

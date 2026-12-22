@@ -18,7 +18,7 @@ export const PACK_ID = 'pack_c2_races_classes_builds';
 const _LEGACY_VOXEL_SIZE_METERS = 0.010;
 
 const MATERIAL_KEYS = Object.freeze([
-  'matte_voxel',
+  'dark_socket',
   'cloth_primary',
   'cloth_secondary',
   'cloth_trim',
@@ -361,7 +361,7 @@ function sculptDwarfHeadAndBeard(grid, open01 = 1.0) {
 
     for (let dy = -1; dy <= 2; dy += 1) {
       for (let dx = -1; dx <= 4; dx += 1) {
-        grid.set(x0 + dx, EYE_Y + dy, corneaZ - 1, 0x10131a, 'matte_voxel');
+        grid.set(x0 + dx, EYE_Y + dy, corneaZ - 1, 0x10131a, 'dark_socket');
       }
     }
     for (let iy = 0; iy < 2; iy += 1) {
@@ -591,6 +591,74 @@ import {
 
 export const VOXEL_SIZE_METERS = _MOD_VOXEL_SIZE_METERS;
 
+function sculptDwarfShoulders(brush, lm, info) {
+  const { grid, isBaseBody, tunicHex } = info || {};
+  if (!grid) return;
+  const cx = Math.floor(grid.dimX / 2);
+  const cz = Math.floor(grid.dimZ / 2);
+  const vs = grid.voxelSizeMeters || 0.01;
+  const matSet = new Set(grid.materialKeys || []);
+  const clothMat = isBaseBody ? 'skin_living' : (matSet.has('woven_cloth') ? 'woven_cloth' : 'cloth_primary');
+  const baseCol = isBaseBody ? (info.skinToneHex ?? 0xd9b08c) : (tunicHex ?? 0x475569);
+  const shadeCol = shadeColorHex(baseCol, 0.85);
+  const hiCol = lerpColorHex(baseCol, 0xffffff, 0.08);
+
+  // Sculpt broad, strong, natural mountain-dwarf trapezius-to-deltoid slopes
+  // (removes bulbous protruding outer shoulder knobs & fills inner clavicle dip)
+  const clavY = Math.round((lm?.clavicleY ?? 1.08) / vs);
+  const shX = Math.round((lm?.arm?.shoulder?.[0] ?? 0.255) / vs);
+  const zCenter = Math.round((lm?.arm?.shoulder?.[2] ?? -0.013) / vs);
+  const scanTop = clavY + 4;
+  const scanBot = clavY - 18;
+
+  for (const sgn of [-1, 1]) {
+    for (let dx = 12; dx <= shX + 7; dx += 1) {
+      const ix = cx + sgn * dx;
+      if (ix < 0 || ix >= grid.dimX) continue;
+      for (let dz = -10; dz <= 10; dz += 1) {
+        const iz = cz + dz;
+        if (iz < 0 || iz >= grid.dimZ) continue;
+        let topY = -1;
+        for (let y = scanTop; y >= scanBot; y -= 1) {
+          if (grid.isSolid(ix, y, iz)) { topY = y; break; }
+        }
+        if (topY < scanBot + 1 || topY > clavY + 1) continue;
+
+        const zOff = dz - zCenter;
+        const zDrop = 0.045 * zOff * zOff;
+        // Continuous monotonic curve: trap (12:106.5) -> clavicle (21:104.2) -> rounded deltoid (26:102 -> 30:97)
+        let targetY;
+        if (dx <= 21) {
+          targetY = (clavY - 1.5) - 0.26 * (dx - 12);
+        } else {
+          const d = dx - 21;
+          targetY = (clavY - 3.84) - 0.34 * d - 0.068 * d * d;
+        }
+        const maxY = Math.round(targetY - zDrop);
+
+        if (topY > maxY) {
+          for (let y = maxY + 1; y <= topY; y += 1) {
+            const packed = grid.get(ix, y, iz);
+            const mid = packed >>> 24;
+            const mkey = grid.materialKeys?.[mid - 1];
+            if (y >= clavY && (mkey === 'skin_living' || mkey === 'hair_strand') && !isBaseBody) continue;
+            grid.clear(ix, y, iz);
+          }
+        } else if (topY < maxY && dx >= 13 && dx <= 24 && Math.abs(zOff) <= 5 && topY >= clavY - 8) {
+          // Smoothly blend the clavicle-to-deltoid saddle with surrounding tunic shading
+          const sample = grid.get(ix, topY, iz) & 0xffffff;
+          const fillCol = sample ? lerpColorHex(sample, baseCol, 0.22) : ((dx + dz) % 3 === 0 ? hiCol : baseCol);
+          for (let y = topY + 1; y <= maxY; y += 1) {
+            if (!grid.isSolid(ix, y, iz)) {
+              grid.set(ix, y, iz, y === maxY ? shadeCol : fillCol, clothMat);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 const _MOD_RACE_SPEC = Object.freeze({
   assetId: 'c2_rc_race_copperanvil_shield_dwarf',
   shortId: 'copperanvil_shield_dwarf',
@@ -599,7 +667,7 @@ const _MOD_RACE_SPEC = Object.freeze({
   hasCrownHeadwear: false,
   extraHeadroomM: 0.34,
   speciesTaxonomy: SPECIES_TAXONOMY,
-  sculptSpeciesParts: null,
+  sculptSpeciesParts: sculptDwarfShoulders,
   defaults: Object.freeze({
     buildId: 'stout',
     facePresetId: 'steppe_heroic_01',

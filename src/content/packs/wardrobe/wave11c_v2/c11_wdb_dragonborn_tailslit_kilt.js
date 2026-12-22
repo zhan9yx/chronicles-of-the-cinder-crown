@@ -59,19 +59,19 @@ export function build(options = {}) {
     metal: hexNumberToString(bronze),
     leather: hexNumberToString(hide),
   };
-  const g = new VoxelCraftGrid(44, 42, 36, { voxelSizeMeters: U, materialKeys: MATS });
+  const g = new VoxelCraftGrid(48, 42, 40, { voxelSizeMeters: U, materialKeys: MATS });
   const cHide = makeScaledPaint('timber', hide, U, { blendBase: 0.44 });
   const cScale = makeScaledPaint('scale', scale, U, { blendBase: 0.36 });
   const cBronze = makeScaledPaint('metal', bronze, U, { blendBase: 0.24 });
 
-  const cx = 22;
-  const cz = 18;
+  const cx = 24;
+  const cz = 20;
   for (let y = 4; y <= 38; y += 1) {
     const f = (38 - y) / 34;
-    const rx = 15.2 + f * 3.8;
-    const rz = 11.8 + f * 3.0;
-    for (let z = 3; z <= 33; z += 1) {
-      for (let x = 2; x <= 42; x += 1) {
+    const rx = 16.4 + f * 4.0;
+    const rz = 13.6 + f * 3.2;
+    for (let z = 2; z <= 38; z += 1) {
+      for (let x = 2; x <= 46; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
         const out = (dx / rx) ** 2 + (dz / rz) ** 2;

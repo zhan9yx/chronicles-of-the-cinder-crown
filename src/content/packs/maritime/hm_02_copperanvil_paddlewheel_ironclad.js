@@ -391,6 +391,48 @@ function buildIroncladSegment(segName, zCenterM, options = {}) {
       g.box(px + 4, 79, 68, px + 14, 86, 92, copper, 'brass');
       g.clearBox(px + 6, 79, 70, px + 12, 84, 90);
       g.box(px, 65, 52, px + 18, 66, 108, brass, 'brass');
+      // Wave-18C: proud exterior riveted bronze/brass paddlewheel clearly protruding outside housing
+      const wX0 = side < 0 ? 0 : SEG_X - 7;
+      const wX1 = side < 0 ? 6 : SEG_X - 1;
+      const wOuterX = side < 0 ? 0 : SEG_X - 1;
+      const wAxleX0 = side < 0 ? 1 : SEG_X - 10;
+      const wAxleX1 = side < 0 ? 9 : SEG_X - 2;
+      const wCY = 34;
+      const wCZ = 80;
+      // Open outer housing lower arch so the wheel silhouette reads cleanly from side & 3/4 views
+      g.clearBox(side < 0 ? 3 : SEG_X - 8, 24, 62, side < 0 ? 6 : SEG_X - 4, 54, 98);
+      // Heavy bronze hub & axle protruding beyond the armored sponson
+      g.box(wAxleX0, wCY - 4, wCZ - 4, wAxleX1, wCY + 4, wCZ + 4, brass, 'brass');
+      g.box(wOuterX, wCY - 2, wCZ - 2, wOuterX, wCY + 2, wCZ + 2, copper, 'brass');
+      // Twin concentric outer rim rings + 8 radial brass spokes + broad riveted paddle blades
+      const rimR = 17;
+      for (let i = 0; i < 48; i++) {
+        const ang = (i / 48) * Math.PI * 2;
+        const ry = Math.round(wCY + Math.sin(ang) * rimR);
+        const rz = Math.round(wCZ + Math.cos(ang) * rimR);
+        if (ry >= 4 && ry < SEG_Y - 2 && rz >= 50 && rz < 110) {
+          g.box(wX0 + 1, ry - 1, rz - 1, wX1 - 1, ry + 1, rz + 1, copper, 'brass');
+        }
+      }
+      for (let s = 0; s < 8; s++) {
+        const ang = (s / 8) * Math.PI * 2;
+        const sinA = Math.sin(ang);
+        const cosA = Math.cos(ang);
+        for (let r = 4; r <= 18; r++) {
+          const sy = Math.round(wCY + sinA * r);
+          const sz = Math.round(wCZ + cosA * r);
+          if (sy >= 4 && sy < SEG_Y - 2 && sz >= 48 && sz < 112) {
+            g.box(wX0 + 1, sy, sz, wX1 - 1, sy, sz, brass, 'brass');
+          }
+        }
+        // Broad proud paddle blade seated across the full exterior wheel width
+        const by = Math.round(wCY + sinA * 19);
+        const bz = Math.round(wCZ + cosA * 19);
+        if (by >= 4 && by < SEG_Y - 2 && bz >= 46 && bz < 114) {
+          g.box(wX0, by - 2, bz - 2, wX1, by + 2, bz + 2, copper, 'brass');
+          g.box(wOuterX, by - 1, bz - 1, wOuterX, by + 1, bz + 1, brass, 'brass');
+        }
+      }
     }
     // Copper-banded boiler drum (hollowed core) & tall hollow ringed iron funnel smokestack (y = 59..124)
     g.box(cx - 14, 59, 36, cx + 14, 78, 72, ironDark, 'iron');

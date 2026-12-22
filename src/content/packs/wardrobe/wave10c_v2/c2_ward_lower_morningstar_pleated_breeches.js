@@ -64,47 +64,54 @@ export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
   const lod = o.lod === 1 ? 1 : 0;
   const pal = breechPalette(o);
-  const g = new VoxelCraftGrid(42, 62, 34, { voxelSizeMeters: VS, materialKeys: MATS });
+  const g = new VoxelCraftGrid(46, 62, 42, { voxelSizeMeters: VS, materialKeys: MATS });
   const cNavy = makeScaledPaint('silk', pal.c.navy, VS, { blendBase: 0.42 });
   const cPleat = makeScaledPaint('silk', pal.c.pleat, VS, { blendBase: 0.48 });
   const cBelt = makeScaledPaint('timber', pal.c.belt, VS, { blendBase: 0.42 });
   const cGold = makeScaledPaint('metal', pal.c.gold, VS, { blendBase: 0.22 });
 
-  const cx = 21;
-  const cz = 17;
-  // Tailored waist & flared hip seat with closed crotch gusset (y=40..59)
-  for (let y = 40; y <= 59; y += 1) {
-    const u = (59 - y) / 19;
-    const rx = 14.5 + Math.sin(u * Math.PI) * 3.8;
-    const rz = 11.4 + Math.sin(u * Math.PI) * 1.6;
-    for (let z = 3; z <= 31; z += 1) {
-      for (let x = 2; x <= 40; x += 1) {
+  const cx = 23;
+  const cz = 21;
+  // Tailored waist & flared hip seat smoothly tapering into riding thighs (y=38..59)
+  for (let y = 38; y <= 59; y += 1) {
+    const u = (59 - y) / 21;
+    const lowBlend = y < 44 ? (44 - y) / 6 : 0;
+    const rx = 16.0 + Math.sin(u * Math.PI) * 3.8 - lowBlend * 1.0;
+    const rz = 14.0 + Math.sin(u * Math.PI) * 1.7 - lowBlend * 1.2;
+    for (let z = 2; z <= 40; z += 1) {
+      for (let x = 2; x <= 44; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if (y > 44 && (dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
+        if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
         const isWaist = y >= 56;
         const isPleat = Math.abs(dx) % 4 === 0 && !isWaist;
         g.set(x, y, z, isWaist ? cBelt(x, y, z) : (isPleat ? cPleat(x, y, z) : cNavy(x, y, z)), isWaist ? 2 : 1);
       }
     }
   }
-  // Tapered riding breech legs stopping below knee with brass-buckled leather garters (y=12..41)
+  // Tapered riding breech legs with smooth curved Y-bifurcation & brass-buckled knee garters (y=12..44)
   for (const s of [-1, 1]) {
-    const lx = cx + s * 8.4;
-    for (let y = 12; y <= 41; y += 1) {
-      const t = (y - 12) / 29;
-      const rx = 5.4 + Math.pow(t, 0.85) * 3.0;
-      const rz = 5.6 + Math.pow(t, 0.85) * 2.2;
+    const lx = cx + s * 8.6;
+    for (let y = 12; y <= 44; y += 1) {
+      const t = Math.min(1, (y - 12) / 30);
+      const seatJoin = y > 36 ? (y - 36) / 8 : 0;
+      const rxOuter = 5.4 + Math.pow(t, 0.85) * 3.0 + seatJoin * 0.9;
+      const rxInner = Math.max(4.4, 4.9 + Math.pow(t, 0.85) * 1.8 - seatJoin * 0.4);
+      const rz = 5.6 + Math.pow(t, 0.85) * 2.4 + seatJoin * 3.0;
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(lx - rx - 1); x <= Math.ceil(lx + rx + 1); x += 1) {
+        for (let x = Math.floor(lx - Math.max(rxOuter, rxInner) - 1); x <= Math.ceil(lx + Math.max(rxOuter, rxInner) + 1); x += 1) {
           const dx = x - lx;
           const dz = z - cz;
-          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-          if ((dx / (rx - 2.0)) ** 2 + (dz / (rz - 2.0)) ** 2 < 1.0) continue;
-          const isStripe = s * dx > rx - 2.0 && Math.abs(dz) <= 1.2;
+          const medial = s * dx < 0;
+          const rxUse = medial ? rxInner : rxOuter;
+          if (Math.hypot(dx / rxUse, dz / rz) > 1.0) continue;
+          if (Math.hypot(dx / Math.max(1.8, rxUse - 2.0), dz / Math.max(1.8, rz - 2.0)) < 1.0) continue;
+          if (y >= 40 && medial && Math.hypot((x - cx) / 2.2, dz / 10.0) < 1.0) continue;
+          if (x < 1 || x >= 45 || z < 1 || z >= 41) continue;
+          const isStripe = !medial && Math.abs(dx) > rxUse - 2.0 && Math.abs(dz) <= 1.2;
           const isGarter = y >= 13 && y <= 15;
-          const isBuckle = isGarter && s * dx > rx - 2.2 && Math.abs(dz) <= 1.4;
+          const isBuckle = isGarter && !medial && Math.abs(dx) > rxUse - 2.2 && Math.abs(dz) <= 1.4;
           g.set(x, y, z, isBuckle || isStripe ? cGold(x, y, z) : (isGarter ? cBelt(x, y, z) : cNavy(x, y, z)), isBuckle || isStripe ? 3 : isGarter ? 2 : 1);
         }
       }

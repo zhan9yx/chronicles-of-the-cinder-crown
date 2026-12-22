@@ -408,10 +408,19 @@ function buildSegment(segmentName, zStartGlobal, lodLevel, ctx, offset) {
     voxelSizeMeters: VS,
     materialKeys: ['timber', 'iron', 'brass', 'fabric'],
   });
-  const oakLight = paint('timber', 0x8f6239);
-  const oakDark = paint('timber', 0x4b321d);
+  const oakLightRaw = paint('timber', 0x8f6239);
+  const oakDarkRaw = paint('timber', 0x4b321d);
+  // Longitudinal plank-aligned timber grain along Z (authentic long deck/hull planks + clean greedy merges)
+  const oakLight = (x, y, z) => oakLightRaw(x, y, (z >> 3) << 3);
+  const oakDark = (x, y, z) => oakDarkRaw(x, y, (z >> 3) << 3);
+  const oakHullLight = (x, y, z) => oakLightRaw(x, y, (z >> 2) << 2);
+  const oakHullDark = (x, y, z) => oakDarkRaw(x, y, (z >> 2) << 2);
+  // Solid base timber strictly for hidden interior core / unseen deck undersides
+  const oakCoreDark = 0x462e1b;
+  const oakCoreMid = 0x6f4b2c;
   const ironDark = paint('metal', 0x3b3f46);
   const brass = paint('metal', 0xcba14a);
+  const ironBand = (x, y, z) => ironDark(x, y, (z >> 3) << 3);
 
   for (let lz = 0; lz < SEG_Z; lz++) {
     const gz = zStartGlobal + lz;
@@ -423,52 +432,62 @@ function buildSegment(segmentName, zStartGlobal, lodLevel, ctx, offset) {
     const isForeCastle = gz > 528;
     const gunwaleY = isSternCastle ? QDECK_Y + 18 : isForeCastle ? DECK_Y + 34 : DECK_Y + 16;
 
-    // Deep oak keel & flat bottom shell
-    g.box(CX - 3, botY, lz, CX + 3, botY + 4, lz, oakDark, 'timber');
-    g.box(CX - Math.max(4, halfBeam - 6), botY + 2, lz, CX + Math.max(4, halfBeam - 6), botY + 5, lz, oakDark, 'timber');
+    // Deep oak keel & flat bottom shell (unseen interior core solid, painted outer faces)
+    g.box(CX - 3, botY, lz, CX + 3, botY + 4, lz, oakCoreDark, 'timber');
+    g.box(CX - Math.max(4, halfBeam - 6), botY + 2, lz, CX + Math.max(4, halfBeam - 6), botY + 5, lz, oakCoreDark, 'timber');
 
     // Solid closed bow stempost & solid closed aft stern transom (zero open holes or split prow!)
     const isSternTransom = segmentName === 'stern' && lz <= 4;
     const isBowStem = segmentName === 'bow' && (lz >= SEG_Z - 8 || halfBeam <= 10);
     if (isBowStem) {
-      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, oakDark, 'timber');
+      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, oakHullDark, 'timber');
       continue;
     }
     if (isSternTransom) {
-      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, oakDark, 'timber');
+      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, oakHullDark, 'timber');
       g.box(CX - Math.max(4, halfBeam - 6), QDECK_Y + 2, lz, CX + Math.max(4, halfBeam - 6), QDECK_Y + 14, lz, brass, 'brass');
       continue;
     }
 
-    // Dry hollow hull sides (clinker/carvel planked with dark iron wales)
-    const wallMat = (lz % 16 < 2) ? oakDark : oakLight;
-    g.box(CX - halfBeam, botY + 2, lz, CX - Math.max(3, halfBeam - 4), gunwaleY, lz, wallMat, 'timber');
-    g.box(CX + Math.max(3, halfBeam - 4), botY + 2, lz, CX + halfBeam, gunwaleY, lz, wallMat, 'timber');
-    // Iron strake wales along waterline
-    g.box(CX - halfBeam, 34, lz, CX - halfBeam, 38, lz, ironDark, 'iron');
-    g.box(CX + halfBeam, 34, lz, CX + halfBeam, 38, lz, ironDark, 'iron');
+    // Dry hollow hull sides: inner structural backing solid + crisp painted exterior planking
+    const wallMat = (lz % 16 < 2) ? oakHullDark : oakHullLight;
+    const wallCore = (lz % 16 < 2) ? oakCoreDark : oakCoreMid;
+    g.box(CX - halfBeam, botY + 2, lz, CX - Math.max(3, halfBeam - 4), gunwaleY, lz, wallCore, 'timber');
+    g.box(CX + Math.max(3, halfBeam - 4), botY + 2, lz, CX + halfBeam, gunwaleY, lz, wallCore, 'timber');
+    // Outer painted hull strakes (100% preserved wood-plank texture on visible exterior!)
+    g.box(CX - halfBeam, botY + 2, lz, CX - halfBeam, gunwaleY, lz, wallMat, 'timber');
+    g.box(CX + halfBeam, botY + 2, lz, CX + halfBeam, gunwaleY, lz, wallMat, 'timber');
+    // Iron strake wales along waterline (plank-aligned metal grain)
+    g.box(CX - halfBeam, 34, lz, CX - halfBeam, 38, lz, ironBand, 'iron');
+    g.box(CX + halfBeam, 34, lz, CX + halfBeam, 38, lz, ironBand, 'iron');
 
-    // Lower cargo hold floor
+    // Lower cargo hold floor (unseen underside solid, planked painted top surface)
     if (halfBeam > 18) {
-      g.box(CX - (halfBeam - 4), HOLD_Y - 2, lz, CX + (halfBeam - 4), HOLD_Y, lz, oakLight, 'timber');
+      g.box(CX - (halfBeam - 4), HOLD_Y - 2, lz, CX + (halfBeam - 4), HOLD_Y - 1, lz, oakCoreMid, 'timber');
+      g.box(CX - (halfBeam - 4), HOLD_Y, lz, CX + (halfBeam - 4), HOLD_Y, lz, oakLight, 'timber');
     }
-    // Main weather deck (leave central hatch open on midship)
+    // Main weather deck (leave central hatch open on midship; painted top planks, solid underside)
     if (halfBeam > 14) {
       const hatchOpen = segmentName === 'mid' && lz > 92 && lz < 132;
       if (!hatchOpen) {
-        g.box(CX - (halfBeam - 4), DECK_Y - 2, lz, CX + (halfBeam - 4), DECK_Y, lz, oakLight, 'timber');
+        g.box(CX - (halfBeam - 4), DECK_Y - 2, lz, CX + (halfBeam - 4), DECK_Y - 1, lz, oakCoreMid, 'timber');
+        g.box(CX - (halfBeam - 4), DECK_Y, lz, CX + (halfBeam - 4), DECK_Y, lz, oakLight, 'timber');
       } else {
-        g.box(CX - (halfBeam - 4), DECK_Y - 2, lz, CX - 14, DECK_Y, lz, oakLight, 'timber');
-        g.box(CX + 14, DECK_Y - 2, lz, CX + (halfBeam - 4), DECK_Y, lz, oakLight, 'timber');
+        g.box(CX - (halfBeam - 4), DECK_Y - 2, lz, CX - 14, DECK_Y - 1, lz, oakCoreMid, 'timber');
+        g.box(CX - (halfBeam - 4), DECK_Y, lz, CX - 14, DECK_Y, lz, oakLight, 'timber');
+        g.box(CX + 14, DECK_Y - 2, lz, CX + (halfBeam - 4), DECK_Y - 1, lz, oakCoreMid, 'timber');
+        g.box(CX + 14, DECK_Y, lz, CX + (halfBeam - 4), DECK_Y, lz, oakLight, 'timber');
       }
     }
     // Stern quarterdeck ceiling/floor
     if (isSternCastle && halfBeam > 14) {
-      g.box(CX - (halfBeam - 4), QDECK_Y - 2, lz, CX + (halfBeam - 4), QDECK_Y, lz, oakDark, 'timber');
+      g.box(CX - (halfBeam - 4), QDECK_Y - 2, lz, CX + (halfBeam - 4), QDECK_Y - 1, lz, oakCoreDark, 'timber');
+      g.box(CX - (halfBeam - 4), QDECK_Y, lz, CX + (halfBeam - 4), QDECK_Y, lz, oakDark, 'timber');
     }
     // Forecastle raised deck
     if (isForeCastle && halfBeam > 10) {
-      g.box(CX - (halfBeam - 4), DECK_Y + 20, lz, CX + (halfBeam - 4), DECK_Y + 22, lz, oakDark, 'timber');
+      g.box(CX - (halfBeam - 4), DECK_Y + 20, lz, CX + (halfBeam - 4), DECK_Y + 21, lz, oakCoreDark, 'timber');
+      g.box(CX - (halfBeam - 4), DECK_Y + 22, lz, CX + (halfBeam - 4), DECK_Y + 22, lz, oakDark, 'timber');
     }
   }
 

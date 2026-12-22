@@ -77,20 +77,20 @@ export function build(options = {}) {
     metal: hexNumberToString(gold),
     leather: hexNumberToString(0x3a241e),
   };
-  const g = new VoxelCraftGrid(46, 26, 38, { voxelSizeMeters: U, materialKeys: MATS });
+  const g = new VoxelCraftGrid(48, 26, 44, { voxelSizeMeters: U, materialKeys: MATS });
   const cRoyal = makeScaledPaint('silk', royal, U, { blendBase: 0.36 });
   const cGold = makeScaledPaint('metal', gold, U, { blendBase: 0.22 });
   const cRuby = makeScaledPaint('glaze', ruby, U, { blendBase: 0.20 });
-  const cx = 23;
-  const cz = 19;
+  const cx = 24;
+  const cz = 22;
 
   for (let y = 12; y <= 23; y += 1) {
-    for (let x = 4; x <= 42; x += 1) {
-      for (let z = 4; z <= 34; z += 1) {
+    for (let x = 2; x <= 46; x += 1) {
+      for (let z = 2; z <= 42; z += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        if ((dx / 16.6) ** 2 + (dz / 12.6) ** 2 > 1.0) continue;
-        if ((dx / 14.2) ** 2 + (dz / 10.2) ** 2 < 1.0) continue;
+        if ((dx / 18.4) ** 2 + (dz / 15.8) ** 2 > 1.0) continue;
+        if ((dx / 16.0) ** 2 + (dz / 13.2) ** 2 < 1.0) continue;
         g.set(x, y, z, y === 12 || y === 23 ? cGold(x, y, z) : cRoyal(x, y, z), y === 12 || y === 23 ? 2 : 1);
       }
     }
@@ -103,7 +103,8 @@ export function build(options = {}) {
       const hw = isDisc ? 2 : 1;
       for (let ox = -hw; ox <= hw; ox += 1) {
         const isGem = isDisc && ox === 0 && y === 5;
-        g.set(mx + ox, y, 31, isGem ? cRuby(mx + ox, y, 31) : (isDisc ? cGold(mx + ox, y, 31) : cRoyal(mx + ox, y, 31)), isGem ? 3 : (isDisc ? 2 : 1));
+        g.set(mx + ox, y, 37, isGem ? cRuby(mx + ox, y, 37) : (isDisc ? cGold(mx + ox, y, 37) : cRoyal(mx + ox, y, 37)), isGem ? 3 : (isDisc ? 2 : 1));
+        g.set(mx + ox, y, 36, cRoyal(mx + ox, y, 36), 1);
       }
     }
   }

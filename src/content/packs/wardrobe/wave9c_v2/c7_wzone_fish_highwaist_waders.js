@@ -20,7 +20,7 @@ import {
 const WADER_ID = 'c7_wzone_fish_highwaist_waders';
 const CELL = 0.01;
 const L3_CLEAR = 0.038;
-const W_MATS = Object.freeze(['leather', 'fabric', 'brass']);
+const W_MATS = Object.freeze(['leather', 'brass']);
 const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
@@ -91,23 +91,21 @@ export function build(options = {}) {
     if (ix >= 2 && ix < 52 && iy >= 2 && iy < 116 && iz >= 2 && iz < 38) g.set(ix, iy, iz, col, m);
   };
 
-  // High-waist pelvis & chest bib expanded radially outside L3 band (y=64..98)
-  for (let y = 64; y <= 98; y += 1) {
-    const rx = 20.6;
-    const rz = 15.2;
+  // High-waist pelvis & chest bib expanded radially outside L3 band (y=63..98)
+  for (let y = 63; y <= 98; y += 1) {
+    const hipTap = y < 69 ? (69 - y) / 6 : 0;
+    const rx = 20.6 - hipTap * 1.1;
+    const rz = 15.2 - hipTap * 1.0;
     for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
       for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        if (y <= 67 && Math.abs(dx) <= 7.6 && Math.abs(dz) <= 7.6) {
-          set(x, y, z, cTarDk(x, y, z), 1);
-          continue;
-        }
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
         const isPocket = y >= 84 && y <= 93 && dz > 0 && Math.abs(dx) <= 6.0;
         const isBuckle = y >= 95 && y <= 98 && dz > 0 && (Math.abs(Math.abs(dx) - 8.5) <= 1.8);
-        set(x, y, z + (isPocket ? 1 : 0), isBuckle ? cBrass(x, y, z) : (isPocket ? cPad(x, y, z) : cTar(x, y, z)), isBuckle ? 3 : 1);
+        const isSeam = y >= 63 && y <= 67 && dz > 0 && Math.abs(dx) <= 1.0;
+        set(x, y, z + (isPocket ? 1 : 0), isBuckle ? cBrass(x, y, z) : (isPocket ? cPad(x, y, z) : (isSeam ? cTarDk(x, y, z) : cTar(x, y, z))), isBuckle ? 2 : 1);
       }
     }
   }
@@ -115,31 +113,38 @@ export function build(options = {}) {
   // Continuous unbroken over-shoulder suspender straps (y=97..114, arching cleanly across shoulders)
   for (const sgn of [-1, 1]) {
     const sx = cx + sgn * 8.5;
-    for (let a = 0; a <= 40; a += 1) {
-      const ang = (a / 40) * Math.PI;
-      const py = 97 + Math.sin(ang) * 16.0;
+    for (let a = 0; a <= 120; a += 1) {
+      const ang = (a / 120) * Math.PI;
+      const py = 96.5 + Math.sin(ang) * 16.5;
       const pz = cz + Math.cos(ang) * 14.0;
-      for (let dx = -1.8; dx <= 1.8; dx += 1) {
-        for (let t = 0; t <= 1; t += 1) {
-          set(sx + dx, py - t * 0.8, pz, cPad(sx + dx, py, pz), 1);
+      for (let dx = -2; dx <= 2; dx += 1) {
+        for (let dy = -1; dy <= 1; dy += 1) {
+          for (let dz = -1; dz <= 1; dz += 1) {
+            set(sx + dx, py + dy, pz + dz, cPad(sx + dx, py + dy, pz + dz), 1);
+          }
         }
       }
     }
   }
 
-  // Reinforced wader leg tubes with knee pads (y=6..68)
+  // Reinforced wader leg tubes with knee pads & smooth hollow Y-bifurcation (y=6..69)
   for (const sgn of [-1, 1]) {
     const lx = cx + sgn * 9.8;
-    for (let y = 6; y <= 68; y += 1) {
-      const f = (68 - y) / 62;
-      const rx = 9.4 - f * 2.4;
-      const rz = 9.6 - f * 2.4;
+    for (let y = 6; y <= 69; y += 1) {
+      const f = (69 - y) / 63;
+      const bibJoin = y > 62 ? (y - 62) / 7 : 0;
+      const rxOuter = 9.4 - f * 2.4 + bibJoin * 0.7;
+      const rxInner = Math.max(5.0, 7.6 - f * 2.0 - bibJoin * 0.9);
+      const rz = 9.6 - f * 2.4 + bibJoin * 3.6;
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(lx - rx - 1); x <= Math.ceil(lx + rx + 1); x += 1) {
+        for (let x = Math.floor(lx - Math.max(rxOuter, rxInner) - 1); x <= Math.ceil(lx + Math.max(rxOuter, rxInner) + 1); x += 1) {
           const dx = x - lx;
           const dz = z - cz;
-          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-          if ((dx / (rx - 2.2)) ** 2 + (dz / (rz - 2.2)) ** 2 < 1.0) continue;
+          const medial = sgn * dx < 0;
+          const rxUse = medial ? rxInner : rxOuter;
+          if (Math.hypot(dx / rxUse, dz / rz) > 1.0) continue;
+          if (Math.hypot(dx / Math.max(1.8, rxUse - 2.2), dz / Math.max(1.8, rz - 2.2)) < 1.0) continue;
+          if (y >= 65 && medial && Math.abs(x - cx) <= 2.3 && Math.abs(dz) < 7.0) continue;
           const kneePad = y >= 33 && y <= 44 && dz > rz * 0.4 && Math.abs(dx) <= 4.6;
           set(x, y, z + (kneePad ? 1 : 0), kneePad ? cPad(x, y, z) : cTar(x, y, z), 1);
         }

@@ -10,7 +10,7 @@ import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/Humano
 const DCS_ID = 'c11_wdb_drow_cavern_split_skirt';
 const STEP = 0.01;
 const GAP = 0.022;
-const MATS = Object.freeze(['silk', 'forged_metal', 'leather']);
+const MATS = Object.freeze(['silk', 'forged_metal']);
 const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
@@ -59,19 +59,19 @@ export function build(options = {}) {
     metal: hexNumberToString(web),
     leather: hexNumberToString(0x1f1926),
   };
-  const g = new VoxelCraftGrid(44, 68, 38, { voxelSizeMeters: STEP, materialKeys: MATS });
+  const g = new VoxelCraftGrid(48, 68, 42, { voxelSizeMeters: STEP, materialKeys: MATS });
   const cOnyx = makeScaledPaint('silk', onyx, STEP, { blendBase: 0.44 });
   const cPlum = makeScaledPaint('silk', plum, STEP, { blendBase: 0.36 });
   const cWeb = makeScaledPaint('metal', web, STEP, { blendBase: 0.22 });
 
-  const mx = 22;
-  const mz = 19;
+  const mx = 24;
+  const mz = 21;
   for (let y = 3; y <= 65; y += 1) {
     const f = (65 - y) / 62;
-    const rx = 13.6 + Math.pow(f, 1.4) * 5.2;
-    const rz = 10.6 + Math.pow(f, 1.4) * 4.4;
-    for (let z = 3; z <= 35; z += 1) {
-      for (let x = 2; x <= 42; x += 1) {
+    const rx = 15.0 + Math.pow(f, 1.4) * 5.2;
+    const rz = 12.6 + Math.pow(f, 1.4) * 4.6;
+    for (let z = 2; z <= 40; z += 1) {
+      for (let x = 2; x <= 46; x += 1) {
         const dx = x - mx;
         const dz = z - mz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;

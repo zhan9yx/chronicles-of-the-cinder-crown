@@ -51,25 +51,25 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Compacted embankment base & mortar joints (matte_voxel)
+  // Compacted embankment base & mortar joints (packed_earth)
   fillDark: 0x3b3630,
   fillGravel: 0x595148,
   mortarAsh: 0x8f8a80,
 
-  // Blue-grey granite step slabs & side retaining curbs (matte_voxel)
+  // Blue-grey granite step slabs & side retaining curbs (stone_rough)
   graniteVoid: 0x2e3640,
   graniteDark: 0x47525e,
   graniteMid: 0x627080,
   graniteLight: 0x8291a1,
   graniteTop: 0xa6b5c4,
 
-  // Heavy oak anti-slip nosing strips & handrail timber posts (matte_voxel)
+  // Heavy oak anti-slip nosing strips & handrail timber posts (timber_oak)
   oakDeep: 0x362114,
   oakDark: 0x52331f,
   oakMid: 0x734b2e,
   oakWorn: 0x9c6e46,
 
-  // Sculpted solid twisted-hemp rope handrail (matte_voxel)
+  // Sculpted solid twisted-hemp rope handrail (rope_hemp)
   ropeDeep: 0x755c38,
   ropeMid: 0x9e8050,
   ropeTan: 0xc2a26b,
@@ -88,7 +88,7 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'stone_rough') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -151,7 +151,7 @@ function buildSteppedGraniteAndOakTreads(g) {
                 : localZ === 0
                   ? PAL.oakDark
                   : PAL.oakDeep;
-              setMat(g, x, y, z, col, 'matte_voxel');
+              setMat(g, x, y, z, col, 'stone_rough');
             }
             continue;
           }
@@ -161,12 +161,12 @@ function buildSteppedGraniteAndOakTreads(g) {
             // Three recessed transverse anti-slip chisel grooves across the granite tread
             const isAntiSlipGroove = (localZ === 5 || localZ === 8 || localZ === 11) && x > xMin + 1 && x < xMax - 1;
             if (isAntiSlipGroove) {
-              setMat(g, x, y, z, PAL.graniteDark, 'matte_voxel');
+              setMat(g, x, y, z, PAL.graniteDark, 'stone_rough');
             } else if (slabJoint) {
-              setMat(g, x, y, z, PAL.mortarAsh, 'matte_voxel');
+              setMat(g, x, y, z, PAL.mortarAsh, 'stone_ashlar');
             } else {
               const col = n > 0.65 ? PAL.graniteTop : n > 0.25 ? PAL.graniteLight : PAL.graniteMid;
-              setMat(g, x, y, z, col, 'matte_voxel');
+              setMat(g, x, y, z, col, 'stone_rough');
             }
             continue;
           }
@@ -174,14 +174,14 @@ function buildSteppedGraniteAndOakTreads(g) {
           // Granite riser face (localZ = 0, y < topY - 2) & compacted stone embankment core
           if (localZ === 0 && y >= topY - 5) {
             const col = n > 0.6 ? PAL.graniteMid : n > 0.25 ? PAL.graniteDark : PAL.graniteVoid;
-            setMat(g, x, y, z, col, 'matte_voxel');
+            setMat(g, x, y, z, col, 'stone_rough');
           } else {
             const col = y === 0
               ? PAL.fillDark
               : n > 0.6
                 ? PAL.fillGravel
                 : PAL.fillDark;
-            setMat(g, x, y, z, col, 'matte_voxel');
+            setMat(g, x, y, z, col, 'stone_rough');
           }
         }
       }
@@ -217,7 +217,7 @@ function buildSideRetainingCurbs(g) {
             else if (y === curbTop) col = isOuterEdge ? PAL.graniteTop : PAL.graniteLight;
             else col = n > 0.65 ? PAL.graniteLight : n > 0.25 ? PAL.graniteMid : PAL.graniteDark;
 
-            setMat(g, x, y, z, col, 'matte_voxel');
+            setMat(g, x, y, z, col, 'stone_rough');
           }
         }
       }
@@ -274,7 +274,7 @@ function buildRightTimberRopeHandrail(g) {
               : dx === 2
                 ? PAL.oakDeep
                 : PAL.oakDark;
-          setMat(g, postX + dx, y, p.z + dz, col, 'matte_voxel');
+          setMat(g, postX + dx, y, p.z + dz, col, 'timber_oak');
         }
       }
     }
@@ -325,7 +325,7 @@ function buildRightTimberRopeHandrail(g) {
               : phase > -0.55
                 ? PAL.ropeMid
                 : PAL.ropeDeep;
-          setMat(g, ropeX + dx, cy + dy, cz, col, 'matte_voxel');
+          setMat(g, ropeX + dx, cy + dy, cz, col, 'rope_hemp');
         }
       }
     }
@@ -339,8 +339,8 @@ function buildRightTimberRopeHandrail(g) {
         if (Math.abs(dx) < 2 && Math.abs(dz) < 2) continue;
         if (Math.abs(dx) === 2 && Math.abs(dz) === 2) continue;
         const col = (dx + dz) % 2 === 0 ? PAL.ropePale : PAL.ropeMid;
-        setMat(g, postX + dx, ky, p.z + dz, col, 'matte_voxel');
-        setMat(g, postX + dx, ky - 1, p.z + dz, PAL.ropeDeep, 'matte_voxel');
+        setMat(g, postX + dx, ky, p.z + dz, col, 'rope_hemp');
+        setMat(g, postX + dx, ky - 1, p.z + dz, PAL.ropeDeep, 'rope_hemp');
       }
     }
   }
@@ -356,10 +356,10 @@ function buildRightTimberRopeHandrail(g) {
       const t = i / steps;
       const cz = p0.z + (p1.z - p0.z) * t;
       const cy = y0 + (y1 - y0) * t;
-      setMat(g, postX, cy, cz, PAL.oakMid, 'matte_voxel');
-      setMat(g, postX, cy + 1, cz, PAL.oakWorn, 'matte_voxel');
-      setMat(g, postX - 1, cy, cz, PAL.oakDark, 'matte_voxel');
-      setMat(g, postX + 1, cy, cz, PAL.oakDeep, 'matte_voxel');
+      setMat(g, postX, cy, cz, PAL.oakMid, 'timber_oak');
+      setMat(g, postX, cy + 1, cz, PAL.oakWorn, 'timber_oak');
+      setMat(g, postX - 1, cy, cz, PAL.oakDark, 'timber_oak');
+      setMat(g, postX + 1, cy, cz, PAL.oakDeep, 'timber_oak');
     }
   }
 }

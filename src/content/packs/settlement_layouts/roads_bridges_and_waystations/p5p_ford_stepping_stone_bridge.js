@@ -54,7 +54,7 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Riverbed shingle gravel & smooth river cobbles (matte_voxel)
+  // Riverbed shingle gravel & smooth river cobbles (river_cobble)
   gravelDeep: 0x3b3834,
   gravelWet: 0x4f4c47,
   gravelWarm: 0x6e6559,
@@ -62,12 +62,12 @@ const PAL = Object.freeze({
   pebbleTan: 0x8f8270,
   cobblePale: 0xb0a798,
 
-  // Waterline mineral stain & dried silt gradient on lower granite flanks (matte_voxel)
+  // Waterline mineral stain & dried silt gradient on lower granite flanks (stone_wet)
   stainAbyss: 0x262d33,
   stainWet: 0x39444d,
   siltBand: 0x6e6c63,
 
-  // Blue-grey granite stepping slabs & end guard bollards (matte_voxel)
+  // Blue-grey granite stepping slabs & end guard bollards (stone_cobble)
   graniteDeep: 0x47525e,
   graniteDark: 0x5c6978,
   graniteMid: 0x768494,
@@ -87,7 +87,7 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'stone_cobble') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -138,7 +138,7 @@ function buildCobblestoneFordBed(g) {
         } else {
           col = (x + z) % 3 === 0 ? PAL.gravelDeep : PAL.gravelWet;
         }
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'stone_cobble');
       }
     }
   }
@@ -162,7 +162,7 @@ function buildCobblestoneFordBed(g) {
             : y === 3
               ? PAL.pebbleSlate
               : PAL.gravelWet;
-          setMat(g, cx + dx, y, cz + dz, col, 'matte_voxel');
+          setMat(g, cx + dx, y, cz + dz, col, 'river_cobble');
         }
       }
     }
@@ -216,7 +216,7 @@ function buildFiveSteppingStones(g) {
                 : n > 0.55
                   ? PAL.graniteTop
                   : PAL.graniteLight;
-            setMat(g, x, y, z, col, 'matte_voxel');
+            setMat(g, x, y, z, col, 'stone_cobble');
             continue;
           }
 
@@ -231,7 +231,7 @@ function buildFiveSteppingStones(g) {
           } else {
             col = n > 0.62 ? PAL.graniteLight : n > 0.2 ? PAL.graniteMid : PAL.graniteDeep;
           }
-          setMat(g, x, y, z, col, 'matte_voxel');
+          setMat(g, x, y, z, col, 'stone_cobble');
         }
       }
     }
@@ -271,7 +271,7 @@ function buildEndGuardBollards(g) {
 
           // Carved horizontal flood-level gauge groove on mid-shaft (y = 14)
           if (y === 14 && (ax >= r - 0.5 || az >= r - 0.5)) {
-            setMat(g, b.x + dx, y, b.z + dz, PAL.stainAbyss, 'matte_voxel');
+            setMat(g, b.x + dx, y, b.z + dz, PAL.stainAbyss, 'stone_wet');
             continue;
           }
 
@@ -282,7 +282,7 @@ function buildEndGuardBollards(g) {
           else if (y >= 22) col = n > 0.5 ? PAL.granitePolished : PAL.graniteTop;
           else col = n > 0.65 ? PAL.graniteLight : n > 0.25 ? PAL.graniteMid : PAL.graniteDark;
 
-          setMat(g, b.x + dx, y, b.z + dz, col, 'matte_voxel');
+          setMat(g, b.x + dx, y, b.z + dz, col, 'stone_moss');
         }
       }
     }

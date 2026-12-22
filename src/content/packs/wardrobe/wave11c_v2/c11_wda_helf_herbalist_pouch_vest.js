@@ -59,18 +59,18 @@ export function build(options = {}) {
     metal: hexNumberToString(brass),
     leather: hexNumberToString(leather),
   };
-  const g = new VoxelCraftGrid(44, 54, 38, { voxelSizeMeters: VS, materialKeys: MATS });
+  const g = new VoxelCraftGrid(46, 54, 42, { voxelSizeMeters: VS, materialKeys: MATS });
   const cMoss = makeScaledPaint('silk', moss, VS, { blendBase: 0.40 });
   const cHide = makeScaledPaint('timber', leather, VS, { blendBase: 0.44 });
   const cBrass = makeScaledPaint('metal', brass, VS, { blendBase: 0.24 });
-  const cx = 22;
-  const cz = 19;
+  const cx = 23;
+  const cz = 21;
 
   for (let y = 3; y <= 49; y += 1) {
-    const rx = 14.6 + (y >= 42 ? -1.4 : 0);
-    const rz = 11.4 + (y >= 42 ? -0.9 : 0);
-    for (let x = 4; x <= 40; x += 1) {
-      for (let z = 3; z <= 35; z += 1) {
+    const rx = 16.0 + (y >= 42 ? -1.4 : 0);
+    const rz = 13.6 + (y >= 42 ? -0.9 : 0);
+    for (let x = 2; x <= 44; x += 1) {
+      for (let z = 2; z <= 40; z += 1) {
         const dx = x - cx;
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
@@ -85,8 +85,8 @@ export function build(options = {}) {
   for (const dir of [-1, 1]) {
     for (let y = 8; y <= 18; y += 1) {
       for (let x = cx + dir * 4; x !== cx + dir * 11; x += dir) {
-        g.set(x, y, cz + 12, y === 13 && Math.abs(x - (cx + dir * 7)) <= 1 ? cBrass(x, y, cz + 12) : cHide(x, y, cz + 12), y === 13 ? 3 : 1);
-        g.set(x, y, cz + 13, y === 13 && Math.abs(x - (cx + dir * 7)) <= 1 ? cBrass(x, y, cz + 13) : cHide(x, y, cz + 13), y === 13 ? 3 : 1);
+        g.set(x, y, cz + 14, y === 13 && Math.abs(x - (cx + dir * 7)) <= 1 ? cBrass(x, y, cz + 14) : cHide(x, y, cz + 14), y === 13 ? 3 : 1);
+        g.set(x, y, cz + 15, y === 13 && Math.abs(x - (cx + dir * 7)) <= 1 ? cBrass(x, y, cz + 15) : cHide(x, y, cz + 15), y === 13 ? 3 : 1);
       }
     }
   }

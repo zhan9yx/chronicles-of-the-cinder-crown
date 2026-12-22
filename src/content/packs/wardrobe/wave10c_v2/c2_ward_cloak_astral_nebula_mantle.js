@@ -65,6 +65,7 @@ export const ASSET_ENTRY = Object.freeze({
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
+export const clothParts = SILK_CLOTH;
 
 function nebulaPalette(o) {
   const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
@@ -86,36 +87,39 @@ export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
   const lod = o.lod === 1 ? 1 : 0;
   const pal = nebulaPalette(o);
-  const g = new VoxelCraftGrid(66, 62, 48, { voxelSizeMeters: UNIT, materialKeys: A_MATS });
+  const g = new VoxelCraftGrid(72, 74, 52, { voxelSizeMeters: UNIT, materialKeys: A_MATS });
   const pIndigo = makeScaledPaint('silk', pal.c.indigo, UNIT, { blendBase: 0.42 });
   const pViolet = makeScaledPaint('silk', pal.c.violet, UNIT, { blendBase: 0.38 });
   const pSilver = makeScaledPaint('metal', pal.c.silver, UNIT, { blendBase: 0.22 });
 
-  const ox = 33;
-  const oz = 23;
-  for (let py = 5; py <= 55; py += 1) {
-    const isHaloCollar = py >= 43;
-    const f = isHaloCollar ? (py - 43) / 12 : (43 - py) / 38;
-    const rx = isHaloCollar ? 11.5 + Math.sin(f * Math.PI * 0.65) * 7.5 : 13.5 + f * 17.2;
-    const rz = isHaloCollar ? 10.6 + f * 2.2 : 11.8 + f * 8.4;
+  const ox = 36;
+  const oz = 25;
+  for (let py = 3; py <= 69; py += 1) {
+    const isHaloCollar = py >= 49;
+    const f = isHaloCollar ? (py - 49) / 20 : (49 - py) / 46;
+    const wingFlare = (py >= 38 && py <= 51) ? Math.sin(((py - 38) / 13) * Math.PI) * 7.5 : 0;
+    const rx = isHaloCollar ? 12.2 + Math.sin(f * Math.PI * 0.72) * 11.2 : 14.0 + f * 17.8 + wingFlare;
+    const rz = isHaloCollar ? 11.2 + f * 3.8 : 12.0 + f * 9.8;
     for (let pz = Math.floor(oz - rz - 1); pz <= Math.ceil(oz + rz + 1); pz += 1) {
       for (let px = Math.floor(ox - rx - 1); px <= Math.ceil(ox + rx + 1); px += 1) {
         const dx = px - ox;
         const dz = pz - oz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / Math.max(2, rx - 2.5)) ** 2 + (dz / Math.max(2, rz - 2.5)) ** 2 < 1.0) continue;
-        // Wide open crescent collar in front
-        if (dz > -1 && isHaloCollar && Math.abs(dx) < 8.5 + f * 2.5) continue;
-        if (dz > 3 && !isHaloCollar && py < 37 && Math.abs(dx) < 6.5 + f * 8.5) continue;
+        // Dramatic high crescent collar opening wide across the front
+        if (dz > -2 && isHaloCollar) continue;
+        if (dz > 2 && !isHaloCollar && py < 43 && Math.abs(dx) < 8.5 + f * 9.5) continue;
+        // Pointed asymmetric sweeping center-back tail cut
+        if (py < 15 && Math.abs(dx) > 6 + py * 1.4) continue;
 
-        const isStarRune = dz < -3 && ((px * 7 + py * 11) % 37 === 0);
-        const isSilverBorder = py <= 7 || (isHaloCollar && py >= 53);
-        const isNebulaBand = Math.sin((px - py) * 0.22) > 0.35;
+        const isStarRune = dz < -4 && ((px * 7 + py * 11) % 31 === 0);
+        const isSilverBorder = py <= 6 || (isHaloCollar && py >= 66) || (wingFlare > 5.0 && Math.abs(dx) > rx - 3.5);
+        const isNebulaBand = Math.sin((px - py * 1.1) * 0.24) > 0.30;
         let col = isNebulaBand ? pViolet(px, py, pz) : pIndigo(px, py, pz);
         let mat = 1;
         if (isSilverBorder) { col = pSilver(px, py, pz); mat = 2; }
         else if (isStarRune) { col = pal.c.star; mat = 3; }
-        if (px >= 2 && px < 64 && py >= 2 && py < 60 && pz >= 2 && pz < 46) g.set(px, py, pz, col, mat);
+        if (px >= 2 && px < 70 && py >= 2 && py < 72 && pz >= 2 && pz < 50) g.set(px, py, pz, col, mat);
       }
     }
   }
@@ -136,7 +140,7 @@ export function build(options = {}) {
     materialId: 'silk',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
   });
-  return { ...handle, grid: g, materialKeys: A_MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT }, meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT } };
+  return { ...handle, grid: g, materialKeys: A_MATS, dyePalette: pal, clothParts: SILK_CLOTH, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT }, meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT } };
 }
 
 export const buildVisual = build;

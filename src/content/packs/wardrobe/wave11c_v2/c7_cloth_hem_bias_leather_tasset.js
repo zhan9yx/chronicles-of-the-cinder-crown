@@ -10,7 +10,7 @@ import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/Humano
 const BLT_ID = 'c7_cloth_hem_bias_leather_tasset';
 const U = 0.01;
 const CLR = 0.038;
-const MATS = Object.freeze(['leather', 'brass', 'iron']);
+const MATS = Object.freeze(['leather', 'brass']);
 const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
@@ -59,18 +59,18 @@ export function build(options = {}) {
     metal: hexNumberToString(brass),
     leather: hexNumberToString(hide),
   };
-  const g = new VoxelCraftGrid(44, 38, 36, { voxelSizeMeters: U, materialKeys: MATS });
+  const g = new VoxelCraftGrid(48, 38, 42, { voxelSizeMeters: U, materialKeys: MATS });
   const cHide = makeScaledPaint('timber', hide, U, { blendBase: 0.42 });
   const cDark = makeScaledPaint('timber', dark, U, { blendBase: 0.46 });
   const cBrass = makeScaledPaint('metal', brass, U, { blendBase: 0.24 });
-  const cx = 22;
-  const cz = 18;
+  const cx = 24;
+  const cz = 21;
 
   for (let y = 3; y <= 35; y += 1) {
-    const rx = 14.5 + (35 - y) * 0.14;
-    const rz = 11.4 + (35 - y) * 0.10;
-    for (let z = 3; z <= 33; z += 1) {
-      for (let x = 2; x <= 42; x += 1) {
+    const rx = 16.0 + (35 - y) * 0.14;
+    const rz = 13.6 + (35 - y) * 0.12;
+    for (let z = 2; z <= 40; z += 1) {
+      for (let x = 2; x <= 46; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;

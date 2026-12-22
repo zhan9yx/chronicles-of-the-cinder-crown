@@ -689,11 +689,16 @@ function sculptorWithHeadMat(r) {
         point(sx * 5, 41, z, CRAG_PLATE_MID(sx * 5, 41, z), 'eyelid_skin');
         point(sx * 6, 37, z, CRAG_PLATE_DARK(sx * 6, 37, z), 'eyelid_skin');
       }
+      // Wave-18C Option B front-contrast polish: crisp dark socket backing + bright amber iris + specular catchlight
+      for (let _sy = 37; _sy <= 40; _sy += 1) {
+        point(sx * 4, _sy, 40, 0x0c0b0e);
+        point(sx * 4, _sy, 43, 0x0c0b0e);
+      }
       for (let dx = 5; dx <= 6; dx += 1) {
-        point(sx * dx, 39, 41, EYE_AMBER, 'eye_cornea');
-        point(sx * dx, 38, 41, EYE_AMBER, 'eye_cornea');
-        point(sx * dx, 39, 42, dx === 6 ? EYE_PUPIL : EYE_AMBER, 'eye_cornea');
-        point(sx * dx, 38, 42, EYE_AMBER, 'eye_cornea');
+        point(sx * dx, 39, 41, dx === 5 ? 0xfcfdff : 0xffcb3d, 'eye_cornea');
+        point(sx * dx, 38, 41, 0xf2a51a, 'eye_cornea');
+        point(sx * dx, 39, 42, dx === 6 ? 0x100d0c : 0xffcb3d, 'eye_cornea');
+        point(sx * dx, 38, 42, dx === 6 ? 0x100d0c : 0xf2a51a, 'eye_cornea');
       }
 
       // Swept dark-crimson cheek ruffs

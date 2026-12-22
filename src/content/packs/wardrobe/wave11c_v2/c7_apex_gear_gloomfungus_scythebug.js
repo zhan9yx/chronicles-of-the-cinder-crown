@@ -47,16 +47,26 @@ export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
 function buildChitinLegs(grid, cx, cz, cShell, cGlow, cHide) {
   for (const side of [-1, 1]) {
-    const legCenter = cx + side * 7.8;
-    for (let y = 4; y <= 50; y += 1) {
+    const legCenter = cx + side * 8.4;
+    for (let y = 4; y <= 52; y += 1) {
       const rib = (y % 7 < 2) ? 1.2 : 0;
-      const rad = 5.4 + (y > 28 ? 1.0 : 0) + rib;
-      for (let dz = -9; dz <= 9; dz += 1) {
-        for (let dx = -9; dx <= 9; dx += 1) {
-          const d = Math.hypot(dx, dz);
-          if (d > rad || d < rad - 2.3) continue;
-          const isSpore = rib > 0 && Math.abs(dx) > 4.5 && Math.sign(dx) === side;
-          grid.set(Math.round(legCenter + dx), y, cz + dz, isSpore ? cGlow(legCenter + dx, y, cz + dz) : (rib > 0 ? cShell(legCenter + dx, y, cz + dz) : cHide(legCenter + dx, y, cz + dz)), isSpore ? 2 : (rib > 0 ? 1 : 3));
+      const topJoin = y > 45 ? (y - 45) / 7 : 0;
+      const rxOuter = 5.4 + (y > 28 ? 1.0 : 0) + rib + topJoin * 1.1;
+      const rxInner = Math.max(4.4, 5.0 + (y > 28 ? 0.6 : 0) + rib * 0.45 - topJoin * 0.4);
+      const rz = 5.4 + (y > 28 ? 1.0 : 0) + rib * 0.9 + topJoin * 3.0;
+      for (let dz = -12; dz <= 12; dz += 1) {
+        for (let dx = -10; dx <= 10; dx += 1) {
+          const medial = side * dx < 0;
+          const rxUse = medial ? rxInner : rxOuter;
+          const d = Math.hypot(dx / rxUse, dz / rz);
+          const dIn = Math.hypot(dx / Math.max(1.8, rxUse - 2.3), dz / Math.max(1.8, rz - 2.3));
+          if (d > 1.0 || dIn < 1.0) continue;
+          const px = Math.round(legCenter + dx);
+          const pz = cz + dz;
+          if (y >= 47 && medial && Math.hypot((px - cx) / 2.2, dz / 9.5) < 1.0) continue;
+          if (px < 1 || px >= 51 || pz < 1 || pz >= 35) continue;
+          const isSpore = rib > 0 && !medial && Math.abs(dx) > 4.5 && y <= 46;
+          grid.set(px, y, pz, isSpore ? cGlow(legCenter + dx, y, pz) : (rib > 0 ? cShell(legCenter + dx, y, pz) : cHide(legCenter + dx, y, pz)), isSpore ? 2 : (rib > 0 ? 1 : 3));
         }
       }
     }
@@ -93,8 +103,7 @@ export function build(options = {}) {
         const dx = x - cx;
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        const bridge = y <= 49 && Math.abs(dx) <= 6.8 && Math.abs(dz) <= 7.4;
-        if (!bridge && (dx / (rx - 2.6)) ** 2 + (dz / (rz - 2.6)) ** 2 < 1.0) continue;
+        if ((dx / (rx - 2.6)) ** 2 + (dz / (rz - 2.6)) ** 2 < 1.0) continue;
         const rimGlow = y === 45 && Math.abs(dx) > 13;
         grid.set(x, y, z, rimGlow ? cGlow(x, y, z) : (y >= 54 ? cShell(x, y, z) : cHide(x, y, z)), rimGlow ? 2 : 1);
       }

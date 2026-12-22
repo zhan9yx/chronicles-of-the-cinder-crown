@@ -675,11 +675,17 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         point(sx * 7, 40, z, FUR_ROSETTE(sx * 7, 40, z), 'eyelid_skin');
         point(sx * 6, 41, z, FUR_ROSETTE(sx * 6, 41, z), 1);
       }
+      // Wave-18C Option B front-contrast polish: dark socket border + luminous glacier iris + specular catchlight
+      for (const dz of [40, 43]) {
+        for (const dy of [37, 38, 39, 40]) point(sx * 5, dy, dz, 0x0c0e14);
+      }
       for (const dz of [41, 42]) {
         for (const dy of [38, 39]) {
           clear(sx * 7, dy, dz);
-          point(sx * 5, dy, dz, EYE_PUPIL, 1);
-          const col = (dz === 42 && dy === 39) ? EYE_PUPIL : EYE_GLACIER;
+          point(sx * 5, dy, dz, 0x0c0e14, 1);
+          const isPupil = (dz === 42 && dy === 39);
+          const isCatchlight = (dz === 41 && dy === 39);
+          const col = isPupil ? 0x0e121a : isCatchlight ? 0xfcfdff : 0x72ebff;
           point(sx * 6, dy, dz, col, 'eye_cornea');
         }
       }

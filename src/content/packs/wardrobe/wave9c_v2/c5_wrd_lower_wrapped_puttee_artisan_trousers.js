@@ -75,34 +75,31 @@ export function build(options = {}) {
   const lod = o.lod === 1 ? 1 : 0;
   const pal = putteeSwatches(o);
 
-  const g = new VoxelCraftGrid(48, 90, 36, { voxelSizeMeters: SZ, materialKeys: P_MATS });
+  const g = new VoxelCraftGrid(50, 90, 42, { voxelSizeMeters: SZ, materialKeys: P_MATS });
   const cLinen = makeScaledPaint('silk', pal.raw.linen, SZ, { blendBase: 0.46 });
   const cWrap = makeScaledPaint('silk', pal.raw.wrap, SZ, { blendBase: 0.42 });
   const cWrapDk = makeScaledPaint('silk', pal.raw.wrapDk, SZ, { blendBase: 0.46 });
   const cPatch = makeScaledPaint('timber', pal.raw.patch, SZ, { blendBase: 0.44 });
   const cBrass = makeScaledPaint('metal', pal.raw.brass, SZ, { blendBase: 0.25 });
 
-  const cx = 24;
-  const cz = 18;
+  const cx = 25;
+  const cz = 21;
   const stamp = (x, y, z, col, m) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 46 && iy >= 2 && iy < 88 && iz >= 2 && iz < 34) g.set(ix, iy, iz, col, m);
+    if (ix >= 2 && ix < 48 && iy >= 2 && iy < 88 && iz >= 2 && iz < 40) g.set(ix, iy, iz, col, m);
   };
 
-  // Straight workwear hip yoke, buttoned fly, solid closed crotch gusset (y=66..84)
-  for (let y = 66; y <= 84; y += 1) {
-    const rx = 18.0;
-    const rz = 12.6;
+  // Workwear hip yoke tapering gently to upper thighs with buttoned fly (y=65..84)
+  for (let y = 65; y <= 84; y += 1) {
+    const lowTap = y < 70 ? (70 - y) / 5 : 0;
+    const rx = 18.6 - lowTap * 1.1;
+    const rz = 14.8 - lowTap * 1.0;
     for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
       for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        if (y <= 69 && Math.abs(dx) <= 6.8 && Math.abs(dz) <= 7.2) {
-          stamp(x, y, z, cPatch(x, y, z), 2);
-          continue;
-        }
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
         const btn = dz > 0 && Math.abs(dx) <= 1.2 && y >= 72 && y <= 82 && y % 4 === 0;
@@ -111,19 +108,24 @@ export function build(options = {}) {
     }
   }
 
-  // Work trousers legs with reinforced knee patches and diagonal layered cloth puttee wraps
+  // Work trousers legs with reinforced knee patches, diagonal puttee wraps & smooth Y-bifurcation
   for (const sgn of [-1, 1]) {
     const lx = cx + sgn * 8.8;
-    for (let y = 6; y <= 69; y += 1) {
-      const f = (69 - y) / 63;
-      const rx = 8.4 - f * 2.8;
-      const rz = 8.6 - f * 2.8;
+    for (let y = 6; y <= 70; y += 1) {
+      const f = (70 - y) / 64;
+      const hipJoin = y > 63 ? (y - 63) / 7 : 0;
+      const rxOuter = 8.4 - f * 2.8 + hipJoin * 0.7;
+      const rxInner = Math.max(4.6, 6.7 - f * 2.0 - hipJoin * 0.6);
+      const rz = 8.6 - f * 2.8 + hipJoin * 2.8;
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(lx - rx - 1); x <= Math.ceil(lx + rx + 1); x += 1) {
+        for (let x = Math.floor(lx - Math.max(rxOuter, rxInner) - 1); x <= Math.ceil(lx + Math.max(rxOuter, rxInner) + 1); x += 1) {
           const dx = x - lx;
           const dz = z - cz;
-          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-          if ((dx / (rx - 2.1)) ** 2 + (dz / (rz - 2.1)) ** 2 < 1.0) continue;
+          const innerSide = sgn * dx < 0;
+          const rxUse = innerSide ? rxInner : rxOuter;
+          if (Math.hypot(dx / rxUse, dz / rz) > 1.0) continue;
+          if (Math.hypot(dx / Math.max(1.8, rxUse - 2.1), dz / Math.max(1.8, rz - 2.1)) < 1.0) continue;
+          if (y >= 66 && innerSide && Math.hypot((x - cx) / 2.2, dz / 10.5) < 1.0) continue;
 
           // Reinforced double-knee canvas patches
           const onKnee = y >= 33 && y <= 44 && dz > rz * 0.45 && Math.abs(dx) <= 4.2;

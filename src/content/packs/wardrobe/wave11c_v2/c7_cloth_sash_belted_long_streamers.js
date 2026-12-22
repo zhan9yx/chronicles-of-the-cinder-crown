@@ -10,7 +10,7 @@ import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/Humano
 const BLS_ID = 'c7_cloth_sash_belted_long_streamers';
 const U = 0.01;
 const OFF = 0.036;
-const MATS = Object.freeze(['silk', 'brass', 'fabric']);
+const MATS = Object.freeze(['silk', 'brass']);
 const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 const CLOTH = Object.freeze([Object.freeze({
   id: 'long_streamer_pair',
@@ -76,19 +76,19 @@ export function build(options = {}) {
     metal: hexNumberToString(gold),
     leather: hexNumberToString(0x3a241f),
   };
-  const g = new VoxelCraftGrid(44, 52, 36, { voxelSizeMeters: U, materialKeys: MATS });
+  const g = new VoxelCraftGrid(48, 52, 42, { voxelSizeMeters: U, materialKeys: MATS });
   const cCrim = makeScaledPaint('silk', crimson, U, { blendBase: 0.36 });
   const cGold = makeScaledPaint('metal', gold, U, { blendBase: 0.22 });
-  const cx = 22;
-  const cz = 18;
+  const cx = 24;
+  const cz = 21;
 
   for (let y = 38; y <= 49; y += 1) {
-    for (let x = 3; x <= 41; x += 1) {
-      for (let z = 3; z <= 33; z += 1) {
+    for (let x = 2; x <= 46; x += 1) {
+      for (let z = 2; z <= 40; z += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        if ((dx / 16.5) ** 2 + (dz / 12.6) ** 2 > 1.0) continue;
-        if ((dx / 14.0) ** 2 + (dz / 10.2) ** 2 < 1.0) continue;
+        if ((dx / 18.4) ** 2 + (dz / 15.8) ** 2 > 1.0) continue;
+        if ((dx / 15.8) ** 2 + (dz / 13.2) ** 2 < 1.0) continue;
         g.set(x, y, z, y === 38 || y === 49 ? cGold(x, y, z) : cCrim(x, y, z), y === 38 || y === 49 ? 2 : 1);
       }
     }

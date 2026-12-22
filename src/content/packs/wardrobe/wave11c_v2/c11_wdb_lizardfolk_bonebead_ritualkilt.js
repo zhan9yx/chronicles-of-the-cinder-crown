@@ -50,8 +50,8 @@ function sculptBeadFringe(grid, cx, cz, cBone, cCord) {
     const rad = (ang / 36) * Math.PI * 2;
     if (Math.abs(Math.cos(rad)) > 0.78) continue;
     const len = 5 + (ang % 4);
-    const fx = Math.round(cx + Math.cos(rad) * 16.5);
-    const fz = Math.round(cz + Math.sin(rad) * 13.0);
+    const fx = Math.round(cx + Math.cos(rad) * 18.0);
+    const fz = Math.round(cz + Math.sin(rad) * 16.0);
     for (let y = 10 - len; y <= 11; y += 1) {
       grid.set(fx, y, fz, y % 2 === 0 ? cBone(fx, y, fz) : cCord(fx, y, fz), y % 2 === 0 ? 2 : 3);
     }
@@ -72,19 +72,19 @@ export function build(options = {}) {
     metal: hexNumberToString(0x8a7d65),
     leather: hexNumberToString(cord),
   };
-  const grid = new VoxelCraftGrid(44, 44, 36, { voxelSizeMeters: VS, materialKeys: MATS });
+  const grid = new VoxelCraftGrid(48, 44, 42, { voxelSizeMeters: VS, materialKeys: MATS });
   const pReed = makeScaledPaint('silk', reed, VS, { blendBase: 0.40 });
   const pBone = makeScaledPaint('glaze', bone, VS, { blendBase: 0.30 });
   const pCord = makeScaledPaint('timber', cord, VS, { blendBase: 0.44 });
-  const cx = 22;
-  const cz = 18;
+  const cx = 24;
+  const cz = 21;
 
   for (let y = 10; y <= 40; y += 1) {
     const drop = (40 - y) / 30;
-    const rx = 14.5 + drop * 2.5;
-    const rz = 11.2 + drop * 2.0;
-    for (let x = 2; x <= 42; x += 1) {
-      for (let z = 3; z <= 33; z += 1) {
+    const rx = 16.2 + drop * 3.0;
+    const rz = 14.4 + drop * 2.6;
+    for (let x = 2; x <= 46; x += 1) {
+      for (let z = 2; z <= 40; z += 1) {
         const dx = x - cx;
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;

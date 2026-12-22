@@ -64,22 +64,22 @@ export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
   const lod = o.lod === 1 ? 1 : 0;
   const pal = forgeColors(o);
-  const g = new VoxelCraftGrid(40, 56, 36, { voxelSizeMeters: VS, materialKeys: MATS });
+  const g = new VoxelCraftGrid(44, 56, 40, { voxelSizeMeters: VS, materialKeys: MATS });
   const cHide = makeScaledPaint('timber', pal.p.hide, VS, { blendBase: 0.42 });
   const cSoot = makeScaledPaint('timber', pal.p.soot, VS, { blendBase: 0.48 });
   const cBrass = makeScaledPaint('metal', pal.p.brass, VS, { blendBase: 0.24 });
   const cIron = makeScaledPaint('metal', pal.p.iron, VS, { blendBase: 0.28 });
 
-  const cx = 20;
-  const cz = 18;
+  const cx = 22;
+  const cz = 20;
   // Thick waist belt ring (y=46..51) clear of pelvis
   for (let y = 46; y <= 51; y += 1) {
-    for (let z = 4; z <= 32; z += 1) {
-      for (let x = 2; x <= 38; x += 1) {
+    for (let z = 2; z <= 38; z += 1) {
+      for (let x = 2; x <= 42; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        if ((dx / 17.2) ** 2 + (dz / 13.0) ** 2 > 1.0) continue;
-        if ((dx / 14.8) ** 2 + (dz / 10.6) ** 2 < 1.0) continue;
+        if ((dx / 18.2) ** 2 + (dz / 15.0) ** 2 > 1.0) continue;
+        if ((dx / 15.8) ** 2 + (dz / 12.6) ** 2 < 1.0) continue;
         const isBuckle = dz > 10 && Math.abs(dx) <= 2.6 && y >= 47 && y <= 50;
         g.set(x, y, z, isBuckle ? cBrass(x, y, z) : cSoot(x, y, z), isBuckle ? 2 : 1);
       }
@@ -91,10 +91,10 @@ export function build(options = {}) {
     const w = 13.8 + f * 3.0;
     for (let x = Math.floor(cx - w); x <= Math.ceil(cx + w); x += 1) {
       const dx = x - cx;
-      const zCurve = Math.round(cz + 12.2 - (dx * dx) / 28);
+      const zCurve = Math.round(cz + 14.2 - (dx * dx) / 30);
       for (let t = 0; t < 3; t += 1) {
         const z = zCurve + t;
-        if (z >= 34) continue;
+        if (z >= 38) continue;
         const isHem = y <= 7;
         const isPocket = y >= 28 && y <= 37 && Math.abs(dx) <= 6 && t === 2;
         const isRivet = (y === 45 || y === 6 || (y === 37 && Math.abs(dx) === 6)) && (Math.abs(dx) % 5 === 0) && t === 2;

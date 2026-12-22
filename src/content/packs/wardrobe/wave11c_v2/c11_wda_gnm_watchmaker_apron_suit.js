@@ -59,27 +59,58 @@ export function build(options = {}) {
     metal: hexNumberToString(brass),
     leather: hexNumberToString(apron),
   };
-  const g = new VoxelCraftGrid(44, 58, 36, { voxelSizeMeters: U, materialKeys: MATS });
+  const g = new VoxelCraftGrid(50, 66, 42, { voxelSizeMeters: U, materialKeys: MATS });
   const cVest = makeScaledPaint('silk', vest, U, { blendBase: 0.40 });
   const cApron = makeScaledPaint('timber', apron, U, { blendBase: 0.44 });
   const cBrass = makeScaledPaint('metal', brass, U, { blendBase: 0.22 });
-  const cx = 22;
-  const cz = 18;
+  const cx = 25;
+  const cz = 21;
 
-  for (let y = 3; y <= 52; y += 1) {
-    const rx = 15.2 + (y >= 46 ? -1.2 : 0);
-    const rz = 12.0 + (y >= 46 ? -0.8 : 0);
-    for (let x = 4; x <= 40; x += 1) {
-      for (let z = 3; z <= 33; z += 1) {
+  for (let y = 2; y <= 60; y += 1) {
+    const isCollar = y >= 53;
+    const isSkirtFlare = y <= 19;
+    const skirtAdd = isSkirtFlare ? (19 - y) * 0.28 : 0;
+    const slope = (y >= 48 && y <= 55) ? (y - 48) / 7 : 0;
+    const rx = isCollar && y > 55 ? 10.8 : (slope > 0 ? 17.2 - slope * 6.4 : 15.6 + skirtAdd + (y >= 46 && y < 48 ? 1.6 : 0));
+    const rz = isCollar && y > 55 ? 9.4 : (slope > 0 ? 12.4 - slope * 3.0 : 12.4 + skirtAdd * 0.85);
+    for (let x = 2; x <= 48; x += 1) {
+      for (let z = 2; z <= 40; z += 1) {
         const dx = x - cx;
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
-        if (y >= 30 && y <= 46 && Math.abs(dx) > rx - 3.0 && Math.abs(dz) < 5.5) continue;
-        const isBib = dz > 6 && y <= 38 && Math.abs(dx) <= 9.5;
-        const isStrap = dz > 4 && y > 38 && Math.abs(Math.abs(dx) - 6.5) <= 1.4;
-        const isWatch = dz > 9 && Math.hypot(dx, y - 34) <= 2.4;
-        g.set(x, y, z, isWatch ? cBrass(x, y, z) : (isBib || isStrap ? cApron(x, y, z) : cVest(x, y, z)), isWatch ? 3 : (isBib || isStrap ? 2 : 1));
+        // Open notched stand-up collar at front throat
+        if (isCollar && dz > 2 && Math.abs(dx) <= 4.5) continue;
+        // Deep open armholes
+        if (!isCollar && y >= 31 && y <= 46 && Math.abs(dx) > rx - 3.2 && Math.abs(dz) < 5.8) continue;
+        const isBelt = y >= 20 && y <= 23;
+        const isBib = dz > 5 && y <= 40 && Math.abs(dx) <= 9.8 + skirtAdd * 0.35;
+        const isStrap = dz > 3 && y > 40 && !isCollar && Math.abs(Math.abs(dx) - 6.5) <= 1.5;
+        const isWatch = dz > 9 && Math.hypot(dx + 2.5, y - 34) <= 2.5;
+        const isBuckle = isBelt && dz > 9 && Math.abs(dx) <= 2.5;
+        const isTrim = (isCollar && y === 60) || (y <= 4 && dz > 4);
+        const col = (isWatch || isBuckle || isTrim) ? cBrass(x, y, z) : ((isBib || isStrap || isBelt) ? cApron(x, y, z) : cVest(x, y, z));
+        const mat = (isWatch || isBuckle || isTrim) ? 3 : ((isBib || isStrap || isBelt) ? 2 : 1);
+        g.set(x, y, z, col, mat);
+      }
+    }
+  }
+  // Sculpted dual horologist leather hip pouches & brass shoulder epaulette tabs welded into torso shell
+  for (const side of [-1, 1]) {
+    for (let y = 10; y <= 20; y += 1) {
+      for (let z = cz - 4; z <= cz + 4; z += 1) {
+        for (let off = 15; off <= 19; off += 1) {
+          const px = cx + side * off;
+          const clasp = off >= 18 && y === 15 && Math.abs(z - cz) <= 1;
+          g.set(px, y, z, clasp ? cBrass(px, y, z) : cApron(px, y, z), clasp ? 3 : 2);
+        }
+      }
+    }
+    for (let off = 11; off <= 19; off += 1) {
+      const x = cx + side * off;
+      for (let z = cz - 3; z <= cz + 3; z += 1) {
+        g.set(x, 48, z, cBrass(x, 48, z), 3);
+        g.set(x, 49, z, cApron(x, 49, z), 2);
       }
     }
   }

@@ -63,45 +63,49 @@ export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
   const lod = o.lod === 1 ? 1 : 0;
   const pal = farmColors(o);
-  const g = new VoxelCraftGrid(40, 74, 34, { voxelSizeMeters: STEP, materialKeys: MATS });
+  const g = new VoxelCraftGrid(50, 74, 42, { voxelSizeMeters: STEP, materialKeys: MATS });
   const cCloth = makeScaledPaint('silk', pal.v.cloth, STEP, { blendBase: 0.44 });
   const cMud = makeScaledPaint('silk', pal.v.mud, STEP, { blendBase: 0.48 });
   const cPuttee = makeScaledPaint('timber', pal.v.puttee, STEP, { blendBase: 0.42 });
   const cCord = makeScaledPaint('timber', pal.v.cord, STEP, { blendBase: 0.46 });
 
-  const cx = 20;
-  const cz = 17;
-  // Waistband + closed continuous pelvis crotch gusset (y=52..71)
-  for (let y = 52; y <= 71; y += 1) {
-    const f = (71 - y) / 19;
-    const rx = 14.5 + f * 1.4;
-    const rz = 11.4 + f * 1.0;
-    for (let z = 4; z <= 30; z += 1) {
-      for (let x = 3; x <= 37; x += 1) {
+  const cx = 25;
+  const cz = 21;
+  // Waistband + smoothly tapered hip yoke joining cleanly into both thighs (y=50..71)
+  for (let y = 50; y <= 71; y += 1) {
+    const tLow = y < 58 ? (58 - y) / 8 : 0;
+    const rx = 18.0 - tLow * 1.1 + (y >= 67 ? 0.4 : 0);
+    const rz = 14.6 - tLow * 1.4;
+    for (let z = 2; z <= 40; z += 1) {
+      for (let x = 2; x <= 48; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        // Closed solid crotch floor on y=52..56 so zero hollow gap from top-down
-        const inInner = y > 56 && (dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0;
-        if (inInner) continue;
+        if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
         const isBelt = y >= 68;
         g.set(x, y, z, isBelt ? cCord(x, y, z) : cCloth(x, y, z), isBelt ? 2 : 1);
       }
     }
   }
-  // Dual legs with wrapped knee-to-ankle mudguard puttees (y=2..53)
+  // Dual work legs with separated medial curve and smooth hip-to-thigh join (y=2..55)
   for (const s of [-1, 1]) {
-    const lx = cx + s * 8.2;
-    for (let y = 2; y <= 53; y += 1) {
+    const lx = cx + s * 9.0;
+    for (let y = 2; y <= 55; y += 1) {
       const inPuttee = y <= 32;
-      const rx = inPuttee ? 5.8 + (y / 32) * 0.8 : 6.6 + ((y - 32) / 21) * 1.2;
-      const rz = rx + 0.6;
+      const topFlare = y > 47 ? (y - 47) / 8 : 0;
+      const rxOuter = (inPuttee ? 5.8 + (y / 32) * 0.8 : 6.6 + ((y - 32) / 23) * 1.6) + topFlare * 0.7;
+      const rxInner = Math.max(4.4, (inPuttee ? 5.2 + (y / 32) * 0.5 : 5.8 + ((y - 32) / 23) * 0.9) - topFlare * 0.4);
+      const rz = (inPuttee ? 6.4 + (y / 32) * 0.8 : 7.2 + ((y - 32) / 23) * 1.4) + topFlare * 2.8;
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(lx - rx - 1); x <= Math.ceil(lx + rx + 1); x += 1) {
+        for (let x = Math.floor(lx - Math.max(rxOuter, rxInner) - 1); x <= Math.ceil(lx + Math.max(rxOuter, rxInner) + 1); x += 1) {
           const dx = x - lx;
           const dz = z - cz;
-          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-          if ((dx / (rx - 2.0)) ** 2 + (dz / (rz - 2.0)) ** 2 < 1.0) continue;
+          const medial = s * dx < 0;
+          const rxUse = medial ? rxInner : rxOuter;
+          if (Math.hypot(dx / rxUse, dz / rz) > 1.0) continue;
+          if (Math.hypot(dx / Math.max(1.8, rxUse - 2.0), dz / Math.max(1.8, rz - 2.0)) < 1.0) continue;
+          if (y >= 51 && medial && Math.hypot((x - cx) / 2.2, dz / 10.0) < 1.0) continue;
+          if (x < 1 || x >= 49 || z < 1 || z >= 41) continue;
           const spiral = (y + Math.round(Math.atan2(dz, dx) * 1.5)) % 4 === 0;
           const col = inPuttee ? (spiral ? cCord(x, y, z) : cPuttee(x, y, z)) : (y < 36 ? cMud(x, y, z) : cCloth(x, y, z));
           g.set(x, y, z, col, inPuttee ? 2 : 1);
@@ -110,20 +114,26 @@ export function build(options = {}) {
     }
   }
 
-  // Sculpted flared knee mudguards and thick ankle/calf wrapped puttees (continuous shell welded into legs)
+  // Sculpted flared outer knee mudguards and wrapped calf puttees (cleanly separated across midline!)
   for (const side of [-1, 1]) {
-    const legCx = 20 + side * 7;
+    const legCx = cx + side * 9.0;
     for (let y = 2; y <= 34; y += 1) {
       const kneeBulge = Math.max(0, 1 - Math.abs(y - 26) / 6) * 2.0;
-      const rOuter = 6.8 + Math.max(0, y - 12) * 0.14 + kneeBulge;
-      const rInner = Math.max(2.0, rOuter - 2.6);
-      for (let dz = -12; dz <= 12; dz += 1) {
-        for (let dx = -12; dx <= 12; dx += 1) {
-          const d = Math.hypot(dx, dz / 0.9);
-          if (d > rOuter || d < rInner) continue;
-          const px = legCx + dx;
-          const pz = 17 + dz;
-          if (px >= 1 && px < 39 && pz >= 1 && pz < 33) {
+      const rLat = 6.8 + Math.max(0, y - 12) * 0.14 + kneeBulge;
+      const rMed = Math.min(6.4, 5.4 + Math.max(0, y - 12) * 0.04 + kneeBulge * 0.25);
+      const rZ = (6.6 + Math.max(0, y - 12) * 0.11 + kneeBulge * 0.75);
+      for (let dz = -13; dz <= 13; dz += 1) {
+        for (let dx = -13; dx <= 13; dx += 1) {
+          const medial = side * dx < 0;
+          const rxUse = medial ? rMed : rLat;
+          const d = Math.hypot(dx / rxUse, dz / rZ);
+          const dIn = Math.hypot(dx / Math.max(2.0, rxUse - 2.3), dz / Math.max(2.0, rZ - 2.3));
+          if (d > 1.0 || dIn < 1.0) continue;
+          const px = Math.round(legCx + dx);
+          const pz = cz + dz;
+          // Enforce crisp daylight separation between left/right knee mudguards
+          if (Math.abs(px - cx) < 2) continue;
+          if (px >= 1 && px < 49 && pz >= 1 && pz < 41) {
             const isBand = y % 4 === 0 || (y >= 24 && y <= 29);
             g.set(px, y, pz, isBand ? cMud(px, y, pz) : cPuttee(px, y, pz), isBand ? 2 : 1);
           }

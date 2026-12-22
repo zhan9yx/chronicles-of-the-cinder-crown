@@ -75,59 +75,68 @@ export function build(options = {}) {
   const lod = o.lod === 1 ? 1 : 0;
   const pal = pantsPalette(o);
 
-  const g = new VoxelCraftGrid(46, 78, 36, { voxelSizeMeters: UNIT, materialKeys: MAT_LIST });
+  const g = new VoxelCraftGrid(48, 78, 42, { voxelSizeMeters: UNIT, materialKeys: MAT_LIST });
   const cMain = makeScaledPaint('silk', pal.raw.indigo, UNIT, { blendBase: 0.45 });
   const cDark = makeScaledPaint('silk', pal.raw.indigoDk, UNIT, { blendBase: 0.48 });
   const cSuede = makeScaledPaint('timber', pal.raw.suede, UNIT, { blendBase: 0.42 });
   const cRed = makeScaledPaint('silk', pal.raw.red, UNIT, { blendBase: 0.38 });
   const cGold = makeScaledPaint('metal', pal.raw.gold, UNIT, { blendBase: 0.30 });
 
-  const cx = 23;
-  const cz = 18;
+  const cx = 24;
+  const cz = 21;
   const put = (x, y, z, col, m) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 44 && iy >= 2 && iy < 76 && iz >= 2 && iz < 34) g.set(ix, iy, iz, col, m);
+    if (ix >= 2 && ix < 46 && iy >= 2 && iy < 76 && iz >= 2 && iz < 40) g.set(ix, iy, iz, col, m);
   };
 
-  // Pelvis waistband & CLOSED continuous crotch gusset (y = 54..72)
-  for (let y = 54; y <= 72; y += 1) {
-    const f = (y - 54) / 18;
-    const rx = 17.0 - f * 1.4;
-    const rz = 12.0 - f * 1.0;
+  // Smooth contoured pelvis waistband & hollow hip yoke (y = 53..72)
+  for (let y = 53; y <= 72; y += 1) {
+    const f = (y - 53) / 19;
+    const hipCurve = Math.sin(f * Math.PI) * 1.1;
+    const rx = 17.6 + hipCurve - f * 0.8;
+    const rz = 14.2 + hipCurve * 0.8 - f * 0.6;
     for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
       for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        if (y <= 57 && Math.abs(dx) <= 6.5 && Math.abs(dz) <= 7.0) {
-          put(x, y, z, cSuede(x, y, z), 2);
-          continue;
-        }
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
+        const outer = (dx / rx) ** 2 + (dz / rz) ** 2;
+        if (outer > 1.0) continue;
+        const inner = (dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2;
+        if (inner < 1.0) continue;
         const isCord = y >= 70;
-        put(x, y, z, isCord ? cGold(x, y, z) : (dz < 0 ? cDark(x, y, z) : cMain(x, y, z)), isCord ? 4 : 1);
+        const isFrontSeam = y <= 60 && dz > 0 && Math.abs(dx) <= 1.4 && (rx - Math.abs(dx)) > 2;
+        put(x, y, z, isCord ? cGold(x, y, z) : (isFrontSeam ? cSuede(x, y, z) : (dz < 0 ? cDark(x, y, z) : cMain(x, y, z))), isCord ? 4 : (isFrontSeam ? 2 : 1));
       }
     }
   }
 
-  // Tapered mid-calf tucked-for-boots riding legs (width <= 0.39m)
+  // Tapered mid-calf tucked-for-boots riding legs with smooth curved Y-bifurcation (width <= 0.39m)
   for (const sgn of [-1, 1]) {
-    const legX = cx + sgn * 8.4;
-    for (let y = 6; y <= 57; y += 1) {
-      const u = (57 - y) / 51;
-      const billow = u < 0.5 ? Math.sin((u / 0.5) * Math.PI) * 1.4 : 0;
-      const rx = 8.0 + billow - u * 3.1;
-      const rz = 8.2 + billow * 0.6 - u * 3.0;
+    const legX = cx + sgn * 8.6;
+    for (let y = 6; y <= 58; y += 1) {
+      const u = (58 - y) / 52;
+      const billow = u < 0.5 ? Math.sin((u / 0.5) * Math.PI) * 1.3 : 0;
+      const topJoin = y > 51 ? (y - 51) / 7 : 0;
+      const rxOuter = 8.1 + billow - u * 3.1 + topJoin * 0.9;
+      const rxInner = Math.max(4.4, Math.min(6.4, (7.4 + billow * 0.3 - u * 2.5) - topJoin * 0.8));
+      const rz = 8.2 + billow * 0.6 - u * 3.0 + topJoin * 3.2;
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(legX - rx - 1); x <= Math.ceil(legX + rx + 1); x += 1) {
+        for (let x = Math.floor(legX - Math.max(rxOuter, rxInner) - 1); x <= Math.ceil(legX + Math.max(rxOuter, rxInner) + 1); x += 1) {
           const dx = x - legX;
           const dz = z - cz;
-          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-          if ((dx / (rx - 2.0)) ** 2 + (dz / (rz - 2.0)) ** 2 < 1.0) continue;
-          const isInnerSuede = sgn * dx < -rx * 0.35 && y >= 24 && y <= 56;
-          const isOuterStripe = sgn * dx > rx * 0.65 && Math.abs(dz) <= 1.6;
+          const isMedial = sgn * dx < 0;
+          // Smooth organic medial arch keeps midline open and hollow with zero square punch
+          const rxUse = isMedial ? rxInner : rxOuter;
+          const normR = Math.hypot(dx / rxUse, dz / rz);
+          if (normR > 1.0) continue;
+          const rxInWall = Math.max(1.8, rxUse - 2.0);
+          const rzInWall = Math.max(1.8, rz - 2.0);
+          if (Math.hypot(dx / rxInWall, dz / rzInWall) < 1.0) continue;
+          if (y >= 54 && isMedial && Math.hypot((x - cx) / 2.2, dz / 10.5) < 1.0) continue;
+          const isInnerSuede = isMedial && Math.abs(dx) > rxUse * 0.32 && y >= 24 && y <= 55;
+          const isOuterStripe = !isMedial && Math.abs(dx) > rxUse * 0.65 && Math.abs(dz) <= 1.6;
           const isCuff = y <= 10;
           if (isCuff) put(x, y, z, cRed(x, y, z), 3);
           else if (isInnerSuede) put(x, y, z, cSuede(x, y, z), 2);

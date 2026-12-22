@@ -67,26 +67,26 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Dark rough oak & cedar bark tones (matte_voxel)
+  // Dark rough oak & cedar bark tones (bark_rough)
   barkVoid: 0x241710,
   barkDeep: 0x3b261a,
   barkBrown: 0x573a27,
   barkGrey: 0x6b5849,
 
-  // Freshly split pale-yellow heartwood & concentric growth rings (matte_voxel)
+  // Freshly split pale-yellow heartwood & concentric growth rings (wood_split)
   heartDeep: 0x8f6237,
   heartRing: 0xb5834c,
   heartOchre: 0xd4a463,
   heartCream: 0xebd09e,
   sapwoodPale: 0xf5e5c4,
 
-  // Weathered rain-cover planks & hickory axe handle (matte_voxel)
+  // Weathered rain-cover planks & hickory axe handle (timber_oak)
   plankDark: 0x544032,
   plankMid: 0x755c47,
   plankLight: 0x997c60,
   hickoryHandle: 0xc2935b,
 
-  // River-stone plank ballast weights (matte_voxel)
+  // River-stone plank ballast weights (river_cobble)
   stoneDark: 0x595e66,
   stoneMid: 0x838a94,
 
@@ -103,7 +103,7 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'wood_split') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -130,7 +130,7 @@ function buildSleeperLogsAndStakeFrames(g) {
             const n = hash3(x, dy, sz + dz);
             col = dy === 0 ? PAL.barkVoid : n > 0.65 ? PAL.barkBrown : PAL.barkDeep;
           }
-          setMat(g, x, dy, sz + dz, col, 'matte_voxel');
+          setMat(g, x, dy, sz + dz, col, 'timber_oak');
         }
       }
     }
@@ -156,7 +156,7 @@ function buildSleeperLogsAndStakeFrames(g) {
                   : n > 0.3
                     ? PAL.barkBrown
                     : PAL.barkDeep;
-            setMat(g, rx + dx, y, pz + dz, col, 'matte_voxel');
+            setMat(g, rx + dx, y, pz + dz, col, 'bark_rough');
           }
         }
       }
@@ -171,7 +171,7 @@ function buildSleeperLogsAndStakeFrames(g) {
             setMat(g, rx, by + dy, z, PAL.ironSteel, 'metallic_forged');
             setMat(g, rx + (rx < 30 ? -1 : 1), by + dy, z, PAL.ironForged, 'metallic_forged');
           } else {
-            setMat(g, rx, by + dy, z, dy === 1 ? PAL.plankLight : PAL.plankMid, 'matte_voxel');
+            setMat(g, rx, by + dy, z, dy === 1 ? PAL.plankLight : PAL.plankMid, 'timber_oak');
           }
         }
       }
@@ -235,7 +235,7 @@ function buildSplitBillet(g, cx, cy, z0, z1, rX, rY, kind, flip) {
           const grain = (x + z) % 4 === 0;
           col = grain ? PAL.heartOchre : PAL.heartCream;
         }
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'wood_split');
       }
     }
   }
@@ -295,11 +295,11 @@ function buildSlopedRainCoverPlanks(g) {
         if ((x === 4 || x === 64) && hash3(x, pi, z) < 0.3) continue;
         const isNail = (x === 9 || x === 59) && (z === pz.z0 + 2 || z === pz.z1 - 2);
         const grain = (x + pi * 3) % 7 === 0;
-        setMat(g, x, baseY - 1, z, PAL.plankDark, 'matte_voxel');
+        setMat(g, x, baseY - 1, z, PAL.plankDark, 'timber_oak');
         if (isNail) {
           setMat(g, x, baseY, z, PAL.ironSteel, 'metallic_forged');
         } else {
-          setMat(g, x, baseY, z, grain ? PAL.plankLight : PAL.plankMid, 'matte_voxel');
+          setMat(g, x, baseY, z, grain ? PAL.plankLight : PAL.plankMid, 'timber_oak');
         }
       }
     }
@@ -318,7 +318,7 @@ function buildSlopedRainCoverPlanks(g) {
           const d = Math.hypot(dx / 3.2, (dy - 1.2) / 2.2, dz / 2.8);
           if (d > 1.0) continue;
           const col = dy >= 2 ? PAL.stoneMid : PAL.stoneDark;
-          setMat(g, st.sx + dx, syBase + dy, st.sz + dz, col, 'matte_voxel');
+          setMat(g, st.sx + dx, syBase + dy, st.sz + dz, col, 'river_cobble');
         }
       }
     }
@@ -356,7 +356,7 @@ function buildChoppingBlockAndHatchet(g) {
           else if (r > 0.88) col = PAL.barkBrown;
           else if (r > 0.72) col = PAL.sapwoodPale;
           else col = ring === 0 ? PAL.heartCream : PAL.heartRing;
-          setMat(g, bx + dx, y, bz + dz, col, 'matte_voxel');
+          setMat(g, bx + dx, y, bz + dz, col, 'bark_rough');
         } else {
           // Deeply fissured outer oak bark
           const n = hash3(bx + dx, y, bz + dz);
@@ -370,7 +370,7 @@ function buildChoppingBlockAndHatchet(g) {
                 : n > 0.25
                   ? PAL.barkBrown
                   : PAL.barkDeep;
-          setMat(g, bx + dx, y, bz + dz, col, 'matte_voxel');
+          setMat(g, bx + dx, y, bz + dz, col, 'bark_rough');
         }
       }
     }
@@ -420,7 +420,7 @@ function buildChoppingBlockAndHatchet(g) {
       for (let dz = -1; dz <= 1; dz++) {
         if ((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz) > 1.0) continue;
         const col = dx > 0 ? PAL.heartCream : t > 0.85 ? PAL.heartDeep : PAL.hickoryHandle;
-        setMat(g, cx + dx, cy, bz + dz, col, 'matte_voxel');
+        setMat(g, cx + dx, cy, bz + dz, col, 'timber_oak');
       }
     }
   }

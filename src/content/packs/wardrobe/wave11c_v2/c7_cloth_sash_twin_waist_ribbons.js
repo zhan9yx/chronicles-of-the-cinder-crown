@@ -10,7 +10,7 @@ import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/Humano
 const TWR_ID = 'c7_cloth_sash_twin_waist_ribbons';
 const U = 0.01;
 const OFF = 0.036;
-const MATS = Object.freeze(['silk', 'brass', 'fabric']);
+const MATS = Object.freeze(['silk', 'brass']);
 const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 const CLOTH = Object.freeze([Object.freeze({
   id: 'twin_ribbon_pair',
@@ -77,33 +77,38 @@ export function build(options = {}) {
     metal: hexNumberToString(gold),
     leather: hexNumberToString(0x3a2e24),
   };
-  const g = new VoxelCraftGrid(54, 34, 36, { voxelSizeMeters: U, materialKeys: MATS });
+  const g = new VoxelCraftGrid(58, 34, 42, { voxelSizeMeters: U, materialKeys: MATS });
   const cTeal = makeScaledPaint('silk', teal, U, { blendBase: 0.36 });
   const cCream = makeScaledPaint('silk', cream, U, { blendBase: 0.36 });
   const cGold = makeScaledPaint('metal', gold, U, { blendBase: 0.22 });
-  const cx = 27;
-  const cz = 18;
+  const cx = 29;
+  const cz = 21;
 
   for (let y = 24; y <= 31; y += 1) {
-    for (let x = 8; x <= 46; x += 1) {
-      for (let z = 4; z <= 32; z += 1) {
+    for (let x = 4; x <= 54; x += 1) {
+      for (let z = 2; z <= 40; z += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        if ((dx / 16.5) ** 2 + (dz / 12.6) ** 2 > 1.0) continue;
-        if ((dx / 14.2) ** 2 + (dz / 10.4) ** 2 < 1.0) continue;
+        if ((dx / 18.0) ** 2 + (dz / 15.2) ** 2 > 1.0) continue;
+        if ((dx / 15.6) ** 2 + (dz / 12.8) ** 2 < 1.0) continue;
         g.set(x, y, z, y === 24 || y === 31 ? cGold(x, y, z) : cTeal(x, y, z), y === 24 || y === 31 ? 2 : 1);
       }
     }
   }
   // Bilateral flaring side-hip bow loops & hanging ribbon tails
   for (const side of [-1, 1]) {
-    for (let y = 3; y <= 28; y += 1) {
-      const sway = Math.round(Math.sin((28 - y) * 0.25) * 2.2);
-      const rx = cx + side * (17 + (y < 24 ? (24 - y) * 0.16 : 0)) + side * sway;
-      for (let oz = -2; oz <= 2; oz += 1) {
-        const gx = Math.round(rx);
-        if (gx >= 1 && gx < 53) g.set(gx, y, cz + oz, y <= 6 ? cGold(gx, y, cz + oz) : (Math.abs(oz) === 2 ? cCream(gx, y, cz + oz) : cTeal(gx, y, cz + oz)), y <= 6 ? 2 : 1);
+    let prevX = cx + side * 17;
+    for (let y = 26; y >= 3; y -= 1) {
+      const sway = Math.round(Math.sin((26 - y) * 0.22) * 1.6);
+      const gx = Math.round(cx + side * (17.0 + Math.max(0, 24 - y) * 0.12) + side * sway);
+      const xLo = Math.min(prevX, gx) - 1;
+      const xHi = Math.max(prevX, gx) + 1;
+      for (let px = Math.max(1, xLo); px <= Math.min(56, xHi); px += 1) {
+        for (let oz = -2; oz <= 2; oz += 1) {
+          g.set(px, y, cz + oz, y <= 6 ? cGold(px, y, cz + oz) : (Math.abs(oz) === 2 ? cCream(px, y, cz + oz) : cTeal(px, y, cz + oz)), y <= 6 ? 2 : 1);
+        }
       }
+      prevX = gx;
     }
   }
 

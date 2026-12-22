@@ -77,20 +77,20 @@ export function build(options = {}) {
     metal: hexNumberToString(brass),
     leather: hexNumberToString(hide),
   };
-  const g = new VoxelCraftGrid(48, 22, 42, { voxelSizeMeters: VS, materialKeys: MATS });
+  const g = new VoxelCraftGrid(50, 22, 44, { voxelSizeMeters: VS, materialKeys: MATS });
   const cHide = makeScaledPaint('timber', hide, VS, { blendBase: 0.44 });
   const cBrass = makeScaledPaint('metal', brass, VS, { blendBase: 0.22 });
   const cGlass = makeScaledPaint('glaze', glass, VS, { blendBase: 0.20 });
-  const cx = 24;
-  const cz = 19;
+  const cx = 25;
+  const cz = 21;
 
   for (let y = 7; y <= 17; y += 1) {
-    for (let x = 5; x <= 43; x += 1) {
-      for (let z = 4; z <= 34; z += 1) {
+    for (let x = 3; x <= 47; x += 1) {
+      for (let z = 2; z <= 40; z += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        if ((dx / 16.6) ** 2 + (dz / 12.8) ** 2 > 1.0) continue;
-        if ((dx / 14.2) ** 2 + (dz / 10.4) ** 2 < 1.0) continue;
+        if ((dx / 18.0) ** 2 + (dz / 15.0) ** 2 > 1.0) continue;
+        if ((dx / 15.6) ** 2 + (dz / 12.6) ** 2 < 1.0) continue;
         g.set(x, y, z, cHide(x, y, z), 1);
       }
     }
@@ -100,15 +100,15 @@ export function build(options = {}) {
     for (let x = cx - 7; x <= cx + 7; x += 1) {
       const r = Math.hypot(x - cx, y - 12);
       if (r <= 6.2) {
-        g.set(x, y, 32, r <= 3.6 ? cGlass(x, y, 32) : cBrass(x, y, 32), r <= 3.6 ? 3 : 2);
-        g.set(x, y, 33, r <= 3.0 ? cGlass(x, y, 33) : cBrass(x, y, 33), r <= 3.0 ? 3 : 2);
+        g.set(x, y, 36, r <= 3.6 ? cGlass(x, y, 36) : cBrass(x, y, 36), r <= 3.6 ? 3 : 2);
+        g.set(x, y, 37, r <= 3.0 ? cGlass(x, y, 37) : cBrass(x, y, 37), r <= 3.0 ? 3 : 2);
       }
     }
   }
   // Horizontal chart scroll tube strapped on right hip
   for (let z = 12; z <= 28; z += 1) {
     for (let y = 4; y <= 8; y += 1) {
-      for (let x = 38; x <= 42; x += 1) g.set(x, y, z, z === 12 || z === 28 ? cBrass(x, y, z) : cHide(x, y, z), z === 12 || z === 28 ? 2 : 1);
+      for (let x = 41; x <= 45; x += 1) g.set(x, y, z, z === 12 || z === 28 ? cBrass(x, y, z) : cHide(x, y, z), z === 12 || z === 28 ? 2 : 1);
     }
   }
 

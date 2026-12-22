@@ -52,14 +52,14 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Dressed cut-stone damp-proof footing plinth (matte_voxel)
+  // Dressed cut-stone damp-proof footing plinth (stone_ashlar)
   stoneDeep: 0x3b4047,
   stoneDark: 0x525861,
   stoneMid: 0x6c737d,
   stoneLight: 0x8a929c,
   mortarAsh: 0xa6a198,
 
-  // Layered rammed-earth strata & exposed adobe bricks (matte_voxel)
+  // Layered rammed-earth strata & exposed adobe bricks (packed_earth)
   earthDeep: 0x6e472b,
   earthRedClay: 0x995233,
   earthOchre: 0xb8763e,
@@ -68,11 +68,11 @@ const PAL = Object.freeze({
   earthPale: 0xd9b382,
   adobeBrick: 0x87432a,
 
-  // Weathered timber tie-beam stubs & eaves battens (matte_voxel)
+  // Weathered timber tie-beam stubs & eaves battens (timber_oak)
   woodDark: 0x472e1d,
   woodMid: 0x6e492f,
 
-  // Double-pitched small grey-blue clay coping tiles (matte_voxel)
+  // Double-pitched small grey-blue clay coping tiles (clay_brick)
   tileShadow: 0x293038,
   tileSlate: 0x3f4954,
   tileMid: 0x566370,
@@ -102,7 +102,7 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'packed_earth') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -143,7 +143,7 @@ function buildCutStonePlinth(g) {
         if (isOuter && (isHorizJoint || isVertJoint) && y > 0 && y < 8) {
           // Slightly recessed mortar joint
           if (Math.abs(z - CZ) === halfZ && isVertJoint) {
-            setMat(g, x, y, z, PAL.mortarAsh, 'matte_voxel');
+            setMat(g, x, y, z, PAL.mortarAsh, 'stone_ashlar');
             continue;
           }
         }
@@ -164,7 +164,7 @@ function buildCutStonePlinth(g) {
                 ? PAL.stoneDark
                 : PAL.stoneDeep;
         }
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'packed_earth');
       }
     }
   }
@@ -198,7 +198,7 @@ function buildRammedEarthWall(g) {
         if (!liftBoundary && n > 0.84) col = PAL.earthPale;
         else if (!liftBoundary && n < 0.12) col = PAL.earthDeep;
 
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'packed_earth');
       }
     }
   }
@@ -221,8 +221,8 @@ function buildRammedEarthWall(g) {
       if ((idx + (py === 26 ? 1 : 0)) % 2 === 0) {
         for (let z = CZ - 4; z <= CZ + 4; z++) {
           const isStubEnd = Math.abs(z - CZ) >= 3;
-          setMat(g, px, py, z, isStubEnd ? PAL.woodMid : PAL.woodDark, 'matte_voxel');
-          setMat(g, px + 1, py, z, PAL.woodDark, 'matte_voxel');
+          setMat(g, px, py, z, isStubEnd ? PAL.woodMid : PAL.woodDark, 'timber_oak');
+          setMat(g, px + 1, py, z, PAL.woodDark, 'timber_oak');
         }
       }
     }
@@ -273,10 +273,10 @@ function buildRammedEarthWall(g) {
         const isVertMortar = brickX === 0;
 
         if (isHorizMortar || isVertMortar) {
-          setMat(g, x, y, innerZ, PAL.earthDeep, 'matte_voxel');
+          setMat(g, x, y, innerZ, PAL.earthDeep, 'packed_earth');
         } else {
           const bCol = (row + Math.floor(x / 5)) % 3 === 0 ? PAL.earthRedClay : PAL.adobeBrick;
-          setMat(g, x, y, innerZ, bCol, 'matte_voxel');
+          setMat(g, x, y, innerZ, bCol, 'clay_brick');
         }
       }
     }
@@ -294,11 +294,11 @@ function buildClayTileCopingRoof(g) {
     for (let z = CZ - 7; z <= CZ + 7; z++) {
       const az = Math.abs(z - CZ);
       if (az <= 5) {
-        setMat(g, x, 35, z, PAL.mortarAsh, 'matte_voxel');
-        setMat(g, x, 36, z, az <= 3 ? PAL.earthLoam : PAL.mortarAsh, 'matte_voxel');
+        setMat(g, x, 35, z, PAL.mortarAsh, 'stone_ashlar');
+        setMat(g, x, 36, z, az <= 3 ? PAL.earthLoam : PAL.mortarAsh, 'packed_earth');
       } else if (az === 6) {
-        setMat(g, x, 35, z, PAL.woodDark, 'matte_voxel');
-        setMat(g, x, 36, z, PAL.woodMid, 'matte_voxel');
+        setMat(g, x, 35, z, PAL.woodDark, 'timber_oak');
+        setMat(g, x, 36, z, PAL.woodMid, 'timber_oak');
       }
     }
   }
@@ -317,7 +317,7 @@ function buildClayTileCopingRoof(g) {
 
       // Solid roof sheathing / bedding underside
       if (az <= 7) {
-        setMat(g, x, slopeY - 1, z, PAL.tileShadow, 'matte_voxel');
+        setMat(g, x, slopeY - 1, z, PAL.tileShadow, 'clay_brick');
       }
 
       // Pan-tile base course
@@ -326,7 +326,7 @@ function buildClayTileCopingRoof(g) {
         : (x + az) % 4 === 0
           ? PAL.tileSlate
           : PAL.tileMid;
-      setMat(g, x, slopeY, z, panCol, 'matte_voxel');
+      setMat(g, x, slopeY, z, panCol, 'clay_brick');
 
       // Raised semi-cylindrical cover-tile ribs (筒瓦) & drip eaves end-caps (瓦当)
       if (isCoverRib || isEndGable) {
@@ -337,7 +337,7 @@ function buildClayTileCopingRoof(g) {
             : az % 2 === 0
               ? PAL.tileHighlight
               : PAL.tileMid;
-        setMat(g, x, slopeY + 1, z, ribCol, 'matte_voxel');
+        setMat(g, x, slopeY + 1, z, ribCol, 'clay_brick');
       }
     }
   }
@@ -347,15 +347,15 @@ function buildClayTileCopingRoof(g) {
     const isEndTip = x <= 3 || x >= 92;
     const tipLift = x === 1 || x === 94 ? 2 : x === 2 || x === 93 ? 1 : 0;
 
-    setMat(g, x, 43, CZ - 1, PAL.mortarAsh, 'matte_voxel');
-    setMat(g, x, 43, CZ, PAL.tileSlate, 'matte_voxel');
-    setMat(g, x, 43, CZ + 1, PAL.mortarAsh, 'matte_voxel');
+    setMat(g, x, 43, CZ - 1, PAL.mortarAsh, 'stone_ashlar');
+    setMat(g, x, 43, CZ, PAL.tileSlate, 'clay_brick');
+    setMat(g, x, 43, CZ + 1, PAL.mortarAsh, 'stone_ashlar');
 
-    setMat(g, x, 44 + tipLift, CZ, isEndTip ? PAL.tileHighlight : PAL.tileMid, 'matte_voxel');
+    setMat(g, x, 44 + tipLift, CZ, isEndTip ? PAL.tileHighlight : PAL.tileMid, 'clay_brick');
     if (tipLift > 0) {
-      setMat(g, x, 44, CZ, PAL.tileSlate, 'matte_voxel');
+      setMat(g, x, 44, CZ, PAL.tileSlate, 'clay_brick');
       if (tipLift === 2) {
-        setMat(g, x, 45, CZ, PAL.tileMid, 'matte_voxel');
+        setMat(g, x, 45, CZ, PAL.tileMid, 'clay_brick');
       }
     }
 

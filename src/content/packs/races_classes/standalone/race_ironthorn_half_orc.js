@@ -606,6 +606,73 @@ import {
 
 export const VOXEL_SIZE_METERS = _MOD_VOXEL_SIZE_METERS;
 
+function sculptHalfOrcShoulders(brush, lm, info) {
+  const { grid, isBaseBody, tunicHex } = info || {};
+  if (!grid) return;
+  const cx = Math.floor(grid.dimX / 2);
+  const cz = Math.floor(grid.dimZ / 2);
+  const vs = grid.voxelSizeMeters || 0.01;
+  const matSet = new Set(grid.materialKeys || []);
+  const clothMat = isBaseBody ? 'skin_living' : (matSet.has('woven_cloth') ? 'woven_cloth' : 'cloth_matte');
+  const baseCol = isBaseBody ? (info.skinToneHex ?? 0x6b8e5a) : (tunicHex ?? 0x3f3f46);
+  const shadeCol = lerpColorHex(baseCol, 0x000000, 0.16);
+  const hiCol = lerpColorHex(baseCol, 0xffffff, 0.08);
+
+  // Sculpt powerful muscular half-orc trapezius-to-deltoid sweep
+  // (removes protruding boxy outer shoulder knobs & blends inner trap dip)
+  const clavY = Math.round((lm?.clavicleY ?? 1.617) / vs);
+  const shX = Math.round((lm?.arm?.shoulder?.[0] ?? 0.276) / vs);
+  const zCenter = Math.round((lm?.arm?.shoulder?.[2] ?? -0.013) / vs);
+  const scanTop = clavY + 4;
+  const scanBot = clavY - 22;
+
+  for (const sgn of [-1, 1]) {
+    for (let dx = 11; dx <= shX + 7; dx += 1) {
+      const ix = cx + sgn * dx;
+      if (ix < 0 || ix >= grid.dimX) continue;
+      for (let dz = -11; dz <= 11; dz += 1) {
+        const iz = cz + dz;
+        if (iz < 0 || iz >= grid.dimZ) continue;
+        let topY = -1;
+        for (let y = scanTop; y >= scanBot; y -= 1) {
+          if (grid.isSolid(ix, y, iz)) { topY = y; break; }
+        }
+        if (topY < scanBot + 1 || topY > clavY + 1) continue;
+
+        const zOff = dz - zCenter;
+        const zDrop = 0.042 * zOff * zOff;
+        // Muscular monotonic curve: strong traps (11:159) -> sloped shoulder (23:153.5) -> rounded deltoid (27:150.5 -> 32:144)
+        let targetY;
+        if (dx <= 23) {
+          targetY = (clavY - 3.0) - 0.44 * (dx - 11);
+        } else {
+          const d = dx - 23;
+          targetY = (clavY - 8.28) - 0.56 * d - 0.072 * d * d;
+        }
+        const maxY = Math.round(targetY - zDrop);
+
+        if (topY > maxY) {
+          for (let y = maxY + 1; y <= topY; y += 1) {
+            const packed = grid.get(ix, y, iz);
+            const mid = packed >>> 24;
+            const mkey = grid.materialKeys?.[mid - 1];
+            if (y >= clavY && (mkey === 'skin_living' || mkey === 'hair_strand') && !isBaseBody) continue;
+            grid.clear(ix, y, iz);
+          }
+        } else if (topY < maxY && dx >= 14 && dx <= 25 && Math.abs(zOff) <= 5 && topY >= clavY - 11) {
+          const sample = grid.get(ix, topY, iz) & 0xffffff;
+          const fillCol = sample ? lerpColorHex(sample, baseCol, 0.22) : ((dx + dz) % 3 === 0 ? hiCol : baseCol);
+          for (let y = topY + 1; y <= maxY; y += 1) {
+            if (!grid.isSolid(ix, y, iz)) {
+              grid.set(ix, y, iz, y === maxY ? shadeCol : fillCol, clothMat);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 const _MOD_RACE_SPEC = Object.freeze({
   assetId: 'c2_rc_race_ironthorn_half_orc',
   shortId: 'ironthorn_half_orc',
@@ -614,7 +681,7 @@ const _MOD_RACE_SPEC = Object.freeze({
   hasCrownHeadwear: false,
   extraHeadroomM: 0.34,
   speciesTaxonomy: SPECIES_TAXONOMY,
-  sculptSpeciesParts: null,
+  sculptSpeciesParts: sculptHalfOrcShoulders,
   defaults: Object.freeze({
     buildId: 'stout',
     facePresetId: 'steppe_heroic_01',

@@ -59,22 +59,22 @@ export function build(options = {}) {
     metal: hexNumberToString(iron),
     leather: hexNumberToString(hide),
   };
-  const g = new VoxelCraftGrid(44, 24, 38, { voxelSizeMeters: VS, materialKeys: MATS });
+  const g = new VoxelCraftGrid(48, 24, 44, { voxelSizeMeters: VS, materialKeys: MATS });
   const cHide = makeScaledPaint('timber', hide, VS, { blendBase: 0.44 });
   const cIron = makeScaledPaint('metal', iron, VS, { blendBase: 0.24 });
   const cBrass = makeScaledPaint('metal', brass, VS, { blendBase: 0.22 });
-  const cx = 22;
-  const cz = 19;
+  const cx = 24;
+  const cz = 22;
 
   for (let y = 4; y <= 18; y += 1) {
-    const rx = 16.8;
-    const rz = 12.8;
-    for (let x = 3; x <= 41; x += 1) {
-      for (let z = 3; z <= 35; z += 1) {
+    const rx = 18.6;
+    const rz = 15.8;
+    for (let x = 2; x <= 46; x += 1) {
+      for (let z = 2; z <= 42; z += 1) {
         const dx = x - cx;
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / 14.2) ** 2 + (dz / 10.2) ** 2 < 1.0) continue;
+        if ((dx / 16.0) ** 2 + (dz / 13.2) ** 2 < 1.0) continue;
         const isPlate = y === 4 || y === 18 || (Math.abs(dx) % 7 === 0);
         g.set(x, y, z, isPlate ? cIron(x, y, z) : cHide(x, y, z), isPlate ? 2 : 1);
       }
@@ -84,8 +84,8 @@ export function build(options = {}) {
   for (let y = 6; y <= 22; y += 1) {
     const hw = Math.max(0, 7 - Math.abs(y - 11) * 0.7);
     for (let x = Math.round(cx - hw); x <= Math.round(cx + hw); x += 1) {
-      g.set(x, y, 32, y >= 19 || Math.abs(x - cx) <= 1 ? cBrass(x, y, 32) : cIron(x, y, 32), y >= 19 ? 3 : 2);
-      g.set(x, y, 33, cIron(x, y, 33), 2);
+      g.set(x, y, 38, y >= 19 || Math.abs(x - cx) <= 1 ? cBrass(x, y, 38) : cIron(x, y, 38), y >= 19 ? 3 : 2);
+      g.set(x, y, 39, cIron(x, y, 39), 2);
     }
   }
 

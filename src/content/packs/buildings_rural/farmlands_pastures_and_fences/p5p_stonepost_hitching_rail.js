@@ -66,20 +66,20 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Roughly chiseled bluestone posts, finials & threshold slab (matte_voxel)
+  // Roughly chiseled bluestone posts, finials & threshold slab (stone_rough)
   stoneVoid: 0x2d333b,
   stoneDeep: 0x454e59,
   stoneMid: 0x626e7a,
   stoneLight: 0x82909e,
   stoneChisel: 0xa3b0bd,
 
-  // Polished oak hitching beam & plank feed trough (matte_voxel)
+  // Polished oak hitching beam & plank feed trough (timber_oak)
   oakDeep: 0x3b2416,
   oakDark: 0x593822,
   oakMid: 0x7d5132,
   oakPolished: 0xa67349,
 
-  // Dry golden straw & oat fodder inside wooden trough (matte_voxel)
+  // Dry golden straw & oat fodder inside wooden trough (packed_earth)
   hayShadow: 0x997332,
   hayGold: 0xcfa44e,
   hayPale: 0xebd084,
@@ -103,7 +103,7 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'stone_rough') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -148,7 +148,7 @@ function buildStoneThresholdPlinth(g) {
         else if (y === 4 && isEdge) col = PAL.stoneChisel;
         else col = (blockIdx + (n > 0.65 ? 1 : 0)) % 2 === 0 ? PAL.stoneMid : PAL.stoneLight;
 
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'stone_rough');
       }
     }
   }
@@ -186,7 +186,7 @@ function buildOctagonalStonePosts(g) {
           } else {
             col = n > 0.65 ? PAL.stoneLight : n > 0.25 ? PAL.stoneMid : PAL.stoneDeep;
           }
-          setMat(g, px + dx, y, CZ + dz, col, 'matte_voxel');
+          setMat(g, px + dx, y, CZ + dz, col, 'stone_ashlar');
         }
       }
     }
@@ -194,7 +194,7 @@ function buildOctagonalStonePosts(g) {
     // 2. Sculpted spherical bluestone ball finial on top (centered at y = 46.5, R = 4.6)
     for (let dx = -3; dx <= 3; dx++) {
       for (let dz = -3; dz <= 3; dz++) {
-        if (Math.hypot(dx, dz) <= 3.0) setMat(g, px + dx, 42, CZ + dz, PAL.stoneMid, 'matte_voxel');
+        if (Math.hypot(dx, dz) <= 3.0) setMat(g, px + dx, 42, CZ + dz, PAL.stoneMid, 'stone_ashlar');
       }
     }
     const finY = 46.2;
@@ -212,7 +212,7 @@ function buildOctagonalStonePosts(g) {
               : dy > -2.5
                 ? PAL.stoneMid
                 : PAL.stoneDeep;
-          setMat(g, px + dx, finY + dy, CZ + dz, col, 'matte_voxel');
+          setMat(g, px + dx, finY + dy, CZ + dz, col, 'stone_ashlar');
         }
       }
     }
@@ -298,7 +298,7 @@ function buildBrassBoundOakRail(g) {
           } else {
             col = grain > 0.7 ? PAL.oakDark : PAL.oakDeep;
           }
-          setMat(g, x, py, pz, col, 'matte_voxel');
+          setMat(g, x, py, pz, col, 'timber_oak');
         }
       }
     }
@@ -330,13 +330,13 @@ function buildWoodenFeedTrough(g) {
         // Cross-leg A-frame taper
         const legSpan = 5 - Math.floor((y - 4) * 0.35);
         if (Math.abs(dz) < legSpan - 1 || Math.abs(dz) > legSpan) continue;
-        setMat(g, lx, y, tzCenter + dz, y === 4 ? PAL.oakDeep : PAL.oakDark, 'matte_voxel');
+        setMat(g, lx, y, tzCenter + dz, y === 4 ? PAL.oakDeep : PAL.oakDark, 'timber_oak');
       }
     }
     // Horizontal cross-stretcher joining front & rear trough legs (y = 6..7)
     for (let dz = -4; dz <= 4; dz++) {
-      setMat(g, lx, 6, tzCenter + dz, PAL.oakDeep, 'matte_voxel');
-      setMat(g, lx, 7, tzCenter + dz, PAL.oakMid, 'matte_voxel');
+      setMat(g, lx, 6, tzCenter + dz, PAL.oakDeep, 'timber_oak');
+      setMat(g, lx, 7, tzCenter + dz, PAL.oakMid, 'timber_oak');
     }
   }
 
@@ -377,7 +377,7 @@ function buildWoodenFeedTrough(g) {
               : (x + y) % 5 === 0
                 ? PAL.oakDark
                 : PAL.oakMid;
-          setMat(g, x, y, tzCenter + dz, col, 'matte_voxel');
+          setMat(g, x, y, tzCenter + dz, col, 'timber_oak');
         }
       }
     }
@@ -395,7 +395,7 @@ function buildWoodenFeedTrough(g) {
         const col = y === topH
           ? (n > 0.55 ? PAL.hayPale : PAL.hayGold)
           : (n > 0.5 ? PAL.hayGold : PAL.hayShadow);
-        setMat(g, x, y, tzCenter + dz, col, 'matte_voxel');
+        setMat(g, x, y, tzCenter + dz, col, 'timber_oak');
       }
     }
   }

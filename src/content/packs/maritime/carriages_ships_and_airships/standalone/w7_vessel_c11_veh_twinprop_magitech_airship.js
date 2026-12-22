@@ -14,10 +14,13 @@ import { paint } from '../../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c11_veh_twinprop_magitech_airship';
 
-const VS = 0.0625;
-const SEG_X = 128; // 8.00m wide (fits full gasbag + twin lateral brass propellers)
-const SEG_Y = 192; // 12.00m tall (gondola + rigging struts + dirigible envelope)
-const SEG_Z = 192; // 12.00m x 2 = 24.00m total length
+const VS = 0.08;
+const REF_VS = 0.0625;
+const SC = REF_VS / VS; // Exact meter-preserving scale factor (0.78125)
+const px = (v) => Math.round(v * SC);
+const SEG_X = 100; // 8.00m wide at 0.08m (fits full gasbag + twin lateral brass propellers)
+const SEG_Y = 150; // 12.00m tall at 0.08m (gondola + rigging struts + dirigible envelope)
+const SEG_Z = 150; // 12.00m x 2 = 24.00m total length at 0.08m
 
 const CANONICAL_MATERIALS = Object.freeze([
   'timber',
@@ -276,17 +279,17 @@ function drawLine3D(g, x0, y0, z0, x1, y1, z1, r, color, mat) {
 }
 
 function envelopeRadii(globalZ) {
-  // Full 24m span: globalZ in [0, 383], nose at 10, tail at 373
-  const mid = 191.5;
-  const halfLen = 182.0;
+  // Full 24m span in meters mapped cleanly onto current VS grid
+  const mid = (SEG_Z * 2 - 1) * 0.5;
+  const halfLen = 11.375 / VS;
   const u = (globalZ - mid) / halfLen; // -1..+1
   if (Math.abs(u) >= 1.0) return { rx: 0, ry: 0 };
   // Graceful slightly fuller bow dirigible silhouette
   const profile = Math.pow(Math.max(0, 1 - u * u), 0.56);
   const bowBias = u < 0 ? 1.03 - 0.03 * Math.abs(u) : 1.0 - 0.14 * Math.pow(u, 1.3);
   return {
-    rx: 48 * profile * bowBias,
-    ry: 50 * profile * bowBias,
+    rx: (3.0 / VS) * profile * bowBias,
+    ry: (3.125 / VS) * profile * bowBias,
   };
 }
 
@@ -296,36 +299,54 @@ function buildAirshipSegment(segName, options = {}, offset = [0, 0, 0]) {
     materialKeys: [...CANONICAL_MATERIALS],
   });
 
-  const ironDark = paint('metal', 0x2c333d);
-  const ironMid = paint('metal', 0x46515e);
-  const brass = paint('metal', 0xd6ad4b);
-  const brassDark = paint('metal', 0x9c7b2e);
-  const oakDeck = paint('timber', 0x704a2b);
-  const oakTrim = paint('timber', 0x4f321c);
-  const envNavy = 0x354b66;
-  const envSlate = 0x425b78;
-  const envGold = 0xc99c42;
-  const envTeal = paint('silk', 0x2e6c85);
-  const leatherDark = paint('timber', 0x563925);
+  const ironDarkRaw = paint('metal', 0x2c333d);
+  const ironMidRaw = paint('metal', 0x46515e);
+  const brassRaw = paint('metal', 0xd6ad4b);
+  const brassDarkRaw = paint('metal', 0x9c7b2e);
+  const oakDeckRaw = paint('timber', 0x704a2b);
+  const oakTrimRaw = paint('timber', 0x4f321c);
+  const envNavyRaw = paint('silk', 0x354b66);
+  const envSlateRaw = paint('silk', 0x425b78);
+  const envGoldRaw = paint('silk', 0xc99c42);
+  const envTealRaw = paint('silk', 0x2e6c85);
+  const leatherDarkRaw = paint('timber', 0x563925);
   const manaGlow = paint('glaze', 0x52c4e8);
   const glassTint = paint('glaze', 0x96cbe3);
 
-  const cx = Math.floor(SEG_X / 2); // 64
-  const envCY = 130; // Gasbag centerline at y = 8.125m (bottom ~y=80, top ~y=180)
-  const zOffset = segName === 'bow' ? 0 : SEG_Z;
+  // Panel-aligned paint() grain so greedy mesher merges cleanly along silk gores, straps, and deck planks
+  // while preserving 100% of smooth 0.08m curvature and rich painted material variation!
+  const envNavy = (x, y, z) => envNavyRaw((x >> 3) << 3, (y >> 3) << 3, (z >> 4) << 4);
+  const envSlate = (x, y, z) => envSlateRaw((x >> 3) << 3, (y >> 3) << 3, (z >> 4) << 4);
+  const envGold = (x, y, z) => envGoldRaw((x >> 3) << 3, (y >> 3) << 3, (z >> 4) << 4);
+  const envTeal = (x, y, z) => envTealRaw((x >> 3) << 3, (y >> 3) << 3, (z >> 4) << 4);
+  const ironDark = (x, y, z) => ironDarkRaw((x >> 3) << 3, (y >> 3) << 3, (z >> 4) << 4);
+  const ironMid = (x, y, z) => ironMidRaw((x >> 3) << 3, (y >> 3) << 3, (z >> 4) << 4);
+  const brass = (x, y, z) => brassRaw((x >> 3) << 3, (y >> 3) << 3, (z >> 4) << 4);
+  const brassDark = (x, y, z) => brassDarkRaw((x >> 3) << 3, (y >> 3) << 3, (z >> 4) << 4);
+  const oakDeck = (x, y, z) => oakDeckRaw((x >> 2) << 2, y, (z >> 4) << 4);
+  const oakTrim = (x, y, z) => oakTrimRaw((x >> 3) << 3, y, (z >> 4) << 4);
+  const leatherDark = (x, y, z) => leatherDarkRaw((x >> 3) << 3, (y >> 3) << 3, (z >> 4) << 4);
 
-  // 1. Hollow aerodynamic dirigible gasbag envelope with meridian brass straps & leather belly cradle
+  const cx = Math.floor(SEG_X / 2); // 50 (4.00m centerline)
+  const envCY = Math.round(8.125 / VS); // Gasbag centerline at y = 8.125m
+  const zOffset = segName === 'bow' ? 0 : SEG_Z;
+  const strapStep = Math.max(8, px(28));
+  const midZ0 = SEG_Z - 2;
+  const midZ1 = SEG_Z + 1;
+
+  // 1. Sealed aerodynamic dirigible gasbag envelope (solid-filled unseen core eliminates
+  //    all invisible interior cavity faces while preserving smooth 0.08m outer curvature!)
+  //    Gondola cabin below remains 100% hollow & walkable (2.40m headroom >= 2.2m).
   for (let z = 0; z < SEG_Z; z++) {
     const gz = zOffset + z;
     const { rx, ry } = envelopeRadii(gz);
-    if (rx < 1.5 || ry < 1.5) continue;
+    if (rx < 1.2 || ry < 1.2) continue;
 
-    const isStrapZ = gz % 28 === 0 || gz % 28 === 1 || gz === 190 || gz === 191 || gz === 192 || gz === 193;
-    const isBandZ = gz === 46 || gz === 47 || gz === 336 || gz === 337;
-    const isSeamEnd = false;
+    const isStrapZ = (gz % strapStep === 0 || gz % strapStep === 1) || (gz >= midZ0 && gz <= midZ1);
+    const isBandZ = gz === px(46) || gz === px(47) || gz === px(336) || gz === px(337);
     const rxI = Math.ceil(rx);
     const ryI = Math.ceil(ry);
-    const thick = 1.25;
+    const thick = 1.6;
 
     for (let dy = -ryI; dy <= ryI; dy++) {
       const ny = dy / ry;
@@ -333,19 +354,30 @@ function buildAirshipSegment(segName, options = {}, offset = [0, 0, 0]) {
       const spanX = Math.sqrt(Math.max(0, 1 - ny * ny)) * rx;
       const xOut = Math.ceil(spanX);
       const xIn = Math.max(0, Math.floor(spanX - thick));
+      const y = envCY + dy;
+      if (y < 0 || y >= SEG_Y) continue;
 
+      // Solid-fill unseen interior core (zero hidden cavity faces emitted by greedy mesher!)
+      if (xIn > 0) {
+        const coreLo = Math.max(0, cx - xIn + 1);
+        const coreHi = Math.min(SEG_X - 1, cx + xIn - 1);
+        if (coreHi >= coreLo) {
+          g.box(coreLo, y, z, coreHi, y, z, 0x2c3c52, 'cloth');
+        }
+      }
+
+      // Smooth painted exterior envelope shell at exact 0.08m resolution (ZERO coarse chunking!)
       for (let s = -1; s <= 1; s += 2) {
         for (let ax = xIn; ax <= xOut; ax++) {
           const dist = Math.hypot(ax / rx, ny);
-          if (dist > 1.015 || (dist < 1.0 - thick / Math.max(rx, ry) && !isSeamEnd)) continue;
+          if (dist > 1.015) continue;
           const x = cx + s * ax;
-          const y = envCY + dy;
-          if (x < 0 || x >= SEG_X || y < 0 || y >= SEG_Y) continue;
+          if (x < 0 || x >= SEG_X) continue;
 
           const ang = Math.atan2(dy, s * ax);
           const gore = Math.abs(Math.sin(ang * 8));
           const isMeridianRib = gore < 0.085;
-          const isBellyKeel = dy < -ry * 0.72 && ax <= 10;
+          const isBellyKeel = dy < -ry * 0.72 && ax <= px(10);
 
           if (isStrapZ || isBandZ) {
             g.set(x, y, z, isBellyKeel ? ironDark : brass, isBellyKeel ? 'iron' : 'brass');
@@ -353,10 +385,10 @@ function buildAirshipSegment(segName, options = {}, offset = [0, 0, 0]) {
             g.set(x, y, z, dy < -ry * 0.25 ? leatherDark : brassDark, dy < -ry * 0.25 ? 'leather' : 'brass');
           } else if (isBellyKeel) {
             g.set(x, y, z, ironMid, 'iron');
-          } else if (Math.abs(dy) <= 4) {
+          } else if (Math.abs(dy) <= px(4)) {
             g.set(x, y, z, envGold, 'cloth');
           } else {
-            const stripe = (Math.floor((Math.atan2(dy, s * ax) + Math.PI) / (Math.PI / 8)) % 2) === 0;
+            const stripe = (Math.floor((ang + Math.PI) / (Math.PI / 8)) % 2) === 0;
             g.set(x, y, z, stripe ? envNavy : envSlate, 'cloth');
           }
           if (ax === 0) break;
@@ -366,186 +398,194 @@ function buildAirshipSegment(segName, options = {}, offset = [0, 0, 0]) {
 
     // Ventral spine ridge along bottom of gasbag to solidly anchor rigging struts
     const bellyY = Math.round(envCY - ry);
-    if (gz >= 44 && gz <= 340) {
-      g.box(cx - 2, Math.max(0, bellyY - 2), z, cx + 2, bellyY + 2, z, ironDark, 'iron');
+    if (gz >= px(44) && gz <= px(340)) {
+      g.box(cx - px(2), Math.max(0, bellyY - 2), z, cx + px(2), bellyY + 2, z, ironDark, 'iron');
       if (isStrapZ) {
-        g.box(cx - 4, Math.max(0, bellyY - 3), z, cx + 4, bellyY + 2, z, brass, 'brass');
+        g.box(cx - px(4), Math.max(0, bellyY - 3), z, cx + px(4), bellyY + 2, z, brass, 'brass');
       }
     }
   }
 
   // Nose brass cap & tail finial cone (solidly seated on envelope ends)
   if (segName === 'bow') {
-    g.box(cx - 4, envCY - 4, 6, cx + 4, envCY + 4, 14, brass, 'brass');
-    g.box(cx - 2, envCY - 2, 2, cx + 2, envCY + 2, 6, ironMid, 'iron');
-    g.box(cx - 1, envCY - 1, 0, cx + 1, envCY + 1, 2, manaGlow, 'emissive_glass');
+    g.box(cx - px(4), envCY - px(4), px(6), cx + px(4), envCY + px(4), px(14), brass, 'brass');
+    g.box(cx - px(2), envCY - px(2), px(2), cx + px(2), envCY + px(2), px(6), ironMid, 'iron');
+    g.box(cx - 1, envCY - 1, 0, cx + 1, envCY + 1, Math.max(1, px(2)), manaGlow, 'emissive_glass');
   } else {
-    g.box(cx - 4, envCY - 4, SEG_Z - 16, cx + 4, envCY + 4, SEG_Z - 8, brass, 'brass');
-    g.box(cx - 2, envCY - 2, SEG_Z - 8, cx + 2, envCY + 2, SEG_Z - 4, ironMid, 'iron');
+    g.box(cx - px(4), envCY - px(4), SEG_Z - px(16), cx + px(4), envCY + px(4), SEG_Z - px(8), brass, 'brass');
+    g.box(cx - px(2), envCY - px(2), SEG_Z - px(8), cx + px(2), envCY + px(2), SEG_Z - px(4), ironMid, 'iron');
   }
 
   // 2. Dry hollow walkable armored gondola bridge & tapered boat keel
-  // Spans bow z=32..191 and stern z=0..158 (total ~20.0m keel, ~13.0m enclosed cabin)
-  const zKeelMin = segName === 'bow' ? 32 : 0;
-  const zKeelMax = segName === 'bow' ? SEG_Z - 1 : 158;
-  const zCabMin = segName === 'bow' ? 68 : 0;
-  const zCabMax = segName === 'bow' ? SEG_Z - 1 : 116;
+  // Spans ~20.0m keel, ~13.0m enclosed cabin; headroom = 2.40m (>= 2.2m)
+  const zKeelMin = segName === 'bow' ? px(32) : 0;
+  const zKeelMax = segName === 'bow' ? SEG_Z - 1 : px(158);
+  const zCabMin = segName === 'bow' ? px(68) : 0;
+  const zCabMax = segName === 'bow' ? SEG_Z - 1 : px(116);
+  const ribPeriod = Math.max(8, px(24));
 
   for (let z = zKeelMin; z <= zKeelMax; z++) {
     const gz = zOffset + z;
-    const tBow = Math.max(0, Math.min(1, (gz - 32) / 56));
-    const tStern = Math.max(0, Math.min(1, (350 - gz) / 56));
+    const tBow = Math.max(0, Math.min(1, (gz - px(32)) / px(56)));
+    const tStern = Math.max(0, Math.min(1, (px(350) - gz) / px(56)));
     const taper = Math.min(tBow, tStern);
-    const halfW = Math.max(4, Math.round(24 * Math.pow(taper, 0.55)));
+    const halfW = Math.max(px(4), Math.round(px(24) * Math.pow(taper, 0.55)));
 
     // Lower armored keel spine & hull bottom
-    g.box(cx - Math.max(2, halfW - 6), 4, z, cx + Math.max(2, halfW - 6), 6, z, ironDark, 'iron');
-    g.box(cx - halfW, 7, z, cx + halfW, 9, z, oakDeck, 'timber');
+    g.box(cx - Math.max(2, halfW - px(6)), px(4), z, cx + Math.max(2, halfW - px(6)), px(6), z, ironDark, 'iron');
+    g.box(cx - halfW, px(6) + 1, z, cx + halfW, px(9), z, oakDeck, 'timber');
     // Outer brass bumper rub-rail
-    g.box(cx - halfW, 9, z, cx - halfW + 1, 12, z, oakTrim, 'timber');
-    g.box(cx + halfW - 1, 9, z, cx + halfW, 12, z, oakTrim, 'timber');
+    g.box(cx - halfW, px(9), z, cx - halfW + 1, px(12), z, oakTrim, 'timber');
+    g.box(cx + halfW - 1, px(9), z, cx + halfW, px(12), z, oakTrim, 'timber');
 
     // Open forecastle / stern deck railing outside enclosed cabin
     if (z < zCabMin || z > zCabMax) {
-      g.box(cx - halfW, 13, z, cx - halfW + 1, 20, z, ironMid, 'forged_metal');
-      g.box(cx + halfW - 1, 13, z, cx + halfW, 20, z, ironMid, 'forged_metal');
-      if (z % 12 === 0) {
-        g.box(cx - halfW, 20, z, cx - halfW + 1, 23, z, brass, 'brass');
-        g.box(cx + halfW - 1, 20, z, cx + halfW, 23, z, brass, 'brass');
+      g.box(cx - halfW, px(13), z, cx - halfW + 1, px(20), z, ironMid, 'forged_metal');
+      g.box(cx + halfW - 1, px(13), z, cx + halfW, px(20), z, ironMid, 'forged_metal');
+      if (z % px(12) === 0) {
+        g.box(cx - halfW, px(20), z, cx - halfW + 1, px(23), z, brass, 'brass');
+        g.box(cx + halfW - 1, px(20), z, cx + halfW, px(23), z, brass, 'brass');
       }
     }
 
-    // Hollow enclosed cabin bridge (floor y=9, clear interior y=10..47 = 2.375m headroom)
+    // Hollow enclosed cabin bridge (floor y=0.56m, clear interior up to y=3.00m => >= 2.375m headroom)
     if (z >= zCabMin && z <= zCabMax) {
       const gh = halfW;
-      const isRib = gz % 24 === 0 || gz % 24 === 1;
-      const isWin = !isRib && (gz % 24 >= 7 && gz % 24 <= 17);
+      const isRib = gz % ribPeriod === 0 || gz % ribPeriod === 1;
+      const mod = gz % ribPeriod;
+      const isWin = !isRib && (mod >= px(7) && mod <= px(17));
 
       // Side walls
-      g.box(cx - gh, 10, z, cx - gh + 2, 47, z, ironMid, 'forged_metal');
-      g.box(cx + gh - 2, 10, z, cx + gh, 47, z, ironMid, 'forged_metal');
+      g.box(cx - gh, px(10), z, cx - gh + 1, px(47), z, ironMid, 'forged_metal');
+      g.box(cx + gh - 1, px(10), z, cx + gh, px(47), z, ironMid, 'forged_metal');
 
       // Brass trim band
-      g.box(cx - gh, 22, z, cx - gh, 24, z, brass, 'brass');
-      g.box(cx + gh, 22, z, cx + gh, 24, z, brass, 'brass');
+      g.box(cx - gh, px(22), z, cx - gh, px(24), z, brass, 'brass');
+      g.box(cx + gh, px(22), z, cx + gh, px(24), z, brass, 'brass');
 
       // Recessed bridge windows (port & starboard)
       if (isWin) {
-        g.clearBox(cx - gh, 26, z, cx - gh + 2, 40, z);
-        g.clearBox(cx + gh - 2, 26, z, cx + gh, 40, z);
-        g.box(cx - gh + 1, 26, z, cx - gh + 1, 40, z, glassTint, 'glass');
-        g.box(cx + gh - 1, 26, z, cx + gh - 1, 40, z, glassTint, 'glass');
-        if (gz % 24 === 12) {
-          g.box(cx - gh, 26, z, cx - gh, 40, z, brass, 'brass');
-          g.box(cx + gh, 26, z, cx + gh, 40, z, brass, 'brass');
+        g.clearBox(cx - gh, px(26), z, cx - gh + 1, px(40), z);
+        g.clearBox(cx + gh - 1, px(26), z, cx + gh, px(40), z);
+        g.box(cx - gh + 1, px(26), z, cx - gh + 1, px(40), z, glassTint, 'glass');
+        g.box(cx + gh - 1, px(26), z, cx + gh - 1, px(40), z, glassTint, 'glass');
+        if (mod === px(12)) {
+          g.box(cx - gh, px(26), z, cx - gh, px(40), z, brass, 'brass');
+          g.box(cx + gh, px(26), z, cx + gh, px(40), z, brass, 'brass');
         }
       }
 
-      // Cabin roof (y=48..51) with arched ridge
-      g.box(cx - gh, 48, z, cx + gh, 50, z, ironDark, 'forged_metal');
-      g.box(cx - gh + 4, 51, z, cx + gh - 4, 52, z, oakTrim, 'timber');
+      // Cabin roof with arched ridge
+      g.box(cx - gh, px(48), z, cx + gh, px(50), z, ironDark, 'forged_metal');
+      g.box(cx - gh + px(4), px(51), z, cx + gh - px(4), px(52), z, oakTrim, 'timber');
       if (isRib) {
-        g.box(cx - gh, 48, z, cx + gh, 52, z, brass, 'brass');
+        g.box(cx - gh, px(48), z, cx + gh, px(52), z, brass, 'brass');
       }
     }
   }
 
   // Close bow & stern cabin bulkheads with glowing helm windows / door frames
   if (segName === 'bow') {
-    const bw = 20;
-    g.box(cx - bw, 10, zCabMin, cx + bw, 48, zCabMin + 2, ironDark, 'forged_metal');
-    g.clearBox(cx - 10, 26, zCabMin, cx + 10, 40, zCabMin + 2);
-    g.box(cx - 10, 26, zCabMin + 1, cx + 10, 40, zCabMin + 1, glassTint, 'glass');
-    g.box(cx - 1, 26, zCabMin, cx + 1, 40, zCabMin + 2, brass, 'brass');
+    const bw = px(20);
+    g.box(cx - bw, px(10), zCabMin, cx + bw, px(48), zCabMin + 2, ironDark, 'forged_metal');
+    g.clearBox(cx - px(10), px(26), zCabMin, cx + px(10), px(40), zCabMin + 2);
+    g.box(cx - px(10), px(26), zCabMin + 1, cx + px(10), px(40), zCabMin + 1, glassTint, 'glass');
+    g.box(cx - 1, px(26), zCabMin, cx + 1, px(40), zCabMin + 2, brass, 'brass');
     // Armored brass ram prow
-    g.box(cx - 6, 8, 26, cx + 6, 20, 38, brass, 'brass');
-    g.box(cx - 2, 12, 18, cx + 2, 16, 26, ironMid, 'forged_metal');
+    g.box(cx - px(6), px(8), px(26), cx + px(6), px(20), px(38), brass, 'brass');
+    g.box(cx - px(2), px(12), px(18), cx + px(2), px(16), px(26), ironMid, 'forged_metal');
     // Bowsprit rigging strut linking ram prow to envelope nose
-    drawLine3D(g, cx, 16, 24, cx, envCY - 4, 12, 1, ironDark, 'iron');
+    drawLine3D(g, cx, px(16), px(24), cx, envCY - px(4), px(12), 1, ironDark, 'iron');
     // Interior helm console
-    g.box(cx - 4, 10, 92, cx + 4, 24, 100, brass, 'brass');
-    g.box(cx - 2, 22, 94, cx + 2, 25, 98, manaGlow, 'emissive_glass');
+    g.box(cx - px(4), px(10), px(92), cx + px(4), px(24), px(100), brass, 'brass');
+    g.box(cx - px(2), px(22), px(94), cx + px(2), px(25), px(98), manaGlow, 'emissive_glass');
   } else {
-    const sw = 20;
-    g.box(cx - sw, 10, zCabMax - 2, cx + sw, 48, zCabMax, ironDark, 'forged_metal');
-    g.box(cx - 5, 10, zCabMax - 2, cx + 5, 34, zCabMax, oakDeck, 'timber');
+    const sw = px(20);
+    g.box(cx - sw, px(10), zCabMax - 2, cx + sw, px(48), zCabMax, ironDark, 'forged_metal');
+    g.box(cx - px(5), px(10), zCabMax - 2, cx + px(5), px(34), zCabMax, oakDeck, 'timber');
     // Aft magitech core pedestal inside engine room
-    g.box(cx - 5, 10, 40, cx + 5, 28, 54, ironDark, 'forged_metal');
-    g.box(cx - 3, 14, 44, cx + 3, 24, 50, manaGlow, 'emissive_glass');
-    g.box(cx - 6, 28, 39, cx + 6, 30, 55, brass, 'brass');
+    g.box(cx - px(5), px(10), px(40), cx + px(5), px(28), px(54), ironDark, 'forged_metal');
+    g.box(cx - px(3), px(14), px(44), cx + px(3), px(24), px(50), manaGlow, 'emissive_glass');
+    g.box(cx - px(6), px(28), px(39), cx + px(6), px(30), px(55), brass, 'brass');
     // Stern tail brace connecting rear deck to envelope bottom
-    drawLine3D(g, cx, 18, 152, cx, envCY - 22, 154, 1, ironDark, 'iron');
+    drawLine3D(g, cx, px(18), px(152), cx, envCY - px(22), px(154), 1, ironDark, 'iron');
   }
 
   // 3. Solid Diagonal & Vertical Suspension Pylons connecting Gondola -> Gasbag
-  const strutFrames = segName === 'bow' ? [84, 112, 140, 168] : [28, 56, 84, 112];
+  const strutFrames = segName === 'bow'
+    ? [px(84), px(112), px(140), px(168)]
+    : [px(28), px(56), px(84), px(112)];
   for (const sz of strutFrames) {
     const gz = zOffset + sz;
     const { rx, ry } = envelopeRadii(gz);
-    if (rx < 12) continue;
+    if (rx < px(12)) continue;
     const attachY = Math.round(envCY - ry * 0.78);
     const attachX = Math.round(rx * 0.62);
 
     for (const s of [-1, 1]) {
       // Heavy inclined main suspension strut from cabin roof edge to gasbag flank
-      drawLine3D(g, cx + s * 20, 48, sz, cx + s * attachX, attachY, sz, 1, ironDark, 'iron');
+      drawLine3D(g, cx + s * px(20), px(48), sz, cx + s * attachX, attachY, sz, 1, ironDark, 'iron');
       // Brass collar sockets at both ends
-      g.box(cx + s * 20 - 2, 46, sz - 2, cx + s * 20 + 2, 52, sz + 2, brass, 'brass');
-      g.box(cx + s * attachX - 2, attachY - 2, sz - 2, cx + s * attachX + 2, attachY + 2, sz + 2, brass, 'brass');
+      g.box(cx + s * px(20) - 1, px(46), sz - 1, cx + s * px(20) + 1, px(52), sz + 1, brass, 'brass');
+      g.box(cx + s * attachX - 1, attachY - 1, sz - 1, cx + s * attachX + 1, attachY + 1, sz + 1, brass, 'brass');
       // Inner tension tie connecting roof centerline to ventral spine
-      drawLine3D(g, cx + s * 10, 50, sz, cx, Math.round(envCY - ry) + 1, sz, 1, leatherDark, 'leather');
+      drawLine3D(g, cx + s * px(10), px(50), sz, cx, Math.round(envCY - ry) + 1, sz, 1, leatherDark, 'leather');
     }
   }
 
   // 4. Twin Lateral Brass Magitech Propeller Outriggers (stern segment)
   if (segName === 'stern') {
     for (const side of [-1, 1]) {
-      const px = cx + side * 48; // +/-3.0m lateral offset
-      const py = 32;             // 2.0m height
-      const pz = 36;             // 2.25m aft of midship
+      const pOffX = Math.round(3.0 / VS);
+      const pxPos = cx + side * pOffX; // +/-3.0m lateral offset
+      const py = Math.round(2.0 / VS); // 2.0m height
+      const pz = Math.round(2.25 / VS); // 2.25m aft of midship
       // Reinforced twin horizontal strut booms from cabin flank to nacelle
-      drawLine3D(g, cx + side * 20, 32, pz - 4, px, py, pz - 4, 2, ironDark, 'iron');
-      drawLine3D(g, cx + side * 20, 32, pz + 4, px, py, pz + 4, 2, ironDark, 'iron');
+      drawLine3D(g, cx + side * px(20), py, pz - px(4), pxPos, py, pz - px(4), 1, ironDark, 'iron');
+      drawLine3D(g, cx + side * px(20), py, pz + px(4), pxPos, py, pz + px(4), 1, ironDark, 'iron');
       // Diagonal upper brace from nacelle to suspension frame
-      drawLine3D(g, px, py + 4, pz, cx + side * 22, 48, pz, 1, brassDark, 'brass');
+      drawLine3D(g, pxPos, py + px(4), pz, cx + side * px(22), px(48), pz, 1, brassDark, 'brass');
       // Aerodynamic brass nacelle pod
-      g.box(px - 5, py - 5, pz - 12, px + 5, py + 5, pz + 12, ironMid, 'forged_metal');
-      g.box(px - 6, py - 6, pz - 8, px + 6, py + 6, pz - 5, brass, 'brass');
-      g.box(px - 6, py - 6, pz + 5, px + 6, py + 6, pz + 8, brass, 'brass');
+      g.box(pxPos - px(5), py - px(5), pz - px(12), pxPos + px(5), py + px(5), pz + px(12), ironMid, 'forged_metal');
+      g.box(pxPos - px(6), py - px(6), pz - px(8), pxPos + px(6), py + px(6), pz - px(5), brass, 'brass');
+      g.box(pxPos - px(6), py - px(6), pz + px(5), pxPos + px(6), py + px(6), pz + px(8), brass, 'brass');
       // Glowing cyan magitech intake ring
-      g.box(px - 4, py - 4, pz - 13, px + 4, py + 4, pz - 13, manaGlow, 'emissive_glass');
+      g.box(pxPos - px(4), py - px(4), pz - px(13), pxPos + px(4), py + px(4), pz - px(13), manaGlow, 'emissive_glass');
       // Spinner hub & 4 sculpted angled propeller blades
-      g.box(px - 2, py - 2, pz + 12, px + 2, py + 2, pz + 17, brass, 'brass');
-      for (let i = 1; i <= 13; i++) {
-        const w = i <= 4 ? 1 : i <= 10 ? 2 : 1;
-        g.box(px + i, py - w, pz + 15, px + i, py + w, pz + 16, brassDark, 'brass');
-        g.box(px - i, py - w, pz + 15, px - i, py + w, pz + 16, brassDark, 'brass');
-        g.box(px - w, py + i, pz + 15, px + w, py + i, pz + 16, brassDark, 'brass');
-        g.box(px - w, py - i, pz + 15, px + w, py - i, pz + 16, brassDark, 'brass');
+      g.box(pxPos - px(2), py - px(2), pz + px(12), pxPos + px(2), py + px(2), pz + px(17), brass, 'brass');
+      const bladeLen = px(13);
+      for (let i = 1; i <= bladeLen; i++) {
+        const w = i <= px(4) ? 1 : i <= px(10) ? Math.max(1, px(2)) : 1;
+        g.box(pxPos + i, py - w, pz + px(15), pxPos + i, py + w, pz + px(16), brassDark, 'brass');
+        g.box(pxPos - i, py - w, pz + px(15), pxPos - i, py + w, pz + px(16), brassDark, 'brass');
+        g.box(pxPos - w, py + i, pz + px(15), pxPos + w, py + i, pz + px(16), brassDark, 'brass');
+        g.box(pxPos - w, py - i, pz + px(15), pxPos + w, py - i, pz + px(16), brassDark, 'brass');
       }
     }
 
     // 5. Swept Cruciform Tail Stabilizer Fins & Rudder (firmly embedded in gasbag)
-    for (let z = 112; z <= 164; z++) {
+    const finZ0 = px(112);
+    const finZ1 = px(164);
+    for (let z = finZ0; z <= finZ1; z++) {
       const gz = zOffset + z;
       const { rx, ry } = envelopeRadii(gz);
-      const t = (z - 112) / 52;
-      const finSpan = Math.round(6 + 24 * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.5));
-      const isEdge = z >= 161 || t < 0.08;
+      const t = (z - finZ0) / Math.max(1, finZ1 - finZ0);
+      const finSpan = Math.round(px(6) + px(24) * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.5));
+      const isEdge = z >= finZ1 - 2 || t < 0.08;
       // Port & Starboard horizontal stabilizer fins
-      const baseX = Math.max(8, Math.round(rx) - 6);
+      const baseX = Math.max(px(8), Math.round(rx) - px(6));
       for (const s of [-1, 1]) {
         const x0 = cx + s * baseX;
         const x1 = Math.max(2, Math.min(SEG_X - 3, cx + s * (baseX + finSpan)));
         g.box(Math.min(x0, x1), envCY - 1, z, Math.max(x0, x1), envCY + 1, z, isEdge ? brass : envTeal, isEdge ? 'brass' : 'cloth');
       }
       // Dorsal vertical fin & steering rudder
-      const baseTopY = envCY + Math.max(8, Math.round(ry) - 6);
+      const baseTopY = envCY + Math.max(px(8), Math.round(ry) - px(6));
       const topY = Math.min(SEG_Y - 2, baseTopY + Math.round(finSpan * 0.85));
       g.box(cx - 1, baseTopY, z, cx + 1, topY, z, isEdge ? brass : envTeal, isEdge ? 'brass' : 'cloth');
       // Ventral keel fin (smaller)
-      const baseBotY = envCY - Math.max(8, Math.round(ry) - 6);
-      const botY = Math.max(58, baseBotY - Math.round(finSpan * 0.5));
+      const baseBotY = envCY - Math.max(px(8), Math.round(ry) - px(6));
+      const botY = Math.max(px(58), baseBotY - Math.round(finSpan * 0.5));
       g.box(cx - 1, botY, z, cx + 1, baseBotY, z, isEdge ? brass : envNavy, isEdge ? 'brass' : 'cloth');
     }
   }

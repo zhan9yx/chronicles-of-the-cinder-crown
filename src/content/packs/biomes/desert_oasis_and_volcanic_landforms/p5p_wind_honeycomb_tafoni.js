@@ -67,13 +67,13 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Wind-rippled drifted desert sand base (matte_voxel)
+  // Wind-rippled drifted desert sand base (desert_sand)
   sandShadow: 0xa88254,
   sandOchre: 0xc99f67,
   sandWarm: 0xdfb982,
   sandPale: 0xf0d5a8,
 
-  // Stratified ochre, terracotta & desert-varnish sandstone layers (matte_voxel)
+  // Stratified ochre, terracotta & desert-varnish sandstone layers (sandstone)
   varnishDark: 0x4a291f,
   rustDeep: 0x6b3222,
   terracottaDark: 0x8c4227,
@@ -117,7 +117,7 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'sandstone') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -178,7 +178,7 @@ function buildRippledSandPlinth(g) {
         } else {
           col = (x + y + z) % 3 === 0 ? PAL.sandOchre : PAL.sandShadow;
         }
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'sandstone');
       }
     }
   }
@@ -220,7 +220,7 @@ function buildStratifiedSandstoneWall(g) {
 
         const isSunRim = y >= maxY - 2 || (dz >= halfThick - 1.1 && n > 0.68);
         const col = strataColor(x, y, z, false, isSunRim);
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'sandstone');
       }
     }
   }
@@ -251,7 +251,7 @@ function carveHoneycombTafoni(g) {
         // Dark desert-varnish shadow rim around the arch tunnel interior
         for (let z = 14; z <= DIM_Z - 15; z++) {
           if (hash3(x, y, z) > 0.35) {
-            setMat(g, x, y, z, strataColor(x, y, z, true, false), 'matte_voxel');
+            setMat(g, x, y, z, strataColor(x, y, z, true, false), 'rock_varnish');
           }
         }
       }
