@@ -1,0 +1,146 @@
+name: Unified Asset Standard & Motion CI
+
+on:
+  pull_request:
+    paths:
+      - 'src/content/packs/**'
+      - 'src/avatar/**'
+      - 'src/core/**'
+      - 'src/ai/ecology/**'
+      - 'data/asset_standards/**'
+      - 'data/motion_library/**'
+      - 'data/characters/**'
+      - 'docs/architecture_research/semantic_material_table.json'
+      - 'docs/PRODUCTION_WORKFLOW.md'
+      - 'docs/voxel_v3_skills/**'
+      - 'scripts/engineering/**'
+      - 'scripts/export/**'
+      - 'godot/scripts/**'
+      - 'rust/seed_core/src/**'
+      - 'tests/asset-standard-*.test.js'
+      - 'tests/asset-impact.test.js'
+      - 'tests/category-standard-checks.test.js'
+      - 'tests/character-*.test.js'
+      - 'tests/motion-v2-*.test.js'
+      - 'tests/facial-expression-contract.test.js'
+      - '.github/workflows/asset-standard.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/content/packs/**'
+      - 'src/avatar/**'
+      - 'data/asset_standards/**'
+      - 'data/motion_library/**'
+      - 'data/characters/**'
+      - 'scripts/engineering/**'
+      - 'scripts/export/**'
+      - '.github/workflows/asset-standard.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asset-standard-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  asset-standard-gate:
+    name: Unified Asset Standard, Freeze Gate & Motion Parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Repository (Full History for Impact Diff)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Resolve Base Commit SHA
+        id: base
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            BASE_SHA="${{ github.event.before }}"
+          else
+            BASE_SHA="$(git rev-parse HEAD~1 2>/dev/null || git rev-parse HEAD)"
+          fi
+          echo "sha=${BASE_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved BASE_SHA=${BASE_SHA}"
+
+      - name: Syntax Check Gate Scripts
+        run: |
+          node --check \
+            scripts/engineering/check-asset-standard.mjs \
+            scripts/engineering/plan-asset-checks.mjs \
+            scripts/engineering/lib/asset-impact.mjs \
+            scripts/engineering/check-motion-quality.mjs \
+            scripts/engineering/check-asset-quality-regression.mjs \
+            tests/asset-standard-integration.test.js
+
+      - name: Plan Changed-File Impact & Required Domains
+        id: impact
+        shell: bash
+        run: |
+          node scripts/engineering/plan-asset-checks.mjs --base "${{ steps.base.outputs.sha }}" --detailed --json > impact-plan.json
+          node -e "
+            const fs = require('node:fs');
+            const plan = JSON.parse(fs.readFileSync('impact-plan.json', 'utf8'));
+            console.log('Impact mode:', plan.mode);
+            console.log('Affected domains:', JSON.stringify(plan.domains || []));
+            console.log('Affected packs:', plan.packs.length);
+            console.log('Changed paths:', plan.paths.length);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'mode=' + plan.mode + '\n');
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'domains=' + (plan.domains || []).join(',') + '\n');
+          "
+
+      - name: Run Unified Asset Standard Self-Check & Freeze Gate
+        run: |
+          node scripts/engineering/check-asset-standard.mjs --self-check --json > asset-standard-self-check.json
+          node -e "
+            const r = JSON.parse(require('node:fs').readFileSync('asset-standard-self-check.json', 'utf8'));
+            console.log('Self-check:', r.passed + '/' + r.total, 'ok=' + r.ok);
+            if (!r.ok) process.exit(1);
+          "
+
+      - name: Run Changed-Scope Unified Standard Audit
+        run: |
+          node scripts/engineering/check-asset-standard.mjs --scope changed --base "${{ steps.base.outputs.sha }}" --json > asset-standard-changed.json
+          node -e "
+            const r = JSON.parse(require('node:fs').readFileSync('asset-standard-changed.json', 'utf8'));
+            console.log('Changed-scope audit ok=' + r.ok, 'impact=' + JSON.stringify(r.impact), 'files=' + (r.fileReports || []).length);
+            if (!r.ok) process.exit(1);
+          "
+
+      - name: Verify Motion V2 Compiled Program & Rust/Godot Parity
+        run: |
+          node scripts/export/compile-motion-program.mjs --check
+          node scripts/engineering/check-motion-quality.mjs --self-check
+          node scripts/engineering/check-motion-quality.mjs --parity-only
+
+      - name: Verify Asset Quality Anti-Regression & Zero-New-Three Gate
+        run: |
+          node scripts/engineering/check-asset-quality-regression.mjs --self-check
+          node scripts/engineering/check-no-new-pack-three.mjs
+
+      - name: Run Wave 0-6 Asset Standard & Motion Integration Tests
+        run: |
+          node --test --test-concurrency=1 \
+            tests/asset-standard-integration.test.js \
+            tests/asset-standard-registry.test.js \
+            tests/category-standard-checks.test.js \
+            tests/character-standard-checks.test.js \
+            tests/asset-impact.test.js \
+            tests/motion-v2-schema.test.js \
+            tests/character-v2-schema.test.js \
+            tests/facial-expression-contract.test.js \
+            tests/anatomy-loft-v2.test.js \
+            tests/voxel-winding-and-sweep.test.js

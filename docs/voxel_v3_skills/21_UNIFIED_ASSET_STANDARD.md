@@ -132,7 +132,7 @@
 3. 发现问题**严禁向用户提问“是否要修复”**，直接原地修复、重新出图并再次识图复验通过。
 4. 将“交付前离线出图 + 识图审查 + 原地修复复验后打包”永久写入该云端会话的本地 memory。
 5. 整个回合结束前将全部已完成波次合并打成 **1 个整合 ZIP**（仅展示 1 张下载卡片），附完整清单、文件数、字节数与 SHA-256。
-6. 本地不再对素材执行大规模 Playwright 截图或氢模型看图复审，仅执行确定性入库门禁与接线。
+6. 本地全面停用 `Hydrogen` 且不再执行大规模 Playwright 截图复审，仅执行确定性统一标准门禁、接线与必要的 `Gemini Helium` 离线多角度抽检直修；完整 QA 视觉验收按 [Skill 23](23_VISUAL_QA_AND_INSPECTION_METHODOLOGY.md) 经 Google Drive 白板交独立 `Session QA` 签收。
 
 ---
 
@@ -184,3 +184,23 @@ node scripts/engineering/check-asset-quality-regression.mjs --self-check
 - **默认隐藏、不删数据**：`asset-viewer.html` 默认仅展示符合最新统一标准的素材；未达标条目自动隐藏（与“已替代静态占位”分开计数，不重复扣减）。一旦云端将某栋建筑原地升格回 `0.0625 m` + `ArchitecturalRelief` + `paint()` 并合入，重新构建索引后该条目会自动恢复显示。
 - **设置 / 高级开关**：在 `设置 / 高级` 面板提供复选框 **「显示待升级/早期素材」**（默认关闭），并附带简洁中文计数（如「已隐藏 N 件待升级素材」）。勾选后可随时查看与对比全部条目；直链 `?asset=<id>` 访问隐藏条目时仍可渲染，并弹出顶部说明横幅提供一键显示入口。
 - **界面文案红线**：展馆 UI 不出现版本号、SHA 或内部英文前缀。
+
+---
+
+## 7. 机读统一标准注册表、生产冻结门禁与 CI 闭环（WP-AC00..WP-AC31）
+
+1. **单一机读真源（`data/asset_standards/`）**：
+   - 全库 28 个资产类别、47 项具体标准、11 份品类规则文件（`buildings`、`props`、`furnishings`、`creatures`、`flora`、`weapons`、`vehicles`、`surfaces`、`humanoids`、`garments`、`components`）与 42 个已验证运行时消费者统一登记在 [`data/asset_standards/registry.v1.json`](../../data/asset_standards/registry.v1.json) 与 [`data/asset_standards/common.v1.json`](../../data/asset_standards/common.v1.json)。
+   - 人形精雕、Rev C3 面型、Option B 眼部与独立 12 预设表情规范详见 [Skill 22](22_HUMANOID_CRAFT_AND_EXPRESSION_STANDARD.md)；7 大支柱多角度审图规范详见 [Skill 23](23_VISUAL_QA_AND_INSPECTION_METHODOLOGY.md)。
+2. **生产冻结门禁（Production Freeze Gate）**：
+   - 任何尚未注册的新资产类别进入批量生产队列前，必须先完成三项前置准入并经 `node scripts/engineering/check-asset-standard.mjs --check-freeze <category>` 校验通过：① 在 `data/asset_standards/` 注册品类规则文件与 `registry.v1.json` 条目；② 提供正例与反例自动化测试夹具；③ 绑定至少一个真实存在于仓库的运行时消费者入口（JS / Godot / Rust）。
+   - 严禁以 `misc`、`other`、`unknown`、`generic`、`default` 等兜底类别绕过门禁。
+3. **统一门禁新增硬拦截项（WP-AC31）**：
+   - `zero_indexed_mat_id`：拦截源码与活体 `VoxelCraftGrid.cells` 中 0-indexed 材质 ID（`0` 保留为空气，实心体素必须使用 1-based 语义 `matId >= 1`）。
+   - `forbidden_three_import`：拦截新建/改造资产包引入 `three`（保持 `方案 C+` 跨引擎中立）。
+   - `duplicate_eyes` / `forbidden_smooth_eye_primitive`：拦截 `eyeSockets[]` 重复眼、混用旧眼球网格或 `SphereGeometry` 平滑眼。
+   - `FREEZE.UNREGISTERED_CATEGORY` / `FREEZE.FORBIDDEN_FALLBACK_CATEGORY`：拦截未注册新品类或兜底桶。
+4. **统一 CI 与零 AI 发布流水线**：
+   - 变更影响面规划：[`scripts/engineering/plan-asset-checks.mjs`](../../scripts/engineering/plan-asset-checks.mjs)（`--base <sha>` / `--file <path>`）按变更文件类型精确选择 `creature`、`garment`、`humanoid`、`vessel`、`building`、`motion`、`standards` 对应门禁。
+   - 统一入口与 CI：[`scripts/engineering/check-asset-standard.mjs`](../../scripts/engineering/check-asset-standard.mjs)（`--self-check` / `--domain <name>` / `--scope changed`）与 [`.github/workflows/asset-standard.yml`](../../.github/workflows/asset-standard.yml)。
+   - 零 AI 资产合入与展馆同步：`npm run asset:land-publish`（[`scripts/engineering/land-staged-assets.mjs`](../../scripts/engineering/land-staged-assets.mjs)）+ `npm run showcase:sync`（[`scripts/showcase/sync-and-deploy-pages.mjs`](../../scripts/showcase/sync-and-deploy-pages.mjs)）+ carry-forward `gh-pages`。

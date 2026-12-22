@@ -28,8 +28,9 @@
  */
 
 import fs from 'node:fs';
+import { register as registerEsmLoader } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { activityMatrix } from '../../src/ai/ecology/families/ActivityMatrix.js';
@@ -37,6 +38,680 @@ import { activityMatrix } from '../../src/ai/ecology/families/ActivityMatrix.js'
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../..');
+const MATH_SHIM_URL = pathToFileURL(path.join(REPO_ROOT, 'scripts/export/lib/math-shim.mjs')).href;
+
+let headlessThreeReady = null;
+
+function invertMatrix4Elements(te) {
+  const n11 = te[0]; const n21 = te[1]; const n31 = te[2]; const n41 = te[3];
+  const n12 = te[4]; const n22 = te[5]; const n32 = te[6]; const n42 = te[7];
+  const n13 = te[8]; const n23 = te[9]; const n33 = te[10]; const n43 = te[11];
+  const n14 = te[12]; const n24 = te[13]; const n34 = te[14]; const n44 = te[15];
+
+  const t11 = n23 * n34 * n42 - n24 * n33 * n42 + n24 * n32 * n43 - n22 * n34 * n43 - n23 * n32 * n44 + n22 * n33 * n44;
+  const t12 = n14 * n33 * n42 - n13 * n34 * n42 - n14 * n32 * n43 + n12 * n34 * n43 + n13 * n32 * n44 - n12 * n33 * n44;
+  const t13 = n13 * n24 * n42 - n14 * n23 * n42 + n14 * n22 * n43 - n12 * n24 * n43 - n13 * n22 * n44 + n12 * n23 * n44;
+  const t14 = n14 * n23 * n32 - n13 * n24 * n32 - n14 * n22 * n33 + n12 * n24 * n33 + n13 * n22 * n34 - n12 * n23 * n34;
+
+  const det = n11 * t11 + n21 * t12 + n31 * t13 + n41 * t14;
+  if (det === 0) {
+    for (let i = 0; i < 16; i += 1) te[i] = 0;
+    return te;
+  }
+  const detInv = 1 / det;
+
+  te[0] = t11 * detInv;
+  te[1] = (n24 * n33 * n41 - n23 * n34 * n41 - n24 * n31 * n43 + n21 * n34 * n43 + n23 * n31 * n44 - n21 * n33 * n44) * detInv;
+  te[2] = (n22 * n34 * n41 - n24 * n32 * n41 + n24 * n31 * n42 - n21 * n34 * n42 - n22 * n31 * n44 + n21 * n32 * n44) * detInv;
+  te[3] = (n23 * n32 * n41 - n22 * n33 * n41 - n23 * n31 * n42 + n21 * n33 * n42 + n22 * n31 * n43 - n21 * n32 * n43) * detInv;
+
+  te[4] = t12 * detInv;
+  te[5] = (n13 * n34 * n41 - n14 * n33 * n41 + n14 * n31 * n43 - n11 * n34 * n43 - n13 * n31 * n44 + n11 * n33 * n44) * detInv;
+  te[6] = (n14 * n32 * n41 - n12 * n34 * n41 - n14 * n31 * n42 + n11 * n34 * n42 + n12 * n31 * n44 - n11 * n32 * n44) * detInv;
+  te[7] = (n12 * n33 * n41 - n13 * n32 * n41 + n13 * n31 * n42 - n11 * n33 * n42 - n12 * n31 * n43 + n11 * n32 * n43) * detInv;
+
+  te[8] = t13 * detInv;
+  te[9] = (n14 * n23 * n41 - n13 * n24 * n41 - n14 * n21 * n43 + n11 * n24 * n43 + n13 * n21 * n44 - n11 * n23 * n44) * detInv;
+  te[10] = (n12 * n24 * n41 - n14 * n22 * n41 + n14 * n21 * n42 - n11 * n24 * n42 - n12 * n21 * n44 + n11 * n22 * n44) * detInv;
+  te[11] = (n13 * n22 * n41 - n12 * n23 * n41 - n13 * n21 * n42 + n11 * n23 * n42 + n12 * n21 * n43 - n11 * n22 * n43) * detInv;
+
+  te[12] = t14 * detInv;
+  te[13] = (n13 * n24 * n31 - n14 * n23 * n31 + n14 * n21 * n33 - n11 * n24 * n33 - n13 * n21 * n34 + n11 * n23 * n34) * detInv;
+  te[14] = (n14 * n22 * n31 - n12 * n24 * n31 - n14 * n21 * n32 + n11 * n24 * n32 + n12 * n21 * n34 - n11 * n22 * n34) * detInv;
+  te[15] = (n12 * n23 * n31 - n13 * n22 * n31 + n13 * n21 * n32 - n11 * n23 * n32 - n12 * n21 * n33 + n11 * n22 * n33) * detInv;
+  return te;
+}
+
+/**
+ * Patches missing Three.js math methods (notably `Vector3.prototype.transformDirection`
+ * and `Matrix4.prototype.invert`, whose absence in `scripts/export/lib/math-shim.mjs`
+ * caused 55 creatures to crash in Session QA Wave 2 inside `FittedMotion.js`).
+ */
+export function patchThreeMathShim(threeMod) {
+  if (!threeMod || typeof threeMod !== 'object') {
+    return { patched: [] };
+  }
+  const patched = [];
+  const V3 = threeMod.Vector3;
+  const M4 = threeMod.Matrix4;
+
+  if (V3 && V3.prototype) {
+    if (typeof V3.prototype.transformDirection !== 'function') {
+      V3.prototype.transformDirection = function transformDirection(m) {
+        const e = Array.isArray(m) ? m : m?.elements;
+        if (!e || e.length < 16) return this;
+        const x = this.x;
+        const y = this.y;
+        const z = this.z;
+        this.x = e[0] * x + e[4] * y + e[8] * z;
+        this.y = e[1] * x + e[5] * y + e[9] * z;
+        this.z = e[2] * x + e[6] * y + e[10] * z;
+        return typeof this.normalize === 'function' ? this.normalize() : this;
+      };
+      patched.push('Vector3.prototype.transformDirection');
+    }
+    if (typeof V3.prototype.applyMatrix3 !== 'function') {
+      V3.prototype.applyMatrix3 = function applyMatrix3(m) {
+        const e = Array.isArray(m) ? m : m?.elements;
+        if (!e || e.length < 9) return this;
+        const x = this.x;
+        const y = this.y;
+        const z = this.z;
+        this.x = e[0] * x + e[3] * y + e[6] * z;
+        this.y = e[1] * x + e[4] * y + e[7] * z;
+        this.z = e[2] * x + e[5] * y + e[8] * z;
+        return this;
+      };
+      patched.push('Vector3.prototype.applyMatrix3');
+    }
+    if (typeof V3.prototype.setFromMatrixColumn !== 'function') {
+      V3.prototype.setFromMatrixColumn = function setFromMatrixColumn(m, index) {
+        const e = Array.isArray(m) ? m : m?.elements;
+        if (!e || e.length < 16) return this;
+        const offset = index * 4;
+        this.x = e[offset];
+        this.y = e[offset + 1];
+        this.z = e[offset + 2];
+        return this;
+      };
+      patched.push('Vector3.prototype.setFromMatrixColumn');
+    }
+    if (typeof V3.prototype.projectOnPlane !== 'function') {
+      V3.prototype.projectOnPlane = function projectOnPlane(planeNormal) {
+        const nx = planeNormal?.x ?? 0;
+        const ny = planeNormal?.y ?? 0;
+        const nz = planeNormal?.z ?? 0;
+        const dot = this.x * nx + this.y * ny + this.z * nz;
+        this.x -= nx * dot;
+        this.y -= ny * dot;
+        this.z -= nz * dot;
+        return this;
+      };
+      patched.push('Vector3.prototype.projectOnPlane');
+    }
+    if (typeof V3.prototype.angleTo !== 'function') {
+      V3.prototype.angleTo = function angleTo(v) {
+        const denom = Math.sqrt(this.lengthSq() * v.lengthSq());
+        if (denom === 0) return Math.PI / 2;
+        const theta = Math.max(-1, Math.min(1, this.dot(v) / denom));
+        return Math.acos(theta);
+      };
+      patched.push('Vector3.prototype.angleTo');
+    }
+  }
+
+  if (M4 && M4.prototype) {
+    if (typeof M4.prototype.invert !== 'function') {
+      M4.prototype.invert = function invert() {
+        invertMatrix4Elements(this.elements);
+        return this;
+      };
+      patched.push('Matrix4.prototype.invert');
+    }
+    if (typeof M4.prototype.extractBasis !== 'function') {
+      M4.prototype.extractBasis = function extractBasis(xAxis, yAxis, zAxis) {
+        const te = this.elements;
+        if (xAxis) xAxis.set(te[0], te[1], te[2]);
+        if (yAxis) yAxis.set(te[4], te[5], te[6]);
+        if (zAxis) zAxis.set(te[8], te[9], te[10]);
+        return this;
+      };
+      patched.push('Matrix4.prototype.extractBasis');
+    }
+    if (typeof M4.prototype.makeBasis !== 'function') {
+      M4.prototype.makeBasis = function makeBasis(xAxis, yAxis, zAxis) {
+        const te = this.elements;
+        te[0] = xAxis.x; te[4] = yAxis.x; te[8] = zAxis.x; te[12] = 0;
+        te[1] = xAxis.y; te[5] = yAxis.y; te[9] = zAxis.y; te[13] = 0;
+        te[2] = xAxis.z; te[6] = yAxis.z; te[10] = zAxis.z; te[14] = 0;
+        te[3] = 0; te[7] = 0; te[11] = 0; te[15] = 1;
+        return this;
+      };
+      patched.push('Matrix4.prototype.makeBasis');
+    }
+    if (typeof M4.prototype.getMaxScaleOnAxis !== 'function') {
+      M4.prototype.getMaxScaleOnAxis = function getMaxScaleOnAxis() {
+        const te = this.elements;
+        const sx = te[0] * te[0] + te[1] * te[1] + te[2] * te[2];
+        const sy = te[4] * te[4] + te[5] * te[5] + te[6] * te[6];
+        const sz = te[8] * te[8] + te[9] * te[9] + te[10] * te[10];
+        return Math.sqrt(Math.max(sx, sy, sz));
+      };
+      patched.push('Matrix4.prototype.getMaxScaleOnAxis');
+    }
+  }
+
+  return { patched };
+}
+
+function buildHeadlessThreeModuleSource() {
+  return `
+import * as MathShim from ${JSON.stringify(MATH_SHIM_URL)};
+
+export const MathUtils = MathShim.MathUtils;
+export const Vector3 = MathShim.Vector3;
+export const Euler = MathShim.Euler;
+export const Quaternion = MathShim.Quaternion;
+export const Matrix4 = MathShim.Matrix4;
+export const Box3 = MathShim.Box3;
+export const Color = MathShim.Color;
+
+if (typeof Vector3.prototype.transformDirection !== 'function') {
+  Vector3.prototype.transformDirection = function transformDirection(m) {
+    const e = Array.isArray(m) ? m : m?.elements;
+    if (!e || e.length < 16) return this;
+    const x = this.x, y = this.y, z = this.z;
+    this.x = e[0] * x + e[4] * y + e[8] * z;
+    this.y = e[1] * x + e[5] * y + e[9] * z;
+    this.z = e[2] * x + e[6] * y + e[10] * z;
+    return this.normalize();
+  };
+}
+if (typeof Vector3.prototype.applyMatrix3 !== 'function') {
+  Vector3.prototype.applyMatrix3 = function applyMatrix3(m) {
+    const e = Array.isArray(m) ? m : m?.elements;
+    if (!e || e.length < 9) return this;
+    const x = this.x, y = this.y, z = this.z;
+    this.x = e[0] * x + e[3] * y + e[6] * z;
+    this.y = e[1] * x + e[4] * y + e[7] * z;
+    this.z = e[2] * x + e[5] * y + e[8] * z;
+    return this;
+  };
+}
+if (typeof Vector3.prototype.setFromMatrixColumn !== 'function') {
+  Vector3.prototype.setFromMatrixColumn = function setFromMatrixColumn(m, index) {
+    const e = Array.isArray(m) ? m : m?.elements;
+    if (!e || e.length < 16) return this;
+    const o = index * 4;
+    this.x = e[o]; this.y = e[o + 1]; this.z = e[o + 2];
+    return this;
+  };
+}
+if (typeof Vector3.prototype.projectOnPlane !== 'function') {
+  Vector3.prototype.projectOnPlane = function projectOnPlane(n) {
+    const d = this.x * n.x + this.y * n.y + this.z * n.z;
+    this.x -= n.x * d; this.y -= n.y * d; this.z -= n.z * d;
+    return this;
+  };
+}
+if (typeof Vector3.prototype.angleTo !== 'function') {
+  Vector3.prototype.angleTo = function angleTo(v) {
+    const denom = Math.sqrt(this.lengthSq() * v.lengthSq());
+    if (denom === 0) return Math.PI / 2;
+    return Math.acos(Math.max(-1, Math.min(1, this.dot(v) / denom)));
+  };
+}
+if (typeof Matrix4.prototype.invert !== 'function') {
+  Matrix4.prototype.invert = function invert() {
+    const te = this.elements;
+    const n11 = te[0], n21 = te[1], n31 = te[2], n41 = te[3];
+    const n12 = te[4], n22 = te[5], n32 = te[6], n42 = te[7];
+    const n13 = te[8], n23 = te[9], n33 = te[10], n43 = te[11];
+    const n14 = te[12], n24 = te[13], n34 = te[14], n44 = te[15];
+    const t11 = n23 * n34 * n42 - n24 * n33 * n42 + n24 * n32 * n43 - n22 * n34 * n43 - n23 * n32 * n44 + n22 * n33 * n44;
+    const t12 = n14 * n33 * n42 - n13 * n34 * n42 - n14 * n32 * n43 + n12 * n34 * n43 + n13 * n32 * n44 - n12 * n33 * n44;
+    const t13 = n13 * n24 * n42 - n14 * n23 * n42 + n14 * n22 * n43 - n12 * n24 * n43 - n13 * n22 * n44 + n12 * n23 * n44;
+    const t14 = n14 * n23 * n32 - n13 * n24 * n32 - n14 * n22 * n33 + n12 * n24 * n33 + n13 * n22 * n34 - n12 * n23 * n34;
+    const det = n11 * t11 + n21 * t12 + n31 * t13 + n41 * t14;
+    if (det === 0) { te.fill(0); return this; }
+    const d = 1 / det;
+    te[0] = t11 * d;
+    te[1] = (n24 * n33 * n41 - n23 * n34 * n41 - n24 * n31 * n43 + n21 * n34 * n43 + n23 * n31 * n44 - n21 * n33 * n44) * d;
+    te[2] = (n22 * n34 * n41 - n24 * n32 * n41 + n24 * n31 * n42 - n21 * n34 * n42 - n22 * n31 * n44 + n21 * n32 * n44) * d;
+    te[3] = (n23 * n32 * n41 - n22 * n33 * n41 - n23 * n31 * n42 + n21 * n33 * n42 + n22 * n31 * n43 - n21 * n32 * n43) * d;
+    te[4] = t12 * d;
+    te[5] = (n13 * n34 * n41 - n14 * n33 * n41 + n14 * n31 * n43 - n11 * n34 * n43 - n13 * n31 * n44 + n11 * n33 * n44) * d;
+    te[6] = (n14 * n32 * n41 - n12 * n34 * n41 - n14 * n31 * n42 + n11 * n34 * n42 + n12 * n31 * n44 - n11 * n32 * n44) * d;
+    te[7] = (n12 * n33 * n41 - n13 * n32 * n41 + n13 * n31 * n42 - n11 * n33 * n42 - n12 * n31 * n43 + n11 * n32 * n43) * d;
+    te[8] = t13 * d;
+    te[9] = (n14 * n23 * n41 - n13 * n24 * n41 - n14 * n21 * n43 + n11 * n24 * n43 + n13 * n21 * n44 - n11 * n23 * n44) * d;
+    te[10] = (n12 * n24 * n41 - n14 * n22 * n41 + n14 * n21 * n42 - n11 * n24 * n42 - n12 * n21 * n44 + n11 * n22 * n44) * d;
+    te[11] = (n13 * n22 * n41 - n12 * n23 * n41 - n13 * n21 * n42 + n11 * n23 * n42 + n12 * n21 * n43 - n11 * n22 * n43) * d;
+    te[12] = t14 * d;
+    te[13] = (n13 * n24 * n31 - n14 * n23 * n31 + n14 * n21 * n33 - n11 * n24 * n33 - n13 * n21 * n34 + n11 * n23 * n34) * d;
+    te[14] = (n14 * n22 * n31 - n12 * n24 * n31 - n14 * n21 * n32 + n11 * n24 * n32 + n12 * n21 * n34 - n11 * n22 * n34) * d;
+    te[15] = (n12 * n23 * n31 - n13 * n22 * n31 + n13 * n21 * n32 - n11 * n23 * n32 - n12 * n21 * n33 + n11 * n22 * n33) * d;
+    return this;
+  };
+}
+if (typeof Matrix4.prototype.extractBasis !== 'function') {
+  Matrix4.prototype.extractBasis = function extractBasis(xAxis, yAxis, zAxis) {
+    const te = this.elements;
+    if (xAxis) xAxis.set(te[0], te[1], te[2]);
+    if (yAxis) yAxis.set(te[4], te[5], te[6]);
+    if (zAxis) zAxis.set(te[8], te[9], te[10]);
+    return this;
+  };
+}
+
+export const FrontSide = 0;
+export const BackSide = 1;
+export const DoubleSide = 2;
+export const SRGBColorSpace = 'srgb';
+export const LinearSRGBColorSpace = 'srgb-linear';
+export const NoToneMapping = 0;
+export const ACESFilmicToneMapping = 4;
+export const ClampToEdgeWrapping = 1001;
+export const RepeatWrapping = 1000;
+export const NearestFilter = 1003;
+export const LinearFilter = 1006;
+export const RGBAFormat = 1023;
+export const UnsignedByteType = 1009;
+export const FloatType = 1015;
+export const NormalBlending = 1;
+export const AdditiveBlending = 2;
+
+export class Vector2 {
+  constructor(x = 0, y = 0) { this.x = x; this.y = y; }
+  set(x, y) { this.x = x; this.y = y; return this; }
+  clone() { return new Vector2(this.x, this.y); }
+  copy(v) { this.x = v.x; this.y = v.y; return this; }
+}
+export class Vector4 {
+  constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+  set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; }
+  clone() { return new Vector4(this.x, this.y, this.z, this.w); }
+}
+export class Matrix3 {
+  constructor() { this.elements = [1, 0, 0, 0, 1, 0, 0, 0, 1]; }
+  identity() { this.elements = [1, 0, 0, 0, 1, 0, 0, 0, 1]; return this; }
+}
+export class Sphere {
+  constructor(center = new Vector3(), radius = -1) { this.center = center; this.radius = radius; }
+  set(center, radius) { this.center.copy(center); this.radius = radius; return this; }
+  clone() { return new Sphere(this.center.clone(), this.radius); }
+  applyMatrix4(m) { this.center.applyMatrix4(m); return this; }
+}
+export class BufferAttribute {
+  constructor(array, itemSize, normalized = false) {
+    this.array = array;
+    this.itemSize = itemSize;
+    this.normalized = normalized;
+    this.count = array ? Math.floor(array.length / itemSize) : 0;
+    this.needsUpdate = false;
+  }
+  getX(i) { return this.array[i * this.itemSize]; }
+  getY(i) { return this.array[i * this.itemSize + 1]; }
+  getZ(i) { return this.array[i * this.itemSize + 2]; }
+  setXYZ(i, x, y, z) {
+    const o = i * this.itemSize;
+    this.array[o] = x; this.array[o + 1] = y; this.array[o + 2] = z;
+    return this;
+  }
+  clone() {
+    const Ctor = this.array?.constructor || Float32Array;
+    return new BufferAttribute(new Ctor(this.array), this.itemSize, this.normalized);
+  }
+}
+export class Float32BufferAttribute extends BufferAttribute {
+  constructor(array, itemSize, normalized = false) {
+    super(array instanceof Float32Array ? array : new Float32Array(array || 0), itemSize, normalized);
+  }
+}
+export class Uint16BufferAttribute extends BufferAttribute {
+  constructor(array, itemSize, normalized = false) {
+    super(array instanceof Uint16Array ? array : new Uint16Array(array || 0), itemSize, normalized);
+  }
+}
+export class Uint32BufferAttribute extends BufferAttribute {
+  constructor(array, itemSize, normalized = false) {
+    super(array instanceof Uint32Array ? array : new Uint32Array(array || 0), itemSize, normalized);
+  }
+}
+export class Uint8BufferAttribute extends BufferAttribute {
+  constructor(array, itemSize, normalized = false) {
+    super(array instanceof Uint8Array ? array : new Uint8Array(array || 0), itemSize, normalized);
+  }
+}
+export class BufferGeometry {
+  constructor() {
+    this.isBufferGeometry = true;
+    this.attributes = {};
+    this.index = null;
+    this.boundingBox = null;
+    this.boundingSphere = null;
+    this.userData = {};
+    this.groups = [];
+  }
+  setAttribute(name, attr) { this.attributes[name] = attr; return this; }
+  getAttribute(name) { return this.attributes[name]; }
+  deleteAttribute(name) { delete this.attributes[name]; return this; }
+  setIndex(index) {
+    this.index = Array.isArray(index) ? new Uint32BufferAttribute(index, 1) : index;
+    return this;
+  }
+  getIndex() { return this.index; }
+  computeBoundingBox() {
+    const pos = this.attributes.position;
+    this.boundingBox = new Box3();
+    if (pos && pos.array) {
+      for (let i = 0; i < pos.count; i += 1) {
+        this.boundingBox.expandByPoint(new Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+      }
+    }
+    return this.boundingBox;
+  }
+  computeBoundingSphere() {
+    if (!this.boundingBox) this.computeBoundingBox();
+    const center = new Vector3();
+    if (!this.boundingBox.isEmpty()) this.boundingBox.getCenter(center);
+    const size = new Vector3();
+    if (!this.boundingBox.isEmpty()) this.boundingBox.getSize(size);
+    this.boundingSphere = new Sphere(center, size.length() * 0.5);
+    return this.boundingSphere;
+  }
+  computeVertexNormals() { return this; }
+  translate(x, y, z) {
+    const pos = this.attributes.position;
+    if (pos) {
+      for (let i = 0; i < pos.count; i += 1) pos.setXYZ(i, pos.getX(i) + x, pos.getY(i) + y, pos.getZ(i) + z);
+    }
+    return this;
+  }
+  scale(x, y, z) {
+    const pos = this.attributes.position;
+    if (pos) {
+      for (let i = 0; i < pos.count; i += 1) pos.setXYZ(i, pos.getX(i) * x, pos.getY(i) * y, pos.getZ(i) * z);
+    }
+    return this;
+  }
+  clone() {
+    const g = new BufferGeometry();
+    for (const [k, v] of Object.entries(this.attributes)) g.attributes[k] = v.clone();
+    if (this.index) g.index = this.index.clone();
+    return g;
+  }
+  dispose() {}
+}
+export class BoxGeometry extends BufferGeometry {
+  constructor(w = 1, h = 1, d = 1) {
+    super();
+    const hw = w / 2, hh = h / 2, hd = d / 2;
+    this.setAttribute('position', new Float32BufferAttribute([-hw,-hh,-hd, hw,-hh,-hd, hw,hh,-hd, -hw,hh,-hd, -hw,-hh,hd, hw,-hh,hd, hw,hh,hd, -hw,hh,hd], 3));
+  }
+}
+export class PlaneGeometry extends BufferGeometry {
+  constructor(w = 1, h = 1) {
+    super();
+    const hw = w / 2, hh = h / 2;
+    this.setAttribute('position', new Float32BufferAttribute([-hw,-hh,0, hw,-hh,0, hw,hh,0, -hw,hh,0], 3));
+  }
+}
+export class CylinderGeometry extends BufferGeometry {
+  constructor(rt = 1, rb = 1, h = 1) {
+    super();
+    const r = Math.max(rt, rb), hh = h / 2;
+    this.setAttribute('position', new Float32BufferAttribute([-r,-hh,-r, r,hh,r], 3));
+  }
+}
+export class SphereGeometry extends BufferGeometry {
+  constructor(r = 1) {
+    super();
+    this.setAttribute('position', new Float32BufferAttribute([-r,-r,-r, r,r,r], 3));
+  }
+}
+export class EdgesGeometry extends BufferGeometry {}
+
+export class Texture {
+  constructor(image = null) {
+    this.image = image;
+    this.colorSpace = SRGBColorSpace;
+    this.wrapS = ClampToEdgeWrapping;
+    this.wrapT = ClampToEdgeWrapping;
+    this.magFilter = LinearFilter;
+    this.minFilter = LinearFilter;
+    this.needsUpdate = false;
+  }
+  clone() { return new Texture(this.image); }
+  dispose() {}
+}
+export class DataTexture extends Texture {
+  constructor(data, width, height) { super({ data, width, height }); }
+}
+export class CanvasTexture extends Texture {}
+
+export class Material {
+  constructor(params = {}) {
+    this.isMaterial = true;
+    this.color = new Color(params.color ?? 0xffffff);
+    this.emissive = new Color(params.emissive ?? 0x000000);
+    this.opacity = params.opacity ?? 1;
+    this.transparent = Boolean(params.transparent);
+    this.side = params.side ?? FrontSide;
+    this.vertexColors = Boolean(params.vertexColors);
+    this.roughness = params.roughness ?? 0.8;
+    this.metalness = params.metalness ?? 0;
+    this.userData = {};
+    Object.assign(this, params);
+    if (!(this.color instanceof Color)) this.color = new Color(this.color);
+    if (!(this.emissive instanceof Color)) this.emissive = new Color(this.emissive);
+  }
+  clone() { return new this.constructor({ ...this }); }
+  dispose() {}
+}
+export class MeshStandardMaterial extends Material {}
+export class MeshLambertMaterial extends Material {}
+export class MeshBasicMaterial extends Material {}
+export class MeshPhysicalMaterial extends Material {}
+export class MeshPhongMaterial extends Material {}
+export class ShaderMaterial extends Material {}
+export class LineBasicMaterial extends Material {}
+export class PointsMaterial extends Material {}
+export class SpriteMaterial extends Material {}
+
+export class Object3D {
+  constructor() {
+    this.isObject3D = true;
+    this.name = '';
+    this.type = 'Object3D';
+    this.parent = null;
+    this.children = [];
+    this.position = new Vector3();
+    this.rotation = new Euler();
+    this.quaternion = new Quaternion();
+    this.scale = new Vector3(1, 1, 1);
+    this.matrix = new Matrix4();
+    this.matrixWorld = new Matrix4();
+    this.matrixAutoUpdate = true;
+    this.visible = true;
+    this.castShadow = false;
+    this.receiveShadow = false;
+    this.frustumCulled = true;
+    this.renderOrder = 0;
+    this.userData = {};
+  }
+  add(...objects) {
+    for (const obj of objects) {
+      if (!obj || obj === this) continue;
+      if (obj.parent) obj.parent.remove(obj);
+      obj.parent = this;
+      this.children.push(obj);
+    }
+    return this;
+  }
+  remove(...objects) {
+    for (const obj of objects) {
+      const idx = this.children.indexOf(obj);
+      if (idx !== -1) {
+        obj.parent = null;
+        this.children.splice(idx, 1);
+      }
+    }
+    return this;
+  }
+  clear() {
+    for (const c of this.children) c.parent = null;
+    this.children.length = 0;
+    return this;
+  }
+  traverse(cb) {
+    cb(this);
+    for (const c of this.children) c.traverse(cb);
+  }
+  getObjectByName(name) {
+    if (this.name === name) return this;
+    for (const c of this.children) {
+      const found = c.getObjectByName(name);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  updateMatrix() {
+    this.quaternion.setFromEuler(this.rotation);
+    this.matrix.compose(this.position, this.quaternion, this.scale);
+  }
+  updateMatrixWorld(force = false) {
+    if (this.matrixAutoUpdate) this.updateMatrix();
+    if (!this.parent) this.matrixWorld.copy(this.matrix);
+    else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix);
+    for (const c of this.children) c.updateMatrixWorld(force);
+  }
+  updateWorldMatrix(updateParents, updateChildren) {
+    if (updateParents && this.parent) this.parent.updateWorldMatrix(true, false);
+    if (this.matrixAutoUpdate) this.updateMatrix();
+    if (!this.parent) this.matrixWorld.copy(this.matrix);
+    else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix);
+    if (updateChildren) {
+      for (const c of this.children) c.updateWorldMatrix(false, true);
+    }
+  }
+  getWorldPosition(target = new Vector3()) {
+    this.updateWorldMatrix(true, false);
+    return target.setFromMatrixPosition(this.matrixWorld);
+  }
+  clone(recursive = true) {
+    const o = new this.constructor();
+    o.name = this.name;
+    o.position.copy(this.position);
+    o.rotation.copy(this.rotation);
+    o.quaternion.copy(this.quaternion);
+    o.scale.copy(this.scale);
+    o.visible = this.visible;
+    o.userData = { ...this.userData };
+    if (recursive) {
+      for (const c of this.children) o.add(c.clone(true));
+    }
+    return o;
+  }
+}
+export class Group extends Object3D {
+  constructor() { super(); this.isGroup = true; this.type = 'Group'; }
+}
+export class Bone extends Object3D {
+  constructor() { super(); this.isBone = true; this.type = 'Bone'; }
+}
+export class Mesh extends Object3D {
+  constructor(geometry = new BufferGeometry(), material = new MeshStandardMaterial()) {
+    super();
+    this.isMesh = true;
+    this.type = 'Mesh';
+    this.geometry = geometry;
+    this.material = material;
+  }
+  clone(recursive = true) {
+    const m = new Mesh(this.geometry, this.material);
+    m.name = this.name;
+    m.position.copy(this.position);
+    m.rotation.copy(this.rotation);
+    m.scale.copy(this.scale);
+    m.visible = this.visible;
+    m.userData = { ...this.userData };
+    if (recursive) {
+      for (const c of this.children) m.add(c.clone(true));
+    }
+    return m;
+  }
+}
+export class InstancedMesh extends Mesh {
+  constructor(geometry, material, count = 0) {
+    super(geometry, material);
+    this.isInstancedMesh = true;
+    this.count = count;
+    this.instanceMatrix = new BufferAttribute(new Float32Array(count * 16), 16);
+  }
+  setMatrixAt(i, matrix) { matrix.toArray(this.instanceMatrix.array, i * 16); }
+  getMatrixAt(i, matrix) { matrix.fromArray(this.instanceMatrix.array, i * 16); }
+}
+export class Line extends Object3D {
+  constructor(geometry = new BufferGeometry(), material = new LineBasicMaterial()) {
+    super(); this.isLine = true; this.geometry = geometry; this.material = material;
+  }
+}
+export class LineSegments extends Line {
+  constructor(geometry, material) { super(geometry, material); this.isLineSegments = true; }
+}
+export class Points extends Object3D {
+  constructor(geometry = new BufferGeometry(), material = new PointsMaterial()) {
+    super(); this.isPoints = true; this.geometry = geometry; this.material = material;
+  }
+}
+export class Sprite extends Object3D {
+  constructor(material = new SpriteMaterial()) {
+    super(); this.isSprite = true; this.material = material;
+  }
+}
+`;
+}
+
+/**
+ * Ensures `'three'` can be imported in headless Node environments (worktrees or
+ * CI sandboxes without `node_modules/three`, or when `three-shim-loader.mjs` is
+ * already active) and guarantees `Vector3.prototype.transformDirection` and
+ * `Matrix4.prototype.invert` are present.
+ */
+export async function ensureHeadlessThreeRuntime() {
+  if (headlessThreeReady) return headlessThreeReady;
+  headlessThreeReady = (async () => {
+    try {
+      const existing = await import('three');
+      const { patched } = patchThreeMathShim(existing);
+      if (typeof existing.Object3D === 'function') {
+        return { mode: 'existing', patched, three: existing };
+      }
+      // `three-shim-loader.mjs` resolved `three` to math-shim only; math is now patched.
+      return { mode: 'math-shim-patched', patched, three: existing };
+    } catch (err) {
+      if (typeof registerEsmLoader !== 'function') {
+        throw err;
+      }
+      const shimDataUrl = `data:text/javascript;base64,${Buffer.from(buildHeadlessThreeModuleSource(), 'utf8').toString('base64')}`;
+      const hookSource = `
+        export async function resolve(specifier, context, nextResolve) {
+          if (specifier === 'three') {
+            return { url: ${JSON.stringify(shimDataUrl)}, shortCircuit: true };
+          }
+          return nextResolve(specifier, context);
+        }
+      `;
+      const hookUrl = `data:text/javascript;base64,${Buffer.from(hookSource, 'utf8').toString('base64')}`;
+      registerEsmLoader(hookUrl);
+      const loaded = await import('three');
+      const { patched } = patchThreeMathShim(loaded);
+      return { mode: 'headless-shim', patched, three: loaded };
+    }
+  })();
+  return headlessThreeReady;
+}
 
 const RAD2DEG = 180 / Math.PI;
 const SAMPLE_HZ = 30;
@@ -1075,6 +1750,52 @@ export function runSelfCheck() {
     detail: parity,
   });
 
+  // 5. Session QA Wave 2 regression guard: Vector3.transformDirection + Matrix4.invert shim
+  const shimCheck = (() => {
+    class MockVec3 {
+      constructor(x = 0, y = 0, z = 0) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+      }
+      normalize() {
+        const len = Math.hypot(this.x, this.y, this.z) || 1;
+        this.x /= len;
+        this.y /= len;
+        this.z /= len;
+        return this;
+      }
+    }
+    class MockMat4 {
+      constructor(elements = null) {
+        this.elements = elements ? [...elements] : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+      }
+    }
+    const { patched } = patchThreeMathShim({ Vector3: MockVec3, Matrix4: MockMat4 });
+    // 90 deg rotation around Z + translation (2, 3, 4) in column-major order
+    const rotZ90 = new MockMat4([
+      0, 1, 0, 0,
+      -1, 0, 0, 0,
+      0, 0, 1, 0,
+      2, 3, 4, 1,
+    ]);
+    const inv = new MockMat4([...rotZ90.elements]).invert();
+    const n = new MockVec3(0, 1, 0).transformDirection(inv);
+    // Inverse of +90deg Z rotation maps +Y back to +X (1, 0, 0), ignoring translation
+    const ok =
+      patched.includes('Vector3.prototype.transformDirection') &&
+      patched.includes('Matrix4.prototype.invert') &&
+      Math.abs(n.x - 1) < 1e-6 &&
+      Math.abs(n.y) < 1e-6 &&
+      Math.abs(n.z) < 1e-6;
+    return { ok, patched, transformed: [round3(n.x), round3(n.y), round3(n.z)] };
+  })();
+  checks.push({
+    name: 'headless_three_shim_transform_direction',
+    ok: shimCheck.ok,
+    detail: shimCheck,
+  });
+
   const allOk = checks.every((c) => c.ok);
   return {
     mode: 'self-check',
@@ -1085,7 +1806,8 @@ export function runSelfCheck() {
   };
 }
 
-async function loadEnabledCatalogMap() {
+export async function loadEnabledCatalogMap() {
+  await ensureHeadlessThreeRuntime();
   const { packSources, readDescriptor } = await import('../../src/core/asset_runtime/PackSources.js');
   const { compileAssetRoutes } = await import('../../src/core/asset_runtime/AssetRoutes.js');
   const descriptors = [];
@@ -1106,7 +1828,7 @@ async function loadEnabledCatalogMap() {
   return byId;
 }
 
-async function auditCatalogEntries(entryIds, lodLevel, includeParity = true) {
+export async function auditCatalogEntries(entryIds, lodLevel, includeParity = true) {
   const byId = await loadEnabledCatalogMap();
   const targetEntries = [];
   const missingIds = [];

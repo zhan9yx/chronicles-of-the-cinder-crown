@@ -753,3 +753,12 @@ export const eyeSockets = Object.freeze([
 
 - 云端交付前，按第 6 节多角度渲染并识图复核：每侧只有一只眼、眼窝确实下凹、眼睑贴合眼窝上缘、口鼻与下巴没有残留旧眼。
 - `node --test tests/turn24-showcase-extensions.test.js` 必须通过，其中 Option B 用例锁定整格眼睑、整格瞳孔、零平滑几何与完整释放。
+
+### 5. Motion V2 数据驱动编译器、无头 Shim 修复与统一标准冻结（WP-AC08 / WP-AC31）
+
+1. **Motion V2 单一数据真源与双端字节一致**：
+   - 全部骨架拓扑、步态曲线、物种映射、战斗动作、活动映射与层级遮罩冻结于 [`data/motion_library/v2/rig_topologies.json`](../../data/motion_library/v2/rig_topologies.json)、[`gait_profiles.json`](../../data/motion_library/v2/gait_profiles.json)、[`posture_profiles.json`](../../data/motion_library/v2/posture_profiles.json)、[`species_profiles.json`](../../data/motion_library/v2/species_profiles.json)、[`combat_sets.json`](../../data/motion_library/v2/combat_sets.json)、[`activity_mapping.json`](../../data/motion_library/v2/activity_mapping.json)、[`joint_aliases.json`](../../data/motion_library/v2/joint_aliases.json) 与 [`layer_masks.json`](../../data/motion_library/v2/layer_masks.json)。
+   - 由 [`scripts/export/compile-motion-program.mjs`](../../scripts/export/compile-motion-program.mjs)（`--check`）编译并校验 JS 展馆（[`src/core/creature_motion/MotionProgramRuntime.js`](../../src/core/creature_motion/MotionProgramRuntime.js)、[`src/dev/showcase/MotionStageV2.js`](../../src/dev/showcase/MotionStageV2.js)）与 Godot 4.7（[`godot/scripts/creature_animator.gd`](../../godot/scripts/creature_animator.gd)）及 Rust（[`rust/seed_core/src/action_vocab.rs`](../../rust/seed_core/src/action_vocab.rs)）之间字节级一致。
+2. **无头运动质检门禁与 `transformDirection` Shim 护栏**：
+   - [`scripts/engineering/check-motion-quality.mjs`](../../scripts/engineering/check-motion-quality.mjs) 内置无头 Three 数学补丁（`patchThreeMathShim` / `ensureHeadlessThreeRuntime`），补齐 `Vector3.prototype.transformDirection` 与 `Matrix4.prototype.invert`，确保 `FittedMotion.js` 在无 `node_modules/three` 的隔离工作树或 CI 沙盒下零崩溃确定性求值（修复 Session QA Wave 2 中 55 只生物崩溃问题）。
+   - 统一门禁链路：`node scripts/export/compile-motion-program.mjs --check` + `node scripts/engineering/check-motion-quality.mjs --self-check` + `node scripts/engineering/check-motion-quality.mjs --parity-only` + `node scripts/engineering/check-asset-standard.mjs --domain creature --json`（同步执行 [`data/asset_standards/creatures.v1.json`](../../data/asset_standards/creatures.v1.json) 冻结规则、Option B 零重复眼检查与 `zero_indexed_mat_id` 拦截）。

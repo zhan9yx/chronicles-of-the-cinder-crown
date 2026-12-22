@@ -25,6 +25,7 @@ import {
   measureBuiltHandleDetailed,
   evaluateAssetQualityDualReport,
 } from '../export/lib/detail-metrics.mjs';
+import { detectThreeImports } from './check-no-new-pack-three.mjs';
 
 export { DETAIL_METRICS_VERSION, evaluateAssetQualityDualReport };
 
@@ -484,6 +485,264 @@ function isIdentCalled(codeNoStrings, ident) {
 }
 
 /**
+ * Detects 0-indexed `matId` bugs in asset source code.
+ * `VoxelCraftGrid` reserves `0` for empty air and uses 1-based semantic material IDs
+ * (`1..materialKeys.length`) in the high byte `((matId & 0xff) << 24) | rgb`.
+ */
+export function detectZeroIndexedMatId(source, codeNoComments = null) {
+  const masked = typeof codeNoComments === 'string'
+    ? codeNoComments
+    : maskJsSource(String(source || ''), { maskStrings: false });
+  const findings = [];
+  const patterns = [
+    {
+      re: /\b(?:matId|materialId|materialIndex|matIndex)\s*[:=]\s*0(?![.\dxX])/g,
+      detail: '0-indexed material ID literal (`matId: 0` / `materialId = 0`); VoxelCraftGrid material IDs are 1-based (`>= 1`)',
+    },
+    {
+      re: /\(\s*0\s*<<\s*24\s*\)|\b0\s*<<\s*24\b/g,
+      detail: '0-indexed high-byte voxel cell packing (`0 << 24`); solid cells must pack 1-based `matId >= 1`',
+    },
+    {
+      re: /\.set\s*\(\s*[^,()]+,\s*[^,()]+,\s*[^,()]+,\s*[^,()]+,\s*0\s*\)/g,
+      detail: '0 passed as 5th material argument to `.set(x, y, z, color, 0)`; pass semantic material key or 1-based matId',
+    },
+    {
+      re: /\.(?:box|ellipsoid)\s*\(\s*[^,()]+,\s*[^,()]+,\s*[^,()]+,\s*[^,()]+,\s*[^,()]+,\s*[^,()]+,\s*[^,()]+,\s*0\s*\)/g,
+      detail: '0 passed as 8th material argument to `.box/.ellipsoid(..., 0)`; pass semantic material key or 1-based matId',
+    },
+    {
+      re: /\.(?:setMat|setMaterial|setMaterialId)\s*\([^)]*,\s*0\s*\)/g,
+      detail: '0 passed to material setter; semantic material IDs are 1-based (`>= 1`)',
+    },
+  ];
+
+  const seenLines = new Set();
+  for (const { re, detail } of patterns) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(masked)) !== null) {
+      const line = lineNumberAt(masked, m.index);
+      const key = `${line}:${detail}`;
+      if (seenLines.has(key)) continue;
+      seenLines.add(key);
+      findings.push({
+        code: 'zero_indexed_mat_id',
+        severity: 'error',
+        line,
+        message: detail,
+      });
+    }
+  }
+  return findings;
+}
+
+/**
+ * Inspects a live `VoxelCraftGrid` (or compatible voxel buffer) for solid cells
+ * whose packed material ID high byte is `0` (0-indexed matId corruption).
+ */
+export function inspectGridZeroIndexedMatId(grid) {
+  if (!grid || typeof grid !== 'object') {
+    return { ok: true, solidCells: 0, zeroIndexedMatCells: 0, sampleIndices: [] };
+  }
+  const cells = grid.cells;
+  const matIds = grid.matIds || grid.materialIds || null;
+  let solidCells = 0;
+  let zeroIndexedMatCells = 0;
+  const sampleIndices = [];
+
+  if (cells && typeof cells.length === 'number') {
+    for (let i = 0; i < cells.length; i += 1) {
+      const cell = cells[i];
+      if (!cell) continue;
+      solidCells += 1;
+      const matByte = matIds ? matIds[i] : (cell >>> 24);
+      if (matByte === 0) {
+        zeroIndexedMatCells += 1;
+        if (sampleIndices.length < 8) sampleIndices.push(i);
+      }
+    }
+  }
+  return {
+    ok: zeroIndexedMatCells === 0,
+    solidCells,
+    zeroIndexedMatCells,
+    sampleIndices,
+  };
+}
+
+/**
+ * Detects forbidden `three` imports in cross-engine pure-data asset modules.
+ */
+export function detectForbiddenThreeImport(source) {
+  const hits = detectThreeImports(String(source || ''));
+  return hits.map((hit) => ({
+    code: 'forbidden_three_import',
+    severity: 'error',
+    line: hit.line,
+    message: `Forbidden 'three' import (${hit.kind}: ${hit.specifier}); asset modules must remain engine-neutral`,
+  }));
+}
+
+/**
+ * Checks a live `eyeSockets[]` array (and optional legacy eye flags) for duplicate
+ * eye sockets, overlapping eye coordinates, or mixed legacy + Option B eye paths.
+ */
+export function detectDuplicateEyesInSockets(eyeSockets, options = {}) {
+  const findings = [];
+  if (!Array.isArray(eyeSockets)) return findings;
+
+  const seenIds = new Map();
+  const seenSides = new Map();
+  const coords = [];
+
+  for (let i = 0; i < eyeSockets.length; i += 1) {
+    const sock = eyeSockets[i];
+    if (!sock || typeof sock !== 'object') continue;
+    const rawId = typeof sock.id === 'string' ? sock.id.trim() : '';
+    const sideKey = typeof sock.side === 'string' ? sock.side.trim().toLowerCase() : '';
+    const pairKey = sock.pairIndex ?? sock.rank ?? 'primary';
+
+    if (rawId) {
+      if (seenIds.has(rawId)) {
+        findings.push({
+          code: 'duplicate_eyes',
+          severity: 'error',
+          message: `Duplicate eyeSocket id '${rawId}' at indices ${seenIds.get(rawId)} and ${i}`,
+        });
+      } else {
+        seenIds.set(rawId, i);
+      }
+    }
+    if (sideKey && (sideKey === 'left' || sideKey === 'right' || sideKey === 'l' || sideKey === 'r')) {
+      const sideBucket = `${pairKey}:${sideKey}`;
+      if (seenSides.has(sideBucket) && !options.allowMultiPairSameSide) {
+        findings.push({
+          code: 'duplicate_eyes',
+          severity: 'error',
+          message: `Duplicate eyeSocket side '${sideKey}' in pair '${pairKey}' (indices ${seenSides.get(sideBucket)} and ${i})`,
+        });
+      } else {
+        seenSides.set(sideBucket, i);
+      }
+    }
+
+    const pos = sock.pos || sock.at || sock.position || sock.center || null;
+    if (Array.isArray(pos) && pos.length >= 3 && pos.every((v) => typeof v === 'number' && Number.isFinite(v))) {
+      for (const prev of coords) {
+        const dist = Math.hypot(pos[0] - prev.pos[0], pos[1] - prev.pos[1], pos[2] - prev.pos[2]);
+        const minDist = typeof options.minSeparationMeters === 'number' ? options.minSeparationMeters : 0.005;
+        if (dist < minDist) {
+          findings.push({
+            code: 'duplicate_eyes',
+            severity: 'error',
+            message: `Coincident duplicate eyeSockets at indices ${prev.index} and ${i} (separation ${dist.toFixed(4)}m < ${minDist}m)`,
+          });
+        }
+      }
+      coords.push({ index: i, pos });
+    }
+  }
+
+  if (eyeSockets.length > 0 && options.hasLegacyEyeMeshes) {
+    findings.push({
+      code: 'duplicate_eyes',
+      severity: 'error',
+      message: 'Asset mixes Option B eyeSockets[] with legacy eyeball meshes (causes double eyes)',
+    });
+  }
+
+  return findings;
+}
+
+function extractBalancedBrackets(text, openIndex, maxChars = 16000) {
+  if (text[openIndex] !== '[') return null;
+  let depth = 0;
+  const limit = Math.min(text.length, openIndex + maxChars);
+  for (let i = openIndex; i < limit; i += 1) {
+    const ch = text[i];
+    if (ch === '[') depth += 1;
+    else if (ch === ']') {
+      depth -= 1;
+      if (depth === 0) return text.slice(openIndex + 1, i);
+    }
+  }
+  return null;
+}
+
+/**
+ * Statically detects duplicate eye definitions or forbidden SphereGeometry eye
+ * primitives in asset source files (Option B / Skill 11 / Skill 22 iron law).
+ */
+export function detectDuplicateEyesInSource(source, codeNoComments = null) {
+  const masked = typeof codeNoComments === 'string'
+    ? codeNoComments
+    : maskJsSource(String(source || ''), { maskStrings: false });
+  const findings = [];
+
+  // 1. Forbidden smooth SphereGeometry / IcosahedronGeometry fallback near eye logic
+  const smoothEyeRe = /\bnew\s+(?:THREE\.)?(?:SphereGeometry|IcosahedronGeometry|OctahedronGeometry)\s*\(/g;
+  let sm;
+  while ((sm = smoothEyeRe.exec(masked)) !== null) {
+    const start = Math.max(0, sm.index - 240);
+    const end = Math.min(masked.length, sm.index + 240);
+    const windowText = masked.slice(start, end);
+    if (/(?:eyeball|eyesocket|eyelid|cornea|pupil|iris|eye)/i.test(windowText)) {
+      findings.push({
+        code: 'forbidden_smooth_eye_primitive',
+        severity: 'error',
+        line: lineNumberAt(masked, sm.index),
+        message: 'Forbidden smooth SphereGeometry/IcosahedronGeometry eye primitive; Option B requires pure-data eyeSockets[] + micro-voxel cornea',
+      });
+    }
+  }
+
+  // 2. Duplicate IDs inside eyeSockets: [ ... ] declarations (nested-bracket safe)
+  const eyeHeaderRe = /\beyeSockets\s*[:=]\s*(?:Object\.freeze\s*\()?\s*\[/g;
+  let arrMatch;
+  let hasEyeSocketsDecl = false;
+  while ((arrMatch = eyeHeaderRe.exec(masked)) !== null) {
+    hasEyeSocketsDecl = true;
+    const openIdx = arrMatch.index + arrMatch[0].length - 1;
+    const body = extractBalancedBrackets(masked, openIdx);
+    if (!body) continue;
+    const baseLine = lineNumberAt(masked, arrMatch.index);
+    const ids = new Map();
+    const idRe = /\bid\s*:\s*['"]([^'"]+)['"]/g;
+    let idm;
+    while ((idm = idRe.exec(body)) !== null) {
+      const id = idm[1];
+      if (ids.has(id)) {
+        findings.push({
+          code: 'duplicate_eyes',
+          severity: 'error',
+          line: baseLine,
+          message: `Duplicate eyeSocket id '${id}' declared inside eyeSockets[]`,
+        });
+      } else {
+        ids.set(id, true);
+      }
+    }
+  }
+
+  // 3. Mixing Option B eyeSockets[] with legacy eyeball mesh builders in the same file
+  if (hasEyeSocketsDecl) {
+    const legacyEyeRe = /\b(?:buildLegacyEyes|addLegacyEye|createEyeSphere|eyeballMesh|eyeBallMesh|legacyEyes)\b/g;
+    let lm;
+    while ((lm = legacyEyeRe.exec(masked)) !== null) {
+      findings.push({
+        code: 'duplicate_eyes',
+        severity: 'error',
+        line: lineNumberAt(masked, lm.index),
+        message: `Mixed Option B eyeSockets[] and legacy eye builder '${lm[0]}' in same module (double eyes)`,
+      });
+    }
+  }
+
+  return findings;
+}
+
+/**
  * Static quality check of a single asset source file (or in-memory source).
  */
 export function inspectStaticAssetFile(filePath, options = {}) {
@@ -556,6 +815,9 @@ export function inspectStaticAssetFile(filePath, options = {}) {
   const topLevelEagerCalls = findTopLevelEagerCalls(source, codeNoStrings);
   const hygieneIssues = checkTextHygiene(source);
   const legacySurfaceFindings = detectLegacySurfaceKeys(codeNoComments);
+  const zeroIndexedMatIdIssues = detectZeroIndexedMatId(source, codeNoComments);
+  const threeImportIssues = options.allowThreeImport ? [] : detectForbiddenThreeImport(source);
+  const duplicateEyeIssues = detectDuplicateEyesInSource(source, codeNoComments);
   const namedExports = extractNamedExportsFromSource(codeNoStrings);
 
   const errors = [];
@@ -563,7 +825,23 @@ export function inspectStaticAssetFile(filePath, options = {}) {
 
   for (const issue of topLevelEagerCalls) errors.push(issue);
   for (const issue of hygieneIssues) errors.push(issue);
+  for (const issue of zeroIndexedMatIdIssues) errors.push(issue);
+  for (const issue of threeImportIssues) errors.push(issue);
+  for (const issue of duplicateEyeIssues) errors.push(issue);
   for (const issue of legacySurfaceFindings) warnings.push(issue);
+
+  if (
+    !isBuilding &&
+    typeof options.maxVoxelSizeMeters === 'number' &&
+    parsedVs.value !== null &&
+    parsedVs.value > options.maxVoxelSizeMeters + QUALITY_THRESHOLDS.BUILDING_VOXEL_EPS
+  ) {
+    errors.push({
+      code: 'voxel_too_coarse',
+      severity: 'error',
+      message: `voxelSizeMeters ${parsedVs.value}m exceeds category ceiling ${options.maxVoxelSizeMeters}m`,
+    });
+  }
 
   if (isBuilding && !isComplexPrototype) {
     if (parsedVs.value === null) {
@@ -1025,6 +1303,14 @@ export async function probeAssetModule(filePath, options = {}) {
     handle = await buildFn(ctx);
     const measured = measureBuiltHandle(handle, inspectedGrid);
     const meta = collectMetadataIds(targetEntry || mod, handle);
+    const gridMatCheck = inspectGridZeroIndexedMatId(inspectedGrid);
+    const eyeSockets = Array.isArray(handle?.eyeSockets)
+      ? handle.eyeSockets
+      : Array.isArray(targetEntry?.eyeSockets)
+        ? targetEntry.eyeSockets
+        : Array.isArray(mod?.eyeSockets)
+          ? mod.eyeSockets
+          : null;
     return {
       entryId: buildId,
       measureVersion: measured.measureVersion,
@@ -1039,6 +1325,8 @@ export async function probeAssetModule(filePath, options = {}) {
       supportSurface: measured.supportSurface,
       legacy: measured.legacy,
       atlas: measured.atlas,
+      zeroIndexedMatCells: gridMatCheck.zeroIndexedMatCells,
+      eyeSockets,
       namedExports,
       ...meta,
     };
@@ -1069,6 +1357,31 @@ export function compareProbeMetrics(candidate, baseline = null, options = {}) {
         message: `Probed voxelSizeMeters ${candidate.voxelSizeMeters}m exceeds ${QUALITY_THRESHOLDS.BUILDING_MAX_VOXEL_M}m`,
       });
     }
+  } else if (
+    typeof options.maxVoxelSizeMeters === 'number' &&
+    typeof candidate.voxelSizeMeters === 'number' &&
+    candidate.voxelSizeMeters > options.maxVoxelSizeMeters + QUALITY_THRESHOLDS.BUILDING_VOXEL_EPS
+  ) {
+    errors.push({
+      code: 'voxel_too_coarse',
+      severity: 'error',
+      message: `Probed voxelSizeMeters ${candidate.voxelSizeMeters}m exceeds category ceiling ${options.maxVoxelSizeMeters}m`,
+    });
+  }
+
+  if (typeof candidate.zeroIndexedMatCells === 'number' && candidate.zeroIndexedMatCells > 0) {
+    errors.push({
+      code: 'zero_indexed_mat_id',
+      severity: 'error',
+      message: `Probed grid contains ${candidate.zeroIndexedMatCells} solid voxel(s) with 0-indexed matId (must be >= 1)`,
+    });
+  }
+
+  if (Array.isArray(candidate.eyeSockets)) {
+    const dupEyeIssues = detectDuplicateEyesInSockets(candidate.eyeSockets, {
+      hasLegacyEyeMeshes: Boolean(candidate.hasLegacyEyeMeshes),
+    });
+    for (const issue of dupEyeIssues) errors.push(issue);
   }
 
   if (
@@ -1321,6 +1634,37 @@ export async function runSelfCheck() {
     existingMastercraftOwners: owners,
   });
   check('static_silent_override_reject', collideRep.errors.some((e) => e.code === 'silent_mastercraft_override'));
+
+  // 1b. WP-AC31 counter-examples: 0-indexed matId, forbidden three import, duplicate eyes
+  const zeroMatRep = inspectStaticAssetFile('la99_zero_mat.js', {
+    source: `${goodSource}\nconst badMat = { matId: 0 };\n`,
+    isBuilding: true,
+  });
+  check('static_zero_indexed_mat_id_reject', zeroMatRep.errors.some((e) => e.code === 'zero_indexed_mat_id'));
+
+  const threeImportRep = inspectStaticAssetFile('la99_three_import.js', {
+    source: `import * as THREE from 'three';\n${goodSource}`,
+    isBuilding: true,
+  });
+  check('static_forbidden_three_import_reject', threeImportRep.errors.some((e) => e.code === 'forbidden_three_import'));
+
+  const dupEyeRep = inspectStaticAssetFile('cfam_dup_eye.js', {
+    source: [
+      "export const entryId = 'cfam_dup_eye';",
+      "export const eyeSockets = [{ id: 'eye_L', pos: [-0.04, 0.5, 0.2] }, { id: 'eye_L', pos: [-0.04, 0.5, 0.2] }];",
+    ].join('\n'),
+    isBuilding: false,
+  });
+  check('static_duplicate_eyes_reject', dupEyeRep.errors.some((e) => e.code === 'duplicate_eyes'));
+
+  const smoothEyeRep = inspectStaticAssetFile('cfam_smooth_eye.js', {
+    source: [
+      "export const entryId = 'cfam_smooth_eye';",
+      'function makeEyeBall() { return new THREE.SphereGeometry(0.02, 8, 8); }',
+    ].join('\n'),
+    isBuilding: false,
+  });
+  check('static_smooth_eye_reject', smoothEyeRep.errors.some((e) => e.code === 'forbidden_smooth_eye_primitive'));
 
   // 2. Probe regression comparison
   const baseMetrics = {

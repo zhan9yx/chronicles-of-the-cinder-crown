@@ -352,3 +352,15 @@ const frame = resolveExpressionState(expressionSpec, {
 - 眉毛与连通性：`MISSING_BROWS`、`INVALID_BROW_BONE`、`INVALID_BROW_PARTS`、`INVALID_BROW_CONNECTIVITY`、`BROW_CONNECTIVITY_VIOLATION`、`BROW_RELIEF_OVERHANG`
 - 口型与叠层：`MISSING_MOUTH`、`INVALID_MOUTH_BONE`、`INVALID_MOUTH_PLANE_STYLE`、`INVALID_MOUTH_POSES`、`MISSING_CANONICAL_MOUTH_POSE`、`INVALID_DEFAULT_MOUTH_POSE`、`INVALID_BOUNDS`、`MISSING_OVERLAYS`
 - 预设完整性：`MISSING_PRESETS`、`MISSING_CANONICAL_PRESET`、`INVALID_PRESET`
+
+### 5.3 模块化人形架构 V2、统一冻结门禁与实装入口同步（WP-AC07 / WP-AC31）
+
+1. **机读标准与角色数据真源**：
+   - 全部人形与面部组件门禁规则同步冻结于 [`data/asset_standards/humanoids.v1.json`](../../data/asset_standards/humanoids.v1.json) 与 [`data/asset_standards/components.v1.json`](../../data/asset_standards/components.v1.json)；体型、面型、调色板与种族外观档案位于 [`data/characters/appearance.schema.json`](../../data/characters/appearance.schema.json)、[`body_profiles.json`](../../data/characters/body_profiles.json)、[`face_profiles.json`](../../data/characters/face_profiles.json)、[`palette_sets.json`](../../data/characters/palette_sets.json) 与 [`race_appearance_profiles.json`](../../data/characters/race_appearance_profiles.json)。
+   - 语义材质表 [`docs/architecture_research/semantic_material_table.json`](../architecture_research/semantic_material_table.json) 锁定通道 `30 = eye_cornea`、`31 = eyelid_skin`、`32 = skin_living`；实心体素严格使用 1-based `matId >= 1`（`zero_indexed_mat_id` 一律拒收）。
+2. **双端真实消费者入口**：
+   - JS 展馆与角色工坊：[`src/avatar/HeadModule.js`](../../src/avatar/HeadModule.js)、[`src/avatar/HumanoidBodyCage.js`](../../src/avatar/HumanoidBodyCage.js)、[`src/avatar/AppearanceComponents.js`](../../src/avatar/AppearanceComponents.js)、[`src/avatar/CharacterAssembler.js`](../../src/avatar/CharacterAssembler.js)、[`src/avatar/ExpressionBinding.js`](../../src/avatar/ExpressionBinding.js)、[`src/dev/showcase/CharacterStudio.js`](../../src/dev/showcase/CharacterStudio.js)。
+   - Godot 4.7 原生运行时：[`godot/scripts/character_assembler.gd`](../../godot/scripts/character_assembler.gd)、[`godot/scripts/facial_channels.gd`](../../godot/scripts/facial_channels.gd)、[`godot/scripts/npc_appearance_presenter.gd`](../../godot/scripts/npc_appearance_presenter.gd)。
+3. **统一门禁命令**：
+   - `node scripts/engineering/check-asset-standard.mjs --domain humanoid --json`（聚合 [`character-standard-checks.mjs`](../../scripts/engineering/lib/character-standard-checks.mjs)、`validateExpressionSpec`、`detectDuplicateEyesInSource`、`detectZeroIndexedMatId` 与 `detectForbiddenThreeImport`）。
+   - `node --test tests/facial-expression-contract.test.js tests/character-standard-checks.test.js tests/character-v2-schema.test.js tests/asset-standard-integration.test.js`。

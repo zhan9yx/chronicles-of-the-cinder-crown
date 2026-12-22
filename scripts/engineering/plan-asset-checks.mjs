@@ -1,16 +1,24 @@
 #!/usr/bin/env node
-// node scripts/engineering/plan-asset-checks.mjs --base <sha> --json
+// node scripts/engineering/plan-asset-checks.mjs --base <sha> [--detailed] --json
+// node scripts/engineering/plan-asset-checks.mjs --file <path> [--file <path2>] [--detailed] --json
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { DEFAULT_REPO_ROOT as root, parseModuleImports } from './scan-modules.mjs';
-import { assetImpact } from './lib/asset-impact.mjs';
+import {
+  assetImpact,
+  classifyChangedAssetDomains,
+  domainCheckCommands,
+  planAssetChecksDetailed,
+} from './lib/asset-impact.mjs';
 
 const manifestPath = 'src/content/packs/manifest.json';
-const relevant = path => path === manifestPath || /\.m?js$/.test(path);
+const scanRoots = ['src', 'data'];
+const relevant = path => path === manifestPath || /\.(?:m?js|json)$/.test(path);
+const isJsonModule = path => /\.json$/i.test(path);
 
 function git(...args) {
   return execFileSync('git', ['--no-optional-locks', '--no-replace-objects', ...args], {
@@ -23,7 +31,14 @@ const list = (...args) => git(...args).toString().split('\0').filter(Boolean);
 
 function baseFiles(commit) {
   const files = new Map();
-  for (const line of list('ls-tree', '-rz', commit, '--', 'src')) {
+  const rootsPresent = scanRoots.filter(dir => {
+    try {
+      return list('ls-tree', '--name-only', commit, '--', dir).length > 0;
+    } catch {
+      return false;
+    }
+  });
+  for (const line of list('ls-tree', '-rz', commit, '--', ...rootsPresent)) {
     const tab = line.indexOf('\t'), path = line.slice(tab + 1);
     if (!relevant(path)) continue;
     const [mode, type, digest] = line.slice(0, tab).split(' ');
@@ -50,7 +65,11 @@ function workingFiles(algorithm) {
     }
   }
   if (!lstatSync(join(root, 'src')).isDirectory()) throw Error('invalid source root');
-  walk('src');
+  for (const dir of scanRoots) {
+    if (existsSync(join(root, dir)) && lstatSync(join(root, dir)).isDirectory()) {
+      walk(dir);
+    }
+  }
   return files;
 }
 
@@ -86,13 +105,38 @@ function inventory(files, source) {
 }
 
 function parse(path, digest, bytes) {
+  if (isJsonModule(path)) {
+    return { digest, imports: { staticImports: [], dynamicImports: [] }, opaque: false };
+  }
   const source = bytes.toString('utf8');
   // The ESM scanner cannot expand glob patterns, worker URLs or CommonJS.
   const opaque = /\bimport\s*\.\s*meta\b|\bnew\s+(?:Worker|URL)\s*\(|\brequire\s*\(/.test(source);
   return { digest, imports: parseModuleImports(source, path, root), opaque };
 }
 
-function plan(base) {
+/**
+ * Computes an impact plan for an explicit list of repo-relative paths against
+ * the current working-tree module graph (without running git diff).
+ */
+export function planForChangedFiles(changedPaths, { detailed = false } = {}) {
+  const current = workingFiles('sha1');
+  const manifest = JSON.parse(current.get(manifestPath).bytes);
+  const graph = inventory(current, path => {
+    const { digest, bytes } = current.get(path);
+    return parse(path, digest, bytes);
+  });
+  const input = {
+    before: graph,
+    after: graph,
+    changed: Array.isArray(changedPaths) ? changedPaths : [],
+    manifest,
+    previousManifest: manifest,
+  };
+  return detailed ? planAssetChecksDetailed(input) : assetImpact(input);
+}
+
+export function plan(base, { detailed = false } = {}) {
+  const invoke = detailed ? planAssetChecksDetailed : assetImpact;
   const input = { changed: [] };
   let commit;
   if (/^[a-f0-9]{4,64}$/i.test(base ?? '')) {
@@ -107,7 +151,7 @@ function plan(base) {
   try {
     const current = workingFiles(commit?.length === 64 ? 'sha256' : 'sha1');
     input.manifest = JSON.parse(current.get(manifestPath).bytes);
-    if (!commit) return assetImpact(input);
+    if (!commit) return invoke(input);
     stage = 'Git changes';
     // --no-renames deliberately reports both paths. Include staged, unstaged
     // and untracked inputs, excluding the dependency directory itself.
@@ -131,16 +175,32 @@ function plan(base) {
     });
     input.before = inventory(previous, path => parsed.get(path) ?? parse(path, previous.get(path), readBase(path)));
   } catch {
-    const fallback = assetImpact(input);
+    const fallback = invoke(input);
     fallback.reasons = ['cannot read ' + stage];
     return fallback;
   }
-  return assetImpact(input);
+  return invoke(input);
 }
 
+export { classifyChangedAssetDomains, domainCheckCommands };
+
 if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
-  const { values } = parseArgs({ options: { base: { type: 'string' }, json: { type: 'boolean' } } });
-  const result = plan(values.base);
+  const { values } = parseArgs({
+    options: {
+      base: { type: 'string' },
+      file: { type: 'string', multiple: true, default: [] },
+      files: { type: 'string' },
+      detailed: { type: 'boolean', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+  const explicitFiles = [
+    ...(values.file || []),
+    ...(values.files ? values.files.split(',').map(s => s.trim()).filter(Boolean) : []),
+  ];
+  const result = explicitFiles.length > 0
+    ? planForChangedFiles(explicitFiles, { detailed: values.detailed })
+    : plan(values.base, { detailed: values.detailed });
   if (values.json) console.log(JSON.stringify(result));
   else console.log([result.mode, ...result.reasons, ...result.commands].join('\n'));
 }

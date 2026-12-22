@@ -26,6 +26,7 @@ signal combat_hit_resolved(report: Dictionary)
 signal elemental_synergy_resolved(synergy_id: String, target_id: String, report: Dictionary)
 signal loot_dropped(creature_id: String, items: Dictionary, gold: int, xp: int)
 signal naming_ritual_resolved(result: Dictionary)
+signal player_weapon_swapped(prev_weapon: Dictionary, next_weapon: Dictionary)
 
 const SCHEMA_VERSION: int = 1
 const POS_QUANT_MM: float = 1000.0
@@ -59,6 +60,23 @@ const SWORD_COMBO_REACH_M: Array[float] = [4.0, 4.1, 4.6]
 const SWORD_COMBO_STUN_S: Array[float] = [0.42, 0.55, 0.95]
 const SWORD_COMBO_KB: Array[float] = [4.4, 5.2, 6.8]
 const SWORD_COMBO_WINDOW_MS: int = 1600
+
+const WEAPON_CLASS_COMBAT_PROFILES: Dictionary = {
+	"1h_sword": {"combat_set_id": "1h_sword", "damage_mult": 1.00, "reach_scale": 1.00, "stun_bonus_s": 0.00, "kb_mult": 1.00, "hitstop_base_s": 0.045, "hitstop_finisher_s": 0.065, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "sword", "label_zh": "单手长剑"},
+	"sword_shield": {"combat_set_id": "sword_shield", "damage_mult": 0.94, "reach_scale": 0.96, "stun_bonus_s": 0.14, "kb_mult": 1.15, "hitstop_base_s": 0.048, "hitstop_finisher_s": 0.068, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "sword", "label_zh": "剑盾战技"},
+	"2h_greatsword": {"combat_set_id": "2h_greatsword", "damage_mult": 1.38, "reach_scale": 1.24, "stun_bonus_s": 0.22, "kb_mult": 1.38, "hitstop_base_s": 0.062, "hitstop_finisher_s": 0.090, "swing_sfx": "sword_swing", "hit_sfx": "hit_crit", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "greatsword", "label_zh": "双手大剑"},
+	"2h_hammer": {"combat_set_id": "2h_hammer", "damage_mult": 1.44, "reach_scale": 1.14, "stun_bonus_s": 0.42, "kb_mult": 1.52, "hitstop_base_s": 0.072, "hitstop_finisher_s": 0.105, "swing_sfx": "sword_swing", "hit_sfx": "hit_crit", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "warhammer", "label_zh": "双手重锤"},
+	"polearm_spear": {"combat_set_id": "polearm_spear", "damage_mult": 1.14, "reach_scale": 1.42, "stun_bonus_s": 0.12, "kb_mult": 1.18, "hitstop_base_s": 0.050, "hitstop_finisher_s": 0.075, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "spear", "label_zh": "长柄枪戟"},
+	"1h_axe": {"combat_set_id": "1h_axe", "damage_mult": 1.16, "reach_scale": 0.98, "stun_bonus_s": 0.16, "kb_mult": 1.22, "hitstop_base_s": 0.052, "hitstop_finisher_s": 0.078, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "axe", "label_zh": "单手战斧"},
+	"dagger_dual": {"combat_set_id": "dagger_dual", "damage_mult": 0.88, "reach_scale": 0.86, "stun_bonus_s": 0.04, "kb_mult": 0.72, "hitstop_base_s": 0.032, "hitstop_finisher_s": 0.052, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "dagger", "label_zh": "双持短匕"},
+	"bow_ranged": {"combat_set_id": "bow_ranged", "damage_mult": 1.08, "reach_scale": 3.40, "stun_bonus_s": 0.08, "kb_mult": 0.90, "hitstop_base_s": 0.036, "hitstop_finisher_s": 0.058, "swing_sfx": "bow_release", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "bow", "label_zh": "长弓速射"},
+	"magic_staff": {"combat_set_id": "magic_staff", "damage_mult": 1.10, "reach_scale": 2.60, "stun_bonus_s": 0.10, "kb_mult": 1.05, "hitstop_base_s": 0.042, "hitstop_finisher_s": 0.064, "swing_sfx": "spell_water", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "water_staff", "label_zh": "元素法杖"},
+	"staff_melee": {"combat_set_id": "staff_melee", "damage_mult": 1.04, "reach_scale": 1.28, "stun_bonus_s": 0.18, "kb_mult": 1.24, "hitstop_base_s": 0.048, "hitstop_finisher_s": 0.070, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "quarterstaff", "label_zh": "格斗长棍"},
+	"magic_wand": {"combat_set_id": "magic_wand", "damage_mult": 0.98, "reach_scale": 2.40, "stun_bonus_s": 0.06, "kb_mult": 0.85, "hitstop_base_s": 0.036, "hitstop_finisher_s": 0.056, "swing_sfx": "spell_fire", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "wand", "label_zh": "奥术魔杖"},
+	"magic_hands": {"combat_set_id": "magic_hands", "damage_mult": 1.02, "reach_scale": 2.20, "stun_bonus_s": 0.08, "kb_mult": 0.95, "hitstop_base_s": 0.038, "hitstop_finisher_s": 0.058, "swing_sfx": "spell_fire", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": true, "default_item_id": "arcane_focus", "label_zh": "徒手施法"},
+	"hybrid_spellsword": {"combat_set_id": "hybrid_spellsword", "damage_mult": 1.18, "reach_scale": 1.15, "stun_bonus_s": 0.15, "kb_mult": 1.12, "hitstop_base_s": 0.050, "hitstop_finisher_s": 0.076, "swing_sfx": "sword_swing", "hit_sfx": "hit_crit", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "sword", "label_zh": "魔剑双修"},
+	"unarmed": {"combat_set_id": "unarmed", "damage_mult": 0.78, "reach_scale": 0.78, "stun_bonus_s": 0.10, "kb_mult": 0.88, "hitstop_base_s": 0.038, "hitstop_finisher_s": 0.060, "swing_sfx": "sword_swing", "hit_sfx": "hit_impact", "crit_sfx": "hit_crit", "is_ranged": false, "default_item_id": "empty", "label_zh": "徒手搏击"},
+}
 
 const STEAM_AOE_RADIUS_M: float = 5.5
 const STEAM_AOE_BLIND_S: float = 3.0
@@ -259,6 +277,18 @@ var _claimed_names: Dictionary = {} # lower_name -> creature_id
 var _state_history: Dictionary = {} # creature_id -> Array[String]
 var _dignity_violations_blocked: int = 0
 var _sfx_dispatched_log: Array[String] = []
+var _active_player_weapon: Dictionary = {
+	"item_id": "sword",
+	"instance_id": "inst_starter_sword",
+	"weapon_class": "1h_sword",
+	"combat_set_id": "1h_sword",
+	"offhand_item_id": "",
+	"offhand_instance_id": "",
+	"offhand_weapon_class": "",
+	"swap_count": 0,
+	"last_swap_sim_ms": 0,
+}
+var _weapon_swap_history: Array[Dictionary] = []
 
 
 func _exit_tree() -> void:
@@ -348,6 +378,18 @@ func detach_and_cleanup() -> void:
 	_claimed_names.clear()
 	_state_history.clear()
 	_sfx_dispatched_log.clear()
+	_weapon_swap_history.clear()
+	_active_player_weapon = {
+		"item_id": "sword",
+		"instance_id": "inst_starter_sword",
+		"weapon_class": "1h_sword",
+		"combat_set_id": "1h_sword",
+		"offhand_item_id": "",
+		"offhand_instance_id": "",
+		"offhand_weapon_class": "",
+		"swap_count": 0,
+		"last_swap_sim_ms": 0,
+	}
 	_world_root = null
 	_npc_ecology = null
 	_rpg_progression = null
@@ -1177,8 +1219,225 @@ func _dignified_fallback_state(clade: String, species_id: String) -> String:
 
 
 # =============================================================================
-# 4. Tactile Melee Sword Combos ([1]), Elemental Staff Synergies ([3]/[4]) & Loot
+# 4. Tactile Melee Combos ([1]), Mid-Combat Weapon Swap (WP-AC30), Elemental Staff Synergies & Loot
 # =============================================================================
+
+static func resolve_weapon_combat_profile(
+	weapon_class_or_item: String,
+	offhand_class: String = ""
+) -> Dictionary:
+	var raw_w: String = weapon_class_or_item.strip_edges().to_lower()
+	var raw_o: String = offhand_class.strip_edges().to_lower()
+	if WEAPON_CLASS_COMBAT_PROFILES.has(raw_w):
+		var exact: Dictionary = (WEAPON_CLASS_COMBAT_PROFILES[raw_w] as Dictionary).duplicate(true)
+		if raw_w == "1h_sword":
+			if raw_o.contains("shield") or raw_o.contains("buckler"):
+				return (WEAPON_CLASS_COMBAT_PROFILES["sword_shield"] as Dictionary).duplicate(true)
+			if raw_o.contains("wand") or raw_o.contains("magic") or raw_o.contains("focus") or raw_o.contains("spell"):
+				return (WEAPON_CLASS_COMBAT_PROFILES["hybrid_spellsword"] as Dictionary).duplicate(true)
+		return exact
+
+	var resolved_id: String = ""
+	if raw_w.is_empty() or raw_w == "empty" or raw_w == "none" or raw_w == "fist" or raw_w == "bare":
+		resolved_id = "unarmed"
+	elif raw_w.contains("greatsword") or raw_w.contains("claymore") or raw_w.contains("zweihander") or raw_w == "2h_sword":
+		resolved_id = "2h_greatsword"
+	elif raw_w.contains("hammer") or raw_w.contains("maul") or raw_w.contains("mace_2h") or raw_w.contains("warhammer"):
+		resolved_id = "2h_hammer"
+	elif raw_w.contains("spear") or raw_w.contains("halberd") or raw_w.contains("glaive") or raw_w.contains("lance") or raw_w.contains("polearm"):
+		resolved_id = "polearm_spear"
+	elif raw_w.contains("dagger") or raw_w.contains("knife") or raw_w.contains("dual"):
+		resolved_id = "dagger_dual"
+	elif raw_w.contains("axe") or raw_w.contains("hatchet") or raw_w.contains("pickaxe"):
+		resolved_id = "1h_axe"
+	elif raw_w.contains("bow") or raw_w.contains("crossbow") or raw_w.contains("longbow"):
+		resolved_id = "bow_ranged"
+	elif raw_w.contains("quarterstaff") or raw_w.contains("bo_staff") or raw_w == "staff_melee":
+		resolved_id = "staff_melee"
+	elif raw_w.contains("wand") or raw_w.contains("scepter"):
+		resolved_id = "magic_wand"
+	elif raw_w.contains("staff"):
+		resolved_id = "magic_staff"
+	elif raw_w.contains("arcane") or raw_w.contains("spell") or raw_w.contains("focus") or raw_w.contains("magic_hand"):
+		resolved_id = "magic_hands"
+	elif raw_w.contains("spellsword") or raw_w.contains("hybrid"):
+		resolved_id = "hybrid_spellsword"
+	elif raw_w.contains("sword") or raw_w.contains("blade") or raw_w.contains("saber") or raw_w.contains("rapier"):
+		if raw_o.contains("shield") or raw_o.contains("buckler"):
+			resolved_id = "sword_shield"
+		elif raw_o.contains("wand") or raw_o.contains("magic") or raw_o.contains("focus") or raw_o.contains("spell"):
+			resolved_id = "hybrid_spellsword"
+		else:
+			resolved_id = "1h_sword"
+	else:
+		return {}
+
+	return (WEAPON_CLASS_COMBAT_PROFILES[resolved_id] as Dictionary).duplicate(true)
+
+
+func get_active_player_weapon_state() -> Dictionary:
+	var out: Dictionary = _active_player_weapon.duplicate(true)
+	var cset: String = str(out.get("combat_set_id", "1h_sword"))
+	out["profile"] = (WEAPON_CLASS_COMBAT_PROFILES.get(cset, WEAPON_CLASS_COMBAT_PROFILES["1h_sword"]) as Dictionary).duplicate(true)
+	return out
+
+
+func get_weapon_swap_history() -> Array[Dictionary]:
+	return _weapon_swap_history.duplicate(true)
+
+
+func swap_player_weapon_mid_combat(
+	weapon_spec: Dictionary,
+	player_node: Node = null,
+	avatar_rig: AvatarRig = null,
+	wardrobe_sync: Node = null
+) -> Dictionary:
+	if weapon_spec.is_empty():
+		return {
+			"ok": false,
+			"code": "empty_weapon_spec",
+			"error": "Cannot swap mid-combat weapon with empty specification",
+			"active_weapon": get_active_player_weapon_state(),
+		}
+
+	var item_id: String = str(weapon_spec.get("item_id", weapon_spec.get("itemId", weapon_spec.get("asset_id", "")))).strip_edges()
+	var instance_id: String = str(weapon_spec.get("instance_id", weapon_spec.get("itemInstanceId", ""))).strip_edges()
+	var req_class: String = str(weapon_spec.get("weapon_class", weapon_spec.get("weaponClass", weapon_spec.get("combat_set_id", "")))).strip_edges()
+	var off_item: String = str(weapon_spec.get("offhand_item_id", weapon_spec.get("offhandItemId", ""))).strip_edges()
+	var off_inst: String = str(weapon_spec.get("offhand_instance_id", weapon_spec.get("offhandInstanceId", ""))).strip_edges()
+	var off_class: String = str(weapon_spec.get("offhand_weapon_class", weapon_spec.get("offhandWeaponClass", ""))).strip_edges()
+
+	var lookup_key: String = req_class if not req_class.is_empty() else item_id
+	var profile: Dictionary = resolve_weapon_combat_profile(lookup_key, off_class if not off_class.is_empty() else off_item)
+	if profile.is_empty():
+		return {
+			"ok": false,
+			"code": "unsupported_weapon_class",
+			"error": "Unrecognized weapon class or item '%s'" % lookup_key,
+			"active_weapon": get_active_player_weapon_state(),
+		}
+
+	var combat_set_id: String = str(profile.get("combat_set_id", "1h_sword"))
+	if item_id.is_empty():
+		item_id = str(profile.get("default_item_id", "sword"))
+	if instance_id.is_empty():
+		instance_id = "inst_%s_%d" % [combat_set_id, int(_active_player_weapon.get("swap_count", 0)) + 1]
+
+	var prev_state: Dictionary = _active_player_weapon.duplicate(true)
+	var next_swap_count: int = int(prev_state.get("swap_count", 0)) + 1
+	var next_state: Dictionary = {
+		"item_id": item_id,
+		"instance_id": instance_id,
+		"weapon_class": req_class if not req_class.is_empty() else combat_set_id,
+		"combat_set_id": combat_set_id,
+		"offhand_item_id": off_item,
+		"offhand_instance_id": off_inst,
+		"offhand_weapon_class": off_class,
+		"swap_count": next_swap_count,
+		"last_swap_sim_ms": _sim_clock_ms,
+	}
+	_active_player_weapon = next_state
+
+	# Reset melee combo step cleanly on weapon class swap unless explicitly kept
+	if str(prev_state.get("combat_set_id", "")) != combat_set_id and not bool(weapon_spec.get("keep_combo_step", false)):
+		_combo_step = 0
+		_combo_window_ms = 0
+
+	# Sync 1P viewmodel + 3P weapon grip sockets via SeedWardrobe1pSync or PlayerController
+	var wardrobe_res: Dictionary = {}
+	if wardrobe_sync != null and is_instance_valid(wardrobe_sync) and wardrobe_sync.has_method("equip_weapon_instance"):
+		var wr_v: Variant = wardrobe_sync.call(
+			"equip_weapon_instance",
+			item_id,
+			instance_id,
+			combat_set_id,
+			off_item,
+			off_inst,
+			off_class
+		)
+		if wr_v is Dictionary:
+			wardrobe_res = (wr_v as Dictionary).duplicate(true)
+	elif player_node != null and is_instance_valid(player_node) and player_node.has_method("set_held_equipment_instance"):
+		player_node.call(
+			"set_held_equipment_instance",
+			item_id,
+			instance_id,
+			combat_set_id,
+			off_item,
+			off_inst,
+			off_class
+		)
+
+	# Route weapon-class Motion v2 combat pose directly onto AvatarRig when bound
+	var rig_pose: Dictionary = {}
+	var motion_v2_applied: bool = false
+	if avatar_rig != null and is_instance_valid(avatar_rig):
+		var pose_t: float = maxf(0.18, fmod(float(_sim_clock_ms) * 0.001, 1.0))
+		rig_pose = avatar_rig.apply_combat_set_v2(combat_set_id, pose_t, {
+			"weapon_class": combat_set_id,
+			"item_id": item_id,
+			"offhand_item_id": off_item,
+			"swap_mid_combat": true,
+		})
+		motion_v2_applied = bool(rig_pose.get("ok", false))
+
+	var sfx_pos: Vector3 = _last_player_pos
+	if player_node is Node3D and is_instance_valid(player_node):
+		sfx_pos = (player_node as Node3D).global_position
+	_play_sfx("ui_click", sfx_pos)
+
+	var hist_entry: Dictionary = {
+		"swap_index": next_swap_count,
+		"sim_clock_ms": _sim_clock_ms,
+		"from_combat_set": str(prev_state.get("combat_set_id", "1h_sword")),
+		"to_combat_set": combat_set_id,
+		"item_id": item_id,
+		"instance_id": instance_id,
+	}
+	_weapon_swap_history.append(hist_entry)
+	while _weapon_swap_history.size() > 32:
+		_weapon_swap_history.remove_at(0)
+
+	player_weapon_swapped.emit(prev_state, next_state.duplicate(true))
+	return {
+		"ok": true,
+		"prev_weapon": prev_state,
+		"active_weapon": get_active_player_weapon_state(),
+		"combat_set_id": combat_set_id,
+		"weapon_class": str(next_state["weapon_class"]),
+		"item_id": item_id,
+		"instance_id": instance_id,
+		"offhand_item_id": off_item,
+		"profile": profile,
+		"motion_v2_applied": motion_v2_applied,
+		"rig_combat_set_id": str(rig_pose.get("combat_set_id", "")),
+		"rig_pivots_intact": bool(rig_pose.get("pivots_intact", true)),
+		"wardrobe_sync": wardrobe_res,
+		"swap_count": next_swap_count,
+	}
+
+
+func perform_weapon_attack(
+	origin: Vector3,
+	forward: Vector3,
+	player_node: Node = null,
+	avatar_rig: AvatarRig = null,
+	combo_step_override: int = -1
+) -> Dictionary:
+	var report: Dictionary = perform_sword_combo(origin, forward, player_node, combo_step_override)
+	if avatar_rig != null and is_instance_valid(avatar_rig):
+		var cset: String = str(_active_player_weapon.get("combat_set_id", "1h_sword"))
+		var pose_t: float = 0.25 + float(maxi(0, int(report.get("combo_step", 1)) - 1)) * 0.22
+		var rig_pose: Dictionary = avatar_rig.apply_combat_set_v2(cset, pose_t, {
+			"weapon_class": cset,
+			"combo_step": int(report.get("combo_step", 1)),
+			"hit_count": int(report.get("hit_count", 0)),
+		})
+		report["rig_combat_set_id"] = str(rig_pose.get("combat_set_id", cset))
+		report["rig_pose_ok"] = bool(rig_pose.get("ok", false))
+		report["rig_pivots_intact"] = bool(rig_pose.get("pivots_intact", false))
+	return report
+
 
 func perform_sword_combo(
 	origin: Vector3,
@@ -1200,17 +1459,29 @@ func perform_sword_combo(
 		_combo_step = 1
 	_combo_window_ms = SWORD_COMBO_WINDOW_MS
 
+	var active_cset: String = str(_active_player_weapon.get("combat_set_id", "1h_sword"))
+	var w_profile: Dictionary = WEAPON_CLASS_COMBAT_PROFILES.get(active_cset, WEAPON_CLASS_COMBAT_PROFILES["1h_sword"]) as Dictionary
+	var w_dmg_mult: float = float(w_profile.get("damage_mult", 1.0))
+	var w_reach_scale: float = float(w_profile.get("reach_scale", 1.0))
+	var w_stun_bonus: float = float(w_profile.get("stun_bonus_s", 0.0))
+	var w_kb_mult: float = float(w_profile.get("kb_mult", 1.0))
+	var w_hitstop_base: float = float(w_profile.get("hitstop_base_s", 0.045))
+	var w_hitstop_fin: float = float(w_profile.get("hitstop_finisher_s", 0.065))
+	var w_swing_sfx: String = str(w_profile.get("swing_sfx", "sword_swing"))
+	var w_hit_sfx: String = str(w_profile.get("hit_sfx", "hit_impact"))
+	var w_crit_sfx: String = str(w_profile.get("crit_sfx", "hit_crit"))
+
 	var step_idx: int = clampi(_combo_step - 1, 0, 2)
 	var combo_mult: float = SWORD_COMBO_MULTIPLIERS[step_idx]
-	var reach_m: float = SWORD_COMBO_REACH_M[step_idx]
-	var base_stun_s: float = SWORD_COMBO_STUN_S[step_idx]
-	var kb_mag: float = SWORD_COMBO_KB[step_idx]
+	var reach_m: float = SWORD_COMBO_REACH_M[step_idx] * w_reach_scale
+	var base_stun_s: float = SWORD_COMBO_STUN_S[step_idx] + w_stun_bonus
+	var kb_mag: float = SWORD_COMBO_KB[step_idx] * w_kb_mult
 	var is_finisher: bool = (_combo_step == 3)
 
 	var hero_atk: float = _resolve_hero_atk()
-	var base_dmg: float = (22.0 + hero_atk * 0.55) * combo_mult
+	var base_dmg: float = (22.0 + hero_atk * 0.55) * combo_mult * w_dmg_mult
 
-	_play_sfx("sword_swing", origin)
+	_play_sfx(w_swing_sfx, origin)
 
 	var hits: Array[Dictionary] = []
 	var defeated_ids: Array[String] = []
@@ -1313,13 +1584,19 @@ func perform_sword_combo(
 
 	var hitstop_s: float = 0.0
 	if not hits.is_empty():
-		hitstop_s = 0.065 if (is_finisher or not reactions.is_empty()) else 0.045
-		_trigger_hitstop(hitstop_s, is_finisher, fwd_xz, player_node)
-		_play_sfx("hit_crit" if (is_finisher or not reactions.is_empty()) else "hit_impact", origin + fwd_xz * 2.2)
+		hitstop_s = w_hitstop_fin if (is_finisher or not reactions.is_empty()) else w_hitstop_base
+		_trigger_hitstop(hitstop_s, is_finisher or w_dmg_mult >= 1.30, fwd_xz, player_node)
+		_play_sfx(w_crit_sfx if (is_finisher or not reactions.is_empty()) else w_hit_sfx, origin + fwd_xz * 2.2)
 
 	var report: Dictionary = {
 		"ok": true,
 		"action": "sword_combo",
+		"combat_set_id": active_cset,
+		"weapon_class": str(_active_player_weapon.get("weapon_class", active_cset)),
+		"weapon_item_id": str(_active_player_weapon.get("item_id", "sword")),
+		"weapon_instance_id": str(_active_player_weapon.get("instance_id", "")),
+		"weapon_damage_mult": w_dmg_mult,
+		"weapon_reach_m": reach_m,
 		"combo_step": _combo_step,
 		"combo_mult": combo_mult,
 		"hit_count": hits.size(),
@@ -2239,6 +2516,17 @@ func export_snapshot() -> Dictionary:
 		"evolution_history": evo_hist_snap,
 		"squads": squads_snap,
 		"units": units_snap,
+		"active_player_weapon": {
+			"item_id": str(_active_player_weapon.get("item_id", "sword")),
+			"instance_id": str(_active_player_weapon.get("instance_id", "inst_starter_sword")),
+			"weapon_class": str(_active_player_weapon.get("weapon_class", "1h_sword")),
+			"combat_set_id": str(_active_player_weapon.get("combat_set_id", "1h_sword")),
+			"offhand_item_id": str(_active_player_weapon.get("offhand_item_id", "")),
+			"offhand_instance_id": str(_active_player_weapon.get("offhand_instance_id", "")),
+			"offhand_weapon_class": str(_active_player_weapon.get("offhand_weapon_class", "")),
+			"swap_count": int(_active_player_weapon.get("swap_count", 0)),
+			"last_swap_sim_ms": int(_active_player_weapon.get("last_swap_sim_ms", 0)),
+		},
 	}
 
 
@@ -2420,6 +2708,36 @@ func import_snapshot(data: Dictionary) -> bool:
 					"facing_yaw": r_yaw,
 				})
 
+	var apw_raw: Variant = data.get("active_player_weapon", null)
+	if apw_raw is Dictionary:
+		var apw: Dictionary = apw_raw as Dictionary
+		var restored_cset: String = str(apw.get("combat_set_id", "1h_sword"))
+		if not WEAPON_CLASS_COMBAT_PROFILES.has(restored_cset):
+			restored_cset = "1h_sword"
+		_active_player_weapon = {
+			"item_id": str(apw.get("item_id", "sword")),
+			"instance_id": str(apw.get("instance_id", "inst_starter_sword")),
+			"weapon_class": str(apw.get("weapon_class", restored_cset)),
+			"combat_set_id": restored_cset,
+			"offhand_item_id": str(apw.get("offhand_item_id", "")),
+			"offhand_instance_id": str(apw.get("offhand_instance_id", "")),
+			"offhand_weapon_class": str(apw.get("offhand_weapon_class", "")),
+			"swap_count": int(apw.get("swap_count", 0)),
+			"last_swap_sim_ms": int(apw.get("last_swap_sim_ms", 0)),
+		}
+	else:
+		_active_player_weapon = {
+			"item_id": "sword",
+			"instance_id": "inst_starter_sword",
+			"weapon_class": "1h_sword",
+			"combat_set_id": "1h_sword",
+			"offhand_item_id": "",
+			"offhand_instance_id": "",
+			"offhand_weapon_class": "",
+			"swap_count": 0,
+			"last_swap_sim_ms": 0,
+		}
+
 	_sync_inventory_to_world_and_hud()
 	return true
 
@@ -2446,6 +2764,8 @@ func get_diagnostics() -> Dictionary:
 		"total_xp_earned": _total_xp_earned,
 		"sfx_dispatched_count": _sfx_dispatched_log.size(),
 		"loot_inventory": _loot_inventory.duplicate(true),
+		"active_player_weapon": get_active_player_weapon_state(),
+		"weapon_swap_count": int(_active_player_weapon.get("swap_count", 0)),
 	}
 
 

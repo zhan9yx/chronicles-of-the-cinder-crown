@@ -40,6 +40,12 @@ var _hydration_counts: Dictionary = {
 	"spike": 0,
 	"fallback": 0,
 }
+var _production_strict_character_assets: bool = false
+var _strict_rejections: Array[Dictionary] = []
+var _fallback_entries_log: Array[String] = []
+var _character_v2_hydrated_count: int = 0
+var _released_hierarchy_count: int = 0
+var _released_material_count: int = 0
 
 
 static func load_catalog_manifest(path: String = DEFAULT_CATALOG_MANIFEST_PATH) -> Dictionary:
@@ -207,6 +213,11 @@ func clear_cache() -> void:
 		"spike": 0,
 		"fallback": 0,
 	}
+	_strict_rejections.clear()
+	_fallback_entries_log.clear()
+	_character_v2_hydrated_count = 0
+	_released_hierarchy_count = 0
+	_released_material_count = 0
 
 
 func get_voxel_shader_for_pass(pass_mode: String = "opaque") -> Shader:
@@ -329,8 +340,48 @@ func hydrate_asset(
 			hydrated_from = "fallback"
 
 	var fallback_size: Vector3 = _extract_fallback_size(opts, meta, as_creature)
+	var is_character_v2_asset: bool = bool(opts.get("character_v2_asset", false))
+	var forbid_temp_fallback: bool = (
+		bool(opts.get("forbid_temp_fallback", opts.get("strict_no_fallback", false)))
+		or (_production_strict_character_assets and is_character_v2_asset and not bool(opts.get("allow_temp_fallback", false)))
+	)
 	if visual_node == null:
+		if forbid_temp_fallback:
+			asset_root.free()
+			var rej: Dictionary = {
+				"entry_id": clean_id,
+				"reason": "missing_formal_asset",
+				"glb_path": glb_path,
+				"character_v2_asset": is_character_v2_asset,
+			}
+			_strict_rejections.append(rej)
+			return {
+				"ok": false,
+				"entry_id": clean_id,
+				"hydrated_from": "missing_formal_asset",
+				"used_temp_fallback": false,
+				"strict_rejected": true,
+				"node": null,
+				"meta": meta.duplicate(true),
+				"bounds": AABB(),
+				"fluid_containers": [],
+				"fluid_sources": [],
+				"hydro_rotors": [],
+				"interactables": [],
+				"kinetic_parts": [],
+				"animator": null,
+				"eye_sockets": [],
+				"eye_materials": [],
+				"wearable_fitter": null,
+				"lod_nodes": {0: [], 1: [], 2: []},
+				"material_summary": {},
+				"glb_path": glb_path,
+				"meta_path": meta_path,
+				"code": "missing_formal_asset",
+				"error": "Strict production mode refused temporary fallback for missing formal asset '%s'" % clean_id,
+			}
 		hydrated_from = "fallback"
+		_fallback_entries_log.append(clean_id)
 		if as_creature:
 			visual_node = _build_voxel_creature_fallback(clean_id, fallback_size, opts, meta)
 		else:
@@ -390,10 +441,16 @@ func hydrate_asset(
 	if parent != null and is_instance_valid(parent):
 		parent.add_child(asset_root)
 
+	if is_character_v2_asset:
+		_character_v2_hydrated_count += 1
+		asset_root.set_meta("character_v2_asset", true)
+
 	return {
 		"ok": true,
 		"entry_id": clean_id,
 		"hydrated_from": hydrated_from,
+		"used_temp_fallback": (hydrated_from == "fallback"),
+		"strict_rejected": false,
 		"node": asset_root,
 		"meta": meta.duplicate(true),
 		"bounds": bounds,
@@ -2724,3 +2781,168 @@ func _parse_vec3(raw: Variant, default_val: Vector3) -> Vector3:
 func _sanitize_node_name(raw_name: String) -> String:
 	var cleaned: String = raw_name.strip_edges().replace("/", "_").replace(":", "_").replace(".", "_").replace("@", "_")
 	return cleaned if not cleaned.is_empty() else "HydratedAsset"
+
+
+# =============================================================================
+# WP-AC30: Production Character v2 Strict Asset Hydration & Zero-Leak Teardown
+# =============================================================================
+
+func set_production_strict_character_assets(enabled: bool) -> void:
+	_production_strict_character_assets = enabled
+
+
+func is_production_strict_character_assets() -> bool:
+	return _production_strict_character_assets
+
+
+func has_formal_asset(entry_id: String, opts: Dictionary = {}) -> bool:
+	return not get_formal_asset_glb_path(entry_id, opts).is_empty()
+
+
+func get_formal_asset_glb_path(entry_id: String, opts: Dictionary = {}) -> String:
+	var clean_id: String = entry_id.strip_edges()
+	if clean_id.is_empty():
+		return ""
+	if not _manifest_loaded:
+		_catalog_manifest = load_catalog_manifest(_catalog_manifest_path)
+		_manifest_loaded = true
+	var resolved: Dictionary = _resolve_asset_paths(clean_id, opts)
+	if str(resolved.get("source", "fallback")) == "fallback":
+		return ""
+	return str(resolved.get("glb_path", "")).strip_edges()
+
+
+func hydrate_character_v2_part(
+	entry_id: String,
+	parent: Node3D = null,
+	xform: Transform3D = Transform3D.IDENTITY,
+	opts: Dictionary = {}
+) -> Dictionary:
+	var eff_opts: Dictionary = opts.duplicate(true)
+	eff_opts["character_v2_asset"] = true
+	if not eff_opts.has("collision"):
+		eff_opts["collision"] = false
+	if not eff_opts.has("forbid_temp_fallback") and not bool(eff_opts.get("allow_temp_fallback", false)):
+		eff_opts["forbid_temp_fallback"] = true
+	return hydrate_asset(entry_id, parent, xform, eff_opts)
+
+
+func release_hydrated_hierarchy(root_node: Node) -> Dictionary:
+	if root_node == null or not is_instance_valid(root_node):
+		return {"ok": true, "freed_nodes": 0, "cleared_materials": 0}
+	var freed_nodes: int = 0
+	var cleared_materials: int = 0
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == null or not is_instance_valid(cur):
+			continue
+		freed_nodes += 1
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.material_override != null:
+				mi.material_override = null
+				cleared_materials += 1
+			if mi.mesh != null:
+				var sc: int = mi.mesh.get_surface_count()
+				for s_idx: int in range(sc):
+					if mi.get_surface_override_material(s_idx) != null:
+						mi.set_surface_override_material(s_idx, null)
+						cleared_materials += 1
+				mi.mesh = null
+		for meta_key: String in ["lod_nodes", "material_summary", "eye_materials"]:
+			if cur.has_meta(meta_key):
+				cur.remove_meta(meta_key)
+		for child: Node in cur.get_children():
+			stack.append(child)
+
+	if root_node.get_parent() != null:
+		root_node.get_parent().remove_child(root_node)
+	root_node.free()
+	_released_hierarchy_count += 1
+	_released_material_count += cleared_materials
+	return {
+		"ok": true,
+		"freed_nodes": freed_nodes,
+		"cleared_materials": cleared_materials,
+	}
+
+
+func audit_subtree_for_temp_placeholders(root_node: Node) -> Dictionary:
+	var box_count: int = 0
+	var capsule_count: int = 0
+	var sphere_count: int = 0
+	var fallback_rig_count: int = 0
+	var fallback_meta_count: int = 0
+	var mesh_total: int = 0
+	var findings: Array[String] = []
+	if root_node == null or not is_instance_valid(root_node):
+		return {
+			"ok": true,
+			"clean": true,
+			"mesh_total": 0,
+			"box_mesh_count": 0,
+			"capsule_mesh_count": 0,
+			"sphere_mesh_count": 0,
+			"fallback_rig_count": 0,
+			"fallback_meta_count": 0,
+			"findings": findings,
+		}
+	var stack: Array[Node] = [root_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == null or not is_instance_valid(cur):
+			continue
+		var cname: String = cur.name
+		if cname == "FallbackVoxelRig" or cname.begins_with("FallbackVoxelRig_") or cname == "FallbackArch" or cname.begins_with("FallbackArch_"):
+			fallback_rig_count += 1
+			findings.append("fallback_rig:%s" % cname)
+		if cur.has_meta("hydrated_from") and str(cur.get_meta("hydrated_from", "")) == "fallback":
+			fallback_meta_count += 1
+			findings.append("hydrated_from_fallback:%s" % cname)
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			mesh_total += 1
+			if mi.mesh is BoxMesh:
+				box_count += 1
+				findings.append("box_mesh:%s" % cname)
+			elif mi.mesh is CapsuleMesh:
+				capsule_count += 1
+				findings.append("capsule_mesh:%s" % cname)
+			elif mi.mesh is SphereMesh:
+				sphere_count += 1
+				findings.append("sphere_mesh:%s" % cname)
+		for child: Node in cur.get_children():
+			stack.append(child)
+	var clean: bool = (
+		box_count == 0
+		and capsule_count == 0
+		and sphere_count == 0
+		and fallback_rig_count == 0
+		and fallback_meta_count == 0
+	)
+	return {
+		"ok": clean,
+		"clean": clean,
+		"mesh_total": mesh_total,
+		"box_mesh_count": box_count,
+		"capsule_mesh_count": capsule_count,
+		"sphere_mesh_count": sphere_count,
+		"fallback_rig_count": fallback_rig_count,
+		"fallback_meta_count": fallback_meta_count,
+		"findings": findings,
+	}
+
+
+func get_fallback_audit() -> Dictionary:
+	return {
+		"production_strict_character_assets": _production_strict_character_assets,
+		"fallback_count": int(_hydration_counts.get("fallback", 0)),
+		"fallback_entries": _fallback_entries_log.duplicate(),
+		"strict_rejection_count": _strict_rejections.size(),
+		"strict_rejections": _strict_rejections.duplicate(true),
+		"character_v2_hydrated_count": _character_v2_hydrated_count,
+		"released_hierarchy_count": _released_hierarchy_count,
+		"released_material_count": _released_material_count,
+		"counts": _hydration_counts.duplicate(true),
+	}

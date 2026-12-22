@@ -39,9 +39,9 @@ const jacket = {
 
 展馆选中服饰后才加载[人体试穿](../../src/avatar/WearablePreview.js)。以该件 `entry.id` 调用 `entry.buildVisual({mode:'wearable', lodLevel})`，返回的 `garmentMeta.id` 或 `itemId` 必须匹配。通过 [WearableMounts](../../src/avatar/WearableMounts.js) 校验后，展馆只展示此件与独立角色，按角色动作检查贴合。没有独立缓冲的旧陈列件保留原样并标注缺件，不借用其他衣物。只声明槽位、染色或软区仍不能试穿。普通角色保留原有 27 个挂点。需要刚性头饰的角色可在 `createPlayableAvatar` 指定 `headSockets:true`，沿用标准 `head.crown` 和 `head.face` 矩阵。头饰以指定挂点的局部米制坐标交付。
 
-[黄铜矿灯盔](../../asset-viewer.html?asset=c3_ca_garment_miner_lantern_brass_helm&pack=pack_c3_culture_commonwealth_copperanvil&spin=0) 有单件展馆适配。对照原始格网，在副本中去掉砧座、支柱和盔内木芯，保留护颈、护鼻、灯匣和盔脊。按标准人形头部拟合到 `head.crown`，分别使用 `metallic_forged` 和 `emissive_rune`。换版后应由素材包直接提供独立穿戴描述，展馆优先使用该描述。此适配不授予主游戏装备、染色或掉落，也不代表其他旧件可穿。运行 `node --test tests/turn17-viewer.test.js` 检查两档挂接、头部包围盒与盔体三角形是否相交，以及换件释放。另验正侧背面、护颈和肩部的连续动作接触，以及不同角色体型。
+[黄铜矿灯盔](../../asset-viewer.html)（查询参数 `?asset=c3_ca_garment_miner_lantern_brass_helm&pack=pack_c3_culture_commonwealth_copperanvil&spin=0`）有单件展馆适配。对照原始格网，在副本中去掉砧座、支柱和盔内木芯，保留护颈、护鼻、灯匣和盔脊。按标准人形头部拟合到 `head.crown`，分别使用 `metallic_forged` 和 `emissive_rune`。换版后应由素材包直接提供独立穿戴描述，展馆优先使用该描述。此适配不授予主游戏装备、染色或掉落，也不代表其他旧件可穿。运行 `node --test tests/turn17-viewer.test.js` 检查两档挂接、头部包围盒与盔体三角形是否相交，以及换件释放。另验正侧背面、护颈和肩部的连续动作接触，以及不同角色体型。
 
-在 [穿戴展台](../../asset-viewer.html?asset=exemplar_wearable_avatar&craft=v3&spin=0) 切换两档细节，点“陈列底座”和“移除底座”，再验举臂、蹲伏、转身、格挡和披风。样板的 `descriptors` 分列上衣、护臂、帽、披风和提灯，`setMode` 只增删底座。物品本身的获取、消耗和栏位仍交给背包与装备服务。
+在 [穿戴展台](../../asset-viewer.html)（查询参数 `?asset=exemplar_wearable_avatar&craft=v3&spin=0`）切换两档细节，点“陈列底座”和“移除底座”，再验举臂、蹲伏、转身、格挡和披风。样板的 `descriptors` 分列上衣、护臂、帽、披风和提灯，`setMode` 只增删底座。物品本身的获取、消耗和栏位仍交给背包与装备服务。
 
 [主角外观](../../src/app/PlayerPerspective.js) 按装备版本查询目录或 `game.worldPorts.wearable(itemId)`。返回上面的描述，缺适配时返回 null。角色更换装备时一次验证整套，回退时保留原模型。按 Shift+V 核对第一人称的前臂、提灯、头部遮挡与投影，切回第三人称检查图层和镜头恢复。异形怪物通过 `buildMonster(appearance)` 进入同类挂接流程，须先实现骨骼映射。
 
@@ -82,3 +82,16 @@ const jacket = {
    - **只有真正需要飘逸摆动的软布部件**（`cape`、`cloak`、`skirt`、`sash`、`scarf`、`banner`）才挂接软布求解器（`214A` XPBD / `WearableFitter` 次级摆动）。
 2. **废除粗方块头与 36 面悬浮表情贴纸（`validate_hero_head_spec`）**：
    - 可玩角色与展示主角头部必须满足 `voxel_size_m <= 0.020 m`、具备真实内凹立体眼眶（赋 `eye_cornea` ID `30`、`eyelid_skin` ID `31`、`skin_living` ID `32`）以及独立可动 `eyelid_L/R`、`brow_L/R`、`jaw` 部位，配合 `voxel_atlas.gdshader` 眼神光与眨眼驱动；展馆禁止再以粗方块人台冒充正式角色。
+
+## Wave 0-6 模块化换装 V2、Opt 1/2/3 与统一准入门禁（WP-AC07 / WP-AC31）
+
+1. **机读契约与统一数据真源**：
+   - 服装与模块化部件规则分别冻结于 [`data/asset_standards/garments.v1.json`](../../data/asset_standards/garments.v1.json)、[`data/asset_standards/components.v1.json`](../../data/asset_standards/components.v1.json)、[`data/characters/garment.schema.json`](../../data/characters/garment.schema.json)、[`data/characters/appearance.schema.json`](../../data/characters/appearance.schema.json) 与 [`data/characters/slot_mapping.json`](../../data/characters/slot_mapping.json)。
+   - `garment` 类别必须显式声明规范 `hostSlot`（`headwear_hat` / `face_accessory` / `upper_outfit` / `lower_outfit` / `footwear_shoes` / `cloak_backpiece` / `waist_ornament`），严禁隐式兜底推断；跨引擎源码严禁引入 `three` 且体素材质 ID 严格 1-based（拦截 `zero_indexed_mat_id`）。
+2. **Opt 1 / Opt 2 / Opt 3 分级装配与双端消费入口**：
+   - **Opt 1（硬壳贴身绑骨）**：贴身与硬质外衣/裤装/靴子/头盔经 [`src/avatar/HumanoidBodyCage.js`](../../src/avatar/HumanoidBodyCage.js)、[`src/avatar/CharacterAssembler.js`](../../src/avatar/CharacterAssembler.js) 与 [`godot/scripts/wearable_fitter.gd`](../../godot/scripts/wearable_fitter.gd) 直接复用 20 根人体骨骼，静姿穿透 `<= 3 mm`、袖口/领口壁厚 `>= 6 mm`。
+   - **Opt 2（分片裙摆与袍下摆）**：长袍、草原长袍与半身裙采用 `garment.lower.split` 四片摆结构（[`src/avatar/DrapeCadence.js`](../../src/avatar/DrapeCadence.js)、[`src/avatar/SteppeNomadDeel.js`](../../src/avatar/SteppeNomadDeel.js)），避免单块桶状硬壳在跨步与深蹲时穿腿。
+   - **Opt 3（XPBD 自由软布）**：披风、飘带与长垂饰通过 [`godot/scripts/xpbd_cloth_collider.gd`](../../godot/scripts/xpbd_cloth_collider.gd) 与 [`rust/seed_core/src/cloth.rs`](../../rust/seed_core/src/cloth.rs) 挂接软布求解，角色工坊预览统一在 [`src/dev/showcase/CharacterStudio.js`](../../src/dev/showcase/CharacterStudio.js) 与 [`godot/scripts/character_assembler.gd`](../../godot/scripts/character_assembler.gd) 消费。
+3. **统一自动化校验命令**：
+   - `node scripts/engineering/check-asset-standard.mjs --domain garment --json`（串联 [`character-standard-checks.mjs`](../../scripts/engineering/lib/character-standard-checks.mjs)、[`garment-shape-audit.mjs`](../../scripts/engineering/lib/garment-shape-audit.mjs) 与 [`garment-validation.mjs`](../../scripts/export/lib/garment-validation.mjs)）。
+   - `node --test tests/character-standard-checks.test.js tests/character-v2-schema.test.js tests/asset-standard-integration.test.js`。
