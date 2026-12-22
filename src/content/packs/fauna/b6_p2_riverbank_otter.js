@@ -1,5 +1,15 @@
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -187,7 +197,6 @@ export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate:
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'canid',
-  bendSign: -1,
   idle: 'prowl',
   tailLag: 0.78,
   strideHz: 2.0,
@@ -527,7 +536,7 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
     }
     mouth.dentition(draw, false);
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-2.352, 17, 27, 1.5], [2.352, 17, 27, 1.5]], PAL.furDeep);
+    __w17cSweep(draw.point, [[-2.352, 17, 27, 1.5], [2.352, 17, 27, 1.5]], PAL.furDeep);
   });
 
   // 5. SMALL ROUNDED WATER-SHEDDING EARS (`ear_L`, `ear_R`)
@@ -577,7 +586,7 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
       [lx - 4, kneeY - 2, Math.min(l.hipZ, l.kneeZ) - 4],
       [lx + 4, hipY + 4, Math.max(l.hipZ, l.kneeZ) + 4],
       (draw) => {
-        draw.rod(
+        __w17cSweep(draw.point, 
           [
             [lx, hipY + 1, l.hipZ, l.isFront ? 2.9 : 3.4],
             [lx, kneeY, l.kneeZ, 2.3],
@@ -594,7 +603,7 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
       [lx - 4, 1, Math.min(l.kneeZ, l.ankleZ) - 4],
       [lx + 4, kneeY + 3, Math.max(l.kneeZ, l.ankleZ) + 4],
       (draw) => {
-        draw.rod(
+        __w17cSweep(draw.point, 
           [
             [lx, kneeY, l.kneeZ, 2.1],
             [lx, 2, l.ankleZ, 1.9],
@@ -729,7 +738,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 96,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'wet_fur', 'glossy_eye']),
+    sharedMaterialKeys: Object.freeze(['wet_fur', 'glossy_eye']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

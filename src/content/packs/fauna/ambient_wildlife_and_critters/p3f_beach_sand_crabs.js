@@ -20,11 +20,19 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -262,7 +270,6 @@ export const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'heavy',
-  bendSign: 1,
   eyeSockets: EYE_SOCKETS,
 });
 
@@ -499,7 +506,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
     // Tall vertical ghost-crab eyestalks topped with glossy black corneas & bright sun-glints
     for (const s of [-1, 1]) {
-      rod(
+      __w16cSweep(point, 
         [
           [s * 5, 13, 12, 1.1],
           [s * 5.8, 17, 13, 1.0],
@@ -507,21 +514,36 @@ function _w8aOrig_buildVisual(ctx = {}) {
         ],
         PAL.sandWarm
       );
-      // Option B recessed eyestalk socket: clear old tip, dark backing, overhanging eyelid hood & recessed compound cornea
-      for (let x = s * 6 - 1; x <= s * 6 + 1; x++) {
-        for (let y = 19; y <= 24; y++) {
-          for (let z = 12; z <= 15; z++) clear(x, y, z);
+      // Wave-16C: Rounded terminal glossy obsidian crab eyestalk bulb (ZERO boxy square blocks)
+      for (let x = s * 6 - 2; x <= s * 6 + 2; x++) {
+        for (let y = 19; y <= 25; y++) {
+          for (let z = 11; z <= 16; z++) clear(x, y, z);
         }
       }
-      fillBox(point, s * 6 - 1, 20, 12, s * 6 + 1, 23, 12, PAL.sandDark, 1);
-      fillBox(point, s * 6 - 1, 19, 12, s * 6 + 1, 20, 15, PAL.sandWarm, 'eyelid_skin');
-      fillBox(point, s * 6 - 1, 24, 12, s * 6 + 1, 24, 15, PAL.sandWarm, 'eyelid_skin');
-      fillBox(point, s * 6 - 1, 21, 13, s * 6 + 1, 23, 14, (x, y, z) => {
-        if (z === 14 && y === 23 && x === s * 6) return PAL.eyeGlint;
-        return PAL.eyeBlack;
-      }, 'eye_cornea');
+      // Sculpted smooth tapered stalk neck socket collar
+      __w16cSweep(point, [
+        [s * 5.8, 17, 13.0, 1.05],
+        [s * 6.0, 20, 13.4, 1.15],
+        [s * 6.0, 22, 13.6, 1.05],
+      ], PAL.sandWarm);
+      // Rounded glossy obsidian compound eye dome
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dz = -1; dz <= 1; dz++) {
+            const d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 <= 2.3) {
+              const col = (dx === 0 && dy === 1 && dz === 1) ? PAL.eyeGlint : 0x09080c;
+              point(s * 6 + dx, 22 + dy, 14 + dz, col, 'eye_cornea');
+            }
+          }
+        }
+      }
+      // Compact protective sandy rim collar around base of stalk eye
+      point(s * 6, 20, 13, PAL.sandDark, 'eyelid_skin');
+      point(s * 6, 20, 14, PAL.sandWarm, 'eyelid_skin');
+      point(s * 6 - s, 21, 13, PAL.sandWarm, 'eyelid_skin');
       // Fine twitching sensory antennules
-      rod(
+      __w16cSweep(point, 
         [
           [s * 2.5, 11, 15, 0.6],
           [s * 4, 12, 18, 0.5],
@@ -567,7 +589,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     });
     mouth.dentition({ point }, false);
     for (const s of [-1, 1]) {
-      rod(
+      __w16cSweep(point, 
         [
           [s * 3, 8.8, 13.5, 1.0],
           [s * 1.8, 9.0, 16.5, 0.8],
@@ -603,8 +625,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const scale = s > 0 ? 1.18 : 0.96;
     const uLoX = s < 0 ? -21 : 8;
     const uHiX = s < 0 ? -8 : 21;
-    part(`arm_${side}_upper`, 'torso', [s * 11, 10, 6], [uLoX, 7, 3], [uHiX, 16, 16], ({ rod }) => {
-      rod(
+    part(`arm_${side}_upper`, 'torso', [s * 11, 10, 6], [uLoX, 7, 3], [uHiX, 16, 16], ({ point }) => {
+      __w16cSweep(point, 
         [
           [s * 11, 10, 6, 2.2 * scale],
           [s * 14, 10.6, 10, 2.0 * scale],
@@ -616,8 +638,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
     const lLoX = s < 0 ? -23 : 5;
     const lHiX = s < 0 ? -5 : 23;
-    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 16, 11, 13], [lLoX, 6, 10], [lHiX, 18, 25], ({ rod }) => {
-      rod(
+    part(`arm_${side}_lower`, `arm_${side}_upper`, [s * 16, 11, 13], [lLoX, 6, 10], [lHiX, 18, 25], ({ point }) => {
+      __w16cSweep(point, 
         [
           [s * 16, 11, 13, 2.3 * scale],
           [s * 14.5, 11.4, 17, 3.1 * scale],
@@ -625,7 +647,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         ],
         shadeClaw
       );
-      rod(
+      __w16cSweep(point, 
         [
           [s * 12, 12.6, 20, 1.5 * scale],
           [s * 9, 12.8, 22.5, 1.2 * scale],
@@ -633,7 +655,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         ],
         PAL.clawTip
       );
-      rod(
+      __w16cSweep(point, 
         [
           [s * 12, 10.0, 20, 1.4 * scale],
           [s * 9.2, 9.8, 22.4, 1.1 * scale],
@@ -662,8 +684,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const kneeY = 14;
     const uLo = [Math.min(hipX, kneeX) - 3, hipY - 3, Math.min(hipZ, kneeZ) - 3];
     const uHi = [Math.max(hipX, kneeX) + 3, kneeY + 3, Math.max(hipZ, kneeZ) + 3];
-    part(`${prefix}_upper`, 'torso', [hipX, hipY, hipZ], uLo, uHi, ({ rod }) => {
-      rod(
+    part(`${prefix}_upper`, 'torso', [hipX, hipY, hipZ], uLo, uHi, ({ point }) => {
+      __w16cSweep(point, 
         [
           [hipX, hipY, hipZ, 1.8],
           [Math.round((hipX + kneeX) * 0.5), kneeY, Math.round((hipZ + kneeZ) * 0.5), 1.6],
@@ -676,7 +698,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const lLo = [Math.min(kneeX, footX) - 3, 0, Math.min(kneeZ, footZ) - 3];
     const lHi = [Math.max(kneeX, footX) + 3, kneeY + 3, Math.max(kneeZ, footZ) + 3];
     part(`${prefix}_lower`, `${prefix}_upper`, [kneeX, kneeY, kneeZ], lLo, lHi, ({ point, rod }) => {
-      rod(
+      __w16cSweep(point, 
         [
           [kneeX, kneeY, kneeZ, 1.5],
           [Math.round((kneeX + footX) * 0.5), 7, Math.round((kneeZ + footZ) * 0.5), 1.3],

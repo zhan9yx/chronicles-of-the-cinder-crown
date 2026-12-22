@@ -31,11 +31,19 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -270,7 +278,6 @@ export const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(['throat_sac_croak', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'heavy',
-  bendSign: -1,
   eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'guard',
@@ -626,6 +633,13 @@ function sculptorWithHeadMat(r) {
   // 2. Torso: Broad Ribbed Newt Trunk with Exposed Bone-Spikes & Miasma Back Sacs
   add('torso', 'pelvis', [0, 17, -4], [-18, 8, -8], [18, 36, 24], ({ point, loft }) => {
     loft(BODY_PROFILE, -4, 20, shadeMiasmaNewt);
+    for (const sx of [-1, 1]) {
+      __w17cSweep(point, [
+        [sx * 5.8, 25.5, 15.0, 2.2],
+        [sx * 8.4, 23.0, 7.0, 2.7],
+        [sx * 7.2, 21.5, -1.5, 2.2],
+      ], SKIN_DARK);
+    }
     torsoToPelvisPlug.draw(loft, SKIN_DARK);
     torsoToNeckPlug.draw(loft, SKIN_DARK);
 
@@ -727,7 +741,7 @@ function sculptorWithHeadMat(r) {
   // 5. Jaw: Wide Articulated Toothy Lower Amphibian Mandible
   add('jaw', 'head', [0, 15, 35], [-9, 10, 34], [9, 17, 49], ({ point, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-3.099, 15.6, 35, 2.5], [3.099, 15.6, 35, 2.5]], mouth.meta.gum);
+    __w17cSweep(point, [[-3.099, 15.6, 35, 2.5], [3.099, 15.6, 35, 2.5]], mouth.meta.gum);
     const isOralNewtJaw = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
     loft(BODY_PROFILE, 35, 48, (x, y, z, v, u, depth) => {
       const lipZ = Math.round(MOUTH_LIP(z));

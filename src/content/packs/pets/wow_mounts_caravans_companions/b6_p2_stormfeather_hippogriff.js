@@ -25,8 +25,9 @@ import {
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
-  sculptor,
+  createAnatomicalSculptor,
   loftSocketPlug,
+  sweepTransportTube,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
@@ -308,7 +309,6 @@ export const HIPPOGRIFF_MOTION_PROFILE = Object.freeze({
   strike: 0.13,
   recovery: 0.32,
   anatomicalPreset: 'ungulate',
-  bendSign: 1,
   wingBind: 'spread',
   eyeProfile: EYE_PROFILE,
   intelligenceTier: INTELLIGENCE_TIER,
@@ -454,7 +454,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
     tongue: PAL.tongue,
   });
 
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 }, {
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
     lodStep: 2,
     oral: mouth.meta,
     limits: HIPPOGRIFF_JOINT_LIMITS,
@@ -496,7 +497,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(rigHandle);
+  const part = createAnatomicalSculptor(rigHandle);
 
   // 1. AXIAL HYBRID BODY + FITTED BRASS-TRIMMED LEATHER SADDLE + FLOWING 3-SEGMENT EQUINE TAIL
   const axialSpecs = [
@@ -531,7 +532,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [0, Math.round(pivotCy), pivot],
       [evenLo(-15), Math.max(24, yLo), zLo],
       [15, Math.min(80, yHi), zHi],
-      ({ point, loft, rod }) => {
+      ({ point, loft, sweep }) => {
         plug?.draw(loft, PAL.underCore);
         if (parent !== 'root') {
           const [cy, w, h] = HIPPOGRIFF_SECTIONS(pivot);
@@ -539,12 +540,12 @@ function _w7b_orig_buildVisual(ctx = {}) {
           const dir = isTail ? 1 : -1;
           const pZ = Math.max(-50, Math.min(44, pivot + dir * 3));
           const [pCy] = HIPPOGRIFF_SECTIONS(pZ);
-          rod(
+          sweep(
             [
-              [0, cy, pivot, hubR],
-              [0, pCy, pZ, hubR * 0.9],
+              { x: 0, y: cy, z: pivot, rx: hubR, ryTop: hubR * 0.95, ryBot: hubR * 0.95 },
+              { x: 0, y: pCy, z: pZ, rx: hubR * 0.9, ryTop: hubR * 0.85, ryBot: hubR * 0.85 },
             ],
-            isTail ? PAL.tailIndigo : PAL.underCore
+            () => (isTail ? PAL.tailIndigo : PAL.underCore)
           );
         }
 
@@ -601,12 +602,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     const point = (x, y, z, color, mat = 1) => {
       if (color != null) g.set(x - a, y - b, z - c, color, mat);
     };
-    const rod = (nodes, color, mat = 1) => {
-      g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, material: mat, stepsPerSeg: 44 },
-      );
-    };
+    // parallel-transport sculpting handled via sweepTransportTube
     const loft = (profile, from, to, colorFn, mat = 1) => {
       const z0 = Math.min(from, to);
       const z1 = Math.max(from, to);
@@ -628,7 +624,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         }
       }
     };
-    draw({ point, rod, loft, clear });
+    draw({ point, loft, clear });
   });
 }
 
@@ -685,7 +681,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     jawHinge,
     [evenLo(-9), evenLo(57), evenLo(21)],
     [9, 71, 45],
-    ({ point, loft, rod }) => {
+    ({ point, loft }) => {
       loft(HIPPOGRIFF_SECTIONS, jawHinge[2], 43, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -703,134 +699,202 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [cx, 73, 27],
       [evenLo(Math.min(cx, s * 10) - 2), evenLo(71), evenLo(16)],
       [Math.max(cx, s * 10) + 2, 82, 30],
-      ({ rod }) => {
-        rod(
+      ({ sweep, point }) => {
+        sweep(
           [
-            [cx, 73.0, 27.0, 1.8],
-            [s * 7.2, 76.8, 22.5, 1.5],
-            [s * 9.0, 79.5, 18.0, 1.0],
+            { x: cx, y: 73.0, z: 27.0, rx: 1.9, ryTop: 1.4, ryBot: 1.4 },
+            { x: s * 7.2, y: 77.2, z: 22.5, rx: 1.6, ryTop: 1.2, ryBot: 1.2 },
+            { x: s * 9.4, y: 80.5, z: 17.5, rx: 0.9, ryTop: 0.7, ryBot: 0.7 },
           ],
           (x, y, z) => (z <= 20 ? PAL.featherWhite : y >= 76 ? PAL.stormCyan : PAL.stormBlue)
         );
+        // Secondary shorter cheek-crest plume tucked beneath
+        sweep(
+          [
+            { x: cx, y: 71.5, z: 26.0, rx: 1.3, ryTop: 1.0, ryBot: 1.0 },
+            { x: s * 6.8, y: 74.2, z: 21.5, rx: 1.1, ryTop: 0.9, ryBot: 0.9 },
+            { x: s * 8.4, y: 75.8, z: 17.8, rx: 0.7, ryTop: 0.5, ryBot: 0.5 },
+          ],
+          (x, y, z) => (z <= 20 ? PAL.silverLight : PAL.stormDeep)
+        );
+        point(s * 9, 80, 17, PAL.featherWhite);
       }
     );
   }
 
-  // 5. MANDATORY 4-SEGMENT ARTICULATED STORM-BLUE & SILVER FEATHERED WINGS:
-  // wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  // 5. TRUE 4-SEGMENT CAMBERED FEATHERED WINGS (ZERO FLAT PLANKS):
+  //    Muscular humeral shoulder -> swept arched forearm -> fanned manus primaries -> tiered pinions
+  const camberFeatherSheet = (point, xA, xB, zLeadFn, zTrailFn, yCenterFn, thickFn, featherCount, colFn) => {
+    const xMin = Math.min(xA, xB);
+    const xMax = Math.max(xA, xB);
+    const span = Math.max(1, xMax - xMin);
+    for (let x = xMin; x <= xMax; x++) {
+      const t = xB < xA ? (xMax - x) / span : (x - xMin) / span;
+      const zLead = zLeadFn(t);
+      const zTrail = zTrailFn(t);
+      const chord = Math.max(2, zLead - zTrail);
+      const yMid = yCenterFn(t);
+      const maxT = thickFn(t);
+      // Individual scalloped feather trailing notches
+      const fPhase = (t * featherCount) % 1;
+      const notch = Math.sin(fPhase * Math.PI) * 2.2;
+      const zEnd = Math.round(zTrail - notch);
+      for (let z = zEnd; z <= Math.ceil(zLead); z++) {
+        const c = (zLead - z) / Math.max(1, zLead - zEnd); // 0=leading edge, 1=trailing edge
+        // Classic curved bird airfoil camber arching upward at ~30% chord
+        const camber = Math.sin(Math.pow(Math.max(0, Math.min(1, c)), 0.72) * Math.PI) * (3.2 - c * 1.1);
+        const halfThick = Math.max(0.6, maxT * Math.sin((1 - c * 0.85) * Math.PI * 0.5));
+        const yTop = Math.round(yMid + camber + halfThick * 0.55);
+        const yBot = Math.round(yMid + camber - halfThick * 0.65);
+        for (let y = yBot; y <= yTop; y++) {
+          const isTop = y === yTop;
+          const isBot = y === yBot;
+          const rib = (fPhase < 0.14 || fPhase > 0.86) && c > 0.48;
+          point(x, y, z, colFn(t, c, isTop, isBot, rib));
+        }
+      }
+    }
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const x0 = s * 11;
-    const x1 = s * 25;
-    const x2 = s * 41;
-    const x3 = s * 57;
-    const x4 = s * 71;
+    const x1 = s * 26;
+    const x2 = s * 42;
+    const x3 = s * 58;
+    const x4 = s * 73;
 
-    // Segment 1: wing shoulder (deep storm-indigo scapular coverts)
+    // Segment 1: muscular humeral shoulder with overlapping storm-indigo scapular coverts
     part(
       `wing_${side}_shoulder`,
       'torso',
       [x0, 53, 8],
-      [evenLo(Math.min(x0, x1) - 4), evenLo(47), evenLo(-6)],
-      [Math.max(x0, x1) + 4, 59, 16],
-      ({ point, rod }) => {
-        rod(
+      [evenLo(Math.min(x0, x1) - 4), evenLo(46), evenLo(-14)],
+      [Math.max(x0, x1) + 4, 67, 17],
+      ({ point, sweep }) => {
+        sweep(
           [
-            [x0, 53, 8, 3.8],
-            [x1, 54, 5, 3.3],
+            { x: x0, y: 53, z: 8, rx: 4.0, ryTop: 3.3, ryBot: 3.3 },
+            { x: s * 18, y: 56.5, z: 8, rx: 3.7, ryTop: 3.0, ryBot: 3.0 },
+            { x: x1, y: 59, z: 6.5, rx: 3.2, ryTop: 2.6, ryBot: 2.6 },
           ],
-          PAL.stormDeep
+          (x, y, z) => (y >= 56 ? PAL.stormDeep : PAL.stormBlue)
         );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -3; z <= 11; z++) {
-            point(x, 52, z, PAL.silverMid);
-            point(x, 53, z, z <= 1 ? PAL.stormCyan : PAL.stormDeep);
-            point(x, 54, z, z >= 6 ? PAL.stormDeep : PAL.stormBlue);
+        camberFeatherSheet(
+          point, x0, x1,
+          (t) => 11.5 - t * 2.5,
+          (t) => -5.5 - t * 3.0,
+          (t) => 53.0 + t * 5.2,
+          (t) => 2.5 - t * 0.4,
+          4,
+          (t, c, isTop, isBot, rib) => {
+            if (isBot && c > 0.25) return PAL.silverMid;
+            if (c < 0.24) return PAL.stormDeep;
+            if (c < 0.56) return rib ? PAL.stormDeep : PAL.stormBlue;
+            return c > 0.86 ? PAL.featherWhite : PAL.stormCyan;
           }
-        }
+        );
       }
     );
 
-    // Segment 2: wing inner (layered storm-blue & frost-silver secondary coverts)
+    // Segment 2: swept arched forearm with tiered secondary coverts & alula flare
     part(
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
-      [x1, 54, 5],
-      [evenLo(Math.min(x1, x2) - 4), evenLo(47), evenLo(-14)],
-      [Math.max(x1, x2) + 4, 59, 13],
-      ({ point, rod }) => {
-        rod(
+      [x1, 59, 6],
+      [evenLo(Math.min(x1, x2) - 4), evenLo(50), evenLo(-20)],
+      [Math.max(x1, x2) + 4, 70, 15],
+      ({ point, sweep }) => {
+        sweep(
           [
-            [x1, 54, 5, 3.1],
-            [x2, 54, 3, 2.7],
+            { x: x1, y: 59, z: 6.5, rx: 3.2, ryTop: 2.5, ryBot: 2.5 },
+            { x: s * 34, y: 62.5, z: 5.5, rx: 2.8, ryTop: 2.2, ryBot: 2.2 },
+            { x: x2, y: 64, z: 4, rx: 2.5, ryTop: 2.0, ryBot: 2.0 },
           ],
-          PAL.stormBlue
+          (x, y, z) => (z >= 4 ? PAL.stormDeep : PAL.stormBlue)
         );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -11; z <= 8; z++) {
-            let col = PAL.stormBlue;
-            if (z <= -9) col = PAL.featherWhite;
-            else if (z <= -5) col = PAL.silverLight;
-            else if (z <= -1) col = PAL.stormCyan;
-            else if (z >= 4) col = PAL.stormDeep;
-            point(x, 52, z, PAL.silverMid);
-            point(x, 53, z, col);
-            point(x, 54, z, col);
+        camberFeatherSheet(
+          point, x1, x2,
+          (t) => 9.0 - t * 2.2,
+          (t) => -11.5 - t * 3.2,
+          (t) => 58.2 + t * 4.5,
+          (t) => 2.1 - t * 0.4,
+          5,
+          (t, c, isTop, isBot, rib) => {
+            if (isBot && c > 0.28) return rib ? PAL.stormBlue : PAL.silverLight;
+            if (c < 0.22) return PAL.stormDeep;
+            if (c < 0.50) return PAL.stormBlue;
+            if (c < 0.74) return rib ? PAL.stormBlue : PAL.stormCyan;
+            return c > 0.88 ? PAL.featherWhite : PAL.silverLight;
           }
-        }
+        );
       }
     );
 
-    // Segment 3: wing wrist (broad storm-cyan & silver flight feathers)
+    // Segment 3: angled manus wrist with long swept storm-blue & frost-silver primaries
     part(
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
-      [x2, 54, 3],
-      [evenLo(Math.min(x2, x3) - 4), evenLo(47), evenLo(-16)],
-      [Math.max(x2, x3) + 4, 58, 10],
-      ({ point, rod }) => {
-        rod(
+      [x2, 64, 4],
+      [evenLo(Math.min(x2, x3) - 4), evenLo(51), evenLo(-22)],
+      [Math.max(x2, x3) + 4, 72, 12],
+      ({ point, sweep }) => {
+        sweep(
           [
-            [x2, 54, 3, 2.5],
-            [x3, 54, 0, 2.1],
+            { x: x2, y: 64, z: 4, rx: 2.5, ryTop: 1.9, ryBot: 1.9 },
+            { x: s * 50, y: 62.8, z: 2, rx: 2.1, ryTop: 1.6, ryBot: 1.6 },
+            { x: x3, y: 60.5, z: 0, rx: 1.8, ryTop: 1.4, ryBot: 1.4 },
           ],
           PAL.stormDeep
         );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const zMin = Math.round(-13 + t * 3);
-          for (let z = zMin; z <= 5; z++) {
-            const col = z <= zMin + 2 ? PAL.featherWhite : z <= -4 ? PAL.silverLight : PAL.stormBlue;
-            point(x, 53, z, PAL.silverMid);
-            point(x, 54, z, col);
+        camberFeatherSheet(
+          point, x2, x3,
+          (t) => 6.8 - t * 3.8,
+          (t) => -15.5 + t * 2.2,
+          (t) => 62.2 - t * 3.8,
+          (t) => 1.7 - t * 0.4,
+          5,
+          (t, c, isTop, isBot, rib) => {
+            if (isBot) return rib ? PAL.roanDark : PAL.silverMid;
+            if (c < 0.20) return PAL.stormDeep;
+            if (c < 0.55) return rib ? PAL.stormDeep : PAL.stormCyan;
+            return c > 0.84 ? PAL.featherWhite : PAL.silverLight;
           }
-        }
+        );
       }
     );
 
-    // Segment 4: wing tip (tapering storm-indigo & silver primary pinions)
+    // Segment 4: dramatic fanned outer primary pinions curving back and down
     part(
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
-      [x3, 54, 0],
-      [evenLo(Math.min(x3, x4) - 3), evenLo(48), evenLo(-13)],
-      [Math.max(x3, x4) + 3, 57, 6],
-      ({ point, rod }) => {
-        rod(
+      [x3, 60, 0],
+      [evenLo(Math.min(x3, x4) - 3), evenLo(48), evenLo(-19)],
+      [Math.max(x3, x4) + 3, 68, 8],
+      ({ point, sweep }) => {
+        sweep(
           [
-            [x3, 54, 0, 1.9],
-            [x4, 54, -4, 1.1],
+            { x: x3, y: 60.5, z: 0, rx: 1.8, ryTop: 1.4, ryBot: 1.4 },
+            { x: s * 65, y: 57.5, z: -2.5, rx: 1.4, ryTop: 1.1, ryBot: 1.1 },
+            { x: x4, y: 54.0, z: -5.5, rx: 0.9, ryTop: 0.8, ryBot: 0.8 },
           ],
           PAL.stormDeep
         );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-10 + t * 4);
-          for (let z = zMin; z <= 2; z++) {
-            const col = z <= zMin + 1 ? PAL.featherWhite : t > 0.6 ? PAL.stormDeep : PAL.stormCyan;
-            point(x, 53, z, PAL.stormDeep);
-            point(x, 54, z, col);
-          }
+        // Sculpted individual splayed primary pinion blades
+        for (let k = 0; k < 5; k++) {
+          const u = k / 4;
+          const bx = x3 + s * (1 + u * 11);
+          const by = 60.0 - u * 5.2;
+          const bz = -u * 3.8;
+          const lenZ = 14 - u * 4.5;
+          sweep(
+            [
+              { x: bx, y: by, z: bz, rx: 1.15, ryTop: 0.8, ryBot: 0.8 },
+              { x: bx + s * 3.2, y: by - 1.2, z: bz - lenZ * 0.55, rx: 0.95, ryTop: 0.65, ryBot: 0.65 },
+              { x: bx + s * 5.6, y: by - 2.6, z: bz - lenZ, rx: 0.55, ryTop: 0.45, ryBot: 0.45 },
+            ],
+            (x, y, z) => (z <= bz - lenZ + 3 ? PAL.featherWhite : k % 2 === 0 ? PAL.stormDeep : PAL.stormCyan)
+          );
         }
       }
     );
@@ -849,15 +913,12 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [sx, 41, z],
       [evenLo(sx - 5), evenLo(21), evenLo(z - 5)],
       [sx + 5, 47, z + 6],
-      ({ rod }) => {
-        rod(
-          [
-            [sx, 43, z, 3.8],
-            [sx, 32, z, 3.1],
-            [sx, 23, kneeZ, 2.4],
-          ],
-          (x, y) => (y >= 28 ? PAL.stormBlue : PAL.silverLight)
-        );
+      ({ sweep }) => {
+        sweep([
+            { x: sx, y: 43, z: z, rx: 3.8, ryTop: 3.8, ryBot: 3.8 },
+            { x: sx, y: 32, z: z, rx: 3.1, ryTop: 3.1, ryBot: 3.1 },
+            { x: sx, y: 23, z: kneeZ, rx: 2.4, ryTop: 2.4, ryBot: 2.4 },
+          ], (x, y) => (y >= 28 ? PAL.stormBlue : PAL.silverLight));
       }
     );
 
@@ -867,15 +928,12 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [sx, 23, kneeZ],
       [evenLo(sx - 4), evenLo(4), evenLo(kneeZ - 4)],
       [sx + 4, 26, talonZ + 4],
-      ({ rod }) => {
-        rod(
-          [
-            [sx, 24, kneeZ, 2.3],
-            [sx, 13, talonZ - 1, 2.0],
-            [sx, 5, talonZ, 1.9],
-          ],
-          (x, y) => (y >= 17 ? PAL.silverLight : PAL.talonGold)
-        );
+      ({ sweep }) => {
+        sweep([
+            { x: sx, y: 24, z: kneeZ, rx: 2.3, ryTop: 2.3, ryBot: 2.3 },
+            { x: sx, y: 13, z: talonZ - 1, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+            { x: sx, y: 5, z: talonZ, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+          ], (x, y) => (y >= 17 ? PAL.silverLight : PAL.talonGold));
       }
     );
 
@@ -886,14 +944,11 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [sx, 5, talonZ],
       [evenLo(sx - 5), 0, evenLo(talonZ - 5)],
       [sx + 5, 7, talonZ + 8],
-      ({ point, rod }) => {
-        rod(
-          [
-            [sx, 5, talonZ, 1.9],
-            [sx, 1, talonZ, 2.0],
-          ],
-          PAL.talonShadow
-        );
+      ({ point, sweep }) => {
+        sweep([
+            { x: sx, y: 5, z: talonZ, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+            { x: sx, y: 1, z: talonZ, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+          ], () => (PAL.talonShadow));
         // Center forward toe & rear hallux talon
         for (let dz = -4; dz <= 6; dz++) {
           const isClaw = dz <= -3 || dz >= 5;
@@ -928,15 +983,12 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [sx, 41, z],
       [evenLo(sx - 5), evenLo(21), evenLo(hockZ - 4)],
       [sx + 5, 48, z + 6],
-      ({ rod }) => {
-        rod(
-          [
-            [sx, 44, z, 4.2],
-            [sx, 33, z - 1, 3.3],
-            [sx, 23, hockZ, 2.5],
-          ],
-          (x, y) => (y >= 32 ? PAL.roanSilver : PAL.roanSlate)
-        );
+      ({ sweep }) => {
+        sweep([
+            { x: sx, y: 44, z: z, rx: 4.2, ryTop: 4.2, ryBot: 4.2 },
+            { x: sx, y: 33, z: z - 1, rx: 3.3, ryTop: 3.3, ryBot: 3.3 },
+            { x: sx, y: 23, z: hockZ, rx: 2.5, ryTop: 2.5, ryBot: 2.5 },
+          ], (x, y) => (y >= 32 ? PAL.roanSilver : PAL.roanSlate));
       }
     );
 
@@ -946,15 +998,12 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [sx, 23, hockZ],
       [evenLo(sx - 4), evenLo(4), evenLo(hockZ - 4)],
       [sx + 4, 26, hoofZ + 4],
-      ({ rod }) => {
-        rod(
-          [
-            [sx, 24, hockZ, 2.4],
-            [sx, 13, hoofZ, 2.0],
-            [sx, 5, hoofZ, 2.0],
-          ],
-          PAL.roanDark
-        );
+      ({ sweep }) => {
+        sweep([
+            { x: sx, y: 24, z: hockZ, rx: 2.4, ryTop: 2.4, ryBot: 2.4 },
+            { x: sx, y: 13, z: hoofZ, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+            { x: sx, y: 5, z: hoofZ, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+          ], () => (PAL.roanDark));
       }
     );
 
@@ -965,14 +1014,11 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [sx, 5, hoofZ],
       [evenLo(sx - 4), 0, evenLo(hoofZ - 4)],
       [sx + 4, 7, hoofZ + 5],
-      ({ point, rod }) => {
-        rod(
-          [
-            [sx, 5, hoofZ, 2.0],
-            [sx, 2, hoofZ, 2.1],
-          ],
-          (x, y) => (y >= 4 ? PAL.roanDark : PAL.hoofDark)
-        );
+      ({ point, sweep }) => {
+        sweep([
+            { x: sx, y: 5, z: hoofZ, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+            { x: sx, y: 2, z: hoofZ, rx: 2.1, ryTop: 2.1, ryBot: 2.1 },
+          ], (x, y) => (y >= 4 ? PAL.roanDark : PAL.hoofDark));
         for (let dz = -2; dz <= 3; dz++) {
           for (let dx = -2; dx <= 2; dx++) {
             point(sx + dx, 0, hoofZ + dz, Math.abs(dx) === 2 || dz === 3 ? PAL.hoofIron : PAL.hoofDark);

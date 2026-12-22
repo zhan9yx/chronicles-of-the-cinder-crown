@@ -19,7 +19,7 @@ import {
 const GREAVE_ID = 'c3_it_garment_ironthorn_brigandine_greaves';
 const RES_M = 0.01;
 const L3_OFF = 0.04;
-const G_MATS = Object.freeze(['forged_metal', 'leather', 'brass']);
+const G_MATS = Object.freeze(['forged_metal', 'leather']);
 const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
@@ -74,28 +74,28 @@ export function build(options = {}) {
   const lod = o.lod === 1 ? 1 : 0;
   const pal = greaveColors(o);
 
-  const g = new VoxelCraftGrid(48, 52, 28, { voxelSizeMeters: RES_M, materialKeys: G_MATS });
+  const g = new VoxelCraftGrid(60, 52, 36, { voxelSizeMeters: RES_M, materialKeys: G_MATS });
   const cIron = makeScaledPaint('metal', pal.v.iron, RES_M, { blendBase: 0.28 });
   const cIronDk = makeScaledPaint('metal', pal.v.ironDk, RES_M, { blendBase: 0.34 });
   const cHide = makeScaledPaint('timber', pal.v.leather, RES_M, { blendBase: 0.44 });
-  const cRivet = makeScaledPaint('metal', pal.v.rivet, RES_M, { blendBase: 0.25 });
 
-  const cz = 14;
+  const cz = 18;
   const draw = (x, y, z, col, m) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 46 && iy >= 2 && iy < 50 && iz >= 2 && iz < 26) g.set(ix, iy, iz, col, m);
+    if (ix >= 1 && ix < 59 && iy >= 2 && iy < 50 && iz >= 1 && iz < 35) g.set(ix, iy, iz, col, m);
   };
 
-  // Paired balanced L/R greaves hugging shin radially outside L3 band (0.04m)
+  // Wave-17C P0 Fix: Re-fitted L/R brigandine greave shells clearing BodyCage 0.88/1.00/1.14
+  // with separated knee poleyns (cx = 30 +/- 14.0 -> 3-voxel center gap, compCount === 2).
   for (const sgn of [-1, 1]) {
-    const cx = 24 + sgn * 11.2;
+    const cx = 30 + sgn * 14.0;
     for (let y = 6; y <= 44; y += 1) {
       const f = (44 - y) / 38;
       const isKnee = y >= 34;
-      const rx = (isKnee ? 7.8 + Math.sin(((y - 34) / 10) * Math.PI) * 1.4 : 7.4 - f * 1.8);
-      const rz = (isKnee ? 8.0 + Math.sin(((y - 34) / 10) * Math.PI) * 1.6 : 7.6 - f * 1.9);
+      const rx = (isKnee ? 11.4 + Math.sin(((y - 34) / 10) * Math.PI) * 1.5 : 10.6 - f * 1.4);
+      const rz = (isKnee ? 12.2 + Math.sin(((y - 34) / 10) * Math.PI) * 1.6 : 11.2 - f * 1.4);
 
       for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
         for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
@@ -108,10 +108,8 @@ export function build(options = {}) {
           const isFrontPlate = dz >= -1.0;
           const isStrap = !isFrontPlate && (y === 14 || y === 26 || y === 36);
           const isFlute = isFrontPlate && !isKnee && Math.abs(dx) === 2;
-          const isRivet = isFrontPlate && (y % 7 === 0) && (Math.abs(dx) === 4 || (isKnee && Math.abs(dx) === 0));
           if (!isFrontPlate && !isStrap) continue;
 
-          if (isRivet) draw(x, y, z + 1, cRivet(x, y, z), 3);
           draw(x, y, z, isStrap ? cHide(x, y, z) : (isFlute ? cIronDk(x, y, z) : cIron(x, y, z)), isStrap ? 2 : 1);
         }
       }

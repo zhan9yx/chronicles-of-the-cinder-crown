@@ -27,7 +27,7 @@ import {
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, createAnatomicalSculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -249,7 +249,6 @@ const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
 
 export const MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'canid',
-  bendSign: -1,
   attackStyle: 'raptor_talon_dive',
   intelligenceTier: 'Medium',
   eyeProfile: EYE_PROFILE,
@@ -539,18 +538,29 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const part = sculptor(kernel);
+  const part = createAnatomicalSculptor(kernel);
   const partMat = (name, parent, pivot, lo, hi, draw) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
-      const rod = (nodes, color) =>
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color, stepsPerSeg: 44 },
+      const sweep = (pts, colFn, opts) => {
+        const localPts = pts.map((p) => ({
+          x: p.x - a,
+          y: p.y - b,
+          z: p.z - c,
+          rx: p.rx ?? p.r ?? 1.5,
+          ryTop: p.ryTop ?? p.r ?? 1.5,
+          ryBot: p.ryBot ?? p.r ?? 1.5,
+        }));
+        sweepTransportTube(
+          (lx, ly, lz, col) => point(Math.round(lx + a), Math.round(ly + b), Math.round(lz + c), col),
+          localPts,
+          (lx, ly, lz) => (typeof colFn === 'function' ? colFn(lx + a, ly + b, lz + c) : colFn),
+          opts ?? { stepsPerSeg: 24 },
         );
-      draw({ point, rod });
+      };
+      draw({ point, sweep });
     });
   };
 
@@ -595,79 +605,121 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
     }
   });
 
-  // 3. SOLID 3-VOXEL-THICK 3-FOLD DORSAL WINGS TUCKED ALONG -Z (`wing_{L,R}_{shoulder,mid,tip}`)
+  // 3. CAMBERED OVERLAPPING FEATHERED FOLDED WINGS (W16B anatomical sculpt)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const xInner = s < 0 ? -12 : 9;
-    const xOuter = s < 0 ? -9 : 12;
-    const paintWingSlice = (draw, zStart, zEnd) => {
+    const paintCamberedWingSegment = (draw, zStart, zEnd, featherMode) => {
       for (let z = zStart; z <= zEnd; z++) {
-        const t = (9 - z) / 32; // 0 at shoulder, 1 at rear primary tip
-        const yBot = Math.round(37 + t * 5);
-        const yTop = Math.round(48 + Math.sin(t * Math.PI) * 3 - t * 4);
-        const xShift = Math.round(s * (t < 0.4 ? 0 : -1));
-        const x0 = Math.min(xInner + xShift, xOuter + xShift);
-        const x1 = Math.max(xInner + xShift, xOuter + xShift);
-        fillBox(draw, x0, yBot, z, x1, yTop, z, (x, y, zz) => {
-          // Layered wing coverts (top), cream feather bar (mid), dark primary flights (rear/bottom)
-          if (zz <= -11 || y <= yBot + 1) return wingTip(x, y, zz);
-          if ((isCrested || isVeteran) && y === yTop - 1 && zz >= -8 && zz <= 4) return headPlume(x, y, zz);
-          if ((zz + y) % 5 === 0) return wingTip(x, y, zz);
-          return wingMid(x, y, zz);
-        });
+        const t = Math.max(0, Math.min(1, (10 - z) / 36)); // 0 at shoulder, 1 at primary tips
+        const arch = Math.sin(t * Math.PI);
+        const yBot = Math.round(36.5 + t * 5.2 - (t > 0.72 ? (t - 0.72) * 6 : 0));
+        const yTop = Math.round(47.5 + arch * 5.8 - t * 3.8);
+        const span = Math.max(1, yTop - yBot);
+        for (let y = yBot; y <= yTop; y++) {
+          const v = (y - yBot) / span; // 0 bottom edge, 1 leading crest
+          const camber = Math.sin(v * Math.PI) * (1.8 + arch * 1.4);
+          const xBase = 8.6 + (1 - t) * 1.6 + arch * 1.2;
+          const xInner = Math.round(s * (xBase - 0.8));
+          const xOuter = Math.round(s * (xBase + 1.8 + camber));
+          const loX = Math.min(xInner, xOuter);
+          const hiX = Math.max(xInner, xOuter);
+          // Scalloped feather trailing edge
+          const featherRow = Math.floor((y - yBot) / 2.2);
+          const tipScallop = (featherRow % 2 === 0 ? 0 : 1);
+          if (featherMode === 'tip' && z <= -22 + tipScallop && v < 0.35) continue;
+          for (let x = loX; x <= hiX; x++) {
+            const isOuter = (s > 0 && x === hiX) || (s < 0 && x === loX);
+            const ridge = isOuter && ((z + featherRow * 2) % 4 === 0);
+            let col;
+            if (z <= -13 || y <= yBot + 1) col = wingTip(x, y, z);
+            else if (v >= 0.72 && (isCrested || isVeteran)) col = headPlume(x, y, z);
+            else if (v >= 0.62 && isOuter && (z % 3 === 0)) col = headPlume(x, y, z);
+            else if (ridge) col = wingTip(x, y, z);
+            else col = wingMid(x, y, z);
+            draw.point(x, y, z, col);
+          }
+        }
+      }
+      // Sculpted rounded wing-bow leading edge sweep
+      if (featherMode === 'shoulder') {
+        draw.sweep(
+          [
+            { x: s * 10.2, y: 46.5, z: 9.5, rx: 2.3, ryTop: 2.4, ryBot: 2.0 },
+            { x: s * 11.8, y: 50.8, z: 3.5, rx: 2.1, ryTop: 2.1, ryBot: 1.8 },
+            { x: s * 12.2, y: 52.8, z: -2.5, rx: 1.8, ryTop: 1.8, ryBot: 1.6 },
+          ],
+          (x, y, z) => (y >= 50 ? headPlume(x, y, z) : wingMid(x, y, z)),
+        );
+      } else if (featherMode === 'mid') {
+        draw.sweep(
+          [
+            { x: s * 12.2, y: 52.6, z: -1.5, rx: 1.8, ryTop: 1.8, ryBot: 1.5 },
+            { x: s * 11.8, y: 51.4, z: -8.0, rx: 1.6, ryTop: 1.6, ryBot: 1.3 },
+            { x: s * 11.2, y: 49.4, z: -13.5, rx: 1.4, ryTop: 1.4, ryBot: 1.2 },
+          ],
+          (x, y, z) => (y >= 51 ? headPlume(x, y, z) : wingMid(x, y, z)),
+        );
+      } else {
+        // Individual fanned primary flight feather pinions at wing tip
+        for (const [y0, z0, y1, z1, r] of [
+          [49.0, -11.5, 47.2, -25.5, 1.35],
+          [46.0, -11.0, 43.8, -26.0, 1.3],
+          [42.8, -11.0, 40.4, -24.2, 1.2],
+          [39.8, -11.0, 38.0, -21.5, 1.1],
+        ]) {
+          draw.sweep(
+            [
+              { x: s * 10.6, y: y0, z: z0, rx: r, ryTop: r, ryBot: r * 0.9 },
+              { x: s * 10.0, y: (y0 + y1) * 0.5, z: (z0 + z1) * 0.5, rx: r * 0.95, ryTop: r * 0.9, ryBot: r * 0.85 },
+              { x: s * 9.0, y: y1, z: z1, rx: r * 0.72, ryTop: r * 0.7, ryBot: r * 0.65 },
+            ],
+            (x, y, z) => (z <= z1 + 5 ? wingTip(x, y, z) : wingMid(x, y, z)),
+          );
+        }
       }
     };
-    part(`wing_${side}_shoulder`, 'torso', [s * 10, 42, 8], [s < 0 ? -14 : 8, 35, -4], [s < 0 ? -8 : 14, 52, 12], (draw) => {
-      paintWingSlice(draw, -2, 9);
+    part(`wing_${side}_shoulder`, 'torso', [s * 10, 42, 8], [s < 0 ? -16 : 7, 34, -5], [s < 0 ? -7 : 16, 56, 13], (draw) => {
+      paintCamberedWingSegment(draw, -2, 10, 'shoulder');
     });
-    part(`wing_${side}_mid`, `wing_${side}_shoulder`, [s * 10, 44, -1], [s < 0 ? -14 : 7, 36, -15], [s < 0 ? -7 : 14, 52, 3], (draw) => {
-      paintWingSlice(draw, -13, 2);
+    part(`wing_${side}_mid`, `wing_${side}_shoulder`, [s * 10, 44, -1], [s < 0 ? -16 : 7, 35, -16], [s < 0 ? -7 : 16, 56, 3], (draw) => {
+      paintCamberedWingSegment(draw, -13, 2, 'mid');
     });
-    part(`wing_${side}_tip`, `wing_${side}_mid`, [s * 9, 44, -11], [s < 0 ? -13 : 6, 38, -26], [s < 0 ? -6 : 13, 51, -7], (draw) => {
-      paintWingSlice(draw, -23, -8);
+    part(`wing_${side}_tip`, `wing_${side}_mid`, [s * 9, 44, -11], [s < 0 ? -15 : 6, 36, -28], [s < 0 ? -6 : 15, 53, -7], (draw) => {
+      paintCamberedWingSegment(draw, -24, -8, 'tip');
     });
   }
 
   // 4. NECK_0 ([0, 42, 19]): Proud arched feathered eagle neck
   part('neck_0', 'torso', [0, 42, 19], [-7, 39, 14], [7, 54, 27], (draw) => {
-    draw.rod(
-      [
-        [0, 42.0, 19.0, 6.2],
-        [0, 47.0, 21.5, 5.4],
-        [0, 51.5, 23.0, 4.7],
-      ],
-      (x, y, z) => (y >= 46 || z >= 22 ? headPlume(x, y, z) : wingMid(x, y, z)),
-    );
+    draw.sweep([
+        { x: 0, y: 42.0, z: 19.0, rx: 6.2, ryTop: 6.2, ryBot: 6.2 },
+        { x: 0, y: 47.0, z: 21.5, rx: 5.4, ryTop: 5.4, ryBot: 5.4 },
+        { x: 0, y: 51.5, z: 23.0, rx: 4.7, ryTop: 4.7, ryBot: 4.7 },
+      ], (x, y, z) => (y >= 46 || z >= 22 ? headPlume(x, y, z) : wingMid(x, y, z)));
   });
 
   // 5. HEAD ([0, 52, 23]): Fierce eagle head, amber eyes, swept plumage, feathered ear-tufts & hooked golden beak
   partMat('head', 'neck_0', [0, 52, 23], [-11, 48, 16], [11, 63, 38], (draw) => {
-    draw.rod(
-      [
-        [0, 52.5, 23.0, 4.8],
-        [0, 55.0, 24.5, 5.2],
-        [0, 56.5, 26.5, 4.2],
-      ],
-      (x, y, z) => (y >= 57 && z <= 25 ? wingMid(x, y, z) : headPlume(x, y, z)),
-    );
+    draw.sweep([
+        { x: 0, y: 52.5, z: 23.0, rx: 4.8, ryTop: 4.8, ryBot: 4.8 },
+        { x: 0, y: 55.0, z: 24.5, rx: 5.2, ryTop: 5.2, ryBot: 5.2 },
+        { x: 0, y: 56.5, z: 26.5, rx: 4.2, ryTop: 4.2, ryBot: 4.2 },
+      ], (x, y, z) => (y >= 57 && z <= 25 ? wingMid(x, y, z) : headPlume(x, y, z)));
 
     // Swept crown crest feathers (accentuated on crested_plume)
     const crestBack = isCrested ? 18 : 20;
-    fillBox(draw, -2, 58, crestBack, 2, isCrested ? 61 : 59, 25, (x, y, z) =>
+    fillBox(draw, -2, 55, crestBack, 2, isCrested ? 59 : 58, 25, (x, y, z) =>
       (y >= 60 ? headPlume(x, y, z) : wingMid(x, y, z)),
     );
 
     // Feathered raptor ear-tufts sculpted directly on head (strictly mirrored L = -X, R = +X)
     const tuftLen = (isCrested || isVeteran) ? 9.5 : 8.0;
     for (const s of [-1, 1]) {
-      draw.rod(
-        [
-          [s * 4.5, 56.5, 23.0, 1.3],
-          [s * 6.5, 58.2, 20.5, 1.0],
-          [s * tuftLen, 59.8, 18.0, 0.8],
-        ],
-        (x, y, z) => (z <= 19 ? wingTip(x, y, z) : wingMid(x, y, z)),
-      );
+      draw.sweep([
+          { x: s * 4.5, y: 56.5, z: 23.0, rx: 1.3, ryTop: 1.3, ryBot: 1.3 },
+          { x: s * 6.5, y: 58.2, z: 20.5, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+          { x: s * tuftLen, y: 59.8, z: 18.0, rx: 0.8, ryTop: 0.8, ryBot: 0.8 },
+        ], (x, y, z) => (z <= 19 ? wingTip(x, y, z) : wingMid(x, y, z)));
     }
 
     // Option B recessed raptor eyes: dark backing inward, 1-voxel feathered brow overhang,
@@ -704,36 +756,27 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
 
   // 7. ARTICULATED 3-SEGMENT LION TAIL WITH DARK TUFTED BRUSH (`tail_0..tail_2`)
   part('tail_0', 'pelvis', [0, 35, -22], [-4, 29, -34], [4, 39, -20], (draw) => {
-    draw.rod(
-      [
-        [0, 35.0, -22.0, 2.6],
-        [0, 33.5, -27.5, 2.2],
-        [0, 32.0, -32.5, 2.0],
-      ],
-      bodyFur,
-    );
+    draw.sweep([
+        { x: 0, y: 35.0, z: -22.0, rx: 2.6, ryTop: 2.6, ryBot: 2.6 },
+        { x: 0, y: 33.5, z: -27.5, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+        { x: 0, y: 32.0, z: -32.5, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+      ], bodyFur);
   });
 
   part('tail_1', 'tail_0', [0, 32, -32], [-4, 25, -43], [4, 35, -30], (draw) => {
-    draw.rod(
-      [
-        [0, 32.0, -32.0, 1.9],
-        [0, 30.2, -37.0, 1.7],
-        [0, 29.0, -41.5, 1.6],
-      ],
-      bodyFur,
-    );
+    draw.sweep([
+        { x: 0, y: 32.0, z: -32.0, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+        { x: 0, y: 30.2, z: -37.0, rx: 1.7, ryTop: 1.7, ryBot: 1.7 },
+        { x: 0, y: 29.0, z: -41.5, rx: 1.6, ryTop: 1.6, ryBot: 1.6 },
+      ], bodyFur);
   });
 
   part('tail_2', 'tail_1', [0, 29, -41], [-5, 24, -52], [5, 34, -39], (draw) => {
-    draw.rod(
-      [
-        [0, 29.0, -41.0, 1.6],
-        [0, 28.5, -45.5, isVeteran ? 3.2 : 2.8],
-        [0, 29.5, -49.5, 1.8],
-      ],
-      wingTip,
-    );
+    draw.sweep([
+        { x: 0, y: 29.0, z: -41.0, rx: 1.6, ryTop: 1.6, ryBot: 1.6 },
+        { x: 0, y: 28.5, z: -45.5, rx: isVeteran ? 3.2 : 2.8, ryTop: isVeteran ? 3.2 : 2.8, ryBot: isVeteran ? 3.2 : 2.8 },
+        { x: 0, y: 29.5, z: -49.5, rx: 1.8, ryTop: 1.8, ryBot: 1.8 },
+      ], wingTip);
   });
 
   // 8. FRONT EAGLE LEGS & SPLAYED RAPTOR TALONS FLUSH AT y = 0 (`L = -X, R = +X`)
@@ -749,15 +792,12 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
       [Math.floor(Math.min(shIn, fx) - 5), 15, 8],
       [Math.ceil(Math.max(shIn, fx) + 5), 39, 18],
       (draw) => {
-        draw.rod(
-          [
-            [shIn, 34.0, 13.0, 3.6],
-            [fx, 32.5, 13.0, 3.9],
-            [fx, 25.0, 13.5, 3.2],
-            [fx, 16.5, 13.0, 2.7],
-          ],
-          (x, y, z) => (y >= 22 ? wingMid(x, y, z) : headPlume(x, y, z)),
-        );
+        draw.sweep([
+            { x: shIn, y: 34.0, z: 13.0, rx: 3.6, ryTop: 3.6, ryBot: 3.6 },
+            { x: fx, y: 32.5, z: 13.0, rx: 3.9, ryTop: 3.9, ryBot: 3.9 },
+            { x: fx, y: 25.0, z: 13.5, rx: 3.2, ryTop: 3.2, ryBot: 3.2 },
+            { x: fx, y: 16.5, z: 13.0, rx: 2.7, ryTop: 2.7, ryBot: 2.7 },
+          ], (x, y, z) => (y >= 22 ? wingMid(x, y, z) : headPlume(x, y, z)));
       },
     );
 
@@ -768,15 +808,12 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
       [Math.floor(fx - 5), 0, 9],
       [Math.ceil(fx + 5), 23, 23],
       (draw) => {
-        draw.rod(
-          [
-            [fx, 20.5, 13.0, 2.6],
-            [fx, 18.0, 13.0, 2.4],
-            [fx, 11.5, 13.5, 2.1],
-            [fx, 4.0, 14.0, 2.0],
-          ],
-          beakGold,
-        );
+        draw.sweep([
+            { x: fx, y: 20.5, z: 13.0, rx: 2.6, ryTop: 2.6, ryBot: 2.6 },
+            { x: fx, y: 18.0, z: 13.0, rx: 2.4, ryTop: 2.4, ryBot: 2.4 },
+            { x: fx, y: 11.5, z: 13.5, rx: 2.1, ryTop: 2.1, ryBot: 2.1 },
+            { x: fx, y: 4.0, z: 14.0, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+          ], beakGold);
         // Splayed golden-scaled eagle talons grounded flat at y = 0 (2-vox thick sole for LOD1)
         const ix = Math.round(fx);
         fillBox(draw, ix - 2, 0, 12, ix + 2, 6, 16, beakGold);
@@ -802,15 +839,12 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
       [Math.floor(Math.min(hipIn, hx) - 5), 15, -20],
       [Math.ceil(Math.max(hipIn, hx) + 5), 39, -8],
       (draw) => {
-        draw.rod(
-          [
-            [hipIn, 34.0, -14.0, 3.8],
-            [hx, 32.5, -14.0, 4.2],
-            [hx, 25.0, -13.0, 3.4],
-            [hx, 16.5, -15.5, 2.8],
-          ],
-          bodyFur,
-        );
+        draw.sweep([
+            { x: hipIn, y: 34.0, z: -14.0, rx: 3.8, ryTop: 3.8, ryBot: 3.8 },
+            { x: hx, y: 32.5, z: -14.0, rx: 4.2, ryTop: 4.2, ryBot: 4.2 },
+            { x: hx, y: 25.0, z: -13.0, rx: 3.4, ryTop: 3.4, ryBot: 3.4 },
+            { x: hx, y: 16.5, z: -15.5, rx: 2.8, ryTop: 2.8, ryBot: 2.8 },
+          ], bodyFur);
       },
     );
 
@@ -821,15 +855,12 @@ export function buildGriffinBaseRig(id = ASSET_ID, ctx = {}) {
       [Math.floor(hx - 4), 0, -20],
       [Math.ceil(hx + 4), 23, -8],
       (draw) => {
-        draw.rod(
-          [
-            [hx, 20.5, -15.5, 2.8],
-            [hx, 18.0, -15.5, 2.7],
-            [hx, 11.5, -16.5, 2.3],
-            [hx, 4.0, -15.0, 2.2],
-          ],
-          bodyFur,
-        );
+        draw.sweep([
+            { x: hx, y: 20.5, z: -15.5, rx: 2.8, ryTop: 2.8, ryBot: 2.8 },
+            { x: hx, y: 18.0, z: -15.5, rx: 2.7, ryTop: 2.7, ryBot: 2.7 },
+            { x: hx, y: 11.5, z: -16.5, rx: 2.3, ryTop: 2.3, ryBot: 2.3 },
+            { x: hx, y: 4.0, z: -15.0, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+          ], bodyFur);
         // Padded lion hind paw grounded flat at y = 0 (2-vox thick sole for LOD1 stability)
         const ix = Math.round(hx);
         fillBox(draw, ix - 2, 2, -17, ix + 2, 6, -12, bodyFur);
@@ -979,7 +1010,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 48000,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel']),
+    sharedMaterialKeys: Object.freeze(['feather_plumage', 'lion_fur', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

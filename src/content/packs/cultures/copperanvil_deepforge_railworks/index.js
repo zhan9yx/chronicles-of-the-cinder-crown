@@ -592,6 +592,14 @@ import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c4_ca_garment_steelcap_found
 const _WAVE9C_V2_OVERRIDES = Object.freeze({
   c4_ca_garment_steelcap_foundry_sabaton_boots: _w9cMod0,
 });
-export const pack = applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES);
+import { applyWave17bV2Pack } from '../../wardrobe/wave17b_v2/wire.js';
+import * as _w17bMod0 from '../../wardrobe/wave17b_v2/c4_ca_garment_welder_amber_goggle_mask.js';
+const _WAVE17B_V2_OVERRIDES = Object.freeze({
+  c4_ca_garment_welder_amber_goggle_mask: _w17bMod0,
+});
+export const pack = applyWave17bV2Pack(
+  applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES),
+  _WAVE17B_V2_OVERRIDES
+);
 
 export default pack;

@@ -28,11 +28,19 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
 
@@ -75,7 +83,6 @@ export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate:
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'canid',
-  bendSign: -1,
   idle: 'graze',
   hearing: 'hound',
   strideHz: 2.35,
@@ -342,8 +349,15 @@ export function build(ctx = {}) {
     });
 
   // 1. Torso: High-Arched Haunches -> Tucked Waist -> Deep Narrow Chest
-  add('torso', 'root', [0, 26, -4], [-13, 14, -26], [13, 39, 20], ({ loft }) => {
+  add('torso', 'root', [0, 26, -4], [-14, 14, -26], [14, 39, 20], ({ point, loft }) => {
     loft(BODY_PROFILE, -23, 15, shadeHareCoat);
+    for (const sx of [-1, 1]) {
+      __w17cSweep(point, [
+        [sx * 5.5, 31.0, 10.0, 2.1],
+        [sx * 7.8, 28.5, -2.0, 2.5],
+        [sx * 6.8, 26.5, -14.0, 2.2],
+      ], FUR_CHESTNUT);
+    }
     torsoToNeckPlug.draw(loft, FUR_CHESTNUT);
   });
 

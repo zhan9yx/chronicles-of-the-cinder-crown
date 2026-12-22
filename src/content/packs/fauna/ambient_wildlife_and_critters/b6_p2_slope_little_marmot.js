@@ -24,11 +24,19 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
@@ -148,7 +156,6 @@ export const eyeProfile = EYE_PROFILE;
 export const MARMOT_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'plantigrade',
-  bendSign: -1,
   idle: 'guard',
   strideHz: 1.72,
   sway: 0.06,
@@ -413,7 +420,7 @@ export function buildVisual(ctx = {}) {
         if (hex != null) point(x, y, z, hex);
       };
       const safeRod = (nodes, color) =>
-        rod(
+        __w17cSweep(point, 
           nodes,
           typeof color === 'function'
             ? (lx, ly, lz) => resolveColor(color, lx + ox, ly + oy, lz + oz)
@@ -449,7 +456,7 @@ export function buildVisual(ctx = {}) {
       [0, Math.round(py), pivot],
       [evenLo(-13), evenLo(4), zLo],
       [13, 30, zHi],
-      ({ loft, rod }) => {
+      ({ point, loft }) => {
         plug?.draw(loft, PAL.underCore);
         if (parent !== 'root') {
           const [cy, w, h] = MARMOT_SECTIONS(pivot);
@@ -457,7 +464,7 @@ export function buildVisual(ctx = {}) {
           const dir = isTail ? 1 : -1;
           const pZ = Math.max(-26, Math.min(29, pivot + dir * 3));
           const [pCy] = MARMOT_SECTIONS(pZ);
-          rod(
+          __w17cSweep(point, 
             [
               [0, cy, pivot, hubR],
               [0, pCy, pZ, hubR * 0.9],
@@ -629,8 +636,8 @@ export function buildVisual(ctx = {}) {
       [lg.hx, lg.hy, lg.hz],
       [evenLo(lg.hx - 5), evenLo(lg.ky - 2), evenLo(Math.min(lg.hz, lg.kz) - 5)],
       [lg.hx + 5, lg.hy + 5, Math.max(lg.hz, lg.kz) + 5],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        __w17cSweep(point, 
           [
             [lg.hx, lg.hy + 1.0, lg.hz, isFront ? 3.2 : 3.6],
             [lg.kx, lg.ky, lg.kz, isFront ? 2.4 : 2.6],
@@ -646,8 +653,8 @@ export function buildVisual(ctx = {}) {
       [lg.kx, lg.ky, lg.kz],
       [evenLo(lg.kx - 4), evenLo(2), evenLo(Math.min(lg.kz, lg.pz) - 4)],
       [lg.kx + 4, lg.ky + 3, Math.max(lg.kz, lg.pz) + 4],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        __w17cSweep(point, 
           [
             [lg.kx, lg.ky, lg.kz, 2.3],
             [lg.px, lg.py, lg.pz, 2.0],
@@ -665,7 +672,7 @@ export function buildVisual(ctx = {}) {
       [evenLo(lg.px - 4), 0, evenLo(lg.pz - 4)],
       [lg.px + 4, 6, lg.pz + 7],
       ({ point, rod }) => {
-        rod(
+        __w17cSweep(point, 
           [
             [lg.px, lg.py, lg.pz, 2.0],
             [lg.px, 1.5, lg.pz + 1.0, 2.1],

@@ -27,11 +27,19 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
@@ -205,7 +213,6 @@ export const MOTION_PROFILE = Object.freeze({
   attackStyle: 'nimble_stab',
   emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
   anatomicalPreset: 'digitigrade_biped',
-  bendSign: -1,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
 });
@@ -398,8 +405,15 @@ export function build(ctx = {}) {
     });
 
   // 1. Torso: Plump Rounded Sandy-Ochre Jerboa Body with Snow-White Belly
-  add('torso', 'root', [0, 25, -2], [-11, 15, -15], [11, 37, 15], ({ loft }) => {
+  add('torso', 'root', [0, 25, -2], [-13, 15, -15], [13, 37, 15], ({ point, loft }) => {
     loft(BODY_PROFILE, -13, 10, shadeJerboaCoat);
+    for (const sx of [-1, 1]) {
+      __w17cSweep(point, [
+        [sx * 4.5, 29.0, 6.0, 1.9],
+        [sx * 8.0, 26.5, -2.0, 2.8],
+        [sx * 7.2, 25.0, -9.5, 2.5],
+      ], FUR_SAND);
+    }
     torsoToHeadPlug.draw(loft, FUR_SAND);
   });
 

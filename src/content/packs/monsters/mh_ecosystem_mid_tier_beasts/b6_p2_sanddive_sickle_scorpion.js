@@ -26,11 +26,19 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import {
   createDefaultHumanoidExpressionSpec,
@@ -263,7 +271,6 @@ export const MOTION_PROFILE = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   anatomicalPreset: 'heavy',
-  bendSign: 1,
 
   archetype: 'crustacean_arachnid',
   idle: 'guard',
@@ -587,9 +594,9 @@ function _w8aOrig_build(ctx = {}) {
           for (let ox = 0; ox <= 1; ox++) {
             for (let oy = 0; oy <= 1; oy++) {
               for (let oz = 0; oz <= 1; oz++) {
+                // Wave-16C: glossy obsidian arachnid ocelli with crisp amber catchlight
                 const isCatchlight = ox === 0 && oy === 1 && oz === 1;
-                const isPupil = ox === 0 && oy === 0 && oz === 1;
-                const eyeCol = isCatchlight ? 0xf5f7fa : (isPupil ? 0x180c0c : (oy === 1 ? 0xffc642 : 0xf4ac34));
+                const eyeCol = isCatchlight ? 0x9e6a2e : 0x0b0a0d;
                 stampSem(ex + s * ox, 19 + oy, 25 + oz, eyeCol, 'eye_cornea');
               }
             }
@@ -635,6 +642,30 @@ function _w8aOrig_build(ctx = {}) {
     mouth.dentition({ point }, true);
     headToThoraxPlug.draw(loft, CHITIN_OCHRE);
 
+    // Wave-16C: TRUE 6 glossy obsidian scorpion ocelli (median dorsal pair + lateral arcs)
+    for (const sx of [-1, 1]) {
+      for (const [ox, oy, oz, glint] of [
+        [1.5, 22, 22, 0xb8762e],
+        [4.5, 19, 26, 0x995a22],
+        [5.5, 19, 24, 0x774418],
+      ]) {
+        const px = Math.round(sx * ox);
+        point(px, oy, oz, 0x09080b, 'eye_cornea');
+        point(px, oy, oz + 1, glint, 'eye_cornea');
+        point(px, oy + 1, oz, 0x5c462b, 'eyelid_skin');
+      }
+      __w16cSweep(point, [
+        [sx * 5.2, 20.8, 25.5, 1.25],
+        [sx * 7.4, 19.8, 19.5, 1.45],
+        [sx * 7.2, 19.0, 12.5, 1.35],
+        [sx * 5.8, 18.6, 7.5, 1.15],
+      ], 0x8a6b42);
+      __w16cSweep(point, [
+        [sx * 2.6, 22.8, 22.0, 1.15],
+        [sx * 3.8, 22.4, 16.5, 1.35],
+        [sx * 4.2, 21.8, 10.0, 1.2],
+      ], 0x9c7b4e);
+    }
     // Paired central dorsal ocelli & lateral crimson desert eyes
     for (const sx of [-1, 1]) {
       point(sx * 2, 21, 24, EYE_CRIMSON);
@@ -652,7 +683,7 @@ function _w8aOrig_build(ctx = {}) {
   // 4. Jaw (Articulated Lower Chelicerae & Oral Plate)
   add('jaw', 'head', [0, 14, 23], [-6, 10, 22], [6, 16, 31], ({ point, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-3.523, 14.6, 23, 2.25], [3.523, 14.6, 23, 2.25]], mouth.meta.gum);
+    __w16cSweep(point, [[-3.523, 14.6, 23, 2.25], [3.523, 14.6, 23, 2.25]], mouth.meta.gum);
     loft(BODY_PROFILE, 23, 30, mouth.lower);
     mouth.dentition({ point }, false);
   });

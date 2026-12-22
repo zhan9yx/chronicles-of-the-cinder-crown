@@ -16,7 +16,17 @@
  */
 
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, sculptor, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import {
@@ -291,7 +301,6 @@ export const motionProfile = Object.freeze({
   recovery: 0.44,
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'plantigrade',
-  bendSign: 1,
   eyeSockets: EYE_SOCKETS,
   intelligenceTier: 'Low',
   attackStyle: 'nimble_stab',
@@ -501,7 +510,7 @@ function sculptQuillSpikes(draw, zStart, zEnd, stepZ, isFrontCap) {
 
 function sculptHedgehogPaw(draw, cx, cz) {
   // Tiny stubby plantigrade ankle and padded foot resting flat at y = 0..3
-  draw.rod(
+  __w17cSweep(draw.point, 
     [
       [cx, 4.2, cz, 2.0],
       [cx, 2.2, cz + 0.6, 2.1],
@@ -608,13 +617,20 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.24, 2);
   part('torso', 'pelvis', [0, 16, -2], [-22, 4, -10], [22, 39, 20], (draw) => {
     draw.loft(trunkProfile, -2, 17, shadeHedgehogBody);
+    for (const sx of [-1, 1]) {
+      __w17cSweep(draw.point, [
+        [sx * 6.5, 26.5, 13.0, 2.2],
+        [sx * 9.8, 25.0, 7.5, 2.7],
+        [sx * 8.8, 23.0, 0.5, 2.3],
+      ], PALETTE.quillDark);
+    }
     torsoPlug.draw(draw.loft, PALETTE.quillDark);
     sculptQuillSpikes(draw, 0, 14, 3, true);
   });
 
   // 3. Tiny Stub Tail tucked beneath the Rear Quill Skirt
   part('tail_0', 'pelvis', [0, 11, -23], [-3, 8, -28], [3, 14, -21], (draw) => {
-    draw.rod(
+    __w17cSweep(draw.point, 
       [
         [0, 11.4, -22.5, 1.8],
         [0, 10.6, -25.0, 1.4],
@@ -684,7 +700,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 6. Articulated Nibbling Lower Jaw with Condyle Plug and Tongue
   part('jaw', 'head', hinge, [-7, 6, 18], [7, 14, 32], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-2.438, 11, 21, 3], [2.438, 11, 21, 3]], PALETTE.faceShade);
+    __w17cSweep(draw.point, [[-2.438, 11, 21, 3], [2.438, 11, 21, 3]], PALETTE.faceShade);
     draw.loft(headProfile, 20, 31, (x, y, z, v, u, depth) => {
       if (z === 28 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
@@ -717,7 +733,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const xLo = s < 0 ? -13 : 5;
     const xHi = s < 0 ? -5 : 13;
     part(name, 'head', [s * 7, 19, 18], [xLo, 17, 15], [xHi, 24, 21], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 7.2, 18.8, 18.0, 2.0],
           [s * 9.4, 20.8, 18.0, 1.9],
@@ -739,7 +755,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const pawName = `paw_${sideTag}`;
 
     part(upperName, 'torso', [cx, 11, cz], [cx - 4, 6, cz - 4], [cx + 4, 15, cz + 4], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx - s * 0.8, 12.6, cz, 3.0],
           [cx, 9.4, cz, 2.6],
@@ -751,7 +767,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
     // Lower foreleg ends cleanly above ankle y >= 4 so distal bone never clips ground
     part(lowerName, upperName, [cx, 7, cz], [cx - 4, 4, cz - 4], [cx + 4, 9, cz + 4], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx, 8.0, cz, 2.2],
           [cx, 5.0, cz, 2.0],
@@ -775,7 +791,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const pawName = `paw_${sideTag}`;
 
     part(upperName, 'pelvis', [cx, 11, hipZ], [cx - 4, 6, pawZ - 4], [cx + 4, 15, hipZ + 4], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx - s * 0.8, 12.6, hipZ, 3.2],
           [cx, 9.4, hipZ - 0.5, 2.6],
@@ -787,7 +803,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
     // Lower hindleg ends cleanly above ankle y >= 4 so distal bone never clips ground
     part(lowerName, upperName, [cx, 7, pawZ], [cx - 4, 4, pawZ - 4], [cx + 4, 9, pawZ + 4], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx, 8.0, pawZ, 2.2],
           [cx, 5.0, pawZ, 2.0],

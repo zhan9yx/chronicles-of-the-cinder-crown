@@ -34,11 +34,19 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -228,7 +236,6 @@ export const MOTION_PROFILE = Object.freeze({
   attackStyle: 'beak_peck_spur',
   emergentActions: Object.freeze(['preen', 'dust_bathe', 'doze', 'sleep', 'flee_panic']),
   anatomicalPreset: 'avian',
-  bendSign: -1,
   wingBind: 'folded',
   eyeProfile: EYE_PROFILE,
 });
@@ -365,29 +372,90 @@ function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
   }
 }
 
-function fillWingPanel(point, sx, x0, x1, yBase, zLead, chordStart, chordEnd, isPrimaryTip) {
+function fillWingPanel(point, sx, x0, x1, cfg) {
+  const {
+    yStart,
+    yEnd,
+    zLeadStart,
+    zLeadEnd,
+    chordStart,
+    chordEnd,
+    arch = 1.6,
+    drop = 2.2,
+    thickMax = 3,
+    isPrimaryTip = false,
+  } = cfg;
   const xMin = Math.min(x0, x1);
   const xMax = Math.max(x0, x1);
   const span = Math.max(1, xMax - xMin);
+
+  // Leading-edge airfoil spar sweep for continuous cambered wing ridge
+  __w16cSweep(point, [
+    [x0, yStart, zLeadStart - 0.6, Math.max(0.95, thickMax * 0.46)],
+    [(x0 + x1) * 0.5, (yStart + yEnd) * 0.5 + arch * 0.35, (zLeadStart + zLeadEnd) * 0.5 - 0.5, Math.max(0.9, thickMax * 0.44)],
+    [x1, yEnd, zLeadEnd - 0.6, Math.max(0.85, thickMax * 0.4)],
+  ], (px, py, pz) => (isPrimaryTip ? FEATHER_DARK(px, py, pz) : FEATHER_SILVER(px, py, pz)));
+
+  if (isPrimaryTip) {
+    // Solid outer wrist-to-primary black covert base sealing cleanly to wing_*_wrist
+    const baseEnd = Math.round(x0 + (x1 - x0) * 0.34);
+    const bMin = Math.min(x0, baseEnd);
+    const bMax = Math.max(x0, baseEnd);
+    const bSpan = Math.max(1, bMax - bMin);
+    for (let x = bMin; x <= bMax; x += 1) {
+      const bt = sx > 0 ? (x - bMin) / bSpan : (bMax - x) / bSpan;
+      const chord = Math.round(chordStart * (1 - bt * 0.25));
+      const leadZ = Math.round(zLeadStart + (zLeadEnd - zLeadStart) * bt * 0.34);
+      const yTop = yStart + (yEnd - yStart) * bt * 0.34;
+      for (let cz = 0; cz <= chord; cz += 1) {
+        const z = leadZ - cz;
+        const zt = cz / Math.max(1, chord);
+        const camY = Math.round(yTop + Math.sin(zt * Math.PI) * arch - zt * drop);
+        const thick = zt < 0.35 ? 2 : 1;
+        for (let dy = 0; dy < thick; dy += 1) {
+          const py = camY - dy;
+          point(x, py, z, zt < 0.22 && dy === 0 ? FEATHER_DARK(x, py, z) : FEATHER_BLACK(x, py, z));
+        }
+      }
+    }
+    // Five graceful cambered, slotted jet-black primary flight feather fingers
+    const fingers = [
+      [[x0, yStart - 0.4, zLeadStart - 1.2, 1.35], [sx * 53, yStart - 2.2, zLeadStart - 2.6, 1.08], [sx * 60, yEnd - 0.6, zLeadEnd - 1.4, 0.78]],
+      [[x0, yStart - 0.8, zLeadStart - 3.6, 1.32], [sx * 52, yStart - 2.8, zLeadStart - 5.8, 1.05], [sx * 59, yEnd - 1.5, zLeadEnd - 5.0, 0.76]],
+      [[x0, yStart - 1.3, zLeadStart - 6.0, 1.28], [sx * 51, yStart - 3.5, zLeadStart - 8.6, 1.0], [sx * 57, yEnd - 2.4, zLeadEnd - 8.4, 0.74]],
+      [[x0, yStart - 1.8, zLeadStart - 8.4, 1.22], [sx * 49.5, yStart - 4.1, zLeadStart - 11.2, 0.94], [sx * 54.5, yEnd - 3.2, zLeadEnd - 11.0, 0.72]],
+      [[x0, yStart - 2.2, zLeadStart - 10.6, 1.15], [sx * 48, yStart - 4.5, zLeadStart - 13.2, 0.88], [sx * 51.5, yEnd - 3.6, zLeadEnd - 13.0, 0.68]],
+    ];
+    for (const nodes of fingers) {
+      __w16cSweep(point, nodes, FEATHER_BLACK);
+    }
+    return;
+  }
+
   for (let x = xMin; x <= xMax; x += 1) {
     const t = sx > 0 ? (x - xMin) / span : (xMax - x) / span;
     const chord = Math.round(chordStart + (chordEnd - chordStart) * t);
-    const camY = Math.round(yBase + Math.sin(t * Math.PI) * 1.2);
-    const leadZ = Math.round(zLead - t * (isPrimaryTip ? 3.5 : 1.5));
+    const yBase = yStart + (yEnd - yStart) * t + Math.sin(t * Math.PI) * (arch * 0.25);
+    const leadZ = Math.round(zLeadStart + (zLeadEnd - zLeadStart) * t);
+    const featherWave = Math.sin(Math.abs(x) * 1.15);
 
     for (let cz = 0; cz <= chord; cz += 1) {
       const z = leadZ - cz;
       const zt = cz / Math.max(1, chord);
-      // Slotted primary feather gaps at the outermost wingtips
-      if (isPrimaryTip && t > 0.45 && zt > 0.55 && ((x + cz) % 3 === 0)) continue;
-      const thick = zt < 0.28 ? 2 : 1;
+      // Slight trailing-edge scalloping for layered secondary flight feathers
+      if (zt > 0.92 && featherWave < -0.35) continue;
+      // Arched airfoil camber rising cleanly over coverts and sloping gently down to trailing edge
+      const camY = Math.round(yBase + Math.sin(zt * Math.PI) * arch - zt * drop);
+      const thick = zt < 0.26 ? thickMax : zt < 0.52 ? Math.max(2, thickMax - 1) : 1;
       for (let dy = 0; dy < thick; dy += 1) {
         const py = camY - dy;
         let col;
-        if (isPrimaryTip || zt > 0.56) {
-          col = FEATHER_BLACK(x, py, z);
-        } else if (zt > 0.34) {
-          col = FEATHER_SLATE(x, py, z);
+        if (zt > 0.64) {
+          col = (dy === 0 && featherWave > 0.35 && zt < 0.82) ? FEATHER_DARK(x, py, z) : FEATHER_BLACK(x, py, z);
+        } else if (zt > 0.38) {
+          col = (Math.abs(x) % 2 === 0 && zt > 0.52) ? FEATHER_DARK(x, py, z) : FEATHER_SLATE(x, py, z);
+        } else if (dy === 0 && zt > 0.08 && zt < 0.28) {
+          col = FEATHER_LIGHT(x, py, z);
         } else {
           col = dy === 0 ? FEATHER_SILVER(x, py, z) : FEATHER_LIGHT(x, py, z);
         }
@@ -555,7 +623,6 @@ function _w7b_orig_build(ctx = {}) {
   // 4. Head: Crimson Crown Patch, White Cheeks, Golden-Red Eyes & Upper Dagger Beak
   addEye('head', 'neck_2', [0, 105, 25], [-6, 100, 21], [6, 112, 45], ({ point, loft }, setMat, clearMat) => {
     loft(BODY_PROFILE, 25, 44, mouth.upper);
-    mouth.dentition({ point }, true);
     headToNeck2Plug.draw(loft, FEATHER_DARK);
 
     // Strictly enclosed internal throat bulkhead (z=29..30) behind closed mouth, wrapped by dark neck/head plumage
@@ -584,6 +651,13 @@ function _w7b_orig_build(ctx = {}) {
       point(-1, 105, z, BEAK_OLIVE);
       point(1, 105, z, BEAK_OLIVE);
     }
+    // Wave-16C: Crisp swept upper dagger beak culmen ridge
+    __w16cSweep(point, [
+      [0, 106.2, 29, 1.65],
+      [0, 105.6, 36, 1.15],
+      [0, 105.1, 41, 0.72],
+      [0, 104.7, 44.2, 0.42],
+    ], (x, y, z) => (z >= 40 ? BEAK_TIP(x, y, z) : BEAK_OLIVE(x, y, z)));
     // Seal front beak tip (z=41..44) in solid olive beak so zero palate/gum peeks out
     for (let z = 41; z <= 44; z++) {
       for (let x = -1; x <= 1; x++) {
@@ -614,33 +688,26 @@ function _w7b_orig_build(ctx = {}) {
   // 5. Jaw: Articulated Lower Mandible of Dagger Beak
   addEye('jaw', 'head', [0, 104, 29], [-4, 100, 28], [4, 106, 44], ({ point, loft }, _setMat, clearMat) => {
     loft(BODY_PROFILE, 29, 43, mouth.lower);
-    mouth.dentition({ point }, false);
-    // Strictly interior recessed tongue groove inside lower beak, fully sealed front/sides/bottom by tapered olive beak shell
-    for (let z = 36; z <= 40; z++) {
-      point(-1, 104, z, BEAK_OLIVE);
-      point(1, 104, z, BEAK_OLIVE);
-      point(-1, 103, z, BEAK_OLIVE);
-      point(1, 103, z, BEAK_OLIVE);
-      point(-1, 102, z, BEAK_OLIVE);
-      point(1, 102, z, BEAK_OLIVE);
-      clearMat(0, 105, z);
-      clearMat(0, 104, z);
-      clearMat(0, 103, z);
-      point(0, 102, z, ORAL_TONGUE);
-      point(0, 101, z, BEAK_OLIVE);
-    }
-    // Seal front (z=41) and rear (z=35) caps of lower beak groove cleanly
-    for (const zCap of [35, 41]) {
-      for (let x = -1; x <= 1; x++) {
-        for (let y = 102; y <= 104; y++) point(x, y, zCap, BEAK_OLIVE);
-      }
-      point(0, 101, zCap, BEAK_OLIVE);
-    }
+    // Wave-16C: Clean tapered olive lower dagger mandible aligned flush with upper beak
+    __w16cSweep(point, [
+      [0, 103.5, 29, 1.55],
+      [0, 103.6, 35, 1.15],
+      [0, 104.0, 40, 0.8],
+      [0, 104.3, 43.5, 0.45],
+    ], BEAK_OLIVE);
   });
 
   // 6. Tail Bustle (`tail`): Cascading Black-Plumed Tertial Tail Feathers
   add('tail', 'torso', [0, 58, -21], [-9, 42, -36], [9, 66, -15], ({ point, loft }) => {
     tailToTorsoPlug.draw(loft, FEATHER_DARK);
+    // Wave-16C: Cambered black tertial plumes curving down from tail bustle
+    for (const sx of [-1, 1]) {
+      __w16cSweep(point, [
+        [sx * 4.2, 57, -20, 2.0],
+        [sx * 5.8, 52, -26, 1.75],
+        [sx * 4.8, 45, -31, 1.25],
+      ], FEATHER_DARK);
+    }
     for (const [ox, oy, oz, r0, r1] of [
       [0, 54, -33, 3.8, 2.0],
       [-3, 49, -31, 3.2, 1.8],
@@ -665,51 +732,95 @@ function _w7b_orig_build(ctx = {}) {
     const tpX = sx * 44;
     const endX = sx * 60;
 
-    // 7a. Shoulder covert cap
+    // 7a. Shoulder covert cap (arched muscular root joining torso cleanly)
     add(
       `wing_${sideName}_shoulder`,
       'torso',
       [shX, 62, 6],
-      [Math.min(shX, inX) - 3, 55, -10],
-      [Math.max(shX, inX) + 3, 68, 11],
+      [Math.min(shX, inX) - 3, 55, -12],
+      [Math.max(shX, inX) + 3, 72, 12],
       ({ point }) => {
-        fillWingPanel(point, sx, shX, inX, 63, 7, 13, 15, false);
+        fillWingPanel(point, sx, shX, inX, {
+          yStart: 62.5,
+          yEnd: 64.5,
+          zLeadStart: 7.0,
+          zLeadEnd: 7.2,
+          chordStart: 13.5,
+          chordEnd: 16.0,
+          arch: 1.8,
+          drop: 1.8,
+          thickMax: 3,
+          isPrimaryTip: false,
+        });
       },
     );
 
-    // 7b. Inner wing (secondary flight feathers & silver coverts)
+    // 7b. Inner wing (cambered secondary flight feathers & layered silver coverts)
     add(
       `wing_${sideName}_inner`,
       `wing_${sideName}_shoulder`,
       [inX, 62, 5],
       [Math.min(inX, wrX) - 2, 55, -14],
-      [Math.max(inX, wrX) + 2, 67, 10],
+      [Math.max(inX, wrX) + 2, 73, 12],
       ({ point }) => {
-        fillWingPanel(point, sx, inX, wrX, 63, 6, 15, 16, false);
+        fillWingPanel(point, sx, inX, wrX, {
+          yStart: 64.5,
+          yEnd: 66.2,
+          zLeadStart: 7.2,
+          zLeadEnd: 6.8,
+          chordStart: 16.0,
+          chordEnd: 16.5,
+          arch: 2.2,
+          drop: 2.5,
+          thickMax: 3,
+          isPrimaryTip: false,
+        });
       },
     );
 
-    // 7c. Wrist wing (carpal joint + outer coverts & black inner primaries)
+    // 7c. Wrist wing (arched carpal crest, swept leading edge & black inner primaries)
     add(
       `wing_${sideName}_wrist`,
       `wing_${sideName}_inner`,
       [wrX, 63, 6],
-      [Math.min(wrX, tpX) - 2, 56, -15],
-      [Math.max(wrX, tpX) + 2, 67, 9],
+      [Math.min(wrX, tpX) - 2, 54, -16],
+      [Math.max(wrX, tpX) + 2, 73, 11],
       ({ point }) => {
-        fillWingPanel(point, sx, wrX, tpX, 63, 5, 16, 14, false);
+        fillWingPanel(point, sx, wrX, tpX, {
+          yStart: 66.2,
+          yEnd: 63.5,
+          zLeadStart: 6.8,
+          zLeadEnd: 4.5,
+          chordStart: 16.5,
+          chordEnd: 13.5,
+          arch: 1.7,
+          drop: 2.6,
+          thickMax: 2,
+          isPrimaryTip: false,
+        });
       },
     );
 
-    // 7d. Outer wingtip (fanned jet-black slotted primary wingtips)
+    // 7d. Outer wingtip (tapered wrist collar + 5 slotted cambered black primary fingers)
     add(
       `wing_${sideName}_tip`,
       `wing_${sideName}_wrist`,
       [tpX, 63, 5],
-      [Math.min(tpX, endX) - 2, 57, -14],
-      [Math.max(tpX, endX) + 2, 66, 7],
+      [Math.min(tpX, endX) - 2, 50, -18],
+      [Math.max(tpX, endX) + 2, 70, 9],
       ({ point }) => {
-        fillWingPanel(point, sx, tpX, endX, 63, 3, 13, 5, true);
+        fillWingPanel(point, sx, tpX, endX, {
+          yStart: 63.5,
+          yEnd: 58.6,
+          zLeadStart: 4.5,
+          zLeadEnd: 0.2,
+          chordStart: 13.5,
+          chordEnd: 5.0,
+          arch: 0.9,
+          drop: 2.0,
+          thickMax: 2,
+          isPrimaryTip: true,
+        });
       },
     );
   }

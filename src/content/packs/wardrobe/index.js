@@ -191,7 +191,26 @@ const _WAVE15C_V2_OVERRIDES = Object.freeze({
   c5_wrd_cloak_clasped_wool_shoulder_capelet: _w15cMod2,
 });
 
-export const WARDROBE_GARMENT_ENTRIES = applyWave15cV2Entries(
+import { applyWave17bV2Entries } from './wave17b_v2/wire.js';
+import * as _w17bMod0 from './wave17b_v2/c2_ward_face_clockwork_brass_monocle.js';
+import * as _w17bMod1 from './wave17b_v2/c2_ward_hat_morningstar_plumed_beret.js';
+import * as _w17bMod2 from './wave17b_v2/c2_ward_lower_astral_layered_astrologer_skirt.js';
+import * as _w17bMod3 from './wave17b_v2/c2_ward_shoe_emeraldbough_vine_soft_boots.js';
+import * as _w17bMod4 from './wave17b_v2/c5_wrd_face_brass_half_rim_scholar_spectacles.js';
+import * as _w17bMod5 from './wave17b_v2/c5_wrd_head_plumed_felt_tricorn_hat.js';
+import * as _w17bMod6 from './wave17b_v2/c5_wrd_upper_innkeeper_embroidered_apron_vest.js';
+const _WAVE17B_V2_OVERRIDES = Object.freeze({
+  c2_ward_face_clockwork_brass_monocle: _w17bMod0,
+  c2_ward_hat_morningstar_plumed_beret: _w17bMod1,
+  c2_ward_lower_astral_layered_astrologer_skirt: _w17bMod2,
+  c2_ward_shoe_emeraldbough_vine_soft_boots: _w17bMod3,
+  c5_wrd_face_brass_half_rim_scholar_spectacles: _w17bMod4,
+  c5_wrd_head_plumed_felt_tricorn_hat: _w17bMod5,
+  c5_wrd_upper_innkeeper_embroidered_apron_vest: _w17bMod6,
+});
+
+export const WARDROBE_GARMENT_ENTRIES = applyWave17bV2Entries(
+  applyWave15cV2Entries(
   applyWave15bGarments(
   applyWave15aV2Entries(
   applyWave10cV2Entries(
@@ -208,6 +227,8 @@ export const WARDROBE_GARMENT_ENTRIES = applyWave15cV2Entries(
   _WAVE15B_V2_OVERRIDES
 ),
   _WAVE15C_V2_OVERRIDES
+),
+  _WAVE17B_V2_OVERRIDES
 );
 
 export {

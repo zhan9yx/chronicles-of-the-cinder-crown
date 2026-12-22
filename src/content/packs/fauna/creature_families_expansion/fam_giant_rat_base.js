@@ -25,7 +25,7 @@ import {
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, createAnatomicalSculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -258,7 +258,6 @@ const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
 
 export const MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'canid',
-  bendSign: -1,
   attackStyle: 'canid_lunge_bite',
   intelligenceTier: 'Low',
   eyeProfile: EYE_PROFILE,
@@ -531,16 +530,28 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const part = sculptor(kernel);
+  const part = createAnatomicalSculptor(kernel);
   const partMat = (name, parent, pivot, lo, hi, drawFn) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     kernel.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
-      const rod = (nodes, color) => g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, stepsPerSeg: 44 },
-      );
+      const sweep = (pts, colFn, opts) => {
+        const localPts = pts.map((p) => ({
+          x: p.x - a,
+          y: p.y - b,
+          z: p.z - c,
+          rx: p.rx ?? p.r ?? 1.5,
+          ryTop: p.ryTop ?? p.r ?? 1.5,
+          ryBot: p.ryBot ?? p.r ?? 1.5,
+        }));
+        sweepTransportTube(
+          (lx, ly, lz, col) => point(Math.round(lx + a), Math.round(ly + b), Math.round(lz + c), col),
+          localPts,
+          (lx, ly, lz) => (typeof colFn === 'function' ? colFn(lx + a, ly + b, lz + c) : colFn),
+          opts ?? { stepsPerSeg: 24 },
+        );
+      };
       function loft(profile, start, end, shade) {
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
@@ -553,7 +564,7 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
           }
         }
       }
-      drawFn({ point, rod, loft });
+      drawFn({ point, sweep, loft });
     });
   };
 
@@ -575,6 +586,16 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
   // 2. TORSO ([0, 21, 2]): Hunched coarse-furred back tapering toward shoulders (overlaps pelvis z = -3..1)
   part('torso', 'pelvis', [0, 21, 2], [-11, 10, -4], [11, 35, 18], (draw) => {
     draw.loft(bodySections, -3, 16, coatShader);
+    // W16B anatomical detail: solidly rooted dorsal spine crest flush on arched back
+    draw.sweep(
+      [
+        { x: 0, y: 24.5, z: -3.0, rx: 2.2, ryTop: 2.8, ryBot: 2.2 },
+        { x: 0, y: 29.0, z: 4.5, rx: 4.4, ryTop: 4.4, ryBot: 3.2 },
+        { x: 0, y: 28.6, z: 11.5, rx: 4.0, ryTop: 3.8, ryBot: 3.0 },
+        { x: 0, y: 24.8, z: 15.5, rx: 1.6, ryTop: 2.0, ryBot: 1.8 },
+      ],
+      (x, y, zz) => coatShader(x, y, zz),
+    );
     // Veteran bristling coarse dorsal fur tufts along arched spine
     if (isVeteran) {
       for (let z = -2; z <= 12; z += 3) {
@@ -586,28 +607,22 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
 
   // 3. NECK_0 ([0, 20, 15]): Low forward-reaching rodent neck (embedded deep into torso z = 11..21)
   part('neck_0', 'torso', [0, 20, 15], [-7, 13, 10], [7, 27, 23], (draw) => {
-    draw.rod(
-      [
-        [0, 20.0, 11.5, 5.4],
-        [0, 19.8, 15.0, 5.2],
-        [0, 20.0, 20.5, 4.8],
-      ],
-      coatShader,
-    );
+    draw.sweep([
+        { x: 0, y: 20.0, z: 11.5, rx: 5.4, ryTop: 5.4, ryBot: 5.4 },
+        { x: 0, y: 19.8, z: 15.0, rx: 5.2, ryTop: 5.2, ryBot: 5.2 },
+        { x: 0, y: 20.0, z: 20.5, rx: 4.8, ryTop: 4.8, ryBot: 4.8 },
+      ], coatShader);
   });
 
   // 4. HEAD ([0, 20, 20]): Pointed rodent snout, beady eyes ('eye_cornea' + 'eyelid_skin'), pink nose & buck incisors
   partMat('head', 'neck_0', [0, 20, 20], [-6, 13, 15], [6, 28, 36], (draw) => {
-    draw.rod(
-      [
-        [0, 20.2, 17.0, 4.8],
-        [0, 20.5, 20.5, 5.0],
-        [0, 20.2, 24.5, 4.2],
-        [0, 19.5, 28.5, 3.0],
-        [0, 19.0, 32.5, 1.9],
-      ],
-      (x, y, z) => (z >= 32 ? PAL.nosePink : coatMain(x, y, z)),
-    );
+    draw.sweep([
+        { x: 0, y: 20.2, z: 17.0, rx: 4.8, ryTop: 4.8, ryBot: 4.8 },
+        { x: 0, y: 20.5, z: 20.5, rx: 5.0, ryTop: 5.0, ryBot: 5.0 },
+        { x: 0, y: 20.2, z: 24.5, rx: 4.2, ryTop: 4.2, ryBot: 4.2 },
+        { x: 0, y: 19.5, z: 28.5, rx: 3.0, ryTop: 3.0, ryBot: 3.0 },
+        { x: 0, y: 19.0, z: 32.5, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+      ], (x, y, z) => (z >= 32 ? PAL.nosePink : coatMain(x, y, z)));
 
     // Pink twitching nose tip
     fillBox(draw, -1, 18, 33, 1, 20, 34, PAL.nosePink);
@@ -647,13 +662,10 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
     const earHiX = s < 0 ? -1 : 10;
     part(`ear_${side}`, 'head', [s * 4, 24, 20], [earLoX, 19, 17], [earHiX, 31, 23], (draw) => {
       // Solid ear-root socket plug embedded deeply inside head cranium to eliminate ear_L / ear_R gaps
-      draw.rod(
-        [
-          [s * 2.0, 22.0, 20.5, 2.2],
-          [s * 4.5, 24.5, 20.0, 1.9],
-        ],
-        coatMain,
-      );
+      draw.sweep([
+          { x: s * 2.0, y: 22.0, z: 20.5, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+          { x: s * 4.5, y: 24.5, z: 20.0, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+        ], coatMain);
       for (let x = ex0; x <= ex1; x++) {
         for (let y = 23; y <= 29; y++) {
           const cx = s * 6.5;
@@ -671,39 +683,30 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
 
   // 6. LONG HAIRLESS RINGED PINK-GREY RAT TAIL (`tail_0..tail_2`)
   part('tail_0', 'pelvis', [0, 18, -19], [-4, 10, -33], [4, 22, -15], (draw) => {
-    draw.rod(
-      [
-        [0, 18.2, -16.5, 2.6],
-        [0, 17.5, -19.0, 2.4],
-        [0, 15.5, -25.0, 2.0],
-        [0, 13.0, -31.0, 1.7],
-      ],
-      (x, y, z) => (Math.abs(z) % 3 === 0 ? skinTailRing(x, y, z) : skinPinkGrey(x, y, z)),
-    );
+    draw.sweep([
+        { x: 0, y: 18.2, z: -16.5, rx: 2.6, ryTop: 2.6, ryBot: 2.6 },
+        { x: 0, y: 17.5, z: -19.0, rx: 2.4, ryTop: 2.4, ryBot: 2.4 },
+        { x: 0, y: 15.5, z: -25.0, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+        { x: 0, y: 13.0, z: -31.0, rx: 1.7, ryTop: 1.7, ryBot: 1.7 },
+      ], (x, y, z) => (Math.abs(z) % 3 === 0 ? skinTailRing(x, y, z) : skinPinkGrey(x, y, z)));
   });
 
   part('tail_1', 'tail_0', [0, 13, -31], [-3, 5, -46], [3, 17, -27], (draw) => {
-    draw.rod(
-      [
-        [0, 13.8, -28.5, 1.8],
-        [0, 13.0, -31.0, 1.6],
-        [0, 10.0, -37.5, 1.4],
-        [0, 7.2, -44.0, 1.2],
-      ],
-      (x, y, z) => (Math.abs(z) % 3 === 0 ? skinTailRing(x, y, z) : skinPinkGrey(x, y, z)),
-    );
+    draw.sweep([
+        { x: 0, y: 13.8, z: -28.5, rx: 1.8, ryTop: 1.8, ryBot: 1.8 },
+        { x: 0, y: 13.0, z: -31.0, rx: 1.6, ryTop: 1.6, ryBot: 1.6 },
+        { x: 0, y: 10.0, z: -37.5, rx: 1.4, ryTop: 1.4, ryBot: 1.4 },
+        { x: 0, y: 7.2, z: -44.0, rx: 1.2, ryTop: 1.2, ryBot: 1.2 },
+      ], (x, y, z) => (Math.abs(z) % 3 === 0 ? skinTailRing(x, y, z) : skinPinkGrey(x, y, z)));
   });
 
   part('tail_2', 'tail_1', [0, 7, -44], [-3, 2, -59], [3, 11, -40], (draw) => {
-    draw.rod(
-      [
-        [0, 8.2, -41.5, 1.3],
-        [0, 7.2, -44.0, 1.2],
-        [0, 4.8, -50.5, 1.0],
-        [0, 3.2, -57.0, 0.85],
-      ],
-      (x, y, z) => (Math.abs(z) % 3 === 0 ? skinTailRing(x, y, z) : skinPinkGrey(x, y, z)),
-    );
+    draw.sweep([
+        { x: 0, y: 8.2, z: -41.5, rx: 1.3, ryTop: 1.3, ryBot: 1.3 },
+        { x: 0, y: 7.2, z: -44.0, rx: 1.2, ryTop: 1.2, ryBot: 1.2 },
+        { x: 0, y: 4.8, z: -50.5, rx: 1.0, ryTop: 1.0, ryBot: 1.0 },
+        { x: 0, y: 3.2, z: -57.0, rx: 0.85, ryTop: 0.85, ryBot: 0.85 },
+      ], (x, y, z) => (Math.abs(z) % 3 === 0 ? skinTailRing(x, y, z) : skinPinkGrey(x, y, z)));
   });
 
   // 7. SHORT AGILE FRONT RODENT LEGS & PINK-GREY CLAWED PAWS FLUSH AT y = 0 (`L = -X, R = +X`)
@@ -714,25 +717,19 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
     const fHiX = s < 0 ? -1 : 11;
 
     part(`front_${side}_upper`, 'torso', [fx, 17, 10], [fLoX, 8, 5], [fHiX, 25, 15], (draw) => {
-      draw.rod(
-        [
-          [s * 3.5, 20.5, 10.0, 3.8],
-          [fx, 17.5, 10.0, 3.5],
-          [fx, 11.5, 10.5, 2.7],
-        ],
-        coatMain,
-      );
+      draw.sweep([
+          { x: s * 3.5, y: 20.5, z: 10.0, rx: 3.8, ryTop: 3.8, ryBot: 3.8 },
+          { x: fx, y: 17.5, z: 10.0, rx: 3.5, ryTop: 3.5, ryBot: 3.5 },
+          { x: fx, y: 11.5, z: 10.5, rx: 2.7, ryTop: 2.7, ryBot: 2.7 },
+        ], coatMain);
     });
 
     part(`front_${side}_lower`, `front_${side}_upper`, [fx, 11, 11], [fx - 4, 3, 6], [fx + 4, 16, 15], (draw) => {
-      draw.rod(
-        [
-          [fx, 13.5, 10.5, 2.6],
-          [fx, 11.5, 10.5, 2.4],
-          [fx, 5.0, 11.0, 2.0],
-        ],
-        (x, y, z) => (y <= 7 ? skinPinkGrey(x, y, z) : coatMain(x, y, z)),
-      );
+      draw.sweep([
+          { x: fx, y: 13.5, z: 10.5, rx: 2.6, ryTop: 2.6, ryBot: 2.6 },
+          { x: fx, y: 11.5, z: 10.5, rx: 2.4, ryTop: 2.4, ryBot: 2.4 },
+          { x: fx, y: 5.0, z: 11.0, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+        ], (x, y, z) => (y <= 7 ? skinPinkGrey(x, y, z) : coatMain(x, y, z)));
     });
 
     // Short clawed pink-grey rodent forepaw grounded flat at y = 0 (2-vox thick sole for LOD1)
@@ -754,25 +751,19 @@ export function buildGiantRatBaseRig(id = ASSET_ID, ctx = {}) {
     const hHiX = s < 0 ? -1 : 13;
 
     part(`hind_${side}_upper`, 'pelvis', [hx, 18, -10], [hLoX, 8, -17], [hHiX, 27, -3], (draw) => {
-      draw.rod(
-        [
-          [s * 4.0, 22.0, -10.0, 4.8],
-          [hx, 19.0, -10.0, 4.6],
-          [hx, 12.0, -12.0, 3.2],
-        ],
-        coatMain,
-      );
+      draw.sweep([
+          { x: s * 4.0, y: 22.0, z: -10.0, rx: 4.8, ryTop: 4.8, ryBot: 4.8 },
+          { x: hx, y: 19.0, z: -10.0, rx: 4.6, ryTop: 4.6, ryBot: 4.6 },
+          { x: hx, y: 12.0, z: -12.0, rx: 3.2, ryTop: 3.2, ryBot: 3.2 },
+        ], coatMain);
     });
 
     part(`hind_${side}_lower`, `hind_${side}_upper`, [hx, 12, -12], [hx - 4, 3, -17], [hx + 4, 17, -7], (draw) => {
-      draw.rod(
-        [
-          [hx, 14.5, -12.0, 2.9],
-          [hx, 12.0, -12.0, 2.7],
-          [hx, 5.0, -13.0, 2.2],
-        ],
-        (x, y, z) => (y <= 7 ? skinPinkGrey(x, y, z) : coatMain(x, y, z)),
-      );
+      draw.sweep([
+          { x: hx, y: 14.5, z: -12.0, rx: 2.9, ryTop: 2.9, ryBot: 2.9 },
+          { x: hx, y: 12.0, z: -12.0, rx: 2.7, ryTop: 2.7, ryBot: 2.7 },
+          { x: hx, y: 5.0, z: -13.0, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+        ], (x, y, z) => (y <= 7 ? skinPinkGrey(x, y, z) : coatMain(x, y, z)));
     });
 
     // Elongated rodent hind foot grounded flat at y = 0 (2-vox thick sole for LOD1 stability)
@@ -923,7 +914,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 36000,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel']),
+    sharedMaterialKeys: Object.freeze(['coarse_fur', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

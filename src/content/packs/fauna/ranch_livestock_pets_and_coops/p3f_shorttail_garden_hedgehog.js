@@ -18,7 +18,7 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, createAnatomicalSculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -203,10 +203,22 @@ function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
       if (typeof g.clear === 'function') g.clear(rx, ry, rz);
       else g.set(rx, ry, rz, 0);
     };
-    const rod = (nodes, color) => g.sculptTaperedSpine(
-      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44 },
-    );
+    const sweep = (pts, colFn, opts) => {
+      const localPts = pts.map((p) => ({
+        x: p.x - a,
+        y: p.y - b,
+        z: p.z - c,
+        rx: p.rx ?? p.r ?? 1.5,
+        ryTop: p.ryTop ?? p.r ?? 1.5,
+        ryBot: p.ryBot ?? p.r ?? 1.5,
+      }));
+      sweepTransportTube(
+        (lx, ly, lz, col) => point(Math.round(lx + a), Math.round(ly + b), Math.round(lz + c), col),
+        localPts,
+        (lx, ly, lz) => (typeof colFn === 'function' ? colFn(lx + a, ly + b, lz + c) : colFn),
+        opts ?? { stepsPerSeg: 24 },
+      );
+    };
     function loft(profile, start, end, shade) {
       for (let z = start; z <= end; z++) {
         const [cy, rx, ry] = profile(z);
@@ -219,7 +231,7 @@ function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, clear, rod, loft, g });
+    draw({ point, clear, sweep, loft, g });
   });
 }
 
@@ -443,34 +455,25 @@ function sculptQuillCluster(draw, zRows, yBaseFn, halfSpanFn) {
       const xTip = xi * 1.14;
       const yTip = yStart + 3.2 - sideRatio * 1.1;
       const zTip = z0 - 4.4;
-      draw.rod(
-        [
-          [xi, yStart, z0, 1.35],
-          [(xi + xTip) * 0.5, (yStart + yTip) * 0.5, (z0 + zTip) * 0.5, 1.05],
-        ],
-        PALETTE.quillDark,
-      );
-      draw.rod(
-        [
-          [(xi + xTip) * 0.5, (yStart + yTip) * 0.5, (z0 + zTip) * 0.5, 0.95],
-          [xTip, yTip, zTip, 0.65],
-        ],
-        ((Math.round(xi) + r) & 1) === 0 ? PALETTE.quillTip : PALETTE.quillCream,
-      );
+      draw.sweep([
+          { x: xi, y: yStart, z: z0, rx: 1.35, ryTop: 1.35, ryBot: 1.35 },
+          { x: (xi + xTip) * 0.5, y: (yStart + yTip) * 0.5, z: (z0 + zTip) * 0.5, rx: 1.05, ryTop: 1.05, ryBot: 1.05 },
+        ], () => (PALETTE.quillDark));
+      draw.sweep([
+          { x: (xi + xTip) * 0.5, y: (yStart + yTip) * 0.5, z: (z0 + zTip) * 0.5, rx: 0.95, ryTop: 0.95, ryBot: 0.95 },
+          { x: xTip, y: yTip, z: zTip, rx: 0.65, ryTop: 0.65, ryBot: 0.65 },
+        ], () => (((Math.round(xi) + r) & 1) === 0 ? PALETTE.quillTip : PALETTE.quillCream));
     }
   }
 }
 
 function sculptStubbyPaw(draw, cx, cz) {
   // Short dark ankle & stubby paw grounded flush at y = 0
-  draw.rod(
-    [
-      [cx, 4.2, cz, 1.9],
-      [cx, 2.0, cz + 0.6, 2.1],
-      [cx, 1.2, cz + 2.2, 1.9],
-    ],
-    PALETTE.pawDark,
-  );
+  draw.sweep([
+      { x: cx, y: 4.2, z: cz, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+      { x: cx, y: 2.0, z: cz + 0.6, rx: 2.1, ryTop: 2.1, ryBot: 2.1 },
+      { x: cx, y: 1.2, z: cz + 2.2, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+    ], () => (PALETTE.pawDark));
   // Ground-flush sole pad at y = 0 with tiny dark claws at front
   for (let dx = -2; dx <= 2; dx++) {
     for (let dz = -1; dz <= 3; dz++) {
@@ -497,14 +500,15 @@ function _w8aOrig_buildVisual(ctx = {}) {
   });
   const isOral = (c) => c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue || c === mouth.meta.throat;
 
-  const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+  const lodLevel = Number(ctx.lodLevel ?? ctx.lod ?? 0) >= 1 ? 1 : 0;
+  const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', { ...ctx, lodLevel }, {
     oral: mouth.meta,
     limits: HEDGEHOG_JOINT_LIMITS,
     motionProfile,
     motionFit,
     availableActions,
   });
-  const part = sculptor(model);
+  const part = createAnatomicalSculptor(model);
 
   // 1. Pelvis / Rounded Rear Quill Dome
   part('pelvis', 'root', [0, 16, -11], [-17, 5, -26], [17, 35, 3], (draw) => {
@@ -521,6 +525,23 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const torsoPlug = loftSocketPlug(trunkProfile, -1, -1, 0.24, 2);
   part('torso', 'pelvis', [0, 16, -1], [-17, 5, -10], [17, 36, 20], (draw) => {
     draw.loft(trunkProfile, -1, 18, shadeBody);
+    // W16B anatomical detail: layered chevron dorsal quill tufts arching backward
+    for (let z = 0; z <= 17; z += 2) {
+      const zt = z / 17;
+      const spineY = 27.5 + Math.sin(zt * Math.PI) * 3.8;
+      for (const sx of [-9, -6, -3, 0, 3, 6, 9]) {
+        const drop = Math.abs(sx) * 0.45;
+        const y0 = Math.round(spineY - drop);
+        if (y0 < 18) continue;
+        draw.sweep(
+          [
+            { x: sx, y: y0, z, rx: 1.15, ryTop: 1.15, ryBot: 1.0 },
+            { x: sx * 1.12, y: y0 + 2.6, z: z - 2.6, rx: 0.72, ryTop: 0.72, ryBot: 0.65 },
+          ],
+          (x, y, zz) => (y >= y0 + 1.8 ? 0xf2e8d5 : shadeBody(x, y, zz)),
+        );
+      }
+    }
     torsoPlug.draw(draw.loft, PALETTE.quillDark);
     sculptQuillCluster(
       draw,
@@ -612,7 +633,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       if (isOral(c) && (Math.abs(u) >= 0.50 || z >= 28)) return shadeHead(x, y, z, v, u);
       return c;
     });
-    draw.rod([[-1.8, 12.6, 23.5, 1.3], [1.8, 12.6, 23.5, 1.3]], PALETTE.faceOatmeal);
+    draw.sweep([{ x: -1.8, y: 12.6, z: 23.5, rx: 1.3, ryTop: 1.3, ryBot: 1.3 }, { x: 1.8, y: 12.6, z: 23.5, rx: 1.3, ryTop: 1.3, ryBot: 1.3 }], () => (PALETTE.faceOatmeal));
     // Strictly interior recessed tongue trough (z=27) enclosed by solid oatmeal outer chin & lips
     draw.point(-2, 14, 27, PALETTE.faceOatmeal);
     draw.point(2, 14, 27, PALETTE.faceOatmeal);
@@ -646,21 +667,15 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const xLo = s < 0 ? -11 : 4;
     const xHi = s < 0 ? -4 : 11;
     part(earName, 'head', [s * 6, 21, 19], [xLo, 18, 16], [xHi, 26, 23], (draw) => {
-      draw.rod(
-        [
-          [s * 5.6, 20.6, 19.0, 2.0],
-          [s * 7.8, 22.8, 18.8, 1.9],
-          [s * 8.4, 24.0, 19.2, 1.4],
-        ],
-        PALETTE.faceShade,
-      );
-      draw.rod(
-        [
-          [s * 7.0, 21.8, 19.8, 1.1],
-          [s * 7.8, 23.0, 19.8, 0.9],
-        ],
-        PALETTE.earInner,
-      );
+      draw.sweep([
+          { x: s * 5.6, y: 20.6, z: 19.0, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+          { x: s * 7.8, y: 22.8, z: 18.8, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+          { x: s * 8.4, y: 24.0, z: 19.2, rx: 1.4, ryTop: 1.4, ryBot: 1.4 },
+        ], () => (PALETTE.faceShade));
+      draw.sweep([
+          { x: s * 7.0, y: 21.8, z: 19.8, rx: 1.1, ryTop: 1.1, ryBot: 1.1 },
+          { x: s * 7.8, y: 23.0, z: 19.8, rx: 0.9, ryTop: 0.9, ryBot: 0.9 },
+        ], () => (PALETTE.earInner));
     });
   }
 
@@ -673,25 +688,19 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const footName = `foot_${sideTag}`;
 
     part(upperName, 'torso', [cx, 11, cz], [cx - 4, 5, cz - 4], [cx + 4, 15, cz + 4], (draw) => {
-      draw.rod(
-        [
-          [cx - s * 1.0, 13.4, cz, 3.0],
-          [cx, 9.6, cz + 0.3, 2.5],
-          [cx, 6.8, cz, 2.2],
-        ],
-        PALETTE.faceOatmeal,
-      );
+      draw.sweep([
+          { x: cx - s * 1.0, y: 13.4, z: cz, rx: 3.0, ryTop: 3.0, ryBot: 3.0 },
+          { x: cx, y: 9.6, z: cz + 0.3, rx: 2.5, ryTop: 2.5, ryBot: 2.5 },
+          { x: cx, y: 6.8, z: cz, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+        ], () => (PALETTE.faceOatmeal));
     });
 
     part(lowerName, upperName, [cx, 7, cz], [cx - 3, 3, cz - 3], [cx + 3, 9, cz + 3], (draw) => {
-      draw.rod(
-        [
-          [cx, 8.2, cz, 2.2],
-          [cx, 5.4, cz, 2.0],
-          [cx, 3.6, cz, 1.9],
-        ],
-        PALETTE.pawDark,
-      );
+      draw.sweep([
+          { x: cx, y: 8.2, z: cz, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+          { x: cx, y: 5.4, z: cz, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+          { x: cx, y: 3.6, z: cz, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+        ], () => (PALETTE.pawDark));
     });
 
     part(footName, lowerName, [cx, 3, cz], [cx - 4, 0, cz - 3], [cx + 4, 5, cz + 5], (draw) => {
@@ -709,25 +718,19 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const footName = `foot_${sideTag}`;
 
     part(upperName, 'pelvis', [cx, 11, hipZ], [cx - 4, 5, footZ - 4], [cx + 4, 15, hipZ + 4], (draw) => {
-      draw.rod(
-        [
-          [cx - s * 1.0, 13.4, hipZ, 3.2],
-          [cx, 9.6, hipZ - 0.5, 2.6],
-          [cx, 6.8, footZ, 2.2],
-        ],
-        PALETTE.faceOatmeal,
-      );
+      draw.sweep([
+          { x: cx - s * 1.0, y: 13.4, z: hipZ, rx: 3.2, ryTop: 3.2, ryBot: 3.2 },
+          { x: cx, y: 9.6, z: hipZ - 0.5, rx: 2.6, ryTop: 2.6, ryBot: 2.6 },
+          { x: cx, y: 6.8, z: footZ, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+        ], () => (PALETTE.faceOatmeal));
     });
 
     part(lowerName, upperName, [cx, 7, footZ], [cx - 3, 3, footZ - 3], [cx + 3, 9, footZ + 3], (draw) => {
-      draw.rod(
-        [
-          [cx, 8.2, footZ, 2.2],
-          [cx, 5.4, footZ, 2.0],
-          [cx, 3.6, footZ, 1.9],
-        ],
-        PALETTE.pawDark,
-      );
+      draw.sweep([
+          { x: cx, y: 8.2, z: footZ, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+          { x: cx, y: 5.4, z: footZ, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+          { x: cx, y: 3.6, z: footZ, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+        ], () => (PALETTE.pawDark));
     });
 
     part(footName, lowerName, [cx, 3, footZ], [cx - 4, 0, footZ - 3], [cx + 4, 5, footZ + 5], (draw) => {

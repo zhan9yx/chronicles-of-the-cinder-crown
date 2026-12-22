@@ -664,7 +664,13 @@ const _WAVE15B_V2_OVERRIDES = Object.freeze({
   c6_mhg_arm_redscale_cuirass: _w15bMod0,
   c6_mhg_arm_thundermane_cape: _w15bMod1,
 });
-export const pack = applyWave15bV2Pack(
+import { applyWave17bV2Pack } from '../../wardrobe/wave17b_v2/wire.js';
+import * as _w17bMod0 from '../../wardrobe/wave17b_v2/c6_mhg_arm_ironscale_sabatons.js';
+const _WAVE17B_V2_OVERRIDES = Object.freeze({
+  c6_mhg_arm_ironscale_sabatons: _w17bMod0,
+});
+export const pack = applyWave17bV2Pack(
+  applyWave15bV2Pack(
   applyWave15aV2Pack(
   applyWave11cV2Pack(
     applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
@@ -673,6 +679,8 @@ export const pack = applyWave15bV2Pack(
   _WAVE15A_V2_OVERRIDES
 ),
   _WAVE15B_V2_OVERRIDES
+),
+  _WAVE17B_V2_OVERRIDES
 );
 export const entries = pack.entries;
 

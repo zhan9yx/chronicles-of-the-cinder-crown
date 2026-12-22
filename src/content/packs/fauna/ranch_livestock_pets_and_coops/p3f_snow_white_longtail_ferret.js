@@ -1,6 +1,6 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, createAnatomicalSculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import {
@@ -196,10 +196,22 @@ function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
       if (typeof g.clear === 'function') g.clear(rx, ry, rz);
       else g.set(rx, ry, rz, 0);
     };
-    const rod = (nodes, color) => g.sculptTaperedSpine(
-      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44 },
-    );
+    const sweep = (pts, colFn, opts) => {
+      const localPts = pts.map((p) => ({
+        x: p.x - a,
+        y: p.y - b,
+        z: p.z - c,
+        rx: p.rx ?? p.r ?? 1.5,
+        ryTop: p.ryTop ?? p.r ?? 1.5,
+        ryBot: p.ryBot ?? p.r ?? 1.5,
+      }));
+      sweepTransportTube(
+        (lx, ly, lz, col) => point(Math.round(lx + a), Math.round(ly + b), Math.round(lz + c), col),
+        localPts,
+        (lx, ly, lz) => (typeof colFn === 'function' ? colFn(lx + a, ly + b, lz + c) : colFn),
+        opts ?? { stepsPerSeg: 24 },
+      );
+    };
     function loft(profile, start, end, shade) {
       for (let z = start; z <= end; z++) {
         const [cy, rx, ry] = profile(z);
@@ -212,7 +224,7 @@ function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, clear, rod, loft, g });
+    draw({ point, clear, sweep, loft, g });
   });
 }
 
@@ -439,12 +451,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   );
 
-  // sculptor() automatically registers virtual root at [0, 0, 0]
-  const part = sculptor({ bone: r.bone });
+  // createAnatomicalSculptor() automatically registers virtual root at [0, 0, 0]
+  const part = createAnatomicalSculptor({ bone: r.bone });
 
   // 1. Pelvis (rounded supple hindquarters)
   const pelvisPlug = loftSocketPlug(profile, -4, 1, 0.22, 2);
-  part('pelvis', 'root', [0, 14, -17], [-9, 8, -30], [9, 24, pelvisPlug.to + 2], ({ loft }) => {
+  part('pelvis', 'root', [0, 14, -17], [-9, 8, -30], [9, 24, pelvisPlug.to + 2], ({ loft, sweep }) => {
     loft(profile, -28, -4, ferretSkin);
     pelvisPlug.draw(loft, pal.pearlCream);
   });
@@ -452,8 +464,18 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 2. Torso (slender flexible elongated back)
   const torsoBackPlug = loftSocketPlug(profile, -5, -1, 0.22, 2);
   const torsoFrontPlug = loftSocketPlug(profile, 20, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 15, -4], [-9, 8, torsoBackPlug.from - 2], [9, 25, torsoFrontPlug.to + 2], ({ loft }) => {
+  part('torso', 'pelvis', [0, 15, -4], [-9, 8, torsoBackPlug.from - 2], [9, 25, torsoFrontPlug.to + 2], ({ loft, sweep }) => {
     loft(profile, -5, 20, ferretSkin);
+    // W16B anatomical detail: sleek continuous muscled dorsal contour
+    sweep(
+      [
+        { x: 0, y: 18.8, z: -4.5, rx: 3.4, ryTop: 2.2, ryBot: 1.8 },
+        { x: 0, y: 20.6, z: 3.5, rx: 4.8, ryTop: 2.8, ryBot: 2.2 },
+        { x: 0, y: 20.2, z: 11.5, rx: 4.6, ryTop: 2.6, ryBot: 2.0 },
+        { x: 0, y: 18.6, z: 18.5, rx: 3.0, ryTop: 2.0, ryBot: 1.6 },
+      ],
+      (x, y, zz) => ferretSkin(x, y, zz),
+    );
     torsoBackPlug.draw(loft, pal.pearlCream);
     torsoFrontPlug.draw(loft, pal.pearlCream);
   });
@@ -461,7 +483,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 3. Neck (graceful agile ferret neck + tiny crimson ribbon collar & brass bell)
   const neckBackPlug = loftSocketPlug(profile, 20, -1, 0.22, 2);
   const neckFrontPlug = loftSocketPlug(profile, 34, 1, 0.22, 2);
-  part('neck', 'torso', [0, 18, 22], [-8, 12, neckBackPlug.from - 2], [8, 30, neckFrontPlug.to + 2], ({ point, rod, loft }) => {
+  part('neck', 'torso', [0, 18, 22], [-8, 12, neckBackPlug.from - 2], [8, 30, neckFrontPlug.to + 2], ({ point, sweep, loft }) => {
     loft(profile, 20, 34, ferretSkin);
     neckBackPlug.draw(loft, pal.pearlCream);
     neckFrontPlug.draw(loft, pal.pearlCream);
@@ -479,15 +501,15 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
     }
     // Ribbon bow tails fluttering behind nape
-    rod([[0, 25, 27, 1.4], [-3, 24, 24, 1.1], [-4, 22, 21, 0.9]], pal.crimsonRibbon);
-    rod([[0, 25, 27, 1.4], [3, 24, 24, 1.1], [4, 22, 21, 0.9]], pal.crimsonRibbon);
+    sweep([{ x: 0, y: 25, z: 27, rx: 1.4, ryTop: 1.4, ryBot: 1.4 }, { x: -3, y: 24, z: 24, rx: 1.1, ryTop: 1.1, ryBot: 1.1 }, { x: -4, y: 22, z: 21, rx: 0.9, ryTop: 0.9, ryBot: 0.9 }], pal.crimsonRibbon);
+    sweep([{ x: 0, y: 25, z: 27, rx: 1.4, ryTop: 1.4, ryBot: 1.4 }, { x: 3, y: 24, z: 24, rx: 1.1, ryTop: 1.1, ryBot: 1.1 }, { x: 4, y: 22, z: 21, rx: 0.9, ryTop: 0.9, ryBot: 0.9 }], pal.crimsonRibbon);
     // Tiny warm brass bell hanging at throat
     box(point, -1, 15, 25, 1, 17, 27, pal.brassBell);
   });
 
   // 4. Head (pointed snow-white ferret cranium, rounded rosy-lined ears, ruby-amber eyes, rosy nose)
   const headPlug = loftSocketPlug(profile, 34, -1, 0.22, 2);
-  sculptMatBone(r, 'head', 'neck', [0, 24, 34], [-9, 17, headPlug.from - 2], [9, 34, 49], ({ point, clear, rod, loft }) => {
+  sculptMatBone(r, 'head', 'neck', [0, 24, 34], [-9, 17, headPlug.from - 2], [9, 34, 49], ({ point, clear, sweep, loft }) => {
     headPlug.draw(loft, pal.pearlCream);
     loft(profile, 34, 46, (x, y, z, v, u, depth) => {
       const col = mouth.upper(x, y, z, v, u, depth);
@@ -520,7 +542,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     }
     // Rounded mustelid ears with warm rosy inner hollows
     for (const s of [-1, 1]) {
-      rod([[s * 3.8, 27.2, 35.5, 2.2], [s * 5.6, 30.2, 35.0, 2.0], [s * 6.0, 31.6, 34.8, 1.4]], pal.snowWhite);
+      sweep([{ x: s * 3.8, y: 27.2, z: 35.5, rx: 2.2, ryTop: 2.2, ryBot: 2.2 }, { x: s * 5.6, y: 30.2, z: 35.0, rx: 2.0, ryTop: 2.0, ryBot: 2.0 }, { x: s * 6.0, y: 31.6, z: 34.8, rx: 1.4, ryTop: 1.4, ryBot: 1.4 }], pal.snowWhite);
       box(point, s * 4, 28, 36, s * 5, 30, 36, pal.rosyEar);
       // Option B micro-recessed ruby-amber ferret eyes + snow eyelid shutter
       for (let ey = 24; ey <= 27; ey++) {
@@ -546,7 +568,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         point(s * 4, 27, ez, 0xe7e5e4, 'eyelid_skin');
       }
       // Soft cheek fur tufts
-      rod([[s * 4.2, 22.8, 37.5, 1.6], [s * 5.0, 22.0, 38.5, 1.3]], pal.pearlCream);
+      sweep([{ x: s * 4.2, y: 22.8, z: 37.5, rx: 1.6, ryTop: 1.6, ryBot: 1.6 }, { x: s * 5.0, y: 22.0, z: 38.5, rx: 1.3, ryTop: 1.3, ryBot: 1.3 }], pal.pearlCream);
     }
     // Rosy ferret nose button
     box(point, -1, 22, 46, 1, 23, 47, pal.rosyNose);
@@ -591,40 +613,40 @@ function _w8aOrig_buildVisual(ctx = {}) {
   });
 
   // 6. Long Sinuous 4-Segment Sweeping Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
-  part('tail_0', 'pelvis', [0, 14, -27], [-5, 8, -40], [5, 20, -24], ({ rod }) => {
-    rod([[0, 14.0, -26, 3.6], [0, 12.2, -32, 3.3], [0, 10.6, -38, 3.0]], pal.snowWhite);
+  part('tail_0', 'pelvis', [0, 14, -27], [-5, 8, -40], [5, 20, -24], ({ sweep }) => {
+    sweep([{ x: 0, y: 14.0, z: -26, rx: 3.6, ryTop: 3.6, ryBot: 3.6 }, { x: 0, y: 12.2, z: -32, rx: 3.3, ryTop: 3.3, ryBot: 3.3 }, { x: 0, y: 10.6, z: -38, rx: 3.0, ryTop: 3.0, ryBot: 3.0 }], pal.snowWhite);
   });
-  part('tail_1', 'tail_0', [0, 10, -38], [-5, 5, -51], [5, 16, -35], ({ rod }) => {
-    rod([[0, 10.6, -37, 3.0], [0, 9.6, -43, 2.8], [0, 9.4, -49, 2.6]], pal.snowWhite);
+  part('tail_1', 'tail_0', [0, 10, -38], [-5, 5, -51], [5, 16, -35], ({ sweep }) => {
+    sweep([{ x: 0, y: 10.6, z: -37, rx: 3.0, ryTop: 3.0, ryBot: 3.0 }, { x: 0, y: 9.6, z: -43, rx: 2.8, ryTop: 2.8, ryBot: 2.8 }, { x: 0, y: 9.4, z: -49, rx: 2.6, ryTop: 2.6, ryBot: 2.6 }], pal.snowWhite);
   });
-  part('tail_2', 'tail_1', [0, 9, -49], [-5, 5, -62], [5, 16, -46], ({ rod }) => {
-    rod([[0, 9.4, -48, 2.6], [0, 10.0, -54, 2.4], [0, 11.4, -60, 2.2]], pal.pearlCream);
+  part('tail_2', 'tail_1', [0, 9, -49], [-5, 5, -62], [5, 16, -46], ({ sweep }) => {
+    sweep([{ x: 0, y: 9.4, z: -48, rx: 2.6, ryTop: 2.6, ryBot: 2.6 }, { x: 0, y: 10.0, z: -54, rx: 2.4, ryTop: 2.4, ryBot: 2.4 }, { x: 0, y: 11.4, z: -60, rx: 2.2, ryTop: 2.2, ryBot: 2.2 }], pal.pearlCream);
   });
-  part('tail_3', 'tail_2', [0, 11, -60], [-4, 7, -72], [4, 19, -57], ({ rod }) => {
-    rod([[0, 11.4, -59, 2.2], [0, 13.0, -64, 1.9]], pal.pearlCream);
-    rod([[0, 13.0, -64, 1.8], [0, 14.8, -69, 1.4]], pal.tailTipSoft);
+  part('tail_3', 'tail_2', [0, 11, -60], [-4, 7, -72], [4, 19, -57], ({ sweep }) => {
+    sweep([{ x: 0, y: 11.4, z: -59, rx: 2.2, ryTop: 2.2, ryBot: 2.2 }, { x: 0, y: 13.0, z: -64, rx: 1.9, ryTop: 1.9, ryBot: 1.9 }], pal.pearlCream);
+    sweep([{ x: 0, y: 13.0, z: -64, rx: 1.8, ryTop: 1.8, ryBot: 1.8 }, { x: 0, y: 14.8, z: -69, rx: 1.4, ryTop: 1.4, ryBot: 1.4 }], pal.tailTipSoft);
   });
 
   // 7. Short Nimble Legs (even-Y lower pivots at y = 6, lo[1] = 0, solid paws at y = 0..1)
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? -1 : 1;
     // Front leg
-    part(`leg_F${side}_upper`, 'torso', [s * 5, 13, 14], [s * 5 - 4, 5, 10], [s * 5 + 4, 18, 19], ({ rod }) => {
-      rod([[s * 5.0, 15.0, 14.0, 2.7], [s * 5.2, 10.5, 14.5, 2.3], [s * 5.2, 6.0, 15.0, 2.0]], pal.snowWhite);
+    part(`leg_F${side}_upper`, 'torso', [s * 5, 13, 14], [s * 5 - 4, 5, 10], [s * 5 + 4, 18, 19], ({ sweep }) => {
+      sweep([{ x: s * 5.0, y: 15.0, z: 14.0, rx: 2.7, ryTop: 2.7, ryBot: 2.7 }, { x: s * 5.2, y: 10.5, z: 14.5, rx: 2.3, ryTop: 2.3, ryBot: 2.3 }, { x: s * 5.2, y: 6.0, z: 15.0, rx: 2.0, ryTop: 2.0, ryBot: 2.0 }], pal.snowWhite);
     });
-    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 6, 15], [s * 5 - 4, 0, 11], [s * 5 + 4, 8, 21], ({ point, rod }) => {
-      rod([[s * 5.2, 6.4, 15.0, 2.0], [s * 5.2, 2.5, 15.8, 1.9]], pal.snowWhite);
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 6, 15], [s * 5 - 4, 0, 11], [s * 5 + 4, 8, 21], ({ point, sweep }) => {
+      sweep([{ x: s * 5.2, y: 6.4, z: 15.0, rx: 2.0, ryTop: 2.0, ryBot: 2.0 }, { x: s * 5.2, y: 2.5, z: 15.8, rx: 1.9, ryTop: 1.9, ryBot: 1.9 }], pal.snowWhite);
       // Grounded paw flush at y = 0..1 (4x4+ footprint so LOD1 stays at y = 0)
       box(point, s * 5 - 2, 0, 14, s * 5 + 2, 1, 19, pal.snowWhite);
       box(point, s * 5 - 1, 0, 15, s * 5 + 1, 0, 18, pal.pawPink);
     });
 
     // Hind leg
-    part(`leg_B${side}_upper`, 'pelvis', [s * 5, 13, -15], [s * 5 - 4, 5, -20], [s * 5 + 4, 18, -10], ({ rod }) => {
-      rod([[s * 5.0, 15.0, -15.0, 2.9], [s * 5.2, 10.2, -16.2, 2.4], [s * 5.2, 6.0, -15.2, 2.1]], pal.snowWhite);
+    part(`leg_B${side}_upper`, 'pelvis', [s * 5, 13, -15], [s * 5 - 4, 5, -20], [s * 5 + 4, 18, -10], ({ sweep }) => {
+      sweep([{ x: s * 5.0, y: 15.0, z: -15.0, rx: 2.9, ryTop: 2.9, ryBot: 2.9 }, { x: s * 5.2, y: 10.2, z: -16.2, rx: 2.4, ryTop: 2.4, ryBot: 2.4 }, { x: s * 5.2, y: 6.0, z: -15.2, rx: 2.1, ryTop: 2.1, ryBot: 2.1 }], pal.snowWhite);
     });
-    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 5, 6, -15], [s * 5 - 4, 0, -19], [s * 5 + 4, 8, -9], ({ point, rod }) => {
-      rod([[s * 5.2, 6.4, -15.2, 2.0], [s * 5.2, 2.5, -14.2, 1.9]], pal.snowWhite);
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 5, 6, -15], [s * 5 - 4, 0, -19], [s * 5 + 4, 8, -9], ({ point, sweep }) => {
+      sweep([{ x: s * 5.2, y: 6.4, z: -15.2, rx: 2.0, ryTop: 2.0, ryBot: 2.0 }, { x: s * 5.2, y: 2.5, z: -14.2, rx: 1.9, ryTop: 1.9, ryBot: 1.9 }], pal.snowWhite);
       // Grounded hind paw flush at y = 0..1
       box(point, s * 5 - 2, 0, -16, s * 5 + 2, 1, -11, pal.snowWhite);
       box(point, s * 5 - 1, 0, -15, s * 5 + 1, 0, -12, pal.pawPink);

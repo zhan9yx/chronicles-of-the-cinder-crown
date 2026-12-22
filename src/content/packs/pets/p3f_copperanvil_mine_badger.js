@@ -20,11 +20,19 @@
  */
 
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -256,7 +264,6 @@ export const MOTION_PROFILE = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   anatomicalPreset: 'plantigrade',
-  bendSign: -1,
   archetype: 'quadruped',
   strideHz: 1.9,
   sway: 0.062,
@@ -689,8 +696,8 @@ function sculptorWithEyeMat(r) {
   }
 
   // 8 & 9. TAIL_0 -> TAIL_1: Short stubby grizzled & cream-tipped badger tail
-  part('tail_0', 'pelvis', [0, 14, -22], [-4, 10, -27], [4, 18, -20], ({ rod }) => {
-    rod(
+  part('tail_0', 'pelvis', [0, 14, -22], [-4, 10, -27], [4, 18, -20], ({ point }) => {
+    __w17cSweep(point, 
       [
         [0, 14, -22, 3.0],
         [0, 13, -25.5, 2.7],
@@ -699,8 +706,8 @@ function sculptorWithEyeMat(r) {
     );
   });
 
-  part('tail_1', 'tail_0', [0, 13, -25.5], [-4, 8, -31], [4, 16, -24], ({ rod }) => {
-    rod(
+  part('tail_1', 'tail_0', [0, 13, -25.5], [-4, 8, -31], [4, 16, -24], ({ point }) => {
+    __w17cSweep(point, 
       [
         [0, 13, -25.5, 2.5],
         [0, 11.5, -29.0, 1.8],
@@ -720,8 +727,8 @@ function sculptorWithEyeMat(r) {
   for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
     const uLo = [sx - 4, 5, Math.min(hipZ, kneeZ) - 4];
     const uHi = [sx + 4, 15, Math.max(hipZ, kneeZ) + 4];
-    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 12, hipZ], uLo, uHi, ({ rod }) => {
-      rod(
+    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 12, hipZ], uLo, uHi, ({ point }) => {
+      __w17cSweep(point, 
         [
           [sx, 12, hipZ, isRear ? 3.5 : 3.3],
           [sx, 9.5, Math.round((hipZ + kneeZ) * 0.5), 2.8],
@@ -733,8 +740,8 @@ function sculptorWithEyeMat(r) {
 
     const lLo = [sx - 3, 2, Math.min(kneeZ, ankleZ) - 3];
     const lHi = [sx + 3, 9, Math.max(kneeZ, ankleZ) + 3];
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 7, kneeZ], lLo, lHi, ({ rod }) => {
-      rod(
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 7, kneeZ], lLo, lHi, ({ point }) => {
+      __w17cSweep(point, 
         [
           [sx, 7, kneeZ, 2.3],
           [sx, 5, Math.round((kneeZ + ankleZ) * 0.5), 2.1],
@@ -747,7 +754,7 @@ function sculptorWithEyeMat(r) {
     const pLo = [sx - 4, 0, ankleZ - 3];
     const pHi = [sx + 4, 5, ankleZ + 7];
     part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 3, ankleZ], pLo, pHi, ({ point, rod }) => {
-      rod(
+      __w17cSweep(point, 
         [
           [sx, 3, ankleZ, 2.0],
           [sx, 1.8, ankleZ + 1.5, 2.1],

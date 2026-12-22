@@ -72,28 +72,28 @@ export function build(options = {}) {
 
   const mx = 20;
   const mz = 18;
-  // High-rise overall waist & closed crotch seat (y=50..73)
+  // Wave-17C P0 Fix: Open-waist high-rise overall (zero solid crotch/waist slab) + BodyCage clearance
   for (let y = 50; y <= 73; y += 1) {
-    const rx = 15.2 + (y >= 68 ? 0.8 : 0);
-    const rz = 12.0 + (y >= 68 ? 0.6 : 0);
-    for (let z = 4; z <= 32; z += 1) {
-      for (let x = 3; x <= 37; x += 1) {
+    const rx = 17.4 + (y >= 68 ? 0.8 : 0);
+    const rz = 14.2 + (y >= 68 ? 0.6 : 0);
+    for (let z = 2; z <= 34; z += 1) {
+      for (let x = 1; x <= 39; x += 1) {
         const dx = x - mx;
         const dz = z - mz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if (y > 55 && (dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
-        const isRivet = dz > 9 && y === 70 && (Math.abs(dx) === 7 || Math.abs(dx) === 2);
-        const isPocketSeam = dz > 9 && y >= 58 && y <= 65 && Math.abs(dx) >= 8 && Math.abs(dx) <= 12;
+        if ((dx / (rx - 2.0)) ** 2 + (dz / (rz - 2.0)) ** 2 < 1.0) continue;
+        const isRivet = dz > 11 && y === 70 && (Math.abs(dx) === 7 || Math.abs(dx) === 2);
+        const isPocketSeam = dz > 11 && y >= 58 && y <= 65 && Math.abs(dx) >= 8 && Math.abs(dx) <= 12;
         g.set(x, y, z, isRivet ? cBrass(x, y, z) : (isPocketSeam ? cDark(x, y, z) : cCanvas(x, y, z)), isRivet ? 3 : 1);
       }
     }
   }
   // Sturdy wide miner trouser legs with riveted leather knee guards (y=2..51)
   for (const s of [-1, 1]) {
-    const lx = mx + s * 8.4;
-    for (let y = 2; y <= 51; y += 1) {
-      const rx = 6.2 + (y / 51) * 1.4;
-      const rz = 6.8 + (y / 51) * 1.2;
+    const lx = mx + s * 9.0;
+    for (let y = 2; y <= 49; y += 1) {
+      const rx = 7.4 + (y / 51) * 1.6;
+      const rz = 8.4 + (y / 51) * 1.6;
       const isKnee = y >= 24 && y <= 34;
       for (let z = Math.floor(mz - rz - 1); z <= Math.ceil(mz + rz + 1); z += 1) {
         for (let x = Math.floor(lx - rx - 1); x <= Math.ceil(lx + rx + 1); x += 1) {

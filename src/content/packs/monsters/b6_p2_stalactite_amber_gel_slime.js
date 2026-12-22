@@ -25,10 +25,18 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
-  sculptor,
-} from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile,
+  sculptor, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import {
   createDefaultHumanoidExpressionSpec,
   validateExpressionSpec,
@@ -253,7 +261,6 @@ export const MOTION_PROFILE = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   anatomicalPreset: 'gel',
-  bendSign: 1,
   archetype: 'floating_ethereal',
   idle: 'coil',
   strideHz: 0.78,
@@ -461,6 +468,17 @@ function sculptorWithEyeMat(r) {
       point(bx + 1, by, bz, AMBER_FOAM);
       point(bx, by + 1, bz, CALCITE_SPECK(bx, by + 1, bz));
     }
+    // Wave-16C: 8 sculpted stalactite amber drip ribs sweeping down dome skirt
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2 + 0.2;
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      __w16cSweep(point, [
+        [c * 10.6, 26, sn * 10.6, 1.25],
+        [c * 15.8, 15, sn * 15.8, 1.65],
+        [c * 18.8, 4, sn * 18.8, 2.05],
+      ], (x, y, z) => (y < 8 ? AMBER_FOAM : CALCITE_SPECK(x, y, z)));
+    }
   });
 
   // 2. Embedded Child Bone `core`: Ancient Mineral-Crystal & Fossil Nucleus (Strictly Inside Cavity)
@@ -521,8 +539,22 @@ function sculptorWithEyeMat(r) {
         for (let dy = 15; dy <= 17; dy += 1) {
           point(sx * dx, dy, 4, CORE_GLOW, 'eye_cornea');
           point(sx * dx, dy, 5, CORE_GLOW, 'eye_cornea');
+          point(sx * dx, dy, 6, CORE_GLOW, 'eye_cornea');
         }
       }
+      // Subtle specular catchlight inside core eye
+      point(sx * 2, 17, 6, 0xfff6d6, 'eye_cornea');
+    }
+    // Wave-16C sculptural internal amber mineral ribs via sweepTransportTube
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2;
+      const rx = Math.cos(a) * 6.0;
+      const rz = Math.sin(a) * 6.0;
+      __w16cSweep(point, [
+        [rx * 0.5, 11, rz * 0.5, 1.35],
+        [rx, 15, rz, 1.15],
+        [rx * 0.45, 20, rz * 0.45, 0.9],
+      ], i % 2 === 0 ? CORE_CRYSTAL(rx, 15, rz) : CORE_GLOW);
     }
   });
 

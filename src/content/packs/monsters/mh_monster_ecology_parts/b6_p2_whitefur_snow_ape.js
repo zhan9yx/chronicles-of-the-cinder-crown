@@ -24,8 +24,7 @@ import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -175,6 +174,30 @@ function _w7bWrapAssetEntry(entry) {
 export const ASSET_ID = 'c6_mhe_whitefur_snow_ape';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
+
+function _w16aLoftTube(pointFn, nodes, shadeFn, opts = {}) {
+  const rxMul = opts.rxMul ?? 1.04;
+  const ryMul = opts.ryMul ?? 1.06;
+  const stations = nodes.map((pt) => {
+    const [x, y, z, r = 1.0] = pt;
+    const rad = Math.max(0.55, r);
+    return { x, y, z, rx: rad * rxMul, ry: rad * ryMul };
+  });
+  const colFn = typeof shadeFn === 'function' ? shadeFn : () => shadeFn;
+  return sweepTransportTube(
+    (x, y, z, col) => pointFn(x, y, z, col),
+    stations,
+    (x, y, z, u, v, t) => colFn(x, y, z, u, v, t),
+    {
+      capStart: opts.capStart ?? true,
+      capEnd: opts.capEnd ?? true,
+      linear: opts.linear ?? false,
+      relief: opts.relief ?? null,
+      maxReliefPad: opts.maxReliefPad ?? 2.0,
+    }
+  );
+}
+
 export const VOXEL_SIZE = 0.025;
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
@@ -515,6 +538,18 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
       paintIceShard(draw, [s * 6.2, 47.0, 2.0], [s * 9.0, 53.6, -2.5], 1.8);
     }
     paintIceShard(draw, [0, 47.5, 3.0], [0, 53.8, -2.0], 2.0);
+    for (const side of [-1, 1]) {
+      _w16aLoftTube(
+        draw.point,
+        [
+          [side * 7.5, 36.0, 5.5, 4.5],
+          [side * 11.5, 34.5, 1.5, 4.8],
+          [side * 10.5, 30.0, -3.0, 3.9],
+        ],
+        (x, y, z) => (y >= 34 ? evalColor(PAL.iceBright, x, y, z) : evalColor(PAL.furIceGrey, x, y, z)),
+        { rxMul: 1.08, ryMul: 1.14, relief: (u, v, t) => Math.sin(t * 12.0 + u * 2.2) * 0.38 }
+      );
+    }
   });
 
   // 4. Neck_0 (heavy shaggy frost-white collar ruff)
@@ -575,23 +610,25 @@ export function buildWhitefurSnowApeRig(assetId = ASSET_ID, ctx = {}) {
       fillEllipsoid(draw, s * 6.8, 41.4, 18.8, 2.8, 4.4, 3.6, PAL.furSnow);
       // Rounded weathered slate primate ears
       fillEllipsoid(draw, s * 7.8, 43.2, 17.5, 1.4, 2.0, 1.4, PAL.faceSlate);
-      // Option B micro-recessed golden-amber ape eyes under heavy brow ridge
-      for (let bx = 2; bx <= 4; bx++) {
-        for (let by = 42; by <= 43; by++) {
+      // Option B recessed warm-amber ape eyes framed by deep slate-charcoal mask (QA W2 fix)
+      for (let bx = 2; bx <= 5; bx++) {
+        for (let by = 41; by <= 44; by++) {
           draw.clear(s * bx, by, 25);
           draw.clear(s * bx, by, 26);
-          draw.point(s * bx, by, 22, PAL.eyePupil);
-          draw.point(s * bx, by, 23, PAL.eyePupil);
+          draw.point(s * bx, by, 22, 0x0c0e14);
+          draw.point(s * bx, by, 23, 0x0c0e14);
         }
       }
       for (let bx = 2; bx <= 4; bx++) {
-        draw.point(s * bx, 42, 24, bx === 3 ? PAL.eyePupil : PAL.eyeAmber, 'eye_cornea');
-        draw.point(s * bx, 43, 24, bx === 3 ? PAL.eyeGlint : PAL.eyeAmber, 'eye_cornea');
+        draw.point(s * bx, 42, 24, bx === 3 ? 0x100c08 : 0xffaa18, 'eye_cornea');
+        draw.point(s * bx, 43, 24, bx === 3 ? 0xfff3c4 : 0xffc63a, 'eye_cornea');
+        draw.point(s * bx, 42, 25, bx === 3 ? 0x0a0806 : 0xf29912, 'eye_cornea');
+        draw.point(s * bx, 43, 25, bx === 3 ? 0xffffff : 0xffbe2e, 'eye_cornea');
       }
       for (let bx = 2; bx <= 4; bx++) {
         for (let by = 44; by <= 45; by++) {
-          draw.point(s * bx, by, 24, evalColor(PAL.faceDark, s * bx, by, 24), 'eyelid_skin');
-          draw.point(s * bx, by, 25, evalColor(PAL.faceDark, s * bx, by, 25), 'eyelid_skin');
+          draw.point(s * bx, by, 24, 0x1a202c, 'eyelid_skin');
+          draw.point(s * bx, by, 25, 0x1a202c, 'eyelid_skin');
         }
       }
       // Protruding upper ivory canine fangs
@@ -848,7 +885,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 146,
     maxPrimitives: 208,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'snow_mane', 'glacial_ice', 'charcoal_palm']),
+    sharedMaterialKeys: Object.freeze(['snow_mane', 'glacial_ice', 'charcoal_palm']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

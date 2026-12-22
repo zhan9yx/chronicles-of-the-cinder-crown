@@ -19,11 +19,19 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -552,25 +560,31 @@ export function buildSilversilkSpiderRig(assetId = ASSET_ID, ctx = {}) {
           draw.point(s * bx, by, 16, PAL.chitinBlack);
         }
       }
-      // Anterior median eyes (AME) & anterior lateral eyes (ALE) in recessed ocular sockets
-      for (let bx = 1; bx <= 3; bx++) {
-        for (let by = 16; by <= 17; by++) {
-          draw.point(s * bx, by, 18, bx === 2 && by === 16 ? PAL.eyeCore : PAL.eyeBlue, 'eye_cornea');
-        }
-      }
-      draw.point(s * 2, 17, 18, PAL.eyeGlint, 'eye_cornea');
-      for (let bx = 4; bx <= 5; bx++) {
-        for (let by = 15; by <= 16; by++) {
-          draw.point(s * bx, by, 17, bx === 5 ? PAL.eyeCore : PAL.eyeBlue, 'eye_cornea');
-        }
-      }
-      // Chitinous upper eyelid shutter & brow ridge
-      for (let bx = 1; bx <= 5; bx++) {
+      // Wave-16C: TRUE 8 glossy obsidian arachnid ocelli across prosoma front arc (ZERO horizontal bars)
+      for (let bx = 1; bx <= 6; bx++) {
         draw.point(s * bx, 18, 18, evalColor(PAL.chitinDeep, s * bx, 18, 18), 'eyelid_skin');
-        draw.point(s * bx, 18, 19, evalColor(PAL.chitinDeep, s * bx, 18, 19), 'eyelid_skin');
-        draw.point(s * bx, 19, 17, evalColor(PAL.chitinBlack, s * bx, 19, 17));
-        draw.point(s * bx, 19, 18, evalColor(PAL.chitinBlack, s * bx, 19, 18));
+        draw.point(s * bx, 17, 17, evalColor(PAL.chitinBlack, s * bx, 17, 17));
+        draw.point(s * bx, 16, 17, evalColor(PAL.chitinBlack, s * bx, 16, 17));
       }
+      const ocelliSpec = [
+        { x: 1, y: 16, z: 18, glint: PAL.eyeCore },
+        { x: 3, y: 16, z: 18, glint: PAL.eyeBlue },
+        { x: 2, y: 18, z: 17, glint: PAL.eyeGlint },
+        { x: 5, y: 16, z: 17, glint: PAL.eyeBlue },
+      ];
+      for (const oc of ocelliSpec) {
+        draw.point(s * oc.x, oc.y, oc.z, 0x080a0e, 'eye_cornea');
+        draw.point(s * oc.x, oc.y, oc.z + 1, oc.glint, 'eye_cornea');
+        draw.point(s * oc.x, oc.y + 1, oc.z, 0x11151d, 'eyelid_skin');
+      }
+      // Sculpted carapace ocular brow arch & lateral carapace keels via sweepTransportTube
+      __w16cSweep(draw.point, [
+        [s * 0.5, 19.4, 17.8, 1.05],
+        [s * 3.0, 19.0, 17.2, 1.15],
+        [s * 5.8, 17.8, 15.5, 1.0],
+        [s * 7.2, 16.2, 11.5, 1.1],
+        [s * 6.4, 15.5, 6.5, 0.95],
+      ], evalColor(PAL.chitinDeep, s * 3, 19, 17));
 
       // Twin articulated sensory pedipalps curving forward & down
       fillCapsule(draw, [s * 5.2, 13.4, 15.6], [s * 8.4, 14.8, 20.6], 1.35, 1.1, PAL.chitinViolet, 10);
@@ -762,7 +776,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 156,
     maxPrimitives: 220,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'obsidian_chitin', 'silver_silk', 'spectral_eye']),
+    sharedMaterialKeys: Object.freeze(['obsidian_chitin', 'silver_silk', 'spectral_eye']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

@@ -1,5 +1,15 @@
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../contracts/validators.js';
@@ -226,7 +236,6 @@ export const MOTION_PROFILE = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   anatomicalPreset: 'humanoid',
-  bendSign: 1,
   archetype: 'biped',
   idle: 'guard',
   handAction: 'spear',
@@ -460,6 +469,7 @@ function sculptorWithEyeMat(r) {
   part('pelvis', 'root', [0, 31, -4], [-15, 22, -15], [15, 40, 6], (draw) => {
     draw.loft(spine, -12, -3, (x, y, z, ny) => {
       if (y <= 28) return hash3(x, y, z) > 0.55 ? PAL.rootDark : PAL.stalkGroove;
+      if (y % 7 === 0 && (x * x + z * z) > 36) return PAL.gillDeep;
       return stalkShade(x, y, z, ny);
     });
 
@@ -472,7 +482,7 @@ function sculptorWithEyeMat(r) {
       const ang = (a / 10) * Math.PI * 2;
       const rx = Math.round(Math.cos(ang) * 10.5);
       const rz = Math.round(-4 + Math.sin(ang) * 7.5);
-      draw.rod(
+      __w16cSweep(draw.point, 
         [
           [rx, 30, rz, 1.4],
           [rx, 24, rz, 0.9],
@@ -485,6 +495,17 @@ function sculptorWithEyeMat(r) {
   // 2. TORSO (robust striated fungal stalk + bioluminescent mycelial veins + shelf-fungi)
   part('torso', 'pelvis', [0, 39, -1], [-17, 29, -13], [17, 62, 12], (draw) => {
     plugPelvisTorso.draw(draw.loft, PAL.stalkShade);
+    // Wave-16C: 6 sculpted glowing mycelial tendrils ascending the stalk
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2;
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      __w16cSweep(draw.point, [
+        [c * 9.5, 34, sn * 9.5, 1.05],
+        [c * 8.4, 44, sn * 8.4, 0.95],
+        [c * 7.6, 54, sn * 7.6, 0.85],
+      ], i % 2 === 0 ? PAL.gillGlow : PAL.capRim);
+    }
     draw.loft(spine, -4, 6, (x, y, z, ny) => {
       // Glowing cyan mycelial veins pulsing up the stalk torso
       if (Math.abs(Math.sin(x * 0.45 + y * 0.22)) > 0.92 && z > -2) {
@@ -506,6 +527,7 @@ function sculptorWithEyeMat(r) {
     }
   });
 
+  // Wave-16C: Extra bioluminescent stalk mycelial ribs on torso via sweepTransportTube
   // 3. NECK (thick fungal collar with radiating gill-ruff)
   part('neck', 'torso', [0, 56, 4], [-12, 50, -3], [12, 68, 14], (draw) => {
     plugTorsoNeck.draw(draw.loft, PAL.stalkShade);
@@ -640,12 +662,12 @@ function sculptorWithEyeMat(r) {
     }
     mouth.dentition(draw, false);
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.455, 61, 10, 1.5], [1.455, 61, 10, 1.5]], mouth.meta.gum);
+    __w16cSweep(draw.point, [[-1.455, 61, 10, 1.5], [1.455, 61, 10, 1.5]], mouth.meta.gum);
   });
 
   // 6. RIGHT SPEAR ARM CHAIN: arm_R_upper -> arm_R_lower -> weapon_R (Independent Crystal Spear)
   part('arm_R_upper', 'torso', [14, 53, 1], [9, 35, -7], [24, 60, 9], (draw) => {
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [14, 53, 1, 3.8],
         [16, 46, 1, 3.3],
@@ -661,7 +683,7 @@ function sculptorWithEyeMat(r) {
   });
 
   part('arm_R_lower', 'arm_R_upper', [17, 38, 2], [12, 24, -2], [23, 42, 14], (draw) => {
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [17, 38, 2, 2.9],
         [18, 33, 6, 2.7],
@@ -677,7 +699,7 @@ function sculptorWithEyeMat(r) {
   // Independent Bioluminescent Crystal Spear (`weapon_R`)
   part('weapon_R', 'arm_R_lower', [18, 29, 9], [12, 8, -6], [24, 66, 39], (draw) => {
     // Gnarled wooden/mycelial spear shaft running diagonally forward-upward
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [18, 11, -3, 1.5],
         [18, 29, 9, 1.6],
@@ -723,7 +745,7 @@ function sculptorWithEyeMat(r) {
 
   // 7. LEFT SHIELD ARM CHAIN: arm_L_upper -> arm_L_lower -> shield_L (Independent Thick Gill-Shield)
   part('arm_L_upper', 'torso', [-14, 53, 1], [-24, 35, -7], [-9, 60, 9], (draw) => {
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [-14, 53, 1, 3.8],
         [-16, 46, 1, 3.3],
@@ -738,7 +760,7 @@ function sculptorWithEyeMat(r) {
   });
 
   part('arm_L_lower', 'arm_L_upper', [-17, 38, 2], [-23, 25, -2], [-12, 42, 13], (draw) => {
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [-17, 38, 2, 2.9],
         [-18, 33, 6, 2.7],
@@ -801,7 +823,7 @@ function sculptorWithEyeMat(r) {
     const hipX = side * 8;
 
     part(`leg_${tag}_upper`, 'pelvis', [hipX, 30, -2], [hipX - 6, 15, -8], [hipX + 6, 34, 7], (draw) => {
-      draw.rod(
+      __w16cSweep(draw.point, 
         [
           [hipX, 31, -2, 4.6],
           [hipX, 24, 0, 4.1],
@@ -816,7 +838,7 @@ function sculptorWithEyeMat(r) {
     });
 
     part(`leg_${tag}_lower`, `leg_${tag}_upper`, [hipX, 17, 2], [hipX - 6, 4, -5], [hipX + 6, 20, 8], (draw) => {
-      draw.rod(
+      __w16cSweep(draw.point, 
         [
           [hipX, 17, 2, 3.5],
           [hipX, 11, 1, 3.2],
@@ -919,7 +941,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 128,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'emissive_spore', 'crystal_spear']),
+    sharedMaterialKeys: Object.freeze(['emissive_spore', 'crystal_spear']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

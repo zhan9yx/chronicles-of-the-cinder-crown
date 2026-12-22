@@ -18,7 +18,17 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, sculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -397,7 +407,7 @@ function shadeUmbralSpider(x, y, z) {
 }
 
 function drawScytheArmUpper(draw, shoulder, elbow, side) {
-  draw.rod(
+  __w16cSweep(draw.point, 
     [
       [shoulder[0], shoulder[1], shoulder[2], 2.6],
       [(shoulder[0] + elbow[0]) * 0.5 + side * 1.4, (shoulder[1] + elbow[1]) * 0.5 + 1.6, (shoulder[2] + elbow[2]) * 0.5, 2.3],
@@ -415,7 +425,7 @@ function drawInwardBoneScythe(draw, elbow, side) {
   const ey = elbow[1];
   const ez = elbow[2];
   // Armored dark forearm haft
-  draw.rod(
+  __w16cSweep(draw.point, 
     [
       [ex, ey, ez, 2.2],
       [ex + side * 1.8, ey - 1.2, ez + 5.0, 2.0],
@@ -431,9 +441,9 @@ function drawInwardBoneScythe(draw, elbow, side) {
     [ex - side * 10.8, ey - 4.8, ez + 21.6, 0.72],
     [ex - side * 13.6, ey - 5.0, ez + 19.6, 0.45],
   ];
-  draw.rod(bladePts, (x, y, z) => (z > ez + 18.0 ? PAL.BONE_WHITE : PAL.BONE_SILVER));
+  __w16cSweep(draw.point, bladePts, (x, y, z) => (z > ez + 18.0 ? PAL.BONE_WHITE : PAL.BONE_SILVER));
   // Inner serrated glowing violet-white cutting edge
-  draw.rod(
+  __w16cSweep(draw.point, 
     [
       [ex - side * 0.2, ey - 3.2, ez + 12.2, 0.85],
       [ex - side * 4.5, ey - 4.0, ez + 17.8, 0.75],
@@ -445,7 +455,7 @@ function drawInwardBoneScythe(draw, elbow, side) {
 }
 
 function drawSpiderLegUpper(draw, hip, knee) {
-  draw.rod(
+  __w16cSweep(draw.point, 
     [
       [hip[0], hip[1], hip[2], 2.0],
       [(hip[0] + knee[0]) * 0.5, (hip[1] + knee[1]) * 0.5 + 1.5, (hip[2] + knee[2]) * 0.5, 1.7],
@@ -457,7 +467,7 @@ function drawSpiderLegUpper(draw, hip, knee) {
 }
 
 function drawSpiderLegLower(draw, knee, ankle) {
-  draw.rod(
+  __w16cSweep(draw.point, 
     [
       [knee[0], knee[1], knee[2], 1.45],
       [(knee[0] + ankle[0]) * 0.5, (knee[1] + ankle[1]) * 0.5, (knee[2] + ankle[2]) * 0.5, 1.2],
@@ -470,7 +480,7 @@ function drawSpiderLegLower(draw, knee, ankle) {
 function drawSpiderTarsus(draw, ankle, side) {
   const ax = ankle[0];
   const az = ankle[2];
-  draw.rod(
+  __w16cSweep(draw.point, 
     [
       [ax, 4.0, az, 0.95],
       [ax + side * 1.2, 2.0, az, 0.78],
@@ -525,7 +535,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     plugTorso.draw(draw.loft, PAL.UMBRAL_ABYSS);
     draw.loft(SPIDER_PROFILE, 4, 18, shadeUmbralSpider);
     // Low dorsal chitin ridge & violet-glowing carapace seams
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [0, 16.4, 7.0, 1.3],
         [0, 16.6, 13.0, 1.2],
@@ -578,27 +588,29 @@ function _w8aOrig_buildVisual(ctx = {}) {
           draw.point(s * ex, ey, 23, 0x0b0814);
         }
       }
-      for (let ex = 1; ex <= 4; ex++) {
-        draw.point(s * ex, 17, 25, PAL.UMBRAL_ABYSS);
-        draw.point(s * ex, 17, 24, PAL.UMBRAL_ABYSS);
-        draw.point(s * ex, 15, 25, 0x1b1528, 'eyelid_skin');
-        draw.point(s * ex, 16, 25, 0x1b1528, 'eyelid_skin');
-        draw.point(s * ex, 15, 24, 0x1b1528, 'eyelid_skin');
-        draw.point(s * ex, 16, 24, 0x1b1528, 'eyelid_skin');
+      // Wave-16C: TRUE 8 glossy obsidian arachnid ocelli across prosoma front arc (ZERO mask/bars)
+      for (let ex = 1; ex <= 6; ex++) {
+        draw.point(s * ex, 16, 24, PAL.UMBRAL_ABYSS, 'eyelid_skin');
+        draw.point(s * ex, 16, 25, PAL.UMBRAL_ABYSS, 'eyelid_skin');
+        draw.point(s * ex, 15, 24, PAL.UMBRAL_ABYSS);
+        draw.point(s * ex, 14, 24, PAL.UMBRAL_ABYSS);
+        draw.point(s * ex, 13, 24, PAL.UMBRAL_ABYSS);
       }
-      for (let ex = 1; ex <= 4; ex++) {
-        for (let ey = 13; ey <= 14; ey++) {
-          const isGlint = ex === 2 && ey === 14;
-          const isCenter = ex === 2 || ex === 3;
-          const col = isGlint ? PAL.BONE_WHITE : isCenter ? PAL.VIOLET_PALE : PAL.VIOLET_GLOW;
-          draw.point(s * ex, ey, 24, col, 'eye_cornea');
-          draw.point(s * ex, ey, 25, col, 'eye_cornea');
-        }
+      const ocelliSpec = [
+        { x: 1, y: 14, z: 25, r: 0.9, glint: PAL.VIOLET_GLOW },   // AME
+        { x: 3, y: 14, z: 25, r: 0.75, glint: PAL.VIOLET_GLOW },  // ALE
+        { x: 2, y: 16, z: 24, r: 0.75, glint: 0x6a4499 },         // PME
+        { x: 5, y: 15, z: 23, r: 0.7, glint: 0x5c3a88 },          // PLE
+      ];
+      for (const oc of ocelliSpec) {
+        draw.point(s * oc.x, oc.y, oc.z, 0x09070f, 'eye_cornea');
+        draw.point(s * oc.x, oc.y + 1, oc.z, 0x0c0914, 'eyelid_skin');
+        draw.point(s * oc.x, oc.y, oc.z + 1, oc.glint, 'eye_cornea');
       }
     }
     // Curved bone-white venomous chelicerae fangs
     for (const side of [-1, 1]) {
-      draw.rod(
+      __w16cSweep(draw.point, 
         [
           [side * 2.8, 10.6, 24.5, 1.1],
           [side * 2.4, 8.6, 26.2, 0.8],
@@ -634,7 +646,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     draw.loft(SPIDER_PROFILE, -19, -4, shadeUmbralSpider);
     // Lateral armored chitin flange spurs on flat abdomen
     for (const side of [-1, 1]) {
-      draw.rod(
+      __w16cSweep(draw.point, 
         [
           [side * 12.6, 13.0, -14.0, 1.4],
           [side * 15.2, 13.4, -17.5, 0.8],
@@ -654,7 +666,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [-2.8, 12.2, -33.2, -4.4, 11.6, -37.0],
     ];
     for (const [x0, y0, z0, x1, y1, z1] of spinnerets) {
-      draw.rod(
+      __w16cSweep(draw.point, 
         [
           [x0, y0, z0, 1.3],
           [x1, y1, z1, 0.65],
@@ -680,7 +692,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [Math.floor(Math.min(sh[0], el[0]) - 5), 8, 11],
       [Math.ceil(Math.max(sh[0], el[0]) + 5), 19, 27],
       (draw) => {
-        draw.rod([[s * 6, 12, 15, 2.6], [sh[0], sh[1], sh[2], 2.4]], PAL.UMBRAL_ABYSS);
+        __w16cSweep(draw.point, [[s * 6, 12, 15, 2.6], [sh[0], sh[1], sh[2], 2.4]], PAL.UMBRAL_ABYSS);
         drawScytheArmUpper(draw, sh, el, s);
       }
     );
@@ -691,7 +703,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [Math.floor(Math.min(el[0], el[0] - s * 15) - 4), 6, 19],
       [Math.ceil(Math.max(el[0], el[0] - s * 15) + 4), 18, 47],
       (draw) => {
-        draw.rod([[el[0] - s * 1.5, el[1] - 0.5, el[2] - 2, 2.2], [el[0], el[1], el[2], 2.2]], PAL.UMBRAL_ABYSS);
+        __w16cSweep(draw.point, [[el[0] - s * 1.5, el[1] - 0.5, el[2] - 2, 2.2], [el[0], el[1], el[2], 2.2]], PAL.UMBRAL_ABYSS);
         drawInwardBoneScythe(draw, el, s);
       }
     );
@@ -718,7 +730,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       drawSpiderLegLower(draw, l.knee, l.ankle);
     });
     part(`paw_${l.id}`, `leg_${l.id}_lower`, l.ankle, [xMin, 0, zMin], [xMax, 9, zMax], (draw) => {
-      draw.rod([[l.ankle[0], 3, l.ankle[2], 2.5], [l.ankle[0], 7, l.ankle[2], 2.4]], PAL.UMBRAL_ABYSS);
+      __w16cSweep(draw.point, [[l.ankle[0], 3, l.ankle[2], 2.5], [l.ankle[0], 7, l.ankle[2], 2.4]], PAL.UMBRAL_ABYSS);
       drawSpiderTarsus(draw, l.ankle, l.side);
     });
   }

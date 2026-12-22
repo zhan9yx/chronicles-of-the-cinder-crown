@@ -36,8 +36,7 @@ import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
@@ -191,6 +190,30 @@ function _w7bWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c6_mhe_shadow_strigibear';
 export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
+
+function _w16aLoftTube(pointFn, nodes, shadeFn, opts = {}) {
+  const rxMul = opts.rxMul ?? 1.04;
+  const ryMul = opts.ryMul ?? 1.06;
+  const stations = nodes.map((pt) => {
+    const [x, y, z, r = 1.0] = pt;
+    const rad = Math.max(0.55, r);
+    return { x, y, z, rx: rad * rxMul, ry: rad * ryMul };
+  });
+  const colFn = typeof shadeFn === 'function' ? shadeFn : () => shadeFn;
+  return sweepTransportTube(
+    (x, y, z, col) => pointFn(x, y, z, col),
+    stations,
+    (x, y, z, u, v, t) => colFn(x, y, z, u, v, t),
+    {
+      capStart: opts.capStart ?? true,
+      capEnd: opts.capEnd ?? true,
+      linear: opts.linear ?? false,
+      relief: opts.relief ?? null,
+      maxReliefPad: opts.maxReliefPad ?? 2.0,
+    }
+  );
+}
+
 const VOXEL_SIZE_M = 0.025; // 2.5cm per voxel (~1.5m shoulder/crown, ~1.4m wide, ~2.0m long)
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
@@ -543,7 +566,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [0, Math.round(pivotCy), pivot],
       [evenLo(-rxMax), yLo, zLo],
       [rxMax, yHi, zHi],
-      ({ loft, rod }) => {
+      ({ point, loft }) => {
         if (plug) plug.draw(loft, PAL.underCore);
         loft(STRIGIBEAR_SECTIONS, from, to, (x, y, z, v, u, depth) =>
           shadeOwlbearBody(x, y, z, v, u, depth)
@@ -552,27 +575,27 @@ function _w7b_orig_buildVisual(ctx = {}) {
         // Hunched layered shoulder plumage hump on torso
         if (isTorso) {
           for (const s of [-1, 1]) {
-            rod(
+            _w16aLoftTube(point, 
               [
                 [s * 7, 50, 12, 4.2],
                 [s * 10, 52, 6, 3.6],
                 [s * 8, 49, 0, 2.8],
               ],
               (x, y, z) => ((Math.round(z) & 2) === 0 ? PAL.plumageIndigo : PAL.plumageSlate)
-            );
+            , { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.cos(t * 10.0 + v * 2.5) * 0.28 });
           }
         }
 
         // Lush flared owl-feather ruff encircling the neck
         if (isNeck) {
           for (const s of [-1, 1]) {
-            rod(
+            _w16aLoftTube(point, 
               [
                 [s * 8.5, 45.0, 21.0, 3.2],
                 [s * 11.2, 44.0, 17.5, 2.4],
               ],
               (x, y) => (y >= 45 ? PAL.plumageIndigo : PAL.plumageSilver)
-            );
+            , { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.cos(t * 10.0 + v * 2.5) * 0.28 });
           }
         }
       }
@@ -654,7 +677,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     jawHinge,
     [evenLo(-11), evenLo(35), evenLo(18)],
     [11, 50, 44],
-    ({ point, loft, rod }) => {
+    ({ point, loft }) => {
       loft(STRIGIBEAR_SECTIONS, jawHinge[2], 42, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -674,15 +697,15 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [tx, 54, 29],
       [evenLo(Math.min(tx, s * 14) - 3), evenLo(52), evenLo(17)],
       [Math.max(tx, s * 14) + 3, 66, 32],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [tx, 54.0, 29.0, 2.2],
             [s * 9.5, 58.5, 25.0, 1.7],
             [s * 12.5, 62.5, 20.5, 1.0],
           ],
           (x, y, z) => (y >= 60 ? PAL.plumageSilver : ((Math.round(z) & 2) === 0 ? PAL.plumageIndigo : PAL.plumageInk))
-        );
+        , { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.cos(t * 10.0 + v * 2.5) * 0.28 });
       }
     );
   }
@@ -701,9 +724,9 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [mx0, 46, 11],
       [evenLo(Math.min(mx0, mx1) - 4), evenLo(26), evenLo(-11)],
       [Math.max(mx0, mx1) + 4, 53, 17],
-      ({ point, rod }) => {
+      ({ point }) => {
         // Thick muscular mantle crest curving outward and sweeping down/back
-        rod(
+        _w16aLoftTube(point, 
           [
             [mx0, 46.5, 11.0, 3.6],
             [s * 19.5, 45.0, 7.0, 3.0],
@@ -711,7 +734,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
             [mx1, 32.0, -7.0, 1.5],
           ],
           (x, y) => (y >= 42 ? PAL.plumageInk : PAL.plumageIndigo)
-        );
+        , { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.cos(t * 10.0 + v * 2.5) * 0.28 });
         // Layered barred nocturnal flight-plume fringe hanging down from mantle ridge
         for (let i = 0; i <= 14; i++) {
           const t = i / 14;
@@ -751,8 +774,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [sx, hipY, z],
       [evenLo(sx - 7), evenLo(kneeY - 3), evenLo(Math.min(z, kneeZ) - 7)],
       [sx + 7, hipY + 7, Math.max(z, kneeZ) + 7],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [sx, hipY + 2, z, isFront ? 5.0 : 4.8],
             [sx, Math.round((hipY + kneeY) * 0.5), Math.round((z + kneeZ) * 0.5), 4.2],
@@ -762,7 +785,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
             if (isFront && y >= 24) return ((Math.round(zz) & 2) === 0 ? PAL.plumageIndigo : PAL.plumageSlate);
             return hash3(x, y, zz) > 0.5 ? PAL.furUmber : PAL.furDark;
           }
-        );
+        , { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.cos(t * 10.0 + v * 2.5) * 0.28 });
       }
     );
 
@@ -773,15 +796,15 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [sx, kneeY, kneeZ],
       [evenLo(sx - 6), evenLo(4), evenLo(Math.min(kneeZ, pawZ) - 6)],
       [sx + 6, kneeY + 4, Math.max(kneeZ, pawZ) + 6],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [sx, kneeY + 1, kneeZ, 3.5],
             [sx, Math.round((kneeY + 5) * 0.5), Math.round((kneeZ + pawZ) * 0.5), 3.1],
             [sx, 5, pawZ, 3.0],
           ],
           (x, y) => (y <= 8 ? PAL.furDark : PAL.furUmber)
-        );
+        , { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.cos(t * 10.0 + v * 2.5) * 0.28 });
       }
     );
 
@@ -792,14 +815,14 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [sx, 5, pawZ],
       [evenLo(sx - 7), 0, evenLo(pawZ - 6)],
       [sx + 7, 7, pawZ + 9],
-      ({ point, rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [sx, 5, pawZ, 3.1],
             [sx, 2, pawZ + 1, 3.4],
           ],
           PAL.furDark
-        );
+        , { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.cos(t * 10.0 + v * 2.5) * 0.28 });
         // Flat plantigrade bear sole resting strictly flush at y = 0..2
         for (let dx = -4; dx <= 4; dx++) {
           for (let dz = -3; dz <= 3; dz++) {

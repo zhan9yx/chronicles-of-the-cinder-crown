@@ -130,6 +130,16 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_cw_furn_pulley_tilt_drafting_workbench: Object.freeze({ mod: _p45Mod2, vs: 0.02, span: Object.freeze([88, 96, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8, y: 0.0, z: -0.48 }), max: Object.freeze({ x: 0.8, y: 1.82, z: 0.48 }) }) }),
   c3_cw_relic_perpetual_escapement_core: Object.freeze({ mod: _p6fMod0, vs: 0.012, span: Object.freeze([53, 66, 53]), bounds: Object.freeze({ min: Object.freeze({ x: -0.234, y: 0, z: -0.234 }), max: Object.freeze({ x: 0.234, y: 0.792, z: 0.234 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave17bV2Pack } from '../../wardrobe/wave17b_v2/wire.js';
+import * as _w17bMod0 from '../../wardrobe/wave17b_v2/c3_cw_garment_artificer_brass_buckle_vest.js';
+import * as _w17bMod1 from '../../wardrobe/wave17b_v2/c3_cw_garment_caliper_toolbelt_holster.js';
+const _WAVE17B_V2_OVERRIDES = Object.freeze({
+  c3_cw_garment_artificer_brass_buckle_vest: _w17bMod0,
+  c3_cw_garment_caliper_toolbelt_holster: _w17bMod1,
+});
+export const pack = applyWave17bV2Pack(
+  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+  _WAVE17B_V2_OVERRIDES
+);
 
 export default pack;

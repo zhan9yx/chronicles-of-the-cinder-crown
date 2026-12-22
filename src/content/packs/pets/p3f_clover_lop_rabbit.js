@@ -16,7 +16,17 @@
  */
 
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -245,7 +255,6 @@ export const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(["paw_lick_groom", "dust_bathe", "sun_bask", "doze", "sleep", "flee_panic"]),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'canid',
-  bendSign: -1,
   eyeSockets: EYE_SOCKETS,
 
   archetype: 'quadruped',
@@ -574,7 +583,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
     draw.loft(TORSO_PROFILE, -17, 15, lopCoatShade);
 
     // Fluffy snowy chest ruff / dewlap
-    draw.rod(
+    __w17cSweep(draw.point, 
       [
         [0, 12.2, 10.8, 5.4],
         [0, 13.2, 14.0, 5.2],
@@ -622,7 +631,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
 
     // Chubby snowy cream cheeks
     for (const s of [-1, 1]) {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 5.0, 25.0, 21.2, 3.0],
           [s * 5.4, 24.8, 24.4, 2.8],
@@ -665,7 +674,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
     const tag = s < 0 ? 'L' : 'R';
     part(`ear_${tag}`, 'head', [s * 5.5, 29.5, 19.5], [s < 0 ? -15 : 4, 11, 15], [s < 0 ? -4 : 15, 33, 25], (draw) => {
       // Arch gently outward from crown, then drape smoothly downward past cheeks
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 5.5, 29.5, 19.5, 2.5],
           [s * 8.2, 28.4, 19.8, 2.8],
@@ -681,7 +690,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
         },
       );
       // Soft rosy inner ear crease facing inward toward cheeks
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 8.4, 23.5, 21.2, 1.1],
           [s * 8.8, 17.5, 21.6, 1.2],
@@ -693,7 +702,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
 
   // 6. FLUFFY WHITE COTTON-PUFF TAIL (2 bones)
   part('tail_0', 'torso', [0, 14, -17], [-6, 10, -23], [6, 20, -15], (draw) => {
-    draw.rod(
+    __w17cSweep(draw.point, 
       [
         [0, 14.0, -16.8, 3.8],
         [0, 15.8, -20.0, 4.4],
@@ -703,7 +712,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
   });
 
   part('tail_1', 'tail_0', [0, 16, -20], [-6, 13, -26], [6, 24, -18], (draw) => {
-    draw.rod(
+    __w17cSweep(draw.point, 
       [
         [0, 16.4, -20.2, 4.2],
         [0, 18.4, -22.8, 3.9],
@@ -720,7 +729,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
     const lz = 10.0;
 
     part(`leg_${tag}_upper`, 'torso', [lx, 12, lz], [s < 0 ? -11 : 1, 6, lz - 5], [s < 0 ? -1 : 11, 16, lz + 5], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 2.5, 13.5, lz, 3.2],
           [lx, 13.0, lz, 3.2],
@@ -732,7 +741,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
     });
 
     part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 7, lz - 0.4], [Math.floor(lx - 4), 2, lz - 4], [Math.ceil(lx + 4), 12, lz + 5], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [lx, 10.0, lz - 0.5, 2.6],
           [lx, 7.2, lz - 0.4, 2.2],
@@ -759,7 +768,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
     const hipZ = -9.0;
 
     part(`leg_${tag}_upper`, 'torso', [lx, 14, hipZ], [s < 0 ? -14 : 1, 6, hipZ - 8], [s < 0 ? -1 : 14, 21, hipZ + 8], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 3.0, 15.5, hipZ - 1.0, 4.8],
           [lx, 15.5, hipZ - 1.5, 5.0],
@@ -774,7 +783,7 @@ export function buildCloverLopRabbitRig(id = ASSET_ID, ctx = {}) {
     });
 
     part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx + s * 0.4, 9.5, hipZ + 4.8], [Math.floor(lx - 4), 2, hipZ - 7], [Math.ceil(lx + 5), 15, hipZ + 7], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [lx + s * 0.4, 12.2, hipZ + 2.2, 3.2],
           [lx + s * 0.4, 9.6, hipZ + 4.8, 2.8],
@@ -868,7 +877,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 60,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'soft_fur', 'clover_ribbon']),
+    sharedMaterialKeys: Object.freeze(['soft_fur', 'clover_ribbon']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

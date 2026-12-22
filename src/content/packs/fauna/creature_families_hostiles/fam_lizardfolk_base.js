@@ -8,6 +8,17 @@
  * `[null, 'reed_frill']`.
  */
 
+import { sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
@@ -277,7 +288,6 @@ export const eyeSockets = EYE_SOCKETS;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   anatomicalPreset: 'humanoid',
-  bendSign: 1,
   attackStyle: 'tail_whip',
   intelligenceTier: INTELLIGENCE_TIER,
   speciesTaxonomy: SPECIES_TAXONOMY,
@@ -786,6 +796,15 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
       box(s * 4, 91, 9, s * 4, 95, 12, 0x141012);
       box(s * 5, 92, 10, s * 7, 94, 12, EYE_IRIS_HEX, 'eye_cornea');
       box(s * 6, 92, 11, s * 7, 94, 11, EYE_SLIT_HEX, 'eye_cornea');
+      box(s * 7, 94, 12, s * 7, 94, 12, 0xeef6ff, 'eye_cornea');
+      // Wave-16C: Sculpted reptilian supraorbital brow & snout ridge via AnatomyLoft sweepTransportTube
+      const _ptLiz = (x, y, z, col) => box(Math.round(x), Math.round(y), Math.round(z), Math.round(x), Math.round(y), Math.round(z), col);
+      __w16cSweep(_ptLiz, [
+        [s * 5.5, 96.0, 9.0, 1.35],
+        [s * 6.2, 96.2, 13.0, 1.25],
+        [s * 5.0, 94.5, 19.0, 1.05],
+        [s * 3.2, 92.6, 25.0, 0.85],
+      ], scaleRidgeMoss);
       box(s * 5, 95, 10, s * 7, 96, 13, scaleRidgeMoss, 'eyelid_skin');
       box(s * 5, 91, 10, s * 7, 91, 12, scaleRidgeMoss, 'eyelid_skin');
       box(s * 6, 92, 9, s * 7, 94, 9, scaleRidgeMoss, 'eyelid_skin');
@@ -1053,11 +1072,13 @@ function buildLizardfolkMarshStalkerRig(id, ctx = {}) {
   const handle = r.complete();
   handle.expressionSpec = EXPRESSION_SPEC;
   handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.eyeSockets = EYE_SOCKETS;
   handle.nightEyeStyle = NIGHT_EYE_STYLE;
   handle.object3D.userData.voxelStats = handle.stats;
   handle.object3D.userData.familyLook = look;
   handle.object3D.userData.expressionSpec = EXPRESSION_SPEC;
   handle.object3D.userData.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.object3D.userData.eyeSockets = EYE_SOCKETS;
   handle.object3D.userData.nightEyeStyle = NIGHT_EYE_STYLE;
   return handle;
 }
@@ -1291,7 +1312,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'emissive_eye', 'eye_cornea', 'eyelid_skin']),
+    sharedMaterialKeys: Object.freeze(['eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

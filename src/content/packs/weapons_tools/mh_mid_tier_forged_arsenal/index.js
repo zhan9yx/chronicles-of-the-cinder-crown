@@ -542,6 +542,36 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_mhg_windblade_wyvern_greatbow: Object.freeze({ mod: _p3Mod18, vs: 0.009, span: Object.freeze([64, 188, 22]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1845, y: 0.0, z: -0.0405 }), max: Object.freeze({ x: 0.1845, y: 1.665, z: 0.0405 }) }) }),
   c11_mhg_woodsplitter_tusk_greatsword: Object.freeze({ mod: _p3Mod19, vs: 0.009, span: Object.freeze([48, 192, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1755, y: 0.0, z: -0.0405 }), max: Object.freeze({ x: 0.1755, y: 1.656, z: 0.0405 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave17aV2Pack } from '../../wardrobe/wave17a_v2/wire.js';
+import * as _w17aMod0 from '../../wardrobe/wave17a_v2/c11_mhg_bonespike_salamander_jerkin.js';
+import * as _w17aMod1 from '../../wardrobe/wave17a_v2/c11_mhg_crimsonmane_lionking_battlecoat.js';
+import * as _w17aMod2 from '../../wardrobe/wave17a_v2/c11_mhg_glowsilk_spiderweb_mantilla.js';
+import * as _w17aMod3 from '../../wardrobe/wave17a_v2/c11_mhg_ironfeather_eagle_plumecloak.js';
+import * as _w17aMod4 from '../../wardrobe/wave17a_v2/c11_mhg_mudgator_carapace_greatcloak.js';
+import * as _w17aMod5 from '../../wardrobe/wave17a_v2/c11_mhg_saltcrust_seahunter_waistguard.js';
+import * as _w17aMod6 from '../../wardrobe/wave17a_v2/c11_mhg_sandray_wingmembrane_cape.js';
+import * as _w17aMod7 from '../../wardrobe/wave17a_v2/c11_mhg_sulfurox_bighorn_warcrown.js';
+import * as _w17aMod8 from '../../wardrobe/wave17a_v2/c11_mhg_tigershark_volt_kiltskirt.js';
+import * as _w17aMod9 from '../../wardrobe/wave17a_v2/c11_mhg_tundra_whitewolf_furcloak.js';
+import * as _w17aMod10 from '../../wardrobe/wave17a_v2/c11_mhg_whitefur_apehide_hunting_coat.js';
+import * as _w17aMod11 from '../../wardrobe/wave17a_v2/c11_mhg_woodsplitter_ironmane_mantle.js';
+const _WAVE17A_V2_OVERRIDES = Object.freeze({
+  c11_mhg_bonespike_salamander_jerkin: _w17aMod0,
+  c11_mhg_crimsonmane_lionking_battlecoat: _w17aMod1,
+  c11_mhg_glowsilk_spiderweb_mantilla: _w17aMod2,
+  c11_mhg_ironfeather_eagle_plumecloak: _w17aMod3,
+  c11_mhg_mudgator_carapace_greatcloak: _w17aMod4,
+  c11_mhg_saltcrust_seahunter_waistguard: _w17aMod5,
+  c11_mhg_sandray_wingmembrane_cape: _w17aMod6,
+  c11_mhg_sulfurox_bighorn_warcrown: _w17aMod7,
+  c11_mhg_tigershark_volt_kiltskirt: _w17aMod8,
+  c11_mhg_tundra_whitewolf_furcloak: _w17aMod9,
+  c11_mhg_whitefur_apehide_hunting_coat: _w17aMod10,
+  c11_mhg_woodsplitter_ironmane_mantle: _w17aMod11,
+});
+export const pack = applyWave17aV2Pack(
+  applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES),
+  _WAVE17A_V2_OVERRIDES
+);
 
 export default pack;

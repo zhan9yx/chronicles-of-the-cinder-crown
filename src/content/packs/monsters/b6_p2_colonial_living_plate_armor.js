@@ -25,11 +25,19 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import {
   createDefaultHumanoidExpressionSpec,
@@ -217,7 +225,6 @@ export const EYE_PROFILE = Object.freeze({ pupilShape: 'GlowingCore', nocturnalD
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
   anatomicalPreset: 'humanoid',
-  bendSign: 1,
   handAction: 'sword',
   shield: true,
   idle: 'guard',
@@ -507,7 +514,7 @@ function _w8aOrig_build(ctx = {}) {
   // 2. Torso: Continuously Lofted Gothic Fluted Cuirass + Parasitic Core Seams
   add('torso', 'pelvis', [0, 54, 0], [-20, 48, -14], [20, 86, 15], ({ point, rod, loft }) => {
     // Inner pelvic-waist overlap collar
-    rod(
+    __w16cSweep(point, 
       [
         [0, 50, 0, 8.5],
         [0, 58, 0, 10.2],
@@ -518,7 +525,7 @@ function _w8aOrig_build(ctx = {}) {
 
     // Shoulder socket housings at x = +/-17, y = 76
     for (const s of [-1, 1]) {
-      rod(
+      __w16cSweep(point, 
         [
           [s * 12, 76, 0, 5.5],
           [s * 18, 76, 0, 4.8],
@@ -526,14 +533,14 @@ function _w8aOrig_build(ctx = {}) {
         PLATE_DARK(s * 16, 76, 0),
       );
       // Glowing cyan parasitic tendril coils peeking from under the collar & ribs
-      rod(
+      __w16cSweep(point, 
         [
           [s * 9, 56, 7, 1.4],
           [s * 13, 53, 9, 1.2],
         ],
         PARASITE_CORE,
       );
-      rod(
+      __w16cSweep(point, 
         [
           [s * 10, 80, 6, 1.3],
           [s * 13, 83, 4, 1.1],
@@ -544,14 +551,14 @@ function _w8aOrig_build(ctx = {}) {
   });
 
   // 3. Neck: Armored Gorget & Parasitic Tendril Core
-  add('neck', 'torso', [0, 84, 0], [-10, 78, -9], [10, 93, 9], ({ loft, rod }) => {
+  add('neck', 'torso', [0, 84, 0], [-10, 78, -9], [10, 93, 9], ({ point, loft }) => {
     loft(NECK_PROFILE, -8, 8, (x, y, z) => {
       if (y === 85 || y === 88) return PARASITE_GLOW(x, y, z);
       if (y >= 89) return GILDED_TRIM(x, y, z);
       return PLATE_DARK(x, y, z);
     });
     torsoNeckPlug.draw(loft, PLATE_SHADOW);
-    rod(
+    __w16cSweep(point, 
       [
         [0, 80, 0, 4.5],
         [0, 91, 0, 4.2],
@@ -563,7 +570,7 @@ function _w8aOrig_build(ctx = {}) {
   // 4. Head: Lofted Visored Gothic Greathelm with Oral Parasitic Soul-Core Cavity
   addEye('head', 'neck', [0, 90, 0], [-12, 86, -12], [12, 114, 15], ({ point, clear, rod, loft }, setMat) => {
     // Neck seating plug inside helm base
-    rod(
+    __w16cSweep(point, 
       [
         [0, 87, 0, 4.4],
         [0, 94, 0, 4.8],
@@ -587,7 +594,7 @@ function _w8aOrig_build(ctx = {}) {
         for (let z = 9; z <= 13; z++) {
           const isCore = Math.abs(x) >= 2 && Math.abs(x) <= 5 && y >= 100 && y <= 101 && z >= 10 && z <= 12;
           if (isCore) {
-            setMat(x, y, z, Math.abs(x) <= 3 ? PARASITE_CORE : PARASITE_GLOW, 'eye_cornea');
+            setMat(x, y, z, Math.abs(x) <= 2 ? 0xe8ffff : (Math.abs(x) <= 4 ? PARASITE_CORE : PARASITE_GLOW), 'eye_cornea');
           } else if (y >= 102 || y === 99 || Math.abs(x) === 6) {
             setMat(x, y, z, PLATE_DARK, 'eyelid_skin');
           }
@@ -595,6 +602,20 @@ function _w8aOrig_build(ctx = {}) {
       }
     }
 
+    // Wave-16C: Sculpted gothic brow visor ridge via sweepTransportTube
+    __w16cSweep(point, [
+      [-6.5, 102, 10.5, 0.95],
+      [-3.2, 103, 12.6, 1.15],
+      [0, 102.5, 13.4, 1.25],
+      [3.2, 103, 12.6, 1.15],
+      [6.5, 102, 10.5, 0.95],
+    ], GILDED_TRIM(0, 102, 13));
+    __w16cSweep(point, [
+      [0, 108.5, 11.0, 1.35],
+      [0, 112.0, 3.0, 1.65],
+      [0, 111.5, -5.5, 1.55],
+      [0, 107.0, -10.5, 1.2],
+    ], GILDED_TRIM(0, 112, 3));
     // Fluted Gothic helmet comb crest crowning the skull (y = 106..113)
     for (let z = -8; z <= 8; z += 1) {
       const crestH = Math.round(5.5 * Math.cos((z / 9) * Math.PI * 0.5));
@@ -612,7 +633,7 @@ function _w8aOrig_build(ctx = {}) {
   // 5. Jaw: Articulated Lower Visor / Bevor Hinge revealing Parasitic Core on Roar
   addEye('jaw', 'head', [0, 93, 2], [-10, 86, -4], [10, 98, 15], ({ point, clear, rod, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-2.276, 93, 2, 3], [2.276, 93, 2, 3]], mouth.meta.gum);
+    __w16cSweep(point, [[-2.276, 93, 2, 3], [2.276, 93, 2, 3]], mouth.meta.gum);
     loft(HELM_PROFILE, -2, 14, mouth.lower);
     mouth.dentition({ point }, false);
     for (let z = 7; z <= 10; z += 1) {

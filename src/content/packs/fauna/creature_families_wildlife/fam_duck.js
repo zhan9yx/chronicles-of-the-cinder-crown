@@ -10,7 +10,17 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
 export const SPECIES_TAXONOMY = Object.freeze({
@@ -247,7 +257,7 @@ function sculptFourFoldWing(part, side) {
     [xMin, 11, -3],
     [xMax, 21, 9],
     ({ rod, point }) => {
-      rod([
+      __w16cSweep(point, [
         [sign * 5, 16, 4, 2.6],
         [sign * 8, 16, 4, 2.4],
         [sign * 9, 16, 0, 2.2],
@@ -272,7 +282,7 @@ function sculptFourFoldWing(part, side) {
     [xMax, 21, 5],
     ({ rod, point }) => {
       // 4-voxel socket plug forward into shoulder.
-      rod([
+      __w16cSweep(point, [
         [sign * 8, 16, 4, 2.1],
         [sign * 9, 16, 0, 2.1],
         [sign * 9, 15, -6, 2.0],
@@ -297,7 +307,7 @@ function sculptFourFoldWing(part, side) {
     [xMax, 20, -1],
     ({ rod, point }) => {
       // 4-voxel socket plug forward into inner wing.
-      rod([
+      __w16cSweep(point, [
         [sign * 9, 15, -2, 2.0],
         [sign * 9, 15, -6, 1.9],
         [sign * 8, 15, -12, 1.7],
@@ -329,7 +339,7 @@ function sculptFourFoldWing(part, side) {
     [xMax, 19, -7],
     ({ rod, point }) => {
       // 4-voxel socket plug forward into wrist.
-      rod([
+      __w16cSweep(point, [
         [sign * 9, 15, -8, 1.8],
         [sign * 8, 15, -12, 1.7],
         [sign * 6, 16, -18, 1.2],
@@ -364,13 +374,13 @@ function sculptWebbedLeg(part, side) {
     [xMax, 15, zLeg + 4],
     ({ rod, point }) => {
       // Feathered upper thigh plug inside pelvis.
-      rod([
+      __w16cSweep(point, [
         [xLeg - sign * 1, 13, zLeg, 2.3],
         [xLeg, 10, zLeg, 2.0],
       ], PAL.bodyLight);
 
       // Slender orange duck tarsus down to ankle.
-      rod([
+      __w16cSweep(point, [
         [xLeg, 10, zLeg, 1.6],
         [xLeg, 6, zLeg, 1.4],
         [xLeg, 2, zLeg, 1.4],
@@ -392,7 +402,7 @@ function sculptWebbedLeg(part, side) {
     [xMax, 6, zLeg + 7],
     ({ rod, point }) => {
       // Deep 4-voxel plug up into leg.
-      rod([
+      __w16cSweep(point, [
         [xLeg, 5, zLeg, 1.5],
         [xLeg, 2, zLeg, 1.5],
         [xLeg, 1, zLeg, 1.4],
@@ -492,9 +502,12 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   // 2. Torso (plump chestnut breast & back) with socket plug extending back into pelvis.
   const torsoPlug = loftSocketPlug(bodyProfile, -1, -1, 0.2);
-  part('torso', 'pelvis', [0, 14, -1], [-10, 6, torsoPlug.from], [10, 23, 12], ({ loft }) => {
+  part('torso', 'pelvis', [0, 14, -1], [-12, 6, torsoPlug.from], [12, 23, 12], ({ point, loft }) => {
     torsoPlug.draw(loft, sleeveShade);
     loft(bodyProfile, -1, 11, bodyShade);
+    for (const sx of [-1, 1]) {
+      __w16cSweep(point, [[sx * 6.8, 15.8, 7.0, 1.9], [sx * 8.4, 14.8, 2.0, 2.3], [sx * 7.8, 14.4, -1.5, 2.0]], PAL.bodyBack);
+    }
   });
 
   // 3. Neck (graceful curved neck with white ring) with socket plug into torso.
@@ -560,22 +573,30 @@ function _w7b_orig_buildVisual(ctx = {}) {
         }
       }
 
+      // Wave-16C: Subtle smooth mallard crown contour (ZERO boxy protrusion)
+      __w16cSweep(point, [
+        [0, 31.0, 14.5, 2.2],
+        [0, 31.3, 17.2, 2.3],
+        [0, 30.8, 19.4, 1.9],
+      ], PAL.headGreen);
       // Option B recessed golden-amber duck eyes (`eye_cornea` + `eyelid_skin`).
-      const eyeX = isBroad ? 5 : 4;
+      const eyeX = isBroad ? 4 : 3;
       for (const s of [-1, 1]) {
         for (let dy = 0; dy <= 1; dy += 1) {
           for (let dz = 0; dz <= 1; dz += 1) {
             clear(s * (eyeX + 1), 29 + dy, 18 + dz);
             point(s * Math.max(1, eyeX - 2), 29 + dy, 18 + dz, PAL.eyeDark);
-            const col = (dy === 1 && dz === 1) ? 0xf8fbff : (dy === 0 && dz === 0) ? PAL.eyeDark : 0xe8b638;
-            point(s * (eyeX - 1), 29 + dy, 18 + dz, col, 'eye_cornea');
+            const isGlint = (dy === 1 && dz === 0);
+            const isPupil = (dy === 0 && dz === 0);
+            const col = isGlint ? 0xd0dde8 : isPupil ? PAL.eyeDark : 0x5c3a14;
+            point(s * (eyeX - 1), 29 + dy, 18 + dz, PAL.eyeDark, 'eye_cornea');
             point(s * eyeX, 29 + dy, 18 + dz, col, 'eye_cornea');
           }
         }
-        point(s * eyeX, 31, 18, PAL.eyeRim, 'eyelid_skin');
-        point(s * eyeX, 31, 19, PAL.eyeRim, 'eyelid_skin');
-        point(s * eyeX, 28, 18, PAL.eyeRim, 'eyelid_skin');
-        point(s * eyeX, 28, 19, PAL.eyeRim, 'eyelid_skin');
+        point(s * eyeX, 31, 18, PAL.headGreenDeep, 'eyelid_skin');
+        point(s * eyeX, 31, 19, PAL.headGreenDeep, 'eyelid_skin');
+        point(s * eyeX, 28, 18, PAL.headGreenDeep, 'eyelid_skin');
+        point(s * eyeX, 28, 19, PAL.headGreenDeep, 'eyelid_skin');
       }
     });
   }

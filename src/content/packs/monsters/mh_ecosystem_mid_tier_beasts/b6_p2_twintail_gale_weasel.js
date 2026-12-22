@@ -24,11 +24,19 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -248,8 +256,6 @@ export const MOTION_PROFILE = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   anatomicalPreset: 'canid',
-  bendSign: 1,
-
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 2.32,
@@ -722,6 +728,13 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
   const torsoPlug = loftSocketPlug(body, 0, -1, 0.34, 2);
   part('torso', 'pelvis', [0, 17, 0], [-12, 8, -4], [12, 28, 20], (draw) => {
     draw.loft(body, 0, 18, (x, y, z, ny) => shadeWeaselCoat(x, y, z, ny));
+    for (const sx of [-1, 1]) {
+      __w17cSweep(draw.point, [
+        [sx * 4.5, 21.5, 15.0, 1.85],
+        [sx * 7.6, 20.5, 9.0, 2.8],
+        [sx * 6.8, 19.5, 2.5, 2.4],
+      ], (x, y, z, ny) => shadeWeaselCoat(x, y, z, ny));
+    }
     torsoPlug.draw(draw.loft, (x, y, z, ny) => shadeWeaselCoat(x, y, z, ny));
 
     // Windswept pale-white & cyan shoulder mane streaks
@@ -798,7 +811,7 @@ function buildTwintailGaleWeaselRig(assetId, options = {}) {
       return isOral(c) ? shadeHeadCoat(x, y, z, ny) : c;
     });
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.614, 19.8, 20, 1.25], [1.614, 19.8, 20, 1.25]], PAL.bellySnow);
+    __w17cSweep(draw.point, [[-1.614, 19.8, 20, 1.25], [1.614, 19.8, 20, 1.25]], PAL.bellySnow);
     // Solid pale-white lower chin mandible for crisp LOD1 retention
     fillCapsule(draw, [0, 17.0, 22.5], [0, 16.8, 31.4], 2.2, 1.2, PAL.bellySnow, 8);
     for (const sx of [-1, 1]) {
@@ -1014,7 +1027,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 152,
     maxPrimitives: 214,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'gale_fur', 'wind_blade', 'predator_claw']),
+    sharedMaterialKeys: Object.freeze(['gale_fur', 'wind_blade', 'predator_claw']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

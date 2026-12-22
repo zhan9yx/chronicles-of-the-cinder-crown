@@ -31,8 +31,7 @@ import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import {
@@ -189,6 +188,30 @@ function _w8aWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c6_mhe_greywing_stonebeast';
 export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
+
+function _w16aLoftTube(pointFn, nodes, shadeFn, opts = {}) {
+  const rxMul = opts.rxMul ?? 1.04;
+  const ryMul = opts.ryMul ?? 1.06;
+  const stations = nodes.map((pt) => {
+    const [x, y, z, r = 1.0] = pt;
+    const rad = Math.max(0.55, r);
+    return { x, y, z, rx: rad * rxMul, ry: rad * ryMul };
+  });
+  const colFn = typeof shadeFn === 'function' ? shadeFn : () => shadeFn;
+  return sweepTransportTube(
+    (x, y, z, col) => pointFn(x, y, z, col),
+    stations,
+    (x, y, z, u, v, t) => colFn(x, y, z, u, v, t),
+    {
+      capStart: opts.capStart ?? true,
+      capEnd: opts.capEnd ?? true,
+      linear: opts.linear ?? false,
+      relief: opts.relief ?? null,
+      maxReliefPad: opts.maxReliefPad ?? 2.0,
+    }
+  );
+}
+
 const VOXEL_SIZE_M = 0.024; // 2.4cm per voxel (~1.65m tall hunched gargoyle, ~3.4m wingspan)
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
@@ -196,18 +219,18 @@ const cAt = (c, x, y, z) => (typeof c === 'function' ? c(x, y, z) : c);
 
 function wrapPart(rawPart) {
   return (name, parent, pivot, lo, hi, draw) =>
-    rawPart(name, parent, pivot, lo, hi, ({ point, loft, rod }) => {
+    rawPart(name, parent, pivot, lo, hi, ({ point, loft }) => {
       const safePoint = (x, y, z, col) => {
         if (col != null) point(x, y, z, cAt(col, x, y, z));
       };
       const safeRod = (nodes, col) =>
-        rod(nodes, (x, y, z) => {
+        _w16aLoftTube(point, nodes, (x, y, z) => {
           const wx = x + lo[0];
           const wy = y + lo[1];
           const wz = z + lo[2];
           const res = typeof col === 'function' ? col(wx, wy, wz) : col;
           return cAt(res, wx, wy, wz);
-        });
+        }, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
       const safeLoft = (profile, start, end, shade) =>
         loft(profile, start, end, (x, y, z, v, u, depth) => {
           const res = typeof shade === 'function' ? shade(x, y, z, v, u, depth) : shade;
@@ -315,7 +338,6 @@ export const GREYWING_MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(['sun_bask', 'doze', 'flee_panic']),
   wingBind: 'spread',
   anatomicalPreset: 'heavy',
-  bendSign: 1,
   eyeProfile: EYE_PROFILE,
 });
 
@@ -609,25 +631,25 @@ function _w8aOrig_buildVisual(ctx = {}) {
         for (const sz of [-1, 4, 9, 14]) {
           const [cy, , ry] = STONEBEAST_SECTIONS(sz);
           const topY = Math.round(cy + ry);
-          rod(
+          _w16aLoftTube(point, 
             [
               [0, topY - 1, sz, 2.0],
               [0, topY + 4.2, sz - 1.4, 1.3],
               [0, topY + 6.5, sz - 2.6, 0.7],
             ],
             (x, y) => (y >= topY + 4 ? PAL.hornBone : PAL.graniteLight)
-          );
+          , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
         }
         // Shoulder granite ridge spikes framing wing roots
         for (const s of [-1, 1]) {
-          rod(
+          _w16aLoftTube(point, 
             [
               [s * 10, 44, 11, 2.8],
               [s * 13.5, 48.5, 10, 2.0],
               [s * 15.0, 51.0, 8.5, 1.1],
             ],
             (x, y) => (y >= 49 ? PAL.hornBone : PAL.graniteLight)
-          );
+          , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
         }
       }
 
@@ -636,13 +658,13 @@ function _w8aOrig_buildVisual(ctx = {}) {
         for (const sz of [-16, -9]) {
           const [cy, , ry] = STONEBEAST_SECTIONS(sz);
           const topY = Math.round(cy + ry);
-          rod(
+          _w16aLoftTube(point, 
             [
               [0, topY - 1, sz, 1.8],
               [0, topY + 3.6, sz - 1.2, 0.9],
             ],
             PAL.graniteLight
-          );
+          , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
         }
       }
 
@@ -651,13 +673,13 @@ function _w8aOrig_buildVisual(ctx = {}) {
         const zMid = Math.round((from + to) * 0.5);
         const [cy, rx, ry] = STONEBEAST_SECTIONS(zMid);
         for (const s of [-1, 1]) {
-          rod(
+          _w16aLoftTube(point, 
             [
               [s * (rx * 0.72), cy + ry * 0.25, zMid, 2.4],
               [s * (rx * 0.98), cy + ry * 0.45, zMid - 2.2, 1.5],
             ],
             PAL.graniteDark
-          );
+          , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
         }
       }
 
@@ -670,21 +692,21 @@ function _w8aOrig_buildVisual(ctx = {}) {
         });
         // Lateral & dorsal mace spikes
         for (const s of [-1, 1]) {
-          rod(
+          _w16aLoftTube(point, 
             [
               [s * 4.2, 24.5, -47.0, 1.7],
               [s * 7.8, 25.0, -47.5, 0.8],
             ],
             PAL.hornBone
-          );
+          , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
         }
-        rod(
+        _w16aLoftTube(point, 
           [
             [0, 28.0, -47.0, 1.6],
             [0, 31.8, -48.2, 0.8],
           ],
           PAL.hornBone
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
       }
     });
   }
@@ -767,10 +789,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
     jawHinge,
     [evenLo(-9), evenLo(38), evenLo(24)],
     [9, 52, 48],
-    ({ point, loft, rod }, setMat) => {
+    ({ point, loft }, setMat) => {
       const isOral = (c) => c === mouth.meta.throat || c === PAL.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
       // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-2.6, 47, 29, 4], [2.6, 47, 29, 4]], PAL.graniteDark);
+      _w16aLoftTube(point, [[-2.6, 47, 29, 4], [2.6, 47, 29, 4]], PAL.graniteDark, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
       loft(STONEBEAST_SECTIONS, jawHinge[2], 46, (x, y, z, v, u, depth) => {
         const c = mouth.lower(x, y, z, v, u, depth);
         if (c == null) return null;
@@ -809,8 +831,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [hx, 55, 31],
       [evenLo(Math.min(hx, s * 16) - 3), evenLo(53), evenLo(14)],
       [Math.max(hx, s * 16) + 3, 69, 34],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [hx, 55.0, 31.0, 2.8],
             [s * 8.5, 59.0, 27.5, 2.4],
@@ -822,7 +844,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
             if (z <= 18) return PAL.hornTip;
             return ((Math.round(y) + Math.round(z)) & 2) === 0 ? PAL.hornBone : PAL.hornShadow;
           }
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
       }
     );
   }
@@ -878,14 +900,14 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [x0, 46, 9],
       [evenLo(Math.min(x0, x1) - 4), evenLo(36), evenLo(-16)],
       [Math.max(x0, x1) + 4, 54, 16],
-      ({ point, rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [x0 - s * 2, 46, 9, 4.0],
             [x1 + s * 1, 49, 6, 3.4],
           ],
           (x, y) => (y >= 48 ? PAL.wingSpar : PAL.graniteDark)
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
         drawStoneMembrane(point, x0 - s * 2, x1 + s * 1, 46, 49, 10, 7, -11, -15, 2, 3);
       }
     );
@@ -897,30 +919,30 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [x1, 49, 6],
       [evenLo(Math.min(x1, x2) - 4), evenLo(38), evenLo(-28)],
       [Math.max(x1, x2) + 4, 57, 13],
-      ({ point, rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [x1 - s * 2, 49, 6, 3.3],
             [x2 + s * 1, 51, 5, 2.9],
           ],
           PAL.wingSpar
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
         drawStoneMembrane(point, x1 - s * 2, x2 + s * 1, 49, 51, 7, 6, -15, -23, 3, 3);
         // Sculpted calcified finger ribs across inner patagium
-        rod(
+        _w16aLoftTube(point, 
           [
             [x1 + s * 4, 49.5, 4, 1.5],
             [x1 + s * 8, 47.0, -18, 1.1],
           ],
           PAL.hornShadow
-        );
-        rod(
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
+        _w16aLoftTube(point, 
           [
             [x1 + s * 11, 50.5, 4, 1.4],
             [x1 + s * 14, 48.0, -21, 1.0],
           ],
           PAL.hornShadow
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
       }
     );
 
@@ -931,38 +953,38 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [x2, 51, 5],
       [evenLo(Math.min(x2, x3) - 4), evenLo(39), evenLo(-28)],
       [Math.max(x2, x3) + 4, 58, 14],
-      ({ point, rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [x2 - s * 2, 51, 5, 2.8],
             [x3 + s * 1, 50, 2, 2.3],
           ],
           PAL.wingSpar
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
         // Forward-curving gargoyle wing thumb spur at wrist joint
-        rod(
+        _w16aLoftTube(point, 
           [
             [x2, 52, 6, 1.9],
             [x2 + s * 2, 55, 10, 1.4],
             [x2 + s * 3, 56, 12, 0.9],
           ],
           (x, y, z) => (z >= 10 ? PAL.clawObsidian : PAL.hornBone)
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
         drawStoneMembrane(point, x2 - s * 2, x3 + s * 1, 51, 50, 5, 3, -23, -19, 3, 3);
-        rod(
+        _w16aLoftTube(point, 
           [
             [x2 + s * 3, 51.0, 3, 1.45],
             [x2 + s * 8, 48.0, -20, 1.0],
           ],
           PAL.hornShadow
-        );
-        rod(
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
+        _w16aLoftTube(point, 
           [
             [x2 + s * 10, 50.5, 2, 1.35],
             [x2 + s * 14, 47.5, -18, 0.95],
           ],
           PAL.hornShadow
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
       }
     );
 
@@ -973,14 +995,14 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [x3, 50, 2],
       [evenLo(Math.min(x3, x4) - 4), evenLo(40), evenLo(-22)],
       [Math.max(x3, x4) + 4, 55, 7],
-      ({ point, rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [x3 - s * 2, 50, 2, 2.2],
             [x4, 48, -3, 1.2],
           ],
           (x, y, z) => (z <= -1 ? PAL.graniteDark : PAL.wingSpar)
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
         drawStoneMembrane(point, x3 - s * 2, x4, 50, 48, 3, -2, -19, -8, 2, 2);
       }
     );
@@ -1007,8 +1029,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [sx, hipY, z],
       [evenLo(sx - 6), evenLo(kneeY - 3), evenLo(Math.min(z, kneeZ) - 6)],
       [sx + 6, hipY + 7, Math.max(z, kneeZ) + 6],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [sx, hipY + 2, z, isFront ? 4.4 : 4.2],
             [sx, Math.round((hipY + kneeY) * 0.5), Math.round((z + kneeZ) * 0.5), 3.6],
@@ -1018,7 +1040,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
             const n = hash3(x, y, zz);
             return n > 0.55 ? PAL.graniteMid : PAL.graniteSlate;
           }
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
       }
     );
 
@@ -1029,15 +1051,15 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [sx, kneeY, kneeZ],
       [evenLo(sx - 5), evenLo(4), evenLo(Math.min(kneeZ, pawZ) - 5)],
       [sx + 5, kneeY + 4, Math.max(kneeZ, pawZ) + 5],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [sx, kneeY + 1, kneeZ, 2.9],
             [sx, Math.round((kneeY + 5) * 0.5), Math.round((kneeZ + pawZ) * 0.5), 2.5],
             [sx, 5, pawZ, 2.4],
           ],
           (x, y) => (y <= 8 ? PAL.graniteDark : PAL.graniteSlate)
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
       }
     );
 
@@ -1048,14 +1070,14 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [sx, 5, pawZ],
       [evenLo(sx - 6), 0, evenLo(pawZ - 5)],
       [sx + 6, 7, pawZ + 8],
-      ({ point, rod }) => {
-        rod(
+      ({ point }) => {
+        _w16aLoftTube(point, 
           [
             [sx, 5, pawZ, 2.5],
             [sx, 2, pawZ + 1, 2.8],
           ],
           PAL.graniteDark
-        );
+        , { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 9.0 + u * 2.0) * 0.25 });
         // Solid stone palm resting flush at y = 0..2
         for (let dx = -3; dx <= 3; dx++) {
           for (let dz = -2; dz <= 3; dz++) {

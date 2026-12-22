@@ -1,6 +1,6 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, createAnatomicalSculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import {
@@ -198,13 +198,20 @@ function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = 
       if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
       g.clear(ix, iy, iz);
     };
-    const rod = (nodes, color) => {
-      const colFn = safeRodOffset && typeof color === 'function'
-        ? (x, y, z) => color(x + a, y + b, z + c)
-        : color;
-      g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color: colFn, stepsPerSeg: 44 }
+    const sweep = (pts, colFn, opts) => {
+      const localPts = pts.map((p) => ({
+        x: p.x - a,
+        y: p.y - b,
+        z: p.z - c,
+        rx: p.rx ?? p.r ?? 1.5,
+        ryTop: p.ryTop ?? p.r ?? 1.5,
+        ryBot: p.ryBot ?? p.r ?? 1.5,
+      }));
+      sweepTransportTube(
+        (lx, ly, lz, col) => point(Math.round(lx + a), Math.round(ly + b), Math.round(lz + c), col),
+        localPts,
+        (lx, ly, lz) => (typeof colFn === 'function' ? colFn(lx + a, ly + b, lz + c) : colFn),
+        opts ?? { stepsPerSeg: 24 },
       );
     };
     function loft(profile, start, end, shade) {
@@ -219,7 +226,7 @@ function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = 
         }
       }
     }
-    draw({ point, clear, rod, loft, g });
+    draw({ point, clear, sweep, loft, g });
   });
 }
 
@@ -436,7 +443,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   );
 
-  const part = sculptor({ bone: r.bone });
+  const part = createAnatomicalSculptor({ bone: r.bone });
 
   // 1. Pelvis (rounded agile hindquarters)
   const pelvisPlug = loftSocketPlug(profile, -3, 1, 0.22, 2);
@@ -478,7 +485,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   // 4. Head (plush rounded cheek pouches, tufted perked ears, bright dark eyes, tiny incisors)
   const headPlug = loftSocketPlug(profile, 24, -1, 0.22, 2);
-  partMatOptB(r.bone, 'head', 'neck', [0, 25, 24], [-9, 17, headPlug.from - 2], [9, 39, 38], ({ point, clear, rod, loft }) => {
+  partMatOptB(r.bone, 'head', 'neck', [0, 25, 24], [-9, 17, headPlug.from - 2], [9, 39, 38], ({ point, clear, sweep, loft }) => {
     headPlug.draw(loft, pal.autumnCrimson);
     loft(profile, 24, 35, (x, y, z, v, u, depth) => {
       const c = mouth.upper(x, y, z, v, u, depth);
@@ -508,10 +515,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
     }
     for (const s of [-1, 1]) {
       // Plush rounded squirrel cheek pouches
-      rod([[s * 3.8, 23.0, 28.5, 2.5], [s * 4.6, 22.8, 29.8, 2.0]], pal.creamBelly);
+      sweep([{ x: s * 3.8, y: 23.0, z: 28.5, rx: 2.5, ryTop: 2.5, ryBot: 2.5 }, { x: s * 4.6, y: 22.8, z: 29.8, rx: 2.0, ryTop: 2.0, ryBot: 2.0 }], pal.creamBelly);
       // Perked pointed ears with golden-red autumn ear tufts & pink inner lining
-      rod([[s * 3.6, 28.8, 25.0, 2.0], [s * 4.8, 33.2, 24.4, 1.5], [s * 5.2, 36.2, 24.0, 1.0]], pal.autumnCrimson);
-      rod([[s * 5.2, 36.2, 24.0, 1.0], [s * 5.5, 37.8, 23.6, 0.8]], pal.mapleGoldTip);
+      sweep([{ x: s * 3.6, y: 28.8, z: 25.0, rx: 2.0, ryTop: 2.0, ryBot: 2.0 }, { x: s * 4.8, y: 33.2, z: 24.4, rx: 1.5, ryTop: 1.5, ryBot: 1.5 }, { x: s * 5.2, y: 36.2, z: 24.0, rx: 1.0, ryTop: 1.0, ryBot: 1.0 }], pal.autumnCrimson);
+      sweep([{ x: s * 5.2, y: 36.2, z: 24.0, rx: 1.0, ryTop: 1.0, ryBot: 1.0 }, { x: s * 5.5, y: 37.8, z: 23.6, rx: 0.8, ryTop: 0.8, ryBot: 0.8 }], pal.mapleGoldTip);
       box(point, s * 4, 30, 26, s * 5, 33, 26, pal.earPink);
       // Option B locked living squirrel eyes at exact original coordinates (s*3..4, y=25..27, z=30..31)
       for (let dz = 30; dz <= 31; dz++) {
@@ -570,29 +577,40 @@ function _w8aOrig_buildVisual(ctx = {}) {
   });
 
   // 6. Signature Wide Upcurled Mapleleaf-Shaped Red-Gold Gradient Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
-  part('tail_0', 'pelvis', [0, 16, -16], [-6, 12, -26], [6, 28, -14], ({ rod }) => {
-    rod([[0, 16.5, -15.5, 3.6], [0, 20.8, -20.5, 4.2], [0, 25.6, -23.0, 4.6]], pal.mapleDeep);
+  part('tail_0', 'pelvis', [0, 16, -16], [-6, 12, -26], [6, 28, -14], ({ sweep }) => {
+    sweep([{ x: 0, y: 16.5, z: -15.5, rx: 3.6, ryTop: 3.6, ryBot: 3.6 }, { x: 0, y: 20.8, z: -20.5, rx: 4.2, ryTop: 4.2, ryBot: 4.2 }, { x: 0, y: 25.6, z: -23.0, rx: 4.6, ryTop: 4.6, ryBot: 4.6 }], pal.mapleDeep);
   });
-  part('tail_1', 'tail_0', [0, 26, -23], [-8, 22, -29], [8, 40, -17], ({ rod }) => {
-    rod([[0, 25.6, -22.5, 4.6], [0, 31.8, -23.5, 5.4], [0, 37.8, -22.2, 5.8]], pal.mapleScarlet);
+  part('tail_1', 'tail_0', [0, 26, -23], [-8, 22, -29], [8, 40, -17], ({ sweep }) => {
+    sweep([{ x: 0, y: 25.6, z: -22.5, rx: 4.6, ryTop: 4.6, ryBot: 4.6 }, { x: 0, y: 31.8, z: -23.5, rx: 5.4, ryTop: 5.4, ryBot: 5.4 }, { x: 0, y: 37.8, z: -22.2, rx: 5.8, ryTop: 5.8, ryBot: 5.8 }], pal.mapleScarlet);
     // Lateral maple-leaf lower lobes flaring out from mid-tail
     for (const s of [-1, 1]) {
-      rod([[s * 3.2, 32.0, -23.0, 3.0], [s * 6.0, 34.5, -22.0, 2.2]], pal.mapleFlame);
+      sweep([{ x: s * 3.2, y: 32.0, z: -23.0, rx: 3.0, ryTop: 3.0, ryBot: 3.0 }, { x: s * 6.0, y: 34.5, z: -22.0, rx: 2.2, ryTop: 2.2, ryBot: 2.2 }], pal.mapleFlame);
     }
   });
-  part('tail_2', 'tail_1', [0, 38, -22], [-9, 34, -27], [9, 50, -10], ({ rod }) => {
-    rod([[0, 37.8, -21.8, 5.8], [0, 43.2, -18.5, 5.6], [0, 46.8, -13.5, 5.0]], pal.mapleFlame);
+  part('tail_2', 'tail_1', [0, 38, -22], [-9, 34, -27], [9, 50, -10], ({ sweep }) => {
+    // W16B anatomical detail: broad fanned mapleleaf plume side-fronds along tail_2
+    for (const s of [-1, 1]) {
+      sweep(
+        [
+          { x: s * 2.2, y: 39.2, z: -20.5, rx: 2.2, ryTop: 2.6, ryBot: 2.2 },
+          { x: s * 5.6, y: 42.8, z: -17.8, rx: 2.0, ryTop: 2.3, ryBot: 2.0 },
+          { x: s * 7.2, y: 45.6, z: -14.2, rx: 1.4, ryTop: 1.6, ryBot: 1.4 },
+        ],
+        (x, y, zz) => (Math.abs(x) >= 5.2 ? 0xe07a2c : 0xc84a20),
+      );
+    }
+    sweep([{ x: 0, y: 37.8, z: -21.8, rx: 5.8, ryTop: 5.8, ryBot: 5.8 }, { x: 0, y: 43.2, z: -18.5, rx: 5.6, ryTop: 5.6, ryBot: 5.6 }, { x: 0, y: 46.8, z: -13.5, rx: 5.0, ryTop: 5.0, ryBot: 5.0 }], pal.mapleFlame);
     // Broad autumn maple-leaf side lobes fanning outward
     for (const s of [-1, 1]) {
-      rod([[s * 3.6, 42.5, -18.5, 3.2], [s * 7.2, 44.5, -16.5, 2.4]], pal.mapleFlame);
-      rod([[s * 6.8, 44.5, -16.5, 2.0], [s * 8.2, 46.2, -15.2, 1.4]], pal.mapleGoldTip);
+      sweep([{ x: s * 3.6, y: 42.5, z: -18.5, rx: 3.2, ryTop: 3.2, ryBot: 3.2 }, { x: s * 7.2, y: 44.5, z: -16.5, rx: 2.4, ryTop: 2.4, ryBot: 2.4 }], pal.mapleFlame);
+      sweep([{ x: s * 6.8, y: 44.5, z: -16.5, rx: 2.0, ryTop: 2.0, ryBot: 2.0 }, { x: s * 8.2, y: 46.2, z: -15.2, rx: 1.4, ryTop: 1.4, ryBot: 1.4 }], pal.mapleGoldTip);
     }
   });
-  part('tail_3', 'tail_2', [0, 47, -13], [-7, 41, -16], [7, 54, -1], ({ rod }) => {
+  part('tail_3', 'tail_2', [0, 47, -13], [-7, 41, -16], [7, 54, -1], ({ sweep }) => {
     // Broad upcurled red-gold mapleleaf crown curling forward over back
-    rod([[0, 46.8, -13.0, 5.0], [0, 48.2, -8.2, 4.4], [0, 46.8, -4.0, 3.2]], pal.mapleGoldTip);
+    sweep([{ x: 0, y: 46.8, z: -13.0, rx: 5.0, ryTop: 5.0, ryBot: 5.0 }, { x: 0, y: 48.2, z: -8.2, rx: 4.4, ryTop: 4.4, ryBot: 4.4 }, { x: 0, y: 46.8, z: -4.0, rx: 3.2, ryTop: 3.2, ryBot: 3.2 }], pal.mapleGoldTip);
     for (const s of [-1, 1]) {
-      rod([[s * 2.5, 47.6, -9.0, 2.6], [s * 5.2, 48.8, -7.2, 1.8]], pal.mapleGoldTip);
+      sweep([{ x: s * 2.5, y: 47.6, z: -9.0, rx: 2.6, ryTop: 2.6, ryBot: 2.6 }, { x: s * 5.2, y: 48.8, z: -7.2, rx: 1.8, ryTop: 1.8, ryBot: 1.8 }], pal.mapleGoldTip);
     }
   });
 
@@ -601,22 +619,22 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const s = side === 'L' ? -1 : 1;
 
     // Front leg
-    part(`leg_F${side}_upper`, 'torso', [s * 5, 14, 10], [s * 5 - 4, 5, 6], [s * 5 + 4, 19, 15], ({ rod }) => {
-      rod([[s * 5.0, 16.5, 10.0, 2.6], [s * 5.0, 11.2, 10.5, 2.2], [s * 5.0, 6.2, 11.0, 1.9]], pal.autumnCrimson);
+    part(`leg_F${side}_upper`, 'torso', [s * 5, 14, 10], [s * 5 - 4, 5, 6], [s * 5 + 4, 19, 15], ({ sweep }) => {
+      sweep([{ x: s * 5.0, y: 16.5, z: 10.0, rx: 2.6, ryTop: 2.6, ryBot: 2.6 }, { x: s * 5.0, y: 11.2, z: 10.5, rx: 2.2, ryTop: 2.2, ryBot: 2.2 }, { x: s * 5.0, y: 6.2, z: 11.0, rx: 1.9, ryTop: 1.9, ryBot: 1.9 }], pal.autumnCrimson);
     });
-    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 6, 11], [s * 5 - 4, 0, 7], [s * 5 + 4, 8, 17], ({ point, rod }) => {
-      rod([[s * 5.0, 6.4, 11.0, 1.9], [s * 5.0, 2.4, 11.8, 1.8]], pal.mapleScarlet);
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 6, 11], [s * 5 - 4, 0, 7], [s * 5 + 4, 8, 17], ({ point, sweep }) => {
+      sweep([{ x: s * 5.0, y: 6.4, z: 11.0, rx: 1.9, ryTop: 1.9, ryBot: 1.9 }, { x: s * 5.0, y: 2.4, z: 11.8, rx: 1.8, ryTop: 1.8, ryBot: 1.8 }], pal.mapleScarlet);
       // Grounded nimble front paw flush at y = 0..1
       box(point, s * 5 - 2, 0, 10, s * 5 + 2, 1, 15, pal.creamBelly);
       box(point, s * 5 - 1, 0, 11, s * 5 + 1, 0, 14, pal.pawPink);
     });
 
     // Hind leg (strong springing squirrel haunch + elongated hind foot)
-    part(`leg_B${side}_upper`, 'pelvis', [s * 5, 14, -9], [s * 5 - 4, 5, -15], [s * 5 + 4, 20, -4], ({ rod }) => {
-      rod([[s * 5.0, 17.0, -9.0, 3.2], [s * 5.0, 11.0, -11.5, 2.6], [s * 5.0, 6.2, -10.0, 2.1]], pal.autumnCrimson);
+    part(`leg_B${side}_upper`, 'pelvis', [s * 5, 14, -9], [s * 5 - 4, 5, -15], [s * 5 + 4, 20, -4], ({ sweep }) => {
+      sweep([{ x: s * 5.0, y: 17.0, z: -9.0, rx: 3.2, ryTop: 3.2, ryBot: 3.2 }, { x: s * 5.0, y: 11.0, z: -11.5, rx: 2.6, ryTop: 2.6, ryBot: 2.6 }, { x: s * 5.0, y: 6.2, z: -10.0, rx: 2.1, ryTop: 2.1, ryBot: 2.1 }], pal.autumnCrimson);
     });
-    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 5, 6, -10], [s * 5 - 4, 0, -14], [s * 5 + 4, 8, -3], ({ point, rod }) => {
-      rod([[s * 5.0, 6.4, -10.0, 2.0], [s * 5.0, 2.4, -8.5, 1.9]], pal.mapleScarlet);
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 5, 6, -10], [s * 5 - 4, 0, -14], [s * 5 + 4, 8, -3], ({ point, sweep }) => {
+      sweep([{ x: s * 5.0, y: 6.4, z: -10.0, rx: 2.0, ryTop: 2.0, ryBot: 2.0 }, { x: s * 5.0, y: 2.4, z: -8.5, rx: 1.9, ryTop: 1.9, ryBot: 1.9 }], pal.mapleScarlet);
       // Grounded elongated hind paw flush at y = 0..1
       box(point, s * 5 - 2, 0, -11, s * 5 + 2, 1, -5, pal.creamBelly);
       box(point, s * 5 - 1, 0, -10, s * 5 + 1, 0, -6, pal.pawPink);

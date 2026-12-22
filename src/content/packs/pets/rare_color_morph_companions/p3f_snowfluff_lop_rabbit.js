@@ -1,6 +1,6 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, createAnatomicalSculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import {
@@ -196,13 +196,20 @@ function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = 
       if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
       g.clear(ix, iy, iz);
     };
-    const rod = (nodes, color) => {
-      const colFn = safeRodOffset && typeof color === 'function'
-        ? (x, y, z) => color(x + a, y + b, z + c)
-        : color;
-      g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color: colFn, stepsPerSeg: 44 }
+    const sweep = (pts, colFn, opts) => {
+      const localPts = pts.map((p) => ({
+        x: p.x - a,
+        y: p.y - b,
+        z: p.z - c,
+        rx: p.rx ?? p.r ?? 1.5,
+        ryTop: p.ryTop ?? p.r ?? 1.5,
+        ryBot: p.ryBot ?? p.r ?? 1.5,
+      }));
+      sweepTransportTube(
+        (lx, ly, lz, col) => point(Math.round(lx + a), Math.round(ly + b), Math.round(lz + c), col),
+        localPts,
+        (lx, ly, lz) => (typeof colFn === 'function' ? colFn(lx + a, ly + b, lz + c) : colFn),
+        opts ?? { stepsPerSeg: 24 },
       );
     };
     function loft(profile, start, end, shade) {
@@ -217,7 +224,7 @@ function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = 
         }
       }
     }
-    draw({ point, clear, rod, loft, g });
+    draw({ point, clear, sweep, loft, g });
   });
 }
 
@@ -419,7 +426,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   );
 
-  const part = sculptor({ bone: r.bone });
+  const part = createAnatomicalSculptor({ bone: r.bone });
 
   // 1. Pelvis (round plush snowball hindquarters)
   const pelvisPlug = loftSocketPlug(profile, -2, 1, 0.22, 2);
@@ -431,18 +438,29 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 2. Torso (round plump snowfluff barrel + plush chest dewlap)
   const torsoBackPlug = loftSocketPlug(profile, -3, -1, 0.22, 2);
   const torsoFrontPlug = loftSocketPlug(profile, 14, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 17, 4], [-11, 8, torsoBackPlug.from - 2], [11, 29, torsoFrontPlug.to + 2], ({ rod, loft }) => {
+  part('torso', 'pelvis', [0, 17, 4], [-11, 8, torsoBackPlug.from - 2], [11, 29, torsoFrontPlug.to + 2], ({ sweep, loft }) => {
     loft(profile, -3, 14, rabbitSkin);
+    // W16B anatomical detail: plush snowfluff chest ruff & shoulder fluff curls
+    for (const s of [-1, 1]) {
+      sweep([
+        { x: s * 5.0, y: 18.0, z: 10.5, rx: 3.2, ryTop: 3.0, ryBot: 2.8 },
+        { x: s * 6.4, y: 15.2, z: 12.2, rx: 2.8, ryTop: 2.6, ryBot: 2.4 },
+      ], () => 0xf7f5f0);
+    }
+    sweep([
+      { x: 0, y: 14.5, z: 11.8, rx: 4.4, ryTop: 3.2, ryBot: 2.8 },
+      { x: 0, y: 12.8, z: 13.8, rx: 3.6, ryTop: 2.6, ryBot: 2.4 },
+    ], () => 0xfbfaf7);
     torsoBackPlug.draw(loft, pal.snowFluff);
     torsoFrontPlug.draw(loft, pal.brightSnow);
     // Soft snowy rabbit dewlap ruff under chest
-    rod([[0, 13.5, 13.0, 4.4], [0, 14.8, 15.5, 3.8]], pal.brightSnow);
+    sweep([{ x: 0, y: 13.5, z: 13.0, rx: 4.4, ryTop: 4.4, ryBot: 4.4 }, { x: 0, y: 14.8, z: 15.5, rx: 3.8, ryTop: 3.8, ryBot: 3.8 }], pal.brightSnow);
   });
 
   // 3. Neck (short plush neck + ice-blue silk ribbon bow & tiny silver bell)
   const neckBackPlug = loftSocketPlug(profile, 14, -1, 0.22, 2);
   const neckFrontPlug = loftSocketPlug(profile, 22, 1, 0.22, 2);
-  part('neck', 'torso', [0, 19, 15], [-9, 12, neckBackPlug.from - 2], [9, 31, neckFrontPlug.to + 2], ({ point, rod, loft }) => {
+  part('neck', 'torso', [0, 19, 15], [-9, 12, neckBackPlug.from - 2], [9, 31, neckFrontPlug.to + 2], ({ point, sweep, loft }) => {
     loft(profile, 14, 22, rabbitSkin);
     neckBackPlug.draw(loft, pal.snowFluff);
     neckFrontPlug.draw(loft, pal.snowFluff);
@@ -459,13 +477,13 @@ function _w8aOrig_buildVisual(ctx = {}) {
         }
       }
     }
-    rod([[-3.2, 16.5, 19.5, 1.2], [0, 16.2, 20.2, 1.2], [3.2, 16.5, 19.5, 1.2]], pal.ribbonIceBlue);
+    sweep([{ x: -3.2, y: 16.5, z: 19.5, rx: 1.2, ryTop: 1.2, ryBot: 1.2 }, { x: 0, y: 16.2, z: 20.2, rx: 1.2, ryTop: 1.2, ryBot: 1.2 }, { x: 3.2, y: 16.5, z: 19.5, rx: 1.2, ryTop: 1.2, ryBot: 1.2 }], pal.ribbonIceBlue);
     box(point, -1, 14, 20, 1, 16, 22, pal.silverBell);
   });
 
   // 4. Head (round snowy lop cranium, chubby cheeks, ruby eyes, cute pink Y-shaped nose)
   const headPlug = loftSocketPlug(profile, 22, -1, 0.22, 2);
-  partMatOptB(r.bone, 'head', 'neck', [0, 24, 22], [-10, 16, headPlug.from - 2], [10, 33, 35], ({ point, clear, rod, loft }) => {
+  partMatOptB(r.bone, 'head', 'neck', [0, 24, 22], [-10, 16, headPlug.from - 2], [10, 33, 35], ({ point, clear, sweep, loft }) => {
     headPlug.draw(loft, pal.snowFluff);
     loft(profile, 22, 32, (x, y, z, v, u, depth) => {
       const c = mouth.upper(x, y, z, v, u, depth);
@@ -495,7 +513,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     }
     for (const s of [-1, 1]) {
       // Fluffy chubby rabbit cheeks
-      rod([[s * 4.4, 22.0, 26.2, 2.6], [s * 5.2, 21.6, 27.6, 2.1]], pal.brightSnow);
+      sweep([{ x: s * 4.4, y: 22.0, z: 26.2, rx: 2.6, ryTop: 2.6, ryBot: 2.6 }, { x: s * 5.2, y: 21.6, z: 27.6, rx: 2.1, ryTop: 2.1, ryBot: 2.1 }], pal.brightSnow);
       // Option B locked living rabbit eyes at exact original coordinates (s*4..5, y=25..27, z=28..29)
       for (let dz = 28; dz <= 29; dz++) {
         for (let dy = 25; dy <= 27; dy++) {
@@ -526,16 +544,13 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 5. Long Plush Drooping Lop Ears (ear_L, ear_R hugging cheeks with pale pink inner lining)
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? -1 : 1;
-    part(`ear_${side}`, 'head', [s * 6, 27, 24], [s * 6 - 4, 8, 19], [s * 6 + 5, 30, 30], ({ point, rod }) => {
-      rod(
-        [
-          [s * 6.0, 27.2, 24.0, 2.5],
-          [s * 7.8, 22.0, 24.4, 2.6],
-          [s * 8.4, 16.2, 25.0, 2.5],
-          [s * 8.2, 11.4, 25.6, 2.1],
-        ],
-        pal.snowFluff,
-      );
+    part(`ear_${side}`, 'head', [s * 6, 27, 24], [s * 6 - 4, 8, 19], [s * 6 + 5, 30, 30], ({ point, sweep }) => {
+      sweep([
+          { x: s * 6.0, y: 27.2, z: 24.0, rx: 2.5, ryTop: 2.5, ryBot: 2.5 },
+          { x: s * 7.8, y: 22.0, z: 24.4, rx: 2.6, ryTop: 2.6, ryBot: 2.6 },
+          { x: s * 8.4, y: 16.2, z: 25.0, rx: 2.5, ryTop: 2.5, ryBot: 2.5 },
+          { x: s * 8.2, y: 11.4, z: 25.6, rx: 2.1, ryTop: 2.1, ryBot: 2.1 },
+        ], pal.snowFluff);
       // Soft pink inner ear blush along cheek-facing inner side
       box(point, s * 7, 13, 25, s * 7, 23, 26, pal.earPink);
     });
@@ -573,8 +588,23 @@ function _w8aOrig_buildVisual(ctx = {}) {
   });
 
   // 7. Plump Snowball Cotton Tail (tail_0)
-  part('tail_0', 'pelvis', [0, 14, -19], [-6, 9, -28], [6, 22, -17], ({ rod }) => {
-    rod([[0, 14.5, -19.0, 4.0], [0, 15.8, -22.5, 4.6], [0, 16.5, -24.5, 3.6]], pal.brightSnow);
+  part('tail_0', 'pelvis', [0, 14, -19], [-6, 9, -28], [6, 22, -17], ({ sweep }) => {
+    // W16B anatomical detail: plush layered snow-cotton powderpuff tail volume
+    for (const [ox, oy, oz, r] of [
+      [-2.2, 16.0, -23.2, 2.5],
+      [2.2, 16.0, -23.2, 2.5],
+      [0.0, 18.2, -23.8, 2.4],
+      [0.0, 15.2, -25.4, 2.3],
+    ]) {
+      sweep(
+        [
+          { x: ox, y: oy, z: oz, rx: r, ryTop: r, ryBot: r * 0.9 },
+          { x: ox * 1.12, y: oy + 0.8, z: oz - 1.2, rx: r * 0.72, ryTop: r * 0.72, ryBot: r * 0.65 },
+        ],
+        () => 0xf7f5f0,
+      );
+    }
+    sweep([{ x: 0, y: 14.5, z: -19.0, rx: 4.0, ryTop: 4.0, ryBot: 4.0 }, { x: 0, y: 15.8, z: -22.5, rx: 4.6, ryTop: 4.6, ryBot: 4.6 }, { x: 0, y: 16.5, z: -24.5, rx: 3.6, ryTop: 3.6, ryBot: 3.6 }], pal.brightSnow);
   });
 
   // 8. Nimble Forepaws & Strong Springing Hind Legs (even-Y lower pivots at y = 6, lo[1] = 0, paws flush at y = 0..1)
@@ -582,22 +612,22 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const s = side === 'L' ? -1 : 1;
 
     // Front leg (delicate compact foreleg)
-    part(`leg_F${side}_upper`, 'torso', [s * 5, 13, 10], [s * 5 - 4, 5, 6], [s * 5 + 4, 18, 15], ({ rod }) => {
-      rod([[s * 5.0, 15.5, 10.0, 2.7], [s * 5.0, 10.5, 10.5, 2.3], [s * 5.0, 6.2, 11.0, 2.0]], pal.snowFluff);
+    part(`leg_F${side}_upper`, 'torso', [s * 5, 13, 10], [s * 5 - 4, 5, 6], [s * 5 + 4, 18, 15], ({ sweep }) => {
+      sweep([{ x: s * 5.0, y: 15.5, z: 10.0, rx: 2.7, ryTop: 2.7, ryBot: 2.7 }, { x: s * 5.0, y: 10.5, z: 10.5, rx: 2.3, ryTop: 2.3, ryBot: 2.3 }, { x: s * 5.0, y: 6.2, z: 11.0, rx: 2.0, ryTop: 2.0, ryBot: 2.0 }], pal.snowFluff);
     });
-    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 6, 11], [s * 5 - 4, 0, 7], [s * 5 + 4, 8, 17], ({ point, rod }) => {
-      rod([[s * 5.0, 6.4, 11.0, 2.0], [s * 5.0, 2.4, 11.8, 1.9]], pal.brightSnow);
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 6, 11], [s * 5 - 4, 0, 7], [s * 5 + 4, 8, 17], ({ point, sweep }) => {
+      sweep([{ x: s * 5.0, y: 6.4, z: 11.0, rx: 2.0, ryTop: 2.0, ryBot: 2.0 }, { x: s * 5.0, y: 2.4, z: 11.8, rx: 1.9, ryTop: 1.9, ryBot: 1.9 }], pal.brightSnow);
       // Grounded dainty snow-white forepaw flush at y = 0..1
       box(point, s * 5 - 2, 0, 10, s * 5 + 2, 1, 15, pal.brightSnow);
       box(point, s * 5 - 1, 0, 11, s * 5 + 1, 0, 14, pal.pawPink);
     });
 
     // Hind leg (strong muscular rabbit haunch & long springing hind foot)
-    part(`leg_B${side}_upper`, 'pelvis', [s * 6, 13, -10], [s * 6 - 5, 5, -18], [s * 6 + 5, 21, -4], ({ rod }) => {
-      rod([[s * 6.0, 17.0, -10.0, 4.2], [s * 6.2, 11.0, -13.5, 3.4], [s * 6.0, 6.2, -12.0, 2.5]], pal.snowFluff);
+    part(`leg_B${side}_upper`, 'pelvis', [s * 6, 13, -10], [s * 6 - 5, 5, -18], [s * 6 + 5, 21, -4], ({ sweep }) => {
+      sweep([{ x: s * 6.0, y: 17.0, z: -10.0, rx: 4.2, ryTop: 4.2, ryBot: 4.2 }, { x: s * 6.2, y: 11.0, z: -13.5, rx: 3.4, ryTop: 3.4, ryBot: 3.4 }, { x: s * 6.0, y: 6.2, z: -12.0, rx: 2.5, ryTop: 2.5, ryBot: 2.5 }], pal.snowFluff);
     });
-    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 6, 6, -12], [s * 6 - 4, 0, -16], [s * 6 + 4, 8, -1], ({ point, rod }) => {
-      rod([[s * 6.0, 6.4, -12.0, 2.4], [s * 6.0, 2.6, -9.0, 2.2]], pal.snowFluff);
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 6, 6, -12], [s * 6 - 4, 0, -16], [s * 6 + 4, 8, -1], ({ point, sweep }) => {
+      sweep([{ x: s * 6.0, y: 6.4, z: -12.0, rx: 2.4, ryTop: 2.4, ryBot: 2.4 }, { x: s * 6.0, y: 2.6, z: -9.0, rx: 2.2, ryTop: 2.2, ryBot: 2.2 }], pal.snowFluff);
       // Long elongated rabbit hind foot flush at y = 0..1
       box(point, s * 6 - 2, 0, -14, s * 6 + 2, 1, -3, pal.brightSnow);
       box(point, s * 6 - 1, 0, -12, s * 6 + 1, 0, -5, pal.pawPink);

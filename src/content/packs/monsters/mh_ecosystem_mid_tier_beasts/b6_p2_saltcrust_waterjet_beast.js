@@ -24,7 +24,17 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, sculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -247,8 +257,6 @@ export const motionProfile = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   anatomicalPreset: 'plantigrade',
-  bendSign: 1,
-
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.46,
@@ -436,7 +444,7 @@ function drawSaltCrystalCluster(draw, zList, yTop, height, flankX) {
   for (const z of zList) {
     const h = height + (Math.abs(z) % 6 === 0 ? 1.5 : 0);
     // Prismatic white sea-salt crystal spire along the dorsal crest
-    draw.rod(
+    __w17cSweep(draw.point, 
       [
         [0, yTop - 1, z, 1.8],
         [0, yTop + h * 0.55, z - 0.6, 1.4],
@@ -447,7 +455,7 @@ function drawSaltCrystalCluster(draw, zList, yTop, height, flankX) {
     // Flanking chunky salt-crust facets
     if (flankX > 1) {
       for (const s of [-1, 1]) {
-        draw.rod(
+        __w17cSweep(draw.point, 
           [
             [s * flankX, yTop - 2, z, 1.4],
             [s * (flankX + 1.8), yTop + h * 0.45, z - 0.8, 0.85],
@@ -630,6 +638,13 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 1. SPINE_0 (posterior salt-crusted hip trunk, z = -18..-8)
   part('spine_0', 'root', [0, 14, -13], [-12, 6, -21], [12, 27, -5], (draw) => {
     draw.loft(saltBeastProfile, -18, -8, shadeSaltBeastHide);
+    for (const sx of [-1, 1]) {
+      __w17cSweep(draw.point, [
+        [sx * 5.2, 18.0, -9.0, 1.85],
+        [sx * 6.8, 17.5, -13.0, 2.1],
+        [sx * 5.6, 16.5, -17.0, 1.8],
+      ], shadeSaltBeastHide);
+    }
     drawSaltCrystalCluster(draw, [-15, -10], 21.0, 4.4, 4.6);
   });
 
@@ -666,7 +681,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     // White sea-salt crystal structural ribs cradling the pressurized water pouch
     for (const s of [-1, 1]) {
       for (const rz of [20.5, 24.0, 27.5]) {
-        draw.rod(
+        __w17cSweep(draw.point, 
           [
             [s * 6.8, 13.4, rz, 1.1],
             [s * 5.8, 9.8, rz + 0.5, 0.95],
@@ -693,7 +708,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
     for (const s of [-1, 1]) {
       // Swept crystalline salt brow crests
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 4.0, 20.4, 30.0, 1.4],
           [s * 5.4, 21.8, 26.8, 1.2],
@@ -707,7 +722,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       draw.point(s * 5, 19, 33, PAL.eyeGold, 'eye_cornea');
 
       // Flared twin high-pressure nasal hydro-nozzles on top of snout
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 2.2, 17.6, 38.6, 1.3],
           [s * 2.4, 18.8, 40.6, 1.1],
@@ -763,7 +778,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     const maxX = Math.max(sx, wx) + 5;
 
     part(`leg_${tag}_upper`, 'spine_2', [sx, 14, 11], [minX, 6, 4], [maxX, 20, 18], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [sx, 14.5, 11.0, 3.6],
           [s * 11.4, 11.8, 11.8, 3.3],
@@ -772,7 +787,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         shadeSaltBeastHide,
       );
       // Salt-crust elbow crystal plate
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [ex, 9.6, 11.6, 1.3],
           [ex + s * 2.2, 10.6, 10.2, 0.9],
@@ -782,7 +797,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     });
 
     part(`leg_${tag}_lower`, `leg_${tag}_upper`, [ex, 9, 13], [minX, 2, 7], [maxX, 13, 19], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [ex, 9.4, 12.8, 3.0],
           [s * 13.6, 6.6, 13.6, 2.7],
@@ -810,7 +825,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     const maxX = Math.max(sx, ax) + 5;
 
     part(`leg_${tag}_upper`, 'spine_0', [sx, 14, -12], [minX, 6, -20], [maxX, 20, -5], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [sx, 14.5, -12.0, 3.8],
           [s * 11.4, 11.8, -13.2, 3.4],
@@ -818,7 +833,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         ],
         shadeSaltBeastHide,
       );
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [kx, 9.6, -13.2, 1.3],
           [kx + s * 2.2, 10.6, -12.0, 0.9],
@@ -828,7 +843,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     });
 
     part(`leg_${tag}_lower`, `leg_${tag}_upper`, [kx, 9, -14], [minX, 2, -20], [maxX, 13, -8], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [kx, 9.4, -14.0, 3.0],
           [s * 13.6, 6.6, -13.4, 2.7],
@@ -853,7 +868,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   part('tail_1', 'tail_0', [0, 13, -28], [-7, 6, -41], [7, 23, -20], (draw) => {
     plugT1.draw(draw.loft, PAL.seaBlueDark);
-    draw.rod([[0, 13.0, -22.5, 4.4], [0, 13.0, -28.0, 4.2], [0, 12.6, -32.0, 3.8]], PAL.seaBlueDark);
+    __w17cSweep(draw.point, [[0, 13.0, -22.5, 4.4], [0, 13.0, -28.0, 4.2], [0, 12.6, -32.0, 3.8]], PAL.seaBlueDark);
     draw.loft(saltBeastProfile, -38, -28, shadeSaltBeastHide);
     drawSaltCrystalCluster(draw, [-36, -31], 17.0, 3.2, 2.0);
   });

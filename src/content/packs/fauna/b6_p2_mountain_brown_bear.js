@@ -14,7 +14,17 @@
  */
 
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, sculptor, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import {
@@ -195,7 +205,6 @@ export const motionProfile = Object.freeze({
   recovery: 0.58,
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'plantigrade',
-  bendSign: 1,
   eyeSockets: EYE_SOCKETS,
   expressionSpec: EXPRESSION_SPEC,
   speciesTaxonomy: SPECIES_TAXONOMY,
@@ -386,7 +395,7 @@ function shadeBearHead(x, y, z, v, u) {
 
 function sculptPlantigradePaw(draw, cx, cz, isFront) {
   // Broad hairy ankle & plantigrade sole descending from pivot y = 6 to y = 0
-  draw.rod(
+  __w17cSweep(draw.point, 
     [
       [cx, 8.2, cz, 4.6],
       [cx, 5.2, cz + 0.8, 4.8],
@@ -408,7 +417,7 @@ function sculptPlantigradePaw(draw, cx, cz, isFront) {
   // Five long curved grizzly digging claws resting flush at y = 0..1
   for (const dx of [-4, -2, 0, 2, 4]) {
     const reach = isFront ? 10.5 : 9.2;
-    draw.rod(
+    __w17cSweep(draw.point, 
       [
         [cx + dx, 2.8, cz + frontZ - 0.5, 1.15],
         [cx + dx * 1.08, 1.0, cz + reach - Math.abs(dx) * 0.35, 0.85],
@@ -469,7 +478,7 @@ export function buildVisual(ctx = {}) {
   part('pelvis', 'root', [0, 42, -16], [-19, 26, -38], [19, 62, 4], (draw) => {
     draw.loft(trunkProfile, -36, 2, shadeBearFur);
     for (const s of [-1, 1]) {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 10.0, 42.0, -20.0, 7.2],
           [s * 13.5, 39.0, -20.0, 5.8],
@@ -485,7 +494,7 @@ export function buildVisual(ctx = {}) {
     draw.loft(trunkProfile, -2, 38, shadeBearFur);
     torsoPlug.draw(draw.loft, PALETTE.furDeep);
     // Iconic raised muscular grizzly shoulder hump with silver-frosted guard hairs
-    draw.rod(
+    __w17cSweep(draw.point, 
       [
         [0, 57.5, 10.0, 7.4],
         [0, 60.5, 18.0, 7.6],
@@ -493,7 +502,7 @@ export function buildVisual(ctx = {}) {
       ],
       PALETTE.furGrizzle,
     );
-    draw.rod(
+    __w17cSweep(draw.point, 
       [
         [0, 62.5, 14.0, 4.2],
         [0, 63.8, 19.0, 4.4],
@@ -502,7 +511,7 @@ export function buildVisual(ctx = {}) {
       PALETTE.furFrostTip,
     );
     for (const s of [-1, 1]) {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 10.5, 43.0, 18.0, 7.4],
           [s * 14.0, 40.0, 18.0, 6.0],
@@ -540,7 +549,7 @@ export function buildVisual(ctx = {}) {
     headPlug.draw(draw.loft, PALETTE.furRich);
     mouth.dentition({ point: draw.point }, true);
     // Broad fluffy grizzly cheek ruffs
-    draw.rod([[-10.0, 48.0, 51.0, 5.2], [10.0, 48.0, 51.0, 5.2]], PALETTE.furCinnamon);
+    __w17cSweep(draw.point, [[-10.0, 48.0, 51.0, 5.2], [10.0, 48.0, 51.0, 5.2]], PALETTE.furCinnamon);
 
     for (const s of [-1, 1]) {
       eyeBox(s * 8, 56, 57, s * 9, 57, 60, PALETTE.muzzleDark, 'eyelid_skin');
@@ -555,7 +564,7 @@ export function buildVisual(ctx = {}) {
   // 7. Articulated Lower Bear Jaw with Condyle Plug, Tongue, and Lower Fangs
   part('jaw', 'head', hinge, [-12, 38, 49], [12, 52, 74], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-5, 47, 53, 4], [5, 47, 53, 4]], mouth.meta.gum);
+    __w17cSweep(draw.point, [[-5, 47, 53, 4], [5, 47, 53, 4]], mouth.meta.gum);
     draw.loft(headProfile, 52, 72, mouth.lower);
     mouth.dentition({ point: draw.point }, false);
   });
@@ -565,7 +574,7 @@ export function buildVisual(ctx = {}) {
     const xLo = s < 0 ? -15 : 4;
     const xHi = s < 0 ? -4 : 15;
     part(name, 'head', [s * 8, 59, 49], [xLo, 56, 45], [xHi, 66, 53], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 7.2, 58.6, 49.0, 3.0],
           [s * 9.8, 61.6, 49.0, 2.8],
@@ -573,7 +582,7 @@ export function buildVisual(ctx = {}) {
         ],
         PALETTE.furRich,
       );
-      draw.rod([[s * 9.6, 61.4, 50.4, 1.5], [s * 10.6, 62.2, 50.4, 1.1]], PALETTE.earInner);
+      __w17cSweep(draw.point, [[s * 9.6, 61.4, 50.4, 1.5], [s * 10.6, 62.2, 50.4, 1.1]], PALETTE.earInner);
     });
   }
 
@@ -586,7 +595,7 @@ export function buildVisual(ctx = {}) {
     const pawName = `paw_${sideTag}`;
 
     part(upperName, 'torso', [cx, 44, cz], [cx - 8, 20, cz - 8], [cx + 8, 52, cz + 8], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx - s * 2.0, 47.0, cz, 6.8],
           [cx, 38.0, cz + 0.5, 6.0],
@@ -599,7 +608,7 @@ export function buildVisual(ctx = {}) {
 
     // Lower foreleg ends cleanly at wrist y >= 6 so distal bone never clips ground
     part(lowerName, upperName, [cx + s * 1, 22, cz], [cx - 7, 6, cz - 7], [cx + 7, 26, cz + 7], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx + s * 1.0, 24.4, cz, 5.0],
           [cx + s * 1.0, 15.0, cz + 0.2, 4.6],
@@ -625,7 +634,7 @@ export function buildVisual(ctx = {}) {
     const pawName = `paw_${sideTag}`;
 
     part(upperName, 'pelvis', [cx, 44, hipZ], [cx - 8, 21, hockZ - 7], [cx + 8, 52, hipZ + 8], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx - s * 2.0, 47.0, hipZ, 7.4],
           [cx, 38.0, hipZ + 0.5, 6.6],
@@ -638,7 +647,7 @@ export function buildVisual(ctx = {}) {
 
     // Lower hindleg stops cleanly at ankle y >= 6 so distal bone never clips ground
     part(lowerName, upperName, [cx + s * 1, 23, hockZ], [cx - 7, 6, hockZ - 7], [cx + 7, 27, pawZ + 7], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx + s * 1.0, 25.2, hockZ + 0.5, 5.0],
           [cx + s * 1.0, 15.5, pawZ - 0.8, 4.6],

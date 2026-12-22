@@ -307,7 +307,18 @@ const _WAVE15C_V2_OVERRIDES = Object.freeze({
   c6_rc_pauldron_hide_mantle: _w15cMod6,
 });
 
-export const ROUTE_C_ENTRIES = applyWave15cV2Entries(
+import { applyWave17bV2Entries } from '../wave17b_v2/wire.js';
+import * as _w17bMod0 from '../wave17b_v2/c6_rc_face_angled_eyepatch.js';
+import * as _w17bMod1 from '../wave17b_v2/c6_rc_horn_carved_cuff.js';
+import * as _w17bMod2 from '../wave17b_v2/c6_rc_horn_twin_buckle_trim.js';
+const _WAVE17B_V2_OVERRIDES = Object.freeze({
+  c6_rc_face_angled_eyepatch: _w17bMod0,
+  c6_rc_horn_carved_cuff: _w17bMod1,
+  c6_rc_horn_twin_buckle_trim: _w17bMod2,
+});
+
+export const ROUTE_C_ENTRIES = applyWave17bV2Entries(
+  applyWave15cV2Entries(
   applyWave15bGarments(
   applyWave15aV2Entries(
   applyWave10cV2Entries(
@@ -329,6 +340,8 @@ export const ROUTE_C_ENTRIES = applyWave15cV2Entries(
   _WAVE15B_V2_OVERRIDES
 ),
   _WAVE15C_V2_OVERRIDES
+),
+  _WAVE17B_V2_OVERRIDES
 );
 
 export { ROUTE_C_SHARED_MATERIAL_KEYS, parseDyeHex };

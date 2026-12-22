@@ -31,11 +31,19 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -567,6 +575,14 @@ function _w7b_orig_build(ctx = {}) {
   // 2. Broad Owl-Beast Chest & Rime Shoulder Mantle (`torso`, z = -6..20)
   add('torso', 'pelvis', [0, 29, -6], [-18, 17, -10], [18, 46, 24], ({ point, loft }) => {
     loft(BODY_PROFILE, -6, 20, shadeNightStrigid);
+    // Wave-17C: smooth bilateral rime-feather mantle & cambered shoulder ridges (zero step=2 studs)
+    for (const sx of [-1, 1]) {
+      __w17cSweep(point, [
+        [sx * 6.5, 41.5, 16.0, 2.6],
+        [sx * 10.5, 38.5, 8.0, 3.1],
+        [sx * 9.0, 35.5, -2.0, 2.6],
+      ], PLUME_NIGHT_SLATE);
+    }
     torsoToPelvisPlug.draw(loft, PLUME_NIGHT_SLATE);
     torsoToNeckPlug.draw(loft, FROST_SILVER);
 

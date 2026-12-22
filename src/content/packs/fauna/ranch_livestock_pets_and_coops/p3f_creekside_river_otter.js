@@ -23,8 +23,7 @@ import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -187,6 +186,30 @@ function _w8aWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c8_rnch_creekside_river_otter';
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
+
+function _w16aLoftTube(pointFn, nodes, shadeFn, opts = {}) {
+  const rxMul = opts.rxMul ?? 1.04;
+  const ryMul = opts.ryMul ?? 1.06;
+  const stations = nodes.map((pt) => {
+    const [x, y, z, r = 1.0] = pt;
+    const rad = Math.max(0.55, r);
+    return { x, y, z, rx: rad * rxMul, ry: rad * ryMul };
+  });
+  const colFn = typeof shadeFn === 'function' ? shadeFn : () => shadeFn;
+  return sweepTransportTube(
+    (x, y, z, col) => pointFn(x, y, z, col),
+    stations,
+    (x, y, z, u, v, t) => colFn(x, y, z, u, v, t),
+    {
+      capStart: opts.capStart ?? true,
+      capEnd: opts.capEnd ?? true,
+      linear: opts.linear ?? false,
+      relief: opts.relief ?? null,
+      maxReliefPad: opts.maxReliefPad ?? 2.0,
+    }
+  );
+}
+
 export const VOXEL_SIZE = 0.0095;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -223,7 +246,6 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'plantigrade',
-  bendSign: 1,
   attackStyle: 'feline_pounce_rake',
   intelligenceTier: 'Medium',
   eyeProfile: EYE_PROFILE,
@@ -559,8 +581,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
   }
 
   // 8, 9, 10. TAIL_0 -> TAIL_1 -> TAIL_2: Thick muscular tapered 3-segment rudder tail
-  partMat('tail_0', 'pelvis', [0, 14, -23], [-7, 7, -38], [7, 21, -21], ({ rod }) => {
-    rod(
+  partMat('tail_0', 'pelvis', [0, 14, -23], [-7, 7, -38], [7, 21, -21], ({ point }) => {
+    _w16aLoftTube(point, 
       [
         [0, 14, -23, 5.2],
         [0, 13, -30, 4.6],
@@ -568,11 +590,11 @@ function _w8aOrig_buildVisual(ctx = {}) {
       ],
       (x, y, z) => (y <= 10 ? PAL.creamTan : PAL.furChestnut),
       1
-    );
+    , { rxMul: 1.12, ryMul: 1.04, relief: (u, v, t) => Math.sin(t * 9.0) * 0.24 });
   });
 
-  partMat('tail_1', 'tail_0', [0, 12, -36], [-6, 6, -51], [6, 17, -34], ({ rod }) => {
-    rod(
+  partMat('tail_1', 'tail_0', [0, 12, -36], [-6, 6, -51], [6, 17, -34], ({ point }) => {
+    _w16aLoftTube(point, 
       [
         [0, 12, -36, 3.8],
         [0, 11, -43, 3.2],
@@ -580,11 +602,11 @@ function _w8aOrig_buildVisual(ctx = {}) {
       ],
       (x, y, z) => (y <= 9 ? PAL.furMid : PAL.furDeep),
       1
-    );
+    , { rxMul: 1.12, ryMul: 1.04, relief: (u, v, t) => Math.sin(t * 9.0) * 0.24 });
   });
 
-  partMat('tail_2', 'tail_1', [0, 10, -49], [-4, 6, -62], [4, 14, -47], ({ rod }) => {
-    rod(
+  partMat('tail_2', 'tail_1', [0, 10, -49], [-4, 6, -62], [4, 14, -47], ({ point }) => {
+    _w16aLoftTube(point, 
       [
         [0, 10, -49, 2.5],
         [0, 9.5, -55, 1.8],
@@ -592,7 +614,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       ],
       PAL.furAbyss,
       1
-    );
+    , { rxMul: 1.12, ryMul: 1.04, relief: (u, v, t) => Math.sin(t * 9.0) * 0.24 });
   });
 
   // 11..22. FOUR STURDY SHORT 3-SEGMENT LEGS WITH BROAD WEBBED PADDLE PAWS
@@ -607,40 +629,40 @@ function _w8aOrig_buildVisual(ctx = {}) {
   for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
     const uLo = [sx - 4, 5, Math.min(hipZ, kneeZ) - 4];
     const uHi = [sx + 4, 17, Math.max(hipZ, kneeZ) + 4];
-    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 13, hipZ], uLo, uHi, ({ rod }) => {
-      rod(
+    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 13, hipZ], uLo, uHi, ({ point }) => {
+      _w16aLoftTube(point, 
         [
           [sx, 13, hipZ, isRear ? 3.2 : 2.8],
           [sx, 10, Math.round((hipZ + kneeZ) * 0.5), 2.5],
           [sx, 7, kneeZ, 2.2],
         ],
         PAL.furChestnut
-      );
+      , { rxMul: 1.12, ryMul: 1.04, relief: (u, v, t) => Math.sin(t * 9.0) * 0.24 });
     });
 
     const lLo = [sx - 3, 2, Math.min(kneeZ, ankleZ) - 3];
     const lHi = [sx + 3, 9, Math.max(kneeZ, ankleZ) + 3];
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 7, kneeZ], lLo, lHi, ({ rod }) => {
-      rod(
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 7, kneeZ], lLo, lHi, ({ point }) => {
+      _w16aLoftTube(point, 
         [
           [sx, 7, kneeZ, 2.1],
           [sx, 5, Math.round((kneeZ + ankleZ) * 0.5), 1.9],
           [sx, 3, ankleZ, 1.8],
         ],
         PAL.furDeep
-      );
+      , { rxMul: 1.12, ryMul: 1.04, relief: (u, v, t) => Math.sin(t * 9.0) * 0.24 });
     });
 
     const pLo = [sx - 4, 0, ankleZ - 3];
     const pHi = [sx + 4, 5, ankleZ + 6];
-    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 3, ankleZ], pLo, pHi, ({ point, rod }) => {
-      rod(
+    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 3, ankleZ], pLo, pHi, ({ point }) => {
+      _w16aLoftTube(point, 
         [
           [sx, 3, ankleZ, 1.8],
           [sx, 1.8, ankleZ + 2, 2.0],
         ],
         PAL.furDeep
-      );
+      , { rxMul: 1.12, ryMul: 1.04, relief: (u, v, t) => Math.sin(t * 9.0) * 0.24 });
       // Broad webbed otter paddle paw sitting flush at y = 0..2 (survives LOD1 step=2)
       fillBox(point, sx - 3, 0, ankleZ - 1, sx + 3, 2, ankleZ + 4, (x, y, z) => {
         if (Math.abs(x - sx) === 3 && (z === ankleZ - 1 || z === ankleZ + 4)) return null;

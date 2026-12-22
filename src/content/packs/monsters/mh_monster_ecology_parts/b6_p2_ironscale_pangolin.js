@@ -21,8 +21,7 @@ import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -187,6 +186,30 @@ function _w8aWrapAssetEntry(entry) {
 export const ASSET_ID = 'c6_mhe_ironscale_pangolin';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
+
+function _w16aLoftTube(pointFn, nodes, shadeFn, opts = {}) {
+  const rxMul = opts.rxMul ?? 1.04;
+  const ryMul = opts.ryMul ?? 1.06;
+  const stations = nodes.map((pt) => {
+    const [x, y, z, r = 1.0] = pt;
+    const rad = Math.max(0.55, r);
+    return { x, y, z, rx: rad * rxMul, ry: rad * ryMul };
+  });
+  const colFn = typeof shadeFn === 'function' ? shadeFn : () => shadeFn;
+  return sweepTransportTube(
+    (x, y, z, col) => pointFn(x, y, z, col),
+    stations,
+    (x, y, z, u, v, t) => colFn(x, y, z, u, v, t),
+    {
+      capStart: opts.capStart ?? true,
+      capEnd: opts.capEnd ?? true,
+      linear: opts.linear ?? false,
+      relief: opts.relief ?? null,
+      maxReliefPad: opts.maxReliefPad ?? 2.0,
+    }
+  );
+}
+
 export const VOXEL_SIZE = 0.022;
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
@@ -266,7 +289,6 @@ export const MOTION_PROFILE = Object.freeze({
   attackStyle: 'nimble_stab',
   emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
   anatomicalPreset: 'heavy',
-  bendSign: 1,
   eyeProfile: EYE_PROFILE,
 });
 
@@ -556,14 +578,14 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
   // 2. Torso (arched iron-plated carapace & muscular digging shoulders)
   part('torso', 'pelvis', [0, 20, 2], [-15, 8, Math.min(-10, plugTorsoPelvis.from)], [15, 36, 15], (draw) => {
     plugTorsoPelvis.draw(draw.loft, evalColor(PAL.ironScale, 0, 20, -4));
-    draw.rod([[0, 20, 2, 7.6], [0, 19, -8, 6.8]], evalColor(PAL.ironScale, 0, 20, -4));
+    _w16aLoftTube(draw.point, [[0, 20, 2, 7.6], [0, 19, -8, 6.8]], evalColor(PAL.ironScale, 0, 20, -4), { rxMul: 1.12, ryMul: 1.16, relief: (u, v, t) => Math.sin(t * 14.0) * 0.3 });
     draw.loft(body, -4, 14, shadeIronScales);
     // Raised staggered carapace shingles across arched spine
     for (let z = -2; z <= 10; z += 4) {
       const archY = 31.8 - Math.abs(z - 2) * 0.34;
-      paintArmorPlate(draw, 0, archY, z, 4.0, 1.6, 4.4, 0.22, true);
+      paintArmorPlate(draw, 0, archY + 0.8, z, 4.6, 2.1, 4.8, 0.26, true);
       for (const s of [-1, 1]) {
-        paintArmorPlate(draw, s * 7.2, archY - 2.8, z - 1, 3.3, 1.4, 4.2, 0.14, false);
+        paintArmorPlate(draw, s * 7.5, archY - 2.4, z - 1, 3.8, 1.8, 4.5, 0.18, false);
         paintArmorPlate(draw, s * 10.6, archY - 7.0, z - 2, 2.4, 1.3, 3.8, 0.08, true);
       }
     }
@@ -683,7 +705,7 @@ export function buildIronscalePangolinRig(assetId = ASSET_ID, ctx = {}) {
     }
     draw.point(0, 9, 28, evalColor(PAL.snoutSkin, 0, 9, 28));
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-0.515, 11, 24, 1.25], [0.515, 11, 24, 1.25]], evalColor(PAL.bellyHide, 0, 11, 24));
+    _w16aLoftTube(draw.point, [[-0.515, 11, 24, 1.25], [0.515, 11, 24, 1.25]], evalColor(PAL.bellyHide, 0, 11, 24), { rxMul: 1.12, ryMul: 1.16, relief: (u, v, t) => Math.sin(t * 14.0) * 0.3 });
   });
 
   // 6. Broad Flat Heavy-Plated 4-Segment Tail (tail_0..tail_3)
@@ -911,7 +933,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 136,
     maxPrimitives: 196,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'iron_scale', 'bronze_sheen', 'excavator_claw']),
+    sharedMaterialKeys: Object.freeze(['iron_scale', 'bronze_sheen', 'excavator_claw']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

@@ -88,6 +88,84 @@ function makeSocket(id, label, approach, contact, exit, part = null) {
 // TOP-LEVEL STATIC METADATA EXPORTS (ZERO build() CALL AT MODULE LOAD)
 // =============================================================================
 
+export const fluidContainers = Object.freeze([
+    Object.freeze({
+        id: 'oasis_terracotta_flume_trough',
+        kind: 'channel',
+        closedShell: true,
+        initialMass: 0,
+        capacityL: 56.7,
+        bedY: wy(35),
+        lipY: wy(41),
+        spillRimY: wy(41),
+        allowedKinds: Object.freeze(['water']),
+        bounds: Object.freeze({
+            min: Object.freeze({ x: wx(11), y: wy(35), z: wz(21) }),
+            max: Object.freeze({ x: wx(86), y: wy(41), z: wz(29) }),
+        }),
+        center: Object.freeze({ x: wx(48.5), y: wy(38), z: wz(25) }),
+        ports: Object.freeze([
+            Object.freeze({
+                id: 'oasis_flume_trough_open_top',
+                kind: 'open_top',
+                localPos: Object.freeze({ x: wx(48.5), y: wy(41), z: wz(25) }),
+                normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+                radiusM: 0.11,
+            }),
+            Object.freeze({
+                id: 'oasis_flume_inlet_weir_port',
+                kind: 'inlet',
+                localPos: Object.freeze({ x: wx(11), y: wy(39), z: wz(25) }),
+                normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+                radiusM: 0.08,
+            }),
+            Object.freeze({
+                id: 'oasis_flume_discharge_drain',
+                kind: 'outlet',
+                localPos: Object.freeze({ x: wx(86), y: wy(36), z: wz(25) }),
+                normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+                radiusM: 0.08,
+            }),
+        ]),
+    }),
+    Object.freeze({
+        id: 'oasis_terracotta_cistern_urn',
+        kind: 'basin',
+        closedShell: true,
+        initialMass: 0,
+        capacityL: 21.0,
+        bedY: wy(10),
+        lipY: wy(26),
+        spillRimY: wy(26),
+        allowedKinds: Object.freeze(['water']),
+        center: Object.freeze({ x: wx(90), y: wy(18), z: wz(25) }),
+        ports: Object.freeze([
+            Object.freeze({
+                id: 'oasis_cistern_urn_open_top',
+                kind: 'open_top',
+                localPos: Object.freeze({ x: wx(90), y: wy(26), z: wz(25) }),
+                normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+                radiusM: 0.11,
+            }),
+        ]),
+    }),
+]);
+
+export const fluidSources = Object.freeze([
+    Object.freeze({
+        id: 'oasis_flume_inlet_weir_spout',
+        kind: 'inlet_weir_spout',
+        fluidKind: 'water',
+        targetContainerId: 'oasis_terracotta_flume_trough',
+        flowRateLs: 1.8,
+        localPos: Object.freeze({ x: wx(11), y: wy(39), z: wz(25) }),
+        direction: Object.freeze({ x: 1, y: 0, z: 0 }),
+        normal: Object.freeze({ x: 1, y: 0, z: 0 }),
+        radiusM: 0.08,
+        controlNode: GATE_NODE,
+    }),
+]);
+
 export const spec = Object.freeze({
     id: entryId,
     shortName: 'oasis_terracotta_flume',
@@ -102,6 +180,8 @@ export const spec = Object.freeze({
         max: Object.freeze({ x: 1.104, y: 1.776, z: 0.504 }),
     }),
     signals: Object.freeze(['irrigation', 'landmark', 'light']),
+    fluidContainers,
+    fluidSources,
 });
 
 export const furnishingMeta = Object.freeze({
@@ -497,22 +577,8 @@ function buildBaseGrid() {
         fillBox(g, jx, 33, 17, jx + 2, 42, 33, 'tile', PALETTE.terraDeep);
         fillBox(g, jx + 1, 34, 17, jx + 1, 42, 33, 'tile', PALETTE.terraBright);
     }
-    // Hollow out interior U-channel above water level, then sculpt solid crystalline turquoise oasis stream!
-    clearBox(g, 11, 36, 21, 86, 42, 29);
-    for (let x = 11; x <= 86; x++) {
-        for (let z = 21; z <= 29; z++) {
-            const isCenterFlow = Math.abs(z - 25) <= 2;
-            const ripple = ((x + z * 2) % 7 === 0) || (Math.abs(x - 50) <= 2 && (x + z) % 2 === 0);
-            fillBox(g, x, 35, z, x, 37, z, 'tile', isCenterFlow ? PALETTE.oasisAquaMid : PALETTE.oasisAquaDeep);
-            const topWaterHex = ripple
-                ? PALETTE.foamWhite
-                : (isCenterFlow ? PALETTE.oasisAquaBright : PALETTE.oasisAquaMid);
-            setCell(g, x, 38, z, 'tile', topWaterHex);
-            if (ripple && isCenterFlow && x % 3 === 0) {
-                setCell(g, x, 39, z, 'plaster', PALETTE.foamWhite);
-            }
-        }
-    }
+    // Wave-17C P0 Fix: EMPTY, watertight dry terracotta U-channel (ZERO baked static water voxels!)
+    clearBox(g, 11, 35, 21, 86, 42, 29);
 
     // Center Datewood & Copper Sluice Gantry Frame straddling the flume at x = 48..51 (frames kinetic sluice gate!)
     fillBox(g, 48, 33, 16, 51, 56, 18, 'timber', PALETTE.dateWood);
@@ -523,13 +589,7 @@ function buildBaseGrid() {
     // -------------------------------------------------------------------------
     // 4. RIGHT-END ARCHING WATERFALL SPOUT & LARGE TERRACOTTA CATCHMENT CISTERN URN (x = 82..97)
     // -------------------------------------------------------------------------
-    // Solid arching turquoise-and-white-foam oasis waterfall pouring from flume spout (x=86) into cistern urn (x=89, y=24)!
-    for (let dy = 0; dy <= 14; dy++) {
-        const t = dy / 14.0;
-        const wxArc = Math.round(86 + t * 3.5);
-        const wyArc = 38 - dy;
-        fillBox(g, wxArc, wyArc, 23, wxArc + 1, wyArc, 27, 'tile', (dy % 3 === 0) ? PALETTE.foamWhite : PALETTE.oasisAquaBright);
-    }
+    // Wave-17C P0 Fix: Removed baked static waterfall slab; runtime fluidSources[] drives water flow.
     // Wide-bellied kiln-fired terracotta catchment cistern urn (cx=90, cz=25, y=2..26, hitting ENV_X1 = 97!)
     const urnCx = 90.0;
     const urnCz = 25.0;
@@ -540,10 +600,9 @@ function buildBaseGrid() {
             for (let x = 82; x <= ENV_X1; x++) {
                 const r = Math.hypot(x - urnCx, z - urnCz);
                 if (r <= rUrn) {
-                    if (y >= 21 && r <= rUrn - 1.5) {
-                        // Shimmering turquoise pool & central white splash foam inside cistern urn
-                        const isSplash = r <= 2.4 && y >= 24;
-                        setCell(g, x, y, z, isSplash ? 'plaster' : 'tile', isSplash ? PALETTE.foamWhite : PALETTE.oasisAquaBright);
+                    if (y >= 10 && r <= rUrn - 1.6) {
+                        // Wave-17C P0 Fix: Hollow dry cistern urn interior (ZERO baked water/foam voxels!)
+                        continue;
                     } else if (y === 14 || y === 15 || y === 23) {
                         setCell(g, x, y, z, 'tile', PALETTE.terraGlazeTeal);
                     } else {
@@ -643,7 +702,11 @@ export function build(id = entryId, ctx = {}) {
         furnishingMeta,
         atomicSpec,
         kineticParts,
+        fluidContainers,
+        fluidSources,
     });
+    handle.fluidContainers = fluidContainers;
+    handle.fluidSources = fluidSources;
 
     // Articulated brass-bound datewood sluice gate seated inside mid-flume gantry (x=49.5, y=35, z=25)
     attachSluiceGateChild(handle, GATE_NODE, gateGrid, [wx(49.5), wy(35), wz(25)], 1.5, 5.5, lodLevel);

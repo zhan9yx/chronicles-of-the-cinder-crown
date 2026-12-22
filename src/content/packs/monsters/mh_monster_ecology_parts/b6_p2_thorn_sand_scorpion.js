@@ -18,7 +18,17 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, sculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -427,7 +437,7 @@ function sculptSpikedPincerClaw(draw, s, px, py, pz) {
   }
 
   // Outer fixed serrated pincer blade curving inward
-  draw.rod(
+  __w16cSweep(draw.point, 
     [
       [px + s * 4.2, py, pz + 8.5, 2.1],
       [px + s * 4.5, py, pz + 13.5, 1.6],
@@ -438,7 +448,7 @@ function sculptSpikedPincerClaw(draw, s, px, py, pz) {
   );
 
   // Inner movable serrated pincer blade curving outward to meet tip
-  draw.rod(
+  __w16cSweep(draw.point, 
     [
       [px - s * 0.6, py, pz + 8.5, 1.9],
       [px - s * 1.4, py, pz + 13.0, 1.5],
@@ -457,7 +467,7 @@ function sculptSpikedPincerClaw(draw, s, px, py, pz) {
 
 function sculptArachnidLegFoot(draw, fx, fz) {
   // Armored tarsus tip & twin tiny hooked arachnid ungues resting flush at y = 0
-  draw.rod(
+  __w16cSweep(draw.point, 
     [
       [fx, 3.2, fz, 1.4],
       [fx, 1.5, fz, 1.3],
@@ -504,7 +514,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const hipX = s * 10;
     const kneeX = s * 18;
     const footX = s * 23;
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [hipX, 11.4, hipZ, 2.0],
         [(hipX + kneeX) * 0.5, 14.6, (hipZ + kneeZ) * 0.5, 1.8],
@@ -565,25 +575,18 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
       for (let bx = 2; bx <= 3; bx++) {
         for (let by = 15; by <= 16; by++) {
-          const col = (by === 16 && bx === 2)
-            ? PALETTE.eyeGlint
-            : (by === 15 && bx === 3)
-              ? PALETTE.eyeBlack
-              : PALETTE.eyeIris;
-          draw.point(s * bx, by, 15, col, 'eye_cornea');
-          draw.point(s * bx, by, 16, col, 'eye_cornea');
+          // Wave-16C: TRUE 6 glossy obsidian scorpion ocelli (ZERO square white blocks)
+          draw.point(s * bx, by, 15, PALETTE.ochreDark, 'eyelid_skin');
         }
       }
-      for (let bx = 4; bx <= 5; bx++) {
-        for (let by = 14; by <= 15; by++) {
-          const col = (by === 15 && bx === 4)
-            ? PALETTE.eyeGlint
-            : (by === 14 && bx === 5)
-              ? PALETTE.eyeBlack
-              : PALETTE.eyeIrisRim;
-          draw.point(s * bx, by, 15, col, 'eye_cornea');
-          draw.point(s * bx, by, 16, col, 'eye_cornea');
-        }
+      for (const [ox, oy, oz, glint] of [
+        [2, 16, 16, 0xffd060], // anterior median ocellus
+        [4, 15, 16, 0xf2aa38], // lateral ocellus 1
+        [5, 16, 15, 0xe08e28], // lateral ocellus 2
+      ]) {
+        draw.point(s * ox, oy, oz - 1, 0x09080b, 'eyelid_skin');
+        draw.point(s * ox, oy, oz, 0x08070a, 'eye_cornea');
+        draw.point(s * ox, oy, oz + 1, glint, 'eye_cornea');
       }
       for (let bx = 2; bx <= 5; bx++) {
         draw.point(s * bx, 17, 15, PALETTE.ochreDark, 'eyelid_skin');
@@ -650,7 +653,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const armXHi = Math.max(shX + 5, s < 0 ? elbX + 5 : elbX + 10);
 
     part(`arm_${tag}_upper`, 'torso', [shX, 13, 12], [armXLo, 7, 8], [armXHi, 19, 43], (draw) => {
-      draw.rod(
+      __w16cSweep(draw.point, 
         [
           [shX, 13.0, 12.0, 3.2],
           [s * 13.5, 13.2, 15.5, 3.0],
@@ -686,7 +689,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [Math.min(hipX, kneeX) - 3, 8, Math.min(hipZ, kneeZ) - 3],
       [Math.max(hipX, kneeX) + 3, 18, Math.max(hipZ, kneeZ) + 3],
       (draw) => {
-        draw.rod(
+        __w16cSweep(draw.point, 
           [
             [hipX, 11.4, hipZ, 2.2],
             [(hipX + kneeX) * 0.5, 14.5, (hipZ + kneeZ) * 0.5, 1.9],
@@ -705,7 +708,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [Math.min(kneeX, footX) - 3, 2, Math.min(kneeZ, footZ) - 3],
       [Math.max(kneeX, footX) + 3, 15, Math.max(kneeZ, footZ) + 3],
       (draw) => {
-        draw.rod(
+        __w16cSweep(draw.point, 
           [
             [kneeX, 13.2, kneeZ, 1.8],
             [(kneeX + footX) * 0.5, 8.2, (kneeZ + footZ) * 0.5, 1.5],
@@ -734,7 +737,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 25-29. FIVE-SEGMENT HIGH-ARCHING VENOMOUS SCORPION TAIL (`tail_0..tail_4`)
   // Tail_0: rear base curling upward (z = -15..-22, y = 13..20)
   part('tail_0', 'pelvis', [0, 13, -15], [-6, 9, -24], [6, 23, -12], (draw) => {
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [0, 13.0, -14.5, 4.0],
         [0, 15.8, -18.5, 3.6],
@@ -750,7 +753,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   // Tail_1: ascending vertical spine segment (z = -21..-26, y = 20..29)
   part('tail_1', 'tail_0', [0, 20, -21], [-6, 18, -28], [6, 32, -18], (draw) => {
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [0, 19.5, -21.5, 3.3],
         [0, 24.5, -24.2, 3.0],
@@ -766,7 +769,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   // Tail_2: high crest & overhead forward-thrusting metasoma arch (z = -24..-7, y = 29..42)
   part('tail_2', 'tail_1', [0, 29, -24], [-6, 27, -27], [6, 45, -5], (draw) => {
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [0, 29.0, -24.5, 2.9],
         [0, 34.5, -22.5, 2.7],
@@ -776,7 +779,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     );
     draw.point(0, 38, -23, PALETTE.thornDark);
     draw.point(0, 40, -24, PALETTE.thornTip);
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [0, 38.0, -17.5, 2.6],
         [0, 40.8, -12.5, 2.4],
@@ -800,7 +803,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       return PALETTE.venomAmberGlow;
     });
     // Curved razor-sharp hooked dark-amber venom stinger pointing forward & down
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [0, 39.2, 0.8, 1.5],
         [0, 38.0, 3.6, 1.1],

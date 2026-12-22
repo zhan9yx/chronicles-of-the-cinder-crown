@@ -22,7 +22,7 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, createAnatomicalSculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -218,10 +218,22 @@ function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     const [a, b, c] = lo;
     const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
     const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-    const rod = (nodes, color) => g.sculptTaperedSpine(
-      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44 }
-    );
+    const sweep = (pts, colFn, opts) => {
+      const localPts = pts.map((p) => ({
+        x: p.x - a,
+        y: p.y - b,
+        z: p.z - c,
+        rx: p.rx ?? p.r ?? 1.5,
+        ryTop: p.ryTop ?? p.r ?? 1.5,
+        ryBot: p.ryBot ?? p.r ?? 1.5,
+      }));
+      sweepTransportTube(
+        (lx, ly, lz, col) => point(Math.round(lx + a), Math.round(ly + b), Math.round(lz + c), col),
+        localPts,
+        (lx, ly, lz) => (typeof colFn === 'function' ? colFn(lx + a, ly + b, lz + c) : colFn),
+        opts ?? { stepsPerSeg: 24 },
+      );
+    };
     function loft(profile, start, end, shade) {
       for (let z = start; z <= end; z++) {
         const [cy, rx, ry] = profile(z);
@@ -234,7 +246,7 @@ function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, clear, rod, loft, g });
+    draw({ point, clear, sweep, loft, g });
   });
 }
 
@@ -484,11 +496,27 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
     },
   });
 
-  const part = sculptor(kernel);
+  const part = createAnatomicalSculptor(kernel);
 
   // 1. TORSO: Stocky muscular body with wide golden-amber dorsal mantle
   part('torso', 'root', [0, 16, 0], [-14, 6, -22], [14, 29, 18], (draw) => {
     draw.loft(TORSO_PROFILE, -20, 16, badgerTorsoShade);
+    // W16B anatomical detail: smooth rounded amber dorsal mantle seated flush on torso (no dark side grooves)
+    draw.sweep(
+      [
+        { x: 0, y: 22.0, z: -18.5, rx: 5.0, ryTop: 2.2, ryBot: 1.8 },
+        { x: 0, y: 23.8, z: -8.0, rx: 6.8, ryTop: 2.8, ryBot: 2.2 },
+        { x: 0, y: 24.4, z: 3.0, rx: 7.2, ryTop: 3.0, ryBot: 2.2 },
+        { x: 0, y: 23.8, z: 13.5, rx: 6.2, ryTop: 2.6, ryBot: 2.0 },
+      ],
+      (x, y, zz) => {
+        const ax = Math.abs(x);
+        const h = furHash(x, y, zz);
+        if (ax >= 5.0) return h < 10 ? PAL.creamBorder : PAL.amberMantle;
+        if (ax >= 3.2) return h < 7 ? PAL.honeyDeep : PAL.amberMantle;
+        return h < 5 ? PAL.amberMantle : PAL.amberGold;
+      },
+    );
   });
 
   // 2. NECK_0: Thick muscular flat-topped neck continuing the golden-amber dorsal stripe
@@ -595,36 +623,27 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
     const tag = s < 0 ? 'L' : 'R';
     part(`ear_${tag}`, 'head', [s * 6.5, 22.5, 21.5], [s < 0 ? -10 : 5, 20, 19], [s < 0 ? -5 : 10, 26, 24], (draw) => {
       // Compact thick rounded ear nub flush with the flat-top silhouette
-      draw.rod(
-        [
-          [s * 6.5, 22.5, 21.5, 2.0],
-          [s * 7.8, 23.2, 21.4, 1.8],
-        ],
-        (x, y) => (y >= 24 ? PAL.creamBorder : PAL.charcoalBlack),
-      );
+      draw.sweep([
+          { x: s * 6.5, y: 22.5, z: 21.5, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+          { x: s * 7.8, y: 23.2, z: 21.4, rx: 1.8, ryTop: 1.8, ryBot: 1.8 },
+        ], (x, y) => (y >= 24 ? PAL.creamBorder : PAL.charcoalBlack));
     });
   }
 
   // 6. FLUFFY UPTURNED SHORT TAIL (2 bones: tail_0, tail_1)
-  part('tail_0', 'torso', [0, 16, -19], [-5, 13, -26], [5, 24, -18], (draw) => {
-    draw.rod(
-      [
-        [0, 16.0, -19.2, 3.2],
-        [0, 19.2, -23.0, 3.0],
-      ],
-      (x, y) => (y >= 18 ? PAL.amberMantle : PAL.charcoalBlack),
-    );
+  part('tail_0', 'torso', [0, 16, -19], [-5, 12, -27], [5, 24, -18], (draw) => {
+    draw.sweep([
+        { x: 0, y: 16.0, z: -19.2, rx: 3.6, ryTop: 3.5, ryBot: 3.5 },
+        { x: 0, y: 19.2, z: -23.0, rx: 3.3, ryTop: 3.2, ryBot: 3.2 },
+      ], (x, y) => (y >= 17.5 ? PAL.amberMantle : PAL.charcoalBlack));
   });
 
-  part('tail_1', 'tail_0', [0, 19.2, -23.0], [-4, 17, -29], [4, 28, -21], (draw) => {
-    draw.rod(
-      [
-        [0, 19.2, -23.0, 2.9],
-        [0, 22.8, -25.4, 2.5],
-        [0, 25.4, -26.2, 1.8],
-      ],
-      (x, y) => (y >= 23 ? PAL.charcoalBlack : PAL.honeyDeep),
-    );
+  part('tail_1', 'tail_0', [0, 19.2, -23.0], [-5, 16, -29], [5, 28, -21], (draw) => {
+    draw.sweep([
+        { x: 0, y: 19.2, z: -23.0, rx: 3.2, ryTop: 3.1, ryBot: 3.1 },
+        { x: 0, y: 22.8, z: -25.4, rx: 2.8, ryTop: 2.7, ryBot: 2.7 },
+        { x: 0, y: 25.4, z: -26.2, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+      ], (x, y) => (y >= 23.5 ? PAL.charcoalBlack : PAL.honeyDeep));
   });
 
   // 7. FOUR MUSCULAR PLANTIGRADE LEGS WITH LONG CURVED IVORY DIGGING FORECLAWS FLUSH AT y = 0
@@ -639,26 +658,20 @@ export function buildAmberstripeHoneyBadgerRig(id = ASSET_ID, ctx = {}) {
       const uLo = [Math.floor(Math.min(lx - 5, s * 2)), 5, Math.floor(lz - 5)];
       const uHi = [Math.ceil(Math.max(lx + 5, s * 2)), 18, Math.ceil(lz + 5)];
       part(`leg_${tag}_upper`, 'torso', [lx, 12.5, lz], uLo, uHi, (draw) => {
-        draw.rod(
-          [
-            [s * 3.0, 14.5, lz, 4.2],
-            [lx, 13.8, lz, front ? 4.0 : 4.2],
-            [lx, 10.0, kneeZ, front ? 3.4 : 3.5],
-            [lx, 7.2, kneeZ, 2.9],
-          ],
-          (x, y) => (y > 12 ? PAL.espressoDark : PAL.charcoalBlack),
-        );
+        draw.sweep([
+            { x: s * 3.0, y: 14.5, z: lz, rx: 4.2, ryTop: 4.2, ryBot: 4.2 },
+            { x: lx, y: 13.8, z: lz, rx: front ? 4.0 : 4.2, ryTop: front ? 4.0 : 4.2, ryBot: front ? 4.0 : 4.2 },
+            { x: lx, y: 10.0, z: kneeZ, rx: front ? 3.4 : 3.5, ryTop: front ? 3.4 : 3.5, ryBot: front ? 3.4 : 3.5 },
+            { x: lx, y: 7.2, z: kneeZ, rx: 2.9, ryTop: 2.9, ryBot: 2.9 },
+          ], (x, y) => (y > 12 ? PAL.espressoDark : PAL.charcoalBlack));
       });
 
       part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 7.0, kneeZ], [Math.floor(lx - 4), 2, Math.floor(lz - 4)], [Math.ceil(lx + 4), 10, Math.ceil(lz + 4)], (draw) => {
-        draw.rod(
-          [
-            [lx, 7.2, kneeZ, 2.8],
-            [lx, 4.5, lz, 2.5],
-            [lx, 2.5, lz + 0.6, 2.4],
-          ],
-          PAL.charcoalBlack,
-        );
+        draw.sweep([
+            { x: lx, y: 7.2, z: kneeZ, rx: 2.8, ryTop: 2.8, ryBot: 2.8 },
+            { x: lx, y: 4.5, z: lz, rx: 2.5, ryTop: 2.5, ryBot: 2.5 },
+            { x: lx, y: 2.5, z: lz + 0.6, rx: 2.4, ryTop: 2.4, ryBot: 2.4 },
+          ], () => (PAL.charcoalBlack));
       });
 
       part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, lz + 0.6], [Math.floor(lx - 5), 0, Math.floor(lz - 3)], [Math.ceil(lx + 5), 4, Math.ceil(lz + 8)], (draw) => {
@@ -759,7 +772,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 62,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'amber_fur', 'ivory_claw']),
+    sharedMaterialKeys: Object.freeze(['amber_fur', 'ivory_claw']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

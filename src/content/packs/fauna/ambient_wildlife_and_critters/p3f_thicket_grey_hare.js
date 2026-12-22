@@ -20,11 +20,19 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -119,7 +127,6 @@ export const eyeProfile = EYE_PROFILE;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'plantigrade',
-  bendSign: -1,
   strideHz: 1.70,
   sway: 0.04,
   lateral: 0.024,
@@ -451,8 +458,8 @@ export function buildVisual(ctx = {}) {
   }
 
   // 8. TAIL_0: Fluffy upturned white cotton tail with dark dorsal base
-  part('tail_0', 'pelvis', [0, 18, -20], [-4, 15, -27], [4, 24, -18], ({ rod }) => {
-    rod(
+  part('tail_0', 'pelvis', [0, 18, -20], [-4, 15, -27], [4, 24, -18], ({ point }) => {
+    __w17cSweep(point, 
       [
         [0, 18, -20, 2.4],
         [0, 19.5, -23, 2.8],
@@ -464,8 +471,8 @@ export function buildVisual(ctx = {}) {
 
   // 9..14. SLENDER FORE-LEGS (FL, FR: upper -> lower -> paw) thickened to >= 2x2 voxels at LOD1, flush at y = 0..2
   for (const [id, sx] of [['FL', -5], ['FR', 5]]) {
-    part(`leg_${id}_upper`, 'torso', [sx, 16, 9], [sx - 4, 7, 5], [sx + 4, 19, 13], ({ rod }) => {
-      rod(
+    part(`leg_${id}_upper`, 'torso', [sx, 16, 9], [sx - 4, 7, 5], [sx + 4, 19, 13], ({ point }) => {
+      __w17cSweep(point, 
         [
           [sx, 16, 9, 2.3],
           [sx, 12, 8.5, 2.15],
@@ -475,8 +482,8 @@ export function buildVisual(ctx = {}) {
       );
     });
 
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 9, 8], [sx - 3, 2, 5], [sx + 3, 11, 12], ({ rod }) => {
-      rod(
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 9, 8], [sx - 3, 2, 5], [sx + 3, 11, 12], ({ point }) => {
+      __w17cSweep(point, 
         [
           [sx, 9, 8, 2.05],
           [sx, 6, 8.5, 1.95],
@@ -487,7 +494,7 @@ export function buildVisual(ctx = {}) {
     });
 
     part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 3, 9], [sx - 3, 0, 7], [sx + 3, 5, 13], ({ point, rod }) => {
-      rod(
+      __w17cSweep(point, 
         [
           [sx, 3, 9, 1.9],
           [sx, 1.8, 10.5, 1.75],
@@ -503,8 +510,8 @@ export function buildVisual(ctx = {}) {
 
   // 15..20. POWERFUL FOLDED HIND LEGS (BL, BR: muscular thigh -> angled shin -> long grounded hind foot)
   for (const [id, sx] of [['BL', -6], ['BR', 6]]) {
-    part(`leg_${id}_upper`, 'pelvis', [sx, 17, -12], [sx - 4, 7, -21], [sx + 4, 22, -8], ({ rod }) => {
-      rod(
+    part(`leg_${id}_upper`, 'pelvis', [sx, 17, -12], [sx - 4, 7, -21], [sx + 4, 22, -8], ({ point }) => {
+      __w17cSweep(point, 
         [
           [sx, 17, -12, 3.6],
           [sx, 13, -15, 3.0],
@@ -514,8 +521,8 @@ export function buildVisual(ctx = {}) {
       );
     });
 
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 9, -18], [sx - 3, 1, -21], [sx + 3, 11, -11], ({ rod }) => {
-      rod(
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 9, -18], [sx - 3, 1, -21], [sx + 3, 11, -11], ({ point }) => {
+      __w17cSweep(point, 
         [
           [sx, 9, -18, 2.1],
           [sx, 5.5, -16, 1.8],
@@ -527,7 +534,7 @@ export function buildVisual(ctx = {}) {
 
     part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 3, -13], [sx - 3, 0, -18], [sx + 3, 5, -6], ({ point, rod }) => {
       // Long flat-resting lagomorph hind foot for explosive bounding
-      rod(
+      __w17cSweep(point, 
         [
           [sx, 3, -15, 1.6],
           [sx, 2, -11, 1.7],

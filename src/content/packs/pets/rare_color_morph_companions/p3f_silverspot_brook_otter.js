@@ -20,7 +20,7 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, createAnatomicalSculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -208,13 +208,20 @@ function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = 
       if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
       g.clear(ix, iy, iz);
     };
-    const rod = (nodes, color) => {
-      const colFn = safeRodOffset && typeof color === 'function'
-        ? (x, y, z) => color(x + a, y + b, z + c)
-        : color;
-      g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color: colFn, stepsPerSeg: 44 }
+    const sweep = (pts, colFn, opts) => {
+      const localPts = pts.map((p) => ({
+        x: p.x - a,
+        y: p.y - b,
+        z: p.z - c,
+        rx: p.rx ?? p.r ?? 1.5,
+        ryTop: p.ryTop ?? p.r ?? 1.5,
+        ryBot: p.ryBot ?? p.r ?? 1.5,
+      }));
+      sweepTransportTube(
+        (lx, ly, lz, col) => point(Math.round(lx + a), Math.round(ly + b), Math.round(lz + c), col),
+        localPts,
+        (lx, ly, lz) => (typeof colFn === 'function' ? colFn(lx + a, ly + b, lz + c) : colFn),
+        opts ?? { stepsPerSeg: 24 },
       );
     };
     function loft(profile, start, end, shade) {
@@ -229,7 +236,7 @@ function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = 
         }
       }
     }
-    draw({ point, clear, rod, loft, g });
+    draw({ point, clear, sweep, loft, g });
   });
 }
 
@@ -540,7 +547,7 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
+  const part = createAnatomicalSculptor(model);
 
   // 1. PELVIS (streamlined silver-spotted otter hindquarters, z = -25..0)
   part('pelvis', 'root', [0, 16, -12], [-12, 6, -27], [12, 26, 2], (draw) => {
@@ -585,7 +592,7 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
   // 4. HEAD (broad rounded otter skull, dark glossy eyes, blunt whiskered muzzle, tucked oral cavity)
   partMatOptB(model.bone, 'head', 'neck_0', [0, 23, 30], [-11, 16, headPlug.from - 1], [11, 34, 46], (draw) => {
     // Transverse cheek/jowl housing rod BEFORE headPlug & draw.loft
-    draw.rod([[-6.2, 22.4, 31.5, 4.0], [6.2, 22.4, 31.5, 4.0]], () => PAL.furDark);
+    draw.sweep([{ x: -6.2, y: 22.4, z: 31.5, rx: 4.0, ryTop: 4.0, ryBot: 4.0 }, { x: 6.2, y: 22.4, z: 31.5, rx: 4.0, ryTop: 4.0, ryBot: 4.0 }], () => PAL.furDark);
     headPlug.draw(draw.loft, () => PAL.furDeep);
     draw.loft(HEAD_PROFILE, 24, 44, shadeUpperHead);
 
@@ -683,14 +690,11 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
     const x0 = s < 0 ? -11 : 4;
     const x1 = s < 0 ? -4 : 11;
     part(`ear_${tag}`, 'head', [s * 6.5, 28, 29], [x0, 26, 25], [x1, 34, 33], (draw) => {
-      draw.rod(
-        [
-          [s * 6.2, 28.0, 29.0, 2.2],
-          [s * 7.6, 29.6, 28.4, 2.0],
-          [s * 8.2, 30.6, 28.0, 1.4],
-        ],
-        (x, y, z) => (z >= 29 && Math.abs(x) >= 6.5 ? PAL.earInner : PAL.furDark),
-      );
+      draw.sweep([
+          { x: s * 6.2, y: 28.0, z: 29.0, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+          { x: s * 7.6, y: 29.6, z: 28.4, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+          { x: s * 8.2, y: 30.6, z: 28.0, rx: 1.4, ryTop: 1.4, ryBot: 1.4 },
+        ], (x, y, z) => (z >= 29 && Math.abs(x) >= 6.5 ? PAL.earInner : PAL.furDark));
     });
   }
 
@@ -701,6 +705,15 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
   });
 
   part('tail_1', 'tail_0', [0, 12, -37], [-6, 5, -52], [6, 18, tail1Plug.to + 2], (draw) => {
+    // W16B anatomical detail: sleek hydro-dynamic rudder keel with silver-frost flank spots
+    draw.sweep(
+      [
+        { x: 0, y: 12.2, z: -38.0, rx: 3.6, ryTop: 2.1, ryBot: 2.0 },
+        { x: 0, y: 10.6, z: -44.5, rx: 4.1, ryTop: 1.9, ryBot: 1.8 },
+        { x: 0, y: 9.2, z: -50.8, rx: 3.4, ryTop: 1.7, ryBot: 1.6 },
+      ],
+      (x, y, zz) => ((Math.abs(x) >= 2.6 && Math.abs(Math.round(zz)) % 4 === 0) ? 0xcfd9e2 : 0x5d4c3e),
+    );
     tail1Plug.draw(draw.loft, () => PAL.furDeep);
     draw.loft(TAIL_PROFILE, -50, -37, shadeOtterTail);
   });
@@ -729,26 +742,20 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
 
     // Muscular short upper otter leg (y = 8..16)
     part(`leg_${idTag}_upper`, parentBone, [xHip, 14, zHip], [xMin, 6, zMin], [xMax, 18, zMax], (draw) => {
-      draw.rod(
-        [
-          [xHip - s * 1, 15.0, zHip, 3.2],
-          [xKnee, 10.5, zFoot, 2.8],
-          [xKnee, 8.8, zFoot, 2.6],
-        ],
-        shadeOtterLeg,
-      );
+      draw.sweep([
+          { x: xHip - s * 1, y: 15.0, z: zHip, rx: 3.2, ryTop: 3.2, ryBot: 3.2 },
+          { x: xKnee, y: 10.5, z: zFoot, rx: 2.8, ryTop: 2.8, ryBot: 2.8 },
+          { x: xKnee, y: 8.8, z: zFoot, rx: 2.6, ryTop: 2.6, ryBot: 2.6 },
+        ], shadeOtterLeg);
     });
 
     // Lower otter forearm/shin descending to webbed wrist/ankle (y = 3..10)
     part(`leg_${idTag}_lower`, `leg_${idTag}_upper`, [xKnee, 9, zFoot], [xMin, 2, zMin], [xMax, 12, zMax], (draw) => {
-      draw.rod(
-        [
-          [xKnee, 10.0, zFoot, 2.5],
-          [xFoot, 6.5, zFoot, 2.3],
-          [xFoot, 4.0, zFoot, 2.2],
-        ],
-        shadeOtterLeg,
-      );
+      draw.sweep([
+          { x: xKnee, y: 10.0, z: zFoot, rx: 2.5, ryTop: 2.5, ryBot: 2.5 },
+          { x: xFoot, y: 6.5, z: zFoot, rx: 2.3, ryTop: 2.3, ryBot: 2.3 },
+          { x: xFoot, y: 4.0, z: zFoot, rx: 2.2, ryTop: 2.2, ryBot: 2.2 },
+        ], shadeOtterLeg);
     });
 
     // Broad webbed river-otter paw resting strictly flush at y = 0 (y = 0..5)
@@ -781,13 +788,10 @@ function buildOtterRig(id = ASSET_ID, ctx = {}) {
         [2.2, 3.2],
       ];
       for (const [tdx, tdz] of toeOffsets) {
-        draw.rod(
-          [
-            [xFoot + tdx * 0.4, 1.8, zFoot + tdz * 0.4, 0.9],
-            [xFoot + tdx * 0.9, 0.8, zFoot + tdz * 0.9, 0.8],
-          ],
-          () => PAL.furDeep,
-        );
+        draw.sweep([
+            { x: xFoot + tdx * 0.4, y: 1.8, z: zFoot + tdz * 0.4, rx: 0.9, ryTop: 0.9, ryBot: 0.9 },
+            { x: xFoot + tdx * 0.9, y: 0.8, z: zFoot + tdz * 0.9, rx: 0.8, ryTop: 0.8, ryBot: 0.8 },
+          ], () => PAL.furDeep);
         draw.point(Math.round(xFoot + tdx), 0, Math.round(zFoot + tdz), PAL.clawIvory);
       }
     });
@@ -868,7 +872,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 124,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'waterproof_fur']),
+    sharedMaterialKeys: Object.freeze(['waterproof_fur']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

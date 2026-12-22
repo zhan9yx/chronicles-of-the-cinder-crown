@@ -3,7 +3,17 @@ import {
   validateExpressionSpec,
 } from '../shared/FacialExpressionContract.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -188,7 +198,6 @@ export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnal
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
   anatomicalPreset: 'gel',
-  bendSign: 1,
   idle: 'coil',
   tailLag: 0.92,
   strideHz: 1.25,
@@ -431,7 +440,7 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
   partEye('head', 'neck_0', [0, 29, 44], [-15, 19, 34], [15, 47, 70], (draw, setMat) => {
     const isOral = (c) => c === mouth.meta.throat || c === PAL.gum || c === PAL.palate || c === PAL.tongue;
     plugHead.draw(draw.loft, PAL.scaleDeep);
-    draw.rod([[0, 32, 46, 5.8], [0, 29, 37, 5.2]], PAL.scaleDeep);
+    __w16cSweep(draw.point, [[0, 32, 46, 5.8], [0, 29, 37, 5.2]], PAL.scaleDeep);
     draw.loft(profile, 44, 68, (x, y, z, v, u, depth) => {
       if (z >= 57 && z <= 64 && Math.abs(x) <= 3) {
         const ax = Math.abs(x);
@@ -471,7 +480,7 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
 
     // Swept-back crystalline glacier brow horns & cheek fin spines
     for (const side of [-1, 1]) {
-      draw.rod(
+      __w16cSweep(draw.point, 
         [
           [side * 6, 35, 50, 2.2],
           [side * 10, 40, 44, 1.6],
@@ -479,20 +488,26 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
         ],
         PAL.frostBright,
       );
-      draw.rod(
+      __w16cSweep(draw.point, 
         [
           [side * 8, 29, 49, 1.6],
           [side * 12, 28, 42, 1.0],
         ],
         PAL.iceDeep,
       );
+      // Wave-16C: Swept lateral frost cheek fins via sweepTransportTube
+      __w16cSweep(draw.point, [
+        [side * 7.2, 28, 49, 1.35],
+        [side * 10.6, 27, 44, 1.15],
+        [side * 13.4, 29, 39, 0.8],
+      ], PAL.scaleMid);
       // Piercing glowing frost eyes beneath armored brow (semantic eyelid + cornea)
       for (let x = side * 7 - 1; x <= side * 7 + 1; x++) {
         for (let y = 29; y <= 33; y++) {
           for (let z = 54; z <= 58; z++) {
             const isCore = y >= 30 && y <= 32 && z >= 55 && z <= 57;
             if (isCore) {
-              const col = (y === 31 && z >= 55 && z <= 56) ? PAL.eyeGlow : PAL.eyeRim;
+              const isPupil = (z === 55 && y >= 30 && y <= 32); const isCatch = (z === 56 && y === 32); const col = isPupil ? 0x0b1118 : (isCatch ? 0xeafaff : PAL.eyeGlow);
               setMat(x, y, z, col, 'eye_cornea');
             } else if (y === 33 || y === 29 || z === 54 || z === 58) {
               setMat(x, y, z, PAL.scaleDeep, 'eyelid_skin');
@@ -501,7 +516,7 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
         }
       }
       // Twin elongated glacial ice fangs descending from upper jaw
-      draw.rod(
+      __w16cSweep(draw.point, 
         [
           [side * 4, 26, 62, 1.1],
           [side * 4, 22, 63, 0.7],
@@ -542,9 +557,9 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
       draw.point(0, 23, z, PAL.scaleDeep);
     }
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-2.305, 25, 50, 1.75], [2.305, 25, 50, 1.75]], PAL.scaleDeep);
+    __w16cSweep(draw.point, [[-2.305, 25, 50, 1.75], [2.305, 25, 50, 1.75]], PAL.scaleDeep);
     // Frosted chin ice-crest barbels
-    draw.rod(
+    __w16cSweep(draw.point, 
       [
         [0, 21, 61, 1.3],
         [0, 19, 57, 0.8],
@@ -563,7 +578,7 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
   // 6. SEGMENT_2 (parent: segment_1, z = -24..-6)
   part('segment_2', 'segment_1', [0, 14, -6], [-12, 3, -27], [12, 34, 6], (draw) => {
     plugSeg2.draw(draw.loft, PAL.scaleDeep);
-    draw.rod([[0, 14, -8, 6.2], [0, 14, 2, 5.6]], PAL.scaleDeep);
+    __w16cSweep(draw.point, [[0, 14, -8, 6.2], [0, 14, 2, 5.6]], PAL.scaleDeep);
     draw.loft(profile, -24, -6, serpentShade);
     drawDorsalFin(draw, profile, -24, -6, 7, false);
   });
@@ -571,7 +586,7 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
   // 7. SEGMENT_3 (parent: segment_2, z = -42..-24)
   part('segment_3', 'segment_2', [0, 14, -24], [-11, 3, -45], [11, 33, -10], (draw) => {
     plugSeg3.draw(draw.loft, PAL.scaleDeep);
-    draw.rod([[0, 14, -27, 7.2], [0, 14, -14, 6.4]], PAL.scaleDeep);
+    __w16cSweep(draw.point, [[0, 14, -27, 7.2], [0, 14, -14, 6.4]], PAL.scaleDeep);
     draw.loft(profile, -42, -24, serpentShade);
     drawDorsalFin(draw, profile, -42, -22, 6, false);
   });
@@ -593,7 +608,7 @@ function buildFrostjawSeaSerpentRig(id = ASSET_ID, ctx = {}) {
   // 10. TAIL_2 (parent: tail_1, z = -102..-82, broad bioluminescent caudal tail fin fan)
   part('tail_2', 'tail_1', [0, 17, -82], [-6, 1, -106], [6, 36, -70], (draw) => {
     plugTail2.draw(draw.loft, PAL.scaleDeep);
-    draw.rod([[0, 17, -85, 5.2], [0, 17, -72, 4.6]], PAL.scaleDeep);
+    __w16cSweep(draw.point, [[0, 17, -85, 5.2], [0, 17, -72, 4.6]], PAL.scaleDeep);
     draw.loft(profile, -102, -82, serpentShade);
     drawDorsalFin(draw, profile, -102, -83, 11, true);
 
@@ -713,7 +728,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 128,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'frost_crystal', 'emissive_eye']),
+    sharedMaterialKeys: Object.freeze(['frost_crystal', 'emissive_eye']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

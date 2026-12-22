@@ -27,11 +27,19 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import {
   createDefaultHumanoidExpressionSpec,
@@ -261,7 +269,6 @@ export const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(['web_weave', 'doze', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'heavy',
-  bendSign: 1,
   eyeSockets: EYE_SOCKETS,
   archetype: 'crustacean_arachnid',
   idle: 'guard',
@@ -592,17 +599,27 @@ function sculptorWithHeadMat(r) {
           point(sx * dx, 23, z, CHITIN_INDIGO(sx * dx, 23, z), 'eyelid_skin');
         }
       }
-      for (let dz = 30; dz <= 31; dz++) {
-        for (let dx = 2; dx <= 3; dx++) {
-          point(sx * dx, 21, dz, dx === 2 && dz === 31 ? EYE_CORE : EYE_GLOW, 'eye_cornea');
-          point(sx * dx, 20, dz, EYE_GLOW, 'eye_cornea');
-        }
+      // Wave-16C: TRUE 8 glossy obsidian arachnid ocelli (ZERO horizontal bars)
+      const ocelliSpec = [
+        { x: 1.5, y: 20.5, z: 31, glint: EYE_CORE },
+        { x: 3.5, y: 20.5, z: 30, glint: EYE_GLOW },
+        { x: 2.5, y: 22.5, z: 29, glint: VENOM_EMERALD },
+        { x: 5.0, y: 21.5, z: 28, glint: EYE_GLOW },
+      ];
+      for (const oc of ocelliSpec) {
+        const ox = Math.round(sx * oc.x);
+        const oy = Math.round(oc.y);
+        const oz = Math.round(oc.z);
+        point(ox, oy, oz - 1, 0x090b10, 'eyelid_skin');
+        point(ox, oy, oz, 0x07090e, 'eye_cornea');
+        point(ox, oy, oz + 1, oc.glint, 'eye_cornea');
       }
-      // Secondary lateral & posterior eyes
-      point(sx * 4, 21, 30, EYE_GLOW, 'eye_cornea');
-      point(sx * 4, 22, 30, EYE_GLOW, 'eye_cornea');
-      point(sx * 5, 22, 28, EYE_GLOW, 'eye_cornea');
-      point(sx * 3, 23, 28, VENOM_EMERALD, 'eye_cornea');
+      // Sculpted lateral prosoma bioluminescent rim crest via sweepTransportTube
+      __w16cSweep(point, [
+        [sx * 5.8, 22.0, 26, 0.95],
+        [sx * 6.8, 21.0, 21, 1.05],
+        [sx * 6.0, 19.8, 16, 0.9],
+      ], VENOM_EMERALD);
 
       // Curved venom-dripping obsidian chelicerae fangs
       fillTaperedTube(point, sx * 3, 18, 32, sx * 4, 14, 35, 1.8, 0.8, (x, y, z, t) =>
@@ -635,7 +652,7 @@ function sculptorWithHeadMat(r) {
   // 5. Jaw: Articulated Lower Labium & Venom Atrium
   add('jaw', 'head', [0, 17, 23], [-5, 13, 22], [5, 19, 34], ({ point, rod, loft, clear }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-1.713, 17.4, 23, 3], [1.713, 17.4, 23, 3]], mouth.meta.gum);
+    __w16cSweep(point, [[-1.713, 17.4, 23, 3], [1.713, 17.4, 23, 3]], mouth.meta.gum);
     loft(BODY_PROFILE, 23, 33, mouth.lower);
     mouth.dentition({ point }, false);
     // Strictly interior tongue trough (z=29..30, x=-2..2), enclosed by solid ventral chitin & z=31..33 tip

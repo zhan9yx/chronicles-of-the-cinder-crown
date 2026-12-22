@@ -24,11 +24,19 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -249,8 +257,6 @@ export const MOTION_PROFILE = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   anatomicalPreset: 'heavy',
-  bendSign: 1,
-
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.48,
@@ -698,6 +704,13 @@ function buildRimeplateBoulderArmadilloRig(assetId, options = {}) {
   const torsoPlug = loftSocketPlug(body, 0, -1, 0.35, 2);
   part('torso', 'pelvis', [0, 17, 0], [-20, 4, -4], [20, 36, 20], (draw) => {
     draw.loft(body, 0, 18, (x, y, z, ny) => shadeArmadilloBody(x, y, z, ny));
+    for (const sx of [-1, 1]) {
+      __w17cSweep(draw.point, [
+        [sx * 7.2, 27.5, 15.0, 2.4],
+        [sx * 10.6, 25.0, 9.0, 2.9],
+        [sx * 9.8, 23.5, 2.0, 2.5],
+      ], (x, y, z, ny) => shadeArmadilloBody(x, y, z, ny));
+    }
     torsoPlug.draw(draw.loft, (x, y, z, ny) => shadeArmadilloBody(x, y, z, ny));
 
     // Three articulated mid-back boulder bands + heavy scapular shoulder shield
@@ -779,7 +792,7 @@ function buildRimeplateBoulderArmadilloRig(assetId, options = {}) {
       return isOral(c) ? shadeHeadShield(x, y, z, ny) : c;
     });
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.815, 12, 18, 1.25], [1.815, 12, 18, 1.25]], PAL.shellDark);
+    __w17cSweep(draw.point, [[-1.815, 12, 18, 1.25], [1.815, 12, 18, 1.25]], PAL.shellDark);
     // Armored chin plate under lower mandible
     fillEllipsoid(draw, 0, 9.8, 22.8, 3.8, 1.8, 4.6, PAL.shellDark);
     // Lower crushing pegs
@@ -1004,7 +1017,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 158,
     maxPrimitives: 224,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'frost_carapace', 'rime_crystal', 'burrow_claw']),
+    sharedMaterialKeys: Object.freeze(['frost_carapace', 'rime_crystal', 'burrow_claw']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

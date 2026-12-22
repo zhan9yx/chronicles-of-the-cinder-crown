@@ -12,7 +12,7 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -158,6 +158,30 @@ function _w7bWrapAssetEntry(entry) {
 export const ASSET_ID = 'c6_mnt_strider_featherbeast';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
+
+function _w16aLoftTube(pointFn, nodes, shadeFn, opts = {}) {
+  const rxMul = opts.rxMul ?? 1.04;
+  const ryMul = opts.ryMul ?? 1.06;
+  const stations = nodes.map((pt) => {
+    const [x, y, z, r = 1.0] = pt;
+    const rad = Math.max(0.55, r);
+    return { x, y, z, rx: rad * rxMul, ry: rad * ryMul };
+  });
+  const colFn = typeof shadeFn === 'function' ? shadeFn : () => shadeFn;
+  return sweepTransportTube(
+    (x, y, z, col) => pointFn(x, y, z, col),
+    stations,
+    (x, y, z, u, v, t) => colFn(x, y, z, u, v, t),
+    {
+      capStart: opts.capStart ?? true,
+      capEnd: opts.capEnd ?? true,
+      linear: opts.linear ?? false,
+      relief: opts.relief ?? null,
+      maxReliefPad: opts.maxReliefPad ?? 2.0,
+    }
+  );
+}
+
 export const VOXEL_SIZE = 0.02;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -206,7 +230,6 @@ export const MOTION_PROFILE = Object.freeze({
   jawOpen: 0.38,
   tailLag: 0.36,
   anatomicalPreset: 'avian',
-  bendSign: -1,
   wingBind: 'folded',
   eyeProfile: EYE_PROFILE,
   intelligenceTier: INTELLIGENCE_TIER,
@@ -421,7 +444,7 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
   part('torso', 'root', [0, 48, 0], [-16, 30, -27], [16, 67, 20], (draw) => {
     draw.loft(body, -24, 18, shadeStriderPlumage);
     // Solid rear tail-base socket housing so tail_0 never separates at limits on LOD1
-    draw.rod([[0, 49, -18, 5.4], [0, 49, -25.5, 4.8]], PAL.plumageDark);
+    _w16aLoftTube(draw.point, [[0, 49, -18, 5.4], [0, 49, -25.5, 4.8]], PAL.plumageDark, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
 
     // Emerald-green woven saddle blanket draped cleanly over dorsal back (z = -12..10)
     for (let z = -12; z <= 10; z++) {
@@ -491,7 +514,7 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
   // 2. NECK_0 (lower sweeping S-curve neck + leather breast collar & lower reins)
   part('neck_0', 'torso', [0, 56, 15], [-9, 46, plugNeck0Torso.from], [9, 72, 27], (draw) => {
     plugNeck0Torso.draw(draw.loft, PAL.plumageDark);
-    draw.rod(
+    _w16aLoftTube(draw.point, 
       [
         [0, 55.5, 16.5, 6.2],
         [0, 61.5, 20.5, 5.2],
@@ -503,24 +526,22 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
           return Math.abs(x) <= 1 ? PAL.brassBright : PAL.leatherDark;
         }
         return shadeStriderPlumage(x, y, z, (y - 60) * 0.05);
-      },
-    );
+      }, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
     // Leather reins curving gracefully down each side of neck toward saddle pommel
     for (const s of [-1, 1]) {
-      draw.rod(
+      _w16aLoftTube(draw.point, 
         [
           [s * 4.8, 69.0, 22.0, 0.75],
           [s * 5.6, 64.0, 17.0, 0.75],
           [s * 4.4, 62.5, 10.5, 0.75],
         ],
-        PAL.leatherDark,
-      );
+        PAL.leatherDark, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
     }
   });
 
   // 3. NECK_1 (tall upper S-curved neck sweeping back-up into head with golden hackle ruff)
   part('neck_1', 'neck_0', [0, 68, 22], [-7, 64, 15], [7, 84, 27], (draw) => {
-    draw.rod(
+    _w16aLoftTube(draw.point, 
       [
         [0, 67.5, 22.6, 4.6],
         [0, 73.5, 22.2, 4.2],
@@ -530,18 +551,16 @@ function buildStriderRig(id = ASSET_ID, ctx = {}) {
       (x, y, z) => {
         if (z < 18 && y > 72) return hash3(x, y, z) > 0.5 ? PAL.flameOrange : PAL.plumageBright;
         return shadeStriderPlumage(x, y, z, 0.2);
-      },
-    );
+      }, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
     // Upper leather reins connecting from bridle down to neck_0
     for (const s of [-1, 1]) {
-      draw.rod(
+      _w16aLoftTube(draw.point, 
         [
           [s * 4.4, 80.5, 23.0, 0.7],
           [s * 4.8, 74.5, 23.2, 0.7],
           [s * 4.8, 69.0, 22.0, 0.7],
         ],
-        PAL.leatherDark,
-      );
+        PAL.leatherDark, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
     }
   });
 
@@ -649,22 +668,21 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       ],
     ];
     for (const plume of crestSpecs) {
-      draw.rod(plume, (x, y, z) => {
+      _w16aLoftTube(draw.point, plume, (x, y, z) => {
         if (z <= 14.5) return PAL.tealBright;
         if (z <= 19.5) return PAL.flameCrimson;
         return PAL.flameOrange;
-      });
+      }, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
     }
 
     // Fitted leather bridle noseband, cheekstraps & brass bit rings
     for (const s of [-1, 1]) {
-      draw.rod(
+      _w16aLoftTube(draw.point, 
         [
           [s * 4.4, 84.0, 23.0, 0.7],
           [s * 4.2, 81.5, 28.0, 0.7],
         ],
-        PAL.leatherDark,
-      );
+        PAL.leatherDark, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
       draw.point(s * 4, 81, 29, PAL.brassBright);
       draw.point(s * 4, 80, 29, PAL.brass);
     }
@@ -690,7 +708,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
   // 5. JAW (articulated lower strider beak & interior-only tongue)
   part('jaw', 'head', hinge, [-5, 75, hinge[2] - 2], [5, 83, 41], (draw) => {
-    draw.rod([[-1.6, hinge[1], hinge[2], 1.5], [1.6, hinge[1], hinge[2], 1.5]], PAL.plumageMain);
+    _w16aLoftTube(draw.point, [[-1.6, hinge[1], hinge[2], 1.5], [1.6, hinge[1], hinge[2], 1.5]], PAL.plumageMain, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
     draw.loft(head, hinge[2] + 1, 39, (x, y, z, ny) => {
       if (y >= 81) return null;
       if (z >= 31 && z <= 32 && Math.abs(x) <= 1 && y > 79) return null;
@@ -781,7 +799,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
   // 14-15. LAYERED COLORFUL TAIL PLUMES (tail_0 -> tail_1)
   part('tail_0', 'torso', [0, 49, -23], [-9, 43, -34], [9, 55, -14], (draw) => {
-    draw.rod([[0, 49, -26, 4.4], [0, 49, -16, 4.2]], PAL.plumageDark);
+    _w16aLoftTube(draw.point, [[0, 49, -26, 4.4], [0, 49, -16, 4.2]], PAL.plumageDark, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
     plugTailTorso.draw(draw.loft, PAL.plumageDark);
     draw.loft(tail, -33, -22, (x, y, z) => {
       if (Math.abs(x) >= 4) return PAL.flameOrange;
@@ -802,7 +820,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [[4.0, 47.6, -32.0, 1.3], [6.8, 48.6, -40.0, 1.1], [8.6, 44.5, -47.0, 0.85]],
     ];
     for (const pl of plumes) {
-      draw.rod(pl, (x, y, z) => (z <= -44 ? PAL.tealBright : z <= -38 ? PAL.flameCrimson : PAL.plumageBright));
+      _w16aLoftTube(draw.point, pl, (x, y, z) => (z <= -44 ? PAL.tealBright : z <= -38 ? PAL.flameCrimson : PAL.plumageBright), { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
     }
   });
 
@@ -828,7 +846,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         fillEllipsoid(draw, xHip, 41.5, zHip, 4.6, 7.6, 6.2, (x, y, z) =>
           hash3(x, y, z) > 0.55 ? PAL.plumageBright : PAL.plumageMain,
         );
-        draw.rod(
+        _w16aLoftTube(draw.point, 
           [
             [xHip, 41.0, zHip, 4.4],
             [xKnee, 32.0, zHip - 1.5, 3.4],
@@ -837,8 +855,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
           (x, y, z) => {
             if (y >= 31) return hash3(x, y, z) > 0.5 ? PAL.plumageMain : PAL.plumageDark;
             return hash3(x, y, z) > 0.6 ? PAL.legScaleLight : PAL.legScale;
-          },
-        );
+          }, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
       },
     );
 
@@ -850,7 +867,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [Math.floor(xKnee - 4), 2, Math.floor(zKnee - 4)],
       [Math.ceil(xKnee + 4), 27, Math.ceil(zAnkle + 4)],
       (draw) => {
-        draw.rod(
+        _w16aLoftTube(draw.point, 
           [
             [xKnee, 24.8, zKnee, 2.5],
             [xAnkle, 14.0, (zKnee + zAnkle) * 0.5, 2.0],
@@ -860,8 +877,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
             // Segmented anterior scute scales
             if (z > (zKnee + zAnkle) * 0.5 && Math.floor(y) % 2 === 0) return PAL.legScaleLight;
             return hash3(x, y, z) > 0.65 ? PAL.legScaleDark : PAL.legScale;
-          },
-        );
+          }, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
       },
     );
 
@@ -874,13 +890,12 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [cx + 6, 6, cz + 11],
       (draw) => {
         // Solid ankle pad at y = 0..4
-        draw.rod(
+        _w16aLoftTube(draw.point, 
           [
             [cx, 4.5, cz, 2.0],
             [cx, 1.5, cz + 0.5, 2.2],
           ],
-          PAL.legScale,
-        );
+          PAL.legScale, { rxMul: 1.08, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 11.0 + u * 1.8) * 0.25 });
         for (let dx = -2; dx <= 2; dx++) {
           for (let dz = -2; dz <= 2; dz++) {
             draw.point(cx + dx, 0, cz + dz, PAL.legScaleDark);
@@ -1001,7 +1016,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 132,
     maxPrimitives: 192,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'golden_plumage', 'saddle_leather', 'brass_tack']),
+    sharedMaterialKeys: Object.freeze(['golden_plumage', 'saddle_leather', 'brass_tack']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

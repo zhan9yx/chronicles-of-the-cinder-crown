@@ -26,12 +26,12 @@ import {
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import {
   createDefaultHumanoidExpressionSpec,
@@ -187,6 +187,30 @@ function _w8aWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c8_rnch_banded_wash_raccoon';
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
+
+function _w16aLoftTube(pointFn, nodes, shadeFn, opts = {}) {
+  const rxMul = opts.rxMul ?? 1.04;
+  const ryMul = opts.ryMul ?? 1.06;
+  const stations = nodes.map((pt) => {
+    const [x, y, z, r = 1.0] = pt;
+    const rad = Math.max(0.55, r);
+    return { x, y, z, rx: rad * rxMul, ry: rad * ryMul };
+  });
+  const colFn = typeof shadeFn === 'function' ? shadeFn : () => shadeFn;
+  return sweepTransportTube(
+    (x, y, z, col) => pointFn(x, y, z, col),
+    stations,
+    (x, y, z, u, v, t) => colFn(x, y, z, u, v, t),
+    {
+      capStart: opts.capStart ?? true,
+      capEnd: opts.capEnd ?? true,
+      linear: opts.linear ?? false,
+      relief: opts.relief ?? null,
+      maxReliefPad: opts.maxReliefPad ?? 2.0,
+    }
+  );
+}
+
 const VOXEL_SIZE = 0.0095; // 9.5mm per voxel (~0.40m tall arched back, ~0.99m nose-to-tail)
 
 /* ============================================================================
@@ -229,7 +253,6 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'plantigrade',
-  bendSign: 1,
   attackStyle: 'feline_pounce_rake',
   intelligenceTier: 'Medium',
   eyeProfile: EYE_PROFILE,
@@ -431,7 +454,14 @@ function _w8aOrig_build(ctx = {}) {
   const tail1Plug = loftSocketPlug(BODY_PROFILE, -38, 1, 0.35, 2);
   const tail2Plug = loftSocketPlug(BODY_PROFILE, -50, 1, 0.35, 2);
 
+  const RACCOON_JOINT_LIMITS = Object.freeze({
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-1.1, 0], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.25], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+});
   const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    limits: ctx.limits ?? RACCOON_JOINT_LIMITS,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
     motionFit: ctx.motionFit ?? MOTION_FIT,
@@ -619,14 +649,16 @@ function _w8aOrig_build(ctx = {}) {
   }
 
   // 7. Three-Segment Bushy Ringed Tail (`tail_0 -> tail_1 -> tail_2`)
-  add('tail_0', 'pelvis', [0, 27, -24], [-9, 18, -40], [9, 36, -18], ({ loft }) => {
+  add('tail_0', 'pelvis', [0, 27, -24], [-9, 18, -40], [9, 36, -18], ({ point, loft }) => {
     loft(BODY_PROFILE, -38, -24, shadeTailRing);
     tail0Plug.draw(loft, MASK_BLACK);
+    _w16aLoftTube(point, [[0, 27.0, -24.5, 4.6], [0, 26.0, -31.5, 5.4], [0, 25.2, -37.5, 5.0]], shadeTailRing, { rxMul: 1.15, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 14.0) * 0.35 });
   });
 
-  add('tail_1', 'tail_0', [0, 25, -38], [-9, 16, -52], [9, 34, -32], ({ loft }) => {
+  add('tail_1', 'tail_0', [0, 25, -38], [-9, 16, -52], [9, 34, -32], ({ point, loft }) => {
     loft(BODY_PROFILE, -50, -38, shadeTailRing);
     tail1Plug.draw(loft, FUR_CREAM);
+    _w16aLoftTube(point, [[0, 25.0, -38.5, 5.0], [0, 24.0, -44.5, 5.6], [0, 23.2, -49.5, 4.8]], shadeTailRing, { rxMul: 1.16, ryMul: 1.14, relief: (u, v, t) => Math.cos(t * 14.0) * 0.35 });
   });
 
   add('tail_2', 'tail_1', [0, 23, -50], [-8, 15, -63], [8, 32, -44], ({ loft }) => {

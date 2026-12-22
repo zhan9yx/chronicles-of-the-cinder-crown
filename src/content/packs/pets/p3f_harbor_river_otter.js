@@ -20,11 +20,19 @@
  */
 
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -256,7 +264,6 @@ export const MOTION_PROFILE = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   anatomicalPreset: 'plantigrade',
-  bendSign: -1,
   archetype: 'quadruped',
   strideHz: 1.54,
   sway: 0.056,
@@ -620,8 +627,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
   }
 
   // 8, 9, 10. TAIL_0 -> TAIL_1 -> TAIL_2: Muscular tapered 3-segment rudder tail
-  partMat('tail_0', 'pelvis', [0, 14, -21], [-7, 7, -36], [7, 21, -19], ({ rod }) => {
-    rod(
+  partMat('tail_0', 'pelvis', [0, 14, -21], [-7, 7, -36], [7, 21, -19], ({ point }) => {
+    __w17cSweep(point, 
       [
         [0, 14, -21, 5.0],
         [0, 13, -28, 4.4],
@@ -631,8 +638,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
     );
   });
 
-  partMat('tail_1', 'tail_0', [0, 12, -34], [-6, 6, -59], [6, 17, -32], ({ rod }) => {
-    rod(
+  partMat('tail_1', 'tail_0', [0, 12, -34], [-6, 6, -59], [6, 17, -32], ({ point }) => {
+    __w17cSweep(point, 
       [
         [0, 12, -34, 3.7],
         [0, 11, -41, 3.0],
@@ -655,8 +662,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
   for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
     const uLo = [sx - 4, 5, Math.min(hipZ, kneeZ) - 4];
     const uHi = [sx + 4, 17, Math.max(hipZ, kneeZ) + 4];
-    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 13, hipZ], uLo, uHi, ({ rod }) => {
-      rod(
+    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 13, hipZ], uLo, uHi, ({ point }) => {
+      __w17cSweep(point, 
         [
           [sx, 13, hipZ, isRear ? 3.2 : 2.8],
           [sx, 10, Math.round((hipZ + kneeZ) * 0.5), 2.5],
@@ -668,8 +675,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
     const lLo = [sx - 3, 2, Math.min(kneeZ, ankleZ) - 3];
     const lHi = [sx + 3, 9, Math.max(kneeZ, ankleZ) + 3];
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 7, kneeZ], lLo, lHi, ({ rod }) => {
-      rod(
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 7, kneeZ], lLo, lHi, ({ point }) => {
+      __w17cSweep(point, 
         [
           [sx, 7, kneeZ, 2.1],
           [sx, 5, Math.round((kneeZ + ankleZ) * 0.5), 1.9],
@@ -682,7 +689,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     const pLo = [sx - 4, 0, ankleZ - 3];
     const pHi = [sx + 4, 5, ankleZ + 6];
     part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 3, ankleZ], pLo, pHi, ({ point, rod }) => {
-      rod(
+      __w17cSweep(point, 
         [
           [sx, 3, ankleZ, 1.8],
           [sx, 1.8, ankleZ + 2, 2.0],

@@ -21,7 +21,17 @@ import {
   validateExpressionSpec,
 } from '../shared/FacialExpressionContract.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, sculptor, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import {
@@ -188,7 +198,6 @@ export const EYE_PROFILE = Object.freeze({ pupilShape: 'VerticalSlit', nocturnal
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
   anatomicalPreset: 'heavy',
-  bendSign: -1,
   wingBind: 'folded',
   idle: 'guard',
   strideHz: 1.12,
@@ -398,7 +407,7 @@ function buildFourFoldWing(part, s, side) {
           }
         }
         // Leading wing spar
-        rod(
+        __w17cSweep(point, 
           [
             [s * start, ridge(start), edge(start), 2.8],
             [s * end, ridge(end), edge(end), 1.5],
@@ -407,7 +416,7 @@ function buildFourFoldWing(part, s, side) {
         );
         // Finger rib radiating backward along each hinge
         const reach = chordAt(start, 0);
-        rod(
+        __w17cSweep(point, 
           [
             [s * start, ridge(start), edge(start), 1.9],
             [s * (start + 3), ridge(start) - 1, edge(start) - reach + 4, 1.0],
@@ -416,7 +425,7 @@ function buildFourFoldWing(part, s, side) {
         );
         // Ivory wrist thumb spur at wing bend
         if (i === 2) {
-          rod(
+          __w17cSweep(point, 
             [
               [s * start, ridge(start), edge(start), 2.3],
               [s * (start + 4), ridge(start) + 6, edge(start) + 5, 1.0],
@@ -439,20 +448,20 @@ function buildHeavyLimb(part, s, side, isFront) {
   const xLo = s < 0 ? -27 : 3;
   const xHi = s < 0 ? -3 : 27;
 
-  part(`${legName}_upper`, isFront ? 'torso' : 'pelvis', hip, [xLo, 18, z - 16], [xHi, 62, z + 16], ({ rod }) => {
-    rod([[...hip, isFront ? 7.2 : 8.4], [...knee, 5.2]], PALETTE.hideCrimson);
-    rod([[s * 16, 42, z, 4.4], [...knee, 3.8]], PALETTE.hideRust);
+  part(`${legName}_upper`, isFront ? 'torso' : 'pelvis', hip, [xLo, 18, z - 16], [xHi, 62, z + 16], ({ point }) => {
+    __w17cSweep(point, [[...hip, isFront ? 7.2 : 8.4], [...knee, 5.2]], PALETTE.hideCrimson);
+    __w17cSweep(point, [[s * 16, 42, z, 4.4], [...knee, 3.8]], PALETTE.hideRust);
   });
 
   // Lower shin stops cleanly at ankle y >= 7 so distal bone never clips below floor
-  part(`${legName}_lower`, `${legName}_upper`, knee, [xLo, 7, z - 14], [xHi, 34, z + 14], ({ rod }) => {
-    rod([[...knee, 4.6], [ankle[0], 9.2, ankle[2], 3.8]], PALETTE.hideCharcoal);
-    rod([[...knee, 2.8], [s * 19, 20, z, 2.6]], PALETTE.hideRust);
+  part(`${legName}_lower`, `${legName}_upper`, knee, [xLo, 7, z - 14], [xHi, 34, z + 14], ({ point }) => {
+    __w17cSweep(point, [[...knee, 4.6], [ankle[0], 9.2, ankle[2], 3.8]], PALETTE.hideCharcoal);
+    __w17cSweep(point, [[...knee, 2.8], [s * 19, 20, z, 2.6]], PALETTE.hideRust);
   });
 
   // Grounded heavy lion-drake paw with flat sole at y = 0 and triple ivory claws
   part(`paw_${tag}`, `${legName}_lower`, ankle, [xLo, 0, z - 12], [xHi, 13, z + 20], ({ rod, point }) => {
-    rod([[...ankle, 3.8], [ankle[0], 4.2, ankle[2] + 4, 4.4]], PALETTE.hideCharcoal);
+    __w17cSweep(point, [[...ankle, 3.8], [ankle[0], 4.2, ankle[2] + 4, 4.4]], PALETTE.hideCharcoal);
     // Flat grounded paw pad at y = 0..2
     for (let y = 0; y <= 2; y++) {
       for (let dx = -4; dx <= 4; dx++) {
@@ -464,7 +473,7 @@ function buildHeavyLimb(part, s, side, isFront) {
     }
     // Triple curved ivory claws resting flush at y = 0..1
     for (const dx of [-3, 0, 3]) {
-      rod(
+      __w17cSweep(point, 
         [
           [ankle[0] + dx, 3.8, ankle[2] + 6, 1.8],
           [ankle[0] + dx * 1.25, 1.0, ankle[2] + 12 - Math.abs(dx) * 0.5, 1.1],
@@ -546,7 +555,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       if (isTail) {
         const [cy, w, h] = spineProfile(pivot);
         const radius = Math.max(4.4, Math.min(w, h) + 0.5);
-        rod([[0, cy, pivot - 2, radius], [0, cy, pivot + 8, radius * 0.92]], PALETTE.hideCharcoal);
+        __w17cSweep(point, [[0, cy, pivot - 2, radius], [0, cy, pivot + 8, radius * 0.92]], PALETTE.hideCharcoal);
       }
       loft(spineProfile, from, to, shadeChimeraBody);
 
@@ -555,7 +564,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         for (let z = from + 4; z < to; z += 8) {
           const [cy, , ry] = spineProfile(z);
           const yTop = cy + ry - 1;
-          rod(
+          __w17cSweep(point, 
             [
               [0, yTop - 1, z, 2.4],
               [0, yTop + Math.min(9, ry * 0.58), z - 5, 1.0],
@@ -568,7 +577,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       // Venomous viper head with flared hood and fangs at `tail_3`
       if (name === 'tail_3') {
         for (const s of [-1, 1]) {
-          rod([[s * 3.0, 50.0, -106.0, 2.2], [s * 5.2, 51.0, -109.0, 1.4]], PALETTE.viperStripe);
+          __w17cSweep(point, [[s * 3.0, 50.0, -106.0, 2.2], [s * 5.2, 51.0, -109.0, 1.4]], PALETTE.viperStripe);
           point(s * 3, 50, -112, PALETTE.viperEye);
           point(s * 2, 46, -115, PALETTE.clawIvory);
         }
@@ -579,7 +588,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 2. Lion-Lord Head with Cinder Crown, Twin Blazing Horns, Oral Upper Cavity and Fangs
   partEye('head', 'neck_1', [0, 88, 63], [-22, 74, 45], [22, 122, 98], ({ loft, rod, point }, setMat) => {
     loftSocketPlug(spineProfile, 63, -1, 0.45).draw(loft, PALETTE.hideCharcoal);
-    rod([[0, 88, 63, 9.0], [0, 87, 62, 8.2]], PALETTE.hideCharcoal);
+    __w17cSweep(point, [[0, 88, 63, 9.0], [0, 87, 62, 8.2]], PALETTE.hideCharcoal);
     loft(spineProfile, 63, 96, (x, y, z, v, u, depth) => {
       const c = mouth.upper(x, y, z, v, u, depth);
       if (c === mouth.meta.throat && y < 83) return shadeChimeraBody(x, y, z, v, u, depth);
@@ -592,7 +601,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       const rad = (deg * Math.PI) / 180;
       const sx = Math.sin(rad);
       const sy = Math.cos(rad);
-      rod(
+      __w17cSweep(point, 
         [
           [sx * 10.5, 91.0 + sy * 8.5, 67.0, 2.6],
           [sx * 15.5, 93.0 + sy * 13.0, 61.0, 1.6],
@@ -604,7 +613,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
     // Twin Sweeping Blazing Chimera Horns & Molten Eyes
     for (const s of [-1, 1]) {
-      rod(
+      __w17cSweep(point, 
         [
           [s * 7.5, 97.5, 74.0, 3.4],
           [s * 12.5, 108.0, 64.0, 2.5],
@@ -612,7 +621,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         ],
         PALETTE.hornBase,
       );
-      rod(
+      __w17cSweep(point, 
         [
           [s * 12.5, 108.0, 64.0, 2.2],
           [s * 15.6, 116.5, 53.0, 1.2],
@@ -620,7 +629,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         PALETTE.hornTip,
       );
       // Fierce brow ridge and glowing molten eyes (semantic eyelid + cornea)
-      rod([[s * 9.0, 94.5, 82.0, 2.0], [s * 12.0, 95.0, 74.0, 1.6]], PALETTE.hideCharcoal);
+      __w17cSweep(point, [[s * 9.0, 94.5, 82.0, 2.0], [s * 12.0, 95.0, 74.0, 1.6]], PALETTE.hideCharcoal);
       for (let ax = 10; ax <= 13; ax++) {
         const x = s * ax;
         for (let y = 89; y <= 93; y++) {
@@ -635,14 +644,14 @@ function _w7b_orig_buildVisual(ctx = {}) {
         }
       }
       // Flared nostrils
-      rod([[s * 4.5, 90.0, 92.0, 2.0], [s * 5.2, 92.5, 93.5, 1.0]], PALETTE.hideObsidian);
+      __w17cSweep(point, [[s * 4.5, 90.0, 92.0, 2.0], [s * 5.2, 92.5, 93.5, 1.0]], PALETTE.hideObsidian);
     }
   });
 
   // 3. Articulated Lower Jaw with Oral Cavity, Tongue, Condyle Plug, and Lower Fangs
   part('jaw', 'head', hinge, [-14, 74, 64], [14, 91, 97], ({ loft, rod, point }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-3.714, 85, 70, 4], [3.714, 85, 70, 4]], mouth.meta.gum);
+    __w17cSweep(point, [[-3.714, 85, 70, 4], [3.714, 85, 70, 4]], mouth.meta.gum);
     const mandible = (z) => {
       const [cy, w, h] = spineProfile(z);
       return [cy - 2, w, h + 2];
@@ -675,8 +684,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [s * 9, 95, 72],
       [s < 0 ? -19 : 5, 88, 58],
       [s < 0 ? -5 : 19, 106, 78],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        __w17cSweep(point, 
           [
             [s * 8.5, 95.0, 72.0, 2.6],
             [s * 14.5, 99.5, 67.0, 2.2],
@@ -684,7 +693,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
           ],
           PALETTE.hideCharcoal,
         );
-        rod([[s * 10.0, 96.0, 73.5, 1.6], [s * 14.5, 99.5, 68.0, 1.2]], PALETTE.maneEmber);
+        __w17cSweep(point, [[s * 10.0, 96.0, 73.5, 1.6], [s * 14.5, 99.5, 68.0, 1.2]], PALETTE.maneEmber);
       },
     );
     buildFourFoldWing(part, s, side);

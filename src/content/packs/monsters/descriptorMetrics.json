@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c2_mon_aquifer_frostjaw_sea_serpent",
-      "inputDigest": "b7e12d59e5578d5f216a09aa0a84640262423db8dd07a639e232549cd958d011",
+      "inputDigest": "b267f7326d3107aaa44984c7cdbbb64b3a0ed3e8e50badaedfd3a948659cb2ec",
       "metrics": {
         "bounds": {
           "min": {
@@ -69,7 +69,7 @@
     },
     {
       "id": "c2_mon_boss_cinder_crown_chimera_lord",
-      "inputDigest": "cd91871a2e6450faf30551e9cb86894a985dcf26b01cd30066e833bc2fbd0fcf",
+      "inputDigest": "8fb55b4aa5bf0e3157bc5e65557bbe5ea42f8729341e2fdb00c90d5643421d28",
       "metrics": {
         "bounds": {
           "min": {
@@ -134,7 +134,7 @@
     },
     {
       "id": "c2_mon_boss_frostspine_ironclad_behemoth",
-      "inputDigest": "08b62bfc29eb93293fea434320c32c916ee318074377329d91ce1d2e2a9525ea",
+      "inputDigest": "5b8d3e633a1bff557cb4f748f4035ab85e98307704bc89853b60acf592ecac77",
       "metrics": {
         "bounds": {
           "min": {
@@ -199,7 +199,7 @@
     },
     {
       "id": "c2_mon_boss_karst_abyss_hydra_matriarch",
-      "inputDigest": "69a5d430c0a41c1473fde9926c1651a491ea6b21312b18e9e82feb30a8575a3f",
+      "inputDigest": "f28d0d6cb33308122687bc1d49208a855d0969252663ac2b0486467cc848c5fe",
       "metrics": {
         "bounds": {
           "min": {
@@ -264,7 +264,7 @@
     },
     {
       "id": "c2_mon_boss_sunken_belfry_bronze_colossus",
-      "inputDigest": "bc04a450e762b6f9500868a87d2bc5ee7f557d8448cff548994be171703d759b",
+      "inputDigest": "7884d3a4108c5c125243a2cdeaaff30d71f3bc85cead0be2262a7538761b9469",
       "metrics": {
         "bounds": {
           "min": {
@@ -329,7 +329,7 @@
     },
     {
       "id": "c2_mon_colonial_living_plate_armor",
-      "inputDigest": "8718959450d53b183011929eebfb01c143397924a94a02e76e43bdfa7d75c1bf",
+      "inputDigest": "e07c56ff139fa0d104cf239f2af5585e25ab6df188153a0c4dd07e5064c1d96f",
       "metrics": {
         "bounds": {
           "min": {
@@ -394,7 +394,7 @@
     },
     {
       "id": "c2_mon_crimson_miasma_carrion_roc",
-      "inputDigest": "9db8ba854c30a100d11748865b9e3017dd2d46a434260847786e9505a62416fa",
+      "inputDigest": "95a722f4be8163e00c41f0858a2b1fd63ed875a14b7a84912d562f28feae0357",
       "metrics": {
         "bounds": {
           "min": {
@@ -459,7 +459,7 @@
     },
     {
       "id": "c2_mon_golden_belfry_gargoyle_sentry",
-      "inputDigest": "cd408b99366f2a6e487081051d507f17b5e266ac0c02fbe7b5908f419d7f229e",
+      "inputDigest": "7df4cdb42e47f0df3d514b8e3ed0f2c7854bcf4cddb2863099c111517befc080",
       "metrics": {
         "bounds": {
           "min": {
@@ -524,7 +524,7 @@
     },
     {
       "id": "c2_mon_magma_crucible_salamander",
-      "inputDigest": "3045bec9d2ceb024d6a236af2ccf3af1f064fdebfe626b45ca147bc7253fd54a",
+      "inputDigest": "c4d457f29ec81962ad87e87e07e903c3665a2df972cea3fedc7ff97b830982be",
       "metrics": {
         "bounds": {
           "min": {
@@ -589,7 +589,7 @@
     },
     {
       "id": "c2_mon_petrifying_crest_cockatrice",
-      "inputDigest": "483ac4ab05d8519e5a74982d42ac650ab667015af644f2246f92afdfaf64ac30",
+      "inputDigest": "69b2496a4b7abdeb685234442b30ea120f036f340f725ef9739a433d318db604",
       "metrics": {
         "bounds": {
           "min": {
@@ -654,7 +654,7 @@
     },
     {
       "id": "c2_mon_shrieking_abyss_mandrake",
-      "inputDigest": "1cb9635479fba529255b1a40ba13bfbd2e7ebe7bfd36558e3136813b348d1d59",
+      "inputDigest": "f21a302062c5ad3ce4f967f50dd8419fe0199028c56963c2b36aafd0c86ec8b5",
       "metrics": {
         "bounds": {
           "min": {
@@ -719,7 +719,7 @@
     },
     {
       "id": "c2_mon_sporelight_walking_myconid_guard",
-      "inputDigest": "2cf965d7c919f2c5ab4e0d8982a947b2b8bf7a04d5e68e48b1c789d75d394cc5",
+      "inputDigest": "317513551fa3021913d6c8bdb4cd653f86a492373f4068a7ff71c975914ecea6",
       "metrics": {
         "bounds": {
           "min": {
@@ -784,7 +784,7 @@
     },
     {
       "id": "c2_mon_stalactite_amber_gel_slime",
-      "inputDigest": "d77e42de7c6771f82a6f6492ec50e7e44dffb06d653a4dfc018c83e506b7feb9",
+      "inputDigest": "6fc187663468cb11402b5ce8271812bfc4d274894a131639634b8b2eaea9d804",
       "metrics": {
         "bounds": {
           "min": {
@@ -849,7 +849,7 @@
     },
     {
       "id": "c2_mon_treasure_chest_hermit_mimic",
-      "inputDigest": "3ee8f6e7ac33de70bc6cb2787d7b8cb6f4246b45460276c152dcabb715aacc53",
+      "inputDigest": "85fe7be6ec7e20c55867ec68bf5603c8b20dbded819218fa3c1b0c3236cc8a8e",
       "metrics": {
         "bounds": {
           "min": {

@@ -30,7 +30,7 @@ import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   axialProfile,
-  sculptor,
+  createAnatomicalSculptor,
   loftSocketPlug,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
@@ -247,10 +247,7 @@ function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     const [a, b, c] = lo;
     const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
     const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-    const rod = (nodes, color) => g.sculptTaperedSpine(
-      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44 }
-    );
+    // parallel-transport sweep replaces legacy helper
     function loft(profile, start, end, shade) {
       for (let z = start; z <= end; z++) {
         const [cy, rx, ry] = profile(z);
@@ -263,7 +260,7 @@ function sculptHeadWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, clear, rod, loft, g });
+    draw({ point, clear, loft, g });
   });
 }
 
@@ -462,7 +459,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
     tongue: PAL.tongue,
   });
 
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 }, {
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
     lodStep: 2,
     oral: mouth.meta,
     limits: GLIDER_JOINT_LIMITS,
@@ -510,7 +508,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     },
   });
 
-  const part = sculptor(rigHandle);
+  const part = createAnatomicalSculptor(rigHandle);
 
   // --------------------------------------------------------------------------
   // 1. AXIAL BODY: Pelvis, Saddled Glider Torso & Fluffy Flat Balancing Tail
@@ -675,7 +673,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
     jawHinge,
     [evenLo(-9), evenLo(18), evenLo(12)],
     [9, 31, 36],
-    ({ point, loft, rod }) => {
+    ({ point, loft }) => {
       loft(GLIDER_SECTIONS, jawHinge[2], 34, (x, y, z, v, u, depth) => {
         if (z >= 23 && z <= 31 && Math.abs(x) <= 3) {
           const ax = Math.abs(x);
@@ -707,118 +705,173 @@ function _w8aOrig_buildVisual(ctx = {}) {
   );
 
   // --------------------------------------------------------------------------
-  // 4. MANDATORY 4-SEGMENT FOLDED AMBER GLIDER PATAGIUM WINGS:
-  //    wing_{L,R}_shoulder -> wing_{L,R}_inner -> wing_{L,R}_wrist -> wing_{L,R}_tip
+  // 4. ORGANIC CURVED PATAGIUM GLIDE MEMBRANES (ZERO FLAT PLANKS):
+  //    Thick arched leading-edge propatagium tendon + billowing airfoil amber sail
+  //    + scalloped trailing edge curving from wrist/tip back toward the hip flank
   // --------------------------------------------------------------------------
+  const sculptPatagium = (point, xA, xB, zLeadFn, zTrailFn, yBaseFn, archFn, thickFn, ribFreq, colFn) => {
+    const xMin = Math.min(xA, xB);
+    const xMax = Math.max(xA, xB);
+    const span = Math.max(1, xMax - xMin);
+    for (let x = xMin; x <= xMax; x++) {
+      const t = xB < xA ? (xMax - x) / span : (x - xMin) / span;
+      const zLead = zLeadFn(t);
+      // Organic scalloped bat/glider trailing curve
+      const scallop = Math.sin(t * Math.PI * ribFreq) * 1.4;
+      const zTrail = zTrailFn(t) + scallop;
+      const chord = Math.max(2, zLead - zTrail);
+      const yBase = yBaseFn(t);
+      const arch = archFn(t);
+      for (let z = Math.round(zTrail); z <= Math.ceil(zLead); z++) {
+        const c = (zLead - z) / chord; // 0 = leading tendon, 1 = trailing edge
+        // Airfoil billow: domes upward mid-chord, drops gently at trailing edge
+        const billow = Math.sin(Math.pow(Math.max(0, Math.min(1, c)), 0.68) * Math.PI) * arch;
+        const yMid = Math.round(yBase + billow);
+        const hT = c < 0.16 ? thickFn(t) : c > 0.85 ? 0 : 1;
+        for (let y = yMid - hT; y <= yMid + hT; y++) {
+          const isRib = Math.abs(Math.sin(t * Math.PI * ribFreq)) < 0.12 && c > 0.15;
+          point(x, y, z, colFn(t, c, isRib));
+        }
+      }
+    }
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     const x0 = s * 9;
-    const x1 = s * 21;
-    const x2 = s * 34;
-    const x3 = s * 46;
-    const x4 = s * 56;
+    const x1 = s * 22;
+    const x2 = s * 36;
+    const x3 = s * 48;
+    const x4 = s * 58;
 
-    // Segment 1: wing shoulder (chestnut-amber patagium root spar & warm golden membrane)
+    // Segment 1: shoulder-to-flank billowing amber root sail + muscular leading tendon
     part(
       `wing_${side}_shoulder`,
       'torso',
       [x0, 24, 6],
-      [evenLo(Math.min(x0, x1) - 4), evenLo(19), evenLo(-12)],
-      [Math.max(x0, x1) + 4, 29, 13],
-      ({ point, rod }) => {
-        rod(
+      [evenLo(Math.min(x0, x1) - 4), evenLo(18), evenLo(-16)],
+      [Math.max(x0, x1) + 4, 34, 14],
+      ({ point, sweep }) => {
+        sweep(
           [
-            [x0, 24, 6, 3.0],
-            [x1, 25, 5, 2.5],
+            { x: x0, y: 24.5, z: 6.5, rx: 3.0, ryTop: 2.5, ryBot: 2.5 },
+            { x: s * 15, y: 26.8, z: 7.2, rx: 2.6, ryTop: 2.1, ryBot: 2.1 },
+            { x: x1, y: 28.0, z: 6.0, rx: 2.3, ryTop: 1.9, ryBot: 1.9 },
           ],
-          (x, y) => (y >= 25 ? PAL.coatDorsal : PAL.coatBase)
+          (x, y) => (y >= 26 ? PAL.coatDorsal : PAL.coatBase)
         );
-        for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
-          for (let z = -9; z <= 8; z++) {
-            const col = z <= -7 ? PAL.coatDorsal : z >= 4 ? PAL.coatBase : PAL.amberThin;
-            point(x, 24, z, col);
+        sculptPatagium(
+          point, x0, x1,
+          (t) => 9.0 - t * 1.5,
+          (t) => -13.0 + t * 1.0,
+          (t) => 22.8 + t * 2.5,
+          (t) => 3.8 - t * 0.4,
+          () => 1,
+          2,
+          (t, c, isRib) => {
+            if (c < 0.18) return PAL.coatDorsal;
+            if (c > 0.88) return PAL.lowerLimb;
+            if (isRib) return PAL.coatBase;
+            return c < 0.55 ? PAL.amberGlow : PAL.amberThin;
           }
-        }
+        );
       }
     );
 
-    // Segment 2: wing inner (broad translucent golden-amber patagium sail)
+    // Segment 2: broad arched inner patagium canopy
     part(
       `wing_${side}_inner`,
       `wing_${side}_shoulder`,
-      [x1, 25, 5],
-      [evenLo(Math.min(x1, x2) - 4), evenLo(20), evenLo(-15)],
-      [Math.max(x1, x2) + 4, 29, 11],
-      ({ point, rod }) => {
-        rod(
+      [x1, 28, 6],
+      [evenLo(Math.min(x1, x2) - 4), evenLo(20), evenLo(-18)],
+      [Math.max(x1, x2) + 4, 35, 13],
+      ({ point, sweep }) => {
+        sweep(
           [
-            [x1, 25, 5, 2.4],
-            [x2, 26, 4, 2.0],
+            { x: x1, y: 28.0, z: 6.0, rx: 2.3, ryTop: 1.9, ryBot: 1.9 },
+            { x: s * 29, y: 29.2, z: 5.2, rx: 2.0, ryTop: 1.6, ryBot: 1.6 },
+            { x: x2, y: 29.0, z: 3.5, rx: 1.8, ryTop: 1.5, ryBot: 1.5 },
           ],
           PAL.coatBase
         );
-        for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
-          for (let z = -12; z <= 6; z++) {
-            let col = PAL.amberThin;
-            if (z <= -10) col = PAL.coatBase;
-            else if (z <= -6) col = PAL.amberGlow;
-            else if (z >= 3) col = PAL.coatMid;
-            point(x, 25, z, col);
+        sculptPatagium(
+          point, x1, x2,
+          (t) => 7.5 - t * 2.2,
+          (t) => -13.5 + t * 1.5,
+          (t) => 25.0 + t * 1.4,
+          (t) => 3.4 - t * 0.5,
+          () => 1,
+          3,
+          (t, c, isRib) => {
+            if (c < 0.16) return PAL.coatDorsal;
+            if (c > 0.88) return PAL.coatBase;
+            if (isRib) return PAL.coatMid;
+            return c < 0.52 ? PAL.amberThin : PAL.amberGlow;
           }
-        }
+        );
       }
     );
 
-    // Segment 3: wing wrist (sweeping translucent amber glider canopy membrane)
+    // Segment 3: swept wrist glider membrane tapering into a curved trailing arch
     part(
       `wing_${side}_wrist`,
       `wing_${side}_inner`,
-      [x2, 26, 4],
-      [evenLo(Math.min(x2, x3) - 4), evenLo(21), evenLo(-14)],
-      [Math.max(x2, x3) + 4, 29, 9],
-      ({ point, rod }) => {
-        rod(
+      [x2, 29, 3],
+      [evenLo(Math.min(x2, x3) - 4), evenLo(21), evenLo(-16)],
+      [Math.max(x2, x3) + 4, 34, 10],
+      ({ point, sweep }) => {
+        sweep(
           [
-            [x2, 26, 4, 1.9],
-            [x3, 26, 1, 1.5],
+            { x: x2, y: 29.0, z: 3.5, rx: 1.8, ryTop: 1.5, ryBot: 1.5 },
+            { x: s * 42, y: 28.4, z: 2.0, rx: 1.6, ryTop: 1.3, ryBot: 1.3 },
+            { x: x3, y: 27.2, z: 0.2, rx: 1.4, ryTop: 1.1, ryBot: 1.1 },
           ],
           PAL.coatMid
         );
-        for (let x = Math.min(x2, x3); x <= Math.max(x2, x3); x++) {
-          const t = Math.abs(x - x2) / Math.max(1, Math.abs(x3 - x2));
-          const zMin = Math.round(-11 + t * 5);
-          for (let z = zMin; z <= 4; z++) {
-            const col = z <= zMin + 1 ? PAL.coatBase : z <= -2 ? PAL.amberGlow : PAL.amberThin;
-            point(x, 26, z, col);
+        sculptPatagium(
+          point, x2, x3,
+          (t) => 5.3 - t * 3.4,
+          (t) => -12.0 + t * 4.5,
+          (t) => 26.2 - t * 1.4,
+          (t) => 2.8 - t * 0.8,
+          () => 1,
+          2,
+          (t, c, isRib) => {
+            if (c < 0.18) return PAL.coatBase;
+            if (c > 0.86) return PAL.lowerLimb;
+            if (isRib) return PAL.coatMid;
+            return c < 0.55 ? PAL.amberGlow : PAL.amberThin;
           }
-        }
+        );
       }
     );
 
-    // Segment 4: wing tip (tapered warm-gold glider wingtip)
+    // Segment 4: curved swept-back wingtip spur and membrane taper
     part(
       `wing_${side}_tip`,
       `wing_${side}_wrist`,
-      [x3, 26, 1],
-      [evenLo(Math.min(x3, x4) - 3), evenLo(22), evenLo(-9)],
-      [Math.max(x3, x4) + 3, 29, 6],
-      ({ point, rod }) => {
-        rod(
+      [x3, 27, 0],
+      [evenLo(Math.min(x3, x4) - 3), evenLo(21), evenLo(-11)],
+      [Math.max(x3, x4) + 3, 32, 6],
+      ({ point, sweep }) => {
+        sweep(
           [
-            [x3, 26, 1, 1.4],
-            [x4, 27, -3, 0.9],
+            { x: x3, y: 27.2, z: 0.2, rx: 1.4, ryTop: 1.1, ryBot: 1.1 },
+            { x: s * 53, y: 26.2, z: -1.8, rx: 1.1, ryTop: 0.9, ryBot: 0.9 },
+            { x: x4, y: 25.0, z: -4.6, rx: 0.75, ryTop: 0.65, ryBot: 0.65 },
           ],
-          PAL.amberMid
+          (x, y, z) => (z <= -3 ? PAL.coatDorsal : PAL.amberMid)
         );
-        for (let x = Math.min(x3, x4); x <= Math.max(x3, x4); x++) {
-          const t = Math.abs(x - x3) / Math.max(1, Math.abs(x4 - x3));
-          const zMin = Math.round(-6 + t * 4);
-          const zMax = Math.round(2 - t * 4);
-          for (let z = zMin; z <= zMax; z++) {
-            const col = z <= zMin + 1 || t > 0.7 ? PAL.coatBase : PAL.amberGlow;
-            point(x, 26, z, col);
-          }
-        }
+        sculptPatagium(
+          point, x3, x4,
+          (t) => 1.9 - t * 5.0,
+          (t) => -7.5 + t * 2.5,
+          (t) => 25.0 - t * 1.6,
+          (t) => 1.8 - t * 1.0,
+          () => 0,
+          1,
+          (t, c) => (c < 0.25 || t > 0.72 ? PAL.coatBase : PAL.amberGlow)
+        );
       }
     );
   }
@@ -844,15 +897,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [leg.hipX, leg.hipY, leg.hipZ],
       [evenLo(leg.hipX - 5), evenLo(leg.kneeY - 2), evenLo(leg.hipZ - 5)],
       [leg.hipX + 5, leg.hipY + 5, leg.hipZ + 5],
-      ({ rod }) => {
-        rod(
-          [
-            [leg.hipX, leg.hipY + 2, leg.hipZ, 3.6],
-            [leg.hipX, Math.round((leg.hipY + leg.kneeY) * 0.5), leg.hipZ, 2.9],
-            [leg.hipX, leg.kneeY - 1, leg.hipZ, 2.5],
-          ],
-          (x, y) => (y >= 14 ? PAL.coatBase : PAL.lowerLimb)
-        );
+      ({ sweep }) => {
+        sweep([
+            { x: leg.hipX, y: leg.hipY + 2, z: leg.hipZ, rx: 3.6, ryTop: 3.6, ryBot: 3.6 },
+            { x: leg.hipX, y: Math.round((leg.hipY + leg.kneeY) * 0.5), z: leg.hipZ, rx: 2.9, ryTop: 2.9, ryBot: 2.9 },
+            { x: leg.hipX, y: leg.kneeY - 1, z: leg.hipZ, rx: 2.5, ryTop: 2.5, ryBot: 2.5 },
+          ], (x, y) => (y >= 14 ? PAL.coatBase : PAL.lowerLimb));
       }
     );
 
@@ -862,15 +912,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [leg.hipX, leg.kneeY, leg.hipZ],
       [evenLo(leg.hipX - 5), 0, evenLo(leg.hipZ - 5)],
       [leg.hipX + 5, leg.kneeY + 3, leg.hipZ + 6],
-      ({ point, rod }) => {
-        rod(
-          [
-            [leg.hipX, leg.kneeY + 1, leg.hipZ, 2.4],
-            [leg.hipX, 5.0, leg.hipZ, 2.1],
-            [leg.hipX, 2.0, leg.hipZ + 1, 2.3],
-          ],
-          PAL.lowerLimb
-        );
+      ({ point, sweep }) => {
+        sweep([
+            { x: leg.hipX, y: leg.kneeY + 1, z: leg.hipZ, rx: 2.4, ryTop: 2.4, ryBot: 2.4 },
+            { x: leg.hipX, y: 5.0, z: leg.hipZ, rx: 2.1, ryTop: 2.1, ryBot: 2.1 },
+            { x: leg.hipX, y: 2.0, z: leg.hipZ + 1, rx: 2.3, ryTop: 2.3, ryBot: 2.3 },
+          ], () => (PAL.lowerLimb));
         // Cushioned arboreal glider paw pad strictly flush at y = 0..1 on both LOD0 & LOD1
         for (let dx = -3; dx <= 3; dx++) {
           for (let dz = -2; dz <= 4; dz++) {

@@ -779,7 +779,13 @@ const _WAVE15C_V2_OVERRIDES = Object.freeze({
   c9_sig_scarf_starlight_longwrap: _w15cMod4,
   c9_sig_upper_dawncrest_regalia: _w15cMod5,
 });
-export const pack = applyWave15cV2Pack(
+import { applyWave17bV2Pack } from '../wave17b_v2/wire.js';
+import * as _w17bMod0 from '../wave17b_v2/c9_sig_face_copperanvil_visor_crest.js';
+const _WAVE17B_V2_OVERRIDES = Object.freeze({
+  c9_sig_face_copperanvil_visor_crest: _w17bMod0,
+});
+export const pack = applyWave17bV2Pack(
+  applyWave15cV2Pack(
   applyWave15bV2Pack(
   applyWave15aV2Pack(
   applyWave11cV2Pack(
@@ -791,6 +797,8 @@ export const pack = applyWave15cV2Pack(
   _WAVE15B_V2_OVERRIDES
 ),
   _WAVE15C_V2_OVERRIDES
+),
+  _WAVE17B_V2_OVERRIDES
 );
 
 export default pack;

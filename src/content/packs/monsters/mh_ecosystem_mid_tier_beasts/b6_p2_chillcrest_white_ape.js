@@ -23,11 +23,19 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -247,7 +255,6 @@ export const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(['chest_beat_roar', 'doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'plantigrade',
-  bendSign: -1,
   eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'guard',
@@ -538,6 +545,13 @@ function sculptorWithHeadMat(r) {
   part('torso', 'pelvis', [0, 26, -5], [-17, 18, plugTorsoPelvis.from], [17, 58, 16], (draw) => {
     plugTorsoPelvis.draw(draw.loft, evalColor(PAL.furFrostBlue, 0, 32, -5));
     draw.loft(body, -5, 15, shadeChillcrestFur);
+    for (const sx of [-1, 1]) {
+      __w17cSweep(draw.point, [
+        [sx * 8.0, 49.0, 10.0, 2.8],
+        [sx * 11.2, 43.0, 3.0, 3.2],
+        [sx * 9.5, 36.0, -2.5, 2.6],
+      ], evalColor(PAL.furFrostBlue, sx * 9, 43, 3));
+    }
 
     // Broad muscular snow-white shoulder mane
     fillEllipsoid(draw, 0, 45.2, 6.0, 12.2, 5.8, 9.4, PAL.furSilverWhite);
@@ -661,7 +675,7 @@ function sculptorWithHeadMat(r) {
       return col;
     });
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.997, 39, 20, 1.5], [1.997, 39, 20, 1.5]], evalColor(PAL.faceShadow, 0, 39, 20));
+    __w17cSweep(draw.point, [[-1.997, 39, 20, 1.5], [1.997, 39, 20, 1.5]], evalColor(PAL.faceShadow, 0, 39, 20));
     for (const s of [-1, 1]) {
       fillCapsule(draw, [s * 2.3, 38.4, 26.8], [s * 2.5, 40.6, 27.8], 0.85, 0.45, PAL.fangIvory, 6);
     }
@@ -902,7 +916,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 150,
     maxPrimitives: 214,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'frost_fur', 'chillcrest_ice', 'volcanic_palm']),
+    sharedMaterialKeys: Object.freeze(['frost_fur', 'chillcrest_ice', 'volcanic_palm']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

@@ -7,6 +7,17 @@
  * structural looks: ranks `['adult', 'young']` x forms `['base', 'long_spinneret']`.
  */
 
+import { sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-16C: parallel-transport tube helper via AnatomyLoft
+function __w16cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.24,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import {
   createDefaultHumanoidExpressionSpec,
   validateExpressionSpec,
@@ -327,7 +338,6 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.16,
   recovery: 0.42,
   anatomicalPreset: 'plantigrade',
-  bendSign: -1,
   attackStyle: 'spider_fang_stab',
   intelligenceTier: 'Instinct',
   emergentActions: Object.freeze(['groom', 'flee_panic']),
@@ -911,13 +921,25 @@ export function buildCaveSpiderRig(id = 'cfam_spider_cave_weaver', ctx = {}) {
           wg.box(ix - 1, iy - 1, iz - 1, ix + 1, iy + 1, iz, pal.eyeRim, 'eyelid_skin');
           wg.box(ix - 1, iy + 1, iz, ix + 1, iy + 1, iz + 1, pal.eyeRim, 'eyelid_skin');
           const cx0 = ex < 0 ? ix : ix - 1;
-          wg.box(cx0, iy - 1, iz - 1, cx0 + 1, iy, iz, pal.eyeGloss, 'eye_cornea');
+          wg.box(cx0, iy - 1, iz - 1, cx0 + 1, iy, iz, 0x09080c, 'eye_cornea');
           wg.set(ix, iy, iz, pal.eyeGlint, 'eye_cornea');
+          wg.set(ix, iy, iz + 1, 0x08070a, 'eye_cornea');
         } else {
           wg.set(ix, iy, iz - 1, pal.eyeRim, 'eyelid_skin');
           wg.set(ix, iy + 1, iz + 1, pal.eyeRim, 'eyelid_skin');
-          wg.set(ix, iy, iz, pal.eyeGloss, 'eye_cornea');
+          wg.set(ix, iy, iz, 0x09080c, 'eye_cornea');
+          wg.set(ix, iy, iz + 1, pal.eyeGlint, 'eye_cornea');
         }
+      }
+      // Wave-16C: Sculpted arched ocular prosoma brow crests via AnatomyLoft sweepTransportTube
+      const _ptCave = (x, y, z, col) => wg.set(Math.round(x), Math.round(y), Math.round(z), col);
+      for (const sx of [-1, 1]) {
+        __w16cSweep(_ptCave, [
+          [sx * 0.8, hcy + 4.6, eyeZ - 0.5, 1.15],
+          [sx * 3.8, hcy + 4.0, eyeZ - 1.5, 1.25],
+          [sx * 6.4, hcy + 2.6, eyeZ - 3.5, 1.2],
+          [sx * 7.2, hcy + 1.8, eyeZ - 7.5, 1.15],
+        ], pal.eyeRim);
       }
     }
   );
@@ -1196,7 +1218,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 7200,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['opaque_voxel']),
+    sharedMaterialKeys: Object.freeze(['matte_voxel', 'eye_cornea', 'eyelid_skin']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE_METERS,
     usesSmoothPrimitives: false,

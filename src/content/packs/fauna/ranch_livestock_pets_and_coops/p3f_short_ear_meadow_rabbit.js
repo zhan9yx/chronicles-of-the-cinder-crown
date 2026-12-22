@@ -16,7 +16,7 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -181,6 +181,30 @@ function _w8aWrapAssetEntry(entry) {
 export const ASSET_ID = 'c8_rnch_short_ear_meadow_rabbit';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
+
+function _w16aLoftTube(pointFn, nodes, shadeFn, opts = {}) {
+  const rxMul = opts.rxMul ?? 1.04;
+  const ryMul = opts.ryMul ?? 1.06;
+  const stations = nodes.map((pt) => {
+    const [x, y, z, r = 1.0] = pt;
+    const rad = Math.max(0.55, r);
+    return { x, y, z, rx: rad * rxMul, ry: rad * ryMul };
+  });
+  const colFn = typeof shadeFn === 'function' ? shadeFn : () => shadeFn;
+  return sweepTransportTube(
+    (x, y, z, col) => pointFn(x, y, z, col),
+    stations,
+    (x, y, z, u, v, t) => colFn(x, y, z, u, v, t),
+    {
+      capStart: opts.capStart ?? true,
+      capEnd: opts.capEnd ?? true,
+      linear: opts.linear ?? false,
+      relief: opts.relief ?? null,
+      maxReliefPad: opts.maxReliefPad ?? 2.0,
+    }
+  );
+}
+
 export const VOXEL_SIZE = 0.008;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
@@ -496,14 +520,13 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
     draw.loft(TORSO_PROFILE, -17, 15, dorsalCoatPaint);
 
     // Soft rounded cream chest ruff tucked cleanly without overhanging beneath the chin
-    draw.rod(
+    _w16aLoftTube(draw.point, 
       [
         [0, 12.6, 9.8, 4.6],
         [0, 13.4, 12.4, 4.2],
         [0, 14.2, 13.8, 3.4],
       ],
-      (x, y) => (y < 10.2 ? PAL.creamShade : PAL.creamBelly),
-    );
+      (x, y) => (y < 10.2 ? PAL.creamShade : PAL.creamBelly), { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 10.0) * 0.24 });
   });
 
   // 2. NECK_0: Short plush neck supporting low grazing pitch
@@ -519,13 +542,12 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
     draw.loft(HEAD_PROFILE, 16, 30, shadeUpperHead);
     // Chubby fluffy cream cheeks on both sides
     for (const s of [-1, 1]) {
-      draw.rod(
+      _w16aLoftTube(draw.point, 
         [
           [s * 4.8, 25.0, 21.0, 2.9],
           [s * 5.2, 24.8, 24.2, 2.7],
         ],
-        PAL.creamBelly,
-      );
+        PAL.creamBelly, { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 10.0) * 0.24 });
     }
 
     // Interior-only vaulted palate roof (z = 24..26) & solid throat bulkhead (z = 22)
@@ -605,7 +627,7 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
     const tag = s < 0 ? 'L' : 'R';
     part(`ear_${tag}`, 'head', [s * 3.5, 32.5, 18.5], [s < 0 ? -10 : 0, 31, 14], [s < 0 ? 0 : 10, 51, 23], (draw) => {
       // Outer spoon-shaped cinnamon-fawn ear shell
-      draw.rod(
+      _w16aLoftTube(draw.point, 
         [
           [s * 3.5, 32.5, 18.5, 2.8],
           [s * 4.5, 37.5, 18.0, 3.0],
@@ -616,40 +638,36 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
         (x, y, z) => {
           if (y > 46.5) return PAL.fawnDark;
           return z < 16.5 ? PAL.fawnShade : PAL.fawnCoat;
-        },
-      );
+        }, { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 10.0) * 0.24 });
       // Rosy inner ear lining facing forward-outward
-      draw.rod(
+      _w16aLoftTube(draw.point, 
         [
           [s * 3.8, 35.0, 19.8, 1.3],
           [s * 4.7, 40.5, 19.3, 1.4],
           [s * 5.2, 45.2, 18.7, 1.1],
         ],
-        (x, y) => (y < 38 ? PAL.earRoseDeep : PAL.earRose),
-      );
+        (x, y) => (y < 38 ? PAL.earRoseDeep : PAL.earRose), { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 10.0) * 0.24 });
     });
   }
 
   // 6. SNOWY WHITE COTTON-PUFF TAIL (2 bones for playful bobbing)
   part('tail_0', 'torso', [0, 14, -17], [-6, 10, -23], [6, 20, -15], (draw) => {
-    draw.rod(
+    _w16aLoftTube(draw.point, 
       [
         [0, 14.0, -16.8, 3.6],
         [0, 15.6, -19.8, 4.2],
       ],
-      (x, y) => (y < 13 ? PAL.creamShade : PAL.cottonWhite),
-    );
+      (x, y) => (y < 13 ? PAL.creamShade : PAL.cottonWhite), { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 10.0) * 0.24 });
   });
 
   part('tail_1', 'tail_0', [0, 16, -20], [-6, 13, -26], [6, 23, -18], (draw) => {
-    draw.rod(
+    _w16aLoftTube(draw.point, 
       [
         [0, 16.2, -20.2, 4.0],
         [0, 18.2, -22.8, 3.8],
         [0, 19.4, -24.2, 2.6],
       ],
-      PAL.cottonWhite,
-    );
+      PAL.cottonWhite, { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 10.0) * 0.24 });
   });
 
   // 7. FORELEG CHAINS (symmetric integer-aligned stance, plump ankles, neat cream paws flush at y = 0)
@@ -659,25 +677,23 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
     const lz = 10;
 
     part(`leg_${tag}_upper`, 'torso', [lx, 12, lz], [lx - 4, 6, lz - 5], [lx + 4, 16, lz + 5], (draw) => {
-      draw.rod(
+      _w16aLoftTube(draw.point, 
         [
           [lx, 13.0, lz, 3.1],
           [lx, 10.0, lz, 2.7],
           [lx, 7.2, lz, 2.4],
         ],
-        (x, y) => (y < 9 ? PAL.fawnLight : PAL.fawnCoat),
-      );
+        (x, y) => (y < 9 ? PAL.fawnLight : PAL.fawnCoat), { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 10.0) * 0.24 });
     });
 
     part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 7, lz], [lx - 4, 2, lz - 4], [lx + 4, 9, lz + 5], (draw) => {
-      draw.rod(
+      _w16aLoftTube(draw.point, 
         [
           [lx, 7.4, lz, 2.3],
           [lx, 4.8, lz + 0.5, 2.2],
           [lx, 2.8, lz + 1.0, 2.15],
         ],
-        PAL.pawCream,
-      );
+        PAL.pawCream, { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 10.0) * 0.24 });
     });
 
     part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 3, lz + 1], [lx - 4, 0, lz - 2], [lx + 4, 5, lz + 6], (draw) => {
@@ -697,7 +713,7 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
 
     part(`leg_${tag}_upper`, 'torso', [lx, 14, hipZ], [lx - 5, 6, hipZ - 8], [lx + 5, 21, hipZ + 8], (draw) => {
       // Broad muscular rounded rabbit haunch curving forward to the knee
-      draw.rod(
+      _w16aLoftTube(draw.point, 
         [
           [lx, 15.5, hipZ - 1.5, 4.8],
           [lx + s * 0.4, 13.0, hipZ + 1.5, 4.6],
@@ -706,20 +722,18 @@ export function buildShortEarMeadowRabbitRig(id = ASSET_ID, ctx = {}) {
         (x, y, z) => {
           if (y < 9.5) return PAL.creamBelly;
           return furHash(x, y, z) < 3 ? PAL.fawnShade : PAL.fawnCoat;
-        },
-      );
+        }, { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 10.0) * 0.24 });
     });
 
     part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx + s * 0.4, 9.5, hipZ + 4.8], [lx - 4, 2, hipZ - 7], [lx + 5, 12, hipZ + 7], (draw) => {
       // Lower tibia angled backward from knee to hock heel
-      draw.rod(
+      _w16aLoftTube(draw.point, 
         [
           [lx + s * 0.4, 9.6, hipZ + 4.8, 2.8],
           [lx + s * 0.2, 6.2, hipZ + 0.5, 2.4],
           [lx, 3.0, hipZ - 4.2, 2.2],
         ],
-        (x, y) => (y < 5 ? PAL.pawCream : PAL.fawnLight),
-      );
+        (x, y) => (y < 5 ? PAL.pawCream : PAL.fawnLight), { rxMul: 1.10, ryMul: 1.12, relief: (u, v, t) => Math.sin(t * 10.0) * 0.24 });
     });
 
     part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2.5, hipZ - 4.2], [lx - 4, 0, hipZ - 7], [lx + 4, 4, hipZ + 6], (draw) => {
@@ -812,7 +826,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 46,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'soft_fur']),
+    sharedMaterialKeys: Object.freeze(['soft_fur']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

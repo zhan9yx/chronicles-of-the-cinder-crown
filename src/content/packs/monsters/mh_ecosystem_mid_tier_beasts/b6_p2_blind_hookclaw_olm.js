@@ -33,11 +33,19 @@ import {
 import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
+import { axialProfile,
   sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+  loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
@@ -164,7 +172,6 @@ export const EYE_PROFILE = Object.freeze({
 
 export const OLM_MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'plantigrade',
-  bendSign: -1,
   intelligenceTier: 'Low',
   attackStyle: 'tongue_snap',
   emergentActions: Object.freeze(['throat_sac_croak', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
@@ -459,7 +466,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
           [gx0, 18, 19, s * 18, 16, 11],
         ];
         for (const [x0, y0, z0, x1, y1, z1] of branches) {
-          rod(
+          __w17cSweep(point, 
             [
               [x0, y0, z0, 1.4],
               [x1, y1, z1, 0.8],
@@ -529,7 +536,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     [10, 22, 42],
     ({ point, loft, rod }) => {
       // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-3.327, 16, 22, 4], [3.327, 16, 22, 4]], mouth.meta.gum);
+      __w17cSweep(point, [[-3.327, 16, 22, 4], [3.327, 16, 22, 4]], mouth.meta.gum);
       loft(OLM_SECTIONS, jawHinge[2], 40, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
@@ -555,8 +562,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [xHip, 14, zHip],
       [evenLo(Math.min(xHip, xKnee) - 5), evenLo(8), evenLo(Math.min(zHip, zKnee) - 5)],
       [Math.max(xHip, xKnee) + 5, 22, Math.max(zHip, zKnee) + 5],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        __w17cSweep(point, 
           [
             [xHip - s * 2, 15.0, zHip, 4.0],
             [xHip, 15.0, zHip, 3.6],
@@ -573,8 +580,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [xKnee, 14, zKnee],
       [evenLo(Math.min(xKnee, xClaw) - 5), evenLo(4), evenLo(Math.min(zKnee, zClaw) - 5)],
       [Math.max(xKnee, xClaw) + 5, 18, Math.max(zKnee, zClaw) + 5],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        __w17cSweep(point, 
           [
             [xKnee, 14.0, zKnee, 3.2],
             [Math.round((xKnee + xClaw) * 0.5), 9.0, Math.round((zKnee + zClaw) * 0.5), 2.9],
@@ -593,7 +600,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [evenLo(xClaw - 6), 0, evenLo(zClaw - 4)],
       [xClaw + 6, 9, zClaw + 14],
       ({ point, rod }) => {
-        rod(
+        __w17cSweep(point, 
           [
             [xClaw, 5.0, zClaw, 2.8],
             [xClaw, 2.2, zClaw + 2, 3.0],
@@ -611,7 +618,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         // Three massive overarching bone-white curved digging hook-claws hooking down to y = 0
         for (const [txOff, reach] of [[-3, 9], [0, 11], [3, 9]]) {
           const cx = xClaw + txOff;
-          rod(
+          __w17cSweep(point, 
             [
               [cx, 3.0, zClaw + 3, 1.3],
               [cx, 4.8, zClaw + Math.round(reach * 0.6), 1.2],
@@ -643,8 +650,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [xHip, 13, zHip],
       [evenLo(Math.min(xHip, xKnee) - 4), evenLo(8), evenLo(Math.min(zHip, zKnee) - 4)],
       [Math.max(xHip, xKnee) + 4, 19, Math.max(zHip, zKnee) + 4],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        __w17cSweep(point, 
           [
             [xHip - s * 2, 13.5, zHip, 2.8],
             [xHip, 13.5, zHip, 2.5],
@@ -661,8 +668,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [xKnee, 12, zKnee],
       [evenLo(Math.min(xKnee, xFoot) - 4), evenLo(3), evenLo(Math.min(zKnee, zFoot) - 4)],
       [Math.max(xKnee, xFoot) + 4, 15, Math.max(zKnee, zFoot) + 4],
-      ({ rod }) => {
-        rod(
+      ({ point }) => {
+        __w17cSweep(point, 
           [
             [xKnee, 12.0, zKnee, 2.1],
             [Math.round((xKnee + xFoot) * 0.5), 7.5, Math.round((zKnee + zFoot) * 0.5), 1.9],
@@ -680,7 +687,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [evenLo(xFoot - 5), 0, evenLo(zFoot - 4)],
       [xFoot + 5, 5, zFoot + 6],
       ({ point, rod }) => {
-        rod(
+        __w17cSweep(point, 
           [
             [xFoot, 3.5, zFoot, 1.8],
             [xFoot, 1.2, zFoot + 1, 1.9],

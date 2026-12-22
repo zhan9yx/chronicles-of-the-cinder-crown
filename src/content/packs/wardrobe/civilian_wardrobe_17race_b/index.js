@@ -385,7 +385,33 @@ const _WAVE15C_V2_OVERRIDES = Object.freeze({
   c11_wdb_drow_nightcap_tunic: _w15cMod1,
 });
 
-export const WARDROBE_17RACE_B_ENTRIES = applyWave15cGarments(
+import { applyWave17aGarments } from '../wave17a_v2/wire.js';
+import * as _w17aMod0 from '../wave17a_v2/c11_wdb_catfolk_bellcord_agilitysash.js';
+const _WAVE17A_V2_OVERRIDES = Object.freeze({
+  c11_wdb_catfolk_bellcord_agilitysash: _w17aMod0,
+});
+
+import { applyWave17bGarments } from '../wave17b_v2/wire.js';
+import * as _w17bMod0 from '../wave17b_v2/c11_wdb_catfolk_earslot_hoodcape.js';
+import * as _w17bMod1 from '../wave17b_v2/c11_wdb_catfolk_softsole_nightboots.js';
+import * as _w17bMod2 from '../wave17b_v2/c11_wdb_clifferry_astrolabe_crest.js';
+import * as _w17bMod3 from '../wave17b_v2/c11_wdb_clifferry_highwind_visorwrap.js';
+import * as _w17bMod4 from '../wave17b_v2/c11_wdb_dragonborn_flamegold_sash.js';
+import * as _w17bMod5 from '../wave17b_v2/c11_wdb_duergar_deepmine_dustwrap.js';
+import * as _w17bMod6 from '../wave17b_v2/c11_wdb_duergar_forge_ironboots.js';
+const _WAVE17B_V2_OVERRIDES = Object.freeze({
+  c11_wdb_catfolk_earslot_hoodcape: _w17bMod0,
+  c11_wdb_catfolk_softsole_nightboots: _w17bMod1,
+  c11_wdb_clifferry_astrolabe_crest: _w17bMod2,
+  c11_wdb_clifferry_highwind_visorwrap: _w17bMod3,
+  c11_wdb_dragonborn_flamegold_sash: _w17bMod4,
+  c11_wdb_duergar_deepmine_dustwrap: _w17bMod5,
+  c11_wdb_duergar_forge_ironboots: _w17bMod6,
+});
+
+export const WARDROBE_17RACE_B_ENTRIES = applyWave17bGarments(
+  applyWave17aGarments(
+  applyWave15cGarments(
   applyWave15bGarments(
   applyWave15aV2Entries(
   applyWave11cGarments(
@@ -399,6 +425,10 @@ export const WARDROBE_17RACE_B_ENTRIES = applyWave15cGarments(
   _WAVE15B_V2_OVERRIDES
 ),
   _WAVE15C_V2_OVERRIDES
+),
+  _WAVE17A_V2_OVERRIDES
+),
+  _WAVE17B_V2_OVERRIDES
 );
 
 export { WDB_SHARED_MATERIAL_KEYS, parseDyeHex };

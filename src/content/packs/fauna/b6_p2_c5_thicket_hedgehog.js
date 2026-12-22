@@ -17,7 +17,17 @@
  */
 
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, sculptor, sweepTransportTube } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// Wave-17C: smooth bilateral AnatomyLoft parallel-transport helper
+function __w17cSweep(pointFn, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.03, ryBot: r * 0.98, p: 2.26,
+  }));
+  const shade = mat !== undefined ? () => ({ color, mat }) : (typeof color === 'function' ? color : () => color);
+  return sweepTransportTube(pointFn, pts, shade, { capStart: true, capEnd: true });
+}
+
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import {
@@ -41,7 +51,6 @@ export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate:
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'plantigrade',
-  bendSign: -1,
   idle: 'graze',
   strideHz: 2.42,
   breathHz: 0.58,
@@ -263,7 +272,7 @@ function sculptFrostTippedQuills(draw, zStart, zEnd, stepZ, isFrontCap) {
 }
 
 function sculptUnderstoryPaw(draw, cx, cz) {
-  draw.rod(
+  __w17cSweep(draw.point, 
     [
       [cx, 4.2, cz, 1.9],
       [cx, 2.2, cz + 0.6, 2.0],
@@ -386,13 +395,20 @@ export function buildVisual(ctx = {}) {
   const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.24, 2);
   part('torso', 'pelvis', [0, 16, -2], [-22, 4, -10], [22, 39, 20], (draw) => {
     draw.loft(trunkProfile, -2, 17, shadeSubspeciesBody);
+    for (const sx of [-1, 1]) {
+      __w17cSweep(draw.point, [
+        [sx * 6.5, 26.5, 13.0, 2.2],
+        [sx * 9.8, 25.0, 7.5, 2.7],
+        [sx * 8.8, 23.0, 0.5, 2.3],
+      ], PALETTE.quillDeep);
+    }
     torsoPlug.draw(draw.loft, PALETTE.quillDeep);
     sculptFrostTippedQuills(draw, 0, 14, 2, true);
   });
 
   // 3. Small Tucked Stub Tail
   part('tail_0', 'pelvis', [0, 11, -23], [-3, 8, -28], [3, 14, -21], (draw) => {
-    draw.rod(
+    __w17cSweep(draw.point, 
       [
         [0, 11.2, -22.5, 1.7],
         [0, 10.4, -25.0, 1.3],
@@ -444,7 +460,7 @@ export function buildVisual(ctx = {}) {
     headPlug.draw(draw.loft, PALETTE.faceSand);
     mouth.dentition({ point: draw.point }, true);
     // Distinct pale sandy forehead fur crown tuft
-    draw.rod(
+    __w17cSweep(draw.point, 
       [
         [-3.5, 21.4, 18.0, 1.6],
         [0.0, 22.0, 19.0, 1.8],
@@ -478,7 +494,7 @@ export function buildVisual(ctx = {}) {
   // 6. Articulated Foraging Lower Jaw with Condyle Plug and Tongue
   part('jaw', 'head', hinge, [-7, 6, 18], [7, 14, 33], (draw) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    draw.rod([[-1.856, 11, 21, 3], [1.856, 11, 21, 3]], PALETTE.faceAsh);
+    __w17cSweep(draw.point, [[-1.856, 11, 21, 3], [1.856, 11, 21, 3]], PALETTE.faceAsh);
     draw.loft(headProfile, 20, 32, (x, y, z, v, u, depth) => {
       if (z >= 28 && z <= 29 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
@@ -511,7 +527,7 @@ export function buildVisual(ctx = {}) {
     const xLo = s < 0 ? -13 : 5;
     const xHi = s < 0 ? -5 : 13;
     part(name, 'head', [s * 7, 19, 18], [xLo, 17, 15], [xHi, 24, 21], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [s * 7.2, 18.8, 18.0, 1.9],
           [s * 9.4, 20.8, 18.0, 1.8],
@@ -533,7 +549,7 @@ export function buildVisual(ctx = {}) {
     const pawName = `paw_${sideTag}`;
 
     part(upperName, 'torso', [cx, 11, cz], [cx - 4, 6, cz - 4], [cx + 4, 15, cz + 4], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx - s * 0.8, 12.6, cz, 2.9],
           [cx, 9.4, cz, 2.5],
@@ -544,7 +560,7 @@ export function buildVisual(ctx = {}) {
     });
 
     part(lowerName, upperName, [cx, 7, cz], [cx - 4, 4, cz - 4], [cx + 4, 9, cz + 4], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx, 8.0, cz, 2.1],
           [cx, 5.0, cz, 1.9],
@@ -568,7 +584,7 @@ export function buildVisual(ctx = {}) {
     const pawName = `paw_${sideTag}`;
 
     part(upperName, 'pelvis', [cx, 11, hipZ], [cx - 4, 6, pawZ - 4], [cx + 4, 15, hipZ + 4], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx - s * 0.8, 12.6, hipZ, 3.1],
           [cx, 9.4, hipZ - 0.5, 2.5],
@@ -579,7 +595,7 @@ export function buildVisual(ctx = {}) {
     });
 
     part(lowerName, upperName, [cx, 7, pawZ], [cx - 4, 4, pawZ - 4], [cx + 4, 9, pawZ + 4], (draw) => {
-      draw.rod(
+      __w17cSweep(draw.point, 
         [
           [cx, 8.0, pawZ, 2.1],
           [cx, 5.0, pawZ, 1.9],

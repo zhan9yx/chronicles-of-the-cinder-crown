@@ -24,7 +24,7 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, createAnatomicalSculptor, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
@@ -306,7 +306,6 @@ const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
 
 export const MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'plantigrade',
-  bendSign: 1,
   attackStyle: 'canid_lunge_bite',
   intelligenceTier: 'Low',
   eyeProfile: EYE_PROFILE,
@@ -526,16 +525,28 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
     lodStep: 2,
   });
 
-  const part = sculptor(model);
+  const part = createAnatomicalSculptor(model);
   const partMat = (name, parent, pivot, lo, hi, drawFn) => {
     const dims = lo.map((n, i) => hi[i] - n + 1);
     model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
       const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
-      const rod = (nodes, color) => g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, stepsPerSeg: 44 },
-      );
+      const sweep = (pts, colFn, opts) => {
+        const localPts = pts.map((p) => ({
+          x: p.x - a,
+          y: p.y - b,
+          z: p.z - c,
+          rx: p.rx ?? p.r ?? 1.5,
+          ryTop: p.ryTop ?? p.r ?? 1.5,
+          ryBot: p.ryBot ?? p.r ?? 1.5,
+        }));
+        sweepTransportTube(
+          (lx, ly, lz, col) => point(Math.round(lx + a), Math.round(ly + b), Math.round(lz + c), col),
+          localPts,
+          (lx, ly, lz) => (typeof colFn === 'function' ? colFn(lx + a, ly + b, lz + c) : colFn),
+          opts ?? { stepsPerSeg: 24 },
+        );
+      };
       function loft(profile, start, end, shade) {
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
@@ -548,7 +559,7 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
           }
         }
       }
-      drawFn({ point, rod, loft });
+      drawFn({ point, sweep, loft });
     });
   };
 
@@ -566,19 +577,26 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
       [-26, 40, 6.5],
       [-17, 45, 8.0],
     ]) {
-      draw.rod(
-        [
-          [0, sy0, sz, 1.8],
-          [0, sy0 + dy, sz - 3.5, 0.75],
-        ],
-        (x, y, z) => (y >= sy0 + dy - 2 ? PAL.incisorIvory : shadeBone(x, y, z)),
-      );
+      draw.sweep([
+          { x: 0, y: sy0, z: sz, rx: 1.8, ryTop: 1.8, ryBot: 1.8 },
+          { x: 0, y: sy0 + dy, z: sz - 3.5, rx: 0.75, ryTop: 0.75, ryBot: 0.75 },
+        ], (x, y, z) => (y >= sy0 + dy - 2 ? PAL.incisorIvory : shadeBone(x, y, z)));
     }
   });
 
   // 2. TORSO (hulking hunched mottled dorsal mane, jagged ossified spine spikes, battle scars & shoulder chains, z = -10..20)
   part('torso', 'pelvis', [0, 34, -10], [-18, 18, torsoPlug.from - 2], [18, 66, 25], (draw) => {
     torsoPlug.draw(draw.loft, () => furObsidianPaint(0, 34, -10));
+    // W16B anatomical detail: solidly rooted armored dorsal spine crest on hunched back
+    draw.sweep(
+      [
+        { x: 0, y: 45.0, z: -10.5, rx: 3.6, ryTop: 4.6, ryBot: 3.6 },
+        { x: 0, y: 49.5, z: -1.0, rx: 4.0, ryTop: 5.2, ryBot: 4.0 },
+        { x: 0, y: 50.0, z: 9.5, rx: 3.8, ryTop: 4.8, ryBot: 3.8 },
+        { x: 0, y: 47.0, z: 18.5, rx: 3.0, ryTop: 3.8, ryBot: 3.2 },
+      ],
+      (x, y, zz) => (y >= 52 ? 0x6b6058 : furObsidianPaint(x, y, zz)),
+    );
     draw.loft(BODY_PROFILE, -10, 20, (x, y, z) => {
       // Battle scar slash across left flank
       if (x <= -10 && z >= -4 && z <= 10 && Math.abs((y - 36) + (z - 3) * 0.6) <= 1.0) {
@@ -598,32 +616,23 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
       [11, 48, extraSpikes ? 10.5 : 8.5, 2.1],
     ]) {
       // Matted black mane ruff surrounding each spine spike
-      draw.rod(
-        [
-          [0, sy0 - 2, sz + 1, 4.2],
-          [0, sy0 + 2, sz - 1, 3.0],
-        ],
-        (x, y, z) => furSootPaint(x, y, z),
-      );
+      draw.sweep([
+          { x: 0, y: sy0 - 2, z: sz + 1, rx: 4.2, ryTop: 4.2, ryBot: 4.2 },
+          { x: 0, y: sy0 + 2, z: sz - 1, rx: 3.0, ryTop: 3.0, ryBot: 3.0 },
+        ], (x, y, z) => furSootPaint(x, y, z));
       // Jagged ossified bone spike protruding up and slightly back
-      draw.rod(
-        [
-          [0, sy0, sz, r0],
-          [0, sy0 + dy * 0.55, sz - 2.0, r0 * 0.62],
-          [0, sy0 + dy, sz - 4.2, 0.8],
-        ],
-        (x, y, z) => (y >= sy0 + dy - 2.2 ? PAL.plagueAcid : shadeBone(x, y, z)),
-      );
+      draw.sweep([
+          { x: 0, y: sy0, z: sz, rx: r0, ryTop: r0, ryBot: r0 },
+          { x: 0, y: sy0 + dy * 0.55, z: sz - 2.0, rx: r0 * 0.62, ryTop: r0 * 0.62, ryBot: r0 * 0.62 },
+          { x: 0, y: sy0 + dy, z: sz - 4.2, rx: 0.8, ryTop: 0.8, ryBot: 0.8 },
+        ], (x, y, z) => (y >= sy0 + dy - 2.2 ? PAL.plagueAcid : shadeBone(x, y, z)));
       // Paired flanking shoulder bone spurs on the central hump
       if (sz === 2) {
         for (const s of [-1, 1]) {
-          draw.rod(
-            [
-              [s * 7.5, 46.5, 4.0, 1.6],
-              [s * 12.5, 53.5, 0.5, 0.8],
-            ],
-            shadeBone,
-          );
+          draw.sweep([
+              { x: s * 7.5, y: 46.5, z: 4.0, rx: 1.6, ryTop: 1.6, ryBot: 1.6 },
+              { x: s * 12.5, y: 53.5, z: 0.5, rx: 0.8, ryTop: 0.8, ryBot: 0.8 },
+            ], shadeBone);
         }
       }
     }
@@ -708,14 +717,11 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
     }
     for (const s of [-1, 1]) {
       // Prominent long curved upper rat incisors dripping with fluorescent plague-green venom
-      draw.rod(
-        [
-          [s * 1.6, 32.5, 40.5, 1.05],
-          [s * 1.8, 29.0, 41.2, 0.95],
-          [s * 1.7, 25.5, 40.4, 0.75],
-        ],
-        (x, y, z) => (y <= 28 ? PAL.plagueBright : y <= 30 ? PAL.plagueAcid : PAL.incisorIvory),
-      );
+      draw.sweep([
+          { x: s * 1.6, y: 32.5, z: 40.5, rx: 1.05, ryTop: 1.05, ryBot: 1.05 },
+          { x: s * 1.8, y: 29.0, z: 41.2, rx: 0.95, ryTop: 0.95, ryBot: 0.95 },
+          { x: s * 1.7, y: 25.5, z: 40.4, rx: 0.75, ryTop: 0.75, ryBot: 0.75 },
+        ], (x, y, z) => (y <= 28 ? PAL.plagueBright : y <= 30 ? PAL.plagueAcid : PAL.incisorIvory));
       // Smaller sharp lower incisors tucked behind
       draw.point(s * 1, 29, 38, PAL.incisorIvory);
       draw.point(s * 1, 30, 38, PAL.incisorIvory);
@@ -743,13 +749,10 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
       draw.point(s * 7, 33, 40, boneAgedPaint(s * 7, 33, 40));
     }
     // Ossified skull brow spikes atop the forehead
-    draw.rod(
-      [
-        [0, 42.5, 29.0, 1.4],
-        [0, 46.5, 25.5, 0.75],
-      ],
-      shadeBone,
-    );
+    draw.sweep([
+        { x: 0, y: 42.5, z: 29.0, rx: 1.4, ryTop: 1.4, ryBot: 1.4 },
+        { x: 0, y: 46.5, z: 25.5, rx: 0.75, ryTop: 0.75, ryBot: 0.75 },
+      ], shadeBone);
   });
 
   // 5-6. LARGE NOTCHED TATTERED RAT EARS (`ear_L`, `ear_R`)
@@ -758,13 +761,10 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
     const xHi = s < 0 ? -3 : 15;
     part(`ear_${side}`, 'head', [s * 5, 40, 26], [xLo, 37, 20], [xHi, 51, 30], (draw) => {
       // Solid ear-root socket plug deeply embedded in the rodent cranium to prevent pose splits
-      draw.rod(
-        [
-          [s * 4.0, 39.0, 26.5, 2.0],
-          [s * 6.5, 41.0, 25.5, 1.8],
-        ],
-        shadeFur,
-      );
+      draw.sweep([
+          { x: s * 4.0, y: 39.0, z: 26.5, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
+          { x: s * 6.5, y: 41.0, z: 25.5, rx: 1.8, ryTop: 1.8, ryBot: 1.8 },
+        ], shadeFur);
       for (let dy = 0; dy <= 9; dy++) {
         for (let dx = 0; dx <= 7; dx++) {
           const d = ((dx - 3.5) * (dx - 3.5)) / 14 + ((dy - 4.5) * (dy - 4.5)) / 22;
@@ -817,25 +817,19 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
     const xHi = xHip + 7;
 
     part(`leg_F${side}_upper`, 'torso', [xHip, 28, 12], [xLo, 14, 4], [xHi, 36, 20], (draw) => {
-      draw.rod(
-        [
-          [xHip, 29.0, 12.0, 5.4],
-          [xHip + s * 1.0, 22.0, 11.0, 4.6],
-          [xHip + s * 1.0, 16.0, 12.5, 3.8],
-        ],
-        shadeFur,
-      );
+      draw.sweep([
+          { x: xHip, y: 29.0, z: 12.0, rx: 5.4, ryTop: 5.4, ryBot: 5.4 },
+          { x: xHip + s * 1.0, y: 22.0, z: 11.0, rx: 4.6, ryTop: 4.6, ryBot: 4.6 },
+          { x: xHip + s * 1.0, y: 16.0, z: 12.5, rx: 3.8, ryTop: 3.8, ryBot: 3.8 },
+        ], shadeFur);
     });
 
     part(`leg_F${side}_lower`, `leg_F${side}_upper`, [xHip + s * 1, 16, 13], [xLo, 4, 6], [xHi, 20, 20], (draw) => {
-      draw.rod(
-        [
-          [xHip + s * 1.0, 17.0, 12.5, 3.8],
-          [xHip + s * 1.0, 11.0, 14.0, 3.3],
-          [xHip + s * 1.0, 5.5, 14.5, 3.0],
-        ],
-        (x, y, z) => (y <= 10 ? tailScalePaint(x, y, z) : shadeFur(x, y, z)),
-      );
+      draw.sweep([
+          { x: xHip + s * 1.0, y: 17.0, z: 12.5, rx: 3.8, ryTop: 3.8, ryBot: 3.8 },
+          { x: xHip + s * 1.0, y: 11.0, z: 14.0, rx: 3.3, ryTop: 3.3, ryBot: 3.3 },
+          { x: xHip + s * 1.0, y: 5.5, z: 14.5, rx: 3.0, ryTop: 3.0, ryBot: 3.0 },
+        ], (x, y, z) => (y <= 10 ? tailScalePaint(x, y, z) : shadeFur(x, y, z)));
     });
 
     part(`foot_F${side}`, `leg_F${side}_lower`, [xHip + s * 1, 5, 15], [xLo, 0, 8], [xHi, 8, 27], (draw) => {
@@ -857,13 +851,10 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
         [0.0, 10.2],
         [2.5, 8.8],
       ]) {
-        draw.rod(
-          [
-            [fx + tdx * 0.5, 2.2, 18.5, 1.15],
-            [fx + tdx, 0.5, 15 + tdz, 0.8],
-          ],
-          (x, y, z) => (z >= 15 + tdz - 2.0 ? PAL.plagueAcid : PAL.clawDark),
-        );
+        draw.sweep([
+            { x: fx + tdx * 0.5, y: 2.2, z: 18.5, rx: 1.15, ryTop: 1.15, ryBot: 1.15 },
+            { x: fx + tdx, y: 0.5, z: 15 + tdz, rx: 0.8, ryTop: 0.8, ryBot: 0.8 },
+          ], (x, y, z) => (z >= 15 + tdz - 2.0 ? PAL.plagueAcid : PAL.clawDark));
         draw.point(Math.round(fx + tdx), 0, Math.round(15 + tdz), PAL.plagueBright);
       }
     });
@@ -876,25 +867,19 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
     const xHi = xHip + 7;
 
     part(`leg_R${side}_upper`, 'pelvis', [xHip, 28, -22], [xLo, 14, -32], [xHi, 36, -13], (draw) => {
-      draw.rod(
-        [
-          [xHip, 29.0, -22.0, 6.0],
-          [xHip, 22.0, -20.5, 5.0],
-          [xHip, 16.0, -23.5, 4.0],
-        ],
-        shadeFur,
-      );
+      draw.sweep([
+          { x: xHip, y: 29.0, z: -22.0, rx: 6.0, ryTop: 6.0, ryBot: 6.0 },
+          { x: xHip, y: 22.0, z: -20.5, rx: 5.0, ryTop: 5.0, ryBot: 5.0 },
+          { x: xHip, y: 16.0, z: -23.5, rx: 4.0, ryTop: 4.0, ryBot: 4.0 },
+        ], shadeFur);
     });
 
     part(`leg_R${side}_lower`, `leg_R${side}_upper`, [xHip, 16, -23], [xLo, 4, -31], [xHi, 20, -16], (draw) => {
-      draw.rod(
-        [
-          [xHip, 17.0, -23.5, 4.0],
-          [xHip, 11.0, -24.5, 3.4],
-          [xHip, 5.5, -23.0, 3.0],
-        ],
-        (x, y, z) => (y <= 10 ? tailScalePaint(x, y, z) : shadeFur(x, y, z)),
-      );
+      draw.sweep([
+          { x: xHip, y: 17.0, z: -23.5, rx: 4.0, ryTop: 4.0, ryBot: 4.0 },
+          { x: xHip, y: 11.0, z: -24.5, rx: 3.4, ryTop: 3.4, ryBot: 3.4 },
+          { x: xHip, y: 5.5, z: -23.0, rx: 3.0, ryTop: 3.0, ryBot: 3.0 },
+        ], (x, y, z) => (y <= 10 ? tailScalePaint(x, y, z) : shadeFur(x, y, z)));
     });
 
     part(`foot_R${side}`, `leg_R${side}_lower`, [xHip, 5, -23], [xLo, 0, -30], [xHi, 8, -11], (draw) => {
@@ -914,13 +899,10 @@ function buildGiantRatEliteRig(id = ASSET_ID, ctx = {}) {
         [0.0, 10.5],
         [2.5, 9.0],
       ]) {
-        draw.rod(
-          [
-            [xHip + tdx * 0.5, 2.2, -19.0, 1.15],
-            [xHip + tdx, 0.5, -23 + tdz, 0.8],
-          ],
-          (x, y, z) => (z >= -23 + tdz - 2.0 ? PAL.plagueAcid : PAL.clawDark),
-        );
+        draw.sweep([
+            { x: xHip + tdx * 0.5, y: 2.2, z: -19.0, rx: 1.15, ryTop: 1.15, ryBot: 1.15 },
+            { x: xHip + tdx, y: 0.5, z: -23 + tdz, rx: 0.8, ryTop: 0.8, ryBot: 0.8 },
+          ], (x, y, z) => (z >= -23 + tdz - 2.0 ? PAL.plagueAcid : PAL.clawDark));
         draw.point(Math.round(xHip + tdx), 0, Math.round(-23 + tdz), PAL.plagueBright);
       }
     });

@@ -1,6 +1,6 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import {
@@ -157,6 +157,30 @@ function _w8aWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c8_rnch_pinecone_red_squirrel';
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
+
+function _w16aLoftTube(pointFn, nodes, shadeFn, opts = {}) {
+  const rxMul = opts.rxMul ?? 1.04;
+  const ryMul = opts.ryMul ?? 1.06;
+  const stations = nodes.map((pt) => {
+    const [x, y, z, r = 1.0] = pt;
+    const rad = Math.max(0.55, r);
+    return { x, y, z, rx: rad * rxMul, ry: rad * ryMul };
+  });
+  const colFn = typeof shadeFn === 'function' ? shadeFn : () => shadeFn;
+  return sweepTransportTube(
+    (x, y, z, col) => pointFn(x, y, z, col),
+    stations,
+    (x, y, z, u, v, t) => colFn(x, y, z, u, v, t),
+    {
+      capStart: opts.capStart ?? true,
+      capEnd: opts.capEnd ?? true,
+      linear: opts.linear ?? false,
+      relief: opts.relief ?? null,
+      maxReliefPad: opts.maxReliefPad ?? 2.0,
+    }
+  );
+}
+
 export const VOXEL_SIZE = 0.007;
 
 const AVAILABLE_ACTIONS = Object.freeze([
@@ -192,7 +216,6 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
 const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'plantigrade',
-  bendSign: 1,
   attackStyle: 'nimble_stab',
   intelligenceTier: 'Low',
   eyeProfile: EYE_PROFILE,
@@ -470,8 +493,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
       point(0, 24, 26, pal.russetMain(0, 24, 26));
       for (const side of [-1, 1]) {
-        rod([[side * 3.8, 28.0, 20.5, 1.7], [side * 4.5, 32.5, 20.0, 1.2]], pal.russetMain);
-        rod([[side * 4.5, 32.0, 20.0, 1.1], [side * 4.8, 35.5, 19.5, 0.7]], pal.russetDeep);
+        _w16aLoftTube(point, [[side * 3.8, 28.0, 20.5, 1.7], [side * 4.5, 32.5, 20.0, 1.2]], pal.russetMain, { rxMul: 1.12, ryMul: 1.16, relief: (u, v, t) => Math.cos(t * 13.0 + u * 2.0) * 0.30 });
+        _w16aLoftTube(point, [[side * 4.5, 32.0, 20.0, 1.1], [side * 4.8, 35.5, 19.5, 0.7]], pal.russetDeep, { rxMul: 1.12, ryMul: 1.16, relief: (u, v, t) => Math.cos(t * 13.0 + u * 2.0) * 0.30 });
         box(point, side * 4, 23, 22, side * 5, 23, 24, pal.creamBelly);
         // Option B Living Eyes at exact original coordinates
         for (const dx of [5, 6, 7]) {
@@ -532,21 +555,21 @@ function _w8aOrig_buildVisual(ctx = {}) {
   // 6. Large Fluffy S-Curved 4-Segment Plumed Squirrel Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
   const tailPlume = (x, y, z) => ((((x + y + z) & 3) === 0) ? pal.russetBright(x, y, z) : pal.russetMain(x, y, z));
 
-  part('tail_0', 'pelvis', [0, 15, -15], [-6, 11, -26], [6, 28, -13], ({ rod }) => {
-    rod([[0, 15, -15, 3.2], [0, 22, -22, 4.2]], tailPlume);
+  part('tail_0', 'pelvis', [0, 15, -15], [-6, 11, -26], [6, 28, -13], ({ point }) => {
+    _w16aLoftTube(point, [[0, 15, -15, 3.2], [0, 22, -22, 4.2]], tailPlume, { rxMul: 1.12, ryMul: 1.16, relief: (u, v, t) => Math.cos(t * 13.0 + u * 2.0) * 0.30 });
   });
 
-  part('tail_1', 'tail_0', [0, 22, -22], [-7, 19, -28], [7, 38, -15], ({ rod }) => {
-    rod([[0, 22, -22, 4.4], [0, 33, -21, 5.2]], tailPlume);
+  part('tail_1', 'tail_0', [0, 22, -22], [-7, 19, -28], [7, 38, -15], ({ point }) => {
+    _w16aLoftTube(point, [[0, 22, -22, 4.4], [0, 33, -21, 5.2]], tailPlume, { rxMul: 1.12, ryMul: 1.16, relief: (u, v, t) => Math.cos(t * 13.0 + u * 2.0) * 0.30 });
   });
 
-  part('tail_2', 'tail_1', [0, 33, -21], [-7, 30, -25], [7, 48, -10], ({ rod }) => {
-    rod([[0, 33, -21, 5.2], [0, 42, -16, 5.4]], pal.russetBright);
+  part('tail_2', 'tail_1', [0, 33, -21], [-7, 30, -25], [7, 48, -10], ({ point }) => {
+    _w16aLoftTube(point, [[0, 33, -21, 5.2], [0, 42, -16, 5.4]], pal.russetBright, { rxMul: 1.12, ryMul: 1.16, relief: (u, v, t) => Math.cos(t * 13.0 + u * 2.0) * 0.30 });
   });
 
-  part('tail_3', 'tail_2', [0, 42, -16], [-7, 39, -29], [7, 54, -12], ({ rod }) => {
+  part('tail_3', 'tail_2', [0, 42, -16], [-7, 39, -29], [7, 54, -12], ({ point }) => {
     // Lush curling russet-orange squirrel plume tip
-    rod([[0, 42, -16, 5.2], [0, 47, -20, 4.6], [0, 48, -26, 2.8]], pal.russetBright);
+    _w16aLoftTube(point, [[0, 42, -16, 5.2], [0, 47, -20, 4.6], [0, 48, -26, 2.8]], pal.russetBright, { rxMul: 1.12, ryMul: 1.16, relief: (u, v, t) => Math.cos(t * 13.0 + u * 2.0) * 0.30 });
   });
 
   // 7. Four Nimble 2-Segment Squirrel Limbs (paws strictly flush at y = 0 on LOD0 & LOD1)
@@ -568,8 +591,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
       leg.hip,
       [hx - 4, ky - 3, Math.min(hz, kz) - 4],
       [hx + 4, hy + 4, Math.max(hz, kz) + 4],
-      ({ rod }) => {
-        rod([[hx, hy, hz, 2.7], [kx, ky, kz, 2.0]], pal.russetMain);
+      ({ point }) => {
+        _w16aLoftTube(point, [[hx, hy, hz, 2.7], [kx, ky, kz, 2.0]], pal.russetMain, { rxMul: 1.12, ryMul: 1.16, relief: (u, v, t) => Math.cos(t * 13.0 + u * 2.0) * 0.30 });
       },
     );
 
@@ -579,8 +602,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
       leg.knee,
       [kx - 4, 0, Math.min(kz, leg.footZ) - 4],
       [kx + 4, ky + 3, Math.max(kz, leg.footZ) + 4],
-      ({ point, rod }) => {
-        rod([[kx, ky, kz, 1.9], [kx, 2.5, leg.footZ, 2.0]], pal.russetBright);
+      ({ point }) => {
+        _w16aLoftTube(point, [[kx, ky, kz, 1.9], [kx, 2.5, leg.footZ, 2.0]], pal.russetBright, { rxMul: 1.12, ryMul: 1.16, relief: (u, v, t) => Math.cos(t * 13.0 + u * 2.0) * 0.30 });
         // Nimble clawed squirrel paw strictly flush at y = 0 and y = 1 (survives LOD1 step=2 at lo[1]=0)
         box(point, kx - 2, 0, leg.footZ - 2, kx + 2, 2, leg.footZ + 2, pal.russetMain);
         for (const cx of [-2, 0, 2]) {

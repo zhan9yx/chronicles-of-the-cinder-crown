@@ -4,7 +4,7 @@ import {
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
@@ -158,6 +158,30 @@ function _w7bWrapAssetEntry(entry) {
 
 export const ASSET_ID = 'c6_mnt_snowfield_white_ermine';
 export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
+
+function _w16aLoftTube(pointFn, nodes, shadeFn, opts = {}) {
+  const rxMul = opts.rxMul ?? 1.04;
+  const ryMul = opts.ryMul ?? 1.06;
+  const stations = nodes.map((pt) => {
+    const [x, y, z, r = 1.0] = pt;
+    const rad = Math.max(0.55, r);
+    return { x, y, z, rx: rad * rxMul, ry: rad * ryMul };
+  });
+  const colFn = typeof shadeFn === 'function' ? shadeFn : () => shadeFn;
+  return sweepTransportTube(
+    (x, y, z, col) => pointFn(x, y, z, col),
+    stations,
+    (x, y, z, u, v, t) => colFn(x, y, z, u, v, t),
+    {
+      capStart: opts.capStart ?? true,
+      capEnd: opts.capEnd ?? true,
+      linear: opts.linear ?? false,
+      relief: opts.relief ?? null,
+      maxReliefPad: opts.maxReliefPad ?? 2.0,
+    }
+  );
+}
+
 export const VOXEL_SIZE = 0.0075;
 
 const AVAILABLE_ACTIONS = Object.freeze([
@@ -209,7 +233,6 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.14,
   recovery: 0.42,
   anatomicalPreset: 'plantigrade',
-  bendSign: 1,
   eyeProfile: EYE_PROFILE,
   intelligenceTier: INTELLIGENCE_TIER,
   attackStyle: ATTACK_STYLE,
@@ -416,7 +439,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
     box(point, -6, 22, 5, 6, 23, 7, pal.harnessLeather);
     box(point, -2, 22, 5, 2, 24, 7, pal.brassClasp);
     // Tiny woven acorn pouch slung on right flank (lore detail)
-    rod([[7.5, 18, 2, 2.2], [8.0, 14, 1, 2.5]], pal.harnessLeather);
+    _w16aLoftTube(point, [[7.5, 18, 2, 2.2], [8.0, 14, 1, 2.5]], pal.harnessLeather, { rxMul: 1.06, ryMul: 1.10, relief: (u, v, t) => Math.sin(t * 10.0) * 0.22 });
     box(point, 6, 17, 0, 10, 19, 4, pal.acornCap);
     box(point, 8, 16, 1, 10, 17, 3, pal.brassClasp);
   });
@@ -519,7 +542,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     }
     // Rounded winter-white ears with rosy pink inner hollows + dark bead eyes
     for (const side of [-1, 1]) {
-      rod([[side * 3.8, 29.5, 34, 1.8], [side * 4.6, 32.5, 34, 1.4]], pal.snowWhite);
+      _w16aLoftTube(point, [[side * 3.8, 29.5, 34, 1.8], [side * 4.6, 32.5, 34, 1.4]], pal.snowWhite, { rxMul: 1.06, ryMul: 1.10, relief: (u, v, t) => Math.sin(t * 10.0) * 0.22 });
       box(point, side * 4, 30, 35, side * 5, 32, 35, pal.nosePink);
       // Option B micro-recessed glossy bead eyes (eye_cornea) + upper eyelid shutter (eyelid_skin) + brow ridge
       for (let z = 38; z <= 40; z++) {
@@ -574,17 +597,17 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   });
 
   // 6. Fluffy 3-Segment Black-Tipped Ermine Tail (tail_0 -> tail_1 -> tail_2)
-  part('tail_0', 'pelvis', [0, 15, -29], [-5, 11, -42], [5, 20, -27], ({ rod }) => {
-    rod([[0, 15, -29, 2.8], [0, 16, -40, 2.7]], pal.snowWhite);
+  part('tail_0', 'pelvis', [0, 15, -29], [-5, 11, -42], [5, 20, -27], ({ point }) => {
+    _w16aLoftTube(point, [[0, 15, -29, 2.8], [0, 16, -40, 2.7]], pal.snowWhite, { rxMul: 1.06, ryMul: 1.10, relief: (u, v, t) => Math.sin(t * 10.0) * 0.22 });
   });
 
-  part('tail_1', 'tail_0', [0, 16, -40], [-5, 12, -52], [5, 23, -38], ({ rod }) => {
-    rod([[0, 16, -40, 2.7], [0, 19, -50, 2.8]], pal.snowWhite);
+  part('tail_1', 'tail_0', [0, 16, -40], [-5, 12, -52], [5, 23, -38], ({ point }) => {
+    _w16aLoftTube(point, [[0, 16, -40, 2.7], [0, 19, -50, 2.8]], pal.snowWhite, { rxMul: 1.06, ryMul: 1.10, relief: (u, v, t) => Math.sin(t * 10.0) * 0.22 });
   });
 
-  part('tail_2', 'tail_1', [0, 19, -50], [-5, 15, -64], [5, 27, -48], ({ rod }) => {
+  part('tail_2', 'tail_1', [0, 19, -50], [-5, 15, -64], [5, 27, -48], ({ point }) => {
     // Iconic jet-black winter ermine tail tip
-    rod([[0, 19, -50, 2.8], [0, 22, -58, 3.0], [0, 23, -62, 2.0]], pal.tailBlack);
+    _w16aLoftTube(point, [[0, 19, -50, 2.8], [0, 22, -58, 3.0], [0, 23, -62, 2.0]], pal.tailBlack, { rxMul: 1.06, ryMul: 1.10, relief: (u, v, t) => Math.sin(t * 10.0) * 0.22 });
   });
 
   // 7. Four Short Agile 2-Segment Mustelid Legs (paws strictly flush at y = 0 on LOD0 & LOD1)
@@ -606,8 +629,8 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       leg.hip,
       [hx - 4, ky - 3, Math.min(hz, kz) - 4],
       [hx + 4, hy + 4, Math.max(hz, kz) + 4],
-      ({ rod }) => {
-        rod([[hx, hy, hz, 2.6], [kx, ky, kz, 2.1]], pal.snowWhite);
+      ({ point }) => {
+        _w16aLoftTube(point, [[hx, hy, hz, 2.6], [kx, ky, kz, 2.1]], pal.snowWhite, { rxMul: 1.06, ryMul: 1.10, relief: (u, v, t) => Math.sin(t * 10.0) * 0.22 });
       },
     );
 
@@ -617,8 +640,8 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       leg.knee,
       [kx - 4, 0, Math.min(kz, leg.footZ) - 4],
       [kx + 4, ky + 3, Math.max(kz, leg.footZ) + 4],
-      ({ point, rod }) => {
-        rod([[kx, ky, kz, 2.0], [kx, 2.5, leg.footZ, 2.1]], pal.snowWhite);
+      ({ point }) => {
+        _w16aLoftTube(point, [[kx, ky, kz, 2.0], [kx, 2.5, leg.footZ, 2.1]], pal.snowWhite, { rxMul: 1.06, ryMul: 1.10, relief: (u, v, t) => Math.sin(t * 10.0) * 0.22 });
         // Fluffy little white paw strictly flush at y = 0 and y = 1 (survives LOD1 step=2 at lo[1]=0)
         box(point, kx - 2, 0, leg.footZ - 2, kx + 2, 2, leg.footZ + 2, pal.snowWhite);
         box(point, kx - 1, 0, leg.footZ - 1, kx + 1, 1, leg.footZ + 1, pal.pawPink);

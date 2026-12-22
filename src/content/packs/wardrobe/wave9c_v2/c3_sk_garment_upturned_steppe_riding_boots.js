@@ -109,12 +109,21 @@ export function build(options = {}) {
       for (let y = liftY + 1; y <= maxY; y += 1) {
         for (let x = Math.floor(cx - halfW); x <= Math.ceil(cx + halfW); x += 1) {
           const dx = Math.abs(x - cx);
-          if (dx < halfW - 1.5 && y < maxY - 1 && z < 30) continue;
+          // Wave-17C P0 Fix: keep rear heel wall (z = 7..9) solidly closed on both boots
+          if (dx < halfW - 1.5 && y < maxY - 1 && z > 9 && z < 30) continue;
           stamp(x, y, z, f > 0.76 ? cGold(x, y, z) : cHide(x, y, z), f > 0.76 ? 3 : 1);
         }
       }
     }
 
+    // Wave-17C P0 Fix: seal rear heel-to-shaft transition wall (zero pinhole gap)
+    for (let y = 2; y <= 14; y += 1) {
+      for (let z = 7; z <= 9; z += 1) {
+        for (let x = Math.floor(cx - 3.6); x <= Math.ceil(cx + 3.6); x += 1) {
+          stamp(x, y, z, y <= 3 ? cSole(x, y, z) : cHide(x, y, z), 1);
+        }
+      }
+    }
     // Curved calf shaft with contrasting embroidered red/gold Steppe collar cuff
     for (let y = 11; y <= 33; y += 1) {
       const u = (y - 11) / 22;

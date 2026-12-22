@@ -377,20 +377,49 @@ const _WAVE15B_V2_OVERRIDES = Object.freeze({
   c11_wda_hum_winter_thick_scarf: _w15bMod0,
 });
 
-export const CIVILIAN_WARDROBE_A_ENTRIES = applyWave15bGarments(
-  applyWave11cGarments(
-    applyWave10cV2Entries(
-      applyWave9cV2Entries(
-        Object.freeze(
-          ALL_36_SPECS.map((spec) => createCivilianGarmentEntry(spec))
+import { applyWave17aGarments } from '../wave17a_v2/wire.js';
+import * as _w17aMod0 from '../wave17a_v2/c11_wda_dwf_brewer_cask_kilt.js';
+import * as _w17aMod1 from '../wave17a_v2/c11_wda_dwf_mason_dustproof_coat.js';
+import * as _w17aMod2 from '../wave17a_v2/c11_wda_dwf_miner_buckle_jacket.js';
+import * as _w17aMod3 from '../wave17a_v2/c11_wda_elf_teahouse_pleat_skirt.js';
+import * as _w17aMod4 from '../wave17a_v2/c11_wda_gnm_goggle_leather_aviator.js';
+import * as _w17aMod5 from '../wave17a_v2/c11_wda_hlf_checkered_overalls.js';
+import * as _w17aMod6 from '../wave17a_v2/c11_wda_hlf_gardener_straw_hat.js';
+import * as _w17aMod7 from '../wave17a_v2/c11_wda_hlf_orchard_floral_apron.js';
+import * as _w17aMod8 from '../wave17a_v2/c11_wda_horc_ironthorn_wind_hood.js';
+import * as _w17aMod9 from '../wave17a_v2/c11_wda_horc_porter_wide_girdle.js';
+import * as _w17aMod10 from '../wave17a_v2/c11_wda_horc_snowfield_puttee_pants.js';
+const _WAVE17A_V2_OVERRIDES = Object.freeze({
+  c11_wda_dwf_brewer_cask_kilt: _w17aMod0,
+  c11_wda_dwf_mason_dustproof_coat: _w17aMod1,
+  c11_wda_dwf_miner_buckle_jacket: _w17aMod2,
+  c11_wda_elf_teahouse_pleat_skirt: _w17aMod3,
+  c11_wda_gnm_goggle_leather_aviator: _w17aMod4,
+  c11_wda_hlf_checkered_overalls: _w17aMod5,
+  c11_wda_hlf_gardener_straw_hat: _w17aMod6,
+  c11_wda_hlf_orchard_floral_apron: _w17aMod7,
+  c11_wda_horc_ironthorn_wind_hood: _w17aMod8,
+  c11_wda_horc_porter_wide_girdle: _w17aMod9,
+  c11_wda_horc_snowfield_puttee_pants: _w17aMod10,
+});
+
+export const CIVILIAN_WARDROBE_A_ENTRIES = applyWave17aGarments(
+  applyWave15bGarments(
+    applyWave11cGarments(
+      applyWave10cV2Entries(
+        applyWave9cV2Entries(
+          Object.freeze(
+            ALL_36_SPECS.map((spec) => createCivilianGarmentEntry(spec))
+          ),
+          _WAVE9C_V2_OVERRIDES
         ),
-        _WAVE9C_V2_OVERRIDES
+        _WAVE10C_V2_OVERRIDES
       ),
-      _WAVE10C_V2_OVERRIDES
+      _WAVE11C_V2_OVERRIDES
     ),
-    _WAVE11C_V2_OVERRIDES
+    _WAVE15B_V2_OVERRIDES
   ),
-  _WAVE15B_V2_OVERRIDES
+  _WAVE17A_V2_OVERRIDES
 );
 
 export { CIV_SHARED_MATERIAL_KEYS, parseDyeHex };
