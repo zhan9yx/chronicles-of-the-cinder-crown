@@ -35,8 +35,13 @@ const MOTION_FIT_PRESETS = new Set([
   'canid',
   'heavy',
   'plantigrade',
+  'arachnid',
+  'amphibian',
   'humanoid',
+  'avian',
+  'digitigrade_biped',
   'gel',
+  'aquatic',
 ]);
 const RIG_TO_LOCOMOTOR = Object.freeze({
   winged_drake: 'avian_winged',

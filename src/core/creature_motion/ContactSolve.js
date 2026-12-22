@@ -91,10 +91,17 @@ export function poseWorldByBone(input) {
 }
 
 function resolveExplicitBendSign(c, fit) {
+  const preset = fit?.preset ?? '';
+  if (preset === 'arachnid') return 1;
   if (c.bendSign === -1 || c.bendSign === 1) return c.bendSign;
-  if (typeof fit?.bendSign === 'number' && (fit.bendSign === -1 || fit.bendSign === 1)) return fit.bendSign;
   const byId = fit?.bendSign && typeof fit.bendSign === 'object' ? fit.bendSign[c.id] : undefined;
   if (byId === -1 || byId === 1) return byId;
+  if (typeof fit?.bendSign === 'number' && (fit.bendSign === -1 || fit.bendSign === 1)) {
+    const isQuad = c.id === 'FL' || c.id === 'FR' || c.id === 'BL' || c.id === 'BR';
+    if ((preset === 'avian' || preset === 'digitigrade_biped') && fit.bendSign > 0) return -1;
+    if (isQuad) return null;
+    return fit.bendSign;
+  }
   return null;
 }
 
@@ -121,15 +128,20 @@ function lowerToReach(frame,legs) {
   if (!frame.main) return;
   const down=new Vector3();
   let correction=0;
-  for (const {chain,lengths,restLen,goal,normal,weight} of legs) {
+  for (const {chain,lengths,restLen,goal,normal,weight,preset} of legs) {
+    // Arched arachnid/insect limbs scuttle horizontally via yaw + upward roll; never slam pelvis underground.
+    if (preset==='arachnid') continue;
     const fullReach=lengths.reduce((a,b)=>a+b,0);
-    const reach=(lengths.length===2 && restLen>eps && restLen<fullReach) ? restLen : fullReach;
+    const reach=(lengths.length===2 && restLen>eps && restLen<fullReach)
+      ? (preset==='heavy' ? Math.max(restLen,fullReach*0.965) : restLen)
+      : fullReach;
     const offset=chain[0].at.clone().sub(goal);
     const height=offset.dot(normal);
     if (height<=0 || offset.lengthSq()<=reach*reach) continue;
     const lateralSq=Math.max(0,offset.lengthSq()-height*height);
     // Do not drag the body towards an unreachable ledge or move the actor.
-    const drop=Math.min(reach*.2,height-Math.sqrt(Math.max(0,reach*reach-lateralSq)))*weight;
+    const maxDrop = preset==='heavy' ? Math.min(reach*0.06, 0.06) : reach*0.2;
+    const drop=Math.min(maxDrop,height-Math.sqrt(Math.max(0,reach*reach-lateralSq)))*weight;
     if (drop>correction) {
       correction=drop;
       down.copy(normal).multiplyScalar(-drop);
@@ -148,7 +160,7 @@ function resolveCanonicalBendSign({chain,links,id,bendSign,preset}) {
   if (bendSign===-1 || bendSign===1) return bendSign;
   if (preset==='avian' || preset==='digitigrade_biped') return -1;
   if (preset==='humanoid') return 1;
-  if (typeof id==='string') {
+  if (preset!=='amphibian' && typeof id==='string') {
     if (id==='FL' || id==='FR' || id.startsWith('F')) return 1;
     if (id==='BL' || id==='BR' || id.startsWith('B')) return -1;
   }
@@ -161,11 +173,12 @@ function resolveCanonicalBendSign({chain,links,id,bendSign,preset}) {
 }
 
 function isLockedAnatomicalPole({bendSign,preset,id}) {
+  if (preset==='amphibian') return false;
   if (bendSign===-1 || bendSign===1) return true;
   if (preset==='avian' || preset==='digitigrade_biped' || preset==='humanoid') return true;
   if (preset==='ungulate' || preset==='equine' || preset==='ruminant' ||
       preset==='canid' || preset==='canid_felid' || preset==='swine_bear' ||
-      preset==='heavy' || preset==='plantigrade') return true;
+      preset==='heavy' || preset==='plantigrade' || preset==='arachnid') return true;
   if (typeof id==='string' && (id==='FL' || id==='FR' || id==='BL' || id==='BR')) return true;
   return false;
 }
@@ -187,7 +200,7 @@ function positions(leg,sign) {
   if (d>eps) axis.divideScalar(d);
   else axis.set(0,-1,0).applyQuaternion(chain[0].parent.q);
   if (lengths.length<=1) return [start,goal];
-  const archedUp=leg.links.length===2 && leg.links[0].y>0.05;
+  const archedUp=leg.preset==='arachnid' || (leg.links.length===2 && leg.links[0].y>0.05 && Math.abs(leg.links[0].x)>0.05);
   const pole=poleVector(chain,axis,sign,archedUp);
   if (lengths.length===2) {
     const [a,b]=lengths;
@@ -275,11 +288,12 @@ function tryPole(frame,leg,sign,base) {
         hingeClamped=true;
       }
       if (i===1 && links.length===2) {
-        const archedUp=links[0].y>0.05;
+        const archedUp=leg.preset==='arachnid' || (links[0].y>0.05 && Math.abs(links[0].x)>0.05);
         const a0=n.angles[0];
+        const limitBlocksSign=(sign>0 && n.limits.rx[1]<=0) || (sign<0 && n.limits.rx[0]>=0);
         if (archedUp && a0<0) {
           frame.set(n,0,n.angles[1],n.angles[2]);
-        } else if (leg.weight<0.5 && ((sign>0 && a0<0) || (sign<0 && a0>0))) {
+        } else if (!archedUp && (!limitBlocksSign || leg.weight<0.5) && (isLockedAnatomicalPole(leg) || leg.weight<0.5) && ((sign>0 && a0<0) || (sign<0 && a0>0))) {
           frame.set(n,0,n.angles[1],n.angles[2]);
         }
       }
@@ -305,11 +319,24 @@ function blendChain(frame,chain,before,weight) {
 }
 
 function solveLeg(frame,leg) {
-  const {chain,lengths,weight,bendSign,preset}=leg;
+  const {chain,lengths,weight,links,preset}=leg;
+  // Laterally splayed arched arachnid/insect limbs already keep y>=0 via horizontal yaw + upward roll;
+  // running sagittal 2D IK on them snaps coxae/tibiae downward through the ground plane.
+  if (preset==='arachnid' && links.length>=2 && Math.abs(links[0].x)>0.04) {
+    if (chain[1] && chain[1].angles[0]<0) {
+      frame.set(chain[1],0,chain[1].angles[1],chain[1].angles[2]);
+    }
+    return;
+  }
   if (lengths.length<=1) {
     const before=weight<1 ? chain.map(n=>n.angles.slice()) : null;
     tryPole(frame,leg,1,null);
     if (before) blendChain(frame,chain,before,weight);
+    return;
+  }
+  const initPadErr=padDistance(leg);
+  const atZeroPose=chain.every(n=>Math.abs(n.angles[0])<1e-4 && Math.abs(n.angles[1])<1e-4 && Math.abs(n.angles[2])<1e-4);
+  if (atZeroPose && initPadErr<=1e-4) {
     return;
   }
   // Evaluate the canonical anatomical primary pole first. Never flip to -primary
@@ -329,7 +356,9 @@ function solveLeg(frame,leg) {
     const firstState=snapshot(frame,chain);
     restore(frame,chain,base);
     const second=tryPole(frame,leg,-primary,base);
-    if (!isBetter(second,first,distTol)) restore(frame,chain,firstState);
+    if (!isBetter(second,first,distTol)) {
+      restore(frame,chain,firstState);
+    }
   }
   if (weight<1) blendChain(frame,chain,base.map(s=>s.angles),weight);
 }

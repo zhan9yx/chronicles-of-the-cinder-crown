@@ -729,10 +729,24 @@ export const THRESHOLDS = Object.freeze({
   flyFlapMinRangeDeg: 25.0,
   attackMaxLungeLengthFrac: 1.25,
   attackMinSinkHeightFrac: -0.20,
+  attackGroundedMaxLiftHeightFrac: 0.20,
+  attackGroundedMaxPelvisPitchDeg: 42.0,
+  walkMaxRootSinkHeightFrac: -0.20,
+  walkMaxRootFloatHeightFrac: 0.22,
   attackChargeMinLegRangeDeg: 15.0,
   attackTemplateMaxCosine: 0.90,
   ogreToGoblinMinWindupRatio: 1.45,
 });
+
+const EXCLUDED_NON_LOCOMOTION_PACKS = new Set([
+  'pack_c7_race_facial_expressions',
+]);
+const GROUNDED_MELEE_ATTACK_STYLES = new Set([
+  'club_overhead',
+  'shield_bash',
+  'nimble_stab',
+  'spider_fang_stab',
+]);
 
 export const BENCHMARK_SAMPLE_IDS = Object.freeze([
   'c2_fauna_northern_grey_wolf',
@@ -977,10 +991,20 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
     );
   }
 
-  // Rule 2a & 2c: Walk / Run knee whiplash inversion + elbow backward bend
+  // Rule 2a & 2c: Walk / Run knee whiplash inversion + elbow backward bend + walk y=0 sink/float bounds
   const walkFrames = opts.walkFrames ?? 61;
   const walkKneeSigns = new Map();
   let maxElbowBackwardDeg = -Infinity;
+  let minWalkRootDyFrac = 0;
+  let maxWalkRootDyFrac = 0;
+  const isGroundedLocomotor =
+    mainJoint &&
+    legJoints.length > 0 &&
+    archetype !== 'floating_ethereal' &&
+    archetype !== 'slime_elemental' &&
+    archetype !== 'aquatic' &&
+    archetype !== 'serpentine' &&
+    archetype !== 'serpentine_aquatic';
   for (const clip of ['walk', 'run']) {
     for (let f = 0; f < walkFrames; f += 1) {
       handle.animate(f * SAMPLE_DT, clip, { distance: 5 });
@@ -988,6 +1012,11 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
         maxElbowBackwardDeg = Math.max(maxElbowBackwardDeg, a.rotation.x * RAD2DEG);
       }
       if (clip === 'walk') {
+        if (isGroundedLocomotor) {
+          const dyFrac = (mainJoint.position.y - mainJoint.pivotLocal.y) / heightM;
+          if (dyFrac < minWalkRootDyFrac) minWalkRootDyFrac = dyFrac;
+          if (dyFrac > maxWalkRootDyFrac) maxWalkRootDyFrac = dyFrac;
+        }
         for (const l of legLowers) {
           const deg = l.rotation.x * RAD2DEG;
           if (Math.abs(deg) > 2.5) {
@@ -1005,6 +1034,22 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
       `Walk cycle inverted knee bend polarity on ${kneeInversionCount} lower-leg joint(s)`,
       kneeInversionCount,
       0
+    );
+  }
+  if (isGroundedLocomotor && minWalkRootDyFrac < THRESHOLDS.walkMaxRootSinkHeightFrac) {
+    pushIssue(
+      'walk_root_ground_sink',
+      `Walk pelvis/main sank ${round2(minWalkRootDyFrac * 100)}% of body height below ${THRESHOLDS.walkMaxRootSinkHeightFrac * 100}% H`,
+      round3(minWalkRootDyFrac),
+      THRESHOLDS.walkMaxRootSinkHeightFrac
+    );
+  }
+  if (isGroundedLocomotor && !isAvian && preset !== 'amphibian' && maxWalkRootDyFrac > THRESHOLDS.walkMaxRootFloatHeightFrac) {
+    pushIssue(
+      'walk_root_ground_float',
+      `Walk pelvis/main floated +${round2(maxWalkRootDyFrac * 100)}% of body height above +${THRESHOLDS.walkMaxRootFloatHeightFrac * 100}% H`,
+      round3(maxWalkRootDyFrac),
+      THRESHOLDS.walkMaxRootFloatHeightFrac
     );
   }
   if (armLowers.length > 0 && maxElbowBackwardDeg > THRESHOLDS.elbowBackwardBendDeg) {
@@ -1088,9 +1133,18 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
   if (available.has('attack_bite')) attackClips.push('attack_bite');
 
   let minAttackDropFrac = 0;
+  let maxAttackLiftFrac = 0;
+  let maxAttackPelvisPitchDeg = 0;
   let maxAttackLungeFrac = 0;
   let attackChargeLegRangeDeg = null;
   const attackSignature = [];
+  const attackStyle = String(handle.motionProfile?.attackStyle || '');
+  const hasSeparateUpperTorso = torsoJoints.some((j) => j !== mainJoint && /^(?:torso|chest)$/.test(j.name));
+  const checkGroundedMeleeCollapse =
+    isGroundedLocomotor &&
+    preset !== 'gel' &&
+    preset !== 'aquatic' &&
+    GROUNDED_MELEE_ATTACK_STYLES.has(attackStyle);
 
   for (const clip of attackClips) {
     let chgMin = Infinity;
@@ -1103,6 +1157,11 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
         const dy = mainJoint.position.y - mainJoint.pivotLocal.y;
         const dz = mainJoint.position.z - mainJoint.pivotLocal.z;
         minAttackDropFrac = Math.min(minAttackDropFrac, dy / heightM);
+        if (clip === 'attack') {
+          maxAttackLiftFrac = Math.max(maxAttackLiftFrac, dy / heightM);
+          const pitchDeg = Math.abs((mainJoint.rotation?.x || 0) * RAD2DEG);
+          if (pitchDeg > maxAttackPelvisPitchDeg) maxAttackPelvisPitchDeg = pitchDeg;
+        }
         maxAttackLungeFrac = Math.max(maxAttackLungeFrac, Math.abs(dz) / lungeRefM);
       }
       if (clip === 'attack_charge') {
@@ -1147,6 +1206,22 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
       THRESHOLDS.attackMinSinkHeightFrac
     );
   }
+  if (checkGroundedMeleeCollapse && maxAttackLiftFrac > THRESHOLDS.attackGroundedMaxLiftHeightFrac) {
+    pushIssue(
+      'attack_grounded_collapse',
+      `Grounded melee attack (${attackStyle}) lifted pelvis +${round2(maxAttackLiftFrac * 100)}% H above +${THRESHOLDS.attackGroundedMaxLiftHeightFrac * 100}% H`,
+      round3(maxAttackLiftFrac),
+      THRESHOLDS.attackGroundedMaxLiftHeightFrac
+    );
+  }
+  if (checkGroundedMeleeCollapse && hasSeparateUpperTorso && maxAttackPelvisPitchDeg > THRESHOLDS.attackGroundedMaxPelvisPitchDeg) {
+    pushIssue(
+      'attack_grounded_collapse',
+      `Grounded melee attack (${attackStyle}) pitched pelvis ${round2(maxAttackPelvisPitchDeg)} deg above ${THRESHOLDS.attackGroundedMaxPelvisPitchDeg} deg`,
+      round2(maxAttackPelvisPitchDeg),
+      THRESHOLDS.attackGroundedMaxPelvisPitchDeg
+    );
+  }
   if (maxAttackLungeFrac > THRESHOLDS.attackMaxLungeLengthFrac) {
     pushIssue(
       'attack_scale_overflow',
@@ -1175,7 +1250,11 @@ export function evaluateCreatureHandle(entryId, handle, opts = {}) {
       preenHeadNeckDiffDeg,
       idleWingWristMaxAbsDeg: wingWrists.length ? round2(idleWingWristMaxAbsDeg) : null,
       flyFlapRangeDeg,
+      minWalkRootDyFrac: round3(minWalkRootDyFrac),
+      maxWalkRootDyFrac: round3(maxWalkRootDyFrac),
       minAttackDropFrac: round3(minAttackDropFrac),
+      maxAttackLiftFrac: round3(maxAttackLiftFrac),
+      maxAttackPelvisPitchDeg: round2(maxAttackPelvisPitchDeg),
       maxAttackLungeFrac: round3(maxAttackLungeFrac),
       attackChargeLegRangeDeg,
     },
@@ -1832,9 +1911,14 @@ export async function auditCatalogEntries(entryIds, lodLevel, includeParity = tr
   const byId = await loadEnabledCatalogMap();
   const targetEntries = [];
   const missingIds = [];
+  let excludedNonLocomotionCount = 0;
 
   if (entryIds === 'ALL') {
     for (const entry of byId.values()) {
+      if (EXCLUDED_NON_LOCOMOTION_PACKS.has(entry.packId)) {
+        excludedNonLocomotionCount += 1;
+        continue;
+      }
       if (CREATURE_BASE_CLASSES.has(entry.baseClass) && typeof entry.buildVisual === 'function') {
         targetEntries.push(entry);
       }
@@ -1850,11 +1934,13 @@ export async function auditCatalogEntries(entryIds, lodLevel, includeParity = tr
 
   const results = [];
   const buildErrors = [];
+  let skippedNonArticulatedCount = 0;
   for (const entry of targetEntries) {
     let handle = null;
     try {
       handle = entry.buildVisual({ lodLevel, instanceId: `motion_gate_${entry.id}` });
       if (!handle || !handle.joints || typeof handle.animate !== 'function' || handle.archetype === 'wagon') {
+        skippedNonArticulatedCount += 1;
         continue;
       }
       results.push(evaluateCreatureHandle(entry.id, handle));
@@ -1901,6 +1987,8 @@ export async function auditCatalogEntries(entryIds, lodLevel, includeParity = tr
     ok,
     lodLevel,
     evaluatedCount: results.length,
+    excludedNonLocomotionCount,
+    skippedNonArticulatedCount,
     cleanCount,
     failingCount,
     missingIds,

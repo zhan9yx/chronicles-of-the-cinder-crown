@@ -587,18 +587,53 @@ function inferStructuredTopology(program, { topology, speciesId, handle, subject
 
   // Check assetId tokens (pure ASCII structural IDs, NEVER Chinese display names)
   const idJoined = idCandidates.join(' ').toLowerCase();
+  const cladeToken = String(
+    entry?.speciesTaxonomy?.clade ??
+      handle?.speciesTaxonomy?.clade ??
+      handle?.motionProfile?.clade ??
+      '',
+  )
+    .trim()
+    .toLowerCase();
+
+  // Check aquatic / amphibian / arachnid / winged_drake BEFORE generic gel/heavy/avian/humanoid presets!
+  if (
+    archetype === 'aquatic' ||
+    archetype === 'serpentine_aquatic' ||
+    preset === 'aquatic' ||
+    preset === 'amphibian' ||
+    cladeToken === 'aquatic_swimmer' ||
+    cladeToken === 'amphibian_frog' ||
+    /(?:trout|salmon|carp|bass|pike|perch|catfish|koi|eel|shark|whale|dolphin|tuna|cod|herring|minnow|goldfish|piranha|barracuda|seahorse|jellyfish|squid|octopus|nautilus|lobster|fish|frog|toad|newt|salamander|axolotl|tadpole)/.test(idJoined)
+  ) {
+    return 'aquatic';
+  }
+  if (
+    archetype === 'crustacean_arachnid' ||
+    archetype === 'arachnid' ||
+    preset === 'arachnid' ||
+    cladeToken === 'arachnid_insect' ||
+    /(?:spider|arachnid|tarantula|weaver|scorpion|scorpking|crab|mantis|beetle|scarab|centipede|millipede|wasp|hornet|scythebug|insect|locust|cricket|cicada|firefly|butterfly|moth)|(?:^|_)(?:ant|bee|bug)(?:_|$)/.test(idJoined)
+  ) {
+    return 'arachnid';
+  }
+  if (
+    archetype === 'winged_drake' ||
+    archetype === 'dragon' ||
+    cladeToken === 'dragon' ||
+    /(?:dragon|drake|wyvern|wyrm|icedrake|firedrake|stormdrake)/.test(idJoined)
+  ) {
+    return 'winged_drake';
+  }
   if (archetype === 'avian' || archetype === 'avian_winged' || preset === 'avian') return 'avian';
-  if (archetype === 'winged_drake' || archetype === 'dragon') return 'winged_drake';
   if (archetype === 'serpentine') return 'serpentine';
-  if (archetype === 'aquatic') return 'aquatic';
-  if (archetype === 'crustacean_arachnid' || archetype === 'arachnid') return 'arachnid';
   if (archetype === 'slime_elemental' || archetype === 'floating_ethereal' || preset === 'gel') return 'slime_amorphous';
 
-  if (archetype === 'quadruped' || preset === 'ungulate' || preset === 'canid' || preset === 'heavy') {
+  if (archetype === 'quadruped' || preset === 'ungulate' || preset === 'canid' || preset === 'heavy' || preset === 'plantigrade') {
     if (/(?:horse|stallion|mare|pony|colt|foal|donkey|mule|zebra|pegasus|unicorn|equine|mount_saddle)/.test(idJoined)) {
       return 'equine';
     }
-    if (/(?:wolf|dog|hound|fox|cat|feline|lion|tiger|panther|leopard|lynx|canid)/.test(idJoined)) {
+    if (/(?:wolf|dog|hound|fox|husky|coyote|jackal|hyena|warg|feline|tabby|kitten|lion|tiger|panther|leopard|lynx|bobcat|wildcat|catfolk|canid|squirrel|hare|rabbit|bunny|mouse|rat|ferret|weasel|otter|marmot|chipmunk)|(?:^|_)cat(?:_|$)/.test(idJoined)) {
       return 'canid_felid';
     }
     if (/(?:bear|boar|pig|hog|swine|hippo|badger)/.test(idJoined)) {
@@ -820,42 +855,38 @@ export function extractRigFromShowcaseTarget(rootGroup, handle = null, subject =
     };
   }
 
-  // Canonicalize lower/end limb segment offsets along -Y for exact Law-of-Cosines 2-bone Soft-IK
-  // parity in Stage 6 (live scene-graph node `target.restPos` remains 100% untouched!).
-  const ikAlignedBones = canonicalBones.map((b) => {
-    if (!limbChildBones.has(b.name)) return b;
-    const off = b.bindLocalOffsetM;
-    const len = vec3Len(off);
-    if (len > 1e-4 && off[1] < 0) {
-      return { ...b, bindLocalOffsetM: [0, -len, 0] };
-    }
-    return b;
-  });
-
-  const rigInput = {
+  // Preserve TRUE bindLocalOffsetM (never flatten pre-bent hind hocks/stifles to [0, -len, 0]!).
+  // Stage 6 Soft-IK accounts for sculpted rest bend angles directly so pre-bent limbs are never
+  // double-folded and proximal hip sockets never tear open.
+  const preRigInput = {
     rigId: String(handle?.assetId ?? handle?.id ?? subject?.entry?.id ?? speciesId ?? 'showcase_rig_v2'),
     topology,
-    bones: ikAlignedBones,
+    bones: canonicalBones,
     ...(canonicalMotionFit ? { motionFit: canonicalMotionFit } : {}),
     ...(Array.isArray(handle?.sockets) ? { sockets: handle.sockets } : {}),
     ...(Array.isArray(handle?.anchors) ? { anchors: handle.anchors } : {}),
   };
 
-  const bindPose = compileRigBindPose(rigInput, program);
+  const preBindPose = compileRigBindPose(preRigInput, program);
 
-  // Measure chain rest lengths & ground sole offsets from immutable bind FK
-  const bindFk = computeForwardKinematics(bindPose);
+  // Measure real rig geometry from immutable bind FK + live mesh vertices/bounds so V2 gait
+  // and rest postures adapt accurately to every creature's true height, belly keel, and rest bends!
+  const bindFk = computeForwardKinematics(preBindPose);
   const chainMetrics = new Map();
   let minBindFootY = Infinity;
-  for (const chain of bindPose.limbChains) {
-    const upperIdx = bindPose.boneIndex[chain.bones[0]];
-    const lowerIdx = bindPose.boneIndex[chain.bones[1]];
+  let sumHipY = 0;
+  let hipCount = 0;
+  let sumLegLen = 0;
+  const restBendRadByChain = Object.create(null);
+  for (const chain of preBindPose.limbChains) {
+    const upperIdx = preBindPose.boneIndex[chain.bones[0]];
+    const lowerIdx = preBindPose.boneIndex[chain.bones[1]];
     const endBoneName = chain.bones[2] ?? chain.bones[1];
-    const endIdx = bindPose.boneIndex[endBoneName];
+    const endIdx = preBindPose.boneIndex[endBoneName];
     if (upperIdx == null || lowerIdx == null) continue;
-    const upper = bindPose.bones[upperIdx];
-    const lower = bindPose.bones[lowerIdx];
-    const end = endIdx != null ? bindPose.bones[endIdx] : null;
+    const upper = preBindPose.bones[upperIdx];
+    const lower = preBindPose.bones[lowerIdx];
+    const end = endIdx != null ? preBindPose.bones[endIdx] : null;
     const l1 = Math.max(0.02, vec3Len(lower.bindLocalOffsetM));
     const l2 = Math.max(0.02, end && end !== lower ? vec3Len(end.bindLocalOffsetM) : vec3Len(chain.soleLocalOffsetM));
     const totalLen = l1 + l2;
@@ -863,6 +894,22 @@ export function extractRigFromShowcaseTarget(rootGroup, handle = null, subject =
     const endBind = bindFk.worldPos[endBoneName] ?? [hipBind[0], 0, hipBind[2]];
     const soleWorld = vec3Add(endBind, quatRotateVec3(bindFk.worldRot[endBoneName] ?? QUAT_IDENTITY, chain.soleLocalOffsetM));
     if (soleWorld[1] < minBindFootY) minBindFootY = soleWorld[1];
+    sumHipY += hipBind[1];
+    sumLegLen += Math.max(0.05, hipBind[1]);
+    hipCount += 1;
+
+    // Measure sculpted rest hinge angle in YZ sagittal plane
+    const uVec = lower.bindLocalOffsetM;
+    const lVec = end && end !== lower ? end.bindLocalOffsetM : chain.soleLocalOffsetM;
+    if (vec3Len(uVec) > 1e-4 && vec3Len(lVec) > 1e-4) {
+      const thU = Math.atan2(-uVec[2], -uVec[1]);
+      const thL = Math.atan2(-lVec[2], -lVec[1]);
+      let rb = thL - thU;
+      while (rb > Math.PI) rb -= 2 * Math.PI;
+      while (rb < -Math.PI) rb += 2 * Math.PI;
+      if (Number.isFinite(rb)) restBendRadByChain[chain.id] = rb;
+    }
+
     chainMetrics.set(chain.id, {
       chain,
       upperName: upper.name,
@@ -880,6 +927,58 @@ export function extractRigFromShowcaseTarget(rootGroup, handle = null, subject =
       foreAftOffsetZ: hipBind[2],
     });
   }
+
+  // Measure actual torso/belly keel lowest Y and overall body bounds in bind pose
+  let measuredBodyMinY = Number.isFinite(handle?.bounds?.min?.y) ? handle.bounds.min.y : 0;
+  let measuredBodyMaxY = Number.isFinite(handle?.bounds?.max?.y) ? handle.bounds.max.y : null;
+  let measuredBellyMinY = Infinity;
+  let measuredBellyHalfW = null;
+  for (const [rawName, target] of targetsByRawName.entries()) {
+    if (!/^(torso|chest|pelvis|abdomen|body)$/i.test(rawName)) continue;
+    const wPos = bindFk.worldPos[target.canonicalName];
+    const node = target.sceneNode;
+    const bufs = Array.isArray(node?.buffers) ? node.buffers : null;
+    if (wPos && bufs) {
+      let localMinY = Infinity, localMinX = Infinity, localMaxX = -Infinity;
+      for (const buf of bufs) {
+        const pa = buf?.positions;
+        if (!pa || pa.length < 3) continue;
+        for (let i = 0; i < pa.length; i += 3) {
+          if (pa[i] < localMinX) localMinX = pa[i];
+          if (pa[i] > localMaxX) localMaxX = pa[i];
+          if (pa[i + 1] < localMinY) localMinY = pa[i + 1];
+        }
+      }
+      if (Number.isFinite(localMinY)) {
+        const wy = wPos[1] + localMinY;
+        if (wy < measuredBellyMinY) measuredBellyMinY = wy;
+      }
+      if (Number.isFinite(localMinX) && Number.isFinite(localMaxX)) {
+        const hw = (localMaxX - localMinX) * 0.5;
+        if (hw > 0.01 && (measuredBellyHalfW == null || hw > measuredBellyHalfW)) {
+          measuredBellyHalfW = hw;
+        }
+      }
+    }
+  }
+  const avgHipY = hipCount > 0 ? sumHipY / hipCount : null;
+  const avgLegLen = hipCount > 0 ? sumLegLen / hipCount : null;
+  const bodyHeightM = measuredBodyMaxY != null ? Math.max(0.12, measuredBodyMaxY - measuredBodyMinY) : (avgHipY ? avgHipY * 1.9 : null);
+  const bellyKeelRestYM = Number.isFinite(measuredBellyMinY)
+    ? Math.max(0.02, measuredBellyMinY - measuredBodyMinY)
+    : avgHipY != null
+      ? Math.max(0.04, avgHipY * 0.62)
+      : null;
+  const rigMetrics = {
+    ...(bodyHeightM != null ? { bodyHeightM } : {}),
+    ...(avgLegLen != null ? { legLengthM: avgLegLen } : {}),
+    ...(avgHipY != null ? { hipHeightM: avgHipY } : {}),
+    ...(bellyKeelRestYM != null ? { bellyKeelRestYM } : {}),
+    ...(measuredBellyHalfW != null ? { bellyHalfWidthM: measuredBellyHalfW } : {}),
+    restBendRadByChain: Object.freeze(restBendRadByChain),
+  };
+
+  const bindPose = compileRigBindPose({ ...preRigInput, rigMetrics }, program);
 
   return {
     topology,
@@ -1963,10 +2062,13 @@ export class MotionStageV2 {
       const geomHorizSpan = Math.sqrt(
         Math.max(0.0025, safeReachR * safeReachR - Math.pow(Math.min(effectiveVertWithDrop, safeReachR * 0.92), 2)),
       );
-      // Respect biomechanical flat-sole breakover angle (~29 deg, strictly inside ankle ROM [-0.85, 1.35])
-      const maxHorizSpan = Math.min(geomHorizSpan, effectiveVertWithDrop * 0.55);
+      // Respect biomechanical flat-sole breakover angle and hip-socket integrity: keep
+      // stance reach conservative so front knees never hyper-jut forward ('<') and hind
+      // thighs never splay backward tearing open hip sockets.
+      const isQuadFore = cid === 'FL' || cid === 'FR';
+      const maxHorizSpan = Math.min(geomHorizSpan, effectiveVertWithDrop * (isQuadFore ? 0.36 : 0.42));
       const stanceTravel = dutyFactor * strideLen;
-      const touchdownAheadZ = Math.min(stanceTravel * 0.42, maxHorizSpan * 0.65);
+      const touchdownAheadZ = Math.min(stanceTravel * (isQuadFore ? 0.24 : 0.32), maxHorizSpan * (isQuadFore ? 0.44 : 0.56));
       const targetLocalY = this._groundYM + chainMetric.restSoleOffsetY;
       const nominalLocalM = [
         chainMetric.soleBindM[0],
@@ -2027,8 +2129,9 @@ export class MotionStageV2 {
         contactId: `foot_${cid}_sole`,
         targetWorldM: targetWorld,
         groundNormal: [0, 1, 0],
-        weight: 1.0,
-        softDamping: false,
+        weight: isQuadFore ? 0.62 : 1.0,
+        softDamping: true,
+        ...(isQuadFore ? { flexionRangeRad: [0, 0.28] } : {}),
       });
     }
 

@@ -9,7 +9,7 @@ import {
 } from './MotionProgramRuntime.js';
 
 const NON_HUMANOID_PRESETS=new Set([
-  'avian','digitigrade_biped','equine','ruminant','ungulate','canid','canid_felid','swine_bear','heavy','plantigrade','winged_drake',
+  'avian','digitigrade_biped','equine','ruminant','ungulate','canid','canid_felid','swine_bear','heavy','plantigrade','winged_drake','amphibian','arachnid','aquatic',
 ]);
 
 const zero=[0,0,0];

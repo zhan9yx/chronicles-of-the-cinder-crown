@@ -34,7 +34,7 @@ export const QUADRUPED_BEND_SIGN = Object.freeze({
   BR: -1,
 });
 
-const VALID_LEGACY_PRESETS = new Set(['ungulate', 'canid', 'plantigrade', 'heavy']);
+const VALID_LEGACY_PRESETS = new Set(['ungulate', 'canid', 'plantigrade', 'heavy', 'arachnid', 'amphibian']);
 const QUADRUPED_CONTACTS = new Set(['FL', 'FR', 'BL', 'BR']);
 const QUADRUPED_TOPOLOGIES = new Set(['equine', 'ruminant', 'canid_felid', 'swine_bear', 'winged_drake']);
 
@@ -113,7 +113,9 @@ export function resolveSpeciesGaitProfile({
   }
   if (typeof preset === 'string' && preset.trim()) {
     const presetKey = preset.trim().toLowerCase();
-    const mapped = gaitProfilesDoc.legacyPresetDefaultProfile[presetKey];
+    const mapped =
+      gaitProfilesDoc.legacyPresetDefaultProfile[presetKey] ??
+      (presetKey === 'amphibian' ? 'canid' : presetKey === 'arachnid' ? 'swine_bear' : null);
     if (mapped && PROFILE_BY_ID.has(mapped)) return PROFILE_BY_ID.get(mapped);
   }
   return PROFILE_BY_ID.get('horse');
@@ -626,6 +628,48 @@ export function sampleGait({
   const moving = frequency > 0;
   const clipLower = String(clip).toLowerCase();
 
+  // Dedicated alternating-tetrapod scuttling gait for arched arachnid/insect legs:
+  // Horizontal stride via yaw (ry), strictly upward swing lift via roll (sideSign * rz >= 0),
+  // and positive femur/tibia arch flex (rx >= 0) so feet never plunge below y=0 or invert knees.
+  if (fit.preset === 'arachnid') {
+    const drive = driveOverride != null ? clamp(driveOverride, 0, 1) : moving ? ease(frequency / 0.55) : 0;
+    const isRun = clipLower === 'run' || clipLower === 'gallop';
+    const duty = isRun ? 0.56 : 0.64;
+    const rotation = {};
+    const feet = [];
+    const seen = new Set();
+    const phaseMap = { FL: 0.0, BR: 0.0, FR: 0.5, BL: 0.5 };
+    for (const contact of fit.contacts) {
+      const { id, chain } = contact;
+      if (!QUADRUPED_CONTACTS.has(id) || seen.has(id) || !Array.isArray(chain) || chain.length < 2) {
+        throw new TypeError('Invalid leg contact');
+      }
+      seen.add(id);
+      const ff = footfall(phase, phaseMap[id], duty);
+      const stance = !moving || ff.stance;
+      const weight = moving ? ff.weight : 1;
+      feet.push({ id, stance, weight });
+      const isLeft = id[1] === 'L';
+      const sideSign = isLeft ? -1 : 1;
+      const yawAmp = (isRun ? 0.28 : 0.20) * drive;
+      const liftAmp = (isRun ? 0.26 : 0.18) * drive;
+      const archAmp = (isRun ? 0.24 : 0.16) * drive;
+      const yaw = sideSign * yawAmp * ff.arc;
+      const rollUp = sideSign * liftAmp * Math.max(0, ff.flex);
+      const archFlex = archAmp * Math.max(0, ff.flex);
+      rotation[chain[0]] = [0, yaw, rollUp];
+      rotation[chain[1]] = [archFlex, 0, 0];
+      if (chain.length > 2) {
+        rotation[chain.at(-1)] = [0, 0, -0.35 * rollUp];
+      }
+    }
+    const sway = drive * 0.04 * Math.sin(TAU * phase);
+    const bobRoll = drive * 0.03 * Math.cos(TAU * phase);
+    rotation.pelvis = [0, sway, bobRoll];
+    rotation.torso = [0, -0.6 * sway, -0.5 * bobRoll];
+    return { pose: { mainDelta: [0, 0, 0], rotation }, feet };
+  }
+
   let activeGait = 'walk';
   let previousGait = null;
   let gaitBlend = 1;
@@ -720,11 +764,15 @@ export function sampleGait({
     const compressionM = slopeComp.pelvisSlopeDropM + groundYOffset - hipElevFromPelvis;
     const slopeFlexMag = clamp(compressionM / legRef, 0, 0.55) * 1.15;
 
-    const tuckScale = id[0] === 'F' ? foreTuckScale : hindTuckScale;
+    const tuckScale = id[0] === 'F' ? Math.min(foreTuckScale, 0.78) : Math.min(hindTuckScale, 0.85);
     const rawBend = bendSign * (drive * tuckGain * ff.flex * tuckScale + slopeFlexMag);
-    const bend = clamp(rawBend, flexRange[0], flexRange[1]);
+    const maxForeBend = Math.min(flexRange[1], slow ? 0.72 : 0.96);
+    const minHindBend = Math.max(flexRange[0], slow ? -0.78 : -1.02);
+    const bend = id[0] === 'F' ? clamp(rawBend, Math.max(0, flexRange[0]), maxForeBend) : clamp(rawBend, minHindBend, Math.min(0, flexRange[1]));
 
-    const pitch = reach * ff.arc - 0.49 * bend - slopeComp.pelvisPitchOffsetRad;
+    const rawPitch = reach * ff.arc - (id[0] === 'F' ? 0.36 : 0.44) * bend - slopeComp.pelvisPitchOffsetRad;
+    // Cap hind-hip backward pitch so proximal thighs never tear open hip/pelvis sockets.
+    const pitch = id[0] === 'B' ? clamp(rawPitch, -0.52, 0.44) : clamp(rawPitch, -0.54, 0.48);
     const upperRoll = -0.5 * slopeComp.pelvisRollOffsetRad;
     rotation[chain[0]] = [pitch, 0, upperRoll];
     rotation[chain[1]] = [bend, 0, 0];
@@ -767,7 +815,10 @@ export function sampleGait({
     ? (0.5 * GRAVITY_MPS2 * minSinceLift * minUntilLand * drive * suspensionLiftScale) /
       Math.max(0.6, frequency) ** 2
     : 0;
-  const maxUpM = profile.maxPelvisBounceHeightRatio * effHeightM * 0.72;
+  const maxUpM = Math.min(
+    profile.maxPelvisBounceHeightRatio * effHeightM * 0.72,
+    fit.preset === 'heavy' ? 0.055 : 0.14
+  );
   const lift = Math.min(rawLift, maxUpM) - slopeComp.pelvisSlopeDropM;
 
   return { pose: { mainDelta: [0, lift, 0], rotation }, feet };

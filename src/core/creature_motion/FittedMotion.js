@@ -82,7 +82,10 @@ function readPose(nodes,main) {
   return {mainDelta,rotation};
 }
 
-function publish(uniqueNodes,pose) {
+function publish(uniqueNodes,pose,fit=null) {
+  const preset=fit?.preset??'';
+  const isArachnid=preset==='arachnid';
+  const isAvianOrDig=preset==='avian' || preset==='digitigrade_biped';
   for (let idx=0;idx<uniqueNodes.length;idx++) {
     const j=uniqueNodes[idx];
     if (j.name==='root') {
@@ -104,6 +107,18 @@ function publish(uniqueNodes,pose) {
         const delta=pose.mainDelta[i];
         j.position[k]=j.pivotLocal[k]+(Number.isFinite(delta)?delta:0);
       }
+    }
+    if (!isArachnid && /^leg_(?:F|B)?[LR]_lower/.test(j.name) && (j.pivotLocal?.y ?? 0) <= 0.05) {
+      const lim = j.limits?.rx;
+      const sign = lim && lim[0]===0 && lim[1]>0 ? 1
+        : lim && lim[1]===0 && lim[0]<0 ? -1
+        : /^leg_F[LR]_lower/.test(j.name) ? 1
+        : /^leg_B[LR]_lower/.test(j.name) ? -1
+        : isAvianOrDig ? -1 : 1;
+      if (sign>0 && j.rotation.x<0) j.rotation.x=0;
+      else if (sign<0 && j.rotation.x>0) j.rotation.x=0;
+    } else if (isArachnid && /^leg_.*_lower/.test(j.name) && j.rotation.x<0) {
+      j.rotation.x=0;
     }
     commitJoint(j);
   }
@@ -179,7 +194,41 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
   const humanoid=fit.preset==='humanoid';
   const biped=humanoid || fit.preset==='avian' || fit.preset==='digitigrade_biped';
   const defaultMuzzle=fit.anchors.find(a=>a.id==='muzzle')??null;
-  const footContacts=fit.preset==='gel'?emptyList:fit.contacts;
+  const isBasePreset = fit.preset==='gel' || fit.preset==='aquatic';
+  // Calibrate foot contact vertical offsets against live bind pose when asset bounds sit on y=0.
+  // Eliminates systematic static hover/sink on packs whose contact.at[1] drifts 20-45mm from y=0
+  // (e.g. highland_wool_sheep +35mm, cattle +33mm, wild_boar +22mm).
+  let activeFit = fit;
+  if (!isBasePreset && bounds?.min && Math.abs(bounds.min.y) < 0.015 && fit.contacts.length > 0) {
+    try {
+      const bindWorld = poseWorldByBone({ joints, pose: { mainDelta: [0, 0, 0], rotation: {} }, actorWorld: identity });
+      let needsCal = false;
+      const calibrated = fit.contacts.map((c) => {
+        const endM = bindWorld[c.chain.at(-1)];
+        if (!endM) return c;
+        const padY = point(c.at, endM).y;
+        if (Number.isFinite(padY) && Math.abs(padY) > 0.004 && Math.abs(padY) < 0.12) {
+          needsCal = true;
+          const nextContact = { ...c, at: Object.freeze([c.at[0], c.at[1] - padY, c.at[2]]) };
+          if (c._restBendSign !== undefined) {
+            Object.defineProperty(nextContact, '_restBendSign', { value: c._restBendSign, enumerable: false });
+          }
+          if (c._restBendRad !== undefined) {
+            Object.defineProperty(nextContact, '_restBendRad', { value: c._restBendRad, enumerable: false });
+          }
+          return Object.freeze(nextContact);
+        }
+        return c;
+      });
+      if (needsCal) {
+        activeFit = Object.freeze({ ...fit, contacts: Object.freeze(calibrated) });
+      }
+    } catch {
+      // Keep original fit if bind-pose probe cannot evaluate
+    }
+  }
+  fit = activeFit;
+  const footContacts=isBasePreset?emptyList:fit.contacts;
   const contactById=new Map(footContacts.map(c=>[c.id,c]));
   const anchorById=new Map(fit.anchors.map(a=>[a.id,a]));
   const loadedBones=new Set();
@@ -229,7 +278,7 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
       if (!aliasCheck.ok) info.reason=aliasCheck.reason;
       let pose=readPose(nodes,main);
       const input={fit,joints,actorWorld};
-      if (fit.preset==='gel') {
+      if (fit.preset==='gel' || fit.preset==='aquatic') {
         const result=gelPass({...input,main,pose,clip,heightM,t,sampleGround});
         pose=result.pose;
         info.gel=result.cycle;
@@ -494,7 +543,7 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
       } else if (opts.composition!==undefined) {
         info.composition=opts.composition;
       }
-      publish(uniqueNodes,pose);
+      publish(uniqueNodes,pose,fit);
       // Read back the constrained pose. A scaled gel has a non-rigid world
       // matrix, so carry its deformation separately from the joint frames.
       info.worldByBone=poseWorldByBone({...input,pose});

@@ -766,7 +766,11 @@ function defaultRomLimitForKey(romKey, side = 'center', topology = 'humanoid') {
     case 'jaw':
       return { rx: [0, 0.7156], ry: [0, 0], rz: [0, 0], bendConeRad: null, unidirectionalLock: 'positive_only', bendSign: 1, flexionAxis: [1, 0, 0] };
     case 'leg_upper': {
-      const rx = topology === 'humanoid' ? [-1.6, 0.75] : topology === 'avian' ? [-1.15, 1.85] : [-1.3, 1.05];
+      const rx = topology === 'humanoid'
+        ? [-1.6, 0.75]
+        : (topology === 'avian' || topology === 'winged_drake')
+          ? [-1.35, 1.85]
+          : [-1.52, 1.05];
       const rz = isLeft ? [-0.733, 0.1745] : isRight ? [-0.1745, 0.733] : [-0.733, 0.733];
       return { rx, ry: [-0.45, 0.45], rz, bendConeRad: null, unidirectionalLock: 'none', bendSign: 0, flexionAxis: [1, 0, 0] };
     }
@@ -816,7 +820,9 @@ function inferBoneRomKey(name, topology) {
   if (name.startsWith('forearm') || (name.startsWith('arm_') && name.endsWith('_lower'))) return 'arm_lower';
   if (name.startsWith('thigh') || (name.startsWith('leg_') && name.endsWith('_upper'))) return 'leg_upper';
   if (name.startsWith('shin') || (name.startsWith('leg_') && name.endsWith('_lower'))) {
-    if (name.includes('_BL_') || name.includes('_BR_') || topology === 'avian') return 'leg_lower_digitigrade';
+    if (name.includes('_BL_') || name.includes('_BR_') || topology === 'avian' || (topology === 'winged_drake' && !name.includes('_FL_') && !name.includes('_FR_'))) {
+      return 'leg_lower_digitigrade';
+    }
     return 'leg_lower_plantigrade';
   }
   if (name.startsWith('foot') || name.startsWith('hoof') || name.startsWith('paw')) return 'foot_ankle';
@@ -1047,6 +1053,7 @@ export function compileRigBindPose(rigInput, programOrNull = null) {
     sockets: Object.freeze(sockets),
     boundAnchors: Object.freeze([...anchors]),
     bellyClearanceM: typeof rigInput.bellyClearanceM === 'number' ? rigInput.bellyClearanceM : 0.05,
+    rigMetrics: rigInput.rigMetrics && typeof rigInput.rigMetrics === 'object' ? Object.freeze({ ...rigInput.rigMetrics }) : null,
   });
 }
 
@@ -1103,6 +1110,23 @@ function inferTopologyFromInput(idx, input) {
     if (idx.program.rigTopologies?.legacyCladeToTopology?.[clade]) return idx.program.rigTopologies.legacyCladeToTopology[clade];
   }
   const preset = String(input.preset ?? input.anatomicalPreset ?? input.motionFit?.preset ?? '').toLowerCase();
+  const arch = String(input.archetype ?? '').toLowerCase();
+  // Structural species-token routing BEFORE generic preset fallback (prevents trout->gel, spider->heavy, drake->avian/humanoid, squirrel/hare->ruminant, frog->canid)
+  if (/(?:trout|salmon|carp|bass|pike|perch|catfish|koi|eel|shark|whale|dolphin|tuna|cod|herring|minnow|goldfish|piranha|barracuda|seahorse|jellyfish|squid|octopus|nautilus|lobster|fish|frog|toad|newt|salamander|axolotl|tadpole)/.test(spKey) || arch === 'aquatic' || arch === 'serpentine_aquatic' || preset === 'aquatic' || preset === 'amphibian') {
+    return 'aquatic';
+  }
+  if (/(?:spider|arachnid|tarantula|weaver|scorpion|scorpking|crab|mantis|beetle|scarab|centipede|millipede|wasp|hornet|scythebug|insect|locust|cricket|cicada|firefly|butterfly|moth)|(?:^|_)(?:ant|bee|bug)(?:_|$)/.test(spKey) || arch === 'crustacean_arachnid' || arch === 'arachnid' || preset === 'arachnid') {
+    return 'arachnid';
+  }
+  if (/(?:dragon|drake|wyvern|wyrm|icedrake|firedrake|stormdrake)/.test(spKey) || arch === 'winged_drake' || arch === 'dragon') {
+    return 'winged_drake';
+  }
+  if (/(?:horse|stallion|mare|pony|colt|foal|donkey|mule|zebra|pegasus|unicorn|equine|mount_saddle)/.test(spKey)) {
+    return 'equine';
+  }
+  if (/(?:wolf|dog|hound|fox|husky|coyote|jackal|hyena|warg|feline|tabby|kitten|lion|tiger|panther|leopard|lynx|bobcat|wildcat|catfolk|squirrel|hare|rabbit|bunny|mouse|rat|ferret|weasel|otter|marmot|chipmunk)|(?:^|_)cat(?:_|$)/.test(spKey)) {
+    return 'canid_felid';
+  }
   if (preset === 'avian' || preset === 'digitigrade_biped') return 'avian';
   if (preset === 'humanoid') return 'humanoid';
   if (preset === 'equine') return 'equine';
@@ -1111,13 +1135,9 @@ function inferTopologyFromInput(idx, input) {
   if (preset === 'heavy' || preset === 'plantigrade' || preset === 'swine_bear') return 'swine_bear';
   if (preset === 'gel' || preset === 'slime_amorphous') return 'slime_amorphous';
 
-  const arch = String(input.archetype ?? '').toLowerCase();
   if (arch === 'avian' || arch === 'avian_winged') return 'avian';
   if (arch === 'biped' || arch === 'humanoid') return 'humanoid';
   if (arch === 'serpentine') return 'serpentine';
-  if (arch === 'aquatic') return 'aquatic';
-  if (arch === 'crustacean_arachnid' || arch === 'arachnid') return 'arachnid';
-  if (arch === 'winged_drake' || arch === 'dragon') return 'winged_drake';
   if (arch === 'floating_ethereal' || arch === 'slime_amorphous') return 'slime_amorphous';
   return null;
 }
@@ -1129,6 +1149,21 @@ function resolveSpeciesProfile(idx, request, topology) {
   for (const key of candidates) {
     const sp = idx.speciesById.get(key) ?? idx.speciesByAssetId.get(key);
     if (sp) return sp;
+  }
+  const joined = candidates.join(' ');
+  if (topology === 'canid_felid') {
+    if (/(?:dog|hound|husky|shepherd|retriever|terrier|mastiff|corgi|beagle|spaniel)/.test(joined) && idx.speciesById.has('dog')) {
+      return idx.speciesById.get('dog');
+    }
+    if (/(?:wolf|fox|coyote|jackal|warg|hyena)/.test(joined) && idx.speciesById.has('wolf')) {
+      return idx.speciesById.get('wolf');
+    }
+    if (/(?:feline|tabby|kitten|lion|tiger|leopard|panther|lynx|bobcat|wildcat|catfolk)|(?:^|_)cat(?:_|$)/.test(joined) && idx.speciesById.has('cat')) {
+      return idx.speciesById.get('cat');
+    }
+  }
+  if (topology === 'equine' && idx.speciesById.has('horse')) {
+    return idx.speciesById.get('horse');
   }
   for (const sp of idx.speciesById.values()) {
     if (sp.topology === topology) return sp;
@@ -2277,14 +2312,16 @@ export function solveAvianTuckV2(species, options = {}) {
   }
 
   // Ground Brood Tuck (Plan Section 5.3)
-  const effectiveCompression = Math.min(geom.featherCompressionM, MAX_AVIAN_FEATHER_COMPRESSION_M);
-  const dyFull = groundYM + effectiveCompression - geom.bellyKeelRestM[1];
+  const baseCompression = Math.min(geom.featherCompressionM, MAX_AVIAN_FEATHER_COMPRESSION_M);
+  const rigBellyY = Number.isFinite(options.rigMetrics?.bellyKeelRestYM) ? options.rigMetrics.bellyKeelRestYM : geom.bellyKeelRestM[1];
+  const targetGroundClearance = options.rigMetrics ? Math.max(0.018, baseCompression) : baseCompression;
+  const dyFull = groundYM + targetGroundClearance - rigBellyY;
   const curDy = dyFull * tuckWeight;
   const curPelvisRx = geom.settlePelvisPitchRad * tuckWeight;
   const rootDeltaM = [0, curDy, 0];
 
-  const bellyKeelWorldM = [geom.bellyKeelRestM[0], geom.bellyKeelRestM[1] + curDy, geom.bellyKeelRestM[2]];
-  const expectedKeelY = groundYM + effectiveCompression;
+  const bellyKeelWorldM = [geom.bellyKeelRestM[0], rigBellyY + curDy, geom.bellyKeelRestM[2]];
+  const expectedKeelY = groundYM + targetGroundClearance;
   const bellySupportResidualM = tuckWeight >= 0.999 ? Math.abs(bellyKeelWorldM[1] - expectedKeelY) : 0;
 
   const optL = optimizeAvianTuckAnkleZ(geom, geom.legL, groundYM, dyFull);
@@ -2420,13 +2457,22 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
   const env = resolved.environment;
   const seed = Number.isFinite(request.variantSeed) ? request.variantSeed : 0;
   const groundY = env.groundYM;
-  const metrics = species?.bodyMetrics ?? {
+  const rigM = request.rigMetrics ?? null;
+  const baseMetrics = species?.bodyMetrics ?? {
     bellyKeelRestYM: 0.45,
     bellyKeelRestZM: 0,
     hipHeightM: 0.85,
     bellyHalfWidthM: 0.2,
     featherOrSoftCompressionM: 0.004,
   };
+  const metrics = rigM
+    ? {
+        ...baseMetrics,
+        bellyKeelRestYM: Number.isFinite(rigM.bellyKeelRestYM) ? rigM.bellyKeelRestYM : baseMetrics.bellyKeelRestYM,
+        hipHeightM: Number.isFinite(rigM.hipHeightM) ? rigM.hipHeightM : baseMetrics.hipHeightM,
+        bellyHalfWidthM: Number.isFinite(rigM.bellyHalfWidthM) ? rigM.bellyHalfWidthM : baseMetrics.bellyHalfWidthM,
+      }
+    : baseMetrics;
 
   if (profile.isTerminal) {
     const collapse = request.collapseInput ?? {};
@@ -2554,6 +2600,7 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
       beakTuckSide: seed % 2 === 0 ? 'right' : 'left',
       breathPhaseRad: (simMs / 1000) * 0.52 * TAU,
       restIntent: resolved.restIntent,
+      rigMetrics: rigM,
     });
     return {
       profileId: profile.id,
@@ -2693,32 +2740,34 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
     const settleW = smoothstep(Math.min(1, simMs / 1100));
     const sleepW = resolved.restIntent === 'sleep' ? settleW : 0;
     const breath = Math.sin((simMs / 1000) * 0.42 * TAU) * (profile.breathAmplitudeRad ?? 0.016);
-    const dy = (groundY + metrics.featherOrSoftCompressionM - metrics.bellyKeelRestYM) * settleW;
+    const restClearanceY = rigM ? Math.max(0.07, metrics.bellyKeelRestYM * 0.36) : metrics.featherOrSoftCompressionM;
+    const dy = (groundY + restClearanceY - metrics.bellyKeelRestYM) * settleW;
     const rootDeltaM = [0, dy, 0];
     const hindSide = seed % 2 === 0 ? 1 : -1;
     const eulers = Object.create(null);
-    eulers.pelvis = [0.04 * settleW, 0, hindSide * 0.08 * settleW];
+    eulers.pelvis = [0.03 * settleW, 0, hindSide * 0.06 * settleW];
     eulers.spine = [0.03 * settleW + breath * 0.4, hindSide * 0.08 * sleepW, 0];
     eulers.torso = [0.03 * settleW + breath, 0, 0];
-    const neckRx = 0.08 * settleW + 0.34 * sleepW;
-    const neckRy = hindSide * 0.68 * sleepW;
+    const neckRx = 0.08 * settleW + 0.30 * sleepW;
+    const neckRy = hindSide * 0.56 * sleepW;
     eulers.neck = [neckRx, neckRy, 0];
     eulers.neck_0 = [neckRx, neckRy, 0];
-    eulers.head = [-0.06 * settleW + 0.24 * sleepW, hindSide * 0.35 * sleepW, 0];
+    eulers.head = [-0.06 * settleW + 0.22 * sleepW, hindSide * 0.32 * sleepW, 0];
+    // Fold forelegs cleanly tucked back underneath the sternum right along y=0 (zero underground shin stab!).
     for (const [side, s] of [['FL', -1], ['FR', 1]]) {
-      eulers[`leg_${side}_upper`] = [-0.88 * settleW, 0, s * 0.08 * settleW];
-      eulers[`leg_${side}_lower`] = [1.68 * settleW, 0, 0];
-      eulers[`foot_${side}`] = [-0.52 * settleW, 0, 0];
+      eulers[`leg_${side}_upper`] = [-1.18 * settleW, 0, s * 0.12 * settleW];
+      eulers[`leg_${side}_lower`] = [2.26 * settleW, 0, 0];
+      eulers[`foot_${side}`] = [-0.82 * settleW, 0, 0];
     }
-    eulers.leg_BL_upper = [0.54 * settleW, hindSide * 0.16 * settleW, hindSide * 0.26 * settleW];
-    eulers.leg_BL_lower = [-1.42 * settleW, 0, 0];
-    eulers.foot_BL = [0.54 * settleW, 0, 0];
-    eulers.leg_BR_upper = [0.5 * settleW, hindSide * 0.18 * settleW, hindSide * 0.22 * settleW];
-    eulers.leg_BR_lower = [-1.38 * settleW, 0, 0];
-    eulers.foot_BR = [0.5 * settleW, 0, 0];
+    eulers.leg_BL_upper = [-0.82 * settleW, hindSide * 0.12 * settleW, -0.22 * settleW + hindSide * 0.08 * settleW];
+    eulers.leg_BL_lower = [-0.88 * settleW, 0, 0];
+    eulers.foot_BL = [0.72 * settleW, 0, 0];
+    eulers.leg_BR_upper = [-0.80 * settleW, hindSide * 0.12 * settleW, 0.22 * settleW + hindSide * 0.08 * settleW];
+    eulers.leg_BR_lower = [-0.86 * settleW, 0, 0];
+    eulers.foot_BR = [0.70 * settleW, 0, 0];
 
     const keelY = metrics.bellyKeelRestYM + dy;
-    const targetY = groundY + metrics.featherOrSoftCompressionM;
+    const targetY = groundY + restClearanceY;
     const residual = settleW >= 0.999 ? Math.abs(keelY - targetY) : 0;
     return {
       profileId: profile.id,
@@ -2750,39 +2799,44 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
   if (profile.id === 'canid_curled_rest') {
     const settleW = smoothstep(Math.min(1, simMs / 950));
     const isCurledSleep = resolved.restIntent === 'sleep';
-    const isFeline = species?.speciesId === 'cat';
+    const isFeline = species?.speciesId === 'cat' || /(?:feline|tabby|kitten|lion|tiger|leopard|panther|lynx|bobcat|wildcat|catfolk)|(?:^|_)cat(?:_|$)/i.test(String(resolved.speciesId ?? ''));
     const curlW = isCurledSleep ? settleW : 0;
     const curlSide = seed % 2 === 0 ? 1 : -1;
     const breath = Math.sin((simMs / 1000) * 0.48 * TAU) * (profile.breathAmplitudeRad ?? 0.018);
-    const dy = (groundY + metrics.featherOrSoftCompressionM - metrics.bellyKeelRestYM) * settleW;
+    const restClearanceY = rigM ? Math.max(0.03, metrics.bellyKeelRestYM * 0.16) : metrics.featherOrSoftCompressionM;
+    const dy = (groundY + restClearanceY - metrics.bellyKeelRestYM) * settleW;
     const rootDeltaM = [0, dy, 0];
     const eulers = Object.create(null);
-    eulers.pelvis = [0.05 * settleW, curlSide * 0.24 * curlW, curlSide * 0.14 * curlW];
-    eulers.spine = [0.08 * settleW + breath * 0.5, curlSide * 0.44 * curlW, 0];
-    eulers.torso = [0.06 * settleW + breath, curlSide * 0.42 * curlW, 0];
-    eulers.neck = [0.1 * settleW + 0.36 * curlW, curlSide * 0.52 * curlW, 0];
-    eulers.head = [-0.08 * settleW + 0.28 * curlW, curlSide * 0.38 * curlW, -curlSide * 0.12 * curlW];
-    const [foreUpperRx, foreLowerRx] = isCurledSleep
-      ? [-0.82 * settleW, 1.48 * settleW]
-      : isFeline
-        ? [-0.96 * settleW, 1.72 * settleW]
-        : [-1.05 * settleW, 0.35 * settleW];
+    eulers.pelvis = [0.03 * settleW, curlSide * 0.16 * curlW, curlSide * 0.06 * curlW];
+    eulers.spine = [0.05 * settleW + breath * 0.5, curlSide * 0.28 * curlW, 0];
+    eulers.torso = [0.04 * settleW + breath, curlSide * 0.24 * curlW, 0];
+    eulers.neck = [0.16 * settleW + 0.24 * curlW, curlSide * 0.32 * curlW, 0];
+    eulers.neck_0 = [0.16 * settleW + 0.24 * curlW, curlSide * 0.32 * curlW, 0];
+    eulers.head = [0.04 * settleW + 0.18 * curlW, curlSide * 0.26 * curlW, -curlSide * 0.08 * curlW];
+    // Natural sphinx/curled sleep for dogs/wolves (flat forelegs on y=0, zero '<' jackknife),
+    // and authentic tucked sternal loaf for resting felines (leg_FL_lower > 1.0 rad tucked under chest!).
+    const [foreUpperRx, foreLowerRx, foreFootRx] = isFeline && !isCurledSleep
+      ? [-1.18 * settleW, 2.26 * settleW, -0.82 * settleW]
+      : [-1.46 * settleW, 0.08 * settleW, 1.32 * settleW];
     for (const [side, s] of [['FL', -1], ['FR', 1]]) {
-      eulers[`leg_${side}_upper`] = [foreUpperRx, 0, s * 0.1 * settleW];
+      eulers[`leg_${side}_upper`] = [foreUpperRx, 0, s * 0.14 * settleW];
       eulers[`leg_${side}_lower`] = [foreLowerRx, 0, 0];
-      eulers[`foot_${side}`] = [clamp(-0.35 * settleW, -0.66, 0.73), 0, 0];
+      eulers[`foot_${side}`] = [clamp(foreFootRx, -0.66, 1.34), 0, 0];
     }
+    const [hindUpperRx, hindLowerRx, hindFootRx] = isFeline && !isCurledSleep
+      ? [-0.64 * settleW, -1.08 * settleW, 1.02 * settleW]
+      : [-1.32 * settleW, -0.22 * settleW, 1.22 * settleW];
     for (const [side, s] of [['BL', -1], ['BR', 1]]) {
-      eulers[`leg_${side}_upper`] = [0.56 * settleW, 0, s * 0.14 * settleW + curlSide * 0.1 * curlW];
-      eulers[`leg_${side}_lower`] = [-1.48 * settleW, 0, 0];
-      eulers[`foot_${side}`] = [0.58 * settleW, 0, 0];
+      eulers[`leg_${side}_upper`] = [hindUpperRx, 0, s * 0.24 * settleW + curlSide * 0.08 * curlW];
+      eulers[`leg_${side}_lower`] = [hindLowerRx, 0, 0];
+      eulers[`foot_${side}`] = [hindFootRx, 0, 0];
     }
     const tailWrap = isCurledSleep ? 0.55 * curlW : isFeline ? 0.38 * settleW : 0.22 * settleW;
     eulers.tail_0 = [-0.1 * settleW, curlSide * tailWrap, 0];
     eulers.tail_1 = [0, curlSide * tailWrap * 1.15, 0];
     eulers.tail_2 = [0, curlSide * tailWrap * 1.25, 0];
     const keelY = metrics.bellyKeelRestYM + dy;
-    const targetY = groundY + metrics.featherOrSoftCompressionM;
+    const targetY = groundY + restClearanceY;
     const residual = settleW >= 0.999 ? Math.abs(keelY - targetY) : 0;
     return {
       profileId: profile.id,
@@ -2814,27 +2868,28 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
   if (profile.id === 'swine_bear_sternal_rest') {
     const settleW = smoothstep(Math.min(1, simMs / 1200));
     const breath = Math.sin((simMs / 1000) * 0.38 * TAU) * (profile.breathAmplitudeRad ?? 0.016);
-    const dy = (groundY + metrics.featherOrSoftCompressionM - metrics.bellyKeelRestYM) * settleW;
+    const restClearanceY = rigM ? Math.max(0.07, metrics.bellyKeelRestYM * 0.36) : metrics.featherOrSoftCompressionM;
+    const dy = (groundY + restClearanceY - metrics.bellyKeelRestYM) * settleW;
     const rootDeltaM = [0, dy, 0];
-    const tilt = resolved.restIntent === 'sleep' ? 0.16 * settleW : 0.04 * settleW;
+    const tilt = resolved.restIntent === 'sleep' ? 0.12 * settleW : 0.04 * settleW;
     const eulers = Object.create(null);
     eulers.pelvis = [0.03 * settleW, 0, tilt];
     eulers.spine = [0.04 * settleW + breath * 0.5, 0, 0];
     eulers.torso = [0.04 * settleW + breath, 0, 0];
-    eulers.neck = [0.24 * settleW, 0, 0];
-    eulers.head = [0.16 * settleW, 0, 0];
+    eulers.neck = [0.22 * settleW, 0, 0];
+    eulers.head = [0.14 * settleW, 0, 0];
     for (const [side, s] of [['FL', -1], ['FR', 1]]) {
-      eulers[`leg_${side}_upper`] = [-0.76 * settleW, 0, s * 0.14 * settleW];
-      eulers[`leg_${side}_lower`] = [1.38 * settleW, 0, 0];
-      eulers[`foot_${side}`] = [-0.42 * settleW, 0, 0];
+      eulers[`leg_${side}_upper`] = [-1.42 * settleW, 0, s * 0.16 * settleW];
+      eulers[`leg_${side}_lower`] = [0.10 * settleW, 0, 0];
+      eulers[`foot_${side}`] = [1.26 * settleW, 0, 0];
     }
     for (const [side, s] of [['BL', -1], ['BR', 1]]) {
-      eulers[`leg_${side}_upper`] = [0.46 * settleW, 0, s * 0.16 * settleW];
-      eulers[`leg_${side}_lower`] = [-1.22 * settleW, 0, 0];
-      eulers[`foot_${side}`] = [0.46 * settleW, 0, 0];
+      eulers[`leg_${side}_upper`] = [-1.26 * settleW, 0, s * 0.22 * settleW];
+      eulers[`leg_${side}_lower`] = [-0.22 * settleW, 0, 0];
+      eulers[`foot_${side}`] = [1.16 * settleW, 0, 0];
     }
     const keelY = metrics.bellyKeelRestYM + dy;
-    const targetY = groundY + metrics.featherOrSoftCompressionM;
+    const targetY = groundY + restClearanceY;
     const residual = settleW >= 0.999 ? Math.abs(keelY - targetY) : 0;
     return {
       profileId: profile.id,
@@ -2911,7 +2966,10 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
     const settleW = smoothstep(Math.min(1, simMs / 1100));
     const breath = Math.sin((simMs / 1000) * 0.26 * TAU) * (profile.breathAmplitudeRad ?? 0.012);
     const backAnchor = env.anchorTargets.find((t) => t.anchorId === 'back');
-    const bedY = backAnchor ? backAnchor.positionM[1] : groundY + 0.14;
+    const supineOffsetY = rigM
+      ? Math.max(0.05, Math.min(0.28, Math.max(metrics.bellyHalfWidthM * 0.58, metrics.hipHeightM * 0.20)))
+      : 0.14;
+    const bedY = backAnchor ? backAnchor.positionM[1] : groundY + supineOffsetY;
     const dy = (bedY - metrics.hipHeightM) * settleW;
     const rootDeltaM = [0, dy, 0];
     const eulers = Object.create(null);
@@ -2922,12 +2980,16 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
     eulers.neck = [0.08 * settleW, 0.12 * settleW, 0];
     eulers.head = [0.05 * settleW, 0.1 * settleW, 0];
     for (const side of ['L', 'R']) {
-      eulers[`thigh.${side}`] = [-0.12 * settleW, 0, 0];
-      eulers[`shin.${side}`] = [0.22 * settleW, 0, 0];
+      eulers[`thigh.${side}`] = [-0.28 * settleW, 0, 0];
+      eulers[`shin.${side}`] = [0.52 * settleW, 0, 0];
       eulers[`foot.${side}`] = [0.18 * settleW, 0, 0];
-      eulers[`leg_${side}_upper`] = [-0.12 * settleW, 0, 0];
-      eulers[`leg_${side}_lower`] = [0.22 * settleW, 0, 0];
+      eulers[`leg_${side}_upper`] = [-0.28 * settleW, 0, 0];
+      eulers[`leg_${side}_lower`] = [0.52 * settleW, 0, 0];
       eulers[`foot_${side}`] = [0.18 * settleW, 0, 0];
+      eulers[`upperArm.${side}`] = [-0.18 * settleW, 0, (side === 'L' ? -0.18 : 0.18) * settleW];
+      eulers[`forearm.${side}`] = [-0.48 * settleW, 0, 0];
+      eulers[`arm_${side}_upper`] = [-0.18 * settleW, 0, (side === 'L' ? -0.18 : 0.18) * settleW];
+      eulers[`arm_${side}_lower`] = [-0.48 * settleW, 0, 0];
     }
     const solvedY = metrics.hipHeightM + dy;
     const residual = settleW >= 0.999 ? Math.abs(solvedY - bedY) : 0;
@@ -2952,7 +3014,12 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
   // Nonstandard rests (serpentine, aquatic, arachnid, winged_drake, slime_amorphous)
   const settleW = smoothstep(Math.min(1, simMs / 900));
   const breath = Math.sin((simMs / 1000) * 0.35 * TAU) * (profile.breathAmplitudeRad ?? 0.012);
-  const dy = (groundY + metrics.featherOrSoftCompressionM - metrics.bellyKeelRestYM) * settleW;
+  const nonStdClearance = rigM && resolved.resolvedTopology === 'winged_drake'
+    ? Math.max(0.08, metrics.bellyKeelRestYM * 0.26)
+    : rigM && resolved.resolvedTopology === 'arachnid'
+      ? Math.max(0.04, metrics.bellyKeelRestYM * 0.72)
+      : metrics.featherOrSoftCompressionM;
+  const dy = (groundY + nonStdClearance - metrics.bellyKeelRestYM) * settleW;
   const rootDeltaM = [0, dy, 0];
   const eulers = Object.create(null);
   eulers.pelvis = [0, 0, 0];
@@ -2962,13 +3029,53 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
     eulers.tail_0 = [0, 0.85 * settleW, 0];
     eulers.tail_1 = [0, 0.95 * settleW, 0];
   } else if (resolved.resolvedTopology === 'winged_drake') {
-    eulers.wing_L_shoulder = [0.08 * settleW, 0, -0.3 * settleW];
-    eulers.wing_R_shoulder = [0.08 * settleW, 0, 0.3 * settleW];
-    eulers.leg_BL_lower = [-1.15 * settleW, 0, 0];
-    eulers.leg_BR_lower = [-1.15 * settleW, 0, 0];
+    eulers.wing_L_shoulder = [0.08 * settleW, 0.15 * settleW, -0.35 * settleW];
+    eulers.wing_R_shoulder = [0.08 * settleW, -0.15 * settleW, 0.35 * settleW];
+    eulers.neck = [0.22 * settleW, 0, 0];
+    eulers.neck_0 = [0.18 * settleW, 0, 0];
+    eulers.head = [0.14 * settleW, 0, 0];
+    // Support BOTH bipedal wyvern/drake rigs (leg_L/R) AND 4-legged dragon rigs (leg_FL/FR/BL/BR)
+    for (const side of ['L', 'R']) {
+      eulers[`leg_${side}_upper`] = [1.02 * settleW, 0, 0];
+      eulers[`leg_${side}_lower`] = [-1.72 * settleW, 0, 0];
+      eulers[`foot_${side}`] = [0.72 * settleW, 0, 0];
+    }
+    for (const [side, s] of [['FL', -1], ['FR', 1]]) {
+      eulers[`leg_${side}_upper`] = [-1.44 * settleW, 0, s * 0.14 * settleW];
+      eulers[`leg_${side}_lower`] = [0.08 * settleW, 0, 0];
+      eulers[`foot_${side}`] = [1.26 * settleW, 0, 0];
+    }
+    for (const [side, s] of [['BL', -1], ['BR', 1]]) {
+      eulers[`leg_${side}_upper`] = [-1.36 * settleW, 0, s * 0.22 * settleW];
+      eulers[`leg_${side}_lower`] = [-0.16 * settleW, 0, 0];
+      eulers[`foot_${side}`] = [1.20 * settleW, 0, 0];
+    }
+  } else if (resolved.resolvedTopology === 'arachnid') {
+    // Support 4-leg (FL/FR/BL/BR), 6-leg (L1..3/R1..3), and 8-leg (L_1..4/R_1..4, ML1..2/MR1..2) rigs
+    // with upward-safe leg curl (s * rz > 0) so arachnid legs fold softly without plunging below y=0.
+    const arachnidLegs = [
+      ['leg_FL', -1], ['leg_FR', 1], ['leg_BL', -1], ['leg_BR', 1],
+      ['leg_ML1', -1], ['leg_MR1', 1], ['leg_ML2', -1], ['leg_MR2', 1],
+      ['leg_L1', -1], ['leg_R1', 1], ['leg_L2', -1], ['leg_R2', 1], ['leg_L3', -1], ['leg_R3', 1],
+      ['leg_L_1', -1], ['leg_R_1', 1], ['leg_L_2', -1], ['leg_R_2', 1],
+      ['leg_L_3', -1], ['leg_R_3', 1], ['leg_L_4', -1], ['leg_R_4', 1],
+    ];
+    for (const [prefix, s] of arachnidLegs) {
+      eulers[`${prefix}_upper`] = [0.06 * settleW, 0, s * 0.28 * settleW];
+      eulers[`${prefix}_lower`] = [0.46 * settleW, 0, 0];
+    }
+  } else if (resolved.resolvedTopology === 'aquatic') {
+    for (const [side, s] of [['FL', -1], ['FR', 1]]) {
+      eulers[`leg_${side}_upper`] = [-0.65 * settleW, 0, s * 0.18 * settleW];
+      eulers[`leg_${side}_lower`] = [0.58 * settleW, 0, 0];
+    }
+    for (const [side, s] of [['BL', -1], ['BR', 1]]) {
+      eulers[`leg_${side}_upper`] = [-0.55 * settleW, 0, s * 0.24 * settleW];
+      eulers[`leg_${side}_lower`] = [-0.82 * settleW, 0, 0];
+    }
   }
   const solvedY = metrics.bellyKeelRestYM + dy;
-  const targetY = groundY + metrics.featherOrSoftCompressionM;
+  const targetY = groundY + nonStdClearance;
   const residual = settleW >= 0.999 ? Math.abs(solvedY - targetY) : 0;
   return {
     profileId: profile.id,
@@ -3170,6 +3277,7 @@ export function stepGaitV2(profile, clock, dtSec, options = {}) {
     treadmillBeltM: clock.treadmillBeltM,
     totalTravelM: clock.totalTravelM,
     cycleWrapped: Math.floor(clock.cycle) !== Math.floor(prevCycle),
+    rigMetrics: options.rigMetrics ?? null,
   });
   return evaluated;
 }
@@ -3187,8 +3295,9 @@ export function evaluateGaitV2(profile, params = {}) {
   const fromSpec = params.fromGaitKey && params.gaitBlend < 1 ? getGaitSpecWithLead(profile, params.fromGaitKey, params.fromLead ?? lead) : null;
   const blend = smoothstep(params.gaitBlend ?? 1);
 
-  const bodyH = Math.max(0.1, profile?.bodyHeightM ?? profile?.shoulderHeightM ?? profile?.legLengthM ?? 0.6);
-  const legLen = Math.max(0.05, profile?.legLengthM ?? 0.5);
+  const rigM = params.rigMetrics ?? null;
+  const bodyH = Math.max(0.1, rigM?.bodyHeightM ?? profile?.bodyHeightM ?? profile?.shoulderHeightM ?? profile?.legLengthM ?? 0.6);
+  const legLen = Math.max(0.05, rigM?.legLengthM ?? profile?.legLengthM ?? 0.5);
   const isQuadruped = QUADRUPED_TOPOLOGY_SET.has(profile?.topology);
   const contactIds = isQuadruped ? ['FL', 'FR', 'BL', 'BR'] : ['L', 'R'];
 
@@ -3197,8 +3306,8 @@ export function evaluateGaitV2(profile, params = {}) {
   const bounceMax = Math.min(0.14, bounceMaxRatio) * bodyH;
   const stanceDip = blendNum(fromSpec?.stanceDipHeightRatio ?? 0.02, spec?.stanceDipHeightRatio ?? 0.02);
   const suspLift = blendNum(fromSpec?.suspensionLiftScale ?? 0.5, spec?.suspensionLiftScale ?? 0.5);
-  const rawBounceAmp = (stanceDip + 0.035 * suspLift) * bodyH;
-  const bounceAmp = Math.min(rawBounceAmp, bounceMax * 0.48);
+  const rawBounceAmp = (stanceDip + 0.022 * suspLift) * bodyH;
+  const bounceAmp = Math.min(rawBounceAmp, bounceMax * 0.36);
 
   const spineMaxRad = Math.min(22 * DEG2RAD, profile?.maxSpinePitchRad ?? (profile?.maxSpinePitchDeg ?? 22) * DEG2RAD);
   const spineFlexAmp = Math.min(blendNum(fromSpec?.spineFlexRad ?? 0.06, spec?.spineFlexRad ?? 0.06), spineMaxRad * 0.45);
@@ -3230,8 +3339,10 @@ export function evaluateGaitV2(profile, params = {}) {
   const feet = [];
   const contacts = [];
   const dutyFactor = clamp(blendNum(fromSpec?.dutyFactor ?? 0.6, spec?.dutyFactor ?? 0.6), 0.18, 0.92);
-  const swingLiftM = blendNum(fromSpec?.swingClearanceM ?? legLen * 0.12, spec?.swingClearanceM ?? legLen * 0.12) + Math.max(0, slopePitchRad) * 0.06;
-  const strideArcRad = clamp(blendNum(fromSpec?.strideLengthM ?? legLen * 1.4, spec?.strideLengthM ?? legLen * 1.4) / (2 * legLen), 0.28, 0.85);
+  const rawSwingClearance = blendNum(fromSpec?.swingClearanceM ?? legLen * 0.12, spec?.swingClearanceM ?? legLen * 0.12);
+  const swingLiftM = Math.min(rawSwingClearance, legLen * 0.22) + Math.max(0, slopePitchRad) * 0.05;
+  const rawStrideArc = blendNum(fromSpec?.strideLengthM ?? legLen * 1.4, spec?.strideLengthM ?? legLen * 1.4) / (2 * Math.max(0.15, profile?.legLengthM ?? legLen));
+  const strideArcRad = clamp(rawStrideArc, 0.24, isGallop ? 0.62 : 0.52);
 
   for (const cid of contactIds) {
     const offA = fromSpec?.phaseOffsets?.[cid] ?? 0;
@@ -3241,6 +3352,7 @@ export function evaluateGaitV2(profile, params = {}) {
     const stance = stopped ? true : localPhase < dutyFactor;
     const bSign = canonicalBendSignV2(null, profile?.topology ?? 'ruminant', cid);
     const isFore = cid === 'FL' || cid === 'FR';
+    const restHinge = rigM?.restBendRadByChain?.[cid] ?? 0;
 
     let upperRx = 0;
     let lowerRx = 0;
@@ -3253,41 +3365,57 @@ export function evaluateGaitV2(profile, params = {}) {
         const edge = Math.min(sU, 1 - sU) / 0.12;
         stanceWeight = clamp(edge, 0, 1);
         // Stance sweep: foot sweeps from forward (+Z, upperRx < 0) to backward (-Z, upperRx > 0).
-        const sweep = mix(-strideArcRad * 0.58, strideArcRad * 0.62, sU);
-        const midFlex = 0.22 * Math.sin(PI * sU);
+        const sweep = mix(-strideArcRad * 0.52, strideArcRad * 0.54, sU);
+        const midFlex = 0.14 * Math.sin(PI * sU);
         if (isQuadruped) {
-          upperRx = isFore ? sweep - 0.1 * midFlex : sweep + 0.12 * midFlex;
-          // Unified bendSign: foreleg carpus >= 0 (+1), hindleg hock <= 0 (-1)!
-          lowerRx = bSign > 0 ? Math.max(0.04, 0.18 + midFlex * 0.55) : -Math.max(0.06, 0.22 + midFlex * 0.6);
+          if (isFore) {
+            // Weight-bearing foreleg stays cleanly columnar during stance (NO forward '<' jut!)
+            upperRx = clamp(sweep - 0.05 * midFlex, -0.38, 0.36);
+            lowerRx = clamp(0.04 + midFlex * 0.45, 0.02, 0.16);
+          } else {
+            // Cap hind hip backward pitch strictly so proximal thigh stays inside pelvis socket
+            upperRx = clamp(sweep + 0.06 * midFlex, -0.38, 0.32);
+            const targetTotal = -Math.max(0.08, 0.14 + midFlex * 0.55);
+            lowerRx = clamp(targetTotal - Math.min(0, restHinge * 0.65), -0.34, -0.02);
+          }
         } else if (profile?.topology === 'avian') {
-          upperRx = sweep + 0.28;
-          lowerRx = -Math.max(0.18, 0.42 + midFlex * 0.55);
+          upperRx = clamp(sweep + 0.22, -0.35, 0.52);
+          lowerRx = -Math.max(0.14, 0.32 + midFlex * 0.45);
         } else {
           upperRx = sweep;
-          lowerRx = Math.max(0.05, 0.16 + midFlex * 0.45);
+          lowerRx = Math.max(0.04, 0.14 + midFlex * 0.40);
         }
-        footRx = -(upperRx + lowerRx);
+        footRx = clamp(-(upperRx + lowerRx), -0.52, 0.52);
       } else {
         stanceWeight = 0;
         const swU = (localPhase - dutyFactor) / Math.max(1 - dutyFactor, 1e-4);
         const arc = Math.sin(PI * swU);
-        const sweep = mix(strideArcRad * 0.62, -strideArcRad * 0.58, smoothstep(swU));
+        const sweep = mix(strideArcRad * 0.54, -strideArcRad * 0.52, smoothstep(swU));
         if (isQuadruped) {
+          const swingLiftRatio = clamp(swingLiftM / Math.max(0.12, legLen), 0.08, 0.28);
           if (bSign > 0) {
-            upperRx = sweep - 0.34 * arc;
-            lowerRx = Math.max(0.05, (0.28 + 1.05 * arc) * (1 + swingLiftM));
+            // Foreleg lift folds carpus cleanly UNDER the shoulder during early/mid swing,
+            // then extends straight ahead during late reach (swU > 0.48) so front knees NEVER form '<'!
+            const foldWindow = Math.sin(PI * swU) * (1 - 0.82 * smoothstep((swU - 0.42) / 0.58));
+            upperRx = clamp(sweep - 0.08 * foldWindow, -0.44, 0.38);
+            const maxForeSwing = isGallop ? 0.68 : 0.44;
+            lowerRx = clamp((0.08 + (isGallop ? 0.52 : 0.34) * foldWindow) * (1 + swingLiftRatio), 0.03, maxForeSwing);
           } else {
-            upperRx = sweep + 0.28 * arc;
-            lowerRx = -Math.max(0.05, (0.3 + 0.98 * arc) * (1 + swingLiftM));
+            // Hindleg swing tucks smoothly forward without splaying thigh backward or pretzel-folding
+            const hindFlex = Math.sin(PI * swU) * (1 - 0.35 * smoothstep((swU - 0.68) / 0.32));
+            upperRx = clamp(sweep + 0.12 * arc, -0.46, 0.36);
+            const maxHindSwing = isGallop ? 0.86 : 0.64;
+            const rawTarget = -(0.14 + (isGallop ? 0.58 : 0.46) * hindFlex) * (1 + swingLiftRatio);
+            lowerRx = clamp(rawTarget - Math.min(0, restHinge * 0.55), -maxHindSwing, -0.05);
           }
         } else if (profile?.topology === 'avian') {
-          upperRx = sweep + 0.34 + 0.25 * arc;
-          lowerRx = -Math.max(0.22, 0.5 + 0.95 * arc);
+          upperRx = clamp(sweep + 0.28 + 0.18 * arc, -0.35, 0.68);
+          lowerRx = -clamp(0.24 + 0.62 * arc, 0.20, 0.95);
         } else {
-          upperRx = sweep - 0.28 * arc;
-          lowerRx = Math.max(0.08, 0.22 + 0.98 * arc);
+          upperRx = sweep - 0.24 * arc;
+          lowerRx = Math.max(0.08, 0.20 + 0.78 * arc);
         }
-        footRx = -(upperRx + lowerRx) * 0.65;
+        footRx = clamp(-(upperRx + lowerRx) * 0.55, -0.58, 0.58);
       }
     }
 
@@ -3876,11 +4004,22 @@ export function solveTwoBoneSoftIkV2({
   }
   const d = clamp(effectiveDist, minReach, maxReach);
 
+  // Account for any sculpted pre-bent bind geometry between upperBindVec and lowerBindVec
+  // so pre-bent hind hocks (e.g. -23.8 deg) are NOT double-bent into ~90 deg folds!
+  const thetaU = Math.atan2(-upperBindVec[2], -upperBindVec[1]);
+  const thetaL = Math.atan2(-lowerBindVec[2], -lowerBindVec[1]);
+  let restHingeRx = thetaL - thetaU;
+  while (restHingeRx > Math.PI) restHingeRx -= TAU;
+  while (restHingeRx < -Math.PI) restHingeRx += TAU;
+  if (!Number.isFinite(restHingeRx) || Math.abs(restHingeRx) < 1e-4) restHingeRx = 0;
+
   // Law of cosines for interior hinge angle phi >= 0
   const cosPhi = clamp((d * d - l1 * l1 - l2 * l2) / (2 * l1 * l2), -1, 1);
   const rawPhi = Math.acos(cosPhi);
-  const signedAngle = bendSign < 0 ? -rawPhi : rawPhi;
-  const hingeRx = clamp(signedAngle, flexionRangeRad[0], flexionRangeRad[1]);
+  const targetTotalAngle = bendSign < 0 ? -rawPhi : rawPhi;
+  // Delta local rotation from bind pose; keep strict unidirectional polarity on local hinge
+  const rawDelta = targetTotalAngle - restHingeRx;
+  const hingeRx = clamp(rawDelta, flexionRangeRad[0], flexionRangeRad[1]);
   const qLower = quatFromEulerXyz(hingeRx, 0, 0);
 
   // Construct upper-to-end vector in upper local space with lower rotated by qLower
@@ -4001,6 +4140,9 @@ function solveContactsAndRomStage6(bindPose, rootDeltaM, localRotations, contact
         const soleOff = end ? chain.soleLocalOffsetM : [0, 0, 0];
         const targetAnkle = vec3Sub(cc.targetWorldM, soleOff);
 
+        const effectiveFlexRange = Array.isArray(cc.flexionRangeRad) && cc.flexionRangeRad.length === 2
+          ? cc.flexionRangeRad
+          : chain.flexionRangeRad;
         const ik = solveTwoBoneSoftIkV2({
           hipWorldPos: fk.worldPos[upper.name],
           parentWorldRot: parentRot,
@@ -4009,7 +4151,7 @@ function solveContactsAndRomStage6(bindPose, rootDeltaM, localRotations, contact
           lowerBindVec,
           bendSign: chain.bendSign,
           poleLocal: chain.poleLocal,
-          flexionRangeRad: chain.flexionRangeRad,
+          flexionRangeRad: effectiveFlexRange,
           enableSoftDamping: cc.softDamping !== false,
         });
         if (ik.softDamped) softIkEngaged = true;
@@ -4184,7 +4326,7 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
 
   if (resolved.kind === 'posture') {
     pushLayer(resolved.layerId ?? 'posture_rest');
-    const pRes = evaluatePostureV2(resolved, simMs, request);
+    const pRes = evaluatePostureV2(resolved, simMs, { ...request, rigMetrics: request.rigMetrics ?? bindPose.rigMetrics });
     postureMetrics = pRes;
     avianMetrics = pRes.avianMetrics ?? null;
     rootDeltaM[0] = pRes.rootDeltaM[0];
@@ -4208,6 +4350,7 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
       presentationMode: resolved.presentationMode,
       phaseOverride: request.phaseOverride,
       snapSpeed: request.snapSpeed === true || dt === 0,
+      rigMetrics: request.rigMetrics ?? bindPose.rigMetrics,
     });
     gaitMetrics = gRes;
     rootDeltaM[0] = gRes.rootDeltaM[0];

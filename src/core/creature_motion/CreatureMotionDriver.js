@@ -15,6 +15,8 @@ import { creatureVocabulary } from './CreatureVocabulary.js';
 import { sampleSocialPose } from './SocialPose.js';
 import { sampleHabitPose } from './HabitPose.js';
 import { poseWorldByBone } from './ContactSolve.js';
+import { readMotionFit } from './MotionFit.js';
+import { createFittedMotion } from './FittedMotion.js';
 import { readSocketBindings } from './SocketBindings.js';
 import { resolveAppendages } from './AppendageChains.js';
 import {
@@ -963,7 +965,56 @@ export class CreatureMotionDriver {
     this.handle = handle;
     this.base = handle.animate.bind(handle);
     this._profile = isPlainRecord(profile) ? profile : empty;
-    this.dna = motionDNA(profile ?? empty, handle.archetype);
+    this.dna = motionDNA(profile ?? empty, handle.archetype, {
+      id: handle.assetId,
+      preset: handle.motionFit?.preset,
+    });
+    const fitAssetId = handle.assetId || instanceId || '';
+    if (handle.motionFit && fitAssetId && handle.joints) {
+      try {
+        const rawBendSign = handle.motionFit.bendSign;
+        const clonedBendSign = rawBendSign && typeof rawBendSign === 'object' ? { ...rawBendSign } : rawBendSign;
+        const rawFit = {
+          version: handle.motionFit.version,
+          preset: handle.motionFit.preset,
+          contacts: handle.motionFit.contacts.map((c) => ({
+            id: c.id,
+            chain: [...c.chain],
+            at: [...c.at],
+            up: [...c.up],
+            forward: [...c.forward],
+            ...(c.bendSign !== undefined ? { bendSign: c.bendSign } : {}),
+          })),
+          anchors: (handle.motionFit.anchors || []).map((a) => ({
+            id: a.id,
+            bone: a.bone,
+            at: [...a.at],
+            up: [...a.up],
+            forward: [...a.forward],
+          })),
+          ...(clonedBendSign !== undefined ? { bendSign: clonedBendSign } : {}),
+        };
+        const normalizedFit = readMotionFit(rawFit, handle.joints, {
+          id: fitAssetId,
+          archetype: handle.archetype,
+          idle: this.dna.idle,
+        });
+        if (normalizedFit && normalizedFit.preset !== handle.motionFit.preset) {
+          handle.motionFit = normalizedFit;
+          if (handle.fitted && handle.bounds) {
+            handle.fitted = createFittedMotion({
+              fit: normalizedFit,
+              nodes: Object.values(handle.joints),
+              bounds: handle.bounds,
+              variants: handle.motionVariants,
+              anchorAliases: handle.anchorAliases,
+            });
+          }
+        }
+      } catch {
+        // Keep original fit if handle is frozen or custom fixture
+      }
+    }
     this._clade = inferClade(handle.assetId, handle.archetype, this.dna.archetype);
     const _bMin = handle.bounds?.min;
     const _bMax = handle.bounds?.max;
@@ -4257,7 +4308,7 @@ export class CreatureMotionDriver {
             r.x = r.y = r.z = 0;
           }
         }
-        if (clip === 'attack') r.x += (-0.29 * this.action.load + 0.16 * this.action.force) * bone.share;
+        if (clip === 'attack' && !d.attackStyle) r.x += (-0.29 * this.action.load + 0.16 * this.action.force) * bone.share;
       }
       if (groundedIdle && !this._hasFreeTorso && !this._hasHeadOrTail && !this.handle.fitted &&
           (role === 'arm' || role === 'claw' || role === 'pincer' || role === 'antenna')) {
@@ -4266,8 +4317,14 @@ export class CreatureMotionDriver {
         r.z += side * 0.016 * breath;
       }
       if (bone.limb && type === 'crustacean_arachnid') {
-        r.z += side * motion * 0.29 * sin(beat + segment * 1.7);
-        r.y += side * motion * 0.23 * cos(beat + segment * 1.7);
+        // Unidirectional upward swing lift (side * rz >= 0) so laterally splayed legs never plunge below y=0!
+        const liftWave = Math.max(0, sin(beat + segment * 1.7));
+        if (bone.lower) {
+          r.x += motion * 0.22 * liftWave;
+        } else {
+          r.z += side * motion * 0.24 * liftWave;
+          r.y += side * motion * 0.22 * cos(beat + segment * 1.7);
+        }
       }
       if (role === 'head' && !hearing && !hand) r.y += d.curiosity * sin(t * 1.37 + this.phase) * pulse;
       if (role === 'crest' || role === 'ear') r.x += 0.09 * sin(beat - d.crestLag);
@@ -4283,7 +4340,11 @@ export class CreatureMotionDriver {
       if (clip === 'preen') applyPreenPose(bone, elapsed, beat);
       if (hearing) applyHearing(bone, hearing);
       if (hand) applyHandAction(bone, this.action, shield);
-      // Keep grounded pelvis planted in bind on idle/preen and fused-ankle stances.
+      // Keep grounded pelvis AND any load-bearing ancestor spine/torso carrying planted legs steady in bind on idle/preen.
+      if (groundedIdle && this._loadedBones.has(joint.name)) {
+        if (bone.main && joint.pivotLocal) Object.assign(p, joint.pivotLocal);
+        r.x = r.y = r.z = 0;
+      }
       if (bone.main && bone.rear && ((groundedIdle) || (variants?.handAction && !this.handle.fitted && (hand || clip === 'idle')))) {
         Object.assign(p, joint.pivotLocal);
         r.x = r.y = r.z = 0;
@@ -4337,6 +4398,31 @@ export class CreatureMotionDriver {
           commitJoint(armRLower);
         }
       }
+      // Enforce anatomical knee/hock/intertarsal polarity after fitted pass so no lower-leg
+      // joint can invert sign during walk/run/attack/sleep.
+      const fittedPreset = this.handle.motionFit?.preset ?? '';
+      const fittedSkipPolarity = fittedPreset === 'arachnid' || type === 'crustacean_arachnid';
+      if (!fittedSkipPolarity) {
+        const isAvianFitted = fittedPreset === 'avian' || fittedPreset === 'digitigrade_biped' || type === 'avian' || type === 'avian_winged' || type === 'winged_drake';
+        for (let i = 0; i < this._uniqueJoints.length; i += 1) {
+          const j = this._uniqueJoints[i];
+          if (!/^leg_(?:F|B)?[LR]_lower/.test(j.name)) continue;
+          if ((j.pivotLocal?.y ?? 0) > 0.05) continue;
+          const lim = j.limits?.rx;
+          const sign = lim && lim[0] === 0 && lim[1] > 0 ? 1
+            : lim && lim[1] === 0 && lim[0] < 0 ? -1
+            : /^leg_F[LR]_lower/.test(j.name) ? 1
+            : /^leg_B[LR]_lower/.test(j.name) ? -1
+            : isAvianFitted ? -1 : 1;
+          if (sign > 0 && j.rotation.x < 0) {
+            j.rotation.x = 0;
+            commitJoint(j);
+          } else if (sign < 0 && j.rotation.x > 0) {
+            j.rotation.x = 0;
+            commitJoint(j);
+          }
+        }
+      }
       this.lastMotionRoute = Object.freeze({
         route: 'legacy',
         ok: true,
@@ -4373,6 +4459,8 @@ export class CreatureMotionDriver {
       applyCladeAttackDifferentiation(this.joints, this._clade, d, attackTime, this._dims, null);
     }
     // Single final commit per unique bone per frame; root never moves or rotates.
+    const unfittedArachnid = type === 'crustacean_arachnid' || type === 'arachnid';
+    const isAvianUnfitted = type === 'avian' || type === 'avian_winged' || type === 'winged_drake';
     for (let i = 0; i < this._uniqueJoints.length; i += 1) {
       const joint = this._uniqueJoints[i];
       if (joint.name === 'root') {
@@ -4387,6 +4475,11 @@ export class CreatureMotionDriver {
         if (!Number.isFinite(r.x)) r.x = 0;
         if (!Number.isFinite(r.y)) r.y = 0;
         if (!Number.isFinite(r.z)) r.z = 0;
+        if (!unfittedArachnid && /^leg_(?:F|B)?[LR]_lower/.test(joint.name) && (joint.pivotLocal?.y ?? 0) <= 0.05) {
+          const sign = /^leg_F[LR]_lower/.test(joint.name) ? 1 : /^leg_B[LR]_lower/.test(joint.name) ? -1 : isAvianUnfitted ? -1 : 1;
+          if (sign > 0 && r.x < 0) r.x = 0;
+          else if (sign < 0 && r.x > 0) r.x = 0;
+        }
       }
       commitJoint(joint);
     }

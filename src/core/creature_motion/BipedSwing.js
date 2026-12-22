@@ -51,13 +51,14 @@ export function sampleBipedSwing({fit,phase,speedMps,occupiedHands=[],strideM,le
     feet.push({id,stance:!speed || stance,weight:speed?weight:1});
     const u=stance?q/duty:(q-duty)/(1-duty);
     const fitBend=typeof fit.bendSign==='number' ? fit.bendSign : fit.bendSign?.[id];
-    const explicitSign=bendSign===-1 || bendSign===1 ? bendSign : (fitBend===-1 || fitBend===1 ? fitBend : null);
+    const rawExplicit=bendSign===-1 || bendSign===1 ? bendSign : (fitBend===-1 || fitBend===1 ? fitBend : null);
+    const explicitSign=(isAvian || isDigitigrade) && rawExplicit>0 ? -1 : rawExplicit;
     const restSign=contact._restBendSign===-1 || contact._restBendSign===1 ? contact._restBendSign : null;
     const kneeSign=explicitSign!==null ? explicitSign : (isAvian || isDigitigrade) ? -1 : restSign!==null ? restSign : 1;
-    const kneeGain=(isAvian || isDigitigrade) ? 1.5 : 1.6;
+    const kneeGain=(isAvian || isDigitigrade) ? 1.15 : 1.55;
     const knee=stance?0:kneeSign*amplitude*kneeGain*Math.sin(Math.PI*u);
     const arc=stance?2*u-1:1+2*((1-duty)*u-ease(u))/duty;
-    const pitch=reach*arc-.5*knee-lean;
+    const pitch=reach*arc-(isAvian || isDigitigrade ? 0.35 : 0.5)*knee-lean;
     rotation[chain[0]]=[pitch,0,0];
     rotation[chain[1]]=[knee,0,0];
     if (chain.length>2) rotation[chain.at(-1)]=[-pitch-knee-lean,0,0];

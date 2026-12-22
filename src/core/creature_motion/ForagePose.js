@@ -146,7 +146,11 @@ function bearingPose(input,base,posed,loaded,lean,allowMain,maxFootDriftM) {
     return solve({rotation,mainDelta:allowMain ? mix(base.mainDelta,shifted) : base.mainDelta.slice()});
   }
   let best=trial(0);
-  if (!planted(best)) return {pose:best.pose,planted:false,residuals:best.residuals};
+  if (!planted(best)) {
+    // Keep feet strictly on the ground plane rather than leaving the body sunk below y=0.
+    const groundedBase=solve(base);
+    return {pose:groundedBase.pose,planted:false,residuals:groundedBase.residuals};
+  }
   let lo=0,hi=1;
   for (let pass=0;pass<8;pass++) {
     const mid=(lo+hi)/2, candidate=trial(mid);

@@ -150,13 +150,21 @@ export function motionDNA(profile = {}, rigType, meta = null) {
     : hasDims ? computeMassScale(heightM ?? 1.0, lengthM ?? heightM ?? 1.0) : inferredStrideMass;
 
   const idHint = meta?.id ?? meta?.assetId ?? profile.assetId ?? profile.id ?? '';
-  const presetHint = meta?.preset ?? profile.preset ?? '';
-  const idleHint = profile.idle ?? baseLoc.idle ?? defaults.idle;
+  const presetHint = meta?.preset ?? profile.preset ?? profile.anatomicalPreset ?? '';
+  const isPredatorQuad = type === 'quadruped' && (
+    presetHint === 'canid' ||
+    profile.attackStyle === 'canid_lunge_bite' ||
+    profile.attackStyle === 'feline_pounce_rake' ||
+    profile.attackStyle === 'bear_maul' ||
+    /(?:wolf|dog|hound|fox|husky|coyote|jackal|hyena|warg|feline|tabby|kitten|lion|tiger|leopard|panther|lynx|cougar|cheetah|bobcat|wildcat|bear|strigibear|owlbear)|(?:^|_)cat(?:_|$)/i.test(idHint)
+  );
+  const overrideGraze = isPredatorQuad && (profile.idle === undefined || profile.idle === 'graze');
+  const idleHint = overrideGraze ? 'prowl' : (profile.idle ?? baseLoc.idle ?? defaults.idle);
   const inferArch = rigType === 'winged_drake' ? 'winged_drake' : type;
   const attackStyle = profile.attackStyle ?? inferAttackStyle(idHint, inferArch, presetHint, idleHint, massScale);
 
   const styleKin = attackStyle ? ATTACK_STYLES[attackStyle] : null;
-  const dna = { ...defaults, ...baseLoc, ...profile, archetype: type, massScale };
+  const dna = { ...defaults, ...baseLoc, ...profile, ...(overrideGraze ? { idle: 'prowl' } : null), archetype: type, massScale };
 
   if (heightM !== null) dna.heightM = heightM;
   if (lengthM !== null) dna.lengthM = lengthM;
