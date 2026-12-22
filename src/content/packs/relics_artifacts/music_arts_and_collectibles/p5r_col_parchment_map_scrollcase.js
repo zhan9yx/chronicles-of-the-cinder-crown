@@ -103,7 +103,7 @@ function buildOakStandAndRemovedCap(g, pal) {
         const col = y === 2
           ? pal.oakLight(x, y, z)
           : (isEdge || y === 0 ? pal.oakDark(x, y, z) : pal.oakMain(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber_oak');
       }
     }
   }
@@ -132,7 +132,7 @@ function buildOakStandAndRemovedCap(g, pal) {
             g.set(x, y, z, pal.brassBright(x, y, z), 'metallic_forged');
           } else {
             const isOuter = x === p.x0 || x === p.x1 || Math.abs(z - cz) === zHalf;
-            g.set(x, y, z, isOuter ? pal.oakDark(x, y, z) : pal.oakMain(x, y, z), 'matte_voxel');
+            g.set(x, y, z, isOuter ? pal.oakDark(x, y, z) : pal.oakMain(x, y, z), 'timber_oak');
           }
         }
       }
@@ -222,7 +222,7 @@ function buildEmbossedLeatherScrollcase(g, pal) {
           if (isBuckle) {
             g.set(x, gy, gz, pal.brassBright(x, gy, gz), 'metallic_forged');
           } else {
-            g.set(x, gy, gz, pal.leatherDark(x, gy, gz), 'matte_voxel');
+            g.set(x, gy, gz, pal.leatherDark(x, gy, gz), 'leather_dark');
           }
         } else {
           let col = pal.leatherMain(x, gy, gz);
@@ -233,7 +233,7 @@ function buildEmbossedLeatherScrollcase(g, pal) {
           } else if (dy < -2) {
             col = pal.leatherDark(x, gy, gz);
           }
-          g.set(x, gy, gz, col, 'matte_voxel');
+          g.set(x, gy, gz, col, 'leather_dark');
         }
       }
     }
@@ -263,7 +263,7 @@ function buildEmbossedLeatherScrollcase(g, pal) {
         const gy = Math.round(cy + dy);
         const gz = cz + dz;
         const col = r >= 2.2 ? pal.parchmentTop(x, gy, gz) : pal.parchmentShade(x, gy, gz);
-        g.set(x, gy, gz, col, 'matte_voxel');
+        g.set(x, gy, gz, col, 'parchment_aged');
       }
     }
   }
@@ -291,7 +291,7 @@ function buildSeaChartWaxSealAndDividers(g, pal) {
           const col = (z === zMin || z === zMax)
             ? pal.parchmentEdge(x, y, z)
             : (y >= 3 ? pal.parchmentTop(x, y, z) : pal.parchmentShade(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'parchment_aged');
         }
       }
     }
@@ -305,8 +305,8 @@ function buildSeaChartWaxSealAndDividers(g, pal) {
   // 2. Flat double-layer unrolled sea-chart sheet grounded strictly flush at y = 0..2
   for (let z = zMin; z <= zMax; z += 1) {
     for (let x = xMin; x <= xMax; x += 1) {
-      g.set(x, 0, z, pal.parchmentEdge(x, 0, z), 'matte_voxel');
-      g.set(x, 1, z, pal.parchmentShade(x, 1, z), 'matte_voxel');
+      g.set(x, 0, z, pal.parchmentEdge(x, 0, z), 'parchment_aged');
+      g.set(x, 1, z, pal.parchmentShade(x, 1, z), 'parchment_aged');
 
       const isBorder = x === xMin || x === xMax || z === zMin || z === zMax;
       const isInnerRule =
@@ -340,7 +340,7 @@ function buildSeaChartWaxSealAndDividers(g, pal) {
           col = pal.seaWash(x, 2, z);
         }
       }
-      g.set(x, 2, z, col, 'matte_voxel');
+      g.set(x, 2, z, col, 'parchment_aged');
     }
   }
 
@@ -348,7 +348,7 @@ function buildSeaChartWaxSealAndDividers(g, pal) {
   for (let x = 15; x <= 40; x += 2) {
     const rz = Math.round(28 - Math.sin((x - 15) * 0.14) * 3.8 + (x - 15) * 0.12);
     if (rz >= zMin + 3 && rz <= zMax - 3) {
-      g.set(x, 2, rz, pal.inkRouteRed(x, 2, rz), 'matte_voxel');
+      g.set(x, 2, rz, pal.inkRouteRed(x, 2, rz), 'parchment_aged');
     }
   }
 
@@ -518,7 +518,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['parchment_aged', 'metallic_forged', 'glazed_ceramic', 'leather_dark', 'timber_oak']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -139,7 +139,7 @@ function buildCarvedStonePlinthAndVelvet(g, pal) {
         else if (y === 8 || isCarvedArch) col = pal.stoneLight;
         else if (y === 2 || y === 6) col = pal.stoneWarm;
         else if (((x * 7 + y * 5 + z * 11) >>> 0) % 13 === 0) col = pal.stoneShadow;
-        setV(g, x, y, z, col, 'matte_voxel');
+        setV(g, x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -164,7 +164,7 @@ function buildCarvedStonePlinthAndVelvet(g, pal) {
         let col = pal.velvetMid;
         if (y === 10 && hash <= 3) col = pal.velvetBright;
         else if (hash <= 2 || oct >= rVelvet - 1.6) col = pal.velvetShadow;
-        setV(g, x, y, z, col, 'matte_voxel');
+        setV(g, x, y, z, col, 'cloth_velvet');
       }
     }
   }
@@ -489,7 +489,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'emissive_glow', 'translucent_crystal', 'cloth_velvet', 'stone_ashlar']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

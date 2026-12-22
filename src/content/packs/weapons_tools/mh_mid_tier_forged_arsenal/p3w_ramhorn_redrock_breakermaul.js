@@ -212,7 +212,7 @@ function buildBreakermaulVoxels(lod) {
           } else {
             col = strata <= 3 ? PALETTE.redrockDeep : PALETTE.redrockDark;
           }
-          setSafe(g, x, y, z, col, undefined);
+          setSafe(g, x, y, z, col, 'stone_ashlar');
         }
       }
     }
@@ -288,7 +288,7 @@ function buildBreakermaulVoxels(lod) {
               } else {
                 col = PALETTE.hornDark;
               }
-              setSafe(g, hx + dx, hy + dy, hz + dz, col, undefined);
+              setSafe(g, hx + dx, hy + dy, hz + dz, col, 'bone_antler');
             }
           }
         }
@@ -389,7 +389,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

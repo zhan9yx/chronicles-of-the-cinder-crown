@@ -6,12 +6,12 @@
  * `c11_col_gilt_parchment_oracle`
  * (`pack_c11_music_arts_and_collectibles`):
  * - Chamfered dark-walnut divination tray grounded strictly flush at y = 0
- *   across both LOD0 and LOD1 (`matte_voxel`), lined inside a cleanly carved
+ *   across both LOD0 and LOD1 (`timber_oak`), lined inside a cleanly carved
  *   recess (`g.clear()`) with royal-purple velvet cushion and reinforced with
  *   forged-gold corner brackets (`metallic_forged`).
  * - Three fanned gold-foil-rimmed parchment astral oracle cards laid across
  *   the velvet bed: left crescent-moon and center sun-wheel parchment faces
- *   (`matte_voxel` + `metallic_forged` gilt borders), alongside a right
+ *   (`parchment_aged` + `metallic_forged` gilt borders), alongside a right
  *   face-down card showcasing deep ultramarine star-orbit tracks with subtle
  *   luminous constellation nodes (`emissive_glow`).
  * - Fitted walnut-and-ultramarine oracle deck box resting on the rear-right
@@ -135,7 +135,7 @@ function buildVelvetLinedWoodenTray(g, pal) {
             if (y === 0) col = pal.walnutDark;
             else if (y === 6) col = pal.walnutRim;
             else if (((x * 5 + y * 3 + z * 7) >>> 0) % 11 === 0) col = pal.walnutDark;
-            setV(g, x, y, z, col, 'matte_voxel');
+            setV(g, x, y, z, col, 'parchment_aged');
           }
         } else {
           // Clear interior tray recess cleanly via g.clear() before laying velvet bed
@@ -165,7 +165,7 @@ function buildVelvetLinedWoodenTray(g, pal) {
           if (y === 4 && hash <= 3) col = pal.velvetLight;
           else if (hash <= 2) col = pal.velvetDark;
           else if (Math.abs(dx) >= hw - 5 || Math.abs(dz) >= hd - 5) col = pal.velvetShadow;
-          setV(g, x, y, z, col, 'matte_voxel');
+          setV(g, x, y, z, col, 'parchment_aged');
         }
       }
     }
@@ -199,7 +199,7 @@ function buildOracleCard(g, pal, cardCx, baseY, cardCz, angleRad, motif) {
       const isFoilBorder = Math.abs(u) >= halfW - 1.15 || Math.abs(v) >= halfL - 1.15;
 
       // Base thickness layer (baseY)
-      setV(g, x, baseY, z, isFoilBorder ? pal.goldMid : pal.parchmentEdge, 'matte_voxel');
+      setV(g, x, baseY, z, isFoilBorder ? pal.goldMid : pal.parchmentEdge, 'parchment_aged');
 
       // Top decorated card face (baseY + 1)
       const topY = baseY + 1;
@@ -230,7 +230,7 @@ function buildOracleCard(g, pal, cardCx, baseY, cardCz, angleRad, motif) {
           setV(g, x, topY, z, pal.astralTrackCyan, 'emissive_glow');
         } else {
           const col = ((x * 7 + z * 11) >>> 0) % 7 === 0 ? pal.ultramarineDeep : pal.ultramarineMid;
-          setV(g, x, topY, z, col, 'matte_voxel');
+          setV(g, x, topY, z, col, 'parchment_aged');
         }
       } else if (motif === 'sun') {
         // Aged parchment face with gilt sun-wheel & radiant rays
@@ -246,10 +246,10 @@ function buildOracleCard(g, pal, cardCx, baseY, cardCz, angleRad, motif) {
         } else if (isSunCore || isSunRay) {
           setV(g, x, topY, z, pal.goldBright, 'metallic_forged');
         } else if (isCornerStar) {
-          setV(g, x, topY, z, pal.ultramarineMid, 'matte_voxel');
+          setV(g, x, topY, z, pal.ultramarineMid, 'parchment_aged');
         } else {
           const isAged = Math.abs(u) >= halfW - 2.0 || Math.abs(v) >= halfL - 2.0;
-          setV(g, x, topY, z, isAged ? pal.parchmentEdge : pal.parchmentCream, 'matte_voxel');
+          setV(g, x, topY, z, isAged ? pal.parchmentEdge : pal.parchmentCream, 'parchment_aged');
         }
       } else {
         // 'moon': Aged parchment face with ultramarine crescent moon & astral stars
@@ -264,10 +264,10 @@ function buildOracleCard(g, pal, cardCx, baseY, cardCz, angleRad, motif) {
         if (isStarPip) {
           setV(g, x, topY, z, pal.astralStarGlow, 'emissive_glow');
         } else if (isCrescent) {
-          setV(g, x, topY, z, dOuter >= 2.8 ? pal.goldBright : pal.ultramarineMid, dOuter >= 2.8 ? 'metallic_forged' : 'matte_voxel');
+          setV(g, x, topY, z, dOuter >= 2.8 ? pal.goldBright : pal.ultramarineMid, dOuter >= 2.8 ? 'metallic_forged' : 'parchment_aged');
         } else {
           const isAged = Math.abs(u) >= halfW - 2.0 || Math.abs(v) >= halfL - 2.0;
-          setV(g, x, topY, z, isAged ? pal.parchmentEdge : pal.parchmentCream, 'matte_voxel');
+          setV(g, x, topY, z, isAged ? pal.parchmentEdge : pal.parchmentCream, 'parchment_aged');
         }
       }
     }
@@ -314,7 +314,7 @@ function buildOracleDeckBox(g, pal) {
             setV(g, x, y, z, y === 12 || isFrontLatch ? pal.goldBright : pal.goldMid, 'metallic_forged');
           } else {
             const col = y === 12 ? pal.walnutRim : (y % 3 === 0 ? pal.walnutDark : pal.walnutMid);
-            setV(g, x, y, z, col, 'matte_voxel');
+            setV(g, x, y, z, col, 'parchment_aged');
           }
         } else {
           // Clear interior card chamber via g.clear() before inserting stacked deck
@@ -335,9 +335,9 @@ function buildOracleDeckBox(g, pal) {
         if (y < 14) {
           // Layered gold-gilded card edges visible along the stack
           if (isEdge) {
-            setV(g, x, y, z, y % 2 === 0 ? pal.goldBright : pal.parchmentEdge, y % 2 === 0 ? 'metallic_forged' : 'matte_voxel');
+            setV(g, x, y, z, y % 2 === 0 ? pal.goldBright : pal.parchmentEdge, y % 2 === 0 ? 'metallic_forged' : 'parchment_aged');
           } else {
-            setV(g, x, y, z, pal.parchmentCream, 'matte_voxel');
+            setV(g, x, y, z, pal.parchmentCream, 'parchment_aged');
           }
         } else {
           // Top card of the stack shows the ultramarine star-orbit back with gold frame
@@ -350,7 +350,7 @@ function buildOracleDeckBox(g, pal) {
             } else if (Math.abs(r - 3.2) < 0.55) {
               setV(g, x, y, z, pal.goldMid, 'metallic_forged');
             } else {
-              setV(g, x, y, z, (dx + dz) % 2 === 0 ? pal.ultramarineMid : pal.ultramarineDeep, 'matte_voxel');
+              setV(g, x, y, z, (dx + dz) % 2 === 0 ? pal.ultramarineMid : pal.ultramarineDeep, 'parchment_aged');
             }
           }
         }
@@ -436,16 +436,16 @@ export function build(id = ASSET_ID, ctx = {}) {
   const g = grid(GRID_W, GRID_H, GRID_D, VS, { lodStep: isLod1 ? 2 : 1 });
 
   const pal = {
-    // Dark walnut reading tray & deck box (`matte_voxel`)
+    // Dark walnut reading tray & deck box (`timber_walnut`)
     walnutDark: paint('timber', 0x2c1a12),
     walnutMid: paint('timber', 0x4b2d1d),
     walnutRim: paint('timber', 0x69412b),
-    // Royal-purple velvet tray cushion (`matte_voxel`)
+    // Royal-purple velvet tray cushion (`cloth_velvet`)
     velvetShadow: paint('silk', 0x2a103a),
     velvetDark: paint('silk', 0x3f1858),
     velvetMid: paint('silk', 0x5c247e),
     velvetLight: paint('silk', 0x7c3ba0),
-    // Aged cream parchment oracle cards & ultramarine card backs (`matte_voxel`)
+    // Aged cream parchment oracle cards & ultramarine card backs (`parchment_aged`)
     parchmentCream: paint('plaster', 0xf0e4c8),
     parchmentEdge: paint('plaster', 0xd2be96),
     ultramarineDeep: paint('silk', 0x16265c),
@@ -548,7 +548,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['parchment_aged', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -122,7 +122,7 @@ function buildOakPlinthAndVelvet(g, pal) {
           if (y === 0) col = pal.oakDark;
           else if (isRim && y === tier.y1) col = pal.oakLight;
           else col = grain <= 4 ? pal.oakDark : (grain >= 14 ? pal.oakLight : pal.oakMid);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'timber_oak');
         }
       }
     }
@@ -153,7 +153,7 @@ function buildOakPlinthAndVelvet(g, pal) {
         const col = isTuft
           ? pal.velvetShadow
           : (y === 8 ? pal.velvetPlush : pal.velvetCrimson);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'cloth_velvet');
       }
     }
   }
@@ -200,7 +200,7 @@ function buildCowhideRucksack(g, pal) {
         else if (isBoot) col = hash <= 7 ? pal.leatherDark : pal.leatherDeep;
         else if (hash <= 4) col = pal.leatherDeep;
         else if (hash >= 16) col = pal.leatherWarm;
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'leather_dark');
       }
     }
   }
@@ -220,7 +220,7 @@ function buildCowhideRucksack(g, pal) {
         const col = isEdge
           ? pal.leatherDark
           : (hash <= 3 ? pal.leatherDeep : (hash >= 10 ? pal.leatherWarm : pal.leatherMid));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'leather_dark');
       }
     }
   }
@@ -247,7 +247,7 @@ function buildCowhideRucksack(g, pal) {
         if (isEyelet) {
           g.set(x, y, z, pal.steelBright, 'metallic_forged');
         } else {
-          g.set(x, y, z, ox === 0 ? pal.strapMid : pal.strapDark, 'matte_voxel');
+          g.set(x, y, z, ox === 0 ? pal.strapMid : pal.strapDark, 'leather_dark');
         }
       }
     }
@@ -309,7 +309,7 @@ function buildCowhideRucksack(g, pal) {
         if (isClasp) {
           g.set(x, y, z, pal.steelBright, 'metallic_forged');
         } else {
-          g.set(x, y, z, y >= 24 ? pal.leatherDark : pal.leatherMid, 'matte_voxel');
+          g.set(x, y, z, y >= 24 ? pal.leatherDark : pal.leatherMid, 'leather_dark');
         }
       }
     }
@@ -335,10 +335,10 @@ function buildCowhideRucksack(g, pal) {
           continue;
         }
         if (isStrapRing && r >= 3.3) {
-          g.set(x, y, z, dy >= 3 ? pal.steelBright : pal.strapDark, dy >= 3 ? 'metallic_forged' : 'matte_voxel');
+          g.set(x, y, z, dy >= 3 ? pal.steelBright : pal.strapDark, dy >= 3 ? 'metallic_forged' : 'leather_dark');
         } else {
           const spiral = ((Math.round(r * 2) + dx) & 1) === 0;
-          g.set(x, y, z, spiral ? pal.bedrollMid : pal.bedrollDark, 'matte_voxel');
+          g.set(x, y, z, spiral ? pal.bedrollMid : pal.bedrollDark, 'cloth_linen');
         }
       }
     }
@@ -351,7 +351,7 @@ function buildCowhideRucksack(g, pal) {
         const x = rxCenter + scx + ox;
         const z = CZ - 10 - (y >= 18 && y <= 32 ? 1 : 0);
         if (!inBounds(x, y, z)) continue;
-        g.set(x, y, z, Math.abs(ox) === 2 ? pal.strapDark : pal.leatherDeep, 'matte_voxel');
+        g.set(x, y, z, Math.abs(ox) === 2 ? pal.strapDark : pal.leatherDeep, 'leather_dark');
       }
     }
   }
@@ -393,7 +393,7 @@ function buildWaxSealedPassScroll(g, pal) {
             y,
             z,
             isBuckle ? pal.steelBright : pal.strapDark,
-            isBuckle ? 'metallic_forged' : 'matte_voxel',
+            isBuckle ? 'metallic_forged' : 'leather_dark',
           );
           continue;
         }
@@ -402,7 +402,7 @@ function buildWaxSealedPassScroll(g, pal) {
         const col = y <= 13 || y >= 40
           ? pal.parchmentEdge
           : (hash <= 3 ? pal.parchmentWarm : pal.parchmentBase);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'parchment_aged');
       }
     }
   }
@@ -568,12 +568,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze([
-      'matte_voxel',
-      'metallic_forged',
-      'glazed_ceramic',
-      'emissive_glow',
-    ]),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'leather_dark', 'cloth_velvet', 'emissive_glow', 'cloth_linen', 'parchment_aged', 'glazed_ceramic', 'timber_oak']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

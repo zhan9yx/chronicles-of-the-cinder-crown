@@ -96,9 +96,10 @@ export function build(options = {}) {
     const rxBase = 18.8 + f * 9.8;
     const rzBase = 14.2 + f * 7.6;
 
-    for (let a = 0; a < 148; a += 1) {
-      const ang = (a / 148) * Math.PI * 2;
-      const pleatWave = isBelt ? 0 : Math.sign(Math.sin(ang * 14)) * 1.4;
+    // Wave-19C: dense angular sampling (360 steps, dTheta*r <= 0.50 vox) removes all ragged hem holes
+    for (let a = 0; a < 360; a += 1) {
+      const ang = (a / 360) * Math.PI * 2;
+      const pleatWave = isBelt ? 0 : Math.tanh(Math.sin(ang * 14) * 2.5) * 1.35;
       const rx = rxBase + pleatWave;
       const rz = rzBase + pleatWave;
       const dzTest = Math.sin(ang) * rz;
@@ -109,10 +110,10 @@ export function build(options = {}) {
         const px = cx + Math.cos(ang) * (rx - t * 0.9);
         const pz = cz + Math.sin(ang) * (rz - t * 0.9);
         if (isBelt) {
-          const stud = t === 0 && y === 28 && (a % 10 === 0);
+          const stud = t === 0 && y === 28 && (a % 24 === 0);
           draw(px, y, pz, stud ? cBrass(px, y, pz) : cBelt(px, y, pz), stud ? 3 : 2);
         } else {
-          const isStripe = y <= 7 || (a % 20 < 4);
+          const isStripe = y <= 7 || (a % 48 < 8);
           draw(px, y, pz, pleatWave < 0 ? cTartanLo(px, y, pz) : (isStripe ? cBelt(px, y, pz) : cTartan(px, y, pz)), isStripe ? 2 : 1);
         }
       }

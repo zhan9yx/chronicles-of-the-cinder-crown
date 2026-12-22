@@ -169,7 +169,7 @@ function buildShieldmaulVoxels(lod) {
                 : tuft === 2
                   ? PALETTE.furMid
                   : PALETTE.furDark;
-            setSafe(g, CX + dx, y, CZ + dz, col, undefined);
+            setSafe(g, CX + dx, y, CZ + dz, col, 'hide_fur');
           } else {
             // Cross-wrapped dark fur-leather haft
             const wrap = (y + dx * 2 + dz) % 5;
@@ -178,7 +178,7 @@ function buildShieldmaulVoxels(lod) {
               : wrap <= 2
                 ? PALETTE.furMid
                 : PALETTE.furWarm;
-            setSafe(g, CX + dx, y, CZ + dz, col, undefined);
+            setSafe(g, CX + dx, y, CZ + dz, col, 'leather_dark');
           }
         }
       }
@@ -244,7 +244,7 @@ function buildShieldmaulVoxels(lod) {
           } else {
             col = bandLocal <= 2 ? PALETTE.shellDeep : PALETTE.shellBlue;
           }
-          setSafe(g, x, y, z, col, undefined);
+          setSafe(g, x, y, z, col, 'chitin_shell');
         }
       }
     }
@@ -422,7 +422,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

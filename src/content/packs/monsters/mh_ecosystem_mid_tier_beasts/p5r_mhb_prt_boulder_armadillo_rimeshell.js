@@ -148,7 +148,7 @@ function buildDisplayPlinthAndCradle(g, pal) {
           : isEdge
             ? pal.oakWarm
             : pal.oakMid;
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'timber_oak');
       }
     }
   }
@@ -284,7 +284,7 @@ function buildGlacialCarapace(g, pal) {
             : hNoise > 0.78
               ? pal.boneFrost
               : pal.boneSlate;
-        setSafe(g, px, py, pz, pBone(px, py, pz), 'matte_voxel');
+        setSafe(g, px, py, pz, pBone(px, py, pz), 'bone_antler');
       }
 
       // 2. Mid bone-plate armor & hexagonal socket rim (t = 2)
@@ -294,14 +294,14 @@ function buildGlacialCarapace(g, pal) {
 
       if (isBandSeam) {
         // Frost-packed overlap seam between armadillo dorsal segments
-        setSafe(g, mx, my, mz, pal.frostSnow(mx, my, mz), 'matte_voxel');
+        setSafe(g, mx, my, mz, pal.frostSnow(mx, my, mz), 'snow_frost');
         continue;
       }
 
       const isOuterMargin = rad2 > 0.78;
       if (isOuterMargin) {
         const pMargin = hNoise > 0.62 ? pal.boneFrost : pal.boneLight;
-        setSafe(g, mx, my, mz, pMargin(mx, my, mz), 'matte_voxel');
+        setSafe(g, mx, my, mz, pMargin(mx, my, mz), 'bone_antler');
         continue;
       }
 
@@ -309,7 +309,7 @@ function buildGlacialCarapace(g, pal) {
       if (hCell > 0.86) {
         // Keratinous slate-blue bone bezel framing each hex crystal plate
         const pBezel = hNoise > 0.65 ? pal.frostSnow : pal.boneSlate;
-        setSafe(g, mx, my, mz, pBezel(mx, my, mz), 'matte_voxel');
+        setSafe(g, mx, my, mz, pBezel(mx, my, mz), 'bone_antler');
       } else if (hCell > 0.72) {
         // Subtle glowing frost seam nestled between hexagonal crystal plates
         const pGlow = hNoise > 0.5 ? pal.rimeGlowCore : pal.rimeGlowDeep;
@@ -467,7 +467,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'bone_antler', 'timber_oak', 'translucent_crystal', 'snow_frost', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

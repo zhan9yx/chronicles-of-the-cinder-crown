@@ -109,7 +109,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 'matte_voxel';
+        let chosenMatKey = 'stone_granite';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -126,7 +126,7 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 'matte_voxel';
+              const matKey = src.materialKeys[matId] || 'stone_granite';
               let score = 1;
               if (dy === 0 && sy === 0) score += 20;
               if (matKey === 'metallic_forged') score += 8;
@@ -181,7 +181,7 @@ function buildGranitePlinth(g, pal) {
         const x = CX + dx;
         const z = CZ + dz;
         const col = pickGraniteColor(pal, x, y, z, y <= 2);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_granite');
       }
     }
   }
@@ -196,7 +196,7 @@ function buildGranitePlinth(g, pal) {
         const x = CX + dx;
         const z = CZ + dz;
         const col = pickGraniteColor(pal, x, y, z, y <= 7);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_granite');
       }
     }
   }
@@ -219,7 +219,7 @@ function buildGranitePlinth(g, pal) {
           const x = cx + dx;
           const z = cz + dz;
           if (x < 1 || x >= GRID_W - 1 || z < 1 || z >= GRID_D - 1) continue;
-          g.set(x, y, z, pal.graniteDamp(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.graniteDamp(x, y, z), 'stone_granite');
         }
       }
     }
@@ -249,7 +249,7 @@ function buildGraniteSteleShaft(g, pal) {
           continue;
         }
         const col = pickGraniteColor(pal, x, y, z, y <= 18);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_granite');
       }
     }
   }
@@ -265,7 +265,7 @@ function buildGraniteSteleShaft(g, pal) {
         const x = CX + dx;
         const z = CZ + dz;
         const col = pickGraniteColor(pal, x, y, z, false);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_granite');
       }
     }
   }
@@ -386,7 +386,7 @@ function buildBaseMossAndRoadsideFlowers(g, pal) {
           if (y === mp.topY && h < 0.35) continue;
           const col = h > 0.65 ? pal.mossBright(x, y, z)
             : (h > 0.28 ? pal.mossMid(x, y, z) : pal.mossDark(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'foliage_moss');
         }
       }
     }
@@ -401,7 +401,7 @@ function buildBaseMossAndRoadsideFlowers(g, pal) {
         if (!g.get(x, y, z)) continue;
         const onCorner = Math.abs(dx) >= 7 && Math.abs(dz) >= 4;
         if (onCorner && hash3D(x, y, z, 89) > 0.45) {
-          g.set(x, y, z, pal.mossMid(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.mossMid(x, y, z), 'foliage_moss');
         }
       }
     }
@@ -425,8 +425,8 @@ function buildBaseMossAndRoadsideFlowers(g, pal) {
       Math.round((fl.base[1] + fl.tip[1]) / 2),
       Math.round((fl.base[2] + fl.tip[2]) / 2),
     ];
-    strand(g, [fl.base, mid, fl.tip], (x, y, z) => pal.stemGreen(x, y, z), 0, 'matte_voxel');
-    g.set(mid[0] + 1, mid[1], mid[2], pal.mossBright(mid[0] + 1, mid[1], mid[2]), 'matte_voxel');
+    strand(g, [fl.base, mid, fl.tip], (x, y, z) => pal.stemGreen(x, y, z), 0, 'foliage_herb');
+    g.set(mid[0] + 1, mid[1], mid[2], pal.mossBright(mid[0] + 1, mid[1], mid[2]), 'foliage_moss');
 
     const [tx, ty, tz] = fl.tip;
     const petalFn = pal[fl.petal];

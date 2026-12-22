@@ -10,7 +10,7 @@
  *   aged deckle edges, curled front-right corner, vermilion double-line border
  *   with corner frets, official ink calligraphy columns, an alley-end well
  *   cadastral parcel diagram, and a visibly recessed knife-scraped ink
- *   alteration zone with fresh dark overwritten survey numerals (`matte_voxel`).
+ *   alteration zone with fresh dark overwritten survey numerals (`parchment_aged`).
  * - Square-framed forged-brass magnifying glass resting on corner props over
  *   the scraped boundary digits with a turned rosewood-and-brass handle and a
  *   hollowed (`g.clear()`) frame seating a convex optical crystal lens
@@ -19,7 +19,7 @@
  *   center finial along the upper-left margin, a slim steel-bladed ink-scraping
  *   penknife angled beside the alteration, a glossy raised cinnabar wax seal
  *   medallion, and a small celadon cinnabar seal-paste dish (`metallic_forged`
- *   + `glazed_ceramic` + `matte_voxel`).
+ *   + `glazed_ceramic` + `parchment_aged`).
  */
 
 import {
@@ -114,13 +114,13 @@ function buildDeedParchmentAndMarkings(g, pal) {
           }
         } else if (dist <= 2.45) {
           if (dist <= 1.15) {
-            g.set(x, y, z, pal.woodDark(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.woodDark(x, y, z), 'timber_oak');
           } else {
             const isOuterRoll = dist >= 1.85;
             const col = isOuterRoll
               ? ((z === zMin + 1 || z === zMax - 1) ? pal.vermilionBorder(x, y, z) : pal.paperEdgeDark(x, y, z))
               : pal.paperBase(x, y, z);
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'parchment_aged');
           }
         }
       }
@@ -134,15 +134,15 @@ function buildDeedParchmentAndMarkings(g, pal) {
       const cornerLift = (x >= 44 && z >= 32 && (x - 43) + (z - 31) >= 4) ? 1 : 0;
 
       // Grounded backing layer at y = 0
-      g.set(x, 0, z, pal.paperBack(x, 0, z), 'matte_voxel');
+      g.set(x, 0, z, pal.paperBack(x, 0, z), 'parchment_aged');
 
       // Mid sheet at y = 1
-      g.set(x, 1, z, pal.paperBase(x, 1, z), 'matte_voxel');
+      g.set(x, 1, z, pal.paperBase(x, 1, z), 'parchment_aged');
 
       // Top face at y = 2 (or y = 3 at curled corner)
       const topY = 2 + cornerLift;
       if (cornerLift > 0) {
-        g.set(x, 2, z, pal.paperEdgeDark(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.paperEdgeDark(x, 2, z), 'parchment_aged');
       }
 
       const isOuterMargin = x === xMin || x === xMax || z === zMin || z === zMax;
@@ -161,7 +161,7 @@ function buildDeedParchmentAndMarkings(g, pal) {
       } else if (isOuterRedFrame || isInnerRedFrame || isCornerFret) {
         col = pal.vermilionBorder(x, topY, z);
       }
-      g.set(x, topY, z, col, 'matte_voxel');
+      g.set(x, topY, z, col, 'parchment_aged');
     }
   }
 
@@ -172,15 +172,15 @@ function buildDeedParchmentAndMarkings(g, pal) {
     // Thin vermilion column rule between calligraphy lines
     if (i > 0) {
       for (let z = 11; z <= 30; z += 1) {
-        g.set(cx - 2, 2, z, pal.vermilionBorder(cx - 2, 2, z), 'matte_voxel');
+        g.set(cx - 2, 2, z, pal.vermilionBorder(cx - 2, 2, z), 'wax_seal');
       }
     }
     for (let z = 12; z <= 29; z += 1) {
       // Rhythmic character strokes with natural spacing
       if ((z + i * 2) % 3 !== 0) {
-        g.set(cx, 2, z, pal.inkFaded(cx, 2, z), 'matte_voxel');
+        g.set(cx, 2, z, pal.inkFaded(cx, 2, z), 'parchment_aged');
         if ((z + i) % 4 === 0 && cx + 1 <= 41) {
-          g.set(cx + 1, 2, z, pal.inkFaded(cx + 1, 2, z), 'matte_voxel');
+          g.set(cx + 1, 2, z, pal.inkFaded(cx + 1, 2, z), 'parchment_aged');
         }
       }
     }
@@ -189,17 +189,17 @@ function buildDeedParchmentAndMarkings(g, pal) {
   // 4. Cadastral parcel map of the alley-end well (left-center, x = 12..27, z = 11..23)
   // Parcel boundary lines in vermilion
   for (let x = 12; x <= 27; x += 1) {
-    g.set(x, 2, 12, pal.vermilionBorder(x, 2, 12), 'matte_voxel');
-    g.set(x, 2, 22, pal.vermilionBorder(x, 2, 22), 'matte_voxel');
+    g.set(x, 2, 12, pal.vermilionBorder(x, 2, 12), 'wax_seal');
+    g.set(x, 2, 22, pal.vermilionBorder(x, 2, 22), 'wax_seal');
   }
   for (let z = 12; z <= 22; z += 1) {
-    g.set(12, 2, z, pal.vermilionBorder(12, 2, z), 'matte_voxel');
-    g.set(27, 2, z, pal.vermilionBorder(27, 2, z), 'matte_voxel');
+    g.set(12, 2, z, pal.vermilionBorder(12, 2, z), 'wax_seal');
+    g.set(27, 2, z, pal.vermilionBorder(27, 2, z), 'wax_seal');
   }
   // Narrow alley corridor leading to the circular alley-end well centered at (17, 17)
   for (let x = 12; x <= 16; x += 1) {
-    g.set(x, 2, 16, pal.inkFaded(x, 2, 16), 'matte_voxel');
-    g.set(x, 2, 18, pal.inkFaded(x, 2, 18), 'matte_voxel');
+    g.set(x, 2, 16, pal.inkFaded(x, 2, 16), 'parchment_aged');
+    g.set(x, 2, 18, pal.inkFaded(x, 2, 18), 'parchment_aged');
   }
   const wellCx = 17;
   const wellCz = 17;
@@ -209,9 +209,9 @@ function buildDeedParchmentAndMarkings(g, pal) {
       const wx = wellCx + dx;
       const wz = wellCz + dz;
       if (r <= 1.2) {
-        g.set(wx, 2, wz, pal.inkWellBlue(wx, 2, wz), 'matte_voxel');
+        g.set(wx, 2, wz, pal.inkWellBlue(wx, 2, wz), 'parchment_aged');
       } else if (r <= 2.35) {
-        g.set(wx, 2, wz, pal.inkFaded(wx, 2, wz), 'matte_voxel');
+        g.set(wx, 2, wz, pal.inkFaded(wx, 2, wz), 'parchment_aged');
       }
     }
   }
@@ -223,17 +223,17 @@ function buildDeedParchmentAndMarkings(g, pal) {
       const isCorePatch = x >= 21 && x <= 25 && z >= 15 && z <= 20;
       const isHalo = !isCorePatch && ((x + z) % 2 === 0);
       if (isCorePatch) {
-        g.set(x, 2, z, pal.paperScraped(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.paperScraped(x, 2, z), 'parchment_aged');
       } else if (isHalo) {
-        g.set(x, 2, z, pal.paperSmudge(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.paperSmudge(x, 2, z), 'parchment_aged');
       }
     }
   }
   // Shallow knife-scrape groove carved into top paper layer (exposing pale fiber layer at y = 1)
   g.clear(22, 2, 16);
   g.clear(24, 2, 19);
-  g.set(22, 1, 16, pal.paperScraped(22, 1, 16), 'matte_voxel');
-  g.set(24, 1, 19, pal.paperScraped(24, 1, 19), 'matte_voxel');
+  g.set(22, 1, 16, pal.paperScraped(22, 1, 16), 'parchment_aged');
+  g.set(24, 1, 19, pal.paperScraped(24, 1, 19), 'parchment_aged');
 
   // Fresh, darker re-inked boundary stake numerals overwritten inside the scraped patch
   const forgedStrokes = [
@@ -242,7 +242,7 @@ function buildDeedParchmentAndMarkings(g, pal) {
     [24, 16], [25, 16], [25, 17], [25, 18], [24, 18],
   ];
   for (const [fx, fz] of forgedStrokes) {
-    g.set(fx, 2, fz, pal.inkFresh(fx, 2, fz), 'matte_voxel');
+    g.set(fx, 2, fz, pal.inkFresh(fx, 2, fz), 'parchment_aged');
   }
 
   // 6. Square Vermilion Official Magistrate Stamp (lower-left, x = 12..18, z = 25..31)
@@ -251,9 +251,9 @@ function buildDeedParchmentAndMarkings(g, pal) {
       const isBorder = x === 12 || x === 18 || z === 25 || z === 31;
       const isSealGlyph = ((x - 12) % 2 === 0 && z >= 26 && z <= 30) || (z === 28 && x >= 13 && x <= 17);
       if (isBorder || isSealGlyph) {
-        g.set(x, 2, z, pal.vermilionBright(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.vermilionBright(x, 2, z), 'wax_seal');
       } else {
-        g.set(x, 2, z, pal.vermilionDark(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.vermilionDark(x, 2, z), 'wax_seal');
       }
     }
   }
@@ -273,7 +273,7 @@ function buildDeedParchmentAndMarkings(g, pal) {
         }
       } else if (z >= 31 && x >= 22 && x <= 24) {
         // Short crimson silk ribbon tail emerging under wax seal
-        g.set(x, 2, z, pal.vermilionBright(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.vermilionBright(x, 2, z), 'wax_seal');
       }
     }
   }
@@ -374,7 +374,7 @@ function buildBrassSquareMagnifier(g, pal) {
             g.set(vx, vy, vz, col, 'metallic_forged');
           } else {
             const col = dy > 0 ? pal.woodMid(vx, vy, vz) : pal.woodDark(vx, vy, vz);
-            g.set(vx, vy, vz, col, 'matte_voxel');
+            g.set(vx, vy, vz, col, 'parchment_aged');
           }
         }
       }
@@ -429,11 +429,11 @@ function buildPaperweightPenknifeAndSealDish(g, pal) {
       // Aged bone & rosewood grip
       for (let dz = 0; dz <= 1; dz += 1) {
         const isPin = t === 11 || t === 13;
-        g.set(kx, 3, kz + dz, pal.woodDark(kx, 3, kz + dz), 'matte_voxel');
+        g.set(kx, 3, kz + dz, pal.woodDark(kx, 3, kz + dz), 'timber_oak');
         if (isPin && dz === 0) {
           g.set(kx, 4, kz + dz, pal.brassBright(kx, 4, kz + dz), 'metallic_forged');
         } else {
-          g.set(kx, 4, kz + dz, pal.boneGrip(kx, 4, kz + dz), 'matte_voxel');
+          g.set(kx, 4, kz + dz, pal.boneGrip(kx, 4, kz + dz), 'bone_antler');
         }
       }
     }
@@ -466,7 +466,7 @@ function buildPaperweightPenknifeAndSealDish(g, pal) {
       const gz = dishCz + dz;
       if (r <= 1.95) {
         g.clear(gx, 6, gz);
-        g.set(gx, 5, gz, pal.vermilionBright(gx, 5, gz), 'matte_voxel');
+        g.set(gx, 5, gz, pal.vermilionBright(gx, 5, gz), 'wax_seal');
       }
     }
   }
@@ -597,7 +597,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['parchment_aged', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

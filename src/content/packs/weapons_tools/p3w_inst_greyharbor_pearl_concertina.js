@@ -146,11 +146,11 @@ function buildConcertinaVoxels(lod) {
           if (isCrest && nearVertex) {
             setSafe(g, x, y, z, PALETTE.brassGold, 'metallic_forged');
           } else if (isCrest) {
-            setSafe(g, x, y, z, ((y + z) & 1) ? PALETTE.bellowsCrimsonHi : PALETTE.bellowsCrimson, undefined);
+            setSafe(g, x, y, z, ((y + z) & 1) ? PALETTE.bellowsCrimsonHi : PALETTE.bellowsCrimson, 'leather_dark');
           } else if (isValley) {
-            setSafe(g, x, y, z, PALETTE.bellowsNavyDeep, undefined);
+            setSafe(g, x, y, z, PALETTE.bellowsNavyDeep, 'leather_dark');
           } else {
-            setSafe(g, x, y, z, tri > 0.5 ? PALETTE.bellowsNavyMid : PALETTE.bellowsNavy, undefined);
+            setSafe(g, x, y, z, tri > 0.5 ? PALETTE.bellowsNavyMid : PALETTE.bellowsNavy, 'leather_dark');
           }
         }
       }
@@ -161,7 +161,7 @@ function buildConcertinaVoxels(lod) {
     for (let y = 5; y <= 27; y++) {
       for (let z = 7; z <= 35; z++) {
         if (hexDist(y - CY, z - CZ) <= 10.6) {
-          setSafe(g, x, y, z, PALETTE.acousticDark, undefined);
+          setSafe(g, x, y, z, PALETTE.acousticDark, 'timber_walnut');
         }
       }
     }
@@ -202,7 +202,7 @@ function buildConcertinaVoxels(lod) {
               setSafe(g, x, y, z, pickPearl(y, z), 'iridescent_scale');
             } else if (step >= 5 && hd <= 8.2) {
               // Recessed dark acoustic soundboard behind fretwork grille
-              setSafe(g, x, y, z, PALETTE.acousticDark, undefined);
+              setSafe(g, x, y, z, PALETTE.acousticDark, 'timber_walnut');
             } else {
               const col = isRim
                 ? PALETTE.mahoganyDark
@@ -263,8 +263,8 @@ function buildConcertinaVoxels(lod) {
         for (let dz = 0; dz <= 1; dz++) {
           setSafe(g, outerX, ky + dy, kz + dz, PALETTE.brassAged, 'metallic_forged');
           // Protruding ivory button shaft & pearlescent key cap
-          setSafe(g, outerX + dir, ky + dy, kz + dz, PALETTE.ivoryWarm, undefined);
-          setSafe(g, outerX + dir * 2, ky + dy, kz + dz, PALETTE.ivoryBright, undefined);
+          setSafe(g, outerX + dir, ky + dy, kz + dz, PALETTE.ivoryWarm, 'bone_antler');
+          setSafe(g, outerX + dir * 2, ky + dy, kz + dz, PALETTE.ivoryBright, 'bone_antler');
         }
       }
       setSafe(g, outerX + dir * 2, ky, kz, PALETTE.pearlCream, 'iridescent_scale');
@@ -282,7 +282,7 @@ function buildConcertinaVoxels(lod) {
         if (isBuckle) {
           setSafe(g, sx, sy, CZ + dz, dz === 0 ? PALETTE.brassBright : PALETTE.brassGold, 'metallic_forged');
         } else {
-          setSafe(g, sx, sy, CZ + dz, dz === 0 ? PALETTE.strapHighlight : PALETTE.strapLeather, undefined);
+          setSafe(g, sx, sy, CZ + dz, dz === 0 ? PALETTE.strapHighlight : PALETTE.strapLeather, 'leather_dark');
         }
       }
     }
@@ -367,7 +367,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

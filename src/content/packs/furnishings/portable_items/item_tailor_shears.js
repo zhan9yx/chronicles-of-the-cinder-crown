@@ -28,38 +28,48 @@ export function buildVisual(ctx = {}) {
     materialKeys: ['forged_metal', 'metal', 'iron', 'brass'],
   }));
 
-  // Lower blade (y = 0..1): runs from left shank (x = 9, z = 8) to sharp tip (x = 23, z = 11)
+  // Lower blade (y = 0..1): solid 6-connected tapered steel blade from shank (x = 9) to tip (x = 23)
+  let prevLoZ = 8;
   for (let x = 9; x <= 23; x++) {
     const t = (x - 9) / 14;
-    const zc = 7.6 + t * 3.2;
-    const halfW = (1 - t) * 1.45 + 0.35;
-    for (let z = 0; z < 16; z++) {
-      const dz = Math.abs(z - zc);
-      if (dz <= halfW) {
-        const isEdge = z < zc;
-        grid.set(x, 0, z, isEdge ? 0xd9e1e8 : 0x9aa4ae, 'forged_metal');
-        if (dz <= halfW * 0.72 && x <= 21) {
-          grid.set(x, 1, z, isEdge ? 0xe3ebf2 : 0xb2bcc6, 'metal');
-        }
+    const zc = 7.7 + t * 2.6;
+    const halfW = (1 - t) * 1.55 + 0.65;
+    const z0 = Math.max(0, Math.round(zc - halfW));
+    const z1 = Math.min(15, Math.round(zc + halfW));
+    const bridgeLo = Math.min(z0, prevLoZ);
+    const bridgeHi = Math.max(z1, prevLoZ);
+    for (let z = bridgeLo; z <= bridgeHi; z++) {
+      const isSpine = z >= zc;
+      const inTip = x >= 22;
+      if (inTip && Math.abs(z - Math.round(zc)) > 0) continue;
+      grid.set(x, 0, z, isSpine ? 0x9aa4ae : 0xd9e1e8, 'forged_metal');
+      if (!inTip && (z >= zc - 0.8 || z === Math.round(zc))) {
+        grid.set(x, 1, z, isSpine ? 0xb2bcc6 : 0xe3ebf2, 'metal');
       }
     }
+    prevLoZ = Math.round(zc);
   }
 
-  // Upper blade (y = 2..3): crosses at pivot (x = 12, z = 8) to sharp tip (x = 23, z = 5)
+  // Upper blade (y = 1..2): crosses at pivot (x = 12, z = 8) to solid tip (x = 23)
+  let prevHiZ = 8;
   for (let x = 9; x <= 23; x++) {
     const t = (x - 9) / 14;
-    const zc = 8.4 - t * 3.2;
-    const halfW = (1 - t) * 1.45 + 0.35;
-    for (let z = 0; z < 16; z++) {
-      const dz = Math.abs(z - zc);
-      if (dz <= halfW) {
-        const isEdge = z > zc;
-        grid.set(x, 2, z, isEdge ? 0xe5edf5 : 0xa5afb8, 'forged_metal');
-        if (dz <= halfW * 0.72 && x <= 21) {
-          grid.set(x, 3, z, isEdge ? 0xf0f6fc : 0xc0cad4, 'metal');
-        }
+    const zc = 8.3 - t * 2.6;
+    const halfW = (1 - t) * 1.55 + 0.65;
+    const z0 = Math.max(0, Math.round(zc - halfW));
+    const z1 = Math.min(15, Math.round(zc + halfW));
+    const bridgeLo = Math.min(z0, prevHiZ);
+    const bridgeHi = Math.max(z1, prevHiZ);
+    for (let z = bridgeLo; z <= bridgeHi; z++) {
+      const isSpine = z <= zc;
+      const inTip = x >= 22;
+      if (inTip && Math.abs(z - Math.round(zc)) > 0) continue;
+      grid.set(x, 1, z, isSpine ? 0xa5afb8 : 0xe5edf5, 'forged_metal');
+      if (!inTip && (z <= zc + 0.8 || z === Math.round(zc))) {
+        grid.set(x, 2, z, isSpine ? 0xc0cad4 : 0xf0f6fc, 'metal');
       }
     }
+    prevHiZ = Math.round(zc);
   }
 
   // Raised brass pivot bolt & nut at crossing (x = 11..13, z = 7..9, y = 0..4)
@@ -131,7 +141,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === 'matte' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

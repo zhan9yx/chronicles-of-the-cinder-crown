@@ -31,7 +31,7 @@ function hash3(x, y, z) {
 export function buildVisual(ctx = {}) {
   const grid = _w7CraftPaint(new VoxelCraftGrid(20, 22, 18, {
     voxelSizeMeters: VOXEL_SIZE_M,
-    materialKeys: ['matte_voxel', 'brass', 'thatch'],
+    materialKeys: ['leather_dark', 'brass', 'thatch'],
   }));
 
   const cx = 9.5;
@@ -49,7 +49,7 @@ export function buildVisual(ctx = {}) {
         if (u * u + v * v <= 1.0) {
           const ridge = Math.abs(Math.sin(Math.atan2(v, u) * 4)) > 0.85;
           const col = ridge ? 0x6b3f24 : (hash3(x, y, z) > 0.5 ? 0x854f2d : 0x774627);
-          grid.set(x, y, z, col, 'matte_voxel');
+          grid.set(x, y, z, col, 'leather_dark');
         }
       }
     }
@@ -72,7 +72,7 @@ export function buildVisual(ctx = {}) {
       for (let x = 0; x < 20; x++) {
         const d = Math.hypot(x - cx, z - cz);
         if (d <= r && d >= r - 1.5) {
-          grid.set(x, y, z, 0x7c4a2a, 'matte_voxel');
+          grid.set(x, y, z, 0x7c4a2a, 'leather_dark');
         } else if (d < r - 1.5 && y <= 19) {
           grid.set(x, y, z, ((x + z) & 1) ? 0xf5c542 : 0xdba428, 'brass');
         }
@@ -110,7 +110,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === 'matte' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

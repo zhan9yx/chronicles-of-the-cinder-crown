@@ -112,7 +112,7 @@ export const machineSpec = Object.freeze({
   grade: 0,
   flueCount: 1,
   hearthCount: 1,
-  materials: Object.freeze(['matte_voxel', 'forged_metal', 'brass', 'emissive_lamp']),
+  materials: Object.freeze(['stone_cobble', 'forged_metal', 'brass', 'emissive_lamp']),
 });
 
 export const kineticParts = Object.freeze([]);
@@ -155,7 +155,7 @@ export const spec = Object.freeze({
   tags: Object.freeze(['furnishing', 'ironthorn', 'stove', 'coal_stove', 'hearth', 'flue']),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'matte_voxel') {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone_cobble') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -439,7 +439,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (y <= maxYAtZ && d <= rad && (y <= 6 || d >= rad - 1.6)) {
           const isRib = y === 6 || y === 13 || y === 20;
           const col = isRib ? P.galvLight : (dx + y) % 3 === 0 ? P.galvDark : P.galvMid;
-          g.set(scCx + dx, y, scCz + dz, col, 'matte_voxel');
+          g.set(scCx + dx, y, scCz + dz, col, 'forged_metal');
         }
       }
     }

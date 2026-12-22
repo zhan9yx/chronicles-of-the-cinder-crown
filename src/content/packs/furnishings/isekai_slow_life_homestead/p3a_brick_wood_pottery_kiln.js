@@ -210,6 +210,9 @@ export function build(idOrCtx = {}, maybeCtx) {
   const step = lod >= 1 ? 2 : 1;
   const voxelSize = VOXEL_SIZE * step;
   const g = _w7CraftPaint(grid(Math.ceil(DIM_X / step), Math.ceil(DIM_Y / step), Math.ceil(DIM_Z / step), voxelSize));
+  g.materialKeys[0] = 'stone_ashlar';
+  g._matIndexByKey.delete('matte_voxel');
+  g._matIndexByKey.set('stone_ashlar', 1);
   const op = createScaledOps(g, step);
 
   const P = {
@@ -482,7 +485,7 @@ function _w7CraftPaint(g, defaultPreset = 'ashlar') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === 'matte' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

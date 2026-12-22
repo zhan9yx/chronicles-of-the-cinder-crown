@@ -675,6 +675,33 @@ function sculptMovableLeadTypePress() {
   return c;
 }
 
+export const BAMBOO_SCREEN_PAPER_VAT_FLUID_CONTAINERS = Object.freeze([
+  Object.freeze({
+    id: 'c11_mch_bamboo_screen_paper_vat_basin',
+    kind: 'mulberry_pulp_vat',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 215,
+    floorY: 0.24,
+    rimY: 0.63,
+    innerBoundsM: Object.freeze({
+      min: Object.freeze([-0.60, 0.24, -0.30]),
+      max: Object.freeze([-0.03, 0.63, 0.30]),
+    }),
+    fillPort: Object.freeze({
+      localPos: Object.freeze([-0.315, 0.63, 0.0]),
+      normal: Object.freeze([0, 1, 0]),
+      radiusM: 0.27,
+    }),
+    drainPort: Object.freeze({
+      localPos: Object.freeze([0.15, 0.24, 0.33]),
+      normal: Object.freeze([0, 0, 1]),
+      radiusM: 0.06,
+    }),
+    allowedKinds: Object.freeze(['water', 'mulberry_pulp']),
+  }),
+]);
+
 /** 16. 竹帘抄纸压槽 (`furnishing`, 0.030m) */
 function sculptBambooScreenPaperVat() {
   const c = createWorkshopVoxelCollector(52, 48, 38, { voxelSizeMeters: MCH_FURN_VOXEL_M });
@@ -685,8 +712,7 @@ function sculptBambooScreenPaperVat() {
   c.hollowBox(3, 17, 6, 28, 19, 32, 1, P.copperPipe, 'vat_copper_strap_high');
   c.addBox(4, 4, 7, 27, 21, 31, P.oakBeam, 'pulp_vat_cooperage');
   c.carveBox(6, 8, 9, 25, 21, 29, 'vat_basin_cavity');
-  c.addBox(6, 8, 9, 25, 19, 29, P.paperPulp, 'milky_mulberry_pulp_bath');
-  c.addBox(8, 18, 11, 23, 19, 27, P.glassClear, 'water_surface_sheen');
+  // Skill 21 section 5.2: dry watertight coopered oak vat shell (static pulp/water removed; see fluidContainers metadata).
 
   // Vat bridge horns supporting tilted fine-ribbed bamboo deckle screen with freshly couched wet sheet
   c.addBox(5, 21, 16, 26, 23, 21, P.oakDeep, 'vat_horn_rest');
@@ -696,7 +722,7 @@ function sculptBambooScreenPaperVat() {
 
   // Right twin-post helical screw dewatering press (+X, x: 31..48, y: 4..47)
   c.addBox(31, 4, 9, 48, 8, 29, P.graniteMill, 'granite_press_drain_bed');
-  c.addBox(30, 6, 28, 34, 8, 32, P.waterWheelBlue, 'pressed_water_runoff');
+  // Skill 21 section 5.2: pressed water runoff removed (dry drain bed).
   c.addBox(32, 8, 16, 36, 43, 22, P.oakDeep, 'press_post_west');
   c.addBox(43, 8, 16, 47, 43, 22, P.oakDeep, 'press_post_east');
   c.addBox(31, 41, 14, 48, 45, 24, P.oakBeam, 'press_nut_crosshead');
@@ -711,7 +737,9 @@ function sculptBambooScreenPaperVat() {
   c.addBox(33, 33, 18, 46, 35, 20, P.brassBright, 'screw_capstan_bar');
 
   stampArtisanToolTray(c, 26, 4, 8);
-  c.setPrimitiveCount(26);
+  c.fluidContainers = BAMBOO_SCREEN_PAPER_VAT_FLUID_CONTAINERS;
+  c.fluidSources = Object.freeze([]);
+  c.setPrimitiveCount(23);
   return c;
 }
 

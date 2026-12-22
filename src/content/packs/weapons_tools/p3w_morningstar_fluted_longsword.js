@@ -150,7 +150,7 @@ function buildLongswordVoxels(lod) {
           if (y === 23) {
             setSafe(g, CX + dx, y, CZ + dz, PALETTE.goldBright, 'metallic_forged');
           } else if (isRiser) {
-            setSafe(g, CX + dx, y, CZ + dz, PALETTE.crimsonDark, undefined);
+            setSafe(g, CX + dx, y, CZ + dz, PALETTE.crimsonDark, 'leather_dark');
           } else if (isUpper) {
             // Spiral crimson leather wrap on upper hand zone
             const band = (y + dx + dz) % 4;
@@ -159,12 +159,12 @@ function buildLongswordVoxels(lod) {
               : band === 1
                 ? PALETTE.crimsonBright
                 : PALETTE.crimsonMid;
-            setSafe(g, CX + dx, y, CZ + dz, col, undefined);
+            setSafe(g, CX + dx, y, CZ + dz, col, 'leather_dark');
           } else {
             // Cord-ribbed dark espresso leather on lower hand zone
             const rib = y % 3 === 0;
             const col = rib ? PALETTE.leatherDark : PALETTE.leatherMid;
-            setSafe(g, CX + dx, y, CZ + dz, col, 'wood');
+            setSafe(g, CX + dx, y, CZ + dz, col, 'leather_dark');
           }
         }
       }
@@ -355,7 +355,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

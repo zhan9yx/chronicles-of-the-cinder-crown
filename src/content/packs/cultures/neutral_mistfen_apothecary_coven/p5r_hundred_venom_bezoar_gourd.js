@@ -127,11 +127,11 @@ function buildBogwoodDisplayCradle(g, pal) {
         const isRim = or >= rLim - 1.1;
 
         if (y === 6 && isRim) {
-          g.set(gx, y, gz, pal.bogTrim(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, pal.bogTrim(gx, y, gz), 'timber_oak');
         } else if (y === 7 && or <= 6.2) {
-          g.set(gx, y, gz, pal.bogSeat(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, pal.bogSeat(gx, y, gz), 'timber_oak');
         } else {
-          g.set(gx, y, gz, isRim ? pal.bogEdge(gx, y, gz) : pal.bogDark(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, isRim ? pal.bogEdge(gx, y, gz) : pal.bogDark(gx, y, gz), 'timber_oak');
         }
       }
     }
@@ -173,7 +173,7 @@ function buildBogwoodDisplayCradle(g, pal) {
             y,
             gz,
             isFootCap ? pal.roseGoldDark(gx, y, gz) : pal.bogEdge(gx, y, gz),
-            isFootCap ? 'metallic_forged' : 'matte_voxel',
+            isFootCap ? 'metallic_forged' : 'timber_oak',
           );
         }
       }
@@ -205,7 +205,7 @@ function buildBogwoodDisplayCradle(g, pal) {
           y,
           gz,
           isTip ? pal.roseGoldBright(gx, y, gz) : pal.bogTrim(gx, y, gz),
-          isTip ? 'metallic_forged' : 'matte_voxel',
+          isTip ? 'metallic_forged' : 'timber_oak',
         );
       }
     }
@@ -421,7 +421,7 @@ function buildCinnabarCordAndWaistRing(g, pal) {
           y,
           gz,
           isHighlight ? pal.cinnabarBright(gx, y, gz) : pal.cinnabarDeep(gx, y, gz),
-          'matte_voxel',
+          'cord_hemp',
         );
       }
     }
@@ -446,7 +446,7 @@ function buildCinnabarCordAndWaistRing(g, pal) {
           y,
           gz,
           ((dx + y) & 1) === 0 ? pal.cinnabarBright(cx + dx, y, gz) : pal.cinnabarMid(cx + dx, y, gz),
-          'matte_voxel',
+          'cord_hemp',
         );
       }
     }
@@ -469,12 +469,12 @@ function buildCinnabarCordAndWaistRing(g, pal) {
           y,
           gz + oz,
           isOuter ? pal.cinnabarDeep(gx, y, gz + oz) : pal.cinnabarBright(gx, y, gz + oz),
-          'matte_voxel',
+          'cord_hemp',
         );
       }
     } else {
-      g.set(gx, y, gz, pal.cinnabarMid(gx, y, gz), 'matte_voxel');
-      g.set(gx, y, gz + 1, pal.cinnabarDeep(gx, y, gz + 1), 'matte_voxel');
+      g.set(gx, y, gz, pal.cinnabarMid(gx, y, gz), 'cord_hemp');
+      g.set(gx, y, gz + 1, pal.cinnabarDeep(gx, y, gz + 1), 'cord_hemp');
     }
   }
 
@@ -536,7 +536,7 @@ function buildRoseGoldStopper(g, pal) {
           y,
           gz,
           isCinnabarInlay ? pal.cinnabarBright(gx, y, gz) : pal.roseGoldBright(gx, y, gz),
-          isCinnabarInlay ? 'matte_voxel' : 'metallic_forged',
+          isCinnabarInlay ? 'gourd_lacquer' : 'metallic_forged',
         );
       }
     }
@@ -679,12 +679,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze([
-      'matte_voxel',
-      'metallic_forged',
-      'translucent_crystal',
-      'emissive_glow',
-    ]),
+    sharedMaterialKeys: Object.freeze(['timber_oak', 'translucent_crystal', 'metallic_forged', 'cord_hemp', 'emissive_glow', 'gourd_lacquer']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

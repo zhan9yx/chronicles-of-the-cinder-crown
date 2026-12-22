@@ -7,7 +7,7 @@
  * - Tightly coiled braided cowhide leather whip body with articulated forged-iron joints
  *   (>= 3x3 cross-section along entire coil for rock-solid LOD1 continuity).
  * - Sculpted silver-and-bronze snarling steppe wolfhead grip pommel inlaid with vivid
- *   turquoise eyes (`forged_metal` + `matte`).
+ *   turquoise eyes (`forged_metal` + `leather_dark`).
  * - Sharp recurved crescent-blade war chakram linked to the whip tip via a forged-bronze
  *   swivel shackle, with hollow open center and flaring recurved steel wing edges.
  * - Zero heavy pedestal or stand; rests cleanly at y = 0 (groundOffsetY = 0, bufMinY = 0).
@@ -82,7 +82,7 @@ const PAL = Object.freeze({
   fangIvory: 0xede6d5,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'leather_dark') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -90,7 +90,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'leather_dark') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -127,7 +127,7 @@ function buildWolfheadGrip(g) {
         } else {
           const braid = ((x + dy + dz) % 4 + 4) % 4;
           const col = braid === 0 ? PAL.leatherDeep : (braid === 2 ? PAL.leatherTan : PAL.leatherMid);
-          setSafe(g, x, dy, gripZ + dz, col, 'matte');
+          setSafe(g, x, dy, gripZ + dz, col, 'leather_dark');
         }
       }
     }
@@ -167,10 +167,10 @@ function buildWolfheadGrip(g) {
   boxSafe(g, 6, 4, gripZ - 1, 7, 5, gripZ + 1, PAL.bronzeDeep, 'forged_metal');
   // Lower snarling jaw & bright ivory/silver fangs (x = 7..12, y = 0..2)
   boxSafe(g, 7, 0, gripZ - 1, 12, 1, gripZ + 1, PAL.silverDark, 'forged_metal');
-  setSafe(g, 7, 2, gripZ - 1, PAL.fangIvory, 'matte');
-  setSafe(g, 7, 2, gripZ + 1, PAL.fangIvory, 'matte');
-  setSafe(g, 9, 2, gripZ - 1, PAL.fangIvory, 'matte');
-  setSafe(g, 9, 2, gripZ + 1, PAL.fangIvory, 'matte');
+  setSafe(g, 7, 2, gripZ - 1, PAL.fangIvory, 'bone_antler');
+  setSafe(g, 7, 2, gripZ + 1, PAL.fangIvory, 'bone_antler');
+  setSafe(g, 9, 2, gripZ - 1, PAL.fangIvory, 'bone_antler');
+  setSafe(g, 9, 2, gripZ + 1, PAL.fangIvory, 'bone_antler');
 
   // Swept-back pointed wolf ears (x = 13..16, y = 7..10, z = gripZ +- 2..3)
   boxSafe(g, 13, 7, gripZ - 3, 15, 8, gripZ - 2, PAL.silverMid, 'forged_metal');
@@ -179,10 +179,10 @@ function buildWolfheadGrip(g) {
   boxSafe(g, 14, 9, gripZ + 2, 16, 10, gripZ + 3, PAL.bronzeBright, 'forged_metal');
 
   // Inlaid vivid turquoise wolf eyes on both flanks (x = 11..12, y = 4..5, z = gripZ +- 3)
-  boxSafe(g, 11, 4, gripZ - 3, 12, 5, gripZ - 3, PAL.turquoiseBright, 'matte');
-  setSafe(g, 11, 4, gripZ - 3, PAL.turquoiseDeep, 'matte');
-  boxSafe(g, 11, 4, gripZ + 3, 12, 5, gripZ + 3, PAL.turquoiseBright, 'matte');
-  setSafe(g, 11, 4, gripZ + 3, PAL.turquoiseDeep, 'matte');
+  boxSafe(g, 11, 4, gripZ - 3, 12, 5, gripZ - 3, PAL.turquoiseBright, 'glazed_ceramic');
+  setSafe(g, 11, 4, gripZ - 3, PAL.turquoiseDeep, 'glazed_ceramic');
+  boxSafe(g, 11, 4, gripZ + 3, 12, 5, gripZ + 3, PAL.turquoiseBright, 'glazed_ceramic');
+  setSafe(g, 11, 4, gripZ + 3, PAL.turquoiseDeep, 'glazed_ceramic');
 
   // Forged-bronze swivel ring connecting grip front to coiled whip body
   boxSafe(g, 31, 1, gripZ - 1, 34, 4, gripZ + 1, PAL.bronzeBright, 'forged_metal');
@@ -265,7 +265,7 @@ function buildCoiledWhipBody(g) {
             if (weave === 0) col = PAL.leatherDeep;
             else if (weave === 3) col = PAL.leatherTan;
             else if (weave === 4 && dy > 0) col = PAL.leatherStitch;
-            setSafe(g, cx + dx, gy, cz + dz, col, 'matte');
+            setSafe(g, cx + dx, gy, cz + dz, col, 'leather_dark');
           }
         }
       }
@@ -310,7 +310,7 @@ function buildRecurvedChakramWarRing(g) {
 
       for (let y = yMin; y <= yMax; y++) {
         if (isTurquoiseStud && y === 3) {
-          setSafe(g, ringCx + dx, y, ringCz + dz, PAL.turquoiseBright, 'matte');
+          setSafe(g, ringCx + dx, y, ringCz + dz, PAL.turquoiseBright, 'glazed_ceramic');
         } else if (isInnerRim) {
           const col = y >= 2 ? PAL.bronzeBright : PAL.bronzeDeep;
           setSafe(g, ringCx + dx, y, ringCz + dz, col, 'forged_metal');
@@ -370,7 +370,7 @@ function _w7CraftPaint(g, defaultPreset = 'fur') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

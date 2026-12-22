@@ -6,14 +6,14 @@
  * Hollow-Oak Shed-Antler Forester Shrine (`鹿角守林龛`):
  * - Ancient gnarled oak stump (~1.12m wide x 1.32m tall x 0.84m deep) grounded
  *   strictly flush at y = 0 on mossy forest flagstones and buttressed roots
- *   (`matte_voxel`).
+ *   (`timber_oak`).
  * - Deeply hollowed arched woodland shrine niche carved cleanly via `g.clear()`,
  *   lined with warm heartwood planks, a carved forest-guardian totem plaque with
  *   subtle glowing emerald forest-rune inlay (`emissive_rune`), and a projecting
  *   cedar offering ledge.
  * - Crowned by a moss-tufted cedar-shingle gable hood and a majestic sweeping pair
  *   of snow-white naturally shed stag antlers bound with a forged-iron strap
- *   (`matte_voxel`, `metallic_forged`).
+ *   (`timber_oak`, `metallic_forged`).
  * - Offerings on the ledge: textured woodland pinecones, dried forest mushrooms,
  *   and a forged-iron lantern cage housing a glowing ghostly-green fluorite core
  *   (`metallic_forged`, `emissive_glow`).
@@ -149,7 +149,7 @@ function buildHollowOakStumpShrine(g, pal) {
         const col = isMoss
           ? (hash3(x, y, z) > 0.5 ? pal.mossBright(x, y, z) : pal.mossDeep(x, y, z))
           : (y === 0 ? pal.stoneDark(x, y, z) : pal.stoneBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber_oak');
       }
     }
   }
@@ -187,10 +187,10 @@ function buildHollowOakStumpShrine(g, pal) {
           } else {
             col = hash3(x, y >> 1, z) > 0.66 ? pal.barkLight(x, y, z) : pal.barkBase(x, y, z);
           }
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'timber_oak');
         } else {
           // Warm solid oak heartwood interior
-          setSafe(g, x, y, z, pal.heartwoodBase(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.heartwoodBase(x, y, z), 'timber_oak');
         }
       }
     }
@@ -218,7 +218,7 @@ function buildHollowOakStumpShrine(g, pal) {
       const z = CZ + 2;
       if (y > 30 && Math.hypot(dx, y - 30) > 5.2) continue;
       const isFrame = Math.abs(dx) === 5 || y === 16;
-      setSafe(g, x, y, z, isFrame ? pal.barkDeep(x, y, z) : pal.heartwoodWarm(x, y, z), 'matte_voxel');
+      setSafe(g, x, y, z, isFrame ? pal.barkDeep(x, y, z) : pal.heartwoodWarm(x, y, z), 'timber_oak');
     }
   }
   // Subtle glowing emerald woodland-spirit stag rune inlaid on center plaque (gy = 21..30)
@@ -243,7 +243,7 @@ function buildHollowOakStumpShrine(g, pal) {
         const x = CX + dx;
         const isEdge = y === 14 || z === CZ + 16 || Math.abs(dx) === 10;
         const col = isEdge ? pal.barkDeep(x, y, z) : pal.heartwoodWarm(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber_oak');
       }
     }
   }
@@ -252,8 +252,8 @@ function buildHollowOakStumpShrine(g, pal) {
     for (let y = 9; y <= 13; y += 1) {
       const zMax = CZ + 10 + (y - 9);
       for (let z = CZ + 8; z <= zMax; z += 1) {
-        setSafe(g, CX + side, y, z, pal.barkBase(CX + side, y, z), 'matte_voxel');
-        setSafe(g, CX + side + (side < 0 ? 1 : -1), y, z, pal.barkDeep(CX + side, y, z), 'matte_voxel');
+        setSafe(g, CX + side, y, z, pal.barkBase(CX + side, y, z), 'timber_oak');
+        setSafe(g, CX + side + (side < 0 ? 1 : -1), y, z, pal.barkDeep(CX + side, y, z), 'timber_oak');
       }
     }
   }
@@ -285,7 +285,7 @@ function buildRoofHoodAndShedAntlers(g, pal) {
         } else {
           col = pal.shingleBase(x, y, z);
         }
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'timber_oak');
       }
     }
   }
@@ -310,19 +310,19 @@ function buildRoofHoodAndShedAntlers(g, pal) {
 
   for (const s of [-1, 1]) {
     // Main sweeping antler beam (3 smooth segments curving out, up, and slightly forward)
-    paintTube(g, CX + s * 2, 47, mountZ + 1, CX + s * 11, 51, mountZ + 2, 1.85, 1.55, antlerColor, 'matte_voxel');
-    paintTube(g, CX + s * 11, 51, mountZ + 2, CX + s * 20, 58, mountZ, 1.55, 1.25, antlerColor, 'matte_voxel');
-    paintTube(g, CX + s * 20, 58, mountZ, CX + s * 23, 66, mountZ - 2, 1.25, 0.75, antlerColor, 'matte_voxel');
+    paintTube(g, CX + s * 2, 47, mountZ + 1, CX + s * 11, 51, mountZ + 2, 1.85, 1.55, antlerColor, 'bone_antler');
+    paintTube(g, CX + s * 11, 51, mountZ + 2, CX + s * 20, 58, mountZ, 1.55, 1.25, antlerColor, 'bone_antler');
+    paintTube(g, CX + s * 20, 58, mountZ, CX + s * 23, 66, mountZ - 2, 1.25, 0.75, antlerColor, 'bone_antler');
 
     // Brow tine sweeping forward & slightly up near base
-    paintTube(g, CX + s * 6, 49, mountZ + 1, CX + s * 9, 54, mountZ + 5, 1.25, 0.72, antlerColor, 'matte_voxel');
+    paintTube(g, CX + s * 6, 49, mountZ + 1, CX + s * 9, 54, mountZ + 5, 1.25, 0.72, antlerColor, 'bone_antler');
 
     // Mid trez tine rising steeply inward/upward
-    paintTube(g, CX + s * 14, 53, mountZ + 1, CX + s * 14, 62, mountZ + 3, 1.25, 0.72, antlerColor, 'matte_voxel');
+    paintTube(g, CX + s * 14, 53, mountZ + 1, CX + s * 14, 62, mountZ + 3, 1.25, 0.72, antlerColor, 'bone_antler');
 
     // Upper royal crown fork tines
-    paintTube(g, CX + s * 19, 58, mountZ, CX + s * 16, 65, mountZ, 1.1, 0.70, antlerColor, 'matte_voxel');
-    paintTube(g, CX + s * 21, 61, mountZ - 1, CX + s * 25, 65, mountZ + 1, 1.0, 0.68, antlerColor, 'matte_voxel');
+    paintTube(g, CX + s * 19, 58, mountZ, CX + s * 16, 65, mountZ, 1.1, 0.70, antlerColor, 'bone_antler');
+    paintTube(g, CX + s * 21, 61, mountZ - 1, CX + s * 25, 65, mountZ + 1, 1.0, 0.68, antlerColor, 'bone_antler');
   }
 }
 
@@ -347,7 +347,7 @@ function buildOfferingsAndFluoriteLantern(g, pal) {
           const z = cn.cz + dz;
           if (y < 16) continue;
           const isScaleTip = ((dx + dy + dz) & 1) === 0;
-          setSafe(g, x, y, z, isScaleTip ? pal.pineconeScale(x, y, z) : pal.pineconeDark(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, isScaleTip ? pal.pineconeScale(x, y, z) : pal.pineconeDark(x, y, z), 'foliage_moss');
         }
       }
     }
@@ -362,7 +362,7 @@ function buildOfferingsAndFluoriteLantern(g, pal) {
   for (const sh of shrooms) {
     // Pale dried mushroom stalk
     for (let dy = 0; dy < sh.h; dy += 1) {
-      setSafe(g, sh.cx, 16 + dy, sh.cz, pal.shroomStem(sh.cx, 16 + dy, sh.cz), 'matte_voxel');
+      setSafe(g, sh.cx, 16 + dy, sh.cz, pal.shroomStem(sh.cx, 16 + dy, sh.cz), 'foliage_moss');
     }
     // Dried umber-ochre mushroom cap
     const capY = 16 + sh.h;
@@ -372,7 +372,7 @@ function buildOfferingsAndFluoriteLantern(g, pal) {
         if (r > sh.r) continue;
         const x = sh.cx + dx;
         const z = sh.cz + dz;
-        setSafe(g, x, capY, z, r < 1.0 ? pal.shroomCapLight(x, capY, z) : pal.shroomCapDark(x, capY, z), 'matte_voxel');
+        setSafe(g, x, capY, z, r < 1.0 ? pal.shroomCapLight(x, capY, z) : pal.shroomCapDark(x, capY, z), 'foliage_moss');
       }
     }
   }
@@ -550,7 +550,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 28000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_glow', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['timber_oak', 'metallic_forged', 'emissive_glow', 'emissive_rune']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

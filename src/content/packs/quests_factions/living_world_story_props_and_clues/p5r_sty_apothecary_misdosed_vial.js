@@ -4,13 +4,13 @@
  * `c11_sty_apothecary_misdosed_vial` (`pack_c11_living_world_story_props_and_clues`).
  *
  * Spilled Violet-Residue Apothecary Vial (误配残药瓶):
- * - Stained aged-oak apothecary board strictly grounded at y = 0 (`matte_voxel`).
+ * - Stained aged-oak apothecary board strictly grounded at y = 0 (`timber_oak`).
  * - Toppled pale-teal blown-glass apothecary vial (`translucent_crystal`, cavity hollowed
  *   via `g.clear()`) with a forged-brass neck collar (`metallic_forged`) and rolled cork
- *   stopper (`matte_voxel`).
+ *   stopper (`parchment_aged`).
  * - Pure solid micro-voxel spilled wormwood elixir glowing with faint violet-amethyst
  *   alchemical residue (`emissive_rune` + `translucent_crystal` rim + dark herb flecks).
- * - Torn parchment dosage label (`matte_voxel`) bearing faded sepia markings visibly
+ * - Torn parchment dosage label (`parchment_aged`) bearing faded sepia markings visibly
  *   struck through and doubled in fresh black ink, accompanied by graduated forged-brass
  *   balance weights and an ink-stained brass-nib dip pen (`metallic_forged`).
  */
@@ -116,7 +116,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 'matte_voxel';
+        let chosenMatKey = 'parchment_aged';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -133,7 +133,7 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 'matte_voxel';
+              const matKey = src.materialKeys[matId] || 'parchment_aged';
               let score = 1;
               if (dy === 0 && sy === 0) score += 20;
               if (matKey === 'emissive_rune') score += 16;
@@ -175,12 +175,12 @@ function buildApothecaryBoard(g, pal) {
       const isRim = d > -1.6;
       const isPlankSeam = z === 13 || z === 25;
       const col0 = isRim ? pal.oakRim(x, 0, z) : pal.oakDark(x, 0, z);
-      g.set(x, 0, z, col0, 'matte_voxel');
+      g.set(x, 0, z, col0, 'parchment_aged');
 
       if (d <= -0.45) {
         const col1 = isRim ? pal.oakDark(x, 1, z)
           : (isPlankSeam ? pal.oakRim(x, 1, z) : pal.oakMid(x, 1, z));
-        g.set(x, 1, z, col1, 'matte_voxel');
+        g.set(x, 1, z, col1, 'parchment_aged');
       }
     }
   }
@@ -257,7 +257,7 @@ function buildToppledTealVial(g, pal) {
       if (y < 9 || y > 13) continue;
       if (x === 23 && z >= 20) continue; // jagged torn edge
       const isInk = (x === 18 || x === 20) && z === 19;
-      g.set(x, y, z, isInk ? pal.inkSepia(x, y, z) : pal.parchmentMid(x, y, z), 'matte_voxel');
+      g.set(x, y, z, isInk ? pal.inkSepia(x, y, z) : pal.parchmentMid(x, y, z), 'parchment_aged');
     }
   }
 
@@ -270,7 +270,7 @@ function buildToppledTealVial(g, pal) {
         const y = 3 + dy;
         const z = 10 + dz;
         if (y < 2) continue;
-        g.set(x, y, z, x >= 43 ? pal.corkStained(x, y, z) : pal.corkLight(x, y, z), 'matte_voxel');
+        g.set(x, y, z, x >= 43 ? pal.corkStained(x, y, z) : pal.corkLight(x, y, z), 'cork_wood');
       }
     }
   }
@@ -305,7 +305,7 @@ function buildSpilledVioletElixir(g, pal) {
         g.set(x, 2, z, pal.elixirRim(x, 2, z), 'translucent_crystal');
       } else if (h > 0.88 && minNorm > 0.35) {
         // Dark crushed wormwood herbal sediment fleck suspended in the spill
-        g.set(x, 2, z, pal.wormwoodHerb(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.wormwoodHerb(x, 2, z), 'foliage_moss');
       } else {
         const isBrightCenter = minNorm < 0.45 || h > 0.65;
         const col = isBrightCenter ? pal.elixirGlow(x, 2, z) : pal.elixirDeep(x, 2, z);
@@ -339,7 +339,7 @@ function buildAlteredDosageLabel(g, pal) {
 
       const isEdge = x === 13 || x === 29 || z === 25 || z === 33;
       const col = isEdge ? pal.parchmentEdge(x, 2, z) : pal.parchmentMid(x, 2, z);
-      g.set(x, 2, z, col, 'matte_voxel');
+      g.set(x, 2, z, col, 'parchment_aged');
     }
   }
 
@@ -347,23 +347,23 @@ function buildAlteredDosageLabel(g, pal) {
   for (const lz of [27, 29, 31]) {
     for (let x = 15; x <= 20; x += 1) {
       if ((x + lz) % 3 === 0) continue;
-      g.set(x, 2, lz, pal.inkSepia(x, 2, lz), 'matte_voxel');
+      g.set(x, 2, lz, pal.inkSepia(x, 2, lz), 'parchment_aged');
     }
   }
 
   // Fresh black-ink strike-through over original dosage & bold doubled dosage mark (x = 22..27)
   // Strike-through diagonal across old dose at x = 20..22
-  strand(g, [[20, 2, 27], [22, 2, 31]], (x, y, z) => pal.inkBlack(x, y, z), 0, 'matte_voxel');
+  strand(g, [[20, 2, 27], [22, 2, 31]], (x, y, z) => pal.inkBlack(x, y, z), 0, 'parchment_aged');
   // Bold doubled dosage numerals ("II" -> "IV" / double-thick tally strokes) in fresh black ink
   for (const ix of [24, 26, 27]) {
     for (let z = 27; z <= 31; z += 1) {
-      g.set(ix, 2, z, pal.inkBlack(ix, 2, z), 'matte_voxel');
+      g.set(ix, 2, z, pal.inkBlack(ix, 2, z), 'parchment_aged');
     }
   }
-  g.set(25, 2, 30, pal.inkBlack(25, 2, 30), 'matte_voxel');
+  g.set(25, 2, 30, pal.inkBlack(25, 2, 30), 'parchment_aged');
   // Small dark ink blot smudge near bottom-right corner of label
-  g.set(27, 2, 32, pal.inkBlack(27, 2, 32), 'matte_voxel');
-  g.set(28, 2, 32, pal.inkBlack(28, 2, 32), 'matte_voxel');
+  g.set(27, 2, 32, pal.inkBlack(27, 2, 32), 'parchment_aged');
+  g.set(28, 2, 32, pal.inkBlack(28, 2, 32), 'parchment_aged');
 }
 
 /**
@@ -402,11 +402,11 @@ function buildWeightsAndDipPen(g, pal) {
     [47, 3, 30],
     [51, 3, 29],
   ];
-  strand(g, penShaft, (x, y, z) => pal.penWood(x, y, z), 0, 'matte_voxel');
+  strand(g, penShaft, (x, y, z) => pal.penWood(x, y, z), 0, 'timber_oak');
   // Forged-brass nib ferrule & ink-dipped tip pointing toward the altered label
   g.set(36, 2, 32, pal.brassBright(36, 2, 32), 'metallic_forged');
   g.set(35, 2, 32, pal.brassMid(35, 2, 32), 'metallic_forged');
-  g.set(34, 2, 32, pal.inkBlack(34, 2, 32), 'matte_voxel');
+  g.set(34, 2, 32, pal.inkBlack(34, 2, 32), 'parchment_aged');
 }
 
 export function build(id = ASSET_ID, ctx = {}) {

@@ -8,14 +8,14 @@
  * - Open emerald-linen hardcover apothecary travel diary grounded flush at
  *   y = 0 across both LOD0 and LOD1, trimmed with tarnished forged-brass
  *   corner guards, a hinged brass book clasp, a brass cover pen clip, and a
- *   woven cream bookmark ribbon with brass charm (`matte_voxel` +
+ *   woven cream bookmark ribbon with brass charm (`cloth_linen` +
  *   `metallic_forged`).
  * - Gently arched cream-ivory journal pages separated by a recessed central
  *   spine gutter (`g.clear()`), featuring a sepia snow-mountain ridge sketch
  *   and neat herbalist diary entries on the left spread, and raised 3D
  *   micro-voxel pressed dried golden lotus (trollius) and purple heather
  *   botanical specimens pinned with parchment mounting strips on the right
- *   spread (`matte_voxel`).
+ *   spread (`parchment_aged`).
  * - Companion writing accents: a walnut-and-emerald dip pen with forged-brass
  *   ferrule, clip, and split nib resting across the lower-right page, plus a
  *   small hollowed (`g.clear()`) faceted crystal sepia ink bottle with brass
@@ -113,7 +113,7 @@ function buildEmeraldLinenCoverAndBrassClasp(g, pal) {
         } else if (isOuterTrim) {
           col = pal.linenDark(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'parchment_aged');
       }
     }
   }
@@ -162,10 +162,10 @@ function buildEmeraldLinenCoverAndBrassClasp(g, pal) {
   // 4. Cream-gold bookmark ribbon emerging from bottom spine (z = 34..39) with brass charm
   for (let z = 34; z <= 38; z += 1) {
     const rx = z >= 37 ? 26 : 25;
-    g.set(rx, 0, z, pal.ribbonCream(rx, 0, z), 'matte_voxel');
-    g.set(rx + 1, 0, z, pal.ribbonCream(rx + 1, 0, z), 'matte_voxel');
+    g.set(rx, 0, z, pal.ribbonCream(rx, 0, z), 'cloth_linen');
+    g.set(rx + 1, 0, z, pal.ribbonCream(rx + 1, 0, z), 'cloth_linen');
     if (z <= 36) {
-      g.set(rx, 1, z, pal.ribbonCream(rx, 1, z), 'matte_voxel');
+      g.set(rx, 1, z, pal.ribbonCream(rx, 1, z), 'cloth_linen');
     }
   }
   // Small forged-brass botanical leaf charm at ribbon tip (x = 26..28, z = 38..40)
@@ -214,7 +214,7 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
         } else if (isEdge) {
           col = (y % 2 === 0) ? pal.pageEdge(x, y, z) : pal.pageMid(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'parchment_aged');
       }
     }
   }
@@ -227,7 +227,7 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
   }
   // Stitched binding spine thread visible inside gutter at y = 2
   for (let z = zMin + 1; z <= zMax - 1; z += 1) {
-    g.set(25, 2, z, (z % 4 === 0) ? pal.ribbonCream(25, 2, z) : pal.linenDark(25, 2, z), 'matte_voxel');
+    g.set(25, 2, z, (z % 4 === 0) ? pal.ribbonCream(25, 2, z) : pal.linenDark(25, 2, z), 'cloth_linen');
   }
 
   // 3. Left Spread: Snow-Mountain Ridge Sketch (z = 10..18, x = 9..22)
@@ -238,13 +238,13 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
     const peak2 = 17 - Math.max(0, 5 - Math.abs(x - 18));
     const ridgeZ = Math.min(peak1, peak2);
     if (ridgeZ >= 10 && ridgeZ <= 17) {
-      g.set(x, ty, ridgeZ, pal.inkMountain(x, ty, ridgeZ), 'matte_voxel');
+      g.set(x, ty, ridgeZ, pal.inkMountain(x, ty, ridgeZ), 'parchment_aged');
       if (ridgeZ <= 13) {
-        g.set(x, ty, ridgeZ + 1, pal.snowInk(x, ty, ridgeZ + 1), 'matte_voxel');
+        g.set(x, ty, ridgeZ + 1, pal.snowInk(x, ty, ridgeZ + 1), 'parchment_aged');
       }
     }
     // Baseline under mountain sketch
-    g.set(x, ty, 18, pal.inkSepia(x, ty, 18), 'matte_voxel');
+    g.set(x, ty, 18, pal.inkSepia(x, ty, 18), 'parchment_aged');
   }
 
   // 4. Left Spread: Neat Sepia Herbalist Diary Entries (z = 20..30, x = 9..22)
@@ -252,7 +252,7 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
     for (let x = 9; x <= 21; x += 1) {
       if ((x + z) % 5 === 0) continue;
       const ty = pageTopY(x);
-      g.set(x, ty, z, (z === 20 && x <= 15) ? pal.inkDark(x, ty, z) : pal.inkSepia(x, ty, z), 'matte_voxel');
+      g.set(x, ty, z, (z === 20 && x <= 15) ? pal.inkDark(x, ty, z) : pal.inkSepia(x, ty, z), 'parchment_aged');
     }
   }
 
@@ -262,7 +262,7 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
   ];
   for (const [sx, sz] of leftHeatherStem) {
     const ty = pageTopY(sx);
-    g.set(sx, ty + 1, sz, pal.stemOlive(sx, ty + 1, sz), 'matte_voxel');
+    g.set(sx, ty + 1, sz, pal.stemOlive(sx, ty + 1, sz), 'foliage_moss');
   }
   const leftHeatherFlorets = [
     [11, 27], [12, 26], [12, 28], [13, 25], [13, 27], [14, 24], [14, 26], [15, 23], [16, 24],
@@ -271,11 +271,11 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
     const [fx, fz] = leftHeatherFlorets[i];
     const ty = pageTopY(fx);
     const col = i % 2 === 0 ? pal.heatherPurple(fx, ty + 1, fz) : pal.heatherLight(fx, ty + 1, fz);
-    g.set(fx, ty + 1, fz, col, 'matte_voxel');
+    g.set(fx, ty + 1, fz, col, 'parchment_aged');
   }
   // Parchment mounting tape strip pinning the heather stem
-  g.set(11, pageTopY(11) + 1, 29, pal.tapeCream(11, pageTopY(11) + 1, 29), 'matte_voxel');
-  g.set(12, pageTopY(12) + 1, 28, pal.tapeCream(12, pageTopY(12) + 1, 28), 'matte_voxel');
+  g.set(11, pageTopY(11) + 1, 29, pal.tapeCream(11, pageTopY(11) + 1, 29), 'parchment_aged');
+  g.set(12, pageTopY(12) + 1, 28, pal.tapeCream(12, pageTopY(12) + 1, 28), 'parchment_aged');
 
   // 6. Right Spread Centerpiece: Pressed Dried Golden Lotus / Trollius Specimen (cx = 34, cz = 16)
   // Slender dried sage-olive stem & lobed basal leaves
@@ -284,7 +284,7 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
   ];
   for (const [lx, lz] of lotusStem) {
     const ty = pageTopY(lx);
-    g.set(lx, ty + 1, lz, pal.stemOlive(lx, ty + 1, lz), 'matte_voxel');
+    g.set(lx, ty + 1, lz, pal.stemOlive(lx, ty + 1, lz), 'foliage_moss');
   }
   // Pressed sage-green basal leaves fanning out left and right
   const lotusLeaves = [
@@ -293,13 +293,13 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
   ];
   for (const [lx, lz] of lotusLeaves) {
     const ty = pageTopY(lx);
-    g.set(lx, ty + 1, lz, pal.leafSage(lx, ty + 1, lz), 'matte_voxel');
+    g.set(lx, ty + 1, lz, pal.leafSage(lx, ty + 1, lz), 'foliage_moss');
   }
   // Two cream specimen mounting tape strips crossing the lotus stem
   for (let dx = -1; dx <= 1; dx += 1) {
     const gx = 33 + dx;
     const ty = pageTopY(gx);
-    g.set(gx, ty + 1, 22, pal.tapeCream(gx, ty + 1, 22), 'matte_voxel');
+    g.set(gx, ty + 1, 22, pal.tapeCream(gx, ty + 1, 22), 'parchment_aged');
   }
 
   // Pressed Golden Lotus flower crown (3D layered petals at ty + 1 and ty + 2)
@@ -320,11 +320,11 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
         } else if (r >= 2.75) {
           col = pal.lotusOchre(gx, ty + 1, gz);
         }
-        g.set(gx, ty + 1, gz, col, 'matte_voxel');
+        g.set(gx, ty + 1, gz, col, 'parchment_aged');
         // Raised inner dried petal ring & stamen core at ty + 2
         if (r <= 2.15) {
           const topCol = r <= 1.05 ? pal.lotusCenter(gx, ty + 2, gz) : pal.lotusBright(gx, ty + 2, gz);
-          g.set(gx, ty + 2, gz, topCol, 'matte_voxel');
+          g.set(gx, ty + 2, gz, topCol, 'parchment_aged');
         }
       }
     }
@@ -336,7 +336,7 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
   ];
   for (const [hx, hz] of rightHeatherStem) {
     const ty = pageTopY(hx);
-    g.set(hx, ty + 1, hz, pal.stemOlive(hx, ty + 1, hz), 'matte_voxel');
+    g.set(hx, ty + 1, hz, pal.stemOlive(hx, ty + 1, hz), 'foliage_moss');
   }
   const rightHeatherFlorets = [
     [39, 16], [41, 16], [39, 15], [42, 15], [40, 14], [42, 14],
@@ -348,7 +348,7 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
     const col = i % 3 === 0
       ? pal.heatherDeep(fx, ty + 1, fz)
       : (i % 2 === 0 ? pal.heatherPurple(fx, ty + 1, fz) : pal.heatherLight(fx, ty + 1, fz));
-    g.set(fx, ty + 1, fz, col, 'matte_voxel');
+    g.set(fx, ty + 1, fz, col, 'parchment_aged');
   }
 
   // 8. Right-Lower Botanical Notes in sepia ink (z = 27..30, x = 29..38)
@@ -356,7 +356,7 @@ function buildArchedPagesAndPressedFlowers(g, pal) {
     for (let x = 29; x <= 37; x += 1) {
       if ((x + z) % 4 === 0) continue;
       const ty = pageTopY(x);
-      g.set(x, ty, z, pal.inkSepia(x, ty, z), 'matte_voxel');
+      g.set(x, ty, z, pal.inkSepia(x, ty, z), 'parchment_aged');
     }
   }
 }
@@ -376,7 +376,7 @@ function buildDipPenAndCrystalInkwell(g, pal) {
     if (t <= 3) {
       // Pointed forged-brass dip nib with fine ink-stained tip
       const col = t === 0 ? pal.inkDark(px, py, pz) : pal.brassBright(px, py, pz);
-      g.set(px, py, pz, col, t === 0 ? 'matte_voxel' : 'metallic_forged');
+      g.set(px, py, pz, col, t === 0 ? 'parchment_aged' : 'metallic_forged');
     } else if (t <= 5) {
       // Brass collar ferrule
       g.set(px, py, pz, pal.brassMain(px, py, pz), 'metallic_forged');
@@ -386,9 +386,9 @@ function buildDipPenAndCrystalInkwell(g, pal) {
       const isEmeraldBand = t >= 7 && t <= 9;
       const isBrassClip = t >= 10 && t <= 13;
       const barrelCol = isEmeraldBand ? pal.linenMain(px, py, pz) : pal.woodWalnut(px, py, pz);
-      g.set(px, py, pz, barrelCol, 'matte_voxel');
-      g.set(px, py, pz + 1, pal.woodDark(px, py, pz + 1), 'matte_voxel');
-      g.set(px, py + 1, pz, isBrassClip ? pal.brassBright(px, py + 1, pz) : barrelCol, isBrassClip ? 'metallic_forged' : 'matte_voxel');
+      g.set(px, py, pz, barrelCol, 'parchment_aged');
+      g.set(px, py, pz + 1, pal.woodDark(px, py, pz + 1), 'timber_oak');
+      g.set(px, py + 1, pz, isBrassClip ? pal.brassBright(px, py + 1, pz) : barrelCol, isBrassClip ? 'metallic_forged' : 'parchment_aged');
     }
   }
 
@@ -412,7 +412,7 @@ function buildDipPenAndCrystalInkwell(g, pal) {
       for (let dx = -1; dx <= 1; dx += 1) {
         g.clear(ix + dx, y, iz + dz);
         if (y <= 3) {
-          g.set(ix + dx, y, iz + dz, pal.inkDark(ix + dx, y, iz + dz), 'matte_voxel');
+          g.set(ix + dx, y, iz + dz, pal.inkDark(ix + dx, y, iz + dz), 'parchment_aged');
         }
       }
     }
@@ -558,7 +558,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['parchment_aged', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

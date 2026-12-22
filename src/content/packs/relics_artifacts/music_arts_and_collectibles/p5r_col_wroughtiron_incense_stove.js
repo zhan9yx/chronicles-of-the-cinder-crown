@@ -227,7 +227,7 @@ function buildTerracottaHearthAndIncense(g, pal) {
         if (y >= 25) col = pal.clayRimLight;
         else if (y <= 11 || hash <= 2) col = pal.clayScorched;
         else if (hash >= 10) col = pal.clayBright;
-        setV(g, x, y, z, col, 'matte_voxel');
+        setV(g, x, y, z, col, 'clay_terracotta');
       }
     }
   }
@@ -243,7 +243,7 @@ function buildTerracottaHearthAndIncense(g, pal) {
       for (let y = 13; y <= topAshY; y++) {
         const hash = ((x * 11 + y * 5 + z * 17) >>> 0) % 9;
         const col = y === topAshY && hash <= 3 ? pal.ashLight : (hash <= 2 ? pal.ashShadow : pal.ashMid);
-        setV(g, x, y, z, col, 'matte_voxel');
+        setV(g, x, y, z, col, 'ash_ember');
       }
     }
   }
@@ -273,16 +273,16 @@ function buildTerracottaHearthAndIncense(g, pal) {
   // Cedarwood chips & dark-ambergris incense pellets simmering beside the embers (gy = 20..24)
   // Crossed cedarwood slivers on the left-front of the ash mound
   for (let i = -3; i <= 3; i++) {
-    setV(g, CX - 4 + i, 21, CZ + 3 + Math.round(i * 0.4), pal.cedarWarm, 'matte_voxel');
-    setV(g, CX - 4 + i, 22, CZ + 3 + Math.round(i * 0.4), i === 0 ? pal.emberGoldTip : pal.cedarLight, i === 0 ? 'emissive_glow' : 'matte_voxel');
+    setV(g, CX - 4 + i, 21, CZ + 3 + Math.round(i * 0.4), pal.cedarWarm, 'timber_cedar');
+    setV(g, CX - 4 + i, 22, CZ + 3 + Math.round(i * 0.4), i === 0 ? pal.emberGoldTip : pal.cedarLight, i === 0 ? 'emissive_glow' : 'timber_cedar');
   }
   // Three rounded ambergris incense pellets resting on the warm ash
   for (const [px, pz] of [[4, 2], [-2, -4], [4, -3]]) {
     for (let dx = -1; dx <= 1; dx++) {
       for (let dz = -1; dz <= 1; dz++) {
         if (Math.abs(dx) + Math.abs(dz) > 1) continue;
-        setV(g, CX + px + dx, 21, CZ + pz + dz, pal.ambergrisDark, 'matte_voxel');
-        setV(g, CX + px + dx, 22, CZ + pz + dz, dx === 0 && dz === 0 ? pal.ambergrisWarm : pal.ambergrisDark, 'matte_voxel');
+        setV(g, CX + px + dx, 21, CZ + pz + dz, pal.ambergrisDark, 'wax_seal');
+        setV(g, CX + px + dx, 22, CZ + pz + dz, dx === 0 && dz === 0 ? pal.ambergrisWarm : pal.ambergrisDark, 'wax_seal');
       }
     }
     // Tiny glowing ignition ember dot atop the central pellet
@@ -473,7 +473,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 48000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['metallic_forged', 'matte_voxel', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'clay_terracotta', 'timber_cedar', 'wax_seal', 'emissive_glow', 'ash_ember']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

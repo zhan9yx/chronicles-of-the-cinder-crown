@@ -143,7 +143,7 @@ function buildWhiteLimestonePlinthAndScroll(g, pal) {
             : h > 0.78
               ? pal.stoneCream
               : pal.stoneWhite;
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'stone_ashlar');
       }
     }
   }
@@ -167,9 +167,9 @@ function buildWhiteLimestonePlinthAndScroll(g, pal) {
       if (corner < 2) continue;
       const h = hash3(x, 8, z);
       const pVel = h > 0.68 ? pal.purpleBright : (h < 0.25 ? pal.purpleDeep : pal.purpleRoyal);
-      setSafe(g, x, 7, z, pal.purpleDeep(x, 7, z), 'matte_voxel');
+      setSafe(g, x, 7, z, pal.purpleDeep(x, 7, z), 'cloth_velvet');
       if (x >= 11 && x <= 55 && z >= 11 && z <= 18) {
-        setSafe(g, x, 8, z, pVel(x, 8, z), 'matte_voxel');
+        setSafe(g, x, 8, z, pVel(x, 8, z), 'cloth_velvet');
       }
     }
   }
@@ -200,10 +200,10 @@ function buildWhiteLimestonePlinthAndScroll(g, pal) {
           setSafe(g, x, y, z, pal.goldBright(x, y, z), 'metallic_forged');
         } else if (x === 25) {
           // Crimson royal ribbon band wrapping the center of the pedigree scroll
-          setSafe(g, x, y, z, pal.waxDeep(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.waxDeep(x, y, z), 'wax_seal');
         } else {
           const pScroll = dy > 0 ? pal.parchmentLight : pal.parchmentAged;
-          setSafe(g, x, y, z, pScroll(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pScroll(x, y, z), 'parchment_aged');
         }
       }
     }
@@ -214,10 +214,10 @@ function buildWhiteLimestonePlinthAndScroll(g, pal) {
     for (let dy = -1; dy <= 1; dy += 1) {
       const isCenter = dx === 0 && dy === 0;
       const pWax = isCenter ? pal.waxBright : pal.waxVermilion;
-      setSafe(g, 25 + dx, 7 + dy, scZ + 2, pWax(25 + dx, 7 + dy, scZ + 2), 'matte_voxel');
+      setSafe(g, 25 + dx, 7 + dy, scZ + 2, pWax(25 + dx, 7 + dy, scZ + 2), 'wax_seal');
     }
   }
-  setSafe(g, 25, 7, scZ + 3, pal.waxBright(25, 7, scZ + 3), 'matte_voxel');
+  setSafe(g, 25, 7, scZ + 3, pal.waxBright(25, 7, scZ + 3), 'wax_seal');
 
   // 4. Front riveted pure-gold SS-rank royal plaque (x = 42..56, y = 1..4, z = 28..29)
   for (let x = 42; x <= 56; x += 1) {
@@ -232,7 +232,7 @@ function buildWhiteLimestonePlinthAndScroll(g, pal) {
           : isGlyph
             ? pal.stoneShadow
             : pal.goldBright;
-      const mat = isGlyph ? 'matte_voxel' : 'metallic_forged';
+      const mat = isGlyph ? 'stone_ashlar' : 'metallic_forged';
       setSafe(g, x, y, 29, p(x, y, 29), mat);
     }
   }
@@ -309,7 +309,7 @@ function buildGoldenWheatScepter(g, pal) {
         const z = CZ + dz;
         if (isGrip) {
           const pGrip = (x + dy + dz) % 2 === 0 ? pal.purpleBright : pal.purpleRoyal;
-          setSafe(g, x, y, z, pGrip(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pGrip(x, y, z), 'cloth_velvet');
         } else {
           const pGold = isRing
             ? pal.goldHighlight
@@ -542,7 +542,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 22000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'cloth_velvet', 'wax_seal', 'parchment_aged', 'translucent_crystal', 'emissive_glow', 'stone_ashlar']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

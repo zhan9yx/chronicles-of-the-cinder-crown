@@ -117,10 +117,10 @@ function buildSteppeDisplayStand(g, pal) {
         const isEdge = Math.abs(dx) >= hw - 1 || Math.abs(dz) >= hd - 1;
         const isLeatherPad = y === 6 && Math.abs(dx) <= 11 && Math.abs(dz) <= 5;
         if (isLeatherPad) {
-          setV(g, CX + dx, y, CZ + dz, (dx + dz) % 2 === 0 ? pal.leatherMid : pal.leatherDark, 'matte_voxel');
+          setV(g, CX + dx, y, CZ + dz, (dx + dz) % 2 === 0 ? pal.leatherMid : pal.leatherDark, 'leather_dark');
         } else {
           const col = y === 0 ? pal.walnutDark : isEdge ? pal.walnutLight : pal.walnutMid;
-          setV(g, CX + dx, y, CZ + dz, col, 'matte_voxel');
+          setV(g, CX + dx, y, CZ + dz, col, 'timber_walnut');
         }
       }
     }
@@ -145,7 +145,7 @@ function buildSteppeDisplayStand(g, pal) {
         const isCenterSlot = y >= 8 && Math.abs(dx) <= 8 && Math.abs(dz) <= 2;
         if (isCenterSlot) continue;
         const isLeather = y >= 8 && Math.abs(dx) <= 9;
-        setV(g, CX + dx, y, CZ + dz, isLeather ? pal.leatherHi : pal.walnutMid, 'matte_voxel');
+        setV(g, CX + dx, y, CZ + dz, isLeather ? pal.leatherHi : pal.walnutMid, isLeather ? 'leather_dark' : 'timber_walnut');
       }
     }
   }
@@ -165,7 +165,7 @@ function buildSteppeDisplayStand(g, pal) {
             y,
             CZ + dz,
             isBrassPin ? pal.goldMid : y >= 15 ? pal.walnutLight : pal.walnutDark,
-            isBrassPin ? 'metallic_forged' : 'matte_voxel'
+            isBrassPin ? 'metallic_forged' : 'timber_walnut'
           );
         }
       }
@@ -178,8 +178,8 @@ function buildSteppeDisplayStand(g, pal) {
     const z = CZ - 9 + Math.round(s * 0.42);
     for (let dx = -3; dx <= 3; dx++) {
       if (Math.abs(dx) === 3 && s > 10) continue;
-      setV(g, CX + dx, y, z, Math.abs(dx) <= 1 ? pal.walnutMid : pal.walnutDark, 'matte_voxel');
-      setV(g, CX + dx, y, z - 1, pal.walnutDark, 'matte_voxel');
+      setV(g, CX + dx, y, z, Math.abs(dx) <= 1 ? pal.walnutMid : pal.walnutDark, 'timber_walnut');
+      setV(g, CX + dx, y, z - 1, pal.walnutDark, 'timber_walnut');
     }
   }
 
@@ -192,7 +192,7 @@ function buildSteppeDisplayStand(g, pal) {
       4,
       CZ + 10,
       isStud ? pal.goldBright : pal.crimsonDark,
-      isStud ? 'metallic_forged' : 'matte_voxel'
+      isStud ? 'metallic_forged' : 'cloth_velvet'
     );
   }
 }
@@ -430,8 +430,8 @@ function buildCrimsonImperialTassel(g, pal) {
   // Cord loop passing through the top eyelet (gy = 49..50, dx = 0..5)
   for (let dx = 0; dx <= 6; dx++) {
     const y = dx <= 2 ? 49 : dx <= 4 ? 48 : 46;
-    setV(g, CX + dx, y, CZ, pal.crimsonMid, 'matte_voxel');
-    setV(g, CX + dx, y, CZ + 1, pal.crimsonHi, 'matte_voxel');
+    setV(g, CX + dx, y, CZ, pal.crimsonMid, 'cord_hemp');
+    setV(g, CX + dx, y, CZ + 1, pal.crimsonHi, 'cord_hemp');
   }
 
   // Draping braided cord descending along the right side of the paiza (gy = 23..45)
@@ -439,8 +439,8 @@ function buildCrimsonImperialTassel(g, pal) {
     const t = (45 - y) / 22;
     const tx = CX + Math.round(7 + Math.sin(t * Math.PI * 0.85) * 8.5);
     const tz = CZ + Math.round(Math.sin(t * Math.PI) * 2.0);
-    setV(g, tx, y, tz, y % 2 === 0 ? pal.crimsonHi : pal.crimsonMid, 'matte_voxel');
-    setV(g, tx + 1, y, tz, pal.crimsonDark, 'matte_voxel');
+    setV(g, tx, y, tz, y % 2 === 0 ? pal.crimsonHi : pal.crimsonMid, 'cord_hemp');
+    setV(g, tx + 1, y, tz, pal.crimsonDark, 'cord_hemp');
   }
 
   // Turquoise knot bead & gold tassel bell cap at gy = 20..23
@@ -465,7 +465,7 @@ function buildCrimsonImperialTassel(g, pal) {
         // Ribbed fringe tips at bottom
         if (y === 12 && (dx + dz) % 2 !== 0) continue;
         const col = (dx + y) % 2 === 0 ? pal.crimsonHi : pal.crimsonDark;
-        setV(g, knotX + dx, y, knotZ + dz, col, 'matte_voxel');
+        setV(g, knotX + dx, y, knotZ + dz, col, 'cord_hemp');
       }
     }
   }
@@ -586,7 +586,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['timber_walnut', 'metallic_forged', 'leather_dark', 'glazed_ceramic', 'emissive_glow', 'cord_hemp', 'cloth_velvet']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

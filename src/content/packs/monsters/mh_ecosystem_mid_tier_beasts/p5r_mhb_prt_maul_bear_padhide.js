@@ -120,7 +120,7 @@ function drawCord(g, p0, p1, painter) {
     const x = Math.round(x0 + (x1 - x0) * t);
     const y = Math.round(y0 + (y1 - y0) * t);
     const z = Math.round(z0 + (z1 - z0) * t);
-    setSafe(g, x, y, z, painter(x, y, z), 'matte_voxel');
+    setSafe(g, x, y, z, painter(x, y, z), 'cord_rawhide');
   }
 }
 
@@ -142,7 +142,7 @@ function buildStretchingRack(g, pal) {
           if (y === 2 && (z <= 7 || z >= 25)) continue;
           if (Math.abs(dx) === 2 && (z <= 6 || z >= 26)) continue;
           const p = y === 0 ? pal.woodDark : (Math.abs(dx) === 2 ? pal.woodMid : pal.woodWarm);
-          setSafe(g, fx + dx, y, z, p(fx + dx, y, z), 'matte_voxel');
+          setSafe(g, fx + dx, y, z, p(fx + dx, y, z), 'timber_oak');
         }
       }
     }
@@ -153,8 +153,8 @@ function buildStretchingRack(g, pal) {
       const bzFront = 22 - step;
       const bzBack = 10 + step;
       for (let dx = -1; dx <= 1; dx += 1) {
-        setSafe(g, fx + dx, by, bzFront, pal.woodMid(fx + dx, by, bzFront), 'matte_voxel');
-        setSafe(g, fx + dx, by, bzBack, pal.woodMid(fx + dx, by, bzBack), 'matte_voxel');
+        setSafe(g, fx + dx, by, bzFront, pal.woodMid(fx + dx, by, bzFront), 'timber_oak');
+        setSafe(g, fx + dx, by, bzBack, pal.woodMid(fx + dx, by, bzBack), 'timber_oak');
       }
     }
 
@@ -164,7 +164,7 @@ function buildStretchingRack(g, pal) {
         for (let dz = -1; dz <= 1; dz += 1) {
           if (y === 41 && Math.abs(dx) === 1 && Math.abs(dz) === 1) continue;
           const p = (dx === 0 && dz === 0) ? pal.woodWarm : pal.woodMid;
-          setSafe(g, fx + dx, y, CZ + dz, p(fx + dx, y, CZ + dz), 'matte_voxel');
+          setSafe(g, fx + dx, y, CZ + dz, p(fx + dx, y, CZ + dz), 'timber_oak');
         }
       }
     }
@@ -178,7 +178,7 @@ function buildStretchingRack(g, pal) {
           const isEnd = x <= leftX - 1 || x >= rightX + 1;
           if (isEnd && (dy === 0 || dy === 2) && Math.abs(dz) === 1) continue;
           const p = dy === 1 ? pal.woodWarm : pal.woodDark;
-          setSafe(g, x, beamY + dy, CZ + dz, p(x, beamY + dy, CZ + dz), 'matte_voxel');
+          setSafe(g, x, beamY + dy, CZ + dz, p(x, beamY + dy, CZ + dz), 'timber_oak');
         }
       }
     }
@@ -234,7 +234,7 @@ function buildStretchingRack(g, pal) {
   // 5. Small curved forged-iron skiving blade resting on the right sled foot
   for (let z = 19; z <= 24; z += 1) {
     const p = z <= 20 ? pal.woodDark : pal.ironBright;
-    const mat = z <= 20 ? 'matte_voxel' : 'metallic_forged';
+    const mat = z <= 20 ? 'timber_oak' : 'metallic_forged';
     setSafe(g, rightX - 1, 3, z, p(rightX - 1, 3, z), mat);
     if (z >= 21 && z <= 23) {
       setSafe(g, rightX, 3, z, pal.ironMid(rightX, 3, z), 'metallic_forged');
@@ -280,18 +280,18 @@ function buildCallusedPadhide(g, pal) {
 
       // Back dermis layer (z = CZ - 1): raw tanned reddish-tan suede underside
       const pBack = isOuterEdge ? pal.hideEdge : pal.hideUnderside;
-      setSafe(g, x, y, CZ - 1, pBack(x, y, CZ - 1), 'matte_voxel');
+      setSafe(g, x, y, CZ - 1, pBack(x, y, CZ - 1), 'hide_fur');
 
       // Thick shock-absorbing hide core (z = CZ)
       const pCore = h > 0.72 ? pal.hideDark : pal.hideBrown;
-      setSafe(g, x, y, CZ, pCore(x, y, CZ), 'matte_voxel');
+      setSafe(g, x, y, CZ, pCore(x, y, CZ), 'hide_fur');
 
       // Outer coarse furred leather surface (z = CZ + 1)
       let pFront = h > 0.75 ? pal.hideUmber : pal.hideDark;
       if (isOuterEdge) {
         pFront = h > 0.45 ? pal.mossDeep : pal.hideEdge;
       }
-      setSafe(g, x, y, CZ + 1, pFront(x, y, CZ + 1), 'matte_voxel');
+      setSafe(g, x, y, CZ + 1, pFront(x, y, CZ + 1), 'hide_fur');
 
       // 2. Dense emerald & olive moss fibers clinging along upper paw collar & edges
       const mossMask = (
@@ -301,9 +301,9 @@ function buildCallusedPadhide(g, pal) {
       );
       if (mossMask) {
         const pMoss = h > 0.76 ? pal.mossBright : (h > 0.54 ? pal.mossEmerald : pal.mossOlive);
-        setSafe(g, x, y, CZ + 2, pMoss(x, y, CZ + 2), 'matte_voxel');
+        setSafe(g, x, y, CZ + 2, pMoss(x, y, CZ + 2), 'foliage_moss');
         if (h > 0.84) {
-          setSafe(g, x, y, CZ + 3, pal.mossLichen(x, y, CZ + 3), 'matte_voxel');
+          setSafe(g, x, y, CZ + 3, pal.mossLichen(x, y, CZ + 3), 'foliage_moss');
         }
       }
 
@@ -316,7 +316,7 @@ function buildCallusedPadhide(g, pal) {
           const pPad = dz === 3
             ? (h > 0.68 ? pal.callusHighlight : pal.callusCharcoal)
             : pal.callusDark;
-          setSafe(g, x, y, CZ + dz, pPad(x, y, CZ + dz), 'matte_voxel');
+          setSafe(g, x, y, CZ + dz, pPad(x, y, CZ + dz), 'leather_dark');
         }
       }
 
@@ -329,7 +329,7 @@ function buildCallusedPadhide(g, pal) {
             const pToe = dz === 3
               ? (h > 0.65 ? pal.callusHighlight : pal.callusCharcoal)
               : pal.callusDark;
-            setSafe(g, x, y, CZ + dz, pToe(x, y, CZ + dz), 'matte_voxel');
+            setSafe(g, x, y, CZ + dz, pToe(x, y, CZ + dz), 'leather_dark');
           }
         }
       }
@@ -493,7 +493,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 20000,
     maxDrawCalls: 4,
     declaredDrawCalls: 2,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['timber_oak', 'metallic_forged', 'cord_rawhide', 'foliage_moss', 'hide_fur', 'leather_dark']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

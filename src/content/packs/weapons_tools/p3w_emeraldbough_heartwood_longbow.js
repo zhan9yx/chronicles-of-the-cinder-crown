@@ -85,7 +85,7 @@ const PAL = Object.freeze({
   runeBright: 0x66ffad,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber_oak') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -93,7 +93,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber_oak') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -172,7 +172,7 @@ function buildLaminatedRecurveLimbs(g) {
           // Cross-wrapped deerskin leather handle
           const wrapDiag = ((y + z * 2) % 6);
           const col = wrapDiag <= 1 ? PAL.deerLeatherDark : wrapDiag <= 3 ? PAL.deerLeatherMid : PAL.deerLeatherTan;
-          setSafe(g, x, y, z, col, 'matte');
+          setSafe(g, x, y, z, col, 'leather_dark');
         } else {
           // Multi-layer laminated heartwood bow limb
           let col;
@@ -180,7 +180,7 @@ function buildLaminatedRecurveLimbs(g) {
           else if (x === x1) col = PAL.sapwoodLight; // pale sapwood tension back
           else if ((y >> 2) % 5 === 0 && (z === z0 || z === z1)) col = PAL.mossGrain;
           else col = (y >> 1) % 3 === 0 ? PAL.heartwoodWarm : (x + y) % 2 === 0 ? PAL.heartwoodMid : PAL.heartwoodDeep;
-          setSafe(g, x, y, z, col, 'matte');
+          setSafe(g, x, y, z, col, 'timber_oak');
         }
       }
     }
@@ -249,7 +249,7 @@ function buildTautBowstring(g) {
       col = PAL.brassCollar;
     } else if (isCenterServing) {
       col = PAL.servingDark;
-      mat = 'matte';
+      mat = 'cord_hemp';
     }
     boxSafe(g, STRING_X, y, CZ - 1, STRING_X + 1, y, CZ, col, mat);
   }
@@ -303,7 +303,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -6,13 +6,13 @@
  * Sculpted Roadside Rain-Sheltered Blessing Shrine
  * (`遮雨祈福龛` / `Roadside Rain-Sheltered Blessing Shrine`):
  * - Two-tier mossy mountain bluestone stepped base and ashlar pedestal
- *   grounded flush at y = 0 across both LOD0 and LOD1 (`matte_voxel`).
+ *   grounded flush at y = 0 across both LOD0 and LOD1 (`timber_cedar`).
  * - Aged cedar timber wayside shrine pavilion with overhanging fluted
  *   grey-tile gable rain roof, carved brackets, crimson blessing plaque, and
- *   hanging forged-bronze eave bells (`matte_voxel` + `metallic_forged`).
+ *   hanging forged-bronze eave bells (`timber_cedar` + `metallic_forged`).
  * - Open front shrine niche housing a serene carved road-guardian stone idol
  *   and a coarse terracotta offering plate heaped with crimson apples and
- *   golden autumn pears (`matte_voxel`).
+ *   golden autumn pears (`timber_cedar`).
  * - Front-right forged-bronze ever-burning traveler's lantern with warm glass
  *   walls and glowing wick flame (`metallic_forged` + `translucent_crystal` +
  *   `emissive_glow`), paired with a small stone incense burner.
@@ -113,7 +113,7 @@ function buildBluestonePedestal(g, pal) {
         } else {
           col = isEdge ? pal.slateLight(gx, y, gz) : pal.slateMain(gx, y, gz);
         }
-        g.set(gx, y, gz, col, 'matte_voxel');
+        g.set(gx, y, gz, col, 'timber_cedar');
       }
     }
   }
@@ -137,7 +137,7 @@ function buildBluestonePedestal(g, pal) {
         } else {
           col = isSeam ? pal.slateSeam(gx, y, gz) : pal.slateMain(gx, y, gz);
         }
-        g.set(gx, y, gz, col, 'matte_voxel');
+        g.set(gx, y, gz, col, 'timber_cedar');
       }
     }
   }
@@ -160,7 +160,7 @@ function buildTimberShrineAndGreyTileRoof(g, pal) {
     for (let z = zMin; z <= zMax + 2; z += 1) {
       for (let x = xMin; x <= xMax; x += 1) {
         const isPlank = (x % 4 === 0);
-        g.set(x, y, z, isPlank ? pal.cedarDark(x, y, z) : pal.cedarMain(x, y, z), 'matte_voxel');
+        g.set(x, y, z, isPlank ? pal.cedarDark(x, y, z) : pal.cedarMain(x, y, z), 'timber_cedar');
       }
     }
   }
@@ -183,7 +183,7 @@ function buildTimberShrineAndGreyTileRoof(g, pal) {
             y,
             z,
             isBracket ? pal.bronzeMain(x, y, z) : pal.cedarDark(x, y, z),
-            isBracket ? 'metallic_forged' : 'matte_voxel',
+            isBracket ? 'metallic_forged' : 'timber_cedar',
           );
         } else if (isRearWall || isSideWall) {
           // Carved wooden lattice window opening in upper side walls (gy = 28..35)
@@ -193,7 +193,7 @@ function buildTimberShrineAndGreyTileRoof(g, pal) {
             continue;
           }
           const isSlat = (x % 3 === 0) || (z % 3 === 0);
-          g.set(x, y, z, isSlat ? pal.cedarDark(x, y, z) : pal.cedarWarm(x, y, z), 'matte_voxel');
+          g.set(x, y, z, isSlat ? pal.cedarDark(x, y, z) : pal.cedarWarm(x, y, z), 'timber_cedar');
         }
       }
     }
@@ -208,7 +208,7 @@ function buildTimberShrineAndGreyTileRoof(g, pal) {
         y,
         zMax + 1,
         isFrame ? pal.bronzeBright(x, y, zMax + 1) : pal.plaqueCrimson(x, y, zMax + 1),
-        isFrame ? 'metallic_forged' : 'matte_voxel',
+        isFrame ? 'metallic_forged' : 'timber_cedar',
       );
     }
   }
@@ -244,7 +244,7 @@ function buildTimberShrineAndGreyTileRoof(g, pal) {
         } else {
           col = isFluteCrest ? pal.tileLight(x, y, z) : pal.tileMain(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber_cedar');
       }
     }
 
@@ -257,7 +257,7 @@ function buildTimberShrineAndGreyTileRoof(g, pal) {
         ridgeY,
         ridgeZ + dz,
         isFinial ? pal.bronzeBright(x, ridgeY, ridgeZ + dz) : pal.tileRidge(x, ridgeY, ridgeZ + dz),
-        isFinial ? 'metallic_forged' : 'matte_voxel',
+        isFinial ? 'metallic_forged' : 'timber_cedar',
       );
       if (dz === 0) {
         g.set(
@@ -265,7 +265,7 @@ function buildTimberShrineAndGreyTileRoof(g, pal) {
           ridgeY + 1,
           ridgeZ,
           isFinial ? pal.bronzeBright(x, ridgeY + 1, ridgeZ) : pal.tileLight(x, ridgeY + 1, ridgeZ),
-          isFinial ? 'metallic_forged' : 'matte_voxel',
+          isFinial ? 'metallic_forged' : 'timber_cedar',
         );
       }
     }
@@ -277,7 +277,7 @@ function buildTimberShrineAndGreyTileRoof(g, pal) {
       const dz = Math.abs(z - ridgeZ);
       const maxY = Math.round(55 - dz * 0.94);
       for (let y = 42; y <= maxY; y += 1) {
-        g.set(gx, y, z, (y % 3 === 0) ? pal.cedarDark(gx, y, z) : pal.cedarMain(gx, y, z), 'matte_voxel');
+        g.set(gx, y, z, (y % 3 === 0) ? pal.cedarDark(gx, y, z) : pal.cedarMain(gx, y, z), 'timber_cedar');
       }
     }
   }
@@ -317,7 +317,7 @@ function buildGuardianIdolAndFruitPlate(g, pal) {
     for (let dz = -5; dz <= 5; dz += 1) {
       for (let dx = -5; dx <= 5; dx += 1) {
         if (Math.hypot(dx, dz) > r) continue;
-        g.set(cx + dx, y, iz + dz, pal.idolShadow(cx + dx, y, iz + dz), 'matte_voxel');
+        g.set(cx + dx, y, iz + dz, pal.idolShadow(cx + dx, y, iz + dz), 'stone_ashlar');
       }
     }
   }
@@ -331,7 +331,7 @@ function buildGuardianIdolAndFruitPlate(g, pal) {
         const gx = cx + dx;
         const gz = iz + dz;
         const isCrimsonBib = y >= 25 && y <= 28 && dz >= 1 && Math.abs(dx) <= 2;
-        g.set(gx, y, gz, isCrimsonBib ? pal.plaqueCrimson(gx, y, gz) : pal.idolStone(gx, y, gz), 'matte_voxel');
+        g.set(gx, y, gz, isCrimsonBib ? pal.plaqueCrimson(gx, y, gz) : pal.idolStone(gx, y, gz), 'stone_ashlar');
       }
     }
   }
@@ -340,7 +340,7 @@ function buildGuardianIdolAndFruitPlate(g, pal) {
     for (let dz = -3; dz <= 3; dz += 1) {
       for (let dx = -3; dx <= 3; dx += 1) {
         if (Math.hypot(dx, (y - 32) * 1.05, dz) > 2.4) continue;
-        g.set(cx + dx, y, iz + dz, pal.idolLight(cx + dx, y, iz + dz), 'matte_voxel');
+        g.set(cx + dx, y, iz + dz, pal.idolLight(cx + dx, y, iz + dz), 'stone_ashlar');
       }
     }
   }
@@ -348,7 +348,7 @@ function buildGuardianIdolAndFruitPlate(g, pal) {
   for (let y = 25; y <= 36; y += 1) {
     for (let dx = -5; dx <= 5; dx += 1) {
       if (Math.hypot(dx / 4.8, (y - 30.5) / 5.6) > 1.0) continue;
-      g.set(cx + dx, y, iz - 3, pal.idolShadow(cx + dx, y, iz - 3), 'matte_voxel');
+      g.set(cx + dx, y, iz - 3, pal.idolShadow(cx + dx, y, iz - 3), 'stone_ashlar');
     }
   }
 
@@ -360,9 +360,9 @@ function buildGuardianIdolAndFruitPlate(g, pal) {
       if (e > 1.0) continue;
       const gx = cx + dx;
       const gz = pz + dz;
-      g.set(gx, 19, gz, pal.terraDark(gx, 19, gz), 'matte_voxel');
+      g.set(gx, 19, gz, pal.terraDark(gx, 19, gz), 'clay_terracotta');
       if (e >= 0.72) {
-        g.set(gx, 20, gz, pal.terraMain(gx, 20, gz), 'matte_voxel');
+        g.set(gx, 20, gz, pal.terraMain(gx, 20, gz), 'clay_terracotta');
       }
     }
   }
@@ -384,7 +384,7 @@ function buildGuardianIdolAndFruitPlate(g, pal) {
           const gy = y0 + dy;
           const gz = fr.fz + dz;
           const col = fr.kind === 'apple' ? pal.appleRed(gx, gy, gz) : pal.pearGold(gx, gy, gz);
-          g.set(gx, gy, gz, col, 'matte_voxel');
+          g.set(gx, gy, gz, col, 'timber_cedar');
         }
       }
     }
@@ -459,13 +459,13 @@ function buildEverBurningLanternAndIncense(g, pal) {
         const gx = ix + dx;
         const gz = iz + dz;
         const isAsh = y === 21 && Math.hypot(dx, dz) <= 1.5;
-        g.set(gx, y, gz, isAsh ? pal.slateLight(gx, y, gz) : pal.slateDark(gx, y, gz), 'matte_voxel');
+        g.set(gx, y, gz, isAsh ? pal.slateLight(gx, y, gz) : pal.slateDark(gx, y, gz), 'ash_ember');
       }
     }
   }
   // Three incense sticks with glowing ember tips (`emissive_glow`)
   for (const dx of [-1, 0, 1]) {
-    g.set(ix + dx, 22, iz, pal.cedarWarm(ix + dx, 22, iz), 'matte_voxel');
+    g.set(ix + dx, 22, iz, pal.cedarWarm(ix + dx, 22, iz), 'timber_cedar');
     g.set(ix + dx, 23, iz, pal.flameAmber(ix + dx, 23, iz), 'emissive_glow');
   }
 }
@@ -596,7 +596,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['timber_cedar', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

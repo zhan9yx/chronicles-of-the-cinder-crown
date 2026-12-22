@@ -117,7 +117,7 @@ function buildWalnutVelvetCradle(g, pal) {
           const col = y === 3
             ? pal.walnutLight(x, y, z)
             : (isEdge || y === 0 ? pal.walnutDark(x, y, z) : pal.walnutMain(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'timber_walnut');
         }
       }
     }
@@ -148,7 +148,7 @@ function buildWalnutVelvetCradle(g, pal) {
           if (isTrim) {
             g.set(x, y, z, pal.brassMain(x, y, z), 'metallic_forged');
           } else {
-            g.set(x, y, z, isOuter ? pal.walnutDark(x, y, z) : pal.walnutMain(x, y, z), 'matte_voxel');
+            g.set(x, y, z, isOuter ? pal.walnutDark(x, y, z) : pal.walnutMain(x, y, z), 'timber_walnut');
           }
         }
       }
@@ -164,7 +164,7 @@ function buildWalnutVelvetCradle(g, pal) {
           }
         } else if (dist <= 6.45) {
           for (let x = x0; x <= x1; x += 1) {
-            g.set(x, y, z, pal.velvetMain(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.velvetMain(x, y, z), 'cloth_velvet');
           }
         }
       }
@@ -300,9 +300,9 @@ function buildDrapedDecreeAndTwinGriffinSeal(g, pal) {
       else if (isGoldRule) col = pal.ribbonRed(x, y, fz);
       else if (isScript) col = pal.inkSepia(x, y, fz);
 
-      g.set(x, y, fz, col, 'matte_voxel');
+      g.set(x, y, fz, col, 'parchment_aged');
       // Backing thickness layer behind the draped parchment
-      g.set(x, y, fz - 1, pal.parchmentShade(x, y, fz - 1), 'matte_voxel');
+      g.set(x, y, fz - 1, pal.parchmentShade(x, y, fz - 1), 'parchment_aged');
     }
   }
 
@@ -314,18 +314,18 @@ function buildDrapedDecreeAndTwinGriffinSeal(g, pal) {
       const isRedBorder = (x === xMin + 1 || x === xMax - 1 || z === 29) && !isEdge;
       const isScript = !isEdge && !isRedBorder && z >= 22 && z <= 27 && (z % 2 === 0) && ((x + z) % 3 !== 0);
 
-      g.set(x, 0, z, pal.parchmentEdge(x, 0, z), 'matte_voxel');
-      g.set(x, 1, z, pal.parchmentShade(x, 1, z), 'matte_voxel');
+      g.set(x, 0, z, pal.parchmentEdge(x, 0, z), 'parchment_aged');
+      g.set(x, 1, z, pal.parchmentShade(x, 1, z), 'parchment_aged');
 
       const topY = isFrontCurl ? 3 : 2;
       if (isFrontCurl) {
-        g.set(x, 2, z, pal.parchmentShade(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.parchmentShade(x, 2, z), 'parchment_aged');
       }
       let col = pal.parchmentTop(x, topY, z);
       if (isEdge) col = pal.parchmentEdge(x, topY, z);
       else if (isRedBorder) col = pal.ribbonRed(x, topY, z);
       else if (isScript) col = pal.inkSepia(x, topY, z);
-      g.set(x, topY, z, col, 'matte_voxel');
+      g.set(x, topY, z, col, 'parchment_aged');
     }
   }
 
@@ -367,9 +367,9 @@ function buildDrapedDecreeAndTwinGriffinSeal(g, pal) {
   // Twin crimson wax-sealed ribbon tails peeking past the front scroll edge (z = 30..32, y = 0..1)
   for (const rx of [25, 28]) {
     for (let z = 30; z <= 32; z += 1) {
-      g.set(rx, 0, z, pal.ribbonRed(rx, 0, z), 'matte_voxel');
+      g.set(rx, 0, z, pal.ribbonRed(rx, 0, z), 'cord_hemp');
       if (z <= 31) {
-        g.set(rx, 1, z, pal.ribbonRed(rx, 1, z), 'matte_voxel');
+        g.set(rx, 1, z, pal.ribbonRed(rx, 1, z), 'cord_hemp');
       }
     }
   }
@@ -488,7 +488,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 28000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'timber_walnut', 'cloth_velvet', 'cord_hemp', 'glazed_ceramic', 'parchment_aged', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

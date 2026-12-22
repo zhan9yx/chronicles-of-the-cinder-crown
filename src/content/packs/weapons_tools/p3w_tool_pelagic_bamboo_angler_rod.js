@@ -93,7 +93,7 @@ const PAL = Object.freeze({
   hookSilverBright: 0xe2ecf5,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'bamboo_wood') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -101,7 +101,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'bamboo_wood') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -168,12 +168,12 @@ function buildButtAndCorkGrip(g) {
           const wrapA = ((y + dx + dz) % 4 + 4) % 4;
           const wrapB = ((y - dx + dz) % 4 + 4) % 4;
           const col = wrapA === 0 || wrapB === 0 ? PAL.hempCordDark : PAL.hempCord;
-          setSafe(g, BASE_X + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, BASE_X + dx, y, CZ + dz, col, 'cord_hemp');
         } else {
           // Warm speckled cork handle
           const grain = Math.abs((y * 7 + dx * 13 + dz * 17) % 5);
           const col = grain === 0 ? PAL.corkDark : (grain <= 2 ? PAL.corkLight : PAL.corkMid);
-          setSafe(g, BASE_X + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, BASE_X + dx, y, CZ + dz, col, 'timber_oak');
         }
       }
     }
@@ -221,7 +221,7 @@ function buildBrassMultiplyingReel(g) {
   // Crank arm & turned dark rosewood handle knob on +Z side
   boxSafe(g, reelX - 1, reelY - 1, CZ + 4, reelX + 1, reelY + 1, CZ + 6, PAL.brassBright, 'forged_metal');
   boxSafe(g, reelX, reelY, CZ + 5, reelX + 4, reelY + 4, CZ + 6, PAL.brassMid, 'forged_metal');
-  boxSafe(g, reelX + 3, reelY + 3, CZ + 6, reelX + 5, reelY + 5, CZ + 8, PAL.rosewoodKnob, 'matte');
+  boxSafe(g, reelX + 3, reelY + 3, CZ + 6, reelX + 5, reelY + 5, CZ + 8, PAL.rosewoodKnob, 'timber_walnut');
 }
 
 function buildSegmentedBambooRod(g) {
@@ -251,7 +251,7 @@ function buildSegmentedBambooRod(g) {
               ? (band === 0 ? PAL.bambooGoldBright : PAL.bambooGoldMid)
               : (band === 2 ? PAL.bambooOliveDark : PAL.bambooOliveMid);
           }
-          setSafe(g, Math.round(cx) + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, Math.round(cx) + dx, y, CZ + dz, col, 'bamboo_wood');
         }
       }
     } else if (t < 0.78) {
@@ -265,7 +265,7 @@ function buildSegmentedBambooRod(g) {
           if (isNode) col = PAL.bambooNodeDark;
           else if (isSilkWrap) col = PAL.silkWrapRed;
           else if ((y + dx) % 5 === 0) col = PAL.bambooRoasted;
-          setSafe(g, ix + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, ix + dx, y, CZ + dz, col, 'bamboo_wood');
         }
       }
     } else {
@@ -274,10 +274,10 @@ function buildSegmentedBambooRod(g) {
       const col = isNode
         ? PAL.bambooNodeDark
         : (isSilkWrap ? PAL.silkWrapRed : (y % 4 === 0 ? PAL.bambooGoldMid : PAL.bambooGoldBright));
-      boxSafe(g, ix - 1, y, CZ - 1, ix, y, CZ, col, 'matte');
+      boxSafe(g, ix - 1, y, CZ - 1, ix, y, CZ, col, 'bamboo_wood');
       if (isNode) {
-        setSafe(g, ix + 1, y, CZ - 1, PAL.bambooRoasted, 'matte');
-        setSafe(g, ix + 1, y, CZ, PAL.bambooRoasted, 'matte');
+        setSafe(g, ix + 1, y, CZ - 1, PAL.bambooRoasted, 'bamboo_wood');
+        setSafe(g, ix + 1, y, CZ, PAL.bambooRoasted, 'bamboo_wood');
       }
     }
   }
@@ -357,7 +357,7 @@ function buildBrassGuideRingsAndLine(g) {
         } else {
           col = dx < 0 ? PAL.bobberWhite : PAL.bobberCreamShadow;
         }
-        setSafe(g, px, y, pz, col, 'matte');
+        setSafe(g, px, y, pz, col, 'glazed_ceramic');
       }
     }
   }
@@ -418,7 +418,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -8,7 +8,7 @@
  * - Two-tier stepped dark-walnut display stand grounded strictly flush at
  *   y = 0 across both LOD0 and LOD1, fitted with an angled rear walnut easel,
  *   a riveted patinated-bronze adventurer nameplate (`metallic_forged`), and a
- *   tufted deep-emerald velvet exhibition cushion (`matte_voxel`).
+ *   tufted deep-emerald velvet exhibition cushion (`cloth_velvet`).
  * - Horizontal nomad thick waxed-canvas trifold waist pouch sculpted in solid
  *   micro-voxels with expandable accordion side gusset pleats, stitched russet
  *   leather edging, overlapping beveled flap, and hollowed rear belt-pass loops
@@ -93,7 +93,7 @@ function inBounds(x, y, z) {
  * 1. Builds the two-tier stepped dark-walnut display stand grounded strictly
  * flush at gy = 0..4 across both LOD0 and LOD1, a riveted patinated-bronze
  * guild nameplate (`metallic_forged`), an angled rear walnut easel rest, and a
- * plush tufted emerald-velvet exhibition cushion (`matte_voxel`).
+ * plush tufted emerald-velvet exhibition cushion (`cloth_velvet`).
  */
 function buildWalnutStandAndCushion(g, pal) {
   const tiers = [
@@ -115,7 +115,7 @@ function buildWalnutStandAndCushion(g, pal) {
           if (y === 0) col = pal.walnutDark;
           else if (isRim && y === tier.y1) col = pal.walnutLight;
           else col = grain <= 4 ? pal.walnutDark : (grain >= 14 ? pal.walnutLight : pal.walnutMid);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'cloth_linen');
         }
       }
     }
@@ -144,7 +144,7 @@ function buildWalnutStandAndCushion(g, pal) {
         g.clear(x, y, zBack);
         continue;
       }
-      g.set(x, y, zBack, y === 21 ? pal.walnutLight : pal.walnutMid, 'matte_voxel');
+      g.set(x, y, zBack, y === 21 ? pal.walnutLight : pal.walnutMid, 'timber_walnut');
     }
   }
 
@@ -162,7 +162,7 @@ function buildWalnutStandAndCushion(g, pal) {
         const col = isTuft
           ? pal.velvetDark
           : (y === 7 ? pal.velvetPlush : pal.velvetMid);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'cloth_linen');
       }
     }
   }
@@ -170,7 +170,7 @@ function buildWalnutStandAndCushion(g, pal) {
 
 /**
  * 2. Builds the horizontal nomad thick waxed-canvas trifold waist pouch
- * (`matte_voxel`) with accordion folded side gussets, stitched russet leather
+ * (`cord_hemp`) with accordion folded side gussets, stitched russet leather
  * binding, overlapping beveled storm flap, hollowed rear belt-pass loops
  * (`g.clear()`), dual pierced brass pin buckles, and shoulder brass D-rings
  * (`metallic_forged`).
@@ -206,7 +206,7 @@ function buildWaxedCanvasPouch(g, pal) {
         const isLeatherTrim = y <= 9 || (Math.abs(dx) >= 14 && Math.abs(dz) >= 4);
         const hash = ((x * 23 + y * 17 + z * 31) >>> 0) % 19;
         if (isLeatherTrim) {
-          g.set(x, y, z, y === 7 ? pal.leatherDark : pal.leatherMid, 'matte_voxel');
+          g.set(x, y, z, y === 7 ? pal.leatherDark : pal.leatherMid, 'leather_dark');
         } else {
           // Waxed canvas weave with subtle fold-crease shading
           const weave = ((x + y) & 1) === 0;
@@ -215,7 +215,7 @@ function buildWaxedCanvasPouch(g, pal) {
           else if (hash <= 3) col = pal.canvasDark;
           else if (hash >= 15 || (weave && y >= 22)) col = pal.canvasLight;
           else if (hash === 7) col = pal.canvasWaxCrease;
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'cloth_linen');
         }
       }
     }
@@ -235,10 +235,10 @@ function buildWaxedCanvasPouch(g, pal) {
         const isTrim = y === 14 || Math.abs(dx) >= Math.floor(halfX);
         const hash = ((x * 19 + y * 13 + z * 23) >>> 0) % 13;
         if (isTrim) {
-          g.set(x, y, z, pal.leatherMid, 'matte_voxel');
+          g.set(x, y, z, pal.leatherMid, 'leather_dark');
         } else {
           const col = hash <= 3 ? pal.canvasDark : (hash >= 10 ? pal.canvasLight : pal.canvasMid);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'cloth_linen');
         }
       }
     }
@@ -258,7 +258,7 @@ function buildWaxedCanvasPouch(g, pal) {
         if (isPinHole) {
           g.set(x, y, zStrap, pal.brassBright, 'metallic_forged');
         } else {
-          g.set(x, y, zStrap, ox === 0 ? pal.leatherMid : pal.leatherDark, 'matte_voxel');
+          g.set(x, y, zStrap, ox === 0 ? pal.leatherMid : pal.leatherDark, 'leather_dark');
         }
       }
     }
@@ -297,7 +297,7 @@ function buildWaxedCanvasPouch(g, pal) {
             g.clear(x, y, z);
             continue;
           }
-          g.set(x, y, z, y === 29 ? pal.leatherMid : pal.leatherDark, 'matte_voxel');
+          g.set(x, y, z, y === 29 ? pal.leatherMid : pal.leatherDark, 'leather_dark');
         }
       }
     }
@@ -338,7 +338,7 @@ function buildSideInspectionScroll(g, pal) {
   // Short leather lanyard loop connecting the right brass D-ring to the scroll top
   for (let y = 22; y <= 25; y++) {
     const x = sx - (y >= 24 ? 1 : 0);
-    if (inBounds(x, y, sz - 1)) g.set(x, y, sz - 1, pal.leatherDark, 'matte_voxel');
+    if (inBounds(x, y, sz - 1)) g.set(x, y, sz - 1, pal.leatherDark, 'leather_dark');
   }
 
   // Rolled aged parchment cylinder (y = 7..24)
@@ -368,7 +368,7 @@ function buildSideInspectionScroll(g, pal) {
         const col = (y <= 8 || y >= 23)
           ? pal.parchmentEdge
           : (hash <= 3 ? pal.parchmentWarm : pal.parchmentBase);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'cloth_linen');
       }
     }
   }
@@ -403,15 +403,15 @@ export function build(id = ASSET_ID, ctx = {}) {
     rawSet(x, y, z, typeof color === 'function' ? color(x, y, z) : color, mat);
 
   const pal = {
-    // Stepped dark-walnut display stand & rear easel (matte_voxel)
+    // Stepped dark-walnut display stand & rear easel (timber_walnut)
     walnutDark: paint('timber', 0x2c1b12),
     walnutMid: paint('timber', 0x4e301e),
     walnutLight: paint('timber', 0x73492e),
-    // Tufted deep-emerald velvet cushion (matte_voxel)
+    // Tufted deep-emerald velvet cushion (cloth_velvet)
     velvetDark: paint('silk', 0x0f3228),
     velvetMid: paint('silk', 0x1c5442),
     velvetPlush: paint('silk', 0x2c7860),
-    // Nomad thick waxed canvas, russet leather straps & parchment scroll (matte_voxel)
+    // Nomad thick waxed canvas, russet leather straps & parchment scroll (wax_seal)
     canvasDark: paint('silk', 0x5c5838),
     canvasMid: paint('silk', 0x827d52),
     canvasLight: paint('silk', 0xa6a072),
@@ -514,7 +514,7 @@ export const ASSET_ENTRY = Object.freeze({
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
     sharedMaterialKeys: Object.freeze([
-      'matte_voxel',
+      'cloth_linen',
       'metallic_forged',
       'glazed_ceramic',
     ]),

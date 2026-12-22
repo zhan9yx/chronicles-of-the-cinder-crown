@@ -138,11 +138,11 @@ function buildSteppedPlinthAndDatumDisk(g, pal) {
           if (y === 0) col = pal.stoneDark;
           else if (y === 8 || y === 4) col = pal.stoneLight;
           else if (((x * 7 + y * 5 + z * 11) >>> 0) % 11 === 0) col = pal.stoneDark;
-          setV(g, x, y, z, col, 'matte_voxel');
+          setV(g, x, y, z, col, 'stone_ashlar');
         } else {
           // Dark walnut waist molding band (gy = 5..7)
           const col = y === 7 ? pal.walnutRim : pal.walnutMid;
-          setV(g, x, y, z, col, 'matte_voxel');
+          setV(g, x, y, z, col, 'timber_walnut');
         }
       }
     }
@@ -182,7 +182,7 @@ function buildSteppedPlinthAndDatumDisk(g, pal) {
         let col = pal.velvetMid;
         if (y === 9 && hash <= 3) col = pal.velvetLight;
         else if (hash <= 2 || Math.abs(dx) >= 12 || Math.abs(dz) >= 7) col = pal.velvetShadow;
-        setV(g, x, y, z, col, 'matte_voxel');
+        setV(g, x, y, z, col, 'cloth_velvet');
       }
     }
   }
@@ -227,12 +227,12 @@ function buildOpenNicheShrineAndDoors(g, pal) {
           if (isCanonDiamond || (isCanonVert && isCanonHoriz)) {
             setV(g, x, y, z, pal.datumAmberGlow, 'emissive_glow');
           } else if (isCanonVert || isCanonHoriz) {
-            setV(g, x, y, z, pal.stoneDark, 'matte_voxel');
+            setV(g, x, y, z, pal.stoneDark, 'stone_ashlar');
           } else if (isTabletBorder) {
             setV(g, x, y, z, pal.brassMid, 'metallic_forged');
           } else {
             const col = ((x * 5 + y * 7) >>> 0) % 9 === 0 ? pal.stoneLight : pal.stoneMid;
-            setV(g, x, y, z, col, 'matte_voxel');
+            setV(g, x, y, z, col, 'stone_ashlar');
           }
           continue;
         }
@@ -245,13 +245,13 @@ function buildOpenNicheShrineAndDoors(g, pal) {
         if (isBrassTrim) {
           setV(g, x, y, z, y === 54 ? pal.goldBright : pal.brassMid, 'metallic_forged');
         } else if (isStonePilaster || y === 53) {
-          setV(g, x, y, z, y % 4 === 0 ? pal.stoneLight : pal.stoneMid, 'matte_voxel');
+          setV(g, x, y, z, y % 4 === 0 ? pal.stoneLight : pal.stoneMid, 'stone_ashlar');
         } else {
           let col = pal.walnutMid;
           if (z === zBack || adx === xHalf - 2) col = pal.walnutDark;
           else if (y === 54) col = pal.walnutRim;
           else if (((x * 3 + y * 5 + z * 7) >>> 0) % 11 === 0) col = pal.walnutDark;
-          setV(g, x, y, z, col, 'matte_voxel');
+          setV(g, x, y, z, col, 'timber_walnut');
         }
       }
     }
@@ -271,9 +271,9 @@ function buildOpenNicheShrineAndDoors(g, pal) {
         if (isKeystone && step >= 4) {
           setV(g, CX + dx, y, z, pal.goldBright, 'metallic_forged');
         } else if (isStoneStep) {
-          setV(g, CX + dx, y, z, Math.abs(dx) >= hw - 1 ? pal.stoneLight : pal.stoneMid, 'matte_voxel');
+          setV(g, CX + dx, y, z, Math.abs(dx) >= hw - 1 ? pal.stoneLight : pal.stoneMid, 'stone_ashlar');
         } else {
-          setV(g, CX + dx, y, z, pal.walnutMid, 'matte_voxel');
+          setV(g, CX + dx, y, z, pal.walnutMid, 'timber_walnut');
         }
       }
     }
@@ -313,7 +313,7 @@ function buildOpenNicheShrineAndDoors(g, pal) {
             setV(g, vx, y, vz, col, 'metallic_forged');
           } else {
             const col = isStile ? pal.walnutRim : (t === 0 ? pal.walnutDark : pal.walnutMid);
-            setV(g, vx, y, vz, col, 'matte_voxel');
+            setV(g, vx, y, vz, col, 'timber_walnut');
           }
         }
       }
@@ -500,7 +500,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'timber_walnut', 'stone_ashlar', 'emissive_glow', 'cloth_velvet']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

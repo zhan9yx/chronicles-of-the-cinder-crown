@@ -159,7 +159,7 @@ function buildTerracottaPlinth(g, pal) {
         if (y === 0) col = pal.terracottaDark;
         else if (isEdge) col = pal.terracottaLight;
         else col = hash <= 4 ? pal.terracottaDark : (hash >= 14 ? pal.terracottaLight : pal.terracottaMid);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'clay_terracotta');
       }
     }
   }
@@ -201,7 +201,7 @@ function buildSancaiCamelBody(g, pal) {
           if (!inBounds(x, y, z)) continue;
           if (y <= 5) {
             // Unglazed terracotta camel hoof pad
-            g.set(x, y, z, y === 4 ? pal.terracottaDark : pal.terracottaMid, 'matte_voxel');
+            g.set(x, y, z, y === 4 ? pal.terracottaDark : pal.terracottaMid, 'clay_terracotta');
           } else {
             // Ivory-cream fading upward into amber-green Sancai glaze
             const col = y <= 14
@@ -348,7 +348,7 @@ function buildCaravanPacksAndEwer(g, pal) {
             let col = pal.silkCrimson;
             if (stripe === 1) col = pal.silkSaffron;
             else if (stripe === 2) col = pal.silkIndigo;
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'cloth_linen');
           }
         }
       }
@@ -361,7 +361,7 @@ function buildCaravanPacksAndEwer(g, pal) {
     if (isBand) {
       g.set(x, y, z, pal.giltBright, 'metallic_forged');
     } else {
-      g.set(x, y, z, ((x + z) & 1) === 0 ? pal.silkCrimson : pal.silkSaffron, 'matte_voxel');
+      g.set(x, y, z, ((x + z) & 1) === 0 ? pal.silkCrimson : pal.silkSaffron, 'cloth_linen');
     }
   });
 
@@ -525,11 +525,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze([
-      'matte_voxel',
-      'glazed_ceramic',
-      'metallic_forged',
-    ]),
+    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'clay_terracotta', 'metallic_forged', 'cloth_linen']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

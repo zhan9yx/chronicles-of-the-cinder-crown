@@ -107,7 +107,7 @@ export const machineSpec = Object.freeze({
   grade: 0,
   flueCount: 1,
   hearthCount: 1,
-  materials: Object.freeze(['matte_voxel', 'forged_metal', 'brass', 'emissive_lamp']),
+  materials: Object.freeze(['stone_cobble', 'stone_moss', 'timber_oak', 'timber_cedar', 'foliage_moss', 'cloth_linen', 'ash_ember', 'forged_metal', 'brass', 'emissive_lamp']),
 });
 
 export const kineticParts = Object.freeze([]);
@@ -180,7 +180,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'matte_voxel') {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'timber_cedar') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -217,7 +217,7 @@ function buildBench(g, bx, bz, rotRad, P) {
   const putRot = (lx, y, lz, col) => {
     const wx = Math.round(bx + lx * cos - lz * sin);
     const wz = Math.round(bz + lx * sin + lz * cos);
-    g.set(wx, y, wz, col, 'matte_voxel');
+    g.set(wx, y, wz, col, 'timber_cedar');
   };
   for (const legX of [-11, 11]) {
     for (let y = 3; y <= 11; y += 1) {
@@ -261,7 +261,7 @@ function buildCiderKeg(g, kx, kz, P) {
             g.set(kx + dx, cy + dy, kz + dz, P.ironDark, 'forged_metal');
           } else {
             const col = Math.abs(dx) >= 9 ? P.oakLight : (dy + dz) % 3 === 0 ? P.oakMid : P.oakWarm;
-            g.set(kx + dx, cy + dy, kz + dz, col, 'matte_voxel');
+            g.set(kx + dx, cy + dy, kz + dz, col, 'timber_oak');
           }
         }
       }
@@ -326,17 +326,17 @@ export function build(idOrCtx = {}, maybeCtx) {
       const dz = z - CZ;
       const d = Math.hypot(dx, dz);
       if (d > R_PLAZA) continue;
-      g.set(x, 0, z, P.flagDark, 'matte_voxel');
-      g.set(x, 1, z, P.mortarTan, 'matte_voxel');
+      g.set(x, 0, z, P.flagDark, 'stone_cobble');
+      g.set(x, 1, z, P.mortarTan, 'stone_cobble');
       if (d >= R_PLAZA - 3) {
         const mossCol = (Math.floor(x / 5) + Math.floor(z / 5)) % 2 === 0 ? P.grassBright : P.grassDeep;
-        g.set(x, 2, z, mossCol, 'matte_voxel');
+        g.set(x, 2, z, mossCol, 'stone_moss');
       } else {
         const ring = Math.floor(d / 11);
         const ang = Math.atan2(dz, dx) + Math.PI;
         const sector = Math.floor((ang / (Math.PI * 2)) * 12);
         const col = (ring + sector) % 3 === 0 ? P.flagLight : (ring + sector) % 3 === 1 ? P.flagMid : P.flagWarm;
-        g.set(x, 2, z, col, 'matte_voxel');
+        g.set(x, 2, z, col, 'stone_cobble');
       }
     }
   }
@@ -350,7 +350,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (let x = CX - R_PIT_IN; x <= CX + R_PIT_IN; x += 1) {
       const d = Math.hypot(x - CX, z - CZ);
       if (d <= R_PIT_IN) {
-        g.set(x, 3, z, P.ashBed, 'matte_voxel');
+        g.set(x, 3, z, P.ashBed, 'ash_ember');
         // Glowing ember & hot charcoal bed across center of firepit (`emissive_lamp`)
         if (d <= 12.5) {
           const topY = d <= 6.5 ? 9 : d <= 9.5 ? 7 : 5;
@@ -376,7 +376,7 @@ export function build(idOrCtx = {}, maybeCtx) {
               : block === 1
                 ? P.fieldstoneMid
                 : P.fieldstoneLight;
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone_cobble');
         }
       }
     }
@@ -401,7 +401,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     const x1 = Math.round(CX + Math.cos(ang) * 3);
     const z1 = Math.round(CZ + Math.sin(ang) * 3);
     const col = i % 2 === 0 ? P.birchBark : P.oakBark;
-    strand(g, [[x0, 6, z0], [x1, 21, z1]], col, 1, 'matte_voxel');
+    strand(g, [[x0, 6, z0], [x1, 21, z1]], col, 1, 'timber_cedar');
   }
 
   // Roaring central bonfire flame crown & leaping side tongues (`emissive_lamp`, y = 8..34)
@@ -438,8 +438,8 @@ export function build(idOrCtx = {}, maybeCtx) {
 
     const armEndX = Math.round(px + inX * 10);
     const armEndZ = Math.round(pz + inZ * 10);
-    strand(g, [[px, 95, pz], [armEndX, 95, armEndZ]], P.cedarLight, 1, 'matte_voxel');
-    strand(g, [[px, 87, pz], [Math.round(px + inX * 5), 94, Math.round(pz + inZ * 5)]], P.cedarDark, 0, 'matte_voxel');
+    strand(g, [[px, 95, pz], [armEndX, 95, armEndZ]], P.cedarLight, 1, 'timber_cedar');
+    strand(g, [[px, 87, pz], [Math.round(px + inX * 5), 94, Math.round(pz + inZ * 5)]], P.cedarDark, 0, 'timber_cedar');
 
     // Hanging wrought-iron-caged warm festival lantern (`emissive_lamp`, 5x8x5 glowing core)
     clampBox(g, armEndX, 90, armEndZ, armEndX, 94, armEndZ, P.ironDark, 'forged_metal');
@@ -461,7 +461,7 @@ export function build(idOrCtx = {}, maybeCtx) {
             const rz = Math.round(wz + inX * dt);
             const isBlossom = Math.abs(dy + dt) % 3 === 0;
             const col = isBlossom ? flowerCols[(i + Math.abs(dy)) % flowerCols.length] : P.grassBright;
-            g.set(rx, 63 + dy, rz, col, 'matte_voxel');
+            g.set(rx, 63 + dy, rz, col, 'foliage_moss');
           }
         }
       }
@@ -489,9 +489,9 @@ export function build(idOrCtx = {}, maybeCtx) {
       ],
       ribbonColors[i],
       1,
-      'matte_voxel'
+      'cloth_linen'
     );
-    clampBox(g, midX, 83, midZ, midX, 87, midZ, ribbonColors[(i + 1) % 6]);
+    clampBox(g, midX, 83, midZ, midX, 87, midZ, ribbonColors[(i + 1) % 6], 'cloth_linen');
   }
 
   // ---------------------------------------------------------------------------

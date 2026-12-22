@@ -5,11 +5,11 @@
  *
  * Brass-Graduated Shipwright Keel Scale (船匠比例尺):
  * - Oak shipwright drafting board strictly grounded at y = 0 with a tacked vellum
- *   hull-curve blueprint showing inked shallow-draft keel arcs (`matte_voxel`).
+ *   hull-curve blueprint showing inked shallow-draft keel arcs (`parchment_aged`).
  * - Half-foot wooden clipper hull skeleton model resting on twin walnut cradles:
  *   sweeping shallow-draft wave-piercing keel spine, curved clipper stempost, nine
  *   open wooden hull ribs with genuine see-through bays carved via `g.clear()`, and
- *   brass keel-draft depth markers (`matte_voxel` + `metallic_forged`).
+ *   brass keel-draft depth markers (`timber_oak` + `metallic_forged`).
  * - Teak shipwright scale inlaid with a precision forged-brass graduation strip,
  *   brass end-caps, rivets, and a sliding brass vernier caliper cursor (`metallic_forged`,
  *   declared in `kineticParts` with `mode: 'actuator'`), plus brass drafting dividers.
@@ -120,7 +120,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 'matte_voxel';
+        let chosenMatKey = 'timber_oak';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -137,7 +137,7 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 'matte_voxel';
+              const matKey = src.materialKeys[matId] || 'timber_oak';
               let score = 1;
               if (dy === 0 && sy === 0) score += 20;
               if (matKey === 'metallic_forged') score += 9;
@@ -175,15 +175,15 @@ function buildDraftingBoardAndBlueprint(g, pal) {
       const d = roundedRectSDF(x, z, BOARD_CX, BOARD_CZ, halfX, halfZ, cornerR);
       if (d > 0) continue;
       const isRim = d > -1.5;
-      g.set(x, 0, z, isRim ? pal.boardDark(x, 0, z) : pal.boardMid(x, 0, z), 'matte_voxel');
+      g.set(x, 0, z, isRim ? pal.boardDark(x, 0, z) : pal.boardMid(x, 0, z), 'timber_oak');
 
       if (d <= -0.45) {
         const onVellum = x >= 6 && x <= 56 && z >= 5 && z <= 33;
         if (onVellum) {
           const isBorder = x === 6 || x === 56 || z === 5 || z === 33;
-          g.set(x, 1, z, isBorder ? pal.vellumEdge(x, 1, z) : pal.vellumCream(x, 1, z), 'matte_voxel');
+          g.set(x, 1, z, isBorder ? pal.vellumEdge(x, 1, z) : pal.vellumCream(x, 1, z), 'parchment_aged');
         } else {
-          g.set(x, 1, z, pal.boardLight(x, 1, z), 'matte_voxel');
+          g.set(x, 1, z, pal.boardLight(x, 1, z), 'timber_oak');
         }
       }
     }
@@ -196,9 +196,9 @@ function buildDraftingBoardAndBlueprint(g, pal) {
   const hullArcBot = [
     [10, 1, 14], [18, 1, 19], [31, 1, 20], [44, 1, 18], [52, 1, 14],
   ];
-  strand(g, hullArcTop, (x, y, z) => pal.inkIndigo(x, y, z), 0, 'matte_voxel');
-  strand(g, hullArcBot, (x, y, z) => pal.inkIndigo(x, y, z), 0, 'matte_voxel');
-  strand(g, [[10, 1, 14], [52, 1, 14]], (x, y, z) => pal.inkSepia(x, y, z), 0, 'matte_voxel');
+  strand(g, hullArcTop, (x, y, z) => pal.inkIndigo(x, y, z), 0, 'parchment_aged');
+  strand(g, hullArcBot, (x, y, z) => pal.inkIndigo(x, y, z), 0, 'parchment_aged');
+  strand(g, [[10, 1, 14], [52, 1, 14]], (x, y, z) => pal.inkSepia(x, y, z), 0, 'parchment_aged');
 
   // Four forged-brass corner tack pins securing the blueprint (gy = 2)
   for (const [tx, tz] of [[7, 6], [55, 6], [7, 32], [55, 32]]) {
@@ -217,9 +217,9 @@ function buildClipperKeelRibModel(g, pal) {
   // 1. Twin walnut display cradle stands supporting the keel (x = 20 and x = 39, gy = 2..4)
   for (const sx of [20, 39]) {
     for (let z = hullCz - 4; z <= hullCz + 4; z += 1) {
-      g.set(sx, 2, z, pal.walnutDark(sx, 2, z), 'matte_voxel');
+      g.set(sx, 2, z, pal.walnutDark(sx, 2, z), 'timber_walnut');
       if (Math.abs(z - hullCz) <= 2) {
-        g.set(sx, 3, z, pal.walnutMid(sx, 3, z), 'matte_voxel');
+        g.set(sx, 3, z, pal.walnutMid(sx, 3, z), 'timber_walnut');
       }
     }
     // Small brass cradle saddle pads gripping the keel
@@ -241,8 +241,8 @@ function buildClipperKeelRibModel(g, pal) {
   for (let x = 13; x <= 43; x += 1) {
     const lift = x < 17 ? Math.round((17 - x) * 0.4) : (x > 39 ? Math.round((x - 39) * 0.45) : 0);
     const ky = 4 + lift;
-    g.set(x, ky, hullCz, pal.keelDark(x, ky, hullCz), 'matte_voxel');
-    g.set(x, ky + 1, hullCz, pal.keelMid(x, ky + 1, hullCz), 'matte_voxel');
+    g.set(x, ky, hullCz, pal.keelDark(x, ky, hullCz), 'timber_oak');
+    g.set(x, ky + 1, hullCz, pal.keelMid(x, ky + 1, hullCz), 'timber_oak');
     // Brass shallow-draft depth markers every 6 voxels along the keel belly
     if (x >= 18 && x <= 38 && ((x - 18) % 5 === 0)) {
       g.set(x, ky, hullCz + 1, pal.brassBright(x, ky, hullCz + 1), 'metallic_forged');
@@ -250,12 +250,12 @@ function buildClipperKeelRibModel(g, pal) {
   }
 
   // Sternpost rising at x = 12..13 (gy = 6..14)
-  strand(g, [[13, 6, hullCz], [12, 10, hullCz], [11, 14, hullCz]], (x, y, z) => pal.keelDark(x, y, z), 0, 'matte_voxel');
+  strand(g, [[13, 6, hullCz], [12, 10, hullCz], [11, 14, hullCz]], (x, y, z) => pal.keelDark(x, y, z), 0, 'timber_oak');
   // Small stern transom board (x = 11, gy = 11..14, z = hullCz - 2..hullCz + 2)
   for (let y = 11; y <= 14; y += 1) {
     for (let dz = -2; dz <= 2; dz += 1) {
       g.set(11, y, hullCz + dz, y === 14 ? pal.teakSheen(11, y, hullCz + dz) : pal.keelMid(11, y, hullCz + dz),
-        y === 14 ? 'glazed_ceramic' : 'matte_voxel');
+        y === 14 ? 'glazed_ceramic' : 'timber_oak');
     }
   }
 
@@ -267,7 +267,7 @@ function buildClipperKeelRibModel(g, pal) {
     [49, 16, hullCz],
     [53, 19, hullCz],
   ];
-  strand(g, stemPts, (x, y, z) => pal.keelMid(x, y, z), 0, 'matte_voxel');
+  strand(g, stemPts, (x, y, z) => pal.keelMid(x, y, z), 0, 'foliage_moss');
   g.set(49, 16, hullCz, pal.brassBright(49, 16, hullCz), 'metallic_forged');
   g.set(53, 19, hullCz, pal.teakSheen(53, 19, hullCz), 'glazed_ceramic');
 
@@ -292,8 +292,8 @@ function buildClipperKeelRibModel(g, pal) {
       const y = Math.round(keelY + 1 + (1 - Math.cos(t * Math.PI * 0.5)) * (sheerY - keelY - 1));
       const colP = step > 10 ? pal.ribLight(rx, y, hullCz - dz) : pal.ribMid(rx, y, hullCz - dz);
       const colS = step > 10 ? pal.ribLight(rx, y, hullCz + dz) : pal.ribMid(rx, y, hullCz + dz);
-      g.set(rx, y, hullCz - dz, colP, 'matte_voxel');
-      g.set(rx, y, hullCz + dz, colS, 'matte_voxel');
+      g.set(rx, y, hullCz - dz, colP, 'timber_oak');
+      g.set(rx, y, hullCz + dz, colS, 'timber_oak');
     }
 
     sheerPort.push([rx, sheerY, hullCz - Math.round(halfBeam)]);
@@ -351,7 +351,7 @@ function buildBrassTeakScaleAndDividers(g, pal) {
           const isSpine = y === 4 && z === 29;
           g.set(x, y, z,
             isSpine ? pal.teakSheen(x, y, z) : (y === 2 ? pal.teakDark(x, y, z) : pal.teakMid(x, y, z)),
-            isSpine ? 'glazed_ceramic' : 'matte_voxel');
+            isSpine ? 'glazed_ceramic' : 'foliage_moss');
         }
       }
     }

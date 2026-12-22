@@ -6,9 +6,9 @@
  * Polished Bluestone Fresh-Fruit Altar (青石鲜果桌):
  * - Outdoor ancient-ruins monolithic bluestone offering table (~1.20m wide x 0.96m tall)
  *   strictly grounded at y = 0 with twin carved stone leg piers, recessed relief apron,
- *   and a smoothly worn patina bluestone tabletop (`matte_voxel`).
+ *   and a smoothly worn patina bluestone tabletop (`stone_ashlar`).
  * - Lush moss cushions and clusters of prayer wildflowers tucked into the stone plinth
- *   feet (`matte_voxel` + `glazed_ceramic` blossoms).
+ *   feet (`stone_ashlar` + `glazed_ceramic` blossoms).
  * - Central coarse-stoneware tripod incense censer with forged-bronze loop ears
  *   (`metallic_forged`), pale incense ash, upright sticks, and faint glowing embers
  *   (`emissive_glow`).
@@ -114,7 +114,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 'matte_voxel';
+        let chosenMatKey = 'stone_ashlar';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -131,7 +131,7 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 'matte_voxel';
+              const matKey = src.materialKeys[matId - 1] || 'stone_ashlar';
               let score = 1;
               if (dy === 0 && sy === 0) score += 20;
               if (matKey === 'emissive_glow') score += 14;
@@ -176,7 +176,7 @@ function buildBluestoneLegsAndApron(g, pal) {
           const z = CZ + dz;
           const isDamp = y <= 2;
           const col = isDamp ? pal.stoneDamp(x, y, z) : pal.stoneMid(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone_ashlar');
         }
       }
     }
@@ -197,7 +197,7 @@ function buildBluestoneLegsAndApron(g, pal) {
           const isEdge = Math.abs(dx) === halfX || Math.abs(dz) === halfZ;
           const col = isCollar ? pal.stoneLight(x, y, z)
             : (isEdge ? pal.stoneMid(x, y, z) : pal.stoneDark(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone_ashlar');
         }
       }
     }
@@ -212,7 +212,7 @@ function buildBluestoneLegsAndApron(g, pal) {
           const x = lx + dx;
           const z = CZ + dz;
           const col = y >= 32 ? pal.stoneLight(x, y, z) : pal.stoneMid(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone_ashlar');
         }
       }
     }
@@ -225,7 +225,7 @@ function buildBluestoneLegsAndApron(g, pal) {
         if ((y === 11 || y === 14) && Math.abs(dz) === 3) continue;
         const z = CZ + dz;
         const col = y === 14 ? pal.stoneLight(x, y, z) : pal.stoneDark(x, y, z);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -245,7 +245,7 @@ function buildBluestoneLegsAndApron(g, pal) {
         const isSealBoss = isFrontBack && y >= 29 && y <= 32 && Math.abs(x - CX) <= 2;
         const col = isSealBoss ? pal.stonePatina(x, y, z)
           : (y >= 32 ? pal.stoneLight(x, y, z) : pal.stoneMid(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -282,10 +282,10 @@ function buildBluestoneTabletop(g, pal) {
           const col = distCenter < 0.72 && grain > 0.22
             ? pal.stonePatina(x, y, z)
             : (distCenter < 0.92 ? pal.stonePolished(x, y, z) : pal.stoneMid(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone_ashlar');
         } else {
           const col = onEdge ? pal.stoneDark(x, y, z) : pal.stoneMid(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone_ashlar');
         }
       }
     }
@@ -321,7 +321,7 @@ function buildBaseMossAndWildflowers(g, pal) {
           if (y === mp.topY && h < 0.35) continue;
           const col = h > 0.65 ? pal.mossBright(x, y, z)
             : (h > 0.3 ? pal.mossMid(x, y, z) : pal.mossDark(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'foliage_moss');
         }
       }
     }
@@ -331,7 +331,7 @@ function buildBaseMossAndWildflowers(g, pal) {
   for (let x = 56; x <= 60; x += 1) {
     for (let z = 4; z <= 7; z += 1) {
       if (Math.hypot(x - 59, z - 5) <= 2.6 && hash3D(x, 39, z, 71) > 0.25) {
-        g.set(x, 39, z, pal.mossMid(x, 39, z), 'matte_voxel');
+        g.set(x, 39, z, pal.mossMid(x, 39, z), 'foliage_moss');
       }
     }
   }
@@ -355,9 +355,9 @@ function buildBaseMossAndWildflowers(g, pal) {
       Math.round((fl.base[1] + fl.tip[1]) / 2),
       Math.round((fl.base[2] + fl.tip[2]) / 2),
     ];
-    strand(g, [fl.base, mid, fl.tip], (x, y, z) => pal.stemGreen(x, y, z), 0, 'matte_voxel');
+    strand(g, [fl.base, mid, fl.tip], (x, y, z) => pal.stemGreen(x, y, z), 0, 'foliage_moss');
     // Small leaf pair midway up stem
-    g.set(mid[0] + 1, mid[1], mid[2], pal.mossBright(mid[0] + 1, mid[1], mid[2]), 'matte_voxel');
+    g.set(mid[0] + 1, mid[1], mid[2], pal.mossBright(mid[0] + 1, mid[1], mid[2]), 'foliage_moss');
     // Blossom crown at tip (`glazed_ceramic` so petals read crisply)
     const [tx, ty, tz] = fl.tip;
     const petalFn = pal[fl.petal];
@@ -390,7 +390,7 @@ function buildStonewareIncenseCenser(g, pal) {
       for (let dz = -1; dz <= 1; dz += 1) {
         for (let dx = -1; dx <= 1; dx += 1) {
           if (Math.abs(dx) === 1 && Math.abs(dz) === 1) continue;
-          g.set(fx + dx, y, fz + dz, pal.clayDark(fx + dx, y, fz + dz), 'matte_voxel');
+          g.set(fx + dx, y, fz + dz, pal.clayDark(fx + dx, y, fz + dz), 'clay_terracotta');
         }
       }
     }
@@ -418,7 +418,7 @@ function buildStonewareIncenseCenser(g, pal) {
           const isBand = y === 44;
           const col = isBand ? pal.clayLight(x, y, z)
             : (y <= 42 ? pal.clayDark(x, y, z) : pal.clayMid(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone_ashlar');
         }
       }
     }
@@ -444,7 +444,7 @@ function buildStonewareIncenseCenser(g, pal) {
         if (Math.hypot(dx, dz) > ashR) continue;
         const x = ccx + dx;
         const z = ccz + dz;
-        g.set(x, y, z, pal.ashGrey(x, y, z), 'matte_voxel');
+        g.set(x, y, z, pal.ashGrey(x, y, z), 'ash_ember');
       }
     }
   }
@@ -460,7 +460,7 @@ function buildStonewareIncenseCenser(g, pal) {
   ];
   for (const [sx, topY, sz] of sticks) {
     for (let y = 45; y < topY; y += 1) {
-      g.set(sx, y, sz, pal.incenseStick(sx, y, sz), 'matte_voxel');
+      g.set(sx, y, sz, pal.incenseStick(sx, y, sz), 'ash_ember');
     }
     g.set(sx, topY, sz, pal.emberTip(sx, topY, sz), 'emissive_glow');
   }
@@ -527,8 +527,8 @@ function buildBronzeFruitPlatter(g, pal) {
     }
     // Tiny dark-green citrus leaf / stem at top of upper fruits
     if (fr.cy >= 45 || i === 0) {
-      g.set(fr.cx, fr.cy + 2, fr.cz, pal.stemGreen(fr.cx, fr.cy + 2, fr.cz), 'matte_voxel');
-      g.set(fr.cx + 1, fr.cy + 2, fr.cz, pal.mossBright(fr.cx + 1, fr.cy + 2, fr.cz), 'matte_voxel');
+      g.set(fr.cx, fr.cy + 2, fr.cz, pal.stemGreen(fr.cx, fr.cy + 2, fr.cz), 'foliage_moss');
+      g.set(fr.cx + 1, fr.cy + 2, fr.cz, pal.mossBright(fr.cx + 1, fr.cy + 2, fr.cz), 'foliage_moss');
     }
   }
 }

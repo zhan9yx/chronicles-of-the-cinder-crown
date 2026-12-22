@@ -80,7 +80,7 @@ const PAL = Object.freeze({
   sapphireBright: 0x8ce0ff,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'cloth_velvet') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -88,7 +88,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'cloth_velvet') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -148,7 +148,7 @@ function buildAstrolabePommelAndVelvetGrip(g) {
           if (isStar) {
             setSafe(g, CX + dx, y, CZ + dz, PAL.silverWire, 'forged_metal');
           } else {
-            setSafe(g, CX + dx, y, CZ + dz, PAL.enamelNavy, 'matte');
+            setSafe(g, CX + dx, y, CZ + dz, PAL.enamelNavy, 'glazed_ceramic');
           }
         }
       }
@@ -179,7 +179,7 @@ function buildAstrolabePommelAndVelvetGrip(g) {
             setSafe(g, CX + dx, y, CZ + dz, PAL.silverWire, 'forged_metal');
           } else {
             const sheen = dx < 0 ? PAL.velvetBright : (dz > 0 ? PAL.velvetMid : PAL.velvetDeep);
-            setSafe(g, CX + dx, y, CZ + dz, sheen, 'matte');
+            setSafe(g, CX + dx, y, CZ + dz, sheen, 'cloth_velvet');
           }
         }
       }
@@ -385,7 +385,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

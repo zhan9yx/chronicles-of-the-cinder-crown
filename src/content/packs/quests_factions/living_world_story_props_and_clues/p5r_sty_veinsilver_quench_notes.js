@@ -9,7 +9,7 @@
  *   y = 0 across both LOD0 and LOD1, featuring charred deckle corners carved
  *   with `g.clear()`, hammered iron corner guards, a recessed spine gutter
  *   (`g.clear()`), and singed parchment spreads inked with snow-spring quench
- *   diagrams and anti-brittle tempering formulas (`matte_voxel` +
+ *   diagrams and anti-brittle tempering formulas (`parchment_aged` +
  *   `metallic_forged`).
  * - Hero trapezoidal trial-forged veinsilver ingot resting across the right
  *   page (`metallic_forged`), etched with branching luminous cyan-teal spirit
@@ -112,7 +112,7 @@ function buildScorchedLeatherCoverAndIronGuards(g, pal) {
         } else if (isOuterEdge) {
           col = pal.leatherDark(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'parchment_aged');
       }
     }
   }
@@ -189,7 +189,7 @@ function buildSingedPagesAndQuenchDiagrams(g, pal) {
         } else if (isEdge) {
           col = (y % 2 === 0) ? pal.pageEdge(x, y, z) : pal.pageMid(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'parchment_aged');
       }
     }
   }
@@ -201,28 +201,28 @@ function buildSingedPagesAndQuenchDiagrams(g, pal) {
     }
   }
   for (let z = zMin + 1; z <= zMax - 1; z += 1) {
-    g.set(25, 2, z, (z % 4 === 0) ? pal.pageEdge(25, 2, z) : pal.leatherDark(25, 2, z), 'matte_voxel');
+    g.set(25, 2, z, (z % 4 === 0) ? pal.pageEdge(25, 2, z) : pal.leatherDark(25, 2, z), 'leather_dark');
   }
 
   // 3. Left Page Upper Half: Snow-Spring Quenching Schematic (x = 9..22, z = 10..19)
   // Diagram frame box in soot ink
   for (let x = 9; x <= 22; x += 1) {
     const ty = pageTopY(x);
-    g.set(x, ty, 10, pal.inkSoot(x, ty, 10), 'matte_voxel');
-    g.set(x, ty, 19, pal.inkSoot(x, ty, 19), 'matte_voxel');
+    g.set(x, ty, 10, pal.inkSoot(x, ty, 10), 'parchment_aged');
+    g.set(x, ty, 19, pal.inkSoot(x, ty, 19), 'parchment_aged');
   }
   for (let z = 10; z <= 19; z += 1) {
-    g.set(9, pageTopY(9), z, pal.inkSoot(9, pageTopY(9), z), 'matte_voxel');
-    g.set(22, pageTopY(22), z, pal.inkSoot(22, pageTopY(22), z), 'matte_voxel');
+    g.set(9, pageTopY(9), z, pal.inkSoot(9, pageTopY(9), z), 'parchment_aged');
+    g.set(22, pageTopY(22), z, pal.inkSoot(22, pageTopY(22), z), 'parchment_aged');
   }
   // Swirling snow-spring quench bath in glacier-cyan ink (x = 11..20, z = 15..18)
   for (let z = 15; z <= 18; z += 1) {
     for (let x = 11; x <= 20; x += 1) {
       const ty = pageTopY(x);
       if (z === 15 && (x % 2 === 0)) {
-        g.set(x, ty, z, pal.inkCyan(x, ty, z), 'matte_voxel');
+        g.set(x, ty, z, pal.inkCyan(x, ty, z), 'parchment_aged');
       } else if (z >= 16) {
-        g.set(x, ty, z, ((x + z) % 3 === 0) ? pal.inkCyanDeep(x, ty, z) : pal.inkCyan(x, ty, z), 'matte_voxel');
+        g.set(x, ty, z, ((x + z) % 3 === 0) ? pal.inkCyanDeep(x, ty, z) : pal.inkCyan(x, ty, z), 'parchment_aged');
       }
     }
   }
@@ -230,7 +230,7 @@ function buildSingedPagesAndQuenchDiagrams(g, pal) {
   for (let z = 12; z <= 15; z += 1) {
     for (let x = 14; x <= 17; x += 1) {
       const ty = pageTopY(x);
-      g.set(x, ty, z, z <= 13 ? pal.inkEmber(x, ty, z) : pal.inkSoot(x, ty, z), 'matte_voxel');
+      g.set(x, ty, z, z <= 13 ? pal.inkEmber(x, ty, z) : pal.inkSoot(x, ty, z), 'parchment_aged');
     }
   }
 
@@ -240,7 +240,7 @@ function buildSingedPagesAndQuenchDiagrams(g, pal) {
       if ((x + z) % 5 === 0) continue;
       const ty = pageTopY(x);
       const isRedNote = z === 21 && x >= 16;
-      g.set(x, ty, z, isRedNote ? pal.inkEmber(x, ty, z) : pal.inkSoot(x, ty, z), 'matte_voxel');
+      g.set(x, ty, z, isRedNote ? pal.inkEmber(x, ty, z) : pal.inkSoot(x, ty, z), 'parchment_aged');
     }
   }
 
@@ -249,14 +249,14 @@ function buildSingedPagesAndQuenchDiagrams(g, pal) {
     for (let x = 28; x <= 41; x += 1) {
       if ((x + z) % 4 === 0) continue;
       const ty = pageTopY(x);
-      g.set(x, ty, z, (x <= 32) ? pal.inkEmber(x, ty, z) : pal.inkSoot(x, ty, z), 'matte_voxel');
+      g.set(x, ty, z, (x <= 32) ? pal.inkEmber(x, ty, z) : pal.inkSoot(x, ty, z), 'parchment_aged');
     }
   }
   for (let z = 26; z <= 28; z += 2) {
     for (let x = 28; x <= 38; x += 1) {
       if ((x + z) % 4 === 0) continue;
       const ty = pageTopY(x);
-      g.set(x, ty, z, pal.inkSoot(x, ty, z), 'matte_voxel');
+      g.set(x, ty, z, pal.inkSoot(x, ty, z), 'parchment_aged');
     }
   }
 }
@@ -373,7 +373,7 @@ function buildSmithCaliperAndSnowSpringVial(g, pal) {
       for (let dx = -1; dx <= 1; dx += 1) {
         g.clear(vx + dx, y, vz + dz);
         if (y <= 3) {
-          g.set(vx + dx, y, vz + dz, pal.springWater(vx + dx, y, vz + dz), 'matte_voxel');
+          g.set(vx + dx, y, vz + dz, pal.springWater(vx + dx, y, vz + dz), 'parchment_aged');
         }
       }
     }
@@ -383,10 +383,10 @@ function buildSmithCaliperAndSnowSpringVial(g, pal) {
     for (let dx = -1; dx <= 1; dx += 1) {
       if (Math.abs(dx) + Math.abs(dz) > 1) continue;
       g.set(vx + dx, 6, vz + dz, pal.ironMain(vx + dx, 6, vz + dz), 'metallic_forged');
-      g.set(vx + dx, 7, vz + dz, pal.corkWood(vx + dx, 7, vz + dz), 'matte_voxel');
+      g.set(vx + dx, 7, vz + dz, pal.corkWood(vx + dx, 7, vz + dz), 'cork_wood');
     }
   }
-  g.set(vx, 8, vz, pal.corkWood(vx, 8, vz), 'matte_voxel');
+  g.set(vx, 8, vz, pal.corkWood(vx, 8, vz), 'cork_wood');
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -514,7 +514,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_glow', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['parchment_aged', 'metallic_forged', 'emissive_glow', 'translucent_crystal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

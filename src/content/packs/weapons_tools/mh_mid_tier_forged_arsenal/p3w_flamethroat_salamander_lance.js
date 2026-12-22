@@ -84,7 +84,7 @@ const PAL = Object.freeze({
   lavaGold: 0xffb833,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'leather_dark') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -139,7 +139,7 @@ function buildCounterweightAndLeatherGrip(g) {
           let col = PAL.leatherRusset;
           if (wrapA === 0 || wrapB === 0) col = PAL.leatherCharred;
           else if (wrapA === 2) col = PAL.leatherAmber;
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'leather_dark');
         }
       }
     }
@@ -191,7 +191,7 @@ function buildSalamanderScaleVamplate(g) {
           if (scaleEdge) col = PAL.scaleDeep;
           else if (localY === 2 && dist > outerR - 1.4) col = PAL.scaleScarlet;
           else if (dist <= innerR + 1.2) col = PAL.scaleRidge;
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'chitin_shell');
         }
       }
     }
@@ -217,7 +217,7 @@ function buildSpiralObsidianLavaLanceHead(g) {
           const isEdge = step >= finReach - 1;
           const isRootScale = step <= 6 && y <= 94;
           if (isRootScale) {
-            setSafe(g, gx, y, gz, PAL.scaleCrimson, 'matte');
+            setSafe(g, gx, y, gz, PAL.scaleCrimson, 'chitin_shell');
           } else {
             const col = isEdge ? PAL.steelBright : (perp === 0 ? PAL.obsidianMid : PAL.obsidianDeep);
             setSafe(g, gx, y, gz, col, 'forged_metal');
@@ -322,7 +322,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

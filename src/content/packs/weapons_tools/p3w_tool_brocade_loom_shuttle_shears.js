@@ -78,7 +78,7 @@ const PAL = Object.freeze({
   steelEdge: 0xe6eff7,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber_walnut') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -86,7 +86,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber_walnut') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -131,7 +131,7 @@ function buildRosewoodLoomShuttle(g) {
           if (y >= topY - 1) col = PAL.rosewoodHighlight;
           else if (grain) col = PAL.rosewoodWarm;
           else col = (y >> 1) % 2 === 0 ? PAL.rosewoodMid : PAL.rosewoodDeep;
-          setSafe(g, x, y, z, col, 'matte');
+          setSafe(g, x, y, z, col, 'timber_walnut');
         }
       }
     }
@@ -160,7 +160,7 @@ function buildRosewoodLoomShuttle(g) {
           } else {
             col = (x + dz) % 3 === 0 ? PAL.silkCrimsonBright : PAL.silkCrimsonDeep;
           }
-          setSafe(g, x, 8 + dy, scz + dz, col, 'matte');
+          setSafe(g, x, 8 + dy, scz + dz, col, 'cloth_silk');
         }
       }
     }
@@ -168,10 +168,10 @@ function buildRosewoodLoomShuttle(g) {
 
   // Porcelain & brass thread-guide eyelet on front gunwale + trailing golden silk strand
   boxSafe(g, 42, 7, scz + 7, 45, 10, scz + 8, PAL.brassBright, 'forged_metal');
-  boxSafe(g, 43, 8, scz + 8, 44, 9, scz + 8, PAL.ivoryEyelet, 'matte');
+  boxSafe(g, 43, 8, scz + 8, 44, 9, scz + 8, PAL.ivoryEyelet, 'bone_antler');
   // Delicate golden silk thread trailing from eyelet onto tabletop
-  boxSafe(g, 43, 0, scz + 9, 45, 1, scz + 13, PAL.silkGoldBright, 'matte');
-  boxSafe(g, 45, 0, scz + 12, 49, 1, scz + 14, PAL.silkGoldMid, 'matte');
+  boxSafe(g, 43, 0, scz + 9, 45, 1, scz + 13, PAL.silkGoldBright, 'cloth_silk');
+  boxSafe(g, 45, 0, scz + 12, 49, 1, scz + 14, PAL.silkGoldMid, 'cloth_silk');
 }
 
 /**
@@ -272,9 +272,9 @@ function buildGiltTailorShears(g) {
   boxSafe(g, lx - 14, 1, lz - 1, lx - 12, 3, lz + 1, PAL.brassBright, 'forged_metal');
 
   // Crimson & gold brocade silk tassel tied to the upper thumb bow (resting on tabletop y = 0..3)
-  boxSafe(g, 13, 1, 27, 17, 3, 30, PAL.silkGoldBright, 'matte');
-  boxSafe(g, 8, 0, 26, 13, 2, 31, PAL.silkCrimsonBright, 'matte');
-  boxSafe(g, 6, 0, 27, 9, 1, 30, PAL.silkCrimsonDeep, 'matte');
+  boxSafe(g, 13, 1, 27, 17, 3, 30, PAL.silkGoldBright, 'cloth_silk');
+  boxSafe(g, 8, 0, 26, 13, 2, 31, PAL.silkCrimsonBright, 'cloth_silk');
+  boxSafe(g, 6, 0, 27, 9, 1, 30, PAL.silkCrimsonDeep, 'cloth_silk');
 }
 
 export function build(idOrCtx = {}, maybeCtx) {
@@ -317,7 +317,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

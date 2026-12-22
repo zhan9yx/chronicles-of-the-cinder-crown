@@ -238,8 +238,8 @@ function buildPanpipesVoxels(lod) {
   // Braided crimson silk cord descending from ring (Y: 28..37)
   for (let y = 28; y <= 37; y++) {
     const col = (y & 1) ? PALETTE.cordBright : PALETTE.cordCrimson;
-    setSafe(g, ringX - 1, y, ringZ, col, undefined);
-    setSafe(g, ringX - 1, y, ringZ - 1, PALETTE.cordDark, undefined);
+    setSafe(g, ringX - 1, y, ringZ, col, 'silk_cord');
+    setSafe(g, ringX - 1, y, ringZ - 1, PALETTE.cordDark, 'silk_cord');
   }
   // Decorative crimson-and-emerald Chinese/woodland knot (Y: 24..28)
   for (let dy = -2; dy <= 2; dy++) {
@@ -248,7 +248,7 @@ function buildPanpipesVoxels(lod) {
         if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) <= 3) {
           const isCenter = dx === 0 && dy === 0;
           const col = isCenter ? PALETTE.tasselGreen : ((dy & 1) ? PALETTE.cordBright : PALETTE.cordCrimson);
-          setSafe(g, ringX - 1 + dx, 26 + dy, ringZ + dz, col, undefined);
+          setSafe(g, ringX - 1 + dx, 26 + dy, ringZ + dz, col, 'silk_cord');
         }
       }
     }
@@ -265,7 +265,7 @@ function buildPanpipesVoxels(lod) {
         if (Math.hypot(dx, dz) <= 1.2 + t * 0.9) {
           const isStrand = ((dx + dz + y) & 1) === 0;
           const col = isStrand ? PALETTE.cordBright : (y <= 16 ? PALETTE.tasselGreen : PALETTE.cordCrimson);
-          setSafe(g, ringX - 1 + dx, y, ringZ + dz, col, undefined);
+          setSafe(g, ringX - 1 + dx, y, ringZ + dz, col, 'silk_cord');
         }
       }
     }
@@ -345,7 +345,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === 'matte' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

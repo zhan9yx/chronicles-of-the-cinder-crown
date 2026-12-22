@@ -139,7 +139,7 @@ function buildOakReliquaryBase(g, pal) {
         if (y === 0) col = pal.oakDark;
         else if (grain <= 4) col = pal.oakDark;
         else if (grain >= 14) col = pal.oakLight;
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber_oak');
       }
     }
   }
@@ -207,7 +207,7 @@ function buildRoyalVelvetCushion(g, pal) {
         const col = isTuft
           ? pal.velvetShadow
           : (y >= 14 ? pal.velvetPlush : pal.velvetCrimson);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'cloth_velvet');
       }
     }
   }
@@ -251,7 +251,7 @@ function buildOpenReliquaryLid(g, pal) {
             g.set(x, y, z, pal.giltBright, 'metallic_forged');
           } else {
             const hash = ((x * 19 + y * 13) >>> 0) % 11;
-            g.set(x, y, z, hash <= 3 ? pal.silkLiningShade : pal.silkLining, 'matte_voxel');
+            g.set(x, y, z, hash <= 3 ? pal.silkLiningShade : pal.silkLining, 'cloth_linen');
           }
           continue;
         }
@@ -264,7 +264,7 @@ function buildOpenReliquaryLid(g, pal) {
           g.set(x, y, z, oz === 0 ? pal.giltBright : pal.giltMid, 'metallic_forged');
         } else {
           const grain = ((x * 17 + y * 11) >>> 0) % 13;
-          g.set(x, y, z, grain <= 3 ? pal.oakDark : (grain >= 10 ? pal.oakLight : pal.oakMid), 'matte_voxel');
+          g.set(x, y, z, grain <= 3 ? pal.oakDark : (grain >= 10 ? pal.oakLight : pal.oakMid), 'timber_oak');
         }
       }
     }
@@ -484,12 +484,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze([
-      'matte_voxel',
-      'metallic_forged',
-      'translucent_crystal',
-      'emissive_glow',
-    ]),
+    sharedMaterialKeys: Object.freeze(['timber_oak', 'metallic_forged', 'cloth_velvet', 'emissive_glow', 'cloth_linen', 'translucent_crystal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

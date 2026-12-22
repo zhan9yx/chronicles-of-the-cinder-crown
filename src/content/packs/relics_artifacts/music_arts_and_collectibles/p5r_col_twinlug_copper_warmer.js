@@ -159,7 +159,7 @@ function buildAshTrayBase(g, pal) {
           : isRim
             ? pal.slateEdge
             : pal.slateMid;
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'stone_ashlar');
       }
     }
   }
@@ -171,7 +171,7 @@ function buildAshTrayBase(g, pal) {
       if (r >= 9.6 && r <= 11.2) {
         clearSafe(g, CX + dx, 3, CZ + dz);
         if (hash3(CX + dx, 2, CZ + dz) > 0.78) {
-          setSafe(g, CX + dx, 2, CZ + dz, pal.ashPale(CX + dx, 2, CZ + dz), 'matte_voxel');
+          setSafe(g, CX + dx, 2, CZ + dz, pal.ashPale(CX + dx, 2, CZ + dz), 'ash_ember');
         }
       }
     }
@@ -268,7 +268,7 @@ function buildFireboxAndCopperUrn(g, pal) {
 
         if (y > moundH - 1.1 && h > 0.62) {
           // Charred dark-coal crust chunks resting atop the glowing embers
-          setSafe(g, x, y, z, pal.charcoalBlack(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.charcoalBlack(x, y, z), 'ash_ember');
         } else {
           const pGlow = (r < 3.5 && y <= 9) || h > 0.75
             ? pal.emberBright
@@ -295,7 +295,7 @@ function buildFireboxAndCopperUrn(g, pal) {
     for (let dz = -2; dz <= 2; dz += 1) {
       const r = Math.hypot(dx, dz);
       if (r >= 1.2 && r <= 2.3) {
-        setSafe(g, CX + dx, 47, CZ + dz, pal.walnutGrip(CX + dx, 47, CZ + dz), 'matte_voxel');
+        setSafe(g, CX + dx, 47, CZ + dz, pal.walnutGrip(CX + dx, 47, CZ + dz), 'timber_walnut');
       }
     }
   }
@@ -347,9 +347,9 @@ function buildTwinLugHandlesAndDragonTap(g, pal) {
         const isGrip = ox >= 16 && y >= 25 && y <= 32;
         if (isGrip) {
           for (let dz = -1; dz <= 1; dz += 1) {
-            setSafe(g, x, y, CZ + dz, pal.walnutGrip(x, y, CZ + dz), 'matte_voxel');
+            setSafe(g, x, y, CZ + dz, pal.walnutGrip(x, y, CZ + dz), 'timber_walnut');
           }
-          setSafe(g, x + side, y, CZ, pal.walnutDark(x + side, y, CZ), 'matte_voxel');
+          setSafe(g, x + side, y, CZ, pal.walnutDark(x + side, y, CZ), 'timber_walnut');
         } else {
           setSafe(g, x, y, CZ, pal.brassBright(x, y, CZ), 'metallic_forged');
           setSafe(g, x, y, CZ - 1, pal.brassMid(x, y, CZ - 1), 'metallic_forged');
@@ -524,7 +524,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['timber_walnut', 'metallic_forged', 'stone_ashlar', 'emissive_glow', 'ash_ember']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

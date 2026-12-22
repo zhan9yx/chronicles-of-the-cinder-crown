@@ -84,7 +84,7 @@ const PAL = Object.freeze({
   runeBright: 0x6bffb2,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber_oak') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -92,7 +92,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber_oak') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -123,8 +123,8 @@ function neckY(x) {
 
 function buildFootAndSoundbox(g) {
   // Compact sculpted willow harp base foot resting flush at y = 0 (no bulky stand)
-  boxSafe(g, 13, 0, CZ - 6, 30, 4, CZ + 6, PAL.willowDeep, 'matte');
-  boxSafe(g, 14, 1, CZ - 5, 29, 4, CZ + 5, PAL.willowMid, 'matte');
+  boxSafe(g, 13, 0, CZ - 6, 30, 4, CZ + 6, PAL.willowDeep, 'timber_oak');
+  boxSafe(g, 14, 1, CZ - 5, 29, 4, CZ + 5, PAL.willowMid, 'timber_oak');
   // Subtle chased-brass corner foot caps
   boxSafe(g, 13, 0, CZ - 6, 15, 2, CZ - 4, PAL.brassMid, 'forged_metal');
   boxSafe(g, 13, 0, CZ + 4, 15, 2, CZ + 6, PAL.brassMid, 'forged_metal');
@@ -160,7 +160,7 @@ function buildFootAndSoundbox(g) {
           // Staved dark willow resonance back
           col = (z + (y >> 3)) % 2 === 0 ? PAL.willowMid : PAL.willowDeep;
         }
-        setSafe(g, x, y, z, col, 'matte');
+        setSafe(g, x, y, z, col, 'timber_oak');
       }
     }
 
@@ -185,7 +185,7 @@ function buildFootAndSoundbox(g) {
   }
 
   // Carved brass-and-willow shoulder knee joint cap at top of soundbox (y = 77..84)
-  boxSafe(g, 50, 77, CZ - 4, 57, 83, CZ + 4, PAL.willowWarm, 'matte');
+  boxSafe(g, 50, 77, CZ - 4, 57, 83, CZ + 4, PAL.willowWarm, 'timber_oak');
   boxSafe(g, 51, 78, CZ - 4, 56, 82, CZ + 4, PAL.brassMid, 'forged_metal');
   boxSafe(g, 53, 79, CZ - 2, 56, 81, CZ + 2, PAL.runeMid, 'emissive_rune');
 }
@@ -211,10 +211,10 @@ function buildCurvedWillowForepillar(g) {
           setSafe(g, x, y, z, y % 2 === 0 ? PAL.silverBright : PAL.brassMid, 'forged_metal');
         } else if (isLeatherGrip) {
           const stitch = (y + z) % 4 === 0;
-          setSafe(g, x, y, z, stitch ? PAL.leatherStitch : PAL.leatherEmerald, 'matte');
+          setSafe(g, x, y, z, stitch ? PAL.leatherStitch : PAL.leatherEmerald, 'leather_dark');
         } else {
           const col = x === x0 ? PAL.willowWarm : (y >> 2) % 3 === 0 ? PAL.willowMid : PAL.willowDeep;
-          setSafe(g, x, y, z, col, 'matte');
+          setSafe(g, x, y, z, col, 'timber_oak');
         }
       }
     }
@@ -228,7 +228,7 @@ function buildCurvedWillowForepillar(g) {
 
   // Sculpted crescent silver-and-willow crown finial cradling glowing emerald spirit gem (y = 110..119)
   const topX = Math.round(pillarX(114));
-  boxSafe(g, topX - 3, 111, CZ - 3, topX + 4, 118, CZ + 3, PAL.willowWarm, 'matte');
+  boxSafe(g, topX - 3, 111, CZ - 3, topX + 4, 118, CZ + 3, PAL.willowWarm, 'timber_oak');
   boxSafe(g, topX - 4, 113, CZ - 2, topX + 3, 119, CZ + 2, PAL.silverMid, 'forged_metal');
   boxSafe(g, topX - 3, 118, CZ - 1, topX + 2, 119, CZ + 1, PAL.silverBright, 'forged_metal');
   // Thick 3x3x3 inlaid emerald spirit stone glowing from the crown scroll (`emissive_rune`)
@@ -254,7 +254,7 @@ function buildHarmonicCurveNeck(g) {
         if (y === y1) col = PAL.vineGreenMid; // living-willow vine ridge along neck crest
         else if (y === y1 - 1 && (x >> 1) % 2 === 0) col = PAL.vineGreenDark;
         else col = (x >> 2) % 2 === 0 ? PAL.willowWarm : PAL.willowMid;
-        setSafe(g, x, y, z, col, 'matte');
+        setSafe(g, x, y, z, col, 'timber_oak');
       }
     }
 
@@ -336,7 +336,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

@@ -142,7 +142,7 @@ function sculptMantisBlade(g, side, zCenter, coarse) {
                   : band === 2
                     ? PALETTE.cordWarm
                     : PALETTE.cordMid;
-              setSafe(g, cx + dx, y, cz + dz, col, undefined);
+              setSafe(g, cx + dx, y, cz + dz, col, 'cord_hemp');
             }
           }
         }
@@ -364,7 +364,7 @@ function _w7CraftPaint(g, defaultPreset = 'scale') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

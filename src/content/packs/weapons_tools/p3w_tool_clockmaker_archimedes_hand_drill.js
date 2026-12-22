@@ -79,7 +79,7 @@ const PAL = Object.freeze({
   walnutWarm: 0x754c33,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber_walnut') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -236,7 +236,7 @@ function buildEbonySlidingHandle(g) {
           let col = PAL.ebonyDeep;
           if (grain === 0) col = PAL.ebonySheen;
           else if (grain <= 2) col = PAL.ebonyMid;
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'timber_walnut');
         }
       }
     }
@@ -292,13 +292,13 @@ function buildTopSwivelAndMushroomPalmRest(g) {
         } else if (y === 81 && dist >= r - 1.0) {
           // Subtle warm walnut equatorial inlay stripe on mushroom dome
           const col = dx < 0 ? PAL.walnutWarm : PAL.walnutAccent;
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'timber_walnut');
         } else {
           const grain = Math.abs((dx * 7 + dz * 13 + y * 3) % 7);
           let col = PAL.ebonyDeep;
           if (grain === 0) col = PAL.ebonySheen;
           else if (grain <= 3) col = PAL.ebonyMid;
-          setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+          setSafe(g, CX + dx, y, CZ + dz, col, 'timber_walnut');
         }
       }
     }
@@ -348,7 +348,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

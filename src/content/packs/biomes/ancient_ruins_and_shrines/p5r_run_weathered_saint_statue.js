@@ -7,16 +7,16 @@
  * (`古圣徒石像` / `Rain-Smoothed Lantern Saint Statue`):
  * - Two-tier weathered granite roadside plinth with carved side panels and
  *   creeping forest moss grounded flush at y = 0 across both LOD0 and LOD1
- *   (`matte_voxel`).
+ *   (`stone_ashlar`).
  * - Cloaked stone saint statue with flowing vertical robe drapery, rain-smoothed
  *   featureless face recessed inside a deep cowl hood, lush emerald moss across
- *   the shoulders, and a weathered bronze halo ring (`matte_voxel` +
+ *   the shoulders, and a weathered bronze halo ring (`stone_ashlar` +
  *   `metallic_forged`).
  * - Cupped stone hands cradling a forged-iron pilgrim lantern with tinted
  *   glass walls and a warm glowing wick (`metallic_forged` +
  *   `translucent_crystal` + `emissive_glow`).
  * - Fresh wildflower bouquet and melted beeswax votive candles with warm
- *   glowing flames arranged along the front steps (`matte_voxel` +
+ *   glowing flames arranged along the front steps (`stone_ashlar` +
  *   `emissive_glow`).
  */
 
@@ -116,7 +116,7 @@ function buildWeatheredGranitePlinth(g, pal) {
         } else {
           col = pal.stoneMain(gx, y, gz);
         }
-        g.set(gx, y, gz, col, 'matte_voxel');
+        g.set(gx, y, gz, col, 'stone_ashlar');
       }
     }
   }
@@ -137,7 +137,7 @@ function buildWeatheredGranitePlinth(g, pal) {
         const onFace = Math.abs(dx) === halfSpan || Math.abs(dz) === halfSpan;
         const inPanel = !isCap && !isBaseMold && y >= 7 && y <= 11 && onFace && Math.abs(dx) <= 6 && Math.abs(dz) <= 6;
         if (inPanel && (Math.abs(dx) === halfSpan || Math.abs(dz) === halfSpan)) {
-          g.set(gx, y, gz, pal.stoneShadow(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, pal.stoneShadow(gx, y, gz), 'stone_ashlar');
           continue;
         }
 
@@ -145,7 +145,7 @@ function buildWeatheredGranitePlinth(g, pal) {
         const col = isMossCap
           ? pal.mossDeep(gx, y, gz)
           : (isCap ? pal.stoneLight(gx, y, gz) : pal.stoneMain(gx, y, gz));
-        g.set(gx, y, gz, col, 'matte_voxel');
+        g.set(gx, y, gz, col, 'stone_ashlar');
       }
     }
   }
@@ -194,7 +194,7 @@ function buildSaintStatueAndHalo(g, pal) {
         } else {
           col = fold > 0.15 ? pal.stoneLight(gx, y, gz) : (fold < -0.2 ? pal.stoneShadow(gx, y, gz) : pal.stoneMain(gx, y, gz));
         }
-        g.set(gx, y, gz, col, 'matte_voxel');
+        g.set(gx, y, gz, col, 'stone_ashlar');
       }
     }
   }
@@ -206,9 +206,9 @@ function buildSaintStatueAndHalo(g, pal) {
         if (Math.hypot((dx - 7) / 3.4, dz / 4.2) > 1.0) continue;
         const gx = cx + side * dx;
         const gz = cz + dz;
-        g.set(gx, 49, gz, ((gx + gz) & 1) === 0 ? pal.mossBright(gx, 49, gz) : pal.mossDeep(gx, 49, gz), 'matte_voxel');
+        g.set(gx, 49, gz, ((gx + gz) & 1) === 0 ? pal.mossBright(gx, 49, gz) : pal.mossDeep(gx, 49, gz), 'foliage_moss');
         if (Math.hypot((dx - 7) / 2.2, dz / 2.5) <= 1.0) {
-          g.set(gx, 50, gz, pal.mossBright(gx, 50, gz), 'matte_voxel');
+          g.set(gx, 50, gz, pal.mossBright(gx, 50, gz), 'foliage_moss');
         }
       }
     }
@@ -231,7 +231,7 @@ function buildSaintStatueAndHalo(g, pal) {
           // Gently rounded rain-smoothed featureless saint face recessed inside the cowl
           const dFace = Math.hypot(dx / 3.1, (y - 56.0) / 4.0, (dz - 1.2) / 3.2);
           if (dFace <= 1.0) {
-            g.set(gx, y, gz, pal.faceSmoothed(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, pal.faceSmoothed(gx, y, gz), 'stone_ashlar');
           } else {
             g.clear(gx, y, gz);
           }
@@ -243,7 +243,7 @@ function buildSaintStatueAndHalo(g, pal) {
         const col = isCrownMoss
           ? pal.mossDeep(gx, y, gz)
           : (dHood >= 0.84 ? pal.stoneLight(gx, y, gz) : pal.stoneMain(gx, y, gz));
-        g.set(gx, y, gz, col, 'matte_voxel');
+        g.set(gx, y, gz, col, 'stone_ashlar');
       }
     }
   }
@@ -274,7 +274,7 @@ function buildSaintStatueAndHalo(g, pal) {
           const gy = ay + dy;
           const isHand = step >= 7;
           const col = isHand ? pal.faceSmoothed(gx, gy, az) : pal.stoneMain(gx, gy, az);
-          g.set(gx, gy, az, col, 'matte_voxel');
+          g.set(gx, gy, az, col, 'stone_ashlar');
         }
       }
     }
@@ -350,9 +350,9 @@ function buildBouquetAndVotiveCandles(g, pal) {
   for (let x = 12; x <= 16; x += 1) {
     for (let z = 36; z <= 39; z += 1) {
       const isTwine = x === 14 && (z === 37 || z === 38);
-      g.set(x, 5, z, isTwine ? pal.twineWarm(x, 5, z) : pal.stemGreen(x, 5, z), 'matte_voxel');
+      g.set(x, 5, z, isTwine ? pal.twineWarm(x, 5, z) : pal.stemGreen(x, 5, z), 'cord_hemp');
       if (isTwine || (x >= 13 && x <= 15 && z === 37)) {
-        g.set(x, 6, z, isTwine ? pal.twineWarm(x, 6, z) : pal.stemGreen(x, 6, z), 'matte_voxel');
+        g.set(x, 6, z, isTwine ? pal.twineWarm(x, 6, z) : pal.stemGreen(x, 6, z), 'cord_hemp');
       }
     }
   }
@@ -367,13 +367,13 @@ function buildBouquetAndVotiveCandles(g, pal) {
     { x: 16, y: 6, z: 37, c: 'white' },
   ];
   for (const bl of blooms) {
-    g.set(bl.x, bl.y - 1, bl.z, pal.stemGreen(bl.x, bl.y - 1, bl.z), 'matte_voxel');
+    g.set(bl.x, bl.y - 1, bl.z, pal.stemGreen(bl.x, bl.y - 1, bl.z), 'foliage_moss');
     const fn = bl.c === 'blue'
       ? pal.flowerBlue
       : (bl.c === 'rose' ? pal.flowerRose : (bl.c === 'gold' ? pal.flowerGold : pal.flowerWhite));
-    g.set(bl.x, bl.y, bl.z, fn(bl.x, bl.y, bl.z), 'matte_voxel');
-    g.set(bl.x + 1, bl.y, bl.z, fn(bl.x + 1, bl.y, bl.z), 'matte_voxel');
-    g.set(bl.x, bl.y + 1, bl.z, pal.flowerGold(bl.x, bl.y + 1, bl.z), 'matte_voxel');
+    g.set(bl.x, bl.y, bl.z, fn(bl.x, bl.y, bl.z), 'stone_ashlar');
+    g.set(bl.x + 1, bl.y, bl.z, fn(bl.x + 1, bl.y, bl.z), 'stone_ashlar');
+    g.set(bl.x, bl.y + 1, bl.z, pal.flowerGold(bl.x, bl.y + 1, bl.z), 'foliage_moss');
   }
 
   // 2. Melted beeswax votive candles with warm glowing flames (`emissive_glow`) on front-right step & ledge
@@ -386,13 +386,13 @@ function buildBouquetAndVotiveCandles(g, pal) {
   ];
   for (const cd of candles) {
     // Melted wax puddle at candle base
-    g.set(cd.x - 1, cd.y0, cd.z, pal.waxMelt(cd.x - 1, cd.y0, cd.z), 'matte_voxel');
-    g.set(cd.x + 1, cd.y0, cd.z, pal.waxMelt(cd.x + 1, cd.y0, cd.z), 'matte_voxel');
+    g.set(cd.x - 1, cd.y0, cd.z, pal.waxMelt(cd.x - 1, cd.y0, cd.z), 'wax_seal');
+    g.set(cd.x + 1, cd.y0, cd.z, pal.waxMelt(cd.x + 1, cd.y0, cd.z), 'wax_seal');
     // Candle pillar shaft
     for (let dy = 0; dy < cd.h; dy += 1) {
       const gy = cd.y0 + dy;
-      g.set(cd.x, gy, cd.z, pal.waxIvory(cd.x, gy, cd.z), 'matte_voxel');
-      g.set(cd.x + 1, gy, cd.z, pal.waxMelt(cd.x + 1, gy, cd.z), 'matte_voxel');
+      g.set(cd.x, gy, cd.z, pal.waxIvory(cd.x, gy, cd.z), 'wax_seal');
+      g.set(cd.x + 1, gy, cd.z, pal.waxMelt(cd.x + 1, gy, cd.z), 'wax_seal');
     }
     // Glowing warm candle flame (`emissive_glow`)
     const fy = cd.y0 + cd.h;
@@ -523,7 +523,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['stone_ashlar', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

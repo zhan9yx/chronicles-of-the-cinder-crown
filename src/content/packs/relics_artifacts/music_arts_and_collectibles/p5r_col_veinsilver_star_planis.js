@@ -122,15 +122,15 @@ function buildMahoganyDisplayEasel(g, pal) {
         const col = y === 2
           ? pal.woodLight(x, y, z)
           : (isEdge || y === 0 ? pal.woodDark(x, y, z) : pal.woodMain(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber_walnut');
       }
     }
   }
 
   // Front cradle retention lip & twin forged-brass retaining hooks (z = 23..25, y = 3..6)
   for (let x = 16; x <= 32; x += 1) {
-    g.set(x, 3, 24, pal.woodMain(x, 3, 24), 'matte_voxel');
-    g.set(x, 4, 24, pal.woodLight(x, 4, 24), 'matte_voxel');
+    g.set(x, 3, 24, pal.woodMain(x, 3, 24), 'timber_walnut');
+    g.set(x, 4, 24, pal.woodLight(x, 4, 24), 'timber_walnut');
     if (x === 18 || x === 19 || x === 29 || x === 30) {
       g.set(x, 4, 25, pal.brassMain(x, 4, 25), 'metallic_forged');
       g.set(x, 5, 24, pal.brassBright(x, 5, 24), 'metallic_forged');
@@ -142,14 +142,14 @@ function buildMahoganyDisplayEasel(g, pal) {
   for (let y = 2; y <= 31; y += 1) {
     const pz = planeZForY(y) - 2;
     for (const sx of [17, 18, 30, 31]) {
-      g.set(sx, y, pz, pal.woodMain(sx, y, pz), 'matte_voxel');
-      g.set(sx, y, pz - 1, pal.woodDark(sx, y, pz - 1), 'matte_voxel');
+      g.set(sx, y, pz, pal.woodMain(sx, y, pz), 'timber_walnut');
+      g.set(sx, y, pz - 1, pal.woodDark(sx, y, pz - 1), 'timber_walnut');
     }
     // Horizontal cross-battens at y = 12 and y = 25
     if (y === 12 || y === 25) {
       for (let x = 17; x <= 31; x += 1) {
-        g.set(x, y, pz - 1, pal.woodDark(x, y, pz - 1), 'matte_voxel');
-        g.set(x, y, pz - 2, pal.woodMain(x, y, pz - 2), 'matte_voxel');
+        g.set(x, y, pz - 1, pal.woodDark(x, y, pz - 1), 'timber_walnut');
+        g.set(x, y, pz - 2, pal.woodMain(x, y, pz - 2), 'timber_walnut');
       }
     }
   }
@@ -161,8 +161,8 @@ function buildMahoganyDisplayEasel(g, pal) {
     for (let x = cx - 4; x <= cx + 4; x += 1) {
       const isStrutSide = Math.abs(x - cx) >= 2 || y === 25 || y === 13;
       if (!isStrutSide) continue;
-      g.set(x, y, rz, pal.woodMain(x, y, rz), 'matte_voxel');
-      g.set(x, y, rz + 1, pal.woodDark(x, y, rz + 1), 'matte_voxel');
+      g.set(x, y, rz, pal.woodMain(x, y, rz), 'timber_walnut');
+      g.set(x, y, rz + 1, pal.woodDark(x, y, rz + 1), 'timber_walnut');
     }
   }
   // Hollow the center arch of the rear A-frame strut cleanly via g.clear()
@@ -452,7 +452,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 28000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'timber_walnut', 'emissive_glow', 'glazed_ceramic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

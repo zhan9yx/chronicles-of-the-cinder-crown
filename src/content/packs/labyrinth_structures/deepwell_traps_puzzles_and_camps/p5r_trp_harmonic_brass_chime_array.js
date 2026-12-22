@@ -126,7 +126,7 @@ function buildSlatePlinthAndWalnutFrame(g, pal) {
         const col = isEdge || isJoint
           ? pal.slateDark(x, y, z)
           : (hash3(x >> 1, y, z >> 1) > 0.65 ? pal.slateLight(x, y, z) : pal.slateBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -148,7 +148,7 @@ function buildSlatePlinthAndWalnutFrame(g, pal) {
           } else {
             const isCorner = Math.abs(dx) === 2 && Math.abs(dz) === 2;
             const col = isCorner ? pal.walnutDark(x, y, z) : (hash3(x, y >> 1, z) > 0.62 ? pal.walnutWarm(x, y, z) : pal.walnutBase(x, y, z));
-            setSafe(g, x, y, z, col, 'matte_voxel');
+            setSafe(g, x, y, z, col, 'timber_walnut');
           }
         }
       }
@@ -161,8 +161,8 @@ function buildSlatePlinthAndWalnutFrame(g, pal) {
       for (const dirZ of [-1, 1]) {
         const bz = CZ + dirZ * bOff;
         for (let dx = -1; dx <= 1; dx += 1) {
-          setSafe(g, px + dx, by, bz, pal.walnutDark(px + dx, by, bz), 'matte_voxel');
-          setSafe(g, px + dx, by, bz - dirZ, pal.walnutBase(px + dx, by, bz - dirZ), 'matte_voxel');
+          setSafe(g, px + dx, by, bz, pal.walnutDark(px + dx, by, bz), 'timber_walnut');
+          setSafe(g, px + dx, by, bz - dirZ, pal.walnutBase(px + dx, by, bz - dirZ), 'timber_walnut');
         }
       }
     }
@@ -184,7 +184,7 @@ function buildSlatePlinthAndWalnutFrame(g, pal) {
           const col = isTopRidge || y === 54
             ? pal.walnutDark(x, y, z)
             : (hash3(x >> 2, y, z) > 0.6 ? pal.walnutWarm(x, y, z) : pal.walnutBase(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'timber_walnut');
         }
       }
     }
@@ -311,7 +311,7 @@ function buildLockSteleAndMallet(g, pal) {
       for (let dz = 0; dz <= 2; dz += 1) {
         const z = zBack + dz;
         const isFrame = x === 8 || x === 22 || y === 6 || y === 18;
-        setSafe(g, x, y, z, isFrame ? pal.slateDark(x, y, z) : pal.slateBase(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, isFrame ? pal.slateDark(x, y, z) : pal.slateBase(x, y, z), 'stone_ashlar');
       }
     }
   }
@@ -341,7 +341,7 @@ function buildLockSteleAndMallet(g, pal) {
       8,
       25,
       isFerrule ? pal.brassBright(x, 8, 25) : pal.walnutWarm(x, 8, 25),
-      isFerrule ? 'metallic_forged' : 'matte_voxel',
+      isFerrule ? 'metallic_forged' : 'timber_walnut',
     );
   }
   // Padded ivory-felt mallet striker head at x = 42..44, z = 24..26, gy = 7..9
@@ -349,7 +349,7 @@ function buildLockSteleAndMallet(g, pal) {
     for (let z = 24; z <= 26; z += 1) {
       for (let x = 42; x <= 44; x += 1) {
         if (Math.hypot(x - 43, y - 8, z - 25) > 1.65) continue;
-        setSafe(g, x, y, z, y === 9 ? pal.feltBright(x, y, z) : pal.feltBase(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, y === 9 ? pal.feltBright(x, y, z) : pal.feltBase(x, y, z), 'cloth_velvet');
       }
     }
   }
@@ -467,7 +467,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_rune', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['emissive_rune', 'timber_walnut', 'metallic_forged', 'stone_ashlar', 'emissive_glow', 'cloth_velvet']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -120,7 +120,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 'matte_voxel';
+        let chosenMatKey = 'timber_walnut';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -137,7 +137,7 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 'matte_voxel';
+              const matKey = src.materialKeys[matId] || 'timber_walnut';
               let score = 1;
               if (dy === 0 && sy === 0) score += 20;
               if (matKey === 'metallic_forged') score += 10;
@@ -186,7 +186,7 @@ function buildRosewoodCaseAndVelvet(g, pal) {
           const isRim = y === 5;
           const col = isRim ? pal.rosewoodLight(x, y, z)
             : (y <= 1 ? pal.rosewoodDark(x, y, z) : pal.rosewoodMid(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'timber_walnut');
         }
       }
     }
@@ -208,7 +208,7 @@ function buildRosewoodCaseAndVelvet(g, pal) {
         const isTuft = y === 3 && ((x % 5 === 0 && z % 4 === 0) || hash3D(x, y, z, 23) > 0.78);
         const col = isInnerBorder ? pal.velvetDeep(x, y, z)
           : (isTuft ? pal.velvetHighlight(x, y, z) : pal.velvetMid(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'cloth_velvet');
       }
     }
   }
@@ -216,7 +216,7 @@ function buildRosewoodCaseAndVelvet(g, pal) {
   for (let z = 12; z <= 23; z += 1) {
     for (let x = 9; x <= 50; x += 1) {
       const isEdge = x === 9 || x === 50 || z === 12 || z === 23;
-      g.set(x, 4, z, isEdge ? pal.velvetDeep(x, 4, z) : pal.velvetMid(x, 4, z), 'matte_voxel');
+      g.set(x, 4, z, isEdge ? pal.velvetDeep(x, 4, z) : pal.velvetMid(x, 4, z), 'cloth_velvet');
     }
   }
 
@@ -236,17 +236,17 @@ function buildRosewoodCaseAndVelvet(g, pal) {
     for (let x = 4; x <= 55; x += 1) {
       const isFrame = x <= 6 || x >= 53 || h <= 1 || h >= 11;
       // Outer rosewood lid shell
-      g.set(x, y, zBack - 1, isFrame ? pal.rosewoodDark(x, y, zBack - 1) : pal.rosewoodMid(x, y, zBack - 1), 'matte_voxel');
+      g.set(x, y, zBack - 1, isFrame ? pal.rosewoodDark(x, y, zBack - 1) : pal.rosewoodMid(x, y, zBack - 1), 'timber_walnut');
       // Inner lid lining: plush crimson velvet + rosewood frame
       if (isFrame) {
-        g.set(x, y, zBack, pal.rosewoodLight(x, y, zBack), 'matte_voxel');
+        g.set(x, y, zBack, pal.rosewoodLight(x, y, zBack), 'timber_walnut');
       } else {
         const isPlaque = x >= 22 && x <= 37 && h >= 5 && h <= 8;
         if (isPlaque) {
           const isEngraved = h === 6 || h === 7 ? ((x % 2) === 0) : false;
           g.set(x, y, zBack, isEngraved ? pal.brassDark(x, y, zBack) : pal.brassBright(x, y, zBack), 'metallic_forged');
         } else {
-          g.set(x, y, zBack, hash3D(x, y, zBack, 41) > 0.65 ? pal.velvetHighlight(x, y, zBack) : pal.velvetMid(x, y, zBack), 'matte_voxel');
+          g.set(x, y, zBack, hash3D(x, y, zBack, 41) > 0.65 ? pal.velvetHighlight(x, y, zBack) : pal.velvetMid(x, y, zBack), 'cloth_velvet');
         }
       }
     }
@@ -276,7 +276,7 @@ function buildBrassInlaidTuningFork(g, pal) {
           g.set(x, y, z, y >= 6 ? pal.brassBright(x, y, z) : pal.brassMid(x, y, z), 'metallic_forged');
         } else {
           const col = y === topY ? pal.rosewoodSheen(x, y, z) : pal.rosewoodMid(x, y, z);
-          g.set(x, y, z, col, y === topY && Math.abs(dz) === 0 ? 'glazed_ceramic' : 'matte_voxel');
+          g.set(x, y, z, col, y === topY && Math.abs(dz) === 0 ? 'glazed_ceramic' : 'timber_walnut');
         }
       }
     }
@@ -340,14 +340,14 @@ function buildBrassInlaidTuningFork(g, pal) {
  */
 function buildMalletAndRosin(g, pal) {
   // 1. Felt-tipped rosewood striker mallet (x = 13..34, z = 25, gy = 4..5)
-  strand(g, [[17, 4, 25], [34, 4, 25]], (x, y, z) => pal.rosewoodLight(x, y, z), 0, 'matte_voxel');
+  strand(g, [[17, 4, 25], [34, 4, 25]], (x, y, z) => pal.rosewoodLight(x, y, z), 0, 'timber_walnut');
   g.set(16, 4, 25, pal.brassBright(16, 4, 25), 'metallic_forged');
   // Soft cream-felt mallet striking head (x = 13..15, z = 24..26, gy = 4..5)
   for (let y = 4; y <= 5; y += 1) {
     for (let z = 24; z <= 26; z += 1) {
       for (let x = 13; x <= 15; x += 1) {
         if (y === 5 && (x === 13 || x === 15) && (z === 24 || z === 26)) continue;
-        g.set(x, y, z, y === 5 ? pal.feltBright(x, y, z) : pal.feltMid(x, y, z), 'matte_voxel');
+        g.set(x, y, z, y === 5 ? pal.feltBright(x, y, z) : pal.feltMid(x, y, z), 'cloth_velvet');
       }
     }
   }

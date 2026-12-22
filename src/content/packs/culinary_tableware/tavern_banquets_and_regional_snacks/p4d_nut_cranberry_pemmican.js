@@ -5,8 +5,8 @@
  *
  * Sculpted Nut & Cranberry Pemmican (`坚果蔓越莓肉干饼` / `Nut & Cranberry Pemmican`):
  * - Weathered pine travel board with chamfered edges and carved grip tab resting
- *   strictly flush at y = 0 (`matte_voxel`).
- * - Folded waxed linen/parchment wrap laid across the board (`matte_voxel`),
+ *   strictly flush at y = 0 (`wood_oak`).
+ * - Folded waxed linen/parchment wrap laid across the board (`linen_cloth`),
  *   holding a rustic stack of dense dark-mahogany pemmican travel bars studded
  *   with ruby dried cranberries (`glazed_ceramic` candied sheen) and pale crushed
  *   walnuts/almonds, bound with crossed hemp twine and a top knot.
@@ -110,7 +110,7 @@ function buildPineTravelBoard(g, pal, isLod1) {
         const col = isEdge || isSeam
           ? pal.pineDark(x, y, z)
           : (hash3(x >> 2, y, z) > 0.65 ? pal.pineLight(x, y, z) : pal.pineBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'wood_oak');
       }
     }
   }
@@ -124,7 +124,7 @@ function buildPineTravelBoard(g, pal, isLod1) {
         if (x >= 4 && x <= 5 && z >= 20 && z <= 21) continue;
         const isRim = x === 2 || z === 16 || z === 25;
         const col = isRim ? pal.pineDark(x, y, z) : pal.pineBase(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'wood_oak');
       }
     }
   }
@@ -151,14 +151,14 @@ function buildWaxedLinenWrap(g, pal, isLod1) {
       const col = isFoldCrease
         ? pal.linenFold(x, 3, z)
         : (isEdge ? pal.linenEdge(x, 3, z) : pal.linenWarm(x, 3, z));
-      setSafe(g, x, 3, z, col, 'matte_voxel');
+      setSafe(g, x, 3, z, col, 'linen_cloth');
 
       // Turned-up folded corner flap on front-left & rear-left
       if ((x <= minX + 3 && z <= minZ + 3 && (x - minX) + (z - minZ) <= 4) ||
           (x <= minX + 3 && z >= maxZ - 3 && (x - minX) + (maxZ - z) <= 4)) {
-        setSafe(g, x, 4, z, pal.linenEdge(x, 4, z), 'matte_voxel');
+        setSafe(g, x, 4, z, pal.linenEdge(x, 4, z), 'linen_cloth');
       } else if (wave > 0 && isEdge && !isLod1) {
-        setSafe(g, x, 3, z, pal.linenFold(x, 3, z), 'matte_voxel');
+        setSafe(g, x, 3, z, pal.linenFold(x, 3, z), 'linen_cloth');
       }
     }
   }
@@ -182,17 +182,17 @@ function stampPemmicanBar(g, pal, x0, x1, y0, y1, z0, z1, isLod1) {
         if (isSurface && r > 0.84) {
           // Ruby dried cranberry jewel (glazed_ceramic on top for candied sheen)
           const cCol = r > 0.92 ? pal.cranberryBright(x, y, z) : pal.cranberryDeep(x, y, z);
-          setSafe(g, x, y, z, cCol, y === y1 ? 'glazed_ceramic' : 'matte_voxel');
+          setSafe(g, x, y, z, cCol, y === y1 ? 'glazed_ceramic' : 'organic_food');
         } else if (isSurface && r < 0.14) {
           // Pale crushed walnut / almond chunk
           const nCol = r < 0.07 ? pal.nutPale(x, y, z) : pal.nutToasted(x, y, z);
-          setSafe(g, x, y, z, nCol, 'matte_voxel');
+          setSafe(g, x, y, z, nCol, 'organic_food');
         } else {
           // Dense dark-mahogany tallow-cured meat matrix
           const mCol = r > 0.62
             ? pal.pemmicanLight(x, y, z)
             : (r < 0.28 ? pal.pemmicanDeep(x, y, z) : pal.pemmicanBase(x, y, z));
-          setSafe(g, x, y, z, mCol, 'matte_voxel');
+          setSafe(g, x, y, z, mCol, 'organic_food');
         }
       }
     }
@@ -206,7 +206,7 @@ function stampPemmicanBar(g, pal, x0, x1, y0, y1, z0, z1, isLod1) {
         if (h > 0.82) {
           setSafe(g, x, y1, z, pal.cranberryBright(x, y1, z), 'glazed_ceramic');
         } else if (h < 0.12) {
-          setSafe(g, x, y1, z, pal.nutPale(x, y1, z), 'matte_voxel');
+          setSafe(g, x, y1, z, pal.nutPale(x, y1, z), 'organic_food');
         }
       }
     }
@@ -235,49 +235,49 @@ function buildPemmicanStackAndTwine(g, pal, isLod1) {
   for (const tx of twineXs) {
     // Top across Bar C (y = 12)
     for (let z = 15; z <= 23; z += 1) {
-      setSafe(g, tx, 12, z, pal.twineLight(tx, 12, z), 'matte_voxel');
+      setSafe(g, tx, 12, z, pal.twineLight(tx, 12, z), 'rope_hemp');
     }
     // Vertical sides of Bar C (y = 8..11)
     for (let y = 8; y <= 11; y += 1) {
-      setSafe(g, tx, y, 14, pal.twineBase(tx, y, 14), 'matte_voxel');
-      setSafe(g, tx, y, 24, pal.twineBase(tx, y, 24), 'matte_voxel');
+      setSafe(g, tx, y, 14, pal.twineBase(tx, y, 14), 'rope_hemp');
+      setSafe(g, tx, y, 24, pal.twineBase(tx, y, 24), 'rope_hemp');
     }
     // Shoulder across Base Bars A & B (y = 8)
     for (let z = 11; z <= 14; z += 1) {
-      setSafe(g, tx, 8, z, pal.twineBase(tx, 8, z), 'matte_voxel');
+      setSafe(g, tx, 8, z, pal.twineBase(tx, 8, z), 'rope_hemp');
     }
     for (let z = 24; z <= 27; z += 1) {
-      setSafe(g, tx, 8, z, pal.twineBase(tx, 8, z), 'matte_voxel');
+      setSafe(g, tx, 8, z, pal.twineBase(tx, 8, z), 'rope_hemp');
     }
     // Outer vertical drops down to parchment (y = 4..7)
     for (let y = 4; y <= 7; y += 1) {
-      setSafe(g, tx, y, 10, pal.twineDark(tx, y, 10), 'matte_voxel');
-      setSafe(g, tx, y, 28, pal.twineDark(tx, y, 28), 'matte_voxel');
+      setSafe(g, tx, y, 10, pal.twineDark(tx, y, 10), 'rope_hemp');
+      setSafe(g, tx, y, 28, pal.twineDark(tx, y, 28), 'rope_hemp');
     }
   }
 
   // Lengthwise hemp twine tie across Top Bar C (z = 19, y = 12) + side drops
   for (let x = 13; x <= 29; x += 1) {
-    setSafe(g, x, 12, 19, pal.twineLight(x, 12, 19), 'matte_voxel');
+    setSafe(g, x, 12, 19, pal.twineLight(x, 12, 19), 'rope_hemp');
   }
   for (let y = 8; y <= 11; y += 1) {
-    setSafe(g, 12, y, 19, pal.twineBase(12, y, 19), 'matte_voxel');
-    setSafe(g, 30, y, 19, pal.twineBase(30, y, 19), 'matte_voxel');
+    setSafe(g, 12, y, 19, pal.twineBase(12, y, 19), 'rope_hemp');
+    setSafe(g, 30, y, 19, pal.twineBase(30, y, 19), 'rope_hemp');
   }
 
   // Hemp twine bow & knot atop Bar C (x = 20..22, y = 12..13, z = 18..20)
   for (let dz = -1; dz <= 1; dz += 1) {
     for (let dx = -1; dx <= 1; dx += 1) {
       if (Math.abs(dx) === 1 && Math.abs(dz) === 1) continue;
-      setSafe(g, 21 + dx, 13, 19 + dz, pal.twineLight(21 + dx, 13, 19 + dz), 'matte_voxel');
+      setSafe(g, 21 + dx, 13, 19 + dz, pal.twineLight(21 + dx, 13, 19 + dz), 'rope_hemp');
     }
   }
   // Trailing knot tails
   if (!isLod1) {
-    setSafe(g, 22, 12, 17, pal.twineBase(22, 12, 17), 'matte_voxel');
-    setSafe(g, 23, 12, 16, pal.twineDark(23, 12, 16), 'matte_voxel');
-    setSafe(g, 20, 12, 21, pal.twineBase(20, 12, 21), 'matte_voxel');
-    setSafe(g, 19, 12, 22, pal.twineDark(19, 12, 22), 'matte_voxel');
+    setSafe(g, 22, 12, 17, pal.twineBase(22, 12, 17), 'rope_hemp');
+    setSafe(g, 23, 12, 16, pal.twineDark(23, 12, 16), 'rope_hemp');
+    setSafe(g, 20, 12, 21, pal.twineBase(20, 12, 21), 'rope_hemp');
+    setSafe(g, 19, 12, 22, pal.twineDark(19, 12, 22), 'rope_hemp');
   }
 }
 
@@ -321,7 +321,7 @@ function buildStonewarePinchDish(g, pal, isLod1) {
         if (h > 0.48) {
           setSafe(g, x, y, z, h > 0.75 ? pal.cranberryBright(x, y, z) : pal.cranberryDeep(x, y, z), 'glazed_ceramic');
         } else {
-          setSafe(g, x, y, z, h < 0.24 ? pal.nutPale(x, y, z) : pal.nutToasted(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, h < 0.24 ? pal.nutPale(x, y, z) : pal.nutToasted(x, y, z), 'organic_food');
         }
       }
     }
@@ -343,7 +343,7 @@ function buildStonewarePinchDish(g, pal, isLod1) {
         y,
         z,
         isBerry ? pal.cranberryBright(x, y, z) : pal.nutPale(x, y, z),
-        isBerry ? 'glazed_ceramic' : 'matte_voxel',
+        isBerry ? 'glazed_ceramic' : 'organic_food',
       );
     }
   }
@@ -397,7 +397,7 @@ function buildBrassRivetedTrailKnife(g, pal) {
             y,
             z,
             isTang ? pal.steelSpine(x, y, z) : pal.walnutGrip(x, y, z),
-            isTang ? 'metallic_forged' : 'matte_voxel',
+            isTang ? 'metallic_forged' : 'wood_walnut',
           );
         }
       }
@@ -530,7 +530,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 20000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['wood_oak', 'linen_cloth', 'organic_food', 'rope_hemp', 'wood_walnut', 'metallic_forged', 'glazed_ceramic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

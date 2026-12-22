@@ -6,7 +6,7 @@
  * `c11_col_miniature_ship_bottle`
  * (`pack_c11_music_arts_and_collectibles`):
  * - Carved horizontal mahogany display cradle grounded strictly flush at y = 0
- *   across both LOD0 and LOD1 (`matte_voxel`), featuring twin openwork arched
+ *   across both LOD0 and LOD1 (`timber_oak`), featuring twin openwork arched
  *   U-supports carved via `g.clear()` and a riveted brass nautical plaque
  *   (`metallic_forged`).
  * - Clear blown-glass long bottle with punted heel, tapered shoulder, and
@@ -116,7 +116,7 @@ function bottleOuterRadius(dx) {
 
 /**
  * 1. Builds the carved dark-mahogany horizontal cradle stand grounded strictly
- * flush at gy = 0..2 across both LOD0 and LOD1 (`matte_voxel`), with twin
+ * flush at gy = 0..2 across both LOD0 and LOD1 (`timber_oak`), with twin
  * openwork arched U-supports (`g.clear()`) and a riveted brass nautical plaque
  * (`metallic_forged`).
  */
@@ -137,7 +137,7 @@ function buildMahoganyCradle(g, pal) {
         if (y === 0) col = pal.mahoganyDark;
         else if (isRim) col = pal.mahoganyHighlight;
         else col = hash <= 4 ? pal.mahoganyDark : (hash >= 14 ? pal.mahoganyHighlight : pal.mahoganyMid);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'cork_wood');
       }
     }
   }
@@ -177,7 +177,7 @@ function buildMahoganyCradle(g, pal) {
             g.set(x, y, z, pal.brassBright, 'metallic_forged');
           } else {
             const col = ox === 0 ? pal.mahoganyHighlight : (y <= 5 ? pal.mahoganyDark : pal.mahoganyMid);
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'cork_wood');
           }
         }
       }
@@ -290,10 +290,10 @@ function buildMiniatureShip(g, pal) {
         if (isGunport) {
           g.set(x, y, z, pal.brassMid, 'metallic_forged');
         } else if (y === deckY && !isOuterSide) {
-          g.set(x, y, z, pal.deckTeak, 'matte_voxel');
+          g.set(x, y, z, pal.deckTeak, 'timber_oak');
         } else {
           const col = y === 13 ? pal.hullDark : (y === deckY ? pal.hullTrim : pal.hullWalnut);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'cork_wood');
         }
       }
     }
@@ -307,7 +307,7 @@ function buildMiniatureShip(g, pal) {
     const x = CX + 7 + s;
     const y = 16 + Math.floor(s * 0.55);
     if (inBounds(x, y, CZ)) {
-      g.set(x, y, CZ, s === 2 ? pal.brassMid : pal.mastWood, 'matte_voxel');
+      g.set(x, y, CZ, s === 2 ? pal.brassMid : pal.mastWood, 'timber_oak');
     }
   }
 
@@ -322,7 +322,7 @@ function buildMiniatureShip(g, pal) {
     // Vertical wooden mast spar
     for (let y = m.yBase; y <= m.yTop; y++) {
       if (inBounds(CX + m.dx, y, CZ)) {
-        g.set(CX + m.dx, y, CZ, y === m.yTop ? pal.brassBright : pal.mastWood, y === m.yTop ? 'metallic_forged' : 'matte_voxel');
+        g.set(CX + m.dx, y, CZ, y === m.yTop ? pal.brassBright : pal.mastWood, y === m.yTop ? 'metallic_forged' : 'timber_oak');
       }
     }
 
@@ -331,7 +331,7 @@ function buildMiniatureShip(g, pal) {
       for (let dz = -m.sailHalfZ; dz <= m.sailHalfZ; dz++) {
         const x = CX + m.dx;
         const z = CZ + dz;
-        if (inBounds(x, yYard, z)) g.set(x, yYard, z, pal.mastWood, 'matte_voxel');
+        if (inBounds(x, yYard, z)) g.set(x, yYard, z, pal.mastWood, 'timber_oak');
       }
     }
 
@@ -349,7 +349,7 @@ function buildMiniatureShip(g, pal) {
         // Ensure sail stays comfortably inside glass interior wall
         if (Math.hypot(y - BY, dz) >= 9.6) continue;
         const col = ty > 0.65 ? pal.sailCream : (Math.abs(dz) === zSpan ? pal.sailShade : pal.sailWarm);
-        g.set(sx, y, z, col, 'matte_voxel');
+        g.set(sx, y, z, col, 'cloth_linen');
       }
     }
   }
@@ -361,7 +361,7 @@ function buildMiniatureShip(g, pal) {
     const yBot = 18 + Math.floor(s * 0.35);
     for (let y = yBot; y <= yTop; y++) {
       if (!inBounds(x, y, CZ) || Math.hypot(y - BY, 0) >= 9.5) continue;
-      g.set(x, y, CZ, y === yTop ? pal.sailCream : pal.sailWarm, 'matte_voxel');
+      g.set(x, y, CZ, y === yTop ? pal.sailCream : pal.sailWarm, 'cloth_linen');
     }
   }
 
@@ -374,7 +374,7 @@ function buildMiniatureShip(g, pal) {
 }
 
 /**
- * 5. Builds the porous tan cork stopper plugged into the bottle neck (`matte_voxel`)
+ * 5. Builds the porous tan cork stopper plugged into the bottle neck (`cork_wood`)
  * and thickly dipped glossy crimson sealing wax dripping over the glass lip
  * (`glazed_ceramic`).
  */
@@ -392,7 +392,7 @@ function buildWaxSealedCork(g, pal) {
         if (!inBounds(x, y, z)) continue;
         const hash = ((x * 29 + y * 13 + z * 19) >>> 0) % 13;
         const col = hash <= 3 ? pal.corkDark : (hash >= 10 ? pal.corkLight : pal.corkMid);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'cork_wood');
       }
     }
   }
@@ -438,11 +438,11 @@ export function build(id = ASSET_ID, ctx = {}) {
   g.set = (x, y, z, color, mat) => _rawSet(x, y, z, typeof color === 'function' ? color(x, y, z) : color, mat);
 
   const pal = {
-    // Carved mahogany cradle stand (matte_voxel)
+    // Carved mahogany cradle stand (timber_oak)
     mahoganyDark: paint('timber', 0x341310),
     mahoganyMid: paint('timber', 0x5c221a),
     mahoganyHighlight: paint('timber', 0x823628),
-    // Miniature three-masted caravel hull, masts & cream-white sails (matte_voxel)
+    // Miniature three-masted caravel hull, masts & cream-white sails (cloth_linen)
     hullDark: paint('timber', 0x2c1b12),
     hullWalnut: paint('timber', 0x543422),
     hullTrim: paint('timber', 0x8a5e3c),
@@ -451,7 +451,7 @@ export function build(id = ASSET_ID, ctx = {}) {
     sailCream: paint('plaster', 0xf4eee0),
     sailWarm: paint('plaster', 0xe2d6be),
     sailShade: paint('plaster', 0xc2b398),
-    // Porous cork stopper (matte_voxel)
+    // Porous cork stopper (cork_wood)
     corkDark: paint('timber', 0x7a5938),
     corkMid: paint('timber', 0xa67f52),
     corkLight: paint('timber', 0xc9a374),
@@ -560,7 +560,9 @@ export const ASSET_ENTRY = Object.freeze({
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
     sharedMaterialKeys: Object.freeze([
-      'matte_voxel',
+      'timber_oak',
+      'cloth_linen',
+      'cork_wood',
       'translucent_crystal',
       'glazed_ceramic',
       'metallic_forged',

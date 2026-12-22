@@ -7,15 +7,15 @@
  * (`祈航贝壳龛` / `Coastal Diver Giant-Shell Shrine`):
  * - Two-tier coral-white limestone masonry plinth and fluted altar pedestal
  *   inlaid with nacre tiles, grounded flush at y = 0 across both LOD0 and LOD1
- *   (`matte_voxel` + `glazed_ceramic`).
+ *   (`shell_nacre` + `glazed_ceramic`).
  * - Monumental fan-fluted giant scallop-and-tridacna shell hood arching over
  *   the sea-facing shrine niche with rosy-coral, pearl-ivory, and iridescent
- *   turquoise-nacre interior bands (`glazed_ceramic` + `matte_voxel`), crowned
+ *   turquoise-nacre interior bands (`glazed_ceramic` + `shell_nacre`), crowned
  *   by a weathered bronze maritime finial (`metallic_forged`).
  * - Shrine heart holding a luminous sea-blue glass pearl orb (`emissive_glow`)
  *   mounted inside a three-clawed forged-bronze wave cradle (`metallic_forged`).
  * - Draped with fishermen's braided golden-straw peace knots tied with crimson
- *   cord and flanked by small conch shell offerings (`matte_voxel`).
+ *   cord and flanked by small conch shell offerings (`cord_hemp`).
  */
 
 import {
@@ -117,7 +117,7 @@ function buildCoralStonePlinthAndPedestal(g, pal) {
         } else {
           col = isEdge ? pal.coralBright(gx, y, gz) : pal.coralMain(gx, y, gz);
         }
-        g.set(gx, y, gz, col, 'matte_voxel');
+        g.set(gx, y, gz, col, 'shell_nacre');
       }
     }
   }
@@ -150,7 +150,7 @@ function buildCoralStonePlinthAndPedestal(g, pal) {
           const col = isCornice
             ? pal.coralBright(gx, y, gz)
             : (isFlute ? pal.coralSeam(gx, y, gz) : pal.coralMain(gx, y, gz));
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'shell_nacre');
         }
       }
     }
@@ -181,7 +181,7 @@ function buildGiantShellCanopyAndNiche(g, pal) {
           if (isInlay) {
             g.set(gx, y, gz, pal.nacreTeal(gx, y, gz), 'glazed_ceramic');
           } else {
-            g.set(gx, y, gz, isCap ? pal.coralBright(gx, y, gz) : pal.coralMain(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, isCap ? pal.coralBright(gx, y, gz) : pal.coralMain(gx, y, gz), 'shell_nacre');
           }
         }
       }
@@ -235,9 +235,9 @@ function buildGiantShellCanopyAndNiche(g, pal) {
           }
           g.set(x, y, z, col, 'glazed_ceramic');
         } else {
-          // Weathered chalky coral-ivory & rose-striated outer shell back (`matte_voxel`)
+          // Weathered chalky coral-ivory & rose-striated outer shell back (`bone_antler`)
           const col = isOuterRibCrest ? pal.shellOuterIvory(x, y, z) : pal.shellOuterWarm(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'shell_nacre');
         }
       }
     }
@@ -320,12 +320,12 @@ function buildSeaPearlCradleAndPeaceKnots(g, pal) {
     const col = isRedCord
       ? pal.knotCrimson(gx, archY, gz)
       : ((dx & 1) === 0 ? pal.strawGold(gx, archY, gz) : pal.strawWarm(gx, archY, gz));
-    g.set(gx, archY, gz, col, 'matte_voxel');
-    g.set(gx, archY - 1, gz + 1, isRedCord ? pal.knotCrimson(gx, archY - 1, gz + 1) : pal.strawWarm(gx, archY - 1, gz + 1), 'matte_voxel');
+    g.set(gx, archY, gz, col, 'shell_nacre');
+    g.set(gx, archY - 1, gz + 1, isRedCord ? pal.knotCrimson(gx, archY - 1, gz + 1) : pal.strawWarm(gx, archY - 1, gz + 1), 'cord_hemp');
     // Hanging braided straw tassels at both ends (dx = +/- 5)
     if (Math.abs(dx) === 5) {
       for (let ty = 15; ty <= 18; ty += 1) {
-        g.set(gx, ty, gz + 1, pal.strawGold(gx, ty, gz + 1), 'matte_voxel');
+        g.set(gx, ty, gz + 1, pal.strawGold(gx, ty, gz + 1), 'cord_hemp');
       }
     }
   }
@@ -338,14 +338,14 @@ function buildSeaPearlCradleAndPeaceKnots(g, pal) {
       const isLoop = y >= 27 && y <= 29;
       const isTie = y === 26;
       if (isLoop) {
-        g.set(kx - 1, y, kz, pal.strawGold(kx - 1, y, kz), 'matte_voxel');
-        g.set(kx + 1, y, kz, pal.strawWarm(kx + 1, y, kz), 'matte_voxel');
+        g.set(kx - 1, y, kz, pal.strawGold(kx - 1, y, kz), 'cord_hemp');
+        g.set(kx + 1, y, kz, pal.strawWarm(kx + 1, y, kz), 'cord_hemp');
       } else if (isTie) {
-        g.set(kx - 1, y, kz, pal.knotCrimson(kx - 1, y, kz), 'matte_voxel');
-        g.set(kx, y, kz, pal.knotCrimson(kx, y, kz), 'matte_voxel');
-        g.set(kx + 1, y, kz, pal.knotCrimson(kx + 1, y, kz), 'matte_voxel');
+        g.set(kx - 1, y, kz, pal.knotCrimson(kx - 1, y, kz), 'shell_nacre');
+        g.set(kx, y, kz, pal.knotCrimson(kx, y, kz), 'shell_nacre');
+        g.set(kx + 1, y, kz, pal.knotCrimson(kx + 1, y, kz), 'shell_nacre');
       } else {
-        g.set(kx, y, kz, pal.strawGold(kx, y, kz), 'matte_voxel');
+        g.set(kx, y, kz, pal.strawGold(kx, y, kz), 'cord_hemp');
       }
     }
   }
@@ -364,7 +364,7 @@ function buildSeaPearlCradleAndPeaceKnots(g, pal) {
           const gy = 19 + dy;
           const gz = cn.z + dz;
           const col = step === 0 ? pal.shellCoralPink(gx, gy, gz) : pal.shellOuterIvory(gx, gy, gz);
-          g.set(gx, gy, gz, col, step === 0 ? 'glazed_ceramic' : 'matte_voxel');
+          g.set(gx, gy, gz, col, step === 0 ? 'glazed_ceramic' : 'shell_nacre');
         }
       }
     }
@@ -500,7 +500,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['shell_nacre', 'glazed_ceramic', 'metallic_forged', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

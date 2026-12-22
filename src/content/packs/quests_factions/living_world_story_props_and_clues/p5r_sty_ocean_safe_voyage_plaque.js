@@ -5,7 +5,7 @@
  *
  * Driftwood Sea-Glass Safe-Voyage Talisman (远洋祈福牌):
  * - Dark sea-weathered harbour plank resting board strictly grounded flush at y = 0
- *   (`matte_voxel`) with recessed plank seam (`g.clear()`), dried sea-salt crust flecks,
+ *   (`salt_crust`) with recessed plank seam (`g.clear()`), dried sea-salt crust flecks,
  *   and forged-bronze corner nails (`metallic_forged`).
  * - Salt-bleached pale driftwood talisman plaque resting at a gentle display tilt on a
  *   driftwood wedge, featuring weathered scalloped grain edges, a through-bored hanging
@@ -14,7 +14,7 @@
  * - Upper-center forged-bronze four-prong bezel setting (`metallic_forged`) clasping a
  *   domed translucent ocean-blue sea-glass bead (`translucent_crystal`) illuminated from
  *   within by a soft aquamarine core (`emissive_glow`).
- * - Pure solid micro-voxel storm-worn crimson braided cord (`matte_voxel`) knotted
+ * - Pure solid micro-voxel storm-worn crimson braided cord (`cord_hemp`) knotted
  *   through the top eyelet, snapped by wind and waves with splayed frayed fiber tips,
  *   a clear rupture gap, and a detached tail segment threaded with a bronze charm bead.
  */
@@ -147,7 +147,7 @@ function buildHarbourPlankBase(g, pal) {
         else if (y === 1 && h > 0.91) painter = pal.saltCrust;
         else if (y === 1 && h < 0.16) painter = pal.plankDark;
 
-        setSafe(g, x, y, z, painter(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, painter(x, y, z), 'timber_oak');
       }
     }
   }
@@ -176,7 +176,7 @@ function buildHarbourPlankBase(g, pal) {
     for (let z = 10; z <= 16; z += 1) {
       const topY = plaqueBaseY(z) - 1;
       for (let y = 2; y <= topY; y += 1) {
-        setSafe(g, x, y, z, pal.driftShadow(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, pal.driftShadow(x, y, z), 'timber_oak');
       }
     }
   }
@@ -234,7 +234,7 @@ function buildDriftwoodPlaqueAndJewel(g, pal) {
         } else {
           painter = isRim ? pal.driftMid : pal.driftCore;
         }
-        setSafe(g, x, y, z, painter(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, painter(x, y, z), 'timber_oak');
       }
     }
   }
@@ -361,12 +361,12 @@ function buildDriftwoodPlaqueAndJewel(g, pal) {
 
       // Carve vertical micro-stroke groove & darken its recessed floor
       clearSafe(g, gx, by + 3, gz);
-      setSafe(g, gx, by + 2, gz, pal.carveUmber(gx, by + 2, gz), 'matte_voxel');
+      setSafe(g, gx, by + 2, gz, pal.carveUmber(gx, by + 2, gz), 'timber_oak');
 
       // Occasional horizontal radical tick
       if (strokeHash === 2 || strokeHash === 4) {
         const side = strokeHash === 2 ? -1 : 1;
-        setSafe(g, gx + side, by + 3, gz, pal.carveInk(gx + side, by + 3, gz), 'matte_voxel');
+        setSafe(g, gx + side, by + 3, gz, pal.carveInk(gx + side, by + 3, gz), 'parchment_aged');
       }
     }
   }
@@ -376,7 +376,7 @@ function buildDriftwoodPlaqueAndJewel(g, pal) {
     const x = PCX + dx;
     const wz = 32 + (Math.abs(dx) % 3 === 1 ? -1 : 0);
     const by = plaqueBaseY(wz);
-    setSafe(g, x, by + 3, wz, pal.carveUmber(x, by + 3, wz), 'matte_voxel');
+    setSafe(g, x, by + 3, wz, pal.carveUmber(x, by + 3, wz), 'timber_oak');
   }
 }
 
@@ -389,10 +389,10 @@ function buildSnappedCrimsonCord(g, pal) {
   function stampCordNode(x, y, z, thick, faded) {
     const pMain = faded ? pal.cordFaded : pal.cordCrimson;
     const pHighlight = faded ? pal.cordFray : pal.cordBright;
-    setSafe(g, x, y, z, pMain(x, y, z), 'matte_voxel');
+    setSafe(g, x, y, z, pMain(x, y, z), 'timber_oak');
     if (thick) {
-      setSafe(g, x, y + 1, z, pHighlight(x, y + 1, z), 'matte_voxel');
-      setSafe(g, x + 1, y, z, pal.cordDark(x + 1, y, z), 'matte_voxel');
+      setSafe(g, x, y + 1, z, pHighlight(x, y + 1, z), 'timber_oak');
+      setSafe(g, x + 1, y, z, pal.cordDark(x + 1, y, z), 'cord_hemp');
     }
   }
 
@@ -418,15 +418,15 @@ function buildSnappedCrimsonCord(g, pal) {
   for (let dx = -1; dx <= 1; dx += 1) {
     for (let dz = -1; dz <= 1; dz += 1) {
       const p = (dx + dz) % 2 === 0 ? pal.cordBright : pal.cordCrimson;
-      setSafe(g, PCX + dx, knotY, 9 + dz, p(PCX + dx, knotY, 9 + dz), 'matte_voxel');
+      setSafe(g, PCX + dx, knotY, 9 + dz, p(PCX + dx, knotY, 9 + dz), 'timber_oak');
       if (Math.abs(dx) + Math.abs(dz) <= 1) {
-        setSafe(g, PCX + dx, knotY + 1, 9 + dz, pal.cordBright(PCX + dx, knotY + 1, 9 + dz), 'matte_voxel');
+        setSafe(g, PCX + dx, knotY + 1, 9 + dz, pal.cordBright(PCX + dx, knotY + 1, 9 + dz), 'cord_hemp');
       }
     }
   }
   // Cord loop threading through the pierced eyelet hole
-  setSafe(g, PCX, plaqueBaseY(11) + 2, 11, pal.cordDark(PCX, plaqueBaseY(11) + 2, 11), 'matte_voxel');
-  setSafe(g, PCX, plaqueBaseY(11) + 3, 10, pal.cordCrimson(PCX, plaqueBaseY(11) + 3, 10), 'matte_voxel');
+  setSafe(g, PCX, plaqueBaseY(11) + 2, 11, pal.cordDark(PCX, plaqueBaseY(11) + 2, 11), 'cord_hemp');
+  setSafe(g, PCX, plaqueBaseY(11) + 3, 10, pal.cordCrimson(PCX, plaqueBaseY(11) + 3, 10), 'cord_hemp');
 
   // 2. Left storm-worn cord strand curving down to the left edge with frayed tip
   traceCordPath([
@@ -439,9 +439,9 @@ function buildSnappedCrimsonCord(g, pal) {
   ], true, true);
 
   // Splayed frayed fiber wisps at the left worn break
-  setSafe(g, 8, 2, 31, pal.cordFray(8, 2, 31), 'matte_voxel');
-  setSafe(g, 10, 2, 31, pal.cordFaded(10, 2, 31), 'matte_voxel');
-  setSafe(g, 11, 2, 30, pal.cordFray(11, 2, 30), 'matte_voxel');
+  setSafe(g, 8, 2, 31, pal.cordFray(8, 2, 31), 'cord_hemp');
+  setSafe(g, 10, 2, 31, pal.cordFaded(10, 2, 31), 'cord_hemp');
+  setSafe(g, 11, 2, 30, pal.cordFray(11, 2, 30), 'cord_hemp');
 
   // 3. Right cord strand sweeping out toward the right until violently snapped
   traceCordPath([
@@ -453,8 +453,8 @@ function buildSnappedCrimsonCord(g, pal) {
   ], true, true);
 
   // Frayed broken fiber tips at the upper side of the snap
-  setSafe(g, 42, 2, 18, pal.cordFray(42, 2, 18), 'matte_voxel');
-  setSafe(g, 44, 2, 18, pal.cordFaded(44, 2, 18), 'matte_voxel');
+  setSafe(g, 42, 2, 18, pal.cordFray(42, 2, 18), 'cord_hemp');
+  setSafe(g, 44, 2, 18, pal.cordFaded(44, 2, 18), 'cord_hemp');
 
   // Explicit 3-voxel rupture gap via g.clear()
   for (let gx = 42; gx <= 46; gx += 1) {
@@ -474,10 +474,10 @@ function buildSnappedCrimsonCord(g, pal) {
   ], true, true);
 
   // Frayed fiber wisps at both ends of the detached cord tail
-  setSafe(g, 44, 2, 22, pal.cordFray(44, 2, 22), 'matte_voxel');
-  setSafe(g, 46, 2, 22, pal.cordFaded(46, 2, 22), 'matte_voxel');
-  setSafe(g, 33, 2, 32, pal.cordFray(33, 2, 32), 'matte_voxel');
-  setSafe(g, 34, 2, 34, pal.cordFaded(34, 2, 34), 'matte_voxel');
+  setSafe(g, 44, 2, 22, pal.cordFray(44, 2, 22), 'cord_hemp');
+  setSafe(g, 46, 2, 22, pal.cordFaded(46, 2, 22), 'cord_hemp');
+  setSafe(g, 33, 2, 32, pal.cordFray(33, 2, 32), 'cord_hemp');
+  setSafe(g, 34, 2, 34, pal.cordFaded(34, 2, 34), 'cord_hemp');
 
   // Small weathered forged-bronze talisman bead threaded onto the detached cord tail at (48, 2..3, 27)
   for (let dx = -1; dx <= 1; dx += 1) {
@@ -497,7 +497,7 @@ function buildSnappedCrimsonCord(g, pal) {
     [50, 3, 11],
   ];
   for (const [px, py, pz] of pebble) {
-    setSafe(g, px, py, pz, pal.saltCrust(px, py, pz), 'matte_voxel');
+    setSafe(g, px, py, pz, pal.saltCrust(px, py, pz), 'salt_crust');
   }
 }
 
@@ -620,7 +620,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 18000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['timber_oak', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

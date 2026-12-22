@@ -140,14 +140,14 @@ function buildEvidenceTray(g, pal) {
         const isBorder = x <= xMin + 1 || x >= xMax - 1 || z <= zMin + 1 || z >= zMax - 1 || cornerDist <= 3;
 
         if (y === 0) {
-          setSafe(g, x, y, z, pal.walnutDark(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.walnutDark(x, y, z), 'timber_walnut');
         } else if (y === 1) {
           const col = isBorder ? pal.walnutMid(x, y, z) : pal.walnutDark(x, y, z);
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'timber_walnut');
         } else if (isBorder) {
-          setSafe(g, x, y, z, pal.walnutWarm(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.walnutWarm(x, y, z), 'timber_walnut');
         } else {
-          setSafe(g, x, y, z, pal.feltBurgundy(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.feltBurgundy(x, y, z), 'cloth_velvet');
         }
       }
     }
@@ -295,7 +295,7 @@ function buildPocketWatchBody(g, pal) {
       } else if (sectorIdx % 3 === 0 && od >= 6.4 && od <= 7.0 && sectorErr < 0.16) {
         painter = pal.inkSepia;
       }
-      setSafe(g, x, 6, z, painter(x, 6, z), 'matte_voxel');
+      setSafe(g, x, 6, z, painter(x, 6, z), 'glazed_ceramic');
     }
   }
 
@@ -418,7 +418,7 @@ function buildEngravedOpenLid(g, pal) {
         if (isLeftRing || isRightRing) {
           setSafe(g, ix + 1, iy, iz, pal.brassGold(ix + 1, iy, iz), 'metallic_forged');
         } else if (onLine1 || onLine2 || onLine3) {
-          setSafe(g, ix + 1, iy, iz, pal.engraveOxide(ix + 1, iy, iz), 'matte_voxel');
+          setSafe(g, ix + 1, iy, iz, pal.engraveOxide(ix + 1, iy, iz), 'stone_slate');
         }
       }
     }
@@ -678,7 +678,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 22000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'stone_slate', 'translucent_crystal', 'glazed_ceramic', 'emissive_glow', 'timber_walnut', 'cloth_velvet']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

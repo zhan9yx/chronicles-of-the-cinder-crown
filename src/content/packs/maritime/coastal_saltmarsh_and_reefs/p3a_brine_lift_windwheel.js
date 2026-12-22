@@ -380,7 +380,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'matte_voxel') {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'timber_oak') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -396,7 +396,7 @@ function coarsePaint(kind, base, step = 4) {
     fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
 }
 
-function addTimberBeam(g, p0, p1, r, color, mat = 'matte_voxel') {
+function addTimberBeam(g, p0, p1, r, color, mat = 'timber_oak') {
   const [x0, y0, z0] = p0;
   const [x1, y1, z1] = p1;
   const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0));
@@ -427,7 +427,7 @@ function addCogwheel(g, cx, cy, z0, z1, radius, teethCount, P) {
       }
       if (!isHub && !isRim && !isSpoke && !isTooth) continue;
       const col = isHub ? P.ironDark : isTooth ? P.timberLight : P.timberBodyFlat;
-      const mat = isHub ? 'forged_metal' : 'matte_voxel';
+      const mat = isHub ? 'forged_metal' : 'timber_oak';
       clampBox(g, cx + dx, cy + dy, z0, cx + dx, cy + dy, z1, col, mat);
     }
   }
@@ -451,7 +451,8 @@ function addReedTuft(g, cx, baseY, cz, height, P) {
         [cx + dx + (dx > 0 ? 2 : -2), baseY + h, cz + dz + (dz > 0 ? 1 : -1)],
       ],
       dh === 0 ? P.reedMid : P.reedDark,
-      0
+      0,
+      'foliage_reed'
     );
     clampBox(
       g,
@@ -696,7 +697,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         y,
         48,
         ((y & 1) === 0) ? P.ironDark : P.hempDark,
-        ((y & 1) === 0) ? 'forged_metal' : 'matte_voxel'
+        ((y & 1) === 0) ? 'forged_metal' : 'rope_hemp'
       );
     }
   }
@@ -762,7 +763,7 @@ export function build(idOrCtx = {}, maybeCtx) {
       }
     }
   }
-  strand(g, [[ropeCx - 4, 3, ropeCz + 3], [ropeCx - 9, 3, ropeCz + 5], [ropeCx - 13, 4, ropeCz + 3]], P.hempRope, 0);
+  strand(g, [[ropeCx - 4, 3, ropeCz + 3], [ropeCx - 9, 3, ropeCz + 5], [ropeCx - 13, 4, ropeCz + 3]], P.hempRope, 0, 'rope_hemp');
 
   clampBox(g, 76, 3, 24, 86, 11, 34, P.timberBody);
   clampBox(g, 75, 5, 23, 87, 6, 35, P.ironDark, 'forged_metal');
@@ -791,7 +792,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         y,
         48,
         ((y & 1) === 0) ? P.ironDark : P.hempDark,
-        ((y & 1) === 0) ? 'forged_metal' : 'matte_voxel'
+        ((y & 1) === 0) ? 'forged_metal' : 'rope_hemp'
       );
     }
   }

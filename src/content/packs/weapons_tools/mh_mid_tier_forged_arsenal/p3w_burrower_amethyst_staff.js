@@ -159,7 +159,7 @@ function buildBurrowerStaffVoxels(lod) {
             setSafe(g, CX + dx, y, CZ + dz, y === 13 ? PALETTE.bronzeBright : PALETTE.bronzeMid, 'metallic_forged');
           } else {
             const col = y <= 3 ? PALETTE.chitinRim : (dx < 0 ? PALETTE.chitinDeep : PALETTE.chitinDark);
-            setSafe(g, CX + dx, y, CZ + dz, col, undefined);
+            setSafe(g, CX + dx, y, CZ + dz, col, 'chitin_shell');
           }
         }
       }
@@ -190,7 +190,7 @@ function buildBurrowerStaffVoxels(lod) {
           } else if (isBoneJoint) {
             const isRidge = d >= baseR - 0.85;
             const col = isRidge ? PALETTE.boneLight : dx < 0 ? PALETTE.boneDark : PALETTE.boneMid;
-            setSafe(g, sx + dx, y, sz + dz, col, undefined);
+            setSafe(g, sx + dx, y, sz + dz, col, 'bone_antler');
           } else {
             // Overlapping diagonal chitinous carapace plates
             const plate = ((y + Math.round(dx * 1.5)) % 6 + 6) % 6;
@@ -201,7 +201,7 @@ function buildBurrowerStaffVoxels(lod) {
                 : dx < 0
                   ? PALETTE.chitinDeep
                   : PALETTE.chitinDark;
-            setSafe(g, sx + dx, y, sz + dz, col, undefined);
+            setSafe(g, sx + dx, y, sz + dz, col, 'chitin_shell');
           }
         }
       }
@@ -227,7 +227,7 @@ function buildBurrowerStaffVoxels(lod) {
           const col = y >= 135
             ? (isRim ? PALETTE.bronzeBright : PALETTE.bronzeMid)
             : (isRim ? PALETTE.boneLight : PALETTE.chitinMid);
-          const mat = y >= 135 ? 'metallic_forged' : undefined;
+          const mat = y >= 135 ? 'metallic_forged' : (isRim ? 'bone_antler' : 'chitin_shell');
           setSafe(g, CX + dx, y, CZ + dz, col, mat);
         }
       }
@@ -368,7 +368,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

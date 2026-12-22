@@ -130,7 +130,7 @@ function buildBlackStonePedestalAndPillars(g, pal) {
           if (y === 0 || isCarvedNotch) col = pal.stoneDark;
           else if (isEdge && y === tier.y1) col = pal.stoneEdge;
           else col = hash <= 4 ? pal.stoneDark : (hash >= 14 ? pal.stoneEdge : pal.stoneMid);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone_obsidian');
         }
       }
     }
@@ -151,7 +151,7 @@ function buildBlackStonePedestalAndPillars(g, pal) {
         const col = isQuiltSeam
           ? pal.velvetShadow
           : (y === 9 ? pal.velvetPlush : pal.velvetCrimson);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'cloth_velvet');
       }
     }
   }
@@ -188,7 +188,7 @@ function buildBlackStonePedestalAndPillars(g, pal) {
             const col = isBaseOrCap
               ? pal.stoneEdge
               : (isFlute ? pal.stoneMid : pal.stoneDark);
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'stone_obsidian');
           }
         }
       }
@@ -339,7 +339,7 @@ function buildDarkIronMirrorFrame(g, pal) {
           y,
           CZ + 2,
           isInkRune ? pal.waxRedBright : pal.talismanPaper,
-          isInkRune ? 'glazed_ceramic' : 'matte_voxel',
+          isInkRune ? 'glazed_ceramic' : 'parchment_aged',
         );
       }
     }
@@ -519,12 +519,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze([
-      'matte_voxel',
-      'metallic_forged',
-      'glazed_ceramic',
-      'emissive_glow',
-    ]),
+    sharedMaterialKeys: Object.freeze(['stone_obsidian', 'metallic_forged', 'glazed_ceramic', 'parchment_aged', 'cloth_velvet', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -32,7 +32,7 @@ function hash3(x, y, z) {
 export function buildVisual(ctx = {}) {
   const grid = _w7CraftPaint(new VoxelCraftGrid(26, 28, 24, {
     voxelSizeMeters: VOXEL_SIZE_M,
-    materialKeys: ['thatch', 'timber', 'matte_voxel'],
+    materialKeys: ['thatch', 'timber'],
   }));
 
   const cx = 12.5;
@@ -109,7 +109,7 @@ function _w7CraftPaint(g, defaultPreset = 'silk') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === 'matte' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

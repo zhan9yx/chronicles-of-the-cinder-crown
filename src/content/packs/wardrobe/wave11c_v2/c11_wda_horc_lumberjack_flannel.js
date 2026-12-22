@@ -10,7 +10,7 @@ import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/Humano
 const LJF_ID = 'c11_wda_horc_lumberjack_flannel';
 const VS = 0.01;
 const GAP = 0.022;
-const MATS = Object.freeze(['fabric', 'leather', 'iron']);
+const MATS = Object.freeze(['fabric', 'iron']);
 const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
@@ -59,14 +59,14 @@ export function build(options = {}) {
     metal: hexNumberToString(iron),
     leather: hexNumberToString(0x4a3324),
   };
-  const g = new VoxelCraftGrid(62, 54, 38, { voxelSizeMeters: VS, materialKeys: MATS });
+  const g = new VoxelCraftGrid(64, 58, 40, { voxelSizeMeters: VS, materialKeys: MATS });
   const cRed = makeScaledPaint('silk', red, VS, { blendBase: 0.42 });
   const cDark = makeScaledPaint('silk', dark, VS, { blendBase: 0.44 });
   const cIron = makeScaledPaint('metal', iron, VS, { blendBase: 0.24 });
-  const cx = 31;
-  const cz = 19;
+  const cx = 32;
+  const cz = 20;
 
-  for (let y = 4; y <= 50; y += 1) {
+  for (let y = 2; y <= 54; y += 1) {
     const rx = 16.6;
     const rz = 12.8;
     for (let x = 10; x <= 52; x += 1) {
@@ -75,10 +75,21 @@ export function build(options = {}) {
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / (rx - 2.4)) ** 2 + (dz / (rz - 2.4)) ** 2 < 1.0) continue;
-        if (y >= 46 && dz > 5 && Math.abs(dx) < 3.0) continue;
+        // Real open 3D armholes matching the sleeve inner bore (r = 5.9, wall = 2.1 => bore = 3.8)
+        if (Math.abs(dx) >= 10) {
+          const kApprox = (Math.abs(dx) - 15.6) / 0.88;
+          const syAtX = 42 - kApprox * 0.92;
+          if (Math.hypot(y - syAtX, dz) < 3.95) continue;
+        }
+        if (y >= 48 && dz > 4 && Math.abs(dx) < 3.8) continue;
+        // Curved shirttail hem dip at front/back
+        if (y <= 5 && Math.abs(dx) > 10.5) continue;
+        // Folded turn-down collar & dual chest button-flap pockets
+        const isCollar = y >= 50 && Math.abs(dx) <= 9.5;
+        const isPocket = y >= 33 && y <= 40 && dz > 10 && Math.abs(Math.abs(dx) - 7.5) <= 2.8;
         const isBtn = dz > 10 && Math.abs(dx) <= 0.8 && (y % 6 === 0);
         const check = ((Math.abs(dx) % 6 < 3) !== (y % 6 < 3));
-        g.set(x, y, z, isBtn ? cIron(x, y, z) : (check ? cDark(x, y, z) : cRed(x, y, z)), isBtn ? 3 : 1);
+        g.set(x, y, z, (isBtn || (isPocket && y === 40)) ? cIron(x, y, z) : (isCollar ? cDark(x, y, z) : (check ? cDark(x, y, z) : cRed(x, y, z))), isBtn ? 2 : 1);
       }
     }
   }
@@ -86,7 +97,7 @@ export function build(options = {}) {
     for (let k = 0; k <= 13; k += 1) {
       const sx = cx + s * (15.6 + k * 0.88);
       const sy = 42 - k * 0.92;
-      const r = k >= 11 ? 6.4 : 5.7;
+      const r = k >= 10 ? 7.3 : 5.9;
       for (let dy = -7; dy <= 7; dy += 1) {
         for (let dz = -7; dz <= 7; dz += 1) {
           const d = Math.hypot(dy, dz);

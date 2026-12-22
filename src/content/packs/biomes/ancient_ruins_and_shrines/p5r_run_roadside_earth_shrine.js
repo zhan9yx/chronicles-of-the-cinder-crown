@@ -5,15 +5,15 @@
  *
  * Tiled Roadside Earth-Keeper Wayshrine (路边土地龛):
  * - Mossy stepped cobblestone and bluestone plinth base strictly grounded at y = 0
- *   (`matte_voxel`), supporting a compact carved-stone alcove with pitched corrugated
- *   clay-tile gable roof and upturned glazed ridge finials (`matte_voxel` + `glazed_ceramic`).
+ *   (`timber_oak`), supporting a compact carved-stone alcove with pitched corrugated
+ *   clay-tile gable roof and upturned glazed ridge finials (`clay_terracotta` + `glazed_ceramic`).
  * - Inside the hollowed alcove sits a folk-clay Earth-Keeper deity idol in weathered
- *   robes holding a bronze ingot (`matte_voxel` + `glazed_ceramic` + `metallic_forged`),
+ *   robes holding a bronze ingot (`stone_ashlar` + `glazed_ceramic` + `metallic_forged`),
  *   illuminated by twin red tallow candles in brass candlesticks (`metallic_forged` +
  *   `glazed_ceramic` + `emissive_glow`) and a small bronze incense bowl.
  * - On the protruding front stone offering sill rest fresh traveler offerings: three
  *   glossy crimson orchard apples (`glazed_ceramic`) and two stacked golden baked
- *   wheat-cakes (`matte_voxel`).
+ *   wheat-cakes (`stone_ashlar`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -113,7 +113,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 'matte_voxel';
+        let chosenMatKey = 'stone_ashlar';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -130,7 +130,7 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 'matte_voxel';
+              const matKey = src.materialKeys[matId] || 'stone_ashlar';
               let score = 1;
               if (dy === 0 && sy === 0) score += 20;
               if (matKey === 'emissive_glow') score += 16;
@@ -176,7 +176,7 @@ function buildMossyStonePlinth(g, pal) {
         const col = isMoss
           ? (h > 0.82 ? pal.mossBright(x, y, z) : pal.mossMid(x, y, z))
           : (y <= 1 ? pal.stoneDamp(x, y, z) : (h > 0.5 ? pal.stoneMid(x, y, z) : pal.stoneDark(x, y, z)));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -197,7 +197,7 @@ function buildMossyStonePlinth(g, pal) {
         const col = isMossCreep
           ? pal.mossDark(x, y, z)
           : (isFrontBack || isSide ? pal.stoneMid(x, y, z) : pal.stoneDark(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -216,7 +216,7 @@ function buildMossyStonePlinth(g, pal) {
         const isEdgeMoss = onEdge && y === 17 && h > 0.72;
         const col = isEdgeMoss ? pal.mossMid(x, y, z)
           : (y === 17 ? pal.stoneLight(x, y, z) : pal.stoneMid(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -240,7 +240,7 @@ function buildMossyStonePlinth(g, pal) {
           if (x < 2 || x >= GRID_W - 2 || z < 2 || z >= GRID_D - 2) continue;
           const h = hash3D(x, y, z, 53 + i);
           const col = h > 0.6 ? pal.mossBright(x, y, z) : (h > 0.25 ? pal.mossMid(x, y, z) : pal.mossDark(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone_ashlar');
         }
       }
     }
@@ -275,7 +275,7 @@ function buildStoneAlcove(g, pal) {
         const col = isMoss ? pal.mossMid(x, y, z)
           : (isPilaster ? pal.stoneLight(x, y, z)
             : (isBackWall ? pal.stoneDark(x, y, z) : pal.stoneMid(x, y, z)));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -289,7 +289,7 @@ function buildStoneAlcove(g, pal) {
       } else {
         const isGlyph = x === 21 || x === 23 || x === 25 || x === 27;
         g.set(x, y, 28, isGlyph ? pal.bronzeBright(x, y, 28) : pal.woodPlaque(x, y, 28),
-          isGlyph ? 'metallic_forged' : 'matte_voxel');
+          isGlyph ? 'metallic_forged' : 'stone_ashlar');
       }
     }
   }
@@ -320,7 +320,7 @@ function buildTiledGableRoof(g, pal) {
         // Solid wooden eave rafter underside
         if (y === roofBaseY - 1) {
           if (x >= 7 && x <= 41 && z >= 6 && z <= 30) {
-            g.set(x, y, z, pal.woodPlaque(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.woodPlaque(x, y, z), 'timber_oak');
           }
           continue;
         }
@@ -328,7 +328,7 @@ function buildTiledGableRoof(g, pal) {
         const isRoofMoss = y === roofTopY && distRidge >= 6 && h > 0.84;
         const col = isRoofMoss ? pal.mossDark(x, y, z)
           : (isTileRib ? pal.tileLight(x, y, z) : (y === roofTopY ? pal.tileMid(x, y, z) : pal.tileDark(x, y, z)));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -339,7 +339,7 @@ function buildTiledGableRoof(g, pal) {
       const t = Math.abs(z - ridgeZ) / maxSpanZ;
       const peakY = Math.round(55 - t * 14.5);
       for (let y = 41; y <= peakY; y += 1) {
-        g.set(gx, y, z, pal.stoneMid(gx, y, z), 'matte_voxel');
+        g.set(gx, y, z, pal.stoneMid(gx, y, z), 'stone_ashlar');
       }
     }
   }
@@ -374,7 +374,7 @@ function buildClayEarthIdol(g, pal) {
     for (let dz = -5; dz <= 5; dz += 1) {
       for (let dx = -5; dx <= 5; dx += 1) {
         if (Math.hypot(dx, dz) > r) continue;
-        g.set(ix + dx, y, iz + dz, y === 20 ? pal.clayLight(ix + dx, y, iz + dz) : pal.clayDark(ix + dx, y, iz + dz), 'matte_voxel');
+        g.set(ix + dx, y, iz + dz, y === 20 ? pal.clayLight(ix + dx, y, iz + dz) : pal.clayDark(ix + dx, y, iz + dz), 'clay_terracotta');
       }
     }
   }
@@ -393,7 +393,7 @@ function buildClayEarthIdol(g, pal) {
         if (isTrim) {
           g.set(x, y, z, pal.robeGlaze(x, y, z), 'glazed_ceramic');
         } else {
-          g.set(x, y, z, y >= 25 ? pal.clayLight(x, y, z) : pal.clayMid(x, y, z), 'matte_voxel');
+          g.set(x, y, z, y >= 25 ? pal.clayLight(x, y, z) : pal.clayMid(x, y, z), 'clay_terracotta');
         }
       }
     }
@@ -414,7 +414,7 @@ function buildClayEarthIdol(g, pal) {
         if (Math.hypot(dx, dz) > 2.2) continue;
         const x = ix + dx;
         const z = iz + dz;
-        g.set(x, y, z, pal.clayFace(x, y, z), 'matte_voxel');
+        g.set(x, y, z, pal.clayFace(x, y, z), 'clay_terracotta');
       }
     }
   }
@@ -422,7 +422,7 @@ function buildClayEarthIdol(g, pal) {
   for (let y = 25; y <= 28; y += 1) {
     const bw = y >= 27 ? 1 : 0;
     for (let dx = -bw; dx <= bw; dx += 1) {
-      g.set(ix + dx, y, iz + 2, pal.beardWhite(ix + dx, y, iz + 2), 'matte_voxel');
+      g.set(ix + dx, y, iz + 2, pal.beardWhite(ix + dx, y, iz + 2), 'foliage_moss');
     }
   }
 
@@ -432,14 +432,14 @@ function buildClayEarthIdol(g, pal) {
     for (let dz = -2; dz <= 2; dz += 1) {
       for (let dx = -2; dx <= 2; dx += 1) {
         if (Math.hypot(dx, dz) > r) continue;
-        g.set(ix + dx, y, iz + dz, pal.capDark(ix + dx, y, iz + dz), 'matte_voxel');
+        g.set(ix + dx, y, iz + dz, pal.capDark(ix + dx, y, iz + dz), 'clay_terracotta');
       }
     }
   }
   // Cap side wings at gy = 32
   for (const side of [-1, 1]) {
-    g.set(ix + side * 3, 32, iz, pal.capDark(ix + side * 3, 32, iz), 'matte_voxel');
-    g.set(ix + side * 4, 32, iz, pal.capDark(ix + side * 4, 32, iz), 'matte_voxel');
+    g.set(ix + side * 3, 32, iz, pal.capDark(ix + side * 3, 32, iz), 'clay_terracotta');
+    g.set(ix + side * 4, 32, iz, pal.capDark(ix + side * 4, 32, iz), 'clay_terracotta');
   }
 }
 
@@ -481,7 +481,7 @@ function buildCandlesAndIncenseBowl(g, pal) {
         const d = Math.hypot(dx, dz);
         if (d > r) continue;
         if (y === 20 && d <= 1.2) {
-          g.set(CX + dx, y, 24 + dz, pal.ashGrey(CX + dx, y, 24 + dz), 'matte_voxel');
+          g.set(CX + dx, y, 24 + dz, pal.ashGrey(CX + dx, y, 24 + dz), 'ash_ember');
         } else {
           g.set(CX + dx, y, 24 + dz, y === 20 ? pal.bronzeBright(CX + dx, y, 24 + dz) : pal.bronzeDark(CX + dx, y, 24 + dz), 'metallic_forged');
         }
@@ -490,8 +490,8 @@ function buildCandlesAndIncenseBowl(g, pal) {
   }
   // Three slender incense sticks with tiny warm glowing tips
   for (const ox of [-1, 0, 1]) {
-    g.set(CX + ox, 21, 24, pal.woodPlaque(CX + ox, 21, 24), 'matte_voxel');
-    g.set(CX + ox, 22, 24, pal.woodPlaque(CX + ox, 22, 24), 'matte_voxel');
+    g.set(CX + ox, 21, 24, pal.woodPlaque(CX + ox, 21, 24), 'timber_oak');
+    g.set(CX + ox, 22, 24, pal.woodPlaque(CX + ox, 22, 24), 'timber_oak');
     g.set(CX + ox, 23, 24, pal.flameCore(CX + ox, 23, 24), 'emissive_glow');
   }
 }
@@ -521,8 +521,8 @@ function buildTravelerOfferings(g, pal) {
       }
     }
     // Tiny brown stem & fresh green leaf on top
-    g.set(ax, ay + 3, az, pal.woodPlaque(ax, ay + 3, az), 'matte_voxel');
-    g.set(ax + 1, ay + 3, az, pal.mossBright(ax + 1, ay + 3, az), 'matte_voxel');
+    g.set(ax, ay + 3, az, pal.woodPlaque(ax, ay + 3, az), 'timber_oak');
+    g.set(ax + 1, ay + 3, az, pal.mossBright(ax + 1, ay + 3, az), 'foliage_moss');
   }
 
   // 2. Pair of stacked golden baked wheat-cakes (`麦饼`) on the right side of the sill (gy = 18..20)
@@ -543,7 +543,7 @@ function buildTravelerOfferings(g, pal) {
           const isCrust = d >= ck.r - 0.85;
           const col = isCrust ? pal.cakeCrust(x, y, z)
             : (isScored ? pal.cakeToasted(x, y, z) : pal.cakeGolden(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone_ashlar');
         }
       }
     }

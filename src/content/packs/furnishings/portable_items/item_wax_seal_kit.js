@@ -26,7 +26,7 @@ export const ATOMIC_SPEC = Object.freeze({
 export function buildVisual(ctx = {}) {
   const grid = _w7CraftPaint(new VoxelCraftGrid(28, 14, 22, {
     voxelSizeMeters: VOXEL_SIZE_M,
-    materialKeys: ['timber', 'brass', 'glaze', 'matte_voxel'],
+    materialKeys: ['timber', 'brass', 'glaze', 'velvet_burgundy'],
   }));
 
   // Open fitted walnut presentation case (x = 0..27, y = 0..5, z = 0..21)
@@ -38,9 +38,9 @@ export function buildVisual(ctx = {}) {
   grid.box(26, 2, 0, 27, 5, 21, 0x5c361e, 'timber');
   // Interior wooden compartment divider
   grid.box(12, 2, 2, 13, 4, 19, 0x5c361e, 'timber');
-  // Recessed deep burgundy matte tray floor (matte_voxel, no fabric)
-  grid.box(2, 2, 2, 11, 2, 19, 0x4a1820, 'matte_voxel');
-  grid.box(14, 2, 2, 25, 2, 19, 0x4a1820, 'matte_voxel');
+  // Recessed deep burgundy felt tray floor (velvet_burgundy)
+  grid.box(2, 2, 2, 11, 2, 19, 0x4a1820, 'velvet_burgundy');
+  grid.box(14, 2, 2, 25, 2, 19, 0x4a1820, 'velvet_burgundy');
 
   // Brass corner brackets & front clasp latch
   for (const cx of [0, 26]) {
@@ -139,7 +139,7 @@ function _w7CraftPaint(g, defaultPreset = 'glaze') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === 'matte' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

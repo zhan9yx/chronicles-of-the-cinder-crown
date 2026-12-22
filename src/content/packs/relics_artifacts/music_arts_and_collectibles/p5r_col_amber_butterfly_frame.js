@@ -128,7 +128,7 @@ function buildRosewoodStandingFrame(g, pal) {
         if (corner < 2) continue;
         const isEdge = x === xMin || x === xMax || z === zMin || z === zMax || corner === 2;
         const p = y === 0 ? pal.rosewoodDark : (isEdge ? pal.rosewoodHighlight : pal.rosewoodMid);
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'timber_walnut');
       }
     }
   }
@@ -164,7 +164,7 @@ function buildRosewoodStandingFrame(g, pal) {
         const p = (z === 11 || z === 15)
           ? (isMolding ? pal.rosewoodHighlight : pal.rosewoodMid)
           : pal.rosewoodDark;
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'timber_walnut');
       }
     }
   }
@@ -183,7 +183,7 @@ function buildRosewoodStandingFrame(g, pal) {
     const hCap = Math.abs(x - CX) <= 3 ? 49 : 48;
     for (let y = 48; y <= hCap; y += 1) {
       for (let z = 12; z <= 14; z += 1) {
-        setSafe(g, x, y, z, pal.rosewoodHighlight(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, pal.rosewoodHighlight(x, y, z), 'timber_walnut');
       }
     }
   }
@@ -196,8 +196,8 @@ function buildRosewoodStandingFrame(g, pal) {
       const y = Math.round(4 + t * 14);
       const z = Math.round(7 + t * 4);
       for (let dx = -1; dx <= 1; dx += 1) {
-        setSafe(g, bx + dx, y, z, pal.rosewoodMid(bx + dx, y, z), 'matte_voxel');
-        setSafe(g, bx + dx, y, z + 1, pal.rosewoodDark(bx + dx, y, z + 1), 'matte_voxel');
+        setSafe(g, bx + dx, y, z, pal.rosewoodMid(bx + dx, y, z), 'timber_walnut');
+        setSafe(g, bx + dx, y, z + 1, pal.rosewoodDark(bx + dx, y, z + 1), 'timber_walnut');
       }
     }
   }
@@ -314,8 +314,8 @@ function buildAmberSlabAndButterfly(g, pal) {
 
       if (onTail || ((isForeBorder || isHindBorder) && !isSpot)) {
         // Velvet-black swallowtail wing margin
-        setSafe(g, x, y, 13, pal.wingBlack(x, y, 13), 'matte_voxel');
-        setSafe(g, x, y, 14, pal.wingIndigo(x, y, 14), 'matte_voxel');
+        setSafe(g, x, y, 13, pal.wingBlack(x, y, 13), 'chitin_shell');
+        setSafe(g, x, y, 14, pal.wingIndigo(x, y, 14), 'chitin_shell');
       } else {
         // Shimmering iridescent Blue Morpho wing scales (`emissive_glow`)
         const pScale = isSpot
@@ -334,8 +334,8 @@ function buildAmberSlabAndButterfly(g, pal) {
   // 3. Velvet-black butterfly head, thorax, tapered abdomen & delicate clubbed antennae
   for (let dy = -6; dy <= 4; dy += 1) {
     const pBody = dy >= 1 && dy <= 3 ? pal.wingIndigo : pal.wingBlack;
-    setSafe(g, CX, bcy + dy, 13, pBody(CX, bcy + dy, 13), 'matte_voxel');
-    setSafe(g, CX, bcy + dy, 14, pBody(CX, bcy + dy, 14), 'matte_voxel');
+    setSafe(g, CX, bcy + dy, 13, pBody(CX, bcy + dy, 13), 'chitin_shell');
+    setSafe(g, CX, bcy + dy, 14, pBody(CX, bcy + dy, 14), 'chitin_shell');
   }
   // Delicate arched antennae rising from the head (dy = 5..8)
   const antennae = [
@@ -349,8 +349,8 @@ function buildAmberSlabAndButterfly(g, pal) {
     [CX + 3, bcy + 8],
   ];
   for (const [ax, ay] of antennae) {
-    setSafe(g, ax, ay, 13, pal.wingBlack(ax, ay, 13), 'matte_voxel');
-    setSafe(g, ax, ay, 14, pal.wingBlack(ax, ay, 14), 'matte_voxel');
+    setSafe(g, ax, ay, 13, pal.wingBlack(ax, ay, 13), 'chitin_shell');
+    setSafe(g, ax, ay, 14, pal.wingBlack(ax, ay, 14), 'chitin_shell');
   }
 }
 
@@ -461,7 +461,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 16000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'timber_walnut', 'translucent_crystal', 'chitin_shell', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

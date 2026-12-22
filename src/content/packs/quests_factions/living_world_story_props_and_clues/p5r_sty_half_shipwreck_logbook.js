@@ -8,14 +8,14 @@
  * - Open seawater-swollen cowhide hardcover nautical logbook grounded flush at
  *   y = 0 across both LOD0 and LOD1, with brine-crusted leather boards, raised
  *   spine ribs, tarnished forged-brass corner guards, and a snapped brass clasp
- *   (`matte_voxel` + `metallic_forged`).
+ *   (`parchment_aged` + `metallic_forged`).
  * - Swollen, undulating left-half vellum page block with salt-tide staining,
  *   a hollowed central spine gutter (`g.clear()`), and a hand-drawn storm-night
- *   deviated course chart leading into jagged reef coordinates (`matte_voxel`).
+ *   deviated course chart leading into jagged reef coordinates (`parchment_aged`).
  * - Violently torn-out back half on the right board leaving jagged sawtooth
  *   page stubs carved cleanly with `g.clear()`, a single diagonally torn
  *   surviving leaf bearing the captain's hurried last will and glossy crimson
- *   wax seal (`matte_voxel` + `glazed_ceramic`), and a heavy forged-brass
+ *   wax seal (`wax_seal` + `glazed_ceramic`), and a heavy forged-brass
  *   pocket compass paperweight with a hollowed dial and domed crystal lens
  *   (`metallic_forged` + `translucent_crystal`).
  */
@@ -116,7 +116,7 @@ function buildLeatherCoversAndBrassFittings(g, pal) {
         } else if (isEdge) {
           col = pal.leatherDark(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'parchment_aged');
       }
     }
   }
@@ -202,35 +202,35 @@ function buildSwollenLeftPagesAndReefChart(g, pal) {
         } else if (isForeEdge) {
           col = (y % 2 === 0) ? pal.pageEdge(x, y, z) : pal.pageStain(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'parchment_aged');
       }
 
       // 2. Nautical reef chart & deviated storm course drawn onto the top wavy sheet
       // Latitude / longitude hairlines
       if (z === 17 || x === 16) {
         if (x >= 8 && x <= 23 && z >= 10 && z <= 30) {
-          g.set(x, topY, z, pal.inkFaded(x, topY, z), 'matte_voxel');
+          g.set(x, topY, z, pal.inkFaded(x, topY, z), 'parchment_aged');
         }
       }
 
       // Storm-night deviated course in dark crimson-brown ink curving toward the reef cluster
       const courseZ = Math.round(28 - (x - 9) * 0.85 + Math.sin((x - 9) * 0.5) * 1.4);
       if (x >= 9 && x <= 22 && Math.abs(z - courseZ) === 0 && (x % 2 === 0 || x >= 18)) {
-        g.set(x, topY, z, pal.inkCourseRed(x, topY, z), 'matte_voxel');
+        g.set(x, topY, z, pal.inkCourseRed(x, topY, z), 'parchment_aged');
       }
 
       // Coastal reef shoal contours & jagged reef cross-marks around (20, 19) & (21, 23)
       const dReef1 = Math.hypot(x - 20, z - 19);
       const dReef2 = Math.hypot(x - 21, z - 24);
       if ((dReef1 <= 2.2 && (x === 20 || z === 19)) || (dReef2 <= 1.8 && Math.abs(x - 21) === Math.abs(z - 24))) {
-        g.set(x, topY, z, pal.inkDark(x, topY, z), 'matte_voxel');
+        g.set(x, topY, z, pal.inkDark(x, topY, z), 'parchment_aged');
       } else if ((dReef1 > 2.2 && dReef1 <= 3.1) || (dReef2 > 1.8 && dReef2 <= 2.7)) {
-        g.set(x, topY, z, pal.inkSeaBlue(x, topY, z), 'matte_voxel');
+        g.set(x, topY, z, pal.inkSeaBlue(x, topY, z), 'parchment_aged');
       }
 
       // Margin log entries at lower-left (z = 26..31, x = 9..17)
       if (z >= 26 && z <= 31 && x >= 9 && x <= 17 && z % 2 === 0 && (x + z) % 3 !== 0) {
-        g.set(x, topY, z, pal.inkFaded(x, topY, z), 'matte_voxel');
+        g.set(x, topY, z, pal.inkFaded(x, topY, z), 'parchment_aged');
       }
     }
   }
@@ -245,9 +245,9 @@ function buildSwollenLeftPagesAndReefChart(g, pal) {
   // Stitched spine linen binding cords visible at the bottom of the gutter (y = 2..3)
   for (let z = zMin + 1; z <= zMax - 1; z += 1) {
     const isCord = z % 5 === 0;
-    g.set(26, 2, z, isCord ? pal.saltCrust(26, 2, z) : pal.leatherDark(26, 2, z), 'matte_voxel');
+    g.set(26, 2, z, isCord ? pal.saltCrust(26, 2, z) : pal.leatherDark(26, 2, z), 'cord_hemp');
     if (isCord) {
-      g.set(26, 3, z, pal.pageEdge(26, 3, z), 'matte_voxel');
+      g.set(26, 3, z, pal.pageEdge(26, 3, z), 'parchment_aged');
     }
   }
 }
@@ -269,7 +269,7 @@ function buildTornRightHalfAndCaptainsWill(g, pal) {
     for (let x = xMin; x <= xMax; x += 1) {
       for (let y = 2; y <= 4; y += 1) {
         const col = y === 4 ? pal.pageTop(x, y, z) : (y === 3 ? pal.pageMid(x, y, z) : pal.pageEdge(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'parchment_aged');
       }
     }
   }
@@ -298,7 +298,7 @@ function buildTornRightHalfAndCaptainsWill(g, pal) {
         g.clear(x, 4, z);
         if (x >= survivingLeafLimit - 1) {
           // Pale frayed tear edge
-          g.set(x, 3, z, pal.saltCrust(x, 3, z), 'matte_voxel');
+          g.set(x, 3, z, pal.saltCrust(x, 3, z), 'salt_crust');
         }
       }
     }
@@ -310,14 +310,14 @@ function buildTornRightHalfAndCaptainsWill(g, pal) {
     for (let x = 29; x <= rowEnd; x += 1) {
       if ((x + z) % 4 !== 0) {
         const isBold = z === 10 || z === 18;
-        g.set(x, 3, z, isBold ? pal.inkDark(x, 3, z) : pal.inkFaded(x, 3, z), 'matte_voxel');
+        g.set(x, 3, z, isBold ? pal.inkDark(x, 3, z) : pal.inkFaded(x, 3, z), 'parchment_aged');
       }
     }
   }
   // Hurried ink blot near the tear edge (x = 34..36, z = 19..20)
   for (let z = 19; z <= 20; z += 1) {
     for (let x = 34; x <= 36; x += 1) {
-      g.set(x, 3, z, pal.inkDark(x, 3, z), 'matte_voxel');
+      g.set(x, 3, z, pal.inkDark(x, 3, z), 'parchment_aged');
     }
   }
 
@@ -340,7 +340,7 @@ function buildTornRightHalfAndCaptainsWill(g, pal) {
   for (let z = 27; z <= 31; z += 1) {
     for (let x = 36; x <= 42; x += 1) {
       if ((x - 36) + (z - 27) >= 2 && (x - 36) + (z - 27) <= 7) {
-        g.set(x, 2, z, pal.pageStain(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.pageStain(x, 2, z), 'parchment_aged');
       }
     }
   }
@@ -399,13 +399,13 @@ function buildBrassCompassPaperweight(g, pal) {
       const gx = cx + dx;
       const gz = cz + dz;
       const isCardinal = (dx === 0 && Math.abs(dz) === 3) || (dz === 0 && Math.abs(dx) === 3);
-      g.set(gx, baseY + 1, gz, isCardinal ? pal.inkDark(gx, baseY + 1, gz) : pal.dialIvory(gx, baseY + 1, gz), 'matte_voxel');
+      g.set(gx, baseY + 1, gz, isCardinal ? pal.inkDark(gx, baseY + 1, gz) : pal.dialIvory(gx, baseY + 1, gz), 'bone_antler');
     }
   }
   // Diagonal magnetic needle pointing NNE (crimson north tip + dark steel south tail)
   g.set(cx, baseY + 2, cz, pal.brassBright(cx, baseY + 2, cz), 'metallic_forged');
-  g.set(cx + 1, baseY + 2, cz - 1, pal.inkCourseRed(cx + 1, baseY + 2, cz - 1), 'matte_voxel');
-  g.set(cx + 2, baseY + 2, cz - 2, pal.inkCourseRed(cx + 2, baseY + 2, cz - 2), 'matte_voxel');
+  g.set(cx + 1, baseY + 2, cz - 1, pal.inkCourseRed(cx + 1, baseY + 2, cz - 1), 'parchment_aged');
+  g.set(cx + 2, baseY + 2, cz - 2, pal.inkCourseRed(cx + 2, baseY + 2, cz - 2), 'parchment_aged');
   g.set(cx - 1, baseY + 2, cz + 1, pal.brassDark(cx - 1, baseY + 2, cz + 1), 'metallic_forged');
   g.set(cx - 2, baseY + 2, cz + 2, pal.brassDark(cx - 2, baseY + 2, cz + 2), 'metallic_forged');
 
@@ -551,7 +551,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['parchment_aged', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -6,13 +6,13 @@
  * `c5_rel_smuggler_false_bottom_ledger_box`
  * (`pack_c2_relics_artifacts_curios`):
  * - Heavy dark ironwood ledger lockbox grounded strictly flush at y = 0 across
- *   both LOD0 and LOD1 (`matte_voxel`), reinforced with forged-brass corner
+ *   both LOD0 and LOD1 (`timber_oak`), reinforced with forged-brass corner
  *   straps, twin rear barrel hinges, a front relief sea-anchor lock clasp, a
  *   top carrying handle (`g.clear()` grip), and recessed side cipher-scale
  *   grooves (`metallic_forged`).
  * - Half-pulled stepped double-layer false-bottom secret drawer sliding out of
  *   the hollowed base chamber (`g.clear()`) with a recessed brass pull-ring.
- * - Exposed corner of a tax-evasion cipher ledger (`matte_voxel`) bearing a
+ * - Exposed corner of a tax-evasion cipher ledger (`timber_oak`) bearing a
  *   glossy vermilion private wax seal (`glazed_ceramic`) alongside a miniature
  *   folded pocket pouch with a brass snap-stud in the stepped drawer tray.
  */
@@ -100,7 +100,7 @@ function setV(g, x, y, z, col, mat) {
 
 /**
  * 1. Builds the heavy dark ironwood ledger lockbox grounded strictly flush at
- * gy = 0..29 (`matte_voxel`), carving out the lower false-bottom drawer slot
+ * gy = 0..29 (`timber_oak`), carving out the lower false-bottom drawer slot
  * via `g.clear()`, and adding forged-brass corner straps, rear barrel hinges,
  * side cipher-scale grooves, a front relief sea-anchor lock clasp, and a top
  * forged-brass carrying handle (`metallic_forged`).
@@ -148,7 +148,7 @@ function buildIronwoodLedgerBox(g, pal) {
           if (y === 0 || y === 11) col = pal.ironwoodDark;
           else if (y === 24 || y === 29) col = pal.ironwoodHighlight;
           else if (((x * 5 + y * 7 + z * 3) >>> 0) % 11 === 0) col = pal.ironwoodDark;
-          setV(g, x, y, z, col, 'matte_voxel');
+          setV(g, x, y, z, col, 'timber_oak');
         }
       }
     }
@@ -229,7 +229,7 @@ function buildIronwoodLedgerBox(g, pal) {
 /**
  * 2. Builds the half-pulled stepped double-layer false-bottom secret drawer
  * protruding forward from the hollowed base (`z = BZ + 2..BZ + 28`,
- * `gy = 1..10`, `matte_voxel` + `metallic_forged` concealed pull-ring).
+ * `gy = 1..10`, `timber_oak` + `metallic_forged` concealed pull-ring).
  */
 function buildHalfPulledFalseBottomDrawer(g, pal) {
   const xHalf = 17;
@@ -253,12 +253,12 @@ function buildHalfPulledFalseBottomDrawer(g, pal) {
             let col = pal.drawerWoodMid;
             if (y === 1 || z === zFront) col = pal.ironwoodDark;
             else if (y === 10) col = pal.drawerWoodLight;
-            setV(g, x, y, z, col, 'matte_voxel');
+            setV(g, x, y, z, col, 'timber_oak');
           }
         } else if (y === 3) {
           // Dark charcoal-slate lining pad inside the secret drawer tray
           const hash = ((x * 11 + z * 13) >>> 0) % 7;
-          setV(g, x, y, z, hash <= 2 ? pal.liningDark : pal.liningMid, 'matte_voxel');
+          setV(g, x, y, z, hash <= 2 ? pal.liningDark : pal.liningMid, 'cloth_linen');
         } else {
           g.clear(x, y, z);
         }
@@ -299,19 +299,19 @@ function buildCipherLedgerWaxSealAndPouch(g, pal) {
 
         if (y < 9) {
           const isEdge = dx === -14 || dx === 2 || dz === -6 || dz === 5;
-          setV(g, x, y, z, isEdge ? pal.parchmentEdge : pal.parchmentCream, 'matte_voxel');
+          setV(g, x, y, z, isEdge ? pal.parchmentEdge : pal.parchmentCream, 'parchment_aged');
         } else {
           // Top exposed sheet: ruled ledger margin & sepia-ink cipher columns
           const isMargin = dx === -11 || dz === -4;
           const isCipherRow =
             dz >= -2 && dz <= 4 && (dz % 2 === 0) && dx >= -10 && dx <= -1 && ((dx * 3 + dz) % 4 !== 0);
           if (isMargin) {
-            setV(g, x, y, z, pal.inkRedRule, 'matte_voxel');
+            setV(g, x, y, z, pal.inkRedRule, 'parchment_aged');
           } else if (isCipherRow) {
-            setV(g, x, y, z, pal.inkSepia, 'matte_voxel');
+            setV(g, x, y, z, pal.inkSepia, 'parchment_aged');
           } else {
             const isAged = dx <= -13 || dx >= 1 || dz <= -5 || dz >= 4;
-            setV(g, x, y, z, isAged ? pal.parchmentEdge : pal.parchmentCream, 'matte_voxel');
+            setV(g, x, y, z, isAged ? pal.parchmentEdge : pal.parchmentCream, 'parchment_aged');
           }
         }
       }
@@ -352,12 +352,12 @@ function buildCipherLedgerWaxSealAndPouch(g, pal) {
         if (isSnapStud) {
           setV(g, x, y, z, pal.goldBright, 'metallic_forged');
         } else if (onFlapSeam) {
-          setV(g, x, y, z, pal.pouchStitch, 'matte_voxel');
+          setV(g, x, y, z, pal.pouchStitch, 'cloth_linen');
         } else {
           let col = pal.pouchMid;
           if (y === 4 || Math.abs(dx) === 5 || Math.abs(dz) === 5) col = pal.pouchDark;
           else if (y === 9) col = pal.pouchLight;
-          setV(g, x, y, z, col, 'matte_voxel');
+          setV(g, x, y, z, col, 'timber_oak');
         }
       }
     }
@@ -375,21 +375,21 @@ export function build(id = ASSET_ID, ctx = {}) {
   const g = grid(GRID_W, GRID_H, GRID_D, VS, { lodStep: isLod1 ? 2 : 1 });
 
   const pal = {
-    // Dark ironwood ledger lockbox & stepped secret drawer (`matte_voxel`)
+    // Dark ironwood ledger lockbox & stepped secret drawer (`timber_oak`)
     ironwoodDark: paint('timber', 0x241410),
     ironwoodMid: paint('timber', 0x3e221b),
     ironwoodHighlight: paint('timber', 0x5c3429),
     drawerWoodMid: paint('timber', 0x523123),
     drawerWoodLight: paint('timber', 0x704632),
-    // Secret drawer charcoal lining (`matte_voxel`)
+    // Secret drawer charcoal lining (`cloth_linen`)
     liningDark: paint('silk', 0x1e222a),
     liningMid: paint('silk', 0x313844),
-    // Tax-evasion cipher ledger parchment & inks (`matte_voxel`)
+    // Tax-evasion cipher ledger parchment & inks (`parchment_aged`)
     parchmentCream: paint('plaster', 0xf0e4c8),
     parchmentEdge: paint('plaster', 0xd1bd94),
     inkSepia: paint('timber', 0x362418),
     inkRedRule: paint('silk', 0x9c3228),
-    // Miniature folded pocket pouch (`matte_voxel`)
+    // Miniature folded pocket pouch (`cloth_linen`)
     pouchDark: paint('timber', 0x3a2618),
     pouchMid: paint('timber', 0x62422a),
     pouchLight: paint('timber', 0x825b3d),
@@ -484,7 +484,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['timber_oak', 'metallic_forged', 'glazed_ceramic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

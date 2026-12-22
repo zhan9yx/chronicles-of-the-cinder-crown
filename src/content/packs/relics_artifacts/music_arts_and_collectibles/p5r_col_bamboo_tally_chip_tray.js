@@ -116,7 +116,7 @@ function buildCarvedBambooTrayAndBrassTrim(g, pal) {
         } else if (isOuterWall) {
           col = pal.bambooWarm(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'bamboo_aged');
       }
     }
   }
@@ -162,8 +162,8 @@ function buildCarvedBambooTrayAndBrassTrim(g, pal) {
   }
   // Darken bamboo-node rims immediately above/below the carved grooves
   for (let x = xMin + 4; x <= xMax - 4; x += 1) {
-    g.set(x, 2, zMin, pal.bambooDark(x, 2, zMin), 'matte_voxel');
-    g.set(x, 2, zMax, pal.bambooDark(x, 2, zMax), 'matte_voxel');
+    g.set(x, 2, zMin, pal.bambooDark(x, 2, zMin), 'bamboo_aged');
+    g.set(x, 2, zMax, pal.bambooDark(x, 2, zMax), 'bamboo_aged');
   }
 
   // 4. Forged-brass corner bindings clasping all four corners (y = 0..6)
@@ -281,7 +281,7 @@ function buildFourColorTallyChips(g, pal) {
     let col = isTop ? pal.boneBright(x, y, z) : pal.boneShade(x, y, z);
     if (isPip) col = pal.inkPip(x, y, z);
     else if (isRedPip) col = pal.inkRedPip(x, y, z);
-    g.set(x, y, z, col, 'matte_voxel');
+    g.set(x, y, z, col, 'bone_antler');
   });
 
   // Bay 4 (x = 34..40): Beveled Forged-Brass Tally Chips (`metallic_forged`)
@@ -320,7 +320,7 @@ function buildFourColorTallyChips(g, pal) {
       for (let dz = 0; dz <= 1; dz += 1) {
         for (let dx = 0; dx <= 1; dx += 1) {
           const isDot = y === 8 && dx === 0 && dz === 0;
-          g.set(dx0 + dx, y, dz0 + dz, isDot ? pal.inkRedPip(dx0 + dx, y, dz0 + dz) : pal.boneBright(dx0 + dx, y, dz0 + dz), 'matte_voxel');
+          g.set(dx0 + dx, y, dz0 + dz, isDot ? pal.inkRedPip(dx0 + dx, y, dz0 + dz) : pal.boneBright(dx0 + dx, y, dz0 + dz), 'bone_antler');
         }
       }
     }
@@ -437,7 +437,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'bamboo_aged', 'glazed_ceramic', 'translucent_crystal', 'bone_antler']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

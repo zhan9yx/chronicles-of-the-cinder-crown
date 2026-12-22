@@ -32,7 +32,7 @@ function hash3(x, y, z) {
 export function buildVisual(ctx = {}) {
   const grid = _w7CraftPaint(new VoxelCraftGrid(40, 12, 8, {
     voxelSizeMeters: VOXEL_SIZE_M,
-    materialKeys: ['plaster', 'timber', 'glaze', 'matte_voxel'],
+    materialKeys: ['plaster', 'timber', 'glaze', 'wax_seal'],
   }));
 
   const cy = 5.5;
@@ -69,7 +69,7 @@ export function buildVisual(ctx = {}) {
       for (let z = 0; z < 8; z++) {
         const d = Math.hypot((y - cy) * 0.72, z - cz);
         if (d <= 3.7 && d >= 2.8) {
-          grid.set(x, y, z, 0x6b3a22, 'matte_voxel');
+          grid.set(x, y, z, 0x6b3a22, 'wax_seal');
         }
       }
     }
@@ -104,7 +104,7 @@ function _w7CraftPaint(g, defaultPreset = 'silk') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === 'matte' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

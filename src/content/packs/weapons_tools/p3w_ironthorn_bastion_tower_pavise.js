@@ -82,7 +82,7 @@ const PAL = Object.freeze({
   thornGlowBright: 0xff5a2e,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'timber_oak') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -90,7 +90,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'timber_oak') {
   const ax = Math.max(0, Math.floor(Math.min(x0, x1)));
   const bx = Math.min(DIM_X - 1, Math.floor(Math.max(x0, x1)));
   const ay = Math.max(0, Math.floor(Math.min(y0, y1)));
@@ -135,8 +135,8 @@ function buildCurvedPaviseBodyAndRim(g) {
 
       // Rear staved oak core (2 voxels thick behind front plate)
       const oakCol = (dx >> 2) % 2 === 0 ? PAL.oakMid : (y >> 3) % 2 === 0 ? PAL.oakDeep : PAL.oakWarm;
-      setSafe(g, x, y, zFront - 3, oakCol, 'matte');
-      setSafe(g, x, y, zFront - 2, PAL.oakDeep, 'matte');
+      setSafe(g, x, y, zFront - 3, oakCol, 'timber_oak');
+      setSafe(g, x, y, zFront - 2, PAL.oakDeep, 'timber_oak');
 
       if (isBorder) {
         // Heavy riveted blackened-iron rim binding (projects +1 forward)
@@ -163,7 +163,7 @@ function buildCurvedPaviseBodyAndRim(g) {
             : PAL.crimsonDeep
           : PAL.charcoalField;
         setSafe(g, x, y, zFront - 1, PAL.ironDark, 'forged_metal');
-        setSafe(g, x, y, zFront, fieldCol, 'matte');
+        setSafe(g, x, y, zFront, fieldCol, 'leather_dark');
       }
     }
   }
@@ -276,7 +276,7 @@ function buildRearLeatherStrapsAndIronGrip(g) {
         y,
         zFront - 4,
         quilt ? PAL.leatherDark : PAL.leatherMid,
-        'matte'
+        'leather_dark'
       );
     }
   }
@@ -285,12 +285,12 @@ function buildRearLeatherStrapsAndIronGrip(g) {
   for (const sy of [56, 75]) {
     const zBase = curveZ(0, 26) - 5;
     // Left & right strap anchors
-    boxSafe(g, CX - 13, sy, zBase - 1, CX - 9, sy + 4, zBase + 1, PAL.leatherTan, 'matte');
-    boxSafe(g, CX + 1, sy, zBase - 1, CX + 5, sy + 4, zBase + 1, PAL.leatherTan, 'matte');
+    boxSafe(g, CX - 13, sy, zBase - 1, CX - 9, sy + 4, zBase + 1, PAL.leatherTan, 'leather_dark');
+    boxSafe(g, CX + 1, sy, zBase - 1, CX + 5, sy + 4, zBase + 1, PAL.leatherTan, 'leather_dark');
     // Raised leather arm-loop bridge
-    boxSafe(g, CX - 11, sy, zBase - 5, CX + 3, sy + 4, zBase - 4, PAL.leatherMid, 'matte');
-    boxSafe(g, CX - 12, sy, zBase - 4, CX - 10, sy + 4, zBase - 1, PAL.leatherDark, 'matte');
-    boxSafe(g, CX + 2, sy, zBase - 4, CX + 4, sy + 4, zBase - 1, PAL.leatherDark, 'matte');
+    boxSafe(g, CX - 11, sy, zBase - 5, CX + 3, sy + 4, zBase - 4, PAL.leatherMid, 'leather_dark');
+    boxSafe(g, CX - 12, sy, zBase - 4, CX - 10, sy + 4, zBase - 1, PAL.leatherDark, 'leather_dark');
+    boxSafe(g, CX + 2, sy, zBase - 4, CX + 4, sy + 4, zBase - 1, PAL.leatherDark, 'leather_dark');
     // Brass strap buckle
     boxSafe(g, CX - 6, sy, zBase - 6, CX - 3, sy + 4, zBase - 5, PAL.brassBright, 'forged_metal');
   }
@@ -302,7 +302,7 @@ function buildRearLeatherStrapsAndIronGrip(g) {
   boxSafe(g, gx - 1, 56, zBack - 5, gx + 1, 59, zBack, PAL.ironDark, 'forged_metal');
   boxSafe(g, gx - 1, 75, zBack - 5, gx + 1, 78, zBack, PAL.ironDark, 'forged_metal');
   // Leather-wrapped forged-iron grip shaft (2x2 thick for LOD1)
-  boxSafe(g, gx - 1, 58, zBack - 6, gx + 1, 76, zBack - 4, PAL.leatherDark, 'matte');
+  boxSafe(g, gx - 1, 58, zBack - 6, gx + 1, 76, zBack - 4, PAL.leatherDark, 'leather_dark');
   boxSafe(g, gx - 1, 56, zBack - 6, gx + 1, 58, zBack - 4, PAL.steelBright, 'forged_metal');
   boxSafe(g, gx - 1, 76, zBack - 6, gx + 1, 78, zBack - 4, PAL.steelBright, 'forged_metal');
 }
@@ -349,7 +349,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

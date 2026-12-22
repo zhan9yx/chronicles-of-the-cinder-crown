@@ -104,7 +104,7 @@ function buildWalnutBladeRackAndBronzeClasps(g, pal) {
         const col = y === 4
           ? pal.woodLight(x, y, z)
           : (isEdge || y === 0 ? pal.woodDark(x, y, z) : pal.woodMain(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'timber_walnut');
       }
     }
   }
@@ -142,7 +142,7 @@ function buildWalnutBladeRackAndBronzeClasps(g, pal) {
             const col = y === post.topY ? pal.bronzeBright(x, y, z) : (y === 6 ? pal.bronzeDark(x, y, z) : pal.bronzeMain(x, y, z));
             g.set(x, y, z, col, 'metallic_forged');
           } else {
-            g.set(x, y, z, isOuter ? pal.woodDark(x, y, z) : pal.woodMain(x, y, z), 'matte_voxel');
+            g.set(x, y, z, isOuter ? pal.woodDark(x, y, z) : pal.woodMain(x, y, z), 'timber_walnut');
           }
         }
       }
@@ -189,7 +189,7 @@ function buildChitinForelimbJoint(g, pal) {
           const col = y > cy ? pal.bronzeBright(x, y, z) : pal.bronzeMain(x, y, z);
           g.set(x, y, z, col, 'metallic_forged');
         } else if (isCutFace) {
-          g.set(x, y, z, r2 <= 0.45 ? pal.jointCream(x, y, z) : pal.chitinDeep(x, y, z), 'matte_voxel');
+          g.set(x, y, z, r2 <= 0.45 ? pal.jointCream(x, y, z) : pal.chitinDeep(x, y, z), 'chitin_shell');
         } else {
           let col = pal.chitinMain(x, y, z);
           if (isSegmentRing) {
@@ -199,7 +199,7 @@ function buildChitinForelimbJoint(g, pal) {
           } else if (y <= cy - ry * 0.45) {
             col = pal.chitinDeep(x, y, z);
           }
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'chitin_shell');
         }
       }
     }
@@ -213,7 +213,7 @@ function buildChitinForelimbJoint(g, pal) {
   for (const spur of spurs) {
     for (let i = 0; i < spur.length; i += 1) {
       const [sx, sy, sz] = spur[i];
-      g.set(sx, sy, sz, i === spur.length - 1 ? pal.jointCream(sx, sy, sz) : pal.chitinHighlight(sx, sy, sz), 'matte_voxel');
+      g.set(sx, sy, sz, i === spur.length - 1 ? pal.jointCream(sx, sy, sz) : pal.chitinHighlight(sx, sy, sz), 'chitin_shell');
     }
   }
 }
@@ -254,7 +254,7 @@ function buildTranslucentJadeScytheBlade(g, pal) {
         if (frac >= 0.84) {
           // Dark emerald-chitin reinforced dorsal ridge
           const col = dz === 0 ? pal.chitinHighlight(x, y, gz) : pal.chitinMain(x, y, gz);
-          g.set(x, y, gz, col, 'matte_voxel');
+          g.set(x, y, gz, col, 'chitin_shell');
         } else if (frac <= 0.18 || x >= 47) {
           // Razor-sharp inner cutting edge & needle tip with subtle emerald mist-glow
           const col = (x >= 47 || frac <= 0.10) ? pal.edgeGlowBright(x, y, gz) : pal.edgeGlowSoft(x, y, gz);
@@ -395,7 +395,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['chitin_shell', 'metallic_forged', 'timber_walnut', 'translucent_crystal', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

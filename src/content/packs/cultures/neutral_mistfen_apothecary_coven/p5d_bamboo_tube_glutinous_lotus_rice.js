@@ -6,14 +6,14 @@
  * Sculpted Fresh Bitter-Bamboo-Tube Lotus-Leaf Eight-Treasure Medicinal Rice
  * (`鲜翠苦竹筒荷香八宝药膳饭` / `Fresh Bitter-Bamboo-Tube Lotus-Leaf Eight-Treasure Medicinal Rice`):
  * - Rounded-rectangle woven bamboo mat tray with rattan-bound corners grounded
- *   flush at y = 0 across both LOD0 and LOD1 (`matte_voxel` + `metallic_forged`).
+ *   flush at y = 0 across both LOD0 and LOD1 (`bamboo_woven` + `metallic_forged`).
  * - Obliquely split fresh emerald bitter-bamboo tube with raised nodal rings,
  *   pale bamboo pith, and its split half-lid propped behind the main culm
- *   (`matte_voxel`).
+ *   (`bamboo_wood`).
  * - Tender emerald lotus leaf lining the split cavity and cradling a heaped
  *   mound of glistening pearly glutinous rice studded with crimson jujubes,
  *   creamy lotus seeds, diced cured meat, and honeyed glaze drops
- *   (`matte_voxel` + `translucent_crystal`).
+ *   (`organic_food` + `translucent_crystal`).
  * - Accompanied by a celadon-jade dipping saucer filled with glossy herbal
  *   sauce (`glazed_ceramic` + `translucent_crystal`) and a pair of brass-banded
  *   bamboo chopsticks resting on a celadon chopstick pillow.
@@ -95,7 +95,7 @@ function buildWovenBambooTray(g, pal) {
       const isCornerPin = (dxEdge === 2 && dzEdge === 2);
 
       // Grounded flat base (gy = 0)
-      g.set(x, 0, z, pal.matBaseDark(x, 0, z), 'matte_voxel');
+      g.set(x, 0, z, pal.matBaseDark(x, 0, z), 'bamboo_woven');
 
       // Woven herringbone/checker bamboo strips (gy = 1)
       const stripPhase = ((Math.floor(x / 3) + Math.floor(z / 3)) & 1) === 0;
@@ -103,12 +103,12 @@ function buildWovenBambooTray(g, pal) {
       const weaveCol = groove
         ? pal.matGroove(x, 1, z)
         : (stripPhase ? pal.matWeaveLight(x, 1, z) : pal.matWeaveWarm(x, 1, z));
-      g.set(x, 1, z, isRim ? pal.matRim(x, 1, z) : weaveCol, 'matte_voxel');
+      g.set(x, 1, z, isRim ? pal.matRim(x, 1, z) : weaveCol, 'bamboo_woven');
 
       // Raised woven border rail & corner brass lashing pins (gy = 2)
       if (isRim) {
         const isLashing = dxEdge + dzEdge <= 6;
-        g.set(x, 2, z, isLashing ? pal.rattanTie(x, 2, z) : pal.matRimBright(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, isLashing ? pal.rattanTie(x, 2, z) : pal.matRimBright(x, 2, z), 'bamboo_woven');
       } else if (isCornerPin) {
         g.set(x, 2, z, pal.brassBand(x, 2, z), 'metallic_forged');
       }
@@ -132,9 +132,9 @@ function buildBambooTubeAndLotusRice(g, pal) {
   for (const chockX of [16, 36]) {
     for (let dx = -1; dx <= 1; dx += 1) {
       for (let dz = -6; dz <= 6; dz += 1) {
-        g.set(chockX + dx, 2, cz + dz, pal.rattanTie(chockX + dx, 2, cz + dz), 'matte_voxel');
+        g.set(chockX + dx, 2, cz + dz, pal.rattanTie(chockX + dx, 2, cz + dz), 'bamboo_woven');
         if (Math.abs(dz) >= 4) {
-          g.set(chockX + dx, 3, cz + dz, pal.matRim(chockX + dx, 3, cz + dz), 'matte_voxel');
+          g.set(chockX + dx, 3, cz + dz, pal.matRim(chockX + dx, 3, cz + dz), 'bamboo_woven');
         }
       }
     }
@@ -172,15 +172,15 @@ function buildBambooTubeAndLotusRice(g, pal) {
           } else {
             col = pal.bambooPith(x, y, z);
           }
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'bamboo_wood');
         } else if (r >= rIn - 1.1) {
           // Emerald lotus leaf liner cradling the rice inside the tube
           const isVein = ((x + z) % 5 === 0);
-          g.set(x, y, z, isVein ? pal.lotusVein(x, y, z) : pal.lotusLeaf(x, y, z), 'matte_voxel');
+          g.set(x, y, z, isVein ? pal.lotusVein(x, y, z) : pal.lotusLeaf(x, y, z), 'foliage_herb');
         } else if (y <= splitCutY + 0.5) {
           // Inner packed glutinous rice body
           const grain = ((x * 5 + y * 7 + z * 3) & 3) === 0;
-          g.set(x, y, z, grain ? pal.riceWarm(x, y, z) : pal.ricePearl(x, y, z), 'matte_voxel');
+          g.set(x, y, z, grain ? pal.riceWarm(x, y, z) : pal.ricePearl(x, y, z), 'organic_food');
         }
       }
     }
@@ -190,11 +190,11 @@ function buildBambooTubeAndLotusRice(g, pal) {
   for (let x = 12; x <= 40; x += 1) {
     const wave = Math.sin(x * 0.55) > 0.25 ? 1 : 0;
     const rimY = Math.round(10.6 - ((x - 9) / 34) * 1.4);
-    g.set(x, rimY + 1, cz - 5, pal.lotusLeaf(x, rimY + 1, cz - 5), 'matte_voxel');
-    g.set(x, rimY + 1, cz + 5, pal.lotusLeafBright(x, rimY + 1, cz + 5), 'matte_voxel');
+    g.set(x, rimY + 1, cz - 5, pal.lotusLeaf(x, rimY + 1, cz - 5), 'foliage_herb');
+    g.set(x, rimY + 1, cz + 5, pal.lotusLeafBright(x, rimY + 1, cz + 5), 'foliage_herb');
     if (wave) {
-      g.set(x, rimY + 2, cz - 5, pal.lotusLeafBright(x, rimY + 2, cz - 5), 'matte_voxel');
-      g.set(x, rimY + 1, cz + 6, pal.lotusLeaf(x, rimY + 1, cz + 6), 'matte_voxel');
+      g.set(x, rimY + 2, cz - 5, pal.lotusLeafBright(x, rimY + 2, cz - 5), 'foliage_herb');
+      g.set(x, rimY + 1, cz + 6, pal.lotusLeaf(x, rimY + 1, cz + 6), 'foliage_herb');
     }
   }
 
@@ -215,7 +215,7 @@ function buildBambooTubeAndLotusRice(g, pal) {
           g.set(x, y, z, pal.riceGlaze(x, y, z), 'translucent_crystal');
         } else {
           const grain = ((x + y + z) & 1) === 0;
-          g.set(x, y, z, grain ? pal.ricePearl(x, y, z) : pal.riceIvory(x, y, z), 'matte_voxel');
+          g.set(x, y, z, grain ? pal.ricePearl(x, y, z) : pal.riceIvory(x, y, z), 'organic_food');
         }
       }
     }
@@ -226,9 +226,9 @@ function buildBambooTubeAndLotusRice(g, pal) {
     [18, 12, cz - 1], [27, 13, cz + 1], [34, 12, cz - 1], [23, 13, cz - 2],
   ];
   for (const [jx, jy, jz] of jujubes) {
-    g.set(jx, jy, jz, pal.jujubeCrimson(jx, jy, jz), 'matte_voxel');
-    g.set(jx + 1, jy, jz, pal.jujubeDark(jx + 1, jy, jz), 'matte_voxel');
-    g.set(jx, jy + 1, jz, pal.jujubeCrimson(jx, jy + 1, jz), 'matte_voxel');
+    g.set(jx, jy, jz, pal.jujubeCrimson(jx, jy, jz), 'organic_food');
+    g.set(jx + 1, jy, jz, pal.jujubeDark(jx + 1, jy, jz), 'organic_food');
+    g.set(jx, jy + 1, jz, pal.jujubeCrimson(jx, jy + 1, jz), 'organic_food');
   }
 
   const lotusSeeds = [
@@ -236,23 +236,23 @@ function buildBambooTubeAndLotusRice(g, pal) {
     [30, 13, cz + 2], [32, 12, cz - 2], [37, 11, cz + 1],
   ];
   for (const [lx, ly, lz] of lotusSeeds) {
-    g.set(lx, ly, lz, pal.lotusSeed(lx, ly, lz), 'matte_voxel');
-    g.set(lx, ly + 1, lz, pal.lotusSeedBright(lx, ly + 1, lz), 'matte_voxel');
+    g.set(lx, ly, lz, pal.lotusSeed(lx, ly, lz), 'organic_food');
+    g.set(lx, ly + 1, lz, pal.lotusSeedBright(lx, ly + 1, lz), 'organic_food');
   }
 
   const curedMeatDice = [
     [19, 12, cz + 2], [24, 13, cz + 1], [29, 13, cz - 1], [35, 11, cz + 1],
   ];
   for (const [mx, my, mz] of curedMeatDice) {
-    g.set(mx, my, mz, pal.curedMeatRed(mx, my, mz), 'matte_voxel');
-    g.set(mx + 1, my, mz, pal.curedMeatFat(mx + 1, my, mz), 'matte_voxel');
+    g.set(mx, my, mz, pal.curedMeatRed(mx, my, mz), 'organic_food');
+    g.set(mx + 1, my, mz, pal.curedMeatFat(mx + 1, my, mz), 'organic_food');
   }
 
   const herbFlecks = [
     [22, 13, cz], [28, 13, cz], [33, 12, cz + 1],
   ];
   for (const [hx, hy, hz] of herbFlecks) {
-    g.set(hx, hy, hz, pal.scallionBright(hx, hy, hz), 'matte_voxel');
+    g.set(hx, hy, hz, pal.scallionBright(hx, hy, hz), 'foliage_herb');
   }
 
   // 6. Propped split bamboo half-lid resting behind the tube (x = 13..39, z = 7..13, gy = 2..6)
@@ -261,8 +261,8 @@ function buildBambooTubeAndLotusRice(g, pal) {
     for (let dz = 0; dz <= 4; dz += 1) {
       const z = 8 + dz;
       const archY = 2 + Math.round(Math.sin((dz / 4) * Math.PI) * 2.2);
-      g.set(x, archY, z, isNode ? pal.bambooNode(x, archY, z) : pal.bambooGreen(x, archY, z), 'matte_voxel');
-      g.set(x, archY + 1, z, pal.bambooPith(x, archY + 1, z), 'matte_voxel');
+      g.set(x, archY, z, isNode ? pal.bambooNode(x, archY, z) : pal.bambooGreen(x, archY, z), 'bamboo_wood');
+      g.set(x, archY + 1, z, pal.bambooPith(x, archY + 1, z), 'bamboo_wood');
     }
   }
 }
@@ -320,7 +320,7 @@ function buildChopsticksAndCeladonSaucer(g, pal) {
         g.set(x, y, czStick, pal.brassBand(x, y, czStick), 'metallic_forged');
       } else {
         const col = x >= 44 ? pal.chopstickGrip(x, y, czStick) : pal.chopstickTip(x, y, czStick);
-        g.set(x, y, czStick, col, 'matte_voxel');
+        g.set(x, y, czStick, col, 'bamboo_wood');
       }
     }
   }
@@ -457,7 +457,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['bamboo_woven', 'bamboo_wood', 'foliage_herb', 'organic_food', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -7,16 +7,16 @@
  * (`春酿接骨木酒` / `Vernal Elderflower Cask Brew`):
  * - Carved pale-oak tabletop cradle stand with saddle notches, stretcher rails,
  *   brass bolts, and a drip catch grounded flush at y = 0 across both LOD0 and
- *   LOD1 (`matte_voxel` + `metallic_forged`).
+ *   LOD1 (`wood_oak` + `metallic_forged`).
  * - Horizontal pale honey-oak brewing cask bound with four forged-brass hoops,
  *   a brass-ringed top bung, an embedded circular emerald-green glass sight
  *   window in the front cask head, and a forged-brass spigot tap with T-valve
- *   (`matte_voxel` + `metallic_forged` + `translucent_crystal`).
+ *   (`wood_oak` + `metallic_forged` + `translucent_crystal`).
  * - Adorned along the upper hoop with sculpted creamy-white vernal elderflower
- *   blossom clusters and fresh spring leaves (`matte_voxel`).
+ *   blossom clusters and fresh spring leaves (`foliage_herb`).
  * - Accompanied beside the tap by a brass-banded carved oak tasting mug with
  *   glazed interior brimming with limpid golden elderflower brew and a tiny
- *   floating blossom (`matte_voxel` + `glazed_ceramic` + `translucent_crystal`).
+ *   floating blossom (`wood_oak` + `glazed_ceramic` + `translucent_crystal`).
  */
 
 import {
@@ -105,7 +105,7 @@ function buildOakCradleStand(g, pal) {
             g.set(x, y, z, pal.brassBright(x, y, z), 'metallic_forged');
           } else {
             const col = y === 0 ? pal.standDark(x, y, z) : pal.standWood(x, y, z);
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'wood_oak');
           }
         }
       }
@@ -119,7 +119,7 @@ function buildOakCradleStand(g, pal) {
         for (let dz = -1; dz <= 1; dz += 1) {
           const z = rz + dz;
           const isEndCap = (x === 13 || x === 37) && y === 2 && dz === 0;
-          g.set(x, y, z, isEndCap ? pal.brassMain(x, y, z) : pal.standDark(x, y, z), isEndCap ? 'metallic_forged' : 'matte_voxel');
+          g.set(x, y, z, isEndCap ? pal.brassMain(x, y, z) : pal.standDark(x, y, z), isEndCap ? 'metallic_forged' : 'wood_oak');
         }
       }
     }
@@ -128,10 +128,10 @@ function buildOakCradleStand(g, pal) {
   // Grounded oak foot pads under the stretcher ends (gy = 0)
   for (const xPad of [15, 16, 17, 33, 34, 35]) {
     for (let z = 14; z <= 19; z += 1) {
-      g.set(xPad, 0, z, pal.standDark(xPad, 0, z), 'matte_voxel');
+      g.set(xPad, 0, z, pal.standDark(xPad, 0, z), 'wood_oak');
     }
     for (let z = 29; z <= 34; z += 1) {
-      g.set(xPad, 0, z, pal.standDark(xPad, 0, z), 'matte_voxel');
+      g.set(xPad, 0, z, pal.standDark(xPad, 0, z), 'wood_oak');
     }
   }
 }
@@ -182,7 +182,7 @@ function buildOakCaskSightWindowAndTap(g, pal) {
           }
           // Recessed wooden barrel head planks
           const plankSeam = (Math.abs(z - cz) % 3 === 0);
-          g.set(x, y, z, plankSeam ? pal.oakSeam(x, y, z) : pal.oakHead(x, y, z), 'matte_voxel');
+          g.set(x, y, z, plankSeam ? pal.oakSeam(x, y, z) : pal.oakHead(x, y, z), 'wood_oak');
         } else if (r >= rOuter - 1.45 || isEndChime) {
           if (isHoop && r >= rOuter - 0.55) {
             const rivet = Math.abs(Math.sin(Math.atan2(dy, dz) * 6)) > 0.94;
@@ -194,7 +194,7 @@ function buildOakCaskSightWindowAndTap(g, pal) {
             const col = isSeam
               ? pal.oakSeam(x, y, z)
               : ((staveIdx & 1) === 0 ? pal.oakLight(x, y, z) : pal.oakHoney(x, y, z));
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'wood_oak');
           }
         }
       }
@@ -207,10 +207,10 @@ function buildOakCaskSightWindowAndTap(g, pal) {
       const gx = cx + dx;
       const gz = cz + dz;
       const isCollar = Math.abs(dx) === 1 || Math.abs(dz) === 1;
-      g.set(gx, 25, gz, isCollar ? pal.brassMain(gx, 25, gz) : pal.oakSeam(gx, 25, gz), isCollar ? 'metallic_forged' : 'matte_voxel');
+      g.set(gx, 25, gz, isCollar ? pal.brassMain(gx, 25, gz) : pal.oakSeam(gx, 25, gz), isCollar ? 'metallic_forged' : 'wood_oak');
     }
   }
-  g.set(cx, 26, cz, pal.oakHead(cx, 26, cz), 'matte_voxel');
+  g.set(cx, 26, cz, pal.oakHead(cx, 26, cz), 'wood_oak');
 
   // 3. Forged-brass spigot tap protruding from lower front head (x = 40..46, gy = 9..14, cz = 24)
   // Brass mounting flange at x = 40
@@ -246,14 +246,14 @@ function buildOakCaskSightWindowAndTap(g, pal) {
   ];
   for (const fc of flowerClusters) {
     // Spring green leaves cradling the blossom umbel
-    g.set(fc.x - 1, fc.y, fc.z - 1, pal.elderLeaf(fc.x - 1, fc.y, fc.z - 1), 'matte_voxel');
-    g.set(fc.x + 1, fc.y, fc.z + 1, pal.elderLeafBright(fc.x + 1, fc.y, fc.z + 1), 'matte_voxel');
-    g.set(fc.x, fc.y, fc.z - 1, pal.elderLeafBright(fc.x, fc.y, fc.z - 1), 'matte_voxel');
+    g.set(fc.x - 1, fc.y, fc.z - 1, pal.elderLeaf(fc.x - 1, fc.y, fc.z - 1), 'foliage_herb');
+    g.set(fc.x + 1, fc.y, fc.z + 1, pal.elderLeafBright(fc.x + 1, fc.y, fc.z + 1), 'foliage_herb');
+    g.set(fc.x, fc.y, fc.z - 1, pal.elderLeafBright(fc.x, fc.y, fc.z - 1), 'foliage_herb');
     // Creamy-white elderflower umbel florets with tiny golden pollen center
-    g.set(fc.x, fc.y + 1, fc.z, pal.elderPollen(fc.x, fc.y + 1, fc.z), 'matte_voxel');
-    g.set(fc.x - 1, fc.y + 1, fc.z, pal.elderWhite(fc.x - 1, fc.y + 1, fc.z), 'matte_voxel');
-    g.set(fc.x + 1, fc.y + 1, fc.z, pal.elderWhite(fc.x + 1, fc.y + 1, fc.z), 'matte_voxel');
-    g.set(fc.x, fc.y + 1, fc.z + 1, pal.elderCream(fc.x, fc.y + 1, fc.z + 1), 'matte_voxel');
+    g.set(fc.x, fc.y + 1, fc.z, pal.elderPollen(fc.x, fc.y + 1, fc.z), 'foliage_herb');
+    g.set(fc.x - 1, fc.y + 1, fc.z, pal.elderWhite(fc.x - 1, fc.y + 1, fc.z), 'foliage_herb');
+    g.set(fc.x + 1, fc.y + 1, fc.z, pal.elderWhite(fc.x + 1, fc.y + 1, fc.z), 'foliage_herb');
+    g.set(fc.x, fc.y + 1, fc.z + 1, pal.elderCream(fc.x, fc.y + 1, fc.z + 1), 'foliage_herb');
   }
 }
 
@@ -286,7 +286,7 @@ function buildOakTastingMug(g, pal) {
             g.set(gx, y, gz, pal.mugGlaze(gx, y, gz), 'glazed_ceramic');
           } else {
             const col = y === 0 ? pal.standDark(gx, y, gz) : pal.oakHoney(gx, y, gz);
-            g.set(gx, y, gz, col, 'matte_voxel');
+            g.set(gx, y, gz, col, 'wood_oak');
           }
         } else if (y >= 2 && y <= 7) {
           // Limpid golden-emerald elderflower brew (`translucent_crystal`)
@@ -298,20 +298,20 @@ function buildOakTastingMug(g, pal) {
   }
 
   // Tiny white elderflower blossom & green leaf floating atop the brew (gy = 8)
-  g.set(mx, 8, mz, pal.elderPollen(mx, 8, mz), 'matte_voxel');
-  g.set(mx - 1, 8, mz, pal.elderWhite(mx - 1, 8, mz), 'matte_voxel');
-  g.set(mx + 1, 8, mz, pal.elderWhite(mx + 1, 8, mz), 'matte_voxel');
-  g.set(mx, 8, mz + 1, pal.elderLeafBright(mx, 8, mz + 1), 'matte_voxel');
+  g.set(mx, 8, mz, pal.elderPollen(mx, 8, mz), 'foliage_herb');
+  g.set(mx - 1, 8, mz, pal.elderWhite(mx - 1, 8, mz), 'foliage_herb');
+  g.set(mx + 1, 8, mz, pal.elderWhite(mx + 1, 8, mz), 'foliage_herb');
+  g.set(mx, 8, mz + 1, pal.elderLeafBright(mx, 8, mz + 1), 'foliage_herb');
 
   // Curved oak mug handle on the +X side (x = 56..58, gy = 2..7, mz = 24)
   for (let y = 2; y <= 7; y += 1) {
     const isTopBottom = y === 2 || y === 7;
     if (isTopBottom) {
-      g.set(56, y, mz, pal.oakLight(56, y, mz), 'matte_voxel');
-      g.set(57, y, mz, pal.oakHoney(57, y, mz), 'matte_voxel');
+      g.set(56, y, mz, pal.oakLight(56, y, mz), 'wood_oak');
+      g.set(57, y, mz, pal.oakHoney(57, y, mz), 'wood_oak');
     } else {
-      g.set(58, y, mz, pal.oakHoney(58, y, mz), 'matte_voxel');
-      g.set(58, y, mz + 1, pal.oakSeam(58, y, mz + 1), 'matte_voxel');
+      g.set(58, y, mz, pal.oakHoney(58, y, mz), 'wood_oak');
+      g.set(58, y, mz + 1, pal.oakSeam(58, y, mz + 1), 'wood_oak');
     }
   }
 }
@@ -430,7 +430,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['wood_oak', 'foliage_herb', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -131,7 +131,7 @@ function paintCairnStone(g, cx, cy, cz, rx, ry, rz, pal, seed = 0) {
         } else {
           col = pal.stoneWhite(x, y, z);
         }
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -159,7 +159,7 @@ function buildStackedWhiteStoneCairn(g, pal) {
         const col = isMoss
           ? pal.mossAlpine(x, y, z)
           : (y === 0 ? pal.screeDark(x, y, z) : (h > 0.55 ? pal.screeLight(x, y, z) : pal.screeBase(x, y, z)));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -206,7 +206,7 @@ function buildStackedWhiteStoneCairn(g, pal) {
   for (let y = 14; y <= 20; y += 1) {
     for (let dx = -3; dx <= 3; dx += 1) {
       if (Math.hypot(dx / 3.4, (y - 17) / 3.6) > 1.0) continue;
-      setSafe(g, CX + dx, y, rz, pal.stoneBright(CX + dx, y, rz), 'matte_voxel');
+      setSafe(g, CX + dx, y, rz, pal.stoneBright(CX + dx, y, rz), 'stone_ashlar');
     }
   }
   // Subtle glowing amber wayfarer compass-star blessing rune on front face
@@ -235,14 +235,14 @@ function buildStackedWhiteStoneCairn(g, pal) {
     for (let dz = -1; dz <= 1; dz += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
         if (Math.abs(dx) + Math.abs(dz) > 1) continue;
-        setSafe(g, ft.x + dx, ft.y, ft.z + dz, pal.mossAlpine(ft.x + dx, ft.y, ft.z + dz), 'matte_voxel');
+        setSafe(g, ft.x + dx, ft.y, ft.z + dz, pal.mossAlpine(ft.x + dx, ft.y, ft.z + dz), 'foliage_moss');
       }
     }
     // Sunny alpine yellow wildflower blooms perched atop stems
-    setSafe(g, ft.x, ft.y + 1, ft.z, pal.flowerYellow(ft.x, ft.y + 1, ft.z), 'matte_voxel');
-    setSafe(g, ft.x + 1, ft.y + 1, ft.z, pal.flowerGold(ft.x + 1, ft.y + 1, ft.z), 'matte_voxel');
-    setSafe(g, ft.x - 1, ft.y + 1, ft.z + 1, pal.flowerYellow(ft.x - 1, ft.y + 1, ft.z + 1), 'matte_voxel');
-    setSafe(g, ft.x, ft.y + 2, ft.z, pal.flowerBright(ft.x, ft.y + 2, ft.z), 'matte_voxel');
+    setSafe(g, ft.x, ft.y + 1, ft.z, pal.flowerYellow(ft.x, ft.y + 1, ft.z), 'foliage_herb');
+    setSafe(g, ft.x + 1, ft.y + 1, ft.z, pal.flowerGold(ft.x + 1, ft.y + 1, ft.z), 'foliage_herb');
+    setSafe(g, ft.x - 1, ft.y + 1, ft.z + 1, pal.flowerYellow(ft.x - 1, ft.y + 1, ft.z + 1), 'foliage_herb');
+    setSafe(g, ft.x, ft.y + 2, ft.z, pal.flowerBright(ft.x, ft.y + 2, ft.z), 'foliage_herb');
   }
 }
 
@@ -266,7 +266,7 @@ function buildPrayerPoleBellAndWindFlags(g, pal) {
           setSafe(g, x, y, z, y === 70 || isRing ? pal.brassBright(x, y, z) : pal.brassAged(x, y, z), 'metallic_forged');
         } else {
           const col = (dx === 0 && dz === 0) ? pal.poleBase(x, y, z) : pal.poleWeathered(x, y, z);
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'timber_oak');
         }
       }
     }
@@ -318,10 +318,10 @@ function buildPrayerPoleBellAndWindFlags(g, pal) {
       } else {
         col = hash3(x, y, z) > 0.65 ? pal.flagWhiteShade(x, y, z) : pal.flagWhite(x, y, z);
       }
-      setSafe(g, x, y, z, col, 'matte_voxel');
+      setSafe(g, x, y, z, col, 'cloth_linen');
       // 2-voxel thickness along inner half for crisp visibility at LOD1
       if (s <= 18) {
-        setSafe(g, x, y, z + 1, col, 'matte_voxel');
+        setSafe(g, x, y, z + 1, col, 'cloth_linen');
       }
     }
   }
@@ -337,9 +337,9 @@ function buildPrayerPoleBellAndWindFlags(g, pal) {
     for (let y = botY; y <= topY; y += 1) {
       const z = CZ + waveZ;
       const col = ((s >> 2) & 1) === 0 ? pal.flagWhite(x, y, z) : pal.flagBlueFade(x, y, z);
-      setSafe(g, x, y, z, col, 'matte_voxel');
+      setSafe(g, x, y, z, col, 'cloth_linen');
       if (s <= 12) {
-        setSafe(g, x, y, z - 1, col, 'matte_voxel');
+        setSafe(g, x, y, z - 1, col, 'cloth_linen');
       }
     }
   }
@@ -459,7 +459,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['foliage_herb', 'foliage_moss', 'stone_ashlar', 'metallic_forged', 'emissive_rune', 'timber_oak', 'cloth_linen']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -32,19 +32,19 @@ function hash3(x, y, z) {
 export function buildVisual(ctx = {}) {
   const grid = _w7CraftPaint(new VoxelCraftGrid(34, 10, 26, {
     voxelSizeMeters: VOXEL_SIZE_M,
-    materialKeys: ['matte_voxel', 'plaster', 'brass', 'timber'],
+    materialKeys: ['leather_dark', 'plaster', 'brass', 'timber'],
   }));
 
   // Bottom and top rigid dark-leather hardwood covers (y = 0..1 and y = 8..9)
-  grid.box(0, 0, 0, 33, 1, 25, 0x4a291a, 'matte_voxel');
-  grid.box(0, 8, 0, 33, 9, 25, 0x5c3421, 'matte_voxel');
+  grid.box(0, 0, 0, 33, 1, 25, 0x4a291a, 'leather_dark');
+  grid.box(0, 8, 0, 33, 9, 25, 0x5c3421, 'leather_dark');
   // Thick cream parchment page block (inset on 3 sides, y = 2..7)
   for (let y = 2; y <= 7; y++) {
     const pageCol = (y & 1) ? 0xebe0c4 : 0xdccfa9;
     grid.box(2, y, 1, 31, y, 24, pageCol, 'plaster');
   }
   // Ribbed rigid spine along x = 0..2
-  grid.box(0, 0, 0, 2, 9, 25, 0x3d2115, 'matte_voxel');
+  grid.box(0, 0, 0, 2, 9, 25, 0x3d2115, 'leather_dark');
   for (const rz of [4, 9, 15, 20]) {
     grid.box(0, 1, rz, 1, 8, rz + 1, 0x73442a, 'timber');
   }
@@ -91,7 +91,7 @@ function _w7CraftPaint(g, defaultPreset = 'silk') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === 'matte' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

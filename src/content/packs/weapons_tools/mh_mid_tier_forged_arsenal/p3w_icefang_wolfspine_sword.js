@@ -84,7 +84,7 @@ const PAL = Object.freeze({
   iceGlowBright: 0xb8f3ff,
 });
 
-function setSafe(g, x, y, z, col, mat = 'matte') {
+function setSafe(g, x, y, z, col, mat = 'bone_antler') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
@@ -92,7 +92,7 @@ function setSafe(g, x, y, z, col, mat = 'matte') {
   g.set(ix, iy, iz, col, mat);
 }
 
-function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
+function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'bone_antler') {
   const ax = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
   const bx = Math.min(DIM_X - 1, Math.max(Math.round(x0), Math.round(x1)));
   const ay = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
@@ -143,7 +143,7 @@ function buildPommelGripAndWolfFurRuff(g) {
             setSafe(g, CX + dx, y, CZ + dz, PAL.frostSteelBright, 'forged_metal');
           } else {
             const col = wrap === 2 ? PAL.leatherWrap : (wrap === 1 ? PAL.leatherMid : PAL.leatherDeep);
-            setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+            setSafe(g, CX + dx, y, CZ + dz, col, 'leather_dark');
           }
         }
       }
@@ -165,7 +165,7 @@ function buildPommelGripAndWolfFurRuff(g) {
         const col = tip
           ? ((y + dx + dz) % 2 === 0 ? PAL.furLight : PAL.furSilver)
           : ((dx + y) % 3 === 0 ? PAL.furDeep : PAL.furSilver);
-        setSafe(g, CX + dx, y, CZ + dz, col, 'matte');
+        setSafe(g, CX + dx, y, CZ + dz, col, 'hide_fur');
       }
     }
   }
@@ -205,7 +205,7 @@ function buildIcefangCrossguard(g) {
             setSafe(g, fx, fy + dy, CZ + dz, col, 'forged_metal');
           } else {
             const col = dy > 0 ? PAL.boneIvory : (dz < 0 ? PAL.bonePale : PAL.boneShadow);
-            setSafe(g, fx, fy + dy, CZ + dz, col, 'matte');
+            setSafe(g, fx, fy + dy, CZ + dz, col, 'bone_antler');
           }
         }
       }
@@ -299,7 +299,7 @@ function buildWolfspineAndSerratedFrostBlade(g) {
             const col = x === boneX0 || Math.abs(dz) === boneHalfZ
               ? PAL.boneIvory
               : (isJointGap ? PAL.boneShadow : PAL.bonePale);
-            setSafe(g, x, y, CZ + dz, col, 'matte');
+            setSafe(g, x, y, CZ + dz, col, 'bone_antler');
           }
         }
       }
@@ -316,7 +316,7 @@ function buildWolfspineAndSerratedFrostBlade(g) {
           y,
           CZ + 1,
           vertPhase === 7 ? PAL.boneIvory : PAL.bonePale,
-          'matte',
+          'bone_antler',
         );
       }
     }
@@ -378,7 +378,7 @@ function _w7CraftPaint(g, defaultPreset = 'metal') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';

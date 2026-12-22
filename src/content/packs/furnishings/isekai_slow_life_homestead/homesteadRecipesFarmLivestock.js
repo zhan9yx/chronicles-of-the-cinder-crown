@@ -1005,6 +1005,46 @@ export function buildNetDryingRackRecipe() {
 /**
  * 18. c6_home_live_fish_tub — 活水养鱼桶 (furnishing, storage_chest, 2x1, 22x18x14)
  */
+export const LIVE_FISH_TUB_FLUID_CONTAINERS = Object.freeze([
+  Object.freeze({
+    id: 'c6_home_live_fish_tub_vessel',
+    kind: 'live_fish_tub',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 240,
+    floorY: 0.173,
+    rimY: 0.816,
+    innerBoundsM: Object.freeze({
+      min: Object.freeze([-0.432, 0.173, -0.351]),
+      max: Object.freeze([0.432, 0.816, 0.351]),
+    }),
+    fillPort: Object.freeze({
+      localPos: Object.freeze([0, 0.816, 0]),
+      normal: Object.freeze([0, 1, 0]),
+      radiusM: 0.298,
+    }),
+    drainPort: Object.freeze({
+      localPos: Object.freeze([0.0, 0.24, 0.351]),
+      normal: Object.freeze([0, 0, 1]),
+      radiusM: 0.04,
+    }),
+    allowedKinds: Object.freeze(['water']),
+    runtimeFaunaNotes: Object.freeze(['golden_river_carp', 'silver_stream_dace']),
+  }),
+]);
+
+export const LIVE_FISH_TUB_FLUID_SOURCES = Object.freeze([
+  Object.freeze({
+    id: 'c6_home_live_fish_tub_bamboo_spout',
+    kind: 'spring_water_spout',
+    fluidKind: 'water',
+    localPos: Object.freeze([0.21, 0.88, 0.0]),
+    normal: Object.freeze([-0.3, -1.0, 0.0]),
+    radiusM: 0.055,
+    rateLitersPerSec: 0.6,
+  }),
+]);
+
 export function buildLiveFishTubRecipe() {
   const c = createHomesteadBoxCollector(22, 18, 14);
   const timberSkid = 0x4d3320;
@@ -1012,9 +1052,6 @@ export function buildLiveFishTubRecipe() {
   const wroughtIron = 0x363b42;
   const filterStone = 0x667078;
   const bambooPipe = 0x87a84c;
-  const waterDeep = 0x266c82;
-  const waterClear = 0x62bfd4;
-  const carpOrange = 0xeb6e24;
   const carpSilver = 0xdbe6ed;
   const brass = 0xd6a648;
 
@@ -1026,20 +1063,16 @@ export function buildLiveFishTubRecipe() {
   c.addBox(5, 8, 2, 15, 9, 12, wroughtIron, METAL, 'tub_upper_iron_hoop');
   c.addBox(9, 3, 12, 11, 5, 13, brass, METAL, 'brass_drain_cock');
 
-  // Fresh oxygenated water layers & two swimming river carp (orange-gold & silver)
-  c.addBox(6, 7, 3, 14, 9, 11, waterDeep, WOOD, 'livewell_water_deep');
-  c.addBox(6, 9, 3, 14, 10, 11, waterClear, WOOD, 'livewell_water_surface');
-  c.addBox(7, 9, 5, 10, 11, 7, carpOrange, WOOD, 'golden_river_carp');
-  c.addBox(11, 9, 8, 13, 11, 10, carpSilver, WOOD, 'silver_stream_dace');
-
-  // East-side grounded mossy filter-stone column & bamboo trickle-flume aerating the tub
+  // Skill 21 section 5.2: static water layers, spring jet, and baked swimming carp removed (dry empty tub shell + fluidContainers/fluidSources metadata).
+  // East-side grounded mossy filter-stone column & bamboo aeration flume
   c.addBox(16, 0, 4, 21, 14, 10, filterStone, WOOD, 'stone_filter_pillar');
   c.addBox(13, 14, 6, 20, 16, 8, bambooPipe, WOOD, 'bamboo_aeration_flume');
-  c.addBox(13, 10, 6, 14, 14, 8, waterClear, WOOD, 'trickling_spring_jet');
 
   // Long-handled landing dip-net resting across tub rim
   c.addBox(2, 11, 8, 16, 12, 9, timberSkid, WOOD, 'dip_net_wood_handle');
   c.addBox(2, 11, 5, 6, 13, 9, carpSilver, WOOD, 'dip_net_mesh_hoop');
+  c.fluidContainers = LIVE_FISH_TUB_FLUID_CONTAINERS;
+  c.fluidSources = LIVE_FISH_TUB_FLUID_SOURCES;
 
   return c;
 }

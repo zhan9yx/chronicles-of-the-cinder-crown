@@ -144,7 +144,7 @@ function buildPetrifiedRootPlinth(g, pal) {
             : h > 0.75
               ? pal.petriMineral
               : pal.petriWood;
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'timber_petrified');
       }
     }
   }
@@ -175,7 +175,7 @@ function buildPetrifiedRootPlinth(g, pal) {
         for (let dz = -thick; dz <= thick; dz += 1) {
           if (Math.abs(dx) === 1 && Math.abs(dz) === 1) continue;
           const pRoot = (dx === 0 && dz === 0) ? pal.petriFossil : pal.petriBark;
-          setSafe(g, rx + dx, ry, rz + dz, pRoot(rx + dx, ry, rz + dz), 'matte_voxel');
+          setSafe(g, rx + dx, ry, rz + dz, pRoot(rx + dx, ry, rz + dz), 'timber_petrified');
         }
       }
     }
@@ -191,10 +191,10 @@ function buildPetrifiedRootPlinth(g, pal) {
       clearSafe(g, x, 10, z);
       const h = hash3(x, 10, z);
       const pVel = h > 0.65 ? pal.emeraldBright : (h < 0.25 ? pal.emeraldDeep : pal.emeraldVelvet);
-      setSafe(g, x, 9, z, pal.emeraldDeep(x, 9, z), 'matte_voxel');
-      setSafe(g, x, 10, z, pVel(x, 10, z), 'matte_voxel');
+      setSafe(g, x, 9, z, pal.emeraldDeep(x, 9, z), 'cloth_velvet');
+      setSafe(g, x, 10, z, pVel(x, 10, z), 'cloth_velvet');
       if (od <= 9.2) {
-        setSafe(g, x, 11, z, pVel(x, 11, z), 'matte_voxel');
+        setSafe(g, x, 11, z, pVel(x, 11, z), 'cloth_velvet');
       }
     }
   }
@@ -213,7 +213,7 @@ function buildPetrifiedRootPlinth(g, pal) {
           : isDateStroke
             ? pal.petriDark
             : pal.brassBright;
-      const mat = isDateStroke ? 'matte_voxel' : 'metallic_forged';
+      const mat = isDateStroke ? 'timber_petrified' : 'metallic_forged';
       setSafe(g, x, y, CZ + 15, p(x, y, CZ + 15), mat);
     }
   }
@@ -222,7 +222,7 @@ function buildPetrifiedRootPlinth(g, pal) {
     for (let y = 2; y <= 4; y += 1) {
       const isCenter = dx === 4 && y === 3;
       const pWax = isCenter ? pal.waxBright : pal.waxVermilion;
-      setSafe(g, CX + dx, y, CZ + 16, pWax(CX + dx, y, CZ + 16), 'matte_voxel');
+      setSafe(g, CX + dx, y, CZ + 16, pWax(CX + dx, y, CZ + 16), 'wax_seal');
     }
   }
 
@@ -491,7 +491,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 28000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['timber_petrified', 'translucent_crystal', 'metallic_forged', 'emissive_glow', 'cloth_velvet', 'wax_seal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,
