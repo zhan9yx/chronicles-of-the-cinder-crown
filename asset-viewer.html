@@ -672,17 +672,49 @@
         </nav>
 
         <div class="lg-topbar-capsule lg-glass lg-topbar-right">
-          <button id="btn-prev" class="lg-pill-btn lg-pill-btn--icon lg-topbar-nav-arrows" type="button" title="上一项" aria-label="上一项">
+          <button id="btn-prev" class="lg-pill-btn lg-pill-btn--icon lg-topbar-nav-arrows" type="button" title="上一个模型 (↑ / ← / K)" aria-label="上一个模型">
             <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M9.8 3.5L5.2 8l4.6 4.5" />
             </svg>
           </button>
           <span id="dock-asset-title" class="lg-dock-title-chip">选择展品预览</span>
-          <button id="btn-next" class="lg-pill-btn lg-pill-btn--icon lg-topbar-nav-arrows" type="button" title="下一项" aria-label="下一项">
+          <button id="btn-next" class="lg-pill-btn lg-pill-btn--icon lg-topbar-nav-arrows" type="button" title="下一个模型 (↓ / → / J)" aria-label="下一个模型">
             <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M6.2 3.5L10.8 8l-4.6 4.5" />
             </svg>
           </button>
+          <button id="btn-topbar-random" class="lg-pill-btn lg-pill-btn--random lg-topbar-nav-arrows" type="button" title="随机切换模型 (R)" aria-label="随机切换模型">
+            <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.2 4.5h2.4l5.8 7h3.4M11.6 9.3l2.2 2.2-2.2 2.2M2.2 11.5h2.4l1.9-2.3M9.1 6.2l1.3-1.7h3.4M11.6 2.3l2.2 2.2-2.2 2.2" />
+            </svg>
+            <span>随机</span>
+          </button>
+          <button
+            id="btn-shortcuts-help"
+            class="lg-pill-btn lg-pill-btn--icon lg-shortcuts-trigger"
+            type="button"
+            popovertarget="shortcuts-hint-popover"
+            popovertargetaction="toggle"
+            aria-label="查看键盘快捷键"
+            aria-controls="shortcuts-hint-popover"
+            aria-expanded="false"
+            title="键盘快捷键 (?)"
+          >?</button>
+          <div id="shortcuts-hint-popover" class="lg-shortcuts-popover lg-glass-strong" popover="auto" role="dialog" aria-label="键盘快捷键说明">
+            <div class="lg-shortcuts-head">
+              <span class="lg-shortcuts-title">快捷键导航</span>
+              <span class="lg-shortcuts-badge">←/→ 切换 / R 随机</span>
+            </div>
+            <dl class="lg-shortcuts-list">
+              <div class="lg-shortcut-row"><dt><kbd>↑</kbd><kbd>←</kbd><kbd>K</kbd></dt><dd>上一个模型</dd></div>
+              <div class="lg-shortcut-row"><dt><kbd>↓</kbd><kbd>→</kbd><kbd>J</kbd></dt><dd>下一个模型</dd></div>
+              <div class="lg-shortcut-row"><dt><kbd>R</kbd></dt><dd>随机切换模型</dd></div>
+              <div class="lg-shortcut-row"><dt><kbd>0</kbd><kbd>C</kbd></dt><dd>复位镜头</dd></div>
+              <div class="lg-shortcut-row"><dt><kbd>[</kbd><kbd>]</kbd></dt><dd>切换动作或模型</dd></div>
+              <div class="lg-shortcut-row"><dt><kbd>Space</kbd></dt><dd>暂停或播放动作</dd></div>
+              <div class="lg-shortcut-row"><dt><kbd>?</kbd></dt><dd>显示或隐藏说明</dd></div>
+            </dl>
+          </div>
           <span class="lg-sep" aria-hidden="true"></span>
           <button
             id="btn-toggle-details"
@@ -713,6 +745,29 @@
               <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
             </svg>
           </button>
+        </div>
+        <div id="mobile-drawer-tools" class="lg-mobile-drawer-tools" aria-label="移动端目录筛选">
+          <label class="lg-mobile-search-shell">
+            <svg class="lg-icon lg-search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.5" />
+              <path d="M10.5 10.5L13.8 13.8" />
+            </svg>
+            <input
+              id="mobile-search-input"
+              class="lg-mobile-search-input"
+              type="search"
+              placeholder="搜索展品..."
+              aria-label="移动端搜索展品"
+            />
+          </label>
+          <div id="mobile-category-bar" class="lg-mobile-cat-grid" role="group" aria-label="移动端展品分类">
+            <button class="lg-cat-pill active" type="button" data-mobile-category="all" aria-pressed="true">全部</button>
+            <button class="lg-cat-pill" type="button" data-mobile-category="buildings" aria-pressed="false">建筑与主城</button>
+            <button class="lg-cat-pill" type="button" data-mobile-category="characters" aria-pressed="false">角色与生物</button>
+            <button class="lg-cat-pill" type="button" data-mobile-category="props" aria-pressed="false">家具与道具</button>
+            <button class="lg-cat-pill" type="button" data-mobile-category="gear" aria-pressed="false">武器与装备</button>
+            <button class="lg-cat-pill" type="button" data-mobile-category="nature" aria-pressed="false">自然与奇观</button>
+          </div>
         </div>
         <div id="standard-filter-note" class="list-header" hidden>
           <span>仅显示最新标准素材</span>
@@ -819,8 +874,48 @@
         </div>
       </div>
 
+      <!-- Mobile Compact Floating Bottom Navigation Pill (hidden on desktop) -->
+      <nav id="mobile-nav-pill" class="lg-mobile-nav-pill lg-glass" aria-label="移动端展品切换与控制">
+        <button id="btn-mobile-prev" class="lg-mobile-nav-btn" type="button" aria-label="上一个模型">
+          <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.8 3.5L5.2 8l4.6 4.5" />
+          </svg>
+          <span>上一个</span>
+        </button>
+        <button id="btn-mobile-random" class="lg-mobile-nav-btn" type="button" aria-label="随机切换模型">
+          <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.2 4.5h2.4l5.8 7h3.4M11.6 9.3l2.2 2.2-2.2 2.2M2.2 11.5h2.4l1.9-2.3M9.1 6.2l1.3-1.7h3.4M11.6 2.3l2.2 2.2-2.2 2.2" />
+          </svg>
+          <span>随机</span>
+        </button>
+        <button id="btn-mobile-next" class="lg-mobile-nav-btn" type="button" aria-label="下一个模型">
+          <span>下一个</span>
+          <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6.2 3.5L10.8 8l-4.6 4.5" />
+          </svg>
+        </button>
+        <span class="lg-sep" aria-hidden="true"></span>
+        <button
+          id="btn-mobile-controls"
+          class="lg-mobile-nav-btn lg-mobile-nav-btn--controls"
+          type="button"
+          aria-label="展开控制面板"
+          aria-controls="gallery-control-sheet"
+          aria-expanded="false"
+        >
+          <svg class="lg-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />
+            <circle cx="5.5" cy="4.5" r="1.4" fill="currentColor" />
+            <circle cx="10.5" cy="8" r="1.4" fill="currentColor" />
+            <circle cx="6.5" cy="11.5" r="1.4" fill="currentColor" />
+          </svg>
+          <span>控制</span>
+        </button>
+      </nav>
+
       <!-- Single Collapsible Advanced Settings Glass Popover -->
       <section id="gallery-control-sheet" popover="auto" aria-label="高级设置与展品参数" aria-hidden="true">
+        <div class="lg-sheet-grabber" aria-hidden="true"></div>
         <div class="sheet-head">
           <div class="sheet-tabs" role="tablist" aria-label="设置面板切换">
             <button class="sheet-tab-btn is-active" type="button" role="tab" aria-selected="true" data-sheet-tab="controls">高级设置</button>
@@ -836,6 +931,31 @@
 
         <div class="sheet-body">
           <div class="sheet-panel" data-sheet-panel="controls">
+            <div class="sheet-section lg-mobile-only-section">
+              <p class="sheet-section-title">快捷操作</p>
+              <div class="lg-mobile-quick-actions">
+                <button id="btn-mobile-sheet-reset" class="btn" type="button">复位镜头</button>
+                <button id="btn-mobile-sheet-annotate" class="btn" type="button">
+                  <span>写批注</span>
+                  <span id="mobile-sheet-annotate-count" class="lg-ann-pill-count" hidden>0</span>
+                </button>
+                <button id="btn-mobile-sheet-ledger" class="btn" type="button">批注本</button>
+              </div>
+            </div>
+
+            <div id="mobile-style-variant-section" class="sheet-section lg-mobile-only-section" hidden>
+              <p class="sheet-section-title">建筑风格切换</p>
+              <div class="segmented-row" role="group" aria-label="移动端建筑风格切换">
+                <button id="btn-mobile-style-v1" class="btn active" type="button" aria-pressed="true">主风格</button>
+                <button id="btn-mobile-style-v2" class="btn" type="button" aria-pressed="false">风格变体</button>
+              </div>
+            </div>
+
+            <div id="mobile-expression-section" class="sheet-section lg-mobile-only-section" hidden>
+              <p class="sheet-section-title">角色神态</p>
+              <div id="mobile-expression-chips" class="sheet-links-grid" role="group" aria-label="移动端角色神态切换"></div>
+            </div>
+
             <div class="sheet-section">
               <div class="lg-summary-strip">
                 <span id="total-summary">读取目录中...</span>
@@ -844,7 +964,7 @@
             </div>
 
             <div class="sheet-section">
-              <p class="sheet-section-title">视角、剖切与动作</p>
+              <p id="preview-controls-title" class="sheet-section-title">动作与预览控制</p>
               <div id="preview-controls" role="toolbar" aria-label="模型专属预览控制" hidden></div>
             </div>
 

@@ -58,6 +58,12 @@ import {
   mapNeutralAnnotationTarget,
 } from './showcase/NeutralAssetSource.js';
 import {
+  ShowcaseUxPolishController,
+  isArchitecturalBuildingAsset,
+  isCreatureOrCharacterAsset,
+  pickRandomIndex,
+} from './showcase/ShowcaseUxPolish.js';
+import {
   BOTTOM_LIGHT_PRESET_OPTIONS,
   SHOWCASE_TOP_CATEGORIES,
   SHOWCASE_TOP_CATEGORY_IDS,
@@ -2386,11 +2392,7 @@ export class AssetMuseumViewer {
 
     document.getElementById('btn-prev')?.addEventListener('click', () => this._stepSelection(-1));
     document.getElementById('btn-next')?.addEventListener('click', () => this._stepSelection(1));
-    document.getElementById('btn-random')?.addEventListener('click', () => {
-      if (this.filteredEntries.length === 0) return;
-      const rnd = Math.floor(Math.random() * this.filteredEntries.length);
-      this._selectFilteredIndex(rnd);
-    });
+    document.getElementById('btn-random')?.addEventListener('click', () => this.selectRandomAsset());
 
     document.querySelectorAll('#light-preset-group [data-light-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2439,14 +2441,7 @@ export class AssetMuseumViewer {
       });
     }
 
-    const resetCamera = () => {
-      this.elevation = null;
-      this.yaw = this.defaultView.yaw;
-      this.pitch = this.defaultView.pitch;
-      this.distance = this.defaultView.distance;
-      this.target.copy(this.defaultView.target);
-      this.requestRender?.();
-    };
+    const resetCamera = () => this.resetCameraView();
     document.getElementById('btn-reset')?.addEventListener('click', resetCamera);
     document.getElementById('btn-dock-reset')?.addEventListener('click', resetCamera);
     this._syncGlassToneForPreset(STUDIO_LIGHT_PRESETS[this.lightPresetIdx]?.id || 'daylight_workshop');
@@ -2461,18 +2456,7 @@ export class AssetMuseumViewer {
       },
     }).mount();
 
-    window.addEventListener('keydown', (e) => {
-      const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-      if (document.querySelector('dialog[open]')) return;
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        this._stepSelection(-1);
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        this._stepSelection(1);
-      }
-    });
+    this.uxPolish = new ShowcaseUxPolishController(this).mount();
   }
 
   _syncCraftFilterUi() {
@@ -3293,6 +3277,12 @@ export class AssetMuseumViewer {
       } else if (!initialVisualRendered && this._requestedAssetId) {
         const earlyMatch = this._entryById.get(this._requestedAssetId);
         if (earlyMatch) {
+          this._applyFilter(false);
+          const earlyIdx = this.filteredEntries.findIndex((x) => x.entry.id === this._requestedAssetId);
+          if (earlyIdx >= 0) {
+            this.currentIndex = earlyIdx;
+            this._highlightRow(earlyIdx);
+          }
           this._renderEntry(earlyMatch);
           initialVisualRendered = true;
         }
@@ -3320,11 +3310,18 @@ export class AssetMuseumViewer {
         await this._probePackCraftTiers();
       }
       this._applyFilter(true);
-      if (this._requestedAssetId) {
+      const userNavigatedDuringLoad =
+        initialVisualRendered &&
+        this.currentItem?.entry?.id &&
+        this._requestedAssetId &&
+        this.currentItem.entry.id !== this._requestedAssetId;
+      if (this._requestedAssetId && !userNavigatedDuringLoad) {
         const matchIdx = this.filteredEntries.findIndex((x) => x.entry.id === this._requestedAssetId);
         if (matchIdx >= 0) {
-          this._selectFilteredIndex(matchIdx);
-        } else {
+          this.currentIndex = matchIdx;
+          this._highlightRow(matchIdx);
+          if (!initialVisualRendered) this._selectFilteredIndex(matchIdx);
+        } else if (!initialVisualRendered) {
           const match = this._entryById.get(this._requestedAssetId);
           if (match) this._renderEntry(match);
         }
@@ -3452,6 +3449,24 @@ export class AssetMuseumViewer {
     const base = this.currentIndex < 0 ? 0 : this.currentIndex;
     const next = (base + delta + this.filteredEntries.length) % this.filteredEntries.length;
     this._selectFilteredIndex(next);
+  }
+
+  selectRandomAsset() {
+    if (this.filteredEntries.length === 0) return null;
+    const nextIdx = pickRandomIndex(this.filteredEntries.length, this.currentIndex);
+    if (nextIdx < 0) return null;
+    return this._selectFilteredIndex(nextIdx);
+  }
+
+  resetCameraView() {
+    this.elevation = null;
+    if (this.defaultView) {
+      this.yaw = this.defaultView.yaw;
+      this.pitch = this.defaultView.pitch;
+      this.distance = this.defaultView.distance;
+      this.target?.copy?.(this.defaultView.target);
+    }
+    this.requestRender?.();
   }
 
   _selectFilteredIndex(idx) {
@@ -3818,11 +3833,10 @@ export class AssetMuseumViewer {
       converted.group.position.x -= center.x;
       converted.group.position.z -= center.z;
       handle = this.activeBuiltHandle;
-      building = entry.buildingMeta || handle?.buildingMeta || handle?.interiorMeta ||
-        entry.category === 'building' || entry.category === 'complex' || handle?.isSubmergedFoundation ||
-        handle?.groundOffsetY != null;
-      converted.group.position.y = building ? (handle?.groundOffsetY ?? 0) : -box.min.y;
-      if (building) size.y = Math.max(0.1, box.max.y + converted.group.position.y);
+      building = isArchitecturalBuildingAsset({ entry, handle, item });
+      const useExplicitGround = building || handle?.groundOffsetY != null;
+      converted.group.position.y = useExplicitGround ? (handle?.groundOffsetY ?? 0) : -box.min.y;
+      if (useExplicitGround) size.y = Math.max(0.1, box.max.y + converted.group.position.y);
       minY = box.min.y;
       if (!buildError) {
         attachThermal?.(converted, entry.id, undefined, { entry });
@@ -4455,7 +4469,11 @@ export class AssetMuseumViewer {
     const stage = this.activeConverted?.stage;
     const hasKineticBinding = Boolean(this.activeConverted?.binding || stage);
 
-    if (building) {
+    const allowBuildingViews =
+      Boolean(building) &&
+      !isCreatureOrCharacterAsset({ entry: this.currentItem?.entry, handle, item: this.currentItem });
+
+    if (allowBuildingViews) {
       const lower = minY < -0.3 ? [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.01)] : [];
       const clip = (height) => {
         this.waterDepth = null;
@@ -4925,6 +4943,7 @@ export class AssetMuseumViewer {
       this._onVisibilityChange = null;
     }
     this._clearActiveVisual(true);
+    this.uxPolish?.dispose?.();
     this.stageActionBar?.dispose?.();
     this.showcaseExperience?.dispose?.();
     this.activeMotionPlan = null;
