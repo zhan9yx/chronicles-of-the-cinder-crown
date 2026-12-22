@@ -64,6 +64,43 @@ const localNominal = (x, y, z) =>
     r4((z - CZ) * VOXEL_SIZE),
   ]);
 
+// Deterministic integer hash & smoothstep FBM helpers (anti-checkerboard)
+function hash2i(x, z, seed = 0) {
+  let h = (x * 374761393 + z * 668265263 + seed * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function hash3i(x, y, z, seed = 0) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647 + seed * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function smooth(t) {
+  return t * t * (3 - 2 * t);
+}
+
+function noise2(x, z, seed = 0) {
+  const xi = Math.floor(x);
+  const zi = Math.floor(z);
+  const xf = smooth(x - xi);
+  const zf = smooth(z - zi);
+  const a = hash2i(xi, zi, seed);
+  const b = hash2i(xi + 1, zi, seed);
+  const c = hash2i(xi, zi + 1, seed);
+  const d = hash2i(xi + 1, zi + 1, seed);
+  return a + (b - a) * xf + (c - a) * zf + (a - b - c + d) * xf * zf;
+}
+
+function fbm2(x, z, seed = 0) {
+  return (
+    noise2(x, z, seed) * 0.55 +
+    noise2(x * 2.05 + 5.1, z * 2.05 - 7.3, seed + 19) * 0.30 +
+    noise2(x * 4.13 - 4.7, z * 4.13 + 3.9, seed + 47) * 0.15
+  );
+}
+
 // Clean dry recessed cavities (100% open air above pool floor & inside inner benches)
 const UPPER_POOL_CAVITY = Object.freeze({
   id: 'alpine_travertine_upper_thermal_pool',
@@ -78,7 +115,6 @@ const UPPER_POOL_CAVITY = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 45, y0: UP_FLOOR_V + 3, z0: 44, x1: 75, y1: UP_RIM_V, z1: 72 }),
   min: localNominal(45, UP_FLOOR_V + 3, 44),
   max: localNominal(75, UP_RIM_V, 72),
-  liveShaderWater: true,
 });
 
 const LOWER_POOL_CAVITY = Object.freeze({
@@ -94,19 +130,115 @@ const LOWER_POOL_CAVITY = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 76, y0: LOW_FLOOR_V + 2, z0: 80, x1: 100, y1: LOW_RIM_V, z1: 100 }),
   min: localNominal(76, LOW_FLOOR_V + 2, 80),
   max: localNominal(100, LOW_RIM_V, 100),
-  liveShaderWater: true,
 });
 
-const WATER_BASIN = Object.freeze({
-  id: 'snow_rimmed_travertine_hotspring_basin',
-  kind: 'geothermal_travertine_pool',
-  floorY: r4(UP_FLOOR_V * VOXEL_SIZE),
-  rimY: r4(UP_RIM_V * VOXEL_SIZE),
-  waterY: r4(UP_WATER_V * VOXEL_SIZE),
-  freeboard: r4((UP_RIM_V - UP_WATER_V) * VOXEL_SIZE),
-  outlet: localNominal(106, LOW_RIM_V, 104),
-  cavities: Object.freeze([UPPER_POOL_CAVITY, LOWER_POOL_CAVITY]),
-  liveShaderWater: true,
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'alpine_travertine_upper_thermal_pool',
+    closedShell: true,
+    initialMass: 0,
+    boundsLocal: Object.freeze({
+      min: localNominal(45, UP_FLOOR_V + 3, 44),
+      max: localNominal(75, UP_RIM_V, 72),
+    }),
+    maxDepthM: r4((UP_RIM_V - (UP_FLOOR_V + 3)) * VOXEL_SIZE),
+  }),
+  Object.freeze({
+    id: 'alpine_travertine_lower_overflow_pool',
+    closedShell: true,
+    initialMass: 0,
+    boundsLocal: Object.freeze({
+      min: localNominal(76, LOW_FLOOR_V + 2, 80),
+      max: localNominal(100, LOW_RIM_V, 100),
+    }),
+    maxDepthM: r4((LOW_RIM_V - (LOW_FLOOR_V + 2)) * VOXEL_SIZE),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "alpine_hotspring_spill_source",
+    kind: "cascade",
+    fluidKind: "water",
+    targetContainerId: "alpine_travertine_upper_thermal_pool",
+    position: Object.freeze([0.4, 1.3, 0.45]),
+    normal: Object.freeze([0.3365, -0.8623, 0.3785]),
+    thicknessM: 0.65,
+    aeratedCore: true,
+    flowVelocityMps: 0.951,
+    causticDepthAbsorption: 0.3667,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: Object.freeze([-0.5, 1.325, -0.45]), radiusM: 0.72 }),
+      Object.freeze({ position: Object.freeze([0.9, 0.75, 1.15]), radiusM: 0.64 }),
+    ]),
+  }),
+]);
+
+export const atmosphereProfile = Object.freeze({
+  id: 'alpine_hotspring_calm_steam',
+  mood: 'everyday_calm',
+  ambientTintHex: 0xecf3f5,
+  fogHex: 0xd0dee3,
+  fogDensity: 0.0052,
+  particleHint: 'rising_thermal_steam',
+  windStrength: 0.16,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'water_draw_hotspring',
+    kind: 'water_draw',
+    portId: 'water',
+    label: 'Draw warm mineral water from the travertine thermal pool',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: 0.9, y: 0, z: 2.35 }),
+      yaw: Math.PI,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: 0.9, y: 0.85, z: 1.55 }),
+      yaw: Math.PI,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: 0.9, y: 0, z: 2.65 }),
+      yaw: Math.PI,
+    }),
+  }),
+  Object.freeze({
+    id: 'inspect_sulfur_vents',
+    kind: 'inspect',
+    portId: 'inspect',
+    label: 'Inspect sulfur-and-silica crust geothermal vents',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: -2.05, y: 0, z: -0.65 }),
+      yaw: -Math.PI * 0.25,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: -1.55, y: 1.45, z: -1.45 }),
+      yaw: -Math.PI * 0.25,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: -2.35, y: 0, z: -0.45 }),
+      yaw: -Math.PI * 0.25,
+    }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'water',
+      kind: 'water',
+      socket: 'water_draw_hotspring',
+      at: Object.freeze([0.9, 0.85, 1.55]),
+    }),
+    Object.freeze({
+      id: 'inspect',
+      kind: 'clue',
+      socket: 'inspect_sulfur_vents',
+      at: Object.freeze([-1.55, 1.45, -1.45]),
+    }),
+  ]),
 });
 
 export const interiorMeta = Object.freeze({
@@ -154,7 +286,8 @@ export const spec = Object.freeze({
   footprintD: r3(126 * VOXEL_SIZE),
   totalHeightM: r3(70 * VOXEL_SIZE),
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
+  fluidContainers,
+  fluidSources,
   tags: Object.freeze(['biome_wonder', 'alpine', 'snow', 'hotspring', 'travertine', 'water_feature']),
 });
 
@@ -207,7 +340,7 @@ function buildVolcanicBoulder(g, cx, baseY, cz, rx, ry, rz, P, withSnow = true) 
         if (d2 <= 1.04) {
           const col = dy < 3
             ? P.basaltDeep
-            : (Math.floor(dx / 3) + Math.floor(dy / 3)) % 2 === 0
+            : hash3i(cx + dx, baseY + dy, cz + dz, 101) > 0.5
               ? P.basaltDark
               : P.basaltMid;
           g.set(cx + dx, baseY + dy, cz + dz, col, 1);
@@ -235,7 +368,7 @@ function buildVolcanicBoulder(g, cx, baseY, cz, rx, ry, rz, P, withSnow = true) 
 
 function buildIcicleRow(g, x0, x1, yTop, z, P) {
   for (let x = x0; x <= x1; x += 3) {
-    const len = 4 + ((x * 5 + z) % 5);
+    const len = 4 + Math.floor(hash2i(x, z, 211) * 5);
     for (let dy = 0; dy < len; dy += 1) {
       const col = dy === len - 1 ? P.iceTip : dy === 0 ? P.snowShadow : P.icePale;
       g.set(x, yTop - dy, z, col, 1);
@@ -314,12 +447,12 @@ export function build(options = {}) {
           if (y <= UP_FLOOR_V) {
             col = P.travWetBed;
           } else if (d <= rIn + 3 && y <= UP_WATER_V) {
-            col = y % 3 === 0 ? P.travMineralTeal : P.travMineralBlue;
+            col = hash3i(UP_CX + dx, y, UP_CZ + dz, 311) > 0.65 ? P.travMineralTeal : P.travMineralBlue;
           } else if (y >= UP_RIM_V - 2) {
-            col = (Math.floor(dx / 6) + Math.floor(dz / 6)) % 2 === 0 ? P.travCream : P.travOchre;
+            col = fbm2((UP_CX + dx) * 0.11, (UP_CZ + dz) * 0.11, 337) > 0.5 ? P.travCream : P.travOchre;
           } else {
-            const band = Math.floor(y / 4) % 4;
-            col = band === 0 ? P.travCream : band === 1 ? P.travOchre : band === 2 ? P.travIvory : P.travRust;
+            const band = fbm2((UP_CX + dx) * 0.05, y * 0.14, 353);
+            col = band < 0.25 ? P.travCream : band < 0.5 ? P.travOchre : band < 0.75 ? P.travIvory : P.travRust;
           }
           g.set(UP_CX + dx, y, UP_CZ + dz, col, 1);
         }
@@ -348,7 +481,7 @@ export function build(options = {}) {
           } else if (y >= LOW_RIM_V - 2) {
             col = P.travCream;
           } else {
-            col = Math.floor(y / 3) % 2 === 0 ? P.travIvory : P.travOchre;
+            col = fbm2((LOW_CX + dx) * 0.06, y * 0.16, 401) > 0.5 ? P.travIvory : P.travOchre;
           }
           g.set(LOW_CX + dx, y, LOW_CZ + dz, col, 1);
         }
@@ -427,7 +560,7 @@ export function build(options = {}) {
               ? P.sulfurYellow
               : dy >= v.h - 6
                 ? P.sulfurOchre
-                : (dx + dy) % 2 === 0
+                : hash3i(v.cx + dx, v.baseY + dy, v.cz + dz, 509) > 0.5
                   ? P.silicaWhite
                   : P.silicaGrey;
             g.set(v.cx + dx, v.baseY + dy, v.cz + dz, col, 1);
@@ -495,6 +628,11 @@ export function build(options = {}) {
     waterFeatures,
     kineticParts: [],
     kineticMetadata,
+    fluidContainers,
+    fluidSources,
+    atmosphereProfile,
+    interactionSockets,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }

@@ -37,6 +37,7 @@ import * as _p45Mod1 from './p5f_giant_clam_pearl_lamp_pedestal.js';
 import * as _p45Mod2 from './p5f_mother_of_pearl_inlay_bench.js';
 import * as _w7Ves0 from './standalone/w7_vessel_c4_pi_vessel_twin_hull_voyaging_catamaran.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c4_pi_island_geothermal_lagoon_turtle_cove.js';
 export const PACK_ID = 'pack_c4_culture_pelagic_coral_sanctuary_regatta';
 
 export const PELAGIC_REGATTA_ENTRIES = Object.freeze(
@@ -184,6 +185,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_pi_furn_giant_clam_pearl_lamp_pedestal: Object.freeze({ mod: _p45Mod1, vs: 0.015, span: Object.freeze([60, 86, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.39, y: 0.0, z: -0.345 }), max: Object.freeze({ x: 0.39, y: 1.005, z: 0.345 }) }) }),
   c4_pi_furn_mother_of_pearl_inlay_bench: Object.freeze({ mod: _p45Mod2, vs: 0.015, span: Object.freeze([108, 92, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.72, y: 0.0, z: -0.33 }), max: Object.freeze({ x: 0.72, y: 1.335, z: 0.33 }) }) }),
   c4_pi_vessel_twin_hull_voyaging_catamaran: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([81, 139, 304]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5313, y: 0, z: -9.5 }), max: Object.freeze({ x: 2.5313, y: 8.6875, z: 9.5 }) }) }),
+  c4_pi_island_geothermal_lagoon_turtle_cove: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([65, 30, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -1.625, y: 0, z: -1.5 }), max: Object.freeze({ x: 1.625, y: 1.5, z: 1.5 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -39,6 +39,7 @@ import * as _p45Mod2 from './p5f_armillary_astrologer_lectern.js';
 import * as _p45Mod3 from './p5f_celestial_scroll_pigeonhole_rack.js';
 import * as _p45Mod4 from './p5r_meteor_glass_chronicle_prism.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_weather_c3_as_weather_zenith_meteor_mana_curtain.js';
 export const PACK_ID = 'pack_c3_culture_astral_monastic_order';
 export const PACK_DOMAIN = 'cultures';
 export const POLITY_ID = 'neutral_astral_monastic_order';
@@ -1542,6 +1543,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_as_furn_armillary_astrologer_lectern: Object.freeze({ mod: _p45Mod2, vs: 0.02, span: Object.freeze([74, 108, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7, y: 0.0, z: -0.48 }), max: Object.freeze({ x: 0.7, y: 2.16, z: 0.48 }) }) }),
   c3_as_furn_celestial_scroll_pigeonhole_rack: Object.freeze({ mod: _p45Mod3, vs: 0.017, span: Object.freeze([92, 128, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.68, y: 0.0, z: -0.306 }), max: Object.freeze({ x: 0.68, y: 2.176, z: 0.306 }) }) }),
   c3_as_relic_meteor_glass_chronicle_prism: Object.freeze({ mod: _p45Mod4, vs: 0.01, span: Object.freeze([54, 68, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.215, y: 0.0, z: -0.215 }), max: Object.freeze({ x: 0.215, y: 0.65, z: 0.215 }) }) }),
+  c3_as_weather_zenith_meteor_mana_curtain: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([57, 52, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -1.425, y: 0, z: -1.4 }), max: Object.freeze({ x: 1.425, y: 2.6, z: 1.4 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

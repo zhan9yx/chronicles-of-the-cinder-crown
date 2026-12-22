@@ -83,7 +83,6 @@ const DARK_RIVER_BASIN = Object.freeze({
   }),
   min: localPos(71, CHANNEL_FLOOR_VY, 2),
   max: localPos(153, CHANNEL_RIM_VY, 121),
-  liveShaderWater: true,
 });
 
 export const interiorMeta = Object.freeze({
@@ -725,12 +724,83 @@ function _buildDryRaw(options = {}) {
   });
 }
 
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "deepwell_dark_river_channel_source",
+    kind: "channel_inlet",
+    fluidKind: "water",
+    targetContainerId: "deepwell_dark_river_crossing_channel",
+    position: Object.freeze([0, 0.9, -2.4]),
+    normal: Object.freeze([0, 0, 1]),
+    thicknessM: 0.78,
+    aeratedCore: true,
+    flowVelocityMps: 0.92,
+    causticDepthAbsorption: 0.56,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 0.25, -1.8]), radiusM: 0.48 }),
+      Object.freeze({ position: Object.freeze([0, 0.25, 1.6]), radiusM: 0.48 }),
+    ]),
+    flowRateLs: 24,
+    radiusM: 0.25,
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_dark_river_ferry_water',
+    kind: 'water',
+    label: 'Survey the dark subterranean river channel from the timber landing',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -2.2, y: 0.9, z: 0.8 }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.2, y: 0.9, z: 0.4 }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -2.4, y: 0.9, z: 1.0 }), yaw: -Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sock_dark_river_ferry_clue',
+    kind: 'clue',
+    label: 'Inspect the moored ferry punt guide rope and iron mooring post',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -2.0, y: 0.9, z: -0.6 }), yaw: Math.PI * 0.4 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.1, y: 1.0, z: -0.4 }), yaw: Math.PI * 0.4 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -2.2, y: 0.9, z: -0.8 }), yaw: -Math.PI * 0.6 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'dark_river_water_port',
+      kind: 'water',
+      socket: 'sock_dark_river_ferry_water',
+      at: Object.freeze([-1.2, 0.9, 0.4]),
+    }),
+    Object.freeze({
+      id: 'dark_river_ferry_clue',
+      kind: 'clue',
+      socket: 'sock_dark_river_ferry_clue',
+      at: Object.freeze([-1.1, 1.0, -0.4]),
+    }),
+  ]),
+});
+
+export const atmosphereProfile = Object.freeze({
+  mode: 'everyday_calm',
+  fogDensity: 0.016,
+  mistLayerHeightM: 0.95,
+  sprayIntensity: 0.14,
+  windDriftMps: 1.1,
+  ambientWarmth: 0.44,
+});
+
 export default build;
 
 export function build(...args) {
   const h = _buildDryRaw(...args);
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
+    h.atmosphereProfile = atmosphereProfile;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }

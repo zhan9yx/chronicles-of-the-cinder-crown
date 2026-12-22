@@ -45,6 +45,22 @@ import * as _w7Flr1 from './standalone/w7_flora_c10_dsv_fruiting_date_palm_clump
 import * as _w7Flr2 from './standalone/w7_flora_c10_dsv_ash_charred_snag_trunk.js';
 import * as _w7Flr3 from './standalone/w7_flora_c10_dsv_fire_moss_basalt_boulder.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c10_dsv_basalt_hex_column_cluster.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c10_dsv_bubbling_ash_mud_pot.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c10_dsv_cooled_ropy_pahoehoe_crust.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c10_dsv_dry_canyon_gravel_wash.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c10_dsv_ember_fissure_scoria_rock.js';
+import * as _w7bS2Mod5 from './standalone/w7_wonder_c10_dsv_lava_cavern_collapsed_skylight.js';
+import * as _w7bS2Mod6 from './standalone/w7_wonder_c10_dsv_layered_sandstone_hoodoo.js';
+import * as _w7bS2Mod7 from './standalone/w7_wonder_c10_dsv_oasis_clear_stone_fount.js';
+import * as _w7bS2Mod8 from './standalone/w7_wonder_c10_dsv_oasis_reed_water_pond.js';
+import * as _w7bS2Mod9 from './standalone/w7_wonder_c10_dsv_ochre_stepped_mesa_rock.js';
+import * as _w7bS2Mod10 from './standalone/w7_wonder_c10_dsv_redrock_natural_arch.js';
+import * as _w7bS2Mod11 from './standalone/w7_wonder_c10_dsv_redrock_slot_skyline.js';
+import * as _w7bS2Mod12 from './standalone/w7_wonder_c10_dsv_rippled_sand_dune_crest.js';
+import * as _w7bS2Mod13 from './standalone/w7_wonder_c10_dsv_rust_banded_strata_wall.js';
+import * as _w7bS2Mod14 from './standalone/w7_wonder_c10_dsv_sulfur_crystal_fumarole.js';
+import * as _w7bS2Mod15 from './standalone/w7_wonder_c10_dsv_weathered_sandstone_butte.js';
 export const C10_DSV_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
   'commonwealth_copperanvil',
@@ -344,6 +360,22 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_dsv_fruiting_date_palm_clump: Object.freeze({ mod: _w7Flr1, vs: 0.05, span: Object.freeze([76, 82, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -1.9, y: 0, z: -1.8 }), max: Object.freeze({ x: 1.9, y: 4.1, z: 1.8 }) }) }),
   c10_dsv_ash_charred_snag_trunk: Object.freeze({ mod: _w7Flr2, vs: 0.045, span: Object.freeze([46, 68, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -1.035, y: 0, z: -0.9675 }), max: Object.freeze({ x: 1.035, y: 3.06, z: 0.9675 }) }) }),
   c10_dsv_fire_moss_basalt_boulder: Object.freeze({ mod: _w7Flr3, vs: 0.045, span: Object.freeze([49, 31, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -1.1025, y: 0, z: -0.9675 }), max: Object.freeze({ x: 1.1025, y: 1.395, z: 0.9675 }) }) }),
+  c10_dsv_basalt_hex_column_cluster: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([62, 79, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -1.55, y: 0, z: -1.6 }), max: Object.freeze({ x: 1.55, y: 3.95, z: 1.6 }) }) }),
+  c10_dsv_bubbling_ash_mud_pot: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([116, 40, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -2.9, y: 0, z: -2.8 }), max: Object.freeze({ x: 2.9, y: 2, z: 2.8 }) }) }),
+  c10_dsv_cooled_ropy_pahoehoe_crust: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([126, 29, 115]), bounds: Object.freeze({ min: Object.freeze({ x: -3.15, y: 0, z: -2.875 }), max: Object.freeze({ x: 3.15, y: 1.45, z: 2.875 }) }) }),
+  c10_dsv_dry_canyon_gravel_wash: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([135, 57, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -3.375, y: 0, z: -2.5 }), max: Object.freeze({ x: 3.375, y: 2.85, z: 2.5 }) }) }),
+  c10_dsv_ember_fissure_scoria_rock: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([109, 77, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -2.725, y: 0, z: -2.5 }), max: Object.freeze({ x: 2.725, y: 3.85, z: 2.5 }) }) }),
+  c10_dsv_lava_cavern_collapsed_skylight: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([109, 76, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -2.725, y: 0, z: -2.725 }), max: Object.freeze({ x: 2.725, y: 3.8, z: 2.725 }) }) }),
+  c10_dsv_layered_sandstone_hoodoo: Object.freeze({ mod: _w7bS2Mod6, vs: 0.05, span: Object.freeze([91, 105, 90]), bounds: Object.freeze({ min: Object.freeze({ x: -2.275, y: 0, z: -2.25 }), max: Object.freeze({ x: 2.275, y: 5.25, z: 2.25 }) }) }),
+  c10_dsv_oasis_clear_stone_fount: Object.freeze({ mod: _w7bS2Mod7, vs: 0.05, span: Object.freeze([103, 63, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.575, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.575, y: 3.15, z: 2.625 }) }) }),
+  c10_dsv_oasis_reed_water_pond: Object.freeze({ mod: _w7bS2Mod8, vs: 0.05, span: Object.freeze([119, 76, 101]), bounds: Object.freeze({ min: Object.freeze({ x: -2.975, y: 0, z: -2.525 }), max: Object.freeze({ x: 2.975, y: 3.8, z: 2.525 }) }) }),
+  c10_dsv_ochre_stepped_mesa_rock: Object.freeze({ mod: _w7bS2Mod9, vs: 0.05, span: Object.freeze([137, 102, 119]), bounds: Object.freeze({ min: Object.freeze({ x: -3.425, y: 0, z: -2.975 }), max: Object.freeze({ x: 3.425, y: 5.1, z: 2.975 }) }) }),
+  c10_dsv_redrock_natural_arch: Object.freeze({ mod: _w7bS2Mod10, vs: 0.05, span: Object.freeze([150, 123, 95]), bounds: Object.freeze({ min: Object.freeze({ x: -3.75, y: 0, z: -2.375 }), max: Object.freeze({ x: 3.75, y: 6.15, z: 2.375 }) }) }),
+  c10_dsv_redrock_slot_skyline: Object.freeze({ mod: _w7bS2Mod11, vs: 0.05, span: Object.freeze([135, 122, 130]), bounds: Object.freeze({ min: Object.freeze({ x: -3.375, y: 0, z: -3.25 }), max: Object.freeze({ x: 3.375, y: 6.1, z: 3.25 }) }) }),
+  c10_dsv_rippled_sand_dune_crest: Object.freeze({ mod: _w7bS2Mod12, vs: 0.05, span: Object.freeze([144, 64, 122]), bounds: Object.freeze({ min: Object.freeze({ x: -3.6, y: 0, z: -3.05 }), max: Object.freeze({ x: 3.6, y: 3.2, z: 3.05 }) }) }),
+  c10_dsv_rust_banded_strata_wall: Object.freeze({ mod: _w7bS2Mod13, vs: 0.05, span: Object.freeze([78, 60, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -1.95, y: 0, z: -1.15 }), max: Object.freeze({ x: 1.95, y: 3, z: 1.15 }) }) }),
+  c10_dsv_sulfur_crystal_fumarole: Object.freeze({ mod: _w7bS2Mod14, vs: 0.05, span: Object.freeze([61, 48, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -1.525, y: 0, z: -1.45 }), max: Object.freeze({ x: 1.525, y: 2.4, z: 1.45 }) }) }),
+  c10_dsv_weathered_sandstone_butte: Object.freeze({ mod: _w7bS2Mod15, vs: 0.05, span: Object.freeze([63, 89, 57]), bounds: Object.freeze({ min: Object.freeze({ x: -1.575, y: 0, z: -1.425 }), max: Object.freeze({ x: 1.575, y: 4.45, z: 1.425 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

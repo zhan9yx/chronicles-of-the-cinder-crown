@@ -37,6 +37,15 @@ import * as _p6bMod1 from './p6b_c6_lab_flip_spike_grate.js';
 import * as _p6bMod2 from './p6b_c6_lab_poison_dart_wall.js';
 import * as _p6bMod3 from './p6b_c6_lab_rockfall_pressure_plate.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c6_lab_broken_bridge_springpad.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c6_lab_crystal_vein_stratum.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c6_lab_gear_lift_platform.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c6_lab_glow_fungal_stratum.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c6_lab_inverted_belfry_stratum.js';
+import * as _w7bS2Mod5 from './standalone/w7_wonder_c6_lab_magma_ironbridge_stratum.js';
+import * as _w7bS2Mod6 from './standalone/w7_wonder_c6_lab_skywind_erosion_stratum.js';
+import * as _w7bS2Mod7 from './standalone/w7_wonder_c6_lab_sunken_temple_stratum.js';
+import * as _w7bS2Mod8 from './standalone/w7_wonder_c6_lab_teleport_rune_pad.js';
 export const PACK_ID = 'pack_c6_labyrinth_floors_and_ff_crystals';
 export const PACK_VERSION = '1.0.0';
 export const PACK_DOMAIN = 'labyrinth_structures';
@@ -125,6 +134,15 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_lab_flip_spike_grate: Object.freeze({ mod: _p6bMod1, vs: 0.008, span: Object.freeze([116, 84, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.4, y: 0.504, z: 0.384 }) }) }),
   c6_lab_poison_dart_wall: Object.freeze({ mod: _p6bMod2, vs: 0.008, span: Object.freeze([136, 140, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.48, y: 0, z: -0.348 }), max: Object.freeze({ x: 0.48, y: 1.096, z: 0.348 }) }) }),
   c6_lab_rockfall_pressure_plate: Object.freeze({ mod: _p6bMod3, vs: 0.01, span: Object.freeze([104, 40, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.48, y: 0, z: -0.5 }), max: Object.freeze({ x: 0.48, y: 0.35, z: 0.5 }) }) }),
+  c6_lab_broken_bridge_springpad: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([132, 47, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -3.3, y: 0, z: -2.2 }), max: Object.freeze({ x: 3.3, y: 2.35, z: 2.2 }) }) }),
+  c6_lab_crystal_vein_stratum: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([109, 99, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -2.725, y: 0, z: -2.2 }), max: Object.freeze({ x: 2.725, y: 4.95, z: 2.2 }) }) }),
+  c6_lab_gear_lift_platform: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([97, 117, 97]), bounds: Object.freeze({ min: Object.freeze({ x: -2.425, y: 0, z: -2.425 }), max: Object.freeze({ x: 2.425, y: 5.85, z: 2.425 }) }) }),
+  c6_lab_glow_fungal_stratum: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([111, 93, 90]), bounds: Object.freeze({ min: Object.freeze({ x: -2.775, y: 0, z: -2.25 }), max: Object.freeze({ x: 2.775, y: 4.65, z: 2.25 }) }) }),
+  c6_lab_inverted_belfry_stratum: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([109, 103, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -2.725, y: 0, z: -2.725 }), max: Object.freeze({ x: 2.725, y: 5.15, z: 2.725 }) }) }),
+  c6_lab_magma_ironbridge_stratum: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([108, 59, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.7, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.7, y: 2.95, z: 2.7 }) }) }),
+  c6_lab_skywind_erosion_stratum: Object.freeze({ mod: _w7bS2Mod6, vs: 0.05, span: Object.freeze([107, 89, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.675, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.675, y: 4.45, z: 2.7 }) }) }),
+  c6_lab_sunken_temple_stratum: Object.freeze({ mod: _w7bS2Mod7, vs: 0.05, span: Object.freeze([108, 74, 107]), bounds: Object.freeze({ min: Object.freeze({ x: -2.7, y: 0, z: -2.675 }), max: Object.freeze({ x: 2.7, y: 3.7, z: 2.675 }) }) }),
+  c6_lab_teleport_rune_pad: Object.freeze({ mod: _w7bS2Mod8, vs: 0.05, span: Object.freeze([113, 71, 113]), bounds: Object.freeze({ min: Object.freeze({ x: -2.825, y: 0, z: -2.825 }), max: Object.freeze({ x: 2.825, y: 3.55, z: 2.825 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

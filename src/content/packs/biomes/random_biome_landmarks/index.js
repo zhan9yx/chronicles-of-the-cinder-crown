@@ -37,6 +37,27 @@ import * as _p6bMod3 from './p6b_c8_lnd_half_buried_bronze_bell.js';
 import * as _p6bMod4 from './p6b_c8_lnd_rotted_siege_frame.js';
 import * as _p6bMod5 from './p6b_c8_lnd_snowridge_wayfinder_cairn.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c8_lnd_abandoned_quarry_pit.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c8_lnd_basalt_pillar_cluster.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c8_lnd_boulder_windbreak_hollow.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c8_lnd_broken_bridge_ford.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c8_lnd_broken_pillar_altar_knoll.js';
+import * as _w7bS2Mod5 from './standalone/w7_wonder_c8_lnd_collapsed_beacon_mound.js';
+import * as _w7bS2Mod6 from './standalone/w7_wonder_c8_lnd_crevasse_blue_ice_cave.js';
+import * as _w7bS2Mod7 from './standalone/w7_wonder_c8_lnd_lightning_hollow_camphor.js';
+import * as _w7bS2Mod8 from './standalone/w7_wonder_c8_lnd_megabeast_rib_slope.js';
+import * as _w7bS2Mod9 from './standalone/w7_wonder_c8_lnd_meteor_iron_scorched_pit.js';
+import * as _w7bS2Mod10 from './standalone/w7_wonder_c8_lnd_moss_stone_colossus.js';
+import * as _w7bS2Mod11 from './standalone/w7_wonder_c8_lnd_obsidian_scree_slope.js';
+import * as _w7bS2Mod12 from './standalone/w7_wonder_c8_lnd_overgrown_boundary_kiosk.js';
+import * as _w7bS2Mod13 from './standalone/w7_wonder_c8_lnd_reed_stranded_shoal.js';
+import * as _w7bS2Mod14 from './standalone/w7_wonder_c8_lnd_ruined_tower_headland.js';
+import * as _w7bS2Mod15 from './standalone/w7_wonder_c8_lnd_saltcrust_dry_pan.js';
+import * as _w7bS2Mod16 from './standalone/w7_wonder_c8_lnd_shipwreck_reef_cove.js';
+import * as _w7bS2Mod17 from './standalone/w7_wonder_c8_lnd_sulfur_fumarole_vent.js';
+import * as _w7bS2Mod18 from './standalone/w7_wonder_c8_lnd_vine_hermit_grotto.js';
+import * as _w7bS2Mod19 from './standalone/w7_wonder_c8_lnd_windcarved_natural_arch.js';
+import * as _w7bS2Mod20 from './standalone/w7_wonder_c8_lnd_woodland_hunter_lean_to.js';
 const PACK_ID = 'pack_c8_random_biome_landmarks';
 const PACK_DOMAIN = 'biomes';
 
@@ -411,6 +432,27 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_lnd_half_buried_bronze_bell: Object.freeze({ mod: _p6bMod3, vs: 0.026, span: Object.freeze([92, 74, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -1.053, y: 0, z: -1.053 }), max: Object.freeze({ x: 1.053, y: 1.742, z: 1.053 }) }) }),
   c8_lnd_rotted_siege_frame: Object.freeze({ mod: _p6bMod4, vs: 0.03, span: Object.freeze([104, 84, 118]), bounds: Object.freeze({ min: Object.freeze({ x: -1.335, y: 0, z: -1.575 }), max: Object.freeze({ x: 1.335, y: 2.37, z: 1.575 }) }) }),
   c8_lnd_snowridge_wayfinder_cairn: Object.freeze({ mod: _p6bMod5, vs: 0.016, span: Object.freeze([104, 128, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -0.664, y: 0, z: -0.64 }), max: Object.freeze({ x: 0.664, y: 1.984, z: 0.64 }) }) }),
+  c8_lnd_abandoned_quarry_pit: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([107, 92, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.675, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.675, y: 4.6, z: 2.7 }) }) }),
+  c8_lnd_basalt_pillar_cluster: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([104, 79, 103]), bounds: Object.freeze({ min: Object.freeze({ x: -2.6, y: 0, z: -2.575 }), max: Object.freeze({ x: 2.6, y: 3.95, z: 2.575 }) }) }),
+  c8_lnd_boulder_windbreak_hollow: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([103, 61, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.575, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.575, y: 3.05, z: 2.625 }) }) }),
+  c8_lnd_broken_bridge_ford: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([108, 33, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.7, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.7, y: 1.65, z: 2.7 }) }) }),
+  c8_lnd_broken_pillar_altar_knoll: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([103, 55, 103]), bounds: Object.freeze({ min: Object.freeze({ x: -2.575, y: 0, z: -2.575 }), max: Object.freeze({ x: 2.575, y: 2.75, z: 2.575 }) }) }),
+  c8_lnd_collapsed_beacon_mound: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([135, 136, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -3.375, y: 0, z: -3.5 }), max: Object.freeze({ x: 3.375, y: 6.8, z: 3.5 }) }) }),
+  c8_lnd_crevasse_blue_ice_cave: Object.freeze({ mod: _w7bS2Mod6, vs: 0.05, span: Object.freeze([138, 126, 132]), bounds: Object.freeze({ min: Object.freeze({ x: -3.45, y: 0, z: -3.3 }), max: Object.freeze({ x: 3.45, y: 6.3, z: 3.3 }) }) }),
+  c8_lnd_lightning_hollow_camphor: Object.freeze({ mod: _w7bS2Mod7, vs: 0.05, span: Object.freeze([136, 161, 134]), bounds: Object.freeze({ min: Object.freeze({ x: -3.4, y: 0, z: -3.35 }), max: Object.freeze({ x: 3.4, y: 8.05, z: 3.35 }) }) }),
+  c8_lnd_megabeast_rib_slope: Object.freeze({ mod: _w7bS2Mod8, vs: 0.05, span: Object.freeze([144, 104, 132]), bounds: Object.freeze({ min: Object.freeze({ x: -3.6, y: 0, z: -3.3 }), max: Object.freeze({ x: 3.6, y: 5.2, z: 3.3 }) }) }),
+  c8_lnd_meteor_iron_scorched_pit: Object.freeze({ mod: _w7bS2Mod9, vs: 0.05, span: Object.freeze([92, 25, 90]), bounds: Object.freeze({ min: Object.freeze({ x: -2.3, y: 0, z: -2.25 }), max: Object.freeze({ x: 2.3, y: 1.25, z: 2.25 }) }) }),
+  c8_lnd_moss_stone_colossus: Object.freeze({ mod: _w7bS2Mod10, vs: 0.05, span: Object.freeze([89, 65, 82]), bounds: Object.freeze({ min: Object.freeze({ x: -2.225, y: 0, z: -2.05 }), max: Object.freeze({ x: 2.225, y: 3.25, z: 2.05 }) }) }),
+  c8_lnd_obsidian_scree_slope: Object.freeze({ mod: _w7bS2Mod11, vs: 0.05, span: Object.freeze([88, 72, 86]), bounds: Object.freeze({ min: Object.freeze({ x: -2.2, y: 0, z: -2.15 }), max: Object.freeze({ x: 2.2, y: 3.6, z: 2.15 }) }) }),
+  c8_lnd_overgrown_boundary_kiosk: Object.freeze({ mod: _w7bS2Mod12, vs: 0.05, span: Object.freeze([57, 83, 57]), bounds: Object.freeze({ min: Object.freeze({ x: -1.425, y: 0, z: -1.425 }), max: Object.freeze({ x: 1.425, y: 4.15, z: 1.425 }) }) }),
+  c8_lnd_reed_stranded_shoal: Object.freeze({ mod: _w7bS2Mod13, vs: 0.05, span: Object.freeze([105, 52, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.625, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.625, y: 2.6, z: 2.625 }) }) }),
+  c8_lnd_ruined_tower_headland: Object.freeze({ mod: _w7bS2Mod14, vs: 0.05, span: Object.freeze([99, 123, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -2.475, y: 0, z: -2.5 }), max: Object.freeze({ x: 2.475, y: 6.15, z: 2.5 }) }) }),
+  c8_lnd_saltcrust_dry_pan: Object.freeze({ mod: _w7bS2Mod15, vs: 0.05, span: Object.freeze([108, 29, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -2.7, y: 0, z: -2.725 }), max: Object.freeze({ x: 2.7, y: 1.45, z: 2.725 }) }) }),
+  c8_lnd_shipwreck_reef_cove: Object.freeze({ mod: _w7bS2Mod16, vs: 0.05, span: Object.freeze([112, 60, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -2.8, y: 0, z: -2.4 }), max: Object.freeze({ x: 2.8, y: 3, z: 2.4 }) }) }),
+  c8_lnd_sulfur_fumarole_vent: Object.freeze({ mod: _w7bS2Mod17, vs: 0.05, span: Object.freeze([105, 46, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.625, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.625, y: 2.3, z: 2.625 }) }) }),
+  c8_lnd_vine_hermit_grotto: Object.freeze({ mod: _w7bS2Mod18, vs: 0.05, span: Object.freeze([103, 73, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -2.575, y: 0, z: -2.6 }), max: Object.freeze({ x: 2.575, y: 3.65, z: 2.6 }) }) }),
+  c8_lnd_windcarved_natural_arch: Object.freeze({ mod: _w7bS2Mod19, vs: 0.05, span: Object.freeze([107, 82, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.675, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.675, y: 4.1, z: 2.7 }) }) }),
+  c8_lnd_woodland_hunter_lean_to: Object.freeze({ mod: _w7bS2Mod20, vs: 0.05, span: Object.freeze([104, 47, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -2.6, y: 0, z: -2.6 }), max: Object.freeze({ x: 2.6, y: 2.35, z: 2.6 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

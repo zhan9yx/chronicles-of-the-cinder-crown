@@ -32,6 +32,7 @@ import * as _p3Mod1 from './p3w_wep_yew_heart_recurve_longbow.js';
 import * as _p45Mod0 from './p5d_elderflower_nectar_crystal_ewerset.js';
 import * as _p45Mod1 from './p5d_wild_fern_truffle_leaf_rolls.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_weather_c4_eb_weather_moonblossom_pollen_drift.js';
 const BASE_CLASS_CTORS = Object.freeze({
   ArchitecturalMassingAndDecayBase,
   LeasablePremisesArchetypeBase,
@@ -196,6 +197,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_eb_wep_yew_heart_recurve_longbow: Object.freeze({ mod: _p3Mod1, vs: 0.008, span: Object.freeze([64, 204, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.088, y: 0.0, z: -0.028 }), max: Object.freeze({ x: 0.088, y: 1.568, z: 0.028 }) }) }),
   c4_eb_dish_elderflower_nectar_crystal_ewerset: Object.freeze({ mod: _p45Mod0, vs: 0.006, span: Object.freeze([58, 52, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.147, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.147, y: 0.264, z: 0.117 }) }) }),
   c4_eb_dish_wild_fern_truffle_leaf_rolls: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([62, 26, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.156, y: 0.0, z: -0.084 }), max: Object.freeze({ x: 0.156, y: 0.072, z: 0.084 }) }) }),
+  c4_eb_weather_moonblossom_pollen_drift: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([65, 35, 65]), bounds: Object.freeze({ min: Object.freeze({ x: -1.625, y: 0, z: -1.625 }), max: Object.freeze({ x: 1.625, y: 1.75, z: 1.625 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

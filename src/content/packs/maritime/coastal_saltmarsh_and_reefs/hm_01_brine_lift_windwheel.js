@@ -61,7 +61,6 @@ const BRINE_SUMP_CAVITY = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 23, y0: SUMP_BED_VY, z0: 39, x1: 47, y1: SUMP_LIP_VY - 1, z1: 57 }),
   min: localNominal(23, SUMP_BED_VY, 39),
   max: localNominal(48, SUMP_LIP_VY, 58),
-  liveShaderWater: true,
 });
 
 const FLUME_CHANNEL_CAVITY = Object.freeze({
@@ -73,7 +72,6 @@ const FLUME_CHANNEL_CAVITY = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 44, y0: 48, z0: 46, x1: 110, y1: 53, z1: 52 }),
   min: localNominal(44, 48, 46),
   max: localNominal(111, 54, 53),
-  liveShaderWater: true,
 });
 
 const WATER_CAVITIES = Object.freeze([BRINE_SUMP_CAVITY, FLUME_CHANNEL_CAVITY]);
@@ -521,7 +519,7 @@ export function buildHm01BrineLiftWindwheel(options = {}) {
   // Twin vertical forged-iron lift chains descending from upper sprocket (y = 66) into brine sump (y = 9)
   for (const chainX of [31, 39]) {
     for (let y = 10; y <= 65; y += 1) {
-      clampBox(g, chainX, y, 48, chainX, y, 48, y % 2 === 0 ? P.ironDark : P.hempDark, y % 2 === 0 ? 'forged_metal' : 1);
+      clampBox(g, chainX, y, 48, chainX, y, 48, ((y & 1) === 0) ? P.ironDark : P.hempDark, ((y & 1) === 0) ? 'forged_metal' : 1);
     }
   }
   // 7 wooden brine-lift buckets mounted along the ascending & descending lift chains
@@ -611,7 +609,7 @@ export function buildHm01BrineLiftWindwheel(options = {}) {
   clampBox(g, 33, 8, 46, 37, 10, 50, P.ironDark, 'forged_metal');
   for (const chainX of [31, 39]) {
     for (let y = 10; y <= 16; y += 1) {
-      clampBox(g, chainX, y, 48, chainX, y, 48, y % 2 === 0 ? P.ironDark : P.hempDark, y % 2 === 0 ? 'forged_metal' : 1);
+      clampBox(g, chainX, y, 48, chainX, y, 48, ((y & 1) === 0) ? P.ironDark : P.hempDark, ((y & 1) === 0) ? 'forged_metal' : 1);
     }
   }
   addLiftBucket(g, 39, 16, 48, P);
@@ -645,7 +643,11 @@ export function buildHm01BrineLiftWindwheel(options = {}) {
 
   return finish(ITEM_ID, g, options, {
     spec,
-    atomicSpec: ATOMIC_SPEC,
+    atomicSpec,
+    interactionSockets,
+    fluidContainers,
+    fluidSources,
+    atmosphereProfile,
     facadePlan,
     interiorMeta,
     kineticMetadata: KINETIC_METADATA,
@@ -655,6 +657,125 @@ export function buildHm01BrineLiftWindwheel(options = {}) {
     groundOffsetY: 0,
   });
 }
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'brine_lift_stone_sump',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 334,
+    spillRimY: r4(SUMP_LIP_VY * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'sump_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: r4((35.5 - NOMINAL_CX) * VOXEL_SIZE), y: r4(SUMP_LIP_VY * VOXEL_SIZE), z: r4((48.5 - NOMINAL_CZ) * VOXEL_SIZE) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r3(9.5 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'elevated_brine_flume_trough',
+    closedShell: true,
+    initialMass: 0,
+    capacityL: 148,
+    spillRimY: r4(54 * VOXEL_SIZE),
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'flume_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: r4((76.5 - NOMINAL_CX) * VOXEL_SIZE), y: r4(54 * VOXEL_SIZE), z: r4((49 - NOMINAL_CZ) * VOXEL_SIZE) }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: r3(3.5 * VOXEL_SIZE),
+      }),
+    ]),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "hm01_brine_sump_seep",
+    kind: "water",
+    fluidKind: "brine",
+    targetContainerId: "brine_lift_stone_sump",
+    position: Object.freeze([-0.9, 0.2, 0.02]),
+    normal: Object.freeze([0, 1, 0]),
+    thicknessM: 0.62,
+    aeratedCore: true,
+    flowVelocityMps: 0.9,
+    causticDepthAbsorption: 0.55,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: Object.freeze([-0.9, 0.28, 0.02]), radiusM: 0.48 }),
+    ]),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_hm01_windwheel_sump',
+    kind: 'water',
+    label: 'Draw brine water from the dry-stone windwheel sump',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: r4((35 - NOMINAL_CX) * VOXEL_SIZE), y: r4(4 * VOXEL_SIZE), z: r4((68 - NOMINAL_CZ) * VOXEL_SIZE) }),
+      yaw: Math.PI,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: r4((35 - NOMINAL_CX) * VOXEL_SIZE), y: r4(SUMP_LIP_VY * VOXEL_SIZE), z: r4((48 - NOMINAL_CZ) * VOXEL_SIZE) }),
+      yaw: Math.PI,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: r4((35 - NOMINAL_CX) * VOXEL_SIZE), y: r4(4 * VOXEL_SIZE), z: r4((72 - NOMINAL_CZ) * VOXEL_SIZE) }),
+      yaw: 0,
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_hm01_windwheel_catwalk',
+    kind: 'clue',
+    label: 'Inspect the timber wind-sail rotor and cogwheel gear train',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: r4((45 - NOMINAL_CX) * VOXEL_SIZE), y: r4(46 * VOXEL_SIZE), z: r4((66 - NOMINAL_CZ) * VOXEL_SIZE) }),
+      yaw: Math.PI,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: r4((45 - NOMINAL_CX) * VOXEL_SIZE), y: r4(48 * VOXEL_SIZE), z: r4((58 - NOMINAL_CZ) * VOXEL_SIZE) }),
+      yaw: Math.PI,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: r4((45 - NOMINAL_CX) * VOXEL_SIZE), y: r4(46 * VOXEL_SIZE), z: r4((68 - NOMINAL_CZ) * VOXEL_SIZE) }),
+      yaw: 0,
+    }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'hm01_brine_sump_water',
+      kind: 'water',
+      socket: 'sock_hm01_windwheel_sump',
+      at: Object.freeze([r4((35 - NOMINAL_CX) * VOXEL_SIZE), r4(SUMP_LIP_VY * VOXEL_SIZE), r4((48 - NOMINAL_CZ) * VOXEL_SIZE)]),
+    }),
+    Object.freeze({
+      id: 'hm01_gear_train_clue',
+      kind: 'clue',
+      socket: 'sock_hm01_windwheel_catwalk',
+      at: Object.freeze([r4((45 - NOMINAL_CX) * VOXEL_SIZE), r4(48 * VOXEL_SIZE), r4((58 - NOMINAL_CZ) * VOXEL_SIZE)]),
+    }),
+  ]),
+});
+
+export const atmosphereProfile = Object.freeze({
+  mode: 'everyday_calm',
+  fogDensity: 0.012,
+  mistLayerHeightM: 1.3,
+  sprayIntensity: 0.22,
+  windDriftMps: 2.3,
+  ambientWarmth: 0.58,
+});
 
 export const build = buildHm01BrineLiftWindwheel;
 export default buildHm01BrineLiftWindwheel;

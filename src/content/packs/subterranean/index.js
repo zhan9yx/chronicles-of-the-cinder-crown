@@ -24,6 +24,19 @@ import {
 } from './voxelSubterraneanMesher.js';
 import { upgradeSubterraneanStrataEntry } from './mastercraftPart1.js';
 
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c1_sub_s1_ivy_colonnade_shaft.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c1_sub_s1_sunlit_sinkhole_meadow.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c1_sub_s2_glowworm_curtain_grotto.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c1_sub_s2_travertine_karst_river.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c1_sub_s3_drowned_belfry_lake_isle.js';
+import * as _w7bS2Mod5 from './standalone/w7_wonder_c1_sub_s3_sunken_golden_pasture.js';
+import * as _w7bS2Mod6 from './standalone/w7_wonder_c1_sub_s4_giant_biolum_canopy_forest.js';
+import * as _w7bS2Mod7 from './standalone/w7_wonder_c1_sub_s4_mycelium_spore_bridge_fen.js';
+import * as _w7bS2Mod8 from './standalone/w7_wonder_c1_sub_s5_frozen_crystal_aquifer_vault.js';
+import * as _w7bS2Mod9 from './standalone/w7_wonder_c1_sub_s5_rime_stalagmite_echo_hall.js';
+import * as _w7bS2Mod10 from './standalone/w7_wonder_c1_sub_s6_magma_abyss_basalt_crucible.js';
+import * as _w7bS2Mod11 from './standalone/w7_wonder_c1_sub_s6_obsidian_vent_arch_rift.js';
 const LEGACY_C1_VOXEL_M = 0.22;
 const V2_SCALE_RATIO = SUBTERRANEAN_VOXEL_SIZE_M / LEGACY_C1_VOXEL_M;
 
@@ -135,7 +148,7 @@ const ENTRIES = Object.freeze(
   SUBTERRANEAN_STRATA_SPECS.map((spec) => upgradeSubterraneanStrataEntry(createSubterraneanBiomeEntry(spec)))
 );
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c1_subterranean_six_strata',
   packVersion: '1.0.0',
@@ -183,5 +196,21 @@ export const pack = Object.freeze({
 
   dispose() {},
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c1_sub_s1_ivy_colonnade_shaft: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([115, 118, 115]), bounds: Object.freeze({ min: Object.freeze({ x: -2.875, y: 0, z: -2.875 }), max: Object.freeze({ x: 2.875, y: 5.9, z: 2.875 }) }) }),
+  c1_sub_s1_sunlit_sinkhole_meadow: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([133, 66, 136]), bounds: Object.freeze({ min: Object.freeze({ x: -3.325, y: 0, z: -3.4 }), max: Object.freeze({ x: 3.325, y: 3.3, z: 3.4 }) }) }),
+  c1_sub_s2_glowworm_curtain_grotto: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([111, 88, 110]), bounds: Object.freeze({ min: Object.freeze({ x: -2.775, y: 0, z: -2.75 }), max: Object.freeze({ x: 2.775, y: 4.4, z: 2.75 }) }) }),
+  c1_sub_s2_travertine_karst_river: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([112, 65, 113]), bounds: Object.freeze({ min: Object.freeze({ x: -2.8, y: 0, z: -2.825 }), max: Object.freeze({ x: 2.8, y: 3.25, z: 2.825 }) }) }),
+  c1_sub_s3_drowned_belfry_lake_isle: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([107, 95, 110]), bounds: Object.freeze({ min: Object.freeze({ x: -2.675, y: 0, z: -2.75 }), max: Object.freeze({ x: 2.675, y: 4.75, z: 2.75 }) }) }),
+  c1_sub_s3_sunken_golden_pasture: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([109, 58, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.725, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.725, y: 2.9, z: 2.7 }) }) }),
+  c1_sub_s4_giant_biolum_canopy_forest: Object.freeze({ mod: _w7bS2Mod6, vs: 0.05, span: Object.freeze([137, 127, 136]), bounds: Object.freeze({ min: Object.freeze({ x: -3.425, y: 0, z: -3.4 }), max: Object.freeze({ x: 3.425, y: 6.35, z: 3.4 }) }) }),
+  c1_sub_s4_mycelium_spore_bridge_fen: Object.freeze({ mod: _w7bS2Mod7, vs: 0.05, span: Object.freeze([144, 58, 135]), bounds: Object.freeze({ min: Object.freeze({ x: -3.6, y: 0, z: -3.375 }), max: Object.freeze({ x: 3.6, y: 2.9, z: 3.375 }) }) }),
+  c1_sub_s5_frozen_crystal_aquifer_vault: Object.freeze({ mod: _w7bS2Mod8, vs: 0.05, span: Object.freeze([140, 109, 134]), bounds: Object.freeze({ min: Object.freeze({ x: -3.5, y: 0, z: -3.35 }), max: Object.freeze({ x: 3.5, y: 5.45, z: 3.35 }) }) }),
+  c1_sub_s5_rime_stalagmite_echo_hall: Object.freeze({ mod: _w7bS2Mod9, vs: 0.05, span: Object.freeze([145, 114, 134]), bounds: Object.freeze({ min: Object.freeze({ x: -3.625, y: 0, z: -3.35 }), max: Object.freeze({ x: 3.625, y: 5.7, z: 3.35 }) }) }),
+  c1_sub_s6_magma_abyss_basalt_crucible: Object.freeze({ mod: _w7bS2Mod10, vs: 0.05, span: Object.freeze([75, 44, 75]), bounds: Object.freeze({ min: Object.freeze({ x: -1.875, y: 0, z: -1.875 }), max: Object.freeze({ x: 1.875, y: 2.2, z: 1.875 }) }) }),
+  c1_sub_s6_obsidian_vent_arch_rift: Object.freeze({ mod: _w7bS2Mod11, vs: 0.05, span: Object.freeze([84, 84, 71]), bounds: Object.freeze({ min: Object.freeze({ x: -2.1, y: 0, z: -1.775 }), max: Object.freeze({ x: 2.1, y: 4.2, z: 1.775 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

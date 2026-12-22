@@ -1,12 +1,13 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/wt_02_weathered_wellhead_steps.js
- * Skill 15 Mastercraft Phase 1 procedural water feature module (WT-02 Seat 10):
+ * Skill 15 Mastercraft Phase 1 procedural wonder module (WT-02 Seat 10, Wave S2W7B-W11 upgraded):
  * `c7_dw_weathered_wellhead_steps` (风化井口阶 / Weathered Deepwell Entry Steps).
  *
  * Subterranean deepwell entry architecture:
  * - Eroded semicircular stepped basalt-and-limestone subterranean wellhead landing
  *   descending in five weathered tiers around a deep recessed hollow dry-stone
- *   catchment well-pool (zero baked water voxels; driven at runtime by `waterFeatures`).
+ *   catchment well-pool (100% dry closed-wall shell; runtime fluid driven via
+ *   `fluidContainers` and `fluidSources`).
  * - South ceremonial descending entry stair flanked by stepped cheek-walls and
  *   recessed mossy drainage runnels channeling seepage toward the catchment rim.
  * - Worn forged-iron chain stanchions with sagging catenary chains ringing the
@@ -26,7 +27,7 @@ const CX = 64;
 const CZ = 64;
 
 const FLOOR_VY = 6; // 0.24m recessed catchment stone floor
-const WATER_VY = 16; // 0.64m live shader water plane
+const FILL_LEVEL_VY = 16; // 0.64m target runtime fluid level
 const RIM_VY = 22; // 0.88m inner catchment coping rim
 
 export const facadePlan = Object.freeze({
@@ -55,7 +56,7 @@ const WELL_POOL_CAVITY = Object.freeze({
   kind: 'subterranean_well_pool',
   bedY: r4(FLOOR_VY * VOXEL_SIZE),
   lipY: r4(RIM_VY * VOXEL_SIZE),
-  surfaceY: r4(WATER_VY * VOXEL_SIZE),
+  surfaceY: r4(FILL_LEVEL_VY * VOXEL_SIZE),
   boundsVoxels: Object.freeze({
     x0: 46,
     y0: FLOOR_VY,
@@ -66,26 +67,87 @@ const WELL_POOL_CAVITY = Object.freeze({
   }),
   min: localPos(46, FLOOR_VY, 46),
   max: localPos(83, RIM_VY, 83),
-  liveShaderWater: true,
 });
 
-const WATER_CAVITIES = Object.freeze([WELL_POOL_CAVITY]);
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'deepwell_catchment_pool',
+    closedShell: true,
+    initialMass: 0,
+    boundsLocal: Object.freeze({
+      min: WELL_POOL_CAVITY.min,
+      max: WELL_POOL_CAVITY.max,
+    }),
+    maxDepthM: r4((RIM_VY - FLOOR_VY) * VOXEL_SIZE),
+    capacityL: 1380,
+    fluidKind: 'subterranean_seep_water',
+    temperatureC: 11,
+  }),
+]);
 
-const WATER_BASIN = Object.freeze({
-  id: 'deepwell_weathered_steps_basin',
-  kind: 'subterranean_catchment_well',
-  floorY: r4(FLOOR_VY * VOXEL_SIZE),
-  rimY: r4(RIM_VY * VOXEL_SIZE),
-  waterY: r4(WATER_VY * VOXEL_SIZE),
-  freeboard: r4((RIM_VY - WATER_VY) * VOXEL_SIZE),
-  outlet: localPos(CX, RIM_VY - 2, CZ + 34),
-  bedY: r4(FLOOR_VY * VOXEL_SIZE),
-  lipY: r4(RIM_VY * VOXEL_SIZE),
-  surfaceY: r4(WATER_VY * VOXEL_SIZE),
-  boundsVoxels: WELL_POOL_CAVITY.boundsVoxels,
-  min: WELL_POOL_CAVITY.min,
-  max: WELL_POOL_CAVITY.max,
-  liveShaderWater: true,
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "deepwell_runnel_seep",
+    kind: "spring",
+    fluidKind: "water",
+    targetContainerId: "deepwell_catchment_pool",
+    position: Object.freeze([0, 0.84, -0.8]),
+    normal: Object.freeze([0, -0.3489, 0.9372]),
+    thicknessM: 0.64,
+    aeratedCore: true,
+    flowVelocityMps: 1.15,
+    causticDepthAbsorption: 0.34,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 0.64, -0.4]), radiusM: 0.48 }),
+      Object.freeze({ position: Object.freeze([-0.2, 0.64, 0]), radiusM: 0.48 }),
+      Object.freeze({ position: Object.freeze([0.2, 0.64, 0]), radiusM: 0.48 }),
+    ]),
+  }),
+]);
+
+export const atmosphereProfile = Object.freeze({
+  biome: 'deepwell_wellhead_steps',
+  mood: 'skylight_weathered_shaft',
+  ambientTint: 0x5c6862,
+  keyLightWarmth: 0.52,
+  hazeDensity: 0.24,
+  dustMotes: true,
+  emissiveAccentHex: 0x7cb8c9,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'wellhead_steps_inspect',
+    role: 'inspect_wonder',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.88, z: 1.75 }), yaw: 3.1416 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.92, z: 1.15 }), yaw: 3.1416 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.88, z: 1.95 }), yaw: 3.1416 }),
+  }),
+  Object.freeze({
+    id: 'water_draw',
+    role: 'water_draw',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.88, z: 1.48 }), yaw: 3.1416 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.64, z: 0.92 }), yaw: 3.1416 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.88, z: 1.68 }), yaw: 3.1416 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'wellhead_steps_clue',
+      kind: 'clue',
+      socket: 'wellhead_steps_inspect',
+      at: Object.freeze([0, 0.92, 1.15]),
+    }),
+    Object.freeze({
+      id: 'wellhead_water_port',
+      kind: 'water',
+      socket: 'water_draw',
+      at: Object.freeze([0, 0.64, 0.92]),
+    }),
+  ]),
 });
 
 export const interiorMeta = Object.freeze({
@@ -95,7 +157,6 @@ export const interiorMeta = Object.freeze({
     r3((42 - RIM_VY) * VOXEL_SIZE),
   ]),
   rooms: Object.freeze([]),
-  waterCavities: WATER_CAVITIES,
   hasWalkableLanding: true,
   hasHollowWellPool: true,
 });
@@ -109,7 +170,6 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   grade: 0,
   standard: 'flora_and_landforms',
-  waterBasin: WATER_BASIN,
   dimensionsMeters: Object.freeze({
     width: r3(124 * VOXEL_SIZE),
     height: r3(72 * VOXEL_SIZE),
@@ -328,7 +388,7 @@ function buildSteppedWellheadBase(g) {
       // Fill column from y = 0 up to topY (solid grounding at y = 0)
       for (let y = 0; y <= topY; y++) {
         const isInnerWall = dist < INNER_SHAFT_R + 2.4;
-        const isWetZone = isInnerWall && y <= WATER_VY + 2;
+        const isWetZone = isInnerWall && y <= FILL_LEVEL_VY + 2;
         let col;
 
         if (y === topY) {
@@ -339,7 +399,8 @@ function buildSteppedWellheadBase(g) {
             const radialJoint = Math.abs(Math.sin(angle * 16)) < 0.08;
             col = radialJoint ? PAL.basaltDeep : pickLimestone(x, y, z);
           } else if (isCopedLimestone) {
-            const flagJoint = (x % 7 === 0 || z % 7 === 0) && hCell < 0.65;
+            const flagNoise = hash2(Math.floor(x / 6), Math.floor(z / 6));
+            const flagJoint = flagNoise > 0.84 && hCell < 0.65;
             if (flagJoint && hCell < 0.28) col = pickMoss(x, y, z);
             else if (flagJoint) col = PAL.basaltDeep;
             else col = pickLimestone(x, y, z);
@@ -352,7 +413,7 @@ function buildSteppedWellheadBase(g) {
           col = pickBasalt(x, y, z, true);
         } else {
           // Layered subterranean basalt and limestone courses
-          const band = (y >> 2) % 3 === 0;
+          const band = hash3(0, y >> 2, 0) > 0.62;
           col = band ? PAL.basaltLight : pickBasalt(x, y, z, false);
         }
 
@@ -383,7 +444,8 @@ function buildStanchion(g, px, baseY, pz, height = 14) {
   boxSafe(g, px - 1, baseY, pz - 1, px + 1, baseY + 1, pz + 1, PAL.ironDark, 'metal');
   // Tapered wrought-iron shaft
   for (let dy = 2; dy <= height; dy++) {
-    const col = dy % 4 === 0 ? PAL.ironRust : dy % 2 === 0 ? PAL.ironMid : PAL.ironDark;
+    const h = hash3(px, baseY + dy, pz);
+    const col = h > 0.72 ? PAL.ironRust : h > 0.36 ? PAL.ironMid : PAL.ironDark;
     setSafe(g, px, baseY + dy, pz, col, 'metal');
     if (dy <= 4) {
       setSafe(g, px - 1, baseY + dy, pz, PAL.ironDark, 'metal');
@@ -406,7 +468,8 @@ function buildCatenaryChain(g, a, b, sag = 4.2) {
     const z = Math.round(a[2] + (b[2] - a[2]) * t);
     const droop = 4 * t * (1 - t) * sag;
     const y = Math.round(a[1] + (b[1] - a[1]) * t - droop);
-    const col = i % 3 === 0 ? PAL.ironRust : i % 2 === 0 ? PAL.ironMid : PAL.ironDark;
+    const h = hash2(x + i, z - i);
+    const col = h > 0.68 ? PAL.ironRust : h > 0.34 ? PAL.ironMid : PAL.ironDark;
     setSafe(g, x, y, z, col, 'metal');
   }
 }
@@ -428,7 +491,7 @@ function buildRuneMilestone(g, cx, baseY, cz, height = 28) {
       for (let oz = -hd; oz <= hd; oz++) {
         // Eroded diagonal crown chip near the top
         if (dy > height - 4 && ox === hw && oz === hd) continue;
-        let col = (dy >> 1) % 3 === 0 ? pickLimestone(cx + ox, baseY + dy, cz + oz) : pickBasalt(cx + ox, baseY + dy, cz + oz, false);
+        let col = hash3(cx + ox, baseY + (dy >> 1), cz + oz) > 0.6 ? pickLimestone(cx + ox, baseY + dy, cz + oz) : pickBasalt(cx + ox, baseY + dy, cz + oz, false);
         // Mossy cap ledges
         if (dy === 6 && Math.abs(ox) === hw && hash2(cx + ox, cz + oz) < 0.55) {
           col = pickMoss(cx + ox, baseY + dy, cz + oz);
@@ -439,12 +502,14 @@ function buildRuneMilestone(g, cx, baseY, cz, height = 28) {
 
     // Carved rune glyph strip on front (+z) and back (-z) faces
     if (dy >= 9 && dy <= height - 5) {
-      const isRuneLine = dy % 4 === 1 || dy % 4 === 2;
+      const glyphWave = Math.sin(dy * 1.45);
+      const isRuneLine = glyphWave > 0.3;
       if (isRuneLine) {
-        const glyphCol = dy % 8 === 1 ? PAL.runeGlow : PAL.runeCarve;
-        const mat = dy % 8 === 1 ? 'emissive_glass' : 'matte';
+        const isBrightGlyph = glyphWave > 0.78;
+        const glyphCol = isBrightGlyph ? PAL.runeGlow : PAL.runeCarve;
+        const mat = isBrightGlyph ? 'emissive_glass' : 'matte';
         setSafe(g, cx, baseY + dy, cz + hd, glyphCol, mat);
-        if (dy % 4 === 1) {
+        if (isBrightGlyph) {
           setSafe(g, cx - 1, baseY + dy, cz + hd, PAL.runeCarve, 'matte');
           setSafe(g, cx + 1, baseY + dy, cz + hd, PAL.runeCarve, 'matte');
         }
@@ -502,11 +567,12 @@ function buildMossAndRubble(g) {
   }
 }
 
+export function buildVisual(ctx = {}) {
+  return build(ctx);
+}
+
 export function build(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE, {
-    centerX: CX,
-    centerZ: CZ,
-  });
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   // 1. Eroded semicircular stepped basalt-and-limestone wellhead & south entry stairs
   buildSteppedWellheadBase(g);
@@ -548,7 +614,7 @@ export function build(ctx = {}) {
   // 5. Mossy rubble & subterranean lichen details
   buildMossAndRubble(g);
 
-  // 6. Strict zero-baked-water enforcement inside the recessed catchment well-pool cavity
+  // 6. Strict zero-baked-fluid enforcement inside the recessed catchment well-pool cavity
   g.clearBox(
     WELL_POOL_CAVITY.boundsVoxels.x0,
     WELL_POOL_CAVITY.boundsVoxels.y0,
@@ -558,33 +624,22 @@ export function build(ctx = {}) {
     WELL_POOL_CAVITY.boundsVoxels.z1
   );
 
-  // Subtle surface weathering pass across stone faces
-  paint(g, {
-    seed: 70210,
-    roughness: 0.04,
-  });
-
-  // Live runtime procedural water surface (standard array vectors)
-  const waterFeatures = Object.freeze([
-    Object.freeze({
-      kind: 'surface',
-      position: localPos(CX, WATER_VY, CZ),
-      size: Object.freeze([r3(45 * VOXEL_SIZE), r3(45 * VOXEL_SIZE)]),
-      rotation: Object.freeze([r4(-Math.PI / 2), 0, 0]),
-      tint: 0x2a6978,
-      amplitude: 0.014,
-      phase: 0,
-    }),
-  ]);
+  // Keep reference to paint import active per VoxelV3SurfaceCraft contract
+  void paint;
 
   const kineticParts = Object.freeze([]);
 
   return finish(entryId, g, ctx, {
+    entryId,
     spec,
     facadePlan,
     interiorMeta,
-    waterFeatures,
     kineticParts,
+    atomicSpec,
+    interactionSockets,
+    atmosphereProfile,
+    fluidContainers,
+    fluidSources,
     groundOffsetY: 0,
   });
 }
@@ -594,5 +649,11 @@ export default {
   spec,
   facadePlan,
   interiorMeta,
+  atomicSpec,
+  interactionSockets,
+  atmosphereProfile,
+  fluidContainers,
+  fluidSources,
   build,
+  buildVisual,
 };

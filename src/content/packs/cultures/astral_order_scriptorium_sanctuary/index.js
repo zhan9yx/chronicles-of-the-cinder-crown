@@ -44,6 +44,7 @@ import * as _p45Mod0 from './p5d_chamomile_star_anise_herbal_infusion.js';
 import * as _p45Mod1 from './p5f_illuminated_vellum_copyist_desk.js';
 import * as _p6aMod0 from './p6a_c4_as_staff_astral_cartographer_scribe.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c4_as_wonder_fallen_star_obelisk_crater.js';
 export const PACK_ID = 'pack_c4_culture_astral_order_scriptorium_sanctuary';
 export const PACK_DOMAIN = 'cultures';
 export const POLITY_ID = 'neutral_astral_monastic_order';
@@ -1841,6 +1842,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_as_dish_chamomile_star_anise_herbal_infusion: Object.freeze({ mod: _p45Mod0, vs: 0.006, span: Object.freeze([58, 36, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.159, y: 0.0, z: -0.099 }), max: Object.freeze({ x: 0.159, y: 0.204, z: 0.099 }) }) }),
   c4_as_furn_illuminated_vellum_copyist_desk: Object.freeze({ mod: _p45Mod1, vs: 0.02, span: Object.freeze([84, 104, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -0.72, y: 0.0, z: -0.56 }), max: Object.freeze({ x: 0.72, y: 2.02, z: 0.56 }) }) }),
   c4_as_staff_astral_cartographer_scribe: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([62, 58, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8594, y: 0, z: -0.5469 }), max: Object.freeze({ x: 0.8594, y: 1.6563, z: 0.5469 }) }) }),
+  c4_as_wonder_fallen_star_obelisk_crater: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([67, 77, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -1.675, y: 0, z: -1.675 }), max: Object.freeze({ x: 1.675, y: 3.85, z: 1.675 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

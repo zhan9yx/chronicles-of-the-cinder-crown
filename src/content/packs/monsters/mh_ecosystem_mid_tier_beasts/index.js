@@ -78,6 +78,12 @@ import * as _p45Mod7 from './p5r_mhb_prt_sawclaw_crab_pincerplate.js';
 import * as _p6fMod0 from './p6f_c11_mhb_trk_crest_lizard_molthusk.js';
 import * as _p6fMod1 from './p6f_c11_mhb_trk_splitwood_boar_mudtracks.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c11_mhb_trk_reef_crab_shellmiddens.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c11_mhb_trk_rollrock_slag_roost.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c11_mhb_trk_sickle_scorpion_funnelpit.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c11_mhb_trk_strike_eagle_cliffeyrie.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c11_mhb_trk_tundra_wolf_iceboneden.js';
+import * as _w7bS2Mod5 from './standalone/w7_wonder_c11_mhb_trk_venomsilk_cocoon_hollow.js';
 export {
   EIGHT_ECOSYSTEM_BIOMES,
   MID_TIER_HUNTING_BEAST_SPECS,
@@ -916,6 +922,12 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_mhb_prt_sawclaw_crab_pincerplate: Object.freeze({ mod: _p45Mod7, vs: 0.008, span: Object.freeze([66, 44, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.212, y: 0.0, z: -0.092 }), max: Object.freeze({ x: 0.212, y: 0.328, z: 0.092 }) }) }),
   c11_mhb_trk_crest_lizard_molthusk: Object.freeze({ mod: _p6fMod0, vs: 0.014, span: Object.freeze([56, 34, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.308, y: 0, z: -0.252 }), max: Object.freeze({ x: 0.308, y: 0.364, z: 0.252 }) }) }),
   c11_mhb_trk_splitwood_boar_mudtracks: Object.freeze({ mod: _p6fMod1, vs: 0.015, span: Object.freeze([58, 34, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.36, y: 0, z: -0.3 }), max: Object.freeze({ x: 0.36, y: 0.39, z: 0.3 }) }) }),
+  c11_mhb_trk_reef_crab_shellmiddens: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([60, 22, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -1.5, y: 0, z: -1.4 }), max: Object.freeze({ x: 1.5, y: 1.1, z: 1.4 }) }) }),
+  c11_mhb_trk_rollrock_slag_roost: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([115, 50, 115]), bounds: Object.freeze({ min: Object.freeze({ x: -2.875, y: 0, z: -2.875 }), max: Object.freeze({ x: 2.875, y: 2.5, z: 2.875 }) }) }),
+  c11_mhb_trk_sickle_scorpion_funnelpit: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([115, 59, 115]), bounds: Object.freeze({ min: Object.freeze({ x: -2.875, y: 0, z: -2.875 }), max: Object.freeze({ x: 2.875, y: 2.95, z: 2.875 }) }) }),
+  c11_mhb_trk_strike_eagle_cliffeyrie: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([88, 98, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -2.2, y: 0, z: -2.2 }), max: Object.freeze({ x: 2.2, y: 4.9, z: 2.2 }) }) }),
+  c11_mhb_trk_tundra_wolf_iceboneden: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([124, 69, 93]), bounds: Object.freeze({ min: Object.freeze({ x: -3.1, y: 0, z: -2.325 }), max: Object.freeze({ x: 3.1, y: 3.45, z: 2.325 }) }) }),
+  c11_mhb_trk_venomsilk_cocoon_hollow: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([104, 85, 102]), bounds: Object.freeze({ min: Object.freeze({ x: -2.6, y: 0, z: -2.55 }), max: Object.freeze({ x: 2.6, y: 4.25, z: 2.55 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

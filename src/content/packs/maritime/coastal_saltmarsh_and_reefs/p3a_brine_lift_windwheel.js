@@ -141,24 +141,38 @@ export const fluidContainers = Object.freeze([
 
 export const fluidSources = Object.freeze([
   Object.freeze({
-    id: 'brine_sump_tidal_seep',
-    kind: 'brine_pump_intake',
-    fluidKind: 'water',
-    targetContainerId: 'brine_lift_stone_sump',
-    localPos: localVec(35.5, SUMP_BED_VY, 48.5),
-    normal: Object.freeze({ x: 0, y: 1, z: 0 }),
-    radiusM: r3(7 * VOXEL_SIZE),
+    id: "brine_sump_tidal_seep",
+    kind: "brine_pump_intake",
+    fluidKind: "water",
+    targetContainerId: "brine_lift_stone_sump",
+    position: Object.freeze([-0.9, 0.2, 0.02]),
+    normal: Object.freeze([0, 1, 0]),
+    thicknessM: 0.66,
+    aeratedCore: true,
+    flowVelocityMps: 0.95,
+    causticDepthAbsorption: 0.58,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: Object.freeze([-0.9, 0.28, 0.02]), radiusM: 0.48 }),
+    ]),
     flowRateLs: 0.85,
+    radiusM: 0.28,
   }),
   Object.freeze({
-    id: 'brine_bucket_lift_discharge',
-    kind: 'bucket_lift_discharge',
-    fluidKind: 'water',
-    targetContainerId: 'elevated_brine_flume_trough',
-    localPos: localVec(44, 55, 49),
-    normal: Object.freeze({ x: 0, y: -1, z: 0 }),
-    radiusM: r3(3.5 * VOXEL_SIZE),
+    id: "brine_bucket_lift_discharge",
+    kind: "bucket_lift_discharge",
+    fluidKind: "water",
+    targetContainerId: "elevated_brine_flume_trough",
+    position: Object.freeze([-0.56, 2.2, 0.04]),
+    normal: Object.freeze([0, -1, 0]),
+    thicknessM: 0.56,
+    aeratedCore: true,
+    flowVelocityMps: 1.15,
+    causticDepthAbsorption: 0.52,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: Object.freeze([-0.48, 1.96, 0.04]), radiusM: 0.48 }),
+    ]),
     flowRateLs: 0.65,
+    radiusM: 0.14,
   }),
 ]);
 
@@ -247,6 +261,40 @@ export const furnishingMeta = Object.freeze({
       role: 'gather',
       position: localNominal(81, 3, 20),
       facing: Object.freeze([0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'sock_p3a_windwheel_sump',
+      kind: 'water',
+      label: 'Draw brine water from the dry-stone windwheel sump',
+      approachLocal: Object.freeze({
+        position: localVec(35, 4, 68),
+        yaw: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: localVec(35, SUMP_LIP_VY, 48),
+        yaw: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: localVec(35, 4, 72),
+        yaw: 0,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_p3a_windwheel_catwalk',
+      kind: 'clue',
+      label: 'Inspect the timber wind-sail rotor and storm lantern catwalk',
+      approachLocal: Object.freeze({
+        position: localVec(45, 46, 66),
+        yaw: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: localVec(45, 48, 58),
+        yaw: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: localVec(45, 46, 68),
+        yaw: 0,
+      }),
     }),
   ]),
 });
@@ -647,8 +695,8 @@ export function build(idOrCtx = {}, maybeCtx) {
         chainX,
         y,
         48,
-        y % 2 === 0 ? P.ironDark : P.hempDark,
-        y % 2 === 0 ? 'forged_metal' : 'matte_voxel'
+        ((y & 1) === 0) ? P.ironDark : P.hempDark,
+        ((y & 1) === 0) ? 'forged_metal' : 'matte_voxel'
       );
     }
   }
@@ -742,8 +790,8 @@ export function build(idOrCtx = {}, maybeCtx) {
         chainX,
         y,
         48,
-        y % 2 === 0 ? P.ironDark : P.hempDark,
-        y % 2 === 0 ? 'forged_metal' : 'matte_voxel'
+        ((y & 1) === 0) ? P.ironDark : P.hempDark,
+        ((y & 1) === 0) ? 'forged_metal' : 'matte_voxel'
       );
     }
   }
@@ -780,6 +828,9 @@ export function build(idOrCtx = {}, maybeCtx) {
     spec,
     machineSpec,
     furnishingMeta,
+    interactionSockets,
+    atomicSpec,
+    atmosphereProfile,
     facadePlan,
     interiorMeta,
     fluidContainers,
@@ -793,6 +844,70 @@ export function build(idOrCtx = {}, maybeCtx) {
   });
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_p3a_windwheel_sump',
+    kind: 'water',
+    label: 'Draw brine water from the dry-stone windwheel sump',
+    approachLocal: Object.freeze({
+      position: localVec(35, 4, 68),
+      yaw: Math.PI,
+    }),
+    contactLocal: Object.freeze({
+      position: localVec(35, SUMP_LIP_VY, 48),
+      yaw: Math.PI,
+    }),
+    exitLocal: Object.freeze({
+      position: localVec(35, 4, 72),
+      yaw: 0,
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_p3a_windwheel_catwalk',
+    kind: 'clue',
+    label: 'Inspect the timber wind-sail rotor and storm lantern catwalk',
+    approachLocal: Object.freeze({
+      position: localVec(45, 46, 66),
+      yaw: Math.PI,
+    }),
+    contactLocal: Object.freeze({
+      position: localVec(45, 48, 58),
+      yaw: Math.PI,
+    }),
+    exitLocal: Object.freeze({
+      position: localVec(45, 46, 68),
+      yaw: 0,
+    }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'p3a_brine_sump_water',
+      kind: 'water',
+      socket: 'sock_p3a_windwheel_sump',
+      at: localNominal(35, SUMP_LIP_VY, 48),
+    }),
+    Object.freeze({
+      id: 'p3a_catwalk_clue',
+      kind: 'clue',
+      socket: 'sock_p3a_windwheel_catwalk',
+      at: localNominal(45, 48, 58),
+    }),
+  ]),
+});
+
+export const atmosphereProfile = Object.freeze({
+  mode: 'everyday_calm',
+  fogDensity: 0.012,
+  mistLayerHeightM: 1.3,
+  sprayIntensity: 0.24,
+  windDriftMps: 2.4,
+  ambientWarmth: 0.6,
+});
+
 export default Object.freeze({
   ITEM_ID,
   entryId,
@@ -803,6 +918,9 @@ export default Object.freeze({
   hydroRotors,
   machineSpec,
   furnishingMeta,
+  interactionSockets,
+  atomicSpec,
+  atmosphereProfile,
   kineticMetadata,
   kineticParts,
   spec,

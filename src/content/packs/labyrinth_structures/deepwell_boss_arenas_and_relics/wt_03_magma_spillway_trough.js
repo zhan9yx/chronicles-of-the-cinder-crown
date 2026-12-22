@@ -52,7 +52,7 @@ const localPos = (x, y, z) =>
     r4((z - CZ) * VOXEL_SIZE),
   ]);
 
-const WATER_BASIN = Object.freeze({
+const SPILLWAY_BASIN_META = Object.freeze({
   id: 'magma_spillway_conduit_channel',
   kind: 'volcanic_magma_spillway_trough',
   fluidKind: 'magma',
@@ -80,12 +80,11 @@ const WATER_BASIN = Object.freeze({
     y1: RIM_VY + 2,
     z1: 82,
   }),
-  liveShaderWater: true,
 });
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  waterCavities: Object.freeze([WATER_BASIN]),
+  waterCavities: Object.freeze([SPILLWAY_BASIN_META]),
 });
 
 export const spec = Object.freeze({
@@ -102,7 +101,7 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   grade: facadePlan.grade,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
+  waterBasin: SPILLWAY_BASIN_META,
   tags: Object.freeze([
     'labyrinth',
     'deepwell',
@@ -195,17 +194,18 @@ export const fluidSources = Object.freeze([
   Object.freeze({
     id: "magma_spillway_conduit_channel_source",
     kind: "channel_inlet",
+    fluidKind: "lava",
+    targetContainerId: "magma_spillway_conduit_channel",
+    position: Object.freeze([0, 1.69, 0]),
+    normal: Object.freeze([0, -1, 0]),
+    thicknessM: 0.76,
+    aeratedCore: true,
+    flowVelocityMps: 1.38,
+    causticDepthAbsorption: 0.56,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: Object.freeze([0.6, 0.45, 0]), radiusM: 0.48 }),
+    ]),
     flowRateLs: 18,
-    localPos: Object.freeze({
-      x: 0,
-      y: 1.69,
-      z: 0,
-    }),
-    normal: Object.freeze({
-      x: 0,
-      y: -1,
-      z: 0,
-    }),
     radiusM: 0.15,
   }),
 ]);
@@ -468,11 +468,72 @@ function _buildDryRaw(ctx = {}) {
   return handle;
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_wt03_magma_trough_water',
+    kind: 'water',
+    label: 'Inspect the dry basalt spillway channel along the outer wall',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 1.8 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 1.1 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 2.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_wt03_magma_trough_clue',
+    kind: 'clue',
+    label: 'Inspect scorched obsidian channel and ember rune baffles',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.3, y: 1.0, z: 1.3 }), yaw: Math.PI * 1.25 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.8, y: 1.2, z: 0.6 }), yaw: Math.PI * 1.25 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 1.0, z: 1.5 }), yaw: Math.PI * 0.25 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'wt03_magma_trough_water_port',
+      kind: 'water',
+      socket: 'sock_wt03_magma_trough_water',
+      at: Object.freeze([0, 0.9, 1.1]),
+    }),
+    Object.freeze({
+      id: 'wt03_magma_rune_clue',
+      kind: 'clue',
+      socket: 'sock_wt03_magma_trough_clue',
+      at: Object.freeze([0.8, 1.2, 0.6]),
+    }),
+  ]),
+});
+
+export const atmosphereProfile = Object.freeze({
+  mode: 'everyday_calm',
+  fogDensity: 0.016,
+  mistLayerHeightM: 0.9,
+  sprayIntensity: 0.14,
+  windDriftMps: 1.5,
+  ambientWarmth: 0.76,
+});
+
+export const anomalyOverrideSpec = Object.freeze({
+  eventGated: true,
+  defaultActive: false,
+  anomalyId: 'wt03_magma_spillway_surge',
+  label: 'Event-gated magma conduit surge and ember rune activation',
+  emitterLocal: Object.freeze({ x: 0, y: 1.69, z: 0 }),
+  radiusM: 3.8,
+});
+
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   spec,
+  fluidContainers,
+  fluidSources,
+  interactionSockets,
+  atomicSpec,
+  atmosphereProfile,
+  anomalyOverrideSpec,
   build,
 });
 
@@ -481,6 +542,10 @@ export function build(...args) {
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
+    h.atmosphereProfile = atmosphereProfile;
+    h.anomalyOverrideSpec = anomalyOverrideSpec;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }

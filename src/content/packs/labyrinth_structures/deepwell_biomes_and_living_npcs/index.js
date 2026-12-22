@@ -29,6 +29,21 @@ import * as _p45Mod3 from './p4s2_camp_glowmoss_apothecary.js';
 import * as _p45Mod4 from './p4s2_camp_outpost_pavilion.js';
 import * as _p45Mod5 from './p4s2_camp_winch_cage_station.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c7_dw_amber_resin_petrified_grove.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c7_dw_basalt_hex_column_terrace.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c7_dw_boiling_spring_steam_bridge.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c7_dw_bronze_bell_echo_gallery.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c7_dw_deepwell_hundredth_threshold.js';
+import * as _w7bS2Mod5 from './standalone/w7_wonder_c7_dw_fluorite_star_vault_cavern.js';
+import * as _w7bS2Mod6 from './standalone/w7_wonder_c7_dw_giant_root_trestle_span.js';
+import * as _w7bS2Mod7 from './standalone/w7_wonder_c7_dw_maglev_shattered_crag_vale.js';
+import * as _w7bS2Mod8 from './standalone/w7_wonder_c7_dw_molten_gold_shaft_platform.js';
+import * as _w7bS2Mod9 from './standalone/w7_wonder_c7_dw_mycelium_hammock_canopy.js';
+import * as _w7bS2Mod10 from './standalone/w7_wonder_c7_dw_rime_ice_crystal_corridor.js';
+import * as _w7bS2Mod11 from './standalone/w7_wonder_c7_dw_rusted_armor_war_causeway.js';
+import * as _w7bS2Mod12 from './standalone/w7_wonder_c7_dw_stalactite_dripstone_hall.js';
+import * as _w7bS2Mod13 from './standalone/w7_wonder_c7_dw_sunken_hull_blackwater_cove.js';
+import * as _w7bS2Mod14 from './standalone/w7_wonder_c7_dw_white_salt_crystal_slope.js';
 export const PACK_ID = 'pack_c7_deepwell_biomes_and_living_npcs';
 
 const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
@@ -445,6 +460,21 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c7_dw_camp_glowmoss_apothecary: Object.freeze({ mod: _p45Mod3, vs: 0.08, span: Object.freeze([156, 124, 136]), bounds: Object.freeze({ min: Object.freeze({ x: -5.12, y: 0.0, z: -4.16 }), max: Object.freeze({ x: 5.12, y: 7.92, z: 4.16 }) }) }),
   c7_dw_camp_outpost_pavilion: Object.freeze({ mod: _p45Mod4, vs: 0.08, span: Object.freeze([144, 140, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -5.16, y: 0.0, z: -5.16 }), max: Object.freeze({ x: 5.16, y: 10.48, z: 5.16 }) }) }),
   c7_dw_camp_winch_cage_station: Object.freeze({ mod: _p45Mod5, vs: 0.08, span: Object.freeze([148, 112, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -5.0, y: 0.0, z: -4.04 }), max: Object.freeze({ x: 5.0, y: 8.96, z: 4.04 }) }) }),
+  c7_dw_amber_resin_petrified_grove: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([127, 145, 131]), bounds: Object.freeze({ min: Object.freeze({ x: -3.175, y: 0, z: -3.275 }), max: Object.freeze({ x: 3.175, y: 7.25, z: 3.275 }) }) }),
+  c7_dw_basalt_hex_column_terrace: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([133, 92, 130]), bounds: Object.freeze({ min: Object.freeze({ x: -3.325, y: 0, z: -3.25 }), max: Object.freeze({ x: 3.325, y: 4.6, z: 3.25 }) }) }),
+  c7_dw_boiling_spring_steam_bridge: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([137, 65, 117]), bounds: Object.freeze({ min: Object.freeze({ x: -3.425, y: 0, z: -2.925 }), max: Object.freeze({ x: 3.425, y: 3.25, z: 2.925 }) }) }),
+  c7_dw_bronze_bell_echo_gallery: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([74, 67, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -1.85, y: 0, z: -1.2 }), max: Object.freeze({ x: 1.85, y: 3.35, z: 1.2 }) }) }),
+  c7_dw_deepwell_hundredth_threshold: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([117, 123, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.925, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.925, y: 6.15, z: 2.7 }) }) }),
+  c7_dw_fluorite_star_vault_cavern: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([101, 104, 101]), bounds: Object.freeze({ min: Object.freeze({ x: -2.525, y: 0, z: -2.525 }), max: Object.freeze({ x: 2.525, y: 5.2, z: 2.525 }) }) }),
+  c7_dw_giant_root_trestle_span: Object.freeze({ mod: _w7bS2Mod6, vs: 0.05, span: Object.freeze([130, 63, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -3.25, y: 0, z: -1.65 }), max: Object.freeze({ x: 3.25, y: 3.15, z: 1.65 }) }) }),
+  c7_dw_maglev_shattered_crag_vale: Object.freeze({ mod: _w7bS2Mod7, vs: 0.05, span: Object.freeze([103, 89, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.575, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.575, y: 4.45, z: 2.625 }) }) }),
+  c7_dw_molten_gold_shaft_platform: Object.freeze({ mod: _w7bS2Mod8, vs: 0.05, span: Object.freeze([108, 81, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.7, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.7, y: 4.05, z: 2.7 }) }) }),
+  c7_dw_mycelium_hammock_canopy: Object.freeze({ mod: _w7bS2Mod9, vs: 0.05, span: Object.freeze([109, 79, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -2.725, y: 0, z: -2.725 }), max: Object.freeze({ x: 2.725, y: 3.95, z: 2.725 }) }) }),
+  c7_dw_rime_ice_crystal_corridor: Object.freeze({ mod: _w7bS2Mod10, vs: 0.05, span: Object.freeze([108, 74, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.7, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.7, y: 3.7, z: 2.7 }) }) }),
+  c7_dw_rusted_armor_war_causeway: Object.freeze({ mod: _w7bS2Mod11, vs: 0.05, span: Object.freeze([109, 75, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.725, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.725, y: 3.75, z: 2.7 }) }) }),
+  c7_dw_stalactite_dripstone_hall: Object.freeze({ mod: _w7bS2Mod12, vs: 0.05, span: Object.freeze([129, 149, 126]), bounds: Object.freeze({ min: Object.freeze({ x: -3.225, y: 0, z: -3.15 }), max: Object.freeze({ x: 3.225, y: 7.45, z: 3.15 }) }) }),
+  c7_dw_sunken_hull_blackwater_cove: Object.freeze({ mod: _w7bS2Mod13, vs: 0.05, span: Object.freeze([137, 82, 129]), bounds: Object.freeze({ min: Object.freeze({ x: -3.425, y: 0, z: -3.225 }), max: Object.freeze({ x: 3.425, y: 4.1, z: 3.225 }) }) }),
+  c7_dw_white_salt_crystal_slope: Object.freeze({ mod: _w7bS2Mod14, vs: 0.05, span: Object.freeze([136, 86, 130]), bounds: Object.freeze({ min: Object.freeze({ x: -3.4, y: 0, z: -3.25 }), max: Object.freeze({ x: 3.4, y: 4.3, z: 3.25 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

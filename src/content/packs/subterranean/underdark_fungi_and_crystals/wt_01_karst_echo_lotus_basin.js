@@ -49,7 +49,105 @@ const localPos = (x, y, z) =>
     r4((z - CZ) * VOXEL_SIZE),
   ]);
 
-const WATER_BASIN = Object.freeze({
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'karst_calcite_lotus_bowl',
+    closedShell: true,
+    initialMass: 0,
+    boundsLocal: Object.freeze({
+      min: localPos(CX - 22, FLOOR_VY, CZ - 22),
+      max: localPos(CX + 22, RIM_VY, CZ + 22),
+    }),
+    maxDepthM: r4((RIM_VY - FLOOR_VY) * VOXEL_SIZE),
+  }),
+]);
+
+export const fluidSources = Object.freeze([
+  Object.freeze({
+    id: "karst_echo_drip_source",
+    kind: "flow",
+    fluidKind: "water",
+    targetContainerId: "karst_calcite_lotus_bowl",
+    position: Object.freeze([0, 2.38, 0]),
+    normal: Object.freeze([0, -1, 0]),
+    thicknessM: 0.58,
+    aeratedCore: true,
+    flowVelocityMps: 0.92,
+    causticDepthAbsorption: 0.37,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 0.9625, 0]), radiusM: 0.52 }),
+    ]),
+  }),
+]);
+
+export const atmosphereProfile = Object.freeze({
+  id: 'karst_echo_lotus_calm',
+  mood: 'everyday_calm',
+  ambientTintHex: 0xdceeee,
+  fogHex: 0x1e2e30,
+  fogDensity: 0.0055,
+  particleHint: 'drifting_mist_motes',
+  windStrength: 0.06,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'water_draw_lotus_basin',
+    kind: 'water_draw',
+    portId: 'water',
+    label: 'Draw mineral water from the calcite lotus bowl',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: 0.0, y: 0, z: 1.75 }),
+      yaw: Math.PI,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: 0.0, y: 1.05, z: 0.92 }),
+      yaw: Math.PI,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: 0.0, y: 0, z: 2.05 }),
+      yaw: Math.PI,
+    }),
+  }),
+  Object.freeze({
+    id: 'inspect_echo_stalactite',
+    kind: 'inspect',
+    portId: 'inspect',
+    label: 'Inspect the resonant echo-drip stalactite arch',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: 1.55, y: 0, z: 0.85 }),
+      yaw: -Math.PI * 0.5,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: 0.85, y: 1.25, z: 0.25 }),
+      yaw: -Math.PI * 0.5,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: 1.85, y: 0, z: 0.95 }),
+      yaw: -Math.PI * 0.5,
+    }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'water',
+      kind: 'water',
+      socket: 'water_draw_lotus_basin',
+      at: Object.freeze([0.0, 1.05, 0.92]),
+    }),
+    Object.freeze({
+      id: 'inspect',
+      kind: 'clue',
+      socket: 'inspect_echo_stalactite',
+      at: Object.freeze([0.85, 1.25, 0.25]),
+    }),
+  ]),
+});
+
+const LOTUS_BOWL_CAVITY = Object.freeze({
   id: 'karst_calcite_lotus_bowl',
   kind: 'terraced_calcite_mineral_pool',
   floorY: r4(FLOOR_VY * VOXEL_SIZE),
@@ -76,12 +174,11 @@ const WATER_BASIN = Object.freeze({
     y1: RIM_VY + 2,
     z1: CZ + 34,
   }),
-  liveShaderWater: true,
 });
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  waterCavities: Object.freeze([WATER_BASIN]),
+  waterCavities: Object.freeze([LOTUS_BOWL_CAVITY]),
 });
 
 export const spec = Object.freeze({
@@ -98,7 +195,8 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   grade: facadePlan.grade,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
+  fluidContainers,
+  fluidSources,
   tags: Object.freeze(['subterranean', 'karst', 'calcite', 'water_feature', 'bioluminescent', 'biome_wonder']),
 });
 
@@ -360,6 +458,11 @@ export function build(ctx = {}) {
     interiorMeta,
     waterFeatures,
     kineticParts,
+    fluidContainers,
+    fluidSources,
+    atmosphereProfile,
+    interactionSockets,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
@@ -369,5 +472,10 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   spec,
+  fluidContainers,
+  fluidSources,
+  atmosphereProfile,
+  interactionSockets,
+  atomicSpec,
   build,
 });

@@ -33,6 +33,24 @@ import * as _p45Mod3 from './p5p_matted_white_saltmound.js';
 import * as _p45Mod4 from './p5p_salinity_float_vat.js';
 import * as _p45Mod5 from './p5p_sunfish_bamboo_trestle.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c10_cst_barnacle_shell_reef.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c10_cst_breakwater_wave_blocks.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c10_cst_chain_bell_channel_buoy.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c10_cst_cobblestone_sea_dike.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c10_cst_driftwood_plank_jetty.js';
+import * as _w7bS2Mod5 from './standalone/w7_wonder_c10_cst_fishing_net_dryrack.js';
+import * as _w7bS2Mod6 from './standalone/w7_wonder_c10_cst_kelp_laver_reefbed.js';
+import * as _w7bS2Mod7 from './standalone/w7_wonder_c10_cst_mangrove_stilted_grove.js';
+import * as _w7bS2Mod8 from './standalone/w7_wonder_c10_cst_pitch_hull_careen_cradle.js';
+import * as _w7bS2Mod9 from './standalone/w7_wonder_c10_cst_reef_stone_beacon_post.js';
+import * as _w7bS2Mod10 from './standalone/w7_wonder_c10_cst_saltworker_thatch_shade.js';
+import * as _w7bS2Mod11 from './standalone/w7_wonder_c10_cst_shoal_coral_shingle.js';
+import * as _w7bS2Mod12 from './standalone/w7_wonder_c10_cst_stepped_brine_saltpan.js';
+import * as _w7bS2Mod13 from './standalone/w7_wonder_c10_cst_stranded_whalebone_dune.js';
+import * as _w7bS2Mod14 from './standalone/w7_wonder_c10_cst_tidal_starfish_pool.js';
+import * as _w7bS2Mod15 from './standalone/w7_wonder_c10_cst_wave_carved_seastack.js';
+import * as _w7bS2Mod16 from './standalone/w7_wonder_c10_cst_whitesand_conch_bank.js';
+import * as _w7bS2Mod17 from './standalone/w7_wonder_c10_cst_windbent_coastal_palm.js';
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
 
@@ -362,6 +380,24 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_cst_matted_white_saltmound: Object.freeze({ mod: _p45Mod3, vs: 0.025, span: Object.freeze([86, 74, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -0.925, y: 0.0, z: -0.9 }), max: Object.freeze({ x: 0.925, y: 1.6, z: 0.9 }) }) }),
   c10_cst_salinity_float_vat: Object.freeze({ mod: _p45Mod4, vs: 0.02, span: Object.freeze([76, 82, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.55, y: 0.0, z: -0.39 }), max: Object.freeze({ x: 0.55, y: 1.54, z: 0.39 }) }) }),
   c10_cst_sunfish_bamboo_trestle: Object.freeze({ mod: _p45Mod5, vs: 0.02, span: Object.freeze([92, 92, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.78, y: 0.0, z: -0.31 }), max: Object.freeze({ x: 0.78, y: 1.7, z: 0.31 }) }) }),
+  c10_cst_barnacle_shell_reef: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([134, 47, 125]), bounds: Object.freeze({ min: Object.freeze({ x: -3.35, y: 0, z: -3.125 }), max: Object.freeze({ x: 3.35, y: 2.35, z: 3.125 }) }) }),
+  c10_cst_breakwater_wave_blocks: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([148, 51, 125]), bounds: Object.freeze({ min: Object.freeze({ x: -3.7, y: 0, z: -3.125 }), max: Object.freeze({ x: 3.7, y: 2.55, z: 3.125 }) }) }),
+  c10_cst_chain_bell_channel_buoy: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([65, 91, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -1.625, y: 0, z: -1.65 }), max: Object.freeze({ x: 1.625, y: 4.55, z: 1.65 }) }) }),
+  c10_cst_cobblestone_sea_dike: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([136, 53, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -3.4, y: 0, z: -2.3 }), max: Object.freeze({ x: 3.4, y: 2.65, z: 2.3 }) }) }),
+  c10_cst_driftwood_plank_jetty: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([136, 70, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -3.4, y: 0, z: -2.1 }), max: Object.freeze({ x: 3.4, y: 3.5, z: 2.1 }) }) }),
+  c10_cst_fishing_net_dryrack: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([114, 77, 77]), bounds: Object.freeze({ min: Object.freeze({ x: -2.85, y: 0, z: -1.925 }), max: Object.freeze({ x: 2.85, y: 3.85, z: 1.925 }) }) }),
+  c10_cst_kelp_laver_reefbed: Object.freeze({ mod: _w7bS2Mod6, vs: 0.05, span: Object.freeze([128, 55, 116]), bounds: Object.freeze({ min: Object.freeze({ x: -3.2, y: 0, z: -2.9 }), max: Object.freeze({ x: 3.2, y: 2.75, z: 2.9 }) }) }),
+  c10_cst_mangrove_stilted_grove: Object.freeze({ mod: _w7bS2Mod7, vs: 0.05, span: Object.freeze([109, 85, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -2.725, y: 0, z: -2.725 }), max: Object.freeze({ x: 2.725, y: 4.25, z: 2.725 }) }) }),
+  c10_cst_pitch_hull_careen_cradle: Object.freeze({ mod: _w7bS2Mod8, vs: 0.05, span: Object.freeze([110, 40, 111]), bounds: Object.freeze({ min: Object.freeze({ x: -2.75, y: 0, z: -2.775 }), max: Object.freeze({ x: 2.75, y: 2, z: 2.775 }) }) }),
+  c10_cst_reef_stone_beacon_post: Object.freeze({ mod: _w7bS2Mod9, vs: 0.05, span: Object.freeze([104, 104, 103]), bounds: Object.freeze({ min: Object.freeze({ x: -2.6, y: 0, z: -2.575 }), max: Object.freeze({ x: 2.6, y: 5.2, z: 2.575 }) }) }),
+  c10_cst_saltworker_thatch_shade: Object.freeze({ mod: _w7bS2Mod10, vs: 0.05, span: Object.freeze([104, 70, 103]), bounds: Object.freeze({ min: Object.freeze({ x: -2.6, y: 0, z: -2.575 }), max: Object.freeze({ x: 2.6, y: 3.5, z: 2.575 }) }) }),
+  c10_cst_shoal_coral_shingle: Object.freeze({ mod: _w7bS2Mod11, vs: 0.05, span: Object.freeze([141, 24, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -3.525, y: 0, z: -3.1 }), max: Object.freeze({ x: 3.525, y: 1.2, z: 3.1 }) }) }),
+  c10_cst_stepped_brine_saltpan: Object.freeze({ mod: _w7bS2Mod12, vs: 0.05, span: Object.freeze([127, 31, 113]), bounds: Object.freeze({ min: Object.freeze({ x: -3.175, y: 0, z: -2.825 }), max: Object.freeze({ x: 3.175, y: 1.55, z: 2.825 }) }) }),
+  c10_cst_stranded_whalebone_dune: Object.freeze({ mod: _w7bS2Mod13, vs: 0.05, span: Object.freeze([143, 89, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -3.575, y: 0, z: -2.7 }), max: Object.freeze({ x: 3.575, y: 4.45, z: 2.7 }) }) }),
+  c10_cst_tidal_starfish_pool: Object.freeze({ mod: _w7bS2Mod14, vs: 0.05, span: Object.freeze([137, 22, 127]), bounds: Object.freeze({ min: Object.freeze({ x: -3.425, y: 0, z: -3.175 }), max: Object.freeze({ x: 3.425, y: 1.1, z: 3.175 }) }) }),
+  c10_cst_wave_carved_seastack: Object.freeze({ mod: _w7bS2Mod15, vs: 0.05, span: Object.freeze([57, 90, 53]), bounds: Object.freeze({ min: Object.freeze({ x: -1.425, y: 0, z: -1.325 }), max: Object.freeze({ x: 1.425, y: 4.5, z: 1.325 }) }) }),
+  c10_cst_whitesand_conch_bank: Object.freeze({ mod: _w7bS2Mod16, vs: 0.05, span: Object.freeze([62, 22, 57]), bounds: Object.freeze({ min: Object.freeze({ x: -1.55, y: 0, z: -1.425 }), max: Object.freeze({ x: 1.55, y: 1.1, z: 1.425 }) }) }),
+  c10_cst_windbent_coastal_palm: Object.freeze({ mod: _w7bS2Mod17, vs: 0.05, span: Object.freeze([73, 86, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -1.825, y: 0, z: -1.1 }), max: Object.freeze({ x: 1.825, y: 4.3, z: 1.1 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

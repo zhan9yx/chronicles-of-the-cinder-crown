@@ -42,6 +42,11 @@ import * as _p6bMod2 from './p6b_c8_dwb_mech_frost_jet_valve.js';
 import * as _p6bMod3 from './p6b_c8_dwb_mech_pendulum_battering_ram.js';
 import * as _p6bMod4 from './p6b_c8_dwb_mech_umbral_shutter_screen.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c8_dwb_mech_quake_rockfall_pillar.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c8_dwb_mech_resonance_amp_cluster.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c8_dwb_mech_star_ward_plinth.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c8_dwb_mech_tethered_step_slabs.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c8_dwb_mech_updraft_wind_shaft.js';
 export const PACK_ID = 'pack_c8_deepwell_boss_arenas_and_relics';
 export const PACK_VERSION = '1.0.0';
 export const PACK_DOMAIN = 'labyrinth_structures';
@@ -529,6 +534,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_dwb_mech_frost_jet_valve: Object.freeze({ mod: _p6bMod2, vs: 0.014, span: Object.freeze([84, 108, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -0.427, y: 0, z: -0.427 }), max: Object.freeze({ x: 0.427, y: 1.498, z: 0.427 }) }) }),
   c8_dwb_mech_pendulum_battering_ram: Object.freeze({ mod: _p6bMod3, vs: 0.02, span: Object.freeze([86, 96, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -0.78, y: 0, z: -0.52 }), max: Object.freeze({ x: 0.78, y: 1.9, z: 0.52 }) }) }),
   c8_dwb_mech_umbral_shutter_screen: Object.freeze({ mod: _p6bMod4, vs: 0.015, span: Object.freeze([104, 108, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.75, y: 0, z: -0.3525 }), max: Object.freeze({ x: 0.75, y: 1.605, z: 0.3525 }) }) }),
+  c8_dwb_mech_quake_rockfall_pillar: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([63, 83, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -1.575, y: 0, z: -1.55 }), max: Object.freeze({ x: 1.575, y: 4.15, z: 1.55 }) }) }),
+  c8_dwb_mech_resonance_amp_cluster: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([51, 69, 51]), bounds: Object.freeze({ min: Object.freeze({ x: -1.275, y: 0, z: -1.275 }), max: Object.freeze({ x: 1.275, y: 3.45, z: 1.275 }) }) }),
+  c8_dwb_mech_star_ward_plinth: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([89, 96, 89]), bounds: Object.freeze({ min: Object.freeze({ x: -2.225, y: 0, z: -2.225 }), max: Object.freeze({ x: 2.225, y: 4.8, z: 2.225 }) }) }),
+  c8_dwb_mech_tethered_step_slabs: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([97, 99, 97]), bounds: Object.freeze({ min: Object.freeze({ x: -2.425, y: 0, z: -2.425 }), max: Object.freeze({ x: 2.425, y: 4.95, z: 2.425 }) }) }),
+  c8_dwb_mech_updraft_wind_shaft: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([85, 107, 85]), bounds: Object.freeze({ min: Object.freeze({ x: -2.125, y: 0, z: -2.125 }), max: Object.freeze({ x: 2.125, y: 5.35, z: 2.125 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

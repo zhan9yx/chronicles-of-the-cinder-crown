@@ -1186,16 +1186,30 @@ function _upgradeAtFwEntry(entry, cfg) {
     if (cfg.mod.atomicSpec && !fmMod.storageProfile) delete nextFm.storageProfile;
     mergedFm = Object.freeze(nextFm);
   }
+  const modFluidContainers = Array.isArray(cfg.mod.fluidContainers) ? cfg.mod.fluidContainers : null;
+  const modFluidSources = Array.isArray(cfg.mod.fluidSources) ? cfg.mod.fluidSources : null;
   const out = {
     ...up,
     bounds: cfg.bounds,
     ...(cfg.mod.spec ? { spec: cfg.mod.spec } : {}),
     ...(cfg.mod.atomicSpec ? { atomicSpec: cfg.mod.atomicSpec } : {}),
     ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
-    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
-    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+    ...(mergedFm?.interactionSockets
+      ? { interactionSockets: mergedFm.interactionSockets }
+      : cfg.mod.interactionSockets
+        ? { interactionSockets: cfg.mod.interactionSockets }
+        : {}),
+    ...(cfg.mod.atmosphereProfile ? { atmosphereProfile: cfg.mod.atmosphereProfile } : {}),
+    ...(modFluidContainers ? { fluidContainers: modFluidContainers } : {}),
+    ...(modFluidSources ? { fluidSources: modFluidSources } : {}),
+    ...(!modFluidContainers && cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
   };
-  if (cfg.waterLayout) delete out.waterFeatures;
+  if (modFluidContainers) {
+    delete out.waterFeatures;
+    delete out.waterLayout;
+  } else if (cfg.waterLayout) {
+    delete out.waterFeatures;
+  }
   return Object.freeze(out);
 }
 

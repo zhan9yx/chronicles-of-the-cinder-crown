@@ -18,6 +18,21 @@ import {
 import { RURAL_TRANSITION_BIOME_SPECS } from './ruralTransitionSculpts.js';
 import { upgradeBiomesSurfaceWonderEntry } from './mastercraftPart1.js';
 
+import { applyPhase2Pack } from '../phase2Wire.js';
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c1_biome_astral_meteor_fulgurite_crater.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c1_biome_copperanvil_basalt_fumarole.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c1_biome_emeraldbough_root_arch_glade.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c1_biome_highland_heather_tor_moor.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c1_biome_ironthorn_serrated_glacier_spire.js';
+import * as _w7bS2Mod5 from './standalone/w7_wonder_c1_biome_mistfen_peat_spring_terraces.js';
+import * as _w7bS2Mod6 from './standalone/w7_wonder_c1_biome_morningstar_chalk_escarpment.js';
+import * as _w7bS2Mod7 from './standalone/w7_wonder_c5_bio_dry_stone_lichen_field_wall.js';
+import * as _w7bS2Mod8 from './standalone/w7_wonder_c5_bio_harvest_golden_haystack_fork.js';
+import * as _w7bS2Mod9 from './standalone/w7_wonder_c5_bio_mossy_flagstone_terrace_steps.js';
+import * as _w7bS2Mod10 from './standalone/w7_wonder_c5_bio_roadside_moss_cairn_wayshrine.js';
+import * as _w7bS2Mod11 from './standalone/w7_wonder_c5_bio_rutted_cobble_verge_milestone.js';
+import * as _w7bS2Mod12 from './standalone/w7_wonder_c5_bio_split_rail_pasture_timber_fence.js';
+import * as _w7bS2Mod13 from './standalone/w7_wonder_c5_bio_travertine_tiered_spring_seep.js';
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
   'commonwealth_copperanvil',
@@ -1080,7 +1095,7 @@ const BIOME_ENTRIES = Object.freeze(
 
 let activePackDisposers = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: 1,
   packId: 'pack_c1_biomes_surface_wonders',
   packVersion: '1.0.0',
@@ -1146,5 +1161,23 @@ export const pack = Object.freeze({
     activePackDisposers.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c1_biome_astral_meteor_fulgurite_crater: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([113, 66, 106]), bounds: Object.freeze({ min: Object.freeze({ x: -2.825, y: 0, z: -2.65 }), max: Object.freeze({ x: 2.825, y: 3.3, z: 2.65 }) }) }),
+  c1_biome_copperanvil_basalt_fumarole: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([104, 77, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.6, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.6, y: 3.85, z: 2.625 }) }) }),
+  c1_biome_emeraldbough_root_arch_glade: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([112, 92, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -2.8, y: 0, z: -2.8 }), max: Object.freeze({ x: 2.8, y: 4.6, z: 2.8 }) }) }),
+  c1_biome_highland_heather_tor_moor: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([110, 75, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -2.75, y: 0, z: -2.725 }), max: Object.freeze({ x: 2.75, y: 3.75, z: 2.725 }) }) }),
+  c1_biome_ironthorn_serrated_glacier_spire: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([129, 187, 126]), bounds: Object.freeze({ min: Object.freeze({ x: -3.225, y: 0, z: -3.15 }), max: Object.freeze({ x: 3.225, y: 9.35, z: 3.15 }) }) }),
+  c1_biome_mistfen_peat_spring_terraces: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([138, 51, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -3.45, y: 0, z: -3.2 }), max: Object.freeze({ x: 3.45, y: 2.55, z: 3.2 }) }) }),
+  c1_biome_morningstar_chalk_escarpment: Object.freeze({ mod: _w7bS2Mod6, vs: 0.05, span: Object.freeze([138, 125, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -3.45, y: 0, z: -2.725 }), max: Object.freeze({ x: 3.45, y: 6.25, z: 2.725 }) }) }),
+  c5_bio_dry_stone_lichen_field_wall: Object.freeze({ mod: _w7bS2Mod7, vs: 0.05, span: Object.freeze([146, 38, 61]), bounds: Object.freeze({ min: Object.freeze({ x: -3.65, y: 0, z: -1.525 }), max: Object.freeze({ x: 3.65, y: 1.9, z: 1.525 }) }) }),
+  c5_bio_harvest_golden_haystack_fork: Object.freeze({ mod: _w7bS2Mod8, vs: 0.05, span: Object.freeze([66, 55, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -1.65, y: 0, z: -1.6 }), max: Object.freeze({ x: 1.65, y: 2.75, z: 1.6 }) }) }),
+  c5_bio_mossy_flagstone_terrace_steps: Object.freeze({ mod: _w7bS2Mod9, vs: 0.05, span: Object.freeze([76, 30, 82]), bounds: Object.freeze({ min: Object.freeze({ x: -1.9, y: 0, z: -2.05 }), max: Object.freeze({ x: 1.9, y: 1.5, z: 2.05 }) }) }),
+  c5_bio_roadside_moss_cairn_wayshrine: Object.freeze({ mod: _w7bS2Mod10, vs: 0.05, span: Object.freeze([59, 67, 59]), bounds: Object.freeze({ min: Object.freeze({ x: -1.475, y: 0, z: -1.475 }), max: Object.freeze({ x: 1.475, y: 3.35, z: 1.475 }) }) }),
+  c5_bio_rutted_cobble_verge_milestone: Object.freeze({ mod: _w7bS2Mod11, vs: 0.05, span: Object.freeze([71, 49, 70]), bounds: Object.freeze({ min: Object.freeze({ x: -1.775, y: 0, z: -1.75 }), max: Object.freeze({ x: 1.775, y: 2.45, z: 1.75 }) }) }),
+  c5_bio_split_rail_pasture_timber_fence: Object.freeze({ mod: _w7bS2Mod12, vs: 0.05, span: Object.freeze([131, 51, 91]), bounds: Object.freeze({ min: Object.freeze({ x: -3.275, y: 0, z: -2.275 }), max: Object.freeze({ x: 3.275, y: 2.55, z: 2.275 }) }) }),
+  c5_bio_travertine_tiered_spring_seep: Object.freeze({ mod: _w7bS2Mod13, vs: 0.05, span: Object.freeze([131, 93, 118]), bounds: Object.freeze({ min: Object.freeze({ x: -3.275, y: 0, z: -2.95 }), max: Object.freeze({ x: 3.275, y: 4.65, z: 2.95 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

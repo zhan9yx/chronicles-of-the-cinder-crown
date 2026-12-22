@@ -38,6 +38,38 @@ import { CRYSTALS_AND_CROSSINGS_SPECS } from './sculptorsCrystalsAndCrossings.js
 import { upgradeSubterraneanPart1Entry } from './mastercraftPart1.js';
 import { upgradeSubterraneanPart2Entry } from './mastercraftPart2.js';
 
+import { applyPhase2Pack } from '../../phase2Wire.js';
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c10_udk_cryst_amber_resin_outcrop.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c10_udk_cryst_amethyst_slant_cluster.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c10_udk_cryst_fluorite_hex_prism.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c10_udk_cryst_gypsum_blossom_wall.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c10_udk_cryst_magnetite_dark_spire.js';
+import * as _w7bS2Mod5 from './standalone/w7_wonder_c10_udk_cryst_moonwhite_radial_spray.js';
+import * as _w7bS2Mod6 from './standalone/w7_wonder_c10_udk_fungi_azure_moss_carpet.js';
+import * as _w7bS2Mod7 from './standalone/w7_wonder_c10_udk_fungi_coral_jade_tuft.js';
+import * as _w7bS2Mod8 from './standalone/w7_wonder_c10_udk_fungi_cyan_canopy_shroom.js';
+import * as _w7bS2Mod9 from './standalone/w7_wonder_c10_udk_fungi_darkriver_glow_algae.js';
+import * as _w7bS2Mod10 from './standalone/w7_wonder_c10_udk_fungi_fan_woodear_reef.js';
+import * as _w7bS2Mod11 from './standalone/w7_wonder_c10_udk_fungi_hanging_spore_vine.js';
+import * as _w7bS2Mod12 from './standalone/w7_wonder_c10_udk_fungi_lantern_glow_cluster.js';
+import * as _w7bS2Mod13 from './standalone/w7_wonder_c10_udk_fungi_mist_puffball_mound.js';
+import * as _w7bS2Mod14 from './standalone/w7_wonder_c10_udk_fungi_mycelium_root_rock.js';
+import * as _w7bS2Mod15 from './standalone/w7_wonder_c10_udk_fungi_speckled_jelly_cap.js';
+import * as _w7bS2Mod16 from './standalone/w7_wonder_c10_udk_fungi_spiral_goldvein_shroom.js';
+import * as _w7bS2Mod17 from './standalone/w7_wonder_c10_udk_fungi_twin_violet_cap_tree.js';
+import * as _w7bS2Mod18 from './standalone/w7_wonder_c10_udk_karst_calcite_drapery.js';
+import * as _w7bS2Mod19 from './standalone/w7_wonder_c10_udk_karst_stalagmite_pillar.js';
+import * as _w7bS2Mod20 from './standalone/w7_wonder_c10_udk_karst_travertine_terrace_pool.js';
+import * as _w7bS2Mod21 from './standalone/w7_wonder_c10_udk_ruin_bluestone_ferry_steps.js';
+import * as _w7bS2Mod22 from './standalone/w7_wonder_c10_udk_ruin_cliff_plank_catwalk.js';
+import * as _w7bS2Mod23 from './standalone/w7_wonder_c10_udk_ruin_drow_wrought_waylamp.js';
+import * as _w7bS2Mod24 from './standalone/w7_wonder_c10_udk_ruin_duergar_riveted_marker.js';
+import * as _w7bS2Mod25 from './standalone/w7_wonder_c10_udk_ruin_dugout_mooring_post.js';
+import * as _w7bS2Mod26 from './standalone/w7_wonder_c10_udk_ruin_eddy_cobble_shoal.js';
+import * as _w7bS2Mod27 from './standalone/w7_wonder_c10_udk_ruin_glowstone_waystele.js';
+import * as _w7bS2Mod28 from './standalone/w7_wonder_c10_udk_ruin_mirror_still_pool.js';
+import * as _w7bS2Mod29 from './standalone/w7_wonder_c10_udk_ruin_natural_chasm_arch.js';
+import * as _w7bS2Mod30 from './standalone/w7_wonder_c10_udk_ruin_vent_cold_fount.js';
 const PACK_ID = 'pack_c10_underdark_fungi_and_crystals';
 const EXPECTED_DECLARED_DRAW_CALLS = 2;
 const DESCRIPTOR_METRICS_VOXEL_EPSILON = 1e-6;
@@ -337,7 +369,7 @@ export { UDK_SHARED_MATERIAL_KEYS };
 
 const activePackDisposers = new Set();
 
-export const pack = Object.freeze({
+const _phase2BasePack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c10_underdark_fungi_and_crystals',
   packVersion: '1.0.0',
@@ -420,5 +452,40 @@ export const pack = Object.freeze({
     activePackDisposers.clear();
   },
 });
+
+const _PHASE2_OVERRIDES = Object.freeze({
+  c10_udk_cryst_amber_resin_outcrop: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([54, 57, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -1.35, y: 0, z: -1.2 }), max: Object.freeze({ x: 1.35, y: 2.85, z: 1.2 }) }) }),
+  c10_udk_cryst_amethyst_slant_cluster: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([107, 115, 103]), bounds: Object.freeze({ min: Object.freeze({ x: -2.675, y: 0, z: -2.575 }), max: Object.freeze({ x: 2.675, y: 5.75, z: 2.575 }) }) }),
+  c10_udk_cryst_fluorite_hex_prism: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([98, 113, 99]), bounds: Object.freeze({ min: Object.freeze({ x: -2.45, y: 0, z: -2.475 }), max: Object.freeze({ x: 2.45, y: 5.65, z: 2.475 }) }) }),
+  c10_udk_cryst_gypsum_blossom_wall: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([110, 99, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -2.75, y: 0, z: -2 }), max: Object.freeze({ x: 2.75, y: 4.95, z: 2 }) }) }),
+  c10_udk_cryst_magnetite_dark_spire: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([86, 125, 91]), bounds: Object.freeze({ min: Object.freeze({ x: -2.15, y: 0, z: -2.275 }), max: Object.freeze({ x: 2.15, y: 6.25, z: 2.275 }) }) }),
+  c10_udk_cryst_moonwhite_radial_spray: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([101, 68, 98]), bounds: Object.freeze({ min: Object.freeze({ x: -2.525, y: 0, z: -2.45 }), max: Object.freeze({ x: 2.525, y: 3.4, z: 2.45 }) }) }),
+  c10_udk_fungi_azure_moss_carpet: Object.freeze({ mod: _w7bS2Mod6, vs: 0.05, span: Object.freeze([105, 21, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.625, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.625, y: 1.05, z: 2.625 }) }) }),
+  c10_udk_fungi_coral_jade_tuft: Object.freeze({ mod: _w7bS2Mod7, vs: 0.05, span: Object.freeze([90, 74, 91]), bounds: Object.freeze({ min: Object.freeze({ x: -2.25, y: 0, z: -2.275 }), max: Object.freeze({ x: 2.25, y: 3.7, z: 2.275 }) }) }),
+  c10_udk_fungi_cyan_canopy_shroom: Object.freeze({ mod: _w7bS2Mod8, vs: 0.05, span: Object.freeze([93, 86, 93]), bounds: Object.freeze({ min: Object.freeze({ x: -2.325, y: 0, z: -2.325 }), max: Object.freeze({ x: 2.325, y: 4.3, z: 2.325 }) }) }),
+  c10_udk_fungi_darkriver_glow_algae: Object.freeze({ mod: _w7bS2Mod9, vs: 0.05, span: Object.freeze([141, 22, 134]), bounds: Object.freeze({ min: Object.freeze({ x: -3.525, y: 0, z: -3.35 }), max: Object.freeze({ x: 3.525, y: 1.1, z: 3.35 }) }) }),
+  c10_udk_fungi_fan_woodear_reef: Object.freeze({ mod: _w7bS2Mod10, vs: 0.05, span: Object.freeze([133, 79, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -3.325, y: 0, z: -3.1 }), max: Object.freeze({ x: 3.325, y: 3.95, z: 3.1 }) }) }),
+  c10_udk_fungi_hanging_spore_vine: Object.freeze({ mod: _w7bS2Mod11, vs: 0.05, span: Object.freeze([137, 129, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -3.425, y: 0, z: -2.725 }), max: Object.freeze({ x: 3.425, y: 6.45, z: 2.725 }) }) }),
+  c10_udk_fungi_lantern_glow_cluster: Object.freeze({ mod: _w7bS2Mod12, vs: 0.05, span: Object.freeze([118, 109, 119]), bounds: Object.freeze({ min: Object.freeze({ x: -2.95, y: 0, z: -2.975 }), max: Object.freeze({ x: 2.95, y: 5.45, z: 2.975 }) }) }),
+  c10_udk_fungi_mist_puffball_mound: Object.freeze({ mod: _w7bS2Mod13, vs: 0.05, span: Object.freeze([59, 49, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -1.475, y: 0, z: -1.45 }), max: Object.freeze({ x: 1.475, y: 2.45, z: 1.45 }) }) }),
+  c10_udk_fungi_mycelium_root_rock: Object.freeze({ mod: _w7bS2Mod14, vs: 0.05, span: Object.freeze([55, 46, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -1.375, y: 0, z: -1.4 }), max: Object.freeze({ x: 1.375, y: 2.3, z: 1.4 }) }) }),
+  c10_udk_fungi_speckled_jelly_cap: Object.freeze({ mod: _w7bS2Mod15, vs: 0.05, span: Object.freeze([55, 71, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -1.375, y: 0, z: -1.35 }), max: Object.freeze({ x: 1.375, y: 3.55, z: 1.35 }) }) }),
+  c10_udk_fungi_spiral_goldvein_shroom: Object.freeze({ mod: _w7bS2Mod16, vs: 0.05, span: Object.freeze([50, 79, 49]), bounds: Object.freeze({ min: Object.freeze({ x: -1.25, y: 0, z: -1.225 }), max: Object.freeze({ x: 1.25, y: 3.95, z: 1.225 }) }) }),
+  c10_udk_fungi_twin_violet_cap_tree: Object.freeze({ mod: _w7bS2Mod17, vs: 0.05, span: Object.freeze([98, 117, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -2.45, y: 0, z: -2.4 }), max: Object.freeze({ x: 2.45, y: 5.85, z: 2.4 }) }) }),
+  c10_udk_karst_calcite_drapery: Object.freeze({ mod: _w7bS2Mod18, vs: 0.05, span: Object.freeze([109, 117, 85]), bounds: Object.freeze({ min: Object.freeze({ x: -2.725, y: 0, z: -2.125 }), max: Object.freeze({ x: 2.725, y: 5.85, z: 2.125 }) }) }),
+  c10_udk_karst_stalagmite_pillar: Object.freeze({ mod: _w7bS2Mod19, vs: 0.05, span: Object.freeze([89, 132, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -2.225, y: 0, z: -2.2 }), max: Object.freeze({ x: 2.225, y: 6.6, z: 2.2 }) }) }),
+  c10_udk_karst_travertine_terrace_pool: Object.freeze({ mod: _w7bS2Mod20, vs: 0.05, span: Object.freeze([109, 53, 110]), bounds: Object.freeze({ min: Object.freeze({ x: -2.725, y: 0, z: -2.75 }), max: Object.freeze({ x: 2.725, y: 2.65, z: 2.75 }) }) }),
+  c10_udk_ruin_bluestone_ferry_steps: Object.freeze({ mod: _w7bS2Mod21, vs: 0.05, span: Object.freeze([103, 47, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -2.575, y: 0, z: -2.6 }), max: Object.freeze({ x: 2.575, y: 2.35, z: 2.6 }) }) }),
+  c10_udk_ruin_cliff_plank_catwalk: Object.freeze({ mod: _w7bS2Mod22, vs: 0.05, span: Object.freeze([106, 71, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.65, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.65, y: 3.55, z: 2.625 }) }) }),
+  c10_udk_ruin_drow_wrought_waylamp: Object.freeze({ mod: _w7bS2Mod23, vs: 0.05, span: Object.freeze([81, 95, 83]), bounds: Object.freeze({ min: Object.freeze({ x: -2.025, y: 0, z: -2.075 }), max: Object.freeze({ x: 2.025, y: 4.75, z: 2.075 }) }) }),
+  c10_udk_ruin_duergar_riveted_marker: Object.freeze({ mod: _w7bS2Mod24, vs: 0.05, span: Object.freeze([108, 123, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -2.7, y: 0, z: -2.725 }), max: Object.freeze({ x: 2.7, y: 6.15, z: 2.725 }) }) }),
+  c10_udk_ruin_dugout_mooring_post: Object.freeze({ mod: _w7bS2Mod25, vs: 0.05, span: Object.freeze([110, 85, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.75, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.75, y: 4.25, z: 2.625 }) }) }),
+  c10_udk_ruin_eddy_cobble_shoal: Object.freeze({ mod: _w7bS2Mod26, vs: 0.05, span: Object.freeze([133, 21, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -3.325, y: 0, z: -3.1 }), max: Object.freeze({ x: 3.325, y: 1.05, z: 3.1 }) }) }),
+  c10_udk_ruin_glowstone_waystele: Object.freeze({ mod: _w7bS2Mod27, vs: 0.05, span: Object.freeze([110, 129, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -2.75, y: 0, z: -2.725 }), max: Object.freeze({ x: 2.75, y: 6.45, z: 2.725 }) }) }),
+  c10_udk_ruin_mirror_still_pool: Object.freeze({ mod: _w7bS2Mod28, vs: 0.05, span: Object.freeze([59, 37, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -1.475, y: 0, z: -1.45 }), max: Object.freeze({ x: 1.475, y: 1.85, z: 1.45 }) }) }),
+  c10_udk_ruin_natural_chasm_arch: Object.freeze({ mod: _w7bS2Mod29, vs: 0.05, span: Object.freeze([79, 57, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -1.975, y: 0, z: -0.925 }), max: Object.freeze({ x: 1.975, y: 2.85, z: 0.925 }) }) }),
+  c10_udk_ruin_vent_cold_fount: Object.freeze({ mod: _w7bS2Mod30, vs: 0.05, span: Object.freeze([54, 35, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -1.35, y: 0, z: -1.35 }), max: Object.freeze({ x: 1.35, y: 1.75, z: 1.35 }) }) }),
+});
+export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;

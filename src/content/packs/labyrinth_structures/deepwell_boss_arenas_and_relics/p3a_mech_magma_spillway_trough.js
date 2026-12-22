@@ -7,7 +7,7 @@
  * - Watertight obsidian-and-basalt stepped foundation supporting battered chute walls,
  *   twin west intake pylons, and an enclosed east lower splash catch basin.
  * - Recessed magma conduit channel inlaid with glowing incandescent magma crust veins
- *   (`emissive_lamp`) for vivid night illumination, paired with Turn 14 3D `waterLayout` v2
+ *   (`emissive_lamp`) for vivid night illumination, paired with volumetric fluid sidecars
  *   (`waveM: 0.032..0.036`) and twin intake/discharge `cascade` flows.
  * - Heavy riveted bronze heat-shield baffles, bronze intake deflector arch, forged-iron
  *   slag-skimming grates, and glowing ember side vents (`emissive_lamp`).
@@ -56,7 +56,7 @@ const localPos = (x, y, z) =>
     r4((z - CZ) * VOXEL_SIZE),
   ]);
 
-const WATER_BASIN = Object.freeze({
+const SPILLWAY_BASIN_META = Object.freeze({
   id: 'magma_conduit_pool',
   kind: 'volcanic_magma_spillway_trough',
   fluidKind: 'magma',
@@ -84,7 +84,6 @@ const WATER_BASIN = Object.freeze({
     y1: CONDUIT_RIM_VY + 2,
     z1: 81,
   }),
-  liveShaderWater: true,
 });
 
 const EAST_SPLASH_BASIN = Object.freeze({
@@ -107,14 +106,13 @@ const EAST_SPLASH_BASIN = Object.freeze({
     y1: SPLASH_RIM_VY,
     z1: 62,
   }),
-  liveShaderWater: true,
 });
 
 
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  waterCavities: Object.freeze([WATER_BASIN, EAST_SPLASH_BASIN]),
+  waterCavities: Object.freeze([SPILLWAY_BASIN_META, EAST_SPLASH_BASIN]),
 });
 
 export const kineticParts = Object.freeze([]);
@@ -133,7 +131,7 @@ export const spec = Object.freeze({
   voxelSizeMeters: VOXEL_SIZE,
   grade: facadePlan.grade,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
+  waterBasin: SPILLWAY_BASIN_META,
   tags: Object.freeze([
     'labyrinth',
     'deepwell',
@@ -273,17 +271,18 @@ export const fluidSources = Object.freeze([
   Object.freeze({
     id: "magma_conduit_pool_source",
     kind: "channel_inlet",
+    fluidKind: "lava",
+    targetContainerId: "magma_conduit_pool",
+    position: Object.freeze([0.1, 1.69, 0]),
+    normal: Object.freeze([0, -1, 0]),
+    thicknessM: 0.78,
+    aeratedCore: true,
+    flowVelocityMps: 1.45,
+    causticDepthAbsorption: 0.58,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: Object.freeze([0.9, 0.45, 0]), radiusM: 0.48 }),
+    ]),
     flowRateLs: 18,
-    localPos: Object.freeze({
-      x: 0.1,
-      y: 1.69,
-      z: 0,
-    }),
-    normal: Object.freeze({
-      x: 0,
-      y: -1,
-      z: 0,
-    }),
     radiusM: 0.15,
   }),
 ]);
@@ -537,12 +536,73 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   });
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_p3a_magma_trough_water',
+    kind: 'water',
+    label: 'Inspect the dry basalt spillway conduit and east splash basin',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 1.8 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 1.1 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 2.0 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_p3a_magma_trough_clue',
+    kind: 'clue',
+    label: 'Inspect riveted bronze heat-shield baffles and slag grates',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.4, y: 1.0, z: 1.4 }), yaw: Math.PI * 0.78 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.9, y: 1.2, z: 0.7 }), yaw: Math.PI * 0.78 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.6, y: 1.0, z: 1.6 }), yaw: -Math.PI * 0.22 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'p3a_magma_trough_water_port',
+      kind: 'water',
+      socket: 'sock_p3a_magma_trough_water',
+      at: Object.freeze([0, 0.9, 1.1]),
+    }),
+    Object.freeze({
+      id: 'p3a_magma_baffle_clue',
+      kind: 'clue',
+      socket: 'sock_p3a_magma_trough_clue',
+      at: Object.freeze([-0.9, 1.2, 0.7]),
+    }),
+  ]),
+});
+
+export const atmosphereProfile = Object.freeze({
+  mode: 'everyday_calm',
+  fogDensity: 0.017,
+  mistLayerHeightM: 0.95,
+  sprayIntensity: 0.16,
+  windDriftMps: 1.6,
+  ambientWarmth: 0.78,
+});
+
+export const anomalyOverrideSpec = Object.freeze({
+  eventGated: true,
+  defaultActive: false,
+  anomalyId: 'p3a_magma_spillway_surge',
+  label: 'Event-gated high-pressure spillway surge and baffle vent flare',
+  emitterLocal: Object.freeze({ x: 0.1, y: 1.69, z: 0 }),
+  radiusM: 4.0,
+});
+
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   kineticParts,
   spec,
+  fluidContainers,
+  fluidSources,
+  interactionSockets,
+  atomicSpec,
+  atmosphereProfile,
+  anomalyOverrideSpec,
   build,
 });
 
@@ -551,6 +611,10 @@ export function build(...args) {
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
+    h.atmosphereProfile = atmosphereProfile;
+    h.anomalyOverrideSpec = anomalyOverrideSpec;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }

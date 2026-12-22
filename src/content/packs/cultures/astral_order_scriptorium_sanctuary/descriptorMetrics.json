@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c4_as_bld_celestial_sundial_scriptorium",
-      "inputDigest": "1ab7d5aa179fecbf2cbd7bc1ce1f0757db0c32bed638c64dff79c7e372db376e",
+      "inputDigest": "29be59e610e794a9878ecec52942b22ee88400ae42a8a353a1901d758e0aa506",
       "metrics": {
         "bounds": {
           "min": {
@@ -70,7 +70,7 @@
     },
     {
       "id": "c4_as_dish_chamomile_star_anise_herbal_infusion",
-      "inputDigest": "29c7aefb9e3128d04ea0aaaf034787ccf00a63c694806037144b05c809763804",
+      "inputDigest": "a500cd73d86cdbe58be9885ee38f1891dee491e386b857d08d8fb6a0a55bf494",
       "metrics": {
         "bounds": {
           "min": {
@@ -136,7 +136,7 @@
     },
     {
       "id": "c4_as_dish_osmanthus_crystal_mooncake_tray",
-      "inputDigest": "634b8aab6716dbdf84f258ec902c7b917cb8030f4c11c401bdf2e83fe49189eb",
+      "inputDigest": "8ec4578a435d1db8055ab10412624d386a7bb129f5964ee4927f8f3db1bc1ba8",
       "metrics": {
         "bounds": {
           "min": {
@@ -202,7 +202,7 @@
     },
     {
       "id": "c4_as_furn_illuminated_vellum_copyist_desk",
-      "inputDigest": "9e07531551379a5e37a573a8f2b209c26aace24e0beb27a22fa04fa78b57cf62",
+      "inputDigest": "420ce42c464c49d435d6bd63213851b49fffa52520e8cd71ad9f9241035dd285",
       "metrics": {
         "bounds": {
           "min": {
@@ -268,7 +268,7 @@
     },
     {
       "id": "c4_as_furn_meteor_sand_clepsydra_stand",
-      "inputDigest": "6e34056310a966f96f6feffad63288f8ecb2849d6fcd185ead1832c71c35a93b",
+      "inputDigest": "ec294cfb7eb8238bc46c8e852b98bef810b682d5df5525fbff80e0790036b835",
       "metrics": {
         "bounds": {
           "min": {
@@ -334,7 +334,7 @@
     },
     {
       "id": "c4_as_garment_pleated_midnight_tabard_skirt",
-      "inputDigest": "d8141c2a685c796b8a7775a5a8b19ca4b95040b1fa634147c03b0e65778edd11",
+      "inputDigest": "fc0d134d685e7b8aa06c4b94416beac3b7ea0aab5b531b9509508f9afbf26545",
       "metrics": {
         "bounds": {
           "min": {
@@ -400,7 +400,7 @@
     },
     {
       "id": "c4_as_garment_silver_thread_monastic_cowl",
-      "inputDigest": "69cf972002971438c4010468f7ebf9a36973ccd461f0783cc291b19b500835fd",
+      "inputDigest": "8576ea42552c42f1992721c797f6000a5820251fb780b1f0929153b9c12f18b1",
       "metrics": {
         "bounds": {
           "min": {
@@ -466,7 +466,7 @@
     },
     {
       "id": "c4_as_inst_hanging_meteoric_tubular_chimes",
-      "inputDigest": "9dc16e61ae4ebab72c81ce53fbf5f410f4281784f18c7cc9bc02afe3d122b244",
+      "inputDigest": "1a592042cd3604536d86ef2a830ea03fc39ae40d8b0b7bd65d38f3f700c66782",
       "metrics": {
         "bounds": {
           "min": {
@@ -532,7 +532,7 @@
     },
     {
       "id": "c4_as_lab_starfall_resonator_vault",
-      "inputDigest": "a3a455ba1c0ba55d73280bbf95982208590c2c138749d9c7808b66a2b314769b",
+      "inputDigest": "5b3683ccad9bdf96ff5533f3aa1deb196a797150b71a17a8209e9dea012f2d70",
       "metrics": {
         "bounds": {
           "min": {
@@ -598,7 +598,7 @@
     },
     {
       "id": "c4_as_staff_astral_cartographer_scribe",
-      "inputDigest": "f7ca1c77b8f44da2ed137b28f7cb84de3496169661bedc01482a84c02e54d408",
+      "inputDigest": "35d5ff096ec0d1fdb6764d9c6a9fd6808a97c0ccb92349ac5166082e765b1e27",
       "metrics": {
         "bounds": {
           "min": {
@@ -664,7 +664,7 @@
     },
     {
       "id": "c4_as_wep_astrolabe_censer_flail_mace",
-      "inputDigest": "331774e9075e3da78a47f844255739a1679ddaaba81e90c00021d262d6d3f17d",
+      "inputDigest": "6857a2b80bb0bc1cb76d2844fe22212054cbe3e9c639379d62dda8bc1abb6f0f",
       "metrics": {
         "bounds": {
           "min": {
@@ -730,7 +730,7 @@
     },
     {
       "id": "c4_as_wonder_fallen_star_obelisk_crater",
-      "inputDigest": "ac72d2fe48032c74ae1016d76ebbab683384b3340f5492034cac9b451f064fc0",
+      "inputDigest": "2aa9458ce487a14a2217bf4e3b7a98d6e1e7b22ea76773806268aa32d20499cd",
       "metrics": {
         "bounds": {
           "min": {

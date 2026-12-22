@@ -53,6 +53,25 @@ import * as _p6aMod8 from './p6a_c9_clu_unrusted_stone_blade.js';
 import * as _p6aMod9 from './p6a_c9_clu_violet_fume_rock_seam.js';
 import * as _p6fMod0 from './p6f_c9_clu_wind_self_playing_harp.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c9_clu_bell_hung_withered_altar.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c9_clu_blue_fungus_bone_mound.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c9_clu_century_fragrant_orchard.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c9_clu_chained_vine_vault_door.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c9_clu_claw_charred_great_trunk.js';
+import * as _w7bS2Mod5 from './standalone/w7_wonder_c9_clu_cliff_recessed_lift_cage.js';
+import * as _w7bS2Mod6 from './standalone/w7_wonder_c9_clu_faceless_moss_statues.js';
+import * as _w7bS2Mod7 from './standalone/w7_wonder_c9_clu_glowing_fissure_stele.js';
+import * as _w7bS2Mod8 from './standalone/w7_wonder_c9_clu_half_exposed_gear_shaft.js';
+import * as _w7bS2Mod9 from './standalone/w7_wonder_c9_clu_lodestone_hover_array.js';
+import * as _w7bS2Mod10 from './standalone/w7_wonder_c9_clu_overturned_gilded_coach.js';
+import * as _w7bS2Mod11 from './standalone/w7_wonder_c9_clu_painted_bone_cave_arch.js';
+import * as _w7bS2Mod12 from './standalone/w7_wonder_c9_clu_severed_bridge_satchel.js';
+import * as _w7bS2Mod13 from './standalone/w7_wonder_c9_clu_snapped_banner_camp.js';
+import * as _w7bS2Mod14 from './standalone/w7_wonder_c9_clu_snuffed_stone_lanterns.js';
+import * as _w7bS2Mod15 from './standalone/w7_wonder_c9_clu_star_chart_ruined_tower.js';
+import * as _w7bS2Mod16 from './standalone/w7_wonder_c9_clu_translucent_serpent_slough.js';
+import * as _w7bS2Mod17 from './standalone/w7_wonder_c9_clu_upflow_frost_fount.js';
+import * as _w7bS2Mod18 from './standalone/w7_wonder_c9_clu_vitrified_lightning_pit.js';
 const PACK_ID = 'pack_c9_rare_encounter_clue_sites';
 const EXPECTED_DECLARED_DRAW_CALLS = 1;
 const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
@@ -667,6 +686,25 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_clu_unrusted_stone_blade: Object.freeze({ mod: _p6aMod8, vs: 0.02, span: Object.freeze([56, 76, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.45, y: 0, z: -0.43 }), max: Object.freeze({ x: 0.45, y: 1.5, z: 0.43 }) }) }),
   c9_clu_violet_fume_rock_seam: Object.freeze({ mod: _p6aMod9, vs: 0.025, span: Object.freeze([112, 96, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2, y: 0, z: -1.0625 }), max: Object.freeze({ x: 1.2, y: 2.125, z: 1.0625 }) }) }),
   c9_clu_wind_self_playing_harp: Object.freeze({ mod: _p6fMod0, vs: 0.015, span: Object.freeze([65, 124, 35]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4275, y: 0, z: -0.2025 }), max: Object.freeze({ x: 0.4275, y: 1.86, z: 0.2025 }) }) }),
+  c9_clu_bell_hung_withered_altar: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([117, 141, 120]), bounds: Object.freeze({ min: Object.freeze({ x: -2.925, y: 0, z: -3 }), max: Object.freeze({ x: 2.925, y: 7.05, z: 3 }) }) }),
+  c9_clu_blue_fungus_bone_mound: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([133, 76, 121]), bounds: Object.freeze({ min: Object.freeze({ x: -3.325, y: 0, z: -3.025 }), max: Object.freeze({ x: 3.325, y: 3.8, z: 3.025 }) }) }),
+  c9_clu_century_fragrant_orchard: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([106, 107, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.65, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.65, y: 5.35, z: 2.625 }) }) }),
+  c9_clu_chained_vine_vault_door: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([76, 75, 55]), bounds: Object.freeze({ min: Object.freeze({ x: -1.9, y: 0, z: -1.375 }), max: Object.freeze({ x: 1.9, y: 3.75, z: 1.375 }) }) }),
+  c9_clu_claw_charred_great_trunk: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([69, 68, 69]), bounds: Object.freeze({ min: Object.freeze({ x: -1.725, y: 0, z: -1.725 }), max: Object.freeze({ x: 1.725, y: 3.4, z: 1.725 }) }) }),
+  c9_clu_cliff_recessed_lift_cage: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([68, 100, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -1.7, y: 0, z: -1.5 }), max: Object.freeze({ x: 1.7, y: 5, z: 1.5 }) }) }),
+  c9_clu_faceless_moss_statues: Object.freeze({ mod: _w7bS2Mod6, vs: 0.05, span: Object.freeze([79, 53, 79]), bounds: Object.freeze({ min: Object.freeze({ x: -1.975, y: 0, z: -1.975 }), max: Object.freeze({ x: 1.975, y: 2.65, z: 1.975 }) }) }),
+  c9_clu_glowing_fissure_stele: Object.freeze({ mod: _w7bS2Mod7, vs: 0.05, span: Object.freeze([86, 105, 83]), bounds: Object.freeze({ min: Object.freeze({ x: -2.15, y: 0, z: -2.075 }), max: Object.freeze({ x: 2.15, y: 5.25, z: 2.075 }) }) }),
+  c9_clu_half_exposed_gear_shaft: Object.freeze({ mod: _w7bS2Mod8, vs: 0.05, span: Object.freeze([96, 85, 95]), bounds: Object.freeze({ min: Object.freeze({ x: -2.4, y: 0, z: -2.375 }), max: Object.freeze({ x: 2.4, y: 4.25, z: 2.375 }) }) }),
+  c9_clu_lodestone_hover_array: Object.freeze({ mod: _w7bS2Mod9, vs: 0.05, span: Object.freeze([81, 67, 81]), bounds: Object.freeze({ min: Object.freeze({ x: -2.025, y: 0, z: -2.025 }), max: Object.freeze({ x: 2.025, y: 3.35, z: 2.025 }) }) }),
+  c9_clu_overturned_gilded_coach: Object.freeze({ mod: _w7bS2Mod10, vs: 0.05, span: Object.freeze([92, 42, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -2.3, y: 0, z: -2.3 }), max: Object.freeze({ x: 2.3, y: 2.1, z: 2.3 }) }) }),
+  c9_clu_painted_bone_cave_arch: Object.freeze({ mod: _w7bS2Mod11, vs: 0.05, span: Object.freeze([103, 78, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.575, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.575, y: 3.9, z: 2.625 }) }) }),
+  c9_clu_severed_bridge_satchel: Object.freeze({ mod: _w7bS2Mod12, vs: 0.05, span: Object.freeze([105, 53, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.625, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.625, y: 2.65, z: 2.625 }) }) }),
+  c9_clu_snapped_banner_camp: Object.freeze({ mod: _w7bS2Mod13, vs: 0.05, span: Object.freeze([127, 61, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -3.175, y: 0, z: -3.1 }), max: Object.freeze({ x: 3.175, y: 3.05, z: 3.1 }) }) }),
+  c9_clu_snuffed_stone_lanterns: Object.freeze({ mod: _w7bS2Mod14, vs: 0.05, span: Object.freeze([105, 87, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -2.625, y: 0, z: -2.625 }), max: Object.freeze({ x: 2.625, y: 4.35, z: 2.625 }) }) }),
+  c9_clu_star_chart_ruined_tower: Object.freeze({ mod: _w7bS2Mod15, vs: 0.05, span: Object.freeze([53, 72, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -1.325, y: 0, z: -1.5 }), max: Object.freeze({ x: 1.325, y: 3.6, z: 1.5 }) }) }),
+  c9_clu_translucent_serpent_slough: Object.freeze({ mod: _w7bS2Mod16, vs: 0.05, span: Object.freeze([85, 38, 65]), bounds: Object.freeze({ min: Object.freeze({ x: -2.125, y: 0, z: -1.625 }), max: Object.freeze({ x: 2.125, y: 1.9, z: 1.625 }) }) }),
+  c9_clu_upflow_frost_fount: Object.freeze({ mod: _w7bS2Mod17, vs: 0.05, span: Object.freeze([83, 49, 82]), bounds: Object.freeze({ min: Object.freeze({ x: -2.075, y: 0, z: -2.05 }), max: Object.freeze({ x: 2.075, y: 2.45, z: 2.05 }) }) }),
+  c9_clu_vitrified_lightning_pit: Object.freeze({ mod: _w7bS2Mod18, vs: 0.05, span: Object.freeze([100, 77, 102]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5, y: 0, z: -2.55 }), max: Object.freeze({ x: 2.5, y: 3.85, z: 2.55 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

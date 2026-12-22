@@ -81,7 +81,7 @@ const EAST_CHAMBER = Object.freeze({
 
 const WATER_CAVITIES = Object.freeze([WEST_CHAMBER, EAST_CHAMBER]);
 
-const WATER_BASIN = Object.freeze({
+const SETTLING_BASIN_META = Object.freeze({
   id: 'brine_two_chamber_settling_basin',
   kind: 'brine_settling_cistern',
   floorY: r4(FLOOR_VY * VOXEL_SIZE),
@@ -165,14 +165,21 @@ export const fluidContainers = Object.freeze([
 
 export const fluidSources = Object.freeze([
   Object.freeze({
-    id: 'brine_intake_sluice_source',
-    kind: 'sluice_intake',
-    fluidKind: 'water',
-    targetContainerId: 'brine_raw_settling_chamber',
-    localPos: localVec(27, 39, 60),
-    normal: Object.freeze({ x: 1, y: 0, z: 0 }),
-    radiusM: r3(4.5 * VOXEL_SIZE),
+    id: "brine_intake_sluice_source",
+    kind: "sluice_intake",
+    fluidKind: "water",
+    targetContainerId: "brine_raw_settling_chamber",
+    position: Object.freeze([-1.435, 1.365, 0]),
+    normal: Object.freeze([1, 0, 0]),
+    thicknessM: 0.64,
+    aeratedCore: true,
+    flowVelocityMps: 1.2,
+    causticDepthAbsorption: 0.56,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: Object.freeze([-1.19, 0.455, 0]), radiusM: 0.48 }),
+    ]),
     flowRateLs: 1.2,
+    radiusM: 0.158,
   }),
 ]);
 
@@ -206,7 +213,7 @@ export const spec = Object.freeze({
   voxelSize: VOXEL_SIZE,
   voxelSizeMeters: VOXEL_SIZE,
   gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  waterBasin: WATER_BASIN,
+  waterBasin: SETTLING_BASIN_META,
   fluidContainers,
   fluidSources,
   tags: Object.freeze(['maritime', 'saltmarsh', 'brine_cistern', 'water_feature', 'coastal_industry']),
@@ -397,6 +404,9 @@ export function build(ctx = {}) {
     spec,
     facadePlan,
     interiorMeta,
+    interactionSockets,
+    atomicSpec,
+    atmosphereProfile,
     fluidContainers,
     fluidSources,
     kineticParts: Object.freeze([]),
@@ -404,10 +414,77 @@ export function build(ctx = {}) {
   });
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_settling_basin_water',
+    kind: 'water',
+    label: 'Draw clarified brine water from the settling cistern',
+    approachLocal: Object.freeze({
+      position: localVec(91, 4, 114),
+      yaw: Math.PI,
+    }),
+    contactLocal: Object.freeze({
+      position: localVec(91, RIM_VY, 60),
+      yaw: Math.PI,
+    }),
+    exitLocal: Object.freeze({
+      position: localVec(91, 4, 118),
+      yaw: 0,
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_settling_sluice_clue',
+    kind: 'clue',
+    label: 'Inspect the wooden sluice paddle and gravel-filter baffle weir',
+    approachLocal: Object.freeze({
+      position: localVec(16, 4, 80),
+      yaw: Math.PI * 0.5,
+    }),
+    contactLocal: Object.freeze({
+      position: localVec(16, 42, 60),
+      yaw: Math.PI * 0.5,
+    }),
+    exitLocal: Object.freeze({
+      position: localVec(12, 4, 84),
+      yaw: -Math.PI * 0.5,
+    }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'settling_basin_water_port',
+      kind: 'water',
+      socket: 'sock_settling_basin_water',
+      at: localPos(91, RIM_VY, 60),
+    }),
+    Object.freeze({
+      id: 'settling_sluice_clue',
+      kind: 'clue',
+      socket: 'sock_settling_sluice_clue',
+      at: localPos(16, 42, 60),
+    }),
+  ]),
+});
+
+export const atmosphereProfile = Object.freeze({
+  mode: 'everyday_calm',
+  fogDensity: 0.011,
+  mistLayerHeightM: 1.1,
+  sprayIntensity: 0.18,
+  windDriftMps: 1.7,
+  ambientWarmth: 0.62,
+});
+
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
+  interactionSockets,
+  atomicSpec,
+  atmosphereProfile,
   fluidContainers,
   fluidSources,
   spec,

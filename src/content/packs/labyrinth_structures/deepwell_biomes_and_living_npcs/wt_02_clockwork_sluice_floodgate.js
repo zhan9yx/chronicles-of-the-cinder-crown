@@ -70,7 +70,6 @@ const SLUICE_UPSTREAM_BASIN = Object.freeze({
   rimBoundsVoxels: Object.freeze({ x0: 2, y0: 0, z0: 2, x1: 129, y1: 28, z1: 97 }),
   min: localPos(36, UPSTREAM_FLOOR_VY, 2),
   max: localPos(97, UPSTREAM_RIM_VY, 48),
-  liveShaderWater: true,
 });
 
 const SLUICE_TAILRACE_CANAL = Object.freeze({
@@ -87,7 +86,6 @@ const SLUICE_TAILRACE_CANAL = Object.freeze({
   boundsVoxels: Object.freeze({ x0: 36, y0: TAILRACE_FLOOR_VY, z0: 52, x1: 96, y1: TAILRACE_RIM_VY, z1: 97 }),
   min: localPos(36, TAILRACE_FLOOR_VY, 52),
   max: localPos(97, TAILRACE_RIM_VY, 98),
-  liveShaderWater: true,
 });
 
 export const interiorMeta = Object.freeze({
@@ -292,17 +290,18 @@ export const fluidSources = Object.freeze([
   Object.freeze({
     id: "deepwell_sluice_upstream_canal_source",
     kind: "channel_inlet",
+    fluidKind: "water",
+    targetContainerId: "deepwell_sluice_upstream_canal",
+    position: Object.freeze([0, 1.29, 0]),
+    normal: Object.freeze([0, -1, 0]),
+    thicknessM: 0.72,
+    aeratedCore: true,
+    flowVelocityMps: 1.55,
+    causticDepthAbsorption: 0.54,
+    plungePoolFoamAnchors: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 0.35, 0.9]), radiusM: 0.48 }),
+    ]),
     flowRateLs: 18,
-    localPos: Object.freeze({
-      x: 0,
-      y: 1.29,
-      z: 0,
-    }),
-    normal: Object.freeze({
-      x: 0,
-      y: -1,
-      z: 0,
-    }),
     radiusM: 0.15,
   }),
 ]);
@@ -530,11 +529,62 @@ function _buildDryRaw(ctx = {}) {
   });
 }
 
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_wt02_sluice_water',
+    kind: 'water',
+    label: 'Inspect the dry upstream and tailrace clockwork sluice canals',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 1.0, z: 2.2 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 1.0, z: 1.4 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 1.0, z: 2.4 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'sock_wt02_sluice_clue',
+    kind: 'clue',
+    label: 'Inspect brass clockwork cogwheels and counterweight rack',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.4, y: 1.2, z: 0.4 }), yaw: Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.9, y: 1.4, z: 0.1 }), yaw: Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.6, y: 1.2, z: 0.5 }), yaw: -Math.PI * 0.5 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'wt02_sluice_water_port',
+      kind: 'water',
+      socket: 'sock_wt02_sluice_water',
+      at: Object.freeze([0, 1.0, 1.4]),
+    }),
+    Object.freeze({
+      id: 'wt02_sluice_gear_clue',
+      kind: 'clue',
+      socket: 'sock_wt02_sluice_clue',
+      at: Object.freeze([-0.9, 1.4, 0.1]),
+    }),
+  ]),
+});
+
+export const atmosphereProfile = Object.freeze({
+  mode: 'everyday_calm',
+  fogDensity: 0.015,
+  mistLayerHeightM: 0.9,
+  sprayIntensity: 0.2,
+  windDriftMps: 1.2,
+  ambientWarmth: 0.48,
+});
+
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   spec,
+  fluidContainers,
+  fluidSources,
+  interactionSockets,
+  atomicSpec,
+  atmosphereProfile,
   build,
 });
 
@@ -543,6 +593,9 @@ export function build(...args) {
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
+    h.atmosphereProfile = atmosphereProfile;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }

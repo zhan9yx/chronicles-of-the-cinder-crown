@@ -9,6 +9,7 @@ import { MASTER, upgrade } from '../../core/VoxelV3SurfaceCraft.js';
 import { locomotors, motionDNA } from '../../core/creature_motion/CreatureMotionDNA.js';
 import { creatureVocabulary } from '../../core/creature_motion/CreatureVocabulary.js';
 import { readWaterLayout } from '../../core/water/WaterLayout.js';
+import { replacementSystem } from '../../core/asset_runtime/WorldAssetPolicy.js';
 import { BASE_CLASS_REGISTRY_METHODS } from './PackLoader.js';
 import { retrofitLegacyCreatureEntry } from './legacyCreatureRetrofit.js';
 
@@ -96,6 +97,9 @@ const FORWARDED_SIDECARS = Object.freeze([
   'riggingLines',
   'windSwaySpec',
   'leafSprigCards',
+  'atmosphereProfile',
+  'anomalyOverrideSpec',
+  'weatherRecipe',
 ]);
 const FLUID_SIDECARS = new Set(['fluidContainers', 'fluidSources', 'hydroRotors']);
 const SIDECAR_UPPER_NAMES = Object.freeze(
@@ -688,13 +692,14 @@ function normalizeWaterLayout(raw) {
   }
 }
 
-function wireCraftEntry(entry, cfg) {
+function wireCraftEntry(entry, cfg, packId = '') {
   const { mod, vs, span, bounds: cfgBounds, kineticParts: cfgKp, furnishingMeta: cfgFm, interactionSockets: cfgSock, articulations: cfgArt } = cfg;
   const def = mod.default;
   const rawBuild = typeof mod.build === 'function' ? mod.build : typeof def?.build === 'function' ? def.build : null;
   if (!rawBuild) return entry;
 
   const baseEntry = entry.budgetVariant ?? entry;
+  const isNonphysical = Boolean(replacementSystem(packId, baseEntry));
   const useVs = vs > 0 ? vs : entry.budget?.voxelSizeMeters ?? 0.02;
   const useSpan = Array.isArray(span) && span.length === 3 ? span : validBounds(cfgBounds) ? spanFromBounds(cfgBounds, useVs) : [32, 32, 32];
 
@@ -830,7 +835,7 @@ function wireCraftEntry(entry, cfg) {
     ...(Array.isArray(modKineticParts) && modKineticParts.length
       ? { kineticParts: normalizeKineticParts(modKineticParts) }
       : {}),
-    ...(modAtomic && modAtomic.version === 1 ? { atomicSpec: modAtomic } : {}),
+    ...(!isNonphysical && modAtomic && modAtomic.version === 1 ? { atomicSpec: modAtomic } : {}),
     ...(mergedFurn ? { furnishingMeta: mergedFurn } : {}),
     ...(mergedFurn?.interactionSockets
       ? { interactionSockets: mergedFurn.interactionSockets }
@@ -1829,7 +1834,7 @@ export function applyPhase2Pack(basePack, overrides) {
       if (!entry?.id || !Object.hasOwn(overrides, entry.id)) return entry;
       const cfg = overrides[entry.id];
       if (!cfg || typeof cfg !== 'object') return entry;
-      return cfg.creature ? wireCreatureEntry(entry, cfg) : wireCraftEntry(entry, cfg);
+      return cfg.creature ? wireCreatureEntry(entry, cfg) : wireCraftEntry(entry, cfg, basePack.packId || '');
     })
   );
 

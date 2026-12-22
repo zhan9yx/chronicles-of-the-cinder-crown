@@ -38,6 +38,20 @@ import * as _p45Mod6 from './p5r_run_stone_hand_brazier.js';
 import * as _p45Mod7 from './p5r_run_traveler_prayer_cairn.js';
 import * as _p45Mod8 from './p5r_run_weathered_saint_statue.js';
 
+import * as _w7bS2Mod0 from './standalone/w7_wonder_c10_run_abandoned_minecart_track.js';
+import * as _w7bS2Mod1 from './standalone/w7_wonder_c10_run_ancient_aqueduct_pier.js';
+import * as _w7bS2Mod2 from './standalone/w7_wonder_c10_run_ancient_theater_tiers.js';
+import * as _w7bS2Mod3 from './standalone/w7_wonder_c10_run_broken_checker_pavement.js';
+import * as _w7bS2Mod4 from './standalone/w7_wonder_c10_run_broken_pillar_colonnade.js';
+import * as _w7bS2Mod5 from './standalone/w7_wonder_c10_run_coastal_beacon_stump.js';
+import * as _w7bS2Mod6 from './standalone/w7_wonder_c10_run_cracked_mosaic_court.js';
+import * as _w7bS2Mod7 from './standalone/w7_wonder_c10_run_fallen_sword_obelisk.js';
+import * as _w7bS2Mod8 from './standalone/w7_wonder_c10_run_giant_sundial_monolith_arc.js';
+import * as _w7bS2Mod9 from './standalone/w7_wonder_c10_run_half_sunken_stone_gate.js';
+import * as _w7bS2Mod10 from './standalone/w7_wonder_c10_run_headless_shield_colossus.js';
+import * as _w7bS2Mod11 from './standalone/w7_wonder_c10_run_mossy_sacred_altar.js';
+import * as _w7bS2Mod12 from './standalone/w7_wonder_c10_run_weathered_relief_wall.js';
+import * as _w7bS2Mod13 from './standalone/w7_wonder_c10_run_winged_lion_guardian.js';
 export const PACK_ID = 'pack_c10_ancient_ruins_and_shrines';
 export const PACK_VERSION = '1.0.0';
 export const PACK_DOMAIN = 'biomes';
@@ -120,6 +134,20 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_run_stone_hand_brazier: Object.freeze({ mod: _p45Mod6, vs: 0.02, span: Object.freeze([68, 92, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -0.53, y: 0.0, z: -0.53 }), max: Object.freeze({ x: 0.53, y: 1.56, z: 0.53 }) }) }),
   c10_run_traveler_prayer_cairn: Object.freeze({ mod: _p45Mod7, vs: 0.02, span: Object.freeze([54, 72, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.44, y: 0.0, z: -0.37 }), max: Object.freeze({ x: 0.44, y: 1.42, z: 0.37 }) }) }),
   c10_run_weathered_saint_statue: Object.freeze({ mod: _p45Mod8, vs: 0.03, span: Object.freeze([48, 70, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.525, y: 0.0, z: -0.555 }), max: Object.freeze({ x: 0.525, y: 2.01, z: 0.555 }) }) }),
+  c10_run_abandoned_minecart_track: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([80, 31, 82]), bounds: Object.freeze({ min: Object.freeze({ x: -2, y: 0, z: -2.05 }), max: Object.freeze({ x: 2, y: 1.55, z: 2.05 }) }) }),
+  c10_run_ancient_aqueduct_pier: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([84, 89, 70]), bounds: Object.freeze({ min: Object.freeze({ x: -2.1, y: 0, z: -1.75 }), max: Object.freeze({ x: 2.1, y: 4.45, z: 1.75 }) }) }),
+  c10_run_ancient_theater_tiers: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([86, 31, 78]), bounds: Object.freeze({ min: Object.freeze({ x: -2.15, y: 0, z: -1.95 }), max: Object.freeze({ x: 2.15, y: 1.55, z: 1.95 }) }) }),
+  c10_run_broken_checker_pavement: Object.freeze({ mod: _w7bS2Mod3, vs: 0.05, span: Object.freeze([80, 15, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -2, y: 0, z: -2 }), max: Object.freeze({ x: 2, y: 0.75, z: 2 }) }) }),
+  c10_run_broken_pillar_colonnade: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([125, 100, 95]), bounds: Object.freeze({ min: Object.freeze({ x: -3.125, y: 0, z: -2.375 }), max: Object.freeze({ x: 3.125, y: 5, z: 2.375 }) }) }),
+  c10_run_coastal_beacon_stump: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([98, 93, 101]), bounds: Object.freeze({ min: Object.freeze({ x: -2.45, y: 0, z: -2.525 }), max: Object.freeze({ x: 2.45, y: 4.65, z: 2.525 }) }) }),
+  c10_run_cracked_mosaic_court: Object.freeze({ mod: _w7bS2Mod6, vs: 0.05, span: Object.freeze([120, 58, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -3, y: 0, z: -3.1 }), max: Object.freeze({ x: 3, y: 2.9, z: 3.1 }) }) }),
+  c10_run_fallen_sword_obelisk: Object.freeze({ mod: _w7bS2Mod7, vs: 0.05, span: Object.freeze([134, 103, 134]), bounds: Object.freeze({ min: Object.freeze({ x: -3.35, y: 0, z: -3.35 }), max: Object.freeze({ x: 3.35, y: 5.15, z: 3.35 }) }) }),
+  c10_run_giant_sundial_monolith_arc: Object.freeze({ mod: _w7bS2Mod8, vs: 0.05, span: Object.freeze([109, 90, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -2.725, y: 0, z: -2.725 }), max: Object.freeze({ x: 2.725, y: 4.5, z: 2.725 }) }) }),
+  c10_run_half_sunken_stone_gate: Object.freeze({ mod: _w7bS2Mod9, vs: 0.05, span: Object.freeze([105, 72, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -2.625, y: 0, z: -2.6 }), max: Object.freeze({ x: 2.625, y: 3.6, z: 2.6 }) }) }),
+  c10_run_headless_shield_colossus: Object.freeze({ mod: _w7bS2Mod10, vs: 0.05, span: Object.freeze([91, 105, 93]), bounds: Object.freeze({ min: Object.freeze({ x: -2.275, y: 0, z: -2.325 }), max: Object.freeze({ x: 2.275, y: 5.25, z: 2.325 }) }) }),
+  c10_run_mossy_sacred_altar: Object.freeze({ mod: _w7bS2Mod11, vs: 0.05, span: Object.freeze([96, 65, 95]), bounds: Object.freeze({ min: Object.freeze({ x: -2.4, y: 0, z: -2.375 }), max: Object.freeze({ x: 2.4, y: 3.25, z: 2.375 }) }) }),
+  c10_run_weathered_relief_wall: Object.freeze({ mod: _w7bS2Mod12, vs: 0.05, span: Object.freeze([151, 103, 73]), bounds: Object.freeze({ min: Object.freeze({ x: -3.775, y: 0, z: -1.825 }), max: Object.freeze({ x: 3.775, y: 5.15, z: 1.825 }) }) }),
+  c10_run_winged_lion_guardian: Object.freeze({ mod: _w7bS2Mod13, vs: 0.05, span: Object.freeze([97, 119, 113]), bounds: Object.freeze({ min: Object.freeze({ x: -2.425, y: 0, z: -2.825 }), max: Object.freeze({ x: 2.425, y: 5.95, z: 2.825 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
