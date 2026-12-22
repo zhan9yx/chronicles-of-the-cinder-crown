@@ -744,12 +744,43 @@ const _WAVE9C_V2_OVERRIDES = Object.freeze({
   c7_wzone_trade_caravan_windrobe: _w9cMod3,
 });
 
-export const LEGACY_WARDROBE_PACK_ENTRIES = applyWave9cV2Entries(
+import { applyWave10cV2Entries } from '../wave10c_v2/wire.js';
+import * as _w10cMod0 from '../wave10c_v2/c7_wzone_fish_tungoil_slicker.js';
+import * as _w10cMod1 from '../wave10c_v2/c7_wzone_farm_mudguard_puttees.js';
+import * as _w10cMod2 from '../wave10c_v2/c7_wzone_forge_miner_canvas_suit.js';
+import * as _w10cMod3 from '../wave10c_v2/c7_wzone_trade_multibutton_clerk_vest.js';
+import * as _w10cMod4 from '../wave10c_v2/c7_wzone_alch_forager_light_tunic.js';
+import * as _w10cMod5 from '../wave10c_v2/c7_wzone_cook_white_chef_coat.js';
+import * as _w10cMod6 from '../wave10c_v2/c7_wzone_fish_boatman_coarse_smock.js';
+import * as _w10cMod7 from '../wave10c_v2/c7_wzone_alch_multipocket_robe.js';
+import * as _w10cMod8 from '../wave10c_v2/c7_wzone_forge_heatguard_shirt.js';
+import * as _w10cMod9 from '../wave10c_v2/c7_wzone_cook_double_button_apron.js';
+import * as _w10cMod10 from '../wave10c_v2/c7_wzone_forge_oxhide_apron.js';
+import * as _w10cMod11 from '../wave10c_v2/c7_wzone_farm_straw_sunhat.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c7_wzone_fish_tungoil_slicker: _w10cMod0,
+  c7_wzone_farm_mudguard_puttees: _w10cMod1,
+  c7_wzone_forge_miner_canvas_suit: _w10cMod2,
+  c7_wzone_trade_multibutton_clerk_vest: _w10cMod3,
+  c7_wzone_alch_forager_light_tunic: _w10cMod4,
+  c7_wzone_cook_white_chef_coat: _w10cMod5,
+  c7_wzone_fish_boatman_coarse_smock: _w10cMod6,
+  c7_wzone_alch_multipocket_robe: _w10cMod7,
+  c7_wzone_forge_heatguard_shirt: _w10cMod8,
+  c7_wzone_cook_double_button_apron: _w10cMod9,
+  c7_wzone_forge_oxhide_apron: _w10cMod10,
+  c7_wzone_farm_straw_sunhat: _w10cMod11,
+});
+
+export const LEGACY_WARDROBE_PACK_ENTRIES = applyWave10cV2Entries(
+  applyWave9cV2Entries(
   [
   ...ZONE_ATLAS_NARRATIVE_ENTRIES,
   ...DAILY_WORKWEAR_GARMENT_ENTRIES,
 ],
   _WAVE9C_V2_OVERRIDES
+),
+  _WAVE10C_V2_OVERRIDES
 );
 
 if (DESCRIPTOR_METRICS_BY_ID.size !== LEGACY_WARDROBE_PACK_ENTRIES.length) {

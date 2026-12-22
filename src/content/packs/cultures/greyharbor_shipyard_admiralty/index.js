@@ -471,6 +471,13 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_gh_furn_auctioneer_gavel_rostrum_podium: Object.freeze({ mod: _p45Mod1, vs: 0.018, span: Object.freeze([101, 88, 69]), bounds: Object.freeze({ min: Object.freeze({ x: -0.837, y: 0.0, z: -0.549 }), max: Object.freeze({ x: 0.837, y: 1.458, z: 0.549 }) }) }),
   c4_gh_furn_oak_rum_cask_cradle_rack: Object.freeze({ mod: _p45Mod2, vs: 0.02, span: Object.freeze([88, 104, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.76, y: 0.0, z: -0.44 }), max: Object.freeze({ x: 0.76, y: 2.02, z: 0.44 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave10cV2Pack } from '../../wardrobe/wave10c_v2/wire.js';
+import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c4_gh_garment_tarred_canvas_deck_turnboots.js';
+import * as _w10cMod1 from '../../wardrobe/wave10c_v2/c4_gh_garment_plumed_cocked_bicorne_hat.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c4_gh_garment_tarred_canvas_deck_turnboots: _w10cMod0,
+  c4_gh_garment_plumed_cocked_bicorne_hat: _w10cMod1,
+});
+export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
 
 export default pack;

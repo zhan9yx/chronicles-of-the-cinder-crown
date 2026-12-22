@@ -276,6 +276,7 @@ export function build(id = entryId, ctx = {}) {
   }
 
 
+  if (typeof g.pruneFloatingVoxels === 'function') g.pruneFloatingVoxels();
   return finish(id, g, ctx);
 }
 

@@ -1636,6 +1636,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_ms_relic_first_king_sun_signet: Object.freeze({ mod: _p45Mod3, vs: 0.005, span: Object.freeze([58, 50, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1125, y: 0.0, z: -0.1025 }), max: Object.freeze({ x: 0.1125, y: 0.22, z: 0.1025 }) }) }),
   c3_ms_quest_charter_of_wheatwind_valley: Object.freeze({ mod: _p6aMod0, vs: 0.02, span: Object.freeze([58, 68, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.47, y: 0, z: -0.39 }), max: Object.freeze({ x: 0.47, y: 1.26, z: 0.39 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave10cV2Pack } from '../../wardrobe/wave10c_v2/wire.js';
+import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c3_ms_garment_suncrest_chancellor_surcoat.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c3_ms_garment_suncrest_chancellor_surcoat: _w10cMod0,
+});
+export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
 
 export default pack;

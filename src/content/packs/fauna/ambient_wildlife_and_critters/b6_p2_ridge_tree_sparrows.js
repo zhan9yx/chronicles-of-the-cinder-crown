@@ -430,8 +430,8 @@ function buildSparrowRig(id = ASSET_ID, ctx = {}) {
         if (isNearLod) {
           if (Math.abs(x) === 5 && y === 27 && z === 16) return 0xf4eee2; // warm ivory catchlight
           if (y === 27 && z === 15) return 0x141216; // bounded dark pupil
-          if (y === 26 && z === 16) return 0x6b3e22; // warm chestnut-amber iris
-          return 0x3d2212; // shaded iris
+          if (y === 26 && z === 16) return 0xeab04e; // warm sunlit amber iris
+          return 0xc98b34; // shaded amber iris
         }
         return (Math.abs(x) === 5 && y === 27 && z === 16) ? PAL.eyeGlint : PAL.eyePupil;
       }, 'eye_cornea');
@@ -828,7 +828,7 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.007,
     pupilShape: 'Round',
-    irisHex: '#6b3e22',
+    irisHex: '#eab04e',
     eyelidHex: '#5c3624',
     nocturnal: false,
   }),
@@ -843,7 +843,7 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.007,
     pupilShape: 'Round',
-    irisHex: '#6b3e22',
+    irisHex: '#eab04e',
     eyelidHex: '#5c3624',
     nocturnal: false,
   }),
@@ -873,7 +873,7 @@ export const ASSET_ENTRY = Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 108,
     maxPrimitives: 158,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'chestnut_plumage', 'buff_breast', 'seed_beak']),
+    sharedMaterialKeys: Object.freeze(['chestnut_plumage', 'buff_breast', 'seed_beak']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

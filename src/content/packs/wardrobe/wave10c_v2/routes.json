@@ -1,0 +1,797 @@
+{
+  "schemaVersion": 1,
+  "wave": "wave10c_v2",
+  "baseCommit": "69e2c62c",
+  "generatedBy": "helium-stager-polisher",
+  "garmentCount": 44,
+  "hostIndexCount": 14,
+  "overlapWithWave9CHosts": [
+    "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+    "src/content/packs/wardrobe/civilian_wardrobe_17race_a/index.js",
+    "src/content/packs/wardrobe/index.js",
+    "src/content/packs/wardrobe/route_c_cloaks_hair_expressions/index.js",
+    "src/content/packs/cultures/steppe_naadam_caravan_bazaar/index.js"
+  ],
+  "note": "Host pack index.js files are intentionally left untouched in this worktree because 5 host index.js files overlap with sibling Wave-9C (6853a9e1). Serial main integrator should wire both wave9c_v2 and wave10c_v2 into host index.js in one pass using this routing map.",
+  "byHostIndex": {
+    "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js": {
+      "overlapsWave9C": true,
+      "entries": [
+        "c7_wzone_fish_tungoil_slicker",
+        "c7_wzone_farm_mudguard_puttees",
+        "c7_wzone_forge_miner_canvas_suit",
+        "c7_wzone_trade_multibutton_clerk_vest",
+        "c7_wzone_alch_forager_light_tunic",
+        "c7_wzone_cook_white_chef_coat",
+        "c7_wzone_fish_boatman_coarse_smock",
+        "c7_wzone_alch_multipocket_robe",
+        "c7_wzone_forge_heatguard_shirt",
+        "c7_wzone_cook_double_button_apron",
+        "c7_wzone_forge_oxhide_apron",
+        "c7_wzone_farm_straw_sunhat"
+      ]
+    },
+    "src/content/packs/wardrobe/civilian_wardrobe_17race_a/index.js": {
+      "overlapsWave9C": true,
+      "entries": [
+        "c11_wda_hum_watch_wool_capelet",
+        "c11_wda_dwf_thick_forge_apron",
+        "c11_wda_helf_caravan_clerk_waistcoat",
+        "c11_wda_helf_scholar_lapel_robe",
+        "c11_wda_hum_bakery_canvas_apron"
+      ]
+    },
+    "src/content/packs/wardrobe/index.js": {
+      "overlapsWave9C": true,
+      "entries": [
+        "c2_ward_cloak_astral_nebula_mantle",
+        "c2_ward_shoe_ironthorn_fur_cuffed_snowboots",
+        "c5_wrd_foot_cuffed_brass_buckle_town_shoes",
+        "c2_ward_lower_morningstar_pleated_breeches",
+        "c5_wrd_waist_alchemist_vial_scroll_utility_belt",
+        "c2_ward_waist_morningstar_signet_rapier_sash",
+        "c5_wrd_waist_embossed_buckle_brocade_sash",
+        "c2_ward_hat_astral_starlight_circlet",
+        "c2_ward_hat_greyharbor_admiral_tricorn"
+      ]
+    },
+    "src/content/packs/cultures/neutral_mistfen_apothecary_coven/index.js": {
+      "overlapsWave9C": false,
+      "entries": [
+        "c3_mf_garment_reed_woven_rain_cape",
+        "c3_mf_garment_indigo_batik_herbalist_robe"
+      ]
+    },
+    "src/content/packs/cultures/clockwork_grand_orrery_foundry/index.js": {
+      "overlapsWave9C": false,
+      "entries": [
+        "c4_cw_garment_oilcloth_gear_pocket_coat"
+      ]
+    },
+    "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/index.js": {
+      "overlapsWave9C": false,
+      "entries": [
+        "c4_pi_garment_turtle_carapace_navigator_cape",
+        "c4_pi_garment_pandanus_woven_sarong_skirt"
+      ]
+    },
+    "src/content/packs/cultures/greyharbor_shipyard_admiralty/index.js": {
+      "overlapsWave9C": false,
+      "entries": [
+        "c4_gh_garment_tarred_canvas_deck_turnboots",
+        "c4_gh_garment_plumed_cocked_bicorne_hat"
+      ]
+    },
+    "src/content/packs/cultures/astral_order_scriptorium_sanctuary/index.js": {
+      "overlapsWave9C": false,
+      "entries": [
+        "c4_as_garment_pleated_midnight_tabard_skirt",
+        "c4_as_garment_silver_thread_monastic_cowl"
+      ]
+    },
+    "src/content/packs/cultures/pelagic_eight_isles/index.js": {
+      "overlapsWave9C": false,
+      "entries": [
+        "c3_pi_garment_shell_beaded_voyager_tunic"
+      ]
+    },
+    "src/content/packs/wardrobe/route_c_cloaks_hair_expressions/index.js": {
+      "overlapsWave9C": true,
+      "entries": [
+        "c6_rc_pauldron_single_iron",
+        "c6_rc_hem_trimmed_tabard",
+        "c6_rc_hat_widebrim_travel",
+        "c6_rc_ear_brass_drop"
+      ]
+    },
+    "src/content/packs/cultures/kingdom_morningstar/index.js": {
+      "overlapsWave9C": false,
+      "entries": [
+        "c3_ms_garment_suncrest_chancellor_surcoat"
+      ]
+    },
+    "src/content/packs/cultures/mistfen_spore_alchemists_market/index.js": {
+      "overlapsWave9C": false,
+      "entries": [
+        "c4_mf_garment_herb_pouch_sash_apron"
+      ]
+    },
+    "src/content/packs/cultures/kingdom_greyharbor_south/index.js": {
+      "overlapsWave9C": false,
+      "entries": [
+        "c3_gh_garment_compass_buckle_baldric_sash"
+      ]
+    },
+    "src/content/packs/cultures/steppe_naadam_caravan_bazaar/index.js": {
+      "overlapsWave9C": true,
+      "entries": [
+        "c4_sk_garment_silver_turquoise_tengri_belt"
+      ]
+    }
+  },
+  "routes": [
+    {
+      "entryId": "c7_wzone_fish_tungoil_slicker",
+      "waveId": "W10C-02",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_fish_tungoil_slicker.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "cloak_backpiece",
+      "mountSlots": [
+        "cape"
+      ],
+      "layer": 4,
+      "optTier": "G-OPT13",
+      "shellOffsetMeters": 0.064
+    },
+    {
+      "entryId": "c11_wda_hum_watch_wool_capelet",
+      "waveId": "W10C-02",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c11_wda_hum_watch_wool_capelet.js",
+      "sourceRefPath": "src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/wardrobe/civilian_wardrobe_17race_a/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "cloak_backpiece",
+      "mountSlots": [
+        "cape"
+      ],
+      "layer": 4,
+      "optTier": "G-OPT13",
+      "shellOffsetMeters": 0.064
+    },
+    {
+      "entryId": "c2_ward_cloak_astral_nebula_mantle",
+      "waveId": "W10C-02",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c2_ward_cloak_astral_nebula_mantle.js",
+      "sourceRefPath": "src/content/packs/wardrobe/garmentCatalog.js",
+      "hostIndex": "src/content/packs/wardrobe/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "cloak_backpiece",
+      "mountSlots": [
+        "cape"
+      ],
+      "layer": 4,
+      "optTier": "G-OPT13",
+      "shellOffsetMeters": 0.064
+    },
+    {
+      "entryId": "c3_mf_garment_reed_woven_rain_cape",
+      "waveId": "W10C-02",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c3_mf_garment_reed_woven_rain_cape.js",
+      "sourceRefPath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "cloak_backpiece",
+      "mountSlots": [
+        "cape"
+      ],
+      "layer": 4,
+      "optTier": "G-OPT13",
+      "shellOffsetMeters": 0.064
+    },
+    {
+      "entryId": "c4_cw_garment_oilcloth_gear_pocket_coat",
+      "waveId": "W10C-03",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c4_cw_garment_oilcloth_gear_pocket_coat.js",
+      "sourceRefPath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/attireToolsDishesAndQuest.js",
+      "hostIndex": "src/content/packs/cultures/clockwork_grand_orrery_foundry/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "cloak_backpiece",
+      "mountSlots": [
+        "cape"
+      ],
+      "layer": 4,
+      "optTier": "G-OPT13",
+      "shellOffsetMeters": 0.064
+    },
+    {
+      "entryId": "c4_pi_garment_turtle_carapace_navigator_cape",
+      "waveId": "W10C-03",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c4_pi_garment_turtle_carapace_navigator_cape.js",
+      "sourceRefPath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "cloak_backpiece",
+      "mountSlots": [
+        "cape"
+      ],
+      "layer": 4,
+      "optTier": "G-OPT13",
+      "shellOffsetMeters": 0.064
+    },
+    {
+      "entryId": "c2_ward_shoe_ironthorn_fur_cuffed_snowboots",
+      "waveId": "W10C-03",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c2_ward_shoe_ironthorn_fur_cuffed_snowboots.js",
+      "sourceRefPath": "src/content/packs/wardrobe/garmentCatalog.js",
+      "hostIndex": "src/content/packs/wardrobe/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "footwear_shoes",
+      "mountSlots": [
+        "foot.L",
+        "foot.R"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c4_gh_garment_tarred_canvas_deck_turnboots",
+      "waveId": "W10C-03",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c4_gh_garment_tarred_canvas_deck_turnboots.js",
+      "sourceRefPath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyEntries.js",
+      "hostIndex": "src/content/packs/cultures/greyharbor_shipyard_admiralty/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "footwear_shoes",
+      "mountSlots": [
+        "foot.L",
+        "foot.R"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c5_wrd_foot_cuffed_brass_buckle_town_shoes",
+      "waveId": "W10C-04",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c5_wrd_foot_cuffed_brass_buckle_town_shoes.js",
+      "sourceRefPath": "src/content/packs/wardrobe/c5AdventurerGarments.js",
+      "hostIndex": "src/content/packs/wardrobe/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "footwear_shoes",
+      "mountSlots": [
+        "foot.L",
+        "foot.R"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c11_wda_dwf_thick_forge_apron",
+      "waveId": "W10C-04",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c11_wda_dwf_thick_forge_apron.js",
+      "sourceRefPath": "src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart2.js",
+      "hostIndex": "src/content/packs/wardrobe/civilian_wardrobe_17race_a/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "lower_outfit",
+      "mountSlots": [
+        "outer_bottom"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c7_wzone_farm_mudguard_puttees",
+      "waveId": "W10C-04",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_farm_mudguard_puttees.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "lower_outfit",
+      "mountSlots": [
+        "outer_bottom"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c7_wzone_forge_miner_canvas_suit",
+      "waveId": "W10C-04",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_forge_miner_canvas_suit.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "lower_outfit",
+      "mountSlots": [
+        "outer_bottom"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c4_pi_garment_pandanus_woven_sarong_skirt",
+      "waveId": "W10C-05",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c4_pi_garment_pandanus_woven_sarong_skirt.js",
+      "sourceRefPath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "lower_outfit",
+      "mountSlots": [
+        "outer_bottom"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT12",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c2_ward_lower_morningstar_pleated_breeches",
+      "waveId": "W10C-05",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c2_ward_lower_morningstar_pleated_breeches.js",
+      "sourceRefPath": "src/content/packs/wardrobe/garmentCatalog.js",
+      "hostIndex": "src/content/packs/wardrobe/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "lower_outfit",
+      "mountSlots": [
+        "outer_bottom"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c4_as_garment_pleated_midnight_tabard_skirt",
+      "waveId": "W10C-05",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c4_as_garment_pleated_midnight_tabard_skirt.js",
+      "sourceRefPath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "lower_outfit",
+      "mountSlots": [
+        "outer_bottom"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT12",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c7_wzone_trade_multibutton_clerk_vest",
+      "waveId": "W10C-05",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_trade_multibutton_clerk_vest.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c11_wda_helf_caravan_clerk_waistcoat",
+      "waveId": "W10C-06",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c11_wda_helf_caravan_clerk_waistcoat.js",
+      "sourceRefPath": "src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/wardrobe/civilian_wardrobe_17race_a/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c7_wzone_alch_forager_light_tunic",
+      "waveId": "W10C-06",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_alch_forager_light_tunic.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c7_wzone_cook_white_chef_coat",
+      "waveId": "W10C-06",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_cook_white_chef_coat.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c7_wzone_fish_boatman_coarse_smock",
+      "waveId": "W10C-06",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_fish_boatman_coarse_smock.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c11_wda_helf_scholar_lapel_robe",
+      "waveId": "W10C-07",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c11_wda_helf_scholar_lapel_robe.js",
+      "sourceRefPath": "src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/wardrobe/civilian_wardrobe_17race_a/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT12",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c7_wzone_alch_multipocket_robe",
+      "waveId": "W10C-07",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_alch_multipocket_robe.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT12",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c11_wda_hum_bakery_canvas_apron",
+      "waveId": "W10C-07",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c11_wda_hum_bakery_canvas_apron.js",
+      "sourceRefPath": "src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/wardrobe/civilian_wardrobe_17race_a/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c3_pi_garment_shell_beaded_voyager_tunic",
+      "waveId": "W10C-07",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c3_pi_garment_shell_beaded_voyager_tunic.js",
+      "sourceRefPath": "src/content/packs/cultures/pelagic_eight_isles/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/cultures/pelagic_eight_isles/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c7_wzone_forge_heatguard_shirt",
+      "waveId": "W10C-08",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_forge_heatguard_shirt.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c6_rc_pauldron_single_iron",
+      "waveId": "W10C-08",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c6_rc_pauldron_single_iron.js",
+      "sourceRefPath": "src/content/packs/wardrobe/route_c_cloaks_hair_expressions/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/wardrobe/route_c_cloaks_hair_expressions/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c3_mf_garment_indigo_batik_herbalist_robe",
+      "waveId": "W10C-08",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c3_mf_garment_indigo_batik_herbalist_robe.js",
+      "sourceRefPath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT12",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c3_ms_garment_suncrest_chancellor_surcoat",
+      "waveId": "W10C-08",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c3_ms_garment_suncrest_chancellor_surcoat.js",
+      "sourceRefPath": "src/content/packs/cultures/kingdom_morningstar/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/cultures/kingdom_morningstar/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "upper_outfit",
+      "mountSlots": [
+        "outer_top"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT12",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c7_wzone_cook_double_button_apron",
+      "waveId": "W10C-09",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_cook_double_button_apron.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "waist_ornament",
+      "mountSlots": [
+        "belt"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT13",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c7_wzone_forge_oxhide_apron",
+      "waveId": "W10C-09",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_forge_oxhide_apron.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "waist_ornament",
+      "mountSlots": [
+        "belt"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT13",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c6_rc_hem_trimmed_tabard",
+      "waveId": "W10C-09",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c6_rc_hem_trimmed_tabard.js",
+      "sourceRefPath": "src/content/packs/wardrobe/route_c_cloaks_hair_expressions/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/wardrobe/route_c_cloaks_hair_expressions/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "waist_ornament",
+      "mountSlots": [
+        "belt"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT13",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c5_wrd_waist_alchemist_vial_scroll_utility_belt",
+      "waveId": "W10C-09",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c5_wrd_waist_alchemist_vial_scroll_utility_belt.js",
+      "sourceRefPath": "src/content/packs/wardrobe/c5AdventurerGarments.js",
+      "hostIndex": "src/content/packs/wardrobe/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "waist_ornament",
+      "mountSlots": [
+        "belt"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c2_ward_waist_morningstar_signet_rapier_sash",
+      "waveId": "W10C-10",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c2_ward_waist_morningstar_signet_rapier_sash.js",
+      "sourceRefPath": "src/content/packs/wardrobe/garmentCatalog.js",
+      "hostIndex": "src/content/packs/wardrobe/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "waist_ornament",
+      "mountSlots": [
+        "belt"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c5_wrd_waist_embossed_buckle_brocade_sash",
+      "waveId": "W10C-10",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c5_wrd_waist_embossed_buckle_brocade_sash.js",
+      "sourceRefPath": "src/content/packs/wardrobe/c5AdventurerGarments.js",
+      "hostIndex": "src/content/packs/wardrobe/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "waist_ornament",
+      "mountSlots": [
+        "belt"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c4_mf_garment_herb_pouch_sash_apron",
+      "waveId": "W10C-10",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c4_mf_garment_herb_pouch_sash_apron.js",
+      "sourceRefPath": "src/content/packs/cultures/mistfen_spore_alchemists_market/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/cultures/mistfen_spore_alchemists_market/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "waist_ornament",
+      "mountSlots": [
+        "belt"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c3_gh_garment_compass_buckle_baldric_sash",
+      "waveId": "W10C-10",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c3_gh_garment_compass_buckle_baldric_sash.js",
+      "sourceRefPath": "src/content/packs/cultures/kingdom_greyharbor_south/greyharborEntries.js",
+      "hostIndex": "src/content/packs/cultures/kingdom_greyharbor_south/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "waist_ornament",
+      "mountSlots": [
+        "belt"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c4_sk_garment_silver_turquoise_tengri_belt",
+      "waveId": "W10C-11",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c4_sk_garment_silver_turquoise_tengri_belt.js",
+      "sourceRefPath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "waist_ornament",
+      "mountSlots": [
+        "belt"
+      ],
+      "layer": 3,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.038
+    },
+    {
+      "entryId": "c6_rc_hat_widebrim_travel",
+      "waveId": "W10C-11",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c6_rc_hat_widebrim_travel.js",
+      "sourceRefPath": "src/content/packs/wardrobe/route_c_cloaks_hair_expressions/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/wardrobe/route_c_cloaks_hair_expressions/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "headwear_hat",
+      "mountSlots": [
+        "hat"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c7_wzone_farm_straw_sunhat",
+      "waveId": "W10C-11",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c7_wzone_farm_straw_sunhat.js",
+      "sourceRefPath": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js",
+      "hostIndex": "src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "headwear_hat",
+      "mountSlots": [
+        "hat"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c2_ward_hat_astral_starlight_circlet",
+      "waveId": "W10C-11",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c2_ward_hat_astral_starlight_circlet.js",
+      "sourceRefPath": "src/content/packs/wardrobe/garmentCatalog.js",
+      "hostIndex": "src/content/packs/wardrobe/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "headwear_hat",
+      "mountSlots": [
+        "hat"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c4_gh_garment_plumed_cocked_bicorne_hat",
+      "waveId": "W10C-12",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c4_gh_garment_plumed_cocked_bicorne_hat.js",
+      "sourceRefPath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/admiraltyEntries.js",
+      "hostIndex": "src/content/packs/cultures/greyharbor_shipyard_admiralty/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "headwear_hat",
+      "mountSlots": [
+        "hat"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c2_ward_hat_greyharbor_admiral_tricorn",
+      "waveId": "W10C-12",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c2_ward_hat_greyharbor_admiral_tricorn.js",
+      "sourceRefPath": "src/content/packs/wardrobe/garmentCatalog.js",
+      "hostIndex": "src/content/packs/wardrobe/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "headwear_hat",
+      "mountSlots": [
+        "hat"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c4_as_garment_silver_thread_monastic_cowl",
+      "waveId": "W10C-12",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c4_as_garment_silver_thread_monastic_cowl.js",
+      "sourceRefPath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/mastercraftPart1.js",
+      "hostIndex": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/index.js",
+      "overlapsWave9C": false,
+      "targetHostSlot": "headwear_hat",
+      "mountSlots": [
+        "hat"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    },
+    {
+      "entryId": "c6_rc_ear_brass_drop",
+      "waveId": "W10C-12",
+      "modulePath": "src/content/packs/wardrobe/wave10c_v2/c6_rc_ear_brass_drop.js",
+      "sourceRefPath": "src/content/packs/wardrobe/route_c_cloaks_hair_expressions/mastercraftPart2.js",
+      "hostIndex": "src/content/packs/wardrobe/route_c_cloaks_hair_expressions/index.js",
+      "overlapsWave9C": true,
+      "targetHostSlot": "face_accessory",
+      "mountSlots": [
+        "mask"
+      ],
+      "layer": 2,
+      "optTier": "G-OPT1",
+      "shellOffsetMeters": 0.022
+    }
+  ]
+}

@@ -453,6 +453,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_gh_furn_shipwheel_brass_lantern_chandelier: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([60, 54, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8594, y: 0, z: -0.8594 }), max: Object.freeze({ x: 0.8594, y: 1.5938, z: 0.8594 }) }) }),
   c3_gh_vessel_spice_clipper_schooner: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([121, 319, 480]), bounds: Object.freeze({ min: Object.freeze({ x: -3.7813, y: 0, z: -15 }), max: Object.freeze({ x: 3.7813, y: 19.9375, z: 15 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave10cV2Pack } from '../../wardrobe/wave10c_v2/wire.js';
+import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c3_gh_garment_compass_buckle_baldric_sash.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c3_gh_garment_compass_buckle_baldric_sash: _w10cMod0,
+});
+export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
 
 export default pack;

@@ -321,10 +321,27 @@ const _WAVE9C_V2_OVERRIDES = Object.freeze({
   c11_wda_hum_newsboy_soft_cap: _w9cMod2,
 });
 
-export const CIVILIAN_WARDROBE_A_ENTRIES = applyWave9cV2Entries(
+import { applyWave10cV2Entries } from '../wave10c_v2/wire.js';
+import * as _w10cMod0 from '../wave10c_v2/c11_wda_hum_watch_wool_capelet.js';
+import * as _w10cMod1 from '../wave10c_v2/c11_wda_dwf_thick_forge_apron.js';
+import * as _w10cMod2 from '../wave10c_v2/c11_wda_helf_caravan_clerk_waistcoat.js';
+import * as _w10cMod3 from '../wave10c_v2/c11_wda_helf_scholar_lapel_robe.js';
+import * as _w10cMod4 from '../wave10c_v2/c11_wda_hum_bakery_canvas_apron.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c11_wda_hum_watch_wool_capelet: _w10cMod0,
+  c11_wda_dwf_thick_forge_apron: _w10cMod1,
+  c11_wda_helf_caravan_clerk_waistcoat: _w10cMod2,
+  c11_wda_helf_scholar_lapel_robe: _w10cMod3,
+  c11_wda_hum_bakery_canvas_apron: _w10cMod4,
+});
+
+export const CIVILIAN_WARDROBE_A_ENTRIES = applyWave10cV2Entries(
+  applyWave9cV2Entries(
   Object.freeze(
   ALL_36_SPECS.map((spec) => createCivilianGarmentEntry(spec))),
   _WAVE9C_V2_OVERRIDES
+),
+  _WAVE10C_V2_OVERRIDES
 );
 
 export { CIV_SHARED_MATERIAL_KEYS, parseDyeHex };

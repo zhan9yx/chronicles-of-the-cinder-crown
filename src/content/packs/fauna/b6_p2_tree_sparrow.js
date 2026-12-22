@@ -478,7 +478,7 @@ export function buildVisual(ctx = {}) {
             for (let z = 17; z <= 20; z++) {
               const isCore = y >= 28 && y <= 29 && z >= 18 && z <= 19;
               if (isCore) {
-                const col = (y === 29 && z === 19 && Math.abs(x) === 5) ? PAL.eyeGlint : PAL.eyeDark;
+                const col = (y === 29 && z === 19 && Math.abs(x) === 5) ? PAL.eyeGlint : (y === 29 && z === 18 ? 0x161418 : 0xe5a44c);
                 setMat(x, y, z, col, 'eye_cornea');
               } else if (y === 30 || y === 27 || z === 17 || z === 20) {
                 setMat(x, y, z, PAL.crownDark, 'eyelid_skin');
@@ -832,7 +832,7 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
-    irisHex: '#1a1412',
+    irisHex: '#e5a44c',
     eyelidHex: '#5a3c28',
     nocturnal: false,
   }),
@@ -847,7 +847,7 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.008,
     pupilShape: 'Round',
-    irisHex: '#1a1412',
+    irisHex: '#e5a44c',
     eyelidHex: '#5a3c28',
     nocturnal: false,
   }),

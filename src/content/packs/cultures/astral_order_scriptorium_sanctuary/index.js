@@ -1844,6 +1844,13 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_as_staff_astral_cartographer_scribe: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([62, 58, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8594, y: 0, z: -0.5469 }), max: Object.freeze({ x: 0.8594, y: 1.6563, z: 0.5469 }) }) }),
   c4_as_wonder_fallen_star_obelisk_crater: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([67, 77, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -1.675, y: 0, z: -1.675 }), max: Object.freeze({ x: 1.675, y: 3.85, z: 1.675 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave10cV2Pack } from '../../wardrobe/wave10c_v2/wire.js';
+import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c4_as_garment_pleated_midnight_tabard_skirt.js';
+import * as _w10cMod1 from '../../wardrobe/wave10c_v2/c4_as_garment_silver_thread_monastic_cowl.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c4_as_garment_pleated_midnight_tabard_skirt: _w10cMod0,
+  c4_as_garment_silver_thread_monastic_cowl: _w10cMod1,
+});
+export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
 
 export default pack;

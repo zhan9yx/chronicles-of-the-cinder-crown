@@ -1057,7 +1057,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     declaredVertices: 48000,
     maxDrawCalls: 4,
     declaredDrawCalls: 1,
-    sharedMaterialKeys: Object.freeze(['matte_voxel']),
+    sharedMaterialKeys: Object.freeze(['fur_pelt']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

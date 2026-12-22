@@ -92,7 +92,7 @@ export const EYE_SOCKETS = Object.freeze([
       0,
       0
     ],
-    "voxelSize": 0.014,
+    "voxelSize": 0.0038,
     "pupilShape": "Round",
     "irisHex": "#f0c452",
     "eyelidHex": 1409085,
@@ -131,7 +131,7 @@ export const EYE_SOCKETS = Object.freeze([
       0,
       0
     ],
-    "voxelSize": 0.014,
+    "voxelSize": 0.0038,
     "pupilShape": "Round",
     "irisHex": "#f0c452",
     "eyelidHex": 1409085,
@@ -185,7 +185,7 @@ function _w8aWrapAssetEntry(entry) {
 export const ITEM_ID = 'c3_eb_fauna_silver_crest_songbird';
 export const ASSET_ID = ITEM_ID;
 export const PACK_ID = 'pack_c3_culture_concord_emerald_bough';
-export const VOXEL_SIZE_M = 0.014;
+export const VOXEL_SIZE_M = 0.0038;
 
 const evenLo = (v) => Math.floor(v / 2) * 2;
 
@@ -240,9 +240,9 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
     }),
     center: Object.freeze([-0.056, 0.042, 0.07]),
     facing: Object.freeze([-1, 0, 0]),
-    voxelSize: 0.014,
+    voxelSize: 0.0038,
     pupilShape: 'Round',
-    irisHex: 0x1c1a1e,
+    irisHex: 0xf0c452,
     eyelidHex: 0x15803d,
     nocturnal: false,
   }),
@@ -255,9 +255,9 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
     }),
     center: Object.freeze([0.063, 0.042, 0.07]),
     facing: Object.freeze([1, 0, 0]),
-    voxelSize: 0.014,
+    voxelSize: 0.0038,
     pupilShape: 'Round',
-    irisHex: 0x1c1a1e,
+    irisHex: 0xf0c452,
     eyelidHex: 0x15803d,
     nocturnal: false,
   }),
@@ -543,7 +543,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
               clearSem(s * 4, 25 + oy, 19 + oz);
               stampSem(s * 3, 25 + oy, 19 + oz, 0x111014, 1);
               const isPupil = oy === 1 && oz === 1;
-              stampSem(s * 4, 25 + oy, 19 + oz, isPupil ? 0xf2f6fa : 0x1c1a1e, 'eye_cornea');
+              stampSem(s * 4, 25 + oy, 19 + oz, isPupil ? 0xf2f6fa : (oy === 0 && oz === 0 ? 0x181c22 : 0xf0c452), 'eye_cornea');
             }
             stampSem(s * 4, 25 + oy, 18, PAL.MOSS_DEEP, 1);
           }
@@ -805,9 +805,12 @@ function _w8aOrig_buildVisual(ctx = {}) {
       drawWarblerLegUpper(draw, hip, knee);
     });
     part(`leg_${leg.suffix}_lower`, `leg_${leg.suffix}_upper`, knee, [xMin, 2, -6], [xMax, 12, 4], (draw) => {
+      draw.rod([[knee[0], knee[1] + 1.4, knee[2], 1.55], [knee[0], knee[1] - 0.6, knee[2], 1.45]], PAL.LEG_BARK);
       drawWarblerLegLower(draw, knee, ankle);
+      draw.rod([[ankle[0], ankle[1] + 1.4, ankle[2] - 0.2, 1.35], [ankle[0], ankle[1] - 0.4, ankle[2], 1.35]], PAL.LEG_BARK);
     });
     part(`talon_${leg.suffix}`, `leg_${leg.suffix}_lower`, ankle, [xMin, 0, -5], [xMax, 6, 5], (draw) => {
+      draw.rod([[ankle[0], ankle[1] + 1.2, ankle[2], 1.35], [ankle[0], ankle[1] - 0.8, ankle[2], 1.3]], PAL.LEG_BARK);
       drawWarblerTalon(draw, ankle, s);
     });
   }

@@ -963,6 +963,13 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_mf_relic_hundred_venom_bezoar_gourd: Object.freeze({ mod: _p45Mod2, vs: 0.014, span: Object.freeze([34, 48, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.161, y: 0.0, z: -0.161 }), max: Object.freeze({ x: 0.161, y: 0.672, z: 0.161 }) }) }),
   c3_mf_furn_bamboo_mugwort_censer_screen: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([82, 84, 26]), bounds: Object.freeze({ min: Object.freeze({ x: -0.82, y: 0, z: -0.26 }), max: Object.freeze({ x: 0.82, y: 1.68, z: 0.26 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave10cV2Pack } from '../../wardrobe/wave10c_v2/wire.js';
+import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c3_mf_garment_reed_woven_rain_cape.js';
+import * as _w10cMod1 from '../../wardrobe/wave10c_v2/c3_mf_garment_indigo_batik_herbalist_robe.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c3_mf_garment_reed_woven_rain_cape: _w10cMod0,
+  c3_mf_garment_indigo_batik_herbalist_robe: _w10cMod1,
+});
+export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
 
 export default pack;

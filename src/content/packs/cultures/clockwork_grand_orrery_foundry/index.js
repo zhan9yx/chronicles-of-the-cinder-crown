@@ -135,6 +135,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_cw_furn_punchcard_catalog_filing_chest: Object.freeze({ mod: _p45Mod3, vs: 0.016, span: Object.freeze([96, 122, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.64, y: 0.0, z: -0.336 }), max: Object.freeze({ x: 0.64, y: 1.856, z: 0.336 }) }) }),
   c4_cw_quest_unsealing_the_sunken_chronograph: Object.freeze({ mod: _p6fMod0, vs: 0.01, span: Object.freeze([54, 44, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.215, y: 0, z: -0.215 }), max: Object.freeze({ x: 0.215, y: 0.3, z: 0.215 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave10cV2Pack } from '../../wardrobe/wave10c_v2/wire.js';
+import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c4_cw_garment_oilcloth_gear_pocket_coat.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c4_cw_garment_oilcloth_gear_pocket_coat: _w10cMod0,
+});
+export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
 
 export default pack;

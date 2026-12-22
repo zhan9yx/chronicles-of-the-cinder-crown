@@ -876,6 +876,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_mf_dish_herbal_tortoise_jelly_honey_bowl: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([56, 28, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.132, y: 0.0, z: -0.123 }), max: Object.freeze({ x: 0.132, y: 0.138, z: 0.123 }) }) }),
   c4_mf_vessel_poled_bamboo_apothecary_raft: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([41, 57, 125]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2813, y: 0, z: -3.9063 }), max: Object.freeze({ x: 1.2813, y: 3.5625, z: 3.9063 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave10cV2Pack } from '../../wardrobe/wave10c_v2/wire.js';
+import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c4_mf_garment_herb_pouch_sash_apron.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c4_mf_garment_herb_pouch_sash_apron: _w10cMod0,
+});
+export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
 
 export default pack;

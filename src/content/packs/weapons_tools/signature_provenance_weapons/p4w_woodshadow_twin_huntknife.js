@@ -2,16 +2,19 @@ import { grid, paint, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 const ENTRY_ID = 'c9_wpn_woodshadow_twin_huntknife';
 
-// 林影双猎刀 — 便携主副成对猎刀组（VS = 1/128 m/voxel，总高约 0.7969 m，无底座交叠贴地）
-const DIM_X = 50;
-const DIM_Y = 106;
-const DIM_Z = 18;
-const VS = 1 / 128; // 0.0078125 m/voxel
+// Woodshadow Twin Huntknives — paired separated ranger curved hunting knives
+// VS = 0.005m/voxel (engine floor), left height = 0.375m, right height = 0.350m (within 0.34-0.40m target)
+const DIM_X = 60;
+const DIM_Y = 78;
+const DIM_Z = 16;
+const VS = 0.005;
 
-export const atomicSpec = {
+const SIZE_M = Object.freeze([0.25, 0.375, 0.05]);
+
+export const atomicSpec = Object.freeze({
   version: 1,
-  item: {
-    tags: [
+  item: Object.freeze({
+    tags: Object.freeze([
       'weapon',
       'hunting_blade',
       'twin_blades',
@@ -20,63 +23,64 @@ export const atomicSpec = {
       'emerald_bough',
       'provenance',
       'portable_weapon_tool',
-    ],
-    mounts: [
-      {
+    ]),
+    mounts: Object.freeze([
+      Object.freeze({
         kind: 'display',
-        at: [0, 0, 0],
-        rotation: [0, 0, 0, 1],
-        sizeM: [0.2422, 0.7969, 0.0703],
-      },
-      {
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: SIZE_M,
+      }),
+      Object.freeze({
         kind: 'surface',
-        at: [0, 0, 0],
-        rotation: [0, 0, 0, 1],
-        sizeM: [0.2422, 0.7969, 0.0703],
-      },
-    ],
-  },
-};
+        at: Object.freeze([0, 0, 0]),
+        rotation: Object.freeze([0, 0, 0, 1]),
+        sizeM: SIZE_M,
+      }),
+    ]),
+  }),
+});
 
-export const furnishingMeta = {
-  interactionSockets: [],
-};
+export const furnishingMeta = Object.freeze({
+  category: 'weapon',
+  subcategory: 'twin_hunting_knives',
+  sizeM: SIZE_M,
+  interactionSockets: Object.freeze([]),
+});
 
 export function build(idOrCtx = {}, maybeCtx) {
-  const entryId = typeof idOrCtx === 'string' ? idOrCtx : ENTRY_ID;
+  const entryId = typeof idOrCtx === 'string' && idOrCtx ? idOrCtx : ENTRY_ID;
   const ctx = typeof idOrCtx === 'string' ? (maybeCtx || {}) : (idOrCtx || {});
+  const lod = Number.isFinite(ctx.lodLevel) ? ctx.lodLevel : (Number.isFinite(ctx.lod) ? ctx.lod : 0);
 
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
-  const cx = 25;
-  const cz = 9;
+  const cz = 8;
 
-  // 立即求值的 19 色材质色板（暗青碳钢 / 紫铜铆饰 / 鹿角箍首 / 胡桃木贴片 / 林影翠玉 / 暗革束带）
-  const EDGE_BRIGHT = paint('metal', 0xecf2ee)(0, 0, 0);
-  const STEEL_LIGHT = paint('metal', 0xb6c7be)(0, 0, 0);
-  const FOREST_STEEL = paint('metal', 0x6f857b)(0, 0, 0);
-  const CARBON_DARK = paint('metal', 0x364740)(0, 0, 0);
-  const CARBON_DEEP = paint('metal', 0x202b27)(0, 0, 0);
+  // Semantic material palette (zero matte_voxel)
+  const EDGE_BRIGHT = paint('metal', 0xedf4f0)(0, 0, 0);
+  const STEEL_LIGHT = paint('metal', 0xbacbc2)(0, 0, 0);
+  const FOREST_STEEL = paint('metal', 0x6c8478)(0, 0, 0);
+  const CARBON_DARK = paint('metal', 0x35473f)(0, 0, 0);
+  const CARBON_DEEP = paint('metal', 0x1e2924)(0, 0, 0);
+  const PATINA_MOSS = paint('metal', 0x45614c)(0, 0, 0);
 
-  const COPPER_BRIGHT = paint('metal', 0xe38f5b)(0, 0, 0);
-  const COPPER_MAIN = paint('metal', 0xc87446)(0, 0, 0);
-  const COPPER_DEEP = paint('metal', 0x824424)(0, 0, 0);
+  const BRASS_BRIGHT = paint('metal', 0xf0c969)(0, 0, 0);
+  const BRASS_MAIN = paint('metal', 0xc99638)(0, 0, 0);
+  const BRASS_DEEP = paint('metal', 0x7a5418)(0, 0, 0);
 
-  const ANTLER_LIGHT = paint('ashlar', 0xf2ead8)(0, 0, 0);
-  const ANTLER_MAIN = paint('ashlar', 0xe6dcc6)(0, 0, 0);
-  const ANTLER_SHADE = paint('ashlar', 0xc4b89e)(0, 0, 0);
-  const ANTLER_GROOVE = paint('ashlar', 0x998d75)(0, 0, 0);
+  const ANTLER_LIGHT = paint('ashlar', 0xf3ebda)(0, 0, 0);
+  const ANTLER_MAIN = paint('ashlar', 0xe2d6bc)(0, 0, 0);
+  const ANTLER_SHADE = paint('ashlar', 0xbfb297)(0, 0, 0);
+  const ANTLER_GROOVE = paint('ashlar', 0x8f826a)(0, 0, 0);
 
-  const WALNUT_LIGHT = paint('timber', 0x825736)(0, 0, 0);
-  const WALNUT_MAIN = paint('timber', 0x69452a)(0, 0, 0);
-  const WALNUT_DARK = paint('timber', 0x472d1a)(0, 0, 0);
+  const CORD_LIGHT = paint('timber', 0x6b472b)(0, 0, 0);
+  const CORD_MAIN = paint('timber', 0x4d311c)(0, 0, 0);
+  const CORD_DARK = paint('timber', 0x301d10)(0, 0, 0);
 
-  const LEATHER_MAIN = paint('timber', 0x4a2f1d)(0, 0, 0);
-  const LEATHER_DARK = paint('timber', 0x2e1c10)(0, 0, 0);
+  const EMERALD_RUNE = 0x8ce874;
+  const EMERALD_DARK = 0x3c8a31;
 
-  const EMERALD_GLOW = 0x9ce37d;
-  const EMERALD_CORE = 0x4e9c3e;
-
-  const setVox = (x, y, z, col, mat = 'matte_voxel') => {
+  const setVox = (x, y, z, col, mat) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -84,172 +88,167 @@ export function build(idOrCtx = {}, maybeCtx) {
     g.set(ix, iy, iz, col, mat);
   };
 
-  // =========================================================================
-  // 1. 成对微斜交叠贴地的主副双猎刀（无任何陈列底座，柄首直接于 y = 0 接地）
-  //    s = -1: 主长猎刀（带锯齿刀背，自左下斜向右上方，tipY = 101）
-  //    s = +1: 副剥皮钩刀（带剥皮钩齿，自右下斜向左上方，tipY = 95）
-  // =========================================================================
-  for (const s of [-1, 1]) {
-    const zBase = cz + s * 2;
-    const tipY = s === -1 ? 101 : 95;
-    // 在 y = 49 处两刀中心精确交汇于 cx
-    const axisX = (y) => cx + s * (12.0 - (y / 49.0) * 12.0);
+  // Two cleanly separated upright curved ranger knives side-by-side (ZERO crossing/fusion, 26-conn === 2)
+  // Left knife (side = -1): primary curved clipped-point ranger knife, baseX = 16, tipY = 74 (0.375m)
+  // Right knife (side = +1): companion curved skinning huntknife, baseX = 44, tipY = 69 (0.350m)
+  for (const cfg of [
+    { side: -1, baseX: 16, tipY: 74, curveAmp: 2.6, bladeMaxW: 6.6, gripTop: 23, hasSpineEngraving: true },
+    { side: 1, baseX: 44, tipY: 69, curveAmp: 2.2, bladeMaxW: 6.0, gripTop: 22, hasSpineEngraving: false },
+  ]) {
+    const { side, baseX, tipY, curveAmp, bladeMaxW, gripTop, hasSpineEngraving } = cfg;
+    const spineAxisX = (y) => {
+      if (y <= gripTop + 4) return baseX;
+      const t = (y - (gripTop + 4)) / Math.max(1, tipY - (gripTop + 4));
+      return baseX - side * Math.sin(t * Math.PI * 0.72) * curveAmp;
+    };
 
-    // 1a. 鹿角冠首柄尾与紫铜底盖 (y = 0..7，自然贴地 y = 0)
-    for (let y = 0; y <= 7; y++) {
-      const gx = Math.round(axisX(y));
-      const rx = y === 0 ? 2.4 : y <= 3 ? 3.2 : 2.6;
-      const rz = y === 0 ? 2.0 : y <= 3 ? 2.5 : 2.1;
+    // 1. Brass pommel cap & emerald inset (y = 0..4, flush grounded at y = 0)
+    for (let y = 0; y <= 4; y++) {
+      const rx = y === 0 ? 2.1 : y <= 2 ? 2.9 : 2.3;
+      const rz = y === 0 ? 1.8 : y <= 2 ? 2.4 : 1.9;
       for (let dx = -3; dx <= 3; dx++) {
         for (let dz = -3; dz <= 3; dz++) {
           const d2 = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
-          if (d2 <= 1.02) {
-            if (y <= 1) {
-              // 紫铜底盖保护鹿角端面
-              setVox(gx + dx, y, zBase + dz, Math.abs(dx) >= 2 ? COPPER_DEEP : COPPER_MAIN, 'metallic_forged');
-            } else {
-              const groove = (dx + y) % 3 === 0 && d2 > 0.55;
-              const col = groove ? ANTLER_GROOVE : dz > 0 ? ANTLER_LIGHT : y === 3 ? ANTLER_SHADE : ANTLER_MAIN;
-              setVox(gx + dx, y, zBase + dz, col, 'matte_voxel');
-            }
-          }
-        }
-      }
-    }
-
-    // 1b. 全龙骨胡桃木贴片握柄 + 三枚紫铜铆钉 (y = 7..30)
-    for (let y = 7; y <= 30; y++) {
-      const gx = Math.round(axisX(y));
-      const t = (y - 7) / 23;
-      // 符合掌心曲线的微收腰胡桃木贴片
-      const hw = Math.round(2.4 + Math.sin(t * Math.PI) * 0.6);
-      const isRivetY = y === 12 || y === 19 || y === 26;
-
-      for (let dx = -hw; dx <= hw; dx++) {
-        for (let dz = -2; dz <= 2; dz++) {
-          if (Math.abs(dx) === hw && Math.abs(dz) === 2) continue;
-          const isTang = Math.abs(dx) === hw && dz === 0;
-          const isRivet = isRivetY && dx === 0 && Math.abs(dz) === 2;
-          if (isTang) {
-            setVox(gx + dx, y, zBase + dz, CARBON_DARK, 'metallic_forged');
-          } else if (isRivet) {
-            setVox(gx + dx, y, zBase + dz, COPPER_BRIGHT, 'metallic_forged');
+          if (d2 > 1.04) continue;
+          const isPommelGem = y === 2 && dx === 0 && Math.abs(dz) >= 2;
+          if (isPommelGem) {
+            setVox(baseX + dx, y, cz + dz, EMERALD_RUNE, 'emissive_rune');
           } else {
-            const grain = (y * 2 + dx * 3) % 5;
-            const col = grain === 0 ? WALNUT_DARK : grain === 2 ? WALNUT_LIGHT : WALNUT_MAIN;
-            setVox(gx + dx, y, zBase + dz, col, 'matte_voxel');
+            setVox(baseX + dx, y, cz + dz, y === 0 ? BRASS_DEEP : y === 4 ? BRASS_BRIGHT : BRASS_MAIN, 'forged_metal');
           }
         }
       }
     }
 
-    // 1c. 紫铜护指格挡与鹿角刃根箍 (y = 30..36)
-    for (let y = 30; y <= 33; y++) {
-      const gx = Math.round(axisX(y));
-      // 向刀刃方向伸出微弯紫铜护指
-      const xLo = s === -1 ? -4 : -5;
-      const xHi = s === -1 ? 5 : 4;
-      for (let dx = xLo; dx <= xHi; dx++) {
-        for (let dz = -2; dz <= 2; dz++) {
-          if (Math.abs(dx) >= 4 && Math.abs(dz) === 2) continue;
-          const col = y === 33 ? COPPER_BRIGHT : Math.abs(dx) >= 4 ? COPPER_DEEP : COPPER_MAIN;
-          setVox(gx + dx, y, zBase + dz, col, 'metallic_forged');
-        }
-      }
-    }
-    // 鹿角刃根箍 (y = 34..36)
-    for (let y = 34; y <= 36; y++) {
-      const gx = Math.round(axisX(y));
+    // 2. Contoured corded leather & antler grip with brass rivets (y = 4..gripTop)
+    const gripSpan = gripTop - 4;
+    for (let y = 4; y <= gripTop; y++) {
+      const t = (y - 4) / gripSpan;
+      const rx = 2.2 + Math.sin(t * Math.PI) * 0.55;
+      const rz = 1.85 + Math.sin(t * Math.PI) * 0.3;
+      const isAntlerInlay = t > 0.26 && t < 0.72;
+      const isCordBand = (y % 3 === 0);
+      const isRivet = (y === 8 || y === Math.round(gripTop * 0.56) || y === gripTop - 2);
+
       for (let dx = -3; dx <= 3; dx++) {
         for (let dz = -2; dz <= 2; dz++) {
-          if (Math.abs(dx) === 3 && Math.abs(dz) === 2) continue;
-          const col = y === 36 ? ANTLER_LIGHT : dx === 0 ? ANTLER_SHADE : ANTLER_MAIN;
-          setVox(gx + dx, y, zBase + dz, col, 'matte_voxel');
+          const d2 = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
+          if (d2 > 1.02) continue;
+          const absX = Math.abs(dx);
+          const absZ = Math.abs(dz);
+          if (isRivet && absX === 0 && absZ >= 2) {
+            setVox(baseX + dx, y, cz + dz, BRASS_BRIGHT, 'forged_metal');
+          } else if (absX >= 2 && dz === 0) {
+            setVox(baseX + dx, y, cz + dz, CARBON_DARK, 'forged_metal');
+          } else if (isAntlerInlay && absZ >= 1 && !isCordBand) {
+            const groove = (y + dx) % 4 === 0;
+            setVox(baseX + dx, y, cz + dz, groove ? ANTLER_GROOVE : dz > 0 ? ANTLER_LIGHT : ANTLER_MAIN, 'bone');
+          } else {
+            const cordCol = isCordBand ? CORD_DARK : (dx + y) % 2 === 0 ? CORD_LIGHT : CORD_MAIN;
+            setVox(baseX + dx, y, cz + dz, cordCol, 'leather');
+          }
         }
       }
     }
 
-    // 1d. 暗青碳钢单刃猎刀身 (y = 36..tipY)
-    //     主刀 (s = -1): 刀背近根部开 4 枚林用锯齿；副刀 (s = +1): 刀背上部开剥皮钩齿
-    const bladeLen = tipY - 36;
-    const steps = bladeLen * 2;
-    for (let k = 0; k <= steps; k++) {
-      const t = k / steps;
-      const yf = 36 + t * bladeLen;
-      const iy = Math.round(yf);
-      const bx = axisX(yf);
+    // 3. Sculpted brass crossguard with swept quillons (y = gripTop..gripTop+3)
+    const gStart = gripTop;
+    for (let y = gStart; y <= gStart + 3; y++) {
+      const ly = y - gStart;
+      const xHalf = ly === 1 || ly === 2 ? 5 : 4;
+      const zHalf = ly <= 2 ? 2 : 2;
+      for (let dx = -xHalf; dx <= xHalf; dx++) {
+        for (let dz = -zHalf; dz <= zHalf; dz++) {
+          if (Math.abs(dx) === xHalf && Math.abs(dz) === zHalf) continue;
+          if (ly === 0 && Math.abs(dx) > 3) continue;
+          if (ly === 3 && Math.abs(dx) > 3) continue;
+          const droopY = Math.abs(dx) >= 4 ? 1 : 0;
+          const col = ly === 3 || (Math.abs(dx) === 2 && ly === 2)
+            ? BRASS_BRIGHT
+            : Math.abs(dx) >= 4
+              ? BRASS_DEEP
+              : BRASS_MAIN;
+          setVox(baseX + dx, y + droopY, cz + dz, col, 'forged_metal');
+        }
+      }
+    }
 
-      // 宽厚渐收猎刀腹线
-      const width =
-        t < 0.74
-          ? 6.4 + Math.sin(t * Math.PI * 1.1) * 1.5
-          : Math.max(1.2, 7.2 * Math.pow((1 - t) / 0.26, 0.85));
+    // 4. Antler ricasso collar ferrule (y = gripTop+3..gripTop+5)
+    for (let y = gStart + 3; y <= gStart + 5; y++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        for (let dz = -2; dz <= 2; dz++) {
+          if (Math.abs(dx) === 2 && Math.abs(dz) === 2) continue;
+          setVox(baseX + dx, y, cz + dz, y === gStart + 5 ? ANTLER_LIGHT : ANTLER_SHADE, 'bone');
+        }
+      }
+    }
+
+    // 5. Curved clipped-point forest-steel blade with solid spine, fuller groove & bright beveled edge
+    const bladeBaseY = gStart + 5;
+    const bladeLen = tipY - bladeBaseY;
+    const edgeDir = -side;
+    const steps = bladeLen * 2;
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const yf = bladeBaseY + t * bladeLen;
+      const iy = Math.round(yf);
+      const ax = spineAxisX(yf);
+
+      let width;
+      if (t < 0.62) {
+        width = bladeMaxW * (0.86 + 0.16 * Math.sin(t * Math.PI / 0.62));
+      } else {
+        const u = (t - 0.62) / 0.38;
+        width = Math.max(1.2, bladeMaxW * 0.92 * Math.pow(1 - u, 0.92));
+      }
       const wi = Math.max(1, Math.round(width));
 
-      // 副刀剥皮钩齿缺口 (s === 1, t = 0.68..0.77)
-      const gutHookCut = s === 1 && t > 0.68 && t < 0.77 ? 2 : 0;
-      // 主刀脊背林用锯齿 (s === -1, t = 0.14..0.34)
-      const sawTooth = s === -1 && t > 0.14 && t < 0.34 && iy % 3 === 0 ? -1 : 0;
-
-      // 刃口朝向外侧 (-s 方向，使两刀交错呈张开双翼姿态)，刀背朝向内侧
-      const edgeDir = -s;
-
-      for (let i = gutHookCut + sawTooth; i < wi; i++) {
-        const px = Math.round(bx + edgeDir * (i - 2.2));
+      for (let i = 0; i < wi; i++) {
+        const px = Math.round(ax + edgeDir * (i - 1.2));
         const fromEdge = wi - 1 - i;
         const hz = fromEdge === 0 ? 0 : fromEdge <= 2 ? 1 : 2;
-        const isFuller = i === 2 && t > 0.12 && t < 0.66;
+        const inFuller = i === 1 && t > 0.14 && t < 0.64 && hz >= 2;
+        const inEngraving = hasSpineEngraving && i === 1 && t > 0.18 && t < 0.48 && (iy % 4 === 0);
 
         for (let dz = -hz; dz <= hz; dz++) {
-          if (isFuller && Math.abs(dz) === hz && hz >= 2) continue;
+          if (inFuller && Math.abs(dz) === hz) continue;
           let col;
-          if (fromEdge === 0 || (gutHookCut > 0 && i === gutHookCut)) {
+          let mat = 'forged_metal';
+          if (fromEdge === 0) {
             col = EDGE_BRIGHT;
           } else if (fromEdge <= 2) {
             col = (iy + i) % 3 === 0 ? STEEL_LIGHT : FOREST_STEEL;
-          } else if (isFuller) {
+          } else if (inEngraving && Math.abs(dz) === hz) {
+            col = EMERALD_DARK;
+            mat = 'emissive_rune';
+          } else if (inFuller) {
             col = CARBON_DEEP;
+          } else if (i === 0) {
+            col = (iy % 4 === 0) ? PATINA_MOSS : CARBON_DEEP;
           } else {
-            col = i <= 1 ? CARBON_DEEP : CARBON_DARK;
+            col = (iy + i) % 5 === 0 ? PATINA_MOSS : CARBON_DARK;
           }
-          setVox(px, iy, zBase + dz, col, 'metallic_forged');
+          setVox(px, iy, cz + dz, col, mat);
         }
       }
     }
   }
 
-  // =========================================================================
-  // 2. 双刃交汇处巡林人束带与双叶紫铜翠玉扣 (y = 46..53, 紧扣双刃确保 100% 6 连通)
-  // =========================================================================
-  for (let y = 46; y <= 53; y++) {
-    const hw = y >= 48 && y <= 51 ? 4 : 3;
-    for (let dx = -hw; dx <= hw; dx++) {
-      for (let dz = -3; dz <= 3; dz++) {
-        if (Math.abs(dx) === hw && Math.abs(dz) === 3) continue;
-        const isClasp = Math.abs(dx) <= 2 && y >= 48 && y <= 51 && Math.abs(dz) === 3;
-        if (isClasp) {
-          const isGem = dx === 0 && (y === 49 || y === 50);
-          const col = isGem ? EMERALD_CORE : Math.abs(dx) === 2 ? COPPER_DEEP : COPPER_MAIN;
-          setVox(cx + dx, y, cz + dz, col, isGem ? 'matte_voxel' : 'metallic_forged');
-        } else {
-          const isBorder = y === 46 || y === 53;
-          setVox(cx + dx, y, cz + dz, isBorder ? COPPER_DEEP : (y + dx) % 2 === 0 ? LEATHER_MAIN : LEATHER_DARK, isBorder ? 'metallic_forged' : 'matte_voxel');
-        }
-      }
-    }
-  }
-  // 前后双面林影翠玉光核 (emissive_rune)
-  for (const sz of [-1, 1]) {
-    setVox(cx, 49, cz + sz * 4, EMERALD_GLOW, 'emissive_rune');
-    setVox(cx, 50, cz + sz * 4, EMERALD_CORE, 'matte_voxel');
-    setVox(cx - 1, 50, cz + sz * 3, COPPER_BRIGHT, 'metallic_forged');
-    setVox(cx + 1, 49, cz + sz * 3, COPPER_BRIGHT, 'metallic_forged');
-  }
-
-  return finish(entryId, g, ctx, {
+  return finish(entryId, g, { ...ctx, lodLevel: lod }, {
     atomicSpec,
     furnishingMeta,
     groundOffsetY: 0,
     kineticParts: [],
   });
 }
+
+export const buildVisual = build;
+
+export default Object.freeze({
+  id: ENTRY_ID,
+  entryId: ENTRY_ID,
+  atomicSpec,
+  furnishingMeta,
+  build,
+  buildVisual,
+});

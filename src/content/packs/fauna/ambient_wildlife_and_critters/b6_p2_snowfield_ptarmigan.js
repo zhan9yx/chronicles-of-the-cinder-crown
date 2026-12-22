@@ -404,7 +404,7 @@ function buildPtarmiganRig(id = ASSET_ID, ctx = {}) {
         if ((ctx?.lod ?? 0) >= 1) return y === 29 && z === 18 ? PAL.eyeGlint : PAL.eyePupil;
         if (y === 29 && z === 18) return 0xfaf8f2;
         if (y === 29 && z === 17) return 0x131720;
-        if (y === 28 && z === 17) return 0x4b3828;
+        if (y === 28 && z === 17) return 0xe8a846;
         return 0xe4ded3;
       }, 'eye_cornea');
       // Black lore stripe connecting eye to beak base
@@ -820,7 +820,7 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([-1, 0, 0]),
     voxelSize: 0.009,
     pupilShape: 'Round',
-    irisHex: '#1c1816',
+    irisHex: '#e8a846',
     eyelidHex: '#c42c24',
     nocturnal: false,
   }),
@@ -835,7 +835,7 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([1, 0, 0]),
     voxelSize: 0.009,
     pupilShape: 'Round',
-    irisHex: '#1c1816',
+    irisHex: '#e8a846',
     eyelidHex: '#c42c24',
     nocturnal: false,
   }),
@@ -865,7 +865,7 @@ export const ASSET_ENTRY = Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 112,
     maxPrimitives: 164,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'winter_plumage', 'crimson_comb', 'feathered_foot']),
+    sharedMaterialKeys: Object.freeze(['winter_plumage', 'crimson_comb', 'feathered_foot']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

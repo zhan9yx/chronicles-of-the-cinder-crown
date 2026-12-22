@@ -247,7 +247,20 @@ const _WAVE9C_V2_OVERRIDES = Object.freeze({
   c6_rc_hat_feathered_hunter: _w9cMod10,
 });
 
-export const ROUTE_C_ENTRIES = applyWave9cV2Entries(
+import { applyWave10cV2Entries } from '../wave10c_v2/wire.js';
+import * as _w10cMod0 from '../wave10c_v2/c6_rc_pauldron_single_iron.js';
+import * as _w10cMod1 from '../wave10c_v2/c6_rc_hem_trimmed_tabard.js';
+import * as _w10cMod2 from '../wave10c_v2/c6_rc_hat_widebrim_travel.js';
+import * as _w10cMod3 from '../wave10c_v2/c6_rc_ear_brass_drop.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c6_rc_pauldron_single_iron: _w10cMod0,
+  c6_rc_hem_trimmed_tabard: _w10cMod1,
+  c6_rc_hat_widebrim_travel: _w10cMod2,
+  c6_rc_ear_brass_drop: _w10cMod3,
+});
+
+export const ROUTE_C_ENTRIES = applyWave10cV2Entries(
+  applyWave9cV2Entries(
   Object.freeze(
   ALL_ROUTE_C_SPECS.map((spec) =>
     upgradeRouteCPart2Entry(
@@ -256,6 +269,8 @@ export const ROUTE_C_ENTRIES = applyWave9cV2Entries(
     )
   )),
   _WAVE9C_V2_OVERRIDES
+),
+  _WAVE10C_V2_OVERRIDES
 );
 
 export { ROUTE_C_SHARED_MATERIAL_KEYS, parseDyeHex };

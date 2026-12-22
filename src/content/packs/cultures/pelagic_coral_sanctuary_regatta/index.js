@@ -187,6 +187,13 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_pi_vessel_twin_hull_voyaging_catamaran: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([81, 139, 304]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5313, y: 0, z: -9.5 }), max: Object.freeze({ x: 2.5313, y: 8.6875, z: 9.5 }) }) }),
   c4_pi_island_geothermal_lagoon_turtle_cove: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([65, 30, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -1.625, y: 0, z: -1.5 }), max: Object.freeze({ x: 1.625, y: 1.5, z: 1.5 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave10cV2Pack } from '../../wardrobe/wave10c_v2/wire.js';
+import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c4_pi_garment_turtle_carapace_navigator_cape.js';
+import * as _w10cMod1 from '../../wardrobe/wave10c_v2/c4_pi_garment_pandanus_woven_sarong_skirt.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c4_pi_garment_turtle_carapace_navigator_cape: _w10cMod0,
+  c4_pi_garment_pandanus_woven_sarong_skirt: _w10cMod1,
+});
+export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
 
 export default pack;

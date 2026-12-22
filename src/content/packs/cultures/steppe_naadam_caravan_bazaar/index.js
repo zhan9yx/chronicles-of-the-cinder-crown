@@ -100,6 +100,14 @@ import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c4_sk_garment_wrestler_studd
 const _WAVE9C_V2_OVERRIDES = Object.freeze({
   c4_sk_garment_wrestler_studded_zodog_vest: _w9cMod0,
 });
-export const pack = applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES);
+import { applyWave10cV2Pack } from '../../wardrobe/wave10c_v2/wire.js';
+import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c4_sk_garment_silver_turquoise_tengri_belt.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c4_sk_garment_silver_turquoise_tengri_belt: _w10cMod0,
+});
+export const pack = applyWave10cV2Pack(
+  applyWave9cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE9C_V2_OVERRIDES),
+  _WAVE10C_V2_OVERRIDES
+);
 
 export default pack;

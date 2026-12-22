@@ -70,7 +70,7 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.008,
     pupilShape: 'VerticalSlit',
-    irisHex: '#1a1518',
+    irisHex: '#eab04e',
     eyelidHex: '#3b3330',
     nocturnal: true,
     nightEyeStyle: NIGHT_EYE_STYLE,
@@ -86,7 +86,7 @@ export const EYE_SOCKETS = Object.freeze([
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.008,
     pupilShape: 'VerticalSlit',
-    irisHex: '#1a1518',
+    irisHex: '#eab04e',
     eyelidHex: '#3b3330',
     nocturnal: true,
     nightEyeStyle: NIGHT_EYE_STYLE,
@@ -444,7 +444,7 @@ function buildBatRig(id = ASSET_ID, ctx = {}) {
             setMat(x, y, z, 0x161414, 1);
             const isCore = Math.abs(x) >= 4 && y >= 25 && y <= 26 && z >= 14 && z <= 15;
             if (isCore) {
-              const col = (Math.abs(x) === 5 && y === 25 && z === 15) ? PAL.eyeGlint : PAL.eyeDark;
+              const col = (Math.abs(x) === 5 && y === 25 && z === 15) ? PAL.eyeGlint : (y === 26 && z === 14 ? 0x18141c : 0xeab04e);
               setMat(x, y, z, col, 'eye_cornea');
             } else if (y === 27 || y === 24 || z === 13 || z === 16) {
               setMat(x, y, z, PAL.furMain, 'eyelid_skin');
@@ -858,7 +858,7 @@ export const ASSET_ENTRY = Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 114,
     maxPrimitives: 168,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'charcoal_fur', 'leathery_patagium', 'ivory_fang']),
+    sharedMaterialKeys: Object.freeze(['charcoal_fur', 'leathery_patagium', 'ivory_fang']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

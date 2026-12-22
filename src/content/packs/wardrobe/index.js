@@ -143,11 +143,36 @@ const _WAVE9C_V2_OVERRIDES = Object.freeze({
   c2_ward_cloak_morningstar_heraldic_halfcape: _w9cMod11,
 });
 
-export const WARDROBE_GARMENT_ENTRIES = applyWave9cV2Entries(
+import { applyWave10cV2Entries } from './wave10c_v2/wire.js';
+import * as _w10cMod0 from './wave10c_v2/c2_ward_cloak_astral_nebula_mantle.js';
+import * as _w10cMod1 from './wave10c_v2/c2_ward_shoe_ironthorn_fur_cuffed_snowboots.js';
+import * as _w10cMod2 from './wave10c_v2/c5_wrd_foot_cuffed_brass_buckle_town_shoes.js';
+import * as _w10cMod3 from './wave10c_v2/c2_ward_lower_morningstar_pleated_breeches.js';
+import * as _w10cMod4 from './wave10c_v2/c5_wrd_waist_alchemist_vial_scroll_utility_belt.js';
+import * as _w10cMod5 from './wave10c_v2/c2_ward_waist_morningstar_signet_rapier_sash.js';
+import * as _w10cMod6 from './wave10c_v2/c5_wrd_waist_embossed_buckle_brocade_sash.js';
+import * as _w10cMod7 from './wave10c_v2/c2_ward_hat_astral_starlight_circlet.js';
+import * as _w10cMod8 from './wave10c_v2/c2_ward_hat_greyharbor_admiral_tricorn.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c2_ward_cloak_astral_nebula_mantle: _w10cMod0,
+  c2_ward_shoe_ironthorn_fur_cuffed_snowboots: _w10cMod1,
+  c5_wrd_foot_cuffed_brass_buckle_town_shoes: _w10cMod2,
+  c2_ward_lower_morningstar_pleated_breeches: _w10cMod3,
+  c5_wrd_waist_alchemist_vial_scroll_utility_belt: _w10cMod4,
+  c2_ward_waist_morningstar_signet_rapier_sash: _w10cMod5,
+  c5_wrd_waist_embossed_buckle_brocade_sash: _w10cMod6,
+  c2_ward_hat_astral_starlight_circlet: _w10cMod7,
+  c2_ward_hat_greyharbor_admiral_tricorn: _w10cMod8,
+});
+
+export const WARDROBE_GARMENT_ENTRIES = applyWave10cV2Entries(
+  applyWave9cV2Entries(
   RAW_WARDROBE_GARMENT_ENTRIES.map((entry) =>
     hardenUpgradedEntryScope(upgradeWardrobePart2Entry(upgradeWardrobePart1Entry(entry)))
   ),
   _WAVE9C_V2_OVERRIDES
+),
+  _WAVE10C_V2_OVERRIDES
 );
 
 export {

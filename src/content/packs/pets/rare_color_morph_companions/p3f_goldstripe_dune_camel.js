@@ -1,701 +1,320 @@
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
+/**
+ * @file src/content/packs/pets/rare_color_morph_companions/p3f_goldstripe_dune_camel.js
+ * Wave-10A W10A-04 | Seat session2 | Quadruped Anatomy V2
+ * Asset: `c9_pet_goldstripe_dune_camel` (金纹沙丘骆驼 / Goldstripe Dune Camel)
+ * Tall desert dromedary camel at 0.017m/v: iconic sweeping S-curved neck, prominent
+ * golden-ochre dorsal hump with striped saddle blanket accent, long slender legs,
+ * wide padded desert feet flush at y=0, and Option B lateral amber eyes.
+ */
+
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  sculptOptionBLateralEyes,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const ASSET_ID = 'c9_pet_goldstripe_dune_camel';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c9_rare_color_morph_companions';
+export const VOXEL_SIZE = 0.017;
+const VS = VOXEL_SIZE;
+
+const CML = Object.freeze({
+  sandMain: 0xd4aa72,
+  sandDark: 0xb0844c,
+  sandLight: 0xe6c89a,
+  goldStripe: 0xebbb4e,
+  creamBelly: 0xeee0c4,
+  padDark: 0x5c4734,
+  noseDark: 0x47382c,
+  irisDark: 0x4f3518,
+  irisBright: 0xc28a38,
+  pupil: 0x0e0f12,
+  sclera: 0xe8e2d5,
+  catchlight: 0xffffff,
+  eyelid: 0x6b4e2e,
+});
+
+function hashC(x, y, z) {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177)) | 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+
+function shadeCamel(x, y, z) {
+  const n = hashC(x, y, z);
+  if (y > 86 && Math.abs(x) < 10 && Math.abs(z) % 6 < 2) return { color: CML.goldStripe, mat: 'fur' };
+  if (y < 60 && Math.abs(x) < 12) return { color: CML.creamBelly, mat: 'fur' };
+  return { color: n > 0.5 ? CML.sandLight : (n > 0.2 ? CML.sandMain : CML.sandDark), mat: 'fur' };
+}
+
 export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "horse_cattle_swine",
-  archetype: "ungulate_quadruped",
-  intelligenceTier: "Low",
-  dignityTier: "SkittishPrey",
+  clade: 'horse_cattle_swine', archetype: 'ungulate_quadruped',
+  intelligenceTier: 'Low', dignityTier: 'SkittishPrey',
 });
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect', nocturnalDilate: 0.2, nightGlow: 0.08,
+  moodTint: 'dune_amber', nearLodMode: 'option_2', farLodMode: 'option_1',
+  corneaMaterialId: 30, eyelidMaterialId: 31,
+});
+
 export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
+  voxelSizeMeters: VS,
   channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#523e2e",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.15,
-      eyeGlowHex: "#dea84c",
-    },
+    eyelids: { eyeWidthV: 4, eyeHeightV: 2, lashHex: '#2e2214', eyelidHex: '#6b4e2e' },
+    mouth: { bone: 'jaw', lipHex: '#47382c', backingHex: '#1f1712' },
+    overlays: { eyeGlow01: 0.08, eyeGlowHex: '#c28a38' },
   },
 });
 export const expressionSpec = EXPRESSION_SPEC;
 
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.115,
-        0.023,
-        0.115
-      ],
-      "max": [
-        -0.092,
-        0.069,
-        0.184
-      ]
-    },
-    "center": [
-      -0.1035,
-      0.046,
-      0.1495
-    ],
-    "facing": [
-      -1,
-      0,
-      0
-    ],
-    "voxelSize": 0.023,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#dea84c",
-    "eyelidHex": "#c8a464",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.115,
-        0.023,
-        0.115
-      ],
-      "max": [
-        0.138,
-        0.069,
-        0.184
-      ]
-    },
-    "center": [
-      0.1265,
-      0.046,
-      0.1495
-    ],
-    "facing": [
-      1,
-      0,
-      0
-    ],
-    "voxelSize": 0.023,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#dea84c",
-    "eyelidHex": "#c8a464",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  }
-]);
+const HEAD_PIVOT = [0, 108, 60];
+const EYE_X = 8;
+const EYE_Y = 112;
+const EYE_Z = 68;
+
+function cmlEyeSock(side, s) {
+  const m = (v, p) => Math.round((v - p) * VS * 10000) / 10000;
+  const cx = s * (EYE_X - 1);
+  const ox = s * EYE_X;
+  return Object.freeze({
+    side, bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([m(Math.min(cx, ox), HEAD_PIVOT[0]), m(EYE_Y - 1, HEAD_PIVOT[1]), m(EYE_Z - 2, HEAD_PIVOT[2])]),
+      max: Object.freeze([m(Math.max(cx, ox) + 1, HEAD_PIVOT[0]), m(EYE_Y + 2, HEAD_PIVOT[1]), m(EYE_Z + 3, HEAD_PIVOT[2])]),
+    }),
+    center: Object.freeze([m(cx + 0.5, HEAD_PIVOT[0]), m(EYE_Y + 0.5, HEAD_PIVOT[1]), m(EYE_Z + 0.5, HEAD_PIVOT[2])]),
+    facing: Object.freeze([s, 0, 0]),
+    voxelSize: VS, pupilShape: 'HorizontalRect', irisHex: '#c28a38', eyelidHex: '#6b4e2e',
+    nocturnal: false, lod0Style: 'option2_flush_rpg', lod1Style: 'option1_micro_iris',
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([cmlEyeSock('L', -1), cmlEyeSock('R', 1)]);
 export const eyeSockets = EYE_SOCKETS;
 
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
-
-export const ASSET_ID = 'c9_pet_goldstripe_dune_camel';
-export const PACK_ID = 'pack_c9_rare_color_morph_companions';
-export const VOXEL_SIZE = 0.023;
-
-const AVAILABLE_ACTIONS = Object.freeze([
-  'idle',
-  'walk',
-  'run',
-  'backstep',
-  'attack',
-  'attack_charge',
-  'attack_stomp',
-  'special',
-  'roar',
-  'graze',
-  'sleep',
-  'hit_flinch',
-  'stagger',
-  'death',
-]);
-
-export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: false, nightGlow: 0.12, moodTint: Object.freeze([0.36, 0.26, 0.16]) });
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.115, 0.023, 0.115], max: [-0.092, 0.069, 0.184] }, center: [-0.1035, 0.046, 0.1495], facing: [-1, 0, 0], voxelSize: 0.023, pupilShape: 'HorizontalRect', irisHex: '#2a1d14', eyelidHex: '#c8a464', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.115, 0.023, 0.115], max: [0.138, 0.069, 0.184] }, center: [0.1265, 0.046, 0.1495], facing: [1, 0, 0], voxelSize: 0.023, pupilShape: 'HorizontalRect', irisHex: '#2a1d14', eyelidHex: '#c8a464', nocturnal: false },
-]);
-
-function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
-  const dims = lo.map((n, i) => hi[i] - n + 1);
-  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-    const [a, b, c] = lo;
-    const point = (x, y, z, color, mat) => {
-      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
-      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
-      if (mat) g.set(ix, iy, iz, color, mat);
-      else g.set(ix, iy, iz, color);
-    };
-    const clear = (x, y, z) => {
-      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
-      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
-      g.clear(ix, iy, iz);
-    };
-    const rod = (nodes, color) => {
-      const colFn = safeRodOffset && typeof color === 'function'
-        ? (x, y, z) => color(x + a, y + b, z + c)
-        : color;
-      g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color: colFn, stepsPerSeg: 44 }
-      );
-    };
-    function loft(profile, start, end, shade) {
-      for (let z = start; z <= end; z++) {
-        const [cy, rx, ry] = profile(z);
-        for (let x = -Math.floor(rx); x <= rx; x++) {
-          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-            if (color != null) point(x, y, z, color);
-          }
-        }
-      }
-    }
-    draw({ point, clear, rod, loft, g });
-  });
-}
-
+const AVAILABLE_ACTIONS = Object.freeze(['idle', 'walk', 'run', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death']);
 const MOTION_PROFILE = Object.freeze({
-  archetype: 'quadruped',
-  anatomicalPreset: 'quadruped',
-  attackStyle: 'hoof_kick',
-  intelligenceTier: 'Low',
-  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
-  eyeProfile: EYE_PROFILE,
-  idle: 'graze',
-  strideHz: 1.28,
-  breathHz: 0.30,
-  breath: 0.015,
-  sway: 0.058,
-  lateral: 0.030,
-  counter: 0.044,
-  tailLag: 0.62,
-  curiosity: 0.18,
-  windup: 0.34,
-  strike: 0.18,
-  recovery: 0.52,
+  archetype: 'quadruped', idle: 'forage', strideHz: 1.24, sway: 0.042, lateral: 0.026,
+  counter: 0.032, tailLag: 0.55, breathHz: 0.28, breath: 0.015,
+  anatomicalPreset: 'ungulate', eyeProfile: EYE_PROFILE, eyeSockets: EYE_SOCKETS,
 });
 
-function makePalette() {
-  return {
-    warmSand: paint('fur', 0xddb87a),
-    goldStripe: paint('fur', 0xc68b2e),
-    sunGold: paint('fur', 0xebc66c),
-    creamBelly: paint('fur', 0xf2e2bd),
-    humpMane: paint('fur', 0xa87028),
-    darkEye: paint('glaze', 0x201610),
-    brocadeCrimson: paint('silk', 0xa6202c),
-    brocadeGold: paint('silk', 0xe8bc48),
-    brocadeTeal: paint('silk', 0x225a7a),
-    saddleLeather: paint('silk', 0x623b20),
-    brassTassel: paint('metal', 0xebbf4e),
-    padTan: paint('ashlar', 0x8a7458),
-    clawDark: paint('ashlar', 0x3b3026),
-    oralGumHex: 0xc6747c,
-    oralPalateHex: 0x9e545c,
-    oralTongueHex: 0xe0868e,
-  };
-}
+const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
+export const MOTION_FIT = Object.freeze({
+  version: 1, preset: 'ungulate',
+  contacts: Object.freeze([
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
+  ]),
+  anchors: Object.freeze([Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.04, 0.34]), ...UP })]),
+});
 
-function makeBodyProfile() {
-  // Strictly ascending Z tuples: [z, centreY, rx, ry]
-  // Tall Bactrian dune camel with deep chest, graceful U-curved two-segment neck, and proud Roman nose
-  return axialProfile([
-    [-28, 46.0, 6.2, 6.2],
-    [-18, 50.5, 10.2, 10.0],
-    [-4, 51.0, 10.6, 10.6],
-    [10, 50.8, 10.4, 10.6],
-    [20, 48.0, 8.2, 8.6],
-    [27, 45.2, 5.4, 5.8],
-    [34, 53.0, 5.0, 5.4],
-    [40, 64.5, 5.0, 5.2],
-    [45, 70.5, 5.6, 5.4],
-    [51, 69.8, 5.0, 4.8],
-    [57, 67.2, 3.8, 3.8],
-  ]);
-}
+const JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.40, 0.56], ry: [-0.44, 0.44], rz: [-0.18, 0.18] }),
+  head: jointLimits('head', false, { rx: [-0.28, 0.48], ry: [-0.44, 0.44], rz: [-0.18, 0.18] }),
+});
 
-function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
-  const sx = Math.floor(Math.min(x0, x1));
-  const ex = Math.ceil(Math.max(x0, x1));
-  const sy = Math.floor(Math.min(y0, y1));
-  const ey = Math.ceil(Math.max(y0, y1));
-  const sz = Math.floor(Math.min(z0, z1));
-  const ez = Math.ceil(Math.max(z0, z1));
-  for (let x = sx; x <= ex; x++) {
-    for (let y = sy; y <= ey; y++) {
-      for (let z = sz; z <= ez; z++) {
-        point(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn);
-      }
-    }
-  }
-}
+const CML_TORSO = anatomicalProfile([
+  { z: -42, cy: 76.0, rx: 12.0, ryTop: 11.5, ryBot: 11.0, station: ANATOMY_STATIONS.muscular_croup },
+  { z: -26, cy: 77.5, rx: 17.8, ryTop: 16.5, ryBot: 16.0, station: ANATOMY_STATIONS.tucked_flank, flankFlat: 0.42 },
+  { z: -4, cy: 80.0, rx: 20.5, ryTop: 32.0, ryBot: 20.0, station: ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.20 },
+  { z: 16, cy: 79.0, rx: 19.6, ryTop: 22.0, ryBot: 21.5, station: ANATOMY_STATIONS.deep_ribcage },
+  { z: 32, cy: 77.0, rx: 15.0, ryTop: 15.5, ryBot: 16.0, station: ANATOMY_STATIONS.chest_keel },
+]);
 
-function makeLimits() {
-  return {
-    pelvis: jointLimits('pelvis', true),
-    torso: jointLimits('torso', false, { rx: [-0.18, 0.20], ry: [-0.18, 0.18], rz: [-0.12, 0.12] }),
-    neck_0: jointLimits('neck_0', false, { rx: [-0.46, 0.88], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-    neck_1: jointLimits('neck_1', false, { rx: [-0.46, 0.82], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
-    head: jointLimits('head', false, { rx: [-0.42, 0.68], ry: [-0.50, 0.50], rz: [-0.24, 0.24] }),
-    jaw: jointLimits('jaw', false, { rx: [-0.06, 0.46], ry: [-0.12, 0.12], rz: [-0.06, 0.06] }),
-    tail_0: jointLimits('tail_0', false, { rx: [-0.48, 0.54], ry: [-0.58, 0.58], rz: [-0.28, 0.28] }),
-    tail_1: jointLimits('tail_1', false, { rx: [-0.48, 0.54], ry: [-0.58, 0.58], rz: [-0.28, 0.28] }),
-    leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.82, 0.80], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.90], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-    leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.82, 0.80], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.90], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-    leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.80, 0.80], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.82, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-    leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.80, 0.80], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-    leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.82, 0], ry: [-0.16, 0.16], rz: [-0.16, 0.16] }),
-  };
-}
+const CML_HEAD = anatomicalProfile([
+  { z: 56, cy: 109.5, rx: 8.8, ryTop: 8.6, ryBot: 7.8, station: ANATOMY_STATIONS.head_cranium },
+  { z: 68, cy: 109.0, rx: 8.2, ryTop: 7.8, ryBot: 7.0, station: ANATOMY_STATIONS.head_cranium },
+  { z: 78, cy: 106.0, rx: 6.2, ryTop: 5.5, ryBot: 4.8, station: ANATOMY_STATIONS.head_muzzle },
+  { z: 85, cy: 104.5, rx: 5.4, ryTop: 4.6, ryBot: 4.2, station: ANATOMY_STATIONS.head_muzzle },
+]);
 
-function makeMotionFit() {
-  const vs = VOXEL_SIZE;
-  return {
-    version: 1,
-    preset: 'ungulate',
-    contacts: [
-      { id: 'FL', chain: ['leg_FL_upper', 'leg_FL_lower'], at: [0, -22 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'FR', chain: ['leg_FR_upper', 'leg_FR_lower'], at: [0, -22 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'BL', chain: ['leg_BL_upper', 'leg_BL_lower'], at: [0, -22 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'BR', chain: ['leg_BR_upper', 'leg_BR_lower'], at: [0, -22 * vs, 1 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-    ],
-    anchors: [
-      { id: 'mount_seat', bone: 'torso', at: [0, 14 * vs, -2 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-      { id: 'snout_tip', bone: 'head', at: [0, -4 * vs, 16 * vs], up: [0, 1, 0], forward: [0, 0, 1] },
-    ],
-  };
-}
+const cmlRelief = (x, y, z) => coatFlowRelief(x, y, z, 0.72, 0.14, 1103);
 
-export const MOTION_FIT = Object.freeze(makeMotionFit());
-
-function applyCamelMotion(n, t, clip) {
-  const a = String(clip || 'idle').toLowerCase();
-
-  // Tufted desert camel tail swish
-  const tail = ['tail_0', 'tail_1'];
-  for (let i = 0; i < tail.length; i++) {
-    const j = n[tail[i]];
-    if (!j) continue;
-    const ph = t * 2.4 - i * 0.55;
-    j.rotation.y += (a === 'sleep' ? 0.12 : 0.24) * Math.sin(ph);
-  }
-
-  // Graze lowers long two-segment curved neck deeply toward ground with cud-chewing jaw sway
-  if (a === 'graze') {
-    const chew = Math.sin(t * 3.8);
-    if (n.torso) n.torso.rotation.x += 0.14;
-    if (n.neck_0) n.neck_0.rotation.x += 0.62 + 0.05 * chew;
-    if (n.neck_1) n.neck_1.rotation.x += 0.52 - 0.04 * chew;
-    if (n.head) n.head.rotation.x += 0.28;
-    if (n.jaw) {
-      n.jaw.rotation.x += 0.10 + 0.07 * Math.abs(chew);
-      n.jaw.rotation.y += 0.08 * Math.sin(t * 3.8);
-    }
-  } else if (a === 'attack_stomp' || a === 'attack') {
-    const lift = Math.max(0, Math.sin(t * 5.6));
-    if (n.leg_FL_upper) n.leg_FL_upper.rotation.x -= 0.64 * lift;
-    if (n.leg_FL_lower) n.leg_FL_lower.rotation.x += 0.52 * lift;
-    if (n.neck_0) n.neck_0.rotation.x -= 0.16 * lift;
-  } else if (a === 'attack_charge') {
-    if (n.neck_0) n.neck_0.rotation.x += 0.22;
-    if (n.neck_1) n.neck_1.rotation.x -= 0.18;
-  } else if (a === 'roar' || a === 'special') {
-    const bellow = Math.abs(Math.sin(t * 4.4));
-    if (n.neck_1) n.neck_1.rotation.x -= 0.22;
-    if (n.head) n.head.rotation.x -= 0.16;
-    if (n.jaw) n.jaw.rotation.x += 0.34 * bellow;
-  } else if (a === 'sleep') {
-    if (n.neck_0) n.neck_0.rotation.x += 0.38;
-    if (n.neck_1) n.neck_1.rotation.x += 0.32;
-    if (n.head) n.head.rotation.x += 0.20;
-  }
-}
-
-function _w7b_orig_buildVisual(ctx = {}) {
-  const pal = makePalette();
-  const profile = makeBodyProfile();
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0);
-
-  // Warm sand-yellow coat with gilded dune stripes & pale cream belly
-  const camelCoat = (x, y, z, v) => {
-    if (v < -0.30) return pal.creamBelly(x, y, z);
-    // Shimmering goldstripe bands across flanks, thighs, and neck
-    const stripeWave = Math.sin((z + 24) * 0.44 + Math.abs(x) * 0.18);
-    if (v > -0.05 && z >= -26 && z <= 38 && stripeWave > 0.62) {
-      return pal.goldStripe(x, y, z);
-    }
-    return v > 0.55 ? pal.sunGold(x, y, z) : pal.warmSand(x, y, z);
-  };
-
-  const jawHinge = [0, 66, 44];
-  const mouth = oralSculpt(profile, {
-    hinge: jawHinge,
-    lip: z => 68.4 - (z - 44) * 0.08,
-    tip: 57,
-    baleen: false,
-    skin: camelCoat,
-    gum: pal.oralGumHex,
-    palate: pal.oralPalateHex,
-    tongue: pal.oralTongueHex,
-  });
-
-  const limits = makeLimits();
-  const motionFit = makeMotionFit();
-
-  const r = rig(
-    ASSET_ID,
-    VOXEL_SIZE,
-    'quadruped',
-    { ...ctx, lodLevel },
-    {
-      lodStep: 2,
-      oral: mouth.meta,
-      limits,
-      motionFit,
-      motionProfile: MOTION_PROFILE,
-      availableActions: AVAILABLE_ACTIONS,
-      solve: applyCamelMotion,
+export function buildVisual(ctx = {}) {
+  const jawPivot = [0, 102, 64];
+  const mouth = oralSculpt(
+    (z) => {
+      const s = CML_HEAD(Math.max(56, Math.min(85, z)));
+      return [s.cy, s.rx, (s.ryTop + s.ryBot) * 0.5];
     },
+    { hinge: jawPivot, lip: () => 102.5, tip: 83, baleen: false, skin: () => CML.noseDark, gum: 0x4f382e, palate: 0x7a4248, tongue: 0xb06c74 }
   );
 
-  const part = sculptor({ bone: r.bone });
-
-  // 1. Pelvis (rear quarters + towering rear camel hump)
-  const pelvisPlug = loftSocketPlug(profile, -6, 1, 0.22, 2);
-  part('pelvis', 'root', [0, 49, -17], [-14, 36, -31], [14, 78, pelvisPlug.to + 2], ({ rod, loft }) => {
-    loft(profile, -28, -6, camelCoat);
-    pelvisPlug.draw(loft, pal.warmSand);
-    // Rear Bactrian camel hump rising proudly over pelvis
-    rod([[0, 58, -14, 7.2], [0, 65, -14, 5.8], [0, 71, -14, 4.0]], pal.warmSand);
-    rod([[0, 71, -14, 3.6], [0, 75, -14, 2.4]], pal.humpMane);
+  const rigH = rig(ASSET_ID, VS, 'quadruped', ctx, {
+    lodStep: 2, oral: mouth.meta, limits: JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? MOTION_FIT, motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
   });
 
-  // 2. Torso (deep barrel + towering front hump + crimson gold-embroidered brocade blanket + brass-tasseled panniers)
-  const torsoBackPlug = loftSocketPlug(profile, -7, -1, 0.22, 4);
-  const torsoFrontPlug = loftSocketPlug(profile, 20, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 49, -6], [-18, 36, torsoBackPlug.from - 2], [18, 79, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
-    loft(profile, -7, 20, camelCoat);
-    torsoBackPlug.draw(loft, pal.warmSand);
-    torsoFrontPlug.draw(loft, pal.warmSand);
+  const part = createAnatomicalSculptor(rigH);
+  let sockets = EYE_SOCKETS;
 
-    // Front Bactrian camel hump rising over withers
-    rod([[0, 59, 9, 7.4], [0, 66, 9, 5.8], [0, 72, 9, 4.0]], pal.warmSand);
-    rod([[0, 72, 9, 3.6], [0, 76, 9, 2.4]], pal.humpMane);
-
-    // Crimson & gold-embroidered dune brocade saddle blanket nested between the two humps (z = -9..6)
-    for (let z = -9; z <= 6; z++) {
-      const isGoldTrim = z === -9 || z === 6;
-      const isTealInlay = z === -7 || z === 4;
-      const col = isGoldTrim ? pal.brocadeGold : (isTealInlay ? pal.brocadeTeal : pal.brocadeCrimson);
-      for (let x = -11; x <= 11; x++) {
-        const yTop = Math.round(61.5 - (x * x) * 0.04);
-        point(x, yTop, z, col(x, yTop, z));
-        point(x, yTop + 1, z, col(x, yTop + 1, z));
-      }
-      for (const s of [-1, 1]) {
-        for (let y = 46; y <= 57; y++) {
-          const sideCol = (y === 46 || isGoldTrim) ? pal.brocadeGold : col;
-          point(s * 11, y, z, sideCol(s * 11, y, z));
-          point(s * 12, y, z, sideCol(s * 12, y, z));
-        }
-      }
-    }
-
-    // Leather girth cinch & twin brass-tasseled caravan saddlebags on flanks
-    for (let x = -12; x <= 12; x++) {
-      point(x, 40, -1, pal.saddleLeather(x, 40, -1));
-      point(x, 40, 0, pal.saddleLeather(x, 40, 0));
-    }
-    for (const s of [-1, 1]) {
-      const xMin = Math.min(s * 12, s * 17);
-      const xMax = Math.max(s * 12, s * 17);
-      box(point, xMin, 45, -7, xMax, 56, 4, pal.saddleLeather);
-      // Crimson & gold embroidered bag flap
-      box(point, xMin, 54, -7, xMax, 57, 4, pal.brocadeCrimson);
-      box(point, s * 17, 53, -7, s * 17, 54, 4, pal.brocadeGold);
-      // Brass buckles & hanging golden tassels along bottom of panniers
-      box(point, s * 17, 50, -4, s * 17, 52, -3, pal.brassTassel);
-      box(point, s * 17, 50, 1, s * 17, 52, 2, pal.brassTassel);
-      for (const tz of [-6, -2, 2]) {
-        box(point, s * 16, 41, tz, s * 17, 44, tz + 1, pal.brassTassel);
-      }
-    }
+  part('pelvis', 'root', [0, 76, -26], [-24, 52, -48], [24, 114, 0], ({ loft }) => {
+    loft(CML_TORSO, -42, -4, shadeCamel, { relief: cmlRelief, maxReliefPad: 1.7 });
   });
 
-  // 3. Two-Segment Long Curved Camel Neck (neck_0 -> neck_1)
-  const n0BackPlug = loftSocketPlug(profile, 20, -1, 0.22, 2);
-  const n0FrontPlug = loftSocketPlug(profile, 33, 1, 0.22, 2);
-  part('neck_0', 'torso', [0, 47, 21], [-9, 36, n0BackPlug.from - 2], [9, 60, n0FrontPlug.to + 2], ({ rod, loft }) => {
-    loft(profile, 20, 33, camelCoat);
-    n0BackPlug.draw(loft, pal.warmSand);
-    n0FrontPlug.draw(loft, pal.warmSand);
-    // Shaggy golden-brown throat beard along lower neck curve
-    rod([[0, 40, 26, 2.8], [0, 44, 31, 2.4]], pal.humpMane);
+  part('torso', 'pelvis', [0, 79, -4], [-26, 52, -16], [26, 116, 38], ({ loft, plug }) => {
+    plug(CML_TORSO, -4, -1, 0.28, CML.sandDark, 2);
+    loft(CML_TORSO, -4, 32, shadeCamel, { relief: cmlRelief, maxReliefPad: 1.7 });
   });
 
-  const n1BackPlug = loftSocketPlug(profile, 33, -1, 0.22, 2);
-  const n1FrontPlug = loftSocketPlug(profile, 44, 1, 0.22, 2);
-  part('neck_1', 'neck_0', [0, 53, 34], [-9, 45, n1BackPlug.from - 2], [9, 76, n1FrontPlug.to + 2], ({ point, loft }) => {
-    loft(profile, 33, 44, camelCoat);
-    n1BackPlug.draw(loft, pal.warmSand);
-    n1FrontPlug.draw(loft, pal.warmSand);
-    // Crimson & brass caravan halter ring around upper neck
-    for (let x = -6; x <= 6; x++) {
-      for (let y = 58; y <= 70; y++) {
-        const dx = x / 5.8;
-        const dy = (y - 64.0) / 5.8;
-        const d = dx * dx + dy * dy;
-        if (d >= 0.76 && d <= 1.24) {
-          point(x, y, 39, pal.brocadeCrimson(x, y, 39));
-        }
-      }
-    }
-    box(point, -1, 57, 40, 1, 60, 42, pal.brassTassel);
+  // Sweeping S-curved camel neck
+  part('neck_0', 'torso', [0, 78, 28], [-14, 56, 22], [14, 118, 66], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 74, z: 26, rx: 11.8, ry: 12.6 },
+        { x: 0, y: 69, z: 38, rx: 9.8, ry: 10.6 },
+        { x: 0, y: 78, z: 48, rx: 8.8, ry: 9.6 },
+        { x: 0, y: 94, z: 54, rx: 8.2, ry: 9.0 },
+        { x: 0, y: 106, z: 59, rx: 7.8, ry: 8.4 },
+      ],
+      (nx, ny, nz) => shadeCamel(nx, ny, nz),
+      { startCollar: { length: 5, bendRad: 0.35 }, endCollar: { length: 4, bendRad: 0.32 }, relief: cmlRelief }
+    );
   });
 
-  // 4. Head (proud camel skull, heavy lidded dark eyes, rounded desert ears, brass-studded bridle)
-  const isOralCol = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
-  const headPlug = loftSocketPlug(profile, 44, -1, 0.48, 2);
-  partMatOptB(r.bone, 'head', 'neck_1', [0, 70, 44], [-9, 60, headPlug.from - 2], [9, 79, 60], ({ point, clear, rod, loft }) => {
-    headPlug.draw(loft, pal.warmSand);
-    loft(profile, 44, 57, (x, y, z, v, u, depth) => {
-      const c = mouth.upper(x, y, z, v, u, depth);
-      if (c == null) return null;
-      return isOralCol(c) ? camelCoat(x, y, z, v) : c;
+  part('tail_0', 'pelvis', [0, 78, -40], [-6, 42, -56], [6, 84, -36], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 78, z: -39, rx: 2.8, ry: 2.8 },
+        { x: 0, y: 64, z: -47, rx: 2.0, ry: 2.0 },
+        { x: 0, y: 50, z: -49, rx: 1.8, ry: 1.8 },
+        { x: 0, y: 44, z: -48, rx: 2.8, ry: 3.0 },
+      ],
+      (_x, y) => ({ color: y < 50 ? CML.sandDark : CML.sandMain, mat: 'fur' }),
+      { capEnd: true, startCollar: { length: 3, bendRad: 0.3 } }
+    );
+  });
+
+  part('head', 'neck_0', HEAD_PIVOT, [-12, 94, 52], [12, 122, 90], ({ point, clear, loft }) => {
+    loft(CML_HEAD, 56, 85, (_x, _y, z) => {
+      if (z >= 81) return { color: CML.noseDark, mat: 'hide' };
+      return { color: CML.sandMain, mat: 'fur' };
     });
-    // Sealed interior throat bulkhead at z = 45..46 wrapped in warm desert sand coat
-    for (let z = 45; z <= 46; z++) {
-      for (let y = 64; y <= 68; y++) {
-        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
-        point(-3, y, z, pal.warmSand(-3, y, z));
-        point(3, y, z, pal.warmSand(3, y, z));
-      }
-      for (let x = -2; x <= 2; x++) {
-        point(x, 63, z, pal.creamBelly(x, 63, z));
-        point(x, 69, z, pal.warmSand(x, 69, z));
-      }
-    }
-    // Interior-only vaulted palate roof at z = 51..54
-    for (let z = 51; z <= 54; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yRoof = ax === 0 ? 69 : ax === 1 ? 67 : 66;
-        for (let y = 62; y < yRoof; y++) clear(x, y, z);
-        if (ax === 0) {
-          point(x, yRoof, z, pal.oralPalateHex);
-          point(x, yRoof + 1, z, pal.warmSand(x, yRoof + 1, z));
-        } else {
-          for (let y = yRoof; y <= 69; y++) point(x, y, z, pal.warmSand(x, y, z));
-        }
-      }
-    }
-    for (let z = 55; z <= 57; z++) {
-      clear(0, 66, z);
-      point(0, 69, z, pal.warmSand(0, 69, z));
-    }
-    for (const s of [-1, 1]) {
-      // Small rounded desert camel ears
-      rod([[s * 4.5, 74.0, 45.5, 1.8], [s * 6.0, 76.5, 45.0, 1.4]], pal.warmSand);
-      // Option B locked living camel eyes at exact original coordinates (s*4..5, y=71..73, z=49..51)
-      for (let dz = 49; dz <= 51; dz++) {
-        for (let dy = 71; dy <= 73; dy++) {
-          clear(s * 5, dy, dz);
-          clear(s * 6, dy, dz);
-        }
-      }
-      for (let dz = 49; dz <= 51; dz++) {
-        for (let dy = 71; dy <= 72; dy++) {
-          point(s * 3, dy, dz, 0x120c08);
-          const isGlint = dy === 72 && dz === 51;
-          const isPupil = dy === 71 && dz === 50;
-          point(s * 4, dy, dz, isGlint ? 0xf7f0e0 : isPupil ? 0x0b0806 : 0x2a1d14, 'eye_cornea');
-        }
-        point(s * 5, 71, dz, dz === 50 ? 0x0b0806 : 0x2a1d14, 'eye_cornea');
-        point(s * 5, 72, dz, dz === 51 ? 0xf7f0e0 : 0x2a1d14, 'eye_cornea');
-        // Heavy desert upper eyelid shutter + brow ridge
-        point(s * 4, 73, dz, 0xc8a464, 'eyelid_skin');
-        point(s * 5, 73, dz, 0xc8a464, 'eyelid_skin');
-        point(s * 6, 73, dz, 0xc68b2e, 'eyelid_skin');
-        point(s * 5, 74, dz, 0xc68b2e, 'eyelid_skin');
-      }
-      // Slit desert nostrils
-      point(s * 2, 68, 57, pal.clawDark(s * 2, 68, 57));
-    }
-    // Crimson & brass noseband bridle
-    for (let x = -5; x <= 5; x++) {
-      point(x, 72, 52, pal.brocadeCrimson(x, 72, 52));
-    }
-    point(0, 73, 52, pal.brassTassel(0, 73, 52));
+    sockets = sculptOptionBLateralEyes({
+      point, clear, headPivot: HEAD_PIVOT, voxelSize: VS,
+      eyeXAbs: EYE_X, eyeY: EYE_Y, eyeZ: EYE_Z, bone: 'head',
+      halfLenZ: 2, halfH: 1, pupilShape: 'HorizontalRect',
+      irisHex: CML.irisDark, irisBrightHex: CML.irisBright,
+      pupilHex: CML.pupil, scleraHex: CML.sclera, catchlightHex: CML.catchlight,
+      eyelidHex: CML.eyelid, browHex: CML.sandDark, nocturnal: false,
+    });
   });
 
-  // 5. Articulated Jaw (OralSculpt herbivore cheek-teeth & tongue + chin fur)
-  partMatOptB(r.bone, 'jaw', 'head', jawHinge, [-5, 61, 43], [5, 70, 58], ({ point, clear, loft }) => {
-    loft(profile, 44, 57, (x, y, z, v, u, depth) => {
-      const c = mouth.lower(x, y, z, v, u, depth);
-      if (c == null) return null;
-      return isOralCol(c) ? pal.creamBelly(x, y, z) : c;
-    });
-    box(point, -2, 63, 46, 2, 64, 55, pal.creamBelly);
-    for (let z = 51; z <= 54; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const yTop = ax === 2 ? 66 : 64;
-        for (let y = yTop + 1; y <= 70; y++) clear(x, y, z);
-        point(x, 63, z, pal.creamBelly(x, 63, z));
-        if (ax === 2) {
-          for (let y = 64; y <= 66; y++) point(x, y, z, pal.warmSand(x, y, z));
-        } else if (ax === 1) {
-          point(x, 64, z, pal.creamBelly(x, 64, z));
-        } else {
-          point(x, 64, z, pal.oralTongueHex);
-        }
-      }
-    }
-    for (let z = 55; z <= 57; z++) {
-      for (let x = -1; x <= 1; x++) {
-        point(x, 63, z, pal.creamBelly(x, 63, z));
-        point(x, 64, z, pal.creamBelly(x, 64, z));
-      }
-    }
+  part('jaw', 'head', jawPivot, [-6, 95, 60], [6, 105, 84], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 102, z: 63, rx: 4.5, ry: 2.4 },
+        { x: 0, y: 101.5, z: 73, rx: 3.9, ry: 2.0 },
+        { x: 0, y: 101, z: 81, rx: 3.2, ry: 1.7 },
+      ],
+      () => ({ color: CML.sandLight, mat: 'fur' }),
+      { capStart: true, capEnd: true }
+    );
   });
 
-  // 6. Tufted 2-Segment Desert Tail (tail_0 -> tail_1)
-  part('tail_0', 'pelvis', [0, 47, -27], [-4, 34, -33], [4, 50, -25], ({ rod }) => {
-    rod([[0, 47.0, -26.5, 2.2], [0, 41.5, -29.5, 1.8], [0, 36.2, -30.6, 1.5]], pal.warmSand);
-  });
-  part('tail_1', 'tail_0', [0, 36, -31], [-4, 24, -34], [4, 38, -28], ({ rod }) => {
-    rod([[0, 36.2, -30.6, 1.5], [0, 30.5, -31.0, 1.8], [0, 26.2, -30.8, 2.3]], pal.humpMane);
-  });
-
-  // 7. Long Endurance Camel Legs & Broad Two-Toed Cushioned Foot Pads (even-Y lower pivots at y = 22, lo[1] = 0, pads at y = 0..2)
-  for (const side of ['L', 'R']) {
-    const s = side === 'L' ? -1 : 1;
-
-    // Front leg
-    part(`leg_F${side}_upper`, 'torso', [s * 8, 44, 15], [s * 8 - 5, 21, 10], [s * 8 + 5, 52, 20], ({ rod }) => {
-      rod([[s * 8.0, 48.0, 15.0, 4.0], [s * 8.0, 35.0, 15.2, 3.1], [s * 8.0, 22.4, 15.4, 2.6]], pal.warmSand);
-    });
-    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 8, 22, 15], [s * 8 - 5, 0, 11], [s * 8 + 5, 25, 22], ({ point, rod }) => {
-      rod([[s * 8.0, 22.6, 15.4, 2.5], [s * 8.0, 12.0, 15.6, 2.2], [s * 8.0, 3.6, 16.2, 2.6]], pal.warmSand);
-      // Broad two-toed cushioned desert foot pad flush at y = 0..2
-      box(point, s * 8 - 4, 0, 13, s * 8 + 4, 2, 20, pal.padTan);
-      // Distinct twin blunt desert toenails at front of pad
-      box(point, s * 8 - 3, 0, 20, s * 8 - 1, 1, 21, pal.clawDark);
-      box(point, s * 8 + 1, 0, 20, s * 8 + 3, 1, 21, pal.clawDark);
-    });
-
-    // Hind leg
-    part(`leg_B${side}_upper`, 'pelvis', [s * 8, 44, -17], [s * 8 - 5, 21, -24], [s * 8 + 5, 52, -12], ({ rod }) => {
-      rod([[s * 8.0, 48.0, -17.0, 4.3], [s * 8.0, 34.5, -20.0, 3.3], [s * 8.0, 22.4, -18.2, 2.7]], pal.warmSand);
-    });
-    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 8, 22, -18], [s * 8 - 5, 0, -22], [s * 8 + 5, 25, -11], ({ point, rod }) => {
-      rod([[s * 8.0, 22.6, -18.2, 2.5], [s * 8.0, 12.0, -17.4, 2.2], [s * 8.0, 3.6, -16.6, 2.6]], pal.warmSand);
-      // Broad two-toed cushioned hind foot pad flush at y = 0..2
-      box(point, s * 8 - 4, 0, -20, s * 8 + 4, 2, -13, pal.padTan);
-      box(point, s * 8 - 3, 0, -13, s * 8 - 1, 1, -12, pal.clawDark);
-      box(point, s * 8 + 1, 0, -13, s * 8 + 3, 1, -12, pal.clawDark);
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const ex = s * 6;
+    part(`ear_${side}`, 'head', [ex, 114, 59], [Math.min(ex, ex + s * 6) - 3, 110, 54], [Math.max(ex, ex + s * 6) + 3, 121, 64], ({ sweep }) => {
+      sweep(
+        [
+          { x: ex, y: 114, z: 59, rx: 1.8, ry: 2.0 },
+          { x: ex + s * 3, y: 117, z: 58, rx: 1.5, ry: 1.7 },
+        ],
+        () => ({ color: CML.sandDark, mat: 'fur' }),
+        { capStart: true, capEnd: true }
+      );
     });
   }
 
-  return r.complete();
+  const legs = [
+    { id: 'FL', s: -1, parent: 'torso', topZ: 20, midZ: 17, kneeZ: 18, footZ: 19, front: true },
+    { id: 'FR', s: 1, parent: 'torso', topZ: 20, midZ: 17, kneeZ: 18, footZ: 19, front: true },
+    { id: 'BL', s: -1, parent: 'pelvis', topZ: -28, midZ: -35, kneeZ: -32, footZ: -28, front: false },
+    { id: 'BR', s: 1, parent: 'pelvis', topZ: -28, midZ: -35, kneeZ: -32, footZ: -28, front: false },
+  ];
+
+  for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of legs) {
+    const x = s * 12;
+    part(`leg_${id}_upper`, parent, [x, 66, topZ], [x - 10, 34, Math.min(topZ, midZ) - 10], [x + 10, 78, Math.max(topZ, midZ) + 10], ({ limb }) => {
+      limb(
+        front
+          ? [
+            { x, y: 72, z: topZ, rxLat: 6.5, rxMed: 6.0, rFront: 6.7, rBack: 6.9 },
+            { x, y: 54, z: midZ + 1, rxLat: 5.0, rxMed: 4.6, rFront: 5.2, rBack: 5.4 },
+            { x, y: 38, z: kneeZ, rxLat: 4.2, rxMed: 4.0, rFront: 4.4, rBack: 4.4 },
+          ]
+          : [
+            { x, y: 71, z: topZ, rxLat: 7.0, rxMed: 6.4, rFront: 7.2, rBack: 7.2 },
+            { x, y: 54, z: midZ + 2, rxLat: 5.2, rxMed: 4.8, rFront: 5.4, rBack: 5.8 },
+            { x, y: 38, z: kneeZ, rxLat: 4.4, rxMed: 4.1, rFront: 4.6, rBack: 4.8 },
+          ],
+        (lx, ly, lz) => shadeCamel(lx, ly, lz),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 38, kneeZ], [x - 8, 6, Math.min(kneeZ, footZ) - 8], [x + 8, 42, Math.max(kneeZ, footZ) + 8], ({ limb }) => {
+      limb(
+        [
+          { x, y: 39, z: kneeZ, rxLat: 4.2, rxMed: 4.0, rFront: 4.4, rBack: 4.6 },
+          { x, y: 24, z: (kneeZ + footZ) * 0.5, rxLat: 3.9, rxMed: 3.8, rFront: 4.1, rBack: 4.3 },
+          { x, y: 10, z: footZ, rxLat: 4.4, rxMed: 4.2, rFront: 4.6, rBack: 4.6 },
+        ],
+        () => ({ color: CML.sandMain, mat: 'fur' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 9, 0, footZ - 9], [x + 9, 13, footZ + 9], ({ hoof }) => {
+      hoof({
+        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.4, hoofRadiusX: 5.8,
+        hoofLenBack: 5.4, hoofLenFront: 6.4, hoofHeight: 4, pasternFwd: 0.8,
+        cloven: true, dewclaws: false, horseshoe: false, fetlockTuft: false, sideSign: s,
+        colors: {
+          pastern: { color: CML.sandDark, mat: 'fur' },
+          coronet: { color: CML.padDark, mat: 'hide' },
+          hoofWall: { color: CML.padDark, mat: 'hide' },
+          hoofEdge: { color: CML.sandDark, mat: 'hide' },
+        },
+      });
+    });
+  }
+
+  const h = rigH.complete();
+  h.eyeSockets = sockets;
+  h.expressionSpec = EXPRESSION_SPEC;
+  return h;
 }
 
-function _w7b_orig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
+export function build(idOrCtx, maybeCtx) {
+  return buildVisual(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {}));
 }
 
-function _w7b_orig_build(ctx = {}) {
-  return buildVisual(ctx);
+export function createInstance(overrides = {}) {
+  return { id: ASSET_ID, itemId: ASSET_ID, packId: PACK_ID, contractVersion: CONTRACT_VERSION, voxelSizeMeters: VS, ...overrides };
 }
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
-  id: ASSET_ID,
-  packId: PACK_ID,
-  name: '金纹沙海驼',
-  nameEn: 'Goldstripe Dune Camel',
-  lore: '披覆暖沙黄与鎏金条纹短毛的稀有沙漠商队双峰巨驼，双峰间覆有深红镶金绣纹沙海织锦鞍毯与黄铜流苏鞍袋，宽厚双趾肉垫足踏沙如履平地。',
-  category: 'mount',
-  baseClass: 'TameableMountArchetypeBase',
-  sculptArchetype: 'dune_camel_mount',
-  rigCategory: 'quadruped',
-  sizeTier: 'large_mount',
-  habitatMedium: 'terrestrial',
-  dietType: 'herbivore',
-  voxelSize: VOXEL_SIZE,
-  availableActions: AVAILABLE_ACTIONS,
-  eyeProfile: EYE_PROFILE,
-  eyeSockets: EYE_SOCKETS,
-  motionProfile: MOTION_PROFILE,
-  motionFit: MOTION_FIT,
-  buildVisual,
-  createInstance,
-  build,
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID, itemId: ASSET_ID, packId: PACK_ID, name: '金纹沙丘骆驼', nameEn: 'Goldstripe Dune Camel',
+  category: 'pet', rigCategory: 'quadruped', contractVersion: CONTRACT_VERSION,
+  voxelSizeMeters: VS, speciesTaxonomy: SPECIES_TAXONOMY, expressionSpec: EXPRESSION_SPEC,
+  eyeSockets: EYE_SOCKETS, motionProfile: MOTION_PROFILE, availableActions: AVAILABLE_ACTIONS,
+  motionFit: MOTION_FIT, createInstance, build, buildVisual,
 });
-
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
-
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

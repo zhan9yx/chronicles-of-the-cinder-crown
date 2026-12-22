@@ -91,7 +91,7 @@ export const EYE_SOCKETS = Object.freeze([
       0,
       0
     ],
-    "voxelSize": 0.014,
+    "voxelSize": 0.0038,
     "pupilShape": "Round",
     "irisHex": "#f0c452",
     "eyelidHex": "#fff8e7",
@@ -130,7 +130,7 @@ export const EYE_SOCKETS = Object.freeze([
       0,
       0
     ],
-    "voxelSize": 0.014,
+    "voxelSize": 0.0038,
     "pupilShape": "Round",
     "irisHex": "#f0c452",
     "eyelidHex": "#fff8e7",
@@ -184,7 +184,7 @@ function _w8aWrapAssetEntry(entry) {
 export const ITEM_ID = 'c9_pet_goldcrest_dawn_finch';
 export const ASSET_ID = ITEM_ID;
 export const PACK_ID = 'pack_c9_rare_color_morph_companions';
-export const VOXEL_SIZE_M = 0.014;
+export const VOXEL_SIZE_M = 0.0038;
 
 function wrapPart(rawPart) {
   return (name, parent, pivot, lo, hi, draw) =>
@@ -222,8 +222,8 @@ export const availableActions = Object.freeze([
 
 export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: false, nightGlow: 0.14, moodTint: Object.freeze([0.22, 0.28, 0.36]) });
 const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.07, 0.014, 0.056], max: [-0.042, 0.042, 0.098] }, center: [-0.056, 0.028, 0.077], facing: [-1, 0, 0], voxelSize: 0.014, pupilShape: 'Round', irisHex: '#0f172a', eyelidHex: '#fff8e7', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.056, 0.014, 0.056], max: [0.084, 0.042, 0.098] }, center: [0.07, 0.028, 0.077], facing: [1, 0, 0], voxelSize: 0.014, pupilShape: 'Round', irisHex: '#0f172a', eyelidHex: '#fff8e7', nocturnal: false },
+  { side: 'L', bone: 'head', bounds: { min: [-0.07, 0.014, 0.056], max: [-0.042, 0.042, 0.098] }, center: [-0.056, 0.028, 0.077], facing: [-1, 0, 0], voxelSize: 0.0038, pupilShape: 'Round', irisHex: '#0f172a', eyelidHex: '#fff8e7', nocturnal: false },
+  { side: 'R', bone: 'head', bounds: { min: [0.056, 0.014, 0.056], max: [0.084, 0.042, 0.098] }, center: [0.07, 0.028, 0.077], facing: [1, 0, 0], voxelSize: 0.0038, pupilShape: 'Round', irisHex: '#0f172a', eyelidHex: '#fff8e7', nocturnal: false },
 ]);
 
 function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
@@ -669,7 +669,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
         for (let dy = 24; dy <= 25; dy++) {
           const isGlint = dy === 25 && dz === 20;
           const isPupil = dy === 24 && dz === 20;
-          draw.point(side * 4, dy, dz, isGlint ? PAL.EYE_GLINT : isPupil ? 0x05070c : PAL.EYE_DARK, 'eye_cornea');
+          draw.point(side * 4, dy, dz, isGlint ? PAL.EYE_GLINT : isPupil ? 0x0f172a : 0xf0c452, 'eye_cornea');
         }
       }
       // Recessed cornea stays strictly at |x|=4 behind eyelid_skin at |x|=5
@@ -787,9 +787,11 @@ function _w8aOrig_buildVisual(ctx = {}) {
     });
     part(`leg_${leg.suffix}_lower`, `leg_${leg.suffix}_upper`, knee, [xMin, 2, -6], [xMax, 11, 4], (draw) => {
       draw.rod([[knee[0], knee[1] + 2.0, knee[2], 1.8], [knee[0], knee[1] - 1.2, knee[2], 1.5]], PAL.LEG_AMBER);
-      drawFinchLegLower(draw, knee, ankle, leg.bell, s);
+      drawFinchLegLower(draw, knee, ankle, false, s);
+      draw.rod([[ankle[0], ankle[1] + 1.4, ankle[2] - 0.1, 1.4], [ankle[0], ankle[1] - 0.5, ankle[2], 1.4]], PAL.LEG_AMBER);
     });
     part(`talon_${leg.suffix}`, `leg_${leg.suffix}_lower`, ankle, [xMin, 0, -5], [xMax, 6, 5], (draw) => {
+      draw.rod([[ankle[0], ankle[1] + 1.2, ankle[2], 1.4], [ankle[0], ankle[1] - 0.8, ankle[2], 1.35]], PAL.LEG_AMBER);
       drawFinchTalon(draw, ankle, s);
     });
   }

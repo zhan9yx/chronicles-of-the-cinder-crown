@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c3_mf_bld_indigo_dyeworks_drying_pavilion",
-      "inputDigest": "606d10e1f6700a5a27aba8a5d217b1aaf5a593e3ab6fb0b2d81eabcd7033a916",
+      "inputDigest": "2465c35de0d96b20bcffe25af3416b1c2cb80b14e70b5413c87d7532dbfa93dd",
       "metrics": {
         "bounds": {
           "min": {
@@ -70,7 +70,7 @@
     },
     {
       "id": "c3_mf_bld_stilted_bamboo_apothecary_hall",
-      "inputDigest": "83911926bdb40739d81d38708b6f6e309111e351362f71c3a328ea5cba96e4d6",
+      "inputDigest": "86fac19c3ccba0f32055703735d77515ca6de943124704d94ee5c61e18854690",
       "metrics": {
         "bounds": {
           "min": {
@@ -136,7 +136,7 @@
     },
     {
       "id": "c3_mf_dish_bamboo_tube_glutinous_lotus_rice",
-      "inputDigest": "29edfa8298dcd38e68f43373392a6f0951cfaefc701c202c304f40353866949a",
+      "inputDigest": "44d5c320f5b792658ef6a56717847a0c1141641a6070a0b7e8ab662b6e27e9c4",
       "metrics": {
         "bounds": {
           "min": {
@@ -202,7 +202,7 @@
     },
     {
       "id": "c3_mf_dish_ginseng_cordyceps_turtle_broth",
-      "inputDigest": "11837d122419c5aff7a6f00099ae4e317f82f98792e5035555b008da6959bd39",
+      "inputDigest": "8c79c6f1ba714e312bba1789f62787109d1e2c634a172ca00bb7bea98a75f6cb",
       "metrics": {
         "bounds": {
           "min": {
@@ -268,7 +268,7 @@
     },
     {
       "id": "c3_mf_flora_ghost_orchid_indigo_cluster",
-      "inputDigest": "8cc2bb4999bdbfa57fff0cc53abdfd2a8e2d6d9cf7acc3c28637f5638d3070a8",
+      "inputDigest": "10e738a3353a3ebd7f1f3256e2a9dc5a4b57b285a8f362f4b8e53ed8cd50a3cb",
       "metrics": {
         "bounds": {
           "min": {
@@ -334,7 +334,7 @@
     },
     {
       "id": "c3_mf_furn_bamboo_mugwort_censer_screen",
-      "inputDigest": "93ef03e632b0b806bb8d1e2c811cf4f755387163012ea68431188f5d06629eb2",
+      "inputDigest": "3cb46d6f0738ca0aecf25ad5eb741891f2a851f4dba4ac7971f5d74cfc944140",
       "metrics": {
         "bounds": {
           "min": {
@@ -400,7 +400,7 @@
     },
     {
       "id": "c3_mf_furn_thirty_six_dye_vat_workbench",
-      "inputDigest": "df134670ea6422059608dbe167124dd6b04a39779b389a58d7a3981253ffe9ed",
+      "inputDigest": "29dc800d91dcc499c2de48c39d0f9b3072a41f649493301feecb757a669fa6ff",
       "metrics": {
         "bounds": {
           "min": {
@@ -466,7 +466,7 @@
     },
     {
       "id": "c3_mf_garment_indigo_batik_herbalist_robe",
-      "inputDigest": "59cdd4767814339eb3303b8bd94878861ad8266eb34ebda9fef3dec3e7f4d693",
+      "inputDigest": "09a0e168de9f6f09fc0d8c3523d80f9e7cc23301aebfc64b2397e8159ccf5930",
       "metrics": {
         "bounds": {
           "min": {
@@ -532,7 +532,7 @@
     },
     {
       "id": "c3_mf_garment_reed_woven_rain_cape",
-      "inputDigest": "0da956c0ba572ce9defe669b1d4db2b8614c00ef7314c9be98bfd5ab2a7ec5ac",
+      "inputDigest": "d1b05a0c0ba903aa26a60d021dd7a84770eacd5099193089291515b3a2123282",
       "metrics": {
         "bounds": {
           "min": {
@@ -598,7 +598,7 @@
     },
     {
       "id": "c3_mf_inst_gourd_bamboo_hulusi_flute",
-      "inputDigest": "b9e8150bc6120a82c055e868551cb7f6f2cebaecf10882318074727e4a799133",
+      "inputDigest": "18dcb3789c5f66794de526c9a6a9e98e040832618c966c4e16dfabe479e5d081",
       "metrics": {
         "bounds": {
           "min": {
@@ -664,7 +664,7 @@
     },
     {
       "id": "c3_mf_relic_hundred_venom_bezoar_gourd",
-      "inputDigest": "9c8ebae022a09405c035ecc08177311bfb59c815bbe15016ad6990282c319e82",
+      "inputDigest": "58e37a293672b27d4a2f6b181d165f0c1386bb8d1d87c6dfbf97429bb5a76bb1",
       "metrics": {
         "bounds": {
           "min": {
@@ -730,7 +730,7 @@
     },
     {
       "id": "c3_mf_wep_bitter_bamboo_herb_sickle_staff",
-      "inputDigest": "3890a3499236c1b13d6ba22c968bacfe34fb9bba48ed1d3a164b8afd7bc056f5",
+      "inputDigest": "f8d930d3fc426e1e4c670b6031110bf85ec6983fe321bb4a6e42125ec801af4e",
       "metrics": {
         "bounds": {
           "min": {

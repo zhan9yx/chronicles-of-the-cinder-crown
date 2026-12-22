@@ -623,11 +623,94 @@ function buildRibbedDomeQuadrantGrid(pal) {
   return g;
 }
 
+
+const _FACE_SHADE_INV = {
+  px: [1 / 1.02, 1 / 1.00, 1 / 0.97],
+  nx: [1 / 0.86, 1 / 0.88, 1 / 0.93],
+  pz: [1 / 0.98, 1 / 0.97, 1 / 0.95],
+  nz: [1 / 0.82, 1 / 0.85, 1 / 0.91],
+};
+
+function neutralizeHorizontalFaceShade(handle) {
+  const bufs = handle?.object3D?.buffers ?? [];
+  for (const b of bufs) {
+    const norms = b?.normals;
+    const cols = b?.colors;
+    if (!norms || !cols) continue;
+    const n = Math.min(norms.length, cols.length);
+    for (let i = 0; i < n; i += 3) {
+      const nx = norms[i];
+      const nz = norms[i + 2];
+      let inv = null;
+      if (nx > 0.7) inv = _FACE_SHADE_INV.px;
+      else if (nx < -0.7) inv = _FACE_SHADE_INV.nx;
+      else if (nz > 0.7) inv = _FACE_SHADE_INV.pz;
+      else if (nz < -0.7) inv = _FACE_SHADE_INV.nz;
+      if (!inv) continue;
+      cols[i] = Math.min(1, cols[i] * inv[0]);
+      cols[i + 1] = Math.min(1, cols[i + 1] * inv[1]);
+      cols[i + 2] = Math.min(1, cols[i + 2] * inv[2]);
+    }
+  }
+  return handle;
+}
+
+function downsampleGridForLod(grid, factor = 2) {
+  if (factor <= 1) return grid;
+  const { dimX, dimY, dimZ, cells, _strideY, _strideZ } = grid;
+  const nx = Math.ceil(dimX / factor);
+  const ny = Math.ceil(dimY / factor);
+  const nz = Math.ceil(dimZ / factor);
+  const out = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: (grid.voxelSizeMeters || VS) * factor,
+    materialKeys: [...CANONICAL_MATERIALS],
+  });
+  const keyList = grid.materialKeys || CANONICAL_MATERIALS;
+  for (let y = 0; y < ny; y++) {
+    const y0 = y * factor;
+    const y1 = Math.min(dimY, y0 + factor);
+    for (let z = 0; z < nz; z++) {
+      const z0 = z * factor;
+      const z1 = Math.min(dimZ, z0 + factor);
+      for (let x = 0; x < nx; x++) {
+        const x0 = x * factor;
+        const x1 = Math.min(dimX, x0 + factor);
+        let bestCell = 0;
+        let bestPrio = -1;
+        for (let sy = y0; sy < y1; sy++) {
+          for (let sz = z0; sz < z1; sz++) {
+            const rowBase = sy * _strideY + sz * _strideZ;
+            for (let sx = x0; sx < x1; sx++) {
+              const packed = cells[rowBase + sx];
+              if (!packed) continue;
+              const m = packed >>> 24;
+              const prio = m >= 5 ? 3 : m >= 3 ? 2 : 1;
+              if (prio > bestPrio) {
+                bestPrio = prio;
+                bestCell = packed;
+              }
+            }
+          }
+        }
+        if (bestCell) {
+          const matIdx = bestCell >>> 24;
+          const col = bestCell & 0x00ffffff;
+          const matKey = keyList[matIdx - 1] || 'ashlar';
+          out.set(x, y, z, col, matKey);
+        }
+      }
+    }
+  }
+  return out;
+}
+
 function buildCornerOriginMesh(name, grid, lodLevel) {
-  const h = buildCraftAssetHandle(name, grid, {
+  const meshGrid = lodLevel >= 1 ? downsampleGridForLod(grid, 2) : grid;
+  const h = buildCraftAssetHandle(name, meshGrid, {
     lodLevel,
     pivotOrigin: 'feet_bottom_center',
   });
+  neutralizeHorizontalFaceShade(h);
   // Shift meshed vertices so voxel (0, 0, 0) sits at local (0, 0, 0) for seamless 4-quadrant rotation
   const shiftX = -h.bounds.min.x;
   const shiftY = -h.bounds.min.y;
@@ -728,8 +811,10 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
   ctx.inspectGrid?.(drumGrid, 'dome_drum_quadrant');
   ctx.inspectGrid?.(domeGrid, 'ribbed_dome_quadrant');
 
-  const wingTpl = buildCraftAssetHandle('nave_wing_bay', wingGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' });
-  const porticoTpl = buildCraftAssetHandle('central_portico_bay', porticoGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' });
+  const wingMeshGrid = lodLevel >= 1 ? downsampleGridForLod(wingGrid, 2) : wingGrid;
+  const porticoMeshGrid = lodLevel >= 1 ? downsampleGridForLod(porticoGrid, 2) : porticoGrid;
+  const wingTpl = neutralizeHorizontalFaceShade(buildCraftAssetHandle('nave_wing_bay', wingMeshGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' }));
+  const porticoTpl = neutralizeHorizontalFaceShade(buildCraftAssetHandle('central_portico_bay', porticoMeshGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' }));
   const drumTpl = buildCornerOriginMesh('dome_drum_quadrant', drumGrid, lodLevel);
   const domeTpl = buildCornerOriginMesh('ribbed_dome_quadrant', domeGrid, lodLevel);
 

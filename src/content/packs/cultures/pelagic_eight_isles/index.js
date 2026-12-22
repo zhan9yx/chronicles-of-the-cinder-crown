@@ -143,6 +143,11 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_pi_island_sunken_navigator_monolith_atoll: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([60, 77, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -1.5, y: 0, z: -1.45 }), max: Object.freeze({ x: 1.5, y: 3.85, z: 1.45 }) }) }),
   c3_pi_furn_woven_rattan_hammock_daybed: Object.freeze({ mod: _w8aMod0, vs: 0.028, span: Object.freeze([78, 40, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -1.092, y: 0, z: -0.518 }), max: Object.freeze({ x: 1.092, y: 1.12, z: 0.518 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+import { applyWave10cV2Pack } from '../../wardrobe/wave10c_v2/wire.js';
+import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c3_pi_garment_shell_beaded_voyager_tunic.js';
+const _WAVE10C_V2_OVERRIDES = Object.freeze({
+  c3_pi_garment_shell_beaded_voyager_tunic: _w10cMod0,
+});
+export const pack = applyWave10cV2Pack(applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES), _WAVE10C_V2_OVERRIDES);
 
 export default pack;
