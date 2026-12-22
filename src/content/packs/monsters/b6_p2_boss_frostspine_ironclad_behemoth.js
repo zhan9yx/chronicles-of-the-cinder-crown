@@ -30,11 +30,27 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.35,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.35, dorsalKeel: 0.14, ventralKeel: 0.06,
+      flankFlat: 0.18, pearBias: 0.1, croupGroove: 0.08,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.18, 0.27, 7),
+  });
+}
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -221,7 +237,6 @@ export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate:
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'colossal_boss',
   anatomicalPreset: 'heavy',
-  bendSign: -1,
   idle: 'guard',
   strideHz: 0.88,
   sway: 0.044,
@@ -470,7 +485,7 @@ function _w7b_orig_build(ctx = {}) {
 
   // 1. Torso: Colossal Ironclad Shoulder Hump & Glacier-Crystal Dorsal Spines
   add('torso', 'root', [0, 60, 10], [-30, 32, -26], [30, 106, 44], ({ point, loft }) => {
-    loft(BODY_PROFILE, -14, 32, shadeBehemothBody);
+    __w13aLoft(point, BODY_PROFILE, -14, 32, shadeBehemothBody);
 
     // Towering frost-crystal dorsal spines crowning the ironclad back
     addFrostSpine(point, 0, 84, 24, 0, 103, 18, 4.2);
@@ -484,7 +499,7 @@ function _w7b_orig_build(ctx = {}) {
 
   // 2. Pelvis: Massive Armored Hindquarters + Rear Frost Spines
   add('pelvis', 'torso', [0, 56, -14], [-26, 33, -50], [26, 92, 0], ({ point, loft }) => {
-    loft(BODY_PROFILE, -46, -14, shadeBehemothBody);
+    __w13aLoft(point, BODY_PROFILE, -46, -14, shadeBehemothBody);
     pelvisToTorsoPlug.draw(loft, IRON_DARK);
     addFrostSpine(point, 0, 74, -22, 0, 88, -28, 3.2);
     addFrostSpine(point, 0, 70, -34, 0, 81, -39, 2.6);
@@ -492,7 +507,7 @@ function _w7b_orig_build(ctx = {}) {
 
   // 3. Neck: Thick Short Ironclad Bull-Neck
   add('neck', 'torso', [0, 58, 32], [-24, 34, 22], [24, 92, 56], ({ point, loft }) => {
-    loft(BODY_PROFILE, 32, 46, shadeBehemothBody);
+    __w13aLoft(point, BODY_PROFILE, 32, 46, shadeBehemothBody);
     neckToTorsoPlug.draw(loft, IRON_DARK);
     addFrostSpine(point, 0, 75, 38, 0, 89, 34, 3.2);
   });
@@ -500,7 +515,7 @@ function _w7b_orig_build(ctx = {}) {
   // 4. Head: Ironclad War-Helm Skull, Oral Vault, Brow Horns & Giant Glacier Tusks
   addEye('head', 'neck', [0, 53, 46], [-26, 35, 36], [26, 80, 90], ({ point, loft }, setMat, clearMat) => {
     const isOralBeh = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
-    loft(BODY_PROFILE, 46, 74, (x, y, z, v, u, depth) => {
+    __w13aLoft(point, BODY_PROFILE, 46, 74, (x, y, z, v, u, depth) => {
       const c = mouth.upper(x, y, z, v, u, depth);
       if (c == null) return null;
       if (isOralBeh(c) && (Math.abs(u) >= 0.72 || z >= 71)) return shadeHeadArmor(x, y, z, v);
@@ -560,11 +575,11 @@ function _w7b_orig_build(ctx = {}) {
   });
 
   // 5. Jaw: Articulated Heavy Armored Lower Jaw & Mandible Fangs
-  addEye('jaw', 'head', [0, 44, 52], [-18, 32, 45], [18, 52, 74], ({ point, rod, loft }, _setMat, clearMat) => {
+  addEye('jaw', 'head', [0, 44, 52], [-18, 32, 45], [18, 52, 74], ({ point, loft }, _setMat, clearMat) => {
     const isOralJaw = (c) => c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE || c === mouth.meta.throat;
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-5, 44, 52, 4], [5, 44, 52, 4]], IRON_DARK);
-    loft(BODY_PROFILE, 50, 73, (x, y, z, v, u, depth) => {
+    __w13aSweep(point, [[-5, 44, 52, 4], [5, 44, 52, 4]], IRON_DARK);
+    __w13aLoft(point, BODY_PROFILE, 50, 73, (x, y, z, v, u, depth) => {
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c == null) return null;
       if (isOralJaw(c) && (Math.abs(u) >= 0.72 || z >= 71)) return shadeHeadArmor(x, y, z, v);
@@ -584,24 +599,24 @@ function _w7b_orig_build(ctx = {}) {
 
   // 6. Four-Segment Heavy Armored War-Hammer Tail (`tail_0 -> tail_1 -> tail_2 -> tail_3`)
   add('tail_0', 'pelvis', [0, 50, -46], [-14, 34, -66], [14, 68, -36], ({ point, loft }) => {
-    loft(BODY_PROFILE, -64, -46, shadeTailArmor);
+    __w13aLoft(point, BODY_PROFILE, -64, -46, shadeTailArmor);
     tail0Plug.draw(loft, IRON_DARK);
     addFrostSpine(point, 0, 55, -54, 0, 64, -58, 2.2);
   });
 
   add('tail_1', 'tail_0', [0, 45, -64], [-12, 30, -82], [12, 60, -56], ({ point, loft }) => {
-    loft(BODY_PROFILE, -80, -64, shadeTailArmor);
+    __w13aLoft(point, BODY_PROFILE, -80, -64, shadeTailArmor);
     tail1Plug.draw(loft, IRON_DARK);
     addFrostSpine(point, 0, 48, -72, 0, 56, -76, 2.0);
   });
 
-  add('tail_2', 'tail_1', [0, 40, -80], [-11, 28, -96], [11, 54, -72], ({ loft }) => {
-    loft(BODY_PROFILE, -94, -80, shadeTailArmor);
+  add('tail_2', 'tail_1', [0, 40, -80], [-11, 28, -96], [11, 54, -72], ({ point, loft }) => {
+    __w13aLoft(point, BODY_PROFILE, -94, -80, shadeTailArmor);
     tail2Plug.draw(loft, IRON_DARK);
   });
 
   add('tail_3', 'tail_2', [0, 36, -94], [-16, 22, -116], [16, 50, -86], ({ point, loft }) => {
-    loft(BODY_PROFILE, -114, -94, shadeTailArmor);
+    __w13aLoft(point, BODY_PROFILE, -114, -94, shadeTailArmor);
     tail3Plug.draw(loft, IRON_DARK);
     // Flanged glacier-crystal war-hammer spikes on the tail club
     for (const sx of [-1, 1]) {

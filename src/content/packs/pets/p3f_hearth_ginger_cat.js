@@ -4,7 +4,27 @@ import {
 } from '../shared/FacialExpressionContract.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.13,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.13, dorsalKeel: 0.05, ventralKeel: 0.08,
+      flankFlat: 0.17, pearBias: 0.08, croupGroove: 0.03,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.12, 0.27, 21),
+  });
+}
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 
@@ -229,7 +249,6 @@ const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(["hiss_arch_back", "paw_lick_groom", "sun_bask", "tail_swish", "doze", "sleep", "flee_panic"]),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'canid',
-  bendSign: -1,
   eyeSockets: EYE_SOCKETS,
 
   archetype: 'quadruped',
@@ -552,16 +571,16 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   // 1. Pelvis (plush ginger tabby hindquarters)
   const pelvisPlug = loftSocketPlug(profile, -3, 1, 0.22, 2);
-  part('pelvis', 'root', [0, 19, -12], [-10, 12, -23], [10, 31, pelvisPlug.to + 2], ({ loft }) => {
-    loft(profile, -21, -3, gingerTabbySkin);
+  part('pelvis', 'root', [0, 19, -12], [-10, 12, -23], [10, 31, pelvisPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, -21, -3, gingerTabbySkin);
     pelvisPlug.draw(loft, pal.gingerMain);
   });
 
   // 2. Torso (cozy rounded tabby barrel + cream-white chest bib)
   const torsoBackPlug = loftSocketPlug(profile, -4, -1, 0.22, 2);
   const torsoFrontPlug = loftSocketPlug(profile, 17, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 20, 4], [-10, 12, torsoBackPlug.from - 2], [10, 31, torsoFrontPlug.to + 2], ({ loft }) => {
-    loft(profile, -4, 17, gingerTabbySkin);
+  part('torso', 'pelvis', [0, 20, 4], [-10, 12, torsoBackPlug.from - 2], [10, 31, torsoFrontPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, -4, 17, gingerTabbySkin);
     torsoBackPlug.draw(loft, pal.gingerMain);
     torsoFrontPlug.draw(loft, pal.creamWhite);
   });
@@ -569,8 +588,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 3. Neck (warm velvet bow collar + bright brass bell)
   const neckBackPlug = loftSocketPlug(profile, 17, -1, 0.22, 2);
   const neckFrontPlug = loftSocketPlug(profile, 27, 1, 0.22, 2);
-  part('neck', 'torso', [0, 23, 18], [-9, 17, neckBackPlug.from - 2], [9, 36, neckFrontPlug.to + 2], ({ point, rod, loft }) => {
-    loft(profile, 17, 27, gingerTabbySkin);
+  part('neck', 'torso', [0, 23, 18], [-9, 17, neckBackPlug.from - 2], [9, 36, neckFrontPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, 17, 27, gingerTabbySkin);
     neckBackPlug.draw(loft, pal.creamWhite);
     neckFrontPlug.draw(loft, pal.gingerMain);
     // Warm forest-green velvet collar around neck
@@ -587,18 +606,18 @@ function _w7b_orig_buildVisual(ctx = {}) {
       }
     }
     // Velvet bow wings at front throat + shiny brass bell
-    rod([[-3.4, 21.5, 22.8, 1.3], [0, 21.2, 23.4, 1.2], [3.4, 21.5, 22.8, 1.3]], pal.velvetBow);
+    __w13aSweep(point, [[-3.4, 21.5, 22.8, 1.3], [0, 21.2, 23.4, 1.2], [3.4, 21.5, 22.8, 1.3]], pal.velvetBow);
     box(point, -1, 19, 23, 1, 21, 25, pal.brassBell);
   });
 
   // 4. Head (broad ginger tabby cranium, tufted perked ears, amber eyes, rosy pink nose)
   const headPlug = loftSocketPlug(profile, 27, -1, 0.22, 2);
-  part('head', 'neck', [0, 30, 27], [-10, 22, headPlug.from - 2], [10, 45, 42], ({ point, rod, loft }) => {
+  part('head', 'neck', [0, 30, 27], [-10, 22, headPlug.from - 2], [10, 45, 42], ({ point, loft }) => {
     headPlug.draw(loft, pal.gingerMain);
-    loft(profile, 27, 39, mouth.upper);
+    __w13aLoft(point, profile, 27, 39, mouth.upper);
     for (const s of [-1, 1]) {
       // Slightly perked pointed ginger ears with cream ear tufts & pink inner lining
-      rod([[s * 3.8, 34.4, 29.0, 2.4], [s * 5.4, 38.6, 28.8, 1.9], [s * 5.8, 41.6, 28.6, 1.2]], pal.gingerMain);
+      __w13aSweep(point, [[s * 3.8, 34.4, 29.0, 2.4], [s * 5.4, 38.6, 28.8, 1.9], [s * 5.8, 41.6, 28.6, 1.2]], pal.gingerMain);
       // Cream ear tufts peeking from tips & inner base
       point(s * 6, 42, 29, pal.creamWhite(s * 6, 42, 29));
       box(point, s * 4, 35, 30, s * 5, 38, 30, pal.pinkEar);
@@ -607,7 +626,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
       point(s * 3, 30, 35, pal.eyeSlit(s * 3, 30, 35));
       point(s * 3, 31, 35, pal.eyeSlit(s * 3, 31, 35));
       // Plush cream whisker pads
-      rod([[s * 2.2, 28.0, 36.8, 1.5], [s * 3.6, 27.8, 36.2, 1.3]], pal.creamWhite);
+      __w13aSweep(point, [[s * 2.2, 28.0, 36.8, 1.5], [s * 3.6, 27.8, 36.2, 1.3]], pal.creamWhite);
     }
     // Rosy pink nose button
     box(point, -1, 28, 39, 1, 29, 40, pal.pinkNose);
@@ -615,7 +634,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   // 5. Articulated Jaw (OralSculpt lower jaw + cream chin + interior tongue trough)
   part('jaw', 'head', jawHinge, [-5, 22, 28], [5, 30, 40], ({ point, loft }) => {
-    loft(profile, 29, 39, mouth.lower);
+    __w13aLoft(point, profile, 29, 39, mouth.lower);
     box(point, -2, 24, 30, 2, 25, 37, pal.creamWhite);
     // Concave interior tongue trough strictly inside closed cream chin & lips
     for (let tz = 32; tz <= 36; tz++) {
@@ -629,17 +648,17 @@ function _w7b_orig_buildVisual(ctx = {}) {
   });
 
   // 6. Fluffy Curled 4-Segment Ringed Ginger Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
-  part('tail_0', 'pelvis', [0, 20, -20], [-5, 16, -29], [5, 30, -17], ({ rod }) => {
-    rod([[0, 20.6, -19.5, 3.0], [0, 24.4, -23.5, 2.8], [0, 28.0, -26.8, 2.7]], pal.gingerMain);
+  part('tail_0', 'pelvis', [0, 20, -20], [-5, 16, -29], [5, 30, -17], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 20.6, -19.5, 3.0], [0, 24.4, -23.5, 2.8], [0, 28.0, -26.8, 2.7]], pal.gingerMain);
   });
-  part('tail_1', 'tail_0', [0, 28, -27], [-5, 25, -34], [5, 38, -24], ({ rod }) => {
-    rod([[0, 28.0, -26.5, 2.7], [0, 32.0, -29.2, 2.6], [0, 35.8, -30.5, 2.5]], pal.gingerStripe);
+  part('tail_1', 'tail_0', [0, 28, -27], [-5, 25, -34], [5, 38, -24], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 28.0, -26.5, 2.7], [0, 32.0, -29.2, 2.6], [0, 35.8, -30.5, 2.5]], pal.gingerStripe);
   });
-  part('tail_2', 'tail_1', [0, 36, -30], [-5, 33, -35], [5, 45, -24], ({ rod }) => {
-    rod([[0, 35.8, -30.2, 2.5], [0, 39.6, -29.6, 2.4], [0, 42.6, -27.2, 2.2]], pal.gingerMain);
+  part('tail_2', 'tail_1', [0, 36, -30], [-5, 33, -35], [5, 45, -24], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 35.8, -30.2, 2.5], [0, 39.6, -29.6, 2.4], [0, 42.6, -27.2, 2.2]], pal.gingerMain);
   });
-  part('tail_3', 'tail_2', [0, 43, -27], [-4, 40, -30], [4, 49, -20], ({ rod }) => {
-    rod([[0, 42.6, -27.0, 2.2], [0, 44.4, -24.4, 2.0], [0, 44.2, -21.8, 1.7]], pal.creamWhite);
+  part('tail_3', 'tail_2', [0, 43, -27], [-4, 40, -30], [4, 49, -20], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 42.6, -27.0, 2.2], [0, 44.4, -24.4, 2.0], [0, 44.2, -21.8, 1.7]], pal.creamWhite);
   });
 
   // 7. Cozy Feline Legs with Cream-White Mittens (even-Y lower pivots at y = 8, lo[1] = 0, solid paws at y = 0..1)
@@ -647,24 +666,24 @@ function _w7b_orig_buildVisual(ctx = {}) {
     const s = side === 'L' ? -1 : 1;
 
     // Front leg
-    part(`leg_F${side}_upper`, 'torso', [s * 5, 18, 12], [s * 5 - 4, 7, 8], [s * 5 + 4, 23, 17], ({ rod }) => {
-      rod([[s * 5.0, 20.5, 12.0, 2.8], [s * 5.0, 14.5, 12.4, 2.4], [s * 5.0, 8.2, 12.8, 2.1]], pal.gingerMain);
+    part(`leg_F${side}_upper`, 'torso', [s * 5, 18, 12], [s * 5 - 4, 7, 8], [s * 5 + 4, 23, 17], ({ point, rod }) => {
+      __w13aSweep(point, [[s * 5.0, 20.5, 12.0, 2.8], [s * 5.0, 14.5, 12.4, 2.4], [s * 5.0, 8.2, 12.8, 2.1]], pal.gingerMain);
     });
-    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 8, 13], [s * 5 - 4, 0, 9], [s * 5 + 4, 10, 19], ({ point, rod }) => {
-      rod([[s * 5.0, 8.4, 12.8, 2.0], [s * 5.0, 4.8, 13.2, 1.9]], pal.honeyHighlight);
-      rod([[s * 5.0, 4.6, 13.2, 1.9], [s * 5.0, 2.2, 13.6, 1.9]], pal.creamWhite);
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 8, 13], [s * 5 - 4, 0, 9], [s * 5 + 4, 10, 19], ({ point}) => {
+      __w13aSweep(point, [[s * 5.0, 8.4, 12.8, 2.0], [s * 5.0, 4.8, 13.2, 1.9]], pal.honeyHighlight);
+      __w13aSweep(point, [[s * 5.0, 4.6, 13.2, 1.9], [s * 5.0, 2.2, 13.6, 1.9]], pal.creamWhite);
       // Grounded cream-white mitten paw flush at y = 0..1
       box(point, s * 5 - 2, 0, 12, s * 5 + 2, 1, 17, pal.creamWhite);
       box(point, s * 5 - 1, 0, 13, s * 5 + 1, 0, 16, pal.pawPink);
     });
 
     // Hind leg
-    part(`leg_B${side}_upper`, 'pelvis', [s * 5, 18, -12], [s * 5 - 4, 7, -17], [s * 5 + 4, 23, -7], ({ rod }) => {
-      rod([[s * 5.0, 20.5, -12.0, 3.1], [s * 5.0, 14.0, -13.6, 2.5], [s * 5.0, 8.2, -12.4, 2.1]], pal.gingerMain);
+    part(`leg_B${side}_upper`, 'pelvis', [s * 5, 18, -12], [s * 5 - 4, 7, -17], [s * 5 + 4, 23, -7], ({ point, rod }) => {
+      __w13aSweep(point, [[s * 5.0, 20.5, -12.0, 3.1], [s * 5.0, 14.0, -13.6, 2.5], [s * 5.0, 8.2, -12.4, 2.1]], pal.gingerMain);
     });
-    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 5, 8, -12], [s * 5 - 4, 0, -16], [s * 5 + 4, 10, -6], ({ point, rod }) => {
-      rod([[s * 5.0, 8.4, -12.4, 2.0], [s * 5.0, 4.8, -11.8, 1.9]], pal.honeyHighlight);
-      rod([[s * 5.0, 4.6, -11.8, 1.9], [s * 5.0, 2.2, -11.4, 1.9]], pal.creamWhite);
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 5, 8, -12], [s * 5 - 4, 0, -16], [s * 5 + 4, 10, -6], ({ point}) => {
+      __w13aSweep(point, [[s * 5.0, 8.4, -12.4, 2.0], [s * 5.0, 4.8, -11.8, 1.9]], pal.honeyHighlight);
+      __w13aSweep(point, [[s * 5.0, 4.6, -11.8, 1.9], [s * 5.0, 2.2, -11.4, 1.9]], pal.creamWhite);
       // Grounded cream-white hind mitten paw flush at y = 0..1
       box(point, s * 5 - 2, 0, -13, s * 5 + 2, 1, -8, pal.creamWhite);
       box(point, s * 5 - 1, 0, -12, s * 5 + 1, 0, -9, pal.pawPink);

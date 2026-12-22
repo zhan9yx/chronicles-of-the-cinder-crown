@@ -4,7 +4,27 @@ import {
 } from '../shared/FacialExpressionContract.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.18,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.18, dorsalKeel: 0.07, ventralKeel: 0.06,
+      flankFlat: 0.16, pearBias: 0.08, croupGroove: 0.04,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.16, 0.27, 9),
+  });
+}
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 
@@ -226,7 +246,6 @@ export const MOTION_PROFILE = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   anatomicalPreset: 'canid',
-  bendSign: 1,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 1.50,
@@ -420,7 +439,7 @@ function sculptorWithEyeMat(r) {
       const [a, b, c] = lo;
       const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
       const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+      const __legacySweep = (nodes, color, mat = 1) => g.sculptTaperedSpine(
         nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
         { color, material: mat, stepsPerSeg: 44 },
       );
@@ -436,7 +455,7 @@ function sculptorWithEyeMat(r) {
           }
         }
       }
-      draw({ point, clear, rod, loft });
+      draw({ point, clear, sweepLegacy: __legacySweep, loft });
     });
   };
 }
@@ -445,32 +464,32 @@ function sculptorWithEyeMat(r) {
 
   // 1. Pelvis (muscular retriever hindquarters + cream breeching feathering)
   const pelvisPlug = loftSocketPlug(profile, -4, 1, 0.48, 2);
-  part('pelvis', 'root', [0, 32, -17], [-12, 20, -31], [12, 46, pelvisPlug.to + 2], ({ rod, loft }) => {
-    loft(profile, -28, -4, retrieverSkin);
+  part('pelvis', 'root', [0, 32, -17], [-12, 20, -31], [12, 46, pelvisPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, -28, -4, retrieverSkin);
     pelvisPlug.draw(loft, pal.honeyGold);
     // Feathered cream-gold breeching along rear haunches
     for (const s of [-1, 1]) {
-      rod([[s * 6.5, 31, -24, 2.2], [s * 6.2, 25, -26, 1.8]], pal.creamFeather);
+      __w13aSweep(point, [[s * 6.5, 31, -24, 2.2], [s * 6.2, 25, -26, 1.8]], pal.creamFeather);
     }
   });
 
   // 2. Torso (athletic ribcage + lush lighter cream chest ruff)
   const torsoBackPlug = loftSocketPlug(profile, -5, -1, 0.56, 2);
   const torsoFrontPlug = loftSocketPlug(profile, 20, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 33, 4], [-13, 20, Math.min(-14, torsoBackPlug.from - 2)], [13, 47, torsoFrontPlug.to + 2], ({ rod, loft }) => {
-    loft(profile, -5, 20, retrieverSkin);
+  part('torso', 'pelvis', [0, 33, 4], [-13, 20, Math.min(-14, torsoBackPlug.from - 2)], [13, 47, torsoFrontPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, -5, 20, retrieverSkin);
     torsoBackPlug.draw(loft, pal.honeyGold);
-    rod([[0, 33, 4, 7.6], [0, 32, -11, 7.0]], pal.honeyGold);
+    __w13aSweep(point, [[0, 33, 4, 7.6], [0, 32, -11, 7.0]], pal.honeyGold);
     torsoFrontPlug.draw(loft, pal.creamFeather);
     // Feathered chest ruff under brisket
-    rod([[0, 27, 16, 4.6], [0, 25, 19, 3.8], [0, 24, 21, 2.6]], pal.creamFeather);
+    __w13aSweep(point, [[0, 27, 16, 4.6], [0, 25, 19, 3.8], [0, 24, 21, 2.6]], pal.creamFeather);
   });
 
   // 3. Neck (strong friendly neck + dark-leather collar + cobalt-blue neckerchief + brass tag)
   const neckBackPlug = loftSocketPlug(profile, 20, -1, 0.22, 2);
   const neckFrontPlug = loftSocketPlug(profile, 32, 1, 0.22, 2);
-  part('neck', 'torso', [0, 37, 21], [-11, 25, neckBackPlug.from - 2], [11, 55, neckFrontPlug.to + 2], ({ point, rod, loft }) => {
-    loft(profile, 20, 32, retrieverSkin);
+  part('neck', 'torso', [0, 37, 21], [-11, 25, neckBackPlug.from - 2], [11, 55, neckFrontPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, 20, 32, retrieverSkin);
     neckBackPlug.draw(loft, pal.creamFeather);
     neckFrontPlug.draw(loft, pal.honeyGold);
     // Dark-leather collar around neck
@@ -498,17 +517,17 @@ function sculptorWithEyeMat(r) {
       }
     }
     // Neckerchief knot at nape
-    rod([[0, 48, 25, 1.8], [-3, 47, 23, 1.3]], pal.cobaltShadow);
-    rod([[0, 48, 25, 1.8], [3, 47, 23, 1.3]], pal.cobaltShadow);
+    __w13aSweep(point, [[0, 48, 25, 1.8], [-3, 47, 23, 1.3]], pal.cobaltShadow);
+    __w13aSweep(point, [[0, 48, 25, 1.8], [3, 47, 23, 1.3]], pal.cobaltShadow);
     // Brass ID tag hanging from leather collar
     box(point, -1, 33, 26, 1, 35, 28, pal.brassTag);
   });
 
   // 4. Head (broad friendly retriever cranium, solid upper muzzle seamlessly joined to dark nose)
   const headPlug = loftSocketPlug(profile, 32, -1, 0.22, 2);
-  part('head', 'neck', [0, 47, 32], [-11, 37, headPlug.from - 2], [11, 57, 51], ({ point, rod, loft }) => {
+  part('head', 'neck', [0, 47, 32], [-11, 37, headPlug.from - 2], [11, 57, 51], ({ point, loft }) => {
     headPlug.draw(loft, pal.honeyGold);
-    loft(profile, 32, 48, (x, y, z, v, u, depth) => {
+    __w13aLoft(point, profile, 32, 48, (x, y, z, v, u, depth) => {
       if (z >= 38 && z <= 44 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
         const yRoof = ax === 0 ? 47 : ax === 1 ? 45 : 44;
@@ -571,7 +590,7 @@ function sculptorWithEyeMat(r) {
           }
         }
       }
-      rod([[s * 3.8, 50.2, 39.5, 1.8], [s * 5.6, 49.5, 40.5, 1.5]], pal.creamFeather);
+      __w13aSweep(point, [[s * 3.8, 50.2, 39.5, 1.8], [s * 5.6, 49.5, 40.5, 1.5]], pal.creamFeather);
     }
     // Dark retriever leather nose seated firmly into upper muzzle tip (z = 47..50 overlaps loft)
     box(point, -2, 44, 47, 2, 46, 50, pal.noseBlack);
@@ -580,8 +599,8 @@ function sculptorWithEyeMat(r) {
   // 5. Soft Drooping Velvety Ears (articulated ear_L & ear_R)
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? -1 : 1;
-    part(`ear_${side}`, 'head', [s * 7, 50, 35], [s * 7 - 4, 37, 30], [s * 7 + 4, 53, 40], ({ rod }) => {
-      rod(
+    part(`ear_${side}`, 'head', [s * 7, 50, 35], [s * 7 - 4, 37, 30], [s * 7 + 4, 53, 40], ({ point, rod }) => {
+      __w13aSweep(point, 
         [
           [s * 7.0, 50.0, 35.0, 2.5],
           [s * 8.4, 45.2, 35.4, 2.4],
@@ -594,7 +613,7 @@ function sculptorWithEyeMat(r) {
 
   // 6. Articulated Jaw (OralSculpt lower jaw + cream chin flush beneath upper muzzle)
   part('jaw', 'head', jawHinge, [-7, 38, 34], [7, 46, 49], ({ point, loft }) => {
-    loft(profile, jawHinge[2], 47, (x, y, z, v, u, depth) => {
+    __w13aLoft(point, profile, jawHinge[2], 47, (x, y, z, v, u, depth) => {
       if (z >= 38 && z <= 44 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
         const troughY = ax === 2 ? 42 : 40;
@@ -621,17 +640,17 @@ function sculptorWithEyeMat(r) {
   });
 
   // 7. Feathered 3-Segment Wagging Tail (tail_0 -> tail_1 -> tail_2)
-  part('tail_0', 'pelvis', [0, 33, -27], [-6, 25, -39], [6, 40, -24], ({ rod }) => {
-    rod([[0, 33.0, -26.5, 3.6], [0, 32.8, -32.0, 3.2], [0, 33.4, -37.5, 2.9]], pal.honeyGold);
+  part('tail_0', 'pelvis', [0, 33, -27], [-6, 25, -39], [6, 40, -24], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 33.0, -26.5, 3.6], [0, 32.8, -32.0, 3.2], [0, 33.4, -37.5, 2.9]], pal.honeyGold);
     // Lush cream tail feathering underneath
-    rod([[0, 30.0, -29.0, 2.2], [0, 29.4, -36.5, 2.2]], pal.creamFeather);
+    __w13aSweep(point, [[0, 30.0, -29.0, 2.2], [0, 29.4, -36.5, 2.2]], pal.creamFeather);
   });
-  part('tail_1', 'tail_0', [0, 33, -38], [-6, 26, -50], [6, 42, -35], ({ rod }) => {
-    rod([[0, 33.4, -37.0, 2.9], [0, 35.0, -43.0, 2.6], [0, 37.2, -48.5, 2.3]], pal.honeyGold);
-    rod([[0, 30.6, -39.0, 2.2], [0, 32.8, -47.5, 2.0]], pal.creamFeather);
+  part('tail_1', 'tail_0', [0, 33, -38], [-6, 26, -50], [6, 42, -35], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 33.4, -37.0, 2.9], [0, 35.0, -43.0, 2.6], [0, 37.2, -48.5, 2.3]], pal.honeyGold);
+    __w13aSweep(point, [[0, 30.6, -39.0, 2.2], [0, 32.8, -47.5, 2.0]], pal.creamFeather);
   });
-  part('tail_2', 'tail_1', [0, 37, -49], [-5, 31, -60], [5, 46, -46], ({ rod }) => {
-    rod([[0, 37.2, -48.0, 2.3], [0, 39.8, -53.5, 1.9], [0, 42.2, -57.5, 1.5]], pal.creamFeather);
+  part('tail_2', 'tail_1', [0, 37, -49], [-5, 31, -60], [5, 46, -46], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 37.2, -48.0, 2.3], [0, 39.8, -53.5, 1.9], [0, 42.2, -57.5, 1.5]], pal.creamFeather);
   });
 
   // 8. Athletic Feathered Legs (even-Y lower pivots at y = 14, lo[1] = 0, solid paws at y = 0..2)
@@ -639,25 +658,25 @@ function sculptorWithEyeMat(r) {
     const s = side === 'L' ? -1 : 1;
 
     // Front leg
-    part(`leg_F${side}_upper`, 'torso', [s * 7, 29, 15], [s * 7 - 5, 13, 9], [s * 7 + 5, 36, 21], ({ rod }) => {
-      rod([[s * 7.0, 32.0, 15.0, 3.6], [s * 7.0, 23.0, 15.4, 3.0], [s * 7.0, 14.4, 15.8, 2.6]], pal.honeyGold);
+    part(`leg_F${side}_upper`, 'torso', [s * 7, 29, 15], [s * 7 - 5, 13, 9], [s * 7 + 5, 36, 21], ({ point, rod }) => {
+      __w13aSweep(point, [[s * 7.0, 32.0, 15.0, 3.6], [s * 7.0, 23.0, 15.4, 3.0], [s * 7.0, 14.4, 15.8, 2.6]], pal.honeyGold);
       // Cream foreleg feathering behind elbow
-      rod([[s * 7.0, 25.0, 12.6, 1.8], [s * 7.0, 16.5, 13.4, 1.5]], pal.creamFeather);
+      __w13aSweep(point, [[s * 7.0, 25.0, 12.6, 1.8], [s * 7.0, 16.5, 13.4, 1.5]], pal.creamFeather);
     });
-    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 7, 14, 16], [s * 7 - 5, 0, 11], [s * 7 + 5, 17, 23], ({ point, rod }) => {
-      rod([[s * 7.0, 14.6, 15.8, 2.6], [s * 7.0, 7.5, 16.2, 2.3], [s * 7.0, 2.6, 16.8, 2.3]], pal.honeyGold);
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 7, 14, 16], [s * 7 - 5, 0, 11], [s * 7 + 5, 17, 23], ({ point}) => {
+      __w13aSweep(point, [[s * 7.0, 14.6, 15.8, 2.6], [s * 7.0, 7.5, 16.2, 2.3], [s * 7.0, 2.6, 16.8, 2.3]], pal.honeyGold);
       // Grounded retriever paw flush at y = 0..2
       box(point, s * 7 - 3, 0, 14, s * 7 + 3, 2, 21, pal.creamFeather);
       box(point, s * 7 - 2, 0, 15, s * 7 + 2, 0, 20, pal.pawPad);
     });
 
     // Hind leg
-    part(`leg_B${side}_upper`, 'pelvis', [s * 7, 29, -17], [s * 7 - 5, 13, -24], [s * 7 + 5, 36, -11], ({ rod }) => {
-      rod([[s * 7.0, 32.0, -17.0, 4.0], [s * 7.0, 22.5, -19.5, 3.2], [s * 7.0, 14.4, -18.0, 2.7]], pal.honeyGold);
-      rod([[s * 7.0, 24.0, -21.8, 1.9], [s * 7.0, 16.0, -20.5, 1.5]], pal.creamFeather);
+    part(`leg_B${side}_upper`, 'pelvis', [s * 7, 29, -17], [s * 7 - 5, 13, -24], [s * 7 + 5, 36, -11], ({ point, rod }) => {
+      __w13aSweep(point, [[s * 7.0, 32.0, -17.0, 4.0], [s * 7.0, 22.5, -19.5, 3.2], [s * 7.0, 14.4, -18.0, 2.7]], pal.honeyGold);
+      __w13aSweep(point, [[s * 7.0, 24.0, -21.8, 1.9], [s * 7.0, 16.0, -20.5, 1.5]], pal.creamFeather);
     });
-    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 7, 14, -18], [s * 7 - 5, 0, -23], [s * 7 + 5, 17, -11], ({ point, rod }) => {
-      rod([[s * 7.0, 14.6, -18.0, 2.6], [s * 7.0, 7.5, -17.2, 2.3], [s * 7.0, 2.6, -16.4, 2.3]], pal.honeyGold);
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 7, 14, -18], [s * 7 - 5, 0, -23], [s * 7 + 5, 17, -11], ({ point}) => {
+      __w13aSweep(point, [[s * 7.0, 14.6, -18.0, 2.6], [s * 7.0, 7.5, -17.2, 2.3], [s * 7.0, 2.6, -16.4, 2.3]], pal.honeyGold);
       // Grounded hind paw flush at y = 0..2
       box(point, s * 7 - 3, 0, -19, s * 7 + 3, 2, -12, pal.creamFeather);
       box(point, s * 7 - 2, 0, -18, s * 7 + 2, 0, -13, pal.pawPad);

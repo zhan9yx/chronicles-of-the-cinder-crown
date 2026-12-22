@@ -15,7 +15,7 @@ import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressi
 
 export const ASSET_ID = 'c2_rc_race_copperanvil_shield_dwarf';
 export const PACK_ID = 'pack_c2_races_classes_builds';
-export const VOXEL_SIZE_METERS = 0.010;
+const _LEGACY_VOXEL_SIZE_METERS = 0.010;
 
 const MATERIAL_KEYS = Object.freeze([
   'matte_voxel',
@@ -94,7 +94,7 @@ const HEAD_RX = 12.2;
 const HEAD_RY = 12.6;
 const HEAD_RZ = 11.6;
 const HEAD_MIN_Y = Math.round(HEAD_CENTER_Y - HEAD_RY);
-const HEAD_ORIGIN_Y = HEAD_MIN_Y * VOXEL_SIZE_METERS;
+const HEAD_ORIGIN_Y = HEAD_MIN_Y * _LEGACY_VOXEL_SIZE_METERS;
 
 const EYE_Y = 127;
 const EYE_L_X0 = CX - 6;
@@ -118,7 +118,7 @@ export const ASSET_META = Object.freeze({
   faceRefId: 'c7_face_dwarf',
   craftTier: 'C',
   revision: 'Rev C3',
-  voxelSizeMeters: VOXEL_SIZE_METERS,
+  voxelSizeMeters: _LEGACY_VOXEL_SIZE_METERS,
   sizeTier: 'medium',
   statureMeters: 1.40,
   footPlaneY: 0,
@@ -126,7 +126,7 @@ export const ASSET_META = Object.freeze({
   tags: Object.freeze(['race', 'dwarf', 'shield_dwarf', 'copperanvil', 'rev_c3', 'tier_c']),
 });
 
-export const EYE_SOCKETS = Object.freeze([
+const _LEGACY_EYE_SOCKETS = Object.freeze([
   Object.freeze({
     id: 'eye_L',
     side: 'L',
@@ -171,8 +171,8 @@ export const EYE_SOCKETS = Object.freeze([
   }),
 ]);
 
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: VOXEL_SIZE_METERS,
+const _LEGACY_EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: _LEGACY_VOXEL_SIZE_METERS,
   channels: {
     eyelids: {
       socketRefs: ['L', 'R'],
@@ -223,7 +223,7 @@ export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
   },
 });
 
-export const BONES = Object.freeze([
+const _LEGACY_BONES = Object.freeze([
   Object.freeze({ id: 'root', parent: null, restPos: Object.freeze([0, 0, 0]) }),
   Object.freeze({ id: 'pelvis', parent: 'root', restPos: Object.freeze([0, 0.68, 0]) }),
   Object.freeze({ id: 'spine', parent: 'pelvis', restPos: Object.freeze([0, 0.80, 0]) }),
@@ -245,13 +245,13 @@ export const BONES = Object.freeze([
   Object.freeze({ id: 'foot.L', parent: 'shin.L', restPos: Object.freeze([-0.10, 0.04, 0.03]) }),
   Object.freeze({ id: 'foot.R', parent: 'shin.R', restPos: Object.freeze([0.10, 0.04, 0.03]) }),
   Object.freeze({ id: 'jaw', parent: 'head', restPos: Object.freeze([0, 0.05, 0.07]) }),
-  Object.freeze({ id: 'eyelid.L', parent: 'head', restPos: Object.freeze([-0.04, +((EYE_Y - HEAD_MIN_Y + 1) * VOXEL_SIZE_METERS).toFixed(3), 0.11]) }),
-  Object.freeze({ id: 'eyelid.R', parent: 'head', restPos: Object.freeze([0.05, +((EYE_Y - HEAD_MIN_Y + 1) * VOXEL_SIZE_METERS).toFixed(3), 0.11]) }),
+  Object.freeze({ id: 'eyelid.L', parent: 'head', restPos: Object.freeze([-0.04, +((EYE_Y - HEAD_MIN_Y + 1) * _LEGACY_VOXEL_SIZE_METERS).toFixed(3), 0.11]) }),
+  Object.freeze({ id: 'eyelid.R', parent: 'head', restPos: Object.freeze([0.05, +((EYE_Y - HEAD_MIN_Y + 1) * _LEGACY_VOXEL_SIZE_METERS).toFixed(3), 0.11]) }),
   Object.freeze({ id: 'brow.L', parent: 'head', restPos: Object.freeze([-0.04, 0.17, 0.11]) }),
   Object.freeze({ id: 'brow.R', parent: 'head', restPos: Object.freeze([0.05, 0.17, 0.11]) }),
 ]);
 
-export const SOCKETS = Object.freeze([
+const _LEGACY_SOCKETS = Object.freeze([
   Object.freeze({ socketId: 'grip.L', parentBoneId: 'hand.L', position: Object.freeze({ x: -0.25, y: 0.60, z: 0.03 }) }),
   Object.freeze({ socketId: 'grip.R', parentBoneId: 'hand.R', position: Object.freeze({ x: 0.25, y: 0.60, z: 0.03 }) }),
   Object.freeze({ socketId: 'belt.L', parentBoneId: 'pelvis', position: Object.freeze({ x: -0.18, y: 0.74, z: 0.0 }) }),
@@ -263,7 +263,7 @@ export const SOCKETS = Object.freeze([
   Object.freeze({ socketId: 'head.face', parentBoneId: 'head', position: Object.freeze({ x: 0.0, y: 1.25, z: 0.12 }) }),
 ]);
 
-export const BODY_MASK = Object.freeze([
+const _LEGACY_BODY_MASK = Object.freeze([
   Object.freeze({ regionId: 'HEAD', boneId: 'head', protected: true, clearanceMeters: 0.010 }),
   Object.freeze({ regionId: 'NECK', boneId: 'neck', protected: true, clearanceMeters: 0.008 }),
   Object.freeze({ regionId: 'CHEST', boneId: 'chest', protected: false, clearanceMeters: 0.012 }),
@@ -284,7 +284,7 @@ export const BODY_MASK = Object.freeze([
   Object.freeze({ regionId: 'FOOT_R', boneId: 'foot.R', protected: false, clearanceMeters: 0.010 }),
 ]);
 
-export const MOTION_FIT = Object.freeze({
+const _LEGACY_MOTION_FIT = Object.freeze({
   preset: 'humanoid',
   archetype: 'agile_biped',
   rigType: 'AvatarRig',
@@ -531,12 +531,12 @@ function sculptDwarfBody(grid) {
   }
 }
 
-export function buildVisual(ctx = {}) {
+function _legacy_buildVisual(ctx = {}) {
   const lod = Math.max(0, Math.min(2, Number(ctx.lod ?? ctx.lodLevel ?? 0)));
   const open01 = ctx.open01 !== undefined ? Number(ctx.open01) : 1.0;
 
   const grid = new VoxelCraftGrid(GRID_DIM_X, GRID_DIM_Y, GRID_DIM_Z, {
-    voxelSizeMeters: VOXEL_SIZE_METERS,
+    voxelSizeMeters: _LEGACY_VOXEL_SIZE_METERS,
     materialKeys: MATERIAL_KEYS,
   });
 
@@ -553,20 +553,110 @@ export function buildVisual(ctx = {}) {
   });
 
   handle.meta = ASSET_META;
-  handle.eyeSockets = EYE_SOCKETS;
-  handle.expressionSpec = EXPRESSION_SPEC;
-  handle.motionFit = MOTION_FIT;
+  handle.eyeSockets = _LEGACY_EYE_SOCKETS;
+  handle.expressionSpec = _LEGACY_EXPRESSION_SPEC;
+  handle.motionFit = _LEGACY_MOTION_FIT;
   handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  handle.bodyMask = BODY_MASK;
-  handle.bones = BONES;
-  handle.sockets = SOCKETS;
+  handle.bodyMask = _LEGACY_BODY_MASK;
+  handle.bones = _LEGACY_BONES;
+  handle.sockets = _LEGACY_SOCKETS;
   return handle;
 }
+
+const _LEGACY_ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  packId: PACK_ID,
+  meta: ASSET_META,
+  eyeSockets: _LEGACY_EYE_SOCKETS,
+  expressionSpec: _LEGACY_EXPRESSION_SPEC,
+  motionFit: _LEGACY_MOTION_FIT,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  bodyMask: _LEGACY_BODY_MASK,
+  bones: _LEGACY_BONES,
+  sockets: _LEGACY_SOCKETS,
+  buildVisual,
+});
+
+const _LEGACY_ENTRIES = Object.freeze([_LEGACY_ASSET_ENTRY]);
+
+// === Wave-13B Universal 0.010m Modular V2 Upgrade (WP-AC19 Contract) ===
+import {
+  HUMANOID_MATERIAL_KEYS as _MOD_MATERIAL_KEYS,
+  VOXEL_SIZE_METERS as _MOD_VOXEL_SIZE_METERS,
+  assembleModularRace,
+  createModularRaceContracts,
+  createStyleVariants,
+} from '../modular_parts/_modular_race_runtime.js';
+
+
+export const VOXEL_SIZE_METERS = _MOD_VOXEL_SIZE_METERS;
+
+const _MOD_RACE_SPEC = Object.freeze({
+  assetId: 'c2_rc_race_copperanvil_shield_dwarf',
+  shortId: 'copperanvil_shield_dwarf',
+  name: 'Copperanvil Mountain Shield Dwarf',
+  statureMeters: 1.38,
+  hasCrownHeadwear: false,
+  extraHeadroomM: 0.34,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  sculptSpeciesParts: null,
+  defaults: Object.freeze({
+    buildId: 'stout',
+    facePresetId: 'steppe_heroic_01',
+    hairstyleId: 'topknot_bun_05',
+    eyebrowId: 'thick_veteran_03',
+    beardId: 'dwarf_braided_beard_01',
+    earHornAttachmentId: 'dwarf_sturdy_01',
+    tattooScarId: 'none',
+    eyePupilStyle: 'round',
+    skinToneHex: 0xd9b08c,
+    hairColorHex: 0x7c2d12,
+    eyeIrisHex: 0xd97706,
+    underTunicMainHex: 0x475569,
+    underTunicShadeHex: 0x334155,
+    underTunicTrimHex: 0xb45309,
+    trouserMainHex: 0x3b2f2f,
+    trouserShadeHex: 0x261e1e,
+    bootHex: 0x4a3222,
+  }),
+});
+
+const _MOD_CONTRACTS = createModularRaceContracts({
+  assetId: ASSET_ID,
+  facePresetId: 'steppe_heroic_01',
+  statureMeters: 1.38,
+  irisHex: '#d97706',
+  eyelidHex: '#b08460',
+  pupilStyle: 'round',
+  archetype: 'heavy_biped',
+});
+
+export const EYE_SOCKETS = _MOD_CONTRACTS.eyeSockets;
+export const EXPRESSION_SPEC = _MOD_CONTRACTS.expressionSpec;
+export const BONES = _MOD_CONTRACTS.bones;
+export const SOCKETS = _MOD_CONTRACTS.sockets;
+export const EXTENSION_ANCHORS = _MOD_CONTRACTS.extensionAnchors;
+export const BODY_MASK = _MOD_CONTRACTS.bodyMask;
+export const MOTION_FIT = _MOD_CONTRACTS.motionFit;
+
+export function buildVisual(ctx = {}) {
+  return assembleModularRace(_MOD_RACE_SPEC, _legacy_buildVisual, ctx);
+}
+
+export const STYLE_VARIANTS = createStyleVariants(_MOD_RACE_SPEC, buildVisual);
 
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   packId: PACK_ID,
-  meta: ASSET_META,
+  meta: Object.freeze({
+    ...ASSET_META,
+    voxelSizeMeters: VOXEL_SIZE_METERS,
+    statureMeters: 1.38,
+    revision: 'Rev C3 Modular V2',
+    hasWeldedGear: false,
+    modularV2: true,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+  }),
   eyeSockets: EYE_SOCKETS,
   expressionSpec: EXPRESSION_SPEC,
   motionFit: MOTION_FIT,
@@ -574,6 +664,9 @@ export const ASSET_ENTRY = Object.freeze({
   bodyMask: BODY_MASK,
   bones: BONES,
   sockets: SOCKETS,
+  extensionAnchors: EXTENSION_ANCHORS,
+  styleVariants: STYLE_VARIANTS,
+  materialKeys: _MOD_MATERIAL_KEYS,
   buildVisual,
 });
 

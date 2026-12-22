@@ -21,7 +21,8 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, loftAnatomical, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { coatFlowRelief } from '../../../../core/creature_motion/AnatomicalSections.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -252,7 +253,6 @@ export const motionProfile = Object.freeze({
   emergentActions: Object.freeze(['bipedal_stand_roar', 'paw_lick_groom', 'doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'plantigrade',
-  bendSign: 1,
   eyeSockets: EYE_SOCKETS,
 });
 
@@ -304,6 +304,10 @@ const BEAR_JOINT_LIMITS = Object.freeze({
   tail_0: jointLimits('tail_0', false, { rx: [-0.24, 0.24], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
   ear_L: jointLimits('ear_L', false, { rx: [-0.20, 0.20], ry: [-0.20, 0.20], rz: [-0.22, 0.22] }),
   ear_R: jointLimits('ear_R', false, { rx: [-0.20, 0.20], ry: [-0.20, 0.20], rz: [-0.22, 0.22] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.05, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.05, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
 });
 
 const PALETTE = Object.freeze({
@@ -545,11 +549,18 @@ function sculptorWithEyeMat(r) {
   };
 }
 
+  const BEAR_RELIEF = (x, y, z) => coatFlowRelief(x, y, z, 0.56, 0.14, 53);
+  const BEAR_LANDMARKS = [
+    { mirror: true, x: 8.5, y: 26.0, z: -13, rx: 6.5, ry: 7.0, rz: 8.5, weight: 1.05 }, // heavy bear haunches
+    { mirror: true, x: 9.5, y: 28.0, z: 8, rx: 7.2, ry: 7.8, rz: 9.5, weight: 1.15 },   // massive sloped shoulders
+    { mirror: false, x: 0, y: 34.0, z: 9, rx: 6.0, ry: 4.5, rz: 8.0, weight: 0.72 },    // dorsal hump crest
+    { mirror: false, x: 0, y: 17.5, z: 10, rx: 6.0, ry: 4.5, rz: 7.0, weight: 0.65 },   // deep brisket
+  ];
   const part = sculptorWithEyeMat(model);
 
   // 1. PELVIS (heavy ursine hindquarters + rear mossy granite plate, parented to root)
-  part('pelvis', 'root', [0, 22, -13], [-14, 11, -26], [14, 38, 1], (draw) => {
-    draw.loft(trunkProfile, -24, -1, shadeBearCoat);
+  part('pelvis', 'root', [0, 22, -13], [-15, 10, -26], [15, 39, 1], (draw) => {
+    loftAnatomical(draw.point, trunkProfile, -24, -1, shadeBearCoat, { relief: BEAR_RELIEF, landmarks: BEAR_LANDMARKS, maxReliefPad: 2.0 });
     // Rear boulder-moss dorsal carapace slab
     fillEllipsoid(draw, 0, 32.5, -11.0, 8.6, 4.4, 9.2, shadeMossRockPlate);
     for (const s of [-1, 1]) {
@@ -558,9 +569,9 @@ function sculptorWithEyeMat(r) {
   });
 
   // 2. TORSO (towering arched boulder-moss shoulder hump + broad chest)
-  part('torso', 'pelvis', [0, 24, -2], [-16, 12, -8], [16, 44, 24], (draw) => {
+  part('torso', 'pelvis', [0, 24, -2], [-17, 11, -8], [17, 45, 24], (draw) => {
     plugTorso.draw(draw.loft, PALETTE.furDeep);
-    draw.loft(trunkProfile, -2, 22, shadeBearCoat);
+    loftAnatomical(draw.point, trunkProfile, -2, 22, shadeBearCoat, { relief: BEAR_RELIEF, landmarks: BEAR_LANDMARKS, maxReliefPad: 2.0 });
     // Towering arched granite-and-moss shoulder armor dome
     fillEllipsoid(draw, 0, 36.2, 6.5, 11.4, 5.8, 11.6, shadeMossRockPlate);
     for (const s of [-1, 1]) {
@@ -580,9 +591,9 @@ function sculptorWithEyeMat(r) {
   });
 
   // 4. THICK SHAGGY NECK RUFF (`neck_0`, parented to `torso`)
-  part('neck_0', 'torso', [0, 27, 17], [-11, 17, 11], [11, 37, 28], (draw) => {
+  part('neck_0', 'torso', [0, 27, 17], [-12, 16, 11], [12, 38, 28], (draw) => {
     plugNeck.draw(draw.loft, PALETTE.furDeep);
-    draw.loft(neckProfile, 16, 26, shadeBearNeck);
+    loftAnatomical(draw.point, neckProfile, 16, 26, shadeBearNeck, { relief: BEAR_RELIEF, maxReliefPad: 1.5 });
     // Shaggy protective neck-ruff fur collar around shoulders
     for (const s of [-1, 1]) {
       fillEllipsoid(draw, s * 6.8, 26.8, 21.0, 3.8, 5.2, 4.2, shadeBearNeck);

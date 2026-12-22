@@ -27,11 +27,27 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.12,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.12, dorsalKeel: 0.1, ventralKeel: 0.09,
+      flankFlat: 0.22, pearBias: 0.06, croupGroove: 0.05,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.14, 0.27, 8),
+  });
+}
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
 
@@ -251,7 +267,6 @@ export const MOTION_PROFILE = Object.freeze({
   recovery: 0.4,
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'canid',
-  bendSign: 1,
   eyeSockets: EYE_SOCKETS,
   expressionSpec: EXPRESSION_SPEC,
   speciesTaxonomy: SPECIES_TAXONOMY,
@@ -454,28 +469,28 @@ export function build(ctx = {}) {
   const { part: add, eyeSet, eyeClear, eyeBox } = createEyeSculptor(builder);
 
   // 1. Torso: Deep Athletic Chest & Thick Winter Shoulder Ruff
-  add('torso', 'root', [0, 45, 6], [-15, 30, -18], [15, 62, 28], ({ loft }) => {
-    loft(BODY_PROFILE, -10, 20, shadeWolfBody);
+  add('torso', 'root', [0, 45, 6], [-15, 30, -18], [15, 62, 28], ({ point, loft }) => {
+    __w13aLoft(point, BODY_PROFILE, -10, 20, shadeWolfBody);
     torsoToPelvisPlug.draw(loft, FUR_SILVER);
     torsoToNeckPlug.draw(loft, FUR_RUFF);
   });
 
   // 2. Pelvis: Lithe Tucked-Waist Hindquarters
-  add('pelvis', 'torso', [0, 43, -10], [-13, 30, -37], [13, 56, -2], ({ loft }) => {
-    loft(BODY_PROFILE, -34, -10, shadeWolfBody);
+  add('pelvis', 'torso', [0, 43, -10], [-13, 30, -37], [13, 56, -2], ({ point, loft }) => {
+    __w13aLoft(point, BODY_PROFILE, -34, -10, shadeWolfBody);
     pelvisToTorsoPlug.draw(loft, FUR_SILVER);
   });
 
   // 3. Neck: Thick Furred Winter Collar
-  add('neck', 'torso', [0, 47, 20], [-13, 34, 12], [13, 60, 38], ({ loft }) => {
-    loft(BODY_PROFILE, 20, 30, shadeWolfBody);
+  add('neck', 'torso', [0, 47, 20], [-13, 34, 12], [13, 60, 38], ({ point, loft }) => {
+    __w13aLoft(point, BODY_PROFILE, 20, 30, shadeWolfBody);
     neckToTorsoPlug.draw(loft, FUR_RUFF);
     neckToHeadPlug.draw(loft, FUR_RUFF);
   });
 
   // 4. Head: Wedge Wolf Skull, Amber Eyes & Upper Snarling Oral Vault
   add('head', 'neck', [0, 48, 30], [-11, 38, 22], [11, 58, 54], ({ point, loft }) => {
-    loft(BODY_PROFILE, 30, 52, (x, y, z, v, u, depth) => {
+    __w13aLoft(point, BODY_PROFILE, 30, 52, (x, y, z, v, u, depth) => {
       const c = mouth.upper(x, y, z, v, u, depth);
       if (c === null) return null;
       if (c === ORAL_GUM || c === ORAL_TONGUE || c === ORAL_PALATE) {
@@ -500,10 +515,10 @@ export function build(ctx = {}) {
   });
 
   // 5. Jaw: Articulated Fanged Lower Wolf Jaw
-  add('jaw', 'head', [0, 44, 35], [-8, 38, 30], [8, 48, 52], ({ point, rod, loft }) => {
+  add('jaw', 'head', [0, 44, 35], [-8, 38, 30], [8, 48, 52], ({ point, loft }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-2.374, 44, 35, 3], [2.374, 44, 35, 3]], mouth.meta.gum);
-    loft(BODY_PROFILE, 34, 51, (x, y, z, v, u, depth) => {
+    __w13aSweep(point, [[-2.374, 44, 35, 3], [2.374, 44, 35, 3]], mouth.meta.gum);
+    __w13aLoft(point, BODY_PROFILE, 34, 51, (x, y, z, v, u, depth) => {
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c === null) return null;
       if (c === ORAL_GUM || c === ORAL_TONGUE || c === ORAL_PALATE || c === mouth.meta.throat) {
@@ -561,13 +576,13 @@ export function build(ctx = {}) {
   }
 
   // 7. Two-Segment Lush Bushy Winter Tail (`tail_1 -> tail_2`)
-  add('tail_1', 'pelvis', [0, 42, -34], [-7, 29, -56], [7, 48, -28], ({ loft }) => {
-    loft(BODY_PROFILE, -54, -34, shadeWolfTail);
+  add('tail_1', 'pelvis', [0, 42, -34], [-7, 29, -56], [7, 48, -28], ({ point, loft }) => {
+    __w13aLoft(point, BODY_PROFILE, -54, -34, shadeWolfTail);
     tail1Plug.draw(loft, FUR_SADDLE);
   });
 
-  add('tail_2', 'tail_1', [0, 34, -54], [-7, 24, -75], [7, 41, -48], ({ loft }) => {
-    loft(BODY_PROFILE, -74, -54, shadeWolfTail);
+  add('tail_2', 'tail_1', [0, 34, -54], [-7, 24, -75], [7, 41, -48], ({ point, loft }) => {
+    __w13aLoft(point, BODY_PROFILE, -74, -54, shadeWolfTail);
     tail2Plug.draw(loft, FUR_SADDLE);
   });
 

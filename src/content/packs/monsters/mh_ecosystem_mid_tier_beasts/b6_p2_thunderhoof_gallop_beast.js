@@ -34,7 +34,9 @@ import {
   axialProfile,
   sculptor,
   loftSocketPlug,
+  loftAnatomical,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { coatFlowRelief } from '../../../../core/creature_motion/AnatomicalSections.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
@@ -272,7 +274,6 @@ export const THUNDERHOOF_MOTION_PROFILE = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   anatomicalPreset: 'ungulate',
-  bendSign: 1,
 
   archetype: 'quadruped',
   idle: 'guard',
@@ -565,7 +566,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
     const zHi = Math.max(to + 4, plug?.to ?? to);
     const [cyFrom, rxFrom, ryFrom] = BEAST_SECTIONS(from);
     const [cyTo, rxTo, ryTo] = BEAST_SECTIONS(to);
-    const rxMax = Math.ceil(Math.max(rxFrom, rxTo)) + (isTail ? 6 : 4);
+    const THUNDER_RELIEF = (x, y, z) => coatFlowRelief(x, y, z, 0.48, 0.15, 61) + 0.30;
+    const rxMax = Math.ceil(Math.max(rxFrom, rxTo)) + (isTail ? 6 : 6);
     const yLo = evenLo(Math.floor(Math.min(cyFrom - ryFrom, cyTo - ryTo)) - 4);
     const yHi = Math.ceil(Math.max(cyFrom + ryFrom, cyTo + ryTo)) + 8;
 
@@ -577,8 +579,9 @@ function _w7b_orig_buildVisual(ctx = {}) {
       [rxMax, yHi, zHi],
       ({ point, loft }) => {
         if (plug) plug.draw(loft, PAL.underCore);
-        loft(BEAST_SECTIONS, from, to, (x, y, z, v, u, depth) =>
-          shadeBeastBody(x, y, z, v, u, depth)
+        loftAnatomical(point, BEAST_SECTIONS, from, to, (x, y, z, v, u, depth) =>
+          shadeBeastBody(x, y, z, v, u, depth),
+          { relief: THUNDER_RELIEF, maxReliefPad: 2.0 }
         );
 
         // Glowing swept electric-blue lightning mane along dorsal torso & neck

@@ -30,11 +30,27 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 crag-lion dorsal-keel sculpting helpers (Wave-13A anti-clone)
+function __cragLionSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r * 1.03, ryTop: r * 1.06, ryBot: r * 0.98, p: 2.32, dorsalKeel: 0.08,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __cragLionLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry * 1.03, ryBot: ry * 0.98,
+      p: 2.32, dorsalKeel: 0.16, ventralKeel: 0.05,
+      flankFlat: 0.23, pearBias: 0.11, croupGroove: 0.09,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.19, 0.24, 19),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -269,7 +285,6 @@ export const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(['hiss_arch_back', 'paw_lick_groom', 'sun_bask', 'tail_swish', 'doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'canid',
-  bendSign: -1,
   eyeSockets: EYE_SOCKETS,
   archetype: 'quadruped',
   idle: 'prowl',
@@ -578,7 +593,7 @@ function sculptorWithHeadMat(r) {
       const [a, b, c] = lo;
       const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
       const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+      const __legacySweep = (nodes, color, mat = 1) => g.sculptTaperedSpine(
         nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
         { color, material: mat, stepsPerSeg: 44 },
       );
@@ -594,7 +609,7 @@ function sculptorWithHeadMat(r) {
           }
         }
       }
-      draw({ point, rod, loft, clear });
+      draw({ point, sweepLegacy: __legacySweep, loft, clear });
     });
   };
 }
@@ -603,7 +618,7 @@ function sculptorWithHeadMat(r) {
 
   // 1. Pelvis: Muscular Canyon Lion Haunches with Dorsal Crag Plates
   add('pelvis', 'root', [0, 29, -15], [-13, 18, -30], [13, 44, -1], ({ point, loft }) => {
-    loft(BODY_PROFILE, -28, -4, shadeCragLion);
+    __cragLionLoft(point, BODY_PROFILE, -28, -4, shadeCragLion);
     pelvisToTorsoPlug.draw(loft, FUR_OCHRE);
     addCragRidgePlate(point, 0, 38, -20, 3, 4, 3);
     addCragRidgePlate(point, 0, 38, -11, 3, 4, 3);
@@ -611,7 +626,7 @@ function sculptorWithHeadMat(r) {
 
   // 2. Torso: Broad Muscular Chest, Dorsal Crag Crest & Rear Crimson Mane Collar
   add('torso', 'pelvis', [0, 30, -4], [-22, 18, -8], [22, 54, 25], ({ point, loft }) => {
-    loft(BODY_PROFILE, -4, 21, shadeCragLion);
+    __cragLionLoft(point, BODY_PROFILE, -4, 21, shadeCragLion);
     torsoToPelvisPlug.draw(loft, FUR_OCHRE);
     torsoToNeckPlug.draw(loft, MANE_CRIMSON);
 
@@ -631,7 +646,7 @@ function sculptorWithHeadMat(r) {
 
   // 3. Neck: Towering Layered Crimson Mane Corona with Embedded Crag Spines
   add('neck', 'torso', [0, 33, 21], [-22, 18, 13], [22, 57, 36], ({ point, loft }) => {
-    loft(BODY_PROFILE, 21, 32, shadeCragLion);
+    __cragLionLoft(point, BODY_PROFILE, 21, 32, shadeCragLion);
     neckToTorsoPlug.draw(loft, MANE_CRIMSON);
     neckToHeadPlug.draw(loft, MANE_CRIMSON);
 
@@ -645,7 +660,7 @@ function sculptorWithHeadMat(r) {
 
   // 4. Head: Regal Crag-Armored Lion Cranium, Amber Eyes, Cheek Mane & Upper Fangs
   add('head', 'neck', [0, 36, 32], [-14, 27, 29], [14, 48, 51], ({ point, loft, clear}) => {
-    loft(BODY_PROFILE, 32, 49, mouth.upper);
+    __cragLionLoft(point, BODY_PROFILE, 32, 49, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, MANE_CRIMSON);
 
@@ -710,10 +725,10 @@ function sculptorWithHeadMat(r) {
   });
 
   // 5. Jaw: Articulated Roaring Lower Mandible with Lower Canines & Chin Beard
-  add('jaw', 'head', [0, 33, 38], [-6, 27, 37], [6, 36, 50], ({ point, rod, loft, clear }) => {
+  add('jaw', 'head', [0, 33, 38], [-6, 27, 37], [6, 36, 50], ({ point, loft, clear }) => {
     // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-1.831, 33.2, 38, 3.75], [1.831, 33.2, 38, 3.75]], mouth.meta.gum);
-    loft(BODY_PROFILE, 38, 49, mouth.lower);
+    __cragLionSweep(point, [[-1.831, 33.2, 38, 3.75], [1.831, 33.2, 38, 3.75]], mouth.meta.gum);
+    __cragLionLoft(point, BODY_PROFILE, 38, 49, mouth.lower);
     mouth.dentition({ point }, false);
     // Strictly interior tongue trough (z=44..46, x=-2..2), enclosed by solid feline chin & lips
     for (let z = 44; z <= 46; z++) {

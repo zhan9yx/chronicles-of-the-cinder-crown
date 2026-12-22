@@ -16,7 +16,27 @@
  */
 
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.22,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.22, dorsalKeel: 0.09, ventralKeel: 0.05,
+      flankFlat: 0.14, pearBias: 0.1, croupGroove: 0.05,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.2, 0.27, 12),
+  });
+}
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -248,7 +268,6 @@ export const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(["pack_howl", "play_bow", "paw_lick_groom", "tail_swish", "doze", "sleep", "flee_panic"]),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'canid',
-  bendSign: -1,
   eyeSockets: EYE_SOCKETS,
 
   archetype: 'quadruped',
@@ -544,10 +563,10 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
 
   // 1. TORSO: Athletic double-coated sheepdog body with thick fluffy snow-white chest mane
   part('torso', 'root', [0, 32, 0], [-14, 19, -26], [14, 46, 21], (draw) => {
-    draw.loft(TORSO_PROFILE, -24, 18, sheepdogCoatShade);
+    __w13aLoft(draw.point, TORSO_PROFILE, -24, 18, sheepdogCoatShade);
 
     // Thick fluffy snowy chest mane ruff cascading over front sternum
-    draw.rod(
+    __w13aSweep(draw.point, 
       [
         [0, 31.0, 12.5, 8.2],
         [0, 29.0, 16.5, 7.4],
@@ -559,7 +578,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
 
   // 2. NECK_0: Thick fluffy mane collar with leather herding collar & brass name tag
   part('neck_0', 'torso', [0, 36, 15], [-10, 28, 12], [10, 52, 26], (draw) => {
-    draw.loft(HEAD_PROFILE, 14, 24, (x, y, z, v) => (
+    __w13aLoft(draw.point, HEAD_PROFILE, 14, 24, (x, y, z, v) => (
       v < 0.28 ? PAL.ruffWhite : sheepdogCoatShade(x, y, z, v)
     ));
 
@@ -582,8 +601,8 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
   // 3. HEAD: Sculpted sheepdog cranium & muzzle with damp black nose, warm eyes & oralSculpt
   part('head', 'neck_0', [0, 48, 24], [-9, 41, 16], [9, 57, 45], (draw) => {
     plugHead.draw(draw.loft, PAL.coatBlueGrey);
-    draw.rod([[0, 48, 24, 5.8], [0, 45, 18, 5.2]], PAL.coatBlueGrey);
-    draw.loft(HEAD_PROFILE, 24, 42, (x, y, z, v, u, depth) => {
+    __w13aSweep(draw.point, [[0, 48, 24, 5.8], [0, 45, 18, 5.2]], PAL.coatBlueGrey);
+    __w13aLoft(draw.point, HEAD_PROFILE, 24, 42, (x, y, z, v, u, depth) => {
       if (z >= 35 && z <= 38 && Math.abs(x) <= 2) {
         const yRoof = Math.abs(x) <= 1 ? 47 : 45;
         if (y < yRoof) return null;
@@ -630,7 +649,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
 
   // 4. JAW: Articulated lower canine jaw carved by oralSculpt
   part('jaw', 'head', [0, 45, 32], [-5, 41, 30], [5, 47, 42], (draw) => {
-    draw.loft(HEAD_PROFILE, 31, 41, (x, y, z, v, u, depth) => {
+    __w13aLoft(draw.point, HEAD_PROFILE, 31, 41, (x, y, z, v, u, depth) => {
       if (z >= 35 && z <= 38 && Math.abs(x) <= 2) {
         const yTop = Math.abs(x) === 2 ? 45 : 43;
         if (y > yTop) return null;
@@ -661,7 +680,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
     const tag = s < 0 ? 'L' : 'R';
     part(`ear_${tag}`, 'head', [s * 5.0, 53.5, 26.5], [s < 0 ? -12 : 2, 49, 23], [s < 0 ? -2 : 12, 63, 33], (draw) => {
       // Erect triangular base rising upward, then alert tip folding forward-outward
-      draw.rod(
+      __w13aSweep(draw.point, 
         [
           [s * 5.0, 53.5, 26.5, 2.5],
           [s * 6.4, 58.2, 26.8, 2.4],
@@ -671,7 +690,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
         (x, y, z) => (z > 28 ? PAL.coatDark : PAL.coatSlate),
       );
       // Soft rosy inner ear lining
-      draw.rod(
+      __w13aSweep(draw.point, 
         [
           [s * 5.4, 55.2, 28.0, 1.1],
           [s * 6.6, 58.0, 28.6, 1.0],
@@ -683,7 +702,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
 
   // 6. PLUMED FEATHERED LONG TAIL (3 joints: tail_0..tail_2)
   part('tail_0', 'torso', [0, 31, -23], [-6, 22, -33], [6, 36, -21], (draw) => {
-    draw.rod(
+    __w13aSweep(draw.point, 
       [
         [0, 31.0, -23.0, 3.8],
         [0, 27.6, -29.5, 3.6],
@@ -693,7 +712,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
   });
 
   part('tail_1', 'tail_0', [0, 27.6, -29.5], [-6, 18, -41], [6, 32, -28], (draw) => {
-    draw.rod(
+    __w13aSweep(draw.point, 
       [
         [0, 27.6, -29.5, 3.6],
         [0, 24.4, -37.5, 3.8],
@@ -703,7 +722,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
   });
 
   part('tail_2', 'tail_1', [0, 24.4, -37.5], [-5, 19, -49], [5, 32, -36], (draw) => {
-    draw.rod(
+    __w13aSweep(draw.point, 
       [
         [0, 24.4, -37.5, 3.5],
         [0, 25.0, -43.0, 3.0],
@@ -723,7 +742,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
       const kneeZ = front ? lz - 1.2 : lz - 3.2;
 
       part(`leg_${tag}_upper`, 'torso', [Math.round(lx), 26, Math.round(lz)], [Math.floor(lx - 5), 13, Math.floor(lz - 7)], [Math.ceil(lx + 5), 34, Math.ceil(lz + 6)], (draw) => {
-        draw.rod(
+        __w13aSweep(draw.point, 
           [
             [lx - s * 2.2, 28.5, lz, front ? 4.2 : 5.0],
             [lx, 28.0, lz, front ? 4.0 : 4.8],
@@ -735,7 +754,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
       });
 
       part(`leg_${tag}_lower`, `leg_${tag}_upper`, [Math.round(lx), 15, Math.round(kneeZ)], [Math.floor(lx - 4), 3, Math.floor(lz - 6)], [Math.ceil(lx + 4), 18, Math.ceil(lz + 5)], (draw) => {
-        draw.rod(
+        __w13aSweep(draw.point, 
           [
             [lx, 15.2, kneeZ, 2.6],
             [lx, 9.2, (kneeZ + lz) * 0.5, 2.3],
@@ -831,7 +850,7 @@ export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
     usesSmoothPrimitives: false,
     declaredPrimitives: 68,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'fluffy_coat', 'leather_collar']),
+    sharedMaterialKeys: Object.freeze(['fluffy_coat', 'fluffy_coat', 'leather_collar']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

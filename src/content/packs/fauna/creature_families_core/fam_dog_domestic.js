@@ -19,7 +19,27 @@ import {
 import { TameablePetArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.17,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.17, dorsalKeel: 0.08, ventralKeel: 0.07,
+      flankFlat: 0.19, pearBias: 0.07, croupGroove: 0.04,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.14, 0.27, 18),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -218,7 +238,6 @@ export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'digitigrade',
-  bendSign: -1,
   attackStyle: 'canid_lunge_bite',
   intelligenceTier,
   eyeProfile,
@@ -295,7 +314,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
     };
     const point = (x, y, z, color, matKey) => setMat(x, y, z, color, matKey);
     const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-    const rod = (pts, colorOrFn, matKey) => {
+    const __legacySweep = (pts, colorOrFn, matKey) => {
       const col = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
       for (let i = 0; i < pts.length - 1; i++) {
         const [x0, y0, z0, r0] = pts[i];
@@ -350,7 +369,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
         }
       }
     };
-    drawFn({ point, rod, loft , clear });
+    drawFn({ point, sweepLegacy: __legacySweep, loft , clear });
   });
 }
 
@@ -520,12 +539,12 @@ function sculptCanineLimb(part, s, side, front, look) {
     hip,
     [xLo, 17, zCenter - 11],
     [xHi, 44, zCenter + 11],
-    ({ rod, point }) => {
-      rod([[...hip, front ? 4.5 : 5.2], [...knee, 3.8]], furSable);
-      rod([[s * 9, hip[1] - 3, hip[2] + (front ? 2 : -2), 4.0], [...knee, 3.2]], furRusset);
+    ({ point }) => {
+      __w13aSweep(point, [[...hip, front ? 4.5 : 5.2], [...knee, 3.8]], furSable);
+      __w13aSweep(point, [[s * 9, hip[1] - 3, hip[2] + (front ? 2 : -2), 4.0], [...knee, 3.2]], furRusset);
       if (!front && thickRuff) {
         // Feathered autumn woodland hind-breeches along rear thigh
-        rod(
+        __w13aSweep(point, 
           [
             [s * 8, 35, -18, 3.4],
             [s * 10, 29, -20, 2.8],
@@ -546,9 +565,9 @@ function sculptCanineLimb(part, s, side, front, look) {
     knee,
     [xLo, 3, zCenter - 10],
     [xHi, 28, zCenter + 10],
-    ({ rod }) => {
-      rod([[...knee, 3.6], [...hock, 2.9], [...ankle, 3.1]], furSable);
-      rod([[...hock, 2.7], [...ankle, 3.0]], furBibWhite);
+    ({ point, rod }) => {
+      __w13aSweep(point, [[...knee, 3.6], [...hock, 2.9], [...ankle, 3.1]], furSable);
+      __w13aSweep(point, [[...hock, 2.7], [...ankle, 3.0]], furBibWhite);
     }
   );
 
@@ -558,10 +577,10 @@ function sculptCanineLimb(part, s, side, front, look) {
     ankle,
     [xLo, 0, ankle[2] - 6],
     [xHi, 11, ankle[2] + 9],
-    ({ rod, point }) => {
+    ({ point }) => {
       const cx = s * 9;
       const cz = ankle[2];
-      rod([[cx, 6, cz, 3.1], [cx, 3, cz + 2, 3.3]], furBibWhite);
+      __w13aSweep(point, [[cx, 6, cz, 3.1], [cx, 3, cz + 2, 3.3]], furBibWhite);
       // Flat grounded metacarpal/metatarsal cushion and 4 digital toe pads at exact y = 0
       for (let dz = -2; dz <= 5; dz += 1) {
         const halfW = dz <= 0 ? 2 : dz <= 4 ? 3 : 2;
@@ -639,49 +658,49 @@ export function buildDomesticHoundVisual(ctx = {}) {
       [0, Math.round(HOUND_SECTIONS(pivot)[0]), pivot],
       [-xBound, yLo, zLo],
       [xBound, yHi, zHi],
-      ({ loft, rod, point }) => {
+      ({ loft, point }) => {
         plug?.draw(loft, (x, y, z, v) => (v < -0.45 ? furCream(x, y, z) : furRusset(x, y, z)));
         if (parent !== 'root') {
           const [cy, w, h] = HOUND_SECTIONS(pivot);
           const dir = isTail ? 1 : -1;
           const [pCy] = HOUND_SECTIONS(pivot + dir * 4);
           const hubR = Math.max(3.1, Math.min(w, h) - 0.6);
-          rod([[0, cy, pivot, hubR], [0, pCy, pivot + dir * 4, Math.max(2.6, hubR - 0.8)]], furRusset);
+          __w13aSweep(point, [[0, cy, pivot, hubR], [0, pCy, pivot + dir * 4, Math.max(2.6, hubR - 0.8)]], furRusset);
         }
-        loft(HOUND_SECTIONS, from, to, coat);
+        __w13aLoft(point, HOUND_SECTIONS, from, to, coat);
 
         // Distal ball-cup bolster on tail segments so LOD1 downsampled child sockets stay seated
         if (name === 'pelvis') {
           const [tCy] = HOUND_SECTIONS(-23);
-          rod([[0, tCy, -22, 5.0], [0, tCy, -23, 4.8]], furSaddle);
+          __w13aSweep(point, [[0, tCy, -22, 5.0], [0, tCy, -23, 4.8]], furSaddle);
         } else if (name === 'tail_0') {
           const [tCy] = HOUND_SECTIONS(-32);
-          rod([[0, tCy, -31, 4.6], [0, tCy, -32, 4.5]], furSable);
+          __w13aSweep(point, [[0, tCy, -31, 4.6], [0, tCy, -32, 4.5]], furSable);
         } else if (name === 'tail_1') {
           const [tCy] = HOUND_SECTIONS(-41);
-          rod([[0, tCy, -40, 3.9], [0, tCy, -41, 3.8]], furSable);
+          __w13aSweep(point, [[0, tCy, -40, 3.9], [0, tCy, -41, 3.8]], furSable);
         }
 
         // Limb attachment muscle bolsters inside pelvis and torso (kept strictly clear of axial joint planes)
         if (name === 'torso') {
           for (const s of [-1, 1]) {
-            rod([[s * 8, 36, 15, 4.4], [s * 7, 38, 12, 3.8]], furSable);
+            __w13aSweep(point, [[s * 8, 36, 15, 4.4], [s * 7, 38, 12, 3.8]], furSable);
           }
           if (hasThickRuff) {
             // Autumn oak woodland shoulder cape and chest apron bib (z = 8..15, clear of z = 21 neck joint)
-            rod([[0, 29, 15, 4.2], [0, 27, 12, 3.8], [0, 29, 8, 3.2]], furBibWhite);
+            __w13aSweep(point, [[0, 29, 15, 4.2], [0, 27, 12, 3.8], [0, 29, 8, 3.2]], furBibWhite);
             for (const s of [-1, 1]) {
-              rod([[s * 9, 39, 15, 3.1], [s * 11, 35, 12, 3.0], [s * 10, 32, 9, 2.4]], furRusset);
-              rod([[s * 5, 29, 15, 2.8], [s * 6, 27, 12, 2.3]], furCream);
+              __w13aSweep(point, [[s * 9, 39, 15, 3.1], [s * 11, 35, 12, 3.0], [s * 10, 32, 9, 2.4]], furRusset);
+              __w13aSweep(point, [[s * 5, 29, 15, 2.8], [s * 6, 27, 12, 2.3]], furCream);
             }
           }
         }
 
         if (name === 'pelvis') {
           for (const s of [-1, 1]) {
-            rod([[s * 7, 37, -15, 4.8], [s * 6, 39, -18, 4.0]], furSable);
+            __w13aSweep(point, [[s * 7, 37, -15, 4.8], [s * 6, 39, -18, 4.0]], furSable);
             if (hasThickRuff) {
-              rod([[s * 8, 39, -15, 3.2], [s * 9, 34, -18, 2.7]], furRusset);
+              __w13aSweep(point, [[s * 8, 39, -15, 3.2], [s * 9, 34, -18, 2.7]], furRusset);
             }
           }
         }
@@ -689,10 +708,10 @@ export function buildDomesticHoundVisual(ctx = {}) {
         if (name === 'neck_0' && hasThickRuff) {
           // Double-layered sculpted woodland neck ruff collar and throat mane (z = 25..28, clear of z = 21 & 31)
           for (const s of [-1, 1]) {
-            rod([[s * 8, 45, 28, 2.8], [s * 10, 42, 26, 3.0]], furSable);
-            rod([[s * 6, 40, 28, 2.6], [s * 8, 38, 26, 2.8]], furCream);
+            __w13aSweep(point, [[s * 8, 45, 28, 2.8], [s * 10, 42, 26, 3.0]], furSable);
+            __w13aSweep(point, [[s * 6, 40, 28, 2.6], [s * 8, 38, 26, 2.8]], furCream);
           }
-          rod([[0, 39, 28, 3.2], [0, 36, 26, 3.4]], furBibWhite);
+          __w13aSweep(point, [[0, 39, 28, 3.2], [0, 36, 26, 3.4]], furBibWhite);
         }
 
         // Shepherd feathered ventral tail plume (kept off joint boundary z = from / to)
@@ -727,13 +746,13 @@ export function buildDomesticHoundVisual(ctx = {}) {
     [0, Math.round(HOUND_SECTIONS(31)[0]), 31],
     [-14, 38, Math.min(27, headPlug.from)],
     [14, 62, 57],
-    ({ loft, rod, point, clear }) => {
+    ({ loft, point, clear }) => {
       headPlug.draw(loft, furRusset);
-      rod([[0, 48, 31, 7.6], [0, 47, 28, 6.6]], furRusset);
+      __w13aSweep(point, [[0, 48, 31, 7.6], [0, 47, 28, 6.6]], furRusset);
       for (const s of [-1, 1]) {
-        rod([[s * 7, 48, 33, 3.8], [s * 8, 48, 36, 3.6]], furSable);
+        __w13aSweep(point, [[s * 7, 48, 33, 3.8], [s * 8, 48, 36, 3.6]], furSable);
       }
-      loft(HOUND_SECTIONS, 31, 55, mouth.upper);
+      __w13aLoft(point, HOUND_SECTIONS, 31, 55, mouth.upper);
       mouth.dentition({ point }, true);
 
       // Wet black canine rhinarium (nose pad) above lip aperture (y >= 50) with nostrils
@@ -769,19 +788,19 @@ export function buildDomesticHoundVisual(ctx = {}) {
             point(s * 7, dy, dz, col, 'eye_cornea');
           }
         }
-        rod([[s * 4, 54, 41, 2.2], [s * 6, 54, 44, 1.8]], furCream, 'eyelid_skin');
+        __w13aSweep(point, [[s * 4, 54, 41, 2.2], [s * 6, 54, 44, 1.8]], furCream, 'eyelid_skin');
         for (let dz = 43; dz <= 44; dz += 1) {
           point(s * 6, 51, dz, furCream(s * 6, 51, dz), 'eyelid_skin');
           point(s * 7, 51, dz, furCream(s * 7, 51, dz), 'eyelid_skin');
         }
 
         if (isFolded) {
-          rod([[s * 8, 53, 36, 3.6], [s * 9, 52, 36, 3.2]], furRusset);
+          __w13aSweep(point, [[s * 8, 53, 36, 3.6], [s * 9, 52, 36, 3.2]], furRusset);
           // Pendulous tracking-hound upper flews along outer muzzle (|x| >= 5, clear of oral probe)
-          rod([[s * 6, 48, 43, 2.4], [s * 5, 47, 49, 2.2]], furSable);
+          __w13aSweep(point, [[s * 6, 48, 43, 2.4], [s * 5, 47, 49, 2.2]], furSable);
           strand({ set: (x, y, z, c) => point(x, y, z, c), ellipsoid: () => {} }, [[s * 2, 56, 40], [s * 5, 55, 41]], furRusset);
         } else {
-          rod([[s * 7, 56, 35, 3.5], [s * 7, 55, 35, 3.2]], furSaddle);
+          __w13aSweep(point, [[s * 7, 56, 35, 3.5], [s * 7, 55, 35, 3.2]], furSaddle);
         }
       }
     }
@@ -794,15 +813,15 @@ export function buildDomesticHoundVisual(ctx = {}) {
     hinge,
     [-11, 40, 31],
     [11, 52, 56],
-    ({ loft, rod, point }) => {
+    ({ loft, point }) => {
       // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-4.721, 48, 35, 4], [4.721, 48, 35, 4]], mouth.meta.gum);
+      __w13aSweep(point, [[-4.721, 48, 35, 4], [4.721, 48, 35, 4]], mouth.meta.gum);
       const mandible = (z) => {
         const [cy, w, h] = HOUND_SECTIONS(z);
         return [cy - 2.0, w * 0.96, h + 1.8];
       };
       // Carve deep central canine panting-tongue basin (y <= 44 in rear trough) vs raised lateral gums/teeth (y = 48..49)
-      loft(mandible, 38, 55, (x, y, z, v, u, depth) => {
+      __w13aLoft(point, mandible, 38, 55, (x, y, z, v, u, depth) => {
         const c = mouth.lower(x, y, z, v, u, depth);
         if (c == null) return null;
         if (z >= 42 && z <= 47 && Math.abs(x) <= 1) {
@@ -834,8 +853,8 @@ export function buildDomesticHoundVisual(ctx = {}) {
         earPivot,
         [s < 0 ? -16 : 4, 38, 30],
         [s < 0 ? -4 : 16, 58, 43],
-        ({ rod, point }) => {
-          rod(
+        ({ point }) => {
+          __w13aSweep(point, 
             [
               [s * 8, 53, 36, 3.5],
               [s * 11, 51, 37, 3.3],
@@ -844,7 +863,7 @@ export function buildDomesticHoundVisual(ctx = {}) {
             ],
             furRusset
           );
-          rod(
+          __w13aSweep(point, 
             [
               [s * 10, 50, 35, 2.5],
               [s * 12, 45, 35, 2.8],
@@ -867,8 +886,8 @@ export function buildDomesticHoundVisual(ctx = {}) {
         earPivot,
         [s < 0 ? -13 : 3, 52, 30],
         [s < 0 ? -3 : 13, 64, 40],
-        ({ rod, point }) => {
-          rod(
+        ({ point }) => {
+          __w13aSweep(point, 
             [
               [s * 7, 56, 35, 3.4],
               [s * 8, 60, 35, 2.4],

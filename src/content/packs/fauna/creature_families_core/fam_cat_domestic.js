@@ -20,7 +20,27 @@ import {
 import { TameablePetArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.1,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.1, dorsalKeel: 0.07, ventralKeel: 0.08,
+      flankFlat: 0.21, pearBias: 0.06, croupGroove: 0.04,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.11, 0.27, 25),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -211,7 +231,6 @@ const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'digitigrade',
-  bendSign: -1,
   attackStyle: 'feline_pounce_rake',
   intelligenceTier: 'Low',
   eyeProfile: Object.freeze({
@@ -487,12 +506,12 @@ function sculptFelineLimb(part, s, side, front, look) {
     hip,
     [xLo, 11, zCenter - 9],
     [xHi, 31, zCenter + 9],
-    ({ rod, point }) => {
-      rod([[...hip, front ? 3.8 : 4.4], [...knee, 3.1]], primaryFur);
-      rod([[s * 7, hip[1] - 2, hip[2] + (front ? 1 : -2), 3.2], [...knee, 2.7]], accentFur);
+    ({ point }) => {
+      __w13aSweep(point, [[...hip, front ? 3.8 : 4.4], [...knee, 3.1]], primaryFur);
+      __w13aSweep(point, [[s * 7, hip[1] - 2, hip[2] + (front ? 1 : -2), 3.2], [...knee, 2.7]], accentFur);
       if (!front && isTufted) {
         // Feathered harbor-longhair hind breeches along rear thigh
-        rod(
+        __w13aSweep(point, 
           [
             [s * 7, 23, -16, 2.9],
             [s * 9, 18, -17, 2.4],
@@ -513,9 +532,9 @@ function sculptFelineLimb(part, s, side, front, look) {
     knee,
     [xLo, 2, zCenter - 9],
     [xHi, 19, zCenter + 9],
-    ({ rod }) => {
-      rod([[...knee, 3.0], [...hock, 2.5], [...ankle, 2.7]], primaryFur);
-      rod([[...hock, 2.4], [...ankle, 2.7]], furMittenWhite);
+    ({ point, rod }) => {
+      __w13aSweep(point, [[...knee, 3.0], [...hock, 2.5], [...ankle, 2.7]], primaryFur);
+      __w13aSweep(point, [[...hock, 2.4], [...ankle, 2.7]], furMittenWhite);
     }
   );
 
@@ -525,10 +544,10 @@ function sculptFelineLimb(part, s, side, front, look) {
     ankle,
     [xLo, 0, ankle[2] - 5],
     [xHi, 9, ankle[2] + 7],
-    ({ rod, point }) => {
+    ({ point }) => {
       const cx = s * 7;
       const cz = ankle[2];
-      rod([[cx, 5, cz, 2.7], [cx, 2, cz + 1, 2.8]], furMittenWhite);
+      __w13aSweep(point, [[cx, 5, cz, 2.7], [cx, 2, cz + 1, 2.8]], furMittenWhite);
       // Soft rounded feline mitten cushion and pink toe-bean pads grounded on exact y = 0
       for (let dz = -2; dz <= 4; dz += 1) {
         const halfW = dz <= -1 || dz === 4 ? 2 : 3;
@@ -564,7 +583,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
     const [a, b, c] = lo;
     const point = (x, y, z, color, matKey = 1) => g.set(x - a, y - b, z - c, color, matKey);
     const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-    const rod = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
+    const __legacySweep = (nodes, color, matKey = 1) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
       { color, matKey, stepsPerSeg: 44 }
     );
@@ -580,7 +599,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, rod, loft, clear });
+    draw({ point, sweepLegacy: __legacySweep, loft, clear });
   });
 }
 
@@ -639,59 +658,59 @@ export function buildDomesticCatVisual(ctx = {}) {
       [0, Math.round(CAT_SECTIONS(pivot)[0]), pivot],
       [-xBound, yLo, zLo],
       [xBound, yHi, zHi],
-      ({ loft, rod, point }) => {
+      ({ loft, point }) => {
         plug?.draw(loft, (x, y, z, v) => (v < -0.4 ? furCream(x, y, z) : coreFur(x, y, z)));
         if (parent !== 'root') {
           const [cy, w, h] = CAT_SECTIONS(pivot);
           const dir = isTail ? 1 : -1;
           const [pCy] = CAT_SECTIONS(pivot + dir * 4);
           const hubR = Math.max(3.2, Math.min(w, h) - 0.5);
-          rod([[0, cy, pivot, hubR], [0, pCy, pivot + dir * 4, Math.max(2.8, hubR - 0.6)]], coreFur);
+          __w13aSweep(point, [[0, cy, pivot, hubR], [0, pCy, pivot + dir * 4, Math.max(2.8, hubR - 0.6)]], coreFur);
         }
-        loft(CAT_SECTIONS, from, to, coat);
+        __w13aLoft(point, CAT_SECTIONS, from, to, coat);
 
         // Distal ball-cup bolsters on axial joints so LOD1 downsampled child sockets stay seated
         if (name === 'pelvis') {
           const [tCy] = CAT_SECTIONS(-19);
-          rod([[0, tCy, -18, 4.6], [0, tCy, -19, 4.5]], coreFur);
+          __w13aSweep(point, [[0, tCy, -18, 4.6], [0, tCy, -19, 4.5]], coreFur);
         } else if (name === 'tail_0') {
           const [tCy] = CAT_SECTIONS(-27);
-          rod([[0, tCy, -26, 4.4], [0, tCy, -27, 4.3]], coreFur);
+          __w13aSweep(point, [[0, tCy, -26, 4.4], [0, tCy, -27, 4.3]], coreFur);
         } else if (name === 'tail_1') {
           const [tCy] = CAT_SECTIONS(-35);
-          rod([[0, tCy, -34, 4.2], [0, tCy, -35, 4.1]], coreFur);
+          __w13aSweep(point, [[0, tCy, -34, 4.2], [0, tCy, -35, 4.1]], coreFur);
         } else if (name === 'neck_0') {
           const [nCy] = CAT_SECTIONS(17);
           const [hCy] = CAT_SECTIONS(18);
-          rod([[0, nCy, 16, 6.8], [0, hCy, 18, 6.9]], coreFur);
+          __w13aSweep(point, [[0, nCy, 16, 6.8], [0, hCy, 18, 6.9]], coreFur);
         }
 
         // Limb attachment shoulder & haunch muscle bolsters strictly clear of axial joint planes
         if (name === 'torso') {
           for (const s of [-1, 1]) {
-            rod([[s * 6, 24, 7, 3.6], [s * 5, 26, 4, 3.2]], coreFur);
+            __w13aSweep(point, [[s * 6, 24, 7, 3.6], [s * 5, 26, 4, 3.2]], coreFur);
           }
           if (isTufted) {
             // Harbor longhair fluffy fore-chest bib apron (z = 4..8, clear of z = 11 neck joint)
-            rod([[0, 19, 8, 3.4], [0, 18, 5, 3.0]], furMittenWhite);
+            __w13aSweep(point, [[0, 19, 8, 3.4], [0, 18, 5, 3.0]], furMittenWhite);
             for (const s of [-1, 1]) {
-              rod([[s * 4, 20, 8, 2.4], [s * 5, 19, 5, 2.1]], furCream);
+              __w13aSweep(point, [[s * 4, 20, 8, 2.4], [s * 5, 19, 5, 2.1]], furCream);
             }
           }
         }
 
         if (name === 'pelvis') {
           for (const s of [-1, 1]) {
-            rod([[s * 6, 25, -13, 4.0], [s * 5, 27, -15, 3.5]], coreFur);
+            __w13aSweep(point, [[s * 6, 25, -13, 4.0], [s * 5, 27, -15, 3.5]], coreFur);
           }
         }
 
         if (name === 'neck_0' && isTufted) {
           // Luxuriant sculpted longhair chest ruff bib on neck_0 (z = 13..15, clear of z = 11 & 18)
-          rod([[0, 24, 15, 3.4], [0, 22, 13, 3.6]], furMittenWhite);
+          __w13aSweep(point, [[0, 24, 15, 3.4], [0, 22, 13, 3.6]], furMittenWhite);
           for (const s of [-1, 1]) {
-            rod([[s * 6, 28, 15, 2.6], [s * 8, 26, 14, 2.8]], furCream);
-            rod([[s * 5, 24, 15, 2.5], [s * 6, 22, 13, 2.6]], furMittenWhite);
+            __w13aSweep(point, [[s * 6, 28, 15, 2.6], [s * 8, 26, 14, 2.8]], furCream);
+            __w13aSweep(point, [[s * 5, 24, 15, 2.5], [s * 6, 22, 13, 2.6]], furMittenWhite);
           }
         }
 
@@ -734,14 +753,14 @@ export function buildDomesticCatVisual(ctx = {}) {
     [0, Math.round(CAT_SECTIONS(18)[0]), 18],
     [-15, 24, Math.min(11, headPlug.from)],
     [15, 46, 42],
-    ({ loft, rod, point, clear }) => {
+    ({ loft, point, clear }) => {
       headPlug.draw(loft, coreFur);
-      rod([[0, 32, 18, 6.8], [0, 29, 13, 6.0]], coreFur);
+      __w13aSweep(point, [[0, 32, 18, 6.8], [0, 29, 13, 6.0]], coreFur);
       // Lateral cheek bolsters kept strictly forward of z = 18 neck socket while enveloping jaw condyle
       for (const s of [-1, 1]) {
-        rod([[s * 6, 31, 21, 3.4], [s * 7, 31, 24, 3.6]], coreFur);
+        __w13aSweep(point, [[s * 6, 31, 21, 3.4], [s * 7, 31, 24, 3.6]], coreFur);
       }
-      loft(CAT_SECTIONS, 18, 40, (x, y, z, v, u, depth) => {
+      __w13aLoft(point, CAT_SECTIONS, 18, 40, (x, y, z, v, u, depth) => {
         const col = mouth.upper(x, y, z, v, u, depth);
         if (col == null) return null;
         if (col === mouth.meta.throat || col === mouth.meta.palate || col === mouth.meta.gum) {
@@ -776,7 +795,7 @@ export function buildDomesticCatVisual(ctx = {}) {
 
       for (const s of [-1, 1]) {
         // Plump feline whisker pads on outer muzzle (|x| >= 3, y >= 33 so mouth aperture stays open)
-        rod([[s * 3, 34, 37, 1.8], [s * 5, 34, 35, 2.0]], furMittenWhite);
+        __w13aSweep(point, [[s * 3, 34, 37, 1.8], [s * 5, 34, 35, 2.0]], furMittenWhite);
         point(s * 5, 34, 37, furCream(s * 5, 34, 37));
         point(s * 6, 33, 35, furCream(s * 6, 33, 35));
 
@@ -810,11 +829,11 @@ export function buildDomesticCatVisual(ctx = {}) {
         }
 
         // Ear root cushion on upper cranium
-        rod([[s * 6, 41, 25, 2.8], [s * 7, 40, 25, 2.5]], isTufted ? furSlate : furCalicoDark);
+        __w13aSweep(point, [[s * 6, 41, 25, 2.8], [s * 7, 40, 25, 2.5]], isTufted ? furSlate : furCalicoDark);
 
         if (isTufted) {
           // Flared fluffy harbor-longhair cheek whisker-ruffs framing face (z = 25..31)
-          rod(
+          __w13aSweep(point, 
             [
               [s * 9, 34, 28, 2.8],
               [s * 12, 32, 27, 2.4],
@@ -822,7 +841,7 @@ export function buildDomesticCatVisual(ctx = {}) {
             ],
             furCream
           );
-          rod(
+          __w13aSweep(point, 
             [
               [s * 9, 31, 29, 2.3],
               [s * 11, 29, 28, 1.8],
@@ -841,15 +860,15 @@ export function buildDomesticCatVisual(ctx = {}) {
     hinge,
     [-10, 24, 18],
     [10, 36, 41],
-    ({ loft, rod, point }) => {
+    ({ loft, point }) => {
       // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-2.961, 31, 22, 3], [2.961, 31, 22, 3]], coreFur);
+      __w13aSweep(point, [[-2.961, 31, 22, 3], [2.961, 31, 22, 3]], coreFur);
       const mandible = (z) => {
         const [cy, w, h] = CAT_SECTIONS(z);
         return [cy - 1.8, w * 0.94, h + 1.6];
       };
       // Sculpt central feline barbed-tongue basin (y <= 28 in rear trough) wrapped in clean fur walls
-      loft(mandible, 25, 40, (x, y, z, v, u, depth) => {
+      __w13aLoft(point, mandible, 25, 40, (x, y, z, v, u, depth) => {
         const c = mouth.lower(x, y, z, v, u, depth);
         if (c == null) return null;
         if (z >= 29 && z <= 33 && Math.abs(x) <= 1) {
@@ -886,9 +905,9 @@ export function buildDomesticCatVisual(ctx = {}) {
       earPivot,
       [s < 0 ? -14 : 2, 38, 20],
       [s < 0 ? -2 : 14, isTufted ? 53 : 48, 30],
-      ({ rod, point }) => {
+      ({ point }) => {
         // Upright triangular feline pinna flaring gracefully outward to |x| = 11 (~0.184m span)
-        rod(
+        __w13aSweep(point, 
           [
             [s * 6, 41, 25, 2.9],
             [s * 9, 44, 25, 2.2],
@@ -905,7 +924,7 @@ export function buildDomesticCatVisual(ctx = {}) {
         }
         if (isTufted) {
           // Tall lynx-style plumed ear tufts extending from ear tips + inner ear furnishings
-          rod(
+          __w13aSweep(point, 
             [
               [s * 10, 46, 26, 1.4],
               [s * 11, 50, 25, 1.1],

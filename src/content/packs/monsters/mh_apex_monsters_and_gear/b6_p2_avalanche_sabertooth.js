@@ -30,11 +30,27 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.26,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.26, dorsalKeel: 0.13, ventralKeel: 0.09,
+      flankFlat: 0.25, pearBias: 0.08, croupGroove: 0.07,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.16, 0.27, 23),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -253,7 +269,6 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.18,
   recovery: 0.54,
   anatomicalPreset: 'canid',
-  bendSign: 1,
   eyeProfile: EYE_PROFILE,
   intelligenceTier: INTELLIGENCE_TIER,
   attackStyle: ATTACK_STYLE,
@@ -548,7 +563,7 @@ function _w7b_orig_build(ctx = {}) {
 
   // 1. Pelvis: Powerful Snow-Leopard Haunches with Glacier Ice Spines
   add('pelvis', 'root', [0, 29, -15], [-13, 18, -30], [13, 47, -1], ({ point, loft }) => {
-    loft(BODY_PROFILE, -28, -4, shadeAvalancheSabertooth);
+    __w13aLoft(point, BODY_PROFILE, -28, -4, shadeAvalancheSabertooth);
     pelvisToTorsoPlug.draw(loft, FUR_SILVER);
     addGlacierIceCrystal(point, 0, 38, -10, 0, 7, -4, 1.9);
     addGlacierIceCrystal(point, 0, 37, -19, 0, 6, -4, 1.6);
@@ -556,7 +571,7 @@ function _w7b_orig_build(ctx = {}) {
 
   // 2. Torso: Massive Broad Sabertooth Chest, Heavy Frost Mane & Glacier Dorsal Crystals
   add('torso', 'pelvis', [0, 30, -4], [-22, 18, -8], [22, 57, 25], ({ point, loft }) => {
-    loft(BODY_PROFILE, -4, 21, shadeAvalancheSabertooth);
+    __w13aLoft(point, BODY_PROFILE, -4, 21, shadeAvalancheSabertooth);
     torsoToPelvisPlug.draw(loft, FUR_SILVER);
     torsoToNeckPlug.draw(loft, MANE_FROST);
 
@@ -574,7 +589,7 @@ function _w7b_orig_build(ctx = {}) {
 
   // 3. Neck: Heavy Winter Shoulder Mane & Twin Crown Ice Crystals
   add('neck', 'torso', [0, 33, 21], [-22, 18, 13], [22, 57, 36], ({ point, loft }) => {
-    loft(BODY_PROFILE, 21, 32, shadeAvalancheSabertooth);
+    __w13aLoft(point, BODY_PROFILE, 21, 32, shadeAvalancheSabertooth);
     neckToTorsoPlug.draw(loft, MANE_FROST);
     neckToHeadPlug.draw(loft, MANE_FROST);
 
@@ -594,7 +609,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     const point = (x, y, z, color, mat = 1) => {
       if (color != null) g.set(x - a, y - b, z - c, color, mat);
     };
-    const rod = (nodes, color, mat = 1) => {
+    const __legacySweep = (nodes, color, mat = 1) => {
       g.sculptTaperedSpine(
         nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
         { color, material: mat, stepsPerSeg: 44 },
@@ -621,13 +636,13 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         }
       }
     };
-    draw({ point, rod, loft, clear });
+    draw({ point, sweepLegacy: __legacySweep, loft, clear });
   });
 }
 
   // 4. Head: Broad Apex Sabertooth Cranium, Iconic Mega-Long Saber Fangs & Option B Glacier Eyes
   sculptBoneWithMat(builder, 'head', 'neck', [0, 36, 32], [-14, 19, 29], [14, 49, 52], ({ point, loft, clear }) => {
-    loft(BODY_PROFILE, 32, 49, mouth.upper);
+    __w13aLoft(point, BODY_PROFILE, 32, 49, mouth.upper);
     // Internal throat bulkhead (z=36..38) & vaulted palate roof strictly inside sabertooth muzzle (z=40..44)
     for (let z = 36; z <= 38; z += 1) {
       for (let x = -2; x <= 2; x += 1) {
@@ -681,7 +696,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
 
   // 5. Jaw: Deeply Articulated Wide-Gaping Lower Mandible + internal tongue trough
   sculptBoneWithMat(builder, 'jaw', 'head', [0, 33, 38], [-6, 27, 37], [6, 35, 49], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 38, 48, mouth.lower);
+    __w13aLoft(point, BODY_PROFILE, 38, 48, mouth.lower);
     // Contoured internal tongue trough strictly inside lower mandible (z=40..44, x=-2..2)
     for (let z = 40; z <= 44; z += 1) {
       for (let x = -2; x <= 2; x += 1) {

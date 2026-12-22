@@ -1,6 +1,26 @@
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.2,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.2, dorsalKeel: 0.08, ventralKeel: 0.06,
+      flankFlat: 0.15, pearBias: 0.09, croupGroove: 0.04,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.18, 0.27, 15),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import {
@@ -192,7 +212,6 @@ const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
 const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'canid',
-  bendSign: 1,
   attackStyle: 'canid_lunge_bite',
   intelligenceTier: 'Medium',
   eyeProfile: EYE_PROFILE,
@@ -404,27 +423,27 @@ function _w8aOrig_buildVisual(ctx = {}) {
 
   // 1. Pelvis (shaggy black-and-sable hindquarters with feathered breeches)
   const pelvisPlug = loftSocketPlug(profile, -1, 1, 0.22, 2);
-  part('pelvis', 'root', [0, 31, -14], [-11, 20, -26], [11, 43, pelvisPlug.to + 2], ({ loft }) => {
-    loft(profile, -24, -1, dogBodySkin);
+  part('pelvis', 'root', [0, 31, -14], [-11, 20, -26], [11, 43, pelvisPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, -24, -1, dogBodySkin);
     pelvisPlug.draw(loft, pal.coatCharcoal);
   });
 
   // 2. Torso (shaggy black saddle, sable trim & thick fluffy white chest ruff)
   const torsoBackPlug = loftSocketPlug(profile, -2, -1, 0.22, 2);
   const torsoFrontPlug = loftSocketPlug(profile, 18, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 31, 2], [-12, 20, torsoBackPlug.from - 2], [12, 45, torsoFrontPlug.to + 2], ({ rod, loft }) => {
-    loft(profile, -2, 18, dogBodySkin);
+  part('torso', 'pelvis', [0, 31, 2], [-12, 20, torsoBackPlug.from - 2], [12, 45, torsoFrontPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, -2, 18, dogBodySkin);
     torsoBackPlug.draw(loft, pal.coatCharcoal);
     torsoFrontPlug.draw(loft, pal.coatCharcoal);
     // Thick ruffled fluffy white sheepdog chest mane
-    rod([[0, 32, 15, 7.2], [0, 30, 20, 6.4], [0, 27, 17, 5.2]], pal.coatWhite);
+    __w13aSweep(point, [[0, 32, 15, 7.2], [0, 30, 20, 6.4], [0, 27, 17, 5.2]], pal.coatWhite);
   });
 
   // 3. Neck (shaggy white-and-black ruff + red woven ranch collar with brass tag)
   const neckBackPlug = loftSocketPlug(profile, 18, -1, 0.22, 2);
   const neckFrontPlug = loftSocketPlug(profile, 30, 1, 0.20, 2);
   part('neck', 'torso', [0, 35, 18], [-9, 25, neckBackPlug.from - 2], [9, 51, neckFrontPlug.to + 2], ({ point, loft }) => {
-    loft(profile, 18, 30, dogBodySkin);
+    __w13aLoft(point, profile, 18, 30, dogBodySkin);
     neckBackPlug.draw(loft, pal.coatCharcoal);
     neckFrontPlug.draw(loft, pal.coatCharcoal);
     // Red woven ranch collar encircling neck
@@ -446,7 +465,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       const point = (x, y, z, col, mat) => {
         if (col != null) g.set(x - a, y - b, z - c, col, mat);
       };
-      const rod = (nodes, color, steps = 40) => {
+      const __legacySweep = (nodes, color, steps = 40) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })),
           { color: typeof color === 'function' ? (lx, ly, lz) => color(lx + a, ly + b, lz + c) : color, stepsPerSeg: steps },
@@ -464,8 +483,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
           }
         }
       };
-      const ops = { point, rod, loft };
-      loft(profile, 30, 44, (x, y, z, ny, nx, depth) => {
+      const ops = { point, loft };
+      __w13aLoft(point, profile, 30, 44, (x, y, z, ny, nx, depth) => {
         const c = mouth.upper(x, y, z, ny, nx, depth);
         if (c == null) return null;
         if ((Math.abs(x) >= 3 || z >= 40) && (c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex)) {
@@ -499,7 +518,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       }
       mouth.dentition(ops, true);
       for (const side of [-1, 1]) {
-        rod([
+        __w13aSweep(point, [
           [side * 4.5, 48.5, 31.0, 1.9],
           [side * 7.2, 51.0, 32.0, 1.8],
           [side * 8.4, 46.5, 33.5, 1.6],
@@ -558,7 +577,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           }
         }
       };
-      loft(profile, jawHinge[2], 44, (x, y, z, ny, nx, depth) => {
+      __w13aLoft(point, profile, jawHinge[2], 44, (x, y, z, ny, nx, depth) => {
         const col = mouth.lower(x, y, z, ny, nx, depth);
         if (col == null) return null;
         if ((Math.abs(x) >= 3 || z >= 39) && (col === pal.oralGumHex || col === pal.oralPalateHex || col === pal.oralTongueHex)) {
@@ -583,17 +602,17 @@ function _w8aOrig_buildVisual(ctx = {}) {
   }
 
   // 6. Bushy Wagging 3-Segment Sheepdog Tail (tail_0 -> tail_1 -> tail_2)
-  part('tail_0', 'pelvis', [0, 32, -23], [-5, 25, -34], [5, 36, -21], ({ rod }) => {
-    rod([[0, 32, -23, 2.8], [0, 30, -32, 3.0]], pal.coatBlack);
+  part('tail_0', 'pelvis', [0, 32, -23], [-5, 25, -34], [5, 36, -21], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 32, -23, 2.8], [0, 30, -32, 3.0]], pal.coatBlack);
   });
 
-  part('tail_1', 'tail_0', [0, 30, -32], [-5, 24, -43], [5, 36, -30], ({ rod }) => {
-    rod([[0, 30, -32, 3.0], [0, 31, -41, 3.1]], pal.coatSable);
+  part('tail_1', 'tail_0', [0, 30, -32], [-5, 24, -43], [5, 36, -30], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 30, -32, 3.0], [0, 31, -41, 3.1]], pal.coatSable);
   });
 
-  part('tail_2', 'tail_1', [0, 31, -41], [-5, 27, -52], [5, 40, -39], ({ rod }) => {
+  part('tail_2', 'tail_1', [0, 31, -41], [-5, 27, -52], [5, 40, -39], ({ point, rod }) => {
     // Classic bright white-tipped shepherd brush tail
-    rod([[0, 31, -41, 3.0], [0, 36, -49, 2.2]], pal.coatWhite);
+    __w13aSweep(point, [[0, 31, -41, 3.0], [0, 36, -49, 2.2]], pal.coatWhite);
   });
 
   // 7. Four Sturdy 3-Segment Canid Legs (white socks & padded paws flush at y = 0 on LOD0 & LOD1)
@@ -616,10 +635,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
       leg.hip,
       [hx - 5, ky - 4, Math.min(hz, kz) - 5],
       [hx + 5, hy + 5, Math.max(hz, kz) + 5],
-      ({ rod }) => {
-        rod([[hx, hy, hz, 3.6], [kx, ky, kz, 2.6]], pal.coatBlack);
+      ({ point, rod }) => {
+        __w13aSweep(point, [[hx, hy, hz, 3.6], [kx, ky, kz, 2.6]], pal.coatBlack);
         // Warm sable leg feathering
-        rod([[hx, hy - 3, hz - 1.5, 2.4], [kx, ky, kz - 1.2, 2.0]], pal.coatSable);
+        __w13aSweep(point, [[hx, hy - 3, hz - 1.5, 2.4], [kx, ky, kz - 1.2, 2.0]], pal.coatSable);
       },
     );
 
@@ -629,8 +648,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
       leg.knee,
       [kx - 4, ay - 3, Math.min(kz, az) - 4],
       [kx + 4, ky + 3, Math.max(kz, az) + 4],
-      ({ rod }) => {
-        rod([[kx, ky, kz, 2.5], [ax, ay, az, 2.1]], pal.coatWhite);
+      ({ point, rod }) => {
+        __w13aSweep(point, [[kx, ky, kz, 2.5], [ax, ay, az, 2.1]], pal.coatWhite);
       },
     );
 
@@ -640,8 +659,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
       leg.ankle,
       [ax - 4, 0, Math.min(az, leg.footZ) - 4],
       [ax + 4, ay + 3, Math.max(az, leg.footZ) + 4],
-      ({ point, rod }) => {
-        rod([[ax, ay, az, 2.1], [ax, 3, leg.footZ, 2.4]], pal.coatWhite);
+      ({ point}) => {
+        __w13aSweep(point, [[ax, ay, az, 2.1], [ax, 3, leg.footZ, 2.4]], pal.coatWhite);
         // Sturdy padded sheepdog paw strictly flush at y = 0 and y = 1 (survives LOD1 step=2 at lo[1]=0)
         box(point, ax - 3, 0, leg.footZ - 2, ax + 3, 2, leg.footZ + 3, pal.coatWhite);
         box(point, ax - 2, 0, leg.footZ - 1, ax + 2, 1, leg.footZ + 2, pal.pawPad);

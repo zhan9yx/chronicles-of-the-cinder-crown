@@ -29,7 +29,9 @@ import {
   axialProfile,
   sculptor,
   loftSocketPlug,
+  loftAnatomical,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { coatFlowRelief } from '../../../../core/creature_motion/AnatomicalSections.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -242,7 +244,6 @@ export const MOTION_PROFILE = Object.freeze({
   strike: 0.13,
   recovery: 0.38,
   anatomicalPreset: 'canid',
-  bendSign: 1,
   eyeProfile: EYE_PROFILE,
   intelligenceTier: INTELLIGENCE_TIER,
   attackStyle: ATTACK_STYLE,
@@ -452,27 +453,34 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const plugNeck = loftSocketPlug(CAT_PROFILE, 13, -1, 0.34, 2);
   const plugHead = loftSocketPlug(CAT_PROFILE, 21, -1, 0.36, 2);
 
+  const TABBY_RELIEF = (x, y, z) => coatFlowRelief(x, y, z, 0.42, 0.16, 41) + 0.25;
+  const TABBY_LANDMARKS = [
+    { mirror: true, x: 5.0, y: 27.0, z: -14, rx: 4.2, ry: 5.0, rz: 7.0, weight: 0.68 },
+    { mirror: false, x: 0, y: 31.2, z: -10, rx: 2.8, ry: 2.0, rz: 7.5, weight: 0.34 },
+    { mirror: true, x: 5.2, y: 27.0, z: 8, rx: 4.2, ry: 5.0, rz: 6.5, weight: 0.64 },
+    { mirror: false, x: 0, y: 31.5, z: 9, rx: 3.0, ry: 2.2, rz: 6.5, weight: 0.38 },
+  ];
   // 1. PELVIS: Supple mackerel-striped feline hindquarters
-  part('pelvis', 'root', [0, 25, -13], [-10, 17, -24], [10, 35, -2], ({ loft }) => {
-    loft(CAT_PROFILE, -22, -4, (x, y, z, v) => shadeTabbyCoat(x, y, z, v));
+  part('pelvis', 'root', [0, 25, -13], [-11, 16, -24], [11, 36, -2], ({ point }) => {
+    loftAnatomical(point, CAT_PROFILE, -22, -4, (x, y, z, v) => shadeTabbyCoat(x, y, z, v), { relief: TABBY_RELIEF, landmarks: TABBY_LANDMARKS, maxReliefPad: 2.0 });
   });
 
   // 2. TORSO: Lithe striped tabby ribcage & cozy cream chest bib
-  part('torso', 'pelvis', [0, 25, -4], [-10, 17, -8], [10, 36, 16], ({ loft }) => {
+  part('torso', 'pelvis', [0, 25, -4], [-11, 16, -8], [11, 37, 16], ({ point, loft }) => {
     plugTorso.draw(loft, (x, y, z) => shadeTabbyCoat(x, y, z, 0));
-    loft(CAT_PROFILE, -4, 13, (x, y, z, v) => {
+    loftAnatomical(point, CAT_PROFILE, -4, 13, (x, y, z, v) => {
       if (z >= 8 && v < -0.1) return PAL.cream;
       return shadeTabbyCoat(x, y, z, v);
-    });
+    }, { relief: TABBY_RELIEF, landmarks: TABBY_LANDMARKS, maxReliefPad: 2.0 });
   });
 
   // 3. NECK_0: Slender tabby neck + crimson ribbon collar & polished brass bell
   partMat('neck_0', 'torso', [0, 29, 13], [-9, 21, 9], [9, 41, 24], ({ point, loft }) => {
     plugNeck.draw(loft, (x, y, z) => shadeTabbyCoat(x, y, z, 0));
-    loft(CAT_PROFILE, 13, 21, (x, y, z, v) => {
+    loftAnatomical(point, CAT_PROFILE, 13, 21, (x, y, z, v) => {
       if (z >= 15 && z <= 18) return z === 16 ? PAL.collarRed : PAL.collarDark;
       return shadeTabbyCoat(x, y, z, v);
-    });
+    }, { relief: TABBY_RELIEF, maxReliefPad: 1.5 });
 
     // Raised red ribbon cord collar around neck
     const [cy, rx, ry] = CAT_PROFILE(17);

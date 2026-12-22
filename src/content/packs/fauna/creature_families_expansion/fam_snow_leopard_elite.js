@@ -9,7 +9,7 @@
  * Creature V3.2 Craft Highlights:
  * - Majestic alpine apex-predator quadruped silhouette (`axialProfile`, `sculptor`,
  *   `loftSocketPlug`): muscular winter-furred torso with authentic smoky-grey & charcoal
- *   rosette rings (`matte_voxel`), lush silver-frost neck mane, shoulder-to-spine rime
+ *   rosette rings (`fur_coat`), lush silver-frost neck mane, shoulder-to-spine rime
  *   crystal ridges (`translucent_crystal`), forged antique-bronze collar & glowing frost
  *   brow/collar sigils (`metallic_forged` + `emissive_rune`), iconic ultra-plush long
  *   banded balance tail (`tail_0..2`), and broad snowshoe feline paws with unsheathed claws
@@ -27,11 +27,27 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.19,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.19, dorsalKeel: 0.1, ventralKeel: 0.08,
+      flankFlat: 0.24, pearBias: 0.07, croupGroove: 0.05,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => { const r = shade(x, y, z, vN, uN, info.depthBottom); return Array.isArray(r) ? { color: r[0], mat: r[1] } : r; }, {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.16, 0.27, 26),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -313,7 +329,6 @@ export const EMERGENT_PRIMITIVES = Object.freeze(['doze', 'sleep', 'prowl', 'gro
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'canid',
-  bendSign: 1,
   attackStyle: 'feline_pounce_rake',
   intelligenceTier: INTELLIGENCE_TIER,
   eyeProfile: EYE_PROFILE,
@@ -470,7 +485,7 @@ function createMaterialPart(rigHandle) {
       const clear = (x, y, z) => {
         g.clear(x - a, y - b, z - c);
       };
-      const rod = (nodes, color, mat = 1) => {
+      const __legacySweep = (nodes, color, mat = 1) => {
         const fn = typeof color === 'function'
           ? (lx, ly, lz) => evalCol(color, lx + a, ly + b, lz + c)
           : null;
@@ -498,7 +513,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, clear, rod, loft });
+      draw({ point, clear, sweepLegacy: __legacySweep, loft });
     });
   };
 }
@@ -644,7 +659,7 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
 
   // 1. PELVIS: Powerful alpine hindquarters with rosette fur & dorsal frost crest
   partMat('pelvis', 'root', [0, 32, -14], [-13, 21, -24], [13, 44, -2], ({ point, loft }) => {
-    loft(BODY_PROFILE, -22, -4, (x, y, z, v) => [shadeLeopardFur(x, y, z, v), 1]);
+    __w13aLoft(point, BODY_PROFILE, -22, -4, (x, y, z, v) => [shadeLeopardFur(x, y, z, v), 1]);
     // Frost-rime dorsal crest tufts along lower back
     if (isRimeCrest) {
       drawFrostNeedle(point, 0, 40, -14, 0, 0.85, -0.5, 4, 1.3);
@@ -655,7 +670,7 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
   // 2. TORSO: Broad muscular chest, silver-frost shoulder mane, rime-crystal dorsal needles,
   //    and antique-bronze shoulder harness strap
   partMat('torso', 'pelvis', [0, 33, -4], [-15, 22, -6], [15, 51, 24], ({ point, loft }) => {
-    loft(BODY_PROFILE, -4, 22, (x, y, z, v) => [shadeLeopardFur(x, y, z, v), 1]);
+    __w13aLoft(point, BODY_PROFILE, -4, 22, (x, y, z, v) => [shadeLeopardFur(x, y, z, v), 1]);
 
     // Thick layered silver-frost shoulder mane ruff (`z = 10..22`)
     for (let z = 10; z <= 22; z++) {
@@ -694,8 +709,8 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 3. NECK_0: Lush silver-frost mane ruff & forged antique-bronze collar torc (`metallic_forged`)
-  partMat('neck_0', 'torso', [0, 36, 20], [-11, 28, 16], [11, 48, 30], ({ point, rod }) => {
-    rod(
+  partMat('neck_0', 'torso', [0, 36, 20], [-11, 28, 16], [11, 48, 30], ({ point}) => {
+    __w13aSweep(point, 
       [
         [0, 36, 20, 7.6],
         [0, 40, 24, 6.8],
@@ -717,7 +732,7 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
   partMat('head', 'neck_0', [0, 43, 26], [-11, 36, 19], [11, 56, 45], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeLeopardFur(x, y, z, 0));
 
-    loft(HEAD_PROFILE, 20, 43, (x, y, z, v) => {
+    __w13aLoft(point, HEAD_PROFILE, 20, 43, (x, y, z, v) => {
       if (z >= 34 && Math.abs(x) <= 2) {
         const vaultY = Math.abs(x) === 0 ? 42 : (Math.abs(x) === 1 ? 41 : 39);
         if (y < vaultY) return null;
@@ -805,8 +820,8 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
   });
 
   // 7. ICONIC ULTRA-PLUSH LONG BANDED BALANCE TAIL (`tail_0`, `tail_1`, `tail_2`)
-  partMat('tail_0', 'pelvis', [0, 33, -21], [-6, 20, -39], [6, 37, -19], ({ rod }) => {
-    rod(
+  partMat('tail_0', 'pelvis', [0, 33, -21], [-6, 20, -39], [6, 37, -19], ({ point, rod }) => {
+    __w13aSweep(point, 
       [
         [0, 33, -21, 4.4],
         [0, 28, -29, 4.2],
@@ -819,8 +834,8 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  partMat('tail_1', 'tail_0', [0, 23, -37], [-6, 12, -55], [6, 27, -35], ({ rod }) => {
-    rod(
+  partMat('tail_1', 'tail_0', [0, 23, -37], [-6, 12, -55], [6, 27, -35], ({ point, rod }) => {
+    __w13aSweep(point, 
       [
         [0, 23, -37, 4.0],
         [0, 18, -45, 3.8],
@@ -833,8 +848,8 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
     );
   });
 
-  partMat('tail_2', 'tail_1', [0, 16, -53], [-6, 12, -71], [6, 28, -51], ({ point, rod }) => {
-    rod(
+  partMat('tail_2', 'tail_1', [0, 16, -53], [-6, 12, -71], [6, 28, -51], ({ point}) => {
+    __w13aSweep(point, 
       [
         [0, 16, -53, 3.6],
         [0, 19, -61, 3.5],
@@ -865,8 +880,8 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
       [leg.hipX, leg.hipY, leg.hipZ],
       [leg.hipX - 6, 13, Math.min(leg.hipZ, leg.kneeZ) - 6],
       [leg.hipX + 6, 32, Math.max(leg.hipZ, leg.kneeZ) + 6],
-      ({ rod }) => {
-        rod(
+      ({ point, rod }) => {
+        __w13aSweep(point, 
           [
             [leg.hipX, leg.hipY, leg.hipZ, 4.8],
             [leg.hipX, 21, (leg.hipZ + leg.kneeZ) * 0.5, 4.1],
@@ -883,8 +898,8 @@ function buildSnowLeopardEliteRig(id = ASSET_ID, ctx = {}) {
       [leg.hipX, 15, leg.kneeZ],
       [leg.hipX - 5, 3, Math.min(leg.kneeZ, leg.pawZ) - 5],
       [leg.hipX + 5, 17, Math.max(leg.kneeZ, leg.pawZ) + 5],
-      ({ point, rod }) => {
-        rod(
+      ({ point}) => {
+        __w13aSweep(point, 
           [
             [leg.hipX, 15, leg.kneeZ, 3.4],
             [leg.hipX, 9, (leg.kneeZ + leg.pawZ) * 0.5, 3.1],

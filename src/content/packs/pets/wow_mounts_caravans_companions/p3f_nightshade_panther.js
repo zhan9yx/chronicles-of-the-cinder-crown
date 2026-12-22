@@ -4,7 +4,8 @@ import {
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { coatFlowRelief } from '../../../../core/creature_motion/AnatomicalSections.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { commitJoint, jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
@@ -528,8 +529,16 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   // 1. Pelvis (muscular feline haunches & rear scout-saddle crupper strap)
   const pelvisPlug = loftSocketPlug(profile, 0, 1, 0.22, 2);
-  part('pelvis', 'root', [0, 37, -16], [-12, 26, -30], [12, 50, pelvisPlug.to + 2], ({ point, loft }) => {
-    loft(profile, -28, 0, pantherSkin);
+  const PANTHER_RELIEF = (x, y, z) => coatFlowRelief(x, y, z, 0.48, 0.14, 31);
+  const PANTHER_LANDMARKS = [
+    { mirror: true, x: 7.2, y: 40.0, z: -16, rx: 5.5, ry: 6.5, rz: 9.0, weight: 0.85 },
+    { mirror: false, x: 0, y: 46.5, z: -12, rx: 3.5, ry: 2.5, rz: 10.0, weight: 0.42 },
+    { mirror: true, x: 7.6, y: 40.0, z: 12, rx: 5.8, ry: 6.8, rz: 8.5, weight: 0.90 },
+    { mirror: false, x: 0, y: 47.0, z: 14, rx: 3.8, ry: 2.8, rz: 8.5, weight: 0.50 },
+    { mirror: false, x: 0, y: 31.5, z: 14, rx: 5.0, ry: 4.0, rz: 7.0, weight: 0.55 },
+  ];
+  part('pelvis', 'root', [0, 37, -16], [-13, 25, -30], [13, 51, pelvisPlug.to + 2], ({ point, loft }) => {
+    loftAnatomical(point, profile, -28, 0, pantherSkin, { relief: PANTHER_RELIEF, landmarks: PANTHER_LANDMARKS, maxReliefPad: 2.0 });
     pelvisPlug.draw(loft, pal.peltObsidian);
     // Supple leather crupper strap with silver buckle over croup
     box(point, -2, 46, -21, 2, 48, -4, pal.leather);
@@ -539,8 +548,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 2. Torso (lithe barrel, lightweight leather scout saddle, silver-trimmed chest harness)
   const torsoBackPlug = loftSocketPlug(profile, -1, -1, 0.22, 2);
   const torsoFrontPlug = loftSocketPlug(profile, 20, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 37, 0], [-13, 25, torsoBackPlug.from - 2], [13, 53, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
-    loft(profile, -1, 20, pantherSkin);
+  part('torso', 'pelvis', [0, 37, 0], [-14, 24, torsoBackPlug.from - 2], [14, 54, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
+    loftAnatomical(point, profile, -1, 20, pantherSkin, { relief: PANTHER_RELIEF, landmarks: PANTHER_LANDMARKS, maxReliefPad: 2.0 });
     torsoBackPlug.draw(loft, pal.peltObsidian);
     torsoFrontPlug.draw(loft, pal.peltObsidian);
     // Lightweight soft-leather scout saddle & silver-trimmed low cantle/pommel
@@ -563,8 +572,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 3. Neck (sleek feline neck + silver-trimmed scout collar)
   const neckBackPlug = loftSocketPlug(profile, 20, -1, 0.22, 2);
   const neckFrontPlug = loftSocketPlug(profile, 34, 1, 0.22, 2);
-  part('neck', 'torso', [0, 40, 20], [-10, 31, neckBackPlug.from - 2], [10, 55, neckFrontPlug.to + 2], ({ point, loft }) => {
-    loft(profile, 20, 34, pantherSkin);
+  part('neck', 'torso', [0, 40, 20], [-11, 30, neckBackPlug.from - 2], [11, 56, neckFrontPlug.to + 2], ({ point, loft }) => {
+    loftAnatomical(point, profile, 20, 34, pantherSkin, { relief: PANTHER_RELIEF, maxReliefPad: 1.5 });
     neckBackPlug.draw(loft, pal.peltObsidian);
     neckFrontPlug.draw(loft, pal.peltObsidian);
     // Sleek leather & silver scout collar
@@ -676,20 +685,20 @@ function _w7b_orig_buildVisual(ctx = {}) {
   });
 
   // 6. Long S-Curved 4-Segment Balancing Panther Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
-  part('tail_0', 'pelvis', [0, 38, -27], [-5, 29, -39], [5, 42, -24], ({ rod }) => {
-    rod([[0, 38, -27, 2.5], [0, 33, -36, 2.2]], pal.peltObsidian);
+  part('tail_0', 'pelvis', [0, 38, -27], [-5, 29, -39], [5, 42, -24], ({ point }) => {
+    sweepTransportTube(point, [{ x: 0, y: 38, z: -27, rx: 2.8, ryTop: 2.7, ryBot: 2.5 }, { x: 0, y: 35.5, z: -31.5, rx: 2.5, ryTop: 2.5, ryBot: 2.3 }, { x: 0, y: 33, z: -36, rx: 2.4, ryTop: 2.3, ryBot: 2.1 }], pal.peltObsidian, { relief: PANTHER_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
   });
 
-  part('tail_1', 'tail_0', [0, 33, -36], [-5, 21, -49], [5, 36, -34], ({ rod }) => {
-    rod([[0, 33, -36, 2.2], [0, 24, -46, 2.0]], pal.peltDusk);
+  part('tail_1', 'tail_0', [0, 33, -36], [-5, 21, -49], [5, 36, -34], ({ point }) => {
+    sweepTransportTube(point, [{ x: 0, y: 33, z: -36, rx: 2.4, ryTop: 2.3, ryBot: 2.1 }, { x: 0, y: 28.5, z: -41, rx: 2.2, ryTop: 2.2, ryBot: 2.0 }, { x: 0, y: 24, z: -46, rx: 2.1, ryTop: 2.1, ryBot: 1.9 }], pal.peltDusk, { relief: PANTHER_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
   });
 
-  part('tail_2', 'tail_1', [0, 24, -46], [-5, 19, -59], [5, 28, -44], ({ rod }) => {
-    rod([[0, 24, -46, 2.0], [0, 22, -56, 1.8]], pal.peltObsidian);
+  part('tail_2', 'tail_1', [0, 24, -46], [-5, 19, -59], [5, 28, -44], ({ point }) => {
+    sweepTransportTube(point, [{ x: 0, y: 24, z: -46, rx: 2.1, ryTop: 2.1, ryBot: 1.9 }, { x: 0, y: 23, z: -51, rx: 2.0, ryTop: 2.0, ryBot: 1.8 }, { x: 0, y: 22, z: -56, rx: 1.9, ryTop: 1.9, ryBot: 1.7 }], pal.peltObsidian, { relief: PANTHER_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
   });
 
-  part('tail_3', 'tail_2', [0, 22, -56], [-5, 20, -68], [5, 30, -54], ({ rod }) => {
-    rod([[0, 22, -56, 1.8], [0, 27, -65, 1.5]], pal.rosetteViolet);
+  part('tail_3', 'tail_2', [0, 22, -56], [-5, 20, -68], [5, 30, -54], ({ point }) => {
+    sweepTransportTube(point, [{ x: 0, y: 22, z: -56, rx: 1.9, ryTop: 1.9, ryBot: 1.7 }, { x: 0, y: 24.5, z: -60.5, rx: 1.8, ryTop: 1.8, ryBot: 1.6 }, { x: 0, y: 27, z: -65, rx: 1.6, ryTop: 1.6, ryBot: 1.4 }], pal.rosetteViolet, { relief: PANTHER_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
   });
 
   // 7. Four Articulated 3-Segment Digitigrade Feline Legs (paws strictly flush at y = 0 on LOD0 & LOD1)

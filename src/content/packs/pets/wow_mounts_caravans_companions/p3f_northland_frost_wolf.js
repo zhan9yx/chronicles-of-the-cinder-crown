@@ -25,11 +25,27 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.15,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.15, dorsalKeel: 0.12, ventralKeel: 0.08,
+      flankFlat: 0.2, pearBias: 0.07, croupGroove: 0.06,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.16, 0.27, 13),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -223,7 +239,7 @@ function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
       if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
       else g.set(x - a, y - b, z - c, 0);
     };
-    const rod = (nodes, color) => g.sculptTaperedSpine(
+    const __legacySweep = (nodes, color) => g.sculptTaperedSpine(
       nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
       { color, stepsPerSeg: 44 },
     );
@@ -239,7 +255,7 @@ function sculptMatBone(rigObj, name, parent, pivot, lo, hi, draw) {
         }
       }
     }
-    draw({ point, clear, rod, loft, g });
+    draw({ point, clear, sweepLegacy: __legacySweep, loft, g });
   });
 }
 
@@ -419,7 +435,7 @@ function createMaterialPart(rigHandle) {
           g.clear(ix, iy, iz);
         }
       };
-      const rod = (nodes, color, mat = 1) => {
+      const __legacySweep = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
           { color, material: mat, stepsPerSeg: 44 }
@@ -439,7 +455,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, clear, rod, loft });
+      draw({ point, clear, sweepLegacy: __legacySweep, loft });
     });
   };
 }
@@ -490,14 +506,14 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const plugHead = loftSocketPlug(WOLF_PROFILE, 28, -1, 0.38, 2);
 
   // 1. PELVIS: Muscular silver-grey wolf hindquarters & haunches
-  part('pelvis', 'root', [0, 32, -16], [-12, 23, -29], [12, 44, -4], ({ loft }) => {
-    loft(WOLF_PROFILE, -27, -6, (x, y, z, v) => shadeWolfCoat(x, y, z, v));
+  part('pelvis', 'root', [0, 32, -16], [-12, 23, -29], [12, 44, -4], ({ point, loft }) => {
+    __w13aLoft(point, WOLF_PROFILE, -27, -6, (x, y, z, v) => shadeWolfCoat(x, y, z, v));
   });
 
   // 2. TORSO: Deep northern timber-wolf ribcage + fluffy silver-white shoulder ruff
   part('torso', 'pelvis', [0, 33, -6], [-13, 22, -11], [13, 49, 20], ({ point, loft }) => {
     plugTorso.draw(loft, (x, y, z) => shadeWolfCoat(x, y, z, 0));
-    loft(WOLF_PROFILE, -6, 17, (x, y, z, v) => shadeWolfCoat(x, y, z, v));
+    __w13aLoft(point, WOLF_PROFILE, -6, 17, (x, y, z, v) => shadeWolfCoat(x, y, z, v));
     // Layered winter shoulder ruff tufts along front chest & flanks
     for (let z = 11; z <= 18; z++) {
       for (const s of [-1, 1]) {
@@ -514,7 +530,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 3. NECK_0: Thick winter-furred neck + riveted dark-leather camp-guard collar with iron studs
   partMat('neck_0', 'torso', [0, 38, 17], [-11, 27, 11], [11, 53, 31], ({ point, loft }) => {
     plugNeck.draw(loft, (x, y, z) => shadeWolfCoat(x, y, z, 0));
-    loft(WOLF_PROFILE, 17, 28, (x, y, z, v) => {
+    __w13aLoft(point, WOLF_PROFILE, 17, 28, (x, y, z, v) => {
       // Riveted thick leather collar band at z = 20..24
       if (z >= 20 && z <= 24) {
         const edge = z === 20 || z === 24;
@@ -546,7 +562,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 4. HEAD: Sculpted wolf skull, dark snout tip, cheek ruff, oralSculpt upper palate & ice-blue eyes
   partMat('head', 'neck_0', [0, 46, 28], [-11, 37, 22], [11, 55, 49], ({ point, clear, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeWolfCoat(x, y, z, 0));
-    loft(WOLF_PROFILE, 28, 47, (x, y, z, v, u, depth) => {
+    __w13aLoft(point, WOLF_PROFILE, 28, 47, (x, y, z, v, u, depth) => {
       if (z >= 33) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
@@ -600,7 +616,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   // 5. JAW: Articulated lower lupine jaw with fangs & tongue via oralSculpt
   partMat('jaw', 'head', [0, 41, 33], [-7, 36, 32], [7, 44, 47], ({ point, clear, loft }) => {
-    loft(WOLF_PROFILE, 33, 46, (x, y, z, v, u, depth) => {
+    __w13aLoft(point, WOLF_PROFILE, 33, 46, (x, y, z, v, u, depth) => {
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c === null) return null;
       if (c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === PAL.throat || c === mouth.meta.throat) {
@@ -655,8 +671,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
   }
 
   // 8, 9, 10. TAIL_0 -> TAIL_1 -> TAIL_2: Thick bushy winter wolf brush tail with white tip
-  part('tail_0', 'pelvis', [0, 34, -26], [-6, 25, -39], [6, 40, -24], ({ rod }) => {
-    rod(
+  part('tail_0', 'pelvis', [0, 34, -26], [-6, 25, -39], [6, 40, -24], ({ point, rod }) => {
+    __w13aSweep(point, 
       [
         [0, 34, -26, 3.6],
         [0, 33, -31, 4.4],
@@ -666,8 +682,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
     );
   });
 
-  part('tail_1', 'tail_0', [0, 31, -37], [-6, 20, -58], [6, 37, -35], ({ rod }) => {
-    rod(
+  part('tail_1', 'tail_0', [0, 31, -37], [-6, 20, -58], [6, 37, -35], ({ point, rod }) => {
+    __w13aSweep(point, 
       [
         [0, 31, -37, 4.6],
         [0, 29, -43, 4.8],
@@ -691,8 +707,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
   for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
     const uLo = [sx - 5, 14, Math.min(hipZ, kneeZ) - 5];
     const uHi = [sx + 5, 35, Math.max(hipZ, kneeZ) + 5];
-    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 30, hipZ], uLo, uHi, ({ rod }) => {
-      rod(
+    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 30, hipZ], uLo, uHi, ({ point, rod }) => {
+      __w13aSweep(point, 
         [
           [sx, 31, hipZ, isRear ? 4.2 : 3.8],
           [sx, 24, Math.round((hipZ + kneeZ) * 0.5), isRear ? 3.4 : 3.0],
@@ -704,8 +720,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
     const lLo = [sx - 4, 3, Math.min(kneeZ, ankleZ) - 4];
     const lHi = [sx + 4, 20, Math.max(kneeZ, ankleZ) + 4];
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 17, kneeZ], lLo, lHi, ({ rod }) => {
-      rod(
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 17, kneeZ], lLo, lHi, ({ point, rod }) => {
+      __w13aSweep(point, 
         [
           [sx, 17, kneeZ, 2.6],
           [sx, 11, Math.round((kneeZ + ankleZ) * 0.5), 2.2],
@@ -717,8 +733,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
     const pLo = [sx - 4, 0, ankleZ - 3];
     const pHi = [sx + 4, 7, ankleZ + 6];
-    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 5, ankleZ], pLo, pHi, ({ point, rod }) => {
-      rod(
+    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 5, ankleZ], pLo, pHi, ({ point}) => {
+      __w13aSweep(point, 
         [
           [sx, 5, ankleZ, 2.0],
           [sx, 2.5, ankleZ + 1.5, 2.2],

@@ -20,7 +20,9 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, loftAnatomical } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { coatFlowRelief } from '../../../../core/creature_motion/AnatomicalSections.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -491,15 +493,21 @@ function _w8aOrig_buildVisual(ctx = {}) {
       rawPart(name, parent, pivot, lo, hi, (ops) => fn(ops, setMat));
     });
 
+  const JADE_RELIEF = (x, y, z) => coatFlowRelief(x, y, z, 0.45, 0.17, 73);
+  const JADE_LANDMARKS = [
+    { mirror: true, x: 6.2, y: 15.5, z: -9, rx: 4.5, ry: 4.8, rz: 6.0, weight: 0.72 },
+    { mirror: true, x: 7.5, y: 16.5, z: 10, rx: 5.0, ry: 5.5, rz: 6.5, weight: 0.85 },
+    { mirror: false, x: 0, y: 20.5, z: 1, rx: 3.5, ry: 2.5, rz: 10.0, weight: 0.48 },
+  ];
   // 1. SPINE_0 (posterior hip/pelvis trunk, parented to root, z = -14..-4)
-  part('spine_0', 'root', [0, 14, -9], [-9, 6, -16], [9, 23, -2], (draw) => {
-    draw.loft(beastProfile, -14, -4, shadeJadeHide);
+  part('spine_0', 'root', [0, 14, -9], [-10, 5, -16], [10, 24, -2], (draw) => {
+    loftAnatomical(draw.point, beastProfile, -14, -4, shadeJadeHide, { relief: JADE_RELIEF, landmarks: JADE_LANDMARKS, maxReliefPad: 2.0 });
   });
 
   // 2. SPINE_1 (mid-torso with emerald dorsal crest, z = -4..6)
-  part('spine_1', 'spine_0', [0, 14, -4], [-10, 6, -10], [10, 24, 8], (draw) => {
+  part('spine_1', 'spine_0', [0, 14, -4], [-11, 5, -10], [11, 25, 8], (draw) => {
     plugS1.draw(draw.loft, PALETTE.jadeDeep);
-    draw.loft(beastProfile, -4, 6, shadeJadeHide);
+    loftAnatomical(draw.point, beastProfile, -4, 6, shadeJadeHide, { relief: JADE_RELIEF, landmarks: JADE_LANDMARKS, maxReliefPad: 2.0 });
     // Low emerald dorsal crest spikes along mid-back
     for (let z = -3; z <= 5; z += 2) {
       draw.point(0, 22, z, PALETTE.tealHighlight);
@@ -508,9 +516,9 @@ function _w8aOrig_buildVisual(ctx = {}) {
   });
 
   // 3. SPINE_2 (broad chest/shoulders with rear spongy yellow water-mane lobes, z = 6..16)
-  part('spine_2', 'spine_1', [0, 15, 6], [-13, 6, 0], [13, 27, 19], (draw) => {
+  part('spine_2', 'spine_1', [0, 15, 6], [-14, 5, 0], [14, 28, 19], (draw) => {
     plugS2.draw(draw.loft, PALETTE.jadeDeep);
-    draw.loft(beastProfile, 6, 16, shadeJadeHide);
+    loftAnatomical(draw.point, beastProfile, 6, 16, shadeJadeHide, { relief: JADE_RELIEF, landmarks: JADE_LANDMARKS, maxReliefPad: 2.0 });
     // Rear shoulder spongy yellow water-retaining lobes wrapping upper back & sides
     for (const s of [-1, 1]) {
       fillEllipsoid(draw, s * 8.2, 16.5, 14.2, 4.2, 5.2, 4.6, shadeSpongeMane);
@@ -520,9 +528,9 @@ function _w8aOrig_buildVisual(ctx = {}) {
   });
 
   // 4. SPINE_3 (neck completely framed by iconic thick pale-yellow spongy water-mane ruff, z = 16..26)
-  part('spine_3', 'spine_2', [0, 16, 16], [-13, 8, 10], [13, 28, 28], (draw) => {
+  part('spine_3', 'spine_2', [0, 16, 16], [-14, 7, 10], [14, 29, 28], (draw) => {
     plugS3.draw(draw.loft, PALETTE.jadeDeep);
-    draw.loft(beastProfile, 16, 26, shadeJadeHide);
+    loftAnatomical(draw.point, beastProfile, 16, 26, shadeJadeHide, { relief: JADE_RELIEF, maxReliefPad: 1.5 });
     // Iconic Royal-Ludroth-style puffy porous yellow sponge collar (7 radial sponge cushions)
     for (let i = 0; i < 7; i++) {
       const ang = -Math.PI * 0.12 + (i / 6) * Math.PI * 1.24; // wraps sides and over top of neck

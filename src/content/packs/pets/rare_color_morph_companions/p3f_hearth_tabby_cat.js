@@ -22,7 +22,27 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.11,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.11, dorsalKeel: 0.06, ventralKeel: 0.07,
+      flankFlat: 0.19, pearBias: 0.06, croupGroove: 0.03,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.12, 0.27, 24),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -221,7 +241,7 @@ function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = 
       if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
       g.clear(ix, iy, iz);
     };
-    const rod = (nodes, color) => {
+    const __legacySweep = (nodes, color) => {
       const colFn = safeRodOffset && typeof color === 'function'
         ? (x, y, z) => color(x + a, y + b, z + c)
         : color;
@@ -242,7 +262,7 @@ function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = 
         }
       }
     }
-    draw({ point, clear, rod, loft, g });
+    draw({ point, clear, sweepLegacy: __legacySweep, loft, g });
   });
 }
 
@@ -530,12 +550,12 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
 
   // 1. TORSO: Lithe cinnamon-gold mackerel tabby body with creamy-white chest & belly
   part('torso', 'root', [0, 19.5, 0], [-10, 11, -23], [10, 29, 20], (draw) => {
-    draw.loft(TORSO_PROFILE, -21, 18, tabbyTorsoShade);
+    __w13aLoft(draw.point, TORSO_PROFILE, -21, 18, tabbyTorsoShade);
   });
 
   // 2. NECK_0: Tabby neck wrapped in cozy warm-red knitted scarf with dangling tail
   part('neck_0', 'torso', [0, 22, 15], [-7, 15, 11], [7, 32, 24], (draw) => {
-    draw.loft(NECK_PROFILE, 13, 21, tabbyTorsoShade);
+    __w13aLoft(draw.point, NECK_PROFILE, 13, 21, tabbyTorsoShade);
 
     // Warm-red ribbed knitted scarf wrapped snugly around neck (y = 22..26)
     for (let y = 22; y <= 26; y++) {
@@ -576,7 +596,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
   const isOralCol = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
   partMatOptB(kernel.bone, 'head', 'neck_0', [0, 30.5, 21], [-8, 24, 18], [8, 38, 36], (draw) => {
     HEAD_PLUG.draw(draw.loft, PAL.cinnamonDeep);
-    draw.loft(HEAD_PROFILE, 19, 34, (x, y, z, v, u, depth) => {
+    __w13aLoft(draw.point, HEAD_PROFILE, 19, 34, (x, y, z, v, u, depth) => {
       if (z >= 29 && z <= 31 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
         const roofY = ax === 0 ? 31 : ax === 1 ? 29 : 28;
@@ -652,8 +672,8 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
 
   // 5. JAW: Articulated feline lower jaw carved by oralSculpt
   part('jaw', 'head', [0, 28.4, 27], [-4, 23, 25], [4, 30, 34], (draw) => {
-    draw.rod([[-1.8, 28.4, 26.5, 1.5], [1.8, 28.4, 26.5, 1.5]], PAL.cinnamonDeep);
-    draw.loft(HEAD_PROFILE, 26, 33, (x, y, z, v, u, depth) => {
+    __w13aSweep(draw.point, [[-1.8, 28.4, 26.5, 1.5], [1.8, 28.4, 26.5, 1.5]], PAL.cinnamonDeep);
+    __w13aLoft(draw.point, HEAD_PROFILE, 26, 33, (x, y, z, v, u, depth) => {
       if (z >= 29 && z <= 31 && Math.abs(x) <= 2) {
         const ax = Math.abs(x);
         const yTop = ax === 2 ? 28 : 26;
@@ -685,7 +705,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
   for (const s of [-1, 1]) {
     const tag = s < 0 ? 'L' : 'R';
     part(`ear_${tag}`, 'head', [s * 3.8, 35.5, 23.5], [s < 0 ? -8 : 1, 34, 20], [s < 0 ? -1 : 8, 43, 27], (draw) => {
-      draw.rod(
+      __w13aSweep(draw.point, 
         [
           [s * 3.8, 35.5, 23.5, 2.2],
           [s * 4.4, 38.5, 23.8, 1.6],
@@ -698,7 +718,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
 
   // 7. PLUSH RINGED CURLING TAIL (3 segments: tail_0, tail_1, tail_2)
   part('tail_0', 'torso', [0, 21.5, -19.5], [-4, 19, -29], [4, 30, -18], (draw) => {
-    draw.rod(
+    __w13aSweep(draw.point, 
       [
         [0, 21.5, -19.8, 2.4],
         [0, 24.5, -24.5, 2.3],
@@ -709,7 +729,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
   });
 
   part('tail_1', 'tail_0', [0, 28.2, -26.8], [-4, 26, -32], [4, 38, -24], (draw) => {
-    draw.rod(
+    __w13aSweep(draw.point, 
       [
         [0, 28.2, -26.8, 2.2],
         [0, 32.8, -28.0, 2.2],
@@ -720,7 +740,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
   });
 
   part('tail_2', 'tail_1', [0, 36.8, -27.2], [-4, 35, -31], [4, 45, -22], (draw) => {
-    draw.rod(
+    __w13aSweep(draw.point, 
       [
         [0, 36.8, -27.2, 2.1],
         [0, 40.6, -25.4, 2.0],
@@ -747,7 +767,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
         [Math.floor(Math.min(lx, lx * 0.7)) - 4, 8, Math.floor(Math.min(lz, kneeZ)) - 4],
         [Math.ceil(Math.max(lx, lx * 0.7)) + 4, 23, Math.ceil(Math.max(lz, kneeZ)) + 4],
         (draw) => {
-          draw.rod(
+          __w13aSweep(draw.point, 
             [
               [lx * 0.72, 20.5, lz, front ? 3.2 : 3.5],
               [lx, 18.0, lz, front ? 2.8 : 3.2],
@@ -766,7 +786,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
         [Math.floor(lx) - 4, 2, Math.floor(Math.min(kneeZ, ankleZ)) - 3],
         [Math.ceil(lx) + 4, 12, Math.ceil(Math.max(kneeZ, ankleZ)) + 3],
         (draw) => {
-          draw.rod(
+          __w13aSweep(draw.point, 
             [
               [lx, 10.2, kneeZ, 2.0],
               [lx, 6.0, (kneeZ + ankleZ) * 0.5, 1.8],
@@ -787,7 +807,7 @@ export function buildHearthTabbyCatRig(id = ASSET_ID, ctx = {}) {
         (draw) => {
           const px = Math.round(lx);
           const pz = Math.round(ankleZ);
-          draw.rod([[lx, 4.2, ankleZ, 1.9], [lx, 1.5, ankleZ, 2.0]], PAL.mittenWhite);
+          __w13aSweep(draw.point, [[lx, 4.2, ankleZ, 1.9], [lx, 1.5, ankleZ, 2.0]], PAL.mittenWhite);
           fillBox(draw, px - 2, 1, pz - 1, px + 2, 3, pz + 2, PAL.mittenWhite);
           fillBox(draw, px - 2, 0, pz - 1, px + 2, 0, pz + 2, PAL.mittenShade);
         // Rosy pink paw pad center at y = 0 + rounded white toe nubs
@@ -878,7 +898,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 66,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['short_fur', 'metallic_forged']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

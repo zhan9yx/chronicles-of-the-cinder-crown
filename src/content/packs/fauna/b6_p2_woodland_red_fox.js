@@ -19,11 +19,27 @@
  */
 
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.08,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.08, dorsalKeel: 0.08, ventralKeel: 0.1,
+      flankFlat: 0.24, pearBias: 0.05, croupGroove: 0.04,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.14, 0.27, 11),
+  });
+}
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
@@ -277,7 +293,6 @@ export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturn
 export const FOX_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'canid',
-  bendSign: -1,
   idle: 'prowl',
   strideHz: 1.95,
   sway: 0.055,
@@ -499,7 +514,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [0, Math.round(pivotCy), pivot],
       [evenLo(-12), evenLo(12), zLo],
       [12, 40, zHi],
-      ({ loft, rod }) => {
+      ({ point, loft }) => {
         plug?.draw(loft, isTail ? PAL.foxDeep : PAL.underCore);
         if (parent !== 'root') {
           const [cy, w, h] = FOX_SECTIONS(pivot);
@@ -507,7 +522,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           const dir = isTail ? 1 : -1;
           const pZ = Math.max(-52, Math.min(45, pivot + dir * 3));
           const [pCy] = FOX_SECTIONS(pZ);
-          rod(
+          __w13aSweep(point, 
             [
               [0, cy, pivot, hubR],
               [0, pCy, pZ, hubR * 0.9],
@@ -516,7 +531,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           );
         }
 
-        loft(FOX_SECTIONS, from, to, (x, y, z, v) =>
+        __w13aLoft(point, FOX_SECTIONS, from, to, (x, y, z, v) =>
           isTail ? shadeFoxTail(x, y, z, v) : shadeFoxBody(x, y, z, v)
         );
       }
@@ -536,7 +551,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
       // Solid cranial throat housing behind jaw hinge (zero throat tear)
       fillEllipsoid(point, 0, 33, 26, 8.8, 7.6, 6.6, (x, y, z) => (z <= jawHinge[2] ? PAL.throat : null));
 
-      loft(FOX_SECTIONS, 26, 45, (x, y, z, v, u, depth) => {
+      __w13aLoft(point, FOX_SECTIONS, 26, 45, (x, y, z, v, u, depth) => {
         if (z >= jawHinge[2] && z <= 44) {
           const col = mouth.upper(x, y, z, v, u, depth);
           if (col === PAL.palate && y >= 37 && z >= 36) {
@@ -576,10 +591,10 @@ function _w8aOrig_buildVisual(ctx = {}) {
     jawHinge,
     [evenLo(-9), evenLo(24), evenLo(22)],
     [9, 36, 46],
-    ({ point, loft, rod }) => {
+    ({ point, loft}) => {
       // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-2.028, 32, 27, 4], [2.028, 32, 27, 4]], mouth.meta.gum);
-      loft(FOX_SECTIONS, jawHinge[2], 44, (x, y, z, v, u, depth) =>
+      __w13aSweep(point, [[-2.028, 32, 27, 4], [2.028, 32, 27, 4]], mouth.meta.gum);
+      __w13aLoft(point, FOX_SECTIONS, jawHinge[2], 44, (x, y, z, v, u, depth) =>
         mouth.lower(x, y, z, v, u, depth)
       );
       mouth.dentition({ point }, false);
@@ -639,8 +654,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [sx, 20, z],
       [evenLo(sx - 4), evenLo(10), evenLo(z - 5)],
       [sx + 4, 25, z + 5],
-      ({ rod }) => {
-        rod(
+      ({ point, rod }) => {
+        __w13aSweep(point, 
           [
             [sx, 22, z, isRear ? 3.2 : 2.8],
             [sx, 12, kneeZ, 2.1],
@@ -657,8 +672,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [sx, 12, kneeZ],
       [evenLo(sx - 4), evenLo(3), evenLo(kneeZ - 4)],
       [sx + 4, 15, ankleZ + 4],
-      ({ rod }) => {
-        rod(
+      ({ point, rod }) => {
+        __w13aSweep(point, 
           [
             [sx, 13, kneeZ, 2.0],
             [sx, 4, ankleZ, 1.8],
@@ -675,8 +690,8 @@ function _w8aOrig_buildVisual(ctx = {}) {
       [sx, 4, ankleZ],
       [evenLo(sx - 4), 0, evenLo(ankleZ - 4)],
       [sx + 4, 6, ankleZ + 6],
-      ({ point, rod }) => {
-        rod(
+      ({ point}) => {
+        __w13aSweep(point, 
           [
             [sx, 4, ankleZ, 1.8],
             [sx, 1, ankleZ + 1, 1.9],

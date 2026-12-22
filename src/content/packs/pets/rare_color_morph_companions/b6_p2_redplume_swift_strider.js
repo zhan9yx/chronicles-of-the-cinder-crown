@@ -30,7 +30,9 @@ import {
   axialProfile,
   sculptor,
   loftSocketPlug,
+  loftAnatomical,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { coatFlowRelief } from '../../../../core/creature_motion/AnatomicalSections.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -501,8 +503,14 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
   const part = sculptor(kernel);
 
   // 1. Feathered athletic runner haunches (`pelvis`, z = -16..0) + strapped green traveler's canteen
-  part('pelvis', 'root', [0, 29, -6], [-12, 20, -18], [12, 42, 4], (draw) => {
-    draw.loft(body, -16, 0, (x, y, z, ny) => shadeStriderPlume(x, y, z, ny));
+  const STRIDER_RELIEF = (x, y, z) => coatFlowRelief(x, y, z, 0.45, 0.15, 113);
+  const STRIDER_LANDMARKS = [
+    { mirror: true, x: 6.5, y: 29.0, z: -5, rx: 4.5, ry: 5.5, rz: 6.0, weight: 0.78 }, // muscular strider thighs
+    { mirror: false, x: 0, y: 21.5, z: 9, rx: 4.5, ry: 4.0, rz: 7.0, weight: 0.70 },  // deep avian keel breast
+    { mirror: false, x: 0, y: 38.0, z: 4, rx: 4.0, ry: 2.5, rz: 6.5, weight: 0.42 },  // dorsal saddle arch
+  ];
+  part('pelvis', 'root', [0, 29, -6], [-13, 19, -18], [13, 43, 4], (draw) => {
+    loftAnatomical(draw.point, body, -16, 0, (x, y, z, ny) => shadeStriderPlume(x, y, z, ny), { relief: STRIDER_RELIEF, landmarks: STRIDER_LANDMARKS, maxReliefPad: 2.0 });
     // Rear leather saddle cantle lip & strapped steppe-green canteen
     fillEllipsoid(draw, 0, 38.6, -5.0, 5.2, 2.2, 2.0, PAL.leatherDark);
     fillEllipsoid(draw, 0, 38.2, -9.2, 4.4, 2.4, 2.4, PAL.canteenGreen);
@@ -543,8 +551,8 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
 
   // 3. Streamlined torso (`torso`, z = 0..16) with woven rattan riding saddle, stirrups & blanket
   const torsoPlug = loftSocketPlug(body, 0, -1, 0.3, 2);
-  part('torso', 'pelvis', [0, 30, 0], [-14, 16, -4], [14, 44, 18], (draw) => {
-    draw.loft(body, 0, 16, (x, y, z, ny) => shadeStriderPlume(x, y, z, ny));
+  part('torso', 'pelvis', [0, 30, 0], [-15, 15, -4], [15, 45, 18], (draw) => {
+    loftAnatomical(draw.point, body, 0, 16, (x, y, z, ny) => shadeStriderPlume(x, y, z, ny), { relief: STRIDER_RELIEF, landmarks: STRIDER_LANDMARKS, maxReliefPad: 2.0 });
     torsoPlug.draw(draw.loft, (x, y, z, ny) => shadeStriderPlume(x, y, z, ny));
 
     // Woven rattan & leather riding saddle resting on dorsal back (z = -2..10, y = 37..42)
@@ -610,11 +618,11 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
   // 5. Tall S-curved runner neck (`neck_0`, z = 12..21) with crimson-gold hackles & leather rein collar
   const neckPlug = loftSocketPlug(head, 13, -1, 0.32, 2);
   part('neck_0', 'torso', [0, 34, 13], [-9, 28, 9], [9, 54, 24], (draw) => {
-    draw.loft(head, 12, 22, (x, y, z, ny) => {
+    loftAnatomical(draw.point, head, 12, 22, (x, y, z, ny) => {
       const t = (y - 34) / 18;
       if (ny > 0.35) return evalColor(t > 0.55 ? PAL.plumeGold : PAL.plumeScarlet, x, y, z);
       return evalColor(t > 0.5 ? PAL.plumeFlame : PAL.plumeCrimson, x, y, z);
-    });
+    }, { relief: STRIDER_RELIEF, maxReliefPad: 1.5 });
     neckPlug.draw(draw.loft, (x, y, z, ny) => shadeStriderPlume(x, y, z, ny));
 
     // Layered crimson-to-gold dorsal neck hackle plumes

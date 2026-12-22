@@ -3,7 +3,27 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.24,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.24, dorsalKeel: 0.06, ventralKeel: 0.09,
+      flankFlat: 0.15, pearBias: 0.09, croupGroove: 0.03,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.12, 0.27, 14),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
@@ -207,7 +227,6 @@ export const MOTION_PROFILE = Object.freeze({
   earTwitch: 0.34,
   jawOpen: 0.38,
   anatomicalPreset: 'canid',
-  bendSign: 1,
   eyeProfile: EYE_PROFILE,
   intelligenceTier: INTELLIGENCE_TIER,
   attackStyle: ATTACK_STYLE,
@@ -428,7 +447,7 @@ function buildShortLegHoundRig(id = ASSET_ID, ctx = {}) {
 
   // 1. TORSO (long low-slung hound trunk + tightly fitted twin leather pack pouches with flap, straps & brass buckles)
   part('torso', 'root', [0, 19, 0], [-18, 9, -27], [18, 31, 18], (draw) => {
-    draw.loft(body, -25, 16, (x, y, z, ny, nx) => {
+    __w13aLoft(draw.point, body, -25, 16, (x, y, z, ny, nx) => {
       // Leather belly girth & chest harness straps hugging torso tightly
       if ((Math.abs(z - 4) <= 1 || Math.abs(z + 8) <= 1) && y <= 27) {
         return Math.abs(x) <= 1 && y < 13 ? PAL.brassBright : PAL.strapDark;
@@ -489,7 +508,7 @@ function buildShortLegHoundRig(id = ASSET_ID, ctx = {}) {
   // 2. NECK_0 (alert muscular neck + crimson leather collar & brass tag)
   part('neck_0', 'torso', [0, 23, 15], [-9, 16, 10], [9, 34, 25], (draw) => {
     plugTorsoNeck.draw(draw.loft, PAL.tanShade);
-    draw.loft(body, 14, 24, (x, y, z, ny, nx) => {
+    __w13aLoft(draw.point, body, 14, 24, (x, y, z, ny, nx) => {
       // Red leather collar band around neck
       if (z >= 17 && z <= 20 && Math.abs(y - (24 + (z - 17) * 0.8)) <= 4.8) {
         if (z >= 18 && z <= 19) return PAL.collarRed;
@@ -512,7 +531,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
     const point = (x, y, z, color, mat = 1) => {
       if (color != null) g.set(x - a, y - b, z - c, color, mat);
     };
-    const rod = (nodes, color, mat = 1) => {
+    const __legacySweep = (nodes, color, mat = 1) => {
       g.sculptTaperedSpine(
         nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
         { color, material: mat, stepsPerSeg: 44 },
@@ -539,7 +558,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
         }
       }
     };
-    draw({ point, rod, loft, clear });
+    draw({ point, sweepLegacy: __legacySweep, loft, clear });
   });
 }
 
@@ -547,7 +566,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   sculptBoneWithMat(kernel, 'head', 'neck_0', [0, 29, 22], [-10, 22, 15], [10, 38, 40], (draw) => {
     plugNeckHead.draw(draw.loft, PAL.tanShade);
     const isOralHnd = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
-    draw.loft(head, 19, 39, (x, y, z, ny, nx, depth) => {
+    __w13aLoft(draw.point, head, 19, 39, (x, y, z, ny, nx, depth) => {
       const c = mouth.upper(x, y, z, ny, nx, depth);
       if (c == null) return null;
       if (isOralHnd(c) && (Math.abs(nx) >= 0.55 || z >= 36)) {
@@ -592,7 +611,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   // 4. JAW (independent articulated lower jaw with recessed tongue trough + sealed white chin)
   part('jaw', 'head', [0, 26, 25], [-7, 21, 23], [7, 29, 39], (draw) => {
     const isOralHndJaw = (c) => c === PAL.gum || c === PAL.palate || c === PAL.tongue || c === mouth.meta.throat;
-    draw.loft(head, 24, 38, (x, y, z, ny, nx, depth) => {
+    __w13aLoft(draw.point, head, 24, 38, (x, y, z, ny, nx, depth) => {
       const lipZ = Math.round(26.2 + 0.04 * (z - 25));
       if (y < lipZ && (Math.abs(nx) >= 0.55 || z >= 36)) return PAL.white;
       if (z >= 29 && z <= 35 && Math.abs(x) <= 2 && y < lipZ) {
@@ -661,11 +680,11 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
   // 6. TAIL (tail_0 -> tail_1 continuous loft with white tip)
   part('tail_0', 'torso', [0, 22, -22], [-5, 18, -31], [5, 31, -18], (draw) => {
     plugTorsoTail.draw(draw.loft, PAL.mantleDark);
-    draw.loft(tail, -29, -20, (x, y, z, ny) => (ny > 0.2 ? PAL.mantleDark : PAL.tanMain));
+    __w13aLoft(draw.point, tail, -29, -20, (x, y, z, ny) => (ny > 0.2 ? PAL.mantleDark : PAL.tanMain));
   });
 
   part('tail_1', 'tail_0', [0, 29, -29], [-4, 26, -36], [4, 36, -27], (draw) => {
-    draw.loft(tail, -35, -28, (x, y, z) => (z <= -32 ? PAL.white : PAL.tanLight));
+    __w13aLoft(draw.point, tail, -35, -28, (x, y, z) => (z <= -32 ? PAL.white : PAL.tanLight));
   });
 
   // 7. FOUR SHORT GROUNDED LEGS & PAWS (leg_{FL,FR,BL,BR}_upper -> lower -> paw_{FL,FR,BL,BR})
@@ -688,7 +707,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [lx - 4, kneeY - 2, Math.min(l.hipZ, l.kneeZ) - 4],
       [lx + 4, hipY + 4, Math.max(l.hipZ, l.kneeZ) + 4],
       (draw) => {
-        draw.rod(
+        __w13aSweep(draw.point, 
           [
             [lx, hipY + 1, l.hipZ, l.isFront ? 3.2 : 3.6],
             [lx, kneeY, l.kneeZ, 2.5],
@@ -705,7 +724,7 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       [lx - 4, 2, Math.min(l.kneeZ, l.ankleZ) - 4],
       [lx + 4, kneeY + 3, Math.max(l.kneeZ, l.ankleZ) + 4],
       (draw) => {
-        draw.rod(
+        __w13aSweep(draw.point, 
           [
             [lx, kneeY, l.kneeZ, 2.4],
             [lx, 3, l.ankleZ, 2.1],
@@ -805,7 +824,7 @@ export const ASSET_ENTRY = _w7bWrapAssetEntry({
     usesSmoothPrimitives: false,
     declaredPrimitives: 96,
     maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'leather_pouch', 'brass_buckle']),
+    sharedMaterialKeys: Object.freeze(['short_fur', 'leather_pouch', 'brass_buckle']),
     instanced: false,
     voxelSizeMeters: VOXEL_SIZE,
     geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),

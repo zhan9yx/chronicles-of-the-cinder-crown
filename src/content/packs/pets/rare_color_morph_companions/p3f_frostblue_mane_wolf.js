@@ -4,7 +4,27 @@ import {
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.14,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.14, dorsalKeel: 0.11, ventralKeel: 0.08,
+      flankFlat: 0.21, pearBias: 0.07, croupGroove: 0.05,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.17, 0.27, 17),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
@@ -200,7 +220,7 @@ function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw, boneName = 'h
     const clear = (x, y, z) => {
       g.clear(x - a, y - b, z - c);
     };
-    const rod = (nodes, color, mat = 1) => {
+    const __legacySweep = (nodes, color, mat = 1) => {
       g.sculptTaperedSpine(
         nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
         { color, material: mat, stepsPerSeg: 44 }
@@ -222,7 +242,7 @@ function sculptHeadWithMat(rigHandle, parent, pivot, lo, hi, draw, boneName = 'h
         }
       }
     };
-    draw({ point, clear, rod, loft });
+    draw({ point, clear, sweepLegacy: __legacySweep, loft });
   });
 }
 
@@ -469,16 +489,16 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   // 1. Pelvis (lean muscular wolf hindquarters)
   const pelvisPlug = loftSocketPlug(profile, -6, 1, 0.22, 2);
-  part('pelvis', 'root', [0, 39, -19], [-12, 26, -34], [12, 54, pelvisPlug.to + 2], ({ loft }) => {
-    loft(profile, -32, -6, wolfCoat);
+  part('pelvis', 'root', [0, 39, -19], [-12, 26, -34], [12, 54, pelvisPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, -32, -6, wolfCoat);
     pelvisPlug.draw(loft, pal.iceSilver);
   });
 
   // 2. Torso (sleek ribcage + boreal fur-trimmed riding saddle with silver buckles + heavy shoulder mane ruff)
   const torsoBackPlug = loftSocketPlug(profile, -7, -1, 0.22, 4);
   const torsoFrontPlug = loftSocketPlug(profile, 21, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 39, -6], [-15, 26, torsoBackPlug.from - 2], [15, 58, torsoFrontPlug.to + 2], ({ point, rod, loft }) => {
-    loft(profile, -7, 21, wolfCoat);
+  part('torso', 'pelvis', [0, 39, -6], [-15, 26, torsoBackPlug.from - 2], [15, 58, torsoFrontPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, -7, 21, wolfCoat);
     torsoBackPlug.draw(loft, pal.iceSilver);
     torsoFrontPlug.draw(loft, pal.frostBlue);
 
@@ -523,37 +543,37 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
     // Thick bristling frostblue-to-silver shoulder mane ruff
     for (const s of [-1, 1]) {
-      rod([[s * 9.5, 49, 17, 3.2], [s * 12.2, 46, 12, 2.6], [s * 11.8, 43, 8, 2.0]], pal.frostBlue);
-      rod([[s * 8.0, 52, 19, 3.0], [s * 10.6, 50, 14, 2.4]], pal.cyanHighlight);
-      rod([[s * 6.0, 38, 20, 2.8], [s * 8.5, 35, 16, 2.2]], pal.silverWhite);
+      __w13aSweep(point, [[s * 9.5, 49, 17, 3.2], [s * 12.2, 46, 12, 2.6], [s * 11.8, 43, 8, 2.0]], pal.frostBlue);
+      __w13aSweep(point, [[s * 8.0, 52, 19, 3.0], [s * 10.6, 50, 14, 2.4]], pal.cyanHighlight);
+      __w13aSweep(point, [[s * 6.0, 38, 20, 2.8], [s * 8.5, 35, 16, 2.2]], pal.silverWhite);
     }
-    rod([[0, 54, 19, 3.4], [0, 56, 13, 2.8], [0, 54, 8, 2.2]], pal.glacierDeep);
+    __w13aSweep(point, [[0, 54, 19, 3.4], [0, 56, 13, 2.8], [0, 54, 8, 2.2]], pal.glacierDeep);
   });
 
   // 3. Neck (thick frostblue & silver-white mane collar + silver-clasped chest strap)
   const neckBackPlug = loftSocketPlug(profile, 21, -1, 0.22, 2);
   const neckFrontPlug = loftSocketPlug(profile, 35, 1, 0.22, 2);
-  part('neck', 'torso', [0, 45, 22], [-14, 34, neckBackPlug.from - 2], [14, 66, neckFrontPlug.to + 2], ({ point, rod, loft }) => {
-    loft(profile, 21, 35, wolfCoat);
+  part('neck', 'torso', [0, 45, 22], [-14, 34, neckBackPlug.from - 2], [14, 66, neckFrontPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, 21, 35, wolfCoat);
     neckBackPlug.draw(loft, pal.frostBlue);
     neckFrontPlug.draw(loft, pal.iceSilver);
     // Layered frostblue & silver mane tufts flaring around neck
     for (const s of [-1, 1]) {
-      rod([[s * 7.5, 53, 27, 3.2], [s * 11.2, 50, 22, 2.6]], pal.frostBlue);
-      rod([[s * 6.5, 47, 29, 2.8], [s * 9.8, 44, 24, 2.4]], pal.silverWhite);
+      __w13aSweep(point, [[s * 7.5, 53, 27, 3.2], [s * 11.2, 50, 22, 2.6]], pal.frostBlue);
+      __w13aSweep(point, [[s * 6.5, 47, 29, 2.8], [s * 9.8, 44, 24, 2.4]], pal.silverWhite);
     }
-    rod([[0, 58, 30, 3.0], [0, 61, 24, 2.8], [0, 59, 19, 2.4]], pal.glacierDeep);
+    __w13aSweep(point, [[0, 58, 30, 3.0], [0, 61, 24, 2.8], [0, 59, 19, 2.4]], pal.glacierDeep);
     // Leather breastplate collar & silver clasp
     box(point, -3, 41, 28, 3, 45, 30, pal.silverBuckle);
   });
 
   // 4. Head (noble boreal wolf skull, icy crystal-blue eyes, frost-white cheek ruffs, black wolf nose)
   const headPlug = loftSocketPlug(profile, 35, -1, 0.22, 2);
-  sculptHeadWithMat(r, 'neck', [0, 55, 35], [-11, 45, headPlug.from - 2], [11, 65, 56], ({ point, clear, rod, loft }) => {
+  sculptHeadWithMat(r, 'neck', [0, 55, 35], [-11, 45, headPlug.from - 2], [11, 65, 56], ({ point, clear, loft }) => {
     // Cheek housing rod before headPlug & loft so jaw hinge stays sealed
-    rod([[-5.6, 52.5, 39.0, 4.0], [5.6, 52.5, 39.0, 4.0]], pal.iceSilver);
+    __w13aSweep(point, [[-5.6, 52.5, 39.0, 4.0], [5.6, 52.5, 39.0, 4.0]], pal.iceSilver);
     headPlug.draw(loft, pal.iceSilver);
-    loft(profile, 35, 53, shadeUpperHead);
+    __w13aLoft(point, profile, 35, 53, shadeUpperHead);
     for (const s of [-1, 1]) {
       // Option B recessed living ice-crystal wolf eyes (cleared first)
       for (let ey = 54; ey <= 58; ey++) {
@@ -587,7 +607,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
         point(s * 5, 58, ez, pal.silverWhite(s * 5, 58, ez), 'eyelid_skin');
       }
       // Swept silver-white cheek fur ruffs
-      rod([[s * 6.0, 53.5, 39.5, 2.2], [s * 8.6, 52.0, 36.5, 1.8]], pal.silverWhite);
+      __w13aSweep(point, [[s * 6.0, 53.5, 39.5, 2.2], [s * 8.6, 52.0, 36.5, 1.8]], pal.silverWhite);
     }
     // Interior-only sealed throat (z = 39..40) wrapped in silver cheek/chin fur & arched palate vault (z = 46..50)
     for (let z = 39; z <= 40; z++) {
@@ -617,15 +637,15 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 5. Pointed Alert Boreal Wolf Ears (ear_L, ear_R)
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? -1 : 1;
-    part(`ear_${side}`, 'head', [s * 5, 61, 38], [s * 5 - 4, 59, 34], [s * 5 + 4, 71, 42], ({ point, rod }) => {
-      rod([[s * 4.8, 61.0, 38.0, 2.4], [s * 5.8, 65.5, 37.8, 1.9], [s * 6.2, 69.0, 37.6, 1.2]], pal.frostBlue);
+    part(`ear_${side}`, 'head', [s * 5, 61, 38], [s * 5 - 4, 59, 34], [s * 5 + 4, 71, 42], ({ point}) => {
+      __w13aSweep(point, [[s * 4.8, 61.0, 38.0, 2.4], [s * 5.8, 65.5, 37.8, 1.9], [s * 6.2, 69.0, 37.6, 1.2]], pal.frostBlue);
       box(point, s * 5, 62, 39, s * 6, 66, 39, pal.silverWhite);
     });
   }
 
   // 6. Articulated Wolf Jaw (OralSculpt lower jaw lofted solidly onto profile)
   sculptHeadWithMat(r, 'head', jawHinge, [-6, 46, 38], [6, 54, 54], ({ point, clear, loft }) => {
-    loft(profile, 39, 53, shadeLowerJaw);
+    __w13aLoft(point, profile, 39, 53, shadeLowerJaw);
     for (let z = 46; z <= 50; z++) {
       for (let x = -2; x <= 2; x++) {
         const ax = Math.abs(x);
@@ -642,14 +662,14 @@ function _w7b_orig_buildVisual(ctx = {}) {
   }, 'jaw');
 
   // 7. Big Fluffy 3-Segment Frostblue-Tipped Brush Tail (tail_0 -> tail_1 -> tail_2)
-  part('tail_0', 'pelvis', [0, 39, -31], [-7, 29, -45], [7, 46, -28], ({ rod }) => {
-    rod([[0, 39.0, -30.5, 4.4], [0, 36.4, -37.0, 4.8], [0, 34.4, -43.0, 4.6]], pal.silverWhite);
+  part('tail_0', 'pelvis', [0, 39, -31], [-7, 29, -45], [7, 46, -28], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 39.0, -30.5, 4.4], [0, 36.4, -37.0, 4.8], [0, 34.4, -43.0, 4.6]], pal.silverWhite);
   });
-  part('tail_1', 'tail_0', [0, 34, -43], [-7, 25, -57], [7, 42, -40], ({ rod }) => {
-    rod([[0, 34.4, -42.5, 4.6], [0, 33.4, -49.0, 4.4], [0, 33.8, -55.0, 3.8]], pal.cyanHighlight);
+  part('tail_1', 'tail_0', [0, 34, -43], [-7, 25, -57], [7, 42, -40], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 34.4, -42.5, 4.6], [0, 33.4, -49.0, 4.4], [0, 33.8, -55.0, 3.8]], pal.cyanHighlight);
   });
-  part('tail_2', 'tail_1', [0, 34, -55], [-6, 27, -67], [6, 42, -52], ({ rod }) => {
-    rod([[0, 33.8, -54.5, 3.8], [0, 35.4, -60.5, 3.0], [0, 37.4, -64.8, 1.9]], pal.frostBlue);
+  part('tail_2', 'tail_1', [0, 34, -55], [-6, 27, -67], [6, 42, -52], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 33.8, -54.5, 3.8], [0, 35.4, -60.5, 3.0], [0, 37.4, -64.8, 1.9]], pal.frostBlue);
   });
 
   // 8. Powerful Wolf Legs & Claws (even-Y lower pivots at y = 18, lo[1] = 0, solid paws at y = 0..2)
@@ -657,11 +677,11 @@ function _w7b_orig_buildVisual(ctx = {}) {
     const s = side === 'L' ? -1 : 1;
 
     // Front leg
-    part(`leg_F${side}_upper`, 'torso', [s * 8, 36, 16], [s * 8 - 5, 17, 10], [s * 8 + 5, 44, 22], ({ rod }) => {
-      rod([[s * 8.0, 40.0, 16.0, 4.2], [s * 8.0, 29.0, 16.4, 3.4], [s * 8.0, 18.4, 16.8, 2.8]], pal.iceSilver);
+    part(`leg_F${side}_upper`, 'torso', [s * 8, 36, 16], [s * 8 - 5, 17, 10], [s * 8 + 5, 44, 22], ({ point, rod }) => {
+      __w13aSweep(point, [[s * 8.0, 40.0, 16.0, 4.2], [s * 8.0, 29.0, 16.4, 3.4], [s * 8.0, 18.4, 16.8, 2.8]], pal.iceSilver);
     });
-    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 8, 18, 17], [s * 8 - 5, 0, 12], [s * 8 + 5, 21, 25], ({ point, rod }) => {
-      rod([[s * 8.0, 18.6, 16.8, 2.8], [s * 8.0, 10.0, 17.2, 2.5], [s * 8.0, 3.0, 17.8, 2.5]], pal.silverWhite);
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 8, 18, 17], [s * 8 - 5, 0, 12], [s * 8 + 5, 21, 25], ({ point}) => {
+      __w13aSweep(point, [[s * 8.0, 18.6, 16.8, 2.8], [s * 8.0, 10.0, 17.2, 2.5], [s * 8.0, 3.0, 17.8, 2.5]], pal.silverWhite);
       // Solid wolf paw flush at y = 0..2 with steel-grey claws
       box(point, s * 8 - 3, 0, 15, s * 8 + 3, 2, 22, pal.silverWhite);
       box(point, s * 8 - 2, 0, 16, s * 8 + 2, 0, 21, pal.pawPad);
@@ -671,11 +691,11 @@ function _w7b_orig_buildVisual(ctx = {}) {
     });
 
     // Hind leg
-    part(`leg_B${side}_upper`, 'pelvis', [s * 8, 36, -19], [s * 8 - 5, 17, -27], [s * 8 + 5, 44, -12], ({ rod }) => {
-      rod([[s * 8.0, 40.0, -19.0, 4.6], [s * 8.0, 28.5, -22.2, 3.6], [s * 8.0, 18.4, -20.5, 2.9]], pal.iceSilver);
+    part(`leg_B${side}_upper`, 'pelvis', [s * 8, 36, -19], [s * 8 - 5, 17, -27], [s * 8 + 5, 44, -12], ({ point, rod }) => {
+      __w13aSweep(point, [[s * 8.0, 40.0, -19.0, 4.6], [s * 8.0, 28.5, -22.2, 3.6], [s * 8.0, 18.4, -20.5, 2.9]], pal.iceSilver);
     });
-    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 8, 18, -20], [s * 8 - 5, 0, -25], [s * 8 + 5, 21, -12], ({ point, rod }) => {
-      rod([[s * 8.0, 18.6, -20.5, 2.8], [s * 8.0, 10.0, -19.5, 2.5], [s * 8.0, 3.0, -18.5, 2.5]], pal.silverWhite);
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 8, 18, -20], [s * 8 - 5, 0, -25], [s * 8 + 5, 21, -12], ({ point}) => {
+      __w13aSweep(point, [[s * 8.0, 18.6, -20.5, 2.8], [s * 8.0, 10.0, -19.5, 2.5], [s * 8.0, 3.0, -18.5, 2.5]], pal.silverWhite);
       // Solid hind wolf paw flush at y = 0..2 with steel-grey claws
       box(point, s * 8 - 3, 0, -21, s * 8 + 3, 2, -14, pal.silverWhite);
       box(point, s * 8 - 2, 0, -20, s * 8 + 2, 0, -15, pal.pawPad);

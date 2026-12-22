@@ -31,11 +31,21 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 thunder-lion sleek-flank sculpting helpers (Wave-13A anti-clone)
+function __thunderLionLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx: rx * 0.99, ry, ryTop: ry * 0.98, ryBot: ry * 1.04,
+      p: 2.06, dorsalKeel: 0.09, ventralKeel: 0.12,
+      flankFlat: 0.28, pearBias: 0.04, croupGroove: 0.05,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.15, 0.31, 22),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 
 // --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
@@ -537,14 +547,14 @@ function _w7b_orig_build(ctx = {}) {
   const add = sculptor(builder);
 
   // 1. Pelvis: Sleek Muscular Feline Haunches
-  add('pelvis', 'root', [0, 29, -15], [-12, 18, -30], [12, 41, -1], ({ loft }) => {
-    loft(BODY_PROFILE, -28, -4, shadeThunderLion);
+  add('pelvis', 'root', [0, 29, -15], [-12, 18, -30], [12, 41, -1], ({ point, loft }) => {
+    __thunderLionLoft(point, BODY_PROFILE, -28, -4, shadeThunderLion);
     pelvisToTorsoPlug.draw(loft, FUR_TAWNY);
   });
 
   // 2. Torso: Deep Muscular Chest & Posterior Radiating Lightning Mane Ring
   add('torso', 'pelvis', [0, 30, -4], [-21, 18, -8], [21, 52, 25], ({ point, loft }) => {
-    loft(BODY_PROFILE, -4, 21, shadeThunderLion);
+    __thunderLionLoft(point, BODY_PROFILE, -4, 21, shadeThunderLion);
     torsoToPelvisPlug.draw(loft, FUR_TAWNY);
     torsoToNeckPlug.draw(loft, MANE_DEEP_GOLD);
     // Rear crown of jagged thunder mane radiating off the shoulders
@@ -553,7 +563,7 @@ function _w7b_orig_build(ctx = {}) {
 
   // 3. Neck: Towering Crackle-Charged Electric Mane Collar
   add('neck', 'torso', [0, 33, 21], [-22, 18, 13], [22, 56, 36], ({ point, loft }) => {
-    loft(BODY_PROFILE, 21, 32, shadeThunderLion);
+    __thunderLionLoft(point, BODY_PROFILE, 21, 32, shadeThunderLion);
     neckToTorsoPlug.draw(loft, MANE_DEEP_GOLD);
     neckToHeadPlug.draw(loft, MANE_DEEP_GOLD);
     // Main dramatic radiating jagged thunder-mane corona
@@ -562,7 +572,7 @@ function _w7b_orig_build(ctx = {}) {
 
   // 4. Head: Regal Lion Cranium, Glowing Electric-Blue Eyes, Cheek Ruffs & Upper Fangs
   sculptMatBone(builder, 'head', 'neck', [0, 36, 32], [-13, 27, 29], [13, 47, 51], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 32, 49, mouth.upper);
+    __thunderLionLoft(point, BODY_PROFILE, 32, 49, mouth.upper);
     mouth.dentition({ point }, true);
     headToNeckPlug.draw(loft, MANE_DEEP_GOLD);
 
@@ -617,7 +627,7 @@ function _w7b_orig_build(ctx = {}) {
 
   // 5. Jaw: Powerful Articulated Roaring Lower Mandible with Lower Canines
   sculptMatBone(builder, 'jaw', 'head', [0, 33, 38], [-6, 28, 37], [6, 36, 50], ({ point, clear, loft }) => {
-    loft(BODY_PROFILE, 38, 49, mouth.lower);
+    __thunderLionLoft(point, BODY_PROFILE, 38, 49, mouth.lower);
     mouth.dentition({ point }, false);
     // Strictly interior tongue trough (z=44..46, x=-2..2) enclosed by solid chin & muzzle
     for (let z = 44; z <= 46; z++) {

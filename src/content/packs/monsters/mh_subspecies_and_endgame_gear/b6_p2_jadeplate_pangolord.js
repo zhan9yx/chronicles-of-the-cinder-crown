@@ -19,7 +19,8 @@
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, loftAnatomical, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { coatFlowRelief } from '../../../../core/creature_motion/AnatomicalSections.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -587,26 +588,32 @@ function _w8aOrig_buildVisual(ctx = {}) {
   const part = sculptor(model);
 
   // --- ARCHED JADE-SHINGLE TORSO & NECK (spine_0..spine_3) ---
-  part('spine_0', 'root', [0, 16, -5], [-14, 7, -14], [14, 30, 4], (draw) => {
-    draw.loft(PANGO_PROFILE, -10, 0, shadeJadeArmor);
+  const PANGO_RELIEF = (x, y, z) => coatFlowRelief(x, y, z, 0.50, 0.18, 97);
+  const PANGO_LANDMARKS = [
+    { mirror: true, x: 9.0, y: 21.0, z: -2, rx: 5.5, ry: 5.5, rz: 6.5, weight: 0.80 },
+    { mirror: true, x: 9.5, y: 22.0, z: 12, rx: 5.5, ry: 5.8, rz: 7.0, weight: 0.85 },
+    { mirror: false, x: 0, y: 28.5, z: 10, rx: 4.5, ry: 2.8, rz: 10.0, weight: 0.65 },
+  ];
+  part('spine_0', 'root', [0, 16, -5], [-15, 6, -14], [15, 31, 4], (draw) => {
+    loftAnatomical(draw.point, PANGO_PROFILE, -10, 0, shadeJadeArmor, { relief: PANGO_RELIEF, landmarks: PANGO_LANDMARKS, maxReliefPad: 2.0 });
     drawImbricatedJadePlates(draw, -9, -1, 4, 1.05);
   });
 
   part('spine_1', 'spine_0', [0, 18, 0], [-16, 7, -4], [16, 35, 18], (draw) => {
     plugS1.draw(draw.loft, PAL.JADE_ABYSS);
-    draw.loft(PANGO_PROFILE, 0, 14, shadeJadeArmor);
+    loftAnatomical(draw.point, PANGO_PROFILE, 0, 14, shadeJadeArmor, { relief: PANGO_RELIEF, landmarks: PANGO_LANDMARKS, maxReliefPad: 2.0 });
     drawImbricatedJadePlates(draw, 1, 13, 4, 1.25);
   });
 
   part('spine_2', 'spine_1', [0, 18, 14], [-15, 7, 10], [15, 34, 30], (draw) => {
     plugS2.draw(draw.loft, PAL.JADE_ABYSS);
-    draw.loft(PANGO_PROFILE, 14, 26, shadeJadeArmor);
+    loftAnatomical(draw.point, PANGO_PROFILE, 14, 26, shadeJadeArmor, { relief: PANGO_RELIEF, landmarks: PANGO_LANDMARKS, maxReliefPad: 2.0 });
     drawImbricatedJadePlates(draw, 15, 25, 4, 1.15);
   });
 
   part('spine_3', 'spine_2', [0, 16.5, 26], [-11, 8, 22], [11, 28, 39], (draw) => {
     plugS3.draw(draw.loft, PAL.JADE_ABYSS);
-    draw.loft(PANGO_PROFILE, 26, 36, shadeJadeArmor);
+    loftAnatomical(draw.point, PANGO_PROFILE, 26, 36, shadeJadeArmor, { relief: PANGO_RELIEF, maxReliefPad: 1.5 });
     drawImbricatedJadePlates(draw, 27, 35, 4, 0.90);
   });
 
@@ -770,7 +777,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
   for (const seg of tailSegments) {
     part(seg.name, seg.parent, seg.pivot, [-12, 6, seg.z0 - 4], [12, 26, seg.z1 + 4], (draw) => {
       seg.plug.draw(draw.loft, PAL.JADE_ABYSS);
-      draw.loft(PANGO_PROFILE, seg.z0, seg.z1, shadeJadeArmor);
+      loftAnatomical(draw.point, PANGO_PROFILE, seg.z0, seg.z1, shadeJadeArmor, { relief: PANGO_RELIEF, maxReliefPad: 1.5 });
       drawImbricatedJadePlates(draw, seg.z0 + 2, seg.z1 - 1, 4, seg.scale);
       if (seg.name === 'tail_3') {
         // Crystalline emerald mace-tip blade on tail_3

@@ -27,11 +27,27 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
-} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.28,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.28, dorsalKeel: 0.11, ventralKeel: 0.08,
+      flankFlat: 0.2, pearBias: 0.09, croupGroove: 0.06,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.15, 0.27, 10),
+  });
+}
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -259,7 +275,6 @@ export const MOTION_PROFILE = Object.freeze({
   emergentActions: Object.freeze(["pack_howl", "play_bow", "paw_lick_groom", "tail_swish", "doze", "sleep", "flee_panic"]),
   eyeProfile: EYE_PROFILE,
   anatomicalPreset: 'canid',
-  bendSign: -1,
   eyeSockets: EYE_SOCKETS,
 
   archetype: 'quadruped',
@@ -415,7 +430,7 @@ function createMaterialPart(rigHandle) {
       const point = (x, y, z, color, mat = 1) => {
         if (color) g.set(x - a, y - b, z - c, color, mat);
       };
-      const rod = (nodes, color, mat = 1) => {
+      const __legacySweep = (nodes, color, mat = 1) => {
         g.sculptTaperedSpine(
           nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
           { color, material: mat, stepsPerSeg: 44 }
@@ -435,7 +450,7 @@ function createMaterialPart(rigHandle) {
           }
         }
       };
-      draw({ point, rod, loft });
+      draw({ point, sweepLegacy: __legacySweep, loft });
     });
   };
 }
@@ -578,14 +593,14 @@ function _w7b_orig_buildVisual(ctx = {}) {
   const plugHead = loftSocketPlug(MASTIFF_PROFILE, 23, -1, 0.36, 2);
 
   // 1. PELVIS: Sturdy heavy-furred hindquarters
-  part('pelvis', 'root', [0, 28.5, -14], [-12, 18, -25], [12, 41, -4], ({ loft }) => {
-    loft(MASTIFF_PROFILE, -23, -6, (x, y, z, v) => shadeMastiffCoat(x, y, z, v));
+  part('pelvis', 'root', [0, 28.5, -14], [-12, 18, -25], [12, 41, -4], ({ point, loft }) => {
+    __w13aLoft(point, MASTIFF_PROFILE, -23, -6, (x, y, z, v) => shadeMastiffCoat(x, y, z, v));
   });
 
   // 2. TORSO: Deep barrel chest, thick shaggy frost-grey winter ruff & Ironthorn patrol chest harness
   partMat('torso', 'pelvis', [0, 29.5, -6], [-15, 17, -11], [15, 44, 17], ({ point, loft }) => {
     plugTorso.draw(loft, (x, y, z) => shadeMastiffCoat(x, y, z, 0));
-    loft(MASTIFF_PROFILE, -6, 13, (x, y, z, v) => {
+    __w13aLoft(point, MASTIFF_PROFILE, -6, 13, (x, y, z, v) => {
       if (z >= 7) return shadeRuffFur(x, y, z, v);
       return shadeMastiffCoat(x, y, z, v);
     });
@@ -619,7 +634,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 3. NECK_0: Massive lion-like mastiff ruff + wide riveted leather anti-wolf spiked guard collar
   partMat('neck_0', 'torso', [0, 32, 13], [-15, 20, 10], [15, 50, 25], ({ point, loft }) => {
     plugNeck.draw(loft, (x, y, z) => shadeRuffFur(x, y, z, 0));
-    loft(MASTIFF_PROFILE, 13, 23, (x, y, z, v) => shadeRuffFur(x, y, z, v));
+    __w13aLoft(point, MASTIFF_PROFILE, 13, 23, (x, y, z, v) => shadeRuffFur(x, y, z, v));
 
     // Wide riveted leather anti-wolf guard collar wrapped around neck (z = 17..21)
     for (let z = 17; z <= 21; z++) {
@@ -660,7 +675,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 4. HEAD: Broad square-muzzled mastiff skull, dark mask, frosty brow pips, golden watch eyes & fangs
   part('head', 'neck_0', [0, 37.5, 23], [-9, 29, 20], [9, 47, 38], ({ point, loft }) => {
     plugHead.draw(loft, (x, y, z) => shadeRuffFur(x, y, z, 0));
-    loft(MASTIFF_PROFILE, 23, 36, (x, y, z, v, u, depth) => {
+    __w13aLoft(point, MASTIFF_PROFILE, 23, 36, (x, y, z, v, u, depth) => {
       if (z >= 27) {
         const oral = mouth.upper(x, y, z, v, u, depth);
         if (oral === null) return null;
@@ -697,8 +712,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
   });
 
   // 5. JAW: Powerful articulated mastiff lower jaw with lower canine fangs via oralSculpt
-  part('jaw', 'head', [0, 32.0, 27], [-5, 28, 26], [5, 35, 36], ({ point, rod, loft }) => {
-    loft(MASTIFF_PROFILE, 27, 35, (x, y, z, v, u, depth) => {
+  part('jaw', 'head', [0, 32.0, 27], [-5, 28, 26], [5, 35, 36], ({ point, loft }) => {
+    __w13aLoft(point, MASTIFF_PROFILE, 27, 35, (x, y, z, v, u, depth) => {
       const c = mouth.lower(x, y, z, v, u, depth);
       if (c === null) return null;
       if (c === PAL.gum || c === PAL.tongue || c === PAL.palate || c === mouth.meta.throat) {
@@ -731,8 +746,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
   }
 
   // 8, 9, 10. TAIL_0 -> TAIL_1 -> TAIL_2: Thick plumed winter mastiff hanging/sweeping tail
-  part('tail_0', 'pelvis', [0, 29, -23], [-5, 22, -29], [5, 34, -21], ({ rod }) => {
-    rod(
+  part('tail_0', 'pelvis', [0, 29, -23], [-5, 22, -29], [5, 34, -21], ({ point, rod }) => {
+    __w13aSweep(point, 
       [
         [0, 29, -23, 3.0],
         [0, 26, -26, 2.8],
@@ -742,8 +757,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
     );
   });
 
-  part('tail_1', 'tail_0', [0, 23, -27.5], [-4, 15, -31], [4, 25, -25], ({ rod }) => {
-    rod(
+  part('tail_1', 'tail_0', [0, 23, -27.5], [-4, 15, -31], [4, 25, -25], ({ point, rod }) => {
+    __w13aSweep(point, 
       [
         [0, 23, -27.5, 2.6],
         [0, 19.5, -28.8, 2.7],
@@ -753,8 +768,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
     );
   });
 
-  part('tail_2', 'tail_1', [0, 16, -29.2], [-4, 10, -32], [4, 18, -26], ({ rod }) => {
-    rod(
+  part('tail_2', 'tail_1', [0, 16, -29.2], [-4, 10, -32], [4, 18, -26], ({ point, rod }) => {
+    __w13aSweep(point, 
       [
         [0, 16, -29.2, 2.4],
         [0, 13.5, -29.5, 2.2],
@@ -775,8 +790,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
   for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
     const uLo = [sx - 5, 11, Math.min(hipZ, kneeZ) - 5];
     const uHi = [sx + 5, 29, Math.max(hipZ, kneeZ) + 5];
-    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 25, hipZ], uLo, uHi, ({ rod }) => {
-      rod(
+    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 25, hipZ], uLo, uHi, ({ point, rod }) => {
+      __w13aSweep(point, 
         [
           [sx, 25, hipZ, isRear ? 4.4 : 4.0],
           [sx, 19, Math.round((hipZ + kneeZ) * 0.5), 3.3],
@@ -788,8 +803,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
     const lLo = [sx - 4, 3, Math.min(kneeZ, ankleZ) - 4];
     const lHi = [sx + 4, 15, Math.max(kneeZ, ankleZ) + 4];
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 13, kneeZ], lLo, lHi, ({ rod }) => {
-      rod(
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 13, kneeZ], lLo, lHi, ({ point, rod }) => {
+      __w13aSweep(point, 
         [
           [sx, 13, kneeZ, 2.6],
           [sx, 8, Math.round((kneeZ + ankleZ) * 0.5), 2.4],
@@ -801,8 +816,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
     const pLo = [sx - 4, 0, ankleZ - 3];
     const pHi = [sx + 4, 6, ankleZ + 5];
-    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 4, ankleZ], pLo, pHi, ({ point, rod }) => {
-      rod(
+    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 4, ankleZ], pLo, pHi, ({ point}) => {
+      __w13aSweep(point, 
         [
           [sx, 4, ankleZ, 2.3],
           [sx, 2.5, ankleZ + 0.6, 2.4],

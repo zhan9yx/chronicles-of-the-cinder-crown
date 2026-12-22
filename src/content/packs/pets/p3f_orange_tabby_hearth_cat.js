@@ -24,7 +24,8 @@ import {
   validateExpressionSpec,
 } from '../shared/FacialExpressionContract.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, loftSocketPlug, loftAnatomical, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
+import { coatFlowRelief } from '../../../core/creature_motion/AnatomicalSections.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -245,7 +246,6 @@ export const motionProfile = Object.freeze({
   tailLag: 0.52,
   crestLag: 0.22,
   anatomicalPreset: 'canid',
-  bendSign: 1,
   attackStyle: 'feline_pounce_rake',
   intelligenceTier: 'Low',
   windup: 0.24,
@@ -582,11 +582,19 @@ function _w7b_orig_buildVisual(ctx = {}) {
     motionFit,
     availableActions,
   });
+  const ORANGE_RELIEF = (x, y, z) => coatFlowRelief(x, y, z, 0.44, 0.16, 23);
+  const ORANGE_LANDMARKS = [
+    { mirror: true, x: 5.5, y: 31.0, z: -15, rx: 4.5, ry: 5.5, rz: 7.5, weight: 0.72 },
+    { mirror: false, x: 0, y: 35.8, z: -11, rx: 3.0, ry: 2.2, rz: 8.5, weight: 0.36 },
+    { mirror: true, x: 5.6, y: 31.0, z: 12, rx: 4.5, ry: 5.5, rz: 7.0, weight: 0.68 },
+    { mirror: false, x: 0, y: 36.2, z: 13, rx: 3.2, ry: 2.4, rz: 7.5, weight: 0.42 },
+    { mirror: false, x: 0, y: 24.5, z: 14, rx: 4.2, ry: 3.2, rz: 5.5, weight: 0.44 },
+  ];
   const part = sculptor(model);
 
   // 1. Pelvis / Supple Striped Feline Hindquarters
-  part('pelvis', 'root', [0, 29, -13], [-11, 19, -26], [11, 41, 2], (draw) => {
-    draw.loft(trunkProfile, -24, 0, shadeTabbyBody);
+  part('pelvis', 'root', [0, 29, -13], [-12, 18, -26], [12, 42, 2], (draw) => {
+    loftAnatomical(draw.point, trunkProfile, -24, 0, shadeTabbyBody, { relief: ORANGE_RELIEF, landmarks: ORANGE_LANDMARKS, maxReliefPad: 2.0 });
     for (const s of [-1, 1]) {
       draw.rod(
         [
@@ -600,8 +608,8 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   // 2. Torso / Mackerel-Striped Barrel & Plush Cream Chest Bib
   const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.24, 2);
-  part('torso', 'pelvis', [0, 29, -2], [-11, 18, -10], [11, 42, 22], (draw) => {
-    draw.loft(trunkProfile, -2, 20, shadeTabbyBody);
+  part('torso', 'pelvis', [0, 29, -2], [-12, 17, -10], [12, 43, 22], (draw) => {
+    loftAnatomical(draw.point, trunkProfile, -2, 20, shadeTabbyBody, { relief: ORANGE_RELIEF, landmarks: ORANGE_LANDMARKS, maxReliefPad: 2.0 });
     torsoPlug.draw(draw.loft, PALETTE.tabbyOrange);
     // Soft cream hearth-cat chest ruff
     draw.rod(
@@ -626,26 +634,26 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 3. Expressive 4-Segment S-Curved Ringed Tail (`tail_0` -> `tail_1` -> `tail_2` -> `tail_3`)
   const tail0Plug = loftSocketPlug(trunkProfile, -23, 1, 0.36, 2);
   part('tail_0', 'pelvis', [0, 30, -23], [-4, 26, -31], [4, 40, -19], (draw) => {
-    draw.loft(tailProfile, -29, -22, shadeTail);
+    loftAnatomical(draw.point, tailProfile, -29, -22, shadeTail, { relief: ORANGE_RELIEF, maxReliefPad: 1.0 });
     tail0Plug.draw(draw.loft, PALETTE.tabbyOrange);
   });
 
   const tail1Plug = loftSocketPlug(tailProfile, -29, 1, 0.36, 2);
   part('tail_1', 'tail_0', [0, 36, -29], [-4, 32, -37], [4, 46, -26], (draw) => {
-    draw.loft(tailProfile, -35, -28, shadeTail);
+    loftAnatomical(draw.point, tailProfile, -35, -28, shadeTail, { relief: ORANGE_RELIEF, maxReliefPad: 1.0 });
     tail1Plug.draw(draw.loft, PALETTE.tabbyStripe);
   });
 
   const tail2Plug = loftSocketPlug(tailProfile, -35, 1, 0.36, 2);
   part('tail_2', 'tail_1', [0, 43, -35], [-4, 39, -50], [4, 54, -32], (draw) => {
-    draw.loft(tailProfile, -48, -34, shadeTail);
+    loftAnatomical(draw.point, tailProfile, -48, -34, shadeTail, { relief: ORANGE_RELIEF, maxReliefPad: 1.0 });
     tail2Plug.draw(draw.loft, PALETTE.tabbyOrange);
   });
 
   // 4. Cozy Feline Neck (`neck_0`) + Hearth-Red Ribbon Collar & Brass Bell
   const neck0Plug = loftSocketPlug(neckProfile, 15, -1, 0.36, 2);
-  part('neck_0', 'torso', [0, 34, 15], [-8, 26, 8], [8, 46, 26], (draw) => {
-    draw.loft(neckProfile, 14, 23, shadeNeck);
+  part('neck_0', 'torso', [0, 34, 15], [-9, 25, 8], [9, 47, 26], (draw) => {
+    loftAnatomical(draw.point, neckProfile, 14, 23, shadeNeck, { relief: ORANGE_RELIEF, maxReliefPad: 1.5 });
     neck0Plug.draw(draw.loft, PALETTE.creamBib);
     // Gleaming round brass bell hanging from front of hearth-red ribbon collar
     draw.rod(

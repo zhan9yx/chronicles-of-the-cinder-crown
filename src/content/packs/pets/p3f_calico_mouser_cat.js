@@ -4,7 +4,27 @@ import {
 } from '../shared/FacialExpressionContract.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube, coatFlowRelief } from '../../../core/creature_motion/AnatomyLoft.js';
+
+// AnatomyLoft v2 parallel-transport & superellipse helpers (Wave-13A)
+function __w13aSweep(point, nodes, color, mat) {
+  const pts = nodes.map(([x, y, z, r]) => ({
+    x, y, z, rx: r, ryTop: r * 1.02, ryBot: r * 0.99, p: 2.09,
+  }));
+  return sweepTransportTube(point, pts, mat !== undefined ? () => ({ color, mat }) : () => color, { capStart: true, capEnd: true });
+}
+function __w13aLoft(point, profile, start, end, shade) {
+  return loftAnatomical(point, (z) => {
+    const [cy, rx, ry] = profile(z);
+    return {
+      z, cy, rx, ry, ryTop: ry, ryBot: ry,
+      p: 2.09, dorsalKeel: 0.06, ventralKeel: 0.07,
+      flankFlat: 0.2, pearBias: 0.06, croupGroove: 0.03,
+    };
+  }, start, end, (x, y, z, vN, uN, info) => shade(x, y, z, vN, uN, info.depthBottom), {
+    relief: (x, y, z) => coatFlowRelief(x, y, z, 0.11, 0.27, 20),
+  });
+}
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 
@@ -228,7 +248,6 @@ export const MOTION_PROFILE = Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   anatomicalPreset: 'canid',
-  bendSign: 1,
   archetype: 'quadruped',
   idle: 'guard',
   strideHz: 2.05,
@@ -461,7 +480,7 @@ function sculptorWithEyeMat(r) {
       const [a, b, c] = lo;
       const point = (x, y, z, color, mat = 1) => g.set(x - a, y - b, z - c, color, mat);
       const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const rod = (nodes, color, mat = 1) => g.sculptTaperedSpine(
+      const __legacySweep = (nodes, color, mat = 1) => g.sculptTaperedSpine(
         nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
         { color, material: mat, stepsPerSeg: 44 },
       );
@@ -477,7 +496,7 @@ function sculptorWithEyeMat(r) {
           }
         }
       }
-      draw({ point, clear, rod, loft });
+      draw({ point, clear, sweepLegacy: __legacySweep, loft });
     });
   };
 }
@@ -486,16 +505,16 @@ function sculptorWithEyeMat(r) {
 
   // 1. Pelvis (agile calico hindquarters)
   const pelvisPlug = loftSocketPlug(profile, -3, 1, 0.22, 2);
-  part('pelvis', 'root', [0, 19, -13], [-10, 12, -24], [10, 30, pelvisPlug.to + 2], ({ loft }) => {
-    loft(profile, -22, -3, calicoSkin);
+  part('pelvis', 'root', [0, 19, -13], [-10, 12, -24], [10, 30, pelvisPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, -22, -3, calicoSkin);
     pelvisPlug.draw(loft, pal.creamWhite);
   });
 
   // 2. Torso (lithe mouser spine with calico saddles & clean cream chest)
   const torsoBackPlug = loftSocketPlug(profile, -4, -1, 0.22, 2);
   const torsoFrontPlug = loftSocketPlug(profile, 17, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 20, 4], [-10, 12, torsoBackPlug.from - 2], [10, 30, torsoFrontPlug.to + 2], ({ loft }) => {
-    loft(profile, -4, 17, calicoSkin);
+  part('torso', 'pelvis', [0, 20, 4], [-10, 12, torsoBackPlug.from - 2], [10, 30, torsoFrontPlug.to + 2], ({ point, loft }) => {
+    __w13aLoft(point, profile, -4, 17, calicoSkin);
     torsoBackPlug.draw(loft, pal.creamWhite);
     torsoFrontPlug.draw(loft, pal.creamWhite);
   });
@@ -504,7 +523,7 @@ function sculptorWithEyeMat(r) {
   const neckBackPlug = loftSocketPlug(profile, 17, -1, 0.22, 2);
   const neckFrontPlug = loftSocketPlug(profile, 27, 1, 0.22, 2);
   part('neck', 'torso', [0, 23, 18], [-9, 17, neckBackPlug.from - 2], [9, 36, neckFrontPlug.to + 2], ({ point, loft }) => {
-    loft(profile, 17, 27, calicoSkin);
+    __w13aLoft(point, profile, 17, 27, calicoSkin);
     neckBackPlug.draw(loft, pal.creamWhite);
     neckFrontPlug.draw(loft, pal.creamWhite);
     // Crimson collar band around neck
@@ -526,10 +545,10 @@ function sculptorWithEyeMat(r) {
 
   // 4. Head (rounded calico cranium, pointed ears with pink lining, bright emerald eyes, pink nose)
   const headPlug = loftSocketPlug(profile, 27, -1, 0.22, 2);
-  part('head', 'neck', [0, 30, 27], [-10, 22, headPlug.from - 2], [10, 44, 42], ({ point, rod, loft }) => {
+  part('head', 'neck', [0, 30, 27], [-10, 22, headPlug.from - 2], [10, 44, 42], ({ point, loft }) => {
     headPlug.draw(loft, pal.creamWhite);
     const isOralCat = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
-    loft(profile, 27, 39, (x, y, z, v, u, depth) => {
+    __w13aLoft(point, profile, 27, 39, (x, y, z, v, u, depth) => {
       const lipZ = Math.round(28.6 - (z - 29) * 0.06);
       if (z === 36 && Math.abs(x) <= 2) {
         if (x === 0) {
@@ -552,7 +571,7 @@ function sculptorWithEyeMat(r) {
     // Pointed feline ears: left ear charcoal-black, right ear ginger-orange, both with pink inner lining
     for (const s of [-1, 1]) {
       const earOuter = s < 0 ? pal.charcoalBlack : pal.gingerOrange;
-      rod([[s * 3.6, 34.0, 29.0, 2.3], [s * 5.2, 38.2, 28.8, 1.8], [s * 5.6, 41.2, 28.6, 1.1]], earOuter);
+      __w13aSweep(point, [[s * 3.6, 34.0, 29.0, 2.3], [s * 5.2, 38.2, 28.8, 1.8], [s * 5.6, 41.2, 28.6, 1.1]], earOuter);
       box(point, s * 4, 35, 30, s * 5, 38, 30, pal.pinkEar);
       // Option B in-place eye socket: clear old pocket & carve 1-voxel dark backing
       for (const _es of [-1, 1]) {
@@ -586,7 +605,7 @@ function sculptorWithEyeMat(r) {
         }
       }
       // Soft cream whisker pads
-      rod([[s * 2.2, 27.8, 36.8, 1.4], [s * 3.4, 27.6, 36.2, 1.2]], pal.creamWhite);
+      __w13aSweep(point, [[s * 2.2, 27.8, 36.8, 1.4], [s * 3.4, 27.6, 36.2, 1.2]], pal.creamWhite);
     }
     // Crisp pink cat nose
     box(point, -1, 28, 39, 1, 29, 40, pal.pinkNose);
@@ -595,7 +614,7 @@ function sculptorWithEyeMat(r) {
   // 5. Articulated Jaw (recessed inner tongue trough + sealed cream chin)
   part('jaw', 'head', jawHinge, [-5, 22, 28], [5, 30, 40], ({ point, loft }) => {
     const isOralCatJaw = (c) => c === pal.oralGumHex || c === pal.oralPalateHex || c === pal.oralTongueHex || c === mouth.meta.throat;
-    loft(profile, 29, 39, (x, y, z, v, u, depth) => {
+    __w13aLoft(point, profile, 29, 39, (x, y, z, v, u, depth) => {
       const lipZ = Math.round(28.6 - (z - 29) * 0.06);
       if (y < lipZ && (Math.abs(u) >= 0.55 || z >= 37)) return pal.creamWhite(x, y, z);
       if (z >= 35 && z <= 36 && Math.abs(x) <= 2 && y < lipZ) {
@@ -637,17 +656,17 @@ function sculptorWithEyeMat(r) {
   });
 
   // 6. Expressive S-Curved 4-Segment Calico Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
-  part('tail_0', 'pelvis', [0, 20, -21], [-5, 16, -30], [5, 29, -18], ({ rod }) => {
-    rod([[0, 20.5, -20.5, 2.6], [0, 23.8, -24.5, 2.3], [0, 26.8, -28.0, 2.1]], pal.charcoalBlack);
+  part('tail_0', 'pelvis', [0, 20, -21], [-5, 16, -30], [5, 29, -18], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 20.5, -20.5, 2.6], [0, 23.8, -24.5, 2.3], [0, 26.8, -28.0, 2.1]], pal.charcoalBlack);
   });
-  part('tail_1', 'tail_0', [0, 27, -28], [-5, 24, -35], [5, 37, -25], ({ rod }) => {
-    rod([[0, 26.8, -27.5, 2.1], [0, 30.8, -30.5, 2.0], [0, 34.6, -32.2, 1.9]], pal.gingerOrange);
+  part('tail_1', 'tail_0', [0, 27, -28], [-5, 24, -35], [5, 37, -25], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 26.8, -27.5, 2.1], [0, 30.8, -30.5, 2.0], [0, 34.6, -32.2, 1.9]], pal.gingerOrange);
   });
-  part('tail_2', 'tail_1', [0, 35, -32], [-5, 32, -37], [5, 44, -27], ({ rod }) => {
-    rod([[0, 34.6, -31.8, 1.9], [0, 38.4, -31.6, 1.8], [0, 41.6, -29.8, 1.7]], pal.charcoalBlack);
+  part('tail_2', 'tail_1', [0, 35, -32], [-5, 32, -37], [5, 44, -27], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 34.6, -31.8, 1.9], [0, 38.4, -31.6, 1.8], [0, 41.6, -29.8, 1.7]], pal.charcoalBlack);
   });
-  part('tail_3', 'tail_2', [0, 42, -30], [-4, 39, -33], [4, 48, -23], ({ rod }) => {
-    rod([[0, 41.6, -29.6, 1.7], [0, 44.0, -27.2, 1.5], [0, 44.8, -24.8, 1.3]], pal.creamWhite);
+  part('tail_3', 'tail_2', [0, 42, -30], [-4, 39, -33], [4, 48, -23], ({ point, rod }) => {
+    __w13aSweep(point, [[0, 41.6, -29.6, 1.7], [0, 44.0, -27.2, 1.5], [0, 44.8, -24.8, 1.3]], pal.creamWhite);
   });
 
   // 7. Agile Feline Legs (even-Y lower pivots at y = 8, lo[1] = 0, solid white paws at y = 0..1)
@@ -657,22 +676,22 @@ function sculptorWithEyeMat(r) {
     const upperBackColor = s < 0 ? pal.gingerOrange : pal.charcoalBlack;
 
     // Front leg
-    part(`leg_F${side}_upper`, 'torso', [s * 5, 18, 12], [s * 5 - 4, 7, 8], [s * 5 + 4, 23, 17], ({ rod }) => {
-      rod([[s * 5.0, 20.5, 12.0, 2.6], [s * 5.0, 14.5, 12.4, 2.2], [s * 5.0, 8.2, 12.8, 1.9]], upperFrontColor);
+    part(`leg_F${side}_upper`, 'torso', [s * 5, 18, 12], [s * 5 - 4, 7, 8], [s * 5 + 4, 23, 17], ({ point, rod }) => {
+      __w13aSweep(point, [[s * 5.0, 20.5, 12.0, 2.6], [s * 5.0, 14.5, 12.4, 2.2], [s * 5.0, 8.2, 12.8, 1.9]], upperFrontColor);
     });
-    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 8, 13], [s * 5 - 4, 0, 9], [s * 5 + 4, 10, 19], ({ point, rod }) => {
-      rod([[s * 5.0, 8.4, 12.8, 1.9], [s * 5.0, 3.0, 13.4, 1.8]], pal.creamWhite);
+    part(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 5, 8, 13], [s * 5 - 4, 0, 9], [s * 5 + 4, 10, 19], ({ point}) => {
+      __w13aSweep(point, [[s * 5.0, 8.4, 12.8, 1.9], [s * 5.0, 3.0, 13.4, 1.8]], pal.creamWhite);
       // Grounded white sock paw flush at y = 0..1
       box(point, s * 5 - 2, 0, 12, s * 5 + 2, 1, 17, pal.creamWhite);
       box(point, s * 5 - 1, 0, 13, s * 5 + 1, 0, 16, pal.pawPink);
     });
 
     // Hind leg
-    part(`leg_B${side}_upper`, 'pelvis', [s * 5, 18, -13], [s * 5 - 4, 7, -18], [s * 5 + 4, 23, -8], ({ rod }) => {
-      rod([[s * 5.0, 20.5, -13.0, 2.9], [s * 5.0, 14.0, -14.6, 2.3], [s * 5.0, 8.2, -13.4, 2.0]], upperBackColor);
+    part(`leg_B${side}_upper`, 'pelvis', [s * 5, 18, -13], [s * 5 - 4, 7, -18], [s * 5 + 4, 23, -8], ({ point, rod }) => {
+      __w13aSweep(point, [[s * 5.0, 20.5, -13.0, 2.9], [s * 5.0, 14.0, -14.6, 2.3], [s * 5.0, 8.2, -13.4, 2.0]], upperBackColor);
     });
-    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 5, 8, -13], [s * 5 - 4, 0, -17], [s * 5 + 4, 10, -7], ({ point, rod }) => {
-      rod([[s * 5.0, 8.4, -13.4, 1.9], [s * 5.0, 3.0, -12.4, 1.8]], pal.creamWhite);
+    part(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 5, 8, -13], [s * 5 - 4, 0, -17], [s * 5 + 4, 10, -7], ({ point}) => {
+      __w13aSweep(point, [[s * 5.0, 8.4, -13.4, 1.9], [s * 5.0, 3.0, -12.4, 1.8]], pal.creamWhite);
       // Grounded white sock hind paw flush at y = 0..1
       box(point, s * 5 - 2, 0, -14, s * 5 + 2, 1, -9, pal.creamWhite);
       box(point, s * 5 - 1, 0, -13, s * 5 + 1, 0, -10, pal.pawPink);

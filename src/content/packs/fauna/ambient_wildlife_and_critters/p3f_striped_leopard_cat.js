@@ -4,7 +4,8 @@ import {
 } from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { axialProfile, sculptor, loftSocketPlug, loftAnatomical, sweepTransportTube } from '../../../../core/creature_motion/AnatomyLoft.js';
+import { coatFlowRelief } from '../../../../core/creature_motion/AnatomicalSections.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 
@@ -239,7 +240,6 @@ export const eyeProfile = EYE_PROFILE;
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   anatomicalPreset: 'canid',
-  bendSign: -1,
   idle: 'prowl',
   strideHz: 2.05,
   breathHz: 0.44,
@@ -290,6 +290,15 @@ function makeBodyProfile() {
     [40, 29.8, 2.8, 2.8],
   ]);
 }
+
+const WILDCAT_RELIEF = (x, y, z) => coatFlowRelief(x, y, z, 0.42, 0.16, 17);
+const WILDCAT_LANDMARKS = Object.freeze([
+  { mirror: true, x: 5.2, y: 27.5, z: -15, rx: 4.5, ry: 5.5, rz: 7.5, weight: 0.72 }, // haunch musculature
+  { mirror: false, x: 0, y: 31.8, z: -11, rx: 3.0, ry: 2.2, rz: 9.0, weight: 0.35 },  // lumbar spine ridge
+  { mirror: true, x: 5.6, y: 27.5, z: 10, rx: 4.5, ry: 5.5, rz: 7.0, weight: 0.68 },  // scapula shoulder mass
+  { mirror: false, x: 0, y: 32.8, z: 12, rx: 3.2, ry: 2.4, rz: 7.5, weight: 0.42 },   // withers crest
+  { mirror: false, x: 0, y: 20.5, z: 12, rx: 4.5, ry: 3.5, rz: 6.0, weight: 0.45 },   // deep brisket keel
+]);
 
 function box(point, x0, y0, z0, x1, y1, z1, colorFn) {
   const sx = Math.floor(Math.min(x0, x1));
@@ -459,25 +468,29 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
   // 1. Pelvis (agile tawny-ochre hindquarters with dark rosettes & dorsal stripes)
   const pelvisPlug = loftSocketPlug(profile, -1, 1, 0.22, 2);
-  part('pelvis', 'root', [0, 25, -13], [-10, 16, -26], [10, 36, pelvisPlug.to + 2], ({ loft }) => {
-    loft(profile, -24, -1, catBodySkin);
+  part('pelvis', 'root', [0, 25, -13], [-11, 15, -26], [11, 37, pelvisPlug.to + 2], ({ point, loft }) => {
+    loftAnatomical(point, profile, -24, -1, catBodySkin, { relief: WILDCAT_RELIEF, landmarks: WILDCAT_LANDMARKS, maxReliefPad: 2.0 });
     pelvisPlug.draw(loft, pal.coatTawny);
   });
 
-  // 2. Torso (lithe striped wildcat barrel & cream chest)
+  // 2. Torso (lithe striped wildcat barrel & cream chest with scapula/withers/keel relief)
   const torsoBackPlug = loftSocketPlug(profile, -2, -1, 0.22, 2);
   const torsoFrontPlug = loftSocketPlug(profile, 18, 1, 0.22, 2);
-  part('torso', 'pelvis', [0, 25, 2], [-10, 16, torsoBackPlug.from - 2], [10, 36, torsoFrontPlug.to + 2], ({ loft }) => {
-    loft(profile, -2, 18, catBodySkin);
+  part('torso', 'pelvis', [0, 25, 2], [-11, 15, torsoBackPlug.from - 2], [11, 38, torsoFrontPlug.to + 2], ({ point, loft }) => {
+    loftAnatomical(point, profile, -2, 18, catBodySkin, { relief: WILDCAT_RELIEF, landmarks: WILDCAT_LANDMARKS, maxReliefPad: 2.0 });
     torsoBackPlug.draw(loft, pal.coatTawny);
     torsoFrontPlug.draw(loft, pal.coatTawny);
   });
 
-  // 3. Neck (supple striped wildcat neck)
+  // 3. Neck (supple striped wildcat neck with parallel-transport sweep)
   const neckBackPlug = loftSocketPlug(profile, 18, -1, 0.22, 2);
   const neckFrontPlug = loftSocketPlug(profile, 30, 1, 0.20, 2);
-  part('neck', 'torso', [0, 27, 18], [-8, 19, neckBackPlug.from - 2], [8, 39, neckFrontPlug.to + 2], ({ loft }) => {
-    loft(profile, 18, 30, catBodySkin);
+  part('neck', 'torso', [0, 27, 18], [-9, 18, neckBackPlug.from - 2], [9, 40, neckFrontPlug.to + 2], ({ point, loft }) => {
+    sweepTransportTube(point, [
+      { x: 0, y: 26.5, z: 18, rx: 7.0, ryTop: 7.0, ryBot: 6.4, dorsalKeel: 0.14 },
+      { x: 0, y: 29.8, z: 24, rx: 5.5, ryTop: 5.5, ryBot: 5.2, dorsalKeel: 0.12 },
+      { x: 0, y: 32.5, z: 30, rx: 5.8, ryTop: 5.4, ryBot: 5.0, dorsalKeel: 0.08 },
+    ], catBodySkin, { relief: WILDCAT_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.5 });
     neckBackPlug.draw(loft, pal.coatTawny);
     neckFrontPlug.draw(loft, pal.coatTawny);
   });
@@ -580,20 +593,36 @@ function _w7b_orig_buildVisual(ctx = {}) {
   // 6. Ringed 4-Segment Balancing Wildcat Tail (tail_0 -> tail_1 -> tail_2 -> tail_3)
   const ringedTail = (x, y, z) => (((Math.abs(Math.round(z)) % 4) < 2) ? pal.stripeDark(x, y, z) : pal.coatTawny(x, y, z));
 
-  part('tail_0', 'pelvis', [0, 25, -23], [-5, 19, -34], [5, 29, -21], ({ rod }) => {
-    rod([[0, 25, -23, 2.3], [0, 23, -32, 2.2]], ringedTail);
+  part('tail_0', 'pelvis', [0, 25, -23], [-5, 19, -34], [5, 29, -21], ({ point }) => {
+    sweepTransportTube(point, [
+      { x: 0, y: 25, z: -23, rx: 2.5, ryTop: 2.5, ryBot: 2.2 },
+      { x: 0, y: 24.2, z: -27.5, rx: 2.4, ryTop: 2.3, ryBot: 2.1 },
+      { x: 0, y: 23, z: -32, rx: 2.3, ryTop: 2.2, ryBot: 2.1 },
+    ], ringedTail, { relief: WILDCAT_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
   });
 
-  part('tail_1', 'tail_0', [0, 23, -32], [-5, 15, -43], [5, 26, -30], ({ rod }) => {
-    rod([[0, 23, -32, 2.2], [0, 18, -41, 2.1]], ringedTail);
+  part('tail_1', 'tail_0', [0, 23, -32], [-5, 15, -43], [5, 26, -30], ({ point }) => {
+    sweepTransportTube(point, [
+      { x: 0, y: 23, z: -32, rx: 2.3, ryTop: 2.2, ryBot: 2.1 },
+      { x: 0, y: 20.5, z: -36.5, rx: 2.2, ryTop: 2.1, ryBot: 2.0 },
+      { x: 0, y: 18, z: -41, rx: 2.1, ryTop: 2.1, ryBot: 1.9 },
+    ], ringedTail, { relief: WILDCAT_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
   });
 
-  part('tail_2', 'tail_1', [0, 18, -41], [-5, 14, -52], [5, 22, -39], ({ rod }) => {
-    rod([[0, 18, -41, 2.1], [0, 17, -50, 2.0]], ringedTail);
+  part('tail_2', 'tail_1', [0, 18, -41], [-5, 14, -52], [5, 22, -39], ({ point }) => {
+    sweepTransportTube(point, [
+      { x: 0, y: 18, z: -41, rx: 2.1, ryTop: 2.1, ryBot: 1.9 },
+      { x: 0, y: 17.2, z: -45.5, rx: 2.05, ryTop: 2.0, ryBot: 1.9 },
+      { x: 0, y: 17, z: -50, rx: 2.0, ryTop: 1.9, ryBot: 1.8 },
+    ], ringedTail, { relief: WILDCAT_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
   });
 
-  part('tail_3', 'tail_2', [0, 17, -50], [-5, 15, -60], [5, 24, -48], ({ rod }) => {
-    rod([[0, 17, -50, 2.0], [0, 20, -58, 1.7]], pal.stripeDark);
+  part('tail_3', 'tail_2', [0, 17, -50], [-5, 15, -60], [5, 24, -48], ({ point }) => {
+    sweepTransportTube(point, [
+      { x: 0, y: 17, z: -50, rx: 2.0, ryTop: 1.9, ryBot: 1.8 },
+      { x: 0, y: 18.4, z: -54.5, rx: 1.9, ryTop: 1.9, ryBot: 1.7 },
+      { x: 0, y: 20, z: -58, rx: 1.7, ryTop: 1.7, ryBot: 1.5 },
+    ], pal.stripeDark, { relief: WILDCAT_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
   });
 
   // 7. Four Agile 3-Segment Digitigrade Wildcat Legs (paws strictly flush at y = 0 on LOD0 & LOD1)
@@ -617,8 +646,13 @@ function _w7b_orig_buildVisual(ctx = {}) {
       leg.hip,
       [hx - 5, ky - 3, Math.min(hz, kz) - 5],
       [hx + 5, hy + 4, Math.max(hz, kz) + 5],
-      ({ rod }) => {
-        rod([[hx, hy, hz, 3.0], [kx, ky, kz, 2.2]], legRing);
+      ({ point }) => {
+        const isHind = leg.key.startsWith('B');
+        sweepTransportTube(point, [
+          { x: hx, y: hy, z: hz, rx: isHind ? 3.5 : 3.2, ryTop: isHind ? 3.7 : 3.3, ryBot: isHind ? 3.4 : 3.0 },
+          { x: hx * 0.99, y: (hy + ky) * 0.5, z: (hz + kz) * 0.5 + (isHind ? -0.6 : 0.4), rx: isHind ? 2.9 : 2.7, ryTop: isHind ? 3.0 : 2.7, ryBot: isHind ? 2.7 : 2.5 },
+          { x: kx, y: ky, z: kz, rx: 2.2, ryTop: 2.3, ryBot: 2.1 },
+        ], legRing, { relief: WILDCAT_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
       },
     );
 
@@ -628,8 +662,12 @@ function _w7b_orig_buildVisual(ctx = {}) {
       leg.knee,
       [kx - 4, ay - 2, Math.min(kz, az) - 4],
       [kx + 4, ky + 3, Math.max(kz, az) + 4],
-      ({ rod }) => {
-        rod([[kx, ky, kz, 2.1], [ax, ay, az, 1.8]], legRing);
+      ({ point }) => {
+        sweepTransportTube(point, [
+          { x: kx, y: ky, z: kz, rx: 2.2, ryTop: 2.2, ryBot: 2.0 },
+          { x: kx, y: (ky + ay) * 0.5, z: (kz + az) * 0.5, rx: 2.0, ryTop: 2.0, ryBot: 1.9 },
+          { x: ax, y: ay, z: az, rx: 1.85, ryTop: 1.9, ryBot: 1.75 },
+        ], legRing, { relief: WILDCAT_RELIEF, capStart: true, capEnd: true, maxReliefPad: 1.0 });
       },
     );
 
