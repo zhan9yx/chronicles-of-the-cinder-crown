@@ -24,7 +24,7 @@ import { FREEPORT_DISTRICT_PALETTES } from './freeportLandmarkSpecs.js';
 
 export const entryId = 'c9_fpt_grand_adventurers_guild';
 
-const VS = 0.08;
+const VS = 0.0625; // Upgraded to 0.0625m (1/16m) in Wave-21A
 const DIM_X = 196;
 const DIM_Y = 196;
 const DIM_Z = 176;
@@ -1153,4 +1153,4 @@ export function build(...args) {
 }
 export const buildVisual = build;
 
-export const kineticParts = Object.freeze([Object.freeze({ "node": "adventurers_guild_call_bell", "mode": "oscillate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([0, 10.16, 4.76]), "amplitude": 0.34, "speed": 1.6 }), Object.freeze({ "node": "adventurers_guild_compass_vane", "mode": "oscillate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([0, 13.36, -0.04]), "amplitude": 6.2832, "speed": 0.55 }), Object.freeze({ "node": "adventurers_guild_front_door", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([-1.36, 0.72, 3.56]), "amplitude": 0.45, "speed": 0.75 })]);
+export const kineticParts = Object.freeze([Object.freeze({ "node": "adventurers_guild_call_bell", "mode": "oscillate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([0.0, 7.9375, 3.7188]), "amplitude": 0.34, "speed": 1.6 }), Object.freeze({ "node": "adventurers_guild_compass_vane", "mode": "oscillate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([0.0, 10.4375, -0.0312]), "amplitude": 6.2832, "speed": 0.55 }), Object.freeze({ "node": "adventurers_guild_front_door", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([-1.0625, 0.5625, 2.7812]), "amplitude": 0.45, "speed": 0.75 })]);

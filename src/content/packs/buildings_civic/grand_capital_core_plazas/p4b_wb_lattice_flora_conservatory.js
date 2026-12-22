@@ -19,7 +19,8 @@ export const id = entryId;
 
 const VS = 1 / 16; // Upgraded from 5/64 (0.078125m) to 0.0625m (S = 1.25x lattice)
 const OLD_VS = 5 / 64;
-const SCALE = 1.25;
+const SCALE = 0.94; // Wave-21A LOD0 <= 350K at VS=0.0625 (authentic paint() grain preserved)
+const PROP_SCALE = SCALE / (OLD_VS / VS); // 0.94 / 1.25 = 0.752 for meter-authored sizes/sockets
 const W = 250;
 const H = 256;
 const TOP_H = 32; // Upper overflow subgrid (fineY = 256..287) so cupola crown & finial up to gy=215 (269) build unclipped
@@ -753,14 +754,14 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
 
   const glassPanes = rawPanes.map((p) => ({
     position: toLocal(p.gx, p.gy, p.gz),
-    size: p.size,
+    size: [+(p.size[0] * PROP_SCALE).toFixed(4), +(p.size[1] * PROP_SCALE).toFixed(4)],
     rotation: [0, p.yaw, 0],
     tint: p.tint,
   }));
 
   const clothParts = rawCloths.map((c) => ({
     position: toLocal(c.gx, c.gy, c.gz),
-    size: c.size,
+    size: [+(c.size[0] * PROP_SCALE).toFixed(4), +(c.size[1] * PROP_SCALE).toFixed(4)],
     rotation: [0, c.yaw, 0],
     tint: c.tint,
     pin: c.pin,
@@ -779,7 +780,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     plan: facadePlan,
     glassPaneCount: glassPanes.length,
     clothPartCount: clothParts.length,
-    domeFinialHeightMeters: (cupTop + 17 - GRADE) * OLD_VS,
+    domeFinialHeightMeters: (cupTop + 17 - GRADE) * SCALE * VS,
   };
 
   const handle = finish(resolvedId, realGrid, ctx, {
@@ -902,9 +903,9 @@ function _s2w6BaseBuild(...args) {
 }
 
 // [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":6.0938},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":5.1938},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":6.0938},"yaw":3.1416}},{"id":"sock_site_inscription_clue","kind":"clue","approachLocal":{"position":{"x":-1.2431,"y":0.9,"z":0.0587},"yaw":3.1416},"contactLocal":{"position":{"x":-1.2431,"y":0.9,"z":-0.6413},"yaw":3.1416},"exitLocal":{"position":{"x":-1.2431,"y":0.9,"z":0.0587},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.4503,"y":0,"z":-0.2619},"yaw":3.1416},"contactLocal":{"position":{"x":1.4503,"y":0,"z":-0.9619},"yaw":3.1416},"exitLocal":{"position":{"x":1.4503,"y":0,"z":-0.2619},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":4.5825},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":3.9057},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":4.5825},"yaw":3.1416}},{"id":"sock_site_inscription_clue","kind":"clue","approachLocal":{"position":{"x":-0.9348,"y":0.6768,"z":0.0441},"yaw":3.1416},"contactLocal":{"position":{"x":-0.9348,"y":0.6768,"z":-0.4823},"yaw":3.1416},"exitLocal":{"position":{"x":-0.9348,"y":0.6768,"z":0.0441},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.0906,"y":0,"z":-0.1969},"yaw":3.1416},"contactLocal":{"position":{"x":1.0906,"y":0,"z":-0.7233},"yaw":3.1416},"exitLocal":{"position":{"x":1.0906,"y":0,"z":-0.1969},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.0528,"z":0.4888},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.0528,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.0528,"z":0.4888},"yaw":3.1416}}]);
 export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,5.1938]},{"id":"site_inscription_clue","kind":"clue","socket":"sock_site_inscription_clue","at":[-1.2431,0.9,-0.6413]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.4503,0,-0.9619],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
+export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,3.9057]},{"id":"site_inscription_clue","kind":"clue","socket":"sock_site_inscription_clue","at":[-0.9348,0.6768,-0.4823]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.0906,0,-0.7233],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.0528,0]}]});
 export const kineticParts = Object.freeze([]);
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});

@@ -28,9 +28,12 @@ const DIM_Z = 176;
 const NEW_DIM_X = 256;
 const NEW_DIM_Y = 204;
 const NEW_DIM_Z = 212;
-const SCALE_X = NEW_DIM_X / DIM_X; // 1.142857 (-4.7% X span fits single 256-cell grid cleanly)
-const SCALE_Y = OLD_VS / VS;       // 1.2
-const SCALE_Z = OLD_VS / VS;       // 1.2
+const SCALE_X = 0.90; // Wave-21A LOD0 <= 350K at VS=0.0625 (authentic paint() grain preserved)
+const SCALE_Y = 0.90;
+const SCALE_Z = 0.90;
+const PROP_SCALE_X = SCALE_X / (NEW_DIM_X / DIM_X);
+const PROP_SCALE_Y = SCALE_Y / (OLD_VS / VS);
+const PROP_SCALE_Z = SCALE_Z / (OLD_VS / VS);
 
 const CX = 112;
 const CZ = 88;
@@ -660,8 +663,8 @@ function buildTriumphalEndFacades(g, m, glassSpecs, clothSpecs, isLod1) {
         vx: bx,
         vy: FLOOR2 + 20,
         vz: plane + sign * 8.5,
-        wM: 0.72,
-        hM: 1.95,
+        wM: r4(0.72 * PROP_SCALE_X),
+        hM: r4(1.95 * PROP_SCALE_Y),
         rot: [0, faceYaw, 0],
         tint: sx < 0 ? m.awningRed : m.bannerBlue,
         pin: 'top',
@@ -758,9 +761,9 @@ function buildSideArcadeElevations(g, m, glassSpecs, clothSpecs, isLod1) {
           vx: plane + sign * 5.2,
           vy: awnY - 1.4,
           vz: bz,
-          wM: r4((archR * 2 + 2) * VS),
-          hM: 0.78,
-          rot: [0, sideYaw, -0.52],
+          wM: r4((archR * 2 + 2) * SCALE_Z * VS),
+          hM: r4(0.78 * PROP_SCALE_Y),
+          rot: [-Math.PI * 0.5, sign * (Math.PI * 0.5 - 0.52), sign * Math.PI * 0.5],
           tint: bi % 2 === 0 ? m.awningRed : m.awningCream,
           pin: 'top',
           amp: 0.04,
@@ -1049,9 +1052,9 @@ function buildMansardAndSkylightRoof(g, m, glassSpecs, isLod1) {
       vz: zMid,
       wVox: bayLenVox,
       hVox: slopeLenVox - 2,
-      pitch: 0,
-      yaw: -Math.PI * 0.5,
-      roll: Math.PI * 0.5 - slopeAngle,
+      pitch: -Math.PI * 0.5,
+      yaw: -slopeAngle,
+      roll: Math.PI * 0.5,
       tint: 0xd8f0ff,
     });
     glassSpecs.push({
@@ -1060,9 +1063,9 @@ function buildMansardAndSkylightRoof(g, m, glassSpecs, isLod1) {
       vz: zMid,
       wVox: bayLenVox,
       hVox: slopeLenVox - 2,
-      pitch: 0,
-      yaw: Math.PI * 0.5,
-      roll: -(Math.PI * 0.5 - slopeAngle),
+      pitch: -Math.PI * 0.5,
+      yaw: slopeAngle,
+      roll: Math.PI * 0.5,
       tint: 0xd8f0ff,
     });
   }
@@ -1131,7 +1134,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     glassSpecs.map((p) =>
       Object.freeze({
         position: Object.freeze([mX(p.vx), mY(p.vy), mZ(p.vz)]),
-        size: Object.freeze([r4(p.wVox * OLD_VS), r4(p.hVox * OLD_VS)]),
+        size: Object.freeze([r4(p.wVox * SCALE_X * VS), r4(p.hVox * SCALE_Y * VS)]),
         rotation: Object.freeze([r4(p.pitch || 0), r4(p.yaw || 0), r4(p.roll || 0)]),
         tint: p.tint,
       })
@@ -1223,7 +1226,7 @@ function _s2w6BaseBuild(...args) {
 }
 
 // [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0.5,"z":7.2813},"yaw":0},"contactLocal":{"position":{"x":0,"y":0.5,"z":6.3813},"yaw":0},"exitLocal":{"position":{"x":0,"y":0.5,"z":7.2813},"yaw":3.1416}},{"id":"sock_site_inscription_clue","kind":"clue","approachLocal":{"position":{"x":-0.5625,"y":1.4,"z":-0.2438},"yaw":3.1416},"contactLocal":{"position":{"x":-0.5625,"y":1.4,"z":-0.9438},"yaw":3.1416},"exitLocal":{"position":{"x":-0.5625,"y":1.4,"z":-0.2438},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":0.6563,"y":0.5,"z":-0.7156},"yaw":3.1416},"contactLocal":{"position":{"x":0.6563,"y":0.5,"z":-1.4156},"yaw":3.1416},"exitLocal":{"position":{"x":0.6563,"y":0.5,"z":-0.7156},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.9,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.9,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.9,"z":0.65},"yaw":3.1416}}]);
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0.375,"z":5.461},"yaw":0},"contactLocal":{"position":{"x":0,"y":0.375,"z":4.786},"yaw":0},"exitLocal":{"position":{"x":0,"y":0.375,"z":5.461},"yaw":3.1416}},{"id":"sock_site_inscription_clue","kind":"clue","approachLocal":{"position":{"x":-0.443,"y":1.05,"z":-0.1829},"yaw":3.1416},"contactLocal":{"position":{"x":-0.443,"y":1.05,"z":-0.7079},"yaw":3.1416},"exitLocal":{"position":{"x":-0.443,"y":1.05,"z":-0.1829},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":0.5168,"y":0.375,"z":-0.5367},"yaw":3.1416},"contactLocal":{"position":{"x":0.5168,"y":0.375,"z":-1.0617},"yaw":3.1416},"exitLocal":{"position":{"x":0.5168,"y":0.375,"z":-0.5367},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.425,"z":0.4875},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.425,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.425,"z":0.4875},"yaw":3.1416}}]);
 export const furnishingMeta = Object.freeze({ interactionSockets });
 export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0.5,6.3813]},{"id":"site_inscription_clue","kind":"clue","socket":"sock_site_inscription_clue","at":[-0.5625,1.4,-0.9438]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[0.6563,0.5,-1.4156],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.9,0]}]});
 export const kineticParts = Object.freeze([]);

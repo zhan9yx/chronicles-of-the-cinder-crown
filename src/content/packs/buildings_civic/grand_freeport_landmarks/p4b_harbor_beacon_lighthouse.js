@@ -27,7 +27,8 @@ export const entryId = id;
 
 const VS = 1 / 16; // 0.0625m unified standard grain (upgraded from 0.08m via 2-tier vertical split)
 const OLD_VS = 0.08;
-const SCALE = OLD_VS / VS; // 1.28
+const SCALE = 0.92; // Wave-21A total LOD0 <= 350K at VS=0.0625 (incl. gHigh; authentic paint() grain preserved)
+const PROP_SCALE = SCALE / (OLD_VS / VS); // 0.92 / 1.28 = 0.71875 for meter-authored sizes/sockets
 const DIM_X = 184;
 const DIM_Y = 256;
 const DIM_Z = 180;
@@ -862,7 +863,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
       Object.freeze({
         position: toLocal(p.gx, p.gy, p.gz),
         rotation: Object.freeze([...p.rot]),
-        size: Object.freeze([...p.size]),
+        size: Object.freeze([r4(p.size[0] * PROP_SCALE), r4(p.size[1] * PROP_SCALE)]),
         tint: p.tint,
       }),
     ),
@@ -873,7 +874,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
       Object.freeze({
         position: toLocal(cp.gx, cp.gy, cp.gz),
         rotation: Object.freeze([...cp.rot]),
-        size: Object.freeze([...cp.size]),
+        size: Object.freeze([r4(cp.size[0] * PROP_SCALE), r4(cp.size[1] * PROP_SCALE)]),
         tint: cp.tint,
         pin: 'top',
         amplitude: cp.amp,
@@ -918,6 +919,21 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     hLow.bounds = mergedBounds;
     if (hLow.object3D) {
       hLow.object3D.bounds = mergedBounds;
+    }
+    if (hLow.stats && hHigh.stats) {
+      const mergedStats = Object.freeze({
+        ...hLow.stats,
+        vertexCount: (hLow.stats.vertexCount || 0) + (hHigh.stats.vertexCount || 0),
+        triangleCount: (hLow.stats.triangleCount || 0) + (hHigh.stats.triangleCount || 0),
+        solidVoxels: (typeof hLow.stats.solidVoxels === 'number' && typeof hHigh.stats.solidVoxels === 'number')
+          ? hLow.stats.solidVoxels + hHigh.stats.solidVoxels
+          : hLow.stats.solidVoxels,
+        distinctColorCount: (typeof hLow.stats.distinctColorCount === 'number' && typeof hHigh.stats.distinctColorCount === 'number')
+          ? Math.max(hLow.stats.distinctColorCount, hHigh.stats.distinctColorCount)
+          : hLow.stats.distinctColorCount,
+      });
+      hLow.stats = mergedStats;
+      if (hLow.object3D) hLow.object3D.stats = mergedStats;
     }
     if (typeof hLow.vertexCount === 'number' && typeof hHigh.vertexCount === 'number') {
       hLow.vertexCount += hHigh.vertexCount;
@@ -977,9 +993,9 @@ function _s2w6BaseBuild(...args) {
 }
 
 // [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":7.5938},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":6.6938},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":7.5938},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.4437,"y":0,"z":-0.2766},"yaw":3.1416},"contactLocal":{"position":{"x":-1.4437,"y":0,"z":-1.0266},"yaw":3.1416},"exitLocal":{"position":{"x":-1.4437,"y":0,"z":-0.2766},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.4437,"y":0,"z":-0.5319},"yaw":3.1416},"contactLocal":{"position":{"x":1.4437,"y":0,"z":-1.2319},"yaw":3.1416},"exitLocal":{"position":{"x":1.4437,"y":0,"z":-0.5319},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":5.458},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":4.8112},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":5.458},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.0377,"y":0,"z":-0.1988},"yaw":3.1416},"contactLocal":{"position":{"x":-1.0377,"y":0,"z":-0.7379},"yaw":3.1416},"exitLocal":{"position":{"x":-1.0377,"y":0,"z":-0.1988},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.0377,"y":0,"z":-0.3823},"yaw":3.1416},"contactLocal":{"position":{"x":1.0377,"y":0,"z":-0.8854},"yaw":3.1416},"exitLocal":{"position":{"x":1.0377,"y":0,"z":-0.3823},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.0063,"z":0.4672},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.0063,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.0063,"z":0.4672},"yaw":3.1416}}]);
 export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,6.6938]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.4437,0,-1.0266],"domain":"cooking"},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.4437,0,-1.2319],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
+export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,4.8112]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.0377,0,-0.7379],"domain":"cooking"},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.0377,0,-0.8854],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.0063,0]}]});
 export const kineticParts = Object.freeze([]);
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});

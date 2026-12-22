@@ -60,7 +60,7 @@ function makeKineticTransform() {
 
 export const entryId = 'c9_cap_dc_sun_crown_chancery';
 
-const VS = 0.08;
+const VS = 0.0625; // Upgraded to 0.0625m (1/16m) in Wave-21A
 const DIM_X = 184;
 const DIM_Y = 196;
 const DIM_Z = 188;
@@ -1162,4 +1162,4 @@ export function build(...args) {
 }
 export const buildVisual = build;
 
-export const kineticParts = Object.freeze([Object.freeze({ "node": "sun_crown_chancery_finial", "mode": "oscillate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([0, 14.72, -0.12]), "amplitude": 6.2832, "speed": 0.5 }), Object.freeze({ "node": "sun_crown_chancery_bell", "mode": "oscillate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([0, 11.12, 3.96]), "amplitude": 0.34, "speed": 1.65 }), Object.freeze({ "node": "sun_crown_chancery_front_door", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([-1.36, 0.72, 3.32]), "amplitude": 0.45, "speed": 0.75 })]);
+export const kineticParts = Object.freeze([Object.freeze({ "node": "sun_crown_chancery_finial", "mode": "oscillate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([0.0, 11.5, -0.0938]), "amplitude": 6.2832, "speed": 0.5 }), Object.freeze({ "node": "sun_crown_chancery_bell", "mode": "oscillate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([0.0, 8.6875, 3.0938]), "amplitude": 0.34, "speed": 1.65 }), Object.freeze({ "node": "sun_crown_chancery_front_door", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([-1.0625, 0.5625, 2.5938]), "amplitude": 0.45, "speed": 0.75 })]);

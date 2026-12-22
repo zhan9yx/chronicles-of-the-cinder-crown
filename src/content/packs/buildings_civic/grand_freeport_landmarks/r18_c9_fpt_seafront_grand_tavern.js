@@ -23,7 +23,7 @@ import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js'
 
 export const entryId = 'c9_fpt_seafront_grand_tavern';
 
-const VS = 5 / 64; // 0.078125m
+const VS = 0.0625; // Upgraded to 0.0625m (1/16m) in Wave-21A
 const W = 216;
 const H = 192;
 const D = 180;
@@ -1046,7 +1046,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       id: 'tavern_harbor_awning_west',
       position: [mx(A + 26.5), wy(FLOOR2 - 5.2), mz(galZ1 + 9.8)],
       rotation: [-0.88, 0, 0],
-      size: [2.8, 1.25],
+      size: [2.24, 1.0],
       tint: 0x265c6e,
       pin: 'top',
       amplitude: 0.04,
@@ -1055,7 +1055,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       id: 'tavern_harbor_awning_east',
       position: [mx(B - 26.5), wy(FLOOR2 - 5.2), mz(galZ1 + 9.8)],
       rotation: [-0.88, 0, 0],
-      size: [2.8, 1.25],
+      size: [2.24, 1.0],
       tint: 0xa83628,
       pin: 'top',
       amplitude: 0.04,
@@ -1065,7 +1065,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       id: 'tavern_gallery_banner_1',
       position: [mx(galX0 + 2.5), wy(FLOOR3 + 18.0), mz(galZ1 + 3.8)],
       rotation: [0, 0, 0],
-      size: [0.52, 1.55],
+      size: [0.416, 1.24],
       tint: 0xa83628,
       pin: 'top',
       amplitude: 0.06,
@@ -1074,7 +1074,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       id: 'tavern_gallery_banner_2',
       position: [mx(MID - 40.0 + 0.5), wy(FLOOR3 + 18.0), mz(galZ1 + 3.8)],
       rotation: [0, 0, 0],
-      size: [0.52, 1.55],
+      size: [0.416, 1.24],
       tint: 0xd4a438,
       pin: 'top',
       amplitude: 0.06,
@@ -1083,7 +1083,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       id: 'tavern_gallery_banner_3',
       position: [mx(MID + 40.0 + 0.5), wy(FLOOR3 + 18.0), mz(galZ1 + 3.8)],
       rotation: [0, 0, 0],
-      size: [0.52, 1.55],
+      size: [0.416, 1.24],
       tint: 0xd4a438,
       pin: 'top',
       amplitude: 0.06,
@@ -1092,7 +1092,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       id: 'tavern_gallery_banner_4',
       position: [mx(galX1 - 1.5), wy(FLOOR3 + 18.0), mz(galZ1 + 3.8)],
       rotation: [0, 0, 0],
-      size: [0.52, 1.55],
+      size: [0.416, 1.24],
       tint: 0x265c6e,
       pin: 'top',
       amplitude: 0.06,

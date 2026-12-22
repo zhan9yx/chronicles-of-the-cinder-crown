@@ -24,7 +24,7 @@ import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js'
 
 export const entryId = 'c9_fpt_deepwell_collar_plaza';
 
-const VS = 5 / 64; // 0.078125m
+const VS = 0.0625; // Upgraded to 0.0625m (1/16m) in Wave-21A
 const W = 208;
 const H = 192;
 const D = 200;
@@ -708,7 +708,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
       id: 'deepwell_banner_south_west',
       position: [wx(MID_X - 24), wy(FLOOR2 + 24), wz(D_WALL + 4)],
       rotation: [0, 0, 0],
-      size: [0.9, 2.7],
+      size: [0.72, 2.16],
       tint: 0x8f2d26,
       pin: 'top',
     },
@@ -716,7 +716,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
       id: 'deepwell_banner_south_east',
       position: [wx(MID_X + 24), wy(FLOOR2 + 24), wz(D_WALL + 4)],
       rotation: [0, 0, 0],
-      size: [0.9, 2.7],
+      size: [0.72, 2.16],
       tint: 0x8f2d26,
       pin: 'top',
     },
@@ -724,7 +724,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
       id: 'deepwell_banner_north_west',
       position: [wx(MID_X - 24), wy(FLOOR2 + 24), wz(C - 4)],
       rotation: [0, Math.PI, 0],
-      size: [0.9, 2.7],
+      size: [0.72, 2.16],
       tint: 0xb88b3e,
       pin: 'top',
     },
@@ -732,7 +732,7 @@ function _buildDryRaw(id = entryId, ctx = {}) {
       id: 'deepwell_banner_north_east',
       position: [wx(MID_X + 24), wy(FLOOR2 + 24), wz(C - 4)],
       rotation: [0, Math.PI, 0],
-      size: [0.9, 2.7],
+      size: [0.72, 2.16],
       tint: 0xb88b3e,
       pin: 'top',
     },
@@ -892,4 +892,4 @@ export function build(...args) {
 }
 export const buildVisual = build;
 
-export const kineticParts = Object.freeze([Object.freeze({ "node": "deepwell_collar_hoist_drum", "mode": "rotate", "axis": Object.freeze([0, 0, 1]), "pivot": Object.freeze([0, 10.7813, 0]), "speed": 0.7 }), Object.freeze({ "node": "deepwell_collar_signal_bell", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([2.0313, 2.6563, 2.0313]), "amplitude": 0.45, "speed": 1.5 })]);
+export const kineticParts = Object.freeze([Object.freeze({ "node": "deepwell_collar_hoist_drum", "mode": "rotate", "axis": Object.freeze([0, 0, 1]), "pivot": Object.freeze([0.0, 8.625, 0.0]), "speed": 0.7 }), Object.freeze({ "node": "deepwell_collar_signal_bell", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([1.625, 2.125, 1.625]), "amplitude": 0.45, "speed": 1.5 })]);
